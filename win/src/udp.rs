@@ -23,12 +23,13 @@
 //! the bytes the kernel filled.
 
 #[cfg(test)]
-use self::cmsg::{
-  CTRL_DATA_OFF, CTRL_WORD_CNT, cmsg_align, cmsg_len, cmsg_space, decode_ctrl, put_u32_cmsg,
-};
-#[cfg(test)]
 use windows_sys::Win32::Networking::WinSock::{
   CMSGHDR, IP_TOS, IPPROTO_IP, IPPROTO_IPV6, IPV6_TCLASS, WSABUF, WSAMSG,
+};
+
+#[cfg(test)]
+use self::cmsg::{
+  CTRL_DATA_OFF, CTRL_WORD_CNT, cmsg_align, cmsg_len, cmsg_space, decode_ctrl, put_u32_cmsg,
 };
 
 mod batch;

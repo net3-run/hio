@@ -11,8 +11,6 @@ use std::{
 #[cfg(feature = "tcp")]
 use hio_trait::AsKtlsFd;
 use hio_trait::{Domain, SockType};
-#[cfg(feature = "uds")]
-use super::wsa::is_ifs_unix;
 use windows_sys::Win32::{
   Foundation::HANDLE,
   Networking::WinSock::{INVALID_SOCKET, SOCKET},
@@ -20,6 +18,8 @@ use windows_sys::Win32::{
 };
 
 use super::wsa::is_ifs_supported;
+#[cfg(feature = "uds")]
+use super::wsa::is_ifs_unix;
 use crate::iocp::DriverInner;
 
 /// Address family a socket handle was opened with.

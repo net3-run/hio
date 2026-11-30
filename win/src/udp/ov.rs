@@ -1,12 +1,6 @@
 //! Overlapped datagram operations and their pooled kernel state.
 
-use std::{
-  cell::RefCell,
-  mem::size_of,
-  net::SocketAddr,
-  ptr,
-  rc::Rc,
-};
+use std::{cell::RefCell, mem::size_of, net::SocketAddr, ptr, rc::Rc};
 
 use hio_trait::{BufResult, IoBuf, IoResult, UdpPktMeta};
 use windows_sys::Win32::Networking::WinSock::{

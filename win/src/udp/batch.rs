@@ -10,7 +10,7 @@ use std::{
 use hio_slab::RawGuard;
 use hio_trait::{IoResult, IoSliceMutRaw, IoSliceRaw, UdpBatch, UdpBatchMut, UdpPktMeta};
 use windows_sys::Win32::Networking::WinSock::{
-  MSG_TRUNC, SOCKADDR_STORAGE, SOCKET, WSABUF, WSAMSG, WSAEWOULDBLOCK, recvfrom, sendto,
+  MSG_TRUNC, SOCKADDR_STORAGE, SOCKET, WSABUF, WSAEWOULDBLOCK, WSAMSG, recvfrom, sendto,
 };
 
 use super::cmsg::{CTRL_BYTE_CNT, CTRL_WORD_CNT, decode_ctrl};

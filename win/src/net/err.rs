@@ -2,10 +2,7 @@
 
 use std::{io, net::SocketAddr};
 
-use hio_trait::{
-  Domain, IoError, IoResult,
-  text::TXT_FOREIGN_SOCK,
-};
+use hio_trait::{Domain, IoError, IoResult, text::TXT_FOREIGN_SOCK};
 use windows_sys::Win32::{
   Foundation::{
     ERROR_CONNECTION_ABORTED, ERROR_CONNECTION_COUNT_LIMIT, ERROR_CONNECTION_REFUSED,
