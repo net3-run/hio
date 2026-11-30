@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio'nun DNS çözümleme katmanı. Tek çekirdekli asenkron çalışma zamanında alan adı sorgularını tamamlar; `getaddrinfo` gibi senkron blok edici çağrıları artık iş parçacığı havuzuna taşımaz. Socket'ler [hio_net](https://docs.rs/hio_net) üzerinden, gönderim/algılama sürücü sözleşmesi [hio_trait](https://docs.rs/hio_trait) üzerinden sağlanır.
+hio'nun DNS çözümleme katmanı. Domain adı sorgularını tek çekirdekli asenkron çalışma zamanında tamamlar; `getaddrinfo` gibi senkron bloke edici çağrıları artık iş parçacığı havuzuna fırlatmaz. Soketler [hio_net](https://docs.rs/hio_net) üzerinden gelir, alım/sağım sürücü sözleşmesi [hio_trait](https://docs.rs/hio_trait) üzerinden tanımlanır.
 
 Sorgu paketleri sabit bir yığın tamponuna yazılır; yanıtlar orijinal paket üzerinde ayrıştırılır. Ayrıştırma sonuçları çekirdek içinde TTL'ye göre önbelleğe alınır; aynı adlı eşzamanlı sorgular yalnızca bir kez ağ paketi gönderir. Çift yığın alan adları RFC 8305'e göre `A` ve `AAAA` paralel olarak çözülür, ardından iç içe geçmiş adres listeleriyle bağlantı kurma yarışması yapılır.
 
 ## Temel Özellikler
 
-- Yığın birleştirmesi olmayan kodlama/çözümleme: `encode_query` sorguyu 512 baytlık yığın dizisine yazar, `decode_reply` yanıtı yerinde okur. Sıkıştırılmış işaretçiler yalnızca katı geriye dönme atlamalarına izin verir; atlama sayısı, hedef sınırı ve ad uzunluğu üst sınıra sahiptir; kötü niyetli döngü işaretçileri `PointerLoop` veya `MalformedPkt` döndürür.
+- Öbek birleştirmesiz kodlama/çözme: `encode_query`, sorguyu 1232 baytlık yığın dizisine yazar ve 1232 baytlık UDP yükü bildiren bir EDNS0 OPT kaydını ekler; `decode_reply`, yanıtı yerinde okur ve OPT'yi atlar. Sıkıştırılmış işaretçiler yalnızca katı arka yönde sıçrama yapabilir; sıçrama sayısı, hedef sınırı ve ad uzunluğu sınırlara sahiptir. Kötü niyetli döngüsel işaretçiler `PointerLoop` veya `MalformedPkt` döner.
 - Kompakt TTL önbelleği: sabit üst sınırlı çifte bağlı LRU; slotlar boş bağlantılı listeden yeniden kullanılır, önbellek sınırı aşıldıktan sonra büyümeyi durdurur. Her kayıt mutlak son kullanma zamanını kaydeder; 1 Hz geri toplama kancası son kullanımı geçmiş kayıtları temizler.
 - Sürmekte olan sorgu birleştirme: aynı `(alan_adı, tip)` için eşzamanlı sorgular tek bir `Notify` paylaşır; yalnızca ilk çağıran ağa erişir, diğer çağıranlar uyandırıldıktan sonra aynı sonucu okur. Lider iptal edildiğinde zaman aşımı sonucu da yayımlanır; sonradan gelenler kalıcı olarak askıda kalmaz.
-- Çift yığın yarışması: önce `AAAA` ve `A` eşzamanlı olarak sorgulanır; başarılı aile derhal kullanılır. `A` önce başarılı olursa diğer aile 50 milisaniyelik yakalama süresi kazanır; bir aile başarısız veya boşsa diğer aile kendi sorgu zaman aşımına kadar beklemeye devam eder, tek aile başarısızlığı nedeniyle erken vazgeçmez. Bağlantı kurulurken IPv6, IPv4 sırasıyla iç içe sıralanır; denemeler 250 milisaniyelik aralıklarla başlatılır. Tek sürmekte olan deneme başarısız olduğunda bir sonraki adres derhal başlatılır; ilk başarılı bağlantı tüm kaybeden görevleri iptal eder ve socket'lerini toplar.
-- UDP ve TCP yolları: normal yanıtlar UDP üzerinden gider; `tcp` özelliği etkinleştirildiğinde ve sürücü `TcpDriver` uyguladığında, kesme işareti taşıyan yanıtlar iki baytlık uzunluk öneki olan TCP sorgusuna otomatik olarak dönüştürülür.
-- Sistem yapılandırması: `load_system_cfg` `/etc/resolv.conf` ve `/etc/hosts` dosyalarını okur. Dosyalar eksik olduğunda `127.0.0.1:53` ve boş ana bilgisayar tablosuna düşülür; kum sandığı ve Miri ortamlarında davranış tutarlı kalır.
+- Çift yığın yarışması: `AAAA` ve `A` aynı anda sorgulanır. `A` önce başarılı olursa `AAAA`'ya 50 milisaniyelik takip süresi verilir; `AAAA` önce başarılı olursa `A` sorgulamaya devam eder, çünkü tüm IPv6 denemeleri başarısız olduktan sonra yalnızca IPv4 listesi geri düşülebilir. Bir aile başarısız olursa veya boşsa, diğer aile kendi sorgu zaman aşımına kadar beklemeye devam eder; tek aile başarısızlığında erken vazgeçilmez. Bağlantı kurulurken IPv6, IPv4 sırasıyla dönüşümlü sıralanır ve 250 milisaniye aralıklarla denemeler başlatılır; tek devam eden deneme başarısız olduğunda bir sonraki adres hemen başlatılır; ilk başarılı bağlantı, tüm kaybeden görevleri iptal eder ve soketlerini geri alır.
+- UDP ve TCP olmak üzere iki yol: normal yanıtlar UDP üzerinden gider, ad sunucusu soketi ve alma tamponu sunucu başına yeniden kullanılır; `tcp` özelliği etkinse ve sürücü `TcpDriver` uygularsa, kesilme bayrağı taşıyan yanıtlar otomatik olarak iki baytlık uzunluk öneki içeren bir TCP sorgusuna çevrilir.
+- Sistem yapılandırması: `load_system_cfg`, Unix'te `/etc/resolv.conf` ve `/etc/hosts` dosyalarını okur; Windows'ta `%SystemRoot%\System32\drivers\etc\hosts` dosyasını okur ve her zaman `localhost` için geri dönüş adresini ekler. Dosya bulunmadığında `127.0.0.1:53` ve boş ev sahibi tablosuna düşülür; kum havuzu ve Miri ortamlarında davranış tutarlı kalır.
 
-## Modül Yapısı
+## Dosya düzeni
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` ve sıkıştırılmış işaretçi koruması.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` ve `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU slot tablosu ve sürmekte olan sorgu birleştirme.
-- `src/resolver.rs`: `Resolver`; ana bilgisayar tablosu, önbellek, UDP sorgusu ve TCP geri düşüşten sorumlu.
+- `src/resolver/`: `Resolver`, ev sahibi tablosu, önbellek, UDP sorgusu ve TCP geri düşme yolundan sorumludur; `mod.rs` ortak durumu ve tek sorgu giriş noktasını barındırır, `future.rs` hazır veya askıda dönüş tiplerini, `udp.rs` ve `tcp.rs` sırasıyla iki taşıma yolunu tanımlar.
 - `src/eyeball.rs`: adres iç içeleştirme, çift yığın çözümleme yarışması ve bağlantı kurma yarışması.
 - `examples/dns_resolve.rs`: çözümleme, adres iç içeleştirme ve yarışmanın tam bir demosu.
 
-## Kullanım Örnekleri
+## Kullanım ve arayüz
 
 Aşağıdaki tamamen çalıştırılabilir örnek `examples/dns_resolve.rs` ile eşleşir:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Çift yığın bir domain adını çözümleyip elde edilen adreslerle yarışma başlatır.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Program, deterministik bellek arka ucunda çalışır: bir görev ad sunucusu rolünü oynar, çözümleyici simüle
+//! ağı üzerinden gerçek veri bültenleri alıp gönderir, yürütücü simüle saati ileri alır. Bu nedenle basılan adres sırası herhangi bir
+//! platformda tutarlıdır.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` etkinleştirildiğinde, örnek ayrıca [`hio_dns::connect_happy`] aracılığıyla çözümleyip
+//! bağlantı kurar: önce kesilen UDP yanıtlarını TCP ile yeniden dener, ardından aynı bağlantı yarışmasını uygular.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Örnek bağlantının portu.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Örnek sunucu tarafının döndürdüğü her yanıtın TTL'si.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Bağlanmamış bir akış soketini açıp devralır.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Geri dönüş geçici portunda bir datagram soketi bağlar.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Yanıt bayrağı kelimesini oluşturur; isteğe bağlı olarak kesilme bayrağını ayarlar.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query`'nin sorusunu yankılar ve bir geri dönüş adresi cevabı ekler.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Sorgunun sonundaki EDNS0 OPT, yanıtta yankılanmaz.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` için `127.0.0.1`, `AAAA` için `::1` yanıtlar; döngü atılana kadar.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Çözümleme Arayüzü
 
-`Resolver::resolve` ana bilgisayar tablosu, TTL önbelleği, sürmekte olan birleştirme ve UDP sorgusu sırasıyla değer alır; istenen tipin adres listesini döndürür. Alan adları küçük harfe çevrilir ve sondaki nokta kaldırılır; IP sözdizimsel değerleri doğrudan kendilerini döndürür.
+`Resolver::resolve`, ev sahibi tablosu → TTL önbelleği → devam eden birleştirme → UDP sorgusu sırasıyla değer alır ve istenen türün adres listesini `AddrList` (`SmallVec<[IpAddr; 4]>`, normalde 1-4 adres öbek almaz) olarak döner. Domain adları küçük harfe çevrilir ve sondaki nokta kaldırılır; IP yerelleri doğrudan kendilerini döner.
 
-`Resolver::resolve_auto` `tcp` özelliği etkinleştirildiğinde kullanılabilir. Önce aynı UDP yolunu izler, kesme işareti alındığında otomatik olarak TCP sorgusuna geçer ve tam sonucu aynı önbelleğe yazar.
+`Resolver::resolve_one`, aynı ev sahibi tablosu üzerindeki senkron tek adres sondası: ad normalize edilmişse ve tablo kalemi yalnızca istenen aileden tek bir adrese eşleniyorsa doğrudan `IpAddr` döner, future oluşturulmaz; bu, yalnızca bir adres gerektiğini bilen çağrı tarafları için uygundur. Diğer durumlarda `None` döner ve `resolve`, önbellek ve ağ sorgusunu devam ettirir.
+
+`ResolveFuture` döner: tek adresli ev sahibi tablosu isabetinde ad normalizasyonu atlanır, yalnızca tek adres saklanır ve ilk yoklamada birleştirilerek döndürülür; tablo araması ve bu birleştirme çağrı tarafa satır içi yapılır. Önbellek veya diğer ev sahibi tablosu isabetleri de aynı şekilde ilk yoklamada doğrudan sonuç verir. Yalnızca gerçek bir sorgu başlatıldığında kutulama ve taşıma maliyeti ödenir; ağ durum makinesi trait object olarak kutulanır, gelecek tipi artık somut tip parametresini taşımaz.
+
+`Resolver::resolve_auto`, `tcp` özelliği etkin olduğunda kullanılabilir. Önce aynı UDP yolunu izler, kesilme bayrağı alınca otomatik olarak TCP sorgusuna geçer ve tam sonucu aynı önbelleğe yazar; çekirdeğin aşırı uzun datagramı kendi tamponuna kısaltması nedeniyle kesilme bayrağı taşımayan ama çözümlenemeyen yanıtlar da aynı şekilde TCP'ye çevrilir.
+
+`Resolver::resolve_txt`, TXT kayıtlarını sorgular ve her kaydın tüm metin bloklarını döner. TXT bir adres cevabı olmadığından adres önbelleğine girmez.
 
 `connect_happy` da `Resolver::resolve_auto` aracılığıyla çift yığın adreslerini çözer; bu nedenle kesik UDP yanıtları önce TCP ile tamamlanır, ardından bağlantı kurma yarışmasına girilir.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kodlama/Çözümleme Arayüzü
 
-`QType` `A` veya `AAAA` tipini temsil eder. `encode_query` çağıranın 512 baytlık dizisine bir özyinelemeli sorgu yazar ve uzunluğu döndürür; `decode_reply` işlem numarasını, yanıt bitlerini ve sıkıştırılmış işaretçileri doğrular; kesme işaretini, minimum TTL'yi ve adres kayıtlarını çıkarır.
+`QType`, `A`, `AAAA` veya `TXT` ifadesi taşır. `encode_query`, çağıranın 1232 baytlık dizisine EDNS0 OPT içeren rekürsif bir sorgu yazar ve uzunluğu döner; `decode_reply`, işlem numarasını, yanıt bitlerini ve sıkıştırılmış işaretçileri doğrular; kesilme bayrağını, minimum TTL'yi ve adres kayıtlarını çıkarır. `decode_txt_li`, aynı bültenin TXT kayıtlarını çözümler.
 
 ## Yapılandırma Arayüzü
 
-`DnsCfg` ad sunucusu listesini, ana bilgisayar tablosunu, tek seferlik zaman aşımını ve yeniden deneme tur sayısını saklar. Varsayılan zaman aşımı 250 milisaniye, iki yeniden deneme turu.
+`DnsCfg`, ad sunucusu listesini, ev sahibi tablosunu, tek zaman aşımını ve yeniden deneme turunu saklar. Varsayılan zaman aşımı 250 milisaniye, iki tur yeniden deneme. `with_host_map`, herhangi bir `AddrList`'e dönüştürülebilen değeri kabul eder; `HashMap<String, Vec<IpAddr>>` ve `parse_host_file` sonuçları doğrudan geçirilebilir.
 
 `parse_resolv_conf` ve `parse_host_file` saf metin ayrıştırma işlevleridir; dosya sistemine erişmez. `load_system_cfg` platform dosyalarını okuyarak yapılandırmayı doldurur; dosya bulunamazsa döngüsel sunucu ve boş ana bilgisayar tablosu korunur.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` hedef adres listesini IPv6, IPv4 sırasıyla iç içe geçiren şekilde oluşturur.
 
-`race_resolve` iki ailenin adreslerini paralel olarak çözer; önce ulaşan aile derhal kullanılır, diğer aile 50 milisaniyelik yakalama süresi kazanır.
+`race_resolve`, iki ailenin adreslerini paralel olarak çözümler. `A` önce varıldığında `AAAA` 50 milisaniyelik takip süresi alır; `AAAA` önce varıldığında `A` devam eder, IPv4 geri düşme listesi korunur.
 
 `race_connect` verilen aralıkla bağlantı denemelerini tek tek başlatır; ilk başarılı sonuç döndükten sonra diğer görevleri iptal eder.
 

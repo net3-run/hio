@@ -28,7 +28,7 @@ The interfaces are designed around a single-core event loop. `NetCore<D>` holds 
 - `src/addr.rs`: `ToSockAddr`, `SingleAddrIter`, and all address-source implementations.
 - `src/pool.rs`: `NetBufPool`, `NetBufPoolCfg`, `DEFAULT_DRIVER_BUF_CAP`, and `DEFAULT_DRIVER_BUF_LEN`.
 - `src/sock.rs`: `SockOpt`, `Unbound<D>`, `OwnedSock<D>`, and `NetCore<D>`.
-- `src/split.rs`: `SockDropGuard<D>` and the generic `ReuniteError<R, W>`, shared by the TCP and UDS ownership halves.
+- `src/split.rs`: `SockDropGuard<D>`, the generic `ReuniteError<R, W>`, and the `forward_half!` / `split_io!` macros that share the borrowed and owning halves and the rent-trait impls between TCP and UDS.
 - `src/serve.rs`: `Acceptor`, `serve`, `serve_with`, `serve_concurrent`, and `DEFAULT_BACKLOG`, shared by TCP and UDS listeners. The serial loop terminates only when accepting fails; a handler failure affects only its own connection, and `serve_with` passes each handler failure to the callback.
 - `examples/net_base.rs`: a complete walkthrough of address parsing, lazy buffer pools, and unbound sockets.
 

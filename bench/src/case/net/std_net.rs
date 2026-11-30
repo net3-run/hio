@@ -28,7 +28,7 @@ use std::{
 use super::scene::NetUds;
 use super::{
   BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL,
-  scene::{self, NetRt, net_cases},
+  scene::{self, NetRt, net_case},
 };
 use crate::{
   Registry,
@@ -166,8 +166,10 @@ impl<F> SendFut<F> {
   }
 }
 
-// SAFETY: the only futures reaching here are the scene bodies instantiated with
-// `StdNet`, whose captures are `Send` std socket handles and owned buffers.
+// SAFETY: `NetRt::spawn` is called only by the scene bodies in `scene.rs`, and
+// this adapter is only instantiated as `StdNet`. Every future reaching here
+// therefore captures `std::net`/`std::os::unix::net` sockets and owned buffers,
+// all `Send`. No other future may be routed through `StdNet::spawn`.
 unsafe impl<F> Send for SendFut<F> {}
 
 /// Completion handle of one scene thread.
@@ -219,7 +221,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-net_cases!(
+net_case!(
   StdNet,
   echo64 => Echo64,
   pipe64k => Pipe64k,

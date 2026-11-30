@@ -20,12 +20,12 @@ use compio::{
 #[cfg(unix)]
 use super::scene::NetUds;
 use super::{
-  CHUNK, LOOPBACK, MSG, TOTAL,
-  scene::{self, NetRt, net_cases},
+  BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL,
+  scene::{self, JoinUnwrap, NetRt, net_case},
 };
 use crate::{
   Registry,
-  base::{Drive, JoinDrop, SyncCase, Work},
+  base::{Drive, SyncCase, Work},
   rt::compio_rt::{CompioRt, compio_spawn},
 };
 
@@ -38,7 +38,7 @@ impl NetRt for CompioNet {
   type TcpListener = TcpListener;
   type TcpStream = TcpStream;
   type Udp = UdpSocket;
-  type Join = JoinDrop<JoinHandle<()>>;
+  type Join = JoinUnwrap<JoinHandle<()>>;
 
   fn rt() -> CompioRt {
     CompioRt::new()
@@ -49,9 +49,7 @@ impl NetRt for CompioNet {
   }
 
   fn spawn(fut: impl Future<Output = ()> + 'static) -> Self::Join {
-    JoinDrop {
-      join: compio_spawn(fut),
-    }
+    JoinUnwrap(compio_spawn(fut))
   }
 
   async fn bind_tcp() -> TcpListener {
@@ -102,12 +100,13 @@ impl NetRt for CompioNet {
   async fn udp_send(
     sock: &UdpSocket,
     buf: Vec<u8>,
-    _len: usize,
+    len: usize,
     to: SocketAddr,
   ) -> (usize, Vec<u8>) {
     // The received buffer carries its own length, so the whole `Vec` is the
     // datagram; compio's `IoBuf` does not accept a borrowed slice outside
     // `'static`.
+    debug_assert_eq!(len, buf.len(), "completion adapter sends the whole buffer");
     let BufResult(res, back) = sock.send_to(buf, to).await;
     res.unwrap();
     (back.len(), back)
@@ -153,12 +152,15 @@ impl NetUds for CompioNet {
   }
 }
 
-net_cases!(
+net_case!(
   CompioNet,
   echo64 => Echo64,
   pipe64k => Pipe64k,
   conn_rate => ConnRate,
   udp_ping => UdpPing,
+  echo_multi64 => EchoMulti64,
+  tcp_proxy4k => TcpProxy4k,
+  udp_batch64 => UdpBatch64,
   #[cfg(unix)]
   uds64k => Uds64k,
 );
@@ -191,19 +193,24 @@ pub fn reg(reg: &mut Registry) {
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
     Uds64k::new,
   );
-  for scene in [
+  reg.sync(
     "net/tcp_echo_multi_64",
+    Work::Op,
+    vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
+    EchoMulti64::new,
+  );
+  reg.sync(
     "net/tcp_proxy_4k",
+    Work::Op,
+    vec![("msg_b", PROXY_CHUNK as u64)],
+    TcpProxy4k::new,
+  );
+  reg.sync(
     "net/udp_batch_64",
-  ] {
-    reg.skip(
-      scene,
-      "compio",
-      Work::Op,
-      Vec::new(),
-      "scene not implemented for compio",
-    );
-  }
+    Work::Msg,
+    vec![("msg_b", MSG as u64), ("batch", BATCH_PKT as u64)],
+    UdpBatch64::new,
+  );
   reg.skip(
     "net/tcp_echo_mesh",
     "compio",

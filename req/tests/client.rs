@@ -33,6 +33,7 @@ use hio_req::{
 use hio_tcp::TcpListener;
 use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg, IoError, IoResult};
 use ihash::{HashMap, HashMapExt};
+#[cfg(feature = "json")]
 use serde::{Deserialize, Serialize};
 
 /// Largest slice one server read offers.

@@ -1,18 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mac
 
-hio ランタイムの macOS バックエンド。`kqueue` の `kevent64` インターフェースを直接ベースに実装し、シングルコア実行ループへトポロジーと QoS 管理、スレッド間ウェイクアップ、ソケットレディキャッシュ、TCP、UDP、Unix ドメインソケット、およびオプション起動のファイルプールを提供する。
+hio ランタイムの macOS バックエンド。`kqueue` の `kevent64` インターフェースを直接使用して実装し、シングルコア実行ループへトポロジーおよび QoS 管理、スレッド間ウェイクアップ、ソケットレディネスキャッシュ、TCP、UDP、Unix ドメインソケット、およびオンデマンド起動ファイルプールの提供を行う。
 
-macOS には `eventfd` が存在せず、ソケットへの非同期サブミットもできない。`hio_mac` は `kqueue` デスクリプタ 1 つでループを保持し、サブミット・ハーベスト・ウェイクアップをすべて同一路経に収束させる。通常のファイルは `kqueue` で駆動できないため、オプション起動のファイルプールスレッドに委ねる。
+macOS には `eventfd` がなく、ソケットへの非同期サブミットもできない。`hio_mac` は一つの `kqueue` ディスクリプタでループを担い、サブミット・ハーベスト・ウェイクアップを同一パスに集約する。通常ファイルは `kqueue` で駆動できないため、オンデマンド起動のファイルプールのスレッドに任せる。
 
 ## 核心的特徴
 
 - 単一記述子イベントループ：サブミット・ハーベスト・ウェイクアップは `kqueue` を一つ共用する。変更は 128 件単位でバッチ送られ、`EV_ERROR` の受領を確認する。イベントバッチ上限も同様に 128。
-- エッジトリガ方式のレディ通知：初回のアドプト時に `EVFILT_READ` と `EVFILT_WRITE`（`EV_CLEAR`）を一時保持し、次回の `submit_wait` で一括して登録をサブミットする。ステート定着後の収発では変更のサブミットは行わない。各ソケットは `Rc<SockReady>` シングルコアキャッシュに直接接続し、ホットパスはロックなし。
+- エッジトリガ式レディネス：初回アドプト時に `EVFILT_READ` と `EVFILT_WRITE`（`EV_CLEAR`）を一時退避し、次の `submit_wait` で一括登録サブミットする。定常時の送受は変更をサブミットしない。ハンドルラッパーは共有エンジンの `hio_reactor::Sock` を使い、`Rc<SockReady>` のシングルコアキャッシュに直接接続し、ホットパスはロックフリー。サブミット成功後は消費済みプレフィックスに基づき `set_registered(true)` を直接書き込み、`udata` のデコードやテーブル参照を行わない。ペアリングフィルタのマーキングコストは変更長に影響されない。消費済みプレフィックスは `change_head` カーソルで進められ、尾部の移動は不要。プレフィックスがペアリング途中で切り詰められた場合、該当ペアは保留状態を保ち、消費済み分のみを減算する。ソケット解放時はその変更のみを tombstone 化し対応する保留項目を削除し、尾部は次のサブミット時に一括圧縮する。ソケットごとに他のインデックスを並べ替えない。
+- パーティション単位遅延解放：ディスクリプタを借用中のループがクローズされた場合、解放項目は所属ループごとにグループ化してキューイングされる。各ラウンドでは自ループのグループのみを取得し、他ループの解放待ち項目はスキャン対象外である。消失済みループのグループはカーネル完了前に本スレッドが一括解放する。
+- ベーシスページとアライメントの適応：`getattrlistbulk` のバッチバッファは `hio_buf::page_byte()` で上丸めし、ボリューム情報は `statfs` がブロックサイズを報告しない場合ベーシスページにフォールバックする。`F_PREALLOCATE` 区間は `hio_buf::io_align()`（4 KiB 以上のベーシスページ）で外丸めし、Apple Silicon のページサイズを 4 KiB と誤認しない。
 - スレッド間ウェイクアップ：`MacWake` は共有ウェイクフラグと登録済みの `EVFILT_USER` を保持する。対象ループが実行中の場合はフラグのみを変更し、対象がスリープ中またはスリープ直前の場合のみ `NOTE_TRIGGER` でカーネルに入る。
-- QoS プレースメント：`MacTopo` は `hw.perflevel*` からパフォーマンスコアとエフィシェンシーコアを解析し、プレースメント時に `pthread` の QoS クラスを設定するとともに、Mach キャッシュアフィニティのヒントを付与する。
-- オプションのディスクプール：`FsPool` は初回ファイル操作時に起動する。ワークスレッドは `QOS_CLASS_USER_INITIATED` で性能コアに駐留し、同期バーストによるクロスカセットウェイクアップ遅延を回避する。コアとワークスレッドは 128 バイトアライメントの SPSC リング 2 本で通信し、リングスロットは 1 キャッシュライン以内に制約する（`FsOp` ≤ 48 バイト、`SubJob` と `DoneJob` ≤ 64 バイト）。遊休の `OpenPath` と `IovSet` はプールのボックスに戻して再利用する。
+- QoS 配置：`MacTopo` が `hw.perflevel*` から P コアと E コアを解析し、配置時に `pthread` の QoS クラスを設定して Mach キャッシュアフィニティのヒントを付与する。イベントループは `QOS_CLASS_USER_INTERACTIVE` を取り、ブロッキングワーカースレッドは `background_worker_init` 経由で `QOS_CLASS_UTILITY` を取得できる。カーネルが拒否した場合は継承したクラスのみを残す。ディスクプールのワーカークラスは `hio_fsblock` が自ら検出する。
+- オプションのディスクプール：`hio_fsblock::FsPool` は初回ファイル操作時に起動し、ワーカースレッドが `QOS_CLASS_USER_INITIATED` で P コアに residency を保つことで、同期バースト時のクロスクラスタウェイクアップ遅延を回避する。コアとワーカースレッド間は 128 バイトアライメントの SPS C リング 2 本で通信し、リングスロットは単一キャッシュライン以内に制限（`FsOp` ≤ 48 バイト、`SubJob` と `DoneJob` ≤ 64 バイト）。遊休の `OpenPath` と `IovSet` ボックスはプールに戻して再利用する。
 - 同期デストラクション：`MacFile` と `MacSock` の `Drop` は、デフォルトの `file_drop` / `sock_drop` を経由して呼び出しスレッド上でディスクリプタとレディ登録を直接解放する。タスクの割り当てを行わず、ループの稼働にも依存しない。
 - 直交特徴スライス：`net`、`tcp`、`udp`、`uds`、`fs` はそれぞれ独立にゲートコントロールされ、必要に応じて対応するプリミティブを導入する。
 
@@ -20,12 +20,12 @@ macOS には `eventfd` が存在せず、ソケットへの非同期サブミッ
 
 | 特性名     | 同時に有効化 | 追加される機能                                                                                             |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| デフォルト（空） | なし | `MacPlatform`、`MacDriver`、`MacWake`、`MacTopo`、`MacClock`、`mono_now_ns`、`AuxDrain`、`MacError`  |
-| `net`      | なし     | `UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、ソケットレディテーブル                                |
+| デフォルト空機能 | なし       | `MacPlatform`、`MacDriver`、`MacWake`、`MacTopo`、`MacClock`、`mono_now_ns`、`AuxDrain`         |
+| `net`      | なし       | `UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`hio_reactor` 共有レディネステーブル                    |
 | `tcp`      | `net`    | `TcpDriver` の実装、`connectx` による接続確立、ベクトル送受信、`kevent64_s::data` のヒントに基づくマネージド受信                    |
 | `udp`      | `net`    | `UdpDriver` の実装、64パケットのバッチ送受信、ECN 送受信、接続ソケットの宛先検証                                        |
 | `uds`      | `net`    | `UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` による複数ファイル記述子の原子転送）                                    |
-| `fs`       | なし     | `MacFile`、`FsOp`、`FsPool`、非同期ファイル機能一式、`FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`）    |
+| `fs`       | なし       | `MacFile`、`hio_fsblock` の `FsOp`/`FsPool`、全セット非同期ファイルと `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`） |
 | `watch`    | なし     | `WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/パイプ）と `MountWatchDriver`（`EVFILT_FS` + `getfsstat`） |
 | `shm`      | なし     | `ShmDriver` と `MacShm`（`shm_open` + `mmap`）                                                       |
 | `proc`     | なし     | `ProcSpawnDriver`（`posix_spawnp` ホワイトリスト継承、`Suspend`/`Resume`/`Kill`）                            |
@@ -37,16 +37,18 @@ macOS には `eventfd` が存在せず、ソケットへの非同期サブミッ
 ## ファイル構成
 
 - `src/lib.rs`：モジュール構成、特徴ゲートコントロール、および crate ルートでの公開エクスポート。
-- `src/error.rs`：`MacError` と `io::Error` への変換。
-- `src/topo.rs`：`MacTopo` のトポロジー解析と QoS プレースメント、`MacClock`、`mono_now_ns`。
+- `src/tune.rs`：プラットフォーム非依存の純粋導出：QoS クラスマッピング、待機タイムアウトのティック単位丸め、`io_align` 区間の丸めと検出フォールバック。非 Darwin ホストでも単体テスト可能。
+- `src/topo.rs`：`MacTopo` のトポロジー解析と QoS 配置、ベーシスページと省電力モード検出、`MacClock`、`mono_now_ns`。
 - `src/wake.rs`：共有ウェイクフラグと `EVFILT_USER` によるウェイクアップ実装 `MacWake`。
-- `src/kqueue.rs`：`MacPlatform`、`MacDriver`、`AuxDrain` と `kevent64` イベントループ。
-- `src/net.rs`：`UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、ソケットアドレスエンコードとレディウェイト。
-- `src/tcp.rs`：`TcpDriver`、`connectx` による接続確立、ベクター送受信、マネージド受信、`sendfile`。
-- `src/udp.rs`：`UdpDriver`、`MsghdrX`、`recvmsg_x`/`sendmsg_x` バッチ処理とパケット単位のフォールバック。
-- `src/uds.rs`：`UdsDriver`、Unix ドメインアドレスエンコードと陳腐化パスの回収。
-- `src/fs_pool.rs`：`FsPool`、単一プロデューサ・単一コンシューマリング、`FsOp`、`FsFuture`、`FsOutcome`。
-- `src/fs.rs`：`MacFile`、`FsDriver` と `SendFileDriver`。
+- `src/kqueue.rs`：`MacPlatform`、`MacDriver` と `kevent64` イベントループ、共有レディネス状態 `ReactorInner`。一時退避リストは `change_head` カーソルと tombstone マークでソケットごとの移動を排除し、補助ドレイン登録は `hio_posix::aux` を再利用。
+- `src/watch.rs`：ディレクトリ、プロセス終了、裸ディスクリプタ監視の `WatchDriver` 実装。スロットテーブルは `hio_slab::GenSlab` を再利用し、監視トークンは上位に watch フラグを保持。
+- `src/net.rs`：`UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、`ReactorHost` 実装、および `NetDriver` / `NetStdDriver` からの共有エンジンへのフォワード。
+- `src/tcp.rs`：`TcpDriver` フォワード、`connectx` 接続確立、`sendfile` と `StreamVecHost` の `writev` スキャタリング送信。
+- `src/udp.rs`：`UdpDriver` フォワードと `UdpBatchHost` の `recvmsg_x`/`sendmsg_x` バッチ処理およびパケット単位のフォールバック。
+- `src/uds.rs`：`UdsDriver` フォワード。Unix ドメインアドレス、バインド、陳腐化パスの回収は共有エンジンと `hio_posix::uds` が提供。
+- `src/fs.rs`：不透明な `MacFile` ハンドル、`FsBlockHost` バインド、`FsDriver` と `SendFileDriver` フォワード。`file_alloc` はディスクプールに渡す前に区間を `io_align` で丸め、ディスクプールと汎用ファイル操作は `hio_fsblock` から、POSIX ファイルヘルパーは `hio_posix` から。
+- `src/fs_bulk.rs`：`FsBulkDirDriver` の `getattrlistbulk` バッチスキャンとボリューム情報読み取り。バッチバッファはベーシスページで上丸め。
+- `src/mount.rs`：`EVFILT_FS` + `getfsstat` マウントテーブルスナップショットと差分マージ（`hio_trait::diff_mount_li` を再利用、残容量および総容量変化はリマウントとみなさない）。ハンドルスロットは `hio_slab::GenSlab` を再利用し、ボリュームブロックサイズ欠如時は `hio_buf::page_byte()` にフォールバック。
 - `examples/wake_cancel.rs`：スレッド間ウェイクアップ、Aux ドレイン、一時保持サブミット、アイドルリクレームのデモ。
 
 ## 使用法とインターフェース
@@ -54,7 +56,7 @@ macOS には `eventfd` が存在せず、ソケットへの非同期サブミッ
 以下は `examples/wake_cancel.rs` に対応する完全実行可能な例：
 
 ```rust
-//! Cross-thread wake, auxiliary drain and staged flush on one macOS loop.
+//! 単一の macOS イベントループにおけるスレッド間ウェイクアップ、補助ドレイン、一時退避サブミット。
 
 #[cfg(target_os = "macos")]
 use std::io;
@@ -76,23 +78,23 @@ mod imp {
   use hio_mac::{AuxDrain, MacClock, MacPlatform, MacTopo, mono_now_ns};
   use hio_trait::{Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
 
-  /// Time the demonstration lets its sender run.
+  /// デモで送信側を実行に許容する時間。
   const WAIT_BOUND: Duration = Duration::from_secs(2);
 
-  /// Pause between two wake-ups of the sender.
+  /// 送信側の 2 回のウェイクアップ間隔。
   const SEND_PAUSE: Duration = Duration::from_millis(1);
 
-  /// Bound of the short wait that ends the demonstration.
+  /// デモ終了の短時間待機上限。
   const SHORT_WAIT: Duration = Duration::from_millis(1);
 
-  /// Items the producer pushes per wake-up.
+  /// 生産者が 1 回のウェイクアップごとにプッシュするエントリ数。
   const ITEM_CNT: usize = 3;
 
-  /// Auxiliary source drained by the loop before and after every wait.
+  /// ループが各待機の前後でドレインする補助ソース。
   struct DrainHook {
-    /// Items a producer pushed and the loop has not released yet.
+    /// 生産者がプッシュ済みだがループがまだ解放していないエントリ数。
     pending: Arc<AtomicUsize>,
-    /// Items this hook released over the life of the loop.
+    /// このフックがループのライフサイクル内で解放したエントリ数。
     drained: Cell<usize>,
   }
 
@@ -104,13 +106,13 @@ mod imp {
     }
   }
 
-  /// Runs the demonstration.
+  /// デモを実行。
   pub fn run() -> io::Result<()> {
     let topo = MacPlatform::probe_topo()?;
     let cpu_li = topo.allowed_cpu_li();
     assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
-    // macOS cannot pin a thread id, so placement asks for the QoS class of the
-    // chosen core instead and adds a Mach cache-affinity hint beside it.
+    // macOS ではスレッド id を固定できないため、配置時に選択コアの QoS クラスを要求し、
+    // 隣接に Mach キャッシュアフィニティのヒントを付与する。
     MacTopo::pin_current(&cpu_li[0])?;
 
     let (driver, wake) = MacPlatform::new_driver(&DriverCfg::new())?;
@@ -120,11 +122,11 @@ mod imp {
       pending: Arc::clone(&pending),
       drained: Cell::new(0),
     });
-    // The loop keeps only a weak handle, so the source owns its own lifetime.
+    // ループは参照のみ弱参照保持し、ソース自身はライフサイクルを自己管理する。
     driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
 
-    // A plain operating-system thread owns no loop, so it raises the wake
-    // counter and pushes work for the auxiliary drain.
+    // 通常の OS スレッドはループを保持しないため、ウェイクアップカウントを増やすのみで、
+    // 補助ドレインに作業をプッシュする。
     let stop = Arc::new(AtomicBool::new(false));
     let sender_stop = Arc::clone(&stop);
     let sender_pending = Arc::clone(&pending);
@@ -140,9 +142,8 @@ mod imp {
     let clock = MacClock;
     let start_ns = clock.now_ns();
     let deadline = Instant::now() + WAIT_BOUND;
-    // A wake that lands before the loop resets to idle only turns the next turn
-    // into a non-blocking scan without a kernel event, so the sender keeps
-    // ringing until one wake event was really harvested.
+    // ループがアイドルにリセットする前に到達したウェイクアップは、次ラウンドがカーネルイベントなしの
+    // 非ブロッキングスキャンになるだけなので、送信側は実際にウェイクアップイベントを 1 つハーベストするまで持続的にウェイクアップする。
     while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
       driver.submit_wait(Some(SEND_PAUSE))?;
     }
@@ -157,18 +158,18 @@ mod imp {
       "the loop must drain the auxiliary source"
     );
 
-    // A base build stages no kernel change, so the flush hands nothing over.
+    // ベーシックビルドではカーネル変更を一時退避しないため、フラッシュは何も提出しない。
     let flushed = driver.flush_submit()?;
     assert_eq!(flushed, 0, "nothing was staged");
 
-    // A bounded wait returns after its timer even with no completion.
+    // 有界待機は完了しなくても、タイマー期限切れ後に帰ってくる。
     driver.submit_wait(Some(SHORT_WAIT))?;
     assert!(
       mono_now_ns() >= start_ns,
       "the clock must not run backwards"
     );
 
-    // Idle reclamation releases the buffers a drained burst left behind.
+    // アイドル回収はドレイン済みバーストが残したバッファを解放する。
     driver.reclaim_idle();
     assert_eq!(driver.pending_change_cnt(), 0);
     Ok(())
@@ -186,9 +187,9 @@ fn main() {}
 
 ### ベースドライバーとスレッド間ウェイクアップ
 
-- `MacPlatform` は `Platform` を実装し、`probe_topo` が `MacTopo` を返す。`new_driver` は現在のスレッドにバインドされた `Rc<MacDriver>` とスレッド間渡しが可能な `MacWake` を生成する。`MacDriver::new` も同等に使用できる。
-- `MacDriver` は `IoDriver` を実装し、`flush_submit`、`submit_wait`、`reclaim_idle`、`local_wake` を提供する。`submit_wait(None)` は完了・ウェイクアップ・シグナルのいずれかを待機し、`Some(d)` は待機時間を제한する。`i32::MAX` 秒を超えるタイムアウトは切り詰められる。
-- `MacDriver` には `cfg`、`kq_fd`、`wake_event_cnt`、`pending_change_cnt`、`register_aux_drain` もある。`net` を有効にすると `ready_live_cnt`、`ready_seg_cnt` が、`fs` を有効にすると `fs_pool_started` と `fs_pool` が利用可能になる。
+- `MacPlatform` は `Platform` を実装し、`probe_topo` は `MacTopo` を返す。`new_driver` は現在のスレッドにバインドした `Rc<MacDriver>` とスレッド間渡しが可能な `MacWake` を作成し、現在のスレッドを `QOS_CLASS_USER_INTERACTIVE` に設定する（ベストエフォート）。`MacDriver::new` は同等に使用可能。`new_with_tick` は待機ティックを直接受け取る。
+- `MacDriver` は `IoDriver` を実装し、`flush_submit`、`submit_wait`、`reclaim_idle`、`local_wake` を提供する。`submit_wait(None)` は完了・ウェイクアップ・シグナルのいずれかを待機し、`Some(d)` は待機時間を制限する。ティックをインストールした後は非ゼロの待機をそのティックに上丸めする。ティック未インストールまたはゼロ待機は元の時間を保持し、`i32::MAX` 秒を超えるタイムアウトは切り捨てられる。
+- `MacDriver` はまた `cfg`、`timer_tick_ns`、`kq_fd`、`wake_event_cnt`、`pending_change_cnt`、`register_aux_drain` を持つ。`net` を有効化すると `ready_live_cnt`、`ready_seg_cnt` が利用可能、`fs` を有効化すると `fs_pool_started` と `fs_pool` が利用可能。
 - `AuxDrain::drain` は今ラウンドで処理したエントリ数を返す。`submit_wait` はスリープ前と復帰後のそれぞれで登録済みソースを一度ずつドレインするため、コアスレッドがプッシュしたエントリはタイマーを待つ必要がなく、他スレッドがプッシュしたエントリはウェイクアップとともに届く。
 - `MacWake` は `RemoteWake` を実装し、`wake` は任意のスレッドから呼び出せる。ハンドルがクローズされた後の呼び出しは空操作になる。対象ループが実行中は共有フラグのみを設定し、対象がアイドル状態のときのみ `EVFILT_USER` をトリガーする。
 
@@ -196,8 +197,18 @@ fn main() {}
 
 - `MacTopo` は `Topology` を実装し、`hw.nperflevels` および `hw.perflevel{level}.logicalcpu`、`hw.perflevel{level}.physicalcpu` を読み取る。レベル 0 をパフォーマンスコア、その他をエフィシェンシーコアとして分類する。該当ツリーが欠けると `hw.logicalcpu`、`hw.ncpu`、`hw.physicalcpu` にフォールバックする。
 - `pin_current` はコア種別に応じて `QOS_CLASS_USER_INTERACTIVE` または `QOS_CLASS_UTILITY` を設定し、`thread_affinity_policy` でキャッシュアフィニティラベルを書き込む。`pin_verify` はアフィニティポリシーを読み戻し、カーネルがクエリ非サポートの場合はスレッドの QoS ヒントに切り替える。
+- `probe_page_byte` はまず `hw.pagesize` を読み、失敗時は `hio_buf::page_byte()` にフォールバック、さらに失敗時は 4 KiB。`probe_low_power` は `HIO_LOW_POWER` のみを読み、欠如または `0` であれば `false`。検出失敗でバーストポーリングを誤って有効にしない。
+- `profile_env` はベーシスページ、省電力モード、プリセットを `ProfileEnv` に統合する。macOS には NUMA と cgroup がなく、両者は無効のまま。
+- `background_worker_init` は `hio_exec::BlockingCfg::with_worker_init` に直接渡せる。`MacDriver` 作成時に同一プリミティブで現在のスレッドをインタラクティブクラスに設定する。いずれも `pthread_set_qos_class_np` で現在のスレッドを設定し、失敗時は継承したクラスのみを保持。
 - `MacClock` は `Clock` を実装し、`now_ns` と `mono_now_ns` はともに `clock_gettime_nsec_np(CLOCK_UPTIME_RAW)` を読み取る。このクロックは commpage によって提供され、サンプリングはシステムコールに入らず、プロセスライフタイムにわたり単調性を保つ。
 - `platform` モジュールは macOS ビルドでのみ存在し、`IS_NATIVE` は常に真。
+
+### ハードウェア適応モード
+
+- ページサイズは `hw.pagesize` が基準、`io_align` は `max(4 KiB, page_byte)`。Apple Silicon の 16 KiB ページは直接 I/O バッファと事前割り当て区間を同時に制約する。
+- イベントループはデフォルトで呼び出し側の正確な待機を保持する。`new_with_tick` で非ゼロのティックを渡した場合は有界タイムアウトをそのティックに上丸めし、ゼロタイムアウトは依然 1 回の非ブロッキングスキャンのみ。
+- P/E コアは `hw.perflevel*` で判定し、欠如時はすべて P コアにフォールバック。イベントループはインタラクティブクラス、ブロッキングスレッドはユーティリティクラスをインストール可能。設定は実行中に安全に失敗でき、既にコアバインド済みのスレッドはそのコアクラスを保持。
+- 省電力モードは起動側が `HIO_LOW_POWER` で宣言（空でないかつ `0` でなければ有効）。セット後ランタイムは `Interrupt` を強制し NAPI を無効化。macOS バックエンドは電池状態を自身で推測しない。
 
 ### 汎用ソケットとバッファ
 
@@ -205,7 +216,7 @@ fn main() {}
 
 - `UnboundSock` は特定のループに未割当ての記述子をラップし、`AsRawFd` と `AsFd` を実装する。`domain`、`sock_type` でプロトコルファミリーとタイプを確認でき、コア間で値渡しで移行できる。
 - `MacSock` はループに引き取られたソケットで、`raw_fd`、`domain`、`sock_type`、`AsRawFd` を提供する。スレッド間渡し不可。デストラクタ実行時にレディスロットを返却する。
-- `MacBufPool` は `buf_cap`、`buf_len`、`live_block_cnt`、`total_arena_cnt`、`mapped_byte_cnt` を提供する。`MacManagedBuf` は `len`、`cap`、`is_empty`、`class`、`as_slice` を提供し、`Deref<[u8]>`、`AsRef<[u8]>`、`IoBuf`、`IoBufMut`、`SetLen` を実装する。
+- `MacBufPool` と `MacManagedBuf` はそれぞれ `hio_buf::ManagedBufPool` と `ManagedBuf` の型エイリアスで、他バックエンドと同一実装を共有する。プールは `buf_cap`、`buf_len`、`live_block_cnt`、`total_arena_cnt`、`mapped_byte_cnt` を提供。バッファは `len`、`cap`、`is_empty`、`class`、`as_slice` を提供し、`Deref<[u8]>`、`AsRef<[u8]>`、`IoBuf`、`IoBufMut`、`SetLen` を実装。
 - `MacDriver` は `NetDriver` を実装し、`sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new`、`sock_close`、およびデフォルトの `sock_drop` を提供する。新規ディスクリプタは統一的に非ブロッキング・`FD_CLOEXEC`・`SO_NOSIGPIPE` を設定し、`SockCfg` に従ってアドレス再利用・`TCP_NODELAY`・送受バッファ・`IPV6_V6ONLY` を適用する。
 - アドレスエンコードでは `sin_len` または `sin6_len` に書き込む。デコード時はまずアドレスファミリーと対応バリアントを覆うのに十分な長さであることを検証し、その上でフィールドを読み取る。
 
@@ -215,14 +226,15 @@ fn main() {}
 - `tcp_connect_with` は `connectx` を優先呼び出し、最初のパケットを SYN に載せて送出する。カーネルが当該呼び出しを拒否した場合は通常の `connect` ＋送信にフォールバックする。非同期接続確立完了後、`SO_ERROR` で成功と拒否を区別する。
 - ベクター送受信は `readv` と `writev` を使用する。`iovec` が 16 個以内はスタックに置き、超過分はヒープに移し `IOV_MAX` に制限される。`tcp_send_zc` は Darwin にゼロコピーパスがなく、`tcp_send` と同一である。
 - `tcp_recv_managed` はレディイベントが付帯するバイト数ヒントを読み、必要に応じて `FIONREAD` と `MSG_PEEK` 一回で裏付け取り、そのヒントに基づき最小サイズのプールブロックを借用する。ヒントが的外れの場合はプールブロックを返却して再スリープする。
-- `fs` と `tcp` を同時に有効にすると、`MacDriver::send_file_fd` と `SendFileDriver::send_file_raw` が `sendfile` でファイル区間を転送する。カーネルは `EAGAIN` やシグナル割り込み時も進んだバイト数を返すため、ループはそれに応じてオフセットを進める。ゼロ長リクエストは呼び出し前に直接リターンする。
+- `fs` と `tcp` を同時に有効化した場合、`MacDriver::send_file_fd` と `SendFileDriver::send_file_raw` は `sendfile` でファイル区間を転送する。カーネルは `EAGAIN` やシグナル割り込み時にも推進済みバイト数を返すため、ループはそれに従いオフセットを進める。長さゼロのリクエストは呼び出し前に直接返却し、非ストリームソケットは `InvalidInput` を返す。
 
 ### UDP バッチ処理と ECN
 
 `udp` 特徴の有効化が必要。
 
 - `MacDriver` は `UdpDriver` を実装し、同期設定（`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`）、非同期パケット単位の送受信とバッチ送受信（`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`）、非ブロッキング_fastパス（`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`）を含む。
-- バッチ上限はデータグラム 64 個。`recvmsg_x` と `sendmsg_x` は `dlsym(RTLD_DEFAULT, ...)` で初回使用時に解決しプロセス内でキャッシュする。シンボル欠如または `ENOSYS`、`ENOTSUP`、`EOPNOTSUPP` が返された場合はパケット単位で `recvmsg`・`sendmsg` にフォールバックする。デバッグビルドで `HIO_MAC_UDP_NO_MSG_X` を設定するとフォールバックパスを強制できる。
+- 単一バッチ上限はデータグラム 64 個。`recvmsg_x` と `sendmsg_x` は初回使用時に `dlsym(RTLD_DEFAULT, ...)` で解決しプロセス単位でキャッシュする。シンボル欠如または `ENOSYS`、`ENOTSUP`、`EOPNOTSUPP` を返す場合はパケット単位で `recvmsg` と `sendmsg` にフォールバック。デバッグビルドでは `HIO_MAC_UDP_NO_MSG_X` を設定するとフォールバックパスを強制でき、変数はプロセス単位で一度のみ読み取る。
+- `udp_send_connected` と `try_send_connected` は接続済みソケットで宛先アドレスを省略し、XNU が `EISCONN` で明示アドレスを拒否するのを回避する。
 - `MsghdrX` は XNU の `struct msghdr_x` に基づき宣言され、コンパイル期アサーションで公開 `msghdr` の各フィールドオフセットおよび全体のサイズ・アラインメントをその構造に固定する。
 - 受信側は `IP_RECVTOS` または `IPV6_RECVTCLASS` でパケットごとのトラフィッククラスを読み、下位 2 ビットを ECN コードポイントとして取得する。`set_tos_ecn` はそれぞれ `IP_TOS` と `IPV6_TCLASS` に書き込む。
 - コネクテッドソケットのバッチ送信では、まず `getpeername` で対側を読み出しパケットごとに照合する。一致しない場合は `EISCONN` を報告し、`sendmsg_x` がコネクテッド_fastパスで宛先アドレスを黙って無視するのを防ぐ。
@@ -236,19 +248,25 @@ fn main() {}
 - パスは空でないファイルシステムパスでなければならない。先頭バイトが NUL の抽象名は拒否され、内部 NUL や末尾 NUL 込みで `sun_path` に収まらない長さもエラーとする。エンコード時に `sun_len` を書き込み、アドレスファミリー・パス・末尾 NUL を覆う長さとする。
 - `uds_bind` が `EADDRINUSE` に遭遇した場合は、まずデータグラムのプローブで該パスに接続を試みる。ソケットファイルのまま `ECONNREFUSED` を返す陳腐化エントリのみ削除して再試行し、アクティブなリスナー・通常ファイル・ディレクトリ・シンボリックリンクはそのまま残す。
 
+### リスニングハンドルの遅延解放
+
+- ディレクトリ監視とマウント監視のハンドルはループ状態が借用中のとき破棄されると、スロットとディスクリプタをスレッドローカル遅延キューに渡し、次の `submit_wait` でクローズする。ディスクリプタは `EV_DELETE` 完了までオープン状態を維持し、同一ディスクリプタ記号を再利用した新規リスナーの誤削除を回避する。
+- ソケット解放キューが空の場合は弱参照のダウングレードと属主比較をスキップし、アイドルラウンドでこの処理コストが発生しない。
+
 ### ファイル操作とディスクプール
 
 `fs` 特徴の有効化が必要。
 
 - `MacFile` は `raw_fd`、`AsRawFd`、`Debug` を提供する。記述子は `Rc<OwnedFd>` で保持され、実行中操作は自身のクローンを持つ。future をキャンセルしハンドルを破棄した後でも、最後の保持者がクローズする。
-- `FsPool` は `MacDriver::fs_pool` でオンデマンド起動する。`submit` は `FsFuture` を返し、`submit_batch` は入力順序の `Vec<FsFuture<R>>` を返す。出力はいずれも `(FsOutcome, R)` である。`live_slot_cnt`、`in_flight_cnt`、`skipped_cancel_cnt`、`worker_qos` は観測用。
+- `hio_fsblock::FsPool` は `MacDriver::fs_pool` がオンデマンド起動。`submit` は `FsFuture` を返し、`submit_batch` は入順で並べた `Vec<FsFuture<R>>` を返し、出力はいずれも `(FsOutcome, R)`。`live_slot_cnt`、`in_flight_cnt`、`skipped_cancel_cnt`、`worker_qos` は観測用。
 - `FsOp` は `nop`、`callback`、および呼び出し側が記述子とバッファの生存を保証する非安全コンストラクタ `read_at`、`write_at` を提供する。future が早期に破棄された場合はリングスロットのキャンセルフラグでショートカットし、破棄されたペイロードはスロット脇に停車させ、コアスレッドが完了イベントをドレインする際に解放する。
 - コアスレッドとワーカースレッド間は 256 スロットの単一プロデューサ・単一コンシューマリング 2 本で、2 つのインデックスはそれぞれ 128 バイトキャッシュライン 1 本を占有する。ワーカースレッドのスリープ前とコアスレッドのノックベル前は `SeqCst` バリアを実行し、ARM64 でストアとロードの並べ替えによりウェイクアップが失われるのを防ぐ。ワーカースレッドは操作の panic を捕捉してエラー完了を publish し、リングスロットの恒久的な喪失を防ぐ。
-- `MacDriver` は `FsDriver` を実装する：`direct_supported`、`file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`、デフォルトの `file_drop`、および `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
-- Darwin には `O_DIRECT` がなく、`direct_supported` は真を返す。オープン時に `F_NOCACHE` で記述子の Unified バッファキャッシュを無効にし、このヒントを拒否するとオープンが失敗する。`no_cache` はキャッシュ無効にベストエフォートで対応する。通常の読み書きは `pread`・`pwrite` でワーカースレッドに委ね、1 回あたりの長さは `i32::MAX` 以内。`O_APPEND` ハンドルは `write` に切替える。XNU が `pwrite` でアペンドセマンティクスを失うためである。
+- `MacDriver` は `FsDriver` を実装：`file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`、デフォルトの `file_drop`、および `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
+- Darwin には `O_DIRECT` がなく、`Cap::direct_io` が真の場合、オープン時に `F_NOCACHE` でそのディスクリプタのユニファイドバッファキャッシュを無効化し、このヒントを拒否するとオープンが失敗する。`no_cache` はベストエフォートでキャッシュを無効化するのみ。通常リード・ライトはそれぞれ `pread` と `pwrite` でワーカースレッドに委ね、1 回あたりの長さは `i32::MAX` 以下。`O_APPEND` 付きハンドルは `write` に切り替える。XNU は `pwrite` で追記セマンティクスを破棄するため。
 - `file_sync` の `SyncMode::Data` と `SyncMode::Barrier` は `F_BARRIERFSYNC`、`SyncMode::Full` は `F_FULLFSYNC` を通す。ボリュームが対応コマンド非サポートの場合は `fsync` にフォールバックする。`fs_sync_dir` は `O_DIRECTORY` でディレクトリを開いてから `F_FULLFSYNC` を実行する。
-- `file_alloc` は `F_PREALLOCATE` と `F_PEOFPOSMODE` でターゲット末尾まで予約し、まず連続性を要求、失敗したら連続性を外して再試行する。`file_advise` は `F_RDAHEAD` でシーケンシャルプリフェッチを切替し、`Advise::DontNeed` は即リターンする。
+- `file_alloc` はまず `[off, off + len)` を `io_align` で外丸め、次に `F_PREALLOCATE` と `F_PEOFPOSMODE` でターゲット末尾まで事前割り当てする。まず連続性を要求し、失敗したら連続性を外して再試行。丸めが `i64::MAX` を超過する場合は元の区間を保持して範囲チェックに委ね、そもそも範囲外のリクエストは無効入力として返し、ラップアラウンドしない。
+- `F_NOCACHE` でオープンしたディスクリプタはユニファイドキャッシュを経ないため、リード・ライトバッファとファイル区間は `io_align` 境界にアライメントする必要がある。バッファ側は `hio_buf::AlignedBuf` が保証し、`file_advise` は `F_RDAHEAD` でシーケンシャルプリロードを切り替え、`Advise::DontNeed` は即座に返す。
 
 ### macOS 以外へのクロスビルド
 
-macOS 以外のターゲットでは、ドライバー・ネットワーク・ファイルモジュールをコンパイルせず、`MacError` と `From<MacError> for io::Error` のみエクスポートし、`platform` モジュールも存在しない。上位ワークスペースはこれにより Linux・Windows 等でクロスプラットフォームのコンパイルとチェックを完結できる。
+macOS 以外のターゲットではドライバ、ネットワーク、ファイルモジュールをコンパイルせず、`platform` モジュールも存在しない。crate は空のルートモジュールのみを保持する。上位ワークスペースは Linux、Windows などの環境でクロスプラットフォームコンパイルとチェックを完了できる。

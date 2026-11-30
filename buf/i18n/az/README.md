@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio işləmə vaxtı bufer fundamental təbəqəsi, tək-çekirdekli hadis dövrü üçün hizalı saxlama, sıxı görünüşlər, atomik olmayan lokal sahiblər, səhifə hizalı səhifə blok hovuzu və qutulanmayan oxuma-yazma birləşdiriciləri təmin edir.
+hio çalışma zamanı üçün bufer əsas təbəqəsi, tək-çəkrək hadisə dövrü üçün düz rətlənmiş saxlanma, sıx görünüş, atomik olmayan lokal sahiblik, səhifə-düz rətlənmiş səhifə bloku hovuzu və qutulaşmadan oxuma-yazma kombinatoru təmin edir.
 
-Tamamlaşan oxuma-yazma çağırışlarında kernel buferi saxladıqca istifadəçi məkanı eksklüziv imlec qoya bilməz, qaytarılanda bufer olduğu kimi geri verilməlidir. `hio_buf` bu məhdudiyyətləri tipə bəndir: ünvan ömrü boyunca sabit qalır, sahiblik tam olaraq verilərək yenidən qurulur, uğursuzluq və ya ləğv heç bir bölməni əritmir.
+Tamamlanma-şəkilli oxuma-yazma çağırışlarında kernel buferi saxladığı müddətdə istifadəçi modunda təkbaşına imlec qoyulmamalıdır, qayıtdan sonra bufer orijinal halında təhvil verilməlidir. `hio_buf` bu məhdudiyyətləri tiplərə bənd edir: ünvan həyat dövrü ərzində sabit qalır, sahiblik tam təhvil olunur və yenidən qurulur, uğursuzluq və ya ləğv zamanı bölmə axını baş vermir.
 
 ## Əsas xüsusiyyətlər
 
@@ -12,30 +10,36 @@ Tamamlaşan oxuma-yazma çağırışlarında kernel buferi saxladıqca istifadə
 - Ünvan sabitliyi: inline yük kernelə verilməzdən əvvəl ortaq bloka qaldırılır, tokeni köçürmək imleci əsassızlaşdırmır.
 - Sıxı görünüş: ofsetlər `u32`-də saxlanılır, təkrar kəsimlər bölmə tələb etmir.
 - Atomik olmayan sayğac: tək çekirdekdə adi int-lərlə sahib sayı idarə olunur, atomik təlimatlar ləğv edilir.
+- Sıx dəyişən sahiblik: `LocalBufMut` işarəli `Backing` vasitəsilə "çıl bölməni" və "paylaşılan başlığı" 32 bayta sığdırır, ön tərəf geri qaytarması ayrıca əsas ünvan sahəsi tələb etmir.
+- Tək bölmə dondurması: `LocalBufMut::with_shared_cap` birbaşa başlıq və yükü bölməyə alır, bundan sonra `freeze` yalnız mövcud başlığı ötürür, ikinci bölməni ləğv edir.
+- Aktiv bloq statistikasi: `BufPool::total_live_block_cnt` beş ölçü sinifinin istifadə olunan bloqlarını cəmləyir.
 - Hovuzdan sıfır kopyalama: dondurma yalnız sahibliyi köçürür, blok son görünüş azad olunduqda qaytarılır.
 - Boş qaytarış: aktiv hündürlük səviyyəsinə əsasən ya əlaqənin həll edilməsi, ya da daimi səhifələrin yerindəcə atılması seçilir.
+- Səhifə ölçüsünün bənzəməsi: `page_byte` prosesin əsas səhifəsini oxuyur, `io_align` əsas səhifənin və `ALIGN_4K`-ın böyüyünü götürür, `page_round_up` / `page_round_down` səhifə bloku xəritələməsi və geri qaytarma məsafəsi üçün xidmət edir; Apple Silicon-da 16 KiB səhifələr 4 KiB kimi qəbul edilmir.
 - Uğursuzluq buferi itməz: birləşdirici xəta və buferi birlikdə geri qaytarır.
 - İhtiyari `bytes`: `Bytes` və `BytesMut` sarğınları təqdim edir.
+- Default `no_std` + `alloc`: əməliyyat sistemi hədəfi olmasa belə kompilasiya olunur, `std` yalnız standart kitabxana səhv çevrilmələrini əlavə edir.
 
 ## Fayl düzülüşü
 
 - `src/lib.rs`: modul eksportları, bütün ictimai tiplər crate kökündən idxal olunur.
 - `src/error.rs`: `BufError` və `io::Error`-ə çevrilməsi.
-- `src/sys.rs`: privat sistem çağırışları, böyük səhifə hintləri, səhifə blok əlaqəsi və azad edilməsi, daimi səhifələrin atılması.
+- `src/sys.rs`: privat sistəm çağırışları və səhifə ölçüsü keşi, böyük səhifə göstərişləri, səhifə bloku xəritələməsi və azad edilməsi, davamlı səhifələrin atılması.
 - `src/raw.rs`: `IoPair`, və ihtiyari `bytes` asılılığında `ByteBuf` və `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` və `AlignedBuf`.
 - `src/slice.rs`: `Slice` və oxuma-yazma tərəflər üçün kəsim genişləndirmə xüsuliyyətləri `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` və tokenlər `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` və `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` və `ManagedBuf`, şəbəkə arxa tərəfinin idarə olunan qəbul buferlərinin təkrar istifadəsi üçün; `new` qurucuda `buf_len`-i ölçü sinifinə çevirir və keşləyir, `acquire` birbaşa bu sinfdən blok götürür, maksimum sinfdən yuxarı olduqda dəstəklənmədiyi bildirilir.
 - `src/comb.rs`: dörd birləşdirici xüsuliyyəti, və `copy_managed` və `copy_managed_pooled`.
 - `examples/buf_basic.rs`: tam icra olunan nümayiş.
 
 ## İstifadə və interfeys
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf`-un əsaslarını araşdırır: düz rətlənmiş saxlanma və sıx görünüş, atomik olmayan lokal sahiblik,
+//! səhifə-düz rətlənmiş səhifə bloku hovuzu və icarə-şəkilli axın kombinatoru,
+//! hamısı parçalanmış simulyasiya ötürmələrində sadə tək-fayl icraçı tərəfindən idarə olunur.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Mövcud əlaya `fut`-u tamamlanana qədər sür.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Aşağıdakı simulyasiya ötürmələrinin heç biri yandırma gözləmədən bitir, tək məşğul dövr kifayət edir.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Parça mənbəyi: tək `read` çağırışı ən çox `frag` bayt təhvil verir.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: Yükdə `pos`-dan `take` qədər oxuna bilən bayt var,
+    // məqsəd buferində `buf_cap()` qədər yazıla bilən bayt saxlayır.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: Yuxarıdakı kopyalama tamamilə ilk `take` baytını təyin etdi.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Parça məqsədi: tək `write` çağırışı ən çox `frag` bayt qəbul edir.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: Bölündəndən sonra hər öz buferi keçərli bir cədvəl məqamına uyğundur,
+      // `take` hələ də oxuna bilən intervalda qalır.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` bu çağırışda bərpası edilməmiş yeganə imlecdir.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// İdarə olunan mənbə: `fill_buf` ən çox `frag` bayt pəncərəni icarəyə verir.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Düz rətlənmiş saxlanma və sıx görünüş. `slice_mut` yazıla bilən pəncərəni açır,
+  // `read_exact` onu doldurur, `into_inner` sahibliyi qaytarır, sonra `slice`
+  // təyin edilmiş prefiksi oxuyur, ikinci bölmə aparılmır.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // İki öz bufer bir ayrılıb-toplanmış vektora birləşir, tək çağırış üçün istifadə olunur.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Lokal sahiblik. Donmuş prefiks və donmuş mətn eyni bölməni paylaşır,
+  // kəsik kopya yaranmır, blok yeganə sahibliyi qələbəyə aldığında geri qaytarılır.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Səhifə bloku hovuzu. Ən kiçik uyğun sinfdən bir blok götür, parça oxuma ilə doldur və kopyasız dondur;
+  // donmuş görünüşün yerdə edilməsində blok qaytarılır, boş səhifə bloku zonası növbəti qırtma zamanı xəritədən azad edilir.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // İcarə-şəkilli kombinator. `read_exact` parça mənbəsini doldurur, `write_all` parça məqsədini boşaldır,
+  // `copy_managed_pooled` idarə olunan oxuyucunun pəncərəsini eyni hovuzlaşdırılmış blokdan keçirir.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Tam icra olunan nümayiş [examples/buf_basic.rs](../../examples/buf_basic.rs)-də.
+Tam icra oluna bilən demo üçün [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs)-a baxın.
 
 ## İnterfeys
 
@@ -300,18 +301,17 @@ Tam icra olunan nümayiş [examples/buf_basic.rs](../../examples/buf_basic.rs)-d
 - `cap` / `len` / `is_empty`: qabiliyyət, görünən uzunluq və boşluq yoxlaması.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: ilk bayt ünvanı və görünən prefiks.
 - `clear` / `truncate` / `set_len`: bütün baytları gizlət, qısqalt, görünən uzunluğu tənzimlə; `set_len` `unsafe`-dir, qabiliyyətdən kənara çıxanda qabiliyyətə qısaltılır.
-- `hint_hugepage`: kernelə bu bölmə üçün böyük səhifə ilə dəstəklənməsini tələb et, `false` dəstək yoxdur, rədd edilib və ya hint ediləcək bayt yoxdur deməkdir.
 
 Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq kəsik hələ də etibarlıdır; `Deref`, `AsRef` və `AsMut` bütün görünən prefiksləri göstərir. `IoBuf` token ünvansız, qabiliyyət və uzunluqdur, `IoBufMut` isə tam qabiliyyəti kernelə verir.
 
 ### Sıxı görünüş
 
-`Slice<B>` alt bufer üzərində `start..end` saxlayır, iki ofset `u32`-ə sıxılır, `Slice<Vec<u8>>` dəqiq 32 bayt olur, təkrar kəsim bölmə tələb etmir.
+`Slice<B>` alt bufer üzərində `start..end` saxlayır, iki ofset `u32`-a sıxışdırılır, `Slice<Vec<u8>>` 64-bit hədəflərdə tam 32 bayt, 32-bit hədəflərdə 20 bayt, yenidən kəsmə bölmə tələb etmir.
 
 - `Slice::new` / `new_mut`: müvafiq olaraq təchiz edilmiş prefiks və yazıla bilən qabiliyyətə görə diapazon yoxlayır; hüdudan kənara `BufError::SliceOutOfBound`, son ofset `u32`-ə sığmadıqda `CapOverflow` qaytarır.
 - `into_inner` / `as_inner` / `as_inner_mut`: sahibliyi alma və ya qirayə götürmə, son ikisi görünüşdən çıxır.
 - `start` / `end` / `range`: görünüşün alt buferdəki mütləq ofsetləri.
-- `sub_slice` / `sub_slice_mut` / `flatten`: davam kəsimi, və ya iki görünüşü bir qatda birləşdirmək.
+- `flatten`: iki qat görünüşü bir qata birləşdirir, ofsetlər ən xarici buferə nisbətdə.
 - `IoBufExt::try_slice` / `slice`: hər oxuma-yalnız buferi üçün görünüş kəsimi, `slice` hüdudan kənara çıxanda panika atır.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: hər yazıla bilən bufer üçün yazıla bilən görünüş kəsimi.
 
@@ -354,6 +354,15 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 
 `LocalMutRaw` kernelə verilən tokendir; `LocalBufMut`-un `into_raw` görünən prefiksi verir, `into_raw_mut` tam qabiliyyəti verir.
 
+### Səhifə ölçüsü və düz rətlənmə
+
+`ALIGN_4K` (4096) yalnız birbaşa I/O üçün minimum düz rətlənmədir, kernel əsas səhifəsinə bərabər deyil: Apple Silicon-da əsas səhifə 16 KiB-dır, bəzi arm64 Linux-da isə 64 KiB. `PageArena`-ın xəritə uzunluğu, `discard_range`-in geri qaytarma məsafəsi və arxa tərəfin `F_NOCACHE`/birbaşa yazma ofsetləri hamısı əsas səhifəyə görə hesablanmalıdır.
+
+- `page_byte`: cari prosesin əsas səhifəsi, Unix-da `sysconf(_SC_PAGESIZE)` ilə təyin edilir; `feature = "std"` istifadə olunanда `OnceLock` ilə bir dəfə keşləyir, `no_std + alloc` quruluşunda hər sorğuda yoxlayır, `OnceLock` istifadə olunmur; Windows, Miri və çıplaq hədəflər üçün `ALIGN_4K`-a qayıdır.
+- `io_align`: `ALIGN_4K.max(page_byte())`, birbaşa I/O və təsvirci səviyyəli keşsiz ötürmələr bu hissəcni birlikdə istifadə edir.
+- `page_round_up` / `page_round_down`: uzunluğu yuxarıya/aşağıya tam əsas səhifəyə yuvarlaq edir; yuxarı yuvarlaqlaşma daşması zamanı `usize::MAX`-a doyma, bölmə tələb olunanда layout yoxlaması rədd edir.
+- `PageArena`: `try_new` özlüyü tam əsas səhifəyə yuxarıya yuvarlaqlaşdırır, `len` həmişə əsas səhifənin tam qatıdır; `discard_range` yalnız içəri tam əsas səhifəyə çəkər, səhifələr arası aralıq hələ yaşayan alt səhifə məlumatlarına zərər vermir.
+
 ### Səhifə blok hovuzu
 
 `SizeClass` beş dərəcə blok ölçüsüdür, `CLASS_CNT` 5-dir.
@@ -375,12 +384,14 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 - `trim_idle_rss`: artım nanosaniyə oxunuşlarını qəbul et, tam eksponensial ağırlıqlı hərəkətli ortalamayla hündürlük səviyyəsini təxmin et, boş səhifə blok arены əlaqəsini həll et və ya daimi səhifələri yerindəcə at, qaytarılan sayını qaytar.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktiv bloklar, əlaqəli səhifə blok arены və əlaqəli baytların sayı.
 - Kopyalama yalnız növbəti sayğacları artırır; son növbəti azad olunduqda, tam boş səhifə blok arены birbaşa əlaqəsi həll olunur, məşğul olanlar son blok qaytarıldıqda öz azad olurlar.
-- `ReclaimHook` həyata keçirir, `on_reclaim` `trim_idle_rss`-ə yönləndirir.
+- `PoolInner` `ReclaimHook`-u həyata keçirir, `BufPool`-un `on_reclaim` `trim_idle_rss`-ə yönləndirir.
+- `reclaim_weak`: bağlı paylaşılan hovuz vəziyyətini əks edən `Weak<dyn ReclaimHook>` qaytarır. Hük söhifə bloku zonası ilə birgə yaşayır, qaytarış hökümləməsini qeydiyyat zamanı yalnız `Weak` üçün mövcud olan `Rc<BufPool>` saxlanmasına ehtiyac qalmır.
 
 `PooledBuf` qirayə edilən yazıla bilən blokdur, ləğv, dondurma və ya token azad edilməsi blok aranya qaytarır.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: görünən uzunluq, blok ölçüsü, dərəcə və uzunluq tənzimi.
 - `as_slice` / `as_mut_slice` / `set_len`: görünən baytlar və `unsafe` uzunluq tənzimi.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: tam blokun təyin olunmamış görünüşü və ilk bayt ünvanı, `len` kəsintisinə tabe deyil; headroom/tailroom saxlayan çağırıcılar `len` sıfır olduqda istənilən ofseti birbaşa ünvanlaya bilir, əsas ünvanı öz keşləməzdən.
 - `freeze`: görünən baytları `LocalBuf`-a dondur, başlığı xüsusi azad edilmə geriçağrısı olan blok başlığı ilə əvəz et; hovuz növbəti bütövən azad olunduqda belə, son görünüş ləğv olunduqda blok düzgün aranya qaytarılır, boş dəyər birbaşa qaytarılır.
 - `IoBuf`, `IoBufMut` və `SetLen` həyata keçirir; token `PooledRaw` tam blok saxlayır.
 
@@ -390,7 +401,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 
 - `read_exact`: `0..buf_cap()` müddətini doldurur; ilk mərhələdə bufer birbaşa axına verilir, `Slice` əlavə olunmur, doldurulanda qaytarılır, yalnız qismən oxuma və ya `Interrupted` halında davam döngəsinə keçilir; qabiliyyət sıfırsa birbaşa uğur, `u32::MAX`-ı aşdıqda təhvil verməzdən əvvəl rədd edilir; mənbə əvvəl bitirsə `UnexpectedEof`, axın buferi kiçildirsə `InvalidData` qeyd olunur.
 - `write_all`: bütün təchiz edilmiş ön qısmı yazır; ilk mərhələ eyni şəkildə birbaşa buferi təhvil verir, bir dəfə yazılanda qaytarılır; qəbuledici heç bir bayt qəbul etmirsə `WriteZero` qeyd olunur.
-- `write_vec_all`: `total_len` üzrə bütün vektoru yaz, qismən yazmadan sonra daxili kursor qəbul olunmuş baytları gizlətir, növbəti dövr düzgün mövqedən davam edir.
+- `write_vec_all`: `total_len` üzrə bütün vektoru yazır, qismən yazmadan sonra daxili imlec qəbul edilmiş baytları gizlədir, növbəti tur düzgün mövqedə davam edir; `(nəticə, qəbul edilmiş bayt sayı, orijinal vektor)` qaytarır, uğursuzluqda da yazılmış prefiksi verir, çağırıcı buna görə tam yenidən oynadıla biləcəyini müəyyən edir.
 - `read_exact_at`: `&self` ilə `off`-dan ardıcıl müəyyən oxuma, ofset irəliləyişlə qaldırılır; ofsetlərin cəmi `u64`-dan kənara çıxarsa `BufError::OffsetOverflow`.
 - `write_all_at`: `&mut self` ilə eksklüziv müəyyən yazma, eyni növbət üzərində yazma çalxalanmasının qarşısını alır.
 
@@ -400,7 +411,8 @@ Bütün metodlar xəta olduqda bufer xəta ilə birlikdə qaytarılır.
 
 `copy_managed` və `copy_managed_pooled` idarə olunan oxucunun hər dəfə qirayə etdiyi pəncərəni yazma tərəfinə yazır, pəncərə əvvəl stonda kopyalanır, sonra `consume` ilə təqaüd etdirilir, sonra yazma təqdim olunur, beləliklə yazma oxucunun halqabufərdən istifadə etmir.
 
-- `copy_managed`: ilk raundda sabit 64 KB başlıqsız `LocalBufMut` vaxtıçıqlığı yerləşdirilir; sonrakı raundlarda `clear`-dən sonra `put_slice` çağırılır.
+- Hər ikisi eyni dövrü paylaşır: aniq saxlama özlüyü cari pəncərəyə çatmayan zaman yenidən alınır, əks halda təkrar istifadə olunur; pəncərə əvvəl aniq saxlamaya xam kopyalanır və `set_len` təyin edilir, sonra `consume` ilə emekliyə çıxarılır.
+- `copy_managed`: ilk turda sabit 64 KB başlıqsız `LocalBufMut` aniq saxlama bölməyə alır.
 - `copy_managed_pooled`: ilk dövr pəncərə ölçüsünə görə hovuzdan ən az sığan bloğu götürür, pəncərə böyüdükdə ən çox `K64`-ə qalxır, bütün dərəcələrdən kənara çıxarsa `InvalidInput` xətası; ston bloqu hovuzdan gəlir, uğursuzluq və ya ləğvdə birbaşa qaytarılır.
 - İkisi də yazma tərəfinin qəbul etdiyi ümumi bayt sayını qaytarır, sayğac `u64`-dan kənara çıxarsa `InvalidData`.
 
@@ -413,6 +425,17 @@ Bütün metodlar xəta olduqda bufer xəta ilə birlikdə qaytarılır.
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, və `Bytes` ilə iki istiqamətdə çevrilmə; `IoBuf` həyata keçirir, token `Bytes`-dir.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` və `SetLen` həyata keçirir, yazıla bilən ünvan tam qabiliyyəti örtür.
 
+### Xüsusiyyətlər və kompilasiya qapıları
+
+Default olaraq `std` aktivdir; söndürüldükdə `#![no_std]` + `alloc` ilə kompilasiya olunur, `aarch64-unknown-none`, `x86_64-unknown-none` kimi əməliyyat sistemi olmayan hədəflərdə işlədə bilir.
+
+- `default = ["std"]`: məzmun davranışını dəyişməz saxlayır.
+- `std`: yalnız `std::io::Error` çevrilmələrini əlavə edir, `hio_trait/std`, `thiserror/std` və seçili `bytes/std`-ı ötürür.
+- `bytes`: `ByteBuf` və `ByteBufMut`-u aktivləşdirir; `bytes` öz default xüsusiyyətlərini söndürür, ona görə `no_std` altında da istifadə oluna bilir.
+- Unix-in `libc` asılılığı default xüsusiyyətləri söndürür, `--no-default-features`-ın `#![no_std]` quruluşu belə işləyə bilir.
+
+`std` olmasa belə, `BufError` yenə `hio_trait::IoError`-a çevrilə bilir, yalnız `std::io::Error` çevrilməsi qapılanır. Çıplaq hədəflərdə səhifə bloku bölmələri qlobal bölməçinin `alloc_zeroed`-ından keçir, azad edilmə `dealloc`-dan, `discard_chunk` `false` qaytarır.
+
 ### Xəta
 
-`BufError` `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` və `OffsetOverflow { off, delta }` üç variantı var, `io::Error`-ə çevrildikdə hamısı `InvalidInput`-ə yönləndirilir.
+`BufError`-da üç variant var: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` və `OffsetOverflow { off, delta }`. `std` aktiv olanda `io::Error`-a çevrilmə birlikdə `InvalidInput`-a xəritələnir; istənilən xüsusiyyət kombinasiyasında `hio_trait::IoError`-a çevrilmə mümkün.

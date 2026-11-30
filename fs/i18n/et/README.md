@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio asünkromne failisüsteemi kiht.
+hio asünkroonne failisüsteemikiht.
 
 Ühe avamise, paari positsioneeritud edastuse ja vabade operatsioonide rühma kaudu hõlmab see salvestusmootori kõige diskil olevad vajadused: nihekauguse järgi lugemine ja kirjutamine, kolm püsivuse taset, mahu varumine, puhvrite viited, kataloogi loomine, ümbernimetamine ja loetelu.
 
@@ -21,31 +19,30 @@ Kõikide teeparade omavad sõltumatut eluaega. Lühikese eluajaga kohalik tee sa
 - Draiver on kontekst: `OpenOpt::new(driver)` mäletab draiveri, `open` tagastab otse `File`. `File` teostab samal ajal `AsyncReadAtRent`, `AsyncWriteAtRent` ja `AsDriverFile`; nihekauguse järgi lugemine ei liiguta kursorit, mitu lugijat võib jagada sama käsuaja.
 - Kolm sünkronisatsiooni taset: `sync_data` puhastab ainult andmed, `sync_barrier` kirjutab diskile ka metandmed, `sync_all` jõuab seadme kirjutamispuhvri taha (macOS-il on see `F_FULLFSYNC`).
 - Sektorite automaatne liitmine: `DirectBufWriter` hoiab siseselt ühe sektorijoondatud puhvrit; täie sektori kirjutamisel toimub kohe diskikirjutus, `flush` täiustab viimase bloki vastavalt `FlushMode` – kas nullitäide või algsel sektori lugemine tagasi, et säilitada selle lõpus olevaid baite. Kuumal teel puudub kopaeramus.
-- Pangutatud voolulugemine ja kirjutamine: `FileBufReader` ja `FileBufWriter` laenavad vajaduse korral ploki [BufPool](https://docs.rs/hio_buf) alt, tühistavad seejärel; tühjaksjäänud käsuajad ei hõiva mällu.
+- Punditud vooglugemine ja kirjutamine: `FileBufReader` ja `FileBufWriter` laenavad blokke [BufPool](https://docs.rs/hio_buf) vajaduspõhiselt, tühjaks jäänud blokid tagastatakse kohe, vabad käsitlused ei hõivi mälupaika.
 - Nullkopia ilma ristuvast sõltuvusest: `send_file` nõuab ainult `SendFileDriver`it, `AsDriverFile`t ja `AsDriverSock`i, kontrollib, et fail ja sokkel pärinevad samast draiverist, ja annab seejärel taustlausele signaali käivitada `sendfile`, `SPLICE` või `TransmitFile`; seetõttu see pakett ei sõltu ühestki võrguprotokollipaketist.
 - Käsitule lineaarne omandus: `close` tarbib käsituule ja ootab draiveri asünkroonset sulgemist; lõpetaja vabastab käsituule sünkroonselt kutsuva lõngu kaudu `file_drop`i abil, ilma mälujagamiseta ega täitjast sõltuvuseta.
 
-## Moodulite ülesehitus
+## Failide paigutus
 
-- `src/error.rs`: `FsError` harud `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`, `Result` pseudonimi ja konversioon `std::io::Error`i.
+- `src/error.rs`: `FsError` variandid `Io`, `InvalidSectorSize`, `DriverMismatch`, `Result`-alias ja teisendus `std::io::Error`-tüübiks.
 - `src/opt.rs`: `OpenOpt` ahelakujuline ehitaja, hõlmab lugemist-kirjutamist, loomist, eksklusiivset loomist, lõikamist, lisamist, otsekirjutamist, puhverduta režiimi ja õigusebitse.
 - `src/file.rs`: `File` avamine, positsioneeritud edastamine, täiustav lugemine ja tühjendav kirjutamine, sünkroniseerimine, lõikamine, varumine, viited, metandmed ja sulgemine.
 - `src/op.rs`: kogu faili lugemise ja kirjutamise ning kataloogihalduse vabad funktsioonid, võtavad vastu draiveri ja tee.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ja `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ja `FileBufWriter`, jagatud katkestusejärgne katse ja vahemaandumisring.
+- `src/watch.rs`: `FileWatch`, kitsendab kausta jälgimise ühe failinimeni.
 - `src/send_file.rs`: `send_file` ja `send_file_fallback`.
 - `examples/fs_direct.rs`: täielik näide, mis kirjutab mittepuhverdatult paaritu pikkusega fragmente ja seejärel lugemise tagasi kaudu pangutatud lugijat kontrollimiseks.
 
-## Kasutusnäited
+## Kasutus ja liides
 
 Järgnev täielik, täidetav näide vastab `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Kirjutab paaritu pikkusega murdüksusi puhverteta faili sektorikohanenud kirjutaja kaudu, loe seejärel tagasi punditud lugemise kaudu.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simuleeritud tagakont hoiab kogu näidise mälus, nii et seda saab töötada mis tahes keskkonnas, puudutamata reaalseid kirjeldusid. Igal future'il on
+//! järgnev väike ring, mis teda ajendab lõpuni, eksekutorit kasutamata.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Kirjutajale antud murdüksuste suurused, kõik sektoriga kohanemata.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Kaust, kuhu näidis kirjutatakse.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Küsitluse `fut` sammu vahelt, ajendades seda kuni lõpuni.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Enne kui tagakont toetust deklareerib, keeldub simuleeritud tagakont puhverta avamisest.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Suvalise pikkusega murdüksused, mis voogustatakse täis sektoriteks.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Viimase sektori nullitäide lõigatakse tagasi loogilise pikkuse juurde.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Ühe pundibloki kaudu tagasi lugedes saadakse täpselt need baidid.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` võtab aluskihi `hio_trait::OpenOpt`, `driver` võtab seotud draiveri.
+`raw_opt` võtab aluse `hio_trait::OpenOpt`, `driver` võtab seotud draiveri.
 
 ### Positsioneeritud edastamine ja salvestushaldus
 

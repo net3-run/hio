@@ -6,11 +6,11 @@ Slojevi se omogućavaju po potrebi: mreža (TCP/UDP/UDS), fajlovi, DNS, TLS, HTT
 
 ## Ključne karakteristike
 
-- Jedna zavisnost: aplikacija piše samo `use hio::...`, backend i domenski paketi se statički asembiraju putem feature-a, izbor platforme se ne pojavljuje na svakom pozivu.
+- Једна зависност: апликација пише само `use hio::...`; бекенд и доменске пакете статички састављају могућности, избор платформи не утиче на сваки позив.
 - Isključenje po jezgru: jedan `Runtime` pokreće jedno jezgro, zadaci ne zahtevaju `Send`; drajver, buffer pool i redovi ostaju unutar sopstvenog thread-a.
 - Statičke platforme alijase: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` se vezuju za ciljni sistem u vreme kompajliranja; poslovan kod se na osnovu toga monomorfizuje.
 - Hardverski profili: `RuntimeBuilder` na osnovu preset-a i hardverskog otkrivanja izračunava dubinu prstena, način čekanja i gornju granicu blokirajućeg pool-a; `Runtime::profile` izveštava o vrednostima koje su stvarno na snazi.
-- Dvolični ulaz: `Runtime::block_on` za ručno pokretanje, `#[hio::main]` i `#[hio::test]` u vreme kompajliranja asembiraju ulaz za jedno jezgro ili simetrično višejezgro.
+- Двоструки улаз: `Runtime::block_on` се ручно покреће, `#[hio::main]` и `#[hio::test]` на нивоу компилације састављају улаз за једно језгро или симетрично више језги.
 - Orogonalne feature-ovi: mreža, fajlovi, DNS, TLS, HTTP, signali, kanali, međujezgro mreža – svaki se kontroliše zasebno; neaktivni slojevi ne ulaze u graf zavisnosti.
 - Bare-metal facada: za `target_os = "none"` kompajliranje sa `#![no_std]` + `alloc`, zadržavaju se domenski tipovi, a uklanja se host-specifičan `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` i `#[hio::test]` se re-eksportuju iz [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pod `macro` feature-om. Podrazumevano `mode = "master"`; za `mode = "each"` svako jezgro izvršava svoju kopiju, a vraća se vrednost jezgra 0.
+`#[hio::main]` и `#[hio::test]` поново се извозе преко [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) под могућношћу `macro`. Подразумевана вредност: `mode = "master"`; када је `mode = "each"`, свако језгро покреће сопствени примерак, враћајући вредност језгра број 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Re-eksportovanje modula
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` izlažu tipe odgovarajućih crate-ova putem feature-a. `hio::time` obezbeđuje `sleep`, `timeout` i `interval`; `hio::topo` obezbeđuje otkrivanje topologije, listu dostupnih jezgri i vezivanje za jezgro.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` излагају типове одговарајућих крејта према могућностима. `hio::time` пружа `sleep`, `timeout` и `interval`; `hio::topo` пружа откривање топологије, листу доступних језги и везивање за језгро.
 
 ## Feature gating
 
 | Feature    | Poteže                          | Novi kapaciteti                                      |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | default    | `macro`                         | `Runtime`, platformski alijasi i makro ulazi         |
-| `macro`    | ne                              | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Без                             | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | ne                              | `hio::sync` single-core sinhronizacione primitive    |
-| `mesh`     | ne                              | `hio::mesh` međujezgro skeduliranje                   |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blokirajući i asinhroni kanali            |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
-| `net`      | backend `net`                   | `hio::net` soket podloga                               |
-| `tcp`      | `net`                           | `hio::tcp` TCP tok i slušanje                          |
-| `udp`      | `net`                           | `hio::udp` datagrami i batch slanje/prijem            |
-| `uds`      | `net`                           | `hio::uds` Unix domenski soketi                       |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` rešalaz                                   |
-| `fs`       | backend `fs`                    | `hio::fs` asinhroni fajlovi                           |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS tok                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP klijent                                |
+| `sync`     | Без                             | Синхронизоване примитиве за једно језгро у `hio::sync` |
+| `mesh`     | Без                             | Међујезгроно распоређивање у `hio::mesh`              |
+| `chan`     | `hio_chan/rt`                   | Блокирајући и асинхрони канали у `hio::chan`          |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | Бекенд `net`                   | Основа за сокете у `hio::net`                         |
+| `tcp`      | `net`                           | TCP ток и слушање у `hio::tcp`                        |
+| `udp`      | `net`                           | Датаграми и групно слање/примање у `hio::udp`         |
+| `uds`      | `net`                           | Unix доменски сокети у `hio::uds`                     |
+| `dns`      | `net`, `udp`, `sync`           | DNS резолвер у `hio::dns`                              |
+| `fs`       | Бекенд `fs`                    | Асинхронске датотеке у `hio::fs`                      |
+| `tls`      | `hio_tls/ktls`                  | TLS ток у `hio::tls`                                  |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | HTTP клијент у `hio::req`                             |
 | `req-json` | `req`                           | JSON zahtevno telo                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` signalni tok                             |
-| `shm`      | `chan`                          | `hio::shm` deljena memorija                            |
-| `watch`    | backend `watch`                 | `hio::watch` posmatranje direktorijuma i mount-ova   |
-| `proc`     | backend `proc`                  | `hio::proc` podproces                                 |
-| `tty`      | backend `tty`                   | `hio::tty` informacije o terminalu                    |
+| `signal`   | `hio_signal`                    | Ток сигнала у `hio::signal`                           |
+| `shm`      | `chan`                          | Заједничка меморија у `hio::shm`                      |
+| `watch`    | Бекенд `watch`                 | Пратење директоријума и монтирања у `hio::watch`      |
+| `proc`     | Бекенд `proc`                  | Подпроцеси у `hio::proc`                              |
+| `tty`      | Бекенд `tty`                   | Подаци о терминалу у `hio::tty`                       |
 | `ext`      | `fs`, `net` ekstenzije          | proširene opcije fajlova i soketa                     |
 | `pass`     | `uds`                           | proslaganje Unix domenskih deskriptora                |
-| `bare`     | `hio_bare`                      | bare-metal backend                                    |
+| `bare`     | `hio_bare`                      | Бекенд за голо железо                                 |
 | `full`     | sve                             | kompletna asamblija                                    |
 
 `target_os = "none"` dozvoljava samo `bare`, `net`, `fs` i `watch` sečeve: host-specifični `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` i `mock` nisu dostupni na bare-metalu, a pri aktivaciji se emituje `compile_error!` sa jasnom dijagnozom.

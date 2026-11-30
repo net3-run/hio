@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio-ის ასინქრონი ფაილური სისტემის ფენა.
+hio-ის ასინქრონული ფაილური სისტემის ფენა.
 
 ერთი გახსნით, წყვილი ფიქსირებული გადაცემითა და თავისუფალი ოპერაციების სრული ჯგუფით ის გარს აწერს სტორაჟის მამძერის ყველა მოთხოვნას დისკის მიმართ: წაკითხვა-დაწერა ამოწოლით, სამფეხიანი გადამტვირთვლობა, სივრცის წინასწარი გამოყოფა, კეშის გაფრთხილება, კატალოგის შექმნა, გადარქმევა და სია.
 
@@ -21,31 +19,30 @@ hio-ის ასინქრონი ფაილური სისტემ�
 - მამძერი კონტექსტია: `OpenOpt::new(driver)` მამძერს ახსოვს, `open` პირდაპირ `File`-ს დაბრუნავს; `File` ერთდროულად ახორციელებს `AsyncReadAtRent`-ს, `AsyncWriteAtRent`-ს და `AsDriverFile`-ს, ამოწოლით წაკითხვა კურსორს არ აწევს, რამდენიმე მკითხველი ერთ handle-ს იზიარებს.
 - სამფეხიანი სინქრონიზაცია: `sync_data` მხოლოდ მონაცემებს ამტვერავს, `sync_barrier` მეტამონაცემებით ერთად დისკზე წერს, `sync_all` მოწყობილობის წერის კეშის მიღმა მიდის (macOS-ზე ეს `F_FULLFSYNC`-ია).
 - სექტორის ავტომატური აწყობა: `DirectBufWriter` შიდად ინახავს სექტორისთანაბრად გასწორებულ ბუფერს; სრული სექტორის შევსებისას მყისიერად დისკზე წერს, `flush` დროს `FlushMode`-ის მიხედვით ბოლო ბლოკს ავსებს — ნულებით შევსება ან თავდაპირველი სექტორის ხელახლა წაკითხვით ბოლო ბაიტების შენახვით. ცხელ მარშრუტზე გამოყოფა არ არის.
-- სრდიანი სტრიმული წაკითხვა-დაწერა: `FileBufReader` და `FileBufWriter` [BufPool](https://docs.rs/hio_buf)-დან საჭიროებისამებრ ბლოკებს ითხოვენ; დაცარიელებისთანავე ბრუნავენ, დამუხტული handle მეხსიერას არ იკავებს.
+- პულისებრი ნაკადური წაკითხვა-ჩაწერა: `FileBufReader` და `FileBufWriter` [BufPool](https://docs.rs/hio_buf)-დან საჭიროებისამებრ სესხებს ბლოკებს, ცარილებისთანავე დაბრუნავს, უქმე ხელბეწუდები მეხსიერას არ იკავებს.
 - ნულოვანი გადმოწერა გარე კავშირების გარეშე: `send_file` მხოლოდ `SendFileDriver`-ს, `AsDriverFile`-ს და `AsDriverSock`-ს მოითხოვს, ჯერ შემოწმებს, რომ ფაილი და სოკეტი ერთ მამძერს ეკუთვნით, შემდეგ ბექენდს უცხადებს `sendfile`-ის, `SPLICE`-ის ან `TransmitFile`-ის გასაშვებად; შესაბამისად, ეს პაკეტი არცერთ ქსელური პროტოკოლის პაკეტზე არ არის დასახარჯული.
 - მიმაგრების ხაზოვანი მფლობელობა: `close` ითვნებს მიმაგრებას და ელოდება მოწოდებით ასინქრონულ დახურვას; დისტრუქცია კი `file_drop`-ის მეშვეობით სინქრონულად ათავისუფლებს მიმაგრებას მოწონების ხაზში, ალოკაციის გარეშე და არ არის დამოკიდებული ექსეკუტორზე.
 
-## მოდულის სტრუქტურა
+## ფაილების განლაგება
 
-- `src/error.rs`: `FsError`-ის `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` გაშლილები, `Result`-ის ფსევდონიმი და `std::io::Error`-ზე გარდაქმნა.
+- `src/error.rs`: `FsError`-ის `Io`, `InvalidSectorSize`, `DriverMismatch` ფილები, `Result` ალიასი და `std::io::Error`-ისკენ კონვერსია.
 - `src/opt.rs`: `OpenOpt`-ის ზეგდამოკიდებული აგებელი, რომელიც სრულად ხურავს წაკითხვა-დაწერას, შექმნას, ექსკლუზიურ შექმნას, მოკვეთვას, დამატებას, პირდაპირ წერას, კეშის გარეშე მუშაობას და უფლებების ბიტებს.
 - `src/file.rs`: `File`-ის გახსნა, ფიქსირებული გადაცემა, შევსების წაკითხვა და ცარიელების დაწერა, სინქრონიზაცია, მოკვეთვა, წინასწარი გამოყოფა, გაფრთხილება, მეტამონაცემები და დახურვა.
 - `src/op.rs`: მთლიანი ფაილის წაკითხვა-დაწერისა და კატალოგის მართვის თავისუფალი ფუნქციები, რომლებიც მამძერსა და მისამართს იღებენ.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` და `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` და `FileBufWriter`, საზოგადო ჩავარდნის ხელახლა მცდელობისა და დროებითი ბუფერის ციკლი.
+- `src/watch.rs`: `FileWatch`, კატალოგის მონიტორინგი ერთ მარტო ფაილის სახელამდე შევიწროება.
 - `src/send_file.rs`: `send_file` და `send_file_fallback`.
 - `examples/fs_direct.rs`: სრული დემონსტრაცია — არაბუფერული წერა კენტ ნაწილობით, შემდეგ სრდიანი მკითხველით ხელახლა წაკითხვა და ვალიდაცია.
 
-## გამოყენების მაგალითი
+## გამოყენება და ინტერფეისი
 
 ქვემოთ მოცემული სრული გასაშვები მაგალიტი `examples/fs_direct.rs`-ს შეესაბამება:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! სექტორზე მორგებული ჩამწერით ურიკი სიგრძის ნაწილები ბაფერს გარე ფაილში ჩაწერა, შემდეგ პულისებრი წაკითხვით უკან წაკითხვა.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! სიმულაციური backend მთლიან მაგალითს მეხსიერაში ინახავს, ამიტომ ნამდვილი დესკრიპტორების შეხება გარეშე ნებისმიერ გარემოში იმუშავებს. ყოველი future-ს
+//! ქვემოთ მოცემული მცირე ციკლი აწერს, executor crate-ის გარეშე.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// ჩამწერისთვის გადაცემული ნაწილების ზომა, ყველა სექტორზე არ არის მორგებული.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// მაგალითის ჩაწერის კატალოგი.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// ციკლის ნაბიჯებს შორის `fut`-ის გამოკითხვით მისი განვითარება სრულდებასავალ.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // backend მხარდაჭერის გამოცხადებამდე, სიმულაციური backend უარს ამბობს ბაფერს გარე გახსნაზე.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ნებისმიერი სიგრძის ნაწილები, ნაკადით მთლიან სექტორად აერთიანებული.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // ბოლო სექტორის ნულოვანი შევსების მოკვეთა ლოგიკურ სიგრძემდე.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // ერთ pool-ის ბლოკით წაკითხვით ზუსტად იმ ბაიტების მიღება.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` ძირითადი `hio_trait::OpenOpt`-ს ამოიღებს, `driver` მიმჭვრეულ მამძერს.
+`raw_opt` მოიღებს ქვესაფის `hio_trait::OpenOpt`-ს, `driver` მოიღებს დაკავშირებულ დრაივერს.
 
 ### ფიქსირებული გადაცემა და სტორაჟის მართვა
 

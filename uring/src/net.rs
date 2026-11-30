@@ -19,7 +19,6 @@ use std::{
 };
 
 #[cfg(all(feature = "tcp", not(feature = "ktls")))]
-use hio_trait::AsKtlsFd;
 use hio_trait::{Domain, IoError, SockType};
 
 use crate::uring::DriverInner;

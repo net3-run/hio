@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio-ren sistema-izozgailu sinolikoko geruza.
+hio-ren sistema fitxategi asinkronoaren geruza.
 
 Irekera bakar, desplazamendu finkoko transferentzia-pare bat eta aske-eragitzearren multzo batez estaltzen ditu biltegiratze-motorrak diskoari egotzi ditzaketen behar guztiak: desplazamenduaren arabera irakurketa/idazketa, hiru mailako iraungarritasuna, espazioaren aurrez-aurrekoa, cacheko iradokizunak, direktorioen sortzea, izendatzea eta zerrendatzea.
 
@@ -21,31 +19,30 @@ Bide-argumentu guztiek bizitzaldi-berezia dute. Bizitzaldi-lurako bide lokalak e
 - Gidatzailea da testuingurua: `OpenOpt::new(driver)` gidatzailea gogoratzen du, eta `open`-ek zuzenean `File` itzultzen du. `File`-k `AsyncReadAtRent`, `AsyncWriteAtRent` eta `AsDriverFile` inplementatzen ditu oraino; desplazamenduan irakurketa egiteak ez du kursorea aurrera eramaten, irakule anitzek esku-leiho bera partekatu dezakete.
 - Hiru mailako sinkronizazioa: `sync_data`-k datuak soilik bustitzen ditu, `sync_barrier`-k metadatuak ere diskoan finkatzen ditu, eta `sync_all`-k gailuko idazketa-cachearen atik doa (macOS-n `F_FULLFSYNC` da).
 - Sektoreen automatiko-konbinatzea: `DirectBufWriter`-k sektore-marratuko bufer barnean du; sektore osoa bete ahala berehala diskoan finkatzen da, eta `flush`-en `FlushMode`-ren arabera betetzen da azken blokea: zero-betetzea edo jatorrizko sektorea berriro irakurrita bere amaierako byteak gordetzen dira. Bide berroan ez dago pila-eskura.
-- Piletako irteera/sarrera: `FileBufReader` eta `FileBufWriter`-k [BufPool](https://docs.rs/hio_buf)-tik blokeak maileguan hartzen dituzte behar izanez; hutsa denean itzultzen dute, eta esku-leiho inaktiboek ez dute memoria okupatzen.
+- Piletako irakurketa-idazketa isurtzailea: `FileBufReader` eta `FileBufWriter` [BufPool](https://docs.rs/hio_buf)-etik eskaletan blokeak hartzen dituzte, hutsik dagoenean itzultzen dituzte, eta erabili gabeko eskurakerek ez dute memoria erabiltzen.
 - Menpekotasun-bikoiak gabeko kopiatu gabe: `send_file`-k `SendFileDriver`, `AsDriverFile` eta `AsDriverSock` soilik baldintzatzen ditu; lehenik egiaztatzen du fitxategia eta socket-ak gidatzaile bera datozela, eta gero atekoari ematen dio `sendfile`, `SPLICE` edo `TransmitFile` abiarazteko; pake honek, beraz, ez du sare-protokolorik behar.
 - Handlearen jabetza lineala: `close`-ek handlea kontsumitzen du eta kontrolatzailearen itxiera asinkronoaren zain egoten da; suntsiketan, berriz, `file_drop` bidez handlea deitzailearen harian sinkronikoki askatzen da, esleipenik gabe eta exekutzailearen mende egon gabe.
 
-## Moduluen egitura
+## Fitxategien antolaketa
 
-- `src/error.rs`: `FsError`-ren `Io`, `Closed`, `InvalidSectorSize` eta `DriverMismatch` adarrak, `Result` izen-deia eta `std::io::Error`-ra bihurketa.
+- `src/error.rs`: `FsError`-ren `Io`, `InvalidSectorSize` eta `DriverMismatch` adarrak, `Result` aliasa eta `std::io::Error`-ra bihurtzea.
 - `src/opt.rs`: `OpenOpt` kate-formako eraikitzailea, irakurketa/idazketa, sortzea, sortu-esklusiboa, moztzea, gehitzea, zuzenean idaztea, cache-a ez ezabatzea eta baimen-bitak estaltzen dituena.
 - `src/file.rs`: `File`-ren irekiera, desplazamendu finkoko transferentziak, betetako irakurketa eta hutsatutako idazketa, sinkronizazioa, moztzea, aurrez-aurrekoa, iradokizunak, metadatuak eta itxiera.
 - `src/op.rs`: fitxategi osoaren irakurketa/idazketa eta direktorio-kudeaketarako funtzio askeak; gidatzailea eta bidea jasoten dituzte.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` eta `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` eta `FileBufWriter`; partekatutako interruptzio-erruzi- eta biltegiratze-begizta.
+- `src/watch.rs`: `FileWatch`; direktorioaren gainbegiratzea fitxategi-izen bakarrera murrizten du.
 - `src/send_file.rs`: `send_file` eta `send_file_fallback`.
 - `examples/fs_direct.rs`: buferik gabeko idazketa bidez luzera arraroako zatikiak idaztea eta gero piletako irakulearen bidez berriro irakurrita egiaztatzea, erakutsaldia osoa.
 
-## Erabilera-adibideak
+## Erabilera eta interfazea
 
 Hona hemen `examples/fs_direct.rs`-ri dagokion adibide osoko eta egiteko:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Sectorrekin lerrokatutako idazle bidez luzeera bakoitiko zatiketak tamponerik gabeko fitxategi batean idazten dira, eta gero piletako irakurle bidez itzuli-irakurri.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simulatutako atzeak adibide osoa memorian gordetzen du; beraz, deskribadore errealekin jokatu gabe ingurune edozeinetan exekuta daiteke. Futur bakoitzak
+//! beheko begizta txikiak gidatzen du; exekutatzaile cratea ez da beharrezkoa.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Idazleari ematen diren zatiketen tamainak, guztiak sectorrekin lerrokatu gabeak.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Adibidea idazten duen direktorioa.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Begiztako urratzen artean `fut`-ri poll egin, osatu arte gidatuz.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Atzeak eustea adierazi aurretik, simulatutako atzek tamponerik gabeko irekierak baztertzen ditu.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Luzeera edozeingo zatiketak, isurtzen dira sector osoetan konposatzeko.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Azken sectoraren zero-beteera luze logikoera moztu.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Pool-eko bloke bat bidez irakurri eta itzuli, zehazki byte horiek lortuz.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt`-k azpiko `hio_trait::OpenOpt` ateratzen du, eta `driver`-k lotutako gidatzailea.
+`raw_opt`-k oinarrian dagoen `hio_trait::OpenOpt` ateratzen du, eta `driver`-rek lotutako gidaria ateratzen du.
 
 ### Desplazamendu finkoko transferentziak eta biltegiratze-kudeaketa
 

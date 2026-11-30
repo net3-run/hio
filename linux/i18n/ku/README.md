@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Parêzgeha Linuxê ya runtime-ya hio, bi awayekî rast li ser rêza navîn a xwerû ya `io_uring` hatiye çêkirin, û ji zivirra pêkanîna yekqövmî re teşxîsên topolîjî, xîmkirina tevlihev, qutiyên pelê dewletkirî, TCP, TLS-ya navîn, birêvebirina komî û komkirina beşî ya UDP, qutikên doméya Unix û şêweyên asincron ên pelê pêşkêş dike.
+بەشەکی پشتى Linux بۆ ڕوونکردنەوەی hio، کە ڕوودانى ڕووداوەکانى تەواوکارى `io_uring` و ڕوودانى ڕووداوەکانى ئامادەکارى `epoll` پێشکەش دەکات، و بۆ لوپاوى جێبەجێکردنى تک-نوک دۆزینەوەى تۆپۆلۆجى، ڕاوەستاندنى نێوان هێلکەکان، شوێنە فیکسکراوەی فایل، TCP، TLSى کەرنێل، پلاتى UDP و کۆکردنەوەى پارچەکان، سیستەمى ئاسۆسى یەکگرتووى Unix و پرۆسەیی نەئاسۆسى فایل دەدات.
 
-Daxwazên navîn ên qedandî heta vegerê barêjer û rewşa dîskrîpsyonê digirin, zivirên sîstema adî jî bi tu zivirra ve girêdayî nabin. `hio_linux` nimûneya zivir, qutiyên rêwît û havîna barêjerê li ser yek qövmê karkirinê dewlet dike, û tenê destûra xîmkirinê ya `LinuxWake` di navbera zivirên de dihewîne; xîmkirin pêşî bi ala entegre ya hevpar a hişyarbûnê tê kirin, qövmên karkirinê yên di pêvajoyekê de dikarin bûyerên qedandî bi awayekî rast bi rêya zivirra nameyê radest bikin.
+هەر بڵاوکراوێک بەپێی ژوورى ڕوونکردنەوە بەشەکی پشتى بە شێوەی خۆکار هەڵدەگرێت: کەرنێلى نوێ `io_uring`، کەرنێلى کۆن یان کۆنتینەرى سنووردار گەڕانەوە بۆ `epoll`. هەردوو لوپا هەمان قەندەرى ڕووقارى کۆمەڵەیی پێشکەش دەکەن، `LinuxDriver` و هەموو کەرەسەکان هەڵبژاردنى کاتى کۆمپایلن، قەندەرى پرۆتۆکۆل پێویستى هەستکردن بە جۆرى ڕاستەقینە نییە.
+
+داواکارییە ناوی کەرنێلنى تەواوکارى تا گەڕانەوە هەمیشە بۆر و دۆخى ناسنامە دەگرێت، هێلکەى سیستەمى ئاسایی سەربوختى هیچ لوپایەک نییە. `hio_linux` لوپاى نموونەیی، شوێنە چالاکەکان و گردى بۆرەکان سەربوخت دەکاتە تاک نوکى کار، تەنیا کەرەسى ڕاوەستاندنى هاوبەشى `LinuxWake` نێوان هێلکەکان دەبەخشێت؛ ڕاوەستاندن سەرەتا ڕێڕەوى نیشانەى خەوى ئاتۆمى هاوبەشى دەگرێت، نوکى کارى هەمان پرۆسەس دەتوانێت ڕاستەوخۆ بە لوپاى پەیام ڕووداوى تەواوکارى بگەیێنێت.
 
 ## Taybetmendiyên Sereke
 
+- گونجاندنى خۆکارى دوو بەشەکی پشتى: `LinuxBackend` جیاوازى جۆرى خۆکار، زۆرکردنى `io_uring` و زۆرکردنى `epoll`؛ جۆرى خۆکار ئەنجامى دۆزینەوەیەکە لە کاشى سێ-دۆخى ئاستى پرۆسى (نەناسراو، بەکارهێنان، نابەکار) دەپارێزێت. کاتى نەناسراو سەرەتا `io_uring_disabled` پشکێنێت و دواتر لوپاى ڕاستەقینە دروست بکات، سەرکەوتوو بەکارهێنان تۆمار دەکات، نەهێشتنى توانا نابەکار تۆمار دەکات؛ کاتى بەکارهێنان ڕاستەوخۆ لوپا دروست دەکات، ئەگەر لە کاتى کارکردندا خۆپەرەزین بکاتەوە دەبێتە نابەکار؛ کاتى نابەکار ڕاستەوخۆ `epoll` دەگرێت. قەرەبووى لێوانى سەرچاوە تەنیا گەڕانەوەیە، کاش نەگۆڕێت.
+- شکست گەڕانەوەیە: ئەگەر `io_uring_setup` `ENOSYS`، `EPERM`، `EACCES` یان `EINVAL` گەڕێنێت، هەتاهەتا نابەکار تۆمار دەکرێت و گەڕانەوە بۆ `epoll`؛ سیستەمى `io_uring_disabled=2` پشکینین ناکات. هەڵەکانى ترى جگە لە قەرەبووى لێوانى بەدوایەوە دەنێردرێن و لە کاشدا پارێزراو نەبن.
+- کەرەسەکان نێوان دوو بەشەکی پشتى خێرا هەڵە ڕاپۆرت دەکەن: ئەگەر سیستەمى ئاسۆسى یان فایل لە لوپاى `epoll` بۆ دراڤەرى `io_uring` بدەیت `InvalidInput` وەردەگریت، ناسنامەى نەسەربوختى ئەو لوپایە ناگەڕێتەوە.
 - Rêza navîn a bêgirêdan: xalanên rêza pêşkêşkirinê, xalanên rêza qedandinê û sernavê zivirra hevpar li gorî ABI-ya navîn bi awayekî byte-bi-byte tê xêzkirin, û bi nasyarên pîvan û cîhguherîna dema komîlê tên ekrankirin, bêyî bikaranîna libkirina aliyê sêyem.
 - Peymanên pêşketî yên taybetmendiyan: destpêkirina zivir li gorî pîvana piştgiriya versiyonê navîn bi ala `EINVAL` paşve dikişe, teşxîsa kodên kar û qeydkirina dîskrîptorên zivir hemî hewl didin ku werin vekirin û dema nebûnê vedigerin rêya giştî.
 - Xîmkirina tevlihev a navbera qövman: `LinuxWake` ala hişyarbûnê, `eventfd` û dîskrîptorê zivirra armancgirtî digire; dema qövma armancgirtî xewîn nine, banga sîstemê nayê kirin, xîmkirina navbera qövmên karkirinê pêşî bi rêya radestkirina destûrabûna sifir a `IORING_OP_MSG_RING` tê kirin, zivirên adî vedigerin `eventfd`.
@@ -17,41 +20,43 @@ Daxwazên navîn ên qedandî heta vegerê barêjer û rewşa dîskrîpsyonê di
 - Jihevqirtîna yekser a cihê: Bûyerê temamkirinê bi yek `get_checked_mut` ve hem temenê kontrol dike û hem cihê distîne; bûyerê temamkirinê ku berdaye an derbasî temenê bûye rast tê defokirin, tablo careke din nayê lêgerîn.
 - Vexwarina heman-dem: `LinuxFile` û `LinuxSock` li ser yek `Rc<OwnedFd>` tevlî hev dikin; operasyonên li rêyê her yek klonê hildigire. `Drop` bi `file_drop` / `sock_drop` yên ji hêlê ve li ser xeta bixwestinê bi ewlehiya bêvekirinê tên berdan, karê di nav rêzê de danîn nake.
 - Berdana valahiyê bi şertê: `has_dirty_reclaim` tenê dema ku slab de pelgeyên berdanbar derdikevin, hooka berdanê qeydkirî ye, an bufira demî derbasî sînorê mayînê bibe, rast dibe; girtoya valakirinê ji ber vê yekê dikare bêdawî gihewê bêyî valakirinê.
-- Qutkirina taybetmendiyên ortogonal: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` her yek bi awayekî serbixwe di dema komîlê de tên girtin; armancên ne-Linux jî dikarin bi awayekî adî werin komîlkirin, tenê `LinuxError` tê derxistin.
+- پارچەى تایبەتمەندیى ڕاستەوخۆ: `uring`، `poll` و `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` هەر یەک بە شێوەی سەربوخت کۆمپاڵ دەکرێن؛ ئامانجى نە-Linux وەک کراتى بەتاڵ کۆمپاڵ دەکرێت، دڵنیابوون لە کارگەى سەرەوەی بۆ پشکینینى بەر-بە-پلاتفۆرم.
+- دۆزینەوەى هاریدوور و ژوور: مۆدوولى `tune` لە `topology/core_type` و `cpu_capacity` ناساندنى نوکى پەرفۆرمانس/کارایی (کاتى نەبوونى فایل یان نەناسراوى قیما هەموو بە پەرفۆرمانس دەسڕێنرێن)، بە زنجیرەى دایک/باوكى cgroup v2 یە `cpu.max` (یان `cpu.cfs_quota_us` لە ژێر دامەزراندنى v1 `cpu,cpuacct`) بۆنى CPU دۆزێتەوە، و لە ئاستى ACPI ی پلاتفۆرم یان دۆخى باترێ دۆخى توانای کەم دۆزێتەوە؛ `profile_env` ئەنجامەکانى پێکدەهێنێتە `ProfileEnv`. `probe_eff_cpu_li` لە هەمان دۆزینەوەدا لیستى نوکە کاراییەکان دەدات، `confine_eff_cpu` هێلکەى وەرەمەستەکانى لەو کۆمەڵەیەدا دەپارێزێت، `bind_local_numa` بۆ یەکەم گڵى NUMA ی ڕازى کراو `MPOL_PREFERRED` دەتەرخێنێت، داواکەرانى خاوەنى تۆپۆلۆجى ڕاستەوخۆ `bind_local_numa_node` بەکاردەهێنن بۆ دیاریکردنى گڵ؛ کاتى نەهیایی کەرنێل، کەمى ماف یان گڵى دەرەنجام `false` گەڕاندنەوە دەکات نەک شکست.
+- پرۆسەیی هاوبەشى Linux: تۆپۆلۆجى، کاتژمێر، ئامرازى سیگنال، وەسڵانى پلاتى دایرەکتۆرى، دروستکردنى پرۆسەس، بیرگەى هاوبەش، چاودێرى فایل و TLSى کەرنێل لە [hio_linux_sys](https://docs.rs/hio_linux_sys) دا جێبەجێ کراون، ئەم کرایە تەنیا پەیوەستکردنى ڕێککەوتن و ڕەوتکردنەوەیە.
 
 ## Girtina Taybetmendiyan
 
-| Navê Taybetmendiyê            | Vekirina Tevlihev                         | Qebaleya Nû                                                                                                                                       |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Taybetmendiya vala ya default | Nema                                      | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                              |
-| `net`                         | Nema                                      | Tabloya qutiyên pelê dewletkirî ya nevuz, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                           |
-| `tcp`                         | `net`                                     | Pêkanîna `TcpDriver`, wergirtina pelê bi havîna barêjerê ya dewletkirî (bi nûwergirtina `ENOBUFS`) û paşveçûna nivîsîna copy-ya sifir a `SEND_ZC` |
-| `ktls`                        | Nema (pêdivî bi vekirina `tcp` ya hevpar) | Sazkirina gewrdeyên `SOL_TLS` / `TCP_ULP` û `AsKtlsFd`                                                                                            |
-| `udp`                         | `net`                                     | Pêkanîna `UdpDriver`, danîn û wergirtina koma 64 pelê, komkirina beşî ya GSO/GRO û rêya bilez a bêrawestan                                        |
-| `uds`                         | `net`                                     | Pêkanîna `UdsDriver`, girêdana asincron û danîn/wergirtina rêyên `AF_UNIX` û qutikên abstract                                                     |
-| `fs`                          | Nema                                      | `LinuxFile`, xwendin/nivîsîna dewletkirî ya `FsDriver`, `O_DIRECT`, `fsync`/`fdatasync`, belavkirina pêşî û birêvebirina pelnerî                  |
+| ناوى تایبەتمەندیى | خستن بەکارى گەڵ | توانانى نوێ |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| تایبەتمەندیى بنەڕەت | `uring`، `poll` | دوو بەشەکی پشتى بەهەڵبژاردن |
+| `uring` | نییە | لوپاى تەواوکارى `io_uring`، کۆدى کارکردنى لوپاى ڕەسەن `op_code` |
+| `poll` | `hio_epoll` | لوپاى ئامادەکارى `epoll` |
+| `net` | نییە | `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf` هەردوو بەشەکی پشتى هاوبەش؛ خشتەى شوێنە فیکسکراوەی فایلى `io_uring` |
+| `tcp` | `net` | `TcpDriver`؛ `io_uring` وەرگرتنى پاکێتى بە لوپاى بۆر (ئەگەرى `ENOBUFS` ڕەوتکردنەوە) و `SEND_ZC`، `epoll` وەرگرتن و ناردنى بە لوپاى ئامادەکارى |
+| `ktls` | نییە | دامەزراندنى کلیلى `SOL_TLS` / `TCP_ULP`؛ کاتى هەردووی `tcp` خستن بەکار `LinuxSock` جێبەجێکردنى `AsKtlsFd` دەکات |
+| `udp` | `net` | `UdpDriver`، ۶۴ پاکێتى پلاتى وەرگرتن/ناردن و ڕێڕەوى خێرای توندى نە-وەستانەوە؛ `io_uring` هەروەها کۆکردنەوەى پارچەى GSO/GRO |
+| `uds` | `net` | جێبەجێکردنى `UdsDriver`، ڕێڕەوى `AF_UNIX` و سیستەمى ئاسۆسى ئابستراکتى نەئاسۆسى |
+| `fs` | نییە | `LinuxFile`، `FsDriver` خوێندنەوە و نووسینی جێگیر، `O_DIRECT`، `fsync`/`fdatasync`، پێش-دابەشکردن و بەڕێوەبردنى دایرەکتۆرى |
+| `signal` | نییە | `SignalDriver`، `LinuxSignal`؛ هەردوو بەشەکی پشتى کارسازى `sigaction` و شوێنى ناسنامەی ڕاوەستاندن هاوبەشن |
+| `shm` | نییە | `ShmDriver` و `LinuxShm` |
+| `proc` | نییە | `ProcSpawnDriver`، `proc_spawn` و `proc_kill` |
+| `tty` | نییە | `TtyDriver` و `LinuxRawGuard` |
+| `watch` | نییە | `WatchDriver`، چاودێرى دایرەکتۆرى، چاوەڕوانى دەرکردنى پرۆسەس و چاوەڕوانى ناسنامەى ڕەسەن |
 
-Dema ku `fs` û `tcp` bi hev re vekirî ne, `LinuxDriver` bi awayekî zêde pêkanîna `SendFileDriver` vedigire, bi alîkariya havîna seqeyan bi rêya `splice` veguheztina copy-ya sifir ji pelê bo qutikê pêk tîne.
+کەمترین پێویست `uring` یان `poll` هەیە، ئەگینا ئامانجى Linux کۆمپاڵ تەنیا دەکات. کاتى هەردووی `fs` و `tcp` خستن بەکار، `LinuxDriver` هەروەها `SendFileDriver` جێبەجێ دەکات: `io_uring` ڕێڕەوى گردى ڕەچەڵ `splice` دەگرێت، `epoll` ڕێڕەوى `sendfile` بۆ ناردنى هەمان بێ-کۆپى.
 
 ## Rêxistinbûna Pelê
 
+ئەم کرایە تەنیا هەڵبژاردنى بەشەکی پشتى و قەندەرى کەرەسەى گواستنەوەی دەپارێزێت، جێبەجێکردنى هەردوو لوپاى ڕووداوەکان لە کراتى بەشەکی پشتى هەر یەکدایە.
+
 - `src/lib.rs`: Rêxistinbûna modulan, girtina taybetmendiyan û derxistina giştî ya root-a crate.
-- `src/error.rs`: `LinuxError` û veguhertina bo `io::Error`.
-- `src/topo.rs`: Veqetandina topolîjî ya `LinuxTopo` (li gorî dîwanên cgroup/cpuset) û `LinuxClock`.
-- `src/uring/abi.rs`: Agahdariya navîn a `io_uring`, konstant, `op_code` û girêdana banga sîstemê.
-- `src/uring/ring.rs`: Xêzkirina memorî ya zivir, pêşkêşkirin û pêşveçûna nîşaneya qedandinê.
-- `src/uring/mod.rs`: Pêkanîna zivirra bûyerên `LinuxPlatform` û `LinuxDriver`.
-- `src/wake.rs`: Ala entegre ya hişyarbûnê, `eventfd` û pêkanîna xîmkirina zivirra nameyê ya `LinuxWake`.
-- `src/cancel.rs`: Makîna rewşê ya betalkirin û wergirtinê ya `UringOp`, `OpFuture` û şêweyên derbasbûna demê.
-- `src/net.rs`: Qutiyên pelê dewletkirî yên nevuz, `LinuxSock`, `UnboundSock`, `LinuxBufPool` û `NetDriver`.
-- `src/bufring.rs`: Zivirra barêjera navîn-qeydkirî ya `PbufRing` û wergirtina qutiyên.
-- `src/tcp.rs`: `TcpDriver`, danîn/wergirtina vektorî û girêdana `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: Wergirtina pelê ya dewletkirî, başkirina xwe-xwe ya `ENOBUFS` ya zivirra barêjerê û danîna copy-ya sifir a `SEND_ZC`.
-- `src/ktls.rs`: Agahdariya gewrdeya `SOL_TLS` û `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, kodekirina/vekodekina nameyên kontrola GSO/GRO û paşveçûna xwe-xwe ya navîn a nepêşkêşikirî.
-- `src/uds.rs`: `UdsDriver` û wergirtina dîskrîptorên wergirtina girêdanên sêwî.
-- `src/fs.rs`: `LinuxFile` û pakêta tevahî ya şêweyên asincron ên pelê, pelnerî û senkronîzasyonê ya `FsDriver`.
-- `src/splice.rs`: Birêvebirina havîna seqeyan û `SendFileDriver`.
+- `src/tune.rs`: جۆرى نوکی P/E و لیستى نوکە کاراییەکان، بۆنى CPU ی cgroup، دۆخى توانای کەم و دۆزینەوەى پەیوەستکردنى NUMA ی ناوخۆیی.
+- `src/select/mod.rs`: هەڵبژاردنى `LinuxBackend`، دۆزینەوەى یەکجار، ڕەوتکردنى ڕێککەوتنى `LinuxDriver` / `LinuxWake` / `LinuxPlatform` و هەڵبژاردنى کەرەسەکان.
+- `src/select/net.rs`: `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf` هەردوو بەشەکی پشتى هاوبەش، و دامەزراندنى کلیلى `AsKtlsFd` ی `LinuxSock`.
+- `src/select/tcp.rs`، `udp.rs`، `uds.rs`، `fs.rs`، `ext.rs`، `mount.rs`: ڕێککەوتنەکانى کارسازان بەپێی بەشەکی پشتى ئێستا بۆ `io_uring` یان `epoll` ڕەوت دەکرێن.
+- تۆپۆلۆجى، کاتژمێر، ئامرازى سیگنال، وەسڵانى پلاتى دایرەکتۆرى، دروستکردنى پرۆسەس، بیرگەى هاوبەش، چاودێرى فایل و TLSى کەرنێل لە hio_linux_sys جێبەجێ کراون، ڕیشەى کرات تەنیا ڕەوتکردنەوەى `LinuxTopo`، `LinuxClock`، `mono_now_ns`، `LinuxSignal`، `LinuxShm`، `LinuxDirWatch` و ڕووقارى kTLS دەکات.
+- جێبەجێکردنى تەواوکارى `io_uring` (ڕووبەرى کەرنێل، لوپا، هەڵوەشاندنەوە، ڕاوەستاندن، سیستەمى ئاسۆسى، لوپاى بۆر و پرۆسەیی فایل) لە [hio_uring](https://docs.rs/hio_uring) دایە.
+- جێبەجێکردنى ئامادەکارى `epoll` لە [hio_epoll](https://docs.rs/hio_epoll) دایە.
 - `examples/wake_cancel.rs`: Nîşandayîna xîmkirina navbera zivir, çalakiyên asincron ên vala û vegerê barêjera derbasbûna demê.
 
 ## Bikaranîn û Destûr
@@ -59,7 +64,7 @@ Dema ku `fs` û `tcp` bi hev re vekirî ne, `LinuxDriver` bi awayekî zêde pêk
 Nimûneya bêkêmasî û pêkan ya jêr li gel `examples/wake_cancel.rs` ye:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! ڕاوەستاندنى تێکەڵاو، کارکردنى بەتاڵى نەئاسۆسى و گەڕاندنەوەى بۆرى کاتى-ڕابردوو لەسەر لوپاى ڕووداوەکانى Linux ی تاک.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// ڕوونکردنەوەى کارکردن.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // کارکردنى بەتاڵى ڕەسەن و شوێنى کاتى-ڕابردوو تەنیا لە بەشەکی پشتى تەواوکارى دایە.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // هێلکەى سیستەمى ئاسایی لوپا نییە، بۆیە تەنیا ژمارەى ڕووداوەکان زیاد دەکات.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // کارکردنى بەتاڵى نەئاسۆسى بە هەمان لوپا تەواو دەکرێت.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // کاتى-ڕابردوو بۆرى ڕاکێش دەبەخشێت، لە گەیشتن بە کات وەک خۆی گەڕاندنەوە دەکات.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### هەڵبژاردنى بەشەکی پشتى
+
+- `LinuxBackend::Auto` بە بنەڕەت خۆکار دۆزینەوە: متغیرى ژوورى `HIO_LINUX_BACKEND` سەرەتا، دواتر خوێندنەوەى `/proc/sys/kernel/io_uring_disabled`، کۆتایى پشتڕاستکردنەوەى `io_uring_setup` ی ڕاستەقینە؛ لوپاى سەرکەوتوو ڕاستەوخۆ بەکار دەهێنرێت، لوپاى دۆزینەوەى زیادە دروست ناکات.
+- `HIO_LINUX_BACKEND` `auto`، `uring`، `io_uring`، `epoll` و `poll` وەردەگرێت، قیماى تر `InvalidInput` گەڕاندنەوە دەکات.
+- `LinuxDriver::with_backend` دەتوانێت بە شێوەی ڕوون زۆربکات؛ داواکردنى بەشەکی پشتى نەکۆمپایلکراو `Unsupported` گەڕاندنەوە دەکات.
+- `LinuxDriver::backend` `IoUring` یان `Epoll` ی ڕاستەقینە بەکارهێنراو گەڕاندنەوە دەکات.
+- `LinuxPlatform::new_driver` هەمانى `LinuxDriver::new`، جۆرى خۆکار بەکاردەهێنێت.
+
 ### Kerên Sereke û Xîmkirina navbera Qövman
 
 - `LinuxPlatform` pêkanîna `Platform` vedigire, bi rêya `new_driver` `Rc<LinuxDriver>` ya girêdayî zivirra niha û `LinuxWake` ya gengaz ji bo veguheztinê navbera zivirên çêdike.
-- `LinuxDriver` `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) digihîne, û `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` û rêbazên ceribandina rewşê (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) peyda dike.
-- `LinuxWake` pêkanîna `RemoteWake` vedigire, `wake` ji bo zivirên adî tê bikaranîn, û dema ku zivirra bangker xwediyê kereke ye, `wake_from_core` pêşî bi rêya radestkirina rast a zivirra nameyê pêşve diçe.
+- `LinuxDriver` `IoDriver` جێبەجێ دەکات (`submit_wait`، `flush_submit`، `reclaim_idle`، `has_dirty_reclaim`، `local_wake`)، و `nop`، `timeout_with_buf`، `submit_nop`، `submit_poll_in`، `take_slot_res` و ڕێگایە دۆخى چاودێرى (`setup_flag`، `feat_flag`، `supports_op`، `ring_registered`، `no_iowait`، `live_slot_cnt`، `live_page_cnt`، `msg_wake_cnt`، `event_wake_cnt`) پێشکەش دەکات. بەشەکی پشتى `epoll` شوێنە ڕەسەنەکانى لوپا نییە، ئەم ڕێگایان سifr یان `false` گەڕاندنەوە دەکات، ڕێگایە پەشاندنەوە `Unsupported` گەڕاندنەوە دەکات.
+- `LinuxWake` `RemoteWake` جێبەجێ دەکات، `wake` بۆ هێلکەى ئاسایی بەکاردەهێنرێت، `wake_from_core` ئەگەر هێلکەى داواکەر دراڤەر هەبێت و هەردوو لایەن `io_uring` بێت، سەرەتا ڕێڕەوى گەیاندنى ڕاستەوخۆی لوپاى پەیام دەگرێت، ئەگینا گەڕانەوە بۆ `eventfd`.
 - `op_code` konstantên kodên kar ên `io_uring` ya bikaranîn ji bo teşxîsa navxweyî vedigire.
 
 ### Teşxîsa Topolîjî û Saet
@@ -142,10 +156,10 @@ fn main() {}
 
 Pêdivî ye taybetmendiya `net` vekirî bibe.
 
-- `UnboundSock` dîskrîptorê qutikê ya binî ya ne girêdayî zivirreke `io_uring`-ê ya taybet giran dike (pêkanîna `AsRawFd` û `AsFd`, `domain` / `sock_type` ji bo dîtina malbata protokol û cûreyê), û bi rêya `sock_adopt` dikare bo qövma armancgirtî were veguheztin.
-- `LinuxSock` nîşana qutiyên pelê dewletkirî ya veguherbar (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`) vedigire, û bi şikestina xwediyê xwe qutiyê bi awayekî xwe-xwe bê qeydkirin û dîskrîptorê tê girtin.
-- `LinuxBufPool` û `LinuxManagedBuf` barêjera wergirtinê ya bi rêxistinê li ser areneya pelê pêşkêş dikin; qeydkirina zivirra barêjerê ya navîn (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`) piştgirî dike.
-- `LinuxDriver` `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` ya ji hêlê) digihîne, û pergalê ceribandina tabloya çêkirdî ya pelê û polîngê (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) peyda dike.
+- `UnboundSock` ناسنامەى سیستەمى ئاسۆسى خۆڵى هێشتا سەربوخت نەکراو لە لوپاى ڕووداوەکانى دیاریکراو پیوچاندووە (جێبەجێکردنى `AsRawFd` و `AsFd`، `domain` / `sock_type` جۆر و شێوازى پرۆتۆکۆل دەنگێنێن)، دەتوانێت بە `sock_adopt` بۆ نوکى ئامانج بگوازردرێتەوە.
+- `LinuxSock` لە جۆرى `io_uring` یان `epoll` پێکهاتووە، `raw_fd`، `domain`، `sock_type` و `detach_fd` دەدات؛ جۆرى `io_uring` هەروەها ناسنامەى شوێنى فیکسکراوى فایل `fixed_idx` هەیە، لەگەڵ تێکشوونى مۆلکییەت شوێن ڕەت دەکرێتەوە و ناسنامە دابخترێت.
+- `LinuxBufPool` و `LinuxManagedBuf` بۆرى وەرگرتنى بەڕێوەبردنى بەپێی یاریگا بەپەی دەدات، چاودێرى `buf_cap`، `buf_len`، `live_buf_cnt`، `live_arena_cnt`، `mapped_byte_cnt`؛ جۆرى `io_uring` هەروەها `pbuf_active`، `enobuf_cnt` و ڕاستەوخۆ `alloc` هەیە، جۆرى `epoll` بە ڕاوێجى بايتى کەرنێل بەپێی پێویست دەبەخشێت.
+- هەردوو بەشەکی پشتى `LinuxDriver` `NetDriver` جێبەجێ دەکەن (`sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new`، `sock_close`، بنەڕەتى `sock_drop`)؛ چاودێرى خشتەى فایلە فیکسکراوە (`fixed_fd_cap`، `fixed_fd_live_cnt`، `fixed_fd_active`) لە ژێر `epoll` سifr گەڕاندنەوە دەکات.
 
 ### Guheztina TCP û Vegozhdana Navîn
 
@@ -167,9 +181,11 @@ Pêdivî ye taybetmendiya `uds` vekirî bibe.
 
 ### Çalakiyên Pelê û Danîna Copy-ya Sifir
 
-- Demay `fs` taybetiyê vebe, `LinuxFile` (`raw_fd` û `AsRawFd`) derdikeve; `LinuxDriver` `FsDriver` digihîne, `direct_supported` lêgerînê, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` û `SyncMode::Barrier` bi rêya `IORING_FSYNC_DATASYNC` ve diçin), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` ya ji hêlê, û `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` peyda dike.
-- Dema ku `fs` û `tcp` bi hev re vekirî ne, `LinuxDriver` pêkanîna `SendFileDriver::send_file_raw` vedigire, seqeyên hevpar ên navxweyî vedigire û bi rêya `splice` beşên pelê bi awayekî asincron bo qutika veguherîner vediguhezîne.
+- دوای خستن بەکارى تایبەتمەندیى `fs`، `LinuxFile` بەرگەی دەکرێت (`raw_fd` و `AsRawFd`)، `LinuxDriver` `FsDriver` جێبەجێ دەکات، `Cap::direct_io` ڕاستە، `file_open`، `file_read_at`، `file_write_at`، `file_sync` (لە ژێر `io_uring` `SyncMode::Data` و `SyncMode::Barrier` ڕێڕەوى `IORING_FSYNC_DATASYNC` دەگرن، لە ژێر `epoll` هاوتا `fdatasync`، `SyncMode::Full` ڕێڕەوى `fsync` دەگرێت)، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، بنەڕەتى `file_drop`، و `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+- کاتى هەردووی `fs` و `tcp` خستن بەکار، `LinuxDriver` `SendFileDriver::send_file_raw` جێبەجێ دەکات: `io_uring` ڕەچەڵە جۆرى ناو-نوک کاش دەکات و بە `splice` بە شێوەی نەئاسۆسى بێناوچەى فایل بۆ سیستەمى ئاسۆسى جەریان گواشتەوە دەکات، `epoll` `sendfile(2)` بۆ ناردنى هەمان بێ-کۆپى بەکاردەهێنێت.
+- `io_uring` بۆرى فیکسکراو پشتگیرى دەکات: `register_buf_li` لیستى `IoSliceRaw` بۆ تۆمارکردنى `IORING_REGISTER_BUFFERS`، `file_read_fixed_at` و `file_write_fixed_at` بەپێی ناسنامەى شوێن ڕێڕەوى `READ_FIXED` / `WRITE_FIXED` دەگرن، تێچووى قوفڵى بەرگى هەر بارى ڕەت دەکرێتەوە؛ `unregister_buf_li` ڕەتکردنەوە، لە تێکشوونى دراڤەر پێش داخستنى لوپا خۆکار ڕەت دەکرێتەوە.
+- `register_buf_li` ڕێگایە `unsafe`ە: لە ماوەى تۆمارکردندا ناونیشان و درێجى بۆر دەبێت سەلامەت بمێننەوە، نەتوانرێت ئازاد بکرێن یان دوبارە دابەش بکرێن. بەشەکی پشتى `epoll` خشتەى بۆرى فیکسکراو نییە، تۆمارکردن `Unsupported` گەڕاندنەوە دەکات، ڕەتکردنەوە کارى بەتاڵە.
 
 ### Komîla Krîs a ne-Linux
 
-Li ser armancên ne-Linux, celebên kerek, tor û pelê nayên derxistin, tenê `LinuxError` û `From<LinuxError> for io::Error` dimînin, bicîhkirin ku kargeha jorîn di hawîrdorên wekî macOS, Windows û din de dikare komîla û ekrankirina navbera-platformê bi awayekî bêkêmasî pêk bîne.
+لە ئامانجى نە-Linux دا دراڤەر، ژێرژینگ و جۆرەکانى فایل بەرگەى ناکرێن، ناوى کرات بەتاڵە، دڵنیابوون لە کارگەى سەرەوەی لە macOS، Windows و بارودۆخەکانى تر بۆ کۆمپاڵ و پشکینینى بەر-بە-پلاتفۆرم.

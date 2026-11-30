@@ -75,6 +75,12 @@ macro_rules! forward_half {
 /// disambiguate the inherent `shutdown` from the trait one. It must also have
 /// `AsyncReadRent`, `AsyncWriteRent`, `BufResult`, `IoBuf`, `IoBufMut`,
 /// `IoVecBuf`, `IoVecBufMut`, `IoResult` and `Shutdown` in scope.
+///
+/// The invocation must sit in the module that defines the body methods, which
+/// must not carry the trait method's name (`read = read` would recurse).
+/// Bodies may differ beyond the driver call: TCP drains its pending managed
+/// window before a read and rejects a vector read while one is pending, while
+/// UDS reports both vector paths as unsupported.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! split_io {

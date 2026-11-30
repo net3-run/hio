@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio ሪዌከ የLinux ባክ-ኤንድ፣ በ`io_uring` የምብራራ ከርኔል መዋቅር ላይ በቀጥታ የተገነባ፤ ለአንድ-ኒውክሊስ ፈጸመ-ሌፕ የቶፖሎጂ መገምገም፣ ሙላቅ አውጪ፣ ቋሚ የፋይል ክፍሎች፣ TCP፣ የከርኔል TLS፣ UDP ጥቅልት ክፍፍልና ክፍፍል ማጥላት፣ Unix ጋብታ ሶክትፕ እና የፋይል አሲንክሮነስ መሠረታዊ ቁልፎች ይሰጣል።
+hio ሪታይም ኦፕሬቲንግ ሲስተም ፋሴ፣ `io_uring` ሙሉ-ክነሚታ ኪደንስ-ሎፕ ከምኡም `epoll` ዝግጁ-ክነሚታ ኪደንስ-ሎፕ ይህብ። ትካፍል ጆፕሎጂ ትንቢት፣ ክሮስ-ፌድ ምንጋዝ፣ ቀዝሞ ፋይል-ስላት፣ TCP፣ ኮሪ TLS፣ UDP ባች-ፕሮሰሲንግ ከምኡም ስጥንት-ስብሰባ፣ Unix ዶሜን-ሶኬት ከምኡም ፋይል ኤሲንክ-ረሊ ተግባራት ንቅሉ ጆሬን ይህብ።
 
-የተጠናቀቁ የከርኔል ጠይቆች ገና መመለስ፣ የማከማቻና የመግለጫ ነብር ይይዛሉ፤ የመደበኛ ሲስተም ንጽሆች ምንም ሉጅ ጋር አይዛመዱም። `hio_linux` የሉጅ አቅራቢያ፣ በእንቅብ ላይ ያሉ ክፍሎችና የማከማቻ ጋሪ በአንድ የሥራ ኒውክሊስ ላይ ይጠጋሉ፤ በኖሪ ንጽሆች መካከል የሚጋራው አውጪ መቆጣጠሪያ `LinuxWake` ብቻ ነው፤ አውጭ በመጀመሪያ የተጋራ አቶምክ የግንባታ ቅጣት ይጠቀማል፣ የአንደኛ ፕሮሰስ የሥራ ኒውክሊሶች በግላ ሉጅ ልዩነት ኃደረ-ክፍያ ማድረስ ይችላሉ።
+ሓደ ሪለዝ በዚ ውህደት ግዚያዊ ክምጣት ውሳነ ኦፐሬቲንግ ሲስተም ፋሴ ይህብ፦ ሓድስ ኮሪ `io_uring` ይጓዛ፣ ቅድመ ኮሪ ወይ ተጠገዝ ኮንቴይነር ተመላሽ `epoll` ይጓዝ። ክልቲኖም ሎፖች ሓደ ነጻ ግሌስ ዓይነታት ይጋራሉ፤ `LinuxDriver` ከምኡም ኩሎም ሔንድላት ኮምፒል-ግዚያዊ ፋሴ ኢንዉም ይኮኑ፣ ፕሮቶኮል ኬላ ውሁዳት ውዕሎ ምፍላጥ ኣየድገ።
+
+ሙሉ-ክነሚታ ኮሪ ጥዋዕታታት ክምለሳ ክሳብ ማዕበል ከምኡም መግለጺ ኩነታት ይሕዙ፣ ቀላል ሲስተም ፌድ ድሕሪ ሓደ ሳጹን ኣይተኣተመን። `hio_linux` ሳጹን ኢንሳንስ፣ዝሓዘ ስላታት ከምኡም ማዕበል ፖል ብቀዝሞ ሓደ ስራሕ ጆሬን ይጠቕም፣ ክሮስ-ፌድ ክፋል ምንጋዝ ሔንድል `LinuxWake`; ምንጋዝ ቀዳሞት ሓባራዊ ኣቶሚክ ግሉጽ መጠን ይኸውን፣ ተመሳሳሊ ፕሮሰስ ስራሕ ጆሬን ብቐጥታ ብመስክ ሳጹን ሙሉ ክነሚታ ኪደንስ ክልኣክ ይኽእል።
 
 ## ዋና መኖያ ክፍሎች
 
+- ክልተ-ፋሴ ኦቶማቲክ መጥቀም፦ `LinuxBackend` ኦቶ፣ ትጽቢት `io_uring` ከምኡም ትጽቢት `epoll`; ኦቶማቲክ ሞድ ትንቢት ውግባት ናብ ፕሮሰስ-ኣንፈት ሳድ-ሲክ ካሽ (ዘይፍለጥ፣ ዝተፈቕደ፣ ዘይተፈቕደ) ይኣትዉ። ዘይፍለጥ ግዜ ቀዳሞት `io_uring_disabled` ይኸትት፣ ካልኣይ ግዜ ሳጹን ይፈጥር፣ ተሳኢሉ ዝተፈቕደ፣ ተቐቢሉ ዘይተፈቕደ ይምዝግ; ዝተፈቕደ ግዜ ቀጥታ ሳጹን ይፈጥር፣ ኣብ ሪታይም ዝተወገደ ግዜ ዘይተፈቕደ ናብ ዝሓለፈ ይቕይር; ዘይተፈቕደ ግዜ ቀጥታ `epoll` ይጓዝ። ቅጠ ዝኾነ ሪሶርስ ክፍሊ ተመላሽ ጥራይ፣ ካሽ ኣይቕይርን።
+- ጌፋ ማህፀን፦ `io_uring_setup` `ENOSYS`፣ `EPERM`፣ `EACCES` ወይ `EINVAL` ምስ ይመልስ ቅዳሓይድ ዘይተፈቕደ ተጠቒሱ ናብ `epoll` ይቕየር፤ `io_uring_disabled=2` ዘለዎ ሲስተም ትንቢት ኣየካይድን። ቅጠ ክፍሊ ወጻኢ ካልኣይ ጌፋታት ብዘይ ቀሊልታት ንላዕሊ ይኸዱ፣ ካሽ ኣየደልን።
+- ሔንድል ክሮስ-ፋሴ ማህፀን፦ `epoll` ሎፕ ሶኬት ወይ ፋይል ናብ `io_uring` ገይደር ምምሓድ `InvalidInput` ይህብ፣ ናብቲ ሎፕ ዘይተኣለ መግለጺ ኣይገፍትን።
 - ያለ መጨቀለያ ከርኔል መዋቅር፡ የቅረጽ ዝርዝር ክፍሎች፣ የተጠናቀቁ ዝርዝር ክፍሎችና የተጋራ ሉጅ ጫፎች በከርኔል አቢ-አይ-አይ በቫይት-ቫይት የተስማሙ፣ በኮምፒል-ታይም መጠንና አግድ ውጥረት የሚፈተሹ፣ በማናፈሻ መጨቀለያ ልብ አይደሉም።
 - ተደጋጋም ስልጠና ውይይት፡ የሉጅ መነሻ በከርኔል ውግዛት ደረጃ መሠረት `EINVAL` ቅጣት ይመለሳል፤ ኦፐሬሽን ኮድ ፍለጋና የሉጅ መግለጫ መገልገል ሁሉም ይሞከራሉ እና ሲጠፉ ወደ ሁሉም-ሰው መንገድ ይመለሳሉ።
 - ሙላቅ ኮር-ማሻገሪ አውጪ፡ `LinuxWake` የግንባታ ቅጣት፣ `eventfd` እና የግብይት ሉጅ መግለጫ ይይዛል፤ ግብይት ኮር ጫፍ ላይ ሲሆን የሲስተም ጠቋሚ አይነካም፣ ኮር-ማሻገሪ የሥራ ኮሮች በ`IORING_OP_MSG_RING` ያለ ሚሽን ማስገባት ይፈላጊ ይሸማላሉ፣ የመደበኛ ንጽሆች ወደ `eventfd` ይመለሳሉ።
@@ -17,41 +20,43 @@ hio ሪዌከ የLinux ባክ-ኤንድ፣ በ`io_uring` የምብራራ ከር�
 - አንድ ሴት ፍለጋ፡ የተጠናቀቀ ውጤት በአንድ `get_checked_mut` ጊዜ በአንድ ጊዜ ትውድርን ይረዳል እና ሴቱን ይገኛል፣ ቀድሞ ተቆጥሮ ወይም ያልፈ ውጤቶች በቀጥታ ይገድላሉ፣ እንደገና ፍለጋ አይደለም።
 - ተዛማጅ ፈራሽ፡ `LinuxFile` እና `LinuxSock` አንድ-አምሳሊ `Rc<OwnedFd>` ይካፈላሉ፣ በጊዜ ውስጥ ያሉ ተግባራት እያንዳንዳቸው ክሊኦን ይይዛሉ፤ `Drop` በጠቀሜታ ጊዜ በማሳሰቢያ ንጥረ ነገር ላይ የማሰቀሚያ ደህንነት ያለው ክፈት በ `file_drop` / `sock_drop` ይከናወናል፣ ማስጀመሪያ ሥርዓት አይጨምርም።
 - ሁኔታ-ዝምድና የፈራሽ መመልሰ፡ `has_dirty_reclaim` `slab` ውስጥ መመለስ ይቻላሉ ገጻት ሲኖሩ፣ የመመለሻ መስጠት ክፍት ሲሆን ወይም የተዘጋጀ መጋጠሚያ በመጠቀም ገደብ ሲገፋ እንጂ ብቻ እውነት ይሆናል፣ ባዶ ዙር ስለዚህ ያለመዞር ገድ ሊጠብቅ ይችላል።
-- ተለዋዋጭ ክፍል ሽግግግ፡ `net`፣ `tcp`፣ `udp`፣ `uds`፣ `fs`፣ `ktls` ሁሉም በየቻሉ ወድቀ-ኮምፒል ይከፈታሉ፤ ከ-Linux ውጪ ግብይቶች ጎንጂግ ኮምፒል ይችላሉ፣ `LinuxError` ብቻ ይረጋላሉ።
+- ቅኑዕ ባህሪ ክፋላት፦ `uring`፣ `poll` ከምኡም `net`፣ `tcp`፣ `udp`፣ `uds`፣ `fs`፣ `ktls`፣ `signal`፣ `shm`፣ `proc`፣ `tty`፣ `watch` ብኣጋጣሚ ገዛእ-ራ ክፉት ኮምፒል ይኸውን፤ ዘይ-Linux ተቓራኒ ኮምፒል ንኹሉ ሲክ ጂክ ይገብር፣ ኣብ ላዕሊ ዳርጋ ስራሕ-ሓዘ ማህፀን ክሊ-ፕላቶም ትንቢት ከምዝግብር ይኽእል።
+- ሃርድዌር ከምኡም ዋጋ ትንቢት፦ `tune` ሞዱል `topology/core_type` ከምኡም `cpu_capacity` ትንቀስ ናብ Perf/Eff ኮሪ ምፍላይ (ፋይል ዘይሃልዩ ወይ ዋጋ ዘይፍለጥ ግዜ ኩሉ Perf ተቓሊዑ)፣ ባዕሉ ፕሮሰስ cgroup v2 `cpu.max` (ወይ v1 `cpu,cpuacct` ማውንት ንኡስ `cpu.cfs_quota_us`) ኣንከስትን ሰመር-ቼን ብምጥቃም CPU ኳቶታ ይፍለ፣ ካብ ACPI ፕላቶም ጥያቐ ወይ ባትሪ ኩነታት ዝተሓተ-ፓወር ሞድ ይፍለ፤ `profile_env` ውግባት ናብ `ProfileEnv` ይገብር። `probe_eff_cpu_li` ብሓደ ትንቢት ኣብ ጉዕዞ ዓፊን-ፋይ-ሂት ኮሪ ስርዓት ይህብ፣ `confine_eff_cpu` ብሎኪንግ ዋርከር ኣብቲ ስብሰባ ይጠግን፣ `bind_local_numa` ንመጀመርታ ዝተፈቕደ ኮሪ NUMA ኖድ `MPOL_PREFERRED` ይገብር፣ ጆፕሎጂ ዘለዎ ጥዋዕታ ናብ `bind_local_numa_node` ቀጥታ ኖድ ብምግላጽ ይቀይር፤ ኮሪ ዘይፍቅድ፣ ፈቃደ ዘይሃልዩ ወይ ኖድ ወጻኢ ሲት ግዜ `false` ይመልስ፣ ክትን ዘይብሉ።
+- ሓባራዊ Linux ፕሪሚቲቭ፦ ጆፕሎጂ፣ ሰዓት፣ ሲግናል ኢንጂን፣ ባች ዲረክቶሪ ስካን፣ ፕሮሰስ ምፍጣር፣ ሓባራዊ ማዕበል፣ ፋይል ምክትታል ከምኡም ኮሪ TLS ብ [hio_linux_sys](https://docs.rs/hio_linux_sys) ብሓደ ገጾ ተግባራት ይግበር፣ እዚ ክሬት ቀዋሚት ምትእስሳር ከምኡም ምሕዋስ ጥራይ ይገብር።
 
 ## የክፍል መቆጣጠሪያ
 
-| የክፍል ስም  | ተያዘ ክፈታ                         | አዲስ ችሎታ                                                                                     |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| ትናንሽ ክፍል | ምንም                             | `LinuxPlatform`፣ `LinuxDriver`፣ `LinuxWake`፣ `LinuxTopo`፣ `LinuxClock`፣ `LinuxError`        |
-| `net`    | ምንም                             | ቀጣይ-ቋሚ የፋይል ክፍል ገበገባ፣ `UnboundSock`፣ `LinuxSock`፣ `LinuxBufPool`፣ `LinuxManagedBuf`         |
-| `tcp`    | `net`                           | `TcpDriver` ማረጋገጫ፣ የማከማቻ ሉጅ ተከታታይ የመቀበያ (ማካካኒያ `ENOBUFS` ተመሳሳይ) እና `SEND_ZC` ዜሮ-ኮፒ ውጭኛ መመለሻ |
-| `ktls`   | ምንም (ከ`tcp` ጋር አብሮ መክፈት ያስፈልጋል) | `SOL_TLS` / `TCP_ULP` የመግቢያ ኪ ቁልፍ ማስገባት እና `AsKtlsFd`                                       |
-| `udp`    | `net`                           | `UdpDriver` ማረጋገጫ፣ 64 ጥቅልት ክፍፍልና ማስገባት፣ GSO/GRO ክፍፍል ማጥላት እና ያልተጠበቀ ተከታታይ ፈጣር መንገድ          |
-| `uds`    | `net`                           | `UdsDriver` ማረጋገጫ፣ `AF_UNIX` መንገድ እና አብስትራክት ሶክትፕ አሲንክሮነስ ግንኝት-ክፍፍል                         |
-| `fs`     | ምንም                             | `LinuxFile`፣ `FsDriver` ተከታታይ ንቁ-መጻጫ፣ `O_DIRECT`፣ `fsync`/`fdatasync`፣ ማስፋትና የዶረር አስተዳደር    |
+| ባህሪ ስም   | ተዓዘብ ቕርፅ              | ሓድስ ተግባራት                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| ቀርፅታ ባህሪ | `uring`፣ `poll`       | ክልተ-ፋሴ ከምዝመርጽ                                                                                   |
+| `uring`  | ኣዋርኪ                | `io_uring` ሙሉ-ክነሚታ ሎፕ፣ ግዙእ ሳጹን ኦፕሬሽን-ኮድ `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` ዝግጁ-ክነሚታ ሎፕ                                                                             |
+| `net`    | ኣዋርኪ                | ክልተ-ፋሴ ዝጋራ `UnboundSock`፣ `LinuxSock`፣ `LinuxBufPool`፣ `LinuxManagedBuf`፤ `io_uring` ቀዝሞ ፋይል-ስላት ሰንጠረፍ |
+| `tcp`    | `net`                 | `TcpDriver`፤ `io_uring` ማዕበል-ሳጹን ማሕፀን ውዕሎ (ኣብ ልዕሊ `ENOBUFS` ተመላሽ) ከምኡም `SEND_ZC`፣ `epoll` ዝግጁ ገይደር ምሕሻብ ከምኡም ምልኣኽ   |
+| `ktls`   | ኣዋርኪ                | `SOL_TLS` / `TCP_ULP` ኪ ቲ ኢ ሲ ክብርት፤ `tcp` ብሓደ ብሎ ግዜ `LinuxSock` `AsKtlsFd` ይገብር                      |
+| `udp`    | `net`                 | `UdpDriver`፣ 64 ፓኬት ባች ምሕሻብ ከምኡም ምልኣኽ ከምኡም ዘይ-ብሎኪ ታ ውዕል ሓያል መንገዲ፤ `io_uring` ተወሳኺ GSO/GRO ስጥንት-ስብሰባ                   |
+| `uds`    | `net`                 | `UdsDriver` ምግባር፣ `AF_UNIX` መንገዲ ከምኡም ምሁራዊ ሶኬት ኤሲንክ ምትእስሳር ከምኡም ምሕሻብ-ምልኣኽ                                       |
+| `fs`     | ኣዋርኪ                | `LinuxFile`፣ `FsDriver` ጽንሰ-ቦይ ምንቃብ-ምጽሓፍ፣ `O_DIRECT`፣ `fsync`/`fdatasync`፣ ቅድመ-ምቅራር ከምኡም ዲረክቶሪ ጽብታ            |
+| `signal` | ኣዋርኪ                | `SignalDriver`፣ `LinuxSignal`፤ ክልተ-ፋሴ ዝጋራ `sigaction` ማሕፀን ከምኡም ምንጋዝ መግለጺ ስላት                   |
+| `shm`    | ኣዋርኪ                | `ShmDriver` ከምኡም `LinuxShm`                                                                      |
+| `proc`   | ኣዋርኪ                | `ProcSpawnDriver`፣ `proc_spawn` ከምኡም `proc_kill`                                                  |
+| `tty`    | ኣዋርኪ                | `TtyDriver` ከምኡም `LinuxRawGuard`                                                                 |
+| `watch`  | ኣዋርኪ                | `WatchDriver`፣ ዲረክቶሪ ምክትታል፣ ፕሮሰስ ምውዳእ ምጽባይ ከምኡም ግዙእ መግለጺ ምጽባይ                                           |
 
-`fs` እና `tcp` በአንድ ጊዜ ሲከፈቱ፣ `LinuxDriver` ተጨማሪ `SendFileDriver` ያረጋግጣል፣ በፒፕ-ጋሪ በ`splice` ከፋይል ወደ ሶክትፕ ዜሮ-ኮፒ ሽግግር ያከናወናል።
+ባህሪ ኣይኮንን `uring` ወይ `poll` ካብኡ ሓደ ኣድሊ፣ እንተዘይኮይኑ Linux ተቓራኒ ኮምፒል ክትን ይገብር። `fs` ከምኡም `tcp` ብሓደ ብሎ ግዜ፣ `LinuxDriver` ተወሳኺ `SendFileDriver` ይገብር፦ `io_uring` ፒፕ ፖል `splice` ይጓዛ፣ `epoll` `sendfile` ይጓዝ።
 
 ## የፋይል ስርጭት
 
+እዚ ክሬት ኣይኮንን ፋሴ ምምረጽ ከምኡም ትሕዋስ ሔንድል ኬላ ይዓብይ፣ ክልቲኖም ኪደንስ-ሎፕ ተግባራት ኣብ ዝሓባሩ ፋሴ ክሬት ኣለዉ።
+
 - `src/lib.rs`፡ የሞዱል ድርጅት፣ የክፍል መቆጣጠሪያና ክሬት ጫፍ መጋረጃ ኃሪጋ።
-- `src/error.rs`፡ `LinuxError` እና ወደ `io::Error` ለውጥ።
-- `src/topo.rs`፡ `LinuxTopo` ቶፖሎጂ ፈቃድ (ከ cgroup/cpuset ዋጋት ጋር) እና `LinuxClock`።
-- `src/uring/abi.rs`፡ `io_uring` የከርኔል ቅብሎች፣ ቋሚዎች፣ `op_code` እና የሲስተም ጠቋሚ መጨቀላዊያ።
-- `src/uring/ring.rs`፡ የሉጅ የማከማቻ መጋባት፣ የቅረጽና የማጠናከሪያ ኳርሶር ፈጸሚያ።
-- `src/uring/mod.rs`፡ `LinuxPlatform` እና `LinuxDriver` ኤቨንት-ሌፕ ማረጋገጫ።
-- `src/wake.rs`፡ የአቶምክ የግንባታ ቅጣት፣ `eventfd` እና የግላ ሉጅ አውጪ ማረጋገጫ `LinuxWake`።
-- `src/cancel.rs`፡ `UringOp`፣ `OpFuture` ማቋረጥ-መመለስ ነብር ዋጋ እና የጊዜ ማቆየት መሠረታዊ ቁልፎች።
-- `src/net.rs`፡ ቀጣይ-ቋሚ የፋይል ክፍሎች፣ `LinuxSock`፣ `UnboundSock`፣ `LinuxBufPool` እና `NetDriver`።
-- `src/bufring.rs`፡ በከርኔል የተመዘገበ የማከማቻ ሉጅ `PbufRing` እና የክፍል መመለሻ።
-- `src/tcp.rs`፡ `TcpDriver`፣ ቫክተር ክፍፍልና ማስገባት እና `MSG_FASTOPEN` ግንኝት።
-- `src/tcp_zc.rs`፡ ተከታታይ የመቀበያ፣ የማከማቻ ሉጅ `ENOBUFS` ተሠራ እና `SEND_ZC` ዜሮ-ኮፒ ማስገባት።
-- `src/ktls.rs`፡ `SOL_TLS` የመግቢያ ኪ ቅብሎች እና `install_ktls_key`።
-- `src/udp.rs`፡ `UdpDriver`፣ GSO/GRO የመቆጣጠሪያ መልዋወጫ ኮድ-ዴኮድ እና ያልተቻለ ከርኔል ተነሳሽ መመለሻ።
-- `src/uds.rs`፡ `UdsDriver` እና አትኩር ግንኝት የመቀበያ መግለጫ መመለሻ።
-- `src/fs.rs`፡ `LinuxFile` እና `FsDriver` ሙሉ የፋይል፣ የዶረርና የማስተጋጃጀት መሠረታዊ ቁልፎች።
-- `src/splice.rs`፡ የፒፕ ጋሪ ክፍያ አስተዳደር እና `SendFileDriver`።
+- `src/tune.rs`፦ P/E ኮሪ ዓይነት ከምኡም ዓፊን-ፋይ-ሂት ኮሪ ስርዓት፣ cgroup CPU ኳቶታ፣ ዝተሓተ-ፓወር ኩነታት ከምኡም NUMA ህንጡዕ ባንዲንግ ትንቢት።
+- `src/select/mod.rs`፦ `LinuxBackend` ምምረጽ፣ ሓደ-ጊዜ ትንቢት፣ `LinuxDriver` / `LinuxWake` / `LinuxPlatform` ከምኡም ኩሎም ሔንድል ኢንዉም ቀዋሚት ምሕላፍ።
+- `src/select/net.rs`፦ ክልተ-ፋሴ ዝጋራ `UnboundSock`፣ `LinuxSock`፣ `LinuxBufPool`፣ `LinuxManagedBuf`፣ ከምኡም `LinuxSock` `AsKtlsFd` ቁልፊ ምቕራብ።
+- `src/select/tcp.rs`፣ `udp.rs`፣ `uds.rs`፣ `fs.rs`፣ `ext.rs`፣ `mount.rs`፦ ኩሎም ገይደር ቀዋሚታት ብሕጂ ፋሴ ናብ `io_uring` ወይ `epoll` ይገልግሉ።
+- ጆፕሎጂ፣ሰዓት፣ሲግናል ኢንጂን፣ባች ዲረክቶሪ ስካን፣ፕሮሰስ ምፍጣር፣ሓባራዊ ማዕበል፣ፋይል ምክትታል ከምኡም ኮሪ TLS ብ hio_linux_sys ይግበር፣ ክሬት ሱር ጥራይ `LinuxTopo`፣`LinuxClock`፣`mono_now_ns`፣`LinuxSignal`፣`LinuxShm`፣`LinuxDirWatch` ከምኡም kTLS ኢንተርፌስ ይሕልፍ።
+- `io_uring` ሙሉ-ክነሚታ ተግባር (ኮሪ ABI፣ ሳጹን፣ ምሕላፍ፣ ምንጋዝ፣ ሶኬት፣ ማዕበል-ሳጹን ከምኡም ፋይል ፕሪሚቲቭ) ኣብ [hio_uring](https://docs.rs/hio_uring) ኣሎ።
+- `epoll` ዝግጁ-ክነሚታ ተግባር ኣብ [hio_epoll](https://docs.rs/hio_epoll) ኣሎ።
 - `examples/wake_cancel.rs`፡ ኮር-ማሻገሪ አውጪ፣ አሲንክሮነስ ነፍስተ-ጥበቃ እና የጊዜ ማቆየት የማከማቻ መመለሻ መርሐፍጻ።
 
 ## መጠቀምና መዋቅር
@@ -59,7 +64,7 @@ hio ሪዌከ የLinux ባክ-ኤንድ፣ በ`io_uring` የምብራራ ከር�
 ከታች ባለው ሙሉ ተግባራዊ ምሳሌ `examples/wake_cancel.rs` ይመሳሰላል፦
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! ኣብ ሓደ Linux ኪደንስ-ሎፕ ማህፀን ምንጋዝ፣ ኤሲንክ ኖፕ ከምኡም ግዜ-ትኹር ማዕበል ምምላስ።
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// ሪታይም ኣርእስቲ።
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // ግዙእ ኖፕ ከምኡም ግዜ-ትኹር ስላት ኣብ ሙሉ-ክነሚታ ፋሴ ጥራይ ይርከብ።
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // ቀላል ሲስተም ፌድ ሳጹን ኣይህብን፣ ስለዚ ኪደንስ ሕብሪ ክሃብ ጥራይ ይኽእል።
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // ኤሲንክ ኖፕ ብቲ ሓደ ሎፕ ይምላእ።
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // ግዜ-ትኹር ማዕበል ቅሳቐይ ይጠቕም፣ ግዜ ይኹን ምስ ዝበጽሕ ብቀሊል ይመላስ።
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### ፋሴ ምምረጽ
+
+- `LinuxBackend::Auto` ቅርፅ ማህፀን ትንቢት፦ ኤንቫይሮንመንት ቍጽፊ `HIO_LINUX_BACKEND` ቀዳሞት፣ ቀጺሉ `/proc/sys/kernel/io_uring_disabled` ይንቀስ፣ ኣብ መወዳእታ ብሓደ ቅኑዕ `io_uring_setup` ይረጋግጽ፤ ተሳኢሉ ዝተፈጥረ ሳጹን ቀጥታ ኣብ ስራሕ ይእተው፣ ተወሳኺ ትንቢት-ሳጹን ኣይፈጥርን።
+- `HIO_LINUX_BACKEND` `auto`፣ `uring`፣ `io_uring`፣ `epoll` ከምኡም `poll` ይቕበል፣ ካልኣይ ዋጋታት `InvalidInput` ይመልሱ።
+- `LinuxDriver::with_backend` ግልጺ ትጽቢት ፋሴ ክገብር ይኽእል፤ ዘይተኮምፒልዋ ፋሴ ምስ ይጠልብ `Unsupported` ይመልስ።
+- `LinuxDriver::backend` ዝተጠቐመ ሓቂ `IoUring` ወይ `Epoll` ይመልስ።
+- `LinuxPlatform::new_driver` ማዕረ `LinuxDriver::new`፣ ኦቶማቲክ ሞድ ይጠቀም።
+
 ### መሠረታዊ ጌጋ እና ኮር-ማሻገሪ አውጪ
 
 - `LinuxPlatform` `Platform` ያረጋግጣል፣ በ`new_driver` ምስጢርን በአሁኑ ንጽህ ጋር የተያያዘ `Rc<LinuxDriver>` እና ኮር-ማሻገሪ `LinuxWake` ይፈጥራል።
-- `LinuxDriver` `IoDriver` ይሥራል (`submit_wait`፣ `flush_submit`፣ `reclaim_idle`፣ `has_dirty_reclaim`፣ `local_wake`)፣ እና `nop`፣ `timeout_with_buf`፣ `submit_nop`፣ `submit_poll_in`፣ `take_slot_res` እንዲሁም የሁነት ክፍት ዘንድሬያሟ (ረፌያሟ፣ `setup_flag`፣ `feat_flag`፣ `supports_op`፣ `ring_registered`፣ `no_iowait`፣ `live_slot_cnt`፣ `live_page_cnt`፣ `msg_wake_cnt`፣ `event_wake_cnt`) ይሰጣል።
-- `LinuxWake` `RemoteWake` ያረጋግጣል፣ `wake` የመደበኛ ንጽሆች ላይ ይጠቀማል፣ `wake_from_core` ጠቋሚ ንጽህ ጌጋ ሲይዝ በግላ ሉጅ ልዩነት ይፈላጊ ይሸማላል።
+- `LinuxDriver` `IoDriver` ይገብር (`submit_wait`፣ `flush_submit`፣ `reclaim_idle`፣ `has_dirty_reclaim`፣ `local_wake`)፣ ከምኡም `nop`፣ `timeout_with_buf`፣ `submit_nop`፣ `submit_poll_in`፣ `take_slot_res` ከምኡም ኩነታት ምርኣይ ሜቶዳት (`setup_flag`፣ `feat_flag`፣ `supports_op`፣ `ring_registered`፣ `no_iowait`፣ `live_slot_cnt`፣ `live_page_cnt`፣ `msg_wake_cnt`፣ `event_wake_cnt`) ይህብ። `epoll` ፋሴ ግዙእ ሳጹን-ስላት የብሉን፣ እዞም ምርኣይ ሜቶዳት ዜሮ ወይ `false` ይመልሱ፣ ምሓላፍ ሜቶዳት `Unsupported` ይመልሱ።
+- `LinuxWake` `RemoteWake` ይገብር፣ `wake` ንቀላል ፌድ ይጠቕም፣ `wake_from_core` ጥዋዕታ ፌድ ገይደር ምስ ይሕዝ ከምኡም ክልቲኡ ጫፍ `io_uring` ምስ ይኸውን ቀዳሞት መስክ-ሳጹን ቀጥታ ምሓላፍ ይገብር፣ እንተዘይኮይኑ ተመላሽ `eventfd` ይገብር።
 - `op_code` ውስጣዊ ፍለጋ የሚጠቀሙትን `io_uring` ኦፐሬሽን ኮድ ቋሚዎች ያብራራል።
 
 ### ቶፖሎጂ ፍለጋና ሰዓት
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` ክፍል መክፈት ያስፈልጋል።
 
-- `UnboundSock` ወደ ቋሚ `io_uring` ሉጅ ገና ያልተያያዘ መሠረታዊ ሶክትፕ መግለጫ ያጠራብቃል (`AsRawFd` እና `AsFd` ማረጋገጫ፣ `domain` / `sock_type` የፕሮቶኮል ቤተ-ሰብና ዓይነት ይመለከታል)፣ በ`sock_adopt` ወደ ግብይት ኮር ሊሸጋገር ይችላል።
-- `LinuxSock` አማራጭ ቋሚ የፋይል ክፍል ኢንዴክስ ባላት መጋባት አላቸው (`fixed_idx`፣ `raw_fd`፣ `detach_fd`፣ `domain`፣ `sock_type`)፣ በባህሪ ውግዛት ገና ክፍሉን ይመዘግባል እና መግለጫውን ይዝጋል።
-- `LinuxBufPool` እና `LinuxManagedBuf` በፌ-ጀ ገበገባ የተካፈለ የመቀበያ ማከማቻ ይሰጣሉ፤ የከርኔል የማከማቻ ሉጅ መገልገል ይችላሉ (`pbuf_active`፣ `enobuf_cnt`፣ `alloc`፣ `live_buf_cnt`፣ `live_arena_cnt`፣ `mapped_byte_cnt`፣ `buf_cap`፣ `buf_len`)።
-- `LinuxDriver` `NetDriver` ይሥራል (`sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new`、`sock_close`、የቅድመ `sock_drop`)፣ እና የቋሚ ፋይል መገልገያ ክፍት ፍተሻ እና ማጭማጭ መረጃ (`fixed_fd_cap`、`fixed_fd_live_cnt`、`fixed_fd_active`、`submit_poll_sock`) ይሰጣል።
+- `UnboundSock` ሓደ ኪደንስ-ሎፕ ናብ ዘይተኣለ ኣቐንፋዊ ሶኬት መግለጺ ይጽዋር ( `AsRawFd` ከምኡም `AsFd` ይገብር፣ `domain` / `sock_type` ፕሮቶኮል-ክብርትን ዓይነትን ይርኢ)፣ ብ `sock_adopt` ናብ ናይ-ዕላማ ኮሪ ክተንቀሳቐስ ይኽእል።
+- `LinuxSock` ብ `io_uring` ወይ `epoll` ቫያንት ይገደስ፣ `raw_fd`፣ `domain`፣ `sock_type` ከምኡም `detach_fd` ይህብ፤ `io_uring` ቫያንት ተወሳኺ ቀዝሞ ፋይል-ስላት ኢንዴክስ `fixed_idx` ኣለዎ፣ ምስ ወለዳ ደረዝ ኦቶማቲካዊ ስላት ምውሳኽ ከምኡም መግለጺ ምውዳእ ይገብር።
+- `LinuxBufPool` ከምኡም `LinuxManagedBuf` ብፔጂ-ኣሬና ተጠቒሙ ውዕሎ-ማዕበል ይህቡ፣ `buf_cap`፣`buf_len`፣`live_buf_cnt`፣`live_arena_cnt`፣`mapped_byte_cnt` ይርእዩ; `io_uring` ቫያንት ተወሳኺ `pbuf_active`፣`enobuf_cnt` ከምኡም ቀጥታዊ `alloc`፣ `epoll` ቫያንት ብኮሪ ባይት ሕቶ ምስ ዝጠልብ ይዕዘብ።
+- ክልቲኡ ፋሴታት `LinuxDriver` `NetDriver` ይገብሩ (`sock_open`፣ `sock_adopt`፣ `sock_from_std_tcp`፣ `sock_from_std_udp`፣ `buf_pool_new`፣ `sock_close`፣ ቅርፅታዊ `sock_drop`)፤ ቀዝሞ ፋይል-ሰንጠረፍ ምርኣይ (`fixed_fd_cap`፣ `fixed_fd_live_cnt`፣ `fixed_fd_active`) ኣብ `epoll` ንኡስ ይመልስ።
 
 ### TCP ግብነትና የከርኔል ማጥበብ
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### የፋይል ግብርና ዜሮ-ኮፒ ማስገባት
 
-- `fs` ተግባር ሲከፈት `LinuxFile` (`raw_fd` እና `AsRawFd`) ይወጣል፣ `LinuxDriver` `FsDriver` ይሥራል፣ `direct_supported` ፍለጋ፣ `file_open`፣ `file_read_at`፣ `file_write_at`፣ `file_sync` (`SyncMode::Data` እና `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` ይጠቀማሉ)፣ `file_set_len`፣ `file_alloc`፣ `file_advise`፣ `file_stat`፣ `file_close`፣ የቅድመ `file_drop`፣ እንዲሁም `fs_stat`፣ `fs_mkdir`፣ `fs_mkdir_all`፣ `fs_unlink`፣ `fs_rmdir`፣ `fs_rename`፣ `fs_sync_dir`፣ `fs_read_dir` ይሰጣል።
-- `fs` እና `tcp` በአንድ ጊዜ ሲከፈቱ፣ `LinuxDriver` `SendFileDriver::send_file_raw` ያረጋግጣል፣ ኮር-ውስጥ በጥቅልት የተፈጠሩ ፒፕ-ጋሪዎችን በመጠቀም በ`splice` የፋይል ክፍልን ወደ ፍሰት-ሶክትፕ ዜሮ-ኮፒ ሽግግር ያከናወናል።
+- `fs` ባህሪ ምስ ይጸዓድ `LinuxFile` (`raw_fd` ከምኡም `AsRawFd`) ይሕልፍ፣ `LinuxDriver` `FsDriver` ይገብር፣ `Cap::direct_io` ቅኑዕ፣`file_open`፣`file_read_at`፣`file_write_at`፣`file_sync` (`io_uring` ጸወት `SyncMode::Data` ከምኡም `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` ይጓዙ፣ `epoll` ጸወት ተመሳሳሊ `fdatasync`፣ `SyncMode::Full` `fsync` ይጓዝ)፣`file_set_len`፣`file_alloc`፣`file_advise`፣`file_stat`፣`file_close`፣ ቅርፅታዊ `file_drop`፣ ከምኡም `fs_stat`፣`fs_mkdir`፣`fs_mkdir_all`፣`fs_unlink`፣`fs_rmdir`፣`fs_rename`፣`fs_sync_dir`፣`fs_read_dir`።
+- `fs` ከምኡም `tcp` ብሓደ ምስ ይጸዓዱ፣ `LinuxDriver` `SendFileDriver::send_file_raw` ይገብር፦ `io_uring` ኣብ ኮሪ-ጐዊ ፒፕ ፖል ብካሽ ዘተኻኣኻይ ፒፕ ምስ ይገብር ብ `splice` ኤሲንክ ፋይል-ኣቀማምጣ ናብ ስትሪሚንግ ሶኬት ይጓዝ፣ `epoll` ተመላሽ `sendfile(2)` ተጠቒሙ ተመሳሳሊ ዜሮ-ኮፒ ምልኣኽ ይገብር።
+- `io_uring` ቀዝሞ ማዕበል ይፍቅድ፦ `register_buf_li` ብ `IoSliceRaw` ስርዓት `IORING_REGISTER_BUFFERS` ይገልጽ፣ `file_read_fixed_at` ከምኡም `file_write_fixed_at` ብስላት ኢንዴክስ `READ_FIXED` / `WRITE_FIXED` ይጓዙ፣ ንነፍሲ-ወኻፍ ኣቀማምጣ ሎክ-ፔጂ ወጊኽ፣ `unregister_buf_li` ይሓድስ፣ ገይደር ደረዝ ምስ ይኸውን ቅድሚ ሳጹን ምውዳእ ኦቶማቲካዊ ምሕላፍ ይገብር።
+- `register_buf_li` `unsafe` ሜቶድ እዩ፦ ብምግላጽ ግዜ ማዕበል ኣድረስ ከምኡም ርሕቀት ቅኑዕ ክኸውን ኣድሊ፣ ክዓርፍ ወይ ሓደሻ ተመላሽ ኣይከኣላን። `epoll` ፋሴ ቀዝሞ ማዕበል-ሰንጠረፍ የብሉን፣ ምግላጽ `Unsupported` ይመልስ፣ ምሕላፍ ነጻ-ተግባር እዩ።
 
 ### ከ-Linux ውጭ ቀል-ግኒት ግንባታ
 
-ከ-Linux ውጪ ግብይቶች ጌጋ፣ ማርከትና የፋይል ቅጥፎች አይረጉም፣ `LinuxError` እና `From<LinuxError> for io::Error` ብቻ ይቀራሉ፣ ላይ-ክፍል ሥራ-ግዙፍ macOS፣ Windows ወዘተ አካባቢዎች ላይ ቀል-ፕላትፎርም ኮምፒልና ማረጋገጫ እንዲሰከት ያረጋግጣል።
+ዘይ-Linux ተቓራኒ ጸወት ገይደር፣ ኔትወርክ ከምኡም ፋይል ዓይነታት ኣይሓልፉን፣ ክሬት ርእስ ጽርጋም እዩ፣ ኣብ ላዕሊ ዳርጋ ስራሕ-ሓዘ ኣብ macOS፣ Windows ወደተፍኣል ዋጋታት ክሊ-ፕላቶም ኮምፒል ከምኡም ትንቢት ክገብር ይኽእል።

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-שכבת היסוד של המטמון בזמן ההרצה של hio, המספקת ללולאת האירועים החד־ליבית: אחסון מיושר, תצוגות צפופות, בעלות מקומית לא־אטומית, בריכות בלוקי־דף מיושרים, וקומבינטורי קריאה־כתיבה ללא אריזה.
+שכבת תשתית הביפרים של hio, המספקת למחזור אירועים ליחיד אחסון משוחזג, תצוגות צפופות, בעלות מקומית לא־אטומית, בריכת בלוקים משוחזגה לעמודות, ומכפילי קריאה־כתיבה ללא אריזה.
 
-קריאות קריאה־כתיבה מסוג השלמה: בזמן שהגרעין מחזיק את המטמון, צד המשתמש אינו רשום להשאיר מצביין ייחודי, ובחזרה המטמון חייב להימסר במצבו המקורי. `hio_buf` מקבע את האילוצים האלה כסוגים: הכתובת יציבה במשך מחזור החיים, הבעלות מוסרת כולה ונבנית מחדש, וכשל או ביטול אינם דולפים הקצאות.
+קריאות וקתיבות מבוססות השלמה: בזמן שהגרעין מחזיק בביפר, במרחב המשתמש אין להשאיר מרות בלעדיות; עם החזרה יש להחזיר את הביפר כמות שהוא. `hio_buf` מקודד אילוצים אלה בסוגים: כתובות יציבות לאורך אורך־החיים, הבעלות מועברת כולה ונבנית מחדש, וכישלון או ביטול אינם מזהמים הקצאות.
 
 ## מאפיינים מרכזיים
 
@@ -12,30 +10,36 @@
 - יציבות כתובות: תכולה מוטמעת מועלה לבלוק משותף לפני המסירה לגרעין, והסרת הטוקן אינה מבטלת את המצביין.
 - תצוגה צפופה: הסטות נשמרות ב־`u32`, ופירוק חוזר אינו מבצע הקצאה נוספת.
 - מונה לא־אטומי: בליבה בודדת, מספר הבעלים נשמר במספר שלם רגיל, לחיסכון בפקודות אטומיות.
+- בעל־זכות מרובה צפוף: `LocalBufMut` משתמש ב־`Backing` מתוגג כדי לחבוט את "ההקצאה הגסה" ואת "הכותרת המשותפת" לתוך 32 בתים; אסיפת קדמת אינה דורשת עוד שדה כתובת־בסיס נפרד.
+- הקפאה בהקצאה יחידה: `LocalBufMut::with_shared_cap` מקצה כותרת ותכולה בכדי אחד; `freeze` המאוחר עובר רק בכותרת הקיימת, ומבטל הקצאה שנייה.
+- סטטיסטיקת בלוקים פעילים: `BufPool::total_live_block_cnt` מסכם את מספר הבלוקים בשימוש בחמישה מחלקי גודל.
 - הקצאה מהבריכה ללא העתקה: הקפאה מעבירה בעלות בלבד, והבלוק מוחזר עם שחרור התצוגה האחרונה.
 - אסיפה של דפים פנויים: ההחלטה בין ביטול מיפוי לשטף דפים מתמידים נעשית בהתאם לרמת־שיא פעילה.
+- אחידות גודל עמודה: `page_byte` קוראת את עמודת הבסיס של התהליך, `io_align` נוטל את הגדול מבין עמודת הבסיס ו־`ALIGN_4K`, `page_round_up` / `page_round_down` משרתים מיפוי בלוקי עמודה וטווחי אסיפה; עמודות 16 KiB של Apple Silicon לא יטופלו כ־4 KiB.
 - כשל אינו מאבד מטמון: הקומבינטור מחזיר את השגיאה יחד עם המטמון.
 - תלות `bytes` אופציונלית: מספקת עטיפות ל־`Bytes` ול־`BytesMut`.
+- ברירת־המחדל `no_std` + `alloc`: מתורגם גם ליעדים ללא מערכת הפעלה; `std` מוסיף רק המרות שגיאה מספרייה התקנית.
 
 ## פריסת הקבצים
 
 - `src/lib.rs`: ייצוא מודולים; כל הסוגים הציבוריים נייבאים משורש ה־crate.
 - `src/error.rs`: `BufError` והמרה ל־`io::Error`.
-- `src/sys.rs`: קריאות מערכת פרטיות; רמזים לדפים גדולים, מיפוי ושחרור בלוקי־דף, ושטפת דפים מתמידים.
+- `src/sys.rs`: שיטות מערכת פרטיות וזיכרון־מטמון גודל עמודה, רמזי עמודות ענק, מיפוי ושחרור בלוקי עמודה, וזריקת עמודות תושבות.
 - `src/raw.rs`: `IoPair`, וכן `ByteBuf` ו־`ByteBufMut` במסגרת תלות `bytes` אופציונלית.
 - `src/aligned.rs`: `ALIGN_4K` ו־`AlignedBuf`.
 - `src/slice.rs`: `Slice` ותכונות הרחבת פירוק משני צידי קריאה וכתיבה — `IoBufExt` ו־`IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` והטוקנים `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ו־`CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` ו־`ManagedBuf`, לשימוש חוזר בביפרי קליטה מנוהלים בגבולות רשת; `new` פותר את `buf_len` למחלקת גודל בבנייה ומטמון אותה; `acquire` שואב בלוק במדרגה זו ישירות; חריגה מעבר למדרגה המקסימלית מדווחת "לא נתמך".
 - `src/comb.rs`: ארבע תכונות קומבינטור, וכן `copy_managed` ו־`copy_managed_pooled`.
 - `examples/buf_basic.rs`: הדגמה מלאה בר־ריצה.
 
 ## שימוש וממשות
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! סקירה של גרעין `hio_buf`: אחסון משוחזג עם תצוגות צפופות, בעלות מקומית לא־אטומית,
+//! בריכת בלוקים משוחזגה לעמודות, ומכפיל זרמים בסגנון הלוואה,
+//! הכול מונע על־ידי מהנהג קובץ־אחיד פשוט מעל העברות מדומות חתוכות לשברים.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// לנהל את `fut` להשלמה בשלוב הנוכחי.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// כל העברה מדומה להלן מסתיימת ללא המתנה לריתום; לולאת עסקים מספיקה.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// מקור שברים: `read` בודד מגיש לכל המון `frag` בתים.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // בטיחות: מ־`pos` בתוך התכולה יש `take` בתים לקריאה,
+    // הביפר היעד מחזיק `buf_cap()` בתים לכתיבה.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // בטיחות: ההעתקה שלמעלה אימתה בדיוק את `take` הבתים הראשונים.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// יעד שברים: `write` בודד מקבל לכל המון `frag` בתים.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // בטיחות: לאחר פיצול, כל ביפר בבעלות מקומית תואם לרשומה תקפה,
+      // `take` עדיין נופל בתוך טווח הקריאה.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // בטיחות: `raw` הוא הטוקן היחיד שלא שוחזר בשיאה זו.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// מקור מנוהל: `fill_buf` מלווה חלון של לכל המון `frag` בתים.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // אחסון משוחזג ותצוגות צפופות. `slice_mut` פותח חלון כתיבה,
+  // `read_exact` ממלא אותו, `into_inner` מחזיר את הבעל; ואז `slice`
+  // קורא את הקידומת המאוונסת בללא הקצאה שנייה.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // שני ביפרים בבעלות מקומית נמזגים לווקטור פיזור־איסוף בודד לשיאה אחת.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // בעלות מקומית. קידומת מקופאת וזנב מקופה חולקים את אותה הקצאה,
+  // פרוסה אינה מייצרת העתקה; הבלוק נאסף כשהופך לבעל יחיד.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // בריכת בלוקי עמודה. לוקח בלוק במדרגה מתאימה הקטנה ביותר, ממלא בקריאות שבריות ומקפיא ללא העתקה;
+  // כשצופה המקופה נזרק, הבלוק מוחזר; אזורים ריקים של בלוקי עמודה מבוטלים במיפוי בפריצה הבאה.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // מכפיל בסגנון הלוואה. `read_exact` ממלא את מקור השברים, `write_all` מרוקן את יעד השברים,
+  // `copy_managed_pooled` מנהיג את חלון הקורא המנוהל דרך בלוק הבריכה האותו.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-להדגמה מלאה בר־ריצה ראו [examples/buf_basic.rs](../../examples/buf_basic.rs).
+הדגמה מלאה ופעילה ראו ב־[examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## ממשות
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: נפח, אורך נראה ובדיקת ריק.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: כתובת הבית הראשון והמקדים הנראה.
 - `clear` / `truncate` / `set_len`: הסתרת כל הבתים, קיצוץ, התאמת אורך נראה; `set_len` היא `unsafe`, וכשמעבר לנפח — קיצוץ לנפח.
-- `hint_hugepage`: בקשה מהגרעין לתמוך בהקצאה בדפים גדולים; `false` פירושו תמיכה חסרה, סירוב או אין בתים להצגה.
 
 ערך ריק משתמש במצביין תלוי עם כתובת `ALIGN_4K`; פרוסה באורך אפס עדיין חוקית; `Deref`, `AsRef` ו־`AsMut` מצביעים למקדים הנראה. טוקן `IoBuf` הוא כתובת, נפח ואורך; `IoBufMut` מוסר נוסף את כל הנפח לגרעין.
 
 ### תצוגה צפופה
 
-`Slice<B>` שומר את `start..end` מעל המטמון הבסיסי; שתי הסטות נדחסות ל־`u32`, `Slice<Vec<u8>>` תופס בדיוק 32 בתים, ופירוק חוזר אינו מבצע הקצאה.
+`Slice<B>` שומר `start..end` מעל הביפר הבסיסי; שני הזווחות ארוזים ב־`u32`; `Slice<Vec<u8>>` הוא בדיוק 32 בתים ביעד 64־ביתי, 20 בתים ביעד 32־ביתי; חיתוך חוזר אינו מקצה.
 
 - `Slice::new` / `new_mut`: בדיקת טווח לפי מקדים מאופס ולפי נפח כתיבה בהתאמה; חריגה מחזירה `BufError::SliceOutOfBound`, והסטת סוף שלא נכנסת ל־`u32` מחזירה `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: החזרה או שאלת הבעלים; שניים האחרונים יוצאים מחוץ לתצוגה.
 - `start` / `end` / `range`: הסטות מוחלטות של התצוגה בתוך המטמון הבסיסי.
-- `sub_slice` / `sub_slice_mut` / `flatten`: המשך פירוק, או מיזוג שתי תצוגות לשכבה אחת.
+- `flatten`: משלב שתי שכבות תצוגה לשכבה אחת; הזווחות יחסיים לביפר החיצוני ביותר.
 - `IoBufExt::try_slice` / `slice`: חיתוך תצוגה לכל מטמון קריאה־בלבד; `slice` גורם לפאניקה בחריגה.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: חיתוך תצוגה לכתיבה לכל מטמון כתיבה.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` הוא הטוקן המומסר לגרעין; `into_raw` של `LocalBufMut` מוסר את המקדים הנראה, ו־`into_raw_mut` מוסר את כל הנפח.
 
+### גודל עמודה ושחזור
+
+`ALIGN_4K` (4096) הוא רק השחזור המינימלי ל־I/O ישיר, ולא שווה לעמודת הבסיס של הגרעין: עמודת הבסיס של Apple Silicon היא 16 KiB, בחלק מ־arm64 Linux היא 64 KiB. אורך המיפוי של `PageArena`, טווח האסיפה של `discard_range` והזווחות `F_NOCACHE`/כתיבה־ישירה בגבול האחורי חייבים להיחשב לפי עמודת הבסיס.
+
+- `page_byte`: עמודת הבסיס של התהליך הנוכחי, נפתרת דרך `sysconf(_SC_PAGESIZE)` ב־Unix; עם `feature = "std"` משתמש `OnceLock` להטמנה חד־פעמית; בניית `no_std + alloc` בודקת בכל פנייה ללא `OnceLock`; Windows, Miri ורמה־גסה חוזרים ל־`ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`; I/O ישיר והעברות בלי־מטמון ברמת המתאר משתמשים בחד־א־לילה זו.
+- `page_round_up` / `page_round_down`: עיגול אורך כל־פי/מטה לעמודות בסיס שלמות; חילוף־מלאה בעיגול כל־פי מרווה ל־`usize::MAX`; כשהקצה נדרש, בדיקת פריסה דוחה עדיין.
+- `PageArena`: `try_new` מעגל את הקיבולת כל־פי לעמודות בסיס שלמות; `len` תמיד כפולה שלמה של עמודת הבסיס; `discard_range` מצמצם רק כל־פי אל עמודות שלמות; טווחים חוצי־עמודות לא פוגעים בנתוני עמודת־תת חיים.
+
 ### בריכת בלוקי־דף
 
 `SizeClass` הוא חמש מדרגות גודל בלוקים, `CLASS_CNT` שווה ל־5.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: מקבל קריאת ננו־שניות מונוטוניתית, מעריך את רמת־השיא בממוצע נייד משוקלל־אקספוננציאלי שלם, מבטל מיפוי של ארנות בטליות או שורף דפים מתמידים במיקום, ומחזיר את מספר הדפים שנאספו.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: בלוקים פעילים, ארנות ממופות ומספר בתים ממופים.
 - העתקה (קלון) מגדילה רק את ספירת המבוארים; כשהמבואר האחרון משוחרר — ארנה בטלית לחלוטין נפתקת מיד, וארנה תפוסה משוחררת כשהבלוק האחרון חוזר.
-- ממישא `ReclaimHook`; `on_reclaim` מעביר ל־`trim_idle_rss`.
+- `PoolInner` ממשש את `ReclaimHook`; `on_reclaim` של `BufPool` מעביר להמשך ל־`trim_idle_rss`.
+- `reclaim_weak`: מחזיר `Weak<dyn ReclaimHook>` כשור לניסוך בריכה משותפת. השפיר חי עם אזור בלוקי העמודה; דרייברים המרשמים שפיר אסיפה אינם צריכים לשמור `Rc<BufPool>` המיועד אך ורק ל־`Weak`.
 
 `PooledBuf` הוא בלוק לכתיבה שהוסר מהבריכה; שחרור, הקפאה או שחרור הטוקן — כולם מחזירים את הבלוק לארנה.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: אורך נראה, גודל בלוק, מדרגה והתאמת אורך.
 - `as_slice` / `as_mut_slice` / `set_len`: בתים נראים והתאמת אורך `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: תצוגות לא־מאוונסיות של כל הבלוק וכתובת הבית הראשון, ללא חיתוך לפי `len`; קוראים ששומרים headroom/tailroom יכולים להכות אל כל הזווח ישירות גם כש־`len` אפסי, ללא צורך בהטמנת כתובת הבסיס בעצמם.
 - `freeze`: קיפאון הבתים הנראים ל־`LocalBuf`; הכותרת מוחלפת בבלוק־כותרת עם קול־חזרת שחרור מותאם; אף־על־אם כל המבוארים של הבריכה שוחררו, שחרור התצוגה האחרונה עדיין מחזיר את הבלוק לארנה הנכונה; ערך ריק מוחזר מיד.
 - ממישא `IoBuf`, `IoBufMut` ו־`SetLen`; הטוקן `PooledRaw` מחזיק את כל הבלוק.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: ממלא את `0..buf_cap()`; במעבר הראשון הבלוק נמסר ישירות לזרם בלי עטיפה ב־`Slice`, כשנמלא – חזרה, רק קריאה חלקית או `Interrupted` מובילים ללולאת המשך; קיבולת אפס מצליחה מיד, מעבר ל־`u32::MAX` נדחה לפני המסירה; סיום מוקדם של המקור מדווח `UnexpectedEof`, וזרם שמצטמצם עם הבלוק מדווח `InvalidData`.
 - `write_all`: כותבת את כל הקידומת המיוזגת; במעבר הראשון גם כאן הבלוק נמסר ישירות, כתיבה בודדת – חזרה; מקבל שלא קולט שום בת מדווח `WriteZero`.
-- `write_vec_all`: כותב את כל הווקטור לפי `total_len`; לאחר כתיבה חלקית, הסמן הפנימי מסתיר את הבתים שהתקבלו, והסבב הבא ממשיך מהמיקום הנכון.
+- `write_vec_all`: כתיבת כל הווקטור עד `total_len`; אחרי כתיבות חלקיות סמן פנימי מסווה את הבתים שהתקבלו; סיבוב נוסף ממשיך מהמיקום הנכון; מחזיר `(תוצאה, מספר בתים שהתקבלו, הווקטור המקורי)`; גם בכישלון נמסרת הקידומת שנכתבה, כך שהקורא יכול להחליט האם ניתן להפעיל שנית את כל הפרגמנט.
 - `read_exact_at`: קריאת מיקום רציפה מ־`off` עם `&self`; ההסט נע קדימה עם ההתקדמות; אם סיכום הסטות חורג מ־`u64` — `BufError::OffsetOverflow`.
 - `write_all_at`: כתיבת מיקום בלעדית עם `&mut self`, למניעת כתיבות מתחלפות באותו מבואר.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` ו־`copy_managed_pooled` כותבים את החלון שמסור על־ידי הקורא המנוהל לתור הכתיבה; החלון נעשה תחילה למזנון, אחר כך `consume` משחרר אותו, ואז נשלח לכתיבה — כך שהכתיבה אינה משתמשת במטמון המעגלי של הקורא.
 
-- `copy_managed`: במעגל הראשון משויג `LocalBufMut` ללא כותרת בגודל קבוע של 64 KB כזיכרון ביניים, ומאז בכל מעגל `clear` ואז `put_slice`.
+- שניהם משותפים באותה לולאה: רכישה חוזרת רק כשקיבולת הביפייה אינה מספיקה לחלון הנוכחי, אחרת מחזור; החלון קודם־כל מועתק גס לביפייה ו־`set_len`, ואז `consume` מנציח.
+- `copy_managed`: בשלב הראשון מקצה ביפייה `LocalBufMut` בגודל קבוע של 64 KB ללא כותרת.
 - `copy_managed_pooled`: בסבב הראשון לוקח מהבריכה את הבלוק הקטן ביותר המכיל את גודל החלון; כשהחלון גדל — עד `K64`; מעל כל המדרגות — `InvalidInput`; המזנון מגיע מהבריכה, וכשל או ביטול — החזרה מיד.
 - שניהם מחזירים את סך הבתים שהתקבלו בצד הכתיבה; מנייה מעל `u64` — `InvalidData`.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, והמרה דו־כיונית עם `Bytes`; ממישא `IoBuf`, והטוקן הוא `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; ממישא `IoBuf`, `IoBufMut` ו־`SetLen`, והכתובות לכתיבה מכסות את כל הנפח.
 
+### תכונות ובקרת תרגום
+
+`std` מופעל כברירת מחדל; לאחר כיבוי, מתורגם עם `#![no_std]` + `alloc`, זמין ליעדים ללא מערכת הפעלה כמו `aarch64-unknown-none`, `x86_64-unknown-none` ודומים.
+
+- `default = ["std"]`: שומר על התנהגות המארח ללא שינוי.
+- `std`: מוסיף רק המרת `std::io::Error`, ומעביר הלאה את `hio_trait/std`, `thiserror/std` ו־`bytes/std` אופציונלי.
+- `bytes`: מאפשר את `ByteBuf` ו־`ByteBufMut`; `bytes` בעצמו מטה את התכונות ברירת־המחדל, ולכן זמין גם תחת `no_std`.
+- תלויות `libc` ב־Unix מטהות את תכונות ברירת־המחדל, ולכן בניית `--no-default-features` עם `#![no_std]` זמינה.
+
+ללא `std`, `BufError` עדיין ניתנת להמרה ל־`hio_trait::IoError`; רק המרת `std::io::Error` מוגבלת. הקצאת בלוקי עמודה ביעד רמה־גסה עוברת דרך `alloc_zeroed` של המקצה הגלובלי, שחרור דרך `dealloc`, ו־`discard_chunk` משיב `false`.
+
 ### שגיאות
 
-ל־`BufError` שלושה וריאנטים: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ו־`OffsetOverflow { off, delta }`; בהמרה ל־`io::Error` כולם ממופים ל־`InvalidInput`.
+ל־`BufError` יש שלושה מתגים: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ו־`OffsetOverflow { off, delta }`. עם `std` מופעל, המרה ל־`io::Error` ממפה באופן אחיד ל־`InvalidInput`; בכל שילוב תכונות ניתן להמיר ל־`hio_trait::IoError`.

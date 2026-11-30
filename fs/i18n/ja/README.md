@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio の非同期ファイルシステム層。
+hio の非同期ファイルシステムレイヤー。
 
 1回のオープン、1対の定点転送、一連の自由関数で、ストレージエンジンがディスクに対して持つ要求をすべてカバーする：オフセット指定読み書き、3段階の永続化、空間リザーブ、キャッシュヒント、ディレクトリ作成、リネームと列挙。
 
@@ -21,31 +19,30 @@ hio の非同期ファイルシステム層。
 - ドライバがコンテキスト：`OpenOpt::new(driver)` がドライバを記憶し、`open` が直接 `File` を返す。`File` は `AsyncReadAtRent`、`AsyncWriteAtRent`、`AsDriverFile` を同時に実装し、オフセット指定読み取りはカーソルを進行させず、複数のリーダーが同じハンドルを共有できる。
 - 3段階の同期：`sync_data` はデータのみフラッシュ、`sync_barrier` はメタデータも含めてディスクへ書き出す、`sync_all` はデバイスライトキャッシュの先まで実行する（macOS では `F_FULLFSYNC` 相当）。
 - セクタ自動結合：`DirectBufWriter` は内部にセクタアライメント済みバッファを1つ保持し、セクタが満杯になると即座にディスクへ書き出す。`flush` 時に `FlushMode` に従い最後のブロックを補完する——ゼロパディング、または元のセクタを読み戻して末尾バイトを保持。ホットパスにはヒープアロケーションなし。
-- プーリングストリームI/O：`FileBufReader` と `FileBufWriter` は [BufPool](https://docs.rs/hio_buf) から必要に応じてブロックを借り、空になれば即返却し、アイドルのハンドルはメモリを占さない。
+- プールのストリーミング読込/書込：`FileBufReader` と `FileBufWriter` は [BufPool](https://docs.rs/hio_buf) から必要に応じてブロックを借り、空になった時点で即座に返却する。アイドル状態のハンドルはメモリを占有しない。
 - 相互依存のないゼロコピー：`send_file` は `SendFileDriver`、`AsDriverFile`、`AsDriverSock` のみを制約し、まずファイルとソケットが同一ドライバかを検証してからバックエンドに `sendfile`、`SPLICE`、`TransmitFile` を委譲する。本パッケージはネットワークプロトコルパッケージに一切依存しない。
 - ハンドルの線形所有権：`close` はハンドルを消費し、ドライバーによる非同期クローズを待機する；デストラクタは `file_drop` 経由で呼び出しスレッド上でハンドルを同期解放し、割り当てゼロ、エグゼキュータにも依存しない。
 
-## モジュール構成
+## ファイル構成
 
-- `src/error.rs`：`FsError` の `Io`、`Closed`、`InvalidSectorSize`、`DriverMismatch` 分岐、`Result` 型別、`std::io::Error` への変換。
+- `src/error.rs`：`FsError` の `Io`、`InvalidSectorSize`、`DriverMismatch` 各バリアント、`Result` 型エイリアスおよび `std::io::Error` への変換。
 - `src/opt.rs`：`OpenOpt` チェーンビルダー。読み書き、作成、排他作成、truncate、追加、直接書き込み、キャッシュバイパス、権限ビットをカバー。
 - `src/file.rs`：`File` のオープン、定点転送、埋め込み読み取りと空け書き込み、同期、truncate、リザーブ、ヒント、メタデータ、クローズ。
 - `src/op.rs`：ファイル全体の読み書きとディレクトリ管理の自由関数。ドライバとパスを受取る。
-- `src/buf_io.rs`：`DirectBufWriter`、`FlushMode`、`FileBufReader`、`FileBufWriter`。
+- `src/buf_io/`：`DirectBufWriter`、`FlushMode`、`FileBufReader` および `FileBufWriter`、共有の中断時リトライとステージングループ。
+- `src/watch.rs`：`FileWatch`、ディレクトリ監視を単一ファイル名に絞り込む。
 - `src/send_file.rs`：`send_file` と `send_file_fallback`。
 - `examples/fs_direct.rs`：バッファリングなしで奇数長のフラグメントを書き込み、プーリングリーダーで読み戻して検証する完全デモ。
 
-## 使用例
+## 使用とインターフェース
 
 以下の完全な実行可能サンプルは `examples/fs_direct.rs` に該当する：
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! 扇区アラインライトワで偶数でない長さのフラグメントをバッファリングなしファイルに書き込み、プール付きリードワで読み戻す。
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! シミュレートされたバックエンドはこのサンプル全体をメモリ内に保持するため、実際の記述子を触らずに任意の環境で動作する。各 future は
+//! 下の小さなループで駆動され、エグゼキュータ crate は不要。
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// ライトワに渡すフラグメントのサイズ。すべて扇区アラインではない。
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// サンプルで書き込むディレクトリ。
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// ループの各ステップ間で `fut` をポーリングし、完了するまで駆動する。
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // バックエンドが対応を宣言するまで、シミュレートされたバックエンドはバッファリングなしのオープンを受け付けない。
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // 任意長のフラグメントがストリーミングで連結され、完全な扇区に整形される。
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // 最後の扇区のゼロパディングを論理長まで切り詰める。
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // プールのブロック一つで一度に読み戻し、ちょうどそのバイト列が得られる。
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` で下層の `hio_trait::OpenOpt` を取得し、`driver` でバインドされたドライバを取得する。
+`raw_opt` は基盤の `hio_trait::OpenOpt` を取得し、`driver` はバインドされたドライバーを取得する。
 
 ### 定点転送とストレージガバナンス
 

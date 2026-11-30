@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Ang pundasyon ng buffer para sa runtime ng hio, naglalaan ng aligned storage, compact view, non-atomic local ownership, page-aligned na block pool, at unboxed na read/write combinator para sa single-core event loop.
+Ang pundasyonal na buffer layer ng hio runtime, naglalaan ng aligned storage, compact views, non-atomic local ownership, page-aligned page block pool, at boxing-free na read/write combinator para sa single-core event loop.
 
-Sa mga completion-style na read/write na tawag, habang hawak ng kernel ang buffer, hindi maaaring manatili ang exclusive pointer sa userspace; pagbalik, ang buffer ay dapat ibalik sa orihinal na anyo. Pinipigil ng `hio_buf` ang mga limitasyong ito sa mga type: ang address ay manatiling stable sa buong lifetime, ang ownership ay buong-buo na ibinibigay at nabubuo ulit, at ang pagkabigo o pagkansel ay hindi nag-iilek ng allocation.
+Sa completion-style na read/write calls, habang hawak ng kernel ang buffer, hindi maaaring mag-iwan ng exclusive pointer sa user space; pagkatapos ng return, ang buffer ay dapat ibalik sa kanyang katayuan. Iniiyak ng `hio_buf` ang mga constraint na ito sa mga type: ang address ay estabili sa buong lifetime, ang ownership ay ibinibigat bilang isang buo pagkatapos muling itayo, at sa pagkabigo o pagkansela ay walang naglalaglag na allocation.
 
 ## Pangunahing Katangian
 
@@ -12,30 +10,36 @@ Sa mga completion-style na read/write na tawag, habang hawak ng kernel ang buffe
 - Stability ng address: ang inline payload ay na-a-promote sa shared block bago ipasa sa kernel, ang paglalabas ng token ay hindi nagpapatay sa pointer.
 - Compact view: ang offset ay itinatago sa `u32`, ang paulit-ulit na paghahati ay hindi nangangailangan ng karagdagang allocation.
 - Non-atomic counting: sa loob ng single-core, ang bilang ng owner ay sinusagawa gamit ang ordinaryong integer, naiiwasan ang atomic instructions.
+- Compact mutable owner: ginagamit ng `LocalBufMut` ang may-tag na `Backing` upang i-embed ang "raw allocation" at "shared head" sa loob ng 32 bytes; hindi na kailangan ng hiwalay na base address field para sa frontier reclamation.
+- Single-allocation freeze: ina-alloc direkta ng `LocalBufMut::with_shared_cap` ang head at payload; ang `freeze` ay inihahanda lamang ang umiiral na head, natitipid ang ikalawang allocation.
+- Active block statistics: inuuri ng `BufPool::total_live_block_cnt` ang bilang ng mga block na ginagamit sa limang size class.
 - Pooled zero-copy: ang pag-freeze ay nagbabayad lamang ng ownership, ang block ay ibinabalik kapag na-release ang huling view.
 - Idle reclamation: ayon sa active high-water mark, desisyonin kung ii-unmap o tatangkilin ang resident page sa kanyang lugar.
+- Page size unification: binabasa ng `page_byte` ang base page ng proseso, tinatanggap ng `io_align` ang mas malaki sa base page at `ALIGN_4K`, ginagamit ang `page_round_up` / `page_round_down` para sa page block mapping at reclamation span; ang 16 KiB page ng Apple Silicon ay hindi ititinig na 4 KiB.
 - Hindi nawawala ang buffer sa pagkabigo: ang combinator ay ibinabalik ang error kasama ang buffer.
 - Optional na `bytes`: nagbibigay ng wrapper para sa `Bytes` at `BytesMut`.
+- Default na `no_std` + `alloc`: maaaring i-compile kahit walang operating system target; ang `std` ay nagdadagdag lamang ng standard library error conversion.
 
 ## Layout ng Mga File
 
 - `src/lib.rs`: module exports, lahat ng public type ay import mula sa root ng crate.
 - `src/error.rs`: `BufError` at conversion papunta sa `io::Error`.
-- `src/sys.rs`: private na system calls, hint para sa huge pages, pag-map at pag-release ng page blocks, pagtanggal ng resident page.
+- `src/sys.rs`: private na system call at page size cache, huge page hints, page block mapping at pag-aalis, pagtatapon ng resident page.
 - `src/raw.rs`: `IoPair`, at `ByteBuf` at `ByteBufMut` sa ilalim ng optional na `bytes` dependency.
 - `src/aligned.rs`: `ALIGN_4K` at `AlignedBuf`.
 - `src/slice.rs`: `Slice` at slice extension traits sa parehong panig ng read at write: `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` at mga token na `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` at `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` at `ManagedBuf`, para sa managed receive buffer reuse sa network backend; ang `new` ay nagse-resolve ng `buf_len` sa size class sa pagkakabuo at nag-cache nito, ang `acquire` ay direktang humihiram ng block sa tier na iyon, kapag lumampas sa maximum tier ay naiuulat na hindi suportado.
 - `src/comb.rs`: apat na combinator traits, pati na rin `copy_managed` at `copy_managed_pooled`.
 - `examples/buf_basic.rs`: kumpletong executable na demo.
 
 ## Paggamit at Interface
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Trace sa core ng `hio_buf`: aligned storage at compact views, non-atomic local ownership,
+//! page-aligned page block pool, at lease-based stream combinator,
+//! lahat ay pinapagalaw ng simple na single-file executor sa fragmented simulated transport.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Pinapagalaw ang `fut` hanggan na kumpleto sa kasalukuyang thread.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Ang bawat simulated transport sa ibaba ay nagtatapos nang walang paghihintay ng wakeup; sapat na ang isang busy loop.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Fragmented source: ang isang `read` ay pinakamataas na naglalaan ng `frag` bytes.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: mula sa `pos` sa payload ay may `take` na mababasang bytes,
+    // ang target buffer ay may `buf_cap()` na magsulat na bytes.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: ang kopiyang nasa itaas ay eksaktong nainisyate ang unang `take` bytes.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Fragmented sink: ang isang `write` ay pinakamataas na tumatanggap ng `frag` bytes.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: pagkatapos mag-split, bawat owned buffer ay tumatama sa isang valid na entry,
+      // ang `take` ay nanatili sa loob ng mababasang sakyanang iyon.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: ang `raw` ay ang tanging hindi paibalik na token sa call na ito.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Managed source: inuupahan ng `fill_buf` ang window na hangga't `frag` bytes.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Aligned storage at compact views. Binubuksan ng `slice_mut` ang writable window,
+  // pinupunan ng `read_exact`, ibinalik ng `into_inner` ang ownership, pagkatapos ay ang `slice`
+  // ay mambabarang ninalas na prefix, walang pangalawang allocation na.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Ang dalawang owned buffer ay pinagsama sa isang scatter-gather vector para sa isang call.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Local ownership. Ang frozen prefix at frozen tail ay nagbabahagi ng iisang allocation,
+  // ang slicing ay hindi gumagawa ng copy, ang block ay tinatanggal pag naging single owner.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Page block pool. Kukuhanan ang pinakamaliit na sapat na tier, pinupunan gamit ang fragmented read at frozen nang walang copy;
+  // pagka-drop ng frozen view ay binabalik ang block, ang idle page block region ay unmap sa susunod na trim.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Lease-based combinator. Pinupunan ng `read_exact` ang fragmented source, pinupapalub ng `write_all` ang fragmented sink,
+  // nagpapaligid ng `copy_managed_pooled` ang window ng managed reader sa parehong pooled block.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Ang kumpletong executable na demo ay makikita sa [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Ang buong runnable demo ay nakikita sa [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Interface
 
@@ -300,18 +301,17 @@ Ang starting address ng `AlignedBuf` ay aligned sa `ALIGN_4K` (4096 byte), ang s
 - `cap` / `len` / `is_empty`: capacity, visible length, at pagtukoy kung walang laman.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: address ng unang byte at visible prefix.
 - `clear` / `truncate` / `set_len`: pagtatago ng lahat ng byte, pag-truncate, pagsasa-adjust ng visible length; ang `set_len` ay `unsafe`, kung lumampas sa capacity ay i-truncate hanggang sa capacity.
-- `hint_hugepage`: humihingi sa kernel na suportahan ng huge pages ang allocation, `false` ay nangangahulugang hindi supported, na-reject, o walang bytes na ma-hint.
 
 Ang empty value ay gumagamit ng dangling pointer na may address na `ALIGN_4K`, ang zero-length slice ay valid pa rin; ang `Deref`, `AsRef`, at `AsMut` ay lahat tumuturo sa visible prefix. Ang `IoBuf` token ay address, capacity, at length; ang `IoBufMut` ay dagdag pa ibinibigay ang buong capacity sa kernel.
 
 ### Compact View
 
-Ang `Slice<B>` ay nag-i-store ng `start..end` sa ibabaw ng underlying buffer, ang dalawang offset ay nasasama sa `u32`, ang `Slice<Vec<u8>>` ay eksaktong 32 byte, ang paulit-ulit na paghahati ay hindi nangangailangan ng allocation.
+`Slice<B>` ay nag-i-store ng `start..end` sa itaas ng underlying buffer, ang dalawang offset ay naka-pack sa `u32`, ang `Slice<Vec<u8>>` ay eksaktong 32 bytes sa 64-bit target at 20 bytes sa 32-bit target; ang re-slicing ay hindi nag-a-allocate.
 
 - `Slice::new` / `new_mut`: sinusuri ang range ayon sa initialized prefix at writable capacity, pag-out-of-bounds ay nagbabalik ng `BufError::SliceOutOfBound`, kung hindi na-akomoda ng `u32` ang tail offset ay nagbabalik ng `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: pagkuha o pagpupula ng owner, ang pangalawa at pangatlo ay lumalabas sa view.
 - `start` / `end` / `range`: absolute offset ng view sa underlying buffer.
-- `sub_slice` / `sub_slice_mut` / `flatten`: magpatuloy sa paghahati, o pinagsama ng dalawang layer ng view sa isa.
+- `flatten`: pinagsasama ang dalawang layer ng view sa iisang layer, ang offset ay relative sa pinakaganap na buffer.
 - `IoBufExt::try_slice` / `slice`: ginagawa ang view para sa bawat read-only buffer, ang `slice` ay nagpapa-panic kung out-of-bounds.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: ginagawa ang writable view para sa bawat writable buffer.
 
@@ -354,6 +354,15 @@ Walang inline path ang `LocalBufMut`, at hindi nagpapatupad ng `Clone`: ang `wit
 
 Ang `LocalMutRaw` ang token na ipinasa sa kernel; ang `into_raw` ng `LocalBufMut` ay ibinibigay ang visible prefix, ang `into_raw_mut` ay ibinibigay ang buong capacity.
 
+### Page size at alignment
+
+`ALIGN_4K` (4096) ay minimum alignment lamang para sa direct I/O, hindi pareho sa kernel base page: ang base page ng Apple Silicon ay 16 KiB, ang ilang arm64 Linux ay 64 KiB. Ang mapping length ng `PageArena`, ang reclamation span ng `discard_range`, at ang `F_NOCACHE`/direct-write offsets ng backend ay dapat kalkulahin ayon sa base page.
+
+- `page_byte`: ang base page ng kasalukuyang proseso, nare-resolve gamit ang `sysconf(_SC_PAGESIZE)` sa Unix; gamit ang `feature = "std"` ay ginagamit ang `OnceLock` para i-cache na lang isang beses, sa `no_std + alloc` builds ay tinatanong tuwing beses, hindi ginagamit ang `OnceLock`; ang Windows, Miri, at bare-metal ay bumabalik sa `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, ang direct I/O at descriptor-level na uncached transfer ay nang nangangailangan ng parehong granularity.
+- `page_round_up` / `page_round_down`: binubuo ang length pataas/pababa sa buong base page; sa up-rounding overflow ay nasa `usize::MAX`, kapag kailangan ng allocation ay tinutangkilik pa rin ng layout check.
+- `PageArena`: ang `try_new` ay pataas ang capacity sa buong base page, ang `len` ay palaging integer multiple ng base page; ang `discard_range` ay pababa lamang sa buong base page, ang cross-page range ay hindi masasaktan ang buhay pa ring sub-page data.
+
 ### Page Block Pool
 
 Ang `SizeClass` ay limang antas ng block size, ang `CLASS_CNT` ay 5.
@@ -375,12 +384,14 @@ May limang tier ng page block arena ang `BufPool` sa loob ng iisang core, ang ba
 - `trim_idle_rss`: tumatanggap ng monotonic na nanosecond reading, gumagamit ng integer exponential weighted moving average para sa high-water mark estimate, ii-unmap ang idle na page block region o itatapon ang resident page sa kanyang lugar, nagbabalik ng bilang ng na-reclaim.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: active na blocks, mapped na page block region, at mapped na bilang ng bytes.
 - Ang pag-clone ay nagdadaagdag lamang ng handle count; kapag na-release ang huling handle, ang kompletong idle na page block region ay agad na ii-unmap, ang busy na page block region ay nagre-release kapag ibinalik ang huling block.
-- Nagl-limplement ng `ReclaimHook`, ang `on_reclaim` ay nag-forward sa `trim_idle_rss`.
+- Ang `PoolInner` ay nag-implement ng `ReclaimHook`, ang `on_reclaim` ng `BufPool` ay nag-forward sa `trim_idle_rss`.
+- `reclaim_weak`: binubuo ang `Weak<dyn ReclaimHook>` na nakabind sa shared pool state. Ang hook ay nabubuhay kasama ang page block region, kaya't kapag nag-register ang driver ng reclaim hook, hindi na kailangan ng karagdagang `Rc<BufPool>` na umiiral lamang para sa `Weak`.
 
 Ang `PooledBuf` ay na-lease na writable block, ang pag-destructor, pag-freeze, o pag-release ng token ay ibinabalik ang block sa page block region.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, antas, at pagsasa-adjust ng length.
 - `as_slice` / `as_mut_slice` / `set_len`: visible bytes at `unsafe` na pagsasa-adjust ng length.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninitialized view at address ng unang byte ng buong block, hindi tinatapos ng `len`; ang mga caller na may headroom/tailroom ay direktang maaaring i-address ang alinmang offset kahit zero ang `len`, hindi kailangang mag-cache ng base address.
 - `freeze`: i-freeze ang visible bytes sa `LocalBuf`, ang header ay palitan ng block header na may custom na release callback; kahit lahat na na-release ang mga handle ng pool, pag-destructor ng huling view ay ibinabalik ang block sa tamang page block region, ang empty value ay diretso na ibinabalik.
 - Nagl-limplement ng `IoBuf`, `IoBufMut`, at `SetLen`; ang token `PooledRaw` ay humahawak ng buong block.
 
@@ -390,7 +401,7 @@ Ang `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt`, at `WriteAtRentExt` ay awtom
 
 - `read_exact`: pinupuno ang `0..buf_cap()`; sa unang pass, direktang ipinaghatid ang buffer sa stream nang walang `Slice` wrapper, naibabalik kapag puno na, kung partial read o `Interrupted` lamang ang pumasok sa continuation loop; ang zero capacity ay direktang tagumpay, ang lampas sa `u32::MAX` ay tinanggihan bago ipaghatid; ang source na nagtapos nang maaga ay may `UnexpectedEof`, ang stream na lumiliit ang buffer ay may `InvalidData`.
 - `write_all`: isinusulat ang buong initialized prefix; sa unang pass, direktang ipinaghatid ang buffer, naibabalik kapag ganap na ang pagsulat; kung ang receiver ay isang byte man ay hindi tanggapin, may `WriteZero`.
-- `write_vec_all`: isusulat ang buong vector ayon sa `total_len`, pagkatapos ng partial write ang internal cursor ay tatago ang tinanggap na bytes, susunod na cycle ay magpapatuloy mula sa tamang posisyon.
+- `write_vec_all`: sinusulat ang buong vector ayon sa `total_len`, pagkatapos ng partial write ang internal cursor ay nagtatago ng tinanggap na bytes, ang susunod na round ay nagpapatuloy sa tamang posisyon; nababalik ang `(result, tinanggap na bytes, orihinal na vector)`, sa pagkabigo ay binibigyan din ang sinulat na prefix, ang caller ay nakaka-decide kung maaaring i-replay ang buong segment.
 - `read_exact_at`: gamit ang `&self`, continuous positioned read mula sa `off`, ang offset ay lumilikas habang yumakap; pag-overflow ng `u64` sa pagbuo ng offset ay `BufError::OffsetOverflow`.
 - `write_all_at`: gamit ang `&mut self`, exclusive positioned write, upang maiwasan ang interleave na pagsulat sa iisang handle.
 
@@ -400,7 +411,8 @@ Sa pagkabigo ng bawat method, ang buffer ay kasama ang error na ibinabalik.
 
 Ang `copy_managed` at `copy_managed_pooled` ay kumokopya ng bawat na-lease na window ng managed reader papunta sa write end, ang window ay una kinukuha sa staging, tapos na-`consume` upang ma-retire, bago pa sa pagsusulat, kaya hindi ginagamit ng pagsulat ang ring buffer ng reader.
 
-- `copy_managed`: sa unang round, naa-allocate ang 64 KB na fixed header-free `LocalBufMut` bilang temporaryong storage, pagkatapos bawat round ay `clear` tapos `put_slice`.
+- Parehong loop ang ginagamit ng dalawa: re-acquire lamang kapag hindi sapat ang staging capacity para sa kasalukuyang window, kung hindi ay ginagamit; ang window ay unang raw-copy sa staging at `set_len`, pagkatapos ay `consume` na i-retire.
+- `copy_managed`: sa unang round ay ina-allocate ang fixed 64 KB headless `LocalBufMut` staging.
 - `copy_managed_pooled`: sa unang cycle, hihayagan ang pinakamaliit na block mula sa pool na kayang saklatin ang window size, kapag lumalaki ang window ay hanggang `K64` ang pinaka-angat, kung lumampas sa lahat ng antas ay `InvalidInput`; ang staging block ay galing sa pool, sa pagkabigo o pagkansel ay diretso ibinabalik.
 - Parehong bumabalik ang kabuuang bilang ng tinanggap na bytes ng write end, pag-overflow ng `u64` sa count ay `InvalidData`.
 
@@ -413,6 +425,17 @@ Kapag enabled ang optional na `bytes` dependency, ang `ByteBuf` ay wrapper ng im
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, at bidirectional conversion sa `Bytes`; nagl-limplement ng `IoBuf`, ang token ay `Bytes` mismo.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; nagl-limplement ng `IoBuf`, `IoBufMut`, at `SetLen`, ang writable address ay saklaw ang buong capacity.
 
+### Features at compile gating
+
+Default na naka-enable ang `std`; pag isara, inii-compile gamit ang `#![no_std]` + `alloc`, maaaring gamitin sa `aarch64-unknown-none`, `x86_64-unknown-none` at iba pang bare-metal target.
+
+- `default = ["std"]`: pananatili ng host behavior na walang pagbabago.
+- `std`: nagdadagdag lamang ng `std::io::Error` conversion, at nag-forward ng `hio_trait/std`, `thiserror/std` at optional na `bytes/std`.
+- `bytes`: nakakabukas ng `ByteBuf` at `ByteBufMut`; ang `bytes` ay nagsara ng sariling default features, kaya't maaaring gamitin rin sa `no_std`.
+- Ang Unix `libc` dependency ay nagsara ng default features, kaya't maaaring gamitin ang `--no-default-features` na `#![no_std]` builds.
+
+Walang `std`, ang `BufError` ay maaari pang i-convert sa `hio_trait::IoError`, naka-gate lamang ang `std::io::Error` conversion. Sa bare-metal target, ang page block allocation ay tumatagos sa global allocator na `alloc_zeroed`, ang release ay tumatagos sa `dealloc`, ang `discard_chunk` ay nagsasabing `false`.
+
 ### Mga Error
 
-May tatlong variant ang `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, at `OffsetOverflow { off, delta }`; sa conversion papunta sa `io::Error`, lahat ay naka-map sa `InvalidInput`.
+May tatlong variant ang `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` at `OffsetOverflow { off, delta }`. Kapag naka-enable ang `std`, ang conversion sa `io::Error` ay nanghihiwalay sa `InvalidInput`; sa anumang feature combination, maaaring i-convert sa `hio_trait::IoError`.

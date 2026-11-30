@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-កម្រិតដោះស្រាយ DNS នៃ hio។ វាអនុវត្តការស្វែងរកឈ្មោះ domain ក្នុង runtime អស៊ីនគ្វីនកណ្តុរតែមួយ ដោយមិនបោះបង់ការកាក់សំឡាញ់បង្គាំងដូច `getaddrinfo` ទៅក្នុង thread pool ទៀតទេ។ Socket មកពី [hio_net](https://docs.rs/hio_net) ហើយព្រឹត្ធសម្រាប់ driver ផ្ញើ/ទទួលមកពី [hio_trait](https://docs.rs/hio_trait)។
+ស្រទាប់ដោះស្រាយ DNS របស់ hio។ វាបំពេញការស្វែងរកឈ្មោះដែនក្នុង runtime អសំប៉័ង single-core ដោយមិនយកការហៅ synchronous blocking ដូច `getaddrinfo` ទៅដាក់ thread pool ទៀតទេ។ socket មកពី [hio_net](https://docs.rs/hio_net) ហើយ contract សម្រាប់ driver ផ្ទេរមកពី [hio_trait](https://docs.rs/hio_trait)។
 
 កំណត់សារស្វែងរកត្រូវបានសរសេរទៅក្នុង buffer stack ថេរ ហើយការឆ្លើយតបត្រូវបានវិភាគលើសារដើម។ លទ្ធផលវិភាគត្រូវបានរក្សាទុកក្នុង cache តាម TTL នៅក្នុង core ហើយស្វែងរកបន្តជាមួយគ្នាដែលមានឈ្មោះដូចគ្នានឹងផ្ញើសារបណ្តាញតែម្តងប៉ុណ្ណោះ។ ឈ្មោះ domain dual-stack ត្រូវបានវិភាគ `A` និង `AAAA` បន្តជាមួយគ្នាតាម RFC 8305 បន្ទាប់មកប្រើបញ្ជី address ដែលវិលវាគ្នាដើម្បីប្រកួតការភ្ជាប់។
 
 ## លក្ខណៈសំខាន់
 
-- ការ encode/decode ដោយមិនប្រើ heap ពង្រុំ៖ `encode_query` សរសេរសំណួរទៅក្នុង array stack 512 បាយត ហើយ `decode_reply` អានការឆ្លើយតបនៅទីកន្លែងដើម។ Compression pointer ទទួលស្គាល់តែការលោតទៅខាងក្រោយស្អាត ដោយចំនួនការលោត ព្រំដែនគោលដៅ និងប្រវែងឈ្មោះទាំងអស់មានដែនកំណត់ ហើយ pointer រង្វិលមិនល្អនឹងទទួលបាន `PointerLoop` ឬ `MalformedPkt`។
+- encode/decode ដោយមិនប្រើ heap: `encode_query` សរសេរ question ទៅក្នុង stack array 1232 បៃ ហើយបន្ថែម EDNS0 OPT record ដែលប្រកាស UDP payload 1232 បៃ; `decode_reply` អាន response ក្នុងជានោះហើយ skip OPT។ Compression pointer អនុញ្ញាត skip តែទៅខាងក្រោយតាមលំហាត់ ចំនួន skip ប្រសព្វ target និងពន្លាបឈ្មោះទាំងអស់មានដែនកំណត់ ឯ compression pointer loop ដែលបង្កឡើងដោយចេតនាអាក្រក់នឹងទទួលបាន `PointerLoop` ឬ `MalformedPkt`។
 - Cache TTL រឹងមាំ៖ LRU ចង្អុកទ្វេដែលមានដែនកំណត់ថេរ ដោយ slot ត្រូវបានប្រើវិញពី chain ទទេ ហើយ cache មិនកើនឡើងបន្ទាប់ពីឈានដល់ដែន។ ចំណុចមួយៗកត់ត្រង់ពេលវេលាផុតកម្លាំងដាច់ដោយឡែក ហើយ hook ស្តុបត្រឡប់ 1 Hz នឹងបំបែកចំណុចផុតកម្លាំង។
 - ការផ្សំស្វែងរកក្នុងការដំណើរការ៖ ស្វែងរកបន្តជាមួយគ្នាដូចគ្នានៅ `(domain, type)` ចែករំលែក `Notify` មួយ មានតែអ្នកហៅដំបូងបង្អស់ទើបប្រើបណ្តាញ អ្នកហៅផ្ទុកនៅបន្ទាប់ពីដឹង អានលទ្ធផលដូចគ្នា។ ពេលដែល leader ត្រូវបានលុបចោល លទ្ធផល timeout ក៏ត្រូវបានប្រកាសផងដែរ អ្នកមកក្រោយមិនត្រូវបាន stop ជាពេលវែងទេ។
-- ប្រកួត dual-stack៖ ដំបូងស្វែងរក `AAAA` និង `A` បន្តជាមួយគ្នា ក្រុមដែលជោគជ័យត្រូវបានប្រើភ្លាមៗ។ ពេល `A` ជោគជ័យមុន ក្រុមផ្សេងទទួលបានពេលវេលា 50 មីលីវិនាទ្យដើម្បីឆាន់។ ពេលដែលក្រុមមួយបរាជ័យ ឬទទេ ក្រុមផ្សេងបន្តរង់ចាំរហូតដល់ស្វែងរករបស់ខ្លួន timeout មិនបោះបង់មុនពេលឈានដល់បរាជ័យក្រុមតែមួយទេ។ ពេលភ្ជាប់ តម្រៀបតាម IPv6, IPv4 ក្នុងរបៀបវិលវាគ្នា ដំណើរការព្យាយាមជាមួយគ្នាដោយចន្លោះពេល 250 មីលីវិនាទ្យ។ ពេលព្យាយាមតែមួយដែលកំពុងដំណើរការបរាជ័យ ភ្លាមៗដំណើរការ address បន្ទាប់ ការភ្ជាប់ជោគជ័យដំបូងបង្អស់នឹងលុបចោលការងារបរាជ័យទាំងអស់ និងស្តារ socket របស់វាវិញ។
-- ផ្លូវ UDP និង TCP ពីរ៖ ការឆ្លើយតបធម្មតាប្រើ UDP។ ពេលដែលលក្ខណៈ `tcp` ត្រូវបានបើក និង driver អនុវត្ត `TcpDriver` ការឆ្លើយតបដែលមានទម្រន់ truncation នឹងត្រូវបានផ្លាស់ប្តូរជាស្វែងរក TCP ជាមួយ prefix ប្រវែង 2 បាយត្ខាត់ស្វ័យប្រវត្តិ។
-- ការកំណត់ប្រព័ន្ធ៖ `load_system_cfg` អាន `/etc/resolv.conf` និង `/etc/hosts`។ ពេលដែលឯកសារបាត់ ត្រឡប់ទៅ `127.0.0.1:53` និងបញ្ជី host ទទេ ឥរិយាបថនៅក្នុងបរិបទ sandbox និង Miri នឹងរក្សាស្ថេរភាព។
+- Race រវាង dual-stack: ស្វែងរក `AAAA` និង `A` ព្រមទាំងគ្នា។ ពេល `A` ដោះស្រាយបានជាមុន `AAAA` មានរយៈពេល catch-up 50 ម៉ិលិវិនាទី; ពេល `AAAA` ដោះស្រាយបានជាមុន `A` បន្តស្វែងរក ព្រោះបន្ទាប់ពីការព្យាយាម IPv6 ទាំងអស់បាត់បង់ មានតែបញ្ជី IPv4 ដែលអាច fallback។ ពេលមួយ family បាត់បង់ ឬក្លាយទៅជាទទេ family មួយទៀតនឹងរង់ចាំរហូតដល់ timeout ជាកម្មវិធីរបស់វា មិនដឹងបង់កម្លាំងមុនពេលដ៏រវាងមួយ family ទេ។ ពេល build connection តម្រៀប IPv6, IPv4 ជួរគ្នា ដំឡើងការព្យាយាមរាល់ 250 ម៉ិលិវិនាទី; ពេល in-flight attempt តែមួយបាត់បង់ កម្រុងដំឡើង address បន្ទាប់ភ្លាម ការ connect ជោគជ័យទីមួយនឹង cancel គ្រប់ task បាត់បង់ និងយក socket របស់វាកลับមកវិញ។
+- កាត់ផ្លូវ UDP និង TCP ច្បាប់: response ធម្មតាដើរតាម UDP nameserver socket និង receive buffer ត្រូវ reuse តាមម៉ាស៊ីនមួយៗ; ពេលបើក `tcp` feature ហើយ driver បាន implement `TcpDriver` response ដែលមាន truncation flag នឹងប្តូរទៅជា TCP query ជាមួយ length prefix ពីរ byte ភ្លាម។
+- ការកំណត់ប្រព័ន្ធ: `load_system_cfg` អាន `/etc/resolv.conf` និង `/etc/hosts` នៅក្នុង Unix; អាន `%SystemRoot%\System32\drivers\etc\hosts` នៅក្នុង Windows និងជានិច្ចបន្ថែម loopback address របស់ `localhost`។ ពេលឯកសារគ្មាន វា fallback ទៅ `127.0.0.1:53` និង host table ទទេ ដំណើរការនៅក្នុង sandbox និង Miri រក្សាឱ្យដូចគ្នា។
 
-## រចនាសម្ព័ន្ធម៉ូឌុល
+## ការរៀបចំឯកសារ
 
 - `src/codec.rs`៖ `QType`, `encode_query`, `decode_reply`, `DnsReply` និងការការពារ compression pointer។
 - `src/conf.rs`៖ `DnsCfg`, `parse_resolv_conf`, `parse_host_file` និង `load_system_cfg`។
 - `src/cache.rs`៖ `DnsCache`, `QueryKey`, បញ្ជី slot LRU និងការផ្សំស្វែងរកក្នុងការដំណើរការ។
-- `src/resolver.rs`៖ `Resolver` ខ្លឹមសម្រាប់បញ្ជី host, cache, ស្វែងរក UDP និងការត្រឡប់ទៅ TCP។
+- `src/resolver/`: `Resolver` គ្រប់គ្រង host table, cache, ការស្វែងរក UDP និង TCP fallback; `mod.rs` ស្តង់ដារ shared state និងច្បាប់ entry point ឯក; `future.rs` ជា return type ដែល ready ឬ pending; `udp.rs` និង `tcp.rs` ជាពីរកាត់ផ្លូវ transmission ឯក។
 - `src/eyeball.rs`៖ ការវិលវាគ្នា address, ប្រកួតវិភាគ dual-stack និងប្រកួតការភ្ជាប់។
 - `examples/dns_resolve.rs`៖ បង្ហាញពេញលេញអំពីវិភាគ, ការវិលវាគ្នា address និងការប្រកួត។
 
-## ឧទាហរណ៍នៃការប្រើប្រាស់
+## ការប្រើប្រាស់ និង interface
 
 ឧទាហរណ៍ពេញលេញអាចដំណើរការខាងក្រោមត្រូវគ្នានឹង `examples/dns_resolve.rs`៖
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! ដោះស្រាយឈ្មោះដែន dual-stack មួយហើយបាត់បង់ race លើ address ដែលទទួលបាន។
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! កម្មវិធីដំណើរការលើ deterministic memory backend: task មួយដើរតួជា nameserver ឯក resolver តាមរយៈ simulated
+//! បណ្ដាញ បញ្ជេញ និងទទួល datagram ពិត ឯ executor រំកិល simulated clock។ ដូច្នេះលំដាប់ address ដែលបោះពុម្ពនៅក្នុងគ្រប់
+//! ប្លាតហ្វក្លែកមួយគ្នា។
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! បន្ទាប់ពីបើក `--features tcp` ពិធីណាក៏ដោះស្រាយ
+//! និង connect តាមរយៈ [`hio_dns::connect_happy`] វា先用 TCP retry UDP response ដែលត្រូវបាន truncate រួចប្រើ race ដូចគ្នាសម្រាប់ connect។
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// ព្រួញសម្រាប់ connection ក្នុងពិធី។
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL នៃ response មួយៗដែល server ក្នុងពិធីផ្តល់។
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// បើក និងប្តូរ ownership របស់ streaming socket មួយដែលមិន bind។
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// បិទ datagram socket មួយនៅលើ loopback ព្រួញ temporary។
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// បង្កើត response flag word អាចប្រកាស truncation flag បាន។
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// រើសបញ្ចេញ question របស់ `query` និងបន្ថែម answer loopback address មួយ។
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT នៅចុង query នឹងមិនត្រូវបានរើសបញ្ចេញទៅក្នុង response ទេ។
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// ឆ្លើយ `127.0.0.1` សម្រាប់ `A` និង `::1` សម្រាប់ `AAAA` រហូតដល់ loop ត្រូវបាន drop។
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## ច្បាសវិភាគ
 
-`Resolver::resolve` ទទួលតម្លៃតាមលំដាប់បញ្ជី host, cache TTL, ការផ្សំក្នុងការដំណើរការ, ស្វែងរក UDP ហើយត្រឡប់បញ្ជី address នៃ type ដែលបានសុំ។ ឈ្មោះ domain នឹងត្រូវបានប្តូរទៅជាអក្សរតូចដោយស្តង់ដារ និងដកចំណុចចុងក្រោយចោល ឯ IP literal នឹងត្រឡប់ខ្លួនឯងផ្ទាល់។
+`Resolver::resolve` តាមលំដាប់ host table, TTL cache, in-flight coalescing, ការស្វែងរក UDP ដើម្បីទទួលតម្លៃ ប្រគល់ address list `AddrList` សម្រាប់ request type (`SmallVec<[IpAddr; 4]>` address ពី ១ ដល់ ៤ មួយ មិនប្រើ heap)។ ឈ្មោះដែននឹងប្តូរទៅ lowercase រួចកាត់ចុចចុង; IP literal ត្រូវបានប្រគល់ត្រឡប់ខ្លួនវា។
 
-`Resolver::resolve_auto` អាចប្រើបានពេលដែលលក្ខណៈ `tcp` ត្រូវបានបើក។ វាដំបូងប្រើផ្លូវ UDP ដូចគ្នា បន្ទាប់ពីទទួលបានទម្រន់ truncation នឹងផ្លាស់ប្តូរជាស្វែងរក TCP ដោយស្វ័យប្រវត្តិ ហើយសរសេរលទ្ធផលពេញលេញទៅក្នុង cache ដដែល។
+`Resolver::resolve_one` ជា synchronous single-address probe លើ host table ដូចគ្នា: ពេលឈ្មោះត្រូវបាន normalize ហើយ entry ត្រូវបាន map ទៅ address family តែមួយ វាប្រគល់ `IpAddr` ភ្លាម មិនបង្កើត future ទេ សមស្របសម្រាប់ caller ដែលដឹងថាត្រូវការ address តែមួយ; ករណីផ្សេងទៀតប្រគល់ `None` ឱ្យ `resolve` បន្តស្វែងរក cache និងបណ្ដាញ។
+
+វាប្រគល់ `ResolveFuture`: ពេល host table ត្រូវបាន hit សម្រាប់ single address វា skip ការ normalize ឈ្មោះ រក្សាតែ address តែមួយ ហើយដំណើរការពេលលើ first poll រក្សា inline ទៅ caller; ពេល cache hit ឬ host table hit ផ្សេងទៀត គឺផ្តល់លទ្ធផលពេល first poll ដូចគ្នា; តែត្រូវការស្វែងរកពិតប្រាកដទើបទាមទាប្រើ boxing និង transmission cost ហើយ network state machine ត្រូវបាន boxing ជា trait object ពេលខាងមុខមិនសាកល់ concrete type parameter របស់វាទៀតទេ។
+
+`Resolver::resolve_auto` អាចប្រើបានពេលបើក `tcp` feature។ វាដើរតាម UDP path ដូចគ្នាជាមុនសិន ពេលទទួល truncation flag វាប្តូរទៅ TCP query ភ្លាម ហើយសរសេរលទ្ធផលពេញលេញទៅក្នុង cache ដូចគ្នា; response ដែល OS កាត់ datagram ឱ្យខ្លីព្រមព្រាតាម buffer របស់វា ដូច្នេះមិនមាន truncation flag ក៏តែមិនអាច parse បាន ក៏ប្តូរទៅ TCP ដូចគ្នា។
+
+`Resolver::resolve_txt` ស្វែងរក TXT record ហើយប្រគល់ទិន្នន័យអត្ថិបទទាំងអស់នៃ TXT record មួយៗ។ TXT មិនមែនជា address answer ដូច្នេះវាមិនចូលទៅក្នុង address cache ទេ។
 
 `connect_happy` ដូចគ្នាប្រើ `Resolver::resolve_auto` ដើម្បីវិភាគ address dual-stack ដូច្នេះការឆ្លើយតប UDP ដែលត្រូវបាន truncation នឹងដំណើរការ TCP មុន ទើបបន្តទៅប្រកួតការភ្ជាប់។
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## ច្បាស encode/decode
 
-`QType` តំណាងឱ្យ `A` ឬ `AAAA`។ `encode_query` សរសេរស្វែងរក recursive មួយទៅក្នុង array 512 បាយតរបស់អ្នកហៅ ហើយត្រឡប់ប្រវែង។ `decode_reply` ពិនិត្យ transaction number, ទីតាំង response និង compression pointer ដើម្បីទាញយកទម្រន់ truncation, TTL តូចបំផុត និងកំណត់ address។
+`QType` តំណាង `A`, `AAAA` ឬ `TXT`។ `encode_query` សរសេរ recursive query មួយជាមួយ EDNS0 OPT ទៅក្នុង array 1232 បៃរបស់ caller ហើយប្រគល់ប្រវែង; `decode_reply` ត្រួតពិនិត្យ transaction ID, response bit និង compression pointer ដក truncation flag, ចត្តាបុរិសា TTL និង address record។ `decode_txt_li` parse TXT record នៃ datagram ដូចគ្នា។
 
 ## ច្បាសកំណត់
 
-`DnsCfg` រក្សាទុកបញ្ជី name server, បញ្ជី host, timeout ម្តង និងចំនួនវេន retry។ Timeout លំនាំដើម 250 មីលីវិនាទ្យ retry ពីរវេន។
+`DnsCfg` រក្សាបញ្ជី nameserver, host table, single timeout និង retry rounds។ ឯកទសម័យ timeout 250 ម៉ិលិវិនាទី retry ពីរវត្ថុភាព។ `with_host_map` ទទួលគត់តែអ្វីដែលអាច convert ទៅ `AddrList` បាន `HashMap<String, Vec<IpAddr>>` និងលទ្ធផល `parse_host_file` ទាំងពីរអាចផ្តល់ផ្ទាល់។
 
 `parse_resolv_conf` និង `parse_host_file` ជាអនុគមន៍វិភាគអត្ថបទសាមញ្ញ មិនមានការប្រើប្រាស់ file system ទេ។ `load_system_cfg` អានឯកសាររបស់ platform ហើយបំពេញកំណត់។ ពេលដែលឯកសារមិនមាន រក្សា server loopback និងបញ្ជី host ទទេ។
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` បង្កើតបញ្ជីអាស៊ីច្បាប់គោលដៅតាមរបៀបវិលវាគ្នារវាង IPv6 និង IPv4។
 
-`race_resolve` វិភាគ address ទាំងពីរក្រុមបន្តជាមួយគ្នា ក្រុមដែលមកដល់មុនត្រូវបានប្រើភ្លាមៗ ក្រុមផ្សេងទទួលបានពេលវេលា 50 មីលីវិនាទ្យដើម្បីឆាន់។
+`race_resolve` ដោះស្រាយ address ទាំងពីរ family ព្រមទាំងគ្នា។ ពេល `A` ដល់ជាមុន `AAAA` មានរយៈពេល catch-up 50 ម៉ិលិវិនាទី; ពេល `AAAA` ដល់ជាមុន `A` បន្តដំណើរការ រក្សា IPv4 fallback list។
 
 `race_connect` ដំណើរការព្យាយាមការភ្ជាប់ម្តងមួយៗតាមចន្លោះពេលដែលបានកំណត់ បន្ទាប់ពីលទ្ធផលជោគជ័យដំបូងត្រឡប់មកវិញ លុបចោលការងារផ្សេងទាំងអស់។
 

@@ -1,0 +1,68 @@
+# hio_fsblock
+
+Peiriant ffeil rhwymo cyffredin i ôl-ennilltynnau paratoi hio, a ail-ddefir gan `epoll` Linux a `kqueue` macOS: pool disg gwreiddyn gwaith unigol sy'n cychwyn yn anfad, llawdal ffeil diogel canslo rhwng gwreiddynnau, a chyflwyniad cyffredin o `FsDriver` a `FsExtDriver`.
+
+Ni all y dyluniad paratoi gyrru ffeiliau arferol yn uniongyrchol, felly mae pob alwad sy'n gallu rhwymo yn cael ei hanfon at y gwreiddyn gwaith y pool disg. Ar ôl i'r peiriant gael ei ganolbwyntio mewn un man, dim ond y cylch digwyddiadau a'r dabl paratoi y mae'r ddwy ôl-ennilltyn yn eu cadw, ac nid ydynt bellach yn cadw copi o god y system ffeil.
+
+## Nodweddion Canol
+
+- Pool disg cychwyn anfad: nid yw `FsPool` yn creu'r unig gwreiddyn gwaith hyd nes yr weithrediad ffeil cyntaf; ni all gylchoedd rhwydweithiau pur ddefnyddio gwreiddynnau disg a hofran; gall `start_with_hook` ofyn am gell gweithrediad neu gysylltu craidd wrth i'r gwreiddyn gwaith gychwyn.
+- Hwch draenio: mae `FsPool` yn gweithredu `hio_posix::aux::AuxDrain` a `hio_trait::AuxDrain` ar yr un pryd; gall y dyluniad paratoi drafnewid eitemau cwblhau cyn gweddu gan ddefnyddio unrhyw gytundeb.
+- Slotiau cylch un linyn cwcio: mae'r craidd a'r gwreiddyn gwaith yn trosglwyddo tasgau trwy ddau gylch un cynhyrchydd/un defnyddiwr wedi'u alinio i 128 B; mae `FsOp`, `SubJob` a `DoneJob` i gyd wedi'u cyfyngu i un linyn cwcio.
+- Llawdal diogel canslo: mae `BlockFile` yn rhannu'r disgrifiwr trwy `Rc<OwnedFd>`; pan gaiff y dyfodol ei wrthdroi, mae gweithrediadau sy'n mynd yn dal yn pinnio'r disgrifiwr, a dim ond y berchennoydd olaf sy'n cau'n ddarben.
+- Rhennau sy'n aros ar y craidd sy'n eu beredu: mae rhennau wedi'u diddymoli'n cael eu haildeilio a'u rhyddhau gan gwrthgrym [hio_slab](https://docs.rs/hio_slab) wrth gwblhau neu ganslo; mae llwythau a chadwadau yn parhau yn y slot nesaf, ac yn dymro'r craidd a'u creu bob amser.
+- Cytundeb ffeil unedig: mae `FsBlockHost` yn adeileddu'r cylch ôl-ennilltyn a'r pool disg; mae'r modiwl `op` yn gweithredu open/read/write/sync/alloc/advise/stat, gweithrediadau cyfeiriadur, darlliw gwasgar/ychwaneg, cluddi ystod beitlau, a gweithrediadau cysylltwyd yn gyffredinol.
+- Semiwïg ysgrifennu atgyfneradu: mae ysgrifennu gwasgar ar lawdal atgyfneradu yn mynd drwy `writev`; ni chynhwysir `O_APPEND` gan `pwritev` ar XNU, ac ni chynhwysir yr argymhyn offset gan gynnwys presennol.
+- Cyniadau platfform: mae gwahaniaethau Linux a Darwin fel `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` yn aros mewn cangaen `cfg` `hio_posix`; dim ond am drefnu a chyfnau bywyd llawdal yw'r pecyn hwn yn gyfrifol.
+
+## Mewnfud Nodweddion
+
+| Enw nodwedd     | Agor gyda | Gallu newydd                                                       |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Nodwedd wag rhagosodiadol | Dim       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+Nid yw targedau na-Unix yn cyfieithu unrhyw fodiwl; mae'r crate yn dal i adeiladu'n gyson, gan ganiatáu gwireddio trawsblan y goruchrif gyfan.
+
+## Trefniant Ffeil
+
+- `src/lib.rs`: Trefnu'r modiwlaidd a chonc platfform.
+- `src/pool.rs`: Pool disg cychwyn anfad, dau gylch SPSC, cyflwyno, canslo, adfer a gwreiddyn gwaith.
+- `src/file.rs`: Llawdal `BlockFile` sy'n rhannu disgrifiwr trwy ganslo rhwng gwreiddynnau.
+- `src/op.rs`: `FsBlockHost`, gweithrediadau `FsDriver`/`FsExtDriver` cyffredinol, a'r macros `fs_driver_impl!` / `fs_ext_driver_impl!` ar gyfer trosglwyddo ôl-ennilltynnau.
+
+## Defnydd a Rhyngwyneb
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Llawdal gollyngu lleiaf: cael ei wneud gan y pool disg i gwynnu'r cylch digwyddiadau presennol ar ôl cwblhau gweithrediad.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // Mae crëu yn cychwyn y gwreiddyn gwaith; gweithrediadau ffeil diweddarach yn cael eu cyflwyno'n unedig i'r ddau gylch SPSC.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Pool Disg
+
+`FsPool::start` yn cychwyn yr unig gwreiddyn gwaith; gall `start_with_hook` ofyn am gell gweithrediad neu gysylltu craidd wrth i'r gwreiddyn gwaith gychwyn; mae `submit` a `submit_batch` yn dychwelyd `FsFuture`, ac mae gwrthdroi'r dyfodol yn ganslo. Mae `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` a `worker_qos` yn datgelu cyflwr gweithredol; mae `reclaim_idle` yn adfer slotiau gwagle.
+
+### Llawdall Ffeil
+
+`BlockFile::from_owned_fd` yn rhwydo disgrifiwr; mae `cloned_fd` yn rhoi `Rc<OwnedFd>` i bob gweithrediad sy'n mynd; mae `detach_fd` yn daderio'r disgrifiwr cyn cau; mae `belongs_to` yn gwerthuso a oes y llawdal yn perthyn i'r gyrrwr presennol.
+
+### Gweithrediadau Cyrrwr
+
+`FsBlockHost` yn adeileddu'r cylch ôl-ennilltyn a'r pool disg; mae ffwythiannau cyffredinol `hio_fsblock::op` fel `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` yn cyflwyno ceisiadau i'r pool, a dychwelyd gweithrediadau `FsDriver`/`FsExtDriver` cyflawn.

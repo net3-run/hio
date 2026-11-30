@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio-ի համաժամանակային ֆայլերի համակարգի շերտը։
+hio-ի ասինխրոն ֆայլային համակարգի մակերեսը։
 
 Մեկ բացումով, զույգ նշված դիրքի փոխանցումներով և ազատ գործողությունների խմբով՝ այն ընդգրկում է պահարանի շարժիչի դիսկային բոլոր պահանջները. ըստ շեղման կարդալ-գրել, երեք մակարդակի մշտականացում, տարածքի նախագրավորում, կեստի ցուցումներ, տեղեկատեղի ստեղծում, վերանվանում և ցանկացնում։
 
@@ -21,31 +19,30 @@ hio-ի համաժամանակային ֆայլերի համակարգի շերտ
 - Շարժիչը համատեքստ է. `OpenOpt::new(driver)`-ը հիշում է շարժիչը, `open`-ը ուղղակի վերադարձնում է `File`-ը։ `File`-ը միաժամանակ իրականացնում է `AsyncReadAtRent`, `AsyncWriteAtRent` և `AsDriverFile`, ըստ շեղման կարդալը չի տեղաշարժում կուրսորը, բազմաթիվ կարողացողները կարող են կիսել նույն ձեռոցը։
 - Երեք մակարդակի համաժամեցում. `sync_data`-ը թարմացնում է միայն տվյալները, `sync_barrier`-ը մետատվյալների հետ միասին ինքնաթարմացնում է դիսկում, `sync_all`-ը հասնում է սարքի գրող կեստից ավել (macOS-ում՝ `F_FULLFSYNC`-ը)։
 - Ոլորտների ավտոմատ հավաքում. `DirectBufWriter`-ը ներսում պահում է ոլորտային հավասարեցված փորձանք, ամբողջական ոլորտը լիքը գրված անհապճեռ ինքնաթարմացվում է դիսկում, `flush`-ի ժամանակ վերջին փորձանքը `FlushMode`-ի համաձայն լրացվում է. զրոյով լցում կամ նախնական ոլորտի հետ կարդում՝ պահպանելով վերջին բայթերը։ Տաք ուղիներում խմբավորման նշանակումներ չկան։
-- Հավաքարանային հոսքային կարդալ-գրել. `FileBufReader`-ը և `FileBufWriter`-ը [BufPool](https://docs.rs/hio_buf)-ից ըստ անհրաժեշտության վարձում են փորձանքներ, դատարկ դրսևած անհապճեռ վերադարձվում են, անգործ ձեռոցները հիշողություն չեն զբաղեցնում։
+- Հոսանքային կարդալ/գրել բուֆերային գլանով՝ `FileBufReader`-ը և `FileBufWriter`-ը [BufPool](https://docs.rs/hio_buf)-ից պահանջի ըստ փոխառում են բլոկներ, թափվածից անմիջապես վերադարձնում են, անտիեճված ձեռնարկները հիշողություն չեն զբաղեցնում։
 - Առանց փոխակապակցված կախվածությունների զրո փոխանցում. `send_file`-ը սահմանափակում է միայն `SendFileDriver`, `AsDriverFile` և `AsDriverSock`-ը, նախ ստուգում է, որ ֆայլն ու սոկետը մեկ շարժիչից են, ապա հանձնում է հետին հատվածին՝ ակտիվացնելու համար `sendfile`, `SPLICE` կամ `TransmitFile`. Այս հաշվողը հետևաբար ցանկացած ցանցային փոխպայմանական հաշվողից անկախ է։
 - Համքարի գծային սեփականություն՝ `close`-ը ծխում է համքարը և սպասում է ցեղիչի ասինխրոն փակմանը։ Ավերիչը `file_drop`-ի միջոցով համաժամանակային ազատում է համքարը կանչող թռեդում, զրեռ ալոկացիա, չի կախվում կատարողից։
 
-## Մոդուլների կառուցվածք
+## Ֆայլերի դասավորություն
 
-- `src/error.rs`՝ `FsError`-ի `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` ճյուղերը, `Result` կեղծանունը և `std::io::Error`-ի փոխարկումը։
+- `src/error.rs`՝ `FsError`-ի `Io`, `InvalidSectorSize`, `DriverMismatch` ճյուղեր, `Result` կեղծանունը և `std::io::Error`-ի վերածումը։
 - `src/opt.rs`՝ `OpenOpt` շղթայական կառուցիչ, ընդգրկում է կարդալ-գրել, ստեղծում, բացառիկ ստեղծում, կտրում, ապադրոշում, ուղղակի գրում, անկեստ և իրավունքների բիթեր։
 - `src/file.rs`՝ `File`-ի բացում, նշված դիրքի փոխանցումներ, լցնող կարդալ և դատարկող գրում, համաժամեցում, կտրում, նախագրավորում, ցուցումներ, մետատվյալներ և փակում։
 - `src/op.rs`՝ ամբողջ ֆայլի կարդալ-գրելի և տեղեկատեղների կառավարման ազատ ֆունկցիաներ, ընդունում են շարժիչ և ուղի։
-- `src/buf_io.rs`՝ `DirectBufWriter`, `FlushMode`, `FileBufReader` և `FileBufWriter`։
+- `src/buf_io/`՝ `DirectBufWriter`, `FlushMode`, `FileBufReader` և `FileBufWriter`, ընդհանուր դադարից նորամիտ և ժամանակավոր պահման ցիկլ։
+- `src/watch.rs`՝ `FileWatch`, տոպոլույի նկատումը նեղացված մեկ ֆայլի անվան։
 - `src/send_file.rs`՝ `send_file` և `send_file_fallback`։
 - `examples/fs_direct.rs`՝ ոչ կեստավոր գրման անհավասար փոքր հատվածներով, հետո հավաքարանային կարողի միջոցով հետ կարդալով ստուգման ամբողջական նշանավորում։
 
-## Օգտագործման օրինակ
+## Կիրառում և ինտերֆեյս
 
 Ստորև բերված ամբողջական, իրականացվող օրինակը համապատասխանում է `examples/fs_direct.rs`-ին՝
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+/// Սեկտորային հարմարված գրիչով աղավաղ երկարությամբ հատվածներ գրել անբուֆերային ֆայլ, ապա կարդալ բուֆերային կարդիչով։
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+/// Սիմուլյացիոն համակարգը ամբողջ օրինակը պահում է հիշողության մեջ, ուստի կարող է աշխատել ցանկացած միջավայրում առանց իրական նկարագրիչների շփման։ Յուրաքանչյուր future-ը ղեկավարվում է
+/// ցած ծածկված փոքր ցիկլով, կատարողի crate պետք չէ։
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Գրիչին տրվող հատվածների չափը, բոլորը ոչ սեկտորային հարմարված։
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Օրինակի գրառման տոպոլույի։
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Ցիկլային քայլերի միջև պոլինգ `fut`-ը, ղեկավարելով այն մինչև ավարտ։
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Մինչև համակարգը հայտարարի անբուֆերային բացման աջակցություն, սիմուլյացիոն համակարգը մերժում է անբուֆերային բացումը։
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Ցանկացած երկարությամբ հատվածներ, հոսանքային կցված ամբողջ սեկտորներ։
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Վերջին սեկտորի զրոյալ պարուրումը կտրվում է տրամաբանական երկարության։
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Մեկ բուֆերային բլոկով կարդվում, ճիշտ այդ բայթերն ստացվում։
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt`-ը հանում է ներքին `hio_trait::OpenOpt`-ը, `driver`-ը հանում է կապված շարժիչը։
+`raw_opt`-ը հանում է ներքին `hio_trait::OpenOpt`-ը, `driver`-ը՝ կապված ղեկավարի։
 
 ### Նշված դիրքի փոխանցումներ և պահարանի կառավարում
 

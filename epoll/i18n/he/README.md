@@ -1,0 +1,152 @@
+# hio_epoll
+
+גב רדינות ללינוקס של רץ hio. נושא לולאת אירועים חד-ליבה באמצעות תיאור `epoll` יחיד; מספק הערות בין-שרופים, טופולוגיה ושעונים, ניהול רדינות סוקטים, TCP, UDP, סוקטי דומיין-Unix, פעולות קבצים, ניטור אותות ושליחה דרך `sendfile`.
+
+[hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) ניתן להשתמש בו ישירות, או להתגבר אליו במצב אוטומטי כשהגרעין אינו תומך ב-`io_uring` (כגון גרסאות מתחת ל-5.1) או שההרשאות במכלול מוגבלות. שני הגבים שותפים באותם סוגים פומביים ובחוזה הנהגים של [hio_trait](https://docs.rs/hio_trait); פרוטוקולים עליוניים אינם צריכים להבחין באיזה גב פעיל.
+
+`epoll` אינו יכול להניע קבצים רגילים; קריאות הכוללות כונן מועברות לחוט בריכת הדיסקים המשותפת המופעל לפי דרישה, ואירועי השלמה חוזרים ללולאת האירועים יחד עם ההערה.
+
+## מאפיינים מרכזיים
+
+- לולאת אירועים בתיאור יחיד: `epoll_create1` יוצר את הלולאה; `epoll_pwait2` קוצר רדינות עם תוקף-נגד-זמן בננו-שניות (בגרעינים ישנים חוזרים ל-`epoll_wait` עם עיגול כלפי מעלה למילי-שניות); עד 128 אירועים בסיבוב יחיד, ואחרי החזרת מרוקן נשמרים 32 תאים.
+- הגברה על-ידי שפה (Edge-Triggered): בעת קליטת סוקט נרשמים פעם אחת ענייני קריאה של `EPOLLIN | EPOLLET | EPOLLRDHUP`; שפת הקריאה מדווחת רק על מעברי מצב אמיתיים. `HIO_EPOLL_ET=0` מאפשר חזרה להגברה אופקית בעת יצירת הלולאה. `EPOLLOUT` נשמר כהגברה אופקית ומוגדר רק כשהכותב עוצר, כדי למנוע מצב "כתיבה-זמינה" שכמעט תמיד אמת שמונע מהלולאה להיכנס לשנתנו. לכל סוקט נרשמת תבנית העניינים שהגרעין רשם; `EPOLL_CTL_MOD` נשלח רק כשתבנית העניינים השתנתה; כישלון בעדכון מנקה את ביטי הרדינות המקושים ומעביר את השגיאה לריאון הבא — לעולם לא מטופל כרדיון.
+- גיט קישה של רדינות קריאה: קריאה קצרה מנפח הבזר מוכיחה שהסוקט הופך, ומיד נמחקים `RD_READY` / `RD_ASSUMED` — הקליטה הבאה תעצור ב-`epoll_pwait2`; קריאה שממלאת את החלון כולו שומרת על ביטי הקישה — הגרעין המופעל על-ידי שפה לא ידווח שוב על מצב "קריאות-זמינה" זהה, וביט הקישה מאפשר לקליטה הבאה לחדור לגרעין ישירות מבלי לעצור לנצח. תוצאה של אפס בתים (סגירה חלקית של הצד השני) שומרת גם כן על ביטי הקישה, והקריאות הבאות ממשיכות להחזיר 0 ישירות. תיעוד המודול מצהיר על האינוריאנט הזה — "הפכה עד `EAGAIN` או שמירת חלון מלא".
+- קישה רדינות ואימות דור: הידית מעטפת את `Sock` של מנוע המשותף ב-[hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs), מחזיקה ישירות `Rc<SockReady>`; במסלול החם נקראים ביטי הקישה — ללא השאלת נהג וללא חפירה בטבלה. `SockReadyTable` מאמת את דור `ReadyKey` לכל תא; אירועי גרעין מאוחרים אינם פוגעים בתאים ששוחררו או שנוצלו מחדש.
+- בידוד סגירה חלקית ושגיאות פג-תוקף: `EPOLLRDHUP` נרשם כ-`RD_EOF` — מצין רק שהצד השני סגר את צד הכתיבה, אינו מעיר המתנות לכתיבה; ב-`WouldBlock` ננקים ביטי הקישה ו-`RD_ERR` פג-תוקף; שגיאות שעדיין קיימות ידווחו על-ידי `EPOLLERR` הבא.
+- שליחה ללא אות: מסלולי `send` מורכבים תמיד עם `MSG_NOSIGNAL`; אפסון הצד השני חוזר כשגיאה ולא יוצר `SIGPIPE`.
+- גלילת סוקטים עסוקה (Busy-Polling): כשהערך `DriverCfg.net_busy_poll_us` אינו אפס, סוקטים נקלטים (כולל `sock_from_std_tcp` / `sock_from_std_udp`) מוגדרים חד-פעמית עם `SO_BUSY_POLL`, וכן עם `SO_INCOMING_CPU` לפי הליבה שבה נמצא חוט הקריאה — כך שערימת הרשת שומרת את קטיעת התוכנה של קלט החבילות על אותה ליבה. אם הגרעין אינו תומך או דוחה אפשרות כלשהי, נשמר מסלול הקטיעה התקני בלבד והקליטה עדיין מצליחה.
+- הערה בין-שרופים: `EpollWake` מורכב מ-`eventfd` ודגל `AwakeFlag` משותף. בעת פעילות של הלולאה היעד מוגדר דגל בלבד; הערך נכתב למצבר רק לקראת שנתנו של היעד; הערה לאחר סגירת הלולאה היא פעולה ריקה.
+- סיבוב נקי ללא השאלות: מצב ניטור האותות מקוש ב-`EpollDriver`; כשאין ניטור, הסיבוב כולו דולג את השאלת מצב האותות. ארבעת תורי השחרור-המושהה המקומיים-לחוט נבדקים קודם לריק; בסיבוב ריק לא מתבצעת ירידת הפניה-חלשה ולא נלקחת השאלה מהתור.
+- שימוש חוזר בטבלת תאים דורית: תאיו ניטור ספריות / תהליכים / תיאורים גולמיים וניטור ריבוי מנוהלים על-ידי `GenSlab` ב-[hio_slab](https://docs.rs/hio_slab), עם זיהוי O(1) לפי אינדקס ודור; אירועי גרעין מאוחרים אינם פוגעים בתאים ששוחררו או שנוצלו מחדש.
+- ניצול בסיס משותף: [hio_posix](https://docs.rs/hio_posix) מספק בריכת חוטי קבצים ועזרי סוקטים; [hio_linux_sys](https://docs.rs/hio_linux_sys) מספק טופולוגיה, שעונים, מנוע אותות, סריקת ספריות ב-bulk, יצירת תהליכים, זיכרון משותף, ניטור קבצים וגלילת תיאורים גולמיים — שני גבי הלינוקס משתמשים באותה יצירה.
+- קופיה אפסית בתוך הגרעין: עם הפעלה בו-זמנית של `fs` ו-`tcp` מיושם `SendFileDriver` המשגת מרחב קבצים דרך `libc::sendfile` לסוקט זרם, עד 1 MiB בפעולה אחת; כשבזר השליחה מלא, הפעולה עוצרת על רדינות-כתיבה וממשיכה משם.
+- השמדה סינכרונית: `Drop` של `EpollSock` מבטל-בטוח בחוט הקריאה — מבטל עניינים, מחזיר תא, סוגר את התיאור ומעיר משימות עוצרות. `EpollFile` שותף בתיאור באמצעות `Rc<OwnedFd>`; כל פעולה בדי מחזיקה העתק, והשומר האחרון סוגר. השכבה העליונה משלימה ידית ישירות דרך `sock_drop` / `file_drop` כברירת מחדל, והשחרור אינו שולח משימות.
+- חתכי פיצ'רים אורתוגונליים: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` — כל אחד מוכתם בנפרד ומקיים פרימטיבים מתאימים לפי דרישה; יעדים שאינם לינוקס עדיין מתקמפלים.
+
+## השגת פיצ'רים
+
+| שם הפיצ'ר | מייצר אוטומטית | יכולות חדשות |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| פיצ'ר ריק כברירת מחדל | אין | `EpollPlatform`, `EpollDriver`, `EpollWake` |
+| `net` | אין | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, מצב רדינות סוקטים ו-`NetDriver` / `NetStdDriver` |
+| `tcp` | `net` | יישום `TcpDriver`, קליטה ושליחה וקטוריות, קליטה מנוהלת בהשכרת בלוקים לפי מחלקי גודל אדפטיביים; יישום `AsKtlsFd` של `EpollSock` |
+| `udp` | `net` | יישום `UdpDriver`, קליטה ושליחה ב-batch של 64 חבילות, קליטה ושליחה ECN ושליחה חצונית |
+| `uds` | `net` | יישום `UdsDriver`, סוקטים בנתיבי מערכת-קבצים וב-namespace מופשט |
+| `fs` | אין | `EpollFile`, `FsDriver`, `FsExtDriver`, משותפים עם מנוע [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) |
+| `signal` | אין | `SignalDriver`; הידית של האות היא `LinuxSignal` מ-hio_linux_sys |
+| `shm` | אין | `ShmDriver` ו-`EpollShm` |
+| `proc` | אין | `ProcSpawnDriver`, `proc_spawn` ו-`proc_kill` |
+| `tty` | אין | `TtyDriver` ו-`EpollRawGuard` |
+| `watch` | אין | `WatchDriver`, ניטור ספריות, המתנה לסיום תהליך והמתנה לתיאורים גולמיים |
+
+עם הפעלה בו-זמנית של `fs` ו-`tcp`, `EpollDriver` מיישם גם `SendFileDriver`.
+
+## מבנה הקבצים
+
+- `src/lib.rs`: ארגון מודולים, השגת פיצ'רים ויצוא פומבי בשרש ה-crate.
+- `src/epoll.rs`: `EpollPlatform`, `EpollDriver`, לולאת האירועים של `epoll`, מצב רדינות משותף `ReactorInner` והפכה עזר.
+- `src/wake.rs`: `EpollWake` המורכב מ-`eventfd` ו-`AwakeFlag` משותף.
+- `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, יישום `ReactorHost`, הפניית `NetDriver` / `NetStdDriver` למנוע המשותף, וכן גיט קישה של רדינות קריאה (`note_stream_read`).
+- `src/tcp.rs`: הפניית `TcpDriver` ושליחה מפוזרת של `MSG_NOSIGNAL` דרך `StreamVecHost`.
+- `src/udp.rs`: הפניית `UdpDriver` וחזרה חבילה-בחבילה דרך `UdpBatchHost`.
+- `src/uds.rs`: הפניית `UdsDriver`; נתיבים ו-namespace מופשט מקודדים ע"י המנוע המשותף.
+- `src/fs.rs`: ידית `EpollFile` לא-שקופה, חיבור `FsBlockHost` והפניית `FsDriver`; פעולות כלליות מסופקות ע"י `hio_fsblock::op`.
+- `src/fs_ext.rs`: `FsExtDriver`, קריאה/כתיבה מפוזרת-מרוכזת (scatter-gather), נעלי מרווח, קישורים ותאריכי עדכון.
+- `src/fs_bulk.rs`: העברת סריקת ספריות ב-bulk ושגילון מידע על כוננים מ-hio_linux_sys לביצוע בבריכת הדיסקים.
+- `src/signal.rs`: `SignalDriver`, מחובר לרישום האותות ברמת-התהליך של hio_linux_sys.
+- `src/watch.rs`: `WatchDriver` וטבלת תאיו-שיוך מבוססת `GenSlab`; ניטור ספריות, המתנה לסיום תהליך והמתנה לתיאורים גולמיים.
+- `src/mount.rs`: ניטור טבלת ריבוי `EpollMountWatch` וטבלת תאיו-המתנה מבוססת `GenSlab`.
+- `src/proc.rs`: `ProcSpawnDriver`, מחובר ליישום יצירת התהליכים של hio_linux_sys.
+- `src/shm.rs`: `ShmDriver` ו-`EpollShm`.
+- `src/splice.rs`: `SendFileDriver`, העברת מרחבי קבצים דרך `libc::sendfile`.
+- `src/net_ext.rs`: יישום סוקטים מותאם אישית ויצוא ידית-לחומרה דרך `NetExtDriver`.
+- `src/uds_pass.rs`: העברת תיאורים מרובים; `MAX_PASS_FD` ועזרי קליטה/שליחה מגיעים מהמנוע המשותף.
+- `src/tty.rs`: מצב גולמי של מסוף וקריאה/כתיבת ממדים.
+- טופולוגיה ושעונים מסופקים ע"י hio_linux_sys; ה-crate הנוכחי אינו יוצא אותם שוב.
+
+## שימוש וממשקים
+
+```rust
+use std::time::Duration;
+
+use hio_epoll::EpollPlatform;
+use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+
+fn run() -> std::io::Result<()> {
+  let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+  // חוט אחר יכול להעתיק את EpollWake ולקרות wake.
+  wake.wake()?;
+  driver.submit_wait(Some(Duration::from_millis(1)))?;
+  Ok(())
+}
+```
+
+### נהג בסיסי והערה בין-שרופים
+
+- `EpollPlatform` מיישם `Platform`: `probe_topo` מחזיר את `LinuxTopo` מ-hio_linux_sys; `new_driver` יוצר `Rc<EpollDriver>` קשור לחוט הנוכחי ו-`EpollWake` ניתנות להעתקה בין-שרופים. `EpollDriver::new` פרטי; יצירה תמיד דרך שער הכניסה הזה.
+- `EpollDriver` מיישם `IoDriver`: `flush_submit` (במודל רדינות אין תור הגשות; מחזיר את מספר משלוחי האותות שהתחסנו בסיבוב זה), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (מחזיר את התיאור של `epoll`) ו-`local_wake`.
+- `EpollDriver::cfg()` מחזיר את `DriverCfg` מיצירת הלולאה; `register_aux_drain` מרשם גרף-הפנה חלשה של הפכה עזר; לאחר הפעלת `fs`, `fs_pool_started` מדווח ו-`fs_pool` מפעיל את בריכת הדיסקים של הלולאה הנוכחית.
+- `EpollWake` מיישם `RemoteWake`; `wake` ניתן לקריאה מכל חוט. הידית נוצרת ע"י `new_driver`, והעתק שותף באותו `eventfd`; קריאה לאחר סגירת הלולאה היא פעולה ריקה.
+- `hio_posix::aux::AuxDrain::drain` מחזיר את מספר הפריטים שהתפרסו בסיבוב זה. `submit_wait` מנקה את המקורות הרשומים פעם אחת לפני שנתנו ופעם אחת לאחר החזרה; פריטים שחוטי ליבה הזניכו אינם דורשים המתנה למסל.
+
+### טופולוגיה ושעונים
+
+- `LinuxTopo` מ-hio_linux_sys מיישם `Topology`; קורא את ה-CPUs הלוגיות המותרות ומספק `pin_current`, `pin_verify` לקשירה לליבה.
+- `LinuxClock` מ-hio_linux_sys מיישם `Clock`; `now_ns` קורא את השעון המונוטוני; `mono_now_ns` מחזיר חותם זמן בננו-שניות מאותו שעון.
+- `platform::IS_NATIVE` מצוין אם הקומפילציה הנוכחית מיועדת ללינוקס.
+
+### סוקטים ובזרים
+
+דורש הפעלת הפיצ'ר `net`.
+
+- `UnboundSock` מעטף תיאור שעוד לא שויך ללולאה; מיישם `AsRawFd` ו-`AsFd`; ניתן לבדוק משפחת פרוטוקול וסוג עם `domain`, `sock_type`, ולהעביר בערך לליבת יעד.
+- `EpollSock` הוא סוקט שכבר נקלט על-ידי הלולאה; מספק `raw_fd`, `domain`, `sock_type` ו-`AsRawFd`. הסוג אינו ניתן להעתקה בין-שרופים; לאחר סגירה `raw_fd` מחזיר `-1`.
+- `EpollBufPool` ו-`EpollManagedBuf` הם alias לסוגים `ManagedBufPool` ו-`ManagedBuf` ב-[hio_buf](https://docs.rs/hio_buf); שותפים עם גבים אחרים באותה יצירה.
+- `EpollDriver` מיישם `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` וגם `sock_drop` כברירת מחדל; ומיישם גם `NetStdDriver` המספק `sock_from_std_tcp` ו-`sock_from_std_udp`.
+- תיאורים חדשים מוגדרים תמיד כלא-חסם עם `FD_CLOEXEC`, ומותאמים לפי `SockCfg` — שימוש חוזר בכתובות, בזרי קלט/פלט ו-`IPV6_V6ONLY` וכדומה.
+
+### TCP ושליחת קבצים
+
+דורש הפעלת הפיצ'ר `tcp`.
+
+- `EpollDriver` מיישם `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ו-`tcp_shutdown`.
+- `tcp_connect_with` קודם כל משלים חיבור רגיל ואז שולח את החבילה הראשונה; חיבור א-סינכרוני משתמש ברדינות-כתיבה כאות ומבחין בין הצלחה לرفض עם `SO_ERROR`.
+- `tcp_recv_managed` מקבל רק רדינות קריאה שהגרעין העביר, ומשכיר בלוקים מהבריכה לפי מחלקי גודל אדפטיביים של 3-ביט לכל סוקט (K1/K2/K4/K16/K64, התחלתי K4): קריאה שממלאת את נפח הבלוק מעלה רמה, קריאות קצרות רצופות מורידות רמה, ו-`EAGAIN` שומר על הרמה. במסלול החם אין עוד קריאה ל-`FIONREAD`, ואין צורך ב-`MSG_PEEK` לבדיקת שפות פגות; `FIONREAD` נשמר רק כממשק בדיקת-יכולת פומבי דרך `NetExtDriver::sock_fionread`.
+- קליטה וקטורית משתמשת ב-`readv`; שליחה וקטורית משתמשת ב-`sendmsg` עם `MSG_NOSIGNAL`; עד 16 `iovec` נשמרים על ה-stack, מעבר לזה מועברים ל-heap ומגובילים על-ידי `UIO_MAXIOV`. `tcp_send_zc` ב-`epoll` אין מסלול קופיה-אפסית — ההתנהגות זהה ל-`tcp_send`.
+- עם הפעלה בו-זמנית של `fs` ו-`tcp`, `SendFileDriver::send_file_raw` מעביר מרחבי קבצים דרך `sendfile`; הסט החורג מטווח `i64` יוצר שגיאה, האורך מקוצץ לפי המרווח הנותר, ובקשת אורך-אפס חוזרת מיד.
+
+### העברת UDP
+
+דורש הפעלת הפיצ'ר `udp`.
+
+- `EpollDriver` מיישם `UdpDriver`: הגדרה סינכרונית — `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; קליטה ושליחה א-סינכרוניות — `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; מסלולים מהירים לא-חסם — `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- הגבלת ה-batch היחיד היא 64 דאטגרמות. קליטה/שליחה ב-batch מעדיפה להשלים עם `recvmmsg`/`sendmmsg` יחיד; כשהגרעין אינו תומך, חוזרים לקליטה/שליחה חבילה-בחבילה עם `recvmsg`/`sendmsg`.
+- `set_gro` מגדיר `UDP_GRO`; `gso_max_seg` בודק תמיכה ב-`UDP_SEGMENT` בניסיון הגדרה יחיד, ומחזיר את גודל התהודה המרבי לפי משפחת כתובות (IPv4: 65507, IPv6: 65487); כישלון הבדיקה או כישלון האפסון מחזיר 1; `udp_send_gso` מכווץ עד 64 segments לתוך `sendmsg` יחיד עם `UDP_SEGMENT`.
+- כתובת היעד של סוקט מקוון נבדקת מול הצד השני המקושה מהקליטה ו-`udp_connect`; שליחה ב-batch אינה קוראת ל-`getpeername` בכל batch; כשכתובת היעד אינה תואמת, הדחה מופעלת עם `EISCONN`.
+
+### סוקטי דומיין-Unix
+
+דורש הפעלת הפיצ'ר `uds`.
+
+- `EpollDriver` מיישם `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ו-`uds_shutdown`; תומך בנתיבי מערכת-קבצים ובשמות מופשטים שבת-הראשון בהם NUL.
+- `uds_bind` ב-`EADDRINUSE` מקדים בדיקת הנתיב; רק פריט מיושן שעדיין קובע סוקט ומסרב לחיבור יוסר ויישוא; מאזינים פעילים וקבצים רגילים נשארים כשואה.
+
+### פעולות קבצים
+
+דורש הפעלת הפיצ'ר `fs`.
+
+- `EpollFile` מספק `raw_fd`, `AsRawFd` ו-`Debug`. לאחר סגירה `raw_fd` מחזיר `-1`.
+- `EpollDriver` מיישם `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` כברירת מחדל; וכן `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `file_open` תומך ב-`O_DIRECT` ובנתינת אינדיקציה לסגירת cache; קריאה/כתיבה ממוקדות משתמשות ב-`pread` ו-`pwrite` ללא הזזת מד-הקריאה המשותף; ב-`file_sync`: `SyncMode::Data` ו-`Barrier` דרך `fdatasync`, ו-`Full` דרך `fsync`.
+- `EpollDriver` מיישם `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` ו-`fs_set_time`.
+
+### אותות
+
+דורש הפעלת הפיצ'ר `signal`.
+
+- `EpollDriver` מיישם `SignalDriver`; `Cap::signal` הוא `POSIX_SUPPORTED`; מספק `signal_open`, `signal_next` ו-`signal_close`. הידית של האות היא `hio_linux_sys::signal::LinuxSignal`, שותפה עם גב ה-`io_uring` ברישום אותות ובמטפל ברמת-התהליך.
+- מצב ניטור האותות מקוש בנהג; `signal_open` סומן אמת, `signal_close` וסגירת הלולאה מעדכנים לפי המצב האמיתי; בסיבוב ללא ניטור — לא מתבצעת השאלה של מצב האותות.
+
+### בנייה רב-פלטפורמית
+
+ביעדים שאינם לינוקס גוף ה-crate ריק — אין נהגים, רשת, קבצים או סוגי אותות. לכן אזור העבודה העליון יכול להשלים קומפילציה ובדיקה רב-פלטפורמית בסביבות כמו macOS ו-Windows.

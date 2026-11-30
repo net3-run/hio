@@ -6,11 +6,11 @@
 
 ## ຈຸດແຂງແຮງ
 
-- ຂຶ້ນກັບດຽວ: ແອັບລິເຄຊັນຂຽນແຕ່ `use hio::...` ເທົ່ານັ້ນ, ດ້ານຫຼັງ ແລະ ແຖບ domain ຖືກສະໜາມແບບ static ດ້ວຍ feature, ການເລືອກແພລັດຟອມບໍ່ຕົກລົງໃນແຕ່ລະຄັ້ກ invoke.
+- ຄຸມມາດດຽວ: ອັບພລິເຄຊັນຂຽນສະເພາະ `use hio::...`, ແບັກເອັນດ ແລະ ແປກດ້ານຖືກຕັ້ງແຕ່ງແບບສະຖາບິດໂດຍຄຸນສົມບັດ, ການເລືອກພລະຕະຟອມບໍ່ຕົກລົງກັບແຕ່ລະຄາ.
 - ແຕ່ລະ core ຊ່ວງແຍກ: `Runtime` 1 ດັນ 1 core, ວາງານບໍ່ຕ້ອງການ `Send`, driver, pool ແບຟເບີ ແລະ ໂຊກບໍ່ຂ້າມ thread.
 - ອາລິຍະແພລັດຟອມ static: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ຖືກຈັງກັບ system target ໃນໄລຍະ compile, ແຄ້ນທຸລະກິດມ່ນຕາມນັ້ນ.
 - ລະດັບ hardware: `RuntimeBuilder` ແກ້ ring depth, ໂໝດລໍຖ້າ ແລະ ຕົ້ນໄປສູງສຸດຂອງ blocking pool ຕາມ preset ແລະ ການກວດ hardware, `Runtime::profile` ລາຍງານຄ່າທີ່ມີຜົນຈິງ.
-- ແຫຼ່ງເຂົ້າສອງໂໝດ: `Runtime::block_on` ດັນແບບມື, `#[hio::main]` ແລະ `#[hio::test]` ສະໜາມແຫຼ່ງເຂົ້າ single-core ຫຼື symmetric multi-core ໃນໄລຍະ compile.
+- ເຂົ້າສູ່ສອງແບບ: `Runtime::block_on` ດຶງດອກດ້ວຍມື, `#[hio::main]` ແລະ `#[hio::test]` ຕັ້ງແຕ່ງເຂົ້າສູ່ດຽວຫຼືຫຼາຍເດີລະສຳມາດໃນໄລຍະຄອມໄພລ.
 - Feature ຕັ້ງສາກ: ເຄືອຂ່າຍ, ແຟລ, DNS, TLS, HTTP, ສັນຍາລັກ, channel, ເຄືອຂ່າຍຂ້າມ core ແຕ່ລະຢ່າງມີ gate ຂອງຕົນເອງ, ຊັ້ງທີ່ບໍ່ໄດ້ເປີດບໍ່ເຂົ້າ dependency graph.
 - ໜ້າສຳຜັດ bare-metal: ຕໍ່ `target_os = "none"` compile ດ້ວຍ `#![no_std]` + `alloc`, ສຳຮັບ domain types, ຕັດ `Runtime` ທີ່ສະເພາະ host.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ແລະ `#[hio::test]` ຖືກ re-export ໂດຍ [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ພາຍໃຕ້ feature `macro`. ເດີມ `mode = "master"`; ເມື່ອ `mode = "each"` ແຕ່ລະ core ຈະດັນ 1 ເທື່ອ, ຄືນຄ່າຈາກ core ເລກ 0.
+`#[hio::main]` ແລະ `#[hio::test]` ເກັບຜົນໃໝ່ຈາກ [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ໃຕ້ຄຸນສົມບັດ `macro`. ດິເດີນ `mode = "master"`; ເມື່ອ `mode = "each"` ແຕ່ລະເດີລະໃນລະບົບ, ບັນລຸຄ່າຈາກເດີລະໜຶ່ງ.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### re-export ໂມດຽວນ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ແລະ `hio::tty` ເປີດ types ຈາກ crate ທີ່ກ່ຽວຂ້ອງຕາມ feature. `hio::time` ໃຫ້ `sleep`, `timeout` ແລະ `interval`; `hio::topo` ໃຫ້ topology detection, ລາຍຊື່ core ທີ່ໃຊ້ໄດ້ ແລະ core pinning.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ແລະ `hio::tty` ບາຍອອກແບບຂອງ crate ທີ່ກົງກັນໄປເມື່ອຄຸນສົມບັດ. `hio::time` ໃຫ້ `sleep`、`timeout` ແລະ `interval`; `hio::topo` ໃຫ້ ກວດຈັບໂທໂປໂລຊີ, ລາຍການແຜ່ນເດີລະທີ່ໃຊ້ໄດ້ ແລະ ຕິດແຍງເດີລະ.
 
 ## Feature gate
 
 | Feature     | ເປີດເພີ່ມ                        | ຄວາມສາມາດເພີ່ມ                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | ເດີມ       | `macro`                         | `Runtime`, ອາລິຍະແພລັດຟອມ ແລະ ແຫຼ່ງເຂົ້າ macro                          |
-| `macro`    | ບໍ່ມີ                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | ບໍ່ມີ                              | `hio::sync` ສັນຍາລັກ sync single-core                             |
-| `mesh`     | ບໍ່ມີ                              | `hio::mesh` ການແຈກງານຂ້າມ core                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ຂ່າວສານ blocking ແລະ async                           |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | ດ້ານຫຼັງ `net`                      | ຕຳ `hio::net` socket                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP stream ແລະ listener                              |
-| `udp`      | `net`                           | `hio::udp` datagram ແລະ ສົ່ງ/ຮັບ batch                          |
-| `uds`      | `net`                           | `hio::uds` Unix domain socket                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` resolver                                    |
-| `fs`       | ດ້ານຫຼັງ `fs`                       | `hio::fs` ແຟລ async                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS stream                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP ຄລາຍແຄ້ນ                               |
+| `macro`    | ບໍ່ມີ                          | `#[hio::main]`、`#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+| `sync`     | ບໍ່ມີ                          | `hio::sync` ເຄື່ອງມືພື້ນຖານການປະກອບດຽວ                   |
+| `mesh`     | ບໍ່ມີ                          | `hio::mesh` ການຈັດການຫຼາຍເດີລະ                          |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ຊ່ອງສູນກາງຕົກລົງ ແລະ ຊ່ອງສູນກາງບໍ່ຕົກລົງ |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+| `net`      | ແບັກເອັນດ `net`                | `hio::net` ພື້ນຖານໂສເຄັດ                                   |
+| `tcp`      | `net`                           | `hio::tcp` ໂຫຼມ TCP ແລະ ຕັ້ງຢູ່ລຸກ                              |
+| `udp`      | `net`                           | `hio::udp` ດາຕາກຣາມ ແລະ ສົ່ງຮັບແບບປະກອບ                          |
+| `uds`      | `net`                           | `hio::uds` ໂສເຄັດໂດເມນ Unix                              |
+| `dns`      | `net`、`udp`、`sync`            | `hio::dns` ປະຕູຕົກລົງ                                     |
+| `fs`       | ແບັກເອັນດ `fs`                | `hio::fs` ໄຟລ໌ເອັສຊິງກໍ                                  |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` ໂຫຼມ TLS                                     |
+| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` ຕົວເດີບ HTTP                               |
 | `req-json` | `req`                           | JSON request body                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` signal stream                                 |
-| `shm`      | `chan`                          | `hio::shm` ເຄີເມມຮ່ວມ                                  |
-| `watch`    | ດ້ານຫຼັງ `watch`                    | `hio::watch` ລັບ directory ແລະ mount                          |
-| `proc`     | ດ້ານຫຼັງ `proc`                     | `hio::proc` ໂປຣເຊັສລຶ່ງ                                   |
-| `tty`      | ດ້ານຫຼັງ `tty`                      | `hio::tty` ຂໍ້ມູນ terminal                                  |
+| `signal`   | `hio_signal`                    | `hio::signal` ໂຫຼມສັນຍານ                             |
+| `shm`      | `chan`                          | `hio::shm` ເຄມຣີພັນ                                   |
+| `watch`    | ແບັກເອັນດ `watch`            | `hio::watch` ກວດທາງດ້ວຍ ແລະ ຕິດແຍງ                     |
+| `proc`     | ແບັກເອັນດ `proc`             | `hio::proc` ຈອຍສະບາຍ                                  |
+| `tty`      | ແບັກເອັນດ `tty`              | `hio::tty` ຂໍ້ມູນຕູນເລີ                               |
 | `ext`      | `fs`, `net` ຂະຫຍາຍ                | ຂະຫຍາຍ file ແລະ socket options                                 |
 | `pass`     | `uds`                           | ດຳເນີນ Unix domain descriptor                                    |
-| `bare`     | `hio_bare`                      | ດ້ານຫຼັງ bare-metal                                             |
+| `bare`     | `hio_bare`                      | ແບັກເອັນດເປັນຮູບ                              |
 | `full`     | ທັງໝົດ                            | ສະໜາມສົມບູນ                                             |
 
 `target_os = "none"` ໃຊ້ແຕ່ slice `bare`, `net`, `fs` ແລະ `watch` ເທົ່ານັ້ນ: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ແລະ `mock` ທີ່ສະເພາະ host ບໍ່ໃຊ້ໄດ້ໃນ bare-metal, ເມື່ອເປີດໃຊ້ຈະໃຫ້ `compile_error!` ເພື່ອກວດກາຢ່າງຊັດເຈນ.

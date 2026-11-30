@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-שכבת מערכת הקבצים האסינכרונית של hio.
+שכבת מערכת הקבצים הא-סינכרונית של hio.
 
 באמצעות פתיחה אחת, זוג העברות לפי הסטה ומגוון פעולות חופשיות, כיסוי מלא של כל דרישות מנוע האחסון מול הדסק: קריאה וכתיבה לפי הסטה, שלוש רמות קיבעון, שמירת מרחב, רמזי מטמון, יצירת תיקיות, שינוי שם ורשימת תוכן.
 
@@ -21,31 +19,30 @@
 - ה־driver הוא ההקשר: `OpenOpt::new(driver)` זוכר את ה־driver ו־`open` מחזיר ישירות `File`; `File` מִיֵּשׂם גם את `AsyncReadAtRent`, `AsyncWriteAtRent` וגם את `AsDriverFile`; קריאה לפי הסטה אינה מזזית את הסמן, וקוראים רבים יכולים לשתף ידית אחת.
 - שלוש רמות סנכרון: `sync_data` מפריקה נתונים בלבד, `sync_barrier` מפריקה גם מטא־נתונים לדיסק, `sync_all` נכנסת עד מעבר למטמון־הכתיבה של ההתקן (ב־macOS – `F_FULLFSYNC`).
 - הרכבה אוטומטית של סקטורים: `DirectBufWriter` מחזיקה פנימית מאגר ישר־סקטור; כשסקטור שלם נמלא, הוא נמגר לדיסק מיד. ב־`flush` הבלוק האחרון מושלים בהתאם ל־`FlushMode` – תיזון אפסים, או קריאה חוזרת של הסקטור המקורי לשמור על הבайтים הסופיים. אין הקצאות בזיכרון על המסלול החם.
-- קריאה וכתיבה זורמת מבריכה: `FileBufReader` ו־`FileBufWriter` שוהים בלוקים מ־[BufPool](https://docs.rs/hio_buf) לפי ביקוש, ומחזירים אותם כשמאגים; ידיות במנוחה אינן תופסות זיכרון.
+- קריאה/כתיבה בזרם עם בריכות: `FileBufReader` ו-`FileBufWriter` משאילות פיסות מ[BufPool](https://docs.rs/hio_buf) לפי דרישה, מחזירות אותן מיד לאחר ריקון, וידיות פנויות אינן תופסות זיכרון.
 - העברה ללא העתקה בלי תלות־צולבת: `send_file` מציב מגבלות רק על `SendFileDriver`, `AsDriverFile` ו־`AsDriverSock`; מקיף תחילה שהקובץ והsocket מקורנים מאותו driver, ואז מסר ל־backend להפעיל `sendfile`, `SPLICE` או `TransmitFile`; החבילה איפא אינה תלויה באף פקגת פרוטוקול רשת.
 - בעלות לינארית על הידית: `close` צורך את הידית וממתין לסגירה א-סינכרונית של הדריוור; הdestructor משחרר את הידית בצורה סנכרונית באשכול החוזר דרך `file_drop`, ללא אלוקים, וללא תלות במבציע.
 
-## מבנה המודול
+## פריסת קבצים
 
-- `src/error.rs`: סניפי `FsError` – `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`; כינוי־`Result` והמרה ל־`std::io::Error`.
+- `src/error.rs`: הווריאנטים `Io`, `InvalidSectorSize`, `DriverMismatch` של `FsError`, פסוודונימ `Result` והמרה ל-`std::io::Error`.
 - `src/opt.rs`: כונן שרשרת ל־`OpenOpt`, כולל קריאה/כתיבה, יצירה, יצירה בלעדית, קיצוץ, הצקה, כתיבה ישירה, ללא מטמון וסימני הרשאות.
 - `src/file.rs`: פתיחה, העברות לפי הסטה, קריאה־מילוי וכתיבה־ריקון, סנכרון, קיצוץ, שמירה, רמז, מטא־נתונים וסגירה של `File`.
 - `src/op.rs`: פונקציות חופשיות לקריאה וכתיבה של קובץ כולו ולניהול תיקיות, המקבלות driver ומסלול.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ו־`FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ו-`FileBufWriter`, לולאת ריסון הפסקה ותחנה זמנית משותפת.
+- `src/watch.rs`: `FileWatch`, מצמצם ניטור תיקייה לשם קובץ בודד.
 - `src/send_file.rs`: `send_file` ו־`send_file_fallback`.
 - `examples/fs_direct.rs`: הדגמה מלאה של כתיבה ללא מאגר של פריצות בגודל אי־זוגי, וקריאה חוזרת לאימות דרך קורא מבריכה.
 
-## דוגמאות שימוש
+## שימוש וממשק
 
 דוגמת הרצה מלאה הבאה תואמת את `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! כתיבת פיסות באורך אי-זוגי לקובץ ללא זיכרון מעבר דרך כותב מיושר-מגזרים, ואז קריאה חזרה דרך קורא מבריכות.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! הבקיורבין המדומה שומר את הדוגמה כולה בזיכרון, כך שהריצה אפשרית בכל סביבה ללא מגע במגזרים אמיתיים. כל future נסען ע"י
+//! הלולאה הקטנה למטה, ללא צורך ב-crate של מבצֵע.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// גודלי הפיסות המסורים לכותב, כולם אינם מיושרים למגזר.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// התיקיה אליהה הדוגמה כותבת.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// סחיבון `fut` בין שלבי הלולאה, נסיעה עד להשלמה.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // לפני שהבקיורבין מודיע על תמיכה, הבקיורבין המדומה מסרב לפתיחה ללא זיכרון מעבר.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // פיסות באורך שרירותי, מתחברות בזרם למגזרים שלמים.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // קיצור מילוי האפסים של המגזר האחרון לאורך הלוגי.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // קריאה חזרה בבת אחת דרך גוש בריכה בודד, ומקבלים בדיוק את אותם בתים.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` מוציא את `hio_trait::OpenOpt` הבסיסי; `driver` מוציא את ה־driver המוקשר.
+`raw_opt` מחזיר את `hio_trait::OpenOpt` הבסיסי, ו-`driver` מחזיר את ה-driver הקשור.
 
 ### העברות לפי הסטה וניהול אחסון
 

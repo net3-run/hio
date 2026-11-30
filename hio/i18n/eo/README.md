@@ -6,11 +6,11 @@ Façado de la asinka funkcistemo po trado kaj po nukleo. La apliko dependas nur 
 
 ## Kernaj trajtoj
 
-- Unuopa dependeco: la apliko skribas nur `use hio::...`; la bazo kaj domajnaj pakaĵoj estas statike enserritaj per trajtoj, la platforma elektado ne rezidiĝas ĉe ĉiu alvoko.
+- Unuopa dependeco: la apliko skribas nur `use hio::...`, la malantaon kaj domajnajn pakaĵojn statike kunmetas trajtoj, la platforma elekto ne estas farata ĉi-voke.
 - Po-nuklea ekskluziveco: unu `Runtime` pilotas unu nukleon; taskoj ne postulas `Send`; drivoj, bufra poolo kaj vistoroj ne transiras tradojn.
 - Statikaj platformaj alnomoj: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` estas ligitaj al la celsistemo en la kompilado; la negoca kodo monomorfiĝas laŭ tio.
 - Hartvara rando: `RuntimeBuilder` dedukas la ring-profondecon, atendmanieron kaj blokecan pool-limon laŭ antaŭfiksitaĵoj kaj hartvara detektado; `Runtime::profile` raportas la fakte efektivitajn valorojn.
-- Duo-moda enirejo: `Runtime::block_on` manpilotas; `#[hio::main]` kaj `#[hio::test]` enserras ununuklean aŭ simetran plurnuklean enirejon en la kompilado.
+- Dumoda enira punkto: `Runtime::block_on` por mana kondukado, `#[hio::main]` kaj `#[hio::test]` ĉe kompilado kunmetas unukernan aŭ simetran plukernan enirejon.
 - Ĉiujortaj trajtoj: reto, dosieroj, DNS, TLS, HTTP, signaloj, kanaloj, inter-nuklea krado – ĉiu estas propre pordigita; neaktivigitaj nivoj ne eniras la dependecan grafon.
 - Nura maĉinaraĵa façado: sub `target_os = "none"` kompilatas per `#![no_std]` + `alloc`; domajnaj tipoj konservatas, la gastospecifa `Runtime` forigiĝas.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` kaj `#[hio::test]` estas reeksportitaj per [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sub la `macro` trajto. Defaŭte `mode = "master"`; ĉe `mode = "each"` ĉiu nukleo ekzekutas propran kopian kaj revenigas la valoron de la 0-a nukle.
+`#[hio::main]` kaj `#[hio::test]` estas reeksportitaj de [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sub la trajto `macro`. Defaŭlte `mode = "master"`; ĉe `mode = "each"` ĉiu kerno funkcias unu kopion kaj redonas la valoron de kerno 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Modula reeksporto
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` kaj `hio::tty` laŭ trajtoj ekspozicias la tipojn de la korespondaj crate-oj. `hio::time` provizas `sleep`, `timeout` kaj `interval`; `hio::topo` provizas topologian detektadon, liston de uzeblaj nukleoj kaj nukle-ligecon.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` kaj `hio::tty` laŭ trajtoj eksponas la tipojn de la koncerna crate. `hio::time` provizas `sleep`, `timeout` kaj `interval`; `hio::topo` provizas topologian detektadon, liston de disponeblaj kernoj kaj kernoligon.
 
 ## Trajta pordigo
 
 | Trajto       | Kunaktivigita                    | Novaj kapablecoj                                          |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Defulta       | `macro`                         | `Runtime`, platformaj alnomoj kaj makra enirejo                          |
-| `macro`    | Nenio                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Nenio                              | `hio::sync` ununukleaj sinkronigaj primsimboloj                             |
-| `mesh`     | Nenio                              | `hio::mesh` inter-nuklea agendaro                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blokecaj kaj asinkaj kanaloj                           |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Bazo `net`                      | `hio::net` soketa bazo                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP-fluo kaj aŭskultado                              |
-| `udp`      | `net`                           | `hio::udp` datogramoj kaj grupaj sendo-ricevoj                          |
-| `uds`      | `net`                           | `hio::uds` Unix-doma soketo                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` solvilo                                    |
-| `fs`       | Bazo `fs`                       | `hio::fs` asinkaj dosieroj                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-fluo                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-kliento                               |
+| `macro`    | Nenio                         | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                    | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Nenio                         | Unukernaj sinkronigaj primitivoj de `hio::sync`       |
+| `mesh`     | Nenio                         | Interkerna disponado de `hio::mesh`                   |
+| `chan`     | `hio_chan/rt`                | Blokecaj kaj asinkronaj kanaloj de `hio::chan`       |
+| `bytes`    | `hio_buf/bytes`              | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | Malantaono `net`             | Soketa bazo de `hio::net`                             |
+| `tcp`      | `net`                        | TCP-fluoj kaj aŭskultado de `hio::tcp`                |
+| `udp`      | `net`                        | Datagramoj kaj masa sendado/recevo de `hio::udp`      |
+| `uds`      | `net`                        | Unix-domenaj soketoj de `hio::uds`                    |
+| `dns`      | `net`, `udp`, `sync`        | DNS-analizilo de `hio::dns`                           |
+| `fs`       | Malantaono `fs`              | Asinkronaj dosieroj de `hio::fs`                      |
+| `tls`      | `hio_tls/ktls`              | TLS-fluoj de `hio::tls`                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`   | HTTP-kliento de `hio::req`                            |
 | `req-json` | `req`                           | JSON petkorpo                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` signalfluo                                 |
-| `shm`      | `chan`                          | `hio::shm` komuna memoro                                  |
-| `watch`    | Bazo `watch`                    | `hio::watch` dosierujaj kaj montaj aŭskultoj                          |
-| `proc`     | Bazo `proc`                     | `hio::proc` sub-procezo                                   |
-| `tty`      | Bazo `tty`                      | `hio::tty` terminalaj informoj                                  |
+| `signal`   | `hio_signal`                 | Signala fluo de `hio::signal`                         |
+| `shm`      | `chan`                       | Komunmemoro de `hio::shm`                             |
+| `watch`    | Malantaono `watch`           | Direktorioj kaj montado-observado de `hio::watch`     |
+| `proc`     | Malantaono `proc`            | Filprocezoj de `hio::proc`                            |
+| `tty`      | Malantaono `tty`             | Terminalaj informoj de `hio::tty`                     |
 | `ext`      | `fs`, `net` plilarĝigo                | Plilarĝitaj dosieraj kaj soketaj opcioj                                 |
 | `pass`     | `uds`                           | Unix-doma priskribila transdono                                    |
-| `bare`     | `hio_bare`                      | Nura maĉinaraĵa bazo                                             |
+| `bare`     | `hio_bare`                   | Nura-maŝina malantaono                                 |
 | `full`     | Ĉio                            | Plena enserrumo                                             |
 
 `target_os = "none"` permesas nur la `bare`, `net`, `fs` kaj `watch` sekciojn: gastospecifaj `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` kaj `mock` ne disponeblas sur nura maĉinaraĵo; ĉe aktiviĝo `compile_error!` donas klaran diagnostikon.

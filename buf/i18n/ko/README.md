@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio 런타임의 버퍼 기반 레이어입니다. 단일 코어 이벤트 루프를 위해 정렬 저장, 컴팩트 뷰, 원자적이지 않은 로컬 소유자, 페이지 정렬 페이지 블록 풀, 박싱 없는 읽기/쓰기 조합기를 제공합니다.
+hio 런타임의 버퍼 기반 계층으로, 단일 코어 이벤트 루프에 정렬 저장, 컴팩트 뷰, 비원자적 로컬 소유자, 페이지 정렬 페이지 블록 풀, 박싱 없는 읽기/쓰기 컴포저를 제공합니다.
 
-완료 형식 읽기/쓰기 호출은 커널이 버퍼를 점유하는 동안 사용자 영역에서 독점 포인터를 남길 수 없고, 반환 후 버퍼를 원상 그대로 돌려줘야 합니다. `hio_buf`는 이러한 제약 조건을 타입으로 고정합니다: 주소는 수명 기간 동안 안정적이고, 소유권은 전체를 내주었다가 재구성하며, 실패나 취소 시에도 할당이 누출되지 않습니다.
+완료형 읽기/쓰기 호출은 커널이 버퍼를 보유하는 동안 사용자 모드는 독점 포인터를 남겨서는 안 되며, 반환 후 버퍼는 원상 그대로 반환되어야 합니다. `hio_buf`는 이러한 제약을 타입으로 고정합니다: 주소는 수명 주기 내 안정적이며, 소유권은 전체적으로 이관 후 재구성되며, 실패나 취소 시에도 할당이 누출되지 않습니다.
 
 ## 핵심 특징
 
@@ -12,30 +10,36 @@ hio 런타임의 버퍼 기반 레이어입니다. 단일 코어 이벤트 루�
 - 주소 안정: 인라인 페이로드를 커널에 넘기기 전 공유 블록으로 승격하고, 토큰을 옮기더라도 포인터가 무효화되지 않습니다.
 - 컴팩트 뷰: 오프셋을 `u32`로 저장하여 반복 분할 시 추가 할당이 일어나지 않습니다.
 - 원자적이지 않은 카운트: 단일 코어 내 일반 정수로 소유자 수를 관리하여 원자 지시문을 피합니다.
+- 컴팩트 가변 소유자: `LocalBufMut`는 마커가 붙은 `Backing`으로 "생 할당"과 "공유 헤더"를 32바이트 이내로 압축하여, 프런티어 회수에 별도 베이스 주소 필드가 더 이상 필요하지 않습니다.
+- 단일 할당 동결: `LocalBufMut::with_shared_cap`가 헤더와 페이로드를 직접 할당하고, 이후 `freeze`는 기존 헤더만 이관하여 두 번째 할당을 생략합니다.
+- 활성 블록 통계: `BufPool::total_live_block_cnt`가 다섯 개 크기 클래스의 사용 중 블록 수를 집계합니다.
 - 풀 기반 제로 복사: 동결 시 소유권만 이관하고, 블록은 마지막 뷰가 해제될 때 반환됩니다.
 - 유휴 회수: 활성 고수위에 따라 매핑을 해제하거나 상주 페이지를 인플레이스로 폐기하는지를 결정합니다.
+- 페이지 크기 통일: `page_byte`는 프로세스 기본 페이지를 읽고, `io_align`은 기본 페이지와 `ALIGN_4K` 중 큰 값을 취하며, `page_round_up` / `page_round_down`은 페이지 블록 매핑과 회수 스팬에 사용됩니다. Apple Silicon의 16 KiB 페이지가 4 KiB로 취급되지 않습니다.
 - 실패 시 버퍼 손실 없음: 조합기는 오류와 버퍼를 함께 반환합니다.
 - 선택 사항인 `bytes`: `Bytes`와 `BytesMut` 래퍼를 제공합니다.
+- 기본 `no_std` + `alloc`: OS 없는 대상에서도 컴파일 가능하고, `std`는 표준 라이브러리 에러 변환만 추가합니다.
 
 ## 파일 레이아웃
 
 - `src/lib.rs`: 모듈 내보내기. 모든 공개 타입은 crate 루트에서 가져옵니다.
 - `src/error.rs`: `BufError`와 `io::Error`로의 변환.
-- `src/sys.rs`: 비공개 시스템 콜. 대용량 페이지 힌트, 페이지 블록 매핑 및 해제, 상주 페이지 폐기.
+- `src/sys.rs`: 비공개 시스템 호출과 페이지 크기 캐시, 대용량 페이지 힌트, 페이지 블록 매핑 및 해제, 상주 페이지 폐기.
 - `src/raw.rs`: `IoPair` 및 선택 사항인 `bytes` 의존성에서의 `ByteBuf`와 `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K`와 `AlignedBuf`.
 - `src/slice.rs`: `Slice` 및 읽기/쓰기 양쪽의 분할 확장 트레이트 `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` 및 토큰 `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` 및 `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool`과 `ManagedBuf`, 네트워크 백엔드의 관리형 수신 버퍼 재사용에 사용됩니다. `new`는 생성 시 `buf_len`을 크기 클래스로 해석하여 캐시하고, `acquire`는 해당 등급으로 바로 블록을 대여하며, 최대 등급을 초과하면 미지지를 보고합니다.
 - `src/comb.rs`: 4개의 조합기 트레이트, `copy_managed`와 `copy_managed_pooled`.
 - `examples/buf_basic.rs`: 완전한 실행 가능한 데모.
 
 ## 사용 및 인터페이스
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf`의 핵심 검토: 정렬 저장과 컴팩트 뷰, 비원자적 로컬 소유자,
+//! 페이지 정렬 페이지 블록 풀, 그리고 대여형 스트림 컴포저,
+//! 전체가 샤딩 시뮬레이션 전송 위의 간단한 단일 파일 실행기로 구동됩니다.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// 현재 스레드에서 `fut`를 완료까지 구동합니다.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// 아래 각 시뮬레이션 전송은 웨이크업을 기다리지 않고 종료하므로, 하나의 비바리가 충분합니다.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// 샤딩 소스: 단일 `read`가 최대 `frag` 바이트를 내어줍니다.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: 페이로드 내 `pos`부터 `take`개의 가독 바이트가 있으며,
+    // 대상 버퍼가 `buf_cap()`개의 가쓰 바이트를 보유합니다.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: 위의 복사가 정확히 앞의 `take`개 바이트를 초기화했습니다.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// 샤딩 목적지: 단일 `write`가 최대 `frag` 바이트를 수락합니다.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: 분할 후 각 소유 버퍼가 유효한 테이블 항목 하나에 대응하며,
+      // `take`가 여전히 해당 가독 구간 내에 있습니다.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw`는 이번 호출에서 유일하게 복원되지 않은 토큰입니다.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// 관리형 소스: `fill_buf`가 최대 `frag` 바이트의 윈도우를 대여합니다.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // 정렬 저장과 컴팩트 뷰. `slice_mut`가 가쓰 윈도우를 열고,
+  // `read_exact`가 이를 채우고, `into_inner`가 소유자를 반환한 후 `slice`
+  //는 초기화된 접두사를 읽으며, 2차 할당이 발생하지 않습니다.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // 두 소유 버퍼를 단일 산재-집산 벡터로 병합하여 단일 호출에 사용합니다.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // 로컬 소유자. 동결된 접두사와 동결된 꼬리가 동일한 할당을 공유하며,
+  // 슬라이싱은 복사를 생성하지 않고, 블록이 유일한 소유자가 될 때 회수됩니다.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // 페이지 블록 풀. 가장 작은 적합 등급의 블록 하나를 가져와 샤딩 읽기로 채우고 복사 없이 동결합니다.
+  // 동결 뷰 해체 시 블록이 반환되며, 유휴 페이지 블록 영역은 다음 트림 시 언매핑됩니다.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // 대여형 컴포저. `read_exact`가 샤딩 소스를 채우고, `write_all`이 샤딩 목적지를 비우고,
+  // `copy_managed_pooled`가 관리형 리더의 윈도우가 동일한 풀 블록을 통과하도록 합니다.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-완전한 실행 가능한 데모는 [examples/buf_basic.rs](../../examples/buf_basic.rs)를 참조하세요.
+완전 실행 가능한 데모는 [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) 참조.
 
 ## 인터페이스
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: 용량, 가시 길이, 비어 있음 여부 확인.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: 첫 바이트 주소와 가시 접두어.
 - `clear` / `truncate` / `set_len`: 모든 바이트 숨기기, 절단, 가시 길이 조정. `set_len`은 `unsafe`이며, 용량을 초과하면 용량까지 절단합니다.
-- `hint_hugepage`: 커널에 대용량 페이지로 해당 할당을 지원하도록 요청. `false`는 미지원, 거부, 또는 힌트 대상 바이트가 없음을 의미합니다.
 
 빈 값은 주소가 `ALIGN_4K`인 dangling 포인터를 사용하며, 제로 길이 슬라이스는 여전히 합법적입니다. `Deref`, `AsRef`, `AsMut` 모두 가시 접두어를 가리킵니다. `IoBuf` 토큰은 주소, 용량, 길이이고, `IoBufMut`는 추가로 전체 용량을 커널에 넘깁니다.
 
 ### 컴팩트 뷰
 
-`Slice<B>`는 기반 버퍼 위에서 `start..end`를 저장하며, 두 오프셋은 `u32`로 압축됩니다. `Slice<Vec<u8>>`은 정확히 32바이트를 차지하며, 다시 분할해도 할당이 일어나지 않습니다.
+`Slice<B>`는 하위 버퍼 위에 `start..end`를 저장하며, 두 오프셋을 `u32`로 압축합니다. `Slice<Vec<u8>>`는 64비트 대상에서 정확히 32바이트, 32비트 대상에서 20바이트이며, 재스라이싱 시 할당이 발생하지 않습니다.
 
 - `Slice::new` / `new_mut`: 각각 초기화된 접두어와 쓰기 가능 용량 기준으로 범위를 검사합니다. 범위를 벗어날 경우 `BufError::SliceOutOfBound`를 반환하고, 끝 오프셋이 `u32`에 들어가지 못하면 `CapOverflow`를 반환합니다.
 - `into_inner` / `as_inner` / `as_inner_mut`: 소유자를 가져오거나 빌려옵니다. 후자는 뷰에서 벗어납니다.
 - `start` / `end` / `range`: 기반 버퍼에서 뷰의 절대 오프셋.
-- `sub_slice` / `sub_slice_mut` / `flatten`: 계속 분할하거나, 두 층의 뷰를 한 층으로 병합합니다.
+- `flatten`: 두 레이어 뷰를 한 레이어로 병합하고, 오프셋은 가장 바깥쪽 버퍼 기준입니다.
 - `IoBufExt::try_slice` / `slice`: 각 읽기 전용 버퍼에서 뷰를 잘라냅니다. `slice`는 범위를 벗어나면 패닉합니다.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: 각 쓰기 가능 버퍼에서 쓰기 가능 뷰를 잘라냅니다.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw`는 커널에 넘기는 토큰입니다. `LocalBufMut`의 `into_raw`는 가시 접두어를 넘기고, `into_raw_mut`는 전체 용량을 넘깁니다.
 
+### 페이지 크기와 정렬
+
+`ALIGN_4K`(4096)는 직접 I/O의 최소 정렬일 뿐이며, 커널 기본 페이지와 같지 않습니다. Apple Silicon의 기본 페이지는 16 KiB이고, 일부 arm64 Linux는 64 KiB입니다. `PageArena`의 매핑 길이, `discard_range`의 회수 스팬, 그리고 백엔드의 `F_NOCACHE`/직접쓰기 오프셋은 모두 기본 페이지 기준으로 계산해야 합니다.
+
+- `page_byte`: 현재 프로세스의 기본 페이지. Unix에서는 `sysconf(_SC_PAGESIZE)`로 해석합니다. `feature = "std"` 시 `OnceLock`으로 한 번만 캐시하고, `no_std + alloc` 빌드에서는 매 쿼리마다 조회하며 `OnceLock`을 사용하지 않습니다. Windows, Miri, 베어메탈 대상에서는 `ALIGN_4K`로 폴백합니다.
+- `io_align`: `ALIGN_4K.max(page_byte())`. 직접 I/O와 디스크립터 레벨 캐시리스 전송이 동일한 그라눌러티를 사용합니다.
+- `page_round_up` / `page_round_down`: 길이를 위로/아래로 기본 페이지 정수 배에 반올림합니다. 위로 반올림 시 오버플로우하면 `usize::MAX`로 포화하고, 할당이 필요할 경우 여전히 레이아웃 체크가 거부합니다.
+- `PageArena`: `try_new`는 용량을 위로 기본 페이지 정수 배에 반올림하고, `len`은 항상 기본 페이지의 정수 배입니다. `discard_range`는 안쪽으로만 기본 페이지 정수 배까지 축소하며, 페이지를 넘는 범위가 살아있는 서브페이지 데이터를 손상시키지 않습니다.
+
 ### 페이지 블록 풀
 
 `SizeClass`는 5단계 블록 크기이고, `CLASS_CNT`는 5입니다.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: 단조 나초스 읽기 값을 받아, 정수 지수 가중 이동 평균으로 고수위를 추정하고, 유휴 페이지 블록 영역 매핑을 해제하거나 상주 페이지를 인플레이스로 폐기하며, 회수된 수량을 반환합니다.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: 활성 블록, 매핑된 페이지 블록 영역, 매핑된 바이트 수.
 - 복제는 핸들 카운트만 증가합니다. 마지막 핸들이 해제되면, 완전히 유휴인 페이지 블록 영역은 즉시 매핑이 해제되고, 활성인 페이지 블록 영역은 마지막 블록이 반환될 때 자체 해체됩니다.
-- `ReclaimHook`을 구현하고, `on_reclaim`은 `trim_idle_rss`로 전달합니다.
+- `PoolInner`가 `ReclaimHook`을 구현하고, `BufPool`의 `on_reclaim`은 `trim_idle_rss`로 전달합니다.
+- `reclaim_weak`: 공유 풀 상태에 바인딩된 `Weak<dyn ReclaimHook>`을 반환합니다. 훅은 페이지 블록 영역과 함께 수명 주기를 가지며, 드라이버가 회수 훅을 등록할 때 `Weak`만을 위해 존재하는 `Rc<BufPool>`을 별도로 유지할 필요가 없습니다.
 
 `PooledBuf`는 빌려준 쓰기 가능 블록입니다. 해체, 동결 또는 토큰 해제는 모두 블록을 페이지 블록 영역으로 반환합니다.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: 가시 길이, 블록 크기, 단계, 길이 조정.
 - `as_slice` / `as_mut_slice` / `set_len`: 가시 바이트 및 `unsafe` 길이 조정.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: 전체 블록의 초기화되지 않은 뷰와 첫 바이트 주소로, `len`으로 잘리지 않습니다. headroom/tailroom을 보존하는 호출자는 `len`이 0일 때에도 임의 오프셋에 직접 접근할 수 있으며, 자체적으로 베이스 주소를 캐시할 필요가 없습니다.
 - `freeze`: 가시 바이트를 `LocalBuf`로 동결하고, 헤더를 커스텀 해제 콜백이 있는 블록 헤더로 교체합니다. 풀 핸들이 모두 해제되어도 마지막 뷰가 해체될 때 블록을 올바른 페이지 블록 영역으로 반환하며, 빈 값은 즉시 반환됩니다.
 - `IoBuf`, `IoBufMut`, `SetLen`을 구현합니다. 토큰 `PooledRaw`는 전체 블록을 보유합니다.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: `0..buf_cap()`을 채운다; 첫 패스에서 버퍼를 스트림에 직접 전달하고 `Slice`를 감싸지 않으며, 채우면 즉시 반환하고, 부분 읽기 또는 `Interrupted`일 때만 재계속 루프로 들어간다; 용량이 0이면 즉시 성공하고, `u32::MAX`를 초과하면 전달 전 거부한다; 소스가 미리 종료되면 `UnexpectedEof`를 보고, 스트림이 버퍼를 축소하면 `InvalidData`를 보고한다.
 - `write_all`: 초기화된 접두부 전체를 쓴다; 첫 패스도 동일하게 버퍼를 직접 전달하고 한 번에 쓰면 즉시 반환한다; 수신 측이 한 바이트도 받지 않으면 `WriteZero`를 보고한다.
-- `write_vec_all`: `total_len` 기준으로 벡터 전체를 쓰고, 부분 쓰기 후 내부 커서가 받아들인 바이트를 숨겨 다음 라운드에서 올바른 위치부터 계속합니다.
+- `write_vec_all`: `total_len`에 따라 전체 벡터를 작성하고, 부분 작성 후 내부 커서가 수락된 바이트를 숨겨 다음 라운드에서 올바른 위치에서 이어서 작성합니다. `(결과, 수락 바이트 수, 원 벡터)`를 반환하며, 실패 시에도 작성된 접두사를 제공하여 호출자가 전체 구간을 재실행할 수 있는지 판단합니다.
 - `read_exact_at`: `&self`로 `off`부터 연속 위치 지정 읽기를 수행하고, 오프셋은 진행에 따라 전진합니다. 오프셋 합산이 `u64`를 초과하면 `BufError::OffsetOverflow`를 보고합니다.
 - `write_all_at`: `&mut self`로 독점적 위치 지정 쓰기를 수행하여 동일 핸들에서 쓰기 교차를 방지합니다.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed`와 `copy_managed_pooled`는 관리형 리더가 각 빌림 창을 쓰기 측에 쓰는 것을 처리합니다. 창은 먼저 임시 영역으로 복사한 후 `consume`으로 폐기하고, 그 다음에 쓰기를 제출하므로, 쓰기는 리더의 링 버퍼를 빌리지 않습니다.
 
-- `copy_managed`: 첫 라운드에서 고정 64 KB 헤드 없는 `LocalBufMut`를 할당하여 임시 저장하고, 이후 매 라운드 `clear` 후 `put_slice`를 호출한다.
+- 둘은 동일한 루프를 공유합니다: 스테이징 용량이 현재 윈도우에 부족할 때만 재획득하고, 그렇지 않으면 재사용합니다. 윈도우는 먼저 스테이징에 raw 복사 후 `set_len`을 하고, `consume`으로 퇴역합니다.
+- `copy_managed`: 첫 라운드에서 고정 64 KB의 헤더리스 `LocalBufMut` 스테이징을 할당합니다.
 - `copy_managed_pooled`: 첫 라운드에서 창 크기에 따라 풀에서 최소 수용 가능한 블록을 받고, 창이 커지면 `K64`까지 상승하며, 모든 단계를 초과하면 `InvalidInput`을 보고합니다. 임시 블록은 풀에서 왔고, 실패나 취소 시 즉시 반환됩니다.
 - 둘 다 쓰기 측가 받아들인 바이트 총 수를 반환하며, 카운트가 `u64`를 초과하면 `InvalidData`를 보고합니다.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`를 제공하며 `Bytes`와의 양방향 변환이 가능합니다. `IoBuf`를 구현하고, 토큰은 `Bytes` 자체입니다.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`를 제공합니다. `IoBuf`, `IoBufMut`, `SetLen`을 구현하고, 쓰기 가능 주소는 전체 용량을 커버합니다.
 
+### 특성과 컴파일 게이팅
+
+기본적으로 `std` 활성화. 비활성화 시 `#![no_std]` + `alloc`로 컴파일하여 `aarch64-unknown-none`, `x86_64-unknown-none` 등 OS 없는 대상에서 사용할 수 있습니다.
+
+- `default = ["std"]`: 호스트 동작을 유지합니다.
+- `std`: `std::io::Error` 변환만 추가하고, `hio_trait/std`, `thiserror/std` 및 옵션 `bytes/std`를 그대로 전달합니다.
+- `bytes`: `ByteBuf`와 `ByteBufMut`를 활성화합니다. `bytes` 자체는 기본 특성을 비활성화하므로 `no_std`에서도 사용할 수 있습니다.
+- Unix의 `libc` 의존성은 기본 특성을 비활성화하므로, `--no-default-features`의 `#![no_std]` 빌드가 사용 가능합니다.
+
+`std`가 없어도 `BufError`는 `hio_trait::IoError`로 변환할 수 있으며, `std::io::Error` 변환만 게이팅됩니다. 베어메탈 대상의 페이지 블록 할당은 글로벌 할당기의 `alloc_zeroed`를 사용하고, 해제는 `dealloc`을 사용하며, `discard_chunk`는 `false`를 반환합니다.
+
 ### 오류
 
-`BufError`에는 `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` 세 개의 변형이 있고, `io::Error`로 변환할 때 모두 `InvalidInput`으로 매핑됩니다.
+`BufError`에는 `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` 세 가지 변종이 있습니다. `std` 활성화 시 `io::Error` 변환은 모두 `InvalidInput`으로 매핑되며, 어떤 특성 조합에서든 `hio_trait::IoError`로 변환 가능합니다.

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-A hio futtató környezet puffer-alaprétege, amely az egyszálas eseményciklus számára biztosít rendezett tárhelyet, tömör nézeteket, nem atomi helyi tulajdonosokat, lap-rendezett lapblokk-pusztítót, valamint dobozolásmentes olvasó-író kombinatorokat.
+Az hio futtatórendszer puffer-alaprétege, amely az egy magos eseménykört illesztett tárolással, tömör nézetekkel, nem atomi helyi tulajdonosokkal, oldal-illesztett oldalkötet-pool-lal és dobozolásmentes olvasó-író komponensszal látja el.
 
-Befejezett típusú olvasó-író hívások során, amíg a kernel a pufferrel rendelkezik, a felhasználói mód nem hagyhat kizárólagos mutatókat; a visszatérés után a puffer-t eredeti állapotában kell visszatérni. A `hio_buf` ezeket a korlátokat típusokba önti: a címek az élettartam során stabilak, a tulajdonjog egészben átkerül és újraépül, hiba vagy lefoglalás esetén sem szivárog elválasztás.
+A bejelelt olvasó-író hívásoknál, amíg a mag a pufert tartja, a felhasználói szint nem hagyhat exkluzív mutatókat; a visszatérés után a pufert eredeti állapotában vissza kell adni. Az `hio_buf` ezeket a kényszereket típusokban rögzíti: a cím az élettartam alatt stabil, a tulajdonjogot egyben átadják majd újraépítik, hiba vagy visszamozgatás esetén sem keletkezik szivárgó elhelyezés.
 
 ## Főbb jellemzők
 
@@ -12,30 +10,36 @@ Befejezett típusú olvasó-író hívások során, amíg a kernel a pufferrel r
 - Stabil cím: a beágyazott terhelést mielőtt a kernelnek adnák, közös blokkba emelik, a token eltávolítása nem teszi érvénytelené a mutatót.
 - Tömör nézet: az eltolásokat `u32`-ben tárolják, az ismételt felvágás nem új elválasztást igényel.
 - Nem atomi számlálás: egyszálas környezetben szokásos egész számmal tartják nyilván a tulajdonosok számát, elkerülve az atomi utasításokat.
+- Tömör változtatható tulajdonos: a `LocalBufMut` jelölt `Backing`-gel 32 bájton belül összenyomja a „csupasz elhelyezést" és a „megosztott fejet", így az előrehaladó visszaszerzéshez már nem kell külön báziscím-mező.
+- Egyetlen elhelyezésű befagyasztás: a `LocalBufMut::with_shared_cap` közvetlenül elhelyezi a fejet és a terhet, majd a `freeze` csak a meglévő fejet adja át, elkerülve a második elhelyezést.
+- Aktív kötetcik-szám: a `BufPool::total_live_block_cnt` az öt méretpolcs használatban lévő kötetcik-számát összesíti.
 - Pusztító alapelkövetés nélküli másolás: a befagyasztás csak a tulajdonjogot adja át, a blokkot az utolsó nézet felszabadításakor térítik vissza.
 - Üresállapotú visszaigénylés: az aktív magasvízszint alapján dönt, hogy feloldja-e a leképezést, vagy helyben eldobja az állandó lapokat.
+- Oldalméret-egységesítés: a `page_byte` a folyamat alapollo-méretét olvassa ki, az `io_align` az alapollo és az `ALIGN_4K` nagyobbikát veszi, a `page_round_up` / `page_round_down` az oldalkötet-mappázásra és a visszaszerzési tartományra szolgál; az Apple Silicon 16 KiB-os oldala nem 4 KiB-ként kezeletti.
 - Hiba esetén nem vesszük el a puffer-t: a kombinator a hibát és a puffer-t együtt adja vissza.
 - Opcionális `bytes`: `Bytes` és `BytesMut` burkolókat biztosít.
+- Alapértelmezett `no_std` + `alloc`: operációs rendszert nélkülöző célokon is fordítható, a `std` csak a szabványos könyvtár hibaváltását szűcseli.
 
 ## Fájl-elrendezés
 
 - `src/lib.rs`: modulok exportálása, minden nyilvános típust a crate gyökéréből importál.
 - `src/error.rs`: `BufError` és a `io::Error`-be való konverzió.
-- `src/sys.rs`: privát rendszerszolgáltatások, nagylap-hint, lapblokk-leképezés és felszabadítás, állandó lapok eldobása.
+- `src/sys.rs`: privát rendszerszolgáltatások és oldalméret-gyorsítótár, nagyoldal-jelzés, oldalkötet-mappázás és felszabadítás, tartós oldal eldobása.
 - `src/raw.rs`: `IoPair`, valamint opcionális `bytes` függés esetén a `ByteBuf` és `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` és `AlignedBuf`.
 - `src/slice.rs`: `Slice`, valamint az olvasási és írásoldali felvágási bővítő jegyek: `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` és a tokenek: `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` és `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` és `ManagedBuf`, a hálózati háttérrendszer felügyelt fogadó pufferének újrahasznosításához; a `new` a konstrukció során a `buf_len`-t méretpolcsra bontja és gyorsítótárazza, az `acquire` közvetlenül ezt a polcsot használja a kötetcikhez, a legnagyobb polcs túllépésekor nem támogatottnak jelzi.
 - `src/comb.rs`: négy kombinator jegy, valamint a `copy_managed` és a `copy_managed_pooled`.
 - `examples/buf_basic.rs`: teljes futtatható demonstráció.
 
 ## Használat és interfész
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Áttekintés az `hio_buf` magjáról: illesztett tárolás és tömör nézetek, nem atomi helyi tulajdonos,
+//! oldal-illesztett oldalkötet-pool, valamint bérelt folyamkomponens,
+//! mindezt egyetlen fájlra korlátozott egyszerű futtató hajtja darabos szimulált átvitelen.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// A `fut`-ot az aktuális szálban befejezésig hajtja végre.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Az alábbi szimulált átvitelek egyik sem vár felébresztésre, egy pörgő ciklus elegendő.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Darabos forrás: egyetlen `read` legfeljebb `frag` bájtot ad le.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: A teherben `pos`-tól `take` darab olvasható bájt van,
+    // a célpuffer `buf_cap()` darab írható bájtot tart.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: A fenti másolás pontosan az első `take` bájtot inicializálta.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Darabos cél: egyetlen `write` legfeljebb `frag` bájtot fogad.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: A felosztás után minden saját puffer egy érvényes elemhez tartozik,
+      // `take` továbbra is ebbe az olvasható tartományba esik.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: a `raw` a jelenlegi hívás egyetlen nem visszatérített jele.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Felügyelt forrás: a `fill_buf` legfeljebb `frag` bájtnyi ablakot bérli ki.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Illesztett tárolás és tömör nézetek. A `slice_mut` írható ablakot nyit,
+  // a `read_exact` feltölti, az `into_inner` visszahelyezi a tulajdonost, majd a `slice`
+  // a inicializált elöttagot olvassa, további elhelyezés nélkül.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Két saját puffer egyetlen szórt-gyűjtött vektora, egyetlen hívás számára.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Helyi tulajdonos. A befagyott elöttag és a befagyott farok ugyanarra az elhelyezésre támaszkodik,
+  // a szeletelés nem kopírozi, a kötetciket egyetlen tulajdonosként visszaszedi.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Oldalkötet-pool. A legalacsonyabb megfelelő polcsot veszi, darabos olvasással feltölti és másolás nélkül befagyasztja;
+  // a befagyott nézet szétbontásakor a kötetcik visszatér, az üres oldalkötettartományt a következő metszés mappátoldja.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Bérelt komponens. A `read_exact` a darabos forrást feltölti, a `write_all` a darabos célt leüríti,
+  // a `copy_managed_pooled` a felügyelt olvasó ablakát ugyanarra a pool-kötetcikre tereli.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-A teljes futtatható demonstráció [examples/buf_basic.rs](../../examples/buf_basic.rs) linken érhető el.
+Teljes, futtatható bemutató: [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Interfész
 
@@ -300,18 +301,17 @@ Az `AlignedBuf` kezdőcíme `ALIGN_4K` (4096 bájt) szerint rendezett, a szerkez
 - `cap` / `len` / `is_empty`: kapacitás, látható hossz és ürességellenőrzés.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: első bájtcím és látható prefixus.
 - `clear` / `truncate` / `set_len`: minden bájt elrejtése, levágása, a látható hossz beállítása; a `set_len` `unsafe`, ha a kapacitást meghaladja, akkor a kapacitásig vág.
-- `hint_hugepage`: kérés a kerneltől, hogy a elválasztást nagy lapokkal támogassa; `false` azt jelzi, hogy nem támogatott, elutasított, vagy nincs bájt, amelyre utalni lehetne.
 
 Az ürtérték egy `ALIGN_4K` címmel rendelkező lebegő mutató, a null hosszú vágat érvényes marad; a `Deref`, `AsRef` és `AsMut` mind a látható prefixusra mutat. Az `IoBuf` token cím, kapacitás és hossz; az `IoBufMut` emellett a teljes kapacitást is a kernelnek adja.
 
 ### Tömör nézet
 
-A `Slice<B>` az alapbuffer fölött `start..end`-et tárol, a két eltolás `u32`-be préselődik, a `Slice<Vec<u8>>` pontosan 32 bájt, az ismételt felvágás nem válik le.
+A `Slice<B>` az alfejezet pufferen `start..end`-et tárol, a két eltolás `u32`-be préselődik; a `Slice<Vec<u8>>` 64 bites célon pontosan 32 bájt, 32 bites célon 20 bájt, újrafeldarabolás elhelyezés nélkül.
 
 - `Slice::new` / `new_mut`: az inicializált prefixus illetve az írható kapacitás szerint ellenőrzi a tartományt; határ túllépésnél `BufError::SliceOutOfBound`-t ad vissza, ha a vég-eltolás nem fér bele `u32`-be, akkor `CapOverflow`-t.
 - `into_inner` / `as_inner` / `as_inner_mut`: a tulajdonos visszaszerzése vagy kölcsönzése; az utolsó kettő kilép a nézetből.
 - `start` / `end` / `range`: a nézet abszolút eltolásai az alapbufferen belül.
-- `sub_slice` / `sub_slice_mut` / `flatten`: további felvágás, vagy két szintű nézet egyetlen szintre összefűzése.
+- a `flatten`: a két szintű nézetet eggyé fűzi, az eltolás a legkülső pufferhez viszonyít.
 - `IoBufExt::try_slice` / `slice`: minden csak-olvasás pufferből nézetet vág, a `slice` határ túllépésnél panikol.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: minden írható pufferből írható nézetet vág.
 
@@ -354,6 +354,15 @@ A `LocalBufMut`-nak nincs beágyazott útja, és nem implementálja a `Clone`-t:
 
 A `LocalMutRaw` a kernelnek átadott token; a `LocalBufMut` `into_raw` a látható prefixust adja, az `into_raw_mut` pedig a teljes kapacitást.
 
+### Oldalméret és illesztés
+
+Az `ALIGN_4K` (4096) csak a közvetlen I/O minimális illesztése, nem egyenlő a mag alapollojával: az Apple Silicon alapolloja 16 KiB, egyes arm64 Linuxoké 64 KiB. A `PageArena` mappahossza, a `discard_range` visszaszerzési tartománya, valamint a háttérrendszer `F_NOCACHE`/közvetlen írási eltolásai mind az alapollo alapján számolhatók.
+
+- a `page_byte`: a folyamat aktuális alapolloja, Unixon a `sysconf(_SC_PAGESIZE)` határozza meg; `feature = "std"` esetén `OnceLock`-kal egyszer gyorsítótáraz, `no_std + alloc` builden minden lekérdezésnél újraszámol, `OnceLock` nélkül; Windows, Miri és csupasz hardver esetén `ALIGN_4K`-ra esik vissza.
+- az `io_align`: `ALIGN_4K.max(page_byte())`, a közvetlen I/O és a leírószintű cache-mentes átvitel is ezt a szemcsézettséget használja.
+- a `page_round_up` / `page_round_down`: a hosszt felfelé/lefelé egész alpolloig kerekíti; felfelé kerekítéskor túllépéskor `usize::MAX`-ra telít, elhelyezés szükségletét a rendezési ellenőrzés továbbra is elutasítja.
+- a `PageArena`: a `try_new` a kapacitást felfelé egész alpolloig kerekíti, a `len` mindig az alapollo egész szorzosa; a `discard_range` csak befelé egész alpolloig húzódik be, az oldalon átívelő tartomány nem sérti meg a megmaradó altartalmat.
+
 ### Lapblokk-pusztító
 
 A `SizeClass` öt blokkméret-szintet jelent, `CLASS_CNT` értéke 5.
@@ -375,12 +384,14 @@ A `BufPool` magonként öt szintű lapblokk-területet kezel, minden lapblokk-te
 - `trim_idle_rss`: monoton nanoszekundumos értékeket fogad, egész számú exponenciális súlyozott mozgó átlaggal becsüli meg a magasvízszintet, feloldja a pihent lapblokk-területek leképezését vagy helyben eldobja az állandó lapokat, a visszatérített mennyiséget adja vissza.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktív blokkok, leképezett lapblokk-területek és leképezett bájtszám.
 - A klónozás csak a fogantyú-számlálót növeli; az utolsó fogantyú felszabadításakor a teljesen üres lapblokk-területek azonnal leképezés-feloldást szenvednek, a foglaltak pedig az utolsó blokk visszatérítésekor szabadítják fel magukat.
-- Implementálja a `ReclaimHook` jegyet, az `on_reclaim` a `trim_idle_rss`-re irányítja.
+- A `PoolInner` a `ReclaimHook`-t implementálja, a `BufPool` `on_reclaim`-je a `trim_idle_rss`-ra terel.
+- a `reclaim_weak`: a megosztott pool-állapothoz köthető `Weak<dyn ReclaimHook>`-ot ad vissza. A hook az oldalkötettartománnyal együtt él, a meghajtó hook regisztrációja során nem kell külön `Rc<BufPool>`-t fenntartani, amely csak a `Weak`-ért létezik.
 
 A `PooledBuf` egy kölcsönzött, írható blokk; a selejtezés, befagyasztás vagy a token felszabadítása mind visszatéríti a blokkot a lapblokk-területre.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: látható hossz, blokkméret, szint és hosszbeállítás.
 - `as_slice` / `as_mut_slice` / `set_len`: látható bájtok és `unsafe` hosszbeállítás.
+- a `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: a teljes kötetcikre kiterjedő inicializálatlan nézetek és az első bájt címei, a `len` nem truncálja; a headroom/tailroom-ot megőrző hívó `len` = 0 esetén is közvetlenül címzi bármilyen eltolást, anélkül, hogy saját magának gyorsítótárazná a báziscímet.
 - `freeze`: a látható bájtokat `LocalBuf`-fá befagyasztja, a fejlécet egyedi felszabadítási visszahívású blokkfejléccre cseréli; még akkor is, ha minden pusztító-fogantyú felszabadul, az utolsó nézet selejtezésekor a blokkot a megfelelő lapblokk-területre teszi vissza, ürtérték esetén közvetlenül visszaadja.
 - Implementálja az `IoBuf`, `IoBufMut` és `SetLen` jegyet; a `PooledRaw` token a teljes blokkot tartja.
 
@@ -390,7 +401,7 @@ A `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` és `WriteAtRentExt` minden meg
 
 - `read_exact`: a `0..buf_cap()` tartományt tölti meg; az első körben közvetlenül a puffert adja át a streamnek, `Slice`-burkolat nélkül, teljesítéskor azonnal visszatér, csak részleges olvasás vagy `Interrupted` esetén lép tovább a folytatási ciklusba; nulla kapacitás esetén közvetlenül siker, `u32::MAX` túllépés esetén az átadás előtt elutasítás; forrás korai befejezése esetén `UnexpectedEof`, ha a stream csökkent a puffert, `InvalidData`.
 - `write_all`: a teljes inicializált prefixumot írja ki; az első körben szintén közvetlenül a puffer adása, egyszerben felírva visszatér; ha a fogadó egyetlen bájtot sem fogad el, `WriteZero`-t jelzi.
-- `write_vec_all`: `total_len` szerint az egész vektor kiírása; részleges írás után a belső kurzor az elfogadott bájtokat elrejti, a következő kör a megfelelő pozíciónál folytatja.
+- a `write_vec_all`: a `total_len` szerint a teljes vektort kiírja, részleges írás után a belső kurzor az elfogadott bájtokat rejt, a következő fordulat a helyes pozícióból folytatja; `(eredmény, elfogadott bájt, eredeti vektor)`-t ad vissza, hiba esetén szintén megadja az írt elöttagot, a hívó ebből dönti el, hogy egész szegmensre újrajátszhat.
 - `read_exact_at`: `&self` alapján az `off`-tól kezdve folyamatos pozícionált olvasás, az eltolás haladással előre tolódik; ha az eltolások összege meghaladja a `u64`-et, `BufError::OffsetOverflow`-t jelenti.
 - `write_all_at`: `&mut self` alapján kizárólagos pozícionált írás, elkerülve az azonos fogantyún belüli írás-átolvasásokat.
 
@@ -400,7 +411,8 @@ Minden metódus hiba esetén a pufferrel együtt adja vissza a hibát.
 
 A `copy_managed` és a `copy_managed_pooled` a kezelt olvasó minden alkalommal kölcsönzött ablakát az író felé írja; az ablak először egy ideiglenes pufferbe másolódik, majd `consume`-mal nyugdíjazva, utána adódik át az írásnak, így az írás nem használja az olvasó gyűrűs pufferét.
 
-- `copy_managed`: az első körben rögzített 64 KB-os, fejléctelen `LocalBufMut` puffert foglal, ezután minden körben `clear`-t követően `put_slice`-t hajt végre.
+- Mindkettő ugyanazt a ciklust használja: csak ha a buffer kapacitása nem elég az aktuális ablakhoz, szerez újit, egyébként újrahasznosítja; az ablakot először nyers másolással átkopírozza a bufferbe és `set_len`-t hív, majd `consume`-nal nyugdíjaz.
+- a `copy_managed`: az első fordulatban rögzített 64 KB-es, fej nélküli `LocalBufMut` buffert rendel.
 - `copy_managed_pooled`: az első körben az ablakméret szerint a pusztítóból a mérethez minimálisan elegendő blokk válik le, ha az ablak nő, legfeljebb `K64`-ig emelkedik, minden szint túllépésekor `InvalidInput`-ot ad; az ideiglenes blokk a pusztítóból származik, hiba vagy lefoglalás esetén közvetlenül visszaadja.
 - Mindkettő az író által fogadott összes bájtszámot adja vissza; ha a számlálás meghaladja a `u64`-et, `InvalidData`-t jelenti.
 
@@ -413,6 +425,17 @@ Az opcionális `bytes` függés engedélyezésekor a `ByteBuf` immutable `Bytes`
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, valamint `Bytes`-tel való kölcsönös konverzió; implementálja az `IoBuf`-t, a token maga a `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementálja az `IoBuf`, `IoBufMut` és `SetLen` jegyet, az írható cím a teljes kapacitást lefedi.
 
+### Kapcsolók és fordítási kapuk
+
+Alapértelmezett `std`; kikapcsolva `#![no_std]` + `alloc`-lal fordul, `aarch64-unknown-none`, `x86_64-unknown-none` és hasonló operációs rendszer nélküli célokon is használható.
+
+- `default = ["std"]`: a hostviselkedés változatlan marad.
+- `std`: csak a `std::io::Error` átalakítását adja hozzá, továbbá átcsatolva a `hio_trait/std`, `thiserror/std` és az opcionális `bytes/std` kapcsolókat.
+- `bytes`: a `ByteBuf` és `ByteBufMut` kapcsolva; a `bytes` saját alapértelmezett kapcsolói kikapcsolva, így `no_std` alatt is használható.
+- A Unix `libc` függőség alapértelmezett kapcsolói kikapcsolva, így a `--no-default-features` `#![no_std]` build is működik.
+
+`std` nélkül a `BufError` továbbra is `hio_trait::IoError`-ra alakítható, csak a `std::io::Error`-ra való átalakítás kapuzott. Csupasz hardver célon az oldalkötet-elhelyezés a globális elosztó `alloc_zeroed`-jén megy, felszabadítás a `dealloc`-on, a `discard_chunk` `false`-t ad vissza.
+
 ### Hibák
 
-A `BufError` három változata van: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` és `OffsetOverflow { off, delta }`; `io::Error`-ba konvertáláskor mind az `InvalidInput`-ra képeződik.
+A `BufError` három variánsa: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` és `OffsetOverflow { off, delta }`. `std` kapcsolása esetén az `io::Error`-ra való átalakítás egyetletesen `InvalidInput`-ra képezi; bármilyen kapcsoló kombinációban `hio_trait::IoError`-ra is alakítható.

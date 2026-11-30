@@ -48,14 +48,15 @@ NAPI 默认关闭，显式档位也只作用于对照行；默认 `RuntimeBuilde
   - 阻塞矩阵：容量 1、有界 100、无界，覆盖 `spsc`、`mpsc`（1/2/4/8/16 生产者）与 `mpmc`（2/4/8/16 对称扇出），另有 `select`（轮询/随机/偏置）、加权多路复用（`multiplex`）、等待组与异步 `oneshot`。
   - 竞品：`std`、`crossbeam-channel`、`flume`、`crossfire`、`kanal`、`async-channel`；`hio_chan` 全部接入。阻塞批次的生产者/消费者常驻进程级工作池，批次内只投递任务。
   - 异步矩阵 `chan/rt_*`：`rt_spsc_b100`、`rt_mpsc4_b100`、`rt_mpmc4_b100`、`rt_select4_rr`、`rt_select4_typed_rr`、`rt_multiplex4`、`rt_oneshot`、`rt_spsc_local_b100`、`rt_mpsc4_local_b100`，以及容量 1 的停驻行 `rt_spsc_park`、`rt_mpsc4_park` 与强制非对称的对照行 `rt_spsc_park_asym`、`rt_mpsc4_park_asym`（实现名 `hio-chan-asym`），吞吐行的强制 SC 对照 `rt_spsc_b100_sc`、`rt_mpsc4_b100_sc`（实现名 `hio-chan-sc`）。
-  - 选边规则：容量 1 时 `bounded_async` 默认走对称 SC，停驻行的 `_asym` 对照强制另一侧；`./tool/benchGuard.js` 用两组中位比值设回归门槛。`rt_select4_typed_rr` 与 `rt_select4_rr` 同协议同参数，只把选择器换成单态 `TypedSelect`；`rt_*_local_b100` 用 `!Send` 本地端点，只注册在单线程 `HioCore` 上。
+  - 选边规则：容量 1 时 `bounded_async` 默认走对称 SC，停驻行的 `_asym` 对照强制另一侧；`./tool/benchGuard.js` 用两组中位比值设回归门槛。`rt_select4_typed_rr` 与 `rt_select4_rr` 同协议同参数，只把选择器换成 `TypedSelect`（`Select` 的同型类型壳），用来确认类型壳不引入额外开销；`rt_*_local_b100` 用 `!Send` 本地端点，只注册在单线程 `HioCore` 上。
   - 竞品口径：`hio_chan` 异步端点跑在 `hio_exec` 上，`select` 用 `SelectMode::Rr`，`multiplex` 用四条独立 ring 的 `Multiplex`，`oneshot` 用原生实现；`tokio` 的 spsc/mpsc 用 `tokio::sync::mpsc`，`rt_select4_rr` 与 `rt_multiplex4` 都是四条独立 channel 上轮换起点的 `tokio::select!`（取消安全，不丢消息），`rt_oneshot` 用 `tokio::sync::oneshot`，`rt_mpmc4_b100` 因 mpsc 接收端不可克隆而跳过；`async-channel`、`kanal` 与 `crossfire` 没有原生四路异步 select/multiplex，其对应行用真正挂起的公平 `select`，`rt_oneshot` 由独立发送任务驱动接收端挂起，`async-channel`/`kanal` 的 oneshot 用 `bounded(1)` 模拟单次交接。
 - `net`：回环 TCP、UDP 与 Unix 域场景。
   - 场景：64B 回声、64 连接并发回声、4KiB 四层代理、64KiB 管道流、连接建立速率、UDP 乒乓、64 包 UDP 批发、`net/udp_managed_64`（同一回环服务端上托管池化收包与经典调用方缓冲收包对比）、Unix 域回声与四核回声网格。
   - 竞品：`std::net`、`tokio`、`smol`、`compio`（Linux 另有 `monoio`）与 `hio_tcp`/`hio_udp`/`hio_uds`。
   - 单线程模型：单连接回声、四层代理、UDP 乒乓、64 包 UDP 批发、连接建立速率（`net/tcp_echo_64b`、`net/tcp_proxy_4k`、`net/udp_pingpong`、`net/udp_batch_64`、`net/tcp_conn_rate`）以及两条管道流（`net/tcp_pipe_64k`、`net/uds_echo_64k`）让客户端与服务端任务共享同一运行时线程，与 `tokio`/`smol`/`compio` 的对端模型一致，避免把跨线程唤醒的调度延迟计入传输成本。`net/udp_batch_64` 的 hio 行只用 1 个线程，两端用非阻塞批量收包加让渡推进，不进入驱动停驻。
   - 双线程模型：64 连接回声（`net/tcp_echo_multi_64`）与 `net/udp_managed_64` 的托管/经典两行保留独立服务端线程；前者 hio 行为 2 线程（客户端 1 + 服务端 1），`std` 行为每连接一线程共 64 线程，只衡量单核异步模型，不与同核数模型混算。
-  - 协议细节：hio 连接跨批次复用，全部 TCP 套接字启用 `TCP_NODELAY`，全量 `write_all`，EOF 用 `got == 0` 检查并清理关闭。`compio`/`monoio` 未实现的并发回声、代理与 UDP 批发行以 `skip_reason` 记录。
+  - 实现结构：`bench/src/case/net/scene.rs` 用 `NetRt` 适配 trait 把每个场景体只写一次，`tokio`、`smol`、`std`、`compio`（Linux 另有 `monoio`）各自只实现类型与收发适配器；`hio` 因专用线程与网格保持独立实现，只复用常量与注册表。
+  - 协议细节：hio 连接跨批次复用，全部 TCP 套接字启用 `TCP_NODELAY`，全量 `write_all`，EOF 用 `got == 0` 检查并清理关闭。
 - `fs`：64MiB 顺序读（1MiB 块）、4KiB 随机读（热页缓存）、64MiB 顺序写（1MiB 块）、开关文件、4×4KiB 批量向量写，另加 hio 侧 4KiB Direct 随机读、4KiB Direct 随机写与 QD=16 高队列深度 Direct 读。
   - 竞品：`std::fs`、`tokio::fs`、`smol::fs`、`compio::fs` 与 `hio_fs` 同机对比。
   - 缓冲与清理：缓冲区在计时循环外预分配并跨批次复用，写目标显式 `truncate`。临时文件由 RAII 守卫删除：写目标随用例释放，共享数据文件在整轮运行结束（含 panic 展开）时统一删除。场景名里的 `1m`、`4k` 指块长；顺序读与顺序写各搬 64MiB。
@@ -120,7 +121,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `perf stat` 覆盖整个基准进程：预热、校准与计时样本都跑同一行，因此工具按 `hio_bench` 的采样结构（`iter`、`lat_iter`、`retry_cnt`）重建进程实际处理的单位数，再折算成每消息（或每字节、每操作）的指令数、周期数、分支数、分支误判与 L1 缺失。`--repeat` 取中位并给出重复间的变异系数；同一构建下指令数的重复测量变异很小，跨会话因校准阶梯占比不同会有一点系统偏差。`--base` 让基线与当前二进制逐轮交替测量，比单轮顺序运行更抗漂移。
 
-`--check` 跑内置自校验。方向：单态的 `TypedSelect` 应比异构 `Select` 少做活；选择器唤醒路径优化后，指令数与周期数应同比下降，且与 `ns_med` 的变化同向。
+`--check` 跑内置自校验。方向：`TypedSelect` 是 `Select` 的类型壳，两行每单位指令数应在容差内一致；选择器唤醒路径优化后，指令数与周期数应同比下降，且与 `ns_med` 的变化同向。
 
 基准的过滤默认是子串匹配、计数又是整进程的，所以一次只能测一行：撞到多行命中时工具会自动改用 `--exact` 重试，仍选不中才报错，而不是给出摊薄后的错数。`perf_event_paranoid` 过高时同样报错退出，不会静默返回 0。
 

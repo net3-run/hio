@@ -6,11 +6,11 @@ Each layer is enabled on demand: network (TCP/UDP/UDS), files, DNS, TLS, HTTP cl
 
 ## Core features
 
-- Single dependency: applications only write `use hio::...`; backends and domain packages are statically assembled via features, platform selection does not fall through to every call.
+- Enkele afhankelijkheid: de applicatie schrijft alleen `use hio::...`; de back-end en domeinpakketten worden statisch geassembleerd via features, en de platformkeuze wordt niet per aanroep bepaald.
 - Per-core exclusive: one `Runtime` drives one core, tasks do not require `Send`; driver, buffer pool and queues never cross threads.
 - Static platform aliases: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` are bound to the target system at compile time; business code is monomorphised accordingly.
 - Hardware profiles: `RuntimeBuilder` derives ring depth, wait mode and blocking pool limits from presets and hardware probing; `Runtime::profile` reports the values actually in effect.
-- Dual-mode entry: `Runtime::block_on` for manual driving, `#[hio::main]` and `#[hio::test]` assemble a single-core or symmetric multi-core entry at compile time.
+- Tweemodale ingang: `Runtime::block_on` wordt handmatig aangedreven; `#[hio::main]` en `#[hio::test]` assembleren op compileertijd een single-core- of symmetrische multicore-ingang.
 - Orthogonal features: network, files, DNS, TLS, HTTP, signals, channels and cross-core mesh are each independently gated; unenabled layers do not enter the dependency graph.
 - Bare-metal façade: compiles with `#![no_std]` + `alloc` under `target_os = "none"`, retains domain types, removes the host-only `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` and `#[hio::test]` are re-exported by [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) under the `macro` feature. Default is `mode = "master"`; with `mode = "each"`, each core runs its own copy and the value from core 0 is returned.
+`#[hio::main]` en `#[hio::test]` worden door [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) onder de `macro`-feature her-exporteerd. Standaard is `mode = "master"`; bij `mode = "each"` draait elke core een eigen instantie en wordt de waarde van core 0 teruggegeven.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Module re-exports
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` and `hio::tty` expose the types of their corresponding crates per feature. `hio::time` provides `sleep`, `timeout` and `interval`; `hio::topo` provides topology probing, available core list and core pinning.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` exposeeren de types van de corresponderende crate via features. `hio::time` biedt `sleep`, `timeout` en `interval`; `hio::topo` biedt topologiedetectie, een lijst van beschikbare cores en corebinding.
 
 ## Feature gating
 
 | Feature    | Enables                         | New capabilities                                     |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Default    | `macro`                         | `Runtime`, platform aliases and macro entry points   |
-| `macro`    | None                            | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | geen                           | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | None                            | `hio::sync` single-core synchronization primitives   |
-| `mesh`     | None                            | `hio::mesh` cross-core scheduling                    |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blocking and asynchronous channels       |
+| `sync`     | geen                           | `hio::sync` single-core synchronisatieprimitives     |
+| `mesh`     | geen                           | `hio::mesh` cross-core scheduling                    |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokkerende en asynchrone kanalen       |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                   | `hio::net` socket foundation                         |
-| `tcp`      | `net`                           | `hio::tcp` TCP streams and listeners                  |
-| `udp`      | `net`                           | `hio::udp` datagrams and batch I/O                    |
-| `uds`      | `net`                           | `hio::uds` Unix domain sockets                        |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` resolver                                    |
-| `fs`       | Backend `fs`                    | `hio::fs` asynchronous files                          |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS streams                                |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP client                                 |
+| `net`      | back-end `net`                  | `hio::net` socket-basis                              |
+| `tcp`      | `net`                           | `hio::tcp` TCP-streams en listening                  |
+| `udp`      | `net`                           | `hio::udp` datagrams en batch verzenden/ontvangen    |
+| `uds`      | `net`                           | `hio::uds` Unix-domain sockets                       |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` resolver                                  |
+| `fs`       | back-end `fs`                   | `hio::fs` asynchrone bestanden                       |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-streams                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-client                               |
 | `req-json` | `req`                           | JSON request bodies                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` signal streams                           |
-| `shm`      | `chan`                          | `hio::shm` shared memory                               |
-| `watch`    | Backend `watch`                 | `hio::watch` directory and mount watching             |
-| `proc`     | Backend `proc`                  | `hio::proc` subprocesses                               |
-| `tty`      | Backend `tty`                   | `hio::tty` terminal information                        |
+| `signal`   | `hio_signal`                    | `hio::signal` signaalstroom                          |
+| `shm`      | `chan`                          | `hio::shm` gedeeld geheugen                          |
+| `watch`    | back-end `watch`                | `hio::watch` directory- en mount-wachters            |
+| `proc`     | back-end `proc`                 | `hio::proc` subprocessen                              |
+| `tty`      | back-end `tty`                  | `hio::tty` terminalinformatie                         |
 | `ext`      | `fs`, `net` extensions          | Extended file and socket options                      |
 | `pass`     | `uds`                           | Unix domain descriptor passing                          |
-| `bare`     | `hio_bare`                      | Bare-metal backend                                     |
+| `bare`     | `hio_bare`                      | bare-metal back-end                                   |
 | `full`     | All                             | Full assembly                                          |
 
 `target_os = "none"` only allows the `bare`, `net`, `fs` and `watch` slices: host-only `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` and `mock` are unavailable on bare-metal; enabling them produces a clear diagnostic via `compile_error!`.

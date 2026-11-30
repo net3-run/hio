@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio の DNS 解決レイヤ。単核非同期ランタイム内でドメイン名クエリを完了し、`getaddrinfo` のような同期ブロッキング呼び出しをスレッドプールに投げることなく処理する。ソケットは [hio_net](https://docs.rs/hio_net)、収発駆動契約は [hio_trait](https://docs.rs/hio_trait) を由来とする。
+hio の DNS 解決レイヤー。単一コアの非同期ランタイム内でドメイン名クエリを完結し、`getaddrinfo` といった同期ブロッキング呼び出しをスレッドプールのみに委ねることはなくなった。ソケットは [hio_net](https://docs.rs/hio_net) から、送受信ドライバー契約は [hio_trait](https://docs.rs/hio_trait) から提供する。
 
 クエリパケットは固定のスタックバッファに書き込まれ、応答は元パケット上でパースされる。パース結果は TTL ごとにコア内でキャッシュされ、同名の並行クエリはネットワークパケットを一度だけ送信する。デュアルスタックのドメイン名は RFC 8305 に基づき `A` と `AAAA` を並行解決し、交互排列されたアドレスリストで接続レースを行う。
 
 ## コア機能
 
-- ヒープ結合なしの符号化・復号化：`encode_query` はクエリを 512 バイトのスタック配列に書き込み、`decode_reply` はインプレースで応答を読み取る。圧縮ポインタは厳密に後方ジャンプのみを許可し、ジャンプ回数・対象境界・名称長にすべて上限が設定される。悪意のあるループポインタには `PointerLoop` または `MalformedPkt` が返される。
+- ヒープなし結合のエンコード/デコード：`encode_query` は質問を 1232 バイトのスタック配列に書き込み、EDNS0 OPT レコードで 1232 バイトの UDP 負荷を宣言する；`decode_reply` はその場で応答を読み取り OPT をスキップする。圧縮ポインタは厳密に後方ジャンプのみを許可し、ジャンプ回数、ターゲット境界、名前長にそれぞれ上限を設けている。悪意ある循環ポインタには `PointerLoop` または `MalformedPkt` が返される。
 - コンパクトな TTL キャッシュ：固定上限の doubly-linked LRU で、スロットは空きリンクリストから再利用され、キャッシュが上限に達した後は増加しない。各エントリは絶対期限時刻を記録し、1 Hz 回収フックが期限切れエントリを削除する。
 - 進行中クエリマージ：同一 `(ドメイン名, 種別)` の並行クエリは一つの `Notify` を共有し、最初の呼び出し元のみがネットワークにアクセスし、残りの呼び出し元はウェイクアップ後に同一の結果を読み取る。リーダーがキャンセルされた際もタイムアウト結果が公開され、後続の呼び出し元は永久に停止しない。
-- デュアルスタックレース：まず `AAAA` と `A` を同時にクエリし、成功したファミリを即座に使用する。`A` が先に成功した場合、もう一方のファミリは 50 ミリ秒のキャッチアップ猶予を得る。一方のファミリが失敗または空の場合、もう一方のファミリは自身のクエリタイムアウトまで待ち、単一ファミリの失敗で早期に諦めない。接続時は IPv6・IPv4 を交互に並び替え、250 ミリ秒間隔で試行を開始。唯一の進行中試行が失敗すると即座に次のアドレスを開始し、最初の成功接続は全敗北タスクをキャンセルしてそのソケットを回収する。
-- UDP と TCP の 2 経路：通常応答は UDP を通る。`tcp` 機能を有効化かつドライバが `TcpDriver` を実装している場合、切り詰めフラグ付きの応答は 2 バイト長プレフィックスの TCP クエリに自動切替される。
-- システム設定：`load_system_cfg` は `/etc/resolv.conf` と `/etc/hosts` を読み込む。ファイルが欠如する場合、`127.0.0.1:53` と空ホストテーブルにフォールバックし、サンドボックス環境と Miri 環境で挙動が一致する。
+- デュアルスタックレース：`AAAA` と `A` を同時にクエリする。`A` が先に成功した場合、`AAAA` に 50 ミリ秒の追いつき猶予を与える；`AAAA` が先に成功した場合、`A` はクエリを継続する。全 IPv6 試行が失敗した後、フォールバックに使えるのは IPv4 リストのみだからだ。片方の族が失敗または空の場合、もう片方の族は自身のクエリタイムアウトまで待機し、片方の失敗で早期に諦めることはない。コネクト時は IPv6、IPv4 を交互に並べ、250 ミリ秒間隔で試行を開始する；唯一の進行中試行が失敗した場合は即座に次のアドレスを開始し、最初に成功した接続は全敗れたタスクをキャンセルしてそのソケットを回収する。
+- UDP と TCP の 2 つのパス：通常の応答は UDP を通し、ネームサーバーのソケットと受信バッファはサーバーごとに再利用する；`tcp` 機能を有効にし、ドライバーが `TcpDriver` を実装している場合、トランケーションフラグ付きの応答は自動的に 2 バイト長プレフィックスの TCP クエリに切り替わる。
+- システム設定：`load_system_cfg` は Unix 環境で `/etc/resolv.conf` と `/etc/hosts` を読み込む；Windows 環境では `%SystemRoot%\System32\drivers\etc\hosts` を読み込み、常に `localhost` のループバックアドレスを補完する。ファイルが存在しない場合は `127.0.0.1:53` と空のホストテーブルにフォールバックし、サンドボックスおよび Miri 環境でも動作を一致させる。
 
-## モジュール構成
+## ファイル構成
 
 - `src/codec.rs`：`QType`、`encode_query`、`decode_reply`、`DnsReply` と圧縮ポインタ防御。
 - `src/conf.rs`：`DnsCfg`、`parse_resolv_conf`、`parse_host_file` と `load_system_cfg`。
 - `src/cache.rs`：`DnsCache`、`QueryKey`、LRU スロットテーブルと進行中クエリマージ。
-- `src/resolver.rs`：`Resolver`。ホストテーブル、キャッシュ、UDP クエリ、TCP フォールバックを担当。
+- `src/resolver/`：`Resolver` はホストテーブル、キャッシュ、UDP クエリ、TCP フォールバックを担当する；`mod.rs` が共有状態と単一クエリエントリポイント、`future.rs` が ready または pending の戻り型、`udp.rs` と `tcp.rs` がそれぞれ 2 つの送信パス。
 - `src/eyeball.rs`：アドレスの交互配置、デュアルスタック解決レースと接続レース。
 - `examples/dns_resolve.rs`：解決、アドレスの交互配置、レースの完全デモ。
 
-## 使用例
+## 使い方とインターフェース
 
 以下の完全実行可能な例は `examples/dns_resolve.rs` に対応する：
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! デュアルスタックのドメイン名を解決し、得られたアドレスでレースを開始する。
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! プログラムは決定論的なインメモリバックエンド上で動作する：1 つのタスクがネームサーバーを演じ、解決器はシミュレーション
+//! ネットワーク経由で実データグラムを送受信し、実行器がシミュレーション時計を推進する。そのため印刷されるアドレス順序はどの
+//! プラットフォームでも一致する。
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` を有効にすると、例は [`hio_dns::connect_happy`] 経由で解決
+//! しコネクトする：まず TCP でトランケーションされた UDP 応答をリトライし、同じコネクトレースを適用する。
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// 例のコネクト用ポート。
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// 例のサーバーが各応答で返す TTL。
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// 未バインドのストリームソケットを開き引き継ぐ。
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// ループバックの一時ポートにデータグラムソケットをバインドする。
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// 応答フラグワードを組み立て、オプションでトランケーションフラグを立てる。
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` の質問をエコーし、ループバックアドレスの答を 1 つ付帯する。
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // クエリ末尾の EDNS0 OPT は応答にエコーされない。
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` には `127.0.0.1`、`AAAA` には `::1` を応答し、ループがドロップされるまで続ける。
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## 解決インターフェース
 
-`Resolver::resolve` はホストテーブル、TTL キャッシュ、進行中マージ、UDP クエリの順で値を取得し、要求種別に応じたアドレスリストを返す。ドメイン名は統一して小文字化され末尾のピリオドが除去される。IP リテラルはそのまま自身を返す。
+`Resolver::resolve` はホストテーブル、TTL キャッシュ、進行中マージ、UDP クエリの順で値を取得し、要求タイプのアドレスリスト `AddrList`（`SmallVec<[IpAddr; 4]>`、通常の 1〜4 アドレスではヒープを占有しない）を返す。ドメイン名は一括小文字化され末尾のドットが除去される；IP リテラルは自身をそのまま返す。
 
-`Resolver::resolve_auto` は `tcp` 機能を有効化時に利用可能。まず同じ UDP 経路を通過し、切り詰めフラグを受け取った後 TCP クエリに自動切替し、完全な結果を同一キャッシュに書き込む。
+`Resolver::resolve_one` は同一ホストテーブルの同期単一アドレスプローブ：名前が正規化済みかつテーブルエントリが要求族のアドレスを 1 つにのみマッピングしている場合、`IpAddr` を直接返し future を構築しない。単一アドレスで十分とわかっている呼び出し側に適する；その他の場合は `None` を返し、`resolve` がキャッシュとネットワークを継続して参照する。
+
+`ResolveFuture` を返す。単一アドレスのホストテーブルヒットでは名前正規化をスキップし、単一アドレスのみを保持して初回ポーリング時に組み立てて返す。テーブル参照とこの組み立ては呼び出し側にインライン展開される；キャッシュまたはその他のホストテーブルヒットも同様に初回ポーリングで即座に結果を返す；実際にクエリを発行した場合のみ、ボックス化と伝送のコストを支払う。ネットワーク状態機械は trait object でボックス化され、将来型はその具体的型パラメータを保持しなくなる。
+
+`Resolver::resolve_auto` は `tcp` 機能を有効にした場合に利用可能になる。まず同じ UDP パスを通り、トランケーションフラグを受信すると自動的に TCP クエリに切り替え、完全な結果を同じキャッシュに書き込む；カーネルが長すぎるデータグラムを自身のバッファに切り詰め、トランケーションフラグなしではあるが解析不能な応答も、同様に TCP に切り替える。
+
+`Resolver::resolve_txt` は TXT レコードをクエリし、各レコードの全テキストブロックを返す。TXT はアドレス応答ではないため、アドレスキャッシュには入らない。
 
 `connect_happy` も `Resolver::resolve_auto` 経由でデュアルスタックアドレスを解決するため、切り詰められた UDP 応答はまず TCP を経由して補完し、その後接続レースに入る。
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## 符号化・復号化インターフェース
 
-`QType` は `A` または `AAAA` を表す。`encode_query` は呼び出し元の 512 バイト配列に 1 つの再帰クエリを書き込み長を返す。`decode_reply` はトランザクション ID、応答ビット、圧縮ポインタを検証し、切り詰めフラグ、最小 TTL、アドレスレコードを抽出する。
+`QType` は `A`、`AAAA`、または `TXT` を表す。`encode_query` は呼び出し側の 1232 バイト配列に EDNS0 OPT 付き再帰クエリを書き込み長さを返す；`decode_reply` はトランザクション ID、レスポンスビット、圧縮ポインタを検証し、トランケーションフラグ、最小 TTL、アドレスレコードを抽出する。`decode_txt_li` は同一パケットの TXT レコードを解析する。
 
 ## 設定インターフェース
 
-`DnsCfg` はネームサーバーリスト、ホストテーブル、単回タイムアウト、リトライラウンド数を保持する。デフォルトタイムアウトは 250 ミリ秒、リトライは 2 ラウンド。
+`DnsCfg` はネームサーバーリスト、ホストテーブル、単一タイムアウト、リトライ回数を保持する。デフォルトタイムアウトは 250 ミリ秒、リトライは 2 ラウンド。`with_host_map` は `AddrList` へ変換可能な任意の値を受け付け、`HashMap<String, Vec<IpAddr>>` と `parse_host_file` の結果はそのまま渡せる。
 
 `parse_resolv_conf` と `parse_host_file` は純粋なテキストパーサーで、ファイルシステムにアクセスしない。`load_system_cfg` はプラットフォームファイルを読み込み設定に埋め込む。ファイルが存在しない場合、ループバックサーバーと空ホストテーブルを維持する。
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` は IPv6・IPv4 を交互にターゲットアドレスリストを生成する。
 
-`race_resolve` は 2 ファミリのアドレスを並行解決し、先に到着したファミリを即座に使用し、もう一方は 50 ミリ秒のキャッチアップ猶予を得る。
+`race_resolve` は 2 つの族のアドレスを並行して解決する。`A` が先着すると `AAAA` に 50 ミリ秒の追いつき猶予を与える；`AAAA` が先着すると `A` は実行を継続し、IPv4 フォールバックリストを保持する。
 
 `race_connect` は指定間隔で接続試行を 1 つずつ開始し、最初の成功結果が返された後残りのタスクをキャンセルする。
 

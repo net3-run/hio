@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-hio ແມ່ນເຄີເນັນການຈັດຕາຕະລາງແບບແກນດຽວ ເທຣດລະບົບປະຏິບັດການໜຶ່ງເທຣດຖືແກນປະມວນຜົນໜຶ່ງແກນໂດຍສະເພາະ ວຽກ ຄິວພ້ອມເຮັດວຽກ ວົງລໍ້ເວລາ ແລະ ພູລການບລັອກລ້ວນເປັນຂອງເທຣດນັ້ນ ເສັ້ນທາງຮ້ອນຂອງການຈັດຕາຕະລາງບໍ່ໃຊ້ລັອກ ແລະ ບໍ່ອອກຄຳສັ່ງແບບອະຕອມ。
+ເນື້ອໃຈການແຈ່ງແບບແຮບດຽວຂອງ hio. ເສື່ອງ OS ໜຶ່ງຈະດຶງໃຊ້ execution core ໜຶ່ງໂດຍດຽວ, ຕາເຮັດວຽກ, ເສັ້ນທາງລໍຖ້າ, ໝູນເວລາ ແລະ ແຖມ blocking ທັງໝົດເປັນຂອງເສື່ອງນັ້ນ, ເສັ້ນທາງແຈ່ງ rapid ບໍ່ໃຊ້ lock, ແລະ ບໍ່ແຈ່ງ atomic instruction.
 
 ມັນສະໜອງສາມສິ່ງໃຫ້ຊັ້ນເທິງ: ສ້າງແລະປຸກວຽກ ປຸກວຽກຕາມເສັ້ນຕາຍ ແລະ ມອບການໂທທີ່ບລັອກໃຫ້ເທຣດນອກແກນ ເຫດການສຳເລັດຖືກສົ່ງເຂົ້າໂດຍໄດຣເວີຂອງຜູ້ໂທ ດັ່ງນັ້ນເຄີເນັນດຽວກັນຈຶ່ງສາມາດເຮັດວຽກໄດ້ທັ້ງກັບໄດຣເວີແພລດຟອມຈິງ ແລະ ແບັກເອັນການທົດສອບແບບກຳນົດໄດ້ທີ່ຢູ່ໃນຫນ່ວຍຄວາມຈຳລ້ວນ。
 
 ## ຄຸນສົມບັດຫຼັກ
 
 - ການນັບອ້າງອີງແບບລໍ້ຽງ: ຫົວວຽກຂະໜາດ 56 ໄບຕ໌ໃຊ້ຕົວນັບປົກກະຕິໃນເທຣດເຈົ້າຂອງ ມີພຽງໂຕປຸກທີ່ສຳເນົາຂ້າມແກນເທົ່ານັ້ນທີ່ໃຊ້ການນັບຝັ່ງໄກ ການປຸກ ການສຳເນົາ ແລະ ການປ່ອຍພາຍໃນລ້ວນເປັນການອ່ານແລະຂຽນປົກກະຕິ。
-- ວຽກບໍ່ຖືອ້າງອີງ: ວຽກທີ່ສ້າງຜ່ານບໍລິບົດແກນຈະບັນທຶກພຽງເທຣດເຈົ້າຂອງແລະເລກໝາຍບໍລິບົດ ເຮັດໃຫ້ການສ້າງແລະການປ່ອຍຫຼຸດການນັບອ້າງອີງລົງຢ່າງລະໜຶ່ງຄັ້ງ ກ່ອງຈົດໝາຍເຂົ້າຈະຖືກຄົ້ນຫາຕາມເລກໝາຍກໍຕໍ່ເມື່ອ ticket ຖືກສົ່ງກັບຄືນ。
+- ຕາຮາບແບບ paging: ແຖມ 5 ລະດັບຂະໜາດຈາກ 128 ຫາ 2048 ບາຍ, 16 ບາຍ align, ຄັ່ງແຕ່ page 16 KiB; ຕ້ານ core ໜຶ່ງ cache free block; hot path ຂອງ spawn ແລະ completion ບໍ່ມີ atomic instruction, address ບໍ່ປ່ຽນໃນຊ່ວງທີ່ task ຍັງມີຊີວິດ; ເມື່ອ page ທັງໝົດ block ກັບຄືນ, page ສ່ງກັບ global allocator ໂດຍກົງ; ແຖມທີ່ບໍ່ໄດ້ໃຊ້ມາໜຶ່ງ 1 Hz tick ກໍ່ flush cache block ກັບ page, ຈຶ່ງ core ທີ່ idle ບໍ່ຄວາມ long-held memory. ຄວາມຕ້ອງການ align ຕ່າງ 16 ບາຍ, future fallback ໄປ independent heap allocation.
+- Zero atomic root wakeup: `block_on` root future ຂອງ wakeup ເຈົ້າຈັດ reference count ແລະ wakeup bit ພາຍໃນ regular cell ຂອງ owner thread, local wakeup, clone ແລະ release ບໍ່ມີ atomic instruction; ເຖັງແຕ່່ວກ clone ໄປ thread ອື່ນ wakeup ຈະ upgrade ເປັນ strong ref ແລະ notify loop ຜ່ານ atomic field. Cross-core wakeup ຜ່ານ lock-free hook slot ໜຶ່ງ, ບໍ່ lock ສຳລັບແຕ່່ວກ wakeup; ເມື່ອ shutdown signal, ລໍ້ cross-core signal ທີ່ຍັງ transit ຂາດ, ຫຼັງຈາກນັ້ນ local refs ທີ່ຍັງຄົງໄປ strong ref count, late wakeup ຈະ reclaim ກ່ອນ thread ທີ່ release ຝາກຖ້ວນ.
+- Single entry loop: executor ແຕ່່ວກ round ເຮັດ entry ໃສ່ context ໜຶ່ງຄັ້ງເທົ່ານັ້ນ, wakeup ticket, time advance ແລະ task driving ສ່ວນໃຊ້ entry state ເດີ່ນດູ່ນ; ຮອບທີ່ບໍ່ມີ timer ຈະ lazy sample reclaim clock ຕາມ 64 round tick, idle ຫຼື local-only loop ບໍ່ແຕ່່ວກ round ເອີ້ນ clock ອີກ.
+- Remote wakeup-driven adaptive spin: ເຖັງແຕ່່ວກ cross-core ຄືນ ticket ທີ່ແທ້ຈິງ, ຫຼື root future ກວດຫາ remote wakeup, spin budget ຈຶ່ງ reset ເປັນ `SHORT_SPIN_CNT`; ແຕ່່ວກ spin ທີ່ບໍ່ມີ work ໄດ້ຈະ half. Pure single-core I/O loop ຈຶ່ງ zero spin ກ່ອນ kernel wait, ແຕ່່ວກ remote producer burst ຈະ catch ອື່ນຂ້າງ wakeup ທີ່ຕາມມາ.
+- Task ບໍ່ໄພ້ ref: task ທີ່ spawn ຜ່ານ core context ຈະ log context id, inbox pointer ແລະ epoch ເທົ່ານັ້ນ, generation ແລະ release ທຸກຄັ້ງມີ ref count ນ້ອຍລົງ; cross-core ticket ບໍ່ຈະ drop ໃນ inbox ນັ້ນໂດຍກົງ, ບໍ່ scan global registry. Inbox ຊ້າຍໃຊ້ຄືນຕາມ epoch, expired ticket ກັບຄືນໄປ sender, ຈຶ່ງ late wakeup ບໍ່ຈະ write ໃສ່ new context.
 - ຄິວພ້ອມເຮັດວຽກແບບບໍ່ຈັດສັນ: ວົງແຫວນຄົງທີ່ຂະໜາດ 2 KB ປະຈຳຢູ່ໃນແຄຊລະດັບ 1 ນອກຈາກນີ້ຍັງມີຊ່ອງສຳລັບການປຸກຫຼ້າສຸດໜຶ່ງຊ່ອງ ແລະ ລາຍການເຊື່ອມໂຍງແບບ intrusive ສຳລັບສ່ວນລົ້ນທີ່ນຳຟິວຂອງຫົວວຽກມາໃຊ້ຊ້ຳ ເມື່ອກະແສວຽກສູງສຸດຫຼຸດລົງ ຄິວຈະກັບສູ່ການໃຊ້ພື້ນທີ່ຄົງທີ່。
-- ການຈັດເວລາໃນເວລາຄົງທີ່: ວົງລໍ້ເວລາແບບ bitmap ສີ່ລະດັບທີ່ມີ 64 ຊ່ອງໃຊ້ພື້ນທີ່ລວມ 4 KB ເສັ້ນຕາຍຖັດໄປຖືກຄຳນວນພຽງຄັ້ງດຽວດ້ວຍການໝູນ bitmap ແລະ ການນັບສູນທ້າຍ ຊ່ອງຫວ່າງທັງໝົດຈະຖືກຂ້າມ。
-- ການກູ້ຄືນຫນ່ວຍຄວາມຈຳຫວ່າງ: hook ກູ້ຄືນ 1 Hz ເດີນໜ້າໄປພ້ອມລູບ ຕາຕະລາງຊ່ອງ ພູລ buffer ຫຼື ໄດຣເວີສາມາດໃຊ້ມັນເພື່ອຄືນຫນ່ວຍຄວາມຈຳຟີຊິກທີ່ຫວ່າງ ໂດຍບໍ່ຕ້ອງມີວຽກຈັດເວລາສະເພາະ。
-- ພູລການບລັອກແບບເລີ່ມເມື່ອຈຳເປັນ: ສ້າງເທຣດຜູ້ເຮັດວຽກກໍຕໍ່ເມື່ອມີວຽກບລັອກທຳອິດ ເທຣດຈະອອກເອງຫຼັງຈາກຫວ່າງເກີນເວລາທີ່ກຳນົດ ແກນທີ່ບໍ່ໃຊ້ຄວາມສາມາດດ້ານການບລັອກຈະບໍ່ມີເທຣດຄົງຄ້າງ。
+- Constant-time timer: 4-level 64-slot bitmap time wheel ທັງໝົດຄ່ອນ 4 KB, next deadline ຈະ compute ດ້ວຍ bitmap rotation ແລະ trailing zero count ໃນຄັ້ງດຽວ, empty slot ທັງໝົດ skip. `with_tick_ns` ຈັບ tick ເປັນ 250 µs ຫຼື 500 µs, 4-level 64-slot layout ແລະ 4 KB footprint ບໍ່ປ່ຽນ, whole-wheel representable duration ຈະ short ນ້ອຍລົງຕາມ tick; sub-tick deadline ເດີ່ນໄປ precise nanosecond fast path, ຍັງບໍ່ due ຈະ keep linked list ບໍ່ຄ່ຽງ, cascade cross ໄປ ໄດ້ due linked list ທັງໄສ່ redistribute, same slot ຄຳ້ວ FIFO. Batch cancel ຈະ recalculate ອີກຄັ້ງຢ່າງຄຽງຄືນພຽງຄັ້ງດຽວຫຼັງຈາກ remove current min, ເພື່ອບໍ່ scan ແຕ່່ວກ.
+- Weighted group scheduling: auxiliary scheduling group ເລືອກໂດຍ min scaled virtual runtime, share conversion ແປ້ນໃຊ້ pre-computed fixed-point reciprocal, ສ່ວນໜຶ່ງ multiply-add ແລະ ສ່ວນໜຶ່ງ right shift ໄດ້ bill, ບໍ່ integer divide ອີກແລ້ວ; billing ຈະ sample monotonic clock ຕາມ 8 tasks, ຕາມ batch mean ໃນ per-task, ທັງແຖບ feedback ຍັງ preserve ແຕ່່ວກ clock call ນ້ອຍລົງ; core ທີ່ບໍ່ໄດ້ໃຊ້ auxiliary group ທັງໝົດ skip idle reset.
+- Idle memory reclaim: 1 Hz reclaim hook ຈະ advance ຕາມ loop, slot table, buffer pool ຫຼື driver ຈະ borrow ນີ້ ກັບ free physical memory, ບໍ່ຕ້ອງ dedicated timer task; hook ໃນ dense slot table ທີ່ມີ epoch, unregister ແລະ liveness check ລ້ວນໆ constant time, tick snapshot ຊ້າຍໃຊ້ same buffer, stable runtime ບໍ່ allocate ອີກ; task slot table ຂອງ idle size class ຍັງຕັ້ງຢູ່ເທື່ອນ tick ນີ້, ແລະ ເຖັງແຕ່່ວກມີ cache block ນັ້ນ ຈຶ່ງ ຕັ້ງ next reclaim time ໃນ spin ceiling.
+- Lazy start blocking pool: first blocking task ຈຶ່ງ create worker thread, idle timeout ຫຼັງ thread ຈະ exit ຊ້າຍ, core ທີ່ບໍ່ໃຊ້ blocking capability ບໍ່ມີ residual thread; result ຜ່ານ lock-free single-value channel ກັບຄືນ, waiting side ບໍ່ lock ໃນ poll, cancel ແລະ pool close ຈຶ່ງ convert ເປັນ explicit error.
 - ການປິດຢ່າງມີລຳດັບ: Executor ປິດການປຸກຮາກກ່ອນ ຈາກນັ້ນຍົກເລີກວຽກທີ່ຍັງເຄື່ອນໄຫວ ລ້າງວົງລໍ້ເວລາ ລໍຖ້າໃຫ້ເທຣດຜູ້ເຮັດວຽກສິ້ນສຸດ ແລະ ສຸດທ້າຍຈຶ່ງປ່ອຍໄດຣເວີ ການປຸກທີ່ມາຊ້າຈະກະທົບສະເພາະສັນຍານທີ່ປິດແລ້ວເທົ່ານັ້ນ。
+- `no_std` + `alloc` dual track: ດ້ວຍ default `std` feature ຈະ provide system clock, blocking thread pool ແລະ std lib error conversion; ຕັ້ງ default feature off, scheduling kernel, time wheel ແລະ ticket inbox ຈະ compile ຈ້າງຂຶ້ນ, local state ຈະດູດດູນເຊິ່ງຢູ່ໃນ unified slot interface ໜຶ່ງ, bare-metal platform ສາມາດ `register_bare_tls_hook` ຕັ້ງ "current core id + per-core slot pointer" callback, ຖ້າບໍ່ຕັ້ງ ຈຶ່ງ fallback ໄປ core 0 built-in static slot.
 
 ## ໂຄງສ້າງໄຟລ໌
 
@@ -22,22 +26,27 @@ hio ແມ່ນເຄີເນັນການຈັດຕາຕະລາງແ�
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | ພາບລວມລະດັບ crate ແລະ ການສົ່ງອອກ API ສາທາລະນະ。                                            |
 | `src/task.rs`           | ຫົວວຽກ ການນັບອ້າງອີງແບບລໍ້ຽງ ເຄື່ອງສະຖານະ ແລະ handle ວຽກດິບ。                              |
+| `src/slab.rs`           | Per-core size class task slot cache, 16 KiB paging slicing ແລະ page-level reclaim.  |
+| `src/tls.rs`            | Per-core state unified slot, host thread-local ແລະ bare-metal slot callback.   |
+| `src/cold_mutex.rs`     | Cold path mutex: host `Mutex` ຫຼື bare-metal single-byte spinlock.      |
+| `src/portable.rs`       | Panic convergence, ref count overflow termination ແລະ yield fallback.             |
 | `src/waker.rs`          | ຕາຕະລາງການປຸກສອງເສັ້ນທາງ ໂຕປຸກແບບຢືມ ແລະ ກ່ອງຈົດໝາຍເຂົ້າ ticket ຂ້າມແກນ。                  |
 | `src/queue.rs`          | ວົງແຫວນພ້ອມເຮັດວຽກ ລາຍການເຊື່ອມໂຍງສ່ວນລົ້ນ ງົບປະມານຮ່ວມມື ແລະ ບໍລິບົດແກນ。                 |
 | `src/timer.rs`          | ວົງລໍ້ເວລາ primitive ສຳລັບ sleep ແລະ timeout ການຈັດເວລາເປັນໄລຍະ ແລະ hook ກູ້ຄືນ。          |
-| `src/blocking.rs`       | ພູລເທຣດບລັອກທີ່ສ້າງຕາມຄວາມຕ້ອງການແລະອອກເມື່ອຫວ່າງ。                                        |
+| `src/blocking.rs`       | On-demand create, idle-exit blocking thread pool (`std` ອັນດັ້ງດຽວ).       |
 | `src/exec.rs`           | ລູບ Executor ໂມງລະບົບ ແລະ ລຳດັບການປິດ。                                                    |
 | `src/join.rs`           | handle ສຳລັບ join ວຽກ ແລະ ສ່ວນຂະຫຍາຍຜົນລັບ。                                               |
+| `src/comb.rs`           | Zero-allocation `join`, `try_join`, `select` ແລະ `Either`. |
 | `src/error.rs`          | ສາເຫດທີ່ວຽກລົ້ມເຫຼວ。                                                                      |
 | `examples/exec_loop.rs` | ການສາທິດແບບຄົບຖ້ວນ: ສ້າງວຽກຍ່ອຍ ຍອມໃຫ້ວຽກອື່ນເຮັດວຽກ ຈັດເວລາ ບລັອກ ແລະ ທຳຄວາມສະອາດຕອນປິດ。 |
 
 ## ການໃຊ້ງານ ແລະ API
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! ເດີ່ນ drive `Executor` ໜຶ່ງ ສູ່ deterministic mock backend: spawn task,
+//! collaborative yield, ລໍ້ sleep, interval ແລະ timeout, offload
+//! blocking closure, ຕັ້ງ 1 Hz reclaim hook, ແລະ ສາທິດ executor drop
+//! ໃຫ້ background task ຖືກ cancel.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// ຄິດໄລ່ຂໍ້ reclaim tick ທີ່ຮັບ.
 struct TickHook {
-  /// Number of offered ticks.
+  /// ຂໍ້ tick ທີ່ຮັບ.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// ເມື່ອ future ທີ່ມັນມີຖືກຊ່ອນ, ຈະ set flag.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// Flag ທີ່ share ກັບ main thread.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// ສາທິດຕົວເລກທີ່ collect.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// ປ່ຽນ output ຂອງ spawned task, ເອີ້ນຜ່ານ `JoinResultExt`.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// Spawned task output ຜ່ານ free entry.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// Offloaded blocking closure output.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// ຂໍ້ reclaim tick ທີ່ຮັບໃນ root future sleep.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // Spawned task ຈະ yield ໜຶ່ງ 3 ຄັ້ງກ່ອນ produce value.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // Free entry ຈະ point ໄປ context ທີ່ເດີ່ນກ່າວວ່າ enter.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // Blocking closure ຈະ run ນອກ core, ແລະ ຜ່ານ loop ສູ່ result.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // ໃນແຕ່່ວກ cycle ໜຶ່ງ tick, ຈາກ same 4 KB time wheel.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // Inner sleep ຈະ past deadline, ຈຶ່ງ race ຈະ timeout ກ່ອນ.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // Cancelled task ຈະ report cancel ແທນ return value.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // Mock clock ລ້າວ interval ໜຶ່ງ, 1 Hz hook ຈະ trigger.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // Background task ຈະ spin ຢູ່ສຸດນີ້; drop executor ຈະ cancel ມັນ.
+    // Probe ຖືກ future capture, ຈຶ່ງ task ທີ່ບໍ່ poll ຍັງຈະ drop ມັນ.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ fn main() -> io::Result<()> {
 
 ### Executor
 
-`Executor<D, C = SystemClock>` ຜູກບໍລິບົດແກນໜຶ່ງກັບໄດຣເວີໜຶ່ງເຂົ້າດ້ວຍກັນ。
+`Executor<D, C = SystemClock>` ເປັນ alias ຂອງ `ExecutorWithClock<D, C>` ໃນ `std`, ດູດຕິດ core context ໜຶ່ງກັບ driver ໜຶ່ງ; bare-metal ບໍ່ມີ system clock, ຈຶ່ງ `Executor<D, C>` ຕ້ອງ explicit clock type. Single generic struct ດູດດູນທັງ 2 build, loop ແລະ shutdown order ມີສັບສະນີ້ໃຫ້ໃຊ້ຜິ້ງເທື່ອນດຽວ.
 
-- `new`、`with_driver_clock`、`with_clock`：ສ້າງຕາມລຳດັບດ້ວຍໂມງລະບົບ ໂມງຂອງໄດຣເວີເອງ ຫຼື ໂມງໃດກໍໄດ້。
+- `new`, `with_driver_clock`, `with_clock`: ດ້ວຍ system clock, driver own clock ຫຼື arbitrary clock ຕັ້ງ; `new` ໃຊ້ໄດ້ພາຍໃນ `std` ອັນດັ້ງດຽວ.
 - `driver`、`ctx`、`local_wake`、`enter`：ດຶງໄດຣເວີ ບໍລິບົດແກນ handle ສຳລັບປຸກລູບຄືນ ຫຼື ເຂົ້າສູ່ບໍລິບົດ。
-- `spawn`、`spawn_blocking`、`set_blocking_cfg`：ສ້າງວຽກຍ່ອຍ ສົ່ງ closure ທີ່ບລັອກ ຫຼື ຕັ້ງຄ່າພູລກ່ອນທີ່ມັນຈະຖືກສ້າງ。
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: ສ້າງຕາເຮັດວຽກ, ສົ່ງ blocking closure, ຕັ້ງການລົງຄູ່ຂອງ pool ກ່ອນ pool ຖືກສ້າງ; ສອງລາຍການສຸດທ້າຍມີພຽງໃນ `std` ເທົ່ານັ້ນ.
+- `set_poll_budget`, `poll_budget`: ຕັ້ງຫຼື read poll budget; `PollBudget` ສ່ວນ coop task budget ແລະ user-space busy-poll budget, `from_mode` ຈະ map `PollMode::BusyPoll` ເປັນ spin window ທີ່ບໍ່ເກີນ 50 µs, ອື່ນ wait strategy ຄຳ້ວ interrupt budget.
 - `register_reclaim`、`unregister_reclaim`：ເພີ່ມຫຼືລຶບ hook ກູ້ຄືນ 1 Hz。
-- `block_on`: ຊຸກດູງ future ຮາກ. ແຕ່ລະກ້ອນກ່ອນໃຫ້ລ້າງບັດຂ້າມນິວເຄລຍ, ຊຸກດູງວົງເວລາ ແລະ ຂັ້ນຕັ້ງການກັກຄືນ, ຕັ້ງງົບຮ່ວມມືໜຶ່ງກ້ອນ; ເສັ້ນທາງໄວສຳລັບນິວເຄລຍດຽວ ຖ້າຊັງປະຈຸບັນ, ບັດລໍຖ້າ ຫຼື ຕັ້ງຂຶ້ນຂອງ future ຮາກ ຍັງມີວຽກ, ຈະເຂົ້າກ້ອນຕໍ່ໄປໂດຍກົງ, ມີແຕ່ສາມຢ່າງນີ້ປາຍໝົດຈຶ່ງລໍຖ້າ. ຖ້າບໍ່ມີໄລຍະ ແລະ `has_dirty_reclaim()` ເປີດ ສະຕອນ, ຈະນຳເຂົ້າ `None` ແຈບໂລກບໍ່ມີຈຳກັດ, ອີກແບບຈະລໍຖ້າຈຳກັດຕາມໄລຍະສຸດທ້າຍໃກ້ທີ່ສຸດ. ການກວດຊັງປະຈຸບັນປາຍອ່ານພຽງຕົວຊີ້ຄວາມຍາວ, ບໍ່ສະກັດວົງແຖວພ້ອມ. ການຄຸມເຂົ້າໃໝ່ໃນ future ທີ່ຕົນເອງຊຸກດູງຈະແຈ້ງຂໍ້ຜິດພາດທັນທີ.
+- `block_on`: ດຶງ root future. ແຕ່່ວກ round ຈະ clear cross-core ticket ກ່ອນ, advance ໝູນເວລາ ແລະ reclaim tick, ເຮັດ coop budget ໜຶ່ງ round; single-core fast path ຖ້າ local queue, pending ticket ຫຼື root wakeup ຍັງມີວຽກ ຈະເຂົ້າ round ຕໍ່ໄປໂດຍກົງ, ເຖັງທັງສາມວ່າງຈຶ່ງ wait. ບໍ່ມີ timer ແລະ driver `has_dirty_reclaim()` ບໍ່ແທ້ ເອີ້ນ `None` ລໍຖ້າບໍ່ມີຂີດຈຳກັດ, ແຕ່່ວກຕ້ອງ bounded wait ຕາມ deadline ທີ່ໃກ້ທີ່ສຸດ. ກວດ local queue ວ່າງ ຈະຖ້າຍ length counter ເທົ່ານັ້ນ, ບໍ່ scan ready ring. ໝູນເວລາບໍ່ມີ deadline, ບໍ່ມີ reclaim hook ແລະ driver ບໍ່ dirty ຈະ skip ທຳການຖ້າຍ clock, reading ຄົງຢູ່ຈຸດ advance ຄັ້ງສຸດທ້າຍ; deadline relative ແລະ periodic tick ທີ່ mount ຫຼັງຈາກນັ້ນ ຈະ refresh reading ດ້ວຍ clock ກ່ອນ, ຫຼັງຈາກນັ້ນ resolve ເປັນ absolute time. Re-enter ໃນ future ທີ່ດຶງໂດຍຕົນເອງ ຈະ direct error.
 - ປະຕິບັດຕາມ `Clock` ແລະ `LocalSpawn`; ເມື່ອຖືກທຳລາຍ ມັນຈະປິດສັນຍານຕາມລຳດັບຄົງທີ່ ຍົກເລີກວຽກ ລໍຖ້າໃຫ້ເທຣດຜູ້ເຮັດວຽກສິ້ນສຸດ ແລະ ປ່ອຍໄດຣເວີ。
 
-`SystemClock` ໃຊ້ `Instant` ເປັນຈຸດອ້າງອີງ ຄ່າອ່ານເປັນນາໂນວິນາທີແບບ monotonic ໂດຍບໍ່ລວມເວລາທີ່ລະບົບຢູ່ໃນໂໝດຈຳ。
+`SystemClock` ໃຊ້ `Instant` ເປັນຈຸດເລີ່ມຕົ້ນ, ຄ່າທີ່ຖ້າຍເປັນ monotonic nanoseconds, ລົບລະບາດ system sleep time, ໃຫ້ໃນ `std` ເທົ່ານັ້ນ. ຢູ່ bare-metal ຜູ້ເອີ້ນຈະດຶງ `Clock` ຂອງຕົນເອງຜ່ານ `with_clock`.
 
 ### ບໍລິບົດແກນ ແລະ ວຽກ
 
@@ -189,31 +199,32 @@ fn main() -> io::Result<()> {
 - `new`、`with_now_ns`：ສ້າງຈາກຄ່າສູນ ຫຼື ຈາກຄ່າອ່ານທີ່ກຳນົດໃຫ້。
 - `enter`：ເຂົ້າສູ່ບໍລິບົດຈົນກວ່າ guard ຈະຖືກທຳລາຍ; `spawn` ສ້າງວຽກຍ່ອຍ。
 - `drive_budget`、`drive_until_idle`、`drain_remote`：ປະຕິບັດງົບປະມານຮ່ວມມືໜຶ່ງຮອບ ເຮັດວຽກຈົນຫວ່າງ ຫຼື ປະມວນຜົນສະເພາະ ticket ຝັ່ງໄກ。
-- `advance_time`、`now_ns`、`next_deadline_ns`、`next_wakeup_ns`、`set_clock_anchor`：ເດີນໜ້າແລະສອບຖາມເສັ້ນເວລາ。
-- `register_reclaim`、`unregister_reclaim`、`set_remote_wake`、`set_blocking_cfg`、`spawn_blocking`、`blocking_worker_cnt`、`has_blocking_pool`、`has_active`、`ready`、`wake_sink`、`shutdown_active`。
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: ບູດ ແລະ ຖ້າຍ timeline; `next_deadline_ns` ຖ້າຍ cache ທີ່ refresh ທຸກຄັ້ງ mount, revoke ແລະ advance, ທຳການຖ້າຍບໍ່ borrow ໝູນເວລາ.
+- `next_slab_reclaim_ns`: task slot idle reclaim ໃນ next 1 Hz tick, ຜິ້ງພາຍໃນມີ cache block.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` ມີພຽງໃນ `std` ເທົ່ານັ້ນ.
 
-`ReadyQueue` ແມ່ນຄິວພ້ອມເຮັດວຽກແບບບໍ່ຈັດສັນ ສະໜອງ `push_fifo`、`push_lifo`、`pop_fifo`、`pop`、`clear` ແລະ ການສອບຖາມຄວາມຍາວ; `drive_budget` ສົ່ງຄືນ `DriveStat { polled, has_more }` ໂຄງສ້າງຄົງທີ່ຖືກອະທິບາຍດ້ວຍຄ່າຄົງທີ່ `L1_RING_CAP`、`LIFO_STREAK_MAX` ແລະ `COOP_BUDGET`。
+`ReadyQueue` ແມ່ນ ready queue ທີ່ບໍ່ allocate, ລະບຸກຜ່ານ `CoreContext::ready`, ພາຍໃນປະກອບດ້ວຍ `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` ແລະ ກວດຫາຄວາມຍາວ; `drive_budget` ຜູ້ໃຫ້ຄຸນຄ່າກັບ `DriveStat { polled, has_more }`. ຮູບຮ່າງຕັ້ງໄວ້ອະທິບາຍດ້ວຍ constant `L1_RING_CAP`, `LIFO_STREAK_MAX` ແລະ `COOP_BUDGET`.
 
-`spawn_local` ແລະ `try_spawn_local` ສ້າງວຽກຍ່ອຍໃຫ້ບໍລິບົດທີ່ເຂົ້າຢູ່ໃນປັດຈຸບັນ `yield_now` ຍອມສະລະການປະມວນຜົນໜຶ່ງຄັ້ງ ແລະ ມອບການຈັດລຳດັບໃໝ່ໃຫ້ຝັ່ງ FIFO `RawTask` ແລະ `LocalWakeHandle` ສະໜອງການຈັດຕາຕະລາງລະດັບວຽກ ການຍົກເລີກ ການປຸກ ແລະ ການ join; `TaskSched` ແມ່ນສັນຍາຂອງຕົວຈັດຕາຕະລາງທີ່ວຽກພົກພາ `TaskHdr` ແມ່ນຫົວວຽກຄົງທີ່ຂະໜາດ 56 ໄບຕ໌ `current_owner_id` ສົ່ງຄືນເລກໝາຍເຈົ້າຂອງຂອງເທຣດປັດຈຸບັນ。
+`spawn_local` ແລະ `try_spawn_local` ສ້າງ task ໄປ context ທີ່ເຂົ້າຢູ່ໃນປັດຈຸບັນ, `yield_now` ຢ່າງໃຫ້ໜຶ່ງຄັ້ງ ແລະ ສົ່ງການຈັດຮຽບໃໝ່ໄປດ້ານ FIFO. `RawTask` ໃຫ້ການແຈ່ງ task-level, ລີ້ງ, ເຕືອນ ແລະ ຕໍ່ເຊື່ອມ; `TaskSched` ແມ່ນ scheduler contract ທີ່ task ມ້ວງໄວ້, `TaskHdr` ແມ່ນ task header ຄວາມຍາວຕັ້ງໄວ້ 56 ບາຍ, `current_owner_id` ຜູ້ໃຫ້ຄຸນຄ່າກັບ owner id ຂອງເສື່ອງໃນປັດຈຸບັນ.
 
-`JoinHandle<T>` ປະຕິບັດຕາມ `Future<Output = io::Result<T>>` ສະໜອງ `is_finished`、`cancel`、`detach` ແລະ `abort` `JoinResultExt` ສະໜອງ `exec_error`、`is_cancelled`、`is_panicked` ແລະ `unwrap_or_cancel` ຢູ່ເທິງຜົນລັບ ເຮັດໃຫ້ສາມາດແຍກການຍົກເລີກອອກຈາກ panic ເພື່ອຈັດການໄດ້。
+ຕາເຮັດວຽກ join ທີ່ລໍຖ້າ `JoinHandle<T>` ຈະຖືກຈັດຮຽບໄປດ້ານ FIFO ຜ່ານການເຕືອນຈົບ ແທນທີ່ຈະໄປ slot ເຕືອນໃດໃກ້: ຕາເຮັດວຽກລະດັບດຽວທີ່ເລີ່ມຈົບສ່ວນຫຼາຍຈະສຸດໃນ round ເດີ່ນດູ່ນ, ກ່ອນຢ່າງ joiner ຈະເຮັດໃຫ້ມັນ block ອີກ. `JoinHandle<T>` ຕັ້ງ `Future<Output = ExecResult<T>>`, ຢູ່ `std` alias ນີ້ແມ່ນ `io::Result<T>`, ຢູ່ bare-metal ແມ່ນ `hio_trait::IoResult<T>` ທີ່ບໍ່ຂຶ້ນກັບ allocation; ໃຫ້ `is_finished`, `cancel`, `detach` ແລະ `abort`. `JoinResultExt` ໃຫ້ `exec_error`, `is_cancelled`, `is_panicked` ແລະ `unwrap_or_cancel` ໃນ result, ໃຫ້ cancel ແລະ panic ສາມາດແຍກກັນໄດ້.
 
 ### ການຈັດເວລາ
 
-`TimerWheel` ແມ່ນວົງລໍ້ເວລາແບບ bitmap ສີ່ລະດັບ `new`、`arm`、`disarm`、`advance_into`、`clear`、`next_expiration`、`next_deadline_ns` ຄອບຄຸມການຕິດຕັ້ງ ການຍົກເລີກການຕິດຕັ້ງ ການເດີນໜ້າ ແລະ ການສອບຖາມ; `TOTAL_SLOT`、`WHEEL_SPAN` ແລະ `NS_PER_TICK` ອະທິບາຍຂັ້ນເວລາຄົງທີ່ຂອງມັນ。
+`TimerWheel` ແມ່ນ time wheel ເບື້ອງ 4 ຊັ້ນ bitmap, `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` ແປກ mount, revoke, advance ແລະ query; `SLOT_CNT`, `WHEEL_SPAN` ແລະ `NS_PER_TICK` ອະທິບາຍ slot ຕັ້ງໄວ້ ແລະ tick ແບບຕັ້ງໄວ້, `tick_ns` ແລະ `span_ns` ຜູ້ໃຫ້ຄຸນຄ່າກັບ tick ໃນ runtime ແລະ ຄວາມຍາວສູງສຸດທີ່ສາມາດສະແດງໄດ້. `WHEEL_SPAN` ຄົງ count ໂດຍ tick ສະເໝີ (2²⁴ ticks), ຈຶ່ງ `span_ns = WHEEL_SPAN × tick_ns`: ຕັ້ງໄວ້ 1 ms ປະມານ 4.7 ຊົ່ວໂມງ, 250 µs ປະມານ 70 ນາທີ, 125 µs ປະມານ 35 ນາທີ.
 
-`sleep` ແລະ `sleep_until` ສົ່ງຄືນ `Sleep` ທີ່ຝັງ `TimerNode` ໄວ້ພາຍໃນ ໂດຍບໍ່ຈັດສັນຫນ່ວຍຄວາມຈຳ; `timeout` ແລະ `timeout_at` ສົ່ງຄືນ `Timeout<F>` ເມື່ອໝົດເວລາຈະລາຍງານ `Elapsed`; `interval` ສົ່ງຄືນ `Interval` `tick` ເດີນໜ້າຕາມໄລຍະແລະຂ້າມ tick ທີ່ຄ້າງສະສົມ `Deadline` ຮັບ `Instant` ຫຼື ຄ່າອ່ານນາໂນວິນາທີ。
+`sleep` ແລະ `sleep_until` ຜູ້ໃຫ້ຄຸນຄ່າກັບ `Sleep` ທີ່ມີ `TimerNode` ພື່ອນໃນ, ບໍ່ allocate ເມມໍເຣ; node ຈະ initialize ໃນທີ່ດຶງເມື່ອ poll ຄັ້ງທຳອິດ, ຈຶ່ງ inner future ທີ່ ready ແລ້ວ, `Timeout` ທີ່ບໍ່ເຄີຍ poll ຈະຂຽນ deadline description ເທົ່ານັ້ນ, ບໍ່ build node, `node` ກ່ອນ poll ຄັ້ງທຳອິດ ຜູ້ໃຫ້ຄຸນຄ່າກັບ `None`. `timeout` ແລະ `timeout_at` ຜູ້ໃຫ້ຄຸນຄ່າກັບ `Timeout<F>`, ຜ່າຍ timeout ຈະ report `Elapsed`; `interval` ຜູ້ໃຫ້ຄຸນຄ່າກັບ `Interval`, `tick` ບູດຕາມ cycle ແລະ skip tick ທີ່ສະສົມ. `Deadline` ຍອມຮັບ `Instant` (ພຽງ `std` ເທົ່ານັ້ນ) ຫຼື ຄ່ານາໂນວິນາທີ.
 
 `register_reclaim`、`try_register_reclaim` ແລະ `unregister_reclaim` ຈັດການ hook ກູ້ຄືນ 1 Hz ຂອງບໍລິບົດທີ່ເຂົ້າຢູ່ ໂດຍມີໄລຍະເວລາເປັນ `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` ລາຍງານຈຳນວນໂຫນດທີ່ຖືກກະຕຸ້ນແລະຈຳນວນ hook ທີ່ດຳເນີນການໃນການເດີນໜ້າໜຶ່ງຄັ້ງ。
 
 ### ພູລການບລັອກ
 
-`BlockingPool` ສ້າງເທຣດຜູ້ເຮັດວຽກຄົນທຳອິດກໍຕໍ່ເມື່ອມີການໂທ `spawn` ຄັ້ງທຳອິດ ເທຣດທີ່ຫວ່າງເກີນ `idle_timeout` ຈະອອກເອງ。
+ແຖມ blocking ທັງໝົດຢູ່ໃນ feature `std`. `BlockingPool` ຈະສ້າງ worker thread ທຳອິດເມື່ອ `spawn` ຄັ້ງທຳອິດເທົ່ານັ້ນ, thread ທີ່ idle ເກີນ `idle_timeout` ຈະ exit ໂດຍຕົນເອງ.
 
 - `new`、`with_wake`：ສ້າງໂດຍບໍ່ມີ ຫຼື ມີແຫຼ່ງປຸກລູບຕິດມາ。
 - `spawn`：ສົ່ງ closure ແລະ ສົ່ງຄືນ `BlockingHandle<R>`。
 - `worker_cnt`、`idle_cnt`、`pending_cnt`、`shutdown`：ກວດເບິ່ງຕົວນັບ ຫຼື ປິດພູລ。
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`：ຂີດຈຳກັດເລີ່ມຕົ້ນແມ່ນ `DEFAULT_MAX_THREAD` ເວລາຫວ່າງເລີ່ມຕົ້ນແມ່ນ `DEFAULT_IDLE_TIMEOUT`。
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: ຂີດຈຳກັດຕັ້ງໄວ້ `DEFAULT_MAX_THREAD`, ນັ່ງ idle ຕັ້ງໄວ້ `DEFAULT_IDLE_TIMEOUT`; `worker_init` ແມ່ນ hook ທີ່ແຕ່່ວກ worker thread ເຮັດໜຶ່ງຄັ້ງກ່ອນ task ທຳອິດ, ຕັ້ງໄວ້ບໍ່ມີການກະທຳ, platform ສາມາດໃຊ້ມັນຕັ້ງ energy-efficient core binding ຫຼື background QoS.
 - `BlockingHandle` ປະຕິບັດຕາມ `Future<Output = io::Result<R>>` ສະໜອງ `is_finished`、`cancel` ແລະ `abort` ການຖິ້ມ handle ຈະເປັນການຍົກເລີກວຽກ。
 - `spawn_blocking` ແລະ `try_spawn_blocking`：ສົ່ງ closure ໃຫ້ບໍລິບົດທີ່ເຂົ້າຢູ່ໃນປັດຈຸບັນ。
 
@@ -223,4 +234,4 @@ fn main() -> io::Result<()> {
 
 ກ່ອງຈົດໝາຍເຂົ້າຂອງແຕ່ລະບໍລິບົດແກນຖືກລົງທະບຽນໃນ registry ແບບແບ່ງ shard ດ້ວຍເທຣດເຈົ້າຂອງແລະເລກໝາຍບໍລິບົດ ວຽກຈະດຶງ handle ຝັ່ງຜູ້ຜະລິດຕາມເລກໝາຍກໍຕໍ່ເມື່ອ ticket ຖືກສົ່ງກັບຄືນ ກ່ອງຈົດໝາຍເຂົ້າຈະຖືກຍົກເລີກການລົງທະບຽນກໍຕໍ່ເມື່ອປິດ ticket ທີ່ມາຊ້າຈະຖືກປ່ອຍຢູ່ບ່ອນນັ້ນໂດຍຝັ່ງຜູ້ສົ່ງ。
 
-`ExecError` ແຍກລະຫວ່າງວຽກຖືກຍົກເລີກ ວຽກ panic ບໍ່ມີ Executor ແລະ Executor ຖືກປິດແລ້ວ ແລະ ສາມາດແປງເປັນ `std::io::Error` ໄດ້。
+`ExecError` ແຍກ task cancel, task panic, ຕາດ missing executor ແລະ executor ຖືກປິດ; ຢູ່ `std` ຈະ convert ເປັນ `std::io::Error`, ຢູ່ bare-metal ຈະ convert ເປັນ `hio_trait::IoError`, ແລະ ຂຶ້ນ reason ຕັ້ງໄວ້ໃນ raw system code field, `JoinResultExt` ຈຶ່ງຍັງສາມາດແຍກ cancel ກັບ panic ໄດ້. `TaskWakeRef` ຄົງເປັນ zero-atomic handle ຄວາມຍາວ 8 ບາຍ, `TaskHdr` ຄົງ 56 ບາຍ, ທັງສອງຖືກ pin ໂດຍ `assert_size!` ໃນ compile time.

@@ -6,11 +6,11 @@
 
 ## ਮੁੱਖ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ
 
-- ਇੱਕੋ ਡੀਪੈਂਡੈਂਸੀ: ਐਪਲੀਕੇਸ਼ਨ ਸਿਰਫ਼ `use hio::...` ਲਿਖਦੀ ਹੈ, ਬੈਕਐਂਡ ਅਤੇ ਡੋਮੇਨ ਪੈਕੇਜ ਫੀਚਰਾਂ ਦੁਆਰਾ ਸਟੈਟਿਕ ਤੌਰ 'ਤੇ ਜੋੜੇ ਜਾਂਦੇ ਹਨ, ਪਲਾਟਫਾਰਮ ਚੋਣ ਹਰ ਕਾਲ 'ਤੇ ਨਹੀਂ ਹੁੰਦੀ।
+- ਇੱਕੋ ਅਧਾਰ: ਐਪਲੀਕੇਸ਼ਨ ਸਿਰਫ਼ `use hio::...` ਲਿਖਦੀ ਹੈ, ਬੈਕ-ਐਂਡ ਅਤੇ ਡੋਮੇਨ ਪੈਕੇਜ ਫੀਚਰ ਰਾਹੀਂ ਸਥਿਰ ਰੂਪ ਵਿੱਚ ਸੰਯੁਕਤ ਹੁੰਦੇ ਹਨ, ਪਲੈਟਫਾਰਮ ਚੋਣ ਹਰ ਕਾਲ ਤੱਕ ਨਹੀਂ ਪਹੁੰਚਦੀ।
 - ਪ੍ਰਤੀ-ਕੋਰ ਵਿਅਕਤੀਗਤ: ਇੱਕ `Runtime` ਇੱਕ ਕੋਰ ਚਲਾਉਂਦਾ ਹੈ, ਟਾਸਕਾਂ ਨੂੰ `Send` ਦੀ ਲੋੜ ਨਹੀਂ, ਡ੍ਰਾਈਵਰ, ਬੱਫਰ ਪੂਲ ਅਤੇ ਕਵਿਊ ਕੋਈ ਵੀ ਥ੍ਰੇਡ ਦੇ ਪਾਰ ਨਹੀਂ ਜਾਂਦੇ।
 - ਸਟੈਟਿਕ ਪਲਾਟਫਾਰਮ ਅਲੀਅਸ: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ਕੰਪਾਈਲ-ਟਾਈਮ 'ਤੇ ਟਾੱਗੈਟ ਸਿਸਟਮ ਨਾਲ ਬੱਧੇ ਹੁੰਦੇ ਹਨ, ਬਿਜ਼ਨੇਸ ਕੋਡ ਇਨ੍ਹਾਂ ਦੇ ਆਧਾਰ 'ਤੇ ਮੋਨੋਮੋਰਫਾਈਜ਼ ਹੁੰਦਾ ਹੈ।
 - ਹਾਰਡਵੇਅਰ ਪ੍ਰੋਫਾਈਲ: `RuntimeBuilder` ਪ੍ਰੀਸੈੱਟ ਅਤੇ ਹਾਰਡਵੇਅਰ ਡਿਟੈਕਸ਼ਨ ਤੋਂ ਰਿੰਗ ਡੂੰਘਾਈ, ਵੇਟਿੰਗ ਮੋਡ ਅਤੇ ਬਲੌਕਿੰਗ ਪੂਲ ਦੀ ਉੱਪਰੀ ਸੀਮਾ ਨਿਰਧਾਰਤ ਕਰਦਾ ਹੈ, `Runtime::profile` ਅਸਲ ਵਿੱਚ ਲਾਗੂ ਹੋਏ ਮੁੱਲ ਰਿਪੋਰਟ ਕਰਦਾ ਹੈ।
-- ਡੂਏਲ-ਮੋਡ ਇੰਟਰਫੇਸ: `Runtime::block_on` ਮੈਨੂਅਲ ਡ੍ਰਾਈਵ, `#[hio::main]` ਅਤੇ `#[hio::test]` ਕੰਪਾਈਲ-ਟਾਈਮ 'ਤੇ ਸਿੰਗਲ-ਕੋਰ ਜਾਂ ਸਮਮਿਤੀ ਬਹੁ-ਕੋਰ ਇੰਟਰਫੇਸ ਸੰਭਾਲਦੇ ਹਨ।
+- ਦੋ-ਮੋਡ ਐਂਟਰੀ: `Runtime::block_on` ਮੈਨੁਅਲ ਡਰਾਈਵ ਕਰਦੀ ਹੈ, `#[hio::main]` ਅਤੇ `#[hio::test]` ਕੰਪਾਈਲ-ਟਾਈਮ 'ਤੇ ਸਿੰਗਲ-ਕੋਰ ਜਾਂ ਸਮਮਿਤੀ ਬਹੁ-ਕੋਰ ਐਂਟਰੀ ਸੰਯੋਜਿਤ ਕਰਦੇ ਹਨ।
 - ਔਰਥੋਗੋਨਲ ਫੀਚਰ: ਨੈੱਟਵਰਕ, ਫਾਈਲ, DNS, TLS, HTTP, ਸਿਗਨਲ, ਚੈਨਲ, ਕ੍ਰਾਸ-ਕੋਰ ਮੈਸ਼ — ਹਰ ਇੱਕ ਵੱਖਰੇ ਤੌਰ 'ਤੇ ਗੇਟ ਕੀਤੇ ਜਾਂਦੇ ਹਨ, ਅਗੇਟਿਡ ਨਹੀਂ ਹੋਈਆਂ ਪਰਤਾਂ ਡੀਪੈਂਡੈਂਸੀ ਚਾਰਟ ਵਿੱਚ ਨਹੀਂ ਆਉਂਦੀਆਂ।
 - ਬੇਅਰ-ਮੈਟਲ ਫੇਸੇਡ: `target_os = "none"` 'ਤੇ `#![no_std]` + `alloc` ਨਾਲ ਕੰਪਾਈਲ ਹੁੰਦਾ ਹੈ, ਡੋਮੇਨ ਟਾਈਪਾਂ ਰੱਖੀਆਂ ਜਾਂਦੀਆਂ ਹਨ, ਹਸਟ-ਖਾਸ `Runtime` ਹਟਾ ਦਿੱਤਾ ਜਾਂਦਾ ਹੈ।
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ਅਤੇ `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ਦੁਆਰਾ `macro` ਫੀਚਰ 'ਤੇ ਰੀ-ਐਕਸਪੋਰਟ ਕੀਤੇ ਜਾਂਦੇ ਹਨ। ਡੀਫੌਲਟ `mode = "master"`; `mode = "each"` ਹੋਣ 'ਤੇ ਹਰ ਕੋਰ ਇੱਕ ਕਾਪੀ ਚਲਾਉਂਦਾ ਹੈ, ਕੋਰ 0 ਦਾ ਮੁੱਲ ਵਾਪਸ ਕਰਦਾ ਹੈ।
+`#[hio::main]` ਅਤੇ `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ਦੁਆਰਾ `macro` ਫੀਚਰ ਹੇਠ ਰੀ-ਇクスਪੋਰਟ ਕੀਤੇ ਜਾਂਦੇ ਹਨ। ਡਿਫਾਲਟ `mode = "master"` ਹੈ; `mode = "each"` ਹੋਣ 'ਤੇ ਹਰ ਕੋਰ ਆਪਣੀ ਇੱਕ ਕਾਪੀ ਚਲਾਉਂਦਾ ਹੈ ਅਤੇ ਕੋਰ 0 ਦਾ ਮੁੱਲ ਵਾਪਸ ਕਰਦਾ ਹੈ।
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### ਮੋਡਿਊਲ ਰੀ-ਐਕਸਪੋਰਟ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ਅਤੇ `hio::tty` ਆਪਣੇ ਆਪਣੇ ਫੀਚਰਾਂ ਅਨੁਸਾਰ ਉੱਚੇ ਕ੍ਰੇਟ ਦੇ ਟਾਈਪ ਪੇਸ਼ ਕਰਦੇ ਹਨ। `hio::time` `sleep`, `timeout` ਅਤੇ `interval` ਪ੍ਰਦਾਨ ਕਰਦਾ ਹੈ; `hio::topo` ਟੋਪੋਲੋਜੀ ਡਿਟੈਕਸ਼ਨ, ਉਪਲਬਧ ਕੋਰ ਸੂਚੀ ਅਤੇ CPU ਬਾਈਂਡਿੰਗ ਪ੍ਰਦਾਨ ਕਰਦਾ ਹੈ।
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ਅਤੇ `hio::tty` ਫੀਚਰ ਅਨੁਸਾਰ ਸੰਬੰਧਿਤ crate ਦੇ ਤਰ੍ਹਾਜ਼ ਮਹਿਾਂਦੇ ਹਨ। `hio::time` ਵਿੱਚ `sleep`, `timeout` ਅਤੇ `interval` ਮਹਿਾਂਦੇ ਹਨ; `hio::topo` ਵਿੱਚ ਟੋਪੋਲੋਜੀ ਖੋਜ, ਉਪਲਬਧ ਕੋਰ ਸੂਚੀ ਅਤੇ ਕੋਰ ਬਾਈਂਡਿੰਗ ਮਹਿਾਂਦੇ ਹਨ।
 
 ## ਫੀਚਰ ਗੇਟਿੰਗ
 
 | ਫੀਚਰ       | ਸਾਥ ਵਿੱਚ ਚਾਲੂ                        | ਨਵੀਂ ਸਮਰੱਥਾ                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | ਡੀਫੌਲਟ       | `macro`                         | `Runtime`, ਪਲਾਟਫਾਰਮ ਅਲੀਅਸ ਅਤੇ ਮੈਕਰੋ ਇੰਟਰਫੇਸ                          |
-| `macro`    | ਕੋਈ ਨਹੀਂ                              | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | ਕੋਈ ਨਹੀਂ                    | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | ਕੋਈ ਨਹੀਂ                              | `hio::sync` ਸਿੰਗਲ-ਕੋਰ ਸਿੰਕ ਸੰਕਲਪ                             |
-| `mesh`     | ਕੋਈ ਨਹੀਂ                              | `hio::mesh` ਕ੍ਰਾਸ-ਕੋਰ ਸਕੇਜਿਊਲਿੰਗ                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ਬਲੌਕਿੰਗ ਅਤੇ ਐਂਸਿੰਕ ਚੈਨਲ                           |
+| `sync`     | ਕੋਈ ਨਹੀਂ                    | `hio::sync` ਸਿੰਗਲ-ਕੋਰ ਸਿੰਕ੍ਰੋਨਸ ਪ੍ਰਿਮਿਟਿਵ          |
+| `mesh`     | ਕੋਈ ਨਹੀਂ                    | `hio::mesh` ਕ੍ਰਾਸ-ਕੋਰ ਸਕੈਡੂਲਿੰਗ                    |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ਬਲਾਕਿੰਗ ਅਤੇ ਅਸਿੰਕ੍ਰੋਨਸ ਚੈਨਲ          |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | ਬੈਕਐਂਡ `net`                      | `hio::net` ਸਾਕੇਟ ਮੋਸ਼ੱਦੀ                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP ਸਟ੍ਰੀਮ ਅਤੇ ਲਿਸ਼ਨਰ                              |
-| `udp`      | `net`                           | `hio::udp` ਡੇਟਾਗ੍ਰਾਮ ਅਤੇ ਬੈਚ ਰਿਸਿਵ/ਸੈਂਡ                          |
-| `uds`      | `net`                           | `hio::uds` Unix ਡੋਮੇਨ ਸਾਕੇਟ                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` ਰੈਜੋਲਵਰ                                    |
-| `fs`       | ਬੈਕਐਂਡ `fs`                       | `hio::fs` ਐਂਸਿੰਕ ਫਾਈਲ                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ਸਟ੍ਰੀਮ                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP ਕਲਾਇੰਟ                               |
+| `net`      | ਬੈਕ-ਐਂਡ `net`                | `hio::net` ਸਾਕੀਟ ਫਾਊਂਡੇਸ਼ਨ                         |
+| `tcp`      | `net`                           | `hio::tcp` TCP ਸਟ੍ਰੀਮ ਅਤੇ ਲਿਸਟਨਿੰਗ               |
+| `udp`      | `net`                           | `hio::udp` ਡੈਟਾਗ੍ਰਾਮ ਅਤੇ ਬੈਚ ਭੇਜਣ/ਪਾਣ         |
+| `uds`      | `net`                           | `hio::uds` Unix ਡੋਮੇਨ ਸਾਕੀਟ                       |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` ਪਾਰਸ਼ਰ                                  |
+| `fs`       | ਬੈਕ-ਐਂਡ `fs`                  | `hio::fs` ਅਸਿੰਕ੍ਰੋਨਸ ਫਾਇਲ                          |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ਸਟ੍ਰੀਮ                                |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP ਕਲਾਇੰਟ                              |
 | `req-json` | `req`                           | JSON ਬੇਨਮਿਆਰ ਬਾਡੀ                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` ਸਿਗਨਲ ਸਟ੍ਰੀਮ                                 |
-| `shm`      | `chan`                          | `hio::shm` ਸ਼ੇਅਰਡ ਮੈਮੋਰੀ                                  |
-| `watch`    | ਬੈਕਐਂਡ `watch`                    | `hio::watch` ਡਾਇਰੈਕਟਰੀ ਅਤੇ ਮਾਉਂਟ ਵਾਚ                    |
-| `proc`     | ਬੈਕਐਂਡ `proc`                     | `hio::proc` ਛੋਟਾ ਪ੍ਰੋਸੈਸ                                   |
-| `tty`      | ਬੈਕਐਂਡ `tty`                      | `hio::tty` ਟਰਮੀਨਲ ਜਾਣਕਾਰੀ                                  |
+| `signal`   | `hio_signal`                    | `hio::signal` ਸਿਗਨਲ ਸਟ੍ਰੀਮ                         |
+| `shm`      | `chan`                          | `hio::shm` ਸਾਂਝੀ ਮੈਮੋਰੀ                            |
+| `watch`    | ਬੈਕ-ਐਂਡ `watch`              | `hio::watch` ਡਾਇਰੈਕਟਰੀ ਅਤੇ ਮਾਉਂਟ ਮੋਨਿਟਰਿੰਗ     |
+| `proc`     | ਬੈਕ-ਐਂਡ `proc`                | `hio::proc` ਸਬ-ਪ੍ਰੋਸੈਸ                               |
+| `tty`      | ਬੈਕ-ਐਂਡ `tty`                 | `hio::tty` ਟਰਮੀਨਲ ਜਾਣਕਾਰੀ                          |
 | `ext`      | `fs`, `net` ਐਕਸਟੈਂਸ਼ਨ                | ਐਕਸਟੈਂਡਿਡ ਫਾਈਲ ਅਤੇ ਸਾਕੇਟ ਓਪਸ਼ਨ                                 |
 | `pass`     | `uds`                           | Unix ਡੋਮੇਨ ਦੇਸਕ੍ਰਿਪਟਰ ਪਾਸ਼ਿੰਗ                                    |
-| `bare`     | `hio_bare`                      | ਬੇਅਰ-ਮੈਟਲ ਬੈਕਐਂਡ                                             |
+| `bare`     | `hio_bare`                      | ਬੇਅਰ-ਮੈਟਲ ਬੈਕ-ਐਂਡ                                   |
 | `full`     | ਸਾਰੀਆਂ                            | ਪੂਰੀ ਏਸੈਂਬਲੀ                                             |
 
 `target_os = "none"` ਸਿਰਫ਼ `bare`, `net`, `fs` ਅਤੇ `watch` ਸਲਾਈਸ ਦੀ ਇਜਾਜ਼ਤ ਦਿੰਦਾ ਹੈ: ਹਸਟ-ਖਾਸ `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ਅਤੇ `mock` ਬੇਅਰ-ਮੈਟਲ 'ਤੇ ਉਪਲਬਧ ਨਹੀਂ, ਚਾਲੂ ਕਰਨ 'ਤੇ `compile_error!` ਰਾਹੀਂ ਸਾਫ਼ ਡਾਇਗਨੋਸਿਸ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ।

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Sraith bhunaidh do bhufairísí sa rúntáim hio: stóráil ailíneáilte, radharcí tiodhánacha, inallaithe áitiúla neamh-adamacha, iomparach bloc-leathán ailíneáilte le leathán, agus comhdhéantóirí léamha/scríobre gan pacáistiú, do lúb tionscnamh aon-chatrach.
+Sreang bhonn buafar an riththíme hio: soláthraíonn sí gáistear comhchuingithe, amharcraí dlúithe, úinéaracht áitiúil neamhadamach, poolad blocanna comhchuingithe le leathanach, agus comhcheanglaitheoiranna léimh/scríobh saor ó ghábhal do lúibimphionsú aon-dháileog.
 
-I gcríochtaí léamha/scríobre críochnaithe, ní cheadaítear pointeoir mionsonrúil a fhágáil sa mhód úsáideora agus an núicléas ag coimeád an bhufairís; nuair a fhilleann an glao, caithfear an bufairís a chur ar ais ina riocht bhunaidh. Sraitheann `hio_buf` na sriantacha seo mar theip: bíonn seoltachanna cobhsaí thar a mbealach saolré, seoltar an t-ualach iomlán ar a ghéag arís agus aththógtha, agus ní shleachtaíonn aon éagóir ná cealaigh allocation.
+Glaonna léimh/scríobh críochnaithe: fadtí a bheidh an croí ag coinneáil an bhuaicrú, ní féidir leis an spás úsáideora comhadóga deimhinneacha a fhágáil; tar éis an tuairim, caithfear an buafar a chur ar ais gan athrú. Déanann `hio_buf` na srianuithe seo soladú i ngnéithe: fanann seoltaí cobhsaí tríd an saolré, tugtar úinéaracht uileas amach agus athchóirítear í, agus ní scaoileann teip ná cur in áirit gábhal ar bith.
 
 ## Príomhthréithe
 
@@ -12,30 +10,36 @@ I gcríochtaí léamha/scríobre críochnaithe, ní cheadaítear pointeoir mions
 - Seoltachan cobhsaí: ardaítear ualaigh inmheánacha go bloc roinnte sular seolann iad don núicléas; ní dhéanann bogadh an leictreona an pointeoir neamhbhailí.
 - Radharc tiodhánach: stórtar éagthartaí i `u32`; ní dhéanann roinnt aonair aon socrú.
 - Comhairle neamh-adamach: ar chatar amháin, coinnítear líon inallaithe le slán-uimhir, gan ordún adamach.
+- Úinéir athshamhailte dlúite: úsáideann `LocalBufMut` `Backing` marcáilte chun "gábhal amh" agus "cearnach roinnte" a chomhphraimiú laistigh de 32 bheart; níl níos mó réimse seoltaí bhunaithe ar leith ag teastáil don bhailiú tosaigh.
+- Conaí ghabhála amháin: glacann `LocalBufMut::with_shared_cap` cearnach agus iolra go díreach, ansin aistríonn `freeze` an chearnach atá ann cheana, ag sábháil an dara ghabháil.
+- Staitisticí blocanna beo: comhshuimeann `BufPool::total_live_block_cnt` líon na mbloic in úsáid trasna cúig rang méide.
 - Gan chópáil tríd an iomparach: ní dhéanann frithghníomhú ach uaineireacht a sheoladh; cuirear an bloc ar ais sa iomparach nuair a scaoiltear an radharc deiridh.
 - Athfheidhmiú saor in oileáin: cinnitear díléaráid nó éirí as in-áit ar leithéid ghníomhach ard.
+- Aontacht mhéid leathanaigh: léann `page_byte` leathanach bonn an phróisis, glacann `io_align` an ceann is mó eatarthu agus `ALIGN_4K`, cuirtear `page_round_up` / `page_round_down` chun leas a bhaint as le léarscáileáil blocanna leathanaigh agus anail bhailithe; ní chuirfear leathanaigh 16 KiB Apple Silicon in áireamh mar 4 KiB.
 - Ní chailleann an bufairís ar éagóir: seolann an comhdhéantóir an earráid agus an bufairís le chéile ar ais.
 - Roghach `bytes`: pacáil do `Bytes` agus `BytesMut`.
+- Réamhshoc `no_std` + `alloc`: is féidir é a chomhcheangal ar thairgthe gan chóras oibriúcháin, ní chuireann `std` ach tionchar earráide na leabharlann chaighniúla leis.
 
 ## Leagan comhaid
 
 - `src/lib.rs`: aschur modúil; gach teip phoiblí á importáil ó bhun an crate.
 - `src/error.rs`: `BufError` agus traschur go `io::Error`.
-- `src/sys.rs`: glaochanna córais príobáideacha; amlach leathán mhór, léaráid agus scaoileadh bloc-leatháin, éirí as leatháin bhuan.
+- `src/sys.rs`: glaoigh córais phríobáideacha agus gléas méide leathanaigh, comharthaí leathanach mór, léarscáileáil agus scaoileadh blocanna leathanaigh, dírigh leathanaigh áitrithe.
 - `src/raw.rs`: `IoPair`, agus `ByteBuf` agus `ByteBufMut` faoi riarachán roghnach `bytes`.
 - `src/aligned.rs`: `ALIGN_4K` agus `AlignedBuf`.
 - `src/slice.rs`: `Slice` agus treiseacha roinnte `IoBufExt`, `IoBufMutExt` ar an dá thaobh léimha/scríobhtha.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` agus leictreacha `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` agus `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` agus `ManagedBuf`, le buafair faighte bainistithe a athúsáid ag cúlaí comhgha network; déanann `new` `buf_len` a pharsáil go rang méide ag tógáil agus a ghléas, glacann `acquire` bloc ón gcéim sin go díreach, agus tuairisceodh nach gá nuair a sháraítear an chéim is airde.
 - `src/comb.rs`: ceithre theip chomhdhéantóra, agus `copy_managed` agus `copy_managed_pooled`.
 - `examples/buf_basic.rs`: taispeáint iomlán in-oibrithe.
 
 ## Úsáid agus comhéag
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Réabhdhéantóireacht chúigí bhunaidh `hio_buf`: gáistear comhchuingithe agus amharcraí dlúithe, úinéaracht áitiúil neamhadamach,
+//! poolad blocanna leathanaigh comhchuingithe le leathanach, agus comhcheanglaitheoir sreafa ar bhonn iarrta,
+//! gach ceann díobh tiomnaithe ag feidmitheoir aonfhaidhse simplí trasna aistríochta roinnte shamhalta.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Iompraíonn `fut` go críochnú ar an snáithe reatha.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Críochnaíonn gach aistríocht shamhalta thíos gan fanacht le cur in áirit; lúib bheagach amháin go leor.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Foinse roinne: ar a mhéad `frag` bheart a thugann gach `read` amháin amach.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: Ó `pos` laistigh den iolra, tá `take` bearta inlute,
+    // agus tá `buf_cap()` bearta in-éirí ag an mbuafar sprioc.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: chomhlán an cóip thuas na chéad `take` bearta go cruinn.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Sprioc roinne: ar a mhéad `frag` bearta a ghlacann gach `write` amháin isteach.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: tar éis an bhreacadh, tá tairseach bhailí ag gach buafar féin-úinéireachta,
+      // agus fanann `take` laistigh den raon inluite sin.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: is é `raw` an ceo amháin neamh-athchóirithe sa ghlaonna seo.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Foinse bhainistithe: ar a mhéad `frag` bearta a iarrann `fill_buf` mar fhuinneog.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Gáistear comhchuingithe agus amharcraí dlúithe. Osclaíonn `slice_mut` fuinneog in-éirí,
+  // líonann `read_exact` í, taisceann `into_inner` an t-úinéir, ansin léann `slice`
+  // an réamhphíosa eangaithe, gan ghabhal eile.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Cuimsítear dhá bhuaifear féin-úinéireachta ina n-aon veictear scaipthe-agúir don ghlaoinne amháin.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Úinéaracht áitiúil. Conaíonn an réamhphíosa coinnithe agus an deireann coinnithe ar an gábhal céanna,
+  // ní dhéanann gearradh cóip, agus bailítear an bloc nuair a bhíonn sí mar úinéir aonach.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Poolad blocanna leathanaigh. Glac tairseach ón gcéim is lú oiriúnach, líonann léamh roinne í agus a choinní gan chópú;
+  // nuair a dhíothítear an t-amharc coinnithe, taisctear an bloc, agus díleictítear réigiún na mbloic leathanaigh inois ar an gcéad ghearradh eile.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Comhcheanglaitheoir ar bhonn iarrach. Líonann `read_exact` an fhoinse roinne, ceann `write_all` an sprioc roinne,
+  // agus ligann `copy_managed_pooled` don fhuinneog an léamaire bhainistithe sreabhadh trí an bhloc phooláilte chéanna.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Taispeáint iomlán in-oibrithe i [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Taispeánta iomlán in rith ag [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Comhéag
 
@@ -300,18 +301,17 @@ Tá seoladh tosaigh `AlignedBuf` ailínithe le `ALIGN_4K` (4096 bheart); is 24 b
 - `cap` / `len` / `is_empty`: toillead, fad in-éireach agus breaithne.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: seoladh an chéad bheart agus réamh-theanga in-éireach.
 - `clear` / `truncate` / `set_len`: folaigh gach beart, gearr, déan cothromú ar an bhfad in-éireach; `set_len` is `unsafe`, má théann sé thar an toillead, gearraítear go dtí an toillead.
-- `hint_hugepage`: iarr ar an núicléas an allocation a thacaigh le leatháin mhóra; `false` a chiallaíonn nach gcuirtear taca, gan cheadú, nó nach bhfuil aon bheart le hint.
 
 Úsáideann fánaonn seoladh cluasach le `ALIGN_4K`; tá gearr nialas-faid léiteach fós bailí; tagann `Deref`, `AsRef` agus `AsMut` go léir chuig an réamh-theanga in-éireach. Is é `IoBuf` leictreon a sholáthraíonn seoladh, toillead agus fad; cuirtear `IoBufMut` an toillead iomlán chuig an núicléas ar a gcómh.
 
 ### Radharc tiodhánach
 
-Coinníonn `Slice<B>` `start..end` thar an mbufairís bhunúsach; brúitear an dá éagthart i `u32`; is 32 bheart go díobh `Slice<Vec<u8>>`; ní dhéanann roinnt aonair aon socrú.
+Tá `Slice<B>` ag glacadh `start..end` os cionn an bhuaicrú bhunúsach, dhá bhrathnú pacáilte ina `u32`; is 32 bheart é `Slice<Vec<u8>>` ar thairgthe 64- bit agus 20 bheart ar thairgthe 32- bit; ní dhéanann athghearradh gábhal ar bith.
 
 - `Slice::new` / `new_mut`: seiceáil an raon de réir an réamh-theanga nialaithe agus an toillead in-éireach; má théann sé thar an teorainn, tabharann `BufError::SliceOutOfBound`; má theastaíonn éagthart deiridh ón `u32`, tabharann `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: faigh an t-ualach nó é a úsáid; déanann an dá cheann is mó an radharc a dhéantach.
 - `start` / `end` / `range`: éagthartaí absalúite sa mbufairís bhunúsach.
-- `sub_slice` / `sub_slice_mut` / `flatten`: lean ar aghaidh ag roinnt, nó cuíonn dhá eangla radhairc i ngearr amháin.
+- `flatten`: cuimsíonn dhá shraith amhairc ina aon, na brathnuithe i gcomparáid leis an buafar is ceannlúsa.
 - `IoBufExt::try_slice` / `slice`: gearr radharc as gach bufairís léamh-amháin; déanann `slice` panic ar égthartú.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: gearr radharc in-éireach as gach bufairís in-éireach.
 
@@ -354,6 +354,15 @@ Níl bealach inléin ag `LocalBufMut`, agus ní chuireann sé `Clone` i bhfeidhm
 
 Is é `LocalMutRaw` an leictreon don núicléas; `into_raw` do `LocalBufMut` seolann a réamh-theanga in-éireach; `into_raw_mut` seolann an toillead iomlán.
 
+### Méid leathanaigh agus comhchuingiú
+
+Níl `ALIGN_4K` (4096) ach comhchuingiú íocht I/O dhíreach, neamh-ionann le leathanach bonn an chroí: is é 16 KiB leathanach bonn Apple Silicon, agus 64 KiB i roinn de arm64 Linux. Caithfear fad léarscáile `PageArena`, anail bhailithe `discard_range`, agus brathnuithe `F_NOCACHE`/scríobh díreach na gcúlraí a ríomh de réir an leathanaigh bhoinn.
+
+- `page_byte`: leathanach bonn an phróisis reatha, réitithe tríd `sysconf(_SC_PAGESIZE)` ar Unix; le `feature = "std"` glasáiltear é uair amháin trí `OnceLock`; i gcompruithe `no_std + alloc`, fiosraíonn sé gach uaire gan `OnceLock`; titeann Windows, Miri, agus míre gan OS ar `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, gránúil aontaithe do I/O dhíreach agus aistrithe neamhghlasáilte ar leibhéal na ndearcadóraí.
+- `page_round_up` / `page_round_down`: cruithigh fadanna suas/íocht go leathanaigh bhoinn iomlána; nuair a ascláraíonn an chruithigh suas, sáithítear go `usize::MAX`; deimhneacht a ghabháil fágtha ag seiceálacha leagan.
+- `PageArena`: cruithigh `try_new` an ábhaltas suas go leathanaigh bhoinn iomlána; tá `len` i gcónaí iolair iomlán den leathanach bonn; ní laghdaíonn `discard_range` isteach ach go leathanaigh bhoinn iomlána; ní scriosfaidh raonta tras-leathanaigh sonra fo-leathanaigh fós-beo.
+
 ### Iomparach bloc-leathán
 
 Is cúig theaghrann mhéide `SizeClass`; `CLASS_CNT` = 5.
@@ -375,12 +384,14 @@ Coimhdeann `BufPool` cúig áit bhloic phéige laistigh den núicléas amháin; 
 - `trim_idle_rss`: glacann le léamh nanashúin monatónach; tuairceach an leibhéil arda le meán ghníomhach éifeachta; díléaráid iomparach saor in oileáin nó éirí as leatháin bhuan in-áit; filleann an líon athfheidhmithe.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloic ghníomhacha, iomparacha leathán léaráitithe, agus bearta léaráitithe.
 - Clóin → comhairle +1; nuair a scaoiltear an cuingeach deiridh, díléaráíonn iomparacha gan aon ghníomh láithreach; scaolfaidh iomparacha gníomhacha nuair a seolann an chéad bhloc deiridh.
-- Cumasaíonn `ReclaimHook`; `on_reclaim` → `trim_idle_rss`.
+- Fulfarann `PoolInner` `ReclaimHook`; seolann `on_reclaim` `BufPool` go `trim_idle_rss`.
+- `reclaim_weak`: faannann sé `Weak<dyn ReclaimHook>` ceangailte le staid phhooláilte roinnte. Beo leis an réigiún blocanna leathanaigh an chrochlach; ní gá don chlistín a chlaonadh crochlacha bailithe coinní `Rc<BufPool>` atá ann ach as `Weak`.
 
 Is é `PooledBuf` an bloc in-éireach a ghlacadh; díréimíonn, frithghníomhann nó scaoiltear an leictreon → seoladh ar ais don iomparach.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: fad in-éireach, méid bloic, teaghrán, agus cothromú.
 - `as_slice` / `as_mut_slice` / `set_len`: bearta in-éireach agus cothromú `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: amharcraí neamh-eangaithe ar an m
 - `freeze`: frithghníomhaigh bearta in-éireach ina `LocalBuf`, cinn bloc le callback scaoilte custaim; fiú nuair a scaoiltear gach cuingeach iompair, cuireann an radharc deiridh an bloc ar ais sa iomparach ceart; fánaonn → seoladh díreach.
 - Cumasaíonn `IoBuf`, `IoBufMut` agus `SetLen`; leictreon `PooledRaw` a ghlacann an t-ualach iomlán.
 
@@ -390,7 +401,7 @@ Cumasaíonn `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` agus `WriteAtRentExt`
 
 - `read_exact`: líonn sé an raon `0..buf_cap()`; sa chéad chuairt, tugtar an t-árasán go dírect don sruth, gan `Slice` air, agus nuair a bhíonn sé líonta, fillear; ní thagann sé isteach sa timpeallacht leanúnta ach nuair a bhíonn léamh páirteach ann nó `Interrupted`; má tá an chumhacht nialas, ríthiúnach go dírect; má théann sé thar `u32::MAX`, diúltaítear sula gcuirtear chuig an sruth; má chríochnaíonn an fhoins go luath, tugtar `UnexpectedEof`; má laghdaíonn an sruth an t-árasán, tugtar `InvalidData`.
 - `write_all`: scríobhtar an réigiún tosaigh uilithe; sa chéad chuairt, tugtar an t-árasán go dírect freisin, agus nuair a scríobhtar go léir ag an am céanna, fillear; má nglacann an glacadóir gan aon baidrián, tugtar `WriteZero`.
-- `write_vec_all`: scríobh an veictear iomlán de réir `total_len`; tar éis scríobh páirteach, folaíonn an cuar inmheánach na bearta a ghlacadh; leanann an chéad chuar eile ón bpointe ceart.
+- `write_vec_all`: scríobhann an veictear iomlán de réir `total_len`; tar éis scríobh páirteach, chealaíonn an cúrsaí inmharne na bearta glacta agus leanann an chéad chuar eile ón suíomh ceart; faannann sé `(torthaí, líon na mbearr glacta, an veictear bunaidh)`, agus ar teip, faannann an réamhphíosa scríofa chomh maith ionas a mheasann an glaoighéir an féidir athchur iomlán a dhéanamh.
 - `read_exact_at`: le `&self`, léamh áitiúil leanúnach ó `off`; bogann an éagthart de réir dul chun cinn; má théann suim éagthartha thar `u64` → `BufError::OffsetOverflow`.
 - `write_all_at`: le `&mut self`, scríobh áitiúil mionsonrúil, gan scríobh mí-ordú ar an gcuineach céanna.
 
@@ -400,7 +411,8 @@ Má earráíonn aon mhodh, filleann an bufairís leis an earráid.
 
 `copy_managed` agus `copy_managed_pooled`: cuirtear an fuinneog a ghlacann an léitheoir áriúil ar gach glacadh isteach sa scríobh-chúigi; cóipeálfar an fuinneog go stóras sealadach ar dtús, ansin `consume` scart, ansin cuirtear chuig an scríobh-chúigi — ní úsáideann an scríobh an bufairís fhéideach an léitheora.
 
-- `copy_managed`: ar an gcéad chuairt, aghnaítear `LocalBufMut` gan cheann 64 KB seasmhach mar árasán eagarthach, agus ansin gach chuairt, `clear` ansin `put_slice`.
+- Roinnidh an dá cheann an lúib céanna: ní athghlacann an seachamh ach nuair nach leor a ábhaltas don fhinneog reatha, seachain sin athúsáidtear é; dhéanann an fhinneog chéad chóip amh isteach sa seachamh agus `set_len`, ansin `consume` chun é a dhíghrádaíochtú.
+- `copy_managed`: sa chéad chuar, glacann sé seachamh `LocalBufMut` gan cheannachán, 64 KB shainaithe.
 - `copy_managed_pooled`: ar dtús, glacann an fuinneog méid ón iomparach sa teaghrán is lú a fhreagraíonn; má mhéadaíonn an fuinneog, ar a lúig go dtí `K64`; má théann sé thar gach teaghrán → `InvalidInput`; tá an stóras sealadach as an iomparach; ar teip nó cealaigh, seoladh díreach.
 - Filleann an dá cheann an líon iomlán bearta a ghlac an scríobh-chúigi; má théann an comhairle thar `u64` → `InvalidData`.
 
@@ -413,6 +425,17 @@ Má chumasaítear an riarachán roghnach `bytes`, cuíonn `ByteBuf` `Bytes` ath-
 - `ByteBuf`: `new`, `into_inner`, `as_inner`; traschur dártaí le `Bytes`; cumasaíonn `IoBuf`, is é `Bytes` an leictreon.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; cumasaíonn `IoBuf`, `IoBufMut` agus `SetLen`; seoladh in-éireach a chlúdaíonn an toillead iomlán.
 
+### Gnéithe agus geataíocht chomhcheangailte
+
+Cuirtear `std` i bhfeidhm ar réamhshoc; nuair a dhúnfaí, comhcheanglaítear le `#![no_std]` + `alloc`, agus is féidir é a úsáid ar thairgthe gan chóras oibriúcháin mar `aarch64-unknown-none`, `x86_64-unknown-none` 等等.
+
+- `default = ["std"]`: fanann iompar an óstí gan athrú.
+- `std`: ní chuireann sé ach tionchar earráide `std::io::Error` leis, agus aistríonn `hio_trait/std`, `thiserror/std` agus `bytes/std` roghnach.
+- `bytes`: cuirtear `ByteBuf` agus `ByteBufMut` i ngníomh; deimhníonn `bytes` féin na gnéithe réamhshocaithe, mar sin tá sé inúsáidte faoi `no_std` freisin.
+- Deimhníonn an spleáchán `libc` Unix na gnéithe réamhshocaithe, mar sin tá comhchomhcheangal `#![no_std]` le `--no-default-features` inúsáidte.
+
+Gan `std`, is féidir `BufError` fós a thionchar go `hio_trait::IoError`; níl ach tionchar `std::io::Error` geataithe. Ar thairgthe gan OS, téann gábhal blocanna leathanaigh tríd `alloc_zeroed` an ghabhálaigh ginearálta, téann scaoileadh tríd `dealloc`, agus faannann `discard_chunk` `false`.
+
 ### Earráidí
 
-Tá trí athrú ag `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` agus `OffsetOverflow { off, delta }`; nuair a thrasfógraítear go `io::Error`, maidreann siad go léir go `InvalidInput`.
+Tá trí athróg ag `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` agus `OffsetOverflow { off, delta }`. Le `std` i ngníomh, máipíonn an tionchar go `io::Error` go `InvalidInput` go hiomlán; faoi chomhcheangal gnéithe ar bith, is féidir é a thionchar go `hio_trait::IoError`.

@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio:n DNS-resolverkerros. Se suorittaa domain-kyselyt yksiydillisessä asynkronisessa runtime-ympäristössä eikä enää siirrä `getaddrinfo`-tyyppisiä synkronisia estäviä kutsuja vienninpooliin. Soketit tulevat [hio_net](https://docs.rs/hio_net)-kirjastosta, ja lähetys- ja vastaanottoajurisolmari [hio_trait](https://docs.rs/hio_trait)-kirjastosta.
+hio:n DNS-resoluutiotaso. Se suorittaa domain-kyselyt yksiydissä asynkronisessa runtime-ajamoympäristössä eikä synkronisia blokkaavia kutsuja kuten `getaddrinfo` enää siirretä lankapooliin. Pistorasiat peräistävät [hio_net](https://docs.rs/hio_net)-kirjastosta ja lähetys- ja vastaanottoajurien sopimus [hio_trait](https://docs.rs/hio_trait)-kirjastosta.
 
 Kyselyviestit kirjoitetaan kiinteään stack-muistiin, vastaukset parseerataan alkuperäisviestin päälle; tulokset cacheoitetaan TTL:n perusteella ydinmuistiin, ja saman nimen samanaikaisissa kyselyissä verkkoviesti lähetetään vain kerran. Dual-stack-domain-nimien `A`- ja `AAAA`-osoitteet parseerataan samanaikaisesti RFC 8305:n mukaisesti, ja yhteyden muodostus suoritetaan kilpailuna vaihtelullisella osoiteluettelolla.
 
 ## Keskeiset ominaisuudet
 
-- Koodaus ilman heap-liittymiä: `encode_query` kirjoittaa kyselyn 512 tavun stack-tauluun, ja `decode_reply` lukee vastauksen paikallaan. Puristetut osoittimet sallivat vain tiukasti taakseen osoittavan siirron; siirtojen lukumäärällä, kohderajoilla ja nimien pituudella on rajat. Haitalliset kierre-osoittimet tuottavat `PointerLoop`- tai `MalformedPkt`-virheen.
+- Koodaus ja merkitys ilman muistialueita: `encode_query` kirjoittaa kysymyksen 1232 tavun pinoon tauluun ja liittää EDNS0 OPT-tallenteen, joka ilmoittaa 1232 tavun UDP-kuormituksen; `decode_reply` lukee vastauksen samassa paikassa ja ohittaa OPT-tallenteen. Pakkauksen viittaukset sallitaan vain tiukasti taaksepäin, ja siirtojen määrä, kohdealueen rajat sekä nimen pituus ovat rajattuja; paha-aloitteen kierrosviittaukset tuottavat `PointerLoop`- tai `MalformedPkt`-virheen.
 - Tiivis TTL-cache: kaksinkertainen LRU-jono kiinteällä ylärajalla, lokein uudelleenkäyttöä tapahtuu vapaata ketjua. Kun cache saavuttaa rajansa, se ei enää kasva. Jokainen kohde tallentaa absoluuttisen vanhentumisaian, ja 1 Hz:n kiertäjäpoiston kutsu siivoaa vanhentuneet kohteet.
 - Kulkemissa olevien kyselyiden yhdistäminen: samaa `(domain, tyyppi)`-yhdistelmää koskevat samanaikaiset kyselyt jakavat saman `Notify`-objekti. Vain ensimmäinen kutsuja käyttää verkkoa, ja loput kutsujat lukevat saman tuloksen herättyään. Kun johtaja peruutetaan, aikakatkaisutulos julkaistaan, joten myöhemmät kutsujat eivät jää odottamaan loputtomiin.
-- Dual-stack-kilpailu: `AAAA`- ja `A`-osoitteet kysytään ensin samanaikaisesti, ja onnistunut perhe käytetään välittömästi. Jos `A` onnistuu ensin, toinen perhe saa 50 millisekuntia juoksuaikaa. Jos toinen perhe epäonnistuu tai on tyhjä, toinen odottaa edelleen omaa kyselyaikakatkaisuaan eikä luovuta etukäteen yhden perheen epäonnistumisen vuoksi. Yhteyden muodostuksessa osoitteet järjestetään IPv6- ja IPv4-vaihteluna, ja yrityksiä käynnistetään 250 millisekunnin välein. Jos ainoa käynnissä oleva yritys epäonnistuu, seuraava osoite käynnistetään välittömästi. Ensimmäinen onnistunut yhteys peruu kaikki menneet tehtävät ja palauttaa niiden soketit.
-- UDP- ja TCP-reitit: tavalliset vastaukset käsitellään UDP:llä; kun `tcp`-ominaisuus on käytössä ja ajuri toteuttaa `TcpDriver`-rajapinnan, vastaukset, joissa on katkos-merkki, ohjataan automaattisesti TCP-kyselyiksi, joissa on kaksi tavun pituuden etuliite.
-- Järjestelmän asetukset: `load_system_cfg` lukee tiedostot `/etc/resolv.conf` ja `/etc/hosts`. Jos tiedostoja ei ole, käyttää oletuksena `127.0.0.1:53`-palvelintaa ja tyhjää isäntätietuehtoa. Sandbox- ja Miri-ympäristöissä toiminta on sama.
+- Kaksiprotokollainen kilpailu: `AAAA` ja `A` kysellään samanaikaisesti. Kun `A` onnistuu ensin, `AAAA` saa 50 millisekunnin kiinnipääsyajan; kun `AAAA` onnistuu ensin, `A` jatkaa kyselyä, koska kaikkien IPv6-yrittöjen epäonnistuessa vain IPv4-lista on jäljellä vaihtoehdoksi. Kun IP-perhe epäonnistuu tai on tyhjä, toinen perhe jatkaa omaan aikakatkaisuunsa asti eikä luopu varhaiseksi yhden perheen epäonnistumisen vuoksi. Yhteyden luonnissa osoitteet järjestetään vaihtelevasti IPv6/IPv4-järjestykseen, ja yritykset käynnistetään 250 millisekunnin välein; ainoan käynnissä olevan yrityksen epäonnistuessa seuraava osoite käynnistetään välittömästi, ja ensimmäinen onnistunut yhteys peruu kaikki häviäneet tehtävät ja palauttaa niiden pistorasiat.
+- UDP- ja TCP-reitit: tavalliset vastaukset kulkevat UDP:n, nimipalvelimen pistorasiat ja vastaanottopuskurit jaetaan palvelinta kohti; kun `tcp`-ominaisuus on käytössä ja ajuri toteuttaa `TcpDriver`-liittymän, katkaisu-lipun sisältävä vastaus siirretään automaattisesti kahden tavun pituusalkun TCP-kyselyyn.
+- Järjestelmäasetukset: `load_system_cfg` lukee Unix-järjestelmissä tiedostot `/etc/resolv.conf` ja `/etc/hosts`; Windowsissa `%SystemRoot%\System32\drivers\etc\hosts`, ja lisätään aina `localhost`:n loopback-osoite. Tiedostojen puuttuessa palataan varavaluina `127.0.0.1:53`-osoitteeseen ja tyhjään isäntätauluun, ja käyttäytyminen säilyy samana sandbox- ja Miri-ympäristöissä.
 
-## Moduulirakenne
+## Tiedostojen rakenne
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` ja puristettujen osoittimien suojaukset.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` ja `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU-lokkataulukko ja kulkemissa olevien kyselyiden yhdistäminen.
-- `src/resolver.rs`: `Resolver`, joka vastaa isäntätiedosta, cachesta, UDP-kyselyistä ja TCP-takaisinkytköstä.
+- `src/resolver/`: `Resolver` hoitaa isäntätaulun, välimuistin, UDP-kyselyt ja TCP-varareitin; `mod.rs` sisältää yhteistä tilaa ja yksittäisen kyselyn tulppan, `future.rs` valmiin tai vireessä olevan palautustyypin, ja `udp.rs` sekä `tcp.rs` edustavat kahden siirto- reitin.
 - `src/eyeball.rs`: osoitteiden vaihtelu, dual-stack-kyselykilpailu ja yhteyden muodostuksen kilpailu.
 - `examples/dns_resolve.rs`: täysi esittely kyselystä, osoitteiden vaihtelusta ja kilpailusta.
 
-## Käyttöesimerkki
+## Käyttö ja liittymä
 
 Seuraava täysi ja suoritettava esimerkki vastaa tiedostoa `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Resoluuta kaksiprotokollainen domain-nimi ja käynnistä kilpailu saaduille osoitteille.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Ohjelma ajaa deterministisellä muistitakana: yksi tehtävä toimii nimipalvelimena, resoluutri kulkee simuloidun
+//! verkon lähetysten ja vastaanottojen kautta, ja suoritin etenee simuloitua kelloa. Niinpä tulostettujen osoitteiden järjestys on
+//! alustalta riippumaton.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Kun `--features tcp` on käytössä, esimerkki resoluuttaa ja luottaa yhteyden myös [`hio_dns::connect_happy`]:n kautta:
+//! Se kokeilee ensin katkaistuja UDP-vastauksia uudelleen TCP:llä ja käyttää sen jälkeen samaa yhteyden luonti kilpailevaa.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Esimerkin yhteyden portti.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Esimerkin palvelimen palauttaman vastauksen TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Avaa ja ottaa haltuunsidottoman virtauspistorasian.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Liittää datagrammipistorasian loopback-tilaan.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Luo vastauslipputavun, valinnaisesti asettaen katkaisu-lipun.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Toista `query`:n kysymys ja liitä yksi loopback-osoitteen vastaus.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Kyselyn lopun EDNS0 OPT:tä ei toisteta vastaukseen.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Vastaa `A`-kyselyyn osoitteella `127.0.0.1` ja `AAAA`-kyselyyn osoitteella `::1`, kunnes silmukka hylätään.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kyselyrajapinta
 
-`Resolver::resolve` hakee arvot järjestyksessä isäntätieto, TTL-cache, kulkemissa olevien yhdistäminen ja UDP-kysely, ja palauttaa pyydetyn tyypin osoiteluettelon. Domain-nimet normalisoidaan pienin kirjaimiin ja peruspilku poistetaan; IP-litraali palautetaan sellaisenaan.
+`Resolver::resolve` noudattaa isäntätaulun, TTL-välimuistin, käynnissä olevien kyselyjen yhdistämisen ja UDP-kyselyn järjestyksen; palauttaa kysytyn tyyppinen osoitelistan `AddrList` (`SmallVec<[IpAddr; 4]>`, tavalliset 1–4 osoitetta eivät vie muistialuetta). Domain-nimet normalisoitaa alaspainotetuiksi ja peruspiste poistetaan; IP-literalipalautetaan sellaisenaan.
 
-`Resolver::resolve_auto` on käytettävissä, kun `tcp`-ominaisuus on käytössä. Se kulkene ensin saman UDP-reitin kautta, ja kun katkos-merkki vastaanotetaan, siirtyy automaattisesti TCP-kyselyyn ja kirjoittaa täydellisen tuloksen samaan cacheen.
+`Resolver::resolve_one` on samana isäntätaulun synkroninen yksittäisen osoitteen tutkija: kun nimi on jo normalisoitu ja taulutallenne kuvaa vain yhden kysytyn IP-perheen osoitteen, se palauttaa `IpAddr`-tyypin suoraan ilman future-tyypin rakentamista, sopii kutsuville jotka tietävät tarvitsevansa vain yhden osoitteen; muissa tapauksissa palauttaa `None`, ja `resolve` jatkaa välimuistin ja verkosta hakemalla.
+
+Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohittaa nimen normalisoinnin, tallentaa vain yhden osoitteen ja kokoaa vastauksen ensimmäisessä pyynnössä; taulun haku ja tämä kokoelu ovat kutsujan koodiin inlinöityjä; välimuistin tai muiden isäntätaulun osumat palauttavat tuloksen suoraan ensimmäisessä pyynnössä; vain varsinaisesti aloitettu kysely maksaa pakkauskulut ja siirtokulut, ja verkon tilakone on trait-object-pakattuna, jolloin tulevaisuuden tyyppi ei enää kulje sen konkreettista tyyppiparametria.
+
+`Resolver::resolve_auto` on käytettävissä kun `tcp`-ominaisuus on käytössä. Se kokeilee ensin samaa UDP-reittiä, ja kun se saa katkaisu-lipun, siirryy automaattisesti TCP-kyselyyn ja kirjoittaa täyden tuloksen samaan välimuistiin; ydin katkaisee liian pitkät datagrammit omaan puskuriinsa, jolloin vastaus ei sisällä katkaisu-lippua mutta sitä ei voida purkaa, siirryy samoin TCP:hen.
+
+`Resolver::resolve_txt` kysyy TXT-tallenteita ja palauttaa jokaisesta tallenteesta kaikki tekstiblokit. TXT ei ole osoitenvastaus, eikä sitä siksi lisätä osoitteen välimuistiin.
 
 `connect_happy` parseerakin dual-stack-osotteet `Resolver::resolve_auto`-metodia, joten katkos UDP-vastaukset täydennetään ensin TCP:llä, ja sen jälkeen siirrytään yhteyden muodostuksen kilpailuun.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Koodausrajapinta
 
-`QType` esittää `A`- tai `AAAA`-tyyppiä. `encode_query` kirjoittaa rekursiivisen kyselyn kutsujan 512 tavun tauluun ja palauttaa pituuden; `decode_reply` validoi transaktion numeron, vastausbitin ja puristetut osoittimet, sekä poimii katkos-merkin, pienimmän TTL:n ja osoitteen tallennuksen.
+`QType` edustaa `A`, `AAAA` tai `TXT`. `encode_query` kirjoittaa kutsujan 1232 tavun tauluun rekursiivisen kyselyn EDNS0 OPT-tallenteen kanssa ja palauttaa pituden; `decode_reply` tarkistaa transaktiotun, vastauslipun ja pakkausviittaukset, ja poimii katkaisu-lipun, pienimmän TTL:n ja osoitetallenteet. `decode_txt_li` purkee saman viestin TXT-tallenteet.
 
 ## Asetusrajapinta
 
-`DnsCfg` tallentaa nimipalvelinten luettelon, isäntätiedot, yksittäisen aikakatkaisun ja uudelleenyritysten kierroslukumäärän. Oletusaikakatkaisu on 250 millisekuntia ja uudelleenyrityksiä on kaksi kierrosta.
+`DnsCfg` tallentaa nimipalvelinlistan, isäntätaulun, yksittäisen aikakatkaisun ja uudelleenyrityskerrat. Oletusarvoinen aikakatkaisu on 250 millisekuntia ja kaksi uudelleenyrityskierrosta. `with_host_map` hyväksyy arvon, joka voidaan muuntaa `AddrList`-tyyppin; `HashMap<String, Vec<IpAddr>>`- ja `parse_host_file`-tulos voidaan siirtää suoraan.
 
 `parse_resolv_conf` ja `parse_host_file` ovat puhtaan tekstin parseeraustietoka, jotka eivät käsittele tiedostojärjestelmää. `load_system_cfg` lukee alustan tiedostot ja täyttää asetukset; jos tiedostoja ei ole, käyttää oletuksena takaisinkytköspalvelintaa ja tyhjää isäntätietuehtoa.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` luo tavoitusosoitteiden luettelon IPv6- ja IPv4-vaihteluna.
 
-`race_resolve` parseerakin molemmat osoitteiden perheet samanaikaisesti, ja ensimmäisenä valmiina oleva perhe käytetään välittömästi, toinen perhe saa 50 millisekuntia juoksuaikaa.
+`race_resolve` resoluuttaa kahden IP-perheen osoitteet rinnakkain. Kun `A` onnistuu ensin, `AAAA` saa 50 millisekunnin kiinnipääsyajan; kun `AAAA` onnistuu ensin, `A` jatkaa, säyttäen IPv4-vaihtoehdot.
 
 `race_connect` käynnistää yhteyden yrityksiä annetuilla välein yksi kerrallaan, ja ensimmäisen onnistuneen tuloksen palautuessa peruu loput tehtävät.
 

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Haen sylfaenol byfferau rhedfwr hio, sy'n darparu storio cysonnedig, golygiadau cryno, berchnidion lleol heb atomeg, pŵliau bloci tudalen cysonnedig i dudalen, a chymhyrwyr darllen/ysgrifennu heb sbwlio ar gyfer cylch digwyddiadau un craidd.
+Haen bufor sylfaenol rhedeg hio; yn darparu storio alinedig, golygion cywasgiedig, berchenwyr lleol an-atomig, pŵl bloci tudalennau alinedig, a chyfunyddion darllen/ysgrifennu heb blwca, ar gyfer cylch digwyddiadau un craidd.
 
-Yn achos galwadau darllen/ysgrifennu gweithredol, ni all statud defnyddiwr adael pwyntydd unigol tra bod y craidd yn cadw'r byffer; ar ôl dychwelyd, mae'n rhaid dychwelyd y byffer heb ei newid. Mae `hio_buf` yn sefydlu'r terfynau hyn mewn mathau: mae'r cyfeiriad yn sefydlog drwy'r oes fyw, mae perchedigaeth yn cael ei chadw yn gyfan ac yn cael ei ailgympellu, ac nid yw gwall na chancello yn gollwng unrhyw oruchymri.
+Galwadau darllen/ysgrifennu mewn arddull gorffeni: tra bod y craidd yn dal y bfr, ni all cofod defnyddiwr adael pwyntyb unigryw; ar ôl dychwelyd, rhaid dychwelyd y bfr yn gyfan. Mae `hio_buf` yn sefydlu'r terfydd hyn fel mathau: mae cyfeiriadau'n sefydlog o fewn yr oesfa, mae berchnidiaeth yn cael ei goroesi'n gyfan yna ei ailadeiladu, a ni all na methiant na chanslo gollyngu dosbarthiadau.
 
 ## Nodweddau craidd
 
@@ -12,30 +10,36 @@ Yn achos galwadau darllen/ysgrifennu gweithredol, ni all statud defnyddiwr adael
 - Cyfeiriad sefydlog: mae llwyth mewnol yn cael ei gynnal i bloc rhannol cyn ei gyflwyno i'r craidd, ac nid yw symud y tocyn yn gorfod y pwyntyddau i farw.
 - Golygiadau cryno: mae gwrthdrawodiadau yn cael eu cadw mewn `u32`, felly nid oes oruchymri ar gyfer hollti pellach.
 - Cyfrif heb atomeg: ar un craidd, defnyddir cyfanrif cyffredin i gadw nifer y berchnidion, gan arbed ymgorfennu atomig.
+- Perchenydd newidiol cywasgiedig: mae `LocalBufMut` yn defnyddio `Backing` tagu i wasgu "dosbarthiad nua" a "pen cyffredin" i fuan 32 o byth; nid oes angen meysr cyfeiriad sylfaen ar wahân ar ailgadu'r ffin blaen bellach.
+- Rhewi dosbarthiad sengl: mae `LocalBufMut::with_shared_cap` yn dosbarthu pen a llwyth yn uniongyrchol; yna mae `freeze` yn goroesi'r pen presenol yn unig, gan arbed yr ail ddosbarthiad.
+- Ystadegau bloci gweithredol: mae `BufPool::total_live_block_cnt` yn crynhoi nifer y bloci mewn defnydd ar draws pump dosbarth maint.
 - Dim copïo gyda phŵl: mae rhewi yn trosglwyddo perchedigaeth yn unig, ac mae'r bloc yn cael ei dychwelyd wrth i'r golygiant olaf gael ei rhyddhau.
 - Aildalod yn wag: yn seiliedig ar y lefel uchaf gweithredol, penderfynir a dadfaro mapio neu adael tudalennau presen ar y lle.
+- Maint tudalen unedig: mae `page_byte` yn darllen tudalen sylfaenol y broses; mae `io_align` yn cymryd y mwyaf o'r tudalen sylfaenol a `ALIGN_4K`; mae `page_round_up` / `page_round_down` ar gyfer mapio bloci tudalennau a spaniau dychwelyd; ni chynhwysir tudalennau 16 KiB Apple Silicon fel 4 KiB.
 - Dim collwng byffer ar wall: mae'r cymhyrwr yn dychwelyd y gwall a'r byffer at ei gilydd.
 - `bytes` dewisol: darparu gwrthoddiadau ar `Bytes` ac `BytesMut`.
+- Rhagosodiad `no_std` + `alloc`: cynhyddir targedau heb OS; mae `std` yn ychwanegu trawsnewidiadau gwall y llyfrgell safonol yn unig.
 
 ## Trefn ffeiliau
 
 - `src/lib.rs`: allanfa modwlau, pob math cyhoeddus yn cael ei fewnosod o gwreiddyn y crate.
 - `src/error.rs`: `BufError` a throsi i `io::Error`.
-- `src/sys.rs`: galwadau system preifat, awgrymiadau tudalennau mawr, mapio a rhyddhau bloci tudalen, a gadael tudalennau presen.
+- `src/sys.rs`: galwadau system preifat a chysgynnulliad maint tudalen, awgrymiadau tudalennau mawr, mapio a rhyddhau bloci tudalennau, gwaredu tudalennau presenol.
 - `src/raw.rs`: `IoPair`, a `ByteBuf` a `ByteBufMut` dan ddibyniaeth `bytes` dewisol.
 - `src/aligned.rs`: `ALIGN_4K` a `AlignedBuf`.
 - `src/slice.rs`: `Slice` a phrofiadau ehangu hollti ar y ddwy ochr darllen/ysgrifennu, `IoBufExt` a `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` a thocynion `LocalRaw` a `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` a `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` a `ManagedBuf`, ar gyfer ailddefnydd bufor derbyn rhwystredig gan gefndiroedd rhwydwaith; mae `new` yn datrys `buf_len` i dosbarth maint ar adeiladu ac yn ei chysgynnulltu; mae `acquire` yn bori bloc ar y dosbarth hwnnw'n uniongyrchol, ac yn adrodd anghydnawsedd pan fo'n basio'r dosbarth mwyaf.
 - `src/comb.rs`: pedwar profiad cymhyrwr, a `copy_managed` a `copy_managed_pooled`.
 - `examples/buf_basic.rs`: dangoswedd lawn weithredol.
 
 ## Defnydd a rhyngwyneb
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Gwarchraidd craidd `hio_buf`: storio alinedig a golygion cywasgiedig, berchenwyr lleol an-atomig,
+//! pŵl bloci tudalennau alinedig, a chyfunyddion llifo amgyrchol,
+//! pob un wedi'i gyfarwyo gan gyflawniwr un ffeil syml ar ddefnyddiad segmentol.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Cyfarwyo `fut` i orffen ar y gwrthrych cyfredol.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Mae pob defnyddiad segmentol isod yn gorffeni heb aros am wawr; mae un cylch bws yn ddigonol.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Ffynhonnell segmentau: mae darllen unig yn goroesi hyd at `frag` o byth.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // DIOGELWCH: o `pos` y tu mewn i'r rhwydd, mae `take` o byth yn darllenadwy,
+    // mae'r bfffer targed yn dal `buf_cap()` o byth yn ysgrifennadwy.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // DIOGELWCH: mae'r copi uchod wedi deilwra'r `take` cyntaf o byth yn union.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Trefn segmentau: mae ysgrifennu unig yn derbyn hyd at `frag` o byth.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // DIOGELWCH: ar ôl hollta, mae pob bfffer ei hun mewnol yn cyfateb i ffrwyth dilys,
+      // mae `take` eto yn disgyn o fewn y cyfnod darllenadwy hwnnw.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // DIOGELWCH: mae `raw` yn unig aelod heb ei ailgyfeirio yn y galwad hon.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Ffynhonnell rhwystredig: mae `fill_buf` yn bori ffenestr o hyd at `frag` o byth.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Storio alinedig a golygion cywasgiedig. Mae `slice_mut` yn agor ffenestr ysgrifennadwy,
+  // mae `read_exact` yn ei lenwi, mae `into_inner` yn dychwelyd y berchen, yna mae `slice`
+  // yn darllen yr arwyneb deilwredig, heb ail ddosbarthiad.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Mae dau bfffer ei hun mewnol yn cael eu cyfuno i fector gwasgariad unig, ar gyfer galwad unigol.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Berchen lleol. Mae'r arwyneb rhewedig a'r hyd yn ol rhewedig yn rhannu'r un dosbarthiad,
+  // nid yw sleis yn creu copi; mae'r bloc yn cael ei adal yn y digwydd iddod yn berchen unigol.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Pŵl bloci tudalennau. Cod y bloc lleiaf addas, lenwi drwy darllen segmentol a rhewi heb gopi;
+  // pan fo'r golygfa rhewedig yn cael ei dinistrio, mae'r bloc yn cael ei dychwelyd; bydd y gylch bloci tudalennau gwag yn cael ei ddatfamio ar y tritiad nesaf.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Cyfunydd amgyrchol. Mae `read_exact` yn llenwi'r ffynhonnell segmentol, mae `write_all` yn gwacth y trefn segmentol,
+  // mae `copy_managed_pooled` yn caniatáu i ffenestr y darllenydd rhwystredig llifo drwy'r un bloc pŵli.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Gweld dangoswedd lawn weithredol yn [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Dangosyn llawn gweithredol ar [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Rhyngwyneb
 
@@ -300,18 +301,17 @@ Mae dechrau `AlignedBuf` yn cysonnedig i `ALIGN_4K` (4096 beit), mae'r strwythur
 - `cap` / `len` / `is_empty`: gylchedigaeth, hyd gweladwy a prawf wag.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: cyfeiriad y bet gyntaf a'r flaen-ffrwyth gweladwy.
 - `clear` / `truncate` / `set_len`: cuddio pob bet, torri at, addasu hyd gweladwy; mae `set_len` yn `unsafe`, gan dorri at y gylchedigaeth os yw'n eithrio.
-- `hint_hugepage`: gofyn i'r craidd gefnogi'r oruchymri hwn gyda thudalennau mawr, `false` yn golygu heb gefnogaeth, wedi cael ei wrthod, neu dim beicio i'w awgrymu.
 
 Mae gwerthoedd wag yn defnyddio pwyntydd digyfarwedd gyda chyfeiriad `ALIGN_4K`, mae gloyw hyd-sero yn dal yn gyfreithlon; mae `Deref`, `AsRef` a `AsMut` i gyd yn pwyntio at y flaen-ffrwyth gweladwy. Mae tocyn `IoBuf` yn gyfeiriad, gylchedigaeth ac hyd, mae `IoBufMut` hefyd yn rhoi'r gylchedigaeth lawn i'r craidd.
 
 ### Golygiadau cryno
 
-Mae `Slice<B>` yn cadw `start..end` dros y byffer sylfaenol, mae'r ddau wrthdrawod wedi'u cryno i `u32`, mae `Slice<Vec<u8>>` yn union 32 beit, ac nid yw hollti pellach yn oruchymri.
+Mae `Slice<B>` yn cadw `start..end` ar y bfffer gwaelodol; mae dau osgiliad wedi'u wasgu i `u32`; mae `Slice<Vec<u8>>` yn union 32 o byth ar dargedi 64-bit a 20 o byth ar dargedi 32-bit; nid yw ail sleicio yn dosbarthu.
 
 - `Slice::new` / `new_mut`: gwerthfawrogi yn ôl y flaen-ffrwyth wedi'i huno a gylchedigaeth gyswifr; gwrthdrawod sy'n eithio yn dychwelyd `BufError::SliceOutOfBound`, ac os nad yw'r gwrthdrawod terfynol yn ffitio mewn `u32` mae'n dychwelyd `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: dachos neu fentho perchedigaeth, mae'r ddau olaf yn gadael y golygiant.
 - `start` / `end` / `range`: gwrthdrawodiadau absoliwt y golygiant yn y byffer sylfaenol.
-- `sub_slice` / `sub_slice_mut` / `flatten`: parhau â hollti, neu gyfuno dau haen o olygiadau i un haen.
+- `flatten`: cyfuno ddwy haen o golygfa i un haen; mae osgiliadau'n perthyn i'r bfffer allanolaf.
 - `IoBufExt::try_slice` / `slice`: creu golygiant ar gyfer pob byffer darllen yn unig, mae `slice` yn panig os yw'n eithrio.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: creu golygiant gyswifr ar gyfer pob byffer gyswifr.
 
@@ -354,6 +354,15 @@ Nid oes gan `LocalBufMut` lwybr mewnlin, ac nid yw'n gweithredu `Clone` chwaith:
 
 Mae `LocalMutRaw` yn y tocyn a roddir i'r craidd; mae `into_raw` ar `LocalBufMut` yn gyflwyno ei flaen-ffrwyth gweladwy, mae `into_raw_mut` yn gyflwyno'r cynhwys cyfan.
 
+### Maint tudalennau a halining
+
+Mae `ALIGN_4K` (4096) yn alining leiaf I/O uniongyrchol dim ond, nid yw'n union yr un maint â thudalen sylfaenol y craidd: mae tudalen sylfaenol Apple Silicon yn 16 KiB, a phob un o arweini arm64 Linux yn 64 KiB. Mae hyd mapio `PageArena`, span dychwelyd `discard_range`, ac osgiliad `F_NOCACHE`/ysgrifennu uniongyrchol y cefndir i gyd yn cael eu cyfrifo yn ôl y tudalen sylfaenol.
+
+- `page_byte`: tudalen sylfaenol y broses gyfredol; ar Unix, wedi'i ddatrys gan `sysconf(_SC_PAGESIZE)`; gyda `feature = "std"`, mae `OnceLock` yn cysylltu unwaith yn unig; ar adeiladu `no_std + alloc`, mae pob ymchwilio'n cael ei gyfrifo ar wahân, heb ddefnyddio `OnceLock`; mae Windows, Miri a metel nua'n dychwelyd `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, mae I/O uniongyrchol a thransfers heb gysylltiad ar lefel disgrifiwr yn defnyddio'r grained hwnnw'n unedig.
+- `page_round_up` / `page_round_down`: cyfrifo hyd i fyny/i lawr i tudalen sylfaenol gyfan; pan fo gorgwylio ar gyfrifo'n uchel, mae'n symud i `usize::MAX`; os oes angen dosbarthiad, mae'r arholiad layout yn gwrthod eto.
+- `PageArena`: mae `try_new` yn cyfrifo'r cynhwysiant i fyny i tudalen sylfaenol gyfan; mae `len` bob amser yn luosrif o'r tudalen sylfaenol; mae `discard_range` yn gwanedu i mewn i tudalen sylfaenol gyfan dim ond; nid yw spaniau sy'n croesdroi tudalennau yn gwaredu data dan-gyfnod presenol yn ddarostyngedig.
+
 ### Pŵl bloci tudalen
 
 Mae `SizeClass` yn bum dosbarth o faint bloc, mae `CLASS_CNT` yn 5.
@@ -375,12 +384,14 @@ Mae `BufPool` yn cadw pum dosbarth o ardaloedd blociau tudalen ar un craidd, ac 
 - `trim_idle_rss`: derbyn darlleniadau necnod monotonig, amcangyfrif y lefel dŵr uchaf drwy gyfartaledd symudol esbonyddol pwysigrifiedig cyfanrifol, dadfaro bloci tudalen wrthi neu adael tudalennau presennol ar y lle, dychwelyd nifer wedi ailgymrod.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloci gweithredol, bloci tudalen wedi'u mapio a nifer y beiciau wedi'u mapio.
 - Mae clone yn cynyddu cyfrif llawlen yn unig; wrth i'r llawlen olaf gael ei rhyddhau, mae bloci tudalen yn llawn wrthi yn cael eu dadfarwo ar unwaith, mae bloci tudalen digyll yn rhyddhau eu hunain wrth i'r bloc olaf gael ei dychwelyd.
-- Gweithredu `ReclaimHook`, mae `on_reclaim` yn cyfeirio i `trim_idle_rss`.
+- Mae `PoolInner` yn gweithredu `ReclaimHook`; mae `on_reclaim` `BufPool` yn cyrraedd `trim_idle_rss`.
+- `reclaim_weak`: yn dychwelyd `Weak<dyn ReclaimHook>` sydd wedi'i gysylltu i sefyllfa pŵl cyffredin. Mae'r hwc yn parhau â'r ardal bloci tudalennau; pan fo cyfarwyddo hwc dychwelyd, nid oes angen cadw `Rc<BufPool>` sy'n bodoli ar gyfer `Weak` dim ond.
 
 Mae `PooledBuf` yn bloc gyswifr a benychydig; mae diddarnu, rhewi neu ryddhau tocyn i gyd yn dychwelyd y bloc i'r bloc tudalen.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: hyd gweladwy, maint bloc, dosbarth a addasu hyd.
 - `as_slice` / `as_mut_slice` / `set_len`: beiciau gweladwy a addasu hyd `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: golygfa an-deilwredig o'r bloc cyfan a chyfeiriad y byth sylfaenol, heb ei gyfyngi gan `len`; gall gwario cyrhaeddiad a wnaeth ardal pen/hyd ar wahân gyrraedd unrhyw osgiliad yn uniongyrchol wrth i `len` fod yn sero, heb sylfaen ei hun ei chysylltu.
 - `freeze`: rhewi'r beiciau gweladwy i `LocalBuf`, y pen yn cael ei amnewid â phen bloc gyda callgofnodi gollyng custom; hyd yn oed os caiff pob llawlen pŵl ei rhyddhau, wrth i'r golygiant olaf gael ei ddiddarnu mae'n dal yn dychwelyd y bloc i'r bloc tudalen cywir, gwerthoedd wag yn cael eu dychwelyd yn uniongyrchol.
 - Gweithredu `IoBuf`, `IoBufMut` a `SetLen`; mae tocyn `PooledRaw` yn dal y bloc cyfan.
 
@@ -390,7 +401,7 @@ Mae `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` a `WriteAtRentExt` wedi'u gwe
 
 - Mae `read_exact` yn llenwi `0..buf_cap()`; ar y tro cyntaf, mae'n rhoi'r byffer yn uniongyrchol i'r ffrwd heb ei lapio mewn `Slice`, ac yn dychwelyd cyn gynted ag y mae'n llawn, a dim ond ar ôl darlleniad rhannol neu `Interrupted` y mae'n mynd i'r ddolen darllen pellach; mae capasiti sero yn llwyddo ar unwaith, a gwrthodir unrhyw gapasiti sy'n fwy na `u32::MAX` cyn ei gyflwyno; os daw'r ffynhonnell i ben yn gynnar, adroddir `UnexpectedEof`, ac os bydd y ffrwd yn gwneud y byffer yn llai, adroddir `InvalidData`.
 - Mae `write_all` yn ysgrifennu'r rhagddodiad wedi'i gychwyn yn ei gyfanrwydd; ar y tro cyntaf hefyd, mae'n cyflwyno'r byffer yn uniongyrchol, ac yn dychwelyd os caiff ei ysgrifennu'n gyfan gwbl mewn un gweithrediad ysgrifennu; os nad yw'r derbynnydd yn derbyn hyd yn oed un beint, adroddir `WriteZero`.
-- `write_vec_all`: ysgrifennu'r fector cyfan yn ôl `total_len`, ar ôl ysgrifennu rhannol mae'r cwisor mewnol yn cuddio'r beiciau wedi'u dderbyn, mae'r cylch nesaf yn parhau o'r lle cywir.
+- `write_vec_all`: ysgrifennu'r fector cyfan yn ôl `total_len`; ar ôl ysgrifennu rhannol, mae cyrchyn mewnol yn cuddio'r bythi a dderimyd; mae'r cylch nesaf yn parhau o'r safle cywir; yn dychwelyd `(canlyniad, nifer y bythi a dderimyd, y fector wreiddiol)`; ar fethiant, mae'r cyffredyn ysgrifenedig yn cael ei roi allan hefyd, gan ganiatáu i'r defnyddiwr benderfynnu a ellir ail-rhollta'r cyfan.
 - `read_exact_at`: gyda `&self` darllen yn olynol o `off` yn lleoliadol, mae'r gwrthdrawod yn symud ymlaen gydag ymlasiant; mae adio gwrthdrawod yn goror `u64` yn adrodd `BufError::OffsetOverflow`.
 - `write_all_at`: gyda `&mut self` ysgrifennu lleoliadol unigol, gan atal ysgrifennu cymysgedig ar yr un llawlen.
 
@@ -400,7 +411,8 @@ Ar gwall mewn unrhyw ddull, mae'r byffer yn cael ei dychwelyd gyda'r gwall.
 
 Mae `copy_managed` a `copy_managed_pooled` yn ysgrifennu pob ffenestr a benychydig gan y darllenydd arweiniol i ben y ysgrifennu; mae'r ffenestr yn cael ei chopïo i storfa yn gyntaf, yna mae `consume` yn ei gollyng, yna mae'r ysgrifennu yn cael ei gyflwyno, felly nid yw'r ysgrifennu yn benthyci byffer cylchol y darllenydd.
 
-- Ar y rownd gyntaf, mae `copy_managed` yn dyrannu byffer dros dro `LocalBufMut` heb bennawd o faint sefydlog 64 KB; ar bob rownd wedyn, mae'n galw `clear` ac yna `put_slice`.
+- Mae'r ddau yn rhannu'r un cylch: dim ond pan fo cynhwysiant tymhorol yn llai na'r ffenestr gyfredol y caiff ei ailbori; ar naill ffordd, mae'n cael ei hailddefnyddio; mae'r ffenestr yn cael ei chopro'n wreiddiol i'r tymorol ac yn `set_len`, yna `consume` yn ei ynnïo.
+- `copy_managed`: ar y cyrchyn cyntaf, dosbarth `LocalBufMut` heb ben o 64 KB.
 - `copy_managed_pooled`: mae'r cylch cyntaf yn cymryd y bloc lleiaf sy'n cynnwys o'r pŵl yn ôl maint y ffenestr, pan fo'r ffenestr yn cynyddu gallwn gynyddu hyd at `K64`, goror pob dosbarth yn adrodd `InvalidInput`; mae'r bloc storfa o'r pŵl, gwall na chancello yn ei dychwelyd yn uniongyrchol.
 - Mae'r ddau yn dychwelyd cyfanswm y beiciau a dderbyniwyd gan ben y ysgrifennu, cyfrif yn goror `u64` yn adrodd `InvalidData`.
 
@@ -413,6 +425,17 @@ Pan fo'r dibyniaeth dewisol `bytes` wedi'i galledu, mae `ByteBuf` yn gwrthoddi `
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, a throsi dwy gyfeiriad â `Bytes`; gweithredu `IoBuf`, mae'r tocyn yn `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; gweithredu `IoBuf`, `IoBufMut` a `SetLen`, mae'r cyfeiriad gyswifr yn gwahardd y cynhwys cyfan.
 
+### Nodweddion a phorthau cyfarwyddo
+
+Mae `std` wedi'i galluogi ar y rhagosodiad; pan fo wedi'i dinistrio, yn cyfarwyddu fel `#![no_std]` + `alloc`, gweithredol ar dargedau heb OS fel `aarch64-unknown-none`, `x86_64-unknown-none` ac eraill.
+
+- `default = ["std"]`: cadw gweithred y gwadd.
+- `std`: yn ychwanegu trawsnewid `std::io::Error` dim ond, a thrawsnewid `hio_trait/std`, `thiserror/std` a `bytes/std` dewisol.
+- `bytes`: yn galluogi `ByteBuf` a `ByteBufMut`; mae `bytes` ei hun yn dinistrio ei nodweddion rhagosodol, felly gellir ei ddefnyddio dan `no_std` hefyd.
+- Mae dibyndeb `libc` Unix yn dinistrio nodweddion rhagosodol, gan wneir adeiladu `--no-default-features` `#![no_std]` gweithredol.
+
+Heb `std`, mae `BufError` yn dal yn gallu trawsnewid i `hio_trait::IoError`; dim ond trawsnewid `std::io::Error` sydd wedi'i bartho. Ar dargedi metel nua, mae dosbarthiad bloci tudalennau yn mynd trwy `alloc_zeroed` y dosblysydd byd-eang, a rhyddhau trwy `dealloc`; mae `discard_chunk` yn dychwelyd `false`.
+
 ### Gwallau
 
-Mae tair amrysiad ar `BufError`, `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`, wrth drawsodi i `io::Error` mae pawb yn cael eu mapio'n gyfunol i `InvalidInput`.
+Mae tair amrywiaeth i `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`. Pan fo `std` wedi'i galluogi, mae trawsnewid i `io::Error` yn mapio i `InvalidInput` yn unedig; mae'n gallu trawsnewid i `hio_trait::IoError` o dan unrhyw gyfuniad nodweddion.

@@ -51,9 +51,9 @@ hio 运行时的 Linux `io_uring` 完成型后端：每个工作核独占一个�
 ## 文件布局
 
 - `src/lib.rs`：模块组织、平台门控与 `UringPlatform`。
-- `src/uring/`：内核 ABI（`abi.rs`）、共享环（`ring.rs`）、驱动主体（`mod.rs`）与链接超时的 `KernelTimespec` 表（`link_ts.rs`）。
+- `src/uring/`：内核 ABI（`abi.rs`）、共享环（`ring/`）、驱动主体（`mod.rs`）与链接超时的 `KernelTimespec` 表（`link_ts.rs`）。
 - `src/accept.rs`：TCP 与 Unix 域监听器的多发型接受泵、有界待领取队列与 `EINVAL` 单发回退。
-- `src/cancel.rs`：在途槽、`OpFuture` 与异步取消。
+- `src/cancel/`：在途槽、`OpFuture` 与异步取消。
 - `src/wake.rs`：清醒标志、`eventfd`、`MSG_RING` 跨核唤醒。
 - `src/fixedfd.rs`：网络与文件共用的稀疏固定描述符表。
 - `src/net.rs`、`net_ext.rs`：套接字句柄、托管缓冲池与扩展选项。

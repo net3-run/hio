@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio izpildes laika Linux ainas daļa, tieši realizēta uz `io_uring` kodola saskarnes, nodrošinot viena kodola izpildes ciklam topoloģijas noteikšanu, jauktu modināšanu, fiksētus faila spraudņus, TCP, kodola TLS, UDP partiju apstrādi un segmentu agregāciju, Unix domēna ligzdas un failu asinhronās primitīvus.
+hio darbspējas vides Linux aizmugure, kas vienlaikus nodrošina `io_uring` pabeigšanas tipa notikumu ciklu un `epoll` gatavības tipa notikumu ciklu, piedāvājot vienkodola izpildes ciklam topoloģijas noteikšanu, starpvēdņu modināšanu, fiksētus faila slotus, TCP, kodola TLS, UDP partiju apstrādi un segmentu agregāciju, Unix domēna ligzdas un failu asinhronās primitīvas.
 
-Pabeigti kodola pieprasījumi līdz atgriešanai turpina turēt buferi un apraksta stāvokli, savukārt parastās sistēmas vītnes nenorīt nevienam gredzenam. `hio_linux` fiksē gredzena instanci, ceļā esošos spraudņus un buferu rezervu uz viena darba kodola, vienīgi starp vītnēm koplietojot modināšanas rokturus `LinuxWake`; modināšana prioritāri izmanto kopīgo atomāro modrības karoti, tā paša procesa darba kodols var tieši caur ziņu gredzenu piegādāt pabeigtības notikumu.
+Viena izlaide automātiski izvēlas aizmuguri atbilstoši darbspējas videi: jauns kodols izmanto `io_uring`, vecs kodols vai ierobežots konteineris pārslēdzas uz `epoll`. Abi cikli koplieto vienu un to pašu publisko tipu kopumu; `LinuxDriver` un katra roktava ir kompilācijas laika aizmugures varbūve, protola slānim nav jāzina par faktiskā ieviešanas detaļām.
+
+Pabeigšanas tipa kodola pieprasījumi pirms atgriešanas turpina turēt buferus un aprakstītāja stāvokli, savukārt parastās sistēmas vādes nepieder nevienam gredzenam. `hio_linux` fiksē gredzena instanci, lidojošos slotus un buferu pulku vienā darba kodolā, vienīgi starpvēdēm kopīga modināšanas roktava ir `LinuxWake`; modināšana prioritāri izmanto kopīgo atomāro modināšanas karogu, vienprocesā darba kodolā var tieši caz ziņu gredzenu piegādāt pabeigšanas notikumus.
 
 ## Galvenās iezīmes
 
+- Dubultās aizmugures automātā pielāgošana: `LinuxBackend` atšķir automātisko, piespiedu `io_uring` un piespiedu `epoll`; automātiskajā režīmā noteikšanas rezultātu saglabā procesa līmeņa trīs stāvokļu kešatmiņā (nezināms, pieejams, nepieejams). Nezināmā gadījumā vispirms pārbauda `io_uring_disabled`, tad faktiski izveido gredzenu — veiksmi fiksē kā pieejamu, spējas atteikumu kā nepieejamu; pieejamā gadījumā tieši izveido gredzenu, ja darbā laicā to atslēdz, maina uz nepieejamu; nepieejamā gadījumā tieši izmanto `epoll`. Pagaidu resursu trūkums tikai pārslēdz, nemaina kešatmiņu.
+- Neveiksme nekavējoties pārslēdz: ja `io_uring_setup` atgriež `ENOSYS`, `EPERM`, `EACCES` vai `EINVAL`, fiksē kā pastāvīgi nepieejamu un pārslēdz uz `epoll`; sistēmās ar `io_uring_disabled=2` atlāiste netiek veikta. Pagaidu trūkumu gadījumā atlikušie kļūdas tiek pārvadātas nemainītas un netiek kešotas.
+- Roktavas starpaizmugužu tūlītēja kļūda: `epoll` cikla ligzdu vai failu nododot `io_uring` vadītājam, saņem `InvalidInput`, nesaskaroties ar aprakstītājiem, kas nepieder šim ciklam.
 - Nulles enkapsulācijas kodola saskarne: sūtījuma rindas ieraksti, pabeigtības rindas ieraksti un kopīgais gredzena galvene ir kodola ABI byte-līmenī kartēti, validēti ar kompilācijas laika izmēra un nobīdes apgalvojumiem, bez trešo pušu enkapsulācijas bibliotēkām.
 - Pakāpenīga īpašumu saskaņošana: gredzena inicializēšana atkarībā no kodola versijas atbalsta līmeņa atgriežas pie `EINVAL` zīmēm; operatora kodu izpēte un gredzena aprakstītāju reģistrācija tiek centīgi aktivizētas, un trūkuma gadījumā atgriežas pie universālā ceļa.
 - Jauktā starp-kodolu modināšana: `LinuxWake` tur modrības karoti, `eventfd` un mērķa gredzena aprakstītāju; ja mērķa kodols nav bezdarbībā, sistēmas izsaukums netiek aktivizēts, starp darba kodoliem prioritāri izmanto `IORING_OP_MSG_RING` nulles roktura piegādi, parastās vītnes atgriežas pie `eventfd`.
@@ -17,41 +20,43 @@ Pabeigti kodola pieprasījumi līdz atgriešanai turpina turēt buferi un apraks
 - Vienreizēja vietas meklēšana: pabeigšanas notikums izmanto vienu `get_checked_mut`, vienlaikus pārbaudot paaudzi un iegūstot vietu; atbrīvotas vai beigušās pabeigšanas tiek tieši izmestas, tabulu netiek saskata otrreiz.
 - Sinhrona destrukcija: `LinuxFile` un `LinuxSock` koplieto vienkodola `Rc<OwnedFd>`; katra procesa darbība tur klonu; `Drop` caucam noklusējuma `file_drop` / `sock_drop` atcelšanas drošībā atbrīvo izsauces vārtā, neiekļaujot uzdevumus rindā.
 - Kondicionāla bezdarbības atpakaļgūšana: `has_dirty_reclaim` tiek iestatīta kā patiesa tikai tad, ja slānī ir atbrīvojamas lapas, reģistrēta atpakaļgūšanas āķa, vai starpprodukta buferis pārsniedz rezervēšanas limitu; tukšgājiņa cikls līdz ar to var bezgalīgi bloķēties, ne tukšgājot.
-- Ortogonālas īpašumu sekcijas: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` katrs atsevišķi vārtu kontrolēts kompilēšanā; ne-Linux mērķi joprojām tiek veiksmīgi kompilēti, izlaistā tikai `LinuxError`.
+- Ortonā īpašumu šķēles: `uring`, `poll` un `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` — katrs neatkarīgi slāgs kompilācijā; ne-Linux mērķos kompilējas tukša bibliotēka, garantējot, ka augstākās līmeņa darba telpa var pabeigt starplatformu pārbaudes.
+- Aparatūras un vides atlāiste: `tune` modulis izlasa `topology/core_type` un `cpu_capacity`, lai atšķirtu Perf/Eff kodolus (ja fails nav atrasts vai vērtība ir nezināma, visi tiek uzskatīti par Perf), iet pa šī procesa cgroup v2 `cpu.max` (v1 `cpu,cpuacct` pievienotajā `cpu.cfs_quota_us`) vecāku ķēdi, lai noteiktu CPU kvotu, un no ACPI platformas pakāpes vai baterijas stāvokļa noteic zemas darbspējas režīmu; `profile_env` rezultātus salokā `ProfileEnv`. `probe_eff_cpu_li` vienā un tajā pašā atlaitē dod enerģoefektīvo kodolu sarakstu, `confine_eff_cpu` bloķējošos strādniekus ierobežo šajā kopumā, `bind_local_numa` pirmajam atļautajam kodolam iestatī NUMA mezgla `MPOL_PREFERRED`; izsaucešāji, kuri jau satur topoloģiju, izmanto `bind_local_numa_node`, lai tieši norādītu mezglu; ja kodols neatbalsta, nav tiesību vai mezgls ir ārpus robežas, atgriež `false` neveiksmei.
+- Kopīgas Linux primitīvas: topoloģija, pulkstenis, signālu dzinējs, partiju kataloga skenēšana, procesu atvasa, kopīgā atmiņa, failu novērošana un kodola TLS centralizēti ieviests [hio_linux_sys](https://docs.rs/hio_linux_sys); šis kreits veic tikai līguma saistīšanu un pāreksportu.
 
 ## Īpašumu vārtu kontrole
 
-| Īpašuma nosaukums           | Kopā ieslēgts                            | Jaunas iespējas                                                                                                                                                    |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Noklusējuma tukšais īpašums | Nav                                      | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                               |
-| `net`                       | Nav                                      | Reti fiksēto faila spraudņu tabula, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                                  |
-| `tcp`                       | `net`                                    | `TcpDriver` realizācija, buferu gredzena pārvaldīta saņemšana (ieskaitot `ENOBUFS` pārpilnības aizpildīšanu) un `SEND_ZC` nulles kopēšanas rakstīšanas atgriešanās |
-| `ktls`                      | Nav (prasīt vienlaikus iedarbināt `tcp`) | `SOL_TLS` / `TCP_ULP` atslēgu uzstādīšana un `AsKtlsFd`                                                                                                            |
-| `udp`                       | `net`                                    | `UdpDriver` realizācija, 64 pakšu partiju sūtīšana un saņemšana, GSO/GRO segmentu agregācija un neblokējošā sprādziena ātrā ceļa                                   |
-| `uds`                       | `net`                                    | `UdsDriver` realizācija, `AF_UNIX` ceļi un abstrakto ligzdu asinhrona savienojuma izveide un saziņa                                                                |
-| `fs`                        | Nav                                      | `LinuxFile`, `FsDriver` fiksēta punkta lasīšana un rakstīšana, `O_DIRECT`, `fsync`/`fdatasync`, iepriekšēja rezervēšana un katalogu pārvaldība                     |
+| Īpašums | Kopā iedarbināts | Jaunā spēja |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Noklusēuma īpašums | `uring`, `poll` | Dubultā aizmugure izvēlēma |
+| `uring`  | Nav                   | `io_uring` pabeigšanas ciks, bruto gredzena darbības kods `op_code` |
+| `poll`   | `hio_epoll`           | `epoll` gatavības ciks |
+| `net`    | Nav                   | Abām aizmugurēm kopīgs `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` fiksēto failu slotu tabula |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` buferu gredzens apstrādā saņemtos pakotnes (ar `ENOBUFS` papildināšanu) un `SEND_ZC`, `epoll` gatavības vadītājs nosūta un saņem |
+| `ktls`   | Nav                   | `SOL_TLS` / `TCP_ULP` atslēgu iestāde; ieslēdot kopā ar `tcp`, `LinuxSock` ievieš `AsKtlsFd` |
+| `udp`    | `net`                 | `UdpDriver`, 64 pakotņu partiju nosūtīšana un saņemšana un neblokējošo sprāgu ātrie ceļi; `io_uring` turklāt GSO/GRO segmentu agregācija |
+| `uds`    | `net`                 | `UdsDriver` ieviešana, `AF_UNIX` ceļi un abstrakto ligzdu asinhrona savienojuma izveide un nosūtīšana-saņemšana |
+| `fs`     | Nav                   | `LinuxFile`, `FsDriver` fiksētā pozīcijā lasīšana un rakstīšana, `O_DIRECT`, `fsync`/`fdatasync`, iepriekšējā piešķiršana un katalogu pārvaldība |
+| `signal` | Nav                   | `SignalDriver`, `LinuxSignal`; abām aizmugurēm kopīgs `sigaction` apstrādātājs un modināšanas aprakstītāja slote |
+| `shm`    | Nav                   | `ShmDriver` un `LinuxShm` |
+| `proc`   | Nav                   | `ProcSpawnDriver`, `proc_spawn` un `proc_kill` |
+| `tty`    | Nav                   | `TtyDriver` un `LinuxRawGuard` |
+| `watch`  | Nav                   | `WatchDriver`, katalogu novērošana, procesa iziešanas gaidīšana un bruto aprakstītāja gaidīšana |
 
-Vienlaikus ieslēdzot `fs` un `tcp`, `LinuxDriver` papildus realizē `SendFileDriver`, izmantojot cauruļu rezervu, lai ar `splice` veic nulles kopēšanas pārsūtīšanu no faila uz ligzdu.
+Nepieciešams vismaz `uring` vai `poll` — citādi Linux mērķa kompilācija kļūdās. Ja vienlaikus iedarbināts `fs` un `tcp`, `LinuxDriver` papildus ievieš `SendFileDriver`: `io_uring` izmanto cauruļu pulka `splice`, `epoll` izmanto `sendfile`.
 
 ## Failu izkārtojums
 
+Šis kreits satur tikai aizmugures izvēli un pārnēsājamā roktavu slāni; abu notikumu ciklu ieviešanas atrodas katrās savā aizmugures kreits.
+
 - `src/lib.rs`: moduļu organizācija, īpašumu vārtu kontrole un crate saknes publiskā izlaiste.
-- `src/error.rs`: `LinuxError` un pāreja uz `io::Error`.
-- `src/topo.rs`: `LinuxTopo` topoloģijas interpretācija (sekojot cgroup/cpuset kvotām) un `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` kodola struktūras, konstantes, `op_code` un sistēmas izsaukumu enkapsulācija.
-- `src/uring/ring.rs`: gredzena atmiņas kartēšana, sūtījuma un pabeigtības kursoru virzīšana.
-- `src/uring/mod.rs`: `LinuxPlatform` un `LinuxDriver` notikumu cikla realizācija.
-- `src/wake.rs`: atomārā modrības karote, `eventfd` un ziņu gredzena modināšanas realizācija `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` atcelšanas atgūšanas stāvokļa mašīna un laika limitu primitīvas.
-- `src/net.rs`: reti fiksētie faila spraudņi, `LinuxSock`, `UnboundSock`, `LinuxBufPool` un `NetDriver`.
-- `src/bufring.rs`: kodolā reģistrēts buferu gredzens `PbufRing` un spraudņu atgūšana.
-- `src/tcp.rs`: `TcpDriver`, vektoru sūtīšana un saņemšana un `MSG_FASTOPEN` savienojuma izveide.
-- `src/tcp_zc.rs`: pārvaldīta saņemšana, buferu gredzena `ENOBUFS` pašatjaunošana un `SEND_ZC` nulles kopēšanas sūtīšana.
-- `src/ktls.rs`: `SOL_TLS` atslēgu struktūras un `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO vadības ziņu kodēšana un atkodēšana un automatizēta atgriešanās pie neticamajiem kodoliem.
-- `src/uds.rs`: `UdsDriver` un bāreņu savienojumu saņemšanas aprakstītāju atgūšana.
-- `src/fs.rs`: `LinuxFile` un `FsDriver` pilna asinhrono failu, katalogu un sinhronizācijas primitīvu kopums.
-- `src/splice.rs`: cauruļu rezerves pārvaldība un `SendFileDriver`.
+- `src/tune.rs`: P/E kodolu tipi un enerģoefektīvo kodolu saraksts, cgroup CPU kvota, zemas darbspējas stāvoklis un NUMA lokālās saites atlāiste.
+- `src/select/mod.rs`: `LinuxBackend` izvēle, vienkārtēja atlāiste, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` un katras roktavas varbūves līguma pārsūtnīšana.
+- `src/select/net.rs`: Abām aizmugurēm kopīgs `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` un `LinuxSock` `AsKtlsFd` atslēgu iestāde.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Katras vadītājas līgumu pārsūta atbilstoši pašreizējai aizmugurei uz `io_uring` vai `epoll`.
+- Topoloģija, pulkstenis, signālu dzinējs, partiju kataloga skenēšana, procesu atvasa, kopīgā atmiņa, failu novērošana un kodola TLS ieviests hio_linux_sys; kreita saknē pāreksportē tikai `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` un kTLS saskarnes.
+- `io_uring` pabeigšanas tipa ieviešana (kodola ABI, gredzeni, atcelšana, modināšana, ligzdas, buferu gredzeni un failu primitīvas) atrodas [hio_uring](https://docs.rs/hio_uring).
+- `epoll` gatavības tipa ieviešana atrodas [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: starp-vītnes modināšana, asinhrona tukša darbība un laika limita bufera atgriešanas demonstrācija.
 
 ## Lietošana un saskarnes
@@ -59,7 +64,7 @@ Vienlaikus ieslēdzot `fs` un `tcp`, `LinuxDriver` papildus realizē `SendFileDr
 Tālāk izvērstais pilnībā izpildāms piemērs atbilst `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Jaukta modināšana, asinhrona tukša darbība un laika limitā bufera atgriešana vienā Linux notikumu ciklā.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Darbības demonstrācija.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Bruto tukša darbība un laika limitācijas sloti pastāv tikai pabeigšanas tipa aizmugurē.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Parastās sistēmas vādes nesatur gredzenu, tāpēc var tikai palielināt notikumu skaitītāju.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Asinhrona tukša darbība tiek pabeigta caz to pašu ciklu.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Laika limitācija tur buferu dzīvu, pēc ienāšanas atgriež nemainītu.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Aizmugures izvēle
+
+- `LinuxBackend::Auto` noklusējumā automātiski nosaka: vides mainīgais `HIO_LINUX_BACKEND` ir prioritāri, pēc tam izlasa `/proc/sys/kernel/io_uring_disabled`, visbeidzot ar vienu faktiskas `io_uring_setup` validāciju; veiksmīgi izveidotais gredzens tieši tiek izmantots, papildus atlāistes gredzens netiek radīts.
+- `HIO_LINUX_BACKEND` pieņem `auto`, `uring`, `io_uring`, `epoll` un `poll`; citas vērtības atgriež `InvalidInput`.
+- `LinuxDriver::with_backend` ļauj eksplicīti piespiest aizmuguri; pieprasīta aizmugure, kas nav iekompilēta, atgriež `Unsupported`.
+- `LinuxDriver::backend` atgriež faktiski izmantoto `IoUring` vai `Epoll`.
+- `LinuxPlatform::new_driver` ir ekvivalents `LinuxDriver::new`, izmantojot automātisko režīmu.
+
 ### Pamata vadītājs un starp-kodolu modināšana
 
 - `LinuxPlatform` realizē `Platform`, ar `new_driver` izveido šai vītnei piesaistītu `Rc<LinuxDriver>` un starp vītnēm pārnēsājamo `LinuxWake`.
-- `LinuxDriver` implementē `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) un sniedz `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` kā arī stāvokļa novērošanas metodes (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` realizē `RemoteWake`, `wake` paredzēts parastām vītņām, `wake_from_core` izsaukošajā vītnē, kas tur vadītāju, prioritāri izmanto ziņu gredzena tiešo piegādi.
+- `LinuxDriver` ievieš `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) un nodrošina `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` kā arī stāvokļa novērošanas metodes (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). `epoll` aizmugurē nav bruto gredzena slotu, šīs novērošanas metodes atgriež nulli vai `false`, iesniegšanas metodes atgriež `Unsupported`.
+- `LinuxWake` ievieš `RemoteWake`; `wake` domāts parastām vādes, `wake_from_core` tad, kad izsaucešajā vādei ir vadītājs un abi gali ir `io_uring`, prioritāri izmanto ziņu gredzena tiešo piegādi, citādi atkāpjas uz `eventfd`.
 - `op_code` atklāj iekšējos uztvereķus izmantojamās `io_uring` operatora kodu konstantes.
 
 ### Topoloģijas noteikšana un pulkstenis
@@ -142,10 +156,10 @@ fn main() {}
 
 Nepieciešams ieslēgt `net` īpašumu.
 
-- `UnboundSock` enkapsulē konkrētam `io_uring` gredzenam neiespiedumu pamatligzdas aprakstītāju (realizē `AsRawFd` un `AsFd`, `domain` / `sock_type` parāda protokola ģimeni un tipu), ko var pārvietot uz mērķa kodolu ar `sock_adopt`.
-- `LinuxSock` piesaistījis izvēles fiksētus faila spraudņu indeksus (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), ar īpašuma tiesu destrukciju automātiski dēlējot spraudni un aizverot aprakstītāju.
-- `LinuxBufPool` un `LinuxManagedBuf` sniedz lapu arēnā pārvaldītu saņemšanas buferu; atbalsta kodola buferu gredzena reģistrāciju (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` implementē `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, noklusējuma `sock_drop`) un sniedz fiksēta failu tabulas novērošanas un polinga saskarni (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` apkorpusē pamatligzdas aprakstītāju, kas vēl nav saistīts ar konkrētu notikumu ciklu (ievieš `AsRawFd` un `AsFd`, `domain` / `sock_type` atver protokola ģimeni un tipu), to var pārcelt uz mērķa kodolu ar `sock_adopt`.
+- `LinuxSock` sastāv no `io_uring` vai `epoll` variantiem, piedāvājot `raw_fd`, `domain`, `sock_type` un `detach_fd`; `io_uring` variantā ir arī fiksētas faila slotes indekss `fixed_idx`, kas kopā ar īpašnieka destrukciju automātiski atceļ slotu un aizver aprakstītāju.
+- `LinuxBufPool` un `LinuxManagedBuf` nodrošina saņemšanas buferus ar lapu arenas pārvaldību, novērojot `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; `io_uring` variantā ir arī `pbuf_active`, `enobuf_cnt` un tieša `alloc`, `epoll` variantā kodola byte norāžu dēļ nomāda pēc nepieciešamības.
+- `LinuxDriver` abas aizmugures ievieš `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, noklusētais `sock_drop`); fiksētās failu tabulas novērošana (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) zem `epoll` atgriež nulli.
 
 ### TCP pārsūtīšana un kodola šifrēšana
 
@@ -167,9 +181,11 @@ Nepieciešams ieslēgt `uds` īpašumu.
 
 ### Failu darbības un nulles kopēšanas sūtīšana
 
-- Īpašības `fs` iekļaušanā tiek eksportēts `LinuxFile` (`raw_fd` un `AsRawFd`); `LinuxDriver` implementē `FsDriver`, sniedzot `direct_supported` noteikšanu, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` un `SyncMode::Barrier` izmanto `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, noklusējuma `file_drop`, kā arī `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Vienlaikus ieslēdzot `fs` un `tcp`, `LinuxDriver` realizē `SendFileDriver::send_file_raw`, kešo kodolī pāru cauruļvados un ar `splice` asinhroni pārnēsā faila intervālu uz plūstošo ligzdu.
+- Iedarbinot `fs` īpašumu, eksportē `LinuxFile` (`raw_fd` un `AsRawFd`), `LinuxDriver` ievieš `FsDriver`, `Cap::direct_io` ir patiess, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (zem `io_uring` `SyncMode::Data` un `SyncMode::Barrier` izmanto `IORING_FSYNC_DATASYNC`, zem `epoll` atbilstoši `fdatasync`, `SyncMode::Full` izmanto `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, noklusētais `file_drop`, kā arī `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Vienlaikus iedarbinot `fs` un `tcp`, `LinuxDriver` ievieš `SendFileDriver::send_file_raw`: `io_uring` kešo kodolā savārtu cauruļu pāri un ar `splice` asinhroni pārvieto faila intervālu uz plūstošo ligzdu, `epoll` izmanto `sendfile(2)`, lai pabeigtu to pašu nulles kopijas pārsūtīšanu.
+- `io_uring` atbalsta fiksētus buferus: `register_buf_li` ar `IoSliceRaw` sarakstu reģistrē `IORING_REGISTER_BUFFERS`, `file_read_fixed_at` un `file_write_fixed_at` pēc slotes indeksa izmanto `READ_FIXED` / `WRITE_FIXED`, atbrīvojot no lapu slēgšanas izmaksām katrā pārsūtīšanā; `unregister_buf_li` atceļ, vadītāja destrukcijā pirms gredzena aizvēršanas arī automātiski atceļ.
+- `register_buf_li` ir `unsafe` metode: reģistrācijas laikā bufera adresei un garumam jābūt spēkā, to nedrīkst atbrīvot vai pārpiešķirt. `epoll` aizmugurē nav fiksētā bufera tabula, reģistrācija atgriež `Unsupported`, atcelšana ir tukša darbība.
 
 ### Ne-Linux krusteniskā uzbūve
 
-Ne-Linux mērķos neizlaista vadītāji, tīkla un failu tipi, saglabā tikai `LinuxError` un `From<LinuxError> for io::Error`, garantējot, ka augšlīmeņa darbviete var pabeigt starppatformu kompilēšanu un pārbaudi macOS, Windows un citās vidēs.
+Ne-Linux mērķos vadītāji, tīkla un failu tipi netiek eksportēti; kreita saturs ir tukšs, garantējot, ka augstākās līmeņa darba telpa var pabeigt starplatformu kompilāciju un pārbaudes macOS, Windows u.c. vidēs.

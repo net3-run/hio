@@ -1,0 +1,269 @@
+# hio_chan
+
+Biblioteka kanałów hio: ten sam rdzeń bezzamkowej kolejki udostępnia jednocześnie blokowe i asynchroniczne końcówki.
+
+Statyczny wariant jest ustalany w momencie tworzenia kanału; końcówki mogą zmieniać kierunek zero-copy. Węzły oczekujące na zawieszenie i wybudzenie są zamocowane w future lub na ramce stosu wołającego; zwykła transmisja nie alokuje pamięci dynamicznej.
+
+## Kluczowe cechy
+
+- Węzły oczekujące zamocowane na stosie: `SingleWait` jest wstrzyknięte inline w rdzeń kanału, `WaitNode` stanowi bezpośrednio pole `RecvFut` i `SendFut`; zawieszenie asynchroniczne i blokowe współdzielą tę samą maszynę stanów, ścieżka oczekiwania nie wykonuje opakowania (boxing).
+- Statyczne warianty: `spsc`, `mpsc`, `mpmc` w fazie kompilacji wybierają implementację kolejki, kardynalność produkcyjną i konsumpcyjną oraz rejestr oczekujących; `Single` i `Multi` oznaczają, czy uchwyt można klonować i współdzielić między wątkami.
+- Współdziałanie blokowych i asynchronicznych końcówek: cztery kombinacje konstrukcyjne pokrywają blokową, asynchroniczną i hybrydową transmisję; `into_async` i `into_blocking` bezpośrednio przenoszą własność rdzenia, nie kopiując danych.
+- Kanał jednorazowy z pojedynczą atomową operacją odczytaj-modyfikuj-zapisz: `oneshot` używa osobnych flag wyjścia nadawcy i odbiorcy do określenia właściciela rdzenia; zakończona runda nie wykonuje operacji atomowej po stronie odbiorcy; `OneshotPool` ponownie wykorzystuje rdzenie, aby uniknąć powtórnych alokacji.
+- Broadcast zamknięcia: `NullQueue` nie przenosi wiadomości – jedynie sygnalizuje, że wszyscy nadawcy zamknęli; `CloseHandle` jest klonowalny – zwolnienie ostatniego uchwytu lub jawne `close` wybudza odbiorcę.
+- Kompaktowa grupa oczekujących: `WaitGroup` spakowuje bit oczekiwania, licznik strażników i licznik właścicieli do jednego atomowego słowa 64-bitowego; `guard` i destrukcja strażnika wykonują po jednej aktualizacji atomowej; `InlineWaitGroup` można bezpośrednio osadzić.
+- Prymitywy selekcji: `Select` rejestruje zdarzenia dotarcia dla do 64 kanałów za pomocą bitmapy; po przekroczeniu limitu podłącza słowa przepełnienia na żądanie; obsługuje zarówno blokowe, jak i asynchroniczne oczekiwanie. Gdy aktywne sloty są jednorodnego typu, cały przebieg skanowania wykonuje się w funkcji monomorficznej. `TypedSelect` dla jednorodnych odbiorników stosuje monomorficzną detekcję, eliminując wskaźnik funkcji na slot; `Multiplex` opróżnia izomorficzne kanały według wagi przypisanej każdemu.
+- Kanały wątkowe: `*_local_async` zwraca końcówki `!Send`; kompilator gwarantuje, że obie końcówki pozostają w tym samym wątku, dzięki czemu rdzeń wyłącza wszystkie międzyrdzeniowe bariery wybudzenia.
+- Protokół wybudzenia dobierany według platformy i pojemności: przy konstrukcji końcówek asynchronicznych protokół jest wybierany na podstawie `barrier::light_barrier_free()` i pojemności. Na Linuxie zarejestrowano przyspieszenie `membarrier`; na Windowsie duże pojemności i bezgraniczne końcówki stosują asymetryczny protokół „zero sprzętowych barier na ścieżce gorącej + jednorazowe odświeżenie procesowe po stronie parkowania", małe pojemności (`cap <= 8`) i pozostałe platformy zachowują symetryczne SC – patrz `shared::async_sc_bounded`.
+- Opcjonalna integracja z runtime: po włączeniu `rt` wybudzenie tego samego rdzenia jest umieszczane na stosie LIFO bez operacji atomowych, timeouty ponownie używają koła czasowego 4 KB, a hak 1 Hz odzyskuje wolne bloki kolejek segmentowych.
+
+## Sterowanie flagami
+
+| Cecha    | Status | Zastosowanie                                                                                                      |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Domyślny build | pusta cecha | kanały, blokowe i asynchroniczne końcówki, selekcja, grupy oczekujących, kanał jednorazowy i broadcast zamknięcia |
+| `rt`     | niedomyślna | wprowadza [hio_exec](https://docs.rs/hio_exec); dodaje dla końcówek asynchronicznych `send_timeout`, `recv_timeout` oraz `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` i bramkę wybudzenia UI |
+
+Końcówki asynchroniczne nie zależą od `rt`: `send` i `recv` generują future bez opakowania; `send_with_timer` i `recv_with_timer` akceptują dowolny future z licznikiem czasu.
+
+## Układ plików
+
+- `src/lib.rs`: deklaracje modułów, reeksport typów końcówek i błędów oraz zjednoczone trait `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp`.
+- `src/error.rs`: typy błędów operacji kanałowych i timeoutów.
+- `src/block_tx.rs`: blokowe nadajniki `Tx`, `MTx` i `WeakTx`.
+- `src/block_rx.rs`: blokowe odbiorniki `Rx`, `MRx`, `WeakRx` i widoki iteratora.
+- `src/async_tx.rs`: asynchroniczne nadajniki `AsyncTx`, `MAsyncTx` i future nadawania bez opakowania `SendFut`.
+- `src/async_rx.rs`: asynchroniczne odbiorniki `AsyncRx`, `MAsyncRx` i future odbioru bez opakowania `RecvFut`.
+- `src/local.rs`: wątkowe końcówki `LocalTx`, `LocalRx` oraz future `!Send` – `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: konstruktor pojedynczego nadawcy i odbiorcy oraz aliasy wariantów `Ring`, `One`, `Seg`.
+- `src/mpsc.rs`: konstruktor wielu nadawców i pojedynczego odbiorcy oraz aliasy wariantów `Ring`, `One`, `Seg`, `Null`.
+- `src/mpmc.rs`: konstruktor wielu nadawców i wielu odbiorców oraz aliasy wariantów `Ring`, `One`, `Seg`, `Null`.
+- `src/flavor.rs`: definicje statycznych wariantów `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
+- `src/shared.rs`: rdzeń `ChanShared` z izolacją kolejki i zimnych liczników odwołań na wierszu cache 128 bajtów.
+- `src/wait.rs`: rejestr oczekujących `WaitReg`, węzły blokowe `BlockNode`, węzły asynchroniczne zamocowane w future oraz inline `SingleWait`.
+- `src/wait_multi.rs`: rejestr wielu oczekujących `MultiWait`.
+- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` i `SelectRx`.
+- `src/typed.rs`: monomorficzny rotacyjny selektor dla jednorodnych odbiorników – `TypedSelect` i `TypedToken`.
+- `src/sel_state.rs`: bezzamkowa bitmapa dotarć i stan oczekiwania współdzielony przez `Select` i `Multiplex`.
+- `src/mux.rs`: `Multiplex` z wagowym batchowym opróżnianiem, `Mux` i `DEFAULT_WEIGHT`.
+- `src/oneshot.rs`: kanał jednorazowy `OneshotTx`, `OneshotRx` i pula rdzeni `OneshotPool`.
+- `src/null.rs`: bezbuforowa kolejka broadcastu zamknięcia `NullQueue` i `CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` i `WaitGuard`.
+- `src/stream.rs`: pomocnicze funkcje wyścigu czasowego oraz ponownie używany stan pollingu `AsyncStream` i `AsyncSink`.
+- `src/rt.rs`: `TrimSpare` i hak odzyskiwania wolnych bloków pod flagą `rt`.
+- `src/ui_wake.rs`: bramka wybudzenia UI o jednostronnym zboczu `ChanUiGate` pod flagą `rt`, ponownie używająca `SleepGate` z [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
+- `examples/basic.rs`: kompletny przykład selekcji blokowej i konwersji blokowej do asynchronicznej.
+- `examples/typed_select.rs`: przykład selekcji blokowej dla jednorodnych kanałów `TypedSelect`.
+- `examples/mem_audit.rs`: pomiar stałej pamięci kanali w stanie pusty, raportujące zdarzenia alokacji w trzech kategoriach: po konstrukcji, po pojedynczej transmisji i po opróżnieniu.
+
+## Użycie i interfejs
+
+Poniższy kompletny przykład odpowiada `examples/basic.rs`:
+
+```rust
+//! Demonstracja mieszanej transmisji blokowej i asynchronicznej hio_chan, selekcji Select oraz timeoutów rt.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. Blokowy MPSC i wielokanałowy Select między wątkami OS.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. Blokowy nadawca -> asynchroniczny odbiornik hio_exec z timeoutem koła czasowego 4 KB.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+Przykład wyprowadza dwa wiersze: `blocking select received: ["alpha", "beta"]` (kolejność zależy od kolejności dwóch wątków nadawców) oraz `hybrid async value: 42`. Druga część wymaga włączenia flagi `rt`.
+
+### Konstruktorzy
+
+`hio_chan::spsc`, `mpsc`, `mpmc` eksportują odpowiednio następujące funkcje:
+
+- `bounded_block(cap)`: ograniczony pierścień, blokowy nadajnik i blokowy odbiornik.
+- `bounded_async(cap)`: ograniczony pierścień, asynchroniczny nadajnik i asynchroniczny odbiornik.
+- `bounded_block_async(cap)`: ograniczony pierścień, blokowy nadajnik i asynchroniczny odbiornik.
+- `bounded_async_block(cap)`: ograniczony pierścień, asynchroniczny nadajnik i blokowy odbiornik.
+- `one_block()`, `one_async()`: kolejka przejściowa o pojemności 1.
+- `unbounded_block()`, `unbounded_async()`: bezgraniczna kolejka segmentowa.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: wariant globalny FIFO bezgranicznej kolejki segmentowej (`SegFifo`); numer biletu gwarantuje kolejność odbioru niezależnie od liczby nadawców oraz po przeniesieniu uchwytu między wątkami, kosztem współdzielenia jednego wiersza cache numerów biletów przez wielu nadawców. Dostępny w `mpmc` i `mpsc`.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: kanały wątkowe dla `spsc` i `mpsc`, zwracają `LocalTx` i `LocalRx`.
+- `mpsc` i `mpmc` oferują również `null_block()`, `null_async()`: kanał broadcastu zamknięcia, zwraca `CloseHandle` i odbiornik.
+- `build(flavor)` i `new::<F, S, R>()`: konstruowanie końcówek z własnego `Flavor`.
+
+`Seg` w `mpsc::unbounded_block()`, `mpsc::unbounded_async()` i `mpsc::unbounded_local_async()` to bezgraniczna kolejka podzielona na pasy według wątku nadawcy: nadawanie w obrębie tego samego wątku nadawcy jest ściśle FIFO, między różnymi nadawcami brak gwarancji kolejności. Podział opiera się na wątku, nie na uchwycie nadawczym, dlatego po przeniesieniu uchwytu `MTx` lub `MAsyncTx` do innego wątku wcześniejsze wiadomości tego uchwytu mogą zostać odebrane po wiadomościach wysłanych z nowego wątku. Aby zachować kolejność pojedynczego uchwytu po przeniesieniu między wątkami, należy nadawać z jednego wątku lub zsynchronizować nadawanie samodzielnie.
+
+Gdy potrzebna jest globalna kolejność, użyj `mpsc::unbounded_block_fifo()` lub `mpsc::unbounded_async_fifo()` (`SegFifo`): utrzymuje pojedynczy łańcuch biletów, odbiornik widzi wiadomości wszystkich nadawców w kolejności nadawania, a przeniesienie uchwytu między wątkami nie zaburza kolejności; koszt to rywalizacja o jeden wiersz cache numerów biletów przy każdej wiadomości od każdego nadawcy, a przepustowość spada wraz z liczbą nadawców. Gdy priorytetem jest przepustowość i wystarcza kolejność w obrębie jednego wątku, użyj domyślnego `Seg`.
+
+`Seg` w `mpmc::unbounded_block()` i `mpmc::unbounded_async()` również dzieli się na pasy według wątku nadawcy: 16 niezależnych pasów `MpmcSeg` obsługuje każdy wielu nadawców i wielu odbiorców, odbiorcy rotacyjnie skanują między pasami. W obrębie jednego wątku nadawcy obowiązuje FIFO, między różnymi nadawcami brak kolejności; wpływ przeniesienia uchwytu między wątkami jest identyczny jak w `mpsc`. Gdy wymagana jest kolejność pojedynczego uchwytu między wątkami lub globalna kolejność biletów, użyj `mpmc::unbounded_block_fifo()` lub `mpmc::unbounded_async_fifo()` (`SegFifo`), które wracają do pojedynczego łańcucha `tail`/`head`; koszt to rywalizacja wszystkich wątków o jeden wiersz cache numerów biletów.
+
+Domyślne `Seg` z 16 pasami instaluje je na żądanie; każdy pas buforuje jedynie 1/2 bloki zapasowe. Stały rozmiar pustego kanału wynosi ok. 1,2 KB (MPSC) i 0,9 KB (MPMC), pojedynczy pas `SegFifo` ok. 2,0 KB i 1,4 KB (dla ładu `u64`). Nieużywane pasy nie alokują bloków wiadomości – powłoka i pierwszy blok są alokowane dopiero przy pierwszym nadawaniu w danym pasie (dla `u64`: powłoka 512 B, blok 2072/1024 B). Odbiorcy skanują bitmapę `used`; pojedynczy nadawca w wysokim pasie wymaga tylko jednej detekcji. Gdy jest wiele kanałów, ale mało wątków nadawczych, preferuj `Ring` lub `SegFifo`.
+
+### Blokowe końcówki
+
+`Tx` i `MTx` oferują `try_send`, `send`, `send_timeout`, `send_batch`; `Rx` i `MRx` oferują `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+
+Obie strony mają zapytania `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt`; `into_async` konwertuje do końcówki asynchronicznej. `downgrade` na `MTx` i `MRx` zwraca `WeakTx` / `WeakRx` – uchwyt słaby nie wydłuża życia kanału.
+
+### Asynchroniczne końcówki
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` oferują `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch` oraz `send_with_timer`, `recv_with_timer`. Po włączeniu `rt` dostępne są dodatkowo `send_timeout`, `recv_timeout`, `bind_ui_wake` i `register_reclaim`.
+
+`AsyncStream` i `AsyncSink` zachowują stan future między pollami, umożliwiając powtarzalne pollowanie nadawania i odbioru w pętli select.
+
+### Kanały wątkowe
+
+Gdy obie końcówki są używane w tym samym wątku, bariery protokołu wybudzenia są jedynie kosztem. Konstruktorzy takie jak `spsc::bounded_local_async`, `mpsc::bounded_local_async` zwracają `LocalTx` i `LocalRx`, których `PhantomData<Rc<()>>` sprawia, że końcówki oraz future z `send` i `recv` są `!Send`; kompilator odrzuca przenoszenie między wątkami, a rdzeń w związku z tym pomija `sc_fence`, `light_barrier` i bariery krawędzi parkowania.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// W tym samym wątku można bezpośrednio nadawać i odbierać bez blokady; w trybie naprzemiennym nigdy nie ulega zawieszeniu.
+tx.try_send(1).expect("dostępne miejsce");
+assert_eq!(rx.try_recv().expect("wpisane do kolejki"), 1);
+
+// Gdy pierścień jest pełny, future nadawania rejestruje wybudzenie i czeka na wyjęcie przez parę w tym samym wątku.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` oferuje `try_send`, `send`, `try_send_batch` i zapytania o stan; `LocalRx` oferuje `try_recv`, `recv`, `try_recv_batch` i zapytania o stan. `LocalTx` w `mpsc` można klonować w tym samym wątku; w `spsc` nie jest klonowalny.
+
+Wątkowe końcówki nie oferują blokowego nadawania/odbioru, `into_blocking`, uchwytów słabych, rejestracji w `Select` ani `register_reclaim`: te interfejsy przekazują rdzeń innemu wątkowi lub wprowadzają granicę międzywątkową, co jest sprzeczne z założeniem braku barier.
+
+### Protokół wybudzenia
+
+Końcówki międzywątkowe mają dwie ścieżki domykania krawędzi Dekkera; przy konstrukcji wybierana jest jedna z dwóch według platformy i pojemności (`shared::async_sc` / `shared::async_sc_bounded`; blokowe końcówki zawsze stosują asymetryczną):
+
+- Asymetryczny: na ścieżce gorącej nadawca wykonuje jedynie `light_barrier`; gdy Linux zarejestrował `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (lub na Windowsie), jest to `compiler_fence`, czyli zero sprzętowych barier na wiadomość; strona parkowania płaci jedno procesowe `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+- Symetryczny SC: obie strony wykonują po jednym `fence(SeqCst)` między publikacją a detekcją; ok. 7,5 ns na wiadomość, ale parkowanie nie wymaga procesowego odświeżenia.
+
+Asymetryczny protokół oszczędza dwie bariery na wiadomość; koszt pojawia się tylko przy rzeczywistym parkowaniu. Przy niskiej częstotliwości parkowania jest szybszy (scenariusze przepustowości: −25% – −44%), ale przy gęstym parkowaniu przegrywa 1,5–1,6 raza (forma ping-pong z pojemnością 1). Dlatego domyślne wartości dla ograniczonych końcówek to: `cap <= ASYNC_SC_MAX_BOUND` (8) → SC, `cap > 8` i bezgraniczne → domyślny asymetryczny protokół platformy; `Multiplex` wybiera stronę dla każdego strumienia według własnej pojemności. Scenariusze `chan/rt_*_park` mają wiersz porównawczy `_asym`, `chan/rt_*_b100` mają `_sc`; `./tool/benchGuard.js` utrzymuje medianę tych par, pilnując obu granic reguły.
+
+### Selekcja
+
+`Select::new(mode)` tworzy selektor; `add` zwraca numer slotu, `remove` anuluje rejestrację, `active_cnt` zlicza zarejestrowane kanały.
+
+Blokowe oczekiwanie: `try_select`, `select`, `select_timeout`; asynchroniczne: `select_async`, `select_with_timer`; `select_timeout_async` pod `rt` ponownie używa koła czasowego. `Rr`, `Rand`, `Bias` w `SelectMode` określają kolejność skanowania, gdy wiele kanałów jest gotowych jednocześnie.
+
+`SelectToken::slot_idx` odczytuje numer slotu, `recv` pobiera wiadomość z odpowiedniego odbiornika; zniszczenie niezużytego tokenu zwalnia zarezerwowany slot.
+
+Gdy wiele odbiorników ma ten sam typ, użyj `TypedSelect`: slot przechowuje bezpośrednio `&R`, detekcja wywołuje monomorficzną metodę odbiornika bez przechodzenia przez wskaźnik funkcji w `SelVtable`; sprawiedliwość jest identyczna jak w `SelectMode::Rr`. `Select` dla jednorodnych aktywnych slotów również łączy cały przebieg skanowania w jedno wywołanie monomorficzne, ale wejście nadal przechodzi przez tabelę operacji; dla skrajnie wrażliwych na wydajność jednorodnych wielu-do-jednego wybieraj `TypedSelect`. Interfejs: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`; pod `rt` dodatkowo `select_timeout_async`. `TypedToken::slot_idx` zwraca slot, `recv(&R)` pobiera wiadomość.
+
+Poniższa demonstracja odpowiada `examples/typed_select.rs`:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// Jednorodne odbiorniki umieszczone razem, czas życia obejmuje selektor
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("nadawanie do pierwszego pierścienia");
+tx1.send(2).expect("nadawanie do drugiego pierścienia");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("po jednej wiadomości w każdym pierścieniu");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` tworzy wielostrumieniowy demultiplexer izomorficzny; `bounded_tx` i `bounded_tx_with_weight` podłączają nadajniki i zwracają `MTx`. Blokowe opróżnianie: `try_recv`, `recv`, `recv_timeout`; asynchroniczne: `recv_async`, `recv_with_timer`; `recv_timeout_async` pod `rt` ponownie używa koła czasowego. Każdy kanał w każdej rundzie opróżnia co najwyżej tyle wiadomości, co jego waga; `DEFAULT_WEIGHT` wynosi 128.
+
+### Kanał jednorazowy
+
+`oneshot::channel()` zwraca `(OneshotTx, OneshotRx)`. `send(self, val)` po stronie nadawczej można wywołać tylko raz; odbiornik odczytuje za pomocą `try_recv`, `recv`, `recv_timeout`.
+
+`OneshotPool::new(cap)` buforuje do `cap` rdzeni; `channel()` pobiera i zwraca po użyciu, kolejne zapytania najpierw reużyją rdzenie z cache.
+
+### Broadcast zamknięcia
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` zwracają `CloseHandle` i odbiornik.
+
+`CloseHandle` jest klonowalny; `tx_cnt` zwraca liczbę pozostałych uchwytów; `is_rx_dropped` sprawdza, czy wszyscy odbiornicy wycofali się; `close` jawno zużywa bieżący uchwyt. Gdy zwolniony zostanie ostatni uchwyt, `recv` po stronie odbiorczej zwraca błąd zamknięcia.
+
+### Grupa oczekujących
+
+`WaitGroup::new`, `with_data`, `with_threshold` tworzą grupę oczekujących; `guard` wyprowadza `WaitGuard`, destrukcja strażnika dekrementuje licznik; `set_threshold` dynamicznie zmienia próg wybudzenia; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` – zapytania i oczekiwanie.
+
+`InlineWaitGroup` przyjmuje próg jako stały parametr generic; oferuje `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; może być bezpośrednio osadzony w strukturze.
+
+### Pomiar pamięci
+
+`examples/mem_audit.rs` instaluje alokator liczący i wyprowadza trzy precyzyjne zdarzenia alokacji stosu dla każdego typu kanału: po konstrukcji, po nadaniu jednej wiadomości i po opróżnieniu – bloki zapasowe wciąż trzymane.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+Części inline są wyprowadzane osobno za pomocą `size_of`. Ograniczony pierścień i bloki wiadomości dominują po stronie stosu; uchwyty i tablice pasów dominują po stronie inline.
+
+### Zjednoczone operacje i błędy
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` umożliwiają jednolite przetwarzanie końcówek tego samego typu w kodzie generycznym.
+
+Błędy są rozróżniane według operacji: `TrySendErr` ma `Full`, `Closed`; `SendErr` oznacza, że wszyscy odbiornicy zamknęli; `SendTimeoutErr` ma `Timeout`, `Closed`; `TryRecvErr` ma `Empty`, `Closed`; `RecvErr` oznacza, że wszyscy nadawcy zamknęli; `RecvTimeoutErr` ma `Timeout`, `Closed`. Każdą pomyłkę nadawania można odzyskać wiadomość za pomocą `into_inner`.

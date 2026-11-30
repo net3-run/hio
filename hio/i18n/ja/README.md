@@ -6,11 +6,11 @@
 
 ## 主な特徴
 
-- 単一依存：アプリケーションでは `use hio::...` を書くだけで、バックエンドとドメインパッケージはフィーチャにより静的に組み上げられ、プラットフォーム選択は各呼び出しにまで影響しない。
+- 単一依存：アプリ側では `use hio::...` と書くのみで、バックエンドとドメインパッケージはフィーチャーによって静的に組み立てられ、プラットフォームの選択が毎回の呼び出しに反映されることはない。
 - コア毎専有：`Runtime` が 1 つコア 1 個を駆動し、タスクに `Send` は要求されない。ドライバー、バッファプール、キューはいずれもスレッドを越えない。
 - 静的プラットフォーム別名：`PlatPlatform`、`PlatDriver`、`PlatTopo`、`PlatWake` はコンパイル時にターゲット OS にバインドされ、ビジネスコードはこれに基づき単態化される。
 - ハードウェアプロファイル：`RuntimeBuilder` はプリセットとハードウェア検出に基づいてリング深度、待ち方式、ブロッキングプールの上限を導出し、`Runtime::profile` が実際に適用された値を報告する。
-- 二系統エントリ：`Runtime::block_on` で手動駆動、`#[hio::main]` と `#[hio::test]` はコンパイル時にシングルコアまたは対称マルチコアのエントリを組み立てる。
+- デュアルモードエントリ：`Runtime::block_on` は手動で駆動し、`#[hio::main]` と `#[hio::test]` はコンパイル時にシングルコアまたはSMPエントリを組み立てる。
 - 直交フィーチャ：ネットワーク、ファイル、DNS、TLS、HTTP、シグナル、チャネル、コア間メッシュがそれぞれ独立にゲートされ、有効化されていないレイヤーは依存グラフに含まれない。
 - bare-metal ファサード：`target_os = "none"` では `#![no_std]` + `alloc` でコンパイルし、ドメイン型は保持しつつ、ホスト専用の `Runtime` を削除する。
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` と `#[hio::test]` は [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) 経由で `macro` フィーチャ下で再エクスポートされる。デフォルトは `mode = "master"`、`mode = "each"` の場合は各コアで 1 つずつ実行し、コア 0 の値を返す。
+`#[hio::main]` と `#[hio::test]` は [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) によって `macro` フィーチャー下で再エクスポートされる。デフォルトは `mode = "master"`；`mode = "each"` の場合は各コアで1コピーずつ実行し、コア0の値を返す。
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### モジュールの再エクスポート
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc`、`hio::tty` がフィーチャに従い対応する crate の型を公開する。`hio::time` は `sleep`、`timeout`、`interval` を提供し、`hio::topo` はトポロジー探索、利用可能コアリスト、CPU バインドを提供する。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` と `hio::tty` はフィーチャーごとに対応するクレートの型を公開する。`hio::time` は `sleep`、`timeout`、`interval` を提供；`hio::topo` はトポロジー検出、使用可能なコア一覧、コアバインドを提供する。
 
 ## フィーチャゲート
 
 | フィーチャ | 連帯有効化                      | 追加機能                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | デフォルト | `macro`                         | `Runtime`、プラットフォーム別名とマクロエントリ       |
-| `macro`    | なし                            | `#[hio::main]`、`#[hio::test]`                        |
-| `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock`  |
-| `sync`     | なし                            | `hio::sync` シングルコア同期プリミティブ              |
-| `mesh`     | なし                            | `hio::mesh` コア間スケジューリング                   |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ブロッキングおよび非同期チャネル          |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                               |
+| `macro`    | なし                            | `#[hio::main]`、`#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+| `sync`     | なし                            | `hio::sync` シングルコア同期プリミティブ               |
+| `mesh`     | なし                            | `hio::mesh` コア間スケジューリング                     |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ブロッキング・非同期チャネル               |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | バックエンド `net`              | `hio::net` ソケット基盤                               |
-| `tcp`      | `net`                           | `hio::tcp` TCP ストリームとリスナー                   |
-| `udp`      | `net`                           | `hio::udp` データグラムとバッチ送受信                 |
-| `uds`      | `net`                           | `hio::uds` Unix ドメインソケット                      |
-| `dns`      | `net`、`udp`、`sync`            | `hio::dns` ネームリゾルバ                             |
+| `tcp`      | `net`                           | `hio::tcp` TCP ストリームとリステニング                 |
+| `udp`      | `net`                           | `hio::udp` データグラムとバッチ送受信                   |
+| `uds`      | `net`                           | `hio::uds` Unix ドメインソケット                       |
+| `dns`      | `net`、`udp`、`sync`            | `hio::dns` レゾルバ                                    |
 | `fs`       | バックエンド `fs`               | `hio::fs` 非同期ファイル                               |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ストリーム                             |
-| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP クライアント                          |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ストリーム                              |
+| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP クライアント                           |
 | `req-json` | `req`                           | JSON リクエストボディ                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` シグナルストリーム                      |
-| `shm`      | `chan`                          | `hio::shm` 共有メモリ                                 |
-| `watch`    | バックエンド `watch`            | `hio::watch` ディレクトリとマウント監視               |
-| `proc`     | バックエンド `proc`             | `hio::proc` 子プロセス                               |
-| `tty`      | バックエンド `tty`              | `hio::tty` ターミナル情報                             |
+| `signal`   | `hio_signal`                    | `hio::signal` シグナルストリーム                        |
+| `shm`      | `chan`                          | `hio::shm` 共有メモリ                                  |
+| `watch`    | バックエンド `watch`            | `hio::watch` ディレクトリとマウント監視                 |
+| `proc`     | バックエンド `proc`             | `hio::proc` サブプロセス                               |
+| `tty`      | バックエンド `tty`              | `hio::tty` ターミナル情報                              |
 | `ext`      | `fs`、`net` 拡張                | 拡張ファイルとソケットオプション                        |
 | `pass`     | `uds`                           | Unix ドメイン記述子の引き継ぎ                         |
-| `bare`     | `hio_bare`                      | bare-metal バックエンド                               |
+| `bare`     | `hio_bare`                      | バーンメタルバックエンド                               |
 | `full`     | すべて                          | 完全組み込み                                          |
 
 `target_os = "none"` では `bare`、`net`、`fs`、`watch` スライスのみ許可される：ホスト専用の `Runtime`、`chan`、`dns`、`mesh`、`signal`、`tls`、`mock` は bare-metal では利用不可であり、有効化すると `compile_error!` により明確な診断メッセージが出力される。

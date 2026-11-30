@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-Nucli de programació unicla de hio. Un fil del sistema operatiu és monopolitzat per un nucli d'execució; les tasques, la cua de tasques preparades, el rodat de temps i el pool de bloqueig pertanyen exclusivament a aquest fil. El camí calent de la programació no fa servir blocs ni emet instruccions atòmiques.
+El nucli de planificació mononuclear de hio. Un fil del sistema operatiu ocupa exclusivament un nucli d'execució; les tasques, les cues de llestos, la roda de temporitzadors i els piscs de bloqueig pertanyen tots a aquest fil. El circuit crític de planificació no fa servir panyos ni emet instruccions atòmiques.
 
 Proporciona tres coses a les capes superiors: crear i despertar tasques, despertar tasques segons un límit de temps, i delegar crides bloquejants en fils fora del nucli. Els esdeveniments de completament els injecta el conductor de la banda de la crida, de manera que el mateix nucli pot executar-se tant en conductors de plataformes reals com en un backend de proves determinista de memòria pura.
 
 ## Característiques principals
 
 - Comptació de referències amb biaix: la capçalera de tasca de 56 bytes utilitza un comptador normal al fil propietari; només els despertadors clonats entre nuclis fan servir el comptador remot; el despertar local, el clonat i l'alliberament són lectures i escriptures normals.
-- Les tasques no mantenen referències: les tasques derivades des del context del nucli només registren el fil associat i el número de context, estalviant un increment i un decrement de referència en la generació i l'alliberament respectivament; la bústia de recepció només busca pel número quan el tiquet torna.
+- Cau de tasques per pàgines: cinc classes de mida de 128 a 2048 octets es tallen en blocs alineats a 16 octets a partir de pàgines de 16 KiB; cada nucli guarda en memòria cau els blocs lliures; els circuits crítics de derivació i finalització no emeten instruccions atòmiques, i l'adreça no canvia durant el temps de vida de la tasca; quan tots els blocs d'una pàgina completa es devolven, la pàgina es lliura directament al distribuïdor global; una classe de mida que no s'ha utilitzat durant un cicle de 1 Hz també es buida de nou a la pàgina, de manera que un nucli inactiu no reté memòria durant temps excessius. Els futurs amb requeriments d'alineament superiors a 16 octets retrocedeixen a la distribució de memòria dinàmica.
+- Activació arrel sense àtoms: l'activador del futur arrel de `block_on` situa el comptador de referències i el bit d'activació en cèl·lules ordinàries del fil propietari; les activacions locals, les clonacions i les alliberaments no emeten instruccions atòmiques; només els activadors clonats a un altre fil es promouen a referències fortes i noten el cicle mitjançant camps atòmics. Les activacions entre nuclis s'emetten a través d'un lloc de ganxo sense panyos; ja no es fa servir un pany per a cada activació. Quan s'envia la senyal de tancament, primer s'espera que les senyals inter-nucli en curs finalitzin; després, les referències locals restants es converteixen en un comptador de referències fortes, i els activadors tardans els recull el darrer fil que els allibera.
+- Entrada única al cicle: l'executor fa només una entrada de context per torn; els tals d'activació, l'avanç del temps i l'impuls de tasques reutilitzen el mateix estat d'entrada; un torn sense temporitzadors mostra una mostra de recollida del rellotge cada 64 torns, i els cicles inactius o purament locals ja no criden el rellotge cada torn.
+- Gir adaptatiu impulsat per activacions remotes: només quan realment s'ha retornat un tal entre nuclis, o quan el futur arrel ha observat una activació remota, el pressupost d'aturada es reinicia a `SHORT_SPIN_CNT`; cada gir que no troba feina es redueix per la meitat. Un cicle d'E/S mononuclear pur, per tant, fa zero girs abans de la espera al nucli, i quan un productor remot fa un esclat, aprofita la següent activació immediatament després.
+- Les tasques no mantenen referències: les tasques derivades pel context del nucli només registren el número de context, el punter de la bústia i la generació; la creació i l'alliberament estalvien un compt de referències cadascun; els tals inter-nucli arriben directament a aquesta bústia, sense escanear el registre global. La bústia es reutilitza per generació; els tals caducats tornen al remitent, de manera que els activadors tardans no escriuen en un context nou.
 - Cua de tasques preparades sense allocacions: un anell fix de 2 KB resideix permanentment a la memòria cau de primer nivell; a més, hi ha un cau de despertar recent i una llista enllaçada intrusiva d'estopament que reutilitza camps de la capçalera de tasca; quan retrocedeix el pic, la cua torna a la seva ocupació fixa.
-- Temporització en temps constant: quatre nivells de rodat de temps de 64 caselles amb bitmaps ocupen 4 KB en total; el proper venciment es calcula en un sol pas mitjançant la rotació del bitmap i el compte de zeros de cua; les caselles buides s'ometen totes.
-- Recuperació de memòria inactiva: un ganxo de recuperació de 1 Hz avança amb el cicle; la taula de caselles, el pool de buffers o el conductor poden aprofitar-ho per retornar memòria física lliure, sense necessitat d'una tasca programada dedicada.
-- Pool de bloqueig amb inici diferit: el primer fil de treball només es crea quan arriba la primera tasca bloquejant; un cop superat el temps límit d'inactivitat, el fil s'acaba per si sol; els nuclis que no fan servir la capacitat de bloqueig no deixen fils residus.
+- Temporització en temps constant: una roda de temporitzadors de mapa de bits de quatre nivells amb 64 llocs ocupa en total 4 KB; el proper termini es calcula de cop mitjançant la rotació del mapa de bits i el comptador de zeros finals, i tots els llocs buits s'ometen. `with_tick_ns` permet canviar l'escala a 250 µs o 500 µs; la disposició de quatre nivells amb 64 llocs i l'ocupació de 4 KB no canvien, però la durada total representable es redueix segons l'escala; els terminis sub-escala segueixen un circuit ràpid de nanosegons precisos; quan no han vencit, la llista encadenada es manté intacta; en creuar nivells, la llista completa de vencuts es redistribueix per lots, i dins del mateix lloc es manté l'ordre FIFO. La cancel·lació en lot només fa un sol recalcul després de retirar el valor mínim actual, evitant re-escanejats individuals.
+- Planificació per grups ponderats: els grups de planificació auxiliars trien pel temps de funcionament virtual escalat mínim; la conversió de parts passa a utilitzar un recíproc en coma fixa precalculat, i es fa el càrrec amb una multiplicació-addició i un desplaçament a la dreta, sense divisions enteres; el càrrec mostra una mostra del rellotge monòton cada 8 tasques i s'acredita per tasca mitjançant la mitjana del lot, conservant la retroalimentació de parts i reduint les crides al rellotge; els nuclis que mai han utilitzat el grup auxiliar ometen completament la reinicialització en inactivitat.
+- Recollida de memòria inactiva: el ganxo de recollida de 1 Hz avança amb el cicle; les taules de llocs, els piscs de búfers o els controladors en poden aprofitar per devolver memòria física lliure, sense necessitat d'una tasca de temporització dedicada; els ganxos es desen en una taula de llocs densa amb generació, i tant el registre com la consulta de viabilitat són en temps constant; la instantani del cicle reutilitza el mateix buffer, i en estat estable ja no s'assigna; les classes de mida lliures de la taula de llocs de tasques també es penjen d'aquest cicle, i només quan realment hi ha blocs en memòria cau s'inclou el proper temps de recollida en el límit d'aturada.
+- Inici diferit del pis de bloqueig: el primer fil de treball només es crea quan arriba la primera tasca de bloqueig; un cop excedeix el temps d'inactivitat, el fil surt per si sol; els nuclis que no fan servir la capacitat de bloqueig no deixen fils residus; el resultat es devolup a través d'un canal de valor únic sense panyos; la part que espera no fa servir panyos en fer sondeig, i tant la cancel·lació com el tancament del pis es converteixen en errors explícits.
 - Tancament ordenat: l'executor primer tanca el despertar arrel, a continuació cancel·la les tasques actives, buida el rodat de temps i reunifica els fils de treball, i finalment lliura el conductor; els desperts tardans només arribaran a la senyal ja tancada.
+- `no_std` + `alloc` en doble via: el caràcter per defecte `std` proporciona el rellotge del sistema, el pis de fils de bloqueig i la conversió d'errors de la biblioteca estàndard; en desactivar el caràcter per defecte, el nucli de planificació, la roda de temporitzadors i la bústia de tals es compilen íntegrament; l'estat local el porta ara una interfície unificada de lloc; les plataformes bare metal poden registrar mitjançant `register_bare_tls_hook` un callback de "número de nucli actual + punter de lloc per nucli"; si no s'ha registrat, es retrocedeix al lloc estàtic integrat del nucli 0.
 
 ## Disposició dels fitxers
 
@@ -22,22 +26,27 @@ Proporciona tres coses a les capes superiors: crear i despertar tasques, despert
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Visió general a nivell de paquet i exportació de la interfície pública.                           |
 | `src/task.rs`           | Capçalera de tasca, comptació de referències amb biaix, màquina d'estats i mànec de tasca en cru. |
+| `src/slab.rs`           | Memòria cau de llocs de tasques per classe de mida a cada nucli, tall en pàgines de 16 KiB i recollida a nivell de pàgina.  |
+| `src/tls.rs`            | Lloc unificat per a l'estat local del nucli, local del fil amfitrió i callback de lloc per a bare metal.   |
+| `src/cold_mutex.rs`     | Mutuïtzació del circuit fred: `Mutex` de l'amfitrió o pany de gir d'un byte per a bare metal.      |
+| `src/portable.rs`       | Convergència del pànic, finalització per desbordament del comptador de referències i retrocés de cessió.             |
 | `src/waker.rs`          | Taula de despertar de doble camí, despertador de préstec i bústia de tiquets entre nuclis.        |
 | `src/queue.rs`          | Anell de tasques preparades, llista d'estopament, pressupost de cooperació i context del nucli.   |
 | `src/timer.rs`          | Rotat de temps, primitius de son i temps límit, programació periòdica i ganchos de recuperació.   |
-| `src/blocking.rs`       | Pool de fils de bloqueig creat sota demanda i amb sortida per inactivitat.                        |
+| `src/blocking.rs`       | Pis de fils de bloqueig creat sota demanda i que surt en inactivitat (només `std`).       |
 | `src/exec.rs`           | Cicle de l'executor, rellotge del sistema i ordre de tancament.                                   |
 | `src/join.rs`           | Mànec de connexió de tasca i extensions del resultat.                                             |
+| `src/comb.rs`           | `join`, `try_join`, `select` i `Either` sense assignacions. |
 | `src/error.rs`          | Causa d'error de la tasca.                                                                        |
 | `examples/exec_loop.rs` | Demostració completa: tasques derivades, cessió, programació, bloqueig i neteja en el tancament.  |
 
 ## Ús i interfícies
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! Impulsar un `Executor` sobre un backend mock determinista: derivar tasques,
+//! cessions col·laboratives, esperar `sleep`, `interval` i `timeout`, descarregar un
+//! tancament de bloqueig, muntar un ganxo de recollida de 1 Hz i demostrar que en destruir l'executor
+//! les tasques en segon pla es cancel·len.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// Compta el nombre de cicles de recollida rebuts.
 struct TickHook {
-  /// Number of offered ticks.
+  /// Nombre de cicles rebuts.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// Estableix un senyal quan el futur que el manté es descarta.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// Senyal compartit amb el fil principal.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// Valor de recollida per a la demostració.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// Sortida de la tasca derivada, llegida mitjançant `JoinResultExt`.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// Sortida de la tasca derivada per l'entrada lliure.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// Sortida del tancament de bloqueig descarregat.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// Nombre de cicles de recollida rebuts durant el son del futur arrel.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // La tasca derivada cedeix tres vegades abans de produir el valor.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // L'entrada lliure apunta al context en el que el fil actual ha entrat.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // El tancament de bloqueig s'executa fora del nucli i el resultat es devolup a través del cicle.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // Un cicle per període, proporcionat per la mateixa roda de 4 KB.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // El `sleep` intern supera el termini, per la qual cosa la cursa caduca primer.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // La tasca cancel·lada informa de la cancel·lació en lloc del valor de retorn.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // Després que el rellotge simulat superi un interval, el ganxo de 1 Hz es dispara.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // La tasca en segon pla s'atura aquí; en descartar l'executor, es cancel·la.
+    // La sondeja és capturada pel futur, de manera que una tasca no sondejada la descartarà igualment.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ Vegeu la demostració completa a `examples/exec_loop.rs`, que s'executa sobre un
 
 ### Executor
 
-`Executor<D, C = SystemClock>` associa un context de nucli amb un conductor.
+`Executor<D, C = SystemClock>` és un àlies de `ExecutorWithClock<D, C>` sota `std`, que lliga un context de nucli amb un controlador; en bare metal no hi ha rellotge del sistema, per la qual cosa `Executor<D, C>` ha de especificar explícitament el tipus de rellotge. Una sola estructura genèrica porta les dues configuracions, i l'ordre del cicle i del tancament s'escriu un cop sol.
 
-- `new`, `with_driver_clock`, `with_clock`: construeixen respectivament amb el rellotge del sistema, el rellotge propi del conductor o qualsevol rellotge.
+- `new`, `with_driver_clock`, `with_clock`: construeixen respectivament amb el rellotge del sistema, el rellotge propi del controlador o un rellotge qualsevol; `new` només és disponible sota `std`.
 - `driver`, `ctx`, `local_wake`, `enter`: recuperen el conductor, el context del nucli, el mànec de despertar del cicle o entren al context.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: deriven tasques, envien tancaments bloquejants o configuren el pool abans que es creï.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: derivar tasques, enviar tancaments de bloqueig, configurar el pis abans de crear-lo; els dos darrers només existeixen sota `std`.
+- `set_poll_budget`, `poll_budget`: instal·lar o llegir el pressupost de sondeig; `PollBudget` distingeix entre el pressupost de tasques col·laboratives i el pressupost de sondeig actiu en espai d'usuari; `from_mode` mapeja `PollMode::BusyPoll` a una finestra de gir que no supera 50 µs, i les estratègies d'espera restants mantenen el pressupost d'interrupcions.
 - `register_reclaim`, `unregister_reclaim`: afegeixen o eliminen ganchos de recuperació de 1 Hz.
-- `block_on`: impulsa el future arrel. Cada ronda, primer es buiden els tiquets inter-nucle, s'avança el cercle de temps i el ritme de recollida, i s'executa una ronda de pressupost cooperatiu; el camí ràpid de nucli únic entra directament a la ronda següent si la cua local, els tiquets pendent o l'activació de l'arrel encara tenen feina, i només espera quan els tres estan buits. Sense temporització i quan el runtime indica que `has_dirty_reclaim()` és fals, es passa `None` per a un bloqueig infinit; en cas contrari, l'espera és limitada segons el termini més proper. La comprovació de cua local buida només llegeix el comptador de longitud i no escaneja l'anell de preparats. La reentració dins d'un future impulsat per si mateix genera un error directe.
+- `block_on`: impulsa el futur arrel. Cada torn primer es buiden els tals inter-nucli, s'avancen la roda de temporitzadors i el cicle de recollida, i s'executa un torn de pressupost col·laboratiu; el circuit ràpid mononuclear entra directament al torn següent si la cua local, els tals pendents o l'activació arrel encara tenen feina; només quan els tres estan buits s'espera. Sense temporització i quan el controlador té `has_dirty_reclaim()` fals, es passa `None` per bloquejar indefinidament; en cas contrari, s'espera de forma acotada fins al termini més proper. La comprovació de cua local buida només llegeix el comptador de longitud, sense escanejar l'anell de llestos. En un torn on la roda no té terminis ni ganxos de recollida i el controlador no està brut, s'omet la lectura del rellotge; la lectura roman a la posició de l'últim avenç; els terminis relatius i els cicles periòdics muntats després primer actualitzen aquesta lectura amb el rellotge i després es resolen a temps absolut. Reentrar dins d'un futur que s'impulsa a si mateix retorna un error directament.
 - Implementa `Clock` i `LocalSpawn`; la destrucció tanca la senyal, cancel·la les tasques, reunifica els fils de treball i lliura el conductor en un ordre fix.
 
-`SystemClock` té `Instant` com a origen; la lectura és en nanosegons monòtons i exclou el temps de suspensió del sistema.
+`SystemClock` utilitza `Instant` com a origen; les lectures són nanosegons monòtons, excloent el temps d'hibernació del sistema; només es proporciona sota `std`. En bare metal, el trucador hi passa el propi `Clock` mitjançant `with_clock`.
 
 ### Context del nucli i tasques
 
@@ -189,31 +199,32 @@ Vegeu la demostració completa a `examples/exec_loop.rs`, que s'executa sobre un
 - `new`, `with_now_ns`: creen des de zero o amb una lectura donada.
 - `enter`: entra al context fins que el guarda es destrueix; `spawn` deriva tasques.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: executen un cicle de pressupost de cooperació, fins a l'inactivitat, o només processen tiquets remots.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: avancen i interroguen la línia temporal.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool`, `has_active`, `ready`, `wake_sink`, `shutdown_active`.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: avençament i consulta de la línia temporal; `next_deadline_ns` llegeix una memòria cau que s'actualitza en cada muntatge, desmuntatge i avençament; la consulta en si mateixa no pren la roda de temporitzadors.
+- `next_slab_reclaim_ns`: el proper cicle de 1 Hz de recollida de llocs de tasques lliures; només retorna un valor quan hi ha blocs en memòria cau.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` només existeixen sota `std`.
 
-`ReadyQueue` és una cua de tasques preparades sense allocacions, que ofereix `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` i consulta de longitud; `drive_budget` retorna `DriveStat { polled, has_more }`. La forma fixa la descriuen les constants `L1_RING_CAP`, `LIFO_STREAK_MAX` i `COOP_BUDGET`.
+`ReadyQueue` és una cua de llestos sense assignacions, accessible mitjançant `CoreContext::ready`; internament es compon de `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` i consulta de longitud; `drive_budget` retorna `DriveStat { polled, has_more }`. La forma fixa la descriuen les constants `L1_RING_CAP`, `LIFO_STREAK_MAX` i `COOP_BUDGET`.
 
-`spawn_local` i `try_spawn_local` deriven tasques al context actualment actiu; `yield_now` cedeix una vegada i delega la reprogramació a la banda FIFO. `RawTask` i `LocalWakeHandle` ofereixen programació, cancel·lació, despertar i connexió a nivell de tasca; `TaskSched` és el contracte del programador que porta la tasca, `TaskHdr` és la capçalera de tasca fixa de 56 bytes i `current_owner_id` retorna el número de propietari del fil actual.
+`spawn_local` i `try_spawn_local` deriven tasques cap al context actualment entrat; `yield_now` cedeix una vegada i encomana la reprogramació a l'extrem FIFO. `RawTask` proporciona planificació, cancel·lació, activació i connexió a nivell de tasca; `TaskSched` és el contracte de planificador que porta la tasca; `TaskHdr` és la capçalera de tasca de 56 octets fixos; `current_owner_id` retorna el número de propietari del fil actual.
 
-`JoinHandle<T>` implementa `Future<Output = io::Result<T>>` i ofereix `is_finished`, `cancel`, `detach` i `abort`. `JoinResultExt` afegeix al resultat `exec_error`, `is_cancelled`, `is_panicked` i `unwrap_or_cancel`, permetent tractar la cancel·lació i el pànic de manera diferenciada.
+La tasca de convergència que espera `JoinHandle<T>` es programa a l'extrem FIFO mitjançant la notificació de finalització en lloc del lloc d'activació més recent: les tasques del mateix nivell que acaben de finalitzar solen concloure al mateix torn; fer anar primer la part que convergeix només la faria bloquejar de nou. `JoinHandle<T>` implementa `Future<Output = ExecResult<T>>`; sota `std` aquest àlies és `io::Result<T>`, i en bare metal és l'`hio_trait::IoResult<T>` independent d'assignacions; proporciona `is_finished`, `cancel`, `detach` i `abort`. `JoinResultExt` ofereix sobre el resultat `exec_error`, `is_cancelled`, `is_panicked` i `unwrap_or_cancel`, permetent tractar la cancel·lació i el pànic de manera diferenciada.
 
 ### Programació temporal
 
-`TimerWheel` és un rodat de temps de bitmaps de quatre nivells; `new`, `arm`, `disarm`, `advance_into`, `clear`, `next_expiration` i `next_deadline_ns` cobreixen la instal·lació, la revocació, l'avançament i la consulta; `TOTAL_SLOT`, `WHEEL_SPAN` i `NS_PER_TICK` descriuen la seva escala fixa.
+`TimerWheel` és una roda de temporitzadors de mapa de bits de quatre nivells; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear` i `next_deadline_ns` cobreixen muntatge, desmuntatge, avençament i consulta; `SLOT_CNT`, `WHEEL_SPAN` i `NS_PER_TICK` descriuen els llocs fixos i l'escala per defecte; `tick_ns` i `span_ns` informen de l'escala en execució i de la durada màxima representable. `WHEEL_SPAN` es compta sempre en cicles (2²⁴ cops), de manera que `span_ns = WHEEL_SPAN × tick_ns`: per defecte 1 ms, uns 4,7 hores; 250 µs, uns 70 minuts; 125 µs, uns 35 minuts.
 
-`sleep` i `sleep_until` retornen un `Sleep` amb un `TimerNode` integrat, sense cap assignació de memòria; `timeout` i `timeout_at` retornen `Timeout<F>` i en cas de venciment reporten `Elapsed`; `interval` retorna `Interval`, i `tick` avança per períodes i omés els ticks acumulats. `Deadline` accepta `Instant` o una lectura en nanosegons.
+`sleep` i `sleep_until` retornen un `Sleep` amb un `TimerNode` incrustat, sense assignar memòria; el node s'inicialitza in situ a la primera sondeja, de manera que un `Timeout` el futur intern del qual ja està llest i que mai es sondeja només escriu la descripció del termini sense construir el node; `node` retorna `None` abans de la primera sondeja. `timeout` i `timeout_at` retornen `Timeout<F>`; el venciment informa `Elapsed`; `interval` retorna `Interval` i `tick` avança per període oment els cicles acumulats. `Deadline` accepta `Instant` (només `std`) o una lectura en nanosegons.
 
 `register_reclaim`, `try_register_reclaim` i `unregister_reclaim` gestionen els ganchos de recuperació de 1 Hz del context actiu, amb un període de `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` informa del nombre de nodes disparats i de ganchos executats en un sol avançament.
 
 ### Pool de bloqueig
 
-`BlockingPool` només crea el primer fil de treball en el primer `spawn`; els fils que superen `idle_timeout` en estat inactiu s'acaben per si sols.
+El pis de bloqueig en conjunt es troba sota el caràcter `std`. `BlockingPool` només crea el primer fil de treball en la primera `spawn`; els fils que excedeixen `idle_timeout` d'inactivitat surten per si sols.
 
 - `new`, `with_wake`: creen el pool sense o amb un origen de despertar del cicle.
 - `spawn`: envia el tancament i retorna `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observen els comptadors o tanquen el pool.
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`: límit per defecte `DEFAULT_MAX_THREAD`, inactivitat per defecte `DEFAULT_IDLE_TIMEOUT`.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: límit per defecte `DEFAULT_MAX_THREAD`, inactivitat per defecte `DEFAULT_IDLE_TIMEOUT`; `worker_init` és un ganxo que cada fil de treball executa un cop abans de la primera tasca; per defecte no fa res; la plataforma l'ha de fer servir per establir l'acoblament al nucli d'eficiència energètica o la QoS de segon pla.
 - `BlockingHandle` implementa `Future<Output = io::Result<R>>` i ofereix `is_finished`, `cancel` i `abort`; descartar el mànec cancel·la la tasca.
 - `spawn_blocking` i `try_spawn_blocking`: envien tancaments al context actualment actiu.
 
@@ -223,4 +234,4 @@ Vegeu la demostració completa a `examples/exec_loop.rs`, que s'executa sobre un
 
 La bústia de cada context de nucli es registra a un registre fragmentat pel fil propietari i el número de context; el mànec del productor només es recupera pel número quan el tiquet de la tasca torna. La bústia es dona de baixa només en tancar-se; els tiquets tardans els allibera el remitent al lloc.
 
-`ExecError` distingeix entre cancel·lació de tasca, pànic de tasca, absència de l'executor i executor tancat, i es pot convertir a `std::io::Error`.
+`ExecError` diferencia la cancel·lació de tasca, el pànic de tasca, la manca d'executor i l'executor tancat; sota `std` es converteix a `std::io::Error`, i en bare metal a `hio_trait::IoError`, codificant la causa concreta en el camp de codi de sistema original; `JoinResultExt` per tant encara pot distingir entre cancel·lació i pànic. `TaskWakeRef` manté un mànec d'8 octets sense atòmica; `TaskHdr` manté 56 octets; tots dos queden fixats en temps de compilació mitjançant `assert_size!`.

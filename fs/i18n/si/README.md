@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio හි අසන්ක්රීය ගොඩනැගුම් පද්ධති ස්ථරය.
+hio හි අසමන්විත ග්‍රාහක පද්ධති ස්ථරය.
 
 එය විවෘත කිරීමක්, නියත විස්ථාපන සංසරණ දෙකක් සහ නිදහස් ක්‍රියා කෞශල කාණ්ඩයක් මගින් ගබඩා ඉන්ජිනයට ඩිස්ක් අවශ්‍යතා සියල්ල ආවරණය කරයි: විස්ථාපනය අනුව කියවීම/ලිඛනය, තියර් තුනක දිගුකාලීනත්වය, අවකාශ වෙන් කිරීම, කේෂ් සඳහනුලුස්සුම්, දිටිනි මැඩපත්තර සිදු කිරීම, නැමය වෙනස් කිරීම සහ ලැයිස්තුගත කිරීම.
 
@@ -21,31 +19,30 @@ hio හි අසන්ක්රීය ගොඩනැගුම් පද්ධ�
 - ඩ්‍රයිවර් එක ඓතිහාසික වර්තමානයයි: `OpenOpt::new(driver)` ඩ්‍රයිවර් එක සොහොන් ගනී, `open` `File` පිරිවෙන්ම ආපසු ලබා දේ; `File` `AsyncReadAtRent`, `AsyncWriteAtRent` සහ `AsDriverFile` යන සියල්ලම ප්‍රයෝජනය කරයි, විස්ථාපනය අනුව කියවීම ඛණ්ඩාංකය ඉදිරියට ගෙන නොයයි, කියවන්නන් ගණනාකෞන් එකම හැන්ඩ්ල් එක බෙදා ගත හැක.
 - තියර් තුනක සමමුහුර්තතාව: `sync_data` දත්ත පමණක් බිමත යවයි, `sync_barrier` මෙටාදත්ත සමඟ බිමත යවයි, `sync_all` උෂ්මාංක ලිඛන කේෂ් පසු යයි (macOS හි `F_FULLFSYNC` යන අර්ථය).
 - සෙක්ටර් ස්වයංක්‍රීය එකතු කිරීම: `DirectBufWriter` අභ්‍යන්තරව සෙක්ටර්-සංවෘත බෆර් එකක් ගනී, සම්පූර්ණ සෙක්ටර් එකක් ලියූ වහාම බිමත යවයි, `flush` විට `FlushMode` අනුව අවසාන කොටස සම්පූර්ණ කරයි—ශූන්‍ය පුරවුම, හෝ මුල් සෙක්ටර් කියවා එහි අගපැසුම් බයිට් රැක ගනී. උෂ්ම මාර්ගයේ කිසිදු තීර් ද්‍රව්‍ය බෙදා ගැනීමක් නැත.
-- තටාකගත ප්‍රවාහ කියවීම/ලිඛනය: `FileBufReader` සහ `FileBufWriter` [BufPool](https://docs.rs/hio_buf) හි වෙතින් අවශ්‍යතා අනුව කොටස් භාර ගනී, හුදුක් වූ විට ආපසු දේ, නොලැවුනු හැන්ඩ්ල් මතකය නොවැයයි.
+- පූල-ප්‍රවාහ කියවීම/ලියීම: `FileBufReader` සහ `FileBufWriter` [BufPool](https://docs.rs/hio_buf) වෙතින් අවශ්‍යතාව අනුව ක්ෂේත්‍ර ඉෂ්ඨ කරන අතර, හිස් වූ පසු ආපසු ලබා දේ; නිවුල් හැසිරවුම් මතකය නොඅය කරයි.
 - හරස් අවශ්‍යතා රහිත ශූන්‍ය පිටපත්: `send_file` `SendFileDriver`, `AsDriverFile` සහ `AsDriverSock` පමණක් සීමා කරයි, පළමුව ගොඩනැගුම සහ සොකට් එකම ඩ්‍රයිවර් එකෙන් එන බව පරීක්ෂා කර, භටපට් ස්ථරයට `sendfile`, `SPLICE` හෝ `TransmitFile` ආරම්භ කිරීමට භාර දේ; මෙම පැකේජය නිසා ඕනෑම ජාලක මාර්ග පැකේජයකට අවශ්‍යතාවයක් නැත.
 - හැසිරවුම් රේඛීය මැට්ටේය: `close` හැසිරවුම පාහා කර ගෙන ධාවක අසමමුහුර්තව වසා දැමීම අපේක්ෂා කරයි; විනාශකාරකය `file_drop` හරහා ක්‍රියාකාරී ත්‍රේඩ් හි හැසිරවුම සමමුහුර්තව අත් හරවයි, ශුන්ය වෙන්කර ගැනීම්, ආධිකාරිකයක මත යැපීමකින් තොරව.
 
-## මාඩියුල් ව්‍යුහය
+## ග්‍රාහක විලාසය
 
-- `src/error.rs`: `FsError` හි `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` ශාඛා, `Result` මාරු නම සහ `std::io::Error` වෙත පරිවර්තනය.
+- `src/error.rs`: `FsError` හි `Io`, `InvalidSectorSize`, `DriverMismatch` අංශ, `Result` ආදේශය සහ `std::io::Error` වෙත පරිවර්තනය.
 - `src/opt.rs`: `OpenOpt` දාමගත නිර්මාපක, කියවීම/ලිඛනය, නිර්මාණය, අපීති නිර්මාණය, පැතලීම, අනුපිපිණි, සෘජු ලිඛනය, කේෂ්-රහිත සහ අයිතිකරු අංක ආවරණය.
 - `src/file.rs`: `File` හි විවෘත කිරීම, නියත සංසරණ, පුරවුම් කියවීම සහ හුදුක් ලිඛනය, සමමුහුර්තතාව, පැතලීම, වෙන් කිරීම, සඳහනුලුස්සුම, මෙටාදත්ත සහ වැසීම.
 - `src/op.rs`: මුළු ගොඩනැගුම් කියවීම/ලිඛනය සහ දිටිනි මැඩපත්තර කළමනාකරණ නිදහස් ක්‍රියා කෞශල, ඩ්‍රයිවර් සහ මාවත ලබා ගනී.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` සහ `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` සහ `FileBufWriter`, සහභාගි අවලම්බන නැවත උත්සාහ සහ සහකරණ ව්‍රත්තය.
+- `src/watch.rs`: `FileWatch`, අගමාලය නිරීක්ෂණය තනි ග්‍රාහක නාමයකට අසමත් කරයි.
 - `src/send_file.rs`: `send_file` සහ `send_file_fallback`.
 - `examples/fs_direct.rs`: බෆර්-රහිත ලිඛනයේ ඒකක ධාවක කැප්පු ලිවීම, ඉන්පසු තටාකගත කියවන්නෙකු හරහා කියවා පරීක්ෂා කිරීමේ සම්පූර්ණ දර්ශනය.
 
-## භාවිතා උදාහරණ
+## භාවිතය සහ අතුරුමුහුණත
 
 පහත සම්පූර්ණව ධාවනය කළ හැකි උදාහරණය `examples/fs_direct.rs` ගේ අනුරූපයයි:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! ක්ෂේත්‍ර-සංයුක්ත ලේඛකය මඟින් ඒක ඛණ්ඩ දිගැයුම් කුඩා කොටස් අබුෆර්ඩ ග්‍රාහකයකට ලියා, පසුව පූල-කියවුම්කරුවෙකු මඟින් ආපසු කියවයි.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! අනුකරණ පසුපසුපස පද්ධතිය උදාහරණය පුරා මතකය තුළ ග්‍රාහකය, එබැවින් සැබෑ විස්තාරකය වෙත ස්පර්ශ කිරීමකින් තොරව ඕනෑම පරිසරයක ධාවනය කළ හැක. සෑම ඉදිරියක්ම
+//! පහත කුඩා ව්‍රත්තය මඟින් ධාවනය කරන අතර, ඉග්න්රුව හැසිරවුම්කරුවෙක් අවශ්‍ය නොවේ.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// ලේඛකයට ලබා දෙන කුඩා කොටස් ප්‍රමාණය, ඕනෑම ක්ෂේත්‍ර-සංයුක්ත නොවන.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// උදාහරණ ලිවීමේ අගමාලය.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// ව්‍රත්ත පියවර අතර `fut` ප්‍රමාණවත් කරයි, එය සම්පූර්ණ වන විට දක්වයි.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // පසුපසුපස පද්ධතිය සපයා දක්වන විට ඉදිරියෙන්, අනුකරණ පසුපසුපස පද්ධතිය අබුෆර්ඩ ඉල්ලීම් ප්‍රතික්ෂේප කරයි.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ඕනෑම දිගැයුමක කුඩා කොටස්, ප්‍රවාහ-එකතු කොට සම්පූර්ණ ක්ෂේත්‍ර බවට.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // අවසාන ක්ෂේත්‍රයේ ශුන්‍ය පිරවීම තාර්කික දිගට අත්‍යාවි.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // එක් පූල ක්ෂේත්‍රයකින් ආපසු කියවයි, වර්ධිත බයිට එම නමුද ලැබේ.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` භූමිකාත්මක `hio_trait::OpenOpt` ගනී, `driver` බැඳුණු ඩ්‍රයිවර් එක ගනී.
+`raw_opt` මූලික `hio_trait::OpenOpt` ලබා ගනී, `driver` බැඳුණු ද්‍රවාහකය ලබා ගනී.
 
 ### නියත සංසරණ සහ ගබඩා නිරපදානය
 

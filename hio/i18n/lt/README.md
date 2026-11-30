@@ -6,11 +6,11 @@ Sluoksnių įjungimas pagal poreikį: tinklas (TCP/UDP/UDS), failai, DNS, TLS, H
 
 ## Pagrindinės savybės
 
-- Viena priklausomybė: programos rašo tik `use hio::...`, backendai ir srities paketai statinai surūšiuojami per savybes, platformos pasirinkimas nepatenka į kiekvieną šaukimą.
+- Vienas priklausomumas: aplikacija rašo tik `use hio::...`, backendai ir srities paketai statiniškai surengti pagal savybes, platformos pasirinkimas netaikomas kiekvieno kvietimo metu.
 - Vieno branduolio išskirtis: vienas `Runtime` valdo vieną branduolį, užduotims nereikalingas `Send`, variklis, buferių baseklas ir eilės neperžengia gimių.
 - Statiniai platformos aliasai: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompiliavimo etape prisiūjami tikslinei sistemai, verslo kodas pagal tai monomorfizuojamas.
 - Aparatūros profilis: `RuntimeBuilder` pagal iš anksto nustatytus ir aparatūros aptikimą išveda žiedo gylį, laukimo būdą ir blokuojančio baseklio limitą, `Runtime::profile` praneša iš tikrųjų galiojančias reikšmes.
-- Dvigubas įėjimas: `Runtime::block_on` – rankinis varymas, `#[hio::main]` ir `#[hio::test]` kompiliavimo etape surenka vienkelio ar simetrinio daugiajaudį įėjimą.
+- Dvimodis įėjimas: `Runtime::block_on` – rankinis valdymas, `#[hio::main]` ir `#[hio::test]` kompiliacijos metu surengia vienbranduvinį arba simetrinį daugiabranduolinį įėjimą.
 - Statmena savybė: tinklas, failai, DNS, TLS, HTTP, signalai, kanalai, tarpkuolinė tinklelis – kiekviena atskirai vartuojama, neįjungti sluoksniai nepatenka priklausomumo grafiko.
 - Nuogienio fasadas: esant `target_os = "none"` kompiliuojama su `#![no_std]` + `alloc`, srities tipai išlaikomi, šeimininko `Runtime` pašalintas.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ir `#[hio::test]` eksportuojami per [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) su `macro` savybe. Numatyta – `mode = "master"`; esant `mode = "each"` kiekvienas branduolys vykdo savo kopiją, grąžomas 0 branduolio vertė.
+`#[hio::main]` ir `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) `macro` savybėje iš naujo eksportuojami. Numatyta `mode = "master"`; `mode = "each"` – kiekvienas branduolis paleidžia po kopiją, grąžinama 0-ojo branduolio reikšmė.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Modulių eksportavimas
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ir `hio::tty` pagal savybes atveria atitinkamų crate tipus. `hio::time` teikia `sleep`, `timeout` ir `interval`; `hio::topo` teikia topologijos aptikimą, galimų branduolių sąrašą ir branduolių prisijungimą.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ir `hio::tty` pagal savybes eksportuoja atitinkamų crate tipus. `hio::time` teikia `sleep`, `timeout` ir `interval`; `hio::topo` teikia topologijos aptikimą, prieinamų branduolių sąrašą ir branduolių priskyrimą.
 
 ## Savybių vartai
 
 | Savybė     | Įtraukiama                      | Naujas gebėjimas                                     |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Numatyta   | `macro`                         | `Runtime`, platformos aliasai ir makro įėjimas       |
-| `macro`    | nieko                           | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Nėra                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | nieko                           | `hio::sync` vieno branduolio sinchronizacijos pirmininkai |
-| `mesh`     | nieko                           | `hio::mesh` tarpkuolinė apskaita                     |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blokuojantys ir asinchroniniai kanalai  |
+| `sync`     | Nėra                              | `hio::sync` vienbranduoliniai sinchronizavimo pirminiai vienetai                             |
+| `mesh`     | Nėra                              | `hio::mesh` tarpbranduolinis planavimas                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokuojantys ir asinchroniniai kanalai                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | backendas `net`                 | `hio::net` skelčių pagrindas                          |
-| `tcp`      | `net`                           | `hio::tcp` TCP srovė ir klausytuvė                    |
-| `udp`      | `net`                           | `hio::udp` duomenų paketai ir masinis siuntimas/gavimas |
-| `uds`      | `net`                           | `hio::uds` Unix srities skelčiai                      |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` skaituvas                                   |
-| `fs`       | backendas `fs`                  | `hio::fs` asinchroniniai failai                        |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS srovė                                   |
+| `net`      | backendas `net`                      | `hio::net` lizdų pagrindas                                |
+| `tcp`      | `net`                           | `hio::tcp` TCP srautas ir klausa                              |
+| `udp`      | `net`                           | `hio::udp` datagramos ir masinis siuntimas bei gavimas                          |
+| `uds`      | `net`                           | `hio::uds` Unix srities lizdai                             |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` sprendiklis                                    |
+| `fs`       | backendas `fs`                       | `hio::fs` asinchroniniai failai                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS srautas                                    |
 | `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klientas                               |
 | `req-json` | `req`                           | JSON prašymo kūnas                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` signalų srautas                         |
-| `shm`      | `chan`                          | `hio::shm` bendra atmintis                            |
-| `watch`    | backendas `watch`               | `hio::watch` katalogų ir montavimo stebėjimas         |
-| `proc`     | backendas `proc`                | `hio::proc` dukteriniai procesai                      |
-| `tty`      | backendas `tty`                 | `hio::tty` terminalo informacija                       |
+| `signal`   | `hio_signal`                    | `hio::signal` signalų srautas                                 |
+| `shm`      | `chan`                          | `hio::shm` bendrinama atmintis                                  |
+| `watch`    | backendas `watch`                    | `hio::watch` katalogų ir montavimų stebėjimas                          |
+| `proc`     | backendas `proc`                     | `hio::proc` dukteriniai procesai                                   |
+| `tty`      | backendas `tty`                      | `hio::tty` terminalo informacija                                  |
 | `ext`      | `fs`, `net` plėtiniai           | išplėstiniai failų ir skelčių parametrai              |
 | `pass`     | `uds`                           | Unix srities deskriptorių perdavimas                   |
-| `bare`     | `hio_bare`                      | nuogienio backendas                                   |
+| `bare`     | `hio_bare`                      | Nuogaparatinis backendas                                             |
 | `full`     | viskas                           | pilnas surinkimas                                      |
 
 `target_os = "none"` leidžia tik `bare`, `net`, `fs` ir `watch` plokšteles: šeimininko `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ir `mock` nuogienyje nepasiekiami – įjungus jas, `compile_error!` pateikia aiškią diagnostiką.

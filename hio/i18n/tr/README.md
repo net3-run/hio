@@ -6,11 +6,11 @@ Katmanlar ihtiyaca göre etkinleştirilir: ağ (TCP/UDP/UDS), dosya, DNS, TLS, H
 
 ## Temel Özellikler
 
-- Tek bağımlılık: Uygulama yalnızca `use hio::...` yazar; arka uç ve alan paketleri özelliklerle statik olarak toplanır, platform seçimi her çağrıya düşmez.
+- Tek bağımlılık: Uygulama yalnızca `use hio::...` yazar; arka uç ve alan paketleri özelliklerle statik olarak toplanır, platform seçimi çağrı başına düşmez.
 - Çekirdek başına tekil: Bir `Runtime` bir çekirdeği sürer; görevler `Send` gerektirmez; sürücü, tampon havuzu ve kuyrukların hiçbiri işler arası geçmez.
 - Statik platform takma adları: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` derleme zamanında hedef sisteme bağlanır; iş kodu buna göre monomorfize edilir.
 - Donanım profili: `RuntimeBuilder` önceden ayarlanmış profiller ve donanım algılamaya göre halka derinliği, bekleme yöntemi ve bloklu havuz sınırını türetir; `Runtime::profile` fiilen geçerli değerleri raporlar.
-- Çift modlu giriş: `Runtime::block_on` elle sürer; `#[hio::main]` ve `#[hio::test]` derleme zamanında tek çekirdekli veya simetrik çok çekirdekli giriş noktası oluşturur.
+- Çift mod giriş noktası: `Runtime::block_on` elle sürülür; `#[hio::main]` ve `#[hio::test]` derleme zamanında tek çekirdekli veya simetrik çok çekirdekli giriş noktasını oluşturur.
 - Ortogonal özellikler: Ağ, dosya, DNS, TLS, HTTP, sinyal, kanal ve çekirdekler arası ızgara birbirinden bağımsız olarak kapılıdır; etkinleştirilmemiş katmanlar bağımlılık grafiğine girmez.
 - Çıplak makine cephesi: `target_os = "none"` altında `#![no_std]` + `alloc` ile derlenir; alan tipleri korunur, konak'a özgü `Runtime` kaldırılır.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ve `#[hio::test]`, [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) tarafından `macro` özelliği altında yeniden dışa aktarılır. Varsayılan `mode = "master"`; `mode = "each"` iken her çekirdek bir kopya çalıştırır ve 0 numaralı çekirdeğin değerini döndürür.
+`#[hio::main]` ve `#[hio::test]`, [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) tarafından `macro` özelliği altında yeniden dışa aktarılır. Varsayılan `mode = "master"`; `mode = "each"` olduğunda her çekirdek kendi kopyasını çalıştırır ve 0 numaralı çekirdeğin değerini döndürür.
 
 ```rust
 use std::io;
@@ -84,7 +84,7 @@ async fn main() -> io::Result<()> {
 
 ### Modül Yeniden Dışa Aktarma
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ve `hio::tty` ilgili crate'in tiplerini özellik bazında dışa açar. `hio::time` `sleep`, `timeout` ve `interval` sağlar; `hio::topo` topoloji algılama, kullanılabilir çekirdek listesi ve çekirdek bağlama sağlar.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ve `hio::tty`, ilgili crate türlerini özelliklere göre dışa açar. `hio::time` `sleep`, `timeout` ve `interval` sağlar; `hio::topo` topoloji keşfi, kullanılabilir çekirdek listesi ve çekirdek bağlaması sağlar.
 
 ## Özellik Kapıları
 
@@ -92,28 +92,28 @@ async fn main() -> io::Result<()> {
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Varsayılan | `macro`                         | `Runtime`, platform takma adları ve makro girişleri |
 | `macro`    | Yok                             | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Yok                             | `hio::sync` tek çekirdekli eşzamanlama primitifleri  |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
+| `sync`     | Yok                             | `hio::sync` tek çekirdekli eşzamanlı ilkelere        |
 | `mesh`     | Yok                             | `hio::mesh` çekirdekler arası zamanlama              |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` bloklayıcı ve asenkron kanallar         |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Arka uç `net`                   | `hio::net` soket tabanı                              |
-| `tcp`      | `net`                           | `hio::tcp` TCP akış ve dinleme                       |
-| `udp`      | `net`                           | `hio::udp` datagram ve toplu gönderme/algılama       |
-| `uds`      | `net`                           | `hio::uds` Unix alan soketi                           |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` çözümleyici                               |
-| `fs`       | Arka uç `fs`                    | `hio::fs` asenkron dosya                             |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS akış                                  |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP istemcisi                            |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` bloklayıcı ve eşzamanlı olmayan kanallar  |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
+| `net`      | Arka uç `net`                   | `hio::net` soket altyapısı                           |
+| `tcp`      | `net`                           | `hio::tcp` TCP akışı ve dinleme                      |
+| `udp`      | `net`                           | `hio::udp` veriagram ve toplu gönderim/alma          |
+| `uds`      | `net`                           | `hio::uds` Unix alan soketi                          |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` çözümleyici                               |
+| `fs`       | Arka uç `fs`                    | `hio::fs` eşzamanlı olmayan dosya                    |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS akışı                                 |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP istemcisi                            |
 | `req-json` | `req`                           | JSON istek gövdesi                                   |
-| `signal`   | `hio_signal`                    | `hio::signal` sinyal akışı                            |
-| `shm`      | `chan`                          | `hio::shm` paylaşımlı bellek                          |
-| `watch`    | Arka uç `watch`                 | `hio::watch` dizin ve bağlama izleme                 |
-| `proc`     | Arka uç `proc`                  | `hio::proc` alt süreç                                 |
-| `tty`      | Arka uç `tty`                   | `hio::tty` uçbirim bilgisi                            |
+| `signal`   | `hio_signal`                    | `hio::signal` sinyal akışı                           |
+| `shm`      | `chan`                          | `hio::shm` ortak bellek                              |
+| `watch`    | Arka uç `watch`                 | `hio::watch` dizin ve bağlama dinleme                |
+| `proc`     | Arka uç `proc`                  | `hio::proc` alt süreç                                |
+| `tty`      | Arka uç `tty`                   | `hio::tty` uç birimi bilgisi                         |
 | `ext`      | `fs`, `net` genişletmeleri      | Genişletilmiş dosya ve soket seçenekleri              |
 | `pass`     | `uds`                           | Unix alan betimleyici aktarımı                       |
-| `bare`     | `hio_bare`                      | Çıplak makine arka ucu                               |
+| `bare`     | `hio_bare`                      | Yalın donanım arka ucu                               |
 | `full`     | Tümü                            | Tam kurulum                                          |
 
 `target_os = "none"` yalnızca `bare`, `net`, `fs` ve `watch` dilimlerine izin verir: konak'a özgü `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ve `mock` çıplak makinede kullanılamaz; etkinleştirilmeye çalışıldığında `compile_error!` ile açık bir teşhis verilir.

@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio-ийн DNS загсварлалтын давхарга. Энэ нь нэг цасны асинхрон ажиллагааны орчинд домен нэрийн асуулгыг гүйцэтгэж, `getaddrinfo` зэрэг синхрон блоклогч дуудгыг хөлбөмбөгийн пул руу зөөвөрлөхгүй болсон. Сокетууд [hio_net](https://docs.rs/hio_net) дотроос, илгээх/хүлээн авах драйвэр гэрээ [hio_trait](https://docs.rs/hio_trait) дотроос гардаг.
+hio-ийн DNS тайlbrlgyin tvshin. En ni tsel ner tsodrotny asuulagui guitsuglgedgi biis, `getaddrinfo` zereg tsynkhron blokzhog duudlagygi dahiiad horgudl pul ruu shilzhulggei. Socket-uuud [hio_net](https://docs.rs/hio_net)-eess iyrdgi bol ilgee/khvlneen draiberin gerel [hio_trait](https://docs.rs/hio_trait)-eess garaltai.
 
 Асуулгын мессежийг тогтсон стак буферт бичиж, хариуг анхны мессежин дээр загсвардаг; загсварсан үр дүнг TTL-ээр цэгэн дотор кэшлэж, ижил нэрийн параллель асуулгууд зөвхөн нэг нэтийн мессеж илгээнэ. Давхар стак доменүүдийг RFC 8305-ээр `A` ба `AAAA`-г параллель загсварч, дараа нь холилдсон хаягийн жагсаалтаар хурдны уралдаанаар холболт үүсгэнэ.
 
 ## Үндсэн онцлогүүд
 
-- Хуванцар нэгдэлгүй кодлох/загсрах: `encode_query` асуулгыг 512 байтын стак массив руу бичиж, `decode_reply` хариуг анхны байрлалаас уншиж байна. Компресс чиглүүрлэгч зөвхөн хойш чиглэлд хөдлөхийг зөвшөөрдөг; чиглүүрлэгчийн тоо, зорилтын хил ба нэрийн урт бүгд дээд хязгаартай, сөргүүд чиглүүрлэгч зурвасаар `PointerLoop` эсвэл `MalformedPkt` ирнэ.
+- Khailbargui niylburiyn kodchlol: `encode_query` asuulatygi 1232 oyiin stack array-d bichikh ba EDNS0 OPT bichigtei 1232 byte-iin UDP teegcheea medegdene; `decode_reply` hariug aguulakh bairndaa unshikh ba OPT-g alga bolgono. Kompresiin zaaagur zovkhon yag khoishoo chiglelde l zorilulgdana, chigleltilin too, zorilтын hila nerin urt bukh n khiazaaraal, muu ergeltilin zaaagur `PointerLoop` esvel `MalformedPkt` ogno.
 - Нямтай TTL кэш: тогтсон дээд хязгаартай давхар холбоотой LRU, зайгаар хуваагдсан холбоосноос дахин ашиглах, кэш хязгаарыг хүрсний дараа нэмэгдэхгүй. Өгөгдлийн бүрэлдэхүүн бүр абсолют дэрэгдэх цагийг бүртгэж, 1 Hz цэвэрлэх хугацаанд дэрэгдсэн өгөгдлийг хасдаг.
 - Явсаар асуулгуудыг нэгдүүлэх: ижил `(домен, төрөл)` параллель асуулгууд нэг `Notify`-г хуваасай, зөвхөн анхны дуудагч нэтэд хандаж, бусад дуудагчид сэрээс дараа нь ижил үр дүнг уншино. Ахлагийг цуцлах үед хугацаа давах үр дүнг хуваасай, дараах асуулгагчид эцэстэйгээр суудаггүй.
-- Давхар стак хурдны уралдаан: эхлээд `AAAA` ба `A`-г параллель асуулах, амжилттай багт зэрэг ашиглах; `A` нь эхнээ амжилттай байвал нөгө баг 50 миллисекундийн дараалал цуглуулж, нэг баг хулгай эсвэл хоосон бол нөгө баг өөрийн асуулгын хугацаа дахихаас хожом хүлээж, нэг багийн хулгайгаар түлхэгдэхгүй. Холболт үүсгэхдээ IPv6, IPv4 дараалж эргүүлэн зурвас, 250 миллисекундийн интервалд оролцоог эхлүүлдэг; зөвхөн явсаар оролцоо хулгайгаар дараагийн хаягийг зэрэг эхлүүлж, анхны амжилттай холболт бүх алдагдсан үүрэгтэйгүүдийг цуцлаж тэдгээрийн сокетүүдийг буцаана.
-- UDP ба TCP хоёр зам: энгийн хариу UDP-ээр дамжин; `tcp` онцлог ажиллагаатай ба драйвэр `TcpDriver` гэрээг хийвэл, огтлогдсон тэмдэгтэй хариу автоматаар хоёр байтын уртын урьд зурвастай TCP асуулгаар хөрвүүлэнэ.
-- Системийн тохиргоо: `load_system_cfg` нь `/etc/resolv.conf` ба `/etc/hosts`-ийг уншиж байна. Файл байхгүй үед `127.0.0.1:53` ба хоосон хостын хүснэгт рүү буцааж, хайрцаг ба Miri орчинд үйлдэл ижил байна.
+- Hoiron stack-in race: `AAAA` ba `A`-gi zeragsa asuuna. `A` eklagd amжилtтай bol `AAAA` 50 ms-iin khoorgon khugatsaa avna; `AAAA` eklagd амжилттай bol `A` asuulthygi urgeljululni, uchir n' bukh IPv6 oroldlogo amжилтгүй bol zovkhon IPv4 zhagsaaltaar bucaj боломжтой. Neg bag амжилтгүй esvel hooson bol nogoo bag oeiriin asuulthin timeout khurtel urgeljluulen hulee, neg bagin амжилтгүй болgoroо omno zeragsagi tasalguy. Holboltoo uigshegdede IPv6, IPv4-iig eeljlegeer erelegi ba 250 ms-in intervalaar oroldlogygi ekhlulgnei; zovkhon gancaaraa yaj bui oroldlod amжилтгүй bol daraagyn khayagi shud ekhlulgnei, ekhnii амжилттай holbolt bukh амжилтгүй daalglavygi tsutsakh ba tdegeerin socket-iig daхин huuleen avna.
+- UDP ba TCP gesen hoiron zam: heviin hariu UDP-gaar yavna, nerin serveriin socket ba khvlneen buffer serverээр daхин ashihgldana; `tcp` feature-iig idvekhzhuleesn bolon draiber `TcpDriver`-iin khizraaleesni uede, khemniliin temdegtei hariu автоматаар hoiron byte-iin urtin prefix-tei TCP asuult bolj shilzhinei.
+- Sistemin tohirgoo: `load_system_cfg` Unix-d `/etc/resolv.conf` ba `/etc/hosts`-iin unshda; Windows-d `%SystemRoot%\System32\drivers\etc\hosts`-iin unshij, mon `localhost`-iin loopback khayagi urgeljlugen nemni. Fail oldson gui uede `127.0.0.1:53` ba khooson host table-ruu butsna, sandbox ba Miri orkhind hev ni hevereg ulden.
 
-## Модулийн бүтэц
+## Failin baydal
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` ба компресс чиглүүрлэгчийн хамгаалалт.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` ба `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU зайн хүснэгт ба явсаар асуулгуудын нэгдүүлэлт.
-- `src/resolver.rs`: `Resolver`, хостын хүснэгт, кэш, UDP асуулга ба TCP буцалтыг хариуцсан.
+- `src/resolver/`: `Resolver` — host table, cache, UDP asuult ba TCP fallback-in kharilagch; `mod.rs` — khivaasan state ba gan tsuults nuuts, `future.rs` — belen esvel biyedeghtei return type, `udp.rs` ba `tcp.rs` — khargalsan hoiron transmission zam.
 - `src/eyeball.rs`: хаягийн холилдос, давхар стак загсварлын хурдны уралдаан ба холболтын хурдны уралдаан.
 - `examples/dns_resolve.rs`: загсварлалт, хаягийн холилдос ба хурдны уралдааны бүрэн үзүүлэн.
 
-## Хэрэглээгийн жишээ
+## Ashiglalt ba intserfis
 
 Доорх бүрэн ажилладаг жишээ `examples/dns_resolve.rs`-тэй нийцэж байна:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Hoiron stack neree tailbrlaj, garan khyagudaar race ekhlulgnei.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Program tordokhoy memory backend-d ajilldag: neg daalgav nerin serveriin emeerlog hiih, tayarlagch simulation
+//! network-eer bodit datagram ilgeekh aava, executor simulation clock-in kodolgono. Imed khvglgdesn khyagyn daraal yaar ch
+//! platformd negen adil baina.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp`-iin idvekhzhulseesneer, jishii mon [`hio_dns::connect_happy`] ashiglan tailbrlaj
+//! holboltooi uigshei: ekhlad TCP-eer khemnilesn UDP hariugi daхин oroldodog, daraa nih ijl holbolton race-iin khreglenei.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Jisheii holboltonin port.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Jishee serveriin bukh hariu ilgekh TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Bind-gui streaming socket-iig neej khlaltand aava.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Loopback voremen portdeer datagram socket-iig bind hiih.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Hariu flagiin orii uildverlkh, sonokh khemnel flag-iig tokhirokh.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query`-iin asuultyi ekho hariulaj, loopback khayagyn hariu negi nemj ogno.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Asuulthin tsuiyin EDNS0 OPT hariund ekho hariulkgui.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A`-d `127.0.0.1`, `AAAA`-d `::1` hariulaj, tsirkhl khyagdakh khurtel.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Загсварлалтын интерфейс
 
-`Resolver::resolve` нь хостын хүснэгт, TTL кэш, явсаар нэгдүүлэлт, UDP асуулгын дарааллаар утгыг авч, асуулга төрлийн хаягийн жагсаалтыг буцаана. Домен нэрийг нэгдмэл бага үсэг болгож эсвээр цэгийг хасан; IP олонлоос зэрэг өөрийгөө буцаана.
+`Resolver::resolve` host table, TTL cache, yaj bui niyilber, UDP asuulthin daraalaar utgaa avdag, asuult torliin khayagyn zhagsaalt `AddrList` (`SmallVec<[IpAddr; 4]>`, erviin negde khedun khyag khailbar avdag-gui)-iin butsana. Domen nereii n'egtlgen khvtu khakh bolgon oorchlokhi ba tsuiyin tset khasaгdana; IP literal oeirseoo butsana.
 
-`Resolver::resolve_auto` нь `tcp` онцлог ажиллагаатай үед ашиглагдана. Энэ нь эхлээд ижил UDP замаар хөдлөж, огтлогдсон тэмдэгт хүлээн авснаар автоматаар TCP асуулгаар хөрвүүлж, бүрэн үр дүнг ижил кэштэйгээр бичнэ.
+`Resolver::resolve_one` ni ijl host table-in tsinkhron gants khayagyn probe: ner khaviin kheveer, mon bitchig zovkhon neg asuult bagin khayagtai baih uede shud `IpAddr` butsana, future uildverlgui, zovkhon neg khayag kheregtiig medekh caller-d tokhiromjtoui; busad tokhiodold `None` butsana, `resolve` cache bolon network-iin urgeljluulen shalgana.
+
+Eni `ResolveFuture` butsana: gants khayagyn host table-d tsuukh uede nerin standardzhluulaltai alga bolgono, zovkhon ganca khayagyi khdgalan ekhnii poll uede khuraaj butsana, table shalgakh ba ene khuraalt hoirulaa caller-d inline orno; cache esvel busad host table-d tsuukh uede mon ekhnii poll-d shud ur dun ogno; zovkhon bodit asuult ekhlakh uede l boxing ba transmission zardal tolno, mon network state machine-iig trait object-oor box hiinai, future type-ud mon tuunii konkret type parameter-iig daхин dachaagui.
+
+`Resolver::resolve_auto` ni `tcp` feature-iig idvekhzhuleesni uede khergelegdel bolomjtoi. Eni ekhlad ijl UDP zamаар yaj, khemniliin flag-iig avsni daraa автоматаар TCP asuult ruu shilzhinei, buuren ur dungi ijl cache-d bichini; kernel khet urt datagramyg oeirin buffer-d khemnhesen, imd khemniliin flaggui боловch tailbrlgdagkhuugi harsuu mon TCP zamаар shilzhulgnei.
+
+`Resolver::resolve_txt` TXT bichigtei asuulaj, burun tekis blok-uudiig butsana. TXT ni khayagyn hariu bish tul khayagyn cache-d orokhgui.
 
 `connect_happy` мөн `Resolver::resolve_auto`-ээр давхар стак хаягийг загсварч, иймээс огтлогдсон UDP хариуг TCP-ээр зэрэг зурвасаар, дараа нь холболтын хурдны уралдаан руу орно.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Кодлох/загсрах интерфейс
 
-`QType` нь `A` эсвэл `AAAA`-г илэрхийлнэ. `encode_query` нь дуудагчийн 512 байтын массив руу нэг рекурсив асуулгыг бичиж уртныг буцааж; `decode_reply` нь транзакцийн дугар, хариу бит ба компресс чиглүүрлэгчийг шалгаж, огтлогдсон тэмдэг, хамгийн бага TTL ба хаягийн бичлэгийг гаргаж авна.
+`QType` ni `A`, `AAAA` esvel `TXT`-iin ilerhiilnei. `encode_query` caller-in 1232 byte-in array-d EDNS0 OPT-tei rekurсив asuultyi bichij urtyi butsana; `decode_reply` transaction number, response bit ba compression pointer-iin shalgaj, khemniliin flag, khamgin baga TTL ba khayagyn bichigteiig garhaj avna. `decode_txt_li` ijl packet-in TXT bichigteiig tailbrlana.
 
 ## Тохиргооны интерфейс
 
-`DnsCfg` нь нэрлэгчийн серверийн жагсаалт, хостын хүснэгт, нэг удаагийн хугацаа дахь болон дахин оролцох тоог хадгална. Дутуу хугацаа 250 миллисекунд, дахин оролцох хоёр давтагдана.
+`DnsCfg` ni nerin serveriin zhagsaalt, host table, gan tsui timeout ba daхин oroldokh toog khdgalna. Default timeout 250 ms, daхин oroldokh 2 ergen. `with_host_map` ni `AddrList` bolgon khovruuliin zovkhoorgoch yaar ch utgyi khuleen zovkhooroni, `HashMap<String, Vec<IpAddr>>` bolon `parse_host_file`-iin ur dungi shud damzhulgnoi.
 
 `parse_resolv_conf` ба `parse_host_file` нь цэвэр текстийн загсварлалтын функцүүд, файлын системд хандахгүй. `load_system_cfg` нь платформын файлуудыг уншиж тохиргоо руу бөглөж; файл байхгүй үед хулгана сервер ба хоосон хостын хүснэгтийг хадгална.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` нь IPv6, IPv4 дараалж эргүүлэн зурвас үйлдвэрлэнэ.
 
-`race_resolve` нь хоёр багын хаягийг параллель загсварч, эхэнд ирсэн багт зэрэг ашиглаж, нөгө баг 50 миллисекундийн дараалал цуглуулна.
+`race_resolve` ni hoiron bagin khayagi zeragsa tailbrlana. `A` eklagd orson uede `AAAA` 50 ms-in khoorgon khugatsaa avna; `AAAA` eklagd orson uede `A` urgeljluulen ajilhana, IPv4 fallback zhagsaaltyi khdgalna.
 
 `race_connect` нь өгөгдсөн интервалд нэг нь нэгээр холболтын оролцоог эхлүүлж, анхны амжилттай үр дүн ирснээр бусад үүрэгтэйгүүдийг цуцална.
 

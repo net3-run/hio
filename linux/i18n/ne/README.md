@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio runtime को Linux backend, `io_uring` मूल kernel interface माथि प्रत्यक्ष रूपमा निर्मित, single-core execution loop को लागि topology detection, hybrid wake, fixed file slots, TCP, kernel TLS, UDP batch processing र segment aggregation, Unix domain sockets र file async primitives प्रदान गर्छ।
+hio runtime को Linux backend, जसले `io_uring` completion-type event loop र `epoll` readiness-type event loop दुवै प्रदान गर्छ; सिङ्गल core execution loop को लागि topology probe, cross-thread wakeup, fixed file slot, TCP, kernel TLS, UDP batch र segmentation aggregation, Unix domain socket, र file async primitives प्रदान गर्छ।
 
-Completion-type kernel requests return गर्दा सम्म buffer र descriptor state पकई रहन्छन्, र साधारण system thread ले कुनै पनि ring सम्बन्धित हुँदैन। `hio_linux` ring instances, in-flight slots र buffer pool लाई single worker core मा pin गर्छ, र cross-thread को लागि केवल wake handle `LinuxWake` साझा गर्छ; wake प्रथम shared atomic awake flag प्रयोग गर्छ, र same-process worker core ले directly message ring मार्फत completion event dispatch गर्न सक्छ।
+एक release ले runtime environment अनुसार backend आफ्टो छान्छ: नयाँ kernel ले `io_uring` लिन्छ, पुरानो kernel वा restricted container ले `epoll` मा fallback गर्छ। दुवै loop ले समान public type share गर्छन्, `LinuxDriver` र सबै handle compilation-time backend enum हुन्, protocol layer ले actual implementation को ज्ञात हुनु पर्दैन।
+
+Completion-type kernel request return भएसम्म buffer र description state हराइरकछ, ordinary system thread कुनै ring मा affiliated हुँदैन। `hio_linux` ले ring instance, in-flight slot र buffer pool सिङ्गल worker core मा pin गर्छ, cross-thread मा केवल wakeup handle `LinuxWake` share गर्छ; wakeup ले shared atomic awake flag बाट प्राथमिकता दिन्छ, same process को worker core ले message ring बाट completion event direct delivery गर्न सक्छ।
 
 ## मुख्य विशेषताहरू
 
+- Dual backend auto-adaptation: `LinuxBackend` ले auto, forced `io_uring`, र forced `epoll` मा भेद गर्छ; auto mode ले probe conclusion लाई process-level tri-state cache (अज्ञात, उपलब्ध, उपलब्ध छैन) मा राख्छ। अज्ञात हुँदा पहिले `io_uring_disabled` हेरेर actual ring बनाउँछ, सफल भए उपलब्ध record, capability reject भए उपलब्ध छैन record; उपलब्ध हुँदा direct ring बनाउँछ, runtime मा disable भए उपलब्ध छैन record; उपलब्ध छैन हुँदा direct `epoll` लिन्छ। transient resource shortage मा केवल fallback, cache परिवर्तन गर्दैन।
+- Fail भए fallback: `io_uring_setup` ले `ENOSYS`, `EPERM`, `EACCES`, वा `EINVAL` return गर्दा permanent उपलब्ध छैन record र `epoll` मा switch; `io_uring_disabled=2` system probe गर्दैन। transient shortage बाहेकका अन्य error लाई as-is upthrow र cache गर्दैन।
+- Handle cross-backend immediate error: `epoll` loop को socket वा file लाई `io_uring` driver मा दिँदा `InvalidInput` पाइन्छ, त्यो loop मा affiliated नभएको descriptor छुन्छैन।
 - Zero-wrapper kernel interface: submission queue entries, completion queue entries र shared ring header लाई kernel ABI मा byte-by-byte map गरिन्छ, compile-time size र offset assertions द्वारा validate गरिन्छ, र third-party wrapper library बाट होइन।
 - Progressive feature negotiation: ring initialization kernel version support को आधारमा `EINVAL` flags फर्काएर degrade गर्छ, opcode probing र ring descriptor registration दुवै best-effort enable गर्छन् र availability नभए generic path मा fall back गर्छन्।
 - Hybrid cross-core wake: `LinuxWake` awake flag, `eventfd` र target ring descriptor पकई राख्छ; target core dormant नभएको बेला system call trigger हुँदैन, cross worker core मा `IORING_OP_MSG_RING` zero-handle delivery ले priority राख्छ, र ordinary thread `eventfd` मा fall back गर्छ।
@@ -17,41 +20,43 @@ Completion-type kernel requests return गर्दा सम्म buffer र d
 - एकल स्लट खोज: सम्पन्न इभेन्टले एउटै `get_checked_mut` ले एकासै जनरेसन प्रमाणित गरी स्लट प्राप्त गर्छ, मुक्त भइसकेका वा अवधि सकिन पुगेका कम्प्लेक्सन सिधै खारेज गरिन्छन्, दोहोरो तालिका-खोज हुँदैन।
 - सिंक्रनस डिस्ट्रक्सन: `LinuxFile` र `LinuxSock` एक-कोर `Rc<OwnedFd>` साझा गर्छन्, चल्दै गरेका प्रत्येक अपरेसनले क्लोन धेरथुन्छ; `Drop` ले डिफाल्ट `file_drop` / `sock_drop` मार्फत कल गार्ने थ्रेडमा क्यान्सेल-सुरक्षित रूपमा रिहाइन्छ, कुनै कार्य क्युमा जोडिँदैन।
 - सशर्त निष्क्रिय रिक्लेम: `has_dirty_reclaim` slab मा रिक्लेमयोग्य पृष्ठ देखिए, रिक्लेम हुक दर्ता गरियो, वा स्टेजेड बफर रिटेनसन-सीमा ओगटियो तब मात्र सत्य हुन्छ; त्यसैले निष्क्रिय-लुपले अमालमा ब्लक हुन सक्छ स्पिनिङ नगराइरहँदा।
-- Orthogonal feature slices: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` 각각 independently gated compilation; non-Linux targets ले normally compile गर्न सक्छन्, र केवल `LinuxError` export गर्छन्।
+- Orthogonal feature slices: `uring`, `poll` र `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` सबै independently gated compilation; non-Linux target मा empty crate compile हुन्छ, upper layer workspace ले cross-platform check पूरा गर्न सक्छ।
+- Hardware र environment probe: `tune` module ले `topology/core_type` र `cpu_capacity` पढेर Perf/Eff core भेद गर्छ (file नभए वा value अज्ञात भए सबै Perf मान्छ), current process को cgroup v2 `cpu.max` (वा v1 `cpu,cpuacct` mount तहको `cpu.cfs_quota_us`) ancestor chain बाट CPU quota decide गर्छ, र ACPI platform level वा battery state बाट low-power mode decide गर्छ; `profile_env` ले result लाई `ProfileEnv` मा assemble गर्छ। `probe_eff_cpu_li` ले same probe मा energy-efficiency core list दिन्छ, `confine_eff_cpu` ले blocking worker लाई त्यो set मा confine गर्छ, `bind_local_numa` ले पहिलो permitted core को NUMA node मा `MPOL_PREFERRED` set गर्छ, topology already holding caller ले `bind_local_numa_node` use गरेर direct node specify गर्छ; kernel support नभए, permission नपुगे वा node out-of-bounds भए `false` return गर्छ, fail गर्दैन।
+- Shared Linux primitives: topology, clock, signal engine, batch directory scan, process spawn, shared memory, file watch, र kernel TLS ले [hio_linux_sys](https://docs.rs/hio_linux_sys) मा centralized implementation, यो crate ले contract binding र re-export मात्र गर्छ।
 
 ## Feature gating
 
-| Feature name          | Linked enable                      | New capabilities                                                                                                          |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Default empty feature | None                               | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                      |
-| `net`                 | None                               | Sparse fixed file slot table, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                               |
-| `tcp`                 | `net`                              | `TcpDriver` implementation, buffer ring managed receive (including `ENOBUFS` refill) र `SEND_ZC` zero-copy write fallback |
-| `ktls`                | None (`tcp` सँगै enable गर्नुपर्छ) | `SOL_TLS` / `TCP_ULP` key installation र `AsKtlsFd`                                                                       |
-| `udp`                 | `net`                              | `UdpDriver` implementation, 64-packet batch send/receive, GSO/GRO segment aggregation र non-blocking burst fast path      |
-| `uds`                 | `net`                              | `UdsDriver` implementation, `AF_UNIX` path र abstract socket async connect/receive/send                                   |
-| `fs`                  | None                               | `LinuxFile`, `FsDriver` positioned read/write, `O_DIRECT`, `fsync`/`fdatasync`, pre-allocation र directory management     |
+| feature नाम   | साथै on हुने              | नयाँ capability                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| default feature | `uring`, `poll`       | dual backend selectable                                                                                   |
+| `uring`  | none                    | `io_uring` completion-type loop, raw ring opcode `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` readiness-type loop                                                                             |
+| `net`    | none                    | दुई backend share गर्ने `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` fixed file slot table |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` buffer ring managed receive (सहित `ENOBUFS` refill) र `SEND_ZC`, `epoll` readiness-driven send/receive   |
+| `ktls`   | none                    | `SOL_TLS` / `TCP_ULP` key installation; `tcp` साथै on भए `LinuxSock` ले `AsKtlsFd` implement                      |
+| `udp`    | `net`                 | `UdpDriver`, 64-packet batch send/receive र non-blocking burst fast path; `io_uring` मा GSO/GRO segmentation aggregation                   |
+| `uds`    | `net`                 | `UdsDriver` implementation, `AF_UNIX` path र abstract socket async connect/send/receive                                       |
+| `fs`     | none                    | `LinuxFile`, `FsDriver` fixed read/write, `O_DIRECT`, `fsync`/`fdatasync`, preallocation र directory management            |
+| `signal` | none                    | `SignalDriver`, `LinuxSignal`; दुई backend share `sigaction` handler र wakeup descriptor slot                   |
+| `shm`    | none                    | `ShmDriver` र `LinuxShm`                                                                      |
+| `proc`   | none                    | `ProcSpawnDriver`, `proc_spawn` र `proc_kill`                                                  |
+| `tty`    | none                    | `TtyDriver` र `LinuxRawGuard`                                                                 |
+| `watch`  | none                    | `WatchDriver`, directory watch, process exit wait र raw descriptor wait                                           |
 
-`fs` र `tcp` दुवै enable गर्दा, `LinuxDriver` additionally `SendFileDriver` implement गर्छ, र pipe pool को सहायताले `splice` मार्फत file-to-socket zero-copy transfer पूरा गर्छ।
+कमति `uring` वा `poll` मध्ये एक आवश्यक, अन्यथा Linux target compile fail। `fs` र `tcp` दुवै on भए, `LinuxDriver` ले `SendFileDriver` additionally implement: `io_uring` ले pipe pool `splice` लिन्छ, `epoll` ले `sendfile` लिन्छ।
 
 ## File layout
 
+यो crate ले backend selection र portable handle layer मात्र राख्छ, दुई event loop को implementation आफ्नै backend crate मा हुन्छ।
+
 - `src/lib.rs`: module organization, feature gating र crate root public exports।
-- `src/error.rs`: `LinuxError` र `io::Error` मा conversion।
-- `src/topo.rs`: `LinuxTopo` topology resolution (cgroup/cpuset quota पालना गर्दै) र `LinuxClock`।
-- `src/uring/abi.rs`: `io_uring` kernel structs, constants, `op_code` र system call wrapper।
-- `src/uring/ring.rs`: ring memory mapping, submission र completion cursor advancement।
-- `src/uring/mod.rs`: `LinuxPlatform` र `LinuxDriver` event loop implementation।
-- `src/wake.rs`: atomic awake flag, `eventfd` र message ring wake implementation `LinuxWake`।
-- `src/cancel.rs`: `UringOp`, `OpFuture` cancellation/reclamation state machine र timeout primitives।
-- `src/net.rs`: sparse fixed file slots, `LinuxSock`, `UnboundSock`, `LinuxBufPool` र `NetDriver`।
-- `src/bufring.rs`: kernel-registered buffer ring `PbufRing` र slot reclamation।
-- `src/tcp.rs`: `TcpDriver`, vector send/receive र `MSG_FASTOPEN` connect।
-- `src/tcp_zc.rs`: managed receive, buffer ring `ENOBUFS` self-heal र `SEND_ZC` zero-copy send।
-- `src/ktls.rs`: `SOL_TLS` key structs र `install_ktls_key`।
-- `src/udp.rs`: `UdpDriver`, GSO/GRO control message encoding/decoding र unavailable kernel को लागि auto fallback।
-- `src/uds.rs`: `UdsDriver` र orphan connection receive descriptor reclamation।
-- `src/fs.rs`: `LinuxFile` र `FsDriver` full async file, directory र sync primitives।
-- `src/splice.rs`: pipe pooling management र `SendFileDriver`।
+- `src/tune.rs`: P/E core type र energy-efficiency core list, cgroup CPU quota, low-power state र NUMA local binding probe।
+- `src/select/mod.rs`: `LinuxBackend` selection, one-time probe, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` र सबै handle enum को contract forwarding।
+- `src/select/net.rs`: दुई backend share गर्ने `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, र `LinuxSock` को `AsKtlsFd` key installation।
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: सबै driver contract लाई current backend अनुसार `io_uring` वा `epoll` मा forward गर्छ।
+- topology, clock, signal engine, batch directory scan, process spawn, shared memory, file watch, र kernel TLS ले hio_linux_sys ले implement, crate root ले `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` र kTLS interface re-export मात्र गर्छ।
+- `io_uring` completion-type implementation (kernel ABI, ring, cancel, wakeup, socket, buffer ring र file primitives) [hio_uring](https://docs.rs/hio_uring) मा हुन्छ।
+- `epoll` readiness-type implementation [hio_epoll](https://docs.rs/hio_epoll) मा हुन्छ।
 - `examples/wake_cancel.rs`: cross-thread wake, async no-op र timeout buffer return demonstration।
 
 ## Usage र Interface
@@ -59,7 +64,7 @@ Completion-type kernel requests return गर्दा सम्म buffer र d
 तलको complete runnable example `examples/wake_cancel.rs` संग match गर्छ:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Single Linux event loop मा mixed wakeup, async no-op र timeout buffer return।
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Demo execution।
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Raw no-op र timeout slot केवल completion-type backend मा हुन्छ।
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Ordinary system thread ring hold गर्दैन, त्यसैले event count मात्र बढाउन सक्छ।
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Async no-op same loop बाट complete हुन्छ।
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Timeout buffer लाई alive राख्छ, expiry पछि as-is return गर्छ।
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Backend Selection
+
+- `LinuxBackend::Auto` default auto probe: environment variable `HIO_LINUX_BACKEND` priority, त्यसपछि `/proc/sys/kernel/io_uring_disabled` read, अन्त्यमा one-time actual `io_uring_setup` verify; successfully established ring direct use, additionally probe ring बनाउँदैन।
+- `HIO_LINUX_BACKEND` ले `auto`, `uring`, `io_uring`, `epoll`, र `poll` accept गर्छ, अन्य value ले `InvalidInput` return गर्छ।
+- `LinuxDriver::with_backend` ले explicitly backend force गर्न सकिन्छ; compiled-in नभएको backend मा `Unsupported` return गर्छ।
+- `LinuxDriver::backend` ले actually use भएको `IoUring` वा `Epoll` return गर्छ।
+- `LinuxPlatform::new_driver` ले `LinuxDriver::new` सँग equivalent, auto mode use गर्छ।
+
 ### Basic driver र cross-core wake
 
 - `LinuxPlatform` `Platform` implement गर्छ, र `new_driver` मार्फत current thread मा bound `Rc<LinuxDriver>` र cross-thread passable `LinuxWake` बनाउँछ।
-- `LinuxDriver` ले `IoDriver` लागू गर्छ (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), र `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` तथा अवस्था-अवलोकन विधिहरू (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) उपलब्ध गराउँछ।
-- `LinuxWake` `RemoteWake` implement गर्छ, `wake` ordinary thread को लागि, र `wake_from_core` calling thread ले driver पकई राख्दा message ring direct delivery मा priority दिन्छ।
+- `LinuxDriver` ले `IoDriver` implement गर्छ (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), र `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` र state observation method (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) प्रदान गर्छ।`epoll` backend मा raw ring slot छैन, यी observation method zero वा `false` return गर्छन्, submit method ले `Unsupported` return गर्छ।
+- `LinuxWake` ले `RemoteWake` implement गर्छ, `wake` ordinary thread को लागि, `wake_from_core` calling thread ले driver hold गर्दा र दुईवटै side `io_uring` हुँदा message ring direct delivery priority, अन्यथा `eventfd` fallback।
 - `op_code` internal probe ले प्रयोग गर्ने `io_uring` opcode constants expose गर्छ।
 
 ### Topology detection र Clock
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` feature enable गर्नुपर्छ।
 
-- `UnboundSock` कुनै specific `io_uring` ring मा bound नभएको underlying socket descriptor लाई wrap गर्छ (`AsRawFd` र `AsFd` implement गर्छ, `domain` / `sock_type` बाट protocol family र type हेर्न सकिन्छ), र `sock_adopt` मार्फत target core मा migrate गर्न सकिन्छ।
-- `LinuxSock` optional fixed file slot index (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`) mount गर्छ, र ownership destructors मा auto slot deregistration र descriptor close हुन्छ।
-- `LinuxBufPool` र `LinuxManagedBuf` page arena managed receive buffers प्रदान गर्छन्; kernel buffer ring registration support गर्छ (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`)।
-- `LinuxDriver` ले `NetDriver` लागू गर्छ (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, डिफाल्ट `sock_drop`), र स्थिर फाइल-तालिका अवलोकन तथा पोलिङ इन्टरफेस (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) उपलब्ध गराउँछ।
+- `UnboundSock` ले specific event loop मा bind नभएको underlying socket descriptor wrap गर्छ (`AsRawFd` र `AsFd` implement, `domain` / `sock_type` ले protocol family र type हेर्छ), `sock_adopt` बाट target core मा migrate गर्न सकिन्छ।
+- `LinuxSock` `io_uring` वा `epoll` variant बाट बनन्छ, `raw_fd`, `domain`, `sock_type`, र `detach_fd` प्रदान गर्छ; `io_uring` variant मा fixed file slot index `fixed_idx` पनि छ, ownership drop भए automatic slot unregister र descriptor close।
+- `LinuxBufPool` र `LinuxManagedBuf` ले page-arena managed receive buffer प्रदान गर्छन्, `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` observe गर्छ; `io_uring` variant मा `pbuf_active`, `enobuf_cnt` र direct `alloc` पनि छ, `epoll` variant ले kernel byte hint अनुसार on-demand rent गर्छ।
+- `LinuxDriver` को दुईवटै backend ले `NetDriver` implement गर्छ (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, default `sock_drop`); fixed file table observation (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` मा zero return गर्छ।
 
 ### TCP transport र Kernel encryption
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### File operations र Zero-copy send
 
-- `fs` फिचर चालू गर्दा `LinuxFile` (`raw_fd` र `AsRawFd`) निर्यात गरिन्छ, `LinuxDriver` ले `FsDriver` लागू गर्छ, र `direct_supported` प्रोब, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` र `SyncMode::Barrier` ले `IORING_FSYNC_DATASYNC` मार्फत जान्छन्), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, डिफाल्ट `file_drop`, तथा `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` उपलब्ध गराउँछ।
-- `fs` र `tcp` दुवै enable गर्दा, `LinuxDriver` `SendFileDriver::send_file_raw` implement गर्छ, cached in-core paired pipes प्रयोग गरी `splice` मार्फत file ranges लाई streaming socket मा async transfer गर्छ।
+- `fs` feature on भए `LinuxFile` (`raw_fd` र `AsRawFd`) export हुन्छ, `LinuxDriver` ले `FsDriver` implement गर्छ, `Cap::direct_io` सत्य, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` मा `SyncMode::Data` र `SyncMode::Barrier` ले `IORING_FSYNC_DATASYNC` लिन्छन्, `epoll` मा corresponding `fdatasync`, `SyncMode::Full` ले `fsync` लिन्छ), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default `file_drop`, र `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`।
+- `fs` र `tcp` दुवै on भए, `LinuxDriver` ले `SendFileDriver::send_file_raw` implement गर्छ: `io_uring` ले in-core paired pipe cache र `splice` बाट async file region streaming socket मा transport गर्छ, `epoll` ले `sendfile(2)` बाट same zero-copy send गर्छ।
+- `io_uring` ले fixed buffer support गर्छ: `register_buf_li` ले `IoSliceRaw` list बाट `IORING_REGISTER_BUFFERS` register गर्छ, `file_read_fixed_at` र `file_write_fixed_at` ले slot index अनुसार `READ_FIXED` / `WRITE_FIXED` लिन्छन्, every transfer को page lock overhead बचाउँछ; `unregister_buf_li` ले unregister, driver drop भए ring close भन्दा before automatic unregister।
+- `register_buf_li` `unsafe` method हो: register period मा buffer address र length valid हुनुपर्छ, free वा reallocation हुनहुँदैन।`epoll` backend मा fixed buffer table छैन, registration ले `Unsupported` return गर्छ, unregistration no-op हो।
 
 ### Non-Linux cross-compilation
 
-Non-Linux targets मा driver, network र file types export हुँदैनन्, केवल `LinuxError` र `From<LinuxError> for io::Error` रहन्छ, जुन upper-level workspace लाई macOS, Windows र अन्य environments मा cross-platform compilation र checks पूरा गर्न सहयोग गर्छ।
+Non-Linux target मा driver, network र file type export हुँदैन, crate body खाली हुन्छ, upper layer workspace ले macOS, Windows र अन्य environment मा cross-platform compile र check पूरा गर्न सक्छ।

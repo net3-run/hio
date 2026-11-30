@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio ၏ async ဖိုင်စနစ် အလွှာ။
+hio ၏ async file system အလွှာ။
 
 open တစ်ကြိမ်၊ fixed-point transfer တစ်စုံနှင့် free operation များတစ်စုဖြင့်—storage engine ၏ disk-related လိုအပ်ချက်အားလုံးကို ခြုံငုံနိုင်သည်: offset ဖြင့်ဖတ်/ရေးခြင်း၊ persistence အဆင့်သုံး၊ space reserve၊ cache hint၊ directory ဖန်တီးခြင်း၊ rename နှင့် listing။
 
@@ -21,31 +19,30 @@ path parameter များအားလုံးသည် သီးသန့် 
 - Driver သည် context—`OpenOpt::new(driver)` သည် driver ကို မှတ်သားပြီး၊ `open` သည် တိုက်ရိုက် `File` ပြန်ဆော့သည်။`File` သည် `AsyncReadAtRent`, `AsyncWriteAtRent` နှင့် `AsDriverFile` တို့ကို တစ်ပြိုင်နက် implement ပြီး၊ offset ဖြင့်ဖတ်ခြင်းသည် cursor ကို မရှေ့ဆောင်စေပါ—reader များ များစွာက handle တစ်ခုတည်းကို မျှဝေနိုင်သည်။
 - sync အဆင့်သုံး—`sync_data` သည် data သာ flush၊ `sync_barrier` သည် metadata ကိုလည်း disk တွင်ချအောင်၊ `sync_all` သည် device write cache နောက်ဆုံးအထိ ချီရောက်သည် (macOS တွင် `F_FULLFSYNC` ဖြစ်သည်)။
 - sector အလိုအလျောက် ပေါင်းစပ်ခြင်း—`DirectBufWriter` သည် internally sector-aligned buffer တစ်ခုကို ပိုင်ဆိုင်ပြီး၊ full sector ပြည့်ချီးတွင် ချီးတင်သည်။`flush` တွင် `FlushMode` ဖြင့် မောက်ဆုံး block ကို ပြည့်အပ်သည်—zero-padding သို့မဟုတ် မူရင်း sector ကို ပြန်ဖတ်ပြီး tail bytes များကို ထိန်းသိမ်းသည်။hot path တွင် heap allocation မရှိပါ။
-- pooled streaming read/write—`FileBufReader` နှင့် `FileBufWriter` သည် [BufPool](https://docs.rs/hio_buf) မှ လိုအပ်ချက်အရ block များကို ယူပြီး၊ ပြည့်လွဲသည့်အခါ ပြန်လှပ်ကာ၊ idle handle များသည် memory မပိုအသုံးမပြုတော့ပါ။
+- Pooling streaming ဖတ်/ရေး: `FileBufReader` နှင့် `FileBufWriter` သည် [BufPool](https://docs.rs/hio_buf) မှ လိုအပ်ချက်အလိုက် block ယူပြီး၊ ဖွတ်လျှင် ပြန်လှဲကာ၊ အားမသုံး handle များက memory မယူပါ။
 - cross-dependency မဲ့ zero-copy—`send_file` သည် `SendFileDriver`, `AsDriverFile` နှင့် `AsDriverSock` တို့ကိုသာ ကန့်သတ်ပြီး၊ file နှင့် socket တစ်ခုတည်းသော driver မှလာသည်ကို ပြန်လည်စစ်ဆေးမှ backend သို့ `sendfile`, `SPLICE` သို့မဟုတ် `TransmitFile` ကို ဖြစ်စေသည်။package သည် network protocol package များနှင့် မချိတ်ဆက်ပါ။
 - handle ၏ linear ownership:`close` သည် handle ကို စားသုံးပြီး driver က asynchronous အနေဖြင့် ပိတ်ပြီးစီးမှုကို စောင့်ဆိုင်းသည်;destructor ကမူ `file_drop` မှတစ်ဆင့် ခေါ်ဆိုသည့် thread ပေါ်တွင် handle ကို synchronous အနေဖြင့် လွှတ်ပေးကာ allocation လုံးဝမရှိသည့်အပြင် executor ပေါ်တွင်လည်း မမှီခိုပါ။
 
-## module တည်ဆောက်ပုံ
+## File layout
 
-- `src/error.rs`: `FsError` ၏ `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` branch များ၊ `Result` alias နှင့် `std::io::Error` သို့ conversion။
+- `src/error.rs`: `FsError` ၏ `Io`, `InvalidSectorSize`, `DriverMismatch` branch များ၊ `Result` alias နှင့် `std::io::Error` သို့ convert လုပ်ခြင်း။
 - `src/opt.rs`: `OpenOpt` chainable builder—read/write, create, exclusive create, truncate, append, direct write, no-cache နှင့် permission bits များကို ခြုံငုံသည်။
 - `src/file.rs`: `File` ၏ open, fixed-point transfer, fill read နှင့် drain write, sync, truncate, reserve, hint, metadata နှင့် close။
 - `src/op.rs`: full-file read/write နှင့် directory management free functions—driver နှင့် path ကို လက်ခံသည်။
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` နှင့် `FileBufWriter`။
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` နှင့် `FileBufWriter`၊ မျှဝေထားသော interrupt retry နှင့် staging loop။
+- `src/watch.rs`: `FileWatch`၊ directory watch ကို filename တစ်ခုတည်းသို့ စွန့်စား။
 - `src/send_file.rs`: `send_file` နှင့် `send_file_fallback`။
 - `examples/fs_direct.rs`: unbuffered ဖြင့် odd-length fragment များရေးသားပြီး pooled reader ဖြင့် ပြန်ဖတ်စစ်ဆေးသည့် ပြီးပြည့်စုံသော demo။
 
-## အသုံးပြုမှု နမူနာ
+## အသုံးပြုမှုနှင့် interface
 
 အောက်ပါ ပြီးပြည့်စုံသော executable နမူနာသည် `examples/fs_direct.rs` နှင့် ကိုက်ညီသည်—
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+// Sector-aligned writer ကိုသုံး၍ odd-length fragment များကို non-buffered file ထဲသို့ ရေးပြီး pooled reader ဖြင့် ပြန်ဖတ်ရန်။
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+// Mock backend က sample တစ်ခုလုံးကို in-memory တွင် သိမ်းထားသဖြင့် real descriptor မမိဘဲ environment မည်သည့်တွင်မဆို ချိတ်ဆက်နိုင်သည်။ Future တစ်ခုစီကို
+// အောက်ပါ loop ချော့သော သဘောဖြစ်ပြီး executor crate မလိုအပ်။
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Writer သို့ ပေးသော fragment size များ၊ sector-aligned မဟုတ်။
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Sample ရေးသားသည့် directory။
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Loop step များကြားတွင် `fut` ကို poll လုပ်ပြီး ပြီးသက်အထိ ချော့။
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Backend က support ထုတ်ပြန်မသေးဘဲ mock backend က non-buffered open ကို reject လုပ်မည်။
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ကိုယ်ကျယ်သော fragment များကို streaming ဖြင့် sector ဖြည့်ပေးရသည်။
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // နောက်ဆုံး sector ၏ zero-padding ကို logical length ပြန်လျှော့ရန်။
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Pool block တစ်ခုဖြင့် ပြန်ဖတ်လျှင် ထို byte များကို တိတိပြတ်ပြတ် ရရှိမည်။
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` သည် underlying `hio_trait::OpenOpt` ကို ထုတ်ယူပြီး၊ `driver` သည် ချိတ်ဆက်ထားသော driver ကို ထုတ်ယူသည်။
+`raw_opt` သည် lower-level `hio_trait::OpenOpt` ကို ရယူပြီး၊ `driver` သည် bound driver ကို ရယူသည်။
 
 ### fixed-point transfer နှင့် storage governance
 

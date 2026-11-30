@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio asinchroninis failų sistemos sluoksnis.
+hio asynchroninis failų sistemos sluoksnis.
 
 Vienas atidarymas, pora poslinkinių perdavimų ir laisvųjų operacijų rinkinys apima visus saugyklos variklio disko reikalavimus: skaitymas ir rašymas pagal poslinkį, trys tvarinimo lygiai, erdvės rezervavimas, kešų nurodymai, katalogų kūrimas, pavadinti ir sąrašavimas.
 
@@ -21,31 +19,30 @@ Kiekvienas kelio parametro gyvumo ciklas yra nepriklausomas. Trumpo gyvumo vieti
 - Valdytuvas kaip kontekstas: `OpenOpt::new(driver)` prisimena valdytuvą, `open` tiesiogiai grąžina `File`; `File` kartu įgyvendina `AsyncReadAtRent`, `AsyncWriteAtRent` ir `AsDriverFile`, poslinkinis skaitymas nemaudina žymeklio, keli skaitytojai gali dalintis ta pačia rankenėle.
 - Trys sinchronizavimo lygiai: `sync_data` išmeta tik duomenis, `sync_barrier` į diską įrašo ir metaduomenis, `sync_all` eina iki įrenginio rašymo kešo (macOS – `F_FULLFSYNC`).
 - Automatinis sektorių sujungimas: `DirectBufWriter` viduje laiko sektoriuje išlygintą buferį, užpildžius pilną sektorių duomenys iš karto patenka ant disko, `flush` pagal `FlushMode` papildžia paskutįjį bloką – nulinuoja arba perskaitydamas originalų sektorių išsaugo jo galinius bajtus. Karštame takelyje nėra krūvos priskyrimų.
-- Rezervuaro srauto skaitymas ir rašymas: `FileBufReader` ir `FileBufWriter` pagal poreikį [BufPool](https://docs.rs/hio_buf) paskolina blokus, ištuštinus grąžina, nedisponuojama rankenėlė neužima atminties.
+- Blokų grupės srautinė skaitymo ir rašymo: `FileBufReader` ir `FileBufWriter` pagal poreikį skolinasi blokelius iš [BufPool](https://docs.rs/hio_buf), ištuštinus – grąžina, neveikiančios rankenos neužima atminties.
 - Nulinis kopijavimas be kryžminių priklausomybių: `send_file` riboja `SendFileDriver`, `AsDriverFile` ir `AsDriverSock`, pirmiausia patikrina, ar failas ir skaitiklis iš to paties valdytuvo, tada perduoda galiniam taškui inicijuoti `sendfile`, `SPLICE` ar `TransmitFile`; todėl šis paketas nepriklauso nuo jokių tinklo protokolo paketų.
 - Lineari valdymo nuosavybė: `close` suvartoja valdymą ir laukia, kol draiveris jį asinchroniškai uždaro; dekonstrukcija per `file_drop` sinchroniškai paleidžia valdymą išskambintojo gijoje, be priskyrimų, ir nepriklauso nuo vykdiklio.
 
-## Modulio struktūra
+## Failų išdėstymas
 
-- `src/error.rs`: `FsError` šakos `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`, `Result` pakuotė ir konversija į `std::io::Error`.
+- `src/error.rs`: `FsError` `Io`, `InvalidSectorSize`, `DriverMismatch` šakos, `Result` alias ir konversija į `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` grandininis statytojas, apimantis skaitymą/rašymą, kūrimą, ekskluzyvų kūrimą, apkarpymą, pridėjimą, tiesioginį rašymą, be kešo ir prieigos bitus.
 - `src/file.rs`: `File` atidarymas, poslinkiniai perdavimai, pilno skaitymo ir tuščio rašymo, sinchronizavimas, apkarpymas, rezervavimas, nurodymai, metaduomenys ir uždarymas.
 - `src/op.rs`: Viso failo skaitymo/rašymo ir katalogų valdymo laisvieji funkcijos, priimančios valdytovą ir kelią.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ir `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ir `FileBufWriter`, bendri nutraukimo pakartojimo ir tarpinio saugojimo ciklai.
+- `src/watch.rs`: `FileWatch`, sutelkia katalogo stebėjimą į vieną failo vardą.
 - `src/send_file.rs`: `send_file` ir `send_file_fallback`.
 - `examples/fs_direct.rs`: Pilnas demonstracinis pavyzdys – bebuferis nešlytinių fragmentų rašymas ir vėlesnis perskaitymas rezervuaro skaitytuvu patikrinimui.
 
-## Naudojimo pavyzdžiai
+## Naudojimas ir sąsaja
 
 Žemiau – pilnas, paleidžiamas pavyzdys, atitinkantis `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Sektorius išdėstytą rašyklį naudojama nelyginio ilgio fragmentams įrašyti į nebuferizuotą failą, po to blokų grupės skaityklė juos atgauna.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simuliacinis backendas visą pavyzdį saugo atmintyje, todėl jį galima paleisti bet kokioje aplinkoje, nesielgiant su tikrais aprašytuvais. Kiekvieną future
+//! valdo žemiau esantis nedidelis ciklas, atlikėjo crate nereikia.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Rašyklui perduodami fragmentų dydžiai, visi nesutampa su sektorių riba.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Katalogas, į kurį rašomas pavyzdys.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Tarp ciklo žingsnių užklausiamas `fut`, varomas iki baigimo.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Kol backendas nepaskelbia palaikymo, simuliacinis backendas atmeta nebuferizuotą atidarymą.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Bet kokio ilgio fragmentai sraute sujungiami į pilnus sektorius.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Paskutinio sektoriaus nuliniu užpildymas apkirpamas iki loginio ilgio.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Vieni per vieno blokų grupės bloką perskaityta – gaunami būtent tie baitai.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` ištraukia pagrindinį `hio_trait::OpenOpt`, `driver` ištraukia susietą valdytovą.
+`raw_opt` išgauna pagrindinį `hio_trait::OpenOpt`, `driver` – prisegamą variklį.
 
 ### Poslinkiniai perdavimai ir saugyklos valdymas
 

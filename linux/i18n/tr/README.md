@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio çalışma zamanı Linux arka ucu, doğrudan `io_uring` ham çekirdek arayüzü üzerine inşa edilmiştir; tek çekirdekli yürütme döngüsüne topoloji keşfi, hibrit uyandırma, sabit dosya yuvaları, TCP, çekirdek TLS, UDP toplu işleme ve segment agregasyonu, Unix alan soketleri ve dosya asenkron ilkel sağlar.
+hio çalışma zamanının Linux arka ucu; hem `io_uring` tamamlama tabanlı olay döngüsü hem de `epoll` hazırlık tabanlı olay döngüsü sunar. Tek çekirdekli yürütme döngüsüne topoloji algılama, işler arası uyandırma, sabit dosya yuvaları, TCP, çekirdek TLS, UDP toplu işleme ve segment birleştirme, Unix alan soketleri ve dosya eşzamansız temel işlemler sağlar.
 
-Yerleşik çekirdek istekleri, dönüşlerinden önce tampon ve betim durumunu sürekli tutar; sıradan sistem iş parçacıkları ise hiçbir halkaya bağlı değildir. `hio_linux`, halka örneğini, yoldaki yuvaları ve tampon havuzunu tek bir iş çekirdeğine sabitler; yalnızca `LinuxWake` uyandırma sapasını iş parçacıkları arası paylaşır. Uyandırma öncelikli olarak paylaşılan atomik uyanık bayrağı üzerinden yürütülür; aynı süreçteki iş çekirdekleri tamamlanma olaylarını doğrudan mesaj halkası aracılığıyla iletebilir.
+Bir dağıtım paketi çalışma ortamına göre arka ucu otomatik olarak seçer: yeni çekirdekler `io_uring` kullanır, eski çekirdekler veya kısıtlı konteynerler `epoll`'a düşer. Her iki döngü de aynı ortak tipleri paylaşır; `LinuxDriver` ve tüm sapalar derleme zamanı arka ucunun birer sayacıdır, protokol katmanı gerçek uygulamanın farkında olmak zorunda değildir.
+
+Tamamlama tabanlı çekirdek istekleri dönmelerinden önce tamponları ve betim durumunu sürekli tutar; sıradan sistem işleri ise hiçbir halka ile ilişkili değildir. `hio_linux`, halka örneklerini, uçuşta yuvaları ve tampon havuzlarını tek bir çalışma çekirdeğine sabitler; yalnızca işler arası uyandırma sapası `LinuxWake` paylaşılır. Uyandırma öncelikli olarak paylaşılan atomik uyanık bayrağı üzerinden yapılır; aynı süreçteki çalışma çekirdekleri tamamlama olaylarını doğrudan mesaj halkası iletebilir.
 
 ## Temel Özellikler
 
+- Çift arka uç otomatik uyum: `LinuxBackend` otomatik, zorunlu `io_uring` ve zorunlu `epoll` modlarını ayırt eder. Otomatik mod, algılama sonucunu süreç düzeyinde üç durumlu önbelleğe kaydeder (bilinmiyor, kullanılabilir, kullanılamaz). Bilinmiyorsa önce `io_uring_disabled` kontrol edilir, ardından gerçekte halka oluşturulur; başarıda kullanılabilir olarak, yetenek reddedilmesinde kullanılamaz olarak kaydedilir. Kullanılabilirse doğrudan halka oluşturulur; çalışma zamanında devre dışı bırakılırsa kullanılamaz olarak değiştirilir. Kullanılamazsa doğrudan `epoll` üzerinden gider. Geçici kaynak eksikliği yalnızca düşürme yapar, önbelleği değiştirmez.
+- Hatalarda anında düşürme: `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` veya `EINVAL` döndürdüğünde kalıcı olarak kullanılamaz kaydedilir ve `epoll`'a geçilir. `io_uring_disabled=2` olan sistemlerde algılama yapılmaz. Geçici eksiklik dışındaki diğer hatalar olduğu gibi yukarı iletilir ve önbelleğe alınmaz.
+- Saplar arka uçlar arasında anında hata verir: `epoll` döngüsüne ait bir soketi veya dosyayı `io_uring` sürücüsüne vermek `InvalidInput` üretir; o döngüye ait olmayan tanımlayıcılara dokunulmaz.
 - Sıfır sarmalayıcı çekirdek arayüzü: gönderim kuyruğu öğeleri, tamamlama kuyruğu öğeleri ve paylaşılan halka başı, çekirdek ABI'sine bayt bayt eşitlenir; derleme dönemi boyut ve ofset iddiaları ile doğrulanır, üçüncü taraf sarmalayıcı kütüphane kullanılmaz.
 - Kademeli özellik müzakeresi: halka başlatma, çekirdek sürüm destek seviyesine göre `EINVAL` bayraklarını düşürür; işlem kodu keşfi ve halka betikçisi kaydı, mümkün olduğunca etkinleştirilir ve mevcut değilse genel yola düşer.
 - Hibrit çekirdekler arası uyandırma: `LinuxWake`, uyanık bayrağını, `eventfd` ve hedef halka betikçisini tutar; hedef çekirdek uyku hâlinde değilse sistem çağrısı tetiklenmez, iş çekirdekleri arası öncelik `IORING_OP_MSG_RING` sıfır sapayla iletmeye aittir, sıradan iş parçacıkları `eventfd`'ye düşer.
@@ -17,41 +20,43 @@ Yerleşik çekirdek istekleri, dönüşlerinden önce tampon ve betim durumunu s
 - Tek slot araması: Tamamlanma olayları tek `get_checked_mut` çağrısıyla nesli doğrulayıp slotu alır; serbest bırakılmış veya süresi dolmuş tamamlamalar doğrudan atılır, tablo tekrar aranmaz.
 - Eşzamanlı sonlandırma: `LinuxFile` ve `LinuxSock` ortak tek `Rc<OwnedFd>` paylaşır; uçuştaki işlemler klon tutar; `Drop`, varsayılan `file_drop` / `sock_drop` üzerinden çağrı yapan iş parçacığında iptal güvenliğiyle serbest bırakır, kuyruğa görev koymaz.
 - Koşullu boşta geri alma: `has_dirty_reclaim`, yalnızca slab'ta geri alınabilir sayfa varsa, geri alma kancası kayıtlıysa veya geçici tampon saklama sınırını aşıyorsa true yapar; bu sayede boşta döngü boş dönmeden sonsuza dek bekleyebilir.
-- Ortogonal özellik dilimleri: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` her biri bağımsız şekilde kapılı derlenir; Linux dışı hedefler yine normal derlenir, yalnızca `LinuxError` dışa aktarılır.
+- Ortogonal özellik dilimleri: `uring`, `poll` ile `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` birbirinden bağımsız olarak derleme zamanı kapılıdır; Linux dışı hedefler boş kütüphane olarak derlenir, üst düzey çalışma alanının platformlar arası denetimi tamamlayabilmesini sağlar.
+- Donanım ve ortam algılama: `tune` modülü Perf/Eff çekirdekleri ayırt etmek için `topology/core_type` ve `cpu_capacity` dosyalarını okur (dosya yoksa veya değer bilinmiyorsa tümü Perf kabul edilir); bu sürecin cgroup v2 `cpu.max` (veya v1 `cpu,cpuacct` birimi altındaki `cpu.cfs_quota_us`) atas zinciri boyunca CPU kotaını belirler ve ACPI platform profili veya pil durumundan düşük güç modunu algılar; `profile_env` sonuçları `ProfileEnv` olarak toplar. `probe_eff_cpu_li` aynı algılamada enerji verimliliği çekirdeği listesini verir, `confine_eff_cpu` engellenen işçileri bu kümeyle sınırlar, `bind_local_numa` ilk izni verilen çekirdeğin NUMA düğümü için `MPOL_PREFERRED` ayarlar, topolojiye sahip çağrıcılar düğümü doğrudan belirtmek için `bind_local_numa_node` kullanır; çekirdek desteklemiyorsa, yetki yetersizse veya düğüm sınırı aşılırsa hata vermeden `false` döner.
+- Ortak Linux temel işlemleri: topoloji, saat, sinyal motoru, toplu dizin tarama, süreç türetme, ortak bellek, dosya izleme ve çekirdek TLS [hio_linux_sys](https://docs.rs/hio_linux_sys) tarafından merkezi olarak uygulanır; bu crate yalnızca sözleşme bağlama ve yeniden dışa aktarım yapar.
 
 ## Özellik Kapıları
 
-| Özellik Adı            | Birlikte Etkilen                 | Yeni Yetenek                                                                                                                                |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Varsayılan boş özellik | Yok                              | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                        |
-| `net`                  | Yok                              | Seyrek sabit dosya yuvası tablosu, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                            |
-| `tcp`                  | `net`                            | `TcpDriver` uygulaması, tampon halkası üzerinden yönetilen paket alımı (`ENOBUFS` yeniden besleme dahil) ve `SEND_ZC` kopyasız yazma düşüşü |
-| `ktls`                 | Yok (`tcp` birlikte açık olmalı) | `SOL_TLS` / `TCP_ULP` anahtar kurulumu ve `AsKtlsFd`                                                                                        |
-| `udp`                  | `net`                            | `UdpDriver` uygulaması, 64 paket toplu alım-gönderim, GSO/GRO segment agregasyonu ve engellemez süratli yol                                 |
-| `uds`                  | `net`                            | `UdsDriver` uygulaması, `AF_UNIX` yol ve soyut alan asenkron bağlantı kurma-alım-gönderim                                                   |
-| `fs`                   | Yok                              | `LinuxFile`, `FsDriver`定点 okuma-yazma, `O_DIRECT`, `fsync`/`fdatasync`, önceden tahsis ve dizin yönetimi                                  |
+| Özellik Adı   | Birlikte Açılan              | Yeni Yaptırımı                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Varsayılan Özellik | `uring`, `poll`       | Çift arka uç seçilebilir                                                                                   |
+| `uring`  | Yok                    | `io_uring` tamamlama tabanlı döngü, ham halka komut kodu `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` hazırlık tabanlı döngü                                                                             |
+| `net`    | Yok                    | İki arka uç tarafından ortak kullanılan `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` sabit dosya yuvaları tablosu |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` tampon halkasıyla yönetilen paket alma (`ENOBUFS` yeniden tamamlama dahil) ve `SEND_ZC`, `epoll` hazırlık tabanlı iletim/alım   |
+| `ktls`   | Yok                    | `SOL_TLS` / `TCP_ULP` anahtar kurulumu; `tcp` ile birlikte açıldığında `LinuxSock` `AsKtlsFd` uygular                      |
+| `udp`    | `net`                 | `UdpDriver`, 64 paket toplu iletim/alım ve engellenmemesiz patlama hızlı yolu; `io_uring` ayrıca GSO/GRO segment birleştirme                   |
+| `uds`    | `net`                 | `UdsDriver` uygulaması, `AF_UNIX` yol ve soyut soketler için eşzamansız bağlantı/iletişim                                       |
+| `fs`     | Yok                    | `LinuxFile`, `FsDriver` sabit konum okuma/yazma, `O_DIRECT`, `fsync`/`fdatasync`, önceden ayırma ve dizin yönetimi            |
+| `signal` | Yok                    | `SignalDriver`, `LinuxSignal`; iki arka uç ortak `sigaction` işleyici ve uyandırma tanımlayıcı yuvası                   |
+| `shm`    | Yok                    | `ShmDriver` ve `LinuxShm`                                                                      |
+| `proc`   | Yok                    | `ProcSpawnDriver`, `proc_spawn` ve `proc_kill`                                                  |
+| `tty`    | Yok                    | `TtyDriver` ve `LinuxRawGuard`                                                                 |
+| `watch`  | Yok                    | `WatchDriver`, dizin izleme, süreç çıkış bekleme ve ham tanımlayıcı bekleme                                           |
 
-`fs` ve `tcp` birlikte açık olduğunda, `LinuxDriver` ek olarak `SendFileDriver` uygulamasını sağlar; boru havuzu aracılığıyla `splice` ile dosyadan sokaete kopyasız aktarımı tamamlar.
+En az `uring` veya `poll`'den biri gereklidir, aksi hâlde Linux hedefinde derleme başarısız olur. `fs` ve `tcp` aynı anda açıldığında `LinuxDriver` ek olarak `SendFileDriver` uygular: `io_uring` boru havuzunda `splice` kullanır, `epoll` `sendfile` kullanır.
 
 ## Dosya Düzeni
 
+Bu crate yalnızca arka uç seçimi ve taşınabilir sapa katmanını barındırır; iki olay döngüsünün uygulaması ilgili arka uç crate'lerinde yer alır.
+
 - `src/lib.rs`: Modül organizasyonu, özellik kapıları ve crate kök genel dışa aktarımı.
-- `src/error.rs`: `LinuxError` ve `io::Error` dönüşümü.
-- `src/topo.rs`: `LinuxTopo` topoloji çözümlemesi (cgroup/cpuset kota kurallarına uyar) ve `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` çekirdek yapıları, sabitler, `op_code` ve sistem çağrısı sarmalayıcıları.
-- `src/uring/ring.rs`: Halka bellek eşlemesi, gönderim ve tamamlama imleci ilerletme.
-- `src/uring/mod.rs`: `LinuxPlatform` ve `LinuxDriver` olay döngüsü uygulaması.
-- `src/wake.rs`: Atomik uyanık bayrağı, `eventfd` ve mesaj halkası uyandırma uygulaması `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` iptal-geri kazanma durum makinesi ve zaman aşımı ilkel.
-- `src/net.rs`: Seyrek sabit dosya yuvaları, `LinuxSock`, `UnboundSock`, `LinuxBufPool` ve `NetDriver`.
-- `src/bufring.rs`: Çekirdek kayıtli tampon halkası `PbufRing` ve yuva geri kazanımı.
-- `src/tcp.rs`: `TcpDriver`, vektör alım-gönderim ve `MSG_FASTOPEN` bağlantı kurulumu.
-- `src/tcp_zc.rs`: Yönetilen paket alımı, tampon halkası `ENOBUFS` öz-iyileşmesi ve `SEND_ZC` kopyasız gönderim.
-- `src/ktls.rs`: `SOL_TLS` anahtar yapıları ve `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO kontrol mesajı kodlama-çözümleme ve kullanılabilir olmayan çekirdekte otomatik düşüş.
-- `src/uds.rs`: `UdsDriver` ve yetim bağlantı kabul betikçisi geri kazanımı.
-- `src/fs.rs`: `LinuxFile` ve `FsDriver` tam asenkron dosya, dizin ve senkronizasyon ilkel seti.
-- `src/splice.rs`: Boru havuzu yönetimi ve `SendFileDriver`.
+- `src/tune.rs`: P/E çekirdek türü ve enerji verimliliği çekirdeği listesi, cgroup CPU kotası, düşük güç durumu ve NUMA yerel bağlama algılama.
+- `src/select/mod.rs`: `LinuxBackend` seçimi, tek seferlik algılama, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` ve tüm sapa sayaçlarının sözleşme yönlendirmesi.
+- `src/select/net.rs`: İki arka uç tarafından ortak kullanılan `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` ve `LinuxSock`'in `AsKtlsFd` anahtar tabanlı kurulumu.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Her sürücü sözleşmesini geçerli arka uca göre `io_uring` veya `epoll`'a yönlendirir.
+- Topoloji, saat, sinyal motoru, toplu dizin tarama, süreç türetme, ortak bellek, dosya izleme ve çekirdek TLS hio_linux_sys tarafından uygulanır; crate kökü yalnızca `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` ve kTLS arayüzünü yeniden dışa aktarır.
+- `io_uring` tamamlama tabanlı uygulaması (çekirdek ABI, halka, iptal, uyandırma, soket, tampon halkası ve dosya temel işlemleri) [hio_uring](https://docs.rs/hio_uring) içinde yer alır.
+- `epoll` hazırlık tabanlı uygulaması [hio_epoll](https://docs.rs/hio_epoll) içinde yer alır.
 - `examples/wake_cancel.rs`: İş parçacıkları arası uyandırma, asenkron boş işlem ve zaman aşımı tampon iadesi örneği.
 
 ## Kullanım ve Arayüz
@@ -59,7 +64,7 @@ Yerleşik çekirdek istekleri, dönüşlerinden önce tampon ve betim durumunu s
 Aşağıdaki tam çalışır örnek `examples/wake_cancel.rs` dosyasına karşılık gelir:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Tek bir Linux olay döngüsünde karışık uyandırma, eşzamansız boş işlem ve zaman aşımı tampon iadesi.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Çalıştırma demo'su.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Ham boş işlem ve zaman aşımı yuvası yalnızca tamamlama tabanlı arka uçta bulunur.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Sıradan sistem işleri halka tutmadığından yalnızca olay sayacını artırabilir.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Eşzamansız boş işlem aynı döngü aracılığıyla tamamlanır.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Zaman aşımı tamponun canlı kalmasını sağlar, süre dolunca orijinal hâliyle iade edilir.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Arka Uç Seçimi
+
+- `LinuxBackend::Auto` varsayılan olarak otomatik algılama yapar: öncelik ortam değişkeni `HIO_LINUX_BACKEND`'dedir, ardından `/proc/sys/kernel/io_uring_disabled` okunur, son olarak gerçek bir `io_uring_setup` ile doğrulama yapılır; başarıyla oluşturulan halka doğrudan kullanıma verilir, ek algılama halkası oluşturulmaz.
+- `HIO_LINUX_BACKEND` `auto`, `uring`, `io_uring`, `epoll` ve `poll` değerlerini kabul eder; diğer değerler `InvalidInput` döndürür.
+- `LinuxDriver::with_backend` arka ucu açıkça zorlayabilir; derlenmemiş bir arka uç istenirse `Unsupported` döner.
+- `LinuxDriver::backend` fiilen kullanılan `IoUring` veya `Epoll`'u döndürür.
+- `LinuxPlatform::new_driver`, `LinuxDriver::new` ile eşdeğerdır ve otomatik modu kullanır.
+
 ### Temel Sürücü ve Çekirdekler Arası Uyandırma
 
 - `LinuxPlatform`, `Platform` uygulamasını sağlar; `new_driver` ile mevcut iş parçacığına bağlı `Rc<LinuxDriver>` ve iş parçacıkları arası aktarılabilen `LinuxWake` oluşturulur.
-- `LinuxDriver` `IoDriver`'i uygular (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) ve `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` ile durum gözlem yöntemlerini (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) sağlar.
-- `LinuxWake`, `RemoteWake` uygulamasını sağlar; `wake` sıradan iş parçacıkları içindir, `wake_from_core` çağrı iş parçacığı sürücüyü tuttuğunda öncelikli olarak mesaj halkası doğrudan iletimi kullanır.
+- `LinuxDriver`, `IoDriver` uygular (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) ve `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` ile durum gözlemleme yöntemleri (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) sunar. `epoll` arka ucunda ham halka yuvaları olmadığından bu gözlemleme yöntemleri sıfır veya `false` döner, gönderim yöntemleri `Unsupported` döner.
+- `LinuxWake`, `RemoteWake` uygular; `wake` sıradan işler içindir, `wake_from_core` ise çağıran işin sürücüyü tuttuğu ve her iki ucun da `io_uring` olduğu durumda öncelikli olarak mesaj halkasıyla doğrudan iletim yapar, aksi hâlde `eventfd`'ye düşer.
 - `op_code`, iç keşif araçlarının kullandığı `io_uring` işlem kodu sabitlerini dışa açar.
 
 ### Topoloji Keşfi ve Saat
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` özelliğinin etkin olması gerekir.
 
-- `UnboundSock`, belirli bir `io_uring` halkasına bağlanmamış alt katman soket betikçisini sarmalar (`AsRawFd` ve `AsFd` uygulaması; `domain` / `sock_type` ile protokol ailesi ve türü görüntülenebilir); `sock_adopt` ile hedef çekirdeğe taşınabilir.
-- `LinuxSock`, isteğe bağlı sabit dosya yuvası dizini bağlar (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); sahiplik imhasında yuva otomatik olarak kalkanır ve betikçi kapatılır.
-- `LinuxBufPool` ve `LinuxManagedBuf`, sayfa arenası yönetimli kabul tamponları sağlar; çekirdek tampon halkası kaydını destekler (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` `NetDriver`'i uygular (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, varsayılan `sock_drop`) ve sabit dosya tablosu gözlemi ile yoklama arayüzünü (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) sağlar.
+- `UnboundSock`, henüz belirli bir olay döngüsüne bağlı olmayan alt katman soket tanımlayıcısını kapsar (`AsRawFd` ve `AsFd` uygular, `domain` / `sock_type` protokol ailesi ve türü için); `sock_adopt` ile hedef çekirdeğe taşınabilir.
+- `LinuxSock`, `io_uring` veya `epoll` varyantlarından oluşur; `raw_fd`, `domain`, `sock_type` ve `detach_fd` sunar. `io_uring` varyantında ayrıca sabit dosya yuvası indeksi `fixed_idx` vardır; sahiplik çözümlendiğinde yuva otomatik olarak kayıttan çıkarılır ve tanımlayıcı kapatılır.
+- `LinuxBufPool` ve `LinuxManagedBuf`, sayfa arenası üzerinden yönetilen alma tamponları sağlar; `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` gözlemlenir. `io_uring` varyantında ayrıca `pbuf_active`, `enobuf_cnt` ve doğrudan `alloc` bulunur; `epoll` varyantı çekirdek bayt ipuçlarıyla gerektiğinde kiralar.
+- `LinuxDriver`'ın her iki arka ucu da `NetDriver` uygular (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, varsayılan `sock_drop`); sabit dosya tablosu gözlemleri (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` altında sıfır döner.
 
 ### TCP Aktarımı ve Çekirdek Şifreleme
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### Dosya İşlemleri ve Kopyasız Gönderim
 
-- `fs` özelliği etkinleştirildiğinde `LinuxFile` (`raw_fd` ve `AsRawFd`) dışa aktarılır, `LinuxDriver` `FsDriver`'i uygular; `direct_supported` algılama, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` ve `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` üzerinden), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, varsayılan `file_drop` ve `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` sağlar.
-- `fs` ve `tcp` birlikte açık olduğunda `LinuxDriver`, `SendFileDriver::send_file_raw` uygulamasını sağlar; çekirdek içi eş boruları önbelleğe alarak `splice` ile dosya aralıklarını akış soketine asenkron olarak taşır.
+- `fs` özelliği açıldığında `LinuxFile` (`raw_fd` ve `AsRawFd`) dışa aktarılır; `LinuxDriver` `FsDriver` uygular, `Cap::direct_io` doğru, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` altında `SyncMode::Data` ve `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` kullanır, `epoll` altında karşılığı `fdatasync`, `SyncMode::Full` `fsync` kullanır), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, varsayılan `file_drop`, ayrıca `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `fs` ve `tcp` aynı anda açıldığında `LinuxDriver` `SendFileDriver::send_file_raw` uygular: `io_uring`, çekirdek içinde eşleştirilmiş boru havuzunu önbellekleme yoluyla `splice` ile dosya aralıklarını eşzamansız olarak akış soketine aktarır; `epoll` aynı sıfır kopyalı gönderimi `sendfile(2)` ile tamamlar.
+- `io_uring` sabit tampon destekler: `register_buf_li`, `IoSliceRaw` listesiyle `IORING_REGISTER_BUFFERS` kaydeder; `file_read_fixed_at` ve `file_write_fixed_at`, yuva indeksine göre `READ_FIXED` / `WRITE_FIXED` kullanır, böylece her transferdeki sayfa kilitleme maliyeti ortadan kalkar. `unregister_buf_li` kaydı siler; sürücü çözümlendiğinde halka kapatılmadan önce otomatik olarak kayıt silinir.
+- `register_buf_li` bir `unsafe` yöntemdir: kayıt sırasında tampon adresi ve uzunluğu geçerli kalmalı, serbest bırakılamaz veya yeniden atanamaz. `epoll` arka ucunda sabit tampon tablosu yoktur; kayıt `Unsupported` döner, kayıt silme boş işlemdir.
 
 ### Linux Dışı Çapraz Derleme
 
-Linux dışı hedeflerde sürücü, ağ ve dosya türleri dışa aktarılmaz; yalnızca `LinuxError` ve `From<LinuxError> for io::Error` korunur; üst katman çalışma alanının macOS, Windows gibi ortamlarda platformlar arası derleme ve denetimi tamamlayabilmesi sağlanır.
+Linux dışı hedeflerde sürücü, ağ ve dosya tipleri dışa aktarılmaz; crate gövdesi boş kalır, böylece üst düzey çalışma alanının macOS, Windows gibi ortamlarda platformlar arası derleme ve denetimi tamamlayabilmesi sağlanır.

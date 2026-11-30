@@ -1,4 +1,8 @@
 //! Single-core runtime, explicit core pinning and symmetric multi-core orchestration.
+//!
+//! The application-facing types are re-exported at the crate root, the primary
+//! facade spelling; this module is the explicit `hio::rt::` path. Scheduling
+//! tuning knobs live in the hidden [`tuning`] submodule.
 
 mod builder;
 mod driver;
@@ -34,6 +38,20 @@ pub use orch::{CoreCtx, run_each};
 pub use runtime::MockRuntime;
 pub use runtime::{CoreRuntime, Runtime};
 
+/// Scheduling weights, preemption and core-state tuning.
+///
+/// These knobs describe the executor's weighted-fair queue rather than the
+/// runtime surface an application needs. They stay out of the documented
+/// facade and are reachable here for diagnostics and tests.
+#[doc(hidden)]
+pub mod tuning {
+  pub use hio_exec::{
+    CORE_NOTIFIED, CORE_RUNNING, CORE_SLEEPING, CoreState, DEFAULT_PREEMPT_SLICE_NS, DEFAULT_SHARE,
+    MAX_SCHED_GROUP, SchedGroup, group_share, maybe_yield, need_preempt, preempt_slice_ns,
+    sched_group, set_group_share, set_preempt_slice_ns, try_group_share, try_set_group_share,
+  };
+}
+
 #[cfg(feature = "net")]
 use crate::net::NetCore;
 
@@ -48,6 +66,7 @@ pub type PlatDriver = LinuxDriver;
 pub type PlatTopo = LinuxTopo;
 #[cfg(target_os = "linux")]
 /// Static remote wake handle on Linux.
+#[doc(hidden)]
 pub type PlatWake = LinuxWake;
 
 #[cfg(target_os = "macos")]
@@ -61,6 +80,7 @@ pub type PlatDriver = MacDriver;
 pub type PlatTopo = MacTopo;
 #[cfg(target_os = "macos")]
 /// Static remote wake handle on macOS.
+#[doc(hidden)]
 pub type PlatWake = MacWake;
 
 #[cfg(target_os = "windows")]
@@ -74,6 +94,7 @@ pub type PlatDriver = WinDriver;
 pub type PlatTopo = WinTopo;
 #[cfg(target_os = "windows")]
 /// Static remote wake handle on Windows.
+#[doc(hidden)]
 pub type PlatWake = WinWake;
 
 thread_local! {

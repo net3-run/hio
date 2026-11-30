@@ -1,10 +1,10 @@
 ## Jõudluse hindamine
 
-11 hosti päriselisel riistvaral toimuva native kompileerimise hindamine; võrdluses osalevad raamatukavad ja runtime keskkonnad on loetletud üksikasja jaos. Kõigi 100 võrreldava stsenaariumi geomeetriline kiirendustegur on ×1,2; kategooriatega kokkuvõte on allpool; iga stsenaarium loetakse ainult üks kord, et stsenaariumirikkamad kategooriad ei kaaluks üle teisi.
+Hindamine toodi läbi 11 füüsilisel seadmel natiivse kompilatsiooniga; võrdluses osalevad teekoned ja ajutööd on loetletud üksikasjade peatükis. Kõigi 100 võrreldava stsenaariumi geomeetriline keskmine kiirustegur on ×1,2, koondatud kategoori kaupa allpool; iga stsenaarium loetakse ainult üks kord, et vältida stsenaariumirikaste kategoori ülekaalu teiste suhtes.
 
 ### Geomeetrilise keskmise ülevaade
 
-| Kategooria | Stsenaariumide arv | Geomeetriline kiirendustegur |
+| Kategooria | Stsenaariumite arv | Geomeetriline keskmine kiirustegur |
 | --- | ---: | ---: |
 | Kõik | 100 | 1,2 |
 | sync | 7 | 6 |
@@ -21,11 +21,11 @@
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-### Platvormide jagunemine
+### Platvormide jaotus
 
-#### Linux x86_64 (6 hosti)
+#### Linux x86_64 (6 seadet)
 
-| Kategooria | Stsenaariumide arv | Geomeetriline kiirendustegur |
+| Kategooria | Stsenaariumite arv | Geomeetriline keskmine kiirustegur |
 | --- | ---: | ---: |
 | Kõik | 98 | 1,1 |
 | sync | 7 | 5 |
@@ -42,9 +42,9 @@
 | slab | 6 | 0.6 |
 | net | 8 | 0.5 |
 
-#### Linux aarch64 (2 hosti)
+#### Linux aarch64 (2 seadet)
 
-| Kategooria | Stsenaariumide arv | Geomeetriline kiirendustegur |
+| Kategooria | Stsenaariumite arv | Geomeetriline keskmine kiirustegur |
 | --- | ---: | ---: |
 | Kõik | 98 | 1,2 |
 | sync | 7 | 5.3 |
@@ -61,9 +61,9 @@
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-#### macOS aarch64 (1 host)
+#### macOS aarch64 (1 seade)
 
-| Kategooria | Stsenaariumide arv | Geomeetriline kiirendustegur |
+| Kategooria | Stsenaariumite arv | Geomeetriline keskmine kiirustegur |
 | --- | ---: | ---: |
 | Kõik | 98 | 1,4 |
 | sync | 7 | 24.1 |
@@ -80,9 +80,9 @@
 | chan | 34 | 0.8 |
 | slab | 6 | 0.5 |
 
-#### Windows x86_64 (1 host)
+#### Windows x86_64 (1 seade)
 
-| Kategooria | Stsenaariumide arv | Geomeetriline kiirendustegur |
+| Kategooria | Stsenaariumite arv | Geomeetriline keskmine kiirustegur |
 | --- | ---: | ---: |
 | Kõik | 98 | 1,6 |
 | sync | 7 | 6.9 |
@@ -98,9 +98,9 @@
 | fs | 5 | 1 |
 | slab | 6 | 0.6 |
 
-#### Windows aarch64 (1 host)
+#### Windows aarch64 (1 seade)
 
-| Kategooria | Stsenaariumide arv | Geomeetriline kiirendustegur |
+| Kategooria | Stsenaariumite arv | Geomeetriline keskmine kiirustegur |
 | --- | ---: | ---: |
 | Kõik | 96 | 1,5 |
 | dns | 5 | 7.2 |
@@ -116,11 +116,11 @@
 | chan | 34 | 1 |
 | slab | 6 | 0.5 |
 
-### Stsenaariumide kokkuvõte
+### Stsenaariumite kokkuvõte
 
-Allpool on loetletud iga stsenaariumi kiireim hio teostus ja optimaalne konkurent. Kiirendustegurit arvutatakse aususrühmade kaupa: samasse rühma kuuluvad ainult need read, mille lehekülje puhverimise režiim (buffered / direct), runtimei lõimingute arv ja riistvara eelnevalt määratud seaded (preset, lehekülje suurus, polleti strateegia, NAPI, ringi sügavus, plokkeerivas bassein) on kõik identsed; rühmade vaheline keskmine on keelatud. Hostide vahelise konsolideerimise korral võetakse kuluks iga hosti mediaani geomeetriline keskmine; teostuse nimes säilitatakse iga hosti tegelikult võitnud raamatukogu; kulu ja kiirendusteguri ühikud on samad eelmises tabelis.
+Alamtabelis on iga stsenaariumi kiireim hio implementatsioon ja parim konkureeriv lahendus. Kiirustegurit arvutatakse aususe alusel rühmade kaupa: samasse rühma kuuluvad ainult read, kus lehekülje puhvri režiim (buffered / direct), ajutöö lõimede arv ja riistvarakonfiguratsioon (preset, lehekülje suurus, polletamisstrateegia, NAPI, ringi sügavus, blokeeriv puhver) on kõik identsed; rühmade vaheline keskmine ei lubata. Mitme seadme andmete ühendamisel võetakse aja väärtuseks iga seadme mediaanide geomeetriline keskmine, implementatsiooni nimena jääb iga seadme tegelikult võitnud teek; aja ja kiirusteguri ühikud on eelneva tabeli omad.
 
-| Stsenaarium | Rühm | hio teostus | Optimaalne konkurent | hio mediaani kulu | Konkurendi mediaani kulu | Kiirendustegur |
+| Stsenaarium | Rühm | hio implementatsioon | Parim konkureeriv lahendus | hio mediaan aeg | Konkurendi mediaan aeg | Kiirustegur |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | dns/codec_encode_query | buffered / t0 / p:legacy | hio | hickory | 49.3 | 744.8 | 15.1 |
 | dns/singleflight_64 | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 211,043 | 3,004,803.2 | 14.2 |
@@ -223,7 +223,7 @@ Allpool on loetletud iga stsenaariumi kiireim hio teostus ja optimaalne konkuren
 | dns/cache_hit | buffered / t1 / p:balanced interrupt | hio | tokio-table | 59 | 17.9 | 0.3 |
 | slab/insert_remove | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 11.8 | 3.2 | 0.3 |
 
-![hio geomeetriline kiirendustegur võrreldes optimaalse konkurendiga](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
+![hio geomeetriline keskmine kiirustegur võrreldes parima konkureeriva lahendusega](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
 
 
-Andmed on kogutud `./bench/bench.js` abil iga hosti native kompileerimisel; prooviks võetakse mediaan. Kui proovi absoluutne hälve ületab mediaani 10% või P95 ületab mediaani 1,5-kordselt, tehke uuesti mõõtmine, vali väiksema hajuvusega rühm ja salvesta uuesti mõõtmiste arv. Välistatud ja ülejäänud ridade täielikud esialgsed andmed on salvestatud `bench/bench/data/*.json` ning nad ei osale üheski keskmises.
+Andmed koguti `./bench/bench.js` abiga igal seadmel natiivselt kompileerituna; proovidest võeti mediaan. Kui proovi absoluutne kõrvalekanne ületas mediaani 10%-t või P95 ületas mediaani 1,5-kordsuse, tehti uuesti mõõtmine, valiti väiksema hajuvusega rühm ja salvestati uuesti mõõtmiste arv. Hüljatud ja ülejäänud ridade täielikud algandmed on salvestatud `bench/bench/data/*.json` faalis ning need ei osale üheski keskmistamises.

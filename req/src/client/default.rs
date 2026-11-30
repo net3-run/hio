@@ -223,29 +223,21 @@ impl DefaultResponse {
   }
 }
 
-/// Starts a `GET` request on the thread-local default client.
-pub fn get(url: impl Into<Box<str>>) -> DefaultRequestBuilder {
-  request(Method::Get, url)
-}
-
-/// Starts a `POST` request on the thread-local default client.
-pub fn post(url: impl Into<Box<str>>) -> DefaultRequestBuilder {
-  request(Method::Post, url)
-}
-
-/// Starts a `PUT` request on the thread-local default client.
-pub fn put(url: impl Into<Box<str>>) -> DefaultRequestBuilder {
-  request(Method::Put, url)
-}
-
-/// Starts a `DELETE` request on the thread-local default client.
-pub fn delete(url: impl Into<Box<str>>) -> DefaultRequestBuilder {
-  request(Method::Delete, url)
-}
-
-/// Starts a `HEAD` request on the thread-local default client.
-pub fn head(url: impl Into<Box<str>>) -> DefaultRequestBuilder {
-  request(Method::Head, url)
+method_fn! {
+  /// Starts a `GET` request on the thread-local default client.
+  default get = Get;
+  /// Starts a `POST` request on the thread-local default client.
+  default post = Post;
+  /// Starts a `PUT` request on the thread-local default client.
+  default put = Put;
+  /// Starts a `DELETE` request on the thread-local default client.
+  default delete = Delete;
+  /// Starts a `HEAD` request on the thread-local default client.
+  default head = Head;
+  /// Starts a `PATCH` request on the thread-local default client.
+  default patch = Patch;
+  /// Starts an `OPTIONS` request on the thread-local default client.
+  default options = Options;
 }
 
 /// Starts a request with an explicit method on the thread-local default client.

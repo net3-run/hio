@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio asinhā datu krātuves slānis.
+hio asinhā file sistēmas kārta.
 
 Ar vienu atvēršanu, lokālo pārsūtīšanas pāri un brīvo operāciju kopu tas apsedz visa diska datu glabātāja pilnībā: lasīšana/rakstīšana pēc nobīdes, trīs līmeņu pastāvīgums, telpas rezervēšana, kešas norādījumi, direktoriju izveide, pārsaukšana un saraksta ģenerēšana.
 
@@ -21,31 +19,30 @@ Visi ceļa parametri ir neatkarīgi no savas dzīves. Īslaicīga vietēja ceļa
 - Vadītājs ir konteksts: `OpenOpt::new(driver)` atceras vadītāju, `open` tieši atgriež `File`; `File` vienlaikus īsteno `AsyncReadAtRent`, `AsyncWriteAtRent` un `AsDriverFile`, lasīšana pēc nobīdes nepārvirza kursoru, un vairāki lasītāji var lietot to pašu rokas.
 - Trīs līmeņu sinhronizācija: `sync_data` atspiež tikai datus, `sync_barrier` kopā ar metadatiem ieraksta uz ierīces, `sync_all` sasniedz ierīces rakstāmo kešu pusi (macOS — tas ir `F_FULLFSYNC`).
 - Sektora automātiskā sapulcināšana: `DirectBufWriter` iekšā notur sektora izlīdzinātu buferi, pilns sektors nekavējoties tiek ierakstīts, un `flush` piepilda pēdējo bloku atbilstoši `FlushMode` — nulles aizpilde vai sektora nolasīšana, lai saglabātu tā pēdējās bajtes. Karsto ceļā nav nekādas krājvieta piešķiršanas.
-- Buferizēta straumes lasīšana/rakstīšana: `FileBufReader` un `FileBufWriter` no [BufPool](https://docs.rs/hio_buf) pa pieprasījumu paņem bloku, un, kamēr tas ir tukšs, atdod to, tukšām rokām nav jānodod atmiņa.
+- Pulkotā strūpveida lasīšana un rakstīšana: `FileBufReader` un `FileBufWriter` no [BufPool](https://docs.rs/hio_buf) pēc pieprasījuma aizlieg blokus, iztukšojot – nekavējoties atdod; neizmantoti rokturi neaizņem atmiņu.
 - Nekoda kopīgo atkarību nulles kopija: `send_file` ierobežo tikai `SendFileDriver`, `AsDriverFile` un `AsDriverSock`, vispirms pārbauda, ka fails un ligas ir no viena vadītāja, un tad nodod aizmugurim, lai tas saktītu `sendfile`, `SPLICE` vai `TransmitFile`; tāpēc šī pakotne nav atkarīga no neviena tīkla protokola pakotnes.
 - Lineāra roktavas tiesība: `close` patērē roktavu un gaida vadītāja asinhrono slēgšanu; destruktors caur `file_drop` sinhroni atbrīvo roktavu izsaucešajā pavedienā, bez piešķiršanas un neatkarīgs no izpildītāja.
 
-## Moduļu struktūra
+## Datņu izkārtojums
 
-- `src/error.rs`: `FsError` `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` zari, `Result` apzīmējums un pārvēršana uz `std::io::Error`.
+- `src/error.rs`: `FsError` šakas `Io`, `InvalidSectorSize`, `DriverMismatch`, `Result` pseudoniems un pārvēršana uz `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` virknes būvejs, kas aptver lasīšanu/rakstīšanu, izveidi, ekskluzīvu izveidi, saīsināšanu, pievienošanu, tiešu rakstīšanu, bezkešu un tiesību bitus.
 - `src/file.rs`: `File` atvēršana, lokālā pārsūtīšana, pārpilnīga lasīšana un iztukšota rakstīšana, sinhronizācija, saīsināšana, rezervēšana, norādījumi, metadati un aizvērt.
 - `src/op.rs`: Vēla faila lasīšana/rakstīšana un direktoriju pārvaldīšanas brīvās funkcijas, kas saņem vadītāju un ceļu.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` un `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` un `FileBufWriter`, kopīgs pārtraukumu atkārtošanas un starptukojuma cikls.
+- `src/watch.rs`: `FileWatch`, ierobežo direktorijas uzraudzību līdz vienam datnes nosaukumam.
 - `src/send_file.rs`: `send_file` un `send_file_fallback`.
 - `examples/fs_direct.rs`: Pilna demonstrācija, kas raksta nepāra fragmentus bez buferizācijas un pēc tam ar buferu pakopas lasītāju to atpakaļlasa.
 
-## Lietošanas piemēri
+## Lietošana un saskarne
 
 Šis pilnībā izpildāms piemērs atbilst `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Ar sektoru izlīdzinātu rakstītāju nepāra garuma fragmentus ieraksta nebujfēles datnē, tad izlasa atpakaļ ar pulkotu lasītāju.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simulētā aizmugurējā daļa visu piemēru glabā atmiņā, tāpēc bez reālu deskriptoru pieskāriena darbojas jebkurā vidē. Katru future
+//! virza zemāk redzamais mazais cikls – izpildītāja crate nav nepieciešams.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Fragmentu izmēri, kas nodoti rakstītājam – nevienam nav sektoru izlīdzināts.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Katalogs, kurā piemērs raksta.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Starp cikla soļiem noprasa `fut`, virzot to līdz pārlikumam.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Pirms aizmugurējās daļas atbalsta deklarēšanas simulētā aizmugurējā daļa noraida nebujfēles atvēršanu.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Jebkura garuma fragmenti, strūpveidā savienoti pilnos sektoros.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Pēdējā sektora nulļu aizpildi apgriež līdz loģiskajam garumam.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Vienreiz izlasīts ar vienu pulka bloku – tieši šie baits.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` izvelk pamatā esošo `hio_trait::OpenOpt`, `driver` izvelk saistīto vadītāju.
+`raw_opt` izņem pamata `hio_trait::OpenOpt`, `driver` izņem saistīto vadītāju.
 
 ### Lokālā pārsūtīšana un krātuves pārvaldība
 

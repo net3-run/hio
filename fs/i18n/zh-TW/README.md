@@ -1,5 +1,3 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
 hio 的非同步檔案系統層。
@@ -21,31 +19,30 @@ hio 的非同步檔案系統層。
 - 驅動即上下文：`OpenOpt::new(driver)` 記住驅動，`open` 直接回傳 `File`；`File` 同時實現 `AsyncReadAtRent`、`AsyncWriteAtRent` 與 `AsDriverFile`，按偏移讀不推進游標，多個讀取者可以共用同一句柄。
 - 三檔同步：`sync_data` 只刷資料，`sync_barrier` 連中繼資料一起落盤，`sync_all` 走到裝置寫快取之後（macOS 上即 `F_FULLFSYNC`）。
 - 扇區自動拼接：`DirectBufWriter` 內部持有一塊扇區對齊緩衝，寫滿整扇區立即落盤，`flush` 時依 `FlushMode` 補齊最後一塊——零填充，或讀回原扇區保留其尾部位元組。熱路徑上沒有堆配置。
-- 池化串流讀寫：`FileBufReader` 與 `FileBufWriter` 從 [BufPool](https://docs.rs/hio_buf) 依需借塊，排空即歸還，閒置句柄不佔記憶體。
+- 池化串流讀寫：`FileBufReader` 與 `FileBufWriter` 從 [BufPool](https://docs.rs/hio_buf) 按需借塊，排空即歸還，閒置句柄不佔記憶體。
 - 無交叉相依的零複製：`send_file` 只約束 `SendFileDriver`、`AsDriverFile` 與 `AsDriverSock`，先校驗檔案與通訊端來自同一驅動，再交給後端觸發 `sendfile`、`SPLICE` 或 `TransmitFile`；本包因此不相依於任何網路協定包。
 - 句柄線性所有權：`close` 消費句柄並等待驅動非同步關閉；析構則經 `file_drop` 在呼叫執行緒同步釋放句柄，零分配，也不依賴執行器。
 
-## 模組結構
+## 檔案布局
 
-- `src/error.rs`：`FsError` 的 `Io`、`Closed`、`InvalidSectorSize`、`DriverMismatch` 分支，`Result` 別名與到 `std::io::Error` 的轉換。
+- `src/error.rs`：`FsError` 的 `Io`、`InvalidSectorSize`、`DriverMismatch` 分支，`Result` 別名與到 `std::io::Error` 的轉換。
 - `src/opt.rs`：`OpenOpt` 鏈式構建器，覆蓋讀寫、建立、排他建立、截斷、附加、直寫、免快取與權限位。
 - `src/file.rs`：`File` 的開啟、定点傳輸、填充讀與排空寫、同步、截斷、預留、提示、中繼資料與關閉。
 - `src/op.rs`：整檔案讀寫與目錄管理自由函數，接收驅動與路徑。
-- `src/buf_io.rs`：`DirectBufWriter`、`FlushMode`、`FileBufReader` 與 `FileBufWriter`。
+- `src/buf_io/`：`DirectBufWriter`、`FlushMode`、`FileBufReader` 與 `FileBufWriter`，共享的中斷重試與暫存循環。
+- `src/watch.rs`：`FileWatch`，把目錄監視收窄到單個檔名。
 - `src/send_file.rs`：`send_file` 與 `send_file_fallback`。
 - `examples/fs_direct.rs`：非緩衝寫入奇數碎塊、再經池化讀取者讀回校驗的完整示範。
 
-## 使用範例
+## 使用與介面
 
 以下完整可執行範例對應 `examples/fs_direct.rs`：
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! 透過扇區對齊寫入器把奇數長度的碎塊寫入非緩衝檔案，再經池化讀取器讀回。
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! 模擬後端把整個範例保存在記憶體中，因此無需觸碰真實描述子即可在任何環境運行。每個 future 都由
+//! 下面的小循環驅動，不需要執行器 crate。
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// 交給寫入器的碎塊大小，均非扇區對齊。
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// 範例寫入的目錄。
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// 在循環步驟之間輪詢 `fut`，驅動其直至完成。
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // 在後端聲明支援之前，模擬後端會拒絕非緩衝開啟。
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // 任意長度的碎塊，被串流拼接成整扇區。
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // 把最後一個扇區的零填充裁回到邏輯長度。
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // 一次經一個池塊讀回，正好得到那些位元組。
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));

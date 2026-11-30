@@ -12,7 +12,6 @@ use hio_buf::BufPool;
 use hio_posix::net::enable_dgram_ecn;
 use hio_posix::net::{apply_sock_cfg, apply_sock_cfg_best_effort, opt_int, sock_domain};
 #[cfg(all(feature = "tcp", not(feature = "ktls")))]
-use hio_trait::AsKtlsFd;
 use hio_trait::{
   Domain, IoError, IoResult, NetDriver, NetStdDriver, ReclaimHook, SockCfg, SockType,
   text::TXT_POOL_CFG,

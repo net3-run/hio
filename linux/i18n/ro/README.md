@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Backend Linux pentru runtime-ul hio, implementat direct pe interfața raw de nucleu `io_uring`, oferind buclei de execuție pe un singur nucleu: detectarea topologiei, trezirea hibridă, sloturile de fișier fixate, TCP, TLS de nucleu, procesare UDP prin loturi și agregare de segmente, șocete de domeniu Unix și primitive asincrone de fișier.
+Backend-ul Linux al runtime-ului hio, care oferă atât un ciclu de evenimente de completere cu `io_uring`, cât și un ciclu de evenimente de gata-șimțire cu `epoll`, furnizând circuitului de execuție monocor: detecție topologică, trezire inter-fire, sloturi de fișiere fixe, TCP, TLS de nucleu, procesare UDP pe loturi cu agregare de segmente, socluri de domeniu Unix și primitive asincrone de fișiere.
 
-Cererile de nucleu de tip completare rețin bufferurile și starea descriptorilor până la returnare, iar firele de sistem obișnuite nu aparțin niciunui inel. `hio_linux` fixează instanțele de inel, sloturile în curs și piscina de buffere pe un singur nucleu de lucru, partajând între fire doar manerul de trezire `LinuxWake`; trezirea preferă fanionul atomic partajat, iar nucleele de lucru din același proces pot livra direct evenimente de completare prin inelul de mesaje.
+Un produs publicat alege backend-ul automat în funcție de mediul de execuție: nucleele noi folosesc `io_uring`, nucleele vechi sau containerele restrânse revin la `epoll`. Cele două cicluri împărtășesc același set de tipuri publice; `LinuxDriver` și fiecare mâner sunt enumerații ale backend-ului la momentul compilării, iar stratul de protocol nu trebuie să conștie de implementarea reală.
+
+Cererile de tip completere din nucleu dețin zona de memorie tampon și starea descriptorului până la returnare, iar firele de sistem obișnuite nu aparțin niciunui inel. `hio_linux` fixează instanțele de inel, sloturile în curs și piscinele de memorie tampon pe un singur nucleu de lucru, împărtășind inter-fire doar mânerul de trezire `LinuxWake`; trezirea folosește prioritar semnalul atomic de trezire partajat, iar nucleele de lucru din același proces pot livra direct evenimente de completare prin inelul de mesaje.
 
 ## Funcționalități cheie
 
+- Adaptare automată dual-backend: `LinuxBackend` distinge modul automat, forțat `io_uring` și forțat `epoll`; modul automat stochează concluzia de detecție într-o cache tri-stare la nivel de proces (necunoscut, disponibil, indisponibil). Când este necunoscut, se verifică mai întâi `io_uring_disabled`, apoi se creează efectiv un inel – succesul marchează disponibil, refuzul de capacitate marchează indisponibil; când este disponibil, se creează inelul direct, iar dacă este dezactivat la runtime se marchează ca indisponibil; când este indisponibil, se folosește direct `epoll`. O lipsură tranzitorie de resurse provoacă doar revenire, fără a modifica cache-ul.
+- Revenire imediată la eșec: când `io_uring_setup` returnează `ENOSYS`, `EPERM`, `EACCES` sau `EINVAL`, se marchează ca permanent indisponibil și se comută la `epoll`; sistemele cu `io_uring_disabled=2` nu sunt investigate. Celelalte erori, în afara lipsurilor tranzitorii, sunt transmise neschimbate și nu sunt stocate în cache.
+- Erori imediate inter-backend: transmiterea unui soclu sau fișier din ciclul `epoll` către driverul `io_uring` produce `InvalidInput`, fără a atinge descriptorii care nu aparțin acelui ciclu.
 - Interfață de nucleu fără încapsulare: intrările cozii de submitere, intrările cozii de completare și anteturile partajate ale inelului sunt mappate byte cu byte conform ABI-ului de nucleu, validate prin aserțiuni de dimensiune și deplasare la nivel de compilare, fără bibliotecă de încapsulare terță parte.
 - Negociere progresivă a funcțiilor: inițializarea inelului retrage fanioanele `EINVAL` în funcție de nivelul de suport al versiunii de nucleu; sondarea codurilor de operație și înregistrarea descriptorilor de inel se activează la cel mai bun efort, cu retragere pe calea generică când nu sunt disponibile.
 - Trezire hibridă între nuclee: `LinuxWake` deține fanionul de trezire, `eventfd` și descriptorul inelului țintă; când nucleul țintă nu doarme, nu se declanșează apel de sistem; între nucleele de lucru se preferă livrarea fără maner prin `IORING_OP_MSG_RING`, iar firele obișnuite se retrag pe `eventfd`.
@@ -17,41 +20,43 @@ Cererile de nucleu de tip completare rețin bufferurile și starea descriptorilo
 - Căutare unică a slotului: evenimentele de finalizare folosesc un singur apel `get_checked_mut` pentru a valida generația și a obține slotul simultan; finalizările deja eliberate sau expirate sunt discărate direct, fără reîntrebare în tabele.
 - Destructor sincron: `LinuxFile` și `LinuxSock` partajează un singur nucleu `Rc<OwnedFd>`; operațiile în curs de rulare dețin fiecare o clonă. `Drop` eliberează în mod sigur, la nivel de anulare, pe firul apelant prin `file_drop` / `sock_drop` implicite, fără a pune task-uri în coadă.
 - Recuperare condiționată la inactivitate: `has_dirty_reclaim` este setat la adevărat doar când slab-ul conține pagini recuperabile, este înregistrat un hook de recuperare sau bufferul stocat depășește plafonul de reținere; buclele de așteptare la inactivitate pot bloca la nesfârșit fără a se roti în gol.
-- Slice ortogonale de funcții: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` sunt compilate cu poarte independente; țintele non-Linux se compilează în continuare normal, exportând doar `LinuxError`.
+- Slice de caracteristici ortogonale: `uring`, `poll` și `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` sunt gate-uite independent la compilare; țintele non-Linux se compila ca librărie goală, asigurând că workspace-ul superior poate finaliza verificările cross-platform.
+- Detecție de hardware și mediu: modulul `tune` citește `topology/core_type` și `cpu_capacity` pentru a distinge nucleele Perf/Eff (când fișierele lipsesc sau valorile sunt necunoscute, toate sunt tratate ca Perf), urmează lanțul de strămoși al `cpu.max` (sau `cpu.cfs_quota_us` de pe montura `cpu,cpuacct` în v1) al cgroup-ului v2 al procesului curent pentru a determina cota de CPU și determină modul de putere redusă din modulul de platformă ACPI sau starea bateriei; `profile_env` asamblează rezultatele în `ProfileEnv`. `probe_eff_cpu_li` furnizează lista nucleelelor eficiente energetic în aceeași rundă de detecție, `confine_eff_cpu` restricționează worker-ii blocanți la acel set, `bind_local_numa` setează `MPOL_PREFERRED` pentru nodul NUMA al primului nucleu permis; apelatorii care dețin deja topologia folosesc `bind_local_numa_node` pentru a specifica direct nodul; se returnează `false` (nu eroare) când nucleul nu suportă operația, permisiunile sunt insuficiente sau nodul este în afara limitei.
+- Primitive Linux partajate: topologia, ceasurile, motorul de semnale, scanarea pe lot a directorului, derivarea proceselor, memoria partajată, monitorizarea fișierelor și TLS de nucleu sunt implementate centralizat în [hio_linux_sys](https://docs.rs/hio_linux_sys); acest crate efectuează doar legarea contractelor și re-exports.
 
 ## Poarte de funcționalități
 
-| Funcționalitate                 | Activează și                | Capacități noi                                                                                                                                           |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Funcționalitate implicită goală | Niciuna                     | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                     |
-| `net`                           | Niciuna                     | Tabel rare de sloturi de fișier fixate, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                    |
-| `tcp`                           | `net`                       | Implementare `TcpDriver`, primire pachete gestionată prin inel de buffere (inclusiv reîmbutire la `ENOBUFS`) și retragere la scriere zero-copy `SEND_ZC` |
-| `ktls`                          | Niciuna (necesită și `tcp`) | Instalare chei `SOL_TLS` / `TCP_ULP` și `AsKtlsFd`                                                                                                       |
-| `udp`                           | `net`                       | Implementare `UdpDriver`, transmitere/primire prin loturi de 64 de pachete, agregare de segmente GSO/GRO și cale rapidă nebloquantă pentru rafale        |
-| `uds`                           | `net`                       | Implementare `UdsDriver`, conectare și transmitere/primire asincrone pentru șocete `AF_UNIX` cu cale și spațiu abstract                                  |
-| `fs`                            | Niciuna                     | `LinuxFile`, citire/scriere la offset prin `FsDriver`, `O_DIRECT`, `fsync`/`fdatasync`, prealocare și management de directoare                           |
+| Nume caracteristică | Activează și | Capacitate nouă |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Caracteristici implicite | `uring`, `poll` | Ambele backend-uri selectabile |
+| `uring` | Nimic | Ciclu `io_uring` de completere, opcoduri brute ale inelului `op_code` |
+| `poll` | `hio_epoll` | Ciclu `epoll` de gata-șimțire |
+| `net` | Nimic | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` comune ambelor backend-uri; tabel de sloturi de fișiere fixe pentru `io_uring` |
+| `tcp` | `net` | `TcpDriver`; pentru `io_uring` – primire delegată în inelul de memorie tampon (inclusiv reîncărcare la `ENOBUFS`) și `SEND_ZC`; pentru `epoll` – primire/trimitere condusă de gata-șimțire |
+| `ktls` | Nimic | Instalație de chei `SOL_TLS` / `TCP_ULP`; cu `tcp` activ, `LinuxSock` implementează `AsKtlsFd` |
+| `udp` | `net` | `UdpDriver`, primire/trimitere pe loturi de 64 de pachete și fast-path non-blocant; pentru `io_uring` – agregare GSO/GRO suplimentară |
+| `uds` | `net` | `UdsDriver`, cale `AF_UNIX` și socluri abstracte, conectare și primire/trimitere asincrone |
+| `fs` | Nimic | `LinuxFile`, `FsDriver` cu citire/scriere la punct, `O_DIRECT`, `fsync`/`fdatasync`, prealocare și administrarea directorului |
+| `signal` | Nimic | `SignalDriver`, `LinuxSignal`; ambele backend-uri împărtășesc procesorul `sigaction` și slotul de descriptor de trezire |
+| `shm` | Nimic | `ShmDriver` și `LinuxShm` |
+| `proc` | Nimic | `ProcSpawnDriver`, `proc_spawn` și `proc_kill` |
+| `tty` | Nimic | `TtyDriver` și `LinuxRawGuard` |
+| `watch` | Nimic | `WatchDriver`, monitorizarea directorului, așteptarea ieșirii procesului și așteptarea descriptorilor rați |
 
-Când `fs` și `tcp` sunt active simultan, `LinuxDriver` implementează suplimentar `SendFileDriver`, realizând transfer zero-copy de la fișier la șocet prin `splice` cu ajutorul unei piscine de conducte.
+Este necesar minim `uring` sau `poll`, altfel compilarea țintei Linux eșuează. Când sunt activate simultan `fs` și `tcp`, `LinuxDriver` implementează suplimentar `SendFileDriver`: `io_uring` folosește `splice` pe piscina de țevi, `epoll` folosește `sendfile`.
 
 ## Structura fișierelor
 
+Acest crate reține doar alegerea backend-ului și stratul de mânere portabile; implementările celor două cicluri de evenimente se află în respectivele crate de backend.
+
 - `src/lib.rs`: organizarea modulelor, poarta de funcționalități și exportul public la rădăcina crate-ului.
-- `src/error.rs`: `LinuxError` și conversia către `io::Error`.
-- `src/topo.rs`: analiza topologiei `LinuxTopo` (respectând cotele cgroup/cpuset) și `LinuxClock`.
-- `src/uring/abi.rs`: structurile de nucleu `io_uring`, constante, `op_code` și încapsularea apelurilor de sistem.
-- `src/uring/ring.rs`: maparea memoriei inelului și avansarea cursorului de submitere și a cursorului de completare.
-- `src/uring/mod.rs`: implementarea buclei de evenimente pentru `LinuxPlatform` și `LinuxDriver`.
-- `src/wake.rs`: implementarea trezirii prin fanion atomic, `eventfd` și inel de mesaje – `LinuxWake`.
-- `src/cancel.rs`: mașina de stări pentru anulare și reclaim `UringOp`/`OpFuture` și primitive de expirare.
-- `src/net.rs`: sloturi rare de fișier fixate, `LinuxSock`, `UnboundSock`, `LinuxBufPool` și `NetDriver`.
-- `src/bufring.rs`: inelul de buffere înregistrat în nucleu `PbufRing` și reclaim-ul sloturilor.
-- `src/tcp.rs`: `TcpDriver`, transmitere/primire vectorială și conectare `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: primire pachete gestionată, auto-reparare la `ENOBUFS` în inelul de buffere și transmitere zero-copy `SEND_ZC`.
-- `src/ktls.rs`: structuri de chei `SOL_TLS` și `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, codificare/decodificare mesaje de control GSO/GRO și retragere automată pentru nuclee nesuportate.
-- `src/uds.rs`: `UdsDriver` și reclaim-ul descriptorilor de primire pentru conexiuni orfane.
-- `src/fs.rs`: `LinuxFile` și suitea completă de primitive asincrone de fișier, director și sincronizare prin `FsDriver`.
-- `src/splice.rs`: management prin piscină de conducte și `SendFileDriver`.
+- `src/tune.rs`: tip de nucleu P/E și lista nucleelelor eficiente energetic, cota CPU a cgroup-ului, starea de putere redusă și detecția legării locale NUMA.
+- `src/select/mod.rs`: selecția `LinuxBackend`, detecție unică, forwardarea contractelor `LinuxDriver` / `LinuxWake` / `LinuxPlatform` și a enumerațiilor de mânere.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` comune ambelor backend-uri, precum și instalarea `AsKtlsFd` cu cheie pentru `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: forwardarea contractelor fiecărui driver către `io_uring` sau `epoll` conform backend-ului curent.
+- Topologia, ceasurile, motorul de semnale, scanarea pe lot a directorului, derivarea proceselor, memoria partajată, monitorizarea fișierelor și TLS de nucleu sunt implementate în hio_linux_sys; rădăcina crate-ului re-exportă doar `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` și interfața kTLS.
+- Implementarea de completere cu `io_uring` (ABI de nucleu, inel, anulare, trezire, socluri, inel de memorie tampon și primitive de fișiere) se află în [hio_uring](https://docs.rs/hio_uring).
+- Implementarea de gata-șimțire cu `epoll` se află în [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: demonstrație a trezirii între fire, operației nule asincrone și returnării bufferului la expirare.
 
 ## Utilizare și interfață
@@ -59,7 +64,7 @@ Când `fs` și `tcp` sunt active simultan, `LinuxDriver` implementează suplimen
 Următorul exemplu complet, rularbil, corespunde `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Amestec de trezire, operație asincronă goală și returnare cu timp limitat a memoriei tampon pe un singur ciclu de evenimente Linux.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Rulare demo.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Operația goală brută și slotul cu timp limitat există doar în backend-ul de completere.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Firele de sistem obișnuite nu dețin inel, deci pot doar crește numărul de evenimente.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Operația asincronă goală se completează prin același ciclu.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Timpul limitat menține memoria tampon activă; la expirare este returnată neschimbată.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Selecția backend-ului
+
+- `LinuxBackend::Auto` detectează automat implicit: variabila de mediu `HIO_LINUX_BACKEND` are prioritate, apoi se citește `/proc/sys/kernel/io_uring_disabled`, iar în final se validează cu un `io_uring_setup` real; inelul creat cu succes este folosit direct, fără a crea un inel de detecție suplimentar.
+- `HIO_LINUX_BACKEND` acceptă `auto`, `uring`, `io_uring`, `epoll` și `poll`; alte valori returnează `InvalidInput`.
+- `LinuxDriver::with_backend` poate forța explicit backend-ul; solicitarea unui backend necompilat returnează `Unsupported`.
+- `LinuxDriver::backend` returnează `IoUring` sau `Epoll` efectiv folosit.
+- `LinuxPlatform::new_driver` este echivalent cu `LinuxDriver::new`, folosind modul automat.
+
 ### Șofer de bază și trezire între nuclee
 
 - `LinuxPlatform` implementează `Platform`, creând prin `new_driver` un `Rc<LinuxDriver>` legat de firul curent și un `LinuxWake` transferabil între fire.
-- `LinuxDriver` implementează `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) și oferă `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` precum și metode de observare a stării (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` implementează `RemoteWake`; `wake` este destinat firelor obișnuite, iar `wake_from_core` preferă livrarea directă prin inelul de mesaje când firul apelant deține șoferul.
+- `LinuxDriver` implementează `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) și oferă `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` precum și metode de observare a stării (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Backend-ul `epoll` nu are sloturi brute de inel; aceste metode de observare returnează zero sau `false`, iar metodele de submit returnează `Unsupported`.
+- `LinuxWake` implementează `RemoteWake`; `wake` este destinat firelor obișnuite, `wake_from_core` folosește prioritar livrarea directă prin inelul de mesaje când firele apelantă deține driverul și ambele capete sunt `io_uring`, altfel revine la `eventfd`.
 - `op_code` expune constantele de cod de operație `io_uring` utilizate de sondele interne.
 
 ### Detectare topologie și ceas
@@ -142,10 +156,10 @@ fn main() {}
 
 Necesită activarea funcționalității `net`.
 
-- `UnboundSock` encapsulează descriptorul de șocet de bază nu legat de un anumit inel `io_uring` (implementează `AsRawFd` și `AsFd`; `domain` / `sock_type` pentru consultarea familiei de protocol și a tipului), putând fi migrat pe nucleul țintă prin `sock_adopt`.
-- `LinuxSock` are un index opțional de slot de fișier fixat (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); la distrugerea proprietății, slotul se dezabonează automat și descriptorul se închide.
-- `LinuxBufPool` și `LinuxManagedBuf` oferă buffere de primire gestionate pe arena de pagini; suportă înregistrarea inelului de buffere al nucleului (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` implementează `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` implicit) și oferă interfața de observare a tabelei fixe de fișiere și de poll (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` encapsulează descriptorul de soclu de bază care nu a fost încă legat de un ciclu de evenimente concret (implementează `AsRawFd` și `AsFd`; `domain` / `sock_type` afișează familia de protocol și tipul), putând fi migrat pe nucleul țintă prin `sock_adopt`.
+- `LinuxSock` este compus din variante `io_uring` sau `epoll`, oferind `raw_fd`, `domain`, `sock_type` și `detach_fd`; varianta `io_uring` are suplimentar indicele de slot de fișier fix `fixed_idx`, care la destructurarea proprietății de-anunțează automat slotul și închide descriptorul.
+- `LinuxBufPool` și `LinuxManagedBuf` furnizează memorie tampon de primire gestionată pe arene de pagini; se observă `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; varianta `io_uring` are suplimentar `pbuf_active`, `enobuf_cnt` și `alloc` direct, varianta `epoll` folosește indicatori de byte din nucleu pentru închirierea la cerere.
+- Ambele backend-uri ale `LinuxDriver` implementează `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, implicit `sock_drop`); observarea tabelului de fișiere fixe (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) returnează zero sub `epoll`.
 
 ### Transmitere TCP și criptare de nucleu
 
@@ -167,9 +181,11 @@ Necesită activarea funcționalității `uds`.
 
 ### Operații pe fișiere și transmitere zero-copy
 
-- Cuprinzând feature `fs` activat, se exportă `LinuxFile` (`raw_fd` și `AsRawFd`), `LinuxDriver` implementează `FsDriver` și oferă detectarea `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` și `SyncMode::Barrier` merg prin `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` implicit, precum și `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Când `fs` și `tcp` sunt active simultan, `LinuxDriver` implementează `SendFileDriver::send_file_raw`, menține în cache perechi de conducte pe nucleu și mută asincron intervalul de fișier către șocetul de flux prin `splice`.
+- Când este activată caracteristica `fs`, se exportă `LinuxFile` (`raw_fd` și `AsRawFd`), `LinuxDriver` implementează `FsDriver`, `Cap::direct_io` este adevărat, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (sub `io_uring`, `SyncMode::Data` și `SyncMode::Barrier` folosesc `IORING_FSYNC_DATASYNC`; sub `epoll`, echivalentul este `fdatasync`; `SyncMode::Full` folosește `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, implicit `file_drop`, precum și `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Când sunt activate simultan `fs` și `tcp`, `LinuxDriver` implementează `SendFileDriver::send_file_raw`: `io_uring` cache-ază perechi de țevi per nucleu și transferă asincron intervale de fișier către soclul de flux prin `splice`; `epoll` efectuează aceeași trimitere zero-copy prin `sendfile(2)`.
+- `io_uring` suportă memorie tampon fixă: `register_buf_li` înregistrează `IORING_REGISTER_BUFFERS` cu o listă `IoSliceRaw`; `file_read_fixed_at` și `file_write_fixed_at` folosesc `READ_FIXED` / `WRITE_FIXED` pe indicele de slot, eliminând costul de blocare a paginilor la fiecare transfer; `unregister_buf_li` de-anunțează, iar la destructurarea driverului se face automat de-anunțarea înainte de închiderea inelului.
+- `register_buf_li` este metodă `unsafe`: în timpul înregistrării, adresa și lungimea memoriei tampon trebuie să rămână valide, nu pot fi eliberate sau realocate. Backend-ul `epoll` nu are tabel de memorie tampon fixă; înregistrarea returnează `Unsupported`, dezînregistrarea este o operație goală.
 
 ### Compilare încrucișată non-Linux
 
-Pe ținte non-Linux nu se exportă tipurile de șofer, rețea și fișier; se păstrează doar `LinuxError` și `From<LinuxError> for io::Error`, garantând că spațiul de lucru superior poate finaliza compilarea și verificarea multiplatformă în medii macOS, Windows etc.
+Sub ținta non-Linux nu se exportă drivere, tipuri de rețea sau fișiere; corpul crate-ului este gol, asigurând că workspace-ul superior poate finaliza compilarea și verificările cross-platform pe macOS, Windows etc.

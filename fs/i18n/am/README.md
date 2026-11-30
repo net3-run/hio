@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio የአንስንክሮኒስ የፋይል-ሲስተም ንብርፊት።
+የ hio አሲንክ ፋይል ሲስተም ደረጃ።
 
 በአንድ ማከፋፍያ፣ በጥቅል የቅርፁ ማስተላለፊያዎች እና በነፃ-ዓመላፍቶች ስብስብ፣ የማከማቻ-ሞተር ለዲስክ ያስፈልገውን ሁሉንም ጉዳይ ያሳካል፦ በቅርፁ ማንብብ/ጻፍ፣ ሶስት-ደረጃ ቋሚነት፣ ቦታ-መያዝ፣ የካሽ-ምልክቶች፣ የመሳጥ-ፈጸማ፣ ስም-መቀየር እና ዝርዝር።
 
@@ -21,31 +19,30 @@ hio የአንስንክሮኒስ የፋይል-ሲስተም ንብርፊት።
 - ግራፊቨር ማጣቀሻ፦ `OpenOpt::new(driver)` ግራፊቨሩን ያስታወሻል፣ `open` በቀጥታ `File` ይመልሳል፤ `File` በአንድ ጊዜ `AsyncReadAtRent`፣ `AsyncWriteAtRent` እና `AsDriverFile` ያከፍላል፤ በቅርፁ ማንብብ ኩርሰርን አይጨምርም፣ ብዙ ጸያፊዎች ተመሳሳይ ሳለታን ሊጋሩ ይችላሉ።
 - ሶስት-ደረጃ አስተላኪያ፦ `sync_data` ዋና-ንጽፈት ብቻ ይፈላል፣ `sync_barrier` ሜታ-ዳታንም ይጨምረው ወደ ዲስክ ያጠፋል፣ `sync_all` ከመሣሪያ-ጥሪ-ካሽ ወደፊት ይሄዳል (በmacOS ላይ ይህ `F_FULLFSYNC` ነው)።
 - ሰክተር-ኦቶማቲክ-ጥምቀት፦ `DirectBufWriter` ውስጣ የሰክተር-ተስላል ኮህ-ጊብ ይይዛል፣ ሙሉ ሰክተር ሲጠራ ወዲያውኑ ወደ ዲስክ ይፈላል፣ `flush` በ `FlushMode` መሰረት ከመጨረሻውን ክፍል ያጣፋል — ኛ-ማላቀቅ፣ ወይም መገንዘቢያውን ሰክተር ተመላሽ በመጺን ላኑን ባይቶችን ይጠብቃል። በብራሣ-ዘመን ላይ ሕዊ-ማከማቸያ የለም።
-- ኮህ-ጊብ ስትሪም-ማንብብ/ጻፈ፦ `FileBufReader` እና `FileBufWriter` ከ[BufPool](https://docs.rs/hio_buf) በፍላጎት ክፍሎችን ይቀበላሉ፣ ሲጠፋ ወዲያውኑ ይመልሳሉ፣ ያቋሩ ሳለታዎች ስፋት አይጠፉም።
+- የጥርታ ፈሳሪ መነበብ እና ጻፊ፡ `FileBufReader` እና `FileBufWriter` ከ [BufPool](https://docs.rs/hio_buf) ፊልዶችን በሕቶ ይወርራሉ፣ ሲያልቁ ይመልሳሉ፣ ባዶ መደወቂያዎች ግልጽ ማስኬት አይወስዱም።
 - ያለ-ጋራ-ማከማቸያ ነፃ-አገናዎታት፦ `send_file` `SendFileDriver`፣ `AsDriverFile` እና `AsDriverSock` ብቻ ይገድባል፣ መጀመሪያ ፋይል እና ሶኬት ከተመሳሳይ ግራፊቨር መምጣቱን ያረጋግጣል፣ ከዚያም ለበክ-ኤንድ `sendfile`፣ `SPLICE` ወይም `TransmitFile` እንዲነቃ ያስቀምጣል፤ ስለዚህ ይህ ስብስብ ከማንኛውም የአውቃ-ገናዎታ-ስብስብ ጋር አይገፋፋም።
 - ሕብሪ ሊንያር ኦክቹመንት፦ `close` ሕብሪ ይወስድ ንዳይቫይተር ብኣሲንክሮኖስ ክዕጸው ይጽበ፤ ዲስትሩክሽን ድማ ብ `file_drop` ኣብ ዝተደጋፈ ቲከስት ብሳንክሮኖስ ሕብሪ ይፈትሕ፣ ዜሮ ኣሊኦኬሽን፣ ኤክዚኩተር ኣይጽዓሮን።
 
-## የሞዱል-ንጽፈት
+## የፋይል አቀማመጥ
 
-- `src/error.rs`፦ `FsError` ምንጮች — `Io`፣ `Closed`፣ `InvalidSectorSize`፣ `DriverMismatch`፣ `Result` ተለይ እና ወደ `std::io::Error` ምላጭ።
+- `src/error.rs`፡ የ`FsError` `Io`፣ `InvalidSectorSize`፣ `DriverMismatch` ክፍሎች፣ የ`Result` አሉይምና እና ወደ `std::io::Error` መቀየሪያ።
 - `src/opt.rs`፦ `OpenOpt` ተከታታይ-ማሳሰቢያ፣ ማንብብ/ጻፈ፣ ፈጸማ፣ ልዩ-ፈጸማ፣ ጭንቅጥ፣ መጨረስ፣ ቀጥታ-ጻፍ፣ ካሽ-ከፍተኛ እና የፈቃድ-ብሮቻትን ያቸፍላል።
 - `src/file.rs`፦ `File` ማከፈት፣ የቅርፁ ማስተላለፊያ፣ ጥሪ-ማንብብ እና ማጻፊያ-ጻፈ፣ አስተላኪያ፣ ጭንቅጥ፣ ቦታ-መያዝ፣ ምልክት፣ ሜታ-ዳታ እና ማዕጆት።
 - `src/op.rs`፦ ሙሉ-ፋይል ማንብብ/ጻፈ እና የመሳጥ-አስተዳደር ነፃ-ዓመላፍቶች፣ ግራፊቨር እና መንገድ ይቀበላሉ።
-- `src/buf_io.rs`፦ `DirectBufWriter`፣ `FlushMode`፣ `FileBufReader` እና `FileBufWriter`።
+- `src/buf_io/`፡ `DirectBufWriter`፣ `FlushMode`፣ `FileBufReader` እና `FileBufWriter`፣ የተጋራ መታገሻ ግጭት እና ጊዜያዊ ምክፈታ ድምጹይ።
+- `src/watch.rs`፡ `FileWatch`፣ የዶርሚ መከታተልን ወደ አንድ ፋይል ስም ማጣበቅ።
 - `src/send_file.rs`፦ `send_file` እና `send_file_fallback`።
 - `examples/fs_direct.rs`፦ ያለ-ጥሪ ጻፈት ያል-ግማሽ ክፍሎች፣ ከዚያም በኮህ-ጊብ ጸያፊ ተመላሽ ማንብብ-መርመራ የሙሉ-አጠቃላይ ምሳሌ።
 
-## የመጠቀም-ምሳሌ
+## ጥቅም እና መገባደጥ
 
 ከታች ያለው ሙሉ-ሥራ-ማለት ከ `examples/fs_direct.rs` ጋር ይጣጣማል፦
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! በጂንደር ልኬት ጻግጫኛ ራዕዩን ክፍሎች ወደ ያልተዋገዙ ፋይሎች ጻፍ፣ ከዚያም በጥርታ ማንበሪያ ተመልሶ ያንብብ።
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! አሳቢው መሠረታዊ ሥርዓት ሙሉውን ምሳሌ በማስታወሻ ውስጥ ይጠብቃል፣ ስለዚህ ሙታን የፋይል መግለጫዎችን ሳይጠጣ በማንኛውም ሁኔታ ሊሠራ ይችላል። እያንዳንዱ future በ
+//! በታች ያለው ትንሽ ድምጹይ ይነቀሳቀሳል፣ የአሠራሪ crate አያስፈልግም።
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// ወደ ጻግጫኛ የሚቀርበው የፊልድ መጠን፣ ሁሉም በፓጀት አይዛመዱም።
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// ምሳሌው የሚጻፈበት ዶርሚ።
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// በድምጹይ ደረጃዎች መካከል `fut` ይጠይቁ፣ እስከ ማጠናቀቁ ድረስ ይነቀሳቀሱ።
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // መሠረታዊ ሥርዓቱ እቅድ ያለፈውን ባዶ ማከል ለማገናዘብ ከመፈጠሩ በፊት፣ አሳቢው መሠረታዊ ሥርዓት ያልተዋገዘ ግብቦችን ይገዳዳል።
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ማንኛውንም ርጥዝ ያላቸው ፊልዶች፣ በፈሳሪ ግጭት ወደ ሙሉ ፓጀት ይገጣጠማሉ።
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // የመጨረሻውን ፓጀት ዜሮ መሙሌት ወደ ሥርዓታዊ ርጥዝ ይቆራል።
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // በአንድ ጊዜ በአንድ የጥርታ ፊልድ ተመልሶ ሲነበብ፣ በትክክል ያንብት ባይቶች ይገኛሉ።
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` ውስጣዊ `hio_trait::OpenOpt` ይውሰዳል፣ `driver` የተጣበቀውን ግራፊቨር ይውሰዳል።
+`raw_opt` መሠረታዊውን `hio_trait::OpenOpt` ያውርዳል፣ `driver` የተገጣጠመውን መሥሪት ያውርዳል።
 
 ### የቅርፁ ማስተላለፊያ እና የማከማቻ አስተዳደር
 

@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio-ийн асинхрон файл системний давхарга.
+hio-ийн ханасан файл системийн давхарга.
 
 Энэ нь нэг нээлт, байрлалын тогтсон шилжүүлэгний хос болон чөлөөн үйлдлийн бүлэгээр хадгалах движокны диск хэрэглэхийн бүх шаардлаар хамруулна: шилжилтээр унших/бичих, гурван түвшинт тогтворжуулалт, зайн захиалга, кэсийн зөвлөмж, каталог үүсгэх, нэрлэх ба жагсаах.
 
@@ -21,31 +19,30 @@ hio-ийн асинхрон файл системний давхарга.
 - Драйвэр бол контекст: `OpenOpt::new(driver)` драйвэрийг санах, `open` шууд `File` буцаана; `File` нь `AsyncReadAtRent`, `AsyncWriteAtRent` болон `AsDriverFile`-ийг зэрэг хэрэгжүүлнэ, шилжилтээр уншихад курсор урагшгүй, олон уншигч ижил хэсгийг хуваалцана.
 - Гурван түвшинт синхронизаци: `sync_data` зөвхөн өгөгдлийг хийлгэнэ, `sync_barrier` мета өгөгдөлийг хамт дискэнд хийлгэнэ, `sync_all` нь төхөөмжийн бичих кэсийн дараах хүртэл хийлгэнэ (macOS-д `F_FULLFSYNC`).
 - Сектор автоматак нэгтгэх: `DirectBufWriter` дотор секторын тэнцэвэрлэгээ буфертэй, бүрэн сектор бичлэгдсэнгүйд үргэлж дискэнд хийлгэнэ, `flush`-д `FlushMode`-ийн дагуу сүүлийн бүхэлдүүрэх — нөл зургаасаар, эсвэл анхны секторыг буцааж уншиж сүүлчийн байтын хэсгийг хадгалах. Галуурт зургаасаар хаяглахгүй.
-- Пул урсгалт унших/бичих: `FileBufReader` ба `FileBufWriter` нь [BufPool](https://docs.rs/hio_buf) дээр шүүмжлэх хэрэгтэй зургаас болгодог, хоосолбол буцаана, хэрэглэгдэж буй хэсэг нь санах ороо эзэлдэггүй.
+- Пульчлалтай урсгал унших/бичих：`FileBufReader` ба `FileBufWriter` нь [BufPool](https://docs.rs/hio_buf)-ээс шаардлагын дагуу блок зээлж, хоослов үед буцааж, сул хөл нь санах хуваарь эзэлдэггүй.
 - Гараасалгүй зогсолтгүй шилжүүлэг: `send_file` нь зөвхөн `SendFileDriver`, `AsDriverFile`, `AsDriverSock`-ийг хамааруулна, эхлээд файл ба socket ижил драйвэрээс гарсан эсэхийг шалгаж, дараа нь арын хэсгээр `sendfile`, `SPLICE` эсвэл `TransmitFile`-ийг эхлүүлнэ; иймээс энэ пакет нь ямар ч сүлжээ протоколын пакетэд хамаардаггүй.
 - Хэнцэгийн шугаман эрх: `close` хэнцгийг хэрэглэж, драйвын асинхрон хаалтыг хүлээх; дэконструктор нь `file_drop`-ийн дамжлагаар дуудагч хөргөөд синхрон хэнцгийг чөлөөлнө, тэмдэглэлгүй, мөн гүйцэтгэгчдэд хамааралгүй.
 
-## Модулийн бүтэц
+## Файлын бүтэц
 
-- `src/error.rs`: `FsError`-ийн `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` салбар, `Result` биелүүлэг болон `std::io::Error`-д шилжүүлэх.
+- `src/error.rs`：`FsError`-ийн `Io`, `InvalidSectorSize`, `DriverMismatch` хувилбарууд, `Result` нэр томьёо болон `std::io::Error` руу хөрвүүлэлт.
 - `src/opt.rs`: `OpenOpt` гинжин бүтээгч, унших/бичих, үүсгэх, ганцаарчилсан үүсгэх, огцрох, нэмэгдүүлэх, шууд бичих, кэшгүй болон эрхийн битүүр хамарна.
 - `src/file.rs`: `File`-ийн нээлт, байрлалын тогтсон шилжүүлэг, дүүргэсэн уншилт ба хоосолсон бичлэг, синхронизаци, огцрох, захиалга, зөвлөмж, мета өгөгдөл болон хаалт.
 - `src/op.rs`: Бүтэлгүй файл унших/бичих ба каталог удирдлагын чөлөөт функцүүд, драйвэр ба замыг хүлээн авна.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` болон `FileBufWriter`.
+- `src/buf_io/`：`DirectBufWriter`, `FlushMode`, `FileBufReader` ба `FileBufWriter`, хуваасан тасралт дахин оролдох болон туунжилтын цамц.
+- `src/watch.rs`：`FileWatch`, каталог хяналтыг нэг файл нэр рүү хязгаарлах.
 - `src/send_file.rs`: `send_file` ба `send_file_fallback`.
 - `examples/fs_direct.rs`: Буфергүй бичлэгээр сондгой урттай хэсгийг бичиж, дараа нь пул уншигчаар буцааж уншиж шалгах бүтэн загвар.
 
-## Хэрэглээний жишээ
+## Ашиглалт болон интерфейс
 
 Дараах бүтэн ажиллуулдаг жишээ нь `examples/fs_direct.rs`-д таарах:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Секторд нийцсэн бичихчээр сондгой урттай жижиг хэсгийг буфергүй файлд бичиж, дараа нь пульчлалтай уншигчаар унших.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Мок бэкэнд бүх жишгийг санах хуваарьд хадгалдаг тул бодит дескрипторд хандахгүйгээр аливаа орчинд ажиллуулж болно. Үүний бүрэн хэлбэр нь
+//! доорх жижиг цамцаар хөдөлгүүрлэгддэг, гүйцэтгэгч crate шаардлагагүй.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Бичихч рүү өгөх жижиг хэсгүүдийн хэмжээ, бүгд секторд нийцсэн биш.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Жишиг бичих каталог.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Цамцын алхмуудын хооронд `fut`-ийг асуулж, бүтэх хүртэл хөдөлгөх.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Бэкэнд дэмжлэг зарлахын өмнө мок бэкэнд буфергүй нээлтийг хүлээж авахгүй.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Ямар ч урттай жижиг хэсгүүд, урсгаар бүтэн сектор болгон нэгтгэгдэнэ.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Сүүлийн секторын тэг утгатай дүүргэлтийг логик урт руу буцаж огцруулна.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Нэг пуль блокээр нэг удаа уншиж, яг тэр байтуудыг авна.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` нь доод `hio_trait::OpenOpt`-ийг авна, `driver` нь холбогдсон драйвэрийг авна.
+`raw_opt` нь доод давхаргын `hio_trait::OpenOpt`-ийг авч, `driver` нь холбосон драйверийг авна.
 
 ### Байрлалын тогтсон шилжүүлэг ба хадгалалтын удирдлага
 

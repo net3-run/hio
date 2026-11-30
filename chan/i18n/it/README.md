@@ -1,0 +1,269 @@
+# hio_chan
+
+Libreria di canali di hio: lo stesso nucleo di code senza lock offre simultaneamente endpoint bloccanti e endpoint asincroni.
+
+La classe statica è determinata alla creazione del canale; gli endpoint possono cambiare direzione con copia zero. I nodi di attesa per sospensione e risveglio sono fissati nel future o nel frame di stack del chiamante; la ricezione e l'invio ordinari non allocano memoria heap.
+
+## Caratteristiche principali
+
+- Nodi di attesa fissati in stack: `SingleWait` è inline nel nucleo del canale; `WaitNode` è direttamente un campo di `RecvFut` e `SendFut`; sospensione asincrona e blocco condividono la stessa macchina a stati; il percorso di attesa non fa boxing.
+- Classi statiche: `spsc`, `mpsc`, `mpmc` selezionano a tempo di compilazione l'implementazione della coda, l'arietà di produzione e consumazione e la tabella di registrazione dell'attesa; `Single` e `Multi` indicano se l'handle può essere clonato e condiviso tra thread.
+- Endpoint bloccanti e asincroni interoperabili: le quattro combinazioni di costruzione coprono invio/ricezione bloccante, asincrona e ibrida; `into_async` e `into_blocking` trasferiscono direttamente la proprietà del nucleo senza duplicare i dati.
+- Canale one-shot con singola lettura-scrittura atomica: `oneshot` usa i flag di uscita di mittente e ricevente per determinare la proprietà del nucleo; una round completata non richiede operazioni atomiche lato ricevente; `OneshotPool` riusa il nucleo per evitare allocazioni ripetute.
+- Broadcast di chiusura: `NullQueue` non trasporta messaggi, diffonde solo la chiusura di tutti i mittenti; `CloseHandle` è clonabile, l'ultimo handle rilasciato o un `close` esplicito sveglia i riceventi.
+- Gruppi di attesa compatti: `WaitGroup` impacchetta bit di attesa, conteggio guardie e conteggio proprietari in un singolo word atomico a 64 bit; `guard` e la distruzione della guardia eseguono ciascuna un aggiornamento atomico; `InlineWaitGroup` può essere incorporato direttamente.
+- Primitiva di routing: `Select` usa un bitmap per registrare eventi di arrivo di al massimo 64 canali; al superamento, aggancia word di overflow on-demand, supportando attesa bloccante e asincrona; se gli slot attivi sono omogenei, l'intero round di scansione avviene in una funzione monomorfica. `TypedSelect` usa rilevamento monomorfico per riceventi omogenei, eliminando i puntatori a funzione per slot; `Multiplex` svuota canali omogenei in base al peso per canale.
+- Canali same-thread: `*_local_async` restituisce endpoint `!Send`; il compilatore garantisce che entrambe le estremità restino sullo stesso thread, il nucleo disabilita così tutte le barriere di risveglio cross-core.
+- Protocollo di risveglio selezionato per piattaforma e capacità: alla costruzione degli endpoint asincroni, il protocollo è determinato da `barrier::light_barrier_free()` e dalla capacità; su Linux con `membarrier` accelerato registrato e su Windows, endpoint ad alta capacità e illimitati usano il protocollo asimmetrico «zero barriere hardware sul percorso caldo + un singolo refresh a livello di processo sul lato di stallo»; bassa capacità (`cap <= 8`) e altre piattaforme mantengono SC simmetrico, cfr. `shared::async_sc_bounded`.
+- Integrazione runtime opzionale: abilitando `rt`, il risveglio same-core avviene con coda LIFO a 0 operazioni atomiche, i timeout riutilizzano una ruota di tempismo da 4 KB e un hook a 1 Hz ricupera i blocchi liberi delle code segmentate.
+
+## Gate delle funzionalità
+
+| Funzionalità | Stato | Effetto                                                                                                           |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Build predefinita | Funzionalità vuota | Canali, endpoint bloccanti e asincroni, routing, gruppi di attesa, canali one-shot e broadcast di chiusura |
+| `rt`     | Non predefinito | Introduce [hio_exec](https://docs.rs/hio_exec); aggiunge per gli endpoint asincroni `send_timeout`, `recv_timeout`, nonché `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` e gate di risveglio UI |
+
+Gli endpoint asincroni non dipendono da `rt`: `send` e `recv` generano future senza boxing; `send_with_timer` e `recv_with_timer` accettano un future di tempismo arbitrario.
+
+## Disposizione dei file
+
+- `src/lib.rs`: dichiarazioni dei moduli, re-esportazione dei tipi di endpoint e errore, nonché i trait unificati `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp`.
+- `src/error.rs`: tipi di errore per le operazioni di canale e timeout.
+- `src/block_tx.rs`: endpoint di invio bloccanti `Tx`, `MTx` e `WeakTx`.
+- `src/block_rx.rs`: endpoint di ricezione bloccanti `Rx`, `MRx`, `WeakRx` e viste iteratore.
+- `src/async_tx.rs`: endpoint di invio asincroni `AsyncTx`, `MAsyncTx` e future di invio senza boxing `SendFut`.
+- `src/async_rx.rs`: endpoint di ricezione asincroni `AsyncRx`, `MAsyncRx` e future di ricezione senza boxing `RecvFut`.
+- `src/local.rs`: endpoint same-thread `LocalTx`, `LocalRx` e future `!Send` `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: costruttori single producer single consumer, nonché alias di classe `Ring`, `One`, `Seg`.
+- `src/mpsc.rs`: costruttori multi producer single consumer, nonché alias di classe `Ring`, `One`, `Seg`, `Null`.
+- `src/mpmc.rs`: costruttori multi producer multi consumer, nonché alias di classe `Ring`, `One`, `Seg`, `Null`.
+- `src/flavor.rs`: definizioni di classi statiche `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
+- `src/shared.rs`: nucleo `ChanShared`, che isola coda e contatore di riferimenti freddo su una cache line da 128 byte.
+- `src/wait.rs`: tabella di registrazione dell'attesa `WaitReg`, nodo bloccante `BlockNode`, nodo asincrono fissabile in un future e `SingleWait` inline.
+- `src/wait_multi.rs`: tabella di registrazione multi-attesa `MultiWait`.
+- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` e `SelectRx`.
+- `src/typed.rs`: selettore round-robin monomorfico per riceventi omogenei `TypedSelect` e `TypedToken`.
+- `src/sel_state.rs`: bitmap di arrivo senza lock e stato di attesa condivisi tra `Select` e `Multiplex`.
+- `src/mux.rs`: svuotamento batch pesato `Multiplex`, `Mux` e `DEFAULT_WEIGHT`.
+- `src/oneshot.rs`: canali one-shot `OneshotTx`, `OneshotRx` e pool di nuclei `OneshotPool`.
+- `src/null.rs`: coda di broadcast di chiusura a zero buffer `NullQueue` e `CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` e `WaitGuard`.
+- `src/stream.rs`: ausili di race di tempismo e stati di polling riutilizzabili per `AsyncStream`, `AsyncSink`.
+- `src/rt.rs`: `TrimSpare` e hook di ricupero blocchi liberi sotto la funzionalità `rt`.
+- `src/ui_wake.rs`: gate di risveglio UI a bordo singolo `ChanUiGate` sotto la funzionalità `rt`, che riusa `SleepGate` di [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
+- `examples/basic.rs`: demo completa di routing bloccante e da bloccante ad asincrono.
+- `examples/typed_select.rs`: demo di routing bloccante con `TypedSelect` per canali omogenei.
+- `examples/mem_audit.rs`: statistiche sulla memoria residente dei canali inattivi, con report di eventi di allocazione in tre fasi: costruzione, singolo invio e dopo svuotamento.
+
+## Utilizzo e interfaccia
+
+Il seguente esempio completo corrisponde a `examples/basic.rs`:
+
+```rust
+//! Demo di hio_chan con mix di bloccante e asincrono, routing Select e timeout rt.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. Select MPSC bloccante e multi-canale che attraversa thread di sistema operativo.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. Produttore bloccante -> endpoint di ricezione asincrono hio_exec, con timeout su ruota di tempismo da 4 KB.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+La demo produce due righe in output: `blocking select received: ["alpha", "beta"]` (l'ordine dipende dall'alternanza dei due thread producer) e `hybrid async value: 42`. La seconda parte richiede l'abilitazione della funzionalità `rt`.
+
+### Costruttori
+
+`hio_chan::spsc`, `mpsc`, `mpmc` esportano ciascuno le seguenti funzioni:
+
+- `bounded_block(cap)`: anello limitato, endpoint di invio bloccante e endpoint di ricezione bloccante.
+- `bounded_async(cap)`: anello limitato, endpoint di invio asincrono e endpoint di ricezione asincrono.
+- `bounded_block_async(cap)`: anello limitato, endpoint di invio bloccante e endpoint di ricezione asincrono.
+- `bounded_async_block(cap)`: anello limitato, endpoint di invio asincrono e endpoint di ricezione bloccante.
+- `one_block()`, `one_async()`: coda di handover con capacità 1.
+- `unbounded_block()`, `unbounded_async()`: coda segmentata illimitata.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: variante globale FIFO della coda segmentata illimitata (`SegFifo`), che garantisce l'ordine di ricezione tra tutti i produttori e dopo lo spostamento di handle tra thread, a costo di una riga di ticket condivisa tra più produttori. Disponibile sia in `mpmc` che in `mpsc`.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: canali same-thread per `spsc` e `mpsc`, restituiscono `LocalTx` e `LocalRx`.
+- `mpsc` e `mpmc` offrono inoltre `null_block()`, `null_async()`: canali di broadcast di chiusura, restituiscono `CloseHandle` e l'endpoint di ricezione.
+- `build(flavor)` e `new::<F, S, R>()`: costruisce endpoint da un `Flavor` personalizzato.
+
+Il `Seg` di `mpsc::unbounded_block()`, `mpsc::unbounded_async()` e `mpsc::unbounded_local_async()` è una coda illimitata partizionata per thread di produzione: l'invio all'interno dello stesso thread producer è strettamente FIFO, ma non c'è garanzia d'ordine tra produttori diversi. La partizione è basata sul thread, non sull'handle di invio; di conseguenza, spostato un handle `MTx` o `MAsyncTx` su un altro thread, i messaggi precedentemente inviati da quel handle potrebbero essere ricevuti dopo quelli emessi dal nuovo thread. Se è necessario mantenere l'ordine di un singolo handle anche dopo lo spostamento tra thread, vincolare l'handle a un thread per l'invio oppure sincronizzare l'invio manualmente.
+
+Per un ordine globale usare `mpsc::unbounded_block_fifo()` o `mpsc::unbounded_async_fifo()` (`SegFifo`): mantiene una singola catena di ticket, i riceventi vedono i messaggi di tutti i produttori nell'ordine di invio e lo spostamento di handle tra thread non disturba l'ordine; il prezzo è che ogni messaggio di ogni producer compete per la stessa cache line di ticket, riducendo il throughput al crescere del numero di produttori. Se la priorità è il throughput e basta l'ordine intra-thread, usare il `Seg` predefinito.
+
+Il `Seg` di `mpmc::unbounded_block()` e `mpmc::unbounded_async()` è anch'esso partizionato per thread di produzione: 16 corsie indipendenti `MpmcSeg` gestiscono ciascuna più produttori e più consumatori, i consumatori scanzano in round-robin tra le corsie. FIFO all'interno dello stesso thread producer, nessun ordine tra produttori diversi; l'effetto dello spostamento di handle tra thread è lo stesso di `mpsc`. Per ordine di singolo handle cross-thread o ordine globale di ticket usare `mpmc::unbounded_block_fifo()` e `mpmc::unbounded_async_fifo()` (`SegFifo`), che torna a una singola catena `tail`/`head`, a costo che tutti i thread competono per la stessa riga di ticket.
+
+Le 16 corsie dei due `Seg` predefiniti sono installate on-demand, ciascuna cache solo 1/2 blocchi spare; un canale vuoto occupa circa 1,2 KB (MPSC) e 0,9 KB (MPMC) in memoria residente, `SegFifo` a corsia singola circa 2,0 KB e 1,4 KB (payload `u64`). Le corsie non utilizzate non allocano blocchi di messaggi; ogni corsia producer installa il guscio e alloca il primo blocco solo al primo invio (con `u64`: guscio 512 byte, blocco 2072/1024 byte); i consumatori scansionano la bitmap `used`, un singolo producer su corsia ad alto numero viene comunque rilevato in un solo probe. Con molti canali e pochi thread di invio, preferire `Ring` o `SegFifo`.
+
+### Endpoint bloccanti
+
+`Tx`, `MTx` offrono `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` offrono `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+
+Entrambe le estremità offrono `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` per lo stato; `into_async` converte in endpoint asincrono. `downgrade` di `MTx` e `MRx` produce `WeakTx`, `WeakRx`; gli handle deboli non estendono la vita del canale.
+
+### Endpoint asincroni
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` offrono `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, nonché `send_with_timer`, `recv_with_timer`. Con `rt` abilitato, sono disponibili inoltre `send_timeout`, `recv_timeout`, `bind_ui_wake` e `register_reclaim`.
+
+`AsyncStream`, `AsyncSink` preservano lo stato dei future tra un poll e l'altro, permettendo al loop di select di ripollare invio e ricezione.
+
+### Canali same-thread
+
+Quando entrambe le estremità operano sullo stesso thread, le barriere del protocollo di risveglio sono solo un costo. Costruttori come `spsc::bounded_local_async`, `mpsc::bounded_local_async` restituiscono `LocalTx`, `LocalRx`; il loro `PhantomData<Rc<()>>` rende endpoint e future prodotti da `send`, `recv` tutti `!Send`: il compilatore rifiuta lo spostamento cross-thread, e il nucleo salta `sc_fence`, `light_barrier` e le barriere del bordo di stallo.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// Stesso thread: invio e ricezione non bloccanti diretti; in esecuzione alternata non si sospende mai.
+tx.try_send(1).expect("slot disponibile");
+assert_eq!(rx.try_recv().expect("in coda"), 1);
+
+// Anello pieno: il future di send registra un risveglio, in attesa che l'altro lato nello stesso thread sguernisca.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` offre `try_send`, `send`, `try_send_batch` e query di stato; `LocalRx` offre `try_recv`, `recv`, `try_recv_batch` e query di stato. Il `LocalTx` di `mpsc` è clonabile nello stesso thread; quello di `spsc` non lo è.
+
+Gli endpoint same-thread non offrono invio/ricezione bloccanti, `into_blocking`, handle deboli, registrazione `Select` né `register_reclaim`: queste interfacce trasferirebbero il nucleo a un altro thread o introdurrebbero un confine cross-thread, in conflitto con la premessa di assenza di barriere.
+
+### Protocollo di risveglio
+
+Gli endpoint cross-thread hanno due vie per chiudere il bordo di Dekker; alla costruzione si sceglie in base a piattaforma e capacità (`shared::async_sc` / `shared::async_sc_bounded`; gli endpoint bloccanti usano sempre il percorso asimmetrico):
+
+- Asimmetrico: sul percorso caldo il producer esegue solo `light_barrier`; su Linux con `MEMBARRIER_CMD_PRIVATE_EXPEDITED` registrato (o Windows) equivale a `compiler_fence`, cioè zero barriere hardware per messaggio; il lato di stallo paga una singola `heavy_barrier` a livello di processo (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+- SC simmetrico: entrambe le estremità eseguono una `fence(SeqCst)` tra pubblicazione e rilevamento, circa 7,5 ns per messaggio, ma lo stallo non richiede refresh a livello di processo.
+
+Il piano asimmetrico risparmia due barriere per messaggio, con il costo solo allo stallo effettivo. Con bassa frequenza di stallo è più veloce (throughput −25%–−44%), ma con stallo denso perde 1,5–1,6 volte (schema ping-pong a capacità 1). Di conseguenza il predefinito per gli endpoint limitati è: `cap <= ASYNC_SC_MAX_BOUND` (8) → SC, `cap > 8` ed endpoint illimitati → protocollo asimmetrico predefinito della piattaforma; `Multiplex` sceglie per ogni stream in base alla propria capacità. Le scene `chan/rt_*_park` includono righe di confronto `_asym`, le scene `chan/rt_*_b100` includono righe di confronto `_sc`; `./tool/benchGuard.js` usa i loro rapporti mediani per tenere sotto controllo entrambi i capi di questa regola.
+
+### Routing
+
+`Select::new(mode)` crea il selettore; `add` restituisce il numero di slot, `remove` revoca la registrazione, `active_cnt` conta i canali registrati.
+
+L'attesa bloccante usa `try_select`, `select`, `select_timeout`; l'attesa asincrona usa `select_async`, `select_with_timer`, e `select_timeout_async` (con `rt`) riusa la ruota di tempismo. `Rr`, `Rand`, `Bias` di `SelectMode` determinano l'ordine di scansione quando più canali sono pronti simultaneamente.
+
+`SelectToken::slot_idx` restituisce il numero di slot; `recv` estrae il messaggio dal ricevente corrispondente; se il token viene distrutto senza essere consumato, lo slot prenotato viene rilasciato.
+
+Quando più riceventi hanno lo stesso tipo, usare `TypedSelect`: gli slot salvano direttamente `&R`, il probe chiama il metodo monomorfico del ricevente senza passare per i puntatori a funzione di `SelVtable`; la fairness è equivalente a `SelectMode::Rr`. `Select` per slot attivi omogenei unisce l'intera scansione in una singola chiamata monomorfica, ma l'ingresso passa comunque per la tabella di operazioni; per fan-in omogeneo a prestazioni estreme preferire `TypedSelect`. L'interfaccia è `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`; con `rt` anche `select_timeout_async`. `TypedToken::slot_idx` restituisce lo slot, `recv(&R)` estrae il messaggio.
+
+La seguente demo corrisponde a `examples/typed_select.rs`:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// Riceventi omogenei raggruppati, lifetime copre il selettore
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("invio al primo anello");
+tx1.send(2).expect("invio al secondo anello");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("un messaggio per anello");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` crea un multiplexor a più stream isomorfi; `bounded_tx`, `bounded_tx_with_weight` agganciano endpoint di invio e restituiscono `MTx`. Lo svuotamento bloccante usa `try_recv`, `recv`, `recv_timeout`; quello asincrono usa `recv_async`, `recv_with_timer`, e `recv_timeout_async` (con `rt`) riusa la ruota di tempismo. Ogni canale per round svuota al massimo `weight` messaggi; `DEFAULT_WEIGHT` è 128.
+
+### Canali one-shot
+
+`oneshot::channel()` restituisce `(OneshotTx, OneshotRx)`. L'endpoint di invio `send(self, val)` può essere chiamato una sola volta; l'endpoint di ricezione legge con `try_recv`, `recv`, `recv_timeout`.
+
+`OneshotPool::new(cap)` mette in cache al massimo `cap` nuclei; `channel()` ne preleva uno e lo restituisce a fine uso; le richieste successive riusano preferibilmente i nuclei in cache.
+
+### Broadcast di chiusura
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` restituiscono `CloseHandle` e l'endpoint di ricezione.
+
+`CloseHandle` è clonabile; `tx_cnt` restituisce il numero di handle residui, `is_rx_dropped` verifica che tutti i riceventi siano usciti, `close` consuma esplicitamente l'handle corrente. Al rilascio dell'ultimo handle, `recv` lato ricevente restituisce un errore di chiusura.
+
+### Gruppi di attesa
+
+`WaitGroup::new`, `with_data`, `with_threshold` creano un gruppo di attesa; `guard` deriva un `WaitGuard`, alla distruzione della guardia il conteggio diminuisce di uno; `set_threshold` regola dinamicamente la soglia di risveglio; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` per query e attesa.
+
+`InlineWaitGroup` specifica la soglia tramite generico costante; offre `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` e può essere incorporato direttamente in una struct.
+
+### Misurazione della memoria
+
+`examples/mem_audit.rs` installa un allocatore con contatore e stampa per ogni tipo di canale tre eventi di allocazione heap precisi: dopo la costruzione, dopo un singolo invio di messaggio, e i blocchi spare ancora detenuti dopo lo svuotamento.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+Le parti inline sono stampate separatamente tramite `size_of`. Anelli limitati e blocchi di messaggi sono prevalentemente in heap; handle e array di corsie partizionate sono prevalentemente inline.
+
+### Operazioni unificate e errori
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permettono al codice generico di trattare endpoint omogenei in modo unificato.
+
+Gli errori sono distinti per operazione: `TrySendErr` ha `Full`, `Closed`; `SendErr` indica tutti i riceventi chiusi; `SendTimeoutErr` ha `Timeout`, `Closed`; `TryRecvErr` ha `Empty`, `Closed`; `RecvErr` indica tutti i mittenti chiusi; `RecvTimeoutErr` ha `Timeout`, `Closed`. In caso di errore di invio fallito, il messaggio è recuperabile tramite `into_inner`.

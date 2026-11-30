@@ -6,11 +6,11 @@
 
 ## Основни характеристики
 
-- Единична зависимост: приложението пише само `use hio::...`; backends и доменни пакети се събират статично чрез функции, изборът на платформа не се реализира при всяко викване.
+- Единна зависимост: приложението записва само `use hio::...`, задната част и пакетите на областите се събират статически чрез характеристики, изборът на платформа не се извършва при всяко повикване.
 - Ексклузивно по ядро: един `Runtime` управлява едно ядро, задаките не изискват `Send`; драйвърът, пулът от буфери и опашките не пресичат потоци.
 - Статични платформени алиаси: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` се привличат към целевата система в момента на компилация, бизнес кодът се мономорфизира съответно.
 - Апаратурни профили: `RuntimeBuilder` извлича дълбочина на пръстен, режим на изчакване и горна граница на блокиращия пул от претестове и хардуерно откриване; `Runtime::profile` докладва действителните стойности.
-- Двустойностен вход: `Runtime::block_on` за ръчно управление, `#[hio::main]` и `#[hio::test]` събират едноядрен или симетричен многоядрен вход в момента на компилация.
+- Двуефектов вход: `Runtime::block_on` за ръчно задвижване, `#[hio::main]` и `#[hio::test]` при компилиране събират вход за едноядрен или симетрично многоядрен процесор.
 - Ортогонални функции: мрежа, файлове, DNS, TLS, HTTP, сигнали, канали, междукерна мрежа – всяка се контролира отделно; неактивирани слоеве не влизат в графа на зависимостите.
 - Bare-metal фасада: при `target_os = "none"` се компилира с `#![no_std]` + `alloc`, запазват се доменните типове, премахва се хост-специфичният `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` и `#[hio::test]` се преизвозват от [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) при функцията `macro`. По подразбиране `mode = "master"`; при `mode = "each"` всяко ядро изпълнява по едно копие и връща стойността на ядро 0.
+`#[hio::main]` и `#[hio::test]` се преизвозват от [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) под характеристиката `macro`. По подразбиране `mode = "master"`; при `mode = "each"` всяко ядро изпълнява по един екземпляр, връща се стойността на ядро 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Преизвозване на модули
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` излагат типовете на съответните crate-ове според функциите. `hio::time` предоставя `sleep`, `timeout` и `interval`; `hio::topo` предоставя откриване на топология, списък на достъпните ядра и CPU привличане.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` излагат типовете на съответните crate-ове чрез характеристики. `hio::time` осигурява `sleep`, `timeout` и `interval`; `hio::topo` осигурява откриване на топология, списък на наличните ядра и привързване към ядра.
 
 ## Контрол чрез функции
 
 | Функция       | Включва заедно                        | Нови способности                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | По подразбиране       | `macro`                         | `Runtime`, платформени алиаси и макросен вход                          |
-| `macro`    | Без                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Без                              | `hio::sync` едноядрени синхронни примитиви                             |
-| `mesh`     | Без                              | `hio::mesh` междукерно планиране                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` блокиращи и асинхронни канали                           |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                      | `hio::net` базови сокети                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP потоци и слушане                              |
-| `udp`      | `net`                           | `hio::udp` данни и масово изпращане/приемане                          |
-| `uds`      | `net`                           | `hio::uds` Unix доменни сокети                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` резолвер                                    |
-| `fs`       | Backend `fs`                       | `hio::fs` асинхронни файлове                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS потоци                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP клиент                               |
+| `macro`    | няма                            | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
+| `sync`     | няма                            | `hio::sync` едноядрени синхронизационни примитиви    |
+| `mesh`     | няма                            | `hio::mesh` междуядрено планиране                    |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` блокиращи и асинхронни канали            |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
+| `net`      | задна част `net`                | `hio::net` основа на сокови                          |
+| `tcp`      | `net`                           | `hio::tcp` TCP потоци и прослушване                  |
+| `udp`      | `net`                           | `hio::udp` датграми и пакетно изпращане/приемаване   |
+| `uds`      | `net`                           | `hio::uds` Unix доменни сокови                       |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS разрешител                            |
+| `fs`       | задна част `fs`                | `hio::fs` асинхронни файлове                         |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS потоци                                |
+| `req`      | `tcp`, `dns`, `tls`, `fs`     | `hio::req` HTTP клиент                               |
 | `req-json` | `req`                           | JSON тяло на заявка                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` сигнални потоци                                 |
-| `shm`      | `chan`                          | `hio::shm` споделена памет                                  |
-| `watch`    | Backend `watch`                    | `hio::watch` наблюдение на директории и монтиране                          |
-| `proc`     | Backend `proc`                     | `hio::proc` подпроцеси                                   |
-| `tty`      | Backend `tty`                      | `hio::tty` терминална информация                                  |
+| `signal`   | `hio_signal`                    | `hio::signal` потоци от сигнали                      |
+| `shm`      | `chan`                          | `hio::shm` споделяна памет                           |
+| `watch`    | задна част `watch`              | `hio::watch` наблюдение на директории и точки на монтиране |
+| `proc`     | задна част `proc`              | `hio::proc` подпроцеси                               |
+| `tty`      | задна част `tty`               | `hio::tty` информация за терминала                   |
 | `ext`      | Разширения на `fs`, `net`                | Разширени опции за файлове и сокети                                 |
 | `pass`     | `uds`                           | Предаване на Unix доменни дескриптори                                    |
-| `bare`     | `hio_bare`                      | Bare-metal backend                                             |
+| `bare`     | `hio_bare`                      | задна част за голо желязо                            |
 | `full`     | Пълно                            | Пълна конфигурация                                             |
 
 `target_os = "none"` разрешава само `bare`, `net`, `fs` и `watch` сектори: хост-специфичният `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` и `mock` не са налични на bare-metal, активирането им дава ясно диагностика чрез `compile_error!`.

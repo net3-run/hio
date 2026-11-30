@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-O núcleo de planificación de fío único de hio. Un fío do sistema operativo ten en exclusiva un núcleo de execución; as tarefas, as colas de listamento, a roda de tempo e o conxunto de bloqueo pertencen todas a ese fío. A vía quente de planificación non usa candos nin emite instrucións atómicas.
+O núcleo de planificación de un só núcleo de hio. Un fío do sistema operativo ten en exclusividade un núcleo de execución; as tarefas, as colas preparadas, as rodas de tempo e as piscinas de bloqueo pertencen a ese fío. A ruta crítica de planificación non toma bloqueamentos nin emite instrucións atómicas.
 
 Prové tres cousas ás capas superiores: crear e espertar tarefas, espertar tarefas segundo un límite de tempo e entregar chamadas de bloqueo a fíos fora do núcleo. Os eventos de remate entran polo controlador do chamante, polo que o mesmo núcleo pode funcionar sobre controladores de plataforma reais e tamén sobre un backend de probas determinista en memoria pura.
 
 ## Características principais
 
 - Conteo de referencia con sesgo: a cabeceira de tarefa de 56 bytes usa un contaxe ordinario no fío propietario; só os espertadores clonados entre núcleos recorren o contaxe remoto, mentres que a espertada local, o clonado e a liberación son lecturas e escrituras comúns.
-- As tarefas non manteñen referencia: as tarefas derivadas a través do contexto do núcleo só rexistran o fío de pertenza e o número de contexto, reducindo o contaxe de referencia en un tanto na xeración como na liberación; a caixa de entrada só consulta polo número cando o billete retorna.
+- Ranuras de tarefas en páxinas: cinco clases de tamaño, de 128 a 2048 bytes, rétanse en bloques de 16 KiB con aliñamento de 16 bytes; cada núcleo mantén unha caché de bloques libres. As rutas críticas de xeración e completado non emiten instrucións atómicas, e o enderezo mantense invariante durante a vida da tarefa. Cando todos os bloques dunha páxina enteira se devolven, a páxina pásase directamente ao alogador global. Unha clase de tamaño sen uso durante un pulso continuo de 1 Hz tamén bota os seus bloques en caché de volta á páxina, de modo que os núcleos ociosos non retexan memoria durante moito tempo. Unha future cuxa necesidade de aliñamento supere os 16 bytes recae nun aloamento de montón independente.
+- Despertamento de raiz sen atómicas: o despertador da future raíz de `block_on` garda a contaxe de referencias e o bit de despertamento nunha cela ordinaria do fío propietario; o despertamento local, o clon e a liberación non emiten instrucións atómicas. Só os despertadores clonados a outro fío se promoven a referencia forte e notan o bucle por medio dunha campo atómica. O despertamento entre núcleos emítase a través dunha ranura de gancho sen bloqueamento; xa non se toma bloqueo por cada despertamento. Ao sinalar o peche, primeiro agárdase a que os sinais inter-nucleares en curso sexan dregados; despois, as referencias locais que quedaron convértense en contaxes de referencia forte, e os despertadores atrasados recóllesos o fío que sexa o último en liberar os.
+- Bucle de entrada única: o executor fai só unha entrada de contexto por ronda; os billetes de despertamento, o avance do tempo e a activación de tarefas reutilizan o mesmo estado de entrada. Nuna ronda sen temporizadores, o reloio de recuperación amórcase a mostra cada 64 rondas; un bucle ocioso ou puramente local xa non chama ao reloio en cada ronda.
+- Xiros adaptativos guiados polo despertamento remoto: só cando realmente se devolve un billete entre núcleos ou a future raíz observa un despertamento remoto é cando o presuposto de estadia se reimpón a `SHORT_SPIN_CNT`; cada xiro que non encontra traballo divídeo ao metade. Un bucle de I/O puramente de un só núcleo fai, polo tanto, cero xiros antes de entrar na espera do kernel, e diante dunha ráfaga do produtor remoto tamén captura o seguinte despertamento que lle segue.
+- As tarefas non manteñen referencias: unha tarefa xerada a través dun contexto de núcleo só rexistra o número de contexto, o punteiro da caixa de entrada e a xeración, aforrando unha contaxe de referencia na xeración e outra na liberación. Os billetes inter-nucleares cain directamente na dita caixa de entrada, sen escanear o rexistro global. As caixas de entrada reutilízanse por xeración; os billetes caducados devólvense ao emisor, de modo que os despertadores atrasados non escriben nun contexto novo.
 - Cola de listamento sen asignación: un aro fixo de 2 KB reside de forma permanente na caché L1; hai tamén un slot de espertada recente e unha lista encadeada intrusiva de desbordamento que reutiliza os campos da cabeceira da tarefa. Despois de que pase o pico, a cola volve á súa ocupación fixa.
-- Temporización en tempo constante: a roda de tempo de catro niveis con 64 slots de bitmap ocupa un total de 4 KB; o seguinte límite de tempo calcúlase dunha soa vez mediante a rotación do bitmap e o contaxe de ceros finais, e todos os slots baleiros son omitidos.
-- Recollida de memoria en ociosidade: o gancho de recollida a 1 Hz avanza co bucle; a táboa de slots, a pila de búfer ou o controlador pode devolver memoria física en ociosidade por medio deste, sen necesitar unha tarefa de temporización dedicada.
-- Arranque perezoso do conxunto de bloqueo: só a primeira tarefa de bloqueo crea un fío de traballo; despois do temporizador de ociosidade, o fío remátase a si mesmo; os núcleos que non usan a capacidade de bloqueo non deixan fíos residuais.
+- Cronometría en tempo constante: unha roda de tempo de catro niveis con mapas de bits de 64 ranuras ocupa 4 KB no total; a próxima hora límite calcúlase de xeito único por rotación do mapa de bits e contaxe de zeros finais, saltando todas as ranuras baleiras. `with_tick_ns` pode cambiar a escala a 250 µs ou 500 µs; a disposición de catro niveis de 64 ranuras e a pegada de 4 KB non cambian, pero a duración representable dunha volta completa encóntra coa escala. As horas límite subescala toman un camiño rápido de nanosegundos exactos; cando non chegáron á caducidade, a lista enlazada mantense intacta, e ao atravesar unha cascada a lista completa de caducados redistribúese en lote, mantendo a orde FIFO dentro de cada ranura. A cancelación en lote fai só un recomputo despois de retirar o mínimo actual, evitando un reescaneo individual.
+- Planificación por grupos ponderados: os grupos de planificación axudantes escóllense polo menor tempo de execución virtual escalado; a conversión de cota emprega agora un recíproco de coma fixa precalculado, de modo que a facturación require un multiplicar-adiantar e un desprazamento á dereita, sen división enteira. O reloio monotono mómostrea unha vez cada 8 tarefas e a media do lote repártese por tarefa, preservando a retroalimentación da cota mentres se reduce o número de chamadas ao reloio. Os núcleos que nunca usaron un grupo axudante omiten completamente a reinicialización en ocio.
+- Recuperación de memoria ociosa: o gancho de recuperación a 1 Hz avanza co bucle; as táboas de ranuras, as piscinas de buffer ou os conductores poden aproveitar iso para devolver memoria física ociosa, sen necesidade dunha tarefa temporizada dedicada; os ganchos almacénanse nunha táboa densa de ranuras con xeración, e tanto o desrexistro como a consulta de actividade son de tempo constante, a instantánea do pulso reutiliza o mesmo búfer e, en execución estable, xa non se aloga; as clases de tamaño ociosas da táboa de ranuras de tarefas tamén colganse deste pulso, e só cando hai efectivamente bloques en caché é cando a próxima hora de recuperación se inclúe no límite de estadia.
+- Piscina de bloqueo con activación perezosa: o primeiro traballo bloqueante crea o fío de traballo; despois dun tempo de inactividade, o fío remáta por si mesmo, de modo que os núcleos que non usan a capacidade de bloqueo non deixan fíos residuais. O resultado devólvese por un canal de valor único sen bloqueamento; o lado que agarda fai sondeado sen tomar bloqueamento, e tanto a cancelación como o peche da piscina convértense en erros explícitos.
 - Apagado ordenado: o executor pecha primeiro a espertada raíz, logo cancela as tarefas activas, balea a roda de tempo, reúne os fíos de traballo e só ao final libera o controlador; as espertadas tardías só atoparán a señal xa pechada.
+- Trilla dúplice `no_std` + `alloc`: a funcionalidade predeterminada `std` provide o reloio do sistema, a piscina de fíos bloqueantes e a conversión de erros da biblioteca estándar; coas funcionalidades predeterminadas pechadas, o núcleo de planificación, a roda de tempo e a caixa de billetes compílanse íntegros, mentres o estado local pásase a manter nunha interface de ranuras unificada. As plataformas bare-metal poden rexistrar un chamadas de retorno de «número de núcleo actual + punteiro de ranura por núcleo» mediante `register_bare_tls_hook`; cando non hai rexistro, cae na ranura estática incorporada do núcleo 0.
 
 ## Disposición de ficheiros
 
@@ -22,22 +26,27 @@ Prové tres cousas ás capas superiores: crear e espertar tarefas, espertar tare
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Visión xeral do paquete e exportacións da interface pública.                                            |
 | `src/task.rs`           | Cabeceira de tarefa, conteo de referencia con sesgo, máquina de estados e manxa da tarefa nai.          |
+| `src/slab.rs`           | Caché de ranuras de tarefas por clase de tamaño e núcleo, partición en páxinas de 16 KiB e recuperación a nivel de páxina.  |
+| `src/tls.rs`            | Ranuras unificadas de estado local por núcleo, localidade de fío do hóspede e chamadas de retorno de ranuras bare-metal.   |
+| `src/cold_mutex.rs`     | Mutuo na ruta fría: `Mutex` do hóspede ou bloque de xiro dun byte en bare-metal.      |
+| `src/portable.rs`       | Conxerencia do pánico, finalización por desbordamento da contaxe de referencias e recae ao ceder.             |
 | `src/waker.rs`          | Táboa de espertada de dobre vía, espertadores en préstamo e caixa de entrada de billetes entre núcleos. |
 | `src/queue.rs`          | Aro de listamento, lista de desbordamento, presuposto de colaboración e contexto do núcleo.             |
 | `src/timer.rs`          | Roda de tempo, primitivas de sonso e tempo esgotado, temporización periódica e ganchos de recollida.    |
-| `src/blocking.rs`       | Conxunto de fíos de bloqueo creado sob demanda e con saída en ociosidade.                               |
+| `src/blocking.rs`       | Piscina de fíos bloqueantes creada sob demanda e con saída en ocio (só `std`).       |
 | `src/exec.rs`           | Bucle do executor, relo do sistema e orde de apagado.                                                   |
 | `src/join.rs`           | Manxa de conexión de tarefas e extensión de resultado.                                                  |
+| `src/comb.rs`           | `join`, `try_join`, `select` e `Either` sen aloacións. |
 | `src/error.rs`          | Causas de fallo das tarefas.                                                                            |
 | `examples/exec_loop.rs` | Demostración completa: tarefas derivadas, cesión, temporización, bloqueo e limpeza no apagado.          |
 
 ## Uso e interface
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! Conducir un `Executor` sobre un backend mock determinista: xerar tarefas,
+//! ceder cooperativa, agardar por sleep, interval e timeout, desprazar un
+//! peche bloqueante, engadir un gancho de recuperación a 1 Hz e demostrar que, ao despoñer o executor,
+//! as tarefas de fondo cancélanse.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// Conta o número de pulsos de recuperación recibidos.
 struct TickHook {
-  /// Number of offered ticks.
+  /// O número de pulsos recibidos.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// Coloca un flag cando a future que o detén descártase.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// O flag compartido co fío principal.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// O valor recollido para a demostración.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// A saída dunha tarefa xerada, lida a través de `JoinResultExt`.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// A saída dunha tarefa xerada a través da entrada libre.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// A saída do peche bloqueante desprazado.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// O número de pulsos de recuperación recibidos mentres a future raíz dorme.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // A tarefa xerada cede tres veces antes de producir o seu valor.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // A entrada libre apunta ao contexto no que este fío entrou.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // O peche bloqueante execútase fóra do núcleo e devolve o resultado a través do bucle.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // Un pulso por período, proporcionado pola mesma roda de tempo de 4 KB.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // O sleep interno supera a hora límite, polo que a competición caduca antes.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // A tarefa cancelada informa de cancelación en lugar dun valor de retorno.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // Despois de que o reloio simulado atravesa un intervalo, o gancho a 1 Hz dispréndese.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // A tarefa de fondo estaciona aquí; ao descartar o executor, cancéllase.
+    // A sonda captouse na future; polo tanto, unha tarefa que non se sondeou aínda así descártase.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ A demostración completa está en `examples/exec_loop.rs`, executada sobre o bac
 
 ### Executor
 
-`Executor<D, C = SystemClock>` liga un contexto de núcleo cun controlador.
+`Executor<D, C = SystemClock>` é un alias de `ExecutorWithClock<D, C>` baixo `std`, que liga un contexto de núcleo cun conductor; bare-metal non ten reloio de sistema, polo que `Executor<D, C>` debe indicar explicitamente o tipo de reloio. Un único conxunto de structs xenéricas suporta ambas as construcións, e a orde do bucle e do peche escríbese só unha vez.
 
-- `new`, `with_driver_clock`, `with_clock`: constrúen con relo do sistema, relo propio do controlador ou calquera relo.
+- `new`, `with_driver_clock`, `with_clock`: constrúen con reloio de sistema, co reloio propio do conductor ou con calquera reloio; `new` está dispoñible só baixo `std`.
 - `driver`, `ctx`, `local_wake`, `enter`: obteñen o controlador, o contexto de núcleo, a manxa de espertada do bucle ou entran no contexto.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: derivan tarefas, entregan pechados de bloqueo e configuran o conxunto antes da súa creación.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: xerar tarefas, enviar un peche bloqueante, configurar a piscina antes da súa creación; as dúas últimas existen só baixo `std`.
+- `set_poll_budget`, `poll_budget`: instalar ou ler o presuposto de sondeo; `PollBudget` distínguese entre presuposto para tarefas cooperativa e presuposto de sondeo ocupado en espazo de usuario; `from_mode` mapea `PollMode::BusyPoll` a unha xanela de xiro non superior a 50 µs, mentres as demais estratexias de espera mantén o presuposto de interrupción.
 - `register_reclaim`, `unregister_reclaim`: engaden e retiran ganchos de recollida a 1 Hz.
-- `block_on`: conduce o futuro raíz. En cada ronda, limpa primeiro os boletos internúcleos, avanza a roda de tempo e o compás de recollida, e executa unha rolda de orzamento de colaboración; o camiño rápido monocore entra directamente na seguinte ronda cando na cola local, nos boletos pendentes ou no desperte da raíz aínda hai traballo; só espera cando as tres están baleiras. Sen temporizadores e cando o conductor `has_dirty_reclaim()` é falso, pásase `None` para un bloqueeo infinito; en caso contrario, agárdease de xeito acotado ata o límite de tempo máis próximo. A comprobación de cola local baleira só le a contaxe de lonxitude, sen escanear o anel de listo. A reentrada dentro dun futuro autoconducido produce un erro directamente.
+- `block_on`: conduce a future raíz. Cada ronda comeza limpando os billetes inter-nucleares, avanzando a roda de tempo e o pulso de recuperación, e executando unha roda de presuposto cooperativa; a ruta rápida dun só núcleo entra directamente na seguinte ronda mentres a cola local, os billetes pendentes ou o despertamento da raíz teñan traballo, e só agarda cando os tres están baleiros. Sen temporizadores e cando o conductor `has_dirty_reclaim()` é falso, insírese `None` para un bloqueo infinito; en caso contrario, agárdase de forma acotada ata a hora límite máis próxima. A comprobación de cola local baleira le só a contaxe de lonxitude, sen escanear o anel de listas. Nuna roda sen horas límite, sen ganchos de recuperación e cando o conductor non está suyo, omítese a lectura do reloio e a lectura mantense no último punto de avance; as horas límite relativas e os pulsos periódicos montados despois actualizan primeiro esa lectura a través do reloio antes de resolvéla en tempo absoluto. A reentrada nunha future que se auto-conduce produce un erro directo.
 - Implementa `Clock` e `LocalSpawn`; o destructor pecha a señal, cancela as tarefas, reúne os fíos de traballo e libera o controlador nunha orde fixa.
 
-`SystemClock` ten como orixe `Instant`, con lecturas en nanosegundos monotóns, excluído o tempo de hibernación do sistema.
+`SystemClock` ten `Instant` como orixe, a lectura é en nanosegundos monotónicos e exclúe o tempo de hibernación do sistema; só está dispoñible baixo `std`. En bare-metal, a parte chamada introduce o seu propio `Clock` mediante `with_clock`.
 
 ### Contexto do núcleo e tarefas
 
@@ -189,31 +199,32 @@ A demostración completa está en `examples/exec_loop.rs`, executada sobre o bac
 - `new`, `with_now_ns`: créanse desde cero ou desde unha lectura dada.
 - `enter`: entra no contexto ata que o garda se destrúe; `spawn` deriva tarefas.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: executa unha volta de presuposto de colaboración, corre ata quedar en ociosidade ou só procesa billetes remotos.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: avanza e consulta a liña temporal.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool`, `has_active`, `ready`, `wake_sink`, `shutdown_active`.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: avanzar e consultar a liña temporal; `next_deadline_ns` le a caché que se refresca en cada montaxe, cancelación e avance, e a propia consulta non toma a roda de tempo.
+- `next_slab_reclaim_ns`: o seguinte pulso a 1 Hz para a recuperación ociosa das ranuras de tarefas; só se devolve cando hai bloques en caché.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` existen só baixo `std`.
 
-`ReadyQueue` é a cola de listamento sen asignación, que ofrece `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` e consulta de lonxitude; `drive_budget` devolve `DriveStat { polled, has_more }`. A forma fixa descríbena as constantes `L1_RING_CAP`, `LIFO_STREAK_MAX` e `COOP_BUDGET`.
+`ReadyQueue` é unha cola preparada sen aloacións, accesible mediante `CoreContext::ready`; internamente compóñese de `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` e consulta de lonxitude; `drive_budget` devolve `DriveStat { polled, has_more }`. A forma fixa descríbena as constantes `L1_RING_CAP`, `LIFO_STREAK_MAX` e `COOP_BUDGET`.
 
-`spawn_local` e `try_spawn_local` derivan tarefas no contexto actualmente entrado; `yield_now` cede unha vez e deixa a reordenación ao extremo FIFO. `RawTask` e `LocalWakeHandle` ofrecen planificación a nivel de tarefa, cancelación, espertada e conexión; `TaskSched` é o contrato do planificador que transporta a tarefa, `TaskHdr` é a cabeceira fixa de 56 bytes da tarefa, e `current_owner_id` devolve o número de propietario do fío actual.
+`spawn_local` e `try_spawn_local` xeran tarefas no contexto actualmente entrado; `yield_now` cede unha vez e pasa a reordenación ao extremo FIFO. `RawTask` ofrece planificación a nivel de tarefa, cancelación, despertamento e conexión; `TaskSched` é o contrato de planificador que a tarefa leva consigo, `TaskHdr` é unha cabecera de tarefa de 56 bytes fixos, e `current_owner_id` devolve o número de propietario do fío actual.
 
-`JoinHandle<T>` implementa `Future<Output = io::Result<T>>`, ofrece `is_finished`, `cancel`, `detach` e `abort`. `JoinResultExt` ofrece sobre o resultado `exec_error`, `is_cancelled`, `is_panicked` e `unwrap_or_cancel`, permitindo tratar a cancelación e o pánico de xeito distinto.
+A tarefa de xuntar que agarda por un `JoinHandle<T>` ordénase polo extremo FIFO a través da notificación de completado, non pola ranura de último despertamento: as tarefas da mesma xerarquía que acaban de rematar solen a rematar na mesma roda, e executar primeiro a parte que xunta só faría que se bloquease de novo. `JoinHandle<T>` implementa `Future<Output = ExecResult<T>>`; baixo `std` ese alias é `io::Result<T>`, e en bare-metal é o `hio_trait::IoResult<T>` independente de aloación; ofrécense `is_finished`, `cancel`, `detach` e `abort`. `JoinResultExt` pon á disposición sobre o resultado `exec_error`, `is_cancelled`, `is_panicked` e `unwrap_or_cancel`, permitindo tratar a cancelación e o pánico de xeito diferenciado.
 
 ### Temporización
 
-`TimerWheel` é unha roda de tempo de bitmap de catro niveis; `new`, `arm`, `disarm`, `advance_into`, `clear`, `next_expiration`, `next_deadline_ns` cubren a anclaxe, a desanclaxe, o avance e a consulta; `TOTAL_SLOT`, `WHEEL_SPAN` e `NS_PER_TICK` describen a súa escala fixa.
+`TimerWheel` é unha roda de tempo de catro niveis con mapa de bits; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear` e `next_deadline_ns` cubren montaxe, cancelación, avance e consulta; `SLOT_CNT`, `WHEEL_SPAN` e `NS_PER_TICK` descríben as ranuras fixas e a escala predeterminada; `tick_ns` e `span_ns` informan da escala en execución e da duración máxima representable. `WHEEL_SPAN` cóntrase sempre en pulsos (2²⁴), polo que `span_ns = WHEEL_SPAN × tick_ns`: co predeterminado de 1 ms son arredor de 4,7 h, a 250 µs arredor de 70 min, e a 125 µs arredor de 35 min.
 
-`sleep` e `sleep_until` devolven un `Sleep` cun `TimerNode` integrado, sen asignar memoria; `timeout` e `timeout_at` devolven `Timeout<F>`, co tempo esgotado informado como `Elapsed`; `interval` devolve `Interval`, e `tick` avanza por compases e salta os compases acumulados. `Deadline` acepta `Instant` ou lecturas en nanosegundos.
+`sleep` e `sleep_until` devolven un `Sleep` cun `TimerNode` incrustado, sen aloar memoria; o nodo iníciasse in situ na primeira sonde, polo que un `Timeout` cuxa future interna xa está preparada e nunca se sondea só escribe a descrición da hora límite sen construír o nodo, e `node` devolve `None` ata a súa primeira sonde. `timeout` e `timeout_at` devolven `Timeout<F>`; a caducidade informa de `Elapsed`; `interval` devolve un `Interval`, e `tick` avanza por períodos saltando os pulsos acumulados. `Deadline` acepta `Instant` (só `std`) ou unha lectura en nanosegundos.
 
 `register_reclaim`, `try_register_reclaim` e `unregister_reclaim` xestionan os ganchos de recollida a 1 Hz no contexto entrado, cun ciclo de `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` informa do número de nós dispareados e do número de ganchos executados nun avance.
 
 ### Conxunto de bloqueo
 
-`BlockingPool` só crea o primeiro fío de traballo na primeira `spawn`; os fíos en ociosidade que superan `idle_timeout` remátanse a si mesmos.
+A piscina de bloqueo sitúase na súa totalidade baixo a funcionalidade `std`. `BlockingPool` crea o primeiro fío de traballo só na primeira `spawn`; os fíos que superen `idle_timeout` en ocio rematan por si mesmos.
 
 - `new`, `with_wake`: créanse sen ou cunha fonte de espertada do bucle.
 - `spawn`: entrega un pechado e devolve `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observa contadores ou pecha o conxunto.
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`: límite por defecto `DEFAULT_MAX_THREAD`, ociosidade por defecto `DEFAULT_IDLE_TIMEOUT`.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: límite predeterminado `DEFAULT_MAX_THREAD`, ocio predeterminado `DEFAULT_IDLE_TIMEOUT`; `worker_init` é un gancho que cada fío de traballo executa unha vez antes da súa primeira tarefa; por defecto é un no-op, e a plataforma pode usalo para configurar o encadeamento a núcleos de eficiencia ou o QoS de fondo.
 - `BlockingHandle` implementa `Future<Output = io::Result<R>>`, ofrece `is_finished`, `cancel` e `abort`; descartar a manxa cancela a tarefa.
 - `spawn_blocking` e `try_spawn_blocking`: entregan un pechado ao contexto actualmente entrado.
 
@@ -223,4 +234,4 @@ A demostración completa está en `examples/exec_loop.rs`, executada sobre o bac
 
 A caixa de entrada de cada contexto de núcleo rexístrase nun rexistro por fíos co fío propietario e o número de contexto; as tarefas só obteñen a manxa do produtor cando o billete retorna. A caixa de entrada só se baixa ao pechar; os billetes tardíos son liberados polo emisor no seu propio lugar.
 
-`ExecError` distingue a cancelación de tarefa, o pánico de tarefa, a ausencia de executor e o executor xa pechado, e pode convertirse en `std::io::Error`.
+`ExecError` distingue entre cancelación de tarefa, pánico de tarefa, ausencia de executor e executor pechado; baixo `std` convértese en `std::io::Error`, e en bare-metal en `hio_trait::IoError`, codificando a causa concreta no campo de código de sistema orixinal; `JoinResultExt` pode así seguir distinguindo cancelación de pánico. `TaskWakeRef` mantén unha manixa sen atómicas de 8 bytes e `TaskHdr` mantén 56 bytes; ambos estáns fixados por `assert_size!` en tempo de compilación.

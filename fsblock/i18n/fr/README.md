@@ -1,0 +1,68 @@
+# hio_fsblock
+
+Moteur de fichiers bloquant partagé par les backends à prérédisposition de hio, fondé sur Linux `epoll` et macOS `kqueue` : pool de disques à thread de travail unique avec démarrage paresseux, descripteurs de fichiers résilients à l'annulation inter-thread, et implémentations génériques de `FsDriver` et `FsExtDriver`.
+
+La boucle de prérédisposition ne peut pas conduire directement des fichiers ordinaires ; tous les appels potentiellement bloquants sont donc délégués au thread de travail du pool de disques. Le moteur étant centralisé en un point, les deux backends ne conservent que la boucle d'événements et la table de prérédisposition, sans dupliquer le code de système de fichiers.
+
+## Caractéristiques principales
+
+- Pool de disques à démarrage paresseux : `FsPool` ne crée son unique thread de travail qu'à la première opération fichier ; une boucle réseau pure n'occupe ni thread de disque ni mémoire de ring ; `start_with_hook` permet de demander une classe d'exécution ou une liaison de cœur au démarrage du thread de travail.
+- Accroches de vidage : `FsPool` implémente à la fois `hio_posix::aux::AuxDrain` et `hio_trait::AuxDrain` ; la boucle de prérédisposition peut vidanger les éléments terminés avant de se mettre en veille via n'importe lequel des deux contrats.
+- Emplacements de ring en cache line unique : le cœur et le thread de travail se transmettent les tâches via deux rings à producteur unique / consommateur unique alignés sur 128 octets ; `FsOp`, `SubJob` et `DoneJob` sont tous confinés dans une seule cache line.
+- Descripteurs résilients à l'annulation : `BlockFile` partage le descripteur via `Rc<OwnedFd>` ; même si le propriétaire est abandonné plus tard, les opérations en cours maintiennent le descripteur, et c'est le dernier détenteur qui le ferme réellement.
+- Les tampons restent sur leur cœur : les tampons décomposés sont restaurés par [hio_slab](https://docs.rs/hio_slab) — le gardien est reconstruit et libéré à l'achèvement ou à l'annulation ; les charges abandonnées restent amarrées à côté de leur emplacement et sont toujours détruites sur le cœur qui les a créées.
+- Contrat de fichiers unifié : `FsBlockHost` abstrait la boucle du backend et le pool de disques ; le module `op` fournit des implémentations génériques de open/read/write/sync/alloc/advise/stat, des opérations sur répertoires, des I/O dispersées/agrégées, des verrous sur plage d'octets et des opérations de liens.
+- Sémantique d'écriture en append : les écritures dispersées sur des descripteurs en append passent par `writev` ; le drapeau `O_APPEND` n'est pas perdu par `pwritev` sur XNU, et le paramètre de décalage ne remplace pas le contenu existant.
+- Cohésion des écarts de plateforme : les divergences Linux/Darwin pour `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` sont maintenues dans les branches `cfg` de `hio_posix` ; le présent paquet ne gère que la planification et le cycle de vie des descripteurs.
+
+## Portes de fonctionnalités
+
+| Nom de fonctionnalité | Active conjointement | Capacités ajoutées |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Fonctionnalité vide par défaut | Aucune | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+Les cibles non Unix ne compilent aucun module ; le crate se construit normalement, facilitant la vérification par tranches sur l'ensemble de l'espace de travail.
+
+## Organisation des fichiers
+
+- `src/lib.rs` : organisation des modules et portes de plateforme.
+- `src/pool.rs` : pool de disques à démarrage paresseux, deux rings SPSC, soumission, annulation, réclamation et thread de travail.
+- `src/file.rs` : descripteur `BlockFile` partagé à travers les annulations.
+- `src/op.rs` : `FsBlockHost`, implémentations génériques `FsDriver`/`FsExtDriver` des opérations, et macros `fs_driver_impl!` / `fs_ext_driver_impl!` pour la délégation au backend.
+
+## Utilisation et interface
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Poignée de réveil minimale : le pool de disques l'utilise pour réveiller la boucle d'événements qui l'a créée après l'achèvement d'une opération.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // Le thread de travail est démarré à la construction ; les opérations fichiers suivantes sont soumises aux deux rings SPSC.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Pool de disques
+
+`FsPool::start` démarre l'unique thread de travail, `start_with_hook` permet de demander une classe d'exécution ou une liaison de cœur au démarrage du thread ; `submit` et `submit_batch` renvoient un `FsFuture`, abandonner le future annule. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` et `worker_qos` exposent l'état d'exécution, `reclaim_idle` réclame les emplacements inactifs.
+
+### Descripteurs de fichiers
+
+`BlockFile::from_owned_fd` encapsule le descripteur, `cloned_fd` donne à chaque opération en cours son propre `Rc<OwnedFd>`, `detach_fd` détache le descripteur avant fermeture ; `belongs_to` détermine si le descripteur appartient au driver courant.
+
+### Opérations du driver
+
+`FsBlockHost` abstrait la boucle du backend et le pool de disques ; les fonctions génériques `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` du module `hio_fsblock::op` soumettent les requêtes au pool et renvoient les implémentations complètes `FsDriver`/`FsExtDriver`.

@@ -44,7 +44,7 @@ Uhandisi huu unajumuisha wanachama 31 wa eneo la kazi: tabaka sita pamoja na msi
 
 ## Matumizi na Kikamilisho
 
-Ugawanyaji wa kazi na mawasiliano ya muundo ziko katika [issue](https://atomgit.com/net3/hio/tree/main/issue). Jina la kejetu la fasadi ni `hio`, jina la maktaba ni `hio`.
+Mgawanyo wa majukumu na mageuko ya muundo, angalia [issue](https://atomgit.com/net3/hio/tree/main/issue). Jina la pakeji ya lala ni `hio`, jina la maktaba ni `hio`.
 
 Umbizo la ngozi kwa chaguo-msingi huwezesha `macro` tu; mfano wa kiini kimoja hapasi chini unahitaji kufungua kichocheo `req` (kinakuleta `tcp`, `dns`, `tls`, `fs` kwenye mwingiliano), mfano wa viini vingi unahitaji kufungua kichocheo `tcp`.
 

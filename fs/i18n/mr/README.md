@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio चा असिंक फाइल सिस्टम लेयर.
+hio चा असिंक फाइल सिस्टम लेअर.
 
 ते एका उघडणी, एका जोडी पॉइन्टेड ट्रान्सफर व एका गट स्वतंत्र ऑपरेशन्सद्वारे स्टोरेज इंजिनला डिस्कपासून असलेली सर्व आवश्यकता पूर्ण करते: ऑफसेटनुसार वाचणं/लिहिणं, तीन टप्प्यांचे टिकाऊपण, जागा राखून ठेवणं, कॅश इशारा, डायरेक्टरी तयार करणं, नाव बदलणं आणि यादी काढणं.
 
@@ -21,31 +19,30 @@ hio चा असिंक फाइल सिस्टम लेयर.
 - ड्रायव्हर म्हणजे संदर्भ: `OpenOpt::new(driver)` ड्रायव्हर लक्षात ठेवतो, `open` थेट `File` परत करतो; `File` एकत्रितपणे `AsyncReadAtRent`, `AsyncWriteAtRent` व `AsDriverFile` फॉललो करते; ऑफसेटनुसार वाचण्याने कर्सर पुढे जात नाही, अनेक वाचक एकाच हँडल शेअर करू शकतात.
 - तीन टप्प्यांचा सिंक: `sync_data` फक्त डेटा फ्लश करते, `sync_barrier` मेटाडेटासह डिस्कवर लिहितो, `sync_all` डिव्हाईस राइट कॅशपर्यंत जाते (macOS वर `F_FULLFSYNC`).
 - सॅक्टर स्वयंचलित जोडणी: `DirectBufWriter` आतला एक सॅक्टर-अलाइन्ड बफर ठेवतो; पूर्ण सॅक्टर भरताच त्याला डिस्कवर लिहितो, `flush` वेळी `FlushMode`नुसार शेवटचा ब्लॉक पूर्ण करतो—शून्य भरण, किंवा मूळ सॅक्टर परत वाचून त्याचे शेवटचे बाईट्स राखतो. हॉट पाथवर कोणतीही हीप अलोकेशन नाही.
-- पूल स्ट्रीमिंग वाचन/लेखन: `FileBufReader` व `FileBufWriter` [BufPool](https://docs.rs/hio_buf) वरून गरजेनुसार ब्लॉक उभारात घेतात; संपताच परत देतात; निष्क्रिय हँडल मेमरी जडत नाहीत.
+- पूल्‌ड स्ट्रिमिंग वाचन-लेखन: `FileBufReader` आणि `FileBufWriter` हे [BufPool](https://docs.rs/hio_buf) पासून आवश्यकतेनुसार ब्लॉक उधार घेतात, रिक्त झाल्यावर परत देतात, निष्क्रिय हँडल्स मॅमरी घेत नाहीत.
 - क्रॉस-डिपेंडन्सी नसलेला झेरो-कॉपी: `send_file` फक्त `SendFileDriver`, `AsDriverFile` व `AsDriverSock` बांधतो; आधी फायल व सोकेट एकाच ड्रायव्हरपासून येते का ते तपासतो, मग बॅकएंडला `sendfile`, `SPLICE` किंवा `TransmitFile` सुरू करण्यासाठी देतो; त्यामुळे हा पॅक कोणत्याही नेटवर्क प्रोटोकॉल पॅकवर अवलंबून नाही.
 - हँडलचा रेषीय स्वत्वाचा अधिकार: `close` हँडल खर्च करून ड्रायव्हराच्या अ-सिंक्रोनस बंदीची वाट पाहतो; डिस्ट्रक्टर `file_drop` द्वारे कॉलिंग थ्रेडवर हँडल सिंक्रोनसपणे मुक्त करतो, शून्य आवंटन, आणि एक्सिक्युटरवर अवलंबून नसतो.
 
-## मॉड्यूल रचना
+## फाइल लेआउट
 
-- `src/error.rs`: `FsError` चे `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` शाखा; `Result` पदनाम व `std::io::Error` मध्ये रूपांतरण.
+- `src/error.rs`: `FsError` चे `Io`, `InvalidSectorSize`, `DriverMismatch` शाखा, `Result` एलियास आणि `std::io::Error` मधील रूपांतर.
 - `src/opt.rs`: `OpenOpt` चेन ब्लडर; वाचन/लेखन, निर्मिती, एक्सक्लूसिव निर्मिती, ट्रंकेट, अपेंड, डायरेक्ट राइट, कॅश-मुक्त व परवानगी बिट्स कव्हर करतो.
 - `src/file.rs`: `File` ची उघडणी, पॉइन्टेड ट्रान्सफर, फिल वाचन व ड्रेन लेखन, सिंक, ट्रंकेट, राखून ठेवणं, इशारा, मेटाडेटा व बंद करणं.
 - `src/op.rs`: संपूर्ण फायल वाचन/लेखन व डायरेक्टरी व्यवस्थापनाची स्वातंत्र्य फंक्शन्स; ड्रायव्हर व पाठ स्वीकारतात.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` व `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` आणि `FileBufWriter`, सामायिक असंथत पुनर्प्रयत्न आणि स्टेजिंग लूप.
+- `src/watch.rs`: `FileWatch`, डायरेक्टरी निरीक्षण एका फाइल नावापुरते मर्यादित.
 - `src/send_file.rs`: `send_file` व `send_file_fallback`.
 - `examples/fs_direct.rs`: अनबफर्ड लेखनात विषम लहान तुकडे लिहिणे, मग पूल वाचकाने परत वाचून तपासणी करण्याची संपूर्ण देमो.
 
-## वापराचे उदाहरण
+## वापर आणि इंटरफेस
 
 खालील संपूर्ण चालवता येणारे उदाहरण `examples/fs_direct.rs` शी संबंधित आहे:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! सेक्टर-अलाइन रायटरद्वारे विषम लांबीच्या तुकड्या बफर नसलेल्या फाइलमध्ये लिहिल्या जातात, नंतर पूल्‌ड रीडरद्वारे परत वाचल्या जातात.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! सिम्युलेटेड बॅकएंड हा संपूर्ण उदाहरण मॅमरीमध्ये ठेवतो, त्यामुळे कोणत्याही वातावरणात खऱ्या डिस्कripers छूट न करता चालू करता येते. प्रत्येक future ला
+//! खालील लहान लूप चालवतो, एक्झीक्युटर crate ची आवश्यकता नाही.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// रायटरकडे दिल्या जाणाऱ्या तुकडीचा आकार, सर्व सेक्टर-अलाइन नाहीत.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// उदाहरणामध्ये लिहिण्याची डायरेक्टरी.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// लूप पायऱ्यांमध्ये `fut` पोल करणे, ते पूर्ण होईपर्यंत चालवणे.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // बॅकएंडने समर्थन घोषित केले नाही याआधी, सिम्युलेटेड बॅकएंड बफर नसलेले उघडणे नाकारतो.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // कोणतीही लांबीच्या तुकड्या, स्ट्रिमिंगद्वारे संपूर्ण सेक्टरमध्ये जोडल्या जातात.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // शेवटच्या सेक्टरमधील शून्य-पॅडिंग लॉजिकल लांबीपर्यंत कापून घेणे.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // एकादा एक पूल ब्लॉकमार्फत परत वाचले, नेमके त्याच बायट्स मिळतात.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` खालील स्तरावरील `hio_trait::OpenOpt` काढतो; `driver` बांधलेला ड्रायव्हर काढतो.
+`raw_opt` मूलभूत `hio_trait::OpenOpt` काढून घेते, `driver` जोडलेला ड्रायवर काढून घेते.
 
 ### पॉइन्टेड ट्रान्सफर व स्टोरेज व्यवस्थापन
 

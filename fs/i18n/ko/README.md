@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio의 비동기 파일 시스템 계층입니다.
+hio의 비동기 파일 시스템 레이어입니다.
 
 한 번의 열기, 한 쌍의 고정점 전송, 그리고 일련의 자유 오퍼레이션으로 스토리지 엔진이 디스크에 요구하는 모든 기능을 커버합니다: 오프셋 기반 읽기/쓰기, 3단계 영속화, 공간 예약, 캐시 힌트, 디렉터리 생성, 이름 변경 및 나열.
 
@@ -21,31 +19,30 @@ hio의 비동기 파일 시스템 계층입니다.
 - 드라이버가 곧 컨텍스트: `OpenOpt::new(driver)`가 드라이버를 기억하고, `open`이 `File`을 직접 반환합니다. `File`은 `AsyncReadAtRent`, `AsyncWriteAtRent`, `AsDriverFile`을 모두 구현하여, 오프셋 기반 읽기는 커서를 이동시키지 않으며, 여러 리더가 동일한 핸들을 공유할 수 있습니다.
 - 3단계 동기화: `sync_data`는 데이터만 플러시하고, `sync_barrier`는 메타데이터까지 디스크에 기록하며, `sync_all`은 디바이스 쓰기 캐시 너머까지 실행합니다(macOS에서는 `F_FULLFSYNC`).
 - 섹터 자동 조립: `DirectBufWriter`는 내부에 섹터 정렬 버퍼 하나를 보유하며, 한 섹터가 가득 채워지면 즉시 디스크에 기록하고, `flush` 시 `FlushMode`에 따라 마지막 블록을 채웁니다 — 제로 패딩 또는 원 섹터를 다시 읽어 뒷부분 바이트를 보존합니다. 핫 패스에 힙 할당이 없습니다.
-- 풀링 스트리밍 I/O: `FileBufReader`와 `FileBufWriter`는 [BufPool](https://docs.rs/hio_buf)에서 필요할 때마다 블록을 빌리고, 비우면 즉시 반납하며, 유휴 핸들은 메모리를 차지하지 않습니다.
+- 풀링 스트리밍 읽기/쓰기: `FileBufReader`와 `FileBufWriter`가 [BufPool](https://docs.rs/hio_buf)에서 필요할 때 블록을 대여하고, 비우면 즉시 반납하며, 유휴 핸들은 메모리를 차지하지 않습니다.
 - 교차 의존성 없는 제로 카피: `send_file`은 `SendFileDriver`, `AsDriverFile`, `AsDriverSock`만 제약하며, 파일과 소켓이 동일한 드라이버에서 온 것을 먼저 검증한 뒤 백엔드에 `sendfile`, `SPLICE`, `TransmitFile`을 트리거하게 합니다. 이 패키지는 어떤 네트워크 프로토콜 패키지도 의존하지 않습니다.
 - 핸들의 선형 소유권: `close`는 핸들을 소비하고 드라이버가 비동기적으로 닫기를 마칠 때까지 기다립니다. 소멸 시에는 `file_drop`을 통해 호출 스레드에서 핸들을 동기적으로 해제하며, 할당이 전혀 없고 실행기에도 의존하지 않습니다.
 
-## 모듈 구조
+## 파일 레이아웃
 
-- `src/error.rs`: `FsError`의 `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` 변형, `Result` 별칭 및 `std::io::Error`로의 변환.
+- `src/error.rs`: `FsError`의 `Io`, `InvalidSectorSize`, `DriverMismatch` 분기, `Result` 별칭 및 `std::io::Error`로의 변환.
 - `src/opt.rs`: `OpenOpt` 체이닝 빌더. 읽기/쓰기, 생성, 독점 생성, 잘라내기, 추가, 직기입, 캐싱 비활성화, 권한 비트를 커버합니다.
 - `src/file.rs`: `File`의 열기, 고정점 전송, 필(read)과 드레인(write), 동기화, 잘라내기, 예약, 힌트, 메타데이터, 닫기.
 - `src/op.rs`: 파일 전체 읽기/쓰기와 디렉터리 관리 자유 함수. 드라이버와 경로를 인수로 받습니다.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` 및 `FileBufWriter`, 공유되는 중단 재시도 및 스테이징 루프.
+- `src/watch.rs`: `FileWatch`, 디렉터리 감시를 단일 파일명으로 축소합니다.
 - `src/send_file.rs`: `send_file`과 `send_file_fallback`.
 - `examples/fs_direct.rs`: 비버퍼링으로 홀수 크기의 조각을 기록한 뒤 풀링 리더로 읽어 검증하는 완전한 데모.
 
-## 사용 예시
+## 사용 및 인터페이스
 
 다음 완전한 실행 가능 예시는 `examples/fs_direct.rs`에 해당합니다:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! 섹터 정렬 작성기를 통해 홀수 길이의 조각을 비버퍼화 파일에 쓴 후, 풀링 판독기로 다시 읽습니다.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! 시뮬레이션 백엔드는 예시 전체를 메모리에 저장하므로, 실제 디스크립터 없이 어떤 환경에서나 실행할 수 있습니다. 각 future는
+//! 아래 작은 루프에 의해 구동되며, 실행기 crate가 필요하지 않습니다.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// 작성기에 전달하는 조각 크기는 모두 섹터 정렬이 아닙니다.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// 예시에서 쓰는 디렉터리.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// 루프 단계 사이에 `fut`를 폴링하여 완료될 때까지 구동합니다.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // 백엔드가 지원을 선언하기 전까지, 시뮬레이션 백엔드는 비버퍼화 오픈을 거부합니다.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // 임의 길이의 조각이 스트리밍으로 정합 섹터로 조립됩니다.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // 마지막 섹터의 영 패딩을 논리적 길이로 자릅니다.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // 풀 블록 하나를 통해 한 번에 읽어 정확히 해당 바이트를 얻습니다.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt`가 하위 `hio_trait::OpenOpt`를, `driver`가 바인딩된 드라이버를 가져옵니다.
+`raw_opt`는 기반의 `hio_trait::OpenOpt`를, `driver`는 바인딩된 드라이버를 가져옵니다.
 
 ### 고정점 전송과 스토리지 관리
 

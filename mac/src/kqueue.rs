@@ -87,12 +87,15 @@ mod inner;
 mod platform;
 
 pub use driver::MacDriver;
+#[cfg(any(feature = "watch", feature = "signal"))]
 pub(crate) use event::{submit_change_li, submit_change_sync_fd};
 #[cfg(all(test, feature = "net"))]
 use inner::DEFER_RELEASE_LI;
+pub(crate) use inner::DriverInner;
 #[cfg(test)]
 pub(crate) use inner::mark_pending_prefix;
-pub(crate) use inner::{DriverInner, PendingReg, defer_release};
+#[cfg(feature = "net")]
+pub(crate) use inner::{PendingReg, defer_release};
 pub use platform::MacPlatform;
 
 #[cfg(test)]

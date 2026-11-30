@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio ၏ DNS ချေစားရေးလွှာ။ ၎င်းသည် single-core async runtime အတွင်း domain name query များကို ပြီးစေပြီး၊ `getaddrinfo` ကဲ့သို့သော synchronous blocking call များကို thread pool သို့ ပစ်လွှတ်ခြင်း မပြုတော့ပါ။ Sockets များသည် [hio_net](https://docs.rs/hio_net) မှ ရယူပြီး၊ send/receive driver contract များသည် [hio_trait](https://docs.rs/hio_trait) မှ ရယူသည်။
+hio ၏ DNS ချဉ်ချွတ်လွှာ။ တစ်ဦးတည်းသော async runtime ထဲတွင် domain name query ကို ဆုံးဖြတ်ပြီး `getaddrinfo` အလားတရား sync blocking call များကို thread pool ထဲ ပစ်ချမအပ်တော့။ socket များမှာ [hio_net](https://docs.rs/hio_net) က ဖြစ်ပြီး၊ receive/send driver contract မှာ [hio_trait](https://docs.rs/hio_trait) က ဖြစ်သည်။
 
 Query message များကို fixed stack buffer တွင် ရေးသားပြီး response များကို မူလ message ပေါ်တွင် ဖတ်ရှုသည်။ ဖြေရှင်းရလဒ်များကို TTL အရ core အတွင်း cache ပြုလုပ်ပြီး၊ အမည်တူ concurrent query များသည် network message ကို တစ်ကြိမ်သာ ပေးပို့သည်။ Dual-stack domain များကို RFC 8305 အရ `A` နှင့် `AAAA` ကို ပြိုင်ဆိုင်ဖြေရှင်းပြီး၊ interleaved address list ဖြင့် racing connection တွင် ဦးတည်သည်။
 
 ## အဓိက လက္ခဏာများ
 
-- Heap-free encoding/decoding: `encode_query` သည် question ကို 512 byte stack array တွင် ရေးသားပြီး၊ `decode_reply` သည် response ကို in-place ဖတ်ရှုသည်။ Compressed pointer များသည် strict backward jump ပါပင်ခွင့်ပြုပြီး၊ jump အရေအတွက်၊ target boundary နှင့် name length တို့အတွက် အမြင့်ဆုံး ကန့်သတ်ချက်များ ရှိပါသည်။ Malicious circular pointer များအတွက် `PointerLoop` သို့မဟုတ် `MalformedPkt` ကို ရရှိမည်။
+- Heap မလိုတော့ဘဲ encode/decode - `encode_query` သည် question ကို 1232 byte stack array ထဲ ရေးပြီး EDNS0 OPT record ဖြင့် 1232 byte UDP payload ကို ကြေညာသည်။ `decode_reply` သည် in-place တွင် response ကို ဖတ်ပြီး OPT ကို ချော်ဖြတ်သည်။ Compression pointer က နောက်သို့ jump လုပ်ရန်သာ ခွင့်ပြုပြီး၊ jump အရေအတွက်၊ target boundary နှင့် name length တို့၏ အထိန်းအလှည့်ရှိသည်။ ကျွန်တော့သူ loop pointer များအတွက် `PointerLoop` သို့မဟုတ် `MalformedPkt` ကို ရရှိမည်။
 - Compact TTL cache: fixed capacity doubly-linked LRU၊ slot များကို free list မှ reutilization ပြုလုပ်ပြီး၊ cache limit သို့ ရောက်လျှင် မတိုးတက်တော့။ Entry တစ်ခုချင်းစီသည် absolute expiration time ကို မှတ်တမ်းတင်ပြီး၊ 1 Hz reclamation hook သည် expired entry များကို ဖယ်ရှားပေးသည်။
 - In-flight query coalescing: `(domain, type)` တူသော concurrent query များသည် `Notify` တစ်ခုကို share ပြီး၊ ပထမ caller သာ network ကို access ပြုလုပ်ကာ ကျန် caller များသည် wakeup ဖြစ်ပြီးနောက် တူညီသော result ကို ဖတ်ရှုသည်။ Leader ကို cancel ပြုလုပ်လျှင် timeout result ကို သတင်းပို့ပြီး၊ ပြီးမှလာသူများ မတစ်စေ့မပျက် suspend ဖြစ်သွားမည်မဟုတ်ပါ။
-- Dual-stack racing: `AAAA` နှင့် `A` ကို ပထမဆုံး ပြိုင်ဆိုင် query ပြုလုပ်ပြီး၊ အောင်မြင်သော family ကို ချက်ချင်း အသုံးပြုသည်။ `A` ပထမအောင်မြင်ပါက အခြား family သည် 50 ms catch-up time ရရှိပြီး၊ family တစ်ခုစီးကျသို့မဟုတ် အလွတ်ဖြစ်ပါက အခြား family သည် ကိုယ့် query timeout မှီသည်အထိ စောင့်ဆိုင်းပြီး၊ family တစ်ခုစီးကျမှုကြောင့် အစောပို ပျက်စေမည်မဟုတ်။ Connection တည်ဆောက်ရာတွင် IPv6၊ IPv4 ဖြင့် အစီအစဉ်ပြုပြီး၊ 250 ms interval ဖြင့် attempt များ စတင်သည်။ In-flight attempt တစ်ခုတည်း စီးကျပါက နောက် address သို့ ချက်ချင်း စတင်ပြီး၊ ပထမအောင်မြင်သော connection သည် အကျခံ tasks အားလုံးကို cancel ပြုလုပ်ကာ ၎င်း sockets များကို reclaim ပြုလုပ်သည်။
-- UDP နှင့် TCP လမ်းကြောင်းနှစ်ခု: usual response များသည် UDP ဖြင့် သွားပြီး၊ `tcp` feature ကို ဖွင့်ထားပြီး driver မှ `TcpDriver` ကို implement လျှင် truncation flag ပါသော response များကို ချက်ချင်း two-byte length-prefixed TCP query သို့ ပြောင်းလဲပေးသည်။
-- System configuration: `load_system_cfg` သည် `/etc/resolv.conf` နှင့် `/etc/hosts` ကို ဖတ်ရှုသည်။ File မရှိပါက `127.0.0.1:53` နှင့် empty host table သို့ fallback ပြုလုပ်ပြီး၊ sandbox နှင့် Miri environment တွင် အပြန်အလှန်မှုတူညီမှုကို ထိန်းသိမ်းသည်။
+- Dual-stack race - `AAAA` နှင့် `A` ကို ပထမစစ်ဆေး။ `A` ပထမရလျှင် `AAAA` အတွက် 50 ms catch-up time，`AAAA` ပထမရလျှင် `A` ကို ဆက်စစ်ဆေးသည်၊ အဘယ်ကြောင့်ဆိုလျှင် IPv6 အားလုံး fail ဖြစ်သည့်အခါ IPv4 list သာ fallback ဖြစ်သောကြောင့်။ ဘယ် family fail သို့မဟုတ် empty ဖြစ်လျှင် အခြား family ကို သူ့ query timeout တိုင် မျှော်စောင့်သည်၊ family တစ်ခုတည်း fail ဖြစ်ခြင်းကြောင့် မသိမ်းမဟုတ်။ Connect လုပ်ချိန်တွင် IPv6၊ IPv4 ကို လှည့်လှယ် order တွင် တန်းစီပြီး 250 ms interval ဖြင့် စတင်စစ်ဆေးသည်။ In-flight attempt တစ်ခုတည်း fail ဖြစ်သည့်အခါ အနောက်တစ်ခုက address ကို ချက်ချင်း စတင်သည်၊ ပထမ successful connection က remaining tasks အားလုံးကို cancel လုပ်ပြီး socket များကို reclaim လုပ်သည်။
+- UDP နှင့် TCP path နှစ်ခု - Normal response များသည် UDP ဖြင့်သွားပြီး，nameserver socket များနှင့် receive buffer များကို server အလိုက် reuse လုပ်သည်။ `tcp` feature ကို enable လုပ်ပြီး driver သည် `TcpDriver` ကို implement လုပ်ထားပါက truncated flag ပါသော response များသည် 2-byte length prefix ပါသော TCP query သို့ အလိုအလျောက် ပြောင်းလဲမည်။
+- System configuration - `load_system_cfg` သည် Unix တွင် `/etc/resolv.conf` နှင့် `/etc/hosts` ကို ဖတ်သည်။ Windows တွင် `%SystemRoot%\System32\drivers\etc\hosts` ကို ဖတ်ပြီး `localhost` loopback address ကို အမြဲ ထည့်သွင်းသည်။ File မရှိပါက `127.0.0.1:53` နှင့် empty host table သို့ fallback လုပ်ပြီး，sandbox နှင့် Miri environment တွင် conduct တူညီသည်။
 
-## Module ဖွဲ့စည်းပုံ
+## File layout
 
 - `src/codec.rs`: `QType`၊ `encode_query`၊ `decode_reply`၊ `DnsReply` နှင့် compressed pointer protection။
 - `src/conf.rs`: `DnsCfg`၊ `parse_resolv_conf`၊ `parse_host_file` နှင့် `load_system_cfg`။
 - `src/cache.rs`: `DnsCache`၊ `QueryKey`၊ LRU slot table နှင့် in-flight query coalescing။
-- `src/resolver.rs`: `Resolver`၊ host table၊ cache၊ UDP query နှင့် TCP fallback တာဝန်များ။
+- `src/resolver/` - `Resolver`၊ host table，cache，UDP query နှင့် TCP fallback ကို တာဝန်ယူသည်။ `mod.rs` မှာ shared state နှင့် single query entry point၊ `future.rs` မှာ ready or pending return type၊ `udp.rs` နှင့် `tcp.rs` များမှာ transport path နှစ်ခု။
 - `src/eyeball.rs`: address interleaving၊ dual-stack resolution racing နှင့် connection racing။
 - `examples/dns_resolve.rs`: complete demo – resolution၊ address interleaving နှင့် racing။
 
-## အသုံးပြုမှု နမူနာ
+## Usage and interface
 
 အောက်ပါ complete runnable example သည် `examples/dns_resolve.rs` ကို လိုက်လျောညီထွေစွာ ကိုယ်စားပြုသည်:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Dual-stack domain name ကို query လုပ်ပြီး ရရှိသော address များအတွက် race စတင်သည်။
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Program သည် deterministic memory backend ပေါ်တွင် ကာမည်ရှိသည် - task တစ်ခုက nameserver ကို နှုန်း，resolver သည် simulated
+//! network ကို ကိုယ်စားပြုပြီး real datagram များကို ပေးခံ，executor သည် simulated clock ကို တိုးသည်။ ထို့ကြောင့် ပထမမိတ်သုံးသော address order သည်
+//! ဘယ် platform တွင်မဆို တူညီသည်။
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ကို enable လုပ်လျှင်，example သည် [`hio_dns::connect_happy`] ကို အသုံးပြု
+//! ချိတ်ဆက်ပြီး race လုပ်မည် - TCP ဖြင့် truncated UDP response ကို retry လုပ်ပြီး，identical connect race ကို apply လုပ်မည်။
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Example connection port။
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Example server response တစ်ခုတိုင်းအတွက် TTL။
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Bound မဟုတ်သော stream socket ကို open လုပ်ပြီး take over လုပ်သည်။
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Loopback ephemeral port ပေါ်တွင် datagram socket ကို bind လုပ်သည်။
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Response flag word ကို construct လုပ်ပြီး truncated flag ကို optional set လုပ်နိုင်သည်။
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` ၏ question ကို echo လုပ်ပြီး loopback address answer တစ်ခု တိုက်ပေးသည်။
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Query ကုန်တွန်း EDNS0 OPT ကို response တွင် echo မလုပ်။
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` အတွက် `127.0.0.1`，`AAAA` အတွက် `::1` ကို answer လုပ်သည် - loop discard မတိုင်မီ။
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Resolution interface
 
-`Resolver::resolve` သည် host table၊ TTL cache၊ in-flight coalescing၊ UDP query အစီအစဉ်အရ ငှေစာယူပြီး၊ request type အရ address list ကို ပြန်သွင်းသည်။ Domain name များကို lowercase သို့ ပြောင်းပြီး နောက်ဆုံး dot ကို ဖယ်ရှားသည်။ IP literal များသည် ကိုယ့်ကိုယ်ကိုယ် ပြန်သွင်းသည်။
+`Resolver::resolve` သည် host table၊ TTL cache၊ in-flight dedup၊ UDP query အစဉ်ဖြင့် ငွေတောင်းပြီး，request type အလိုက် address list `AddrList`（`SmallVec<[IpAddr; 4]>`，ယေဘုယျ 1-4 address များအတွက် heap မသုံးရ）ကို return လုပ်သည်။ Domain name များကို lowercase သို့ ပြောင်းပြီး trailing dot ကို ဖျက်သည်။ IP literal များကို ပုံမှန်အတိုင်း return လုပ်သည်။
 
-`Resolver::resolve_auto` သည် `tcp` feature ကို ဖွင့်ထားသောအခါ သုံးနိုင်သည်။ ပထမ UDP path တူညီသော လမ်းကြောင်းကို သွားပြီး၊ truncation flag ကို မခံရရှိပါက TCP query သို့ အလိုအလျောက် ပြောင်းလဲကာ complete result ကို တူညီသော cache တွင် ရေးသားပေးသည်။
+`Resolver::resolve_one` သည် တူညီသော host table ၏ sync single-address probe ဖြစ်သည်：name က normalized ဖြစ်ပြီး entry သည် request family address တစ်ခုတည်းကို map ဖြစ်ပါက `IpAddr` ကို return လုပ်ပြီး，future မconstruct，known single-address-ရန်စိတ်၌ရှိသူ caller များအတွက် ချစ်ခင်သည်။ အခြား situation များတွင် `None` ကို return လုပ်ပြီး `resolve` က cache နှင့် network ကို ဆက်စစ်ဆေးမည်။
+
+၎င်းသည် `ResolveFuture` ကို return လုပ်သည်：single-address host table hit တွင် name normalization ကို ချော်ဖြတ်ပြီး，single address ကို သိမ်းထားကာ first poll တွင် assemble လုပ်၍ return，lookup နှင့် assembly နှစ်ခုလုံးကို caller ထဲ inline လုပ်သည်။ Cache သို့မဟုတ် အခြား host table hit များတွင်လည်း first poll တွင် နီးစပ်စွာ result ပေးသည်။ Query ကို တကယ်ပြုလုပ်သည့်အခါသာ boxing နှင့် transport cost ကို ကျန်သိမ်းရပြီး，network state machine သည် trait object ဖြင့် box လုပ်ပြီး，future type သည် concrete type parameter ကို မပါတော့။
+
+`Resolver::resolve_auto` သည် `tcp` feature ကို enable လုပ်ထားပါက သုံးနိုင်သည်။ ပထမ UDP path ကို ဖြတ်သန်းပြီး truncated flag ရသည့်အခါ TCP query သို့ အလိုအလျောက် ပြောင်းလဲကာ complete result ကို တူညီသော cache ထဲ ဖြည့်သည်။ Kernel က oversized datagram ကို သူ့ buffer သို့ ချိတ်ပြီး truncated flag မပါသော်လည်း parse မရသော response များလည်း TCP သို့ ပြောင်းလဲမည်။
+
+`Resolver::resolve_txt` သည် TXT record များကို query လုပ်ပြီး တစ်ခုတိုင်း၏ text block များအားလုံးကို return လုပ်သည်။ TXT သည် address answer မဟုတ်သောကြောင့် address cache ထဲ မဝင်။
 
 `connect_happy` သည်လည်း `Resolver::resolve_auto` မှသော dual-stack address resolution ကို ကျော်ဖြတ်သဖြင့်၊ truncated UDP response များသည် TCP ကို ချက်ချင်း ဖြည့်ဆည်းသွားပြီး connection racing သို့ ဝင်သည်။
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Encoding/Decoding interface
 
-`QType` သည် `A` သို့မဟုတ် `AAAA` ကို ပြသသည်။ `encode_query` သည် caller ၏ 512 byte array တွင် recursive query တစ်ခုကို ရေးသားကာ length ကို ပြန်သွင်းပြီး၊ `decode_reply` သည် transaction ID၊ response bit နှင့် compressed pointer များကို validate လုပ်ကာ truncation flag၊ minimum TTL နှင့် address record များကို extract ပြုလုပ်သည်။
+`QType` သည် `A`，`AAAA` သို့မဟုတ် `TXT` ကို ကိုယ်စားပြုသည်။`encode_query` သည် caller ၏ 1232 byte array ထဲတွင် EDNS0 OPT ပါသော recursive query တစ်ခုကို ရေးပြီး length ကို return လုပ်သည်။`decode_reply` သည် transaction ID，response flag နှင့် compression pointer များကို verify လုပ်ပြီး，truncated flag，minimum TTL နှင့် address record များကို extract လုပ်သည်။`decode_txt_li` သည် တူညီသော message ကို TXT record များအတွက် parse လုပ်သည်။
 
 ## Configuration interface
 
-`DnsCfg` သည် nameserver list၊ host table၊ single timeout နှင့် retry rounds ကို သိမ်းဆည်းသည်။ Default timeout 250 ms၊ retry နှစ်ပတ်။
+`DnsCfg` သည် nameserver list，host table，single timeout နှင့် retry rounds ကို သိမ်းဆည်းသည်။ Default timeout 250 ms，retry အရန် ၂ ကြိမ်။`with_host_map` သည် `AddrList` သို့ convert နိုင်သော မည်သည့် value မဆို ကို လက်ခံပြီး，`HashMap<String, Vec<IpAddr>>` နှင့် `parse_host_file` ရလဒ် များကို တိုက်ရိုက် pass လုပ်နိုင်သည်။
 
 `parse_resolv_conf` နှင့် `parse_host_file` များသည် pure text parsing function များဖြစ်ပြီး၊ file system ကို access မပြုလုပ်ပါ။ `load_system_cfg` သည် platform file များကို ဖတ်ရှုကာ configuration တွင် ဖည့်သွင်းပေးသည်။ File မရှိပါက loopback server နှင့် empty host table ကို ထိန်းသိမ်းသည်။
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` သည် IPv6၊ IPv4 ဖြင့် target address list ကို generate ပြုလုပ်သည်။
 
-`race_resolve` သည် family နှစ်ခု၏ address များကို parallel resolve ပြုလုပ်ပြီး၊ ပထမရောက်သော family ကို ချက်ချင်း အသုံးပြုကာ၊ အခြား family သည် 50 ms catch-up time ရရှိသည်။
+`race_resolve` သည် address families နှစ်ခုကို parallel တွင် query လုပ်သည်။`A` ပထမရလျှင် `AAAA` အတွက် 50 ms catch-up time，`AAAA` ပထမရလျှင် `A` ကို ဆက်လက်လုပ်ပြီး IPv4 fallback list ကို ထိန်းသိမ်းသည်။
 
 `race_connect` သည် ပေးထားသော interval ဖြင့် connection attempt များကို တစ်ခုချင်းစီ စတင်ပြီး၊ ပထမအောင်မြင်သော result ပြန်လာမှ ကျန် tasks များကို cancel ပြုလုပ်သည်။
 

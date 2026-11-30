@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-גלען התזמון של ליבה אחת ב־hio. חוט מערכת הפעלה אחד שולט בליבת פעולה אחת בלבד; משימות, תורים מוכנים, גלגל תזמון ובריכת חסימה – כולם שייכים לחוט זה. מסלול התזמון החם אינו נעול ואינו מנפיק פקודות אטומיות.
+ליבת התזמורת לליבה בודדת של hio. thread של מערכת הפעלה אחת מחזיקה בלעדית ליבת מעבד; משימות, תורים מוכנים, גלגלי זמן ובורי חסימה שייכים כולם ל-thread. נתיב התזמורת החם ללא נעילה ולא מנפיק הוראות אטומיות.
 
 הוא מספק לשכבות העליונות שלוש יכולות: יצירה והערכה של משימה, הערה משימה לפי יעד זמן, ומסור מסורות חסימה לחוטי ליבה חיצוניים. אירועי השלמה מוזרמים על־ידי הדריבר של הקורא, ולכן אותו גלען פועל הן בדריברי פלטפורמה אמיתיים והן במערכת בדיקות דטרמיניסטית מבוססת זיכרון טהור.
 
 ## תכונות מרכזיות
 
 - ספירת התייחסויות מוטה: כותרת משימה של 56 בתים משתמשת בספירה רגילה בליבת המהנה; רק העוררים המשוערים בין־ליבות עושים שימוש בספירה מרוחקת. הערה מקומית, העתקה ושיחרור – כולם קריאה/כתבה רגילה。
-- משימה אינה מחזיקה התייחסויות: משימה שמופעלת דרך הקשר ליבתי רוקמת רק את המזהה של החוט והקשר שבה שייכת, ומפחיתה ספירה אחת ביצירה ואחת בשיחרור; תיבת המייל נפתחת לפי המזהה רק כאשר הצ'ק חוזר.
+- תאי משימה מדורגים: חמישה סיוגי גודל מ-128 עד 2048 בתים, מיושרים ל-16 בתים, מקוצצים מ-16 KiB דפים; כל ליבה מחזיקה מטמון תאים פנויים; נתיבי הגיוס והשלמה החמים לא מנפיקים הוראות אטומיות, והכתובת אינה משתנה במהלך חייה של המשימה. כשכל תאי הדף מוחזרים, הדף נמסר ישירות למקצה הגלובלי; סיווג גודל שלא נוצל במשך פעימת 1 Hz רצופה מחזיר את תאי המטמון לדף, כך שליבה פנויה לא תחזיק בזיכרון לאורך זמן. future הדורש יישור מעל 16 בתים מתאים חזרה להקצאה עצמאית מהגבע.
+- מעורר שורש ללא אטומיות: המעורר של future השורש ב-`block_on` שומר על ספירת הפניות ובט המעורר בתא רגוע של thread היחוס; מעורר מקומי, שיבוט ושחרור לא מנפיקים הוראות אטומיות; רק מעוררים שנוצרו ל-thread אחר מתקדמים להפניה חזקה ומודיעים ללולאה דרך שדות אטומיים. מעורר בין-ליבות נשלח דרך שולחן גיבוי ללא נעילה; אינו מנעל בכל מעורר. בעת כיבוי, תחכה ליציאת אותות בין-ליבות בדי, ואז המיר של הפניות המקומיות הנותרות לספירה חזקה; מעוררים מאוחרים יאספו על ידי ה-thread האחרון שמשחרר אותם.
+- לולאת כניסה יחידה: התזמורת מבצע רק כניסה אחת להקשר בכל מעגל; כרטיסי מעורר, התקדמות זמן והנעת משימות משתמשים באותו מצב כניסה; מעגל ללא תזמורן מדגם במדגם עיגול של 64 מעגלים לשחרור שעון, מעגל פנוי או מקומי אינו קורא לשעון בכל מעגל.
+- סחרור התאמני בהנעת מעורר רחוק: רק כשכרטיס באמת חזר בין ליבות, או שfuture השורש צפה מעורר רחוק, תקציב העצירה נאפס ל-`SHORT_SPIN_CNT`; כל סחרור שלא קיבל עבודה מחצית. לולאת I/O חד-ליבתית טהורה לכן נותקת ללא סחרור לפני המתנה בליבה, ובפוצץ יצרן רחוקים תופסים את המעורר הבא.
+- משימות לא מחזיקות הפניות: משימות שהוגשו דרך הקשר-ליבה משתמשות רק במספר ההקשר, מקצה תיבת הקליטה ומצב; כל יצירה ושחרור חוסכים הפניה; כרטיסים בין-ליבות נכנסים ישירות לתיבה, ללא סריקת רישום גלובלי. התיבה מתחדשת לפי מצב, כרטיסים פגים חוזרים לשולח, כך שמעוררים מאוחרים לא יכתבו להקשר חדש.
 - תור מוכן ללא הקצאה: טבעת קבועה של 2 KB תמיד ב־L1, בנוסף תא "הערה אחרונה" ורשימת יובן פרזיטית שמשחזרת שדות מכותרת המשימה. לאחר שעומס שופך מתפוגג, התור חוזר לתפס קבוע.
-- תזמון בזמן קבוע: גלגל תזמון של ארבע רמות עם 64 תאים במפת־סימנים תופס 4 KB סה"כ; יעד הזמן הבא נקבע בשלב אחד – סיבוב המפה ומניית אפסים בזנב; תאים ריקים מדולגים כולם。
-- אשף זיכרון פנוי: צמיד אשף בתדר 1 Hz מתקדם יחד עם הלולאה; טבלאות תאים, בריכות מטמון או דריבר יכולים באמצעותו להחזיר זיכרון פיזי פנוי, ללא משימת תזמון ייעודית。
-- הפעלה מעוכבת של בריכת חסימה: חוט עובד נוצר רק בעת משימת החסימה הראשונה; לאחר תום זמן לחוסר פעילות החוט יוצא מעצמו. ליבות שלא משתמשות בחסימה אינן מותירות חוטים עודפים。
+- תזמון בזמן קבוע: ארבע רמות גלגל זמן עם 64 תאים תופסות 4 KB בכולן; הזמן לקוביץ הבא נחשב במהפך אחד של bitmap ומנייה של אפסים זנביים; תאים ריקים נדלגים כולם. `with_tick_ns` מאפשר לשנות את הקצב ל-250 µs או 500 µs; המבנה של ארבע רמות 64 תאים והתופסן של 4 KB אינו משתנה, התקופה המקסימלית המובטחת משתנה עם הקצב; פגים תת-קצביים מתאימים לנתיב מהיר של ננו-שניות, לא נוגעים ברשרף; כשמעבד רמה, רשרף שלם מתחלק מחדש, ובאותו תא נשמרת FIFO. ביטול בקבוצה מתבצע רק אחרי הסרת המינימום הנוכחי, למניעת סריקה חוזרת של כל ערך.
+- תזמורת קבוצות מנוצלות: קבוצות עזר נבחרות לפי זמן ההרצה הווירטואלי המצומצם ביותר; המרה של חלקים משתמשת בהפוך נקודת-קבוע מוכן מראש – כפל אחד והזזה ימנית אחת, ללא חילוק מספרים שלמים; חיוב מתבצע כל 8 משימות מדגם שעון חד-כיווני, רשומה בממוצע קבוצתי לכל משימה, שומר על משוב חלקים ומפחית קריאות שעון; ליבות שלא השתמשו באף קבוצת עזר מקפיצות לחלוטין את איפוס הפנוי.
+- שחרור זיכרון פנוי: גיבוי 1 Hz עוקב אחר הלולאה; טבלאות תאים, בורי מתווים או דרייברים יכולים להחזיר זיכרון פיזי פנוי דרכו, ללא משימת תזמורן ייעודית; הגיבוי שמור בטבלת תאים צפופה עם מצב; ביטול ובדיקת חיים בזמן קבוע; צילום הפעימה משתמש באותו בור, אין הקצאה נוספת במצב יציב; סיווגי גודל פנויים של טבלת תאי המשימות גם מחוברים לקצב זה, והם שמים את הזמן לשחרור הבא לגבול העצירה רק כשיש תאי מטמון.
+- גיוס אטום של בור חסימה: thread עובדים נוצרים רק בעת המשימה החוסמת הראשונה; thread שפנוי מעל הזמן מגן יוצא בכוח עצמו; ליבות ללא יכולת חסימה לא משאירות thread; תוצאה מוחזרת דרך ערוץ ערך-בודד ללא נעילה; הצד המתין סורק ללא נעילה; ביטול וסגירת בור מתורגמים לשגיאה מפורשת.
 - סגירה מסודרת: הריצן תחילה סוגר את האות השורש, אחר כך מבטל משימות פעילות, מאפס את גלגל התזמון, מחבר חוטי עובד, ובסוף משחרר את הדריבר. הערות מאוחרות פוגעות רק באות סגור.
+- שני מסלולים של `no_std` + `alloc`: תכונת `std` ברירת המחדל מספקת שעון מערכת, בור thread חוסם והמרת שגיאות ספרייה סטנדרטית; כשהתכונה סגורה, ליבת התזמורת, גלגל הזמן ותֵּבַת כרטיסים מתקמלים במלואם, מצב מקומי נענֶש בממשק תאים מאוחד; פלטפורמות bare-metal יכולות להרשם דרך `register_bare_tls_hook` לקריאה חוזרת של "מספר ליבה נוכחי + מצבי תא לכל ליבה"; ללא הרשמה, חזרה ל-slot סטטי מובנה של ליבה 0.
 
 ## פריסת קבצים
 
@@ -22,22 +26,27 @@
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | תקציר ברמת החבילה וייצוא הממשקים הציבוריים.                  |
 | `src/task.rs`           | כותרת משימה, ספירה מותה, אוטומט מצבים ומפתח משימה גולמי.     |
+| `src/slab.rs`           | מטמון תאי משימה לפי סיווג גודל לכל ליבה, קיצוץ מ-16 KiB דפים ושחרור ברמת דף.  |
+| `src/tls.rs`            | ממשק תאים מאוחד למצב מקומי-ליבה, thread-local של המארח וקריאה חוזרת של bare-metal.   |
+| `src/cold_mutex.rs`     | מעצור נתיב קר: `Mutex` של המארח או נעילת סחרור בסיבית אחת ל-bare-metal.      |
+| `src/portable.rs`       | מיפוי פניקה, סיום עקם ספירת הפניות ונסיגת העברה.             |
 | `src/waker.rs`          | טבלאות הערה דו־מסלול, עורר משולב ותיבת הצ'קים בין־ליבות.     |
 | `src/queue.rs`          | טבעת מוכנים, רשימת יובן, תקציב שיתופי והקשר ליבתי.           |
 | `src/timer.rs`          | גלגל תזמון, קצוות שינה ותום־זמן, תזמון מחזורי וצמדי אשף.     |
-| `src/blocking.rs`       | בריכת חוטי חסימה שנבנית לפי הצרכן ויוצא בחוסר פעילות.        |
+| `src/blocking.rs`       | בור thread חוסם שנוצר לפי דרישה ויוצא בפנאי (רק `std`).       |
 | `src/exec.rs`           | לולאת הריצן, שעון מערכת וסדר הסגירה.                         |
 | `src/join.rs`           | מפתח חיבור משימה והרחבות תוצאה.                              |
+| `src/comb.rs`           | `join`, `try_join`, `select` ו-`Either` ללא הקצאה. |
 | `src/error.rs`          | סיבות כישלון משימה.                                          |
 | `examples/exec_loop.rs` | הדגמה מלאה: הפעלת משימות, ויתור, תזמון, חסימה וניקוי בסגירה. |
 
 ## שימוש וממשקים
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! להנעת `Executor` על mock דטרמיניסטי: גיוס משימות,
+//! העברה משותפת, המתנה ל-sleep, interval ו-timeout, העברת
+//! closure חוסם, הצמדת גיבוי 1 Hz, והמחשת
+//! ביטול משימות ברקע בעת פירוק התזמורת.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// לספור את מספר פעימות השחרור שקיבלו.
 struct TickHook {
-  /// Number of offered ticks.
+  /// מספר הפעימות שקיבלו.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// לסמן דגל כשfuture החוכר אותו נפשוט.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// דגל משותף עם thread הראשי.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// ערך שיוקף להדגמה.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// יציאת משימה שהוגשה, נקראת דרך `JoinResultExt`.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// יציאת משימה שהוגשה דרך כניסה חופשית.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// יציאת closure החוסם שהועבר.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// מספר פעימות השחרור שקיבלו בזמן שינה של future השורש.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // משימה שהוגשה מעבירה פעמיים לפני שנותנת את הערך.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // הכניסה החופשית מצביעה על ההקשר שנכנסה ליו by ה-thread הנוכחי.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // closure החוסם פועל מחוץ לליבה, והתוצאה מוחזרת דרך הלולאה.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // פעימה אחת לכל ציקל, מסופק על ידי אותו גלגל זמן של 4 KB.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // sleep הפנימי חוצה את הזמן לקוביץ, לכן המירוץ פג תחילה.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // משימה שבוטלה מדווחת ביטול ולא ערך שב.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // אחרי ששעון מדומה חצה התראת-מרווח, גיבוי 1 Hz מופעל.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // משימת הרקע עוצרת כאן; פסולת התזמורת תבטל אותה.
+    // המגשש נכרך על ידי future, ולכן משימה שלא נסרקת עדיין תפשוט אותו.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ fn main() -> io::Result<()> {
 
 ### ריצן
 
-`Executor<D, C = SystemClock>` קושר קשר ליבתי לדריבר אחד.
+`Executor<D, C = SystemClock>` הוא pseudonym של `ExecutorWithClock<D, C>` תחת `std`, מקשר בין הקשר-ליבה אחד לdriver אחד; ל-bare-metal אין שעון מערכת, ולכן `Executor<D, C>` חייב לקבוע במפורש את סוג השעון. מבנה גנרי יחיד נושא את שני הבניינים, וסדר הלולאה והכיבוי נכתב פעם אחת.
 
-- `new`, `with_driver_clock`, `with_clock`: בנייה בשעון מערכת, בשעון הדריבר עצמו, או בשעון произвол, בהתאם.
+- `new`, `with_driver_clock`, `with_clock`: קונסטרוקציה עם שעון מערכת, שעון ה-driver עצמו או שעון כלשהו; `new` זמין רק תחת `std`.
 - `driver`, `ctx`, `local_wake`, `enter`: שליפת הדריבר, הקשר הליבתי, מפתח ההערה של הלולאה, או כניסה להקשר.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: הפעלת משימה, הגשת עוצרת חסימה, והגדרת קונפיגורציה לפני יצירת הבריכה.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: גיוס משימה, העברת closure חוסם, הגדרת הגדרות הבור לפני יצירתו; שני האחרונים קיימים רק תחת `std`.
+- `set_poll_budget`, `poll_budget`: התקנה או קריאת תקציב סריקה; `PollBudget` מתבדל בין תקציב משימות משותפות לתקציב סריקה-ערה במצב משתמש, `from_mode` ממפה את `PollMode::BusyPoll` לחלון סחרור של עד 50 µs, שאר אסטרטגיות ההמתנה שומרות על תקציב התראה.
 - `register_reclaim`, `unregister_reclaim`: הוספה/הסרה של צמדי אשף בתדר 1 Hz.
-- `block_on`：מניע את ה-future השורש. בכל סיבוב, תחילה מנקים את הטוקנים הבין-ליבות, מקדים את גלגל הזמן ובת הפינוי, ומריץ סיבוב תקציב שיתופי אחד; במסלול המהיר לליבה בודדת, כל עוד לתור המקומי, לטוקנים המתוחים או להערת ה-root יש עבודה, עוברים ישירות לסיבוב הבא; רק כאשר כולם ריקים, ממתינים. כאשר אין טיימרים ו`has_dirty_reclaim()` של הנהג מחזיר שקר, עוברים `None` לחסימה ללא גבול; אחרת, מתינה מוגבלת לפי הדדליין הקרוב ביותר. בדיקת תור מקומי ריק קוראת רק את ספירת האורך, ללא סריקת טבעת המוכנים. כניסה חוזרת בתוך ה-future אותו הוא עצמו מניע תעורר שגיאה מיידית.
+- `block_on`: הנעת future השורש. בכל מעגל קודם כל נניק את הכרטיסים הבין-ליבות, יתקדם גלגל הזמן ופעימת השחרור, תבוצע סיבוב תקציב משותף; נתיב מהיר חד-ליבתי עובר ישירות למעגל הבא כשתור מקומי, כרטיסים בדי או מעורר שורש מכילים עבודה, ורק כשכולם ריקים – המתנה. ללא תזמורן ו-`has_dirty_reclaim()` של ה-driver שולبي – מועבר `None` לחסימה אינסופית, אחרת – המתנה מסוימת לפי הקוביץ הקרוב ביותר. בדיקת תור מקומי ריק קוראת רק את ספר המפרטים, לא סורקת את החוג המוכן. מעגל ללא קוביץ, ללא גיבוי שחרור ו-driver נקי דולג קריאת שעון; הקריאה נשארת ברמת ההתקדמות הקודמת; קוביצים יחסיים ופעימות ציקליות שמתוספים בהמשך מעדכנים תחילה את הקריאה דרך השעון, ואז נפתרים לזמן מוחלט. כניסה חוזרת לתוך future שה-Executor עצמו מניע – שגיאה מיידית.
 - מבצע `Clock` ו־`LocalSpawn`; הפירוק סוגר אותות, מבטל משימות, מחבר חוטי עובד ומשחרר את הדריבר בסדר קבוע.
 
-`SystemClock` מאונח ב־`Instant`; הקריאה היא ננו־שניות מונוטוניות, ללא תחשבון זמן שנת מערכת.
+`SystemClock` נמדד מ-`Instant`, הקריאה בננו-שניות חד-כיווניות, ללא זמן שינה של המערכת, זמין רק תחת `std`. ב-bare-metal הקורא מציג את `Clock` משלו דרך `with_clock`.
 
 ### הקשר הליבתי והמשימות
 
@@ -189,31 +199,32 @@ fn main() -> io::Result<()> {
 - `new`, `with_now_ns`: יצירה מאפס או מקריאה נתונה.
 - `enter`: כניסה להקשר עד פירוק השומר; `spawn`: הפעלת משימה.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: ביצוע סיבוב תקציב שיתופי, ריצה עד מנוחה, או טיפול בצ'קים מרוחקים בלבד.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: הקדמה ושאילתה של ציר הזמן.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool`, `has_active`, `ready`, `wake_sink`, `shutdown_active`.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: התקדמות ושקפת ציר הזמן; `next_deadline_ns` קוראת מטבלת מטמון שעודכנה בכל הצמדה, ביטול והתקדמות, השקפה עצמה אינה שואלת את גלגל הזמן.
+- `next_slab_reclaim_ns`: פעימת 1 Hz הבאה לשחרור תאי משימה פנויים, מוחזרת רק כשיש תאי מטמון.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` קיימים רק תחת `std`.
 
-`ReadyQueue` הוא תור מוכן ללא הקצאה, המספק `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` ושאלת אורך; `drive_budget` מחזיר `DriveStat { polled, has_more }`. הצורה הקבועה מתוארת על־ידי הקבועים `L1_RING_CAP`, `LIFO_STREAK_MAX` ו־`COOP_BUDGET`.
+`ReadyQueue` הוא תור מוכן ללא הקצאה, נגשה דרך `CoreContext::ready`, מבוסס על `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` ושקפת אורך; `drive_budget` מוחזר `DriveStat { polled, has_more }`. הצורה הקבועה מתוארת על ידי הקבועים `L1_RING_CAP`, `LIFO_STREAK_MAX` ו-`COOP_BUDGET`.
 
-`spawn_local` ו־`try_spawn_local` מפעילים משימה בהקשר הכניסה הנוכחי; `yield_now` מוותר פעם אחת וממסר את ההזרמה לצד ה־FIFO. `RawTask` ו־`LocalWakeHandle` מספקים תזמון, ביטול, הערה וחיבור ברמת המשימה; `TaskSched` הוא חוזה המזמון שמובל עם המשימה, `TaskHdr` הוא כותרת משימה קבועה של 56 בתים, ו־`current_owner_id` מחזיר את מזהה המהנה של החוט הנוכחי.
+`spawn_local` ו-`try_spawn_local` מגייסים משימות להקשר שנכנס כעת, `yield_now` מעביר פעם אחת ומשאיר את הסידור מחדש לצד FIFO. `RawTask` מספק תזמורת, ביטול, מעורר וחיבור ברמת משימה; `TaskSched` הוא חוזה התזמורת המאופף על ידי המשימה, `TaskHdr` הוא כותרת משימה קבועה של 56 בתים, `current_owner_id` מוחזר את מספר היחוס של ה-thread הנוכחי.
 
-`JoinHandle<T>` מבצע `Future<Output = io::Result<T>>`, ומספק `is_finished`, `cancel`, `detach` ו־`abort`. `JoinResultExt` מספק על התוצאה `exec_error`, `is_cancelled`, `is_panicked` ו־`unwrap_or_cancel`, ומאפשר להבחין בין ביטול לקריסה.
+משימת ההיפגשות המתחילה את `JoinHandle<T>` מסודרת לצד FIFO על ידי הודעת השלמה ולא לתא המעורר האחרון: משימות באותו רמה שהסתיימו כעת לרוב תסתייננה באותו מעגל, ריצת הצד השני תהפוך אותו לחוסם שוב. `JoinHandle<T>` מימש `Future<Output = ExecResult<T>>`, תחת `std` pseudonym זה הוא `io::Result<T>`, ב-bare-metal – `hio_trait::IoResult<T>` ללא תלות בהקצאה; מספק `is_finished`, `cancel`, `detach` ו-`abort`. `JoinResultExt` מספק על התוצאה `exec_error`, `is_cancelled`, `is_panicked` ו-`unwrap_or_cancel`, מאפשר הבחנה בין ביטול לפניקה.
 
 ### תזמון
 
-`TimerWheel` הוא גלגל תזמון של ארבע רמות מפת־סימנים; `new`, `arm`, `disarm`, `advance_into`, `clear`, `next_expiration`, `next_deadline_ns` מכסים תלייה, ביטול, הקדמה ושאילתה; `TOTAL_SLOT`, `WHEEL_SPAN` ו־`NS_PER_TICK` מתארים את הסולם הקבוע.
+`TimerWheel` הוא גלגל זמן ברמות ארבע עם bitmap; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` מכסים הצמדה, ביטול, התקדמות ושקפה; `SLOT_CNT`, `WHEEL_SPAN` ו-`NS_PER_TICK` מתארים את התאים הקבועים ואת הקצב ברירת המחדל, `tick_ns` ו-`span_ns` מדווחים על הקצב הפועל ועל האורך המרבי המייצג. `WHEEL_SPAN` מתמיד נספר לפי פעימות (2²⁴), ולכן `span_ns = WHEEL_SPAN × tick_ns`: ברירת מחדל 1 ms – כ-4.7 שעות, 250 µs – כ-70 דקות, 125 µs – כ-35 דקות.
 
-`sleep` ו־`sleep_until` מחזירים `Sleep` המכיל `TimerNode` מובנה, ללא הקצאת זיכרון; `timeout` ו־`timeout_at` מחזירים `Timeout<F>` ומדווחים `Elapsed` בעת תום זמן; `interval` מחזיר `Interval`, ו־`tick` מתקדם לפי מחזור ומדלג על קצבים מצטברים. `Deadline` מקבל `Instant` או קריאה בננו־שניות.
+`sleep` ו-`sleep_until` מחזירים `Sleep` עם `TimerNode` מוטמע, ללא הקצאה; העלה ניווה במקום בפעם הראשונה, ולכן `Timeout` שפנימי רדוד ואף פעם לא נסרק כותב רק תיאור זמן לקוביץ, לא בונה את העלה, `node` מוחזר `None` לפני סריקה ראשונה. `timeout` ו-`timeout_at` מחזירים `Timeout<F>`, פג מדווח `Elapsed`; `interval` מוחזר `Interval`, `tick` מתקדם לפי ציקל מדלג על פעימות שנצברו. `Deadline` מקבל `Instant` (רק `std`) או קריאת ננו-שניות.
 
 `register_reclaim`, `try_register_reclaim` ו־`unregister_reclaim` מנהלים צמדי אשף 1 Hz בהקשר הכניסה, במחזור `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` מדווח מספר צמדים שהופעלו ומספר צמדים שהונצו סיבוב אחד.
 
 ### בריכת חסימה
 
-`BlockingPool` יוצר את חוט העובד הראשון רק ב־`spawn` הראשון; חוט שפוגע ב־`idle_timeout` יוצא מעצמו.
+בור החסימה כולו תחת תכונת `std`. `BlockingPool` יוצר את thread העובד הראשון רק ב-`spawn` הראשון, thread שפנוי מעל `idle_timeout` יוצא בכוח עצמו.
 
 - `new`, `with_wake`: יצירה ללא או עם מקור הערת לולאה.
 - `spawn`: הגשת עוצרת והחזרת `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: ניטור ספירות או סגירת הבריכה.
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`: גבול ברירת מחדל `DEFAULT_MAX_THREAD`, חוסר־פעילות ברירת מחדל `DEFAULT_IDLE_TIMEOUT`.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: גבול ברירת מחדל `DEFAULT_MAX_THREAD`, פנאי ברירת מחדל `DEFAULT_IDLE_TIMEOUT`; `worker_init` הוא גיבוי שרץ פעם אחת לפני המשימה הראשונה בכל thread עובד, ברירת המחדל – אין פעולה, פלטפורמה יכולה להשתמש בו לקשור ליבת יעילות אנרגיה או להגדיר QoS ברקע.
 - `BlockingHandle` מבצע `Future<Output = io::Result<R>>`, ומספק `is_finished`, `cancel` ו־`abort`; זריקת המפתח מבטלת את המשימה.
 - `spawn_blocking` ו־`try_spawn_blocking`: הגשת עוצרת להקשר הכניסה הנוכחי.
 
@@ -223,4 +234,4 @@ fn main() -> io::Result<()> {
 
 תיבת הצ'קים של כל הקשר ליבתי רשומה בטבלת רישום חלקית לפי חוט המהנה ומזהה הקשר; מפתח היצרן נלקח לפי המזהה רק כאשר צ'ק משימה חוזר. התיבה מתבטלת רק בנעילה; צ'קים מאוחרים משוחררים במקום על־ידי השולח.
 
-`ExecError` מבחין בין ביטול משימה, קריסת משימה, חוסר ריצן וריצן נסגור, ומתהפך ל־`std::io::Error`.
+`ExecError` מבחין בין ביטול משימה, פניקה משימה, חוסר תזמורת ותזמורת סגורה; תחת `std` מתומספך ל-`std::io::Error`, ב-bare-metal – ל-`hio_trait::IoError`, והסיבה הספציפית מקודנת בשדה קוד המערכת; `JoinResultExt` עדיין מבחין בין ביטול לפניקה. `TaskWakeRef` נשאר בן 8 בתים,句柄 ללא אטומיות; `TaskHdr` נשאר בן 56 בתים; שניהם מדובבים על ידי `assert_size!` בעת הקompilation.

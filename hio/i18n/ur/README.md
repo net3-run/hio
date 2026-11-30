@@ -6,11 +6,11 @@
 
 ## بنیادی خصوصیات
 
-- واحد انحصار: ایپلیکیشن صرف `use hio::...` لکھتی ہے، بیک اینڈ اور ڈومین پیکجز فیچرز کے ذریعے اسٹیٹکلی اسمبلا ہوتے ہیں، پلیٹ فارم کا انتخاب ہر کال پر نہیں آتا۔
+- ایک انحصار: ایپ صرف `use hio::...` لکھتی ہے، بیک اینڈ اور ڈومین پیکجز فیچرز کے ذریعے اسٹیٹک طور پر اسمبل ہوتے ہیں، پلیٹ فارم کا انتخاب ہر کال پر نہیں پڑتا۔
 - فی کور خصوصی: ایک `Runtime` ایک کور کو چلاتا ہے، ٹاسکوں پر `Send` کی شرط نہیں، ڈرائیور، بافر پول اور کویز کسی بھی تھریڈ کے پار نہیں جاتے۔
 - اسٹیٹک پلیٹ فارم ایلیئسز: `PlatPlatform`، `PlatDriver`، `PlatTopo`، `PlatWake` کمپائل ٹائم پر ٹارگٹ سسٹم سے منسلک ہوتے ہیں، بزنس کوڈ اس کے مطابق مونو مائزڈ ہوتا ہے۔
 - ہارڈویئر پریفائلز: `RuntimeBuilder` پیش از مقررہ سیٹنگز اور ہارڈویئر ڈٹیکشن کی بنیاد پر رِنگ ڈیتھ، واٹنگ موڈ اور بلاکنگ پول کی حد استنباط کرتا ہے، `Runtime::profile` حقیقی مؤثر اقدار کا اعلان کرتا ہے۔
-- دو موڈ انٹری: `Runtime::block_on` ہاتھ سے ڈرائیو، `#[hio::main]` اور `#[hio::test]` کمپائل ٹائم پر سنگل کور یا سیمیٹرک ملٹی کور انٹری اسمبلا کرتے ہیں۔
+- دو موڈ انٹری: `Runtime::block_on` سے دستی ڈرائیونگ، `#[hio::main]` اور `#[hio::test]` کمپائل ٹائم پر سنگل کور یا سمیٹرک ملٹی کور انٹری اسمبل کرتے ہیں۔
 - باہمی متعارف فیچرز: نیٹ ورکنگ، فائلز، DNS، TLS، HTTP، سیگنلز، چینلز، کراس-کور میش ہر ایک الگ گٹڈ ہیں، غیر فعال لیولز انحصار گراف میں شامل نہیں ہوتے۔
 - بیئر میشل فریڈم: `target_os = "none"` کے تحت `#![no_std]` + `alloc` سے کمپائل ہوتا ہے، ڈومین ٹائپس برقرار رہتی ہیں، ہوسٹ مخصوص `Runtime` ہٹا دیا جاتا ہے۔
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` اور `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) کے ذریعے `macro` فیچر کے تحت ری ایکسپورٹ ہوتے ہیں۔ ڈیفالٹ `mode = "master"`؛ `mode = "each"` پر ہر کور اپنا حصہ چلاتا ہے، 0 نمبر کور کی ویلیو واپس آتی ہے۔
+`#[hio::main]` اور `#[hio::test]` کو [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) `macro` فیچر کے تحت ری ایکسپورٹ کرتا ہے۔ ڈیفالٹ `mode = "master"` ہے؛ جب `mode = "each"` ہو تو ہر کور اپنا کاپی چلاتا ہے اور کور نمبر 0 کی ویلیو واپس آتی ہے۔
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### ماڈیولز کی ری ایکسپورٹ
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` اور `hio::tty` فیچرز کے ذریعے متعلقہ crate کے ٹائپس کی عکاسی کرتے ہیں۔ `hio::time` میں `sleep`، `timeout` اور `interval` دستیاب ہیں؛ `hio::topo` میں ٹوپولوجی ڈٹیکشن، دستیاب کورز کی فہرست اور کور پِننگ ہے۔
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` اور `hio::tty` فیچرز کے مطابق متعلقہ کریٹ کے ٹائپس ایکسپوز کرتے ہیں۔ `hio::time` `sleep`، `timeout` اور `interval` فراہم کرتا ہے؛ `hio::topo` ٹوپولوجی ڈٹیکشن، دستیاب کورز کی فہرست اور کور بائندنگ فراہم کرتا ہے۔
 
 ## فیچر گٹنگ
 
 | فیچر       | متعلقہ فعال                      | نئی صلاحیتیں                                          |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | ڈیفالٹ       | `macro`                         | `Runtime`، پلیٹ فارم ایلیئسز اور میکرو انٹری              |
-| `macro`    | کوئی نہیں                         | `#[hio::main]`، `#[hio::test]`                       |
+| `macro`    | کوئی نہیں                        | `#[hio::main]`، `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`، `MockRuntimeBuilder`، `run_each_mock` |
-| `sync`     | کوئی نہیں                         | `hio::sync` سنگل کور سینکرنرائزیشن پرامیٹوز              |
-| `mesh`     | کوئی نہیں                         | `hio::mesh` کراس-کور شیڈولنگ                        |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` بلاکنگ اور غیر ہم آہنگ چینلز              |
+| `sync`     | کوئی نہیں                        | `hio::sync` سنگل کور سینکرونائزیشن پرائمیو        |
+| `mesh`     | کوئی نہیں                        | `hio::mesh` کراس کور شیڈیولنگ                       |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` بلوکنگ اور اسنکرونائزڈ چینلز           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
-| `net`      | بیک اینڈ `net`                  | `hio::net` سوکیٹ بیس لیئر                            |
-| `tcp`      | `net`                           | `hio::tcp` TCP اسٹریمز اور لسِنر                        |
-| `udp`      | `net`                           | `hio::udp` ڈیٹاگرامز اور بچہ بھیجنے/ملاپنا              |
-| `uds`      | `net`                           | `hio::uds` Unix ڈومین سوکیٹس                         |
-| `dns`      | `net`، `udp`، `sync`           | `hio::dns` ریزولور                                    |
-| `fs`       | بیک اینڈ `fs`                  | `hio::fs` غیر ہم آہنگ فائلز                           |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS اسٹریمز                                |
-| `req`      | `tcp`، `dns`، `tls`، `fs`      | `hio::req` HTTP کلینٹ                                 |
+| `net`      | بیک اینڈ `net`                  | `hio::net` سوکٹ بیس لےئر                            |
+| `tcp`      | `net`                           | `hio::tcp` TCP اسٹریمز اور لسننگ                    |
+| `udp`      | `net`                           | `hio::udp` ڈیٹا گرامز اور بلک سینڈ/ریسیو         |
+| `uds`      | `net`                           | `hio::uds` یونکس ڈومین سوکٹس                      |
+| `dns`      | `net`، `udp`، `sync`            | `hio::dns` ریsolver                                |
+| `fs`       | بیک اینڈ `fs`                 | `hio::fs` اسنکرونائزڈ فائلیں                       |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS اسٹریمز                              |
+| `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` ایچ ٹی پی کلاینٹ                        |
 | `req-json` | `req`                           | JSON ریکوسٹ باڈی                                      |
-| `signal`   | `hio_signal`                    | `hio::signal` سیگنل اسٹریمز                           |
-| `shm`      | `chan`                          | `hio::shm` شیئرڈ میموری                               |
-| `watch`    | بیک اینڈ `watch`                | `hio::watch` ڈائریکٹری اور ماؤنٹ واچر                  |
-| `proc`     | بیک اینڈ `proc`                 | `hio::proc` سب پروسیسز                                |
-| `tty`      | بیک اینڈ `tty`                  | `hio::tty` ٹرمینل معلومات                             |
+| `signal`   | `hio_signal`                    | `hio::signal` سگنل اسٹریمز                         |
+| `shm`      | `chan`                          | `hio::shm` شیئرڈ میموری                             |
+| `watch`    | بیک اینڈ `watch`              | `hio::watch` ڈائرکٹری اور ماؤنٹ واچنگ              |
+| `proc`     | بیک اینڈ `proc`               | `hio::proc` سب پروسیسز                              |
+| `tty`      | بیک اینڈ `tty`                | `hio::tty` ٹرمینل معلومات                            |
 | `ext`      | `fs`، `net` ایکسٹینشن          | ایکسٹینڈڈ فائل اور سوکیٹ آپشنز                       |
 | `pass`     | `uds`                           | Unix ڈومین ڈسکرپٹر پاس ٹھروی                          |
-| `bare`     | `hio_bare`                      | بیئر میشل بیک اینڈ                                    |
+| `bare`     | `hio_bare`                      | بیئر میٹل بیک اینڈ                                  |
 | `full`     | سب                               | مکمل اسمبلی                                          |
 
 `target_os = "none"` پر صرف `bare`، `net`، `fs` اور `watch` سلائسز کی اجازت ہے: ہوسٹ مخصوص `Runtime`، `chan`، `dns`، `mesh`، `signal`، `tls` اور `mock` بیئر میشل پر دستیاب نہیں، انہیں فعال کرنے پر `compile_error!` واضح ڈیاگنوسس فراہم کرتا ہے۔

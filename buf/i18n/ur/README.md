@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio ران ٹائم کی بافر بنیادی پرت، سنگل کوئر ایونٹ لوپ کے لیے متعین اسٹوریج، کمپیکٹ ویوز، نان ایٹامک لوکل اوونرشپ، پیج متعین پیج بلاک پول، اور بکسنگ فری ریڈ/لائٹے کمبینیٹرز فراہم کرتی ہے۔
+hio runtime کے بفر کی بنیادی تہہ، جو سنگل-کور ایونٹ لوپ کے لیے متعین شدہ اسٹوریج، مختصر ویوز، غیر اٹومک لوکل مالکان، پیج-متعین پیج بلاک پول، اور بکسنگ سے پاک ریڈ/لکھ کمبائنرز فراہم کرتی ہے۔
 
-کمپلیشن ٹائپ ریڈ/لائٹے کالز میں جب کورن بافر پر قابو رکھ رہا ہو تو یوزر موڈ میں ایکسوٹو پوائنٹرز چھوڑنا ممکن نہیں، واپسی پر بافر کو بالکل اسی حالت میں واپس دینا پڑتا ہے۔ `hio_buf` ان پابندیوں کو ٹائپس کی شکل میں تثبیت کرتا ہے: ایڈریس پورے لائف سیکل میں مستحکم رہتا ہے، اوونرشپ مکمل طور پر منتقل کر کے دوبارہ تعمیر ہوتا ہے، ناکامی یا منسوخ پر کوئی ایلوکیشن لیکیج نہیں ہوتی۔
+مکمل-طریقے والے ریڈ/لکھ کالز میں، جب کورنل بفر کے پاس رکھتا ہے تو یوزر اسپیس میں ایکسکلوسو پوائنٹر چھوڑنا جائز نہیں؛ واپسی کے بعد بفر کو جیسا ہے واپس دینا پڑتا ہے۔ `hio_buf` ان پابندیوں کو ٹائپس میں حتمی شکل دیتا ہے: ایڈریس لائف ٹائم کے دوران مستحکم رہتا ہے، مالکیت مکمل طور پر منتقل کر کے پھر تعمیر کی جاتی ہے، ناکامی یا منسوخ دونوں میں مختصات کا زیاں نہیں ہوتا۔
 
 ## بنیادی خصوصیات
 
@@ -12,30 +10,36 @@ hio ران ٹائم کی بافر بنیادی پرت، سنگل کوئر ایو
 - ایڈریس مستحکم: ان لائن لوڈ کورن کو دینے سے پہلے شیئرد بلاک میں پراموٹ ہو جاتا ہے، ٹوکن منتقل کرنے سے پوائنٹرز انورلڈ نہیں ہوتے۔
 - کمپیکٹ ویوز: آف سیٹس `u32` میں محفوظ، بار بار سلپنگ پر مزید ایلوکیشن نہیں ہوتی۔
 - نان ایٹامک کاؤنٹنگ: سنگل کوئر کے اندر عام انٹیجرز سے اوونرشپ کاؤنٹ برقرار، ایٹامک انسٹرکشنز کا ازالہ۔
+- مختصر قابلِ ترمیم مالک: `LocalBufMut` ٹیگڈ `Backing` کی مدد سے "ننگی مختصات" اور "شیئرڈ ہیڈر" دونوں کو 32 بائٹس میں سمیٹ لیتا ہے، فرنٹ آئرِ ری کلیمشن کے لیے الگ بیس ایڈریس فیلڈ کی ضرورت نہیں رہتی۔
+- ایک مختصاتی فریز: `LocalBufMut::with_shared_cap` براہِ راست ہیڈر اور پی لوڈ مختص کرتا ہے، اس کے بعد `freeze` صرف موجودہ ہیڈر منتقل کرتا ہے، دوسری مختصات سے بچاؤ ہوتا ہے۔
+- فعال بلاک شمار: `BufPool::total_live_block_cnt` پانچ سائز کلاسز میں زیرِ استعمال بلاکوں کی کل تعداد جمع کرتا ہے۔
 - پول شدہ زیرو کاپی: فریز صرف اوونرشپ منتقل کرتا ہے، بلاک آخری ویو ریلیز پر واپس آتا ہے۔
 - آئیڈل ری کلم: ایکٹیو ہائی واٹر مارک کے مطابق فیصلہ کیا جاتا ہے کہ ان میپ کرنا ہے یا ریزائڈنٹ پیجز کو جگہ پر چھوڑنا۔
+- پیج سائز یکجا: `page_byte` پروسیس کا بیس پیگ پڑھتا ہے، `io_align` بیس پیگ اور `ALIGN_4K` میں سے بڑا لیتا ہے، `page_round_up` / `page_round_down` پیج بلاک میپنگ اور ری کلیمشن اسپین کے لیے استعمال ہوتے ہیں؛ Apple Silicon کے 16 KiB پیجز کو 4 KiB نہیں سمجھا جائے گا۔
 - ناکامی پر بافر کھو نہیں جاتا: کمبینیٹرز ایرور اور بافر دونوں کو ساتھ واپس دیتے ہیں۔
 - آپشنل `bytes`: `Bytes` اور `BytesMut` کے وپرنگ فراہم کرتا ہے۔
+- ڈیفالٹ `no_std` + `alloc`: بے OS ٹارگٹس پر بھی کمپائل ہو سکتا ہے، `std` صرف اسٹینڈرڈ لائبریری ایرر کنورژنز شامل کرتا ہے۔
 
 ## فائل لوئوٹ
 
 - `src/lib.rs`: مॉڈیول ایکسپورٹس، تمام پبلک ٹائپس crate روٹ سے امپورٹ۔
 - `src/error.rs`: `BufError` اور `io::Error` میں کنورژن۔
-- `src/sys.rs`: پرائیویٹ سسٹم کالز، لارج پیج ہنٹس، پیج بلاک میپنگ اور ریلیز، ریزائڈنٹ پیج ڈس کارڈ۔
+- `src/sys.rs`: نجی سسٹم کالز اور پیج سائز کیخ، بڑے پیج ہنٹس، پیج بلاک میپنگ اور اجازت، رہائشی پیج اخراج۔
 - `src/raw.rs`: `IoPair`، اور آپشنل `bytes` ڈیپنڈنسی کے تحت `ByteBuf` اور `ByteBufMut`۔
 - `src/aligned.rs`: `ALIGN_4K` اور `AlignedBuf`۔
 - `src/slice.rs`: `Slice` اور ریڈ/لائٹے دونوں جانب کی سلپنگ ایکسٹینشن ٹریٹس `IoBufExt`، `IoBufMutExt`۔
 - `src/local.rs`: `LocalBuf`، `LocalBufMut` اور ٹوکنز `LocalRaw`، `LocalMutRaw`۔
 - `src/pool.rs`: `BufPool`، `PoolCfg`، `PooledBuf`، `PooledRaw`، `SizeClass` اور `CLASS_CNT`۔
+- `src/managed.rs`: `ManagedBufPool` اور `ManagedBuf`، نیٹ ورک بیک اینڈ کی منجور ریسیو بفر ری یوز کے لیے؛ `new` تعمیر پر `buf_len` کو سائز کلاس میں حل کر کے کیخ کرتا ہے، `acquire` براہِ راست اسی درجے سے بلاک ادھار لیتا ہے، زیادہ سے زیادہ درجے سے اُترنے پر غیر سپورٹڈ رپورٹ کرتا ہے۔
 - `src/comb.rs`: چار کمبینیٹر ٹریٹس، اور `copy_managed` اور `copy_managed_pooled`۔
 - `examples/buf_basic.rs`: مکمل چلتا ہوا ڈیمو۔
 
 ## استعمال اور انٹرفیس
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf` کے مرکز کا جائزہ: متعین اسٹوریج اور مختصر ویوز، غیر اٹومک لوکل مالکان،
+//! پیج-متعین پیج بلاک پول، اور اجارے کی بنیاد پر فالو کمبائنرز،
+//! سب کچھ فیگمنٹڈ سمول ٹرانسفر پر ایک سادہ سنگل-فائل ایکسیکیٹر سے چلاتا ہے۔
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// موجودہ تھریڈ پر `fut` کو مکمل ہونے تک چلاتا ہے۔
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// نیچے ہر سمول ٹرانسفر جھڑکے بغیر ختم ہو جاتا ہے، ایک بس لوپ کافی ہے۔
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// فیگمنٹ ماخذ: ایک `read` کال زیادہ سے زیادہ `frag` بائٹس دیتی ہے۔
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: لوڈ کے اندر `pos` سے `take` قابلِ مطالعہ بائٹس موجود ہیں،
+    // منزل بفر `buf_cap()` قابلِ تحریر بائٹس رکھتا ہے۔
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: اوپر والا کاپی بالکل پہلے `take` بائٹس کو ابتدائی شکل دیتا ہے۔
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// فیگمنٹ منزل: ایک `write` کال زیادہ سے زیادہ `frag` بائٹس وصول کرتی ہے۔
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: تقسیم کے بعد ہر خود مختصر بفر ایک درست اندازے سے مطابقت رکھتا ہے،
+      // `take` اب بھی اس قابلِ مطالعہ وقفے کے اندر رہتا ہے۔
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` اس کال میں واحد غیر بحال شدہ ٹوکن ہے۔
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// منجور ماخذ: `fill_buf` زیادہ سے زیادہ `frag` بائٹس کا ونڈو ادھار دیتا ہے۔
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // متعین اسٹوریج اور مختصر ویوز۔ `slice_mut` قابلِ تحریر ونڈو کھولتا ہے،
+  // `read_exact` اس میں بھرتی کرتا ہے، `into_inner` مالک واپس دیتا ہے، پھر `slice`
+  // ابتدائی شکل دیا گیا پیش آفیس پڑھتا ہے، دوبارہ مختصات نہیں ہوتی۔
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // دو خود مختصر بفرز کو ایک اسٹیٹرڈ گتھر ویکٹر میں ضم کیا جاتا ہے، ایک ہی کال کے استعمال کے لیے۔
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // لوکل مالک۔ فریز شدہ پیش آفیس اور فریز شدہ پیچھا اسی ایک مختصات کو شیئر کرتے ہیں،
+  // سلائسنگ سے کاپی نہیں بنتی، بلاک اس وقت واپس لیا جاتا ہے جب وہ واحد مالک بن جائے۔
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // پیج بلاک پول۔ چھوٹے سے چھوٹے موزہ درجے کا ایک بلاک لیا جاتا ہے، فیگمنٹ ریڈ سے بھرا جاتا ہے اور بغیر کاپی فریز کیا جاتا ہے؛
+  // فریز ویو کی تحلیل پر بلاک واپس جاتا ہے، بے کار پیج بلاک علاقہ اگلے تراش پر غیر متعین ہو جاتا ہے۔
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // اجارے والا کمبینر۔ `read_exact` فیگمنٹ ماخذ کو بھرتا ہے، `write_all` فیگمنٹ منزل کو خالی کرتا ہے،
+  // `copy_managed_pooled` منجور ریڈر کا ونڈو اسی پولڈ بلاک سے گزار دیتا ہے۔
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-مکمل چلتا ہوا ڈیمو [examples/buf_basic.rs](../../examples/buf_basic.rs) میں دیکھیں۔
+مکمل قابلِ چالان ڈیمو [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) میں دیکھیں۔
 
 ## انٹرفیس
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: کپاسٹی، قابلِ دید لمبائی اور خالی تشخیص۔
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: پہلا بائٹ ایڈریس اور قابلِ دید پریفکس۔
 - `clear` / `truncate` / `set_len`: تمام بائٹس چھپائیں، ٹرنکیٹ، قابلِ دید لمبائی ایڈجسٹ؛ `set_len` `unsafe` ہے، کپاسٹی سے آگے جانے پر کپاسٹی تک ٹرنکیٹ۔
-- `hint_hugepage`: کورن سے ہج پیج پر ایلوکیشن سپورٹ کی درخواست، `false` کا مطلب ہے سپورٹڈ نہیں، مسترد، یا کوئی بائٹس ہنٹ کے لیے نہیں۔
 
 خالی ویلیو `ALIGN_4K` ایڈریس والا فالٹن پوائنٹر استعمال کرتا ہے، زیرو لمبائی سلکشن پھر بھی ورثک ہے؛ `Deref`، `AsRef` اور `AsMut` سب قابلِ دید پریفکس کی طرف اشارہ کرتے ہیں۔ `IoBuf` ٹوکن ایڈریس، کپاسٹی اور لمبائی ہے، `IoBufMut` مکمل کپاسٹی کو کورن کو بھی دیتا ہے۔
 
 ### کمپیکٹ ویوز
 
-`Slice<B>` بنیادی بافر پر `start..end` محفوظ رکھتا ہے، دونوں آف سیٹس `u32` میں پریس، `Slice<Vec<u8>>` بالکل 32 بائٹس، دوبارہ سلپ پر کوئی ایلوکیشن نہیں۔
+`Slice<B>` بنیادی بفر پر `start..end` محفوظ کرتا ہے، دونوں آفسیٹس `u32` میں سمیٹی جاتی ہیں، `Slice<Vec<u8>>` 64-بٹ ٹارگٹ پر بالکل 32 بائٹس اور 32-بٹ ٹارگٹ پر 20 بائٹس ہوتے ہیں، دوبارہ سلائسنگ سے مختصات نہیں ہوتی۔
 
 - `Slice::new` / `new_mut`: بالترتیب انیشلائزڈ پریفکس اور رائیٹ ایبل کپاسٹی کے مطابق رینج چیک؛ باؤنڈری سے آگے `BufError::SliceOutOfBound` واپس، آخری آف سیٹ `u32` میں نہ اٹھے تو `CapOverflow`۔
 - `into_inner` / `as_inner` / `as_inner_mut`: اوونر واپس لینا یا بِور، آخری دونوں ویو سے باہر نکالتے ہیں۔
 - `start` / `end` / `range`: ویو کی بنیادی بافر میں مطلق آف سیٹس۔
-- `sub_slice` / `sub_slice_mut` / `flatten`: مزید سلپ، یا دو سطحوں کے ویوز کو ایک سطح پر ملائیں۔
+- `flatten`: دو تہوں کے ویوز کو ایک تہے میں ضم کرتا ہے، آفسیٹس سب سے باہری بفر کے نسبت ہوتی ہیں۔
 - `IoBufExt::try_slice` / `slice`: ہر ریڈ اونلی بافر کے لیے ویو سلپ، `slice` باؤنڈری سے آگے جائے تو پانک۔
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: ہر رائیٹ ایبل بافر کے لیے رائیٹ ایبل ویو سلپ۔
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` کورن کو دیا گیا ٹوکن ہے؛ `LocalBufMut` کا `into_raw` قابلِ دید پریفکس دیتا ہے، `into_raw_mut` مکمل کپاسٹی دیتا ہے۔
 
+### پیج سائز اور متعین
+
+`ALIGN_4K` (4096) صرف ڈائریکٹ I/O کی کم از کم متعین ہے، کورنل بیس پیگ کے برابر نہیں: Apple Silicon کا بیس پیگ 16 KiB ہے، کچھ arm64 Linux پر 64 KiB ہے۔ `PageArena` کی میپنگ لمبائی، `discard_range` کی ری کلیمشن اسپین، اور بیک اینڈ کے `F_NOCACHE`/ڈائریکٹ لکھ آفسیٹس سب بیس پیگ کے حساب سے نکلنی چاہئیں۔
+
+- `page_byte`: موجودہ پروسیس کا بیس پیگ، Unix پر `sysconf(_SC_PAGESIZE)` سے حل ہوتا ہے؛ `feature = "std"` پر `OnceLock` سے ایک بار کیخ کیا جاتا ہے، `no_std + alloc` بلڈز ہر بار پوچھتے ہیں، `OnceLock` استعمال نہیں ہوتا؛ Windows، Miri اور بیئر میٹل `ALIGN_4K` پر واپس جاتے ہیں۔
+- `io_align`: `ALIGN_4K.max(page_byte())`، ڈائریکٹ I/O اور ڈیسکرپٹر لول بے کیخ ٹرانسفرز دونوں یہی گرینولاریٹی استعمال کرتے ہیں۔
+- `page_round_up` / `page_round_down`: لمبائی کو پورے بیس پیگ تک اوپر/نیچے گول کرتا ہے؛ اوپر گول کرنے میں آؤٹرفلو پر `usize::MAX` تک سچوریٹ ہوتا ہے، مختصات کی ضرورت پر بھی لے آؤٹ چیک مسترد کرتا ہے۔
+- `PageArena`: `try_new` گنجائش کو پورے بیس پیگ تک اوپر گول کرتا ہے، `len` ہمیشہ بیس پیگ کا عددی ضرب ہوتا ہے؛ `discard_range` صرف اندر کی طرف پورے بیس پیگ تک سکڑتا ہے، پیج پار رینج زندہ ذیلی پیگ ڈیٹا کو نقصان نہیں پہنچاتی۔
+
 ### پیج بلاک پول
 
 `SizeClass` پانچ درجے کی بلاک سائز ہے، `CLASS_CNT` = 5۔
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: مونوٹون نینو سیکنڈ ریڈنگس لیتا ہے، انٹیجر ایکسپونینشل ویٹیڈ موونگ ایوریج سے ہائی واٹر مارک اندازہ، آئیڈل آرینے کا ان میپ یا ریزائڈنٹ پیجز کو جگہ پر چھوڑا، ری کلم شدہ مقدار واپس۔
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ایکٹیو بلاکس، میپڈ آرینے اور میپڈ بائٹس۔
 - کلون صرف ہینڈل کاؤنٹ بڑھاتا ہے؛ آخری ہینڈل ریلیز پر بالکل آئیڈل آرینے فوراً ان میپ، مصروف آرینے آخری بلاک واپس آتے ہی خود ریلیز۔
-- `ReclaimHook` ایمپلیمنٹ، `on_reclaim` `trim_idle_rss` پر فوروارد۔
+- `PoolInner` `ReclaimHook` کو عملی شکل دیتا ہے، `BufPool` کا `on_reclaim` `trim_idle_rss` کو آگے بھیجتا ہے۔
+- `reclaim_weak`: شیئرڈ پول اسٹیٹ سے منسلک `Weak<dyn ReclaimHook>` واپس دیتا ہے۔ ہک پیج بلاک ایریا کے ساتھ بقا رکھتا ہے، ڈرائیو کی طرف سے ری کلیمشن ہک رجسٹریشن پر صرف `Weak` کے لیے `Rc<BufPool>` برقرار رکھنے کی ضرورت نہیں رہتی۔
 
 `PooledBuf` لیجھا گیا رائیٹ ایبل بلاک ہے، ڈسٹرکشن، فریز یا ٹوکن ریلیز سب بلاک کو آرینا میں واپس کرتے ہیں۔
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: قابلِ دید لمبائی، بلاک سائز، درجہ اور لمبائی ایڈجسٹمنٹ۔
 - `as_slice` / `as_mut_slice` / `set_len`: قابلِ دید بائٹس اور `unsafe` لمبائی ایڈجسٹمنٹ۔
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: پورے بلاک کا غیر ابتدائی شکل ویو اور پہلا بائٹ ایڈریس، `len` سے قصا نہیں ہوتا؛ headroom/tailroom رکھنے والی کالرز `len` صفر پر بھی کسی بھی آفسیٹ کا براہِ راست ایڈریس لے سکتی ہیں، خود بیس ایڈریس کیخ کرنے کی ضرورت نہیں۔
 - `freeze`: قابلِ دید بائٹس `LocalBuf` میں فریز، ہیڈ کسٹم ریلیز کی بیک والا بلاک ہیڈ سے بدلا؛ اگرچہ پول ہینڈلز سب ریلیز ہو جائیں، آخری ویو ڈسٹرکشن پر بلاک درست آرینا میں واپس، خالی ویلیو براہ راست واپس۔
 - `IoBuf`، `IoBufMut` اور `SetLen` ایمپلیمنٹ؛ ٹوکن `PooledRaw` مکمل بلاک رکھتا ہے۔
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact` `0..buf_cap()` کو بھر دیتا ہے؛ پہلا چکر براہِ راست بفر کو سٹریم کو سونپتا ہے، `Slice` سے گھیرا نہیں جاتا، بھر جانے پر واپس آ جاتا ہے، صرف جزوی ریڈ یا `Interrupted` پر تسلسل لوپ میں جاتا ہے؛ کاپاسیٹی صفر ہونے پر براہِ راست کامیابی، `u32::MAX` سے زیادہ ہونے پر سونپنے سے پہلے رد کر دیا جاتا ہے؛ ذرائع کا آگے ختم ہونا `UnexpectedEof` کی اطلاع دیتا ہے، سٹریم کا بفر چھوٹا کر دینا `InvalidData` کی اطلاع دیتا ہے۔
 - `write_all` پورا ابتدائی پریفکس لکھتا ہے؛ پہلا چکر بھی براہِ راست بفر سونپتا ہے، ایک بار میں سب لکھ کر واپس آ جاتا ہے؛ وصول کنندہ کا ایک بھی بائٹ قبول نہ کرنے پر `WriteZero` کی اطلاع دیتی ہے۔
-- `write_vec_all`: `total_len` کے مطابق پورا ویکٹر لکھیں، جزوی رائیٹنگ کے بعد اندرونی کرسیور منظور شدہ بائٹس چھپاتا ہے، اگلا راؤنڈ درست پوزیشن سے۔
+- `write_vec_all`: `total_len` کے مطابق پورا ویکٹر لکھتا ہے، جزوی لکھنے کے بعد اندرونی کورسر منظور بائٹس چھپا دیتا ہے، اگلے راؤنڈ درست جگہ سے آگے بڑھتا ہے؛ واپسی `(نتیجہ، منظور بائٹس، اصل ویکٹر)` ہے، ناکامی پر بھی لکھا گیا پیش آفیس دیا جاتا ہے، کالر اس پر پوری دھاری دوبارہ چلانے کی صلاحیت فیصلہ کرتا ہے۔
 - `read_exact_at`: `&self` سے `off` پر براہ راست پوزیشنل ریڈ، آف سیٹ پروگریس کے ساتھ ایڈوانس؛ آف سیٹ جمع `u64` سے آگے تو `BufError::OffsetOverflow`۔
 - `write_all_at`: `&mut self` سے ایکسوٹو پوزیشنل رائیٹنگ، ایک ہی ہینڈل پر رائیٹنگ انٹر لیوئنگ سے بچاؤ۔
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` اور `copy_managed_pooled` میجڈ ریڈر کا ہر بار لیجھا گیا ونڈو رائیٹ اینڈ پر لکھتے ہیں، ونڈو پہلے اسٹیج میں کاپی، پھر `consume` ریٹائر، پھر رائیٹ سبمٹ، اس لیے رائیٹ ریڈر کا رِنگ بافر بِور نہیں کرتا۔
 
-- `copy_managed` پہلے چکر میں مقررہ 64 KB کا ہیڈرلیس `LocalBufMut` موقت ذخیرے کے لیے اَلاکیشن کرتا ہے، اس کے بعد ہر چکر میں `clear` کے بعد `put_slice` کرتا ہے۔
+- دونوں ایک ہی لوپ شیئر کرتے ہیں: وقتی گنجائش موجودہ ونڈو کے لیے ناکافی ہو تبھی دوبارہ حاصل کی جاتی ہے، ورنہ پھر استعمال ہوتی ہے؛ ونڈو پہلے خام کاپی کے ذریعے وقتی میں ڈالا جاتا ہے اور `set_len` لگایا جاتا ہے، پھر `consume` سے ریٹائرڈ کیا جاتا ہے۔
+- `copy_managed`: پہلے راؤنڈ میں 64 KB کی مقررہ ہیڈ리스 `LocalBufMut` وقتی مختصات کی جاتی ہے۔
 - `copy_managed_pooled`: پہلے راؤنڈ ونڈو سائز کے مطابق پول سے چھوٹا سے چھوٹا بلاک، ونڈو بڑھے تو زیادہ سے زیادہ `K64`، تمام درجوں سے آگے تو `InvalidInput`؛ اسٹیج بلاک پول سے، ناکامی یا منسوخ پر براہ راست واپس۔
 - دونوں رائیٹ اینڈ کے منظور شدہ کل بائٹس واپس دیتے ہیں، کاؤنٹ `u64` سے آگے تو `InvalidData`۔
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`، `into_inner`، `as_inner`، اور `Bytes` سے ڈو وے کنورژن؛ `IoBuf` ایمپلیمنٹ، ٹوکن خود `Bytes` ہے۔
 - `ByteBufMut`: `new`، `with_cap`، `into_inner`، `as_inner`، `as_inner_mut`، `freeze`؛ `IoBuf`، `IoBufMut` اور `SetLen` ایمپلیمنٹ، رائیٹ ایبل ایڈریس مکمل کپاسٹی پر۔
 
+### فیچرز اور کمپائل گیٹنگ
+
+ڈیفالٹ میں `std` فعال ہوتا ہے؛ بند کرنے پر `#![no_std]` + `alloc` سے کمپائل ہوتا ہے، `aarch64-unknown-none`، `x86_64-unknown-none` جیسے بے OS ٹارگٹس پر استعمال ہو سکتا ہے۔
+
+- `default = ["std"]`: میزبان برتاؤ کو برقرار رکھتا ہے۔
+- `std`: صرف `std::io::Error` کی کنورژن شامل کرتا ہے، اور `hio_trait/std`، `thiserror/std` اور اختیاری `bytes/std` کو آگے گزارتا ہے۔
+- `bytes`: `ByteBuf` اور `ByteBufMut` فعال کرتا ہے؛ `bytes` خود اپنی ڈیفالٹ فیچرز بند رکھتا ہے، اس لیے `no_std` میں بھی دستیاب ہے۔
+- Unix کی `libc` انحصار ڈیفالٹ فیچرز بند رکھتا ہے، اس لیے `--no-default-features` والا `#![no_std]` بلڈ دستیاب ہے۔
+
+`std` نہ ہونے پر `BufError` ابھی بھی `hio_trait::IoError` میں بدل سکتا ہے، صرف `std::io::Error` کی کنورژن گیٹڈ ہے۔ بیئر میٹل ٹارگٹ پر پیج بلاک مختصات گلوبل الائیکٹر کے `alloc_zeroed` سے ہوتی ہے، اجازت `dealloc` سے، `discard_chunk` `false` واپس دیتا ہے۔
+
 ### ایررز
 
-`BufError` کے تین ویورنٹس ہیں: `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` اور `OffsetOverflow { off, delta }`، `io::Error` میں کنورٹ ہونے پر سب `InvalidInput` پر میپ۔
+`BufError` کے تین ویرینٹس ہیں: `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` اور `OffsetOverflow { off, delta }`۔ `std` فعال ہونے پر `io::Error` میں کنورژن یکجا طور پر `InvalidInput` پر ماپ ہوتی ہے؛ کسی بھی فیچر کمبو میں `hio_trait::IoError` میں کنورژن ممکن ہے۔

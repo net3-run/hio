@@ -1,4 +1,4 @@
-//! Tests for the monomorphic homogeneous `TypedSelect`.
+//! Tests for the type-pinned homogeneous `TypedSelect`.
 
 #![expect(
   clippy::disallowed_methods,

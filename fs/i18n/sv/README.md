@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hios asynkrona filsystemlager.
+hio:s asynkrona filsystemlager.
 
 Med ett enda öppningstillfälle, ett par positionsspecifika överföringar och en samling frioperationer täcker det alla krav som lagringmotorn ställer på diskan: läs- och skrivning med offset, tre nivåer av persistens, utrymesreservering, cachelägen, katalogskapande, omnamn och listning.
 
@@ -21,31 +19,30 @@ Alla sparparametrar har var för sig självständiga livscykler. Lokala spår me
 - Drivrutin är kontext: `OpenOpt::new(driver)` minns drivrutinen, `open` returnerar direkt `File`; `File` implementerar samtidigt `AsyncReadAtRent`, `AsyncWriteAtRent` och `AsDriverFile` – läsning med offset flyttar inte pekar utan flera läsare kan dela samma handtag.
 - Tre nivåer av synkronisering: `sync_data` flöser bara data, `sync_barrier` skriver även metadata till disk, `sync_all` går igenom enhetens skrivbuffert (på macOS motsvarar det `F_FULLFSYNC`).
 - Automatisk sektorsammansättning: `DirectBufWriter` håller internt en sektorjämnad buffert; en hel sektor som skrivs flöser omedelbart till disk. Vid `flush` kompletteras den sista blocken enligt `FlushMode` – antingen nollfyllnad eller att den ursprungliga sektorn läses tillbaka för att bevara dess tält-byte. Inga dynamiska allokeringar på den kritiska sökvägen.
-- Buffertankbaserad strömmande läs- och skrivning: `FileBufReader` och `FileBufWriter` lånar block ur [BufPool](https://docs.rs/hio_buf) efter behov, lämnar dem tillbaka när de är tömda, och inaktiva handtag upptar inget minne.
+- Poolad strömvis läsning och skrivning: `FileBufReader` och `FileBufWriter` lånar block från [BufPool](https://docs.rs/hio_buf) efter behov, lämnar dem tillbaka när de är tömda, och inaktiva handtag upptar inget minne.
 - Kopieringsfritt utan korsberoenden: `send_file` kräver bara `SendFileDriver`, `AsDriverFile` och `AsDriverSock` – verifierar först att fil och socket kommer från samma drivrutin, sedan lämnas det till bakänden som utlöser `sendfile`, `SPLICE` eller `TransmitFile`. Paketen har därför inget beroende av nätverksprotokollpaket.
 - Linjär äganderätt för handtag: `close` konsumerar handtaget och väntar på att drivrutinen ska stänga det asynkront; destruktorn släpper handtaget synkront i den anropande tråden via `file_drop`, nollallokering och utan beroende av exekverare.
 
-## Modulstruktur
+## Filstruktur
 
-- `src/error.rs`: `FsError`-delar `Io`, `Closed`, `InvalidSectorSize` och `DriverMismatch`, `Result`-alias och konvertering till `std::io::Error`.
+- `src/error.rs`: `FsError`-grenarna `Io`, `InvalidSectorSize`, `DriverMismatch`, aliaset `Result` samt konverteringen till `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` kedjbyggare som täcker läs- och skrivning, skapande, exklusivt skapande, trunkering, tillägg, direktskrivning, cachebypass och behörighetsbitar.
 - `src/file.rs`: `File` – öppning, positionsspecifika överföringar, fyllningsläsning och tömskrivning, synkronisering, trunkering, reservering, tips, metadata och stängning.
 - `src/op.rs`: Frioperationer för hel-fils läsning/skrivning och kataloghantering, tar emot drivrutin och spår.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` och `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` och `FileBufWriter`, delad återförsöks- och bufferingsloop.
+- `src/watch.rs`: `FileWatch`, som begränsar katalogbevakningen till ett enskilt filnamn.
 - `src/send_file.rs`: `send_file` och `send_file_fallback`.
 - `examples/fs_direct.rs`: En komplett demonstration av obuffrad skrivning av skräpbitar med udda längd, följt av att en buffertankläsare läser tillbaka och verifierar.
 
-## Användningsexempel
+## Användning och gränssnitt
 
 Följande komplett körbara exempel motsvarar `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+/// Skriver fragment med ojämn längd till en obuftrad fil via en sektoralignerad skrivare och läser dem sedan tillbaka via en poolad läsare.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+/// Den simulerade backenden lagrar hela exemplet i minnet, så det kan köras i valfri miljö utan att röka några faktiska deskriptorer. Varje future drivs av
+/// den lilla loopen nedan, utan att kräva en exekutor-crate.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Fragmentstorlekar som lämnas till skrivaren, alla ej sektoralignerade.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Katalogen där exemplet skriver.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Pollar `fut` mellan loopensteg och driver den tills den är klar.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Innan backenden deklarerar stöd, nekar den simulerade backenden obuftrad öppning.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragment i vilken som helst längd, strömvis sammanslagna till hela sektorer.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Klipper den sista sektorns nollutfyllning tillbaka till den logiska längden.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Läsas tillbaka på en gång via ett poolblock och ger exakt just de byte.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` hämtar det underliggande `hio_trait::OpenOpt`, `driver` hämtar den bundna drivrutinen.
+`raw_opt` hämtar den underliggande `hio_trait::OpenOpt` och `driver` hämtar den bundna drivrutinen.
 
 ### Positionsspecifika överföringar och lagringsstyrning
 

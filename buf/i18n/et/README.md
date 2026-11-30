@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio tööaeg puhverpõhikiht, mis ühetuumalisele sündmustsüklile pakub joonestatud salvestust, kompaktseid vaateid, mitteauatomilisi lokaalseid omanikke, lehekülgejoonestatud leheküljeblokkide püüdi ning kasti kasutamata lugemiskirjutuskombinatoore.
+hio runtime'i puhverite põhisammas, mis pakub ühtumandri sündmustsüklile joondatud salvestust, kompaktseid vaateid, mitteaatomikaarseid kohalikke omanikke, lehejoondatud leheblokkide pooli ning karbistamisvabu lugemiskirjutuse koostureid.
 
-Valmislugemise ja kirjutamise väljakutsed: kuni tuum hoiab puhvrit, kasutajaasenduses ei tohi jätta eksklusiivset näitajat; tagasipöördumisel antakse puhver samas olekus tagasi. `hio_buf` kinnitab need piirangud tüüpide kaudu: aadress on eluajal stabiilne, omandus antakse tervikuna välja ja taastatakse, ebaõnnestumisel või tüttumisel ei leki ühtegi eraldust.
+Lõpplikud lugemiskirjutuse kõned, kui tuum hoiab puhverit, ei tohi kasutajasammas jätta ainuomaseid näitajaid; tagasi tulles tuleb puhver tagasi anda samas olekus. `hio_buf` kinnitab need piirangud tüüpideks: aadress on eluea vältel stabiilne, omandus antakse tervikuna edasi ja taastatakse, ebaõnnestumine või tühistamine ei leki määramist.
 
 ## Põhimõttelised tunnused
 
@@ -12,30 +10,36 @@ Valmislugemise ja kirjutamise väljakutsed: kuni tuum hoiab puhvrit, kasutajaase
 - Aadress on stabiilne: sisekoormus tõstetakse jagatud blokki enne tuulele üleandmist, sümboli eemaldamine ei kehtita näitajat.
 - Kompaktne vaade: nihked salvestatakse `u32`-kauduna, korduv lõikamine ei eralda enam.
 - Mittestauatomiline loendamine: ühel tuulal hoitakse omanikke arvu tavalise arvina, säästes auatomilisi juhiseid.
+- Kompaktne muudetav omanik: `LocalBufMut` mahutab märgiga `Backing`-i abil „paljase määramise" ja „jagatud pea" 32 bitti sisse; esiosa vabastamiseks ei ole eraldi baasaadressi väljal vaja.
+- Ühekordne määramine ja külmumine: `LocalBufMut::with_shared_cap` määrab otseselt pea ja koormuse, seejärel `freeze` edastab juba olemasoleva pea, vältides teist määramist.
+- Aktiivsete blokkide statistika: `BufPool::total_live_block_cnt` kokku arvestab viie suurusklassi kasutusel olevate blokkide arvu.
 - Püüdi põhine nullkopeerimine: külmumine edastab ainult omanduse, blokk antakse tagasi püüdi, kui viimane vaade vabaneb.
 - Vabaoleku taastamine: aktiivse kõrgeima taseme põhjal otsustatakse, kas lehekülgede maping tühistatakse või residentseid lehekülgi visatakse ära kohapeal.
+- Lehe suuruse ühtsustamine: `page_byte` loeb protsessi põhilehe, `io_align` võtab põhilehe ja `ALIGN_4K` vahel suurema, `page_round_up` / `page_round_down` teenindavad leheblokkide kaardistamist ja taastamise ulatust; Apple Siliconi 16 KiB lehti ei peeta 4 KiB lehtedeks.
 - Ebaõnnestumisel ei kaota puhvrit: kombinator tagastab vea koos puhveriga.
 - Valikuline `bytes`: pakub `Bytes` ja `BytesMut` mappu.
+- Vaikimisi `no_std` + `alloc`: ka operatiivssüsteemita sihitud ehitus töötab; `std` lihtsalt lisab standardraamistiku vea teisenduse.
 
 ## Failide asukoht
 
 - `src/lib.rs`: moodulite eksport, kõik avalikud tüübid imporditakse crate juurest.
 - `src/error.rs`: `BufError` ja konversioon `io::Error`-iks.
-- `src/sys.rs`: privaatseid süsteemikõnesid, suurette lehekülgede esitusi, leheküljeblokkide mapimist ja vabastamist, residentsete lehekülgede hävitamist.
+- `src/sys.rs`: privaadid süsteemikõned ja lehe suuruse vahemälu, suured lehekujundused, leheblokkide kaardistamine ja vabastamine, püsivate lehtede loobumine.
 - `src/raw.rs`: `IoPair` ning valikulise `bytes` sõltuvuse all olevad `ByteBuf` ja `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` ja `AlignedBuf`.
 - `src/slice.rs`: `Slice` ning lugemis- ja kirjutuspoole lõikamise laiendusomadused `IoBufExt` ja `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` ning sümbolid `LocalRaw` ja `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ja `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` ja `ManagedBuf`, võrgu tagakinnituse haldatavate vastuvõtupuhverite taaskasutamiseks; `new` parsib konstrueerimisel `buf_len` suurusklassiks ja salvestab vahemällu, `acquire` laenutab otse selle klassi blokki, ületades suurima klassi teatatakse toetamata olekut.
 - `src/comb.rs`: neli kombinatri omadust ning `copy_managed` ja `copy_managed_pooled`.
 - `examples/buf_basic.rs`: täielik, töötav demo.
 
 ## Kasutamine ja liidesed
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Läbivaatame `hio_buf` tuuma: joondatud salvestus ja kompaktsed vaated, mitteaatomikaarsed kohalikud omanikud,
+//! lehejoondatud leheblokkide pool ning laenutamise voolu koostur,
+//! kõik juhitud lihtsa ühefaili käitaja poolt fragmendiga imitatsiooniülekande peal.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Liigutab `fut`-i selles lõimes lõpuni.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Allpool iga imitatsiooniülekanne lõpeb ilma ärakasutamata ootamata – üks tegevirn piisab.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Fragmendi allikas: üks `read` annab edasi maksimaalselt `frag` bitti.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // TURVALISUS: koormuse sees `pos` algusest on `take` loetavat bitti,
+    // sihtpuhver hoiab `buf_cap()` kirjutatavat bitti.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // TURVALISUS: ülalmainitud koopia initializeerib täpselt esimesed `take` biti.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Fragmendi siht: üks `write` vastuvätab maksimaalselt `frag` bitti.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // TURVALISUS: jagamise järel iga omamärgistatud puhver vastab ühele kehtivale kirjesele,
+      // `take` jääb endiselt selle loetavasse vahemikku.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // TURVALISUS: `raw` on selles kõnes ainuke taastamata token.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Haldatud allikas: `fill_buf` laenutab kuni `frag` bitti aken.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Joondatud salvestus ja kompaktsed vaated. `slice_mut` avab kirjutatava akna,
+  // `read_exact` täidab selle, `into_inner` tagastab omaniku, seejärel `slice`
+  // loeb initializeeritud prefiksi, ilma teise määramiseta.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Kaks omamärgistatud puhverit ühendatakse üheks hajutud-agregeerituks vektoriks ühe kõne jaoks.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Kohalik omanik. Külmunud prefiks ja külmunud saba jagavad sama määramist,
+  // viilud ei tekita koopiaid, blokk vabastatakse, kui see saab ainukeseks omanikuks.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Leheblokkide pool. Võetakse minimaalne sobiva klassi blokk, täidetakse fragmendi lugemisega ja külmatakse koopiateeta;
+  // külmunud vaate destrueerimisel blokk vabastatakse, vaba leheblokkude ala kaardistatakse lahti järgmisel viimistlemisel.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Laenutamise koostur. `read_exact` täidab fragmendi allika, `write_all` tühjendab fragmendi sihu,
+  // `copy_managed_pooled` lastab haldatud lugija akna voolata sama pooli blokki kaudu.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Täielik töötav demo leiate siit: [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Täielik käivitatav näide leiate [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Liidesed
 
@@ -300,18 +301,17 @@ Täielik töötav demo leiate siit: [examples/buf_basic.rs](../../examples/buf_b
 - `cap` / `len` / `is_empty`: mahtuvus, nähtav pikkus ja tühjuse kontroll.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: esimese baidi aadress ja nähtav prefiks.
 - `clear` / `truncate` / `set_len`: peidab kõik baidid, lühendab, reguleerib nähtavat pikkust; `set_len` on `unsafe`, kui ületab mahtuvust, lühendatakse mahtuvuseni.
-- `hint_hugepage`: palub tuumel toetada seda eraldust suuretete lehekülgede abil, `false` tähendab, et toetamata, keelatud või ei ole baidi esitada.
 
 Tühiväärtus kasutab rippuvat näitajat aadressiga `ALIGN_4K`, null pikkusega viil on siiski kehtiv; `Deref`, `AsRef` ja `AsMut` viitavad kõik nähtavale prefiksile. `IoBuf` sümbol on aadress, mahtuvus ja pikkus, `IoBufMut` annab lisaks kogu mahtvuse tuulele.
 
 ### Kompaktne vaade
 
-`Slice<B>` salvestab aluspuhvri kohal `start..end`, kaks nihket pressitakse `u32`-ks, `Slice<Vec<u8>>` on täpselt 32 baiti, uuesti lõikamine ei eralda.
+`Slice<B>` hoiab almpuhveri peal `start..end`-i, kaks nihet pakitakse `u32`-ks; `Slice<Vec<u8>>` on 64-bitsi sihikul täpselt 32 bitti ja 32-bitsi sihikul 20 bitti; uuesti viilutamisel ei teki määramist.
 
 - `Slice::new` / `new_mut`: kontrollivad vahemikku vastavalt initsialiseeritud prefiksile ja kirjutatavale mahtuvusele; piiride ületamisel tagastatakse `BufError::SliceOutOfBound`, kui lõppnihe ei mahu `u32`-le, tagastatakse `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: võtavad tagasi või laenuvad omaniku, viimased kaks väljuvad vaatest.
 - `start` / `end` / `range`: vaate absoluutsed nihked aluspuhvris.
-- `sub_slice` / `sub_slice_mut` / `flatten`: lõikavad edasi või liidavad kaks vaatekihti üheks.
+- `flatten`: ühendab kaks vaatekihi üheks, nihed on suhtes kõige välimase puhveriga.
 - `IoBufExt::try_slice` / `slice`: lõikavad iga lugemispuhvrist vaate, `slice` paneb piiride ületamisel paanikasse.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: lõikavad iga kirjutuspuhvrist kirjutatava vaate.
 
@@ -354,6 +354,15 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 
 `LocalMutRaw` on tuulele antav sümbol; `LocalBufMut` `into_raw` annab nähtava prefiksi, `into_raw_mut` annab kogu mahtvuse.
 
+### Lehe suurus ja joondus
+
+`ALIGN_4K` (4096) on ainult otse I/O minimaalne joondus, see ei ole võrdne tuuma põhilehega: Apple Siliconi põhileht on 16 KiB, mõne arm64 Linuxi puhul 64 KiB. `PageArena` kaardistamiska, `discard_range` taastamisulatuse ja tagakinnituse `F_NOCACHE`/otsekirjutuse nihed tuleb alati arvutada põhilehe järgi.
+
+- `page_byte`: praeguse protsessi põhileht, Unixis määratakse `sysconf(_SC_PAGESIZE)`-iga; `feature = "std"` korral kasutatakse `OnceLock`-i ühekordseks vahemäluks, `no_std + alloc` ehitusel interogeeritakse iga kord ilma `OnceLock`-ita; Windows, Miri ja paljasmaa taanduvad `ALIGN_4K`-le.
+- `io_align`: `ALIGN_4K.max(page_byte())`, otse I/O ja kirjelusandlitasemel cache-vaba ülekandmine kasutavad seda ühtset graanulit.
+- `page_round_up` / `page_round_down`: ümardab pikkuse ülemist/allumist täispõhilehe tervikuni; ülemise ümarduse ületamisel küllatub `usize::MAX`-ini, määramise vajadusel keelab endiselt paigutuse kontroll.
+- `PageArena`: `try_new` ümardab mahutavuse ülemist täispõhilehe tervikuni, `len` on alati põhilehe kordne; `discard_range` tõmbab sisemist täispõhilehe tervikuni, lehtede ületav vahemik ei kahjusta endiselt elavaid alumiste lehtede andmeid.
+
 ### Leheküljeblokkide püüd
 
 `SizeClass` viie taseme blokki suuruse, `CLASS_CNT` on 5.
@@ -375,12 +384,14 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 - `trim_idle_rss`: võtab vastu moneotoonse nanosekundide lugemisnäidu, hindab kõrget taset täisarvulise eksponentsiaalse kaaluga liikuva keskmisena, tühistab vabade leheküljeblokkide mapingud või viskab residentseid lehekülgi kohapeal ära, tagastab taastatud arvu.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktiivsed blokid, mapitud leheküljeblokid ja mapitud baitide arv.
 - Kloonimine suurendab ainult käepide loendurit; viimase käepide vabastamisel tühistatakse täielikult vaba leheküljeblokkide maping koheselt, hõivatud leheküljeblokid vabastavad ise viimase bloki tagastamisel.
-- Implementeerib `ReclaimHook`-i, `on_reclaim` suunab edasi `trim_idle_rss`-i.
+- `PoolInner` teostab `ReclaimHook`-i, `BufPool` `on_reclaim` edastab `trim_idle_rss`-ile.
+- `reclaim_weak`: tagastab jagatud pooli olekule seotud `Weak<dyn ReclaimHook>`-i. Konks elab leheblokkude alaga; draiveri registreerides taastamiskonksi ei pea hoidma `Rc<BufPool>`-i, mis eksisteerib ainult `Weak`-i jaoks.
 
 `PooledBuf` on laenatud kirjutatav blokk, hävitamine, külmumine või sümboli vabastamine annavad bloki tagasi leheküljeblokkide püüdi.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: nähtav pikkus, bloki suurus, tase ja pikkuse reguleerimine.
 - `as_slice` / `as_mut_slice` / `set_len`: nähtavad baidid ja `unsafe` pikkuse reguleerimine.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: täisbloki initializeerimata vaated ja esimese biti aadress, `len` lõiketa; headroom/tailroom säilitavad kutsumist, kui `len` on null, suudavad endiselt aindrida suvalist nihet ilma baasaadressi iseseisvalt vahemällu salvestamata.
 - `freeze`: külmundab nähtavad baidid `LocalBuf`-iks, otsa asendatakse kohandatud vabastuskallbacki blokki pea; isegi kui kõik püüdi käepidemed vabastatakse, viimase vaate hävitamisel tagastatakse blokk õige leheküljeblokki püüdi, tühiväärtus antakse otse tagasi.
 - Implementeerib `IoBuf`, `IoBufMut` ja `SetLen`; sümbol `PooledRaw` hoiab kogu blokki.
 
@@ -390,7 +401,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 
 - `read_exact`: täidab `0..buf_cap()`; esimesel käigul antakse puhver otse voogule ilma `Slice` ümbritsemata, täitmisel naabetakse, ainult osaline lugemine või `Interrupted` viib jätkuringlusse; võimsuse null naasab edukalt, `u32::MAX`-i ületamine keeldetakse enne esitamist; allika vara lõppu annab `UnexpectedEof`, voo poolt väiksemaks muutmine annab `InvalidData`.
 - `write_all`: kirjutab kogu alguseiniitialiseeritud prefiksi; esimesel käigul antakse puhver otse, ühel kirjutamisel naabetakse; vastuvõtja ei poogu ühtegi baiti, annab `WriteZero`.
-- `write_vec_all`: kirjutab `total_len` järgi terve vektori, osakirjutuse järel peidab sisemine kursor aktsepteeritud baidid, järgmine voor jätkab õigest kohast.
+- `write_vec_all`: kirjutab `total_len` järgi kogu vektori, osalise kirjutise järel peidab sisemine kursor aktsepteeritud bidad, järgmine voor jätkab õigest kohast; tagastab `(tulemus, aktsepteeritud bidad, originaalvektor)`, ebaõnnestumisel annab samuti kirjutatud prefiksi, kutsumis saab selle alusel otsustada, kas kogu lõiku saab uuesti taastada.
 - `read_exact_at`: `&self` kaudu `off`-ist algav jättevaba lukitud lugemine, nihed nihkuvad edasiminekuga; nihkude summa `u64`-st ületades annab `BufError::OffsetOverflow`.
 - `write_all_at`: `&mut self` kaudu eksklusiivne lukitud kirjutamine, väldib sama käepide kirjutuste kattumist.
 
@@ -400,7 +411,8 @@ Kõigi meetodite vea puhul tagastatakse puhver koos veaga.
 
 `copy_managed` ja `copy_managed_pooled` kirjutavad haldatava lugija iga laenu aken kirjutuspõhjale, aken kopeeritakse esmalt vahetusmällu, seejärel `consume`-ga tagasi, alles siis esitatakse kirjutamine, seega kirjutamine ei laenu lugija ringpuhvrit.
 
-- `copy_managed`: esimesel voorul eraldab fikseeritud 64 KB peata `LocalBufMut` vahemälu, seejärel iga vooru `clear` järel `put_slice`.
+- Mõlemad kasutavad ühist tsükkli: vahelehe mahutavus ei piisa praeguse akna jaoks, siis taaskirjutatakse, muul juhul taaskasutatakse; aken kopeeritakse esmalt taandatud kujul vahelehele ja `set_len`-iga, seejärel `consume`-iga taandatakse.
+- `copy_managed`: esimese vooru määramisena fikseeritud 64 KB peata `LocalBufMut` vahelehe.
 - `copy_managed_pooled`: esimeses voorus valitakse püüdilt aken suurusega väikimaim mahutav blokk, aken suurenedes kuni `K64`-ni, kõigi tasemete ületamisel `InvalidInput`; vahetusblokk pärineb püüdilt, ebaõnnestumisel või tüttumisel antakse kohe tagasi.
 - Mõlemad tagastavad kirjutuslõpu aktsepteeritud baitide koguarvu, loenduse `u64` ületamisel `InvalidData`.
 
@@ -413,6 +425,17 @@ Valikulise `bytes` sõltuvuse kasutamisel mabib `ByteBuf` muutmatu `Bytes`-i, `B
 - `ByteBuf`: `new`, `into_inner`, `as_inner` ning kahesuunaline konversioon `Bytes`-iga; implementeerib `IoBuf`, sümbol on `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementeerib `IoBuf`, `IoBufMut` ja `SetLen`, kirjutatav aadress katteb kogu mahtvuse.
 
+### Tunnused ja kompileerimise juhtimine
+
+Vaikimisi `std` on lubatud; puhtutamisel kompileeritakse `#![no_std]` + `alloc`-iga, võimaldades kasutamist `aarch64-unknown-none`-il, `x86_64-unknown-none`-il ja muudel operatiivssüsteemita sihitud ehitustel.
+
+- `default = ["std"]`: hoiab hosti käitumise samamoodi.
+- `std`: lisab ainult `std::io::Error` teisenduse ning edastab läbi `hio_trait/std`, `thiserror/std` ja valikulise `bytes/std`.
+- `bytes`: lubab `ByteBuf` ja `ByteBufMut`-i; `bytes` ise lülitab vaikimisi tunnused välja, mistõttu on see kasutatav ka `no_std`-is.
+- Unixi `libc` sõltuvus lülitab vaikimisi tunnused välja, mistõttu on `--no-default-features` `#![no_std]` ehitus kasutatav.
+
+`std`-i puudumisel saab `BufError` endiselt teisendada `hio_trait::IoError`-iks; ainult `std::io::Error` teisendus on juhitav. Paljasmaa sihitud ehitustel leheblokkide määramine läheb globaalse määramise `alloc_zeroed`-i, vabastamine `dealloc`-i, `discard_chunk` tagastab `false`.
+
 ### Vead
 
-`BufError` kolm varianti: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ja `OffsetOverflow { off, delta }`, konversioonil `io::Error`-iks viitavad kõik `InvalidInput`-ile.
+`BufError` kolm varianti: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ja `OffsetOverflow { off, delta }`. `std` lubamisel teisendatakse `io::Error`-iks ühtselt `InvalidInput`-ile; mistahes tunnuste kombinatsioonil saab teisendada `hio_trait::IoError`-iks.

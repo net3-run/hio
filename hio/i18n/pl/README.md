@@ -6,11 +6,11 @@ Warstwy włączane na żądanie: sieci (TCP/UDP/UDS), pliki, DNS, TLS, klient HT
 
 ## Kluczowe cechy
 
-- Jedna zależność: aplikacja pisze tylko `use hio::...`; backend i pakiety domenowe są statycznie składane przez funkcje, wybór platformy nie przenika do każdego wywołania.
+- Jedna zależność: aplikacja pisze wyłącznie `use hio::...`, a backend i pakiety domenowe są statycznie konfigurowane przez cechy — wybór platformy nie jest dokonywany przy każdym wywołaniu.
 - Wyłączność per rdzeń: jeden `Runtime` obsługuje jeden rdzeń; zadania nie wymagają `Send`, a sterownik, pula buforów i kolejki nie przekraczają wątków.
 - Statyczne aliasy platformowe: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` wiążą system docelowy w czasie kompilacji; kod biznesowy jest na ich podstawie monomorfizowany.
 - Poziomy sprzętowe: `RuntimeBuilder` na podstawie presetów i wykrywania sprzętu wyznacza głębokość pierścienia, sposób oczekiwania i limit puli blokującej; `Runtime::profile` raportuje faktycznie obwiązujące wartości.
-- Podwójny punkt wejścia: `Runtime::block_on` obsługuje ręcznie; `#[hio::main]` i `#[hio::test]` składają w czasie kompilacji punkt wejścia jednordzeniowy lub symetrycznego wielordzenia.
+- Podwójny punkt wejścia: `Runtime::block_on` — sterowanie ręczne; `#[hio::main]` oraz `#[hio::test]` w fazie kompilacji zestawiają wejście jednowądrowe lub symetrycznie wielowądrowe (SMP).
 - Ortogonalne funkcje: sieci, pliki, DNS, TLS, HTTP, sygnały, kanały i mesh międzyrdzeniowy są bramkowane niezależnie; niewłączone warstwy nie wchodzą do grafu zależności.
 - Fasada baremetal: przy `target_os = "none"` kompilacja z `#![no_std]` + `alloc`; zachowanie typów domenowych, usunięcie `Runtime` dedykowanego dla hosta.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` i `#[hio::test]` są eksportowane ponownie przez [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pod funkcją `macro`. Domyślnie `mode = "master"`; przy `mode = "each"` każdy rdzeń uruchamia własną kopię, zwracana jest wartość rdzenia 0.
+`#[hio::main]` oraz `#[hio::test]` są ponownie eksportowane przez [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pod cechą `macro`. Domyślnie `mode = "master"`; przy `mode = "each"` na każdym jądrze uruchamiana jest osobna kopia, a zwracana wartość pochodzi z jądra 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Ponowny eksport modułów
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` eksponują typy odpowiedniego crate'a w zależności od funkcji. `hio::time` oferuje `sleep`, `timeout` i `interval`; `hio::topo` oferuje wykrywanie topologii, listę dostępnych rdzeni i przypięcie do rdzenia.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` oraz `hio::tty` w ramach poszczególnych cech ujawniają typy odpowiednich krytałów. `hio::time` dostarcza `sleep`, `timeout` oraz `interval`; `hio::topo` oferuje wykrywanie topologii, listę dostępnych rdzeni i przypisywanie do rdzeni.
 
 ## Bramkowanie funkcji
 
 | Funkcja    | Włączane łącznie              | Nowa możliwość                                      |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | domyślna   | `macro`                         | `Runtime`, aliasy platformowe i makro wejścia      |
-| `macro`    | brak                            | `#[hio::main]`, `#[hio::test]`                     |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | brak                            | `hio::sync` prymitywy synchronizacji jednordzeniowej |
-| `mesh`     | brak                            | `hio::mesh` harmonizacja międzyrdzeniowa            |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` kanały blokujące i asynchroniczne       |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | backend `net`                   | `hio::net` podstawa gniazd                           |
-| `tcp`      | `net`                           | `hio::tcp` strumienie TCP i nasłuchiwanie            |
-| `udp`      | `net`                           | `hio::udp` datagramy i przesyłanie hurtowe            |
-| `uds`      | `net`                           | `hio::uds` gniazda domeny Unix                        |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolver                                   |
-| `fs`       | backend `fs`                    | `hio::fs` pliki asynchroniczne                        |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` strumienie TLS                             |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` klient HTTP                                |
+| `macro`    | Brak                            | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
+| `sync`     | Brak                            | `hio::sync` — prymitywy synchronizacji dla pojedynczego rdzenia |
+| `mesh`     | Brak                            | `hio::mesh` — planowanie między rdzeniami            |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` — kanały blokujące i asynchroniczne      |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
+| `net`      | backend `net`                   | `hio::net` — bazowa warstwa socketów                  |
+| `tcp`      | `net`                           | `hio::tcp` — strumienie TCP i nasłuchiwanie           |
+| `udp`      | `net`                           | `hio::udp` — datagramy i przesyłanie wsadowe          |
+| `uds`      | `net`                           | `hio::uds` — gniazda domeny Unix                     |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` — resolver nazw                            |
+| `fs`       | backend `fs`                   | `hio::fs` — pliki asynchroniczne                      |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` — strumienie TLS                           |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` — klient HTTP                              |
 | `req-json` | `req`                           | Ciało żądania JSON                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` strumienie sygnałów                     |
-| `shm`      | `chan`                          | `hio::shm` pamięć współdzielona                      |
-| `watch`    | backend `watch`                 | `hio::watch` nasłuchiwanie katalogów i montowań       |
-| `proc`     | backend `proc`                  | `hio::proc` procesy potomne                            |
-| `tty`      | backend `tty`                   | `hio::tty` informacje o terminalu                      |
+| `signal`   | `hio_signal`                    | `hio::signal` — strumienie sygnałów                   |
+| `shm`      | `chan`                          | `hio::shm` — pamięć współdzielona                     |
+| `watch`    | backend `watch`                 | `hio::watch` — nasłuchiwanie katalogów i montowań     |
+| `proc`     | backend `proc`                  | `hio::proc` — procesy potomne                         |
+| `tty`      | backend `tty`                   | `hio::tty` — informacje o terminalu                   |
 | `ext`      | rozszerzenia `fs`, `net`        | rozszerzone opcje plików i gniazd                     |
 | `pass`     | `uds`                           | przekazywanie deskryptora w domenie Unix               |
-| `bare`     | `hio_bare`                      | backend baremetal                                      |
+| `bare`     | `hio_bare`                      | backend baremetal                                     |
 | `full`     | wszystkie                       | pełne złożenie                                         |
 
 `target_os = "none"` dopuszcza wyłącznie wycinki `bare`, `net`, `fs` i `watch`: `Runtime` dedykowany dla hosta, `chan`, `dns`, `mesh`, `signal`, `tls` i `mock` są niedostępne na baremetal; ich włączenie generuje jasną diagnozę przez `compile_error!`.

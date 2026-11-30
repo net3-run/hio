@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-שכבת פיענוח DNS של hio. היא מבצעת שאילתות שמות מתחם בתוך רצה אסינכרוני לליבה יחידה, ולא משליכה עוד קריאות סנכרוניות חוסמות כמו `getaddrinfo` לבריכת נדנדים. הסוקטים מגיעים מ־[hio_net](https://docs.rs/hio_net), וחוזה ניהול הנהג שליחה/קליטה מגיע מ־[hio_trait](https://docs.rs/hio_trait).
+שכבת פירוש ה־DNS של hio. היא מבצעת את שאילתות הדומיין בתוך רץ־זמן אֲ-סינכרוני בליבה אחת, ולא משליכה עוד קריאות סינכרוניות־עצירות כמו `getaddrinfo` לבירת קרנות. הסוכטים מגיעים מ־[hio_net](https://docs.rs/hio_net), וחזות מנוע השליחה־הקליטה מגיע מ־[hio_trait](https://docs.rs/hio_trait).
 
 חבילות השאילתה נכתבות לזיכרון מרוץ קבוע; תגובות נפיענות באתר על החבילה המקורית. תוצאות הפיענוח נשמרות במטמון בליבה לפי TTL, ושאיילתות מקביליות באותו שם שולחות חבילת רשת אחת בלבד. בשמות מתחם דו־סטאק, פיענוח `A` ו־`AAAA` מתבצע במקביל לפי RFC 8305, ולאחר מכן רשימת כתובות מתחלפת מובילה למרוץ הקמת חיבורים.
 
 ## תכונות מרכזיות
 
-- קידוד ופענוח ללא השאלות מה־heap: `encode_query` כותב את השאלה למערך מרוץ של 512 בתים, `decode_reply` קורא את התגובה באתר. צ'יינים מוצמטים מאפשרים רק קפיצות אחוריות מחמירות; מספר הקפיצות, גבול היעד ואורך השם כולם כפופים לגבול עליון. צ'ייני מעגל זדוניים יניבו `PointerLoop` או `MalformedPkt`.
+- קידוד ופרוק־קידוד ללא הקצאת heap: `encode_query` כותבת את השאלה למערך־מעבר של 1,232 בתים, עם רשומת EDNS0 OPT המצהירה על מטען UDP של 1,232 בתים; `decode_reply` קוראת את התגובה במקום ומפסידה את רשומות ה־OPT. מצבי דחיסה מאפשרים רק קפיצות אחורה, ומספר הקפיצות, גבולות היעד ואורך השם כולם מוגבלים; מצבי מחזור רעילים יניבו `PointerLoop` או `MalformedPkt`.
 - מטמון TTL קומפקטי: LRU דו־קישורי בגודל קבוע; תאים ממוצאים מרשימה פנויה, והמטמון אינו צומח מעבר לגבול. כל רשום רושם רגע תפוגה מוחלט; הוק רחשה בתדירות 1 Hz פוער רשומות תפוגות.
 - מיזוג שאילתות בדרך: שאילתות מקביליות לאותו `(שם_מתחם, סוג)` משתפות צ'יין `Notify` אחד; רק הלקוח הראשון פונה לרשת, והשאר קוראים את אותה תוצאה לאחר עירור. גם אם המוביל בוטל, תוצאת תפוגה נפרסמת; קוראים מאוחרים לא ייתקעו לנצח.
-- מרוץ דו־סטאק: קודם כל, שאילתות `AAAA` ו־`A` יוצאות בו־זמנית; המשפחה הצלחתה נשמשת מיד. אם `A` מצליחה קודם, המשפחה השנייה מקבלת זמן רדוף של 50 מילי־שניות. אם משפחה נכשלת או ריקה, השנייה ממשיכה עד תפוגת השאילתה שלה, ולא מתירה נטישה מוקדמת בשל כשל משפחה בודדת. בהקמת חיבור, IPv6 ו־IPv4 מתחלפים במרווח 250 מילי־שניות בין ניסיונות; כשל הניסיון היחיד בדרך, הכתובת הבאה מופעלת מיד; החיבור הצליחה הראשון מביא ביטול כל המשימות הפסולות ומאפשר החזרת הסוקטים שלהן.
-- שני נתיבים – UDP ו־TCP: תגובות רגילות עודות ב־UDP; כשתכונת `tcp` פעילה והנהג מיישם `TcpDriver`, תגובות עם דגל קיצוץ מתחלפות אוטומטית לשהיית TCP עם קידומת אורכה של שני בתים.
-- תצורת מערכת: `load_system_cfg` קורא את `/etc/resolv.conf` ו־`/etc/hosts`. כאשר קבצים חסרים, נופלים ל־`127.0.0.1:53` ולטבלת מארבים ריקה; סביבות ארגז חול ו־Miri מתנהגות באופן עקבי.
+- מירוץ דו־אודר: שאלת `AAAA` ו־`A` במקביל. כש־`A` מצליח ראשון, ל־`AAAA` יש 50 מ"ש זמן רדיפה; כש־`AAAA` מצליח ראשון, `A` ממשיך לשאול, שכן רק אחרי כישלון כל ניסיונות ה־IPv6 נותרה רשימת ה־IPv4 כ־fallback. כשצד אחד נכשל או ריק, הצד השני ממשיך לחכות עד תום זמן המתנה של השאלה שלו, ולא ויתר מוקדם עקב כישלון צד יחיד. בבניית החיבור, הסדר לסירוגין IPv6, IPv4, והניסיונות מתחילים במרווח של 250 מ"ש; כשהניסיון היחיד הפעיל נכשל, מיד מתחיל הניסיון על הכתובת הבאה, והחיבור הצולח הראשון מבטל את כל המשימות הפסולות ומחזיר את הסוכטים שלהן.
+- שתי נתיבות: UDP ו־TCP. תגובות רגילות עוברות ב־UDP, סוכטי שרתי־שמות וזיכרונות־קליטה נוצלים מחדש לכל שרת; כאשר תכונת `tcp` מופעלת והמנוע מיישם `TcpDriver`, תגובה עם דגל קיצוץ נמסרת אוטומטית כשאלת TCP עם קידום־אורך של שני בתים.
+- הגדרת מערכת: `load_system_cfg` קוראת ב־Unix את `/etc/resolv.conf` ואת `/etc/hosts`; ב־Windows קוראת את `%SystemRoot%\System32\drivers\etc\hosts`, ותמיד מוסיפה את כתובת ה־loopback של `localhost`. בחוסר קבצים, נפלה ל־`127.0.0.1:53` ולרשימת שומות ריקה; ההתנהגות זהה בסנדבוקס וב־Miri.
 
-## מבנה מודול
+## סידור קבצים
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` והגנת צ'יינים מוצמטים.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` ו־`load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, טבלת תאים LRU ומיזוג שאילתות בדרך.
-- `src/resolver.rs`: `Resolver`, אחראי על טבלת מארבים, מטמון, שהיות UDP ונפילה ל־TCP.
+- `src/resolver/`: `Resolver` – אחראי על רשימת השומות, המטמון, שאילתות ה־UDP ו־fallback ל־TCP; `mod.rs` – מצב משותף ונקודת כניסה יחידה לשאלה, `future.rs` – סוג ההחזרה למצב מוכן או תלוי, `udp.rs` ו־`tcp.rs` – שתי נתיבות ההעברה בהתאמה.
 - `src/eyeball.rs`: החלפת כתובות, מרוץ פיענוח דו־סטאק ומרוץ הקמת חיבורים.
 - `examples/dns_resolve.rs`: הדגמה מלאה של פיענוח, החלפת כתובות ומרוץ.
 
-## דוגמת שימוש
+## שימוש וממשק
 
 הדוגמה המלאה והניתנת להפעלה להלן מתאימה ל־`examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! פירוש דומיין דו־אודר והפעלת מירוץ על הכתובות שהתקבלו.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! התוכנה רצה על backend זיכרון דטרמיניסטי: משימה אחת משחקת תפקיד של שרת־שמות, והמפירש דרך רשת־דמיון
+//! שולח וקולט דאטגרמים אמיתיים, והמבצע מזיז את השעון המדומה. לכן סדר הכתובות המודפס בכל
+//! פלטפורמה זהה.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! עם הפעלת `--features tcp`, הדוגמה גם מבצעת פירוש ומתחברת דרך [`hio_dns::connect_happy`]:
+//! היא תחילה מחזרת על תשובות UDP מקוצצות ב־TCP, ואז מיישמת את אותו מירוץ חיבור.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// פורט החיבור בדוגמה.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// ה־TTL של כל תשובה שמחזיר שרת הדוגמה.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// פתיחה והשתלטות על סוכט stream לא־קשור.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// קישור סוכט datagram על פורט loopback זמני.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// בניית מילת הדגלים של התגובה, עם אפשרות להעלות דגל קיצוץ.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// החזרת השאלה של `query` עם תשובת כתובת loopback אחת.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // רשומת ה־EDNS0 OPT בסוף השאלה לא מוחזרת בתגובה.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// תשובה `A` עם `127.0.0.1`, תשובה `AAAA` עם `::1`, עד שה־loop יושלך.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## ממשק פיענוח
 
-`Resolver::resolve` מושך ערכים בסדר: טבלת מארבים, מטמון TTL, מיזוג בדרך, שהיית UDP, ומחזיר רשימת כתובות לסוג ש־נבקש. שמות מתחם מנורמלים לאותיות קטנות ונקודה אחרונה מוסרת; פורמט IP מחזיר את עצמו ישירות.
+`Resolver::resolve` מקבל בסדר: רשימת שומות, מטמון TTL, מיזוג שאילתות פעילות, שאילתת UDP; ומחזיר רשימת כתובות `AddrList` (‏`SmallVec<[IpAddr; 4]>`, שכתובות בודדות עד 4 אינן תופסות heap). דומיינים מונרמלים לאותיות קטנות ומסירים נקודה סופית; פירסי IP מחזירים את עצמם.
 
-`Resolver::resolve_auto` זמין כשתכונת `tcp` פעילה. הוא קודם כל עובר על נתיב UDP זהה; עם קבלת דגל קיצוץ, הוא מתחלף אוטומטית לשהיית TCP וכותב את התוצאה המלאה לאותו מטמון.
+`Resolver::resolve_one` הוא בדיקה סנכרונית של כתובת־יחידה על אותה רשימת שומות: כשהשם כבר נורמל והרשומה מ映 only one address of the requested family, מחזיר `IpAddr` ישירות ללא בניית future – מתאים ללקוח שידוע לו שהוא צריך כתובת אחת; במצבים אחרים מחזיר `None`, ו־`resolve` ממשיך לבדוק מטמון ורשת.
+
+הוא מחזיר `ResolveFuture`: פגיעה ברשומת כתובת־יחידה דולגת את הנרמול, שומרת כתובת אחת בלבד ומאססת בחזרה רק בפול הראשון; גם פגיעה במטמון או ברשימת שומות אחרת מחזירה תוצאה ישירה בפול הראשון; רק שאילתה אמיתית גובה עלות של boxing והעברה, ומכונת המצב של הרשת מאוישת כ־trait object, כך שה־future type כבר לא נושא את הפרמטר הקונקרטי שלו.
+
+`Resolver::resolve_auto` זמין כש־`tcp` מופעל. הוא עובר קודם באותה נתיב UDP, וכשמקבל דגל קיצוץ מתחלף אוטומטית לשאלת TCP, וכותב את התוצאה המלאה לאותו מטמון; תגובות שהגרעין קצץ אותן לזיכרון־המעבר שלו, ולכן חסר דגל קיצוץ אך אי־אפשר לפצחן – אלו גם מתחלפות ל־TCP.
+
+`Resolver::resolve_txt` שואלת רשומות TXT ומחזירה את כל חסמי הטקסט של כל רשומה. TXT אינו תשובת כתובות, ולכן אינו נכנס למטמון הכתובות.
 
 `connect_happy` גם כן מפיענך כתובות דו־סטאק דרך `Resolver::resolve_auto`, ולכן תגובות UDP קצוצות עוברות קודם ל־TCP לפני כניסה למרוץ הקמת חיבורים.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## ממשק קידוד/פענוח
 
-`QType` מסמן `A` או `AAAA`. `encode_query` כותב שהיית ריקורסיבי למערך 512 בתים של הלקוח ומחזיר את האורך; `decode_reply` מאמת מזהה עסקה, ביטים של תגובה וצ'יינים מוצמטים, ומחלץ דגל קיצוץ, TTL מינימלי ורשומות כתובות.
+`QType` מסמן `A`, `AAAA` או `TXT`. `encode_query` כותבת במערך של 1,232 בתים של הלקוח שאילתה רסורסיבית עם EDNS0 OPT ומחזירה את האורך; `decode_reply` מאמתת את מספר העסקה, את דגל התגובה ואת מצבי הדחיסה, ומפרקת את דגל הקיצוץ, את ה־TTL המינימלי ואת רשומות הכתובות. `decode_txt_li` מפרשת רשומות TXT מאותה חבילה.
 
 ## ממשק תצורה
 
-`DnsCfg` שומר רשימת שרתי שמות, טבלת מארבים, תפוגה חד־פעמית ומספר סיבובי ניסיונות. ברירת המחדל: תפוגה של 250 מילי־שניות, שני סיבובי ניסיונות.
+`DnsCfg` שומר רשימת שרתי־שמות, רשימת שומות, זמן־המתנה לשאילתה ומספר סיבובי ניסיון. זמן־המתנה ברירת־המחדל 250 מ"ש, שני סיבובי ניסיון. `with_host_map` מקבל כל ערך המתהפך ל־`AddrList`; `HashMap<String, Vec<IpAddr>>` ותוצאת `parse_host_file` ניתנים להעברה ישירה.
 
 `parse_resolv_conf` ו־`parse_host_file` הן פונקציות פיענוח טקסט טהורות, ללא גישה למערכת הקבצים. `load_system_cfg` קורא קבצי פלטפורמה וממלא את התצורה; קבצים חסרים משאירים שרת לולאת משוב וטבלת מארבים ריקה.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` מייצר רשימת כתובות יעד בהחלפה של IPv6, IPv4.
 
-`race_resolve` מפיענך שתי משפחות כתובות במקביל; הראשונה להגיע נעשית שימוש בה מיד, והשנייה מקבלת זמן רדוף של 50 מילי־שניות.
+`race_resolve` מפרוש שתי משפחות כתובות במקביל. כש־`A` מגיע ראשון, ל־`AAAA` יש 50 מ"ש זמן רדיפה; כש־`AAAA` מגיע ראשון, `A` ממשיך, כדי לשמור על רשימת ה־fallback של IPv4.
 
 `race_connect` מופעל ניסיונות חיבור אחד אחרי השני במרווח נתון; עם קבלת התוצאה הצלחה הראשונה, שאר המשימות מבוטלות.
 

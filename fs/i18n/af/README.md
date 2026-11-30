@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio se asine lêerstelsellaag.
+Die asistiese lêerbedienstel-laag van hio.
 
 Met een oopmaak, 'n paar vaste-oordragte en 'n stel vrye operasies, dek dit al die skifvereistes van die stoor-ontwerper: lees en skryf by verskuiwings, drie vastsleggingseinde, spasie-reservering, kas-opdragte, gidsmaakt, hernoem en lys.
 
@@ -21,31 +19,30 @@ Elke pad-parameter het 'n onafhanklike lewensduur. Kort-lewende plaaslike paaie 
 - Drywer as konteks: `OpenOpt::new(driver)` onthou die drywer, `open` gee direk 'n `File` terug; `File` implementeer gelyktydig `AsyncReadAtRent`, `AsyncWriteAtRent` en `AsDriverFile` — lees by verskuiwing skuif die wyser nie, en verskeie leesers kan dieselfde handel deel.
 - Drie vastsleggingseinde: `sync_data` verfris slegs data, `sync_barrier` skryf metadata ook na skyf, `sync_all` gaan tot verby die toepastoet skrifkas (op macOS is dit `F_FULLFSYNC`).
 - Outo-sektor-vulling: `DirectBufWriter` hou intern 'n sektor-uitgelikte buffering, skryf 'n volledige sektor onmiddellik na skyf, en `flush` vul die laaste blok op volgens `FlushMode` — nul-vulling, of die oorspronklike sektor word teruggelees om sy stertbytes te bewaar. Geen stel-toewysing op die warm pad nie.
-- Gevulde stroom-lees/skryf: `FileBufReader` en `FileBufWriter` ontleen blokke van [BufPool](https://docs.rs/hio_buf) teen vrae en gee hulle terug sodra hulle leeg is; inaktiewe handel beslaan geen geheue nie.
+- Gepoolde stroomles- en -skryf: `FileBufReader` en `FileBufWriter` leen blokke op aanvrag van [BufPool](https://docs.rs/hio_buf), herwin dit sodra dit leeg is, en inaktiewe handvatsels gebruik geen geheue nie.
 - Nul-kopies sonder kruisafhanklikheid: `send_file` vereis slegs `SendFileDriver`, `AsDriverFile` en `AsDriverSock`, toets eers dat die lêer en sokkel van dieselfde drywer kom, en stuur dan na die agterste om `sendfile`, `SPLICE` of `TransmitFile` te aktiveer; hierdie pakket het dus geen afhanklikheid van enige netwerk-protokolpakke nie.
 - Liniêre eienaarskap van handvatsels: `close` verbruik die handvat en wag totdat die drywer asinkroon sluit; dekonstruksie stel die handvat sinchroon vry via `file_drop` op die aanroepdraad, nul-toewysing, en is ook nie afhanklik van 'n eksekuteur nie.
 
-## Modulestruktuur
+## Lêerindeling
 
-- `src/error.rs`: die `Io`, `Closed`, `InvalidSectorSize` en `DriverMismatch` takke van `FsError`, die `Result` alias en omsetting na `std::io::Error`.
+- `src/error.rs`: die `Io`, `InvalidSectorSize` en `DriverMismatch`-takke van `FsError`, die `Result`-alias en die omsetting na `std::io::Error`.
 - `src/opt.rs`: die `OpenOpt` ketting-bouwer, deklaas lees/skryf, skep, eksklussie-skep, knip, byvoeg, direkte skryf, kasvry en regtebitte.
 - `src/file.rs`: `File` se oopmaak, vaste-oordragte, vul-lees en uitleg-skryf, vastslegging, knip, reservering, opdragte, metadata en sluit.
 - `src/op.rs`: vrye funksies vir hele lêer-lees/skryf en gidsbestuur, ontvang drywer en pad.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` en `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` en `FileBufWriter`, met 'n gedeelde onderbrekingsherpoging- en stasie-lus.
+- `src/watch.rs`: `FileWatch`, wat gidsbewaking vernou tot 'n enkele lêernaam.
 - `src/send_file.rs`: `send_file` en `send_file_fallback`.
 - `examples/fs_direct.rs`: 'n volledige demo van nie-gebufferde skryf van onewe fragmente, teruggelees en geverifieer deur 'n gevulde leeser.
 
-## Gebruiksvoorbeelde
+## Gebruik en koppelvlak
 
 Die volgende volledige, uitvoerbare voorbeeld stem ooreen met `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Skryf fragmente van onewe lengte via 'n sektor-gelykde skrywer na 'n ongobufferde lêer, en lees dit terug met 'n gepoolde leser.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Die mock-toegangspunt bewaar die volledige voorbeeld in geheue, dus hoef geen werklike beskrywers aangetik te word nie om in enige omgewing te loop. Elke future word deur
+//! die kleiner lus hieronder aangedryf, sonder 'n uitvoer-crate.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Die fragmente-grootte wat aan die skrywer gegee word, almal nie sektor-gelyk nie.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Die gids waarheen die voorbeeld skryf.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Rol `fut` af tussen lusstappe, draf dit aan totdat dit voltooi is.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Voor die toegangspunt ondersteuning verklaar, word ongobufferde oopmaak deur die mock-toegangspunt geweier.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragmente van willekeurige lengte, stroomsgewys saamgesit in volle sektors.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Knip die nul-vul van die laaste sektor terug tot die logiese lengte.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Lees terug met een poelblok, en kry presies daardie byte.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` haal die onderliggende `hio_trait::OpenOpt` op, `driver` haal die gekoppelde drywer op.
+`raw_opt` haal die onderliggende `hio_trait::OpenOpt` uit, en `driver` haal die gekoppelde bestuurder uit.
 
 ### Vaste-oordragte en stoorbestuur
 

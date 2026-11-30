@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-DNS vrstva resolutingu v hio. V jednordicím asynchronním runtimes vykonává dotazy na domény a již neposílá synchronní blokující volání typu `getaddrinfo` do poolu vláken. Sockety pocházejí z [hio_net](https://docs.rs/hio_net), smlouva pro ovladač vstupu a výstupu z [hio_trait](https://docs.rs/hio_trait).
+DNS vrstva pro vyhledávání v hio. V jedn Jadrovém asynchronním běhovém prostředí dokončuje doménové dotazy a synchronní blokující volání jako `getaddrinfo` už se neposílá do poolu vláken. Sokety pocházejí z [hio_net](https://docs.rs/hio_net), smlouva řidiče pro příjem a odesílání pochází z [hio_trait](https://docs.rs/hio_trait).
 
 Dotazová zpráva se zapisuje do pevného zásobníkového pole, odpověď se parsová přímo na původní zprávě. Výsledky parsování se ukládají do cache podle TTL v jádru runtime; souběžné dotazy se stejným názvem odešlou jen jedinou síťovou zprávou. Dvoustavové domény se podle RFC 8305 řeší paralelně pro `A` i `AAAA`, poté se připojení spouští závodem se střídavým seznamem adres.
 
 ## Hlavní vlastnosti
 
-- Kódování a dekódování bez alokace na kope: `encode_query` zapíše dotaz do 512bajtového zásobníkového pole, `decode_reply` čte odpověď na místě. Komprimované ukazatele umožňují pouze striktně zpáteční skoky; počet skoků, cílové hranice i délka názvu mají stanovené limity. Zlý cyklický ukazatel vrací `PointerLoop` nebo `MalformedPkt`.
+- Kódování a dekódování bez spřahování na kóště: `encode_query` zapíše dotaz do 1232bajtového zásobníkového pole a přidá EDNS0 OPT záznam hlásící 1232bajtovou UDP zátěž; `decode_reply` na místě přečte odpověď a OPT přeskakuje. Kompresované ukazatele umožňují pouze striktně zpětné skoky – počet skoků, cílové hranice i délky názvů mají horní limity, záměrné cyklické ukazatele vrátí `PointerLoop` nebo `MalformedPkt`.
 - Kompaktní TTL cache: dvousměrný LRU s pevným limitem, sloty se recyklují z volného seznamu, po dosažení limitu cache dále neroste. Každý záznam obsahuje absolutní čas vypršení, úklidný hák s frekvencí 1 Hz odstraní expirované záznamy.
 - Slučování dotazů v letu: souběžné dotazy se stejným `(doména, typ)` sdílejí jeden objekt `Notify`; pouze první volající přistupuje k síti, zbývající volající po probuzení přečtou tentýž výsledek. Když je lídr zrušen, zveřejní se i výsledek s timeoutem – později přicházející volající nezbudou navěky zavěšení.
-- Dvoustavový závod: nejdříve se zároveň dotazují `AAAA` i `A`, úspěšná rodina se použije okamžitě; když `A` uspěje dříve, druhá rodina dostane 50 ms na doženutí. Když jedna rodina selže nebo je prázdná, druhá rodina dále čeká do vlastního timeoutu dotazu – neskloní se předčasně kvůli selhání jediné rodiny. Při připojování se adresy řadí střídavě IPv6, IPv4, pokusy se spouštějí s 250 ms intervalem; selhání jediného probíhajícího pokusu okamžitě spustí další adresu, první úspěšné připojení zruší všechny prohrané úkoly a uvolní jejich sockety.
-- Dvě cesty – UDP i TCP: běžné odpovědi putují po UDP; když je zapnutá vlastnost `tcp` a ovladač implementuje `TcpDriver`, odpověď s příznakem zkrácení se automaticky přepne na TCP dotaz s dvoubajtovým prefiksem délky.
-- Konfigurace systému: `load_system_cfg` načte `/etc/resolv.conf` a `/etc/hosts`. Chybějící soubory vyvolají návrat k `127.0.0.1:53` a prázdné tabulce hostů; chování v prostředí sandbox i Miri zůstává konzistentní.
+- Dvousložitkový závod: souběžně se dotazuje `AAAA` i `A`. Uspěje-li `A` dříve, `AAAA` získá 50 ms na dohání; uspěje-li `AAAA` dříve, `A` pokračuje v dotazu, protože po selhání všech IPv6 pokusů zbyvá jen IPv4 seznam pro zpáteční cestu. Selže-li nebo je-li prázdná jedna rodina, druhá rodina čeká do vypršení vlastního časového limitu dotazu a nezruší se předčasně kvůli selhání jedné rodiny. Při navazování spojení se adresy řadí střídavě IPv6, IPv4 a pokusy se spouštějí s intervalem 250 ms; selže-li jediný probíhající pokus, okamžitě se spustí další adresa a první úspěšné spojení zruší všechny prohrané úlohy i zrekvíruje jejich sokety.
+- Dvě cesty – UDP a TCP: běžné odpovědi jdou přes UDP, sokety nameserverů i přijímací buffery se znovu využívají podle serveru; pokud je zapnutá vlastnost `tcp` a řidič implementuje `TcpDriver`, odpovědi s příznakem oříznutí se automaticky přepnou na TCP dotaz s dvoubytevnou délkovou předponou.
+- Systémové nastavení: `load_system_cfg` na Unixu čte `/etc/resolv.conf` i `/etc/hosts`; na Windowsu čte `%SystemRoot%\System32\drivers\etc\hosts` a vždy doplní smyčkovou adresu pro `localhost`. Při chybějícím souboru se vrátí na `127.0.0.1:53` a prázdnou tabulku hostů; chování v písčici i v Miri zůstává konzistentní.
 
-## Struktura modulů
+## Rozložení souborů
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` a ochrana proti komprimovaným ukazatelům.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` a `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, tabulka LRU slotů a sluchování dotazů v letu.
-- `src/resolver.rs`: `Resolver`, zodpovídá za tabulku hostů, cache, UDP dotazy a TCP fallback.
+- `src/resolver/`: `Resolver` – zodpovídá za tabulku hostů, cache, UDP dotazy i TCP zpáteční cestu; `mod.rs` sdílený stav a jediný vstupní bod pro dotaz, `future.rs` vrácený typ pro připravenou nebo nedorušenou hodnotu, `udp.rs` a `tcp.rs` jsou respektive dvěma trasami přenosu.
 - `src/eyeball.rs`: střídání adres, dvoustavový závod resolutingu a závod připojení.
 - `examples/dns_resolve.rs`: kompletní ukázka resolutingu, střídání adres a závodů.
 
-## Příklad použití
+## Použití a rozhraní
 
 Níže uvedený kompletně spustitelný příklad odpovídá `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Vyhledá dvousložitkovou doménu a spustí závod o získané adresy.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Program běží na deterministickém paměťovém backendu: jedna úloha hraje roli nameserveru, resolver přes simulovanou
+//! síť odesílá i přijímá skutečné datagramy, executor posouvá simulovaný čas. Pořadí vypsaných adres je tedy na všech
+//! platformách totožné.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Po zapnutí `--features tcp` ukázka navíc pomocí [`hio_dns::connect_happy`] vyznačí
+//! a naváže spojení: nejdřív přes TCP zopakuje oříznutou UDP odpověď, pak použije stejný závod při navazování spojení.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port ukázkového spojení.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL každé odpovědi vrácené ukázkovým serverem.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Otevře a převezme nezavázaný streamový soket.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Zaváže datagramový soket na smyčkový dočasný port.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Sestaví slovo příznaků odpovědi, volitelně nastaví příznak oříznutí.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Zrcadlí dotaz `query` s jedním smyčkovým adresním záznamem.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT na konci dotazu se do odpovědi nezrcadlí.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Pro `A` odpovídá `127.0.0.1`, pro `AAAA` odpovídá `::1`, dokud není smyčka zahozena.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Rozhraní resolutingu
 
-`Resolver::resolve` načítá hodnoty v pořadí: tabulka hostů, TTL cache, sluchování dotazů v letu, UDP dotaz; vrací seznam adres požadovaného typu. Domény se unifikovaně převádějí na malá písmena a odstraňuje se koncová tečka; IP literál vrací sám sebe.
+`Resolver::resolve` bere hodnoty v pořadí tabulka hostů, TTL cache, slučování probíhajících, UDP dotaz a vrací seznam adres `AddrList` (`SmallVec<[IpAddr; 4]>`) požadovaného typu (běžných jedno až čtyř adres se nepoužívá kóšť). Doménové názvy se uniformně převedou na malá písmena a odeberou se koncové tečky; IP literály se vrací beze změny.
 
-`Resolver::resolve_auto` je k dispozici při zapnuté vlastnosti `tcp`. Nejdříve projde stejnou UDP cestou, po příjmu příznaku zkrácení automaticky přepne na TCP dotaz a kompletní výsledek zapíše do téže cache.
+`Resolver::resolve_one` je synchronní sonda jedné adresy pro stejnou tabulku hostů: pokud je název již normalizovaný a položka mapuje jen jednu adresu požadované rodiny, vrací přímo `IpAddr` bez konstrukce future – vhodné pro volající, kteří vědí, že potřebují jen jednu adresu; jinak vrací `None` a `resolve` pokračuje vyhledáváním v cache i na síti.
+
+Vrací `ResolveFuture`: při shodu v tabulce hostů s jednou adresou se přeskočí normalizace názvu, uloží se pouze jedna adresa a při prvním pollu se sestaví a vrátí – dotaz do tabulky i toto sestavení se inlinují do volajícího; shoda v cache nebo v zbylých položkách tabulky hostů dává výsledek rovnou při prvním pollu; pouze při skutečném spuštění dotazu vzniknou náklady na zabalení i přenos, síťový stroj se stavů se balí jako trait object a budoucí typ už nenese jeho konkrétní typový parametr.
+
+`Resolver::resolve_auto` je dostupné při zapnuté vlastnosti `tcp`. Nejdřív jde stejnou UDP cestou, po přijetí příznaku oříznutí automaticky přepne na TCP dotaz a kompletní výsledek zapíše do téže cache; odpovědi, které jádro ořezá na vlastní buffery a přestože nemají příznak oříznutí nelze rozluštit, taktéž přepne na TCP.
+
+`Resolver::resolve_txt` dotáže TXT záznamy a vrátí všechna textová pole každého záznamu. TXT není adresní odpověď, proto se nepíše do adresní cache.
 
 `connect_happy` stejně přes `Resolver::resolve_auto` řeší dvoustavové adresy, proto zkrácenou UDP odpověď nejdřív doplní TCP cestou a teprve pak vstoupí do závodů připojení.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Rozhraní kódu a dekódu
 
-`QType` vyjadřuje `A` nebo `AAAA`. `encode_query` do 512bajtového pole volajícího zapíše rekurzivní dotaz a vrátí délku; `decode_reply` ověří transakční číslo, příznak odpovědi a komprimované ukazatele, extrahuje příznak zkrácení, minimální TTL a záznamy s adresou.
+`QType` vyjadřuje `A`, `AAAA` nebo `TXT`. `encode_query` do 1232bajtového pole volajícího zapíše rekursivní dotaz s EDNS0 OPT a vrátí délku; `decode_reply` ověří transakční číslo, příznak odpovědi a kompresované ukazatele, extrahuje příznak oříznutí, minimální TTL a adresní záznamy. `decode_txt_li` parsuje TXT záznamy ve stejném datagramu.
 
 ## Konfigurační rozhraní
 
-`DnsCfg` ukládá seznam name serverů, tabulku hostů, jednorázový timeout a počet opakovacích kol. Výchozí timeout 250 ms, dvě kola opakování.
+`DnsCfg` uchovává seznam nameserverů, tabulku hostů, časový limit jednoho pokusu a počet kol prozkusů. Výchozí limit je 250 ms, zkouší se dvě kola. `with_host_map` přijme jakoukoli hodnotu převoditelnou na `AddrList`; výsledek `HashMap<String, Vec<IpAddr>>` i `parse_host_file` lze předat přímo.
 
 `parse_resolv_conf` a `parse_host_file` jsou čistě textové parsovací funkce, nepřistupují k souborovému systému. `load_system_cfg` načte platformové soubory a vyplní konfiguraci; neexistující soubory ponechají smyčkový server a prázdnou tabulku hostů.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` střídavě IPv6, IPv4 generuje cílový seznam adres.
 
-`race_resolve` paralelně řeší obě rodiny adres; první dorazivší rodina se použije okamžitě, druhá dostane 50 ms na doženutí.
+`race_resolve` paralelně vyhledává obě rodiny adres. Dorazí-li `A` první, `AAAA` získá 50 ms na dohání; dorazí-li `AAAA` první, `A` běží dál a zachovává IPv4 zpáteční seznam.
 
 `race_connect` postupně spouští pokusy o připojení daným intervalem; po návratu prvního úspěšného výsledku se zruší zbývající úkoly.
 

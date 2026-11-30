@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Qata bingehîn a bufferan a hio runtime, ji bo danûstendina bûyeran a tek-çekî qeydkirina erastkirî, dîmenên xurtkirî, xwedîyariya herêmî ya ne-atomî, hewza bloka-pelên erastî-pelî û kombûyên xwendin/vekirinê yên bê-korpilandinê dide.
+Tabaqa bingehîn a buffer a runtime-a hio; ji bo xulka bûyeran bi hîle-yek ve hêlê hevwexşê, dîtina tûj, xwedî-cihî ne-atomî, hewza blokên rûpel-erastekirî, û kombînerên xwendin-şîrandinê bê-pakêkirinê peyda dike.
 
-Di bixweberiyên xwendin/vekirinê yên temam de, dema kernek bufferê digire, rewşa bikarhêner nikare nîşandeke serxwebûyî berbiha; piştî vegerandinê buffer divê wekî xwe were vegerandin. `hio_buf` sînorkirinên van wekî cureyan sabît dike: adresa di jiyana xwe de aram e, xwedîyarî bi tevahî tê dan û dîsa tê avakirin, serkeftina an betalbûn ti bufêr nakeve.
+Dema xwendin-şîrandina tam-bûyî de, kernel bufferê xwe de digire, rewşa bikarhênerî nikare nîşanek serxwebir bîhêle; piştî vegerê buffer divê bi awayekî ne-guherandî were xestekirin. `hio_buf` van sînorkirinan di cûreyî de sabît dike: adresa di demjî de aram dimîne, xwedîcarî bi tevahî tê dayîn û careke din tê avakirin; ne serkeftinê ne jî bê-karhatin alokirinê winda dike.
 
 ## Taybetmendiyên bingehîn
 
@@ -12,30 +10,36 @@ Di bixweberiyên xwendin/vekirinê yên temam de, dema kernek bufferê digire, r
 - Adresa aram: barkirina nêzîkî berî danîna bo kernekî li bloka parvekirî tête bilindkirin, veguhandina token adresa tune nake.
 - Dîmena xurtkirî: offset bi `u32` tê hilanîn, veqetandina dubare bufferê nakeve.
 - Hejmarandina ne-atomî: di nav tek-çekî de hejmarê xwedîyariyê bi intekî asayî tê parastin, fermanên atomî tên qutkirin.
+- Xwedî-cihî guherbarî tûj: `LocalBufMut` bi `Backing`-ê bi-nîşanê ve "alokirina ne-avakirî" û "serê parvekirî" di nav 32 baytan de pêk tîne, baskirina pêngavê careke din nîşana adresa bingehîn hewz nake.
+- Yek-alokirina qûpandinê: `LocalBufMut::with_shared_cap` ser û barê rasterast dialoke, piştre `freeze` tenê serê hebûyî dişopîne, alokirina duyemînê parastî dike.
+- Îstatîstîkên blokên çalak: `BufPool::total_live_block_cnt` hejmara blokên di karê de ji bo pênc cûre-hezkan kom dike.
 - Hewza bê-kopyakirina sifirê: dondan tenê xwedîyariyê dide, blok dema dîmena dawî tê azadkirin tê vegerandin.
 - Vegerandina valakirî: li gorî asta jorîn a çalak tê bestandin ka naverokê ji hevû veqetînin an pelên mayî li cihê xwe binîn.
+- Yekgirtina mezinahiya rûpelê: `page_byte` rûpel-bingehînê pêvajoyê dixwîne, `io_align` mezintirîn ji rûpel-bingehîn û `ALIGN_4K` digire, `page_round_up` / `page_round_down` ji bo nûvekirina blokên rûpelî û baskirina qadan tê bikaranîn; rûpelên 16 KiB ên Apple Silicon wekî 4 KiB nayên hesibandin.
 - Serkeftin bufferê nakeve: kombûyer şêl û bufferê bi hev re vedigerîne.
 - `bytes` ê bijarte: pêkanîna `Bytes` û `BytesMut` pêşkêş dike.
+- Bixweber `no_std` + `alloc`: ji bo armancên bê-sîstema xebatê jî kompîleyê dikare, `std` tenê veguherîna xebatên kîtê standardê zêde dike.
 
 ## Rêza dosyan
 
 - `src/lib.rs`: derxistina modulan, hemû cureyên vekirî ji rêza crate têne birîn.
 - `src/error.rs`: `BufError` û veguherandina bo `io::Error`.
-- `src/sys.rs`: gotinên pergalî yên veşartî, nîşana pelên mezin, naver û jêbirina bloka-pel, jêbirina pelên mayî.
+- `src/sys.rs`: banga sîstemê veşartî û kaxe-mezinahiya rûpelê, îşaretên rûpelên mezin, nûvekirin û berdana blokên rûpelî, avakirina rûpelên mîhendî.
 - `src/raw.rs`: `IoPair`, û bi gotina `bytes` ê bijarte re `ByteBuf` û `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` û `AlignedBuf`.
 - `src/slice.rs`: `Slice` û taybetmendiyên firehkirina veqetandinê li her du aliyên xwendin/vekirinê `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` û token `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` û `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` û `ManagedBuf`, ji bo ve-bikaranîna bufferên wergirtina birêveberkirî ya paş-aliyên torê; `new` dema avakirinê `buf_len`ê di cûre-hezê de çareser dike û bi kaxê ve dihêle, `acquire` bi wî rêzê ve blokê rasterast diparêze, dema ji rêza herî mezin derbas bibe nayê piştgirîkirin rapor dike.
 - `src/comb.rs`: çar taybetmendiyên kombûyer, û `copy_managed` û `copy_managed_pooled`.
 - `examples/buf_basic.rs`: nûşandina temam a çalak.
 
 ## Bikaranîn û rûwer
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Navsera navendî ya `hio_buf`: hêlê hevwexşê û dîtina tûj, xwedî-cihî ne-atomî cihî,
+//! hewza blokên rûpel-erastekirî, û kombînerên herêmi bi berdan-daxwaza berî,
+//! hemû bi tekerê yek-bernameya hêsan a li ser simûlasyona veguhastina parçe-çêkirî têne ajotin.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Li ser hîla niha `fut`ê heta temamkirinê vedişevirê.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Her veguhastina simûlasyonî ya jêr bê-çavdêriya bexşandinê diqede, yek xulka girêdanê bes e.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Çavkaniya parçeyan: yek `read` herî zêde `frag` bayt didide dest.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: ji `pos` di nav barê de `take` baytên xwendin-hebûnê hene,
+    // buffera armancê `buf_cap()` baytên şîrandin-hebûnê digire.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: kopîkirina jorîn tenê `take` baytên pêşîn baş-kirî ne.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Derketoya parçeyan: yek `write` herî zêde `frag` bayt wergirtî ye.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: piştî veqetandinê her buffera xweser yek bexsa derbasdar heye,
+      // `take` hê di nav navbera xwendin-hebûnê de ye.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` yek tenê tokenê ya vê banga de ne-vegerandî ye.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Çavkaniya birêveberkirî: `fill_buf` deriyekî herî zêde `frag` bayt diparêze.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Hêlê hevwexşê û dîtina tûj. `slice_mut` deriyekî şîrandin-hebûnê vedibe,
+  // `read_exact` wê diparse, `into_inner` xwedîcarî vedigerîne, piştre `slice`
+  // pêş-başkirî dixwîne, careke din alokirinê nake.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Du bufferên xweser di nav vektorekî belav-komkirî de wekî yek têne hevbirîn, ji bo yek banga ve.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Xwedî-cihî cihî. Pêş-başkirî qûpkirî û paşî qûpkirî careke alokirina parvekirî dibin,
+  // tîrkirin kopî nake, blok dema bûye xwedî-cihî tenê tê veguherandin.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Hewza blokên rûpelî. Yek ji rêza herî biçûk a guncawer digire, bi xwendina parçeyan wê diparse û bê-kopî qûp dike;
+  // dema dîtina qûpkirî derket, blok vedigere, qada rûpelên vala yê dawiya baskirinê derve tê rakirin.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Kombînera berdan-daxwaza berî. `read_exact` çavkaniya parçeyan diparse, `write_all` derketoya parçeyan vala dike,
+  // `copy_managed_pooled` dide xwedî-carbera birêveberkirî deriyekî wê yek hewzayî blok-erastekirî derbas bike.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Nûşandina temam a çalak li [examples/buf_basic.rs](../../examples/buf_basic.rs) ye.
+Nîşandana temam û barkirbar [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) de bibînin.
 
 ## Rûwer
 
@@ -300,18 +301,17 @@ Nûşandina temam a çalak li [examples/buf_basic.rs](../../examples/buf_basic.r
 - `cap` / `len` / `is_empty`: qebîl, dirêjahiya xuya û kontrola valahiyê.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresa byte-a yekem û pêşgirtina xuya.
 - `clear` / `truncate` / `set_len`: veşartina hemû byte-an, qutkirin, veguhertina dirêjahiya xuya; `set_len` `unsafe` e, dema ji qebîl zêde be heta qebîl tê qutkirin.
-- `hint_hugepage`: ji kernekî daxwaza piştgiriya vê dialoqê bi pelên mezin dike, `false` tê wateya ne-pîştgirîkirî, ne-qebûlkirî an tu byte ne hene ji bo nîşanê.
 
 Nirxa vala nîşandeke lenger a bi adresa `ALIGN_4K` bikar tîne, perça sifir-direjî hîn jî meş e; `Deref`, `AsRef` û `AsMut` hemû nîşana pêşgirtina xuya didin. Token-a `IoBuf` adresa, qebîl û direjî ye, `IoBufMut` tevahî qebîlê jî dide bo kernekî.
 
 ### Dîmena xurtkirî
 
-`Slice<B>` li ser buffer-a bingehîn `start..end` diparêze, du offset di nav `u32` de têne pêçandin, `Slice<Vec<u8>>` rasterast 32 byte digire, veqetandina dubare bufferê nakeve.
+`Slice<B>` li ser buffera binîn `start..end` dihêle, du jêder bi `u32` re têne şikandin, `Slice<Vec<u8>>` li armancên 64-bît 32 bayt, li armancên 32-bît 20 bayt e, tîrkirina careke din alokirinê nake.
 
 - `Slice::new` / `new_mut`: li gorî pêşgirtina destpêkekirî û qebîla veqetandî rêzarê kontrol dike; derve rêzê `BufError::SliceOutOfBound` vedigerîne, dema offset-a dawî di nav `u32` de nediye `CapOverflow` vedigerîne.
 - `into_inner` / `as_inner` / `as_inner_mut`: xwedîyariyê vedigire an bihîstina xwedîyariyê, du yên dawî ji dîmenê derdikevin.
 - `start` / `end` / `range`: offsetên mutleq ên dîmenê di nav buffer-a bingehîn de.
-- `sub_slice` / `sub_slice_mut` / `flatten`: veqetandina zêdetir, an du qatên dîmenê dike yek qat.
+- `flatten`: du dîtina hevûdu yek dike, jêder li gorî bufferê derve.
 - `IoBufExt::try_slice` / `slice`: ji bo her buffer-a tenê-xwendinê dîmenekê veqetîne, `slice` dema derve rêzê ditirse.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: ji bo her buffer-a veqetandî dîmenekê veqetandinê veqetîne.
 
@@ -354,6 +354,15 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 
 `LocalMutRaw` token-a ku bo kernekî hatiye dan e; `into_raw` ya `LocalBufMut` pêşgirtina xuya dide, `into_raw_mut` tevahî qebîlê dide.
 
+### Mezinahiya rûpelê û hevwexşî
+
+`ALIGN_4K` (4096) tenê hevwexşiya herî biçûk a I/O ya rasterast e, wekî rûpel-bingehînê kernelê ne: rûpel-bingehînê Apple Silicon 16 KiB e, hin armancên arm64 Linux 64 KiB ne. Dirêjî nûvekirina `PageArena`, baskirina qadan `discard_range` û jêderên `F_NOCACHE`/şîrandina rasterast a paş-aliyê divê li gorî rûpel-bingehînê were hesabkirin.
+
+- `page_byte`: rûpel-bingehînê pêvajoya niha, li Unix-ê ji `sysconf(_SC_PAGESIZE)` ve tê çareserkirin; dema `feature = "std"` bi `OnceLock` tenê careke kax dike, ava-bera `no_std + alloc` her carê dixwîne, `OnceLock` nabikare; Windows, Miri û ne-bê-sîstema xebatê berdana `ALIGN_4K` dike.
+- `io_align`: `ALIGN_4K.max(page_byte())`, I/O ya rasterast û veguhastina bê-kaxe ya asta nîşankeran bi wî hûrkî ve yekgirtî ye.
+- `page_round_up` / `page_round_down`: dirêjî bi rûpel-bingehînê temam ve ber bi jor/ber dewan; dema derbasbûna ber-jor de `usize::MAX`-ê dixe, dema alokirin hewz be hîn jî bi kontrola rêzkirinê tê redkirin.
+- `PageArena`: `try_new` kapasîteyê ber bi jor ve bi rûpel-bingehînê temam dixe, `len` hêz-ber ji rûpel-bingehînê ye; `discard_range` tenê ber bi nav ve bi rûpel-bingehînê temam dike, qada di navbera rûpelan de ne dike ku daneyên rûpel-biçe ên hîn jî zindî bin birîndar bike.
+
 ### Hewza bloka-pelan
 
 `SizeClass` pênc pileyên mezinahiya blokê ne, `CLASS_CNT` 5 e.
@@ -375,12 +384,14 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 - `trim_idle_rss`: xwêndina nanosekoundê ya zêdebûyî qebûl dike, li gorî navînî bilindbûyî ya girêdayî hêzê asta jorîn texmîn dike, warên bloka-pelanê yên valakirî ji naverkê veqetîne an pelên mayî li cihê xwe dide, hejmara vegerandî vedigerîne.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blokên çalak, warên naverkirî û hejmara byte-ên naverkirî.
 - Klonekirin tenê hejmarandina destkêşiyê zêde dike; dema destkêşiya dawî tê azadkirin, warên bloka-pelanê yên bi tevahî valakirî rasterast ji naverkê veqetin, warên şûştî dema blok-a dawî tê vegerandin bi xwe têne azadkirin.
-- `ReclaimHook` wate dike, `on_reclaim` li `trim_idle_rss` ve dibe.
+- `PoolInner` `ReclaimHook` temsîl dike, `on_reclaim` ya `BufPool` berhevbar ji `trim_idle_rss` ve dipejirîne.
+- `reclaim_weak`: `Weak<dyn ReclaimHook>` ya girêdayî rewşa hewza parvekirî vedigerîne. Hek li ser qada blokên rûpelî zindî dimîne, dema ajotinê heka baskirinê dikeve nav xebatê wateye li ber xebata `Weak`-ê tena `Rc<BufPool>` bihêlin ne.
 
 `PooledBuf` bloka veqetandî ya veqetandî ye, çatkirin, donandin an azadkirina tokenê blokê dîsa vedigerîne li warê bloka-pelanê.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: dirêjahiya xuya, mezinahiya blokê, pile û veguhertina dirêjahiya.
 - `as_slice` / `as_mut_slice` / `set_len`: byte-ên xuya û veguhertina dirêjahiya ya `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: dîtina ne-başkirî ya blokê temam û adresa bayta yekem, ji `len` qut nabe; alîkarên xwedî headroom/tailroom dema `len` sifir be jî dikarin rasterast jêderên herûdem bibînin, bêyî xwe kaxa adresa bingehîn bigrin.
 - `freeze`: byte-ên xuya wekî `LocalBuf` tenê-xwendinê don dike, sereke bi serekeke blokê bi callbacka jêbirinê ya diyarkirî tê guhertin; her çend hemû destkêşiyên hewzê hatin azadkirin jî, dema dîmena dawî tê çatkirin blokê dîsa vedigerîne li warê bloka-pelanê a rast, nirxa vala rasterast tê vegerandin.
 - `IoBuf`, `IoBufMut` û `SetLen` wate dike; token-a `PooledRaw` bloka tevahî digire.
 
@@ -390,7 +401,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 
 - `read_exact`: `0..buf_cap()` diparê; bira yekem rasterast buferê dide berhevokê, bi `Slice` ve nake, piştî pûrbûnê dîvêrte, tenê dema xwendina qismî an `Interrupted` dikeve xelekî domandina; kapasîteya sifir rasterast serkeftî ye, zêdetirî `u32::MAX` berî destpêkirinê tê redkirin; çavkaniya berê dawîbûnê `UnexpectedEof` dide, dema berhevok buferê biçûk dike `InvalidData` dide.
 - `write_all`: hemû pêşîya destpêkirî dinivîse; bira yekem wekî berê rasterast buferê dide ber hev, piştî nivîsandina yekcar dîvêrte; dema wergirtûyî tu byte nagire `WriteZero` dide.
-- `write_vec_all`: li gorî `total_len` hemû veqtora dinivîse, piştî nivîsandina qismî nîşandeke hundurîn byte-ên qebûlkirî veşare, lîstika pişta ji cihê rast berdewam dike.
+- `write_vec_all`: li gorî `total_len` vektorê temam diqede, piştî şîrandina beşî ji hêla kursera navxweyî ve baytên qebûlkirî veşartî ne, gava ba ji cihê rastê dest pê dike; `(encame, hejmara baytên qebûlkirî, vektorê orjînal)` vedigerîne, dema serkeftinê jî pêş-şîrandinê dide, alîkar li gorî wî diyar dike ku çawa dikare bi tevahî careke din bişopîne.
 - `read_exact_at`: bi `&self` ji `off` ve xwendina rasterast dike, offset bi pêşveçûnê ve tê bilindkirin; komkirina offset-ê ji `u64` derke `BufError::OffsetOverflow` tê raporkirin.
 - `write_all_at`: bi `&mut self` veqetandina rasterast a serxwebûyî dinivîse, nûsbûna nivîsandinê li ser heman destkêşiyê qut dike.
 
@@ -400,7 +411,8 @@ Dema serkeftinê, buffer bi şêlê re bi hev re vedigerin.
 
 `copy_managed` û `copy_managed_pooled` perçeyên ku xwendinê serdestê her carê veqetîne li derguhê dinivîsin, perçe pêşî li navberê kopî dike, paşê `consume` wê betal dike, paşê derguh tê dan, ji ber vê yekê derguh navbera xwendinê bi bufferê naperve dike.
 
-- `copy_managed`: bira yekem birêkeke bê-serokî `LocalBufMut` a 64 KB a sabît belav dike wekî weşan, piştre her bira piştî `clear` `put_slice` dike.
+- Her du xuleke heman bi hevpar: kapasîteya kaxê dema ji deriyekî niha biçûktir be careke din tê xwestin, neka bi hevpar tê bikaranîn; derî berî `set_len` rasterast bi kopî dike kaxê, piştre `consume` wê derdixe xebatê.
+- `copy_managed`: gava yekem kaxekî `LocalBufMut` bê-ser a 64 KB bi-qat dialoke.
 - `copy_managed_pooled`: lîstika yekem li gorî mezinahiya perçeyê ji hewzê blokê herî biçûk a dihewîn digire, dema perçe mezintir dibe herî zêde heta `K64` diçe, ji hemû pileyên derve `InvalidInput` tê raporkirin; blok-a navberê ji hewzê ye, serkeftin an betalbûn rasterast tê vegerandin.
 - Her du hejmara tevahî ya byte-an ên ku derguh qebûl kirine vedigerîne, hejmar ji `u64` derve `InvalidData` tê raporkirin.
 
@@ -413,6 +425,17 @@ Dema gotina `bytes` a bijarte were çalakkirin, `ByteBuf` `Bytes` a neguhêrbar�
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, û veguherandina du-alî bi `Bytes`; `IoBuf` wate dike, token hema hema `Bytes` e.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` û `SetLen` wate dike, adresa veqetandî tevahî qebîlê dihewîne.
 
+### Taybetmendî û derxistina kompîleyê
+
+Bixweber `std` çalak e; dema ku bigire bi `#![no_std]` + `alloc` tê kompîl kirin, li armancên bê-sîstema xebatê wekî `aarch64-unknown-none`, `x86_64-unknown-none` kar dike.
+
+- `default = ["std"]`: tevgera hunernî wekî ye dihêle.
+- `std`: tenê veguherîna `std::io::Error` zêde dike, û `hio_trait/std`, `thiserror/std` û `bytes/std`-a ne-tewrasterast dişopîne.
+- `bytes`: `ByteBuf` û `ByteBufMut` çalak dike; `bytes` xwe taybetmendiyên bixweber digire, ji ber vê yekê li `no_std`-jî kar dike.
+- Girêdayî `libc`-ê Unix-ê taybetmendiyên bixweber digire, ji ber vê yekê ava-bera `#![no_std]` ya `--no-default-features` kar dike.
+
+Bê `std`, `BufError` hê dikare bibe `hio_trait::IoError`, tenê veguherîna `std::io::Error` derxistî ye. Alokirina blokên rûpelî li armancên ne-bê-sîstema xebatê bi `alloc_zeroed` ya alokerê global tê kirin, berdan bi `dealloc` ve tê, `discard_chunk` `false` vedigerîne.
+
 ### Şêl
 
-`BufError` sê guherbaran hene: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` û `OffsetOverflow { off, delta }`, dema bo `io::Error` tê guhertin hemû li `InvalidInput` tên dan.
+`BufError` sê guhêr e: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` û `OffsetOverflow { off, delta }`. Dema `std` çalak be, veguherîna bo `io::Error` bi yek-çewra ve `InvalidInput` dixe; di her kombînasyona taybetmendî de dikare bibe `hio_trait::IoError`.

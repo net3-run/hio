@@ -573,11 +573,11 @@ pub(crate) trait SelArmed {
   fn arm_all(&mut self, armed: bool);
 }
 
-/// Blocking wait loop shared by the heterogeneous and monomorphic selectors.
+/// Blocking wait loop of the bitmap selector.
 ///
-/// Both selectors probe the same [`SelState`] bitmap and park through the same
-/// futex edge, so the pre-park spin, deadline arithmetic and arm/disarm
-/// sequence live here instead of once per selector.
+/// The selector probes the shared [`SelState`] bitmap and parks through the
+/// same futex edge, so the pre-park spin, deadline arithmetic and arm/disarm
+/// sequence live here instead of inside the selector.
 pub(crate) trait SelBlock<'a>: SelArmed {
   /// Token produced by a successful probe.
   type Tok;

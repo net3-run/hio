@@ -28,12 +28,13 @@ mod h2;
 mod hpack;
 pub mod mid;
 mod pool;
+mod reclaim;
 
 pub use auth::{HOST_INLINE_MAX, Scheme, SmolAuth, parse_url};
 pub use client::{
   AlpnPolicy, Body, Client, ClientBuilder, DefaultRequestBuilder, DefaultResponse, HeaderPair,
   Method, ReqDriver, ReqTcp, Request, RequestBuilder, Response, StatusCode, clear_default_client,
-  delete, get, head, install_default_client, post, put, request,
+  delete, get, head, install_default_client, options, patch, post, put, request,
 };
 pub use error::{ReqError, Result};
 pub use h1::{BodyMode, H1Cfg, H1Conn, Head, HeaderRef, Version};

@@ -18,7 +18,7 @@ use smol::{
 use super::scene::NetUds;
 use super::{
   BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL,
-  scene::{self, NetRt, net_cases},
+  scene::{self, NetRt, net_case},
 };
 use crate::{
   Registry,
@@ -140,7 +140,7 @@ impl NetUds for SmolNet {
   }
 }
 
-net_cases!(
+net_case!(
   SmolNet,
   echo64 => Echo64,
   pipe64k => Pipe64k,

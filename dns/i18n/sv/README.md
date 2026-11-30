@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hios DNS-upplösningsskikt. Det utför domänsläkningar i ett enkärnigt asynkront runtime och släpar inte längre synkrona blockerande anrop som `getaddrinfo` in i en trådpool. Socket hämtas från [hio_net](https://docs.rs/hio_net) och in-/utdata-driverskicket från [hio_trait](https://docs.rs/hio_trait)。
+hios DNS-resolverlager. Det sköter domännamnsupplösning i en enkärn-asynkron runtime utan att slänga synkrona, blockerande anrop som `getaddrinfo` till en trådpool. Strumpor hämtas från [hio_net](https://docs.rs/hio_net) och skick-/mottagsdrivrutinavtalet från [hio_trait](https://docs.rs/hio_trait).
 
 Förfrågningspaketen skrivs till en fast stackbuffert och svarierna tolkas på det ursprungliga paketet; tolkningsresultat cachas i kärnan enligt TTL och parallella förfrågningar med samma namn skickar endast ett nätverkspaket. Dubbla-stack-domäner slås parallellt enligt RFC 8305 för `A` och `AAAA`, varefter en växelvis adresslista används för kapplöpande anslutning.
 
 ## Centrala egenskaper
 
-- Hapgångsfritt kodning/avkodning: `encode_query` skriver frågan till en 512 bytes stackarray, `decode_reply` läser svaret på plats. Komprimerade pekare tillåter enbart strikt bakåtgång, antalet hopp, målgrens och namnlängd har alla tak; maliciösa looppekare ger `PointerLoop` eller `MalformedPkt`.
+- Kodning/avkodning utan heap: `encode_query` skriver frågan i en 1232 bytes stor stackarray och bifogar en EDNS0 OPT-post som deklarerar 1232 bytes UDP-payload; `decode_reply` läser svaret på plats och hoppar över OPT-posten. Komprimerade pekare tillåter endast strikt baklängesjump; jumpantal, målgrens och namnlängd har alla övre gränser. En ondsint loop-pekare ger `PointerLoop` eller `MalformedPkt`.
 - Kompakt TTL-cache: dubbelkopplad LRU med fast tak, platser återanvänds från ledigkedjan och cachen växer inte längre efter taket. Varje post registrerar absolut utgångstid och en 1 Hz-reklamationshook rensar utgångna poster.
 - Pågående förfrågningsfusion: parallella förfrågningar för samma `(domän, typ)` delar en `Notify`, endast den första anroparen åtkommer nätverket och övriga väckes och läser samma resultat. Vid ledarens avbrott publiceras ett timeoutresultat så att senare anroparen inte hänger kvar permanent.
-- Dubbelt-stack-kapplöpning: fråga samtidigt `AAAA` och `A`, den framgångsrika familjen används omedelbart; om `A` lyckas först får den andra familjen 50 millisekunders uppföljningstid, om en familj misslyckas eller är tom fortsätter den andra till sin egen förfråganstid utan att avbryta tidigt på grund av en familjs misslyckande. Vid anslutning sorteras IPv6/IPv4 växelvis med 250 millisekunders mellanrum; vid misslyckande av den enda pågående försöken startas nästa adress omedelbart och den första lyckade anslutningen avbryter alla förlorande uppgifter och återfår deras socket.
-- Två stigar för UDP och TCP: vanliga svar gås via UDP; med `tcp`-egenskapen och ett driv som implementerar `TcpDriver` byts avskurna svar automatiskt till TCP-frågor med tvåbyteslängdprefix.
-- Systemkonfiguration: `load_system_cfg` läser `/etc/resolv.conf` och `/etc/hosts`. Vid saknade fileråterfaller till `127.0.0.1:53` och tom värdtabell, beteendet är konsekvent i sandlåda och Miri.
+- Dual-stack-tävling: parallella frågor till både `AAAA` och `A`. När `A` lyckas först får `AAAA` 50 millisekunders inhämtningstid; när `AAAA` lyckas först fortsätter `A` att fråga, eftersom endast IPv4-listan finns som fallback efter att alla IPv6-försök misslyckats. När en familj misslyckas eller är tom fortsätter den andra familjen till dess att sin egen tidtagning löper ut – ingen tidig avbokning vid enstaka familjmisslyckande. Vid anslutning sorteras IPv6 och IPv4 varannan och försök startas med 250 millisekunders intervall; när det enda pågående försöket misslyckas startas nästa adress omedelbart, och den första lyckade anslutningen avbryter alla förlorande uppgifter och frigör deras strumpor.
+- Två vägar: UDP och TCP. Vanliga svar går via UDP, och namnserverstrumpan samt mottagningsbuffern återanvänds per server. När `tcp`-egenskapen är aktiverad och drivrutinen implementerar `TcpDriver` växlas svar med avklippningsflagga automatiskt till TCP-fråga med tvåbytes längdprefix.
+- Systemkonfiguration: `load_system_cfg` läser `/etc/resolv.conf` och `/etc/hosts` på Unix; på Windows läser den `%SystemRoot%\System32\drivers\etc\hosts` och lägger alltid till loopback-adressen för `localhost`. När filer saknas faller den tillbaka till `127.0.0.1:53` och en tom värdtabell; beteendet är konsekvent i både sandbox- och Miri-miljöer.
 
-## Modulsstruktur
+## Filstruktur
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` och komprimeringspekarskydd.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` och `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU-platstabell och pågående förfrågningsfusion.
-- `src/resolver.rs`: `Resolver`, hanterar värdtabell, cache, UDP-frågor och TCP-återgång.
+- `src/resolver/`: `Resolver` sköter värdtabell, cache, UDP-frågor och TCP-fallback; `mod.rs` för delat tillstånd och en enskild frågeingång, `future.rs` för redo- eller pågående returtyp, `udp.rs` respektive `tcp.rs` för de två transportvägarna.
 - `src/eyeball.rs`: adressväxling, dubbel-stack-släkningskapplöpning och anslutningskapplöpning.
 - `examples/dns_resolve.rs`: komplett demo av läsning, adressväxling och kapplöpning.
 
-## Användningsexempel
+## Användning och gränssnitt
 
 Följande fullt körbart exempel motsvarar `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Löser upp ett dual-stack-domännamn och startar tävlan för de erhållna adresserna.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Programmet körs på en deterministisk minnesbackend: en uppgift agerar namnserver, resolvern skickar/mottar
+//! riktiga datagram via simulerat nätverk och exekveraren driver simulerade klockan framåt. Adressordningen
+//! som skrivs ut är därför identisk på alla plattformar.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Med `--features tcp` aktivt löser exemplet även upp och ansluter via [`hio_dns::connect_happy`]: det
+//! börjar med TCP för att ompröva avklippta UDP-svar och tillämpar därefter samma anslutningstävling.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port för exempelförbindelsen.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL för varje svar som exempeltjänstern returnerar.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Öppna och ta över en obunden strömstrumpa.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Binda en datagramstrumpa på en tillfällig loopbackport.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Konstruera svarsflaggordet, med valfri avklippningsflagga.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Speglar `query` fråga och bifogar ett loopbackadressesvar.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT i frågans slut speglas inte i svaret.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Svarar `127.0.0.1` för `A` och `::1` för `AAAA`, tills loopen kastas.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Läsgränssnitt
 
-`Resolver::resolve` hämtar i ordningen värdtabell, TTL-cache, pågående fusion, UDP-fråga och returnerar en adresslista för den begärda typen. Domäner konverteras till små bokstäver och slutpunkten tas bort; IP-literaler returneras som de är.
+`Resolver::resolve` följer ordningen värdtabell, TTL-cache, löpande samlings (coalescing) och UDP-fråga, och returnerar en adresslista `AddrList` (`SmallVec<[IpAddr; 4]>`, vanliga 1–4 adresser kräver ingen heap). Domännamn normaliseras till gemener och avslutande punkt tas bort; IP-adresser som literaler returneras som de är.
 
-`Resolver::resolve_auto` är tillgänglig med `tcp`-egenskapen. Den går först via samma UDP-stig, byter automatiskt till TCP-fråga vid avskuren flagga och skriver det kompletta resultatet till samma cache.
+`Resolver::resolve_one` är en synkron enskild-adresssond mot samma värdtabell: om namnet redan är normaliserat och posten endast motsvarar en adress i den begärda familjen returneras `IpAddr` direkt utan att en future skapas – lämpligt för anropare som vet att de bara behöver en adress; annars returneras `None` och `resolve` fortsätter att söka i cachen och på nätet.
+
+Den returnerar `ResolveFuture`: en träff i enskild-adress värdtabell hoppar över namnnormalisering, lagrar endast den enskilda adressen och sätter ihop svaret vid första pollingen – tabellsökning och sammansättning är inlinade i anroparen; cache- eller övriga värdtabellträffar ger likaså resultat direkt vid första pollingen; först vid en faktisk fråga betalas förpacknings- och överföringskostnaden, och nätverksstatmaskinen förpackas som trait-object så att future-typen inte längre bär dess konkreta typparameter.
+
+`Resolver::resolve_auto` är tillgänglig med `tcp`-egenskapen. Den går först samma UDP-väg, växlar automatiskt till TCP-fråga vid avklippningsflagga och skriver det fullständiga resultatet till samma cache; svar som kärnan avklippt till sin egen buffert utan avklippningsflagga men som inte går att parsa växlas likaså till TCP.
+
+`Resolver::resolve_txt` frågar efter TXT-poster och returnerar alla textsegment per post. TXT är inte ett adressesvar och hamnar därför inte i adresscachen.
 
 `connect_happy` använder också `Resolver::resolve_auto` för dubbel-stack-adressläsning, så att avskurna UDP-svar först kompletteras via TCP innan de går in i anslutningskapplöpningen.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kod/Avkodningsgränssnitt
 
-`QType` representerar `A` eller `AAAA`. `encode_query` skriver en rekursiv fråga i anroparens 512-bytes array och returnerar längden; `decode_reply` validerar transaktionsnummer, svarsbitar och komprimerade pekare, extraherar avskuren flagga, minimat TTL och adressposter.
+`QType` representerar `A`, `AAAA` eller `TXT`. `encode_query` skriver en rekursiv fråga med EDNS0 OPT i anroparens 1232-bytes array och returnerar längden; `decode_reply` validerar transaktionsnummer, svarsbit och komprimerade pekare samt extraherar avklippningsflagga, minsta TTL och adressposter. `decode_txt_li` parser TXT-posterna i samma paket.
 
 ## Konfigurationsgränssnitt
 
-`DnsCfg` lagrar serverlista, värdtabell, enstegstid och antalet omprövningsrondor. Standardtid 250 millisekunder, två omprövningsrondor.
+`DnsCfg` lagrar namnserverlista, värdtabell, enskild tidtagning och antalet omtagsrundor. Standardtidtagning är 250 millisekunder med två omtagsrundor. `with_host_map` accepterar något som kan konverteras till `AddrList`; både `HashMap<String, Vec<IpAddr>>` och resultatet från `parse_host_file` kan skickas in direkt.
 
 `parse_resolv_conf` och `parse_host_file` är ren textparserfunktioner som inte åtkommer filsystemet. `load_system_cfg` läser plattformens filer och fyller i konfigurationen; vid saknade filer behålls loopback-server och tom värdtabell.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` genererar en växelvis IPv6/IPv4-måladresslista.
 
-`race_resolve` läser två adressfamiljer parallellt, den först tillbjudna familjen används omedelbart och den andra får 50 millisekunders uppföljningstid.
+`race_resolve` löser upp två adressfamiljer parallellt. När `A` kommer först får `AAAA` 50 millisekunders inhämtningstid; när `AAAA` kommer först fortsätter `A` att köra, för att behålla IPv4-fallbacklistan.
 
 `race_connect` startar anslutningsförsök ett i taget med angivet mellanrum; när första lyckade resultatet returneras avbryts övriga uppgifter.
 

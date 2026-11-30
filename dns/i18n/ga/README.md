@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-Sliotán réitigh DNS ag hio. Críothaíonn sé ceistí ainmneacha laistigh den rithchlár as-sioncronach aon-choirnéach, gan ghlaoigh sioncronacha blocála ar nós `getaddrinfo` a chur isteach i bpol snáithíní a thuilleadh. Tagann na soicéid ó [hio_net](https://docs.rs/hio_net), agus tagann conradh tiománaí I/O ó [hio_trait](https://docs.rs/hio_trait).
+Sraith anailíse DNS i hio. Tosaíonn sé ceisteanna ainmneanna críche ar an gcóras rith asinkrónach aonbhoinnseach, gan gá an glao gcomhréireach ghabhtach `getaddrinfo` a chur i bpáirc thréad. Tagann na socaití ó [hio_net](https://docs.rs/hio_net), agus tagann an conaradh tiomána seol/ghabh ó [hio_trait](https://docs.rs/hio_trait).
 
 Scríobhtar pacáid an cheiste isteach i mbufair sheasta ar an mbuilleog, agus parsáiltear an freagra ar an bpacáid bhunaidh; glactar toradh an pharsála de réir TTL laistigh den chró, agus ní sheoltar ach aon phacáid aonair ar an líonra do cheistí comhthreomhara ar an ainm céanna. Réitítear ainmneacha dhá-staca go comhthreomhar de réir RFC 8305 do `A` agus `AAAA`, agus ansin déantar faráil nasc trí liosta seoltaí eataraghlactha.
 
 ## Príomhghnéithe
 
-- Eanchóideáil/lechóideáil gan ceangal ar an ngrua: scríobhann `encode_query` an cheist i mbunán steic 512 beart, agus léann `decode_reply` an freagra in áit. Ní cheadaítear do chomhphriocóirí comhbhrúite ach léamha ginearalta siar, agus tá teorainneacha ábhartha ar líon na léamh, ar theorainneacha an spriocphointe agus ar fhad an ainm; gheobhaidh comhphriocóirí lúibe mhíchruinne `PointerLoop` nó `MalformedPkt`.
+- Cóidín gan stóraisceall: scríobhann `encode_query` an fhadh i bhfoinne stóraisceall 1232 byte, le taifead OPT EDNS0 a dhreag 1232 byte UDP leis; léann `decode_reply` an fhreagra go áitigh agus léimheann sé thar an OPT. Ní cheadaítear do chomharthaí comhdhábhaithe ach eisiúintí ar ais go ceartaimhritheach, agus tá teorainneacha ar líon na n-eisiúintí, ar theorainneacha sprioc, agus ar fhad na n-ainmneanna; gheobhaidh comharthaí buairte as an gcíclíocht `PointerLoop` nó `MalformedPkt`.
 - Cacht TTL compaict: LRU dhá-chlasach le teorainn sheasta, déantar slocanna a athúsáid ón gcluach saor, agus ní fhásann an cacht a thuilleadh nuair a shroichtear an teorainn. Taifeadaíonn gach iontráil an t-am iomlán díbhaithe, agus glanann croide athnua ag 1 Hz na hiontrálacha caillte.
 - Comhcheangal ceistí in aer: roinneann ceistí comhthreomhara ar an `(ainm, cineál)` céanna aon `Notify` amháin; ní thagann ach an chéad ghlaoptóir ar an líonra, agus léann na glaoptóirí eile an toradh céanna tar éir an tógtha. Nuair a chuirtear an ceannaire ar ceal, scaoileann sé toradh tímeime chomh maith, agus ní mhaileoidh na nglaoigh ina dhiaidh go buan.
-- Faráil nasc dhá-staca: ceistítear `AAAA` agus `A` ag an am céanna ar dtús; úsáidtear an teaghlach rathúil láithreach; nuair a bhíonn `A` rathúil ar dtús, faigheann an teaghlach eile 50 millirisic ama chun titim ar a gcéile; nuair a theipeann ar theaghlach amháin nó má tá sé folamh, leanann an teaghlach eile ag fanacht go dtí go sroicheann a cheist féin an tímeam, gan tarrthú go luath de bharr teip aon theaghlaigh. Ag an nasc, ordúitear seoltaí ar bhonn eataraghlactha IPv6, IPv4, agus tosaítear iarrachtaí ag eatramh 250 millirisic; nuair a theipeann ar an iarraidh uathach atá in aer, tosaítear an chéad seoladh eile láithreach; cuirfidh an chéad nasc rathúil gach tasc teipthe ar ceal agus ghabhaidh a soicéid ar ais.
-- Dá phas: UDP agus TCP: téann freagraí gnáthaigh trí UDP; nuair a bhíonn an gné `tcp` ar an gcoss agus go mbíonn an tiománaí ag cur `TcpDriver` chun criche, athraítear freagraí a bhfuil comhartha giorraithe acu go huathoimhneach go ceistí TCP le réamh-eilimh dhá bheart faid.
-- Cumraíocht chórais: léann `load_system_cfg` `/etc/resolv.conf` agus `/etc/hosts`. Nuair a bhíonn comhaid in easnamh, titeann sé ar `127.0.0.1:53` agus ar chlár taca folamh, agus fanann an gniomh chéanna i mbosca sábháilte agus i Miri.
+- Dúibh-staice comhráthá: ceistíonn `AAAA` agus `A` ag an am céanna. Nuair a sháraíonn `A` an chéad cheann, faigheann `AAAA` 50 ms ar dháiríreacht; nuair a sháraíonn `AAAA` an chéad cheann, leanann `A` ag ceistiú, toisc nuair a theipeann gach iarracht IPv6, níl ach liosta IPv4 le haghaidh aisbhaint. Nuair a theipeann ar cheann den dá gineach nó a bhíonn sé folamh, leanann an ceann eile ag fanacht go dtí nach seinnfidh a chéist féin, gan aon theip ar gineach ar cheann a chur i gcáill. Nuair a dhéantar nasc, eagraítear IPv6, IPv4 go hiomlán, le 250 ms eataráin iarrachtaí; nuair a theipeann ar an iarracht aonair a bhfuil ar an mbealach, tosaítear láithreach ar an seoladh eile, agus cuirfidh an chéad nasc a sháraíonn gach tasc a theip isteach agus gheobhaidh a socaití aisghabháil.
+- UDP agus TCP dhá shiúil: freagraí coitianta ar UDP, agus athúsáideann na socaití seirbhíseoirí ainmneora agus na buafair ghlactha don tseirbhís. Nuair a bhíonn an ghné `tcp` ar oscailt agus go ndéanann an tiomán `TcpDriver`, athraíonn freagraí le flága ghéaraithe go huathoibríoch i dtaifigh le réamhphictilín fheidhmeacha dhá bheart ar TCP.
+- Suíomh córais: ar Unix, léann `load_system_cfg` `/etc/resolv.conf` agus `/etc/hosts`; ar Windows, léann `%SystemRoot%\System32\drivers\etc\hosts`, agus cuirimid seoladh in-athú `localhost` go deimhinneach. Nuair a bhíonn comhad ar iarraidh, aisbhaintear le `127.0.0.1:53` agus liosta uimhriú folamh, agus bíonn an iompar comhsuimíoch i gcomhchiorra sáibhs agus Miri.
 
-## Struchtúr módúl
+## Cúlra comhaid
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` agus cosaint comhphriocóirí comhbhrúite.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` agus `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, tábla sloc LRU agus comhcheangal ceistí in aer.
-- `src/resolver.rs`: `Resolver`, freagrach as an gclár taca, an cacht, ceistí UDP agus aisghabháil TCP.
+- `src/resolver/`: `Resolver`, freagrach as an liosta uimhriú, an cosán, ceistí UDP agus aisbhaint TCP; `mod.rs` an staid choitianta agus an t-ionscoil chéist amháin, `future.rs` an t-ábhar a thugtar nuair a bhfuil sé réidh nó fuachtach, `udp.rs` agus `tcp.rs` mar dhá shiúil seolta.
 - `src/eyeball.rs`: eataraghlacth seoltaí, faráil réitigh dhá-staca agus faráil nasc.
 - `examples/dns_resolve.rs`: taispeántas iomlán ar réiteach, eataraghlacth seoltaí agus faráil.
 
-## Samplaí úsáide
+## Úsáid agus aindéant
 
 Is é an t-eisimpléir iomlán oibriúil seo a leanas a bhaineann le `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Anailíseoigh ceann dhúibh-staice agus tosaigh comhráthá ar na seolta a fhágtar.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Tá an clár ag rith ar chúlra cuimhne cinntitheach: ceann amháin de na tascanna ag gníomhú mar sheirbhís ainmneora, agus anailíseoir, trí shamhlaíocht
+//! néid chomhsimhithe, ag seoladh agus ag glacadh paicead ceist féideartha, agus an t-eacsetúir ag fadú an uaireáin chomhsimhithe. Mar sin, tá an t-ordú a chlónnaítear ar aon
+//! foirmhíonad uilechomhionann.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Nuair a bhíonn `--features tcp` ar oscailt, déanann an sampla freisin anailíseoir trí [`hio_dns::connect_happy`]
+//! agus a nasc: ar dtús athchuireann sé le TCP freagraí UDP a ghéaraíodh, ansin cuireann sé an chomhráthá chéanna chun nasc a dhéanamh.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// An port a nascann an sampla.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// An TTL a thugann an t-ábhar freagra do gach freagra sa shampla.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Osclaigh agus glan socait sruthach nach bhfuil ceangailte fós.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Ceangail socait paicead ar phort in-athú sealach.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Tóg ponc mhearcail freagartha, le rogha ar chur flága ghéaraithe.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Éclónnaigh fhadh na `query` agus ceangail seoladh in-athú mar fhreagra.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Ní eclónnaíonn an taifead OPT EDNS0 ag deireadh na ceiste isteach san fhreagra.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Freagair le `127.0.0.1` do `A`, le `::1` do `AAAA`, go dtí a chuirtear an cíclíocht ar ceal.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Comhéadain réitigh
 
-Gheobhaidh `Resolver::resolve` luachanna de réir an ord: clár taca, cacht TTL, comhcheangal in aer, ceist UDP, agus faighfidh sé liosta seoltaí den chineál a iarraidh. Athraítear ainmneacha áitiúla go heilít go hiomlán agus baintear an pointe deireanach; faighfar seoltaí IP ina n-éag.
+`Resolver::resolve` iarrann de réir na liosta uimhriú, an chosán TTL, comhdhúileadh i mbearna, agus ceistí UDP, agus tugann liosta seolta `AddrList` don ghineach iarraidh (`SmallVec<[IpAddr; 4]>`, gan stóraisceall mór do sheolta aonair a sháraíonn an cheann a sháraíonn). Normalú ainmne go litreacha líní agus baint an phointe deiridh; litreachí IP ar aghaidh ar aghaidh.
 
-Tá `Resolver::resolve_auto` ar fáil nuair a bhíonn an gné `tcp` ar an gcoss. Téann sé trí an pas céanna UDP ar dtús, agus nuair a fhaigheann sé comhartha giorraithe, athraíonn sé go uathoimhneach go ceistí TCP, agus scríobhann sé an toradh iomlán isteach sa chacht chéanna.
+`Resolver::resolve_one` is probe singil-in-athú gcomhréireach don chéanna liosta uimhriú: nuair atá an t-ainm normalaithe cheana agus go léiríonn an t-ábhar amháin seoladh amháin don ghineach iarraidh, tugtar `IpAddr` go díreach gan future a chur síos, le cuartaitheoir a bhfuil a fhios agat nach gcaithfear seoladh amháin; sna cásanna eile, tugtar `None` agus leanann `resolve` ag an cosán agus ar an eanglach.
+
+Tugann sé `ResolveFuture`: nuair a bhíonn liosta uimhriú singil-seoladh, téip ar an normalú ainmne, agus stóráil amháin seoladh a chuirtear síos ar an gcéad phléascadh; agus an t-ábhar amháin a chuirtear ar an gcéad phléascadh, agus an stóráil agus an chéad phléascadh seo ar aghaidh ar aghaidh sa chuaraitheoir; nuair a dhéantar ceist ar an eanglach, gheobhaidh an bogáil agus an siúil chumhachta, agus bíonn an státach eanglach bogáilte mar réad trait, gan aon pharaiméad cineáil a thabhairt ar aghaidh.
+
+`Resolver::resolve_auto` iarrach nuair a bhíonn an ghné `tcp` ar oscailt. Ar dtús, siúil ar an siúil chéanna UDP, agus nuair a fhreagair flága ghéaraithe, athraíonn sé go díreach i dtaifigh TCP, agus scríobhann an toradh iomlán isteach sa chosán chéanna; freagraí nach féidir a léamh toisc go ndearna an críoch an paicead ceist rófhada a ghearradh go dtí a bhufair féin agus gan flága ghéaraithe, athraíonn sé go TCP freisin.
+
+Ceistíonn `Resolver::resolve_txt` taifid TXT agus tugann gach bloc téacs do gach taifid. TXT níl seoladh freagartha, mar sin ní thagann sé isteach sa chosán seolta.
 
 Déanann `connect_happy` seoltaí dhá-staca a réiteach trí `Resolver::resolve_auto` freisin, mar sin déanann freagraí UDP giorraithe an t-aisghabháil TCP ar dtús sular téann siad isteach sa fharáil nasc.
 
@@ -194,11 +205,11 @@ Déanann `connect_happy` seoltaí dhá-staca a réiteach trí `Resolver::resolve
 
 ## Comhéadain enchóideála/lechóideála
 
-Ina ionad `QType` `A` nó `AAAA`. Scríobhann `encode_query` ceist dhathúsach isteach i mbunán 512 beart an ghlaoigh agus faightear an fad; déanann `decode_reply` bailíochtú ar an uimhir ghnóthach, na bití freagartha agus na comhphriocóirí comhbhrúite, agus scaoileann sé an comhartha giorraithe, an TTL is lú agus taifid seoltaí.
+Léiríonn `QType` `A`, `AAAA` nó `TXT`. Scríobhann `encode_query` ceist dhúchais le taifead OPT EDNS0 i bhfoinne 1232 byte an cuartaitheora agus tugann an fhad; deimhníonn `decode_reply` uimh shainmíochta, ponc freagartha agus comharthaí comhdhábhaithe, agus tógann flága ghéaraithe, is lú TTL agus taifid seolta. Déanann `decode_txt_li` na taifid TXT sa phaca céanna.
 
 ## Comhéadain chumraíochta
 
-Stóráiltear liosta seirbhéiseacha ainmneacha, an clár taca, am tímeime aonair agus líon na ngairid le `DnsCfg`. Is é 250 millirisic an tímeam réamhshocraithe, agus dhá shraith gairid.
+Sáraíonn `DnsCfg` liosta seirbhíseoirí ainmneora, liosta uimhriú, am-seich amháin agus líon na gcíclí athruithe. Am-seich réamhshuite 250 ms, dhá chéim athruithe. Glacann `with_host_map` aon luach a sháraíonn `AddrList`, agus is féidir `HashMap<String, Vec<IpAddr>>` agus toradh `parse_host_file` a chur isteach go díreach.
 
 Is feidhmeanna parsála téacs ghlan iad `parse_resolv_conf` agus `parse_host_file`, gan teagmháil leis an gclist chomhaid. Léann `load_system_cfg` comhaid na platfóir agus líonn sé an chumraíocht; nuair a bhíonn comhaid in easnamh, coinnítear an seirbhéas lúibchúrsa agus an clár taca folamh.
 
@@ -210,7 +221,7 @@ Stóráiltear liostaí seoltaí le `DnsCache` de réir `QueryKey`. Scríobhann `
 
 Gineann `interleave_addr_li` liosta seoltaí sprioc ar bhonn eataraghlactha IPv6, IPv4.
 
-Réitíonn `race_resolve` seoltaí an dá theaghlach go comhthreomhar; úsáidtear an teaghlach a fhreagraíonn ar dtús láithreach, agus faigheann an teaghlach eile 50 millirisic ama chun titim ar a gcéile.
+Déanann `race_resolve` anailíseoir comhthreomhar dhá ghineach seolta. Nuair a sháraíonn `A` an chéad cheann, faigheann `AAAA` 50 ms ar dháiríreacht; nuair a sháraíonn `AAAA` an chéad cheann, leanann `A` ag rith, ag coimeád liosta aisbhaint IPv4.
 
 Tosaíonn `race_connect` iarrachtaí nasc amháin in am ag an eatramh a thugtar; tar éis don toradh rathúil ar dtús teacht ar ais, cuirtear na tascanna eile ar ceal.
 

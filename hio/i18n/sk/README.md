@@ -6,11 +6,11 @@ Každá vrstva sa povoľuje na požiadanie: sieť (TCP/UDP/UDS), súbory, DNS, T
 
 ## Kľúčové vlastnosti
 
-- Jediná závislosť: aplikácia píše len `use hio::...`, backendy a doménové balíky sa staticky zostavujú podľa feature, výber platformy nezákladá na každé volanie.
+- Jednoduchá závislosť: aplikácia píše len `use hio::...`, backend a doménové balíky sa staticky zostavujú cez feature, voľba platformy sa neaplikuje pri každom volaní.
 - Exkluzívne na jadro: jeden `Runtime` riadi jedno jadro, úlohy nevyžadujú `Send`, ovládač, pool buffrov a front neprekonávajú vlákna.
 - Statické platformové aliasy: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` sa viažu na cieľový systém v čase kompilácie, obchodný kód podľa toho monomorfizuje.
 - Hardvérové profily: `RuntimeBuilder` odvodzuje hĺbku kola, spôsob čakania a horné limity blokujúceho poolu z predvolených profilov a detekcie hardvéru; `Runtime::profile` hlási reálne platné hodnoty.
-- Dvojrežimový vstup: `Runtime::block_on` manuálne riadi, `#[hio::main]` a `#[hio::test]` v čase kompilácie zostavujú jednojadrový alebo symetrický multi-core vstup.
+- Vstup v dvoch režimoch: `Runtime::block_on` slúži na ručné ovládanie, `#[hio::main]` a `#[hio::test]` začleňujú v období kompilácie vstup pre jedno jadro alebo symetrické viacjadre.
 - Ortogonálne feature: sieť, súbory, DNS, TLS, HTTP, signály, kanály, medzijadrová mriežka – každé bránené samostatne, nepovolené vrstvy nevchádzajú do grafu závislostí.
 - Bare-metal fasáda: pri `target_os = "none"` kompilácia s `#![no_std]` + `alloc`, zachovanie doménových typov, odstránenie hostiteľského `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` a `#[hio::test]` sú re-exportované pod feature `macro` prostredníctvom [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md). Predvolene `mode = "master"`; pri `mode = "each"` každé jadro vykoná vlastnú kópiu a vráti hodnotu jadra 0.
+`#[hio::main]` a `#[hio::test]` reexportuje [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pod feature `macro`. Výchozí je `mode = "master"`; pri `mode = "each"` spustí každé jadro vlastnú inštanciu a vráti sa hodnota jadra 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Re-export modúlov
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` podľa feature odhaľujú typy zodpovedajúceho crate. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje detekciu topológie, zoznam dostupných jadier a viazanie na jadro.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` pod feature exponejú typy zodpovedajúceho crate. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje detekciu topológie, zoznam dostupných jadier a viazanie na jadro.
 
 ## Bránenie podľa feature
 
 | Feature    | Sprevádza zapnutím             | Nové schopnosti                                      |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | default    | `macro`                         | `Runtime`, platformové aliasy a makro vstupy         |
-| `macro`    | –                               | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | žiadne                          | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | –                               | `hio::sync` jednovlákné synchronizačné primitívy     |
-| `mesh`     | –                               | `hio::mesh` medzijadrové plánovanie                  |
+| `sync`     | žiadne                          | `hio::sync` jednojadrové synchronné primitívy        |
+| `mesh`     | žiadne                          | `hio::mesh` plánovanie medzi jadrami                  |
 | `chan`     | `hio_chan/rt`                   | `hio::chan` blokujúce a asynchrónne kanály           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | backend `net`                   | `hio::net` základňa socketov                         |
-| `tcp`      | `net`                           | `hio::tcp` TCP prúdy a počúvanie                    |
-| `udp`      | `net`                           | `hio::udp` datagramy a dávkové odosielanie/príjem    |
-| `uds`      | `net`                           | `hio::uds` Unix domain sockety                       |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` DNS resolver                              |
-| `fs`       | backend `fs`                    | `hio::fs` asynchronné súbory                         |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS prúdy                                 |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klient                               |
+| `net`      | backend `net`                   | `hio::net` socktová infraštruktúra                    |
+| `tcp`      | `net`                           | `hio::tcp` TCP prúdy a počúvanie                      |
+| `udp`      | `net`                           | `hio::udp` datagramy a hromadná komunikácia           |
+| `uds`      | `net`                           | `hio::uds` sockety v doméne Unix                      |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` analyzátor DNS                              |
+| `fs`       | backend `fs`                    | `hio::fs` asynchrónne súbory                           |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS prúdy                                   |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klient                                 |
 | `req-json` | `req`                           | JSON požadovacie telo                                |
-| `signal`   | `hio_signal`                    | `hio::signal` prúd signálov                           |
-| `shm`      | `chan`                          | `hio::shm` zdieľaná pamäť                            |
-| `watch`    | backend `watch`                 | `hio::watch` sledovanie adresárov a montovaní        |
-| `proc`     | backend `proc`                  | `hio::proc` podprocesy                               |
-| `tty`      | backend `tty`                   | `hio::tty` informácie o termináli                    |
+| `signal`   | `hio_signal`                    | `hio::signal` prúdy signálov                           |
+| `shm`      | `chan`                          | `hio::shm` zdieľaná pamäť                              |
+| `watch`    | backend `watch`                 | `hio::watch` sledovanie adresárov a pripojení         |
+| `proc`     | backend `proc`                  | `hio::proc` dcerinské procesy                          |
+| `tty`      | backend `tty`                   | `hio::tty` informácie o termináli                      |
 | `ext`      | rozšírenia `fs`, `net`          | rozšírené možnosti súborov a socketov                |
 | `pass`     | `uds`                           | prenos deskriptorov Unix domain                      |
-| `bare`     | `hio_bare`                      | bare-metal backend                                    |
+| `bare`     | `hio_bare`                      | bare-metal backend                                     |
 | `full`     | všetko                          | kompletné zostavenie                                 |
 
 `target_os = "none"` povoľuje len časti `bare`, `net`, `fs` a `watch`: hostiteľské `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` a `mock` nie sú na bare-metal dostupné; pri zapnutí `compile_error!` poskytne jasnú diagnostiku.

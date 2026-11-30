@@ -6,11 +6,11 @@
 
 ## Βασικά χαρακτηριστικά
 
-- Μονή εξάρτηση: η εφαρμογή γράφει μόνο `use hio::...`· τα backend και τα domain packages συναρμολογούνται στατικά μέσω features, οπότε η επιλογή πλατφόρμας δεν επιλύεται σε κάθε κλήση.
+- Μοναδική εξάρτηση: η εφαρμογή γράφει μόνο `use hio::...`, τα backends και τα πακέτα domain συναρμολογούνται στατικά μέσω χαρακτηριστικών, η επιλογή πλατφόρμας δεν επαναλαμβάνεται σε κάθε κλήση.
 - Αποκλεισμός ανά πυρήνα: ένας `Runtime` οδηγεί έναν πυρήνα· οι εργασίες δεν απαιτούν `Send`, και ο οδηγός, το pool buffer και η ουρά δεν διασχίζουν threads.
 - Στατικοί ψευδώνυμοι πλατφόρμας: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` δεσμεύονται στο σύστημα-στόχο κατά τη μεταγραφή, και ο επιχειρησιακός κώδικας μονομορφώνεται ανάλογα.
 - Προφίλ υλικού: το `RuntimeBuilder` παραθέτει βάθος δακτυλίου, τρόπο αναμονής και όριο pool αποκλεισμού βάσει preset και ανίχνευσης υλικού· το `Runtime::profile` αναφέρει τις τιμές που ισχύουν πράγματι.
-- Διπλό σημείο εισόδου: `Runtime::block_on` για χειροκίνητη οδήγηση· `#[hio::main]` και `#[hio::test]` συναρμολογούν μονοπύρηνo ή συμμετρικό πολυπύρηνo σημείο εισόδου στο χρόνο μεταγραφής.
+- Διπλή είσοδος: `Runtime::block_on` για χειροκίνητη οδήγηση, `#[hio::main]` και `#[hio::test]` συναρμολογούν σε χρόνο μεταγλώττισης είσοδο μονοπύρηνη ή συμμετρικού πολυπύρηνα.
 - Ορθογώνια features: δικτύωση, αρχεία, DNS, TLS, HTTP, σήματα, κανάλια και cross-core mesh γίνονται gate ανά ανεξάρτητα· οι στρώσεις που δεν είναι ενεργές δεν εισέρχονται στο γραφήμα εξαρτήσεων.
 - Bare-metal front-end: υπό `target_os = "none"` μεταγράφεται με `#![no_std]` + `alloc`, διατηρεί τους domain τύπους και αφαιρεί το `Runtime` που είναι αποκλειστικό host.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` και `#[hio::test]` επανεξαγέρνονται από [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) μέσω της λειτουργίας `macro`. Προεπιλογή `mode = "master"`· στο `mode = "each"` κάθε πυρήνας εκτελεί ένα αντίγραφο και επιστρέφεται η τιμή του πυρήνα 0.
+`#[hio::main]` και `#[hio::test]` αναεξαγώγονται από το [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) κάτω από το χαρακτηριστικό `macro`. Προεπιλογή: `mode = "master"`. Όταν `mode = "each"`, κάθε πυρήνας εκτελεί ένα αντίγραφο, επιστρέφοντας την τιμή του πυρήνα 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Επανεξαγωγή μονάδων
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` και `hio::tty` εκθέτουν τα αντίστοιχα τύπα των αντίστοιχων crate μέσω features. Το `hio::time` παρέχει `sleep`, `timeout` και `interval`· το `hio::topo` παρέχει ανίχνευση τοπολογίας, κατάλογο διαθεσίμων πυρήνων και δέσμευση πυρήνα.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` και `hio::tty` εκθέτουν τους τύπους του αντίστοιχου crate ανά χαρακτηριστικό. Το `hio::time` παρέχει `sleep`, `timeout` και `interval`; το `hio::topo` παρέχει ανίχνευση τοπολογίας, λίστα διαθέσιμων πυρήνων και πρόσδεση πυρήνα.
 
 ## Πύλωση features
 
 | Λειτουργία   | Συν-ενεργοποίηση                | Νέα ικανότητα                                          |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Προεπιλογή   | `macro`                         | `Runtime`, πλατφορμικοί ψευδώνυμοι και macro entry    |
-| `macro`    | Καμία                           | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Καμία                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Καμία                           | Πρωτότυπα συγχρονισμού μονού πυρήνα μέσω `hio::sync` |
-| `mesh`     | Καμία                           | Διασκόπιση μεταξύ πυρήνων μέσω `hio::mesh`            |
-| `chan`     | `hio_chan/rt`                   | Αποκλειστικά και ασύγχρονα κανάλια μέσω `hio::chan`  |
+| `sync`     | Καμία                              | μονοπύρηνα συγχρονισμένα πριμιτίβα του `hio::sync`                             |
+| `mesh`     | Καμία                              | διεπυρηνικός προγραμματισμός του `hio::mesh`                                 |
+| `chan`     | `hio_chan/rt`                   | απασχολητικά και ασύγχρονα κανάλια του `hio::chan`                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                   | Βασικό σετ socket μέσω `hio::net`                     |
-| `tcp`      | `net`                           | TCP ροές και ακρόαση μέσω `hio::tcp`                  |
-| `udp`      | `net`                           | Δατόγραμμα και μαζική αποστολή/λήψη μέσω `hio::udp`   |
-| `uds`      | `net`                           | Unix domain socket μέσω `hio::uds`                    |
-| `dns`      | `net`, `udp`, `sync`           | Αποκωδικοποιητής μέσω `hio::dns`                      |
-| `fs`       | Backend `fs`                    | Ασύγχρονα αρχεία μέσω `hio::fs`                       |
-| `tls`      | `hio_tls/ktls`                  | TLS ροές μέσω `hio::tls`                              |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | HTTP client μέσω `hio::req`                           |
+| `net`      | backend `net`                      | βάση socket του `hio::net`                                |
+| `tcp`      | `net`                           | ροή και ακρόαση TCP του `hio::tcp`                              |
+| `udp`      | `net`                           | datagram και παρτίδα αποστολής/λήψης του `hio::udp`                          |
+| `uds`      | `net`                           | socket τομέα Unix του `hio::uds`                             |
+| `dns`      | `net`, `udp`, `sync`            | αναλυτής του `hio::dns`                                    |
+| `fs`       | backend `fs`                       | ασύγχρονα αρχεία του `hio::fs`                                   |
+| `tls`      | `hio_tls/ktls`                  | ροή TLS του `hio::tls`                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | πελάτης HTTP του `hio::req`                               |
 | `req-json` | `req`                           | Σώμα αίτηματος JSON                                   |
-| `signal`   | `hio_signal`                    | Ροές σημάτων μέσω `hio::signal`                       |
-| `shm`      | `chan`                          | Κοινοχρησιμοποιούμενη μνήμη μέσω `hio::shm`          |
-| `watch`    | Backend `watch`                 | Παρακολούθηση καταλόγων και τοποθετήσεων μέσω `hio::watch` |
-| `proc`     | Backend `proc`                  | Υποδιαδικασίες μέσω `hio::proc`                      |
-| `tty`      | Backend `tty`                   | Πληροφορίες τερματικού μέσω `hio::tty`                |
+| `signal`   | `hio_signal`                    | ροή σημάτων του `hio::signal`                                 |
+| `shm`      | `chan`                          | κοινόχρηστη μνήμη του `hio::shm`                                  |
+| `watch`    | backend `watch`                    | ακρόαση καταλόγου και σημείου τοποθέτησης του `hio::watch`                          |
+| `proc`     | backend `proc`                     | υποδιαδικασίες του `hio::proc`                                   |
+| `tty`      | backend `tty`                      | πληροφορίες τερματικού του `hio::tty`                                  |
 | `ext`      | Επεκτάσεις `fs`, `net`         | Επεκτεταμένες επιλογές αρχείων και socket            |
 | `pass`     | `uds`                           | Μεταφορά descritors Unix domain                      |
-| `bare`     | `hio_bare`                      | Bare-metal backend                                  |
+| `bare`     | `hio_bare`                      | backend γυμνού υλικού                                             |
 | `full`     | Όλα                             | Πλήρης συναρμολόγηση                                 |
 
 `target_os = "none"` επιτρέπει μόνο τις τομές `bare`, `net`, `fs` και `watch`: τα `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` και `mock` που είναι αποκλειστικά host δεν είναι διαθέσιμα σε bare-metal· η ενεργοποίηση τους παράγει σαφή διάγνωση μέσω `compile_error!`.

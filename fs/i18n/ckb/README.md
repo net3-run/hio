@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-چینی سیستەمی فایلی ئاسینکرۆنی hio.
+قاتەندی سیستەمی فایلی ئاسینکرۆنی hio.
 
 بە یەک کردنەوە، جووتێک گواستنەوەی خال-دیاریکراو و کۆمەڵێک کرداری ئازاد، هەموو داواکارییەکانی بزوێنەری کۆگاکردن بۆ دیسک دەپۆشێت: خوێندنەوە و نووسین بەپێی ئۆفسێت، سێ ئاستی بەردەوامبوون، حیجابکردنی بۆشایی، ئاماژەکانی کاش، دروستکردنی بوخچە، گۆڕینی ناو و ڕیزکردن.
 
@@ -21,31 +19,30 @@
 - درایڤەر خۆی کۆنتێکستە: `OpenOpt::new(driver)` درایڤەرەکە لەبیر دەهێڵێت، `open` ڕاستەوخۆ `File` دەگەڕێنێتەوە؛ `File` بە هەمان کات `AsyncReadAtRent` و `AsyncWriteAtRent` و `AsDriverFile` جێبەجێ دەکات، خوێندنەوە بەپێی ئۆفسێت کەرسەر پێش نەخات، و چەند خوێنەرێک دەتوانن هەمان دەسەڵاک هاوبەش بکەن.
 - سێ ئاستی هاوکاتکردن: `sync_data` تەنها داتا دەشوێنێتەوە، `sync_barrier` مێتاداتاش لەگەڵدا دەکاتە سەر دیسک، `sync_all` دەگاتە دوای کاشی نووسینی ئامێر (لە macOS دا هەمان `F_FULLFSYNC`ە).
 - کۆکردنەوەی خۆکاری سێکتەر: `DirectBufWriter` لە ناوەوە بەفەرێکی هێڵکراو-بە-سێکتەر لە دەست دادە، کاتێک سێکتەرێکی تەواو پڕ بوو یەکسەر دەکاتە سەر دیسک، لە کاتی `flush` دا بەپێی `FlushMode` پارچە کۆتاییەکە تەواو دەکات — یان بە پڕکردنەوەی سفر، یان بە خوێندنەوەی سێکتەری ڕەسەن بۆ پاراستنی بایتەکانی سەرەوەی. لە ڕێڕەوەی گەرمدا هیچ دابەشکردنێکی heap نییە.
-- خوێندنەوە و نووسینی ڕەوانی حەوزکراو: `FileBufReader` و `FileBufWriter` بەپێی پێویست بلۆک لە [BufPool](https://docs.rs/hio_buf) قەرز دەدەن، کاتێک بەتاڵ بوون یەکسەر دەریان دەدەنەوە، دەسەڵاکە بێکارەکان بیرگە ناگرن.
+- خوێندن/نووسینی گەڕاوپۆڵدەکراو: `FileBufReader` و `FileBufWriter` بەپێی پێویستی بلۆک لە [BufPool](https://docs.rs/hio_buf) بەڵێن دەکەن، خاڵی ببانەوە دەگەڕێننەوە، دەستە بێ‌کارەکان بیرەوەری بەکار نایهێنن.
 - کۆپی سفری بێ پەیوەستبوونی متقابل: `send_file` تەنها سنووردارکردن بۆ `SendFileDriver` و `AsDriverFile` و `AsDriverSock` دادەنێت، سەرەتا پشکنین دەکات کە فایل و سۆکێت لە هەمان درایڤەرن، پاشان ڕادەستی باکئێند دەکات بۆ کارخستنی `sendfile` یان `SPLICE` یان `TransmitFile`؛ بۆیە ئەم پاکێجە پەیوەست نییە بە هیچ پاکێجێکی پرۆتۆکۆلی تۆڕ.
 - مڵکیەتی خێتاییی هاندل: `close` هاندلی دەبێت و چاوەڕوانی داخستنی نەهەمەنی درایڤەر دەکات؛ دەستڕابردنیش بەناو `file_drop` هاندلی بە ڕاهەنگییەوە لە سڕینگى ڕاگرتن دەرباز دەکات، بەبێ هیچ جیاهێنانێک، و پشت بە جێبەجێکەرێک ناخات.
 
-## پێکهاتەی مۆدیوول
+## ڕێکخستنی فایلی
 
-- `src/error.rs`: لقەکانی `Io` و `Closed` و `InvalidSectorSize` و `DriverMismatch` ی `FsError`، ناوی تری `Result` و گۆڕین بۆ `std::io::Error`.
+- `src/error.rs`: بەشی `Io`، `InvalidSectorSize`، و `DriverMismatch` ی `FsError`، ئالیاستی `Result` و گۆڕینەوە بۆ `std::io::Error`.
 - `src/opt.rs`: دروستکەری زنجیرەیی `OpenOpt`، کە خوێندنەوە و نووسین، دروستکردن، دروستکردنی تایبەت، بڕین، زیادکردن، نووسینی ڕاستەوخۆ، بێ-کاش و بیتەکانی مۆڵەت دەپۆشێت.
 - `src/file.rs`: کردنەوەی `File`، گواستنەوەی خال-دیاریکراو، خوێندنەوەی پڕکەر و نووسینی بەتاڵکەر، هاوکاتکردن، بڕین، حیجابکردن، ئاماژە، مێتاداتا و داخستن.
 - `src/op.rs`: فەنکشنە ئازادەکانی خوێندنەوە و نووسینی تەواوی فایل و بەڕێوەبردنی بوخچە، درایڤەر و ڕێڕەو وەردەگرن.
-- `src/buf_io.rs`: `DirectBufWriter` و `FlushMode` و `FileBufReader` و `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`، `FlushMode`، `FileBufReader` و `FileBufWriter`، لۆپی هاوبەشی دووبارە هەوڵدان لە کاتی قۆناغدا و گۆڕینەوەی کاتی.
+- `src/watch.rs`: `FileWatch`، چاودێری ڕووکاری تەنیا بۆ ناوی فایلی یەکە.
 - `src/send_file.rs`: `send_file` و `send_file_fallback`.
 - `examples/fs_direct.rs`: دیمۆی تەواو کە پارچەکانی درێژی تاک بە شێوەی بێ-بەفەر دەنوسرێن و پاشان بە خوێنەری حەوزکراو دەخوێنرێنەوە و پشکنین دەکرێن.
 
-## نموونەی بەکارهێنان
+## بەکارهێنان و ئینتەرفەیس
 
 نموونەی تەواو و جێبەجێبوونی خوارەوە هاوتای `examples/fs_direct.rs`ە:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! بە نووسەرێکی ڕاستیکراوی سیکتۆر، پارچەکانی درێژی تاک بۆ فایلی بێ‌بافر دەنووسن، پاشان بە خوێنەرێکی پۆڵدەکراو دەخوێننەوە.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! بەینی سیمولەتی هەموو نموونەکە لەناو بیرەوەردا هەڵدەگرێت، بۆیە پێویست ناکات ڕەسەنی ڕاستەقینەیی پێوەست بکات بۆ جێبەجێکردن لە هەر ژینگەیەکدا. هەر فیوچەرێک بە
+//! لۆپێکی بچووکێکی ژێرەوە دەجوڵێنرێت، پێویستی کرایتەی ڕێوەبەری نییە.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// قەبارەی پارچەکانی کە دەدرێنە نووسەر، هەموویان ڕاستیکراوی سیکتۆرن.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// ڕووکاری کە نموونەکە لێی دەنووسرێت.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// لەنێوان هەنگاوەکانی لۆپ `fut` ڕاکێشانی دەکات، تا کۆتایی دەجوڵێنێت.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // پێش ئەوەی بەینی پشتیوانی ڕادەگەیەنێت، بەینی سیمولەتی کردنەوەی بێ‌بافەردەکات.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // پارچەی هەر درێژییەک، بە گەڕانەوەی جۆماوەیی بۆ سیکتۆرە تەواوەکان دەجوڵێنرێت.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // پڕکردنەوەی سفری سیکتۆری دواوە بگەڕێنەوە بۆ درێژی لۆژیکیی.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // جارێک بە بلۆکی پۆلێکی یەکە بخوێنەوە، تەنیا ئەو بایتانە دەست دەکەیت.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` `hio_trait::OpenOpt` ی بنەڕەتی دەرهێنات، `driver` درایڤەرە بەستراوەکە دەرهێنات.
+`raw_opt` `hio_trait::OpenOpt` ی ژێرەوە دەهێنێتەوە، `driver` ڕامی پەیوەستکراوی دەهێنێتەوە.
 
 ### گواستنەوەی خال-دیاریکراو و بەڕێوەبردنی کۆگاکردن
 

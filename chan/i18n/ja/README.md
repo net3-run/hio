@@ -1,0 +1,269 @@
+# hio_chan
+
+hio のチャネルライブラリ：同一のロックフリーキューカーネルが、ブロッキング端点と非同期端点を同時に提供する。
+
+チャネル作成時に静的な種別が決定され、端点はゼロコピーで方向を切り替えられる。サスペンドとウェイクの待機ノードは、フューチャーまたは呼び出し元スタックフレーム上に固定され、通常の送受信ではヒープメモリを割り当てない。
+
+## コア特徴
+
+- スタック固定の待機ノード：`SingleWait` はチャネルカーネルにインライン展開され、`WaitNode` は `RecvFut`、`SendFut` のフィールドとして直接格納される。非同期サスペンドとブロッキングサスペンドは同じ状態機械を共用し、待機パスはボックス化しない。
+- 静的種別：`spsc`、`mpsc`、`mpmc` はコンパイル時にキュー実装、生産・消費基数、および待機レジストリを決定する。`Single` と `Multi` はハンドルがクローン可能・スレッド間で共有可能かどうかを示す。
+- ブロッキングと非同期端点の相互変換：4 つの構成組み合わせが、ブロッキング送受信・非同期送受信・混合送受信をカバーする。`into_async`、`into_blocking` はカーネルの所有権を直接移譲し、データを複製しない。
+- 単回アトミック読み書きのワンショットチャネル：`oneshot` は送信側と受信側それぞれの終了フラグでカーネルの帰属を決定し、完了したラウンドでは受信側にアトミック操作がない。`OneshotPool` はカーネルの再利用で重複割り当てを回避する。
+- クローズブロードキャスト：`NullQueue` はメッセージを保持せず、全送信者がクローズしたことをブロードキャストするのみ。`CloseHandle` はクローン可能で、最後のハンドルが解放されるか明示的に `close` されると受信者をウェイクする。
+- コンパクトなウェイトグループ：`WaitGroup` は待機ビット、ガード数、所有カウントを単一の 64 ビットアトミックワードにパックする。`guard` とガードの破棄は各 1 回ずつアトミック更新を実行する。`InlineWaitGroup` はそのまま埋め込める。
+- ルーティングプリミティブ：`Select` はビットマップで最大 64 個のチャネルの到達イベントを登録し、超過時は必要に応じてオーバーフローワードを接続する。ブロッキング・非同期の双方の待機をサポートする。アクティブスロットが同型の場合、ラウンド全体のスキャンを単態関数内で完結する。`TypedSelect` は同型受信端で単態探索を行い、スロットごとの関数ポインタを不要にする。`Multiplex` はチャネルごとの重みで同種チャネルを排空する。
+- 同一スレッドチャネル：`*_local_async` は `!Send` 端点を返し、コンパイラが両端が同一スレッドに留まることを保証する。カーネルはこれにより全クロスコアウェイクフェンスを無効化する。
+- プラットフォームと容量でウェイクプロトコルを選択：非同期端点は構築時に `barrier::light_barrier_free()` と容量でプロトコルを決定する。Linux で高速 `membarrier` が登録されている場合、Windows での大容量・無界端点は「ホットパスゼロハードウェアフェンス＋パーク側で一度のプロセスレベルリフレッシュ」の非対称プロトコルを採用し、小容量（`cap <= 8`）と残りのプラットフォームは対称 SC を維持する（`shared::async_sc_bounded` を参照）。
+- オプションのランタイム統合：`rt` を有効にすると、同一コアウェイクは 0 アトミック LIFO でキューに入れられ、タイムアウトは 4KB タイマーラウンドを再利用し、1Hz フックでセグメントキューの空きブロックを回収する。
+
+## フィーチャートゲル
+
+| フィーチャー | ステータス | 機能                                                                                                              |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| デフォルトビルド | 空フィーチャー | チャネル、ブロッキング・非同期端点、ルーティング、ウェイトグループ、ワンショットチャネル、クローズブロードキャスト                                                          |
+| `rt`     | デフォルト無 | [hio_exec](https://docs.rs/hio_exec) を導入。非同期端点に `send_timeout`、`recv_timeout`、および `select_timeout_async`、`recv_timeout_async`、`bind_ui_wake`、`register_reclaim`、`TrimSpare`、UI ウェイクゲートを追加 |
+
+非同期端点は `rt` に依存しない：`send`、`recv` はゼロボックス future を生成し、`send_with_timer`、`recv_with_timer` は任意のタイミング future を受ける。
+
+## ファイル構成
+
+- `src/lib.rs`：モジュール宣言、端点・エラー型の再エクスポート、および `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` の統一 trait。
+- `src/error.rs`：チャネル操作とタイムアウトのエラー型。
+- `src/block_tx.rs`：ブロッキング送信端 `Tx`、`MTx` と `WeakTx`。
+- `src/block_rx.rs`：ブロッキング受信端 `Rx`、`MRx`、`WeakRx` とイテレータビュー。
+- `src/async_tx.rs`：非同期送信端 `AsyncTx`、`MAsyncTx` とゼロボックス送信 future `SendFut`。
+- `src/async_rx.rs`：非同期受信端 `AsyncRx`、`MAsyncRx` とゼロボックス受信 future `RecvFut`。
+- `src/local.rs`：同一スレッド端点 `LocalTx`、`LocalRx` と `!Send` future `LocalSendFut`、`LocalRecvFut`。
+- `src/spsc.rs`：単一生産者・単一消費者コンストラクタ、および `Ring`、`One`、`Seg` の種別エイリアス。
+- `src/mpsc.rs`：複数生産者・単一消費者コンストラクタ、および `Ring`、`One`、`Seg`、`Null` の種別エイリアス。
+- `src/mpmc.rs`：複数生産者・複数消費者コンストラクタ、および `Ring`、`One`、`Seg`、`Null` の種別エイリアス。
+- `src/flavor.rs`：`Flavor`、`FlavorMp`、`FlavorMc`、`FlavorSelect`、`Single`、`Multi` の静的種別定義。
+- `src/shared.rs`：`ChanShared` カーネル。128 バイトキャッシュラインでキューとコールド参照カウントを分離。
+- `src/wait.rs`：待機レジストリ `WaitReg`、ブロッキングノード `BlockNode`、フューチャーに固定可能な非同期ノード、インライン `SingleWait`。
+- `src/wait_multi.rs`：複数待機者レジストリ `MultiWait`。
+- `src/select.rs`：`Select`、`SelectMode`、`SelectToken` と `SelectRx`。
+- `src/typed.rs`：同型受信端の単態ラウンドロビンセレクター `TypedSelect` と `TypedToken`。
+- `src/sel_state.rs`：`Select` と `Multiplex` が共用するロックフリー到達ビットマップと待機状態。
+- `src/mux.rs`：重み付きバッチ排空の `Multiplex`、`Mux` と `DEFAULT_WEIGHT`。
+- `src/oneshot.rs`：ワンショットチャネル `OneshotTx`、`OneshotRx` とカーネルプールの `OneshotPool`。
+- `src/null.rs`：ゼロバッファクローズブロードキャストキュー `NullQueue` と `CloseHandle`。
+- `src/wg.rs`：`WaitGroup`、`InlineWaitGroup` と `WaitGuard`。
+- `src/stream.rs`：タイミングレースの補助機能と再利用可能な `AsyncStream`、`AsyncSink` のポーリング状態。
+- `src/rt.rs`：`rt` フィーチャー下の `TrimSpare` と空きブロック回収フック。
+- `src/ui_wake.rs`：`rt` フィーチャー下の片側エッジ UI ウェイクゲート `ChanUiGate`。[hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) の `SleepGate` を再利用。
+- `examples/basic.rs`：ブロッキングルーティングとブロッキング→非同期変換の完全デモ。
+- `examples/typed_select.rs`：同型チャネル `TypedSelect` のブロッキングルーティングデモ。
+- `examples/mem_audit.rs`：アイドルチャネルの常駐メモリを統計し、構築・単発送信・排空後の 3 項目で割り当てイベントをレポートする。
+
+## 使用とインターフェース
+
+以下の完全な例は `examples/basic.rs` に対応：
+
+```rust
+//! ブロッキングと非同期の混合 hio_chan、Select ルーティング、および rt タイムアウトのデモ。
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. ブロッキング MPSC と OS スレッド間を跨ぐマルチチャネル Select。
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. ブロッキング生産者 -> 非同期 hio_exec 受信端、4KB タイマーラウンドタイムアウト付き。
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+デモは 2 行出力する：`blocking select received: ["alpha", "beta"]`（順序は 2 つの生産者スレッドの先後に依存）と `hybrid async value: 42`。第 2 部は `rt` フィーチャーの有効化が必要。
+
+### コンストラクタ
+
+`hio_chan::spsc`、`mpsc`、`mpmc` がそれぞれ以下の関数をエクスポート：
+
+- `bounded_block(cap)`：有界リング、ブロッキング送信端とブロッキング受信端。
+- `bounded_async(cap)`：有界リング、非同期送信端と非同期受信端。
+- `bounded_block_async(cap)`：有界リング、ブロッキング送信端と非同期受信端。
+- `bounded_async_block(cap)`：有界リング、非同期送信端とブロッキング受信端。
+- `one_block()`、`one_async()`：容量 1 のハンドオフキュー。
+- `unbounded_block()`、`unbounded_async()`：無界セグメントキュー。
+- `unbounded_block_fifo()`、`unbounded_async_fifo()`：無界セグメントキューのグローバル FIFO 変種（`SegFifo`）。チケット番号で全生産者およびハンドルのスレッド間移動後も受信順序を保証し、コストは複数生産者が 1 つのチケットキャッシュラインを共有すること。`mpmc` と `mpsc` 双方が提供する。
+- `bounded_local_async(cap)`、`one_local_async()`、`unbounded_local_async()`：`spsc` と `mpsc` の同一スレッドチャネル。`LocalTx` と `LocalRx` を返す。
+- `mpsc` と `mpmc` に `null_block()`、`null_async()` があり：クローズブロードキャストチャネル。`CloseHandle` と受信端を返す。
+- `build(flavor)` と `new::<F, S, R>()`：カスタム `Flavor` から端点を構築。
+
+`mpsc::unbounded_block()`、`mpsc::unbounded_async()` と `mpsc::unbounded_local_async()` の `Seg` は生産者スレッドごとにレーンを分ける無界キュー：同一生産者スレッド内では送信が厳密に FIFO、異なる生産者の間には順序保証がない。レーン分けはスレッド単位で送信ハンドル単位ではないため、`MTx` や `MAsyncTx` ハンドルを別のスレッドに移動すると、そのハンドルが以前に送信したメッセージが新スレッドからのメッセージより遅れて受信される可能性がある。スレッド間移動後も単一ハンドルの順序を保つ必要がある場合は、そのハンドルを 1 つのスレッドに固定して送信するか、自身で送信を同期化する。
+
+全体的な順序が必要な場合は `mpsc::unbounded_block_fifo()` または `mpsc::unbounded_async_fifo()`（`SegFifo`）を使う：単一チケットチェーンを維持し、受信端は全生産者のメッセージを送信順で受け取れる。ハンドルのスレッド間移動でも順序崩壊しない。コストは複数生産者が 1 メッセージごとに同じチケットキャッシュラインを競うため、生産者数が増えるとスループットが低下する。スループット優先で単一スレッド内順序列挙に依存する場合はデフォルトの `Seg` を使う。
+
+`mpmc::unbounded_block()`、`mpmc::unbounded_async()` の `Seg` も生産者スレッドごとにレーン分け：16 本の独立 `MpmcSeg` レーンがそれぞれ複数の生産者と消費者を処理し、消費者はレーン間をラウンドロビンでスキャンする。同一生産者スレッド内は FIFO、異なる生産者の間は無順序。ハンドルのスレッド間移動の影響は `mpsc` と同じ。単一ハンドルのスレッド間順序やグローバルチケット順序が必要な場合は `mpmc::unbounded_block_fifo()`、`mpmc::unbounded_async_fifo()`（`SegFifo`）を使う。単一の `tail`/`head` チェーンに戻り、コストは全スレッドが同じチケットラインを競うこと。
+
+デフォルト 2 系統の `Seg` の 16 レーンはオンデマンドにインストールされ、各レーンは 1 / 2 個のスペアブロックのみをキャッシュする。空チャネルの常駐メモリは約 1.2 KB（MPSC）・0.9 KB（MPMC）、単一レーンの `SegFifo` は約 2.0 KB・1.4 KB（`u64` ペイロード）。未使用レーンはメッセージブロックを割り当てず、各生産者レーンは初回送信時にのみシェルをインストールして第 1 ブロックを割り当てる（`u64` でシェル 512 バイト、ブロック 2072 / 1024 バイト）。消費者は `used` ビットマップでスキャンし、単一生産者が高番号レーンにあっても 1 本のみ探索する。チャネルが多く送信スレッドが少ない場合は `Ring` や `SegFifo` を優先。
+
+### ブロッキング端点
+
+`Tx`、`MTx` は `try_send`、`send`、`send_timeout`、`send_batch` を提供。`Rx`、`MRx` は `try_recv`、`recv`、`recv_timeout`、`recv_batch`、`try_iter`、`iter` を提供。
+
+両端とも `len`、`cap`、`is_empty`、`is_full`、`is_closed`、`tx_cnt`、`rx_cnt` の状態照会があり、`into_async` で非同期端点へ変換。`MTx`、`MRx` の `downgrade` で `WeakTx`、`WeakRx` を取得し、弱ハンドルはチャネルのライフタイムを延ばさない。
+
+### 非同期端点
+
+`AsyncTx`、`MAsyncTx`、`AsyncRx`、`MAsyncRx` は `try_send`、`send`、`try_recv`、`recv`、`try_send_batch`、`try_recv_batch`、および `send_with_timer`、`recv_with_timer` を提供。`rt` を有効にすると `send_timeout`、`recv_timeout`、`bind_ui_wake`、`register_reclaim` が追加。
+
+`AsyncStream`、`AsyncSink` がポーリング間の future 状態を保持し、select ループでの繰り返しポーリング送受信に供する。
+
+### 同一スレッドチャネル
+
+両端が同一スレッドで使う場合、ウェイクプロトコルのフェンスはコストのみ。`spsc::bounded_local_async`、`mpsc::bounded_local_async` などのコンストラクタは `LocalTx`、`LocalRx` を返し、その `PhantomData<Rc<()>>` により端点と `send`、`recv` が生成する future がすべて `!Send` となり、コンパイラがスレッド間移動を拒否する。カーネルはこれにより `sc_fence`、`light_barrier`、エッジフェンスをスキップする。
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// 同一スレッド内では非ブロッキングの送受信が直接可能で、交互実行時は決してサスペンドしない。
+tx.try_send(1).expect("空きあり");
+assert_eq!(rx.try_recv().expect("キュー投入済み"), 1);
+
+// リング満杯時は send future がウェイク登録を行い、同一スレッドの対端のデキューを待つ。
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` は `try_send`、`send`、`try_send_batch` と状態照会を提供し、`LocalRx` は `try_recv`、`recv`、`try_recv_batch` と状態照会を提供する。`mpsc` の `LocalTx` は同一スレッド内で `clone` 可能、`spsc` のは非クローン。
+
+同一スレッド端点はブロッキング送受信、`into_blocking`、弱ハンドル、`Select` 登録、`register_reclaim` を提供しない：これらのインターフェースはカーネルを他のスレッドに渡すかスレッド間境界を導入し、フェンス免除の前提と矛盾する。
+
+### ウェイクプロトコル
+
+スレッド間端点には閉じた Dekker エッジの 2 つのルートがあり、構築時にプラットフォームと容量で二択（`shared::async_sc` / `shared::async_sc_bounded`、ブロッキング端点は常に非対称側）：
+
+- 非対称：ホットパスで生産者は `light_barrier` のみ実行。Linux で `MEMBARRIER_CMD_PRIVATE_EXPEDITED`（または Windows）が登録されている場合、それは `compiler_fence`、すなわちメッセージごとのハードウェアフェンスゼロ。パーク側で一度のプロセスレベル `heavy_barrier`（`SYS_membarrier` / `FlushProcessWriteBuffers`）を払う。
+- 対称 SC：両端がパブリッシュとプローブの間に各 1 回 `fence(SeqCst)` を実行。メッセージあたり約 7.5 ns だが、パークにプロセスレベルリフレッシュが不要。
+
+非対称はメッセージごとに 2 つのフェンスを節約し、コストは実際にパークしたときのみ。パーク率が低い方が速い（スループットシナリオ −25%〜−44%）だが、パーク密集時は逆に 1.5〜1.6 倍劣る（容量 1 のピンポン形態）。そのため有界端点のデフォルトは：`cap <= ASYNC_SC_MAX_BOUND`（8）は SC、`cap > 8` と無界端点はプラットフォームデフォルトの非対称プロトコル。`Multiplex` は各ストリームが自身の容量で側を選択。`chan/rt_*_park` シナリオに `_asym` 対照行、`chan/rt_*_b100` シナリオに `_sc` 対照行があり、`./tool/benchGuard.js` がこれらの中央値比でこのルールの両端を守る。
+
+### ルーティング
+
+`Select::new(mode)` でセレクタを作成、`add` がスロット番号を返し、`remove` が登録を解除、`active_cnt` が登録済みチャネル数をカウント。
+
+ブロッキング待機は `try_select`、`select`、`select_timeout`、非同期待機は `select_async`、`select_with_timer`、`select_timeout_async` は `rt` 下でタイマーラウンドを再利用。`SelectMode` の `Rr`、`Rand`、`Bias` が複数チャネル同時リーディ時のスキャン順序を決定。
+
+`SelectToken::slot_idx` でスロット番号を読み出し、`recv` が対応する受信端からメッセージを取得。token が未消費で破棄されると予約スロットを解放する。
+
+複数受信端が同型の場合は `TypedSelect`：スロットが直接 `&R` を保持し、探索は受信端の単態メソッドを呼び出し、`SelVtable` 関数ポインタを経由しない。公平性は `SelectMode::Rr` と一致。`Select` も同型アクティブスロットではラウンド全体のスキャンを単態呼び出しに統合するが、入口は依然操作テーブルを経由する。性能が非常に敏感な同型ファンインには `TypedSelect` を第一候補。インターフェースは `add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`、`rt` 下で `select_timeout_async`。`TypedToken::slot_idx` がスロットを与え、`recv(&R)` でメッセージを取得。
+
+以下は `examples/typed_select.rs` に対応するデモ：
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// 同型受信端をまとめ、ライフタイムがセレクタをカバー
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("最初のリングへ送信");
+tx1.send(2).expect("2 番目のリングへ送信");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("各リングに 1 件ずつメッセージ");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` で同種マルチストリームマルチプレクサを作成、`bounded_tx`、`bounded_tx_with_weight` が送信端を接続して `MTx` を返す。ブロッキング排空は `try_recv`、`recv`、`recv_timeout`、非同期排空は `recv_async`、`recv_with_timer`、`recv_timeout_async` は `rt` 下でタイマーラウンドを再利用。各チャネルはラウンドごとに重み分のメッセージを排空し、`DEFAULT_WEIGHT` は 128。
+
+### ワンショットチャネル
+
+`oneshot::channel()` が `(OneshotTx, OneshotRx)` を返す。送信端 `send(self, val)` は 1 回のみ呼び出可能。受信端は `try_recv`、`recv`、`recv_timeout` で読み出す。
+
+`OneshotPool::new(cap)` が最大 `cap` 個のカーネルをキャッシュ、`channel()` が取得し完了後に返却、次回のリクエストはキャッシュカーネルを優先的に再利用。
+
+### クローズブロードキャスト
+
+`mpsc::null_block()`、`mpsc::null_async()`、`mpmc::null_block()`、`mpmc::null_async()` が `CloseHandle` と受信端を返す。
+
+`CloseHandle` はクローン可能、`tx_cnt` が残りハンドル数を返す、`is_rx_dropped` が全受信端が退出したかを確認、`close` が現在のハンドルを明示的に消費。最後のハンドルが解放されると、受信端の `recv` がクローズエラーで返る。
+
+### ウェイトグループ
+
+`WaitGroup::new`、`with_data`、`with_threshold` でウェイトグループを作成。`guard` が `WaitGuard` を導出、ガード破棄時にカウントを減算。`set_threshold` がウェイクしきい値を動的調整。`cnt`、`is_ready`、`data`、`wait`、`wait_timeout` で照会と待機。
+
+`InlineWaitGroup` は定数ジェネリクでしきい値を指定、`add`、`done`、`done_many`、`cnt`、`is_ready`、`wait`、`wait_timeout` を提供。自身を構造体に埋め込める。
+
+### メモリ計測
+
+`examples/mem_audit.rs` がカウントアロケータを設置し、各チャネル種について 3 つの正確なヒープ割り当てイベントを出力：構築後、単一メッセージ送信後、排空後も保持するスペアブロック。
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+インライン部分は `size_of` で別途出力。有界リングとメッセージブロックはヒープ部分主体、ハンドルとレーン分岐配列はインライン部分主体。
+
+### 統一操作とエラー
+
+`BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` がジェネリックコードで同種端点を統一処理する。
+
+エラーは操作別に区分：`TrySendErr` は `Full`、`Closed`、`SendErr` は全受信端クローズ、`SendTimeoutErr` は `Timeout`、`Closed`、`TryRecvErr` は `Empty`、`Closed`、`RecvErr` は全送信端クローズ、`RecvTimeoutErr` は `Timeout`、`Closed`。送信失敗エラーはすべて `into_inner` でメッセージを取り戻せる。

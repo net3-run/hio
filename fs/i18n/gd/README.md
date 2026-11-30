@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Ciseal siostam-faidhlichean asioncronaigeach aig hio.
+An ìre siostam-faidhnichear asynchraidh aig hio.
 
 Le fosgladh aonadach, càra glusaid stèidhichte is seata obraichean saora, cuibhsidh e gach riatanas aig an innleadaireachd-stòraidh ris a' mhaise: leughadh is sgrìobhadh a-rèir sgaoileadh, trì ìrean seasmhachd, glèidheadh àite, molaidhean cruinne, cruthachadh caibideil, ath-ainmeachadh is liostadh.
 
@@ -21,31 +19,30 @@ Tha beatha-innse sgarraichte aig gach paramadair slighe. Faodaidh slighean ionad
 - Draibhear mar thùs: cuimnichidh `OpenOpt::new(driver)` an draibhear, agus thilleidh `open` `File` gu dìreach; tha `File` a' cur an gnìomh `AsyncReadAtRent`, `AsyncWriteAtRent` is `AsDriverFile` aig an aon àm, chan eil leughadh a-rèir sgaoileadh a' ghluasad chùrsa, is faodaidh leughadairean iomlan an aon làmh-dèanta a roinn.
 - Trì ìrean cùis: `sync_data` a' falamhachadh dàta a-mhàin, `sync_barrier` a' cur meata-dàta air a' mhaise cuideachd, `sync_all` a' ruigh thairis air cruinne-sgrìobhaidh an uidheim (air macOS, is e `F_FULLFSYNC` a th' ann).
 - Ceangal sgàirtean fèin-ghluasadach: tha `DirectBufWriter` a' cumail bùfar co-thaobhaichte ris an sgàirte sa bhroinn, a' fhalamhachadh gu maise sa bhad nuair a thèid sgàirte làn a sgrìobhadh; nuair a thèid `flush`, tèid an bloc mu dheireadh a lìonadh a rèir `FlushMode`—lìonadh niallach, no a' leughadh a-mach an t-sgàirte thùsail gus bytaichean a' chinn a chumail. Chan eil sgaradh-stak air an t-slighe teth.
-- Leughadh is sgrìobhadh sruthadaireach pòlaichte: tha `FileBufReader` is `FileBufWriter` a' iasadachadh blocan air feum bho [BufPool](https://docs.rs/hio_buf), gan tilleadh sa bhad nuair a thèid an cur air falbh, chan eil làmh-dèanta sgaoilte a' gabhail cuimhne.
+- Leughadh-sgrìobhadh sruthaidh poileach: bidh `FileBufReader` is `FileBufWriter` a' aigh blocaichean air feum bho [BufPool](https://docs.rs/hio_buf), a' tilleadh nuair a tha iad falamh, chan eil làmhainnnean ùidhle a' gabhail cuimhne.
 - Gun chopa is gun eisimeachd chros: chan eil `send_file` a' ciallachadh ach `SendFileDriver`, `AsDriverFile` is `AsDriverSock`, a' dearbhadh an toiseach gu bheil am faidhle is an stoc a' tigh bho aon draibhear, an uair sin ga thoirt don chùl-fhiosgadh gus `sendfile`, `SPLICE` no `TransmitFile` a ghluasad; chan eil an paca seo a' gabhail ris paca pròtacail lìonra sam bith.
 - Seilbh shreathach air an làimhseachan: bidh `close` a' chur às don làimhseachan 's a' feitheamh ris an tairbhead a dhùnadh gu neo-shioncronach; bidh an sgaoilear a' sgaoileadh an làimhseachain gu sioncronach air an t-snàth a ghairm tro `file_drop`, gun roinneadh sam bith, agus gun urra air rùinteach.
 
-## Structar nan-modiil
+## Suidheachadh nan faidhlichean
 
-- `src/error.rs`: roinnean `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` de `FsError`, ainm-eile `Result` is tionnchar gu `std::io::Error`.
+- `src/error.rs`: na roinnean `Io`, `InvalidSectorSize`, `DriverMismatch` aig `FsError`, an t-ainm-eile `Result` is an t-atharrachadh gu `std::io::Error`.
 - `src/opt.rs`: dealbhadairean slainge `OpenOpt`, a' cuibheannachd leughadh/sgrìobhadh, cruthachadh, cruthachadh eadar-dhealaichte, gearradh, cur-ris, sgrìobhadh dìreach, gun chruinne is bitichean cead.
 - `src/file.rs`: fosgladh, glusadan stèidhichte, leughadh-lìonaidh is falamhachadh-sgrìobhaidh, cùis, gearradh, glèidheadh, moladh, meata-dàta is dùnadh `File`.
 - `src/op.rs`: feum-ghnàthaichean saora airson leughadh/sgrìobhadh a' fhaidhliche gu lèir is riaghladh caibideilean, a' gabhail draibhear is slighe.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` is `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` is `FileBufWriter`, an cearcall cumanta ath-iarraidh briseadh is stùcaireachd.
+- `src/watch.rs`: `FileWatch`, a' cuingealachadh fiosaireachd nan fo-theachdan gu aon ainm-faidhliil.
 - `src/send_file.rs`: `send_file` is `send_file_fallback`.
 - `examples/fs_direct.rs`: sealladh gu lèir air sgrìobhadh diofar bhlòcan corra gun bhùfar, an uair a' leughadh air ais tro leughadair pòlaichte airson dearbhadh.
 
-## Eisimpleir a' cleachdadh
+## Cleachdadh is eadar-aghaidh
 
 Tha an eisimpleir iomlan ruithichte gu h-àrd co-ionann ris `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Sgrìobh blocaichean fad neo-chuibheasach gu faidhle neo-bhùfar le sgrìobhadair co-thaobhachad sector, an uair sin leugh air ais le leughadair poileach.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Bidh an cùl-fhèithne a' mheasadh a' cumail an eisimpleir gu lèir ann an cuimhne, mar sin faodar a rith ann an suidheachadh sam bith gun tuairmeir fìor a chur an urra. Bidh gach àm-thàbhachd air
+//! a ghuidheadh leis an cearcall beag gu h-ìosal, gun feum crate a' ruith.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Meudan nan blocaichean a chaidh a thoirt don sgrìobhadair, uile neo-chuibheasach sector.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// An fo-theachd far an deach an eisimpleir a sgrìobhadh.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Poll `fut` eadar na ceumannan an cearcall, a' cur gu soirbheachas.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Mus dearraich an cùl-fhèithne gu bheil taic ann, bidh an cùl-fhèithne a' mheasadh a' dhiùbhaladh fosgladh neo-bhùfar.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Blocaichean de fhad sam bith, air an ceangal gu sruthach gu sectoran slàn.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // A' gearradh lìonadh nollag an sector mu dheireadh air ais don fhad loidsgeach.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Leugh air ais aon uair tro bhloca poileach aon, faigh na bytes sin dìreach.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-Tha `raw_opt` a' toirt a-mach `hio_trait::OpenOpt` bunasach, tha `driver` a' toirt a-mach an draibhear ceangailte.
+Thogaidh `raw_opt` an `hio_trait::OpenOpt` fo-bhùth, agus thogaidh `driver` an draibhear ceangailte.
 
 ### Glusadan stèidhichte is riaghladh stòraidh
 

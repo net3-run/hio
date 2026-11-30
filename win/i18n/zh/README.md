@@ -39,13 +39,14 @@ Windows 的完成端口不区分事件类型，一次等待可以同时收割多
 ## 文件布局
 
 - `src/lib.rs`：模块组织、特性门控与 crate 根公开导出。
-- `src/iocp.rs`：`WinPlatform`、`WinDriver`、来自 `hio_trait` 的 `AuxDrain`、基于 `ihash` 的页地址与孤儿表、基于 `hio_slab::WeakHookList` 的排空注册、完成端口收割。
-- `src/mount.rs` / `src/watch.rs`：挂载与目录/进程/句柄监听的槽位复用 `hio_slab::GenSlab`，句柄直接携带打包的世代键。
+- `src/error.rs`：文件、监听、进程、共享内存、信号与控制台的错误构造统一收口。
+- `src/iocp/`：`WinPlatform`、`WinDriver`、来自 `hio_trait` 的 `AuxDrain`、基于 `ihash` 的页地址与孤儿表、基于 `hio_slab::WeakHookList` 的排空注册、完成端口收割。
+- `src/mount.rs` / `src/watch/`：挂载与目录/进程/句柄监听的槽位复用 `hio_slab::GenSlab`，句柄直接携带打包的世代键。
 - `src/raw_guard.rs`：包装 `hio_slab::RawGuard` 的缓冲区恢复标记，取消路径与完成路径共用同一次重建。
 - `src/topo.rs`：`WinTopo`、处理器组与 P/E 核探测、电源与 EcoQoS 探测、软绑核提示、`WinClock`、`mono_now_ns`。
 - `src/wake.rs`：三态清醒标志与 `PostQueuedCompletionStatus` 唤醒，实现 `WinWake`。
 - `src/op_pool.rs`：按状态类型分块预分配的 `OpPool`/`OpCell`，为重叠操作提供地址稳定的槽位。
-- `src/ioring.rs`：`IoRing` 动态加载、直接复用 `windows-sys` 生成布局的 `IoRingBridge`、`IoRingSummary` 与等待完成包关联；固定句柄/固定缓冲注册，`FileRef`/`BufRef` 同时支持原始与注册引用。
+- `src/ioring/`：`IoRing` 动态加载、直接复用 `windows-sys` 生成布局的 `IoRingBridge`、`IoRingSummary` 与等待完成包关联；固定句柄/固定缓冲注册，`FileRef`/`BufRef` 同时支持原始与注册引用。
 - `src/net.rs`：`UnboundSock`、`WinSock`、`WinBufPool`、`WinManagedBuf`、Winsock 扩展缓存与地址编码。
 - `src/tcp.rs`：`TcpDriver` 实现、`AcceptEx`/`ConnectEx`、向量收发、托管收包与 `TransmitFile`。
 - `src/udp.rs`：`UdpDriver` 实现、批收发、USO/URO 控制消息与逐包回退。

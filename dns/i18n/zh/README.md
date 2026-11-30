@@ -197,8 +197,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `Resolver::resolve_auto` 在开启 `tcp` 特性时可用。它先走同一条 UDP 路径，收到截断标志后自动改用 TCP 查询，并把完整结果写入同一个缓存；内核把超长数据报裁到自身缓冲、因而不带截断标志却无法解析的响应，同样改走 TCP。
 
-`Resolver::resolve_txt` 查询 TXT 记录并返回每条记录的全部文本块。TXT 不是地址答案，因此不进入地址缓存。
-
 `connect_happy` 同样经由 `Resolver::resolve_auto` 解析双栈地址，因此截断的 UDP 响应会先补走 TCP，再进入建连竞速。
 
 `Resolver::new` 使用系统时钟和默认缓存；`Resolver::with_cache` 接受自定义缓存，便于测试或共享已有结果。

@@ -6,11 +6,11 @@ Kerrokset otetaan käyttöön tarpeen mukaan: verkko (TCP/UDP/UDS), tiedostot, D
 
 ## Keskeiset ominaisuudet
 
-- Yksi riippuvuus: sovelluksessa kirjoitetaan vain `use hio::...`; backendit ja aluet paketit koottaan staattisesti ominaisuuksilla, eikä alustan valinta vaikuta kutsukohtaiseen suorituskykyyn.
+- Yksittäinen riippuvuus: sovelluksessa kirjoitetaan vain `use hio::...`; backendit ja alueduhot asennetaan staattisesti ominaisuuksilla, ja alustavalinta ei määritellä kutsukohtaisesti.
 - Ydintä kohti yksinomaan: yksi `Runtime` ohjaa yhtä ydintä, tehtävät eivät vaadi `Send`ia, eikä ajurit, puferipoolit tai jonot ylitä säikeiden rajoja.
 - Staattiset alustan aliasit: `PlatPlatform`, `PlatDriver`, `PlatTopo` ja `PlatWake` sidotaan käännösajalla kohteena olevaan järjestelmään, ja liiketoimintakoodi erikoistetaan niiden perusteella.
 - Laitteistoprofiilit: `RuntimeBuilder` johtaa renkan syvyyden, odotustavan ja estävän poolin ylärajat esiasetuksista ja laitteiston tunnistuksesta; `Runtime::profile` raportoi todelliset voimassa olevat arvot.
-- Kaksimuotoinen sisäänpääsy: `Runtime::block_on` ohjaa manuaalisesti, ja `#[hio::main]` sekä `#[hio::test]` kootaan käännösajalla joko yksiytimiseen tai symmetriseen moniydin-muotoon.
+- Kaksimoodinen sisäänpääsy: `Runtime::block_on` ajetaan manuaalisesti; `#[hio::main]` ja `#[hio::test]` asettavat käännösajankohtana yksiydellisen tai symmetrisen moniydellisen sisäänpääsypisteen.
 - Ortogonaaliset ominaisuudet: verkko, tiedostot, DNS, TLS, HTTP, signaalit, kanavat ja ydinten välinen mesh ovat kukin ovitettuina; käyttämättömät kerrokset eivät kuulu riippuvuuskaavioon.
 - Bare metal -fasadi: `target_os = "none"` -kohdessa kompiloidaan `#![no_std]` + `alloc`-mallilla, aluetypit säilytetään, mutta isäntäalustaan erikoistunut `Runtime` jätetään pois.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ja `#[hio::test]` uudelleeneksportoidaan [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md):lla `macro`-ominaisuuden kautta. Oletuksena `mode = "master"`; `mode = "each"` -muodossa jokainen ydin ajaa oman instanssinsa, ja palautetaan ydintä 0 koskeva arvo.
+`#[hio::main]` ja `#[hio::test]` on uudelleensijoitettu [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) -nimisessä moduulissa `macro`-ominaisuuden alla. Oletuksena `mode = "master"`; kun `mode = "each"`, jokainen ydin ajaa oman kopionsa ja palauttaa ytimen 0 arvon.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Moduulien uudelleeneksportointi
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` esittävät vastaavien crate-tyyppien määrittelyt ominaisuuksien mukaan. `hio::time` tarjoaa `sleep`, `timeout` ja `interval`; `hio::topo` tarjoaa topologian tunnistuksen, käytettävissä olevien ydinten listan ja ydinsidonnan.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` paljastavat vastaavien crateiden tyypit ominaisuuksilla. `hio::time` tarjoaa `sleep`, `timeout` ja `interval`; `hio::topo` tarjoaa topologian havaitsemisen, käytettävissä olevien ydinten listan ja ydinsidonnat.
 
 ## Ominaisuuksien ovitus
 
 | Ominaisuus | Mukana                        | Uudet kyvyt                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Oletus     | `macro`                         | `Runtime`, alustan aliasit ja makrosisäänot              |
-| `macro`    | ei                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`    |
-| `sync`     | ei                              | `hio::sync` yksiytimiset synkronointiprimitiivit       |
-| `mesh`     | ei                              | `hio::mesh` ydinten välinen aikataulutus               |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` estävät ja asynkroniset kanavat            |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                                 |
-| `net`      | backend `net`                   | `hio::net` socket-alusta                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP-virrat ja kuuntelu                        |
-| `udp`      | `net`                           | `hio::udp` pakettien lähetys ja vastaanotto            |
-| `uds`      | `net`                           | `hio::uds` Unix-domain-socketit                         |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` DNS-resolveri                                |
-| `fs`       | backend `fs`                    | `hio::fs` asynkronit tiedostot                           |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-virrat                                     |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-asiakas                                   |
+| `macro`    | Ei                              | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Ei                              | `hio::sync` yksiydellinen synkronointiprimitiivi     |
+| `mesh`     | Ei                              | `hio::mesh` ydinterien ajoitus                        |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokeeraavat ja asynkroniset kanavat     |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
+| `net`      | backend `net`                   | `hio::net` socket-alusta                               |
+| `tcp`      | `net`                           | `hio::tcp` TCP-virrat ja kuuntelut                   |
+| `udp`      | `net`                           | `hio::udp` datagrammit ja eräkohtainen lähetys ja vastaanotto |
+| `uds`      | `net`                           | `hio::uds` Unix-domain-socketit                       |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` tulkitsija                                 |
+| `fs`       | backend `fs`                   | `hio::fs` asynkronit tiedostot                        |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-virrat                                  |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-asiakasohjelma                         |
 | `req-json` | `req`                           | JSON-pyyntöruumi                                        |
-| `signal`   | `hio_signal`                    | `hio::signal` signaalivirrat                              |
-| `shm`      | `chan`                          | `hio::shm` jaettu muisti                                  |
-| `watch`    | backend `watch`                 | `hio::watch` hakemistojen ja liitosten seuranta         |
-| `proc`     | backend `proc`                  | `hio::proc` aliprosessit                                 |
-| `tty`      | backend `tty`                   | `hio::tty` terminaalin tiedot                              |
+| `signal`   | `hio_signal`                    | `hio::signal` signaalivirrat                           |
+| `shm`      | `chan`                          | `hio::shm` jakomuisti                                  |
+| `watch`    | backend `watch`                 | `hio::watch` hakemiston ja liitännän seuranta          |
+| `proc`     | backend `proc`                  | `hio::proc` aliprosessit                               |
+| `tty`      | backend `tty`                   | `hio::tty` päätepääte-tiedot                           |
 | `ext`      | `fs`, `net` laajennukset       | laajat tiedosto- ja socket-asetukset                      |
 | `pass`     | `uds`                           | Unix-domain-käsittelyobjektien siirto                    |
-| `bare`     | `hio_bare`                      | bare metal -backend                                      |
+| `bare`     | `hio_bare`                      | Paljas alusta (bare metal)                             |
 | `full`     | kaikki                          | täydellinen kokoelma                                      |
 
 `target_os = "none"` sallii vain `bare`, `net`, `fs` ja `watch` -palat: isäntäalustaan erikoistuneet `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ja `mock` eivät ole käytettävissä bare metal -ympäristössä, ja niiden käyttöönotto antaa selkeän `compile_error!`-viestin.

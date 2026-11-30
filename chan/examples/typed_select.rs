@@ -1,4 +1,4 @@
-//! Demonstrates the monomorphic `TypedSelect` over homogeneous channels.
+//! Demonstrates the type-pinned `TypedSelect` over homogeneous channels.
 
 use hio_chan::{TypedSelect, mpsc};
 

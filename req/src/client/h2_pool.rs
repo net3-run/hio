@@ -2,10 +2,10 @@
 
 use std::{
   cell::{Cell, RefCell},
-  rc::{Rc, Weak},
+  rc::Rc,
 };
 
-use hio_exec::{ReclaimId, try_register_reclaim, unregister_reclaim};
+use hio_exec::try_register_reclaim;
 use hio_trait::ReclaimHook;
 use ihash::HashMap;
 
@@ -13,6 +13,7 @@ use super::{AlpnPolicy, Client, ClientCore, ReqDriver, conn::H2Sock};
 use crate::{
   auth::{Scheme, SmolAuth},
   h2::H2Conn,
+  reclaim::WeakReclaim,
 };
 
 /// Multiplexed connections kept across distinct sites before eviction starts.
@@ -39,12 +40,11 @@ impl<D: ReqDriver> ClientCore<D> {
       return;
     }
     let hook = Rc::new(H2Sweep {
-      core: Rc::downgrade(self),
-      id: Cell::new(None),
+      slot: WeakReclaim::new(Rc::downgrade(self)),
     });
     let dyn_hook: Rc<dyn ReclaimHook> = Rc::clone(&hook) as Rc<dyn ReclaimHook>;
     if let Ok(id) = try_register_reclaim(dyn_hook) {
-      hook.id.set(Some(id));
+      hook.slot.set_id(id);
       self.sweep_id.set(Some(id));
     }
   }
@@ -166,21 +166,14 @@ impl<D: ReqDriver> Client<D> {
 
 /// 1 Hz hook that retires the idle multiplexed connections of one client.
 struct H2Sweep<D: ReqDriver> {
-  /// Client state the sweep weakens so the client may be dropped first.
-  core: Weak<ClientCore<D>>,
-  /// Handle of the installed hook, used to remove it once the client is gone.
-  id: Cell<Option<ReclaimId>>,
+  /// Weak client target and registry handle of this hook.
+  slot: WeakReclaim<ClientCore<D>>,
 }
 
 impl<D: ReqDriver> ReclaimHook for H2Sweep<D> {
   fn on_reclaim(&self, now_ns: u64) {
-    match self.core.upgrade() {
-      Some(core) => core.sweep_h2(now_ns),
-      None => {
-        if let Some(id) = self.id.take() {
-          let _ = unregister_reclaim(id);
-        }
-      }
+    if let Some(core) = self.slot.acquire() {
+      core.sweep_h2(now_ns);
     }
   }
 }

@@ -1,12 +1,12 @@
 ## Veiktspējas testēšana
 
-Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bibliotēkās un izpildes vidēs skatīt detalizēto sadaļu. Visiem 100 salīdzināmajiem scenārijiem ģeometriskais vidējais paātrinājuma koeficients ir ×1,2, apkopotots pēc kategorijām zemāk; katrs scenārijs tiek ņemts vērā tikai vienu reizi, lai kategorijas ar lielāku scenāriju skaitu nepārsvarotu pārējās.
+Natīvās kompilācijas evaluācija 11 fiziskām hostēm; salīdzinātajām bibliotēkām un izpildes vidēm skatīt detaļu nodaļu. Visiem 100 salīdzināmajiem scenārijiem ģeometriskais vidējais paātrinājuma koeficients ir ×1.2; apkopojums pa kategorijām zemāk. Katrs scenārijs tiek skaitīts tikai reizi, lai kategorijas ar lielāku scenāriju skaitu neapspiestu pārējās.
 
-### Ģeometriskā vidējā – pārskats
+### Ģeometriskā vidējā apkopojums
 
-| Kategorija | Scenāriju skaits | Ģeometriskais vidējais paātrinājuma koeficients |
+| Kategorija | Scenāriju skaits | Ģeometr. vid. paātrinājums |
 | --- | ---: | ---: |
-| Visi | 100 | 1,2 |
+| Visi | 100 | 1.2 |
 | sync | 7 | 6 |
 | dns | 5 | 3.7 |
 | signal | 1 | 2.7 |
@@ -21,13 +21,13 @@ Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bi
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-### Platformu sadalījums
+### Platformas sadalījums
 
-#### Linux x86_64 (6 hostes)
+#### Linux x86_64 (6 hostas)
 
-| Kategorija | Scenāriju skaits | ģeometriskais vidējais paātrinājuma koeficients |
+| Kategorija | Scenāriju skaits | Ģeometr. vid. paātrinājums |
 | --- | ---: | ---: |
-| Visi | 98 | 1,1 |
+| Visi | 98 | 1.1 |
 | sync | 7 | 5 |
 | dns | 5 | 3.1 |
 | signal | 1 | 2.5 |
@@ -42,11 +42,11 @@ Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bi
 | slab | 6 | 0.6 |
 | net | 8 | 0.5 |
 
-#### Linux aarch64 (2 hostes)
+#### Linux aarch64 (2 hostas)
 
-| Kategorija | Scenāriju skaits | ģeometriskais vidējais paātrinājuma koeficients |
+| Kategorija | Scenāriju skaits | Ģeometr. vid. paātrinājums |
 | --- | ---: | ---: |
-| Visi | 98 | 1,2 |
+| Visi | 98 | 1.2 |
 | sync | 7 | 5.3 |
 | timer | 3 | 3.9 |
 | dns | 5 | 2.7 |
@@ -61,11 +61,11 @@ Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bi
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-#### macOS aarch64 (1 hoste)
+#### macOS aarch64 (1 hosta)
 
-| Kategorija | Scenāriju skaits | ģeometriskais vidējais paātrinājuma koeficients |
+| Kategorija | Scenāriju skaits | Ģeometr. vid. paātrinājums |
 | --- | ---: | ---: |
-| Visi | 98 | 1,4 |
+| Visi | 98 | 1.4 |
 | sync | 7 | 24.1 |
 | dns | 5 | 5.6 |
 | signal | 1 | 5.3 |
@@ -80,11 +80,11 @@ Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bi
 | chan | 34 | 0.8 |
 | slab | 6 | 0.5 |
 
-#### Windows x86_64 (1 hoste)
+#### Windows x86_64 (1 hosta)
 
-| Kategorija | Scenāriju skaits | ģeometriskais vidējais paātrinājuma koeficients |
+| Kategorija | Scenāriju skaits | Ģeometr. vid. paātrinājums |
 | --- | ---: | ---: |
-| Visi | 98 | 1,6 |
+| Visi | 98 | 1.6 |
 | sync | 7 | 6.9 |
 | dns | 5 | 5.8 |
 | timer | 3 | 2.4 |
@@ -98,11 +98,11 @@ Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bi
 | fs | 5 | 1 |
 | slab | 6 | 0.6 |
 
-#### Windows aarch64 (1 hoste)
+#### Windows aarch64 (1 hosta)
 
-| Kategorija | Scenāriju skaits | ģeometriskais vidējais paātrinājuma koeficients |
+| Kategorija | Scenāriju skaits | Ģeometr. vid. paātrinājums |
 | --- | ---: | ---: |
-| Visi | 96 | 1,5 |
+| Visi | 96 | 1.5 |
 | dns | 5 | 7.2 |
 | sync | 7 | 5.2 |
 | spawn | 5 | 4.8 |
@@ -116,11 +116,11 @@ Natīva kompilācijas benchmarking uz 11 fiziskām hostēm; salīdzinātajās bi
 | chan | 34 | 1 |
 | slab | 6 | 0.5 |
 
-### Scenāriju kopsavilkums
+### Scenāriju apkopojums
 
-Apakšējā tabulā ir norādīta ātrākā hio implementācija un labākais konkurents katrā scenārijā. Paātrinājuma koeficients tiek aprēķināts, grupējot pēc godīgas salīdzināmības: tikai rindiņas, kurās lappušu kešošanas režīms (buffered / direct), izpildes vides pavedienu skaits un aparatūras konfigurācija (preset, lappušu izmērs, polling stratēģija, NAPI, gredzena dziļums, bloķēto pavedienu pulks) visi ir identiski, iekļauj vienā grupā; vidējais starp grupām ir aizliegts. Apvienojot rezultātus no dažādām hostēm, laika patēriņš tiek ņemts kā ģeometriskā vidējā vērtība no katra hosta mediana; implementācijas nosaukums saglabā bibliotēku, kas faktiski uzvarēja konkrētajā hostē; laika patēriņa un paātrinājuma koeficienta mērvienības ir tās pašas kā augstākajā tabulā.
+Tālāk esošajā tabulā ir norādīta ātrākā hio implementācija un labākais konkurents katram scenārijam. Paātrinājuma koeficients tiek aprēķināts pēc taisnīguma grupām: vienā grupā nonāk tikai rindas, kurās pilnībā sakrīt lapu kešatmiņas režīms (buffered / direct), izpildes vides pavedienu skaits un aparatūras konfigurācija (preset, lapas izmērs, pollings stratēģija, NAPI, gredzena dziļums, bloķēšanas baseins) – vidējo starp grupām nav pieļauts. Apvienojot datus starp hostām, izpildes laiks ir visu hostu mediānu ģeometriskais vidējais; implementācijas nosaukumā saglabā konkrētā hostā faktiski uzvarējošo bibliotēku; izpildes laika un paātrinājuma vienības atbilst iepriekšējai tabulai.
 
-| Scenārijs | Grupa | hio implementācija | Labākais konkurents | hio mediānlaika patēriņš | Konkurenta mediānlaika patēriņš | Paātrinājuma koeficients |
+| Scenārijs | Grupa | hio implementācija | Labākais konkurents | hio mediānais laiks | Konkurenta mediānais laiks | Paātrinājums |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | dns/codec_encode_query | buffered / t0 / p:legacy | hio | hickory | 49.3 | 744.8 | 15.1 |
 | dns/singleflight_64 | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 211,043 | 3,004,803.2 | 14.2 |
@@ -223,7 +223,7 @@ Apakšējā tabulā ir norādīta ātrākā hio implementācija un labākais kon
 | dns/cache_hit | buffered / t1 / p:balanced interrupt | hio | tokio-table | 59 | 17.9 | 0.3 |
 | slab/insert_remove | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 11.8 | 3.2 | 0.3 |
 
-![Ģeometriskais vidējais hio paātrinājuma koeficients attiecībā pret labāko konkurentu](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
+![hio ģeometriskais vidējais paātrinājums attiecībā pret labāko konkurentu](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
 
 
-Datus savākušas `./bench/bench.js`, veidojot natīvo kompilāciju katrā hostē; kā paraugu tiek ņemta mediāna; ja parauga absolūtā novirze pārsniedz 10% no mediana vai P95 pārsniedz 1,5 reizes mediana, tiek veikta pārtestēšana, izvēloties grupu ar mazāku dispersiju un reģistrējot pārtestēšanas reižu skaitu. Pārsliktajām un pārējām rindiņām pilnīgie izejdati tiek saglabāti `bench/bench/data/*.json` un netiek iekļauti nevienā vidējā.
+Dati savākti ar `./bench/bench.js` natīvā kompilācijā katrā hostā; paraugi ņemti kā mediānas. Ja absolūtā novirze pārsniedz mediānu par 10 % vai P95 pārsniedz mediānu 1.5 reizes, tiek veikta pārtestēšana – izvēlas mazāk izkliedēto grupu un reģistrē pārtestēšanu. Aizgriezto un pārējo rindu pilnie izejas dati tiek saglabāti `bench/bench/data/*.json` un netiek iekļauti nevienā vidējā.

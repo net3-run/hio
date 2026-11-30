@@ -5,7 +5,7 @@
 /// Every extra retry saves `total - 1` claim attempts on a fan-in whose one busy
 /// channel is refilled by its own producer, and costs at most one delayed sweep
 /// for the other ready channels.
-pub(crate) const SKEW_MAX: u8 = 2;
+const SKEW_MAX: u8 = 2;
 
 /// Dispatch ordering policy when multiple selected channels are ready simultaneously.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

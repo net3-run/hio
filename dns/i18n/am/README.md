@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio የዲኤንኤስ ግለጫ መዋቅር። በአንድ-ኮር አሲንክሮኑስ ራንታይም ውስጥ የሞዶ ማግኛ ጥያቄዎችን ያጠናቅቃል፣ `getaddrinfo` ያለውን ተከላካዊ ጌጋ-ሚያገጥ ጥሪ ወደ ቲረድ ፖል አልጨመረም። ሶኬቶች ከ [hio_net](https://docs.rs/hio_net)፣ የማረኛ/የመልኩ ዲቫይሰር ስርጭት ከ [hio_trait](https://docs.rs/hio_trait) ይመጣሉ።
+የhio DNS ማብራሪ ሥርዓት። በአንድ-ኮር አሲንክሮነስ ራነታይም ውስጥ የዴታ ማግኘትን ያጠናቅቃል፣ `getaddrinfo` የመሳይ ግጭታዊ ጥላ ወደ ሽፍት ግምገማ አያሳል። ሶኬቶች [hio_net](https://docs.rs/hio_net) ከሚዞሩ፣ የመቀበል-መልቀቅ ዳይቨር ልማድ [hio_trait](https://docs.rs/hio_trait) ከሚዞሩ።
 
 የማግኛ መልእክቶች በቋሚ ስታክ ባፍር ይጻፋሉ፣ መልሶች በመጀመሪያው መልእክት ላይ ይገለጹ፤ ግለጫ ውጤቶች በቶታል ጊዜ (TTL) በኮር ውስጥ ይቀመጣሉ፣ ልክ በተፈላጊ ጊዜ ተፈላጎት ጥያቄዎች አንድ ጊዜ ብቻ መረብ መልእክት ይልካሉ። ድብልቅ-ስታክ ሞዶዎች በRFC 8305 መሰረት `A` ከ `AAAA` ጋር በአንድ ጊዜ ይገለጹ፣ ከዚያም በተዘምተው አድራሻ ዝርዝር ተጋጣሚ ማገጣጠሚያ ይገነባል።
 
 ## ዋና ባህሪያት
 
-- ያለ-ሂፕ ድመት ኮድ/ዲኮድ፦ `encode_query` ጥያቄውን ወደ 512 ባይት ስታክ አረፊት ይጻፋል፣ `decode_reply` መልሱን በፋሌ ሙያ ያንብባል። የጥቃዕት ግሌጭቶች ለባህሪ ተወጣ ውጤቶችን ብቻ ይፈቀዳሉ፤ ግሌጭት ቁጥር፣ ዓላማ ድንበር እና ስም ርዝመት ገደቦች አሉ፣ ጥቃዕት ዙር ግሌጭት `PointerLoop` ወይም `MalformedPkt` ይሰጣል።
+- ያለሕትም ምርጫ/ግልባጻ፦ `encode_query` ጠያቂውን ወደ 1232 ባይት ስታክ ሱፍ ያስገባል፣ EDNS0 OPT ምዝገባ 1232 ባይት UDP ንጽህና ያገልግላል፤ `decode_reply` መልሱን በራሱ ቦታ ይነበባል እና OPT ይቃረባል። የመጭመቅ አመራሮች ቁልፎች ብቻ በቋሚ ኃይል ወደ ጀርባ መጓዝ ይችላሉ፤ የጓዝ ጊዜ፣ የዓላይ ሽፍት እና የስም ርዝመት ሁሉም ወሰን አላቸው፤ ነጋቢ የዘውግ አመራሮች `PointerLoop` ወይም `MalformedPkt` ያገኛሉ።
 - ቀጣይ ቶታል-ጊዜ ካሽ፦ ቋሚ ገደብ ያለው ሁለት-ቅርንጫፍ ሲ.አሪ.ውይ፣ ሴቶች ከተጠግቀዉ ሰንሰለት ይጠቀማሉ፣ ካሽ ወደ ወሰን ገባ በኋላ አይጨምርም። እያንዳንዱ ተከታያ ልክ ጫና ጊዜ ይመዘገባል፣ 1 Hz ቅረት ሕብሪ ያገጉ ተከታዮችን ያደንቃል።
 - በጊዜ ላይ ያሉ ጥያቄዎች ማጣመር፦ ልክ `(domain, type)` ያሉ ተፈላጎት ጥያቄዎች አንድ `Notify` ይጋራሉ፣ የመጀመሪያው ጠቋዊ ብቻ መረብ ይነሣል፣ የሚቀጥሉት ጠቋዮች በተቀባሉ በኋላ ተመሳሳዩ ውጤት ያነብባሉ። ጠቅላላው ተቆርጠው ከሆነ የጊዜ ማለፊያ ውጤት ይለጥፋል፣ የተቀመጡት ተከታዮች ለሁልጊዜ አይቆዩም።
-- ድብልቅ-ስታክ ምርጥ፦ መጀመሪያ `AAAA` ከ `A` ጋር በአንድ ጊዜ ይጠይቃል፣ የተሳካው ስድስት ወዲያውኑ ይጠቀማል፤ `A` መጀመሪያ ሲሳክ ሌላኛው ስድስት 50 ሚሊ ሰከንድ ትግል ጊዜ ያገኛል፣ አንድ ስድስት ሲጫነ ወይም ባዶ ሲሆን ሌላኛው ስድስት እስከ ጫና ጊዜው ድረስ ይጠብቃል፣ በአንድ ስድስት ጫና ምክንያት በጊዜ ቀድሞ አይቆምም። ማገጣጠሚያ ከተገነባ በIPv6፣ IPv4 ተከታዩ ቅደም ተከተል ይሰጣል፣ በ250 ሚሊ ሰከንድ ክፍል ፈተንታ ይጀምራል፤ አንዱ በጊዜ ላይ ያለ ፈተንታ ሲጫነ ወዲያውኑ የቀጣይውን አድራሻ ይጀምራል፣ የመጀመሪያው ትል ማገጣጠሚያ ሁሉንም ትቶ ተዋጥተ ጥቋዮችን ይፈልጣል እና ሶኬቶቻቸውን ይገዛል።
-- UDP ከ TCP ሁለት መንገዶች፦ ፋሌ መልሶች በUDP ይሄዳሉ፤ `tcp` ባህሪ ሲገጥም እና ዲቫይሰሩ `TcpDriver` ሲያስፈጽም፣ ቅራ ምልክት ያላቸው መልሶች ወደ ሁለት-ባይት ርዝመት ቅድመ-ሐሰብ ያለው TCP ጥያቄ በራሱ ይቀየራሉ።
-- የሲስተም ውጫ፦ `load_system_cfg` `/etc/resolv.conf` እና `/etc/hosts` ያንብባል። ፋይሎች ሲጠፋ `127.0.0.1:53` ከባዶ ማገጣጠሚያ ሰንሰለት ወደ ማወሰን ይመለሳል፣ ሳንድብክስ እና Miri አካባቢዎች ውስጥ ባህሪ ተመሳሳይ ይሆናል።
+- ሁለት-ቅርጽ ፍጥነት ውድ፦ በተመሳሳይ ጊዜ `AAAA` እና `A` ይጠይቃሉ። `A` ቀርቶ ሲተሳክፍ `AAAA` 50 ሚሊሰከንድ የመሳተፊ ጊዜ ይቀበላል፤ `AAAA` ቀርቶ ሲተሳክፍ `A` ጥያቄውን ይቀጥላል፣ ሁሉም IPv6 ፈተኔዎች ሲጥፉ IPv4 ምዝገባ ብቻ እንደ ደረሰኝ እንዲኖር ለሆነው ምክንያት። አንዱ ቡድን ሲጥፋ ወይም ባዶ ሲሆን ሌላኛው ቡድን እስከ ጥያቄ ጊዜ ፈሳሽ ድረስ ይቀጥላል፣ በአንድ ቡድን ጥፋት ምክንያት በቀላሉ አይቀርም። የማገናኛ ጊዜ ላይ IPv6፣ IPv4 በተለያዩ ሁነታ ይተዋወቃሉ፣ በ250 ሚሊሰከንድ ማብ መካከል ፈተኔ ይጀምራሉ፤ አሁን ባለው ፈተኔ ሲጥፍ ቀጣይ አዶሮ ወዲያውኑ ይጀምራል፣ የመጀመሪያው ተሳክቶ ማገናኛ ሁሉንም የጥፋ ግብረ-ጥላ ይሰርጣል እና ሶኬቶቻቸውን ይሰረዛል።
+- UDP እና TCP ሁለት መንገዶች፦ የመደበኛ መልስ UDP ይሄዳል፣ የስም ማገናኛ ሶኬት እና የመቀበል ማከማቻ በማገናኛ ይሳለላሉ፤ `tcp` ባህሪ ሲከፈት እና ዳይቨር `TcpDriver` ሲፈጽም፣ ቆጣቂያ ቅርጫት ያላቸው መልሶች ወደ ሁለት-ባይት ርዝመት ቅድመ-አባላት TCP ጥያቄ በራስ-ራስ ይቀያየራሉ።
+- የስርዓት ቅጣት፦ `load_system_cfg` በUnix `/etc/resolv.conf` እና `/etc/hosts` ያነብባል፤ በWindows `%SystemRoot%\System32\drivers\etc\hosts` ያነብባል፣ እሁንም `localhost` የሁጃ አዶሮ ያክላል። ፋይል ሲጠፋ `127.0.0.1:53` እና ባዶ ምዝገባ ወደ ደረሰኝ ይቀራል፣ በሳንድብክስ እና Miri አካባቢ ተግባር ይመሳሳላል።
 
-## የሞዱል መዋቅር
+## የፋይል ቅርጫት
 
 - `src/codec.rs`፦ `QType`፣ `encode_query`፣ `decode_reply`፣ `DnsReply` እና የጥቃዕት ግሌጭት ጥበቃ።
 - `src/conf.rs`፦ `DnsCfg`፣ `parse_resolv_conf`፣ `parse_host_file` እና `load_system_cfg`።
 - `src/cache.rs`፦ `DnsCache`፣ `QueryKey`፣ LRU ሴት ሰንሰለት እና በጊዜ ላይ ያሉ ጥያቄዎች ማጣመር።
-- `src/resolver.rs`፦ `Resolver`፣ ለማገጣጠሚያ ሰንሰለት፣ ካሽ፣ UDP ጥያቄ እና TCP መመለሻ ኃላፍነት ባላት።
+- `src/resolver/`፦ `Resolver`፣ ምዝገባ፣ ማከማቻ፣ UDP ጥያቄ እና TCP ደረሰኝ ይቆጣጠራል፤ `mod.rs` የተጋራ ሁኔታ እና የተራ ጥያቄ መግቢያ፣ `future.rs` ዝግጁ ወይም ያልጨረረ መልስ አይነት፣ `udp.rs` እና `tcp.rs` ለሁለት ማስጓጋያ መንገዶች በተለየ።
 - `src/eyeball.rs`፦ አድራሻ ማዘመ፣ ድብልቅ-ስታክ ግለጫ ምርጥ እና ማገጣጠሚያ ምርጥ።
 - `examples/dns_resolve.rs`፦ ሙሉ ማሳያ ግለጫ፣ አድራሻ ማዘመ እና ምርጥ።
 
-## ጥቅም ማሳያ
+## አገልጋዮታት እና መስኮታት
 
 የሚከተለው ሙሉ የሚሠራ ማሳያ `examples/dns_resolve.rs` ተቀርክቶል፦
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! የሁለት-ቅርጽ ዴታ ማብራሪ እና ያገኙት አዶሮዎች ላይ ፍጥነት ውድ መጀመሪያ።
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! ፕሮግራሙ በወላጅ ሕትም ላይ ይሰራል፦ አንድ ግብረ-ጥላ የስም ማገናኛ እንደሆነ ይጫወቃል፣ ማብራሪው በሞክ ሀበቅ
+//! ሀበቅ እና ትክክል ግብጽ ምልክቶችን ይላካል እና ይቀበላል፣ ኤክሴኩተሩ ሞክ ሰዓትን ያሳድጋል። ስለዚህ የተቀመጡ አዶሮዎች ቅጽፍ በማንኛውም
+//! ፕላትፎርም ላይ ይመሳሳሉ።
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ሲከፈት፣ ናሙረው በተጨማሪ [`hio_dns::connect_happy`] በኩል ማብራሪ
+//! እና ማገናኛ ያደርጋል፦ ቀላል ቆጣቂያ ያላቸው UDP መልሶችን በTCP ያድጋል፣ ከዚያ ሁለቱም ተመሳሳይ የማገናኛ ፍጥነት ውድ ይተግብራል።
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// የናሙራ ማገናኛ ፖርት።
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// የናሙራ ማገናኛ ሁሉም መልሶች TTL።
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// ያልተተሳሰረ ስትሪሚንግ ሶኬት መክፈቻ እና መቆጣጠሪያ።
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// በሁጃ ጊዜያዊ ፖርት ላይ የግብጽ ሶኬት መተገብያ።
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// የመልስ ቅርጫት ቃን መገንባት፣ ቆጣቂያ ቅርጫ ተፈላጊ ከሆነ።
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` ጠያቂን ወደ መልስ መመለስ፣ አንድ የሁጃ አዶሮ መልስ ስጋ።
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // በጥያቄ መጨረሻ ላይ ያለው EDNS0 OPT ወደ መልስ አይመልሰም።
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` ወደ `127.0.0.1`፣ `AAAA` ወደ `::1` ያሉ መልሶች፣ እስከ ዘውጉ ተስፋሮ ድረስ።
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## የግለጫ ንድፊ
 
-`Resolver::resolve` በማገጣጠሚያ ሰንሰለት፣ ቶታል-ጊዜ ካሽ፣ በጊዜ ላይ ያለ ማጣመር፣ UDP ጥያቄ ተከታዩ ቅደም ተከተል ተከትሎ ይገኛል፣ የጠየቀውን አይነት አድራሻ ዝርዝር ይመልሳል። ሞዶ በቀሊ ጥር ይቀየራል እና የመጨረሻውን ነጥብ ያወጣል፤ IP አጻ በቀጥታ ከራሱ ይመልሳል።
+`Resolver::resolve` በምዝገባ፣ TTL ማከማቻ፣ የተጓዙ ማስተገጋጫ፣ UDP ጥያቄ ቅጽፍ ዋጋ ይሰጣል፣ የተጠየቀውን አይነት የአዶሮ ምዝገባ `AddrList` (`SmallVec<[IpAddr; 4]>`፣ የተለመዱ 1-4 አዶሮዎች ሕትም አይጠቀሙም) ይመልሳል። ዴታዎች ወደ ትንሽ-አዝዥ ይቀየራሉ እና መጨረሻውን ቆይ ይወገዳል፤ IP ቃፋዎች በራሳቸው ይመልሳሉ።
 
-`Resolver::resolve_auto` `tcp` ባህሪ ሲገጥም ይሠራል። በመጀመሪያ ተመሳሳዩን UDP መንገድ ይከተላል፣ ቅራ ምልክት ሲቀበል በራሱ ወደ TCP ጥያቄ ይቀይራል፣ ሙሉ ውጤትን በተመሳሳዩ ካሽ ውስጥ ይጻፋል።
+`Resolver::resolve_one` በተመሳሳይ ምዝገባ ጊዜ-ረጅም አንድ-አዶሮ መፈተኛ ነው፦ ስም ተመሳሳይ ከሆነ እና ምዝገባ ንዑስ አንድ ነብረት አዶሮ ብቻ ሲያሳይ `IpAddr` በቀጥታ ይመልሳል፣ ፊዩር አይፈጥርም፣ ለአንድ አዶሮ ብቻ እንደሚፈልግ የሚፈልግ ተጠቃሚዎች ይበልጥ ይስፋ። ሌሎች ሁኔታዎች `None` ይመልሳሉ፣ `resolve` ማከማቻ እና ሀበቅን ይቀጥላል።
+
+`ResolveFuture` ይመልሳል፦ አንድ-አዶሮ ምዝገባ ሲሁኑ ስም ማስተካከያ ይቃረባል፣ አንድ አዶሮ ብቻ ይቆጥራል እና በመጀመሪያ ፖሊንግ ጊዜ ይሰጠዋል፣ ምዝገባ ፍረግ እና ይህ ምድረግ በተጠቃሚው ውስጥ ይሞግላሉ፤ ማከማቻ ወይም ሌሎች ምዝገባዎች ሲሁኑ በመጀመሪያ ፖሊንግ ጊዜ ውጤት በቀጥታ ይሰጣል፤ እውነተኛ ጥያቄ ሲጀምር ብቻ ውሽጥ-ገባ እና ማስጓጋት ወጪ ይከሰታል፣ እና የሀበቅ ሁኔታ ማሽን በቴሬት ኦብጀክት ይገባል፣ ወደፊት አይነቶች አሁን ላቸውን ውስጣዊ ዓይነት ምርጫን አይወስዱ።
+
+`Resolver::resolve_auto` `tcp` ባህሪ ሲከፈት ይገኛል። ቀርቶ በተመሳሳይ UDP መንገድ ይሄዳል፣ ቆጣቂያ ቅርጫ ሲከበት በራስ-ራስ ወደ TCP ጥያቄ ይቀያየራል፣ ሙሉውን ውጤት ወደ ተመሳሳይ ማከማቻ ያስገባል፤ ኬርነል ከሽፍቱ ገደብ በላይ ግብጽ በራሱ ማከማቻ ላይ ሲቆጣጠር፣ ቆጣቂያ ቅርጫ ከሌለውም አልተገለጸም ምጃ ውጤት፣ በተመሳሳይ ሁኔታ ወደ TCP ይቀያየራል።
+
+`Resolver::resolve_txt` TXT ምዝገባዎችን ይጠይቃል እና ለእያንዳንዱ ምዝገባ ሁሉንም የጽሑፍ ቁጥብ ይመልሳል። TXT አዶሮ መልስ ስላልሆነ ወደ አዶሮ ማከማቻ አይገባም።
 
 `connect_happy` ተመሳሳይ በ `Resolver::resolve_auto` ይገጥማል ድብልቅ-ስታክ አድራሻዎችን፣ ስለዚህ ቅራ UDP መልሶች መጀመሪያ በTCP ይሞላሉ፣ ከዚያም ወደ ማገጣጠሚያ ምርጥ ይገባሉ።
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## ኮድ/ዲኮድ ንድፊ
 
-`QType` `A` ወይም `AAAA` ይገልጻል። `encode_query` በጠቋዮቹ 512 ባይት አረፊት ውስጥ አንድ ወሰን-ጠያቂ ጥያቄ ይጻፋል እና ርዝመቱን ይመልሳል፤ `decode_reply` የጋሻ ቁጥር፣ መልስ ቅል እና የጥቃዕት ግሌጭት ይፈትሳል፣ ቅራ ምልክትን፣ ትንሽ ቶታል-ጊዜ እና አድራሻ መዝገብ ይሰላል።
+`QType` `A`፣ `AAAA` ወይም `TXT` ያመለክታል። `encode_query` በተጠቃሚው 1232 ባይት ሱፍ ውስጥ EDNS0 OPT ያላቸው ተደጋጋሚ ጥያቄ ያጽፋል እና ርዝመቱን ይመልሳል፤ `decode_reply` የግብረ-ጥላ ቁጥር፣ የመልስ ቅርጫ እና የመጭመቅ አመራሮችን ያረጋግጣል፣ ቆጣቂያ ቅርጫ፣ ዝቅተኛ TTL እና አዶሮ ምዝገባዎችን ያውጣል። `decode_txt_li` በተመሳሳይ ግብጽ ውስጥ ያሉ TXT ምዝገባዎችን ያብራራል።
 
 ## የውጫ ንድፊ
 
-`DnsCfg` የነጠላ ማገጣጠሚያ ዝርዝርን፣ ማገጣጠሚያ ሰንሰለትን፣ አንድ ጥያቄ ጧና ጊዜ እና ሙሳ-ዙር ቁጥር ይቀምጣል። ፋሌ ጧና ጊዜ 250 ሚሊ ሰከንድ፣ ሁለት ሙሳ-ዙር።
+`DnsCfg` የስም ማገናኛዎች ምዝገባ፣ ምዝገባ፣ አንድ-ጊዜ ፈሳሽ እና የማደገስ ቅጽፍ ይቆጥራል። ትርፉ ፈሳሽ 250 ሚሊሰከንድ፣ ሁለት ዙር ማደገስ። `with_host_map` ወደ `AddrList` ሊቀየር የሚችል ማንኛውንም ዋጋ ይቀበላል፣ `HashMap<String, Vec<IpAddr>>` እና `parse_host_file` ውጤቶች በቀጥታ ይተመጫሉ።
 
 `parse_resolv_conf` እና `parse_host_file` የሙሉ ጽሑፍ ግለጫ ጥቋዮች ናቸው፣ ለፋይል ሲስተም አይገቡም። `load_system_cfg` የመስኮት ፋይሎችን ያንብባል እና ወደ ውጫ ይገባል፤ ፋይሎች ሲጠፋ ላብ-ሎክ ማገጣጠሚያ እና ባዶ ማገጣጠሚያ ሰንሰለት ይቀራል።
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` በIPv6፣ IPv4 ተከታዩ ቅደም ተከተል ዓላማ አድራሻ ዝርዝር ይፈጥራል።
 
-`race_resolve` ሁለቱን አድራሻ ስድስቶች በአንድ ጊዜ ይገልጻል፣ የመጀመሪያው ባቻ ስድስት ወዲያውኑ ይጠቀማል፣ ሌላኛው ስድስት 50 ሚሊ ሰከንድ ትግል ጊዜ ያገኛል።
+`race_resolve` በተጣመሩ ቅጽፍ ሁለት ነብረት አዶሮዎችን ያብራራል። `A` ቀርቶ ሲደርስ `AAAA` 50 ሚሊሰከንድ የመሳተፊ ጊዜ ይቀበላል፤ `AAAA` ቀርቶ ሲደርስ `A` ይቀጥላል፣ IPv4 ደረሰኝ ምዝገባ ይቆጠራል።
 
 `race_connect` በተዋሃደ ክፍል ለእያንዳንዱ ማገጣጠሚያ ፈተንታ ይጀምራል፣ የመጀመሪያው ትል ውጤት ከተመለሰ የቀሩትን ጥቋዮች ይፈልጣል።
 

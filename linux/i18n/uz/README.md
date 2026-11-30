@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio runtimeining Linux orqasi, to'g'ridan-to'g'ri `io_uring` asl yadro interfeysi asosida amalga oshirilgan bo'lib, yadro bajarish aylanmasiga topologiya aniqlash, aralash uyg'otish, mustahamlashgan fayl slotlari, TCP, yadro TLS, UDP to'plamlash va segment birlashtirish, Unix domen soketlari hamda fayl asinxron primitivlarni taqdim etadi.
+hio runtime'ining Linux backendi, bir vaqtda `io_uring` tugash turlidagi va `epoll` tayyorlik turlidagi hodisa sikllarini taqdim etadi; bitta yadorda ishlaydigan ijro sikli uchun topologiya aniqlash, potoklararo uyg'otish, doimiy fayl o'rni, TCP, yadro TLS, UDP partiya qayta ishlash va bo'limlashuv jamlash, Unix soha soketlari hamda fayl asinxron primitivlarini taqdim etadi.
 
-Komplekslash turlidagi yadro so'rovlari qaytarilguncha buffer va deskriptor holatini saqlab turadi, oddiy tizim potoklari esa hech qanday halqaga tegishli emas. `hio_linux` halqa namunasini, yo'ldagi slotlarni va buffer havuzini bitta ishchi yadrosiga mustahamlashtiradi, faqat potoklar orasida umumiy uyg'otish qo'li `LinuxWake` ni ulashadi; uyg'otish birinchi navbatda umumiy atom uyg'ongan bayroq orqali amalga oshadi, xuddi bir jarondagi ishchi yadro to'g'ridan-to'g'ri xabar halqasi orqali kompletsiya hodisalarini yetkazishi mumkin.
+Bir release runtime muhiti asosida backendni avtomatik tanlaydi: yangi yadro `io_uring` dan foydalanadi, eski yadro yoki cheklangan konteynerlar `epoll` ga orqaga qaytadi. Ikkala sikl bir xil ochiq turlarni ulashadi; `LinuxDriver` va har bir handle kompilyatsiya davridagi backend enum'iga teng, protokoli qatlam real implementatsiyani anglash majburiyatiga ega emas.
+
+Tugash turlidagi yadro so'rovlari qaytishgacha bufer va tavsif holatini ushlab turadi, oddiy tizim potoki esa hech qanday halqaga tegishli emas. `hio_linux` halqa instansiya, yo'lda bo'lgan slotlar va bufer havuzini bitta ish yadrosiga mahkamlaydi, faqat potoklararo uyg'otish handle `LinuxWake` ni ulashadi; uyg'otish birinchi navbatda umumiy atomik uyg'onish belgisi orqali amalga oshiriladi, bir jarayondagi ish yadrosi to'g'ridan-to'g'ri xabar halqasi orqali tugash hodisalarini yetkazadi.
 
 ## Asosiy xususiyatlar
 
+- Ikkala backend avtomatik moslashuvi: `LinuxBackend` avtomatik, majburiy `io_uring` va majburiy `epoll` ni farqlaydi; avtomatik rejim aniqlash natijasini jarayon darajasidagi uch holatli keshga saqlaydi (noma'lum, mavjud, mavjud emas). Noma'lum bo'lganda avval `io_uring_disabled` ni tekshiradi, so'ng real halqa yaratadi; muvaffaqiyat mavjud deb, qobiliyatsizlik rad etish mavjud emas deb yoziladi; mavjud bo'lganda to'g'ridan-to'g'ri halqa yaratiladi, runtime'da bloklansa mavjud emas deb o'zgartiriladi; mavjud emas bo'lganda to'g'ridan-to'g'ri `epoll` ga o'tiladi. Vaqtinchalik resurs yetishmasligi faqat orqaga qaytish, keshni o'zgartirmaydi.
+- Muvaffaqiyatsizlik darhol orqaga qaytish: `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` yoki `EINVAL` qaytarsa doimiy mavjud emas deb belgilanadi va `epoll` ga o'tiladi; `io_uring_disabled=2` tizimida aniqlash o'tkazilmaydi. Vaqtinchalik yetishmaslikdagi qolgan xatolar o'z holicha yuqoricha tashlatiladi va keshlanmaydi.
+- Handlelar orasidagi backendlarda darhol xato: `epoll` sikli soket yoki faylni `io_uring` haydovchisiga topshirsangiz `InvalidInput` qaytadi, shu siklgan tegishli bo'lmagan deskriptorlarga tegilmaydi.
 - Qoplamsiz yadro interfeysi: submit navbat bandlari, complete navbat bandlari va umumiy halqa boshi yadro ABI ga mos ravishda baytma-bayt xaritalanadi, kompilyatsiya davridagi o'lcham va offset da'voslari orqali tekshiriladi, uchinchi tomon qoplam kutubxonalari orqali o'tmaydi.
 - Bosqichma-bosqich xususiyat muzolari: halqa tashkil etish yadro versiyasining qo'llab-quvvatlash darajasiga qarab `EINVAL` bayroqlarini ortga qaytaradi, operatsiya kodlarini aniqlash va halqa deskriptorlarini ro'yxatdan o'tkazish mumchin darajada yoqiladi, mavjud bo'lmaganda umumiy yo'lga qaytadi.
 - Aralash inter-yadro uyg'otish: `LinuxWake` uyg'ongan bayroq, `eventfd` va maqsad halqa deskriptorini saqlaydi; maqsad yadro uxlamagan holda tizim chaqiruv ishlatilmaydi, ishchi yadrolar orasida `IORING_OP_MSG_RING` nol-handle yetkazish afzal ko'riladi, oddiy potoklar esa `eventfd` ga qaytadi.
@@ -17,41 +20,43 @@ Komplekslash turlidagi yadro so'rovlari qaytarilguncha buffer va deskriptor hola
 - Bir martalik slot qidiruv: completion event bitta `get_checked_mut` orqali generatsiyani tekshirib slotni oladi; ochilgan yoki muddati o'tgan yakuniy hodisalar to'g'ridan-to'g'ri tashlanadi, jadval qayta so'ralmaydi.
 - Sinxron destruksiya: `LinuxFile` va `LinuxSock` yadro `Rc<OwnedFd>` ni ulashadi, yo'ldagi amallar har biri klonni ushlaydi; `Drop` default `file_drop` / `sock_drop` orqali chaqiruvchi thread'da bekor qilishga xavfsiz tarqatadi, vazifa navbatiga qo'shilmaydi.
 - Shartli bo'sh tarqatish: `has_dirty_reclaim` faqat slab'da qayta tarqatish mumkin bo'lgan sahifa paydo bo'lganda, tarqatish hook ro'yxatga olinganda yoki vaqtinchalik buffer saqlash chegarasidan oshganda true qilinadi; bo'sh aylanish avarasi shuning uchun cheksiz bloklini ham bo'sh aylanmaydi.
-- Perpendikulyar xususiyat bo'limlari: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` har biri mustaqil gate kompilyatsiya orqali boshqariladi; Linux bo'lmagan maqsadlar ham normal kompilyatsiya qilinishi mumkin, faqat `LinuxError` eksport qilinadi.
+- Ortogon xususiyat bo'limlari: `uring`, `poll` va `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` har biri mustaqil eshik kontrolli bilan kompilyatsiya qilinadi; Linux bo'lmagan maqsadlar bo'sh kutubxona sifatida kompilyatsiya qilinadi, bu yuqori darajadagi ish maydonining kross-platform tekshiruvini amalga oshirishini ta'minlaydi.
+- Qattiq qism va muhit aniqlashi: `tune` moduli `topology/core_type` va `cpu_capacity` ni o'qib Perf/Eff yadrolarini farqlaydi (fayl yo'q yoki qiymat noma'lum bo'lsa barchasi Perf deb olinadi), ushbu jarayonning cgroup v2 `cpu.max` (yoki v1 `cpu,cpuacct` o'rnatishidagi `cpu.cfs_quota_us`) ajdod zanjiri orqali CPU kvotasini aniqlaydi, ACPI platforma darajasi yoki batareya holati asosida past quvvat rejimini aniqlaydi; `profile_env` natijalarni `ProfileEnv` ga yig'adi. `probe_eff_cpu_li` bir xoni aniqlash ichida energo samarali yadrolar ro'yxatini beradi, `confine_eff_cpu` bloklovchi worker'ni ushbu to'plamga cheklaydi, `bind_local_numa` birinchi ruxsat etilgan yadro uchun NUMA tuguni `MPOL_PREFERRED` ni o'rnatadi, topologiyaga ega bo'lgan chaqiruvchi to'g'ridan-to'g'ri `bind_local_numa_node` orqali tugunni ko'rsatadi; yadro qo'llab-quvvatlamasa, ruxsat yetarli bo'lmasa yoki tugun chegaradan tashqarida bo'lsa `false` qaytariladi va xato chiqmaydi.
+- Umumiy Linux primitivlari: topologiya, soat, signal dvigateli, partiya katalog skanerlashi, jarayon hosil qilish, umumiy xotira, fayl kuzatuv va yadro TLS [hio_linux_sys](https://docs.rs/hio_linux_sys) da markazlashgan holda implementatsiya qilinadi, ushbu crate faqat shartnoma bog'lash va qayta eksportni bajaradi.
 
 ## Xususiyat gate'lari
 
-| Xususiyat nomi          | Birga yoqiladigan                  | Yangi qobiliyatlar                                                                                                                                          |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Default bo'sh xususiyat | Yo'q                               | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                        |
-| `net`                   | Yo'q                               | Siyrak mustahamlashgan fayl slotlari jadvali, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                 |
-| `tcp`                   | `net`                              | `TcpDriver` implementatsiyasi, buffer halqasi orqali boshqariladigan paket qabuli (ichida `ENOBUFS` qayta to'ldirish) va `SEND_ZC` nol-copy yozish fallback |
-| `ktls`                  | Yo'q (`tcp` ni birga yoqish kerak) | `SOL_TLS` / `TCP_ULP` kalip o'rnatish va `AsKtlsFd`                                                                                                         |
-| `udp`                   | `net`                              | `UdpDriver` implementatsiyasi, 64 paket to'plam qabul-yuborish, GSO/GRO segment birlashtirish va bloksiz shafa tez yo'l                                     |
-| `uds`                   | `net`                              | `UdsDriver` implementatsiyasi, `AF_UNIX` yo'l va abstrakt soketlar orqali asinxron ulanish qabul-yuborish                                                   |
-| `fs`                    | Yo'q                               | `LinuxFile`, `FsDriver` aniq nuqta o'qish-yozish, `O_DIRECT`, `fsync`/`fdatasync`, oldindan ajratish va katalog boshqaruvi                                  |
+| Xususiyat nomi | Birga yoqiladigan | Yangi qobiliyat |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Standart xususiyat | `uring`, `poll` | Ikkala backend ham tanlanadi |
+| `uring` | Yo'q | `io_uring` tugash turlidagi sikl, xom halqa operatsiya kodi `op_code` |
+| `poll` | `hio_epoll` | `epoll` tayyorlik turlidagi sikl |
+| `net` | Yo'q | Ikkala backendda umumiy `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` doimiy fayl o'rni jadvali |
+| `tcp` | `net` | `TcpDriver`; `io_uring` bufer halqa boshqaruvidagi qabul qilish (`ENOBUFS` qayta to'ldirish bilan) va `SEND_ZC`, `epoll` tayyorlik haydovchisi orqali yuborish-qabul qilish |
+| `ktls` | Yo'q | `SOL_TLS` / `TCP_ULP` kalib o'rnatish; `tcp` bilan birga yoqilganda `LinuxSock` `AsKtlsFd` ni implementatsiya qiladi |
+| `udp` | `net` | `UdpDriver`, 64 paket partiya qabul-yuborish va bloklovmasi yo'q pulslash tez yo'li; `io_uring` da qo'shimcha GSO/GRO bo'limlashuv jamlash |
+| `uds` | `net` | `UdsDriver` implementatsiyasi, `AF_UNIX` yo'l va abstrak soket asinxron ulanish-qabul-yuborish |
+| `fs` | Yo'q | `LinuxFile`, `FsDriver` aniq nuqtadagi o'qish-yozish, `O_DIRECT`, `fsync`/`fdatasync`, oldindan ajratish va katalog boshqaruvi |
+| `signal` | Yo'q | `SignalDriver`, `LinuxSignal`; ikkala backendda umumiy `sigaction` processor va uyg'otish deskriptor sloti |
+| `shm` | Yo'q | `ShmDriver` va `LinuxShm` |
+| `proc` | Yo'q | `ProcSpawnDriver`, `proc_spawn` va `proc_kill` |
+| `tty` | Yo'q | `TtyDriver` va `LinuxRawGuard` |
+| `watch` | Yo'q | `WatchDriver`, katalog kuzatuv, jarayon tugash kutishi va xom deskriptor kutishi |
 
-`fs` va `tcp` ni birga yoqilganda, `LinuxDriver` qo'shimcha ravishda `SendFileDriver` ni implementatsiya qilib, conduit havuzi yordamida `splice` orqali fayldan soketga nol-copy transferni amalga oshiradi.
+Kamida `uring` yoki `poll` dan biri kerak, aks holda Linux maqsadi uchun kompilyatsiya muvaffaqiyatsiz bo'ladi. `fs` va `tcp` ni bir vaqtda yoqishda, `LinuxDriver` qo'shimcha `SendFileDriver` ni implementatsiya qiladi: `io_uring` pipe havuzi orqali `splice` ishlatadi, `epoll` `sendfile` dan foydalanadi.
 
 ## Fayl tuzilishi
 
+Ushbu crate faqat backend tanlash va portativ handle qatlamini saqlaydi, ikkala hodisa siklining implementatsiyasi alohida backend crate'larda joylashgan.
+
 - `src/lib.rs`: modul tuzilishi, xususiyat gate'lari va crate ildizidagi ochiq eksport.
-- `src/error.rs`: `LinuxError` va `io::Error` ga o'tkazish.
-- `src/topo.rs`: `LinuxTopo` topologiya tahlili (cgroup/cpuset kvotalariga rioya) va `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` yadro strukturalari, konstantalar, `op_code` va tizim chaqiruv qoplami.
-- `src/uring/ring.rs`: halqa xotira xaritalashi, submit va complete kursorlarini surish.
-- `src/uring/mod.rs`: `LinuxPlatform` va `LinuxDriver` hodisa aylanmasi implementatsiyasi.
-- `src/wake.rs`: atom uyg'ongan bayroq, `eventfd` va xabar halqasi orqali uyg'otish implementatsiyasi `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` bekor qilish va qaytarish holat mexanizmi hamda timeout primitivi.
-- `src/net.rs`: siyrak mustahamlashgan fayl slotlari, `LinuxSock`, `UnboundSock`, `LinuxBufPool` va `NetDriver`.
-- `src/bufring.rs`: yadro ro'yxatidan o'tgan buffer halqasi `PbufRing` va slotlarni qaytarib olish.
-- `src/tcp.rs`: `TcpDriver`, vektor qabul-yuborish va `MSG_FASTOPEN` ulanish.
-- `src/tcp_zc.rs`: boshqariladigan paket qabuli, buffer halqasi `ENOBUFS` o'zi tuzalishi va `SEND_ZC` nol-copy yuborish.
-- `src/ktls.rs`: `SOL_TLS` kalip strukturalari va `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO boshqaruv xabarlarini kodlash-dekodlash va mavjud bo'lmagan yadro uchun avtomatik fallback.
-- `src/uds.rs`: `UdsDriver` va yetim ulanish qabul deskriptorlarini qaytarib olish.
-- `src/fs.rs`: `LinuxFile` va `FsDriver` to'liq asinxron fayl, katalog va sinkronizatsiya primitivlari.
-- `src/splice.rs`: conduit havuzlash boshqaruvi va `SendFileDriver`.
+- `src/tune.rs`: P/E yadro turlari va energo samarali yadrolar ro'yxati, cgroup CPU kvotasi, past quvvat holati va NUMA lokal bog'lash aniqlashi.
+- `src/select/mod.rs`: `LinuxBackend` tanlash, bir martalik aniqlash, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` va har bir handle enum'lari uchun shartnoma forwardlash.
+- `src/select/net.rs`: Ikkala backendda umumiy `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, shuningdek `LinuxSock` uchun `AsKtlsFd` kalib o'rnatish.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Har bir haydovchi shartnomasini joriy backend bo'yicha `io_uring` yoki `epoll` ga oldiradi.
+- Topologiya, soat, signal dvigateli, partiya katalog skanerlashi, jarayon hosil qilish, umumiy xotira, fayl kuzatuv va yadro TLS hio_linux_sys tomonidan implementatsiya qilinadi, crate ildizi faqat `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` va kTLS interfeyslarini qayta eksport qiladi.
+- `io_uring` tugash turlidagi implementatsiya (yadro ABI, halqa, bekor qilish, uyg'otish, soketlar, bufer halqasi va fayl primitivlari) [hio_uring](https://docs.rs/hio_uring) da joylashgan.
+- `epoll` tayyorlik turlidagi implementatsiya [hio_epoll](https://docs.rs/hio_epoll) da joylashgan.
 - `examples/wake_cancel.rs`: potoklar orasida uyg'otish, asinxron nop va timeout buffer qaytarish demo.
 
 ## Ishlatish va interfeys
@@ -59,7 +64,7 @@ Komplekslash turlidagi yadro so'rovlari qaytarilguncha buffer va deskriptor hola
 Quyida keltirilgan to'liq ishlatish mumkin bo'lgan misol `examples/wake_cancel.rs` ga mos keladi:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Bitta Linux hodisa sikli ustida aralash uyg'otish, asinxron noop va muddati o'tgan bufer qaytarish.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Ishlatish namoyishi.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Xom noop va muddat sloti faqat tugash turlidagi backendda mavjud.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Oddiy tizim potoki halqa ushlab turmaydi, shuning uchun faqat hodisa sonini oshiradi.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Asinxron noop xuddi shu sikl orqali bajariladi.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Muddat bufer tirik qoldiradi, muddati o'tgach o'z holicha qaytariladi.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Backend tanlash
+
+- `LinuxBackend::Auto` standart ravishda avtomatik aniqlaydi: muhit o'zgaruvchisi `HIO_LINUX_BACKEND` birinchi navbatda, so'ng `/proc/sys/kernel/io_uring_disabled` o'qiladi, oxirg'ida bitta real `io_uring_setup` orqali tasdiqlanadi; muvaffaqiyatli yaratilgan halqa to'g'ridan-to'g'ri ishga qo'yiladi, qo'shimcha aniqlash halqasi yaratilmaydi.
+- `HIO_LINUX_BACKEND` `auto`, `uring`, `io_uring`, `epoll` va `poll` qiymatlarini qabul qiladi, boshqa qiymatlar uchun `InvalidInput` qaytariladi.
+- `LinuxDriver::with_backend` orqali backendni aniq ko'rsatish mumkin; kompilyatsiya qilinmagan backend so'roviga `Unsupported` qaytariladi.
+- `LinuxDriver::backend` haqiqatan ishlatilayotgan `IoUring` yoki `Epoll` ni qaytaradi.
+- `LinuxPlatform::new_driver` `LinuxDriver::new` ga teng, avtomatik rejim ishlatiladi.
+
 ### Asosiy driver va inter-yadro uyg'otish
 
 - `LinuxPlatform` `Platform` ni implementatsiya qiladi, `new_driver` orqali joriy potokka bog'langan `Rc<LinuxDriver>` va potoklar orasida uzatiladigan `LinuxWake` ni yaratadi.
-- `LinuxDriver` `IoDriver` ni amalga oshiradi (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), shuningdek `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` hamda holat kuzatuvi usullarini (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) taqdim etadi.
-- `LinuxWake` `RemoteWake` ni implementatsiya qiladi, `wake` oddiy potoklar uchun mo'ljallangan, `wake_from_core` chaqiruvchi potok driverga ega bo'lganda xabar halqasi orqali to'g'ridan-to'g'ri yetkazishni afzal ko'radi.
+- `LinuxDriver` `IoDriver` ni implementatsiya qiladi (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) va `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` hamda holat kuzatuv usullarini (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) taqdim etadi. `epoll` backendida xom halqa slotlari yo'q, shu kuzatuv usullari nol yoki `false` qaytaradi, yuborish usullari `Unsupported` qaytaradi.
+- `LinuxWake` `RemoteWake` ni implementatsiya qiladi, `wake` oddiy potoklar uchun, `wake_from_core` chaqiruvchi potok haydovchini ushlab turib ikkala uch ham `io_uring` bo'lsa xabar halqasi orqali to'g'ridan-to'g'ri yetkazishga afzallik beradi, aks holda `eventfd` ga orqaga qaytadi.
 - `op_code` ichki probe ishlatadigan `io_uring` operatsiya kodlari konstantalarini ochiq ko'rsatadi.
 
 ### Topologiya aniqlash va soat
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` xususiyati yoqilishi shart.
 
-- `UnboundSock` aniqli `io_uring` halqasiga bog'lanmagan asl soket deskriptorini qoplaydi (`AsRawFd` va `AsFd` ni implementatsiya qiladi, `domain` / `sock_type` orqali protocol familiya va turini ko'rish mumkin), `sock_adopt` orqali maqsad yadroga ko'chirilishi mumkin.
-- `LinuxSock` ixtiyoriy mustahamlashgan fayl slot indeksi (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`) ni o'rnatgan bo'lib, egallik shakllanishda slotni avtomatik ro'yxatdan olib chiqadi va deskriptorni yopadi.
-- `LinuxBufPool` va `LinuxManagedBuf` sahifa arena asosida boshqariladigan qabul bufferlarini taqdim etadi; yadro buffer halqasi ro'yxatidan o'tkazishni qo'llaydi (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` `NetDriver` ni amalga oshiradi (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, default `sock_drop`), shuningdek doimiy fayl jadvali kuzatuvi va polling interfeysini (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) taqdim etadi.
+- `UnboundSock` aniq hodisa sikliga bog'lanmagan quvvat soket deskriptorini o'raydi (`AsRawFd` va `AsFd` ni implementatsiya qiladi, `domain` / `sock_type` orqali protokoli oilasi va turini ko'rish mumkin), `sock_adopt` orqali maqsad yadrosiga ko'chirish mumkin.
+- `LinuxSock` `io_uring` yoki `epoll` variantlaridan tashkil topadi, `raw_fd`, `domain`, `sock_type` va `detach_fd` ni taqdim etadi; `io_uring` varianti doimiy fayl o'rni indeksi `fixed_idx` ga ega, ega huquqini bekor qilganda slot avtomatik ro'yxatdan o'tkaziladi va deskriptor yopiladi.
+- `LinuxBufPool` va `LinuxManagedBuf` sahifa arena boshqaruvi orqali qabul buferlarini taqdim etadi, kuzatuv: `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; `io_uring` varianti qo'shimcha `pbuf_active`, `enobuf_cnt` va to'g'ridan-to'g'ri `alloc` ga ega, `epoll` varianti yadro bit tavsiyalari orqali zaroratiga qarab ijaraga oladi.
+- `LinuxDriver` ning ikkala backend ham `NetDriver` ni implementatsiya qiladi (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, standart `sock_drop`); doimiy fayl jadvali kuzatuvi (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` ostida nol qaytaradi.
 
 ### TCP transfer va yadro shifrlash
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### Fayl operatsiyalari va nol-copy yuborish
 
-- `fs` xususiyati yoqilganda `LinuxFile` (`raw_fd` va `AsRawFd`) eksport qilinadi, `LinuxDriver` `FsDriver` ni amalga oshiradi: `direct_supported` tekshiruvi, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` va `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` dan o'tadi), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default `file_drop`, hamda `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- `fs` va `tcp` ni birga yoqilganda, `LinuxDriver` `SendFileDriver::send_file_raw` ni implementatsiya qiladi, yadro ichidagi juft conduitlarni keshda saqlaydi va `splice` orqali fayl oralig'ini stream soketga asinxron ko'chiradi.
+- `fs` xususiyati yoqilgach `LinuxFile` (`raw_fd` va `AsRawFd`) eksport qilinadi, `LinuxDriver` `FsDriver` ni implementatsiya qiladi: `Cap::direct_io` haqiqiy bo'lganda, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` da `SyncMode::Data` va `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` orqali, `epoll` da mos ravishda `fdatasync`, `SyncMode::Full` `fsync` orqali), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, standart `file_drop`, shuningdek `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `fs` va `tcp` ni bir vaqtda yoqishda, `LinuxDriver` `SendFileDriver::send_file_raw` ni implementatsiya qiladi: `io_uring` yadro ichidagi jujli pipe'larni keshga oladi va `splice` orqali fayl oralig'ini oqim soketiga asinxron ko'chiradi, `epoll` xuddi shunday nol nusxalash yuborishni `sendfile(2)` orqali bajaradi.
+- `io_uring` doimiy buferlarni qo'llab-quvvatlaydi: `register_buf_li` `IoSliceRaw` ro'yxati orqali `IORING_REGISTER_BUFFERS` ni ro'yxatga oladi, `file_read_fixed_at` va `file_write_fixed_at` slot indeksi bo'yicha `READ_FIXED` / `WRITE_FIXED` dan foydalanadi, har bir uzatishdagi sahifa qulflash xarajatini yo'qotadi; `unregister_buf_li` ro'yxatdan chiqaradi, haydovchi bekor qilinganda halqa yopilishidan oldin avtomatik ro'yxatdan chiqariladi.
+- `register_buf_li` `unsafe` usul: ro'yxatga olish davomida bufer manzili va uzunligi faol bo'lishi shart, ozod qilish yoki qayta ajratish mumkin emas. `epoll` backendida doimiy bufer jadvali yo'q, ro'yxatga olish `Unsupported` qaytaradi, ro'yxatdan chiqarish bo'sh amaliyot.
 
 ### Linux bo'lmagan cross-build
 
-Linux bo'lmagan maqsadlarda driver, tarmoq va fayl turlari eksport qilinmaydi, faqat `LinuxError` va `From<LinuxError> for io::Error` saqlanadi, yuqori darajadagi workspace ni macOS, Windows va boshqa muhitlarda cross-platform kompilyatsiya va tekshiruvni amalga oshirishini kafolatlaydi.
+Linux bo'lmagan maqsadlarda haydovchi, tarmoq va fayl turlari eksport qilinmaydi, crate tana qismi bo'sh, bu yuqori darajadagi ish maydoni macOS, Windows va boshqa muhitlarda kross-platform kompilyatsiya va tekshiruvni amalga oshirishini ta'minlaydi.

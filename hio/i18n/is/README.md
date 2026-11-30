@@ -6,11 +6,11 @@ Hvert lag er virkjað eftir þörf: net (TCP/UDP/UDS), skrár, DNS, TLS, HTTP-v�
 
 ## Aðalatriði
 
-- Eina háð: forrit skrifar aðeins `use hio::...`; bakendi og þáttapakkar eru samsettir statískt í eiginleikum, og vettvangsval fellur ekki á hverja hagi.
+- Eitt tengil: Notendur skrifa aðeins `use hio::...`, bakendar og sviðspakar eru stöðugt samþættaðir með eiginleikum, og vökvaval er ekki tekið við hverja hringköllun.
 - Eign kjarnans: einn `Runtime` hreyfði einn kjarna; verkefni þurfa ekki `Send`; stjórn, búfæri og öskja eru ekki milli þráða.
 - Statískir vettvangsnefni: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` eru tengd við markkerfið samsetningartíma; forritskódi er einlægður miðað við þetta.
 - Hagnýt stig: `RuntimeBuilder` leiðir út fullnæringargraða, bíðhamur og hámarksstærð blokköndum pól miðað við forföstud og hagnýtt greiningu; `Runtime::profile` ber fram raunveruleg gildi.
-- Tvískiptur inngangur: `Runtime::block_on` hreyfir handvirkt; `#[hio::main]` og `#[hio::test]` setja ein-kjarna eða sýmmetrískan fjöl-kjarna inngang samsetningartíma.
+- Tveggja stiga inngangspunktur: `Runtime::block_on` handvirkað, `#[hio::main]` og `#[hio::test]` samþætta ein-karna eða samhverfa fjölkersna-innanga í tölvutíma.
 - Lóðréttir eiginleikar: net, skrár, DNS, TLS, HTTP, boð, leiðir og fjöl-kjarnamynd eru hver um sig lakaðir; óvirkjöld lög komist ekki í háðamynstur.
 - Baremetal-framhliða: við `target_os = "none"` er samsett með `#![no_std]` + `alloc`; þáttategundirnar eru viðvarðar og vettvangseigin `Runtime` er fjarlögð.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` og `#[hio::test]` eru endurútgöfin af [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) undir `macro` eiginleika. Sjálfgefinn `mode = "master"`; við `mode = "each"` keyrir hver kjarni eigin afskrift og skilar gildi kjarna 0.
+`#[hio::main]` og `#[hio::test]` eru endurgreind með [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) undir `macro` eiginleika. Sjálfgefið `mode = "master"`; þegar `mode = "each"` keyrir hver karni sitt dæmi, og gildið frá karninum 0 er skilað.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Endurútgáfa mótta
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` opna tegundir samsvarandi crate eftir eiginleikum. `hio::time` veitir `sleep`, `timeout` og `interval`; `hio::topo` veitir topólögigreiningu, lista yfir notkunarkjarna og kjarnatengd.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` birta típúlaga frá samsvarandi pakkum eftir eiginleikum. `hio::time` veitir `sleep`, `timeout` og `interval`; `hio::topo` veitir greiningu á topölofíu, lista yfir tiltæk karni og karnabindingu.
 
 ## Eiginleikalokun
 
 | Eiginleiki | Opnaður með | Nýjar hæfni |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Sjálfgefið | `macro` | `Runtime`, vettvangsnefni og mörk-inngangur |
-| `macro` | Engin | `#[hio::main]`, `#[hio::test]` |
-| `mock` | `hio_mock` | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync` | Engin | `hio::sync` ein-kjarna samstillingarprím |
-| `mesh` | Engin | `hio::mesh` uppfærsla milli kjarna |
-| `chan` | `hio_chan/rt` | `hio::chan` blokkandi og asynkronar leiðir |
-| `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
-| `net` | Bakendi `net` | `hio::net` netgagna gerd |
-| `tcp` | `net` | `hio::tcp` TCP-straumar og hlustun |
-| `udp` | `net` | `hio::udp` datagram og fjölgaðar sendi og móttekni |
-| `uds` | `net` | `hio::uds` Unix-svæðisskrun |
-| `dns` | `net`, `udp`, `sync` | `hio::dns` leitar |
-| `fs` | Bakendi `fs` | `hio::fs` asynkronar skrár |
-| `tls` | `hio_tls/ktls` | `hio::tls` TLS-straumar |
-| `req` | `tcp`, `dns`, `tls`, `fs` | `hio::req` HTTP-vélti |
+| `macro`    | Engin                           | `#[hio::main]`, `#[hio::test]`                        |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`   |
+| `sync`     | Engin                           | `hio::sync` samstillandi kjarnaefni (ein-karni)       |
+| `mesh`     | Engin                           | `hio::mesh` fjölkersna-skipting                        |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokkandi og ósamstillandi raðir           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                                |
+| `net`      | Bakendi `net`                   | `hio::net` grunnskipan fyrir stíga                    |
+| `tcp`      | `net`                           | `hio::tcp` TCP straumar og hlustun                    |
+| `udp`      | `net`                           | `hio::udp` pakkasending og bulkasending/þef           |
+| `uds`      | `net`                           | `hio::uds` Unix svæðisstíga                          |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` leitaðill                                  |
+| `fs`       | Bakendi `fs`                    | `hio::fs` ósamstillandi skrár                        |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS straumar                              |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP viðskiptavinur                       |
 | `req-json` | `req` | JSON-beiðnukroppi |
-| `signal` | `hio_signal` | `hio::signal` boðstraumar |
-| `shm` | `chan` | `hio::shm` sameiginlegt minni |
-| `watch` | Bakendi `watch` | `hio::watch` skráa- og tengihlustun |
-| `proc` | Bakendi `proc` | `hio::proc` undirkerfi |
-| `tty` | Bakendi `tty` | `hio::tty` stjórnborðsupplýsingar |
+| `signal`   | `hio_signal`                    | `hio::signal` merkistraumar                          |
+| `shm`      | `chan`                          | `hio::shm` sameiginlegt minni                        |
+| `watch`    | Bakendi `watch`                 | `hio::watch` hlustun á möppur og uppsetningar       |
+| `proc`     | Bakendi `proc`                  | `hio::proc` undirferlar                              |
+| `tty`      | Bakendi `tty`                   | `hio::tty` upplýsingar um stöðvar                   |
 | `ext` | `fs`, `net` framleiðsla | Framleiðsla skráa- og netgagna vali |
 | `pass` | `uds` | Unix-svæði lýskjalfærslur |
-| `bare` | `hio_bare` | Baremetal bakendi |
+| `bare`     | `hio_bare`                      | Óstýttur bakendi                                   |
 | `full` | Allt | Fullkomin samsetning |
 
 `target_os = "none"` leyfir aðeins `bare`, `net`, `fs` og `watch` lög: vettvangseigin `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` og `mock` eru ónotuð á baremetal, og virkjun gefur `compile_error!` með greinandi skýringu.

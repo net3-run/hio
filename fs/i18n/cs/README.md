@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Asynchronní vrstva souborového systému hio.
+Asynchronní vrstva souborového systému knihovny hio.
 
 Jedním otevřením, párem posuvných přenosů a skupinou volných operací pokrývá všechny požadavky storage engine na disk: čtení a zápis podle offsetu, tři úrovně perzistence, rezervování prostoru, cache advisories, vytváření katalogů, přejmenovávání a výpis.
 
@@ -21,31 +19,30 @@ Všechny parametry cesty mají vlastní nezávislý životní cyklus. Lokální 
 - Ovladač je kontext: `OpenOpt::new(driver)` zapamatuje ovladač, `open` vrací přímo `File`; `File` zároveň implementuje `AsyncReadAtRent`, `AsyncWriteAtRent` a `AsDriverFile`, čtení podle offsetu neposouvá kurzor a více čtenářů může sdílet stejný handle.
 - Tři úrovně synchronizace: `sync_data` vyčistí jen data, `sync_barrier` zapíše i metadata na disk, `sync_all` projde až za write cache zařízení (na macOS jde o `F_FULLFSYNC`).
 - Automatické skládání sektorů: `DirectBufWriter` vnitřně drží sektorově zarovnaný buffer, plný sektor se okamžitě zapíše na disk; při `flush` se poslední blok dokončí podle `FlushMode` — nulovým doplněním, nebo přečtením původního sectoru a zachováním jeho závěrečných bajtů. Na kritické cestě nedochází k alokaci z heapu.
-- Poolované streamování čtení a zápisu: `FileBufReader` a `FileBufWriter` vypůjčují bloky z [BufPool](https://docs.rs/hio_buf) podle potřeby, vyprázdněný blok se okamžitě vrací; nečinný handle nezabírá paměť.
+- Poolované proudové čtení a zápis: `FileBufReader` i `FileBufWriter` zapůjčují bloky z [BufPool](https://docs.rs/hio_buf) podle potřeby, po vyprázdnění je okamžitě vracejí; nevyužívané deskriptory nezabírají paměť.
 - Zero-copy bez křížových závislostí: `send_file` omezuje jen `SendFileDriver`, `AsDriverFile` a `AsDriverSock`, nejprve ověří, že soubor a socket pocházejí ze stejného ovladače, pak ovladač spustí `sendfile`, `SPLICE` nebo `TransmitFile`; tento balíček tedy nezávisí na žádném síťovém protokolu.
 - Lineární vlastnictví deskriptoru: `close` spotřebuje deskriptor a čeká na asynchronní uzavření ovladačem; destruktor ho uvolní synchronně v volajícím vlákně přes `file_drop`, s nulovou alokací a bez závislosti na spouštěči.
 
-## Struktura modulů
+## Rozložení souborů
 
-- `src/error.rs`: varianty `FsError` — `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` — alias `Result` a konverze na `std::io::Error`.
+- `src/error.rs`: odvětví `Io`, `InvalidSectorSize` a `DriverMismatch` chyby `FsError`, alias `Result` a konverze do `std::io::Error`.
 - `src/opt.rs`: řetězový builder `OpenOpt` pokrývající čtení/zápis, vytvoření, exkluzivní vytvoření, truncování, přidávání, přímý zápis, bypass cache a bits oprávnění.
 - `src/file.rs`: otevírání, posuvné přenosy, čtení s doplněním a zápis s vyprazdňováním, synchronizace, truncování, rezervace, advisories, metadata a zavírání `File`.
 - `src/op.rs`: volné funkce pro čtení/zápis celého souboru a správu katalogů, přijímají ovladač a cestu.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` a `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` i `FileBufWriter`, sdílená smyčka opakování po přerušení a dočasného ukládání.
+- `src/watch.rs`: `FileWatch`, který omezí sledování adresáře na jediný souborový název.
 - `src/send_file.rs`: `send_file` a `send_file_fallback`.
 - `examples/fs_direct.rs`: kompletní ukázka zápisu fragmentů nepravidelné velikosti bez bufferu s následným přečtením a ověřením pomocí poolovaného čteče.
 
-## Ukázka použití
+## Použití a rozhraní
 
 Následující kompletní spustitelný příklad odpovídá `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Sectorem zarovnaný zapisovač zapíše bloky liché délky do souboru bez mezipaměti a poolovaný čtenář je poté přečte zpět.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simulovaný backend drží celý příklad v paměti, takže ho lze spustit v jakémkoli prostředí aniž by se dotýkal skutečných deskriptorů. Každý future je
+//! poháněn malou smyčkou níže, není potřeba žádný crate pro executor.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Velikosti bloků předaných zapisovači – žádné nejsou sectorem zarovnány.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Adresář, do kterého příklad zapisuje.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Mezi kroky smyčky opakovaně dotazuje `fut` a pohání ho dokud nedojde k dokončení.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Předtím, než backend deklaroval podporu, simulovaný backend odmítal otevírání bez mezipaměti.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Bloky libovolné délky se streamově skládají do celých sektorů.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Nulový doplněk posledního sektoru se ořezá zpět na logickou délku.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Načteno zpět najednou přes jeden poolový blok – získají se přesně tyto bajty.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` vyzvedne spodní vrstvu `hio_trait::OpenOpt`, `driver` vrátí vázaný ovladač.
+`raw_opt` vyzve spodní `hio_trait::OpenOpt`, `driver` vyzve vázaný ovladač.
 
 ### Posuvné přenosy a správa úložiště
 

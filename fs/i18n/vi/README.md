@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Lớp hệ thống tệp bất đồng bộ của hio.
+Lớp hệ thống tập tin bất đồng bộ của hio.
 
 Với một lần mở, một cặp truyền định điểm và một nhóm thao tác tự do, nó bao phủ toàn bộ yêu cầu của engine lưu trữ đối với đĩa: đọc/ghi theo offset, ba mức persistence, dự phòng không gian, gợi ý bộ đệm, tạo thư mục, đổi tên và liệt kê.
 
@@ -21,31 +19,30 @@ Mọi tham số đường dẫn đều có vòng đời độc lập. Đường 
 - Driver chính là ngữ cảnh: `OpenOpt::new(driver)` ghi nhớ driver, `open` trực tiếp trả về `File`; `File` đồng thời thực hiện `AsyncReadAtRent`, `AsyncWriteAtRent` và `AsDriverFile`; đọc theo offset không đẩy con trỏ, nhiều reader có thể dùng chung một handle.
 - Ba mức đồng bộ: `sync_data` chỉ flush dữ liệu, `sync_barrier` đưa cả metadata xuống đĩa, `sync_all` đến sau bộ đệm ghi của thiết bị (trên macOS tương đương `F_FULLFSYNC`).
 - Tự động ghép sector: `DirectBufWriter` nội bộ giữ một buffer căn chỉnh sector, khi viết đầy một sector thì ngay lập tức ghi xuống đĩa; khi `flush` sẽ bổ sung khối cuối theo `FlushMode` — điền zero, hoặc đọc lại sector gốc để giữ các byte phía sau. Đường nóng không có phân bổ heap.
-- Đọc/ghi dạng pool: `FileBufReader` và `FileBufWriter` mượn khối từ [BufPool](https://docs.rs/hio_buf) theo nhu cầu, khi dùng hết là trả lại, handle nhàn rỗi không chiếm bộ nhớ.
+- Đọc/ghi theo dòng dùng pool: `FileBufReader` và `FileBufWriter` mượn khối từ [BufPool](https://docs.rs/hio_buf) theo nhu cầu, trả ngay khi xả xong, cụ nhàn rỗi không chiếm bộ nhớ.
 - Zero-copy không phụ thuộc chéo: `send_file` chỉ ràng buộc `SendFileDriver`, `AsDriverFile` và `AsDriverSock`; trước tiên xác minh tệp và socket cùng một driver, rồi giao cho backend kích hoạt `sendfile`, `SPLICE` hoặc `TransmitFile`; gói này do đó không phụ thuộc bất kỳ gói giao thức mạng nào.
 - Quyền sở hữu tuyến tính của handle: `close` tiêu thụ handle và chờ driver đóng bất đồng bộ; phân hủy thì qua `file_drop` giải phóng handle đồng bộ trên thread gọi, không phân bổ, cũng không phụ thuộc trình thực thi.
 
-## Cấu trúc module
+## Bố cục tập tin
 
-- `src/error.rs`: các nhánh `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` của `FsError`, alias `Result` và chuyển đổi sang `std::io::Error`.
+- `src/error.rs`: các nhánh `Io`, `InvalidSectorSize`, `DriverMismatch` của `FsError`, alias `Result` và chuyển đổi sang `std::io::Error`.
 - `src/opt.rs`: builder chuỗi `OpenOpt`, bao phủ đọc/ghi, tạo, tạo độc quyền, cắt ngắn, thêm, ghi trực tiếp, không bộ đệm và bit quyền.
 - `src/file.rs`: mở `File`, truyền định điểm, đọc bổ sung và ghi xả, đồng bộ, cắt ngắn, dự phòng, gợi ý, metadata và đóng.
 - `src/op.rs`: các hàm tự do cho đọc/ghi toàn tệp và quản lý thư mục, nhận driver và đường dẫn.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` và `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` và `FileBufWriter`, vòng lặp thử lại khi bị gián đoạn và lưu đệm chung.
+- `src/watch.rs`: `FileWatch`, thu hẹp giám sát thư mục xuống một tên tập tin duy nhất.
 - `src/send_file.rs`: `send_file` và `send_file_fallback`.
 - `examples/fs_direct.rs`: minh hoạ đầy đủ: ghi các mảnh lẻ bằng cách không bộ đệm, rồi đọc lại qua reader dạng pool để đối chiếu.
 
-## Ví dụ sử dụng
+## Sử dụng và giao diện
 
 Ví dụ hoàn chỉnh có thể chạy dưới đây tương ứng với `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Ghi các mảnh có độ dài lẻ vào tệp không đệm thông qua bộ ghi căn chỉnh sector, sau đó đọc lại bằng bộ đọc pool.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Bối sau giả lập lưu toàn bộ ví dụ trong bộ nhớ, nên có thể chạy ở bất kỳ môi trường nào mà không cần chạm tới bộ mô tả thực. Mỗi future đều được
+//! điều khiển bởi vòng lặp nhỏ bên dưới, không cần crate thực thi.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Kích thước mảnh đưa vào bộ ghi, đều không căn chỉnh sector.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Thư mục mà ví dụ ghi vào.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Dò `fut` giữa các bước vòng lặp, điều khiển nó cho đến khi hoàn tất.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Trước khi bối sau khai báo hỗ trợ, bối sau giả lập sẽ từ chối mở không đệm.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Mảnh độ dài bất kỳ, được nối dòng thành sector đầy.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Cắt phần đệm zero của sector cuối về độ dài logic.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Đọc lại một lần qua một khối pool, đúng nhận được các byte đó.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` lấy ra `hio_trait::OpenOpt` ở tầng dưới, `driver` lấy ra driver đã ràng buộc.
+`raw_opt` lấy ra `hio_trait::OpenOpt` bên dưới, `driver` lấy ra driver được liên kết.
 
 ### Truyền định điểm và quản trị lưu trữ
 

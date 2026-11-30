@@ -10,11 +10,8 @@ use hio_trait::{IoResult, text::TXT_FOREIGN_FILE};
 
 use crate::{file::BlockFile, pool::FsPool};
 
-/// Kernel cap of one scatter/gather call.
-pub(super) const IOV_CAP: usize = libc::IOV_MAX as usize;
-/// Kernel cap of one scatter/gather call on a non-Darwin target.
-#[cfg(not(target_os = "macos"))]
-pub(super) const IOV_CAP: usize = libc::UIO_MAXIOV as usize;
+/// Kernel cap of one scatter/gather call, shared with the POSIX layer.
+pub(super) const IOV_CAP: usize = hio_posix::MAX_IOV_CNT;
 
 /// Message returned when an open job finished without a descriptor.
 pub(super) const TXT_OPEN_NO_FD: &str = "open finished without a descriptor";

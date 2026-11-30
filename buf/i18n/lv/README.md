@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio izpildes vides bufera pamatslānis, kas viendatora notikumu ciklam nodrošina izlīdzinātu glabāšanu, kompaktus skatus, neatomārus lokālus īpašniekus, lappusesi izlīdzinātu bloku pulciņu un bez kastēšanas lasīšanas/rakstīšanas kombinētājus.
+hio darbības laika buferu pamatne, kas viendkodola notikumu ciklam nodrošina izlīdzinātu uzglabāšanu, kompaktus skatus, neatomārus lokālus īpašniekus, lappušu izlīdzinātu lappušu bloku rezervuāru un no iepakojšanas atbrīvotus lasīšanas-rakstīšanas kombinētājus.
 
-Pabeigtu lasīšanas/rakstīšanas izsaukumu laikā, kamēr kodols tur buferi, lietotāja režīmā nedrīkst atstāt ekskluzīvus rādinātājus, un pēc atgriešanās buferis jāatdod nemainīts. `hio_buf` šīs prasības iekodē tipos: adrese dzīves cikla laikā paliek stabila, īpašums tiek pilnībā pārdots un pēcāk atjaunots, neizdošanās vai atcelšana neatstāj neizmantotus piešķirjumus.
+Pabeigta veida lasīšanas-rakstīšanas izsaukumos, kamēr kodols tur buferi, lietotāja režīmā nedrīkst palikt ekskluzīvi rādītāji, un pēc atgriešanas buferis jāatgriež nemainīgā veidā. `hio_buf` fiksē šos ierobežojumus kā tipus: adrese dzīves ciklā ir stabila, īpašumtiesības tiek pilnībā pārsniegtas un atjaunotas, neizdošanās vai atcelšana neizraisa atlaižu noplūdi.
 
 ## Galvenās īpašības
 
@@ -12,30 +10,36 @@ Pabeigtu lasīšanas/rakstīšanas izsaukumu laikā, kamēr kodols tur buferi, l
 - Stabila adrese: iekļautā slodze pirms nodošanas kodolam tiek pacelta kopīgā blokā, žetona pārvietošana neiznīcina rādinātāju.
 - Kompakts skats: nobīdes tiek saglabātas `u32`, atkārtota sadalīšana neprasa piešķiršanu.
 - Neatomāri skaitītāji: viendatā ar parastiem veseliem skaitļiem tiek uzturēts īpašnieku skaits, izvairoties no atomārām komandām.
+- Kompakts maināms īpašnieks: `LocalBufMut` ar marķētu `Backing` ieliek "kailu atlaide" un "koplietošo galvuku" 32 baitu ietvarā; priekšējās robežas atpakaļņemšana vairs neprasa atsevišķu pamatadreses lauku.
+- Vienas atlaides saspraudes: `LocalBufMut::with_shared_cap` tieši atlaista galvuku un slodzi, pēc tam `freeze` tikai pārsniedz esošo galvuku, izlaižot otro atlaide.
+- Aktīvo bloku statistika: `BufPool::total_live_block_cnt` apkopo piecu izmēra klašu aktīvo bloku skaitu.
 - Pulciņa nulles kopēšana: sasaldēšana tikai pārdod īpašumu, bloks tiek atgriezts, kad atbrīvo pēdējo skatu.
 - Brīvo atgūšana: saskaņā ar aktīvo augsto līmeni tiek lemts, vai atcelt attēlojumu, vai uz vietas izmest mērāmo lappusi.
+- Lappušu izmēra vienādāšana: `page_byte` lasa procesa pamatlappušu, `io_align` ņem lielāko no pamatlappušu un `ALIGN_4K`, `page_round_up` / `page_round_down` izmanto lappušu bloku kartēšanai un atpakaļņemšanas pārsniedzumam; Apple Silicon 16 KiB lappušu netiek uzskatītas par 4 KiB.
 - Kļūda nezaudē buferi: kombinētājs atdod kļūdu kopā ar buferi.
 - Neobligais `bytes`: nodrošina `Bytes` un `BytesMut` apvalkus.
+- Pēc nokludināšanas `no_std` + `alloc`: kompilējam pat bez operētājsistēmas mērķa, `std` tikai pievieno standarta bibliotēkas kļūdu pārrakstīšanu.
 
 ## Failu izkārtojums
 
 - `src/lib.rs`: moduļu eksports, visi publiski tipi importēti no crate saknes.
 - `src/error.rs`: `BufError` un pārvēršana uz `io::Error`.
-- `src/sys.rs`: privātas sistēmas izsaukumi, lielo lappušu norādes, bloku attēlošana un atbrīvošana, mērāmo lappušu izmestana.
+- `src/sys.rs`: privātas sistēmas izsaukumi un lappušu izmēra kešatmiņa, lielā lappuša norāde, lappušu bloku kartēšana un atlaišana, pastāvīgo lappušu atmetšana.
 - `src/raw.rs`: `IoPair`, kā arī neobligās `bytes` atkarības ietvaros `ByteBuf` un `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` un `AlignedBuf`.
 - `src/slice.rs`: `Slice` un lasīšanas/rakstīšanas puses sadalīšanas paplašinājuma īpašības `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` un žetoni `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` un `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` un `ManagedBuf`, tīkla aizmugres daļas pārvaldīto saņemšanas buferu atkārtota lietošana; `new` konstruējot analizē `buf_len` izmēra klasē un kešatmiņo, `acquire` tieši izmanto šo klasi, pārsniedzot maksimālo klasi, ziņo par neatbalstītu.
 - `src/comb.rs`: četri kombinētāju īpašumi, kā arī `copy_managed` un `copy_managed_pooled`.
 - `examples/buf_basic.rs`: pilns darbojošs demonstrējums.
 
 ## Lietošana un saskarne
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf` kodola apskate: izlīdzināta uzglabāšana un kompakti skati, neatomāri lokālie īpašnieki,
+//! lappušu izlīdzināta lappušu bloku rezerve, kā arī aizdevuma tipa straumes kombinētāji,
+//! viss apdzīvots ar vienkāršu vienfaila izpildītāju uz fragmentāciju simulētās pārsūtīšanas.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Pašreizējā šķēlenī novada `fut` līdz pabeigšanai.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Katrs apakšā esošais simulētais pārsūtījums beidzas negaidot pamodināšanu — viena aizsteigas cilpa ir pietiekama.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Fragmenta avots: viena `read` izdod ne vairāk kā `frag` baitus.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // Drošība: no slodzes `pos` ir `take` lasāmi baiti,
+    // mērķa buferis satur `buf_cap()` rakstāmus baitus.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // Drošība: augstāk minētā kopija precīzi inicializēja pirmos `take` baitus.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Fragmenta galamērķis: viena `write` saņem ne vairāk kā `frag` baitus.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // Drošība: sadalīšanai katrs paša buferis atbilst derīgam tabulas ierakstam,
+      // `take` joprojām atrodas šajā lasāmajā intervālā.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // Drošība: `raw` ir vienīgais atzīme, kuru šajā izsaukumā neatjaunoja.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Pārvaldīto avotu: `fill_buf` aizdod logu ar ne vairāk kā `frag` baitiem.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Izlīdzināta uzglabāšana un kompakti skati. `slice_mut` atver rakstāmo logu,
+  // `read_exact` to piepilda, `into_inner` atgriež īpašnieku, pēc tam `slice`
+  // izlasa inicializēto priekšpusi bez atkārtotas atlaides.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Divi paša buferi tiek apvienoti vienā izkliedētās sakopas vektorā, ko izmanto vienā izsaukumā.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Lokāls īpašnieks. Sasprauda priekšpusa un sasprauds galss daļa kopā izmanto to pašu atlaide,
+  // griežumi neizraisa kopēšanu, bloks tiek atgriezts, kļūstot par vienīgo īpašnieku.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Lappušu bloku rezervuārs. Paņem mazāko piemērotās klases bloku, piepilda ar fragmentu lasīšanu un saspraud bez kopēšanas;
+  // sasprauda skata iznīcināšana atgriež bloku, brīvo lappušu bloku apgabalu nākamajā apgriezienā tiek atkartēts.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Aizdevuma tipa kombinētājs. `read_exact` piepilda fragmenta avotu, `write_all` iztukšo fragmenta galamērķi,
+  // `copy_managed_pooled` ļauj pārvaldītā lasītāja logam plūst caur to pašu rezervēto bloku.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Pilns darbojošs demonstrējums atrodams [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Pilnveida darbināms demonstrējums ir skatāms [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Saskarne
 
@@ -300,18 +301,17 @@ Pilns darbojošs demonstrējums atrodams [examples/buf_basic.rs](../../examples/
 - `cap` / `len` / `is_empty`: kapacitāte, redzamais garums un tukšuma pārbaude.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: pirmā bāta adrese un redzamais prefikss.
 - `clear` / `truncate` / `set_len`: slēpt visus baitus, saīsināt, mainīt redzamo garumu; `set_len` ir `unsafe`, pārsniedzot kapacitāti saīsinot līdz tām.
-- `hint_hugepage`: lūdz kodolam šo piešķirumu atbalstīt ar lielām lappusēm, `false` nozīmē netiek atbalstīts, atsaukts vai nav baitu, ko norādīt.
 
 Tukša vērtība izmanto karajo rādinātāju ar adresi `ALIGN_4K`, nulle garuma sagriezums joprojām ir derīgs; `Deref`, `AsRef` un `AsMut` visi norāda uz redzamo prefiksu. `IoBuf` žetons ir adrese, kapacitāte un garums, `IoBufMut` kodolam nodo arī visu kapacitāti.
 
 ### Kompakts skats
 
-`Slice<B>` uz apakšējā bufera saglabā `start..end`, divas nobīdes ievietotas `u32`, `Slice<Vec<u8>>` tieši 32 baiti, atkārtota sadalīšana neprasa piešķiršanu.
+`Slice<B>` saglabā `start..end` uz apakšējā bufera, divas nobīdes tiek saspiegtas `u32` formātā, `Slice<Vec<u8>>` 64 bitu mērķī ir tieši 32 baiti, 32 bitu mērķī 20 baiti, atkārtots griežums nenotiek.
 
 - `Slice::new` / `new_mut`: atbilstoši inicializētajam prefiksam un rakstāmajai kapacitātei pārbauda diapazonu; ārpus robežām atgriež `BufError::SliceOutOfBound`, ja beigu nobīde neiet `u32`, atgriež `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: atgriezt vai aizizmantot īpašnieku, pēdējie divi iziet no skata.
 - `start` / `end` / `range`: skata absolūtās nobīdes apakšējā bufērā.
-- `sub_slice` / `sub_slice_mut` / `flatten`: turpināt sadalīt vai apvienot divus skata slāņus vienā.
+- `flatten`: divu slāņu skati tiek apvienoti vienā, nobīdes ir attiecībā pret ārējo buferi.
 - `IoBufExt::try_slice` / `slice`: katram lasāmajam buferim izveidot skatu, `slice` ārpus robežām panikā.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: katram rakstāmajam buferim izveidot rakstāmo skatu.
 
@@ -354,6 +354,15 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 
 `LocalMutRaw` ir žetons, kas nodots kodolam; `LocalBufMut` `into_raw` nodo tā redzamo prefiksu, `into_raw_mut` nodo visu kapacitāti.
 
+### Lappušu izmērs un izlīdzināšana
+
+`ALIGN_4K` (4096) ir tikai tiešās I/O minimālā izlīdzināšana, kas nav vienāda ar kodola pamatlappušu: Apple Silicon pamatlappuse ir 16 KiB, daļēji arm64 Linux — 64 KiB. `PageArena` kartēšanas garumam, `discard_range` atpakaļņemšanas pārsniedzumam un aizmugres daļas `F_NOCACHE`/tiešās rakstīšanas nobīdei visiem jāaprēķina pēc pamatlappušu.
+
+- `page_byte`: pašreizējā procesa pamatlappuse; Unix to nosaka `sysconf(_SC_PAGESIZE)`; ar `feature = "std"` izmanto `OnceLock`, lai kešatmiņotu tikai vienu reizi, `no_std + alloc` katra reizi vaicā, neizmantojot `OnceLock`; Windows, Miri un kailais mērķis atgriežas pie `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())` — tiešai I/O un aprakstītāja līmeņa kešatmiņas bez pārsūtījumiem vienoti izmanto šo graudu.
+- `page_round_up` / `page_round_down`: garums tiek noapaļots uz augšu/uz leju pilnā pamatlappuse; uz augšu noapaļojot pārplūdu, piesātināšana līdz `usize::MAX`, atlaide joprojām tiek noraidīta ar izkārtojuma pārbaudi.
+- `PageArena`: `try_new` kapacitāti noapaļo uz augšu pilnā pamatlappuse, `len` vienmēr ir pamatlappušu daudzkārtīgs; `discard_range` iekšā saraujas tikai pilnā pamatlappuse, lappušu pārsniedze nekļūdīgi neskar vēl dzīvo apakšlappušu datus.
+
 ### Lappuses bloku pulciņš
 
 `SizeClass` ir piecu līmeņu bloku lielumi, `CLASS_CNT` ir 5.
@@ -375,12 +384,14 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 - `trim_idle_rss`: pieņem monotoni nanosekunžu skaitījumu, ar veselu eksponentu svara pārvietoto vidējo aprēķina augstā līmeņa, atceļ tukšo arenas attēlojumu vai uz vietas izmet mērāmo lappusi, atgriež atgūto skaitu.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktīvie bloki, attēlotos arenas un attēlojošo baitu skaits.
 - Klonēšana tikai pievieno roktāvu skaitītāju; pēdējā roktāva atbrīvošanas laikā pilnīgi tukšas arenas tiek nekavējoties attēlošanas atceltas, aizņemtās arenas tiek atbrīvotas, kad atgriež pēdējo bloku.
-- Īsteno `ReclaimHook`, `on_reclaim` nosūta uz `trim_idle_rss`.
+- `PoolInner` ievieš `ReclaimHook`, `BufPool` `on_reclaim` pārsūta uz `trim_idle_rss`.
+- `reclaim_weak`: atgriež koplietoša rezerves stāvoklim saistošu `Weak<dyn ReclaimHook>`. Hook pastāv līdz lappušu bloku apgabalam, reģistrējot atgūšanas hooku, nav nepieciešams turēt `Rc<BufPool>`, kas eksistē tikai `Weak` dēļ.
 
 `PooledBuf` ir izmantots rakstāmais bloks, dekonstruēšana, sasaldēšana vai žetona atbrīvošana atgriež bloku atpakaļ arenā.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: redzamais garums, bloka lielums, līmenis un garuma korekcija.
 - `as_slice` / `as_mut_slice` / `set_len`: redzamie baiti un `unsafe` garuma korekcija.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: visa bloka neinitializēts skats un pirmā baita adrese, netiek saīsināts ar `len`; izsaukumi, kas saglabā headroom/tailroom, ar `len` nulli var tieši adresēt jebkuru nobīdi, nav jākešatmiņo pamatadrese pats.
 - `freeze`: sasaldē redzamos baitus `LocalBuf`, virsotne tiek nomainīta ar bloka virsotni ar pielāgotu atbrīvošanas atgriezenisko saiti; pat ja visi pulciņa roktāvi tiek atbrīvoti, pēdējā skata dekonstruēšanas laikā bloks tiek atgriezts pareizajā arenā, tukša vērtība tiek atgriezta tieši.
 - Īsteno `IoBuf`, `IoBufMut` un `SetLen`; žetons `PooledRaw` tur visu bloku.
 
@@ -390,7 +401,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 
 - `read_exact`: aizpilda `0..buf_cap()`; pirmajā kārā buferi tieši nodod plūksmai, neieviež `Slice`, pilnīgi aizpildītu gadījumā tieši atgriežas, tikai daļēja lasīšana vai `Interrupted` ieiet turpinājuma ciklā; kapacitāte nulle tieši ir veiksmīga, pārsniedzot `u32::MAX` tiek noraidīts pirms nodošanas; avota priekšlaicīga beiga ziņo `UnexpectedEof`, plūksma, kas samazina buferi, ziņo `InvalidData`.
 - `write_all`: raksta visu inicializēto prefiksu; pirmajā kārā tāpat tieši nodod buferi, pilnībā uzrakstīts gadījumā tieši atgriežas; saņēmējs, kas neuzņem nevienu baitu, ziņo `WriteZero`.
-- `write_vec_all`: saskaņā ar `total_len` uzraksta visu vektoru, daļējās rakstīšanas laikā iekšējais kursors slēpj pieņemtos baitus, nākamais kursors turpinās no pareizās pozīcijas.
+- `write_vec_all`: pēc `total_len` uzraksta visu vektoru; daļējas rakstīšanas gadījumā iekšējais kursors slēp pieņemtos baitus, nākamajā ritā turpina no pareizās pozīcijas; atgriež `(rezultāts, pieņemto baitu skaits, oriģinālais vektors)`, kļūdu gadījumā dod rakstīto priekšpusi, izsaukējs ar to nosaka, vai var atkārtoti nospēlēt visu.
 - `read_exact_at`: ar `&self` no `off` sekojoši adresēta lasīšana, nobīde pārvietojas ar progresu; nobīžu summa, kas pārsniedz `u64`, raksta `BufError::OffsetOverflow`.
 - `write_all_at`: ar `&mut self` ekskluzīvi adresēta rakstīšana, izvairās no rakstīšanas sajaukšanas uz tā paša roktāva.
 
@@ -400,7 +411,8 @@ Katra metodes kļūdas gadījumā buferis tiek atgriezts kopā ar kļūdu.
 
 `copy_managed` un `copy_managed_pooled` kopēj pārvaldītā lasītāja katru izmantoto logu uz rakstītāju, logs vispirms tiek kopots uz starpproduktu, pēc tam `consume` atcelts, un tikai tad nodots rakstīšanai, tādējādi rakstīšana nelietoj lasītāja cikliskā buferi.
 
-- `copy_managed`: pirmajā kārā piešķir fiksētu 64 KB neapstrādātu `LocalBufMut` pagaidu uzglabāšanai, pēc tam katrā nākamajā kārā pēc `clear` izpilda `put_slice`.
+- Abi kopā izmanto to pašu ciklu: pagaidu bufera kapacitāte tiek pārcelti tikai jauna loga gadījumā, citā gadījumā tiek atkārtoti izmantots; logs vispirms tiek neizmainīti kopēts pagaidu bufērī ar `set_len`, pēc tam `consume` izslēdz.
+- `copy_managed`: pirmajā ritā atlaista fiksēta 64 KB bez galviņa `LocalBufMut` pagaidu buferis.
 - `copy_managed_pooled`: pirmajā kārtā no pulciņa ņem mazāko derīgo bloku logs izmēram, logs izaugot, līdz `K64`, visus līmeņus pārsniedzot raksta `InvalidInput`; starpprodukta bloks nāk no pulciņa, kļūdas vai atcelšanas gadījumā tiek atgriezts tieši.
 - Abi atgriež kopējo rakstītāja pieņemto baitu skaitu, skaitīšanas pārsniegums `u64` raksta `InvalidData`.
 
@@ -413,6 +425,17 @@ Ieslēgt neobligu `bytes` atkarību, `ByteBuf` apvalks neatmaināmu `Bytes`, `By
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, un divvirzienu pārvēršana ar `Bytes`; īsteno `IoBuf`, žetons ir `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; īsteno `IoBuf`, `IoBufMut` un `SetLen`, rakstāmā adrese aptver visu kapacitāti.
 
+### Funkcijas un kompilācijas vadīšana
+
+Pēc nokludināšanas ieslēgts `std`; izslēdzot, kompilē ar `#![no_std]` + `alloc`, izmantojams `aarch64-unknown-none`, `x86_64-unknown-none` un citos bez operētājsistēmas mērķos.
+
+- `default = ["std"]`: saglabā saimnieka uzvedību nemainīgu.
+- `std`: tikai pievieno `std::io::Error` pārrakstīšanu un pārsūta `hio_trait/std`, `thiserror/std` un iespējamo `bytes/std`.
+- `bytes`: iespējo `ByteBuf` un `ByteBufMut`; pats `bytes` izslēdz nokludinātās funkcijas, tāpēc ir pieejams arī `no_std`.
+- Unix `libc` atkarība izslēdz nokludinātās funkcijas, `--no-default-features` `#![no_std]` būvs tādēļ ir pieejams.
+
+Bez `std` `BufError` joprojām var pārrakstīt uz `hio_trait::IoError`, tikai `std::io::Error` pārrakstīšana tiek vadīta. Kailā mērķa lappušu bloku atlaide iet caur globālā atbrīvoja `alloc_zeroed`, atlaišana iet caur `dealloc`, `discard_chunk` atgriež `false`.
+
 ### Kļūdas
 
-`BufError` ir trīs variācijas `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` un `OffsetOverflow { off, delta }`, pārvēršana uz `io::Error` vienojoši tiek kartēta uz `InvalidInput`.
+`BufError` trīs varianti: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` un `OffsetOverflow { off, delta }`. Ar `std` iespējots, pārrakstīšana uz `io::Error` vienoti atbilst `InvalidInput`; ar jebkuru funkciju kombināciju var pārrakstīt uz `hio_trait::IoError`.

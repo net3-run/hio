@@ -27,11 +27,11 @@ use libc::{
 #[cfg(feature = "net")]
 use libc::{EV_EOF, EVFILT_WRITE};
 
+#[cfg(feature = "watch")]
+use super::WATCH_UDATA_BIT;
 #[cfg(feature = "net")]
 use super::inner::mark_pending_prefix;
-use super::{
-  CAP_SIGNAL, EVENT_BATCH_CAP, IDLE_CHANGE_CAP, MAX_TIMEOUT_SEC, MacDriver, WATCH_UDATA_BIT,
-};
+use super::{CAP_SIGNAL, EVENT_BATCH_CAP, IDLE_CHANGE_CAP, MAX_TIMEOUT_SEC, MacDriver};
 #[cfg(feature = "net")]
 use crate::net::ready_event;
 #[cfg(any(feature = "net", feature = "fs"))]

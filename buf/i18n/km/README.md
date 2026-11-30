@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-ជាន់មូលដ្ឋានប៊្លងក្នុងរបស់ hio runtime ផ្តល់ជូនការរក្សាទុករៀបចំតាមរន ទិដ្ឋភាពក្រឡង់ ម្ចាស់ភាពក្នុងក្រុមមិនអាតូម អាងក្រុមប្លែកទំព័ររៀបចំតាមទំព័រ និងកូមបីណេអ័រអាន/សរសេរមិនបិទកញ្ចប់ សម្រាប់វដ្តព្រឹត្តិការណ៍មួយកូរ។
+កម្រិតមូលដ្ឋាន buffer របស់ hio runtime ផ្តល់ aligned storage ទិដ្ឋភាពកំបៀត local ownership មិន-អាតូមិច page-aligned page block pool និង read/write combiner ដោយមិនត្រូវការ boxing សម្រាប់ single-core event loop។
 
-ការអាន/សរសេរទម្រង់ពេញចេញ ខណៈខនកាន់កាប់ប៊្លងក្នុង ស្ថានភាពអ្នកប្រើមិនអាចទុកផ្ទាំងឯកទែនទេ ពេលត្រឡប់មកវិញក៏ត្រូវប្រទេសប៊្លងក្នុងមកវិញដូចដើម។ `hio_buf` ក្រុះក្រាំអំព្យាករណ៍ទាំងនេះទៅជាកម្មវិធី៖ អាសយដ្ឋានថេរក្នុងជីវិតក្រម ម្ចាស់ភាពប្រទេសទាំងមូលមុនពេលកសាងឡើងវិញ ការបរាជ័យឬការបោះបង់មិនធ្វើឱ្យបំណែងរំលាយទេ។
+ការwołaniaអាន/សរសេរប្រភេទ completion ពេល kernel កាន់ buffer ស្ថានភាព user-space មិនអាចទុក exclusive pointer ទេ ពេលត្រឡប់មកវិញ buffer ត្រូវតែត្រឡប់វិញដដែល។ `hio_buf` ចាក់ constraints ទាំងនេះជា type ដោយផ្ទាល់៖ អាសយដ្ឋានស្ថិរក្នុង lifetime ownership ត្រូវបានដកចេញទាំងមូលរួច build ឡើងវិញ ការបរាជ័យ ឬ cancellation មិនបង្ក allocation leak ទេ។
 
 ## មុខសម្បត្តិស្នូល
 
@@ -12,30 +10,36 @@
 - អាសយដ្ឋានថេរ៖ ទិន្នន័យឯកសេរីត្រូវបានលើកឡើងទៅជាក្រុមចែករំលែកមុនពេលប្រទេសទៅខន ការផ្ទេរទូកែនមិនធ្វើឱ្យផ្ទាំងអសក្រិយាទេ។
 - ទិដ្ឋភាពក្រឡង់៖ ការបម្រាស់រក្សាជា `u32` ការកាត់ចម្លងម្តងម្ដងមិនបំណែងរាល់ម្ដងទៀតទេ។
 - ការរាប់មិនអាតូម៖ ក្នុងមួយកូរប្រើចំនួនគ្របគង់រក្សាចំនួនម្ចាស់ ខ្វះបញ្ជាអាតូម។
+- ម្ចាស់ mutable កំបៀត៖ `LocalBufMut` ប្រើ `Backing` ដែលមាន tag ដាក់ "raw allocation" និង "shared header" ទៅក្នុង 32 bytes ការ reclamation ព្រេងមុខមិនត្រូវការ base address field ដាច់ដោយឡែកទេ។
+- ការ freeze ដោយ allocation មួយដង៖ `LocalBufMut::with_shared_cap` ដាក់ allocation header និង payload ត្រង់ បន្ទាប់មក `freeze` គ្រាន់តែ transfer header ដែលមានរួចហើយ បង្ក់ការ allocation លើកទីពីរ។
+- ការរៀបរាប់ block កម្លាំង៖ `BufPool::total_live_block_cnt` បូកសរុបចំនួន block កំពុងប្រើទាំង 5 size class។
 - អាងក្រុមដោយមិនចម្លងសូន្យ៖ ការកកិតគ្រាន់តែប្រទេសម្ចាស់ភាព ក្រុមត្រូវបានប្រទេសវិញនៅពេលទិដ្ឋភាពចុងក្រោយត្រូវបានបំភ្លេញ។
 - ការទាញមកវិញពេលស្ងាត់៖ តាមទឹកខ្ពស់បំផុតដំណើរការ ចែងតើដោះសោយដំណាក់កាលឬបោះបង់ទំព័រនៅស្ថិតក្នុងកន្លែង។
+- ការបង្កើតភាពស្តង់ដារ page size៖ `page_byte` អាន base page របស់ process `io_align` យកតម្លៃធំជាងក្នុងចំណោម base page និង `ALIGN_4K` `page_round_up` / `page_round_down` សម្រាប់ page block mapping និង reclaim span; page 16 KiB របស់ Apple Silicon មិនត្រូវបានគេចាត់ទុកជា 4 KiB ទេ។
 - បរាជ័យមិនបាត់បង់ប៊្លងក្នុង៖ កូមបីណេអ័រប្រទេសកំហុសជាមួយប៊្លងក្នុងជាមួយគ្នា។
 - ជ្រើសរើស `bytes`៖ ផ្តល់ការក្រុះក្រាំ `Bytes` និង `BytesMut`។
+- តាមលក្ខណៈ default `no_std` + `alloc` អាច compile បានលើ target ដែលមិនមាន OS ផងដែរ `std` គ្រាន់តែបន្ថែម error conversion របស់ std library។
 
 ## រចនាសម្ព័ន្ធគ្រងឯកសារ
 
 - `src/lib.rs`៖ ការចម្អែកម៉ូឌុល កម្មវិធីចំហទាំងអស់ត្រូវបាននាំចូលពីឫស crate។
 - `src/error.rs`៖ `BufError` និងការបំប្លែងទៅ `io::Error`។
-- `src/sys.rs`៖ ការប្រើប្រាស់ប្រព័ន្ធឯកជន ការប្រកាសទំព័រធំ ការដាក់និងការបំភ្លេញក្រុមទំព័រ និងការបោះបង់ទំព័រនៅស្ថិត។
+- `src/sys.rs`៖ ការwołania system ឯកជន និង cache page size ការស្នើ large page mapping និង release របស់ page block និងការបោះបង់ resident page។
 - `src/raw.rs`៖ `IoPair` និង `ByteBuf` ជាមួយ `ByteBufMut` ក្រោមគម្រាម `bytes` ជ្រើសរើស។
 - `src/aligned.rs`៖ `ALIGN_4K` និង `AlignedBuf`។
 - `src/slice.rs`៖ `Slice` និងលក្ខណៈពង្រីកការកាត់ចម្លងសម្រាប់អាន/សរសេរ `IoBufExt` ជាមួយ `IoBufMutExt`។
 - `src/local.rs`៖ `LocalBuf` ជាមួយ `LocalBufMut` និងទូកែន `LocalRaw` ជាមួយ `LocalMutRaw`។
 - `src/pool.rs`៖ `BufPool` ជាមួយ `PoolCfg` ជាមួយ `PooledBuf` ជាមួយ `PooledRaw` ជាមួយ `SizeClass` និង `CLASS_CNT`។
+- `src/managed.rs`៖ `ManagedBufPool` និង `ManagedBuf` សម្រាប់ network backend ក្នុងការ re-use managed receive buffer; `new` resolve `buf_len` ជា size class ពេល construct រួច cache `acquire` យក block ពី档位នោះដោយផ្ទាល់ ពេលលើស档位ធំបំផុតគឺ report មិនបានគាំទ្រ។
 - `src/comb.rs`៖ លក្ខណៈកូមបីណេអ័រ 4 ជាមួយ `copy_managed` និង `copy_managed_pooled`។
 - `examples/buf_basic.rs`៖ ការបង្ហាញពេញលេញដែលអាចដំណើរការបាន។
 
 ## ការប្រើប្រាស់ និង ប្រអប់ស្ក្រី
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! ស្វែងរកមូលដ្ឋានរបស់ `hio_buf`៖ aligned storage និង compact view non-atomic local ownership
+//! page-aligned page block pool និង rental-based stream combiner
+//! ទាំងអស់ត្រូវបាន drive ដោយ simple single-file executor នៅលើ simulated transfer បែប fragment-based។
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// បញ្ជា `fut` រហូតដល់ស្រេចលើ thread បច្ចុប្បន្ន។
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// រាល់ simulated transfer ខាងក្រោមសុទ្ធតែបញ្ចប់ដោយមិនចាំបាច់ដក់ wake-up មួយ busy loop គ្រប់គ្រាន់។
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// ប្រភព fragment៖ `read` ម្តង ចេញត្រឹម `frag` bytes ប៉ុណ្ណោះ។
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: ចាប់ពី `pos` នៅក្នុង payload មាន `take` bytes អាចអានបាន
+    // target buffer មាន `buf_cap()` bytes អាចសរសេរបាន។
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: ការ copy ខាងលើ initialize ត្រឹម `take` bytes ខាងមុខត្រឹមត្រូវ។
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// ទិសដៅ fragment៖ `write` ម្តង ទទួលត្រឹម `frag` bytes ប៉ុណ្ណោះ។
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: បន្ទាប់ពី split រាល់ owned buffer ត្រូវនឹង entry មួយ
+      // `take` នៅតែស្ថិតក្នុង readable range នោះ។
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` ជា token តែមួយដែលមិនទាន់ត្រឡប់មកវិញក្នុងការwołaniaនេះ។
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// ប្រភព managed៖ `fill_buf` វិល window ត្រឹម `frag` bytes។
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Aligned storage និង compact view។ `slice_mut` បើក write window
+  // `read_exact` បំពេញវា `into_inner` ត្រឡប់ម្ចាស់ បន្ទាប់មក `slice`
+  // អាន initialized prefix មិនដាក់ allocation ម្តងទៀតទេ។
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Owned buffer ពីរ រួបរួមជា scatter-gather vector មួយ សម្រាប់ការwołaniaតែម្តង។
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Local ownership។ Frozen prefix និង frozen tail ចែករំដង allocation តែមួយ
+  // slicing មិនបង្កការ copy ទេ block ត្រូវបាន reclaim ពេលវាទៅជា sole owner។
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Page block pool។ យក block តូចបំផុតដែលសមស្រប បំពេញដោយ fragment read រួច freeze ដោយមិន copy
+  // ពេល frozen view ត្រូវបាន drop block ត្រូវបានត្រឡប់ idle page block region ត្រូវបាន unmap នៅពេល trim ដងបន្ទាប់។
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Rental-based combiner។ `read_exact` បំពេញ fragment source `write_all` លុបអស់ fragment sink
+  // `copy_managed_pooled` ធ្វើឱ្យ window របស់ managed reader ឆ្លងកាត់ pooled block ដដែល។
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-ការបង្ហាញពេញលេញដែលអាចដំណើរការបាន ឃើញនៅ [examples/buf_basic.rs](../../examples/buf_basic.rs)។
+ការបង្ហាញដែលអាច run បានពេញលេញ ឃើញនៅ [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs)។
 
 ## ប្រអប់ស្ក្រី
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`៖ សមត្ថភាព ប្រវែងដែលមើលឃើញ និងការពិនិត្យទទេ។
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`៖ អាសយដ្ឋានបៃដើម និងមុខដែលមើលឃើញ។
 - `clear` / `truncate` / `set_len`៖ លាក់បៃទាំងអស់ កាត់ និងកែប្រែប្រវែងដែលមើលឃើញ `set_len` គឺ `unsafe` ពេលលើសសមត្ថភាពកាត់ត្រឹមសមត្ថភាព។
-- `hint_hugepage`៖ សុំខនឱ្យគាំទ្រការបំណែងនេះដោយទំព័រធំ `false` មានន័យថាមិនគាំទ្រ ត្រូវបានបដិសេធ ឬគ្មានបៃសម្រាប់ប្រកាស។
 
 តម្លៃទទេប្រើផ្ទាំងរលោងមានអាសយដ្ឋាន `ALIGN_4K` កិរ៉ាក់ប្រវែងសូន្យនៅតែត្រឹមត្រូវ `Deref` `AsRef` និង `AsMut` ទាំងអស់ទាក់ទងទៅមុខដែលមើលឃើញ។ ទូកែន `IoBuf` គឺជាអាសយដ្ឋាន សមត្ថភាព និងប្រវែង `IoBufMut` បន្ថែមប្រទេសសមត្ថភាពទាំងមូលទៅខន។
 
 ### ទិដ្ឋភាពក្រឡង់
 
-`Slice<B>` រក្សាទុក `start..end` លើប៊្លងក្នុងក្រោម ការបម្រាស់ទាំងពីរសង់ចូល `u32` `Slice<Vec<u8>>` ប្រហុយរវាស 32 បៃ ការកាត់ចម្លងម្តងទៀតមិនបំណែងទេ។
+`Slice<B>` រក្សា `start..end` លើ buffer កម្រិតខាងក្រោម offsets ទាំងពីរត្រូវបានសង្កត់ជា `u32` `Slice<Vec<u8>>` លើ 64-bit target គឺ 32 bytes ឈ្លះ លើ 32-bit target គឺ 20 bytes ការ slice ឡើងវិញមិនដាក់ allocation ទេ។
 
 - `Slice::new` / `new_mut`៖ ពិនិត្យជួរដាច់ដោយមុខដែលបានបំលែង និងសមត្ថភាពសរសេរដាច់ដោយឡែក ក្រៅជួរត្រឡប់ `BufError::SliceOutOfBound` ការបម្រាស់ចុងដែលរត់ចូល `u32` មិនបានត្រឡប់ `CapOverflow`។
 - `into_inner` / `as_inner` / `as_inner_mut`៖ ទាញមកវិញ ឬខ្ចីម្ចាស់ភាព អ្នកក្រោយប្រឡងចេញពីទិដ្ឋភាព។
 - `start` / `end` / `range`៖ ការបម្រាស់ដាច់ដោយមិនអាស្រ័យលើប៊្លងក្នុងក្រោម។
-- `sub_slice` / `sub_slice_mut` / `flatten`៖ បន្តកាត់ចម្លង ឬរួមបញ្ចូលជាន់ទិដ្ឋភាពពីរជារួមគ្នា។
+- `flatten`៖ រួបរួម view ពីររយៈទៅរយៈតែមួយ offsets ស្រាប់តាម outer buffer បំផុត។
 - `IoBufExt::try_slice` / `slice`៖ កាត់ចម្លងទិដ្ឋភាពសម្រាប់ប៊្លងក្នុងអានដាច់ដោយឡែក `slice` ខកពេលក្រៅជួរ។
 - `IoBufMutExt::try_slice_mut` / `slice_mut`៖ កាត់ចម្លងទិដ្ឋភាពសរសេរបានសម្រាប់ប៊្លងក្នុងសរសេរបានដាច់ដោយឡែក។
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` ជាទូកែនប្រគមទៅខន `into_raw` របស់ `LocalBufMut` ប្រគមមុខដែលមើលឃើញ `into_raw_mut` ប្រគមសមត្ថភាពទាំងមូល។
 
+### ទំហំ page និង alignment
+
+`ALIGN_4K` (4096) គឺជា minimum alignment សម្រាប់ direct I/O ប៉ុណ្ណោះ មិនស្មើនឹង kernel base page៖ base page របស់ Apple Silicon គឺ 16 KiB arm64 Linux ខ្លះគឺ 64 KiB។ Mapping length នៃ `PageArena` reclaim span នៃ `discard_range` និង `F_NOCACHE`/direct-write offsets របស់ backend ត្រូវតែគណនាតាម base page។
+
+- `page_byte`៖ base page របស់ process បច្ចុប្បន្ន លើ Unix ត្រូវបាន resolve ដោយ `sysconf(_SC_PAGESIZE)`; ពេល `feature = "std"` ប្រើ `OnceLock` cache តែម្តង ការ build `no_std + alloc` query រៀងរាល់ដង មិនប្រើ `OnceLock`; Windows, Miri និង bare-metal fallback ទៅ `ALIGN_4K`។
+- `io_align`៖ `ALIGN_4K.max(page_byte())` direct I/O និង descriptor-level non-cached transfer ប្រើ granularity នេះស្របគ្នា។
+- `page_round_up` / `page_round_down`៖ កំណត់ length ឡើង/ចុះទៅ whole base page; ពេល round up overflow ឈប់នៅ `usize::MAX` ពេលត្រូវការ allocation នៅតែត្រូវបាន reject ដោយ layout check។
+- `PageArena`៖ `try_new` round up capacity ទៅ whole base page `len` តែងតែជា multiple ពេញលេញនៃ base page; `discard_range` គ្រាន់តែ shrink ចូលក្នុង whole base page កន្លែង cross-page មិនខ្ចាត់ data នៃ sub-page ដែលនៅសរីរាង្គ។
+
 ### អាងក្រុមទំព័រ
 
 `SizeClass` ជាកម្រិតទំហំក្រុម 5 កម្រិត `CLASS_CNT` គឺ 5។
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`៖ ទទួលតម្លៃអានន៉ាណូវិនាទីតាមលំដាប់ ប៉ាន់ស្មានទឹកខ្ពស់បំផុតដោយមធ្យមប្តូរខ្លួនមានទម្ងន់ក្រិចចំនួនគត់ ដោះដាក់តំបន់ក្រុមទំព័រស្ងាត់ ឬបោះបង់ទំព័រនៅស្ថិតក្នុងកន្លែង ត្រឡប់ចំនួនទាញមកវិញ។
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`៖ ក្រុមដំណើរការ តំបន់ក្រុមទំព័រដែលបានដាក់ និងចំនួនបៃដែលបានដាក់។
 - ការចម្លងក្រុះក្រាំតែប្រែចំនួនស្ករ ពេលស្ករចុងក្រោយត្រូវបានបំភ្លេញ តំបន់ក្រុមទំព័រស្ងាត់ទាំងស្រុងដោះដាក់ភ្លាម តំបន់ក្រុមទំព័ររវាងបំភ្លេញខ្លួនឯងនៅពេលក្រុមចុងក្រោយត្រូវបានប្រទេសវិញ។
-- បំពាក់ `ReclaimHook` `on_reclaim` បញ្ជូនទៅ `trim_idle_rss`។
+- `PoolInner` អនុវត្ត `ReclaimHook` `on_reclaim` នៃ `BufPool` forward ទៅ `trim_idle_rss`។
+- `reclaim_weak`៖ ត្រឡប់ `Weak<dyn ReclaimHook>` ដែល bind នឹង shared pool state។ កង់ follow page block region មិនចាំបាច់ hold `Rc<BufPool>` ដែលមានចំណេតងសម្រាប់ `Weak` នៅពេល driver កត់ត្រា reclaim hook។
 
 `PooledBuf` ជាក្រុមសរសេរបានដែលខ្ចីមក ការបំផ្លាញ ការកកិត ឬការបំភ្លេញទូកែន ទាំងអស់នាំក្រុមត្រឡប់ទៅតំបន់ក្រុមទំព័រវិញ។
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`៖ ប្រវែងដែលមើលឃើញ ទំហំក្រុម កម្រិត និងការកែប្រែប្រវែង។
 - `as_slice` / `as_mut_slice` / `set_len`៖ បៃដែលមើលឃើញ និងការកែប្រែប្រវែង `unsafe`។
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`៖ uninitialized view ទាំង block និង address នៃ byte ដំបូង មិនត្រូវបាន truncate ដោយ `len`; អ្នកwołaniaដែល hold headroom/tailroom អាច address offset ណាមួយផ្ទាល់ ពេល `len` ជា zero មិនចាំបាច់ cache base address ខ្លួនឯងទេ។
 - `freeze`៖ កកិតបៃដែលមើលឃើញទៅជា `LocalBuf` ប្តូរក្បាលទៅជាក្បាលក្រុមដែលមាន callback បំភ្លេញឯកជន ទោះបីជាស្ករអាងទាំងអស់ត្រូវបានបំភ្លេញ ពេលទិដ្ឋភាពចុងក្រោយបំផ្លាញនៅតែនាំក្រុមត្រឡប់ទៅតំបន់ក្រុមទំព័រត្រឹមត្រូវ តម្លៃទទេប្រទេសផ្ទាល់។
 - បំពាក់ `IoBuf` `IoBufMut` និង `SetLen` ទូកែន `PooledRaw` កាន់កាប់ក្រុមទាំងមូល។
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`៖ ព្យាក `0..buf_cap()` ពេញ មុនក្រោយដំបូង hand buffer ទៅ stream ដោយផ្ទាល់ មិន wrap `Slice` ពេញហើយត្រឡប់ គ្រាន់តែ partial read ឬ `Interrupted` ទើបចូល loop បន្ត ពេល capacity ជូរចាន់ត្រឡប់ជោគជ័យ លើស `u32::MAX` បដិសេធដែលមុនពេល hand ទៅ source បញ្ចប់មុនពេល ឆ្លើយ `UnexpectedEof` stream បង្រួម buffer ឆ្លើយ `InvalidData`។
 - `write_all`៖ សរសេរ prefix ដែល initialize រួចរាល់ទាំងអស់ មុនក្រោយដំបូងក៏ hand buffer ដោយផ្ទាល់ ដូចគ្នា សរសេរពេញម្តងទើបត្រឡប់ អ្នកទទួលមិន take byte មួយទេ ឆ្លើយ `WriteZero`។
-- `write_vec_all`៖ សរសេរវ៉ិចត័រទាំងមូលតាម `total_len` បន្ទាប់ពីសរសេរផ្នែកមួយ ចង្ក្អង់ក្នុងលាក់បៃដែលបានទទួល វដ្តក្រោយបន្តពីទីតាំងត្រឹមត្រូវ។
+- `write_vec_all`៖ សរសេរ vector ទាំងមូលតាម `total_len` បន្ទាប់ពី partial write cursor ខាងក្នុង hide accepted bytes រវិលបន្ទាប់ចាប់ផ្តើមពីទីតាំងត្រឹមត្រូវ; ត្រឡប់ `(result, ចំនួន bytes ដែលត្រូវបានទទួល, vector ដើម)` ពេលបរាជ័យ ឆ្នួលផ្តល់ written prefix ដូចគ្នា អ្នកwołaniaអាចវិនិច្ឆ័យថាអាច replay ទាំងមូលដែរឬទេ។
 - `read_exact_at`៖ ដោយ `&self` អានកំណត់ទីតាំងជាប់គ្នាចាប់ពី `off` ការបម្រាស់ផ្ទុកតាមចំណាប់ក្តី ការបូកការបម្រាស់លើស `u64` ឱ្យដឹង `BufError::OffsetOverflow`។
 - `write_all_at`៖ ដោយ `&mut self` សរសេរកំណត់ទីតាំងឯករាជ្យ ជៀសវាងការសរសេរខ្ទាត់នៅលើស្ករតែមួយ។
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` និង `copy_managed_pooled` សរសេរបង្អួចដែលអ្នកអានគ្រប់គ្រងខ្ចីមករាល់ដងទៅម៉ាស៊ីនសរសេរ បង្អួចចម្លងចូលទំព័រទំនាក់ទំនងជាមុនសិន បន្ទាប់មក `consume` បិទ រួចទើបប្រគមសរសេរ ដូច្នេះការសរសេរមិនខ្ចីប៊្លងក្នុងរង្វង់របស់អ្នកអានទេ។
 
-- `copy_managed`៖ វិលដំបូងចែកចាយ `LocalBufMut` ដាច់ដោយឡែក 64 KB ថេរជា staging ពីនោះរាល់វិល `clear` រួច `put_slice`។
+- ទាំងពីរប្រើ loop ដូចគ្នា៖ ពេល capacity នៃ staging មិនគ្រប់គ្រាន់សម្រាប់ window បច្ចុប្បន្ន ទើយទើប re-acquire មិនដូច្នោះ reuse; window ដំបូង raw copy ទៅ staging រួច `set_len` បន្ទាប់មក `consume` retire។
+- `copy_managed`៖ វិលទីមួយដាក់ allocation `LocalBufMut` 64 KB ថេរ គ្មាន header សម្រាប់ staging។
 - `copy_managed_pooled`៖ វដ្តដំបូងយកក្រុមតូចបំផុតដែលទទួលទំហំបង្អួចបានពីអាង ពេលបង្អួចធំឡើងត្រូវបានលើកច្រើនបំផុតដល់ `K64` លើសកម្រិតទាំងអស់ឱ្យដឹង `InvalidInput` ក្រុមទំព័រទំនាក់ទំនងមកពីអាង ពេលបរាជ័យ ឬបោះបង់ប្រទេសផ្ទាល់។
 - ទាំងពីរត្រឡប់ចំនួនបៃសរុបដែលម៉ាស៊ីនសរសេរទទួល ចំនួនលើស `u64` ឱ្យដឹង `InvalidData`។
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`៖ `new` `into_inner` `as_inner` ហើយបំប្លែងទៅមកទាំងពីរជាមួយ `Bytes` បំពាក់ `IoBuf` ទូកែនគឺ `Bytes`។
 - `ByteBufMut`៖ `new` `with_cap` `into_inner` `as_inner` `as_inner_mut` `freeze` បំពាក់ `IoBuf` `IoBufMut` និង `SetLen` អាសយដ្ឋានសរសេរបានគៀបសមត្ថភាពទាំងមូល។
 
+### លក្ខណៈ និង compile gate
+
+បើក `std` តាមលក្ខណៈ default; បិទវា compile ដោយ `#![no_std]` + `alloc` អាចប្រើលើ target ដែលមិនមាន OS ដូចជា `aarch64-unknown-none`, `x86_64-unknown-none` ជាដើម។
+
+- `default = ["std"]`៖ រក្សា conduct របស់ host ដូចដើម។
+- `std`៖ គ្រាន់តែបន្ថែម conversion នៃ `std::io::Error` និង passthrough `hio_trait/std`, `thiserror/std` និង `bytes/std` ជា option។
+- `bytes`៖ បើក `ByteBuf` និង `ByteBufMut`; `bytes` ខ្លួនឯងបិទ default feature ដូច្នេះអាចប្រើបានក្រោម `no_std`។
+- អាសយ `libc` នៃ Unix បិទ default feature ការ build `#![no_std]` ជាមួយ `--no-default-features` ដូច្នេះអាចប្រើបាន។
+
+ពេលគ្មាន `std` `BufError` នៅតែអាច convert ទៅ `hio_trait::IoError` មានតែ conversion ទៅ `std::io::Error` ត្រូវបាន gate។ Page block allocation លើ target bare-metal ឆ្លងកាត់ `alloc_zeroed` នៃ global allocator release តាម `dealloc` `discard_chunk` ត្រឡប់ `false`។
+
 ### កំហុស
 
-`BufError` មានក្រែម 3 គឺ `CapOverflow { cap }` `SliceOutOfBound { start, end, limit }` និង `OffsetOverflow { off, delta }` ពេលបំប្លែងទៅ `io::Error` គេរទៅ `InvalidInput` រួមគ្នា។
+`BufError` មាន variants បី គឺ `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` និង `OffsetOverflow { off, delta }`។ ពេលបើក `std` conversion ទៅ `io::Error` ត្រូវបាន map ទៅ `InvalidInput` តែមួយ; conversion ទៅ `hio_trait::IoError` អាចធ្វើបានក្នុង feature ការរួមបញ្ចូលគ្នាណាមួយ។

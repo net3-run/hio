@@ -1,10 +1,11 @@
-//! Loopback network scenarios, one idiomatic implementation per runtime.
+//! Loopback network scenarios shared across the async runtimes.
 //!
-//! The scenes measure what a real server pays for: the 64 byte request
-//! round trip, the bulk 64 KiB stream, the connection churn, the UDP
-//! ping-pong and the unix domain echo. Each library runs its own idiomatic
-//! path, so the numbers compare finished stacks instead of a lowest common
-//! denominator; `hio_tcp`, `hio_udp` and `hio_uds` fill the hio seats.
+//! The scenes measure what a real server pays for: the 64 byte request round
+//! trip, the bulk 64 KiB stream, the connection churn, the UDP ping-pong and
+//! the unix domain echo. `scene.rs` writes each topology once over the `NetRt`
+//! adapters, so `tokio`, `smol`, `std`, `compio` and `monoio` run the same code
+//! over their own sockets; `hio_tcp`, `hio_udp` and `hio_uds` keep a separate
+//! implementation for their dedicated threads and mesh.
 
 #[cfg(unix)]
 use std::{env::temp_dir, path::PathBuf, process};

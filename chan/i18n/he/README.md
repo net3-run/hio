@@ -1,0 +1,269 @@
+# hio_chan
+
+ספריית הערוצים של hio: גרעין תור אחד ללא נעילה מספק יחד קצוות חוסמים וקצוות אסינכרוניים.
+
+סוג הערוץ נקבע בשלב יצירתו; הקצוות ניתנים להחלפת כיוון בהעתקה אפסית. צומות המתנה לחניה ולעירור קבועות על העתידיות או על מסגרת המחצן של הקורא; מעבר קבוע של שליחה וקליטה אינו מסמיך זיכרון שבורר.
+
+## תכונות מרכזיות
+
+- צומת המתנה על המחצן: `SingleWait` מוטמע בגרעין הערוץ, `WaitNode` משמש שדה ישיר של `RecvFut` ו-`SendFut`, עצירה אסינכרונית ועצירה חוסמת שותפות באותו אוסף מצבים, ומסלול המתנה אינו מעטף (ללא אריזה).
+- סוג סטטי: `spsc`, `mpsc`, `mpmc` נבחרים בעת הקידוד – מבנה התור, בסיס ייצור-צריכה וטבלת רישום המתנה; `Single` ו-`Multi` מסמנים האם היחידה ניתנת לשכפול ולשיתוף בין-חוטים.
+- קצוות חוסמים ואסינכרוניים מתחלפים: ארבעת שילובי הבנייה מכסים שליחה-קליטה חוסמת, אסינכרונית ומעורבת; `into_async` ו-`into_blocking` מעבירות בעלות על הגרעין ישירות, ללא העתקה.
+- ערוץ חד-פעמי בפעולת קריאה-כתיבה אטומית יחידה: `oneshot` קובע את שייכות הגרעין באמצעות דגלי יציאה נפרדים של השולח והקולט; במעגל שהושלם, אין פעולה אטומית בצד הקולט; `OneshotPool` משחזר את הגרעין כדי למנוע התקצוב חוזר.
+- הפצת סגירה: `NullQueue` אינו מעביר הודעות, אלא מפצה רק על סגירת כל השולחים; `CloseHandle` ניתן לשכפול, וקצה הקליטה מתעורר כאשר היחידה האחרונה מוחרגת או בפועל סגירה מפורש של `close`.
+- קבוצת המתנה צפופה: `WaitGroup` מצרף סיבית המתנה, מספר השמירה ומונה הבעלים לאותו מילה אטומית ב-64 סיביות; `guard` והרסת השמירה כל אחד מבצע עדכון אטומי יחיד; `InlineWaitGroup` ניתן להטמעה ישירה.
+- פרימטיבי רימוט: `Select` רושם עד 64 ערוצים במפת סיביות לאירועי הגעה; מעבר לכך מילים יתירות מחוברות לפי דרישה; תומך במתנה חוסמת ואסינכרונית; כאשר התאים הפעילים בעלי סוג זהה, סריקת המבחן המלא מתבצעת בתוך פונקציה מונומורפית. `TypedSelect` מבצע חישוף מונומורפי לקצוות קליטה בעלי סוג זהה ומחסל מצביע פונקציה לכל תא; `Multiplex` מרוקן ערוצים הומוגניים לפי משקל לכל ערוץ.
+- ערוץ אותו חוט: `*_local_async` מחזיר קצוות `!Send`; הקומפילר מבטיח ששני הקצוות נשארים באותו חוט, ולכן הגרעין מכבה את כל הגדרות העירור בין-ליבות.
+- בחירת נוהל עירור לפי פלטפורמה ותכולה: בבניית קצוות אסינכרוניים, הנוהל נקבע לפי `barrier::light_barrier_free()` ולפי התכולה. ב-Linux רשום `membarrier` מהיר, וב-Windows קצוות בעלי תכולה גבוהה וללא גבול מתנהגים לפי הנוהל הלא-סימטרי של "אפס גדרות חומרה בנתיב החם + רענון תהליכי אחד בצד החניה"; תכולה נמוכה (`cap <= 8`) ופלטפורמות אחרות שומרים על SC סימטרי, ראו `shared::async_sc_bounded`.
+- אינטגרציה ריצה-זמן אופציונלית: לאחר הפעלת `rt`, עירור על-ליבה מתבצע במכונת LIFO ללא פעולות אטומיות, תארים משחזרים את חוג השעות בגודל 4KB, וגרביים בתדירות 1Hz אוספים בלוקים פנויים מתור החתול.
+
+## שער תכונות
+
+| תכונה | סטטוס | תפקיד |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| בנייה כברירת מחדל | תכונה ריקה | ערוצים, קצוות חוסמים ואסינכרוניים, רימוט, קבוצות המתנה, ערוצים חד-פעמיים והפצת סגירה |
+| `rt` | לא ברירת מחדל | מביא את [hio_exec](https://docs.rs/hio_exec); מוסיף לקצוות האסינכרוניים `send_timeout`, `recv_timeout`, וכן `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` וקרס עירור UI |
+
+קצוות אסינכרוניים אינם תלויים ב-`rt`: `send`, `recv` יוצרים עתידיים ללא אריזה, ו-`send_with_timer`, `recv_with_timer` מקבלים כל עתידי מונה.
+
+## פריסת קבצים
+
+- `src/lib.rs`: הצהרת מודולים, ייצוא מחדש של קצוות וסוגי שגיאה, וכן ממשקי `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` מאוחדים.
+- `src/error.rs`: סוגי שגיאה למבצעי ערוץ ולתארים.
+- `src/block_tx.rs`: קצוות שליחה חוסמים – `Tx`, `MTx` ו-`WeakTx`.
+- `src/block_rx.rs`: קצוות קליטה חוסמים – `Rx`, `MRx`, `WeakRx` ותצוגת מצביעים.
+- `src/async_tx.rs`: קצוות שליחה אסינכרוניים – `AsyncTx`, `MAsyncTx` ועתידית שליחה ללא אריזה `SendFut`.
+- `src/async_rx.rs`: קצוות קליטה אסינכרוניים – `AsyncRx`, `MAsyncRx` ועתידית קליטה ללא אריזה `RecvFut`.
+- `src/local.rs`: קצוות אותו חוט – `LocalTx`, `LocalRx` ועתידיות `!Send`: `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: בוני יחיד-מייצר יחיד-צורך, וכן כינויי סוג `Ring`, `One`, `Seg`.
+- `src/mpsc.rs`: בוני רב-מייצר יחיד-צורך, וכן כינויי סוג `Ring`, `One`, `Seg`, `Null`.
+- `src/mpmc.rs`: בוני רב-מייצר רב-צורך, וכן כינויי סוג `Ring`, `One`, `Seg`, `Null`.
+- `src/flavor.rs`: הגדרות סוג סטטי – `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi`.
+- `src/shared.rs`: גרעין `ChanShared` המבודד את התור ואת מונה היחוסים הקרודים בשורת מטמון של 128 בתים.
+- `src/wait.rs`: טבלת רישום המתנה `WaitReg`, צומת חסימה `BlockNode`, צומת אסינכרוני המוכל על העתידי, ו-`SingleWait` מוטמע.
+- `src/wait_multi.rs`: טבלת רישום רב-מתנאים `MultiWait`.
+- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` ו-`SelectRx`.
+- `src/typed.rs`: מחליט סיבוב מונומורפי לקצוות קליטה בעלי סוג זהה – `TypedSelect` ו-`TypedToken`.
+- `src/sel_state.rs`: מפת סיביות הגעה ללא נעילה ומצבי המתנה משותפים ל-`Select` ול-`Multiplex`.
+- `src/mux.rs`: `Multiplex`, `Mux` ו-`DEFAULT_WEIGHT` לריקון שיעורי משקל.
+- `src/oneshot.rs`: ערוץ חד-פעמי – `OneshotTx`, `OneshotRx` ומסנן גרעינים `OneshotPool`.
+- `src/null.rs`: תור הפצת סגירה ללא מטמון – `NullQueue` ו-`CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` ו-`WaitGuard`.
+- `src/stream.rs`: עזרי תחרות מונה ומצבי סריקה חוזרים של `AsyncStream` ו-`AsyncSink`.
+- `src/rt.rs`: `TrimSpare` וגרביית איסוף בלוקים פנויים תחת תכונת `rt`.
+- `src/ui_wake.rs`: קרס עירור UI בגדר בודד תחת תכונת `rt` – `ChanUiGate`, משחזר את `SleepGate` מ-[hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs).
+- `examples/basic.rs`: הדגמה מלאה של רימוט חוסם והמרה מחוסם לאסינכרוני.
+- `examples/typed_select.rs`: הדגמת רימוט חוסם בערוצים בעלי סוג זהה – `TypedSelect`.
+- `examples/mem_audit.rs`: ספירת הזכרות קבועות של ערוץ פנוי; דוחה שלושה אירועי התקצוב: אחרי בנייה, אחרי שליחת הודעה יחידה, ואחרי ריקון.
+
+## שימוש וממשק
+
+הדוגמה המלאה הבאה תואמת את `examples/basic.rs`:
+
+```rust
+//! הדגמה של hio_chan מעורב חוסם-אסינכרוני, רימוט Select ותארי rt.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. רימוט חוסם MPSC ובין-חוטי מערכת הפעלה – Select רב-ערוצים.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. מייצר חוסם -> צד קליטה אסינכרוני של hio_exec, עם תארי חוג שעות 4KB.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+תוצאת ההדגמה כוללת שתי שורות: `blocking select received: ["alpha", "beta"]` (הסדר תלוי בסדר שני חוטי המייצרים) ו-`hybrid async value: 42`. החלק השני דורש הפעלת תכונת `rt`.
+
+### בונים
+
+`hio_chan::spsc`, `mpsc`, `mpmc` כל אחד מייצא את הפונקציות הבאות:
+
+- `bounded_block(cap)`: תופה בעלת גבול, קצוות חוסמים לשליחה ולקליטה.
+- `bounded_async(cap)`: תופה בעלת גבול, קצוות אסינכרוניים לשליחה ולקליטה.
+- `bounded_block_async(cap)`: תופה בעלת גבול, קצה שליחה חוסם וקצה קליטה אסינכרוני.
+- `bounded_async_block(cap)`: תופה בעלת גבול, קצה שליחה אסינכרוני וקצה קליטה חוסם.
+- `one_block()`, `one_async()`: תור מסירה בתכולה 1.
+- `unbounded_block()`, `unbounded_async()`: תור חתול ללא גבול.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: סעיף FIFO גלובלי של תור חתול ללא גבול (`SegFifo`); סדר קליטה מובטח לכל המייצרים וליחידות הקצה גם לאחר העברה בין חוטים, במחיר שורת תדריגה משותפת לכל המייצרים. זמין גם ב-`mpmc` וגם ב-`mpsc`.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: ערוצי אותו חוט של `spsc` ו-`mpsc`, מחזירים `LocalTx` ו-`LocalRx`.
+- `mpsc` ו-`mpmc` מציעים גם `null_block()`, `null_async()`: ערוצי הפצת סגירה, מחזירים `CloseHandle` וקצה קליטה.
+- `build(flavor)` ו-`new::<F, S, R>()`: בניית קצוות מ-`Flavor` מותאם.
+
+`Seg` ב-`mpsc::unbounded_block()`, `mpsc::unbounded_async()` ו-`mpsc::unbounded_local_async()` הוא תור ללא גבול מחולק לפי חוט המייצר: שליחות באותו חוט מייצר הן FIFO קפדניות, אך בין מייצרים שונים אין הבטחת סדר. ההפרדה מבוססת על חוט ועל יחידת קצה, ולכן העברת יחידת `MTx` או `MAsyncTx` לחוט אחר עלולה לגרום להודעות שקדמו באותה יחידה להיתקבל לאחר הודעות שנשלחו מהחוט החדש. כדי לשמור על סדר יחידה אחת גם לאחר העברה בין חוטים, יש לקבע את היחידה בחוט אחד, או לסנכרן ידנית את השליחה.
+
+כאשר דורשים סדר גלובלי, יש להשתמש ב-`mpsc::unbounded_block_fifo()` או `mpsc::unbounded_async_fifo()` (`SegFifo`): שומר על שרשרת תדריגה יחידה, צד הקליטה רואה את כל הודעות המייצרים בסדר השליחה, גם אם היחידות מועברות בין חוטים; המחיר הוא תחרות על שורת מטמון תדריגה אחת לכל יחידת שליחה, והתפוקה יורדת ככל שיש יותר מייצרים. אם התפוקה קריטית והסדר נדרש רק בתוך חוט יחיד, יש להשתמש ב-`Seg` כברירת מחדל.
+
+`Seg` ב-`mpmc::unbounded_block()`, `mpmc::unbounded_async()` מחולק גם כן לפי חוט המייצר: 16 מסלולי `MpmcSeg` נפרדים מטפלים במספר מייצרים וצורכים, והצרכנים סורקים את המסלולים בסיבוב. בתוך חוט מייצר יחיד ה-FIFO נשמר, אך בין מייצרים שונים אין סדר; השפעת העברה בין חוטים זהה ל-`mpsc`. אם נדרש סדר יחידה אחת בין חוטים או סדר תדריגה גלובלי, יש להשתמש ב-`mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`), החוזר לשרשרת `tail`/`head` יחידה, במחיר של תחרות כל החוטים על שורת תדריגה אחת.
+
+16 המסלולים ברירת-המחדל של `Seg` מותקנים לפי דרישה ומסלול אחד שומר על 1/2 בלוקי גיבוי; ערוץ פנוי תופס כ-1.2 KB (MPSC) או 0.9 KB (MPMC), ומסלול יחיד `SegFifo` תופס כ-2.0 KB או 1.4 KB (עם תעבורת `u64`). מסלולים שלא בשימוש לא מתקצבים בלוקי הודעות; כל מסלול מייצר מתקצר במעטפת ובלוק ראשון רק בפעולת השליחה הראשונה (בתעבורת `u64`: מעטפת 512 בתים, בלוק 2072 / 1024 בתים). הצרכנים סורקים לפי מפת ה-`used` – מייצר יחיד במסלול גבוה בודק רק מסלול אחד. כשהערוצים רבים וחוקי השליחה מעטים, מעדיפים `Ring` או `SegFifo`.
+
+### קצוות חוסמים
+
+`Tx`, `MTx` מציעים `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` מציעים `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+
+לשני הקצוות יש `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` לבדיקת סטטוס, ו-`into_async` להמרה לקצוות אסינכרוניים. `downgrade` של `MTx` או `MRx` יוצר `WeakTx` או `WeakRx`; יחידות חלשות אינן מאריכות את חיי הערוץ.
+
+### קצוות אסינכרוניים
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` מציעים `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, וכן `send_with_timer`, `recv_with_timer`. לאחר הפעלת `rt` מצטרפים `send_timeout`, `recv_timeout`, `bind_ui_wake` ו-`register_reclaim`.
+
+`AsyncStream`, `AsyncSink` שומרים על מצב העתידי בין סריקות, לאימון סריקת שליחה-קליטה חוזרת במעגל select.
+
+### ערוץ אותו חוט
+
+כאשר שני הקצוות משמשים באותו חוט, הגדרות נוהל העירור הן עלות מיותרת. בונים כמו `spsc::bounded_local_async`, `mpsc::bounded_local_async` מחזירים `LocalTx`, `LocalRx`, ש-`PhantomData<Rc<()>>` בהופך את הקצוות ואת העתידיים שנוצרים ע"י `send` ו-`recv` ל-`!Send`; הקומפילר דוחה העברה בין חוטים, והגרעין מדלג על `sc_fence`, `light_barrier` והגדרות גבול חנייה.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// באותו חוט אפשר לשלוח ולקלוט ללא חסימה; בסיבוב חלופי לעולם לא מתרחשת חנייה.
+tx.try_send(1).expect("יש מקום פנוי");
+assert_eq!(rx.try_recv().expect("נרשם לרשימה"), 1);
+
+// כאשר התופה מלאה, עתיידת send מרשמת עירור וממתינה לצד השני באותו חוט.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` מציע `try_send`, `send`, `try_send_batch` ובדיקות סטטוס; `LocalRx` מציע `try_recv`, `recv`, `try_recv_batch` ובדיקות סטטוס. `LocalTx` של `mpsc` ניתן ל-`clone` באותו חוט; `spsc` אינו ניתן לשכפול.
+
+קצוות אותו חוט אינם מציעים שליחה וקליטה חוסמת, `into_blocking`, יחידות חלשות, רישום `Select` או `register_reclaim`: ממשקים אלו מעבירים את הגרעין לחוט אחר או יוצרים גבול בין-חוטים, בסתירה להנחת ההיעדרות הגדרות.
+
+### נוהל עירור
+
+לקצוות בין-חוטיים ישנן שתי דרכים לסגור את קצוות דקר (Dekker); בבנייה נבחרת אחת משתיים לפי פלטפורמה ותכולה (`shared::async_sc` / `shared::async_sc_bounded`, קצוות חוסמים תמיד משתמשים בנתיב הלא-סימטרי):
+
+- לא-סימטרי: בנתיב החם המייצר מבצע רק `light_barrier`; ב-Linux שרשום `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (או ב-Windows) מדובר ב-`compiler_fence`, כלומר אפס גדרות חומרה לכל הודעה; צד החניה משלם רענון תהליכי יחיד ברמת התהליך – `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+- סימטרי SC: שני הקצוות מבצעים כל אחד `fence(SeqCst)` אחד בין פרסום לבדיקה, כ-7.5 ns לכל הודעה, אך החניה אינה דורשת רענון תהליכי.
+
+הנוהל הלא-סימטרי חוסך שתי גדרות לכל הודעה; העלות היא רק בחנייה אמיתית. כשיעור החנייה נמוך הוא מהיר יותר (תפוקה: ‎−25% עד ‎−44%), אך כשיעור החנייה גבוה הוא איטי פי 1.5–1.6 (צורת פינג-פונג בתכולה 1). לכן ברירת המחדל לקצוות בעלי גבול היא: `cap <= ASYNC_SC_MAX_BOUND` (8) → SC, `cap > 8` וללא גבול → הנוהל הלא-סימטרי של הפלטפורמה; `Multiplex` בוחר צד לכל זרם לפי התכולה שלו. תרחיש `chan/rt_*_park` כולל שורת בדיקה עם `_asym`, ותרחיש `chan/rt_*_b100` כולל שורת בדיקה עם `_sc`; `./tool/benchGuard.js` שומר על שני הקצוות של כלל זה באמצעות יחסי החציונים שלהם.
+
+### רימוט
+
+`Select::new(mode)` יוצר מחליט, `add` מחזיר מספר תא, `remove` מוריד רישום, ו-`active_cnt` סופר ערוצים רשומים.
+
+מתנה חוסמת משתמשת ב-`try_select`, `select`, `select_timeout`; מתנה אסינכרונית משתמשת ב-`select_async`, `select_with_timer`, ו-`select_timeout_async` משחזר את חוג השעות תחת `rt`. `Rr`, `Rand`, `Bias` של `SelectMode` קובעים את סדר הסיבוב כאשר מספר ערוצים מוכנים בו-זמנית.
+
+`SelectToken::slot_idx` קורא את מספר התא, `recv` שולף את ההודעה מהקצה המתאים; כאשר ה-token נהרס ללא צריכה, התא המוקדש שוחרר.
+
+כאשר קצוות קליטה רבים בעלי סוג זהה, משתמשים ב-`TypedSelect`: התא שומר ישירות על `&R`, החישוף קורא את השיטה המונומורפית של צד הקליטה ללא מצביע פונקציה דרך `SelVtable`, וההוגנות זהה ל-`SelectMode::Rr`. גם `Select` עם תאים פעילים בעלי סוג זהה מצרף את סריקת המבחן המלא לפונקציה מונומורפית יחידה, אך הכניסה עדיין דרך טבלת הפונקציות; להזנת סוג-זהה רגישה לתפוקה יש להעדיף `TypedSelect`. הממשק כולל `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, ותחת `rt` גם `select_timeout_async`. `TypedToken::slot_idx` מגיש את מספר התא, ו-`recv(&R)` שולף את ההודעה.
+
+הדוגמה הבאה תואמת את `examples/typed_select.rs`:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// קצוות קליטה בעלי סוג זהה מונחים יחד; אורך החיים מכסה את המחליט
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("שליחה לתופה הראשונה");
+tx1.send(2).expect("שליחה לתופה השנייה");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("לכל תופה יש הודעה אחת");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` יוצר מרובה-זרמים הומוגניים; `bounded_tx`, `bounded_tx_with_weight` מחברים קצוות שליחה ומחזירים `MTx`. ריקון חוסם משתמש ב-`try_recv`, `recv`, `recv_timeout`; ריקון אסינכרוני משתמש ב-`recv_async`, `recv_with_timer`, ו-`recv_timeout_async` משחזר את חוג השעות תחת `rt`. כל ערוץ מרוקן בכל מבחן לכל היותר לפי המשקל שלו; `DEFAULT_WEIGHT` הוא 128.
+
+### ערוץ חד-פעמי
+
+`oneshot::channel()` מחזיר `(OneshotTx, OneshotRx)`. קצה השליחה `send(self, val)` ניתן להפעלה פעם אחת בלבד; קצה הקליטה קורא באמצעות `try_recv`, `recv`, `recv_timeout`.
+
+`OneshotPool::new(cap)` שומר מטמון של עד `cap` גרעינים; `channel()` לוקח ומחזיר לאחר סיום; בקשות נוספות משתמשות תחילה בגרעינים שמטמון.
+
+### הפצת סגירה
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` מחזירים `CloseHandle` וקצה קליטה.
+
+`CloseHandle` ניתן לשכפול; `tx_cnt` מחזיר את מספר היחידות הנותרות; `is_rx_dropped` בודק האם כל קצוות הקליטה יצאו; `close` משחזר את היחידה הנוכחית במפורש. כאשר היחידה האחרונה מוחרגת, `recv` בקצה הקליטה מחזיר שגיאת סגירה.
+
+### קבוצות המתנה
+
+`WaitGroup::new`, `with_data`, `with_threshold` יוצרים קבוצת המתנה; `guard` מנתה `WaitGuard`, בהרסת השמירה המונה יורד באחד; `set_threshold` שונה את סף העירור דינמית; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` לבדיקות ולמתנה.
+
+`InlineWaitGroup` מגדיר סף כגנרי קבוע ומציע `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout`; ניתן להטמעה במבנה.
+
+### מדידת זיכרון
+
+`examples/mem_audit.rs` מוסיף מתקצב ספירה ומדפס עבור כל סוג ערוץ שלושה אירועי התקצוב מדויקים: אחרי בנייה, אחרי שליחת הודעה יחידה, ובלוקי הגיבוי שנותרו אחרי ריקון.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+חלקים מוטמעים נדפסים נפרד ב-`size_of`. תופות בעלי גבול ובלוקי הודעות הם בעיקר זיכרון שבורר; יחידות ומסלולי ההפרדה הם בעיקר זיכרון מוטמע.
+
+### פעולות ושגיאות מאוחדות
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` מאפשרים לקוד גנרי לטפל בקצוות מאותו סוג באופן אחיד.
+
+השגיאות מופרדות לפי פעולה: `TrySendErr` כולל `Full` ו-`Closed`; `SendErr` מציין שכל קצוות הקליטה נסגרו; `SendTimeoutErr` כולל `Timeout` ו-`Closed`; `TryRecvErr` כולל `Empty` ו-`Closed`; `RecvErr` מציין שכל קצוות השליחה נסגרו; `RecvTimeoutErr` כולל `Timeout` ו-`Closed`. בכל שגיאת כישלון שליחה אפשר לשלוף את ההודעה באמצעות `into_inner`.

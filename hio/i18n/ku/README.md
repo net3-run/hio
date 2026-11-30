@@ -6,11 +6,11 @@ Her qat li gorî hewazê tê vekirin: tor (TCP/UDP/UDS), dosya, DNS, TLS, HTTP c
 
 ## Taybetmendiyên sereke
 
-- Yek texmîn: sepan tenê `use hio::...` dinivîse, paşnav û pakêtên qadî bi feature-yên statîk tên komkirin, hilbijartina platformê di her bînkaranînê de nayê ketin.
+- Girêdayî yekane: Sepik tenê `use hio::...` dinivîsin; aliyê paşê û paketa qadê bi taybetmendiyan statîk tê cemandin, hilbijartina platformê nakeve ser her bixebûnê.
 - Per-çekirkekî tenê: yek `Runtime` yek çekirkek dikişîne, kar `Send` nexwaze, drîver, torba buffer û rêzik navber-xêl nadin.
 - Navên statîk ên platformê: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` di dema kombînasyonê de ji bo sîstema armancê tên girêdan, koda karê li gorî wan monomorpîze dibe.
 - Asta hardware: `RuntimeBuilder` li gorî destpêk û şopandina hardwareê kûrahiya xêl, awayê çavêkirinê û sînorê havzeya astengkirinê derdixîne, `Runtime::profile` nirxên rastîn ên çalak nîşan dide.
-- Dûvêlî: `Runtime::block_on` bi dest dikişîne, `#[hio::main]` û `#[hio::test]` di dema kombînasyonê de deroşandina yek-çekirkekî an symmetric multiprocessing (SMP) diafirîne.
+- Navçûyên du-şêwe: `Runtime::block_on` bi dest ve tê birrîn, `#[hio::main]` û `#[hio::test]` di dema kompîlasyonê de navçûyên ser-tekane an pir-ser-hevseng cem din.
 - Feature-yên orthogonal: tor, dosya, DNS, TLS, HTTP, sînyal, kanal, tora navber-çekirkekî her yek bi xwe derveçîne, qatên ne-vekirî nakevin şûbe texmînê.
 - Rûpêla bare-metal: bi `target_os = "none"` bi `#![no_std]` + `alloc` tê kombînasyonkirin, cureyên qadî tên parastin, `Runtime`-ên xasê host tên derxistin.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` û `#[hio::test]` ji hêla [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) li ser feature`a `macro` ve tên derxistina nû. Domend `mode = "master"`; dema `mode = "each"` her çekirkek nûmahekek dikişîne, nirxa çekirkeka 0 vedigerîne.
+`#[hio::main]` û `#[hio::test]` ji [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) li binê taybetmendiya `macro` têne vederxistin. Bi awayê default `mode = "master"`; dema `mode = "each"` ye her ser nûserokekê dixe, nirxa serê 0-ê vedigerîne.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Derxistina nû ya modulên
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` li gorî feature-an cureyên crate-ê têne derxistin. `hio::time` `sleep`, `timeout` û `interval` dide; `hio::topo` şopandina topologiyê, lîsteya çekirkekên guncawar û girêdana çekirkekê dide.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` bi taybetmendiyan tiştên cratea têrê vedidin. `hio::time` `sleep`, `timeout` û `interval` peyda dike; `hio::topo` gerbûna topolociyê, lîsteya serên bi destê ve û girêdana serê peyda dike.
 
 ## Derveçandina bi feature
 
 | Feature       | Bi hev ve dike                          | Hêza nû                                        |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Domend       | `macro`                         | `Runtime`, navên platformê û deroşandina macro  |
-| `macro`    | Ne heye                         | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Tune                           | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Ne heye                         | Cureyên heman-xêl ên `hio::sync`               |
-| `mesh`     | Ne heye                         | Rêvejandina navber-çekirkekî ya `hio::mesh`    |
-| `chan`     | `hio_chan/rt`                   | Kanalekî astengkirî û asînkron ê `hio::chan`   |
+| `sync`     | Tune                           | Rêzimanên heman-dema yê ser-tekane yê `hio::sync`    |
+| `mesh`     | Tune                           | Planbûna navber-ser ya `hio::mesh`                   |
+| `chan`     | `hio_chan/rt`                   | Kanala raket û ne-raket a `hio::chan`                 |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Paşnav `net`                    | Binge-ya socket a `hio::net`                    |
-| `tcp`      | `net`                           | Rêka TCP û guhdarîkirina `hio::tcp`            |
-| `udp`      | `net`                           | Datagram û şandina komkî ya `hio::udp`          |
-| `uds`      | `net`                           | Socketên qada Unix ê `hio::uds`                 |
-| `dns`      | `net`, `udp`, `sync`            | Parsekerê `hio::dns`                            |
-| `fs`       | Paşnav `fs`                     | Dosyayên asînkron ê `hio::fs`                  |
-| `tls`      | `hio_tls/ktls`                  | Rêka TLS ya `hio::tls`                          |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | HTTP client a `hio::req`                        |
+| `net`      | aliyê paşê `net`              | Bingeha sokereta `hio::net`                           |
+| `tcp`      | `net`                           | Ber û guhdarîkirina TCP ya `hio::tcp`                |
+| `udp`      | `net`                           | Databag û raberûgirtina komî ya `hio::udp`           |
+| `uds`      | `net`                           | Sokereta navbera Unix ya `hio::uds`                  |
+| `dns`      | `net`, `udp`, `sync`            | Şîrovekerê `hio::dns`                                |
+| `fs`       | aliyê paşê `fs`                 | Pelên ne-raket ê `hio::fs`                            |
+| `tls`      | `hio_tls/ktls`                  | Berê TLS ya `hio::tls`                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | Karta HTTP ya `hio::req`                             |
 | `req-json` | `req`                           | Laşê daxwazê JSON                               |
-| `signal`   | `hio_signal`                    | Rêla sînyalan ya `hio::signal`                  |
-| `shm`      | `chan`                          | Bîra parvekirî ya `hio::shm`                    |
-| `watch`    | Paşnav `watch`                  | Guhdarîkirina qada û montajê ya `hio::watch`   |
-| `proc`     | Paşnav `proc`                   | Pêvajoya perê `hio::proc`                      |
-| `tty`      | Paşnav `tty`                    | Agahdariya terminalê ya `hio::tty`              |
+| `signal`   | `hio_signal`                    | Berê nîşan ya `hio::signal`                           |
+| `shm`      | `chan`                          | Bîrxaneya parve ya `hio::shm`                         |
+| `watch`    | aliyê paşê `watch`              | Guhdarîkirina peldar û montê ya `hio::watch`          |
+| `proc`     | aliyê paşê `proc`               | Prosesê zarok yê `hio::proc`                          |
+| `tty`      | aliyê paşê `tty`                | Agahiyên terminalê ya `hio::tty`                      |
 | `ext`      | Firehkirina `fs`, `net`         | Vîyeyên firehkirinê yên dosya û socket          |
 | `pass`     | `uds`                           | Derbasbûna nîşankera qada Unix                  |
-| `bare`     | `hio_bare`                      | Paşnavê bare-metal                              |
+| `bare`     | `hio_bare`                      | Aliyê paşê zindî                                     |
 | `full`     | Hemû                            | Komkirina temam                                 |
 
 `target_os = "none"` tenê perçeyên `bare`, `net`, `fs` û `watch` dizane: `Runtime`-ên xasê host, `chan`, `dns`, `mesh`, `signal`, `tls` û `mock` li ser bare-metal guncawar nîn in, dema tên vekirin bi `compile_error!` texmînek rasterast tê dayîn.

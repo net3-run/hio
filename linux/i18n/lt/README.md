@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio vykdymo aplinkos „Linux“ posistemis, įgyvendintas tiesiogiai naudojant žemiausio lygio `io_uring` branduolio sąsają; vieno branduolio vykdymo ciklui suteikia topologijos nustatymą, hibridinius pažadinimus, fiksuotus failų lizdus, TCP, branduolio TLS, UDP grupinį apdorojimą ir segmentų sujungimą, „Unix“ domeno lizdus bei asinchronines failų operacijų primityvas.
+hio vykdymo laikas Linux galinė, kartu teikianti `io_uring` baigties tipo įvykių ciklą ir `epoll` paruošties tipo įvykių ciklą; vieno branduolio vykdymo ciklui teikia topologijos aptikimą, tarp gijų budinimą, fiksuotus failų slotus, TCP, branduolio TLS, UDP partinį apdorojimą ir segmentų agregavimą, Unix srities socetukus bei failų asinchronines pirmines operacijas.
 
-Užbaigimo tipo branduolio užklausos iki grįžimo išlaiko buferius ir deskriptoriaus būseną, o įprastos sistemos gijos nepriklauso jokiam žiedui. `hio_linux` žiedo egzempliorius, vykstančių operacijų lizdus ir buferių telkinius priskiria vienam darbiniam branduoliui; tarp gijų bendrinamas tik pažadinimo deskriptorius `LinuxWake`. Pažadinimui pirmiausia naudojama bendroji atominė budrumo vėliava, o to paties proceso darbiniai branduoliai gali tiesiogiai perduoti užbaigimo įvykį per pranešimų žiedą.
+Viena paskelbta versija pagal vykdomą aplinką automatiškai renka galinę: naujas branduolys naudojasi `io_uring`, senas branduolys ar apribota konteinerio aplinka pereina prie `epoll`. Abi ciklai dalijasi tomis pačiomis viešais tipais; `LinuxDriver` ir kiekvienas rankenėlis yra kompiliacijos laikotarpiu galinės enumas, protoklo sluoksnis nereikia žinoti faktinio įgyvendinimo.
+
+Baigties tipo branduolio užklausos iki grąžinimo visada laiko buferį ir aprašymo būseną, o įprastos sistemos gijos nepriklauso jokiame žiede. `hio_linux` žiedo įstatybą, bėgančius slotus ir buferių baseiną fiksuoja viename darbo branduolyje, tarp gijų bendrinama tik budinimo rankenėlis `LinuxWake`; budinimui prioritetu teikiamas bendras atomiškas budrumo ženklinys, to paties proceso darbo branduoliai gali tiesiogiai per žinutės žiedą pristatyti baigimo įvykius.
 
 ## Pagrindinės savybės
 
+- Dubliuotos galinės automatinis prisitaikymas: `LinuxBackend` skiria automatines, priverstinį `io_uring` ir priverstinį `epoll`; automatiniame režime aptikimo išvada įrašoma į proceso lygio trijų būsenų kešą (nežinoma, pasiekiama, nepasiekiama). Nebesant žinomai, pirmiausia tikrinamas `io_uring_disabled`, tada faktiškai sukuriama žiedas; sėkmė žymima kaip pasiekiama, galios atmetimas – kaip nepasiekiama; esant pasiekiamai, tiesiogiai sukuriama žiedas, jei vykdymo metu neįtraukta – keičiama į nepasiekiamą; nepasiekiamai – tiesiogiai naudojamas `epoll`. Trumpalaikis išteklių trūkumas tik nukreipia, kešo nekeičia.
+- Klaida – ir nukreipimas: kai `io_uring_setup` grąžina `ENOSYS`, `EPERM`, `EACCES` ar `EINVAL`, žymima kaip visam laikui nepasiekiama ir perjungiama į `epoll`; sistemose, kur `io_uring_disabled=2`, aptikimas neatliekamas. Kiti klaidos, išskyrus trumpalaikį trūkumą, perduodamos nekeičiant ir nekešuojamos.
+- Rankenėlių klaidos tarp galinių kyla iškart: perduodant `epoll` ciklo socetuką ar failą į `io_uring` variklį gauti `InvalidInput`, nepriklausančio šiam ciklui aprašymo neliečiama.
 - Branduolio sąsaja be apvalkalų: pateikimo eilės elementai, užbaigimo eilės elementai ir bendrosios žiedo galvutės atvaizduojami baitas į baitą pagal branduolio ABI, o suderinamumą tikrina kompiliavimo metu atliekami dydžių ir poslinkių patvirtinimai; trečiųjų šalių apvalkalų bibliotekos nenaudojamos.
 - Laipsniškas galimybių derinimas: inicijuojant žiedą, atsižvelgiant į branduolio versijos palaikymą, nuosekliai atsisakoma vėliavų, sukeliančių `EINVAL`; operacijų kodų tyrimas ir žiedo deskriptoriaus registravimas vykdomi stengiantis juos įjungti, o jų nesant grįžtama į bendrąjį kelią.
 - Hibridinis pažadinimas tarp branduolių: `LinuxWake` saugo budrumo vėliavą, `eventfd` ir tikslinio žiedo deskriptorių; jei tikslinis branduolys nemiega, sistemos iškvietimas neatliekamas, tarp darbinių branduolių pirmenybė teikiama perdavimui per `IORING_OP_MSG_RING` be deskriptoriaus, o įprastos gijos naudoja `eventfd`.
@@ -17,41 +20,43 @@ Užbaigimo tipo branduolio užklausos iki grįžimo išlaiko buferius ir deskrip
 - Vieno langelio paieška: pabaigos įvykiai vienu `get_checked_mut` vienu metu patikrina kartą ir gauna langelį, išleisti arba pasibaigę pabaigos įvykiai tiesiog metami, kartotinės lentelės paieškos nevykdomos.
 - Sinchroninis dekonstravimas: `LinuxFile` ir `LinuxSock` dalinasi vieno branduolio `Rc<OwnedFd>`, nebaigtos operacijos kiekviena laiko kloną; `Drop` per numatytą `file_drop` / `sock_drop` šaukiančioje gijoje atšaukimai saugiai išleidžia, uždavinių nededa į eilę.
 - Sąlyginis laisvo laiko atgaivinimas: `has_dirty_reclaim` nustatomas tiesa tik tuomet, kai slab'e pasirodo atgaivinami puslapiai, registruota atgaivinimo kablis arba laikinas buferis viršija išlaikymo limitą, todėl tuščias ciklas gali begaline blokuojasi, bet nebebukla.
-- Ortogonalios galimybių dalys: `net`, `tcp`, `udp`, `uds`, `fs` ir `ktls` kompiliavimas valdomas kiekvienai atskirai; kitos nei „Linux“ tikslinės platformos vis tiek kompiliuojamos įprastai ir eksportuoja tik `LinuxError`.
+- Statmenos funkcijų dalys: `uring`, `poll` bei `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` – kiekviena nepriklausomai vartuota kompiliacija; ne-Linux tikslais kompiliuojama tuščia biblioteka, užtikrinant, kad viršutinė darbo erdvė galėtų atlikti tarp platformų patikras.
+- Aparatinės ir aplinkos aptikimas: `tune` modulis skaito `topology/core_type` ir `cpu_capacity`, kad atskirtų Perf/Eff branduolius (jei failas neegzistuoja arba reikšmė nežinoma – visi laikomi Perf), per šio proceso cgroup v2 `cpu.max` (arba v1 `cpu,cpuacct` montavimo `cpu.cfs_quota_us`) protėvių grandinę nustato CPU kvotą, o iš ACPI platformos lygio ar baterijos būsenos nustato žemos galios režimą; `profile_env` rezultatus surašo į `ProfileEnv`. `probe_eff_cpu_li` tame pačiame aptikime duoda energiją taupančių branduolių sąrašą, `confine_eff_cpu` blokuojančius darbininkus riboja šia aibe, `bind_local_numa` pirmajam leidžiamam branduoliui nustato `MPOL_PREFERRED` jo NUMA mazgams; šoninkai, jau turintys topologiją, `bind_local_numa_node` tiesiogiai nurodo mazgą; kai branduolys nepalaiko, teisės nepakankamos arba mazgas už ribų – grąžinama `false`, klaida nekyla.
+- Bendros Linux pirminės operacijos: topologija, laikrodis, signalų variklis, partinis katalogų nuskaitymas, proceso kūrimas, bendra atmintis, failų stebėjimas ir branduolio TLS centralizuotai įgyvendinti [hio_linux_sys](https://docs.rs/hio_linux_sys); šis crate atlieka tik kontrakto prisijungimą ir pakartotinį eksportavimą.
 
 ## Galimybių valdymas
 
-| Galimybės pavadinimas            | Kartu įjungiama                   | Naujos galimybės                                                                                                                                                    |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Numatytoji tuščia galimybių aibė | Nėra                              | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                                |
-| `net`                            | Nėra                              | Reta fiksuotų failų lizdų lentelė, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                                    |
-| `tcp`                            | `net`                             | `TcpDriver` įgyvendinimas, valdomas paketų gavimas per buferių žiedą (įskaitant papildymą po `ENOBUFS`) ir atsarginis nulinio kopijavimo rašymo kelias su `SEND_ZC` |
-| `ktls`                           | Nėra (būtina kartu įjungti `tcp`) | `SOL_TLS` / `TCP_ULP` raktų diegimas ir `AsKtlsFd`                                                                                                                  |
-| `udp`                            | `net`                             | `UdpDriver` įgyvendinimas, 64 paketų grupinis gavimas ir siuntimas, GSO/GRO segmentų sujungimas ir neblokuojantis serijų greitasis kelias                           |
-| `uds`                            | `net`                             | `UdsDriver` įgyvendinimas, asinchroninis `AF_UNIX` kelio ir abstrakčiųjų lizdų jungimasis, gavimas ir siuntimas                                                     |
-| `fs`                             | Nėra                              | `LinuxFile`, `FsDriver` įgyvendinimas, skaitymas ir rašymas nurodytoje pozicijoje, `O_DIRECT`, `fsync`/`fdatasync`, išankstinis paskirstymas ir katalogų valdymas   |
+| Funkcijos pavadinimas | Kartu įjungiami | Nauji gebėjimai |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Numatytos funkcijos | `uring`, `poll` | Galima pasirinkti dvi galines |
+| `uring` | – | `io_uring` baigties tipo ciklas, žali žiedo operacijų kodai `op_code` |
+| `poll` | `hio_epoll` | `epoll` paruošties tipo ciklas |
+| `net` | – | Abiem galinėms bendri `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` fiksuota failų lentelė |
+| `tcp` | `net` | `TcpDriver`; `io_uring` buferių žiedo prižiūrimi priėmimai (įskaitant `ENOBUFS` papildymą) ir `SEND_ZC`, `epoll` paruošties varomi siuntimai ir priėmimai |
+| `ktls` | – | `SOL_TLS` / `TCP_ULP` raktų įrengimas; įjungus kartu `tcp`, `LinuxSock` įgyvendina `AsKtlsFd` |
+| `udp` | `net` | `UdpDriver`, 64 paketų partinis siuntimas ir priėmimas, neblokuojantis smūgio greitas kelias; `io_uring` dar GSO/GRO segmentų agregavimas |
+| `uds` | `net` | `UdsDriver` įgyvendinimas, `AF_UNIX` keliai ir abstraktūs socetukai, asinchroninis kūrimas ir siuntimas-priėmimas |
+| `fs` | – | `LinuxFile`, `FsDriver` fiksuotų taškų skaitymas ir rašymas, `O_DIRECT`, `fsync`/`fdatasync`, rezervavimas ir katalogų valdymas |
+| `signal` | – | `SignalDriver`, `LinuxSignal`; abiem galinėms bendri `sigaction` apdorotuvai ir budinimo aprašymo slotai |
+| `shm` | – | `ShmDriver` ir `LinuxShm` |
+| `proc` | – | `ProcSpawnDriver`, `proc_spawn` ir `proc_kill` |
+| `tty` | – | `TtyDriver` ir `LinuxRawGuard` |
+| `watch` | – | `WatchDriver`, katalogo stebėjimas, proceso baigimo laukimas ir žalių aprašymų laukimas |
 
-Kartu įjungus `fs` ir `tcp`, `LinuxDriver` papildomai įgyvendina `SendFileDriver`: naudodamas vamzdžių telkinį ir `splice`, atlieka nulinio kopijavimo failo perdavimą į lizdą.
+Būtina bent viena – `uring` ar `poll` –, kitaip Linux tikslais kompiliacija pavyks. Įjungus tiek `fs`, tiek `tcp`, `LinuxDriver` papildomai įgyvendina `SendFileDriver`: `io_uring` naudoja vamzdžių baseino `splice`, `epoll` – `sendfile`.
 
 ## Failų išdėstymas
 
+Šis crate palaiko tik galinės pasirinkimą ir portuojamą rankenėlių sluoksnį; abiejų įvykių ciklų įgyvendinimai yra atitinkamų galinių crate'uose.
+
 - `src/lib.rs`: modulių organizavimas, galimybių valdymas ir vieši crate šaknies eksportai.
-- `src/error.rs`: `LinuxError` ir konvertavimas į `io::Error`.
-- `src/topo.rs`: `LinuxTopo` topologijos analizė (atsižvelgiama į cgroup/cpuset kvotas) ir `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` branduolio struktūros, konstantos, `op_code` ir sistemos iškvietimų apvalkalai.
-- `src/uring/ring.rs`: žiedo atminties atvaizdavimas, pateikimo ir užbaigimo kursorių pastūmimas.
-- `src/uring/mod.rs`: `LinuxPlatform` ir `LinuxDriver` įvykių ciklo įgyvendinimas.
-- `src/wake.rs`: `LinuxWake`, įgyvendinantis pažadinimą atominės budrumo vėliavos, `eventfd` ir pranešimų žiedo pagalba.
-- `src/cancel.rs`: `UringOp`, `OpFuture` atšaukimo ir išteklių atsiėmimo būsenų automatą bei skirtosios trukmės primityvos.
-- `src/net.rs`: retieji fiksuoti failų lizdai, `LinuxSock`, `UnboundSock`, `LinuxBufPool` ir `NetDriver`.
-- `src/bufring.rs`: branduolyje registruojamas buferių žiedas `PbufRing` ir lizdų atsiėmimas.
-- `src/tcp.rs`: `TcpDriver`, vektorizuotas gavimas ir siuntimas bei jungimasis naudojant `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: valdomas paketų gavimas, buferių žiedo savitaisa po `ENOBUFS` ir nulinio kopijavimo siuntimas naudojant `SEND_ZC`.
-- `src/ktls.rs`: `SOL_TLS` rakto struktūra ir `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO valdymo pranešimų kodavimas ir dekodavimas bei automatinis grįžimas į atsarginį kelią, kai branduolys nepalaiko reikiamų funkcijų.
-- `src/uds.rs`: `UdsDriver` ir deskriptorių, gautų iš našlaičių jungčių, atsiėmimas.
-- `src/fs.rs`: `LinuxFile` ir visas `FsDriver` asinchroninių failų, katalogų bei sinchronizavimo primityvų rinkinys.
-- `src/splice.rs`: vamzdžių telkinio valdymas ir `SendFileDriver`.
+- `src/tune.rs`: P/E branduolių tipai ir energiją taupančių branduolių sąrašas, cgroup CPU kvota, žemos galios būsena ir NUMA vietinio prisijungimo aptikimas.
+- `src/select/mod.rs`: `LinuxBackend` pasirinkimas, vienkartinis aptikimas, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` ir rankenėlių enumų kontrakto perdavimas.
+- `src/select/net.rs`: Abiem galinėms bendri `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, taip pat `LinuxSock` `AsKtlsFd` raktų įrengimas.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Kiekvieno variklio kontraktai pagal dabartinę galinę perkeliami į `io_uring` arba `epoll`.
+- Topologija, laikrodis, signalų variklis, partinis katalogų nuskaitymas, proceso kūrimas, bendra atmintis, failų stebėjimas ir branduolio TLS įgyvendinti hio_linux_sys; crate šaknis tik pakartotinai eksportuoja `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` ir kTLS sąsajas.
+- `io_uring` baigties tipo įgyvendinimas (branduolio ABI, žiedas, atšaukimas, budinimas, socetukai, buferių žiedas ir failų pirminės operacijos) yra [hio_uring](https://docs.rs/hio_uring).
+- `epoll` paruošties tipo įgyvendinimas yra [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: pažadinimo tarp gijų, asinchroninės tuščiosios operacijos ir buferio grąžinimo pasibaigus skirtajai trukmei demonstracija.
 
 ## Naudojimas ir sąsajos
@@ -59,7 +64,7 @@ Kartu įjungus `fs` ir `tcp`, `LinuxDriver` papildomai įgyvendina `SendFileDriv
 Toliau pateiktas visas veikiantis pavyzdys atitinka `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Mišrus budinimas, asinchroninis tuščias veiksmas ir laiko limito buferio grąžinimas viename Linux įvykių cikle.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Demonstracijos vykdymas.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Žali tuščias veiksmas ir laiko limito slotai egzistuoja tik baigties galinėje.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Įprastos sistemos gijos nevaldo žiedo, todėl gali tik didinti įvykių skaitiklį.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Asinchroninis tuščias veiksmas baigiamas per tą patį ciklą.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Laiko limitas laiko buferį gyvą, pasibaigus terminui grąžinamas nekeičiant.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Galinės pasirinkimas
+
+- `LinuxBackend::Auto` numatyta – automatinis aptikimas: aplinkos kintamasis `HIO_LINUX_BACKEND` turi prioritetą, tada skaitomas `/proc/sys/kernel/io_uring_disabled`, galiausiai atliekama viena faktinė `io_uring_setup` patikra; sėkmingai sukurtas žiedas iškart naudojamas, papildomas aptikimo žiedas nesukurti.
+- `HIO_LINUX_BACKEND` priima `auto`, `uring`, `io_uring`, `epoll` ir `poll`; kitos reikšmės grąžina `InvalidInput`.
+- `LinuxDriver::with_backend` leidžia eksplicitiškai pasirinkti galinę; neįtraukta kompiliacijos metu galinė grąžina `Unsupported`.
+- `LinuxDriver::backend` grąžina faktiškai naudojamą `IoUring` ar `Epoll`.
+- `LinuxPlatform::new_driver` ekvivalentu `LinuxDriver::new`, naudojamas automatinis režimas.
+
 ### Pagrindinė tvarkyklė ir pažadinimas tarp branduolių
 
 - `LinuxPlatform` įgyvendina `Platform`, o `new_driver` sukuria su dabartine gija susietą `Rc<LinuxDriver>` ir tarp gijų perduodamą `LinuxWake`.
-- `LinuxDriver` įgyvendina `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), ir pateikia `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` bei būsenos stebėjimo metodus (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` įgyvendina `RemoteWake`; `wake` skirta įprastoms gijoms, o `wake_from_core`, kai iškvietimo gija valdo tvarkyklę, pirmenybę teikia tiesioginiam perdavimui per pranešimų žiedą.
+- `LinuxDriver` įgyvendina `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), taip pat `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` bei būsenos stebėjimo metodus (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). `epoll` galinėje nėra žaliųjų žiedo slotų – šie stebėjimo metodai grąžina nulį arba `false`, siuntimo metodai – `Unsupported`.
+- `LinuxWake` įgyvendina `RemoteWake`; `wake` skirta įprastoms gijoms, `wake_from_core` – kai skambučio gija valdo variklį ir abu galai yra `io_uring` – prioritetu tiesiogiai per žinutės žiedą, kitaip – nukreipimas į `eventfd`.
 - `op_code` atskleidžia `io_uring` operacijų kodų konstantas, naudojamas vidinėms patikroms.
 
 ### Topologijos nustatymas ir laikrodis
@@ -142,10 +156,10 @@ fn main() {}
 
 Reikia įjungti `net` galimybę.
 
-- `UnboundSock` apgaubia žemesnio lygio lizdo deskriptorių, nepririštą prie konkretaus `io_uring` žiedo (įgyvendina `AsRawFd` ir `AsFd`, o `domain` / `sock_type` leidžia peržiūrėti protokolų šeimą ir tipą); `sock_adopt` leidžia jį perkelti į tikslinį branduolį.
-- `LinuxSock` turi pasirenkamą fiksuoto failo lizdo indeksą (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); sunaikinus objektą kartu su jo nuosavybe, lizdas automatiškai išregistruojamas, o deskriptorius uždaromas.
-- `LinuxBufPool` ir `LinuxManagedBuf` suteikia puslapių arenomis valdomus gavimo buferius; palaikoma buferių žiedo registracija branduolyje (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` įgyvendina `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, numatytą `sock_drop`), ir pateikia fiksuotos failų lentelės stebėjimo ir apklausos sąsajas (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` apsupa dar neprisijungtą prie konkretaus įvykių ciklo žemi socetuko aprašymą (įgyvendina `AsRawFd` ir `AsFd`, `domain` / `sock_type` – protoklo šeima ir tipas), per `sock_adopt` gali būti perkeltas į tikslinį branduolį.
+- `LinuxSock` sudaryta iš `io_uring` arba `epoll` variantų, teikia `raw_fd`, `domain`, `sock_type` ir `detach_fd`; `io_uring` variantas dar turi fiksuoto failo sloto indeksą `fixed_idx`, savininkystės destrukcijos metu sloto registracija automatiškai panaikinama ir aprašymas uždaromas.
+- `LinuxBufPool` ir `LinuxManagedBuf` teikia puslapio areno valdomą priėmimo buferių valdymą, stebima `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; `io_uring` variantas dar turi `pbuf_active`, `enobuf_cnt` ir tiesioginį `alloc`, `epoll` variantas pagal poreikį per branduolio baitų užuominas.
+- Abi `LinuxDriver` galinės įgyvendina `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, numatytas `sock_drop`); fiksuotos failų lentelės stebėjimas (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` po grąžina nulį.
 
 ### TCP perdavimas ir branduolio šifravimas
 
@@ -167,9 +181,11 @@ Reikia įjungti `uds` galimybę.
 
 ### Failų operacijos ir nulinio kopijavimo siuntimas
 
-- Įjungus `fs` savybę eksportuojamas `LinuxFile` (`raw_fd` ir `AsRawFd`), `LinuxDriver` įgyvendina `FsDriver`, pateikia `direct_supported` tyrimą, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` ir `SyncMode::Barrier` eina per `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, numatytą `file_drop`, bei `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Kartu įjungus `fs` ir `tcp`, `LinuxDriver` įgyvendina `SendFileDriver::send_file_raw`: podėlyje laiko branduolyje suporuotus vamzdžius ir per `splice` asinchroniškai perkelia failo intervalą į srautinį lizdą.
+- Įjungus `fs` funkciją eksportuojamas `LinuxFile` (`raw_fd` ir `AsRawFd`), `LinuxDriver` įgyvendina `FsDriver`, `Cap::direct_io` yra true, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` po `SyncMode::Data` ir `SyncMode::Barrier` naudoja `IORING_FSYNC_DATASYNC`, `epoll` po atitinka `fdatasync`, `SyncMode::Full` – `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, numatytas `file_drop`, taip pat `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Įjungus tiek `fs`, tiek `tcp`, `LinuxDriver` įgyvendina `SendFileDriver::send_file_raw`: `io_uring` kešuoja branduolio viduje suporuotus vamzdelius ir per `splice` asinchroniškai perneša failo intervalą į srauto socetuką, `epoll` naudoja `sendfile(2)` to paties nulio kopijos siuntimui.
+- `io_uring` palaiko fiksuotus buferius: `register_buf_li` su `IoSliceRaw` sąrašas registruoja `IORING_REGISTER_BUFFERS`, `file_read_fixed_at` ir `file_write_fixed_at` per sloto indeksą naudoja `READ_FIXED` / `WRITE_FIXED`, taupant puslapių rakinimo kaštus kiekvienam pernešimui; `unregister_buf_li` atregistruoja, variklio destrukcijos metu prieš žiedo uždarymą atregistruojama automatiškai.
+- `register_buf_li` yra netikslus metodas: registracijos metu buferio adresas ir ilgis turi likti galiojantys, negali būti atleisti ar perkainoti. `epoll` galinėje fiksuotų buferių lentelės nėra – registracija grąžina `Unsupported`, atregistracija – tuščias veiksmas.
 
 ### Kryžminis kompiliavimas kitoms nei „Linux“ platformoms
 
-Kitose nei „Linux“ tikslinėse platformose neeksportuojami tvarkyklės, tinklo ir failų tipai; išlieka tik `LinuxError` ir `From<LinuxError> for io::Error`, todėl aukštesniojo lygmens darbo sritį galima kompiliuoti ir tikrinti skirtingoms platformoms „macOS“, „Windows“ ir kitose aplinkose.
+Ne-Linux tikslais varikliai, tinklo ir failų tipai neeksportuojami, crate kūnas tuščias, užtikrinant, kad viršutinė darbo erdvė galėtų atlikti tarp platformų kompiliaciją ir patikras macOS, Windows ir kitose aplinkose.

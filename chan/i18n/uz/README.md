@@ -1,0 +1,269 @@
+# hio_chan
+
+hio kanallari kutubxonasi: bir xil yoki-eksiz navbat yadrosi bir vaqtda bloklashuvchi va asinxron endpointlarni taqdim etadi.
+
+Kanal yaratilganda statik tur belgilanadi, endpointlar nol nusxalash bilan yoʻnalishini oʻzgartiradi. Turgʻuzish va uygʻotish uchun kutish tuzilishlari Future yoki chaqiruvchi stek framerida qatʼiy oʻrnatiladi, oddiy yuborish/qabul qilishda toʻrt xotira ajratilmaydi.
+
+## Asosiy xususiyatlar
+
+- Stekda qatʼiy oʻrnatilgan kutish tuzilishlari: `SingleWait` kanal yadrosiga kirli joylashtirilgan, `WaitNode` toʻgʻridan-toʻgʻri `RecvFut` va `SendFut` maydonlari sifatida ishlatiladi, asinxron turgʻuzish va bloklashuvchi turgʻuzish bir xil holat mashinasini ulashadi, kutish yoʻli qutiqa qilinmaydi.
+- Statik turlar: `spsc`, `mpsc`, `mpmc` kompilyatsiya davrida navbat implementatsiyasi, ishlab chiqarish va isteʼmol qilish soni hamda kutish reyestrini belgilaydi; `Single` va `Multi` ushbandaning klonlanishi va cross-thread ulashilishini belgilaydi.
+- Bloklashuvchi va asinxron endpointlar oʻzaro bogʻliq: toʻrt xil qurilish kombinatsiyasi bloklashuvchi yuborish/qabul qilish, asinxron yuborish/qabul qilish va aralash yuborish/qabul qilishni qamrab oladi; `into_async` va `into_blocking` yadro egalikini toʻgʻridan-toʻgʻri oʻtkazadi, maʼlumotlarni nusxalamaydi.
+- Bir marta atomli oʻqish/yozish qoidalari asosidagi bir martalik kanal: `oneshot` yuvoruvchi va qabul qiluvchining chiqish belgilari orqali yadroga ega boʻlishni belgilaydi, tugallangan bosqichda qabul qiluvchida atomli amallar yoʻq; `OneshotPool` yadro qayta ishlatish orqali takroriy ajratilishdan saqlaydi.
+- Yopish kengaytmasi: `NullQueue` xabarlarni olib bormaydi, faqat barcha yuvoruvchilar yopilganligi haqida kengaytmani yuboradi; `CloseHandle` klonlanishi mumkin, oxirgi ushbanda boʻshatilganda yoki aniq `close` qilinganda qabul qiluvchi uygʻotiladi.
+- Sirk kutish guruhi: `WaitGroup` kutish bitlari, muhofiz soni va egalar hisobini yagona 64-bit atomli soʻz ichiga qatlaydi, `guard` va muhofiz yechilishi har biri bir marta atomli yangilanishni bajaradi; `InlineWaitGroup` toʻgʻridan-toʻgʻri ichki joylashtirilishi mumkin.
+- Routa tanlash primitivlari: `Select` bitma orqali koʻpi bilan 64 ta kanalning kelish hodisalarini roʻyxatga oladi, chegara oshganda zarur boʻlganda oflayd soʻzlari ulanadi, bloklashuvchi va asinxron kutishni qoʻllab-quvvatlaydi; faol slotlar bir xil turda boʻlganda butun aylanish skanlash monomorfik funksiyada bajariladi. `TypedSelect` bir xil turdagi qabul qiluvchilar uchun monomorfik tekshiruvdan foydalanadi, har bir slot uchun funksiyalarni koʻrsatuvchini olib tashlaydi; `Multiplex` har bir kanal ogʻirligi boʻyicha izomorfik kanallarni boʻshatadi.
+- Bir thread kanali: `*_local_async` `!Send` endpointlarni qaytaradi, kompilyator ikkala tugun bir thread da qolishini taʼminlaydi, yadro shuning uchun barcha cross-core uygʻotish toʻsiqlarini oʻchiradi.
+- Platforma va sigʻim boʻyicha uygʻotish protokolini tanlash: asinxron endpointlar qurilishida `barrier::light_barrier_free()` va sigʻim boʻyicha protokol belgilanadi, Linuxda tezlashtirilgan `membarrier` roʻyxatdan oʻtkazilgan boʻlsa, Windowsda katta sigʻimli va cheksiz endpointlar «issiq yoʻlda nol qurilma toʻsiqlari + turgʻuzish tomonida bitta jarayon darajasidagi yangilanish» asosidagi simetrik boʻlmagan protokoldan foydalanadi, kichik sigʻim (`cap <= 8`) va qolgan platformalar simetrik SC ni saqlaydi, `shared::async_sc_bounded` ga qarang.
+- Ixtiyoriy runtime integratsiyasi: `rt` yoqilganda, bir xil yadroda uygʻotish 0 atomli LIFO navbatiga kiritiladi, timeout 4KB taymer aylanishini qayta ishlatadi, 1Hz xoki orqali segmentlangan navbatning boʻsha bloklarini qayta oladi.
+
+## Xususiyatlar eshigi
+
+| Xususiyat | Holat  | Vazifa                                                                                                            |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Standart qurilish | Boʻsh xususiyat | Kanallar, bloklashuvchi va asinxron endpointlar, routa tanlash, kutish guruhlari, bir martalik kanallar va yopish kengaytmasi                                                    |
+| `rt`     | Standart boʻlmagan | [hio_exec](https://docs.rs/hio_exec) kiritadi; asinxron endpointlar uchun `send_timeout`, `recv_timeout`, shuningdek `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` va UI uygʻotish eshigʻini qoʻshadi |
+
+Asinxron endpointlar `rt` ga bogʻliq emas: `send`, `recv` nol qutiqa future larni hosil qiladi, `send_with_timer` va `recv_with_timer` istalgan taymer future ni qabul qiladi.
+
+## Fayllar joylashuvi
+
+- `src/lib.rs`: modul deklaratsiyalari, endpoint va xato turlarini qayta eksport qilish, hamda `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` birlashtirilgan traitlar.
+- `src/error.rs`: kanal amallari va timeout xato turlari.
+- `src/block_tx.rs`: bloklashuvchi yuvoruvchi `Tx`, `MTx` va `WeakTx`.
+- `src/block_rx.rs`: bloklashuvchi qabul qiluvchi `Rx`, `MRx`, `WeakRx` va iterator koʻrinishlari.
+- `src/async_tx.rs`: asinxron yuvoruvchi `AsyncTx`, `MAsyncTx` va nol qutiqa yuborish future `SendFut`.
+- `src/async_rx.rs`: asinxron qabul qiluvchi `AsyncRx`, `MAsyncRx` va nol qutiqa qabul qilish future `RecvFut`.
+- `src/local.rs`: bir thread endpointlar `LocalTx`, `LocalRx` va `!Send` future lar `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: bitta ishlab chiqaruvchi, bitta isteʼmolchi quruvchisi, hamda `Ring`, `One`, `Seg` tur aliaslari.
+- `src/mpsc.rs`: koʻp ishlab chiqaruvchi, bitta isteʼmolchi quruvchisi, hamda `Ring`, `One`, `Seg`, `Null` tur aliaslari.
+- `src/mpmc.rs`: koʻp ishlab chiqaruvchi, koʻp isteʼmolchi quruvchisi, hamda `Ring`, `One`, `Seg`, `Null` tur aliaslari.
+- `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` statik turlar taʼrifi.
+- `src/shared.rs`: `ChanShared` yadro, 128 baytli kesh qatorida navbatni va sovuq referens hisoblashini ajratib turadi.
+- `src/wait.rs`: kutish reyestri `WaitReg`, bloklashuvchi tuzilish `BlockNode`, Future ichiga qatʼiy joylashadigan asinxron tuzilish va kirli `SingleWait`.
+- `src/wait_multi.rs`: koʻp kutuvchi reyestri `MultiWait`.
+- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` va `SelectRx`.
+- `src/typed.rs`: bir xil turdagi qabul qiluvchilar uchun monomorfik aylanuvchi tanlovchi `TypedSelect` va `TypedToken`.
+- `src/sel_state.rs`: `Select` va `Multiplex` ulashadigan yoki-eksiz kelish bitmasi va kutish holati.
+- `src/mux.rs`: ogʻirlik asosida parrtada boʻshatish `Multiplex`, `Mux` va `DEFAULT_WEIGHT`.
+- `src/oneshot.rs`: bir martalik kanal `OneshotTx`, `OneshotRx` va yadro hovuzi `OneshotPool`.
+- `src/null.rs`: nol buferli yopish kengaytmasi navbati `NullQueue` va `CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` va `WaitGuard`.
+- `src/stream.rs`: taymer poygasi yordamchi vositalari va qayta ishlatiladigan `AsyncStream`, `AsyncSink` polling holati.
+- `src/rt.rs`: `rt` xususiyati ostidagi `TrimSpare` va boʻsha bloklarni qayta olish xoki.
+- `src/ui_wake.rs`: `rt` xususiyati ostidagi bir tomonlama UI uygʻotish eshigi `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) ning `SleepGate` ini qayta ishlatadi.
+- `examples/basic.rs`: bloklashuvchi routa tanlash va bloklashuvchidan asinxronga oʻtishning toʻliq namoyishi.
+- `examples/typed_select.rs`: bir xil turdagi kanallar uchun `TypedSelect` bloklashuvchi routa tanlash namoyishi.
+- `examples/mem_audit.rs`: boʻsh kanalning doimiy xotirini hisoblaydi, qurilish, bitta yuborish va boʻshalgandan soʻng uch bosqichda ajratish hodisalarini hisobot qiladi.
+
+## Ishlatish va interfeys
+
+Quyidagi toʻliq misol `examples/basic.rs` ga mos:
+
+```rust
+//! Bloklashuvchi va asinxron aralashtirilgan hio_chan, Select routa tanlash va rt timeout ni namoyish etadi.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. Bloklashuvchi MPSC va OS thread lararasi koʻp kanalli Select.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. Bloklashuvchi ishlab chiqaruvchi -> asinxron hio_exec qabul qiluvchi, 4KB taymer aylanishi timeout bilan.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+Namoyish ikki qator chiqaradi: `blocking select received: ["alpha", "beta"]` (tartib ikki ishlab chiqaruvchi thread ning ketma-ketligiga bogʻliq) va `hybrid async value: 42`. Ikkinchi qism uchun `rt` xususiyatini yoqish kerak.
+
+### Quruvchilar
+
+`hio_chan::spsc`, `mpsc`, `mpmc` har biri quyidagi funksiyalarni eksport qiladi:
+
+- `bounded_block(cap)`: cheklangan halqa, bloklashuvchi yuvoruvchi va bloklashuvchi qabul qiluvchi.
+- `bounded_async(cap)`: cheklangan halqa, asinxron yuvoruvchi va asinxron qabul qiluvchi.
+- `bounded_block_async(cap)`: cheklangan halqa, bloklashuvchi yuvoruvchi va asinxron qabul qiluvchi.
+- `bounded_async_block(cap)`: cheklangan halqa, asinxron yuvoruvchi va bloklashuvchi qabul qiluvchi.
+- `one_block()`, `one_async()`: sigʻimi 1 boʻlgan almashtirish navbati.
+- `unbounded_block()`, `unbounded_async()`: cheksiz segmentli navbat.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: cheksiz segmentli navbatning global FIFo varianti (`SegFifo`), ticket raqamlari orqali barcha ishlab chiqaruvchilar orasida hamda ushbanda cross-thread siljitsishdan keyin ham qabul tartibini taʼminlaydi, narxi – koʻp ishlab chiqaruvchilar bir ticket qatorini ulashishi. `mpmc` va `mpsc` ikkalasida ham mavjud.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` va `mpsc` uchun bir thread kanali, `LocalTx` va `LocalRx` qaytaradi.
+- `mpsc` va `mpmc` da qoʻshimcha ravishda `null_block()`, `null_async()`: yopish kengaytmasi kanali, `CloseHandle` va qabul qiluvchi qaytaradi.
+- `build(flavor)` va `new::<F, S, R>()`: maxsus `Flavor` asosida endpointlarni qurish.
+
+`mpsc::unbounded_block()`, `mpsc::unbounded_async()` va `mpsc::unbounded_local_async()` ning `Seg` i ishlab chiqaruvchi thread lar boʻyicha kanalga boʻlingan cheksiz navbat: bir ishlab chiqaruvchi thread ichidagi yuborish qatʼiy FIFO tartibda, turli ishlab chiqaruvchilar orasida tartib kafolatlanmaydi. Kanal thread asosida yuborish ushbandasi asosida emas, shuning uchun `MTx` yoki `MAsyncTx` ushbandasini boshqa thread ga koʻchirganda, ushbandaning oʻzi bundan oldin yuborgan xabarlari yangi thread yuborgan xabarlardan keyin kelishi mumkin. Cross-thread siljitsishdan keyin ham bitta ushbanda tartibini saqlash kerak boʻlsa, ushbandani bitta thread da yuborish uchun qatʼiylashtiring yoki yuborishni oʻzingiz sinxronlang.
+
+Global tartib kerak boʻlsa `mpsc::unbounded_block_fifo()` yoki `mpsc::unbounded_async_fifo()` (`SegFifo`) dan foydalaning: u bitta ticket zanjirini saqlaydi, qabul qiluvchi barcha ishlab chiqaruvchilarning xabarlarini yuborish tartibida koʻradi, ushbanda cross-thread siljitsishda ham tartib buzilmaydi; narxi – har bir ishlab chiqaruvchi har bir xabar yuborishda bir xil ticket kesh qatori uchun kurashadi, throughput ishlab chiqaruvchilar soni oshganda kamayadi. Throughput muhim va faqat bitta thread ichida tartibga tayanilganda default `Seg` dan foydalaning.
+
+`mpmc::unbounded_block()`, `mpmc::unbounded_async()` ning `Seg` i ham ishlab chiqaruvchi thread lar boʻyicha kanalga boʻladi: 16 ta mustaqil `MpmcSeg` kanallari har biri bir nechta ishlab chiqaruvchi va isteʼmolchilarni qayta ishlaydi, isteʼmolchilar kanallar orasida aylanib skanlaydi. Bir ishlab chiqaruvchi thread ichida FIFO, turli ishlab chiqaruvchilar orasida tartib yoʻq; ushbanda cross-thread siljitsish taʼsiri `mpsc` dagi kabi. Bitta ushbanda cross-thread tartibi yoki global ticket tartibi kerak boʻlsa `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`) ga oʻting, u yagona `tail`/`head` zanjiriga qaytadi, narxi – barcha thread lar bir xil ticket qatori uchun kurashadi.
+
+Ikki default `Seg` ning 16 ta kanali zarur boʻlganda oʻrnatiladi, har biri faqat 1/2 ta zaxira blokni keshlaydi, boʻsh kanal doimiy xotira taxminan 1.2 KB (MPSC) va 0.9 KB (MPMC), bitta kanalli `SegFifo` taxminan 2.0 KB va 1.4 KB (`u64` yuklama). Ishlatilmagan kanallar xabar bloklarini ajratmaydi, har bir ishlab chiqaruvchi kanali birinchi yuborishda oʻrnatmani oʻrnatadi va birinchi blokni ajratadi (`u64` da oʻrnatma 512 bayt, blok 2072/1024 bayt); isteʼmolchi `used` bitma boʻyicha skanlaydi, bitta ishlab chiqaruvchi yuqori raqamli kanalda boʻlsa ham faqat bitta kanalni tekshiradi. Kanallar koʻp, yuborish thread lar kam boʻlsa `Ring` yoki `SegFifo` ni afzal turing.
+
+### Bloklashuvchi endpointlar
+
+`Tx`, `MTx` `try_send`, `send`, `send_timeout`, `send_batch` ni taqdim etadi; `Rx`, `MRx` `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ni taqdim etadi.
+
+Ikkala tugun ham `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` holat soʻrovlariga ega, `into_async` orqali asinxron endpointga aylanadi. `MTx`, `MRx` ning `downgrade` si `WeakTx`, `WeakRx` ni beradi, zaif ushbanda kanal umrini uzaytirmaydi.
+
+### Asinxron endpointlar
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, hamda `send_with_timer`, `recv_with_timer` ni taqdim etadi. `rt` yoqilganda qoʻshimcha ravishda `send_timeout`, `recv_timeout`, `bind_ui_wake` va `register_reclaim` mavjud.
+
+`AsyncStream`, `AsyncSink` polling orasida future holatini saqlaydi, select siklida takroriy polling qabul/yuborish uchun.
+
+### Bir thread kanallari
+
+Ikkala tugun bir thread da ishlatilganda, uygʻotish protokolining toʻsiqlari faqat xarajat. `spsc::bounded_local_async`, `mpsc::bounded_local_async` kabi quruvchilar `LocalTx`, `LocalRx` ni qaytaradi, ularning `PhantomData<Rc<()>>` si endpointlar va `send`, `recv` hosil qilgan future larni `!Send` qiladi, kompilyator cross-thread koʻchirishni rad etadi, yadro shunga qarama-qarshi `sc_fence`, `light_barrier` va turgʻuzish chekkasidagi toʻsiqlarni oʻtaydi.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// Bir thread ichida toʻgʻridan-toʻgʻri bloklashuvchan boʻlmagan yuborish/qabul qilish, navbat bilan bajarilganda hech qachon turgʻuzilmaydi.
+tx.try_send(1).expect("boʻsh joy bor");
+assert_eq!(rx.try_recv().expect("navbatga qoʻyildi"), 1);
+
+// Halqa toʻlganda send future uygʻotishni roʻyxatga oladi, bir thread dagi qarama-qarshi tomondan navbattan chiqishni kutadi.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` `try_send`, `send`, `try_send_batch` va holat soʻrovlarini taqdim etadi, `LocalRx` `try_recv`, `recv`, `try_recv_batch` va holat soʻrovlarini taqdim etadi. `mpsc` ning `LocalTx` i bir thread ichida `clone` qilinadi, `spsc` niki klonlanmaydi.
+
+Bir thread endpointlar bloklashuvchi yuborish/qabul qilish, `into_blocking`, zaif ushbanda, `Select` roʻyxati va `register_reclaim` ni taqdim etmaydi: bu interfeyslar yadroni boshqa thread ga oʻtkazadi yoki cross-thread chegarasini kiritadi, toʻsiq boʻlmagan shart bilan zid.
+
+### Uygtish protokoli
+
+Cross-thread endpointlar uchun Dekker chekkasini yopishning ikki yoʻli bor, qurilishda platforma va sigʻim boʻyicha ikkidan bir tanlanadi (`shared::async_sc` / `shared::async_sc_bounded`, bloklashuvchi endpointlar doim simetrik boʻlmagan yoʻldan oʻtadi):
+
+- Simetrik boʻlmagan: issiq yoʻlda ishlab chiqaruvchi faqat `light_barrier` ni bajaradi, Linuxda `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (yoki Windows) roʻyxatdan oʻtkazilgan boʻlsa u `compiler_fence` ga aylanadi, yaʼni har xabarga nol qurilma toʻsiqlari; turgʻuzish tomonida bitta jarayon darajasidagi `heavy_barrier` toʻlanadi (`SYS_membarrier` / `FlushProcessWriteBuffers`).
+- Simetrik SC: ikkala tugun ham nashr va tekshiruv orasida bir marta `fence(SeqCst)` bajariadi, har xabar taxminan 7.5 ns, lekin turgʻuzishda jarayon darajasidagi yangilanish talab qilinmaydi.
+
+Simetrik boʻlmagan yechim har xabar uchun ikkita toʻsiqni tejaydi, narxi faqat haqiqiy turgʻuzishda. Turgʻuzish past boʻlganda u tezroq (throughput sahnalarida −25% −44%), lekin turgʻuzish zich boʻlganda teskari 1.5–1.6 barobar sekinroq (sigʻimi 1 ping-pong shakli). Shuning uchun cheklangan endpointlar uchun default qiymat: `cap <= ASYNC_SC_MAX_BOUND` (8) SC dan oʻtadi, `cap > 8` va cheksiz endpointlar platformaning default simetrik boʻlmagan protokolidan oʻtadi; `Multiplex` har bir oqim oʻz sigʻimi boʻyicha tomonni tanlaydi. `chan/rt_*_park` sahnalarida `_asym` solishtirish qatori bor, `chan/rt_*_b100` sahnalarida `_sc` solishtirish qatori bor, `./tool/benchGuard.js` ularning mediana nisbatida ushbu qoidaning ikki chekkasini saqlab turadi.
+
+### Routa tanlash
+
+`Select::new(mode)` tanlovchini yaratadi, `add` slot raqamini qaytaradi, `remove` roʻyxatdan olib tashlaydi, `active_cnt` roʻyxdagi kanallarni hisoblaydi.
+
+Bloklashuvchi kutish `try_select`, `select`, `select_timeout` dan foydalanadi; asinxron kutish `select_async`, `select_with_timer` dan foydalanadi, `select_timeout_async` `rt` ostida taymer aylanishini qayta ishlatadi. `SelectMode` ning `Rr`, `Rand`, `Bias` i bir nechta kanal bir vaqtda tayyor boʻlganda skanlash tartibini belgilaydi.
+
+`SelectToken::slot_idx` slot raqamini oʻqiydi, `recv` mos qabul qiluvchidan xabarni oladi; token isteʼmol qilinmaganda yechilishda zaxira slot boʻshatiladi.
+
+Bir nechta qabul qiluvchi bir xil turda boʻlsa `TypedSelect` dan foydalaning: slot toʻgʻridan-toʻgʻri `&R` ni saqlaydi, tekshiruv qabul qiluvchining monomorfik metodini chaqiradi, `SelVtable` funksiyalarni koʻrsatuvchisi orqali oʻtmaydi, adolat `SelectMode::Rr` bilan bir xil. `Select` bir xil faol slotlar uchun butun aylanish skanlashni bitta monomorfik chaqiruvga birlashtiradi, lekin kirish hali ham operatsiya jadvalidan oʻtadi; performansi jiddiy sezgir bir xil turdagi fan-in uchun birinchi tanlov `TypedSelect`. Interfeys: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` ostida qoʻshimcha `select_timeout_async`. `TypedToken::slot_idx` slotni beradi, `recv(&R)` xabarni oladi.
+
+Quyidagi namoyish `examples/typed_select.rs` ga mos:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// Bir xil turdagi qabul qiluvchilarni birga joylashtiring, tiriklik davri tanlovchini qamrasin
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("birinchi halqaga yuborish");
+tx1.send(2).expect("ikkinchi halqaga yuborish");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("har bir halqada bir xabar bor");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` izomorfik koʻp oqimli murakkaslashuvchini yaratadi, `bounded_tx`, `bounded_tx_with_weight` yuvoruvchilarni ulanadi va `MTx` qaytaradi. Bloklashuvchi boʻshatish `try_recv`, `recv`, `recv_timeout` dan foydalanadi, asinxron boʻshatish `recv_async`, `recv_with_timer` dan foydalanadi, `recv_timeout_async` `rt` ostida taymer aylanishini qayta ishlatadi. Har bir kanal har aylanishda koʻpi bilan ogʻirlik qadar xabarni boʻshatadi, `DEFAULT_WEIGHT` 128.
+
+### Bir martalik kanallar
+
+`oneshot::channel()` `(OneshotTx, OneshotRx)` ni qaytaradi. Yuvoruvchi `send(self, val)` faqat bir marta chaqirilishi mumkin; qabul qiluvchi `try_recv`, `recv`, `recv_timeout` orqali oʻqiydi.
+
+`OneshotPool::new(cap)` koʻpi bilan `cap` ta yadro keshlaydi, `channel()` ularni olib foydalanadi va yakunlangach qaytaradi, keyingi soʻrovlar avval keshdagi yadro qayta ishlatiladi.
+
+### Yopish kengaytmasi
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` `CloseHandle` va qabul qiluvchi qaytaradi.
+
+`CloseHandle` klonlanishi mumkin, `tx_cnt` qolgan ushbandalar sonini qaytaradi, `is_rx_dropped` qabul qiluvchilar barchasi chiqqanini tekshiradi, `close` joriy ushbandani aniq sarf qiladi. Oxirgi ushbanda boʻshatilganda, qabul qiluvchining `recv` i yopish xatosi bilan qaytadi.
+
+### Kutish guruhlari
+
+`WaitGroup::new`, `with_data`, `with_threshold` kutish guruhini yaratadi; `guard` `WaitGuard` ni hosil qiladi, muhofiz yechilganda hisob birga kamayadi; `set_threshold` uygʻotish chegarasini dinamik sozlaydi; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` soʻrov va kutish.
+
+`InlineWaitGroup` doimiy umumlashma orqali chegarani beradi, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` ni taqdim etadi, oʻzi struktura ichiga kirli joylashtirilishi mumkin.
+
+### Xotira oʻlchashi
+
+`examples/mem_audit.rs` hisoblagich allocator ni oʻrnatadi, har bir kanal turi uchun toʻrt xotira ajratishning uch aniq hodisani chop etadi: qurilgandan keyin, bitta xabar yuborilgandan keyin, va boʻshatilgandan keyin hali qoʻllab turilayotgan zaxira bloklar.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+Kirli qism qoʻshimcha ravishda `size_of` orqali alohida chop etiladi. Cheklangan halqa va xabar bloklarlari asosan toʻrt xotirada, ushbanda va kanallar massivi asosan kirli qismda.
+
+### Birlashtirilgan amallar va xatolar
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` umumlashma kodning bir xil turdagi endpointlarni birlashtirib qayta ishlashini taʼminlaydi.
+
+Xatolar amallar boʻyicha farqlanadi: `TrySendErr` da `Full`, `Closed` bor, `SendErr` qabul qiluvchilar toʻliq yopilganini bildiradi, `SendTimeoutErr` da `Timeout`, `Closed` bor, `TryRecvErr` da `Empty`, `Closed` bor, `RecvErr` yuvoruvchilar toʻliq yopilganini bildiradi, `RecvTimeoutErr` da `Timeout`, `Closed` bor. Yuborishda muvaffaqiyatsizlik xatolari barchasi `into_inner` orqali xabarni qaytarib olish mumkin.

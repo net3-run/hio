@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Serevî dosya pergalê asîrî ya hio.
+Rêka sistema pelan a asînkron a hio.
 
 Bi vekirinek, cotek veguhastina xalî û komek karîgeriya azad, hemû pêwîstiyên engine ya anbarê ji bo dîsku dipêkire: xwendin/nivîsîn bi offsetê, domandina sê astê, bêjîna cihê, pêşniyara keşê, çêkirina directory, navguhertin û lîsteya xwendinê.
 
@@ -21,31 +19,30 @@ Hemû parametreyên rêyê xwedî jiyana serxwey in. Rêyên navxweyî yên jiya
 - Driver wekî kontekt e: `OpenOpt::new(driver)` driverê bîranî, `open` raster `File` vedigerîne; `File` her carê `AsyncReadAtRent`, `AsyncWriteAtRent` û `AsDriverFile` dimeşîne, xwendina bi offsetê kurserê naguherîne, carinan xwendekar dikarin heman driver bi hev re bi kar bînin.
 - Sê astên sync: `sync_data` tena datayan radije, `sync_barrier` metadata jî li dîsku dike, `sync_all` digihîje piştî keşa write-cacheyê ya deriyê (li macOS `F_FULLFSYNC` e).
 - Xwedî-tevlihevkirina sektorê: `DirectBufWriter` di nav xwe de keşekê ku li ser sektorê ve hatiye hevkirin digire; gava sektor temam bixwe lê dike. Gava `flush` dike, li gorî `FlushMode` dawiya xalê temam dike—sifir-pelbûn, an xwendina sektorê ya berê ji bo parastina byteên dawiya wê. Li ser rêyê germ tu destpêka heap nîne.
-- Xwendin/nivîsîna herkarî ya keş: `FileBufReader` û `FileBufWriter` ji [BufPool](https://docs.rs/hio_buf) li gorî hewceyê xalê dipirse; gava vala bibe vedigere, driverên bêkar cihê bîrê naxin.
+- Xwendin û nivîsina herikî ya komkerî: `FileBufReader` û `FileBufWriter` ji [BufPool](https://docs.rs/hio_buf) bi hewce beşan distînin, dema vala bibin vedigerin, destûrên bêkar cihê bîranînê nagirin.
 - Zero-copy bêyî girêdana çarçoveyî: `send_file` tena `SendFileDriver`, `AsDriverFile` û `AsDriverSock` sînor dike; berê kontrola ku dosya û socket ji heman driver in dimeşîne, paşê beşa backendê `sendfile`, `SPLICE` an `TransmitFile` xwe dide; ji ber vê yê pakêta me li ser tu pakêta protokola torê ve girêdayî nîne.
 - Xweyîbûna xetî ya handle: `close` handle xerc dike û hêvî dike ku driver bi awayê asînkron ve bigire; rûxandin jî bi rêya `file_drop` li ser xêla dawîkar bi awayê sînhronî ve handle berda, alokasyona sifir, û li ser ajoker namîne.
 
-## Pêkhateya module
+## Rêkûpêka pelan
 
-- `src/error.rs`: beşên `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` ên `FsError`, navnîşana `Result` û veguherîna bo `std::io::Error`.
+- `src/error.rs`: qatên `Io`, `InvalidSectorSize`, `DriverMismatch` yên `FsError`, navê din yê `Result` û guherandina bo `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` çêkerê zincîrî, ku xwendin/nivîsîn, çêkirin, çêkirina ekskluzîf, qutkirin, zêdekirin, dirêvandin, bê keş û bitên destûrê digire.
 - `src/file.rs`: vekirina `File`, veguhastina xalî, xwendina pûç û nivîsina valakirî, sync, qutkirin, bêjîna cihê, pêşniya, metadata û girtin.
 - `src/op.rs`: fonksiyonên azad ên xwendin/nivîsîna dosyaya temam û birêvebirina directory; driver û rêyê digire.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` û `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` û `FileBufWriter`, nûbûna birînê û xulafa paşvebirinê ya hevbeş.
+- `src/watch.rs`: `FileWatch`, nêraza dîtinê ya peldarê dakeşe ser navê yek pelê.
 - `src/send_file.rs`: `send_file` û `send_file_fallback`.
 - `examples/fs_direct.rs`: nîşana temam a nivîsîna nabûfer a parçeyên neyartî, paşê xwendina vegerandinê bi xwendekara keşê ve kontrolkirî.
 
-## Mînak bikaranînê
+## Bikaranîn û Rûber
 
 Mînak a temam a pêkanînê li jêr li gorî `examples/fs_direct.rs` e:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Bi nivîsereke li ser sektorê vehatî, beşên bi dirêjîya neyeksan ber dide pelê nebûferkirî, paşê bi xwendereke komkerî vegerîne.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Dûvê sîmulasyonê tevahiya nimûneyê di bîranînê de diparêze, ji ber vê di her hawîrdorê de bêyî destxwestina nîşanderên rast derbas dibe. Her future ji hêla
+//! xulafa biçûk a jêrîn tê meha kirin, crate-a executor nîne.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Mezinahiya beşên hatine dayîn nivîser, hemû ne li ser sektorê vehatî.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Peldara ku nimûne tê de nivîsîn.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Di navgavên xulafê de `fut` lê dipirsin, wê meha dike heta qencbûnê.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Beriya ku dûvê sîmulasyonê piştrastîya piştevaniyê bike, ew destpêkirina nebûferkirî red dike.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Beşên bi her dirêjahiyê, bi herikînê dike sektorên tevahî.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Vêrkirina sifir a sektorê dawî dibe dirêjahiya mantîkî.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Carekî bi yek beşa komkerî dixe nav xwe, tam ew byte-an digere.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` `hio_trait::OpenOpt` ya jêrîn digire; `driver` drivera girêdayî vedigire.
+`raw_opt` `hio_trait::OpenOpt` a jêrîn derdixe, `driver` ajandera girêdayî derdixe.
 
 ### Veguhastina xalî û birêvebirina anbarê
 

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio exekuzio-garaiko bufferren oinarri-geruza da: nukleo bakarreko gertaera-begiztari biltegiratze lerrokatua, bista trinkoak, jabe lokal ez-atomikoak, orrialde-lerrokatutako orrialde-blokeen pool-a eta boxingik gabeko irakurketa/idazketa konbinatzaileak eskaintzen dizkio.
+hio exekutatzailearen bufer oinarrizko gerua; nukleo bakoko gertaera-zikloarentzat berretasun-datuak, ikuspegi tolestuak, leku-besatzaile lokal ez-atomikoak, orrialde-berretasuneko orrialde-tximeletako tenpolaka, eta kaxatze gabe irakurki-idatzi konbinatzaileak ematen dituen.
 
-Osatze-motako irakurketa/idazketa deiek, kernelak bufferra eusten duen bitartean, erabiltzaile-espazioak ezin du puntero esklusiborik utzi, eta itzultzean bufferra hasierako egoeran itzuli behar da. `hio_buf`-ek murrizketa hauek tipo gisa finkatzen ditu: helbidea bizitzan zehar egonkorra da, jabetza osoa eskualdatzen da eta gero berreraikitzen da, eta hutsegiteek zein ezeztapenek ez dute esleipenik ihesarazten.
+Osatu-iraikun irakurki-idatzi deietan, nukleok buferak edukitzen dituen bitartean, erabiltzaile-egoeran ezin dira zerotzaile esklusiboak utzi, itzulketan buferak jatorrizko egoeran itzuli behar dira. `hio_buf`-k murrizketa horiek motetan sendotu egiten ditu: helbidea bizitza-zikloan egonkorra da, jabetza osorik ematera berreskuratzen da, akatsak edo bertaketak ezin dute banaketa isurtu.
 
 ## Ezaugarri nagusiak
 
@@ -12,30 +10,36 @@ Osatze-motako irakurketa/idazketa deiek, kernelak bufferra eusten duen bitartean
 - Helbidea egonkorra: inline karga kernelari eman aurretik bloke partekatura igotzen da; tokena mugitzeak ez du erakuslea baliogabetzen.
 - Bista trinkoa: desplazamenduak `u32`-n gordetzen dira; behin eta berriz zatitzeak ez du esleipen gehiagorik egiten.
 - Zenbaketa ez-atomikoa: nukleo bakarrean zenbaki arruntekin mantentzen da jabe-kopurua, instrukzio atomikoak saihestuz.
+- Bulatzaile lokal tolestu aldaagarria: `LocalBufMut`-k etiketadun `Backing` erabiliz, 'banaketa zurburu' eta 'buru partekatua' 32 bideroetan konprimatzen ditu, aurrealdea berreskuratzeko ez da oinarri-helbide eremu banatua gehiago behar.
+- Banaketa bakarreko izozketa: `LocalBufMut::with_shared_cap`-k zuzenean banatzen ditu burua eta karga, gero `freeze`-k besterik gabe izango den buruaren jabetza pasatzen du, bigarren banaketa kenduz.
+- Bloke aktiben estatistika: `BufPool::total_live_block_cnt`-k dimentsio klase bosteko bloke aktiboak laburpen egiten du.
 - Pool bidezko zero-kopia: izozteak jabetza soilik eskualdatzen du; blokea azken bista askatzean itzultzen da.
 - Aisialdi-berreskurapena: aktiboen ur-marka altuaren arabera erabakitzen da mapatzea kentzea edo residente orrialdeak tokian bertan botatzea.
+- Orrialde-tamainaren unifikazioa: `page_byte`-k prozesuaren oinarri-orrialdea irakurten du, `io_align`-ek oinarri-orrialde eta `ALIGN_4K`-ren arteko handiena hartzen du, `page_round_up` / `page_round_down` orrialde-tximelen mapaketa eta berreskuratze-eremurako dira; Apple Silicon-en 16 KiB orrialdea ez da 4 KiB-akotzat hartuko.
 - Hutsegiteak ez du bufferra galtzen: konbinatzaileak errorea eta bufferra batera itzultzen ditu.
 - Aukerako `bytes`: `Bytes` eta `BytesMut`-en bilusteak eskaintzen ditu.
+- `no_std` + `alloc` lehenetsia: sistema eragiketaile gabe helburuak ere konpilatu egiten dira, `std`-k liburu estandarraren akats-errezionak gehitu besterik ez du.
 
 ## Fitxategi-egitura
 
 - `src/lib.rs`: modulu-esportazioak; tipo publiko guztiak cratearen errotik inportatzen dira.
 - `src/error.rs`: `BufError` eta `io::Error`-rako bihurketa.
-- `src/sys.rs`: sistema-dei pribatuak, orrialde handien iradokizuna, orrialde-blokeen mapatzea eta askatzea, residente orrialdeak botatzea.
+- `src/sys.rs`: deitu-sistema pribatuak eta orrialde-tamaina cachea, orrialde handiak iragartzea, orrialde-tximelen mapaketa eta askapena, orrialde iraunkorrak baztertzea.
 - `src/raw.rs`: `IoPair`, eta aukerako `bytes` dependentziarekin `ByteBuf` eta `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` eta `AlignedBuf`.
 - `src/slice.rs`: `Slice`, eta irakurketa/idazketa aldeetako zatiketa luzapen-traitak `IoBufExt` eta `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut`, eta `LocalRaw` eta `LocalMutRaw` tokenak.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` eta `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` eta `ManagedBuf`, sare-atzealdearen jabetza-harman buferak bererabiltzeko; `new`-k eraikitzean `buf_len` dimentsio klasean deskodetzen du eta cachean gordetzen du, `acquire`-k zuzenean maila horretako bloke bat mailegatzen du, muga maximoa gainditzean ez duela eusten jakarazi.
 - `src/comb.rs`: lau konbinatzaile-trait, eta `copy_managed` eta `copy_managed_pooled`.
 - `examples/buf_basic.rs`: demo oso exekutagarria.
 
 ## Erabilera eta interfazea
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf`-ren nukleoa aztertzen: berretasun-datuak eta ikuspegi tolestuak, leku-besatzaile lokal ez-atomikoak,
+//! orrialde-berretasuneko orrialde-tximeletako tenpolaka, eta mailegu-estilo fluxu konbinatzaileak,
+//! dena txantxa-simulazio transferentziak oinarritutako fitxategi bakoko exekutatzaile sinple batek gidatzen du.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// `fut` kate unekoan osoraino gidatu.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Beheko simulatutako transferentzia bakoitzak ez du esnatzeko itxaroten, zikilo bolatzaile bat nahikoa da.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Txantxa-iturra: `read` baketa gehienez `frag` bideo ematen ditu.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SEGURUA: kargan `pos`-tik `take` bideo irakurgarri daude,
+    // helburu-buferak `buf_cap()` bideo idazgarri ditu.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SEGURUA: goiko kopiatzailek zehazki lehen `take` bideoak hasieratu ditu.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Txantxa-helburua: `write` baketa gehienez `frag` bideo jasoten ditu.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SEGURUA: zatitzearen ondoren, bufer jabetza bakoitzak eremua baliagarri batekiko egiten du,
+      // `take` irakur daitekeen tartea barruan mantentzen da.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SEGURUA: `raw` deitu horretan ez da itzuli den tokar baketsua da.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Jabetza-iturra: `fill_buf`-k gehienez `frag` bideroko leiho bat mailegatzen du.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Berretasun-datuak eta ikuspegi tolestuak. `slice_mut`-k idazteko leiho bat irekitzen du,
+  // `read_exact`-k bete du, `into_inner`-k jabetza itzultzen du, ondoren `slice`-
+  // hasieratutako aurrealdea irakurten du, ez du bigarren banaketa egiten.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Bufer jabetza bi batzen dira banatze-elderru bikoian, deitu baketerako erabiltzeko.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Lokal-jabea. Izoztutako aurrealdea eta izoztutako amaiera banaketa berean partekatzen dute,
+  // zatikiak ez du kopia sortzen, blokea jabetza baketsu bihurtzen denean berreskuratzen da.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Orrialde-tximela tenpolaka. Maila aproposik txikiena hartu, txantza irakurketarekin beteta eta kopia gabe izoztu;
+  // ikuspegi izoztua desegitean blokea itzultzen da, tximela orrialde txoko hutsak hurrengo mozketa mapaketa kendu egiten du.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Mailegu-estilo konbinatzailea. `read_exact`-k txantxa-iturra beten du, `write_all`-k txantxa-helburua hutsartzen du,
+  // `copy_managed_pooled`-k jabetza-irakurzailearen leihoa tenpolaka beren bloke baten bidez pasatzen du.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Demo oso exekutagarria [examples/buf_basic.rs](../../examples/buf_basic.rs) fitxategian dago.
+Demonstrazio errekurgarri osatua [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) ikus itzaiteko.
 
 ## Interfazea
 
@@ -300,18 +301,17 @@ Demo oso exekutagarria [examples/buf_basic.rs](../../examples/buf_basic.rs) fitx
 - `cap` / `len` / `is_empty`: kapazitatea, ikusgai den luzera eta hutsik dagoen egiaztatzea.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: lehen bytearen helbidea eta ikusgai den aurrizkia.
 - `clear` / `truncate` / `set_len`: byte guztiak ezkutatu, moztu eta ikusgai den luzera doitu; `set_len` `unsafe` da, eta kapazitatea gainditzen badu kapazitatera mozten du.
-- `hint_hugepage`: kernelari eskatzen dio esleipen hori orrialde handiz babesteko; `false` balioak adierazten du ez dela onartzen, ukatua izan dela edo ez dagoela iradokitzeko byteik.
 
 Balio hutsak `ALIGN_4K` helbidea duen erakusle zintzilik erabiltzen du; zero luzerako sliceak oraindik baliozkoak dira. `Deref`, `AsRef` eta `AsMut` ikusgai den aurrizkira seinalatzen dute. `IoBuf` tokena helbidea, kapazitatea eta luzera da; `IoBufMut`-ek, gainera, kapazitate osoa ematen dio kernelari.
 
 ### Bista trinkoa
 
-`Slice<B>`-k `start..end` gordetzen du azpiko bufferraren gainean; bi desplazamenduak `u32` batean biltzen dira; `Slice<Vec<u8>>` zehazki 32 byte da; berriro zatitzeak ez du esleipenik egiten.
+`Slice<B>`-k bufer azpikoan `start..end` gordetzen du, bi posizioak `u32`-an konprimatuta; `Slice<Vec<u8>>` 64 bit helburuetan zehazki 32 bidero da, 32 bit helburuetan 20 bidero, berriro zatitzen denean ez du banaketa egiten.
 
 - `Slice::new` / `new_mut`: hasieratutako aurrizkiaren eta idazteko kapazitatearen arabera egiaztatzen dute barrutia hurrenez hurren; barrutitik kanpo bada `BufError::SliceOutOfBound` itzultzen dute, eta amaierako desplazamendua `u32`-n sartzen ez bada `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: jabea berreskuratu edo maileguan hartu; azken biak bistatik ateratzen dira.
 - `start` / `end` / `range`: bistaren desplazamendu absolutuak azpiko bufferran.
-- `sub_slice` / `sub_slice_mut` / `flatten`: zatitzen jarraitu, edo bi bista-maila maila bakarrera bateratu.
+- `flatten`: bi mailako ikuspegiak maila baketsu batan batu, posizioak kanpoalduko buferaren aurka kalkulatuta.
 - `IoBufExt::try_slice` / `slice`: buffer irakurtzeko soilik bakoitzeko bista bat mozten dute; `slice` barrutitik kanpo bada paniko egiten du.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: idazteko buffer bakoitzeko bista idazgarri bat mozten dute.
 
@@ -354,6 +354,15 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 
 `LocalMutRaw` kernelari ematen zaion tokena da; `LocalBufMut`-en `into_raw`-ek ikusgai den aurrizkia ematen du, eta `into_raw_mut`-ek kapazitate osoa.
 
+### Orrialde-tamaina eta berretasuna
+
+`ALIGN_4K` (4096) zuzeneko I/O-ren gutxieneko berretasuna da, ez da nukleoko oinarri-orrialdearen berdina: Apple Silicon-en oinarri-orrialdea 16 KiB da, arm64 Linuxen batzuk 64 KiB. `PageArena`-ren mapaketa-luzera, `discard_range`-ren berreskuratze-eremua eta atzealdearen `F_NOCACHE`/zuzeneko-idatzi posizioak oinarri-orrialdearen arabera kalkulatu behar dira.
+
+- `page_byte`: prozesu unekoaren oinarri-orrialdea, Unixen `sysconf(_SC_PAGESIZE)` bidez deskodetzen da; `feature = "std"`-rekin `OnceLock`-k behin bakarretan cacheatzen du, `no_std + alloc` eraikuntzetan inongo cache gabe, eskaera bakoitzean; Windows, Miri eta zuzeneko-etaldeak `ALIGN_4K`-ra deskiratu egiten dira.
+- `io_align`: `ALIGN_4K.max(page_byte())`, zuzeneko I/O eta deskribatzaile-mailako cache-gabe transferentziak granularitate berera erabiltzen dute.
+- `page_round_up` / `page_round_down`: luzeera gorabehera/behera oinarri-orrialde osoraino birauztea; gorabehera birauztea gainjartzean `usize::MAX`-era saturatzen da, banaketa beharrezkoa denean layout egiaztaketak ezarri behar du.
+- `PageArena`: `try_new`-k gaitasuna gorabehera oinarri-orrialde osoraino birauzten du, `len` beti oinarri-orrialdearen biderkatze zenbakiak dira; `discard_range`-k barnera oinarri-orrialde osoraino besterik ez murrizten du, orrialdeetara zehar tartea ez du bizirik dauden azpi-orrialde datuak kaltetuko.
+
 ### Orrialde-blokeen pool-a
 
 `SizeClass` bost bloke-tamaina maila ditu; `CLASS_CNT` 5 da.
@@ -375,12 +384,14 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 - `trim_idle_rss`: nanosegundo irakurketa monotonoak jasotzen ditu; ur-marka altua zenbaki osoen batez besteko mugikor esponentzialki haztatuaren bidez kalkulatzen du; arena alferrak mapatik kentzen ditu edo residente orrialdeak tokian bertan botatzen ditu; berreskuratutako kopurua itzultzen du.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloke aktiboak, mapatutako arena-k eta mapatutako byte-kopurua.
 - Clonak soilik helduleku-kontagailua handitzen du; azken heldulekua askatzean, erabat alfer dauden arenak berehala mapatik kentzen dira; arena lanpetuak azken blokea itzultzean askatzen dira bere kabuz.
-- `ReclaimHook` inplementatzen du; `on_reclaim`-ek `trim_idle_rss`-era pasatzen du.
+- `PoolInner`-k `ReclaimHook` zehazten du, `BufPool`-ren `on_reclaim`-k `trim_idle_rss`-ra aurreratzen du.
+- `reclaim_weak`: tenpolaka partekatuen egoerari lotutako `Weak<dyn ReclaimHook>`-a itzultzen du. Hotsak orrialde-tximela eremuekin bizitzen dira, gidagailuak berreskuratze-ooksak izendatzean ez du `Weak`-rako soilik dauden `Rc<BufPool>` bat gehiago gordetzen.
 
 `PooledBuf` mailegatutako bloke idazgarria da; destruktoreak, izozteak edo tokena askatzeak blokea orrialde-blokeen arlora itzultzen du.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ikusgai den luzera, bloke-tamaina, klasea eta luzeraren doikuntza.
 - `as_slice` / `as_mut_slice` / `set_len`: ikusgai dauden byteak eta `unsafe` luzera-doikuntza.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: bloke osoaren hasieratu gabeko ikuspegiak eta lehen bideroko helbidea, `len`-ek ez du moztu; headroom/tailroom gordetzen dituen deitzaileak `len` zeroan posizio guztietara zuzenean helbideratu dezakete, oinarri-helbidea beren cachean gordetzen ez dutelako.
 - `freeze`: ikusgai dauden byteak `LocalBuf` bihurtuz izozten ditu; burua askapen-callback pertsonalizatua duen bloke-buru batekin ordezkatzen du; poolaren helduleku guztiak askatu arren, azken bistaren destruktoreak blokea arena egokira itzultzen du; balio hutsak zuzenean itzultzen dira.
 - `IoBuf`, `IoBufMut` eta `SetLen` inplementatzen ditu; `PooledRaw` tokenak bloke osoa edukitzen du.
 
@@ -390,7 +401,7 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 
 - `read_exact`: `0..buf_cap()` betetzen du; lehen pasadan buferra zuzenean korriari ematen dio, `Slice`-rik gabe, betean itzultzen da, irakurketa partziala edo `Interrupted` denean soilik jarraipen-zikloran sartzen da; gaitasuna zero denean zuzenean lortzen da, `u32::MAX`-tik gora denean oraindik ematean erabatzen da; iturria aurretik amaitzen bada `UnexpectedEof`-a ematen da, korriak buferra txikitzen badu `InvalidData`-a ematen da.
 - `write_all`: hasieratutako atsa osoa idazten du; lehen pasadan buferra zuzenean ematen da, behin idazita itzultzen da; jasoak ez du byte bakarra ere onartzen `WriteZero` ematen da.
-- `write_vec_all`: `total_len`-en arabera bektore osoa idazten du; idazketa partzialen ondoren barne-kurtsoreak onartutako byteak ezkutatzen ditu, eta hurrengo txandak posizio egokitik jarraitzen du.
+- `write_vec_all`: `total_len`-aren arabera bektore osoa idatzi, idatzi partzialean barneko kursorrak onartutako bideoak ezkutatzen ditu, hurrengo itzulera posizio zuzenetik jarraitzen du; `(emaitza, onartutako bidero kopurua, bektore jatorria)` itzultzen du, akatsak ere idatzitako aurrealdea ematen du, deitzailek zehazten duen arabera osoa berrantolatu dezakeen.
 - `read_exact_at`: `&self` erabiliz, `off`-tik hasita posizio bidezko irakurketa jarraitua egiten du; desplazamendua aurrerapenarekin batera aurreratzen da; desplazamenduen batura `u64`-tik kanpo geratzen bada `BufError::OffsetOverflow` ematen du.
 - `write_all_at`: `&mut self` erabiliz, posizio bidezko idazketa esklusiboa egiten du; helduleku bereko idazketak elkar gurutzatzea saihesten du.
 
@@ -400,7 +411,8 @@ Metodoek errorea ematen dutenean, bufferra errorearekin batera itzultzen da.
 
 `copy_managed` eta `copy_managed_pooled` irakurgailu kudeatuak aldi bakoitzean mailegatutako leihoa idazgailura idazten dute; leihoa lehenik tarteko biltegira kopiatzen da, gero `consume`-rekin erretiratzen da, eta azkenik idazketa bidaltzen da; beraz, idazketak ez du irakurgailuaren eraztun-bufferrik maileguan hartzen.
 
-- `copy_managed`: lehen biraan 64 KB finkoko bururik gabeko `LocalBufMut` artxibo-probisinoa alokatzen da, horrelako bira bakoitzean `clear`-en ondoren `put_slice` eginik.
+- Biak zikilo berean partekatzen dute: uneko leihoarentzat denbora-beharkako gaitasuna ez bada nahikoa, berriro mailegatzen da, bestela berrera erabiltzen du; leihoa ziklo beren denbora-beharkakora kopiatzen da `set_len`-ekin, ondoren `consume`-k pentsiotzen du.
+- `copy_managed`: lehen itzulera 64 KB burugabeen `LocalBufMut` denbora-beharkoa banatzen du.
 - `copy_managed_pooled`: lehen txandan leihoaren tamainaren arabera pooltik sar dezakeen bloke txikiena hartzen du; leihoa handitzen denean gehienez `K64` arte igotzen da; klase guztiak gainditzen baditu `InvalidInput` ematen du; tarteko blokea pooletik dator eta huts egite edo ezeztapen kasuetan zuzenean itzultzen da.
 - Biek idazgailuak onartutako byteen guztizko kopurua itzultzen dute; kontagailuak `u64` gainditzen badu `InvalidData` ematen du.
 
@@ -413,6 +425,17 @@ Aukerako `bytes` dependentzia gaituta dagoenean, `ByteBuf`-ek `Bytes` aldaezina 
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, eta `Bytes`-ekin bi noranzkoko bihurketa; `IoBuf` inplementatzen du; tokena `Bytes` bera da.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` eta `SetLen` inplementatzen ditu; idazteko helbidea kapazitate osoa estaltzen du.
 
+### Ezaugarriak eta konpilazio-ateak
+
+`std` lehenetsi aktibatuta; itzalean `#![no_std]` + `alloc` konpilatzen da, `aarch64-unknown-none`, `x86_64-unknown-none` etab. sistema eragiketaile gabe helburuetan erabiltzeko.
+
+- `default = ["std"]`: ostalari jokabidea berean mantentzen du.
+- `std`: `std::io::Error`-en bikoizketa gehitu besterik ez du, eta `hio_trait/std`, `thiserror/std` eta aukerako `bytes/std` aurreratzat ditu.
+- `bytes`: `ByteBuf` eta `ByteBufMut` aktivatu; `bytes` bera lehenetsi ezaugarriak itzali ditu, beraz `no_std`-an ere erabil daiteke.
+- Unixen `libc` menpekotasunak lehenetsi ezaugarriak itzali ditu, beraz `--no-default-features`-ren `#![no_std]` eraikuntza erabilgarri da.
+
+`std` gabe, `BufError`-k oraindik `hio_trait::IoError`-ra bikoitu dezake, soilik `std::io::Error`-en bikoizketa atepean dago. Zuzeneko-etalde orrialde-tximela banaketak global banatzailearen `alloc_zeroed` bidez doa, askapena `dealloc` bidez, `discard_chunk`-k `false` itzultzen du.
+
 ### Erroreak
 
-`BufError`-ek hiru bariantza ditu: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` eta `OffsetOverflow { off, delta }`; `io::Error` bihurtzean, denak `InvalidInput`-era mapatzen dira batera.
+`BufError`-rek hiru balio desberdin ditu: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` eta `OffsetOverflow { off, delta }`. `std` aktibatuta dagoenean, `io::Error`-ra bikoizketak `InvalidInput`-era batzen dute; edozein ezaugarri konbinazioan `hio_trait::IoError`-ra bikoitu daiteke.

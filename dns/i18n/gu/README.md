@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio નું DNS રિઝોલ્યુશન લેયર. તે સિંગલ-કોર એસિન્ક્રોનસ રનટાઇમમાં ડોમેન નેમ લૂકઅપ પૂર્ણ કરે છે, `getaddrinfo` જેવા સિંક્રોનસ બ્લોકિંગ કૉલને થ્રેડ પૂલમાં મૂકવાનું છોડી દે છે. સોકેટ [hio_net](https://docs.rs/hio_net) થી આવે છે, સેન્ડ/રિસીવ ડ્રાઇવર કોન્ટ્રાક્ટ [hio_trait](https://docs.rs/hio_trait) થી.
+hio ની DNS પારિસકારક સ્તર. તે ઇક-કોર એસિન્ક્રનસ રનટાઇમમાં ડોમેઇન નામ ક્વેરી પૂર્ણ કરે છે, અને `getaddrinfo` જેવી સિન્ક્રનસ બ્લોકિંગ કૉલને હવે થ્રેડ પૂલમાં મૂકતી નથી. સોકેટ [hio_net](https://docs.rs/hio_net) પરથી છે, પ્રસારણ-પ્રાપ્તિ ડ્રાઇવર કરાર [hio_trait](https://docs.rs/hio_trait) પરથી છે.
 
 ઝૂરી પેકેટ્સને ફિક્સ્ડ સ્ટેક બફરમાં લખવામાં આવે છે, અને રિસ્પોન્સ તે જ મૂળ પેકેટ પર પાર્સ થાય છે; પાર્સિંગ નિપજનું TTL મુજબ કોરમાં કેશ કરવામાં આવે છે, અને સમાન નામની સામાંતર ઝૂરીઓ માટે ફક્ત એક નેટવર્ક પેકેટ મોકલાય છે. ડ્યુઅલ-સ્ટેક ડોમેનનમ માટે RFC 8305 પ્રમાણે `A` અને `AAAA` નું સામાંતર પિઠાકરણ કરવામાં આવે છે, ત્યારે રેસિંગ કનેક્શન માટે ક્રોસ-એલ્ટર્નેટિંગ એડ્રેસ લિસ્ટ વાપરવામાં આવે છે.
 
 ## મુખ્ય ટેવ
 
-- હીપ-લેસ કોડિંગ-ડીકોડિંગ: `encode_query` પ્રશ્નને 512 બાઇટના સ્ટેક એરેમાં લખે છે, અને `decode_reply` રિસ્પોન્સની સ્થાનિક રીતે વાંચે છે. કમ્પ્રેશન પોઇન્ટર માત્ર સખત બેકવર્ડ જંપની મંજૂરી આપે છે, જંપની સંખ્યા, ટાર્ગેટ બાઉન્ડરી અને નામની લંબાઈ પર સીમાઓ છે, અને જુઠ્ઠા લૂપ પોઇન્ટર `PointerLoop` અથવા `MalformedPkt` ઉત્પન્ન કરે છે.
+- હિપ-મુક્ત સંકોઢન-વિસંકોઢન: `encode_query` પ્રશ્નને 1232 બાઇટના સ્ટેક એરેમાં લખે છે અને EDNS0 OPT રેકોર્ડ સાથે 1232 બાઇટના UDP પેલોડની જાહેરાત કરે છે; `decode_reply` સ્થાનિક રીતે પ્રતિભાવ વંચે છે અને OPTને પસાર કરે છે. કમ્પ્રેસ્ડ પોઇન્ટર માત્ર કડક રીતે પાછળની કુદકા મંજૂર કરે છે; કુદકાની સંખ્યા, લક્ષ્ય સીમા અને નામની લંબાઇ — બધીની મર્યાદા છે, અને મલકેર લૂપિંગ પોઇન્ટર માટે `PointerLoop` અથવા `MalformedPkt` મળે.
 - કંપેક્ટ TTL કેશ: ફિક્સ્ડ મહત્તમ સાથેનું ડ્યુઅલ-લિન્ક્ડ LRU, સ્લોટ ફ્રી લિસ્ટમાંથી પુનઃવરતીય છે, કેશ સીમા પર પહોંચ્યા પછી વધતું નથી. દરેક એન્ટ્રી નિરપેક્ષ એક્સપાયરલ સમય રેકોર્ડ કરે છે, 1 Hz રિકવરી હૂક એક્સપાઇર્ડ એન્ટ્રીઓ સાફ કરે છે.
 - ઇન-ફ્લાઇટ ઝૂરી સંયોજન: સમાન `(ડોમેન, પ્રકાર)` ની સામાંતર ઝૂરીઓ એક `Notify` શેર કરે છે, ફક્ત પ્રથમ કૉલર નેટવર્ક ઍક્સેસ કરે છે, અન્ય કૉલર વેક-અપ પછી તે જ નિપજ વાંચે છે. લીડર રદ થાય ત્યારે પણ ટાઈમઆઉટ નિપજ પ્રકાશિત થાય છે, મોડી આવનારા કૉલર કાયમ માટે pending થતાં નથી.
-- ડ્યુઅલ-સ્ટેક રેસિંગ: પહેલાં સામાંતરપણે `AAAA` અને `A` ઝૂરી કરવામાં આવે છે, સફળ કુલંભ ત્વરિતપણે વાપરવામાં આવે છે; `A` પહેલું સફળ થાય ત્યારે બીજું કુલંભ 50 મિલિસેકન્ડનું પીછો સમય મેળવે છે, એક કુલંભ નિષ્ફળ અથવા ખાલી હોય ત્યારે બીજું કુલંભ પોતાની ઝૂરીના ટાઈમઆઉટ સુધી રહે છે, એક-પક્ષીય નિષ્ફળતાથી વહેલું ત્યાગ નથી. કનેક્શન સ્થાપિત કરતી વખતે IPv6, IPv4 ક્રોસ-એલ્ટર્નેટિંગ ક્રમે ગોઠવવામાં આવે છે, 250 મિલિસેકન્ડના અંતરે પ્રયાસ શરૂ કરવામાં આવે છે; એકમાત્ર ઇન-ફ્લાઇટ પ્રયાસ નિષ્ફળ થાય ત્યારે ત્વરિતપણે બીજું એડ્રેસ શરૂ કરવામાં આવે છે, પ્રથમ સફળ કનેક્શન બધા હારી ગયેલાં ટાસ્ક રદ કરે છે અને તેમના સોકેટ રિક્લેમ કરે છે.
-- UDP અને TCP બે રસ્તા: સામાન્ય રિસ્પોન્સ UDP દ્વારા જાય છે; `tcp` ફીચર ચાલુ હોય અને ડ્રાઇવર `TcpDriver` અનુસ્થાપિત કરે ત્યારે, ટ્રન્કેશન ફ્લેગવાળો રિસ્પોન્સ આપમેળે 2-બાઇટ લેન્થ પ્રેફિક્સવાળા TCP ઝૂરીમાં બદલાય છે.
-- સિસ્ટમ કન્ફિગરેશન: `load_system_cfg` `/etc/resolv.conf` અને `/etc/hosts` વાંચે છે. ફાઈલ ગેબાં હોય ત્યારે `127.0.0.1:53` અને ખાલી હોસ્ટ ટેબલ પર પડે છે, સેન્ડબોક્સ અને Miri પર્યાવરણમાં વર્તન સમાન રહે છે.
+- ડુયલ-સ્ટેક રેસ: `AAAA` અને `A` એકસાથે ક્વેરી થાય છે. `A` પહેલા સફળ થાય ત્યારે `AAAA` ને 50 મિલિસેકન્ડનો ચેઝ ટાઇમ મળે છે; `AAAA` પહેલા સફળ થાય ત્યારે `A` ક્વેરી ચાલુ રાખે છે, કારણ કે તમામ IPv6 પ્રયાસો નિષ્ફળ પડ્યા પછી ફક્ત IPv4 યાદી જ પાછી લાવી શકાય. એક કુળ નિષ્ફળ અથવા ખાલી હોય ત્યારે બીજું કુળ પોતાની ક્વેરી ટાઇમઆઉટ સુધી રાહ જુએ છે — એકમાત્ર કુળના નિષ્ફળ પર આગળ વધી નથી. કનેક્શન બનાવતી વખતે IPv6, IPv4 પરિવર્તી ક્રમમાં ગોઠવે છે, 250 મિલિસેકન્ડના અંતરાળે પ્રયાસો શરૂ કરે છે; એકમાત્ર ચાલુ પ્રયાસ નિષ્ફળ થાય ત્યારે તરત આગલા ઇન્ટરનેટ પ્રાસમાં શરૂ કરે છે, અને પહેલું સફળ કનેક્શન બધા નિષ્ફળ કાર્યો રદ કરે છે અને તેમના સોકેટ મુક્ત કરે છે.
+- UDP અને TCP બે માર્ગ: સામાન્ય પ્રતિભાવ UDP થી જાય છે, નેમ સર્વર સોકેટ અને પ્રાપ્તિ બફર સર્વર પ્રમાણે પુનઃવપરાય છે; `tcp` ફીચર ચાલુ હોય અને ડ્રાઇવરે `TcpDriver` અપનાવ્યું હોય ત્યારે, કપાલ નિશાન વાળેલા પ્રતિભાવ આપોઆપ બે-બાઇટ લંબાઇ પ્રતિમુખી ધરાવતા TCP ક્વેરીમાં બદલાય.
+- સિસ્ટમ સેટિંગ: `load_system_cfg` યુનિક્સમાં `/etc/resolv.conf` અને `/etc/hosts` વંચે છે; વિન્ડોઝમાં `%SystemRoot%\System32\drivers\etc\hosts` વંચે છે, અને હંમેશા `localhost` નું લૂપબેક ઇન્ટરનેટ ઉમેરે છે. ફાઇલ ન હોય ત્યારે `127.0.0.1:53` અને ખાલી હોસ્ટ ટેબલ પર પાછું ફેરે છે, સેન્ડબોક્સ અને Miri પર્યાવરણમાં વર્તન સમાન રહે છે.
 
-## મોડ્યુલ સ્ટ્રક્ચર
+## ફાઇલ મેળવણી
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` અને કમ્પ્રેશન પોઇન્ટર સુરક્ષા.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` અને `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU સ્લોટ ટેબલ અને ઇન-ફ્લાઇટ ઝૂરી સંયોજન.
-- `src/resolver.rs`: `Resolver`, હોસ્ટ ટેબલ, કેશ, UDP ઝૂરી અને TCP ફોલબેક માટે જવાબદાર.
+- `src/resolver/`: `Resolver`, હોસ્ટ ટેબલ, કેશ, UDP ક્વેરી અને TCP પાછું ફેરવો માટે જવાબદાર; `mod.rs` સેંદ્રી સ્થિતિ અને એકમાત્ર ક્વેરી દરવાજો, `future.rs` તૃયે અથવા અધૂરા પરત થવાનો પ્રકાર, `udp.rs` અને `tcp.rs` અલગ અલગ બે ટ્રાન્સપોર્ટ માર્ગ.
 - `src/eyeball.rs`: એડ્રેસ ક્રોસ-એલ્ટર્નેશન, ડ્યુઅલ-સ્ટેક રિઝોલ્યુશન રેસિંગ અને કનેક્શન રેસિંગ.
 - `examples/dns_resolve.rs`: પૂર્ણ ડેમો – રિઝોલ્યુશન, એડ્રેસ ક્રોસ-એલ્ટર્નિંગ અને રેસિંગ.
 
-## ઉપયોગનું ઉદાહરણ
+## વપરાશ અને ઇન્ટરફેસ
 
 નીચેનું પૂર્ણ ચાલતું ઉદાહરણ `examples/dns_resolve.rs` સાથે સુસંગત છે:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! એક ડુયલ-સ્ટેક ડોમેઇન નામ પારિસીત કરો અને મળેલા ઇન્ટરનેટ પર રેસ શરૂ કરો.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! કાર્યક્રમ નિર્ધારિત મેમરી બેકએન્ડ પર ચાલે છે: એક ટાસ્ક નેમ સર્વર ભૂમિકા ભજવે છે, પારિસકારક સિમ્યુલેટેડ
+//! નેટવર્કથી વાસ્તવિક ડેટાગ્રામ વહેદાય, એક્ઝિક્યુટર સિમ્યુલેટેડ ક્લોક આગળ ધેલે. તેથી છપાયેલ ઇન્ટરનેટ ક્રમ કોઈ પણ
+//! પ્લેટફોર્મ પર સમાન રહે છે.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ચાલુ કરીને, ઉદાહરણ [`hio_dns::connect_happy`] દ્વારા પણ પારિસીત
+//! અને કનેક્શન બનાવે છે: તે પહેલા TCP થી કપાલ થયેલું UDP જવાબને ફરી પ્રયાસ કરે છે, પછી એવું જ કનેક્શન રેસ લાગુ કરે છે.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// ઉદાહરણ કનેક્શનનું પોર્ટ.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// ઉદાહરણ સર્વર દરેક જવાબમાં પાછું આપેલું TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// બંધાયેલ ન હોય એવા સ્ટ્રીમિંગ સોકેટ ખોલો અને તેની જવાબદારી લો.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// લૂપબેક ટેમ્પ પોર્ટ પર ડેટાગ્રામ સોકેટ બંધ કરો.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// જવાબ ફ્લેગ વર્ડ બનાવો, વૈકલ્પિક રીતે કપાલ નિશાન સેટ કરો.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` નો પ્રશ્ન પાછો મોકલો, અને એક લૂપબેક ઇન્ટરનેટ જવાબ સાથે.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // ક્વેરી અંતની EDNS0 OPT જવાબમાં પાછું મોકલાતું નથી.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` માટે `127.0.0.1` જવાબ, `AAAA` માટે `::1` જવાબ, જ્યાંસુકે લૂપ નિકળાય ત્યાંસુકે.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## રિઝોલ્યુશન ઇન્ટરફેસ
 
-`Resolver::resolve` હોસ્ટ ટેબલ, TTL કેશ, ઇન-ફ્લાઇટ સંયોજન, UDP ઝૂરીના ક્રમે મૂલ્ય મેળવે છે, અને રિક્વેસ્ટ કરેલ પ્રકારનું એડ્રેસ લિસ્ટ પરત કરે છે. ડોમેનનમને એકીકૃત રીતે લોઅરકેસમાં ફેરફાર કરવામાં આવે છે અને છેલ્લું ડોટ કાઢવામાં આવે છે; IP લિટરલ પોતાને જ પરત કરે છે.
+`Resolver::resolve` હોસ્ટ ટેબલ, TTL કેશ, ચાલુ મર્જ, UDP ક્વેરીની ક્રમમાં કિંમત લે છે અને ક્વેરી પ્રકારની ઇન્ટરનેટ યાદી `AddrList` (`SmallVec<[IpAddr; 4]>`, સામાન્ય એક-ચાર ઇન્ટરનેટ હિપ વપરાતી નથી) પરત કરે છે. ડોમેઇન નામ નીચ્ચલિપીમાં ફેરવવામાં આવે છે અને અંતિમ ડોટ દૂર કરવામાં આવે છે; IP લિટરલ પોતે જ પરત થાય છે.
 
-`Resolver::resolve_auto` `tcp` ફીચર ચાલુ હોય ત્યારે ઉપલબ્ધ છે. તે પહેલાં સમાન જ UDP રસ્તો વાપરે છે, ટ્રન્કેશન ફ્લેગ મળ્યા પછી આપમેળે TCP ઝૂરીમાં બદલાય છે, અને પૂર્ણ નિપજને તે જ કેશમાં લખે છે.
+`Resolver::resolve_one` એ જ હોસ્ટ ટેબલનું સિન્ક્રનસ એક-ઇન્ટરનેટ પ્રોબ છે: નામ પ્રમાણિત થયેલું હોય, અને ટેબલ એન્ટ્રી માત્ર એક ક્વેરી કુળ ઇન્ટરનેટ મેપ કરતું હોય, ત્યારે સીધું `IpAddr` પરત કરે છે, ફ્યુચર બનાવતું નથી — મનમાં ચૂકીને એક જ ઇન્ટરનેટ જોઈએ એવા કૉલર માટે યોગ્ય; બાકીની સ્થિતિમાં `None` પરત કરે છે, અને `resolve` કેશ અને નેટવર્ક ક્વેરી ચાલુ રાખે છે.
+
+તે `ResolveFuture` પરત કરે છે: એક-ઇન્ટરનેટ હોસ્ટ ટેબલ મેચ પર નામ પ્રમાણીકરણ છૂટાય છે, ફક્ત એક ઇન્ટરનેટ સાચવે છે અને પ્રથમ પોલિંગ પર એસેમ્બલ કરીને પરત કરે છે, ટેબલ શોધ અને આ એસેમ્બલી બંને કૉલરમાં ઇનલાઇન થાય છે; કેશ અથવા બાકીના હોસ્ટ ટેબલ મેચ પણ પ્રથમ પોલિંગ પર સીધું પરિણામ આપે છે; ફક્ત વાસ્તવિક ક્વેરી શરૂ થાય ત્યારે બોક્સિંગ અને ટ્રાન્સપોર્ટ ખર્ચ થાય છે, અને નેટવર્ક સ્ટેટ મશીન ટ્રેઇટ ઓબ્જેક્ટમાં બોક્સેડ થાય છે, ભવિષ્ય પ્રકાર તેનું કન્ક્રિટ પ્રકાર પ્રમાણ સાથે અનુસરતું નથી.
+
+`Resolver::resolve_auto` `tcp` ફીચર ચાલુ હોય ત્યારે ઉપલબ્ધ છે. તે પહેલા એવો જ UDP માર્ગ લે છે, કપાલ નિશાન મળ્યા પછી આપોઆપ TCP ક્વેરીમાં બદલાય છે, અને સંપૂર્ણ પરિણામ એ જ કેશમાં લખે છે; કર્નલ અત્યંત લંબ ડેટાગ્રામને પોતાના બફર પર કાપે, અને કપાલ નિશાન વગર પણ પારિસીત કરી ન શકાય એવો પ્રતિભાવ, એવો પણ TCP પર મુકાય છે.
+
+`Resolver::resolve_txt` TXT રેકોર્ડ ક્વેરી કરે છે અને દરેક રેકોર્ડના બધા ટેક્સ્ટ બ્લોક પરત કરે છે. TXT ઇન્ટરનેટ જવાબ નથી, તેથી ઇન્ટરનેટ કેશમાં પ્રવેશતું નથી.
 
 `connect_happy` પણ `Resolver::resolve_auto` દ્વારા ડ્યુઅલ-સ્ટેક એડ્રેસ રિઝોલ્વ કરે છે, તેથી ટ્રન્કેટેડ UDP રિસ્પોન્સ પહેલાં TCP દ્વારા પૂર્ણ થાય છે, ત્યારે કનેક્શન રેસિંગમાં પ્રવેશે છે.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## કોડિંગ-ડીકોડિંગ ઇન્ટરફેસ
 
-`QType` `A` અથવા `AAAA` દર્શાવે છે. `encode_query` કૉલરના 512 બાઇટના એરેમાં રિકર્સિવ ઝૂરી લખે છે અને લંબાઈ પરત કરે છે; `decode_reply` ટ્રાન્ઝેક્શન નંબર, રિસ્પોન્સ બિટ અને કમ્પ્રેશન પોઇન્ટર ચકાસે છે, ટ્રન્કેશન ફ્લેગ, ન્યૂનતમ TTL અને એડ્રેસ રેકોર્ડ કાઢે છે.
+`QType` `A`, `AAAA` અથવા `TXT` દર્શાવે છે. `encode_query` કૉલરના 1232 બાઇટના એરેમાં EDNS0 OPT સાથે એક રિકર્સિવ ક્વેરી લખે છે અને લંબાઇ પરત કરે છે; `decode_reply` ટ્રાન્ઝેક્શન નંબર, રિસ્પોન્સ બિટ અને કમ્પ્રેસ્ડ પોઇન્ટર ચકાસે છે, કપાલ નિશાન, ન્યૂનતમ TTL અને ઇન્ટરનેટ રેકોર્ડ કાઢે છે. `decode_txt_li` એ જ સંદેશના TXT રેકોર્ડ પારિસીત કરે છે.
 
 ## કન્ફિગરેશન ઇન્ટરફેસ
 
-`DnsCfg` નેમ સર્વર લિસ્ટ, હોસ્ટ ટેબલ, એક-વાર ટાઈમઆઉટ અને રિટ્રાય રાઉન્ડ સાચવે છે. ડિફૉલ્ટ ટાઈમઆઉટ 250 મિલિસેકન્ડ, બે રાઉન્ડ રિટ્રાય.
+`DnsCfg` નેમ સર્વર યાદી, હોસ્ટ ટેબલ, એક-વાર ટાઇમઆઉટ અને રિટ્રાય રાઉન્ડ સાચવે છે. કિટલેટી ટાઇમઆઉટ 250 મિલિસેકન્ડ, રિટ્રાય બે રાઉન્ડ. `with_host_map` `AddrList` માં ફેરવી શકાય એવું કંઈપણ સ્વીકારે છે, `HashMap<String, Vec<IpAddr>>` અને `parse_host_file` નું પરિણામ સીધું પાસ આપી શકાય.
 
 `parse_resolv_conf` અને `parse_host_file` શુદ્ધ ટેક્સ્ટ પાર્સિંગ ફંક્શન છે, ફાઈલસિસ્ટમને ઍક્સેસ કરતા નથી. `load_system_cfg` પ્લેટફોર્મ ફાઈલ વાંચે છે અને કન્ફિગરેશન ભરે છે; ફાઈલ ગેબાં હોય ત્યારે લૂપબેક સર્વર અને ખાલી હોસ્ટ ટેબલ જળવાય છે.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6, IPv4 ક્રોસ-એલ્ટર્નેટિંગ ક્રમે ટાર્ગેટ એડ્રેસ લિસ્ટ ઉત્પન્ન કરે છે.
 
-`race_resolve` બે કુલંભના એડ્રેસ સામાંતરપણે રિઝોલ્વ કરે છે, પહેલું પહોંચેલ કુલંભ ત્વરિતપણે વાપરવામાં આવે છે, બીજું કુલંભ 50 મિલિસેકન્ડનું પીછો સમય મેળવે છે.
+`race_resolve` બે કુળના ઇન્ટરનેટ સમાંતર પારિસીત કરે છે. `A` પહેલા આવે ત્યારે `AAAA` ને 50 મિલિસેકન્ડનો ચેઝ ટાઇમ મળે છે; `AAAA` પહેલા આવે ત્યારે `A` ચાલુ રહે છે, IPv4 પાછું ફેરવો યાદી સાચવી રાખે છે.
 
 `race_connect` આપેલ અંતર પ્રમાણે ક્રમશઃ કનેક્શન પ્રયાસ શરૂ કરે છે, પ્રથમ સફળ નિપજ પરત થઈ ત્યારે બાકીનાં ટાસ્ક રદ કરે છે.
 

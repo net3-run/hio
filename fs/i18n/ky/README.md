@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio динин асинхрондук файл системасы катмары.
+hio асинхрондуу файл системасы катмары.
 
 Ал бир жолу ачуу, бир жуп ийинди берүү жана бир топ эркин операция менен сактоо механизми дискке болгон бардык талаптарды камтыйт: жылыш боюнча окуу/жазуу, үч деңгээлдүү дайымдуулук, мейкиндикти алдын ала бөлүп берүү, кэшке кеңеш берүү, каталогду жаратуу, атты өзгөртүү жана тизме чыгаруу.
 
@@ -21,31 +19,30 @@ hio динин асинхрондук файл системасы катмары
 - Драйвер – контекст: `OpenOpt::new(driver)` драйверди эске тутат, `open` түз `File` кайтараат; `File` бир эле учурда `AsyncReadAtRent`, `AsyncWriteAtRent` жана `AsDriverFile` ишке ашырат, жылыш боюнча окуу курсорду алгакка жылдырбайт, бир нече окуучу бир эле колдунуну бөлүшө алат.
 - Үч деңгээлүү синхрондаштыруу: `sync_data` маалыматтарды гана чыгарат, `sync_barrier` метадатаны бирге дискке жазат, `sync_all` түзүлгөн жазма кэшиге чейин жетет (macOS до `F_FULLFSYNC`).
 - Секторду автоматтык бириктирүү: `DirectBufWriter` ичинде бир секторго салыштырылган буфер сактайт, бүт сектор толгондо дароо дискке жазат, `flush` учурунда `FlushMode` боюнча акыркы блокту толтурат — ноль менен толтуруу, же баштапкы секторду кайра окуй артындагы байттарды сактап калат. Жылуу жолдо жек жерден бөлүү жок.
-- Пул аркылуу агым окуу/жазуу: `FileBufReader` жана `FileBufWriter` [BufPool](https://docs.rs/hio_buf) дан жетишүүчүдөй блок алышат, бошоткондо дароо кайтарышат, бош колдон эсепкө ээлебей калтырат.
+- Пулдаган агымдуу окуу жана жазуу: `FileBufReader` жана `FileBufWriter` [BufPool](https://docs.rs/hio_buf) дан талапка жараша блок алгыла, бошоткондо дароо кайтарат, жумушсуз колдоочулар эсептеме бөлүнбөйт.
 - Кесиптеш көз карашсыз нөл кечирүү: `send_file` болгону `SendFileDriver`, `AsDriverFile` жана `AsDriverSock` чектейт, алдымен файл менен сокет бир эле драйверден келгенин текшерет, анан аркага `sendfile`, `SPLICE` же `TransmitFile` баштоого берет; бул пакет ошондуктан эч бир тармак протоколу пакетына көз караш кылбайт.
 - Колдоoning сызыктык ээлик: `close` колдоону алып, драйвердин асинхрондук жабылышын күтөт; деструктор болсо `file_drop` аркылуу чакырган потоко синхрондуу түрдө колдоону бошотот — нөл бөлүштүрүү, аткаруучуга көз каранды эмес.
 
-## Модул түзүлүшү
+## Файл жайгашуусу
 
-- `src/error.rs`: `FsError` унун `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` бутагдары, `Result` алкаштырылышы жана `std::io::Error` га айландыруу.
+- `src/error.rs`: `FsError`дүн `Io`, `InvalidSectorSize`, `DriverMismatch` тармактары, `Result` псевдонимы жана `std::io::Error`го айландыруу.
 - `src/opt.rs`: `OpenOpt` чынжырдык куруучу, окуу/жазуу, жаратуу, эксклюзивдүү жаратуу, кесип, кошуп жазуу, түз жазуу, кэшсиз жана укук биттери камтылат.
 - `src/file.rs`: `File` ун ачуу, ийинди берүү, толтуруу окуу жана бошотуп жазуу, синхрондаштыруу, кесип, алдын ала бөлүп берүү, кеңеш, метадата жана жабуу.
 - `src/op.rs`: Бүт файлды окуу/жазуу жана каталог башкаруу эркин функциялары, драйверди жана жолду кабыл алат.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` жана `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` жана `FileBufWriter`, орток үзүлүү кайталоо жана убактылуу сактоо цикли.
+- `src/watch.rs`: `FileWatch`, каталог көзөмөлдөөнү бир файлга чейин тармалат.
 - `src/send_file.rs`: `send_file` жана `send_file_fallback`.
 - `examples/fs_direct.rs`: Буферсиз жазуу таптакыр кесиндилерди жазуу, андан кийин пул аркылуу окуучу аркылуу кайра окуп текшерүүнүн толук көрсөтмөсү.
 
-## Колдонуу мисалдары
+## Колдонуу жана интерфейс
 
 Төмөндөгү толук иштетүүчү мисал `examples/fs_direct.rs` менен дал келет:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Секторго багытталган жазгыч аркылуу так эмес узундуктагы кесиндилерди буферлене элек файлга жазат, андан кийин пулдаган окугучу аркылуу окуп кайтарат.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Моктоо артка тарап бүт нерсени эсептемесинде сактайт, ошондуктан чынгы жасалмага тийбей каалаган чөйрөдө иштетүүгө болот. Ар бир future төмөнкү
+//! кичинекей цикл иштетет, аткер калыпта керексиз.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Жазгычка берилген кесиндилердин өлчөмдөрү, баары секторго багытталган эмес.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Мисалда жазуу үчүн каталог.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Цикл кадамдарынын ортосунда `fut`ду сурап, аны аягына чейин иштетет.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Артка тарап колдоо түшүрө чейин, моктоо артка тарап буферлене элек ачылышты кабыл албайт.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Каалаган узундуктагы кесиндилер, агымдуу түрдө бүтүк секторго бириктирилет。
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Акыркы сектордун нөлдүү толтурууну логикалык узундукка чейин кыскартат。
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Пул блок аркылуу бирдең окуп кайтарат, ошол байттарды так алат。
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` негизги `hio_trait::OpenOpt` уну алат, `driver` байланган драйверди алат.
+`raw_opt` негизги `hio_trait::OpenOpt`ду алат, `driver` байланган драйверди алат.
 
 ### Ийинди берүү жана сактоо башкаруусу
 

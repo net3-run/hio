@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-La DNS-solva tavolo de hio. Ĝi plenumas domajnajn pridemandojn ene de unukerna asinkrona ekzeca medio, kaj ne plu ĵetas sinkronajn blokajn vokiĝojn kiel `getaddrinfo` en fadetaŭlon. Soketoj venas de [hio_net](https://docs.rs/hio_net), la send/rajvi kontrakto venas de [hio_trait](https://docs.rs/hio_trait).
+La DNS-rezolva nivelo de hio. Ĝi plenumas domajnomrezolvon en ununukla asinka ekzeka medio, ne plu ĵetante sinkronajn blokan vokojn kiel `getaddrinfo` en fadpulin. Sosejtoj venas el [hio_net](https://docs.rs/hio_net), sendi-recevi-ŝofraj kontraktoj venas el [hio_trait](https://docs.rs/hio_trait).
 
 Pridemandaj mesaĝoj skribiĝas en fiksan stekan bufron; respondoj analiziĝas sur la originala mesaĝo; analitaj rezultoj kaŝiĝas laŭ TTL ene de la kerno, kaj samnomaj paralelaj pridemandoj sendas nur unu retnan mesaĝon. Duŝtalan domajnon oni laŭ RFC 8305 paralele analizu `A`-n kaj `AAAA`-n, poste per interkruciĝanta adreslisto konkurad-konektu.
 
 ## Esencaj trajtoj
 
-- Senhepa enkodo/denkodo: `encode_query` skribas la demandon en 512-bajan stekan aron; `decode_reply` legas la respondon surloke. Kompreta indikilo permesas nur strikte malantaŭenajn saltojn; salta nombro, celaj limoj kaj nomlongo havas suprajn limojn; malica cirkla indikilo donos `PointerLoop`-n aŭ `MalformedPkt`-n.
+- Sen-amasmemora kod-malkodado: `encode_query` skribas la demandon en 1232-bajan stakan arayeon, kun EDNS0 OPT-registro deklara 1232-bajtan UDP-ŝargon; `decode_reply` legas la responcon surloke kaj preterpasas OPT. Kompresitaj montraĵoj permesas nur strikte malantaŭen saltadojn; saltquantumo, celolimoj kaj nomlonegoj ĉiuj havas suprojn; malica cirkla montraĵo donos `PointerLoop` aŭ `MalformedPkt`.
 - Kompakta TTL-kaŝmemo: fiksa-supera limo, duĉena LRU; lokoj reuziĝas el la libera liglisto, kaj post atingi la limon la kaŝmemo ne plu kreskas. Ĉiu eniro registras absolutan ekspiran momenton; 1 Hz rekuperta hooko forigas ekspirintajn enirojn.
 - Kongruigo de en-vojaj pridemandoj: samaj `(domajno, tipo)`-aj paralelaj pridemandoj dividas unun `Notify`-n; nur la unua vokanto atentas la reton; la restaj vokantoj legas la saman rezulton post vekiĝo. Kiam la gvidanto nuligiĝas, tempolimit-rezulto ankoraŭ publikigiĝas, kaj postenuloj ne haltos perpetue.
-- Duŝtala konkurado: unue paralele pridemandu `AAAA`-n kaj `A`-n; la sukcesanta familio uzas tuj; kiam `A` sukcesas unue, la alia familio ricevas 50-milisekundan postvivaĝan tempon; kiam unu familio malsukcesas aŭ estas malplena, la alia kontinuas atendi ĝis sia propra pridemand-templimigo, ne rezontos antaŭe pro unufamilia malsukceso. Por konektado, adresojn oni laŭ IPv6, IPv4 alternigas, provojn ekigas kun 250-milisekunda intervalo; kiam la nura en-voja provo malsukcesas, la sekvan adreson oni tuj ekas; la unua sukcesa konekto nuligas ĉiujn perdintajn taskojn kaj rekkuperas iliajn soketojn.
-- Du vojoj, UDP kaj TCP: ordinara responda fluas tra UDP; kiam la `tcp`-eco estas ebligita kaj la motoro plenumas `TcpDriver`-n, respondo kun trunkega flago aŭtomate ŝanĝiĝas al TCP-pridemando kun du-bajan longan prefikson.
-- Sistema agordo: `load_system_cfg` legas `/etc/resolv.conf`-n kaj `/etc/hosts`-n. Kiam dosiero mankas, ĝi revenas al `127.0.0.1:53` kaj nula gastiganta tabelo; en sandboksaj kaj Miri medioj la konduto restas la sama.
+- Du-staka kurado: samtempe demandas `AAAA` kaj `A`. Kiam `A` sukcesas unue, `AAAA` ricevas 50 ms da katchaso-tempo; kiam `AAAA` sukcesas unue, `A` daŭrigas demandon, ĉar post fiasko de ĉiuj IPv6-provoj nur IPv4-listo povas fali. Kiam unu familio malsukcesas aŭ estas malplena, la alia familio daŭrigas atendi ĝis sia propra demando-tempolimo, ne frue rezignos pro unufamilia fiasko. Konektiĝante, adresoj alterniĝas laŭ IPv6, IPv4; provoj komenciĝas per 250-ms-intervaloj; kiam la sola en-via provo malsukcesas, la sekva adreso komenciĝas tuj; la unua sukcesa konekto nuligas ĉiujn perditajn taskojn kaj elprenas iliajn sosejtojn.
+- Du vojoj: UDP kaj TCP. Normalaj responcoj iras tra UDP; nomserveraj sosejtoj kaj ricevbufjoj reuseas laŭ servilo. Kiam la `tcp`-eco estas aktivigita kaj la ŝofilo implementas `TcpDriver`, responcoj kun trunkita flago aŭtomate ŝanĝiĝas al TCP-demando kun du-baja longa antaŭsufikso.
+- Sistema konfiguracio: `load_system_cfg` legas `/etc/resolv.conf` kaj `/etc/hosts` en Unix; en Windows legas `%SystemRoot%\System32\drivers\etc\hosts`, kaj ĉiam aldonas la lulan adreson de `localhost`. Kiam dosiero mankas, falas al `127.0.0.1:53` kaj malplena gastaro; en sandekso kaj Miri medioj la konduto restas kohera.
 
-## Modula strukturo
+## Dosiera aranĝo
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` kaj protekto kontraŭ kompreta indikilo.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` kaj `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU-loka tabelo kaj kongruigo de en-vojaj pridemandoj.
-- `src/resolver.rs`: `Resolver`, respondas por gastiganta tabelo, kaŝmemo, UDP-pridemandoj kaj TCP-reveno.
+- `src/resolver/`: `Resolver`, respondeca por gastaro, kaĉo, UDP-demandoj kaj TCP-fallo; `mod.rs` komuna stato kaj ununura demanda eniro, `future.rs` tipo por rezigita aŭ penda rezulto, `udp.rs` kaj `tcp.rs` respektive la du transdona vojoj.
 - `src/eyeball.rs`: adresala interkrucigo, duŝtala analiza konkurado kaj konekta konkurado.
 - `examples/dns_resolve.rs`: Plena demonstrado de analizo, adresala interkrucigo kaj konkurado.
 
-## Ekzemploj de uzo
+## Uzo kaj interfacoj
 
 Jen plena rubebla ekzemplo, korespondanta al `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Rezolvas du-stakan domajnon kaj komencas kuradon por la ricevitaj adresoj.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! La programo ekzikas sur determinisma memora malsekvo: unu tasko ludas nomserveron, la rezolvaĵo tra simula
+//! reto sendas-recevas verajn datogramojn, la ekzektilo antaŭenigas simulitajn horloĝon. Do la presitaj adreso-ordo estas en iu
+//! platformo kohera.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Post aktivigo de `--features tcp`, la ekzemplo ankaŭ rezolvas kaj konektas tra [`hio_dns::connect_happy`]:
+//! ĝi unue per TCP riprobas trunkitan UDP-responcon, tiam aplikas saman konekta-kuradon.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Ekzempla konekta pordo.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL de ĉiu responco reenita de la ekzempla servilo.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Malfermas kaj prenas unu nebunditan flu-sosejton.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Ligas datagraman sosejton sur lula provizora pordo.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Konstruas responcajn flagvortojn, eligeble kun trunkita flago.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Ekhoas la demandon de `query` kaj aldonas unu lulan adresan respondon.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT je la fino de la demando ne ekhos en la responco.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Por `A` respondas `127.0.0.1`, por `AAAA` respondas `::1`, ĝis la cirklo forĵetas.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Analiza interfaco
 
-`Resolver::resolve` prenas valoron laŭ la sekvenco: gastiganta tabelo, TTL-kaŝmemo, en-voja kongruigo, UDP-pridemandado; ĝi revenas adresliston de la petita tipo. Domajnoj unue konvertiĝas al malgrandliteroj kaj forigas finan punkton; IP-litetoj revas sin rekte.
+`Resolver::resolve` prenas valorojn laŭ la ordo: gastaro, TTL-kaĉo, en-via kongruo, UDP-demando; revenas adresliston de la petita tipo `AddrList` (`SmallVec<[IpAddr; 4]>`, normalaj unu ĝis kvar adresoj ne okupas amasmemoron). Domajnoj konvertiĝas al malgrandaj literoj kaj forigas finpunkton; IP-literaloj revas sin mem.
 
-`Resolver::resolve_auto` estas uzebla kiam la `tcp`-eco estas ebligita. Ĝi unue sekvas la saman UDP-vojon; post ricevo de trunkega flago, ĝi aŭtomate ŝanĝas al TCP-pridemandado kaj skribas la plenan rezulton en la saman kaŝmemon.
+`Resolver::resolve_one` estas sinkrona unu-adresa sondilo por la sama gastaro: kiam la nomo jam estas normaligita kaj la tabulero mapas nur unu petitan familian adreson, revas `IpAddr` direkte, sen konstrui futur'on, taŭga por vokantoj kiuj scias bezoni nur unu adreson; en aliaj kazoj revenas `None`, kaj `resolve` daŭrigas kaĉon kaj reton.
+
+Ĝi revenas `ResolveFuture`: unu-adresa gastara kaĉo preterpasas nomnormaligon, konservas nur unu adreson kaj montas revenon ĉe la unua polito; tabel-ekzaminado kaj tiu montado estas interkovitaj en la vokanto. Kaĉo aŭ alia gastara kaĉo ankaŭ donas rezulton direkte ĉe la unua polito. Nur vere komencante demandon kostas kasketigo kaj transdonado; la ret-ŝtata maŝino estas kasketigita kiel trajta objekto, la futur-tipo plu ne portas ĝian konkretan tip-parametron.
+
+`Resolver::resolve_auto` estas disponebla kiam la `tcp`-eco estas aktivigita. Ĝi unue sekvas saman UDP-vojon; ricevinte trunkitan flagon, aŭtomate ŝanĝas al TCP-demando kaj skribas plenan rezulton en la saman kaĉon. Responcoj, kiujn la kerno trunkas al sia propra bufero do sen trunkita flago sed nemalkodeblaj, ankaŭ iras per TCP.
+
+`Resolver::resolve_txt` demandas TXT-registrojn kaj revenas ĉiujn tekstajn blokojn de ĉiu registro. TXT ne estas adresa respondo, do ne eniras la adres-kaĉon.
 
 `connect_happy` ankaŭ per `Resolver::resolve_auto` analizas duŝtalajn adresojn, do trunkenitaj UDP-respondoj unue kompletege tra TCP, antaŭ ol eniri la konektan konkuradon.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Enkoda/denkoda interfaco
 
-`QType` indikas `A`-n aŭ `AAAA`-n. `encode_query` skribas rekursivan pridemandon en la 512-bajan aron de la vokanto kaj revas la longon; `decode_reply` kontrolas transakcian numeron, respondan biton kaj kompretan indikilon, kaj ekstras trunkenan flagon, minimuman TTL-on kaj adresan eniron.
+`QType` reprezentas `A`, `AAAA` aŭ `TXT`. `encode_query` skribas rekursivan demandon kun EDNS0 OPT en la 1232-bajan arayeon de la vokanto kaj revenas longon; `decode_reply` kontrolas transakciombron, respondan biton kaj kompresitajn montraĵojn, ekstrajas la trunkitan flagon, minimuman TTL-n kaj adresajn registrojn. `decode_txt_li` malkodas TXT-registrojn de la sama mesaĝo.
 
 ## Agorda interfaco
 
-`DnsCfg` konservas nom-servilan liston, gastigantan tablon, unuoblan tempolimon kaj ripet-rondojn. Defaŭlta tempolimo estas 250 milisekundoj, du ripet-rondoj.
+`DnsCfg` konservas nomserveran liston, gastaron, unikalan tempolimon kaj riprovan rondojn. Defaŭta tempolimo estas 250 ms, du riprovaj rondoj. `with_host_map` akceptas ajnan valoron, kiu povas konvertiĝi al `AddrList`; rezultoj de `HashMap<String, Vec<IpAddr>>` kaj `parse_host_file` povas rekte enmetiĝi.
 
 `parse_resolv_conf` kaj `parse_host_file` estas puraj tekstanalitikaj funkcioj, kiuj ne aliras dosiersistemon. `load_system_cfg` legas plataformajn dosierojn kaj enmetas ilin en la agordon; kiam dosiero ne ekzistas, ĝi konservas la buklean servilon kaj malplenan gastigantan tablon.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` generas celadresliston laŭ IPv6, IPv4 alternate.。
 
-`race_resolve` paralele analizu ambaŭ adres-familiojn; la unue alvenanta familio tuj uzas; la alia ricevas 50-milisekundan postvivaĝan tempon.
+`race_resolve` paralele rezolvas adresojn de du familioj. Kiam `A` alvenas unue, `AAAA` ricevas 50 ms da katchaso-tempo; kiam `AAAA` alvenas unue, `A` daŭrigas, konservante la IPv4-fallliston.
 
 `race_connect` lanĉu konekt-provojn unu post unu per la donita intervalo; post reveno de la unua sukcesa rezulto, la ceteraj taskoj nuligiĝas.
 

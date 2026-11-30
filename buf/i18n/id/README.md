@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Lapisan dasar buffer runtime hio, menyediakan penyimpanan selaras, tampilan ringkas, pemilik lokal non-atomik, kolam blok halaman selaras halaman, serta komposer baca-tulis tanpa pembungkusan.
+Lapisan dasar buffer runtime hio, menyediakan penyimpanan teraliansi, tampilan kompak, pemilik lokal non-atomik, pool blok halaman teraliansi halaman, serta komposer pembacaan-penulisan tanpa pengemasan.
 
-Panggilan baca-tulis selesai menjaga buffer dipegang kernel; dalam keadaan pengguna tidak boleh membiarkan pointer eksklusif, setelah kembali buffer harus dikembalikan apa adanya. `hio_buf` mengukuhkan batasan ini ke dalam tipe: alamat stabil sepanjang siklus hidup, kepemilikan diserahkan utuh lalu dibangun ulang, kegagalan atau pembatalan tidak membocorkan alokasi.
+Panggilan baca-tulis berbasis penyelesaian: selama kernel memegang buffer, pengguna tidak boleh menyisakan pointer eksklusif; setelah kembali, buffer harus dikembalikan apa adanya. `hio_buf` mengunci konstrain ini menjadi tipe: alamat stabil selama siklus hidup, kepemilikan diserahkan utuh lalu dibangun ulang, kegagalan atau pembatalan tidak membocorkan alokasi.
 
 ## Fitur utama
 
@@ -12,30 +10,36 @@ Panggilan baca-tulis selesai menjaga buffer dipegang kernel; dalam keadaan pengg
 - Alamat stabil: muatan inline diangkat ke blok bersama sebelum diserahkan ke kernel, memindahkan token tidak membatalkan pointer.
 - Tampilan ringkas: offset disimpan dengan `u32`, pemotongan berulang tidak alokasi lagi.
 - Penghitung non-atomik: di dalam satu inti, jumlah pemilik dipelihara dengan integer biasa, menghemat instruksi atomik.
+- Pemilik mutable kompak: `LocalBufMut` menggunakan `Backing` bertanda untuk menekan "alokasi mentah" dan "kepala bersama" ke dalam 32 byte, rekapitulasi frontier tidak lagi membutuhkan field basis terpisah.
+- Bekukan alokasi tunggal: `LocalBufMut::with_shared_cap` langsung mengalokasikan kepala dan beban, setelah itu `freeze` hanya memindahkan kepala yang sudah ada, menghemat alokasi kedua.
+- Statistik blok aktif: `BufPool::total_live_block_cnt` merangkum jumlah blok terpakai dari lima kelas ukuran.
 - Kolam nol-salinan: pembekuan hanya memindahkan kepemilikan, blok dikembalikan saat tampilan terakhir dibebaskan.
 - Pemulihan idle: berdasarkan tingkat tinggi aktif, memutuskan apakah mencabut pemetaan atau membuang halaman permanen di tempat.
+- Penyatuan ukuran halaman: `page_byte` membaca halaman dasar proses, `io_align` mengambil yang lebih besar antara halaman dasar dan `ALIGN_4K`, `page_round_up` / `page_round_down` untuk pemetaan blok halaman dan rentang rekapitulasi; halaman 16 KiB pada Apple Silicon tidak diperlakukan sebagai 4 KiB.
 - Kegagalan tidak kehilangan buffer: komposer mengembalikan kesalahan dan buffer bersama-sama.
 - Opsional `bytes`: menyediakan pembungkus `Bytes` dan `BytesMut`.
+- Default `no_std` + `alloc`: tetap bisa dikompilasi tanpa target sistem operasi, `std` hanya menambahkan konversi error pustaka standar.
 
 ## Tata letak file
 
 - `src/lib.rs`: ekspor modul, semua tipe publik diimpor dari akar crate.
 - `src/error.rs`: `BufError` dan konversi ke `io::Error`.
-- `src/sys.rs`: pemanggilan sistem privat, isian halaman besar, pemetaan dan pelepasan blok halaman, pembuangan halaman permanen.
+- `src/sys.rs`: sistem panggil privat dan cache ukuran halaman, petunjuk halaman besar, pemetaan dan pelepasan blok halaman, pembuangan halaman menetap.
 - `src/raw.rs`: `IoPair`, serta `ByteBuf` dan `ByteBufMut` di bawah dependensi `bytes` opsional.
 - `src/aligned.rs`: `ALIGN_4K` dan `AlignedBuf`.
 - `src/slice.rs`: `Slice` dan fitur ekstensi pemotongan sisi baca-tulis `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` dan token `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` dan `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` dan `ManagedBuf`, untuk penggunaan ulang buffer penerima terkelola pada backend jaringan; `new` pada konstruksi menyelesaikan `buf_len` menjadi kelas ukuran dan meng-cache, `acquire` langsung meminjam blok dari kelas tersebut, jika melebihi kelas maksimum dilaporkan tidak didukung.
 - `src/comb.rs`: empat fitur komposer, serta `copy_managed` dan `copy_managed_pooled`.
 - `examples/buf_basic.rs`: demonstrasi lengkap yang dapat dijalankan.
 
 ## Penggunaan dan antarmuka
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Menelusuri inti `hio_buf`: penyimpanan teraliansi dan tampilan kompak, pemilik lokal non-atomik,
+//! pool blok halaman teraliansi halaman, serta komposer stream berbasis pinjaman,
+//! semuanya digerakkan oleh eksekutor single-file sederhana di atas transmisi simulasi berfragmentasi.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Menggerakkan `fut` hingga selesai di thread saat ini.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Setiap transmisi simulasi di bawah tidak menunggu wake-up untuk selesai, satu busy-loop sudah cukup.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Sumber fragmentasi: satu `read` menyerahkan paling banyak `frag` byte.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: Dari `pos` di dalam beban terdapat `take` byte yang dapat dibaca,
+    // buffer tujuan memegang `buf_cap()` byte yang dapat ditulis.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: Salinan di atas tepat menginisialisasi `take` byte pertama.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Tujuan fragmentasi: satu `write` menerima paling banyak `frag` byte.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: Setelah dipecah, setiap buffer yang dimiliki berkorespondensi dengan satu entri valid,
+      // `take` tetap berada dalam rentang baca tersebut.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` adalah satu-satunya token yang belum dikembalikan pada panggilan ini.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Sumber terkelola: `fill_buf` meminjamkan jendela hingga `frag` byte.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Penyimpanan teraliansi dan tampilan kompak. `slice_mut` membuka jendela tulis,
+  // `read_exact` mengisinya, `into_inner` mengembalikan kepemilikan, lalu `slice`
+  // membaca prefix yang sudah diinisialisasi, tanpa alokasi kedua.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Dua buffer yang dimiliki digabungkan menjadi satu vektor scatter-gather, untuk satu kali panggilan.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Pemilik lokal. Prefix beku dan ekor beku berbagi alokasi yang sama,
+  // slice tidak menghasilkan salinan, blok ditarik kembali saat menjadi satu-satunya pemilik.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Pool blok halaman. Ambil satu blok dari tier terkecil yang cocok, isi dengan baca berfragmentasi dan bekukan tanpa salin;
+  // saat tampilan beku dihancurkan blok dikembalikan, area blok halaman idle di-unmap pada pemangkasan berikutnya.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Komposer berbasis pinjaman. `read_exact` mengisi sumber fragmentasi, `write_all` mengosongkan tujuan fragmentasi,
+  // `copy_managed_pooled` membuat jendela pembaca terkelola mengalir melalui blok ter-pool yang sama.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Demonstrasi lengkap yang dapat dijalankan lihat [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Demonstrasi lengkap yang dapat dijalankan ada di [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Antarmuka
 
@@ -300,18 +301,17 @@ Alamat awal `AlignedBuf` selaras terhadap `ALIGN_4K` (4096 byte), struktur menem
 - `cap` / `len` / `is_empty`: kapasitas, panjang terlihat, dan pemeriksaan kosong.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: alamat byte pertama dan prefiks terlihat.
 - `clear` / `truncate` / `set_len`: menyembunyikan semua byte, memotong, dan menyesuaikan panjang terlihat; `set_len` bersifat `unsafe`, jika melebihi kapasitas akan dipotong ke kapasitas.
-- `hint_hugepage`: meminta kernel mendukung alokasi ini dengan halaman besar, `false` berarti tidak didukung, ditolak, atau tidak ada byte untuk diinformasikan.
 
 Nilai kosong menggunakan pointer mengambang dengan alamat `ALIGN_4K`, slice nol panjang tetap sah; `Deref`, `AsRef` dan `AsMut` semuanya menunjuk ke prefiks terlihat. Token `IoBuf` berisi alamat, kapasitas, dan panjang, `IoBufMut` tambahan menyerahkan seluruh kapasitas ke kernel.
 
 ### Tampilan ringkas
 
-`Slice<B>` menyimpan `start..end` di atas buffer bawah, dua offset dipadatkan menjadi `u32`, `Slice<Vec<u8>>` tepat 32 byte, pemotongan lagi tidak alokasi.
+`Slice<B>` menyimpan `start..end` di atas buffer dasar, dua offset ditekan menjadi `u32`, `Slice<Vec<u8>>` pada target 64 bit tepat 32 byte, target 32 bit 20 byte, pemotongan ulang tidak mengalokasikan.
 
 - `Slice::new` / `new_mut`: masing-masing memeriksa rentang berdasarkan prefiks terinisialisasi dan kapasitas yang dapat ditulis; keluar batas mengembalikan `BufError::SliceOutOfBound`, offset akhir tidak muat dalam `u32` mengembalikan `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: mengambil kembali atau meminjam pemilik, dua yang terakhir keluar dari tampilan.
 - `start` / `end` / `range`: offset absolut tampilan dalam buffer bawah.
-- `sub_slice` / `sub_slice_mut` / `flatten`: lanjut memotong, atau menggabungkan dua lapisan tampilan menjadi satu.
+- `flatten`: menggabungkan dua lapisan tampilan menjadi satu, offset relatif terhadap buffer terluar.
 - `IoBufExt::try_slice` / `slice`: memotong tampilan untuk setiap buffer hanya-baca, `slice` panik saat keluar batas.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: memotong tampilan dapat-tulis untuk setiap buffer dapat-tulis.
 
@@ -354,6 +354,15 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 
 `LocalMutRaw` adalah token yang diserahkan ke kernel; `into_raw` dari `LocalBufMut` menyerahkan prefiks terlihatnya, `into_raw_mut` menyerahkan seluruh kapasitas.
 
+### Ukuran Halaman dan Aliansi
+
+`ALIGN_4K` (4096) hanya aliansi minimum untuk I/O langsung, tidak sama dengan halaman dasar kernel: halaman dasar Apple Silicon adalah 16 KiB, beberapa arm64 Linux adalah 64 KiB. Panjang mapping `PageArena`, rentang rekapitulasi `discard_range` serta offset `F_NOCACHE`/tulis langsung backend harus dihitung berdasarkan halaman dasar.
+
+- `page_byte`: halaman dasar proses saat ini, pada Unix dipecahkan oleh `sysconf(_SC_PAGESIZE)`; dengan `feature = "std"` menggunakan `OnceLock` untuk meng-cache sekali, build `no_std + alloc` meng-query setiap kali, tidak menggunakan `OnceLock`; Windows, Miri, dan bare-metal kembali ke `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, I/O langsung dan transmisi tanpa cache tingkat deskriptor secara seragam menggunakan granularitas ini.
+- `page_round_up` / `page_round_down`: membulatkan panjang ke atas/ke bawah ke kelipatan halaman dasar penuh; overflow pembulatan ke atas jenuh ke `usize::MAX`, saat perlu alokasi tetap ditolak oleh pemeriksaan layout.
+- `PageArena`: `try_new` membulatkan kapasitas ke atas ke halaman dasar penuh, `len` selalu kelipatan bulat halaman dasar; `discard_range` hanya menyusut ke dalam ke halaman dasar penuh, rentang lintas halaman tidak akan merusak data sub-halaman yang masih hidup.
+
 ### Kolom blok halaman
 
 `SizeClass` adalah lima kelas ukuran blok, `CLASS_CNT` bernilai 5.
@@ -375,12 +384,14 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 - `trim_idle_rss`: menerima pembacaan nanosekon monoton, memperkirakan tingkat tinggi dengan rata-rata bergerak tertimbang eksponensial bilangan bulat, mencabut pemetaan arena blok halaman idle atau membuang halaman permanen di tempat, mengembalikan jumlah yang dipulihkan.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blok aktif, arena blok halaman terpetakan, dan jumlah byte terpetakan.
 - Kloning hanya menambah penghitung handle; saat handle terakhir dibebaskan, arena blok halaman yang benar-benar idle langsung dicabut pemetaannya, arena yang sibuk dilepas sendiri saat blok terakhir dikembalikan.
-- Mengimplementasikan `ReclaimHook`, `on_reclaim` meneruskan ke `trim_idle_rss`.
+- `PoolInner` mengimplementasikan `ReclaimHook`, `on_reclaim` pada `BufPool` meneruskan ke `trim_idle_rss`.
+- `reclaim_weak`: mengembalikan `Weak<dyn ReclaimHook>` yang terikat ke keadaan pool bersama. Hook hidup selaras dengan area blok halaman, driver yang mendaftarkan hook rekapitulasi tidak perlu mempertahankan `Rc<BufPool>` yang hanya ada untuk `Weak`.
 
 `PooledBuf` adalah blok dapat-tulis yang dipinjam, destruksi, pembekuan, atau pelepasan token semuanya mengembalikan blok ke arena blok halaman.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: panjang terlihat, ukuran blok, kelas, dan penyesuaian panjang.
 - `as_slice` / `as_mut_slice` / `set_len`: byte terlihat dan penyesuaian panjang `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: tampilan tidak terinisialisasi seluruh blok dan alamat byte pertama, tidak terpotong oleh `len`; pemanggil yang menyimpan headroom/tailroom tetap dapat mengalamatkan offset apa pun saat `len` nol, tanpa perlu meng-cache basis sendiri.
 - `freeze`: membekukan byte terlihat menjadi `LocalBuf`, header diganti dengan header blok yang memiliki callback pelepasan khusus; bahkan jika semua handle kolam dibebaskan, saat tampilan terakhir destruksi blok tetap dikembalikan ke arena blok halaman yang benar, nilai kosong langsung dikembalikan.
 - Mengimplementasikan `IoBuf`, `IoBufMut` dan `SetLen`; token `PooledRaw` memegang blok utuh.
 
@@ -390,7 +401,7 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 
 - `read_exact`: mengisi `0..buf_cap()`; putaran pertama langsung menyerahkan buffer ke stream tanpa membungkus `Slice`, jika terisi penuh langsung kembali, hanya pembacaan sebagian atau `Interrupted` yang masuk ke loop berkelanjutan; kapasitas nol langsung berhasil, melebihi `u32::MAX` ditolak sebelum penyerahan; sumber berakhir lebih awal melaporkan `UnexpectedEof`, stream memperkecil buffer melaporkan `InvalidData`.
 - `write_all`: menulis seluruh prefiks yang sudah diinisialisasi; putaran pertama juga menyerahkan buffer langsung, jika selesai dalam satu kali langsung kembali; penerima tidak menerima satu byte pun melaporkan `WriteZero`.
-- `write_vec_all`: menulis seluruh vektor sesuai `total_len`, setelah sebagian ditulis, kursor internal menyembunyikan byte yang diterima, putaran berikutnya lanjut dari posisi yang benar.
+- `write_vec_all`: menulis seluruh vektor sesuai `total_len`, setelah penulisan parsial kursor internal menyembunyikan byte yang sudah diterima, putaran berikutnya melanjutkan dari posisi yang benar; mengembalikan `(hasil, jumlah byte diterima, vektor asli)`, saat kegagalan tetap memberikan prefix yang sudah ditulis, pemanggil berdasarkan ini memutuskan apakah dapat mengulang seluruh segmen.
 - `read_exact_at`: dengan `&self` membaca berurutan terposisi mulai dari `off`, offset dimajukan seiring progres; penjumlahan offset melebihi `u64` melaporkan `BufError::OffsetOverflow`.
 - `write_all_at`: dengan `&mut self` menulis terposisi eksklusif, menghindari percampuran penulisan pada handle yang sama.
 
@@ -400,7 +411,8 @@ Saat setiap metode mengalami kesalahan, buffer dikembalikan bersama kesalahan.
 
 `copy_managed` dan `copy_managed_pooled` menulis setiap jendela yang dipinjam dari pembaca terkelola ke ujung tulis, jendela dulu disalin ke buffer sementara, lalu `consume` untuk mengundurkan, barulah diserahkan ke tulis, sehingga tulis tidak meminjam buffer cincin pembaca.
 
-- `copy_managed`: putaran pertama mengalokasikan `LocalBufMut` tanpa header berukuran tetap 64 KB sebagai buffer sementara, setelah itu setiap putaran `clear` lalu `put_slice`.
+- Keduanya berbagi loop yang sama: baru mengambil ulang saat kapasitas staging tidak cukup untuk jendela saat ini, selain itu digunakan kembali; jendela terlebih dahulu disalin secara mentah ke staging lalu `set_len`, kemudian `consume` untuk pensiun.
+- `copy_managed`: putaran pertama mengalokasikan staging `LocalBufMut` tanpa header berukuran tetap 64 KB.
 - `copy_managed_pooled`: putaran pertama mengambil blok minimum yang muat dari kolam sesuai ukuran jendela, saat jendela membesar naik hingga `K64`, melebihi semua kelas melaporkan `InvalidInput`; blok buffer sementara berasal dari kolam, saat kegagalan atau pembatalan langsung dikembalikan.
 - Keduanya mengembalikan total byte yang diterima ujung tulis, penghitung melebihi `u64` melaporkan `InvalidData`.
 
@@ -413,6 +425,17 @@ Ketika dependensi `bytes` opsional diaktifkan, `ByteBuf` membungkus `Bytes` yang
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, serta konversi dua arah dengan `Bytes`; mengimplementasikan `IoBuf`, token-nya adalah `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; mengimplementasikan `IoBuf`, `IoBufMut` dan `SetLen`, alamat dapat-tulis mencakup seluruh kapasitas.
 
+### Fitur dan Penggating Kompilasi
+
+Secara default `std` diaktifkan; setelah dimatikan, dikompilasi dengan `#![no_std]` + `alloc`, dapat digunakan pada target tanpa sistem operasi seperti `aarch64-unknown-none`, `x86_64-unknown-none`.
+
+- `default = ["std"]`: perilaku host tetap tidak berubah.
+- `std`: hanya menambahkan konversi `std::io::Error`, serta meneruskan `hio_trait/std`, `thiserror/std`, dan opsional `bytes/std`.
+- `bytes`: mengaktifkan `ByteBuf` dan `ByteBufMut`; `bytes` sendiri mematikan fitur default, sehingga tetap dapat digunakan di bawah `no_std`.
+- Dependensi `libc` Unix mematikan fitur default, build `#![no_std]` dengan `--no-default-features` karenanya tersedia.
+
+Tanpa `std`, `BufError` tetap dapat dikonversi ke `hio_trait::IoError`, hanya konversi ke `std::io::Error` yang di-gate. Alokasi blok halaman pada target bare-metal menggunakan `alloc_zeroed` dari alocator global, pelepasan menggunakan `dealloc`, `discard_chunk` mengembalikan `false`.
+
 ### Kesalahan
 
-`BufError` memiliki tiga varian `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` dan `OffsetOverflow { off, delta }`, saat dikonversi ke `io::Error` semuanya dipetakan ke `InvalidInput`.
+`BufError` memiliki tiga varian: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, dan `OffsetOverflow { off, delta }`. Saat `std` diaktifkan, konversi ke `io::Error` secara seragam dipetakan ke `InvalidInput`; pada kombinasi fitur apa pun tetap dapat dikonversi ke `hio_trait::IoError`.

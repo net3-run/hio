@@ -6,11 +6,11 @@
 
 ## លក្ខណៈសំខាន់
 
-- មួយ dependency ប៉ុណា្ម៖ កម្មវិធីសរសេរតែ `use hio::...`, backend និង domain package ត្រូវបានដំឡើង statik តាម feature, ជម្រើស platform មិនធ្លាក់ទៅ call foreach ទេ។
+- ពឹងផ្អែកតែមួយ៖ កម្មវិធីសរសេរតែ `use hio::...` ប៉ុណ្ណោះ ក្រោមផ្ទាំង និងកញ្ចប់ផ្នែកត្រូវបានរៀបចំជាស្តាទិកតាមលក្ខណៈ ការជ្រើសរើសផ្លាតមិនធ្វើនៅរៀងរាល់ការហៅ។
 - ស្ទើរ foreach ឯកជន៖ `Runtime` មួយ ដំណើរការស្ទើរមួយ, task មិនតម្រូវ `Send`, driver, buffer pool និង queue មិនឆ្លង thread ទេ។
 - platform alias statik៖ `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ត្រូវបានចាប់ភ្ជាប់ statik ទៅ target system ពេល compile, business code monomorphize តាមនោះ។
 - កម្រិត hardware៖ `RuntimeBuilder` ឈានដល់ ring depth, wait mode និង blocking pool ceiling តាម preset និង hardware probing, `Runtime::profile` រាយការណ៍តម្លៃដែលមានប្រសិទ្ធភាពជាក់ស្ដែង។
-- ច្រឺមចូលពីរ mode៖ `Runtime::block_on` ដំណើរការដៃ, `#[hio::main]` និង `#[hio::test]` ដំឡើងច្រឺមចូល single-core ឬ symmetric multi-core ពេល compile។
+- ចំណុចចូលពីររបៀប៖ `Runtime::block_on` ដំណើរការដោយដៃ `#[hio::main]` និង `#[hio::test]` រៀបចំចំណុចចូលមួយគុណឬច្រើនគុណស៊ីមេទ្រីនៅពេលបង្កើត។
 - feature orthogonals៖ បណ្ដាញ, ឯកសារ, DNS, TLS, HTTP, ឈុច, channel, cross-core mesh foreach មាន gate ផ្នែកខ្លួន, តួស្ទីតដែលមិនបានបើកមិនចូល dependency graph ទេ។
 - facade bare-metal៖ ក្រោម `target_os = "none"` ប្រើ `#![no_std]` + `alloc` compile, រក្សា domain types, យក `Runtime` របស់ host ចេញ។
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` និង `#[hio::test]` ត្រូវបាន [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) re-export ក្រោម feature `macro`។ លេខមូល `mode = "master"`៖ `mode = "each"` ស្ទើរ foreach ដំណើរការមួយ ក្បាច, ត្រឡប់តម្លៃស្ទើរ #0។
+`#[hio::main]` និង `#[hio::test]` ត្រូវបានបញ្ជូនឡើងវិញដោយ [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ក្រោមលក្ខណៈ `macro`។ តាមលំនាំដើម `mode = "master"` ចំណែក `mode = "each"` គ្រប់គុណរត់មួយកម្មវិធី ត្រឡប់តម្លៃពីគុណទី 0។
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Module re-export
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` និង `hio::tty` តាម feature បង្ហាញ types របស់ crate ដែលត្រូវគ្នា។ `hio::time` ផ្ដល់ `sleep`, `timeout` និង `interval`៖ `hio::topo` ផ្ដល់ topology probing, available core list និង CPU pinning។
+`hio::buf` `hio::slab` `hio::sync` `hio::mesh` `hio::chan` `hio::signal` `hio::net` `hio::tcp` `hio::udp` `hio::uds` `hio::fs` `hio::dns` `hio::tls` `hio::req` `hio::time` `hio::topo` `hio::watch` `hio::shm` `hio::proc` និង `hio::tty` ប្រកាសប្រភេទ crate ដែលត្រូវគ្នាតាមលក្ខណៈ។ `hio::time` ផ្តល់ `sleep` `timeout` និង `interval` ចំណែក `hio::topo` ផ្តល់ការរករចនាសម្ព័ន្ធ បញ្ជីគុណដែលអាចប្រើ និងការភ្ជាប់គុណ។
 
 ## Feature gate
 
 | Feature    | បើកជាមួយ                       | កម្រិតសមត្ថភាពថ្មី                                    |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | default    | `macro`                         | `Runtime`, platform alias និង macro entry           |
-| `macro`    | គ្មាន                           | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | គ្មាន                           | `hio::sync` single-core sync primitives               |
-| `mesh`     | គ្មាន                           | `hio::mesh` cross-core scheduling                     |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blocking និង async channel                |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
-| `net`      | backend `net`                   | `hio::net` socket base                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP stream និង listener                     |
-| `udp`      | `net`                           | `hio::udp` datagram និង batch I/O                     |
-| `uds`      | `net`                           | `hio::uds` Unix domain socket                          |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolver                                    |
-| `fs`       | backend `fs`                   | `hio::fs` async file                                   |
-| `tls`      | `hio_tls/ktls`                 | `hio::tls` TLS stream                                  |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP client                                 |
+| `macro`    | គ្មាន                          | `#[hio::main]` `#[hio::test]`                        |
+| `mock`     | `hio_mock`                      | `MockRuntime` `MockRuntimeBuilder` `run_each_mock`   |
+| `sync`     | គ្មាន                          | `hio::sync` មូលដ្ឋានសមកាលកម្មមួយគុណ               |
+| `mesh`     | គ្មាន                          | `hio::mesh` កម្មាភីធនធានរវាងគុណ                   |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ឆានែលបិទ និងឆានែលមិនបិទ             |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf` `ByteBufMut`                               |
+| `net`      | ក្រោមផ្ទាំង `net`              | `hio::net` គ្រឹះសុកេត                               |
+| `tcp`      | `net`                           | `hio::tcp` រលាយ TCP និងការស្តាប់                    |
+| `udp`      | `net`                           | `hio::udp` កំណត់ទិន្នន័យ និងផ្ញើ/ទទួលជាជួរ       |
+| `uds`      | `net`                           | `hio::uds` សុកេតកម្មវិធី Unix                      |
+| `dns`      | `net` `udp` `sync`             | `hio::dns` កម្មវិធីបកស្រាយ                         |
+| `fs`       | ក្រោមផ្ទាំង `fs`               | `hio::fs` ឯកសារមិនបិទ                              |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` រលាយ TLS                                 |
+| `req`      | `tcp` `dns` `tls` `fs`         | `hio::req` ក្រុមម៉ាស៊ីន HTTP                        |
 | `req-json` | `req`                           | JSON request body                                      |
-| `signal`   | `hio_signal`                   | `hio::signal` signal stream                            |
-| `shm`      | `chan`                          | `hio::shm` shared memory                               |
-| `watch`    | backend `watch`                | `hio::watch` directory និង mount watch                 |
-| `proc`     | backend `proc`                 | `hio::proc` subprocess                                 |
-| `tty`      | backend `tty`                  | `hio::tty` terminal info                               |
+| `signal`   | `hio_signal`                    | `hio::signal` រលាយសញ្ញា                            |
+| `shm`      | `chan`                          | `hio::shm` មេមរីរួម                                 |
+| `watch`    | ក្រោមផ្ទាំង `watch`            | `hio::watch` ការស្តាប់ថត និងការភ្ជាប់                |
+| `proc`     | ក្រោមផ្ទាំង `proc`             | `hio::proc` កម្មវិធីកូន                             |
+| `tty`      | ក្រោមផ្ទាំង `tty`               | `hio::tty` ព័ត៌មានមុខជាន់                        |
 | `ext`      | `fs`, `net` extension          | ឯកសារ និង socket options បន្ថែម                    |
 | `pass`     | `uds`                           | Unix domain descriptor passing                         |
-| `bare`     | `hio_bare`                     | bare-metal backend                                     |
+| `bare`     | `hio_bare`                      | ក្រោមផ្ទាំង bare metal                               |
 | `full`     | ទាំងអស់                         | ដំឡើងពេញលេញ                                       |
 
 `target_os = "none"` អនុញ្ញាតតែ `bare`, `net`, `fs` និង `watch` slice ប៉ុណា៖ host-only `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` និង `mock` មិនមានផ្កាយស្ទើរប្រើនៅ bare-metal, ពេល enable នឹងឱ្យ `compile_error!` ផ្ដល់ diagnosis ច្បាស់លាស់។

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-دانەی بنەڕەتی بۆفەر بۆ ڕەنتاینی hio، کە بۆ لووپی ڕووداوەکانی تاکە-کۆڕ ژووری هاوسەنگ، ڕووکاری تەسک، خاوەندی ناوکی نە-ئەتۆمی، پوولی بلۆکی پەڕەی هاوسەنگ، و ڕێکخەری خوێندنەوە/نووسینەوەی بەبێ boxing دابین دەکات.
+قاتە بنەڕەتی بافەر لە ڕەرتایما hio، کە بۆ لووپە ڕووداوەکانی تاک‌هەرژمێر تۆمارکردنی هاوتەنەهاو، دیمەنی تەنک، خاوەنداری ناو-ئاتۆمی ناوخۆیی، هۆڵی بلۆکی پەیجی هاوتەنەهاو، و ڕەوانسەرە خوێندنەوە/نووسینەوەیەکانی بەبێ پاخاندن دابمەنێت.
 
-لە دڵنیاکردنەوەی خوێندنەوە/نووسینەوەدا، لەکاتێک ناوکی بۆفەری هەڵگرتووە، هێڵی بەکارهێنەر ناتوانێت ئاماژەیەکی تایبەتی بەجێبهێڵێت، و دوای گەڕانەوە بۆفەر دەبێت وەک خۆی بگەڕێتەوە. `hio_buf` ئەم سنوورانە بۆ جۆر دابەست دەکات: ناونیشان لە تەواوی ژیاندا لەسەر دەمێنێت، خاوەنداری بە تەواوی دەدرێتەوە و دووبارە دروست دەکرێت، و شکست یان هەڵوەشاندنەوە نەشتیارییەکان هەڵنەدەستێنێن.
+ڕاگەیاندینە خوێندنەوە/نووسینەوەیەکانی جۆری تەواوبوون، لە ماوەی هەڵگرتنی بافەردا لەلای کێرنێل، ئاستی کاربەڕێ ناتوانێت نیشانەی تەنەۆی هەڵبگرێت، و دوای گەڕانەوە بافەر دەبێت وەک خۆی بگەڕێتەوە. `hio_buf` ئەم ڕێسایانە وەک جۆر ڕێکدەکات: ناونیشان لە ماوەی ژیاندا سەلامەتە، خاوەنداری بە تەواوی دەردەکرێت و دووبارە دەسازێتەوە، هەڵە یان هەڵوەشاندنەوە ڕیزدارکردن ناڵێنن.
 
 ## تایبەتمەندییە سەرەکییەکان
 
@@ -12,30 +10,36 @@
 - ناونیشان لەسەر: باری ناوخۆیی پێش گەیاندن بۆ ناوکی بۆ بلۆکی هاوبەش هەڵدەگیرێت، و لێوەردانی توکن ئاماژەکە نادەخاتە سەرهەڵدانەوە.
 - ڕووکاری تەسک: جێگیرییەکان بە `u32` پاشەکەوت دەکرێن، و ڕوڵکردنی دووبارە بارنامە ناکات.
 - هژمارکردنی نە-ئەتۆمی: لەناو تاکە-کۆڕدا ژمارەی خاوەندان بە ژمارەیەکی ئاسایی هەڵدەگیرێت، و فەرمانە ئەتۆمییەکان ڕادەبرێن.
+- خاوەنداری گۆڕاو تەنک: `LocalBufMut` لە ڕێگای `Backing`ی نیشانەکراو "ڕیزدارکردنی لاف" و "سەرەکی هاوبێش" لەناو 32 بایتدا دادەخات، گەڕانەوەی پێشەوە دیوارە بنەڕەتی جیاوازتر پێویست نییە.
+- ڕیزدارکردنی یەکجار و جاکردنەوە: `LocalBufMut::with_shared_cap` سەرەوە و بار بە ڕاستەوخۆ ڕیزدەکاتەوە، پاشان `freeze` تەنها سەرەوەی هەبووی دەگوازێتەوە، ڕیزدارکردنی دووەم دەکەوێت.
+- ژمارەدەیی بلۆکە چالاکەکان: `BufPool::total_live_block_cnt` کۆی ژمارەی بلۆکە بەکارهێنراوەکانی پێنج جۆری قەبارە کۆدەکاتەوە.
 - پوڵدکردنی بەبێ کۆپی: ڕاگرتن تەنها خاوەنداری دەبەخșێت، و بلۆک لە کاتی ئازادی دوایین ڕووكار دەگەڕێتەوە.
 - ڕادەربڕینی بەتاڵ: بەپێی ئاستی بەرزەکی چالاک بڕیار دەدرێت ناساندن ڕابکێتەوە یان پەڕە دایمییەکان لە شوێنی خۆیان هەڵبێنرێنەوە.
+- یەکگرتن قەبارەی پەیج: `page_byte` پەیجی بنەڕەتی پرۆسەس دەخوێنێتەوە، `io_align` گەورەترین `ALIGN_4K` و پەیجی بنەڕەت هەڵدەگرێت، `page_round_up` / `page_round_down` بۆ نەخشەگێڕانی بلۆکی پەیج و زارە گەڕانەوە بەکاردێن؛ پەیجە 16 KiBی Apple Silicon وەک 4 KiB نەگیرێت.
 - شکست نەشتیاری بۆفەر ناکات: ڕێکخەر هەڵە و بۆفەری پێکەوە دەگەڕێنێتەوە.
 - `bytes` بەیە: پیچەری `Bytes` و `BytesMut` دابین دەکات.
+- بنەڕەتی `no_std` + `alloc`: ڕەنگدانەوە بۆ ئامانجی بێ سیستەمی کارپێکردنیش دەکرێت، `std` تەنها گەڕانەوەی هەڵەی لایبڕی بنەڕەتی زیاد دەکات.
 
 ## ڕوونکردنەوەی فایلەکان
 
 - `src/lib.rs`: هەڵگرتنەوەی مۆدیوڵەکان، هەموو جۆرە باوەکەکان لە ڕیشی crate دەهێنرێنەژوور.
 - `src/error.rs`: `BufError` و گۆڕینەوە بۆ `io::Error`.
-- `src/sys.rs`: فەرمانە سیستەمی تایبەتەکان، ئاگادارکردنەوەی پەڕە گەورەکان، ناساندن و ئازادی بلۆکی پەڕە، و هەڵوەشاندنەوەی پەڕە دایمییەکان.
+- `src/sys.rs`: ڕاگەیاندینە سیستەمی تایبەت و کشانەوەی قەبارەی پەیج، ئاگاداری پەیجە گەورەکان، نەخشەگێڕان و ڕەوانکردنی بلۆکی پەیج، هەڵوەشاندنەوەی پەیجە ماناخوازەکان.
 - `src/raw.rs`: `IoPair`، و لەژێر پێویستی `bytes` بەیەدا `ByteBuf` و `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` و `AlignedBuf`.
 - `src/slice.rs`: `Slice` و تایبەتمەندییە ڕوڵکەرانەکانی خوێندنەوە/نووسینەوەی `IoBufExt` و `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`، `LocalBufMut` و توکنەکان `LocalRaw`، `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`، `PoolCfg`، `PooledBuf`، `PooledRaw`، `SizeClass` و `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` و `ManagedBuf`، بۆ بەکارهێنانەوەی بافەرە وەرگرتنەکانی بەڕێوەبردنی یانە ڕووکاری تۆڕ؛ `new` لە کاتی دروستکردندا `buf_len` دەشکێنێتەوە بۆ جۆری قەبارە و دەیکشێتەوە، `acquire` بە ڕاستەوخۆ بلۆک لەو ڕەتەوە دەبێنێت، کاتێک لە هەڵەیەکی زۆرتر بەرهەڵاندراو تێپەڕێت بەرهەڵانەوەی دوادەکات.
 - `src/comb.rs`: چووری ڕێکخەری تایبەت، و `copy_managed` و `copy_managed_pooled`.
 - `examples/buf_basic.rs`: نموونەی تەواو جێبەجێکراو.
 
 ## بەکارهێنان و ڕووکار
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+// ! ڕۆیشتنی ناوەندی `hio_buf`: تۆمارکردنی هاوتەنەهاو و دیمەنی تەنک، خاوەنداری ناو-ئاتۆمی ناوخۆیی،
+// ! هۆڵی بلۆکی پەیجی هاوتەنەهاو، و ڕەوانسەرە جۆری وەڵامدەرەوەی ڕووداوە،
+// ! هەموو لەلایەن جێبەجێکەرە ڕوونکی فایلی تاکەوە لەسەر ڕەوانگەڕانی سیمولەکراوی پەڕگە بەفەڕێتێن.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// `fut` لە وەرزی ئێستاوە بۆ تەواوبوون ڕادەڕێت.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// هەر سیمولیکای ڕەوانگەڕانی خوارەوە بێ چاوەڕوانی هەستکردن تەواو دەبێت، لووپەکی بەخوێ جێگەیە.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// سەرچاوەی پەڕگە: `read`ی تاکە جارە لە زۆرتریندا `frag` بایت دەدات.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: لەناو باردا لە `pos`ەوە `take` بایتی خوێندنی هەیە،
+    // بافەری ئامانج `buf_cap()` بایتی نووسینەوەی هەیە.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: کۆپی خوارەوە تەنها `take` بایتی سەرەتایی ڕێکخست.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// ئامانجی پەڕگە: `write`ی تاکە جارە لە زۆرتریندا `frag` بایت وەردەگرێت.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: دوای شکاندن هەر بافەرە تایبەتەکە بۆ تۆماری دروستەکی بەرپەرچەیە،
+      // `take` هەر لە ناو بەشە خوێندنی ڕووکەوتەدا دەڕوات.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` تەنها نیشانەی نەگەڕاوەوەیە لەم ڕاگەیاندنەدا.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// سەرچاوەی بەڕێوەبردن: `fill_buf` پەنجەرەیەکی زۆرترین `frag` بایت دەبێنێت.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // تۆمارکردنی هاوتەنەهاو و دیمەنی تەنک. `slice_mut` پەنجەرەی نووسینی دەکردێتەوە،
+  // `read_exact` پڕیدەکاتەوە، `into_inner` خاوەنداری دەگەڕێنێتەوە، پاشان `slice`
+  // پێشەوەی ڕێکخراو دەخوێنێتەوە، ڕیزدارکردنی دووەم نییە.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // دوو بافەرە تایبەتەکە کۆدەکرێنەوە بۆ یەک ڤێکتۆری بەشکردنی کۆکراو، بۆ ڕاگەیاندنی تاکە.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // خاوەنداری ناوخۆیی. پێشەوەی جاکراو و کۆتایی جاکراو ڕیزدارکردنی هەمانیان هاوبەش دەکەن،
+  // شکاندنی پەڕگە کۆپی دروستناکات، بلۆک کاتێک تەنها خاوەندار دەبێتەوە دەگەڕێتەوە.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // هۆڵی بلۆکی پەیج. یەک بلۆکی کەمترین ڕەتەی گونجاو دەبێنرێت، بە خوێندنەوەی پەڕگە پڕدەکاتەوە و بێ کۆپیی جاکدەکاتەوە؛
+  // لە کاتی تەوڕی دیمەنی جاکراو بلۆک دەگەڕێتەوە، ناوچەی پەیجی بلۆکی بەتاڵ لە کاتژمێری خڕکردنی داهاتوودا لە نەخشەگێڕان ڕادەگیرێت.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // ڕەوانسەرە جۆری وەڵامدەرەوە. `read_exact` سەرچاوەی پەڕگە پڕدەکاتەوە، `write_all` ئامانجی پەڕگە بەتاڵ دەکات،
+  // `copy_managed_pooled` پەنجەرەی خوێندنی بەڕێوەبردن لە بلۆکی هۆڵە هەمانەدا ڕادەگوازێتەوە.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-نموونەی تەواو جێبەجێکراو لە [examples/buf_basic.rs](../../examples/buf_basic.rs) دەبینرێت.
+نموونە تەواو و جێبەجێکراو لە [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) بدۆزێنەوە.
 
 ## ڕووکار
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: قەبارە، بەرزییە دەرکەوتوو، و هەڵسەنگاندنی بەتاڵی.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: ناونیشانی یەکەم بایت و پێشکەوتی دەرکەوتوو.
 - `clear` / `truncate` / `set_len`: شاردنەوەی هەموو بایتەکان، کورتکردنەوە، و گۆڕینی بەرزییە دەرکەوتوو؛ `set_len` `unsafe` یە، کاتی زۆربوون لە قەبارە کورت دەکرێت بۆ قەبارە.
-- `hint_hugepage`: داواکردن لە هێڵی ناوکی بۆ پشتگیریکردنی ئەم بارنامەیە بە پەڕە گەورە، `false` واتە پشتگیریکردن نییە، ئاگادارکراو یان بایتنی بۆ ئاگادارکردنەوە نییە.
 
 بەهای بەتاڵ ئاماژەیەکی ناسێنراو بە ناونیشانی `ALIGN_4K` بەکاردێنرێت، ڕوڵی سفر درێژی هێشتا ڕێکخراوە؛ `Deref`، `AsRef` و `AsMut` هەموو ئاماژەی پێشکەوتی دەرکەوتوو دەکەن. توکنی `IoBuf` ناونیشان، قەبارە و درێژی یە، `IoBufMut` قەبارەی تەواوی بەش دەبەخشێت بۆ ناوکی.
 
 ### ڕووکاری تەسک
 
-`Slice<B>` لەسەر بۆفەری خوارەوە `start..end` پاشەکەوت دەکات، دوو جێگیری پڕکراو بۆ `u32`، `Slice<Vec<u8>>` بەتەواوی 32 بایتە، و ڕوڵکردنی دووبارە بارنامە ناکات.
+`Slice<B>` لەسەر بافەرە بنەڕەتییەکە `start..end`، دوو جیاوازی `u32` دەکات، `Slice<Vec<u8>>` لە ئامانجی 64 بۆت 32 بایت و لە 32 بۆت 20 بایت، شکاندنی دووبارە ڕیزدارکردن نییە.
 
 - `Slice::new` / `new_mut`: بەپێی پێشکەوتی ڕوونکراوە و قەبارەی نووسێنراو جێگیری هەڵدەسەنگێنێن؛ زۆربوون لە سنوور `BufError::SliceOutOfBound` دەگەڕێنێتەوە، کاتێک جێگیری کۆتایی لە `u32` ناگونجێت `CapOverflow` دەگەڕێنێتەوە.
 - `into_inner` / `as_inner` / `as_inner_mut`: گەڕاندنەوە یان بەردەستکردنەوەی خاوەندار، دوو دووەم لە ڕووكارەکە دەکرێنەدەر.
 - `start` / `end` / `range`: جێگیری ڕاستەوخۆی ڕووكار لە بۆفەری خوارەوە.
-- `sub_slice` / `sub_slice_mut` / `flatten`: بەردەوامبوونی ڕوڵکردن، یان یەکخستنی دوو ڕووكار بۆ یەک.
+- `flatten`: دوو قات دیمەنی کۆدەکاتەوە بۆ یەک قات، جیاوازی ڕەقە لەسەر بافەرە دەرەکی.
 - `IoBufExt::try_slice` / `slice`: بۆ هەر بۆفەرێکی خوێندنەوە-تەنها ڕووكار دروست دەکات، `slice` کاتی زۆربوون لە سنوور پەلە دادەمەزرێنێت.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: بۆ هەر بۆفەرێکی نووسێنراو ڕووكاری نووسێنراو دروست دەکات.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` توکنە بۆ ناوکی؛ `into_raw` ی `LocalBufMut` پێشکەوتی دەرکەوتووی دەبەخشێت، `into_raw_mut` قەبارەی تەواوی بەش دەبەخشێت.
 
+### قەبارەی پەیج و هاوتەنەهاو
+
+`ALIGN_4K` (4096) تەنها کەمترین هاوتەنەهاوی I/Oی ڕاستەوخۆیە، وەک پەیجی بنەڕەتی کێرنێل نییە: پەیجی بنەڕەتی Apple Silicon 16 KiBە، بەشێک arm64 Linux 64 KiBە. درێژی نەخشەگێڕانی `PageArena`، زارە گەڕانەوەی `discard_range` و جیاوازی `F_NOCACHE`/نووسینی ڕاستەوخۆی یانە ڕووکار دەبێت بەپێی پەیجی بنەڕەت ڕەوان بکرێن.
+
+- `page_byte`: پەیجی بنەڕەتی پرۆسەسی ئێستا، لە Unix لە ڕێگای `sysconf(_SC_PAGESIZE)` ڕەوان دەکرێت؛ لە `feature = "std"` `OnceLock` بۆ کشانەوەی تاکەجار بەکاردێت، لە ڕەواندنی `no_std + alloc` هەموو جارێک پرسیار دەکات و `OnceLock` بەکارناھێنێت؛ Windows، Miri و ڕەوای ڕەواند بۆ `ALIGN_4K` گەڕاوە.
+- `io_align`: `ALIGN_4K.max(page_byte())`، I/Oی ڕاستەوخۆ و ڕەوانگەڕانی بێ کشانەوەی ئاستی ڕوونکاری هەمان وردەیی بەکاردەهێنن.
+- `page_round_up` / `page_round_down`: درێژی بەسەر پەیجی بنەڕەتی تەواودا بەرز/خوار دەڕوات؛ کاتی تێپەڕینی بەرزکردنەوە بە `usize::MAX` پڕدەبێتەوە، کاتێک ڕیزدارکردن پێویستە بە تەنیا ڕەوانی ڕێکخستن ڕەتدەکاتەوە.
+- `PageArena`: `try_new` قەبارە بەسەر پەیجی بنەڕەتی تەواودا بەرز دەکاتەوە، `len` هەمیشە چوانی پەیجی بنەڕەتە؛ `discard_range` تەنها بۆ پەیجی بنەڕەتی تەواو ناوەوە دەکات، زارەی پەڕەپەرەش نەئازاری داتاڵی پەیجە بچووکە ڕامانەکان دەکات.
+
 ### پوولی بلۆکی پەڕە
 
 `SizeClass` پێنج قەبارەی بلۆکە، `CLASS_CNT` 5 یە.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: ژمێری نانی ڕووشانەوەی نوێ دەگرێت، بەپێی تێکڕای جوڵاوەی ڕێژەیی گەورە-ژمێری ئاستی بەرز هەڵدەسەنگێنێت، ناساندنی بەشی پەڕەی بلۆکی بەتاڵ ڕادەبڕێت یان پەڕە دایمییەکان لە شوێن هەڵدەستێنێت، ژمارەی ڕادەبڕین دەگەڕێنێتەوە.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: بلۆکە چالاکەکان، بەشەکانی پەڕەی بلۆکی ناسێنراو و ژمارەی بایتە ناسێنراوەکان.
 - کۆپیکردن تەنها ژمارەی دەستڕاوە زیاد دەکات؛ کاتێک دوایین دەستراو ئازاد بێت، بەشەکانی پەڕەی بلۆکی تەواو بەتاڵ ڕاستەوخۆ ڕادەبرێن، بەشە چاڵاکەکان لە کاتی گەڕانەوەی دوایین بلۆک خۆ ئازاد دەبن.
-- `ReclaimHook` جێبەجێ دەکات، `on_reclaim` بۆ `trim_idle_rss` دەنێرێتەوە.
+- `PoolInner` `ReclaimHook` جێبەجێ دەکات، `on_reclaim`ی `BufPool` ڕادەگوازێتەوە بۆ `trim_idle_rss`.
+- `reclaim_weak`: `Weak<dyn ReclaimHook>`ی پەیوەست بە دۆخی هۆڵی هاوبێش دەگەڕێنێتەوە. نیشانە لەگەڵ ناوچەی بلۆکی پەیج ژیان دەگرێت، کاتێک ڕەوای تۆمارکردنی نیشانەی گەڕانەوە ڕادەخات، پێویست نییە `Rc<BufPool>`یەکی تایبەت بۆ `Weak` هەڵبگریت.
 
 `PooledBuf` بلۆکی نووسێنراوی لێدانەیە، لەناوبردن، ڕاگرتن یان ئازادی توکن هەموو بلۆک دەگەڕێننەوە بۆ بەشی پەڕەی بلۆک.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: درێژی دەرکەوتوو، قەبارەی بلۆک، قەبارە و گۆڕینی درێژی.
 - `as_slice` / `as_mut_slice` / `set_len`: بایتە دەرکەوتووەکان و گۆڕینی درێژی `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: دیمەنی ڕێکنەخراوی بلۆکی تەواو و ناونیشانی بایتی سەرەتایی، بێ هەڵوەستانی `len`؛ ڕاگەیەندەرەکانی headroom/tailroom کاتێک `len` سفرە هێشتا دەتوانن بە ڕاستەوخۆ ڕەوانی جیاوازی هەرچۆنێک بکەن، پێویست نییە ناونیشانی بنەڕەت خۆیان کەشت وەکەن.
 - `freeze`: بایتە دەرکەوتووەکان بۆ `LocalBuf` ڕادەگرێت، سەرەوە گۆڕدەکرێت بۆ سەرەوەی بلۆک لەگەڵ گەڕانەوەی ئازادکردنی تایبەت؛ تەنانەت کاتێک هەموو دەستڕاوەکانی پوول ئازاد بێن، لەناوبردنی دوایین ڕووكار بلۆک دەگەڕێنێتەوە بۆ بەشی پەڕەی بلۆکی ڕاست، بەهای بەتاڵ ڕاستەوخۆ دەگەڕێتەوە.
 - `IoBuf`، `IoBufMut` و `SetLen` جێبەجێ دەکات؛ توکنی `PooledRaw` بلۆکی تەواو هەڵدەگرێت.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: هەموو `0..buf_cap()` پڕ دەکاتەوە؛ یەکەم چرخ ڕاستەوخۆ بفر بۆ ڕەهێر دەدات، `Slice` پێی نابەسێنێت، پڕبوونی لێیەوە دەگەڕێت، تەنها کاتی خوێندنی بەش یان `Interrupted` بە ناو ڕۆڵی بەردەوامی دەچێت؛ توانای سفر ڕاستەوخۆ سەرکەوتنە، زۆرتر لە `u32::MAX` پێش ڕادەستکردن ڕەت دەکرێتەوە؛ کۆتایی زووی ڕەهێر ڕاپۆرتی `UnexpectedEof`، ڕەهێر بفر کەمتر کرد ڕاپۆرتی `InvalidData`.
 - `write_all`: هەموو پێش‌سەری ئامادەکراو دەنووسێتەوە؛ یەکەم چرخ هەمان ڕاستەوخۆ بفر ڕادەست دەکات، یەک جار نووسینی تەواو لێیەوە دەگەڕێت؛ گرتنەوەکە تەنها یەک بایت نەگرت ڕاپۆرتی `WriteZero`.
-- `write_vec_all`: بەپێی `total_len` هەموو ڤێکتۆر نووسین دەکات، دوای نووسینی بەشەوار، ئاماژەی ناوەوەیی بایتە وەرگیراوەکان دەشارێتەوە، خولی داهاتوو لە شوێنی ڕاست بەردەوام دەبێت.
+- `write_vec_all`: بەپێی `total_len` ڤێکتۆری تەواو نووسدەکات، دوای نووسینی بەشەیی کۆرسەرە ناوخۆیی بایتە وەرگیراوەکان دەشارێتەوە، خولی داهاتوو لە شوێنی دروست دەست پێدەکات؛ `(ئەنجام، ژمارەی بایتە وەرگیراوەکان، ڤێکتۆری بنەڕەتی)` دەگەڕێنێتەوە، لە کاتی هەڵەدا هەمان پێشەوەی نووسراو دەداتەوە، ڕاگەیەندەر بەپێی ئەوە دیار دەکات کە ئایا بەشە تەواو ڕادەگڕێتەوە.
 - `read_exact_at`: بە `&self` لە `off` ڕاستەوخۆ خوێندنەوەی شوێنپێوە دەکات، جێگیری بەپێی پێشکەوت پێش دەبەخșێت؛ کاتێک جێگیرییەکان زۆربوون لە `u64` `BufError::OffsetOverflow` دەردەبڕێت.
 - `write_all_at`: بە `&mut self` نووسینی شوێنپێوەی تایبەت دەکات، هێنانی نووسینە ڕەوانەکان لەسەر هەمان دەستراو ڕادەبڕێت.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` و `copy_managed_pooled` هەر جووتە لەسەری خێنەری بەڕێوەچوو بۆ کۆتایی نووسین دەنووسن، جووتە سەرەتا بۆ شوێنی پارە کۆپی دەکرێت، پاشان `consume` دەیەخاتەژوورەوە، و دواتر بۆ نووسین دەنێردرێت، بۆیە نووسین لە بۆفەری ڕینگای خێنەر نەهێندراو نییە.
 
-- `copy_managed`: یەکەم چرخ `LocalBufMut` خاوی بە 64 KB جێگیر دابەشکراو دەکات، پاشان هەر چرخەکە دوای `clear` پێی `put_slice` دەکات.
+- هەردوو هاوبەشی هەمان لووپ دەکەن: کاتی قەبارەی ناوێن ڕەتدەکاتەوەی پەنجەرەی ئێستاوە دەستبەجێ ڕەوانی نوێ دەکرێت، ئەگرنە ڕەواندەرەوەی هەبوو بەکاردێت؛ پەنجەرە سەرەتا بە ڕاستەوخۆ ناوێن دەگوازێتەوە و `set_len` دادەکات، پاشان `consume` ڕەوان دەکاتەوە.
+- `copy_managed`: خولی سەرەتا `LocalBufMut`ی بێ سەرەوەی 64 KBی جێگیر ڕیزدەکاتەوە.
 - `copy_managed_pooled`: یەکەم جار بەپێی قەبارەی جووتە بچووکترین بلۆکی گونجاو لە پوول وەرδέگرێت، کاتێک جووتە گەورەتر دەبێت زۆرترین دەگات بۆ `K64`، زۆرتر لە هەموو قەبارەکان `InvalidInput` دەردەبڕێت؛ بلۆکی پارە لە پوولەوەیە، شکست یان هەڵوەشاندنەوە ڕاستەوخۆ دەگەڕێنێتەوە.
 - هەردووکیان ژمارەی گشتی بایتە وەرگیراوەکان لە کۆتایی نووسین دەگەڕێننەوە، زۆربوونی ژمارە لە `u64` `InvalidData` دەردەبڕێت.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`، `into_inner`، `as_inner`، و گۆڕینەوەی دووئاستی لەگەڵ `Bytes`؛ `IoBuf` جێبەجێ دەکات، توکن ڕاستەوخۆ `Bytes` یە.
 - `ByteBufMut`: `new`، `with_cap`، `into_inner`، `as_inner`، `as_inner_mut`، `freeze`؛ `IoBuf`، `IoBufMut` و `SetLen` جێبەجێ دەکات، ناونیشانی نووسین قەبارەی تەواو لەبەر گرتووە.
 
+### تایبەتمەندی و ڕەواندەری ڕەوان
+
+بنەڕەتی `std` چالاکە؛ کاتی داخراو بە `#![no_std]` + `alloc` ڕەوان دەکرێت، دەتوانرێت لەسەر `aarch64-unknown-none`، `x86_64-unknown-none` و ئامانجەکانی بێ سیستەمی کارپێکردن بەکاربێت.
+
+- `default = ["std"]`: ڕەفتاری ئامانجی بنەڕەت بەناویدا دەمێنێتەوە.
+- `std`: تەنها گەڕانەوەی `std::io::Error` زیاد دەکات، و `hio_trait/std`، `thiserror/std` و بەردەستە `bytes/std` ڕادەگوازێتەوە.
+- `bytes`: `ByteBuf` و `ByteBufMut` چالاک دەکات؛ `bytes` خۆی تایبەتمەندی بنەڕەتی دادەخات، بۆیە لە ژێر `no_std`دا بەردەستە.
+- تێکەڵاوی `libc`ی Unix تایبەتمەندی بنەڕەتی دادەخات، ڕەواندنی `#![no_std]`ی `--no-default-features` بەمەیان بەردەستە.
+
+بەبێ `std`، `BufError` هێشتا دەکرێت بۆ `hio_trait::IoError` بگەڕێتەوە، تەنها گەڕانەوەی `std::io::Error` ڕەوان دەکرێت. ڕیزدارکردنی بلۆکی پەیجی ئامانجی ڕەوان بە `alloc_zeroed`ی ڕیزدارکەری گشتی ڕادەگەڕێت، ڕەوانکردن بە `dealloc`، `discard_chunk` `false` دەگەڕێنێتەوە.
+
 ### هەڵەکان
 
-`BufError` سێ شێوەی `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` و `OffsetOverflow { off, delta }` هەیە، لە کاتی گۆڕین بۆ `io::Error` هەموو دەنێردرێن بۆ `InvalidInput`.
+`BufError` سێ جۆر هەیە: `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` و `OffsetOverflow { off, delta }`. کاتی `std` چالاکبوو، گەڕانەوەی `io::Error` بە ڕێک ڕادەگەڕێتەوە بۆ `InvalidInput`؛ لە هەر کۆبونەوەیەکی تایبەتمەندییەوە دەکرێت بۆ `hio_trait::IoError` بگەڕێتەوە.

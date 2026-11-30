@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Základná vrstva bufrov v runtime hio, poskytujúca zarovnané úložisko, kompaktné pohľady, neatomárny lokálny vlastník, stránkovú zarovnanú pool stránkového bloku a kombajn čítania a zapisovania bez boxovania.
+Základná vrstva bufforov pre runtime hio – poskytuje zarovnané úložisko, kompaktné zobrazenia, neatomické lokálne vlastníctvo, stránkovo zarovnané pooly stránkových blokov a kombinátory čítania a zapisovania bez boxovania pre jednojadrový udalostný cyklus.
 
-Pri dokončení čítacích a zapisovacích volaní, zatiaľ čo jadro drží buffer, užívateľský režim nesmie nechať exkluzívny ukazovateľ; po návrate sa buffer vracia v nezmenenom stave. `hio_buf` tieto obmedzenia zakotví v typoch: adresa zostáva stabilná počas celej životnosti, vlastníctvo sa prepisuje v celku a potom sa konštruuje znova, pri zlyhaní aj zrušení nedochádza k úniku alokácie.
+Dokončené volania čítania a zapisovania – kým jadro drží buffor, používateľský priestor nemôže ponechať exkluzívny ukazovateľ; po návrate sa buffor musí vrátiť v nezmenenom stave. `hio_buf` tieto obmedzenia spevňuje do typov: adresa zostáva stabilná počas celého životného cyklu, vlastníctvo sa odovzdáva ako celok a potom sa prebuduje, pri zlyhaní aj zrušení nedochádza k úniku alokácie.
 
 ## Hlavné vlastnosti
 
@@ -12,30 +10,36 @@ Pri dokončení čítacích a zapisovacích volaní, zatiaľ čo jadro drží bu
 - Stabilné adresy: vložené záťaže sa pred odovzdaním jadru presunú do zdieľaného bloku, odobratie tokenu ukazovateľ neplatí.
 - Kompaktné pohľady: offsety sa ukladajú v `u32`, opakované krátenie nealokuje.
 - Neatomárne počítanie: na jednom jadre sa počet vlastníkov udržiava bežnými celými číslami, šetria sa atomárne inštrukcie.
+- Kompaktné mutovateľné vlastníctvo: `LocalBufMut` pomocou označovaného `Backing` stláča »holú alokáciu« a »zdieľanú hlavičku« do 32 bajtov; reklamacia z predného okraja už nevyžaduje samostatné pole pre základnú adresu.
+- Mrazenie jednou alokáciou: `LocalBufMut::with_shared_cap` priamo alokuje hlavičku aj payload; následné `freeze` iba prenesie existujúcu hlavičku, čím sa vynechá druhá alokácia.
+- Štatistika aktívnych blokov: `BufPool::total_live_block_cnt` sčíta počet použitých blokov naprieč piatimi veľkostnými triedami.
 - Poolovanie bez kopírovania: zamrznutie len prenesie vlastníctvo, blok sa vráti po uvoľnení posledného pohľadu.
 - Uvoľňovanie voľných: podľa aktívnej vysokovej hladiny sa rozhodne, či sa odmapuje alebo sa rezidentné stránky zahodia na mieste.
+- Zjednotenie veľkosti stránky: `page_byte` číta základnú stránku procesu, `io_align` berie väčšiu hodnotu zo základnej stránky a `ALIGN_4K`, `page_round_up` / `page_round_down` slúžia na mapovanie stránkových blokov a rozsahy reklamacie; 16 KiB stránky Apple Silicon sa neberú za 4 KiB.
 - Zlyhanie nestráca buffer: kombajn vracia chybu spolu s bufferom.
 - Voliteľné `bytes`: poskytuje obaly pre `Bytes` aj `BytesMut`.
+- Predvolané `no_std` + `alloc`: kompiluje sa aj bez cieľa operačného systému; `std` iba doplní konverzie chýb štandardnej knižnice.
 
 ## Ukladanie súborov
 
 - `src/lib.rs`: export modulov, všetky verejné typy sa importujú z koreňa crate.
 - `src/error.rs`: `BufError` a konverzia na `io::Error`.
-- `src/sys.rs`: súkromné systémové volania, nápoveď veľkých stránok, mapovanie a uvoľňovanie stránkového bloku, zahodenie rezidentných stránok.
+- `src/sys.rs`: súkromné systémové volania a cachovaná veľkosť stránky, nápovedy pre veľké stránky, mapovanie a uvoľnenie stránkových blokov, zahodenie rezidentných stránok.
 - `src/raw.rs`: `IoPair` a, pri voliteľnej závislosti `bytes`, `ByteBuf` a `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` a `AlignedBuf`.
 - `src/slice.rs`: `Slice` a rozšírené črty krátenia pre obe strany čítania a zapisovania `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` a tokeny `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` a `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` a `ManagedBuf` pre opätovné použitie správnych prijímacích bufforov v sieťových backendoch; `new` pri konštrukcii rozbalí `buf_len` na veľkostnú triedu a ukladá do cache, `acquire` priamo požičia blok danej triedy, pri prekročení najvyššej triedy hlási nepodporovanie.
 - `src/comb.rs`: štyri kombajn črty, ako aj `copy_managed` a `copy_managed_pooled`.
 - `examples/buf_basic.rs`: kompletná spustiteľná ukážka.
 
 ## Použitie a rozhranie
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Prehľad jadra `hio_buf`: zarovnané úložisko a kompaktné zobrazenia, neatomické lokálne vlastníctvo,
+//! stránkovo zarovnaný pool stránkových blokov a požičiavací prúdový kombinátor,
+//! celé poháňa jednoduchý jedn súborový spúšťač na fragmentovanom simulovanom prenose.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// V aktuálnom vlákne doviedie `fut` do dokončenia.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Každý simulovaný prenos nižšie sa skončí bez čakania na prebudenie; stačí jeden zaneprázdnený cyklus.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Zdroj fragmentov: jednotlivé `read` odovzdajú najviac `frag` bajtov.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: od `pos` v payloade je čitateľných `take` bajtov,
+    // cieľový buffor má `buf_cap()` zapisovateľných bajtov.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: vyššie kópie presne inicializovali prvé `take` bajty.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Cieľ fragmentov: jednotlivé `write` prijme najviac `frag` bajtov.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: po rozdelení každý vlastný buffor zodpovedá platnej položke,
+      // `take` stále leží v danom čitateľnom rozsahu.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` je jediný token v tomto volaní, ktorý sa neobnoví.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Správny zdroj: `fill_buf` požičia okno s najviac `frag` bajtmi.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Zarovnané úložisko a kompaktné zobrazenia. `slice_mut` otvorí zapisovateľné okno,
+  // `read_exact` ho vyplní, `into_inner` vráti vlastníctvo, potom `slice`
+  // prečíta inicializovanú prednú časť bez ďalšej alokácie.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Dva vlastné buffory sa zlúčia do jedného rozptýleno-zoskupeného vektora pre jedno volanie.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Lokálne vlastníctvo. Zamrznutá predná časť a zamrznutý chvost zdieľajú jednu alokáciu,
+  // rezy nevytvárajú kópie; blok sa uvoľní, keď sa stane exkluzívnym vlastníkom.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Pool stránkových blokov. Vezme jeden blok najmenšej vhodnej triedy, fragmentovaným čítaním ho vyplní a zamrazí bez kópie;
+  // zrušením zamrznutého zobrazenia sa blok vráti, voľné stránky stránkového poolu sa pri ďalšom strihaní odmapujú.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Požičiavací kombinátor. `read_exact` vyplní zdroj fragmentov, `write_all` vyprázdni cieľ fragmentov,
+  // `copy_managed_pooled` nechá okno správneho čítača prejsť cez ten istý poolovaný blok.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Kompletnú spustiteľnú ukážku nájdete v [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Kompletný funkčný demo nájdete tu: [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Rozhranie
 
@@ -300,18 +301,17 @@ Počiatočná adresa `AlignedBuf` je zarovnaná podľa `ALIGN_4K` (4096 bajtov),
 - `cap` / `len` / `is_empty`: kapacita, viditeľná dĺžka a test prázdnosti.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresa prvého bajtu a viditeľná predpona.
 - `clear` / `truncate` / `set_len`: skrytie všetkých bajtov, orezanie, úprava viditeľnej dĺžky; `set_len` je `unsafe`, pri prekročení kapacity oreže na kapacitu.
-- `hint_hugepage`: žiada jadro o podporu tejto alokácie veľkými stránkami; `false` znamená, že nie je podporovaná, bola odmietnutá alebo nie sú žiadne bajty na nápoveď.
 
 Prázdna hodnota používa visujúci ukazovateľ s adresou `ALIGN_4K`, rez nulovej dĺžky zostáva platný; `Deref`, `AsRef` aj `AsMut` ukazujú na viditeľnú predponu. Token `IoBuf` je adresa, kapacita a dĺžka, `IoBufMut` navyše odovzdá celú kapacitu jadru.
 
 ### Kompaktné pohľady
 
-`Slice<B>` ukladá nad podkladovým bufferom rozsah `start..end`, dva offsety sa stlačia do `u32`, `Slice<Vec<u8>>` má presne 32 bajtov, ďalšie krátenie nealokuje.
+`Slice<B>` nad základným bufforom udržiava `start..end`; dva offsety sú stlačené do `u32`. `Slice<Vec<u8>>` má na 64-bitovom cieli presne 32 bajtov, na 32-bitovom 20 bajtov; opätovné rezenie nealokuje.
 
 - `Slice::new` / `new_mut`: kontrolujú rozsah podľa inicializovanej predpony resp. zapisovateľnej kapacity; prekroenie hraníc vráti `BufError::SliceOutOfBound`, ak koncový offset nezmestí do `u32`, vráti `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: vrátia alebo požičajú vlastníka, posledné dva opustia pohľad.
 - `start` / `end` / `range`: absolútne offsety pohľadu v podkladovom bufere.
-- `sub_slice` / `sub_slice_mut` / `flatten`: pokračujú v krátení, alebo zlúčia dva vrstvy pohľadov do jednej.
+- `flatten`: spojí dve vrstvy zobrazení na jednu; offsety sú relatívne voči najvonkajšiemu bufforu.
 - `IoBufExt::try_slice` / `slice`: vytvoria pohľad pre každý len-na-čítanie buffer, `slice` pri prekročení hraníc spadne.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: vytvoria zapisovateľný pohľad pre každý zapisovateľný buffer.
 
@@ -354,6 +354,15 @@ Po rozklade prvého bufferu najprv strážca drží token; ak druhý rozklad spa
 
 `LocalMutRaw` je token odovzdávaný jadru; `into_raw` v `LocalBufMut` odovzdá jeho viditeľnú predponu, `into_raw_mut` odovzdá celú kapacitu.
 
+### Veľkosť stránok a zarovnanie
+
+`ALIGN_4K` (4096) je len minimálne zarovnanie pre priamy I/O, nie je to to isté ako základná stránka jadra: základná stránka Apple Silicon je 16 KiB, u niektorých arm64 Linux je 64 KiB. Dĺžka mapovania `PageArena`, rozsah reklamacie `discard_range` aj offsety `F_NOCACHE`/priameho písania v backendoch musia byť vypočítané podľa základnej stránky.
+
+- `page_byte`: základná stránka bežiacieho procesu; na Unixe sa určí cez `sysconf(_SC_PAGESIZE)`; pri `feature = "std"` sa ukladá do cache raz cez `OnceLock`, v zostavení `no_std + alloc` sa pri každom dotaze opýta bez `OnceLock`; na Windows, Miri a bare-metal sa vykoná fallback na `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`; priamy I/O aj transfer bez cache na úrovni deskriptora zdieľajú túto granularitu.
+- `page_round_up` / `page_round_down`: zaokrúhli dĺžku nahor/nadol na celočíselné základné stránky; pri pretečení zaokrúhľovania nahor sa saturačne nastaví `usize::MAX`, pri požiadavke na alokáciu ju stále zamietne kontrola rozloženia.
+- `PageArena`: `try_new` zaokrúhli kapacitu nahor na celočíselné základné stránky, `len` je vždy násobkom základnej stránky; `discard_range` sa sťahuje dovnútra len na celočíselné základné stránky – rozsahy prekračujúce stránky nepoškodia stále živé podstránkové údaje.
+
 ### Pool stránkového bloku
 
 `SizeClass` je päť tried veľkosti bloku, `CLASS_CNT` je 5.
@@ -375,12 +384,14 @@ Po rozklade prvého bufferu najprv strážca drží token; ak druhý rozklad spa
 - `trim_idle_rss`: prijíma monotónne nanosekundové čítanie, podľa celočíselného exponenciálne váženého posuvného priemeru odhaduje vysokú hladinu, odmapuje voľné stránkové oblasti alebo na mieste zahodí rezidentné stránky, vráti počet uvoľnených.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktívne bloky, mapované stránkové oblasti a počet mapovaných bajtov.
 - Klonovanie len zvýši počet úchytiek; keď sa uvoľní posledná úchytky, úplne voľné stránkové oblasti sa okamžite odmapujú, zaneprázdnené stránkové oblasti sa uvoľnia, keď sa vráti posledný blok.
-- Implementuje `ReclaimHook`, `on_reclaim` prepíše do `trim_idle_rss`.
+- `PoolInner` implementuje `ReclaimHook`; `on_reclaim` v `BufPool` forwarduje do `trim_idle_rss`.
+- `reclaim_weak`: vráti `Weak<dyn ReclaimHook>` viazaný na stav zdieľaného poolu. Hook prežíva s poolom stránkových blokov; pri registrácii reklamačného hooku nie je potrebné držať `Rc<BufPool>` len pre ten `Weak`.
 
 `PooledBuf` je požičaný zapisovateľný blok, deštrukcia, zamrznutie alebo uvoľnenie tokenu vrátia blok do stránkovej oblasti.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: viditeľná dĺžka, veľkosť bloku, trieda a úprava dĺžky.
 - `as_slice` / `as_mut_slice` / `set_len`: viditeľné bajty a `unsafe` úprava dĺžky.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neinitializované zobrazenia celého bloku a adresa prvého bajtu, netriedene `len`; volajúci, ktorí si držia headroom/tailroom, môžu pri `len` rovnajom nule adresovať ľubovoľný offset bez nutnosti si sami cacheovať základnú adresu.
 - `freeze`: zamrznú viditeľné bajty do `LocalBuf`, hlavička sa nahradí hlavičkou bloku s vlastnou spätnou väzbou uvoľnenia; aj keď sa uvoľnia všetky úchytky poolu, deštrukcia posledného pohľadu vráti blok do správnej stránkovej oblasti, prázdna hodnota sa odovzdá priamo.
 - Implementuje `IoBuf`, `IoBufMut` a `SetLen`; token `PooledRaw` drží celý blok.
 
@@ -390,7 +401,7 @@ Po rozklade prvého bufferu najprv strážca drží token; ak druhý rozklad spa
 
 - `read_exact`: naplní `0..buf_cap()`; prvá prechodka odovzdá buffer prúdu priamo bez obalu v `Slice`, naplnený sa vráti, len pri čiastočnom čítaní alebo `Interrupted` sa prejdí do obnovkového slučky; kapacita nula sa vráti ako úspech, presahovanie `u32::MAX` sa odmietne pred odovzdaním; skoré ukončenie zdroja hlási `UnexpectedEof`, ak prúd zmenší buffer, hlási `InvalidData`.
 - `write_all`: napíše celý inicializovaný prefix; prvá prechodka tiež priamo odovzdá buffer, ak sa napíše naraz, vráti sa; ak príjemca neprijme ani jeden bajt, hlási `WriteZero`.
-- `write_vec_all`: napíše celý vektor podľa `total_len`, čiastočné zapísanie sa skryje prijaté bajty vnútorným kurzorom, ďalší koliesko pokračuje zo správnej pozície.
+- `write_vec_all`: zapíše celý vektor podľa `total_len`; po čiastočnom zápise vnútorný kurzor skryje prijaté bajty a ďalšie kolo pokračuje z správnej pozície; vráti `(výsledok, počet prijatých bajtov, pôvodný vektor)`, pri zlyhaní tiež poskytne zapísanú prednú časť, podľa ktorej volajúci rozhodne, či je možné celý segment prehrať znova.
 - `read_exact_at`: s `&self` vykonáva postupné umiestnené čítanie od `off`, offset sa s postupom posúva; sčítanie offsetov prekročiace `u64` hlási `BufError::OffsetOverflow`.
 - `write_all_at`: s `&mut self` vykonáva exkluzívne umiestnené písanie, zabraňuje prekrývaniu zápisov na rovnakej úchytke.
 
@@ -400,7 +411,8 @@ Pri chybe ktoréhokoľvek metódy sa buffer vráti spolu s chybou.
 
 `copy_managed` a `copy_managed_pooled` napíšu okno požičané spravovaným čítačom do zapisovacieho konca; okno sa najprv skopíruje do dočasného priestoru, potom sa `consume` vyradi, až potom sa odovzdá na zápis, takže zapisovanie nepožičiava cirkulárny buffer čítača.
 
-- `copy_managed`: prvé kolo alokuje fixný 64 KB bezhlavý `LocalBufMut` ako dočasný buffer, potom každé ďalšie kolo po `clear` volá `put_slice`.
+- Oba zdieľajú ten istý cyklus: dočasné úložisko sa opätovne získa len ak jeho kapacita nestačí na aktuálne okno, inak sa opäť použije; okno sa najprv hrubokopíruje do dočasného úložiska a `set_len`, potom `consume` ho vyrazuje.
+- `copy_managed`: prvé kolo priradí fixných 64 KB bezhlavičkový `LocalBufMut` dočasné úložisko.
 - `copy_managed_pooled`: prvý koliesko z poolu vezme najmenší blok, ktorý okno pojme, pri zväčšovaní okna maximálne do `K64`, presahovanie všetkých tried hlási `InvalidInput`; dočasný blok pochádza z poolu, pri zlyhaní alebo zrušení sa odovzdá priamo.
 - Obe vráťajú celkový počet bajtov prijatých zapisovacím koncom, prekročenie počítania `u64` hlási `InvalidData`.
 
@@ -413,6 +425,17 @@ Po povolení voliteľnej závislosti `bytes` obalí `ByteBuf` nemenné `Bytes`, 
 - `ByteBuf`: `new`, `into_inner`, `as_inner` a obojsmerná konverzia s `Bytes`; implementuje `IoBuf`, token je `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementuje `IoBuf`, `IoBufMut` a `SetLen`, zapisovateľná adresa pokrýva celú kapacitu.
 
+### Vlastnosti a kompilačné bránenie
+
+Štandardne zapnuté `std`; po vypnutí sa kompiluje s `#![no_std]` + `alloc`, použiteľné na cieľoch bez operačného systému ako `aarch64-unknown-none`, `x86_64-unknown-none` a pod.
+
+- `default = ["std"]`: zachováva správanie hostiteľa.
+- `std`: pridá iba konverzie na `std::io::Error` a prepája `hio_trait/std`, `thiserror/std` a voliteľné `bytes/std`.
+- `bytes`: zapne `ByteBuf` aj `ByteBufMut`; `bytes` sám má vypnuté predvolané vlastnosti, takže je použiteľné aj v `no_std`.
+- Závislosť `libc` na Unixe má vypnuté predvolané vlastnosti, takže zostavenie `#![no_std]` s `--no-default-features` je možné.
+
+Bez `std` sa `BufError` stále dá konvertovať do `hio_trait::IoError`; len konverzia na `std::io::Error` je obránená. Alokácia stránkových blokov na bare-metal cieľoch prebieha cez `alloc_zeroed` globálneho alokátora, uvoľnenie cez `dealloc`, `discard_chunk` vráti `false`.
+
 ### Chyby
 
-`BufError` má tri varianty `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`, pri konverzii na `io::Error` sa jednotne mapuje na `InvalidInput`.
+`BufError` má tri varianty: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`. Pri zapnutom `std` sa konverzia na `io::Error` jednotne mapuje na `InvalidInput`; v ľubovoľnej kombinácii vlastností sa dá konvertovať do `hio_trait::IoError`.

@@ -6,11 +6,11 @@ Straturile se activează la cerere: rețea (TCP/UDP/UDS), fișiere, DNS, TLS, cl
 
 ## Caracteristici principale
 
-- O singură dependență: aplicația scrie doar `use hio::...`; backend-ul și pachetele de domeniu sunt asamblate static prin trăsături, iar alegerea platformei nu cade pe fiecare apel.
+- Dependență unică: aplicația scrie doar `use hio::...`; pachetele de back-end și de domeniu sunt asamblate static prin features, iar selecția platformei nu se reduce la fiecare apel.
 - Exclusivitate pe nucleu: un `Runtime` conduce un nucleu, sarcinile nu necesită `Send`; driverul, pool-ul de bufferi și cozile nu traversează firele.
 - Aliasuri de platformă statice: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` sunt legate de sistemul țintă la compilare, iar codul de afaceri se monomorfizează în consecință.
 - Profiluri hardware: `RuntimeBuilder` deduce adâncimea inelului, modul de așteptare și plafonul pool-ului blocant pe baza presetelor și detectării hardware; `Runtime::profile` raportează valorile efectiv în vigoare.
-- Intrare bimod: `Runtime::block_on` conduce manual; `#[hio::main]` și `#[hio::test]` asamblează la compilare intrări monocore sau simetrice multicrore.
+- Intrare bimodală: `Runtime::block_on` este condus manual, iar `#[hio::main]` și `#[hio::test]` asamblează la compilare intrări pentru un nucleu sau pentru multi-nucler simetric.
 - Trăsături ortogonale: rețea, fișiere, DNS, TLS, HTTP, semnale, canale, grilă inter-nucleară – fiecare are propria poartă; straturile neactivate nu intră în graficul de dependențe.
 - Fațadă bare-metal: sub `target_os = "none"` se compilează cu `#![no_std]` + `alloc`, se păstrează tipurile de domeniu, iar `Runtime` exclusiv pentru gazdă este eliminat.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` și `#[hio::test]` sunt reexportate de [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sub trăsătura `macro`. Implicit `mode = "master"`; la `mode = "each"`, fiecare nucleu rulează propriu lui, iar valoarea returnată este cea a nucleului 0.
+`#[hio::main]` și `#[hio::test]` sunt reexportate de [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sub feature-ul `macro`. Implicit, `mode = "master"`; la `mode = "each"`, fiecare nucleu rulează o copie, iar se returnează valoarea nucleului 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Reexportarea modulelor
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` și `hio::tty` expun tipurile crate-ului corespunzător conform trăsăturilor. `hio::time` oferă `sleep`, `timeout` și `interval`; `hio::topo` oferă detectarea topologiei, lista nucleelor disponibile și legarea de nucleu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` și `hio::tty` expun tipurile crate-ului corespunzător, conform feature-urilor. `hio::time` oferă `sleep`, `timeout` și `interval`; `hio::topo` oferă detectarea topologiei, lista nucleelor disponibile și fixarea pe nucleu.
 
 ## Portare pe trăsături
 
 | Trăsătură  | Activează și                    | Capacitate nouă                                      |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | implicit   | `macro`                         | `Runtime`, aliasuri de platformă și intrări prin macro |
-| `macro`    | niciuna                         | `#[hio::main]`, `#[hio::test]`                        |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
-| `sync`     | niciuna                         | primitive de sincronizare monocore din `hio::sync`    |
-| `mesh`     | niciuna                         | programare inter-nucleară din `hio::mesh`             |
-| `chan`     | `hio_chan/rt`                   | canale blocante și asincrone din `hio::chan`         |
+| `macro`    | Niciuna                         | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Niciuna                         | primitive de sincronizare pe un singur nucleu în `hio::sync` |
+| `mesh`     | Niciuna                         | programare între nuclee în `hio::mesh`               |
+| `chan`     | `hio_chan/rt`                   | canale blocante și asincrone în `hio::chan`          |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
-| `net`      | backend `net`                   | bază de socluri `hio::net`                            |
-| `tcp`      | `net`                           | fluxuri TCP și ascultare din `hio::tcp`               |
-| `udp`      | `net`                           | datagrame și trimitere/receprare în lot din `hio::udp` |
-| `uds`      | `net`                           | socluri de domeniu Unix din `hio::uds`                |
-| `dns`      | `net`, `udp`, `sync`            | resolver `hio::dns`                                   |
-| `fs`       | backend `fs`                    | fișiere asincrone `hio::fs`                           |
-| `tls`      | `hio_tls/ktls`                  | fluxuri TLS `hio::tls`                                |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | client HTTP `hio::req`                                |
+| `net`      | back-end `net`                 | bază de socket în `hio::net`                         |
+| `tcp`      | `net`                           | fluxuri TCP și ascultare în `hio::tcp`               |
+| `udp`      | `net`                           | datagrame și trimitere/primire în lot în `hio::udp`  |
+| `uds`      | `net`                           | socket-uri de domeniu Unix în `hio::uds`             |
+| `dns`      | `net`, `udp`, `sync`           | resolver în `hio::dns`                               |
+| `fs`       | back-end `fs`                  | fișiere asincrone în `hio::fs`                       |
+| `tls`      | `hio_tls/ktls`                 | flux TLS în `hio::tls`                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`     | client HTTP în `hio::req`                            |
 | `req-json` | `req`                           | corpuri de cerere JSON                                |
-| `signal`   | `hio_signal`                    | fluxuri de semnale `hio::signal`                      |
-| `shm`      | `chan`                          | memorie partajată `hio::shm`                          |
-| `watch`    | backend `watch`                 | supraveghere directoare și montări `hio::watch`       |
-| `proc`     | backend `proc`                  | procese fiice `hio::proc`                             |
-| `tty`      | backend `tty`                   | informații TTY `hio::tty`                             |
+| `signal`   | `hio_signal`                   | flux de semnale în `hio::signal`                     |
+| `shm`      | `chan`                         | memorie partajată în `hio::shm`                      |
+| `watch`    | back-end `watch`              | supraveghere de directoare și puncte de montare în `hio::watch` |
+| `proc`     | back-end `proc`               | procese fiice în `hio::proc`                         |
+| `tty`      | back-end `tty`                | informații despre terminal în `hio::tty`             |
 | `ext`      | extensii `fs`, `net`           | opțiuni extinse de fișiere și socluri                 |
 | `pass`     | `uds`                           | transmitere de descriptori pe domeniu Unix            |
-| `bare`     | `hio_bare`                      | backend bare-metal                                    |
+| `bare`     | `hio_bare`                     | back-end bare-metal                                  |
 | `full`     | toate                           | asamblare completă                                    |
 
 `target_os = "none"` permite doar porțiunile `bare`, `net`, `fs` și `watch`: `Runtime` exclusiv pentru gazdă, `chan`, `dns`, `mesh`, `signal`, `tls` și `mock` sunt indisponibile pe bare-metal; activarea lor produce un diagnostic clar prin `compile_error!`.

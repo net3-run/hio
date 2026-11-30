@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Cùl-bhaise Linux airson hio aig an àm ruith, air a chur an gnìomh gu dìreach air bunait eagar beag cearnal `io_uring`, a' toirt seachad a luach aon-choigreach lorg topos, disgen measgaichte, sgoile faile stèidhichte, TCP, KTLS, pròiseasadh batch UDP is cruinneachadh roinnean, soiseasan sgòth Unix, agus prìomhan asanach faile.
+Cùl-phàirt Linux do runtime `hio`, a' toirt seachad cearcall-tachartais crìochnachaidh `io_uring` agus cearcall-tachartais deiseil `epoll` aig an aon àm, a' toirt seachad lorg toipeolas, smuaint eadar-snhàthaidean, suichealan-faidhile farraich, TCP, TLS crid-eòis, pròiseas-baidh UDP agus cruinneachadh earrannaich, soiseagan raointe Unix agus prìomh-shruthan asionachaidh do chhearcall-tunnaireachd aon-chrid.
 
-Tha iarrtasan cearnal crìochnach a' cumail air bufs is stàit dhìreach gus an tèid iad a thilgeadh air ais, agus chan eil snàithleanan siostam àbhaisteach ceangailte ri fàinne sam bith. Tha `hio_linux` a' cumail stèidhichte eisimpleir fàinne, sgoilean ann an grèim, agus cionn-bufs aig aon choigreach-obrach, a' roinn chan ann ach làimh-dhè `LinuxWake` air feadh snàithleanan; tha disgen a' leantainn shàr-mhodal flag air a roinn gu aon-àireamh, is faodaidh coigreach-obrach san aon phròiseas lìbhrigeadh tachartas crìochnach gu dìreach tro fàinne teachdaireachdan.
+Tha seachd-ràdh a' taghadh cùl-phàirt gu fèin-ghluasadach a rèir an àrainneachd-ruidh: crid-eòs ùr a' dol le `io_uring`, crid-eòs sean no container cuingichte a' tilleadh gu `epoll`. Tha an dà cearcall a' roinn aon sheata de sheòrsa-fosgailte; `LinuxDriver` agus gach làmh-aingil ann an enum cùl-phàirt ùine-geàrraidh, chan eil feum air an sreath-phrotocoin a bhith mothachail air an cur an gnìomh fìor.
+
+Tha iarrtasan crid-eòis crìochnachaidh a' cumail buffers agus staid mhionaid gu ruige a' tilleadh, ach chan eil snàthad-siostam àbhaisteach ceangailte ri fàinne sam bith. Tha `hio_linux` a' ceangal fàinne-eisimpleir, suichealan-beò agus buh-faireachail do aon chrid-obrachaidh, a' roinn an làmh-aingil smuaint `LinuxWake` eadar-snhàthaidean a-mhàin; tha smuaint a' toirt amais air comharra-atomach smuaint a roinn, agus faodaidh crid-obrachaidh sa phròiseas-còrdail seachnadh tachartas-crìochnachaidh tro fhàinne-fiosan gu dìrect.
 
 ## Prìomh fheartan
 
+- Fèin-ghluasadach dà chùl-phàirt: tha `LinuxBackend` a' cur eadar-ama eadar fèin-ghluasadach, fòrach `io_uring` agus fòrach `epoll`; tha modh fèin-ghluasadach a' cur an toradh-lorg a-steach do chòrach trì-stàd pròiseis (do-àithne, ri fhaotainn, do-ri-fhaotainn). Nuair nach eil fios, sgrùd `io_uring_disabled` an toiseach an uairsinn dèan fàinne dhraing, soirbheachas a' comharrachadh "ri fhaotainn", diùlag comas a' comharrachadh "do-ri-fhaotainn"; nuair ri fhaotainn, dèan fàinne gu dìrect, ma thèid a chur dheth aig àm-ruidh ath-mhìnich mar do-ri-fhaotainn; nuair do-ri-fhaotainn, dèan `epoll` gu dìrect. Chan eil ìomhaigh chuingeal saoghal ach a' tilleadh, chan eil e ag atharrachadh a' chòraich.
+- Dìth a' cur a-null gu tilleadh: nuair a thille `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` no `EINVAL`, cuir a-steach mar maireannach do-ri-fhaotainn agus sgaoil gu `epoll`; chan eil siostaman le `io_uring_disabled=2` a' sgrùdadh. Mearachdan eile taobh a-muigh ìomhaigh chuingeal saoghal a' tilleadh mar a thà gun a bhith a' còrachadh.
+- Mearachd sa bhad eadar chùl-phàirtean: ma chur soiseag no faidhle cearcall `epoll` don draibhear `io_uring`, gheibhear `InvalidInput`, cha bhi tuairb nach eil a' còrdadh ris a' chearcall sin air a bhrùthadh.
 - Eagar cearnal gun bhall: tha eileamaidean cuir a-steach, eileamaidean crìochnach, agus ceann fàinne a chaidh a roinn air a mhapaicheadh byte air byte a-rèir ABI cearnal, air a dhol an sàs le dearbhadh meud is gluasad aig ìre co-thaomhaidh, gun leabharlann ball treas phàrtaidh.
 - Dhealbhadh fheartan leantainneach: aig tòiseachadh fàinne, tha flaighean `EINVAL` a' faighinn air ais a-rèir sgil cearnal, agus tha lorg op-còd agus clàradh dhìreach fàinne a' feuchainn ri gach rud a chur an gnìomh agus a' tilleadh dhar a-rèir slighe choitcheann nuair a tha dad a dhìth.
 - Disgen measgaichte eadar choigreach: tha `LinuxWake` a' cumail flag air an toirt beò, `eventfd`, agus dhìreach fàinne-sgoinne; nuair nach eil an coigreach-sgoinne a' cadal, chan eil crìoch-rèiteach siostam a' toirt; air feadh choigreach-obrach, tha lìbhrigh gun làimh-dhè tro `IORING_OP_MSG_RING` air a chur an toiseach, agus snàithleanan àbhaisteach a' faighinn air ais gu `eventfd`.
@@ -17,41 +20,43 @@ Tha iarrtasan cearnal crìochnach a' cumail air bufs is stàit dhìreach gus an 
 - Aon lorg slat: bidh tachartasan crìochnachaidh a' cleachdadh aon `get_checked_mut` gus an gin a dhearbhadh agus an slat a ghabhail aig an aon àm, bidh crìochnachaidh sgaoileil no dachaigh air an cur air falbh gu dìreach, gun thaisbeag taibhle a-rithist.
 - Dì-làmhachadh co-sheòrsa: tha `LinuxFile` agus `LinuxSock` a' roinn `Rc<OwnedFd>` aon chrith, bidh gach obair ann an slighe a' cumail claon; bidh `Drop` a' sgaoileadh gu sàbhailte air an snàithlean gairm le `file_drop` / `sock_drop` àbhaisteach, sàbhailte a thaobh ceàill, gun tasgaidhean san sreath.
 - Ath-thaghadh an-asgaidh cumhachail: chan eil `has_dirty_reclaim` fìor ach nuair a tha slaidean a' nochdadh duilleagan ath-thaghadh, nuair a tha sèide ath-thaghadh ceàrntaichte, no nuair a tha cuspairean eadar-ama a' dol thairis air an ìre uachdar, faodaidh cearcallan an-asgaidh blocaidh gun chrìoch gun spinn.
-- Gearradh fheartan ceart-cheàrnach: tha `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` air an roinneachadh gu neo-eisimeileach; faodaidh targaid sam bith nach e Linux a th' ann a co-thaomhadh gu h-àbhaisteach fhathast, a' cur a-mach chan ann ach `LinuxError`.
+- Geàrraidhean-feart cheart-cheàrnach: `uring`, `poll` agus `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` gach fear neo-eisimeileach fo chuingealachd geàrraidh; bidh targaid nach e Linux a' gearradh leabharlann fhalamh, a' dèanamh cinnteach gum faod an raon-obrachaidh gu h-àrd sgrùdadh eadar-phlataform a chrìochnachadh.
+- Lorg cearc-chomharrachd is àrainneachd: tha modhul `tune` a' leughadh `topology/core_type` is `cpu_capacity` gus crid-eòisean Perf/Eff a chur ann an eadar-ama (nuair nach eil faidhle no luach do-àithne, tha gach fear air a mheas mar Perf), a' leantainn slighe-seannach `cpu.max` cgroup v2 a' phròiseis (no `cpu.cfs_quota_us` fo ghluasad `cpu,cpuacct` v1) gus cuota CPU a mhìneachadh, agus bho ìre-plataform ACPI no staid bhata gus modh lùth-ìosal a mhìneachadh; tha `profile_env` a' cruithinn an toraidhean gu `ProfileEnv`. Tha `probe_eff_cpu_li` a' toirt seachad liosta chrid-eòisean èifeachdas-lùth anns an aon lorg, tha `confine_eff_cpu` a' cur cuingealachd air obrachaidh-bhacadh ris an t-suidheachadh sin, tha `bind_local_numa` a' cur `MPOL_PREFERRED` airson nod NUMA a' chiad chrid-eòis a tha ceadaichte, bidh luchd-gairt aig a bheil toipeolas mu thràth a' cleachdadh `bind_local_numa_node` gus nod a mhìneachadh gu dìrect; nuair nach eil an crid-eòs a' cur taic ris, cead ìochar no nod thairb na crìche, tille `false` gun faille.
+- Prìomh-shruthan Linux a roinn: toipeolas, uaireadair, inneal comharra, sganadh pasgain-baidh, pròiseas a' cur gu bhith ann, cuimhne-roinnte, nasgadh faidhlichean is TLS crid-eòis air am freagairt gu lèir le [hio_linux_sys](https://docs.rs/hio_linux_sys), chan eil an crate seo a' dèanamh ach ceangal conrach is ath-mhalairt.
 
 ## Geatan fheartan
 
-| Ainm fheart           | A' fosgladh còmhla                                              | Comas ùr                                                                                                                                             |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Fheart falamh dà-raon | Gun aon                                                         | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                 |
-| `net`                 | Gun aon                                                         | Taobh sgoile faile stèidhichte sparse, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                 |
-| `tcp`                 | `net`                                                           | `TcpDriver`, faighinn bhùthaithe le buf-fàinne (a' gabhail a-steach `ENOBUFS` ath-chumail) agus `SEND_ZC` sgrìobhadh còip-fhillte air a chur air ais |
-| `ktls`                | Gun aon (feumaidh `tcp` a bhith air a chur an gnìomh cuideachd) | Stàlaidh eòin `SOL_TLS` / `TCP_ULP` agus `AsKtlsFd`                                                                                                  |
-| `udp`                 | `net`                                                           | `UdpDriver`, cur a-steach is faighinn batch 64 pàimpean, cruinneachadh roinnean GSO/GRO agus slighe luath gun bhlocadh airson spùin                  |
-| `uds`                 | `net`                                                           | `UdsDriver`, còrr is soiseasan àbharraichte `AF_UNIX` asanach a' togail ceangal                                                                      |
-| `fs`                  | Gun aon                                                         | `LinuxFile`, `FsDriver` leugh/sgrìobh aig puing, `O_DIRECT`, `fsync`/`fdatasync`, ro-leithid agus stiùireadh taobh                                   |
+| Ainm-feart   | A' fosgladh ceangailte              | Comas ùr                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Feart coitcheann | `uring`, `poll`       | Dà chùl-phàirt faodaidh a bhith air an taghadh                                                                                   |
+| `uring`  | Chan eil                    | Cearcall crìochnachaidh `io_uring`, op_code fàinne ghoirid `op_code`                                                  |
+| `poll`   | `hio_epoll`           | Cearcall deiseil `epoll`                                                                             |
+| `net`    | Chan eil                    | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` a roinn eadar dà chùl-phàirt; àireamh-faidhile farraich `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; fàinne-buffer `io_uring` a' toirt seachad pròiseas-baidh (le `ENOBUFS` ath-chur) is `SEND_ZC`, draibhear deiseil `epoll` airson cur is faigh   |
+| `ktls`   | Chan eil                    | Stàladh iuchraichean `SOL_TLS` / `TCP_ULP`; nuair a tha `tcp` fosgailte cuideachd, tha `LinuxSock` a' cur an gnìomh `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, 64-pacaid batch cur/faigh is slighe luath neo-bhacadh; `io_uring` aig a bheil GSO/GRO cruinneachadh earrannaich cuideachd                   |
+| `uds`    | `net`                 | `UdsDriver` cur an gnìomh, slighe `AF_UNIX` is soiseagan abstrachaidh asionachaidh cruthachaidh is cur/faigh                                       |
+| `fs`     | Chan eil                    | `LinuxFile`, `FsDriver` leugh/sgrìobh stèidhichte, `O_DIRECT`, `fsync`/`fdatasync`, ro-ghnàthachadh is stiùiradh pasgan            |
+| `signal` | Chan eil                    | `SignalDriver`, `LinuxSignal`; dà chùl-phàirt a' roinn làmh-aingil `sigaction` is suicheal tuairb smuaint                   |
+| `shm`    | Chan eil                    | `ShmDriver` is `LinuxShm`                                                                      |
+| `proc`   | Chan eil                    | `ProcSpawnDriver`, `proc_spawn` is `proc_kill`                                                  |
+| `tty`    | Chan eil                    | `TtyDriver` is `LinuxRawGuard`                                                                 |
+| `watch`  | Chan eil                    | `WatchDriver`, nasgadh pasgan, feitheamh air crìochnachadh pròiseis is feitheamh air tuairb ghoirid                                           |
 
-Nuair a tha `fs` is `tcp` air an cur an gnìomh aig an aon àm, tha `LinuxDriver` a' cur an gnìomh `SendFileDriver` eile, a' cleachdadh cionn-phìoba tro `splice` gus gluaisadh còip-fhillte bho faile gu soiseasg a chrìochnachadh.
+Feumar `uring` no `poll` aig aon, mura bheil Linux targaid a' gearradh. Nuair a tha `fs` is `tcp` fosgailte aig an aon àm, tha `LinuxDriver` a' cur an gnìomh `SendFileDriver` a bharrachd: tha `io_uring` a' dol le pìob-pool `splice`, tha `epoll` a' dol le `sendfile`.
 
 ## Cuir a-steach failean
 
+Chan eil an crate seo ach a' cumail taghadh-cùl-phàirt is sreath làmh-aingil a ghluasad; tha cur an gnìomh an dà chearcall-tachartais anns na crates-cùl-phàirt aca fhèin.
+
 - `src/lib.rs`: eagar modhan, geatan fheartan is cur a-mach poblach aig freumh a' chrate.
-- `src/error.rs`: `LinuxError` is tionndadh gu `io::Error`.
-- `src/topo.rs`: mìneachadh topos `LinuxTopo` (a' leanum càraidean cgroup/cpuset) is `LinuxClock`.
-- `src/uring/abi.rs`: structan cearnal `io_uring`, seasmhach, `op_code` is ball crìoch-rèiteach siostam.
-- `src/uring/ring.rs`: mapaicheadh cuimhne fàinne, adhartas cuairt cuir-a-steach is crìochnachadh.
-- `src/uring/mod.rs`: cur an gnìomh luach tachartais `LinuxPlatform` is `LinuxDriver`.
-- `src/wake.rs`: cur an gnìomh disgen le flag air a toirt beò gu aon-àireamh, `eventfd`, is fàinne teachdaireachdan airson `LinuxWake`.
-- `src/cancel.rs`: inneal stàite dhìon is cruinneachadh `UringOp`, `OpFuture` is prìomhan ùine-thaigh.
-- `src/net.rs`: sgoile faile stèidhichte sparse, `LinuxSock`, `UnboundSock`, `LinuxBufPool` is `NetDriver`.
-- `src/bufring.rs`: buf-fàinne clàraichte leis a' chearnal `PbufRing` is cruinneachadh sgoilean.
-- `src/tcp.rs`: `TcpDriver`, cur a-steach is faighinn veactar is ceangal `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: faighinn bhùthaithe, fèin-làimhseachadh `ENOBUFS` buf-fàinne is cur a-mach còip-fhillte `SEND_ZC`.
-- `src/ktls.rs`: struct eòin `SOL_TLS` is `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, eancodachd is dhìchodachd teachdaireachdan smachd GSO/GRO is tilleadh fèin-ghnàthach nuair nach eil cearnal rim faighinn.
-- `src/uds.rs`: `UdsDriver` is cruinneachadh dhìreach faighinn ceanglaichean osnag.
-- `src/fs.rs`: `LinuxFile` is `FsDriver` le prìomhan asanach faile, taobh is sanachd uile.
-- `src/splice.rs`: stiùireadh cionn-phìoba agus `SendFileDriver`.
+- `src/tune.rs`: seòrsaichean crid-eòis P/E is liosta chrid-eòisean èifeachdas-lùth, cuota CPU cgroup, staid lùth-ìosal is lorg ceangal NUMA ionadail.
+- `src/select/mod.rs`: taghadh `LinuxBackend`, lorg aon-ùine, a' toirt seachad conrach `LinuxDriver` / `LinuxWake` / `LinuxPlatform` is gach enum làmh-aingil.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` a roinn eadar dà chùl-phàirt, agus stàladh iuchrach `AsKtlsFd` aig `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: a' toirt seachad gach conrach-draibhear chun `io_uring` no `epoll` a rèir a' chùl-phàirt is tìde.
+- Toipeolas, uaireadair, inneal comharra, sganadh pasgain-baidh, pròiseas a' cur gu bhith ann, cuimhne-roinnte, nasgadh faidhlichean is TLS crid-eòis air am freagairt le hio_linux_sys, chan eil freumh crate ach a' mhalairt a-rithist `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` is eadar-aghaidh kTLS.
+- Cur an gnìomh crìochnachaidh `io_uring` (ABI crid-eòis, fàinne, cuir dheth, smuaint, soiseagan, fàinne-buffer is prìomh-shruthan-faidhile) suidhichte aig [hio_uring](https://docs.rs/hio_uring).
+- Cur an gnìomh deiseil `epoll` suidhichte aig [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: seallaidh disgen air feadh snàithleanan, gnìomh falamh asanach is tilleadh buf ùine-thaigh.
 
 ## Cleachdadh is eagar-làimh
@@ -59,7 +64,7 @@ Nuair a tha `fs` is `tcp` air an cur an gnìomh aig an aon àm, tha `LinuxDriver
 Seo eisimpleir làn-obrachail a' freagairt `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Smuaint mheasgte, gnìomh falamh asionachaidh is tilleadh buffer le ùine-mhorg air aon chearcall-tachartais Linux.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Ruit sealltainn.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Chan eil gnìomh falamh ghoirid no suicheal-ùine-mhorg ach aig cùl-phàirt crìochnachaidh.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Chan eil snàthad-siostam àbhaisteach a' cumail fàinne, mar sin chan urrainn ach àireamh-tachartais àirdeachadh.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Tha gnìomh falamh asionachaidh a' crìochnachadh tro an aon chearcall.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Tha ùine-mhorg a' cumail buffer beò, nuair a thig e thille e mar a thà.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Taghadh-cùl-phàirt
+
+- Tha `LinuxBackend::Auto` a' dèanamh lorg fèin-ghluasadach gu àbhaist: tha caochladair àrainneachd `HIO_LINUX_BACKEND` a' toirt amais, an uairsinn a' leughadh `/proc/sys/kernel/io_uring_disabled`, is mu dheireadh a' dearbhadh le aon `io_uring_setup` fìor; tha fàinne a chaidh a chruthachadh gu soirbheachail air a chleachdadh gu dìrect, chan eil fàinne-lorg a bharrachd air a chruthachadh.
+- Ghabh `HIO_LINUX_BACKEND` `auto`, `uring`, `io_uring`, `epoll` is `poll`, bidh luachan eile a' tilleadh `InvalidInput`.
+- Faodaidh `LinuxDriver::with_backend` cùl-phàirt a dh'fòrachadh gu soilleir; bidh iarrtas air cùl-phàirt nach eil air a ghearradh a' tilleadh `Unsupported`.
+- Thille `LinuxDriver::backend` an `IoUring` no `Epoll` a chleachdar ann an fìrinn.
+- Tha `LinuxPlatform::new_driver` co-ionann ri `LinuxDriver::new`, a' cleachdadh modh fèin-ghluasadach.
+
 ### Draibhear bunasach is disgen eadar choigreach
 
 - `LinuxPlatform` a' cur an gnìomh `Platform`, a' cruthachadh `Rc<LinuxDriver>` ceangailte ris an t-snàithlean làithreach tro `new_driver` agus `LinuxWake` a ghabhas a ghluasad air feadh snàithleanan.
-- Tha `LinuxDriver` a' cur an gnìomh `IoDriver`（`submit_wait`、`flush_submit`、`reclaim_idle`、`has_dirty_reclaim`、`local_wake`），agus a' toirt seachad `nop`、`timeout_with_buf`、`submit_nop`、`submit_poll_in`、`take_slot_res` is dòighean sgrùdadh staid（`setup_flag`、`feat_flag`、`supports_op`、`ring_registered`、`no_iowait`、`live_slot_cnt`、`live_page_cnt`、`msg_wake_cnt`、`event_wake_cnt`）。
-- `LinuxWake` a' cur an gnìomh `RemoteWake`, `wake` airson snàithleanan àbhaisteach, `wake_from_core` a' gabhail puing gu dìreach tro fàinne teachdaireachdan nuair a tha an snàithlean gairm a' cumail an draibhear.
+- Tha `LinuxDriver` a' cur an gnìomh `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), agus a' toirt seachad `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` is dòighean-faicsinneachd stàid (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Chan eil suichealan-fàinne ghoirid aig cùl-phàirt `epoll`, bidh na dòighean-faicsinneachd sin a' tilleadh nòis no `false`, bidh dòighean-iarrtas a' tilleadh `Unsupported`.
+- Tha `LinuxWake` a' cur an gnìomh `RemoteWake`, tha `wake` airson snàthad-siostam àbhaisteach, tha `wake_from_core` nuair a tha an snàthad-a' gairt a' cumail an draibh is an dà cheann aig `io_uring` a' toirt amais air seachnadh dìrect tro fhàinne-fiosan, mura bheil, thille e gu `eventfd`.
 - `op_code` a' cur a-mach seasmhach op-còd `io_uring` a thathar a' cleachdadh le pròbairean a-staigh.
 
 ### Lorg topos is uaireadair
@@ -142,10 +156,10 @@ fn main() {}
 
 Feumar a bheil `net` air a chur an gnìomh.
 
-- `UnboundSock` a' ballachadh dhìreach soiseasg nach eil ceangailte ri fàinne `io_uring` sònraichte (a' cur an gnìomh `AsRawFd` is `AsFd`, `domain` / `sock_type` gus teaghlach pròtacail is seòrsa a shealltainn), a ghabhas a ghluasad gu coigreach-sgoinne tro `sock_adopt`.
-- `LinuxSock` a' cùmail comas sgoile faile stèidhichte roghnach (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), a' dithisteadh an sgoile gu fèin-ghnàthach is a' dùnadh an dhìreach aig sgriobhadh seilbh.
-- `LinuxBufPool` is `LinuxManagedBuf` a' toirt seachad bufan faighinn air an stiùireadh le còmhdach earrachaidh le duilleig; taic le clàradh buf-fàinne an cearnal (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- Tha `LinuxDriver` a' cur an gnìomh `NetDriver`（`sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new`、`sock_close`、`sock_drop` àbhaisteach），agus a' toirt seachad eileagaidhean aiceartaidh slighe faidhle seasmhach is poll（`fixed_fd_cap`、`fixed_fd_live_cnt`、`fixed_fd_active`、`submit_poll_sock`）。
+- Tha `UnboundSock` a' cuairteachadh an tuairb-soiseig bhonn nach eil ceangailte fhathast ri cearcall-tachartais sònraichte (a' cur an gnìomh `AsRawFd` is `AsFd`, `domain` / `sock_type` a' sealltainn teaghlach-pròtacoin is seòrsa), faodar a ghluasad gu crid-eòs-targaid tro `sock_adopt`.
+- Tha `LinuxSock` air a dhèanamh suas bho eileamaid `io_uring` no `epoll`, a' toirt seachad `raw_fd`, `domain`, `sock_type` is `detach_fd`; tha eileamaid `io_uring` aig a bheil cuideachd in-decs suicheal-faidhile farraich `fixed_idx`, a' fuasgladh gu fèin-ghluasadach is a' dùnadh an tuairb nuair a thèid an eileamaid a chur dheth.
+- Tha `LinuxBufPool` is `LinuxManagedBuf` a' toirt seachad buffers-grèim air an stiùireadh le àrainneachd-ùrachaidh, a' faicsinn `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; tha eileamaid `io_uring` aig a bheil cuideachd `pbuf_active`, `enobuf_cnt` is `alloc` dìrect, bidh eileamaid `epoll` a' cur ann a-steach air òrdugh tro chomharra-bhita crid-eòis.
+- Tha dà chùl-phàirt `LinuxDriver` a' cur an gnìomh `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` àbhaisteach); faicsinneachd àireamh-faidhile farraich (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) a' tilleadh nòis fo `epoll`.
 
 ### Gluaisadh TCP is crioptachadh cearnal
 
@@ -167,9 +181,11 @@ Feumar a bheil `uds` air a chur an gnìomh.
 
 ### Gnìomhan faile is cur a-mach còip-fhillte
 
-- Nuair a thèid feart `fs` a chur air, bidh `LinuxFile`（`raw_fd` is `AsRawFd`）air a chur a-mach, tha `LinuxDriver` a' cur an gnìomh `FsDriver`, a' toirt seachad sgrùdadh `direct_supported`、`file_open`、`file_read_at`、`file_write_at`、`file_sync`（bidh `SyncMode::Data` is `SyncMode::Barrier` a' dol tro `IORING_FSYNC_DATASYNC`）、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`、`file_drop` àbhaisteach, is `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
-- Nuair a tha `fs` is `tcp` air an cur an gnìomh aig an aon àm, tha `LinuxDriver` a' cur an gnìomh `SendFileDriver::send_file_raw`, a' cùmair phìoban caochlaideach a-staigh an t-coigreach agus a' gluaisadh raon faile gu soiseasg-srutha asanach tro `splice`.
+- Nuair a tha feart `fs` fosgailte, malairt `LinuxFile` (`raw_fd` is `AsRawFd`), tha `LinuxDriver` a' cur an gnìomh `FsDriver`, tha `Cap::direct_io` fìor, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (fo `io_uring` tha `SyncMode::Data` is `SyncMode::Barrier` a' dol le `IORING_FSYNC_DATASYNC`, fo `epoll` tha `fdatasync` co-fhreagarrach, tha `SyncMode::Full` a' dol le `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` àbhaisteach, is `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Nuair a tha `fs` is `tcp` fosgailte aig an aon àm, tha `LinuxDriver` a' cur an gnìomh `SendFileDriver::send_file_raw`: tha `io_uring` a' còrachadh pìoban-paor sa chrid-eòs is a' cur sgòp faidhile tro `splice` gu soiseag-sruth gu asionach, tha `epoll` a' cleachdadh `sendfile(2)` airson a' chur còpachd-nuill a' chèid.
+- Tha `io_uring` a' cur taic ris buffers farraich: tha `register_buf_li` a' clàradh `IORING_REGISTER_BUFFERS` le liosta `IoSliceRaw`, tha `file_read_fixed_at` is `file_write_fixed_at` a' dol le in-decs suicheal tro `READ_FIXED` / `WRITE_FIXED`, a' sàbhaladh còst cheangail-ùrachaidh gach sgòp; tha `unregister_buf_li` a' fuasgladh, bidh an draibhear a' fuasgladh gu fèin-ghluasadach mus dùn e an fàinne.
+- Tha `register_buf_li` dòigh `unsafe`: fad na clàraidh, feumaidh seòladh is fad an buffer a bhith dligheach, chan urrainn a leigeil ma sgaoil no ath-sgeulachd. Chan eil àireamh-buffer farraich aig cùl-phàirt `epoll`, bidh clàradh a' tilleadh `Unsupported`, fuasgladh gnìomh-falamh.
 
 ### Togala eadar-chrìochail neo-Linux
 
-Ann an targaid neo-Linux, chan eil draibhear, seòrsan lìonra no faile air an cur a-mach, a chan ann ach `LinuxError` is `From<LinuxError> for io::Error` a ghabhail, a' dèanamh cinnteach gum faod an t-seòmar-obrach os a h-uileas togala eadar-phlataform is sgrùdadh a chur gu crìch ann an macOS, Windows no àrainneachdan eile.
+Fo thargaid nach e Linux, chan eil draibhear, seòrsan-luinge is seòrsan-faidhile air an malairt, tha corp a' chrate fhalamh, a' dèanamh cinnteach gum faod an raon-obrachaidh gu h-àrd gearradh is sgrùdadh eadar-phlataform a chrìochnachadh air macOS, Windows is a-mhàin sin.

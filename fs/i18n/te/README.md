@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio యొక్క అసింక్ ఫైల్ సిస్టమ్ పొర.
+`hio` యొక్క అసింక్ ఫైల్‌సిస్టమ్ పొర.
 
 ఇది ఒకసారి ఓపెన్, ఒక జోడు ఫిక్స్డ్-పాయింట్ ట్రాన్స్‌ఫర్‌లు, ఒక సమూహం ఫ్రీ ఆపరేషన్‌ల ద్వారా స్టోరేజ్ ఇంజిన్ యొక్క డిస్క్‌పై అన్ని అవసరాలను కవర్ చేస్తుంది: ఆఫ్‌సెట్-ఆధారిత రీడ్/రైట్, మూడు స్థాయిల పర్సిస్టెన్స్, స్పేస్ రిజర్వేషన్, కేష్ హింట్‌లు, డైరెక్టరీ సృష్టి, రీనమే మరియు లీస్టింగ్.
 
@@ -21,31 +19,30 @@ hio యొక్క అసింక్ ఫైల్ సిస్టమ్ పొ
 - డ్రైవర్ అంటే కాంటెక్స్ట్: `OpenOpt::new(driver)` డ్రైవర్‌ను గుర్తు పెడుతుంది, `open` నేరుగా `File` ను తిరిగి ఇస్తుంది; `File` ఒకేసారి `AsyncReadAtRent`, `AsyncWriteAtRent` మరియు `AsDriverFile` ను అమలు చేస్తుంది, ఆఫ్‌సెట్ రీడింగ్ కర్సర్‌ను ముందుకు చలనం చేయదు, అనేక రీడర్లు ఒకే హ్యాండల్‌ను పంచుకోవచ్చు.
 - మూడు స్థాయిల సింక్: `sync_data` డేటా మాత్రమే ఫ్లష్ చేస్తుంది, `sync_barrier` మెటాడేటాతో పాటు డిస్క్‌పై పెడుతుంది, `sync_all` డివైస్ వ్రైట్ కేష్ దాకా వెళ్తుంది (macOS లో `F_FULLFSYNC`).
 - సెక్టార్ ఆటో కంపోజిషన్: `DirectBufWriter` లోపలి భాగంలో సెక్టార్-ఆలైండ్ బఫర్ ఒకటి ఉంటుంది, పూర్తి సెక్టార్ నింపితే వెంటనే డిస్క్‌పై పెడుతుంది; `flush` సమయంలో `FlushMode` ప్రకారం చివరి బ్లాక్‌ను పూర్తి చేస్తుంది—జీరో పాడ్, లేదా అసలు సెక్టార్‌ను తిరిగి రీడ్ చేసి దాని టెయిల్ బైట్స్‌ను పోచుకుంటుంది. హాట్ పాత్‌లో హీప్ యాలోకేషన్‌లు లేవు.
-- పూల్డ్ స్ట్రీమింగ్ రీడ్/రైట్: `FileBufReader` మరియు `FileBufWriter` [BufPool](https://docs.rs/hio_buf) నుండి అవసరం ఉన్నప్పుడు బ్లాక్‌లు అరుస్తాయి, ఖాళీ చేసిన వెంటనే వెనక్కి ఇస్తాయి; ఐడ్ల్ హ్యాండల్స్ మెమరీని ఆక్రమించవు.
+- పూల్‌డ్ స్ట్రీమింగ్ రీడ్/రైట్: `FileBufReader` మరియు `FileBufWriter` [BufPool](https://docs.rs/hio_buf) నుండి అవసరం ఉన్నప్పుడు బ్లాకులను అరుస్తాయి, ఖాళీ చేసిన వెంటనే తిరిగి ఇస్తాయి, ఖాళీగా ఉన్న హ్యాండ్లేలు మెమరీని ఆక్రమించవు.
 - క్రాస్-డీపెండెన్సీ లేని జీరో-కోపీ: `send_file` `SendFileDriver`, `AsDriverFile` మరియు `AsDriverSock` మాత్రమే పరిగణిస్తుంది, ముందుగా ఫైల్ మరియు సాకెట్ ఒకే డ్రైవర్‌నుండి వచ్చాయాని తనిఖీ చేసి, తర్వాత బ్యాండ్‌కు `sendfile`, `SPLICE` లేదా `TransmitFile` ను ట్రిగర్ చేయడానికి అప్పగిస్తుంది; ఈ ప్యాకేజీ ఎటువంటి నెట్వర్క్ ప్రోటోకాల్ ప్యాకేజీలపై ఆధారపడదు.
 - హ్యాండ్లీన్ లీనియర్ ఐపర్‌షిప్: `close` హ్యాండిల్‌ను వినియోగించి డ్రైవర్ అసింక్ క్లోజ్‌కు వేచిపడుతుంది; డీకంపాజిషన్ `file_drop` ద్వారా కాలింగ్ త్రెడ్‌లో సింక్‌గా హ్యాండిల్‌ను విడుదల చేస్తుంది, శూన్య ఆలోకేషన్, ఎగ్జిక్యూటర్ పై ఆధారపడదు.
 
-## మోడ్యూల్ నిర్మాణం
+## ఫైల్ అమరిక
 
-- `src/error.rs`: `FsError` యొక్క `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` బ్రాంచ్‌లు, `Result` ఆలియాస్ మరియు `std::io::Error` కు కనవర్జన్.
+- `src/error.rs`: `FsError` యొక్క `Io`, `InvalidSectorSize`, `DriverMismatch` బ్రాంచ్‌లు, `Result` అలియాస్ మరియు `std::io::Error` కు మార్పిడి.
 - `src/opt.rs`: `OpenOpt` చైన్డ్ బీల్డర్, రీడ్/రైట్, క్రియేట్, ఎక్స్‌క్లూసివ్ క్రియేట్, ట్రంక్, అప్‌యెండ్, డైరెక్ట్, నో-కేష్ మరియు పర్మిషన్ బిట్‌లను కవర్ చేస్తుంది.
 - `src/file.rs`: `File` యొక్క ఓపెన్, ఫిక్స్డ్-పాయింట్ ట్రాన్స్‌ఫర్, ఫిల్ రీడింగ్ మరియు డ్రైన్ వ్రైటింగ్, సింక్, ట్రంక్, రిజర్వేషన్, హింట్, మెటాడేటా మరియు క్లోజ్.
 - `src/op.rs`: పూర్తి ఫైల్ రీడ్/రైట్ మరియు డైరెక్టరీ నిర్వహణ ఫ్రీ ఫంక్షన్‌లు, డ్రైవర్ మరియు పాస్‌ను అందుకుంటాయి.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` మరియు `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` మరియు `FileBufWriter`, పంచుకునే ఇంటర్రప్ట్ రీట్రైల్ మరియు స్టేజింగ్ లూప్.
+- `src/watch.rs`: `FileWatch`, డైరెక్టరీ వాచ్‌ను ఒకే ఫైల్ నామం వరకు పరిమితం చేస్తుంది.
 - `src/send_file.rs`: `send_file` మరియు `send_file_fallback`.
 - `examples/fs_direct.rs`: అన్‌బఫర్డ్ రైటింగ్‌తో బిన్‌దృష్ట స్మార్ట్‌ఫ్రింట్స్ రాయడం, తర్వాత పూల్డ్ రీడర్‌తో తిరిగి రీడ్ చేసి వ్యవస్థీకరణ చేయడం యొక్క పూర్తి డెమో.
 
-## ఉపయోగ ఉదాహరణలు
+## ఉపయోగం మరియు ఇంటర్‌ఫేస్
 
 క్రింది పూర్తిగా రన్ అయ్యే ఉదాహరణ `examples/fs_direct.rs` కు సంబంధించినది:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! సెక్టర్ అలైండ్ రైటర్ ద్వారా బేసి పొడవుల చిన్న భాగాలను అన్‌బఫర్డ్ ఫైల్‌లో రాయండి, అనంతరం పూల్‌డ్ రీడర్ ద్వారా తిరిగి చదవండి.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! సిమ్యులేటెడ్ బ్యాక్‌ఎండ్ పూర్తి ఉదాహరణను మెమరీలో ఉంచుతుంది, కాబట్టి నిజమైన డిస్క్రిప్టర్లను తాకనివద్దే ఏవైనా పర్యావరణంలో అధుననం చేయవచ్చు. ప్రతి ఫ్యూచర్‌ను
+//! కింది చిన్న లూప్ డ్రైవ్ చేస్తుంది, ఎగ్జిక్యూటర్ క్రేట్ అవసరం లేదు.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// రైటర్‌కు ఇచ్చే చిన్న భాగాల పరిమాణాలు, అన్నీ సెక్టర్ అలైన్‌డ్‌ కావు.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// ఉదాహరణ రాయడానికి ఉపయోగించే డైరెక్టరీ.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// లూప్ దశల మధ్య `fut` పోల్ చేయండి, అది పూర్తి అయ్యే వరకు డ్రైవ్ చేయండి.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // బ్యాక్‌ఎండ్ మద్దతుని ప్రకటించేలోగా, సిమ్యులేటెడ్ బ్యాక్‌ఎండ్ అన్‌బఫర్డ్ ఓపెన్‌ను తిరస్కరిస్తుంది.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ఏదైనా పొడవుల చిన్న భాగాలు, స్ట్రీమింగ్ ద్వారా పూర్తి సెక్టర్‌లుగా కలపబడతాయి.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // చివరి సెక్టర్ యొక్క సున్నా ప్యాడింగ్‌ను లోజికల్ పొడవుకి కరిపించండి.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // ఒకసారి ఒక పూల్ బ్లాక్ ద్వారా తిరిగి చదవండి, ఖచ్చితంగా ఆ బైట్‌లను పొందండి.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` లోపలి `hio_trait::OpenOpt` ను తీస్తుంది, `driver` బౌండ్ చేయబడిన డ్రైవర్‌ను తీస్తుంది.
+`raw_opt` అండర్లైయింగ్ `hio_trait::OpenOpt`‌ను తీస్తుంది, `driver` బైండ్ చేయబడిన డ్రైవర్‌ను తీస్తుంది.
 
 ### ఫిక్స్డ్-పాయింట్ ట్రాన్స్‌ఫర్ మరియు స్టోరేజ్ గవర్నెన్స్
 

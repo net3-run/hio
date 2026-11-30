@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-hio egyszálú ütemezési magja. Egy operációs rendszerszál kizárólagosan birtokol egy végrehajtómagot; a feladatok, a készenléti sorok, az időkerék és a blokkolási medence mind ehhez a szálhoz tartoznak. Az ütemezési kritikus útvonalon nincs zárolás, és atomi utasításokat sem ad ki.
+hio egy magos ütemezési magja. Egy operációs rendszerszál kizárólagosan birtokol egy kivitelmagot; a feladatok, a készlista, az időkerék és a blokkolómedence mind ennek a szálnak a tulajdonát képezik. Az ütemezési forró úton nem használnak zárat, és nem adnak ki atomi utasítást.
 
 Felé három dolgot nyújt: feladat létrehozása és ébresztése, határidő szerinti feladat-ébredés, valamint a blokkolási hívások magon kívüli szálakra való delegálása. A befejeítési eseményeket a hívó drivere adja, így ugyanaz a mag fut valós platform-drivereken és tisztán memórialapú determinisztikus teszt backendeken is.
 
 ## Főbb jellemzők
 
 - Eltolott referenciaszámlálás: a 56 bájtosságú feladatfejl a tulajdonos szálban szokványos számlálót használ; csak a magok közti klónozott ébresztők távoli számlálót használnak. A helyi ébresztés, a klónozás és a felszabadítás mind megszokott olvasási-írási műveletek.
-- A feladatok nem tartanak referenciát: a magkontextusból levezetett feladatok csak a tulajdonos szál és a kontextusazonosító számát rögzítik, így a létrehozásból és a felszabadításból egyaránt kimarad egy referenciaszámlálás; a postafiók csak a jegy visszakerülésekor azonosítja azt alapján.
+- Oldalszeményű feladatorok: 128 és 2048 bájtos öt méretosztály 16 bájtos szakra igazítva 16 KiB-os oldalakról vágva; magonként pufferelik a szabad blokkokat, a levezetés és a befejezés forró úton nem ad ki atomi utasítást, a cím a feladat élettartama alatt nem változik. Ha egy teljes oldal blokkjai mind visszakerülnek, az oldalt közvetlenül átadják a globális memóriakezelőnek; egy 1 Hz-es ütemben folyamatosan nem használt méretosztály pufferelt blokkjait is visszapumpálják az oldalba, így egy inaktív mag nem tartja meg sokáig a memóriát. 16 bájtnál nagyobb igazítási követelményű future-ek önálló heap-allokációra esnek vissza.
+- Nulla atomi gyökérbudorítás: a `block_on` gyökérfuture budorítójának hivatkozásszámlálója és budorítási bitje a birtokos szál sima egységeiben van; a helyi budorítás, a klónozás és a felszabadítás egyaránt atomi utasítás nélkül történik. Csak akkor emelkedik erős hivatkozássá, ha a budorítót másik szálra klónozzák, és atomi mezőn keresztül adnak jelzést a ciklusnak. A magok közti budorítást egy zárolásmentes hook-szemen keresztül adják ki; leállítási jelnél előbb megvárják, hogy az úton lévő magok közti jelek kilépjenek, majd a megmaradó helyi hivatkozásokat erős hivatkozásszámlálóba alakítják, a késő budorítókat pedig az utolsó, felszabadító szál szedi fel.
+- Egyszeri belépési ciklus: a végrehajtó minden körben csak egyszer lép be kontextusba; a budorítási jegyek, az időhaladás és a feladatvezérlés ugyanabban a belépési állapotban működnek. Timer nélküli körben 64 körös ütemben lazy mintavételezésre épülő óravissza; üres vagy tisztán helyi ciklusok már nem hívják meg az órát minden körben.
+- Távoldali budorítás vezérelt adaptív pörges: csak akkor állítják vissza `SHORT_SPIN_CNT`-re a pihenő keretet, ha ténylegesen magok közt tért vissza jegy, vagy a gyökérfuture távoldali budorítást észlel; minden pörgésnél, ha nem vár munkát, felezik. A tisztán egymagos I/O-ciklus így magvárnoki várakozás előtt nulla pörgéssel működik, távoldali termelők kitörésekor pedig a közvetlenül követő következő budorítást is befogja.
+- A feladatok nem tartanak hivatkozást: a magkontextuson keresztül levezetett feladat csak a kontextus sorszámát, a postaláda mutatóját és a generációt rögzíti; a létrehozás és a felszabadítás egy-egy hivatkozásszámláló-csökkenéssel kevesebbet igényel; a magok közti jegyek közvetlenül e postaládába kerülnek, a globális regisztrációs táblát már nem pásztázzák. A postaládát generációnként újrahasznosítják, a lejárt jegyeket visszaküldik a küldőnek, így egy késő budorító nem ír az új kontextusba.
 - Allokációmentes készenléti sor: a 2 KB-os fix gyűrű első szintű cache-ben tartóskodik; emellett van egy legutóbbi ébresztési slot és egy a feladatfejl mezőit áthasadó behatoló túlfolyó sorozat. A terhelési csúcs elmúltával a sor a fix méretére csökken.
-- Konstansidő-ütemezés: a négy szintű, 64 slotos bitmapa-alapú időkerék 4 KB-ot foglal el összesen; a következő határidőt a bitmapa-rotáció és a végzérus-számlálás egy lépésben határozza meg, az üres slotokat mind átugorja.
-- Szabad memória visszakeresése: a 1 Hz-es visszakeresési hook a ciklussal halad előre; a slot-tábla, a pufferpool vagy a driver ezzel szabadon engedheti az üres fizikai memóriát, dedikált ütemezett feladat nélkül.
-- Hátralátogatós blokkolási medence indítása: csak az első blokkolási feladat hoz létre munkaszálat; üresjáratos időtúllépés után a szál önként kilép. Azok a magok, amelyek nem használják a blokkolási képességet, nem tartanak hátramaradt szálat.
+- Konstansidőú időzítés: a négy szintű, 64 személyes bitmaszkos időkerék összesen 4 KB-ot foglal el; a következő lejárati időt a bitmaszk forgatása és az utolsó nullák számlálása egyetlen lépésben adja meg, az üres személyeket mind kihagyja. A `with_tick_ns` 250 µs-re vagy 500 µs-re állíthatja a lépcsőt; a négy szintű, 64 személyes elrendezés és a 4 KB foglalatosság nem változik, a teljes kerék által reprezentálható időtartam a lépcső rövidülésével arányosan csökken; a lépcső alatti lejárati idő pontos nanoszekundumos gyorsúton fut, lejárás előtt a láncolt lista érintetlen marad, szint-átlépéskor a teljes lejárta lánc batch-ben újraterjeszti, ugyanazon személyen belül FIFO marad. A tömbös lemondás csak a jelenlegi minimális érték elmozdítása után végez egyetlen újraszámolást, elkerülve az elemenkénti újramenetet.
+- Súlyozott csoportos ütemezés: a segédütemezési csoport a legkisebb skálázott virtuális futási idő alapján választ; a kvóta átszámítása előre kiszámolt fixpontos reciprokot használ, egyetlen szorzás-összeadás és egy jobbra tolás levezetheti a díjazást, egész osztás nélkül; a díjazás 8 feladatonta mintavételezi a monoton órát, batch-átlag alapján feladatonként írja le, így fenntartja a kvóta-visszajelzést, miközben csökkenti az órahívásokat; a sohasem használt segédcsoportú mag teljesen kihagyja az inaktív visszaállítást.
+- Inaktív memória visszaszerzése: a 1 Hz-es visszaszerzés hook a ciklussal halad; a személy-tábla, a bufferpool vagy a driver így fizikai memóriát adhat vissza szabad állapotban, dedikált időzített feladat nélkül; a hook generációs sűrű személy-táblában van, a lejegyzés és az élletkérdezés konstans idős; az ütem-snapshot ugyanazt a buffert használja, stabil futásnél nem allokalál többé; a feladatorok-tábla szabad méretosztályai is ehhez az ütemhez kapcsolódnak, és csak valóban pufferelt blokkok esetén veszi figyelembe a következő visszaszerzési időpontot a pihenő plafonban.
+- Lazy indítású blokkolómedence: csak az első blokkoló feladat hoz létre munkaszált; inaktív időtúllépés után a szál magától kilép, blokkoló képesség nélkül használatos mag nem hagy szálmaradványt; az eredmény zárolásmentes egyértékű csatornán kerül vissza, a várakozó fél poll-oláskor nem zárol, a lemondás és a medence leállítása egyértelmű hibakódot ad.
 - Rendszerű bezárás: a futtató először a gyökér-ébredést lezárja, majd megszakítja az aktív feladatokat, üríti az időkereket, összehozza a munkaszalakat, és csak ezután szabadítja fel a drivert. A késő ébresztések már csak lezárt jeleket érnének el.
+- `no_std` + `alloc` dual: az alapértelmezett `std` feature rendszerórával, blokkoló munkaszál-medencével és standard könyvtári hibaátalakítással szolgál; az alapértelmezett feature kikapcsolása után az ütemezési mag, az időkerék és a jegy-postaláda teljes egészében kompilálódik, a helyi állapotot egy egységes személy-interface hordozza; baremetal platformon `register_bare_tls_hook`-kal regisztrálható „aktuális mag-sorszám + magonkénti személy-mutató" hook, ha nincs regisztrálva, a 0. mag beépített statikus személye az alapértelmezett.
 
 ## Fájlszerkezet
 
@@ -22,22 +26,27 @@ Felé három dolgot nyújt: feladat létrehozása és ébresztése, határidő s
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Csomagszintű áttekintés és publikus interfész-export.                                            |
 | `src/task.rs`           | Feladatfejl, eltolott referenciaszámlálás, állapote-gép és nyers feladatkéznyél.                 |
+| `src/slab.rs`           | Magonkénti méretosztályú feladatorok-puffer, 16 KiB-os oldalszeményű darabolás és oldal-szintű visszaszerzés.  |
+| `src/tls.rs`            | Magonkánti helyi állapot egységes személye, host-szál helyi és baremetal-személy hook.   |
+| `src/cold_mutex.rs`     | Hideg úti kizárás: host `Mutex` vagy baremetal egybájtos pörges-zár.      |
+| `src/portable.rs`       | Panik konvergencia, hivatkozásszámláló-átcsorgás leállítása és yield-es visszaesés.             |
 | `src/waker.rs`          | Kettős útvonalú ébresztési tábla, kölcsönözött ébresztő és magok közti jegy-postafiók.           |
 | `src/queue.rs`          | Készenléti gyűrű, túlfolyó sorozat, kooperatív keret és magkontextus.                            |
 | `src/timer.rs`          | Időkerék, alvó- és időtúllépési primitívek, ciklikus ütemezés és visszakeresési hook.            |
-| `src/blocking.rs`       | Szükségleti alapon létrahozott, üresjáratban kilépő blokkolási szálpool.                         |
+| `src/blocking.rs`       | Szükség szerinti létrehozású, inaktív kilépésű blokkoló munkaszál-medence (csak `std`).       |
 | `src/exec.rs`           | Futtató ciklus, rendszerszinkronizált óra és lezárási sorrend.                                   |
 | `src/join.rs`           | Feladat-összekapcsolási keznyél és eredménybővítmény.                                            |
+| `src/comb.rs`           | Nulla allokações `join`, `try_join`, `select` és `Either`. |
 | `src/error.rs`          | Feladat-elbukási okok.                                                                           |
 | `examples/exec_loop.rs` | Teljes bemutatkozás: levezetett feladatok, átadás, ütemezés, blokkolás és lezáráskori takarítás. |
 
 ## Használat és interfész
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! Egy determinisztikus mock hátsóvégen egy `Executor` meghajtása: feladatok levezetése,
+//! kooperatív yield, sleep/interval/timeout várakozás, egy
+//! blokkoló closure letöltése, 1 Hz-es visszaszerzés hook csatolása, és demonstrálás a végrehajtó destruktoránál
+//! hogy a háttérfeladatok lemondva lesznek.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// A kapott visszaszerzési ütemek számának könyvelése.
 struct TickHook {
-  /// Number of offered ticks.
+  /// A kapott ütemek száma.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// Jelölő beállítása, amikor a tartó future-t eldobják.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// A főszállal megosztott jelző.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// Demonstrációra gyűjtött érték.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// A levezetett feladat kimenete, `JoinResultExt`-en keresztül olvasható.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// Szabad bejáraton keresztül levezetett feladat kimenete.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// Letöltött blokkoló closure kimenete.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// A gyökérfuture alvása alatt kapott visszaszerzési ütemek száma.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // A levezetett feladat háromszor yield-el a kiadás előtt.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // A szabad bejárat ezt a szál által beléptetett kontextusra mutat.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // A blokkoló closure a magon kívül fut, és a cikluson keresztül ad vissza eredményt.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // Ütemenként egy ticket, ugyanaz a 4 KB-os időkerék biztosít.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // A belső sleep a lejárati időt meghaladja, így a verseny előbb lejár.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // A lemondott feladat lemondást jelez, nem értéket.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // A szimulált óra egy intervallum megtétele után a 1 Hz-es hook kiléphet.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // A háttérfeladat itt áll meg; a végrehajtó eldobása lemondja.
+    // A szonda a future által befogva van, így a nem poll-olt feladat is eldobja.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ A teljes bemutatkozás a `examples/exec_loop.rs`-ban található, determinisztik
 
 ### Futtató
 
-Az `Executor<D, C = SystemClock>` egy magkontextust egy driverhez köt össze.
+`Executor<D, C = SystemClock>` az `ExecutorWithClock<D, C>` álnévje `std` alatt; egy magkontextust egy vezérlőhöz köt; a baremetal nem rendelkezik rendszerórával, ezért `Executor<D, C>` expliciten megadja az óratípust. Egyetlen generikus struktúra hordoz mindkét buildet; a ciklus és a lezárási sorrendet csak egyszer kell leírni.
 
-- `new`, `with_driver_clock`, `with_clock`: rendszerszállal, a driver saját órájával vagy tetszőleges órával való konstruálás.
+- `new`, `with_driver_clock`, `with_clock`: illetve rendszerórával, a vezérlő saját órájával vagy tetszőleges órával; a `new` csak `std` alatt elérhető.
 - `driver`, `ctx`, `local_wake`, `enter`: driver, magkontextus, ciklus-ébredési keznyél lekérése, illetve kontextusba lépés.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: feladat levezetése, blokkolási zárt kifejezés benyújtása, valamint a medence konfigurálásának beállítása a létrehozása előtt.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: feladat levezetése, blokkoló closure beküldése, a medence konfigurációja annak létrehozása előtt; az utolsó kettő csak `std` alatt létezik.
+- `set_poll_budget`, `poll_budget`: poll-keret beállítása vagy beolvasása; a `PollBudget` kooperatív feladatkeretet és user-szintű busy-poll keretet tartalmaz; a `from_mode` a `PollMode::BusyPoll`-t 50 µs alatt maradó pörgési ablakba ábrázolja, a többi várakozási stratégia megszakítási keretet tart.
 - `register_reclaim`, `unregister_reclaim`: 1 Hz-es visszakeresési hook hozzáadása és eltávolítása.
-- A `block_on` a gyökér-future-t hajtja. Minden kör elején kiüríti a magok közötti ticketeket, lépteti az időzítőkereket és a visszanyerés ütemét, majd végrehajt egy kooperatív keretkört; az egymagos gyorsútvonal közvetlenül a következő körre lép, ha a helyi sor, a függő ticketek vagy a gyökér-future ébresztései alapján még van munka, és csak akkor várakozik, ha mindháromban elfogyott a munka. Ha nincs időzítő, és a meghajtó `has_dirty_reclaim()` értéke hamis, `None` értéket ad át, és korlátlan ideig blokkol; egyébként a legközelebbi határidő alapján korlátozott ideig várakozik. A helyi sor ürességének ellenőrzése csak a hosszszámlálót olvassa, és nem vizsgálja végig a készenléti gyűrűt. A saját maga által hajtott future-ön belüli újrabelépés azonnal hibát ad.
+- `block_on`: a gyökérfuture meghajtása. Minden körben először kitörli a magok közti jegyeket, halad az időkerékkel és a visszaszerzési ütemmel, egy kör kooperatív keretet futtat; a magos gyorsúton, ha a helyi sorban, függő jegyekben vagy a gyökér-budorításban még van munka, közvetlenül a következő körbe lép; csak ha mindhárom üres, vár. Timer nélkül, ha a vezérlő `has_dirty_reclaim()` hamis, `None`-t ad végtelen blokka, máskor a legközelebbi lejárati idő szerinti korlátozott várakozás. A helyi üres-sor ellenőrzés csak a hossz-számlálót olvassa, nem pásztázza a készgyűrűt. Az időkerék nélkül, visszaszerzési hook nélkül és nem szennyezett vezérlőnél egy kör kihagyja az óráolvasást, a mérés az utolsó haladásnál marad; utólag csatolt relatíva lejárati idők és periódusütemek előbb az órát frissítik ezen a mérésen, majd abszolút időre bontják. A saját vezérlésű future-ban újrabelépés egyenesen hibát ad.
 - Megvalósítja a `Clock` és a `LocalSpawn` interfészt; a lebomlás rögzített sorrendben lezárja a jeleket, megszakítja a feladatokat, összehozza a munkaszalakat és felszabadítja a drivert.
 
-A `SystemClock` az `Instant`-ot veszi alapul; az olvasati érték monoton nanoszekundumban van, és kizárja a rendszer alvóidejét.
+A `SystemClock` az `Instant`-t használ origónak; a mérés monoton nanoszekundumos, a rendszeralvás idejét kizárva; csak `std` alatt érhető el. Baremetal-en a hívó `with_clock`-on keresztül adja a saját `Clock`-ját.
 
 ### Magkontextus és feladatok
 
@@ -189,31 +199,32 @@ A `CoreContext` tartalmazza a készenléti sort, az aktív feladatok tábláját
 - `new`, `with_now_ns`: nullából vagy megadott olvasatból való létrehozás.
 - `enter`: kontextusba lépés a őr lebomlásáig; `spawn`: feladat levezetése.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: egy kooperatív keret végrehajtása, futás inaktivitásig, illetve csak a távoli jegyek feldolgozása.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: idővonal előrehajtása és lekérdezése.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool`, `has_active`, `ready`, `wake_sink`, `shutdown_active`.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: idővonal haladtatása és lekérdezése; a `next_deadline_ns` minden csatolási, lemondási és haladtási ponton frissített puffert olvas, maga a lekérdezés nem használja az időkerékét.
+- `next_slab_reclaim_ns`: a feladatorok inaktív visszaszerzésének következő 1 Hz-es üteme, csak pufferelt blokkok esetén tér vissza.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` csak `std` alatt létezik.
 
-A `ReadyQueue` allokációmentes készenléti sor, amely `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` és hossz-lekérdezést kínál; a `drive_budget` `DriveStat { polled, has_more }` értéket ad vissza. A fix alakot az `L1_RING_CAP`, `LIFO_STREAK_MAX` és `COOP_BUDGET` konstansok írják le.
+A `ReadyQueue` nulla allokações készlista, `CoreContext::ready`-n keresztül elérhető; belsőleg `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` és hosszlekérdezés alkotja; a `drive_budget` `DriveStat { polled, has_more }`-t ad vissza. A fix alakot a `L1_RING_CAP`, `LIFO_STREAK_MAX` és `COOP_BUDGET` konstansok írják le.
 
-A `spawn_local` és a `try_spawn_local` a jelenleg betöltött kontextusba vezeti le a feladatot; a `yield_now` egyszer átadja a futást és az újrarendezést a FIFO-véghez delegálja. A `RawTask` és a `LocalWakeHandle` feladatszintű ütemezést, megszakítást, ébresztést és összekapcsolást biztosít; a `TaskSched` a feladat által hordozott ütemező szerződés, a `TaskHdr` a fix 56 bájtos feladatfejl, a `current_owner_id` pedig a jelenlegi szál tulajdonosazonosítóját adja vissza.
+A `spawn_local` és a `try_spawn_local` az aktuálisan beléptetett kontextusba vezet feladatot; a `yield_now` egyszer yield-el és a sorbaállítást a FIFO végére adja. A `RawTask` feladatszintű ütemezést, lemondást, budorítást és kapcsolást kínál; a `TaskSched` a feladat által hordozott ütemezési szerződés, a `TaskHdr` fix 56 bájtos feladatfejléc, a `current_owner_id` az aktuális szál birtokos sorszámát adja.
 
-A `JoinHandle<T>` a `Future<Output = io::Result<T>>` interfészt valósítja meg, és `is_finished`, `cancel`, `detach` valamint `abort` funkciót kínál. A `JoinResultExt` az eredményre ad `exec_error`, `is_cancelled`, `is_panicked` és `unwrap_or_cancel` műveleteket, így a megszakítás és a panika külön-külön kezelhető.
+A `JoinHandle<T>` várakozási feladata a befejezési értesítést a FIFO végére ütemezi, nem a legközelebbi budorítási személyre: egy frissen befejezett, azonos szintű feladat általában ugyanabban a körben zárul, ha először a join-felet futtatom, az ismét elblokkol. A `JoinHandle<T>` implementálja a `Future<Output = ExecResult<T>>`-t; `std` alatt ez a `io::Result<T>` alias, baremetal-en az allokações-független `hio_trait::IoResult<T>`; kínál `is_finished`, `cancel`, `detach` és `abort`-ot. A `JoinResultExt` az eredményre `exec_error`, `is_cancelled`, `is_panicked` és `unwrap_or_cancel`-t ad, így lemondás és panik elkülöníthetően kezelhető.
 
 ### Ütemezés
 
-A `TimerWheel` négy szintű bitmapa-alapú időkerék; a `new`, `arm`, `disarm`, `advance_into`, `clear`, `next_expiration`, `next_deadline_ns` funkciók a csatolást, visszavonást, előrehajtást és lekérdezést fedik le; a `TOTAL_SLOT`, `WHEEL_SPAN` és `NS_PER_TICK` konstansok a fix osztását írják le.
+A `TimerWheel` négy szintű bitmaszkos időkerék; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` lefedik a csatolást, a lemondást, a haladtatást és a lekérdezést; a `SLOT_CNT`, `WHEEL_SPAN` és `NS_PER_TICK` a fix személyeit és az alapértelmezett lépcsőt írja le, a `tick_ns` és a `span_ns` a futó lépcsőt és a reprezentálható maximális időt adja. A `WHEEL_SPAN` mindig tickben van kifejezve (2²⁴ tick), így `span_ns = WHEEL_SPAN × tick_ns`: alapértelmezett 1 ms ~4,7 óra, 250 µs ~70 perc, 125 µs ~35 perc.
 
-A `sleep` és a `sleep_until` beágyazott `TimerNode`-t tartalmazó `Sleep`-et ad vissza, memóriát nem foglal; a `timeout` és a `timeout_at` `Timeout<F>`-ot ad vissza, időtúllépésnél `Elapsed`-t jelent; az `interval` `Interval`-t ad vissza, a `tick` pedig ciklikus lépésekben halad előre és kihagyja a felhalmozott ütemeket. A `Deadline` `Instant`-ot vagy nanoszekundumos olvasatot fogad el.
+A `sleep` és a `sleep_until` beágyazott `TimerNode`-ot tartalmazó `Sleep`-t ad vissza, nem allokalál; a node az első poll-olásnál inicializálódik helyben, így ha a belső future már készen áll és soha nem poll-ol, a `Timeout` csak a lejárati leírást írja, node-t nem épít; a `node` az első poll-olás előtt `None`-t ad. A `timeout` és a `timeout_at` `Timeout<F>`-ot ad, a lejárás `Elapsed`-t jelez; az `interval` `Interval`-t ad, a `tick` periódusonként halad és a felhalmozott ütemeket kihagyja. A `Deadline` `Instant`-ot (csak `std` alatt) vagy nanoszekundumos mérést fogad.
 
 A `register_reclaim`, `try_register_reclaim` és `unregister_reclaim` a kontextusba lépő 1 Hz-es visszakeresési hookokat kezeli, periódusa `RECLAIM_INTERVAL_NS`; a `TimerStat { fired, reclaimed }` egy előrehajtás során a kiváltott nodeok számát és a lefuttatott hookok számát jelenti.
 
 ### Blokkolási medence
 
-A `BlockingPool` csak az első `spawn`-nál hozza létre az első munkaszálat; az `idle_timeout`-ot meghaladó üresjáratban lévő szál önként kilép.
+A blokkolómedence teljes egészében a `std` feature alatt van. A `BlockingPool` csak az első `spawn`-nél hozza létre az első munkaszált; az `idle_timeout`-ot meghaladóan inaktív szál magától kilép.
 
 - `new`, `with_wake`: ciklus-ébredési forrás nélkül vagy annak kíséretével való létrehozás.
 - `spawn`: zárt kifejezés benyújtása és `BlockingHandle<R>` visszaadása.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: számlálók megfigyelése vagy a medence lezárása.
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`: alapértelmezett felső limit `DEFAULT_MAX_THREAD`, alapértelmezett üresjárat `DEFAULT_IDLE_TIMEOUT`.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: alapértelmezett felső határ `DEFAULT_MAX_THREAD`, alapértelmezett inaktív `DEFAULT_IDLE_TIMEOUT`; a `worker_init` minden munkaszál számára az első feladat előtt egyszer futó visszahívás, alapértelmezésben no-op; a platform ezzel beállíthatja a hatékonyságmag-kötést vagy háttéri QoS-t.
 - A `BlockingHandle` a `Future<Output = io::Result<R>>` interfészt valósítja meg, és `is_finished`, `cancel` valamint `abort` funkciót kínál; a keznyél eldobása a feladat megszakítását jelenti.
 - `spawn_blocking` és `try_spawn_blocking`: a jelenleg betöltött kontextusba zárt kifejezés benyújtása.
 
@@ -223,4 +234,4 @@ A `WakeDrainQueue` a tulajdonos szál oldalán lévő jegy-postafiók; a `set_re
 
 Minden magkontextus postafiókját a tulajdonos szál és a kontextusazonosító szerint rögzíti a tördelt vevőkönyv; a feladat csak a jegy visszakerülésekor, azonosítás alapján veszi át a producer-keznél. A postafiók lezárásakor törlődik; a késő jegyeket a küldő helyben szabadítja fel.
 
-Az `ExecError` megkülönbözteti a feladatmegszakítást, a feladati panikát, a hiányzó futtatót és a lezárt futtatót, és átváltoztatható `std::io::Error`-rá.
+Az `ExecError` feladatlemondást, feladatpanikot, hiányzó végrehajtót és lezárt végrehajtót különböztet meg; `std` alatt `std::io::Error`-ra, baremetal-en `hio_trait::IoError`-ra alakul, a konkrét okot a nyers rendszerkód mezőbe kódolva; így a `JoinResultExt` továbbra is megkülönbözteti a lemondást és a panikot. A `TaskWakeRef` 8 bájtos nulla-atomi kezet tart, a `TaskHdr` 56 bájtos marad; mindkettőt fordítási időbeli `assert_size!` rögzít.

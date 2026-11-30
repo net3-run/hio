@@ -6,11 +6,11 @@ Façadë e runtime-it asinkrone me thel çdo bërës. Aplikacioni varet vetëm n
 
 ## Vetitë kryesore
 
-- Dhënie e vetme: Aplikacioni shkruan vetëm `use hio::...`, sfondet dhe paketat e fushës mbledhen statikisht me anë të veçorive, zgjedhja e platformës nuk bie në çdo thirrje.
+- Varësi e vetme: aplikimet shkruajnë vetëm `use hio::...`, backend-et dhe paketat e fushës montohen statikisht përmes veçorive, zgjedhja e platformës nuk bie në çdo thirrje.
 - Ekzclusive çdo bërës: Një `Runtime` drejton një bërës, detyrat nuk kërkojnë `Send`, drejtuesit, rezervat e buferëve dhe kuartet nuk kërcejnë thel.
 - Aliket statike të platformës: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` lidhen me sistemin e synuar në kohën e kompilimit; kodi i biznesit monomorfizohet në bazë të tyre.
 - Shkallë hardware: `RuntimeBuilder` përllogarit thellësinë e unazës, mënyrën e pritjes dhe kufirin e rezervës së bllokimit sipas paraprakeve dhe zbulimit të harduerit; `Runtime::profile` raporton vlerat efektive reale.
-- Hyje dyshpirtëse: `Runtime::block_on` drejton manualisht; `#[hio::main]` dhe `#[hio::test]` mbledhen në kohën e kompilimit si hyje me një bërës ose shumë bërës simetrikë.
+- Hyrje me dy modalitete: `Runtime::block_on` drejtuar manualisht, `#[hio::main]` dhe `#[hio::test]` montohen në kohën e kompilimit për hyrje me bërthamë të vetme ose bërthama simetrike të shumëfishta.
 - Veçori ortogonale: rrjeti, skedarët, DNS, TLS, HTTP, sinjalet, kanale dhe rrjetë ndër-bërës janë çdo i portëzuar veç e veç; shtresat e papërdorura nuk hyjnë në grafikun e varësive.
 - Façadë baremetal: me `target_os = "none"` kompilohet me `#![no_std]` + `alloc`, ruhen tipet e fushës, hiqet `Runtime`-i i veçantë i agруnt.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` dhe `#[hio::test]` riejeksportohen nga [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) nën veçorinë `macro`. Paraprak `mode = "master"`; me `mode = "each"` çdo bërës ekzekuton një kopje dhe kthen vlerën e bërësit 0.
+`#[hio::main]` dhe `#[hio::test]` rieksportohen nga [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) nën veçorin `macro`. Parazgjedhurja `mode = "master"`; kur `mode = "each"`, çdo bërthamë ekzekuton një kopje, duke kthyer vlerën e bërthamës 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Riejeksporti i moduleve
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` i ekspozojnë tipet e crate-it përkatës sipas veçorive. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulim të topologjisë, listë bërësish të disponueshëm dhe lidhje me bërës.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` ekspozojnë tipet e korresponduara nga crate-et përmes veçorive. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulim të topologjisë, listë bërthamashtesh të disponueshme dhe lidhje me bërthamë.
 
 ## Portëzimi i veçorive
 
 | Veçoria    | Aktivizon                       | Aftësi e re                                          |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Paraprake  | `macro`                         | `Runtime`, alikat e platformës dhe hyrjet makro     |
-| `macro`    | Asnjë                         | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Asnjë                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Asnjë                         | `hio::sync` primitivat e sinkronizimit me një bërës  |
-| `mesh`     | Asnjë                         | `hio::mesh` planifikim ndër-bërës                    |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` kanale bllokuese dhe asinkrone          |
+| `sync`     | Asnjë                              | Primitivat sinkrone me bërthamë të vetme `hio::sync`                             |
+| `mesh`     | Asnjë                              | Planifikimi mes bërthamave `hio::mesh`                                 |
+| `chan`     | `hio_chan/rt`                   | Kanale bllokuese dhe asinkrone `hio::chan`                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Sfondi `net`                    | `hio::net` baza e soketeve                           |
-| `tcp`      | `net`                           | `hio::tcp` rrjedhja TCP dhe dëgjimi                  |
-| `udp`      | `net`                           | `hio::udp` datagrame dhe dërgim/pranim në masë       |
-| `uds`      | `net`                           | `hio::uds` soketet e domenit Unix                   |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` analizuesi                                |
-| `fs`       | Sfondi `fs`                     | `hio::fs` skedarët asinkronë                        |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` rrjedhja TLS                              |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` klienti HTTP                              |
+| `net`      | Backend `net`                      | Baza e soketave `hio::net`                                |
+| `tcp`      | `net`                           | Rryma TCP dhe dëgjimi `hio::tcp`                              |
+| `udp`      | `net`                           | Paketat UDP dhe dërgim-pranimi në lote `hio::udp`                          |
+| `uds`      | `net`                           | Soketat në domenin Unix `hio::uds`                             |
+| `dns`      | `net`, `udp`, `sync`            | Analizuesi `hio::dns`                                    |
+| `fs`       | Backend `fs`                       | Skedarët asinkronë `hio::fs`                                   |
+| `tls`      | `hio_tls/ktls`                  | Rryma TLS `hio::tls`                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | Klienti HTTP `hio::req`                               |
 | `req-json` | `req`                           | Trupi i kërkesës JSON                                |
-| `signal`   | `hio_signal`                    | `hio::signal` rrjedhja e sinjaleve                   |
-| `shm`      | `chan`                          | `hio::shm` kujtesha e përbashkët                     |
-| `watch`    | Sfondi `watch`                  | `hio::watch` dëgjimi i katalogut dhe montimeve       |
-| `proc`     | Sfondi `proc`                   | `hio::proc` nën-përgjithësitë                        |
-| `tty`      | Sfondi `tty`                    | `hio::tty` të dhënat e terminalit                    |
+| `signal`   | `hio_signal`                    | Rryma e sinjaleve `hio::signal`                                 |
+| `shm`      | `chan`                          | Mema e përbashkët `hio::shm`                                  |
+| `watch`    | Backend `watch`                    | Vëzhgimi i direktorive dhe montimeve `hio::watch`                          |
+| `proc`     | Backend `proc`                     | Nën-procesi `hio::proc`                                   |
+| `tty`      | Backend `tty`                      | Të dhënat e terminalit `hio::tty`                                  |
 | `ext`      | Zgjatjet `fs`, `net`           | Zgjedhje të zgjatura skedarësh dhe soketesh          |
 | `pass`     | `uds`                           | Përparim i deskritorëve të domenit Unix              |
-| `bare`     | `hio_bare`                      | Sfondi baremetal                                     |
+| `bare`     | `hio_bare`                      | Backend bare-metal                                             |
 | `full`     | Të gjitha                      | Ndarje e plotë                                       |
 
 `target_os = "none"` lejon vetëm fashat `bare`, `net`, `fs` dhe `watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` dhe `mock` të veçanët për agруnt nuk janë të përdorshëm në baremetal; kur aktivizohen, jepet diagnozë e qartë me `compile_error!`.

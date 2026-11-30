@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-طبقة تحليل DNS في hio. تُنفّذ استعلامات أسماء النطاقات داخل مُشغِّل غير متزامن أحادي النواة، بدلًا من رمي نداءات متزامنة مُتَحكِّمة مثل `getaddrinfo` في حاضنة الخيوط. تأتي المقابس من [hio_net](https://docs.rs/hio_net)، وتعود اتفاقية سائق الإرسال والاستقبال إلى [hio_trait](https://docs.rs/hio_trait).
+طبقة تحليل DNS في hio. تُنجز استعلامات النطاقات ضمن وقت تشغيل غير متزامن أحادي النواة، دون رمي استدعاءات متزامنة محاصرة مثل `getaddrinfo` في مسبح الخيوط. مأخذ المقابس من [hio_net](https://docs.rs/hio_net)، وعقد سائق الإرسال والاستقبال من [hio_trait](https://docs.rs/hio_trait).
 
 تُكتب رسائل الاستعلام في مُخزن مكدَس ثابت، وتُحلَّل الاستجابات على الرسالة الأصلية؛ تُخزَّن نتائج التحليل مؤقتًا داخل النواة حسب TTL، ولا يُرسَل أي حزمة شبكة إلا مرةً واحدةً للاستعلامات المتزامنة ذات الاسم نفسه. تُحلَّل النطاقات ثنائية المكدَس `A` و`AAAA` بالتوازي وفقًا لـ RFC 8305، ثم يُشغَّل سباق إنشاء اتصال بقائمة عناوين متبادلة.
 
 ## الميزات الأساسية
 
-- ترميز وفكّ ترميز بدون تجميع على الكومة: يكتب `encode_query` السؤال في مصفوفة مكدَس بحجم 512 بايت، وتقرأ `decode_reply` الاستجابة في مكانها. يُسمح للمؤشرات المضغوطة فقط بالقفز للخلف بصرامة، وتوجد حدود على عدد القفزات وحدود الهدف وطول الاسم؛ المؤشرات الدائرية الخبيثة تُنتج `PointerLoop` أو `MalformedPkt`.
+- ترميز وفكّ ترميز دون ربط كومة: تكتب `encode_query` السؤال في مصفوفة مكدس بحجم 1232 بايت، مع سجل EDNS0 OPT يُعلِن حمولة UDP بحجم 1232 بايت؛ وتقرأ `decode_reply` الاستجابة في مكانها وتتخطّى OPT. لا يُسمح بالمؤشّرات المضغوطة إلّا بالقفز للخلف فقط، مع حدٍّ أقصى لعدد القفزات وحدود الهدف وطول الاسم، وتُنتج المؤشّرات الدوارة الخبيثة `PointerLoop` أو `MalformedPkt`.
 - ذاكرة مؤقتة TTL مضغوطة: LRU ذو سلسلتين بحد أقصى ثابت، تُعاد استخدام الفتحات من قائمة الفراغ، ولا تنمو بعد بلوغ الحد. يسجّل كل عنصر لحظة انتهاء الصلاحية المطلقة، وينظّف خطاف الاستعادة بتردد 1 Hz العناصر المنتهية.
 - دمج الاستعلامات الجارية: الاستعلامات المتزامنة لنفس `(اسم النطاق, النوع)` تتشارك `Notify` واحدًا، والناقل الأول فقط هو الذي يصل إلى الشبكة، بينما تقرأ بقية الناقلين نفس النتيجة بعد الإيقاظ. عند إلغاء القائد يُنشر أيضًا نتيجة تجاوز الوقت، فلا يتعلّق المتأخرون بشكل دائم.
-- سباق المكدَسين: تُستَفتَح استعلامات `AAAA` و`A` بالتوازي، وتُستخدم العائلة الناجحة فورًا؛ عند نجاح `A` أولًا تحصل العائلة الأخرى على مهلة 50 مللي ثانية للاستدراك، وعند فشل إحدى العائلتين أو فراغها تنتظر العائلة الأخرى حتى انتهاء وقت استعلامها، ولا تُنهى العملية مبكرًا بسبب فشل عائلة واحدة. عند إنشاء الاتصال تُرتَّب العناوين بالتناوب بين IPv6 وIPv4، وتبدأ المحاولات بفواصل 250 مللي ثانية؛ عند فشل المحاولة الجارية الوحيدة يُباشَر العنوان التالي فورًا، فيُلغي أول اتصال ناجح جميع المهزومات ويستعيد مقابسها.
-- مساران: UDP وTCP: الاستجابات العادية تمر عبر UDP؛ عند تفعيل خاصية `tcp` وتنفيذ السائق لـ `TcpDriver`، تتحوّل تلقائيًا الاستجابات التي تحمل علامة القطع إلى استعلام TCP بمقدمة طول من بايتين.
-- إعداد النظام: تقرأ `load_system_cfg` الملفَّين `/etc/resolv.conf` و`/etc/hosts`. عند غياب الملفات تُعاد إلى `127.0.0.1:53` وجداول أصحاب فارغة، مع الحفاظ على سلوك موحّد في بيئات العزل وMiri.
+- سباق ثنائي المكدس: استعلام `AAAA` و`A` بالتوازي. عند نجاح `A` أولًا، تحصل `AAAA` على مهلة 50 ملّي ثانية للتحاقّ؛ عند نجاح `AAAA` أولًا، يستمرّ `A` في الاستعلام، لأنه بعد فشل جميع محاولات IPv6 لا يبقى سوى قائمة IPv4 كبديل. عند فشل أحد المكدسين أو فراغه، يستمرّ الآخر حتى انتهاء مهلة استعلامه، دون التخلّي المبكر بسبب فشل مكدس واحد. عند إنشاء الاتصال، تُرتَّب العناوين بالتناوب بين IPv6 وIPv4، وتُستهلّ المحاولات بفواصل 250 ملّي ثانية؛ عند فشل المحاولة الوحيدة الجارية، يُستهلّ العنوان التالي فورًا، ويُُلغي أوّل اتصال ناجح جميع المهزومة ويُعيد مقابسها.
+- مساران: UDP وTCP. تمرّ الاستجابات العادية عبر UDP، مع إعادة استخدام مقابس خوادم الأسماء ووسائد الاستقبال لكلّ خادم. عند تفعيل خاصية `tcp` وتنفيذ السائق لـ`TcpDriver`، تُحوَّل تلقائيًا الاستجابات ذات علم القَصّ إلى استعلام TCP بسمة طول من بايْتين.
+- تهيئة النظام: تقرأ `load_system_cfg` في Unix ملفَّي `/etc/resolv.conf` و`/etc/hosts`؛ وفي Windows تقرأ `%SystemRoot%\System32\drivers\etc\hosts`، وتُكمّل دائمًا عنوان الإرجاع الخاصّ بـ`localhost`. عند غياب الملفّ، يعود النظام إلى `127.0.0.1:53` وجدول مضيفات فارغ، مع الحفاظ على اتّساق السلوك في بيئات الصندوق الرمليّ وMiri.
 
-## بنية الوحدات
+## تخطيط الملفّات
 
 - `src/codec.rs`: `QType`، `encode_query`، `decode_reply`، `DnsReply`، وحماية المؤشرات المضغوطة.
 - `src/conf.rs`: `DnsCfg`، `parse_resolv_conf`، `parse_host_file`، و`load_system_cfg`.
 - `src/cache.rs`: `DnsCache`، `QueryKey`، جدول فتحات LRU، ودمج الاستعلامات الجارية.
-- `src/resolver.rs`: `Resolver`، المسؤول عن جداول أصحاب والذاكرة المؤقتة واستعلامات UDP والانتقال إلى TCP.
+- `src/resolver/`: يتولّى `Resolver` جدول المضيفات والتخزين المؤقّت واستعلامات UDP والبديل عبر TCP؛ و`mod.rs` للحالة المشتركة ونقطة دخول الاستعلام الوحيدة، و`future.rs` لنوع الإرجاع الجاهز أو المعلَّق، و`udp.rs` و`tcp.rs` لمسارَي النقل على التوالي.
 - `src/eyeball.rs`: تبديل العناوين، سباق تحليل المكدَسين، وسباق إنشاء الاتصال.
 - `examples/dns_resolve.rs`: عرض كامل للتحليل وتبديل العناوين والسباق.
 
-## أمثلة الاستخدام
+## الاستخدام والواجهة
 
 المثال التالي قابل للتشغيل بالكامل ويقابِل `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! تحليل نطاق ثنائي المكدس وإطلاق سباق على العناوين الناتجة.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! يعمل البرنامج على وحدة خلفية ذاكرية حتمية: مهمة واحدة تمثّل خادم الأسماء، والمُحلِّل يُسلس عبر شبكة
+//! محاكاة إرسال واستقبال حزم حقيقية، ويُدفع المنفّذ بالوقت المحاكي. لذا يبقى ترتيب العناوين المطبوعة ثابتًا على
+//! أيّ منصّة.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! عند تفعيل `--features tcp`، سيحلّل المثال أيضًا عبر [`hio_dns::connect_happy`]
+//! ويُنشئ اتصالًا: يُعيد أولًا استجابة UDP المقصوصة عبر TCP، ثمّ يطبّق سباق إنشاء الاتصال ذاته.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// منفذ الاتصال التجريبي.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// زمن العيش لكلّ استجابة يعيدها خادم الأمثلة.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// فتح مقبس تدفقي غير مرتبط والتقطّط حيازته.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// ربط مقبس حزم على منفذ إرجاع مؤقّت.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// بناء كلمة أعلام الاستجابة، مع إمكانية تعيين علم القَصّ اختياريًا.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// إعادة سؤال `query` مع إجابة بعنوان إرجاع واحد.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // سجل EDNS0 OPT في نهاية الاستعلام لا يُعاد في الاستجابة.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// إجابة `A` بـ`127.0.0.1` و`AAAA` بـ`::1`، حتى يُستبعَد الدوُّر.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## واجهة التحليل
 
-تُرجِع `Resolver::resolve` القيمَ بترتيب جداول أصحاب ثم الذاكرة المؤقتة TTL ثم دمج الجارية ثم استعلام UDP، وتعيد قائمة عناوين من النوع المطلوب. تُحوَّل أسماء النطاقات إلى أحرف صغيرة وتُستَبعَد نقطة النهاية؛ تُعاد قيم IP الحرفية كما هي.
+يأخذ `Resolver::resolve` القيم بتسلسل جدول المضيفات ثمّ التخزين المؤقّت حسب TTL ثمّ دمج الاستعلامات الجارية ثمّ استعلام UDP، ويُعيد قائمة عناوين `AddrList` من النوع المطلوب (`SmallVec<[IpAddr; 4]>`، لا تشغل العناوين من واحدة إلى أربعة كومةً عاديًا). تُحوَّل الأسماء المجهورية إلى أحرف صغيرة وتُستأصل نقطة النهاية؛ وتُعاد محددات عناوين IP كما هي.
 
-تُستخدَم `Resolver::resolve_auto` عند تفعيل خاصية `tcp`. تسلك أولًا نفس مسار UDP، وعند استلام علامة القطع تتحوّل تلقائيًا إلى استعلام TCP، وتُكتب النتيجة الكاملة في نفس الذاكرة المؤقتة.
+`Resolver::resolve_one` مُستَشعر متزامن لعنوان واحد على نفس جدول المضيفات: إذا كان الاسم معياريًّا وأنّ العنصر يُقابل عنوانًا واحدًا فقط من العائلة المطلوبة، يُعيد `IpAddr` مباشرةً دون بناء future، مناسب للمُستدعَيات التي تحتاج عنوانًا واحدًا معروفًا؛ في الحالات الأخرى يُعيد `None` ويتولّى `resolve` البحث في التخزين المؤقّت والشبكة.
+
+يُعيد `ResolveFuture`: عند إصابة جدول المضيفات لعنوان واحد، تُهمَل معايرة الاسم ويُحفَظ العنوان الوحيد ويُجمَّع عند أوّل استجواب، مع تضمين البحث والتجميع في المُستدعيّ؛ إصابات التخزين المؤقّت أو بقية جدول المضيفات تُعطي النتيجة مباشرةً عند أوّل استجواب كذلك؛ فقط الاستعلام الفعليّ يتحمّل تكلفة التغليف والنقل، وتُغلَّف آلة حالة الشبكة ككائن سمة، فلا يحمل النوع المستقبليّ بعد الآن معلمة نوعه المحدّد.
+
+`Resolver::resolve_auto` متاح عند تفعيل خاصية `tcp`. يتّبع أولًا نفس مسار UDP، وعند وصول علم القَصّ يتحوّل تلقائيًا إلى استعلام TCP ويكتب النتيجة الكاملة في نفس التخزين المؤقّت؛ والاستجابات التي يقصّها النواة حزمًا تفوق وسادته فيفتقر إلى علم القَصّ ولا يمكن تحليلها تتحوّل هي أيضًا إلى TCP.
+
+`Resolver::resolve_txt` يستعلم عن سجلّات TXT ويُعيد جميع مقاطع النصّ لكلّ سجلّ. TXT ليست إجابة عنوان، لذا لا تدخل تخزين العناوين المؤقّت.
 
 تمرّ `connect_happy` أيضًا عبر `Resolver::resolve_auto` لتحليل عناوين المكدَسين، لذا تُستدرك الاستجابات المقطوعة من UDP عبر TCP أولًا، ثم تدخل سباق إنشاء الاتصال.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## واجهة الترميز وفك الترميز
 
-يمثّل `QType` نوع `A` أو `AAAA`. تكتب `encode_query` استعلامًا متكررًا في مصفوفة الناقل المكوّنة من 512 بايت وتعيد الطول؛ تتحقق `decode_reply` من رقم المعاملة وبت الاستجابة والمؤشرات المضغوطة، وتستخرج علامة القطع وأدنى TTL وسجلات العناوين.
+يُمثّل `QType` أيًّا من `A` أو `AAAA` أو `TXT`. تكتب `encode_query` استعلامًا تكراريًّا مع EDNS0 OPT في مصفوفة المُستدعيّ بحجم 1232 بايت وتُعيد الطول؛ وتتحقّق `decode_reply` من رقم المعاملة وبت الاستجابة والمؤشّرات المضغوطة، وتستخرج علم القَصّ وأدنى TTL وسجالات العناوين. يحلّل `decode_txt_li` سجالات TXT في نفس الحزمة.
 
 ## واجهة الإعداد
 
-تخزّن `DnsCfg` قائمة خوادم أسماء النطاقات وجداول أصحاب ومدة تجاوز الوقت لكل استعلام وعدد جولات الإعادة. الافتراضي: 250 مللي ثانية وتكرّاران.
+يُخزّن `DnsCfg` قائمة خوادم الأسماء وجدول المضيفات ومهلة الاستعلام الواحد وعدد جولات الإعادة. المهلة الافتراضية 250 ملّي ثانية مع جولتَي إعادة. يقبل `with_host_map` أيّ قيمة يمكن تحويلها إلى `AddrList`، ويمكن تمرير `HashMap<String, Vec<IpAddr>>` ونتيجة `parse_host_file` مباشرةً.
 
 `parse_resolv_conf` و`parse_host_file` دالتا تحليل نصوص صافيتان لا تلمسان نظام الملفات. تقرأ `load_system_cfg` ملفات المنصة وتعبّئ الإعداد؛ عند غياب الملفات تُبقي خادم الحلقة وجداول أصحاب فارغة.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 تولّد `interleave_addr_li` قائمة عناوين الهدف بالتناوب بين IPv6 وIPv4.
 
-تحلّل `race_resolve` عائلتَي العناوين بالتوازي، وتُستخدم العائلة الأسبق فورًا، وتحصل الثانية على مهلة 50 مللي ثانية للاستدراك.
+يحلّل `race_resolve` عائلتَي العناوين بالتوازي. عند وصول `A` أولًا تحصل `AAAA` على مهلة 50 ملّي ثانية للتحاقّ؛ عند وصول `AAAA` أولًا يستمرّ `A` في التشغيل، محافظًا على قائمة بديل IPv4.
 
 تُشغّل `race_connect` محاولات الاتصال واحدة تلو الأخرى بفواصل محددة، وعند عودة أول نتيجة ناجحة تُلغى المهام المتبقية.
 

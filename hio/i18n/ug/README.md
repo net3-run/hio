@@ -6,11 +6,11 @@
 
 ## ئاساسىي ئالاھىدىلىكلەر
 
-- يەككە تەڭە: ئەپ پەقەت `use hio::...` يازىدۇ، backend بىلەن سىياستىي پاكەتلەر ھاسىل ئارقىلىق سىتاتىق ئوشتۇرۇلىدۇ، پلاتفورت تاللىنىشى ھەر قېتىملىق چاقىرىشقا تۈشمەيدۇ.
+- يەككە باغلانما: قوللىنىش پروگراممىسى پەقەت `use hio::...` يېزىدۇ، تەگ قاتلام ۋە ساھە پاكىتلىرى ئالاھىدە ئارقىلىق ستاتىك ئۇيۇشتۇرۇلىدۇ، پىلاتپورما تاللىشى ھەر قېتىملىق چاقىرىشقا تايانمايدۇ.
 - ھەر يادرو ئالاھىدە: بىر `Runtime` بىر يادرونى سىيرىدۇ، ۋازىپىلار `Send` تەلەپ قىلمايدۇ، دىۋېرىر، بۇفر بېسىكى ۋە نۆبەت ھېچ تېخنىك ئارلىق كۆچمەيدۇ.
 - سىتاتىق پلاتفورت ئالاھىدە ناملىرى: `PlatPlatform`، `PlatDriver`، `PlatTopo`، `PlatWake` تۇنۇش مەزگىلىدە نىشان سىستېمىغا باغلىنىدۇ، ئىشلەنما كود شۇنىڭغا ئاساسەن مونومورفىقلاشتۇرۇلىدۇ.
 - قورال-سىنخ: `RuntimeBuilder` يوللانغان پرىسېت ۋە قورال-سىنخ قىدىرىشى بويىچە ھالقا تېرىنلىكى، ساقلاش ئۇسۇلى ۋە توختاش بېسىكى ئۈچۈن چوڭلۇقنى كەلتۈرۈپ چىقىرىدۇ، `Runtime::profile` ھەقىقىي ئۈنۈملۈك قىممەتلەرنى خەۋەر قىلىدۇ.
-- قوش مودال كىرىش يولى: `Runtime::block_on` قول بىلەن سىيرىدۇ، `#[hio::main]` بىلەن `#[hio::test]` تۇنۇش مەزگىلىدە يالغۇز يادرو ياكى سىممېترىك كۆپ يادرو كىرىش يولىنى ئوشتۇرىدۇ.
+- ئىككى رېجىملىك كىرىش نۇقتىسى: `Runtime::block_on` قول بىلەن ئىدارە قىلىنىدۇ، `#[hio::main]` بىلەن `#[hio::test]` كومپىلىرىش باسقۇچىدا يەككە يادرۆ ياكى سىممېترىك كۆپ يادرۆ كىرىش نۇقتىسىنى ئۇيۇشتۇرىدۇ.
 - ئۆزئارا بەزى ھاسىللار: تور، ھۆججەت، DNS، TLS، HTTP، سىگنال، قانال، يادرو ئارلىق تور ھەر بىرى ئۆز ئېغىزى بىلەن كونترول قىلىنىدۇ، قوزغاتىلمىغان قاتلام تەڭە دىئاگراممىسىغا كىرمەيدۇ.
 - يالغۇز ماشىنا قىيافىسى: `target_os = "none"` شەرتىدە `#![no_std]` + `alloc` بىلەن تۇنۇلىدۇ، سىياستىي تىپلار ساقلىنىدۇ، ئىگە ماشىنىغا ئالاھىدە `Runtime` چىقىرىۋېتىلىدۇ.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` بىلەن `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) تەرىپىدىن `macro` ھاسىلى ئاستىدا قايتا چىقىرىلىدۇ. سىتاتىق `mode = "master"`؛ `mode = "each"` بولسا ھەر بىر يادرو ئۆزىدىن بىر دانە ئىجرا قىلىدۇ، 0-يادرونىڭ قىممىتىنى قايتۇرىدۇ.
+`#[hio::main]` بىلەن `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) تەرىپىدىن `macro` ئالاھىدىسى ئاستىدا قايتا ئېكسپورت قىلىنىدۇ. ئۆلچەملىك `mode = "master"`؛ `mode = "each"` بولغاندا ھەر بىر يادرۆ ئۆزىدىن بىر نۇسخا ئىجرا قىلىدۇ، 0-يادرۆنىڭ قىممىتى قايتۇرۇلىدۇ.
 
 ```rust
 use std::io;
@@ -84,7 +84,7 @@ async fn main() -> io::Result<()> {
 
 ### ماژول قايتا چىقىرىش
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` ۋە `hio::tty` ھاسىل بويىچە مۇناسىۋەتلىك crate نىڭ تىپلىرىنى ئېچىپ قويىدۇ. `hio::time` `sleep`، `timeout` ۋە `interval` نى بېرىدۇ؛ `hio::topo` توپولوگىيە قىدىرىش، ئىشلىتىلىدىغان يادرو تىزىملىكى ۋە يادروغا باغلىنىشنى بېرىدۇ.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` بىلەن `hio::tty` ئالاھىدە ئارقىلىق مۇناسىۋەتلىك crate تىپلىرىنى كۆرسىتىدۇ. `hio::time` `sleep`، `timeout` ۋە `interval` نى تەمىنلەيدۇ؛ `hio::topo` توپولوگىيە بايقاش، ئىشلىتىشكە بولىدىغان يادرۆ تىزىملىكى ۋە يادرۆغا باغلاشنى تەمىنلەيدۇ.
 
 ## ھاسىل ئېغىز كونترولى
 
@@ -93,27 +93,27 @@ async fn main() -> io::Result<()> {
 | سىتاتىق       | `macro`                         | `Runtime`، پلاتفورت ئالاھىدە ناملىرى بىلەن ماكرو كىرىشى                          |
 | `macro`    | يوق                              | `#[hio::main]`، `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`، `MockRuntimeBuilder`، `run_each_mock` |
-| `sync`     | يوق                              | `hio::sync` يالغۇز يادرو سىنخرون ئاساسى                             |
-| `mesh`     | يوق                              | `hio::mesh` يادرو ئارلىق ئېڭىتىش                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` توختاش ۋە ئاسىنخرون قانال                           |
+| `sync`     | يوق                              | `hio::sync` يەككە يادرۆ ھەمبەھىرلىك پرىمىتىۋى       |
+| `mesh`     | يوق                              | `hio::mesh` يادرۆلار ئوتتۇرىسىدىكى پروگرامما تەقسىملىشىشى |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` توسۇۋالغان ۋە ئەسەلچە قانال             |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
-| `net`      | backend `net`                      | `hio::net` socket ئاساسى                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP ئاقىم ۋە كۈزىتىش                              |
-| `udp`      | `net`                           | `hio::udp` دېگرېم ۋە پارتا يوللاش-قىلىش                          |
-| `uds`      | `net`                           | `hio::uds` Unix دائىرىسى socket                             |
-| `dns`      | `net`، `udp`، `sync`            | `hio::dns` تەرجىمان                                    |
-| `fs`       | backend `fs`                       | `hio::fs` ئاسىنخرون ھۆججەت                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ئاقىم                                    |
-| `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` HTTP كلىئېنتى                               |
+| `net`      | تەگ قاتلام `net`              | `hio::net` سوكتېت ئاساسى                              |
+| `tcp`      | `net`                           | `hio::tcp` TCP ئاقىم ۋە كۈزۈش                        |
+| `udp`      | `net`                           | `hio::udp` ساناق قەدەم ۋە توپلۇق يوللاش/ئېلىش       |
+| `uds`      | `net`                           | `hio::uds` Unix دائىرىسى سوكتېتى                    |
+| `dns`      | `net`، `udp`، `sync`           | `hio::dns` تەرجىمان                                  |
+| `fs`       | تەگ قاتلام `fs`                 | `hio::fs` ئەسەلچە ھۆججەت                              |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ئاقىمى                                 |
+| `req`      | `tcp`، `dns`، `tls`، `fs`      | `hio::req` HTTP مۇشتەرىلىكى                           |
 | `req-json` | `req`                           | JSON تەلىپ تەڭى                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` سىگنال ئاقىمى                                 |
-| `shm`      | `chan`                          | `hio::shm` ئورتاق خاتىرى                                  |
-| `watch`    | backend `watch`                    | `hio::watch` مۇندەرىجە ۋە ئۇرغاتىلغان كۈزىتىش                          |
-| `proc`     | backend `proc`                     | `hio::proc` ۋاسىتە پروگرامما                                   |
-| `tty`      | backend `tty`                      | `hio::tty` تېرمىنال ئۇچۇرى                                  |
+| `signal`   | `hio_signal`                    | `hio::signal` سىگنال ئاقىمى                           |
+| `shm`      | `chan`                          | `hio::shm` ئورتاق ھۆججەتلىك ھەۋەس                      |
+| `watch`    | تەگ قاتلام `watch`              | `hio::watch` مۇنبەر ۋە ئورۇنلاشتۇرۇش كۈزىتىشى       |
+| `proc`     | تەگ قاتلام `proc`              | `hio::proc` بالا پروگرامما                           |
+| `tty`      | تەگ قاتلام `tty`               | `hio::tty` تېرمىنال ئۇچۇرى                           |
 | `ext`      | `fs`، `net` كېڭەيتىمى                | كېڭەيتىلگەن ھۆججەت ۋە socket تاللاشلىرى                                 |
 | `pass`     | `uds`                           | Unix دائىرىسى دەسكۇر ۆتكۈزۈش                                    |
-| `bare`     | `hio_bare`                      | يالغۇز ماشىنا backend                                             |
+| `bare`     | `hio_bare`                      | چىراي تەگ قاتلام                                      |
 | `full`     | ھەممىسى                            | تولۇق قۇرۇلۇش                                             |
 
 `target_os = "none"` پەقەت `bare`، `net`، `fs` ۋە `watch` كېسىكلەرنى رەسسىم: ئىگە ماشىنىغا ئالاھىدە `Runtime`، `chan`، `dns`، `mesh`، `signal`، `tls` ۋە `mock` يالغۇز ماشىنىدا ئىشلىتىلمەيدۇ، قوزغاتقاندا `compile_error!` بىلەن ئېنىق دىئاگنوز بېرىلىدۇ.

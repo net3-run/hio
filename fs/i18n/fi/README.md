@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hion asynkkinen tiedostojärjestelmätaso.
+hio:n asynkinen tiedostojärjestelmätaso.
 
 Se kattaa tallennusmoottorin kaikki levymuut vaatimukset yhden avauksen, parin osoitetun siirron ja joukon vapaatoimintojen avulla: siirton osoitteen mukainen luku ja kirjoitus, kolmitasoinen pysyvyys, tilan varaaminen, välimuistiohjeet, hakemistoluoonti, uudelleennimeäminen ja luettelu.
 
@@ -21,31 +19,30 @@ Kaikilla polkuparametreilla on omat itsenäiset elinkaarensa. Lyhytelinikäiset 
 - Kuljettaja on konteksti: `OpenOpt::new(driver)` muistaa kuljettajan ja `open` palauttaa suoraan `File`:n; `File` toteuttaa sekä `AsyncReadAtRentin`, `AsyncWriteAtRentin` että `AsDriverFile`:n – osoitteen mukainen luku ei siirrä osoitinta, ja useat lukijat voivat jakaa saman käsitteen.
 - Kolmitasoinen synkronointi: `sync_data` tyhjentää vain datan, `sync_barrier` luo metatiedotkin levylle ja `sync_all` ulottuu laitteen kirjoitusvälimuistin yli (macOS:ssa `F_FULLFSYNC`).
 - Ajaton sektorien kokoaminen: `DirectBufWriter` säilyttää sisäisesti sektorin mukaan tasattu välimuistin; täyden sektorin kirjoitettuaan se tyhjennetään välittömästi levylle. `flush` täyttää viimeisen lohkon `FlushMode`:n mukaan – joko nollatäytöllä tai lukemalla alkuperäinen sektori takaisin ja säilyttämällä sen peräpään tavut. Lämpimällä polulla ei ole joukkomatrikkia.
-- Pölöity virtaava luku ja kirjoitus: `FileBufReader` ja `FileBufWriter` lainaavat lohkoja [BufPoliista](https://docs.rs/hio_buf) tarpeen mukaan ja palauttavat ne heti tyhjennettynä; odottavassa tilassa olevat käsitteet eivät vie muistia.
+- Poolitu striimaava luku ja kirjoitus: `FileBufReader` ja `FileBufWriter` lainaavat lohkot [BufPool](https://docs.rs/hio_buf):sta tarpeen mukaan, palauttavat ne tyhjetessä, ja tyhjät käsitteet eivät vie muistia.
 - Ylisyöpiloton kopioiton: `send_file` asettaa vaatimuksia vain `SendFileDriverille`, `AsDriverFilelle` ja `AsDriverSockille`; se tarkistaa ensin, että tiedosto ja socket tulevat samasta kuljettajasta, ja luovuttaa sitten taustapään käynnistämään `sendfile`-, `SPLICE`- tai `TransmitFile`-siirron; tämä pakkaus ei siten riipu mistään verkkoprotokollopaketista.
 - Käsittelyn lineaarinen omistusoikeus: `close` kuluttaa käsittelyn ja odottaa ajurin asynkronista sulkemista; tuhoaminen puolestaan vapauttaa käsittelyn synkronisesti kutsuvassa säieessä `file_drop`:n kautta – ei allokaatiota, ei riippuvuutta suorittimesta.
 
-## Moduulirakenne
+## Tiedostorakenne
 
-- `src/error.rs`: `FsError`in `Io`-, `Closed`-, `InvalidSectorSize`- ja `DriverMismatch`-variantit, `Result`-alias ja muunnos `std::io::Error`iin.
+- `src/error.rs`: `FsError`:n `Io`, `InvalidSectorSize` ja `DriverMismatch`-haarat, `Result`-alias sekä muunnos `std::io::Error`:iin.
 - `src/opt.rs`: `OpenOpt`in ketjutettava rakentaja: luku ja kirjoitus, luonti, eksklusiivinen luonti, katkaisu, liittäminen perään, suora kirjoitus, välimuistiton tila ja oikeusbitit.
 - `src/file.rs`: `File`n avaus, osoitetut siirrot, täyttöluenta ja tyhjennyskirjoitus, synkronointi, katkaisu, varaaminen, ohjeistus, metatiedot ja sulkeminen.
 - `src/op.rs`: Koko tiedoston luku- ja kirjoitustoiminnot sekä hakeminhallinnan vapaatoiminnot, jotka ottavat kuljettajan ja polun.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ja `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ja `FileBufWriter`, jaettu keskeytysuudelleenyritys ja väliaikainen silmukka.
+- `src/watch.rs`: `FileWatch`, joka supistaa hakemistonvalvonnan yhden tiedoston nimeen.
 - `src/send_file.rs`: `send_file` ja `send_file_fallback`.
 - `examples/fs_direct.rs`: Täydellinen demo, jossa välimuistitonta kirjoitusta tehdään epätasoilla lohkoilla ja tulokset luetetaan takaisin ja tarkistetaan pölöytyneen lukijan kautta.
 
-## Käyttöesimerkki
+## Käyttö ja rajapinta
 
 Seuraava täydellinen ajettava esimerkki vastaa `examples/fs_direct.rs`:tä:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Kirjoita parittoman pituuden kappaleita ei-puskotuun tiedostoon sektorikohtaisella kirjoittajalla ja lue ne takaisin poolitullaan lukuun.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simuloitu päätepää säilyttää koko esimerkin muistissa, joten sitä voi ajaa missä tahansa ympäristössä ilman todellisia kuvauksia. Jokainen future
+//! ajetaan pienen silmukan avulla alla, ilman suorittimen kratea.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Kirjoittajalle annettujen kappaleiden pituudet, ei yhdenkään ole sektorikohtainen.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Hakemisto, johon esimerkki kirjoittaa.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Pollaa `fut`:ia silmukan vaiheiden välillä ja aja se loppuun.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Simuloitu päätepää hylkää ei-puskotun avauksen, kunnes päätepää julistaa tuen.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Minkä tahansa pituuden kappaleet, jotka striimaataan koko sektoreiksi.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Leikkaa viimeisen sektorin nollatäyte logiikkaiseen pituuteen.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Lue takaisin kerralla yhden poolilohkon kautta, saadaan täsmälleen ne tavut.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` poimii alkuaseman `hio_trait::OpenOpt`:n ja `driver` poimii sidotun kuljettajan.
+`raw_opt` noutaa alimman `hio_trait::OpenOpt`:n ja `driver` sitoutuneen kuljettimen.
 
 ### Osoitettu siirto ja tallennushallinta
 

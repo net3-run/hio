@@ -28,8 +28,8 @@ hio 运行时的缓冲区基础层，为单核事件循环提供对齐存储、�
 - `src/raw.rs`：`IoPair`，以及可选 `bytes` 依赖下的 `ByteBuf` 与 `ByteBufMut`。
 - `src/aligned.rs`：`ALIGN_4K` 与 `AlignedBuf`。
 - `src/slice.rs`：`Slice` 与读写两侧的切分扩展特征 `IoBufExt`、`IoBufMutExt`。
-- `src/local.rs`：`LocalBuf`、`LocalBufMut` 与令牌 `LocalRaw`、`LocalMutRaw`。
-- `src/pool.rs`：`BufPool`、`PoolCfg`、`PooledBuf`、`PooledRaw`、`SizeClass` 与 `CLASS_CNT`。
+- `src/local/`：`LocalBuf`、`LocalBufMut` 与令牌 `LocalRaw`、`LocalMutRaw`。
+- `src/pool/`：`BufPool`、`PoolCfg`、`PooledBuf`、`PooledRaw`、`SizeClass` 与 `CLASS_CNT`。
 - `src/managed.rs`：`ManagedBufPool` 与 `ManagedBuf`，供网络后端的托管接收缓冲复用；`new` 在构造时把 `buf_len` 解析成尺寸类并缓存，`acquire` 直接用该档借块，超出最大档位时报告不支持。
 - `src/comb.rs`：四个组合器特征，以及 `copy_managed` 与 `copy_managed_pooled`。
 - `examples/buf_basic.rs`：完整可运行演示。

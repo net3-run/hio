@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio exekuzio-denborako Linux atzeko-atala, zuzenean `io_uring` nukleo-interface zurinetan oinarritua; nukle bakarreko exekuzio-ziklorako topologia detekzioa, despertaketa hibridoa, fitxategi-txoko finkoak, TCP, nukleo TLS, UDP partida-prozesamendua eta segmentu-elkartzea, Unix domeinu socketak eta fitxategi asinkro-primitiboak ematen ditu.
+hio exekutatze-unearen Linux atzeko planoa, `io_uring` osatze-estilo gertaera-zikloa eta `epoll` prest-estilo gertaera-zikloa aldi berean emanez; nukle bakarreko exekuzio-zikloarentzat topo-detekzioa, hila arteko oihartzuna, fitxategi finko slotak, TCP, kernel TLS, UDP parteka-prozesatzea eta segmentu-agregazioa, Unix domeinu soketeak eta fitxategi asinkro primitiboak eskainiz.
 
-Osatutako nukleo-eskaerek buferak eta deskribatzaile-egoera izaten jarraitzen dute itzuli arte, eta ohiko sistema-hileek ez dute errikik eramatean. `hio_linux` erre-instantzia, airean dauden txokoak eta bufer-pila nukle lan bakarrean finko ditu; `LinuxWake` esnari-ekoizpena hile artean partekatzen da soilik; despertaketa lehentasunez atomo partekatutako esnari-ikurraren bidez doa, prozesu bereko nukle lanei mesu-errearen bidez osapen-gertaerak zuzenean bidali ahal izaten zaie.
+Argitalpen bakoitzak exekuzio-ingurunearen arabera automatikoki atzeko planoa hautatzen du: kernel berriek `io_uring` erabiltzen dute, zaharrek edo murriztutako kontainerrek `epoll`-era itzultzen dira. Bi zikloek publizitza-ak mota berak partekatzen dituzte; `LinuxDriver` eta eskuineko euskarri guztiak konpilazio-unean atzeko planoko enum-ak dira, protokolo gerokatza ez du ezarpenaren zehaztasunik jakitea behar.
+
+Osatze-estiloeko kernel eskaerek buferak eta deskribazio-egoera mantentzen dituzte itzulita arte; sistemaren hila arruntak ez du ziklorik. `hio_linux`-k ziklo-instantzia, zorian dauden slotak eta bufer-poola lan-nukle bakarrean finkatzen ditu, eta hila artean partekatzen den oihartzun-eskuineko euskarria `LinuxWake` da; oihartzuna lehenetsiz modu atomiko partekatuko esan-leiagatik doa, prozesu bereko lan-nukleak mezuen ziklotik gertaera-osatzea zuzenean bidali dezake.
 
 ## Ezaugarri nagusiak
 
+- Atzeko planen bikoiztze automatikoa: `LinuxBackend`-k automatikoa, `io_uring` behartua eta `epoll` behartua bereizten ditu; auto-moduak detekzio-emaia prozesu mailako hirutasuneko lehenetsi-biltegian gordetzen du (ezezaguna, erabilgarria, erabilgarri ez). Ezezaguna denean, `io_uring_disabled` lehenik egiaztatu eta gero ziklo erreal bat sortu; arrakastaz, erabilgarri gisa idatzi, gaitasun ukera erabilgarri ez gisa; erabilgarra denean zikloa zuzenean sortu, exekuzio-unean desgaituta badago erabilgarri ez gisa idatzi; erabilgarri ez denean zuzenean `epoll`-ra jo. Baliabide faltun bat-batena bakarrik itzulera egiten du, lehenetsi-biltegia ez aldatuz.
+- Failarekin itzulera: `io_uring_setup`-ek `ENOSYS`, `EPERM`, `EACCES` edo `EINVAL` itzuliko badu, irazteke erabilgarri ez gisa markatu eta `epoll`-ra aldatu; `io_uring_disabled=2` duten sistemetan ez da detekziorik egiten. Baliabide faltun bestelako erroreak alda gabe gora igotzen dira eta ez dira lehenetsi-biltegian gordetzen.
+- Euskarriek atzeko planen artean berehala akatsa: `epoll` zikloaren sokeeta edo fitxategi bat `io_uring` gidariari ematea `InvalidInput` ematen du; ziklo horrenak ez diren deskriptorerak ukitu gabe.
 - Nukleo-interface zuriak, zaparraztakerik gabe: bidalketa-ilarako elementuak, osapen-ilarako elementuak eta partekatutako erre-habeak nukleo ABIan byte-z-byte mapatuak, konpilazio-denborako tamaina eta desplazamendu-asserzioek egiaztatuz, hirugarrenen inguratze-libururik gabe.
 - Ezaugarri hitzartze graduala: erre-hasieratzeak nukleo-bertsioaren euskararen arabera `EINVAL` banderak atzera erakusten ditu, eragiketa-kode detekzioa eta erre-deskribatzaile erregistroa ahal den heinean gaituta, falta bada bide orokorrera itzulita.
 - Nukle arteko despertaketa hibrida: `LinuxWake`-k esnari-ikurra, `eventfd` eta helburu erre-deskribatzailea edaten ditu; helburu nuklea lo egonez gero ez du deitu-sistema eragiten, nukle lan artean `IORING_OP_MSG_RING` zero-ekoizpen mezuen bidez gureago da, ohiko hilek `eventfd`-ra itzultzen dira.
@@ -17,41 +20,43 @@ Osatutako nukleo-eskaerek buferak eta deskribatzaile-egoera izaten jarraitzen du
 - Slot bakarreko bilaketa: amaitu-gertaerak `get_checked_mut` deitu bakarriz kudea aldi berean egiaztatzen du eta slot lortzen du; askatutako edo iraungitutako amaituak zuzenean baztertzen dira, taula berriro bilatu gabe.
 - Desagerpen sinkronikoa: `LinuxFile`-k eta `LinuxSock`-k nukle bakarreko `Rc<OwnedFd>` partekatzen dute; bidalean dauden eragiketa bakoitzak kopuru bat darama; `Drop`-k lehenetsitako `file_drop` / `sock_drop` bidez deitu-hiletan seguru deuseztatzen du, ez du zereginak ilaratzen.
 - Inaktibo-baldintzatuko berreskura: `has_dirty_reclaim` soilik egia jartzen da slab-ek berreskura daitekeen orriak agertzen direnean, berreskura-hookak erregistratuta badaude, edo behin-behineko buffer-a mantentze-muga gainditzen duenean; bukle hutsa mugagabe blokeatu dezake huts egin gabe.
-- Ortogonal ezaugarri-tarteak: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` bakoitza banakako banderak kontrolatutako konpilazioa; Linux ez den helburuak modu normala konpilatzen ditu, `LinuxError` soilik esportatzen.
+- Ezaugarri ortogonaleen mataldiak: `uring`, `poll` eta `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` konpilatzen dira bereizita; ez-Linux helburuetan liburu hutsa konpilatzen da, goiko mailako lan-guneak platforma arteko egiaztapena burutzeko.
+- Hardware eta ingurune detekzioa: `tune` modulak `topology/core_type` eta `cpu_capacity` irakurtzen ditu Perf/Eff nukleak bereizteko (fitxategia falta bada edo balioa ezezaguna bada, guztia Perf gisa tratatzen da), prozesu honen cgroup v2-ren `cpu.max`-en (edo v1 `cpu,cpuacct` muntaipean `cpu.cfs_quota_us`) aintzinda katean CPU kotaketa egiaztatzen du, eta ACPI plataforma mailatik edo bateria egoeratik bide baxuko modua detektatzen du; `profile_env` emaitza `ProfileEnv` gisa osatzen du. `probe_eff_cpu_li` detekzio berean energia-efizientziako nukle zerrenda ematen du, `confine_eff_cpu` blokeatutako langileak multzo horretan mugatzen ditu, `bind_local_numa` lehen onartutako nuklearen NUMA nodoarentzat `MPOL_PREFERRED` ezartzen du, topologia dagoen deilek `bind_local_numa_node` erabiltzen dute nodoa zuzenean adierazteko; kernelak ez badu eusten, baimen eskasi edo nodoa muga kanpoan bada `false` itzultzen du, failatu gabe.
+- Linux primitibo partekatuek: topologia, ordua, seinale motorra, zuzeneko direktorio eskanatzea, prozesu jaiotzea, memoria partekatua, fitxategi-ikuskapena eta kernel TLS [hio_linux_sys](https://docs.rs/hio_linux_sys) moduan zentralizatuta inplementatuta daude; crate honek kontratu lotura eta berriro esportazioa egiten ditu soilik.
 
 ## Ezaugarri-banderek
 
-| Ezaugarri-izena             | Elkarrekin gaituta              | Gaitasun berriak                                                                                                                     |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Lehenetsita huts ezaugarria | Ezer ez                         | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                 |
-| `net`                       | Ezer ez                         | Zilindro fitxategi-txoko taula esparrua, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                               |
-| `tcp`                       | `net`                           | `TcpDriver` inplementazioa, bufer-erre jasotze kudeaketa (`ENOBUFS` berrizpina barne) eta `SEND_ZC` zero-kopiatze idatzi-itzulia     |
-| `ktls`                      | Ezer ez (`tcp` ere gaitu behar) | `SOL_TLS` / `TCP_ULP` gakoen instalazioa eta `AsKtlsFd`                                                                              |
-| `udp`                       | `net`                           | `UdpDriver` inplementazioa, 64 paka partida bidalketa/jasotzea, GSO/GRO segmentu-elkartzea eta blokeatze-gabea laster bidea          |
-| `uds`                       | `net`                           | `UdsDriver` inplementazioa, `AF_UNIX` bide eta abstraktu socketen asinkro elkarrizketa-igorpena                                      |
-| `fs`                        | Ezer ez                         | `LinuxFile`, `FsDriver` kokatu irakurketa/idazketa, `O_DIRECT`, `fsync`/`fdatasync`, aurretik-erreserbaketa eta direktorio kudeaketa |
+| Ezaugarri izena | Loturazkoa | Gaitasun berria |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Lehenetsitako ezaugarriak | `uring`, `poll` | Atzeko planen bikoiztzea aukeragarria |
+| `uring` | Ez | `io_uring` osatze-estilo zikloa, ziklo eragiketa kode arrunta `op_code` |
+| `poll` | `hio_epoll` | `epoll` prest-estilo zikloa |
+| `net` | Ez | Bi atzeko planek partekatzen duten `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` fitxategi finko slota-taula |
+| `tcp` | `net` | `TcpDriver`; `io_uring` bufer ziklo kudeatutako jasotzea (`ENOBUFS` berri-belarketa barne) eta `SEND_ZC`, `epoll` prest-motordun bidalketa-jasotzea |
+| `ktls` | Ez | `SOL_TLS` / `TCP_ULP` giltza ezarpena; `tcp` aldi berean aktibatuta badago `LinuxSock` `AsKtlsFd` inplementatzen du |
+| `udp` | `net` | `UdpDriver`, 64 pakuete parteka bidalketa-jasotzea eta blokeatze-esteko azpikarra; `io_uring`-rek GSO/GRO segmentu-agregazioa ere badu |
+| `uds` | `net` | `UdsDriver` inplementazioa, `AF_UNIX` bide eta abstraktu soketen asinkro konexio eta bidalketa-jasotzea |
+| `fs` | Ez | `LinuxFile`, `FsDriver` posizio finkoko irakurketa-idiotzea, `O_DIRECT`, `fsync`/`fdatasync`, aurre-esaera eta direktorio kudeaketa |
+| `signal` | Ez | `SignalDriver`, `LinuxSignal`; bi atzeko planek `sigaction` prozesalari eta oihartzun deskriptore slotak partekatzen dituzte |
+| `shm` | Ez | `ShmDriver` eta `LinuxShm` |
+| `proc` | Ez | `ProcSpawnDriver`, `proc_spawn` eta `proc_kill` |
+| `tty` | Ez | `TtyDriver` eta `LinuxRawGuard` |
+| `watch` | Ez | `WatchDriver`, direktorio-ikuskapena, prozesu amaiera itxaroten eta deskriptore arrunta itxaroten |
 
-`fs` eta `tcp` elkarrekin gaituta, `LinuxDriver`-k `SendFileDriver`-en inplementazio gainerakoa ematen du, hodi-pilaren bidez `splice` erabiliz fitxategitik socketa zero-kopiatze-transferentzia betetzeko.
+Gutxienez `uring` edo `poll` bat behar da, bestela Linux helburua konpilazioan failatuko du. `fs` eta `tcp` aldi berean aktibatuta badira, `LinuxDriver`-rek `SendFileDriver` berriago inplementatzen du: `io_uring`-rek pipeline-pool bidez `splice` egiten du, `epoll`-rek `sendfile` erabiltzen du.
 
 ## Fitxategi antolaketa
 
+Crate honek atzeko planaren aukeraketa eta euskarri portable geroka mantentzen ditu soilik; bi gertaera-zikloen inplementazioak berauten atzeko plan crateetan daude.
+
 - `src/lib.rs`: moduluen antolaketa, ezaugarri-banderek eta crate erroaren esportazio publikoak.
-- `src/error.rs`: `LinuxError` eta `io::Error`-ra transposizioa.
-- `src/topo.rs`: `LinuxTopo` topologia-azterketa (cgroup/cpuset aurreztak jarraituz) eta `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` nukleo-egiturak, konstanteak, `op_code` eta deitu-sistema inguratzeak.
-- `src/uring/ring.rs`: erre-memoria mapaketa, bidalketa eta osapen kursore aurreratzea.
-- `src/uring/mod.rs`: `LinuxPlatform` eta `LinuxDriver` gertaera-ziklo inplementazioa.
-- `src/wake.rs`: atomo esnari-ikurra, `eventfd` eta mesu-erre despertaketa inplementazioa, `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` utzi-berreskuratze egoera-makina eta muga-ordura primitiboak.
-- `src/net.rs`: fitxategi-txoko esparru taula, `LinuxSock`, `UnboundSock`, `LinuxBufPool` eta `NetDriver`.
-- `src/bufring.rs`: nukleo erregistro bufer-erre `PbufRing` eta txoko berreskuratzea.
-- `src/tcp.rs`: `TcpDriver`, bektore bidalketa/jasotzea eta `MSG_FASTOPEN` elkarrizketa.
-- `src/tcp_zc.rs`: kudeatutako jasotzea, bufer-erre `ENOBUFS` auto-osaketa eta `SEND_ZC` zero-kopiatze bidalketa.
-- `src/ktls.rs`: `SOL_TLS` gako-egiturak eta `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO kontrol-mesuen kodetzeketa/ekodetzeketa eta euskaririk gabeko nukleoak auto-itzulia.
-- `src/uds.rs`: `UdsDriver` eta orpha elkarrizketa jasotze-deskribatzaile berreskuratzea.
-- `src/fs.rs`: `LinuxFile` eta `FsDriver` fitxategi, direktorio eta sinkronizazio asinkro-primitiboak guztiak.
-- `src/splice.rs`: hodi-pilaren kudeaketa eta `SendFileDriver`.
+- `src/tune.rs`: P/E nukle mota eta energia-efizientziako nukle zerrenda, cgroup CPU kotaketa, bide baxuko egoera eta NUMA lokal lotura detekzioa.
+- `src/select/mod.rs`: `LinuxBackend` aukeraketa, detekzio bakarrekoa, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` eta euskarri enumerazio guztien kontratu aurrebidalketa.
+- `src/select/net.rs`: Bi atzeko planek partekatzen duten `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, eta `LinuxSock`-ren `AsKtlsFd` giltza ezarpena.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: gidari kontratu bakoitza atzeko plan uneko arabera `io_uring` edo `epoll`-ra aurrebidaltzen du.
+- Topologia, ordua, seinale motorra, zuzeneko direktorio eskanatzea, prozesu jaiotzea, memoria partekatua, fitxategi-ikuskapena eta kernel TLS hio_linux_sys-ek inplementatzen ditu; crate goitik `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` eta kTLS interfazeak berriro esportatzen ditu soilik.
+- `io_uring` osatze-estilo inplementazioa (kernel ABI, zikloa, uzte-egitea, oihartzuna, sokeetak, bufer zikloa eta fitxategi primitiboak) [hio_uring](https://docs.rs/hio_uring) daude.
+- `epoll` prest-estilo inplementazioa [hio_epoll](https://docs.rs/hio_epoll) daude.
 - `examples/wake_cancel.rs`: hile arteko despertaketa, asinkro egin-ezera eta muga-ordura bufer bueltaren adibidea.
 
 ## Erabileraren eta interfazeak
@@ -59,7 +64,7 @@ Osatutako nukleo-eskaerek buferak eta deskribatzaile-egoera izaten jarraitzen du
 Hurrengo osoko funtzionamenduko adibidea `examples/wake_cancel.rs`-rekin bat dator:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Linux gertaera-ziklo bakarrean nahasita oihartzuna, asinkro egin-rik egin ez eta muga bufer itzulketa.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Demo funtzioa.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Egin-rik egin ez arrunta eta muga slotak osatze-estilo atzeko planan soilik daude.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Sistemaren hila arruntak ez du ziklorik, beraz gertaera-zenbaketa igo soilik egin dezake.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Asinkro egin-rik ekin ez ziklo berean osatzen da.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Mugak bufer bizirik mantentzen du, iritsita ondoren alda gabe itzultzen du.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Atzeko planaren aukeraketa
+
+- `LinuxBackend::Auto` lehenetsi detekzioa: ingurumen aldagai `HIO_LINUX_BACKEND` lehenetsiz, ondoren `/proc/sys/kernel/io_uring_disabled` irakurten da, azkenik `io_uring_setup` erreal batek balioztatzen du; arrakastaz sortutako zikloa zuzenean erabiltzen da, detekzio-ziklo gehigarria sortu gabe.
+- `HIO_LINUX_BACKEND`-k `auto`, `uring`, `io_uring`, `epoll` eta `poll` onartzen ditu; beste balioek `InvalidInput` itzultzen dute.
+- `LinuxDriver::with_backend`-ek atzeko planoa zuzenean behar daiteke; konpilatu gabeko atzeko planoa eskatzeak `Unsupported` itzultzen du.
+- `LinuxDriver::backend`-ek erabiltzen den `IoUring` edo `Epoll` itzultzen du.
+- `LinuxPlatform::new_driver` `LinuxDriver::new` baliokidea da, auto modua erabiltzen du.
+
 ### Oinarrizko gidaria eta nukle arteko despertaketa
 
 - `LinuxPlatform`-k `Platform` inplementatzen du, `new_driver` bidez hile unearrari lotutako `Rc<LinuxDriver>` eta hile artean pasatzen den `LinuxWake` sortzen ditu.
-- `LinuxDriver`-k `IoDriver` inplementatzen du (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), eta `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` eta egoera-ikusmen metodoak ematen ditu (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake`-k `RemoteWake` inplementatzen du, `wake` ohiko hileentzako, `wake_from_core` gidaria deitzen den hilean mantentzen denean mesu-errearen bidez zuzeneko bidalketa bultzatzen du.
+- `LinuxDriver`-k `IoDriver` inplementatzen du (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), eta `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` eta egoera behaketa moduak (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) eskaintzen ditu. `epoll` atzeko planak ez du ziklo slot arruntik; behaketa modu hauek zerua edo `false` itzultzen dute, bidalketa moduek `Unsupported` itzultzen dute.
+- `LinuxWake`-k `RemoteWake` inplementatzen du; `wake` hila arruntentzat, `wake_from_core` deileak gidaria du eta bi aldeak `io_uring` badira mezuen ziklo zuzeneko mezuekin lehenetsi egiten du, bestela `eventfd`-era itzultzen da.
 - `op_code` barneko probak erabiltzen dituen `io_uring` eragiketa-kode konstanteak erakusten ditu.
 
 ### Topologia detekzioa eta erlojua
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` ezaugarria gaitu behar da.
 
-- `UnboundSock`-k `io_uring` errerik ez duen oinarrizko socket-deskribatzailea inguratzen du (`AsRawFd` eta `AsFd` inplementatuz, `domain` / `sock_type` protokolo familia eta mota ikusteko), `sock_adopt` bidez helburu nuklerako migrazioa egiten daiteke.
-- `LinuxSock`-k aukera-kide fitxategi-txoko indeixe lotua darama (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), jabetza-deserafektaketan automatikoki txoko erregistroa ezabatzen eta deskribatzailea ixten du.
-- `LinuxBufPool` eta `LinuxManagedBuf` orrialde eremategi menpeko jasotze-bufferak ematen ditu; nukleo bufer-erre erregistroa euskaratzen du (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver`-k `NetDriver` inplementatzen du (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` lehenetsia), eta fitxategi-taula finkoaren ikusmen- eta polinkeo-interfazea ematen du (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` gertaera-ziklo zehatz batean ez lotutako sokeeta deskriptore oina inguratzen du (`AsRawFd` eta `AsFd` inplementatuz, `domain` / `sock_type` protocoloaren familia eta mota ikusteko); `sock_adopt` bidez helburu nukleara migratu daiteke.
+- `LinuxSock` `io_uring` edo `epoll` aldakizunak osatzen du; `raw_fd`, `domain`, `sock_type` eta `detach_fd` eskaintzen ditu. `io_uring` aldakizunak fitxategi finko slot indezia `fixed_idx` ere badu; jabetza destruitzean slot-a automatikoki deskisteatzen eta deskriptorea itxiten du.
+- `LinuxBufPool` eta `LinuxManagedBuf` orrialde areto menpe kudeatutako jaso-buferak eskaintzen dituzte; `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` behatzen dira. `io_uring` aldakizunak `pbuf_active`, `enobuf_cnt` eta zuzeneko `alloc` ere baditu; `epoll` aldakizunak kernel byte adierazpen bidez beharrezka aranditzen du.
+- `LinuxDriver`-ren bi atzeko planek `NetDriver` inplementatzen dute (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, lehenetsitako `sock_drop`); fitxategi taula finko behaketa (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll`-n zerua itzultzen du.
 
 ### TCP transferentzia eta nukleo-zifratzea
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### Fitxategi eragiketak eta zero-kopiatze bidalketa
 
-- `fs` ezaugarria gaitzean `LinuxFile` (`raw_fd` eta `AsRawFd`) esportatzen da; `LinuxDriver`-k `FsDriver` inplementatzen du eta `direct_supported` detekzioa, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` eta `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` bidez), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` lehenetsia, eta `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` ematen ditu.
-- `fs` eta `tcp` elkarrekin gaituta, `LinuxDriver`-k `SendFileDriver::send_file_raw` inplementatzen du, nuklo-barne hodi bikoteak cachean mantenduz eta `splice` bidez fitxategi-tartea streaming socketa arte asinkro transferitzen du.
+- `fs` ezaugarria aktibatuta `LinuxFile` esportatzen da (`raw_fd` eta `AsRawFd`); `LinuxDriver`-k `FsDriver` inplementatzen du, `Cap::direct_io` egia denean, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring`-n `SyncMode::Data` eta `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` bidez, `epoll`-n dagokion `fdatasync`, `SyncMode::Full` `fsync` bidez), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, lehenetsitako `file_drop`, eta `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `fs` eta `tcp` aldi berean aktibatuta badira, `LinuxDriver`-k `SendFileDriver::send_file_raw` inplementatzen du: `io_uring`-k nukle barruko pipeline-pareak cachean gordetzen ditu eta `splice` bidez fitxategi tartea asinkro gisa itsasteko sokeetara garatzen du; `epoll`-k `sendfile(2)` erabiltzen du zero-kopia bide bera burutzeko.
+- `io_uring`-k bufer finkoak onartzen ditu: `register_buf_li` `IoSliceRaw` zerrenda bidez `IORING_REGISTER_BUFFERS` erregistratzen du, `file_read_fixed_at` eta `file_write_fixed_at` slot indeiziaren bidez `READ_FIXED` / `WRITE_FIXED` bidez joaten dira, transferentzia bakoitzeko orrialde-muine gastua ekidetzeko; `unregister_buf_li` deskisteatzen du, gidari destruitzean zikloa itxi aurretik automatikoki deskisteatuko da.
+- `register_buf_li` `unsafe` modua da: erregistro denburuan bufer helbidea eta luzeak baliozkoak izan behar dira, askatu edo berri-berdezina ezin dira. `epoll` atzeko planak ez du bufer finko taularik; erregistroak `Unsupported` itzultzen du, deskisteak huts-egintza da.
 
 ### Linux ez dena xutara-eraikuntza
 
-Linux ez den helburuetan gidariak, sareak eta fitxategi-motak ez dira esportatzen, `LinuxError` eta `From<LinuxError> for io::Error` soilik mantentzen dira, goiko lan-gunea macOS, Windows etab. inguruetan plataforma arteko konpilazioa eta egiaztaketa burutzea bermatzeko.
+Ez-Linux helburuetan gidariak, sare eta fitxategi motak ez dira esportatzen; crate gorputza hutsa da, goiko lan-guneak macOS, Windows eta antzeko inguruneetan platforma arteko konpilazioa eta egiaztapena burutzeko.

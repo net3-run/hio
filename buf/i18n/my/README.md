@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio runtime ၏ buffer foundation layer။ single-core event loop အတွက် aligned storage၊ compact views၊ non-atomic local owners၊ page-aligned page block pools နှင့် zero-boxing read/write combiners များကို provide လုပ်သည်။
+hio runtime ၏ buffer အခြေခံ layer ဖြစ်ပြီး single-core event loop အတွက် aligned storage, compact view, non-atomic local owner, page-aligned page block pool, နှင့် boxing လွတ်သော read/write combinator များကို supply လုပ်သည်။
 
-completion-based read/write call တွင် kernel က buffer ကို hold လျက်ရှိချိန်အတွင်း user-space မှာ exclusive pointer များကို leave မရဘဲ၊ return ဖြစ်ပြီးနောက် buffer ကို မူရင်းအတိုင်း hand back လုပ်ရသည်။ `hio_buf` သည် constraints များကို type အဖြစ် codify လုပ်သည် - address သည် lifetime တစ်လျှောက် stable ဖြစ်နေပြီး၊ ownership ကို overall hand out ပြီးမှ rebuild လုပ်ကာ၊ failure သို့မဟုတ် cancellation ၌ allocation leak မဖြစ်စေ။
+completion-based read/write call များတွင် kernel က buffer ကို hold နေစဉ် user-space မှာ exclusive pointer ကို မချန်ထားရပါ။ ပြန်ရောက်ပြီးနောက် buffer ကို မူလအတိုင်း ပြန်လှပ်ရသည်။ `hio_buf` သည် ဤ constraints များကို type များတွင် encode လုပ်ထားသည် - address သည် lifecycle အတွင်း stable ဖြစ်ပြီး ownership ကို တစ်ကြိမ်တည်း handover လုပ်ပြီး ပြန် build လုပ်သည်၊ failure သို့မဟုတ် cancellation ဖြစ်လျှင် allocation leak မဖြစ်စေပါ။
 
 ## အဓိက features
 
@@ -12,30 +10,36 @@ completion-based read/write call တွင် kernel က buffer ကို hold �
 - address stable - inline payload ကို kernel သို့ hand over ခံမခင် shared block သို့ promote လုပ်ပြီး၊ token ကို move out လျှင် pointer မ invalidate ချေ။
 - compact views - offsets များကို `u32` ဖြင့် store လုပ်ပြီး၊ slicing ထပ်လုပ်လျှင် allocate မလုပ်တော့။
 - non-atomic counting - single core အတွင်း plain integer များဖြင့် owner count မaintain လုပ်ပြီး၊ atomic instruction များကို save လုပ်သည်။
+- compact mutable owner - `LocalBufMut` သည် tagged `Backing` ကိုသုံး၍ "raw allocation" နှင့် "shared header" ကို 32 byte အတွင်း သိပ်သည်းစွာ ထည့်သွင်းထားပြီး front reclaim အတွက် base address field သီးသန့် မလိုတော့ပါ။
+- single allocation freeze - `LocalBufMut::with_shared_cap` သည် header နှင့် payload ကို တစ်ကြိမ်တည်း allocation လုပ်ပြီး `freeze` တွင် header မူလအတိုင်း handover လုပ်သည့်အတွက် allocation ၂ကြိမ်မြောက် မလိုတော့ပါ။
+- active block statistics - `BufPool::total_live_block_cnt` သည် size class ၅ မျိုး၏ in-use block အရေအတွက်ကို စုစည်းတင်ပြသည်။
 - pooled zero-copy - freeze သည် ownership ကို transfer လုပ်ခြင်းသာဖြစ်ပြီး၊ block သည် last view ကို release ပြီးမှ return လုပ်ရသည်။
 - idle reclamation - active high-water mark အပေါ် မူတည်၍ unmap လုပ်ရမလဲ resident pages များကို in-place discard လုပ်ရမလဲ ဆုံးဖြတ်သည်။
+- page size တစ်တန်းတည်း - `page_byte` သည် process base page ကို ဖတ်မိတ်ပြီး၊ `io_align` သည် base page နှင့် `ALIGN_4K` ကြားတွင် နှိုင်းရအကြီးကို ယူသည်၊ `page_round_up` / `page_round_down` များသည် page block mapping နှင့် reclaim span အတွက် သုံးသည်။ Apple Silicon ၏ 16 KiB page များကို 4 KiB ဟု မတွက်ပါ။
 - failure ၌ buffer မလျစ်မလပ် - combiner သည် error နှင့် buffer ကို one ဖြင့် hand back လုပ်သည်။
 - optional `bytes` - `Bytes` နှင့် `BytesMut` များအတွက် wrapper များကို provide လုပ်သည်။
+- default သည် `no_std` + `alloc` - OS target မရှိလည်း compile လုပ်နိုင်ပြီး၊ `std` သည် standard library error conversion များကို ပေါင်းထည့်သည်။
 
 ## File layout
 
 - `src/lib.rs` - module exports၊ public type များအားလုံးကို crate root မှ import လုပ်သည်။
 - `src/error.rs` - `BufError` နှင့် `io::Error` သို့ conversion။
-- `src/sys.rs` - private syscalls၊ hugepage hints၊ page block mapping နှင့် release၊ resident page discard။
+- `src/sys.rs` - private system call များနှင့် page size cache, large page hint, page block mapping နှင့် release, resident page discard။
 - `src/raw.rs` - `IoPair`၊ optional `bytes` dependency တွင် `ByteBuf` နှင့် `ByteBufMut`။
 - `src/aligned.rs` - `ALIGN_4K` နှင့် `AlignedBuf`။
 - `src/slice.rs` - `Slice` နှင့် read/write နှစ်ဘက်လုံးအတွက် slicing extension traits `IoBufExt`၊ `IoBufMutExt`။
 - `src/local.rs` - `LocalBuf`၊ `LocalBufMut` နှင့် tokens `LocalRaw`၊ `LocalMutRaw`။
 - `src/pool.rs` - `BufPool`၊ `PoolCfg`၊ `PooledBuf`၊ `PooledRaw`၊ `SizeClass` နှင့် `CLASS_CNT`။
+- `src/managed.rs` - `ManagedBufPool` နှင့် `ManagedBuf`, network backend ၏ managed receive buffer reuse အတွက်။ `new` တွင် `buf_len` ကို size class အဖြစ် parse လုပ်ပြီး cache ထားသည်၊ `acquire` တွင် ထို tier ထဲမှ block ကို တိုက်ရိုက် borrow လုပ်သည်၊ max tier ကို ဖြတ်လွန်လျှင် unsupported ဟု report လုပ်သည်။
 - `src/comb.rs` - combiner traits ၄ခု၊ `copy_managed` နှင့် `copy_managed_pooled`။
 - `examples/buf_basic.rs` - complete runnable demo။
 
 ## Usage နှင့် Interface
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf` ၏ core များကို walkthrough - aligned storage နှင့် compact view, non-atomic local owner,
+//! page-aligned page block pool, နှင့် borrowing-based stream combinator,
+//! မူလအားလုံးကို fragmented simulated transfer ပေါ်တွင် simple single-file executor ဖြင့် drive လုပ်သည်။
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// current thread ပေါ်တွင် `fut` ကို completion အထိ drive လုပ်သည်။
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// အောက်ပါ simulated transfer များစနစ်စီသည် wake မစောင့်ဘဲ ပြီးဆုံးပြီး၊ busy loop တစ်ခုလုံလောက်သည်။
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// fragment source - `read` တစ်ကြိမ်အတွက် `frag` byte အထိ handover လုပ်နိုင်သည်။
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: payload ထဲမှ `pos` စတင်သည့်နေရာတွင် `take` byte အရေအတွက် readable ဖြစ်သည်၊
+    // target buffer တွင် `buf_cap()` byte အရေအတွက် writable ဖြစ်သည်။
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: အပေါင်းက copy သည် ပထမ `take` byte များကို စတင် init လုပ်သွားသည်။
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// fragment destination - `write` တစ်ကြိမ်အတွက် `frag` byte အထိ receive လုပ်နိုင်သည်။
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: split ပြီးနောက် self-owned buffer တစ်ခုချင်းစီသည် valid entry တစ်ခုနှင့် တိုက်ဆိုင်ပြီး၊
+      // `take` သည် ထို readable range အတွင်း ဆက်မတည်း နေမည်။
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` သည် ဤ call တွင် restore မလုပ်သော token တစ်ခုတည်းဖြစ်သည်။
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// managed source - `fill_buf` သည် `frag` byte အထိ window ကို borrow လုပ်သည်။
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // aligned storage နှင့် compact view။ `slice_mut` သည် writable window ကို ဖွင့်ပြီး၊
+  // `read_exact` သည် fill လုပ်သည်၊ `into_inner` သည် owner ကို ပြန်လှပ်ပြီး၊ ပြီးနောက် `slice`
+  // တွင် init ပြီးသော prefix ကို ဖတ်မိတ်ပြီး allocation ၂ကြိမ်မြောက် မလိုတော့ပါ။
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // self-owned buffer ၂ ခုကို scatter-gather vector တစ်ခုအဖြစ် merge လုပ်ပြီး call တစ်ကြိမ်အတွက် သုံးသည်။
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // local owner။ frozen prefix နှင့် frozen tail သည် allocation တစ်ကြိမ်တည်းကို share လုပ်ပြီး၊
+  // slice မည်သို့မျှ copy မဖြစ်စေ၊ block သည် unique owner ဖြစ်သောအခါ reclaim လုပ်သည်။
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // page block pool။ tier အငယ်ဆုံးသင့်တော်သော block တစ်ခုကို ယူပြီး fragmented read ဖြင့် fill လုပ်ကာ copy မရှိဘဲ freeze ၎
+  // frozen view drop လုပ်သောအခါ block ကို ပြန်လှပ်ပြီး idle page block region သည် အလွတ် trim လုပ်ပြီးနောက် mapping ကို unmap လုပ်သည်။
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // borrowing-based combinator။ `read_exact` ဖြင့် fragment source ကို fill ပြီး၊ `write_all` ဖြင့် fragment destination ကို drain၊
+  // `copy_managed_pooled` ဖြင့် managed reader ၏ window ကို pooled block တစ်ခုတည်းမှ ဖြတ်သန်းစီးဆင်းစေသည်။
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-complete runnable demo ကို [examples/buf_basic.rs](../../examples/buf_basic.rs) တွင် ကြည့်ရှုပါ။
+လုံးဝ run လုပ်နိုင်သော demo အတွက် [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) ကို ကြည့်ပါ။
 
 ## Interface
 
@@ -300,18 +301,17 @@ complete runnable demo ကို [examples/buf_basic.rs](../../examples/buf_basi
 - `cap` / `len` / `is_empty` - capacity၊ visible length နှင့် empty check။
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice` - first byte address နှင့် visible prefix။
 - `clear` / `truncate` / `set_len` - bytes အားလုံးကို hide၊ truncate၊ visible length adjust လုပ်သည်။ `set_len` သည် `unsafe` ဖြစ်ပြီး၊ capacity ကျော်လွန်လျှင် capacity သို့ truncate လုပ်သည်။
-- `hint_hugepage` - kernel ကို hugepage ဖြင့် allocation ကို support လုပ်ရန် request လုပ်သည်။ `false` သည် unsupported၊ rejected သို့မဟုတ် hint လုပ်ရန် bytes မရှိခြင်းကို ဖော်ပြသည်။
 
 empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို သုံးပြီး၊ zero-length slice သည် valid ဖြစ်နေတုန်းပင်။ `Deref`၊ `AsRef` နှင့် `AsMut` များအားလုံးသည် visible prefix သို့ point လုပ်သည်။ `IoBuf` token သည် address၊ capacity နှင့် length ဖြစ်ပြီး၊ `IoBufMut` သည် capacity တစ်ခုလုံးကို kernel သို့ hand over လုပ်သည်။
 
 ### Compact Views
 
-`Slice<B>` သည် underlying buffer အပေါ်တွင် `start..end` ကို store လုပ်ပြီး၊ offset ၂ခုကို `u32` အဖြစ် compress လုပ်သည်။ `Slice<Vec<u8>>` သည် 32 bytes ဖြစ်ပြီး၊ slicing ထပ်လုပ်လျှင် allocate မလုပ်။
+`Slice<B>` သည် underlying buffer နှင့်တစ်ပါတမ်းတွင် `start..end` ကို သိမ်းထားပြီး၊ offset ၂ ခုကို `u32` အဖြစ် သိပ်သည်းစွာ ပေါင်းစည်းထားသည်၊ `Slice<Vec<u8>>` သည် 64-bit target တွင် 32 byte ဖြစ်ပြီး 32-bit target တွင် 20 byte ဖြစ်ကာ၊ ပြန်လည် slice ချလျှင် allocation မဖြစ်ပါ။
 
 - `Slice::new` / `new_mut` - initialized prefix နှင့် writable capacity အပေါ် မူတည်၍ range ကို check လုပ်သည်။ out-of-bound ဖြစ်လျှင် `BufError::SliceOutOfBound` ကို return လုပ်ပြီး၊ tail offset ကို `u32` မှာ ဝင်သွားမည်မဟုတ်လျှင် `CapOverflow` ကို return လုပ်သည်။
 - `into_inner` / `as_inner` / `as_inner_mut` - owner ကို take back သို့မဟုတ် borrow လုပ်သည်။ နောက် ၂ခုသည် view အပြင် ကူးပြောင်းသည်။
 - `start` / `end` / `range` - view ၏ underlying buffer အတွင်း absolute offset များ။
-- `sub_slice` / `sub_slice_mut` / `flatten` - slicing ဆက်လုပ်သို့မဟုတ် ၂-layer view များကို ၁-layer အဖြစ် combine လုပ်သည်။
+- `flatten` - view ၂ထပ်ကို ၁ထပ်အဖြစ် merge လုပ်ပြီး၊ offset များသည် outermost buffer အတွက် relative ဖြစ်သည်။
 - `IoBufExt::try_slice` / `slice` - read-only buffer တိုင်းအတွက် view ကို slice လုပ်သည်။ `slice` သည် out-of-bound ဖြစ်လျှင် panic လုပ်သည်။
 - `IoBufMutExt::try_slice_mut` / `slice_mut` - writable buffer တိုင်းအတွက် writable view ကို slice လုပ်သည်။
 
@@ -354,6 +354,15 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 
 `LocalMutRaw` သည် kernel သို့ hand over လုပ်ရန် token ဖြစ်သည်။ `LocalBufMut` ၏ `into_raw` သည် visible prefix ကို hand over လုပ်ပြီး၊ `into_raw_mut` သည် capacity လုံးလျှားကို hand over လုပ်သည်။
 
+### Page Size နှင့် Alignment
+
+`ALIGN_4K` (4096) သည် direct I/O ၏ minimum alignment တစ်ခုတည်းသာဖြစ်ပြီး kernel base page နှင့်တူ မဟုတ်ပါ - Apple Silicon ၏ base page သည် 16 KiB ဖြစ်ပြီး arm64 Linux အချို့တွင် 64 KiB ဖြစ်သည်။ `PageArena` ၏ mapping length, `discard_range` ၏ reclaim span, နှင့် backend ၏ `F_NOCACHE` / direct write offset များသည် base page ဖြင့် တွက်ချက်ရပါမည်။
+
+- `page_byte` - current process ၏ base page, Unix တွင် `sysconf(_SC_PAGESIZE)` ဖြင့် resolve လုပ်သည်။ `feature = "std"` တွင် `OnceLock` သုံး၍ တစ်ကြိမ်တည်း cache လုပ်ပြီး၊ `no_std + alloc` build တွင် ကြိမ်စီ query လုပ်ကာ `OnceLock` မသုံးပါ။ Windows, Miri, နှင့် bare metal တွင် `ALIGN_4K` သို့ fallback လုပ်သည်။
+- `io_align` - `ALIGN_4K.max(page_byte())`, direct I/O နှင့် descriptor-level no-cache transfer များအားလုံး ၎ granularity ကို သုံးသည်။
+- `page_round_up` / `page_round_down` - length ကို base page အပြည့်အလုံသို့ အပေါ်သို့/အောက်သို့ round လုပ်သည်။ အပေါ်သို့ round လုပ်ရာ overflow ဖြစ်လျှင် `usize::MAX` သို့ saturate လုပ်ပြီး၊ allocation လိုအပ်လျှင် layout check ဖြင့် မပြစ်တော့ပါ။
+- `PageArena` - `try_new` သည် capacity ကို base page အပြည့်အလုံသို့ အပေါ်သို့ round လုပ်ပြီး၊ `len` သည် အမြဲ base page ၏ multiple ဖြစ်သည်။ `discard_range` သည် အတွင်းဘက်သို့ base page အပြည့်အလုံအထိသာ shrink လုပ်ပြီး၊ cross-page range များသည် မသေဆုံးသေးသော sub-page data ကို မပျက်စေပါ။
+
 ### Page Block Pool
 
 `SizeClass` သည် block size tiers ၅ခုရှိပြီး၊ `CLASS_CNT` သည် 5 ဖြစ်သည်။
@@ -375,12 +384,14 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 - `trim_idle_rss` - monotonic nanosecond reading ကို receive လုပ်ပြီး၊ integer exponentially weighted moving average ဖြင့် high water mark ကို estimate လုပ်ကာ၊ idle page block arenas များ၏ mapping ကို unmap လုပ်သို့မဟုတ် resident pages များကို in-place discard လုပ်ပြီး၊ reclaimed quantity ကို return လုပ်သည်။
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt` - active blocks၊ mapped page block arenas နှင့် mapped byte count များ။
 - Clone လုပ်လျှင် handle count +1 သာဖြစ်သည်။ last handle ကို release လျှင် fully idle ဖြစ်သော page block arena များကို immediately unmap လုပ်ပြီး၊ busy ဖြစ်သော page block arena များသည် last block ကို return လုပ်ချိန်တွင် self-release လုပ်သည်။
-- `ReclaimHook` ကို implement လုပ်ပြီး၊ `on_reclaim` ကို `trim_idle_rss` သို့ forward လုပ်သည်။
+- `PoolInner` သည် `ReclaimHook` ကို implement လုပ်ပြီး၊ `BufPool` ၏ `on_reclaim` သည် `trim_idle_rss` သို့ forward လုပ်သည်။
+- `reclaim_weak` - shared pool state နှင့် ချိတ်ဆက်ထားသော `Weak<dyn ReclaimHook>` ကို return လုပ်သည်。hook သည် page block arena နှင့်တစ်ပါတည်း ပြင်ဆင်ပြီး၊ driver က reclaim hook ကို register လုပ်ရာတွင် `Weak` အတွက်သာ ဖြစ်သည့် `Rc<BufPool>` ကို ထပ်မံသိမ်းရန် မလိုတော့ပါ。
 
 `PooledBuf` သည် lend out ချက် writable block ဖြစ်ပြီး၊ destructor၊ freeze သို့မဟုတ် token release ၏ ဘယ်တစ်ခုဖြစ်မှ block ကို page block arena သို့ return လုပ်သည်။
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate` - visible length၊ block size၊ tier နှင့် length adjustments။
 - `as_slice` / `as_mut_slice` / `set_len` - visible bytes နှင့် `unsafe` length adjustment။
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr` - block တစ်ခုလုံး၏ uninitialized view နှင့် first byte address, `len` ဖြင့် truncate မလုပ်ပါ။ headroom/tailroom ကို retain လုပ်ထားသော caller များသည် `len` သည် 0 ဖြစ်ချိန်တွင်လည်း arbitrary offset ကို တိုက်ရိုက် address လုပ်နိုင်ပြီး၊ base address ကို မိမိဘာသာ cache လုပ်ရန် မလိုပါ။
 - `freeze` - visible bytes များကို `LocalBuf` အဖြစ် freeze လုပ်ပြီး၊ header ကို custom free callback ပါသော block header အဖြစ် ပြောင်းသည်။ pool handles အားလုံး release ချိန်ဖြစ်စေ၊ last view ကို destructor ၌ block ကို မူရင်း page block arena သို့ return လုပ်သည်။ empty value သည် တိုက်ရိုက် return လုပ်သည်။
 - `IoBuf`၊ `IoBufMut` နှင့် `SetLen` ကို implement လုပ်သည်။ token `PooledRaw` သည် block တစ်ခုလုံးကို hold လျက်ရှိသည်။
 
@@ -390,7 +401,7 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 
 - `read_exact` - `0..buf_cap()` ကို ပြည့်အောင် ဖြည့်သည်; ပထမ pass တွင် buffer ကို တိုက်ရိုက် stream သို့ pass လုပ်ပြီး `Slice` မထည့်၊ ပြည့်သွားပါက return လုပ်၊ partial read သို့ `Interrupted` ဖြစ်သည့်အခါသာ continuation loop သို့ ပြောင်းသည်; capacity ကို zero ဖြစ်ပါက success တိုက်ရိုက် return လုပ်၊ `u32::MAX` ကို ဖျက်ဖြတ်ပါက pass လုပ်မည့်အခါမှ ပယ်ဖျက်သည်; source ကို အစောပိုင်းတွင် ပြီးဆုံးပါက `UnexpectedEof` report လုပ်၊ stream ကို buffer ကို သေးသွားပါက `InvalidData` report လုပ်သည်။
 - `write_all` - initialized prefix တစ်ခုလုံးကို write လုပ်သည်; ပထမ pass တွင် buffer ကို တိုက်ရိုက် pass လုပ်၊ တစ်ကြိမ်တည်းတွင် ပြီးပါက return လုပ်; receiver က ဟပ်သော်လည်း byte (၁) မခံစားပါက `WriteZero` report လုပ်သည်။
-- `write_vec_all` - `total_len` အတိုင်း vector လုံးလျှားကို write လုပ်ပြီး၊ partial write ဖြစ်လျှင် internal cursor ဖြင့် accepted bytes များကို hide လုပ်ကာ၊ next iteration တွင် မှန်ကန်သော position မှ ဆက်လက်လုပ်သည်။
+- `write_vec_all` - `total_len` ဖြင့် vector တစ်ခုလုံးကို ဖတ်မိတ်ပြီး၊ partial write ဖြစ်လျှင် internal cursor က accepted byte များကို မြှောက်ဖုံးသည်၊ နောက် round တွင် မှန်ကန်သော position ထဲမှ ဆက်လုပ်သည်။ return မှ `(result, accepted byte count, original vector)` ကို ပေးသွင်းပြီး၊ failure ဖြစ်လျှင်လည်း written prefix ကို ပေးသွင်းကာ caller သည် full replay လုပ်နိုင်မည့်အမဟု ဆုံးဖြတ်နိုင်သည်။
 - `read_exact_at` - `&self` ဖြင့် `off` မှစတင်၍ sequential positioned read လုပ်ပြီး၊ offset သည် progress အတိုင်း forward move လုပ်သည်။ offset addition သည် `u64` ကျော်လွန်လျှင် `BufError::OffsetOverflow` ကို report လုပ်သည်။
 - `write_all_at` - `&mut self` ဖြင့် exclusive positioned write လုပ်ပြီး၊ same handle တွင် writes များ interleave မဖြစ်အောင် ကာကွယ်သည်။
 
@@ -400,7 +411,8 @@ method များအားလုံးတွင် error ဖြစ်လျှ
 
 `copy_managed` နှင့် `copy_managed_pooled` သည် managed reader ကို တစ်ကြိမ်လျှင် lend out ချက် window ကို writer သို့ write လုပ်သည်။ window ကို အရင် staging သို့ copy လုပ်ပြီးမှ `consume` ဖြင့် retire လုပ်ကာ၊ ပြီးမှ write ကို submit လုပ်သည်။ ထို့ကြောင့် writer သည် reader ၏ ring buffer ကို borrow မလုပ်ပါ။
 
-- `copy_managed` - ပထမ round တွင် byte 64 KB fixed header မပါသော `LocalBufMut` ကို staging အဖြစ် allocate လုပ်ပြီး၊ ထို့နောက် round တိုင်း `clear` ပြီးနောက် `put_slice` လုပ်သည်။
+- နှစ်ခုလုံးသည် loop တစ်ခုတည်းကို share လုပ်သည် - staging capacity သည် current window အတွက် မလုံလောက်ချိန်တွင်သာ ပြန် acquisition လုပ်ပြီး၊ မဟုတ်လျှင် reuse လုပ်သည်။ window သည် ပထမဦးစွာ raw copy ဖြင့် staging ထဲသို့ ပို့ပြီး `set_len` လုပ်ကာ၊ ပြီးနောက် `consume` ဖြင့် retire လုပ်သည်။
+- `copy_managed` - round ပထမတွင် fixed 64 KB ၏ header-မရှိသော `LocalBufMut` staging ကို allocation လုပ်သည်။
 - `copy_managed_pooled` - ပထမ round တွင် window size အတိုင်း pool မှ အငယ်ဆုံး accommodate ပိုင်နက် block ကို take လုပ်သည်။ window ကြီးလာလျှင် `K64` အထိ နှင့်ရ။ အားလုံး tier များကျော်လွန်လျှင် `InvalidInput` ကို report လုပ်သည်။ staging block သည် pool မှလာပြီး၊ failure သို့မဟုတ် cancellation တွင် တိုက်ရိုက် return လုပ်သည်။
 - နှစ်ခုလုံးသည် writer ကို accepted bytes စုစုပေါင်းကို return လုပ်ပြီး၊ count သည် `u64` ကျော်လွန်လျှင် `InvalidData` ကို report လုပ်သည်။
 
@@ -413,6 +425,17 @@ optional `bytes` dependency ကို enable လျှင်၊ `ByteBuf` သည
 - `ByteBuf` - `new`၊ `into_inner`၊ `as_inner`၊ `Bytes` နှင့် bidirectional conversion။ `IoBuf` ကို implement လုပ်ပြီး၊ token သည် `Bytes` မိတင်ဖြစ်သည်။
 - `ByteBufMut` - `new`၊ `with_cap`၊ `into_inner`၊ `as_inner`၊ `as_inner_mut`၊ `freeze`။ `IoBuf`၊ `IoBufMut` နှင့် `SetLen` ကို implement လုပ်ပြီး၊ writable address သည် capacity လုံးလျှားကို cover လုပ်သည်။
 
+### Features နှင့် Compile Gating
+
+default တွင် `std` ကို enable လုပ်ထားပြီး၊ disable လုပ်လျှင် `#![no_std]` + `alloc` ဖြင့် compile လုပ်ကာ `aarch64-unknown-none`, `x86_64-unknown-none` စသည့် OS-မရှိသော target များတွင် သုံးနိုင်သည်။
+
+- `default = ["std"]` - host behavior ကို မပြောင်းလဲဘဲ ထိန်းသိမ်းသည်။
+- `std` - `std::io::Error` conversion များကိုသာ ပေါင်းထည့်ပြီး၊ `hio_trait/std`, `thiserror/std` နှင့် optional `bytes/std` များကို pass-through လုပ်သည်။
+- `bytes` - `ByteBuf` နှင့် `ByteBufMut` ကို enable လုပ်သည်။ `bytes` ကိုယ်တိုင်၏ default features များကို disable ထားသဖြင့် `no_std` တွင်လည်း သုံးနိုင်သည်။
+- Unix ၏ `libc` dependency တွင် default features များကို disable ထားသဖြင့် `--no-default-features` ၏ `#![no_std]` build များ သုံးနိုင်သည်။
+
+`std` မရှိလျှင် `BufError` သည် `hio_trait::IoError` သို့ convert လုပ်နိုင်သေးပြီး၊ `std::io::Error` conversion တစ်ခုတည်းသာ gate ထဲတွင်ရှိသည်။ bare metal target တွင် page block allocation သည် global allocator ၏ `alloc_zeroed` ကိုသုံးပြီး၊ release သည် `dealloc` ကိုသုံးကာ၊ `discard_chunk` သည် `false` ကို return လုပ်သည်။
+
 ### Errors
 
-`BufError` တွင် `CapOverflow { cap }`၊ `SliceOutOfBound { start, end, limit }` နှင့် `OffsetOverflow { off, delta }` variants ၃ခုရှိပြီး၊ `io::Error` သို့ convert လုပ်ချိန်တွင် အားလုံးကို `InvalidInput` သို့ uniformly map လုပ်သည်။
+`BufError` တွင် `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` ဆိုသည့် variant ၃ မျိုးရှိသည်。`std` enable လုပ်ထားလျှင် `io::Error` သို့ convert လုပ်ရာတွင် `InvalidInput` သို့ တစ်တန်းတည်း map လုပ်ပြီး၊ feature combination မည်မျှတွင်မဆို `hio_trait::IoError` သို့ convert လုပ်နိုင်သည်。

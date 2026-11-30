@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio runtime Linux аркасы, `io_uring` ядро интерфейсларына турыдан-туры нигезләнеп тормышка аштырылган; бер чип башкару циклы өчен топологияне ачыклау, катнаш будыру, тотыштырылган файл слотлары, TCP, ядро TLS, UDP җыелма эшкәртү һәм фрагмент җыелтыру, Unix домен сокетлары һәм файл асинхрон примитивларын тәэмин итә.
+hio runtime Linux аркасы: бер үк вакытта `io_uring` тәмамланучы вакыйга циклы һәм `epoll` әзерлек циклын тәкъдим итә; бер ядро үтәлү циклына топология эзләү, аралык уяту, беркетелгән файл слотлары, TCP, ядро TLS, UDP төркемле эшкәртү һәм сегмент агрегациясе, Unix dominio socketлары һәм файл асинхрон примо-операцияларын бирә.
 
-Тәмамланучы ядро соравы кире кайтуына кадәр буфер һәм тасвирлама халәтен тотып тора, ә гади система тредлары бер дә түгәрәккә карамаый. `hio_linux` түгәрәк үрнәген, юлдагы слотларны һәм буфер пулын бер эшче чипкә тотыштыра, тредлар арасында бары тик `LinuxWake` будыру сәңкәсен уртак куллана; будыру беренче урында уртак атом ягу тамгасы аша бара, шул ук процесс эчендәге эшче чип `IORING_OP_MSG_RING` аша тәмамлану вакыйгасын туры тапшыра ала.
+Бер чыгарылыш мохит буенча автоматик арка сайлый: яңа ядро `io_uring` аша бара, көнек ядро яки чикләнгән контейнер `epoll` кырына кайта. Ике цикл бер үк ачык типларны уртак итә; `LinuxDriver` һәм һәр дескриптор — компиляция вакытындагы арка enum'ы, протокол катламы чыннан да нәрсә эшләнгәнен белергә тиеш түгел.
+
+Тәмамланучы ядро соравы кайту алдына кадәр буферны һәм тасвир халәтен тотып тора, гади система токаны исә һинди дә циклга буйсынмый. `hio_linux` цикл инстансын, баручы слотларны һәм буфер пулын бер эш ядросына беркетә; аралык уртакланучы ялгыз уяту дескрипторы `LinuxWake` гына; уяту алды белән уртак атомар уяндырылган билгесенә бара, бер үк процесс ядросындагы эш ядросы турыдан-туры хабәр циклы аша тәмамлану вакыйгасын җибәрә ала.
 
 ## Төп үзенчәлекләр
 
+- Ике арка автоматик адаптасы: `LinuxBackend` автоматик, мәҗбүри `io_uring` һәм мәҗбүри `epoll` аерала; автоматик режим эзләү нәтиҗәсен процесс дәрәҗәсендәге өч халәт кешәсенә (белемһес, файдаланырга мөмкин, файдаланырга ярамый) саклый. Билгесез вакытта беренче `io_uring_disabled` кара, аннары чын цикл төзи, уңышлы булса файдаланырга мөмкин дип билгелә, мөмкинлек кире тапшырылса ярамый дип яза; файдаланырга мөмкин булса турыдан-туры цикл төзи, үтәлү вакытында тыелса ярамый дип билгели; ярамый булса туры `epoll` кылына. Вакытлы ресурс кыскачлыгы гына кырына, кешә үзгәрми.
+- Җиңүдә кырына: `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` яки `EINVAL` кире кайтара басып мәнгә ярамый дип билгеләнә һәм `epoll` кылына күчә; `io_uring_disabled=2` системалары эзләү итми. Вакытлы кыскачлыктан тыш башка хаталар үз халәтендә югары тапшырыла һәм кешәгә язылмый.
+- Дескрипторлар аралык аркаларда иртәрәк хата: `epoll` циклының socket яки файлны `io_uring` хәрәкәткәче бирсә, `InvalidInput` кайтыр, шул циклга буйсынмаган дескрипторларга тию юк.
 - Нуль капламсыз ядро интерфейсы: тапшыру тәртибе элементлары, тәмамлау тәртибе элементлары һәм уртак түгәрәк башы ядро ABI буенча байт-байт карата, компиляция вакытындагы зурлык һәм офсет тикшерүләре белән раслана, өченче тараф каплам кушылмый.
 - Адымлап мөмкинлекләрне килешү: түгәрәк инициализациясе ядро версиясенең яракшылыгы буенча `EINVAL` тамгасын кире кайтыра, операция кодларын ачыклау һәм түгәрәк тасвирлама теркәлүе мөмкин булганча активлаштырыла, юк булганда гомуми юлга кире кайта.
 - Катнаш чип аша будыру: `LinuxWake` ягу тамгасын, `eventfd` һәм максат түгәрәк тасвирламасын тотып тора; максат чипы уйып тормаса системалы чакыру активлашмый, чипләр арасында `IORING_OP_MSG_RING` нуль-сәңкә тапшыруы өстенлек итә, гади тредлар `eventfd` кына куллана.
@@ -17,41 +20,43 @@ hio runtime Linux аркасы, `io_uring` ядро интерфейсларын
 - Бер тапшыру слот эзләү: тулыштыру вакыйгасы бер тапшырым `get_checked_mut` аша дәверне тикшереп слотны ала; бушатылган яки мөдәте узган тулыштырулар турыдан-туры аталалалалар, таблицаны кабат тикшермәсләр.
 - Синхрон юк итү: `LinuxFile` һәм `LinuxSock` бер уртак `Rc<OwnedFd>`не кулланалар, бара торган операцияләр аның копияләрен тоталар; `Drop` тәгълим `file_drop` / `sock_drop` аша чакыру төшкәндә имин рәвештә җибәрелә, задачаларны чиратка куймый.
 - Шартлы буш кабыз алу: `has_dirty_reclaim` slab-та кабыз алына торган бит бар, кабыз алу хуҗы теркәлгән яки вакытлы буфер сакланган чиктән арткан очракта гына чын ителә, шуңа күрә бошта әйләнү циклы чиксез көтә алып бошта әйләнми.
-- Бәйсез мөмкинлек кисемнәре: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` һәрберсе бәйсез контрольлек белән компиляцияләнә; Linux булмаган максатлар да кагыйлә буенча компиляцияләнә ала, бары тик `LinuxError` экспорт ителә.
+- Перпендикуляр мөмкинлек кисемнәре: `uring`, `poll` һәм `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` — һәрберсе аерым компиляция контроле астында; Linux булмаган максатлар буш library булып компиляцияләнә, югары эш урыны платформа-ара тикшерүне тәмамларга мөмкинлек бирә.
+- Җайланма һәм мохит эзләү: `tune` модуле `topology/core_type` һәм `cpu_capacity` укый, Perf/Eff ядроларын аерырга (файл юк яки кыйммәт билгесез булса барысы Perf дип санала), бу процессың cgroup v2 `cpu.max` (яки v1 `cpu,cpuacct` ябышу астындагы `cpu.cfs_quota_us`) өлкәннәр сызыгы буенча CPU квотасын аерла, ACPI платформа дәрәҗәсеннән яки батарея халәтеннән түбән энергия режимын билгели; `profile_env` нәтиҗәне `ProfileEnv` кылына җыйдыра. `probe_eff_cpu_li` шул ук эзләү эчендә энергия-тигезләнгән ядро исемлеген бирә, `confine_eff_cpu` блокировка итеп торучы worker'ны шул тупланмача чикли, `bind_local_numa` беренче рөхсәт ителгән ядроның NUMA тигезлегенә `MPOL_PREFERRED` куя, топологияне инде тоткан чакыручы `bind_local_numa_node` белән турыдан-туры тигезлекне күрсәтә; ядро танымау, хаклар җитмәү яки тигезлек чикләре тышында кайткач `false` кайтыр, җиңеп белми.
+- Уртак Linux примо-операциялары: топология, сәгать, сигнал двигатель, төркемле каталог сканерлау, процесс чыгару, уртак яд, файл тыңлау һәм ядро TLS [hio_linux_sys](https://docs.rs/hio_linux_sys) үзәкләп төзелгән, бу crate бары тик килешү бәйләү һәм яңадан экспортилау гына ясый.
 
 ## Мөмкинлекләрне контрольләү
 
-| Мөмкинлек исеме      | Бәйле ачу                        | Яңа мөмкинлекләр                                                                                                                              |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Гомуми буш мөмкинлек | Юк                               | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                          |
-| `net`                | Юк                               | Сирәк тотыштырылган файл слотлары җыелмасы, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                     |
-| `tcp`                | `net`                            | `TcpDriver` тормышка ашыруы, буфер түгәрәге аша идарә ителгән кабул ( `ENOBUFS` кайта-бәяләү белән) һәм `SEND_ZC` нуль-копия язучы кире кайту |
-| `ktls`               | Юк (`tcp` белән бергә ачу кирәк) | `SOL_TLS` / `TCP_ULP` ачкыч урнаштыру һәм `AsKtlsFd`                                                                                          |
-| `udp`                | `net`                            | `UdpDriver` тормышка ашыруы, 64 пакет җыелма җибәрү/кабул итү, GSO/GRO фрагмент җыелтыру һәм блокланмаган тиз юл                              |
-| `uds`                | `net`                            | `UdsDriver` тормышка ашыруы, `AF_UNIX` юллары һәм абстракт сокетлар асинхрон тоташтыру/җибәрү/кабул итү                                       |
-| `fs`                 | Юк                               | `LinuxFile`, `FsDriver` төгәл урында укыру/язу, `O_DIRECT`, `fsync`/`fdatasync`, алдан бүләү һәм каталог башкаруы                             |
+| Мөмкинлек исеме   | Бергә ачу              | Яңа мөмкинлек                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Билгеләнгән мөмкинлек | `uring`, `poll`       | Ике арка сайлау мөмкинлеге                                                                                   |
+| `uring`  | Юк                    | `io_uring` тәмамланучы цикл, чын цикл оператор коды `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` әзерлек циклы                                                                             |
+| `net`    | Юк                    | Ике аркада уртак `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` беркетелгән файл слотлары таблицасы |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` буфер циклы тотоучы кабул (`ENOBUFS` кабат тултыру белән) һәм `SEND_ZC`, `epoll` әзерлек хәрәкәткәче җибәрү-кабул   |
+| `ktls`   | Юк                    | `SOL_TLS` / `TCP_ULP` ачкыч урнаштыру; `tcp` белән бергә ачылса `LinuxSock` `AsKtlsFd` үтә                      |
+| `udp`    | `net`                 | `UdpDriver`, 64 пакет төркемле җибәрү/кабул һәм блокласыз ышкы тиз юл; `io_uring` өстәвеннән GSO/GRO сегмент агрегациясе                   |
+| `uds`    | `net`                 | `UdsDriver` үтәлеше, `AF_UNIX` юллары һәм абстракт socketлар асинхрон тотыш/җибәрү                                       |
+| `fs`     | Юк                    | `LinuxFile`, `FsDriver` билгеле урыннан уку/язу, `O_DIRECT`, `fsync`/`fdatasync`, алдан бүлеү һәм каталог идарә            |
+| `signal` | Юк                    | `SignalDriver`, `LinuxSignal`; ике аркада уртак `sigaction` эшкәртүче һәм уяту дескриптор слоты                   |
+| `shm`    | Юк                    | `ShmDriver` һәм `LinuxShm`                                                                      |
+| `proc`   | Юк                    | `ProcSpawnDriver`, `proc_spawn` һәм `proc_kill`                                                  |
+| `tty`    | Юк                    | `TtyDriver` һәм `LinuxRawGuard`                                                                 |
+| `watch`  | Юк                    | `WatchDriver`, каталог тыңлау, процесс чыгу көтү һәм чын дескриптор көтү                                           |
 
-`fs` һәм `tcp` бергә ачылганда, `LinuxDriver` өстәвеннән `SendFileDriver` тормышка ашый, шланг пулы аша `splice` аркылы файллardan сокетларга нуль-копия күчерүне башкара.
+Аз дигәндә `uring` яки `poll` берсе кирәк, югыйса Linux максаты компиляция җиңә. `fs` һәм `tcp` бергә ачылса, `LinuxDriver` өстәмә итеп `SendFileDriver` үтә: `io_uring` ядро-эчендә парлы трубалар пулы аша `splice` бара, `epoll` `sendfile` кылына.
 
 ## Файл урнаштыруы
 
+Бу crate арка сайлау һәм портатив дескриптор катламын гына тотып кала, ике вакыйга циклының үтәлеше үз-үзенең арка crate'ларында.
+
 - `src/lib.rs`: модул оештыруы, мөмкинлекләр контрольлеге һәм crate түбәсендәге җәмәгать экспортлары.
-- `src/error.rs`: `LinuxError` һәм `io::Error` гә күчерү.
-- `src/topo.rs`: `LinuxTopo` топологияне ачыклау (cgroup/cpuset квота сайларын карый) һәм `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` ядро структуралары, даимиләр, `op_code` һәм системалы чакыру капламнары.
-- `src/uring/ring.rs`: түгәрәк хәтере каратылуы, тапшыру һәм тәмамлау курсорларын алга сөрү.
-- `src/uring/mod.rs`: `LinuxPlatform` һәм `LinuxDriver` вакыйга циклы тормышка ашыруы.
-- `src/wake.rs`: атом ягу тамгасы, `eventfd` һәм хәбәр түгәрәге будыру тормышка ашыруы `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` баш тарту/җыю автоматы һәм вакыт чыгу примитивлары.
-- `src/net.rs`: сирәк тотыштырылган файл слотлары, `LinuxSock`, `UnboundSock`, `LinuxBufPool` һәм `NetDriver`.
-- `src/bufring.rs`: ядрода теркәлгән буфер түгәрәге `PbufRing` һәм слотларны кире алу.
-- `src/tcp.rs`: `TcpDriver`, векторлы җибәрү/кабул итү һәм `MSG_FASTOPEN` тоташтыру.
-- `src/tcp_zc.rs`: идарә ителгән кабул, буфер түгәрәге `ENOBUFS` үз-үзен дәвалу һәм `SEND_ZC` нуль-копия җибәрү.
-- `src/ktls.rs`: `SOL_TLS` ачкыч структуралары һәм `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO контроль хәбәрләрен кодлау/декодлау һәм яракусыз ядроларда автоматик кире кайту.
-- `src/uds.rs`: `UdsDriver` һәм ятим тоташу кабул итү тасвирламаларын җыю.
-- `src/fs.rs`: `LinuxFile` һәм `FsDriver` тулы асинхрон файл, каталог һәм синхронлаштыру примитивлары.
-- `src/splice.rs`: шланг пул башкаруы һәм `SendFileDriver`.
+- `src/tune.rs`: P/E ядро типлары һәм энергия-тигезләнгән ядро исемлеге, cgroup CPU квотасы, түбән энергия халәте һәм NUMA локаль бәйләү эзләү.
+- `src/select/mod.rs`: `LinuxBackend` сайлау, бер тапкерәк эзләү, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` һәм һәр дескриптор enum'лары килешү алмашы.
+- `src/select/net.rs`: ике аркада уртак `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, һәм `LinuxSock`ның `AsKtlsFd` ачкыч урнаштыру.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: һәр хәрәкәткәче килешүен чын арка буенча `io_uring` яки `epoll` кылына юллау.
+- Топология, сәгать, сигнал двигатель, төркемле каталог сканерлау, процесс чыгару, уртак яд, файл тыңлау һәм ядро TLS hio_linux_sys белән төзелгән, crate тамыры `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` һәм kTLS интерфейслары гына яңадан экспортилый.
+- `io_uring` тәмамланучы үтәлеше (ядро ABI, цикл, кире тапшыру, уяту, socket, буфер циклы һәм файл примо-операциялары) [hio_uring](https://docs.rs/hio_uring) crate'ында.
+- `epoll` әзерлек үтәлеше [hio_epoll](https://docs.rs/hio_epoll) crate'ында.
 - `examples/wake_cancel.rs`: тредлар арасындагы будыру, асинхрон башкарусыз операция һәм вакыт чыгу буферын кире кайтару күрсәтмәсе.
 
 ## Куллану һәм интерфейс
@@ -59,7 +64,7 @@ hio runtime Linux аркасы, `io_uring` ядро интерфейсларын
 Төбәлдә тулы эшләүче күрмә `examples/wake_cancel.rs` файлына туры килә:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Бер Linux вакыйга циклында катнаш уяту, асинхрон буш операция һәм вакыт чиге буфер кайтарылышы.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Демо үтәлеше.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Чын буш операция һәм вакыт чиге слотлары бары тик тәмамланучы аркада бар.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Гади система токаны цикл тотмый, шуңа бары тик вакыйга санын арттыра ала.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Асинхрон буш операция шул ук цикл аша тәмамлана.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Вакыт чиге буферне яшәргә мәҗбүр итә, вакыт җиткәч чын халәтендә кайтарыла.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Арка сайлау
+
+- `LinuxBackend::Auto` заманча автоматик эзләү: мохит үзгәрүчесе `HIO_LINUX_BACKEND` алдында, аннары `/proc/sys/kernel/io_uring_disabled` укый, ахырларда бер чын `io_uring_setup` белән тикшерә; уңышлы төзелгән цикл турыдан-туры кулланыла, өстәвеннән эзләү циклы тудырылмый.
+- `HIO_LINUX_BACKEND` `auto`, `uring`, `io_uring`, `epoll` һәм `poll` кабул итә, башка кыйммәтләр `InvalidInput` кайтарыла.
+- `LinuxDriver::with_backend` ачык итеп арканы мәҗбүр итә ала; компиляциягә кермәгән арка соралса `Unsupported` кайтыр.
+- `LinuxDriver::backend` чыннан да кулланылган `IoUring` яки `Epoll` кайтыр.
+- `LinuxPlatform::new_driver` `LinuxDriver::new` тәңгәллә, автоматик режим куллана.
+
 ### Нигезә драйвер һәм чип аша будыру
 
 - `LinuxPlatform` `Platform` тормышка ашый, `new_driver` аша җирле тредкә тоташтырылган `Rc<LinuxDriver>` һәм тредлар арасында бирелә торган `LinuxWake` тудыра.
-- `LinuxDriver` `IoDriver`не үтәлә (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), шулай ук `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` шунда ук халәт күзәтү ысулларын (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) тәкъдим итә.
-- `LinuxWake` `RemoteWake` тормышка ашый, `wake` гади тредлар өчен кулланыла, `wake_from_core` чакыручы тред драйвер тотып тursa `IORING_OP_MSG_RING` аша туры тапшыруны өстенлек итә.
+- `LinuxDriver` `IoDriver` үтә (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), һәм `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` һәм халәт күзәтү ысулларын (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) бирә. `epoll` аркасында чын цикл слотлары юк, бу күзәтү ысуллары нуль яки `false` кайтарыла, тапшыру ысуллары `Unsupported` кайтыр.
+- `LinuxWake` `RemoteWake` үтә, `wake` гади токанның файдасына, `wake_from_core` чакыручы токан хәрәкәткәчеге тотканда һәм ике як та `io_uring` булганда хабәр циклы аша турыдан-туры җибәрүне алдыга ала, югыйса `eventfd` кырына.
 - `op_code` эчке зондлар кулланган `io_uring` операция кодлары даимиләрен күрсәтә.
 
 ### Топологияне ачыклау һәм сәгать
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` мөмкинлеге ачылганга тиеш.
 
-- `UnboundSock` конкрет `io_uring` түгәрәгенә тоташтырылмаган түбән сокет дескрипторын каплый (`AsRawFd` һәм `AsFd` тормышка ашый, `domain` / `sock_type` протокол гаиләсен һәм типны күрсәтә), `sock_adopt` аша максат чипына күчерелә ала.
-- `LinuxSock` ихтияри тотыштырылган файл слоты индексы (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`) белән тоташтырыла, мөлкет беткәндә слотны автоматик теркәтүне бетерә һәм дескрипторны ябыла.
-- `LinuxBufPool` һәм `LinuxManagedBuf` бит-арена башкаруы буенча кабул буферларын тәэмин итә; ядро буфер түгәрәгендә теркәлүне (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`) тотый.
-- `LinuxDriver` `NetDriver`не үтәлә (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, тәгълим `sock_drop`), шулай ук билгеле файл таблицасын күзәтү һәм тикләү интерфейслары (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) тәкъдим итә.
+- `UnboundSock` конкрет вакыйга циклына бәйләнмәгән аскы socket дескрипторын каплый (`AsRawFd` һәм `AsFd` үтә, `domain` / `sock_type` протокол гаиләсе һәм тип карый), `sock_adopt` аша максат ядросына күчерелә ала.
+- `LinuxSock` `io_uring` яки `epoll` вариантларыннан тора, `raw_fd`, `domain`, `sock_type` һәм `detach_fd` бирә; `io_uring` варианты өстәвеннән беркетелгән файл слоты индексы `fixed_idx` бар, мөлкәт юкка чыгу автоматик рәвештә слотны бетереп дескрипторны ябал.
+- `LinuxBufPool` һәм `LinuxManagedBuf` бит арена-буйынча идарә ителгән кабул буферларын бирә, `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` күзәтә; `io_uring` варианты өстәвеннән `pbuf_active`, `enobuf_cnt` һәм турыдан-туры `alloc` бар, `epoll` варианты ядро байт тавышы буенча кирәк булганда ыңгыла.
+- `LinuxDriver` ике аркасы да `NetDriver` үтә (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, заманча `sock_drop`); беркетелгән файл таблицасы күзәтү (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` астында нуль кайтыр.
 
 ### TCP тапшыру һәм ядро шифрлау
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### Файл операцияләре һәм нуль-копия җибәрү
 
-- `fs` фичасын ачканда `LinuxFile` (`raw_fd` һәм `AsRawFd`) чыгара, `LinuxDriver` `FsDriver`не үтәлә, `direct_supported` тикшерү, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` һәм `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` аша бара), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, тәгълим `file_drop`, шулай ук `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` тәкъдим итә.
-- `fs` һәм `tcp` бергә ачылганда, `LinuxDriver` `SendFileDriver::send_file_raw` тормышка ашый, чип эчендәге пар шлангларны кэшкә саклый һәм `splice` аша файл аралыгын агым сокетка асинхрон күчерә.
+- `fs` мөмкинлеге ачылганнан соң `LinuxFile` (`raw_fd` һәм `AsRawFd`) экспортилана, `LinuxDriver` `FsDriver` үтә, `Cap::direct_io` чын, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` астында `SyncMode::Data` һәм `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` кылына, `epoll` астында туры килә `fdatasync`, `SyncMode::Full` `fsync` кылына), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, заманча `file_drop`, һәм `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `fs` һәм `tcp` бергә ачылганда, `LinuxDriver` `SendFileDriver::send_file_raw` үтә: `io_uring` ядро-эчендә парлы трубаларны кешәли һәм `splice` аша файл интервалларын агынты socket'ка асинхрон күчерә, `epoll` шул ук нуль-копия җибәрүне `sendfile(2)` белән тәмамлый.
+- `io_uring` беркетелгән буферларны танып бирә: `register_buf_li` `IoSliceRaw` исемлеге белән `IORING_REGISTER_BUFFERS` регистрацияли, `file_read_fixed_at` һәм `file_write_fixed_at` слот индексы буенча `READ_FIXED` / `WRITE_FIXED` кылына бара, һәр тапшырудагы бит тоту чыгымен кыскарта; `unregister_buf_li` бетерә, хәрәкәткәчеге юкка чыкканда цикл ябылганга кадәр автоматик бетерелә.
+- `register_buf_li` `unsafe` ысулы: регистрация вакытында буфер адресы һәм озынлыгы яшәргә тиеш, ирекле яки яңадан бүлеп бирелергә ярамый. `epoll` аркасында беркетелгән буфер таблицасы юк, регистрация `Unsupported` кайтыр, бетерү буш операция.
 
 ### Linux булмаган кросс-компиляция
 
-Linux булмаган максатларда драйвер, сеть һәм файл типларын экспорт итмичә, бары тик `LinuxError` һәм `From<LinuxError> for io::Error` калдырыла; югары дәрәҗә эшлекле урын macOS, Windows һәм башка тәэминнәрдә кросс-платформа компиляция һәм тикшерүне ахыртта ясауы гарантияләнә.
+Linux булмаган максатларда хәрәкәткәчеләр, челтәр һәм файл типлары экспортланмый, crate төпе буш, югары эш урыны macOS, Windows һәм башка мохитләрдә платформа-ара компиляция һәм тикшерүне тәмамларга мөмкинлек бирә.

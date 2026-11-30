@@ -169,11 +169,11 @@ fn main() -> io::Result<()> {
 
 ### 跨线程停机与重载标志
 
-`ShutdownFlag` 提供 `new`、`hit`、`kind`、`set`、`set_kind`、`reset`，以及绑定当前执行器的 `watch`、`watch_ctrl_c`、`watch_shutdown`、`watch_shutdown_all`。
+`ShutdownFlag` 提供 `new`、`hit`、`kind`、`set`、`set_kind`、`reset`，以及绑定当前执行器的 `watch`、`watch_shutdown`、`watch_shutdown_all`。
 
 `ReloadFlag` 是单调代际计数器，提供 `new`、`epoch`、`trigger`、`changed`、`watch` 与 `watch_set`。`changed(&mut seen)` 在代际前进时更新游标并返回 `true`；多个线程各自持有游标即可独立观测同一次重载，两次轮询之间到达的多次重载会合并成一次观测，但代际值不会丢失。
 
-`watch_with`、`watch_ctrl_c_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 与 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回调，等价于同步打开 `Control` 再逐事件转发。`SignalWatch` 析构时分离任务并保持监听有效，也可调用 `cancel`、`abort` 或 `is_finished` 主动撤防与查询状态。
+`watch_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 与 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回调，等价于同步打开 `Control` 再逐事件转发。`SignalWatch` 析构时分离任务并保持监听有效，也可调用 `cancel`、`abort` 或 `is_finished` 主动撤防与查询状态。
 
 ### 错误
 

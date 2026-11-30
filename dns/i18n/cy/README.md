@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-Haen dad-ddeallu DNS hio. Mae'n gwblhau holi enwau meysydd o fewn gweithredydd amhrisynnol un-deg, ac felly nad yw'n tynnu caledi blocio cydnol fel `getaddrinfo` i bwl llinellau. Mae'r sgetsi yn dod o [hio_net](https://docs.rs/hio_net), ac mae'r cyfod drwydd anfon a darllen o [hio_trait](https://docs.rs/hio_trait).
+Haen datrys DNS hio. Mae'n gwblhau ymgeisiodau enwog yn weithredyn angenhyfeiriad un-chenin, heb fwyach roi galwadau blocio cydweddiad fel `getaddrinfo` i mewn i bwled ynni. Mae socketau yn dod o [hio_net](https://docs.rs/hio_net), a chyfandaliad cyrradd galw/derbyn o [hio_trait](https://docs.rs/hio_trait).
 
 Mae gwybodaeth holi yn cael ei ysgrifennu i ffiniau stac sefydlog, ac mae'r ateb yn cael ei ddeall ar y gwybodaeth wreiddiol; mae canlyniadau dad-ddeallu yn cael eu cachio yn ôl TTL o fewn y craidd, ac mae holi paralel yr un enw ond yn anfon un gwybodaeth rhwydwaith. Mae enwau meysydd ddwy stac yn cael eu dad-ddeallu'n gyfoethraidd yn ôl RFC 8305 ar gyfer `A` a `AAAA`, ac yna'n defnyddio rhestr cyfeiriadau gwrthgwrth mewn ras sefydlu cysylltiad.
 
 ## Nodweddau Craidd
 
-- Arlosgi/adran rhain heb goshynnu: `encode_query` yn ysgrifennu'r gwestiwn i arwyneb stac 512 beit, `decode_reply` yn darllen yr ateb ar y lle. Nid yw pwyntyddiau gwasgiad ond yn caniatáu neidio'n gynyddol yn ôl, mae terfannau ar nifer neidio, ffiniau targed ac hyd enw, bydd pwyntydd cylchol gwaeth yn cael `PointerLoop` neu `MalformedPkt`.
+- Gofoddi/adaedu heb stac: mae `encode_query` yn ysgrifennu cwestiynau i arae stac o 1232 byth, gyda chofnod OPT EDNS0 yn datgansoddi argraff UDP o 1232 byth; mae `decode_reply` yn darllen yr ymateb ar y lle a gweithredu OPT. Mae pwyntwyr cywasgedig yn caniatáu dim ond troi i ol, gyda thawlfy i nifer troi, ffiniau nodweddig a hyd enwog — bydd cylch pwyntwyr gwrthrych yn rhoi `PointerLoop` neu `MalformedPkt`.
 - Cach TTL tynnu: LRU dilyniannol ddwyoch gyda therfyn sefydlog, mae sleitau yn cael eu haildefnyddio o'r rhestr rydd, ac ar ôl cyrraedd y terfyn nid yw'n dyddio. Mae pob eitem yn cofnodi amser cau hynodol, ac mae hwc adferol 1 Hz yn glirio eitemau hynodol.
 - Cyfuno holi ar y llwybr: mae holi paralel yr un `(enw meysydd, math)` yn rhannu un `Notify`, ond mae'r gyntaf galwgyrch yn myned at y rhwydwaith, mae'r eraill yn darllen yr un canlyniad ar ôl eu hadfywio. Pan ganslir y arweinydd, caiff canlyniad amser cau gael ei gyhoeddau hefyd, ac ni fydd y rhai sy'n cael eu dilyn yn cael eu rhuddio'n barhaeddi.
-- Rasio ddwy stac: yn gyntaf, holi `AAAA` a `A` ar yr un pryd, mae'r teulu llwyddiannus yn cael ei ddefnyddio ar unwaith; pan llwyddir `A` yn gyntaf, mae'r teulu arall yn cael 50 milieiliad o amser cloffio, pan fo un teulu yn methu neu'n wag mae'r arall yn aros tan amser cau ei holi ei hun, ni chynigir cyn i un teulu fethu. Ar ddechrau cysylltu, mae'n trefnu'n gwrthgwrth rhwng IPv6 a IPv4, yn dechrau ceisiadau ar bellter o 250 milieiliad; pan fo ceisiad ar y llwybr yn methu, caiff y cyfeiriant nesaf ei ddechrau ar unwaith, a bydd y cysylltiad llwyddiannus cyntaf yn canslio pob gwaith goll ac yn adfer ei sgetsi.
-- Ddau lwybr, UDP a TCP: mae atebion arferol yn defnyddio UDP; pan fo nodwedd `tcp` yn agored ac mae'r drwydd yn gweithredu `TcpDriver`, caiff atebion gyda baner dorri eu newid yn awtomatig i holi TCP gyda blwch hyd dau beit.
-- Gosodiad system: `load_system_cfg` yn darllen `/etc/resolv.conf` a `/etc/hosts`. Pan fo ffeil yn absennol, addef i `127.0.0.1:53` a thabl prif gyfeiriadau gwag, mae'ch gweithredu yn unffurf mewn amgylcheddau sbos a Miri.
+- Rasio dwy-stac: ymgeisio `AAAA` a `A` yn gyfoelyd. Pan fo `A` yn llwyddo yn gyntaf, mae `AAAA` yn cael 50 milieil o amser cyrraedd; pan fo `AAAA` yn llwyddo yn gyntaf, mae `A` yn parhau â'r ymgeisiad, gan mai dim ond rhestr IPv4 sydd ar ôl i bob prawf IPv6 fethu. Pan fo un stac yn methu neu'n wag, mae'r stac arall yn aros hyd at amser terfyn ei hymgeisiad ei hun, heb roi gorau yn gynharach ar fethiant un stac. Ar gysylltu, trefnu yn olwg rhwng IPv6 ac IPv4, dechrau ceisio bob 250 milieil; pan fo'r unig geisiad yn y gweithredu yn methu, dechrau'r cyfeiriad nesaf ar unwaith, a'r cysylltiad llwyddiannus cyntaf yn canslo pob dasg goll a dychwelyd eu socketau.
+- Dau lwybr — UDP a TCP: mae ymatebiaeth arferol yn mynd trwy UDP, a rhai socketau a phwch derbyn gweinydd enwog yn cael eu rhai bob gweinydd; pan fo nodweddiad `tcp` wedi'i agor a'r gyrradd wedi gweithredu `TcpDriver`, mae ymatebiaeth â chennad tarian yn awtomatig newid i ymgeisiadau TCP â chynnod hyd dwy letrhaint.
+- Cofrestr system: mae `load_system_cfg` ar Unix yn darllen `/etc/resolv.conf` a `/etc/hosts`; ar Windows yn darllen `%SystemRoot%\System32\drivers\etc\hosts`, ac yn bob amser yn ychwanegu cyfeiriad lws `localhost`. Pan fo ffeil wedi'i colli, addef i `127.0.0.1:53` a thabl hostiau gwag, gyda'r un gweithredoedd mewn amgylcheddau sbaes a Miri.
 
-## Strwythur Modiwlau
+## Cefndlr ffeiliau
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` a phrotegu pwyntyddiau gwasgiad.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` a `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, tabl sleitau LRU a chyfuno holi ar y llwybr.
-- `src/resolver.rs`: `Resolver`, yn gyfrifol am y tabl prif gyfeiriadau, y cach, holi UDP ac addef TCP.
+- `src/resolver/`: `Resolver`, yn gyfrifol am dabl hostiau, pwch cof, ymgeisiadau UDP a thrawsnewid TCP; `mod.rs` yn rhannu cyflwr a chysylltiad ymgeisiad sengl, `future.rs` mathau adferu barod neu anhun, `udp.rs` a `tcp.rs` yn wahanol o lawer lwybr.
 - `src/eyeball.rs`: gwrthgwrth cyfeiriadau, rasio dad-ddeallu ddwy stac a rasio cysylltu.
 - `examples/dns_resolve.rs`: dangos llawn o ddiffoddau, gwrthgwrth cyfeiriadau a rasio.
 
-## Enghraifft Defnydd
+## Defnydd a rhyngwyneb
 
 Mae'r enghraifft llawn gweithredu a ganlynol yn cyfateb i `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Datrys enwog dwy-stac ac yna rasio'r cyfeiriadau a gafodd o hynny.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Mae'r rhaglen yn gweithredu ar gefndlr cof bendant: mae tasg un yn chwarae rhan gweinydd enwog, mae'r datryslydd
+//! yn anfon a derbyn datgymrydion go iawn trwy rhwydwaith modelaidd, ac mae'r gweithredydd yn symud yr gloc modelaidd ymlaen. Felly mae trefn
+//! y cyfeiriadau a argraffir yn gyson ar unrhyw blatfform.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Pan fo `--features tcp` wedi'i agor, mae'r enghraifft hefyd yn datrys
+//! a chysylltu trwy [`hio_dns::connect_happy`]: mae'n ddefnyddio TCP i ailgael ymatebion UDP a ganfod, yna yn gweithredu'r un rasio cysylltu.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port cysylltu'r enghraifft.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL pob ymateb a dargorwir gan y gweinydd enghraifft.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Agor a chymryd rheolaeth dros socket llif heb ei gysylltu.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Cysylltu socket datgymryd ar borth dros dro ar y lws.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Cyfansoddi'r gair nodweddig ymateb, ag opsiwn i gosod y cennad tarian.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Ailadrodd cwestiwn `query`, gyda un ateb cyfeiriad lws.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Ni chaiff y cofnod OPT EDNS0 ar ddiwedd ymgeisiad ei ailadrodd yn yr ymateb.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Ymateb â `127.0.0.1` i `A`, â `::1` i `AAAA`, hyd nes i'r cylch gael ei ddychwelyd.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Ryngwynebau Dad-ddeallu
 
-`Resolver::resolve` yn cymryd gwerth yn ôl trefn y tabl prif gyfeiriadau, y cach TTL, cyfuno ar y llwybr, a holi UDP, gan ddychwelyd rhestr cyfeiriadau o'r math a geisiodd. Bydd yr enw meysydd yn cael ei newid i lythyrau bach a chael y pwynt terfynol ei dynnu; bydd literydd IP yn cael ei dychwelyd ei hun ar y cyfan.
+`Resolver::resolve` yn cymryd gwerth yn ôl trefn tabl hostiau, pwch cof TTL, cyfuno yn y gweithredu, ymgeisiad UDP, ac yn dychwelyd rhestr cyfeiriadau `AddrList` o'r math a geisiwyd (`SmallVec<[IpAddr; 4]>`, dim stac ar gyfer un i bedair cyfeiriad arferol). Enwog yn cael eu troi i lythrennau bach ac yn dileu'r pwynt terfynol; cyfernodion IP yn cael eu dychwelyd fel eu hunain.
 
-`Resolver::resolve_auto` ar gael pan fo nodwedd `tcp` yn agored. Mae'n mynd trwy'r lwybr UDP unigol cyntaf, ar gael baner torri yn newid i holi TCP yn awtomatig, ac yn ysgrifennu'r canlyniad llawn i'r un cach.
+`Resolver::resolve_one` yw brofyn sengl cyfeiriad cydweddiad o'r un tabl hostiau: pan fo'r enw wedi'i gyfnodi ac mae'r cofnod yn mapio dim ond un cyfeiriad o'r groes a geisiwyd, dychwelyd `IpAddr` ar unwaith heb greu ffutur, addas ar gyfer ceiswyr sy'n gwybod eu bod dim ond un cyfeiriad yn rhaid; ar y cyferbyniad, dychwelyd `None`, a bydd `resolve` yn parhau i chwilio'r pwch cof a'r rhwydwaith.
+
+Mae'n dychwelyd `ResolveFuture`: prynhwr tabl hostiau sengl cyfeiriad yn llechu cyfnodi enwog, yn cadw unig gyfeiriad yn unig ac yn casglu adferu ar y tro cyntaf i brof; mae'r prynhwr a'r casgliad hwnnw'n cael eu hymosod i'r ceisydd; prynhwr pwch cof neu dabl hostiau arall yn rhoi'r canlyniad ar y tro cyntaf i brof yn unig; dim ond ymgeisiad go iawn yn talu costau pacio a thransfurfio, ac mae cyflwr rhwydwaith yn cael ei wahanu o lawr object trait, nid yw mathau ffutur yn cludo ei pharamedrau math penodol.
+
+`Resolver::resolve_auto` yn gweithredu pan fo nodweddiad `tcp` wedi'i agor. Mae'n mynd trwy'r lwybr UDP un yn gyntaf, pan fo'n derbyn cennad tarian, yn awtomatig newid i ymgeisiad TCP, ac yn ysgrifennu'r canlyniad cyflawn i'r un pwch cof; ymateb a ganfod gan y kernel sydd wedi'i dorri i'w bŵch ei hun, heb gennad tarian ond na ellir ei ddadansoddi, yn newid i TCP hefyd.
+
+`Resolver::resolve_txt` yn ymgeisio cofnodion TXT ac yn dychwelyd pob bloc testun o bob cofnod. Nid ateb cyfeiriad yw TXT, felly ni chaiff ei roi i bŵch cof cyfeiriadau.
 
 `connect_happy` yn deilwng drwy `Resolver::resolve_auto` hefyd yn dad-deallu cyfeiriadau ddwy stac, felly bydd atebion UDP torri'n mynd trwy TCP yn gyntaf, ac yna'n mynd i mewn i rasio cysylltu.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Ryngwynebau Arlosgi/Adran Rhain
 
-`QType` yn cynrychioli `A` neu `AAAA`. `encode_query` yn ysgrifennu holi adfannol yn un arwyneb 512 beit y galwgyrch a chael ei hyd yn ôl; `decode_reply` yn dilysu rhif trawsactor, bit ateb a phwyntydd gwasgiad, ac yn tynnu baner torri, TTL lleiaf a recordi cyfeiriad.
+Mae `QType` yn cynrychioli `A`, `AAAA` neu `TXT`. Mae `encode_query` yn ysgrifennu ymgeisiad adnabod gyda OPT EDNS0 i arae 1232 byth y ceisydd ac yn dychwelyd hyd; mae `decode_reply` yn dilysu rhif trafod, nodweddig ymateb a phwyntwyr cywasgedig, ac yn tynnu cennad tarian, TTL lleiaf a chofnodion cyfeiriad. Mae `decode_txt_li` yn dadansoddi cofnodion TXT yr un datgymryd.
 
 ## Ryngwynebau Gosodiad
 
-`DnsCfg` yn cadw rhestr gweinyddion enwau, tabl prif gyfeiriadau, amser cau unwaith a nifer oil ailgeisio. Amser cau rhagosodiad 250 milieiliad, ailgeisio ddwy gil.
+Mae `DnsCfg` yn cadw rhestr o weinwyr enwog, tabl hostiau, amser terfyn unigol a nifer o gylchoedd ailgael. Amser terfyn diofyn 250 milieil, dau gilch ailgael. Mae `with_host_map` yn derbyn unrhyw werth sy'n troi i `AddrList`, ac mae canlyniadau `HashMap<String, Vec<IpAddr>>` a `parse_host_file` yn cael eu pasio'n uniongyrchol.
 
 `parse_resolv_conf` a `parse_host_file` yw ffwythiannau dad-ddeallu testun pur, dim mynediad at y ffiniau ffeil. `load_system_cfg` yn darllen ffeiliau'r platform ac yn llenwi'r gosodiad; pan na fydd ffeil yn bodoli, cadw'r gweinydd cydlo a'r tabl prif gyfeiriadau gwag.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` yn cynhyrchu rhestr cyfeiriadau targed yn gwrthgwrth rhwng IPv6 a IPv4.
 
-`race_resolve` yn dad-deallu dwy llynedd o gyfeiriadau'n gyfoethraidd, mae'r llynedd sy'n cyrraedd yn gyntaf yn cael ei ddefnyddio ar unwaith, ac mae'r arall yn cael 50 milieiliad o amser cloffio.
+Mae `race_resolve` yn datrys dau groes o gyfeiriadau yn gyfoelyd. Pan fo `A` yn cyrraedd yn gyntaf, mae `AAAA` yn cael 50 milieil o amser cyrraedd; pan fo `AAAA` yn cyrraedd yn gyntaf, mae `A` yn parhau, yn cadw rhestr ddychwelyd IPv4.
 
 `race_connect` yn dechrau ceisiadau cysylltu un wrth un ar y pellter a roddir, pan ddychwela'r canlyniad llwyddiannus cyntaf, canslio'r gweithiau eraill.
 

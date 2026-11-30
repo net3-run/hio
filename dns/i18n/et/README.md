@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio DNS-resolvents-kiht. Täidab domeniinipäringud üksärelises asünkroonse ajamise keskkonnas; ei edasta enam `getaddrinfo` sarnaseid sünkroonseid blokkeerivaid helundeid kiudepooli. Soketid pärinevad [hio_net](https://docs.rs/hio_net)-st, saatmise ja vastuvõtmise draiveri leping [hio_trait](https://docs.rs/hio_trait)-st.
+hio DNS lahutuskiht. Ühesüdame asünkroonnemajandises viib see domeenipäringud lõpule, mitte ei viska `getaddrinfo` sarnaseid sünkroonseid blokeerivaid väljakutseid lõimingute pooli. Soketid saadakse [hio_net](https://docs.rs/hio_net)'st, andmeedastuse juhtri leping [hio_trait](https://docs.rs/hio_trait)'st.
 
 Päringupakett kirjutatakse fikseeritud paaklubasse, vastus dekodeeritakse originaalpakettis; dekodeerimistulemus salvestatakse TTL-puhvris tuues ja samaaegsed samanimelised päringud saadetakse ainult ühe võrgupakettina. Kahepaakne domeniin dekodeeritakse RFC 8305 järgi paralleelselt `A` ja `AAAA`-na ning seejärel luuakse ühendus vahelduva järjekorra aadressilistiga konkureerival teel.
 
 ## Põhitunnused
 
-- Kopamälu liitmata kodeerimine ja dekodeerimine: `encode_query` kirjutab küsimuse 512-baidisesse staabmassiivi ja `decode_reply` loeb vastuse kohapealt. Kompressiooninäitajad võimaldavad ainult rangelt tagasi suunatud hüppeid; hüppearv, sihtpiir ja nime pikkus on piiratud – pahatahtlik tsükliline näitaja toob kaasa `PointerLoop` või `MalformedPkt`.
+- Pangivaba kodeerimine/dekodeerimine: `encode_query` kirjutab küsimuse 1232-baidtsesse stacki massiivi ja lisab EDNS0 OPT kirje, mis deklareerib 1232-baidtse UDP koormuse; `decode_reply` loeb vastuse kohapeal ja vaheleb OPT-i. Kompressioonilised viited lubavad ainult rangeid tagasilükeid – hüppe arv, sihtpiirangud ja nime pikkus on piiratud; pahatahtlikud tsüklilised viited annavad `PointerLoop` või `MalformedPkt`.
 - Kompaktne TTL-puhver: fikseeritud piiriga kahepoolselt seotud LRU, kohad taaskasutatakse vabade elementide ahelalt, puhver täitumisel enam ei kasva. Iga kirje sisaldab absoluutset aegumise hetke; 1 Hz kogumiskood eemaldab aegunud kirjed.
 - Teel olevate päringute liitmine: sama `(domeeniin, tüüp)` korral konkureerivad päringud jagavad ühte `Notify`-t; ainult esimene kutseja ligipäseb võrku, ülejäänud kutsejad loevad sama tulemust äratamisel. Kui juht tühistatakse, avaldatakse aegumistulemus – hilisemad kutsejad ei jää püsivalt ootusesse.
-- Kahepaakne konkureerimine: esmalt küsitakse samaaegselt `AAAA` ja `A`, edukas perekond kasutatakse kohe; kui `A` jõuab esimesena valmis, teine perekond saab 50 ms järgimisaega; ühe perekonna ebaõnnestumisel või tühjusel jätkab teine perekond kuni oma päringu aegumiseni, ei loobuta ühe perekonna ebaõnnestumise tõttu varaselt. Ühenduse loomisel sortitakse IPv6 ja IPv4 vahelduva järjekorras, proovid käivitatakse 250 ms vahelistega; ainu teel oleva proovi ebaõnnestumisel käivitatakse viivitamatult järgmine aadress, esimene edukas ühendus tühistab kõik kaotanud ülesanded ja kogub nende soketid.
-- UDP- ja TCP-tee: tavalised vastused läbivad UDP; kui `tcp`-omadus on lubatud ja draiver teostab `TcpDriver`-i, lülitatakse lõikamise lipuga vastused automaatselt kahebaidse pikkuseesliitega TCP-päringutele.
-- Süsteemikonfiguratsioon: `load_system_cfg` loeb `/etc/resolv.conf` ja `/etc/hosts`. Failide puudumisel taganetakse `127.0.0.1:53` ja tühja perenime nimekirjani; liivakasti ja Miri keskkonnas käitumine püsib samana.
+- Kahe paari võistlus: küsib samaaegselt `AAAA` ja `A`. Kui `A` jõuab esimesena, saab `AAAA` 50 millisekundit järeltööks; kui `AAAA` jõuab esimesena, jätkab `A` päringut, sest kõigi IPv6 katsete ebaõnnestumisel on tagasi jääda vaid IPv4 loend. Kui üks aadressipere ebaõnnestub või on tühi, jätkab teine pere kuni oma päringu aegumiseni, mitte ei loobu ühe pere ebaõnnestumisel varasemalt. Ühenduse loomisel sorteeritakse IPv6 ja IPv4 vaheldumisi, proove käivitatakse 250-millisekundise intervalliga; kui ainus teel olev katse ebaõnnestub, käivitatakse kohe järgmine aadress, esimene edukas ühendus tühistab kõik kaotanud ülesanded ja taastab nende soketid.
+- UDP ja TCP – kaks teed: tavalised vastused käivad UDP kaudu, nimeserveri soket ja vastuvõttu puhver taaskasutatakse serveri kohta; kui `tcp` funktsionaalsus on sisse lülitatud ja juhtri realiseerib `TcpDriver`i, lülitatakse lõikamismärgiga vastused automaatselt kahesümboolse pikkuseprefiksega TCP päringule.
+- Süsteemi seadistus: `load_system_cfg` loeb Unix'is `/etc/resolv.conf` ja `/etc/hosts`; Windowsis loeb `%SystemRoot%\System32\drivers\etc\hosts` ja lisab alati `localhost` ringlühendi aadressid. Faili puudumisel tagasituleb `127.0.0.1:53`-le ja tühjele hosti tabelile; sandbiksjõu ja Miri keskkonnas käitumine jääb samaks.
 
-## Moodulstruktuur
+## Failide paigutus
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` ja kompressiooninäitajate kaitse.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` ja `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU kohade tabel ja teel olevate päringute liitmine.
-- `src/resolver.rs`: `Resolver`, vastutab perenime nimekirja, puhvri, UDP-päringute ja TCP-tagasija eest.
+- `src/resolver/`: `Resolver` haldab hosti tabelit, puhvrit, UDP päringuid ja TCP tagasitulekuid; `mod.rs` jagatud olek ja üksik päringusissekäik, `future.rs` valmis või ootel tagastustüüp, `udp.rs` ja `tcp.rs` – vastavalt kaks edastusteed.
 - `src/eyeball.rs`: aadresside vaheldumine, kahepaakne dekodeerimise konkureerimine ja ühenduse loomise konkureerimine.
 - `examples/dns_resolve.rs`: täielik demonstreeriv näidis – dekodeerimine, aadresside vaheldumine ja konkureerimine.
 
-## Kasutuseeskirjad
+## Kasutus ja liides
 
 Allpool on täielik täituvatav näidis, mis vastab failile `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Lahutab ühe kahe paari domeeni ja algatab saadud aadresside võistluse.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Programm töötab deterministlikul mälu tagalal: üks ülesanne mängib nimeserverit, lahutaja
+//! edastab simuleeritud võrgus reaalsete andmekettidega, teostaja liigutab simuleeritud kella. Seega trükitud aadresside järjestus
+//! on iga platvormil identne.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` sisselülitamisel lisab näidis veel [`hio_dns::connect_happy`] kaudu
+//! lahutamist ja ühenduse loomist: see proovib enne UDP katkestatud vastust TCP-ga uuesti, seejäli rakendab sama ühenduse võistlust.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Näidisühenduse port.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Näidisserveri vastuse iga kirje TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Avab ja üle võtab sidumata voog-soketi.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Sidub datagrammi soketi loopbacki ajutisel portil.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Konstrueerib vastuse lipusõna, valikulise lõikamismärgiga.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Korrab `query` küsimust ja lisab ühe loopbacki aadressi vastuse.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  /// Küsimuse lõpus olev EDNS0 OPT ei korrata vastuses.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Vastab `A`-le `127.0.0.1`-ga ja `AAAA`-le `::1`-ga, kuni tsükkel tühistatakse.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Resolvents-liides
 
-`Resolver::resolve` haldab väärtuste taandumise perenime nimekiri, TTL-puhver, teel olevate päringute liitmine ja UDP-päringu järjekorras, tagastades päringutüüpi vastava aadressilisti. Domeeniin muudetakse ühtlaselt madalriksümboleiks ja lõpp-punkt eemaldatakse; IP-literraal tagastatakse otse iseendana.
+`Resolver::resolve` järgib hosti tabeli, TTL puhvri, lennulise liitmise ja UDP päringu järjekorda ning tagastab päringutüüpi aadressiloendu `AddrList` (`SmallVec<[IpAddr; 4]>`, tavalikud üks kuni neli aadressi ei kasuta panga). Domeeninimed normaliseeritakse väiketähtedesse ja eemaldatakse lõpp-punkt; IP-lihtkirjed tagastatakse iseenda.
 
-`Resolver::resolve_auto` on kasutatav, kui `tcp`-omadus on lubatud. See läbib esmalt sama UDP-tee; lõikamise lipu saamisel lülitub automaatselt TCP-päringule ja kirjutab täieliku tulemuse samasse puhvrisse.
+`Resolver::resolve_one` on sama hosti tabeli sünkroonne üksik-aadressi otsing: kui nimi on juba normaliseeritud ja kirje kaardistab vaid ühe küsitud aadressipere aadressi, tagastatakse `IpAddr` kohe, ilma future konstrueerimata – sobib kutsetele, kes teavad, et vajavad vaid ühte aadressi; ülejäänud juhtudel tagastatakse `None` ja `resolve` jätkab puhvri ja võrguga.
+
+Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele nime normaliseerimise, salvestab vaid ühe aadressi ja koostab tagastuse esimesel küsijal – nii otsing kui ka koostamine on kutsuba inliningitud; puhvri või muu hosti tabeli kohalolek annab samuti tulemuse esimesel küsijal; vaid tegelik päring maksab kastimise ja edastuse kulud ning võrgu olekumasina kastitakse traiti objektina, tuleviku tüüp ei kanneta enam konkreetset tüüpiparameetrit.
+
+`Resolver::resolve_auto` on saadaval `tcp` funktsionaalsusega. See läheb kõigepealt sama UDP teed, lõikamismärgi saamisel lülitab automaatselt TCP päringule ja kirjutab täieliku tulemuse samasse puhvri; tuum, mis lõikab liiga suured andmeketid oma puhvrile ja seetõttu ei too lõikamismärki, kuid vastust ei saa lahutada, lülitatakse samuti TCP-le.
+
+`Resolver::resolve_txt` küsib TXT kirjeid ja tagastab iga kirje kogu tekstiblokkide. TXT ei ole aadressivastus, seega ei lähe aadressipuhvrisse.
 
 `connect_happy` dekodeerib samuti kahepaakse aadressi `Resolver::resolve_auto` kaudu, seega lõikatud UDP-vastus täidub esmalt TCP-teega enne ühenduse loomise konkureerimisse sisenemist.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kodeerimis- ja dekodeerimiseliiides
 
-`QType` tähistab `A` või `AAAA`. `encode_query` kirjutab kutseja 512-baidisesse massiivi ühe rekessiivse päringu ja tagastab pikkuse; `decode_reply` valideerib tehingunumbri, vastuse biti ja kompressiooninäitajaid, eraldab lõikamise lipu, minimaalse TTL-i ja aadressiringi.
+`QType` tähistab `A`, `AAAA` või `TXT`. `encode_query` kirjutab kutsuba 1232-baidtsesse massiivi rekussiivse päringu EDNS0 OPT-ga ja tagastab pikkuse; `decode_reply` valideerib tehinguidentifieri, vastuse bitti ja kompressioonilisi viiteid, eraldab lõikamismärgi, minimaalse TTL-i ja aadressikirjeid. `decode_txt_li` lahutab sama paketi TXT kirjeid.
 
 ## Konfiguratsiooni liides
 
-`DnsCfg` hoiab nimede serverite nimekirja, perenime nimekirja, üksiku aegumisaega ja uuestikatsetuste kordi. Vaikimisi aegumine on 250 ms, uuestikatsetusi on kaks.
+`DnsCfg` salvestab nimeserverite loendi, hosti tabelit, üksikpäringu aegumist ja uuesti proovimise voorude. Vaikimisi aegumine 250 millisekundit, kaks uuesti proovimise vooru. `with_host_map` aktsepteerib iga väärtuse, mis on teisandatav `AddrList`-iks; `HashMap<String, Vec<IpAddr>>` ja `parse_host_file` tulemused saab anda otse.
 
 `parse_resolv_conf` ja `parse_host_file` on puhtad teksti tõlgendusfunktsioonid, mis ei ligipääse failisüsteemile. `load_system_cfg` loeb platvormifailid ja täidab konfiguratsiooni; failide puudumisel jäävad silmusserver ja tühj perenime nimekiri alles.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` genereerib eesmärgi aadressilisti IPv6 ja IPv4 vahelduva järjekorras.
 
-`race_resolve` dekodeerib paralleelselt kahe perekonna aadresse; esimesena jõudnud perekond kasutatakse kohe, teine saab 50 ms järgimisaega.
+`race_resolve` lahutab kahe aadressipere aadresse paralleelselt. `A` saabub esimesena – `AAAA` saab 50 millisekundit järeltööks; `AAAA` saabub esimesena – `A` jätkab tööd, säilitades IPv4 tagasituleku loendi.
 
 `race_connect` käivitab ühenduseproove määratud vahelite kaupa üksteise järel; esimese edukalt tagasitulemi järel tühistatakse ülejäänud ülesanded.
 

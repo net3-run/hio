@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio DNS-feldolgozó rétege. Egy magos aszinkron futtatási környezetben hajtja végre a névlekérdezéseket, így a szinkron, blokkoló `getaddrinfo` hívást már nem kell szálforgóba delegálni. A szokétokat a [hio_net](https://docs.rs/hio_net) szolgáltítja, a küldés–fogadás vezérlői szerződését a [hio_trait](https://docs.rs/hio_trait) határozza meg.
+A hio DNS-feldolgozó rétege. Egymagú aszinkron futtatókörnyezetben végzi el a doménnév-lekérdzést, a szinkron, blokkolást okozó `getaddrinfo` hívást már nem dobja szálba. A socketek a [hio_net](https://docs.rs/hio_net) csomagból származnak, a fogadó–küldő vezérlő szerződése pedig a [hio_trait](https://docs.rs/hio_trait) csomagtól.
 
 A lekérdezési csomagokat rögzített méretű pile-pufferekbe írjuk, a válaszokat az eredeti csomagon bontjuk le; az eredményeket TTL-alapú gyorsítótárban tároljuk a magon belül, így az azonos nevű párhuzamos lekérdezéseknél csak egyetlen hálózati csomag kerül kibocsátásra. Dual-stack nevek esetén az RFC 8305 szerint párhuzamosan keressük az `A` és `AAAA` címet, majd váltakozó cím-listával versenyző módon állítjuk fel a kapcsolatot.
 
 ## Főbb tulajdonságok
 
-- Halommentes kódolás és bontás: az `encode_query` a kérdést 512 bájtás pile-tömbbe írja, a `decode_reply` az eredeti helyen olvassa le a választ. A tömörítő mutatók csak szigorúan hátrafelé ugorhatnak; az ugrások száma, a célszél és a névhossz mind felső korlát alá esik – egy ellenőrzött ciklikus mutatóra `PointerLoop` vagy `MalformedPkt` hibakódot kapunk.
+- Halom nélküli kódozás/dekódolás: az `encode_query` a kérdést 1232 bájtos pillértömbbe írja, EDNS0 OPT rekorddal, amely 1232 bájtos UDP-terhelést jelez; a `decode_reply` a helyén olvassa ki a választ, kihagyva az OPT-ot. A tömörítési mutatók kizárólag szigorúan a korábbi részekre mutatnak; az ugrások száma, célsorhatár és névhossz mind korlátozott. A rosszindulatú ciklikus mutató `PointerLoop` vagy `MalformedPkt` hibát eredményez.
 - Kompakt TTL-gyorsítótár: rögzített felső korlátú, kétszeresen láncolt LRU. A szegmenseket az üres lista újrahasznosítja; a korlát elérése után a gyorsítótár nem növekszik tovább. Minden bejegyzés abszolút lejárati időpontot tárol; egy 1 Hz-es takarítóhook törli az elavult bejegyzéseket.
 - Folyamatban lévő lekérdezések egyesítése: az azonos `(név, típus)` párhuzamos lekérdezések egy közös `Notify`-t osztanak meg, csak az első hívó lép hálózatra, a többi hívó felébresztés után ugyanazzal az eredménnyel folytatódik. Ha a vezetőt megsemmisítik, egy időtúllépés-eredményt publikál, így a későbbiek sosem függesztődnek meg véglegesen.
-- Dual-stack verseny: először párhuzamosan keressük az `AAAA` és az `A` címet, az első sikeres család azonnal felhasználható; ha az `A` nyer előbb, a másik család 50 ms-es utószedést kap. Ha egy család hiba vagy üres, a másik továbbvárja a saját lekérdezési időtúllépését – egyetlen család hibája miatt nem adja fel korán. A kapcsolatfelvételkor IPv6 és IPv4 váltakozó sorrendjében, 250 ms-es lépésekben indítunk próbákat; ha az egyetlen folyamatban lévő próba hibával ér véget, azonnal elindítjuk a következő címet. Az első sikeres kapcsolat megsemmisíti az összes vesztes feladatot és visszajuttatja a szokétákat.
-- UDP- és TCP-útvonal: a szokásos válaszok UDP-n keresztül érkeznek; ha a `tcp` funkció engedélyezett és a vezérlő implementálja a `TcpDriver`-t, a vágási jelzővel ellátott válaszok automatikusan két bájtos hossz-előtaggal ellátott TCP-keresetté alakulnak.
-- Rendszerbeállítás: a `load_system_cfg` az `/etc/resolv.conf` és az `/etc/hosts` fájlokat olvassa. Hiányzó fájl esetén a `127.0.0.1:53` loopback-szerver és egy üres hostlista az alapérték; szandboxban és Miri-környezetben is konzisztens viselkedést tapasztalunk.
+- Két csatolt futam: egyszerre lekérdezi az `AAAA` és az `A` rekordokat. Ha az `A` először tér vissza sikeresen, az `AAAA` 50 ms utózkodási időt kap; ha az `AAAA` először tér vissza, az `A` továbbfut, mert ha minden IPv6-kísérlet elbukik, csak IPv4-es lista marad hátralapként. Ha valamelyik család elbukik vagy üres, a másik továbbvár a saját időkorlátjáig, nem adja fel korán pusztán egy család bukása miatt. Kapcsolatfelvételkor IPv6–IPv4 váltakozó sorrendben rendez, 250 ms-intervallal indítva a kísérleteket; ha az egyetlen folyamatban lévő kísérlet elbukik, azonnal elindítja a következő címet, az első sikeres kapcsolat pedig megszünteti az összes elveszett feladatot és visszavonja a socketjeiket.
+- UDP és TCP: két útvonal – a normál válaszok UDP-n keresztül mennek, a névszerver-socketek és fogadóbuffer-ek szerverenként kerülnek újrahasznosításra; ha a `tcp` feature bekapcsolva van és a vezérlő implementálja a `TcpDriver`-t, a levágás-jelzővel ellátott válaszok automatikusan két bájtos hossz-előtaggal rendelkező TCP-lextkérdezéssé alakulnak.
+- Rendszerkonfiguráció: a `load_system_cfg` Unix alatt az `/etc/resolv.conf`-t és az `/etc/hosts`-t olvassa; Windows alatt a `%SystemRoot%\System32\drivers\etc\hosts`-t, és mindig kiegészíti a `localhost` loopback-címét. Hiányzó fájlok esetén a `127.0.0.1:53`-ra és üres hostlistára esik vissza, szandéllyal és Miri-környezettel azonos viselkedést biztosítva.
 
-## Modulszerkezet
+## Fájl-elrendezés
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` és a tömörítő mutatók ellenőrzése.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` és `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU-szegmenses táblázat és folyamatban lévő lekérdezések egyesítése.
-- `src/resolver.rs`: `Resolver` – felelős a hostlista, a gyorsítótár, az UDP-keresés és a TCP-visszahúzódás kezeléséért.
+- `src/resolver/`: a `Resolver` a hostlistáért, a cache-ért, az UDP-lextkérdezésekért és a TCP-es fallbackért felel; a `mod.rs` a közös állapotot és az egyetlen lekérdzésbeli belépési pontot tartalmazza, a `future.rs` a kész vagy függőben lévő visszatérési típust, az `udp.rs` és a `tcp.rs` pedig a két továbbító útvonalat.
 - `src/eyeball.rs`: címek váltakozó sorrendbe rendezése, dual-stack bontási verseny és kapcsolattestilítási verseny.
 - `examples/dns_resolve.rs`: teljes demó a bontás, a cím-váltakoztatás és a verseny bemutatására.
 
-## Használati példa
+## Használat és interfész
 
 Az alábbi teljes, futtatható példa a `examples/dns_resolve.rs`-hez tartozik:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Egy két csatolt doménnev lefordítása és az eredményzett címek futamindítása.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! A program determinisztikus memória-vezérlőre fut: egy feladat játssza a névszerver szerepét, a feldolgozó szimulált
+//! hálózaton keresztül küld és fogad valódi datagramokat, a futtató pedig a szimulált ót haladja előre. Ezért
+//! a kinyomtatott címek sorrendje minden platformon azonos.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Ha bekapcsolva a `--features tcp`, a példa a [`hio_dns::connect_happy`] segítségével
+//! le is fordítja és kapcsolatot is létesít: először TCP-vel újból kéri a levágott UDP-választ, majd ugyanazt a kapcsolatfelvételi futamot alkalmazza.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// A példakapcsolat portja.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// A példaszerver minden válaszában visszaküldött TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Egy nem kötött folyam-socket megnyitása és átvétele.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Egy datagram-socket köthetése loopback ideiglenes porton.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Válaszflag-szó konstruálása, opcionálisan a levágás-jelző beállításával.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Visszadobás a `query` kérdésére, egy loopback-című eredménnyel.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // A lekérdzés végén lévő EDNS0 OPT-ot nem dobja vissza a válaszban.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Az `A`-ra `127.0.0.1`-t, az `AAAA`-ra `::1`-t válaszol, amíg a ciklust meg nem semmisítik.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Bontási interfész
 
-A `Resolver::resolve` a hostlista, a TTL-gyorsítótár, a folyamatban lévő egyesítés, majd az UDP-keresés sorrendjében keres, és a kért típusú cím-listát adja vissza. A tartománynéveket egységesen kisbetűssé alakítják, és eltávolítják a végső pontot; egy IP-literál önmagát adja vissza.
+A `Resolver::resolve` a hostlista, TTL-cache, folyamatban lévő egyesítés és UDP-lextkérdezés sorrendjében keres, és a kért típus címek listáját, az `AddrList`-et adja vissza (`SmallVec<[IpAddr; 4]>`, egy-négy cím esetén nem foglal halomot). A doménnevet egységesen kisbetűsre alakítja és elveti a végpontot; IP-literálisoknál maga a címet adja vissza.
 
-A `Resolver::resolve_auto` a `tcp` funkció engedélyezése esetén elérhető. Először ugyanazt az UDP-útvonalat követi; a vágási jelző fogadásakor automatikusan TCP-keresésre vált, és a teljes eredményt ugyanabba a gyorsítótárba írja.
+A `Resolver::resolve_one` ugyanannak a hostlistának szinkron, egyetlen címre vonatkozó nyomószerszáma: ha a név már normalizált, és a tétel csupán egy kért címcsalád-címet társít, közvetlenül `IpAddr`-t ad vissza, future-ot nem konstruál – ideális olyan hívók számára, amelyek előre tudják, hogy egy címre van szükségük; egyébként `None`-t ad vissza, és a `resolve` folytatja a cache- és hálózati lekérdezést.
+
+A `ResolveFuture`-t adja vissza: az egyetlen címet tartalmazó hostlista találatánál kihagyja a név normalizálását, csupán egy címet tárol, és az első poll hívásakor állít össze eredményt – a listaletol és az összeállítás mind a hívóba inline-olódik. A cache vagy a többi hostlista találat az első poll hívásakor közvetlenül adja az eredményt. Csak a valódi lekérdzés indítása hordalamozás- és továbbítási költséget, a hálózati állapotgép pedig trait object-ként kerül hordalamozásra, így a future típusa már nem hordalagolja a konkrét típusparaméterét.
+
+A `Resolver::resolve_auto` a `tcp` feature bekapcsolása esetén elérhető. Először ugyanazt az UDP-útvonalat követi; levágás-jelző beérkezése után automatikusan TCP-lextkérdezésre vált, és a teljes eredményt ugyanabba a cache-be írja. A mag által a saját bufferére vágott, levágás-jelző nélküli, de nem dekódolható válaszok szintén TCP-útra térnek.
+
+A `Resolver::resolve_txt` TXT-rekordokat kér, és minden rekord teljes szövegrészét adja vissza. A TXT nem címválasz, ezért nem kerül az címcache-be.
 
 A `connect_happy` szintén a `Resolver::resolve_auto`-n keresztül bontja a dual-stack címeket, így a vágott UDP-válasz először TCP-n keresztül teljesedik ki, majd belép a kapcsolatfelvételi versenybe.
 
@@ -194,11 +205,11 @@ A `Resolver::new` a rendszerszámlót és az alapértelmezett gyorsítótárat h
 
 ## Kódoló-bontó interfész
 
-A `QType` az `A` vagy `AAAA` típust jelenti. Az `encode_query` a hívó 512 bájtás tömbjébe ír egy rekurzív lekérdezést, és a hosszt adja vissza; a `decode_reply` ellenőrzi a tranzakciószámot, a válaszbitet és a tömörítő mutatókat, kinyeri a vágási jelzőt, a minimális TTL-t és a címbejegyzéseket.
+A `QType` az `A`, `AAAA` vagy `TXT` típusokat jelöli. Az `encode_query` a hívó 1232 bájtos tömbjébe ír egy EDNS0 OPT-ot tartalmazó rekurzív lekérdzést, és a hosszát adja vissza; a `decode_reply` ellenőrzi az üzlet-azonosítót, a válaszbitet és a tömörítési mutatókat, kinyeri a levágás-jelzőt, a minimális TTL-t és a címrekorodokat. A `decode_txt_li` ugyanazon csomag TXT-rekordjait dekódolja.
 
 ## Konfigurációs interfész
 
-A `DnsCfg` a névszerver-listát, a hostlistát, az egyetlen időtúllépést és a próbák számát tárolja. Alapértelmezett időtúllépés 250 ms, két próbakör.
+A `DnsCfg` a névszerverlista, hostlista, egyedi időkorlát és újrapróbálási körök számát tárolja. Alapértelmezett időkorlát 250 ms, két újrapróbálási kör. A `with_host_map` bármilyen, `AddrList`-re alakítható értéket elfogad; a `HashMap<String, Vec<IpAddr>>` és a `parse_host_file` eredménye közvetlenül áthajtható.
 
 A `parse_resolv_conf` és a `parse_host_file` tisztán szöveges elemző függvények, nem férnek hozzá a fájlrendszerhez. A `load_system_cfg` a platform fájloit olvassa be és feltölti a konfigurációt; hiányzó fájlok esetén a loopback-szerver és üres hostlista marad.
 
@@ -210,7 +221,7 @@ A `DnsCache` a `QueryKey` kulccsal tárolja a cím-listákat. Az `insert` másod
 
 Az `interleave_addr_li` IPv6 és IPv4 váltakozó sorrendben generálja a célcím-listát.
 
-A `race_resolve` párhuzamosan bontja a két címcsaládot; az első érkezett család azonnal felhasználható, a másik 50 ms utószedést kap.
+A `race_resolve` párhuzamosan fordítja le a két címcsaládot. Ha az `A` először tér vissza, az `AAAA` 50 ms utózkodási időt kap; ha az `AAAA` először tér vissza, az `A` továbbfut, megőrizve az IPv4-es fallback-listát.
 
 A `race_connect` megadott időközönként indít kapcsolatpróbákat; az első sikeres eredmény visszatérésekor megsemmisíti a többi feladatot.
 

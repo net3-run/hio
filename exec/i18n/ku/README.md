@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-Kernela nav-berxwedana tek-kernê ya hio. Hila OSek bi temamî serkeftina yek navberxwedanê bi xwe dike; kar, rêzikên amadebûyî, çerxên demjimêrê û holên girtî her wiha bi vê hilayê ve girêdayî ne. Rêya germ a nav-berxwedanê qûfan nanexwîne û ne fermandarên atomîk jî naderê.
+Navoka ajandeyî ya tena-kerne ya hio. Xêla pergala xebatan tena kerneya birîndarê digire; kar, rêzika amade, çerxa demjimêrê û mefrûka astengkirinê hemû ji van xêlan in; rêya germ a ajandeyî ne-qûlk dike, û ne jî fermen atomî derdixe.
 
 Ji qereba serî ve sê tiştan pêşkêş dike: çêkirin û vexwendina kar, vexwendina kar li gorî dema dawî, û dayîna bîrînên girtî bo hilên derveyî kernek. Rûdawanên temamkirinê ji aliyê drîvera bi kar tîner ve têne birîn, lewma heman kernel hem li ser drîvera platforma rastîn kar dike, hem jî li ser paşxaneya ceribana diyarkirî ya tena bîran.
 
 ## Taybetmendiyên sereke
 
 - Hejmartina referansê ya şaşxwestî: Sereka karekî ya 56 bayê di hila bi kar tînerê de hejmarbûna asayî bikar tîne; tena vexwînerên klonkirî yên navberkern li ser hejmarbûna dûr diçin. Vexwandin, klonkirin û berdanîna cihê tena xwendin û nivîsandina asayî ne.
-- Kar referansê nagirin: Karên bi navxeyna kernek ji ber çêkirinê tena hila bi kar tîner û hejmarên navxeynê toliya dikin; çêkirin û berdanîn her yek carekî hejmartina referansê kêm dike; sandoka dîl tena dema şîret vedigere li gorî hejmarê lêgerînê dike.
+- Slotên karên bi rûpêj: Pênc kategoriya mezinahiyê ji 128 heta 2048 bayt, bi hevsengiya 16 baytan ji rûpêjên 16 KiB parçeyê dikin, her kerne blokên vala di nava hêdî de bihêl dike, rêyên germ ên birêvebirin û qanîbûnê ne fermen atomî derdixin, adres di dema jiyana karê de guherînan nabe; dema blokên tevahî rûpêjê vegerin, rûpêj rasterast dibe ber belavkerê giştî, kategoriya mezinahiyê ku di yek lepta 1 Hz de bi kar nayê jî blokên hêdîkirî dîsa vegerîne rûpêjê, ji ber vê yekê kerneyên valakirî ji bîranînê dirêj nayê girtin. Future-yên ku hevsengiya wê zêdetirî 16 baytan be, vegerin ber belavandina serbixw a birê.
+- Xwarbûna kokê bê-atomî: Xwarbera future-a kokê ya `block_on` hejmarandina referansê û bîta xwarbûnê di şûna normal a xêla xwedî de dihêle, xwarbûna navxweyî, kopîkirin û berdan ne fermen atomî derdixin; tena xwarbera ku li xêlek din kopî bûye digihîje referansa xurt û bi polen atomî agahdariya velêyînê dike. Xwarbûna navber-kerne bi slotek çavê bê-qûlk tê şandin, ne ji bo her xwarbûnekê qûlk tê dan; dema nîşana rakirinê tê, pêşî li nîşana navber-kerne ya di nav rê de çav dikin derbas bibe, paşê referansên navxweyî yên manî heta referansa xurt tê hesibandin, xwarberên dereng ji hêla dawî xêlê ku wê berda ve tê vegerandin.
+- Yek car veguherandina velêyînê: Drişk her zevrê tena carekê tê nav xala bingehîn, bîletên xwarbûnê, pêşvebirina demê û birêvebirina kar heman rewşa navbûnê ji nû ve bi kar tînin; zevreke bê demjimêrê her 64 zevrê bi hêdî hêdî demjimêra vegerandina bîrê bi kar tîne, velêyînên valakirî an navxweyî ne hê di her zevrê de demjimêrê nexwîne.
+- Spîna adaptîf bi xwarbûna dûr: Tena dema bîletek rastîn navber-kerne vegeriya, an future-a kokê xwarbûnek dûr dît, budceya rawestandinê dîsa bo `SHORT_SPIN_CNT` tê danîn; her spînek ku karê wê negihîşt, nîvî tê. Ji ber vê yekê, velêyînên tena-kerne I/O ji ber rawestandina navokê bê spînê tên girtin, û dema hilberînerê dûr spîndarê be, xwarbûna piştre jî digirin.
+- Kar referansê nanegirîne: Karên ji xala bingeha kerneyê birêvehatî tena hejmarê xala bingehîn, nîşana semberê û nifşê tomar dikin, çêkirin û berdan her carekê referansê kêmtir digirin; bîletên navber-kerne rasterast li wî semberê digihijin, ne dî li ser tabloya tomarên giştî baskirinê dike. Sember bi nifşan ji nû ve tê bi kar anîn, bîletên qelsbûyî dîsa vegerin şandeke, ji ber vê yekê xwarberên dereng nakevin xala bingeha nû.
 - Rêzika amadebûyî ya bê daxwaz: Xeleka 2 KB ya sabît her dem di bîra yekem de mayî ye; carekî din tena yek slotê vexwandina dawî û rêzeke derve ya li gorî qadên sereka karekî heye; dema lêkçûnê derbas bibe, rêzika dîsa li xala sabît vedigere.
-- Demjimêra dema neguher: Çerxa demjimêrê ya çar-qatî ya 64 slotan û nexşeya wê bi tevahî 4 KB digire; dema dawî ya paşîn bi zivirîna nexşeyê û hejmartina sifirên dawî carekî tê dîtin, slotên vala hemû tê derbas kirin.
-- Vegertandina bîra vala: Çavkaniya vegertandina 1 Hz bi çerxeke karê re pêş ve diçe; tabloya slotan, hoka tamponê an drîver dikare bi vê ve bîra fîzîkî ya vala vegere, bêyî karekî demjimêrê yê serbixwe.
-- Hoka girtî ya dereng dest pê kirin: Hila karê girtî yê yekem tena dema çêbûna karê hilê çalak dike; piştî dema valahiya derbasbûyî, hila bi xwe derdikeve; kernek ku ji hêza girtî nekar tê de hila nayê mayîn.
+- Demjimêrî ya dema sabît: Çerxa demjimêrê ya nîqadî ya çar astan bi 64 slotan tev 4 KB digire, dema dawiyê ya paşîn bi zivirandina nîqadê û hejmarandina sifirên dawî carekê tê xerakirin, slotên vala hemû tên guhertin. `with_tick_ns` dikare lepa bike 250 µs an 500 µs, awayekê çar astî 64-slot û girtina 4 KB nayê guhertin, dema ku dikare were nîşandan bi kêmbûna lepa kurt dibe; dema dawiyê ya ji lepa kêmtir bi rêya zû ya nêsoyên rast tê, dema ku nêzîk nebûyê lîsteya girêdanê neyê guhertin, dema derbasbûna astan hemû lîsteya hatî qelsbûn bi komî tê veguhertin, di heman slotê de FIFO dimîne. Lûtka komî tena pişta valakirina nirxa herî biçûk a niha carekê hesabê dîsa dike, ji baskirina yek bi yek dûr dikeve.
+- Ajandeyî ya komkirina bi aqalekî: Komên alîkar ên ajandeyî li gorî dema xebata fonksiyonî ya herî biçûk têne bijartin, veguherandina hisse û şûna sabît a pêşbexşdayî bi kar tînin, carekê lêkdana zêde û carekê valahiya rastê tê xerakirin, ne dî dabeşkirina hejmarê dike; lêkdana her 8 karan carekê demjimêra monotonîk bi kar tîne, bi navînî komî her kar tê xerakirin, hem vegerandina hisse diparêze û hem jî bîra demjimêrê kêm dike; kerneyên ku carinan komên alîkar nebûne bi temamî ji guherandina valakirinê dûr dikevin.
+- Vegerandina bîra valakirî: Çava vegerandinê ya 1 Hz bi velêyînê pêşve diçe, tabloya slotan, mefrûka tamponê an drişker dikare bi vê yekê bîra fîzîkî ya valakirî vegere, bê bûxurka dema taybet; çav li nav tabloya slotan a tîr bi nifşan tê danîn, vegerandina navxweyî û kontrolkirina zindan her du jî dema sabîtan in, wêneya lepa heman tamponê dîsa bi kar tîne, dema xebata aram neyê belavandin; kategoriya mezinahiyê ya valakirî ya tabloya slotên karan jî li ser vê lepa tê girtin, û tena dema blokên hêdîk ên rastîn hebin, dema vegerandinê ya paşîn di nav sînorê rawestandinê de tê girtin.
+- Destpêkirina hêdî ya mefrûka astengkirinê: Tena yekem karê astengkirinê xêla xebatê çêdike, pişta qelsbûna valakirî xêl bi xwe derdikeve, kerneyên ku bihîstina astengkirinê nayên bi kar anîn xêlên mayî nanînin; encam bi kanala yek-arî ya bê-qûlk tê vegerandin, hêlîkar dema lixwekirinê ne qûlk dike, lê û rakirina mefrûkê her du jî wekî xeletiyekî zelal tên hesibandin.
 - Girtina rêkûpêk: Çalakker berê girtina vexwandina serî, paşê betalkirina karên çalak, valakirina çerxa demjimêrê, danîna hilên çalak û di dawî de berdanîna drîverê; vexwandinên dereng tena li sînyala girtî dicin.
+- `no_std` + `alloc` du rê: Taybetmendiya `std` ya bingehîn demjimêra pergalê, mefrûka xêlên astengkirinê û veguherandina xeletiya kitêba pîvanê peyda dike; pişta valakirina taybetmendiya bingehîn, navoka ajandeyî, çerxa demjimêrê û sembera bîletan bi temamî tên guhertin, rewşa navxweyî niha bi navberekî yekgira ya slotan tê hildan, platformên nakev dikarin bi `register_bare_tls_hook` vegerandina "hejmarê kerneya niha + nîşana slotê ya her kerneyî" tomar bikin, dema tomar nebûyî dîsa digerin ber şûna statîk a navxweyî ya kerneya 0.
 
 ## Arasteya pelan
 
@@ -22,22 +26,27 @@ Ji qereba serî ve sê tiştan pêşkêş dike: çêkirin û vexwendina kar, vex
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Pêşkira serekeya pakêtê û derxistina rêjên giştî.                                               |
 | `src/task.rs`           | Sereka karekî, hejmartina referansê ya şaşxwestî, makîneya rewş û desteka karekî ya xwîl.       |
+| `src/slab.rs`           | Hêdîya slotên karê bi kategoriya mezinahiyê ya her kerneyê, parçeyên rûpêjî yên 16 KiB û vegerandina asta rûpêjê.  |
+| `src/tls.rs`            | Navberekî yekgira ya şûnên rewşa navxweyî ya kerneyê, navxweyî xêla mêvan û vegerandina şûnên nakev.   |
+| `src/cold_mutex.rs`     | Rêya sar a lihevhatinê: `Mutex` a mêvan an qûlkê spînê yek-bayta nakev.      |
+| `src/portable.rs`       | Hevkirinê panîkê, qelsbûna zêdebûna hejmarandina referansê û vegerandina dûrxistina.             |
 | `src/waker.rs`          | Tabloya vexwandinê ya du-rêyî, vexwînerê bi berhevî û sandoka şîretên navberkern.               |
 | `src/queue.rs`          | Xeleka amadebûyî, rêzeke derve, budçeya hevkarî û navxeyna kernek.                              |
 | `src/timer.rs`          | Çerxa demjimêrê, bingehên xew û demdirêjî, demjimêra perîyodîk û çavkaniya vegertandinê.        |
-| `src/blocking.rs`       | Hoka hilên girtî yên bi daxwazê çêkirî û di xewê de derdikevin.                                 |
+| `src/blocking.rs`       | Mefrûka xêlên astengkirinê ya li gorî hewlê çêkirinê, derketina valakirî (tena `std`).       |
 | `src/exec.rs`           | Çerxa çalakkerê, demjimêra pergalê û rêza girtinê.                                              |
 | `src/join.rs`           | Desteka girêdana karekî û firehkirina encamê.                                                   |
+| `src/comb.rs`           | `join`, `try_join`, `select` û `Either` yên bê belavandinê. |
 | `src/error.rs`          | Sedemên şikestina karekî.                                                                       |
 | `examples/exec_loop.rs` | Nîşandana temam: çêkirina karekî, dayîna carê, demjimêrkirin, girtin û paqijkirin dema girtinê. |
 
 ## Bikaranîn û Rêje
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! Driştekî `Executor` li ser baxurekî mock a diyar: kar birêvebirinê,
+//! dûrxistina hevkarî, lixwekirina sleep, interval û timeout, barandina yek
+//! astengkirina girtî, girtina çava vegerandinê ya 1 Hz û nîşandan dema
+//! karê paşîn tê lûstikandin.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// Hejmarandina caran lepa vegerandinê hatî wergirtin.
 struct TickHook {
-  /// Number of offered ticks.
+  /// Hejmara lepa hatî wergirtin.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// Dema future-a ku wê hildigire tê berdan, nîşanekê danîn.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// Nîşana bi xêla sereke re hevpar.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// Nirxa ku hate komkirin nîşan dide.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// Deryaya karê birêvehatî, bi `JoinResultExt` tê xwendin.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// Deryaya karê ku ji navberekî azad birêvehatî.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// Deryaya girtiya astengkirina hatiye barandin.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// Hejmara lepa vegerandinê ya di dema neşewandina future-a kokê de hatî wergirtin.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // Karê birêvehatî beriya derxistina nirxê sê caran dûr dixe.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // Navberekî azad nîşana xala bingeha ku vê xêlê dikeve nav de.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // Girtiya astengkirinê derveyî kerneyê dikeve, û bi velêyînê encamê dide.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // Her çerxê carekê lept, bi heman çerxa demjimêra 4 KB peyda dibe.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // Sleep-a navxweyî zêdetirî dema dawiyê ye, ji ber vê yekê pelîstina demê pêşî qels dibe.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // Karê lûstikandî li şûna vegerandina nirxê, lûstikandinê rapor dike.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // Pişta demjimêra simulasyonê yek aralîkê derbas bûyî, çava 1 Hz diçalîne.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // Karê paşîn li vir rawestiyaye; berdana drişkerê wê lûstik dike.
+    // Pêvendiya probe hate girtina future, ji ber vê yekê karê ku lixwe nehatiye dîsa wê ber dide.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ Nîşandana temam li `examples/exec_loop.rs` ye, li ser paşxaneya ceribana diya
 
 ### Çalakker
 
-`Executor<D, C = SystemClock>` yek navxeyna kernek û yek drîvera girê dike.
+`Executor<D, C = SystemClock>` nîşana `ExecutorWithClock<D, C>` li jêr `std` e, xelekê kerneyê bi drişkekê ve girê dide; nakev demjimêra pergalê nîne, ji ber vê yekê `Executor<D, C>` divê bi awayekî zelal cureya demjimêrê bide. Yek strukturê jenerîk hem du avakirinê hildigire, velêyîn û rêza valakirinê carekê tê nivîsandin.
 
-- `new`, `with_driver_clock`, `with_clock`: bi demjimêra pergalê, demjimêra xwe ya drîverê an demjimêra her tiştî ve çêdibin.
+- `new`, `with_driver_clock`, `with_clock`: bi demjimêra pergalê, demjimêra xwe ya drişkerê an her demjimêrê ve tên çêkirin; `new` tena li jêr `std` heye.
 - `driver`, `ctx`, `local_wake`, `enter`: drîvera, navxeyna kernek, desteka vexwandina çerxeyî ve dixin, an navxeynê de diçin.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: karekî çêdikin, kapa girtî birin, an beriya çêbûna hokê ew ayar nîşan dikin.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: kar birêvebirinê, girtiya astengkirinê şandinê, rêvebirina wê beriya çêkirina mefrûkê; her du yên paşîn tena li jêr `std` hene.
+- `set_poll_budget`, `poll_budget`: budceta lixwekirinê danîn an xwendin; `PollBudget` budceta karên hevkarî û budceta lixwekirina giranî ya rewşa bikarhênerê dabeş dike, `from_mode` `PollMode::BusyPoll` dixe ser pencereya spînê ku ji 50 µs zêdetir nabe, stratejiyên lixwekirin ên din budceta qutbûnê diparêzin.
 - `register_reclaim`, `unregister_reclaim`: çavkaniya vegertandina 1 Hz zêde dikin an jê dibirin.
-- `block_on`：root future-yê bikişîne. Her dorê pêşî biletên nav-hêlî vala dike, çerxê demê û rêjeya standinê pê de dike, yek dorê budceya hevbeşkarî pê de dike; rêya lezgîn a yek-hêlî, heke di kûra herêmî, biletên çavêtinî an baskirina rootê hîn kar hebe, raster dorê din dixe, tenê heke her sê vala bin digire. Bê dembar û dema `has_dirty_reclaim()` ya driver-ê şaş e, `None` tê dayîn û bêdawî digire, na li gorî dawîroja nêzîktirîn bi sînor digire. Pêşxistina kûra valayî ya herêmî tenê hejmarê dirêjahiyê dixwîne, çerxa amadeyê nadin ser. Vevegerûna di nav future-a xwe-biderxîn de raster astebûnê çêdike.
+- `block_on`: future-a kokê dide riya. Her zevrê pêşî bîletên navber-kerne vala dike, çerxa demjimêrê û lepa vegerandinê pêşve dibirre, zevrêke budceta hevkarî ye; rêya zû ya tena-kerne dema ku di rêzika navxweyî, bîletên li pey an xwarbûna kokê hîn kar hebe rasterast tê zevra paşîn, tena dema her sê vala bin hêlî dike. Bê demjimêr û dema drişker `has_dirty_reclaim()` neçawa be, `None` tê xwestin bê dawî astengkirin, ne jî li gorî dema dawî ya nêzîktirîn bi sînor hêlî dike. Bîra rêzika vala ya navxweyî tena hejmarê dirêjahiyê dixwîne, ne lîsteya amade bask dike. Zevrêke çerxa demjimêrê bê dema dawî, bê çava vegerandinê û drişker paç nebe, xwendina demjimêrê diguherîne, xwendin li cihê dawî pêşvebirînê radiweste; piştî vê dema dawiyê ya girêdanî û lepa periyodîk pêşî bi demjimêrê wê xwendinê nû dike, paşî dixe dema mutleq. Di nav future-a xwe drişker de vegerî dibe xeletiyekê rasterast.
 - `Clock` û `LocalSpawn` dide; valakirin bi rêzeke sabît sînyala digire, karekî betal dike, hilên çalak danî dike û drîvera berdidide.
 
-`SystemClock` bi `Instant` wekî xala sifirê ye, nirx lêdanê nanosekondên yekalî ye, dema xewa pergalê ji derve ye.
+`SystemClock` bi `Instant` wekî xala destpêkê, xwendin nêsoyên monotonîk e, dema neşewandina pergalê derxist, tena li jêr `std` peyda dibe. Li ser nakev, alîkara bi `with_clock` xwe `Clock` dide.
 
 ### Navxeyna Kernek û Kar
 
@@ -189,31 +199,32 @@ Nîşandana temam li `examples/exec_loop.rs` ye, li ser paşxaneya ceribana diya
 - `new`, `with_now_ns`: ji sifirê an ji nirxê diyarkirî ve çêdike.
 - `enter`: navxeynê de diçe heya ku stûrka valakirinê dike; `spawn` karekî çêdike.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: yek budçeya hevkarî çalak dike, heya valahiya tê, an tena şîretên dûr dixe.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: dema pêş dike û li ser xêza demê pirsê dike.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool`, `has_active`, `ready`, `wake_sink`, `shutdown_active`.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: pêşvebirin û bîra xeta demê; `next_deadline_ns` nava hêdî ya ku bi her girtin, paşvekirin û pêşvebirînê nû dibe, dixwîne, bîr bixwe xerîba çerxa demjimêrê nake.
+- `next_slab_reclaim_ns`: lepa 1 Hz ya paşîn a vegerandina valakirî ya slotên karê, tena dema blokên hêdîk hene dide vegerandina.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` tena li jêr `std` hene.
 
-`ReadyQueue` rêzika amadebûyî ya bê daxwaz e, `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` û pirsê dirêjahiyê pêşkêş dike; `drive_budget` `DriveStat { polled, has_more }` vedigerîne. Şiklê sabît bi domdarên `L1_RING_CAP`, `LIFO_STREAK_MAX` û `COOP_BUDGET` tê ravekirin.
+`ReadyQueue` rêzika amade ya bê belavandin e, bi `CoreContext::ready` tê destpêkirin, di nav de bi `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` û bîra dirêjahiyê tê avakirin; `drive_budget` `DriveStat { polled, has_more }` dide vegerandina. Şêla sabît bi neguheran `L1_RING_CAP`, `LIFO_STREAK_MAX` û `COOP_BUDGET` tê nîşandan.
 
-`spawn_local` û `try_spawn_local` karekî ji navxeyna niha ve çêdikin; `yield_now` carekê dayîne û rêzkirina nû dide aliyê FIFO. `RawTask` û `LocalWakeHandle` nav-berxwedana asta karekî, betalkirin, vexwandin û girêdanê pêşkêş dikin; `TaskSched` peymana nav-berxwedanê ya karekî ye, `TaskHdr` sereka karekî ya 56 bayê ya sabît e, `current_owner_id` hejmara bi kar tînerê ya hila niha vedigere.
+`spawn_local` û `try_spawn_local` kar ber xala bingeha niha ve birêve dibin, `yield_now` carekê dûr dixe û rêza nû dide aliyê FIFO. `RawTask` ajandeyî ya asta kar, lûstikandin, xwarbûn û girêdanê peyda dike; `TaskSched` rêveberê ajandekere ku kar hildigire, `TaskHdr` serê karê 56 baytan e, `current_owner_id` hejmarê xwediyê xêla niha dide.
 
-`JoinHandle<T>` `Future<Output = io::Result<T>>` dide; `is_finished`, `cancel`, `detach` û `abort` pêşkêş dike. `JoinResultExt` li ser encamê `exec_error`, `is_cancelled`, `is_panicked` û `unwrap_or_cancel` pêşkêş dike, da ku betalkirin û panîkê ji hev cuda were xwestin.
+Karê hêlîna `JoinHandle<T>` bi agahdariya qanîbûnê li aliyê FIFO tê danîn ne li slotê xwarbûna dawî: bi gelemperî karan heman astê ku hatine qanîkirin di heman zevrê de diqedin, pêşî lûtika kirinê tena wê dîsa asteng dike. `JoinHandle<T>` `Future<Output = ExecResult<T>>` ji bo hildibin, li jêr `std` wê nîşana `io::Result<T>` ye, li ser nakev ji bo `hio_trait::IoResult<T>` ya bê girêdana belavandinê ye; `is_finished`, `cancel`, `detach` û `abort` peyda dike. `JoinResultExt` li ser encamê `exec_error`, `is_cancelled`, `is_panicked` û `unwrap_or_cancel` peyda dike, da ku lûstikandin û panîk ji hev cuda bên birêvebirin.
 
 ### Demjimêrkirin
 
-`TimerWheel` çerxa demjimêrê ya çar-qatî ya nexşeya bitan e; `new`, `arm`, `disarm`, `advance_into`, `clear`, `next_expiration`, `next_deadline_ns` girêdan, vekişandin, pêşvebirin û pirsê dipêkin; `TOTAL_SLOT`, `WHEEL_SPAN` û `NS_PER_TICK` pîvana sabîta wê rave dikin.
+`TimerWheel` çerxa demjimêrê ya nîqadî ya çar astan e, `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` girtin, paşvekirin, pêşvebirin û bîrê digirin; `SLOT_CNT`, `WHEEL_SPAN` û `NS_PER_TICK` slotên sabît û lepa bingehînê nîşan didin, `tick_ns` û `span_ns` lepa xebatê û herî dirêj dema ku dikare were nîşandan rapor dikin. `WHEEL_SPAN` her car bi lepan tê hejmarandin (2²⁴ lepa), ji ber vê yekê `span_ns = WHEEL_SPAN × tick_ns`: bingehîn 1 ms nêzîkî 4.7 saet, 250 µs nêzîkî 70 deqîq, 125 µs nêzîkî 35 deqîq.
 
-`sleep` û `sleep_until` `Sleep` bi `TimerNode` ve tê de vedigerin, bîra naxwazin; `timeout` û `timeout_at` `Timeout<F>` vedigerin, demdirêjî `Elapsed` nîşan dide; `interval` `Interval` vedigerîne, `tick` bi perîyodîk pêş ve diçe û rêzikên kombûyî derbas dike. `Deadline` `Instant` an nirxê nanosekonan qebûl dike.
+`sleep` û `sleep_until` `Sleep` ya ku `TimerNode` di nav de e didin, bîranînê nanin; node di carê yekem lixwekirinê de li cihê xwe diavakir, ji ber vê yekê `Timeout` ya ku future-a navxweyî amade ye û carinan lixwe nayê tena dema dawiyê dinivîse, node nîne, `node` beriya carê yekem lixwekirinê `None` dide. `timeout` û `timeout_at` `Timeout<F>` didin, qelsbûna demê `Elapsed` rapor dike; `interval` `Interval` dide, `tick` bi periyodê ve pêşve diçe û lepanên kombûyî diguhêre. `Deadline` `Instant` (tena `std`) an xwendina nêsoyan qebûl dike.
 
 `register_reclaim`, `try_register_reclaim` û `unregister_reclaim` çavkaniya vegertandina 1 Hz ya navxeynê birêve dibin, perîyodîk `RECLAIM_INTERVAL_NS` e; `TimerStat { fired, reclaimed }` hejmara gorihanên di yek pêşvebirinê de û hejmara çavkaniyên çalakkirî nîşan dide.
 
 ### Hoka Girtî
 
-`BlockingPool` tena di `spawn` a yekem de hila çalaka yekem çêdike; hila ku xewê wê ji `idle_timeout` zêdetir e bi xwe derdikeve.
+Mefrûka astengkirinê bi tevahî li jêr taybetmendiya `std` e. `BlockingPool` tena di yem `spawn` de xêla yekem a xebatê çêdike, xêlên ku ji `idle_timeout` zêdetir vala bûn bi xwe derdikevin.
 
 - `new`, `with_wake`: bê çavkaniya vexwandina çerxeyî an bi wê ve çêdike.
 - `spawn`: kapa birin û `BlockingHandle<R>` vedigere.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: hejmaran bi çavdîrî dike an hoka digire.
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`: sînorê bijêrkirinê `DEFAULT_MAX_THREAD`, xewê bijêrkirinê `DEFAULT_IDLE_TIMEOUT`.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: sînorê bingehîn `DEFAULT_MAX_THREAD`, valakirina bingehîn `DEFAULT_IDLE_TIMEOUT`; `worker_init` çav e ku her xêla xebatê beriya yekem karê carekê tê çalakirin, bingehîn bê kar e, platform dikare wê bi kar bîne ji bo girêdana asta xebata kerneyê an QoS ya paşîn.
 - `BlockingHandle` `Future<Output = io::Result<R>>` dide; `is_finished`, `cancel` û `abort` pêşkêş dike; desteka avêtinê karekî betal dike.
 - `spawn_blocking` û `try_spawn_blocking`: kapa ber navxeyna niha ve dibirin.
 
@@ -223,4 +234,4 @@ Nîşandana temam li `examples/exec_loop.rs` ye, li ser paşxaneya ceribana diya
 
 Sandoka her navxeyna kernekê bi hejmara hila bi kar tînerê û navxeynê li navtabloya parçeyî tê toliya kirin; karekî dema şîret vedigere, li gorî hejmarê desteka hilberînerê digire. Sandok tena dema girtinê tê beranîn; şîretên dereng ji aliyê bişîner ve li cihê xwe tên berdan.
 
-`ExecError` betalkirina karekî, panîka karekî, kêmasiya çalakkerê û girtina çalakkerê ji hev cuda dike, û dikare wekî `std::io::Error` were guhertin.
+`ExecError` lûstikandina kar, panîka kar, nîne drişker û drişker hate girtin cuda dike; li jêr `std` dike `std::io::Error`, li ser nakev dike `hio_trait::IoError`, û sedema taybet di polê koda sîstemê ya orjînal de kode dike, `JoinResultExt` ji ber vê yekê hîn jî lûstikandin û panîk ji hev cuda dike. `TaskWakeRef` 8 baytê nîşana bê-atomî diparêze, `TaskHdr` 56 baytê diparêze, her du jî bi `assert_size!` ya dema guhertinê têne danîn.

@@ -1,18 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mac
 
-Backend macOS untuk runtime hio, diimplementasikan langsung berdasarkan antarmuka `kevent64` dari `kqueue`, yang menyediakan manajemen topologi dan kualitas layanan, pengaktifan lintas thread, cache kesiapan soket, TCP, UDP, soket domain Unix, serta pool berkas yang diaktifkan sesuai kebutuhan bagi loop eksekusi satu inti.
+Backend macOS untuk runtime hio, diimplementasikan langsung di atas antarmuka `kevent64` dari `kqueue`, menyediakan manajemen topologi dan kelas kualitas layanan, pengaktifan lintas thread, cache kesiapan socket, TCP, UDP, socket domain Unix, serta pool file yang dimulai sesuai kebutuhan untuk loop eksekusi single-core.
 
-macOS tidak memiliki `eventfd` dan tidak dapat mengirimkan operasi asinkron pada soket. `hio_mac` menjalankan loop melalui satu deskriptor `kqueue`; pengiriman operasi, pengumpulan operasi yang selesai, dan pengaktifan semuanya melalui jalur yang sama. Berkas reguler tidak dapat didukung oleh `kqueue`, sehingga ditangani oleh thread pool berkas yang diaktifkan sesuai kebutuhan.
+macOS tidak memiliki `eventfd`, dan tidak dapat melakukan submit asinkron ke socket. `hio_mac` menggunakan satu deskriptor `kqueue` untuk menampung loop; submit, reaping, dan wake semuanya dikonvergensikan ke jalur yang sama; file reguler tidak dapat dipicu oleh `kqueue`, sehingga diserahkan ke thread pool file yang dimulai sesuai kebutuhan.
 
 ## Fitur Inti
 
 - Loop event deskriptor tunggal: pengiriman, panen, dan penbangunan berbagi satu `kqueue`; perubahan di-batch ke kernel sebanyak 128 item dan membaca balasan `EV_ERROR`, batas batch event juga 128.
-- Kesiapan edge-triggered: saat pertama kali diadopsi, `EVFILT_READ` dan `EVFILT_WRITE` (`EV_CLEAR`) disimpan sementara, lalu pendaftarannya dikirim secara batch pada putaran `submit_wait` berikutnya; pengiriman dan penerimaan dalam kondisi stabil tidak lagi mengirimkan perubahan. Setiap soket terhubung langsung ke cache satu inti `Rc<SockReady>`, sehingga hot path bebas kunci.
+- Kesiapan edge-triggered: saat adopsi pertama kali, simpan sementara `EVFILT_READ` dan `EVFILT_WRITE` (`EV_CLEAR`), lalu submit pendaftaran secara batch bersama `submit_wait` putaran berikutnya; transmisi dan penerima dalam kondisi steady-state tidak lagi mem-submit perubahan; pembungkus handle berbagi mesin `hio_reactor::Sock`, terhubung langsung ke cache single-core `Rc<SockReady>`, jalur panas tanpa lock. Setelah submit berhasil, tulis langsung `set_registered(true)` berdasarkan prefix yang sudah dikonsumsi, tidak lagi mendekode `udata` atau melakukan lookup tabel; overhead penandaan filter berpasangan tidak bergantung pada panjang perubahan; prefix yang sudah dikonsumsi didorong oleh kursor `change_head`, tidak lagi memindahkan ekor. Saat prefix terpotong di tengah pasangan, pasangan tersebut tetap tertunda dan hanya dikurangi jumlah yang sudah dikonsumsi; pelepasan socket hanya menandai perubahan-nya dengan tumben dan menghapus item tertunda yang sesuai, ekor dikompresikan sekaligus pada submit berikutnya, tidak lagi menyusun ulang indeks lainnya untuk setiap socket.
+- Pelepasan tertunda per-partisi: saat deskriptor ditutup oleh loop yang sedang meminjam, item pelepasan diantar ke antrean yang dikelompokkan berdasarkan loop pemilik; setiap putaran hanya mengambil grup milik loop tersebut, item pelepasan dari loop lain tidak ikut dipindai, dan grup dari loop yang sudah lenyap dilepaskan secara terpusat oleh thread ini sebelum kernel selesai.
+- Adaptasi halaman dasar dan perataan: buffer batch `getattrlistbulk` dibulatkan ke atas menurut `hio_buf::page_byte()`, informasi volume jatuh ke halaman dasar saat `statfs` tidak melaporkan ukuran blok; interval `F_PREALLOCATE` dibulatkan ke luar menurut `hio_buf::io_align()` (halaman dasar yang tidak kurang dari 4 KiB), tidak lagi menganggap 4 KiB sebagai ukuran halaman Apple Silicon.
 - Penbangunan lintas thread: `MacWake` memegang flag wake bersama dan `EVFILT_USER` yang sudah terdaftar; saat loop target berjalan hanya mengubah flag, baru masuk ke kernel dengan `NOTE_TRIGGER` ketika target tidur atau akan tidur.
-- Penempatan kualitas layanan: `MacTopo` men-parse inti kinerja dan efisiensi dari `hw.perflevel*`, mengatur kelas kualitas layanan `pthread` saat penempatan, dan menambahkan hint afinitas cache Mach.
-- Pool disk opsional: `FsPool` dimulai pada operasi berkas pertama, dengan thread pekerja yang ditempatkan pada core performa menggunakan `QOS_CLASS_USER_INITIATED`, agar lonjakan operasi sinkron tidak menanggung latensi pengaktifan lintas klaster. Core dan thread pekerja berkomunikasi melalui dua ring dengan satu produsen dan satu konsumen yang memiliki alignment 128 byte; setiap slot ring dibatasi agar muat dalam satu cache line (`FsOp` ≤ 48 byte, `SubJob` dan `DoneJob` ≤ 64 byte), sedangkan box `OpenPath` dan `IovSet` yang menganggur dikembalikan ke pool untuk digunakan kembali.
+- Penempatan kualitas layanan: `MacTopo` memparse core kinerja dan core efisiensi dari `hw.perflevel*`, saat penempatan mengatur kelas kualitas layanan `pthread` dan menambahkan hint afinitas cache Mach; loop event mengambil `QOS_CLASS_USER_INTERACTIVE`, thread kerja yang memblokir dapat mengambil `QOS_CLASS_UTILITY` melalui `background_worker_init`, saat ditolak oleh kernel hanya mempertahankan kelas yang diwarisi; kelas worker pool disk dideteksi sendiri oleh `hio_fsblock`.
+- Pool disk opsional: `hio_fsblock::FsPool` dimulai saat operasi file pertama kali, thread kerja berdiam di core kinerja dengan `QOS_CLASS_USER_INITIATED`, menghindari pembayaran latensi wake lintas-cluster saat burst sinkron; core dan thread berkomunikasi melalui dua ring single-producer single-consumer yang sejajar 128 byte, slot ring dibatasi dalam satu cache line (`FsOp` ≤ 48 byte, `SubJob` dan `DoneJob` ≤ 64 byte), `OpenPath` dan `IovSet` yang idle dikembalikan ke pool untuk penggunaan ulang.
 - Destruksi sinkron: `Drop` pada `MacFile` dan `MacSock` langsung melepaskan deskriptor dan pendaftaran kesiapan di thread pemanggil melalui `file_drop` / `sock_drop` bawaan, tanpa mengalokasikan tugas maupun bergantung pada berjalannya loop.
 - Potongan fitur ortogonal: `net`, `tcp`, `udp`, `uds`, `fs` masing-masing di-gate, membawa primitif yang sesuai sesuai kebutuhan.
 
@@ -20,12 +20,12 @@ macOS tidak memiliki `eventfd` dan tidak dapat mengirimkan operasi asinkron pada
 
 | Nama Fitur     | Aktivasi Terkait | Kemampuan Baru                                                                                             |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| Fitur Default Kosong | Tidak ada | `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain`, `MacError`  |
-| `net`      | Tidak ada | `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, tabel kesiapan socket                                |
+| Fitur default kosong | Tidak ada       | `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain`         |
+| `net`      | Tidak ada       | `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, tabel kesiapan bersama `hio_reactor`                    |
 | `tcp`      | `net`    | Implementasi `TcpDriver`, koneksi `connectx`, transmisi vektor, penerimaan paket tertangani berdasarkan `kevent64_s::data`                    |
 | `udp`      | `net`    | Implementasi `UdpDriver`, transmisi batch 64 paket, transmisi ECN, validasi tujuan socket terhubung                                        |
 | `uds`      | `net`    | `UdsDriver`, `UdsHandlePassDriver` (`SCM_RIGHTS` transmisi atomik multi-handle)                                    |
-| `fs`       | Tidak ada | `MacFile`, `FsOp`, `FsPool`, file asinkron lengkap dan `FsExtDriver`, `FsBulkDirDriver` (`getattrlistbulk`)    |
+| `fs`       | Tidak ada       | `MacFile`, `FsOp`/`FsPool` dari `hio_fsblock`, file asinkron lengkap dengan `FsExtDriver`, `FsBulkDirDriver` (`getattrlistbulk`) |
 | `watch`    | Tidak ada | `WatchDriver` (`EVFILT_VNODE`/`EVFILT_PROC`/pipe) dan `MountWatchDriver` (`EVFILT_FS` + `getfsstat`) |
 | `shm`      | Tidak ada | `ShmDriver` dan `MacShm` (`shm_open` + `mmap`)                                                       |
 | `proc`     | Tidak ada | `ProcSpawnDriver` (pewarisan whitelist `posix_spawnp`, `Suspend`/`Resume`/`Kill`)                            |
@@ -37,16 +37,18 @@ Saat `fs` dan `tcp` diaktifkan bersamaan, `MacDriver` mengimplementasikan `SendF
 ## Tata Letak File
 
 - `src/lib.rs`: organisasi modul, pengendalian fitur, dan ekspor publik akar crate.
-- `src/error.rs`: `MacError` dan konversi ke `io::Error`.
-- `src/topo.rs`: parsing topologi dan penempatan kualitas layanan `MacTopo`, `MacClock`, `mono_now_ns`.
+- `src/tune.rs`: turunan murni yang independen platform: pemetaan kelas kualitas layanan, pembulatan timeout tunggu ke tick, pembulatan interval `io_align` dan fallback deteksi, dapat diuji unit di host non-Darwin.
+- `src/topo.rs`: parsing topologi dan penempatan kualitas layanan `MacTopo`, deteksi halaman dasar dan daya rendah, `MacClock`, `mono_now_ns`.
 - `src/wake.rs`: flag wake bersama dan implementasi penbangunan `EVFILT_USER` untuk `MacWake`.
-- `src/kqueue.rs`: `MacPlatform`, `MacDriver`, `AuxDrain`, dan loop event `kevent64`.
-- `src/net.rs`: `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, enkoding alamat soket dan penantian kesiapan.
-- `src/tcp.rs`: `TcpDriver`, koneksi `connectx`, kirim-terima vektor, penerimaan terkelola, dan `sendfile`.
-- `src/udp.rs`: `UdpDriver`, `MsghdrX`, pemrosesan batch `recvmsg_x`/`sendmsg_x` dan fallback per paket.
-- `src/uds.rs`: `UdsDriver`, enkoding alamat domain Unix dan pemulangan path usang.
-- `src/fs_pool.rs`: `FsPool`, ring single-producer single-consumer, `FsOp`, `FsFuture`, `FsOutcome`.
-- `src/fs.rs`: `MacFile`, `FsDriver`, dan `SendFileDriver`.
+- `src/kqueue.rs`: `MacPlatform`, `MacDriver` dan loop event `kevent64`, status kesiapan bersama `ReactorInner`; daftar sementara menggunakan kursor `change_head` dan penanda tumben untuk menghilangkan pergeseran per-socket, pendaftaran pembilang aux memanfaatkan ulang `hio_posix::aux`.
+- `src/watch.rs`: implementasi `WatchDriver` untuk pemantauan direktori, exit proses, dan deskriptor telanjang; tabel slot memanfaatkan ulang `hio_slab::GenSlab`, token watch mempertahankan bit tinggi sebagai penanda watch.
+- `src/net.rs`: implementasi `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, `ReactorHost`, serta forward `NetDriver` / `NetStdDriver` ke mesin bersama.
+- `src/tcp.rs`: forward `TcpDriver`, koneksi `connectx`, `sendfile` dan transmisi scatter `writev` dari `StreamVecHost`.
+- `src/udp.rs`: forward `UdpDriver` dan batch `recvmsg_x`/`sendmsg_x` dari `UdpBatchHost` beserta fallback per-paket.
+- `src/uds.rs`: forward `UdsDriver`; alamat domain Unix, binding, dan reclamation jalur usang disediakan oleh mesin bersama dan `hio_posix::uds`.
+- `src/fs.rs`: handle `MacFile` yang tidak transparan, binding `FsBlockHost`, forward `FsDriver` dan `SendFileDriver`; `file_alloc` membulatkan interval sesuai `io_align` sebelum diserahkan ke pool disk, pool disk dan operasi file umum berasal dari `hio_fsblock`, utilitas file POSIX berasal dari `hio_posix`.
+- `src/fs_bulk.rs`: batch scan `getattrlistbulk` dan pembacaan informasi volume dari `FsBulkDirDriver`; buffer batch dibulatkan ke atas sesuai halaman dasar.
+- `src/mount.rs`: snapshot tabel mount `EVFILT_FS` + `getfsstat` dan penggabungan diff (memanfaatkan ulang `hio_trait::diff_mount_li`, perubahan sisa dan kapasitas total tidak dihitung sebagai remount); slot handle memanfaatkan ulang `hio_slab::GenSlab`, saat ukuran blok volume tidak tersedia, fallback ke `hio_buf::page_byte()`.
 - `examples/wake_cancel.rs`: demo penbangunan lintas thread, pembuangan bantuan, pengiriman sementara, dan pengumpulan kembali saat idle.
 
 ## Penggunaan dan Antarmuka
@@ -54,7 +56,7 @@ Saat `fs` dan `tcp` diaktifkan bersamaan, `MacDriver` mengimplementasikan `SendF
 Contoh lengkap yang dapat dijalankan di bawah sesuai dengan `examples/wake_cancel.rs`:
 
 ```rust
-//! Cross-thread wake, auxiliary drain and staged flush on one macOS loop.
+//! Wake lintas thread, pembilang aux, dan submit sementara pada satu loop event macOS.
 
 #[cfg(target_os = "macos")]
 use std::io;
@@ -76,23 +78,23 @@ mod imp {
   use hio_mac::{AuxDrain, MacClock, MacPlatform, MacTopo, mono_now_ns};
   use hio_trait::{Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
 
-  /// Time the demonstration lets its sender run.
+  /// Waktu maksimum yang diperbolehkan demo untuk pengirim.
   const WAIT_BOUND: Duration = Duration::from_secs(2);
 
-  /// Pause between two wake-ups of the sender.
+  /// Interval antara dua wake dari pengirim.
   const SEND_PAUSE: Duration = Duration::from_millis(1);
 
-  /// Bound of the short wait that ends the demonstration.
+  /// Batas atas waktu tunggu pendek untuk mengakhiri demo.
   const SHORT_WAIT: Duration = Duration::from_millis(1);
 
-  /// Items the producer pushes per wake-up.
+  /// Jumlah entri yang didorong produsen pada setiap wake.
   const ITEM_CNT: usize = 3;
 
-  /// Auxiliary source drained by the loop before and after every wait.
+  /// Sumber aux yang dibersihkan loop sebelum dan sesudah setiap tunggu.
   struct DrainHook {
-    /// Items a producer pushed and the loop has not released yet.
+    /// Jumlah entri yang sudah didorong produsen tetapi belum dilepaskan oleh loop.
     pending: Arc<AtomicUsize>,
-    /// Items this hook released over the life of the loop.
+    /// Jumlah entri yang dilepaskan oleh hook ini selama siklus hidup loop.
     drained: Cell<usize>,
   }
 
@@ -104,13 +106,13 @@ mod imp {
     }
   }
 
-  /// Runs the demonstration.
+  /// Menjalankan demo.
   pub fn run() -> io::Result<()> {
     let topo = MacPlatform::probe_topo()?;
     let cpu_li = topo.allowed_cpu_li();
     assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
-    // macOS cannot pin a thread id, so placement asks for the QoS class of the
-    // chosen core instead and adds a Mach cache-affinity hint beside it.
+    // macOS tidak dapat mengunci thread id, saat penempatan mengubahnya menjadi permintaan kelas kualitas layanan untuk core yang dipilih,
+    // dan menambahkan hint afinitas cache Mach di sebelahnya.
     MacTopo::pin_current(&cpu_li[0])?;
 
     let (driver, wake) = MacPlatform::new_driver(&DriverCfg::new())?;
@@ -120,11 +122,11 @@ mod imp {
       pending: Arc::clone(&pending),
       drained: Cell::new(0),
     });
-    // The loop keeps only a weak handle, so the source owns its own lifetime.
+    // Loop hanya memegang referensi lemah, sumber mengatur siklus hidupnya sendiri.
     driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
 
-    // A plain operating-system thread owns no loop, so it raises the wake
-    // counter and pushes work for the auxiliary drain.
+    // Thread OS biasa tidak memegang loop, sehingga hanya menaikkan penghitung wake,
+    // dan mendorong pekerjaan untuk pembilang aux.
     let stop = Arc::new(AtomicBool::new(false));
     let sender_stop = Arc::clone(&stop);
     let sender_pending = Arc::clone(&pending);
@@ -140,9 +142,8 @@ mod imp {
     let clock = MacClock;
     let start_ns = clock.now_ns();
     let deadline = Instant::now() + WAIT_BOUND;
-    // A wake that lands before the loop resets to idle only turns the next turn
-    // into a non-blocking scan without a kernel event, so the sender keeps
-    // ringing until one wake event was really harvested.
+    // Wake yang tiba sebelum loop direset ke idle hanya akan membuat putaran berikutnya menjadi
+    // scan non-blok tanpa event kernel, sehingga pengirim terus melakukan wake sampai benar-benar mendapatkan satu event wake.
     while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
       driver.submit_wait(Some(SEND_PAUSE))?;
     }
@@ -157,18 +158,18 @@ mod imp {
       "the loop must drain the auxiliary source"
     );
 
-    // A base build stages no kernel change, so the flush hands nothing over.
+    // Build dasar tidak menyimpan sementara perubahan kernel apa pun, sehingga flush tidak menyerahkan apa pun.
     let flushed = driver.flush_submit()?;
     assert_eq!(flushed, 0, "nothing was staged");
 
-    // A bounded wait returns after its timer even with no completion.
+    // Tunggu terbatas, bahkan jika belum selesai, akan kembali setelah timer kedaluwarsa.
     driver.submit_wait(Some(SHORT_WAIT))?;
     assert!(
       mono_now_ns() >= start_ns,
       "the clock must not run backwards"
     );
 
-    // Idle reclamation releases the buffers a drained burst left behind.
+    // Reklamasi idle melepaskan buffer yang tertinggal dari burst yang sudah dibersihkan.
     driver.reclaim_idle();
     assert_eq!(driver.pending_change_cnt(), 0);
     Ok(())
@@ -186,9 +187,9 @@ fn main() {}
 
 ### Driver Dasar dan Penbangunan Lintas Thread
 
-- `MacPlatform` mengimplementasikan `Platform`, `probe_topo` mengembalikan `MacTopo`, `new_driver` membuat `Rc<MacDriver>` yang terikat thread saat ini dan `MacWake` yang dapat diteruskan lintas thread. `MacDriver::new` tersedia setara.
-- `MacDriver` mengimplementasikan `IoDriver`, menyediakan `flush_submit`, `submit_wait`, `reclaim_idle`, dan `local_wake`. `submit_wait(None)` menunggu hingga selesai, penbangunan, atau sinyal; `Some(d)` membatasi durasi tunggu; timeout melebihi `i32::MAX` detik akan dipotong.
-- `MacDriver` juga memiliki `cfg`, `kq_fd`, `wake_event_cnt`, `pending_change_cnt`, dan `register_aux_drain`. Setelah `net` diaktifkan menyediakan `ready_live_cnt`, `ready_seg_cnt`; setelah `fs` diaktifkan menyediakan `fs_pool_started` dan `fs_pool`.
+- `MacPlatform` mengimplementasikan `Platform`, `probe_topo` mengembalikan `MacTopo`, `new_driver` membuat `Rc<MacDriver>` yang terikat ke thread saat ini dan `MacWake` yang dapat dipindahkan lintas thread, serta berupaya menetapkan thread saat ini ke `QOS_CLASS_USER_INTERACTIVE`. `MacDriver::new` setara dan dapat digunakan; `new_with_tick` langsung menerima tick tunggu.
+- `MacDriver` mengimplementasikan `IoDriver`, menyediakan `flush_submit`, `submit_wait`, `reclaim_idle`, dan `local_wake`. `submit_wait(None)` menunggu sampai selesai, wake, atau sinyal; `Some(d)` membatasi durasi tunggu; setelah tick diinstal, tunggu non-nol dibulatkan ke atas ke tick tersebut, tanpa tick terinstal atau tunggu nol mempertahankan durasi asli, timeout melebihi `i32::MAX` detik akan dipangkas.
+- `MacDriver` juga memiliki `cfg`, `timer_tick_ns`, `kq_fd`, `wake_event_cnt`, `pending_change_cnt`, dan `register_aux_drain`. Setelah `net` diaktifkan, menyediakan `ready_live_cnt` dan `ready_seg_cnt`; setelah `fs` diaktifkan, menyediakan `fs_pool_started` dan `fs_pool`.
 - `AuxDrain::drain` mengembalikan jumlah entri yang diproses pada putaran ini. `submit_wait` menguras sumber terdaftar sekali sebelum tidur dan sekali setelah kembali, sehingga entri yang didorong thread inti tidak perlu menunggu timer, dan entri dari thread lain tiba bersama penbangunan.
 - `MacWake` mengimplementasikan `RemoteWake`, `wake` dapat dipanggil dari thread apa pun. Setelah handle ditutup, panggilan menjadi no-op; saat loop target sedang berjalan hanya mengatur flag bersama, baru memicu `EVFILT_USER` saat target idle.
 
@@ -196,8 +197,18 @@ fn main() {}
 
 - `MacTopo` mengimplementasikan `Topology`, membaca `hw.nperflevels` serta `hw.perflevel{level}.logicalcpu`, `hw.perflevel{level}.physicalcpu`, menandai level nol sebagai inti kinerja dan lainnya sebagai inti efisiensi; jika pohon tersebut tidak ada, kembali ke `hw.logicalcpu`, `hw.ncpu`, dan `hw.physicalcpu`.
 - `pin_current` mengatur `QOS_CLASS_USER_INTERACTIVE` atau `QOS_CLASS_UTILITY` sesuai tipe inti, dan menulis label afinitas cache melalui `thread_affinity_policy`; `pin_verify` membaca kembali kebijakan afinitas, jika kernel tidak mendukung kueri, menggunakan hint kualitas layanan thread saat ini.
+- `probe_page_byte` memprioritaskan membaca `hw.pagesize`, gagal fallback ke `hio_buf::page_byte()`, lalu fallback ke 4 KiB; `probe_low_power` hanya membaca `HIO_LOW_POWER`, hilang atau bernilai `0` berarti `false`, tidak akan mengaktifkan busy polling secara keliru akibat kegagalan deteksi.
+- `profile_env` menggabungkan halaman dasar, daya rendah, dan preset menjadi `ProfileEnv`; macOS tidak memiliki NUMA dan cgroup, kedua fitur tersebut tetap nonaktif.
+- `background_worker_init` dapat langsung diteruskan ke `hio_exec::BlockingCfg::with_worker_init`; saat pembuatan `MacDriver`, primitif yang sama digunakan untuk menetapkan thread saat ini ke kelas interaktif. Keduanya menggunakan `pthread_set_qos_class_np` untuk mengatur thread saat ini, kegagalan hanya mempertahankan kelas yang diwarisi.
 - `MacClock` mengimplementasikan `Clock`, `now_ns` dan `mono_now_ns` sama-sama membaca `clock_gettime_nsec_np(CLOCK_UPTIME_RAW)`. Jam ini disediakan oleh commpage, sampling tidak masuk system call, dan tetap monoton selama siklus hidup proses.
 - Modul `platform` hanya ada pada build macOS, `IS_NATIVE` selalu benar.
+
+### Profil Adaptasi Hardware
+
+- Ukuran halaman mengikuti `hw.pagesize`, `io_align` mengambil `max(4 KiB, page_byte)`; halaman 16 KiB pada Apple Silicon sehingga membatasi baik buffer I/O langsung maupun interval prealokasi.
+- Loop event secara default mempertahankan durasi tunggu eksak dari pemanggil; saat `new_with_tick` menerima tick non-nol, timeout terbatas dibulatkan ke atas ke tick tersebut, timeout nol tetap hanya melakukan satu scan non-blok.
+- Core P/E ditentukan oleh `hw.perflevel*`, jika tidak ada, semua fallback menjadi core kinerja; loop event mengambil kelas interaktif, thread yang memblokir dapat menginstal kelas utility, pengaturan dapat gagal dengan aman saat runtime, thread yang sudah terikat ke core mempertahankan kelas core-nya.
+- Daya rendah dideklarasikan oleh pihak yang memulai melalui `HIO_LOW_POWER` (non-kosong dan bukan `0` berarti aktif); setelah diset, runtime memaksa `Interrupt` dan menonaktifkan NAPI, backend macOS tidak memperkirakan status baterai sendiri.
 
 ### Soket dan Buffer Umum
 
@@ -205,7 +216,7 @@ Memerlukan fitur `net` diaktifkan.
 
 - `UnboundSock` membungkus deskriptor yang belum dimiliki loop tertentu, mengimplementasikan `AsRawFd` dan `AsFd`, dapat menggunakan `domain` dan `sock_type` untuk melihat keluarga protokol dan tipe, serta dipindahkan by-value antar inti.
 - `MacSock` adalah soket yang telah diadopsi loop, menyediakan `raw_fd`, `domain`, `sock_type`, dan `AsRawFd`. Tipe ini tidak dapat lintas thread; slot kesiapan dikembalikan saat destruct.
-- `MacBufPool` menyediakan `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, dan `mapped_byte_cnt`; `MacManagedBuf` menyediakan `len`, `cap`, `is_empty`, `class`, `as_slice`, serta mengimplementasikan `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, dan `SetLen`.
+- `MacBufPool` dan `MacManagedBuf` masing-masing adalah alias tipe dari `hio_buf::ManagedBufPool` dan `ManagedBuf`, berbagi implementasi yang sama dengan backend lain. Pool menyediakan `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, dan `mapped_byte_cnt`; buffer menyediakan `len`, `cap`, `is_empty`, `class`, `as_slice`, dan mengimplementasikan `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, serta `SetLen`.
 - `MacDriver` mengimplementasikan `NetDriver`, dengan menyediakan `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, dan `sock_drop` bawaan. Semua deskriptor yang baru dibuat diatur ke mode nonblokir serta diberi `FD_CLOEXEC` dan `SO_NOSIGPIPE`, lalu penggunaan kembali alamat, `TCP_NODELAY`, buffer pengiriman dan penerimaan, serta `IPV6_V6ONLY` diterapkan sesuai `SockCfg`.
 - Enkoding alamat menulis `sin_len` atau `sin6_len`; saat dekoding, terlebih dahulu memvalidasi bahwa panjang cukup untuk mencakup keluarga alamat dan varian yang sesuai, baru membaca field.
 
@@ -215,14 +226,15 @@ Memerlukan fitur `net` diaktifkan.
 - `tcp_connect_with` memprioritaskan pemanggilan `connectx` dan mengirimkan paket pertama bersama SYN; jika kernel menolak, kembali ke `connect` biasa ditambah pengiriman. Setelah koneksi asinkron selesai, `SO_ERROR` membedakan sukses dan penolakan.
 - Kirim-terima vektor menggunakan `readv` dan `writev`; hingga 16 `iovec` diletakkan di stack, jika melebihi dipindah ke heap dan dibatasi `IOV_MAX`. `tcp_send_zc` tidak memiliki jalur zero-copy di Darwin, sama dengan `tcp_send`.
 - `tcp_recv_managed` membaca hint byte dari event kesiapan, jika perlu memverifikasi dengan `FIONREAD` dan satu `MSG_PEEK`, lalu meminjam blok pool berukuran minimum sesuai hint; jika hint tidak akurat, blok pool dikembalikan dan tidur ulang.
-- Saat `fs` dan `tcp` diaktifkan bersamaan, `MacDriver::send_file_fd` dan `SendFileDriver::send_file_raw` menggunakan `sendfile` untuk memindahkan interval file. Kernel juga menulis jumlah byte yang sudah maju saat `EAGAIN` atau interupsi sinyal; loop memajukan offset berdasarkan itu; permintaan panjang nol langsung dikembalikan sebelum dipanggil.
+- Saat `fs` dan `tcp` diaktifkan bersamaan, `MacDriver::send_file_fd` dan `SendFileDriver::send_file_raw` menggunakan `sendfile` untuk memindahkan interval file. Kernel juga menulis jumlah byte yang sudah maju saat `EAGAIN` atau interupsi sinyal, loop据此maju offset; permintaan panjang nol langsung kembali sebelum pemanggilan, socket non-stream melaporkan `InvalidInput`.
 
 ### Batch UDP dan ECN
 
 Memerlukan fitur `udp` diaktifkan.
 
 - `MacDriver` mengimplementasikan `UdpDriver`, mencakup konfigurasi sinkron (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`), kirim-terima asinkron per paket dan batch (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`), serta jalur cepat non-blocking (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`).
-- Batas atas per batch adalah 64 datagram. `recvmsg_x` dan `sendmsg_x` di-resolve melalui `dlsym(RTLD_DEFAULT, ...)` pada penggunaan pertama dan di-cache per proses; jika simbol tidak ada atau mengembalikan `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP`, fallback per paket ke `recvmsg` dan `sendmsg`. Build debug yang mengatur `HIO_MAC_UDP_NO_MSG_X` dapat memaksa jalur fallback.
+- Batas batch tunggal adalah 64 datagram. `recvmsg_x` dan `sendmsg_x` diresolusi melalui `dlsym(RTLD_DEFAULT, ...)` saat penggunaan pertama dan di-cache per proses; saat simbol tidak ada atau mengembalikan `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP`, fallback per-paket ke `recvmsg` dan `sendmsg`. Build debug dengan menyetel `HIO_MAC_UDP_NO_MSG_X` dapat memaksa jalur fallback, variabel dibaca sekali per proses.
+- `udp_send_connected` dan `try_send_connected` mengabaikan alamat tujuan pada socket yang sudah terhubung, menghindari XNU menolak alamat eksplisit dengan `EISCONN`.
 - `MsghdrX` dideklarasikan sesuai `struct msghdr_x` XNU; assert waktu kompilasi memakukan offset setiap field `msghdr` publik beserta ukuran dan alignment keseluruhan ke struktur tersebut.
 - Penerima membaca kelas trafik per paket melalui `IP_RECVTOS` atau `IPV6_RECVTCLASS`, mengambil dua bit rendah sebagai code point ECN; `set_tos_ecn` menulis `IP_TOS` dan `IPV6_TCLASS` secara terpisah.
 - Pengiriman batch pada soket terhubung terlebih dahulu membaca lawan dengan `getpeername` dan membandingkan per paket; jika tidak cocok, melaporkan `EISCONN`, agar `sendmsg_x` tidak mengabaikan alamat tujuan secara diam-diam pada jalur cepat koneksi.
@@ -236,19 +248,25 @@ Memerlukan fitur `uds` diaktifkan.
 - Path harus berupa path sistem file non-kosong: nama abstrak dengan byte pertama NUL ditolak, NUL internal dan path beserta NUL akhir yang tidak muat di panjang `sun_path` juga menghasilkan error; saat enkoding, `sun_len` ditulis dengan panjang yang mencakup keluarga alamat, path, dan NUL akhir.
 - Saat `uds_bind` menemui `EADDRINUSE`, terlebih dahulu menggunakan probe datagram untuk terhubung ke path tersebut: hanya entri usang yang masih berupa file soket dan mengembalikan `ECONNREFUSED` yang dihapus lalu dicoba ulang; listener aktif, file biasa, direktori, dan symbolic link tetap seperti semula.
 
+### Pelepasan Tertunda Handle Watch
+
+- Handle untuk watch direktori dan watch mount yang terdestruksi saat status loop sedang dipinjam, menyerahkan slot dan deskriptor ke antrean tertunda thread-local, ditutup pada `submit_wait` putaran berikutnya; deskriptor tetap terbuka sampai `EV_DELETE` selesai, mencegah penghapusan watch baru yang mereuse simbol deskriptor yang sama.
+- Saat antrean pelepasan socket kosong, degradasi referensi lemah dan perbandingan pemilik dilewati, putaran idle tidak lagi memikul overhead ini.
+
 ### Operasi File dan Pool Disk
 
 Memerlukan fitur `fs` diaktifkan.
 
 - `MacFile` menyediakan `raw_fd`, `AsRawFd`, dan `Debug`. Deskriptor disimpan sebagai `Rc<OwnedFd>`, operasi yang sedang berjalan memegang klonnya sendiri, dan setelah future dibatalkan serta handle dibuang, tetap ditutup oleh pemegang terakhir.
-- `FsPool` dimulai sesuai kebutuhan oleh `MacDriver::fs_pool`. `submit` mengembalikan `FsFuture`, `submit_batch` mengembalikan `Vec<FsFuture<R>>` yang diurutkan sesuai urutan input, outputnya berupa `(FsOutcome, R)`; `live_slot_cnt`, `in_flight_cnt`, `skipped_cancel_cnt`, dan `worker_qos` digunakan untuk observasi.
+- `hio_fsblock::FsPool` dimulai sesuai kebutuhan oleh `MacDriver::fs_pool`. `submit` mengembalikan `FsFuture`, `submit_batch` mengembalikan `Vec<FsFuture<R>>` yang diurutkan sesuai urutan input, output-nya berupa `(FsOutcome, R)`; `live_slot_cnt`, `in_flight_cnt`, `skipped_cancel_cnt`, dan `worker_qos` digunakan untuk observasi.
 - `FsOp` menyediakan `nop`, `callback`, serta konstruktor tidak aman `read_at` dan `write_at` yang mengharuskan pemanggil menjamin deskriptor dan buffer tetap hidup. Jika future dibuang sebelum waktunya, flag pembatalan slot ring digunakan untuk short-circuit, payload yang ditinggalkan berlabur di samping slot, dan dilepaskan oleh thread inti saat menguras event selesai.
 - Antara thread inti dan thread kerja ada dua ring single-producer single-consumer ber-256 slot, masing-masing index menempati satu cache line 128 byte; barrier `SeqCst` dieksekusi sebelum thread kerja masuk tidur dan sebelum thread inti mengetuk bel, mencegah reordering store dan load di ARM64 yang menyebabkan penbangunan terlewat. Thread kerja menangkap panic operasi dan mempublikasikan penyelesaian error, mencegah slot ring hilang permanen.
-- `MacDriver` mengimplementasikan `FsDriver`: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` bawaan, serta `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Darwin tidak memiliki `O_DIRECT`, `direct_supported` mengembalikan true, saat open cache buffer terintegrasi deskriptor dimatikan dengan `F_NOCACHE`, menolak hint tersebut membuat open gagal; `no_cache` hanya berusaha mematikan cache. Baca-tulis biasa diserahkan ke thread kerja melalui `pread` dan `pwrite`, panjang per operasi tidak melebihi `i32::MAX`; handle dengan `O_APPEND` beralih ke `write`, karena XNU akan membuang semantik append pada `pwrite`.
+- `MacDriver` mengimplementasikan `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` default, serta `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Darwin tidak memiliki `O_DIRECT`, `Cap::direct_io` bernilai benar, saat open menggunakan `F_NOCACHE` untuk mematikan buffer cache terpadu pada deskriptor tersebut, menolak hint ini akan menyebabkan kegagalan open; `no_cache` hanya berupaya semaksimal mungkin mematikan cache. Baca dan tulis reguler masing-masing menggunakan `pread` dan `pwrite` yang diserahkan ke thread kerja, panjang tunggal tidak melebihi `i32::MAX`; handle dengan `O_APPEND` beralih ke `write` karena XNU akan membuang semantik append pada `pwrite`.
 - `SyncMode::Data` dan `SyncMode::Barrier` pada `file_sync` menggunakan `F_BARRIERFSYNC`, `SyncMode::Full` menggunakan `F_FULLFSYNC`; jika volume tidak mendukung perintah tersebut, fallback ke `fsync`. `fs_sync_dir` membuka direktori dengan `O_DIRECTORY` lalu mengeksekusi `F_FULLFSYNC`.
-- `file_alloc` menggunakan `F_PREALLOCATE` dan `F_PEOFPOSMODE` untuk memesan ruang hingga akhir target, terlebih dahulu meminta kontinuitas, jika gagal melepas kontinuitas lalu mencoba lagi; `file_advise` menggunakan `F_RDAHEAD` untuk mengaktifkan prabaca sekuensial, `Advise::DontNeed` langsung mengembalikan.
+- `file_alloc` pertama-tama membulatkan `[off, off + len)` ke luar sesuai `io_align`, lalu menggunakan `F_PREALLOCATE` dan `F_PEOFPOSMODE` untuk prealokasi hingga akhir target, awalnya meminta kontiguitas, jika gagal melepas kontiguitas dan mencoba lagi; saat pembulatan akan melewati `i64::MAX`, interval asli dipertahankan dan diserahkan ke pemeriksaan rentang untuk diputuskan, permintaan yang memang sudah out-of-bounds mengembalikan input tidak valid, tidak terjadi wrap-around.
+- Deskriptor yang dibuka dengan `F_NOCACHE` tidak melewati buffer cache terpadu, buffer baca-tulis dan interval file harus berada di boundary `io_align`; sisi buffer dijamin oleh `hio_buf::AlignedBuf`, `file_advise` menggunakan `F_RDAHEAD` untuk mengaktifkan prapembacaan sekuensial, `Advise::DontNeed` langsung kembali.
 
 ### Build Silang Non-macOS
 
-Pada target non-macOS, modul driver, jaringan, dan file tidak dikompilasi, hanya `MacError` dan `From<MacError> for io::Error` yang diekspor, modul `platform` juga tidak ada. Workspace level atas dengan demikian dapat menyelesaikan kompilasi dan pemeriksaan lintas platform di lingkungan Linux, Windows, dan lainnya.
+Pada target non-macOS, modul driver, jaringan, dan file tidak dikompilasi, modul `platform` juga tidak ada, crate hanya mempertahankan modul akar yang kosong. Workspace upper-level dengan demikian dapat menyelesaikan kompilasi dan pemeriksaan lintas platform di lingkungan seperti Linux, Windows, dll.

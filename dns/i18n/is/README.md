@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-DNS-leiðritunslag hio. Það framkvæmir dómennaleiðritun í einkjarna óhjákvæmilegri keyrslumistökulogi og sendir ekki lengur samhverfa blókaðri kalli eins og `getaddrinfo` í þráðahóp. Sökkur eru frá [hio_net](https://docs.rs/hio_net), og drætti samningur fyrir innsendingu og móttöku frá [hio_trait](https://docs.rs/hio_trait).
+DNS-greiningarslag hio. Hún framkvæmir vettunarupprótun í einkjarna ósamstundalegri keyrslu og hleypur ekki lengur samstundalegum stöðvandi köllum eins og `getaddrinfo` í þráðapola. Stígar koma frá [hio_net](https://docs.rs/hio_net), og drifsamningur fyrir sendingu og móttöku frá [hio_trait](https://docs.rs/hio_trait).
 
 Kvótakort eru ritað í fastan stakbúnað og svar er túlkuð á sama korti; leiðritunarútkoma er geymd í kjarna TLL-búnaði og samstíðir kvótar með sömu nöfnum senda einungis einn netkvóta. Tvísmíð dómennir eru leiðir samstíðir `A` og `AAAA` samkvæmt RFC 8305 og keppni um tengingu fer fram með skiptilegum vistburðalista.
 
 ## Kjarna eiginleikar
 
-- Róðun án staks: `encode_query` skrefar spurning í 512 bæta stakbúnað og `decode_reply` les svar á sama stað. Stílaðir bendlar vísa einungis aftur, og vísfjöldi, markmiðamörk og nafnslengd eru takmarkað; illviljandi lykkubendlar gefa `PointerLoop` eða `MalformedPkt`.
+- Skráningar- og afskeyjun án staknings: `encode_query` skrifar spurninguna í 1232-býta rásarray og fylgir EDNS0 OPT skrá sem lýsir 1232-býta UDP hlaðni; `decode_reply` les svörið á staðnum og sleppir yfir OPT. Stýringarvísar leyfa aðeins strikt afturá, fjöldi skýringa, markmörkun viðmiðunar og nafnplöntu eru takmörkuð; vísar sem vísa á framhjá eða mynda hringi gefa `PointerLoop` eða `MalformedPkt`.
 - Þéttur TLL-búnaður: fastur takmarkaður tvíkjaðri LRU, slóðir endurnýjaðar úr laus slóðalista, búnaður vex ekki þegar mark er náð. Hver færsla skráar alveg útrúnartíma og 1 Hz endurnýtingarhákur hreinsar útrúnna færslur.
 - Samþjöppun gangandi kvótara: samstíðir kvótar með sömu `(dómi, tegund)` deila einum `Notify`, einungis fyrsti boðandinn notar netið, hinir boðendarnir lesa sömu útkomu eftir vaki. Ef efst maður er síðan sigrar, boðast útrún útkoma og síðar komnir boðendur hanga ekki að eilífu.
-- Tvísmíð keppni: fyrst er spurt um `AAAA` og `A` samstíðir, sigrandi fjöl notar beint; ef `A` sigrar fyrst fær hin fjöl 50 millisekúnda að jafna, ef ein fjöl misheppnast eða er tóma fær hin fjöl bíða eftir sínum eigin útrúnartíma án þess að gefast upp vegna eins fjöl. Við tengingu er raðað saman IPv6, IPv4 skiptilega og tilraunir er rækt með 250 millisekúnda bil; ef eina gangandi tilraun misheppnast, er næsti vistburður rækt strax og fyrsta sigrandi tenging sigrar öll ósigraverk og endurnýtir sökkur þeirra.
-- Tvennti slóðir fyrir UDP og TCP: venjulegar svörunar fara yfir UDP; þegar `tcp` eiginleiki er virkjaður og drætti er framkvæmdur með `TcpDriver` eru svörunar með skurðmerki sjálfvirkulega skipt yfir í TCP kvótar með tveggja bíta lengdarforskeyti.
-- Kerfisstilling: `load_system_cfg` les `/etc/resolv.conf` og `/etc/hosts`. Ef skrá vantar, er skilið aftur að `127.0.0.1:53` og tómu verðatöflu, hegðun í sandkassa og Miri umhverfi er óbreytt.
+- Tvígild keppni: samhliða spurningar á `AAAA` og `A`. Þegar `A` ákvarðast fyrst fær `AAAA` 50 millisekúndna leiðréttingartíma; þegar `AAAA` ákvarðast fyrst heldur `A` áfram að fræga, þar sem einungis er IPv4 netfangalisti til endurskráningar ef allir IPv6 tilraunir mistekst. Þegar einn eiginleikastofn mistekst eða er tómur heldur hinn áfram til frægingartímamörkunar sinnar, og skilar ekki niðri vegna mistaknings einnar. Við tengingarskipulega raðast IPv6 og IPv4 skiptskift, tilraunum er hafnað með 250 millisekúnda bil; þegar einu tilraunin á ferli mistekst er næsta netfang ábyrgð beint, og fyrsta góða tengingin hættir öllum niðurlögðum verkefnum og endurnýtir stígla þeirra.
+- Tveir leiðir, UDP og TCP: venjuleg svörgangur ganga yfir UDP, vettunarþjónustustígar og móttökuhlutir eru endurnyttir að vettunarþjónu; þegar `tcp` eiginleiki er virkjaður og dráttari útfærir `TcpDriver`, svörgangur með stuttmarksmerki er sjálfvirk breytt í TCP spurningu með tveggja-býta lengdarfrumhlið.
+- Kerfisstilling: `load_system_cfg` les `/etc/resolv.conf` og `/etc/hosts` á Unix; les `%SystemRoot%\System32\drivers\etc\hosts` á Windows og bætir alltaf við loopback netföng fyrir `localhost`. Þegar skrá mskilar er aftur í `127.0.0.1:53` og tóm netfangatöflu, hegðun er sú sama í sandkassa og Miri umhverfi.
 
-## Aðgerðarbygging
+## Skráareikhverf
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` og stílaðir bendla verndun.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` og `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU slóðarborð og samþjöppun gangandi kvótara.
-- `src/resolver.rs`: `Resolver`, ábyrgð fyrir verðatöflu, búnaði, UDP kvótara og TCP endurköllun.
+- `src/resolver/`: `Resolver`, ábyrgur netfangatöflu, birtingar, UDP spurningar og TCP endurskráning; `mod.rs` sameiginlegur stilltur og einn spurningarinnangur, `future.rs` tilbúin eða ólokin skilatype, `udp.rs` og `tcp.rs` eru tveir útsendingarleiðir.
 - `src/eyeball.rs`: vistburðaskipti, tvísmíð leiðritun keppni og tengingu keppni.
 - `examples/dns_resolve.rs`: fullkomin sýning á leiðritun, vistburðaskipti og keppni.
 
-## Notkunaratriði
+## Notkun og viðmót
 
 Eftirfarandi fullkomin keyranlegt dæmi samsvarar `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Greinir tvígilda vettunarheiti og keppir á netföngum sem fengist.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Forritið keyrir á áreiðanlegum minnisbakenda: eitt verkefni leikur vettunarþjóna, greinirinn sendir og
+//! tekur móttöku raunverulegra datagramma yfir skynjan netið, og framkvæmi áfram skynjan klukku. Því er röð prentuðra netfanga sú sama á öllum
+//! kerfum.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Þegar `--features tcp` er virkjast sýnir dæmið líka hvernig [`hio_dns::connect_happy`] greinir
+//! og tengir: það endurtekur stuttmarkað UDP svar yfir TCP, og notar sömu tengingarkeppni.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port sýningartengingar.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL fyrir hvert svar sem sýningartjóni skilar.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Opna og tekja yfir óbundið straumsstíga.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Bundar datagramastíga á tímabundinni loopback port.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Gerð svarmerkjastaffels, valfrjálst setur stuttmarkmerki.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Endurvarpa spurningu `query` með einni loopback netfanga sem svari.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT í enda spurningar er ekki endurvarið í svari.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Svara `A` með `127.0.0.1` og `AAAA` með `::1`, þar til hringurinn er úreiddur.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Leiðritunarhnútur
 
-`Resolver::resolve` tekur gildi í röð: verðatöfla, TLL-búnaður, samþjöppun í gangi, UDP kvóti, og skilar lista yfir vistburði eftir beiðnartegund. Dómi er samþyktaður í lágstafa og lokapunktur er fjarlægður; IPV lita er beint skilað sjálfu.
+`Resolver::resolve` tekur gildi í röð netfangatöflu, TTL birtingar, samstilltar spurningar á ferli og UDP spurningar, og skilar lista yfir netföng af beiðuslagi `AddrList` (`SmallVec<[IpAddr; 4]>`, venjulega ein til fjögur netföng nota enga stakningu). Vettunarheiti er samstillt í lágstórum staf og lokapunktur fjarlægður; IP netföng skila sér sjálf beint.
 
-`Resolver::resolve_auto` er aðgengileg þegar `tcp` eiginleiki er virkjaður. Hún fer fyrst í sama UDP slóð og þegar skurðmerki færist, er sjálfvirkulega skipt yfir í TCP kvóta og fullt niðurstaða er ritað í sama búnað.
+`Resolver::resolve_one` er samstundaleg ein-netfang skynjari á sömu netfangatöflu: ef heiti er þegar samstillt og liður tengir aðeins einum beiðuslagi er `IpAddr` skilað beint án þess að skipuleggja future, hentugur fyrir þann sem veit að eitt netfang er næg; annars skilar `None` og `resolve` heldur áfram að leita í birtingu og neti.
+
+Það skilar `ResolveFuture`: ein-netfang netfangatöflu skiptur yfir heitisamstillingu, viðvarar einu netföngi og skipuleggir það við fyrstu hjárskráningu; birting eða aðrar netfangatölur hittir hjárskráningu skila niðurstöðu beint við fyrstu hjárskráningu; aðeins þegar raunveruleg spurning er send er pakkningar og sendikostnaður borinn, og netstillustilling er pakt súluleg og framtíðin type berst ekki lengur við vinnslutöluna.
+
+`Resolver::resolve_auto` er tiltækt þegar `tcp` eiginleiki er virkjastur. Fyrst gangi þetta sömu UDP leið, þegar stuttmarksmerki er móttakið er beint á TCP spurning, og fullt niðurstöðum skrift á sömu birtingu; ef kærni kappar óvenju langt datagram í eigin hlaðnu og svar án stuttmarksmerkis er ekki hægt að skilgreina, er það líka sýnt á TCP.
+
+`Resolver::resolve_txt` spyr um TXT skrár og skilar öllum textahlutum hverrar skrár. TXT er ekki netfangasvar og kemst því ekki á netfangabirtingu.
 
 `connect_happy` fer einnig í gegnum `Resolver::resolve_auto` til að leiða tvísmíð vistburði, svo skurður UDP svar fer fyrst í gegnum TCP og síðan í tengingu keppni.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Róðunarhnútur
 
-`QType` táknar `A` eða `AAAA`. `encode_query` skrefar eina endurkvótspurningu í 512 bæta búnað boðanda og skilar lengd; `decode_reply` skýr greiningartölu, svarbíta og stílaðir bendla, og dregur úr skurðmerki, lágmark TLL og vistburðar færslur.
+`QType` táknar `A`, `AAAA` eða `TXT`. `encode_query` skrifar endurskráningsspurningu með EDNS0 OPT í 1232-býta array köllandans og skilar lengd; `decode_reply` athugar umsjónarþátt, svarsbita og stýringarvísar, og tekur út stuttmarksmerki, minnsta TTL og netfangaskýringar. `decode_txt_li` skilgreinir TXT skýringar í sömu boðum.
 
 ## Stillingshnútur
 
-`DnsCfg` geymir lista yfir nafngreynslustöðvar, verðatöflu, einfeldis útrúnartíma og endurtekningahringjar. Sjálfgefin útrúnartími er 250 millisekúndur, tveir endurtekningahringjar.
+`DnsCfg` geymir vettunarþjónu lista, netfangatöflu, einkatímamörk og endurtekningarfjölda. Sjálfgefinn tími 250 millisekúndur, endurtekning tvö umferðir. `with_host_map` tekur hvaða gildi sem er sem skipta má í `AddrList`, `HashMap<String, Vec<IpAddr>>` og `parse_host_file` útkoma getur borin beint.
 
 `parse_resolv_conf` og `parse_host_file` eru hrein textagreiningarfall án aðganga að skráakerfi. `load_system_cfg` les gognum skrár og fyllir stillingu; ef skrá er ekki til, er skilið aftur að lupserver og tómu verðatöflu.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` myndar skiptilegan vistburðalista samkvæmt IPv6, IPv4.
 
-`race_resolve` leiðir tvær vistburðafjöl samstíðir, fyrst komna fjöl notar beint og hin fjöl fær 50 millisekúnda að jafna.
+`race_resolve` greinir tvær netfangaröðir samhliða. Þegar `A` kemur fyrst fær `AAAA` 50 millisekúndna leiðréttingartíma; þegar `AAAA` kemur fyrst heldur `A` áfram að keyra, og varðveitir IPv4 endurskráningarlista.
 
 `race_connect` rækir tengingu tilraunir ein eftir annað með gefnu bili, fyrsta sigrandi niðurstaða sigrar öll hin verkin.
 

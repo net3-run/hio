@@ -6,11 +6,11 @@ Gach sreath fosgailear a rèir feum: lìonra (TCP/UDP/UDS), faidhlichean, DNS, T
 
 ## Prìomh fheartan
 
-- Aon dhleastanas: sgrìobhaidh an tagraidh `use hio::...` a-mhàin, agus thèid an cùlaibh is pacaidean-raoin a chruinneachadh gu stàtach le feartan; cha b' eil taghadh-làrach a' buntainn ri gach gairm.
+- Aon dhìomhail: bidh an aplacad a' sgrìobhadh dìreach `use hio::...`, bidh an cùl-fhaclair is na pacaid raon air an cruachadh gu staitigeach le feartan, chan eil taghadh phlataifh a' bualadh gach gairm.
 - Neoni gach cruth-ualach: bidh aon `Runtime` a' draibheadh aon chruth-ualach, chan eil feum air `Send` do dheuchainnean, agus chan eil draibhear, stòras bhuabhair no sreath a' dol tro chruth-ualachan.
 - Ailiasan-làrach stàiteach: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ceangailte ris an t-siostam targaid aig ùine chompilidh; monomorphaichidh còd gnothaich oirre.
 - Sgèile eadhraichean: bho `RuntimeBuilder` thèid domhainn cearcaill, dòigh feitheamh is tasg àrd-ìomhaigh phool bhadh a mhìneachadh a rèir ro-sheachd is sgrùdadh eadhraichean; thugaidh `Runtime::profile` aithisg air na luachan a tha dha-rìribh ann.
-- Beulaibh dhà-mhodh: draibheadh làimhe le `Runtime::block_on`, agus thèid beulaibh aon-chruth-ualach no ioma-chruth-ualach samhlach a chruinneachadh aig ùine chompilidh le `#[hio::main]` is `#[hio::test]`.
+- Tuairt a-steach dà-mhòid: bidh `Runtime::block_on` a' dràibheadh le làimh, bidh `#[hio::main]` is `#[hio::test]` a' cruachadh tuairt a-steach niucar aonair no ioma-niucar simetrice aig ùine togail.
 - Feartan cheart-cheàrnach: tha lìonra, faidhlichean, DNS, TLS, HTTP, comharran, slighean, grìd eadar-chruth-ualach gach tè fo gheata; chan eil sreath gun ghnìomhachadh a' dol a-steach don ghraf dleastanasan.
 - Aghaidh gèas-bhòrd: fo `target_os = "none"` bidh e a' com-pil le `#![no_std]` + `alloc`, a' cumail seòrsaichean raoin, a' toir air falbh `Runtime` a tha sònraichte don ùidhear.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-Bidh `#[hio::main]` is `#[hio::test]` air an ath-mhodh le [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) fo fheart `macro`. Mar àbhaist `mode = "master"`; nuair a tha `mode = "each"` ruithidh gach cruth-ualach a choipe fhèin agus thilleas luach a' chruth-ualach 0.
+Bidh `#[hio::main]` is `#[hio::test]` air an ath-às-eadar le [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) fo bhuail `macro`. Gu làmh `mode = "master"`; nuair a tha `mode = "each"`, bidh gach niucar a' ruith coipean aige fhèin, a' tilgeil luach niucar 0 air ais.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ Tha aig `ProfilePreset` `Balanced`, `Latency`, `Throughput` is `LowMemory`. Thil
 
 ### Ath-mhodh modulan
 
-Tha `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` is `hio::tty` a' fosgladh seòrsaichean a' chrate co-fhreagairt a rèir fheartan. Bidh `hio::time` a' toirt `sleep`, `timeout` is `interval`; bidh `hio::topo` a' toirt sgrùdadh topaidheachd, liosta cruth-ualachan ri fhaighinn is pinneadh cruth-ualach.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` is `hio::tty` a' foillseachadh seòrsan an craite a fhreagras fo bhuail feart. Tha `hio::time` a' toirt `sleep`, `timeout` is `interval`; tha `hio::topo` a' toirt sgrùdadh tophais, liosta niucaran ruigsinneach is ceangal niucar.
 
 ## Geatachadh fheartan
 
 | Feart       | Fosgadh co-cheangailte          | Comas ùr                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Àbhaisteach | `macro`                         | `Runtime`, aliasan-làrach is beulaibh macra         |
-| `macro`     | Gun fhios                       | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`      | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`      | Gun fhios                       | Prìomhan co-thaomhaichte aon-chruth-ualach `hio::sync` |
-| `mesh`      | Gun fhios                       | Seachdadh eadar-chruth-ualach `hio::mesh`            |
-| `chan`      | `hio_chan/rt`                   | Slighean bacadh is asincroneach `hio::chan`          |
-| `bytes`     | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`       | Cùlaibh `net`                   | Bunait socket `hio::net`                              |
-| `tcp`       | `net`                           | Sruthan TCP is làithean `hio::tcp`                    |
-| `udp`       | `net`                           | Datagraman is cur/tòir a' bhadh `hio::udp`           |
-| `uds`       | `net`                           | Socketan raon Unix `hio::uds`                         |
-| `dns`       | `net`, `udp`, `sync`           | Mìniche `hio::dns`                                    |
-| `fs`        | Cùlaibh `fs`                   | Faidhlichean asincroneach `hio::fs`                    |
-| `tls`       | `hio_tls/ktls`                 | Sruthan TLS `hio::tls`                                  |
-| `req`       | `tcp`, `dns`, `tls`, `fs`      | Cliaidh HTTP `hio::req`                               |
+| `macro`    | gun dad                              | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | gun dad                              | prìomhan coimhearsnachd niucar aonair `hio::sync`    |
+| `mesh`     | gun dad                              | seòladh thar niucar `hio::mesh`                       |
+| `chan`     | `hio_chan/rt`                   | sianalan blocach is neo-shioncroma `hio::chan`       |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | cùl `net`                        | bonn sokaid `hio::net`                               |
+| `tcp`      | `net`                           | sruthan TCP is luchd-luaidhe `hio::tcp`              |
+| `udp`      | `net`                           | pacaid dàta is bat-shiubhal `hio::udp`               |
+| `uds`      | `net`                           | sokaid roimh Unix `hio::uds`                         |
+| `dns`      | `net`, `udp`, `sync`            | parser `hio::dns`                                     |
+| `fs`       | cùl `fs`                       | faidhlichean neo-shioncroma `hio::fs`                |
+| `tls`      | `hio_tls/ktls`                  | sruthan TLS `hio::tls`                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | càisdean HTTP `hio::req`                             |
 | `req-json`  | `req`                           | Corp iarraidh JSON                                     |
-| `signal`    | `hio_signal`                    | Sruthan comharran `hio::signal`                        |
-| `shm`       | `chan`                          | Cuimhne cho-roinnte `hio::shm`                         |
-| `watch`     | Cùlaibh `watch`                | Sgrùdadh air caobaigean is ceanglaichean `hio::watch`  |
-| `proc`      | Cùlaibh `proc`                 | Pròiseasan fo `hio::proc`                              |
-| `tty`       | Cùlaibh `tty`                  | Fios teirminal `hio::tty`                              |
+| `signal`   | `hio_signal`                    | sruthan comharran `hio::signal`                      |
+| `shm`      | `chan`                          | cuimhne cho-roinnte `hio::shm`                       |
+| `watch`    | cùl `watch`                     | luchd-luaidhe roinnean is ceanglachadh `hio::watch`  |
+| `proc`     | cùl `proc`                      | pròiseasan in-mhais `hio::proc`                      |
+| `tty`      | cùl `tty`                       | fiosrachadh teirmineal `hio::tty`                    |
 | `ext`       | Leudachaidh `fs`, `net`       | Roghainnean leudachaidh faidhlichean is socketan       |
 | `pass`      | `uds`                           | Dìonadh lorgairean raon Unix                             |
-| `bare`      | `hio_bare`                      | Cùlaibh gèas-bhòrd                                      |
+| `bare`     | `hio_bare`                      | cùl bhoiste                                          |
 | `full`      | A h-uile                        | Cruinneachadh slàn                                       |
 
 Fo `target_os = "none"` chan eil ach seachdan `bare`, `net`, `fs` is `watch` ceadaichte: chan eil `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` no `mock` a tha sònraichte don ùidhear ri fhaighinn air gèas-bhòrd; ma thèid an cur an gnìomh, bho `compile_error!` a thig deuchainn soilleir.

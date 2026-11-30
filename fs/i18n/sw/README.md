@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Tabaka la mfumo wa faili asinkrona la hio.
+Tasmo ya mfumo faili wa usindikao wa hio.
 
 Kupitia kufungua kimoja, jozi ya usafirishaji wa mahali na kikundi cha vitendo huru, inagusa mahitaji yote ya injini ya hifadhi kwa diski: kusoma na kuandika kwa ofseti, uthabiti wa ngazi tatu, uhifadhi wa nafasi, ishara za kumbukumbu, kutengeneza saraka, kubadilisha jina na orodha.
 
@@ -21,31 +19,30 @@ Vipengele vya njia vyote vina utu wa maisha huru. Njia za ndani zenye utu mfupi 
 - Drivari ni muktamo: `OpenOpt::new(driver)` huhifadhi drivari, `open` hurudisha `File` moja kwa moja; `File` inaendeleza `AsyncReadAtRent`, `AsyncWriteAtRent` na `AsDriverFile` pamoja; kusoma kwa ofseti haiendelezi kikokoto, wasomaji wengi wanaweza kushiriki mfunguo mmoja.
 - Mshikamano wa ngazi tatu: `sync_data` huchukunua data tu, `sync_barrier` hushikamana na meta-data, `sync_all` inapita kumbukumbu ya kuandika ya kifaa (macOS ni `F_FULLFSYNC`).
 - Uunganishaji wa sekta otomatiki: `DirectBufWriter` kwenye inahifadhi kumbukumbu iliyowekwa sawa na sekta; sekta iliyojaa inahifadhiwa mara moja; wakati wa `flush`, sehemu ya mwisho hujaa kulingana na `FlushMode` — kujaza sifuri, au kusoma sekta ya awali ili hifadhi baiti za mwisho. Hakuna ugawaji wa heap kwenye njia ya moto.
-- Kusoma na kuandika kwa mtiririko wa mabaka: `FileBufReader` na `FileBufWriter` huchukua mipaka kutoka [BufPool](https://docs.rs/hio_buf) kadiri ya haja; inapozidi inarejesha, mfunguo ulioshikamana hakuweka kumbukumbu.
+- Kusoma na kuandika kwa mzunguko wa kipanda: `FileBufReader` na `FileBufWriter` huhii mada kutoka [BufPool](https://docs.rs/hio_buf) kwa mahitaji; mara tu inapokatwa inarudishwa; mishakiri iliyotulia haichukui nafasi kumbukumbu.
 - Usafirishaji bila nakala bila kuingiliana: `send_file` ina takwimu `SendFileDriver`, `AsDriverFile` na `AsDriverSock` tu; inakagua kwanza faili na soketi zikiwa zinatoka drivari ile ile, kisha kupeleka kwenye kundi la nyuma ili kuzindua `sendfile`, `SPLICE` au `TransmitFile`; hivyo kitu hiki hakitumii kitu chochote cha protokoli ya mtandao.
 - Umiliki wa mstari wa vishikilia: `close` hutumia kishikilia na kusubiri kiendeshi kifunge kwa njia isiyosawazana; uharibifu hupitia `file_drop` ili kukitoa kishikilia kwa usawazaji kwenye thread inayotoa wito, bila ugawaji wowote na bila kutegemea kitekelezaji.
 
-## Muundo wa sehemu
+## Mpangilio wa faili
 
-- `src/error.rs`: vitu vya `FsError` — `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`, jina la `Result` na ubadilisho kwenda `std::io::Error`.
+- `src/error.rs`: tawi za `FsError` — `Io`, `InvalidSectorSize`, na `DriverMismatch` — pamoja na alama ya `Result` na mageuzi kufikia `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` muundaji wa mnyororo, hufunika kusoma na kuandika, kuundwa, kuundwa kwa uhakika, kupanga, kuongeza, kuandika moja kwa moja, bila kumbukumbu na biti za ruhusa.
 - `src/file.rs`: kufungua `File`, usafirishaji wa mahali, kusoma kujaza na kuandika kupuuza, mshikamano, kupanga, uhifadhi wa nafasi, ishara, meta-data na kufunga.
 - `src/op.rs`: vifaa huru vya kusoma na kuandika faili nzima na usimamizi wa saraka, hupokea drivari na njia.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` na `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` na `FileBufWriter`; mzunguko wa pamoja wa kurudia baada ya ukatili na kusafirisha kwa wakati.
+- `src/watch.rs`: `FileWatch`, inayokamata ufuatiliaji wa directory hadi jina la faili moja tu.
 - `src/send_file.rs`: `send_file` na `send_file_fallback`.
 - `examples/fs_direct.rs`: onyesho kamili la kuandika vipande vya asilia bila kumbukumbu, kisha kusoma kupitia msomaji wa mabaka ili kukagua.
 
-## Mifano ya matumizi
+## Matumizi na kioleso
 
 Mfano kamili unaoja ekithikali hapa chini unalingana na `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Kupitia mwandishi wa usahihi wa sekta, vipande vya urefu wa witini huliandikishwa kwenye faili isiyo na kumbukumbu, kisha huzusoma tena kupitia kisomaji cha kipanda.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Backend ya uigizaji huhifadhi mfano mzima kwenye kumbukumbu, hivyo hakuhitaji kugusa maelezo halisi ili kutumika katika mazingira yoyote. Kila future inaendeshwa
+//! na mzunguko mdogo unaofuata; hakuhitaji crate ya mkakili.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Vimo vya vipande vinavyotolewa kwa mwandishi; vyote havi na usahihi wa sekta.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Directory inayotumiwa kuingiza mfano.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Kusogeza `fut` kati ya hatua za mzunguko, kuendelea hadi kumalizi.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Kabla ya backend kutoa maendeleo, backend ya uigizaji itakataa kufungua isiyo na kumbukumbu.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Vipande vya urefu wowote, vinavyoandikishwa kwa mto kuwa sekta kamili.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Kukata zero-padding ya sekta ya mwisho kuelekea urefu wa mantiki.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Kusoma tena kwa mada moja ya kipanda, na kupata baibiti hizo kwa usahihi.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` hutoa `hio_trait::OpenOpt` ya chini; `driver` hutoa drivari iliyopanga.
+`raw_opt` hutoa `hio_trait::OpenOpt` ya chini, `driver` hutoa driver iliyojumlishwa.
 
 ### Usafirishaji wa mahali na utawala wa hifadhi
 

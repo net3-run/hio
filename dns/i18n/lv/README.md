@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio DNS izpētes kārta. Tajā domēnu izpēte tiek veikta vienkodola asinhronajā izpildes vidē, vairs nenosūdot sinhronu bloķējošu izsaukumu `getaddrinfo` šķautņu pulkā. Sadales nāk no [hio_net](https://docs.rs/hio_net), sūtīšanas–saņemšanas vadītāja līgums no [hio_trait](https://docs.rs/hio_trait).
+hio DNS atrisināšanas slānis. Viencolu nesinhronajā izpildē tas veic domēna nosaukumu vaicājumus un vairs neizmet `getaddrinfo` šādu sinhrono bloķējošo izsaukumu vadu pulkam. Ligzdas nāk no [hio_net](https://docs.rs/hio_net), sūtīšanas un saņemšanas vadītāja līgums – no [hio_trait](https://docs.rs/hio_trait).
 
 Izpētes ziņojums tiek rakstīts fiksētajā stosu buferī, atbildi izšifrē uz tā paša ziņojuma; izšifrēšanas rezultāti pēc TTL tiek kešoti kodolā, vienāda nosaukuma paralēlās izpētes nosūta tikai vienu tīkla ziņojumu. Dubultās kārtas domēni pēc RFC 8305 paralēli izpēta `A` un `AAAA`, pēc tam ar savītu adresu sarakstu sacenšas savienojuma izveidē.
 
 ## Galvenās īpašības
 
-- Kodēšana un dekodēšana bez krājnes savienojuma: `encode_query` raksta jautājumu 512 baitu stosu masīvā, `decode_reply` lasa atbildi uz vietas. Saspiestie rādotāji ļauj tikai stingri atpakaļ uzlekt, uzlēcienu skaits, mērķa robeža un nosaukuma garums ir ierobežoti; ļaundabīgs cikliskais rādotājs dos `PointerLoop` vai `MalformedPkt`.
+- Kodēšana un dekodēšana bez kaudzes piešķiršanas: `encode_query` raksta vaicājumu 1232 baītu kārta masīvā un iekļauj EDNS0 OPT ierakstu ar 1232 baītu UDP ielādes deklarāciju; `decode_reply` lasa atbildi uz vietas un izlaiž OPT. Saspiestajiem rādītājiem ir atļauts tikai stingri atpakaļ pārlēkt; pārlēcienu skaitam, mērķa robežām un nosaukuma garumam ir augšējās robežas, ļaunprātīgi cikliski rādītāji dod `PointerLoop` vai `MalformedPkt`.
 - Kompakts TTL kešs: fiksēta robeža dubultā virknes LRU, vietnes tiek atkārtoti izmantotas no brīvo saraksta, kešs pie robežas vairs neaug. Katrs ieraksts fiksē absolūto derīguma beigu brīdi, 1 Hz atgūšanas āķis notīra nokalpušus ierakstus.
 - Paralēlās izpētes apvienošana: viena un tā paša `(domēns, tips)` paralēlās izpētes koplieto vienu `Notify`, tikai pirmais izsaukējs apstrādā tīklu, pārējie izsaukēji pēc modināšanas lasa to pašu rezultātu. Ja līderis tiek atcelts, tiek publicēts laika limita rezultāts, vēlākie izsaukēji netiek pastāvīgi piekauti.
-- Dubultās kārtas sacensība: vispirms vienlaicīgi izpētīt `AAAA` un `A`, veiksmīgā ģimene nekavējoties tiek izmantota; ja `A` veiksmīga pirmais, otrai ģimenei ir 50 milisekunžu pieaugšanas laiks, viena ģimene kļūstot neizdevusies vai tukša, otra ģimene turpina gaidīt līdz sava izpētes laika limitam, neatsakoties agri pēc vienas ģimenes neizdošanās. Savienojuma izveidē adreses sakārtotas pēc IPv6, IPv4 mijīguma, mēģinājumi sāk ar 250 milisekunžu intervālu; vienīgā paralēlā mēģinājuma neizdošanās nekavējoties sākam nākamo adresi, pirmais veiksmīgais savienojums atceļ visus zaudējus un atgriež to sadales.
-- UDP un TCP divi ceļi: parastās atbildes iet caur UDP; iekļaujot `tcp` funkciju un vadītājam ieviešot `TcpDriver`, atbildes ar apgriešanas karogu automātiski tiek pārvērstas divu baitu garuma prefiksa TCP izpētē.
-- Sistēmas konfigurācija: `load_system_cfg` lasa `/etc/resolv.conf` un `/etc/hosts`. Fails trūkot, izmanto `127.0.0.1:53` un tukšu saimnieku tabulu, smiltkastē un Miri vidē uzvedība paliek identiska.
+- Dubultsteka sacīksme: vienlaikus vaica `AAAA` un `A`. Ja `A` izdodas pirmais, `AAAA` saņem 50 ms pievilcības laiku; ja `AAAA` izdodas pirmais, `A` turpina vaicāt, jo pēc visu IPv6 mēģinājumu neizdošanās par atpakaļgaitu paliek tikai IPv4 saraksts. Ja viena protolu ģimene neizdodas vai ir tukša, otra ģimene gaida līdz sava vaicājuma noilpumam, neatteicoties agrāk pēc vienas ģimenes kļūdas. Savienojumu izveidē adreses tiek kārtotas mainīgā secībā – IPv6, IPv4 –, mēģinājumus sāk ar 250 ms intervālu; ja vienīgais darbībā esošais mēģinājums neizdodas, nākamā adrese tiek sākta nekavējoties, un pirmais veiksmīgais savienojums atceļ visus paliekamā uzdevumus, atgūstot to ligzdas.
+- UDP un TCP divi ceļi: parastās atbildes iet pa UDP, nosaukumu servera ligzdu un saņemšanas buferi lieto atkal pēc servera; ar ieslēgtu `tcp` īpašumu un vadītāju, kas realizē `TcpDriver`, atbilžu ar saīsināšanas karodzienu automātiski pārvērš divu baītu garuma prefiksa TCP vaicājumā.
+- Sistēmas konfigurācija: `load_system_cfg` Unix sistēmās lasa `/etc/resolv.conf` un `/etc/hosts`; Windows sistēmās lasa `%SystemRoot%\System32\drivers\etc\hosts` un vienmēr pievieno `localhost` cilpviļņa adresi. Ja faili nav, notiek atgriešanās pie `127.0.0.1:53` un tukša saimnieku saraksta; smilšu kastē un Miri vidē uzvedība ir vienāda.
 
-## Moduļu struktūra
+## Failu struktūra
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` un saspiesto rādotāju aizsardzība.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` un `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU vietņu tabula un paralēlās izpētes apvienošana.
-- `src/resolver.rs`: `Resolver`, atbildīgs par saimnieku tabulu, kešu, UDP izpētēm un TCP rezerves ceļu.
+- `src/resolver/`: `Resolver` – saimnieku saraksts, kešatmiņa, UDP vaicājumi un TCP atpakaļgaita; `mod.rs` – kopīgā stāvokļa un viena vaicājuma ieejas punkta definīcija, `future.rs` – gatava vai neizšķirta atgrieves tips, `udp.rs` un `tcp.rs` – attiecīgi divi transporta ceļi.
 - `src/eyeball.rs`: adreses savijšana, dubultās kārtas izpētes sacensība un savienojuma izveides sacensība.
 - `examples/dns_resolve.rs`: pilns demonstrācijas paraugs izpētei, adreses savijšanai un sacensībai.
 
-## Izmantošanas piemēri
+## Lietošana un saskarne
 
 Šeit ir pilns izpildāms piemērs, kas atbilst `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Atrisināt duālā steka domēna nosaukumu un uzsākt sacīksmi ar iegūtajām adresēm.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Programma darbojas deterministiskā atmiņas aizmugurē: viens uzdevums spēlē nosaukumu servera lomu, atrisinātājs caur simulētu
+//! tīklu nosūta un saņem reālus datagrammus, izpildītājs virza simulēto pulksteni. Tāpēc izdrukāto adresu secība jebkurā
+//! platformā ir vienāda.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Ieslēdzot `--features tcp`, piemērs arī caur [`hio_dns::connect_happy`] atrisinās
+//! un savieno: vispirms ar TCP atkārto saīsināto UDP atbildi, tad piemēro to pašu savienojuma sacīksmi.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Piemēra savienojuma ports.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Piemēra servera atgrieztās katras atbildes TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Atvērt un pārņemt ne saistītu straumes ligzdu.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Saistīt datagrammu ligzdu cilpviļņa pagaidu portā.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Izveidot atbildes karodzienu, pēc izvēles apgriezt saīsināšanas karodzienu.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Atspoguļot `query` jautājumu ar vienu cilpviļņa adreses atbildi.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Vaicājuma beigās esošais EDNS0 OPT netiek atspoguļots atbildē.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` atbild ar `127.0.0.1`, `AAAA` ar `::1`, līdz cikls tiek atlaists.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Izpētes interfeiss
 
-`Resolver::resolve` pa saimnieku tabulas, TTL keša, paralēlās apvienošanas, UDP izpētes secību ņem vērtības, atgriež pieprasītā tipa adresu sarakstu. Domēni tiek vienoti pārvērsti mazākos burtos un noņemts pēdējais punkts; IP literāli atgriež pašus.
+`Resolver::resolve` vērtības ņem šādā secībā: saimnieku saraksts, TTL kešatmiņa, darbībā esošo apvienošana, UDP vaicājums, un atgriež pieprasītā tipa adresu sarakstu `AddrList` (`SmallVec<[IpAddr; 4]>`, parasti viena–četras adreses nepiedzīvo kaudzi). Domēna nosaukums tiek vienādojams uz maziem burtiem un noņemts beigu punkts; IP literāle atgriež sevi tieši.
 
-`Resolver::resolve_auto` ir pieejams, iekļaujot `tcp` funkciju. Tas vispirms iet pa to pašu UDP ceļu, saņemot apgriešanas karogu automātiski pārslēdzas uz TCP izpēti un raksta pilnu rezultātu tajā pašā kešā.
+`Resolver::resolve_one` ir tā paša saimnieku saraksta sinhrona vienas adreses proba: ja nosaukums jau ir normalizēts un saraksta ieraksts atbilst tikai vienai pieprasītās ģimenes adresei, tieši atgriež `IpAddr`, neizveidojot future, piemērots izsauktājiem, kas zina, ka vajag tikai vienu adresi; pārējās situācijās atgriež `None`, un `resolve` turpina meklēt kešatminē un tīklā.
+
+Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlaiž nosaukuma normalizāciju, saglabā tikai vienu adresi un to savelk un atgriež pirmajā apskatē; saraksta apskate un šī savilkšana ir iekļautas izsauktājā; kešatmiņas vai pārējā saimnieku saraksta trāpjene arī pirmajā apskatē tieši dod rezultātu; tikai reāli uzsāktā vaicājuma gadījumā rodas iepakojšanas un pārsūtīšanas izmaksas, un tīkla stāvokļa mašīna tiek iepakota kā trait object, future tips vairs nesēn to konkrēto tipa parametru.
+
+`Resolver::resolve_auto` ir pieejams, kad ieslēgts `tcp` īpašums. Tas vispirms iet pa to pašu UDP ceļu, saņemot saīsināšanas karodzienu, automātiski pārslēdzas uz TCP vaicājumu un pilno rezultātu ieraksta tajā pašā kešatmiņā; atbildes, kurām kernel saīsinājis pārmērīgi garu datagrammu līdz savam buferim un tādējādi nav saīsināšanas karodzenes, bet ko nav iespējams izlasīt, arī pārgājās uz TCP.
+
+`Resolver::resolve_txt` vaica TXT ierakstus un atgriež visu teksta bloku katram ierakstam. TXT nav adreses atbilžu, tāpēc netiek ievietota adresu kešatmiņā.
 
 `connect_happy` arī caur `Resolver::resolve_auto` izpēta dubultās kārtas adreses, tāpēc apgrieztās UDP atbildes vispirms papildina ar TCP, pēc tam ienāk savienojuma izveides sacensībā.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kodēšanas un dekodēšanas interfeiss
 
-`QType` apzīmē `A` vai `AAAA`. `encode_query` raksta rekurso izpēti izsaukēja 512 baitu masīvā un atgriež garumu; `decode_reply` pārbauda darījuma numuru, atbilžu bitus un saspiestos rādotājus, izvelk apgriešanas karogu, minimālo TTL un adrešu ierakstus.
+`QType` apzīmē `A`, `AAAA` vai `TXT`. `encode_query` izsauktāja 1232 baītu masīvā iraksta rekursīvu vaicājumu ar EDNS0 OPT un atgriež garumu; `decode_reply` pārbauda transakcijas numuru, atbildes bitu un saspiestos rādītājus, izvelk saīsināšanas karodzienu, minimālo TTL un adreses ierakstus. `decode_txt_li` parsē tā paša datapaketes TXT ierakstus.
 
 ## Konfigurācijas interfeiss
 
-`DnsCfg` saglabā vārdu serveru sarakstu, saimnieku tabulu, viena mēģinājuma laika limitu un atkārtošanos kārta. Noklusējuma laika limits 250 milisekundes, divas atkārtošanos kārta.
+`DnsCfg` saglabā nosaukumu serveru sarakstu, saimnieku sarakstu, viena vaicājuma noilpumu un atkārtojumu skaitu. Noklusējuma noilpums – 250 ms, atkārtot divas kārtas. `with_host_map` pieņem jebkuru vērtību, ko var pārvērst par `AddrList`; `HashMap<String, Vec<IpAddr>>` un `parse_host_file` rezultātu var pāriet tieši.
 
 `parse_resolv_conf` un `parse_host_file` ir tīri teksta analizēšanas funkcijas, kas nenokļūst failu sistēmā. `load_system_cfg` lasa platformas failus un aizpilda konfigurāciju; faili neesot, saglabājas atgriezeniskā serveris un tukša saimnieku tabula.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` pēc IPv6, IPv4 mijīguma ģenerē mērķa adresu sarakstu.
 
-`race_resolve` paralēli izpēta divu ģimeņu adreses, pirmo nonākušā ģimene nekavējoties tiek izmantota, otrā ģimene saņem 50 milisekunžu pieaugšanas laiku.
+`race_resolve` paralēli atrisina abas protolu ģimeņu adreses. Ja `A` ir pirmais, `AAAA` saņem 50 ms pievilcības laiku; ja `AAAA` ir pirmais, `A` turpina darboties, saglabājot IPv4 atpakaļgaitas sarakstu.
 
 `race_connect` ar dotu intervālu secīgi sāk savienojuma mēģinājumus, pēc pirmā veiksmīgā rezultāta atgriešanas atceļ pārējos uzdevumus.
 

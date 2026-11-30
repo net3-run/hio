@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Stratul de bază pentru bufere al runtime-ului hio, care oferă unei bucle de evenimente unic-nucleu: stocare aliniată, vederi compacte, proprietate locală neatomică, o piscină de blocuri aliniate la pagină și combinatoare de citire/scriere fără învelire.
+Stratul de bază al buferelelor din runtime-ul hio, care furnizează stocare aliniată, vizualizări compacte, proprietari locali non-atomici, un pool de blocuri de pagini aliniate la pagină și un combinor de citire/scriere fără alocare pe stivă.
 
-Apelurile de citire/scriere în stil complet nu permit, pe durata în care nucleul deține tamponul, rămânerea unui indicator exclusiv în spațiul de utilizator; la revenire, tamponul trebuie restituit exact cum a fost predat. `hio_buf` cristalizează aceste constrângeri în tipuri: adresa este stabilă pe toată durata ciclului de viață, proprietatea se predă integral și se reconstruiește, iar eșecul sau anularea nu produc scurgeri de alocare.
+Apelurile de citire/scriere de tip complet: în timp ce nucleul deține bufferul, starea de utilizator nu poate lăsa un pointer exclusiv; după returnare, bufferul trebuie restituit intact. `hio_buf` cristalizează aceste constrângeri în tipuri: adresa este stabilă pe parcursul ciclului de viață, proprietatea este cedată integral și reconstruită, iar eșecul sau anularea nu scapă alocări.
 
 ## Puncte cheie
 
@@ -12,30 +10,36 @@ Apelurile de citire/scriere în stil complet nu permit, pe durata în care nucle
 - Adrese stabile: sarcina inline este promovată într-un bloc partajat înainte de predarea către nucleu; mutarea jetonului nu invalidează indicatorii.
 - Vederi compacte: deplasările sunt stocate ca `u32`; tăieturile repetate nu mai alocă.
 - Numărare neatomică: într-un singur nucleu, numărul de proprietari este menținut cu întregi obișnuiți, eliminând instrucțiunile atomice.
+- Proprietar mutabil compact: `LocalBufMut` folosește un `Backing` cu marcă pentru a comprima alocarea „nudă" și „antetul partajat" în 32 de octeți; recuperarea frontului nu mai necesită un câmp de adresă de bază separată.
+- Înghețare cu alocare unică: `LocalBufMut::with_shared_cap` alocă direct antetul și încărcătura, apoi `freeze` transferă doar antetul existent, eliminând a doua alocare.
+- Statistici blocuri active: `BufPool::total_live_block_cnt` adună numărul de blocuri în utilizare din cele cinci clase de dimensiuni.
 - Zero-copy prin piscină: înghețarea transferă doar proprietatea; blocul este restituit când ultima vedere este eliberată.
 - Recuperare a paginilor inacti: pe baza nivelului maxim de activitate, se decide între dezmapare sau abandonare pe loc a paginilor rezidente.
+- Unificare dimensiunea paginii: `page_byte` citește pagina de bază a procesului, `io_align` ia valoarea maximă dintre pagina de bază și `ALIGN_4K`, `page_round_up` / `page_round_down` servesc mapării blocurilor de pagini și recuperării; paginile de 16 KiB de pe Apple Silicon nu sunt tratate ca 4 KiB.
 - Eșecul nu pierde tamponul: combinatoarele returnează eroarea împreună cu tamponul.
 - Dependența opțională `bytes`: oferă ambalaje pentru `Bytes` și `BytesMut`.
+- Implicit `no_std` + `alloc`: se compilează și pentru ținte fără sistem de operare; `std` adaugă doar conversia erorilor din biblioteca standard.
 
 ## Structura fișierelor
 
 - `src/lib.rs`: exportarea modulor; toate tipurile publice sunt importate din rădăcina crate-ului.
 - `src/error.rs`: `BufError` și conversia spre `io::Error`.
-- `src/sys.rs`: apeluri de sistem private, indicii de pagini mari, maparea și eliberarea blocurilor de pagini, abandonarea paginilor rezidente.
+- `src/sys.rs`: apeluri de sistem private și cache pentru dimensiunea paginii, indicii pentru pagini mari, mapare și eliberare a blocurilor de pagini, abandonarea paginilor rezidente.
 - `src/raw.rs`: `IoPair`, precum și `ByteBuf` și `ByteBufMut` sub dependența opțională `bytes`.
 - `src/aligned.rs`: `ALIGN_4K` și `AlignedBuf`.
 - `src/slice.rs`: `Slice` și trăsăturile de extensie pentru tăiere pe ambele laturi, de citire și scriere: `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` și jetonurile `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` și `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` și `ManagedBuf`, pentru reutilizarea buferelelor de recepție gestionate de backend-ul rețelei; `new` rezolvă `buf_len` în clasa de dimensiune la construcție și o cachează, `acquire` împrumută direct un bloc de la acea clasă, raportând ne-suportat când se depășește clasa maximă.
 - `src/comb.rs`: cele patru trăsături de combinatoare, precum și `copy_managed` și `copy_managed_pooled`.
 - `examples/buf_basic.rs`: demonstrativ complet, rulabil.
 
 ## Utilizare și interfață
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Parcurgerea nucleului `hio_buf`: stocare aliniată și vizualizări compacte, proprietari locali non-atomici,
+//! un pool de blocuri de pagini aliniate la pagină și un combinor de fluxuri de tip împrumut,
+//! toate conduse de un executor simplu în fișier unic, pe o simulare de transfer fragmentat.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Aduce `fut` la completarea pe firul curent.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Fiecare transfer simulat de mai jos se termină fără a aștepta o trezire; o buclă de așteptare este suficientă.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Sursă fragmentată: un singur `read` poate emite cel mult `frag` octeți.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: de la `pos` în încărcătură există `take` octeți citibili,
+    // bufferul de destinație deține `buf_cap()` octeți scriibili.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: copierea de mai sus a inițializat exact primii `take` octeți.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Destinație fragmentată: un singur `write` poate primi cel mult `frag` octeți.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: după împărțire, fiecare buffer propriu corespunde unei intrări valide,
+      // iar `take` rămâne în intervalul citibil respectiv.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` este singurul token care nu a fost restaurat în această apelare.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Sursă gestionată: `fill_buf` împrumută o fereastră de cel mult `frag` octeți.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Stocare aliniată și vizualizări compacte. `slice_mut` deschide o fereastră scriibilă,
+  // `read_exact` o completează, `into_inner` restituie proprietarul, apoi `slice`
+  // citește prefixul inițializat, fără alocare suplimentară.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Două bufere proprii sunt fuzionate într-un vector scatter-gather pentru o singură apelare.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Proprietar local. Prefixul înghețat și coada înghețată partajază aceeași alocare,
+  // tăieturile nu produc copiere; blocul este recuperat când devine proprietar unic.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Pool de blocuri de pagini. Se ia cel mai mic bloc potrivit, se completează prin citire fragmentată și se îngheață fără copiere;
+  // la distrugerea vizualizării înghețate, blocul este restituit; zona de blocuri de pagini libere este dezmapată la următoarea tundere.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Combinor de împrumut. `read_exact` completează sursa fragmentată, `write_all` goliștește destinația fragmentată,
+  // `copy_managed_pooled` face ca fereastra cititorului gestionat să treacă prin același bloc din pool.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Pentru un demonstrativ complet și rulabil, vezi [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Demonstrarea completă și executabilă se află în [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Interfață
 
@@ -300,18 +301,17 @@ Adresa de început a `AlignedBuf` este aliniată la `ALIGN_4K` (4096 octeți); s
 - `cap` / `len` / `is_empty`: capacitate, lungime vizibilă și testare de golire.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresa primului octet și prefixul vizibil.
 - `clear` / `truncate` / `set_len`: ascunde toți octeții, trunchiază, ajustează lungimea vizibilă; `set_len` este `unsafe`, iar când depășește capacitatea, trunchiază la capacitate.
-- `hint_hugepage`: cere nucleului să suporte alocarea cu pagini mari; `false` indică nesuportare, respingere sau absența oricăror octeți de indicat.
 
 Valoarea goală utilizează un indicator dândalânde la adresa `ALIGN_4K`; secvența de lungime zero rămâne legală. `Deref`, `AsRef` și `AsMut` indică toate spre prefixul vizibil. Jetonul `IoBuf` conține adresa, capacitatea și lungimea; `IoBufMut` predă în plus întreaga capacitate nucleului.
 
 ### Vederi compacte
 
-`Slice<B>` păstrează pe tamponul de bază `start..end`; cele două deplasări sunt comprimate în `u32`, iar `Slice<Vec<u8>>` ocupă exact 32 de octeți; tăietura repetată nu alocă.
+`Slice<B>` păstrează `start..end` peste bufferul de bază; cele două ofsete sunt comprimate în `u32`; `Slice<Vec<u8>>` ocupă exact 32 de octeți pe ținte de 64 de biți și 20 de octeți pe ținte de 32 de biți; retăierea nu alocă.
 
 - `Slice::new` / `new_mut`: verifică intervalul pe prefixul inițializat, respectiv pe capacitatea scriibilă; depășirea graniței returnează `BufError::SliceOutOfBound`, iar când deplasarea finală nu încape în `u32`, returnează `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: recuperează sau împrumută proprietarul; ultimele două ies din vedere.
 - `start` / `end` / `range`: deplasările absolute ale vederii în tamponul de bază.
-- `sub_slice` / `sub_slice_mut` / `flatten`: continuă tăietura sau unește două niveluri de vederi într-un singur nivel.
+- `flatten`: unește două niveluri de vizualizări într-unul, cu ofsete relative la bufferul cel mai exterior.
 - `IoBufExt::try_slice` / `slice`: taie o vedere pentru fiecare tampon doar-citire; `slice` panichează la depășirea graniței.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: taie o vedere scribilă pentru fiecare tampon scriibil.
 
@@ -354,6 +354,15 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 
 `LocalMutRaw` este jetonul predat nucleului; `into_raw` pentru `LocalBufMut` predă prefixul vizibil, iar `into_raw_mut` predă întreaga capacitate.
 
+### Dimensiunea paginii și alinierea
+
+`ALIGN_4K` (4096) este doar alinierea minimă pentru I/O direct, nu este egală cu pagina de bază a nucleului: pagina de bază pe Apple Silicon este 16 KiB, pe unele arm64 Linux este 64 KiB. Lungimea de mapare a `PageArena`, recuperarea `discard_range` și ofseturile `F_NOCACHE`/scriere directă ale backendului trebuie calculate pe baza paginii de bază.
+
+- `page_byte`: pagina de bază a procesului curent, pe Unix este rezolvată prin `sysconf(_SC_PAGESIZE)`; cu `feature = "std"` se cachează o singură dată cu `OnceLock`, iar în construcții `no_std + alloc` se interoghează de fiecare dată, fără `OnceLock`; pe Windows, Miri și bare-metal se revine la `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`; I/O-ul direct și transferurile fără cachet la nivel de descriptor folosesc în mod unitar această granularitate.
+- `page_round_up` / `page_round_down`: rotunjesc lungimea în sus/jos la pagini complete de bază; la depășire la rotunjirea în sus, se saturează la `usize::MAX`; la alocare, verificarea layoutului o respinge totuși.
+- `PageArena`: `try_new` rotunjește capacitatea în sus la pagini complete de bază, `len` este mereu multiplu întreg al paginii de bază; `discard_range` se contractează doar în interior la pagini complete de bază; intervalurile care traversează pagini nu vizează accidental datele de pe subpagini încă vii.
+
 ### Piscină de blocuri de pagini
 
 `SizeClass` definește cinci clase de mărime a blocurilor; `CLASS_CNT` este 5.
@@ -375,12 +384,14 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 - `trim_idle_rss`: primește o citire nanosecunde monotonă, estimează nivelul maxim printr-o medie mobilă ponderată exponențială cu valori întregi, dezmapă zonele de pagini inactivate sau abandonează pe loc paginile rezidente și returnează numărul de blocuri recuperate.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocuri active, zone de pagini mapate și octeți mapeți.
 - Clonarea mărește doar numărul de handle-uri; când ultimul handle este eliberat, zonele de pagini complet inactivate sunt dezmapate imediat, iar cele ocupate se eliberează singure la restituirea ultimului bloc.
-- Implementează `ReclaimHook`; `on_reclaim` este redirectionat spre `trim_idle_rss`.
+- `PoolInner` implementează `ReclaimHook`; `on_reclaim` al `BufPool` forwardază către `trim_idle_rss`.
+- `reclaim_weak`: returnează un `Weak<dyn ReclaimHook>` legat de starea pool-ului partajat. Cârligul supraviețuiește pe durata pool-ului de blocuri de pagini; la înregistrarea cârligului de recuperare, nu este necesar să se păstreze un `Rc<BufPool>` care există doar pentru `Weak`.
 
 `PooledBuf` este un bloc scriibil împrumutat; distrugerea, înghețarea sau eliberarea jetonului returnează blocul în zona de pagini.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: lungime vizibilă, mărimea blocului, clasa și ajustarea lungimii.
 - `as_slice` / `as_mut_slice` / `set_len`: octeți vizibili și ajustare `unsafe` a lungimii.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: vizualizări neinițializate ale întregului bloc și adresa primului octet, netroncate de `len`; apelatorii care păstrează headroom/tailroom pot adresa direct orice ofset chiar și când `len` este zero, fără a-și cachea propria adresă de bază.
 - `freeze`: îngheață octeții vizibili într-un `LocalBuf`, înlocuind antetul cu un antet de bloc cu callback de eliberare personalizat; chiar și când toate handle-urile piscinei sunt eliberate, distrugerea ultimei vederi returnează blocul în zona de pagini corectă; valoarea goală este restituită direct.
 - Implementează `IoBuf`, `IoBufMut` și `SetLen`; jetonul `PooledRaw` deține blocul integral.
 
@@ -390,7 +401,7 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 
 - `read_exact`: umple `0..buf_cap()`; prima trecere dă direct bufferul curentului, fără învelitoare în `Slice`, returnând imediat la completare; doar citirea parțială sau `Interrupted` intră în bucla de continuare; capacitatea zero reușește direct, depășirea lui `u32::MAX` este respinsă înainte de predare; finalizarea prematură a sursei raportează `UnexpectedEof`, iar reducerea bufferului de către curent raportează `InvalidData`.
 - `write_all`: scrie întregul prefix inițializat; prima trecere predă la fel direct bufferul, returnând la scrierea completă; primitorul care nu acceptă niciun octet raportează `WriteZero`.
-- `write_vec_all`: scrie întregul vector până la `total_len`; după o scriere parțială, un cursor intern ascunde octeții acceptați, iar următorul ciclu continuă de la poziția corectă.
+- `write_vec_all`: scrie întregul vector conform `total_len`; după scriere parțială, cursorul intern ascunde octeții acceptați, iar runda următoare continuă de la poziția corectă; returnează `(rezultat, octeți acceptați, vector original)`; la eșec indică tot prefixul scris, pentru ca apelatorul să poată decide dacă poate repeta întregul segment.
 - `read_exact_at`: citește poziționat continuu de la `off` prin `&self`; deplasarea avansează odată cu progresul; adunarea deplasărilor care depășește `u64` raportează `BufError::OffsetOverflow`.
 - `write_all_at`: scriere poziționată exclusiv prin `&mut self`, evitând intercalarea scrierilor pe același handle.
 
@@ -400,7 +411,8 @@ La eroare, fiecare metodă returnează tamponul împreună cu eroarea.
 
 `copy_managed` și `copy_managed_pooled` scriu fereastra împrumutată de fiecare dată de cititorul gestionat în destinatarul de scriere: fereastra este mai întâi copiată într-un tampon intermediar, apoi `consume` o retrage, abia după aceea se transmite scrierea — astfel scrierea nu împrumută tamponul circular al cititorului.
 
-- `copy_managed`: prima rundă alocă un `LocalBufMut` brut fără antet de 64 KB fixi pentru stocare intermediară, apoi fiecare rundă efectuează `clear` urmat de `put_slice`.
+- Cele două împărtășesc aceeași buclă: se realocează spațiul intermediar doar când capacitatea acestuia este insuficientă pentru fereastra curentă, altfel se reutilizează; fereastra se copiază mai întâi brut în spațiul intermediar și se `set_len`, apoi se `consume` pentru retragere.
+- `copy_managed`: prima rundă alocă un spațiu intermediar `LocalBufMut` fără antet de 64 KB fix.
 - `copy_managed_pooled`: primul ciclu ia din piscină cel mai mic bloc care poate găzdui dimensiunea ferestrei; când fereastra crește, se urcă maxim până la `K64`; depășirea tuturor claselor raportează `InvalidInput`; blocul intermediar provine din piscină și este restituit direct la eșec sau anulare.
 - Ambele returnează numărul total de octeți acceptați de destinatar; depășirea contorului peste `u64` raportează `InvalidData`.
 
@@ -413,6 +425,17 @@ Cu dependența opțională `bytes` activată, `ByteBuf` ambalează `Bytes` imuta
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, cu conversie bidirecțională cu `Bytes`; implementează `IoBuf`, jetonul fiind `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementează `IoBuf`, `IoBufMut` și `SetLen`, iar adresa scriibilă acoperă întreaga capacitate.
 
+### Funcționalități și porți de compilare
+
+Implicit `std` este activat; dezactivat, se compilează cu `#![no_std]` + `alloc`, utilizabil pe ținte fără sistem de operare precum `aarch64-unknown-none`, `x86_64-unknown-none`.
+
+- `default = ["std"]`: păstrează comportamentul gazdei neschimbat.
+- `std`: adaugă doar conversia către `std::io::Error` și transmite `hio_trait/std`, `thiserror/std` și opțional `bytes/std`.
+- `bytes`: activează `ByteBuf` și `ByteBufMut`; `bytes` dezactivează propriile funcționalități implicite, deci este disponibil și în `no_std`.
+- Dependența `libc` pentru Unix are funcționalitățile implicite dezactivate, astfel încât construcția `#![no_std]` cu `--no-default-features` este disponibilă.
+
+Fără `std`, `BufError` se poate converti totuși în `hio_trait::IoError`; doar conversia către `std::io::Error` este portalizată. Pe ținte bare-metal, alocarea blocurilor de pagini merge prin `alloc_zeroed` a alocatorului global, eliberarea prin `dealloc`, iar `discard_chunk` returnează `false`.
+
 ### Erori
 
-`BufError` are trei variante: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` și `OffsetOverflow { off, delta }`; la conversia în `io::Error`, toate se mapează uniform la `InvalidInput`.
+`BufError` are trei variante: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` și `OffsetOverflow { off, delta }`. Cu `std` activat, conversia în `io::Error` se mapază uniform la `InvalidInput`; în orice combinație de funcționalități se poate converti în `hio_trait::IoError`.

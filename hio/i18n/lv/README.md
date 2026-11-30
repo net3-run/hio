@@ -6,11 +6,11 @@ Katrs slānis aktivizēts pēc nepieciešamības: tīkls (TCP/UDP/UDS), faili, D
 
 ## Galvenās īpašības
 
-- Viena atkarība: lietojumā raksta tikai `use hio::...`, aizmugurē daļa un apgabalu pakas statiski saliktas ar feature, platformas izvēle nenonāk katrā izsaukumā.
+- Viena atkarība: lietojumprogrammā raksta tikai `use hio::...`, aimugures un domēna pakotnes statiski saliek funkcijas, platformas izvēle nenonāk katrā izsaukumā.
 - Katra koda izslēgums: viens `Runtime` vadina vienu kodolu, uzdevumiem nav vajadzīga `Send`, vadītājs, bufera pulks un rindas netiek pārstiegti starp šķiedrām.
 - Statiski platformas pseidonīki: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompilācijas laikā saistīti ar mērķa sistēmu, biznesa kods tā dēļ monomorfizējas.
 - Aparatūras profils: `RuntimeBuilder` pēc iestatījuma un aparatūras detektēšanas izved apļa dziļumu, gaidīšanas veidu un bloķējošā pulka maksimumu, `Runtime::profile` ziņo faktiski derīgo vērtību.
-- Divu veidu ieeja: `Runtime::block_on` manuāla vadīšana, `#[hio::main]` un `#[hio::test]` kompilācijas laikā saliek vienkoda vai simetriskai daudzkodu ieeju.
+- Dubultrežima ieeja: `Runtime::block_on` – manuāla vadīšana, `#[hio::main]` un `#[hio::test]` kompilācijas laikā saliek viena kodola vai simetrisko daudzkodolu ieeju.
 - Perpendikulāras īpašības: tīkls, faili, DNS, TLS, HTTP, signāli, kanāli, starpkodu tīkli — katrs atsevišķi slēdzams, neaktivizētie slāņi nenonāk atkarību grafā.
 - Kaila aparatūras saskarne: ar `target_os = "none"` kompilēts ar `#![no_std]` + `alloc`, saglabāti apgabala tipi, noņemts saimniekam paredzētais `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` un `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pāreksportē ar `macro` īpašību. Noklusējumā `mode = "master"`; `mode = "each"` gadījumā katrs kodols izpilda savu kopiju, atgriežot 0. koda vērtību.
+`#[hio::main]` un `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pāreksportē ar `macro` funkciju. Noklusējumā `mode = "master"`; ja `mode = "each"`, katrā kodolā izpildās sava kopija, atgriež kodola Nr. 0 vērtību.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Moduļu pāreksportēšana
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` un `hio::tty` pēc īpašībām atklāj attiecīgo crate tipus. `hio::time` nodrošina `sleep`, `timeout` un `interval`; `hio::topo` nodrošina topoloģijas detektēšanu, pieejamo kodolu sarakstu un koda pievienojumu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` un `hio::tty` atbilstoši funkcijām atklāj atbilstošu krāšu tipus. `hio::time` nodrošina `sleep`, `timeout` un `interval`; `hio::topo` nodrošina topoloģijas noteikšanu, pieejamo kodolu sarakstu un kodola piesaisti.
 
 ## Īpašību slēdzene
 
 | Īpašība    | Ieslēdz kopā                    | Jaunā spēja                                          |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Noklusējums | `macro`                        | `Runtime`, platformas pseidonīki un makro ieeja      |
-| `macro`    | Nav                             | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | nav                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Nav                             | `hio::sync` vienskoda sinhronizācijas primīvas       |
-| `mesh`     | Nav                             | `hio::mesh` starpkodu plānošana                      |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` bloķējoši un asinhroni kanāli           |
+| `sync`     | nav                              | `hio::sync` viena kodola sinhronizācijas primitīvi                             |
+| `mesh`     | nav                              | `hio::mesh` starpkodolu plānošana                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokojošie un asinhronie kanāli                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Aizmugurē `net`                 | `hio::net` ligznu pamatne                            |
-| `tcp`      | `net`                           | `hio::tcp` TCP plūsma un klaušana                    |
-| `udp`      | `net`                           | `hio::udp` datagrammas un bulkas sūtīšana/saņemšana  |
-| `uds`      | `net`                           | `hio::uds` Unix domēna ligznes                       |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` analizētājs                               |
-| `fs`       | Aizmugurē `fs`                | `hio::fs` asinhroni faili                             |
-| `tls`      | `hio_tls/ktls`                 | `hio::tls` TLS plūsma                                 |
-| `req`      | `tcp`, `dns`, `tls`, `fs`     | `hio::req` HTTP klients                               |
+| `net`      | aimugure `net`                      | `hio::net` soketu pamatne                                |
+| `tcp`      | `net`                           | `hio::tcp` TCP plūsmas un klausīšana                              |
+| `udp`      | `net`                           | `hio::udp` datagrams un masu sūtīšana/ņemšana                          |
+| `uds`      | `net`                           | `hio::uds` UNIX domēna soketi                             |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` rezolutors                                    |
+| `fs`       | aimugure `fs`                       | `hio::fs` asinhronās failu darbības                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS plūsmas                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klients                               |
 | `req-json` | `req`                           | JSON pieprasījuma korpuss                            |
-| `signal`   | `hio_signal`                    | `hio::signal` signālu plūsma                         |
-| `shm`      | `chan`                          | `hio::shm` koplietotais atmi                          |
-| `watch`    | Aizmugurē `watch`             | `hio::watch` direktoriju un pievienošanas klaušana    |
-| `proc`     | Aizmugurē `proc`              | `hio::proc` apakšprocesses                           |
-| `tty`      | Aizmugurē `tty`              | `hio::tty` termināļa informācija                      |
+| `signal`   | `hio_signal`                    | `hio::signal` signālu plūsma                                 |
+| `shm`      | `chan`                          | `hio::shm` koplietotā atmiņa                                  |
+| `watch`    | aimugure `watch`                    | `hio::watch` direktoriju un montējumu uzraudzība                          |
+| `proc`     | aimugure `proc`                     | `hio::proc` apakšproceses                                   |
+| `tty`      | aimugure `tty`                      | `hio::tty` termināļa informācija                                  |
 | `ext`      | `fs`, `net` paplašinājumi     | Paplašināti faila un ligznu parametri                 |
 | `pass`     | `uds`                           | Unix domēna deskriptoru pārsūtīšana                   |
-| `bare`     | `hio_bare`                      | Kaila aparatūras aizmugurē daļa                       |
+| `bare`     | `hio_bare`                      | krāsā aizmugure                                             |
 | `full`     | Viss                            | Pilns salikumss                                      |
 
 `target_os = "none"` ļauj tikai `bare`, `net`, `fs` un `watch` šķeltas: saimniekam paredzētie `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` un `mock` kailā aparatūrā nav pieejami, iedarbinot izdots skaidrs diagnostikas ziņojums ar `compile_error!`.

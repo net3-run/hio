@@ -1,0 +1,269 @@
+# hio_chan
+
+hio චැනල් පුස්තකාලය: එකම lock-free රෝ kernel එකම blocking endpoints සහ async endpoints එකවරම සපයයි.
+
+චැනල් එක create කළ විට static flavor නිර්ණය වේ; endpoints zero-copy දිශා මාරු කළ හැක. suspend සහ wake wait nodes future හෝ caller stack frame මත fixed; සාමාන්‍ය send/recv heap memory allocation නොකරයි.
+
+## මූලික ලක්ෂණ
+
+- Stack-fixed wait nodes: `SingleWait` චැනල් kernel එකේ inline, `WaitNode` `RecvFut`/`SendFut` හි direct field; async suspend සහ blocking suspend එකම state machine හරහා, wait path හි boxing නැත.
+- Static flavors: `spsc`, `mpsc`, `mpmc` compile-time දී රෝ implementation, producer/consumer arity සහ wait registry තෝරාගනී; `Single`/`Multi` handle clone-able ද cross-thread share-able ද යන්න නිර්ණය කරයි.
+- Blocking සහ async endpoints අන්යෝන්‍ය: නිර්මාණ සංයෝජන 4 blocking send/recv, async send/recv, hybrid send/recv cover කරයි; `into_async`, `into_blocking` kernel ownership transfer කරයි, දත්ත copy නොකරයි.
+- Single atomic read-modify-write oneshot channel: `oneshot` sender/receiver individual exit flags මඟින් kernel ownership නිර්ණය; completed roundක receiver හි atomic ops නැත; `OneshotPool` kernel reuse කරයි allocation අනර්ථය වීම වළක්වා.
+- Close broadcast: `NullQueue` messages carry නොකරයි, producer close සියල්ල complete වූ බව broadcast කරයි පමණයි; `CloseHandle` clone-able, final handle drop හෝ explicit `close` දී receiver wake කරයි.
+- Compact wait group: `WaitGroup` wait bits, guard count, owner count එකම 64-bit atomic word එකේ pack කරයි; `guard` සහ guard destruct individual atomic update එකක්; `InlineWaitGroup` direct embed කර හැක.
+- Select primitives: `Select` bitmap මඟින් channels 64 max arrival events register කරයි, overflow විට on-demand overflow words attach කරයි, blocking සහ async waits support කරයි; active slots same-type විට full-round scan single monomorph function එකේ complete. `TypedSelect` same-type receivers monomorph probe, per-slot function pointers ඉවත්; `Multiplex` per-channel weight drain homogeneous channels.
+- Same-thread channels: `*_local_async` `!Send` endpoints return කරයි, compiler දෙව්ස්ම same thread එකේ රඳා සිටින බව guarantee කරයි, kernel එය මත cross-core wake fences සියල්ල off කරයි.
+- Platform & capacity-based wake protocol: async endpoint construct දී `barrier::light_barrier_free()` සහ capacity මත protocol තෝරයි; Linux `membarrier` accelerated register කර ඇත, Windows large-capacity සහ unbounded endpoints "hot-path zero hardware fences + parked-side single process-level flush" asymmetric protocol, small-capacity (`cap <= 8`) සහ remaining platforms symmetric SC, `shared::async_sc_bounded` බලන්න.
+- Optional runtime integration: `rt` enable කළ විට, same-core wake 0-atomic LIFO enqueue, timeout 4KB timer wheel reuse, 1Hz hook segmented queue idle blocks reclaim කරයි.
+
+## Feature gates
+
+| Feature     | Status   | Function                                                                                                              |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| Default build | No features | Channels, blocking & async endpoints, select, wait groups, oneshot channels & close broadcast                                                          |
+| `rt`     | Non-default | [hio_exec](https://docs.rs/hio_exec) introduce කරයි; async endpoints සඳහන් `send_timeout`, `recv_timeout`, සහ `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` සහ UI wake gate එකතු කිරීම |
+
+Async endpoints `rt` depend නොකරයි: `send`, `recv` zero-boxing futures generate, `send_with_timer`, `recv_with_timer` arbitrary timer futures accept කරයි.
+
+## File layout
+
+- `src/lib.rs`: module declarations, endpoint & error type re-exports, සහ `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` unified traits.
+- `src/error.rs`: channel operation & timeout error types.
+- `src/block_tx.rs`: blocking sender `Tx`, `MTx` සහ `WeakTx`.
+- `src/block_rx.rs`: blocking receiver `Rx`, `MRx`, `WeakRx` සහ iterator views.
+- `src/async_tx.rs`: async sender `AsyncTx`, `MAsyncTx` සහ zero-boxing send future `SendFut`.
+- `src/async_rx.rs`: async receiver `AsyncRx`, `MAsyncRx` සහ zero-boxing recv future `RecvFut`.
+- `src/local.rs`: same-thread endpoints `LocalTx`, `LocalRx` සහ `!Send` futures `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: single-producer single-consumer constructors, සහ `Ring`, `One`, `Seg` flavor aliases.
+- `src/mpsc.rs`: multi-producer single-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
+- `src/mpmc.rs`: multi-producer multi-consumer constructors, සහ `Ring`, `One`, `Seg`, `Null` flavor aliases.
+- `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static flavor definitions.
+- `src/shared.rs`: `ChanShared` kernel, 128-byte cache line මඟින් queue & cold ref-counts isolate කරයි.
+- `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, future-embedded async nodes සහ inline `SingleWait`.
+- `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
+- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` සහ `SelectRx`.
+- `src/typed.rs`: same-type receivers monomorph round-robin selector `TypedSelect` සහ `TypedToken`.
+- `src/sel_state.rs`: `Select` සහ `Multiplex` shared lock-free arrival bitmap & wait state.
+- `src/mux.rs`: weighted batch drain `Multiplex`, `Mux` සහ `DEFAULT_WEIGHT`.
+- `src/oneshot.rs`: oneshot channel `OneshotTx`, `OneshotRx` සහ kernel pool `OneshotPool`.
+- `src/null.rs`: zero-buffer close broadcast queue `NullQueue` සහ `CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` සහ `WaitGuard`.
+- `src/stream.rs`: timer race helpers සහ reusable `AsyncStream`, `AsyncSink` poll state.
+- `src/rt.rs`: `rt` feature ඔවුගේ `TrimSpare` සහ idle block reclaim hooks.
+- `src/ui_wake.rs`: `rt` feature ඔවුගේ single-edge UI wake gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) හි `SleepGate` reuse කරයි.
+- `examples/basic.rs`: blocking select සහ blocking-to-async complete demonstration.
+- `examples/typed_select.rs`: same-type channel `TypedSelect` blocking select demonstration.
+- `examples/mem_audit.rs`: idle channel resident memory count, construct, single-send & drain-පසු allocation events 3-item report.
+
+## Usage & interface
+
+පහත complete example `examples/basic.rs` ට අදාළ:
+
+```rust
+//! hio_chan blocking & async hybrid, Select routing සහ rt timeout demonstrations.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. Blocking MPSC සහ cross-OS-thread multi-channel Select.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. Blocking producer -> async hio_exec receiver, 4KB timer wheel timeout සමඟ.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+Demonstration output lines 2: `blocking select received: ["alpha", "beta"]` (order depends on two producer threads sequence) සහ `hybrid async value: 42`. Second section `rt` feature enable කරිය යුතුය.
+
+### Constructors
+
+`hio_chan::spsc`, `mpsc`, `mpmc` individual functions:
+
+- `bounded_block(cap)`: bounded ring, blocking sender & blocking receiver.
+- `bounded_async(cap)`: bounded ring, async sender & async receiver.
+- `bounded_block_async(cap)`: bounded ring, blocking sender & async receiver.
+- `bounded_async_block(cap)`: bounded ring, async sender & blocking receiver.
+- `one_block()`, `one_async()`: capacity-1 handoff queues.
+- `unbounded_block()`, `unbounded_async()`: unbounded segmented queues.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue global FIFO variants (`SegFifo`), ticket-number guarantee cross-all-producers සහ handle cross-thread move after still receive order, cost multi-producers share one ticket line. `mpmc` සහ `mpsc` දෙකම provide කරයි.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` සහ `mpsc` same-thread channels, `LocalTx` සහ `LocalRx` return කරයි.
+- `mpsc` සහ `mpmc` අමතරව `null_block()`, `null_async()`: close broadcast channels, `CloseHandle` සහ receiver return කරයි.
+- `build(flavor)` සහ `new::<F, S, R>()`: custom `Flavor` ට endpoints construct කරයි.
+
+`mpsc::unbounded_block()`, `mpsc::unbounded_async()` සහ `mpsc::unbounded_local_async()` හි `Seg` producer thread-based unbounded queues: same producer thread එක send strict FIFO, different producers අතර order guarantee නැත. Partition thread-based handle නොවේ, එබැවින් `MTx`, `MAsyncTx` handle එකක් different thread එකකට move කළ පසු, handle එකට අයත් previous messages new thread messages පසු receive විය හැක. Cross-thread move after still single-handle order maintain කළ යුතු නම්, handle එකක් single thread එකේ send කරන්න, හෝ send සාමාන්‍ය sync කරන්න.
+
+Global order අවශ්‍ය නම් `mpsc::unbounded_block_fifo()` හෝ `mpsc::unbounded_async_fifo()` (`SegFifo`) භාවිතා කරන්න: single ticket chain preserve කරයි, receiver send-order මත සියලු producers messages දකී, handle cross-thread move වුවත් order වෙන නැත; cost multi-producers per message same ticket cache line contest, throughput producer count සමඟ reduce වේ. Throughput priority & single-thread order-only rely දී default `Seg` භාවිතා කරන්න.
+
+`mpmc::unbounded_block()`, `mpmc::unbounded_async()` හි `Seg` ද producer thread-based: independent `MpmcSeg` lanes 16, individual lanes multi-producers & multi-consumers handle, consumers lanes අතර round-robin scan. Same producer thread එක FIFO, different producers අතර unordered; handle cross-thread move effect `mpsc` සමාන. Single-handle cross-thread order හෝ global ticket order අවශ්‍ය නම් `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`) භාවිතා කරන්න, single `tail`/`head` chain back, cost සියලු threads same ticket line contest.
+
+Two default `Seg` lanes 16 on-demand install, lane එකක spare blocks 1/2 cache only, empty channel resident ~1.2 KB (MPSC) සහ 0.9 KB (MPMC), single-lane `SegFifo` ~2.0 KB සහ 1.4 KB (`u64` payload). Unused lanes message blocks නොallocate, lane එක send first විට shell install කර first block allocate (`u64` shell 512 bytes, block 2072/1024 bytes); consumers `used` bitmap scan, single producer high-number lane එකක ගියත් lane එකක් මිස නොසොයයි. Channels බහු, send threads අල්ප විට `Ring` හෝ `SegFifo` prioritize කරන්න.
+
+### Blocking endpoints
+
+`Tx`, `MTx` provide `try_send`, `send`, `send_timeout`, `send_batch`; `Rx`, `MRx` provide `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter`.
+
+දෙව්ස්ම `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` status queries, `into_async` async endpoint වලට convert. `MTx`, `MRx` හි `downgrade` `WeakTx`, `WeakRx` return කරයි, weak handles channel lifetime extend නොකරයි.
+
+### Async endpoints
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` provide `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, සහ `send_with_timer`, `recv_with_timer`. `rt` enable කළ විට අමතරව `send_timeout`, `recv_timeout`, `bind_ui_wake` සහ `register_reclaim`.
+
+`AsyncStream`, `AsyncSink` cross-poll future state save, select loops repeated poll send/recv සඳහන්.
+
+### Same-thread channels
+
+දෙව්ස්ම same thread use කරන විට, wake protocol fences cost පමණයි. `spsc::bounded_local_async`, `mpsc::bounded_local_async` සහ similar constructors `LocalTx`, `LocalRx` return කරයි, ඔවුගේ `PhantomData<Rc<()>>` endpoints සහ `send`, `recv` futures `!Send` වනවා, compiler cross-thread moves reject කරයි, kernel එය මත `sc_fence`, `light_barrier` සහ parked-edge fences skip කරයි.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// Same thread within direct non-blocking send/recv, alternating නිතර suspend නොවේ.
+tx.try_send(1).expect("space available");
+assert_eq!(rx.try_recv().expect("enqueued"), 1);
+
+// Ring full දී send future wake register කරයි, same-thread opposite deque wait කරයි.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` provide `try_send`, `send`, `try_send_batch` සහ status queries, `LocalRx` provide `try_recv`, `recv`, `try_recv_batch` සහ status queries. `mpsc` හි `LocalTx` same-thread within `clone` කර හැක, `spsc` හි clone-able නොවේ.
+
+Same-thread endpoints blocking send/recv, `into_blocking`, weak handles, `Select` register සහ `register_reclaim` provide නොකරයි: මේ interfaces kernel different threads හට hand off හෝ cross-thread boundaries introduce කරයි, fence-free premise සමඟ conflict.
+
+### Wake protocols
+
+Cross-thread endpoints closed Dekker edge routes 2, construct දී platform & capacity මත one-select (`shared::async_sc` / `shared::async_sc_bounded`, blocking endpoints fixed asymmetric route):
+
+- Asymmetric: hot-path producers `light_barrier` only, Linux `MEMBARRIER_CMD_PRIVATE_EXPEDITED` registered (හෝ Windows) විට එය `compiler_fence`, එනම් per-message zero hardware fences; parked-side single process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`) pay කරයි.
+- Symmetric SC: දෙව්ස්ම publish & probe අතර individual `fence(SeqCst)` execute කරයි, per-message ~7.5 ns, නමුත් parked process-level refresh අවශ්‍ය නැත.
+
+Asymmetric scheme per-message fences 2 save, cost parked real-time පමණයි. Park rate අල්ප විට faster (throughput scenarios −25% −44%), නමුත් park-intensive විට 1.5–1.6x slower (capacity-1 ping-pong form). එබැවින් bounded endpoints default: `cap <= ASYNC_SC_MAX_BOUND` (8) SC, `cap > 8` සහ unbounded endpoints platform-default asymmetric protocol; `Multiplex` stream එකකම capacity මත side තෝරයි. `chan/rt_*_park` scenarios `_asym` comparison lines, `chan/rt_*_b100` scenarios `_sc` comparison lines, `./tool/benchGuard.js` ඔවුගේ median ratios මඟින් මෙම rule දෙපස guard කරයි.
+
+### Select
+
+`Select::new(mode)` selector create කරයි, `add` slot number return කරයි, `remove` register cancel කරයි, `active_cnt` registered channels count කරයි.
+
+Blocking waits `try_select`, `select`, `select_timeout`; async waits `select_async`, `select_with_timer`, `select_timeout_async` `rt` දී timer wheel reuse. `SelectMode` හි `Rr`, `Rand`, `Bias` multi-channel simultaneous-ready scan order නිර්ණය කරයි.
+
+`SelectToken::slot_idx` slot number read, `recv` corresponding receiver message take; token unconsumed destruct විට reserved slot release.
+
+Multiple receivers same-type විට `TypedSelect` භාවිතා කරන්න: slots direct `&R` save, probe receiver monomorph method invoke, `SelVtable` function pointers නොමැත, fairness `SelectMode::Rr` සමාන. `Select` same-type active slots විට full-round scan single monomorph call merge කරයි, නමුත් entry still op-table through; performance-very-sensitive same-type fan-in `TypedSelect` prioritize කරන්න. Interface `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, `rt` දී `select_timeout_async` අමතර. `TypedToken::slot_idx` slot, `recv(&R)` message take.
+
+පහත demonstration `examples/typed_select.rs` ට අදාළ:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// Same-type receivers together, lifetime selector cover කරයි
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("first ring send");
+tx1.send(2).expect("second ring send");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("each ring message one");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` homogeneous multi-stream multiplexer create කරයි, `bounded_tx`, `bounded_tx_with_weight` senders attach & `MTx` return. Blocking drain `try_recv`, `recv`, `recv_timeout`, async drain `recv_async`, `recv_with_timer`, `recv_timeout_async` `rt` දී timer wheel reuse. Each channel per-round max weight messages drain, `DEFAULT_WEIGHT` 128.
+
+### Oneshot channels
+
+`oneshot::channel()` `(OneshotTx, OneshotRx)` return කරයි. Sender `send(self, val)` single call only; receiver `try_recv`, `recv`, `recv_timeout` read කරයි.
+
+`OneshotPool::new(cap)` max `cap` kernels cache, `channel()` take & complete විට return, subsequent requests cached kernels prioritize.
+
+### Close broadcast
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` `CloseHandle` සහ receiver return කරයි.
+
+`CloseHandle` clone-able, `tx_cnt` remaining handles count return, `is_rx_dropped` receivers all exited check, `close` current handle explicit consume. Final handle release විට, receiver `recv` close error return කරයි.
+
+### Wait groups
+
+`WaitGroup::new`, `with_data`, `with_threshold` wait groups create; `guard` `WaitGuard` derive, guard destruct විට count decrement; `set_threshold` wake threshold dynamic adjust; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` queries & waits.
+
+`InlineWaitGroup` constant-generics threshold given, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` provide, struct within embed-able.
+
+### Memory measurement
+
+`examples/mem_audit.rs` counting allocator install, each channel type exact heap allocation events 3 print: construct-පසු, single message send-පසු, drain-පසු remaining spare blocks.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+Inline portions separately `size_of` print කරයි. Bounded rings & message blocks heap portions main, handles & lane arrays inline portions main.
+
+### Unified operations & errors
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code same-type endpoints unified handle කරයි.
+
+Errors operation-based: `TrySendErr` has `Full`, `Closed`, `SendErr` receivers all closed indicate, `SendTimeoutErr` has `Timeout`, `Closed`, `TryRecvErr` has `Empty`, `Closed`, `RecvErr` senders all closed indicate, `RecvTimeoutErr` has `Timeout`, `Closed`. Send failure errors `into_inner` message retrieve කරයි.

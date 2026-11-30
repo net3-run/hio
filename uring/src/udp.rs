@@ -42,6 +42,8 @@ use hio_posix::{
 use hio_slab::{GenSlab, ReadyKey, Slab};
 use hio_trait::{IoError, IoResult, UdpPktMeta, text::TXT_BATCH_CAP};
 use libc::c_int;
+#[cfg(target_env = "musl")]
+use libc::c_uint;
 #[cfg(all(feature = "udp", feature = "tcp"))]
 use libc::{EINVAL, ENOBUFS, EOPNOTSUPP};
 

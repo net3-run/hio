@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Tabaka ya msingi ya buffa katika runtime ya hio; inatoa kwa mzunguko wa matukio ya kiini kimoja: hifadhi iliyosawazishwa, maono mafupi, mwenyeji wa ndani usio-atomiki, kundi la mablock ya kurasa uliosawazishwa kwa ukurasa, na mchanganyiko wa kusoma na kuandika isio-boxed.
+Tabaka la msingi la kumbukumbu za hio, likitoa hifadhi iliyolinganishwa, mandhari iliyosongamana, mwenyeji wa ndani asio atomiki, mpoe wa kundi la ukurasa uliollinganiwa, na muunganishaji wa kusoma na kuandika bila kubandikiza, kwa mzunguko wa matukio ya kiini kimoja.
 
-Viito vya kusoma na kuandika vya kukamilika: wakati kiume kinashikilia buffa, hali ya mtumiaji haiwezi kuacha kielelezi cha umiliki pekee; baada ya kurudi, buffa lazima ipelekwe tena kama ilivyo. `hio_buf` inajenga vikwazo hivi kama aya: anwani inabaki imara katika muda wa maisha wake, haki ya umiliki inapelekwa kikamilifu kisha kugeuzwa upya, na kushindwa au kufutisha hazitakati ajira.
+Vipita vya kukamilika vya kusoma na kuandika, wakati kichwa kinaiba kumbukumbu, hali ya mtumiaji haiwezi kuachilia kielelezo cha pekee, na baada ya kurudishwa kumbukumbu lazima irudishwe kama ilivyokuwa. `hio_buf` huisha vigelezo hivi kama aina: mwanjani unabaki thabiti wakati wa maisha yake, umiliki hupelekwa kikamilifu na kujengwa upya, kushindikana au kughairi halitupuri makusanyo.
 
 ## Sifa kuu
 
@@ -12,30 +10,36 @@ Viito vya kusoma na kuandika vya kukamilika: wakati kiume kinashikilia buffa, ha
 - Anwani imara: mzigo wa ndani unapandishwa block ya pamoja kabla ya kumpatia kiume; kuhamishwa token halifanyai kielelezi.
 - Maono mafupi: offset inahifadhiwa kwa `u32`; kukata mara kwa mara haitajibu ajira tena.
 - Hesabu isiyotumia atomiki: ndani ya kiini kimoja, idadi ya wenyeji inasimamiwa kwa nambari ya kawaida; inakataa amri za atomiki.
+- Mwenyeji anayebadilika iliyosongamana: `LocalBufMut` hutumia `Backing` iliyoandikwa alama kushikilia "makusanyo ya mstari" na "kichwa cha pamoja" ndani ya baibiti 32, usajili wa mbele sasa hauhitaji sehemu tofauti ya mwanjani msingi.
+- Kujikinga kwa makusanyo mmoja: `LocalBufMut::with_shared_cap` hujenga kichwa na mzigo moja kwa moja, baadhi `freeze` huhamisha kichwa kinachopo tu, ikiondoa makusanyo ya pili.
+- Idadisho ya kundi hai: `BufPool::total_live_block_cnt` hujumlisha idadi ya kundi zinazotumika katika aina tano za ukubwa.
 - Kundi bila kopii: kufumisha kinahamisha umiliki pekee; block inarudishwa wakati mwono wa mwisho unalazimishwa.
 - Udhibiti wa upotevu: mazingira ya kazi ya kiwango cha juu yanatumika kutambua kufuta muungano au kuachana na kurasa yanayobaki mahali.
+- Ulinganisho wa ukubwa wa ukurasa: `page_byte` husoma ukurasa wa msingi wa mchakato, `io_align` huchukua ukubwa zaidi kati ya ukurasa wa msingi na `ALIGN_4K`, `page_round_up` / `page_round_down` hutumiwa kwa usajili na mpanga wa usajili wa kundi la ukurasa; ukurasa wa KiB 16 wa Apple Silicon hautachukuliwa kuwa KiB 4.
 - Kushindwa haitakati buffa: mchanganyiko unarudisha kosa na buffa pamoja.
 - `bytes` chaguo: inatoa taji la `Bytes` na `BytesMut`.
+- Chaguo-msingi `no_std` + `alloc`: inaweza kujengwa hata bila lengo la mfumo wa uendeshaji, `std` huongeza tu mabadiliko ya makosa ya kitabua cha msingi.
 
 ## Mpangilio wa faili
 
 - `src/lib.rs`: usafirishaji wa moduli; aya zote zilizopo kutoka kizizi cha crate.
 - `src/error.rs`: `BufError` na ubadilishaji hadi `io::Error`.
-- `src/sys.rs`: viito vya mfumo vya siri; maoni ya kurasa kubwa, muungano na uwepo wa mablock ya kurasa, na kuoza kurasa yanayobaki.
+- `src/sys.rs`: vitufe vya mfumo vya faraja na kumbukumbu ya ukubwa wa ukurasa, ishara za kurasa kubwa, usajili na kutoa kundi la ukurasa, ukandamizaji wa kurasa zinazosimbwa.
 - `src/raw.rs`: `IoPair`, pamoja na `ByteBuf` na `ByteBufMut` chini ya kichaguo cha `bytes`.
 - `src/aligned.rs`: `ALIGN_4K` na `AlignedBuf`.
 - `src/slice.rs`: `Slice` na sifa za upanuzi wa kukata kwa pande za kusoma na kuandika `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` na token `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` na `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` na `ManagedBuf`, kwa marejeo tena ya kumbukumbu za kupokea zilizodhibitiwa kwa kifaa cha mtandao; `new` wakati wa ujenzi huchambua `buf_len` kuwa daraja la ukubwa na kuliweka hifadhi, `acquire` huchukua kundi kwenye daraja hilo moja kwa moja, ikiwa zaidi ya daraja kubwa inaripoti kuwa haiwezi kusaidiwa.
 - `src/comb.rs`: sifa nne za mchanganyiko, pamoja na `copy_managed` na `copy_managed_pooled`.
 - `examples/buf_basic.rs`: onyesho kamili linalochanika.
 
 ## Matumizi na Mwingiliano
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Kufuatilia kiini cha `hio_buf`: hifadhi iliyolinganishwa na mandhari iliyosongamana, mwenyeji wa ndani asio atomiki,
+//! mpoe wa kundi la ukurasa uliollinganiwa, na muunganishaji wa mtiririko wa uada,
+//! zote zimeanzishwa na kichakata cha faili moja rahisi inayoelea uhamisho uliogawanywa kwa sehemu.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Kulea `fut` hadi kukamilika kwenye mshale huu.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Kila uhamisho wa mada hapa chini unakwisha bila kusubiri kusamawishwa, mzunguko mmoja wa shughuli unatosha.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Chanzo cha ugaani: `read` moja hutoa kwa kiwango cha juu baibiti za `frag`.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: kuanzia `pos` ndani ya mzigo kuna baibiti za `take` zinazowezewa kusomwa,
+    // kumbukumbu ya lengo lina baibiti za `buf_cap()` zinazowezewa kuandikwa.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: nakala ya juu imeanzisha kwa usahihi baibiti za mbele za `take`.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Mwelekeo wa ugaani: `write` moja huchukua kwa kiwango cha juu baibiti za `frag`.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: baada ya kugawanywa kila kumbukumbu inayomiliki kina sehemu ya orodha iliyo sawa,
+      // `take` bado iko ndani ya kiasi cha kusoma hicho.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` ni kiashiria kimoja tu chasi-rujusiwa kwenye kuita hii.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Chanzo cha matungo: `fill_buf` hutoa dirisha la baibiti za `frag` kwa uada.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Hifadhi iliyolinganishwa na mandhari iliyosongamana. `slice_mut` huvuja dirisha la kuandika,
+  // `read_exact` huikaza, `into_inner` hurudisha mwenyeji, kisha `slice`
+  // husoma kichwa kilichoanzishwa, hakuna makusanyo ya pili.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Kumbukumbu mbili zinazomiliki zimeungana kuwa vektoru moja ya mtandao kwa kuita moja.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Mwenyeji wa ndani. Kichwa kilichoking'aa na mwisho uliojing'aa zinasiri makusanyo yalele,
+  // ugaani hauzali nakala, kundi hushinduliwa unapokuwa mwenyeji peke yake.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Mpokea wa kundi la ukurasa. Chukua kundi dogo zaidi lilo sawa, kaza kwa kusoma kwa ugaani na kuing'aa bila nakala;
+  // unapopotea mandhari iliyojing'aa kundi hurudishwa, eneo la kundi la ukurasa lisilo tumika hutolewa kwenye usajili katika kupa kwa baadae.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Muunganishaji wa uada. `read_exact` hujaza chanzo cha ugaani, `write_all` huharibu mwelekeo wa ugaani,
+  // `copy_managed_pooled` inaruhusu dirisha la msomaji wa matungo kuruka kwenye kundi moja la mpoe.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Onyesho kamili linalochanika chini [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Tazama onyesho kamili inayoweza kufanya kazi hapa [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Mwingiliano
 
@@ -300,18 +301,17 @@ Anwani ya mwanzo ya `AlignedBuf` inasawazishwa kwa `ALIGN_4K` (baiti 4096); muun
 - `cap` / `len` / `is_empty`: uwezo, urefu unaoonekana na kuamini utupu.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: anwani ya kwanza-baiti na mbele unaoonekana.
 - `clear` / `truncate` / `set_len`: kuficha baiti zote, kukata, kurekebisha urefu unaoonekana; `set_len` ni `unsafe`, inapozidi uwezo inakata hadi uwezo.
-- `hint_hugepage`: inayomba kiume kutosha ajira hii kwa kurasa kubwa; `false` inamaanisha haitumiki, imengyekwa, au hakuna baiti zinazowezeka kuitaja.
 
 Thamani tupu inatumia kielelezi lililoangamizwa lenye anwani ya `ALIGN_4K`; kipande kirefu bado ni sahihi; `Deref`, `AsRef` na `AsMut` zote zinashirikiana mbele unaoonekana. Token ya `IoBuf` ni anwani, uwezo na urefu; `IoBufMut` inapeleka uwezo mzima kwa kiume.
 
 ### Maono Mafupi
 
-`Slice<B>` inahifadhi `start..end` juu ya buffa ya msingi; offset mbili zimepachika kwa `u32`; `Slice<Vec<u8>>` inajaa kwa baiti 32 haswa; kukata tena haitajibu ajira.
+`Slice<B>` inahifadhi `start..end` juu ya kumbukumbu ya chini, mareferesho mawili yasomiwa kama `u32`, `Slice<Vec<u8>>` kwenye lengo la biti 64 ni baibiti 32 sawa, kwenye lengo la biti 32 ni baibiti 20, kugawanya tena haukasi makusanyo.
 
 - `Slice::new` / `new_mut`: kinachokagua katika mbele iliyowekwa na uwezo wa kuandika; kupoteza mwanga inarudisha `BufError::SliceOutOfBound`, offset ya mwisho isiyowezeka kufika `u32` inarudisha `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: kunukuta au kumbuka mwenyeji; ya pili na ya tatu zinatoka mwono.
 - `start` / `end` / `range`: offset za kimwili za mwono ndani ya buffa ya msingi.
-- `sub_slice` / `sub_slice_mut` / `flatten`: kukata zaidi, au kuunganisha tabaka mbili za maono kwenye tabaka moja.
+- `flatten`: kuunganisha mandhari mbili kuwa moja, mareferesho dhidi ya kumbukumbu ya nje zaidi.
 - `IoBufExt::try_slice` / `slice`: kutoa maono kwa kila buffa ya kusoma-pekee; `slice` inapozidi mwanga inahuzunika.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: kutoa maono ya kuandika kwa kila buffa ya kuandika.
 
@@ -354,6 +354,15 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 
 `LocalMutRaw` ni token inayopatwa kiume; `into_raw` ya `LocalBufMut` inapeleka mbele unaoonekana; `into_raw_mut` inapeleka uwezo mzima.
 
+### Ukubwa wa kurasa na uandikishaji
+
+`ALIGN_4K` (4096) ni uandikishaji dogo tu wa I/O moja kwa moja, si sawa na ukurasa wa msingi wa kichwa: ukurasa wa msingi wa Apple Silicon ni KiB 16, baadhi ya Linux ya arm64 ni KiB 64. Urefu wa usajili wa `PageArena`, mpanga wa usajili wa `discard_range`, na mareferesho ya `F_NOCACHE`/andika moja kwa moja ya kifaa chenyewe lazima kufafanuliwa kwa ukurasa wa msingi.
+
+- `page_byte`: ukurasa wa msingi wa mchakato uliopo, kwenye Unix unachambuliwa na `sysconf(_SC_PAGESIZE)`; wakati wa `feature = "std"` hutumia `OnceLock` kuhifadhi mara moja tu, jenga la `no_std + alloc` linauliza kila mara, halitumii `OnceLock`; Windows, Miri, na mstari wa chini hutegemea kwenye `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, I/O moja kwa moja na uhamisho wa kiwango cha maelezo bila kumbukumbu hutumia kipimo hiki moja.
+- `page_round_up` / `page_round_down`: kupeleka urefu juu/chini hadi ukurasa kamili wa msingi; ukimelika wa kupanda huangukia kwenye `usize::MAX`, wakati wa makusanyo yanavyohitajika, uchunguzi wa mpanga unakatalia.
+- `PageArena`: `try_new` hupanda uwezo hadi ukurasa kamili wa msingi, `len` daima ni zidisha kamili ya ukurasa wa msingi; `discard_range` inasuka ndani tu hadi ukurasa kamili wa msingi, kiasi cha kurasa kulinganishi haitajibu data ya kurasa ndogo zisizofifia bado ziko hai.
+
 ### Kundi la Mablock ya Kurasa
 
 `SizeClass` ni daraja tano la ukubwa wa block; `CLASS_CNT` ni 5.
@@ -375,12 +384,14 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 - `trim_idle_rss`: inapokea usomaji wa nanosecond unaondoka; kwa kutumia wastani wa mnyinginyo wa kioo cha exponential ya inta inakadiria kiwango cha juu; hufuta muungano wa eneo la kurasa block linalopumzika au kuachana na kurasa yanayobaki mahali; inarudisha idadi iliyorekebwa.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: block zinazofanya kazi, eneo la kurasa block linalotumika na idadi ya baiti zilizotumika.
 - Kunukuta huongeza hesabu ya mtaji tu; wakati mtaji wa mwisho unalazimishwa, eneo la kurasa block linalopumzika kombe hufuta muungano moja kwa moja; eneo linalofanya kazi linarudishwa mara block ya mwisho inarudi.
-- Inatekeleza `ReclaimHook`; `on_reclaim` inatuma hadi `trim_idle_rss`.
+- `PoolInner` hutekeleza `ReclaimHook`, `on_reclaim` ya `BufPool` hupita kwenye `trim_idle_rss`.
+- `reclaim_weak`: inarudisha `Weak<dyn ReclaimHook>` iliyounganishwa na hali ya mpoe wa pamoja. Kiambishi huchepuka kwenye eneo la kundi la kurasa, wakati kichwa kinarejisitra kiambishi cha usajili hakuna haja ya kubaki na `Rc<BufPool>` ambayo imeundwa kwa ajili ya `Weak` pekee.
 
 `PooledBuf` ni block inayoweza kuandika inayotolewa; kufuta, kufumisha au kutolewa token hurudisha block kwenye eneo la kurasa block.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: urefu unaoonekana, ukubwa wa block, daraja na kurekebisha urefu.
 - `as_slice` / `as_mut_slice` / `set_len`: baiti zinazonekana na kurekebisha urefu kwa `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: mandhari zisizoanzishwa za kundi zote na mwanjani wa baibiti ya kwanza, hazikabati na `len`; waandaaji waliohusisha headroom/tailroom haweweza kufikia mareferesho yoyote hata `len` ikiwa sifuri, bila kuhifadhi mwanjani msingi wenyewe.
 - `freeze`: kufumsha baiti zinazonekana kuwa `LocalBuf`, kichwa hupachika kwenye kichwa cha block yenye mwamuli wa kufuta wa kibinafsi; hata kama mtaji wa kundi wote wamelazimishwa, wakati mwono wa mwisho unafutwa block inaruhusishwa kwenye eneo sahihi; thamani tupu inarudishwa moja kwa moja.
 - Inatekeleza `IoBuf`, `IoBufMut` na `SetLen`; token `PooledRaw` inahudumia block nzima.
 
@@ -390,7 +401,7 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 
 - `read_exact`: inajaza `0..buf_cap()`; ziara ya kwanza inampa bafaa moja kwa moja kwa mtiririko, haina kutumia `Slice`, imejaza inarudi, ni sehemu tu au `Interrupted` inayoingia kwenye mzunguko wa kuendelea; uwezo wa sifuri hushinda moja kwa moja, kupita `u32::MAX` hurujishwa kabla ya kutoa; chanzo linakhatma mapema inaripoti `UnexpectedEof`, mtiririko unapunguza bafaa inaripoti `InvalidData`.
 - `write_all`: hutoa awamu nzima iliyoandikwa; ziara ya kwanza pia inatoa bafaa moja kwa moja, imeandika mara moja inarudi; mpokeaji haijubi kilele cha baiti inaripoti `WriteZero`.
-- `write_vec_all`: kuandika vekta nzima kwa `total_len`; baada ya kuandika sehemu, kielelezi cha ndani huficha baiti zilizokubalika; zamu ijayo inaendelea kutoka sehemu sahihi.
+- `write_vec_all`: kuandika vektoru yote kulingana na `total_len`, baada ya kuandika sehemu kichwa cha ndani huficha baibiti zilizokubaliwa, mzunguko unaifuatia anasimama mahali sahihi; inarudisha `(matokeo, idadi ya baibiti zilizokubaliwa, vektoru ya awali)`, kushindwani pia hutoa kichwa kilichoundwa, waandaaji anaamua kulinganisha kuzungusha sehemu yote.
 - `read_exact_at`: kwa `&self` kusoma mstari kutoka `off`; offset inasonga kwa maendeleo; kupata offset zaidi ya `u64` inarudisha `BufError::OffsetOverflow`.
 - `write_all_at`: kwa `&mut self` kuandika peke yake kwenye mazingira maalum, kumpuza mchanganyiko wa kuandika kwenye mtaji mmoja.
 
@@ -400,7 +411,8 @@ Kila mbinu inapokosa, buffa inarudishwa na kosa.
 
 `copy_managed` na `copy_managed_pooled` zinaandika kila dirisha kinachotolewa na msomizi wa usimamizi kwenye mzunguko wa kuandika; dirisha kwanza kunukiwa kwenye hifadhi ya muda, kisha `consume` hufuta; kisha inampa mzunguko wa kuandika; hivyo kuandika haimtumii hifadhi ya mzunguko wa msomizi.
 
-- `copy_managed`: zunguko la kwanza hugawia bafaa ya muda bila kichwa `LocalBufMut` ya 64 KB ya kudumu, zunguko zote zilizofuata `clear` kisha `put_slice`.
+- Zote mbili zinasiri mzunguko mmoja: mahali ya muda hujikita tena wakati uwezo haujitoa kwa dirisha la sasa, vinginevine hutumiwa tena; dirisha hawekwa mwanza kwenye mahali ya muda kama asili na `set_len`, kisha `consume` hutoa.
+- `copy_managed`: mzunguko wa kwanza hujenga mahali ya muda la `LocalBufMut` bila kichwa cha KB 64 iliyo imara.
 - `copy_managed_pooled`: zamu ya kwanza inapata block ndogo zaidi zinazoshika ukubwa wa dirisha kutoka kundi; dirija linapongezeka hufika hadi `K64`; zaidi ya daraja zote inarudisha `InvalidInput`; block ya hifadhi kutoka kundi; kushindwa au kufutisha inarudishwa moja kwa moja.
 - Zote zinarudisha jumla ya baiti mzunguko wa kuandika ulizokubali; ukubwa unapozidi `u64` inarudisha `InvalidData`.
 
@@ -413,6 +425,17 @@ Ikiwa chaguo cha `bytes` kinazinduliwa, `ByteBuf` inazingatisha `Bytes` isiyobad
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, na kubadilishana `Bytes`; inatekeleza `IoBuf`; token ni `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; inatekeleza `IoBuf`, `IoBufMut` na `SetLen`; anwani ya kuandika inaendelea uwezo mzima.
 
+### Sifa na milango ya kukusanya
+
+Chaguo-msingi huwasha `std`; kwa kuizuiliwa, hujengwa kwa `#![no_std]` + `alloc`, inaweza kutumika kwenye lengo la bila mfumo wa uendeshaji kama `aarch64-unknown-none`, `x86_64-unknown-none` n.k.
+
+- `default = ["std"]`: huhifadhi tabia ya mwenyewe bila mabadiliko.
+- `std`: huongeza tu mabadiliko ya `std::io::Error`, na kupitisha `hio_trait/std`, `thiserror/std` na `bytes/std` ambayo si lazimisho.
+- `bytes`: huwasha `ByteBuf` na `ByteBufMut`; `bytes` yenyewe huzima sifa ya chaguo-msingi, hivyo inaweza kutumika chini ya `no_std`.
+- Utegenzi wa `libc` ya Unix huzima sifa za chaguo-msingi, kwa hivyo jenga la `#![no_std]` la `--no-default-features` linaweza kutumika.
+
+Bila `std`, `BufError` bado inaweza kubadilishwa kuwa `hio_trait::IoError`, ni mabadiliko ya `std::io::Error` pekee yaliyo daimwa. Makusanyo ya kundi la kurasa kwa lengo la mstari wa chini hupita `alloc_zeroed` ya mkusanyaji wa jumla, kutoa hupita `dealloc`, `discard_chunk` inarudisha `false`.
+
 ### Makosa
 
-`BufError` ina vipengele tatu `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` na `OffsetOverflow { off, delta }`; kubadilishwa kuwa `io::Error` inawekwa hadi `InvalidInput` kwa usawa.
+`BufError` ina mabadili mitatu: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, na `OffsetOverflow { off, delta }`. Wakati wa `std` kuwa imewashwa, mabadiliko ya `io::Error` husambazwa kwa usawa kwenye `InvalidInput`; kwenye mchanganyiko wowote wa sifa inaweza kubadilishwa kuwa `hio_trait::IoError`.

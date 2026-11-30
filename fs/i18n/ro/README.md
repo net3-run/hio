@@ -1,5 +1,3 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
 Stratul de sistem de fișiere asincron al hio.
@@ -21,31 +19,30 @@ Toate parametrile de cale au vieți independentе. O cale locală cu viață scu
 - Driverul este context: `OpenOpt::new(driver)` reține driverul, iar `open` returnează direct `File`; `File` implementează simultan `AsyncReadAtRent`, `AsyncWriteAtRent` și `AsDriverFile` — citirea la offset nu avansează cursorul, iar mai mulți cititori pot împărți același maneger.
 - Trei niveluri de sincronizare: `sync_data` scrie doar datele, `sync_barrier` persistă și metadatele, `sync_all` merge până la cache-ul de scriere al dispozitivului (pe macOS echivalează cu `F_FULLFSYNC`).
 - Îmbinarea automată de sectoare: `DirectBufWriter` deține intern un buffer aliniat la sector; când un sector se completează, se scrie imediat pe disc. La `flush`, ultima porțiune este completată conform `FlushMode` — cu padding cu zero sau prin recitirea sectorului original pentru a păstra octeții din coadă. Pe calea fierbinte nu există alocări în heap.
-- I/O în flux prin piscină: `FileBufReader` și `FileBufWriter` împrumută blocuri la cerere din [BufPool](https://docs.rs/hio_buf); când un bloc este gol, se returnează imediat, iar manegerii inactivi nu ocupă memorie.
+- Citire și scriere flux poolizate: `FileBufReader` și `FileBufWriter` împrumută blocuri din [BufPool](https://docs.rs/hio_buf) la cerere, le returnează imediat ce se golesc, iar manerele inactive nu ocupă memorie.
 - Zero-copy fără dependențe încrucișate: `send_file` impune doar `SendFileDriver`, `AsDriverFile` și `AsDriverSock`; verifică mai întâi că fișierul și soclul provin din același driver, apoi lasă backend-ul să declanșeze `sendfile`, `SPLICE` sau `TransmitFile`; pachetul nu depinde de niciun pachet de protocol de rețea.
 - Deținere liniară a mânerelor: `close` consumă mânerul și așteaptă închiderea asincronă la nivelul driverului; distrugerea eliberează sincron mânerul în firul apelant, prin `file_drop`, fără alocare și fără dependență de executor.
 
-## Structura modulelor
+## Dispoziția fișierelor
 
-- `src/error.rs`: variantele `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` ale `FsError`, aliasul `Result` și conversia către `std::io::Error`.
+- `src/error.rs`: ramurile `Io`, `InvalidSectorSize` și `DriverMismatch` ale `FsError`, aliasul `Result` și convertirea către `std::io::Error`.
 - `src/opt.rs`: constructor în lanț pentru `OpenOpt`, acoperind citire/scriere, creare, creare exclusivă, trunchiere, adăugare, scriere directă, fără cache și biți de permisiuni.
 - `src/file.rs`: deschiderea, transferurile la poziție fixă, citirea cu completare și scrierea cu golire, sincronizarea, trunchierea, rezervarea, indicațiile, metadatele și închiderea pentru `File`.
 - `src/op.rs`: funcții libere pentru citire/scriere de fișiere întregi și administrarea directorilor, primind driver și cale.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` și `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` și `FileBufWriter`, buclele partajate de reîncercare la întrerupere și de stocare intermediară.
+- `src/watch.rs`: `FileWatch`, restrânge supravegherea directorului la un singur nume de fișier.
 - `src/send_file.rs`: `send_file` și `send_file_fallback`.
 - `examples/fs_direct.rs`: demonstrație completă de scriere nepufizată a fragmentelor cu lungime impară, urmată de recitire și verificare prin cititorul din piscină.
 
-## Exemplu de utilizare
+## Utilizare și interfață
 
 Următorul exemplu complet, funcțional, corespunde fișierului `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Scrie fragmente de lungime impară în fișiere fără buffer printr-un scriitor aliniat pe secitori, apoi le citește înapoi printr-un cititor poolizat.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Backendul simulat păstrează întregul exemplu în memorie, astfel încât poate rula în orice mediu fără a atinge descriptori reali. Fiecare future este
+//! condus de bucla mică de mai jos, fără a necesita un crate de executor.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Dimensiunile fragmentelor pasate scriitorului, niciuna aliniată pe secitori.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Directorul în care se scrie exemplul.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Interoghează `fut` între pașii buclei, îl conduce până la finalizare.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Înainte ca backendul să declare suport, backendul simulat refuză deschiderile fără buffer.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragmente de orice lungime, asamblate flux în secitori întregi.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Taie umplutura cu zero din ultimul secător înapoi la lungimea logică.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Cite înapoi o dată printr-un bloc poolizat, obținând exact acei octeți.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` extrage `hio_trait::OpenOpt` de bază, iar `driver` extrage driverul legat.
+`raw_opt` extrage `hio_trait::OpenOpt` de bază, `driver` extrage driverul legat.
 
 ### Transfer la poziție fixă și administrare a stocării
 

@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-Couche de résolution DNS de hio. Elle effectue les requêtes de noms de domaine au sein du runtime asynchrone mono-noyau, sans plus déléguer les appels bloquants synchrones tels que `getaddrinfo` à un pool de threads. Les sockets proviennent de [hio_net](https://docs.rs/hio_net), et le contrat de pilote d'envoi/réception provient de [hio_trait](https://docs.rs/hio_trait).
+Couche de résolution DNS de hio. Elle effectue les requêtes de noms de domaine au sein d'un runtime asynchrone mono-noyau, sans confier les appels bloquants synchrones tels que `getaddrinfo` à un pool de threads. Les sockets proviennent de [hio_net](https://docs.rs/hio_net), et le contrat de pilote de flux provient de [hio_trait](https://docs.rs/hio_trait).
 
 Les paquets de requête sont écrits dans un tampon pile fixe ; les réponses sont analysées in situ sur le même tampon. Les résultats d'analyse sont mis en cache par TTL au sein du noyau, et les requêtes concurrentes pour un même nom ne génèrent qu'un seul paquet réseau. Pour les hôtes bipiles, les types `A` et `AAAA` sont résolus en parallèle conformément à la RFC 8305, puis la liste d'adresses entrelacées est utilisée pour la course de connexion.
 
 ## Caractéristiques principales
 
-- Encodage/décodage sans allocation sur le tas : `encode_query` écrit la question dans un tableau pile de 512 octets, et `decode_reply` lit la réponse en place. Les pointeurs de compression n'autorisent que des sauts strictement vers l'arrière ; le nombre de sauts, les bornes des cibles et les longueurs de noms sont plafonnés. Un pointeur circulaire malveillant aboutira en `PointerLoop` ou `MalformedPkt`.
+- Encodage/décodage sans allocation sur le tas : `encode_query` écrit la question dans un tableau de 1232 octets sur la pile et y joint un enregistrement EDNS0 OPT déclarant une charge utile UDP de 1232 octets ; `decode_reply` lit la réponse en place et saute l'enregistrement OPT. Les pointeurs de compression ne permettent que des sauts strictement rétrogrades, avec des bornes sur le nombre de sauts, les limites de destination et la longueur des noms ; un pointeur en boucle malveillant produira `PointerLoop` ou `MalformedPkt`.
 - Cache TTL compact : liste double LRU à capacité fixe, les slots sont réutilisés depuis la liste de slots libres ; une fois le cache arrivé à sa limite, il ne croît plus. Chaque entrée enregistre l'instant absolu d'expiration, et un hook de récupération à 1 Hz purge les entrées expirées.
 - Fusion des requêtes en cours : les requêtes concurrentes pour un même `(nom, type)` partagent un unique `Notify` ; seul le premier appelant accède au réseau, les autres lisent le même résultat après réveil. Si le leader est annulé, un résultat de dépassement de délai est publié, et les retardataires ne restent pas suspendus indéfiniment.
-- Course bipile : les requêtes `AAAA` et `A` sont lancées simultanément ; la famille qui réussit d'abord est utilisée immédiatement. Si `A` réussit en premier, l'autre famille bénéficie d'une fenêtre de rattrapage de 50 ms. Si une famille échoue ou renvoie vide, l'autre attend jusqu'à l'expiration de sa propre requête et n'abandonne pas prématurément. À la connexion, les adresses sont triées en alternance IPv6/IPv4 et les tentatives sont espacées de 250 ms. Si la seule tentative en cours échoue, la prochaine adresse est lancée immédiatement ; la première connexion réussie annule toutes les tâches perdantes et réclamation leurs sockets.
-- Deux voies, UDP et TCP : les réponses ordinaires transitent par UDP ; lorsque la fonctionnalité `tcp` est activée et que le pilote implémente `TcpDriver`, une réponse portant le drapeau de troncature est automatiquement convertie en requête TCP avec un préfixe de longueur de deux octets.
-- Configuration système : `load_system_cfg` lit `/etc/resolv.conf` et `/etc/hosts`. En l'absence des fichiers, il retombe sur `127.0.0.1:53` et une table d'hôtes vide ; le comportement reste cohérent dans un bac à sable ou sous Miri.
+- Course double pile : requêtes `AAAA` et `A` simultanées. Si `A` réussit en premier, `AAAA` dispose de 50 millisecondes pour rattraper ; si `AAAA` réussit en premier, `A` continue sa requête, car après l'échec de toutes les tentatives IPv6, seule la liste IPv4 reste comme repli. Si une famille échoue ou est vide, l'autre famille continue d'attendre jusqu'à l'expiration de sa propre requête, sans abandonner prématurément à cause d'un échec d'une seule famille. Lors de l'établissement de la connexion, les adresses sont triées en alternance IPv6 puis IPv4, avec un intervalle de 250 millisecondes entre les tentatives ; si la seule tentative en cours échoue, l'adresse suivante est immédiatement lancée ; la première connexion réussie annule toutes les tâches en échec et réclame leurs sockets.
+- Deux chemins, UDP et TCP : les réponses courantes transitent par UDP, les sockets de serveur de noms et les tampons de réception étant réutilisés par serveur ; lorsque la fonctionnalité `tcp` est activée et que le pilote implémente `TcpDriver`, les réponses portant le drapeau de troncature sont automatiquement converties en requêtes TCP avec préfixe de longueur sur deux octets.
+- Configuration système : `load_system_cfg` lit `/etc/resolv.conf` et `/etc/hosts` sous Unix ; sous Windows, il lit `%SystemRoot%\System32\drivers\etc\hosts` et ajoute toujours l'adresse de boucle de `localhost`. En l'absence de fichier, le repli se fait sur `127.0.0.1:53` et un tableau de hôtes vide ; le comportement reste identique en environnement sandbox et sous Miri.
 
-## Structure des modules
+## Organisation des fichiers
 
 - `src/codec.rs` : `QType`, `encode_query`, `decode_reply`, `DnsReply` et protection contre les pointeurs de compression.
 - `src/conf.rs` : `DnsCfg`, `parse_resolv_conf`, `parse_host_file` et `load_system_cfg`.
 - `src/cache.rs` : `DnsCache`, `QueryKey`, table de slots LRU et fusion des requêtes en cours.
-- `src/resolver.rs` : `Resolver`, qui gère la table d'hôtes, le cache, les requêtes UDP et la bascule TCP.
+- `src/resolver/` : `Resolver`, chargé du tableau de hôtes, de la cache, des requêtes UDP et du repli TCP ; `mod.rs` pour l'état partagé et l'unique entrée de requête, `future.rs` pour le type de retour prêt ou en attente, `udp.rs` et `tcp.rs` pour les deux chemins de transport respectivement.
 - `src/eyeball.rs` : entrelacement des adresses, course de résolution bipile et course de connexion.
 - `examples/dns_resolve.rs` : démonstration complète de la résolution, de l'entrelacement des adresses et de la course.
 
-## Exemple d'utilisation
+## Utilisation et interfaces
 
 L'exemple exécutable complet ci-dessous correspond à `examples/dns_resolve.rs` :
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Résout un nom de domaine double pile et lance une course sur les adresses obtenues.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Le programme s'exécute sur un backend mémoire déterministe : une tâche joue le rôle de serveur de noms, et le résolveur simule
+//! la réception et l'envoi de datagrammes réels via un réseau simulé ; l'exécuteur fait avancer l'horloge simulée. L'ordre des adresses affichées est donc identique sur
+//! toute plateforme.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Avec `--features tcp`, l'exemple résout également via [`hio_dns::connect_happy`] et
+//! établit une connexion : il réessaie d'abord par TCP les réponses UDP tronquées, puis applique la même course de connexion.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port de la connexion d'exemple.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL de chaque réponse renvoyée par le serveur d'exemple.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Ouvre et prend en charge un socket orienté flux non lié.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Lie un socket datagramme sur un port temporaire de boucle.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Construit le mot de drapeaux de réponse, avec le drapeau de troncature optionnel.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Écho de la question de `query`, avec une réponse d'adresse de boucle.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // L'enregistrement EDNS0 OPT en fin de requête n'est pas échoé dans la réponse.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Répond `127.0.0.1` pour `A` et `::1` pour `AAAA`, jusqu'à ce que la boucle soit abandonnée.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Interface de résolution
 
-`Resolver::resolve` interroge dans l'ordre la table d'hôtes, le cache TTL, la fusion des requêtes en cours, puis le réseau UDP, et renvoie la liste d'adresses du type demandé. Les noms de domaine sont convertis en minuscules et privés de leur point final ; les littéraux IP sont renvoyés tels quels.
+`Resolver::resolve` résout dans l'ordre : tableau de hôtes, cache TTL, fusion des requêtes en cours, puis requête UDP, et retourne une liste d'adresses `AddrList` du type demandé (`SmallVec<[IpAddr; 4]>`, une à quatre adresses courantes sans allocation sur le tas). Les noms de domaine sont normalisés en minuscules et le point final est retiré ; les littéraux IP sont renvoyés tels quels.
 
-`Resolver::resolve_auto` est disponible lorsque la fonctionnalité `tcp` est activée. Il suit d'abord le même chemin UDP ; à réception du drapeau de troncature, il bascule automatiquement en requête TCP et écrit le résultat complet dans le même cache.
+`Resolver::resolve_one` est une sonde synchrone à adresse unique sur le même tableau de hôtes : si le nom est déjà normalisé et que l'entrée ne mappe qu'une seule adresse de la famille demandée, elle renvoie directement un `IpAddr` sans construire de future, ce qui convient aux appelants sachant qu'une seule adresse suffit ; sinon elle renvoie `None` et c'est `resolve` qui continue à interroger la cache et le réseau.
+
+Elle renvoie un `ResolveFuture` : une correspondance dans le tableau de hôtes à adresse unique saute la normalisation du nom, n'enregistre qu'une seule adresse et l'assemble au premier appel de poll, la recherche et cette assemblage étant inlinées dans l'appelant ; une correspondance en cache ou dans le reste du tableau de hôtes donne également le résultat directement au premier poll ; seules les requêtes réellement lancées paient le coût de l'encapsulation et du transport, et la machine à états réseau est encapsulée en trait object, le type futur ne portant plus son paramètre de type concret.
+
+`Resolver::resolve_auto` est disponible lorsque la fonctionnalité `tcp` est activée. Il suit d'abord le même chemin UDP, bascule automatiquement en requête TCP à réception du drapeau de troncature et écrit le résultat complet dans la même cache ; les réponses que le noyau tronque à la taille de son tampon interne, ne portant donc pas de drapeau de troncature mais ininterprétables, basculent également en TCP.
+
+`Resolver::resolve_txt` interroge les enregistrements TXT et retourne tous les blocs de texte de chaque enregistrement. Le TXT n'étant pas une réponse d'adresse, il n'entre pas dans la cache des adresses.
 
 `connect_happy` résout également les adresses bipiles via `Resolver::resolve_auto` ; une réponse UDP tronquée est d'abord complétée par une requête TCP avant d'entrer dans la course de connexion.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Interface d'encodage/décodage
 
-`QType` représente `A` ou `AAAA`. `encode_query` écrit une requête récursive dans le tableau de 512 octets de l'appelant et renvoie la longueur ; `decode_reply` valide le numéro de transaction, le bit de réponse et les pointeurs de compression, puis extrait le drapeau de troncature, le TTL minimal et les enregistrements d'adresse.
+`QType` représente `A`, `AAAA` ou `TXT`. `encode_query` écrit dans le tableau de 1232 octets de l'appelant une requête récursive avec EDNS0 OPT et retourne la longueur ; `decode_reply` vérifie le numéro de transaction, le bit de réponse et les pointeurs de compression, extrait le drapeau de troncature, le TTL minimal et les enregistrements d'adresse. `decode_txt_li` analyse les enregistrements TXT de ce même paquet.
 
 ## Interface de configuration
 
-`DnsCfg` conserve la liste des serveurs de noms, la table d'hôtes, le délai d'attente par tentative et le nombre de passes de retry. Le délai par défaut est de 250 ms, avec deux passes de retry.
+`DnsCfg` conserve la liste des serveurs de noms, le tableau de hôtes, le délai d'attente unitaire et le nombre de tours de réessai. Le délai par défaut est de 250 millisecondes, avec deux tours de réessai. `with_host_map` accepte toute valeur convertible en `AddrList` ; les résultats de `HashMap<String, Vec<IpAddr>>` et de `parse_host_file` peuvent y être passés directement.
 
 `parse_resolv_conf` et `parse_host_file` sont des fonctions de parsing de texte pur, sans accès au système de fichiers. `load_system_cfg` lit les fichiers de la plateforme et remplit la configuration ; en l'absence de fichiers, le serveur de boucle et la table d'hôtes vide sont conservés.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` génère une liste d'adresses cibles en alternance IPv6/IPv4.
 
-`race_resolve` résout les deux familles en parallèle ; la famille qui arrive d'abord est utilisée immédiatement, tandis que l'autre bénéficie d'une fenêtre de rattrapage de 50 ms.
+`race_resolve` résout en parallèle les adresses des deux familles. Si `A` arrive en premier, `AAAA` dispose de 50 millisecondes pour rattraper ; si `AAAA` arrive en premier, `A` continue, conservant la liste de repli IPv4.
 
 `race_connect` lance les tentatives de connexion une à une à l'intervalle indiqué ; dès que le premier résultat réussi est renvoyé, les autres tâches sont annulées.
 

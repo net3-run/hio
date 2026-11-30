@@ -1,18 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mac
 
-hio রানটাইমের macOS ব্যাকএন্ডটি সরাসরি `kqueue`-এর `kevent64` ইন্টারফেসের ভিত্তিতে প্রয়োগ করা হয়েছে এবং একক-কোর এক্সিকিউশন লুপকে টপোলজি ও পরিষেবার মান ব্যবস্থাপনা, ক্রস-থ্রেড ওয়েকআপ, সকেট রেডিনেস ক্যাশিং, TCP, UDP, Unix ডোমেইন সকেট এবং চাহিদা অনুযায়ী চালু হওয়া ফাইল পুল সরবরাহ করে।
+hio রানটাইমের macOS ব্যাকএন্ড, সরাসরি `kqueue`-এর `kevent64` ইন্টারফেসে ভিত্তি করে তৈরি; একক-কোর এক্সিকিউশন লুপের জন্য টপোলজি ও সার্ভিস কোয়ালিটি ব্যবস্থাপনা, ক্রস-থ্রেড জাগরণ, সকেট রেডি ক্যাশ, TCP, UDP, Unix ডোমেইন সকেট এবং অন-ডিমান্ড স্টার্ট ফাইল পুল প্রদান করে।
 
-macOS-এ `eventfd` নেই, সকেটে অ্যাসিঙ্ক্রোনাস অপারেশন সাবমিট করাও যায় না। `hio_mac` একটি `kqueue` ডেসক্রিপ্টরের মাধ্যমে লুপটি পরিচালনা করে; সাবমিশন, কমপ্লিশন সংগ্রহ ও ওয়েকআপ—সবই একই পথে মিলিত হয়। সাধারণ ফাইলগুলো `kqueue` দিয়ে পরিচালনা করা যায় না, তাই সেগুলো চাহিদা অনুযায়ী চালু হওয়া ফাইল পুল থ্রেডকে দেওয়া হয়।
+macOS-এ `eventfd` নেই এবং সকেটে অ্যাসিংক্রোনাস সাবমিশনও সম্ভব নয়।`hio_mac` একটি `kqueue` ডেসক্রিপ্টর দিয়ে লুপ বহন করে; সাবমিশন, হ্যারভেস্ট ও জাগরণ — তিনই একই পথে সংকুচিত; সাধারণ ফাইল `kqueue` দ্বারা চালিত হতে পারে না, সেগুলো অন-ডিমান্ড স্টার্ট ফাইল পুল থ্রেডে হস্তান্তরিত।
 
 ## মূল বৈশিষ্ট্য
 
 - সিঙ্গেল-ডেসক্রিপ্টর ইভেন্ট লুপ: সাবমিট, হার্ভেস্ট ও ওয়েকআপ মিলিয়ে একটি `kqueue` শেয়ার করা হয়; পরিবর্তনগুলো ১২৮টির ব্যাচে কার্নেলের কাছে পাঠানো হয় এবং `EV_ERROR` রিসিট পড়া হয়, ইভেন্ট ব্যাচের সর্বোচ্চ সীমাও ১২৮।
-- এজ-ট্রিগার্ড রেডিনেস: প্রথমবার অ্যাডপ্ট করার সময় `EVFILT_READ` ও `EVFILT_WRITE` (`EV_CLEAR`) স্টেজ করা হয় এবং পরের `submit_wait` রাউন্ডের সঙ্গে ব্যাচে সাবমিট করে নিবন্ধন করা হয়; স্থিতিশীল অবস্থায় পাঠানো-গ্রহণের সময় আর কোনো পরিবর্তন সাবমিট করা হয় না। প্রতিটি সকেট সরাসরি `Rc<SockReady>` একক-কোর ক্যাশের সঙ্গে যুক্ত থাকে, তাই হট পথ লকমুক্ত।
+- এজ-ট্রিগার্ড রেডিনেস: প্রথম অ্যাডপশনে `EVFILT_READ` ও `EVFILT_WRITE` (`EV_CLEAR`) স্টেশন করা হয়, পরবর্তী `submit_wait` চক্রে ব্যাচ রেজিস্ট্রেশন সাবমিট হয়, স্টেডি-স্টেট সেন্ড/রিসিভে আর পরিবর্তন সাবমিট হয় না; হ্যান্ডেল উইন্ডিং শেয়ার্ড ইঞ্জিনের `hio_reactor::Sock`, সরাসরি `Rc<SockReady>` একক-কোর ক্যাশ, হট পাথে লকবিহীন। সাবমিশন সফল হলে গৃহীত পূর্বভাগ অনুযায়ী সরাসরি `set_registered(true)` লেখা হয়, আর `udata` ডিকোড বা টেবিল লুকআপ করা হয় না, পেয়ারড ফিল্টারের মার্কেড ওভারহেড পরিবর্তনের দৈর্ঘ্যের সাথে সম্পর্কিত নয়; গৃহীত পূর্বভাগ `change_head` কার্সর দিয়ে এগায়, পেছন অংশ আর সরানো হয় না। পূর্বভাগ পেয়ারের মাঝে কেটে গেলে সেই পেয়ার পেন্ডিং থাকে এবং শুধুমাত্র গৃহীত সংখ্যা বাদ যায়; সকেট মুক্ত করলে শুধু তার পরিবর্তনগুলিতে টম্বস্ট্যাক মার্ক করে ও সংশ্লিষ্ট পেন্ডিং আইটেম সরানো হয়, পেছন অংশ পরবর্তী সাবমিশনে একবারে সংকুচিত হয়, আর প্রতিটি সকেটের জন্য বাকি ইনডেক্স আনুক্রমিক করা হয় না।
+- পার্টিশন করা বিলম্বিত মুক্তি: ডেসক্রিপ্টর উপভোগকারী লুপ বন্ধ হলে মুক্তির আইটেম সংশ্লিষ্ট লুপ অনুযায়ী গ্রুপ করে কুই করা হয়; প্রতি চক্রে শুধু নিজের লুপের গ্রুপ নেওয়া হয়, অন্যান্য লুপের মুক্তির অপেক্ষায় থাকা আইটেম স্ক্যানিংয়ে অংশ নেয় না, মুছে যাওয়া লুপের গ্রুপ কের্নেল সম্পন্ন হওয়ার আগে এই থ্রেড দ্বারাই একসঙ্গে মুক্তি পায়।
+- বেস পেজ ও অ্যালাইনমেন্ট অ্যাডাপ্টেশন: `getattrlistbulk`-এর ব্যাচ বফার `hio_buf::page_byte()` অনুযায়ী উপরের দিকে রাউন্ড করা হয়, ভলিউম ইনফো `statfs` ব্লক সাইজ রিপোর্ট না করলে বেস পেজে ফলব্যাক; `F_PREALLOCATE` রেঞ্জ `hio_buf::io_align()` (4 KiB-এর কম নয় এমন বেস পেজ) অনুযায়ী বাইরের দিকে রাউন্ড, আর 4 KiB-কে Apple Silicon-এর পেজ সাইজ হিসেবে ধরা হয় না।
 - ক্রস-থ্রেড ওয়েকআপ: `MacWake` একটি শেয়ার্ড ওয়েক ফ্ল্যাগ এবং নিবন্ধিত `EVFILT_USER` ধারণ করে; লক্ষ্য লুপ চলমান থাকলে শুধু ফ্ল্যাগ পরিবর্তন করা হয়, লক্ষ্য স্লিপ করছে বা স্লিপের দোরাকালে থাকলে তবেই `NOTE_TRIGGER` দিয়ে কার্নেলে প্রবেশ করা হয়।
-- কোয়ালিটি-অফ-সার্ভিস প্লেসমেন্ট: `MacTopo` `hw.perflevel*` থেকে পারফরম্যান্স কোর ও এফিশিয়েন্স কোর উত্তরন করে, প্লেসমেন্টের সময় `pthread` কোয়ালিটি-অফ-সার্ভিস ক্লাস সেট করে এবং Mach ক্যাশ অ্যাফিনিটি হিন্ট যুক্ত করে।
-- ঐচ্ছিক ডিস্ক পুল: প্রথম ফাইল অপারেশনের সময় `FsPool` চালু হয় এবং কর্মী থ্রেডগুলো `QOS_CLASS_USER_INITIATED`-এ পারফরম্যান্স কোরে অবস্থান করে, যাতে সিঙ্ক্রোনাস বার্স্টের ক্ষেত্রে ক্রস-ক্লাস্টার ওয়েকআপ লেটেন্সির খরচ গুনতে না হয়; কোর ও কর্মী থ্রেড দুটি 128-বাইট-সারিবদ্ধ একক-প্রযোজক-একক-ভোক্তা রিংয়ের মাধ্যমে যোগাযোগ করে। প্রতিটি রিং স্লট একটি ক্যাশ লাইনের মধ্যে সীমাবদ্ধ (`FsOp` ≤ 48 বাইট, `SubJob` ও `DoneJob` ≤ 64 বাইট), এবং অলস `OpenPath` ও `IovSet` বক্সগুলো পুলে ফেরত দিয়ে পুনর্ব্যবহার করা হয়।
+- সার্ভিস কোয়ালিটি প্লেসমেন্ট: `MacTopo` `hw.perflevel*` থেকে পারফরম্যান্স ও এফিশিয়েন্স কোর পার্স করে, প্লেসমেন্টে `pthread` QoS ক্লাস সেট করে এবং Mach ক্যাশ অ্যাফিনিটি হিন্ট সংযুক্ত করে; ইভেন্ট লুপ `QOS_CLASS_USER_INTERACTIVE` নেয়, ব্লকিং ওয়ার্কার থ্রেড `background_worker_init`-এর মাধ্যমে `QOS_CLASS_UTILITY` নিতে পারে, কের্নেল প্রত্যাখ্যান করলে শুধু উত্তরাধিকারী ক্লাসই থাকে; ডিস্ক পুলের ওয়ার্কার ক্লাস `hio_fsblock` নিজেই ডিটেক্ট করে।
+- ঐচ্ছিক ডিস্ক পুল: `hio_fsblock::FsPool` প্রথম ফাইল অপারেশনে স্টার্ট করে, ওয়ার্কার থ্রেড `QOS_CLASS_USER_INITIATED` দিয়ে পারফরম্যান্স কোরে থাকে, সিঙ্ক্রোনাস বার্স্টে ক্রস-ক্লাস্টার জাগরণ ডিলে পরিশোধ এড়াতে; কোর ও ওয়ার্কার থ্রেড দুটি 128-বাইট অ্যালাইনড সিঙ্গেল-প্রডিউসার সিঙ্গেল-কনজিউমার রিং-এ যোগাযোগ করে, রিং স্লট এক ক্যাশ লাইনে সীমাবদ্ধ (`FsOp` ≤ ৪৮ বাইট, `SubJob` ও `DoneJob` ≤ ৬৪ বাইট), ফাঁকা `OpenPath` ও `IovSet` বক্স পুলে ফিরিয়ে পুনর্ব্যবহার হয়।
 - সিঙ্ক্রোনাস ডিস্ট্রাকশন: `MacFile` ও `MacSock`-এর `Drop` ডিফল্ট `file_drop` / `sock_drop`-এর মাধ্যমে সরাসরি কলিং থ্রেডেই ডেসক্রিপ্টর মুক্ত করে এবং রেডিনেস রেজিস্ট্রেশন সরিয়ে দেয়; কোনো টাস্ক বরাদ্দ করে না এবং লুপ চালু থাকার ওপরও নির্ভর করে না।
 - লম্বকূট ফিচার স্লাইস: `net`, `tcp`, `udp`, `uds`, `fs`—প্রতিটি আলাদাভাবে গেটেড, প্রয়োজনে সংশ্লিষ্ট প্রাইমিটিভ অন করায়।
 
@@ -20,12 +20,12 @@ macOS-এ `eventfd` নেই, সকেটে অ্যাসিঙ্ক্র
 
 | বৈশিষ্ট্যের নাম     | সহযোগে সক্রিয় | নতুন সক্ষমতা                                                                                             |
 | ---------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| ডিফল্ট খালি বৈশিষ্ট্য | নেই       | `MacPlatform`、`MacDriver`、`MacWake`、`MacTopo`、`MacClock`、`mono_now_ns`、`AuxDrain`、`MacError`  |
-| `net`      | নেই       | `UnboundSock`、`MacSock`、`MacBufPool`、`MacManagedBuf`、সকেট প্রস্তুতি তালিকা                                |
+| ডিফল্ট খালি ফিচার | নেই | `MacPlatform`, `MacDriver`, `MacWake`, `MacTopo`, `MacClock`, `mono_now_ns`, `AuxDrain` |
+| `net` | নেই | `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, `hio_reactor` শেয়ার্ড রেডি টেবিল |
 | `tcp`      | `net`    | `TcpDriver` বাস্তবায়ন、`connectx` সংযোগ স্থাপন、ভেক্টর I/O、`kevent64_s::data` নির্দেশিকায় ম্যানেজড রিসিভ                    |
 | `udp`      | `net`    | `UdpDriver` বাস্তবায়ন、৬৪ প্যাকেট ব্যাচ I/O、ECN পৃথক-স্বীকার、সংযুক্ত সকেট গন্তব্য যাচাই                                        |
 | `uds`      | `net`    | `UdsDriver`、`UdsHandlePassDriver`（`SCM_RIGHTS` একাধিক হ্যান্ডেল পারমাণবিক পাস）                                    |
-| `fs`       | নেই       | `MacFile`、`FsOp`、`FsPool`、সম্পূর্ণ অসিংক্রোনাস ফাইল এবং `FsExtDriver`、`FsBulkDirDriver`（`getattrlistbulk`）    |
+| `fs` | নেই | `MacFile`, `hio_fsblock`-এর `FsOp`/`FsPool`, সম্পূর্ণ অ্যাসিংক্রোনাস ফাইল ও `FsExtDriver`, `FsBulkDirDriver` (`getattrlistbulk`) |
 | `watch`    | নেই       | `WatchDriver`（`EVFILT_VNODE`/`EVFILT_PROC`/পাইপ）এবং `MountWatchDriver`（`EVFILT_FS` + `getfsstat`） |
 | `shm`      | নেই       | `ShmDriver` এবং `MacShm`（`shm_open` + `mmap`）                                                       |
 | `proc`     | নেই       | `ProcSpawnDriver`（`posix_spawnp` হোয়াইটলিস্ট উত্তরাধিকার、`Suspend`/`Resume`/`Kill`）                            |
@@ -37,16 +37,18 @@ macOS-এ `eventfd` নেই, সকেটে অ্যাসিঙ্ক্র
 ## ফাইল লেআউট
 
 - `src/lib.rs`: মডিউল সংগঠন, ফিচার গেটিং এবং ক্রেট রুটের পাবলিক এক্সপোর্ট।
-- `src/error.rs`: `MacError` এবং `io::Error`-তে রূপান্তর।
-- `src/topo.rs`: `MacTopo` টপোলজি পার্সিং ও কোয়ালিটি-অফ-সার্ভিস প্লেসমেন্ট, `MacClock`, `mono_now_ns`।
+- `src/tune.rs`: প্ল্যাটফর্ম-নিরপেক্ষ বিশুদ্ধ নিনয়: QoS ক্লাস ম্যাপিং, ওয়েইট টাইমআউট টিক অনুযায়ী রাউন্ডিং, `io_align` রেঞ্জ রাউন্ডিং ও প্রোব ফলব্যাক — নন-Darwin হোস্টে ইউনিট টেস্ট করা যায়।
+- `src/topo.rs`: `MacTopo` টপোলজি পার্স ও QoS প্লেসমেন্ট, বেস পেজ ও লো-পাওয়ার প্রোব, `MacClock`, `mono_now_ns`।
 - `src/wake.rs`: শেয়ার্ড ওয়েক ফ্ল্যাগ ও `EVFILT_USER` ওয়েকআপ ইমপ্লিমেন্টেশন `MacWake`।
-- `src/kqueue.rs`: `MacPlatform`, `MacDriver`, `AuxDrain` এবং `kevent64` ইভেন্ট লুপ।
-- `src/net.rs`: `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, সকেট ঠিকানা এনকোডিং ও রেডি অপেক্ষা।
-- `src/tcp.rs`: `TcpDriver`, `connectx` কানেকশন, ভেক্টর আইও, ম্যানেজড রিসিভ এবং `sendfile`।
-- `src/udp.rs`: `UdpDriver`, `MsghdrX`, `recvmsg_x`/`sendmsg_x` ব্যাচ প্রসেসিং এবং প্যাকেট-ভিত্তিক ফলব্যাক।
-- `src/uds.rs`: `UdsDriver`, Unix ডোমেইন ঠিকানা এনকোডিং ও পুরনো পথ উদ্ধার।
-- `src/fs_pool.rs`: `FsPool`, সিঙ্গেল-প্রোডিউসার সিঙ্গেল-কনজিউমার রিং, `FsOp`, `FsFuture`, `FsOutcome`।
-- `src/fs.rs`: `MacFile`, `FsDriver` এবং `SendFileDriver`।
+- `src/kqueue.rs`: `MacPlatform`, `MacDriver` এবং `kevent64` ইভেন্ট লুপ, শেয়ার্ড রেডি স্টেট `ReactorInner`; স্টেশন তালিকা `change_head` কার্সর ও টম্বস্ট্যাক মার্কার দিয়ে সকেট-বাই-সকেট সরানো নিরসন, অ্যাক্সিলিয়ারি ড্রেন রেজিস্ট্রেশন `hio_posix::aux` পুনর্ব্যবহার করে।
+- `src/watch.rs`: ডিরেক্টরি, প্রসেস এক্সিট ও বার ডেসক্রিপ্টর ওয়াচের জন্য `WatchDriver` ইমপ্লিমেন্টেশন; স্লট টেবিল `hio_slab::GenSlab` পুনর্ব্যবহার করে, ওয়াচ টোকেন উপরের বিটে ওয়াচ মার্কার সংরক্ষণ করে।
+- `src/net.rs`: `UnboundSock`, `MacSock`, `MacBufPool`, `MacManagedBuf`, `ReactorHost` ইমপ্লিমেন্টেশন এবং `NetDriver` / `NetStdDriver` থেকে শেয়ার্ড ইঞ্জিনে ফরোয়ার্ড।
+- `src/tcp.rs`: `TcpDriver` ফরোয়ার্ড, `connectx` কানেকশন, `sendfile` এবং `StreamVecHost`-এর `writev` স্ক্যাটার সেন্ড।
+- `src/udp.rs`: `UdpDriver` ফরোয়ার্ড এবং `UdpBatchHost`-এর `recvmsg_x`/`sendmsg_x` ব্যাচ প্রসেসিং ও প্যাকট-বাই-প্যাকট ফলব্যাক।
+- `src/uds.rs`: `UdsDriver` ফরোয়ার্ড; Unix ডোমেইন ঠিকানা, বাইন্ডিং ও পুরনো পথ রিকোভারি শেয়ার্ড ইঞ্জিন ও `hio_posix::uds` দ্বারা প্রদত্ত।
+- `src/fs.rs`: অপ্যাক `MacFile` হ্যান্ডেল, `FsBlockHost` বাইন্ডিং, `FsDriver` ও `SendFileDriver` ফরোয়ার্ড; `file_alloc` ডিস্ক পুলে দেওয়ার আগে রেঞ্জ `io_align` অনুযায়ী রাউন্ড করে, ডিস্ক পুল ও জেনেরাল ফাইল অপারেশন `hio_fsblock` থেকে, POSIX ফাইল হেল্পার `hio_posix` থেকে।
+- `src/fs_bulk.rs`: `FsBulkDirDriver`-এর `getattrlistbulk` ব্যাচ স্ক্যান ও ভলিউম ইনফো পড়া; ব্যাচ বফার বেস পেজ অনুযায়ী উপরের দিকে রাউন্ড।
+- `src/mount.rs`: `EVFILT_FS` + `getfsstat` মাউন্ট টেবিল স্ন্যাপশট ও ডিফ মার্জ (`hio_trait::diff_mount_li` পুনর্ব্যবহার; রেসিডুয়াল ও টোটাল ক্যাপাসিটি পরিবর্তন রিমাউন্ট হিসেবে গণ্য নয়); হ্যান্ডেল স্লট `hio_slab::GenSlab` পুনর্ব্যবহার, ভলিউম ব্লক সাইজ না থাকলে `hio_buf::page_byte()`-এ ফলব্যাক।
 - `examples/wake_cancel.rs`: ক্রস-থ্রেড ওয়েকআপ, অ্যাজিলিয়ারি ড্রেইন, স্টেজড সাবমিট এবং আইডল রিক্লেমের বিমূর্ত প্রদর্শন।
 
 ## ব্যবহার ও ইন্টারফেস
@@ -54,7 +56,7 @@ macOS-এ `eventfd` নেই, সকেটে অ্যাসিঙ্ক্র
 নিচের সম্পূর্ণ চালুযোগ্য উদাহরণ `examples/wake_cancel.rs`-এর সমতুল্য:
 
 ```rust
-//! Cross-thread wake, auxiliary drain and staged flush on one macOS loop.
+//! একটি macOS ইভেন্ট লুপে ক্রস-থ্রেড জাগরণ, অ্যাক্সিলিয়ারি ড্রেন ও স্টেশন সাবমিশন।
 
 #[cfg(target_os = "macos")]
 use std::io;
@@ -76,23 +78,23 @@ mod imp {
   use hio_mac::{AuxDrain, MacClock, MacPlatform, MacTopo, mono_now_ns};
   use hio_trait::{Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
 
-  /// Time the demonstration lets its sender run.
+  /// ডেমোতে সেন্ডারকে চলতে দেওয়ার সময়।
   const WAIT_BOUND: Duration = Duration::from_secs(2);
 
-  /// Pause between two wake-ups of the sender.
+  /// সেন্ডারের দুই জাগরণের মধ্যবর্তী বিরতি।
   const SEND_PAUSE: Duration = Duration::from_millis(1);
 
-  /// Bound of the short wait that ends the demonstration.
+  /// ডেমো শেষের জন্য ছোট ওয়েইট সীমা।
   const SHORT_WAIT: Duration = Duration::from_millis(1);
 
-  /// Items the producer pushes per wake-up.
+  /// প্রডিউসার প্রতি জাগরণে পুশ করা এন্ট্রি সংখ্যা।
   const ITEM_CNT: usize = 3;
 
-  /// Auxiliary source drained by the loop before and after every wait.
+  /// লুপ প্রতি ওয়েইটের আগে-পরে ড্রেন করা অ্যাক্সিলিয়ারি উৎস।
   struct DrainHook {
-    /// Items a producer pushed and the loop has not released yet.
+    /// প্রডিউসার পুশ করেছে কিন্তু লুপ এখনো মুক্ত করেনি এমন এন্ট্রি সংখ্যা।
     pending: Arc<AtomicUsize>,
-    /// Items this hook released over the life of the loop.
+    /// এই হুক লুপের লাইফসাইকেলে মুক্ত করা এন্ট্রি সংখ্যা।
     drained: Cell<usize>,
   }
 
@@ -104,13 +106,13 @@ mod imp {
     }
   }
 
-  /// Runs the demonstration.
+  /// ডেমো চালান।
   pub fn run() -> io::Result<()> {
     let topo = MacPlatform::probe_topo()?;
     let cpu_li = topo.allowed_cpu_li();
     assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
-    // macOS cannot pin a thread id, so placement asks for the QoS class of the
-    // chosen core instead and adds a Mach cache-affinity hint beside it.
+    // macOS-এ থ্রেড আইডি ফিক্স করা যায় না, প্লেসমেন্টে নির্বাচিত কোরের QoS ক্লাস রিকোয়েস্ট করা হয়,
+    // এবং পাশে Mach ক্যাশ অ্যাফিনিটি হিন্ট সংযুক্ত করা হয়।
     MacTopo::pin_current(&cpu_li[0])?;
 
     let (driver, wake) = MacPlatform::new_driver(&DriverCfg::new())?;
@@ -120,11 +122,11 @@ mod imp {
       pending: Arc::clone(&pending),
       drained: Cell::new(0),
     });
-    // The loop keeps only a weak handle, so the source owns its own lifetime.
+    // লুপ শুধু দুর্বল রেফারেন্স রাখে, উৎস নিজের লাইফসাইকেল নিজেই ম্যানেজ করে।
     driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
 
-    // A plain operating-system thread owns no loop, so it raises the wake
-    // counter and pushes work for the auxiliary drain.
+    // সাধারণ OS থ্রেড লুপ ধারণ করে না, তাই শুধু জাগরণ কাউন্ট বাড়ায়,
+    // এবং অ্যাক্সিলিয়ারি ড্রেনে কাজ পুশ করে।
     let stop = Arc::new(AtomicBool::new(false));
     let sender_stop = Arc::clone(&stop);
     let sender_pending = Arc::clone(&pending);
@@ -140,9 +142,8 @@ mod imp {
     let clock = MacClock;
     let start_ns = clock.now_ns();
     let deadline = Instant::now() + WAIT_BOUND;
-    // A wake that lands before the loop resets to idle only turns the next turn
-    // into a non-blocking scan without a kernel event, so the sender keeps
-    // ringing until one wake event was really harvested.
+    // লুপ আইডলে ফেরার আগে পৌঁছানো জাগরণ শুধু পরবর্তী চক্রে কোনো কের্নেল ইভেন্ট ছাড়া
+    // নন-ব্লকিং স্ক্যান বানাবে; তাই সেন্ডার নিরবিচ্ছিন্ন জাগরণ পাঠায়, পর্যন্ত যতক্ষণ না সত্যিকারের একটি জাগরণ ইভেন্ট হ্যারভেস্ট হয়।
     while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
       driver.submit_wait(Some(SEND_PAUSE))?;
     }
@@ -157,18 +158,18 @@ mod imp {
       "the loop must drain the auxiliary source"
     );
 
-    // A base build stages no kernel change, so the flush hands nothing over.
+    // বেসিক বিল্ডে কোনো কের্নেল পরিবর্তন স্টেশন করা হয় না, তাই ফ্লাশে কিছুই জমা হয় না।
     let flushed = driver.flush_submit()?;
     assert_eq!(flushed, 0, "nothing was staged");
 
-    // A bounded wait returns after its timer even with no completion.
+    // বাউন্ডেড ওয়েইট সম্পন্ন না হলেও টাইমার মেয়াদোত্তীর্ণ হলেই ফিরে আসে।
     driver.submit_wait(Some(SHORT_WAIT))?;
     assert!(
       mono_now_ns() >= start_ns,
       "the clock must not run backwards"
     );
 
-    // Idle reclamation releases the buffers a drained burst left behind.
+    // আইডল রিক্লেইম ড্রেন করা বার্স্টের অবশিষ্ট বফার মুক্ত করে।
     driver.reclaim_idle();
     assert_eq!(driver.pending_change_cnt(), 0);
     Ok(())
@@ -186,9 +187,9 @@ fn main() {}
 
 ### মূল ড্রাইভার ও ক্রস-থ্রেড ওয়েকআপ
 
-- `MacPlatform` `Platform` ইমপ্লিমেন্ট করে, `probe_topo` `MacTopo` প্রত্যাহার করে, `new_driver` বর্তমান থ্রেডে বাঁধাই করা `Rc<MacDriver>` এবং ক্রস-থ্রেড পাসযোগ্য `MacWake` তৈরি করে। `MacDriver::new` সমতুল্যভাবে ব্যবহারযোগ্য।
-- `MacDriver` `IoDriver` ইমপ্লিমেন্ট করে, `flush_submit`, `submit_wait`, `reclaim_idle` এবং `local_wake` প্রদান করে। `submit_wait(None)` সম্পূর্ণতা, ওয়েকআপ বা সিগনাল পর্যন্ত অপেক্ষা করে, `Some(d)` অপেক্ষার সময়সীমা নির্ধারণ করে; `i32::MAX` সেকেন্ডের বেশি টাইমআউট কুটে ফেলা হয়।
-- `MacDriver`-এর আলাদা করে `cfg`, `kq_fd`, `wake_event_cnt`, `pending_change_cnt` এবং `register_aux_drain` রয়েছে। `net` চালু করলে `ready_live_cnt`, `ready_seg_cnt` পাওয়া যায়; `fs` চালু করলে `fs_pool_started` ও `fs_pool` পাওয়া যায়।
+- `MacPlatform` `Platform` ইমপ্লিমেন্ট করে, `probe_topo` `MacTopo` রিটার্ন করে, `new_driver` বর্তমান থ্রেডে বন্ধ `Rc<MacDriver>` ও ক্রস-থ্রেড হ্যান্ডসফেরযোগ্য `MacWake` তৈরি করে এবং সম্ভবতাই বর্তমান থ্রেড `QOS_CLASS_USER_INTERACTIVE`-এ সেট করার চেষ্টা করে। `MacDriver::new` সমতুল্যভাবে ব্যবহারযোগ্য; `new_with_tick` সরাসরি ওয়েইট টিক নেয়।
+- `MacDriver` `IoDriver` ইমপ্লিমেন্ট করে, `flush_submit`, `submit_wait`, `reclaim_idle` ও `local_wake` প্রদান করে। `submit_wait(None)` সম্পূর্ণতা, জাগরণ বা সিগন্যাল পর্যন্ত অপেক্ষা করে, `Some(d)` ওয়েইটের দৈর্ঘ্য সীমিত করে; টিক ইনস্টল হলে নন-জিরো ওয়েইট সেই টিকে উপরের দিকে রাউন্ড হয়, টিক না থাকলে বা জিরো ওয়েইটে মূল দৈর্ঘ্য থাকে, `i32::MAX` সেকেন্ডের বেশি টাইমআউট ক্লিপ হয়।
+- `MacDriver`-এ আরও `cfg`, `timer_tick_ns`, `kq_fd`, `wake_event_cnt`, `pending_change_cnt` ও `register_aux_drain` আছে। `net` চালু করলে `ready_live_cnt`, `ready_seg_cnt` পাওয়া যায়; `fs` চালু করলে `fs_pool_started` ও `fs_pool` পাওয়া যায়।
 - `AuxDrain::drain` এই রাউন্ডে প্রক্রিাজাত আইটেমের সংখ্যা প্রত্যাহার করে। `submit_wait` স্লিপের আগে এবং রিটার্নের পরে নিবন্ধিত সোর্স থেকে একটি করে ড্রেইন করে, ফলে কোর থ্রেডের পুশ করা আইটেমের জন্য টাইমারের অপেক্ষা করতে হয় না, অন্য থ্রেডের পুশ করা আইটেম ওয়েকআপের সাথেই পৌঁছায়।
 - `MacWake` `RemoteWake` ইমপ্লিমেন্ট করে, `wake` যেকোনো থ্রেড থেকে কল করা যায়। হ্যান্ডেল বন্ধ হলে কলটি নো-অপ হয়ে যায়; লক্ষ্য লুপ চলমান থাকলে শুধু শেয়ার্ড ফ্ল্যাগ সেট হয়, লক্ষ্য আইডল অবস্থায় থাকলে তবেই `EVFILT_USER` ট্রিগার হয়।
 
@@ -196,8 +197,18 @@ fn main() {}
 
 - `MacTopo` `Topology` ইমপ্লিমেন্ট করে, `hw.nperflevels` এবং `hw.perflevel{level}.logicalcpu`, `hw.perflevel{level}.physicalcpu` পড়ে, লেভেল জিরোকে পারফরম্যান্স কোর, বাকিগুলোকে এফিশিয়েন্স কোর হিসেবে চিহ্নিত করে; এই ট্রি অনুপস্থিত থাকলে `hw.logicalcpu`, `hw.ncpu` ও `hw.physicalcpu`-তে ফলব্যাক করা হয়।
 - `pin_current` কোর টাইপ অনুসারে `QOS_CLASS_USER_INTERACTIVE` অথবা `QOS_CLASS_UTILITY` সেট করে এবং `thread_affinity_policy` দিয়ে ক্যাশ অ্যাফিনিটি ট্যাগ লেখে; `pin_verify` অ্যাফিনিটি পলিসি পড়ে আনে, কার্নেল কোয়েরি সমর্থন না করলে থ্রেডটির নিজস্ব কোয়ালিটি-অফ-সার্ভিস হিন্ট ব্যবহার করা হয়।
+- `probe_page_byte` প্রথমে `hw.pagesize` পড়ে, ব্যর্থ হলে `hio_buf::page_byte()`-এ ফলব্যাক, তারপর 4 KiB; `probe_low_power` শুধু `HIO_LOW_POWER` পড়ে, না থাকলে বা `0` হলে `false`, প্রোব ব্যর্থতায় ভুলে ব্যাসি-পোলিং চালু হয় না।
+- `profile_env` বেস পেজ, লো-পাওয়ার ও প্রিসেটকে `ProfileEnv`-এ মিশ্রণ করে; macOS-এ NUMA ও cgroup নেই, দুটিই বন্ধ থাকে।
+- `background_worker_init` সরাসরি `hio_exec::BlockingCfg::with_worker_init`-এ দিতে হয়; `MacDriver` তৈরির সময় একই প্রিমিটিভ দিয়ে বর্তমান থ্রেড ইন্টারঅ্যাকটিভ ক্লাসে সেট করা হয়। দুটিই `pthread_set_qos_class_np` দিয়ে বর্তমান থ্রেড সেট করে, ব্যর্থতায় শুধু উত্তরাধিকারী ক্লাসই থাকে।
 - `MacClock` `Clock` ইমপ্লিমেন্ট করে, `now_ns` ও `mono_now_ns` দুটোই `clock_gettime_nsec_np(CLOCK_UPTIME_RAW)` পড়ে। এই ক্লক commpage-এর মাধ্যমে সরবরাহিত, স্যাম্পলিং সিস্টেম কলের ভেতরে যায় না এবং প্রসেসের জীবনকাল জুড়ে মনোটনিক থাকে।
 - `platform` মডিউল শুধুমাত্র macOS বিল্ডে থাকে, `IS_NATIVE` সর্বদা সত্য।
+
+### হার্ডওয়্যার-অ্যাডাপ্টিভ প্রোফাইল
+
+- পেজ সাইজ `hw.pagesize` অনুযায়ী, `io_align` = max(4 KiB, page_byte); Apple Silicon-এর 16 KiB পেজ ফলে ডাইরেক্ট I/O বফার ও প্রি-অ্যালোকেশন রেঞ্জ উভয়ই সীমাবদ্ধ থাকে।
+- ইভেন্ট লুপ ডিফল্টে কলারের সঠিক ওয়েইট রাখে; `new_with_tick` দিয়ে নন-জিরো টিক দিলে বাউন্ডেড টাইমআউট সেই টিকে উপরের দিকে রাউন্ড হয়, জিরো টাইমআউট তখনও একবার নন-ব্লকিং স্ক্যান করে।
+- P/E কোর `hw.perflevel*` দিয়ে নির্ধারিত, না থাকলে সবই পারফরম্যান্স কোরে ফলব্যাক; ইভেন্ট লুপ ইন্টারঅ্যাকটিভ ক্লাস নেয়, ব্লকিং থ্রেড ইউটিলিটি ক্লাস ইনস্টল করতে পারে, সেট রানটাইমে নিরাপদে ব্যর্থ হতে পারে, কোর-বাউন্ড থ্রেড তার কোর ক্লাস রাখে।
+- লো-পাওয়ার স্টার্টার `HIO_LOW_POWER` দিয়ে ঘোষণা করে (খালি না এবং `0` না হলে চালু); সেট হলে রানটাইমে `Interrupt` বাধ্যতামূলক ও NAPI বন্ধ, macOS ব্যাকএন্ড নিজে ব্যাটারি স্টেট অনুমান করে না।
 
 ### জেনেরিক সকেট ও বুফার
 
@@ -205,7 +216,7 @@ fn main() {}
 
 - `UnboundSock` কোনো লুপের অধীন না-হওয়া ডেসক্রিপ্টরকে এনক্যাপসুলেট করে, `AsRawFd` ও `AsFd` ইমপ্লিমেন্ট করে, `domain`, `sock_type` দিয়ে প্রটোকল ফ্যামিলি ও টাইপ দেখা যায়, এবং কোরগুলোর মধ্যে ভ্যালু-আস-ভ্যালুতে স্থানান্তর সম্ভব।
 - `MacSock` হল লুপের দ্বারা গ্রহিত সকেট, যা `raw_fd`, `domain`, `sock_type` ও `AsRawFd` প্রদান করে। এই টাইপ ক্রস-থ্রেড যায় না, ডিস্ট্রাক্টর চলাকালে রেডি স্লট ফেরত দেওয়া হয়।
-- `MacBufPool` `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt` ও `mapped_byte_cnt` প্রদান করে; `MacManagedBuf` `len`, `cap`, `is_empty`, `class`, `as_slice` প্রদান করে এবং `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut` ও `SetLen` ইমপ্লিমেন্ট করে।
+- `MacBufPool` ও `MacManagedBuf` যথাক্রমে `hio_buf::ManagedBufPool` ও `ManagedBuf`-এর টাইপ অ্যালিয়েস, অন্যান্য ব্যাকএন্ডের সাথে একই ইমপ্লিমেন্টেশন শেয়ার করে। পুলে `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt` ও `mapped_byte_cnt` আছে; বফারে `len`, `cap`, `is_empty`, `class`, `as_slice` আছে এবং `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut` ও `SetLen` ইমপ্লিমেন্টেড।
 - `MacDriver` `NetDriver` প্রয়োগ করে এবং `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close` ও ডিফল্ট `sock_drop` সরবরাহ করে। নতুন তৈরি সব ডেসক্রিপ্টর নন-ব্লকিং করা হয় এবং সেগুলোতে `FD_CLOEXEC` ও `SO_NOSIGPIPE` সেট করা হয়; এছাড়া `SockCfg` অনুযায়ী অ্যাড্রেস রিইউজ, `TCP_NODELAY`, প্রেরণ ও গ্রহণের বাফার এবং `IPV6_V6ONLY` প্রয়োগ করা হয়।
 - ঠিকানা এনকোডিং `sin_len` বা `sin6_len` লেখে; ডিকোডের সময় প্রথমে দৈর্ঘ্য ঠিকানা ফ্যামিলি ও সংশ্লিষ্ট ভ্যারিয়েন্ট কভার করার যথেষ্ট কিনা যাচাই করা হয়, তারপর ফিল্ড পড়া হয়।
 
@@ -215,14 +226,15 @@ fn main() {}
 - `tcp_connect_with` প্রথমে `connectx` কল করে এবং প্রথম প্যাকেট SYN-এর সাথে পাঠিয়ে দেয়; কার্নেল সেই কল প্রত্যাখ্যান করলে সাধারণ `connect` + সেন্ডে ফলব্যাক করা হয়। অ্যাসিঙ্ক কানেকশন সম্পন্ন হলে `SO_ERROR` দিয়ে সফলতা ও প্রত্যাখ্যান আলাদা করা হয়।
 - ভেক্টর আইও-তে `readv` ও `writev` ব্যবহার করা হয়; ১৬টির কম `iovec` স্ট্যাকের ওপর রাখা হয়, এর বেশি হলে হিপে সরানো হয় এবং `IOV_MAX` সীমাবদ্ধ। Darwin-এ `tcp_send_zc`-এর কোনো জিরো-কপি পাথ নেই, তা `tcp_send`-এর মতোই।
 - `tcp_recv_managed` রেডি ইভেন্টের সাথে জমা দেওয়া বাইট-হিন্ট পড়ে, প্রয়োজনে `FIONREAD` ও একটি `MSG_PEEK` দিয়ে পুনরায় যাচাই করে, তারপর হিন্ট অনুসারে ন্যূনতম আকারের পুল ব্লক খেয়াল করা হয়; হিন্ট না মিললে পুল ব্লক ফেরত দেওয়া হয়ে পুনরায় স্লিপ করা হয়।
-- `fs` ও `tcp` দুটি একসাথে চালু থাকলে, `MacDriver::send_file_fd` ও `SendFileDriver::send_file_raw` `sendfile` দিয়ে ফাইল রঞ্জ সরানো হয়। কার্নেল `EAGAIN` বা সিগনাল ইন্টারজাপশনেও ইতিমধ্যে এগিয়ে-যাওয়া বাইটের সংখ্যা লেখে, লুপ সেই অনুসারে অফসেট এগোয়; জিরো-দৈর্ঘ্য অনুরোধ কলের আগেই সরাসরি রিটার্ন করে।
+- `fs` ও `tcp` দুটোই চালু থাকলে `MacDriver::send_file_fd` ও `SendFileDriver::send_file_raw` `sendfile` দিয়ে ফাইল রেঞ্জ ট্রান্সফার করে। কের্নেল `EAGAIN` বা সিগন্যাল ইন্টারাপ্টেও ইতিমধ্যে এগিয়ে যাওয়া বাইট সংখ্যা লেখে, লুপ সেই হিসেবে অফসেট এগায়; জিরো-লেনথ রিকোয়েস্ট কলের আগেই রিটার্ন হয়, নন-স্ট্রিমিং সকেটে `InvalidInput`।
 
 ### UDP ব্যাচ প্রসেসিং ও ECN
 
 `udp` ফিচার চালু হতে হবে।
 
 - `MacDriver` `UdpDriver` ইমপ্লিমেন্ট করে, যাতে সিঙ্ক্রোনাস কনফিগ (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`), অ্যাসিঙ্ক সিঙ্গেল-প্যাকেট ও ব্যাচ আইও (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`) এবং নন-ব্লোকিং ফাস্ট পাথ (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`) রয়েছে।
-- এক ব্যাচে সর্বোচ্চ ৬৪টি ডেটাগ্রাম। `recvmsg_x` ও `sendmsg_x` প্রথম ব্যবহারে `dlsym(RTLD_DEFAULT, ...)` দিয়ে রেজলভ করা হয় এবং প্রসেস-পর্যায়ে ক্যাশ রাখা হয়; সিম্বল অনুপস্থিত থাকলে বা `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` রিটার্ন করলে প্যাকেট-ভিত্তিক `recvmsg` ও `sendmsg`-এ ফলব্যাক করা হয়। ডিবাগ বিল্ডে `HIO_MAC_UDP_NO_MSG_X` সেট করলে ফলব্যাক পাথে বাধ্যতামূলকভাবে যাওয়া যায়।
+- এক ব্যাচে সর্বোচ্চ ৬৪টি ডেটাগ্রাম। `recvmsg_x` ও `sendmsg_x` প্রথম ব্যবহাতে `dlsym(RTLD_DEFAULT, ...)` দিয়ে রেজলিভ ও প্রসেস-লেভেল ক্যাশ করা হয়; সিম্বল না পাওয়া বা `ENOSYS`, `ENOTSUP`, `EOPNOTSUPP` রিটার্ন হলে প্যাকট-বাই-প্যাকট `recvmsg` ও `sendmsg`-এ ফলব্যাক। ডিবাগ বিল্ডে `HIO_MAC_UDP_NO_MSG_X` সেট করলে ফলব্যাক পথ বাধ্যতামূলক, ভ্যারিয়েবল প্রসেসে একবার পড়া হয়।
+- `udp_send_connected` ও `try_send_connected` কানেক্টেড সকেটে গন্তব্য ঠিকানা বাদ দেয়, XNU `EISCONN` দিয়ে এক্সপ্লিসিট ঠিকানা প্রত্যাখ্যান এড়াতে।
 - `MsghdrX` XNU-এর `struct msghdr_x` অনুযায়ী ঘোষিত, কম্পাইল-টাইম অ্যাসারশন পাবলিক `msghdr`-এর প্রতিটি ফিল্ড অফসেট এবং সামগ্রিক সাইজ, অ্যালাইনমেন্ট ঐ স্ট্রাকচারের সাথে ধরা দেয়।
 - রিসিভার পাশে `IP_RECVTOS` বা `IPV6_RECVTCLASS` দিয়ে প্রতি-প্যাকেট ট্রাফিক ক্লাস পড়া হয়, নিচের দুই বিটকে ECN কোডপয়েন্ট হিসেবে নেওয়া হয়; `set_tos_ecn` আলাদাভাবে `IP_TOS` ও `IPV6_TCLASS`-এ লেখে।
 - কানেক্টেড সকেটের ব্যাচ সেন্ড-এ প্রথমে `getpeername` দিয়ে পিয়ার বের করে প্রতি-প্যাকেট তুলনা করা হয়, মিল না পেলে `EISCONN` রিপোর্ট করা হয়, যাতে `sendmsg_x` কানেক্টেড ফাস্ট পাথে গন্তব্য ঠিকানা নীরবে উপেক্ষা করুক না।
@@ -236,19 +248,25 @@ fn main() {}
 - পথ অবশ্যই অ-খালি ফাইল-সিস্টেম পথ হতে হবে: প্রথম বাইট NUL-যুক্ত অ্যাবস্ট্রাক্ট নাম প্রত্যাখ্যাত, অভ্যন্তরীণ NUL ও পথ সহ শেষ NUL-সহ `sun_path`-এর দৈর্ঘ্যে ঝুঁকে না-পড়াও ত্রুটি দেয়; এনকোডিং-তে `sun_len` লেখা হয়, দৈর্ঘ্য ঠিকানা ফ্যামিলি, পথ ও শেষ NUL কভার করে।
 - `uds_bind`-এ `EADDRINUSE` দেখলে আগে ডেটাগ্রাম প্রোব দিয়ে সেই পথে কানেক্ট করা হয়: শুধু যে পুরনো এন্ট্রি এখনও সকেট ফাইল হিসেবেই আছে এবং `ECONNREFUSED` রিটার্ন করছে, তাকে মুছে পুনরায় চেষ্টা করা হয়; সক্রিয় লিস্টনার, সাধারণ ফাইল, ডিরেক্টরি ও সিম্বলিক লিংক অপরিবর্তিত থাকে।
 
+### লিসেনার হ্যান্ডেলের বিলম্বিত মুক্তি
+
+- ডিরেক্টরি ও মাউন্ট লিসেনারের হ্যান্ডেল লুপ স্টেট উপভোগকালে ডিসপোস হলে স্লট ও ডেসক্রিপ্টর থ্রেড-লোকাল ডিলেড কুইতে দেওয়া হয়, পরবর্তী `submit_wait`-এ বন্ধ হয়; ডেসক্রিপ্টর `EV_DELETE` সম্পন্ন না হওয়া পর্যন্ত খোলা থাকে, একই ডেস্ক্রিপ্টর সিম্বল পুনর্ব্যবহার করে নতুন লিসেনার ডিলিট এড়াতে।
+- সকেট মুক্তি কুই খালি থাকলে দুর্বল রেফারেন্স ডাগ্রেড ও মালিক তুলনা স্কিপ, আইডল চক্র আর এই অংশের ওভারহেড বহন করে না।
+
 ### ফাইল অপারেশন ও ডিস্ক পুল
 
 `fs` ফিচার চালু হতে হবে।
 
 - `MacFile` `raw_fd`, `AsRawFd` ও `Debug` প্রদান করে। ডেসক্রিপ্টর `Rc<OwnedFd>` হিসেবে সংরক্ষিত, চলমান অপারেশন নিজের ক্লোন ধরে রাখে; ফিউচার বাতিল করে হ্যান্ডেল ফেলে দিলেও শেষ হোল্ডার সেটি বন্ধ করে।
-- `FsPool` `MacDriver::fs_pool`-এর মাধ্যমে অন-ডিমান্ড সক্রিয় হয়। `submit` `FsFuture` রিটার্ন করে, `submit_batch` ইনপুট ক্রমে সাজানো `Vec<FsFuture<R>>` রিটার্ন করে, যার আউটপুট সবই `(FsOutcome, R)`; পর্যবেক্ষণের জন্য `live_slot_cnt`, `in_flight_cnt`, `skipped_cancel_cnt` ও `worker_qos` ব্যবহৃত।
+- `hio_fsblock::FsPool` `MacDriver::fs_pool` দ্বারা অন-ডিমান্ড স্টার্ট হয়। `submit` `FsFuture` রিটার্ন করে, `submit_batch` ইনপুট ক্রমে সাজানো `Vec<FsFuture<R>>` রিটার্ন করে, যার আউটপুট সব `(FsOutcome, R)`; `live_slot_cnt`, `in_flight_cnt`, `skipped_cancel_cnt` ও `worker_qos` পর্যবেক্ষণের জন্য।
 - `FsOp` `nop`, `callback` প্রদান করে, এবং কলারকে ডেসক্রিপ্টর ও বুফারের জীবনধারণ নিশ্চিত করার শর্তে অসেফ কনস্ট্রাক্টর `read_at`, `write_at`। ফিউচার আগেই ফেলে দেওয়া হলে রিং-স্লটের ক্যানসেল ফ্ল্যাগে শর্ট-সার্কিট হয়, পরিত্যক্ত পেইলোড স্লটের পাশে পার্ক থাকে, কোর থ্রেড সম্পূর্ণ ইভেন্ট ড্রেইন করার সময় তা মুক্তি দেয়।
 - কোর ও উয়ার্কার থ্রেডের মধ্যে দুটি ২৫৬-স্লট সিঙ্গেল-প্রোডিউসার সিঙ্গেল-কনজিউমার রিং, দুটি ইনডেক্স প্রতিটি ১২৮ বাইট ক্যাশ লাইন দখল করে; উয়ার্কার থ্রেড স্লিপের আগে এবং কোর থ্রেড বেল বাজানোর আগে দুটোতেই `SeqCst` ফেন্স চলে, ARM64-এ স্টোর ও লোডের রিঅর্ডারিংয়ে ওয়েকআপ হারিয়ে যাওয়া থেকে রক্ষা করে। উয়ার্কার থ্রেড অপারেশন প্যানিক ক্যাচ করে এরর কমপ্লিশন পব্লিশ করে, যাতে রিং-স্লট চিরতরে না হারায়।
-- `MacDriver` `FsDriver` প্রয়োগ করে: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ডিফল্ট `file_drop`, পাশাপাশি `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` ও `fs_read_dir` সরবরাহ করে।
-- Darwin-এ `O_DIRECT` নেই, `direct_supported` সত্য রিটার্ন করে, ওপেনের সময় `F_NOCACHE` দিয়ে ডেসক্রিপ্টরের ইউনিফাইড বুফার ক্যাশ বন্ধ করা হয়, এই হিন্ট প্রত্যাখ্যান করলে ওপেন ব্যর্থ হয়; `no_cache` শুধু সর্বোচ্চ চেষ্টায় ক্যাশ বন্ধ করে। সাধারণ রিড ও রাইট যথাক্রমে `pread` ও `pwrite` দিয়ে উয়ার্কার থ্রেডে দেওয়া হয়, একবারের দৈর্ঘ্য `i32::MAX`-এর বেশি হয় না; `O_APPEND`-যুক্ত হ্যান্ডলে `write` ব্যবহার করা হয়, কারণ XNU `pwrite`-এ অ্যাপেন্ড সেম্যান্টিক্স ড্রপ করে।
+- `MacDriver` `FsDriver` ইমপ্লিমেন্ট করে: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ডিফল্ট `file_drop`, এবং `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`।
+- Darwin-এ `O_DIRECT` নেই, `Cap::direct_io` সত্য, ওপেনে `F_NOCACHE` দিয়ে সেই ডেসক্রিপ্টরের ইউনিফাইড বফার ক্যাশ বন্ধ করা হয়, এই হিন্ট প্রত্যাখ্যানে ওপেন ব্যর্থ হবে; `no_cache` শুধু সম্ভবতাই ক্যাশ বন্ধ করে। সাধারণ পড়া-লিখে যথাক্রমে `pread` ও `pwrite` দিয়ে ওয়ার্কার থ্রেডে দেওয়া হয়, একবারের লেংথ `i32::MAX`-এর বেশি নয়; `O_APPEND` থাকা হ্যান্ডেল `write` ব্যবহার করে, কারণ XNU `pwrite`-এ অ্যাপেন্ড সেমান্টিক্স ফেলে দেয়।
 - `file_sync`-এর `SyncMode::Data` ও `SyncMode::Barrier` `F_BARRIERFSYNC` ব্যবহার করে, `SyncMode::Full` `F_FULLFSYNC` ব্যবহার করে; ভলুম সংশ্লিষ্ট কমান্ড সমর্থন না করলে `fsync`-এ ফলব্যাক হয়। `fs_sync_dir` `O_DIRECTORY` দিয়ে ডিরেক্টরি ওপেন করে তারপর `F_FULLFSYNC` চালায়।
-- `file_alloc` `F_PREALLOCATE` ও `F_PEOFPOSMODE` দিয়ে লক্ষ্য শেষ পর্যন্ত রিজার্ভ করে, প্রথমে কন্টিগুয়াসিটি চাওয়া হয়, ব্যর্থ হলে কন্টিগুয়াসিটি বাদ দিয়ে আবার চেষ্টা করা হয়; `file_advise` `F_RDAHEAD` দিয়ে সিকোয়েন্শিয়াল প্রি-রিড অন/অফ করে, `Advise::DontNeed` সরাসরি রিটার্ন করে।
+- `file_alloc` প্রথমে `[off, off + len)` রেঞ্জ `io_align` অনুযায়ী বাইরের দিকে রাউন্ড করে, তারপর `F_PREALLOCATE` ও `F_PEOFPOSMODE` দিয়ে লক্ষ্য শেষ পর্যন্ত রিজার্ভ করে, প্রথমে কন্টিনিউয়াসটিটি চায়, ব্যর্থ হলে কন্টিনিউয়াসটিটি ছেড়ে আবার চেষ্টা; রাউন্ডিং `i64::MAX` পার হলে মূল রেঞ্জ রেখে রেঞ্জ চেকের উপর ছেড়ে দেওয়া হয়, মূলতই আউট-অফ-বাউন্ড রিকোয়েস্ট ইনভ্যালিড ইনপুট রিটার্ন করে, রাপঅরাউন্ড হয় না।
+- `F_NOCACHE` দিয়ে ওপেন করা ডেসক্রিপ্টর ইউনিফাইড ক্যাশের মধ্য দিয়ে যায় না, পড়া-লিখার বফার ও ফাইল রেঞ্জ `io_align` বর্ডারে থাকা উচিত; বফার সাইড `hio_buf::AlignedBuf` নিশ্চিত করে, `file_advise` `F_RDAHEAD` দিয়ে সিিকুয়েনশিয়াল প্রি-রিড টগল করে, `Advise::DontNeed` সরাসরি রিটার্ন।
 
 ### নন-macOS ক্রস-বিল্ড
 
-নন-macOS টার্গেটে ড্রাইভার, নেটওয়ার্ক ও ফাইল মডিউল কম্পাইল হয় না, শুধুমাত্র `MacError` ও `From<MacError> for io::Error` এক্সপোর্ট করা হয়, `platform` মডিউলও থাকে না। ফলে উপরের ওয়ার্কস্পেস Linux, Windows ইত্যাদি পরিবেশে ক্রস-প্ল্যাটফর্ম কম্পাইল ও চেক সম্পন্ন করতে পারে।
+নন-macOS টার্গেটে ড্রাইভার, নেটওয়ার্ক ও ফাইল মডুল কম্পাইল হয় না, `platform` মডুলও নেই, ক্রেট শুধু খালি রুট মডুল রাখে। ফলে উপরের ওয়ার্কস্পেস Linux, Windows ইত্যাদি পরিবেশে ক্রস-প্ল্যাটফর্ম কম্পাইল ও চেক সম্পন্ন করতে পারে।

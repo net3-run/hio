@@ -50,13 +50,19 @@ use hio_bare as _;
 /// Curated hybrid lock-free channel facade for top-level `hio` users (`ikv`, `mpath`).
 pub mod chan {
   pub use hio_chan::{
-    AsyncRx, AsyncRxOp, AsyncTx, AsyncTxOp, BlockRx, BlockTx, ChanUiGate, CloseHandle,
-    DEFAULT_WEIGHT, Flavor, FlavorMc, FlavorMp, FlavorNew, FlavorSelect, InlineWaitGroup, MAsyncRx,
-    MAsyncTx, MRx, MTx, Multiplex, Mux, NullQueue, OneshotPool, OneshotRx, OneshotTx, RecvErr,
+    AsyncRx, AsyncRxOp, AsyncTx, AsyncTxOp, BlockRx, BlockTx, CloseHandle, DEFAULT_WEIGHT,
+    InlineWaitGroup, MAsyncRx, MAsyncTx, MRx, MTx, Multiplex, Mux, OneshotRx, OneshotTx, RecvErr,
     RecvTimeoutErr, Rx, Select, SelectMode, SelectRx, SelectToken, SendErr, SendTimeoutErr,
-    SinkErr, TrimSpare, TryRecvErr, TrySendErr, Tx, UI_ARMED, UI_IDLE, UI_SIGNALED, WaitGroup,
-    WaitGuard, WeakAsyncRx, WeakAsyncTx, WeakRx, WeakTx, error, mpmc, mpsc, mux, null, oneshot,
-    select, spsc, stream, ui_wake, wg,
+    SinkErr, TryRecvErr, TrySendErr, Tx, WaitGroup, WaitGuard, error, mpmc, mpsc, mux, null,
+    oneshot, select, spsc, stream, wg,
+  };
+  // Flavor tags, gate bookkeeping, spare trimming and downgraded handles are
+  // wiring between `hio_chan` primitives. The sub-crates and `bench` reach them
+  // through `hio_chan` itself, so they stay out of the documented facade.
+  #[doc(hidden)]
+  pub use hio_chan::{
+    ChanUiGate, Flavor, FlavorMc, FlavorMp, FlavorNew, FlavorSelect, NullQueue, OneshotPool,
+    TrimSpare, UI_ARMED, UI_IDLE, UI_SIGNALED, WeakAsyncRx, WeakAsyncTx, WeakRx, WeakTx, ui_wake,
   };
 }
 #[cfg(all(feature = "dns", not(target_os = "none")))]
@@ -76,16 +82,14 @@ pub mod proc {
 }
 #[cfg(feature = "req")]
 pub mod req;
-// Advanced entry: every runtime type is re-exported at the crate root below,
-// which is the primary facade API; this module only survives for callers that
-// prefer the explicit `hio::rt::` path spelling.
+// Advanced entry: the application-facing types are re-exported at the crate
+// root below, while this module is the documented explicit `hio::rt::` path.
+// Its module documentation lives in `rt/mod.rs`.
 #[cfg(not(target_os = "none"))]
-#[doc(hidden)]
 pub mod rt;
 // Same policy on bare metal: the root re-export at the bottom is the primary
-// spelling of these aliases.
+// spelling of these aliases, and this module is the explicit path.
 #[cfg(all(target_os = "none", feature = "bare"))]
-#[doc(hidden)]
 pub mod rt {
   //! Static platform selection on bare metal.
   //!
@@ -100,7 +104,19 @@ pub mod rt {
   /// Static topology probe on bare metal.
   pub type PlatTopo = hio_bare::BareTopo;
   /// Static remote wake handle on bare metal.
+  #[doc(hidden)]
   pub type PlatWake = hio_bare::BareWake;
+
+  /// Scheduling weights, preemption and core-state tuning.
+  #[doc(hidden)]
+  pub mod tuning {
+    pub use hio_exec::{
+      CORE_NOTIFIED, CORE_RUNNING, CORE_SLEEPING, CoreState, DEFAULT_PREEMPT_SLICE_NS,
+      DEFAULT_SHARE, MAX_SCHED_GROUP, SchedGroup, group_share, maybe_yield, need_preempt,
+      preempt_slice_ns, sched_group, set_group_share, set_preempt_slice_ns, try_group_share,
+      try_set_group_share,
+    };
+  }
 }
 #[cfg(feature = "shm")]
 /// Shared-memory queues, seqlock slabs and cross-process address parking.
@@ -137,9 +153,27 @@ pub mod signal {
 }
 /// Slot, paged allocation and readiness-key primitives.
 pub mod slab {
+  // Intrusive-list links, page internals and completion actions are the
+  // building blocks the drivers and `hio_sync` assemble themselves from. They
+  // stay reachable here for compatibility but are hidden from the documented
+  // facade; those crates depend on `hio_slab` directly.
+  #[doc(hidden)]
   pub use hio_slab::{
-    CompleteAction, DrainGuard, InFlightSlot, IntrusiveList, LinkNode, LinkTarget, Page, PagedSlab,
-    SLOT_PER_PAGE, SignalPoll, SignalTable, SlotCtx, SlotKey, SlotState,
+    CompleteAction, DrainGuard, InFlightSlot, IntrusiveList, LinkNode, LinkTarget, Page,
+    SLOT_PER_PAGE, SignalPoll, SignalTable, SlotCtx,
+  };
+  pub use hio_slab::{PagedSlab, SlotKey, SlotState};
+}
+/// Driver configuration, placement and reactor policy contracts.
+///
+/// These types belong to the backend contract rather than to the day-to-day
+/// runtime handle, so they live behind the `r#trait` path instead of being
+/// flattened onto the crate root. `trait` is a Rust keyword, hence the raw
+/// identifier: callers write `hio::r#trait::DriverCfg`.
+pub mod r#trait {
+  pub use hio_trait::{
+    DriverCfg, DriverCfgError, PlacePolicy, PollMode, ProfileEnv, ReactorKind, ReclaimHook,
+    RemoteWake, SetupTier,
   };
 }
 #[cfg(feature = "sync")]
@@ -169,10 +203,17 @@ pub mod time {
 /// slice, so the same stream wraps a TCP connection, a Unix socket or a test
 /// transport without pulling a protocol stack into the build.
 pub mod tls {
+  // Raw key derivation and the userspace record buffer size are internal to
+  // `hio_tls`. `KtlsState` stays visible because it is the return type of
+  // `TlsStream::ktls_state()`, and matching its variants is how a caller reads
+  // the offload result.
   pub use hio_tls::{
     KtlsState, Result, SecretExtract, TlsAcceptor, TlsConnector, TlsError, TlsIo, TlsReadHalf,
-    TlsStream, TlsWriteHalf, USER_TLS_SIZE, ktls_cipher, ktls_compiled, ktls_key_of_raw,
-    ktls_key_of_secret, ktls_version,
+    TlsStream, TlsWriteHalf, ktls_compiled,
+  };
+  #[doc(hidden)]
+  pub use hio_tls::{
+    USER_TLS_SIZE, ktls_cipher, ktls_key_of_raw, ktls_key_of_secret, ktls_version,
   };
 }
 #[cfg(not(target_os = "none"))]
@@ -192,26 +233,39 @@ pub mod watch;
 #[cfg(not(target_os = "none"))]
 pub use hio_exec::{BlockingHandle, spawn_blocking, try_spawn_blocking};
 pub use hio_exec::{
-  CORE_NOTIFIED, CORE_RUNNING, CORE_SLEEPING, CoreState, DEFAULT_PREEMPT_SLICE_NS, DEFAULT_SHARE,
-  Either, JoinHandle, MAX_SCHED_GROUP, ReclaimId, SchedGroup, group_share, join, maybe_yield,
-  need_preempt, preempt_slice_ns, register_reclaim, sched_group, select, set_group_share,
-  set_preempt_slice_ns, spawn_local, spawn_local_in, try_group_share, try_join,
-  try_register_reclaim, try_set_group_share, try_spawn_local, try_spawn_local_in,
-  unregister_reclaim, yield_now,
+  Either, JoinHandle, ReclaimId, join, register_reclaim, select, spawn_local, spawn_local_in,
+  try_join, try_register_reclaim, try_spawn_local, try_spawn_local_in, unregister_reclaim,
+  yield_now,
 };
-pub use hio_trait::{
-  Cap, DriverCfg, DriverCfgError, HardwareProfile, IoError, IoResult, PlacePolicy, PollMode,
-  ProfileEnv, ProfilePreset, ReactorKind, ReclaimHook, RemoteWake, SetupTier,
-};
+pub use hio_trait::{Cap, HardwareProfile, IoError, IoResult, ProfilePreset};
+// Weighted-fair-queue shares, preemption and core-state words are tuning knobs.
+// The documented path is `hio::rt::tuning`; this hidden glob keeps the existing
+// root call sites in the integration tests compiling without a second list to
+// maintain.
+#[doc(hidden)]
+pub use rt::tuning::*;
 #[cfg(not(target_os = "none"))]
 pub use rt::{
-  Backend, CoreCtx, PlatDriver, PlatPlatform, PlatTopo, PlatWake, Runtime, RuntimeBuilder,
-  current_driver, run_each, try_current_driver,
+  Backend, CoreCtx, PlatDriver, PlatPlatform, Runtime, RuntimeBuilder, current_driver, run_each,
+  try_current_driver,
 };
 #[cfg(all(feature = "mock", not(target_os = "none")))]
 pub use rt::{MockRuntime, MockRuntimeBuilder, run_each_mock};
 #[cfg(all(target_os = "none", feature = "bare"))]
-pub use rt::{PlatDriver, PlatPlatform, PlatTopo, PlatWake};
+pub use rt::{PlatDriver, PlatPlatform};
+// Topology probes and remote-wake handles are platform-selection details rather
+// than part of the root facade; `hio::rt` documents them.
+#[cfg(any(not(target_os = "none"), all(target_os = "none", feature = "bare")))]
+#[doc(hidden)]
+pub use rt::{PlatTopo, PlatWake};
+// Driver, placement and profile contracts are documented under `hio::r#trait`.
+// The root aliases stay hidden because `bench` and the integration tests still
+// name these types at the root.
+#[doc(hidden)]
+pub use r#trait::{
+  DriverCfg, DriverCfgError, PlacePolicy, PollMode, ProfileEnv, ReactorKind, ReclaimHook,
+  RemoteWake, SetupTier,
+};
 
 #[cfg(not(any(
   target_os = "linux",

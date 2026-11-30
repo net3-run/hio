@@ -6,11 +6,11 @@
 
 ## প্ৰধান বৈশিষ্ট্য
 
-- একমাত্ৰ নিৰ্ভৰতা: এপ্লিকেচনে কেৱল `use hio::...` লেখে; বেকএণ্ড আৰু ড'মেইন পেকেজবোৰ ফীচৰেৰে ষ্টাটিকেলি সমন্বয় কৰা হয়, প্ল্যাটফৰ্মৰ বাছনি প্ৰতি-কললৈ পৰা নাই।
+- একমহি আৰ্হি: প্ৰয়োগে কেৱল `use hio::...` লেখে, পিছ-এণ্ড আৰু ক্ষেত্ৰ পেকেজবোৰ ফীচৰ দ্বাৰা স্টেটিকভাৱে সমন্বিত কৰা হয়, প্লেটফৰ্ম বাছনি প্ৰতিটো কললৈ নাপৰে।
 - প্ৰতি-ক'ৰৰ একাংক: এটা `Runtime` এটা ক'ৰ চলায়, টাছকক `Send`ৰ প্ৰয়োজন নাই, ড্ৰাইভাৰ, বাফাৰ পুল আৰু কিউ কোনোবা থ্ৰেডৰে চুই নপৰে।
 - ষ্টাটিক প্ল্যাটফৰ্মৰ প্ৰতি-নাম: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` কম্পাইল-সময়ত টাৰ্গেট প্ৰকল্প সৈতে বন্ধ কৰা হয়, বিজনেছ কোডে ইয়াৰ ওপৰত মুনিটাইজেশ্যন কৰে।
 - হাৰ্ডৱেৰৰ স্তৰ: `RuntimeBuilder` প্ৰিসেট আৰু হাৰ্ডৱেৰৰ অনুসন্ধানৰ পৰা ৰিংৰ গভীৰতা, প্ৰত্যাশাৰ ধৰণ আৰু ব্লকিং পুলৰ সীমা নিৰ্ণয় কৰে, `Runtime::profile`-এ প্ৰকৃততে প্ৰভাৱিত মূলবোৰৰ প্ৰতিবেদন দিয়ে।
-- দ্বৈদ-প্ৰৱেশ: `Runtime::block_on`-ৰে হাতৰে চলাই; `#[hio::main]` আৰু `#[hio::test]` কম্পাইল-সময়ত এক-ক'ৰ বা প্ৰতিসম-বহু-ক'ৰৰ প্ৰৱেশ সমন্বয় কৰে।
+- দ্বি-মোড প্ৰৱেশ: `Runtime::block_on` হাতে-চালিত, `#[hio::main]` আৰু `#[hio::test]` কম্পাইল-সময়াত সিংগল-কোৰ বা চিমমেট্ৰিক মাল্টি-কোৰ প্ৰৱেশ সমন্বিত কৰে।
 - লম্ব ফীচৰ: নেটৱৰ্কিং, ফাইল, DNS, TLS, HTTP, সিগ্নেল, চেনেল, ক্ৰস-ক'ৰ মেছ প্ৰতিটোৱে পৃথকদৰে গেটিং কৰা হয়, সক্ৰিয় নকৰা স্তৰবোৰ নিৰ্ভৰতা-চিত্ৰত প্ৰৱেশ নকৰে।
 - বেৰ-মেটেলৰ ফেচড: `target_os = "none"`-ত `#![no_std]` + `alloc`-ৰে কম্পাইল কৰা হয়, ড'মেইনৰ প্ৰকাৰ ৰক্ষা কৰি, হ'ষ্ট-পৰিসৰা `Runtime` আঁতৰাই দিয়া হয়।
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` আৰু `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-এ `macro` ফীচৰৰ অধীনত পুনঃ-ৰেখপ্ৰেৰণ কৰে। পূৰ্বনিৰ্ধাৰিত `mode = "master"`; `mode = "each"`-ত প্ৰতিটো ক'ৰে এটা কপি চলাই, 0 নং ক'ৰৰ মূল প্ৰতিদান কৰে।
+`#[hio::main]` আৰু `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ৰ দ্বাৰা `macro` ফীচৰ তলত পুনৰ-নিকাশ কৰা হয়। ডিফল্ট `mode = "master"`; `mode = "each"` হ'লে প্ৰতিটো কোৰে এখন কপি চলায়, ০ নং কোৰৰ মূল ঘূৰাই দিয়ে।
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### মডিউল পুনঃ-ৰেখপ্ৰেৰণ
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` আৰু `hio::tty` ফীচৰ অনুসৰি সংশ্লিষ্ট ক্ৰেটৰ প্ৰকাৰ প্ৰকাশ কৰে। `hio::time`-এ `sleep`, `timeout` আৰু `interval` প্ৰদান কৰে; `hio::topo`-এ ট'প'ল'জিৰ অনুসন্ধান, উপলব্ধ ক'ৰৰ তালিকা আৰু CPU-বাইণ্ডিং প্ৰদান কৰে।
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` আৰু `hio::tty` ফীচ অনুসৰি প্ৰতিটো ক্ৰেটৰ প্ৰকাৰ নিকাশ কৰে। `hio::time` ৰে `sleep`, `timeout` আৰু `interval` প্ৰদান কৰে; `hio::topo` ৰে ট'প'ল'জী চকিয়া, উপলব্ধ কোৰ তালিকা আৰু কোৰ-বাওণ্ডিং প্ৰদান কৰে।
 
 ## ফীচৰ গেটিং
 
 | ফীচৰ       | একেলগে সক্ৰিয়                  | নতুন সক্ষমতা                                         |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | পূৰ্বনিৰ্ধাৰিত | `macro`                         | `Runtime`, প্ল্যাটফৰ্মৰ প্ৰতি-নাম আৰু মেক্ৰ' প্ৰৱেশ      |
-| `macro`    | নাই                             | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | নাই                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | নাই                             | `hio::sync` এক-ক'ৰৰ সংক্ৰমিক প্ৰাৰম্ভিক উপাদান       |
-| `mesh`     | নাই                             | `hio::mesh` ক্ৰস-ক'ৰ ছিডিউলিং                       |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ব্লকিং আৰু অসংক্ৰমিক চেনেল             |
+| `sync`     | নাই                              | `hio::sync` সিংগল-কোৰ সিংক্ৰোনেছ প্ৰিমিটিভ                             |
+| `mesh`     | নাই                              | `hio::mesh` ক্ৰছ-কোৰ চিডিউলিং                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ব্লকিং আৰু এচিঙ্কৰনস চেণেল                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | বেকএণ্ড `net`                   | `hio::net` ছ'কেটৰ ভিত্তি                             |
-| `tcp`      | `net`                           | `hio::tcp` TCP প্ৰবাহ আৰু লেছনাৰ                     |
-| `udp`      | `net`                           | `hio::udp` ডাটাগ্ৰেম আৰু বেল্ট-ৰেচিভ-ছেণ্ড            |
-| `uds`      | `net`                           | `hio::uds` Unix ড'মেইন ছ'কেট                        |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` ৰিজালাৱাৰ                                 |
-| `fs`       | বেকএণ্ড `fs`                    | `hio::fs` অসংক্ৰমিক ফাইল                             |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS প্ৰবাহ                                |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP ক্লায়েণ্ট                            |
+| `net`      | পিছ-এণ্ড `net`                      | `hio::net` ছ'কেট ভিত্তি                                |
+| `tcp`      | `net`                           | `hio::tcp` TCP স্ট্ৰিম আৰু লিচেনা                              |
+| `udp`      | `net`                           | `hio::udp` ডেটাগ্ৰাম আৰু বেল্ক সৰ-লাভ                          |
+| `uds`      | `net`                           | `hio::uds` ইউনিক্স ডমেইন ছ'কেট                             |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` ৰিজেলাৰ                                    |
+| `fs`       | পিছ-এণ্ড `fs`                       | `hio::fs` এচিঙ্কৰনস ফাইল                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS স্ট্ৰিম                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP ক্লায়েণ্ট                               |
 | `req-json` | `req`                           | JSON ৰিকোৱেষ্ট-ব'ডি                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` সিগ্নেলৰ প্ৰবাহ                        |
-| `shm`      | `chan`                          | `hio::shm` ভাগ-কৰা মেম'ৰি                            |
-| `watch`    | বেকএণ্ড `watch`                 | `hio::watch` ডিৰেক্টৰি আৰু মাউণ্ট নিগৰণ             |
-| `proc`     | বেকএণ্ড `proc`                  | `hio::proc` উপ-প্ৰক্ৰিয়া                            |
-| `tty`      | বেকএণ্ড `tty`                   | `hio::tty` টাৰ্মিনেলৰ তথ্য                           |
+| `signal`   | `hio_signal`                    | `hio::signal` চিগনেল স্ট্ৰিম                                 |
+| `shm`      | `chan`                          | `hio::shm` শেয়াৰ্ড মেমৰী                                  |
+| `watch`    | পিছ-এণ্ড `watch`                    | `hio::watch` ডাইৰেক্টৰী আৰু মাউণ্ট ৱাচিং                          |
+| `proc`     | পিছ-এণ্ড `proc`                     | `hio::proc` চাইড-প্ৰ'চাচ                                   |
+| `tty`      | পিছ-এণ্ড `tty`                      | `hio::tty` টাৰ্মিনেল তথ্য                                  |
 | `ext`      | `fs`, `net` সম্প্ৰসাৰণ           | সম্প্ৰসিট ফাইল আৰু ছ'কেটৰ বিকল্প                     |
 | `pass`     | `uds`                           | Unix ড'মেইনৰ ড'ছকৰিপ্টৰৰ পৰিবৰ্তন                    |
-| `bare`     | `hio_bare`                      | বেৰ-মেটেল বেকএণ্ড                                   |
+| `bare`     | `hio_bare`                      | বেয়াৰ-মেটাল পিছ-এণ্ড                                             |
 | `full`     | সকলো                           | সম্পূৰ্ণ সমন্বয়                                      |
 
 `target_os = "none"`-ত কেৱল `bare`, `net`, `fs` আৰু `watch` ছ্লিছ অনুমোদিত: হ'ষ্ট-পৰিসৰা `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` আৰু `mock` বেৰ-মেটেলত উপলব্ধ নাই, সক্ৰিয় কৰিলে `compile_error!`-ৰে স্পষ্ট নিদান দিয়া হয়।

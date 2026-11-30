@@ -1,0 +1,68 @@
+# hio_fsblock
+
+ម៉ាស៊ីនបញ្ជាឯកសារ blocking ដែល backend ប្រភេទ readiness របស់ hio ចែករំលែក ដោយវិញ្ញាបនប្រើ Linux `epoll` និង macOS `kqueue` រួមបញ្ចូល៖ disk pool worker thread តែមួយដែល lazy start ប្រអប់ឯកសារ cancellation-safe cross-thread ព្រមទាំងការអនុវត្តទូទៅរបស់ `FsDriver` និង `FsExtDriver`។
+
+readiness loop មិនអាចបញ្ជាឯកសារធម្មតាបានដោយផ្ទាល់ ដូច្នេះការហៅដែលអាច blocking បានទាំងអស់ ត្រូវបានផ្តល់ឱ្យ worker thread របស់ disk pool។ បន្ទាប់ពីម៉ាស៊ីនបញ្ជាត្រូវបានផ្តុំទុកនៅកន្លែងតែមួយ backend ពីរមកទិចរក្សា event loop និង readiness table មិនរក្សា filesystem code មួយចម្លងទៀត។
+
+## លក្ខណៈសំខាន់
+
+- អាងថ្មី lazy start៖ `FsPool` បង្កើត worker thread តែមួយនៅពេលដែលមានប្រតិបត្តិកម្មឯកសារដំបូង network loop ដាច់ខាតមិនប្រើ disk thread និង ring memory; `start_with_hook` អាចសុំ execution class ឬ bind core នៅពេល worker thread ចាប់ផ្តើម។
+- Drain hook៖ `FsPool` អនុវត្តទាំង `hio_posix::aux::AuxDrain` និង `hio_trait::AuxDrain` readiness loop ប្រើ contract មួយណាក៏អាច drain ធាតុដែលបាន complete មុនពេល sleep។
+- អាង ring cache line តែមួយ៖ core និង worker thread ប្តូរកិច្ចការតាម ring SPSC align 128 B ពីរ `FsOp` `SubJob` និង `DoneJob` ទាំងអស់កំណត់នៅក្នុង cache line តែមួយ។
+- ប្រអប់ cancellation-safe៖ `BlockFile` ចែករំលែក descriptor ដោយ `Rc<OwnedFd>` ពេលត្រូវបាន drop ប្រតិបត្តិកម្ម in-flight នៅតែ pin descriptor ម្ចាស់ចុងក្រោយទើប close ពិត។
+- Buffer នៅក្នុង core ម្ចាស់៖ buffer ដែលបាន deconstruct ដោយ [hio_slab](https://docs.rs/hio_slab) ត្រូវបាន reconstruct ដោយ guard នៅពេល complete ឬ cancel ហើយ release; ធាតុដែលបាន abandon stop នៅជិត slot ហើយជានិច្ច destruct នៅក្នុង core ដែលបាន construct វា។
+- ពិស្យតកម្មឯកសារសរីរាង្គ៖ `FsBlockHost` រក្សា backend loop និង disk pool ម៉ូឌុល `op` អនុវត្ត open/read/write/sync/alloc/advise/stat directory operations vectored I/O byte-range locking និង link operations ដោយ generics។
+- អត្ថន័យ append write៖ vectored write របស់ append handle ប្រើ `writev` `O_APPEND` មិនត្រូវបាន drop ដោយ `pwritev` នៅលើ XNU ទេ ហើយ offset parameter ក៏មិន overwrite មាតិកាដែលមានស្រាប់ទេ។
+- ភាពខុសគ្នារវាង platform ត្រូវបានរក្សាត្រឹម៖ ភាពខុសគ្នារវាង Linux និង Darwin របស់ `sync` `alloc` `advise` `O_DIRECT`/`F_NOCACHE` ត្រូវបានរក្សានៅក្នុង `cfg` branch របស់ `hio_posix` កញ្ចប់នេះគ្រាន់តែខ្ចក់ dispatch និង handle lifecycle។
+
+## Feature gate
+
+| ឈ្មោះ feature | បើកជាមួយ | សមត្ថភាពថ្មី                                                    |
+| ---------- | -------- | -------------------------------------------------------------- |
+| លំនាំដើម feature ទទេ | គ្មាន | `FsPool` `FsOp` `FsFuture` `FsOutcome` `BlockFile` `FsBlockHost` |
+
+គោលដៅមិនមែន Unix មិន compile ម៉ូឌុលណាមួយទេ crate នៅតែ build បានត្រឹមត្រូវ ងាយស្រួលសាកល្បង workspace ទាំងមូល។
+
+## រចនាសម្ព័ន្ធឯកសារ
+
+- `src/lib.rs` រចនាសម្ព័ន្ធម៉ូឌុល និង platform gate។
+- `src/pool.rs` disk pool lazy start ring SPSC ពីរ submit cancel reclaim និង worker thread។
+- `src/file.rs` ប្រអប់ `BlockFile` ដែលចែករំលែក descriptor ពេល cancel។
+- `src/op.rs` `FsBlockHost` ការអនុវត្ត generics `FsDriver`/`FsExtDriver` និង macro `fs_driver_impl!` / `fs_ext_driver_impl!` សម្រាប់ backend forwarding។
+
+## ការប្រើប្រាស់ និង interface
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// ប្រអប់ wake តូចបំផុត៖ ប្រើវាដើម្បី wake event loop ម្ចាស់ បន្ទាប់ពី disk pool បញ្ចប់ ប្រតិបត្តិកម្ម។
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // construct ក្នុងពេលវា start worker thread; សកម្មភាពឯកសារបន្ទាប់ submit ទៅ ring SPSC ពីរ។
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### អាងថ្មី
+
+`FsPool::start` ចាប់ផ្តើម worker thread តែមួយ `start_with_hook` អាចសុំ execution class ឬ bind core នៅពេល worker thread ចាប់ផ្តើម; `submit` និង `submit_batch` ត្រឡប់មកវិញជា `FsFuture` drop future គឺ cancel។ `in_flight_cnt` `live_slot_cnt` `skipped_cancel_cnt` និង `worker_qos` បង្ហាញ status ដំណើរការ `reclaim_idle` មកវិញ slot ទទេ។
+
+### ប្រអប់ឯកសារ
+
+`BlockFile::from_owned_fd` ក្របសរសេរ descriptor `cloned_fd` in-flight operations នីមួយៗមាន `Rc<OwnedFd>` មួយ `detach_fd` ដក descriptor មុនពេល close; `belongs_to` វិភាគថា ប្រអប់ ប្រាស្រ័យ ប្រាប់ driver បច្ចុប្បន្ន។
+
+### ប្រតិបត្តិកម្ម អប្បបរមា
+
+`FsBlockHost` រក្សា backend loop និង disk pool; ពិធីសាស្ត្រ generics ដូចជា `file_open` `file_read_at` `file_write_at` `file_sync` `file_stat` `fs_read_dir` របស់ `hio_fsblock::op` submit ពាក្យសុំទៅ pool ហើយត្រឡប់មកវិញជាការអនុវត្ត `FsDriver`/`FsExtDriver` ពេញលេញ។

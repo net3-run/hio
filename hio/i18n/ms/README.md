@@ -6,11 +6,11 @@ Tingkat-tingkat diaktifkan mengikut keperluan: rangkaian (TCP/UDP/UDS), fail, DN
 
 ## Ciri Teras
 
-- Kebergantungan tunggal: aplikasi hanya menulis `use hio::...`, backend dan pakej domain dipasang secara statik melalui ciri, pilihan platform tidak dipaksa pada setiap panggilan.
+- Satu kebergantungan: aplikasi hanya menulis `use hio::...`, backend dan pakej domain dipasang secara statik oleh ciri, pilihan platform tidak jatuh ke setiap panggilan.
 - Ekklusif setiap teras: satu `Runtime` memacu satu teras, tugasan tidak memerlukan `Send`, pemacu, kolam bufer dan barisan tidak merentangi treng.
 - Alias platform statik: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` diikat ke sistem sasaran pada masa terbit, kod perniagaan disempitkan secara monomorfik mengikutnya.
 - Aras perkakasan: `RuntimeBuilder` menurunkan kedalaman cincin, kaedah menunggu dan had kolam pembuncuan berdasarkan prapetetapkan dan pendesanan perkakasan; `Runtime::profile` melaporkan nilai yang benar-benar berkuat kuasa.
-- Entri dwimoda: `Runtime::block_on` memacu secara manual; `#[hio::main]` dan `#[hio::test]` memasang entri teras tunggal atau simetri multi-teras pada masa terbit.
+- Pemasukan dwi-mod: `Runtime::block_on` didorong secara manual, `#[hio::main]` dan `#[hio::test]` memasang pemasukan teras tunggal atau multi-teras simetri pada masa kompil.
 - Ciri orthogonal: rangkaian, fail, DNS, TLS, HTTP, isyarat, saluran, grid rentas-teras masing-masing dikawal melalui pintu, tingkat yang tidak diaktifkan tidak memasuki graf kebergantungan.
 - Fasad mesin telanjang: apabila `target_os = "none"`, dikompilasi dengan `#![no_std]` + `alloc`, mengekalkan jenis domain, dan membuang `Runtime` yang khusus untuk hos.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` dan `#[hio::test]` dieksport semula oleh [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) di bawah ciri `macro`. Lalai `mode = "master"`; apabila `mode = "each"`, setiap teras melaksanakan satu salinan dan mengembalikan nilai teras nombor 0.
+`#[hio::main]` dan `#[hio::test]` dieksport semula oleh [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) di bawah ciri `macro`. Laju `mode = "master"`; apabila `mode = "each"`, setiap teras menjalankan satu salinan dan mengembalikan nilai teras nombor 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Eksport Semula Modul
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dan `hio::tty` mendedahkan jenis crate yang sepadan mengikut ciri. `hio::time` menyediakan `sleep`, `timeout` dan `interval`; `hio::topo` menyediakan pendesanan topologi, senarai teras tersedia dan ikatan teras.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dan `hio::tty` mendedahkan jenis crate yang sepadan mengikut ciri. `hio::time` menyediakan `sleep`, `timeout` dan `interval`; `hio::topo` menyediakan pengesanan topologi, senarai teras yang tersedia dan pengikatan teras.
 
 ## Kawalan Pintu Ciri
 
 | Ciri         | Mengaktifkan Seiring              | Keupayaan Baharu                                     |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Lalai        | `macro`                          | `Runtime`, alias platform dan entri makro            |
-| `macro`      | Tiada                            | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`       | `hio_mock`                       | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
-| `sync`       | Tiada                            | primitif sinkron teras tunggal `hio::sync`            |
-| `mesh`       | Tiada                            | jadualan rentas-teras `hio::mesh`                     |
-| `chan`       | `hio_chan/rt`                    | saluran pembuncuan dan asinkron `hio::chan`           |
-| `bytes`      | `hio_buf/bytes`                  | `ByteBuf`, `ByteBufMut`                               |
-| `net`        | backend `net`                    | asas soket `hio::net`                                 |
-| `tcp`        | `net`                            | aliran dan pendengar TCP `hio::tcp`                   |
-| `udp`        | `net`                            | datagram dan penghantaran/penerimaan berpasang `hio::udp` |
-| `uds`        | `net`                            | soket domain Unix `hio::uds`                          |
-| `dns`        | `net`, `udp`, `sync`            | pengurai `hio::dns`                                   |
-| `fs`         | backend `fs`                     | fail asinkron `hio::fs`                               |
-| `tls`        | `hio_tls/ktls`                  | aliran TLS `hio::tls`                                 |
-| `req`        | `tcp`, `dns`, `tls`, `fs`       | klien HTTP `hio::req`                                 |
+| `macro`    | Tiada                           | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Tiada                           | `hio::sync` primitif segerak teras tunggal           |
+| `mesh`     | Tiada                           | `hio::mesh` penjadualan antara teras                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` saluran berblokir dan asinkron           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | backend `net`                   | `hio::net` asas soket                                |
+| `tcp`      | `net`                           | `hio::tcp` aliran TCP dan pendengaran                |
+| `udp`      | `net`                           | `hio::udp` datagram dan hantar terima pukal         |
+| `uds`      | `net`                           | `hio::uds` soket domain Unix                         |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` penyelesai                                |
+| `fs`       | backend `fs`                   | `hio::fs` fail asinkron                              |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` aliran TLS                                |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` klien HTTP                                |
 | `req-json`   | `req`                            | badan permintaan JSON                                 |
-| `signal`     | `hio_signal`                     | aliran isyarat `hio::signal`                          |
-| `shm`        | `chan`                           | memori perkongsian `hio::shm`                         |
-| `watch`      | backend `watch`                  | pendengar direktori dan gantungan `hio::watch`        |
-| `proc`       | backend `proc`                   | proses anak `hio::proc`                                |
-| `tty`        | backend `tty`                    | maklumat terminal `hio::tty`                           |
+| `signal`   | `hio_signal`                    | `hio::signal` aliran isyarat                         |
+| `shm`      | `chan`                          | `hio::shm` memori berkongsi                          |
+| `watch`    | backend `watch`                 | `hio::watch` pemantauan direktori dan titik gantungan|
+| `proc`     | backend `proc`                  | `hio::proc` proses anak                               |
+| `tty`      | backend `tty`                   | `hio::tty` maklumat terminal                         |
 | `ext`        | pengembangan `fs`, `net`        | pilihan fail dan soket tambahan                        |
 | `pass`       | `uds`                            | penghantaran penerang domain Unix                     |
-| `bare`       | `hio_bare`                       | backend mesin telanjang                                |
+| `bare`     | `hio_bare`                      | backend mesin telanjang                                |
 | `full`       | Semua                            | pemasangan penuh                                      |
 
 `target_os = "none"` hanya membenarkan slais `bare`, `net`, `fs` dan `watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` dan `mock` yang khusus hos tidak tersedia pada mesin telanjang; apabila diaktifkan, `compile_error!` memberikan diagnosis yang jelas.

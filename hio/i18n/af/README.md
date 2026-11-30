@@ -6,11 +6,11 @@ Lae word na behoefte geaktiveer: netwerk (TCP/UDP/UDS), lêers, DNS, TLS, HTTP-k
 
 ## Kernkenmerke
 
-- Een afhanklikheid: die toepassing skryf slegs `use hio::...`, die agterblad en domeinpakkies word staties deur eienskappe saamgestel, die platformkeuse val nie by elke aanroeping nie.
+- Enkele afhanklikheid: programme skryf slegs `use hio::...`, agterblaaie en domeinpakkies word staties saargestel deur eienskappe, en platformkeuse val nie op elke aanroep nie.
 - Per-kern eksklusief: een `Runtime` dryf een kern, opdragte vereis nie `Send` nie; drywer, bufferpool en stroete oorskry nie tussen draade nie.
 - Statiese platformalias: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` word by kompiltieding aan die teikensisteem gekoppel; bedrywskode monomorfiseer hierdieop.
 - Hardeware-vleuel: `RuntimeBuilder` lei ringdiepte, wagmetode en blokkerende-pool maksimum af uit voorafstelp en hardeware-ontdekking; `Runtime::profile` verslaan die werklik doeltreffende waardes.
-- Dubbelmodus-ingang: `Runtime::block_on` handdryf, `#[hio::main]` en `#[hio::test]` stel by kompiltieding 'n enkeltkern- of simmetriese meerkern-ingang op.
+- Twee-modus-ingang: `Runtime::block_on` word handmatig gedryf, `#[hio::main]` en `#[hio::test]` stel 'n enkelkern- of simmetriese multikern-ingang tydens kompilering saam.
 - Ortogonal eienskappe: netwerk, lêers, DNS, TLS, HTTP, signale, kanale en kerkernede rooster word elk afsonderlik gehekked; onaktiveerde lae betree nie die afhanklikheidsgrafiek nie.
 - Naakware-facade: onder `target_os = "none"` word met `#![no_std]` + `alloc` gekompileer; domeintipes word behou, die gasheer-spesifieke `Runtime` word verwyder.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` en `#[hio::test]` word deur [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) onder die `macro` eienskap herspoort. Standaard `mode = "master"`; by `mode = "each"` loop elke kern sy eie kopie en keer kern 0 se waarde terug.
+`#[hio::main]` en `#[hio::test]` word deur [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) onder die `macro`-eigenskap hergeëksport. Standaard `mode = "master"`; by `mode = "each"` loop elke kern sy eie kopie en die waarde van kern 0 word teruggestuur.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Moduleherpoort
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` onthul per eienskap die oorentseende crate se tipes. `hio::time` verskaf `sleep`, `timeout` en `interval`; `hio::topo` verskaf topologie-ontdekking, beskikbare-kernlys en kernbinding.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` stel per eigenskap die ooreenkommende crate-tipes bloot. `hio::time` bied `sleep`, `timeout` en `interval`; `hio::topo` bied topologiese deteksie, 'n beskikbare kernlys en kernbinding.
 
 ## Eenskaphekkering
 
 | Eienskap   | Gegemeente aktief               | Nuwe vermoëns                                       |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Standaard  | `macro`                         | `Runtime`, platformalias en makro-ingang            |
-| `macro`    | Geen                           | `#[hio::main]`, `#[hio::test]`                      |
+| `macro`    | Geen                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Geen                           | `hio::sync` enkeltkern sinkronisasie-prime          |
-| `mesh`     | Geen                           | `hio::mesh` kerkernede skedulerings                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blokkerende en asinsinkron kanale       |
+| `sync`     | Geen                              | `hio::sync` enkelkern-sinkronisasie-primitiewe                             |
+| `mesh`     | Geen                              | `hio::mesh` kruiskern-skeduling                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokkerende en asinkrone kanale                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Agterblad `net`                | `hio::net` sokkel-sonderlaag                         |
-| `tcp`      | `net`                           | `hio::tcp` TCP-strome en luister                     |
-| `udp`      | `net`                           | `hio::udp` datagrams en massiewe stuur/ontvang       |
-| `uds`      | `net`                           | `hio::uds` Unix-domein sokkels                       |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` ontleder                                   |
-| `fs`       | Agterblad `fs`                 | `hio::fs` asinsinkron lêers                          |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strome                                |
-| `req`      | `tcp`, `dns`, `tls`, `fs`     | `hio::req` HTTP-kliënt                               |
+| `net`      | Agterblad `net`                      | `hio::net` sokkelbasis                                |
+| `tcp`      | `net`                           | `hio::tcp` TCP-strome en luister                              |
+| `udp`      | `net`                           | `hio::udp` datagramme en batch-vystuur/ontvang                          |
+| `uds`      | `net`                           | `hio::uds` Unix-domein-sokkels                             |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` ontleder                                    |
+| `fs`       | Agterblad `fs`                       | `hio::fs` asinkrone lêers                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strome                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-kliënt                               |
 | `req-json` | `req`                           | JSON versoe-liggaam                                    |
-| `signal`   | `hio_signal`                    | `hio::signal` signaalstrome                          |
-| `shm`      | `chan`                          | `hio::shm` gedeelde geheue                            |
-| `watch`    | Agterblad `watch`              | `hio::watch` gids- en monter-wag                       |
-| `proc`     | Agterblad `proc`               | `hio::proc` subprosesse                               |
-| `tty`      | Agterblad `tty`                | `hio::tty` terminal-inligting                         |
+| `signal`   | `hio_signal`                    | `hio::signal` signaalstrome                                 |
+| `shm`      | `chan`                          | `hio::shm` gedeelde geheue                                  |
+| `watch`    | Agterblad `watch`                    | `hio::watch` gids- en koppel-luister                          |
+| `proc`     | Agterblad `proc`                     | `hio::proc` subprosesse                                   |
+| `tty`      | Agterblad `tty`                      | `hio::tty` terminaal-inligting                                  |
 | `ext`      | `fs`, `net`-uitbreidings       | Uitgebreide lêer- en sokkelopsies                    |
 | `pass`     | `uds`                           | Unix-domein deskriptoor-oordrag                      |
-| `bare`     | `hio_bare`                      | Naakware-agterblad                                    |
+| `bare`     | `hio_bare`                      | Blote masjien-agterblad                                             |
 | `full`     | Alles                           | Volledige opbou                                      |
 
 `target_os = "none"` laat slegs die `bare`, `net`, `fs` en `watch` snitstukke toe: gasheer-spesifieke `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` en `mock` is op naakware onbeskikbaar; aktivering gee 'n duidelike diagnose via `compile_error!`.

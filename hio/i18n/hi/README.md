@@ -6,11 +6,11 @@
 
 ## प्रमुख विशेषताएँ
 
-- एकल निर्भरता: ऐप केवल `use hio::...` लिखता है, बैकएंड और डोमेन पैकेज फीचर द्वारा स्थिर रूप से संचित होते हैं, प्लेटफ़ॉर्म चयन प्रत्येक कॉल पर नहीं गिरता।
+- एकल निर्भरता: एप्लिकेशन केवल `use hio::...` लिखता है, बैकएंड और डोमेन पैकेज फीचर द्वारा स्थिर रूप से जुड़े जाते हैं, प्लेटफ़ॉर्म चयन हर कॉल पर नहीं होता।
 - प्रत्येक-कोर एक्सक्लूसिव: एक `Runtime` एक कोर को संचालित करता है, टास्क को `Send` की आवश्यकता नहीं होती, ड्राइवर, बफ़र पूल और क्यू किसी भी थ्रेड में क्रॉस नहीं होते।
 - स्थिर प्लेटफ़ॉर्म एलियस: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` कम्पाइल-टाइम पर टारगेट सिस्टम से बंधे जाते हैं, बिज़नेस कोड इसी आधार पर मोनोमॉर्फाइज़ होता है।
 - हार्डवेयर प्रोफ़ाइल: `RuntimeBuilder` प्रीसेट और हार्डवेयर डिटेक्शन के आधार पर रिंग डीपथ, वेइंटिंग मोड और ब्लॉकिंग पूल सीमा का अनुमान लगाता है, `Runtime::profile` वास्तविक प्रभावी मान रिपोर्ट करता है।
-- द्वि-मोड एंट्री: `Runtime::block_on` मैनुअल ड्राइविंग, `#[hio::main]` और `#[hio::test]` कम्पाइल-टाइम पर सिंगल-कोर या सिमेट्रिक मल्टी-कोर एंट्री संचित करते हैं।
+- द्वै-मॉड एंट्री: `Runtime::block_on` मैन्युअल ड्राइव, `#[hio::main]` और `#[hio::test]` कंपाइल-टाइम पर सिंगल-कोर या सिमेंट्रिक मल्टी-कोर एंट्री का निर्माण करते हैं।
 - ऑर्थोगोनल फीचर: नेटवर्क, फ़ाइल, DNS, TLS, HTTP, सिग्नल, चैनल, क्रॉस-कोर ग्रिड — प्रत्येक स्वतंत्र रूप से गेटेड, सक्रिय न की गई लेयर डिपेंडेंसी ग्राफ़ में प्रवेश नहीं करती।
 - बेयरमेटल फ़ैसैड: `target_os = "none"` के तहत `#![no_std]` + `alloc` से कम्पाइल, डोमेन टाइप्स संरक्षित रहते हैं, होस्ट-विशिष्ट `Runtime` हटा दिया जाता है।
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` और `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) द्वारा `macro` फीचर के तहत री-एक्सपोर्ट किए जाते हैं। डिफ़ॉल्ट `mode = "master"`; `mode = "each"` पर प्रत्येक कोर एक प्रति चलाता है, कोर 0 का मान लौटता है।
+`#[hio::main]` और `#[hio::test]` को [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) द्वारा `macro` फीचर के तहत पुनः-निर्यात किया जाता है। डिफ़ॉल्ट `mode = "master"` है; जब `mode = "each"` हो तो प्रत्येक कोर अपनी एक प्रतिलिपि चलाता है, और 0 नंबर कोर का मान लौटाया जाता है।
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### मॉड्यूल री-एक्सपोर्ट
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` और `hio::tty` — फीचर के अनुसार संगत crate के टाइप्स प्रकट करते हैं। `hio::time` `sleep`, `timeout` और `interval` प्रदान करता है; `hio::topo` टोपोलॉजी डिटेक्शन, उपलब्ध कोर सूची और CPU पाइनिंग प्रदान करता है।
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` और `hio::tty` फीचर के अनुसार संबंधित crate के प्रकारों को प्रकट करते हैं। `hio::time` में `sleep`, `timeout` और `interval` उपलब्ध है; `hio::topo` में टोपोलॉजी डिटेक्शन, उपलब्ध कोर सूची और कोर बाइंडिंग उपलब्ध है।
 
 ## फीचर गेटिंग
 
 | फीचर       | सह-सक्रिय                       | नई क्षमता                                            |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | डिफ़ॉल्ट   | `macro`                         | `Runtime`, प्लेटफ़ॉर्म एलियस और मैक्रो एंट्री     |
-| `macro`    | कोई नहीं                       | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | कोई नहीं                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | कोई नहीं                       | `hio::sync` सिंगल-कोर सिंक प्रिमिटिव्स            |
-| `mesh`     | कोई नहीं                       | `hio::mesh` क्रॉस-कोर शेड्यूलिंग                    |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ब्लॉकिंग और असिंक्रोनस चैनल           |
+| `sync`     | कोई नहीं                              | `hio::sync` सिंगल-कोर सिंकronization प्रिमिटिव  |
+| `mesh`     | कोई नहीं                              | `hio::mesh` क्रॉस-कोर शेड्यूलिंग                    |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ब्लॉकिंग और एसाइंक चैनल              |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | बैकएंड `net`                   | `hio::net` सॉकेट बेसलाइन                           |
-| `tcp`      | `net`                           | `hio::tcp` TCP स्ट्रीम और लिसनर                   |
-| `udp`      | `net`                           | `hio::udp` डेटाग्राम और बल्क आवाहन-प्रेषण         |
-| `uds`      | `net`                           | `hio::uds` यूनिक्स डोमेन सॉकेट                     |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` रिज़ॉल्वर                                |
-| `fs`       | बैकएंड `fs`                    | `hio::fs` असिंक्रोनस फ़ाइल                         |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS स्ट्रीम                              |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP क्लाइंट                            |
+| `net`      | बैकएंड `net`                      | `hio::net` सॉकेट फाउंडेशन                           |
+| `tcp`      | `net`                           | `hio::tcp` TCP स्ट्रीम और लिस्टन                   |
+| `udp`      | `net`                           | `hio::udp` डेटाग्राम और बल्क सेंड/रिसीव         |
+| `uds`      | `net`                           | `hio::uds` Unix डोमेन सॉकेट                        |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` रिज़ॉल्वर                                 |
+| `fs`       | बैकएंड `fs`                       | `hio::fs` एसाइंक फ़ाइल                              |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS स्ट्रीम                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP क्लाइंट                             |
 | `req-json` | `req`                           | JSON रिक्वेस्ट बॉडी                                |
-| `signal`   | `hio_signal`                    | `hio::signal` सिग्नल स्ट्रीम                       |
-| `shm`      | `chan`                          | `hio::shm` साझा मेमरी                              |
-| `watch`    | बैकएंड `watch`                  | `hio::watch` डिरेक्टरी और माउंट वॉच               |
-| `proc`     | बैकएंड `proc`                   | `hio::proc` सब्प्रोसेस                             |
-| `tty`      | बैकएंड `tty`                    | `hio::tty` टर्मिनल सूचना                           |
+| `signal`   | `hio_signal`                    | `hio::signal` सिग्नल स्ट्रीम                         |
+| `shm`      | `chan`                          | `hio::shm` श्रेड मेमरी                                |
+| `watch`    | बैकएंड `watch`                    | `hio::watch` डायरेक्टरी और माउंट वॉचिंग           |
+| `proc`     | बैकएंड `proc`                     | `hio::proc` चाइल्ड प्रोसेस                          |
+| `tty`      | बैकएंड `tty`                      | `hio::tty` टर्मिनल सूचना                             |
 | `ext`      | `fs`, `net` एक्सटेंशन          | एक्सटेंडेड फ़ाइल और सॉकेट ऑप्शन                   |
 | `pass`     | `uds`                           | यूनिक्स डोमेन डिस्क्रिप्टर पटिंग                 |
-| `bare`     | `hio_bare`                      | बेयरमेटल बैकएंड                                    |
+| `bare`     | `hio_bare`                      | बाल्हेटल बैकएंड                                      |
 | `full`     | सभी                             | पूर्ण संचयी                                         |
 
 `target_os = "none"` में केवल `bare`, `net`, `fs` और `watch` स्लाइस अनुमोदित: होस्ट-विशिष्ट `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` और `mock` बेयरमेटल पर उपलब्ध नहीं, सक्रिय करने पर `compile_error!` स्पष्ट डायग्नोसिस देता है।

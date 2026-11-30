@@ -6,11 +6,11 @@
 
 ## دۆزە سەرەکییەکان
 
-- کرەیتێکی تەنیا: ئاپڵیکەیشن تەنیا `use hio::...` نووسدەوێت، پشتەوە و پاکەکانی بووڕاوی بە تایبەتی بە جەماوی کۆدەکرێنەوە، هەڵبژاردنی پلاتفۆرم بەسەر هەر بانگەوازەکەدا نییە.
+- بەردەستایی تاک: ئەپلیکەیشن تەنها `use hio::...` دەنووسێت، بۆکەند و پۆجی بەری بە تایبەتمەندییەکان بە شێوەیەکی ستاتیک ڕێک دەخرێنەوە، هەڵبژاردنی پلاتفۆرم ناگاتە هەر پێوێندێک.
 - کرێی تایبەت: `Runtime` یەکی بۆ کرێکی ڕادەوێت، ئەرکەکان پێویست بە `Send` ناکەن، ڕانادەر، پوولی بەفر و لیستەکان کرێکڕ ناکەن.
 - ئالاسی جەماوی بۆ پلاتفۆرم: `PlatPlatform`، `PlatDriver`، `PlatTopo`، `PlatWake` لە کاتی کۆمپایلکردندا بە سیستەمی ئامانج بۆستن، کۆدی کار بەپێی ئەوە مۆنۆمۆرف دەبێت.
 - پلەی کارەکس: `RuntimeBuilder` بەپێی پێشڕا و دۆزینەوەی کارەکس ژمارەی خولگە، شێوازی چاوەڕوانکردن و سنووری پوولی ڕاکردن دەهێنێتە ئامانج، `Runtime::profile` نرخی ڕاستەقینەکان ڕاپۆرت دەکات.
-- دوو دەرگای شێواز: `Runtime::block_on` بە دەستەوە ڕادەوێت، `#[hio::main]` و `#[hio::test]` لە کاتی کۆمپایلکردندا دەرگای یەک کر یان دەرگای مەترۆپۆلێکی هاوسەنگ کۆدەکەنەوە.
+- دەستپێکی دوۆپەڕ: `Runtime::block_on` بە دەستی ڕەوت دەکرێت، `#[hio::main]` و `#[hio::test]` لە کاتی کۆمپایل دەستپێکی تاک ڕووکار یان چەند ڕووکاری هاوسەنگ ڕێک دەخەنەوە.
 - تایبەتی ڕەقی: تورم، فایل، DNS، TLS، HTTP، سیگناڵ، چاڵ، گەڕانی نێوان کر هەر یەک بە ئارای تایبەت ڕادەگیرێن، قاتە ناچالاکەکان نایەوەنە ڕەوەی بەرھەمە.
 - ڕووکاری بەری بێ خۆشەویست: لە ژێر `target_os = "none"`ەوە بە `#![no_std]` + `alloc` کۆمپایل دەکرێت، جۆرە بووڕاویەکان دەمێنێنەوە، `Runtime` کە تایبەت بە خولگەیە وەردەگرێت.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` و `#[hio::test]` لەلایەن [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) لەژێر تایبەتی `macro`ەوە ڕادەکەونەوە. بنەڕەتی `mode = "master"`؛ کاتێک `mode = "each"` هەر کرێک خۆی ڕادەوێت، نرخی کر ٠ دەگەڕێتەوە.
+`#[hio::main]` و `#[hio::test]` لەلایەن [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) لە ژێر تایبەتمەندی `macro`ەوە دووبارە بڵاو دەکرێنەوە. بنەڕەتی `mode = "master"`؛ کاتێک `mode = "each"` هەر ڕووکارێک یەک ڕەوت بە خۆی دەگرێت، بەهای ڕووکاری 0 گەڕانەوە دەدات.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### ڕەتکردنەوەی پاک
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و `hio::tty` بە تایبەتی جۆرەکانی کرەیتە بەپێی پێویستی دابەش دەکەن. `hio::time` دابەش دەکات `sleep`، `timeout` و `interval`؛ `hio::topo` دابەش دەکات دۆزینەوەی تۆپۆلۆجی، لیستی کرە بەردەستەکان و کرە بەستینەوە.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و `hio::tty` بە تایبەتمەندی لە ڕێگای کراستی گونجاو جۆرەکانیان پیشان دەدەن. `hio::time` `sleep`، `timeout` و `interval` دەدات؛ `hio::topo` دۆزینەوەی تۆپۆلۆژی، لیستی ڕووکاری بەردەست و پێکراوی ڕووکار دەدات.
 
 ## ئارای تایبەتی
 
 | تایبەتی       | لەگەڵ دەرکردن                       | توانای نوێ                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | بنەڕەتی       | `macro`                         | `Runtime`، ئالاسی پلاتفۆرم و دەرگای ماکرۆ                          |
-| `macro`    | هیچ                              | `#[hio::main]`، `#[hio::test]`                       |
+| `macro`    | هیچ                            | `#[hio::main]`، `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`، `MockRuntimeBuilder`، `run_each_mock` |
-| `sync`     | هیچ                              | `hio::sync` پەیوەندیکەری کرێکڕ یەک بەش                             |
-| `mesh`     | هیچ                              | `hio::mesh` گەڕانی نێوان کر                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` چاڵ ڕاکردن و ئەسنکڕۆن                           |
+| `sync`     | هیچ                            | `hio::sync` پڕیمیتڤی هاوکاتی تاک ڕووکار                             |
+| `mesh`     | هیچ                            | `hio::mesh` چێژدانی نێوان ڕووکەران                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` کانالەکانی ڕاگیر و نەهەمانی                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
-| `net`      | پشتەوە `net`                      | `hio::net` بنەڕەتی سوکسۆت                                 |
-| `tcp`      | `net`                           | `hio::tcp` ڕەوت و گوێگرانی TCP                              |
-| `udp`      | `net`                           | `hio::udp` داتاگرام و ناردن و وەرگرتنی بەردەست                          |
-| `uds`      | `net`                           | `hio::uds` سوکسۆتی Unix دوو                                 |
-| `dns`      | `net`، `udp`، `sync`            | `hio::dns` ڕوونکەرەوە                                    |
-| `fs`       | پشتەوە `fs`                       | `hio::fs` فایل ئەسنکڕۆن                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` ڕەوتی TLS                                    |
-| `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` کلاینتی HTTP                               |
+| `net`      | بۆکەندی `net`                      | `hio::net` بنکەی سوکێتی                                |
+| `tcp`      | `net`                           | `hio::tcp` جەریان و گوێگرتنی TCP                              |
+| `udp`      | `net`                           | `hio::udp` پەیامی داتای و ناردن/وێڕاندنی گروپی                          |
+| `uds`      | `net`                           | `hio::uds` سوکێتی ناوچەی Unix                             |
+| `dns`      | `net`، `udp`، `sync`            | `hio::dns` پارسەر                                    |
+| `fs`       | بۆکەندی `fs`                       | `hio::fs` فایلە نەهەمانییەکان                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` جەریانی TLS                                    |
+| `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` کڵیێنتی HTTP                               |
 | `req-json` | `req`                           | جەستەی داواکاریی JSON                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` ڕەوتی سیگناڵ                                 |
+| `signal`   | `hio_signal`                    | `hio::signal` جەریانی سیگناڵ                                 |
 | `shm`      | `chan`                          | `hio::shm` بیرەوەری هاوبەش                                  |
-| `watch`    | پشتەوە `watch`                    | `hio::watch` گوێگرانی دۆسێ و مەنتەی                          |
-| `proc`     | پشتەوە `proc`                     | `hio::proc` پرۆسەی ژوو                                   |
-| `tty`      | پشتەوە `tty`                      | `hio::tty` زانیاریی تێرمیناڵ                                  |
+| `watch`    | بۆکەندی `watch`                    | `hio::watch` گوێگرتنی دایرێکتۆری و مۆنت                          |
+| `proc`     | بۆکەندی `proc`                     | `hio::proc` پرۆسەی مننەک                                   |
+| `tty`      | بۆکەندی `tty`                      | `hio::tty` زانیاری تەرمیناڵ                                  |
 | `ext`      | `fs`، ڕەوتی `net`                | ڕەوتی فایل و سوکسۆتە نوێەکان                                 |
 | `pass`     | `uds`                           | گوازڕی بەردەستتاری Unix دوو                                    |
-| `bare`     | `hio_bare`                      | پشتەوەی بەری بێ خۆشەویست                                             |
+| `bare`     | `hio_bare`                      | بۆکەندی ڕاستەوخۆی بێسیستم                                             |
 | `full`     | هەموو                            | کۆدەدۆزینی تەواو                                             |
 
 `target_os = "none"` تەنیا `bare`، `net`، `fs` و `watch` ڕەقەکان ڕەستە دەکات: `Runtime`، `chan`، `dns`، `mesh`، `signal`، `tls` و `mock` کە تایبەتن بە خولگە لە بەری بێ خۆشەویست بەردەست نین، کاتێک چالاک دەکرێن بە `compile_error!` ڕادەست دەکرێتەوە.

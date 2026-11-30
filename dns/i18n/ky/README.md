@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio DNS чечүү катмары. Ал бир ядролуу асинхрондуу runtime'де домен ат издөөнү аткарат, `getaddrinfo` сыяктуу синхрондук блоктоочу чакырууларды thread pool'го ыргытпайт. Сокеттер [hio_net](https://docs.rs/hio_net)'тен, кабыл алуу-жөнөтүү драйвер келишимдери [hio_trait](https://docs.rs/hio_trait)'тен алынат.
+hio DNS чечүү катламы. Ал бир ядролуу async иштетүүчүдө домен атын издөөнү аткарып, `getaddrinfo` сыяктуу синхрондук блоктоочу чакырууну кайрадан поток пулуна ыргытпайт. Сокеттер [hio_net](https://docs.rs/hio_net) менен жеткирилет, жөнөтүү-алуу драйверинин келишими [hio_trait](https://docs.rs/hio_trait) менен аныкталат.
 
 Издөө пакети бекилген стак буферге жазылат, жооп ошол эле пакеттин ичинде чечилет; чечүү жыйынтыгы TTL боюнча ядро ичинде кэштелет, бир атка параллел издөөлөр бир гана тармак пакети жөнөтөт. Дубал-стек домендер RFC 8305 боюнча `A` жана `AAAA` параллелдүү чечилет, андан соң аралаш дареке тизмеси менен жарыштырып байланыш түзүлөт.
 
 ## Негизги өзгөчөлөр
 
-- Heap'te бириктирүүсүз коддоо-декоддоо: `encode_query` суроону 512 байттык стак массивине жазат, `decode_reply` жоопту ордунда окуп чыгат. Кысылган көрсөткүчтөр катыгын артка секүү гана уруксат кылат; секүү саны, максат чектери жана ат узундугу чектелген, жаман ниеттүү циклдик көрсөткүч `PointerLoop` же `MalformedPkt` катасын берет.
+- Жекелүү эмес коддоо-чечүү: `encode_query` суроону 1232 байттык стак-массивине жазып, 1232 байттык UDP жүктөмүн билдирүүчү EDNS0 OPT жазуусун кошот; `decode_reply` жоопту жеринде окуп, OPT'tу өткөрөт. Кысуу көрсөткүчү гана кыймыл артка секирүүгө уруксат алат, секирүүлөрдүн саны, максат чектери жана ат узундугу чектелген; жамандыктык циклдүү көрсөткүч `PointerLoop` же `MalformedPkt` берет.
 - Компакттуу TTL кэши: бекилген чектүү эки тараптуу LRU, слоттор бош тизмеден кайра колдонулат, кэш чекке жеткенде өсүүдө токтойт. Ар бир жазуу абсолюттук өтүү убактын белгилейт, 1 Hz жыйноо хуку өткөн жазуларды тазалайт.
 - Жолдогу издөөлөрдү бириктирүү: бир эле `(домен, тип)` үчүн параллел издөөлөр бир `Notify`'ни бөлүшөт, биринчи чакыруучу гана тармака чыгат, калгандар оятылгандан кийин ошол эле жыйынтыкты окушат. Лидер жок болсо, убакыт чегинен өтүү жыйынтыгы жарыяланат, кийинки чакыруучулар түбөлүккө кармоогон калбайт.
-- Эки стек жарышы: биринчи `AAAA` менен `A` бир убакта издөнөт, ийги болгон тоо дароо колдонулат; `A` алдын ийги болсо, экинчи тоого 50 миллисекунд кууп келүү убакты берилет, бир тоо ийилбесе же бош болсо, экинчи тоо өз издөө чегине чейин күтөт, бир тоонун ийилгендиги менен алдын алып берип коюбайт. Байланыш түзүүдө IPv6, IPv4 аралаш ирет менен, 250 миллисекунд аралык менен аракеттер башталат; жолдогу жалгыз аракет ийилбесе дароо кийинки дареке башталат, биринчи ийги болгон байланыш бардык жеңилген тапшырмаларды жок кылып, алардын сокеттерин кайра жыйнайт.
-- UDP жана TCP эки жолу: кадимки жооптар UDP менен; `tcp` feature ачык болсо жана драйвер `TcpDriver`'ди ишке ашырганда, кесилген белги менен жооптор автоматтык түрдө эки байттык узундук алды белгиси менен TCP издөөгө өтөт.
-- Систем конфигурациясы: `load_system_cfg` `/etc/resolv.conf` жана `/etc/hosts` окуйт. Файл жок болсо `127.0.0.1:53` жана бош hosts табигине кайтат, sandbox жана Miri чөйрөлөрүндө жүрүм-турум бирдей бойдон калат.
+- Эки-стек жарышы: `AAAA` менен `A` бир убакта суралат. `A` алгач ийгиликтүү болсо `AAAA` 50 миллисекунддук куугунуу убактысын алат; `AAAA` алгач ийгиликтүү болсо `A` издөөнү улантат, анткени бардык IPv6 аракеттери жетишсиз болсо гана IPv4 тизмеси кайтаруу катары калат. Бир үй-бүлө ийгиликсиз же бош болсо экинчи үй-бүлө өзүнүн издөө timeout'una чейин күтө берет, бир үй-бүлөнүн ийгиликсиздиги менен алдын ала таштабайт. Байланыш түзүүдө IPv6, IPv4 аралаш сарыктоо менен 250 миллисекунддук аралыкта аракеттер башталат; бирден учурдагы аракет ийгиликсиз болсо кийинки дарек дароо башталат, биринчи ийгиликтүү байланыш бардык жетишсиз тапшырмаларды жокко чыгарып алардын сокеттерин кайтарат.
+- UDP жана TCP эки жол: кадимки жооптор UDP аркылуу өтөт, аты берилген сервердин сокеттери жана кабыл алуу буферлери сервер боюнча кайра колдонулат; `tcp` өзгөчөлүгү ачылган жана драйвер `TcpDriver`'ди иштеткенде кесилген белгиси бар жооптор автоматтык түрдө эки байттык узундук алдысы бар TCP сурамына өтөт.
+- Системалык конфигурация: `load_system_cfg` Unix'tе `/etc/resolv.conf` жана `/etc/hosts`'ту окуп, Windows'tе `%SystemRoot%\System32\drivers\etc\hosts`'ту окуп, ар дайым `localhost` үчүн loopback даректи кошуп берет. Файл табылбаса `127.0.0.1:53` жана бош мезб таблицасына кайтарат, sandbox жана Miri чөйрөсүндө жүрүм-турум туруктуу калат.
 
-## Модул структурасы
+## Файл жайгашуусу
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` жана кысылган көрсөткүч коргоосу.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` жана `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU слоттор табиги жана жолдогу издөөлөрдү бириктирүү.
-- `src/resolver.rs`: `Resolver`, hosts табигин, кэшти, UDP издөөнү жана TCP кайтууну башкарат.
+- `src/resolver/`: `Resolver` мезб таблицасын, кэшти, UDP сурамдарын жана TCP кайтарууну камсыз кылат; `mod.rs` жалпы абалды жана бирдиктүү сурам кирүү чекитин, `future.rs` даяр же чечилбөөнүн кайтарым түрүн, `udp.rs` жана `tcp.rs` эки транспорт жолун бөлүп көрсөтөт.
 - `src/eyeball.rs`: дареке аралаштыруу, эки стек чечүү жарышы жана байланыш жарышы.
 - `examples/dns_resolve.rs`: чечүүнү, дареке аралаштырууну жана жарыштырууну толук көрсөтүү.
 
-## Колдонуу мисалы
+## Колдонуу жана интерфейс
 
 Төмөндөгү толук иштөөчү мисал `examples/dns_resolve.rs`'ке туура келет:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Эки-стек домен атын чечип, табылган даректер үчүн жарыш баштайт.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Программа детерминисттик ышкыраң арткада иштейт: бир тапшырма аты
+//! берилген серверди ойноп чыгарат, чечүүчү симуляцияланган тармак аркылуу чыныгы датаграммаларды жөнөтүп-алат, аткаруучу симуляцияланган саатты алга жылдырат. Ошондуктан чыгарылган даректердин
+//! тартиби каалаган платформада бирдей.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ачылганда мисал да [`hio_dns::connect_happy`] аркылуу чечип
+//! байланыш түзөт: ал кесилген UDP жоопторду TCP менен кайра аракет кылат, андан кийин ошол эле байланыш жарышын колдонот.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Мисал байланыштын порту.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Мисал сервердин ар бир жообунун TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Байланбаган stream сокетти ачып алмашат.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Loopback убактылуу портто датаграм сокет байланышат.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Жооп белги сөзүн куруйт, кааласа кесүү белгисин коёт.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` суроосун кайра чыгарып, бир loopback дарек жообун кошот.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Сурамынын аягындагы EDNS0 OPT жоопто кайра чыгарылбайт.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` үчүн `127.0.0.1` менен, `AAAA` үчүн `::1` менен жооп берет, цикл жокко чыкканга чейин.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Чечүү интерфейси
 
-`Resolver::resolve` hosts табиги, TTL кэши, жолдогу бириктирүү, UDP издөө тартиби менен маани алат, сураган типтеги дареке тизмесин кайтараат. Домен аты бирдей кичинекей тамгаларга айланып, акыркы чекит алынат; IP дареке өзүн эле кайтарат.
+`Resolver::resolve` мезб таблицасы, TTL кэши, учурдагы бириктирүү, UDP сурамынун тартиби менен маанини алып, сурам түрүнүн дарек тизмесин `AddrList` (`SmallVec<[IpAddr; 4]>`, кадимки 1-4 дарек жекени ээлбейт) кайтарат. Домен аттары бирдиктүү кичине тамгаларга айланып, аягындагы чекит өчүрүлөт; IP литереалдар өзүнөн кайтарылат.
 
-`Resolver::resolve_auto` `tcp` feature ачык болгондо жеткиликтүү. Ал биринчи ошол эле UDP жолунан өтөт, кесилген белги алганда автоматтык түрдө TCP издөөгө өтөт жана толук жыйынтыкты ошол эле кэшке жазат.
+`Resolver::resolve_one` ошол эле мезб таблицасынын синхрондук бир-дарек текшерүүсү: ат айкалыштырылган жана жазуу бир гана сурам үй-бүлөсүнүн дарегине дал келгенде `IpAddr` түз кайтарылат, future курулбайт, бир гана дарек керектигин билген чакыруучуларга ыңгайлуу; калган учурларда `None` кайтарылат, `resolve` кэши жана тармакты улантат.
+
+Ал `ResolveFuture` кайтарат: бир-дарек мезб таблицасы дал келсе ат айкалыштыруу өткөрүлөт, бир гана дарек сакталып биринчи poll учурунда чогултулуп кайтарылат, таблица окуп-чогултуу чакыруучуга инлайнделет; кэш же башка мезб таблицасы дал келсе да биринчи poll учурунда түздөн-түз натыйжа берилет; чындыгында сурам башталгандан гана жактоо жана транспорт чыгымды төлөйт, жана тармак машинасы trait object аркылуу жакталат, келечек тип анын конкреттүү тип параметрин эми көргүзбөйт.
+
+`Resolver::resolve_auto` `tcp` өзгөчөлүгү ачылганда жеткиликтүү. Ал биринчи ошол эле UDP жолун колдонот, кесилген белгини алгандан кийин автоматтык түрдө TCP сурамына өтөт жана толук натыйжаны ошол эле кэшине жазат; ядро өткөн датаграмманы өз буферине чейин кесип, кесүү белгиси жок болгону менен чечүүбүстүү жооптор да TCP жолго өтөт.
+
+`Resolver::resolve_txt` TXT жазууларын сурап ар бир жазуунун толук текст блокторун кайтарат. TXT дарек жообу эмес, ошондуктан дарек кэшине кирбейт.
 
 `connect_happy` ошондой эле `Resolver::resolve_auto` аркылуу эки стек дареке чечет, ошондуктан кесилген UDP жооптору алгач TCP менен толукталып, андан кийин байланыш жарышына кирет.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Коддоо-декоддоо интерфейси
 
-`QType` `A` же `AAAA`'ны билдирет. `encode_query` чакыруучунун 512 байттык массивине рекурсивдүү издөө жазып, узундугун кайтараат; `decode_reply` транзакция номерин, жооп белгисин жана кысылган көрсөткүчтөрдү текшерип, кесилген белгини, минималдуу TTL жана дареке жазуусун чыгарат.
+`QType` `A`, `AAAA` же `TXT` көрсөтөт. `encode_query` чакыруучунун 1232 байттык массивинде EDNS0 OPT'туу рекурсивдүү сурамды жазып узундукту кайтарат; `decode_reply` иш-аракет номерин, жооп биттерин жана кысуу көрсөткүчтөрүн текшерип, кесүү белгин, минималдуу TTL жана дарек жазууларын алат. `decode_txt_li` ошол эле пакеттин TXT жазууларын чечет.
 
 ## Конфигурация интерфейси
 
-`DnsCfg` атын издөө серверлери тизмесин, hosts табигин, бир жолу чек жана кайталоо доорлорун сактайт. Дастан чек 250 миллисекунд, кайталоо эки доор.
+`DnsCfg` аты берилген серверлер тизмесин, мезб таблицасын, бирдиктүү timeout жана кайталоо доорун сактайт. Болжол timeout 250 миллисекунд, кайталоо эки доор. `with_host_map` `AddrList`'ка айланып болгон каалаган маанини кабыл алат, `HashMap<String, Vec<IpAddr>>` жана `parse_host_file` натыйжалары түз бериле алат.
 
 `parse_resolv_conf` жана `parse_host_file` таза текстти чечүү функциялары, файл системасына кирбейт. `load_system_cfg` платформанын файлын окуп, конфигурацияга толтурат; файл жок болсо loopback сервер жана бош hosts табиги калат.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6, IPv4 аралаш ирет менен максат дареке тизмесин түзөт.
 
-`race_resolve` эки тоонун дарекелерин параллелдүү чечет, алгач келген тоо дароо колдонулат, экинчиси 50 миллисекунд кууп келүү убакты алат.
+`race_resolve` эки үй-бүлөнүн даректерин параллелдүү чечет. `A` алгач келсе `AAAA` 50 миллисекунддук куугунуу убактысын алат; `AAAA` алгач келсе `A` иштей берип, IPv4 кайтаруу тизмесин сактайт.
 
 `race_connect` берилген аралык менен байланыш аракеттерин бирден баштайт, биринчи ийги жыйынтык келгенде калган тапшырмалар жок кылынат.
 

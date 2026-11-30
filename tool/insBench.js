@@ -63,7 +63,7 @@ const USAGE =
     '  --base <path>      baseline binary, measured interleaved with --exe\n' +
     '  --base-imp <name>  baseline implementation of the same binary, so two\n' +
     '                     competitors are interleaved inside one process file\n' +
-    '  --check            run the built-in direction and stability self-check\n\n' +
+    '  --check            run the built-in parity and stability self-check\n\n' +
     'Every figure is per message (or per byte / per operation, whatever unit\n' +
     'the scene reports) and normalised by the unit count reconstructed from the\n' +
     'report row, not by the process wall time.',
@@ -96,17 +96,18 @@ const USAGE =
   // reconstruction stopped matching the harness.
   SPAN_WARN = 1.15,
   SPAN_MAX = 3,
-  // Self-check pair: the same four-ring fan-in selected by the heterogeneous
-  // `Select` and by the monomorphic `TypedSelect`. The typed selector drops the
-  // per-probe vtable call, so it must do measurably less work per message. Both
-  // rows are single-row scenes in the `bench-hiochan` build, so the counters are
-  // attributable; a direction the tool gets backwards, or a spread that swamps
-  // the difference, fails the check.
+  // Self-check pair: the same four-ring fan-in selected by `Select` and by
+  // `TypedSelect`, its type-pinned shell. Both run the same bitmap and
+  // homogeneous sweep, so their instruction counts per message must agree
+  // within `CHECK_RATIO_TOL`; a drift means the shell stopped being a thin
+  // wrapper. Both rows are single-row scenes in the `bench-hiochan` build, so
+  // the counters are attributable; a spread that swamps the difference also
+  // fails the check.
   CHECK_LI = [
     { scene: 'chan/rt_select4_typed_rr', imp: 'hio-chan' },
     { scene: 'chan/rt_select4_rr', imp: 'hio-chan' }
   ],
-  CHECK_RATIO_MAX = 0.95,
+  CHECK_RATIO_TOL = 0.05,
   CV_MAX_DEFAULT = 2,
   PERF = 'perf'
 
@@ -725,9 +726,9 @@ const reportWrite = async (res) => {
 }
 
 if (check) {
-  // Direction and stability self-check: the forced-SC row must pay more cycles
-  // per message than its asymmetric twin in the same binary, and repeating one
-  // row must land inside the coefficient of variation bar.
+  // Parity and stability self-check: the type-shell row must match its
+  // heterogeneous twin's instruction count per message within the tolerance,
+  // and repeating one row must land inside the coefficient of variation bar.
   const res_li = []
   for (const item of CHECK_LI) res_li.push(await rowReport(exe, event_li, item))
   const skip = res_li.find((res) => res.skipped)
@@ -740,15 +741,15 @@ if (check) {
     const [typed, dyn_] = res_li,
       ratio = typed.instr / dyn_.instr,
       cv_ok = res_li.every((res) => res.cv_instr <= cv_max),
-      dir_ok = ratio <= CHECK_RATIO_MAX
+      dir_ok = Math.abs(ratio - 1) <= CHECK_RATIO_TOL
     console.log('==> self-check ' + host)
     rowPrint(typed)
     rowPrint(dyn_)
     console.log(
       'instr ratio typed/heterogeneous ' +
         ratio.toFixed(3) +
-        ' (max ' +
-        CHECK_RATIO_MAX.toFixed(2) +
+        ' (tolerance ±' +
+        CHECK_RATIO_TOL.toFixed(2) +
         '): ' +
         (dir_ok ? TXT_PASS : TXT_FAIL)
     )

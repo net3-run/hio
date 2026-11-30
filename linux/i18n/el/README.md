@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Το backend Linux του χρόνου εκτέλεσης hio, υλοποιημένο απευθείας πάνω στη βασική διεπαφή πυρήνα `io_uring`, παρέχει στον βρόχο εκτέλεσης μονού πυρήνα ανίχνευση τοπολογίας, υβριδική αφύπνιση, σταθερές θέσεις αρχείων, TCP, TLS πυρήνα, ομαδική επεξεργασία UDP και συνάθροιση τμημάτων, υποδοχές τομέα Unix και ασύγχρονες πρωτόγονες λειτουργίες αρχείων.
+Το backend Linux του runtime hio, παρέχει ταυτόχρονα ολοκληρωτικό event loop τύπου `io_uring` και readiness-based event loop τύπου `epoll`, προσφέροντας στον μονοπύρηνο execution loop ανίχνευση topologíaς, ξύπνημα δια-συνήθη, σταθερές θέσεις αρχείων, TCP, εσωτερικό TLS του kernel, batch UDP και τμηματική συνένωση, Unix domain sockets και ασύγχρονες αρχικές πράξεις αρχείων.
 
-Οι αιτήσεις πυρήνα που βασίζονται στην ολοκλήρωση διατηρούν τους ενταμιευτές και την κατάσταση των περιγραφητών μέχρι να επιστρέψουν, ενώ τα συνήθη νήματα συστήματος δεν ανήκουν σε κανέναν δακτύλιο. Το `hio_linux` δεσμεύει τα στιγμιότυπα δακτυλίων, τις θέσεις σε εξέλιξη και τις δεξαμενές ενταμιευτών σε έναν μόνο πυρήνα εργασίας, με μόνο κοινόχρηστη μεταξύ νημάτων τη λαβή αφύπνισης `LinuxWake`· η αφύπνιση χρησιμοποιεί κατά προτίμηση μια κοινόχρηστη ατομική σημαία εγρήγορσης, ενώ οι πυρήνες εργασίας της ίδιας διεργασίας μπορούν να παραδίδουν συμβάντα ολοκλήρωσης απευθείας μέσω του δακτυλίου μηνυμάτων.
+Ένα release artifact επιλέγει αυτόματα το backend βάσει του περιβάλλοντος εκτέλεσης: νέα kernel χρησιμοποιούν `io_uring`, παλιά kernel ή περιορισμένα containers επιστρέφουν σε `epoll`. Και τα δύο loops μοιράζονται το ίδιο σύνολο δημόσιων τύπων· το `LinuxDriver` και όλα τα handles είναι enum του backend σε επίπεδο μεταγλώττισης, ώστε το επίπεδο πρωτοκόλλου να μην χρειάζεται να γνωρίζει την πραγματική υλοποίηση.
+
+Οι ολοκληρωτικές kernel requests κρατούν τα buffers και την περιγραφική κατάσταση μέχρι την επιστροφή, ενώ τα συνηθισμένα συνήθη του συστήματος δεν ανήκουν σε κανένα ring. Το `hio_linux` σταθεροποιεί το ring instance, τα in-flight slots και το buffer pool σε έναν worker core, μοιράζοντας δια-συνήθη μόνο το wake handle `LinuxWake`· το ξύπνημα προτιμά το κοινό atomic flag ξύπνησης, και worker cores της ίδιας διεργασίας μπορούν να διαβρουν completion events άμεσα μέσω message ring.
 
 ## Βασικά χαρακτηριστικά
 
+- Αυτόματη προσαρμογή dual-backend: το `LinuxBackend` διακρίνει auto, enforced `io_uring` και enforced `epoll`· η auto λειτουργία αποθηκεύει το αποτέλεσμα ανίχνευσης σε process-level tri-state cache (άγνωστο, διαθέσιμο, μη διαθέσιμο). Όταν άγνωστο, ελέγχει πρώτα `io_uring_disabled` και μετά δημιουργεί πραγματικό ring· επιτυχία σημειώνεται ως διαθέσιμο, rejection λόγω capabilities σημειώνεται ως μη διαθέσιμο· όταν διαθέσιμο, δημιουργεί ring απευθείας, και αν runtime disable σημειώνεται ως μη διαθέσιμο· όταν μη διαθέσιμο, χρησιμοποιεί απευθείας `epoll`. Παροδική έλλειψη πόρων κάνει μόνο fallback χωρίς αλλαγή του cache.
+- Fallback σε αποτυχία: όταν `io_uring_setup` επιστρέψει `ENOSYS`, `EPERM`, `EACCES` ή `EINVAL`, σημειώνεται ως οριστικά μη διαθέσιμο και γίνεται switch σε `epoll`· συστήματα με `io_uring_disabled=2` δεν ανιχνεύουν. Λοιπά σφάλματα εκτός παροδικής έλλειψης πόρων περνούν ανεπεξέργαστα χωρίς caching.
+- Cross-backend handle validation: παράδοση socket ή αρχείου από `epoll` loop σε `io_uring` driver επιστρέφει `InvalidInput`, χωρίς να αγγίξει descriptors που δεν ανήκουν στο συγκεκριμένο loop.
 - Διεπαφή πυρήνα χωρίς ενθυλάκωση: οι εγγραφές ουράς υποβολής, οι εγγραφές ουράς ολοκλήρωσης και οι κεφαλίδες κοινόχρηστων δακτυλίων αντιστοιχίζονται byte προς byte στο ABI του πυρήνα, επαληθεύονται με ισχυρισμούς μεγέθους και μετατόπισης στον χρόνο μεταγλώττισης και δεν διέρχονται από βιβλιοθήκη ενθυλάκωσης τρίτου.
 - Σταδιακή διαπραγμάτευση δυνατοτήτων: η αρχικοποίηση του δακτυλίου υποχωρεί από σημαίες που επιστρέφουν `EINVAL` ανάλογα με την υποστήριξη της έκδοσης πυρήνα, ενώ η ανίχνευση κωδικών λειτουργίας και η καταχώριση περιγραφητών δακτυλίου ενεργοποιούνται κατά το δυνατόν, με επιστροφή στη γενική διαδρομή όταν δεν υποστηρίζονται.
 - Υβριδική αφύπνιση μεταξύ πυρήνων: το `LinuxWake` διαθέτει σημαία εγρήγορσης, `eventfd` και περιγραφητή δακτυλίου προορισμού· όταν ο πυρήνας προορισμού δεν κοιμάται, δεν πραγματοποιείται κλήση συστήματος· η αφύπνιση μεταξύ πυρήνων εργασίας προτιμά την παράδοση χωρίς λαβή μέσω `IORING_OP_MSG_RING`, ενώ τα συνήθη νήματα υποχωρούν στο `eventfd`.
@@ -17,41 +20,43 @@
 - Μονή αναζήτηση θύρας: τα συμβάντα ολοκλήρωσης χρησιμοποιούν ένα `get_checked_mut` για να επαληθεύσουν ταυτόχρονα τη γενιά και να αποκτήσουν τη θύρα· τα απελευθερωμένα ή ληγμένα αποτελέσματα απορρίπτονται άμεσα, χωρίς επαναληπτική αναζήτηση στον πίνακα.
 - Συγχρονισμός καταστροφής: τα `LinuxFile` και `LinuxSock` μοιράζονται κοινό μονοπύρη `Rc<OwnedFd>`, και κάθε εκκρεμής πράξη κατέχει δικό της αντίγραφο· η `Drop` μέσω της προεπιλεγμένης `file_drop` / `sock_drop` απελευθερώνει ασφαλώς ως προς ακύρωση στη νήμα κλήσης, χωρίς κατάταξη εργασίας σε ουρά.
 - Συνθηματική ανακτηση σε αδράνεια: το `has_dirty_reclaim` γίνεται αλήθεια μόνο όταν το slab περιέχει ανακτήσιμες σελίδες, έχει εγγραφεί hook ανακτησης ή το σταδιακό πρόχειρο υπερβαίνει το ανώτατο όριο διατήρησης, ώστε ο κύκλος αδράνειας να μπορεί να μπλοκάρει απεριόριστα χωρίς κενή εκτέλεση.
-- Ορθογώνια τμήματα δυνατοτήτων: η μεταγλώττιση των `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` ελέγχεται ανεξάρτητα για καθένα· οι στόχοι εκτός Linux εξακολουθούν να μεταγλωττίζονται κανονικά, εξάγοντας μόνο το `LinuxError`.
+- Ορθογώνια feature slices: `uring`, `poll` και `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` μεταγλωττίζονται ανεξάρτητα μέσω feature gates· μη-Linux targets μεταγλωττίζονται σε άδειο crate, εξασφαλίζοντας ότι το upstream workspace μπορεί να ολοκληρώσει cross-platform checks.
+- Hardware & environment probing: το module `tune` διαβάζει `topology/core_type` και `cpu_capacity` για διάκριση Perf/Eff cores (απουσία αρχείου ή άγνωστη τιμή θεωρείται όλα Perf), ακολουθεί τον ancestor chain του cgroup v2 `cpu.max` (ή v1 `cpu,cpuacct` mount path `cpu.cfs_quota_us`) για CPU quota, και από ACPI platform state ή battery state καθορίζει low-power mode· το `profile_env` συναρμολογεί τα αποτελέσματα σε `ProfileEnv`. Το `probe_eff_cpu_li` παρέχει τη λίστα efficiency cores στην ίδια ανίχνευση, το `confine_eff_cpu` περιορίζει blocking workers σε αυτό το σύνολο, το `bind_local_numa` ρυθμίζει `MPOL_PREFERRED` για το NUMA node του πρώτου επιτρεπόμενου core, και caller με ήδη κληρονομημένη topologia χρησιμοποιεί `bind_local_numa_node` για άμεση specification του node· όταν το kernel δεν υποστηρίζει, δικαιώματα ανεπαρκή ή node out-of-range, επιστρέφει `false` χωρίς failure.
+- Κοινές Linux primitives: topologia, ρολόι, signal engine, batch directory scan, process spawn, shared memory, file watching και kernel TLS υλοποιούνται κεντρικά από το [hio_linux_sys](https://docs.rs/hio_linux_sys), αυτό το crate κάνει μόνο contract binding και re-export.
 
 ## Υπό όρους ενεργοποίηση δυνατοτήτων
 
-| Όνομα δυνατότητας            | Ενεργοποιεί επιπλέον                              | Νέες δυνατότητες                                                                                                                                                                   |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Προεπιλογή χωρίς δυνατότητες | Καμία                                             | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                                               |
-| `net`                        | Καμία                                             | Αραιός πίνακας σταθερών θέσεων αρχείων, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                                              |
-| `tcp`                        | `net`                                             | Υλοποίηση `TcpDriver`, διαχειριζόμενη λήψη πακέτων μέσω δακτυλίου ενταμιευτών (με αναπλήρωση μετά από `ENOBUFS`) και εφεδρική διαδρομή για εγγραφές μηδενικής αντιγραφής `SEND_ZC` |
-| `ktls`                       | Καμία (απαιτεί ταυτόχρονη ενεργοποίηση του `tcp`) | Εγκατάσταση κλειδιών `SOL_TLS` / `TCP_ULP` και `AsKtlsFd`                                                                                                                          |
-| `udp`                        | `net`                                             | Υλοποίηση `UdpDriver`, ομαδική αποστολή/λήψη 64 πακέτων, συνάθροιση τμημάτων GSO/GRO και γρήγορη διαδρομή ριπών χωρίς αποκλεισμό                                                   |
-| `uds`                        | `net`                                             | Υλοποίηση `UdsDriver`, ασύγχρονη εγκατάσταση συνδέσεων και αποστολή/λήψη για υποδοχές `AF_UNIX` με διαδρομή ή αφηρημένο όνομα                                                      |
-| `fs`                         | Καμία                                             | `LinuxFile`, ανάγνωση/εγγραφή σε συγκεκριμένη θέση μέσω `FsDriver`, `O_DIRECT`, `fsync`/`fdatasync`, προκατανομή και διαχείριση καταλόγων                                          |
+| Όνομα feature   | Συνεπαγόμενα              | Νέα ικανότητες                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Default feature | `uring`, `poll`       | Διπλό backend επιλέγιο                                                                                   |
+| `uring`  | —                    | `io_uring` ολοκληρωτικό loop, raw ring opcode `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` readiness loop                                                                             |
+| `net`    | —                    | Κοινά και των δύο backends `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`· `io_uring` fixed file slot table |
+| `tcp`    | `net`                 | `TcpDriver`· `io_uring` buffer-ring managed receive (με `ENOBUFS` refill) και `SEND_ZC`, `epoll` readiness-driven I/O   |
+| `ktls`   | —                    | `SOL_TLS` / `TCP_ULP` key installation· με `tcp` ενεργοποιημένο, `LinuxSock` υλοποιεί `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, 64-packet batch I/O και non-blocking burst fast path· `io_uring` επιπλέον GSO/GRO segment aggregation                   |
+| `uds`    | `net`                 | Υλοποίηση `UdsDriver`, `AF_UNIX` path και abstract socket async connect & I/O                                       |
+| `fs`     | —                    | `LinuxFile`, `FsDriver` positional I/O, `O_DIRECT`, `fsync`/`fdatasync`, pre-allocation και directory management            |
+| `signal` | —                    | `SignalDriver`, `LinuxSignal`· και τα δύο backends μοιράζονται `sigaction` handler και wake descriptor slot                   |
+| `shm`    | —                    | `ShmDriver` και `LinuxShm`                                                                      |
+| `proc`   | —                    | `ProcSpawnDriver`, `proc_spawn` και `proc_kill`                                                  |
+| `tty`    | —                    | `TtyDriver` και `LinuxRawGuard`                                                                 |
+| `watch`  | —                    | `WatchDriver`, directory watching, process exit wait και raw descriptor wait                                           |
 
-Όταν ενεργοποιούνται ταυτόχρονα τα `fs` και `tcp`, το `LinuxDriver` υλοποιεί επιπλέον το `SendFileDriver`, ολοκληρώνοντας μεταφορά μηδενικής αντιγραφής από αρχείο σε υποδοχή μέσω `splice`, με τη βοήθεια δεξαμενής σωληνώσεων.
+Απαιτείται τουλάχιστον `uring` ή `poll`, αλλιώς Linux target compilation αποτυγχάνει. Με ταυτόχρονο `fs` και `tcp`, το `LinuxDriver` υλοποιεί επιπλέον `SendFileDriver`: `io_uring` χρησιμοποιεί pipe-pool `splice`, `epoll` χρησιμοποιεί `sendfile`.
 
 ## Διάταξη αρχείων
 
+Αυτό το crate διατηρεί μόνο backend selection και portable handle layer, οι υλοποιήσεις των δύο event loops βρίσκονται στα αντίστοιχα backend crates.
+
 - `src/lib.rs`: οργάνωση μονάδων, υπό όρους ενεργοποίηση δυνατοτήτων και δημόσιες εξαγωγές από τη ρίζα του crate.
-- `src/error.rs`: το `LinuxError` και η μετατροπή του σε `io::Error`.
-- `src/topo.rs`: ανάλυση τοπολογίας `LinuxTopo` (με τήρηση των ποσοστώσεων cgroup/cpuset) και `LinuxClock`.
-- `src/uring/abi.rs`: δομές πυρήνα `io_uring`, σταθερές, `op_code` και περιλήψεις κλήσεων συστήματος.
-- `src/uring/ring.rs`: απεικόνιση μνήμης δακτυλίου και προώθηση κερσόρων υποβολής και ολοκλήρωσης.
-- `src/uring/mod.rs`: `LinuxPlatform` και υλοποίηση βρόχου συμβάντων `LinuxDriver`.
-- `src/wake.rs`: `LinuxWake` με ατομική σημαία εγρήγορσης, `eventfd` και αφύπνιση μέσω δακτυλίου μηνυμάτων.
-- `src/cancel.rs`: `UringOp`, μηχανή καταστάσεων ακύρωσης και ανάκτησης `OpFuture` και πρωτόγονες λειτουργίες χρονικού ορίου.
-- `src/net.rs`: αραιές σταθερές θέσεις αρχείων, `LinuxSock`, `UnboundSock`, `LinuxBufPool` και `NetDriver`.
-- `src/bufring.rs`: δακτύλιος ενταμιευτών `PbufRing` καταχωρισμένος στον πυρήνα και ανακύκλωση θέσεων.
-- `src/tcp.rs`: `TcpDriver`, διανυσματική αποστολή/λήψη και εγκατάσταση σύνδεσης με `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: διαχειριζόμενη λήψη πακέτων, αυτόματη αποκατάσταση του δακτυλίου ενταμιευτών από `ENOBUFS` και αποστολή μηδενικής αντιγραφής `SEND_ZC`.
-- `src/ktls.rs`: δομή κλειδιού `SOL_TLS` και `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, κωδικοποίηση/αποκωδικοποίηση μηνυμάτων ελέγχου GSO/GRO και αυτόματη εφεδρεία σε πυρήνες χωρίς υποστήριξη.
-- `src/uds.rs`: `UdsDriver` και ανακύκλωση περιγραφητών που ελήφθησαν για ορφανές συνδέσεις.
-- `src/fs.rs`: `LinuxFile` και πλήρες σύνολο ασύγχρονων πρωτόγονων λειτουργιών αρχείων, καταλόγων και συγχρονισμού μέσω `FsDriver`.
-- `src/splice.rs`: διαχείριση σωληνώσεων με δεξαμενή και `SendFileDriver`.
+- `src/tune.rs`: P/E core type και efficiency core list, cgroup CPU quota, low-power state και NUMA local binding probing.
+- `src/select/mod.rs`: `LinuxBackend` selection, one-shot probing, contract forwarding για `LinuxDriver` / `LinuxWake` / `LinuxPlatform` και όλα τα handle enums.
+- `src/select/net.rs`: Κοινά και των δύο backends `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, και `LinuxSock` `AsKtlsFd` key installation.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Forwarding των driver contracts στο τρέχον backend `io_uring` ή `epoll`.
+- Topologia, ρολόι, signal engine, batch directory scan, process spawn, shared memory, file watching και kernel TLS υλοποιούνται από hio_linux_sys, η crate root κάνει μόνο re-export `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` και kTLS interfaces.
+- Η ολοκληρωτική υλοποίηση `io_uring` (kernel ABI, ring, cancellation, wake, sockets, buffer ring και file primitives) βρίσκεται στο [hio_uring](https://docs.rs/hio_uring).
+- Η readiness-based υλοποίηση `epoll` βρίσκεται στο [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: επίδειξη αφύπνισης μεταξύ νημάτων, ασύγχρονης κενής λειτουργίας και επιστροφής ενταμιευτή μετά από χρονικό όριο.
 
 ## Χρήση και διεπαφές
@@ -59,7 +64,7 @@
 Το παρακάτω πλήρες, εκτελέσιμο παράδειγμα αντιστοιχεί στο `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Μεικτό ξύπνημα, ασύγχρονες nop και επιστροφή buffer με timeout σε έναν Linux event loop.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Εκτέλεση demo.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Οι raw nop και timeout slots υπάρχουν μόνο στο completion backend.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Τα συνηθισμένα συνήθη του συστήματος δεν κατέχουν ring, οπότε μπορούν μόνο να αυξήσουν τον event counter.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Οι ασύγχρονες nop ολοκληρώνονται μέσω του ίδιου loop.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Το timeout διατηρεί το buffer ενεργό και το επιστρέφει αμετάβλητο στην λήξη.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Επιλογή backend
+
+- Το `LinuxBackend::Auto` είναι default auto probing: η environment variable `HIO_LINUX_BACKEND` έχει προτεραιότητα, κατόπιν διαβάζεται το `/proc/sys/kernel/io_uring_disabled`, και τέλος γίνεται μία πραγματική `io_uring_setup` validation· το επιτυχώς δημιουργημένο ring χρησιμοποιείται απευθείας χωρίς επιπλέον probing ring.
+- Το `HIO_LINUX_BACKEND` δέχεται `auto`, `uring`, `io_uring`, `epoll` και `poll`, άλλες τιμές επιστρέφουν `InvalidInput`.
+- Το `LinuxDriver::with_backend` επιτρέπει explicit backend enforcement· request για backend που δεν συμπεριλαμβάνεται στη compilation επιστρέφει `Unsupported`.
+- Το `LinuxDriver::backend` επιστρέφει το πραγματικά χρησιμοποιούμενο `IoUring` ή `Epoll`.
+- Το `LinuxPlatform::new_driver` ισοδύναμο με `LinuxDriver::new`, χρησιμοποιεί auto mode.
+
 ### Βασική μονάδα οδήγησης και αφύπνιση μεταξύ πυρήνων
 
 - Το `LinuxPlatform` υλοποιεί το `Platform` και, μέσω του `new_driver`, δημιουργεί ένα `Rc<LinuxDriver>` δεσμευμένο στο τρέχον νήμα και ένα `LinuxWake` που μπορεί να μεταφερθεί μεταξύ νημάτων.
-- Το `LinuxDriver` υλοποιεί το `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) και παρέχει `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` καθώς και μέθοδοι παρατήρησης κατάστασης (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- Το `LinuxWake` υλοποιεί το `RemoteWake`· το `wake` προορίζεται για συνήθη νήματα, ενώ το `wake_from_core`, όταν το νήμα κλήσης κατέχει τη μονάδα οδήγησης, προτιμά την απευθείας παράδοση μέσω δακτυλίου μηνυμάτων.
+- Το `LinuxDriver` υλοποιεί `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) και παρέχει `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` και status observation methods (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Το `epoll` backend δεν έχει raw ring slots, αυτά τα observation methods επιστρέφουν zero ή `false`, και submit methods επιστρέφουν `Unsupported`.
+- Το `LinuxWake` υλοποιεί `RemoteWake`, `wake` για συνηθισμένα threads, `wake_from_core` όταν το caller thread κατέχει driver και και τα δύο ends είναι `io_uring` προτιμά message ring direct dispatch, αλλιώς fallback `eventfd`.
 - Το `op_code` παρέχει πρόσβαση στις σταθερές κωδικών λειτουργίας `io_uring` που χρησιμοποιούν οι εσωτερικοί ανιχνευτές.
 
 ### Ανίχνευση τοπολογίας και ρολόι
@@ -142,10 +156,10 @@ fn main() {}
 
 Απαιτείται η ενεργοποίηση της δυνατότητας `net`.
 
-- Το `UnboundSock` ενθυλακώνει τον υποκείμενο περιγραφητή υποδοχής που δεν είναι συνδεδεμένος με συγκεκριμένο δακτύλιο `io_uring` (υλοποιεί τα `AsRawFd` και `AsFd`, ενώ τα `domain` / `sock_type` επιτρέπουν την επιθεώρηση της οικογένειας πρωτοκόλλων και του τύπου) και μπορεί να μετακινηθεί στον πυρήνα προορισμού μέσω `sock_adopt`.
-- Το `LinuxSock` διαθέτει προαιρετικό δείκτη σταθερής θέσης αρχείου (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`) και, κατά την καταστροφή του, απεγγράφει αυτόματα τη θέση και κλείνει τον περιγραφητή.
-- Τα `LinuxBufPool` και `LinuxManagedBuf` παρέχουν ενταμιευτές λήψης που διαχειρίζονται μέσω αρένας σελίδων· υποστηρίζουν καταχώριση δακτυλίου ενταμιευτών στον πυρήνα (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- Το `LinuxDriver` υλοποιεί το `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, προεπιλεγμένη `sock_drop`) και παρέχει σταθερό πίνακα παρατήρησης αρχείων και διεπαφή ελέγχου (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- Το `UnboundSock` encapsulates raw socket descriptor που δεν έχει ακόμα bind σε συγκεκριμένο event loop (υλοποιεί `AsRawFd` και `AsFd`, `domain` / `sock_type` για protocol family και type), μπορεί να migrate στο target core μέσω `sock_adopt`.
+- Το `LinuxSock` αποτελείται από `io_uring` ή `epoll` variant, παρέχει `raw_fd`, `domain`, `sock_type` και `detach_fd`· το `io_uring` variant έχει επίσης fixed file slot index `fixed_idx`, που auto-unregister και close descriptor στην ownership drop.
+- Τα `LinuxBufPool` και `LinuxManagedBuf` παρέχουν page-arena managed receive buffers, με observation `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`· το `io_uring` variant έχει επίσης `pbuf_active`, `enobuf_cnt` και direct `alloc`, το `epoll` variant κάνει on-demand rental μέσω kernel byte hints.
+- Και τα δύο backends του `LinuxDriver` υλοποιούν `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, default `sock_drop`)· fixed file table observation (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) επιστρέφει zero στο `epoll`.
 
 ### Μεταφορά TCP και κρυπτογράφηση πυρήνα
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### Λειτουργίες αρχείων και αποστολή μηδενικής αντιγραφής
 
-- Με την ενεργοποίηση του χαρακτηριστικού `fs`, εξάγονται `LinuxFile` (`raw_fd` και `AsRawFd`), το `LinuxDriver` υλοποιεί το `FsDriver`, παρέχοντας ανίχνευση `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (το `SyncMode::Data` και `SyncMode::Barrier` περνούν από `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, προεπιλεγμένη `file_drop`, καθώς και `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Με την ταυτόχρονη ενεργοποίηση των `fs` και `tcp`, το `LinuxDriver` υλοποιεί το `SendFileDriver::send_file_raw`, αποθηκεύει στην κρυφή μνήμη ζεύγη σωληνώσεων ανά πυρήνα και μεταφέρει ασύγχρονα περιοχές αρχείου σε υποδοχή ροής μέσω `splice`.
+- Με το `fs` feature enabled, export `LinuxFile` (`raw_fd` και `AsRawFd`), `LinuxDriver` υλοποιεί `FsDriver`, `Cap::direct_io` truthy, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (στο `io_uring`, `SyncMode::Data` και `SyncMode::Barrier` χρησιμοποιούν `IORING_FSYNC_DATASYNC`, στο `epoll` αντίστοιχα `fdatasync`, `SyncMode::Full` χρησιμοποιεί `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default `file_drop`, και `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Με ταυτόχρονο `fs` και `tcp`, `LinuxDriver` υλοποιεί `SendFileDriver::send_file_raw`: `io_uring` cache-άρει per-core pipe pairs και asynchronously μεταφέρει file regions μέσω `splice` σε streaming socket, `epoll` χρησιμοποιεί `sendfile(2)` για την ίδια zero-copy transmission.
+- `io_uring` supports fixed buffers: `register_buf_li` registers `IORING_REGISTER_BUFFERS` μέσω `IoSliceRaw` list, `file_read_fixed_at` και `file_write_fixed_at` χρησιμοποιούν slot index για `READ_FIXED` / `WRITE_FIXED`, εξοικονομώντας per-transfer page lock overhead· `unregister_buf_li` deregisters, και στην driver destruction γίνεται auto-deregistration πριν από το ring close.
+- `register_buf_li` είναι `unsafe` method: κατά τη διάρκεια registration, buffer addresses και lengths πρέπει να παραμένουν valid, δεν μπορούν να free ή reallocate. Το `epoll` backend δεν έχει fixed buffer table, registration επιστρέφει `Unsupported`, deregistration είναι no-op.
 
 ### Διασταυρούμενη μεταγλώττιση εκτός Linux
 
-Σε στόχους εκτός Linux δεν εξάγονται τύποι μονάδων οδήγησης, δικτύου και αρχείων· διατηρούνται μόνο τα `LinuxError` και `From<LinuxError> for io::Error`, διασφαλίζοντας ότι ο χώρος εργασίας ανώτερου επιπέδου μπορεί να μεταγλωττίζεται και να ελέγχεται για πολλαπλές πλατφόρμες σε περιβάλλοντα macOS, Windows κ.ά.
+Σε non-Linux targets, δεν export driver, network και file types, το body του crate είναι άδειο, εξασφαλίζοντας ότι το upstream workspace μπορεί να complete cross-platform compilation και checks σε macOS, Windows κ.ά.

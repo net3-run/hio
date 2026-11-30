@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Backend Linux do runtime hio, implementado directamente sobre a interface de kernel orixinal `io_uring`, que fornece ao bucle de execución dun só núcleo sondaxe de topoloxía, espertar híbrido, slots de ficheiro fixos, TCP, TLS de kernel, procesamento por lotes e agregación de segmentos UDP, sockets de dominio Unix e primitivas asíncronas de ficheiros.
+O backend de Linux do tempo de execución de hio, que ofrece ao mesmo tempo un bucle de eventos de tipo completamento con `io_uring` e un bucle de eventos de tipo listaxe con `epoll`, e proporciona ao bucle de execución mononúcleo detección de topoloxía, despertamento entre fíos, franxos de ficheiro fixo, TCP, TLS de kernel, procesamento por lotes e agregación de segmentación de UDP, sockets de dominio Unix e primitivas asíncronas de ficheiro.
 
-As solicitudes de kernel de tipo completado manteñen o buffer e o estado do descritor ata o retorno, mentres que os fíos de sistema normais non pertencen a ningún anel. `hio_linux` fixa as instancias de anel, os slots en voo e as pools de buffers nun único núcleo de traballo, e só comparte entre fíos o identificador de espertar `LinuxWake`; o espertar pasa preferentemente polo indicador atómico de espertar compartido, e os núcleos de traballo do mesmo proceso poden entregar eventos de finalización directamente a través do anel de mensaxes.
+Unha publicación selecciona automaticamente o backend segundo o entorno de execución: kernels novos usan `io_uring`, kernels antigos ou contedores restringidos caen a `epoll`. Dous bucles comparten o mesmo conxunto de tipos públicos; `LinuxDriver` e cada mango son enum de backend en tempo de compilación, sen que a capa de protocolo necesite coñecer a implementación real.
+
+As peticións de kernel de tipo completamento manteñen o buffer e o estado do descritor ata que rematan; os fíos de sistema xerais non pertencen a ningún anel. `hio_linux` fixa as instancias de anel, os franxos en voo e as pools de buffer nun único núcleo de traballo, e só comparte entre fíos o mango de despertamento `LinuxWake`; o despertamento usa prioritariamente unha bandexa atómica compartida de estado desperto, e os núcleos de traballo do mesmo proceso poden entregar eventos de completamento directamente a través do anel de mensaxes.
 
 ## Características principais
 
+- Adaptación automática de dual backend: `LinuxBackend` distingue entre automático, `io_uring` forzado e `epoll` forzado; o modo automático garda a conclusión da detección nunha caché de tres estados a nivel de proceso (descoñecido, dispoñible, non dispoñible). Cando é descoñecido, consulta primeiro `io_uring_disabled` antes de crear o anel de facto; se ten éxito, regístrase como dispoñible, se se rexeita por capacidade, regístrase como non dispoñible; cando é dispoñible, créase o anel directamente, se se desactiva en tempo de execución, cámbiase a non dispoñible; cando é non dispoñible, úsase `epoll` directamente. Unha escasez de recursos transitoria só fai caer o backend, non altera a caché.
+- Fallo implica retroceso: cando `io_uring_setup` devolve `ENOSYS`, `EPERM`, `EACCES` ou `EINVAL`, regístrase como permanentemente non dispoñible e móse a `epoll`; os sistemas con `io_uring_disabled=2` non se detectan. Os erros restantes, excepto a escasez transitoria, lánzanse tal cal e non se cachéan.
+- Os mangos dan erro inmediato entre backends: entregar un socket ou ficheiro do bucle `epoll` ao conductor `io_uring` produce `InvalidInput`, sen tocar descritores que non pertencen a ese bucle.
 - Interface de kernel sen envoltorio: os elementos da cola de submisión, os elementos da cola de finalización e as cabeceiras de anel compartidas mapéanse byte a byte segundo a ABI do kernel, validados por asercións de tamaño e desprazamento en tempo de compilación, sen pasar por bibliotecas de envoltorio de terceiros.
 - Negociación progresiva de características: a inicialización do anel retrocede os indicadores `EINVAL` segundo o grao de soporte da versión do kernel; tanto a sondaxe de códigos de operación como o rexistro de descritores de anel actívanse con esforzo e, cando faltan, volven á ruta xenérica.
 - Espertar híbrido entre núcleos: `LinuxWake` mantén a bandeira de espertar, `eventfd` e o descritor do anel destino; se o núcleo destino non está durmido non se dispara ningunha chamada ao sistema, e entre núcleos de traballo dáse prioridade á entrega de cero handles `IORING_OP_MSG_RING`, mentres que os fíos normais retroceden a `eventfd`.
@@ -17,41 +20,43 @@ As solicitudes de kernel de tipo completado manteñen o buffer e o estado do des
 - Busca única de posicións: os eventos de finalización usan unha única chamada a `get_checked_mut` para validar a xeración e obter a posición á vez; as finalizacións correspondentes a posicións xa liberadas ou obsoletas descártanse directamente, sen repetir a busca na táboa。
 - Destrución sincrónica: `LinuxFile` e `LinuxSock` comparten un `Rc<OwnedFd>` de fío único e cada operación en curso conserva un clon; `Drop` cancela e libera de forma segura no fío chamante mediante os `file_drop` / `sock_drop` predeterminados, sen poñer tarefas na cola。
 - Recuperación condicional en repouso: `has_dirty_reclaim` só se establece en verdadeiro cando o slab contén páxinas recuperables, hai un hook de recuperación rexistrado ou os búferes aparcados superan o límite de retención; así, o bucle inactivo pode bloquearse indefinidamente sen espera activa。
-- Fatías de características ortogonais: `net`, `tcp`, `udp`, `uds`, `fs` e `ktls` compílanse con portas independentes; os obxectivos non Linux aínda poden compilarse normalmente, exportando só `LinuxError`.
+- Cortes de funcións ortogonais: `uring`, `poll` e `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` compílanse cada un con control de porta independente; os obxectivos non-Linux compílense como biblioteca baleira, garantindo que o espazo de traballo superior poida completar a comprobación transplataforma.
+- Detección de hardware e entorno: o módulo `tune` le `topology/core_type` e `cpu_capacity` para distinguir núcleos Perf/Eff (se o ficheiro non existe ou o valor é descoñecido, todos se consideran Perf), xulga a cota de CPU a través da cadea de antepasados de `cpu.max` do cgroup v2 deste proceso (ou `cpu.cfs_quota_us` baixo o montaxe v1 de `cpu,cpuacct`), e determina o modo de baixo consumo desde o perfil de plataforma ACPI ou o estado da batería; `profile_env` monta o resultado nun `ProfileEnv`. `probe_eff_cpu_li` fornece a lista de núcleos de eficiencia na mesma detección, `confine_eff_cpu` limita os fíos de traballo bloqueantes a ese conxunto, `bind_local_numa` establece `MPOL_PREFERRED` para o nodo NUMA do primeiro núcleo permitido; os chamadores que xa teñen a topoloxía usan `bind_local_numa_node` para especificar o nodo directamente; se o kernel non o soporta, faltan permisos ou o nodo está fóra de rango, devólvese `false` sen fallar.
+- Primitivas Linux compartidas: a topoloxía, o reloxo, o motor de sinais, o escaneo de directorios por lotes, a xeración de procesos, a memoria compartida, a monitorización de ficheiros e o TLS de kernel están implementados centralmente en [hio_linux_sys](https://docs.rs/hio_linux_sys); este crate só fai a ligadura do contrato e a reexportación.
 
 ## Portas de características
 
-| Nome da característica             | Activa tamén                          | Capacidades engadidas                                                                                                                                  |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Característica baleira por defecto | Ningunha                              | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                   |
-| `net`                              | Ningunha                              | Táboa dispersa de slots de ficheiro fixos, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                               |
-| `tcp`                              | `net`                                 | Implementación de `TcpDriver`, recepción xestionada do anel de buffers (incluída a recarga de `ENOBUFS`) e retroceso da escritura cero-copia `SEND_ZC` |
-| `ktls`                             | Ningunha (cómpre activar tamén `tcp`) | Instalación de chaves `SOL_TLS` / `TCP_ULP` e `AsKtlsFd`                                                                                               |
-| `udp`                              | `net`                                 | Implementación de `UdpDriver`, envío e recepción por lotes de 64 paquetes, agregación de segmentos GSO/GRO e ruta rápida de ráfaga non bloqueante      |
-| `uds`                              | `net`                                 | Implementación de `UdsDriver`, conexión e envío/recepción asíncronos de sockets `AF_UNIX` de camiño e abstractos                                       |
-| `fs`                               | Ningunha                              | `LinuxFile`, lectura/escritura posicionada de `FsDriver`, `O_DIRECT`, `fsync`/`fdatasync`, preasignación e xestión de directorios                      |
+| Nome de función   | Activa en cadea              | Nova capacidade                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Funcións por defecto | `uring`, `poll`       | Dual backend seleccionable                                                                                   |
+| `uring`  | Ningunha                    | Bucle de completamento de `io_uring`, código de operación de anel crudo `op_code`                                                  |
+| `poll`   | `hio_epoll`           | Bucle de listaxe de `epoll`                                                                             |
+| `net`    | Ningunha                    | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` compartidos por dous backends; taula de franxos de ficheiro fixo de `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` recepción xestionada polo anel de buffer (inclúe reposición `ENOBUFS`) e `SEND_ZC`, `epoll` transmisión/recepción guiada por listaxe   |
+| `ktls`   | Ningunha                    | Instalación de claves `SOL_TLS` / `TCP_ULP`; cando `tcp` tamén está activo, `LinuxSock` implementa `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, transmisión/recepción por lotes de 64 pacotes e camiño rápido de ráfaga non bloqueante; `io_uring` ten ademais agregación de segmentación GSO/GRO                   |
+| `uds`    | `net`                 | Implementación de `UdsDriver`, conexión e transmisión asíncronas de camiños e sockets abstractos `AF_UNIX`                                       |
+| `fs`     | Ningunha                    | `LinuxFile`, `FsDriver` lectura/escrita por posición fixa, `O_DIRECT`, `fsync`/`fdatasync`, preasignación e xestión de directorios            |
+| `signal` | Ningunha                    | `SignalDriver`, `LinuxSignal`; dous backends comparten o manexo `sigaction` e o frango de descritor de despertamento                   |
+| `shm`    | Ningunha                    | `ShmDriver` e `LinuxShm`                                                                      |
+| `proc`   | Ningunha                    | `ProcSpawnDriver`, `proc_spawn` e `proc_kill`                                                  |
+| `tty`    | Ningunha                    | `TtyDriver` e `LinuxRawGuard`                                                                 |
+| `watch`  | Ningunha                    | `WatchDriver`, monitorización de directorios, espera de fin de proceso e espera de descritores crús                                           |
 
-Cando se activan á vez `fs` e `tcp`, `LinuxDriver` implementa adicionalmente `SendFileDriver`, que mediante un pool de pipes e `splice` realiza a transferencia cero-copia de ficheiros a sockets.
+Necesítase polo menos `uring` ou `poll`, doutro xeito a compilación do obxectivo Linux fallará. Cando `fs` e `tcp` están activos xuntos, `LinuxDriver` implementa ademais `SendFileDriver`: `io_uring` usa `splice` do pool de tubos, `epoll` usa `sendfile`.
 
 ## Estrutura de ficheiros
 
+Este crate só mantén a selección de backend e a capa de mangos portátiles; as implementaciones dos dous bucles de eventos están nos seus respectivos crates de backend.
+
 - `src/lib.rs`: organización de módulos, portas de características e exportacións públicas da raíz do crate.
-- `src/error.rs`: `LinuxError` e a conversión a `io::Error`.
-- `src/topo.rs`: análise de topoloxía de `LinuxTopo` (respectando as cotas de cgroup/cpuset) e `LinuxClock`.
-- `src/uring/abi.rs`: estruturas do kernel `io_uring`, constantes, `op_code` e envoltorios de chamadas ao sistema.
-- `src/uring/ring.rs`: mapeamento de memoria do anel, avance dos cursores de submisión e finalización.
-- `src/uring/mod.rs`: implementación do bucle de eventos de `LinuxPlatform` e `LinuxDriver`.
-- `src/wake.rs`: implementación de `LinuxWake` con bandeira atómica de espertar, `eventfd` e anel de mensaxes.
-- `src/cancel.rs`: máquina de estados de cancelación e recollida de `UringOp` e `OpFuture`, e primitivas de tempo de espera.
-- `src/net.rs`: slots de ficheiro fixos dispersos, `LinuxSock`, `UnboundSock`, `LinuxBufPool` e `NetDriver`.
-- `src/bufring.rs`: anel de buffers rexistrado no kernel `PbufRing` e recuperación de slots.
-- `src/tcp.rs`: `TcpDriver`, envío/recepción vectorial e conexión con `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: recepción xestionada, autoreparación de `ENOBUFS` no anel de buffers e envío cero-copia con `SEND_ZC`.
-- `src/ktls.rs`: estruturas de chaves `SOL_TLS` e `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, codificación e decodificación de mensaxes de control GSO/GRO e retroceso automático en kernels non dispoñibles.
-- `src/uds.rs`: `UdsDriver` e recuperación de descritores de recepción de conexións orfas.
-- `src/fs.rs`: `LinuxFile` e o conxunto completo de primitivas asíncronas de ficheiros, directorios e sincronización de `FsDriver`.
-- `src/splice.rs`: xestión do pool de pipes e `SendFileDriver`.
+- `src/tune.rs`: tipo de núcleo P/E e lista de núcleos de eficiencia, cota de CPU de cgroup, estado de baixo consumo e detección de ligadura local de NUMA.
+- `src/select/mod.rs`: selección de `LinuxBackend`, detección única, reenvío do contrato de `LinuxDriver` / `LinuxWake` / `LinuxPlatform` e dos enums de cada mango.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` compartidos por dous backends, así como a instalación por tecla de `AsKtlsFd` en `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: reenvían os contratos de cada conductor ao `io_uring` ou `epoll` segundo o backend actual.
+- A topoloxía, o reloxo, o motor de sinais, o escaneo de directorios por lotes, a xeración de procesos, a memoria compartida, a monitorización de ficheiros e o TLS de kernel están implementados en hio_linux_sys; a raíz do crate só reexporta `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` e a interface de kTLS.
+- A implementación de tipo completamento de `io_uring` (ABI de kernel, anel, cancelamento, despertamento, sockets, anel de buffer e primitivas de ficheiro) está en [hio_uring](https://docs.rs/hio_uring).
+- A implementación de tipo listaxe de `epoll` está en [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: demostración de espertar entre fíos, operacións baleiras asíncronas e devolución de buffers por tempo de espera.
 
 ## Uso e interface
@@ -59,7 +64,7 @@ Cando se activan á vez `fs` e `tcp`, `LinuxDriver` implementa adicionalmente `S
 O seguinte exemplo completo e executable corresponde a `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Despertamento mixto, operación nula asíncrona e devolución de buffer con tempo de espera nun único bucle de eventos Linux.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Demostración de execución.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // As operacións nulas crús e os franxos de tempo de espera só existen no backend de tipo completamento.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Os fíos de sistema xerais non teñen un anel, polo que só poden incrementar o contador de eventos.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // A operación nula asíncrona complétaase no mesmo bucle.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // O tempo de espera mantén o buffer activo; ao expirar, devólvese tal cal.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Selección de backend
+
+- `LinuxBackend::Auto` fai detección automática por defecto: a variable de entorno `HIO_LINUX_BACKEND` ten prioridade, a continuación léese `/proc/sys/kernel/io_uring_disabled`, e por último vérficase cunha chamada real a `io_uring_setup`; o anel establecido con éxito úsase directamente, sen crear un anel de detección adicional.
+- `HIO_LINUX_BACKEND` acepta `auto`, `uring`, `io_uring`, `epoll` e `poll`; outros valores devolven `InvalidInput`.
+- `LinuxDriver::with_backend` permite forzar explicitamente o backend; se se pide un backend non compilado, devólvese `Unsupported`.
+- `LinuxDriver::backend` devolve o `IoUring` ou `Epoll` realmente en uso.
+- `LinuxPlatform::new_driver` equivale a `LinuxDriver::new`, usando o modo automático.
+
 ### Controlador básico e espertar entre núcleos
 
 - `LinuxPlatform` implementa `Platform`; mediante `new_driver` crea un `Rc<LinuxDriver>` ligado ao fío actual e un `LinuxWake` que se pode transmitir entre fíos.
-- `LinuxDriver` implementa `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) e ofrece `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res`, así como métodos de observación do estado (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`)。
-- `LinuxWake` implementa `RemoteWake`; `wake` úsase desde fíos normais e `wake_from_core` prioriza a entrega directa polo anel de mensaxes cando o fío chamador posúe o controlador.
+- `LinuxDriver` implementa `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) e fornece `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` e métodos de observación de estado (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). O backend `epoll` non ten franxos de anel crús; estes métodos de observación devolven cero ou `false`, e os métodos de submission devolven `Unsupported`.
+- `LinuxWake` implementa `RemoteWake`; `wake` está dispoñible para fíos xerais, e `wake_from_core` usa prioritariamente a entrega directa a través do anel de mensaxes cando o fío que chama ten o conductor e ambos os extremos son `io_uring`, en caso contrario retrocede a `eventfd`.
 - `op_code` expón as constantes de código de operación de `io_uring` usadas polas sondas internas.
 
 ### Sondaxe de topoloxía e reloxo
@@ -142,10 +156,10 @@ fn main() {}
 
 Cómpre activar a característica `net`.
 
-- `UnboundSock` encapsula un descritor de socket subxacente non vinculado a un anel `io_uring` concreto (implementa `AsRawFd` e `AsFd`; `domain` / `sock_type` permiten consultar a familia de protocolos e o tipo), e pódese migrar ao núcleo destino mediante `sock_adopt`.
-- `LinuxSock` leva opcionalmente un índice de slot de ficheiro fixo (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); ao se destruír por propiedade, desrexistra automaticamente o slot e pecha o descritor.
-- `LinuxBufPool` e `LinuxManagedBuf` fornecen buffers de recepción xestionados por áreas de páxina; admiten o rexistro no anel de buffers do kernel (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` implementa `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close` e o `sock_drop` predeterminado) e ofrece interfaces de observación da táboa de ficheiros fixos e de sondaxe (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`)。
+- `UnboundSock` encapsula o descritor de socket subxacente aínda non ligado a un bucle de eventos concreto (implementa `AsRawFd` e `AsFd`; `domain` / `sock_type` amosan a familia e o tipo de protocolo), e pódese migrar ao núcleo obxectivo mediante `sock_adopt`.
+- `LinuxSock` consta de variantes de `io_uring` ou `epoll` e fornece `raw_fd`, `domain`, `sock_type` e `detach_fd`; a variante `io_uring` ten ademais o índice de frango de ficheiro fixo `fixed_idx`, que se desregistra automaticamente ao despoñarse da propiedade e pecha o descritor.
+- `LinuxBufPool` e `LinuxManagedBuf` proporcionan buffers de recepción xestionados por arena de páxinas, con observables `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; a variante `io_uring` ten ademais `pbuf_active`, `enobuf_cnt` e `alloc` directa, mentres que a variante `epoll` aluga buffer baixo demanda mediante avise de bytes do kernel.
+- Os dous backends de `LinuxDriver` implementan `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` por defecto); a observación da taula de ficheiros fixos (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) devolve cero baixo `epoll`.
 
 ### Transporte TCP e cifrado do kernel
 
@@ -167,9 +181,11 @@ Cómpre activar a característica `uds`.
 
 ### Operacións de ficheiro e envío cero-copia
 
-- Coa característica `fs` activada, expórtase `LinuxFile` (`raw_fd` e `AsRawFd`), `LinuxDriver` implementa `FsDriver` e ofrece a comprobación `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (tanto `SyncMode::Data` como `SyncMode::Barrier` usan `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, o `file_drop` predeterminado e tamén `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` e `fs_read_dir`。
-- Cando se activan á vez `fs` e `tcp`, `LinuxDriver` implementa `SendFileDriver::send_file_raw`, que cachea pares de pipes dentro do núcleo e move asíncronamente intervalos de ficheiro a sockets de fluxo mediante `splice`.
+- Coa función `fs` activa, expórtase `LinuxFile` (`raw_fd` e `AsRawFd`); `LinuxDriver` implementa `FsDriver`, `Cap::direct_io` é verdadeiro, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (baixo `io_uring`, `SyncMode::Data` e `SyncMode::Barrier` usan `IORING_FSYNC_DATASYNC`; baixo `epoll`, corresponde a `fdatasync`; `SyncMode::Full` usa `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` por defecto, así como `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Cando `fs` e `tcp` están activos xuntos, `LinuxDriver` implementa `SendFileDriver::send_file_raw`: `io_uring` garde tubos emparellados no interior do núcleo e traslada asíncronamente intervalos de ficheiro ao socket de fluxo mediante `splice`; `epoll` usa `sendfile(2)` para completar o mesmo envío sen copia.
+- `io_uring` soporta buffers fixos: `register_buf_li` rexistra `IORING_REGISTER_BUFFERS` cunha lista de `IoSliceRaw`; `file_read_fixed_at` e `file_write_fixed_at` operan por índice de frango mediante `READ_FIXED` / `WRITE_FIXED`, evitando o custo de peche de páxinas en cada transferencia; `unregister_buf_li` desregistra, e tamén se desregistra automaticamente ao destruír o conductor antes de pechar o anel.
+- `register_buf_li` é un método `unsafe`: durante a rexistro, o enderezo e a lonxitude do buffer deben manterse válidos, sen poder ser liberados nin reasignados. O backend `epoll` non ten taula de buffers fixos; a rexistro devolve `Unsupported` e a desrexistro é unha operación nula.
 
 ### Compilación cruzada non Linux
 
-En obxectivos non Linux non se exportan os tipos de controlador, rede e ficheiros; só se conserva `LinuxError` e `From<LinuxError> for io::Error`, para garantir que o espazo de traballo superior poida realizar compilación e comprobación multiplataforma en contornos como macOS e Windows.
+Nos obxectivos non-Linux non se exportan tipos de conductor, rede nin ficheiro; o corpo do crate está baleiro, garantindo que o espazo de traballo superior poida completar a compilación e a comprobación transplataforma en entornos como macOS, Windows, etc.

@@ -1,5 +1,3 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
 Lapisan sistem fail asinkron hio.
@@ -21,31 +19,30 @@ Semua parameter laluan mempunyai kitaran hayat masing-masing. Laluan setempat be
 - Pemandu sebagai konteks: `OpenOpt::new(driver)` mengingati pemandu, `open` terus mengembalikan `File`; `File` serentak melaksanakan `AsyncReadAtRent`, `AsyncWriteAtRent`, dan `AsDriverFile`, baca mengikut anjakan tidak menggerakkan kursor, beberapa pembaca boleh berkongsi handle yang sama.
 - Tiga tahap segerak: `sync_data` hanya membasuh data, `sync_barrier` menulis metadata bersama ke cakera, `sync_all` berjalan sehingga ke cache tulis peranti (iaitu `F_FULLFSYNC` pada macOS).
 - Pemunggungan sektor automatik: `DirectBufWriter` memegang penampan selari-sektor secara dalaman, sektor penuh ditulis terus ke cakera, semasa `flush` blok terakhir dilengkapkan mengikut `FlushMode`—isi kosong, atau baca semula sektor asal untuk mengekalkan pita belakangnya. Tiada alokasi tumpukan dalam laluan panas.
-- Baca/tulis aliran berkolam: `FileBufReader` dan `FileBufWriter` meminjam blok dari [BufPool](https://docs.rs/hio_buf) mengikut keperluan, kosongkan terus kembalikan, handle yang menganggur tidak mengambil memori.
+- Baca/tulis strim berkolasi: `FileBufReader` dan `FileBufWriter` meminjam blok dari [BufPool](https://docs.rs/hio_buf) mengikut keperluan, dikembalikan sebaik dikosongkan, pemegang terbiar tidak mengambil memori.
 - Salinan sifar tanpa ketergantungan silang: `send_file` hanya mengikat `SendFileDriver`, `AsDriverFile`, dan `AsDriverSock`, semak dulu bahawa fail dan soket berasal dari pemandu yang sama, kemudian menyerahkan kepada backend untuk mencetuskan `sendfile`, `SPLICE`, atau `TransmitFile`; oleh itu, pakej ini tidak bergantung kepada mana-mana pakej protokol rangkaian.
 - Pemilikan linear pemegang: `close` menggunakan pemegang dan menunggu penutupan asinkron oleh pemacu; destruktor pula membebaskan pemegang secara segerak pada benang pemanggil melalui `file_drop`, tanpa sebarang peruntukan dan tanpa bergantung pada pelaksana.
 
-## Struktur Modul
+## Susunan fail
 
-- `src/error.rs`: cabang `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` bagi `FsError`, alias `Result` dan penukaran kepada `std::io::Error`.
+- `src/error.rs`: cabang `Io`, `InvalidSectorSize`, `DriverMismatch` bagi `FsError`, alias `Result` dan penukaran kepada `std::io::Error`.
 - `src/opt.rs`: pembina berantai `OpenOpt`, meliputi baca/tulis, cipta, cipta eksklusif, potong, tambah, tulis terus, bebas cache, dan bit keizinan.
 - `src/file.rs`: pembukaan `File`, pemindahan tetapan, baca isi dan tulis kosong, segerak, potong, simpan, petua, metadata, dan penutupan.
 - `src/op.rs`: fungsi bebas baca/tulis fail penuh dan pengurusan direktori, menerima pemandu dan laluan.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, dan `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` dan `FileBufWriter`, kitaran cuba semula gangguan dan pengecoran berkongsi.
+- `src/watch.rs`: `FileWatch`, mengehadkan pemantauan direktori kepada satu nama fail sahaja.
 - `src/send_file.rs`: `send_file` dan `send_file_fallback`.
 - `examples/fs_direct.rs`: demontrasi lengkap menulis potongan ganjil secara tidak ditampon, kemudian baca semula melalui pembaca berkolam untuk pengesahan.
 
-## Contoh Penggunaan
+## Penggunaan dan antaramuka
 
 Contoh lengkap boleh laksana di bawah sepadan dengan `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Menukar blok pecahan berpanjang ganjil ke dalam fail tidak dibuf melalui penulis selaras sektor, kemudian dibaca semula melalui pembaca berkolasi.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Backend simulasi menyimpan keseluruhan contoh dalam memori, jadi tidak perlu menyentuh penerangan sebenar untuk melaksanakan dalam apa jua persekitaran. Setiap future didorong oleh
+//! gelung kecil di bawah, tanpa perlu crate pelakun.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Saiz blok pecahan yang diberi kepada penulis, semua tidak selaras sektor.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Direktori yang ditulis oleh contoh.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Poll `fut` antara langkah gelung, mendorongnya hingga selesai.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Sebelum backend menyatakan sokongan, backend simulasi akan menolak pembukaan tidak dibuf.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Blok pecahan sepanjang apa jua, digabungkan secara strim menjadi sektor penuh.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Mempotong padding sifar sektor terakhir kembali ke panjang logik.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Dibaca semula sekali melalui satu blok kolam, tepat mendapatkan byte-byte tersebut.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` mengeluarkan `hio_trait::OpenOpt` asas, `driver` mengeluarkan pemandu yang terikat.
+`raw_opt` mengambil `hio_trait::OpenOpt` asas, `driver` mengambil pemacu yang diikat.
 
 ### Pemindahan Tetapan dan Pengurusan Stor
 

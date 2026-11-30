@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-ຊັ້ນພື້ນຖານຂອງ buffer ໃນ runtime ຂອງ hio, ສະໜອງ aligned storage, compact view, non-atomic local ownership, page-aligned page block pool, ແລະ read/write combinator ທີ່ບໍ່ຕ້ອງ boxing ໃຫ້ single-core event loop.
+hio ສ່ວນຫຼັກຂອງ buffer ໃນ runtime, ໃຫ້ບໍລິການ aligned storage, compact view, non-atomic local owner, page-aligned block pool, ແລະ box-free read/write combinator ໃຫ້ single-core event loop.
 
-ການສຳພັດອ່ານຂຽນແບບ completion ທີ່ kernel ດຶງຖື buffer ໄວ້ນັ້ນ, user-space ບໍ່ສາມາດມີ exclusive pointer ໄດ້, ເມື່ອ return ກັບມາ buffer ຕ້ອງຖືກ hand over ກັບໄປດັ່ງເກົ່າ. `hio_buf` ບັນລຸ constraints ເຫຼົ່ານີ້ເປັນ type: address ບໍ່ປ່ຽນໃນ lifecycle, ownership ຖືກ hand over ທັງໂຕ ແລ້ວ reconstruct, ທັງ failure ຫຼື cancel ບໍ່ leak allocation.
+ການເອີ້ງ read/write ແບບ completion, ໃນໄລຍະທີ່ kernel ກຳລັງຮັກສາ buffer ດ້ວຍ, user-space ບໍ່ສາມາດຮັກສາ exclusive pointer ໄດ້, ເມື່ອກັບຄືນມາ buffer ກໍຕ້ອງຍາກຄືເກົ່າ. `hio_buf` ຈັບ constraint ເຫຼັງເປັນ type: address ລະດຶ່ງຢູ່ໃນ lifecycle, ownership ເຊື່ອງທັງໝົດແລ້ວຮ່າງໃໝ່, ວິຈາຍ ຫຼື cancel ບໍ່ leak allocation.
 
 ## ລັກສະນະຫຼັກ
 
@@ -12,30 +10,36 @@
 - Address ຢູ່ໄໝດຽວ: inline payload ຖືກ promote ເຂົ້າ shared block ກ່ອນ hand over ໃຫ້ kernel, move token ບໍ່ເຮັດໃຫ້ pointer ແຕກ.
 - Compact view: offset ແຮ່ງໃນ `u32`, ເລີ່ມ slice ອີກຄັ້ງບໍ່ຕ້ອງ allocate.
 - Non-atomic count: ໃນ single-core ໃຊ້ integer ທຳມະດາບັນຊີ ownership count, ບໍ່ຕ້ອງ atomic instruction.
+- Compact mutable owner: `LocalBufMut` ໃຊ້ `Backing` ທີ່ມີ tag ບັບ "raw allocation" ແລະ "shared header" ໃຫ້ຢູ່ໃນ 32 byte, frontier reclamation ບໍ່ຕ້ອງ base address field ແຍກອີກແລ້ວ.
+- Single-allocation freeze: `LocalBufMut::with_shared_cap` ສະໜາມ header ແລະ payload ໃນຄັ້ງດຽວ, ຈາກນັ້ນ `freeze` ຕ້ອງໄດ້ transfer header ທີ່ມີຢູ່ແລ້ວເທົ່ານັ້ນ, ສະກັດ allocation ຄັ້ງທີສອງ.
+- Active block statistics: `BufPool::total_live_block_cnt` ຫຼູດລວມຈຳນວນ block ທີ່ກຳລັງໃຊ້ງານຂອງ 5 size class.
 - Pooled zero-copy: freeze ສົ່ງ ownership ກັບເທົ່ານັ້ນ, block ຖືກ reclaim ຕົ້ນທ້າຍເມື່ອ last view ແຫຼຸມ.
 - Idle reclaim: ກຳນົດແຍກ mapping ຫຼື ຕັດ resident page ນາທີ່ ໂດຍກວດ active high watermark.
+- Unified page size: `page_byte` ອ່ານ base page ຂອງ process, `io_align` ນຳໃຊ້ຄ່າໃຫຍ່ຂອງ base page ແລະ `ALIGN_4K`, `page_round_up` / `page_round_down` ໃຊ້ສຳລັບ page block mapping ແລະ reclaim span; page 16 KiB ຂອງ Apple Silicon ບໍ່ຖືກດັດແປງເປັນ 4 KiB.
 - ຮອບ error ບໍ່ປ່ອຍ buffer: combinator ສົ່ງ error ກັບ buffer ແໜ່ງກັນ.
 - `bytes` ທີ່ optional: ໃຫ້ wrapper ສຳລັບ `Bytes` ແລະ `BytesMut`.
+- Default `no_std` + `alloc`: ຕາເກືອທີ່ບໍ່ມີ OS ກໍສາມາດ compile ໄດ້, `std` ສະເໜ່ມ stdlib error conversion ເພີ່ມເທົ່ານັ້ນ.
 
 ## File layout
 
 - `src/lib.rs`: ອອກແຈ້ງ module, type ທັງໝົດທີ່ public ຖືກ import ຈາກ crate root.
 - `src/error.rs`: `BufError` ແລະ ການ convert ໄປ `io::Error`.
-- `src/sys.rs`: syscall ທີ່ private, huge page hint, page block mapping ແລະ unmap, ຕັດ resident page ອອກ.
+- `src/sys.rs`: private syscall ແລະ page size cache, huge page hint, page block mapping ແລະ release, resident page discard.
 - `src/raw.rs`: `IoPair`, ແລະ `ByteBuf` ແລະ `ByteBufMut` ທີ່ optional `bytes` dependency.
 - `src/aligned.rs`: `ALIGN_4K` ແລະ `AlignedBuf`.
 - `src/slice.rs`: `Slice` ແລະ slicing extension trait ຕາງຝ່າງອ່ານ-ຂຽນ `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` ແລະ token `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ແລະ `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` ແລະ `ManagedBuf`, ໃຫ້ network backend ນຳໃຊ້ managed receive buffer ຍ້ອນໃໝ່; `new` ນຳ `buf_len` ອ່ອນເປັນ size class ແລ້ວ cache ຕອນ construct, `acquire` ໃຊ້ size class ດັ່ງກ່າວເອີ້ງ block ໂດຍກົງ, ເມື່ອເກີນ maximum size class ກໍ report ບໍ່ຮັບຮອງ.
 - `src/comb.rs`: combinator trait ລາຍບາດ 4, ແລະ `copy_managed` ແລະ `copy_managed_pooled`.
 - `examples/buf_basic.rs`: demo ທີ່ run ໄດ້ສົມບູນ.
 
 ## ການໃຊ້ ແລະ interface
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! ຍາດ core ຂອງ `hio_buf`: aligned storage ແລະ compact view, non-atomic local owner,
+//! page-aligned block pool, ແລະ rental-based stream combinator,
+//! ທັງໝົດຖືກ drive ໂດຍ simple single-file executor ໃນ fragment simulation transport.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// ກູ້ drive `fut` ໃຫ້ສຳເລັດ ໃນ thread ດຽວຂະນະ.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// ຕາເກືອ simulation transport ທຸກຕາເກືອທ້ອງລຸ່ມບໍ່ຕ້ອງ wait ກູ້ wakeup ກໍສິ້ນສຸດ, busy loop ຕາເກືອໜຶ່ງພໍໃຊ້.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Fragment source: ຕາເກືອ `read` ແຫ່ງດຽວ transfer ໄດ້ສູງສຸດ `frag` byte.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: ຈາກ `pos` ໃນ payload ມີ `take` ຄິ້ນ readable byte,
+    // target buffer ມີ `buf_cap()` ຄິ້ນ writable byte.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: ການ copy ທຽມມາກ່ອນນີ້ initialize ໄດ້ຈຳນວນ `take` byte ທຽມໄດ້.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Fragment sink: ຕາເກືອ `write` ແຫ່ງດຽວ accept ໄດ້ສູງສຸດ `frag` byte.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: ເມື່ອ split ກຽນແລ້ວ, ຕາເກືອ owned buffer ແຕ່ລະຕາເກືອຕົ້ງຄູ່ກັບ valid entry ໜຶ່ງ,
+      // `take` ຍັງຢູ່ໃນ readable range ດັ່ງກ່າວ.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` ເປັນ token ທີ່ບໍ່ຖືກ restore ອັນດຽວ ໃນການເອີ້ງເຫຼັງນີ້.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Managed source: `fill_buf` ເອີ້ງ window ທີ່ມີຈຳນວນ byte ສູງສຸດ `frag`.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Aligned storage ແລະ compact view. `slice_mut` ເປີດ writable window,
+  // `read_exact` ຮັກສາ, `into_inner` ຍາກ owner ກັບຄືນ, ຈາກນັ້ນ `slice`
+  // ອ່ານ initialized prefix, ບໍ່ຕ້ອງ allocate ອີກຄັ້ງ.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // ຫາ owned buffer ຫົ່ວ merge ເປັນ scatter-gather vector ຕາເກືອໜຶ່ງ, ໃຊ້ໃນການເອີ້ງທາງດຽວ.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Local owner. Frozen prefix ແລະ frozen tail ແບ່ງຫຼຸຍ allocation ຄັ້ງດຽວ,
+  // slice ບໍ່ສ້າງ copy, block ຖືກ reclaim ເມື່ອກາຍເປັນ owner ອັນດຽວ.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Page block pool. ເອີ້ງ block ຕາເກືອຂະໜາດນ້ອຍສຸດທີ່ແນະ, ໃຊ້ fragment read ຮັກສາ ແລ້ວ freeze ໂດຍບໍ່ copy;
+  // ເມື່ອ frozen view ກຽນ dealloc, block ຖືກຍາກກັບ, ພື້ນທີ່ page block ທີ່ idle ຈະ unmap ໃນການ trim ຄັ້ງຕໍ່ໄປ.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Rental-based combinator. `read_exact` ຮັກສາ fragment source ຫາໝົດ, `write_all` ໃຊ້ fragment sink ຫາໝົດ,
+  // `copy_managed_pooled` ໃຫ້ window ຂອງ managed reader ຜ່ານ pooled block ດຽວກັນ.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-ເບິ່ງ demo ທີ່ run ໄດ້ສົມບູນທີ່ [examples/buf_basic.rs](../../examples/buf_basic.rs).
+ສາມາດເບິ່ງ demo ທີ່ run ໄດ້ສຸດ ທີ່ [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Interface
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: capacity, visible length ແລະ ກວດວ່າເປັນປົກກະຕິ.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: address ຂອງ byte ທຳອິດ ແລະ visible prefix.
 - `clear` / `truncate` / `set_len`: ຝ່ອມ visible byte ທັງໝົດ, truncate, ປັບ visible length; `set_len` ເປັນ `unsafe`, ຖ້າເກີນ capacity ຈະ truncated ເຂົ້າ capacity.
-- `hint_hugepage`: ອະວິສ kernel ໃຫ້ support allocation ນີ້ດ້ວຍ huge page, `false` ໝາຍເຖິງບໍ່ support, ຖືກ reject ຫຼື ບໍ່ມີ byte ທີ່ຈະ hint.
 
 ຄ່າປົກກະຕິໃຊ້ address ທີ່ເປັນ `ALIGN_4K` ທີ່ dangling, zero-length slice ຍັງ valid; `Deref`, `AsRef` ແລະ `AsMut` ທັງໝົດຊີ້ໄປ visible prefix. `IoBuf` token ເປັນ address, capacity ແລະ length, `IoBufMut` ສົ່ງ capacity ທັງໝົດໃຫ້ kernel ເພີ່ມ.
 
 ### Compact view
 
-`Slice<B>` ບັນທຶກ `start..end` ຕົ້ນ buffer ທີ່ຢູ່ລຸ່ມ, ການແກ້ offset ທັງ 2 ເປັນ `u32`, `Slice<Vec<u8>>` ຮູບຮ່າງ 32 byte ແທ້, slice ອີກຄັ້ງບໍ່ allocate.
+`Slice<B>` ຮັກສາ `start..end` ເທິ buffer ລຶ່ງໃຕ້, ຫາ offset ຖືກ compress ເປັນ `u32`, `Slice<Vec<u8>>` ໃນ 64-bit target ສະໜາມ 32 byte ສະເພາະ, 32-bit target 20 byte, slice ອີກຄັ້ງບໍ່ allocate.
 
 - `Slice::new` / `new_mut`: ກວດ range ຕາມ initialized prefix ແລະ writable capacity ແຕ່ລະຕາມແຍກ; out-of-range ກັບ `BufError::SliceOutOfBound`, ຖ້າ end offset ເຂົ້າ `u32` ບໍ່ໄດ້ກັບ `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: ດຶງຖື ຫຼື borrow ownership, ທັງ 2 ທີ່ຫຼັງຈະ break ອອກຈາກ view.
 - `start` / `end` / `range`: absolute offset ໃນ bottom buffer.
-- `sub_slice` / `sub_slice_mut` / `flatten`: slice ຕໍ່, ຫຼື merge 2 layer ຂອງ view ເປັນ 1 layer.
+- `flatten`: ຫົ່ວ view ລະດັບ merge ເປັນລະດັບດຽວ, offset ສະໜາມຕາມ outermost buffer.
 - `IoBufExt::try_slice` / `slice`: slice ຕົ້ນ view ຂອງ read-only buffer ທຸກຕົ້ນ, `slice` ອອກ range ຈະ panic.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: slice ຕົ້ນ writable view ຂອງ writable buffer ທຸກຕົ້ນ.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` ເປັນ token ທີ່ hand over ໃຫ້ kernel; `LocalBufMut` ຂອງ `into_raw` ສົ່ງ visible prefix, `into_raw_mut` ສົ່ງ capacity ທັງໝົດ.
 
+### Page size ແລະ alignment
+
+`ALIGN_4K` (4096) ເປັນສະເພາະ minimum alignment ຂອງ direct I/O, ບໍ່ເທົ່າກັບ kernel base page: Apple Silicon base page ເປັນ 16 KiB, arm64 Linux ສ່ວນໜຶ່ງເປັນ 64 KiB. `PageArena` mapping length, `discard_range` reclaim span ແລະ backend `F_NOCACHE`/direct write offset ຕ້ອງຄິດໄລ່ຕາມ base page.
+
+- `page_byte`: base page ຂອງ process ດຽວຂະນະ, ໃນ Unix ຖືກ resolve ດ້ວຍ `sysconf(_SC_PAGESIZE)`; ເມື່ອ `feature = "std"` ໃຊ້ `OnceLock` cache ຄັ້ງດຽວ, `no_std + alloc` build ຖາມທຸກຄັ້ງ, ບໍ່ໃຊ້ `OnceLock`; Windows, Miri ແລະ bare-metal ຍືດກັບຄືນໄປ `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, direct I/O ແລະ descriptor-level non-cached transfer ນຳໃຊ້ granularity ດັ່ງກ່າວຢ່າງລະບຽບ.
+- `page_round_up` / `page_round_down`: ບັບ length round up/down ເປັນ whole base page; ເມື່ອ round-up overflow ກໍ saturate ເປັນ `usize::MAX`, ເມື່ອຕ້ອງ allocate ກໍຍັງຖືກ layout check ແຕ້ງ.
+- `PageArena`: `try_new` ບັບ capacity round up ເປັນ whole base page, `len` ມັ່ງເທົ່າກັບ base page ຄ້າວ; `discard_range` ຫົ່ງເຂົ້າມາສູ່ whole base page ເທົ່ານັ້ນ, cross-page range ບໍ່ສ່ວຍ sub-page data ທີ່ຍັງ alive.
+
 ### Page block pool
 
 `SizeClass` ເປັນ 5 block size tiers, `CLASS_CNT` ເປັນ 5.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: ຮັບ monotonic nanosecond reading, ສະທ້ອນ high watermark ດ້ວຍ integer exponential weighted moving average, unmap idle page block arena ຫຼື ຕັດ resident page ນາທີ່, ກັບ reclaim count.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: active block, mapped page block arena ແລະ mapped byte count.
 - Clone ເພາະແຕ່ increment handle count; ຕົ້ນ handle ທີ່ຫຼັງຖືກ reclaim, fully idle page block arena ຈະ unmap ທັນທີ, active page block arena ຈະ free ດ້ວຍຕົວເມື່ອ last block ກັບມາ.
-- Implement `ReclaimHook`, `on_reclaim` ສົ່ງຕໍ່ໄປ `trim_idle_rss`.
+- `PoolInner` implement `ReclaimHook`, `BufPool` ຂອງ `on_reclaim` forward ເຖິງ `trim_idle_rss`.
+- `reclaim_weak`: ກັບຄືນ `Weak<dyn ReclaimHook>` ທີ່ bind ແລ້ວກັບ shared pool state. Hook ມັ່ງຢູ່ຕາມ page block arena, ເມື່ອ driver ນຳ register reclaim hook ບໍ່ຕ້ອງຮັກສາ `Rc<BufPool>` ທີ່ມີຢູ່ເພື່ອ `Weak` ເທົ່ານັ້ນ.
 
 `PooledBuf` ເປັນ writable block ທີ່ borrow, drop, freeze ຫຼື token release ຈະ reclaim block ກັບ page block arena.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, tier ແລະ length adjustment.
 - `as_slice` / `as_mut_slice` / `set_len`: visible byte ແລະ `unsafe` length adjustment.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninitialized view ຂອງ block ທັງໝົດ ແລະ first byte address, ບໍ່ຖືກ `len` truncate; ຜູ້ເອີ້ງທີ່ຮັກສາ headroom/tailroom ເມື່ອ `len` ເປັນ zero ກໍສາມາດ address offset ໃດກໍໄດ້ໂດຍກົງ, ບໍ່ຕ້ອງ cache base address ດ້ວຍຕົນເອງ.
 - `freeze`: ຝອມ visible byte ເປັນ `LocalBuf`, header ໄປເປັນ block header ທີ່ມີ custom drop callback; ຂຶ້ນກັບ pool handle ທັງໝົດຖືກ reclaim, last view drop ຍັງ reclaim block ກັບ page block arena ທີ່ຖືກຕ້ອງ, empty value ຊ້ອນກັບໂດຍກົງ.
 - Implement `IoBuf`, `IoBufMut` ແລະ `SetLen`; token `PooledRaw` ດຶງ block ທັງໂຕ.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`：fill `0..buf_cap()`；first pass ຈະ hand ນຳ buffer ໃຫ້ stream ໂດຍກົງ，ບໍ່ wrap ດ້ວຍ `Slice`，fill ທ້າຍແລ້ວ return，ມີພຽງ partial read ຫຼື `Interrupted` ທີ່ຈະເຂົ້າ retry loop；capacity ເປັນ zero ຈະ success ໂດຍກົງ，ເກີນ `u32::MAX` ຈະ reject ກ່ອນ hand；source ເລີກ early ຈະ report `UnexpectedEof`，stream ຈູ່ buffer ໃຫ້ນ້ອຍລົງຈະ report `InvalidData`。
 - `write_all`：write entire initialized prefix；first pass ຄືກັນ hand buffer ໂດຍກົງ，write ທ້າຍເດັດຖ້າ return；receiver ບໍ່ accept byte ແທັງໜຶ່ງຈະ report `WriteZero`。
-- `write_vec_all`: ຂຽນ vector ທັງໝົດຕາມ `total_len`, partial write ຫຼັງ cursor ນຳຍີ່ຫໍ້ hide ທີ່ accept, ຮອບຕໍ່ໄປ continue ຕົ້ນຕຳແໜ່ງ ທີ່ຖືກຕ້ອງ.
+- `write_vec_all`: ຂຽນ vector ທັງໝົດຕາມ `total_len`, ເມື່ອ partial write ກຽນແລ້ວ internal cursor ແກບ accepted bytes, ວົນຕໍ່ໄປຕັ້ງຂໍ້ຕໍ່ຈາກຕຳແໜ່ງທີ່ຖືກຕ້ອງ; ກັບຄືນ `(result, accepted bytes count, original vector)`, ເມື່ອ fail ກໍຍັງໃຫ້ written prefix, ຜູ້ເອີ້ງຕັດສິນຈາກນັ້ນວ່າສາມາດ replay ທັງໝົດໄດ້ບໍ່.
 - `read_exact_at`: ດ້ວຍ `&self` ອ່ານ positioned ຕໍ່ເນື່ອງຈາກ `off`, offset ກ້າວຕາມ progress; offset ຜົນບວກເກີນ `u64` ກ່ອນ `BufError::OffsetOverflow`.
 - `write_all_at`: ດ້ວຍ `&mut self` exclusive positioned write, ຫຼຸດການ write ຕ້ອງໄປກັນໃນ same handle.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` ແລະ `copy_managed_pooled` ຂຽນ window ທີ່ managed reader borrow ໄປ write end, window ທຳອິດ copy ເຂົ້າ staging, ຈາກນັ້ນ `consume` retire, ຈາກນັ້ນ submit write, ສະນັ້ນ write ບໍ່ borrow reader ຂອງ ring buffer.
 
-- `copy_managed`：first round ຈະ allocate fixed 64 KB headless `LocalBufMut` ເປັນ temporary，ຕາມນັ້ນທຸກ round ຈະ `clear` ແລ້ວ `put_slice`。
+- ຫາຕາເກືອນີ້ໃຊ້ loop ດຽວກັນ: ຈຶ່ງຕ້ອງ re-acquire ເມື່ອ staging capacity ບໍ່ພໍ window ດຽວຂະນະ, ບໍ່ແມ່ນກໍ reuse; window ລ້ວຍ raw copy ເຂົ້າ staging ແລ້ວ `set_len`, ຈາກນັ້ນ `consume` ເຊີງຢູ່.
+- `copy_managed`: round ທຽມ allocate fixed 64 KB header-less `LocalBufMut` ເປັນ staging.
 - `copy_managed_pooled`: ຮອບທຳອິດ ດຶງ ນ້ອຍສູງສຸດ ຕາມ window size ຈາກ pool, window ເພີ່ມຂຶ້ນເພີ່ມໄປ `K64` ສູງສຸດ, ເກີນ tier ທັງໝົດ ກ່ອນ `InvalidInput`; staging block ຈາກ pool, error ຫຼື cancel ຊ້ອນກັບໂດຍກົງ.
 - ທັງ 2 ກັບ total accepted byte count ຂອງ write end, count ເກີນ `u64` ກ່ອນ `InvalidData`.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, ແລະ convert ຫຼັກ-ຖຽກກັບ `Bytes`; implement `IoBuf`, token ເປັນ `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implement `IoBuf`, `IoBufMut` ແລະ `SetLen`, writable address ວັດ capacity ທັງໝົດ.
 
+### Features ແລະ compilation gating
+
+Default enable `std`; ເມື່ອ disable ແລ້ວ compile ດ້ວຍ `#![no_std]` + `alloc`, ສາມາດໃຊ້ໃນ no-OS target ເຊັ່ນ `aarch64-unknown-none`, `x86_64-unknown-none` ແລະອື່ນໆ.
+
+- `default = ["std"]`: ຮັກສາ host behavior ນິ້ງສະເໜ່ມ.
+- `std`: ສະເໜ່ມ `std::io::Error` conversion ແຫ່ງດຽວ, ແລະ forward `hio_trait/std`, `thiserror/std` ແລະ optional `bytes/std`.
+- `bytes`: enable `ByteBuf` ແລະ `ByteBufMut`; `bytes` ດຽວນີ້ disable default features, ດັ່ງນັ້ນໃຊ້ໄດ້ໃນ `no_std` ອີກດ້ວຍ.
+- Unix `libc` dependency ຖືກ disable default features, ດັ່ງນັ້ນ `--no-default-features` `#![no_std]` build ໃຊ້ໄດ້.
+
+ເມື່ອບໍ່ມີ `std`, `BufError` ຍັງ convert ເປັນ `hio_trait::IoError` ໄດ້, ສະເພາະ `std::io::Error` conversion ທຽມທີ່ຖືກ gate. Bare-metal target ແບ່ງ page block ໄປ global allocator `alloc_zeroed`, release ໄປ `dealloc`, `discard_chunk` ກັບຄືນ `false`.
+
 ### Error
 
-`BufError` ມີ `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ແລະ `OffsetOverflow { off, delta }` 3 variant, ເມື່ອ convert ໄປ `io::Error` ວັດ map ເຂົ້າ `InvalidInput` ຕົ້ນ.
+`BufError` ມີ 3 variants: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ແລະ `OffsetOverflow { off, delta }`. ເມື່ອ enable `std` ກໍ convert ເປັນ `io::Error` ແລະ map ເຖິງ `InvalidInput`; ຕາເກືອ feature combination ແຕ່ລະຕາເກືອສາມາດ convert ເປັນ `hio_trait::IoError` ໄດ້.

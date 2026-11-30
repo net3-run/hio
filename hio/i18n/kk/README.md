@@ -6,11 +6,11 @@
 
 ## Негізгі ерекшеліктер
 
-- Бір тәуелділік: қолданба тек `use hio::...` жазатыны, backend-тері мен сала пакеттері ерекшеліктер арқылы статикалық құрастырылады, платформа таңдауы әр шақыруға тарап кетпейді.
+- Бір тәуелділік: қосымша тек `use hio::...` деп жазады, backend пен сала пакеттері feature арқылы статикалық құрастырылады, платформа таңдауы әр шақыруға тиемейді.
 - Өзекке арналған: бір `Runtime` бір өзекті жүргізеді, тапсырмалар `Send` талап етпейді, драйвер, буфер жинағы мен тәртіптер шолғындар арасында ортақ емес.
 - Статикалық платформа алиастары: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` компиляция кезінде мақсатты жүйеге бекітіледі, бизнес коды осыған сәйкес мономорфталырады.
 - Жұқтам деңгейлері: `RuntimeBuilder` алдын ала белгіленген мәндер мен жұқтамды анықтау арқылы шеңбер тереңдігін, күту тәсілін және блоктау жинағының шегін қорытып шығарады, `Runtime::profile` нақты әсер еткен мәндерді есепке алады.
-- Екі түрлі кіру нүктесі: `Runtime::block_on` қолмен жүргізу, `#[hio::main]` мен `#[hio::test]` компиляция кезінде бір өзекті немесе симметриялы көп өзекті кіру нүктесін құрастырады.
+- Екі режимді кіру нүктесі: `Runtime::block_on` қолмен жүргізіледі, `#[hio::main]` мен `#[hio::test]` құрастыру кезінде бір ядролы немесе симметриялы көп ядролы кіру нүктесін құрастырады.
 - Перпендикуляр ерекшеліктер: желі, файлдар, DNS, TLS, HTTP, сигналдар, арналар, өзектер арасындағы тор әрқайсысы жеке қапатымен реттеледі, қосылмаған қабаттар тәуелділік графына кірмейді.
 - Bare-metal фасады: `target_os = "none"` жағдайында `#![no_std]` + `alloc` арқылы компиляцияланады, сала типтері сақталады, қожайынға арналған `Runtime` жойылады.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` және `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) арқылы `macro` ерекшелігі астында қайта экспортталады. Негізгі `mode = "master"`; `mode = "each"` кезінде әр өзек өзіндік көшімен орындайды, 0-номерлі өзектің мәнін қайтарады.
+`#[hio::main]` мен `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) арқылы `macro` feature астында қайта экспортталады. Әділетті `mode = "master"`; `mode = "each"` болғанда әр ядро өз көшігін орындайды, 0-ші ядронің мәнін қайтарады.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Модульдер қайта экспорты
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` және `hio::tty` ерекшеліктер бойынша сәйкес crate типтерін ашады. `hio::time` `sleep`, `timeout` және `interval` ұсынады; `hio::topo` топологияны анықтау, қолжетімді өзектер тізімі және өзекке бекітуді ұсынады.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` және `hio::tty` feature арқылы сәйкес crate типтерін ашады. `hio::time` `sleep`, `timeout` және `interval` ұсынады; `hio::topo` топологияны анықтау, қолжетімді ядролар тізімі мен ядроға байлау ұсынады.
 
 ## Ерекшеліктер қапаты
 
 | Ерекшелік       | Бірге ашылады                        | Жаңа қабілет                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Негізгі       | `macro`                         | `Runtime`, платформа алиастары және макро кіру нүктесі                          |
-| `macro`    | Жоқ                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Жоқ                              | `hio::sync` бір өзекті синхронды примитивтер                             |
-| `mesh`     | Жоқ                              | `hio::mesh` өзектер арасындағы жоспарлау                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` блоктаушы және асинхронды арналар                           |
+| `macro`    | Жоқ                            | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
+| `sync`     | Жоқ                            | `hio::sync` бір ядролы синхрондау примитивтері       |
+| `mesh`     | Жоқ                            | `hio::mesh` ядролар арасындағы диспетчеризация       |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` синхронды және асинхронды арналар        |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                      | `hio::net` сокет негізі                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP ағыны және тыңдау                              |
-| `udp`      | `net`                           | `hio::udp` датаграммалар мен топтық жіберу/қабылдау                          |
-| `uds`      | `net`                           | `hio::uds` Unix аумағы сокеттері                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` талдаушы                                    |
-| `fs`       | Backend `fs`                       | `hio::fs` асинхронды файлдар                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ағыны                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP клиенті                               |
+| `net`      | backend `net`                   | `hio::net` сокет негізі                              |
+| `tcp`      | `net`                           | `hio::tcp` TCP ағыны мен тыңдау                      |
+| `udp`      | `net`                           | `hio::udp` датаграммалар мен пакеттік қабылдау/жіберу|
+| `uds`      | `net`                           | `hio::uds` Unix домен сокеттері                      |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` резолвер                                  |
+| `fs`       | backend `fs`                   | `hio::fs` асинхронды файлдар                         |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ағыны                                 |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP клиенті                              |
 | `req-json` | `req`                           | JSON сұраныс денесі                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` сигнал ағыны                                 |
-| `shm`      | `chan`                          | `hio::shm` ортақ жады                                  |
-| `watch`    | Backend `watch`                    | `hio::watch` папкалар мен орнату оқиғаларын қадағалау                          |
-| `proc`     | Backend `proc`                     | `hio::proc` бала процестер                                   |
-| `tty`      | Backend `tty`                      | `hio::tty` терминал ақпараты                                  |
+| `signal`   | `hio_signal`                    | `hio::signal` сигнал ағыны                           |
+| `shm`      | `chan`                          | `hio::shm` ортақ жад                                 |
+| `watch`    | backend `watch`                | `hio::watch` директориялар мен орнату мониторингі    |
+| `proc`     | backend `proc`                 | `hio::proc` қосымша процесс                          |
+| `tty`      | backend `tty`                  | `hio::tty` терминал ақпараты                         |
 | `ext`      | `fs`, `net` кеңейтулері                | Кеңейтілген файл және сокет параметрлері                                 |
 | `pass`     | `uds`                           | Unix аумағы дескрипторларын беру                                    |
-| `bare`     | `hio_bare`                      | Bare-metal backend                                             |
+| `bare`     | `hio_bare`                      | бос машина backend                                    |
 | `full`     | Бәрі                            | Толық құрастыру                                             |
 
 `target_os = "none"` тек `bare`, `net`, `fs` және `watch` тізбектерін рұқсат етеді: қожайынға арналған `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` және `mock` bare-metal қолданыста болмайды, іске қосылған жағдайда `compile_error!` анық диагностика береді.

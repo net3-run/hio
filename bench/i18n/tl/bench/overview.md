@@ -1,10 +1,10 @@
 ## Pagsusuri sa Pagganap
 
-Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang mga library at runtime na kasali sa paghahambing ay makikita sa detalyadong seksyon. Ang geometric mean na speedup ng lahat ng 100 maihahambing na senaryo ay ×1.2, at ang buod ayon sa kategorya ay ang sumusunod; ang bawat senaryo ay binibilang nang isang beses lamang upang maiwasang madaig ng mga kategoryang may mas maraming senaryo ang ibang mga kategorya.
+Pangmatapat na native compilation evaluation sa 11 na tunay na host; ang mga library at runtime na naging bahagi ng paghahambing ay nakikita sa detalyadong seksyon. Ang geometric mean speedup ng lahat ng 100 mahahambing na scenario ay ×1.2, na ipinapakita sa ibaba ayon sa kategorya; bawat scenario ay isang beses lamang bilangin upang maiwasan na ang kategorya na may maraming scenario ang lumampas sa ibang kategorya.
 
-### Pangkalahatang-ideya ng geometric mean
+### Paghahambing ng Geometric Mean
 
-| Kategorya | Bilang ng senaryo | Geometric mean na speedup |
+| Kategorya | Bilyang Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | Lahat | 100 | 1.2 |
 | sync | 7 | 6 |
@@ -21,11 +21,11 @@ Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang 
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-### Paghahati ayon sa platform
+### Pagsasamang Platform
 
-#### Linux x86_64 (6 na host)
+#### Linux x86_64 (6 host)
 
-| Kategorya | Bilang ng senaryo | Geometric mean na speedup |
+| Kategorya | Bilyang Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | Lahat | 98 | 1.1 |
 | sync | 7 | 5 |
@@ -42,9 +42,9 @@ Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang 
 | slab | 6 | 0.6 |
 | net | 8 | 0.5 |
 
-#### Linux aarch64 (2 na host)
+#### Linux aarch64 (2 host)
 
-| Kategorya | Bilang ng senaryo | Geometric mean na speedup |
+| Kategorya | Bilyang Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | Lahat | 98 | 1.2 |
 | sync | 7 | 5.3 |
@@ -61,9 +61,9 @@ Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang 
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-#### macOS aarch64 (1 na host)
+#### macOS aarch64 (1 host)
 
-| Kategorya | Bilang ng senaryo | Geometric mean na speedup |
+| Kategorya | Bilyang Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | Lahat | 98 | 1.4 |
 | sync | 7 | 24.1 |
@@ -80,9 +80,9 @@ Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang 
 | chan | 34 | 0.8 |
 | slab | 6 | 0.5 |
 
-#### Windows x86_64 (1 na host)
+#### Windows x86_64 (1 host)
 
-| Kategorya | Bilang ng senaryo | Geometric mean na speedup |
+| Kategorya | Bilyang Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | Lahat | 98 | 1.6 |
 | sync | 7 | 6.9 |
@@ -98,9 +98,9 @@ Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang 
 | fs | 5 | 1 |
 | slab | 6 | 0.6 |
 
-#### Windows aarch64 (1 na host)
+#### Windows aarch64 (1 host)
 
-| Kategorya | Bilang ng senaryo | Geometric mean na speedup |
+| Kategorya | Bilyang Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | Lahat | 96 | 1.5 |
 | dns | 5 | 7.2 |
@@ -116,11 +116,11 @@ Benchmark ng native na compilation sa aktwal na mga makina para sa 11 host; ang 
 | chan | 34 | 1 |
 | slab | 6 | 0.5 |
 
-### Buod ng mga senaryo
+### Buod ng Scenario
 
-Ang talahanayan sa ibaba ay naglilista ng pinakamabilis na implementasyon ng hio at ng pinakamahusay na kakumpitensya sa bawat senaryo. Kinakalkula ang speedup ayon sa mga pangkat para sa patas na paghahambing: ang mga row lamang na magkakatulad ang page cache mode (buffered / direct), bilang ng runtime thread, at hardware tier (preset, laki ng page, estratehiya sa pag-poll, NAPI, lalim ng ring, blocking pool) ang napapabilang sa iisang grupo; ipinagbabawal ang pag-average sa mga pangkat. Kapag pinagsasama-sama ang data sa mga host, ang latency ay geometric mean ng median ng bawat host, at ang pangalan ng implementasyon ay pinapanatili ang library na aktwal na nanalo sa bawat host; ang mga yunit ng latency at speedup ay tulad ng sa talahanayan sa itaas.
+Ang talahanayan sa ibaba ay nagsasalinan ng pinakamabilis na hio implementation at pinakamainring competitor sa bawat scenario. Ang speedup ay kukuwenta ayon sa fairness group: ang mga row lamang na pare-parehong page cache mode (buffered / direct), bilang ng runtime thread, at hardware tier (preset, page size, polling strategy, NAPI, ring depth, blocking pool) ang pumasok sa isang group; bawal ang pagkuwenta ng average sa iba't ibang group. Sa pag-uugnay ng mga host, ang latency ay kinukuwenta bilang geometric mean ng median ng bawat host, at ang pangalan ng implementation ay nagpapatuloy na ang actual winning library sa bawat host; ang unit ng latency at speedup ay katulad ng nakasanang talahanayan.
 
-| Senaryo | Grupo | hio na implementasyon | Pinakamahusay na kakumpitensya | Median na latency ng hio | Median na latency ng kakumpitensya | Speedup |
+| Scenario | Group | hio Implementation | Pinakamainring Competitor | hio Median Latency | Competitor Median Latency | Speedup |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | dns/codec_encode_query | buffered / t0 / p:legacy | hio | hickory | 49.3 | 744.8 | 15.1 |
 | dns/singleflight_64 | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 211,043 | 3,004,803.2 | 14.2 |
@@ -223,7 +223,7 @@ Ang talahanayan sa ibaba ay naglilista ng pinakamabilis na implementasyon ng hio
 | dns/cache_hit | buffered / t1 / p:balanced interrupt | hio | tokio-table | 59 | 17.9 | 0.3 |
 | slab/insert_remove | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 11.8 | 3.2 | 0.3 |
 
-![Geometric mean na speedup ng hio kumpara sa pinakamahusay na kakumpitensya](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
+![Geometric mean speedup ng hio laban sa pinakamainring competitor](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
 
 
-Ang data ay nakolekta ng `./bench/bench.js` sa pamamagitan ng native na compilation sa bawat host, at median ang ginagamit para sa sample; muling sinusukat kapag ang absolute deviation ng sample ay lumampas sa 10% ng median, o kapag ang P95 ay lumampas sa 1.5 beses ng median, at kinukuha ang pangkat na may mas maliit na dispersion at itinatala ang bilang ng mga muling pagsusukat. Ang kumpletong raw data para sa mga na-skip at natitirang row ay pinapanatili sa `bench/bench/data/*.json` at hindi kasama sa anumang pag-average.
+Ang data ay nakolektahin gamit ang `./bench/bench.js` sa native compilation sa bawat host, kung saan ang sample ay nakuha ang median; kung ang absolute deviation ng sample ay lumampa sa 10% ng median, o ang P95 ay lumampa sa 1.5 beses ng median, muling sinusubok ito, at ang mas mababang dispersion ang pipilian kasama ang pagtukoy ng bilang ng retest. Ang skipped at buong raw data ng ibang row ay naka-save sa `bench/bench/data/*.json`, at hindi kasama sa anumang average.

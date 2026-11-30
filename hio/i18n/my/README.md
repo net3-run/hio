@@ -6,11 +6,11 @@ Layer တစ်ခုချင်းစီကို လိုအပ်သလိ�
 
 ## အဓိက လက္ခဏာများ
 
-- တစ်ခုတည်းမှီခို - အက်ပ်က `use hio::...` တစ်လုံးတည်းရေးပြီး၊ backend နှင့် domain crate များကို feature မှတစ်ဆင့် static assemble လုပ်သည်၊ platform ရွေးချယ်မှုက call တစ်ခုတစ်ခုမှာ မဖြစ်ပေ။
+- တစ်ပါးမဝင်အသုံးပြုခြင်း: အပလီကေးရှင်းက `use hio::...` သာရေးသည်၊ backend နှင့် domain package များကို feature မှတစ်ဆင့် static တွဲဆက်ပြီး၊ platform ရွေးချယ်မှုကို ခေါ်ဆိုမှုတိုင်းတွင် မပြုလုပ်ပါ။
 - Core တစ်ခုတစ်ခုအတွက် အသိအမှတ်ပြု - `Runtime` တစ်ခုက core တစ်ခုကို driver လုပ်သည်၊ task များက `Send` မလိုတောင်းပါဘူး၊ driver၊ buffer pool နှင့် queue များက thread ကြား မဖြတ်သန်းပါ။
 - Static platform alias များ - `PlatPlatform`၊ `PlatDriver`၊ `PlatTopo`၊ `PlatWake` ကို compile-time မှာ target system နဲ့ bind လုပ်ပြီး၊ business code များက ဒါကို မူတည်၍ monomorphize လုပ်သည်။
 - Hardware tier များ - `RuntimeBuilder` က preset နှင့် hardware probe မှ ring depth၊ wait mode၊ blocking pool cap ကို တွက်ထုတ်ပြီး၊ `Runtime::profile` က အမှန်တကယ် အလုပ်လုပ်နေသော ဂဏန်းများကို အသိပေးသည်။
-- အသုံးဝင်ပုံ နှစ်မျိုး - `Runtime::block_on` က လက်ဖြင့် driver လုပ်သည်၊ `#[hio::main]` နှင့် `#[hio::test]` က compile-time မှာ single-core သို့မဟုတ် symmetric multi-core entry ကို assemble လုပ်သည်။
+- ဂဏန်းနှစ်မျိုးဝင်ပေါက်: `Runtime::block_on` ကို လက်ဖြင့် လှုံ့ဆော်သည်၊ `#[hio::main]` နှင့် `#[hio::test]` မှာ compile-time တွင် single-core သို့မဟုတ် symmetric multi-core entry ကို တွဲဆက်သည်။
 - Orthogonal feature များ - network၊ file၊ DNS၊ TLS၊ HTTP၊ signal၊ channel၊ cross-core mesh တစ်ခုချင်းစီကို gate ထားပြီး၊ ဖွင့်မထားသော layer များက dependency graph မှာ မဝင်ပါ။
 - Bare-metal facade - `target_os = "none"` မှာ `#![no_std]` + `alloc` ဖြင့် compile လုပ်ပြီး၊ domain type များကို ထိန်းသိမ်းကာ host-specific `Runtime` ကို ဖယ်ရှားသည်။
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` နှင့် `#[hio::test]` ကို [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) မှ `macro` feature မှတစ်ဆင့် re-export လုပ်ထားသည်။ Default က `mode = "master"` ဖြစ်ပြီး၊ `mode = "each"` မှာ core တစ်ခုချင်းစီက တစ်ကြိမ်စီ run လုပ်ကာ၊ core 0 ၏ ရလဒ်ကို ပြန်ပေးသည်။
+`#[hio::main]` နှင့် `#[hio::test]` ကို [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) မှ `macro` feature အောက် re-export လုပ်သည်။ Default `mode = "master"` ဖြစ်သည်; `mode = "each"` မှာ core တစ်ခုစီတွင် copy တစ်ခုစီ လည်ပတ်ပြီး 0-th core ၏ တန်ဖိုးကို ပြန်ပေးသည်။
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Module Re-export များ
 
-`hio::buf`၊ `hio::slab`၊ `hio::sync`၊ `hio::mesh`၊ `hio::chan`၊ `hio::signal`၊ `hio::net`၊ `hio::tcp`၊ `hio::udp`၊ `hio::uds`၊ `hio::fs`၊ `hio::dns`၊ `hio::tls`၊ `hio::req`၊ `hio::time`၊ `hio::topo`၊ `hio::watch`၊ `hio::shm`၊ `hio::proc` နှင့် `hio::tty` ကို feature အလိုက် သက်ဆိုင်ရာ crate ၏ type များကို expose လုပ်ထားသည်။ `hio::time` က `sleep`၊ `timeout`၊ `interval` များကို ပေးသည်၊ `hio::topo` က topology probe၊ available core list နှင့် CPU pinning ကို ပေးသည်။
+`hio::buf`၊ `hio::slab`၊ `hio::sync`၊ `hio::mesh`၊ `hio::chan`၊ `hio::signal`၊ `hio::net`၊ `hio::tcp`၊ `hio::udp`၊ `hio::uds`၊ `hio::fs`၊ `hio::dns`၊ `hio::tls`၊ `hio::req`၊ `hio::time`၊ `hio::topo`၊ `hio::watch`၊ `hio::shm`၊ `hio::proc` နှင့် `hio::tty` တို့ကို feature များအလိုက် သက်ဆိုင်ရာ crate ၏ type များကို ဖြစ်ထွန်းပြသသည်။ `hio::time` တွင် `sleep`၊ `timeout` နှင့် `interval` ပေးအပ်သည်; `hio::topo` တွင် topology ကို ရှာဖွေခြင်း၊ ဝိုင်းသုံးနိုင်သော core စာရင်း နှင့် core ချိတ်နှောင်ခြင်း ပေးအပ်သည်။
 
 ## Feature Gate များ
 
 | Feature    | ဖွင့်လိုက်ရသော                  | အသစ်ထည့်သွင်းသော အလားအလာ                     |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Default    | `macro`                         | `Runtime`၊ platform alias များနှင့် macro entry      |
-| `macro`    | မရှိ                            | `#[hio::main]`၊ `#[hio::test]`                       |
+| `macro`    | မရှိ                           | `#[hio::main]`၊ `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`၊ `MockRuntimeBuilder`၊ `run_each_mock` |
-| `sync`     | မရှိ                            | `hio::sync` single-core sync primitive များ         |
-| `mesh`     | မရှိ                            | `hio::mesh` cross-core scheduling                   |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blocking နှင့် async channel များ       |
+| `sync`     | မရှိ                           | `hio::sync` single-core တူညီမှု အခြေခံများ          |
+| `mesh`     | မရှိ                           | `hio::mesh` core ကြား scheduling                    |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blocking နှင့် async channels            |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`၊ `ByteBufMut`                              |
-| `net`      | backend `net`                   | `hio::net` socket base                               |
+| `net`      | backend `net`                   | `hio::net` socket အခြေခံ                             |
 | `tcp`      | `net`                           | `hio::tcp` TCP stream နှင့် listener                 |
-| `udp`      | `net`                           | `hio::udp` datagram နှင့် batch I/O                 |
+| `udp`      | `net`                           | `hio::udp` datagram နှင့် batch send/receive        |
 | `uds`      | `net`                           | `hio::uds` Unix domain socket                        |
-| `dns`      | `net`၊ `udp`၊ `sync`            | `hio::dns` resolver                                    |
-| `fs`       | backend `fs`                    | `hio::fs` async file                                  |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS stream                                  |
-| `req`      | `tcp`၊ `dns`၊ `tls`၊ `fs`       | `hio::req` HTTP client                                 |
+| `dns`      | `net`၊ `udp`၊ `sync`           | `hio::dns` resolver                                  |
+| `fs`       | backend `fs`                    | `hio::fs` async file                                 |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS stream                                |
+| `req`      | `tcp`၊ `dns`၊ `tls`၊ `fs`     | `hio::req` HTTP client                               |
 | `req-json` | `req`                           | JSON request body                                      |
-| `signal`   | `hio_signal`                    | `hio::signal` signal stream                            |
-| `shm`      | `chan`                          | `hio::shm` shared memory                               |
-| `watch`    | backend `watch`                 | `hio::watch` directory နှင့် mount watch             |
-| `proc`     | backend `proc`                  | `hio::proc` subprocess                                 |
-| `tty`      | backend `tty`                   | `hio::tty` terminal info                               |
+| `signal`   | `hio_signal`                    | `hio::signal` signal stream                          |
+| `shm`      | `chan`                          | `hio::shm` shared memory                             |
+| `watch`    | backend `watch`                 | `hio::watch` directory နှင့် mount watching          |
+| `proc`     | backend `proc`                  | `hio::proc` subprocess                               |
+| `tty`      | backend `tty`                   | `hio::tty` terminal info                             |
 | `ext`      | `fs`၊ `net` extension           | extended file နှင့် socket option များ               |
 | `pass`     | `uds`                           | Unix domain descriptor passing                         |
-| `bare`     | `hio_bare`                      | bare-metal backend                                      |
+| `bare`     | `hio_bare`                      | bare-metal backend                                   |
 | `full`     | အားလုံး                         | full assembly                                           |
 
 `target_os = "none"` မှာ `bare`၊ `net`၊ `fs`၊ `watch` slice များသာ ခွင့်ပြုသည် - host-specific `Runtime`၊ `chan`၊ `dns`၊ `mesh`၊ `signal`၊ `tls`၊ `mock` များက bare-metal မှာ မသုံးနိုင်ဘူး၊ ဖွင့်လိုက်ရင် `compile_error!` ဖြင့် မှတ်ချက်တိတိလင်းလင်း ပေးမည်။

@@ -44,7 +44,7 @@ hio 运行时的 Linux 就绪型后端。它以单个 `epoll` 描述符承载单
 ## 文件布局
 
 - `src/lib.rs`：模块组织、特性门控与 crate 根公开导出。
-- `src/epoll.rs`：`EpollPlatform`、`EpollDriver`、`epoll` 事件循环、共享就绪状态 `ReactorInner` 与辅助排空。
+- `src/epoll/`：`EpollPlatform`、`EpollDriver`、`epoll` 事件循环、共享就绪状态 `ReactorInner` 与辅助排空。
 - `src/wake.rs`：`eventfd` 与 `AwakeFlag` 组成的 `EpollWake`。
 - `src/net.rs`：`UnboundSock`、`EpollSock`、`EpollBufPool`、`EpollManagedBuf`、`ReactorHost` 实现、`NetDriver` / `NetStdDriver` 到共享引擎的转发，以及读侧就绪缓存门控（`note_stream_read`）。
 - `src/tcp.rs`：`TcpDriver` 转发与 `StreamVecHost` 的 `MSG_NOSIGNAL` 散列发送。

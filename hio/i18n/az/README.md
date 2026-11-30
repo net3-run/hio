@@ -6,11 +6,11 @@ Hər qat tələbə görə aktivləşdirilir: şəbəkə (TCP/UDP/UDS), fayllar, 
 
 ## Əsas xüsusiyyətlər
 
-- Tək asılılıq: tətbiq yalnız `use hio::...` yazır; backend və sahə (domain) pakətləri xüsusiyyətlər vasitəsilə statik quraşdırılır, platforma seçimi hər çağırışa köçdürülmür.
+- Tək asılılıq: tətbiq yalnız `use hio::...` yazır, backend və domen paketləri xüsusiyyətlərlə statik şəkildə quraşdırılır, platform seçimi hər çağırmaya endirilmir.
 - Çekirəyə məxsus: bir `Runtime` bir çekirəyi idarə edir; tapşırıqlar `Send` tələb etmir, sürücü, bufer havuzu və növbə xət arası keçmir.
 - Statik platforma təxəllüsləri: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompilyasiya zamanı hədəf sistemə bəndlənir; biznes koduna görə monomorfizasiya edilir.
 - Aparat profili: `RuntimeBuilder` əvvəlcədən təyin edilmiş qiymətlərə və aparat kəşfinə əsasən halqa dərinliyini, gözləmə üsulunu və bloklayıcı havuzunun sərhədini təyin edir; `Runtime::profile` faktik tətbiq olunan qiymətləri qeyd edir.
-- İki rejimli giriş: `Runtime::block_on` əl ilə idarəetmə; `#[hio::main]` və `#[hio::test]` kompilyasiya zamanı tək çekirəkli və ya simmetrik çox çekirəkli giriş quraşdırır.
+- İki modlu giriş: `Runtime::block_on` əl ilə idarə olunur, `#[hio::main]` və `#[hio::test]` kompilasiya mərhələsində tək nüvəli və ya simmetrik çoxnüvəli giriş qurur.
 - Ortogonal xüsusiyyətlər: şəbəkə, fayllar, DNS, TLS, HTTP, siqnallar, kanallar və çekirəklərarası şəbəkə (mesh) müstəqil qapı altındadır; deaktiv qatlar asılılıq qrafikasına daxil edilmir.
 - Bare-metal fasadı: `target_os = "none"` altında `#![no_std]` + `alloc` ilə kompilyasiya olunur; sahə (domain) tipləri qorunur, yalnız ev sahibinə (host) məxsus olan `Runtime` çıxarılır.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` və `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) tərəfindən `macro` xüsusiyyəti altında yenidən xaric edilir. Default `mode = "master"`; `mode = "each"` olduqda hər çekirək öz nüsxəsini işlədir və 0 nömrəli çekirəyin qiymətini qaytarır.
+`#[hio::main]` və `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) tərəfindən `macro` xüsusiyyəti altında yenidən ixrac olunur. Standart `mode = "master"`; `mode = "each"` olduqda hər nüvə bir nüsxəni işlədir və 0 nömrəli nüvənin qiymətini qaytarır.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Modulların yenidən xaric edilməsi
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` və `hio::tty` xüsusiyyətlərə görə müvafiq crate tiplərini açıqlayır. `hio::time` `sleep`, `timeout` və `interval` təmin edir; `hio::topo` topologiya kəşfini, mövcud çekirəklər siyahısını və CPU bəndləməsini təmin edir.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` və `hio::tty` xüsusiyyətlərə uyğun olaraq müvafiq crate tiplərini aşkar edir. `hio::time` `sleep`, `timeout` və `interval` təmin edir; `hio::topo` topologiya aşkarlanması, mövcud nüvə siyahısı və nüvəyə bağlanma təmin edir.
 
 ## Xüsusiyyət qapıları
 
 | Xüsusiyyət    | Birgə açılır                    | Əlavə qabiliyyət                                      |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Default    | `macro`                         | `Runtime`, platforma təxəllüsləri və makro girişi   |
-| `macro`    | Yox                             | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Yox                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Yox                             | `hio::sync` tək çekirəkli sinxronizasiya primitivləri |
-| `mesh`     | Yox                             | `hio::mesh` çekirəklərarası tənzimləmə              |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` bloklayan və async kanallar             |
+| `sync`     | Yox                              | `hio::sync` tək nüvəli sinxronizasiya primitivləri    |
+| `mesh`     | Yox                              | `hio::mesh` nüvələr arası planlaşdırma                |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` bloklaşan və asinxron kanallar           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                   | `hio::net` soket təməli                              |
-| `tcp`      | `net`                           | `hio::tcp` TCP axın və dinləmə                       |
-| `udp`      | `net`                           | `hio::udp` datagram və toplu göndərmə/qəbzi         |
-| `uds`      | `net`                           | `hio::uds` Unix domen soketi                         |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` təhlilçisi                                |
-| `fs`       | Backend `fs`                   | `hio::fs` async fayllar                              |
-| `tls`      | `hio_tls/ktls`                 | `hio::tls` TLS axın                                  |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP müştəri                              |
+| `net`      | Backend `net`                   | `hio::net` soket infrastrukturu                        |
+| `tcp`      | `net`                           | `hio::tcp` TCP axın və dinləmə                         |
+| `udp`      | `net`                           | `hio::udp` dataqram və topçu göndərmə/qəbəl           |
+| `uds`      | `net`                           | `hio::uds` Unix domen soketləri                        |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` parser                                      |
+| `fs`       | Backend `fs`                    | `hio::fs` asinxron fayllar                             |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS axınları                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP müştəri                               |
 | `req-json` | `req`                           | JSON istək bədəni                                    |
-| `signal`   | `hio_signal`                   | `hio::signal` siqnal axını                          |
-| `shm`      | `chan`                          | `hio::shm` paylaşılan yaddaş                        |
-| `watch`    | Backend `watch`                 | `hio::watch` qovluq və montaj dinləməsi             |
-| `proc`     | Backend `proc`                  | `hio::proc` alt prosess                             |
-| `tty`      | Backend `tty`                   | `hio::tty` terminal məlumatı                        |
+| `signal`   | `hio_signal`                    | `hio::signal` siqnal axınları                         |
+| `shm`      | `chan`                          | `hio::shm` ortaq yaddaş                              |
+| `watch`    | Backend `watch`                 | `hio::watch` qovşaq və montaj dinləməsi             |
+| `proc`     | Backend `proc`                  | `hio::proc` alt proseslər                            |
+| `tty`      | Backend `tty`                   | `hio::tty` terminal məlumatları                       |
 | `ext`      | `fs`, `net` əməliyyatları       | Əlavə fayl və soket seçimləri                       |
 | `pass`     | `uds`                           | Unix domen deskriptor ötürməsi                      |
-| `bare`     | `hio_bare`                      | Bare-metal backend                                   |
+| `bare`     | `hio_bare`                      | Bare-metal backend                                    |
 | `full`     | Bütövlükdə                      | Tam quraşdırma                                      |
 
 `target_os = "none"` yalnız `bare`, `net`, `fs` və `watch` kəsiklərinə icazə verir: ev sahibinə (host) məxsus olan `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` və `mock` bare-metal-da istifadəyə verilən deyil; aktivləşdirildikdə `compile_error!` dəqiq diaqnoz verir.

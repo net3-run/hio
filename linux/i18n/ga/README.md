@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Cúlaobh Linux d'am reatha hio, curtha i bhfeidhm go díreach ar bhunchomhéadan eithne `io_uring`, a sholáthraíonn braiteolaíocht tóipeolaíochta, múscailt hibrideach, sliotáin chomhad sheasta, TCP, TLS eithne, baiscphróiseáil agus comhiomlánú deighleog UDP, sóicéid fearainn Unix agus primitíbh comhad neamhshioncronacha don lúb fhorghníomhaithe aonchroí.
+Cúl-bhealach Linux don réamhrith hio, a sholáthraíonn ciorcal tionscnacha comhlánaithe `io_uring` agus ciorcal tionscnacha réidh `epoll`, agus a chuireann ar fáil don chlár aon-chruacha: tásáil toipeolaíochta, tógáil tras-hreath, suíomh comhaid shéinge, TCP, TLS croíleata, próiseáil bheartaíochta agus cuimsiú gearrthe UDP, sioscaigh réimimh Unix, agus bunphrionsail asioncronacha comhaid.
 
-Coinníonn iarratais eithne atá bunaithe ar chríochnú maoláin agus staid tuairiscithe go dtí go bhfilleann siad, agus ní bhaineann gnáthshnáithe córais le haon fháinne. Socraíonn `hio_linux` ásc fháinne, na sliotáin atá idir lámha agus an linn mhaolán ar aon eithne oibre amháin; ní roinntear thar shnáithe ach an láimhseálaí múscailte `LinuxWake`; téann an mhúscailt ar dtús trí chomhartha dúisithe adamhaigh roinnte, agus is féidir le heithní oibre sa phróiseas céanna imeachtaí críochnaithe a sheachadadh go díreach tríd an bhfáinne teachtaireachta.
+Roghnaíonn foilseachán amháin an cúl-bhealach go huathoibríoch de réir timpeallachta rith: téann croíleata nua ar `io_uring`, agus téann croíleata seana nó comhchur srianta ar ais chuig `epoll`. Roinneann an dá chiorcal an dáimh chéanna cineálacha poiblí, agus is comhdaithreach cúl-bhalaigh ag am compháirthe iad `LinuxDriver` agus gach lámhshlabhra, mar sin ní gá don sraith comhaid an cur i bhfeidhm fíor a aithint.
+
+Coinníonn iarrataí croíleata comhlánaithe na buafair agus stádas an tsonraigh go dtí go nfilltear iad ar ais, agus níl aon chlach ar an gcórais ghnátha ceangailte le cláire ar bith. Cuirtear sampla an chliain, na suíomhanna ar siúl, agus an pool buafair ar chruach oibre amháin ag `hio_linux`, agus roinnear lámhshlabhra tógála `LinuxWake` tras-hreath amháin; tugtar tairbhe don mhrat comhairim chandamach comhroinnte ar dtús, agus is féidir le cruach oibre sa chéim chéanna tionscnacha comhlánaithe a sheoladh go díreach tríd an gcláire mianach.
 
 ## Príomhghnéithe
 
+- Oiriúnú uathoibríoch don dá chúl-bhealach: aithníonn `LinuxBackend` an mód uathoibríoch, `io_uring` fhorzaithe, agus `epoll` fhorzaithe; sa mhód uathoibríoch, stóráiltear tairseach na tásála i gcaibhniúin trí-ghléisiúil ar leibhéal an phróisis (annam, in úsáid, neamh-in úsáid). Nuair atá sé in-annam, déantar tairseach ar `io_uring_disabled` ar dtús ansin cláire fíor a thógáil; má thagann sé de ghaí, sonraítear mar in úsáid, má dhíochloítear, sonraítear mar neamh-in úsáid; nuair atá sé in úsáid, tógtar an chláire díreach, agus má dhéantar é a dhíchumasú rithimh, athraítear go neamh-in úsáid; nuair atá sé neamh-in úsáid, téar go díreach chuig `epoll`. Ní dhíolaineacht ghearr-áras ach amháin a bhaineann le casadh, ní athraíonn sí an chaibhniún.
+- Casadh ar theip: nuair a fhilleann `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` nó `EINVAL`, sonraítear é mar neamh-in úsáid go buan agus déantar aistriú chuig `epoll`; ní dhéantar tásáil ar chórais ina bhfuil `io_uring_disabled=2`. Tugtar earráidí eile, seachas díolaineacht ghearr-áras, aníos mar atá siad gan caibhniú.
+- Earráid láithreach tras-chúl-bhealach: má chuirtear siocsach nó comhad ó chlár `epoll` faoi láimh do chrithe `io_uring`, gheofar `InvalidInput`, agus ní léimhtar ar an ndescrioptóir nach bhfuil ceangailte leis an gclár sin.
 - Comhéadan eithne gan fhilleadh: mapáiltear míreanna submission queue, míreanna completion queue agus ceanntáisc fáinne roinnte beart ar bheart de réir ABI na heithne, agus deimhnítear le dearbhuithe méide agus fritháirimh ag am tiomsúcháin iad, gan dul trí leabharlann fhillte thríú páirtí.
 - Comhchainteanna gnéithe céimseanacha: filltear ar bhratacha `EINVAL` le linn túsú fáinne de réir a mhéid a thacaíonn an eithne leo; iarrtar cuardach cóid oibríochta agus clárú tuairisceoirí fáinne a chumasú chomh mór agus is féidir, agus filltear ar chonair ghinearálta nuair nach mbíonn siad ar fáil.
 - Múscailt hibrideach thraschroí: coinníonn `LinuxWake` comhartha dúisithe, `eventfd` agus tuairisceoir an fháinne sprice; ní spreagtar aon ghlao córais nuair nach bhfuil an eithne sprice ina codladh; idir eithní oibre téitear ar dtús trí sheachadadh náid-láimhseálaí le `IORING_OP_MSG_RING`, agus filleann gnáthshnáithe ar `eventfd`.
@@ -17,41 +20,43 @@ Coinníonn iarratais eithne atá bunaithe ar chríochnú maoláin agus staid tua
 - Aonlorgáil slóite: úsáideann tachairtí déanta aon `get_checked_mut` chun gléas a fhíordhéanamh agus slot a fháil ag an am céanna; scaoiltear déantaí slánaithe nó trécha go díreach, gan an tábla a chuardach arís.
 - Díchomhaireamh comhshamhaithe: roinneann `LinuxFile` agus `LinuxSock` aon `Rc<OwnedFd>` aonghnéasach, coinníonn gach oibríocht sa sruth a clón; scríobhann `Drop` trí `file_drop` / `sock_drop` réamhshocaithe go sábháilte sa hennéad glaoigh, gan tasc a chur i gceann.
 - Athbhreithniú saor coinníollach: déantar `has_dirty_reclaim` fíor amháin nuair atá leathanach athbhreithnitheach ag an slab, nuair atá rábaí athbhreithnithe arna clárú, nó nuair a sháraíonn an buaile staitseach na gceartanna coimeáda; mar sin is féidir leis an imlhá saor blocáil go héigeanta gan cuairt.
-- Slisní gnéithe ortagánacha: tiomsaítear `net`, `tcp`, `udp`, `uds`, `fs` agus `ktls` go neamhspleách faoi gheataí; is féidir spriocanna neamh-Linux a thiomsú go hiondúil fós, agus ní onnmhairítear ach `LinuxError`.
+- Gearraigh saintréithe aonortha: `uring`, `poll`, agus `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` — gach ceann acu faoi smacht compháirtheonacha neamhspleácha; ar spriocphointí neamh-Linux, comhpháirtear é mar chlaonleabhar folamh, a chinneann go bhféadfaidh an spás oibre uachtarach seiceáil tras-phlataform a dhéanamh.
+- Tásáil ceanglais agus timpeallachta: léann an mhoduil `tune` `topology/core_type` agus `cpu_capacity` chun croíleataí Perf/Eff a aithint (nuair atá comhad in-annam nó luach in-annam, measar gach ceann mar Perf), leanann sé slua cgroup v2 den phróis ar `cpu.max` (nó `cpu.cfs_quota_us` faoi mhuinte `cpu,cpuacct` v1) chun cotaí CPU a mhíniú, agus úsáideann sé sraith ACPI nó stádas baictéire chun mód ísealfuinnimh a aithint; cuireann `profile_env` an toradh le chéile mar `ProfileEnv`. Soláthraíonn `probe_eff_cpu_li` liosta croíleataí fuinnimh i ndáimh amháin, cuirtear `confine_eff_cpu` oibreoirí blocála ar an ngrúpa sin, agus `bind_local_numa` shocraíonn `MPOL_PREFERRED` ar an nód NUMA don chéad chruach ceadaithe; úsáideann gairithe a bhfuil an toipeolaíocht acu `bind_local_numa_node` chun nód a shonrú go díreach; filleadar `false` gan theip nuair nach dtacaíonn an croíleata, nuair nach leor cead, nó nuair a bhfuil an nód thar srianta.
+- Bunphrionsail Linux comhroinnte: toipeolaíocht, cloig, innlín comhartha, scanadh comhthaigh bheartaíochta, cruthú próiseas, cuimhne chomhroinnte, faire comhaid, agus TLS croíleata — á gcur san áireamh go lúchramhach ag [hio_linux_sys](https://docs.rs/hio_linux_sys); ní dhéanann an crate seo ach ceangal comhaontais agus ath-asgabháil.
 
 ## Geataí Gnéithe
 
-| Ainm na Gné                 | A osclaítear in éineacht                           | Cumas breise                                                                                                                                                                |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Gné réamhshocraithe fholamh | Ceann ar bith                                      | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                                        |
-| `net`                       | Ceann ar bith                                      | Tábla scáinte de shliotáin chomhad sheasta, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                                   |
-| `tcp`                       | `net`                                              | Cur i bhfeidhm `TcpDriver`, glacadh pacáistí faoi bhainistíocht an fháinne mhaoláin (lena n-áirítear athlíonadh `ENOBUFS`) agus filleadh ar scríobh gan chóipeáil `SEND_ZC` |
-| `ktls`                      | Ceann ar bith (ní mór `tcp` a oscailt in éineacht) | Suiteáil eochracha `SOL_TLS` / `TCP_ULP` agus `AsKtlsFd`                                                                                                                    |
-| `udp`                       | `net`                                              | Cur i bhfeidhm `UdpDriver`, seoladh/glacadh baisc de 64 phacáid, comhiomlánú deighleog GSO/GRO agus cosán tapa pléasctha neamhbhacach                                       |
-| `uds`                       | `net`                                              | Cur i bhfeidhm `UdsDriver`, nascadh agus seoladh/glacadh neamhshioncronach trí shóicéid chonair agus theibí `AF_UNIX`                                                       |
-| `fs`                        | Ceann ar bith                                      | `LinuxFile`, léamh/scríobh ag pointe sonraithe le `FsDriver`, `O_DIRECT`, `fsync`/`fdatasync`, réamh-leithdháileadh agus bainistíocht eolaire                               |
+| Ainm saintréithe   | Ag oscló i gcomhar   | Comas nua                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Saintréithe réamhshocraithe | `uring`, `poll`       | Dá chúl-bhealach in roghnú                                                                                   |
+| `uring`  | Gan                  | Ciorcal comhlánaithe `io_uring`, cód oibre `op_code` bunaidh                                                  |
+| `poll`   | `hio_epoll`           | Ciorcal réidh `epoll`                                                                             |
+| `net`    | Gan                  | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` a roinntean don dá chúl-bhealach; tábla suímh comhaid shéinge do `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; buaiclár buafair do ghlacadh paicéad (gach `ENOBUFS` ath-ghabháil) agus `SEND_ZC` do `io_uring`, tiomáint réidh seoladh/gabháil do `epoll`   |
+| `ktls`   | Gan                  | Suiteáil eochracha `SOL_TLS` / `TCP_ULP`; nuair a bhíonn `tcp` oscailte freisin, cuireann `LinuxSock` `AsKtlsFd` i bhfeidhm                      |
+| `udp`    | `net`                 | `UdpDriver`, glacadh/seoladh 64 paicéad sa bheart agus bealach tapa neamh-blocála; GSO/GRO cuimsiú gearrthe do `io_uring` fosta                   |
+| `uds`    | `net`                 | Cur i bhfeidhm `UdsDriver`, cosúil `AF_UNIX` agus sioscaigh chomhtháthaithe — ceangal/ghabháil/seoladh asioncronach                                       |
+| `fs`     | Gan                  | `LinuxFile`, léamh/scribhne fhinnte `FsDriver`, `O_DIRECT`, `fsync`/`fdatasync`, slocadh roimhrea agus bainistíocht chomhthaigh            |
+| `signal` | Gan                  | `SignalDriver`, `LinuxSignal`; próiseáil `sigaction` agus suíomh descrioptóra tógála comhroinnte ag an dá chúl-bhealach                   |
+| `shm`    | Gan                  | `ShmDriver` agus `LinuxShm`                                                                      |
+| `proc`   | Gan                  | `ProcSpawnDriver`, `proc_spawn` agus `proc_kill`                                                  |
+| `tty`    | Gan                  | `TtyDriver` agus `LinuxRawGuard`                                                                 |
+| `watch`  | Gan                  | `WatchDriver`, faire ar chomhthaigh, fanacht le críochnú próisis, agus fanacht le descrioptóirí bunaidhe                                           |
 
-Nuair a osclaítear `fs` agus `tcp` le chéile, cuireann `LinuxDriver` `SendFileDriver` i bhfeidhm chomh maith, agus déanann sé aistriú gan chóipeáil ó chomhad go sóicéad trí `splice` le cabhair ó linn píopaí.
+Teastaíonn `uring` nó `poll` ar a laghad, nó teipeann compháiriú ar sprioc Linux. Nuair a bhíonn `fs` agus `tcp` oscailte in éineacht, cuireann `LinuxDriver` `SendFileDriver` i bhfeidhm ina theannta sin: `splice` trí phool piobaí do `io_uring`, `sendfile` do `epoll`.
 
 ## Leagan Amach na gComhad
 
+Ní choinníonn an crate seo ach roghnú cúl-bhalaigh agus sraith lámhshlabhairt inistriontaí; tá cur i bhfeidhm na dá chiorcal tionscnacha i gcrate cúl-bhalaigh gach ceann acu.
+
 - `src/lib.rs`: eagrú modúl, geataíocht ghnéithe agus onnmhairí poiblí fhréamh an chráta.
-- `src/error.rs`: `LinuxError` agus an tiontú go `io::Error`.
-- `src/topo.rs`: parsáil thóipeolaíochta `LinuxTopo` (a chloíonn le cuótaí cgroup/cpuset) agus `LinuxClock`.
-- `src/uring/abi.rs`: struchtúir eithne `io_uring`, tairisigh, `op_code` agus fillteáin ghlao córais.
-- `src/uring/ring.rs`: mapáil chuimhne fáinne, cur chun cinn cúrsóirí seolta agus críochnaithe.
-- `src/uring/mod.rs`: cur i bhfeidhm lúb imeachtaí `LinuxPlatform` agus `LinuxDriver`.
-- `src/wake.rs`: comhartha dúisithe adamhach, `eventfd` agus múscailt fáinne teachtaireachta a chuireann `LinuxWake` i bhfeidhm.
-- `src/cancel.rs`: meaisín staide aisghabhála cealaithe `UringOp`, `OpFuture` agus primitíbh teorann ama.
-- `src/net.rs`: sliotáin scáinte comhad sheasta, `LinuxSock`, `UnboundSock`, `LinuxBufPool` agus `NetDriver`.
-- `src/bufring.rs`: fáinne maolán cláraithe san eithne `PbufRing` agus aisghabháil sliotán.
-- `src/tcp.rs`: `TcpDriver`, seoladh/glacadh veicteora agus nascadh `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: glacadh pacáistí faoi bhainistíocht, féinleigheas `ENOBUFS` ar an bhfáinne mhaolán agus seoladh gan chóipeáil `SEND_ZC`.
-- `src/ktls.rs`: struchtúr eochair `SOL_TLS` agus `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, ionchódú/díchódú teachtaireachtaí rialaithe GSO/GRO agus filleadh uathoibríoch nuair nach dtacaíonn an eithne.
-- `src/uds.rs`: `UdsDriver` agus aisghabháil tuairisceoirí glactha do naisc dhílleachta.
-- `src/fs.rs`: `LinuxFile` agus an tsraith iomlán de primitíbh neamhshioncronacha comhad, eolaire agus sioncronaithe de chuid `FsDriver`.
-- `src/splice.rs`: bainistíocht linne de phíopaí agus `SendFileDriver`.
+- `src/tune.rs`: Cineálacha P/E croíleata agus liosta croíleataí fuinnimh, cotaí cgroup CPU, stádas ísealfuinnimh agus tásáil ceangail áitiúil NUMA.
+- `src/select/mod.rs`: Roghnú `LinuxBackend`, tásáil aonair, agus aistriú comhaontais do `LinuxDriver` / `LinuxWake` / `LinuxPlatform` agus comhdaithithe gach lámhshlabhairt.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` a roinntean don dá chúl-bhealach, agus suiteáil `AsKtlsFd` eochrach do `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: aistriú comhaontais gach tiomána de réir an chúl-bhalaigh reatha chuig `io_uring` nó `epoll`.
+- Cuirtear toipeolaíocht, cloig, innlín comhartha, scanadh comhthaigh bheartaíochta, cruthú próisis, cuimhne chomhroinnte, faire comhaid, agus TLS croíleata i bhfeidhm ag hio_linux_sys; ní dhéanann fréamh an chrate ach ath-asgabháil `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` agus eangartha kTLS.
+- Tá an cur i bhfeidhm comhlánaithe `io_uring` (ABI croíleata, cláire, cealaí, tógáil, sioscaigh, buaiclár buafair agus bunphrionsail chomhaid) suite ag [hio_uring](https://docs.rs/hio_uring).
+- Tá an cur i bhfeidhm réidh `epoll` suite ag [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: taispeántas ar mhúscailt thras-snáithe, ar oibríocht neamhní neamhshioncronach agus ar fhilleadh maoláin faoi theorainn ama.
 
 ## Úsáid agus Comhéadan
@@ -59,7 +64,7 @@ Nuair a osclaítear `fs` agus `tcp` le chéile, cuireann `LinuxDriver` `SendFile
 Freagraíonn an sampla iomlán inseolta seo a leanas do `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Tógáil mhuilíneach, oibríocht nialas asioncronach, agus filleadh buafair ama-srianta ar chlár tionscnacha Linux aonair.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Taispeántas rith.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Níl oibríocht nialas bhunaidh agus suíomh ama-srianta ann ach ar chúl-bhealach comhlánaithe.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Ní choinníonn clach an chórais ghnátha aon chlár, mar sin is féidir léi an t-íomarca tionscnacha a ardú amháin.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Cuirtear an oibríocht nialas asioncronach ar an gciorcal céanna.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Coinníonn an t-ama-srianta an bhufair beo, agus filleann sí ar a shon ar an dtaobh sin nuair a éiríonn sí isteach.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Roghnú cúl-bhalaigh
+
+- Déanann `LinuxBackend::Auto` tásáil uathoibríoch mar réamhshocrú: tugtar tairbhe don athéagar comhcháith `HIO_LINUX_BACKEND` ar dtús, ansin léitear `/proc/sys/kernel/io_uring_disabled`, agus deiridh sé le tásáil fíor `io_uring_setup` amháin; úsáideann an cláire a thógtar rathach go díreach, gan cláire tásála a bhunaíonn.
+- Glacann `HIO_LINUX_BACKEND` le `auto`, `uring`, `io_uring`, `epoll`, agus `poll`; filleadh `InvalidInput` do luachanna eile.
+- Is féidir le `LinuxDriver::with_backend` cúl-bhealach a fhoriú go soiléir; filleadh `Unsupported` nuair a iarrtar cúl-bhealach nach bhfuil comhpháirteáilte.
+- Fillid `LinuxDriver::backend` an t`IoUring` nó an t`Epoll` a úsáidtear i ndáirí.
+- Is ionann `LinuxPlatform::new_driver` agus `LinuxDriver::new`, ag baint úsáide as an mód uathoibríoch.
+
 ### Tiománaí Bunúsach agus Múscailt Thraschroí
 
 - Cuireann `LinuxPlatform` `Platform` i bhfeidhm, agus trí `new_driver` cruthaíonn sé `Rc<LinuxDriver>` atá ceangailte leis an snáithe reatha agus `LinuxWake` is féidir a aistriú thar shnáithe.
-- Soláthraíonn `LinuxDriver` an `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), in aghaidh `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` agus modhanna breathnaithe stáit (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- Cuireann `LinuxWake` `RemoteWake` i bhfeidhm; úsáideann gnáthshnáithe `wake`, agus téann `wake_from_core` ar dtús trí sheachadadh díreach ar an bhfáinne teachtaireachta nuair a choinníonn an snáithe glaoithe an tiománaí.
+- Cuireann `LinuxDriver` `IoDriver` i bhfeidhm (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), agus soláthraíonn `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` ina theannta sin, in éineacht le modhanna faire stádais (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Níl suíomh cláire bhunaidh ag cúl-bhealach `epoll`, filleadh nialas nó `false` do na modhanna faire sin, agus filleadh `Unsupported` do mhodhanna seolta.
+- Cuireann `LinuxWake` `RemoteWake` i bhfeidhm, `wake` ar fáil do chlachaí gnáth, agus tugann `wake_from_core` foráil ar sheoladh díreach tríd an gcláire mianach nuair a bhíonn an gairithe ag coinníoll an chrithe agus an dá thaobh `io_uring`; ar an gcúis eile, téann sé ar ais chuig `eventfd`.
 - Nochtaíonn `op_code` tairisigh chóid oibríochta `io_uring` a úsáideann na próbanna inmheánacha.
 
 ### Braiteolaíocht Tóipeolaíochta agus Clog
@@ -142,10 +156,10 @@ fn main() {}
 
 Ní mór an ghné `net` a oscailt.
 
-- Fillann `UnboundSock` tuairisceoir sóicéid bhunúsach nach bhfuil ceangailte le fáinne `io_uring` ar leith (cuireann sé `AsRawFd` agus `AsFd` i bhfeidhm; féachann `domain` / `sock_type` ar an teaghlach prótacail agus ar an gcineál), agus is féidir é a aistriú chuig an eithne sprice trí `sock_adopt`.
-- Tá innéacs sliotáin chomhad sheasta roghnach ceangailte le `LinuxSock` (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); díchláraíonn sé an sliotán go huathoibríoch agus dúnann an tuairisceoir nuair a scriostar a úinéireacht.
-- Soláthraíonn `LinuxBufPool` agus `LinuxManagedBuf` maoláin ghlactha atá á mbainistíocht mar airéanaí de réir leathanach; tacaíonn siad le clárú fáinne maolán eithne (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- Soláthraíonn `LinuxDriver` an `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` réamhshocaithe), in aghaidh aindéachtaí breathnaithe agus pollú ar thábla comhaid rialaithe (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- Cuimsíonn `UnboundSock` an t-descrioptóir siocsachta bunaidh nach bhfuil ceangailte le clár tionscnacha ar leith fós (cuireann `AsRawFd` agus `AsFd` i bhfeidhm, `domain` / `sock_type` chun teaghlach comhaid agus cineál a fheiceáil), agus is féidir é a aistriú chuig an gcruach sprioc le `sock_adopt`.
+- Comhdhéanta `LinuxSock` as athrú `io_uring` nó `epoll`, ag soláthar `raw_fd`, `domain`, `sock_type`, agus `detach_fd`; tá innéacs suímh comhaid shéinge `fixed_idx` ag an athrú `io_uring`, agus dí-chláraithear an suíomh go huathoibríoch nuair a dhísheasúnn an chleamhnú agus dúnann sé an t-descrioptóir.
+- Soláthraíonn `LinuxBufPool` agus `LinuxManagedBuf` buafair ghlacadha á mbainistiú de réir fhoireann leathan, ag faire `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; tá `pbuf_active`, `enobuf_cnt`, agus `alloc` díreach ag an athrú `io_uring` ina theannta sin, agus á íoc ag an athrú `epoll` ar bhonn riachtanais trí thásáil bhearta an chroíleata.
+- Cuireann an dá chúl-bhealach do `LinuxDriver` `NetDriver` i bhfeidhm (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` mar réamhshocrú); filleadh nialas don bhailíocht tábla comhaid shéinge (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) faoi `epoll`.
 
 ### Iompar TCP agus Criptiú Eithne
 
@@ -167,9 +181,11 @@ Ní mór an ghné `uds` a oscailt.
 
 ### Oibríochtaí Comhad agus Seoladh Gan Chóipeáil
 
-- Nuair a chuirtear an ghné `fs` ar feidhm, seolann `LinuxFile` (`raw_fd` agus `AsRawFd`); soláthraíonn `LinuxDriver` an `FsDriver`, in aghaidh próiseáil `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (téann `SyncMode::Data` agus `SyncMode::Barrier` tríd `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` réamhshocaithe, in aghaidh `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Nuair a osclaítear `fs` agus `tcp` le chéile, cuireann `LinuxDriver` `SendFileDriver::send_file_raw` i bhfeidhm; cuireann sé píopaí péireáilte san eithne i dtaisce agus aistríonn sé go neamhshioncronach raonta comhad chuig sóicéid sruthacha trí `splice`.
+- Nuair a oscailtear an saintréith `fs`, asgabháiltear `LinuxFile` (`raw_fd` agus `AsRawFd`), cuireann `LinuxDriver` `FsDriver` i bhfeidhm, `Cap::direct_io` fíor, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (faoi `io_uring`, téann `SyncMode::Data` agus `SyncMode::Barrier` ar `IORING_FSYNC_DATASYNC`, faoi `epoll`, freagraíonn siad do `fdatasync`, téann `SyncMode::Full` ar `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` mar réamhshocrú, in éineacht le `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Nuair a oscailtear `fs` agus `tcp` in éineacht, cuireann `LinuxDriver` `SendFileDriver::send_file_raw` i bhfeidhm: caithann `io_uring` piobaí páirteacha sa chruach agus iompraíonn sé limistéar comhaid go siocsach seolta beo le `splice`, agus déanann `epoll` an chéanna seoladh gan chóip trí `sendfile(2)`.
+- Tacaíonn `io_uring` le buafair shéinge: cláraíonn `register_buf_li` `IORING_REGISTER_BUFFERS` le liosta `IoSliceRaw`, téann `file_read_fixed_at` agus `file_write_fixed_at` ar `READ_FIXED` / `WRITE_FIXED` de réir innéacs an tsuímh, ag sábháil chostas gléas leathainn gach aistriú; dí-chláraithear le `unregister_buf_li`, agus dí-chláraithear go huathoibríoch roimh an gcláire a dhúnamh nuair a dhísheasúnn an crithe.
+- Is modh `unsafe` é `register_buf_li`: le linn an chláraithe, caithfidh seoladh agus fad an bhufair a bheith bailí, ní féidir iad a scaoileadh ná a athdhíriú. Níl tábla buafair shéinge ag cúl-bhealach `epoll`, filleadh `Unsupported` don chláradh, agus is oibríocht nialas é an dí-chláradh.
 
 ### Tras-thógáil Neamh-Linux
 
-Faoi spriocanna neamh-Linux, ní onnmhairítear cineálacha tiomána, líonra ná comhad; ní choinnítear ach `LinuxError` agus `From<LinuxError> for io::Error`, rud a chinntíonn gur féidir le spás oibre na sraithe uachtaraí tiomsú agus seiceáil trasardáin a dhéanamh i macOS, Windows agus i dtimpeallachtaí den chineál sin.
+Ar spriocphointí neamh-Linux, ní asgabháiltear cineálacha crithe, eangartha agus comhaid, agus tá corp an chrate folamh, a chinneann go bhféadfaidh an spás oibre uachtarach compháiriú agus seiceáil tras-phlataform a chríochú i dtimpeallachtaí ar nós macOS agus Windows.

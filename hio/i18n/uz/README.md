@@ -6,11 +6,11 @@ Har qatlam zaruratga ko'ra yoqiladi: tarmoq (TCP/UDP/UDS), fayllar, DNS, TLS, HT
 
 ## Asosiy xususiyatlar
 
-- Yagona bog'lanish: ilova faqat `use hio::...` yozadi, backend va soha paketlari xususiyatlar orqali statik yig'iladi, platforma tanlovi har bir chaqiruvga tushmaydi.
+- Yagona bogʻliqlik: ilova faqat `use hio::...` yozadi, backend va soha paketlari xususiyatlar orqali statik yigʻiladi, platforma tanlovi har bir qoʻngʻiroqqa tushmaydi.
 - Yadro bo'yicha ekskluziv: bir `Runtime` bir yadroni boshqaradi, vazifalar uchun `Send` talab qilinmaydi, haydovchi, bufer pog'onasi va navbatlar xatlararo o'tmaydi.
 - Statik platforma aliaslari: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompilyatsiya davrida maqsad tizimiga bog'lanadi, biznes kod shunga asosan monomorfizatsiya qilinadi.
 - Qurilma parametrlari: `RuntimeBuilder` oldindan belgilanganlar va qurilmalarni aniqlash asosida halqa chuqurligini, kutish usulini va bloklanadigan pog'ona chegarasini hisoblaydi, `Runtime::profile` haqiqatda amal qilayotgan qiymatlarni hisobot qiladi.
-- Ikki rejim kirish nuqtasi: `Runtime::block_on` qo'lda boshqarish, `#[hio::main]` va `#[hio::test]` kompilyatsiya davrida yagona yadro yoki simmetrik ko'p yadro kirish nuqtasini yig'ishni ta'minlaydi.
+- Ikki rejimli kirish nuqtasi: `Runtime::block_on` qoʻlda boshqariladi, `#[hio::main]` va `#[hio::test]` kompilyatsiya davrida yadroli yoki simmetrik koʻp yadroli kirish nuqtasini yigʻadi.
 - Ortogonal xususiyatlar: tarmoq, fayllar, DNS, TLS, HTTP, signal, kanallar, yadrolararo to'r — har biri alohida eshik kontrollanadi, yoqilmagan qatamlar bog'lanish grafigiga tushmaydi.
 - Xom qurilma fasadi: `target_os = "none"` da `#![no_std]` + `alloc` bilan kompilyatsiya qilinadi, soha tiplari saqlanib qoladi, faqat gast uchun mo'ljallangan `Runtime` olib tashlanadi.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` va `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) tomonidan `macro` xususiyatida qayta eksport qilinadi. Standart `mode = "master"`; `mode = "each"` da har bir yadro bir nusxa ishga tushiradi, 0-sonli yadroning qiymati qaytariladi.
+`#[hio::main]` va `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) tomonidan `macro` xususiyati ostida qayta eksport qilinadi. Standart `mode = "master"`; `mode = "each"` boʻlganda har bir yadro bir nusxada ishlaydi va 0-yaning qiymatini qaytaradi.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Modullarni qayta eksport qilish
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` va `hio::tty` xususiyatlar asosida mos crate tiplarini ochadi. `hio::time` `sleep`, `timeout` va `interval` ni taqdim etadi; `hio::topo` topologiya aniqlash, mavjud yadrolar ro'yxati va yadroga bog'lashni taqdim etadi.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` va `hio::tty` xususiyatlar orqali mos crate turlarini ochadi. `hio::time` `sleep`, `timeout` va `interval` taqdim etadi; `hio::topo` topologiya aniqlash, foydalaniladigan yadrolar roʻyxati va yadroga bogʻlashni taqdim etadi.
 
 ## Xususiyatlar eshiklashi
 
 | Xususiyat    | Birga yoqiladigan               | Yangi imkoniyat                                      |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Standart     | `macro`                         | `Runtime`, platforma aliaslari va makro kirish nuqtasi |
-| `macro`      | Yo'q                            | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`       | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
-| `sync`       | Yo'q                            | `hio::sync` yagona yadro sinxronizatsiya primirillari |
-| `mesh`       | Yo'q                            | `hio::mesh` yadrolararo jadval                        |
-| `chan`       | `hio_chan/rt`                   | `hio::chan` bloklanadigan va asinxron kanallar        |
-| `bytes`      | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
-| `net`        | Backend `net`                   | `hio::net` soket asosi                                |
-| `tcp`        | `net`                           | `hio::tcp` TCP oqimi va tinglash                      |
-| `udp`        | `net`                           | `hio::udp` datagramma va to'plam qabul/yuborish       |
-| `uds`        | `net`                           | `hio::uds` Unix domen soketlari                        |
-| `dns`        | `net`, `udp`, `sync`            | `hio::dns` tahlilchi                                   |
-| `fs`         | Backend `fs`                    | `hio::fs` asinxron fayllar                             |
-| `tls`        | `hio_tls/ktls`                  | `hio::tls` TLS oqimi                                   |
-| `req`        | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP mijoz                                  |
+| `macro`    | Yoʻq                           | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Yoʻq                           | `hio::sync` yadroli sinxronizatsiya primitivlari     |
+| `mesh`     | Yoʻq                           | `hio::mesh` yadrolararo jadvalash                    |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` bloklovchi va asinxron kanallar         |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | backend `net`                   | `hio::net` socket asosi                              |
+| `tcp`      | `net`                           | `hio::tcp` TCP oqimi va tinglash                    |
+| `udp`      | `net`                           | `hio::udp` datagram va toʻplamli yuborish/olish     |
+| `uds`      | `net`                           | `hio::uds` Unix sohasi socketlari                   |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` parser                                    |
+| `fs`       | backend `fs`                    | `hio::fs` asinxron fayllar                          |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS oqimi                                 |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP mijoz                                |
 | `req-json`   | `req`                           | JSON so'rov tanasi                                     |
-| `signal`     | `hio_signal`                    | `hio::signal` signal oqimi                             |
-| `shm`        | `chan`                          | `hio::shm` umumiy xotira                               |
-| `watch`      | Backend `watch`                 | `hio::watch` katalog va montaj kuzatuv                |
-| `proc`       | Backend `proc`                  | `hio::proc` farzand jarayon                           |
-| `tty`        | Backend `tty`                   | `hio::tty` terminal ma'lumotlari                       |
+| `signal`   | `hio_signal`                    | `hio::signal` signal oqimi                           |
+| `shm`      | `chan`                          | `hio::shm` umumiy xotira                             |
+| `watch`    | backend `watch`                 | `hio::watch` katalog va mount kuzatuv                |
+| `proc`     | backend `proc`                  | `hio::proc` farzand jarayon                          |
+| `tty`      | backend `tty`                   | `hio::tty` terminal maʼlumotlari                     |
 | `ext`        | `fs`, `net` kengaytirmalar     | Kengaytirilgan fayl va soket sozlamalari              |
 | `pass`       | `uds`                           | Unix domen deskriptorlarni uzatish                    |
-| `bare`       | `hio_bare`                      | Xom qurilma backend                                    |
+| `bare`     | `hio_bare`                      | bare-metal backend                                    |
 | `full`       | Barchasi                        | To'liq yig'ilish                                       |
 
 `target_os = "none"` faqat `bare`, `net`, `fs` va `watch` bo'limlarini ruxsat etadi: gast uchun maxsus `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` va `mock` xom qurilmada ishlay olmaydi, yoqilishda `compile_error!` aniq diagnostika beradi.

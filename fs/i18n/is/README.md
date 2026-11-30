@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Öskundurfrumflutningskerfislager hio.
+Ósamhæft fyrrikerfislag skráakerfisins í hio.
 
 Með einni opnun, pörum staðbundinna flutninga og hópi frjálsoðra þaknar hún öllum kröfum geymsluvélstækis við disk: les- og ritun eftir afli, þriggja stiga varanleiki, plássundirbúningur, búferlhvösun, mappagerð, endurnefning og skráning.
 
@@ -21,31 +19,30 @@ Allar leiðargögn eiga sjálfstæðan líftíma. Skammlífs staðbundnar leiði
 - Drifkerfi er samhengi: `OpenOpt::new(driver)` minnst drifkerfið, `open` skilar `File` beint; `File` útfærir samtímis `AsyncReadAtRent`, `AsyncWriteAtRent` og `AsDriverFile`; lestur eftir afli flykkir ekki vísiborð, fleiri lesarar geta deilt sama handfangi.
 - Þriggja stiga samhæfing: `sync_data` skrifar aðeins gögn, `sync_barrier` skrifar gjaldskrá saman, `sync_all` fer fram að skrifbúferli tækis (á macOS er það `F_FULLFSYNC`).
 - Sjálfvirk hliðarstykking: `DirectBufWriter` heldur innri hliðarsamhæfðri búferl; skrifun heildar hliðar skrifar strjá; `flush` fyllir síðustu blokk að `FlushMode` — núllfylling eða lestur uppruna hliðar til að varðveita hala-bytturnar. Engin stakkgreiðsla á varmaleið.
-- Pólkað streymi-les- og ritun: `FileBufReader` og `FileBufWriter` lána blokkir úr [BufPool](https://docs.rs/hio_buf) eftir þörfum, skila þegar tómt; ónotuð handföng upptaka ekki minni.
+- Pottuð streymandi lesun og skrif: `FileBufReader` og `FileBufWriter` lána blaka úr [BufPool](https://docs.rs/hio_buf) eftir þörf, skila þeim strax þegar tómt er, og hvílandar hnitar uppi ekki minni.
 - Núllskynja án kryssáætlanir: `send_file` skorar aðeins `SendFileDriver`, `AsDriverFile` og `AsDriverSock`, athreiknar fyrst að skrá og tómi séu frá sama drifkerfi, þá sendir í bakenda til að ræsa `sendfile`, `SPLICE` eða `TransmitFile`; pakkinn varðar því ekki einhverskonars netprótokoll-pökk.
 - Línleg eiging hnífs: `close` eyðir hniðinu og bíður eftir að drifverkið loki lokun ósamstillt; afvinnarinn losar hnið samstillt í kallþráðnum með `file_drop`, engar staðfærslur og ræðst ekki af framkvæmdara.
 
-## Einangauppbygging
+## Skráaslag
 
-- `src/error.rs`: `FsError` `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` greinar, `Result` skamlda og umbreyting í `std::io::Error`.
+- `src/error.rs`: greinurnar `Io`, `InvalidSectorSize` og `DriverMismatch` í `FsError`, `Result` gæslunafn og umbreyting í `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` keðjubúnaður, þaknar les- og ritun, sköpun, einungis-sköpun, störfun, auðka, beinritun, án búferl og réttibita.
 - `src/file.rs`: `File` opnun, staðbundinn flutningur, fyllta-lestur og tómt-ritun, samhæfing, störfun, undirbúningur, hvösun, gjaldskrá og lokun.
 - `src/op.rs`: Heildarskrá les- og ritun og mappastjórn frjálsar fall, tekur við drifkerfi og leið.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` og `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` og `FileBufWriter`, sameiginleg endurraun vegna afbrota og umðótarúma.
+- `src/watch.rs`: `FileWatch`, þrengir skráahöfnun niður á eitt skráarnafn.
 - `src/send_file.rs`: `send_file` og `send_file_fallback`.
 - `examples/fs_direct.rs`: Fullkomin sýni af óbúfrafrita af sléttum brotum, svo lesið aftur gegnum pólkaðan lesara til að staðfesta.
 
-## Notkunardæmi
+## Notkun og viðmót
 
 Eftirfarandi fullkomið keyranlegt dæmi samsvarar `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Skrifar blaka af ójöfnri lengd í ópuffaða skrá með sektórsamstilltum skrifa, lesið svo aftur með pottuðri lesara.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Mótbakurinn heldur allan dæmið í minni, svo hægt er að keyra í hvaða umhverfi sem er án þess að snerta raunverulega lýsara. Hver future er
+//! drifin af litlu hvarfinu hér að neðan, án þess að þörf sé á keyrslugerð crate.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Stærðir blaka sem skilað er skrifa, engin er sektórjafnað.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Höfnun sem dæmið skrifar til.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Hefur `fut` milli hvarfsstiga, drivar því þar til lokið er.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Áður en mótbakurinn tiltalar stuðning, hleypur mótbakurinn frá ópuffaðri opnun.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Blakar af hvaða lengd sem er, streymda og tengd í heila sektóra.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Skurðu núllfyllslu síðasta sektors aftur í rökfræðilega lengd.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Lestu aftur einn pottblaka í einu, fengið nákvæmlega þau bít.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` tekur fram lags `hio_trait::OpenOpt`, `driver` tekur fram boundið drifkerfi.
+`raw_opt` tekur út liggjandi `hio_trait::OpenOpt`, `driver` tekur út háðan hreyjara.
 
 ### Staðbundinn flutningur og geymslustjórn
 

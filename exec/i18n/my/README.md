@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-hio ၏ single-core scheduling kernel ဖြစ်သည်။ OS thread ၁ ခုသည် execution core ၁ ခုကို exclusive အဖြစ် သုံးပြီး tasks၊ ready queues၊ timer wheels နှင့် blocking pool တို့သည် ထို thread ကိုယ်တိုင်၏ ပိုင်ဆိုင်သည်။ Scheduling hot path မှာ lock မတပ်ဘဲ atomic instructions မထုတ်ဘဲ လည်ပတ်သည်။
+hio single-core scheduling kernel။ OS thread တစ်လမ်းက execution core တစ်ခုကို အတိုက်အစုံ သိမ်း၊ task၊ ready queue၊ timer wheel၊ blocking pool အားလုံး ထို thread ၏ပိုင်ဖြစ်သည်။ Scheduling hot path တွင် lock မသုံး၊ atomic instruction မထုတ်။
 
 ထို kernel သည် upper layer မှာ အရာ ၃ မျိုး ပေးသည် — task ကို ဖန်တီး၍ wake လုပ်ခြင်း၊ deadline အလိုက် task ကို wake လုပ်ခြင်း၊ blocking call ကို core-အပြင် thread မှာ handoff လုပ်ခြင်း။ Completion event များသည် caller ၏ driver မှ ဖြေရှင်းပေးသောကြောင့် ထို kernel တစ်ခုတည်းသည် real platform driver ပေါ်တွင် ရှိ၍ pure-memory deterministic test backend ပေါ်တွင်လည်း လည်ပတ်နိုင်သည်။
 
 ## အဓိက လက္ခဏာများ
 
 - Biased reference counting — 56-byte task header သည် owner thread တွင် plain counting သုံးပြီး cross-core clone လုပ်ထားသော waker များသာ remote counting မှတစ်ဆင့် ဖြတ်သွားသည်။ Local wake၊ clone နှင့် release တွင် ပုံမှန် read/write ပဲ ဖြစ်သည်။
-- Tasks မှာ reference မသိမ်းထား — core context ဖြင့် spawn ခဲ့သော tasks များသည် owner thread နှင့် context ID သာ record လုပ်ထားပြီး create နှင့် release တို့တွင် refcount တစ်ကြိမ်စီ ကျော်လွှတ်နိုင်သည်။ Inbox မှာ ticket ပြန်လည်ရောက်မှ ID ဖြင့် search လုပ်သည်။
+- Paged task slab: 128–2048 byte size class ၅မျိုးကို 16-byte align ဖြင့် 16 KiB page မှ ခြုံဖြတ်၊ core တစ်ခုစီက free block ကို cache၊ spawn နှင့် completion hot path တွင် atomic instruction မထုတ်၊ address ကို task lifetime တစ်လျှောက် မပြောင်း၊ page တစ်ခု၏ block အားလုံး ပြန်သွင်းလျှင် page ကို global allocator သို့ တိုက်ရိုက် ပြန်သွင်း၊ 1 Hz tick တစ်ခု မှတ်မသုံးရသည့် size class ကို cache block များကို page သို့ ပြန်လွှင့်၊ idle core သည် memory ကို မကြာစဉ် မဖမ်း，alignment requirement က 16 byte ထက်ကျော်သည့် future သည် independent heap allocation သို့ fallback။
+- Zero-atomic root wake: `block_on` root future ၏ waker သည် refcount နှင့် wake bit ကို owner thread ၏ plain cell ထဲတွင် ထား၊ local wake၊ clone၊ drop တို့တွင် atomic instruction မထုတ်၊ သက်သက်မက်ခြင်းသာ အခြား thread သို့ clone လုပ်သည့် waker တွင်းက strong ref သို့ ယွင်း၊ atomic field ဖြင့် loop ကို ဖိတ်၊ cross-core wake ကို lock-free hook slot တစ်ခုမှ ထုတ်၊ မြည်တစ်ခုစီအတွက် lock မတပ်၊ shutdown signal ရာတွင် in-flight cross-core signal များ ထွက်သွားသည်အထိ စောင့်，ကျန်သေးသည့် local ref များကို strong ref count သို့ ယွင်း，နောက်မှရသည့် waker ကို နောက်ဆုံး release လုပ်သည့် thread က reclaim။
+- Single-entry loop: Executor တစ်ခတ်တွင် context entry တစ်ကြိမ်သာ၊ wake ticket၊ time advancement၊ task driving တို့ အားလုံး entry state တစ်ခုတည်းကို reuse၊ timer မရှိသည့် ခတ်တွင် 64 round tick ဖြင့် clock ကို lazy sample လုပ်ပြီး reclaim，idle သို့မဟုတ် purely local loop တွင် ခတ်တစ်ခုချီ clock မကောက်။
+- Remote-wake-driven adaptive spin: မြစ်ပြင်မှ ticket တကယ်ပြန်လာသည့်အခါ သို့မဟုတ် root future က remote wake ကို မြင်ရသည့်အခါသာ park budget ကို `SHORT_SPIN_CNT` သို့ reset၊ spin တစ်ကြိမ်လျှင် work မရလျှင် ကြိမ်ဝက်သက်，pure single-core I/O loop သည် kernel wait အလိုမတိုင်မီ spin သုည，remote producer burst ကောက်သည့်အခါ နောက်တစ်ခါ wake ကို ချက်ချင်း ကိုက်နိုင်။
+- Task မှာ reference မဆွဲ: core context မှ spawn လုပ်သည့် task များသည် context ID၊ inbox pointer၊ generation တို့သာ record，creation နှင့် release တစ်ခုစီအတွက် refcount operation တစ်ကြိမ် လျော့，cross-core ticket သည် inbox ထဲ တိုက်ရိုက် ကျ၊ global registry ကို scan မထပ်，inbox ကို generation ဖြင့် reuse，ပျက်သည့် ticket ကို sender ကို ပြန်，နောက်မှရသည့် waker သည် နှာသည့် context မှာ မရေး။
 - Zero-allocation ready queue — 2 KB fixed ring သည် L1 cache တွင် နေမဖြစ်စေ တင်ထားပြီး most-recent wake slot တစ်ခုနှင့် task header field များကို ပြန်သုံးသော intrusive overflow list တစ်ခု ပါဝင်သည်။ Peak က ကျော်သွားပြီးနောက် queue သည် fixed footprint သို့ ပြန်သွားသည်။
-- Constant-time timing — ၄-level 64-slot bitmap timer wheel သည် စုစုပေါင်း 4 KB သာ ယူသည်။ Next deadline သည် bitmap rotation နှင့် trailing-zero count တစ်ကြိမ်တွင် ရရှိပြီး empty slots များကို စုံတွဲဖြင့် skip လုပ်သည်။
-- Idle memory reclamation — 1 Hz reclaim hook သည် loop နှင့်အတူ advance လုပ်သည်။ Slot table၊ buffer pool သို့မဟုတ် driver များသည် idle physical memory ကို ပြန်သိမ်းရန် အသုံးပြုနိုင်ပြီး dedicated timer task မလိုတော့တော့ပါ။
-- Lazy-start blocking pool — blocking task ပထမဦးဆုံး ပေါ်မှသာ worker thread များ create လုပ်ပြီး idle timeout နောက်တွင် thread များ ကိုယ်တိုင် exit လုပ်သည်။ Blocking capability သုံးမသုံးသော core များတွင် thread မကျန်မရှိ။
+- Constant-time timing: 4-level 64-slot bitmap timer wheel က 4 KB，next deadline ကို bitmap rotate နှင့် trailing-zero count တစ်ကြိမ် ချက်，empty slot အားလုံး ကျော်，`with_tick_ns` ဖြင့် tick ကို 250 µs သို့မဟုတ် 500 µs သို့ ပြောင်း，4-level 64-slot layout နှင့် 4 KB footprint မပြောင်း，wheel ၏ representable span သည် tick နှင့်အတူ နည်း，sub-tick deadline သည် precise nanosecond fast path ဝင်，မသက်လွန်းသည့်အခါ linked list မသုတ်，cascade တက်သည့်အခါ due list အားလုံးကို batch မှ ပြန်ဖြန့်，slot တစ်ခုထဲ FIFO မဟုတ်，batch cancel သည် current minimum ကို ဖယ်ပြီး compute တစ်ကြိမ်သာ လုပ်，item တစ်ခုချီ ပြန် scan မလုပ်။
+- Weighted group scheduling: auxiliary scheduling group များကို minimum scaled virtual runtime ဖြင့် တွယ်，share conversion ကို precomputed fixed-point reciprocal သုံး，multiply-add တစ်ကြိမ်၊ right shift တစ်ကြိမ် ဖြင့် charge，integer division မထပ်，charge တွင် monotonic clock ကို tasks ၈ ချီ တစ်ကြိမ် sample，batch mean ဖြင့် task တစ်ခုချီ ထည့်，share feedback ကို မျှသကဲ့သို့ clock call လည်း လျော့，auxiliary group ကို မသုံးဖူးသည့် core များသည် idle reset ကို အပြည့် ကျော်။
+- Idle memory reclaim: 1 Hz reclaim hook သည် loop နှင့်အတူ ရွေ့，slab table၊ buffer pool သို့မဟုတ် driver သည် သီတင်းသုံးသော physical memory ကို ပြန်၊dedicated timer task မလို，hook များသည် generation ပါသည့် dense slot table ထဲတွင် သိမ်း，deregister နှင့် liveness check တို့ constant time，tick snapshot သည် buffer တစ်ခုတည်း reuse，steady state တွင် allocation မထပ်，task slab ၏ idle size class များလည်း tick နှင့် ချိတ်，cache block လုံးဝရှိမှသာ next reclaim time ကို park ceiling ထဲ ထည့်။
+- Lazy blocking pool: blocking task ပထမအကြိမ်က worker thread ကို ဖန်တီး，idle timeout ပြီးလျှင် thread ကိုယ်ပိုင် exit，blocking capability မသုံးသည့် core များတွင် thread မကျန်，result သည် lock-free single-value channel ဖြင့် ပြန်，waiter များ poll လုပ်သည့်အခါ lock မတပ်，cancel နှင့် pool shutdown တို့သည် explicit error သို့ ယွင်း။
 - Ordered shutdown — Executor သည် အရင်ဆုံး root wake ကို close လုပ်ပြီး active tasks များကို cancel၊ timer wheel ကို clear၊ worker threads များကို join၊ နောက်ဆုံးမှ driver ကို release လုပ်သည်။ Late-coming wake များသည် already-closed signal ထဲသာ hit လုပ်မည်ဖြစ်သည်။
+- `no_std` + `alloc` dual track: default `std` feature သည် system clock၊ blocking thread pool၊ standard library error conversion ကို ပေး，default features ကို ဖွင့်လိုက်သည့်အခါ scheduling kernel၊ timer wheel၊ ticket inbox အားလုံး compile，local state ကို unified slot interface ဖြင့် သိမ်း，bare-metal platform တွင် `register_bare_tls_hook` ဖြင့် "current core ID + per-core slot pointer" callback ကို register，register မလုပ်လျှင် core 0 ၏ built-in static slot သို့ fallback။
 
 ## File Layout
 
@@ -22,22 +26,27 @@ hio ၏ single-core scheduling kernel ဖြစ်သည်။ OS thread ၁ ခ
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Package-level overview နှင့် public interface export များ။                |
 | `src/task.rs`           | Task header၊ biased refcount၊ state machine နှင့် raw task handle။        |
+| `src/slab.rs`           | Per-core size-class task slab cache，16 KiB page carving နှင့် page-level reclaim။  |
+| `src/tls.rs`            | Core-local state unified slot，host thread-local နှင့် bare-metal slot callback။   |
+| `src/cold_mutex.rs`     | Cold-path mutex: host `Mutex` သို့မဟုတ် bare-metal single-byte spinlock။      |
+| `src/portable.rs`       | Panic convergence，refcount overflow termination နှင့် yield fallback။             |
 | `src/waker.rs`          | Dual-path wake table၊ borrowed waker နှင့် cross-core ticket inbox။       |
 | `src/queue.rs`          | Ready ring၊ overflow list၊ cooperative budget နှင့် core context။         |
 | `src/timer.rs`          | Timer wheel၊ sleep/timeout primitives၊ periodic timer နှင့် reclaim hook။ |
-| `src/blocking.rs`       | On-demand create၊ idle-exit blocking thread pool။                         |
+| `src/blocking.rs`       | On-demand ဖန်တီး，idle exit သည့် blocking thread pool（`std` သက်သက်）。       |
 | `src/exec.rs`           | Executor loop၊ system clock နှင့် shutdown sequence။                      |
 | `src/join.rs`           | Task join handle နှင့် result extension။                                  |
+| `src/comb.rs`           | Zero-allocation `join`၊ `try_join`၊ `select` နှင့် `Either`。 |
 | `src/error.rs`          | Task failure reason များ။                                                 |
 | `examples/exec_loop.rs` | Full demo — task spawn၊ yield၊ timer၊ blocking နှင့် shutdown cleanup။    |
 
 ## Usage & Interface
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! Deterministic mock backend ပေါ်တွင် `Executor` တစ်ခုကို drive: task spawn၊
+//! cooperative yield၊ sleep၊ interval၊ timeout စောင့်，blocking closure
+//! တစ်ခုကို offload၊ 1 Hz reclaim hook တပ်၊executor drop မှာ
+//! background task က cancel ဖြစ်ကြောင်း ပြသသည်။
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// Reclaim tick ကို လက်ခံရရှိသည့် ကြိမ်ရေ ကို သွင်းတွဲ။
 struct TickHook {
-  /// Number of offered ticks.
+  /// လက်ခံရရှိသည့် tick ကြိမ်ရေ။
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// သူ့ကို ပိုင်ဆိုင်သည့် future ကို drop လုပ်လျှင် flag တစ်ခုကို set လုပ်။
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// Main thread နှင့် share လုပ်သည့် flag။
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// ပြသရန် collect လုပ်သည့် value။
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// Spawn လုပ်သည့် task ၏ output၊`JoinResultExt` ဖြင့် ဖတ်။
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// Free entry မှ spawn လုပ်သည့် task ၏ output။
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// Offload လုပ်သည့် blocking closure ၏ output။
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// Root future ၏ sleep တစ်လျှောက် reclaim tick ကို လက်ခံရရှိသည့် ကြိမ်ရေ။
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // Spawn လုပ်သည့် task သည် value ထုတ်မီ yield သုံးကြိမ်။
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // Free entry သည် မိမိ thread ၏ entry context ကို ညွှန်း။
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // Blocking closure သည် core အပြင်တွင် run，loop ဖြင့် result ပြန်။
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // Cycle တစ်ခုလျှင် tick တစ်ခု，4 KB timer wheel တစ်ခုတည်းမှ ပေး။
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // Inner sleep သည် deadline ကို ဝန်မပြေး，race အရ ဦးစန့် timeout ဖြစ်။
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // Cancel လုပ်သည့် task သည် value မဟုတ်ဘဲ cancellation ကို report။
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // Mock clock က interval တစ်ခုတက်သည့်အခါ၊1 Hz hook ကို trigger။
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // Background task သည် ဤနေရာတွင် park，executor ကို drop လျှင် cancel။
+    // Probe သည် future ဖြင့် capture၊poll မလုပ်သည့် task ကိုလည်း drop။
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ Full demo မှာ `examples/exec_loop.rs` တွင်ရှိပြီး de
 
 ### Executor
 
-`Executor<D, C = SystemClock>` သည် core context ၁ ခုနှင့် driver ၁ ခုကို bind လုပ်သည်။
+`Executor<D, C = SystemClock>` သည် `std` အောက်တွင် `ExecutorWithClock<D, C>` ၏ alias၊core context တစ်ခုကို driver တစ်ခုနှင့် bind，bare-metal သည် system clock မရှိ၊ထို့ကြောင့် `Executor<D, C>` ကို ချက်ချင်း clock type ကို ပေးရ，泛型 structure တစ်ခုတည်းက build နှစ်မျိုးလုံးကို သိမ်း，loop နှင့် shutdown sequence ကို တစ်ကြိမ်သာရေး။
 
-- `new`၊ `with_driver_clock`၊ `with_clock` — system clock၊ driver self clock သို့မဟုတ် arbitrary clock ဖြင့် construct လုပ်နိုင်သည်။
+- `new`၊`with_driver_clock`၊`with_clock`: သက်သက် system clock၊driver ၏ clock သို့မဟုတ် အခြား clock ဖြင့် construct；`new` သည် `std` အောက်တွင်သာ သုံး။
 - `driver`၊ `ctx`၊ `local_wake`၊ `enter` — driver၊ core context၊ loop wake handle ကို retrieve လုပ်ခြင်း သို့မဟုတ် context သို့ enter လုပ်ခြင်း။
-- `spawn`၊ `spawn_blocking`၊ `set_blocking_cfg` — task spawn၊ blocking closure submit၊ pool create ချက် မတိုင်မီ pool config set လုပ်ခြင်း။
+- `spawn`၊`spawn_blocking`၊`set_blocking_cfg`: task spawn၊blocking closure submit၊pool ဖန်တီးမီ configuration set；နောက် နှစ်ခုသည် `std` အောက်တွင်သာရှိ။
+- `set_poll_budget`၊`poll_budget`: poll budget install သို့မဟုတ် ဖတ်；`PollBudget` သည် cooperative task budget နှင့် user-space busy-poll budget ခွဲ၊`from_mode` သည် `PollMode::BusyPoll` ကို 50 µs မတက်သည့် spin window သို့ map，အခြား wait strategy များသည် interrupt budget ကို မျှ။
 - `register_reclaim`၊ `unregister_reclaim` — 1 Hz reclaim hook များ add/remove လုပ်သည်။
-- `block_on` ။ root future ကို drive လုပ်သည်။ တစ်ရိုးတိုင်းတွင် ပထမ cross-core ticket များကို clear လုပ်၊ time wheel နှင့် reclaim cadence ကို advance လုပ်၊ cooperative budget တစ်ရိုးကို execute လုပ်သည်။ single-core fast path သည် local queue၊ pending ticket၊ သို့မဟုတ် root wakeup တို့တွင် အလုပ်ကျန်ရှိလျှင် တိုက်ရိုက်နောက်ရိုးသို့သွားပြီး၊ သုံးခုလုံးအလွတ်ဖြစ်မှသာ wait လုပ်သည်။ timer မရှိသလို driver ၏ `has_dirty_reclaim()` false ဖြစ်လျှင် `None` ဖြင့် indefinitely block လုပ်သည်၊ သို့မဟုတ်လျှင် nearest deadline အရ bounded wait လုပ်သည်။ local empty queue check သည် length count ကို အဖတ်သာပြုလုပ်ပြီး ready ring ကို scan မလုပ်ပါ။ ကိုယ် drive လုပ်သည့် future အတွင်း reenter လျှင် တိုက်ရိုက် error ပြန်လေ့ရှိသည်။
+- `block_on`: root future ကို drive။ခတ်တစ်ခုစီတွင် cross-core ticket အားလုံး clear，timer wheel နှင့် reclaim tick အပြင်，cooperative budget တစ်ခတ် run；single-core fast path သည် local queue၊pending ticket သို့မဟုတ် root wake တွင် work ရှိလျှင် နောက်ခတ် သို့ တိုက်ရိုက်၊သုံးခုလုံး သုညမှသာ wait。Timer မရှိ၊driver ၏ `has_dirty_reclaim()` false ဖြစ်လျှင် `None` ပေးပြီး infinite block，အခြားတွင် nearest deadline ဖြင့် bounded wait。Local empty queue check သည် length count ကိုသာဖတ်，ready ring ကို scan မထပ်。Timer wheel က deadline မရှိ၊reclaim hook မရှိ၊driver မမစ်သည့် ခတ်တွင် clock မဖတ်，reading သည် နောက်ဆုံး advance ပွဲမှ မပြောင်း，နောက်မှ mount လုပ်သည့် relative deadline နှင့် periodic tick သည် clock ဖြင့် reading ကို ပြန်ရယ်ပြီး absolute time သို့ parse။မိမိ driver ဖြင့်သော future အတွင်း re-enter လျှင် error။
 - `Clock` နှင့် `LocalSpawn` ကို implement လုပ်သည်။ Drop ၌ fixed order အရ signal close၊ task cancel၊ worker thread join၊ driver release တို့ကို ပြီးဆုံးစေသည်။
 
-`SystemClock` သည် `Instant` ကို origin အဖြစ် သုံးပြီး monotonically increasing nanoseconds တွင် read လုပ်ကာ system sleep time ကို exclude လုပ်သည်။
+`SystemClock` သည် `Instant` ကို origin၊reading သည် monotonic nanosecond，system suspend time ကို ဖယ်၊`std` အောက်တွင်သာပေး။Bare-metal တွင် caller သည် `with_clock` ဖြင့် ကိုယ်ပိုင် `Clock` ကို pass။
 
 ### Core Context & Tasks
 
@@ -189,31 +199,32 @@ Full demo မှာ `examples/exec_loop.rs` တွင်ရှိပြီး de
 - `new`၊ `with_now_ns` — zero ဖြစ်ပုံမှ၊ given reading ဖြစ်ပုံမှ create လုပ်နိုင်သည်။
 - `enter` — guard drop ဖြစ်သည့်အထိ context သို့ enter။ `spawn` မှ task spawn။
 - `drive_budget`၊ `drive_until_idle`၊ `drain_remote` — cooperative budget တစ်ကြိမ် execute၊ idle အထိ drive၊ remote ticket များသာ process။
-- `advance_time`၊ `now_ns`၊ `next_deadline_ns`၊ `next_wakeup_ns`၊ `set_clock_anchor` — timeline advance နှင့် query။
-- `register_reclaim`၊ `unregister_reclaim`၊ `set_remote_wake`၊ `set_blocking_cfg`၊ `spawn_blocking`၊ `blocking_worker_cnt`၊ `has_blocking_pool`၊ `has_active`၊ `ready`၊ `wake_sink`၊ `shutdown_active`။
+- `advance_time`၊`now_ns`၊`next_deadline_ns`၊`next_wakeup_ns`၊`set_clock_anchor`: timeline ကို advance နှင့် query；`next_deadline_ns` သည် mount၊cancel၊advance အခါတိုင်း ပြန်ရယ်သည့် cache ကို ဖတ်，query ၏ တွင်း timer wheel ကို မဖြင့်။
+- `next_slab_reclaim_ns`: task slab idle reclaim ၏ next 1 Hz tick，cache block ရှိမှသာ return။
+- `register_reclaim`၊`unregister_reclaim`၊`set_remote_wake`၊`has_active`၊`ready`၊`wake_sink`၊`shutdown_active`；`set_clock_anchor`၊`set_blocking_cfg`၊`spawn_blocking`၊`blocking_worker_cnt`၊`has_blocking_pool` သည် `std` အောက်တွင်သာရှိ။
 
-`ReadyQueue` သည် zero-allocation ready queue ဖြစ်ပြီး `push_fifo`၊ `push_lifo`၊ `pop_fifo`၊ `pop`၊ `clear` နှင့် length query များကို provide လုပ်သည်။ `drive_budget` သည် `DriveStat { polled, has_more }` ပြန်ပေးသည်။ Fixed shape သည် constant `L1_RING_CAP`၊ `LIFO_STREAK_MAX` နှင့် `COOP_BUDGET` ဖြင့် describe လုပ်ထားသည်။
+`ReadyQueue` သည် zero-allocation ready queue၊`CoreContext::ready` ဖြင့် ဖတ်，အတွင်း `push_fifo`၊`push_lifo`၊`pop_fifo`၊`pop`၊`clear` နှင့် length query ဖြင့် သွင်း၊`drive_budget` သည် `DriveStat { polled, has_more }` return၊fixed shape ကို constant `L1_RING_CAP`၊`LIFO_STREAK_MAX` နှင့် `COOP_BUDGET` ဖြင့် သတ်မှတ်။
 
-`spawn_local` နှင့် `try_spawn_local` သည် current entered context သို့ task spawn လုပ်သည်။ `yield_now` သည် တစ်ကြိမ် yield လုပ်ပြီး reschedule ကို FIFO side သို့ handoff လုပ်သည်။ `RawTask` နှင့် `LocalWakeHandle` များသည် task-level scheduling၊ cancellation၊ waking နှင့် joining ကို provide လုပ်သည်။ `TaskSched` သည် task ၏ scheduler contract ဖြစ်ပြီး `TaskHdr` သည် fixed 56-byte task header ဖြစ်သည်။ `current_owner_id` သည် current thread ၏ owner ID ကို return လုပ်သည်။
+`spawn_local` နှင့် `try_spawn_local` သည် မိမိ entry context မှ task spawn၊`yield_now` သည် yield တစ်ကြိမ်၊reschedule ကို FIFO end သို့ပေး။`RawTask` သည် task-level scheduling၊cancel၊wake နှင့် join ကို ပေး၊`TaskSched` သည် task ၏ scheduler contract၊`TaskHdr` သည် fixed 56-byte task header၊`current_owner_id` သည် မိမိ thread ၏ owner ID ကို ပြန်။
 
-`JoinHandle<T>` သည် `Future<Output = io::Result<T>>` ကို implement လုပ်ပြီး `is_finished`၊ `cancel`၊ `detach` နှင့် `abort` များကို provide လုပ်သည်။ `JoinResultExt` သည် result ပေါ်တွင် `exec_error`၊ `is_cancelled`၊ `is_panicked` နှင့် `unwrap_or_cancel` များကို provide လုပ်ပြီး cancellation နှင့် panics များကို distinguish လုပ်ခွင့် ပေးသည်။
+`JoinHandle<T>` ကို စောင့်သည့် join task သည် completion notification ဖြင့် FIFO end သို့ dispatch၊recent wake slot မဟုတ်：just-completed task ၏ peers သည် သာမန် တစ်ခတ်တွင် နား，joiner ကို ဦးစစီ run လျှင် ပြန် block။`JoinHandle<T>` သည် `Future<Output = ExecResult<T>>` implement၊`std` အောက်တွင် alias သည် `io::Result<T>`，bare-metal အောက်တွင် allocation-agnostic `hio_trait::IoResult<T>`；`is_finished`၊`cancel`၊`detach` နှင့် `abort` ပေး။`JoinResultExt` သည် result ပေါ်တွင် `exec_error`၊`is_cancelled`၊`is_panicked` နှင့် `unwrap_or_cancel` ပေး，cancel နှင့် panic ကို ခွဲခြားနိုင်။
 
 ### Timers
 
-`TimerWheel` သည် ၄-level bitmap timer wheel ဖြစ်ပြီး `new`၊ `arm`၊ `disarm`၊ `advance_into`၊ `clear`၊ `next_expiration`၊ `next_deadline_ns` များသည် mounting၊ disarming၊ advancing နှင့် querying ကို cover လုပ်သည်။ `TOTAL_SLOT`၊ `WHEEL_SPAN` နှင့် `NS_PER_TICK` များသည် fixed tick size များကို describe လုပ်သည်။
+`TimerWheel` သည် 4-level bitmap timer wheel၊`new`၊`with_tick_ns`၊`arm`၊`disarm`၊`advance_into`၊`clear`၊`next_deadline_ns` ဖြင့် mount၊cancel၊advance နှင့် query ကို cover；`SLOT_CNT`၊`WHEEL_SPAN` နှင့် `NS_PER_TICK` သည် fixed slots နှင့် default tick ကို သတ်မှတ်，`tick_ns` နှင့် `span_ns` သည် current tick နှင့် max representable span ကို report။`WHEEL_SPAN` သည် ခေတ္တ tick ဖြင့် တွက် (2²⁴ ticks)，ထို့ကြောင့် `span_ns = WHEEL_SPAN × tick_ns`：default 1 ms ≈ 4.7 နာရီ၊250 µs ≈ 70 မိနစ်၊125 µs ≈ 35 မိနစ်။
 
-`sleep` နှင့် `sleep_until` များသည် embedded `TimerNode` ပါသော `Sleep` ကို return လုပ်ပြီး memory မ allocate တော့တော့ပါ။ `timeout` နှင့် `timeout_at` များသည် `Timeout<F>` ကို return လုပ်ပြီး timeout ဖြစ်လျှင် `Elapsed` ပြန်ပေးသည်။ `interval` သည် `Interval` ကို return လုပ်ပြီး `tick` သည် periodic advance လုပ်ကာ backlog tick များကို skip လုပ်သည်။ `Deadline` သည် `Instant` သို့မဟုတ် nanosecond reading များကို accept လုပ်သည်။
+`sleep` နှင့် `sleep_until` သည် embedded `TimerNode` ပါသော `Sleep` ကို ပြန်，allocation မထပ်，node သည် ပထမ poll တွင် in-place init，ထို့ကြောင့် inner future ready ဖြစ်ပြီး မကောက်သည့် `Timeout` သည် deadline description ကိုသာရေး၊node မ build၊`node` သည် ပထမ poll မတိုင်ခင် `None` ပြန်။`timeout` နှင့် `timeout_at` သည် `Timeout<F>` ပြန်，timeout သည် `Elapsed` report；`interval` သည် `Interval` ပြန်၊`tick` သည် period ဖြင့် advance၊pending ticks ကို skip။`Deadline` သည် `Instant`（`std` သက်သက်）သို့မဟုတ် nanosecond reading ကို ခံ။
 
 `register_reclaim`၊ `try_register_reclaim` နှင့် `unregister_reclaim` များသည် current context သို့ 1 Hz reclaim hook များကို manage လုပ်ပြီး period သည် `RECLAIM_INTERVAL_NS` ဖြစ်သည်။ `TimerStat { fired, reclaimed }` သည် တစ်ကြိမ် advance တွင် fired node များနှင့် executed hook များကို report လုပ်သည်။
 
 ### Blocking Pool
 
-`BlockingPool` သည် `spawn` ပထမကြိမ်မှသာ initial worker thread ကို create လုပ်ပြီး `idle_timeout` ထက်ကြာသော idle thread များသည် ကိုယ်တိုင် exit လုပ်သည်။
+Blocking pool သည် အားလုံး `std` feature အောက်တွင်ရှိ။`BlockingPool` သည် ပထမ `spawn` တွင် worker thread ပထမလုံးကို ဖန်တီး，`idle_timeout` ကျော်သည့် thread သည် ကိုယ်ပိုင် exit။
 
 - `new`၊ `with_wake` — loop wake source မပါ/ပါသောဖြင့် create။
 - `spawn` — closure submit လုပ်ပြီး `BlockingHandle<R>` ပြန်ပေးသည်။
 - `worker_cnt`၊ `idle_cnt`၊ `pending_cnt`၊ `shutdown` — count များကို observe သို့မဟုတ် pool ကို close လုပ်သည်။
-- `BlockingCfg { max_thread, idle_timeout, stack_size }` — default limit `DEFAULT_MAX_THREAD`၊ default idle `DEFAULT_IDLE_TIMEOUT`။
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`：default cap `DEFAULT_MAX_THREAD`，default idle `DEFAULT_IDLE_TIMEOUT`；`worker_init` သည် worker thread တစ်ခုစီ ပထမ task မတိုင်ခင် တစ်ကြိမ်သင့် hook，default no-op،platform သည် energy-efficient core binding သို့မဟုတ် background QoS ကို set။
 - `BlockingHandle` သည် `Future<Output = io::Result<R>>` ကို implement လုပ်ပြီး `is_finished`၊ `cancel` နှင့် `abort` များကို provide လုပ်သည်။ Handle ကို drop လျှင် task cancel ဖြစ်မည်။
 - `spawn_blocking` နှင့် `try_spawn_blocking` — current entered context သို့ closure submit လုပ်သည်။
 
@@ -223,4 +234,4 @@ Full demo မှာ `examples/exec_loop.rs` တွင်ရှိပြီး de
 
 Core context တစ်ခုချင်း၏ inbox သည် owner thread နှင့် context ID ဖြင့် sharded registry တွင် register လုပ်ထားသည်။ Task ticket ပြန်လည်ရောက်မှ ID ဖြင့် producer handle ကို retrieve လုပ်သည်။ Inbox close လိုက်မှ deregister လုပ်ပြီး late-coming ticket များသည် sender side တွင် release လုပ်သည်။
 
-`ExecError` သည် task cancellation၊ task panic၊ missing executor နှင့် executor-closed များကို distinguish လုပ်ပြီး `std::io::Error` သို့ convert လုပ်နိုင်သည်။
+`ExecError` သည် task cancel၊task panic၊executor မရှိ၊executor close တို့ကို ခွဲ，`std` အောက်တွင် `std::io::Error` သို့ convert，bare-metal အောက်တွင် `hio_trait::IoError` သို့ convert၊specific reason ကို raw syscall code field တွင် encode،`JoinResultExt` သည် cancellation နှင့် panic ကို ခွဲခြားနိုင်ဆက်။`TaskWakeRef` သည် 8-byte zero-atomic handle ကို မှီ，`TaskHdr` သည် 56 byte ကို မှီ，နှစ်ခုလုံးကို compile-time `assert_size!` ဖြင့် fix။

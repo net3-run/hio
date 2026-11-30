@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-ຊັ້ນລະບົບເຟັສອາຊິງຄລິກຂອງ hio.
+ຊັ້ນລະບົບໄຟລ໌ແບບອາຊິນ໌ຂອງ hio.
 
 ດ້ວຍການເປີດຄັ້ງດຽວ, ການສຳເນຽມຈຸດປະເສດຄູ່ໜຶ່ງ ແລະ ການດຳເນີນການອິດເລຍກຸ່ມໜຶ່ງ, ປຸມຄວາມຕ້ອງການທັງໝົດຂອງແຮງຈູງເກັບຂໍ້ມູນຕໍ່ຖອກບັນທຶກ: ອ່ານ/ຂຽນຕາມ offset, ການຄົງເກັບສາມລະດັບ, ການຄັດເກັບພື້ນທີ່, ການແນະນຳ cache, ສ້າງ directory, ປ່ຽນຊື່ ແລະ ລະບຽບ.
 
@@ -21,31 +19,30 @@
 - Driver ຄື context: `OpenOpt::new(driver)` ສຳເນີນ driver ໄວ້, `open` ຄືນ `File` ໂດຍກົງ; `File` ຕັ້ງໄວ້ `AsyncReadAtRent`, `AsyncWriteAtRent` ແລະ `AsDriverFile` ກຳກັນ, ອ່ານຕາມ offset ບໍ່ຍຶດ cursor ໄປໜ້າ, ຫຼາຍຜູ້ອ່ານສາມາດໃຊ້ handle ດຽວກັນໄດ້.
 - ການ sync ສາມລະດັບ: `sync_data` ຮີມຂໍ້ມູນພຽງ, `sync_barrier` ຮີມລວມ metadata ໃນ, `sync_all` ໄປຈົນເຖິງ device write cache (ໃນ macOS ຄື `F_FULLFSYNC`).
 - Sector ງ່າງດ້ວຍຕົນເອງ: `DirectBufWriter` ຍຶດ buffer ທີ່ sector-aligned ຢູ່ພາຍໃນ, ຂຽນໄດ້ຄົບ sector ຮີມທັນທີ, ເວລາ `flush` ຈຳເປັນຕ້ອງພາກສ່ວນສຸດທ້າຍຕາມ `FlushMode` — zero pad ຫຼື ອ່ານກັບ sector ບ່ອນເດີມ ແລະ ຮັກສາ byte ຫຼັງ. ໃນ hot path ບໍ່ມີ heap allocation.
-- ອ່ານ/ຂຽນແບບ pool streaming: `FileBufReader` ແລະ `FileBufWriter` ໃຊ້ [BufPool](https://docs.rs/hio_buf) ຕາມຕ້ອງການ, ເຈົ້າເຫມາ້ຄືນທັນທີ, handle ທີ່ idle ບໍ່ໃຊ້ memory.
+- ການອ່ານ-ຂຽນແບບແຫຼວທີ່ໃຊ້ pool: `FileBufReader` ແລະ `FileBufWriter` ກຳກັນບລັອກຈາກ [BufPool](https://docs.rs/hio_buf) ຕາມຄວາມຕ້ອງການ, ຫຼັງຈາກຫຼຸດໝົດແລ້ວກໍ່ຖອຍກັບ, ເອກະລັກທີ່ບໍ່ໃຊ້ງານບໍ່ໃຊ້ສະຖານທີ່ໃນແມ່ນວຽງ.
 - Zero-copy ບໍ່ມີ cross-dependency: `send_file` ຈຳກັດພຽງ `SendFileDriver`, `AsDriverFile` ແລະ `AsDriverSock`, ຕົກກ່ອນວ່າ file ແລະ socket ມາຈາກ driver ດຽວກັນ, ແລ້ວໃຫ້ backend ເຕີບເຕົ້າ `sendfile`, `SPLICE` ຫຼື `TransmitFile`; ໂປແກຢ໌ນີ້ສະນັ້ນບໍ່ຕ້ອງການ network protocol package ໃດໆ.
 - ສິດເຂົ້າໃຊ້ຮອບຕາແບບເສັ້ນ: `close` ໃຊ້ຈົບຮອບຕາແລະລໍາ driver ຕັ້ງແບບບໍ່ດຽວກັນ; ຕາຍຈະປ່ອຍຮອບຕາແບບດຽວກັນຜ່ານ `file_drop` ໃນ thread ທີ່ສະກັດເອົາ, ບໍ່ມີການແຈກງານ, ແລະບໍ່ອາໄສ executor.
 
-## ໂຄງສ້າງ module
+## ການຈັດໄວ້ໄຟລ໌
 
-- `src/error.rs`: branch ຂອງ `FsError` ເຊັ່ນ `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`, ເພື່ອ `Result` ແລະ ການປ່ຽນເປັນ `std::io::Error`.
+- `src/error.rs`: ເສັ້ນໂຮມ `Io`, `InvalidSectorSize`, `DriverMismatch` ຂອງ `FsError`, ເອລີເອັສ `Result` ແລະ ການປ່ຽນແປງສູ່ `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` chain builder, ປຸມອ່ານ/ຂຽນ, ສ້າງ, ສ້າງແບບລັອກ, truncate, append, direct write, no-cache ແລະ permission bits.
 - `src/file.rs`: ການເປີດ, ການສຳເນຽມຈຸດປະເສດ, ອ່ານ fill ແລະ ຂຽນ drain, sync, truncate, allocate, advise, metadata ແລະ close ຂອງ `File`.
 - `src/op.rs`: free function ສຳລັບອ່ານ/ຂຽນ file ທັງໆ ແລະ ການຈັດການ directory, ຮັບ driver ແລະ path.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ແລະ `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ແລະ `FileBufWriter`, ລູບແບບ retry ເມື່ອຂາດການ ແລະ ລູບແບບສະໝັກຊ້ອນທີ່ຮ່ວມກັນ.
+- `src/watch.rs`: `FileWatch`, ຫໍ່ການຕິດຕາມດ້ານເຫຼືອແຕ່ຊື່ໄຟລ໌ດຽວ.
 - `src/send_file.rs`: `send_file` ແລະ `send_file_fallback`.
 - `examples/fs_direct.rs`: ຕົວຢ່າງຄົບຂອງການຂຽນ unbuffered ເປັນ fragment ທີ່ບໍ່ຄົບ sector, ຕໍ່ມາອ່ານກັບໂດຍ pool reader ເພື່ອກວດກາ.
 
-## ຕົວຢ່າງການໃຊ້
+## ການໃຊ້ງານ ແລະ ເຄື່ອງປະສານ
 
 ຕົວຢ່າງຄົບທີ່ run ໄດ້ລຸ່ມນີ້ ຕາມ `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! ຂຽນບລັອກຂະໜາດຄີກທີ່ບໍ່ແປ້ນເສັ້ນຂອງ sector ເຂົ້າໄປໃນໄຟລ໌ແບບບໍ່ເກັບຊ້ອນ ຜ່ານ writer ແບບແປ້ນເສັ້ນ, ແລ້ວອ່ານກັບມາຜ່ານ reader ແບບໃຊ້ pool.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! backend ສິ່ງຈຳລອງບັນທຶກຕົວຢ່າງທັງໝົດໄວ້ໃນແມ່ນວຽງ, ດັ່ງນັ້ນບໍ່ຕ້ອງໃຊ້ລະບົບຈິງກໍ່ຮັບໃຊ້ໄດ້ໃນສະພາບແວດລ້ອມໃດກໍ່ໄດ້. ແຕ່ລະ future ຖືກປັບໂດຍ
+//! ລູບແບບນ້ອຍທີ່ຢູ່ລຸ່ມ, ບໍ່ຕ້ອງໃຊ້ crate ຂອງ executor.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// ຂະໜາດບລັອກທີ່ໃຫ້ແກ່ writer, ເຫດທັງໝົດບໍ່ແປ້ນເສັ້ນຂອງ sector.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// ຖິ່ງທີ່ຕົວຢ່າງຂຽນເຂົ້າ.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// ວັດ `fut` ລະຫວ່າງຂັ້ນຕອນໃນ loop, ປັບຈົນເຄັ່ງຖ້ຽວ.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // ກ່ອນທີ່ backend ຍອມຮັບວ່າໄດ້ຮັບ, backend ສິ່ງຈຳລອງຈະປະຕິເສດການເປີດແບບບໍ່ເກັບຊ້ອນ.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ບລັອກຂະໜາດໃດກໍ່ໄດ້, ຖືກຮວບຮວມແບບແຫຼວເປັນ sector ທັງໝົດ.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // ຈື່ zero-padding ຂອງ sector ວ່າງສຸດກັບຄືນເປັນຍາວແທ້.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // ອ່ານກັບມາໂດຍບລັອກ pool ຄ້າວໜຶ່ງ, ໄດ້ byte ທັງໝົດພໍດີ.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` ເອົາ `hio_trait::OpenOpt` ທີ່ລຸ່ມ, `driver` ເອົາ driver ທີ່ bind ໄວ້.
+`raw_opt` ລາກ `hio_trait::OpenOpt` ເກນອອກມາ, `driver` ລາກລະບົບຈີບທີ່ຖືກຈັບອອກມາ.
 
 ### ການສຳເນຽມຈຸດປະເສດ ແລະ ການຈັດການ storage
 

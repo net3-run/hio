@@ -6,11 +6,11 @@
 
 ## 核心特點
 
-- 單一依賴：應用只寫 `use hio::...`，後端與領域套件由特性靜態組裝，平台選擇不落到每次呼叫。
+- 單依賴：應用只寫 `use hio::...`，後端與領域包由特性靜態裝配，平台選擇不落於每次調用。
 - 每核心獨佔：一個 `Runtime` 驅動一個核心，任務不要求 `Send`，驅動、緩衝池與佇列都不跨執行緒。
 - 靜態平台別名：`PlatPlatform`、`PlatDriver`、`PlatTopo`、`PlatWake` 在編譯期綁定目標系統，業務程式碼據此單態化。
 - 硬體檔位：`RuntimeBuilder` 依預設與硬體偵測推導環深、等待方式與阻塞池上限，`Runtime::profile` 回報實際生效值。
-- 雙模式入口：`Runtime::block_on` 手工驅動，`#[hio::main]` 與 `#[hio::test]` 在編譯期組裝單核心或對稱多核心入口。
+- 雙模入口：`Runtime::block_on` 手動驅動，`#[hio::main]` 與 `#[hio::test]` 在編譯期裝配單核或對稱多核入口。
 - 正交特性：網路、檔案、DNS、TLS、HTTP、訊號、通道、跨核心網格各自門控，未啟用的層不進入依賴圖。
 - 裸機介面：`target_os = "none"` 下以 `#![no_std]` + `alloc` 編譯，保留領域型別，去除宿主專用的 `Runtime`。
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` 與 `#[hio::test]` 由 [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) 在 `macro` 特性下重新匯出。預設 `mode = "master"`；`mode = "each"` 時每個核心各跑一份，回傳 0 號核心的值。
+`#[hio::main]` 與 `#[hio::test]` 由 [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) 在 `macro` 特性下重匯出。預設 `mode = "master"`；`mode = "each"` 時每個核各跑一份，返回 0 號核的值。
 
 ```rust
 use std::io;
@@ -84,7 +84,7 @@ async fn main() -> io::Result<()> {
 
 ### 模組重新匯出
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 與 `hio::tty` 按特性暴露對應 crate 的型別。`hio::time` 提供 `sleep`、`timeout` 與 `interval`；`hio::topo` 提供拓撲偵測、可用核心列表與綁核。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 與 `hio::tty` 按特性暴露對應 crate 的類型。`hio::time` 提供 `sleep`、`timeout` 與 `interval`；`hio::topo` 提供拓撲探測、可用核列表與綁核。
 
 ## 特性門控
 
@@ -93,23 +93,23 @@ async fn main() -> io::Result<()> {
 | 預設       | `macro`                         | `Runtime`、平台別名與巨集入口                        |
 | `macro`    | 無                              | `#[hio::main]`、`#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
-| `sync`     | 無                              | `hio::sync` 單核心同步原語                           |
-| `mesh`     | 無                              | `hio::mesh` 跨核心排程                               |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` 阻塞與非同步通道                         |
+| `sync`     | 無                              | `hio::sync` 單核同步原語                             |
+| `mesh`     | 無                              | `hio::mesh` 跨核排程                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` 阻塞與非同步通道                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | 後端 `net`                      | `hio::net` 套接字底座                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP 流與監聽                              |
 | `udp`      | `net`                           | `hio::udp` 資料報與批次收發                          |
 | `uds`      | `net`                           | `hio::uds` Unix 域套接字                             |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` 解析器                                    |
-| `fs`       | 後端 `fs`                       | `hio::fs` 非同步檔案                                 |
+| `fs`       | 後端 `fs`                       | `hio::fs` 非同步檔案                                   |
 | `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS 流                                    |
-| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP 客戶端                               |
+| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP 用戶端                               |
 | `req-json` | `req`                           | JSON 請求體                                          |
 | `signal`   | `hio_signal`                    | `hio::signal` 訊號流                                 |
-| `shm`      | `chan`                          | `hio::shm` 共用記憶體                                |
+| `shm`      | `chan`                          | `hio::shm` 共用記憶體                                  |
 | `watch`    | 後端 `watch`                    | `hio::watch` 目錄與掛載監聽                          |
-| `proc`     | 後端 `proc`                     | `hio::proc` 子處理序                                 |
+| `proc`     | 後端 `proc`                     | `hio::proc` 子程序                                   |
 | `tty`      | 後端 `tty`                      | `hio::tty` 終端資訊                                  |
 | `ext`      | `fs`、`net` 擴充                | 擴充檔案與套接字選項                                 |
 | `pass`     | `uds`                           | Unix 域描述符傳遞                                    |

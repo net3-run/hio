@@ -1,5 +1,3 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
 Қабати асинхронии системаи файлҳои hio.
@@ -21,31 +19,30 @@
 - Драйвер ҳамон контекст аст: `OpenOpt::new(driver)` драйверро ба ёд меандозад, `open` мустақиман `File`-ро бармегардонад; `File` ҳамзамон `AsyncReadAtRent`, `AsyncWriteAtRent` ва `AsDriverFile`-ро иҷро мекунад, хондани бо офсет курсорро пеш намеронад, чандон хонанда метавонанд як сутуни умумӣ истифода баранд.
 - Се дараҷаи ҳамоҳангӣ: `sync_data` танҳо додаҳоро ирсол мекунад, `sync_barrier` метамаълумотро ҳамроҳ ба диск ирсол мекунад, `sync_all` аз кэши навиштани асбоб убур мекунад (дар macOS яъне `F_FULLFSYNC`).
 - Пайвасти худкори секторҳо: `DirectBufWriter` дар дохил як буфери секторӣ-мувозин нигоҳ медорад; то пур шудани сектор мустақиман ба диск ирсол мекунад; ҳангоми `flush` бо `FlushMode` блокҳои охиринро пур мекунад — ё бо сифр пур мекунад, ё сектори аслро бозмедонад ва байтҳои охири онро нигоҳ медорад. Дар роҳи гарм ягон тақсимоти ҳушӣ нест.
-- Хондан/навиштани ҷорӣ бо пул: `FileBufReader` ва `FileBufWriter` аз [BufPool](https://docs.rs/hio_buf) бо талаб блок мегиранд, то холӣ шудан бозмегардонанд, сутунҳои беҳаракат ҳуширо намегиранд.
+- Хонаву навишти омада-равони пулӣ: `FileBufReader` ва `FileBufWriter` блокро аз [BufPool](https://docs.rs/hio_buf) тибқи талабот мегиранд, пас аз холӣ шудан бармегардонанд, дастгоҳҳои бекор хотираро ишғол намекунанд.
 - Бе нусхабардорӣ бо вобастагии вобаста: `send_file` танҳо `SendFileDriver`, `AsDriverFile` ва `AsDriverSock`-ро маҳдуд мекунад, аввал санҷиш мекунад, ки файл ва сокет аз як драйвер омадаанд, сипас ба бастак супорида `sendfile`, `SPLICE` ё `TransmitFile`-ро фаъол мекунад; ин пакет аз ин рӯ ба ягон пакети протоколи шабака вобаста нест.
 - Милкияти хаттии дескриптор: `close` дескрипторро истеъмол мекунад ва барои пӯшиши асинхронии драйвер интизор мекунад; деструктор бо роҳи `file_drop` дар хредаи даъавокунанда дескрипторро синхронӣ озод мекунад, бе тақсимот, ва ба иҷрогар вобаста нест.
 
-## Сохтори модулҳо
+## Сохтори файлҳо
 
-- `src/error.rs`: шохаҳои `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`-и `FsError`, алиаси `Result` ва табдил ба `std::io::Error`.
+- `src/error.rs`: шохаҳои `Io`, `InvalidSectorSize` ва `DriverMismatch`-и `FsError`, алиаси `Result` ва табдили ба `std::io::Error`.
 - `src/opt.rs`: созандаи занҷирии `OpenOpt`, фарогирии хондан/навиштан, сохтан, сохтани ихосӣ, қатъ кардан, илова кардан, навиштани бевосита, бе кэш ва битҳои ҳуқуқ.
 - `src/file.rs`: кушодан, интиқоли муайян, хондани бо пур кардан ва навиштани бо холӣ кардан, ҳамоҳангӣ, қатъ кардан, ҷудо кардан, маълумот, метамаълумот ва бастани `File`.
 - `src/op.rs`: амалиёти озоди хондан/навиштани файли пурра ва идоракунии папкаҳо, қабули драйвер ва роҳ.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ва `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ва `FileBufWriter`, даври баҳамистифодаи такрори қатъшавӣ ва нигоҳдорӣ.
+- `src/watch.rs`: `FileWatch`, назорати директоро ба як номи файл маҳдуд мекунад.
 - `src/send_file.rs`: `send_file` ва `send_file_fallback`.
 - `examples/fs_direct.rs`: намоиши пурраи навиштани ғайрибуферии блокҳои тоқ ва бозхондан бо хонандаи пулӣ барои санҷиш.
 
-## Намунаи истифода
+## Истифода ва интерфейс
 
 Намунаи пурраи иҷроти зерин мувофиқи `examples/fs_direct.rs` аст:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Бо навишандаи мувофиқи секторӣ, парчинаи бо дарозии тоқро ба файли бубаферӣ менависад, сипас бо хонандаи пулӣ боз мехонад.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Бекенди симулационӣ мисолро дар хотира нигоҳ медорад, бинобар ин бе дастоидани ҳақиқӣ дар ҳар муҳит иҷро карда мешавад. Ҳар як future аз
+//! даври хурди зерин ҳаракат мекунад, crate-и иҷрочӣ лозим нест.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Андозаи парчинаҳое, ки ба навишанда супорӣ мешавад, ҳеҷ кадом мувофиқи сектор нест.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Директории навиштарӣ дар мисол.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Байни қадамҳои давр `fut`-ро пурсиш мекунад, то пурраи он ҳаракат мекунад.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Пеш аз эълони дастгирӣ аз тарафи бекенд, бекенди симулационӣ кушодани бубафериро рад мекунад.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Парчинаҳои бо дарозии ихтиёрӣ, ки омада-равон то секторҳои пурра пайваст мешаванд.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Ҷобаполшавии сифрро дар охирин секторро ба дарозии мантиқӣ кӯтоҳ мекунад.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Якбора аз як блоки пулӣ мехонад, айнан ҳамон байтҳоро мегирад.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` `hio_trait::OpenOpt`-и поёнро мебарорад, `driver` драйвери пайвастшударо мебарорад.
+`raw_opt` қабати пастин `hio_trait::OpenOpt`-ро мебарорад, `driver` дастгоҳи пайвастшударо мебарорад.
 
 ### Интиқоли муайян ва идоракунии захима
 

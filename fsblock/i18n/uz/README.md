@@ -1,0 +1,68 @@
+# hio_fsblock
+
+hio ready-asosli orqa tomonlar uchun umumiy bloklovchi fayl mexanizmi; Linux `epoll` va macOS `kqueue` orqali qayta ishlatiladi: kechiktirilgan ishga tushiriladigan yagona ishchi trada disk xavfsi, trada orali bekor qilish xavfsiz fayl sarlavhalari, shuningdek `FsDriver` va `FsExtDriver` ning umumiy amaliyoti.
+
+Tayyorlik sikli oddiy fayllarni to'g'ridan-to'g'ri boshqara olmaydi, shuning uchun bloklanishi mumkin bo'lgan barcha chaqiruvlar disk xavfsi ishchi tradasiga topshiriladi. Mexanizmi bir joyda jamlanganidan so'ng, ikkala orqa tomon faqat voqea sikli va tayyorlik jadvalini saqlab qoldi, har birida alohida fayl tizimi kodini saqlab qolmadi.
+
+## Asosiy xususiyatlar
+
+- Kechiktirilgan disk xavfsi: `FsPool` yagona ishchi trada faqat birinchi fayl amaliyotida yaratiladi, sof tarmoq sikli disk trada va halqa xotirasini band qilmaydi; `start_with_hook` ishchi trada ishga tushganda sinf bajarish yoki yadro bog'lashni so'rash imkonini beradi.
+- Bo'shatish iligi: `FsPool` bir vaqtda `hio_posix::aux::AuxDrain` va `hio_trait::AuxDrain` ni amalga oshiradi, tayyorlik sikli istalgan shart bo'yida uxlashdan oldin bajarilgan elementlarni bo'shatadi.
+- Yagona kesh qatori halqa o'rni: Asosiy va ishchi trada ikkita 128 B tenglashtirilgan yagona ishlab chiqaruvchi/yagona iste'molchi halqa orqali vazifalar almashadi; `FsOp`, `SubJob` va `DoneJob` barchasi yagona kesh qatorida cheklangan.
+- Bekor qilish xavfsiz sarlavha: `BlockFile` `Rc<OwnedFd>` orqali deskriptorni umumlashtiradi; kelajakda tashlab ketilganda ham yo'lga tushgan amaliyotlar deskriptorni mahkamlab qoladi, faqat so'nggi egaligi haqiqatan yopadi.
+- Bufer tegishli yadroda qoladi: Yechilgan buferlarni [hio_slab](https://docs.rs/hio_slab) himoyasi bajarilganda yoki bekor qilinganda qayta tiklaydi va chiqaradi; tashlab qo'yilgan yuk slot yonida to'xtatib qo'yiladi va doimo uni yaratgan yadroda yo'q qilinadi.
+- Birlashtirilgan fayl sharti: `FsBlockHost` orqa tomon sikli va disk xavfsini abstraktlaydi; `op` moduli generic open/read/write/sync/alloc/advise/stat, katalog amaliyotlari, hash o'qish-yozish, bayt diapazoni qulfi va havola amaliyotlarini amalga oshiradi.
+- Qo'shib yozish semantikasi: Qo'shish sarlavhasi hash yozuvi `writev` orqali boradi; `O_APPEND` `pwritev` tufayli XNU da tashlab ketilmasligi va ofset parametri mavjud kontentni yopmasligi ta'minlanadi.
+- Platforma farqlari ichki: `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` kabi Linux va Darwin farqlari `hio_posix` ning `cfg` tarmog'ida saqlanadi; bu paket faqat jadval tizimi va sarlavha hayotiy aylanishidan mas'ul.
+
+## Xususiyatlar eshigi
+
+| Xususiyat nomi | Birga yoqiladi | Yangi imkoniyatlar |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Standart bo'sh xususiyat | Yo'q | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+Non-Unik maqsadlar hech qanday modulni kompilyatsiya qilmaydi; crate hali ham normal quriladi, bu butun ish joyi bo'yicha kesim tekshiruvini osonlashtiradi.
+
+## Fayl joylashtirishi
+
+- `src/lib.rs`: modullar tashkili va platforma eshigi.
+- `src/pool.rs`: kechiktirilgan disk xavfsi, ikkita SPSC halqa, topshirish, bekor qilish, qayta tiklash va ishchi trada.
+- `src/file.rs`: bekor qilish orali umumiy deskriptorni `BlockFile` sarlavhasi.
+- `src/op.rs`: `FsBlockHost`, generic `FsDriver`/`FsExtDriver` amaliyot amaliyotlari, shuningdek orqa tomon yo'naltirish uchun `fs_driver_impl!` / `fs_ext_driver_impl!` makrolari.
+
+## Ishlatish va interfeys
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Minimal uyg'otish sarlavhasi: disk xavfsi amaliyotni tugatgandan keyin unga tegishli voqea siklini uyg'otish uchun ishlatiladi.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // Konstruksiya ishchi trada ishga tushiradi; keyingi fayl amaliyotlari ikkita SPSC halqaga yagona topshiriladi.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Disk xavfsi
+
+`FsPool::start` yagona ishchi trada ishga tushiradi; `start_with_hook` ishchi trada ishga tushganda sinf bajarish yoki yadro bog'lash imkonini beradi. `submit` va `submit_batch` `FsFuture` ni qaytaradi, futyorni tashlab ketish bekor qilish hisoblanadi. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` va `worker_qos` ish holatini ochib ko'rsatadi; `reclaim_idle` bo'sh slotlarni qayta tiklaydi.
+
+### Fayl sarlavhasi
+
+`BlockFile::from_owned_fd` deskriptorni o'raydi; `cloned_fd` yo'lga tushgan har bir amaliyot `Rc<OwnedFd>` ni bir tadanaydi; `detach_fd` yopishdan oldin deskriptorni chiqaradi; `belongs_to` sarlavha joriy driverga tegishli yoki yo'qini aniqlaydi.
+
+### Driver amaliyotlari
+
+`FsBlockHost` orqa tomon sikli va disk xavfsini abstraktlaydi; `hio_fsblock::op` dagi `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` kabi generic funksiya talablarni xavfga topshiradi va to'liq `FsDriver`/`FsExtDriver` amaliyotlarini qaytaradi.

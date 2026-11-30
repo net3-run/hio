@@ -6,11 +6,11 @@ Kvart lag aktiverast etter behov: nettverk (TCP/UDP/UDS), filar, DNS, TLS, HTTP-
 
 ## Kjernetrekk
 
-- Éin avhengigheit: applikasjonen skriv berre `use hio::...`; backend og fagpakkar vert statisk samansette via eigenskapar, og plattformval ikkje vert utført ved kvar enkelt kall.
+- Éin avhengigheit: applikasjonen skriv berre `use hio::...`, backend og domenepakkar blir statisk samansette via features, plattformvalet er ikkje knytt til kvar aufråing.
 - Eksklusiv per kjerne: éin `Runtime` driv éin kjerne, oppgåver krev ikkje `Send`, drivar, buffarpool og kø kryssar aldri trådar.
 - Statiske plattformalias: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` vert bundne til målsystemet ved kompileringsstadiet; forretningskode monomorfiserast deretter.
 - Hardwareprofil: `RuntimeBuilder` utleid ringdjup, ventemodus og blokkeringspoolgrense frå forhandssettar og hardwareundersøkjing; `Runtime::profile` rapporterer dei faktiske gjeldande verdiene.
-- To inngangsmodar: `Runtime::block_on` for manuelt driv; `#[hio::main]` og `#[hio::test]` samanset single-core eller symmetrisk fleirkjerne-inngang ved kompileringsstadiet.
+- Tve-modus-inngong: `Runtime::block_on` driven manuelt, `#[hio::main]` og `#[hio::test]` samansett enkeltjerne- eller symmetrisk flerkjerne-inngong ved kompiling.
 - Ortogonale eigenskapar: nettverk, filar, DNS, TLS, HTTP, signal, kanalar og mellomkjernamellomverk er kvar for seg gata; ikkje-aktive lag ikkje kome med i avhengigheitsgraphen.
 - Bare-metal fasade: ved `target_os = "none"` vert det kompillert med `#![no_std]` + `alloc`, fagtypar vert bevarte, og vertspesifikke `Runtime` vert fjerna.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` og `#[hio::test]` er omeksporterte av [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) under `macro`-eigenskapen. Standard er `mode = "master"`; med `mode = "each"` køyrer kvar kjerne eiga kopie, og verdien frå kjerne 0 vert returnert.
+`#[hio::main]` og `#[hio::test]` blir omeksportert av [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) under `macro`-feature. Standard: `mode = "master"`; ved `mode = "each"` køyrer kvar kjernar eige kopi, og verdien frå kjernenummer 0 blir returnert.
 
 ```rust
 use std::io;
@@ -84,7 +84,7 @@ async fn main() -> io::Result<()> {
 
 ### Omeksportering av modular
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksporterer typar frå tilhøyrande crate etter eigenskap. `hio::time` tilberer `sleep`, `timeout` og `interval`; `hio::topo` tilberer topologisk undersøkjing, tilgjengeleg kjernehander og kjernebinding.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer typar frå tilsvarande crate via features. `hio::time` gjev `sleep`, `timeout` og `interval`; `hio::topo` gjev topologioppdaging, liste over tilgjengelege kjernar og kjernebinding.
 
 ## Eigenskapsgate
 
@@ -93,24 +93,24 @@ async fn main() -> io::Result<()> {
 | Standard   | `macro`                         | `Runtime`, plattformaliasar og makroinngangar        |
 | `macro`    | Ingen                           | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Ingen                           | `hio::sync` ein-kjerne synkroniseringsurprongar      |
-| `mesh`     | Ingen                           | `hio::mesh` mellomkjernarskedulering                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blokkerande og asynkrone kanalar         |
+| `sync`     | Ingen                           | `hio::sync` enkeltjerne-synkronisasjonsprimitivar   |
+| `mesh`     | Ingen                           | `hio::mesh` scheduling mellom kjernar               |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokerande og asynkrone kanalar         |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                   | `hio::net` sokkelgrunnlag                            |
-| `tcp`      | `net`                           | `hio::tcp` TCP-strøm og lyttar                       |
-| `udp`      | `net`                           | `hio::udp` datagram og bulk-sending/mottaking        |
-| `uds`      | `net`                           | `hio::uds` Unix-domene-sokklar                      |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` DNS-utlesar                               |
-| `fs`       | Backend `fs`                    | `hio::fs` asynkron filhåndtering                     |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strøm                                 |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP-klient                               |
+| `net`      | backend `net`                   | `hio::net` socket-grunnlag                           |
+| `tcp`      | `net`                           | `hio::tcp` TCP-strøm og lytting                      |
+| `udp`      | `net`                           | `hio::udp` datagram og bulk sending/mottaking        |
+| `uds`      | `net`                           | `hio::uds` Unix-domene-sokkellar                     |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS-løysar                                |
+| `fs`       | backend `fs`                    | `hio::fs` asynkrone filar                            |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strømar                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-klient                               |
 | `req-json` | `req`                           | JSON-begjæringsbrønn                                 |
 | `signal`   | `hio_signal`                    | `hio::signal` signalstrømar                          |
 | `shm`      | `chan`                          | `hio::shm` delt minne                                |
-| `watch`    | Backend `watch`                 | `hio::watch` katalog- og monteringsvakt             |
-| `proc`     | Backend `proc`                  | `hio::proc` underprosesser                           |
-| `tty`      | Backend `tty`                   | `hio::tty` terminalinformasjon                       |
+| `watch`    | backend `watch`                 | `hio::watch` katalog- og monteringslytting           |
+| `proc`     | backend `proc`                  | `hio::proc` underprosessar                           |
+| `tty`      | backend `tty`                   | `hio::tty` terminalinformasjon                       |
 | `ext`      | `fs`-, `net`-utvidingar         | Utvidde fil- og sokkelval                            |
 | `pass`     | `uds`                           | Unix-domene-deskriptoroverføring                     |
 | `bare`     | `hio_bare`                      | Bare-metal-backend                                   |

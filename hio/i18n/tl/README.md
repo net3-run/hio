@@ -6,11 +6,11 @@ Bawat layer ay pinapaanda ayon sa pangangailangan: network (TCP/UDP/UDS), file, 
 
 ## Pangunahing Katangian
 
-- Isang dependency: ang application ay pagsusulat lamang ng `use hio::...`; ang backend at domain packages ay naka-assembly nang static sa pamamagitan ng features; ang pagpipili ng platform ay hindi naaambag sa bawat pagtawag.
+- Isang depensya: Ang app ay pagsusulat lang ng `use hio::...`; ang mga backend at domain crate ay ipinagkakasama nang estadiko sa pamamagitan ng mga feature, kaya't hindi pumapatuloy ang pagpili ng platform sa bawat tawag.
 - Exclusive per-core: isang `Runtime` ang nagpapaandar ng isang core; ang mga task ay hindi nangangailangan ng `Send`; ang driver, buffer pool, at queue ay hindi lumalabag sa ibang thread.
 - Static na alias ng platform: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ay naka-bind sa target system sa compile time; ang business code ay naka-monomorphize ayon dito.
 - Hardware na profile: ang `RuntimeBuilder` ay nag-a-derive ng ring depth, wait mode, at blocking pool limit batay sa preset at hardware probe; ang `Runtime::profile` ay umuulit ng aktwal na naka-apply na halaga.
-- Dual-mode na entry: `Runtime::block_on` ay manwal na pagpapaandar; `#[hio::main]` at `#[hio::test]` ay naka-assembly sa compile time para sa single-core o symmetric multi-core na entry.
+- Dual-mode na pinto: Ang `Runtime::block_on` ay manu-manong pinagbabago; ang `#[hio::main]` at `#[hio::test]` ay nagpipila ng single-core o symmetric multi-core na pinto sa oras ng pag-compile.
 - Orthogonal na features: network, file, DNS, TLS, HTTP, signal, channel, cross-core mesh ay bawat isa ay naka-gate; ang mga layer na hindi pinapaanda ay hindi pumapasok sa dependency graph.
 - Bare-metal facade: sa `target_os = "none"`, na-compile gamit ang `#![no_std]` + `alloc`, pinapanatili ang domain types, tinatanggal ang host-specific na `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-Ang `#[hio::main]` at `#[hio::test]` ay re-exported ng [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sa ilalim ng `macro` feature. Default ay `mode = "master"`; kapag `mode = "each"`, bawat core ay nagse-simulagan ng sarili nitong kopya, bumabalik ng value ng core 0.
+Ang `#[hio::main]` at `#[hio::test]` ay muling ipinalilabas ng [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sa ilalim ng `macro` feature. Ang default ay `mode = "master"`; kapag `mode = "each"`, bawat core ay gumagana ng sariling copy at binabawi ang halaga ng core 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ Ang `ProfilePreset` ay may `Balanced`, `Latency`, `Throughput`, at `LowMemory`. 
 
 ### Re-export ng Modyul
 
-Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, at `hio::tty` ay nag-e-expose ng mga type ng katumbas na crate ayon sa feature. Ang `hio::time` ay nag-aalok ng `sleep`, `timeout`, at `interval`; ang `hio::topo` ay nag-aalok ng topology detection, list ng available na core, at core pinning.
+Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, at `hio::tty` ay ipinapakita ang mga katumbas na type ng crate ayon sa feature. Ang `hio::time` ay nagbibigay ng `sleep`, `timeout`, at `interval`; ang `hio::topo` ay nagbibigay ng topology detection, available core list, at core binding.
 
 ## Feature Gating
 
 | Feature       | Kasunod na pinapaanda                    | Bagong kakayahan                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Default       | `macro`                         | `Runtime`, alias ng platform at macro entry                          |
-| `macro`    | Wala                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Wala                              | `hio::sync` na single-core na synchronization primitive              |
-| `mesh`     | Wala                              | `hio::mesh` na cross-core scheduling                      |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` na blocking at asynchronous na channel               |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                    | `hio::net` na pundasyon ng socket                            |
-| `tcp`      | `net`                           | `hio::tcp` na TCP stream at listener                     |
-| `udp`      | `net`                           | `hio::udp` na datagram at batch na pagpapadala at pagkuha       |
-| `uds`      | `net`                           | `hio::uds` na Unix domain socket                           |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` na resolver                                     |
-| `fs`       | Backend `fs`                     | `hio::fs` na asynchronous na file                              |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` na TLS stream                                     |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` na HTTP client                                   |
+| `macro`    | Wala                            | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
+| `sync`     | Wala                            | `hio::sync` single-core na synchronization primitives |
+| `mesh`     | Wala                            | `hio::mesh` inter-core scheduling                     |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blocking at async na mga channel          |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                                |
+| `net`      | Backend `net`                   | `hio::net` socket na pundasyon                         |
+| `tcp`      | `net`                           | `hio::tcp` TCP streams at listeners                     |
+| `udp`      | `net`                           | `hio::udp` datagrams at batch na pagpapadala/pag-accept |
+| `uds`      | `net`                           | `hio::uds` Unix domain sockets                          |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolver                                     |
+| `fs`       | Backend `fs`                    | `hio::fs` async na mga file                             |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS streams                                   |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP client                                   |
 | `req-json` | `req`                           | JSON na request body                                         |
-| `signal`   | `hio_signal`                    | `hio::signal` na signal stream                               |
-| `shm`      | `chan`                          | `hio::shm` na shared memory                                  |
-| `watch`    | Backend `watch`                  | `hio::watch` na watcher ng directory at mount                |
-| `proc`     | Backend `proc`                   | `hio::proc` na child process                                 |
-| `tty`      | Backend `tty`                    | `hio::tty` na impormasyon ng terminal                          |
+| `signal`   | `hio_signal`                    | `hio::signal` signal streams                             |
+| `shm`      | `chan`                          | `hio::shm` shared memory                                 |
+| `watch`    | Backend `watch`                 | `hio::watch` directory at mount na pagmamasid           |
+| `proc`     | Backend `proc`                  | `hio::proc` child processes                              |
+| `tty`      | Backend `tty`                   | `hio::tty` terminal na impormasyon                       |
 | `ext`      | `fs`, `net` extension            | Pagpapalawak ng file at socket options                         |
 | `pass`     | `uds`                           | Paglipat ng Unix domain descriptor                              |
-| `bare`     | `hio_bare`                      | Bare-metal na backend                                        |
+| `bare`     | `hio_bare`                      | Bare-metal na backend                                    |
 | `full`     | Lahat                            | Kumpletong assembly                                          |
 
 Ang `target_os = "none"` ay pinapayagan lamang ang `bare`, `net`, `fs`, at `watch` slice: ang host-specific na `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls`, at `mock` ay hindi available sa bare-metal, at kapag pinapaanda, malinaw na diagnostic ang ibinigay ng `compile_error!`.

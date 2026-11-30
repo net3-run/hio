@@ -6,11 +6,11 @@ façade ของ runtime แบบ asynchronize ต่อ core แต่ละ�
 
 ## คุณสมบัติหลัก
 
-- ขึ้นซ้อนเดียว: แอปเขียนแค่ `use hio::...` เบ็กเอนด์และแพ็กเกจ domain ถูกประกอบแบบ static ผ่าน feature การเลือกแพลตฟอร์มไม่ถูกตัดสินตอนเรียกทุกครั้ง
+- ตัวเดียวเท่านั้น: แอปเขียนแค่ `use hio::...` ส่วนแบ็กเอนด์และแพ็กเกจโดเมนถูกประกอบแบบสถิตผ่าน features การเลือกแพลตฟอร์มจะไม่ตกถึงทุกการเรียก
 - เอกสารต่อ core: `Runtime` หนึ่งตัวขับเคลื่อน core หนึ่งตัว task ไม่ต้อง implement `Send` driver, buffer pool และ queue ไม่ข้าม thread
 - alias แพลตฟอร์มแบบ static: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ถูก bind กับระบบเป้าหมายตอน compile โค้ดธุรกิจจึงถูก monomorphize ตามนั้น
 - ขั้นฮาร์ดแวร์: `RuntimeBuilder` คำนวณ ring depth, รูปแบบการรอ และ ceiling ของ blocking pool จาก preset และ hardware probe `Runtime::profile` รายงานค่าที่生效จริง
-- ป้ายทางเข้าสองแบบ: `Runtime::block_on` ขับเคลื่อนด้วยมือ, `#[hio::main]` และ `#[hio::test]` ประกอบ entry แบบ single-core หรือ SMP แบบ symmetric ตอน compile
+- จุดเข้าสองโหมด: `Runtime::block_on` ขับด้วยตนเอง, `#[hio::main]` และ `#[hio::test]` จะประกอบจุดเข้าแบบคอร์เดียวหรือ SMP ที่ขั้นตอนคอมไพล์
 - feature แบบ orthogonal: เน트워크, ไฟล์, DNS, TLS, HTTP, สัญญาณ, channel, cross-core mesh ถูก gate แยกกัน layer ที่ไม่ได้เปิดจะไม่เข้า dependency graph
 - façade แบบ bare-metal: ภายใต้ `target_os = "none"` compile ด้วย `#![no_std]` + `alloc` เก็บประเภท domain ไว้ แต่ตัด `Runtime` ที่ใช้เฉพาะ host ออก
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` และ `#[hio::test]` ถูก re-export โดย [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ภายใต้ feature `macro` default คือ `mode = "master"`; เมื่อ `mode = "each"` แต่ละ core รัน instance หนึ่ง ตัว คืนค่าจาก core 0
+`#[hio::main]` และ `#[hio::test]` ถูก re-export โดย [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ภายใต้ feature `macro` ค่าเริ่มต้นคือ `mode = "master"`; เมื่อ `mode = "each"` แต่ละคอร์จะรัน 1 instance คืนค่าจากคอร์หมายเลข 0
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Re-export ของ module
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` และ `hio::tty` เปิดประเภทจาก crate ที่対応ผ่าน feature `hio::time` ให้ `sleep`, `timeout` และ `interval`; `hio::topo` ให้ topology probe, รายการ core ที่ใช้ และ pin core
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` และ `hio::tty` จะเปิดเผย type ของ crate ที่สอดคล้องผ่าน features ตามลำดับ `hio::time` ให้ `sleep`, `timeout` และ `interval`; `hio::topo` ให้การตรวจจับ topology, รายการคอร์ที่พร้อมใช้ และการ bind คอร์
 
 ## Feature gate
 
 | feature    | เปิดติดด้วย                     | ฟีเจอร์ที่เพิ่ม                                   |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | default     | `macro`                         | `Runtime`, alias แพลตฟอร์ม และ macro entry            |
-| `macro`     | ไม่มี                            | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`      | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`      | ไม่มี                            | sync primitive แบบ single-core ใน `hio::sync`       |
-| `mesh`      | ไม่มี                            | cross-core scheduling ใน `hio::mesh`                 |
-| `chan`      | `hio_chan/rt`                   | blocking และ async channel ใน `hio::chan`            |
-| `bytes`     | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`       | เบ็กเอนด์ `net`                 | พื้นฐาน socket ใน `hio::net`                          |
-| `tcp`       | `net`                           | TCP stream และ listener ใน `hio::tcp`                  |
-| `udp`       | `net`                           | datagram และ batch send/recv ใน `hio::udp`           |
-| `uds`       | `net`                           | Unix domain socket ใน `hio::uds`                      |
-| `dns`       | `net`, `udp`, `sync`            | resolver ใน `hio::dns`                                |
-| `fs`        | เบ็กเอนด์ `fs`                   | async file ใน `hio::fs`                               |
-| `tls`       | `hio_tls/ktls`                  | TLS stream ใน `hio::tls`                              |
-| `req`       | `tcp`, `dns`, `tls`, `fs`       | HTTP client ใน `hio::req`                             |
+| `macro`    | ไม่มี                          | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | ไม่มี                          | primitive ซิงค์คอร์เดียวของ `hio::sync`               |
+| `mesh`     | ไม่มี                          | scheduling ข้ามคอร์ของ `hio::mesh`                   |
+| `chan`     | `hio_chan/rt`                   | channel บล็อกและ async ของ `hio::chan`               |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | แบ็กเอนด์ `net`                | base ของ socket ใน `hio::net`                        |
+| `tcp`      | `net`                           | TCP stream และ listener ของ `hio::tcp`               |
+| `udp`      | `net`                           | datagram และการส่ง/รับเป็น batch ของ `hio::udp`     |
+| `uds`      | `net`                           | Unix domain socket ของ `hio::uds`                    |
+| `dns`      | `net`, `udp`, `sync`           | resolver ของ `hio::dns`                              |
+| `fs`       | แบ็กเอนด์ `fs`                 | async file ของ `hio::fs`                             |
+| `tls`      | `hio_tls/ktls`                  | TLS stream ของ `hio::tls`                            |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | HTTP client ของ `hio::req`                           |
 | `req-json`  | `req`                           | JSON request body                                     |
-| `signal`    | `hio_signal`                    | signal stream ใน `hio::signal`                        |
-| `shm`       | `chan`                          | shared memory ใน `hio::shm`                           |
-| `watch`     | เบ็กเอนด์ `watch`               | directory และ mount watch ใน `hio::watch`            |
-| `proc`      | เบ็กเอนด์ `proc`                | subprocess ใน `hio::proc`                             |
-| `tty`       | เบ็กเอนด์ `tty`                 | terminal info ใน `hio::tty`                           |
+| `signal`   | `hio_signal`                    | signal stream ของ `hio::signal`                      |
+| `shm`      | `chan`                          | shared memory ของ `hio::shm`                         |
+| `watch`    | แบ็กเอนด์ `watch`              | การ watch directory และ mount ของ `hio::watch`       |
+| `proc`     | แบ็กเอนด์ `proc`               | subprocess ของ `hio::proc`                            |
+| `tty`      | แบ็กเอนด์ `tty`                | terminal info ของ `hio::tty`                          |
 | `ext`       | extension ของ `fs`, `net`       | file และ socket options ขยาย                          |
 | `pass`      | `uds`                           | Unix domain file descriptor passing                   |
-| `bare`      | `hio_bare`                      | เบ็กเอนด์แบบ bare-metal                              |
+| `bare`     | `hio_bare`                      | แบ็กเอนด์ bare-metal                                  |
 | `full`      | ทั้งหมด                          | ประกอบเต็มรูปแบบ                                     |
 
 `target_os = "none"` อนุญาตเฉพาะ slice `bare`, `net`, `fs` และ `watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` และ `mock` ซึ่งใช้เฉพาะ host จะไม่ทำงานบน bare-metal หากเปิดจะออก `compile_error!` พร้อม diagnostic ที่ชัดเจน

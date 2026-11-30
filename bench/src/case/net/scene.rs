@@ -12,11 +12,51 @@
 //! recycles one buffer per role on every runtime instead of paying an
 //! allocation per operation.
 
+use core::fmt;
 #[cfg(unix)]
 use std::path::Path;
-use std::{future::Future, hint::black_box, net::SocketAddr};
+use std::{
+  future::Future,
+  hint::black_box,
+  net::SocketAddr,
+  pin::Pin,
+  task::{Context, Poll},
+};
 
 use super::{BATCH_PKT, CHUNK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL};
+
+/// Result a runtime's join future yields for a spawned scene task.
+pub(crate) trait JoinOut {
+  /// Panics when the spawned task failed, so a broken scene fails its row
+  /// instead of leaving the peer waiting for a message that never arrives.
+  fn join_ok(self);
+}
+
+impl<E: fmt::Debug> JoinOut for Result<(), E> {
+  fn join_ok(self) {
+    self.expect("scene task failed");
+  }
+}
+
+/// Completion future that unwraps a runtime join result into `()`.
+///
+/// `tokio` and `compio` report a task panic or cancellation through their join
+/// handle; the scene bodies await server tasks, so the failure must surface on
+/// the driving thread where the harness records the row as skipped.
+pub(crate) struct JoinUnwrap<F>(pub F);
+
+impl<F: Future + Unpin> Future for JoinUnwrap<F>
+where
+  F::Output: JoinOut,
+{
+  type Output = ();
+
+  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+    Pin::new(&mut self.get_mut().0)
+      .poll(cx)
+      .map(JoinOut::join_ok)
+  }
+}
 
 /// One runtime adapter over which every network scene is written.
 ///
@@ -76,6 +116,11 @@ pub(crate) trait NetRt: Sized + 'static {
   fn udp_addr(sock: &Self::Udp) -> SocketAddr;
 
   /// Sends `buf[..len]` to `to`, returning the recycled buffer.
+  ///
+  /// The readiness adapters send exactly `len` bytes. The completion adapters
+  /// send the buffer's own contents, because their `IoBuf` only accepts owned
+  /// buffers; every scene passes `len == buf.len()`, which their adapters
+  /// assert.
   async fn udp_send(sock: &Self::Udp, buf: Vec<u8>, len: usize, to: SocketAddr)
   -> (usize, Vec<u8>);
 
@@ -146,7 +191,7 @@ pub(crate) async fn pipe64k<L: NetRt>(_iter: u64) -> u64 {
     let mut left = TOTAL;
     while left > 0 {
       let (got, back) = L::read(&mut sock, buf).await;
-      assert!(got > 0, "unexpected EOF in net pipe");
+      assert!(got > 0, "unexpected EOF in {} pipe", L::NAME);
       black_box(&back[..got]);
       left -= got as u64;
       buf = back;
@@ -221,7 +266,7 @@ pub(crate) async fn uds64k<L: NetUds>(_iter: u64) -> u64 {
     let mut left = TOTAL;
     while left > 0 {
       let (got, back) = L::uds_read(&mut sock, buf).await;
-      assert!(got > 0, "unexpected EOF in net uds pipe");
+      assert!(got > 0, "unexpected EOF in {} uds pipe", L::NAME);
       black_box(&back[..got]);
       left -= got as u64;
       buf = back;
@@ -313,7 +358,7 @@ pub(crate) async fn tcp_proxy4k<L: NetRt>(iter: u64) -> u64 {
   for _ in 0..iter {
     (_, buf) = L::write_all(&mut sock, buf).await;
     (_, back) = L::read_exact(&mut sock, back).await;
-    assert_eq!(back[0], 0x41, "proxy payload");
+    assert_eq!(back[0], 0x41, "{} proxy payload", L::NAME);
   }
   proxy.await;
   backend.await;
@@ -343,7 +388,7 @@ pub(crate) async fn udp_batch64<L: NetRt>(iter: u64) -> u64 {
     let mut got = 0_usize;
     while got < BATCH_PKT {
       let (cnt, _, rest) = L::udp_recv(&probe, back).await;
-      assert_eq!(cnt, MSG, "udp batch payload");
+      assert_eq!(cnt, MSG, "{} udp batch payload", L::NAME);
       back = rest;
       got += 1;
     }
@@ -359,7 +404,11 @@ pub(crate) async fn udp_batch64<L: NetRt>(iter: u64) -> u64 {
 /// Each scene body is instantiated only through this macro, so a runtime that
 /// does not register a scene never pays for its monomorphization, while the
 /// body still exists once in this module.
-macro_rules! net_cases {
+///
+/// The expansion names `SyncCase`, `NetRt`, and the `scene` module at the call
+/// site. A per-scene attribute such as `#[cfg(unix)]` propagates to the case
+/// struct, its constructor, and its `SyncCase` impl alike.
+macro_rules! net_case {
   ($rt:ty, $($(#[$meta:meta])* $scene:ident => $case:ident),* $(,)?) => {
     $(
       $(#[$meta])*
@@ -385,4 +434,4 @@ macro_rules! net_cases {
   };
 }
 
-pub(crate) use net_cases;
+pub(crate) use net_case;

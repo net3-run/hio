@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Linux backend hio runtimea, izravno implementiran na sirovom sučelju jezgre `io_uring`, pruža jednobjedrnoj izvršnoj petlji detekciju topologije, hibridno buđenje, fiksne datotečne slotove, TCP, TLS u jezgri, UDP obradu u serijama i agregaciju segmenata, Unix domenske utike te asinkronske datotečne primitive.
+Linux pozadina za hio runtime, koja istovremeno osigurava `io_uring` ciklus događaja tipa završetak i `epoll` ciklus događaja tipa spremnost, te jednonuklearnom izvedbenom ciklusu pruža otkrivanje topologije, buđenje između nitki, fiksne datotečne slotove, TCP, kernel TLS, UDP batch obradu i agregaciju segmenata, Unix domenske utičnice te asinkrone datotečne primitive.
 
-Dovršavajuće upitve jezgre drže stanje bufera i deskriptora sve dok se ne vrate, dok obični sustavni prozori ne pripadaju nijednom prstenu. `hio_linux` fiksira instanciju prstena, slotove u toku i bazen bufera na jednu radnu jezgru, dijeleći među prozorima isključivo ručku za buđenje `LinuxWake`; buđenje prioritetno prolazi kroz dijeljeni atomska zastavu probuđenosti, a radne jezgre istog procesa mogu izravno dostaviti događaje dovršetka putem prstena poruka.
+Jedno izdanje automatski odabire pozadinu prema okolišu izvršavanja: novi kerneli koriste `io_uring`, stariji kerneli ili ograničeni kontejneri koriste `epoll`. Oba ciklusa dijele isti skup javnih tipova; `LinuxDriver` i sve ručke su prebrojive vrste (enum) pozadine na razini kompilacije, sloj protokola ne mora znati stvarnu implementaciju.
+
+Zahtjevi jezgre tipa završetak zadržavaju spremište i stanje opisa do povratka, a obične sustavne nitki ne pripadaju nijednom prstenu. `hio_linux` fiksira instancu prstena, aktivne slotove i spremište na jednome radnom jezgru, dijelajući samo ručku buđenja `LinuxWake` između nitki; buđenje ima prednost kroz zajednički atomski znak budnosti, radno jezgro u istom procesu može direktno isporučiti događaj završetka kroz prsten poruka.
 
 ## Ključna značajka
 
+- Dvostruka adaptacija pozadina: `LinuxBackend` razlikuje automatski, prisiljeni `io_uring` i prisiljeni `epoll`; automatski način čuva zaključke otkrivanja u procesnoj tri-stanskoj keš memoriji (nepoznat, dostupan, nedostupan). U nepoznatom stanju prvo se provjeri `io_uring_disabled`, pa stvarni prsten – uspjeh označi dostupnost, odbacivanje sposobnosti označi nedostupnost; u dostupnom stanju prsten se odmah izgradi, a ako se u radu onemogući, promijeni u nedostupnost; u nedostupnom stanju direktno se koristi `epoll`. Privremeni nedostatak resursa samo se povlači, keš se ne mijenja.
+- Neuspjeh znači povlačenje: kada `io_uring_setup` vrati `ENOSYS`, `EPERM`, `EACCES` ili `EINVAL`, označi se kao trajno nedostupno i prebaci na `epoll`; sustav s `io_uring_disabled=2` ne otkriva. Ostale greške izvan privremenog nedostatka resursa propagiraju se nepromijenjene i ne keširaju.
+- Ručke preko pozadina odmah daju grešku: kada se utičnica ili datoteka iz `epoll` ciklusa prebaci `io_uring` vozaču, dobije se `InvalidInput`; ne dira se deskriptor koji ne pripada tom ciklusu.
 - Sučelje jezgre bez omota: stavke reda za slanje, stavke reda za dovršetak i zajedničke zaglavlja prstena mapirane su bajt-po-bajt prema ABI jezgre, provjerene kompilacijskim assertionima veličine i pomaka, bez korištenja omotnih biblioteka trećih strana.
 - Postupno pregovaranje značajki: inicijalizacija prstena vraća se na `EINVAL` zastave prema razini podrške verzije jezgre; otkrivanje operacijskih kodova i registracija deskriptora prstena aktiviraju se najbolje moguće te se u nedostatku vraćaju na opću stazu.
 - Hibridno međujezgrno buđenje: `LinuxWake` drži zastavu probuđenosti, `eventfd` i deskriptor ciljanog prstena; ako ciljna jezgra ne spava, ne aktivira se poziv sustava, a dostava između radnih jezgri prioritetno koristi `IORING_OP_MSG_RING` dostavu bez ručke, dok obični prozori vraćaju se na `eventfd`.
@@ -17,41 +20,43 @@ Dovršavajuće upitve jezgre drže stanje bufera i deskriptora sve dok se ne vra
 - Jedno traženje slota: događaj završetka jednim pozivom `get_checked_mut` istodobno provjerava generaciju i dohvaća slot; završetci za oslobođene ili zastarjele slotove izravno se odbacuju, bez ponovljenog pretraživanja tablice.
 - Sinkrona destrukcija: `LinuxFile` i `LinuxSock` dijele `Rc<OwnedFd>` za rad na jednoj jezgri, a svaka operacija u tijeku drži vlastiti klon; `Drop` putem zadanih `file_drop` / `sock_drop` u niti pozivatelja otkazuje i sigurno oslobađa, bez stavljanja zadataka u red čekanja.
 - Uvjetni povrat resursa u mirovanju: `has_dirty_reclaim` postavlja se na istinito samo kada u slabu postoje stranice pogodne za povrat, kada je registriran hook za povrat ili kada privremeno pohranjeni međuspremnici premaše gornju granicu zadržavanja; petlja u mirovanju stoga može blokirati neograničeno dugo, a da se pritom ne vrti u prazno.
-- Ortogonalni rezovi značajki: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` — svaki neovisno kontroliran kompilacijskim flagom; ciljevi van Linuxa i dalje se ispravno kompiliraju, izvozeći samo `LinuxError`.
+- Orogonalni rezovi značajki: `uring`, `poll` te `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` neovisno se gate kompiliraju; ne-Linux ciljevi kompiliraju se kao prazna knjižnica, osiguravajući da gornji workspace može dovršiti prekrossplatformske provjere.
+- Hardversko i okolišno otkrivanje: modul `tune` čita `topology/core_type` i `cpu_capacity` za razlikovanje Perf/Eff jezgri (kada je datoteka nedostupna ili vrijednost nepoznata, sve se smatra Perfom), prati cgroup v2 `cpu.max` (ili v1 `cpu,cpuacct` montirani `cpu.cfs_quota_us`) lanac predaka za procjenu CPU kvote, te iz ACPI platformskih razina ili stanja baterije procjenjuje način niskog trošenja; `profile_env` sastavlja rezultate u `ProfileEnv`. `probe_eff_cpu_li` unutar istog otkrivanja daje popis energetski učinkovitih jezgri, `confine_eff_cpu` ograničava blokiranog radnika na taj skup, `bind_local_numa` postavlja `MPOL_PREFERRED` za NUMA čvor prvog dopuštene jezgre; pozvatelj koji već ima topologiju koristi `bind_local_numa_node` za direktnu specifikaciju čvora; kada kernel ne podržava, nema privilegija ili je čvor izvan raspona, vraća `false` bez greške.
+- Zajedničke Linux primitive: topologija, satovi, signalni inžinija, batch skeniranje direktorija, izvedba procesa, zajednička memorija, praćenje datoteka i kernel TLS centralno su implementirani u [hio_linux_sys](https://docs.rs/hio_linux_sys); ova knjižnica samo veže ugovore i ponovno izvozi.
 
 ## Kontrola značajki
 
-| Ime značajke           | Uz to uključeno                      | Novi kapaciteti                                                                                                                           |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Zadana prazna značajka | Nijedan                              | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                      |
-| `net`                  | Nijedan                              | Rjeđaka fiksna datotečna slot tablica, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                      |
-| `tcp`                  | `net`                                | Implementacija `TcpDriver`, upravljanje primanjem prstena bufera (uključujući `ENOBUFS` dopunu) i `SEND_ZC` zero-copy pisanje s povratkom |
-| `ktls`                 | Nijedan (potrebno uključiti i `tcp`) | Instalacija ključeva `SOL_TLS` / `TCP_ULP` i `AsKtlsFd`                                                                                   |
-| `udp`                  | `net`                                | Implementacija `UdpDriver`, serijsko slanje/primanje 64 paketa, GSO/GRO agregacija segmenata i neblokirajući brzi put za burstove         |
-| `uds`                  | `net`                                | Implementacija `UdsDriver`, asinkrono povezivanje i slanje/primanje putem `AF_UNIX` staza i apstraktnih imenih prostora utika             |
-| `fs`                   | Nijedan                              | `LinuxFile`, `FsDriver` s pozicijskim čitanjem/pisanjem, `O_DIRECT`, `fsync`/`fdatasync`, prealokacija i upravljanje direktorijima        |
+| Ime značajke   | Uključuje              | Nova sposobnost                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Značajke po zadanoj | `uring`, `poll`       | Dvostruka pozadina biriva                                                                                   |
+| `uring`  | Nema                    | `io_uring` ciklus tipa završetak, sirovi prsten operacijski kôd `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` ciklus tipa spremnost                                                                             |
+| `net`    | Nema                    | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` zajednički za obje pozadine; tabela fiksnih datotečnih slotova `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` upravlja primanje putem prstena spremišta (uključujući dopunu `ENOBUFS`) i `SEND_ZC`, `epoll` vozi prijenos tipa spremnost   |
+| `ktls`   | Nema                    | Ugradnja ključeva `SOL_TLS` / `TCP_ULP`; kada je istovremeno uključen `tcp`, `LinuxSock` implementira `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, batch prijenos 64 paketa i neblokantna brza staza; `io_uring` dodatno GSO/GRO agregacija segmenata                   |
+| `uds`    | `net`                 | Implementacija `UdsDriver`, `AF_UNIX` putanje i apstraktne utičnice, asinkrono povezivanje i prijenos                                       |
+| `fs`     | Nema                    | `LinuxFile`, `FsDriver` čitanje/pisanje na specifičnoj poziciji, `O_DIRECT`, `fsync`/`fdatasync`, predalokacija i upravljanje direktorijima            |
+| `signal` | Nema                    | `SignalDriver`, `LinuxSignal`; obje pozadine dijele `sigaction` rukovatelj i deskriptor slot buđenja                   |
+| `shm`    | Nema                    | `ShmDriver` i `LinuxShm`                                                                      |
+| `proc`   | Nema                    | `ProcSpawnDriver`, `proc_spawn` i `proc_kill`                                                  |
+| `tty`    | Nema                    | `TtyDriver` i `LinuxRawGuard`                                                                 |
+| `watch`  | Nema                    | `WatchDriver`, praćenje direktorija, čekanje završetka procesa i čekanje sirovog deskriptora                                           |
 
-Kada se istovremeno uključe `fs` i `tcp`, `LinuxDriver` dodatno implementira `SendFileDriver`, koristeći bazen cijevi za zero-copy prijenos datoteke do utika putem `splice`.
+Potrebno je imati barem `uring` ili `poll`, inače Linux cilj ne može kompilirati. Kada su istovremeno uključene `fs` i `tcp`, `LinuxDriver` dodatno implementira `SendFileDriver`: `io_uring` koristi prsten cijevi `splice`, `epoll` koristi `sendfile`.
 
 ## Raspored datoteka
 
+Ova knjižnica zadrži samo odabir pozadine i prijenosivni sloj ručki; implementacije dvaju ciklusa događaja nalaze se u njihovim respektivnim pozadinskim knjižnicama.
+
 - `src/lib.rs`: organizacija modula, kontrola značajki i javni izvozi korijena cratea.
-- `src/error.rs`: `LinuxError` i konverzija u `io::Error`.
-- `src/topo.rs`: `LinuxTopo` analiza topologije (poštivanje kvota cgroup/cpuset) i `LinuxClock`.
-- `src/uring/abi.rs`: strukture jezgre `io_uring`, konstante, `op_code` i omotavanje poziva sustava.
-- `src/uring/ring.rs`: memorijsko mapiranje prstena, napredak pokazivača za slanje i dovršetak.
-- `src/uring/mod.rs`: implementacija petlje događaja za `LinuxPlatform` i `LinuxDriver`.
-- `src/wake.rs`: atomska zastava probuđenosti, `eventfd` i implementacija buđenja prstena poruka `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` — automati stanja za poništavanje i prikupljanje te primitive za istek vremena.
-- `src/net.rs`: rjeđki fiksni datotečni slotovi, `LinuxSock`, `UnboundSock`, `LinuxBufPool` i `NetDriver`.
-- `src/bufring.rs`: prsten bufera registriran u jezgri `PbufRing` i povratak slotova.
-- `src/tcp.rs`: `TcpDriver`, vektorsko slanje/primanje i povezivanje putem `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: upravljanje primanjem paketa, samo-iscjeljivanje `ENOBUFS` prstena bufera i `SEND_ZC` zero-copy slanje.
-- `src/ktls.rs`: strukture ključeva `SOL_TLS` i `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, kodiranje/dekodiranje GSO/GRO kontrolnih poruka i automatski povlak na neupotrebljivom jezgri.
-- `src/uds.rs`: `UdsDriver` i povratak deskriptora za primanje osiđenih veza.
-- `src/fs.rs`: `LinuxFile` i `FsDriver` — kompletan set asinkronih datotečnih, direktorijskih i sinkronizacijskih primitiva.
-- `src/splice.rs`: upravljanje bazenom cijevi i `SendFileDriver`.
+- `src/tune.rs`: Vrsta P/E jezgri i popis energetski učinkovitih jezgri, cgroup CPU kvota, stanje niskog trošenja i NUMA lokalno vezanje otkrivanja.
+- `src/select/mod.rs`: Odabir `LinuxBackend`, jednokratno otkrivanje, ugovorno preusmjeravanje za `LinuxDriver` / `LinuxWake` / `LinuxPlatform` i sve prebrojive vrste ručki.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` zajednički za obje pozadine, te ugradnja ključeva `AsKtlsFd` za `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Preusmjeravanje svakog ugovora vozača prema trenutnoj pozadini u `io_uring` ili `epoll`.
+- Topologija, satovi, signalni inžinija, batch skeniranje direktorija, izvedba procesa, zajednička memorija, praćenje datoteka i kernel TLS implementirani su u hio_linux_sys; korijen knjižnice samo ponovno izvozi `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` i kTLS sučelje.
+- Implementacija `io_uring` tipa završetak (kernel ABI, prsten, otkaživanje, buđenje, utičnice, prsten spremišta i datotečne primitive) nalazi se u [hio_uring](https://docs.rs/hio_uring).
+- Implementacija `epoll` tipa spremnost nalazi se u [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: demo međuprozorskog buđenja, asinkronog praznog opsega i povratka bufera pri isteku vremena.
 
 ## Korištenje i sučelje
@@ -59,7 +64,7 @@ Kada se istovremeno uključe `fs` i `tcp`, `LinuxDriver` dodatno implementira `S
 Sljedeći potpuni pokretljivi primjer odgovara `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Miješano buđenje, asinkrona prazna operacija i vraćanje spremišta s vremenom isteka na jednoj Linux ciklusu događaja.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Pokretanje demo.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Sirova prazna operacija i slot vremena isteka postoje samo u pozadini tipa završetak.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Obične sustavne nitki ne drže prsten, stoga mogu samo povećati broj događaja.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Asinkrona prazna operacija završava se kroz isti ciklus.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Vrijeme isteka zadržava spremište živim; nakon isteka vraća se nepromijenjeno.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Odabir pozadine
+
+- `LinuxBackend::Auto` po zadanoj automatski otkriva: varijabla okoliša `HIO_LINUX_BACKEND` ima prednost, zatim se čita `/proc/sys/kernel/io_uring_disabled`, na kraju se provjerava jednim stvarnim `io_uring_setup`; uspješno izgrađeni prsten odmah se stavlja u upotrebu, ne stvara se dodatni prsten za otkrivanje.
+- `HIO_LINUX_BACKEND` prihvaća `auto`, `uring`, `io_uring`, `epoll` i `poll`; ostale vrijednosti vraćaju `InvalidInput`.
+- `LinuxDriver::with_backend` može eksplicitno prisiliti pozadinu; zahtjev za pozadinom koja nije kompilirana vraća `Unsupported`.
+- `LinuxDriver::backend` vraća stvarno korištenu `IoUring` ili `Epoll`.
+- `LinuxPlatform::new_driver` ekvivalentno je `LinuxDriver::new`, koristi automatski način.
+
 ### Osnovni driver i međujezgrno buđenje
 
 - `LinuxPlatform` implementira `Platform`, putem `new_driver` stvara vezu s trenutnim prozorom `Rc<LinuxDriver>` i `LinuxWake` koji se može prenijeti između prozora.
-- `LinuxDriver` implementira `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) te pruža `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` i metode za uvid u stanje (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` implementira `RemoteWake`; `wake` namijenjen je običnim prozorima, dok `wake_from_core` pri držanju drivera u pozivnom prozoru prioritetno koristi izravnu dostavu prstena poruka.
+- `LinuxDriver` implementira `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) te pruža `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` i metode opažanja stanja (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). `epoll` pozadina nema sirove prstene slotove; te opažajne metode vraćaju nulu ili `false`, metode predaje vraćaju `Unsupported`.
+- `LinuxWake` implementira `RemoteWake`; `wake` namijenjen je običnim nitkama, `wake_from_core` preferira direktno slanje kroz prsten poruka kada pozivajuća nitka drži vozač i obje strane su `io_uring`, inače se povlači na `eventfd`.
 - `op_code` izlaže konstante `io_uring` operacijskih kodova koje koristi unutarnja sonda.
 
 ### Detekcija topologije i satnica
@@ -142,10 +156,10 @@ fn main() {}
 
 Potrebno uključiti značajku `net`.
 
-- `UnboundSock` omota bazijski deskriptor utika koji nije vezan na konkretni `io_uring` prsten (implementira `AsRawFd` i `AsFd`; `domain` / `sock_type` za uvid u obitelj protokola i tip); može se premijestiti na ciljanu jezgru putem `sock_adopt`.
-- `LinuxSock` nosi opcioni indeks fiksne datotečne slotove (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); s destrukcijom vlasništva automatski poništava slot i zatvara deskriptor.
-- `LinuxBufPool` i `LinuxManagedBuf` pružaju upravljanje primjima bufera po stranici turnira; podržava registraciju prstena bufera jezgri (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` implementira `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, zadani `sock_drop`) te pruža sučelja za uvid u tablicu fiksnih datoteka i za cikličko ispitivanje (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` enkapsulira sirovi deskriptor utičnice još nije vezan za specifični ciklus događaja (implementira `AsRawFd` i `AsFd`, `domain` / `sock_type` pokazuju obitelj i tip protokola), može se migrirati na ciljno jezgro putem `sock_adopt`.
+- `LinuxSock` sastoji se od `io_uring` ili `epoll` varijante, pruža `raw_fd`, `domain`, `sock_type` i `detach_fd`; `io_uring` varijanta ima i indeks fiksne datotečne slotove `fixed_idx`, pri oslobađanju vlasništva automatski se odjavljuje slot i zatvara deskriptor.
+- `LinuxBufPool` i `LinuxManagedBuf` pružaju primanja spremišta upravljanu po arénama stranica, opažanje `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; `io_uring` varijanta dodatno ima `pbuf_active`, `enobuf_cnt` i direktno `alloc`, `epoll` varijanta uzima prema potrebi kroz kernel bytes hint.
+- Obje pozadine `LinuxDriver` implementiraju `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, zadani `sock_drop`); opažanje fiksne datotečne tabele (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) pod `epoll` vraća nulu.
 
 ### TCP prijenos i šifriranje jezgre
 
@@ -167,9 +181,11 @@ Potrebno uključiti značajku `uds`.
 
 ### Operacije s datotekama i zero-copy slanje
 
-- Kad je omogućena značajka `fs`, izvozi se `LinuxFile` (`raw_fd` i `AsRawFd`), `LinuxDriver` implementira `FsDriver` i pruža provjeru `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` i `SyncMode::Barrier` koriste `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, zadani `file_drop`, te `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` i `fs_read_dir`.
-- Kada se istovremeno uključe `fs` i `tcp`, `LinuxDriver` implementira `SendFileDriver::send_file_raw`, kešira parne cijevi unutar jezgre i putem `splice` asinkrono prenosi datotečni raspon do stream utika.
+- Nakon uključivanja značajke `fs` izvozi se `LinuxFile` (`raw_fd` i `AsRawFd`), `LinuxDriver` implementira `FsDriver`, `Cap::direct_io` je istinito, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (pod `io_uring` `SyncMode::Data` i `SyncMode::Barrier` koriste `IORING_FSYNC_DATASYNC`, pod `epoll` odgovara `fdatasync`, `SyncMode::Full` koristi `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, zadani `file_drop`, te `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Kada su istovremeno uključene `fs` i `tcp`, `LinuxDriver` implementira `SendFileDriver::send_file_raw`: `io_uring` kešira par cijevi unutar jezgre i asinkrono prenosi datotečni interval do streaming utičnice putem `splice`, `epoll` umjesto toga koristi `sendfile(2)` za isto nul-kopiranje slanje.
+- `io_uring` podržava fiksna spremišta: `register_buf_li` registrira `IORING_REGISTER_BUFFERS` s `IoSliceRaw` popisom, `file_read_fixed_at` i `file_write_fixed_at` koriste indeks slotova za `READ_FIXED` / `WRITE_FIXED`, izbjegavajući troškove zaključavanja stranica pri svakom prijenosu; `unregister_buf_li` odjavljuje, a pri oslobađanju vozača se automatski odjavljuje prije zatvaranja prstena.
+- `register_buf_li` je `unsafe` metoda: tijekom registracije adresa i duljina spremišta moraju ostati valjane, ne mogu se osloboditi ni preraspodijeliti. `epoll` pozadina nema fiksnu tablicu spremišta, registracija vraća `Unsupported`, odjava je prazna operacija.
 
 ### Kroz-platformska izgradnja van Linuxa
 
-Na ciljima van Linuxa ne izvoze se driveri, mrežni ni datotečni tipovi; čuvaju se samo `LinuxError` i `From<LinuxError> for io::Error`, osiguravajući da viši radni prostori mogu dovršiti kroz-platformsko kompiliranje i provjere u okruženjima poput macOS i Windows.
+Pod ne-Linux ciljevima ne izvoze se vozači, mrežne ni datotečne vrste; tijelo knjižnice je prazno, osiguravajući da gornji workspace može dovršiti prekrossplatformsku kompilaciju i provjere u okruženjima poput macOS i Windows.

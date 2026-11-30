@@ -1,13 +1,13 @@
 //! Reclaim hook that sweeps one pool on the executor tick.
 
-use core::cell::{Cell, RefCell};
+use core::cell::RefCell;
 use std::rc::{Rc, Weak};
 
-use hio_exec::{Executor, ReclaimId, try_register_reclaim, unregister_reclaim};
+use hio_exec::{Executor, ReclaimId, try_register_reclaim};
 use hio_trait::{Clock, IoDriver, ReclaimHook};
 
 use super::inner::PoolInner;
-use crate::error::Result;
+use crate::{error::Result, reclaim::WeakReclaim};
 
 /// Reclaim hook that closes the parked connections of one pool.
 ///
@@ -20,18 +20,15 @@ use crate::error::Result;
 /// [`Self::register_on`]; a hook registered directly on an executor stays until
 /// that executor drops.
 pub struct PoolReclaim<T> {
-  /// Pool to sweep, when it is still alive.
-  pool: Weak<RefCell<PoolInner<T>>>,
-  /// Handle of the registered copy, taken by that copy when the pool dies.
-  id: Cell<Option<ReclaimId>>,
+  /// Weak pool target and registry handle of this copy.
+  slot: WeakReclaim<RefCell<PoolInner<T>>>,
 }
 
 impl<T> PoolReclaim<T> {
   /// Builds an unregistered hook for `pool`.
   pub(super) fn new(pool: Weak<RefCell<PoolInner<T>>>) -> Self {
     Self {
-      pool,
-      id: Cell::new(None),
+      slot: WeakReclaim::new(pool),
     }
   }
 
@@ -41,8 +38,7 @@ impl<T> PoolReclaim<T> {
   /// registering caller keeps the only `Rc` until the registry stores it.
   fn hook(&self) -> Rc<Self> {
     Rc::new(Self {
-      pool: Weak::clone(&self.pool),
-      id: Cell::new(None),
+      slot: self.slot.copy(),
     })
   }
 
@@ -56,7 +52,7 @@ impl<T> PoolReclaim<T> {
   {
     let hook = self.hook();
     let id = try_register_reclaim(Rc::clone(&hook) as Rc<dyn ReclaimHook>)?;
-    hook.id.set(Some(id));
+    hook.slot.set_id(id);
     Ok(id)
   }
 
@@ -67,21 +63,16 @@ impl<T> PoolReclaim<T> {
   {
     let hook = self.hook();
     let id = exec.register_reclaim(Rc::clone(&hook) as Rc<dyn ReclaimHook>);
-    hook.id.set(Some(id));
+    hook.slot.set_id(id);
     id
   }
 }
 
 impl<T: 'static> ReclaimHook for PoolReclaim<T> {
   fn on_reclaim(&self, now_ns: u64) {
-    let Some(pool) = self.pool.upgrade() else {
-      // The pool is gone, so this hook is dead weight. The free function
-      // resolves the context that is running this tick, which is the executor
-      // the hook was registered on, so the removal cannot touch a sibling
-      // registry on another context.
-      if let Some(id) = self.id.take() {
-        unregister_reclaim(id);
-      }
+    // A dead pool removes its own registration from the executor running this
+    // tick, which is the one the hook was registered on.
+    let Some(pool) = self.slot.acquire() else {
       return;
     };
     let evicted_li = {

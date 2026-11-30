@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Asinkroni sloj datotečnog sustava u hio.
+Asinkroni sloj datotečnog sustava za hio.
 
 Jednim otvaranjem, jednim parom pozicionih prijenosa i skupom slobodnih operacija pokriva sve zahtjeve pohrane na disk: čitanje i pisanje po pomaku, tri stupnja trajnosti, rezervacija prostora, namjena kešu, kreiranje direktorija, preimenovanje i izlistavanje.
 
@@ -21,31 +19,30 @@ Svi parametri putanja imaju neovisna trajanja. Lokalne putanje kratkog trajanja 
 - Driver kao kontekst: `OpenOpt::new(driver)` zapamti driver, `open` izravno vraća `File`; `File` istovremeno implementira `AsyncReadAtRent`, `AsyncWriteAtRent` i `AsDriverFile`; čitanje po pomaku ne pomiče kursor, više čitača može dijeliti istu ručku.
 - Tri stupnja sinhronizacije: `sync_data` isključivo isprazni podatke, `sync_barrier` upisuje na disk i metapodatke zajedno s podacima, `sync_all` ide iza zapisne keše uređaja (na macOS-u to je `F_FULLFSYNC`).
 - Automatsko sastavljanje sektora: `DirectBufWriter` unutar sebe drži buferski prostor poravnat na sektor; kad se popuni cijeli sektor, odmah upisuje na disk; `flush` popunjava zadnji blok prema `FlushMode`u — nultim ispunjavanjem ili vraćanjem izvornog sektora radi spremanja završnih bajtova. Na toploj stazi nema dodjele iz heapa.
-- Strujno čitanje i pisanje sa skupin: `FileBufReader` i `FileBufWriter` po potrebi posužuju blokove iz [BufPool](https://docs.rs/hio_buf) i vraćaju ih čim se isprazne; ručke u mirovanju ne zauzimaju memoriju.
+- Bazenom upravljanje strujnim čitanjem i pisanjem: `FileBufReader` i `FileBufWriter` posuduju blokove iz [BufPool](https://docs.rs/hio_buf) po potrebi, odmah ih vraćaju kad se isprazne; neaktivni ručci ne zauzimaju memoriju.
 - Bez kopiranja bez međuzavisnosti: `send_file` ograničava samo `SendFileDriver`, `AsDriverFile` i `AsDriverSock`; prvo provjerava da datoteka i utikala potječu iz istog drivera, zatim prepusti pozadinskom modulu pokretanje `sendfilea`, `SPLICE`a ili `TransmitFile`a; ovaj paketer stoga ne ovisi ni o kojem paketu mrežnog protokola.
 - Linearno vlasništvo nad handleom: `close` troši handle i čeka da ga upravljački program asinkrono zatvori; destruktor ga pak sinkrono oslobađa putem `file_drop` u pozivajućoj niti, bez alokacija i bez oslanjanja na izvršitelj.
 
-## Struktura modula
+## Raspored datoteka
 
-- `src/error.rs`: grane `FsError`a — `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` — alias `Result` i pretvorba u `std::io::Error`.
+- `src/error.rs`: grane `Io`, `InvalidSectorSize` i `DriverMismatch` od `FsError`, alias `Result` te pretvorba u `std::io::Error`.
 - `src/opt.rs`: lančani izgraditelj `OpenOpt` koji pokriva čitanje/pisanje, kreiranje, isključivo kreiranje, skraćivanje, dodavanje na kraj, izravno pisanje, bez keša i bitove ovlasti.
 - `src/file.rs`: otvaranje `File`a, pozicioni prijenos, čitanje s popunjenjem i pisanje s pražnjenjem, sinhronizacija, skraćivanje, rezervacija, namjena, metapodaci i zatvaranje.
 - `src/op.rs`: slobodne funkcije za čitanje/pisanje cijele datoteke i upravljanje direktorijima, primaju driver i putanju.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` i `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` i `FileBufWriter`, zajednička petlja ponavljanja pri prekidu i međuskladišta.
+- `src/watch.rs`: `FileWatch`, sužavanje praćenja direktorija na jedan naziv datoteke.
 - `src/send_file.rs`: `send_file` i `send_file_fallback`.
 - `examples/fs_direct.rs`: kompletna demonstracija nekeširanog pisanja neravnomjernih fragmenata te provjere vraćanjem čitanja preko čitača sa skupin.
 
-## Primjeri korištenja
+## Upotreba i sučelje
 
 Sljedeći potpuni pokretan primjer odgovara `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Pisanje fragmenta neparnih duljina u nepufaniziranu datoteku putem upisnika poravnatog po sektoru, zatim čitanje natrag putem čitača s bazenom.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simulirani pozadinski sustav drži cijeli primjer u memoriji, pa može raditi u bilo kojem okruženju bez dodirivanja stvarnih deskriptora. Svaki future pokreće ga
+//! mala petlja u nastavku, bez potrebe za crate izvršitelja.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Veličine fragmenta predate upisniku, nijedan nije poravnan po sektoru.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Direktorij u koji primjer upisuje.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Opituje `fut` između koraka petlje, pokrećući ga do završetka.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Prije nego što pozadinski sustav proglasi podršku, simulirani pozadinski sustav odbija nepufanizirano otvaranje.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragmenti bilo koje duljine, strujano spajani u cijele sektore.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Odmicanje nultog popunjavanja zadnjeg sektora natrag na logičku duljinu.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Jedan pročit natrag kroz jedan blok bazena, točno se dobiju ti byteovi.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` izvuče potložni `hio_trait::OpenOpt`; `driver` izvuče vezani driver.
+`raw_opt` izvlači osnovni `hio_trait::OpenOpt`, a `driver` izvlači vezani driver.
 
 ### Pozicioni prijenos i upravljanje pohranom
 

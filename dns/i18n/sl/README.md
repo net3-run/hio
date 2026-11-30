@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-DNS-reševalna sloj knjižnice hio. V enojedrnem asinhronem pogonskem okolju izvaja iskanje gostiteljskih imen in sinhronih blokade klicev, kot je `getaddrinfo`, ne pušča več v bazen navojev. Socketi izhajajo iz [hio_net](https://docs.rs/hio_net), pogodba gonil za sprejem in pošiljanje pa iz [hio_trait](https://docs.rs/hio_trait).
+Razreševalna plast DNS-ja za hio. V enojedrnu asinčnem okolju izvede poizvedbe po domenskih imenih in preneha prepuščati sinhrono blokirajoče klice, kot je `getaddrinfo`, v ThreadPool. Socketi izhajajo iz [hio_net](https://docs.rs/hio_net), pogodba gonilnikov za prenos in sprejem pa iz [hio_trait](https://docs.rs/hio_trait).
 
 Poizvedbeni paketi se zapišejo v fiksne kockovske pomnilnike, odzivi pa se razčlenijo v izvornem paketu; rezultati razčlenitve se po TTL predpomnijo v jedrnem kontekstu, sočasne poizvedbe z istim imenom pa po omrežju pošljejo le en paket. Dvojni-protokol domeni se po RFC 8305 vzporedno razrešita za `A` in `AAAA`, nato pa se prepleten seznami naslovov tekmovalno vzpostavlja povezavo.
 
 ## Ključne lastnosti
 
-- Kodiranje in razkodiranje brez povezovanja v kopici: `encode_query` vprašanje zapiše v 512-bajtno kockovsko polje, `decode_reply` pa odziv prebere na mestu. Stisnjeni kazalniki omogočajo izključno skake nazaj; število skokov, meje cilja in dolžina imena imajo zgornje meje, zlonamerni zankasti kazalniki pa povrnejo `PointerLoop` ali `MalformedPkt`.
+- Kodiranje in dekodiranje brez zbirniških razdelitev: `encode_query` zapiše vprašanje v 1232-bajtno mizo na steblu in doda EDNS0 OPT zapisnik, ki deklarira 1232-bajtno UDP obremenitev; `decode_reply` na licu prebere odgovor in preskoči OPT. Stisni kazalniki dovoljujejo le strogo nazaj skok; število skokov, ciljni mejniki in dolžina imen imajo zgornje meje, zlonamerni ciklijski kazalniki pa privedejo do `PointerLoop` ali `MalformedPkt`.
 - Kompaktni TTL predpomnilnik: dvojno povezan LRU s fiksno mejo, prostori se ponovno uporabijo iz verige prostih mest, ob doseganju meje predpomnilnik ne raste več. Vsaka postavka zapiše absolutni čas izteka, ponovno-poraba klešče ob 1 Hz pa počisti iztekle postavke.
 - Združevanje poizvedb v teku: sočasne poizvedbe z istim `(gostitelj, vrsta)` delijo isti `Notify`, samo prvi klicatelj dostopa do omrežja, preostali klicatelji pa po prebujanju preberejo isti rezultat. Če se vodilni prekliči, se objavi tudi rezultat ob izteku, kasnejši klicatelji pa ne ostanejo trajno zavrtjeni.
-- Tekmovanje dvojnega protokola: najprej vzporedno poizvedemo `AAAA` in `A`, uspešna družina se takoj uporabi; če `A` uspeši prva, druga družina dobi 50 milisekund za dohitevanje. Če ena družina odpove ali je prazna, druga počaka, dokler se njenem poizvedbi ne izteče rok – zaradi neuspeha ene družine se ne odpove predčasno. Ob vzpostavljanju povezave so naslovi razvrščeni izmenično po IPv6 in IPv4, poskusi se začenjajo s presledkom 250 milisekund; če edini poskus v teku spodleti, se takoj začne naslednji naslov, prva uspešna povezava pa prekliče vse izgubljene naloge in revidira njihove sockete.
-- Dve poti: UDP in TCP: običajni odzivi potujejo po UDP; ko je omogočena funkcija `tcp` in gonilo implementira `TcpDriver`, se odzivi z oznako prekinitve samodejno preusmerijo v TCP poizvedbe z dvobajtno dolžinsko predpono.
-- Sistemska nastavitev: `load_system_cfg` prebere `/etc/resolv.conf` in `/etc/hosts`. Če datotek manjka, se umakne na `127.0.0.1:53` in prazen seznam gostiteljev; v peskovniku in okolju Miri je obnašanje skladno.
+- Tekmovanje dvojnega protokola: sočasna poizvedba za `AAAA` in `A`. Ko `A` uspe najprej, dobi `AAAA` 50 milisekund za ujetje; ko `AAAA` uspe najprej, `A` nadaljuje poizvedbo, ker po neuspehu vseh IPv6 poskusov ostane samo seznam IPv4 kot rezervna rešitev. Če ena naslovna družina ne uspe ali je prazna, druga družina nadaljuje do svojega časa izteka in ne odstopi predčasno zaradi neuspeha ene družine. Ob vzpostavitvi povezave se naslovi razvrstijo v izmeničnem vrstnem redu IPv6, IPv4; poskusi se zagnajo na intervalu 250 milisekund. Ko edini aktivni poskus ne uspe, se takoj zažene naslednji naslov; prva uspešna povezava prekliče vse neuspešne naloge in sprosti njihove sokete.
+- Dve poti, UDP in TCP: navadni odgovori potujejo po UDP, soketi imenskih strežnikov in sprejemni buferji se ponovno uporabljajo po strežnikih; ko je značka `tcp` omogočena in gonilnik implementira `TcpDriver`, odgovori s trteznim znakom samodejno preklopijo na TCP poizvedbo z dvobajtnim dolžinskim predponom.
+- Konfiguracija sistema: `load_system_cfg` na Unixu prebere `/etc/resolv.conf` in `/etc/hosts`; na Windowsu prebere `%SystemRoot%\System32\drivers\etc\hosts` in vedno doda zanka naslova za `localhost`. Ko datoteke manjkajo, se povrne na `127.0.0.1:53` in prazen seznam gostov; vedenje ostane enako v peskovniku in okolju Miri.
 
-## Zgradba moduli
+## Razporeditev datotek
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` in zaščita pred stisjenimi kazalniki.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` in `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU tablica mest in združevanje poizvedb v teku.
-- `src/resolver.rs`: `Resolver`, odgovoren za seznam gostiteljev, predpomnilnik, UDP poizvedbe in TCP rezervni pot.
+- `src/resolver/`: `Resolver`, odgovoren za seznam gostov, predpomnišče, UDP poizvedbe in TCP rezervno pot; `mod.rs` skupno stanje in edinstven vhod za poizvedbo, `future.rs` vrstni tip za pripravljen ali čaka stanje, `udp.rs` in `tcp.rs` sta oba prenosna pota.
 - `src/eyeball.rs`: prepletanje naslovov, tekmovanje razreševanja dvojnega protokola in tekmovanje vzpostavljanja povezave.
 - `examples/dns_resolve.rs`: celoten prikaz razreševanja, prepletanja naslovov in tekmovanja.
 
-## Primer uporabe
+## Uporaba in vmesnik
 
 Naslednji celoten zagon primer ustreza datoteki `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Razreši dvojni domenski naslov in za dobite naslove zažene tekmovalni postopek.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Program deluje na določljivi pomnilniški strežni strani: ena naloga prevzame vlogo imenskega strežnika, razreševalec pa prek simulirane
+//! omrežji pošilja in prejemajo prave datograme, izvrševalnik pa premika simulirano uro. Zato je vrstni red natisnjenih naslovov na kateri koli
+//! platformi enak.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Ko omogočimo `--features tcp`, vzorec prav tako prek [`hio_dns::connect_happy`] razreši
+//! in vzpostavi povezavo: najprej po TCP ponovi odrezane UDP odgovore, nato pa uporabi enako tekmovalno vzpostavljanje povezav.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port vzorčne povezave.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Življenjska doba (TTL) vsakega odgovora, ki ga vrne vzorčni strežnik.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Odpre in prevzame netvezani tokovni socket.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Poveže datagramski socket na začasni portu zanke.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Zgradi besedo zastavic odgovora, po izbiri postavi zastavo odrezanja.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Osemeži vprašanje `query` in doda odgovor z naslovom zanke.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT na koncu poizvedbe se ne osemeži v odgovoru.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Na `A` odgovori z `127.0.0.1`, na `AAAA` pa z `::1`, dokler se zanka ne sprosti.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Vmesnik za razreševanje
 
-`Resolver::resolve` vrednosti pridobiva v vrstnem redu: seznam gostiteljev, TTL predpomnilnik, združevanje v teku, UDP poizvedba – vrne seznam naslovov zahtevane vrste. Gostiteljska imena se izenačijo v malo pisavo in odstrani zadnja pika; IP-literal se vrne nespremenjen.
+`Resolver::resolve` vrednosti čita po vrstnem redu: seznam gostov, predpomnišče TTL, združevanje aktivnih poizvedb, UDP poizvedba. Vrne seznam naslovov zahtevanega tipa `AddrList` (`SmallVec<[IpAddr; 4]>`; navadnih en do štiri naslovi ne porabijo zbirnega pomnilnika). Imena domen se usklajeno pretvorijo v male črke in odstrani se končna pika; IP doslovni izrazi se vrnejo neposredno.
 
-`Resolver::resolve_auto` je na voljo, ko je omogočena funkcija `tcp`. Najprej gre po isti UDP poti, po prejemu oznake prekinitve pa samodejno preklopi na TCP poizvedbo in celoten rezultat zapiše v isti predpomnilnik.
+`Resolver::resolve_one` je sinhroni enonadlovni preizkus na istem seznamu gostov: če je ime že normalizirano in postavka v tablici povezuje samo en naslov zahtevane družine, neposredno vrne `IpAddr` brez gradnje future, kar je primerno za klicatelje, ki vedo, da potrebujejo samo en naslov; v drugih primerih vrne `None`, nato pa `resolve` nadaljuje z iskanjem v predpomnišču in omrežju.
+
+Vrne `ResolveFuture`: zadetek v seznamu gostov z enim naslovom preskoči normalizacijo imena, shrani samo en naslov in ga sestavi ter vrne ob prvem opoznanju; tako iskanje po tablici kot sestava sta vgrajena v kličočo stran. Zadetek v predpomnišču ali drugih seznamih gostov prav tako neposredno vrne rezultat ob prvem opoznanju; šele dejanska poizvedba nosi strošek pakiranja in prenosa, omrežna stanja stropija pa je pakirana kot trait object, prihodnji tip pa ne nosi več konkretnih tipnih parametrov.
+
+`Resolver::resolve_auto` je na voljo, ko je značka `tcp` omogočena. Najprej sledi isti UDP poti, po prejemu zastave odrezanja pa samodejno preklopi na TCP poizvedbo in popoln rezultat zapiše v isti predpomnišče; odgovore, ki jih jedro odreže prekoračene datograme na svojem buferju in zato nimajo zastave odrezanja, a jih ni mogoče razrešiti, prav tako usmeri na TCP.
+
+`Resolver::resolve_txt` poizšita TXT zapise in vrne vse besedilne bloke vsakega zapisa. TXT ni odgovor z naslovi, zato ne vstopi v predpomnišče naslovov.
 
 `connect_happy` prav tako z `Resolver::resolve_auto` razreši naslove dvojnega protokola, zato se prekinjen UDP odziv najprej dopolni s TCP, nato pa vstopi v tekmovanje za vzpostavljanje povezave.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Vmesnik za kodiranje in razkodiranje
 
-`QType` predstavlja `A` ali `AAAA`. `encode_query` v 512-bajtnem polju kliceva zapiše eno rekurzivno poizvedbo in vrne dolžino; `decode_reply` preveri transakcijsko številko, odzivni bit in stisnjene kazalnike ter izloči oznako prekinitve, najmanjši TTL in zapise naslovov.
+`QType` predstavlja `A`, `AAAA` ali `TXT`. `encode_query` v 1232-bajtno polje kličoče strani zapiše rekurzivno poizvedbo z EDNS0 OPT in vrne dolžino; `decode_reply` preveri transakcijsko številko, odgovorne zastavice in stisnjene kazalnike ter izloči zastavo odrezanja, najmanjši TTL in naslovne zapise. `decode_txt_li` razčita TXT zapise v isti sporočilu.
 
 ## Vmesnik za nastavitev
 
-`DnsCfg` shrani seznam imenskih strežnikov, seznam gostiteljev, enkratno čakanje in število ponovnih poskusov. Privzeto čakanje je 250 milisekund, ponovnih poskusov pa dva.
+`DnsCfg` shrani seznam imenskih strežnikov, seznam gostov, čas izteka za eno poizvedbo in število ponovnih krogov. Privzeti čas izteka je 250 milisekund, ponovitev pa dva kroga. `with_host_map` spreme poljubno vrednost, ki se da pretvoriti v `AddrList`; `HashMap<String, Vec<IpAddr>>` in rezultat `parse_host_file` se lahko neposredno preneseta.
 
 `parse_resolv_conf` in `parse_host_file` sta čisti tekstualni funkciji za razčlenjevanje, ne dostopata do datotečnega sistema. `load_system_cfg` prebere platformsko datoteko in zapolni nastavitev; če datoteke ne obstajajo, ostaneta strežnik v kroženju in prazen seznam gostiteljev.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` izmenično po IPv6 in IPv4 generira seznam ciljnih naslovov.
 
-`race_resolve` vzporedno razreši obe družini naslovov; prva prišedla družina se takoj uporabi, druga pa dobi 50 milisekund za dohitevanje.
+`race_resolve` vzporedno razreši obe naslovni družini. Ko `A` pride prvi, dobi `AAAA` 50 milisekund za ujetje; ko `AAAA` pride prvi, `A` nadaljuje in ohrani IPv4 rezervni seznam.
 
 `race_connect` s podanim presledkom posamezno zagnava poskuse povezave; po vrnitvi prvega uspešnega rezultata prekliče preostale naloge.
 

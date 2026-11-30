@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio ning DNS resulyutsiya qatlami. U bitta yadroli asinxron runtime ichida domen nomlarini so'rovlashni bajaradi va `getaddrinfo` kabi sinxron bloklashuvchi chaqiruvlarni endi potok havzasiga tashlamaydi. Soketlar [hio_net](https://docs.rs/hio_net) da, qabul-yuborish haydovchi shartnomasi esa [hio_trait](https://docs.rs/hio_trait) da.
+hio DNS yechish qatlami. U domen so'rovlarni bir yadroli asinxron ish muhitida bajaradi va `getaddrinfo` kabi sinxron bloklanuvchi chaqiruvlarni potoklar havuziga tashlamaydi. Soketlar [hio_net](https://docs.rs/hio_net)dan olinadi, qabul-jo'natish haydovchisi shartnomasi esa [hio_trait](https://docs.rs/hio_trait)dan olinadi.
 
 So'rov paketlari o'zgarmas stak buferiga yoziladi, javoblar bir xil paket ustida joyida tahlil qilinadi; natijalar TTL asosida yadro ichida keshga saqlanadi, bir xil nomdagi parallel so'rovlar faqat bitta tarmoq paketi yuboradi. Ikki to'plamli domenlar RFC 8305 bo'yicha `A` va `AAAA` ni parallel tahlil qiladi, so'ng almashinuvchi manzil ro'yxati bilan ulanishni yarishda o'rnatadi.
 
 ## Asosiy xususiyatlar
 
-- Heap'da yig'ishtirmas kodlash/dekodlash: `encode_query` savolni 512 baytli stak massiviga yozadi, `decode_reply` javobni joyida o'qiydi. Siqilgan ko'rsatkichlar faqat qat'iy orqaga sakrashga ruxsat etiladi; sakrashlar soni, maqsad chegaralari va nom uzunligi yuqori chegaraga ega. Xavfli aylanma ko'rsatkichlar uchun `PointerLoop` yoki `MalformedPkt` qaytadi.
+- Heap-siz yig'ish asosidagi kodlash-dekodlash: `encode_query` savolni 1232 baytli stek massiviga yozadi va EDNS0 OPT yozuvi orqali 1232 baytli UDP yuklamasini e'lon qiladi; `decode_reply` javobni joyida o'qiydi va OPT'ni o'tkazib yuboradi. Siqish ko'rsatkichlari faqat qat'iy orqaga qoplash mumkin; qoplashlar soni, maqsad chegaralari va nom uzunligi uchun cheklovlar mavjud. Salbiy aylanma ko'rsatkichlar `PointerLoop` yoki `MalformedPkt` qaytaradi.
 - Ixcham TTL keshi: o'zgarmas yuqori chegarali ikki zanjirli LRU, slotlar bo'sh zanjirli ro'yxatdan qayta ishlatiladi, kesh chegaraga yetgach o'smaydi. Har bir yozuv mutlaqo muddati o'tish vaqtini yozib oladi, 1 Hz to'plash iligi muddati o'tgan yozuvlarni tozalaydi.
 - Yo'ldagi so'rovlarni birlashtirish: bir xil `(domen, tur)` parallel so'rovlari bitta `Notify` ni baham ko'radi, faqat birinchi chaqiruvchi tarmoqqa murojaat qiladi, qolganlari uyg'onilgach bir xil natijani o'qiydi. Lider bekor qilinganda ham vaqt tugashi natijasi e'lon qilinadi, keyin kelganlar doimiy so'ragan qolmaydi.
-- Ikki to'plamli yarish: avval bir vaqtda `AAAA` va `A` so'rovlantiriladi, muvaffaqiyatli oila darhol ishlatiladi; `A` avval muvaffaqiyatga erishganda boshqa oila 50 millisekund ta'qib vaqti oladi, bir oila muvaffaqiyatsiz yoki bo'sh bo'lganda ikkinchi oila o'z so'rov vaqt tugashigacha kutishni davom ettiradi, bitta oila muvaffaqiyatsizligi tufayli oldin tashlab yuborilmaydi. Ulanish o'rnatishda manzillar IPv6, IPv4 almashinuv tartibida saralanadi, 250 millisekund oralik bilan urinmalar boshlanadi; yagona yo'ldagi urinma muvaffaqiyatsiz bo'lganda darhol keyingi manzil boshlanadi, birinchi muvaffaqiyatli ulanish barcha mag'lub vazifalarni bekor qilib, ularning soketlarini qayta yig'adi.
-- UDP va TCP ikkita yo'l: oddiy javoblar UDP orqali o'tadi; `tcp` xususiyati yoqilgan va haydovchi `TcpDriver` ni amalga oshirganda, kesilgan belgisi bor javoblar avtomatik ravishda ikki bayt uzunlik prefiksi bilan TCP so'roviga o'tkaziladi.
-- Tizim sozlamalari: `load_system_cfg` `/etc/resolv.conf` va `/etc/hosts` ni o'qiydi. Fayllar topilmasa `127.0.0.1:53` va bo'sh xost jadvaliga qaytadi; sandbox va Miri muhitlarda xatti-harjat o'zgarishsiz saqlanadi.
+- Ikki-stack yarishi: bir vaqtda `AAAA` va `A` so'rovlari yuboriladi. `A` avval muvaffaqiyatli bo'lsa, `AAAA`ga 50 millisekundlik qo'shish vaqti beriladi; `AAAA` avval muvaffaqiyatli bo'lsa, `A` so'rovi davom etadi, chunki barcha IPv6 urinishlari muvaffaqiyatsiz bo'lganda faqat IPv4 ro'yxati zaxira sifatida qoladi. Bir oila muvaffaqiyatsiz yoki bo'sh bo'lsa, ikkinchi oila o'z so'rov muddati tugagunicha kutib turadi, bitta oila muvaffaqiyatsizligi sababli oldindan voz kechilmaydi. Ulanishda IPv6 va IPv4 navbat bilan tartiblanadi, 250 millisekundli oraliklarda urinishlar boshlanadi; yagona yo'lda bo'lgan urinish muvaffaqiyatsiz bo'lganda keyingi manzil darhol boshlanadi, birinchi muvaffaqiyatli ulanish barcha yutqazgan vazifalarni bekor qiladi va ularning soketlarini qaytaradi.
+- UDP va TCP ikki yo'li: oddiy javoblar UDP orqali ketadi, nom xizmatkori soketi va qabul buferi xizmatkorga qayta ishlatiladi; `tcp` xususiyati yoqilgan va haydovchi `TcpDriver`ni amalga oshirgan holda, kesilgan belgisi bilan javoblar avtomatik ravishda ikki baytli uzunlik prefiksiga ega TCP so'rovlarga o'zgartiriladi.
+- Tizim sozlamalari: `load_system_cfg` Unix tizimida `/etc/resolv.conf` va `/etc/hosts` fayllarni o'qiydi; Windowsda `%SystemRoot%\System32\drivers\etc\hosts` o'qiladi va har doim `localhost` uchun loopback manzil qo'shiladi. Fayl topilmasa, `127.0.0.1:53` va bo'sh tizim ro'yxatiga qaytadi; sandbox va Miri muhitida xulq-osdat bir xil qoladi.
 
-## Modul tuzilmasi
+## Fayl tuzilishi
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` va siqilgan ko'rsatkichlar himoyasi.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` va `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU slot jadvali va yo'ldagi so'rovlarni birlashtirish.
-- `src/resolver.rs`: `Resolver` — xost jadvali, kesh, UDP so'rovlari va TCP zaxira yo'liga javobgar.
+- `src/resolver/`: `Resolver` – tizim ro'yxati, kesh, UDP so'rovlari va TCP zaxirasidan mas'ul; `mod.rs` – umumiy holat va yagona so'rov kirish nuqtasi, `future.rs` – tayyor yoki yechilmagan qaytarish turlari, `udp.rs` va `tcp.rs` – mos ravishda ikki tashish yo'li.
 - `src/eyeball.rs`: Manzil almashinuvi, ikki to'plamli tahlil yarishi va ulanish yarishi.
 - `examples/dns_resolve.rs`: Tahlil, manzil almashinuvi va yarishning to'liq namoyishi.
 
-## Ishlatish namunalari
+## Ishlatish va interfeys
 
 Quyidagi to'liq ishlaydigan namunalar `examples/dns_resolve.rs` ga mos:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Ikki-stack domenni yechish va olingan manzillar bo'yicha yarishni boshlash.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Dastur aniq xotira orqasida ishlaydi: bir vazifa nom xizmatkori rolini o'ynaydi, yechar simulyatsiya orqali
+//! tarmoqda haqiqiy datagramalarni qabul-jo'natadi, ijrochi simulyatsiya soatini oldinga suradi. Shu sababli chiqariladigan
+//! manzillar tartibi har qanday platformada bir xil bo'ladi.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` yoqilganda, misol shuningdek [`hio_dns::connect_happy`] orqali yechadi
+//! va ulanadi: u avval kesilgan UDP javobni TCP orqali qayta urinadi, so'ng shu ulanish yarishini qo'llaydi.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Misol ulanishining porti.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Misol xizmatkor qaytaradigan har bir javob uchun TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Boshlangan, lekin bog'lanmagan oqim soketini ochish va o'ziga olish.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Loopback vaqtinchalik portda datagram soketini bog'lash.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Javob belgilari sohasini tuzish, ixtiyoriy kesilgan belgini o'rnatish.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query`dagi savolni qaytarish va bitta loopback manzil javobi qo'shish.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // So'rov oxiridagi EDNS0 OPT javobga qaytarilmaydi.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` uchun `127.0.0.1`, `AAAA` uchun `::1` javob berish, sikl bekor qilingunicha.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Resulyutsiya interfeysi
 
-`Resolver::resolve` xost jadvali, TTL keshi, yo'lda birlashtirish va UDP so'rovlari tartibida qiymat oladi, so'ralgan turdagi manzil ro'yxatini qaytaradi. Domen nomlari bir xil kichik harflarga o'zgartiriladi va oxirgi nuqta olib tashlanadi; IP literal o'zi qaytariladi.
+`Resolver::resolve` tizim ro'yxati, TTL keshi, yo'lda birlashtirish, UDP so'rovi tartibida qiymat oladi va so'ralgan turdagi manzillar ro'yxati `AddrList`ni (`SmallVec<[IpAddr; 4]>`, odatda bittadan to'rttagacha manzil heap'ni talab qilmaydi) qaytaradi. Domenlar jamlab kichik harflarga o'tkaziladi va oxirgi nuqta olib tashlanadi; IP literal o'z-o'zini qaytaradi.
 
-`Resolver::resolve_auto` `tcp` xususiyati yoqilganda mavjud. U avval xuddi shu UDP yo'lini o'taydi, kesilgan belgi qabul qilinsa avtomatik TCP so'rovg'a o'tadi va to'liq natijani bir xil keshga yozadi.
+`Resolver::resolve_one` – shu tizim ro'yxatining sinxron yagona manzil sinovi: nom normallashtirilgan va ro'yxat yoki faqat bitta so'ralgan oila manziliga mos kelsa, `IpAddr`ni to'g'ridan-to'g'ri qaytaradi, future yaratilmaydi, faqat bitta manzil kerak bo'lgan chaqiruvchilar uchun mos; boshqa holatlarda `None` qaytaradi va `resolve` kesh va tarmoqdan davom etadi.
+
+U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom normallashtirish o'tkazib yuboriladi, faqat bitta manzil saqlanadi va birinchi polingda yig'ilib qaytariladi, ro'yxatdan so'rov va bu yig'ish chaqiruvchiga ichki bajariladi; kesh yoki boshqa tizim ro'yxati mos kelganda ham birinchi polingda to'g'ridan-to'g'ri natija beriladi; faqat haqiqiy so'rov yuborilganda qutilash va tashish xarajati keladi, shuningdek tarmoq holat mashinasi trait object shaklida qutiladi, kelajak turlari undagi aniq tur parametrini olib yurmaydi.
+
+`Resolver::resolve_auto` `tcp` xususiyati yoqilganda ishlash imkoniyatiga ega. U avval shu UDP yo'lidan o'tadi, kesilgan belgisi olinganda avtomatik TCP so'roviga o'tadi va to'liq natijani shu keshga yozadi; yadro ortiqcha datagramani o'z buferiga moslash uchun qisqartirib, kesilgan belgisiz lekin yechib bo'lmaydigan javobni ham TCP yo'liga o'tkazadi.
+
+`Resolver::resolve_txt` TXT yozuvlarini so'raydi va har bir yozuvning to'liq matn bloklarini qaytaradi. TXT manzil javobi emas, shuning uchun manzil keshiga kirmaydi.
 
 `connect_happy` ham `Resolver::resolve_auto` orqali ikki to'plamli manzillarni tahlil qiladi, shuning uchun kesilgan UDP javoblar avval TCP orqali to'ldiriladi, so'ng ulanish yarishiga kiradi.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kodlash/dekodlash interfeysi
 
-`QType` `A` yoki `AAAA` ni ifodalaydi. `encode_query` chaqiruvchi 512 baytli massivida bitta rekursiv so'rov yozadi va uzunlikni qaytaradi; `decode_reply` tranzaksiya raqami, javob bitlari va siqilgan ko'rsatkichlarni tekshiradi, kesilgan belgi, minimal TTL va manzil yozuvlarini ajratib oladi.
+`QType` `A`, `AAAA` yoki `TXT`ni ifodalaydi. `encode_query` chaqiruvchining 1232 baytli massivida EDNS0 OPT bilan rekursiv so'rov yozadi va uzunlikni qaytaradi; `decode_reply` tranzaksiya raqamini, javob bitini va siqish ko'rsatkichlarini tekshiradi, kesilgan belgisi, minimal TTL va manzil yozuvlarini ajratib oladi. `decode_txt_li` shu xabar ichidagi TXT yozuvlarini tushiradi.
 
 ## Sozlamalar interfeysi
 
-`DnsCfg` nom serverlari ro'yxati, xost jadvali, yagona so'rov vaqt tugashi va takror raundlarini saqlaydi. Standart vaqt tugashi 250 millisekund, takror ikki raund.
+`DnsCfg` nom xizmatkoralari ro'yxati, tizim ro'yxati, yagona muddati va takror urinishlar sonini saqlaydi. Standart muddat 250 millisekund, ikki turlanish. `with_host_map` `AddrList`ga aylantiradigan istalgan qiymatni qabul qiladi, `HashMap<String, Vec<IpAddr>>` va `parse_host_file` natijalari to'g'ridan-to'g'ri uzatiladi.
 
 `parse_resolv_conf` va `parse_host_file` sof matn tahlil funksiyalari bo'lib, fayl tizimiga murojaat qilmaydi. `load_system_cfg` platforma fayllarini o'qib sozlamalarni to'ldiradi; fayllar mavjud bo'lmasa loopback server va bo'sh xost jadvali saqlanadi.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6 va IPv4 almashinuv tartibida maqsad manzil ro'yxatini hosil qiladi.
 
-`race_resolve` ikki oila manzillarni parallel tahlil qiladi, birinchi kelgan oila darhol ishlatiladi, ikkinchi oila 50 millisekund ta'qib vaqti oladi.
+`race_resolve` ikki oila manzillarini parallel yechadi. `A` birincha kelganda `AAAA`ga 50 millisekundlik qo'shish vaqti beriladi; `AAAA` birincha kelganda `A` davom etadi, IPv4 zaxira ro'yxatini saqlab qoladi.
 
 `race_connect` berilgan oralik bilan ulanish urinmalarini navbat bilan boshlaydi, birinchi muvaffaqiyatli natija qaytgach qolgan vazifalarni bekor qiladi.
 

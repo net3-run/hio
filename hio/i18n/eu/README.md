@@ -6,11 +6,11 @@ Geruzak behar denean gaitzen dira: sareak (TCP/UDP/UDS), fitxategiak, DNS, TLS, 
 
 ## Ezaugarri nagusiak
 
-- Mendekotasun bakarra: aplikazioak `use hio::...` baino ez du idazten; backend-a eta domeinu-paketeak ezaugarrien bidez estatikoki muntatzen dira; plataformaren hautaketa ez da dei bakoitzeko egiten.
+- Menpekatasun bakarra: aplikazioak `use hio::...` bakarrik idazten du; atzealdea eta arlo-paketeak ezaugarrien bidez modu estatikoan antolatzen dira, eta plataforma-aukera ez da deitu bakoitzean egiten.
 - Nukleo bakoitzeko esklusibitatea: `Runtime` batek nukleo bat gidatzen du; zereginek ez dute `Send` behar; gidaria, buffer-poola eta ilarak ez dira harien artean lekuz aldatzen.
 - Plataforma-alias estatikoak: `PlatPlatform`, `PlatDriver`, `PlatTopo` eta `PlatWake` xede-sistemari lotzen zaizkio konpilazio-unean; negozio-kodeak horien arabera monomorfizatzen dira.
 - Hardware-profila: `RuntimeBuilder`-ek aurrezarpen eta hardware-probaketaren arabera deduzitzen ditu eraztunaren sakonera, itxarote-modua eta blokeo-poolaren muga; `Runtime::profile`-k benetan indarrean dauden balioak ematen ditu.
-- Bi moduko sarrera: `Runtime::block_on` eskuz gidatzen da; `#[hio::main]` eta `#[hio::test]`-ek nukleo bakarreko edo nukleo anitzeko sarrera simetrikoak muntatzen dituzte konpilazio-unean.
+- Bikoitz-moduko sarrera-puntua: `Runtime::block_on` eskuz abiarazten da; `#[hio::main]` eta `#[hio::test]` konpilazio unean nukleu bakarreko edo multinukleo simetrikoen sarrera-puntua antolatzen dute.
 - Ezaugarri ortogonalak: sareak, fitxategiak, DNS, TLS, HTTP, seinaleak, kanalak eta nukleo arteko mesh-a; horietako bakoitza modu independentean gaitzen da, eta gaituta ez dauden geruzak ez dira mendekotasun-grafikora sartzen.
 - Bare-metal fatxada: `target_os = "none"` kasuan, `#![no_std]` + `alloc`-ekin konpilatzen da; domeinu-motak mantentzen dira, eta ostalariaren berariazko `Runtime` kentzen da.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` eta `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-k `macro` ezaugarriaren pean berriz esportatzen ditu. Lehenespenez `mode = "master"`; `mode = "each"` denean, nukleo bakoitzak ale bat exekutatzen du, eta 0. nukleoaren balioa itzultzen du.
+`#[hio::main]` eta `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-k `macro` ezaugarriaren pean berretasaten dira. Lehenetsitako balioa `mode = "master"` da; `mode = "each"` denean nukleu bakoitzak bere kopia bat exekutatzen du, eta 0. nukleuaren balioa itzultzen da.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Moduluen berriz esportazioa
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` moduluek dagokien cratearen tipoak erakusten dituzte ezaugarriaren arabera. `hio::time`-k `sleep`, `timeout` eta `interval` eskaintzen ditu; `hio::topo`-k topologia-probak, erabilgarri dauden nukleoen zerrenda eta nukleoari lotzea eskaintzen ditu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` ezaugarri bakoitzak dagokion crate-aren motak erakusten ditu. `hio::time`-k `sleep`, `timeout` eta `interval` eskaintzen ditu; `hio::topo`-k topologia-detekzioa, erabilgai dauden nukleuen zerrenda eta nukleu-lotura eskaintzen ditu.
 
 ## Ezaugarrien gaitzea
 
 | Ezaugarria | Elkarrekin gaitzen duena | Gehitutako gaitasuna |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Lehenetsia | `macro` | `Runtime`, plataforma-aliasak eta makro-sarrerak |
-| `macro` | Bat ere ez | `#[hio::main]`, `#[hio::test]` |
-| `mock` | `hio_mock` | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync` | Bat ere ez | `hio::sync` nukleo bakarreko sinkronizazio-primitiboak |
-| `mesh` | Bat ere ez | `hio::mesh` nukleo arteko planifikazioa |
-| `chan` | `hio_chan/rt` | `hio::chan` kanal blokeatzaile eta asinkronoak |
-| `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
-| `net` | backend `net` | `hio::net` socketen oinarria |
-| `tcp` | `net` | `hio::tcp` TCP fluxuak eta entzuleak |
-| `udp` | `net` | `hio::udp` datagramak eta bidalketa/harrera multzokatuak |
-| `uds` | `net` | `hio::uds` Unix domeinuko socketak |
-| `dns` | `net`, `udp`, `sync` | `hio::dns` ebazlea |
-| `fs` | backend `fs` | `hio::fs` fitxategi asinkronoak |
-| `tls` | `hio_tls/ktls` | `hio::tls` TLS fluxuak |
-| `req` | `tcp`, `dns`, `tls`, `fs` | `hio::req` HTTP bezeroa |
+| `macro`    | ez                              | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | ez                              | `hio::sync` nukleu bakarreko sinkronizazio-primariak  |
+| `mesh`     | ez                              | `hio::mesh` nukleuen arteko eskedulatzea             |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokeatzaile eta asinkrono kanalak       |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | atzealdea `net`                 | `hio::net` socketen oinarria                         |
+| `tcp`      | `net`                           | `hio::tcp` TCP fluidoak eta entzuneak               |
+| `udp`      | `net`                           | `hio::udp` datapaketeak eta masa bidatzea/jasotzea  |
+| `uds`      | `net`                           | `hio::uds` Unix domeinuaren socketak                 |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` analisatzailea                            |
+| `fs`       | atzealdea `fs`                  | `hio::fs` fitxategi asinkronoak                     |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS fluidoak                              |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP bezeroa                               |
 | `req-json` | `req` | JSON eskaera-gorputza |
-| `signal` | `hio_signal` | `hio::signal` seinale-fluxua |
-| `shm` | `chan` | `hio::shm` memoria partekatua |
-| `watch` | backend `watch` | `hio::watch` direktorioen eta muntatzeen zaintza |
-| `proc` | backend `proc` | `hio::proc` azpiprozesuak |
-| `tty` | backend `tty` | `hio::tty` terminal-informazioa |
+| `signal`   | `hio_signal`                    | `hio::signal` senhal-fluxuak                         |
+| `shm`      | `chan`                          | `hio::shm` memoria partekatua                         |
+| `watch`    | atzealdea `watch`               | `hio::watch` direktorioen eta muntatzeen monitorizazioa |
+| `proc`     | atzealdea `proc`                | `hio::proc` prozesu umeak                             |
+| `tty`      | atzealdea `tty`                 | `hio::tty` terminalaren informazioa                    |
 | `ext` | `fs`, `net` hedapenak | fitxategi eta socket aukeren hedapenak |
 | `pass` | `uds` | Unix domeinuko deskriptoreen pasatzea |
-| `bare` | `hio_bare` | bare-metal backend-a |
+| `bare`     | `hio_bare`                      | naked-metal atzealdea                                  |
 | `full` | Guztiak | Muntaketa osoa |
 
 `target_os = "none"`-ek `bare`, `net`, `fs` eta `watch` zatiak baino ez ditu onartzen: ostalariaren berariazko `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` eta `mock` ez daude erabilgarri bare-metal-en; gaitzean, `compile_error!`-k diagnostiko argia ematen du.

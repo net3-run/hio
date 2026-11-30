@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio vykdyklo buferių pagrindinis sluoksnis, vienbranduolio įvykio ciklui teikiantis atviestą saugyklą, kompaktiškus vaizdus, neatominius vietinius savininko teises, puslapio atviesas blokų rezervarus bei neapakuotus skaitymo ir rašymo kombinatorius.
+hio laiko tarpsnio buferio pagrindinis sluoksnis, vieno branduolio įvykių ratui teikiantis išlygtą saugyklą, kompaktiškus vaizdus, neatominius vietinius savininkus, puslapio išlygtus puslapio blokų baseiną ir be pakuotės skaitymo-rašymo kombinatorių.
 
-Užbaigiamuosius skaitymo ir rašymo kvietimus atlikant, kol branduolys laiko buferį, naudotojo erdvėje negalima laukti ekskliuzinio rodiklio, o grąžus buferį reikia atiduoti nepakeistą. `hio_buf` šiuos apribojimus įtvirtina tipuose: adresai gyvavimo metu stabilūs, savininko teisė perduodama visa ir po to atkurinama, nei nesėkmė, nei atšaukimas nededina priskyrimų.
+Baigiamieji skaitymo-rašymo kvietimai, kol branduolys laiko buferį, naudotojo režime negali palikti išskirtinių rodyklių, o sugrįždami buferį reikia atiduoti nepakeistą. `hio_buf` šiuos apribojimus įtvirtina tipuose: adresas gyvavimo ciklo metu stabilus, savininkas visą dalį perduodamas ir vėl atstatomas, klaida ar atšaukimas neatleidžia priskirtos atminties.
 
 ## Pagrindinės savybės
 
@@ -12,30 +10,36 @@ Užbaigiamuosius skaitymo ir rašymo kvietimus atlikant, kol branduolys laiko bu
 - Adresų stabilumas: įterti pakrovos prieš perduodant branduoliui pakeliamos į bendrą bloką, žetono perkėlimas neatšaukia rodiklių.
 - Kompaktiški vaizdai: poslinkiai saugomi `u32` formatu, pakartotinai skardant nebededa priskyrimo.
 - Neatominis skaičiavimas: viename procesoriaus branduolyje savininkų skaičius palaikomas paprastais sveikaisiais, taupant atomines instrukcijas.
+- Kompaktiškas keistinas savininkas: `LocalBufMut` žymekliuotuoju `Backing` „gryną priskyrimą" ir „bendrinamą galvutę" sugludina į 32 baitus, galūnės kirimas nebejau reikalauja atskiro bazinio adreso lauko.
+- Vieno priskyrimo užšalimas: `LocalBufMut::with_shared_cap` tiesiogiai priskiria galvutę ir naudingąją apkrovą, vėliau `freeze` perduoda tik jau esančią galvutę, taupant antrąjį priskyrimą.
+- Aktyvių blokų statistika: `BufPool::total_live_block_cnt` suverčia visų penkių dydžio klasių naudojamų blokų skaičių.
 - Rezervarinis nulišio kopijavimo: sušaldymas tik perduoda savininko teises, blokas grąžinamas, kai atlaisvinamas paskutinis vaizdas.
 - Laisvų išteklių atstatymas: pagal aktyvaus aukščiausio lygio žymeklį sprendžiama, ar atsiimti žemėlapį, ar vietoje numesti reziduojančius puslapius.
+- Puslapio dydžio vienodinimas: `page_byte` skaito proceso bazinį puslapį, `io_align` imo didesnįjį iš bazinio puslapio ir `ALIGN_4K`, `page_round_up` / `page_round_down` naudojami puslapio blokų žemėlapiams ir atkūrimo apimčiai; Apple Silicon 16 KiB puslapys nelaikomas 4 KiB.
 - Nesėkmė nenaikina buferio: kombinatorius klaidą ir buferį grąžina kartu.
 - Pasirinktinis `bytes`: teikia `Bytes` ir `BytesMut` apvalkalus.
+- Numatyta `no_std` + `alloc`: kompiliuojama ir be operacinės sistemos tikslams, `std` tik prideda standartinės bibliotekos klaidų konversijas.
 
 ## Failų išdėstymas
 
 - `src/lib.rs`: modulių eksportai, visi vieši tipai importuojami iš crate šaknies.
 - `src/error.rs`: `BufError` ir konversija į `io::Error`.
-- `src/sys.rs`: privatieji sisteminiai kvietimai, didelių puslapių signalai, puslapio blokų žemėlapioimas ir atlaisvinimas, reziduojančių puslapių numetimas.
+- `src/sys.rs`: privatieji sistemos kvietimai ir puslapio dydžio talpykla, didelių puslapių žymėjimas, puslapio blokų žemėlapiai ir atleidimas, reziduojančių puslapių šalinimas.
 - `src/raw.rs`: `IoPair`, taip pat `ByteBuf` ir `ByteBufMut` pasirenkama `bytes` priklausomybė.
 - `src/aligned.rs`: `ALIGN_4K` ir `AlignedBuf`.
 - `src/slice.rs`: `Slice` ir skaidymo plėtros savybės skaitymo bei rašymo pusėms `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` ir žetonai `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ir `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` ir `ManagedBuf`, skirti tinklo galinių valdomų priėmimo buferių panaudojimui; `new` konstravimo metu `buf_len` interpretuoja į dydžio klasę ir talpina, `acquire` tiesiogiai pasiskolina bloką iš to žingsnio, viršijus didžiausią žingsnį praneša, kad nepalaikoma.
 - `src/comb.rs`: keturios kombinatorių savybės, taip pat `copy_managed` ir `copy_managed_pooled`.
 - `examples/buf_basic.rs`: pilnas įvykdomas demonstracinis pavyzdys.
 
 ## Naudojimas ir sąsaja
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf` branduolys: išlygta saugykla ir kompaktiški vaizdai, neatominiai vietiniai savininkai,
+//! puslapio išlygtas puslapio blokų baseinas, bei nuominis srauto kombinatorius,
+//! viską vairuoja paprastas vienfailio vykdytojas per fragmentuotą simuliacinį perdavimą.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Dabartiniame gredelyje `fut` vykdoma iki pabaigos.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Kiekvienas žemiau esantis simuliacinis perdavimas baigiasi be prabudimo, vienas aktyvus ciklas pakanka.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Fragmentų šaltinis: vienas `read` atiduoda ne daugiau nei `frag` baitų.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAUGUMAS: nuo `pos` naudingoje apkrovoje yra `take` skaitomi baitai,
+    // tikslinis buferis laiko `buf_cap()` rašomų baitų.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAUGUMAS: aukščiau kopijavimas tiksliai inicializavo pirmuosius `take` baitus.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Fragmentų paskirtis: vienas `write` priima ne daugiau nei `frag` baitų.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAUGUMAS: skaidant kiekvienas savarankiškas buferis atitinka vieną galiojantį įrašą,
+      // `take` vis tiek krenta į tą skaitymo intervalą.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAUGUMAS: `raw` yra vienintelis šioje kviete neatstatytas žetonas.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Valdomas šaltinis: `fill_buf` pasiskolina langą su ne daugiau nei `frag` baitų.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Išlygta saugykla ir kompaktiškas vaizdas. `slice_mut` atidaro rašomąjį langą,
+  // `read_exact` jį užpildo, `into_inner` grąžina savininką, vėliau `slice`
+  // skaito inicializuotą prefiksą, be antrkartinio priskyrimo.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Du savarankiški buferiai sujungiami į vieną išsklaidyto-surinkto vektorius, vienkartiniam kvietimui.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Vietinis savininkas. Užšaldytas prefiksas ir užšaldyta pabaiga dalijasi tuo pačiu priskyrimu,
+  // segmentavimas nesukelia kopijavimo, blokas tampa vienu savininku ir atimamas.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Puslapio blokų baseinas. Paimamas mažiausias tinkamas žingsnio blokas, fragmentais užpildomas ir užšaliamas be kopijavimo;
+  // užšaldyto vaizdo atmetimas grąžina bloką, laisva puslapio blokų sritis atleidžiama sekančiame kirime.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Nuominis kombinatorius. `read_exact` užpildo fragmentų šaltinį, `write_all` ištuština fragmentų paskirtį,
+  // `copy_managed_pooled` leidžia valdomo skaitytuvo langą tekti per tą patį baseino bloką.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Pilnas įvykdomas demonstracinis pavyzdys – [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Pilną veikiamą demonstraciją žr. [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Sąsaja
 
@@ -300,18 +301,17 @@ Pilnas įvykdomas demonstracinis pavyzdys – [examples/buf_basic.rs](../../exam
 - `cap` / `len` / `is_empty`: talpa, matomas ilgis ir tuštumo tikrinimas.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: pirmos baitys adresas ir matomas prefiksas.
 - `clear` / `truncate` / `set_len`: slėpimas visų baigčių, apkarpymas, matomo ilgio koregavimas; `set_len` yra `unsafe`, viršijant talpą apkarpoma iki talpos.
-- `hint_hugepage`: prašo branduolį remti šį priskyrimą dideliais puslapiais, `false` reiškia, kad nepalaikoma, atšakoma arba nėra baigčių, kurias galima signalizuoti.
 
 Tuščios reikšmės naudoja paklusią rodiklį adresu `ALIGN_4K`, nulio ilgio skardės vis tiek teisėtos; `Deref`, `AsRef` ir `AsMut` visos rodo į matomą prefiksą. `IoBuf` žetonas yra adresas, talpa ir ilgis, `IoBufMut` be to visą talpą perduoda branduoliui.
 
 ### Kompaktiški vaizdai
 
-`Slice<B>` ant pagrindinio buferio saugo `start..end`, du poslinkiai suspausti į `u32`, `Slice<Vec<u8>>` tiksliai 32 baigtys, pakartotinis skardymas nebepriskiria.
+`Slice<B>` viršutinio buferio pagrindu saugo `start..end`, du poslinkiai sutrumpinami iki `u32`, `Slice<Vec<u8>>` 64-bitėms tikslams tiksliai 32 baitai, 32-bitėms 20 baitų, pakartojamas segmentavimas nepriskiria.
 
 - `Slice::new` / `new_mut`: atitinkamai pagal suinitializuotą prefiksą ir rašomąją talpą tikrina diapazoną; viršijant ribas grąžina `BufError::SliceOutOfBound`, kai pabaigos poslinkis netelpa į `u32`, grąžina `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: atsiima arba paskolina savininką, pastarosios dvi išeina iš vaizdo.
 - `start` / `end` / `range`: absoliutūs vaizdo poslinkiai pagrindiniame buferiuje.
-- `sub_slice` / `sub_slice_mut` / `flatten`: toliau skardyti arba sujungti du vaizdo sluoksnius į vieną.
+- `flatten`: du vaizdų sluoksnius sujungia į vieną, poslinkiai skaičiuojami nuo išorinio buferio.
 - `IoBufExt::try_slice` / `slice`: kiekvienam tik skaitymo buferiui iškarpia vaizdą, `slice` viršijant ribas panikuoja.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: kiekvienam rašomam buferiui iškarpia rašomąjį vaizdą.
 
@@ -354,6 +354,15 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 
 `LocalMutRaw` yra žetonas, perduodamas branduoliui; `LocalBufMut` `into_raw` perduoda jo matomą prefiksą, `into_raw_mut` – visą talpą.
 
+### Puslapio dydis ir išlyga
+
+`ALIGN_4K` (4096) tik mažiausias tiesiogaus I/O išlygimas, nelygu branduolio bazinis puslapis: Apple Silicon bazinis puslapis 16 KiB, kai kuriose arm64 Linux 64 KiB. `PageArena` žemėlapio ilgis, `discard_range` atkūrimo apimtis bei galinių `F_NOCACHE`/tiesiogaus rašymo poslinkiai turi būti skaičiuojami pagal bazinį puslapį.
+
+- `page_byte`: dabartinio proceso bazinis puslapis, Unix sistemoje nustatomas per `sysconf(_SC_PAGESIZE)`; kai `feature = "std"` talpykla `OnceLock` talpinama tik kartą, `no_std + alloc` versijoje kiekvieno iškvietimo metu ieškoma, `OnceLock` nenaudojamas; Windows, Miri ir grynai metalinis atvejis grįžta į `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, tiesiogus I/O ir aprašytojo lygio be talpyklos perdavimas vienaip naudoja šį grūdelį.
+- `page_round_up` / `page_round_down`: ilgį suapvalina aukštyn/apačią iki pilno bazinio puslapio; viršijimas apvalinant aukštyn prisotina iki `usize::MAX`, kai reikalingas priskyrimas, vis tiek atmetama per išdėstymo patikrinimą.
+- `PageArena`: `try_new` talpą apvalina aukštyn iki pilno bazinio puslapio, `len` visada pilno bazinio puslapio kartotinis skaičius; `discard_range` tik susiaurina iki pilno puslapio, puslapį apimančiai sričiai nepavojinga gyvoms subpuslapio duomenims.
+
 ### Puslapių blokų rezervaras
 
 `SizeClass` – penkios blokų dydžių klasės, `CLASS_CNT` – 5.
@@ -375,12 +384,14 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 - `trim_idle_rss`: gauna monotoniškus nanosekundžių rodmenis, pagal sveikąjį eksponentinį svirties slenkantįjį vidurkį įvertina aukščiausią lygį, atsiima laisvų puslapių blokų zonų žemėlapius arba vietoje numeta reziduojančius puslapius, grąžina atstatytų skaičių.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktyvūs blokai, žemėlapiotos puslapių blokų zonos ir žemėlapiuotos baitys skaičius.
 - Kopijavimas tik didina rankovių skaičių; atlaisvinus paskutinę rankovę, visiškai laisvos puslapių blokų zonos nedelsiant atžemėlapiojamos, užimtos zonos atlaisvinamos, kai grąžinamas paskutinis blokas.
-- Įgyvendina `ReclaimHook`, `on_reclaim` nukreipia į `trim_idle_rss`.
+- `PoolInner` įgyvendina `ReclaimHook`, `BufPool` `on_reclaim` nukreipia į `trim_idle_rss`.
+- `reclaim_weak`: grąžina su bendru baseino būseną susietą `Weak<dyn ReclaimHook>`. Kablys gyvuoja kartu su puslapio blokų sritimi, variklio atkūrimo kablio registravimui nereikia išlaikyti papildomo `Rc<BufPool>`, egzistuojančio vien dėl `Weak`.
 
 `PooledBuf` yra paskolintas rašomas blokas, naikinimas, užšaldymas arba žetono atlaisvinimas bloką grąžina į puslapių blokų zoną.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: matomas ilgis, bloko dydis, klasė ir ilgio koregavimas.
 - `as_slice` / `as_mut_slice` / `set_len`: matomos baitys ir `unsafe` ilgio koregavimas.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: viso bloko neginicializuotas vaizdas ir pirmojo baito adresas, nepaveiktas `len` kirpimo; kviečiantys, kurie laiko headroom/tailroom, kai `len` lygus nuliui, gali tiesiogiai adresuoti bet kurį poslinkį, be savarankiškai talpinto bazinio adreso.
 - `freeze`: matomos baitys užšaldomos į `LocalBuf`, antraštė pakeičiama bloko antrašte su savita atlaisvinimo grįžimu; net jei visi rezervaro rankovės atlaisvinamos, paskutinio vaizdo naikinimas bloką vis tiek grąžina į tinkamą puslapių blokų zoną, tuščios reikšmės grąžinamos tiesiogiai.
 - Įgyvendina `IoBuf`, `IoBufMut` ir `SetLen`; žetonas `PooledRaw` laiko visą bloką.
 
@@ -390,7 +401,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 
 - `read_exact`: užpildo `0..buf_cap()`; pirmas takas tiesiogiai perduoda buferį sraui, be `Slice` apvartymo, užpildžius grąžina, tik dalinis skaitymas arba `Interrupted` eina į tęstinimo ciklą; nulinė talpa tiesiog sėkminga, didesnę nei `u32::MAX` atmetama prieš perduodant; jei šaltinis ankstesne pabaigoje – `UnexpectedEof`, srautas buferį sumažina – `InvalidData`.
 - `write_all`: išrašo visą inicijuotą prefiksą; pirmas takas taip pat tiesiogiai perduoda buferį, vienu traukimu užrašius grąžina; gavėjas nei vieno baito nepriėmus – `WriteZero`.
-- `write_vec_all`: pagal `total_len` parašo visą vektoriumi, daliniu parašymu vidinė kursorius slepia priimtas baitys, kitas ratas tęsiamas nuo tinkamos vietos.
+- `write_vec_all`: pagal `total_len` užrašo visą vektorius, dalinį rašymą vidinis kursorius slėpia priimtus baitus, kitas ciklas tęsia nuo teisingos vietos; grąžina `(rezultatas, priimti baitai, pirminis vektorius)`, pralaimėjimo atveju taip pat pateikia parašytą prefiksą, kad kviečiantysis galėtų nuspręsti, ar galima visą atkarpką atlikti iš naujo.
 - `read_exact_at`: su `&self` sekliai skaityti nurodytoje `off` vietoje, poslinkis su progresu perkeliamas; poslinkių sumai, viršijusiai `u64`, – `BufError::OffsetOverflow`.
 - `write_all_at`: su `&mut self` eksklūzviai rašyti nurodytoje vietoje, išvengiama rašymų kryžminimo ta pačioje rankovėje.
 
@@ -400,7 +411,8 @@ Kiekvienam metodui klaidos atveju buferis grąžinamas kartu su klaida.
 
 `copy_managed` ir `copy_managed_pooled` valdomo skaitytojo kiekvieną paskolintą langą rašo į rašymo galą; langas pirmiausia kopijojamas į tarpinį buferį, tada `consume` jį nutraukia, ir tik tada pateikiamas rašymas, todėl rašymas nesinaudoja skaitytojo žiedo buferiu.
 
-- `copy_managed`: pirmame rate priskiria fiksuotą 64 KB be antraštės `LocalBufMut` laikiną, kiekvienam tolesniam takui po `clear` – `put_slice`.
+- Abu dalijasi tuo pačiu ciklu: laikinoji talpa gaunama iš naujo tik kai nesuteikia dabartiniam langui, kitaip panaudojama; langas pirmiausia žali kopijojamas į laikinąją ir `set_len`, paskui `consume` atleidžia.
+- `copy_managed`: pirmajame rate priskiriama fiksuoto 64 KB be galvutės `LocalBufMut` laikinoji talpa.
 - `copy_managed_pooled`: pirmajame ratui pagal lango dydį iš rezervaro paimamas mažiausias talpintis blokas, lango augant – daugiausiai iki `K64`, viršijant visas klases – `InvalidInput`; tarpinis blokas iš rezervaro, nesėkmei ar atšaukimui tiesiogiai grąžinamas.
 - Abu grąžina rašymo galą priimtas baitys bendrą skaičių, skaičiavimui, viršijusiam `u64`, – `InvalidData`.
 
@@ -413,6 +425,17 @@ Skirtumas tik tarpinių šaltiniuose: pirmasis sukasi savo krūvos bloką, antra
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, bei abipusė konversija su `Bytes`; įgyvendina `IoBuf`, žetonas yra `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; įgyvendina `IoBuf`, `IoBufMut` ir `SetLen`, rašomas adresas apima visą talpą.
 
+### Savybės ir kompiliavimo vartai
+
+Numatyta įjungta `std`; išjungus kompiliuojama `#![no_std]` + `alloc`, galima naudoti be operacinės sistemos tikslams, pvz., `aarch64-unknown-none`, `x86_64-unknown-none`.
+
+- `default = ["std"]`: palaiko šeimininko elgseną nepakeistą.
+- `std`: tik prideda `std::io::Error` konversiją ir perduoda `hio_trait/std`, `thiserror/std` ir pasirinktinę `bytes/std`.
+- `bytes`: įgalina `ByteBuf` ir `ByteBufMut`; `bytes` pats išjunge numatytas savybes, todėl veikia ir su `no_std`.
+- Unix `libc` priklausomybės numatytos savybės išjungtos, todėl `--no-default-features` `#![no_std]` versija naudojama.
+
+Be `std`, `BufError` vis dar konvertuojamas į `hio_trait::IoError`, tik `std::io::Error` konversija vartinama. Grynai metaliniame tikslume puslapio blokų priskyrimas eina per globalaus priskyrėjo `alloc_zeroed`, atleidimas per `dealloc`, `discard_chunk` grąžina `false`.
+
 ### Klaidos
 
-`BufError` turi tris variantus: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ir `OffsetOverflow { off, delta }`; konvertuojant į `io::Error`, visi vienaip atvaizduojami į `InvalidInput`.
+`BufError` turi tris variantus: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ir `OffsetOverflow { off, delta }`. Įjunkus `std` konversija į `io::Error` vienodai žemėlapiuojama į `InvalidInput`; bet kokiu savybių deriniu galima konvertuoti į `hio_trait::IoError`.

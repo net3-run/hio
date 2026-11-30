@@ -97,10 +97,11 @@ impl<'a> Select<'a> {
       "a selectable receiver must be at least eight-byte aligned"
     );
     let active = SLOT_ACTIVE | if sc { SLOT_SC } else { 0 };
+    let vtable = vtable_of::<R>();
     let entry = SelSlot {
       rx_ptr: ptr.with_addr(NonZero::new(ptr.addr().get() | active).expect("tagged address")),
       rx_addr: rx.select_addr(),
-      vtable: vtable_of::<R>(),
+      vtable,
       _life: PhantomData,
     };
     if let Some(pos) = reuse_pos {
@@ -108,8 +109,20 @@ impl<'a> Select<'a> {
     } else {
       self.slot_li.push(entry);
     }
+    // Registration stays O(1): the table is homogeneous only while the first
+    // active slot and every later one share one receiver type, so a new slot
+    // can only keep it or clear it. Removal rescans, because dropping the odd
+    // type out can restore homogeneity.
+    let first_active = self.live_cnt == 0;
     self.live_cnt += 1;
-    self.recompute_homo();
+    self.homo_vtable = if first_active {
+      Some(vtable)
+    } else {
+      match self.homo_vtable {
+        Some(v) if ptr::eq(v, vtable) => Some(v),
+        _ => None,
+      }
+    };
 
     // Ensure items already buffered or closed before `bind_sel` are reflected in the bitmap.
     self.state.notify(slot_idx);
@@ -118,8 +131,9 @@ impl<'a> Select<'a> {
 
   /// Recomputes the shared operation table of the active slots.
   ///
-  /// Registration is cold, so an O(slots) scan here keeps the per-item sweep a
-  /// single monomorphized call whenever every active slot has one receiver type.
+  /// Removal is cold and can restore homogeneity by dropping the odd receiver
+  /// type, so an O(slots) scan here keeps the per-item sweep a single
+  /// monomorphized call whenever every active slot has one receiver type.
   fn recompute_homo(&mut self) {
     let mut shared: Option<&'static SelVtable> = None;
     for slot in &self.slot_li {
@@ -295,7 +309,7 @@ impl<'a> Select<'a> {
   /// While one channel is the only one with data, the rotation start is always
   /// the slot just past the winner, so a strict sweep spends `total - 1` claim
   /// attempts on empty slots before it reaches the winner again. The sweep
-  /// therefore retries the previous winner first, at most [`SKEW_MAX`] times in
+  /// therefore retries the previous winner first, at most `SKEW_MAX` times in
   /// a row; after that the rotation is forced, so no ready slot waits longer
   /// than `SKEW_MAX + 2` sweeps.
   #[inline]

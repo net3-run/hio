@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-Lớp phân giải DNS của hio. Nó thực hiện truy vấn tên miền trong runtime bất đồng bộ đơn nhân, không còn đẩy các lời gọi chặn đồng bộ như `getaddrinfo` vào nhóm luồng. Socket được cung cấp bởi [hio_net](https://docs.rs/hio_net), còn hợp đồng driver thu/phát được cung cấp bởi [hio_trait](https://docs.rs/hio_trait).
+Lớp phân giải DNS của hio. Nó thực hiện truy vấn tên miền trong môi trường runtime bất đồng bộ đơn lõi, không còn đẩy các lời gọi đồng bộ chặn như `getaddrinfo` vào pool luồng. Socket lấy từ [hio_net](https://docs.rs/hio_net), giao ước driver gửi/nhận lấy từ [hio_trait](https://docs.rs/hio_trait).
 
 Gói truy vấn được ghi vào bộ đệm ngăn xếp cố định, gói phản hồi được phân tích ngay trên gói tin gốc; kết quả phân tích được lưu đệm trong core theo TTL, các truy vấn đồng thời cùng tên chỉ gửi một gói mạng. Tên miền dual-stack được phân giải song song `A` và `AAAA` theo RFC 8305, rồi dùng danh sách địa chỉ xen kẽ để chạy đua thiết lập kết nối.
 
 ## Đặc điểm cốt lõi
 
-- Mã hóa/giải mã không cần ghép nối trên heap: `encode_query` ghi phần câu hỏi vào mảng ngăn xếp 512 byte, `decode_reply` đọc phản hồi tại chỗ. Con trỏ nén chỉ được phép nhảy về các vị trí trước đó; số lần nhảy, ranh giới đích và độ dài tên đều bị giới hạn, các con trỏ vòng lặp độc hại sẽ dẫn đến lỗi `PointerLoop` hoặc `MalformedPkt`.
+- Mã hóa/giải mã không ghép heap: `encode_query` ghi câu hỏi vào mảng stack 1232 byte, kèm bản ghi EDNS0 OPT tuyên bố tải UDP 1232 byte; `decode_reply` đọc phản hồi tại chỗ và bỏ qua OPT. Con trỏ nén chỉ cho phép nhảy ngược nghiêm ngặt, số lần nhảy, ranh giới đích và độ dài tên đều có giới hạn, con trỏ vòng lặp ác ý sẽ trả về `PointerLoop` hoặc `MalformedPkt`.
 - Bộ đệm TTL gọn nhẹ: LRU dùng danh sách liên kết đôi và có giới hạn cố định, các slot được tái sử dụng từ danh sách rảnh, bộ đệm không tăng thêm sau khi đạt giới hạn. Mỗi mục ghi lại thời điểm hết hạn tuyệt đối, hook thu dọn 1 Hz sẽ xóa các mục đã hết hạn.
 - Hợp nhất truy vấn đang thực hiện: các truy vấn đồng thời có cùng `(tên miền, loại)` chia sẻ một `Notify`, chỉ người gọi đầu tiên truy cập mạng, những người gọi còn lại đọc cùng kết quả sau khi được đánh thức. Khi bên dẫn đầu bị hủy, kết quả hết thởi gian chờ cũng được công bố, nên những ngườI gọi đến sau sẽ không bị treo vĩnh viễn.
-- Chạy đua dual-stack: trước tiên truy vấn đồng thởi `AAAA` và `A`, họ địa chỉ nào thành công sẽ được dùng ngay; nếu `A` thành công trước, họ còn lại được cho 50 mili giây để bắt kịp; nếu một họ thất bại hoặc trả về rỗng, họ kia vẫn tiếp tục chờ cho đến khi truy vấn của chính nó hết thởi gian chờ, không từ bỏ sớm chỉ vì một họ thất bại. Khi thiết lập kết nối, địa chỉ được sắp xếp xen kẽ IPv6, IPv4 và các lần thử được khởi động cách nhau 250 mili giây; nếu lần thử duy nhất đang diễn ra thất bại, lần thử cho địa chỉ tiếp theo sẽ được khởi động ngay; kết nối thành công đầu tiên sẽ hủy toàn bộ các tác vụ thua cuộc và thu hồi socket của chúng.
-- Hai đường xử lý UDP và TCP: phản hồi thông thường đi qua UDP; khi bật tính năng `tcp` và driver triển khai `TcpDriver`, phản hồi có cờ cắt cụt sẽ tự động được thay bằng truy vấn TCP dùng tiền tố độ dài hai byte.
-- Cấu hình hệ thống: `load_system_cfg` đọc `/etc/resolv.conf` và `/etc/hosts`. Khi thiếu tệp, cấu hình sẽ quay về `127.0.0.1:53` và bảng host rỗng; hành vi trong môi trường sandbox và Miri vẫn nhất quán.
+- Đua song stack: truy vấn đồng thời `AAAA` và `A`. Khi `A` thành công trước, `AAAA` được 50 mili giây đuổi theo; khi `AAAA` thành công trước, `A` tiếp tục truy vấn, vì sau khi mọi thử IPv6 thất bại chỉ còn danh sách IPv4 để dự phòng. Khi một họ thất bại hoặc trống, họ kia tiếp tục chờ đến khi hết thời gian truy vấn của mình, không bỏ cuộc sớm do một họ thất bại. Khi thiết lập kết nối, sắp xếp xen kẽ IPv6, IPv4, khởi động thử cách 250 mili giây; khi thử duy nhất đang chạy thất bại thì lập tức khởi động địa chỉ tiếp theo, kết nối thành công đầu tiên sẽ hủy tất cả tác vụ thua và thu hồi socket của chúng.
+- Hai đường đi UDP và TCP: phản hồi thông thường đi qua UDP, socket máy phân giải tên và bộ đệm nhận được tái sử dụng theo từng máy; khi bật tính năng `tcp` và driver triển khai `TcpDriver`, phản hồi mang cờ cắt sẽ tự động chuyển thành truy vấn TCP có tiền tố độ dài hai byte.
+- Cấu hình hệ thống: `load_system_cfg` đọc `/etc/resolv.conf` và `/etc/hosts` trên Unix; trên Windows đọc `%SystemRoot%\System32\drivers\etc\hosts`, và luôn bổ sung địa chỉ vòng lặp của `localhost`. Khi tệp thiếu, rơi về `127.0.0.1:53` và bảng máy chủ trống, hành vi nhất quán trong môi trường sandbox và Miri.
 
-## Cấu trúc mô-đun
+## Bố cục tệp
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` và các biện pháp bảo vệ đối với con trỏ nén.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` và `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, bảng slot LRU và cơ chế hợp nhất truy vấn đang thực hiện.
-- `src/resolver.rs`: `Resolver`, chịu trách nhiệm bảng host, bộ đệm, truy vấn UDP và chuyển dự phòng sang TCP.
+- `src/resolver/`: `Resolver`, chịu trách nhiệm bảng máy chủ, bộ đệm, truy vấn UDP và dự phòng TCP; `mod.rs` trạng thái chia sẻ và điểm vào duy nhất cho truy vấn, `future.rs` loại trả về đã sẵn sàng hoặc chưa quyết, `udp.rs` và `tcp.rs` tương ứng là hai đường truyền.
 - `src/eyeball.rs`: xen kẽ địa chỉ, chạy đua phân giải dual-stack và chạy đua thiết lập kết nối.
 - `examples/dns_resolve.rs`: minh họa đầy đủ việc phân giải, xen kẽ địa chỉ và chạy đua.
 
-## Ví dụ sử dụng
+## Sử dụng và giao diện
 
 Ví dụ hoàn chỉnh và có thể chạy được dưới đây tương ứng với `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Phân giải một tên miền song stack và đua các địa chỉ nhận được.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Chương trình chạy trên phía sau bộ nhớ xác định: một tác vụ đóng vai máy phân giải tên, bộ phân giải qua mạng
+//! mô phỏng gửi/nhận datagram thực, bộ thực thi tiến bộ đồng hồ mô phỏng. Do đó thứ tự địa chỉ in ra trên bất kỳ
+//! nền tảng nào cũng nhất quán.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Khi bật `--features tcp`, ví dụ còn thông qua [`hio_dns::connect_happy`] phân giải
+//! và kết nối: trước tiên dùng TCP thử lại phản hồi UDP bị cắt, sau đó áp dụng đua kết nối tương tự.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Cổng của kết nối trong ví dụ.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL của mỗi phản hồi do máy chủ trong ví dụ trả về.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Mở và tiếp quản một socket dòng chưa gắn.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Gắn một socket datagram trên cổng tạm vòng lặp.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Xây dựng từ cờ phản hồi, tùy chọn đặt cờ cắt.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Lặp lại câu hỏi của `query`, kèm một đáp án địa chỉ vòng lặp.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT ở cuối truy vấn không được lặp lại trong phản hồi.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Trả lời `127.0.0.1` cho `A`, trả lời `::1` cho `AAAA`, cho đến khi vòng lặp bị hủy.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## API phân giải
 
-`Resolver::resolve` tra cứu lần lượt qua bảng host, bộ đệm TTL, cơ chế hợp nhất truy vấn đang thực hiện và truy vấn UDP, rồi trả về danh sách địa chỉ của loại yêu cầu. Tên miền sẽ được chuyển thống nhất thành chữ thường và loại bỏ dấu chấm ở cuối; địa chỉ IP dạng literal sẽ được trả về nguyên vẹn.
+`Resolver::resolve` lấy giá trị theo thứ tự bảng máy chủ, bộ đệm TTL, hợp nhất đang chạy, truy vấn UDP, trả về danh sách địa chỉ theo kiểu yêu cầu `AddrList` (`SmallVec<[IpAddr; 4]>`, một đến bốn địa chỉ thông thường không chiếm heap). Tên miền sẽ được thống nhất chuyển chữ thường và bỏ dấu chấm cuối; hằng IP trả về chính nó.
 
-`Resolver::resolve_auto` khả dụng khi bật tính năng `tcp`. Nó trước tiên đi qua cùng đường UDP, sau khi nhận cờ cắt cụt sẽ tự động chuyển sang truy vấn TCP và ghi kết quả đầy đủ vào cùng một bộ đệm.
+`Resolver::resolve_one` là bộ dò địa chỉ đơn đồng bộ trên cùng bảng máy chủ: khi tên đã chuẩn hóa và mục bảng chỉ ánh xạ một địa chỉ của họ yêu cầu thì trả về `IpAddr` trực tiếp, không xây dựng future, phù hợp với người gọi đã biết chỉ cần một địa chỉ; các trường hợp khác trả về `None`, để `resolve` tiếp tục tra bộ đệm và mạng.
+
+Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, bỏ qua chuẩn hóa tên, chỉ lưu một địa chỉ và lắp ráp trả về khi poll lần đầu, tra bảng và lắp ráp này đều inline vào người gọi; hit bộ đệm hoặc bảng máy chủ khác cũng trả kết quả trực tiếp khi poll lần đầu; chỉ khi thực sự khởi động truy vấn mới chịu chi phí đóng gói và truyền tải, và trạng thái mạng đóng gói dạng trait object, loại future không còn mang tham số kiểu cụ thể của nó.
+
+`Resolver::resolve_auto` khả dụng khi bật tính năng `tcp`. Nó trước đi qua đường UDP như nhau, nhận cờ cắt thì tự chuyển sang truy vấn TCP, và ghi kết quả đầy đủ vào cùng bộ đệm; phản hồi mà kernel cắt datagram quá dài xuống buffer của nó, do đó không mang cờ cắt nhưng không giải được, cũng chuyển sang TCP.
+
+`Resolver::resolve_txt` truy vấn bản ghi TXT và trả về toàn bộ khối văn bản của từng bản ghi. TXT không phải đáp án địa chỉ, do đó không đi vào bộ đệm địa chỉ.
 
 `connect_happy` cũng phân giải địa chỉ dual-stack thông qua `Resolver::resolve_auto`, vì vậy phản hồi UDP bị cắt cụt sẽ được truy vấn bổ sung qua TCP trước, sau đó mới bước vào chạy đua thiết lập kết nối.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## API mã hóa/giải mã
 
-`QType` biểu thị `A` hoặc `AAAA`. `encode_query` ghi một truy vấn đệ quy vào mảng 512 byte của ngườI gọi và trả về độ dài; `decode_reply` kiểm tra mã giao dịch, bit phản hồi và con trỏ nén, đồng thởi trích xuất cờ cắt cụt, TTL nhỏ nhất và bản ghi địa chỉ.
+`QType` biểu diễn `A`, `AAAA` hoặc `TXT`. `encode_query` ghi một truy vấn đệ quy kèm EDNS0 OPT vào mảng 1232 byte của người gọi và trả về độ dài; `decode_reply` kiểm tra số giao dịch, bit phản hồi và con trỏ nén, trích cờ cắt, TTL tối thiểu và bản ghi địa chỉ. `decode_txt_li` phân tích bản ghi TXT của cùng gói tin.
 
 ## API cấu hình
 
-`DnsCfg` lưu danh sách máy chủ tên, bảng host, thởi gian chờ cho mỗi lần truy vấn và số vòng thử lại. Thởi gian chờ mặc định là 250 mili giây, thử lại hai vòng.
+`DnsCfg` lưu danh sách máy phân giải tên, bảng máy chủ, thời gian chờ mỗi lần và số vòng thử lại. Thời gian chờ mặc định 250 mili giây, thử lại hai vòng. `with_host_map` chấp nhận bất kỳ giá trị nào chuyển được thành `AddrList`, kết quả của `HashMap<String, Vec<IpAddr>>` và `parse_host_file` đều truyền trực tiếp được.
 
 `parse_resolv_conf` và `parse_host_file` là các hàm phân tích văn bản thuần túy, không truy cập hệ thống tệp. `load_system_cfg` đọc các tệp của nền tảng và điền vào cấu hình; khi tệp không tồn tại, máy chủ loopback và bảng host rỗng vẫn được giữ lại.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` tạo danh sách địa chỉ đích theo thứ tự xen kẽ IPv6, IPv4.
 
-`race_resolve` phân giải song song địa chỉ của hai họ, họ nào có kết quả trước sẽ được dùng ngay, họ còn lại được cho 50 mili giây để bắt kịp.
+`race_resolve` phân giải song song hai họ địa chỉ. Khi `A` đến trước, `AAAA` được 50 mili giây đuổi theo; khi `AAAA` đến trước, `A` tiếp tục chạy, giữ danh sách dự phòng IPv4.
 
 `race_connect` khởi động lần lượt các lần thử kết nối theo khoảng thởi gian đã cho, và hủy các tác vụ còn lại sau khi kết quả thành công đầu tiên được trả về.
 

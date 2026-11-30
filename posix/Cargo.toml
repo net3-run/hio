@@ -34,7 +34,7 @@ proc = []
 tty = []
 
 [dependencies]
-hio_trait = { version = "0.1.2", path = "../trait", features = ["std"] }
+hio_trait = { version = "0.1.3", path = "../trait", features = ["std"] }
 
 [[test]]
 name = "fs"
@@ -72,7 +72,7 @@ workspace = true
 [target.'cfg(unix)'.dependencies]
 hio_slab = { version = "0.1.2", path = "../slab" }
 libc = "0.2.191"
-hio_buf = { version = "0.1.1", path = "../buf", optional = true }
+hio_buf = { version = "0.1.3", path = "../buf", optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

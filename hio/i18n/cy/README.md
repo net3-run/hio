@@ -6,11 +6,11 @@ Mae pob haen yn cael ei chael yn ôl y galw: rhwyd (TCP/UDP/UDS), ffeiliau, DNS,
 
 ## Nodweddau craidd
 
-- Dibyniaeth sengl: mae aplicationau'n ysgrifennu dim ond `use hio::...`, cewir cefndir a bachau maes gan nodweddion yn statig, nid yw dewis platfform yn lwybr i bob galw.
+- Dibyniant sengl: mae'r cymwysydd ond yn ysgrifennu `use hio::...`, mae cefannau a phacynnau meini'n cael eu casglu'n statig gan nodweddion, nid yw dewis platfform yn cael ei wneud ar bob galw.
 - Craidd unig: mae `Runtime` un yn gyrru craidd un, nid oes angen `Send` ar dasgau, a nid yw cyrru, pwn bwffor na chwestiwn yn crossio trwch.
 - Enwau alies platfform statig: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` yn rhwymo'r system darged ar gompilau, mae cod busnes yn cael ei monotaiddio yn ôl hyn.
 - Lefelau cydrannau caled: mae `RuntimeBuilder` yn deillio dyfnder cylch, dull aros a thaffarn pwmp gwrthgloi yn ôl rhagosodiad a darganfod cydrannau caled, mae `Runtime::profile` yn adrodd y gwerthoedd effeithiol gofannol.
-- Mewnsafellau dwbl: mae `Runtime::block_on` yn gyrru llaw, mae `#[hio::main]` a `#[hio::test]` yn cyfuno mewnsafell un-choel neu aml-choel cymesur ar gompilau.
+- Mewnbwn ddeuod: mae `Runtime::block_on` yn gyhoedlog â llaw, mae `#[hio::main]` a `#[hio::test]` yn casglu mewnbwn un-neuclus neu fewnbwn aml-neuclus cymesymegol yn amser cyflwyno.
 - Nodweddion perpendicolr: rhwyd, ffeiliau, DNS, TLS, HTTP, signalau, ebylon a rhwyll rhwng-choel, pob un wedi'i gatoi'n annibynnol; nid yw haenau anweithredol yn mynd i ffin dibyniaeth.
 - Faswyd metel eang: dan `target_os = "none"`, caiff ei gympilo gyda `#![no_std]` + `alloc`, caiff mathau maes eu cadw, a `Runtime` arbenig-gynllun yn cael ei ddileu.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-Mae `#[hio::main]` a `#[hio::test]` yn cael eu hail-allforio gan [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) o dan nodwedd `macro`. Yn ddyleu `mode = "master"`; pan `mode = "each"`, mae pob craidd yn gweithredu copï ceid arall, yn dychwelyd gwerth y craidd 0.
+Mae `#[hio::main]` a `#[hio::test]` wedi'u hail-ecseftio gan [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) o dan y nodwedd `macro`. Yn gyrraddal `mode = "master"`; pan fo `mode = "each"` mae pob neuclus yn rhedeg un cop, yn dychwelyd gwerth y neuclus 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ Mae gan `ProfilePreset` `Balanced`, `Latency`, `Throughput` a `LowMemory`. Mae `
 
 ### Ail-allforiad modylebau
 
-Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` yn datgelu mathau'r crate cyfatebol yn ôl nodwedd. Mae `hio::time` yn darparu `sleep`, `timeout` a `interval`; mae `hio::topo` yn darparu darganfod topeg, rhestr o goelau ar gael a rhyng-choel.
+Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` yn datgelu mathau crau cyfatebol yn ôl nodweddion. Mae `hio::time` yn darparu `sleep`, `timeout` a `interval`; mae `hio::topo` yn darparu archwilio topoleg, rhestr o neucleus sydd ar gael a chysylltu neuclws.
 
 ## Gatoi nodweddion
 
 | Nodwedd   | Agor ynghyd                     | Gallu newydd                                         |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Dyleu      | `macro`                         | `Runtime`, enw alies platfform a mewnsafell macro   |
-| `macro`    | Dim                             | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | dim un                              | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Dim                             | `hio::sync` prims cysonaidd un-choel                 |
-| `mesh`     | Dim                             | `hio::mesh` olyniant rhwng-choel                     |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ebylon gwrthgloi ac amynegol            |
+| `sync`     | dim un                              | prinau cysoniad un-neuclus `hio::sync`                             |
+| `mesh`     | dim un                              | schedule cros-neuclus `hio::mesh`                                 |
+| `chan`     | `hio_chan/rt`                   | sianeli rhwystredig a heb-yn-olwedd `hio::chan`                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Cefndir `net`                   | `hio::net` saffon socket                               |
-| `tcp`      | `net`                           | `hio::tcp` llifoedd TCP a gweithredwyr               |
-| `udp`      | `net`                           | `hio::udp` datgymerydd a anfon/darllen batch         |
-| `uds`      | `net`                           | `hio::uds` socket Unix Domain                         |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` datrysnydd                                 |
-| `fs`       | Cefndir `fs`                   | `hio::fs` ffeiliau amynegol                          |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` llif TLS                                   |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` cleient HTTP                               |
+| `net`      | cefnn `net`                      | sylfaen sOcet `hio::net`                                |
+| `tcp`      | `net`                           | llifau TCP a gwynllyg `hio::tcp`                              |
+| `udp`      | `net`                           | datgymhwyddion a derbyn/gyrru bach `hio::udp`                          |
+| `uds`      | `net`                           | socedi parth Unix `hio::uds`                             |
+| `dns`      | `net`, `udp`, `sync`            | datrys `hio::dns`                                    |
+| `fs`       | cefnn `fs`                       | ffeiliau heb-yn-olwedd `hio::fs`                               |
+| `tls`      | `hio_tls/ktls`                  | llifau TLS `hio::tls`                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | clefyd HTTP `hio::req`                               |
 | `req-json` | `req`                           | Corff cais JSON                                       |
-| `signal`   | `hio_signal`                    | `hio::signal` llif signalau                           |
-| `shm`      | `chan`                          | `hio::shm` cof rhannol                                |
-| `watch`    | Cefndir `watch`                | `hio::watch` gael cyfeiriadau a gosodiadau           |
-| `proc`     | Cefndir `proc`                 | `hio::proc` brosesynnau olynol                       |
-| `tty`      | Cefndir `tty`                  | `hio::tty` gwybodaeth terfynol                       |
+| `signal`   | `hio_signal`                    | llifiau signal `hio::signal`                                 |
+| `shm`      | `chan`                          | cof gysylltedig `hio::shm`                                  |
+| `watch`    | cefnn `watch`                    | gwyliad cyfeiriadau a gosodiad `hio::watch`                          |
+| `proc`     | cefnn `proc`                     | genhedlygon `hio::proc`                                   |
+| `tty`      | cefnn `tty`                      | gwybodaeth terfynell `hio::tty`                                  |
 | `ext`      | Estyn `fs`, `net`              | Opsiynau ffeiliau a socketau estynedig               |
 | `pass`     | `uds`                           | Pasio disgrifwr Unix Domain                           |
-| `bare`     | `hio_bare`                      | Cefndir metel eang                                    |
+| `bare`     | `hio_bare`                      | cefnn nudd                                             |
 | `full`     | Pob un                          | Cyfuniad llawn                                        |
 
 `target_os = "none"` yn caniatáu dim ond siliw `bare`, `net`, `fs` a `watch`: mae `Runtime` arbenig-gynllun, `chan`, `dns`, `mesh`, `signal`, `tls` a `mock` anarbedd ar fetel eang; wrth eu galluogennu, mae `compile_error!` yn rhoi diagnostig glir.

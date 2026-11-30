@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-De Linux-backend van de hio-runtime, rechtstreeks geïmplementeerd op de ruwe `io_uring`-kernelinterface, levert aan de single-core-executielus topologiedetectie, hybride activering, vaste bestandsslots, TCP, kernel-TLS, UDP-batchverwerking en segmentaggregatie, Unix-domainsockets en asynchrone bestandsprimitieven.
+Het Linux-backend van de hio-runtime, dat zowel een `io_uring`-completeringsgerichte eventloop als een `epoll`-readinessgerichte eventloop aanbiedt en een enkele-core uitvoercyclus voorziet van topologietectie, thread-overbruggende wakeup, vaste bestandsslots, TCP, kernel TLS, UDP-batching en segmentaggregatie, Unix-domain sockets en asynchrone bestandsprimitives.
 
-Kernelaanvragen van het voltooingstype bewaken buffers en descriptortoestand tot het antwoord; gewone systeemthreads horen niet bij enige ring. `hio_linux` pindt ringinstanties, in-richting-slots en de bufferpool aan één workerkern en deelt alleen het activeringshandle `LinuxWake` over threads. Activering geeft voorkeur aan de gedeelde atoomwakevlag; workerkernen in hetzelfde proces kunnen voltooiingsgebeurtenissen rechtstreeks via de messagering bezorgen.
+Een release kiest automatisch het backend op basis van de draaiomgeving: nieuwe kernels gebruiken `io_uring`, oudere kernels of beperkte containers vallen terug op `epoll`. Beide loops delen dezelfde set publieke types; `LinuxDriver` en alle handles zijn compileertijd-enums van het backend, zodat het protocolniveau de daadwerkelijke implementatie niet hoeft te kennen.
+
+Completeringsgerichte kernelaardvragen houden buffers en beschrijfstate vast tot ze terugkeren, terwijl gewone systeemthreads aan geen enkele ring toekomen. `hio_linux` fixeert ring-instanties, in-vlug slots en bufferpools aan een enkele werk-core en deelt alleen de wakeup-handle `LinuxWake` over threads; wakeup geeft voorkeur aan een gedeeld atomaal wake-flag en werk-cores in hetzelfde proces kunnen completeringsgebeurtenissen rechtstreeks via de messagering bezorgen.
 
 ## Keren kenmerken
 
+- Dubbel-backend-automatische adaptatie: `LinuxBackend` onderscheidt automatisch, geforceerde `io_uring` en geforceerde `epoll`; de automatische modus bewaart detectieresultaten in een procesniveau tri-state-cache (onbekend, beschikbaar, niet-beschikbaar). Bij onbekend eerst `io_uring_disabled` controleren en daadwerkelijk een ring aanmaken; succes wordt als beschikbaar geregistreerd, capaciteitsafwijzing als niet-beschikbaar; bij beschikbaar direct een ring aanmaken, als het runtime wordt gedeactiveerd dan als niet-beschikbaar registreren; bij niet-beschikbaar direct `epoll` gebruiken. Tijdelijke resource-schulding veroorzaakt alleen fallback, de cache blijft ongewijzigd.
+- Op falen direct fallback: als `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` of `EINVAL` teruggeeft, wordt het als permanent niet-beschikbaar geregistreerd en overgeschakeld naar `epoll`; systemen met `io_uring_disabled=2` worden niet gedetecteerd. Overige fouten buiten tijdelijke schulding om worden ongewijzigd naar boven doorgegeven en niet in cache bewaard.
+- Handles geven bij backend-overgang onmiddellijk een fout: een socket of bestand uit een `epoll`-loop aan de `io_uring`-driver doorgeven levert `InvalidInput` op; descriptors die niet tot die loop behoren worden niet geraakt.
 - Kerninterface zonder encapsulatie: submitqueue-items, completionqueue-items en gedeelde ringkoppen worden bytevoorbyte gemappt conform de kernel-ABI, geverifieerd door compileertijd-grootte- en offset-asserties, zonder derden-encapsulatiebibliotheek.
 - Progressieve functiesonderhandeling: ringinitialisatie valt op `EINVAL`-vlaggen terug conform de kernelversie-ondersteuning; opcode-onderzoeken en ringdescriptorregistratie worden zo ver mogelijk ingeschakeld en bij ontbreken teruggevallen op de generieke route.
 - Hybride cross-core-activering: `LinuxWake` bevat de wakevlag, `eventfd` en de doelringdescriptor; wanneer de doolkern niet slaapt, wordt geen systeemcall getriggerd. Cross-workerkern-activering geeft voorkeur aan `IORING_OP_MSG_RING`-nulhandle-bezorging, gewone threads vallen terug op `eventfd`.
@@ -17,41 +20,43 @@ Kernelaanvragen van het voltooingstype bewaken buffers en descriptortoestand tot
 - Enkele slot-opzoeking: completion-events gebruiken één `get_checked_mut` om zowel de generatie te valideren als de slot te verwerven; vrijgegeven of verlopen completions worden rechtstreeks verworpen, zonder dubbele tabelopzoeking.
 - Synchronede destructie: `LinuxFile` en `LinuxSock` delen een single-core `Rc<OwnedFd>`; in-flight operaties houden elk een kloon vast; `Drop` annuleert veilig in het aanroepende thread via de standaard `file_drop` / `sock_drop`, zonder taken in de wachtrij te plaatsen.
 - Conditionele idle-terugwinning: `has_dirty_reclaim` wordt alleen true als de slab herstelbare pagina's bevat, een herstelhook geregistreerd is of de staged-buffer de retentie-grens overschrijdt; de idle-loop kan daardoor onbeperkt blokkeren zonder te spinnen.
-- Orthogonale functie-slices: `net`, `tcp`, `udp`, `uds`, `fs` en `ktls` zijn elk onafhankelijk gating-gecompyleerd; niet-Linux-doelen compileren nog steeds correct, alleen `LinuxError` wordt geëxporteerd.
+- Orthogonale feature-slices: `uring`, `poll` en `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` worden elk onafhankelijk gated gecompileerd; niet-Linux-targets worden als lege library gecompileerd, zodat bovenstaande workspaces cross-platform checks kunnen voltooien.
+- Hardware- en omgevingsdetectie: de `tune`-module leest `topology/core_type` en `cpu_capacity` om Perf/Eff-cores te onderscheiden (bij ontbrekende bestanden of onbekende waarden worden alle als Perf beschouwd), volgt de cgroup v2 `cpu.max`- (of v1 `cpu,cpuacct`-mount `cpu.cfs_quota_us`) ancestor-keten van het huidige proces om CPU-quotas vast te stellen en detecteert laagverbruiksmodus via ACPI-platformniveaus of batterijstatus; `profile_env` asambleert de resultaten tot `ProfileEnv`. `probe_eff_cpu_li` levert binnen dezelfde detectie de efficiency-core-lijst op, `confine_eff_cpu` beperkt blokkerende workers tot die set, `bind_local_numa` stelt `MPOL_PREFERRED` in voor het NUMA-node van de eerste toegestane core; aanroepers met bestaande topologie gebruiken in plaats daarvan `bind_local_numa_node` om de node rechtstreeks op te geven; bij ontbrekende kernelondersteuning, onvoldoende rechten of out-of-bounds-node wordt `false` teruggegeven zonder fout te maken.
+- Gedeelde Linux-primitives: topologie, klok, signaalmotor, batch-directory-scans, procesafleiding, shared memory, bestandswatchers en kernel TLS zijn centraal geïmplementeerd in [hio_linux_sys](https://docs.rs/hio_linux_sys); deze crate doneert alleen contractbinding en herexport.
 
 ## Functiegating
 
-| Functie                | Medegeactiveerd              | Nieuwe capaciteit                                                                                                           |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Standaard-lege functie | Geen                         | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                        |
-| `net`                  | Geen                         | Sparse vaste bestandsslot-tabel, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                              |
-| `tcp`                  | `net`                        | `TcpDriver`-implementatie, buffer-ring-beheerde ontvangst (incl. `ENOBUFS`-herstel) en `SEND_ZC` zero-copy-write terugval   |
-| `ktls`                 | Geen (verlangt tevens `tcp`) | `SOL_TLS` / `TCP_ULP` sleutelinstallatie en `AsKtlsFd`                                                                      |
-| `udp`                  | `net`                        | `UdpDriver`-implementatie, 64-pakket batch verzenden/ontvangen, GSO/GRO segmentaggregatie en niet-blokkerende burst-snelpad |
-| `uds`                  | `net`                        | `UdsDriver`-implementatie, `AF_UNIX` paden en abstracte-socket asynchrone verbindingsopbouw en verzenden/ontvangen          |
-| `fs`                   | Geen                         | `LinuxFile`, `FsDriver` positiewijze lezen/schrijven, `O_DIRECT`, `fsync`/`fdatasync`, voorafreservering en directorybeheer |
+| Feature-naam   | Meekenschaakt              | Nieuwe capaciteiten                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Standaardfeature | `uring`, `poll`       | Dubbel backend selecteerbaar                                                                                   |
+| `uring`  | Geen                    | `io_uring`-completeringsgerichte loop, ruwe ring-opcodes `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll`-readinessgerichte loop                                                                             |
+| `net`    | Geen                    | Door beide backends gedeelde `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` vaste bestandsslot-tabel |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` buffer-ring-beheerde ontvangst (incl. `ENOBUFS` herstel) en `SEND_ZC`, `epoll` readiness-gerichte verzending/onvangst   |
+| `ktls`   | Geen                    | `SOL_TLS` / `TCP_ULP` sleutelinstallatie; bij gelijktijdig `tcp` implementeert `LinuxSock` `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, 64-pakket batch verzending/onvangst en niet-blokkerende burst fast-path; `io_uring` bovendien GSO/GRO segmentaggregatie                   |
+| `uds`    | `net`                 | `UdsDriver`-implementatie, `AF_UNIX`-paden en abstracte sockets asynchrone verbinding/verstuuring/onvangst                                       |
+| `fs`     | Geen                    | `LinuxFile`, `FsDriver` vast-punt lees/schrijf, `O_DIRECT`, `fsync`/`fdatasync`, voorallocatie en directorybeheer            |
+| `signal` | Geen                    | `SignalDriver`, `LinuxSignal`; beide backends delen de `sigaction`-handler en wakeup-descriptor-slots                   |
+| `shm`    | Geen                    | `ShmDriver` en `LinuxShm`                                                                      |
+| `proc`   | Geen                    | `ProcSpawnDriver`, `proc_spawn` en `proc_kill`                                                  |
+| `tty`    | Geen                    | `TtyDriver` en `LinuxRawGuard`                                                                 |
+| `watch`  | Geen                    | `WatchDriver`, directory-watchers, proces-afsluitwacht en ruwe descriptor-wacht                                           |
 
-Wanneer zowel `fs` als `tcp` geactiveerd zijn, implementeert `LinuxDriver` additioneel `SendFileDriver` en gebruikt een pipe-pool om via `splice` zero-copy-overdracht van bestand naar socket te volbrengen.
+Minimaal `uring` of `poll` vereist; anders faalt de Linux-target-compile. Bij gelijktijdige `fs` en `tcp` implementeert `LinuxDriver` additioneel `SendFileDriver`: `io_uring` gebruikt pipe-pool `splice`, `epoll` gebruikt `sendfile`.
 
 ## Bestandsindeling
 
+Deze crate bevat alleen backendselectie en de portabele handle-laag; de implementaties van beide eventloops bevinden zich in hun respectieve backend-crates.
+
 - `src/lib.rs`: module-indeling, functiegating en publieke exporten op crate-root.
-- `src/error.rs`: `LinuxError` en conversie naar `io::Error`.
-- `src/topo.rs`: `LinuxTopo` topologie-onderzoeksing (volgt cgroup/cpuset quota's) en `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring`-kernelstructuren, constanten, `op_code` en systeemcall-encapsulatie.
-- `src/uring/ring.rs`: ring-geheugenmapping, submit- en completie-cursortranslatie.
-- `src/uring/mod.rs`: `LinuxPlatform` en `LinuxDriver` eventlusimplementatie.
-- `src/wake.rs`: atoomwakevlag, `eventfd` en messagering-activeringsimplementatie `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` annulering/herstel-statemachine en timeout-primitieven.
-- `src/net.rs`: sparse vaste bestandsslots, `LinuxSock`, `UnboundSock`, `LinuxBufPool` en `NetDriver`.
-- `src/bufring.rs`: door de kernel geregistreerde buffer-ring `PbufRing` en slot-herstel.
-- `src/tcp.rs`: `TcpDriver`, vector-verzenden/ontvangen en `MSG_FASTOPEN`-verbindingsopbouw.
-- `src/tcp_zc.rs`: beheerde ontvangst, buffer-ring `ENOBUFS`-zelfherstel en `SEND_ZC` zero-copy-verzenden.
-- `src/ktls.rs`: `SOL_TLS` sleutelstructuren en `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO controlebericht-encodering/decodering en automatische terugval bij niet-ondersteunde kernel.
-- `src/uds.rs`: `UdsDriver` en verlaten-verbinding-ontvangstdescriptor-herstel.
-- `src/fs.rs`: `LinuxFile` en `FsDriver` volledige asynchrone bestands-, directory- en synchronisatieprimitieven.
-- `src/splice.rs`: pipe-pool-beheer en `SendFileDriver`.
+- `src/tune.rs`: P/E-kernertypen en efficiency-core-lijst, cgroup CPU-quota, laagverbruiksstatus en NUMA-lokale binding-detectie.
+- `src/select/mod.rs`: `LinuxBackend`-selectie, eenmalige detectie, contract-forwarding van `LinuxDriver` / `LinuxWake` / `LinuxPlatform` en alle handle-enums.
+- `src/select/net.rs`: door beide backends gedeelde `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, alsook de per-sleutel-installatie van `AsKtlsFd` op `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: forwarden de respectievelijke driver-contracten naar `io_uring` of `epoll` op basis van de actieve backend.
+- Topologie, klok, signaalmotor, batch-directory-scans, procesafleiding, shared memory, bestandswatchers en kernel TLS zijn geïmplementeerd in hio_linux_sys; de crate-root herexporteert alleen `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` en de kTLS-interface.
+- De `io_uring`-completeringsgerichte implementatie (kernel ABI, ring, annulering, wakeup, sockets, buffer-ring en bestandsprimitives) bevindt zich in [hio_uring](https://docs.rs/hio_uring).
+- De `epoll`-readinessgerichte implementatie bevindt zich in [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: cross-thread-activering, asynchrone no-op en timeout-bufferteruggave demonstratie.
 
 ## Gebruik en interface
@@ -59,7 +64,7 @@ Wanneer zowel `fs` als `tcp` geactiveerd zijn, implementeert `LinuxDriver` addit
 Het volgende complete, draaibare voorbeeld komt overeen met `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Gemengde wakeup, asynchrone nop en time-out bufferteruggave op een enkele Linux eventloop.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Uitvoerdemonstratie.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Ruwe nop en time-out slots bestaan alleen in de completeringsgerichte backend.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Gewone systeemthreads bezitten geen ring en kunnen alleen de event-teller verhogen.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Asynchrone nop wordt via dezelfde loop voltooid.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Time-out houdt de buffer levend en geeft deze na verloop ongewijzigd terug.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Backendselectie
+
+- `LinuxBackend::Auto` detecteert standaard automatisch: de omgevingsvariabele `HIO_LINUX_BACKEND` heeft voorrang, daarna wordt `/proc/sys/kernel/io_uring_disabled` gelezen, en tot slot een daadwerkelijke `io_uring_setup` uitgevoerd ter verificatie; een succesvol aangemaakte ring wordt direct in gebruik genomen, er wordt geen extra detectie-ring aangemaakt.
+- `HIO_LINUX_BACKEND` accepteert `auto`, `uring`, `io_uring`, `epoll` en `poll`; andere waarden geven `InvalidInput` terug.
+- `LinuxDriver::with_backend` forceert expliciet de backend; een niet-gecompileerde backend geeft `Unsupported` terug.
+- `LinuxDriver::backend` geeft de daadwerkelijk gebruikte `IoUring` of `Epoll` terug.
+- `LinuxPlatform::new_driver` is equivalent aan `LinuxDriver::new`, met automatische modus.
+
 ### Basisdriver en cross-core-activering
 
 - `LinuxPlatform` implementeert `Platform` en creeert via `new_driver` een aan de huidige thread gebonden `Rc<LinuxDriver>` en een cross-thread overdraagbare `LinuxWake`.
-- `LinuxDriver` implementeert `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) en biedt `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` evenals methoden voor staatsobservatie (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` implementeert `RemoteWake`; `wake` is bestemd voor gewone threads, `wake_from_core` geeft voorkeur aan messering-richtbezorging wanneer het aanroepende thread de driver bezit.
+- `LinuxDriver` implementeert `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) en biedt `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` alsook state-observatiemethoden (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). De `epoll`-backend heeft geen ruwe ring-slots; deze observatiemethoden geven nul of `false` terug en submit-methoden geven `Unsupported` terug.
+- `LinuxWake` implementeert `RemoteWake`; `wake` is voor gewone threads, `wake_from_core` geeft voorkeur aan messagering-rectstreekbezorging wanneer de aanroepende thread de driver bezit en beide ends `io_uring` zijn, anders valt terug op `eventfd`.
 - `op_code` exposeert de `io_uring`-opcodeconstanten die door interne sondes worden gebruikt.
 
 ### Topologiedetectie en klok
@@ -142,10 +156,10 @@ fn main() {}
 
 Verlangt de `net`-functie te activeren.
 
-- `UnboundSock` encapsuleert een onderliggende socketdescriptor die niet aan een specifieke `io_uring`-ring is gebonden (implementeert `AsRawFd` en `AsFd`; `domain` / `sock_type` om protocolfamilie en type te controleren), kan via `sock_adopt` naar de doolkern gemigreerd worden.
-- `LinuxSock` heeft een optionele vaste bestandsslot-index (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`) die bij eigendomsdestructie automatisch de slot ontkoppelt en de descriptor sluit.
-- `LinuxBufPool` en `LinuxManagedBuf` bieden paginarena-beheerde ontvangstbuffers; ondersteunt kernel-buffer-ringregistratie (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` implementeert `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, de standaard `sock_drop`) en biedt een observatie- en polling-interface voor de vaste bestandslijst (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` encapsuleert een onderliggende socket-descriptor die nog niet aan een specifieke eventloop is gebonden (implementeert `AsRawFd` en `AsFd`; `domain` / `sock_type` toont protocolfamilie en type) en kan via `sock_adopt` naar de doelcore worden gemigreerd.
+- `LinuxSock` bestaat uit `io_uring`- of `epoll`-varianten en biedt `raw_fd`, `domain`, `sock_type` en `detach_fd`; de `io_uring`-variant heeft bovendien een vaste bestandsslot-index `fixed_idx`, die bij eigendom-destructie het slot automatisch annuleert en de descriptor sluit.
+- `LinuxBufPool` en `LinuxManagedBuf` bieden per-pagina-arena-beheerde ontvangstbuffers met observatie van `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; de `io_uring`-variant heeft daarenboven `pbuf_active`, `enobuf_cnt` en directe `alloc`, de `epoll`-variant huurt op verzoek via kernel-byte-hints.
+- Beide backends van `LinuxDriver` implementeren `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, standaard `sock_drop`); vaste bestands-tabel-observatie (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) geeft onder `epoll` nul terug.
 
 ### TCP-transmissie en kernel-encryptie
 
@@ -167,9 +181,11 @@ Verlangt de `uds`-functie te activeren.
 
 ### Bestandsoperaties en zero-copy-verzending
 
-- Met de `fs`-feature ingeschakeld worden `LinuxFile` (`raw_fd` en `AsRawFd`) geëxporteerd; `LinuxDriver` implementeert `FsDriver` en biedt `direct_supported`-detectie, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` en `SyncMode::Barrier` gebruiken `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, de standaard `file_drop`, alsook `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Wanneer zowel `fs` als `tcp` geactiveerd zijn, implementeert `LinuxDriver` `SendFileDriver::send_file_raw` en cacheert een per-kern gepaarde pipe om via `splice` asynchroon bestandsintervallen naar streaming-sockets te verplaatsen.
+- Bij activering van de `fs`-feature wordt `LinuxFile` geëxporteerd (`raw_fd` en `AsRawFd`), `LinuxDriver` implementeert `FsDriver`, `Cap::direct_io` is waar, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (onder `io_uring` gaan `SyncMode::Data` en `SyncMode::Barrier` via `IORING_FSYNC_DATASYNC`, onder `epoll` corresponderend `fdatasync`, `SyncMode::Full` via `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, standaard `file_drop`, alsook `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Bij gelijktijdige `fs` en `tcp` implementeert `LinuxDriver` `SendFileDriver::send_file_raw`: `io_uring` cacheert gepaarde pipes per core en verplaatst asynchroon bestandsintervallen naar streaming-sockets via `splice`; `epoll` gebruikt `sendfile(2)` voor dezelfde zero-copy-verzending.
+- `io_uring` ondersteunt vaste buffers: `register_buf_li` registreert `IORING_REGISTER_BUFFERS` met een `IoSliceRaw`-lijst, `file_read_fixed_at` en `file_write_fixed_at` gebruiken slot-index voor `READ_FIXED` / `WRITE_FIXED`, wat de per-overdracht page-lock-overhead scheelt; `unregister_buf_li` annuleert en bij driver-destructie wordt het automatisch geannuleerd vóór het sluiten van de ring.
+- `register_buf_li` is een `unsafe`-methode: tijdens registratie moeten buffer-adres en -lengte geldig blijven en mogen niet worden vrijgegeven of heralloceerd. De `epoll`-backend heeft geen vaste buffer-tabel; registratie geeft `Unsupported` terug, annulering is een no-op.
 
 ### Niet-Linux kruiscompile
 
-Voor niet-Linux-doelen worden drivers, netwerk- en bestandstypen niet geëxporteerd; alleen `LinuxError` en `From<LinuxError> for io::Error` blijven behouden, zodat de bovenliggende workspace op macOS, Windows e.d. cross-platform compilatie en controles kan volbrengen.
+Onder niet-Linux-targets worden geen driver-, netwerk- of bestandstypes geëxporteerd; het crate-lichaam is leeg, zodat bovenstaande workspaces cross-platform compilatie en checks kunnen voltooien op macOS, Windows e.d.

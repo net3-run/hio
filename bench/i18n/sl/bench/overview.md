@@ -1,10 +1,10 @@
 ## Ocena zmogljivosti
 
-Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice, vključene v primerjavo, so navedene v poglavju s podrobnostmi. Geometrična povprečna pospešitev vseh 100 primerljivih scenarijev znaša ×1,2; povzetek po kategorijah je podan spodaj. Vsak scenarij se šteje le enkrat, da preprečimo, da bi kategorije s preveč scenariji prevladale nad drugimi.
+Nativno prevedeni benchmarki na 11 fizičnih gostiteljih; knjižnice in runtime okolja, ki so sodelovala pri primerjavi, so naštete v poglavju z podrobnostmi. Geometrično povprečje pospešitve za vseh 100 primerljivih scenarijev znaša ×1,2; povzetek po kategorijah je navajan spodaj; vsak scenarij se šteje le enkrat, da preprečimo, da kategorije z več scenariji prevladujejo nad ostalimi.
 
 ### Povzetek geometričnega povprečja
 
-| Kategorija | Število scenarijev | Geometrična povprečna pospešitev |
+| Kategorija | Število scenarijev | Geometrično povprečje pospešitve |
 | --- | ---: | ---: |
 | Vse | 100 | 1,2 |
 | sync | 7 | 6 |
@@ -21,11 +21,11 @@ Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-### Razvrščanje po platformah
+### Razdelitev po platformah
 
-#### Linux x86_64 (6 strojev)
+#### Linux x86_64 (6 gostiteljev)
 
-| Kategorija | Število scenarijev | Geometrična povprečna pospešitev |
+| Kategorija | Število scenarijev | Geometrično povprečje pospešitve |
 | --- | ---: | ---: |
 | Vse | 98 | 1,1 |
 | sync | 7 | 5 |
@@ -42,9 +42,9 @@ Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice
 | slab | 6 | 0.6 |
 | net | 8 | 0.5 |
 
-#### Linux aarch64 (2 stroja)
+#### Linux aarch64 (2 gostitelja)
 
-| Kategorija | Število scenarijev | Geometrična povprečna pospešitev |
+| Kategorija | Število scenarijev | Geometrično povprečje pospešitve |
 | --- | ---: | ---: |
 | Vse | 98 | 1,2 |
 | sync | 7 | 5.3 |
@@ -61,9 +61,9 @@ Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice
 | net | 8 | 0.7 |
 | slab | 6 | 0.5 |
 
-#### macOS aarch64 (1 stroj)
+#### macOS aarch64 (1 gostitelj)
 
-| Kategorija | Število scenarijev | Geometrična povprečna pospešitev |
+| Kategorija | Število scenarijev | Geometrično povprečje pospešitve |
 | --- | ---: | ---: |
 | Vse | 98 | 1,4 |
 | sync | 7 | 24.1 |
@@ -80,9 +80,9 @@ Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice
 | chan | 34 | 0.8 |
 | slab | 6 | 0.5 |
 
-#### Windows x86_64 (1 stroj)
+#### Windows x86_64 (1 gostitelj)
 
-| Kategorija | Število scenarijev | Geometrična povprečna pospešitev |
+| Kategorija | Število scenarijev | Geometrično povprečje pospešitve |
 | --- | ---: | ---: |
 | Vse | 98 | 1,6 |
 | sync | 7 | 6.9 |
@@ -98,9 +98,9 @@ Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice
 | fs | 5 | 1 |
 | slab | 6 | 0.6 |
 
-#### Windows aarch64 (1 stroj)
+#### Windows aarch64 (1 gostitelj)
 
-| Kategorija | Število scenarijev | Geometrična povprečna pospešitev |
+| Kategorija | Število scenarijev | Geometrično povprečje pospešitve |
 | --- | ---: | ---: |
 | Vse | 96 | 1,5 |
 | dns | 5 | 7.2 |
@@ -118,9 +118,9 @@ Evaluacija nativne kompilacije na 11 fizičnih strojih; knjižnice in medokolice
 
 ### Povzetek scenarijev
 
-Spodnja tabela izpisa najhitrejšo implementacijo hio in optimalnega konkurenta za vsak scenarij. Pospešitev se izračuna v skupinah za pošteno primerjavo: v eno skupino spadajo le vrstice, ki imajo popolnoma enak način predpomnilnika strani (buffered / direct), enako število niti medokolic in enako strojno stopnjo (preset, velikost strani, strategija opazovanja, NAPI, globina obroča, blokirana kopica); povprečenje med skupinami je prepovedano. Pri združevanju med stroji se čas odziva določi kot geometrično povprečje mediani na vsakem stroju, ime implementacije pa ostane tista knjižnica, ki je dejansko zmagala na tem stroju; enote za čas in pospešitev so enake kot v zgornji tabeli.
+Spodnja tabela navaja najhitrejšo hio izvedbo in najboljšega tekače za vsak scenarij. Pospešitev se izračuna po skupinah za primerljivost: v isto skupino spadajo le vrstice, pri katerih so enaki način predpomnilnika strani (buffered / direct), število nití v runtime okolju in strojna nastavitev (preset, velikost strani, strategija opazovanja, NAPI, globina kolote, blokirujoči bazen). Povprečevanje med skupinami je prepovedano. Pri združevanju med gostitelji se za potrošni čas vzame geometrično povprečje medianov posameznih gostiteljev, ime izvedbe pa ostane knjižnica, ki je dejansko zmagala na posameznem gostitelju; enote za potrošni čas in pospešitev so enake kot v zgornji tabeli.
 
-| Scenarij | Skupina | Implementacija hio | Optimalni konkurent | Medianski čas hio | Medianski čas konkurenta | Pospešitev |
+| Scenarij | Skupina | hio izvedba | Najboljši tekmec | hio mediana časa | Tekmica mediana časa | Pospešitev |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | dns/codec_encode_query | buffered / t0 / p:legacy | hio | hickory | 49.3 | 744.8 | 15.1 |
 | dns/singleflight_64 | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 211,043 | 3,004,803.2 | 14.2 |
@@ -223,7 +223,7 @@ Spodnja tabela izpisa najhitrejšo implementacijo hio in optimalnega konkurenta 
 | dns/cache_hit | buffered / t1 / p:balanced interrupt | hio | tokio-table | 59 | 17.9 | 0.3 |
 | slab/insert_remove | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 11.8 | 3.2 | 0.3 |
 
-![Geometrična povprečna pospešitev hio glede na optimalnega konkurenta](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
+![Geometrično povprečje pospešitve hio v primerjavi z najboljšim tekmecem](https://x-0.kdns.fr/FQAV-4BpkWgor0EmBb1VptOLXjGYco25qVmvSrEkvj8)
 
 
-Podatke je na vsakem stroju nativno zbral `./bench/bench.js`; za vzorce se uporabi mediana. Če absolutna odstopanja vzorca presežejo 10 % mediane ali če P95 preseže mediano za faktor 1,5, se test ponovi; izbere se tista skupina z manjšo disperzijo in zabeleži se število ponovitev. Preskočeni in ostali celotni surovi podatki so ohranjeni v `bench/bench/data/*.json` in niso vključeni v nobeno povprečje.
+Podatki so bili zbrani s `./bench/bench.js`, nativno prevedenim na vsakem gostitelju; za vzorce se vzame mediana; če absolutna odstopka vzorca preseže mediano za 10 % ali P95 preseže mediano za 1,5-kratno vrednost, se ponovno izmeri, vzame se skupina z manjšo disperzijo in zabeleži število ponovitev. Celotni surovi podatki za preskokane in ostale vrstice so ohranjeni v `bench/bench/data/*.json` in niso vključeni v nobeno povprečje.

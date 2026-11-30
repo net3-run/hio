@@ -6,11 +6,11 @@ Tahadhiti zote zinawezeshwa kwa mahitaji: mtandao (TCP/UDP/UDS), faili, DNS, TLS
 
 ## Sifa za msingi
 
-- Utatuzi mmoja: programu inaandika `use hio::...` pekee, mfumo wa chini na pakiti za uwanja zinaandikwa kwa thabiti kwa vipimo, uchaguzi wa mfumo haupelekani kwenye kila wito.
+- Kitegemezi kimoja: programu huandika tu `use hio::...`, mifumo ya nyuma na vekiti za uwanja huundwa kwa utendakazi kwa utaratibu, uchaguzi wa jukwaa haithibitishwi kila wa kutumia.
 - Utumishi wa kiini kimoja: `Runtime` moja inasukuma kiini kimoja, majukumu hautaki `Send`, driver, mazinga ya buffer na mistari hayipiti miguza.
 - Aliasi za thabiti za mfumo: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` hushikiliwa kwenye mfumo wa dhaabu wakati wa kuandika, programu ya biashara inategemea hii kupunguzwa hadi mtindo mmoja.
 - Daraja la hardware: `RuntimeBuilder` inasudia kina la mzunguko, njia ya kusubiri na mpaka wa mazinga ya kuzungusha kutokana na mipangilio na utambuzi wa hardware, `Runtime::profile` inaripoti thamani zilizofanikiwa.
-- Milango miwili ya mtindo: `Runtime::block_on` inasukuma kwa mkono, `#[hio::main]` na `#[hio::test]` huandika kwa thabiti milango ya kiini kimoja au kiini nyingi za symmetric wakati wa kuandika.
+- Mwelekeo mbili wa kuingia: `Runtime::block_on` inazalishwa kwa mkono, `#[hio::main]` na `#[hio::test]` huunda kuingia cha kiini moja au kiini nyingi za usawa wakati wa usakinishaji.
 - Vipimo vya orthogonal: mtandao, faili, DNS, TLS, HTTP, ishara, mabafu, gridi ya kiini nyingi kila moja inadhibiwa peke yake, tahadhiti zisizowezeshwa hazingii kwenye chati ya matatuzo.
 - Umboni la bare metal: chini ya `target_os = "none"` huandikwa kwa `#![no_std]` + `alloc`, hufunganya aina za uwanja, hutoa `Runtime` ya mwenyeji pekee.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` na `#[hio::test]` zinatolewa tena na [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) chini ya kipimo cha `macro`. Kwa wastani `mode = "master"`; wakati `mode = "each"` kila kiini kinasonga nanshi yake, inarudisha thamani ya kiini cha namba 0.
+`#[hio::main]` na `#[hio::test]` hutolewa upya na [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) chini ya utendakazi wa `macro`. Chaguo-msingi `mode = "master"`; `mode = "each"` inasonga kila kiini kuendesha nakala yake na kurudisha thamani ya kiini cha namba 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Kutolewa tena ya Moduli
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` na `hio::tty` zinaonyesha aina za crate zinazofaa kwa kila kipimo. `hio::time` hutoa `sleep`, `timeout` na `interval`; `hio::topo` hutoa utambuzi wa topolojia, orodha ya viini vinavyotumika na kushikilia kiini.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` na `hio::tty` huonyesha aina za vekiti zinazolingana kwa utendakazi. `hio::time` hutoa `sleep`, `timeout` na `interval`; `hio::topo` hutoa ugunduzi wa topolojia, orodha ya viini vinavyotumika na uunganisho wa kiini.
 
 ## Kudhibiti kwa Vipimo
 
 | Kipimo       | Linawezesha pia                        | Uwezo mpya                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Wastani       | `macro`                         | `Runtime`, aliasi za mfumo na milango ya macro          |
-| `macro`    | Hakuna                              | `#[hio::main]`, `#[hio::test]`                       |
+| `macro`    | Hakuna                          | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Hakuna                              | `hio::sync` kanuni za usawazisho wa kiini kimoja     |
-| `mesh`     | Hakuna                              | `hio::mesh` muamukuzi wa kiini nyingi                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` mabafu ya kuzungusha na ya asynkoni      |
+| `sync`     | Hakuna                          | `hio::sync` kanuni za usawa wa kiini moja            |
+| `mesh`     | Hakuna                          | `hio::mesh` uzingatiaji wa kati ya viini             |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` njia za kuzuia na za usasa               |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Mfumo wa chini `net`             | `hio::net` misingi ya socket                           |
-| `tcp`      | `net`                           | `hio::tcp` mtiririko na kilauni wa TCP                |
-| `udp`      | `net`                           | `hio::udp` data gramu na mzunguko wa kutuma/kupokea   |
-| `uds`      | `net`                           | `hio::uds` socket ya eneo la Unix                     |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` msogeza                                    |
-| `fs`       | Mfumo wa chini `fs`             | `hio::fs` faili za asynkoni                           |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` mtiririko wa TLS                           |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` mteja wa HTTP                              |
+| `net`      | Mfumo wa nyuma `net`            | `hio::net` msingi wa socket                           |
+| `tcp`      | `net`                           | `hio::tcp` mtiririko wa TCP na usikiamivu            |
+| `udp`      | `net`                           | `hio::udp` ripoti za data na kutuma na kupokea kwa kundi |
+| `uds`      | `net`                           | `hio::uds` socket za eneo la Unix                     |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` kichunguzi                                 |
+| `fs`       | Mfumo wa nyuma `fs`             | `hio::fs` faili za usasa                               |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` mtiririko wa TLS                            |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` mteja wa HTTP                                |
 | `req-json` | `req`                           | Mwili wa ombi wa JSON                                 |
-| `signal`   | `hio_signal`                    | `hio::signal` mtiririko wa ishara                     |
-| `shm`      | `chan`                          | `hio::shm` hali ya pamoja                              |
-| `watch`    | Mfumo wa chini `watch`          | `hio::watch` ufuatiliaji wa directory na mount        |
-| `proc`     | Mfumo wa chini `proc`          | `hio::proc` mchakati mdogo                             |
-| `tty`      | Mfumo wa chini `tty`            | `hio::tty` taarifa za terminal                          |
+| `signal`   | `hio_signal`                    | `hio::signal` mtiririko wa ishara                      |
+| `shm`      | `chan`                          | `hio::shm` kumbukumbu ya pamoja                        |
+| `watch`    | Mfumo wa nyuma `watch`          | `hio::watch` usikiamivu wa kurasa na maingizo          |
+| `proc`     | Mfumo wa nyuma `proc`           | `hio::proc` mchakato mdogo                             |
+| `tty`      | Mfumo wa nyuma `tty`            | `hio::tty` taarifa za mtamshi                           |
 | `ext`      | `fs`, `net` ya kuongeza         | Chaguzi za faili na socket zinazoongezeka             |
 | `pass`     | `uds`                           | Upitishaji wa descriptor ya eneo la Unix               |
-| `bare`     | `hio_bare`                      | Mfumo wa chini wa bare metal                           |
+| `bare`     | `hio_bare`                      | Mfumo wa nyuma wa kisanduku                             |
 | `full`     | Zote                            | Ufungaji kamili                                       |
 
 `target_os = "none"` inaruhusu sehemu za `bare`, `net`, `fs` na `watch` pekee: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` na `mock` za mwenyeji hazitumiki kwenye bare metal, zikivunuliwa zitatuma `compile_error!` kwa upangaji wa wazi.

@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-DNS resolution layer ng hio. Nagpe-process ito ng domain query sa single-core async runtime, na hindi na ipinagpapasa ang `getaddrinfo` na synchronous blocking call sa thread pool. Ang mga socket ay galing sa [hio_net](https://docs.rs/hio_net), ang I/O driver contract ay galing sa [hio_trait](https://docs.rs/hio_trait).
+Ang DNS resolution layer ng hio. Tinatapos nito ang domain name queries sa loob ng single-core async runtime; hindi na idinudala ang `getaddrinfo` na synchronous blocking call sa thread pool. Ang mga socket ay galing sa [hio_net](https://docs.rs/hio_net), ang driver contract para sa send at receive ay galing sa [hio_trait](https://docs.rs/hio_trait)。
 
 Isinulat ang query packet sa fixed na stack buffer; ang response ay naipapares sa orihinal na packet. Ang resulta ng pag-parse ay naka-cache ayon sa TTL sa loob ng core, at ang mga concurrent query na magkaparehong pangalan ay isang beses lamang ang ipinadala na network packet. Ang dual-stack domain ay parallel na ipinapares ang `A` at `AAAA` ayon sa RFC 8305, at ginagaya ang connection gamit ang interleaved na listahan ng address.
 
 ## Mga Pangunahing Katangian
 
-- Codec na walang heap concatenation: ang `encode_query` ay isinusulat ang question sa 512-byte na stack array, ang `decode_reply` ay binabasa ang response sa orihinal na lugar. Ang compressed pointer ay strict na backward jump lamang; may limit sa bilang ng jump, target boundary, at haba ng pangalan. Ang malicious loop pointer ay `PointerLoop` o `MalformedPkt` ang result.
+- Heap-free na encode/decode: ang `encode_query` ay bumubuhos ng question sa 1232-byte stack array, kasama ang EDNS0 OPT record na nangungumusta ng 1232-byte UDP payload; ang `decode_reply` ay bumabasa sa lugar ang response at lumalaktaw sa OPT. Ang compressed pointers ay nagpapahintulot lamang ng strict backward jumps; may upper limit ang bilang ng jumps, ang target boundaries, at ang name length. Ang malisyong circular pointers ay magdudulot ng `PointerLoop` o `MalformedPkt`。
 - Compact na TTL cache: fixed-capacity na doubly-linked LRU, ang mga slot ay muling ginagamit mula sa free list; pagkatapos umabot ng limitasyon, hindi na lumalaki ang cache. Ang bawat entry ay narekor ang absolute expiry time; ang 1 Hz reclamation hook ang naglilinis ng mga expired entry.
 - Coalescing ng in-flight query: ang mga concurrent query ng parehong `(domain, type)` ay nagbabahagi ng isang `Notify`; ang unang caller lamang ang nagnenegosasyon sa network, ang mga sumunod na caller ay nababasa ang iresult pagkatapos gisingin. Kapag na-cancel ang leader, pinapalabas din ang timeout result; hindi mag-permanently hang ang mga nagsunod.
-- Dual-stack racing: sabay na tinatanong ang `AAAA` at `A`; ang family na unang matagumpay ay agad na ginagamit. Kapag unang matagumpay ang `A`, ang ibang family ay 50 millisecond na catch-up time ang nakuha; kapag may failure o empty ang isang family, ang ibang family ay naghihintay hanggang sa sarili niyang query timeout—hindi na-aaabot ang single-family failure. Sa pag-coonect, alternating ang IPv6 at IPv4; 250 millisecond ang interval bawat attempt. Kapag na-fail ang in-flight attempt, agad na inilalim ang next address; ang unang successful connection ay na-cancel ang lahat ng kalahating task at inu-recycle ang kanilang socket.
-- Dalawang path na UDP at TCP: ang normal na response ay via UDP; kapag naka-enable ang `tcp` feature at ang driver ay may `TcpDriver` implementation, ang response na may truncation flag ay awtomatikong nagiging TCP query na may two-byte length prefix.
-- System configuration: ang `load_system_cfg` ay nababasa ang `/etc/resolv.conf` at `/etc/hosts`. Kapag walang file, fallback sa `127.0.0.1:53` at empty na host table; magkakapare-parehong behavior sa sandbox at Miri environment.
+- Dual-stack racing: sabay-sabay ang paghahanap ng `AAAA` at `A`. Kapag mas mabilis ang `A`, may 50-millisecond grace period ang `AAAA`; kapag mas mabilis ang `AAAA`, patuloy ang `A` dahil pagkabigo ng lahat ng IPv6 na subok, ang natitira lamang ay ang IPv4 list bilang fallback. Kapag ang isang family ay nabigo o walang laman, ang kabilang family ay maghihintay hanggang sa sariling query timeout; hindi maabandona nang maaga dahil sa pagkabigo ng iisang family. Sa pagkakonekta, naka-sort sa IPv6 at IPv4 na naka-interleave, may 250-millisecond interval bawat subok; pagkabigo ng tanging in-flight attempt, agad na isisimula ang susunod na address, at ang unang matagumpay na connection ay magcancel ng lahat ng nasayang task at magre-claim ng kanilang socket。
+- Dalawang path ang UDP at TCP: ang ordinaryong response ay nasa UDP; ang name server socket at receive buffer ay in-reuse per server. Kapag na-enable ang `tcp` feature at ang driver ay nag-implement ng `TcpDriver`, ang mga response na may truncation flag ay awtomatikong lilingan sa two-byte length-prefixed na TCP query。
+- System configuration: ang `load_system_cfg` ay bumabasa ng `/etc/resolv.conf` at `/etc/hosts` sa Unix; sa Windows ay bumabasa ng `%SystemRoot%\System32\drivers\etc\hosts`, at palaging idadagdag ang loopback address ng `localhost`. Kapag nawawala ang mga file, nagre-fallback sa `127.0.0.1:53` at walang laman na host table; katulad ang behavior sa sandbox at Miri environment。
 
-## Istruktura ng Module
+## Layout ng mga file
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` at compressed pointer protection.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` at `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU slot table at in-flight query coalescing.
-- `src/resolver.rs`: `Resolver`—nangangasiwa sa host table, cache, UDP query, at TCP fallback.
+- `src/resolver/`: `Resolver`, responsableng host table, cache, UDP query at TCP fallback; `mod.rs` ang shared state at single query entry point, `future.rs` ang ready o pending na return type, `udp.rs` at `tcp.rs` ang dalawang transport path。
 - `src/eyeball.rs`: address interleaving, dual-stack resolution racing, at connection racing.
 - `examples/dns_resolve.rs`: buong demo ng resolution, address interleaving, at racing.
 
-## Mga Halimbawa ng Paggamit
+## Paggamit at interface
 
 Ang sumusunod na buo at maia-run na halimbawa ay korespond sa `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Hinahayag ang isang dual-stack domain at nagpapatupad ng racing sa nakuhang mga address。
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Ang program ay gumaganap sa deterministic memory backend: isang task ang sumisimba ng name server, ang resolver ay gumagamit ng simulated
+//! network sa pagpapadala at pagtanggap ng tunay na datagram, ang executor ay nagpapatuloy ng simulated clock. Kaya ang order ng mga printed address sa anumang
+//! platform ay pare-pareho。
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Kapag na-enable ang `--features tcp`, ang example ay nagpaparesol rin gamit ang [`hio_dns::connect_happy`]
+//! at nag-e-establish ng connection: agad na pinapa-retry nito sa TCP ang truncated na UDP response, tapos pinapatupad ang parehong connection racing。
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Ang port ng example connection。
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Ang TTL ng bawat response na isinubang ng example server。
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Binubuksan at tinatanggap ang isang unbound na streaming socket。
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Nagbubind ng isang datagram socket sa loopback temporary port。
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Nabubuo ang response flag word; opsyonal na i-set ang truncation flag。
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Ibinabalik ang question ng `query`, kasama ang isang loopback address answer。
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Ang EDNS0 OPT sa dulo ng query ay hindi iibabalik sa response。
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Sa `A` ay iisagot `127.0.0.1`, sa `AAAA` ay `::1`, hangga't hindi pa drop ang loop。
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Resolution Interface
 
-Ang `Resolver::resolve` ay nakuha ang value sa susunod na sequence: host table, TTL cache, in-flight coalescing, UDP query—na nagbabalik ng address list ng hiniling na type. Ang domain name ay iipinapa-convert sa lowercase at alisin ang trailing dot; ang IP literal ay direkta ang sarili ang ibinalik.
+Ang `Resolver::resolve` ay kumuha ayon sa host table, TTL cache, in-flight coalescing, at UDP query; ibinabalik nito ang address list ng requested type na `AddrList` (`SmallVec<[IpAddr; 4]>`, ang ordinaryong isa hanggang apat na address ay walang heap). Ang mga domain ay pinalalabas sa lowercase at tinanggal ang trailing dot; ang IP literal ay direktang ibinalik ang sarili。
 
-Ang `Resolver::resolve_auto` ay available kapag naka-enable ang `tcp` feature. Unang pumasa sa iisang UDP path; pagkatapos natanggap ang truncation flag, awtomatikong nagiging TCP query, at inia-record ang complete result sa iisang cache.
+Ang `Resolver::resolve_one` ay synchronous single-address probe sa parehong host table: kapag normalized na ang name at ang table entry ay nagma-map lamang ng isang address ng requested family, direktang ibinalik ang `IpAddr` nang walang future construction, angkop sa mga caller na alam na iisa lamang ang kailangan; sa ibang mga case, ibinalik ang `None`, at patuloy ang `resolve` sa pag-check ng cache at network。
+
+Ibinabalik nito ang `ResolveFuture`: single-address host table hit ay nakakalaktaw sa name normalization, tinatanggal ang single address lamang at inasemble at ibinalik sa unang poll; ang table lookup at assembleng ito ay in-inline sa caller; cache o ibang host table hits ay direktang nagbibigay ng result sa unang poll; tanging ang aktwal na pag-iss ng query ang nagbabayad ng boxing at transport overhead, at ang network state machine ay in-box bilang trait object, kaya hindi na nagdadala ang future type ng konkretong type parameter nito。
+
+Ang `Resolver::resolve_auto` ay available kapag na-enable ang `tcp` feature. Una niyang isusunod ang parehong UDP path; pag nakatanggap ng truncation flag, awtomatikong lilingan sa TCP query at isusulat ang kumpletong result sa iisang cache. Ang mga response na ni-trim ng kernel sa sariling buffer dahil sa overlong datagram, kaya walang truncation flag ngunit hindi ma-decode, ay iisip din sa TCP。
+
+Ang `Resolver::resolve_txt` ay naghahanap ng TXT records at ibinabalik ang lahat ng text blocks ng bawat record. Ang TXT ay hindi address answer, kaya't hindi pumapasok sa address cache。
 
 Ang `connect_happy` ay parehong nagre-resolve ng dual-stack address via `Resolver::resolve_auto`, kaya ang truncated na UDP response ay unang kumumpleto sa TCP bago pumasok sa connection racing.
 
@@ -194,11 +205,11 @@ Ang `Resolver::new` ay gumagamit ng system clock at default cache; ang `Resolver
 
 ## Codec Interface
 
-Ang `QType` ay kumakatawan sa `A` o `AAAA`. Ang `encode_query` ay isinusulat ang isang recursive query sa 512-byte array ng caller at ibinalik ang length; ang `decode_reply` ay ina-verify ang transaction ID, response bits, at compressed pointer—na kumukuha ng truncation flag, minimum TTL, at address records.
+Ang `QType` ay kumakatawan sa `A`, `AAAA`, o `TXT`. Ang `encode_query` ay sumusulat ng isang recursive query na may EDNS0 OPT sa 1232-byte array ng caller at ibinabalik ang length; ang `decode_reply` ay bumabalanse ang transaction ID, response bit, at compressed pointers, at nag-e-extract ng truncation flag, minimum TTL, at address records. Ang `decode_txt_li` ay nag-a-parse ng TXT records ng iisang message。
 
 ## Configuration Interface
 
-Ang `DnsCfg` ay naglilipat ng name server list, host table, single timeout, at retry rounds. Ang default timeout ay 250 millisecond; dalawang retry rounds.
+Ang `DnsCfg` ay nag-i-store ng name server list, host table, single timeout, at retry rounds. Default timeout ay 250 milliseconds, dalawang retry rounds. Ang `with_host_map` ay tumatanggap ng anumang value na maipapalit sa `AddrList`; ang `HashMap<String, Vec<IpAddr>>` at ang result ng `parse_host_file` ay direktang maaaring ipasok。
 
 Ang `parse_resolv_conf` at `parse_host_file` ay pure text parsing functions—hindi naka-access sa filesystem. Ang `load_system_cfg` ay nababasa ang platform files at nagpupuno sa configuration; kapag walang file, pinapanatili ang loopback server at empty host table.
 
@@ -210,7 +221,7 @@ Ang `DnsCache` ay naglilipat ng address list gamit ang `QueryKey` bilang key. An
 
 Ang `interleave_addr_li` ay nag-gagawa ng target address list na alternating sa IPv6 at IPv4.
 
-Ang `race_resolve` ay parallel na nagre-resolve ng two address families; ang unang dumating ay agad na ginagamit, ang ibang family ay 50 millisecond na catch-up time ang nakuha.
+Ang `race_resolve` ay parallel na nagre-resolve ng parehong address family. Kapag mas mabilis ang `A`, may 50-millisecond grace period ang `AAAA`; kapag mas mabilis ang `AAAA`, patuloy ang `A`, pinapanatili ang IPv4 fallback list。
 
 Ang `race_connect` ay isang-isang naglalakad ng connection attempts sa given interval; pagkatapos ang unang successful result na ibinalik, na-cancel ang remaining tasks.
 

@@ -12,7 +12,7 @@ The static kind is determined when the channel is created, and endpoints can swi
 - One-shot channel with a single atomic read-modify-write: `oneshot05` determines core ownership via separate exit flags on the sender and receiver, and a completed round performs no atomic operation on the receiver side; `OneshotPool` reuses cores to avoid repeated allocation.
 - Close broadcast: `NullQueue` carries no messages and only broadcasts that all senders have closed; `CloseHandle` is cloneable, and the receiver is woken when the last handle is released or `close` is called explicitly.
 - Compact wait group: `WaitGroup` packs the wait bits, guard count, and owner count into a single 64-bit atomic word; `guard` and guard destruction each perform one atomic update; `InlineWaitGroup` can be embedded directly.
-- Select routing primitives: `Select` uses a bitmap to register arrival events for up to 64 channels, and installs overflow words on demand beyond that, supporting both blocking and async waiting; when the active slots are of the same type, the entire round of scanning completes within a monomorphic function. `TypedSelect` uses monomorphic probing for same-type receive ends, eliminating the per-slot function pointer; `Multiplex` drains homogeneous channels according to each channel's weight.
+- Select routing primitives: `Select` uses a bitmap to register arrival events for up to 64 channels, and installs overflow words on demand beyond that, supporting both blocking and async waiting; when the active slots are of the same type, the entire round of scanning completes within a monomorphic function. `TypedSelect` pins the receiver type in its signature and runs the same round-robin path as `Select`, leaving the type parameter to reject a foreign receiver at compile time; `Multiplex` drains homogeneous channels according to each channel's weight.
 - Same-thread channels: `*_local_async` returns `!Send` endpoints; the compiler guarantees both ends stay on the same thread, so the core turns off all cross-core wakeup fences.
 - Choose the wakeup protocol by platform and capacity: when constructing an async endpoint, the protocol is determined by `barrier::light_barrier_free()` and capacity. Linux registers an accelerated `membarrier`; on Windows, large-capacity and unbounded endpoints use an asymmetric protocol of "zero hardware fences on the hot path + one process-level refresh on the parking side", while small capacity (`cap <= 8`) and other platforms keep symmetric SC, see `shared::async_sc_bounded`.
 - Optional runtime integration: with `rt` enabled, same-core wakeups are enqueued into a 0-atomic LIFO, timeouts reuse a 4KB timer wheel, and a 1Hz hook reclaims free blocks from the segmented queue.
@@ -43,7 +43,7 @@ Async endpoints do not depend on `rt`: `send` and `recv` generate zero-boxing fu
 - `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, an async node pinnable into a future, and inline `SingleWait`.
 - `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
 - `src/select.rs`: `Select`, `SelectMode`, `SelectToken`, and `SelectRx`.
-- `src/typed.rs`: the monomorphic round-robin selector `TypedSelect` and `TypedToken` for same-type receive ends.
+- `src/typed.rs`: the type-pinned `TypedSelect` shell over `Select` and its `TypedToken`.
 - `src/sel_state.rs`: the lock-free arrival bitmap and wait state shared by `Select` and `Multiplex`.
 - `src/mux.rs`: weighted bulk draining `Multiplex`, `Mux`, and `DEFAULT_WEIGHT`.
 - `src/oneshot.rs`: one-shot channels `OneshotTx`, `OneshotRx`, and the core pool `OneshotPool`.
@@ -203,7 +203,7 @@ Blocking waits use `try_select`, `select`, `select_timeout`; async waits use `se
 
 `SelectToken::slot_idx` reads out the slot number, `recv` takes the message from the corresponding receive end; if a token is dropped without being consumed, it releases the reserved slot.
 
-Use `TypedSelect` when multiple receive ends have the same type: slots store `&R` directly, and probing calls the receive end's monomorphic method without going through the `SelVtable` function pointer, with fairness the same as `SelectMode::Rr`. For same-type active slots, `Select` also merges the whole round of scanning into one monomorphic call, but its entry still goes through the operation table; for performance-critical same-type fan-in, prefer `TypedSelect`. Its interface is `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, and under `rt`, also `select_timeout_async`. `TypedToken::slot_idx` gives the slot, and `recv(&R)` takes the message.
+Use `TypedSelect` when the receive ends share one type: its signature pins that type, while the runtime work is `Select` in `SelectMode::Rr` — the same slots, bitmap, homogeneous sweep and wake protocol; the type parameter only rejects a foreign receiver at compile time. Its interface matches `Select`'s: `add`, `remove`, `active_cnt`, `try_select`, `select`, `select_timeout`, `select_async`, and under `rt`, also `select_timeout_async`. `TypedToken::slot_idx` gives the slot, and `recv(&R)` takes the message.
 
 The following demonstration corresponds to `examples/typed_select.rs`:
 

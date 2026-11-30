@@ -25,7 +25,7 @@ hio 的确定性混沌后端，为单核事件循环提供可复现的故障注�
 | `src/topo.rs`            | `MockTopo` 与固定的 12 处理器布局。                                           |
 | `src/fs.rs`              | `MockFs` 纯内存目录树与 `MockFile` 句柄。                                     |
 | `src/net.rs`             | `MockNet`、`MockBufPool`、`MockManagedBuf`、`MockSock` 与 `MockUnboundSock`。 |
-| `src/driver.rs`          | `MockDriver`、`MockPlatform`、操作队列与各类异步任务。                        |
+| `src/driver/`            | `MockDriver`、`MockPlatform`、操作队列与各类异步任务。                        |
 | `examples/mock_chaos.rs` | 完整演示：拓扑、零拷贝、取消、文件、租借缓冲、页回收与时钟。                  |
 
 ## 使用与接口

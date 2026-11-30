@@ -20,6 +20,7 @@ use ihash::HashMap;
 use libc::EV_RECEIPT;
 use libc::kevent64_s;
 
+#[cfg(feature = "net")]
 use super::DEAD_UDATA;
 #[cfg(feature = "signal")]
 use crate::signal::SignalState;

@@ -6,11 +6,11 @@ Cada cap s'activa sota demanda: xarxa (TCP/UDP/UDS), fitxers, DNS, TLS, client H
 
 ## Característiques principals
 
-- Dependència única: l'aplicació només escriu `use hio::...`; el backend i els paquets de domini s'assemblen estàticament per característiques, i la selecció de plataforma no recau en cada cridada.
+- Dependència única: l'aplicació només escriu `use hio::...`; els backends i els paquets de domini s'assemblen estàticament mitjançant features, i la selecció de plataforma no recau en cada crida.
 - Exclusivitat per nucli: un `Runtime` mana un nucli, les tasques no requereixen `Send`, i ni el conductor, ni el pool d'amortidors ni la cua travessen fils.
 - Àlies de plataforma estàtics: `PlatPlatform`, `PlatDriver`, `PlatTopo` i `PlatWake` s'acoblen al sistema objectiu en temps de compilació; el codi de negoci se monomorfitza en conseqüència.
 - Perfils de maquinari: `RuntimeBuilder` dedueix la profunditat del bucle, el mode d'espera i el límit del pool de bloqueig a partir de predefinicions i detecció de maquinari; `Runtime::profile` informa dels valors efectivament en vigor.
-- Doble mode d'entrada: `Runtime::block_on` per conduir a mà; `#[hio::main]` i `#[hio::test]` assemblen en temps de compilació una entrada mononucli o simètric multinucli.
+- Entrada bimodal: `Runtime::block_on` per a conducció manual; `#[hio::main]` i `#[hio::test]` munta en temps de compilació una entrada d'un sol nucli o d'un multiprocessador simètric.
 - Característiques ortogonals: xarxa, fitxers, DNS, TLS, HTTP, senyals, canals i malla entre nuclis tenen control de portada individual; els caps no activats no entren al gràfic de dependències.
 - Facilitat baremetal: amb `target_os = "none"` es compila amb `#![no_std]` + `alloc`, es mantenen els tipus de domini i s'elimina el `Runtime` exclusiu de l'amfitrió.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` i `#[hio::test]` es reexporten per [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sota la característica `macro`. Per defecte, `mode = "master"`; amb `mode = "each"` cada nucli executa una còpia pròpia i es retorna el valor del nucli 0.
+`#[hio::main]` i `#[hio::test]` són reexportats per [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) sota la feature `macro`. Per defecte, `mode = "master"`; quan `mode = "each"`, cada nucli executa una còpia pròpia i es retorna el valor del nucli 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Reexportació de mòduls
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` exposen, segons la característica, els tipus del crate corresponent. `hio::time` ofereix `sleep`, `timeout` i `interval`; `hio::topo` ofereix detecció de topologia, llista de nuclis disponibles i acoblament de nucli.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` exposen els tipus del crate corresponent segons la feature. `hio::time` ofereix `sleep`, `timeout` i `interval`; `hio::topo` ofereix detecció de topologia, llista de nuclis disponibles i vinculació a nucli.
 
 ## Control de portada de característiques
 
 | Característica | Activació conjunta            | Capacitat afegida                                    |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Per defecte  | `macro`                         | `Runtime`, àlies de plataforma i entrades de macros  |
-| `macro`     | Cap                             | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`      | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`      | Cap                             | Primordis de sincronització mononucli de `hio::sync` |
-| `mesh`      | Cap                             | Planificació entre nuclis de `hio::mesh`             |
-| `chan`      | `hio_chan/rt`                   | Canals de bloqueig i asíncrons de `hio::chan`       |
-| `bytes`     | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`       | Backend `net`                   | Base de socats de `hio::net`                         |
-| `tcp`       | `net`                           | Flux TCP i escolta de `hio::tcp`                     |
-| `udp`       | `net`                           | Datagrames i enviament/recepció per lots de `hio::udp` |
-| `uds`       | `net`                           | Socats de domini Unix de `hio::uds`                  |
-| `dns`       | `net`, `udp`, `sync`           | Analitzador de `hio::dns`                            |
-| `fs`        | Backend `fs`                    | Fitxers asíncrons de `hio::fs`                       |
-| `tls`       | `hio_tls/ktls`                  | Flux TLS de `hio::tls`                               |
-| `req`       | `tcp`, `dns`, `tls`, `fs`      | Client HTTP de `hio::req`                            |
+| `macro`    | cap                             | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | cap                             | `hio::sync` primitius de sincronització d'un nucli   |
+| `mesh`     | cap                             | `hio::mesh` programació entre nuclis                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` canals bloquejants i asíncrons          |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | backend `net`                   | `hio::net` base de sockets                            |
+| `tcp`      | `net`                           | `hio::tcp` fluxos i escolta TCP                      |
+| `udp`      | `net`                           | `hio::udp` datagrames i transferència en lot          |
+| `uds`      | `net`                           | `hio::uds` sockets de domini Unix                     |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` analitzador                                |
+| `fs`       | backend `fs`                   | `hio::fs` fitxers asíncrons                          |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` fluxos TLS                                 |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` client HTTP                                |
 | `req-json`  | `req`                           | Cos de sol·licitud JSON                              |
-| `signal`    | `hio_signal`                    | Flux de senyals de `hio::signal`                     |
-| `shm`       | `chan`                          | Memòria compartida de `hio::shm`                     |
-| `watch`     | Backend `watch`                 | Escolta de directoris i muntatges de `hio::watch`    |
-| `proc`      | Backend `proc`                  | Subprocs de `hio::proc`                              |
-| `tty`       | Backend `tty`                   | Informació de terminal de `hio::tty`                 |
+| `signal`   | `hio_signal`                    | `hio::signal` flux de senyals                         |
+| `shm`      | `chan`                          | `hio::shm` memòria compartida                         |
+| `watch`    | backend `watch`                 | `hio::watch` observació de directoris i muntatges     |
+| `proc`     | backend `proc`                  | `hio::proc` subprocessos                               |
+| `tty`      | backend `tty`                   | `hio::tty` informació de terminal                      |
 | `ext`       | Extensions de `fs`, `net`      | Opcions ampliades de fitxers i socats                |
 | `pass`      | `uds`                           | Passada de descriptors per domini Unix               |
-| `bare`      | `hio_bare`                      | Backend baremetal                                    |
+| `bare`     | `hio_bare`                      | backend bare-metal                                    |
 | `full`      | Tot                             | Assemblatge complet                                  |
 
 Amb `target_os = "none"` només es permeten les rebanades `bare`, `net`, `fs` i `watch`: el `Runtime` exclusiu de l'amfitrió, `chan`, `dns`, `mesh`, `signal`, `tls` i `mock` no estan disponibles en baremetal; si s'activen, es dona un diagnòstic clar mitjançant `compile_error!`.

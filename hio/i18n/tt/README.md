@@ -6,11 +6,11 @@
 
 ## Нигез үзенчәлекләр
 
-- Бер бәйләнеш: эшкәртүдә бары тик `use hio::...` языла; аркылык һәм өлкә пакетлары үзенчәлекләр аша статик җыела, платформа сайлавы һәр чакыруга төшми.
+- Бер генә бәйлелек: кушымта бары тик `use hio::...` яза, бэкенд һәм өлкә пакетлары фичалар аша статик җыела, платформа сайлавы һәр чакыруга төшми.
 - Чип аерымлыгы: бер `Runtime` бер чипне йөртә, бурычлар `Send` таләб итми; драйвер, буфер пул һәм тизмәләр өстәлләр аша узмый.
 - Статик платформа алиаслары: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` компиляция вакытында максат системасына бәйләнә, бизнес коды шуңа ярашлы мономорфлаша.
 - Аппарат дәрәҗәсе: `RuntimeBuilder` әйбәтләр һәм аппарат ачылуы буенча түңмә тирәнлеген, көтү ысулын һәм блоклану пулы чиген чыгара; `Runtime::profile` чындагы эшләүче кыйммәтләрне хәбәр итә.
-- Ике режим керүе: `Runtime::block_on` кулдан йөртү; `#[hio::main]` һәм `#[hio::test]` компиляция вакытында бер чип яки симметрик күп чип керүен җыя.
+- Ике режимлы керү: `Runtime::block_on` кул белән җәйли, `#[hio::main]` һәм `#[hio::test]` компиляция вакытында бер ядролы яки симметрик күп ядролы керүне җыя.
 - Ортогональ үзенчәлекләр: үзәк, файл, DNS, TLS, HTTP, сигнал, канал, чипләр арасындагы торка — һәрберсе аерым капкала; ачылмаган катламнар бәйләнеш графына керми.
 - Ирекле машина фасасы: `target_os = "none"` астында `#![no_std]` + `alloc` белән төзелә, өлкә типлары саклана, хуҗага махсус `Runtime` алына.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` һәм `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) аша `macro` үзенчәлеге астында кабат эңертелә. Тәүге `mode = "master"`; `mode = "each"` булса һәр чип берәр тапкыр йөртә, 0-нчы чипнең кыйммәтен кайтара.
+`#[hio::main]` һәм `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) тарафыннан `macro` фичасы аша кабат экспортлана. Билгесез `mode = "master"`; `mode = "each"` булганда һәр ядро үз копиясен җәйтергә килә, 0-нче ядроның кыйммәте кайтарыла.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Модульләрне кабат эңертеү
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` һәм `hio::tty` үзенчәлекләр буенча тиешле crate типларын ача. `hio::time` `sleep`, `timeout` һәм `interval` бирә; `hio::topo` топология ачылуын, эшләүчә чипләр тизмәсен һәм чипкә бәйләвен бирә.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` һәм `hio::tty` үз фичалары аша тиешле crate типларын тәкъдим итә. `hio::time` `sleep`, `timeout` һәм `interval` бирә; `hio::topo` топологияне ачыклау, ярарлы ядролар исемлеге һәм ядроларга бәйләү бирә.
 
 ## Үзенчәлек капкасы
 
 | Үзенчәлек   | Бергә ачыла                     | Яңа мөмкинлек                                        |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Тәүге      | `macro`                         | `Runtime`, платформа алиаслары һәм макрос керүе      |
-| `macro`    | Юк                              | `#[hio::main]`, `#[hio::test]`                        |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
-| `sync`     | Юк                              | `hio::sync` бер чип синхрон примитивлары              |
-| `mesh`     | Юк                              | `hio::mesh` чипләр арасындагы планлаштыру            |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` блоклана торган һәм асинхрон каналлар    |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
-| `net`      | Аркылык `net`                   | `hio::net` сокет нигезе                               |
-| `tcp`      | `net`                           | `hio::tcp` TCP агым һәм тыңлаучы                      |
-| `udp`      | `net`                           | `hio::udp` датаграмма һәм җыелып җибәрү/алып килү    |
-| `uds`      | `net`                           | `hio::uds` Unix домен сокетлары                       |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` резолвер                                   |
-| `fs`       | Аркылык `fs`                    | `hio::fs` асинхрон файллар                             |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS агым                                   |
+| `macro`    | Юк                              | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Юк                              | `hio::sync` бер ядролы синхронизация примитивлары    |
+| `mesh`     | Юк                              | `hio::mesh` ядролар аша җәелү                      |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` блоклагыч һәм асинхрон каналлар          |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | бэкенд `net`                    | `hio::net` socket нигезе                              |
+| `tcp`      | `net`                           | `hio::tcp` TCP агымнары һәм тыңлау                  |
+| `udp`      | `net`                           | `hio::udp` датаграммалар һәм партияле җибәрү/алучы  |
+| `uds`      | `net`                           | `hio::uds` Unix өлкә socketлары                      |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` резолвер                                  |
+| `fs`       | бэкенд `fs`                     | `hio::fs` асинхрон файллар                           |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS агымнары                               |
 | `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP клиент                                |
 | `req-json` | `req`                           | JSON сорав теле                                       |
-| `signal`   | `hio_signal`                    | `hio::signal` сигнал агым                             |
+| `signal`   | `hio_signal`                    | `hio::signal` сигнал агымнары                         |
 | `shm`      | `chan`                          | `hio::shm` уртак хәтер                                |
-| `watch`    | Аркылык `watch`                 | `hio::watch` каталог һәм тоташтыру тыңлавы            |
-| `proc`     | Аркылык `proc`                  | `hio::proc` ага процесслар                            |
-| `tty`      | Аркылык `tty`                   | `hio::tty` терминал мәгълүматы                        |
+| `watch`    | бэкенд `watch`                  | `hio::watch` директорияләр һәм монтаж тыңлавы        |
+| `proc`     | бэкенд `proc`                   | `hio::proc` алмашы процесслар                         |
+| `tty`      | бэкенд `tty`                    | `hio::tty` терминал мәгълүматлары                    |
 | `ext`      | `fs`, `net` киңәйтмәләре       | Киңәйтелгән файл һәм сокет опцияләре                  |
 | `pass`     | `uds`                           | Unix домен дескриптор тапшыру                         |
-| `bare`     | `hio_bare`                      | Ирекле машина аркылыгы                               |
+| `bare`     | `hio_bare`                      | чыгып торган (bare-metal) бэкенд                     |
 | `full`     | Бөтенсе                         | Тулы җыелма                                         |
 
 `target_os = "none"` бары тик `bare`, `net`, `fs` һәм `watch` кисәкләрен генә рөхсәт итә: хуҗага махсус `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` һәм `mock` ирекле машинада эшли алмый, ачылганда `compile_error!` аша ачык диагностика бирелә.

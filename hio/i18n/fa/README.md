@@ -6,11 +6,11 @@
 
 ## ویژگی‌های محوری
 
-- وابستگیِ واحد: برنامه فقط `use hio::...` می‌نویسد؛ بک‌اند و بسته‌های حوزهٔ کاربرد از طریق ویژگی‌ها به‌صورت ایستا مونتاژ می‌شوند و انتخاب پلتفرم به هر فراخوانی تفکیک نمی‌شود.
+- وابستگی واحد: اپلیکیشن تنها `use hio::...` را می‌نویسد؛ بک‌اند و بسته‌های حوزه از طریق ویژگی‌ها به‌صورت ایستا مونتاژ می‌شوند و انتخاب پلتفرم به هر فراخوانی منتقل نمی‌شود.
 - انحصارِ هسته‌ای: یک `Runtime` یک هسته را درایو می‌کند، وظایف `Send` را لازم ندارند، و درایور، استخر بافر و صف‌ها هرگز بین رشته‌ای نیستند.
 - مستعارِ پلتفرمی ایستا: `PlatPlatform`، `PlatDriver`، `PlatTopo` و `PlatWake` در زمان کامپایل به سیستم هدف متصل می‌شوند و کد کسب‌وکار بر اساس آن‌ها تک‌نمونگی می‌شود.
 - پله‌های سخت‌افزاری: `RuntimeBuilder` بر اساس پیش‌تنظیم و شناسایی سخت‌افزاری عمق حلقه، روش انتظار و سقف استخر مسدودکننده را استنتاج می‌کند؛ `Runtime::profile` مقادیر مؤثر واقعی را گزارش می‌دهد.
-- ورودیِ دوگانه: `Runtime::block_on` برای درایو دستی؛ `#[hio::main]` و `#[hio::test]` در زمان کامپایل ورودی تک‌هسته یا متقارنِ چندهسته را مونتاژ می‌کنند.
+- ورودی دوگانه‌حالت: `Runtime::block_on` برای هدایت دستی است؛ `#[hio::main]` و `#[hio::test]` در زمان کامپایل ورودی تک‌هسته یا چند‌هسته متقارن را مونتاژ می‌کنند.
 - ویژگی‌های متعامد: شبکه، فایل، DNS، TLS، HTTP، سیگنال، کانال و شبکهٔ بین‌هسته‌ای هرکدام دروازه‌بندی جداگانه دارند و لایه‌های غیرفعال به نمودار وابستگی نمی‌آیند.
 - رُخسِ برهنه: با `target_os = "none"` از طریق `#![no_std]` + `alloc` کامپایل می‌شود، انواع حوزهٔ کاربرد حفظ می‌شوند و `Runtime` اختصاصی میزبان حذف می‌گردد.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` و `#[hio::test]` توسط [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) زیر ویژگی `macro` بازخروجی داده می‌شوند. پیش‌فرض `mode = "master"` است؛ با `mode = "each"` هر هسته یک نسخه اجرا می‌کند و مقدار هستهٔ ۰ را برمی‌گرداند.
+`#[hio::main]` و `#[hio::test]` توسط [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) تحت ویژگی `macro` بازتوزیع می‌شوند. پیش‌فرض `mode = "master"` است؛ هنگامی که `mode = "each"` باشد، هر هسته یک نسخه اجرا می‌کند و مقدار هستهٔ ۰ برگردانده می‌شود.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### بازخروجیِ واحدها
 
-`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و `hio::tty` بر اساس ویژگی‌ها انواع بسته‌های معادل را ارائه می‌دهند. `hio::time` شامل `sleep`، `timeout` و `interval` است؛ `hio::topo` شناسایی توپولوژی، فهرست هسته‌های در دسترس و پیوند به هسته را ارائه می‌کند.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و `hio::tty` بر اساس ویژگی‌ها انواع crate متناظر را در دسترس قرار می‌دهند. `hio::time` شامل `sleep`، `timeout` و `interval` است؛ `hio::topo` کشف توپولوژی، فهرست هسته‌های در دسترس و اتصال به هسته را فراهم می‌کند.
 
 ## دروازه‌بندیِ ویژگی‌ها
 
 | ویژگی       | فعال‌سازیِ وابسته                     | قابلیتِ افزوده                                              |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | پیش‌فرض      | `macro`                             | `Runtime`، مستعارهای پلتفرم و ورودی‌های ماکرو              |
-| `macro`     | ندارد                               | `#[hio::main]`، `#[hio::test]`                              |
-| `mock`      | `hio_mock`                          | `MockRuntime`، `MockRuntimeBuilder`، `run_each_mock`         |
-| `sync`      | ندارد                               | ابتدایی‌های همگام‌سازی تک‌هستهٔ `hio::sync`                   |
-| `mesh`      | ندارد                               | برنامه‌ریزی بین‌هسته‌ای `hio::mesh`                           |
-| `chan`      | `hio_chan/rt`                       | کانال‌های مسدودکننده و ناهم‌زمانِ `hio::chan`                |
-| `bytes`     | `hio_buf/bytes`                     | `ByteBuf`، `ByteBufMut`                                      |
-| `net`       | بک‌اند `net`                        | زیرساختِ سوکت‌های `hio::net`                               |
-| `tcp`       | `net`                               | جریان و گوش‌دهندۀ TCP در `hio::tcp`                         |
-| `udp`       | `net`                               | بسته‌های داده و فرستادن/دریافت دسته‌ای در `hio::udp`         |
-| `uds`       | `net`                               | سوکت‌های دامنهٔ Unix در `hio::uds`                           |
-| `dns`       | `net`، `udp`، `sync`               | تحلیل‌گرِ `hio::dns`                                        |
-| `fs`        | بک‌اند `fs`                         | فایل‌های ناهم‌زمانِ `hio::fs`                               |
-| `tls`       | `hio_tls/ktls`                     | جریان‌های TLS در `hio::tls`                                 |
-| `req`       | `tcp`، `dns`، `tls`، `fs`         | کلاینت HTTP در `hio::req`                                   |
+| `macro`    | —                              | `#[hio::main]`، `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`، `MockRuntimeBuilder`، `run_each_mock` |
+| `sync`     | —                              | `hio::sync` ارجع‌سازهای همگام‌سازی تک‌هسته           |
+| `mesh`     | —                              | `hio::mesh` زمان‌بندی بین‌هسته                        |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` کانال‌های مسدودکننده و ناهمگام           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
+| `net`      | بک‌اند `net`                      | `hio::net` لایهٔ پایهٔ سوکت                            |
+| `tcp`      | `net`                           | `hio::tcp` جریان و گوش‌کردن TCP                     |
+| `udp`      | `net`                           | `hio::udp` پکت‌های داده و ارسال/دریافت دسته‌ای       |
+| `uds`      | `net`                           | `hio::uds` سوکت حوزهٔ Unix                            |
+| `dns`      | `net`، `udp`، `sync`            | `hio::dns` تحلیل‌گر                                   |
+| `fs`       | بک‌اند `fs`                       | `hio::fs` فایل‌های ناهمگام                            |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` جریان TLS                                 |
+| `req`      | `tcp`، `dns`، `tls`، `fs`       | `hio::req` مشتری HTTP                                |
 | `req-json`  | `req`                               | بدنهٔ درخواست JSON                                           |
-| `signal`    | `hio_signal`                        | جریانِ سیگنال‌های `hio::signal`                             |
-| `shm`       | `chan`                               | حافظهٔ مشترکِ `hio::shm`                                    |
-| `watch`     | بک‌اند `watch`                       | نظارت بر دایرکتوری و نقطهٔ اتصال در `hio::watch`            |
-| `proc`      | بک‌اند `proc`                        | فرآیند فرزند در `hio::proc`                                 |
-| `tty`       | بک‌اند `tty`                         | اطلاعات ترمینال در `hio::tty`                               |
+| `signal`   | `hio_signal`                    | `hio::signal` جریان سیگنال                            |
+| `shm`      | `chan`                          | `hio::shm` حافظهٔ مشترک                                |
+| `watch`    | بک‌اند `watch`                    | `hio::watch` گوش‌کردن به پوشه و مونت                  |
+| `proc`     | بک‌اند `proc`                     | `hio::proc` فرایند فرزند                               |
+| `tty`      | بک‌اند `tty`                      | `hio::tty` اطلاعات ترمینال                            |
 | `ext`       | افزونه‌های `fs`، `net`              | گزینه‌های افزونهٔ فایل و سوکت                                |
 | `pass`      | `uds`                               | انتقال آیدیِ سوکتِ Unix                                      |
-| `bare`      | `hio_bare`                           | بک‌اندِ برهنه                                                |
+| `bare`     | `hio_bare`                      | بک‌اند رایانه بدون سیستم‌عمل‌افزاری (bare-metal)        |
 | `full`      | همه                                  | مونتاژِ کامل                                                 |
 
 `target_os = "none"` فقط برش‌های `bare`، `net`، `fs` و `watch` را مجاز می‌داند: `Runtime` اختصاصی میزبان، `chan`، `dns`، `mesh`، `signal`، `tls` و `mock` در حالت برهنه در دسترس نیستند و فعال‌سازی آن‌ها با `compile_error!` تشخیصِ صریح می‌دهد.

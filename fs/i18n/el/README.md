@@ -1,5 +1,3 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
 Το ασύγχρονο επίπεδο συστήματος αρχείων του hio.
@@ -21,31 +19,30 @@
 - Οδηγός ως πλαίσιο: το `OpenOpt::new(driver)` θυμάται τον οδηγό και το `open` επιστρέφει άμεσα `File`. Το `File` υλοποιεί ταυτόχρονα `AsyncReadAtRent`, `AsyncWriteAtRent` και `AsDriverFile`· η ανάγνωση με μετατόπιση δεν προωθεί τον δείκτη και πολλοί αναγνώστες μπορούν να μοιραστούν το ίδιο handle.
 - Τριεπίπεδη συγχρονισμός: το `sync_data` εξάγει μόνο δεδομένα, το `sync_barrier` εξάγει δεδομένα και μετα-δεδομένα στο δίσκο, το `sync_all` φτάνει πέρα από το write cache της συσκευής (στο macOS είναι `F_FULLFSYNC`).
 - Αυτόματη συναρμολόγηση sector: το `DirectBufWriter` κρατά εσωτερικά ένα sector-aligned buffer· όταν γεμίζει πλήρης sector, τον εξάγει άμεσα στο δίσκο. Στο `flush`, το τελευταίο μερικό κομμάτι συμπληρώνεται ανάλογα με το `FlushMode` — είτε zero-fill, είτε ανάγνωση του αρχικού sector για διατήρηση των bytes της ουράς του. Στη θερμή διαδρομή δεν υπάρχει heap allocation.
-- Ροή ανάγνωσης/εγγραφής με pool: τα `FileBufReader` και `FileBufWriter` δανείζονται κομμάτια από το [BufPool](https://docs.rs/hio_buf) κατά τη ζήτηση· άδειο κομμάτι επιστρέφει άμεσα και idle handle δεν καταλαμβάνει μνήμη.
+- Δεξαμενοποιημένη ροή αναγνώσης/εγγραφής: το `FileBufReader` και το `FileBufWriter` δανείζονται μπλοκ από το [BufPool](https://docs.rs/hio_buf) ανά ζήτηση, τα επιστρέφουν μόλις αδειάσουν, και τα αδρανή handles δεν καταλαμβάνουν μνήμη.
 - Zero-copy χωρίς σταυρωτές εξαρτήσεις: το `send_file` απαιτεί μόνο `SendFileDriver`, `AsDriverFile` και `AsDriverSock`· πρώτα επαληθεύει ότι αρχείο και socket προέρχονται από τον ίδιο οδηγό, στη συνέχεια παραπέμπει στο backend για τριγύρισμα `sendfile`, `SPLICE` ή `TransmitFile`. Η παρούσα πακέτο δεν εξαρτάται από κανένα πακέτο δικτυακού πρωτοκόλλου.
 - Γραμμική ιδιοκτησία λαβής: το `close` καταναλώνει τη λαβή και περιμένει το ασύγχρονο κλείσιμο του οδηγού· ο καταστροφέας, μέσω `file_drop`, απελευθερώνει τη λαβή συγχρονικά στη νήμα κλήσης, με μηδενική αλλοκατιον και χωρίς εξάρτηση από εκτελεστή.
 
-## Δομή μονάδων
+## Διάταξη αρχείων
 
-- `src/error.rs`: τα variants `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` του `FsError`, το alias `Result` και η μετατροπή σε `std::io::Error`.
+- `src/error.rs`: τα κλάδη `Io`, `InvalidSectorSize`, `DriverMismatch` του `FsError`, το alias `Result` και η μετατροπή σε `std::io::Error`.
 - `src/opt.rs`: ο catenated builder του `OpenOpt`, καλύπτωντας ανάγνωση/εγγραφή, δημιουργία, αποκλειστική δημιουργία, truncation, προσθήκη, direct write, χωρίς cache και bits δικαιωμάτων.
 - `src/file.rs`: άνοιγμα του `File`, μεταφορές σταθερής θέσης, ανάγνωση γέμισης και εγγραφή εκκένωσης, συγχρονισμός, truncation, επιφύλαξη, οδηγίες, μετα-δεδομένα και κλείσιμο.
 - `src/op.rs`: ελεύθερες συναρτήσεις για ανάγνωση/εγγραφή ολόκληρου αρχείου και διαχείριση καταλόγου, λαμβάνοντας οδηγό και διαδρομή.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` και `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` και `FileBufWriter`, κοινός βρόχος επανάληψης διακοπής και προσωρινής αποθήκευσης.
+- `src/watch.rs`: `FileWatch`, περιορίζει την παρακολούθηση καταλόγου σε ένα μόνο όνομα αρχείου.
 - `src/send_file.rs`: `send_file` και `send_file_fallback`.
 - `examples/fs_direct.rs`: πλήρης επίδειξη εγγραφής ακριθών μη-ακεραίων κομματιών σε μη bufferized τρόπο, με επαναανάγνωση μέσω pooled αναγνώστη για επαλήθευση.
 
-## Παράδειγμα χρήσης
+## Χρήση και διεπαφή
 
 Το παρακάτω πλήρες εκτελεστό παράδειγμα αντιστοιχεί στο `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Εγγραφή θραυσμάτων περιττού μήκους σε αρχείο χωρίς buffer μέσω γραφέα ευθυγράμμισης τομέα, και ξανά αναγνώρωση μέσω δεξαμενοποιημένου αναγνώστη.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Ο mock backend κρατά ολόκληρο το παράδειγμα στη μνήμη, οπότε δεν χρειάζεται να αγγίξει πραγματικούς deskriptores για να εκτελεστεί σε οποιοδήποτε περιβάλλον. Κάθε future οδηγείται από
+//! τον μικρό βρόχο παρακάτω, που τα οδηγεί, χωρίς να χρειαστεί crate εκτελεστή.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Μεγέθη θραυσμάτων που δίνονται στον γραφέα, κανένα δεν είναι ευθυγραμμισμένο σε τομέα.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Ο κατάλογος όπου γράφει το παράδειγμα.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Polling του `fut` μεταξύ βημάτων του βρόχου, ώσπου να ολοκληρωθεί.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Πριν ο backend δηλώσει υποστήριξη, ο mock backend απορρίπτει το άνοιγμα χωρίς buffer.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Θραύσματα任意 μήκους που ραπώνονται ροή σε ολόκληρους τομείς.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Αποκοπή της zero-padding του τελευταίου τομέα, επαναφορά στο λογικό μήκος.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Αναγνώρωση ανά ένα μπλοκ δεξαμενής, δίνοντας ακριβώς εκείνα τα bytes.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-Το `raw_opt` εξάγει το υποκείμενο `hio_trait::OpenOpt`, το `driver` εξάγει τον δεσμευμένο οδηγό.
+Το `raw_opt` αποκτά το υποκείμενο `hio_trait::OpenOpt`, το `driver` αποκτά τον δεσμευμένο driver.
 
 ### Μεταφορές σταθερής θέσης και διαχείριση αποθήκευσης
 

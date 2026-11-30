@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio runtime-ийн буферийн суурь давхарга; ган ядраар ажилдаг үйл явцын тойрогт хувьцаасан хадгалалт, нягт харагдах хэсэг, атом биш локаль эзэнлэл, хуудасны хуваасан блок пул, хайрцалалгүй унш-бичих композер нийлүүлнэ.
+hio runtime-ийн буфер суурь давхарга; нэг цөмтэй нөхөн хугацааны эргэлтэд зайг харах хадгалалт, нягт харагдахуйл, атом биш нутагт эзэн, хуудасны зайг харах хуудас блокын нөөц, болон хайлшгүй унших-бичих нэгтгэгч болгож нийлүүлнэ.
 
-Гүйцэтгэлт унш-бичих дуудлага ядрал буферийг барьж байх үед хэрэглэгч төлөвт ганцаарчилсан зааварчлал үлдээхгүй; буцахад буферийг үндсэндээ буцааж өгнө. `hio_buf` эдгээр хязгаарлалтыг төрлөөр тогтоосон: хаяг амьдралын хугацаанд тогтвортой, эзэнлэлийг бүрэн гаргаж өгч дахин бүтээн, хохирох эсвэл цуцлахад хуваариулалт алдагддаггүй.
+Дүүргэгч хэлбэрийн унших-бичих дуудлагад kernel буферийг хадгалж байх үеэр хэрэглэгч төлөмд өрсөлдөөн бус зөвхөн хувь нөөц үлдээх боломжгүй, буцаж ирэхэд буферийг хуучин байдалаагай буцааж өгөх ёстой. `hio_buf` эдгээр хязгаарлалтуудыг төрлөөр баталгаажуулна: хаяг нь амьд байдалын явцад тогтвортой, эзэн бүрэн өгөгдөж дахин бүтээгдэх, алдаа эсвэл цуцлахад хуваарилагдах дутуу гарахгүй.
 
 ## Үндсэн онцлогууд
 
@@ -12,30 +10,36 @@ hio runtime-ийн буферийн суурь давхарга; ган ядра
 - Хаяг тогтвортой: дотоод бие ядралд өгөхөөс өмнө хуваах давхаргад дээшлэгдэнэ, токен шилжүүлэхэд зааварчлал хүчингүй болохгүй.
 - Нягт харагдах хэсэг: зурвасыг `u32`-ээр хадгална, давтагдсан хуваарилахад нэмэлт хуваариулалт хийхгүй.
 - Атом биш тоолох: ган ядраар дэлхийн тоогоор эзэнлэлийн тоог хадгална, атом зааварчлал хэрэглэхгүй.
+- Нягт өөрчлөгдөх боломжтой эзэн: `LocalBufMut` нь тэмдэглэгдсэн `Backing`-ээр "нээлттэй хуваарилалт" ба "хуваагдах толгойг" 32 байтанд багтаасан, урд захын буцааж авахад өөр нэг суурь хаягийн талбар шаардагдахгүй болсон.
+- Нэг хуваарилалтаар түгжих: `LocalBufMut::with_shared_cap` нь толгой болон ачааллыг шууд хуваарилж, дараа нь `freeze` нь зөвхөн өмнөх толгойг өгч, хоёр дахь хуваарилалтыг хомхлуулна.
+- Идэвхтэй блокын тоо: `BufPool::total_live_block_cnt` нь таван хэмжээний зэргийн ашиглалтад байгаа блокын тоог нэгтгэнэ.
 - Пулын хайрцалалгүй нууцаар: саатгал зөвхөн эзэнлэлийг шилжүүлнэ, блок сүүлийн харагдах хэсэг чөлөөлөгдөхөд буцаж өгнө.
 - Чөлөө татах: идэвхтэй өндөр түвшинд ялгахад зураглалыг хасах эсвэл тогтмол хуудсыг гүйцэтгэл дээр нь хаяхыг шийднэ.
+- Хуудасны хэмжээг нэгтгэх: `page_byte` нь процессын суурь хуудсыг уншдаг, `io_align` нь суурь хуудас болон `ALIGN_4K`-ийн ихийг авдаг, `page_round_up` / `page_round_down` нь хуудас блокын зэрэглэлт болон буцааж авах хуваарилалтад ашиглагдана; Apple Silicon-ийн 16 КиБ хуудас 4 КиБ болгон үзэгдэхгүй.
 - Хохироход буферийг алдагддаггүй: композер алдаа болон буферыг хамтдаа буцааж өгнө.
 - Сонгосон `bytes`: `Bytes` ба `BytesMut`-ийн багана нийлүүлнэ.
+- Өгөгдөгдөө `no_std` + `alloc`: ОУСгүй зорилгоор мөн компилячлах боломжтой, `std` нь зөвхөн стандарт сангийн алдаа хувиргалтыг нэмэгдүүлнэ.
 
 ## Файлын байрлал
 
 - `src/lib.rs`: модулийн гаралт, бүх нийтлэг төрлүүд crate-ийн үндсээс импортлогддог.
 - `src/error.rs`: `BufError` ба `io::Error` рүү хөрвүүлэлт.
-- `src/sys.rs`: нууц системийн дуудлага, том хуудасны зааварчлал, блок хуудасны зураглал ба чөлөөлөх, тогтмол хуудас хаях.
+- `src/sys.rs`: Бичил систем дуудлага болон хуудасны хэмжээний кэш, том хуудасны сануулга, хуудас блокын зэрэглэлт болон чөлөөлөх, байнгын хуудасны хаягдуулах.
 - `src/raw.rs`: `IoPair`, мөн сонгосон `bytes` хамаарал дор `ByteBuf` ба `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` ба `AlignedBuf`.
 - `src/slice.rs`: `Slice` ба унш-бичих талын хуваарилах үүрэгтүүд `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` ба токен `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ба `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` ба `ManagedBuf`, сүлжээний хойд талын хуваагдсан хүлээн авах буферийг дахин ашиглахад зориулагдсан; `new` нь бүтээх үед `buf_len`-г хэмжээний зэргэд хуваасан болон кэшлэх, `acquire` нь зөвхөн уг зэргээр блок заах, хамгийн их зэргийг хэтэрвэл дэмжигдэхгүй гэж мэдээлнэ.
 - `src/comb.rs`: дөрвөн композер үүрэг, мөн `copy_managed` ба `copy_managed_pooled`.
 - `examples/buf_basic.rs`: бүрэн ажилладаг дэлгэрэнгүй тайлбар.
 
 ## Ашиглалт ба холбоо
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf`-ын гол мөрөн дотроо шалгах: зайг харах хадгалалт болон нягт харагдахуйл, атом биш нутагт эзэн,
+//! хуудасны зайг харах хуудас блокын нөөц, болон зээлэх хэлбэрийн урсгал нэгтгэгч,
+//! бүгд хуваасан загварчлалт уулзлалт дээрх энгийн нэг файл бүтээгчээр удирдагдана.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Өнөөгийн хэрэглэгч дээрх `fut`-г дуустал явуулна.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Доорх загварчлалт уулзлалтуудын аль нь мэдэгдэлтэйгүүдгүй дуусна, ганц эргэлт л хангалттай.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Хуваасан эх: нэг `read`-д дотор `frag` байт хүртэл өгнө.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: Ачааллын `pos`-аас эхлэн `take` тоон унших боломжтой байттай,
+    // Зорилго буфер `buf_cap()` тоон бичих боломжтой байттай.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: Дээрх хуулбар нь яг зөвхөн өмнөх `take` багыг анхны утгаар бүрэн ашиглаж өглөө.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Хуваасан зорилго: нэг `write`-д дотор `frag` байт хүртэл хүлээн авна.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: Хуваахад бүх өөрийн буфер нэг хүчинтэй бичлэгтэй холбогддог,
+      // `take` нь мөн унших боломжтар бүс дотор байна.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` нь энэ дуудлаганд цорын ганц буцаахгүй токен юм.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Хуваагдсан эх: `fill_buf` нь дотор `frag` байт хүртэлх цонхыг зээлж өгнө.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Зайг харах хадгалалт болон нягт харагдахуйл. `slice_mut` нь бичих боломжтар цонх нээх,
+  // `read_exact` нь түүнийг дүүргэх, `into_inner` нь эзэнийг буцаах, дараа нь `slice`
+  // анхны утгаар бүрэн ашиглаж өглөө өмнөд бусыг унших, хоёр дахь хуваарилалт хийхгүй.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Хөө өөрийн буферийг нэг тархсан цуглуулга вектор болгон нэгтгэх, нэг дуудлаганд хэрэглэх.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Нутагт эзэн. Түгжигдсэн өмнөд болон түгжигдсэн сүүлийн хэсэг нь нэг хуваарилалтыг хуваалцдаг,
+  // Хэсгэл болгон хуулбар үүсгэхгүй, блок цорын ганц эзэн болох үед буцаж авна.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Хуудас блокын нөөц. Хамгийн бага тохиромжтой зэргийн нэг блок авч, хуваасан уншилгаар дүүргэж хуулбаргүйгээр түгжих;
+  // Түгжигдсэн харагдахуйл задлахад блок буцаж өгнө, чөлөөтэй хуудас блокын бүс нь дараагийн чирэхэд зэрэглэлтийг хасах.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Зээлэх нэгтгэгч. `read_exact` нь хуваасан эхийг дүүргэх, `write_all` нь хуваасан зорилгыг хоослох,
+  // `copy_managed_pooled` нь хуваагдсан уншигчийн цонхыг ижил нөөцлөгдөн блок дээр дамжуулна.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Бүрэн ажилладаг дэлгэрэнгүй тайлбар [examples/buf_basic.rs](../../examples/buf_basic.rs) хаягт байна.
+Бүрэн ажиллуулах нь загварчилсан дэлгэрэнгүй [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs)-д харна уу.
 
 ## Холбоо
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: боломжтой хэмжээ, харагдах урт болон хоосон шалгах.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: эхний байтын хаяг болон харагдах эхний хэсэг.
 - `clear` / `truncate` / `set_len`: бүх баитаа нуух, хогцлох, харагдах уртыг тохируулах; `set_len` нь `unsafe`, боломжтой хэмжээгээс давбал боломжтой хэмжээнд хогцлогдсон.
-- `hint_hugepage`: ядралаас том хуудсараар уг хуваариулалтыг дэмжихийг хуулна, `false` нь дэмжигдэхгүй, үл хүлээн авсан эсвэл зааварчлалын байт байхгүйг илэрхийлнэ.
 
 Хоосон утга нь хаяг `ALIGN_4K`-тэй сул зааварчлал ашиглах бөгөөд тэг урттай хуваасан хэсэг хэвээр үнэн бөгөөд `Deref`, `AsRef` болон `AsMut` нь харагдах эхний хэсэгтэй зөвлөх. `IoBuf` токен нь хаяг, боломжтой хэмжээ, урт болно, `IoBufMut` нь бүх боломжтой хэмжээг ядралд өгнө.
 
 ### Нягт харагдах хэсэг
 
-`Slice<B>` нь доод буферийн дээр `start..end` хадгалж, хоёр зурвасыг `u32`-д дарсан, `Slice<Vec<u8>>` яг 32 байт, дахин хуваарилахад хуваариулалт хийхгүй.
+`Slice<B>` нь суурь буферийн дээр `start..end`-г хадгална, хоёр зөрүүг `u32`-д багтаасан, `Slice<Vec<u8>>` нь 64 бит зорилтод яг 32 байт, 32 бит зорилтод 20 байт, дахин хуваахад хуваарилалт хийхгүй.
 
 - `Slice::new` / `new_mut`: тус бүр эхлэсэн эхний хэсэг ба бичих боломжтой хэмжээгээр зурвасыг шалгана; зурвасны бугаа `BufError::SliceOutOfBound` буцааж өгнө, сүүлийн зурвас `u32`-д хамрагдахгүй байхад `CapOverflow` буцааж өгнө.
 - `into_inner` / `as_inner` / `as_inner_mut`: эзэнлэлийг авах эсвэл зээлэх, хойд хоёр нь харагдах хэсгээс гадуур гарах болно.
 - `start` / `end` / `range`: доод буфер дэх харагдах хэсгийн тусгай зурвас.
-- `sub_slice` / `sub_slice_mut` / `flatten`: дахин хуваарилах эсвэл давхар харагдах хэсгийг нэг давхар болгон нийлүүлэх.
+- `flatten`: Хоёр давхар харагдахуйлийг нэг давхар болгон нэгтгэх, зөрүү нь хамгийн гадны буфер хэрхэн яг байдаг.
 - `IoBufExt::try_slice` / `slice`: тус бүрийн унших буфер харагдах хэсэг хуваарилах, `slice` зурвасны бугаа гэмтэл үүсгэнэ.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: тус бүрийн бичих буфер бичдэг харагдах хэсэг хуваарилах.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` нь ядралд өгдөг токен; `LocalBufMut`-ийн `into_raw` нь харагдах эхний хэсгийг өгнө, `into_raw_mut` нь бүх боломжтой хэмжээг өгнө.
 
+### Хуудасны хэмжээ болон зай
+
+`ALIGN_4K` (4096) нь зөвхөн шууд I/O-ийн хамгийн бага зайг харах юм, kernel-ийн суурь хуудастай тэнцэхгүй: Apple Silicon-ийн суурь хуудас нь 16 КиБ, зарим arm64 Linux нь 64 КиБ. `PageArena`-ийн зэрэглэлтийн урт, `discard_range`-ийн буцааж авах хуваарилалт болон хойд талын `F_NOCACHE`/шууд бичих зөрүү нь суурь хуудаас шалж тооцох ёстой.
+
+- `page_byte`: Өнөөгийн процессын суурь хуудас, Unix-д `sysconf(_SC_PAGESIZE)`-аар шийдэх; `feature = "std"`-ийг `OnceLock`-өөр зөвхөн нэг удаа кэшлэх, `no_std + alloc` бүтээх үед бүх асуулт кэшлэхгүй, `OnceLock` хэрэглэхгүй; Windows, Miri болон мөн чанаргүй зорилгод `ALIGN_4K`-д урьдчилан авч.
+- `io_align`: `ALIGN_4K.max(page_byte())`, шууд I/O болон тайлбар хэмжээний кэшгүй дамжуулалт нь нэгдэн энэ нарийвчлалыг ашиглана.
+- `page_round_up` / `page_round_down`: Уртыг дээш/доош бүтэн суурь хуудастай хуваах; дээш хуваах үед хэтэрхэд `usize::MAX`-д хуваах, хуваарилалт шаардагдах үед бүтцийн шалгалтаар хориглож.
+- `PageArena`: `try_new` нь багтаамжийг дээш бүтэн суурь хуудаастай хуваах, `len` нь үргэлж суурь хуудасны бүтэн үржвэр; `discard_range` нь зөвхөн дотор бүтэн суурь хуудаастай урьдаг, хуудасны зэргийг хэтэрэхэд амьд дотоод хуудасны өгөгдлийг галдурахгүй.
+
 ### Хуудасны блок пул
 
 `SizeClass` нь таван зэрэг блок хэмжээ, `CLASS_CNT` нь 5.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: дараалсан наностань уншлалыг хүлээн авч, бүхэл экспоненциал жинтэй шилжүүлэг дундаж оройг тооцоолно, чөлөөт блок бүрийн зураглалыг хассан эсвэл тогтмол хуудсыг гүйцэтгэл дээр нь хаях, татсан тоог буцааж өгнө.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: идэвхтэй блок, зурагдсан блок бүр болон зурагдсан байтын тоо.
 - Хуулах нь зөвхөн хандалтын тоог нэмэгдүүлнэ; сүүлийн хандалт чөлөөлөгдөхөд бүрэн чөлөөт блок бүр шууд зураглалыг хасана, идэвхтэй блок бүр сүүлийн блок буцахад өөрөө чөлөөлнө.
-- `ReclaimHook` хэрэгжүүлнэ, `on_reclaim` нь `trim_idle_rss` рүү дамжуулна.
+- `PoolInner` нь `ReclaimHook`-ийг хэрэгжүүлнэ, `BufPool`-ийн `on_reclaim` нь `trim_idle_rss`-д урамшигдал.
+- `reclaim_weak`: Хуваагдсан нөөцийн төлөвтэй холбоотой `Weak<dyn ReclaimHook>`-ийг буцааж өгнө. Түлхүүр нь хуудас блокын бүс нь амьд байх үед үргэлжилнэ, драйвер бүртгэхэд буцааж авах түлхүүрийг бүртгэхэд зөвхөн `Weak`-ийн төлөө `Rc<BufPool>` хадгалах шаардлагагүй.
 
 `PooledBuf` нь зээлсэн бичих блок, задлах, саатах эсвэл токен чөлөөлөгдөхөд блок блок бүрт буцааж өгнө.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: харагдах урт, блок хэмжээ, зэрэг болон урт тохируулах.
 - `as_slice` / `as_mut_slice` / `set_len`: харагдах байтууд болон `unsafe` урт тохируулах.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: Бүх блокын анхны утгагүй харагдахуйл болон эхний байтын хаяг, `len`-ээр хураахгүй; headroom/tailroom-ийг хадгалах дуудагчид `len` тэг байхад ч ямар ч зөрүүг шууд хаяглах боломжтой, өөрийн суурь хаягийг кэшлэх шаардлагагүй.
 - `freeze`: харагдах баитаар `LocalBuf` болгон саатна, толгойг дараах чөлөөлөх буцаагчтай блок толгойд сольно; пул хандалт бүр чөлөөлөгдсөн ч сүүлийн харагдах хэсэг задлахад блок зөв блок бүрт буцааж өгнө, хоосон утга шууд буцааж өгнө.
 - `IoBuf`, `IoBufMut`, `SetLen` хэрэгжүүлнэ; токен `PooledRaw` нь бүх блокыг барьдаг.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: `0..buf_cap()`-ийг дүүргэнэ; эхний замд бүфферийг шууд урсгалд хаяж `Slice`-ээр бүрэхгүй, дүүргэвэл буцна, зөвхөн хэсэг уншилт эсвэл `Interrupted` үед үргэлжилэх зургаас орох; хэмжээ тэг бол шууд амжилт, `u32::MAX`-аас илүү бол нийлүүлэхийн өмнө хүлээхгүй; эх урвал дурасгалан дуусвал `UnexpectedEof`, урсгал бүфферийг жижигрүүлбэл `InvalidData`.
 - `write_all`: бүх баталгаажсан урьд хэсгийг бичнэ; эхний замд мөн бүфферийг шууд хаяж, нэг удаад бичиж дуусвал буцна; хүлээн авах тал нэг байт ч хүлээхгүй бол `WriteZero`.
-- `write_vec_all`: `total_len`-ээр бүх векторыг бичнэ, хэсэгт бичиж дотоод курсор хүлээн авсан баитаа нууж, дараагийн эргэлт зөв байрлалаас үргэлжилнэ.
+- `write_vec_all`: `total_len`-ээр бүтэн векторыг бичих, хэсэгчилж бичсэн дараа дотор зөөлөөр хүлээсэн багыг нуух, дараагийн эргэлт зөв байрлалаас үргэлжилнэ; `(үр дүн, хүлээсэн багын тоо, анхны вектор)`-ийг буцааж өгнө, алдаа үед мөн бичсэн өмнөд бусыг өгнө, дуудагч нь үүнийгээр бүтэн хэсгийг дахин зүрхэх эсэхийг шийднэ.
 - `read_exact_at`: `&self`-ээр `off`-оос дараалсан байрлалт уншлал, зурвас явцаар дагуулна; зурвас нийлбэр `u64`-ыг давбал `BufError::OffsetOverflow`.
 - `write_all_at`: `&mut self`-ээр ганцаарчилсан байрлалт бичих, нэг хандалт дээр бичлэлүүдийн давхцахаас сэргийлнэ.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` ба `copy_managed_pooled` нь хяналттай уншигч тус бүрийн зээлсэн цонгыг бичих зүг рүү бичнэ, цонг эхлээд буферд хуулж, дараа нь `consume`-ээр сүйрлэнэ, дараа нь бичих зүгт илгээх бөгөөд бичих нь уншигчийн шугаман буферийг зээлдэггүй.
 
-- `copy_managed`: эхний замд тогтсон 64 КиБ-ийн толгойгүй `LocalBufMut` түр хадгалах хуваана, дараах бүрэн замд `clear`-ийн дараа `put_slice`.
+- Хоёр нь ижил эргэлтийг хуваалцдаг: түр хадгалах багтаамж одоо цонх хүрэлдэхгүй үед л дахин авах, өөрөөрөөрөө хэрэглэх; цонх эхлээд анхны хуулбарыг түр хадгалалтанд хийж `set_len`-ээр, дараа нь `consume`-ээр зөөлөөр урьдаг.
+- `copy_managed`: Эхний эргэлтэд тогтмол 64 КБ-ийн толгойгүй `LocalBufMut` түр хадгалах хуваарилж.
 - `copy_managed_pooled`: эхний эргэлт нь цонгийн хэмжээгээр пулаас хамгийн бага хангалуун блок авна, цонг ихсэхэд хамгийн ихдээ `K64` хүртэл өргөнэ, бүх зэрэгээс давбал `InvalidInput`; буфер блок пулаас ирсэн, хохирох эсвэл цуцлахад шууд буцааж өгнө.
 - Хоёулаа бичих зүг хүлээн авсан бүх байтын нийт тоог буцааж өгнө, тоолох `u64`-ыг давбал `InvalidData`.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, мөн `Bytes`-тай хоёр талд хөрвүүлэх; `IoBuf` хэрэгжүүлнэ, токен нь `Bytes` байна.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut`, `SetLen` хэрэгжүүлнэ, бичих хаяг бүх боломжтой хэмжээг хамрана.
 
+### Онцлогоор болон компилячлалтын хаалга
+
+Өгөгдөгдөө `std`-ийг идэвхжүүлнэ; унтраасан дараа `#![no_std]` + `alloc`-аар компилячлах, `aarch64-unknown-none`, `x86_64-unknown-none` гэх мэт ОУСгүй зорилтод хэрэглэх боломжтой.
+
+- `default = ["std"]`: Хослуулах зан төлөвийг өөрчлөхгүйгээр хадгална.
+- `std`: Зөвхөн `std::io::Error`-ийн хувиргалтыг нэмэгдүүлэх, мөн `hio_trait/std`, `thiserror/std` болон сонголтын `bytes/std`-ийг дамжуулах.
+- `bytes`: `ByteBuf` ба `ByteBufMut`-ийг идэвхжүүлэх; `bytes` өөрөө өгөгдөгдөө онцлогийг унтраасан тул `no_std`-д мөн хэрэглэгдэх боломжтой.
+- Unix-ийн `libc` хаалт өгөгдөгдөө онцлогийг унтраасан, `--no-default-features`-ийн `#![no_std]` бүтээх үед хэрэглэж болох.
+
+`std` байхгүй үед, `BufError` нь мөн `hio_trait::IoError`-д хувиргах боломжтой, зөвхөн `std::io::Error`-ийн хувиргалт хаалгатай. Мөн чанаргүй зорилтын хуудас блокын хуваарилалт нь нийтлэг хуваарилалт `alloc_zeroed`-ээр, чөлөөлөх нь `dealloc`-ээр, `discard_chunk` нь `false` буцааж өгнө.
+
 ### Алдаа
 
-`BufError`-д `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` гурван хувилбар бөгөөд `io::Error` руу хөрвүүлэхдээ нэгтгэлээ `InvalidInput` рүү татах болно.
+`BufError` нь `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` болон `OffsetOverflow { off, delta }` гэсэн гурван хувилбартай. `std`-ийг идэвхжүүлбэл `io::Error`-д хувиргах нь нэгдэн `InvalidInput`-д зэрэгт; ямар ч онцлогын хослол дор `hio_trait::IoError`-д хувиргах боломжтой.

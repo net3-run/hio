@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio کی DNS حل کرنے کی پرت۔ یہ ایک کوری غیرِمنظم رن ٹائم میں ڈومین پوچھ گچھ مکمل کرتا ہے، اب `getaddrinfo` جیسے ہم آہنگ روک کالز کو تھریڈ پول میں نہیں پھینکتا۔ سوکیٹس [hio_net](https://docs.rs/hio_net) سے آتے ہیں، اور آمد و رفت کے ڈرائیور معاہدے [hio_trait](https://docs.rs/hio_trait) سے۔
+hio کا ڈی این ایس ریزالویشن لیئر۔ یہ سٹاکٹرک غیر ہم وقت رن ٹائم میں ڈومین ناموں کی تفتیش مکمل کرتا ہے، اب `getaddrinfo` جیسی سینکرونس بلاکنگ کالز کو تھریڈ پول میں نہیں دیا جاتا۔ سوکٹ [hio_net](https://docs.rs/hio_net) سے آتے ہیں، ٹرانسمیشن ڈرائیور کا معاہدہ [hio_trait](https://docs.rs/hio_trait) سے ملتا ہے۔
 
 پوچھ گچھ پیغام کو ایک مقررہ اسٹیک بفر میں لکھا جاتا ہے، جواب اصل پیغام پر ہی تحلیل ہوتا ہے؛ تحلیل شدہ نتائج کو TTL کے مطابق کور کے اندر کیش کیا جاتا ہے، ایک ہی نام کی متوازی پوچھ گچھ صرف ایک نیٹ ورک پیغام بھیجتی ہے۔ ڈوئل اسٹیک ڈومینز RFC 8305 کے مطابق `A` اور `AAAA` کی متوازی تحلیل کرتے ہیں، پھر ملٹی سل شدہ ایڈریس فہرست سے مقابلے میں کنکشن بناتے ہیں۔
 
 ## مرکزی خصوصیات
 
-- ہِپ سے خالی انکوڈنگ/ڈیکوڈنگ: `encode_query` سوالات کو 512 بائٹ اسٹیک ایری میں لکھتا ہے، `decode_reply` جواب کو اسی جگہ سے پڑھتا ہے۔ کمپرڈ پوائنٹرز صرف سختی سے پیچھے کی طرف 점پ کی اجازت دیتے ہیں، 점پ کی تعداد، مقصد کی حد اور نام کی لمبائی سب کی حدیں مقرر ہیں، خرابی سے پھنسی پوائنٹرز کو `PointerLoop` یا `MalformedPkt`۔
+- بغیر ہِپ کے جوڑنے والا انکوڈنگ/ڈیکوڈنگ: `encode_query` سوال کو 1232 بائٹ کے اسٹیک ایرے میں لکھتا ہے، اور EDNS0 OPT ریکارڈ شامل کرتا ہے جو 1232 بائٹ UDP لوڈ کی وضاحت کرتا ہے؛ `decode_reply` جواب کو جگہ پر پڑھتا ہے اور OPT کو چھوڑ دیتا ہے۔ کمپریشن پوائنٹر صرف سخت پیچھے کی جانب چھلانگ کی اجازت دیتا ہے، چھلانگوں کی تعداد، منزل کی حد اور نام کی لمبائی سب کی حدیں مقرر ہیں، بدعتمد لوپنگ پوائنٹر `PointerLoop` یا `MalformedPkt` دے گا۔
 - مختصر TTL کیش: مقررہ حد کی ڈبل لنکڈ LRU، خانے فری لنک لیست سے دوبارہ استعمال ہوتے ہیں، کیش حد تک پہنچنے کے بعد مزید نہیں بڑھتا۔ ہر اندازے میں مطلق ختم ہونے کا وقت درج ہوتا ہے، 1 Hz واپسی ہُک ختم شدہ اندازے صاف کر دیتی ہے۔
 - زیرِ عمل پوچھ گچھ کے ملاپ: ایک ہی `(ڈومین، قسم)` کی متوازی پوچھ گچھ ایک `Notify` شیئر کرتی ہیں، صرف پہلا کالر نیٹ ورک تک رسائی حاصل کرتا ہے، باقی کالرز بیدار ہونے کے بعد اسی نتیجے کو پڑھتے ہیں۔ لیڈر منسوخ ہو تو ٹائم آؤٹ نتیجہ بھی شائع ہوتا ہے، بعد والے کالرز ہمیشہ کے لیے پھنسے نہیں رہتے۔
-- ڈوئل اسٹیک مقابلہ: پہلے `AAAA` اور `A` دونوں کی ایک ساتھ پوچھ گچھ، کامیاب خاندان فوراً استعمال ہوتا ہے؛ `A` پہلے کامیاب ہو تو دوسرے خاندان کو 50 ملی سیکنڈ پِچھڑنے کا وقت ملتا ہے، ایک خاندان ناکام یا خالی ہو تو دوسرا اپنی پوچھ گچھ کے ٹائم آؤٹ تک جاری رہتا ہے، ایک خاندان کی ناکامی پر آگے سے نہیں چھوڑتا۔ کنکشن بناتے وقت IPv6، IPv4 کی متبادل ترتیب میں، 250 ملی سیکنڈ کے وقفے سے کوشش شروع کی جاتی ہے؛ واحد زیرِ عمل کوشش ناکام ہو تو اگلا ایڈریس فوراً شروع کیا جاتا ہے، پہلا کامیاب کنکشن تمام ہارنے والے ٹیمز کو منسوخ کر دیتا ہے اور ان کے سوکیٹس واپس لے لیتا ہے۔
-- UDP اور TCP دو راستے: عام جوابات UDP سے جاتے ہیں؛ `tcp` فیچر آن ہو اور ڈرائیور `TcpDriver` نافذ کرے تو، truncation فلگ والا جواب خودکار طور پر دو بائٹ لمبائی پیشِآگے والی TCP پوچھ گچھ میں بدل جاتا ہے۔
-- سسٹم کنفیگریشن: `load_system_cfg` فائل `/etc/resolv.conf` اور `/etc/hosts` پڑھتا ہے۔ فائل نہ ہو تو `127.0.0.1:53` اور خالی ہوسٹ ٹیبل پر واپسی، سینڈ باکس اور Miri ماحول میں رویہ یکساں رہتا ہے۔
+- ڈبل اسٹیک ریس: `AAAA` اور `A` دونوں کی تفتیش ایک ساتھ۔ `A` پہلے کامیاب ہو تو `AAAA` کو 50 ملی سیکنڈ کا پیچھا کرنے کا وقت دیا جاتا ہے؛ `AAAA` پہلے کامیاب ہو تو `A` تفتیش جاری رکھتا ہے، کیونکہ تمام IPv6 کوششوں کے ناکام ہونے پر صرف IPv4 فہرست موجود رہتی ہے۔ ایک فیملی ناکام یا خالی ہو تو دوسری فیملی اپنی تفتیش کے ٹائمو آؤٹ تک انتظار جاری رکھتی ہے، ایک فیملی کی ناکامی سے قبل وقت پر دست برداری نہیں کی جاتی۔ کنکشن بناتے وقت IPv6، IPv4 کو باقاعدگی سے ترتیب دیا جاتا ہے، 250 ملی سیکنڈ کے وقفے سے کوششیں شروع کی جاتی ہیں؛ واحد جاری کوشش ناکام ہو تو اگلے ایڈریس پر فوری کوشش شروع کی جاتی ہے، پہلی کامیاب کنکشن تمام ہارنے والے ٹاسک منسوخ کرے گی اور ان کے سوکٹ واپس لے لے گی۔
+- UDP اور TCP دو راستے: عام جوابات UDP سے گزرتے ہیں، نیوم سروسر کے سوکٹ اور وصولی بافر سروسر کے حساب سے دوبارہ استعمال ہوتے ہیں؛ `tcp` فیچر آن ہونے پر اور ڈرائیور `TcpDriver` عمل دے تو، ٹرنکیشن فلگ والا جواب خودکار طور پر دو بائٹ لمبائی پریفکس والے TCP سوال میں تبدیل ہو جاتا ہے۔
+- سسٹم کنفیگ: `load_system_cfg` Unix پر `/etc/resolv.conf` اور `/etc/hosts` پڑھتا ہے؛ Windows پر `%SystemRoot%\System32\drivers\etc\hosts` پڑھتا ہے، اور ہمیشہ `localhost` کا لو بیک ایڈریس شامل کر دیتا ہے۔ فائل غائب ہو تو `127.0.0.1:53` اور خالی ہوسٹ میپ پر واپسی کی جاتی ہے، سنبکس اور Miri ماحول میں رویہ یکساں رہتا ہے۔
 
-## ماڈول ڈھانچہ
+## فائل لے آؤٹ
 
 - `src/codec.rs`: `QType`، `encode_query`، `decode_reply`، `DnsReply` اور کمپرڈ پوائنٹر تحفظ۔
 - `src/conf.rs`: `DnsCfg`، `parse_resolv_conf`، `parse_host_file` اور `load_system_cfg`۔
 - `src/cache.rs`: `DnsCache`، `QueryKey`، LRU خانہ فہرست اور زیرِ عمل پوچھ گچھ کے ملاپ۔
-- `src/resolver.rs`: `Resolver`، ہوسٹ ٹیبل، کیش، UDP پوچھ گچھ اور TCP واپسی کی ذمہ داری۔
+- `src/resolver/`: `Resolver`، ہوسٹ میپ، کیش، UDP تفتیش اور TCP فоллбэк کی ذمہ دار؛ `mod.rs` مشترکہ حالت اور واحد سوالی انٹری پوائنٹ، `future.rs` تیار یا فیصلہ ناپاس ریٹرن ٹائپ، `udp.rs` اور `tcp.rs` بالترتیب دو ٹرانسمیشن راستے۔
 - `src/eyeball.rs`: ایڈریس ملٹی سل، ڈوئل اسٹیک تحلیل مقابلہ اور کنکشن مقابلہ۔
 - `examples/dns_resolve.rs`: تحلیل، ایڈریس ملٹی سل اور مقابلے کا مکمل نمونہ۔
 
-## استعمال کا نمونہ
+## استعمال اور انٹرفیس
 
 درج ذیل مکمل قابلِ عمل نمونہ `examples/dns_resolve.rs` سے مطابقت رکھتا ہے:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! ایک ڈبل اسٹیک ڈومین نام کو حل کرنا اور حاصل شدہ ایڈریسز پر ریس شروع کرنا۔
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! پروگرام ایک متعین میموری بیک اینڈ پر چلتا ہے: ایک ٹاسک نیوم سروسر کا کردار ادا کرتا ہے، ریزولور متعارف
+//! نیٹ ورک کے ذریعے حقیقی ڈیٹاگرام بھیجتا اور موصول کرتا ہے، ایکزیوٹر متعارف گھڑی کو آگے بڑھاتا ہے۔ لہذا چھپائے گئے ایڈریسز کا ترتیب کسی بھی
+//! پلیٹ فارم پر یکساں ہوتا ہے۔
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` آن کرنے پر، مثال [`hio_dns::connect_happy`] کے ذریعے بھی حل
+//! اور کنکشن بناتا ہے: یہ پہلے ٹرنکیٹ شدہ UDP جواب کی TCP پر ازسر نو کوشش کرتا ہے، پھر وہی کنکشن ریس لاگو کرتا ہے۔
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// مثال کے کنکشن کا پورٹ۔
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// مثال کے سروسر سائیڈ کی جانب سے ہر جواب کا TTL۔
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// ایک غیر منسلک اسٹریم سوکٹ کھولنا اور اس پر کنٹرول سنبھالنا۔
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// لو بیک ٹیمپوری پورٹ پر ایک ڈیٹاگرام سوکٹ منسلک کرنا۔
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// جواب کے فلگ ورڈ بنانا، اختیاری طور پر ٹرنکیشن فلگ سیٹ کر سکتے ہیں۔
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` کا سوال واپس کرنا، اور ایک لو بیک ایڈریس جواب لگایا۔
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // سوال کے آخر میں EDNS0 OPT جواب میں واپس نہیں کی جاتی۔
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` پر `127.0.0.1` جواب، `AAAA` پر `::1` جواب، جب تک لوپ خارج نہ ہو جائے۔
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## تحلیل انٹرفیس
 
-`Resolver::resolve` ہوسٹ ٹیبل، TTL کیش، زیرِ عمل ملاپ، UDP پوچھ گچھ کی ترتیب میں قدریں لاتا ہے، مطلوبہ قسم کی ایڈریس فہرست واپس کرتا ہے۔ ڈومین نامز کو یکساں طور پر چھوٹے حروف میں تبدیل کیا جاتا ہے اور آخری پوائنٹ ہٹایا جاتا ہے؛ IP literals خود کو براہِ راست واپس کرتے ہیں۔
+`Resolver::resolve` ہوسٹ میپ، TTL کیش، جاری میں ملاپ، اور UDP تفتیش کے ترتیب سے ویلیو اخذ کرتا ہے، مطلوبہ ٹائپ کی ایڈریس فہرست `AddrList` (`SmallVec<[IpAddr; 4]>`، عام ایک سے چار ایڈریسز ہِپ نہیں لیتے) واپس کرتا ہے۔ ڈومین نام یونیفارمی طور پر چھوٹے حروف میں تبدیل اور آخری پوائنٹ ہٹا دیا جاتا ہے؛ IP لیٹرل خود کو واپس کر دیتا ہے۔
 
-`Resolver::resolve_auto` `tcp` فیچر آن ہونے پر دستیاب ہے۔ یہ پہلے اسی UDP راستے سے جاتا ہے، truncation فلگ ملنے پر خودکار طور پر TCP پوچھ گچھ استعمال کرتا ہے، اور مکمل نتیجے کو اسی کیش میں لکھ دیتا ہے۔
+`Resolver::resolve_one` اسی ہوسٹ میپ کا سینکرونس سنگل ایڈریس پروب ہے: جب نام نرمل کر دیا گیا ہو اور میپ انٹری صرف ایک مطلوبہ فیملی ایڈریس پر مشتمل ہو تو براہِ راست `IpAddr` واپس کیا جاتا ہے، فیوچر نہیں بنایا جاتا، یہ ان کالرز کے موزوں ہے جنہیں معلوم ہو کہ صرف ایک ایڈریس درکار ہے؛ باقی صورتوں میں `None` واپس کیا جاتا ہے، اور `resolve` کیش اور نیٹ ورک کی تفتیش جاری رکھتا ہے۔
+
+یہ `ResolveFuture` واپس کرتا ہے: سنگل ایڈریس ہوسٹ میپ ہٹ پر نام کی نرملائزیشن چھوڑ دی جاتی ہے، صرف ایک ایڈریس محفوظ کی جاتی ہے اور پہلی پولینگ پر اسامبل کر کے واپس کیا جاتا ہے، میپ کی تفتیش اور یہ اسامبل دونوں کالنگ سائیڈ میں ان لائن کیے جاتے ہیں؛ کیش یا باقی ہوسٹ میپ ہٹ بھی پہلی پولینگ پر براہِ راست نتیجہ دیتا ہے؛ صرف حقیقی تفتیش شروع ہونے پر ایکس بینگ اور ٹرانسمیشن کی قیمت ادا کی جاتی ہے، اور نیٹ ورک اسٹیٹ مشین کو ٹریٹ آبیکٹ میں ڈالا جاتا ہے، فیوچر ٹائپ اب اس کی مخصوص ٹائپ پیرامیٹرز کو نہیں لیتا۔
+
+`Resolver::resolve_auto` `tcp` فیچر آن ہونے پر دستیاب ہے۔ یہ پہلے اسی UDP راستے سے گزرتا ہے، ٹرنکیشن فلگ موصول ہونے پر خودکار طور پر TCP تفتیش پر منتقل ہو جاتا ہے، اور مکمل نتیجہ اسی کیش میں لکھ دیتا ہے؛ کرنل نے طویل ڈیٹاگرام کو اپنے بافر پر چھوٹا کیا ہو اور اس لیے ٹرنکیشن فلگ نہ ہو مگر حل نہ ہو سکے تو بھی TCP پر منتقلی کی جاتی ہے۔
+
+`Resolver::resolve_txt` TXT ریکارڈز کی تفتیش کرتا ہے اور ہر ریکارڈ کے تمام ٹیکسٹ بلاک واپس کرتا ہے۔ TXT ایڈریس جواب نہیں ہے، لہذا ایڈریس کیش میں شامل نہیں ہوتی۔
 
 `connect_happy` بھی `Resolver::resolve_auto` کے ذریعے ڈوئل اسٹیک ایڈریسز حل کرتا ہے، اس لیے truncation شدہ UDP جوابات پہلے TCP سے مکمل ہوتے ہیں، پھر کنکشن مقابلے میں داخل ہوتے ہیں۔
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## انکوڈنگ/ڈیکوڈنگ انٹرفیس
 
-`QType` کا مطلب `A` یا `AAAA` ہوتا ہے۔ `encode_query` کالر کی 512 بائٹ ایری میں ایک recursive query لکھتا ہے اور لمبائی واپس کرتا ہے؛ `decode_reply` ٹرانزیکشن نمبر، جواب بیت اور کمپرڈ پوائنٹرز کی تصدیق کرتا ہے، truncation فلگ، کم از کم TTL اور ایڈریس ریکارڈ نکالتا ہے۔
+`QType` `A`، `AAAA` یا `TXT` کو ظاہر کرتا ہے۔ `encode_query` کالنگ سائیڈ کے 1232 بائٹ ایرے میں EDNS0 OPT والا ایک ریکرسیو سوال لکھتا ہے اور لمبائی واپس کرتا ہے؛ `decode_reply` ٹرانزیکشن نمبر، ریسپانس بیٹ اور کمپریشن پوائنٹرز کی تصدیق کرتا ہے، ٹرنکیشن فلگ، کم از کم TTL اور ایڈریس ریکارڈز خارج کرتا ہے۔ `decode_txt_li` اسی پیٹرم کے TXT ریکارڈز کو حل کرتا ہے۔
 
 ## کنفیگریشن انٹرفیس
 
-`DnsCfg` نام سرور فہرست، ہوسٹ ٹیبل، واحد ٹائم آؤٹ اور ری ٹرائی راؤنڈس ذخیرہ کرتا ہے۔ ڈیفالٹ ٹائم آؤٹ 250 ملی سیکنڈ، دو ری ٹرائی راؤنڈز۔
+`DnsCfg` نیوم سروسرز کی فہرست، ہوسٹ میپ، سنگل ٹائمو آؤٹ اور ری ٹرائل روینڈز کی تعداد محفوظ کرتا ہے۔ ڈیفالٹ ٹائمو آؤٹ 250 ملی سیکنڈ ہے، دو روینڈز ری ٹرائل۔ `with_host_map` کسی بھی ویلیو کو قبول کرتا ہے جو `AddrList` میں تبدیل کی جا سکتی ہے، `HashMap<String, Vec<IpAddr>>` اور `parse_host_file` کے نتائج دونوں براہِ راست داخل کیے جا سکتے ہیں۔
 
 `parse_resolv_conf` اور `parse_host_file` خالص ٹیکسٹ پارسنگ فنکشن ہیں، فائل سسٹم تک رسائی نہیں کرتے۔ `load_system_cfg` پلیٹ فارم فائلیں پڑھتا ہے اور کنفیگریشن بھرتا ہے؛ فائلیں نہ ہوں تو لوپ بیک سرور اور خالی ہوسٹ ٹیبل برقرار رہتا ہے۔
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6، IPv4 کی متبادل ترتیب سے مقصد ایڈریس فہرست پیدا کرتا ہے۔
 
-`race_resolve` دو خاندانوں کے ایڈریسز متوازی طور پر حل کرتا ہے، پہلے پہنچنے والا خاندان فوراً استعمال ہوتا ہے، دوسرے کو 50 ملی سیکنڈ پِچھڑنے کا وقت ملتا ہے۔
+`race_resolve` دونوں فیملیز کے ایڈریسز کو متوازی طور پر حل کرتا ہے۔ `A` پہلے پہنچے تو `AAAA` کو 50 ملی سیکنڈ کا پیچھا کرنے کا وقت دیا جاتا ہے؛ `AAAA` پہلے پہنچے تو `A` چلتا رہتا ہے، IPv4 فоллбэк فہرست محفوظ رہتی ہے۔
 
 `race_connect` دیا گیا وقفہ ہر کوشش کو الگ الگ شروع کرتا ہے، پہلا کامیاب نتیجہ واپس آنے پر باقی ٹیمز منسوخ ہو جاتے ہیں۔
 

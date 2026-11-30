@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio DNS чиеләү катламы. Ул бер ядролы асинхрон утыру сүлеләмәсендә домен исеме соравларын алып бара, `getaddrinfo` кебек синхрон бәйләү чакыруларын юл пулына ташып җибәрми. Сокетлар [hio_net](https://docs.rs/hio_net) пакетыннан алына, җибәрү/алучы драйвер килешүе [hio_trait](https://docs.rs/hio_trait) пакетыннан.
+hio DNS аңлату катламы. Ул бер үзәкле асинхрон runtime-та домен исеме соравларын бетерә, `getaddrinfo` кебек синхрон блокланган чакыруларны эшләр пулына ташламай. Сокетлар [hio_net](https://docs.rs/hio_net) дан алына, җибәрү/аулау драйвер контракты [hio_trait](https://docs.rs/hio_trait) дан алына.
 
 Сорав пакеты турыста билгеләнгән стак буферына яза, җавап шул ук пакет өстендә анализлана; анализ нәтиҗәләре TTL буенча төп эчке кэштә саклана, бер исемле параллель соравлар барысы да бер генә сәгать пакетын җибәрә. Ике стаклы доменнар RFC 8305 буенча `A` һәм `AAAA` параллель чиелә, аннары аралаш адрес исемлеге белән тоташу ярышына керә.
 
 ## Төп мөмкинлекләр
 
-- Җыелмалы (heap) ябыштырусыз кодлау-сүләү: `encode_query` сорауны 512 байтлы стак массивына яза, `decode_reply` җавапны урынында укый. Кыскарту укышлары тик артка гына очырыла, очырылу саны, максат чикләре һәм исем озынлыгы өсте чикләнгән; куркынычлы циклик укышлар `PointerLoop` яки `MalformedPkt` бирә.
+- Хипсыз кодлау/декодлау: `encode_query` соравны 1232 байтлы стек массивына яза һәм EDNS0 OPT языгы аша 1232 байт UDP йөкләмәсен белдерә; `decode_reply` җавапны урынында укый һәм OPT-ны үтә. Компрессия указательлары арыкка гына күчә ала, күчеш саны, максат чикләре һәм исем озынлыгы чикләнгән; яман әйләнә указатель `PointerLoop` яки `MalformedPkt` бирә.
 - Тыгыз TTL кэш: турыста чикләнгән ике яклы LRU, слотлар буш исемлектән кабат кулланыла, кэш чиккә җиткәч өстәлми. Хәр керем абсолют истәргәч вакытны тора, 1 Hz кайтару хуксы истәргән керемнәрне чистарта.
 - Бара торган соравларны берләштерү: бер `(домен, тип)` параллель соравлары бер `Notify` уртак куллана, бары тик беренче чакыручы сәгатькә керә, калган чакыручылар уятылганнан соң шул ук нәтиҗәне укый. Җитәкче cancel ителгәндә дә вакыт чыгу нәтиҗәсе таратыла, соңрак килүчеләр мәңге тукталмас.
-- Ике стаклы ярыш: башта `AAAA` һәм `A` бер үк вакытта сорала, уңышлы нәсел тизән кулланыла; `A` беренче уңышлы булса, икенче нәсел 50 миллисекунта өстәү вакыты ала, бер нәсел уңыссыз яки буш булса икенче нәсел үз соравы вакыты чыгуына кадәр көтә, бер нәселнең уңыссызлыгы аркасында алдан бирелми. Тоташканда IPv6, IPv4 алышкан рәвештә тезелә, 250 миллисекунта аралык белән алыш-балаш сынаулар башлана; бердәнбер бара торган сынау уңыссыз булса тизән икенче адрес башлана, беренче уңышлы тоташу җиңелгән барлык бурычларны cancel итә һәм аларның сокетларын кире җыя.
-- UDP һәм TCP ике юл: гади җаваплар UDP аша бара; `tcp` мохит ачылганда һәм драйвер `TcpDriver` алып барганда, киселгән билгеле җаваплар автоматик ике байтлы озынлык алдылы TCP соравына әйләнә.
-- Система бастыруы: `load_system_cfg` `/etc/resolv.conf` һәм `/etc/hosts` укый. Файллар юк булганда `127.0.0.1:53` һәм буш хост таблицасына кире кайтыла, сандар һәм Miri мохитедә эшләү үзгәрешсез кала.
+- Ике-stack ярыш: `AAAA` һәм `A` бер үк вакытта сорала. `A` беренче уңышлы булганда `AAAA` 50 миллисекундлык ярыш вакыты ала; `AAAA` беренче булганда `A` дәвам итә, чөнки барлык IPv6 тырышлары уңышсыз булгач бары тик IPv4 исемлеге кала. Бер family уңышсыз яки буш булганда икенче family үз сорав вакыты беткәнче көтә, бер family уңышсызлыгы артык иртә ташлап калмый. Бәйләнеш урнаштырганда IPv6, IPv4 алмашып терелә, 250 миллисекунд аралык белән тырышу башлана; бердәнбер эшләп торган тырышу уңышсыз булганда икенче адрес тотрында башлана, беренче уңышлы бәйләнеш барлык җиңелешкән эшләрне бетерә һәм аларның сокетын кире ала.
+- UDP һәм TCP ике юл: гади җаваплар UDP аша бара, исамагы сокеты һәм кабул буферы серверлар буенча кабатлана; `tcp` feature ачык булса һәм драйвер `TcpDriver` реализацияләсә, truncate билгесе белән җавап автоматик ике байтлы озынлык алгысы белән TCP соравына үзгәрә.
+- Систем конфигурациясе: `load_system_cfg` Unix-та `/etc/resolv.conf` һәм `/etc/hosts` укый; Windows-та `%SystemRoot%\System32\drivers\etc\hosts` укый һәм һәрвакыт `localhost` өчен loopback адресын өсти. Файллар юк булганда `127.0.0.1:53` һәм буш хост исемлегенә кире бара, сандык һәм Miri тирә-юнь шартларында хәрәкәт бер үк кала.
 
-## Модуль төзелеше
+## Файл дүзелеше
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` һәм кыскарту укышларыннан саклану.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` һәм `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU слот таблицасы һәм бара торган соравларны берләштерү.
-- `src/resolver.rs`: `Resolver`, хост таблицасы, кэш, UDP соравлар һәм TCP кире кайту.
+- `src/resolver/`: `Resolver` — хост исемлеге, кэш, UDP соравлары һәм TCP кире кайту өчен җаваплы; `mod.rs` — уртак хәл һәм бер сорав керү ноктасы, `future.rs` — әзер яки көтүдәге кайту типлары, `udp.rs` һәм `tcp.rs` — аерым ике транспорт юллары.
 - `src/eyeball.rs`: адресларны аралаш куйу, ике стаклы чиеләү ярышы һәм тоташу ярышы.
 - `examples/dns_resolve.rs`: чиеләү, адресларны аралаш куйу һәм ярышның тулы күрсәтмәсе.
 
-## Куллану мисалы
+## Куллану һәм интерфейс
 
 Түбәндәге тулы эшләнә торган мисал `examples/dns_resolve.rs` файлына туры килә:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Бер ике-stack доменны аңлап, алынган адреслар аша ярыш башлау.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Программа детерминистик мемория backend-та эшли: бер эш исамагы ролен ала, резолвер симуляцияле
+//! челтәр аша чын датаграммалар җибәрә/аула, executor симуляцияле сәгатьне алга этерә. Шунлыктан чыгарылган адрес тәртибе теләсә кайсы
+//! платформадан бәйсез бер үк.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ачылганнан соң, мисал шулай ук [`hio_dns::connect_happy`] аша аңлап
+//! һәм бәйләнеш урнаштыра: ул башта TCP аша truncate булган UDP җавапны кабат итә, аннан соң шул ук бәйләнеш ярышын куллана.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Мисал бәйләнеше өчен порт.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Мисал сервер җибәргән һәр җавапның TTL-е.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Байланмаган stream сокетын ачып, аны үз аста алыштыру.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Loopback вакыты port-та datagram сокетын бәйләү.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Җавап билгеләр сүзен төзелү, truncate билгесен сайлап кую.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` соравының questionsын кире кайтара, loopback адрес җавабы белән.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Сорав ахырындагы EDNS0 OPT җавапка кире кайтмый.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` өчен `127.0.0.1` җавап бирә, `AAAA` өчен `::1` җавап бирә, цикл ташланганчыга кадәр.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Чиеләү интерфейсы
 
-`Resolver::resolve` хост таблицасы, TTL кэш, бара торган соравларны берләштерү, UDP соравы тәртибе буенча кыйммәт ала, соралган типның адрес исемлеген кайтара. Домен исеме бердәм кечкенә хәрефкә әйләнә һәм ахыргы нокта алына; IP литерал үзен кайтара.
+`Resolver::resolve` хост исемлеге, TTL кэш, эштәге берләштерү, UDP сорав тәртибендә кыйммәт ала, сорав типын адрес исемлеге `AddrList` (`SmallVec<[IpAddr; 4]>`, гади бер-дүрт адрес хип тотмый) кайтарды. Домен исеме барлыкка кечкенә хәрефкә әйләндерелә һәм ахырындагы нокта алына; IP литерал үзен кайтарды.
 
-`Resolver::resolve_auto` `tcp` мохит ачылганда файдалана. Ул башта шул ук UDP юлыннан бара, киселгән билгә алганнан соң автоматик TCP соравына күчә һәм тулы нәтиҗәне шул ук кэшка яза.
+`Resolver::resolve_one` — шул ук хост исемлеген синхрон бер адрес пробесы: исем нормализацияләннән һәм исемлекте бер генә сорав family адресына карата бәйләнгән булганда турыдан `IpAddr` кайтара, future төзелми, бер генә адрес кирәклеген белгән чакыручы өчен якты; калган очракларда `None` кайтара, `resolve` кэш һәм челтәр белән дәвам итә.
+
+Ул `ResolveFuture` кайтарды: бер адреслы хост исемлеккә тиек исем нормализациясен үтә, бары тик бер адресны саклый һәм беренче poll-та җыелып кайтарды, таблица тикшерү һәм бу җыелу чакыручыга inline ителә; кэш яки калган хост исемлеккә тиекләр дә беренче poll-та турыдан нәтиҗә бирә; чын сорав җибәрелгәндә генә boxing һәм транспорт чыгым түлләнә, һәм челтәр хәл машинасы trait object буларак boxланды, киләчәк тип аның конкрет тип параметрын тотмый.
+
+`Resolver::resolve_auto` `tcp` feature ачык булганда ярдәм итә. Ул башта шул ук UDP юл аша бара, truncate билгесен алганнан соң автоматик TCP соравына үтә һәм тулы нәтиҗәне шул ук кэшкә яза; ядро артык озын датаграмманы үз буферына кисеп, truncate билгесез булса да аңлатылмый торган җавапларны шулай ук TCP аша җибәрә.
+
+`Resolver::resolve_txt` TXT языкларын сорый һәм һәр языктагы барлык текст блокларын кайтарды. TXT адрес җавабы түгел, шуңа күрә адрес кәшенә керми.
 
 `connect_happy` шулай ук `Resolver::resolve_auto` аша ике стаклы адресларны чиелә, шуңа күрә киселгән UDP җавабы башта TCP аша тултырыла, аннары тоташу ярышына керә.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Кодлау-сүләү интерфейсы
 
-`QType` `A` яки `AAAA` аңлата. `encode_query` чакыручының 512 байтлы массивына бер рекурсив сорав яза һәм озынлыгы кайтара; `decode_reply` транзакция номеры, җавап биты һәм кыскарту укышларын тикшерә, киселгән билгәне, минималь TTL һәм адрес керемнәрен аерып ала.
+`QType` `A`, `AAAA` яки `TXT` аңлата. `encode_query` чакыручының 1232 байтлы массивында EDNS0 OPT белән рекурсив сорав язды һәм озынлыкны кайтарды; `decode_reply` транзакция номерын, җавап битен һәм компрессия указательларын тикшерә, truncate билгесен, минималь TTL һәм адрес языкларын чыгара. `decode_txt_li` шул ук пакетның TXT языкларын аңлый.
 
 ## Бастыру интерфейсы
 
-`DnsCfg` исем серверлары исемлеген, хост таблицасын, бер тапкыр вакыт чыгуын һәм кабат сынау раундлар санын саклый. Рәсми вакыт чыгы 250 миллисекунта, кабат сынау ике раунд.
+`DnsCfg` исамагы исемлеген, хост исемлеген, бер тапкыр вакыт чикләрен һәм кабатлану тире-төрсен саклый. Билгеләнгән вакыт чикләре 250 миллисекунд, ике тире кабатлану. `with_host_map` `AddrList`-ка әйләнә алу чыганагын кабул итә, `HashMap<String, Vec<IpAddr>>` һәм `parse_host_file` нәтиҗәләре турыдан бирелә ала.
 
 `parse_resolv_conf` һәм `parse_host_file` таза текст анализ функцияселәре, файл системасына керми. `load_system_cfg` платформа файлларын укый һәм бастыруга тутыра; файллар юк булганда циклик сервер һәм буш хост таблицасы саклана.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6, IPv4 алышкан рәвештә максат адрес исемлеген җыя.
 
-`race_resolve` ике нәсел адресларын параллель чиелә, беренче килгән нәсел тизән кулланыла, икенче нәсел 50 миллисекунта өстәү вакыты ала.
+`race_resolve` ике family адресларын параллель аңлый. `A` беренче булганда `AAAA` 50 миллисекундлык ярыш вакыты ала; `AAAA` беренче булганда `A` дәвам итә, IPv4 кире кайту исемлеген саклый.
 
 `race_connect` бирелгән аралык белән алыш-балаш тоташу сынауларын башлата, беренче уңышлы нәтиҗә кайтканнан соң калган бурычларны cancel итә.
 

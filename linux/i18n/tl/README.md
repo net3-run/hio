@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Ang Linux backend ng hio runtime, inimplementa nang direktang nakabatay sa `io_uring` raw kernel interface; nagpapakala ng topological discovery, hybrid wake, fixed file slots, TCP, kernel TLS, UDP batch at segment aggregation, Unix domain sockets, at file async primitives sa single-core execution loop.
+Ang Linux backend ng hio runtime, na nag-aalok ng `io_uring` completion-style event loop at `epoll` readiness-style event loop, na nagbibigay ng topology probing, cross-thread wake-up, fixed file slots, TCP, kernel TLS, UDP batching at segment aggregation, Unix domain sockets, at file async primitives sa isang single-core execution loop.
 
-Ang completion-type na kernel requests ay may hawak pa rin ang buffer at descriptor status hangga't bago ang pagbalik, habang ang ordinaryong system threads ay hindi naka-attach sa anumang ring. Ang `hio_linux` ay nagpapa-fixed ng ring instance, in-flight slots, at buffer pool sa isang worker core lamang, nagbabahagi ng cross-thread na wake handle `LinuxWake` lamang; ang wake ay prioridad na gumamit ng shared atomic wake flag, at ang worker core sa parehong process ay maaaring direktang mag-deliver ng completion events sa pamamagitan ng message ring.
+Isang release ay awtomatikong pumipili ng backend ayon sa runtime environment: ang bagong kernel ay gumagamit ng `io_uring`, ang lumang kernel o limitadong container ay fallback sa `epoll`. Ang dalawang loop ay nagbabahagi ng iisang set ng public types; ang `LinuxDriver` at bawat handle ay isang compile-time backend enum, kaya ang protocol layer ay hindi kailangang malaman ang aktwal na implementation.
+
+Ang completion-style kernel requests ay nanatiling may hawak ng buffer at descriptor state bago bumalik; ang ordinaryong system threads naman ay hindi nakabuhos sa aling ring man. Pinipili ng `hio_linux` na itago ang ring instance, in-flight slots, at buffer pool sa isang solong worker core, at binabahagi lamang ang cross-thread wake-up handle `LinuxWake`; ang wake-up ay unahin ang shared atomic awake flag, at maaaring magdirektang mag-deliver ng completion event ang worker core ng iisang process gamit ang message ring.
 
 ## Mga Pangunahing Katangian
 
+- Awtomatikong adaptasyon ng dual-backend: inilalarawan ng `LinuxBackend` ang auto, forced `io_uring`, at forced `epoll`; ang auto mode ay nilalagay ang resulta ng probe sa isang process-level tri-state cache (unknown, available, unavailable). Kung unknown, unang tingnan ang `io_uring_disabled` bago palangang bumuo ng ring; ang tagumpay ay talaan bilang available, ang capability rejection ay talaan bilang unavailable; kung available, direktang bumuo ng ring, kung disabled during runtime ay palitan sa unavailable; kung unavailable, direktang gumamit ng `epoll`. Ang transient resource shortage ay fallback lamang, hindi palalawan ang cache.
+- Ang pagkabigo ay agad na fallback: kung ang `io_uring_setup` ay nagbabalik ng `ENOSYS`, `EPERM`, `EACCES`, o `EINVAL`, italaan bilang permanently unavailable at maglipat sa `epoll`; ang mga sistema na may `io_uring_disabled=2` ay hindi nilolokot. Ang iba pang errors na hindi transient shortage ay isasama nang ganap at walang cache.
+- Ang cross-backend handle error: kung ibigay ang socket o file ng `epoll` loop sa `io_uring` driver, kakakuha ng `InvalidInput`, at hindi maaasahan ang mga descriptor na hindi karaniwan ng loop na iyon.
 - Zero-encapsulation na kernel interface: Ang submission queue items, completion queue items, at shared ring headers ay na-mapa byte-by-byte ayon sa kernel ABI, na-verify sa pamamagitan ng compile-time na size at offset assertions, walang paggamit ng third-party encapsulation library.
 - Progressive na feature negotiation: Ang ring initialization ay may fallback ng `EINVAL` flags ayon sa antas ng suporta ng kernel version; ang opcode probing at ring descriptor registration ay ini-try na i-enable at bumabalik sa generic path kapag kulang.
 - Hybrid na cross-core wake: Ang `LinuxWake` ay may hawak ang wake flag, `eventfd`, at target ring descriptor; kapag hindi natutulog ang target core, walang system call na triggered; ang cross-worker core ay prioridad na gumamit ng `IORING_OP_MSG_RING` zero-handle delivery, habang ang ordinaryong thread ay fallback sa `eventfd`.
@@ -17,41 +20,43 @@ Ang completion-type na kernel requests ay may hawak pa rin ang buffer at descrip
 - Isang slot lookup: Ang completion events ay gumagamit ng isang `get_checked_mut` upang sabay na i-verify ang generation at kunin ang slot; ang freed o expired na completion ay direkta nang tinatago, walang paulit na pag-tingin sa table.
 - Synchronous destruction: Ang `LinuxFile` at `LinuxSock` ay nagbabahagi ng isang-core `Rc<OwnedFd>`; ang bawat in-flight operation ay may sariling clone; ang `Drop` ay ligtas na nagre-release gamit ang default na `file_drop` / `sock_drop` sa calling thread, cancellation-safe, at walang nagq-queue na tasks.
 - Conditional na idle reclamation: Ang `has_dirty_reclaim` ay naka-true lamang kapag may reclaimable pages na sa slab, may naka-register na reclaim hook, o lumalampas ang staging buffer sa retention cap, kaya ang idle loop ay maaaring mag-block nang walang hanggan nang walang spinning.
-- Orthogonal na feature slices: Ang `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` ay indibidwal na gated compilation; ang non-Linux targets ay maa pa ring ma-compile nang normal, nag-e-export lamang ng `LinuxError`.
+- Orthogonal feature slices: ang `uring`, `poll` at `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` ay bawat isa ay independent na feature-gated compilation; ang non-Linux targets ay binubuo bilang empty library, upang makumpleto ng upper workspace ang cross-platform check.
+- Hardware at environment probing: binabasa ng `tune` module ang `topology/core_type` at `cpu_capacity` para hiwain ang Perf/Eff cores (kung kulang ang file o unknown ang value, lahat ay itinuturing na Perf), sumusunod sa ancestor chain ng `cpu.max` (o `cpu.cfs_quota_us` ilalim ng `cpu,cpuacct` mount) ng cgroup v2 ng kasalukuyang process para tukuyin ang CPU quota, at mula sa ACPI platform level o battery status para tukuyin ang low-power mode; inia-assembly ng `profile_env` ang mga resulta sa `ProfileEnv`. Nagsisilangkoy ang `probe_eff_cpu_li` ng efficient-core list sa iisang probe pass, pinuputol ng `confine_eff_cpu` ang blocking workers sa set na iyon, inilalagay ng `bind_local_numa` ang `MPOL_PREFERRED` sa NUMA node ng unang pinagdedependeang core, at ang mga caller na may held topology ay gumagamit na ng `bind_local_numa_node` para direktang tukuyin ang node; kung hindi suportado ng kernel, kulang sa privileges, o out-of-bounds ang node, nagbabalik ng `false` sa halip na mag-fail.
+- Ang shared Linux primitives: topology, clock, signal engine, batch directory scan, process spawn, shared memory, file watching, at kernel TLS ay naka-implimentahan ng [hio_linux_sys](https://docs.rs/hio_linux_sys); ang crate na ito ay nagdedagdag lamang ng contract binding at re-export.
 
 ## Mga Feature Gate
 
-| Feature name             | Kasamang -i-enable                 | Bagong kakayahan                                                                                                                  |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Default na empty feature | Wala                               | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                              |
-| `net`                    | Wala                               | Sparse na fixed file slot table, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                    |
-| `tcp`                    | `net`                              | `TcpDriver` implementation, buffer ring na managed receive (kasama ang `ENOBUFS` re-supply) at `SEND_ZC` zero-copy write fallback |
-| `ktls`                   | Wala (kailangan ng kasamang `tcp`) | `SOL_TLS` / `TCP_ULP` key installation at `AsKtlsFd`                                                                              |
-| `udp`                    | `net`                              | `UdpDriver` implementation, 64-packet batch send/recv, GSO/GRO segment aggregation at non-blocking burst fast path                |
-| `uds`                    | `net`                              | `UdsDriver` implementation, `AF_UNIX` path at abstract namespace na socket na async connect/send/recv                             |
-| `fs`                     | Wala                               | `LinuxFile`, `FsDriver` pinpoint read/write, `O_DIRECT`, `fsync`/`fdatasync`, pre-allocation at directory management              |
+| Pangalan ng Feature | Kasama na na-on | Bagong Capability |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Default feature | `uring`, `poll` | Maaaring piliin ang dual-backend |
+| `uring` | Wala | `io_uring` completion-style loop, raw ring opcode `op_code` |
+| `poll` | `hio_epoll` | `epoll` readiness-style loop |
+| `net` | Wala | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` na ginagamit ng dalawang backend; fixed file slot table ng `io_uring` |
+| `tcp` | `net` | `TcpDriver`; `io_uring` buffer-ring-managed reception (kasama ang `ENOBUFS` replenish) at `SEND_ZC`, `epoll` readiness-driven I/O |
+| `ktls` | Wala | `SOL_TLS` / `TCP_ULP` key installation; kapag pagsama na ang `tcp`, ang `LinuxSock` ay nag-i-implement ng `AsKtlsFd` |
+| `udp` | `net` | `UdpDriver`, 64-packet batch I/O at non-blocking burst fast path; `io_uring` may kasama pa ang GSO/GRO segment aggregation |
+| `uds` | `net` | Implementasyon ng `UdsDriver`, `AF_UNIX` path at abstract socket async connect at I/O |
+| `fs` | Wala | `LinuxFile`, `FsDriver` positional read/write, `O_DIRECT`, `fsync`/`fdatasync`, pre-allocation at directory management |
+| `signal` | Wala | `SignalDriver`, `LinuxSignal`; `sigaction` handler at wake-up descriptor slot na ginagamit ng dalawang backend |
+| `shm` | Wala | `ShmDriver` at `LinuxShm` |
+| `proc` | Wala | `ProcSpawnDriver`, `proc_spawn`, at `proc_kill` |
+| `tty` | Wala | `TtyDriver` at `LinuxRawGuard` |
+| `watch` | Wala | `WatchDriver`, directory watching, process exit waiting, at raw descriptor waiting |
 
-Kapag pinagsama na -i-enable ang `fs` at `tcp`, ang `LinuxDriver` ay nag-a-add ng `SendFileDriver`, gumagamit ng pipe pool upang ma-completa ang file-to-socket zero-copy transfer sa pamamagitan ng `splice`.
+Kailangan ng kahit isang `uring` o `poll`, kung hindi, ang Linux target ay magkaka-fail sa compilation. Kapag pagsama na ang `fs` at `tcp`, ang `LinuxDriver` ay nag-i-implement din ng `SendFileDriver`: ang `io_uring` ay gumagamit ng pipe pool `splice`, ang `epoll` ay gumagamit ng `sendfile`.
 
 ## File Layout
 
+Ang crate na ito ay naglalaman lamang ng backend selection at portable handle layer; ang implementation ng dalawang event loop ay nasa kanilang sariling backend crate.
+
 - `src/lib.rs`: Module organization, feature gating at crate root public exports.
-- `src/error.rs`: `LinuxError` at conversion papatong `io::Error`.
-- `src/topo.rs`: `LinuxTopo` topology resolution (sumusunod sa cgroup/cpuset quotas) at `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` kernel structs, constants, `op_code` at system call wrappers.
-- `src/uring/ring.rs`: Ring memory mapping, submission at completion cursor advancement.
-- `src/uring/mod.rs`: `LinuxPlatform` at `LinuxDriver` event loop implementation.
-- `src/wake.rs`: Atomic wake flag, `eventfd` at message ring na wake implementation `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` cancel reclaim state machine at timeout primitives.
-- `src/net.rs`: Sparse na fixed file slots, `LinuxSock`, `UnboundSock`, `LinuxBufPool` at `NetDriver`.
-- `src/bufring.rs`: Kernel-registered na buffer ring `PbufRing` at slot reclaim.
-- `src/tcp.rs`: `TcpDriver`, vector I/O at `MSG_FASTOPEN` connect.
-- `src/tcp_zc.rs`: Managed receive, buffer ring `ENOBUFS` self-healing at `SEND_ZC` zero-copy send.
-- `src/ktls.rs`: `SOL_TLS` key structs at `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO control message encode/decode at auto-fallback para sa hindi na-s suport ng kernel.
-- `src/uds.rs`: `UdsDriver` at orphan connection incoming descriptor reclaim.
-- `src/fs.rs`: `LinuxFile` at `FsDriver` full set ng async file, directory at sync primitives.
-- `src/splice.rs`: Pipe pool management at `SendFileDriver`.
+- `src/tune.rs`: P/E core types at efficient-core list, cgroup CPU quota, low-power status, at NUMA local binding probe.
+- `src/select/mod.rs`: `LinuxBackend` selection, one-time probe, at contract forwarding ng `LinuxDriver` / `LinuxWake` / `LinuxPlatform` at bawat handle enum.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` na ginagamit ng dalawang backend, at ang `AsKtlsFd` key installation ng `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: pagninila ng bawat driver contract ayon sa kasalukuyang backend tungo sa `io_uring` o `epoll`.
+- Ang topology, clock, signal engine, batch directory scan, process spawn, shared memory, file watching, at kernel TLS ay naka-implimentahan ng hio_linux_sys; ang crate root ay nagre-re-export lamang ng `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch`, at ang kTLS interface.
+- Ang `io_uring` completion-style implementation (kernel ABI, ring, cancellation, wake-up, sockets, buffer ring, at file primitives) ay nasa [hio_uring](https://docs.rs/hio_uring).
+- Ang `epoll` readiness-style implementation ay nasa [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: Cross-thread wake, async no-op at timeout buffer return demo.
 
 ## Paggamit at Interface
@@ -59,7 +64,7 @@ Kapag pinagsama na -i-enable ang `fs` at `tcp`, ang `LinuxDriver` ay nag-a-add n
 Ang mga sumusunang fully runnable na example ay kumakatawan sa `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Mixed wake-up, async no-op, at timeout buffer reclaim sa isang Linux event loop.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Run demo.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Ang raw no-op at timeout slots ay nasa completion-style backend lamang.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Ang ordinaryong system thread ay walang hawak na ring, kaya maaari lamang nitong tumaas ang event count.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Ang async no-op ay nasasagwa sa iisang loop.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Ang timeout ay pinanatili ang buffer na buhay, at pagdating ng expiry ay ibabalik nang buo.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Backend Selection
+
+- Ang `LinuxBackend::Auto` ay default auto-probe: ang environment variable `HIO_LINUX_BACKEND` ang unang tingnan, next ay binabasa ang `/proc/sys/kernel/io_uring_disabled`, at huli ay isang real na `io_uring_setup` verification; ang matagumpay na nabuo ring ay direktang ginagamit, walang extra probe ring na nabubuo.
+- Tinatanggap ng `HIO_LINUX_BACKEND` ang `auto`, `uring`, `io_uring`, `epoll`, at `poll`; ang ibang values ay nagbabalik ng `InvalidInput`.
+- Maaaring piliting backend ng `LinuxDriver::with_backend`; ang hiniling na backend na hindi naka-compile ay nagbabalik ng `Unsupported`.
+- Nagbabalik ang `LinuxDriver::backend` ng aktwal na ginamit na `IoUring` o `Epoll`.
+- Ang `LinuxPlatform::new_driver` ay pantay sa `LinuxDriver::new`, gumagamit ng auto mode.
+
 ### Basic Driver at Cross-core Wake
 
 - Ang `LinuxPlatform` in-implements ang `Platform`, sa pamamagitan ng `new_driver` ay nag-a-create ng current-thread bound na `Rc<LinuxDriver>` at cross-thread transferable na `LinuxWake`.
-- Ang `LinuxDriver` ay nag-iimplement ng `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), at naglalaman ng `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` at mga status observation methods (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- Ang `LinuxWake` in-implements ang `RemoteWake`, ang `wake` ay para sa ordinaryong thread, ang `wake_from_core` ay kapag ang calling thread ay may hawak ang driver, prioridad na gumamit ng message ring direct delivery.
+- Nag-i-implement ang `LinuxDriver` ng `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), at nag-aalok ng `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res`, at status observation methods (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Walang raw ring slots ang `epoll` backend, kaya ang mga observation methods ay nagbabalik ng zero o `false`, at ang submit methods ay nagbabalik ng `Unsupported`.
+- Nag-i-implement ang `LinuxWake` ng `RemoteWake`; ang `wake` ay para sa ordinaryong threads, ang `wake_from_core` ay unahin ang message ring direct delivery kung ang calling thread ay may hawak na driver at parehong `io_uring` ang parehong dulo, kung hindi, fallback sa `eventfd`.
 - Ang `op_code` ay nagpapakita ng `io_uring` opcode constants na ginagamit ng internal probes.
 
 ### Topological Discovery at Clock
@@ -142,10 +156,10 @@ fn main() {}
 
 Kailangan ng `net` feature.
 
-- Ang `UnboundSock` ay nag-encapsulate ng unbound na base socket descriptor na hindi naka-attach sa specific `io_uring` ring (in-implements ang `AsRawFd` at `AsFd`, `domain` / `sock_type` para sa protocol family at type viewing), maaaring i-migrate sa target core sa pamamagitan ng `sock_adopt`.
-- Ang `LinuxSock` ay may optional na fixed file slot index (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), kapag na-destruct ang ownership ay awtomatikong na-deregister ang slot at na-close ang descriptor.
-- Ang `LinuxBufPool` at `LinuxManagedBuf` ay nagpapakala ng page-arena managed na receive buffers; sumusuporta sa kernel buffer ring registration (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- Ang `LinuxDriver` ay nag-iimplement ng `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, default na `sock_drop`), at naglalaman ng fixed file table observation at polling interface (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- Ikinakabalot ng `UnboundSock` ang underlying socket descriptor na hindi pa nakabind sa isang event loop (nag-i-implement ng `AsRawFd` at `AsFd`, `domain` / `sock_type` para sa protocol family at type), at maaaring i-migrate pa target core gamit ang `sock_adopt`.
+- Binubuo ang `LinuxSock` ng `io_uring` o `epoll` variant, nag-aalok ng `raw_fd`, `domain`, `sock_type`, at `detach_fd`; ang `io_uring` variant ay may fixed file slot index `fixed_idx`, na awtomatikong nag-u-unregister at nagse-shutdown ng descriptor kapag nawala ang ownership.
+- Nag-aalok ang `LinuxBufPool` at `LinuxManagedBuf` ng page-arena-managed receive buffers, na may observation ng `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; ang `io_uring` variant ay may `pbuf_active`, `enobuf_cnt`, at direct `alloc`, ang `epoll` variant ay gumagamit ng kernel byte hint para sa on-demand lease.
+- Ang dalawang backend ng `LinuxDriver` ay nag-i-implement ng `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, default `sock_drop`); ang fixed file table observation (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) ay nagbabalik ng zero sa `epoll`.
 
 ### TCP Transfer at Kernel Encryption
 
@@ -167,9 +181,11 @@ Kailangan ng `uds` feature.
 
 ### File Operations at Zero-copy Send
 
-- Pag naka-on ang `fs` feature, inilalabas ang `LinuxFile` (`raw_fd` at `AsRawFd`), at ang `LinuxDriver` ay nag-iimplement ng `FsDriver`, na naglalaman ng `direct_supported` detection, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (ang `SyncMode::Data` at `SyncMode::Barrier` ay dumadaan sa `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default na `file_drop`, at `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Kapag pinagsama na -i-enable ang `fs` at `tcp`, ang `LinuxDriver` in-implements ang `SendFileDriver::send_file_raw`, nag-cache ng in-core paired pipes at sa pamamagitan ng `splice` ay async na inilaligtas ang file range papatong sa streaming socket.
+- Kapag na-on ang `fs` feature, inaabot ang `LinuxFile` (`raw_fd` at `AsRawFd`), ang `LinuxDriver` ay nag-i-implement ng `FsDriver`, `Cap::direct_io` ay totoo, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (sa `io_uring`, ang `SyncMode::Data` at `SyncMode::Barrier` ay gumagamit ng `IORING_FSYNC_DATASYNC`, sa `epoll` ay `fdatasync`, ang `SyncMode::Full` ay `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default `file_drop`, at `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Kapag pagsama na ang `fs` at `tcp`, ang `LinuxDriver` ay nag-i-implement ng `SendFileDriver::send_file_raw`: ang `io_uring` ay nag-ka-cache ng paired pipes sa loob ng core at nag-a-async na naglalakbay ng file region tungo sa stream socket gamit ang `splice`, ang `epoll` ay gumagamit ng `sendfile(2)` para sa katulad na zero-copy send.
+- Ang `io_uring` ay sumusuporta ng fixed buffers: ang `register_buf_li` ay nagsasagista ng `IORING_REGISTER_BUFFERS` gamit ang `IoSliceRaw` list, ang `file_read_fixed_at` at `file_write_fixed_at` ay gumagamit ng slot index para sa `READ_FIXED` / `WRITE_FIXED`, na naililinis ang page lock cost per transfer; ang `unregister_buf_li` ay nag-u-unregister, at kapag nade-destroy ang driver ay awtomatikong nag-u-unregister bago isara ang ring.
+- Ang `register_buf_li` ay `unsafe` method: sa panahon ng registration, ang buffer address at length ay dapat manatiling valid, hindi maaaring i-free o i-reallocate. Walang fixed buffer table ang `epoll` backend, ang registration ay nagbabalik ng `Unsupported`, at ang unregister ay no-op.
 
 ### Non-Linux Cross-build
 
-Sa non-Linux targets, walang exports ng driver, network at file types; natatapos lang ang `LinuxError` at `From<LinuxError> for io::Error`, upang ang upper workspace ay ma-compile at ma-check sa macOS, Windows at ibang environment.
+Sa non-Linux targets, walang exported driver, network, at file types; ang katawan ng crate ay walang laman, upang makumpleto ng upper workspace ang cross-platform compilation at check sa macOS, Windows, atbp.

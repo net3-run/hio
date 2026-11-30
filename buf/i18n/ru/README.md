@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Базовый слой буферов рантайма hio: предоставляет для одноядерного event-цикла выровненное хранилище, компактные представления, неатомарный локальный владелец, выровненный по страницам пул страничных блоков и комбинаторы чтения/записи без boxing.
+Базовый слой буферов рантайма hio: обеспечивает одноядерному event loop выравниванное хранилище, компактные представления, неатомарного локального владельца, постраничный пул блоков и комбинаторы чтения/записи без боксирования.
 
-Завершающиеся вызовы чтения/записи: пока ядро держит буфер, в пользовательском режиме нельзя оставлять эксклюзивный указатель, а после возврата буфер сдаётся обратно без изменений. `hio_buf` закрепляет эти ограничения в типах: адрес стабилен на протяжении жизненного цикла, владение передаётся целиком и воссоздаётся, ни ошибка, ни отмена не приводят к утечке.
+При завершающих вызовах чтения/записи, пока ядро удерживает буфер, в пользовательском пространстве нельзя оставить эксклюзивный указатель; после возврата буфер сдается обратно в неизменном виде. `hio_buf` закрепляет эти ограничения в типах: адрес стабилен в течение всего времени жизни, право собственности передаётся целиком и восстанавливается, а ни при сбое, ни при отмене не происходит утечки выделения.
 
 ## Ключевые особенности
 
@@ -12,30 +10,36 @@
 - Стабильность адреса: встроенная полезная нагрузка поднимается в общий блок до передачи ядру, перенос токена не инвалидирует указатель.
 - Компактные представления: смещения хранятся в `u32`, повторное разрезание не требует аллокации.
 - Неатомарный счётчик: в пределах одного ядра число владельцев поддерживается обычным целым, без атомарных инструкций.
+- Компактный мутабельный владелец: `LocalBufMut` с помощью размеченного `Backing` укладывается в 32 байта, объединяя «сырое выделение» и «общий заголовок»; пересборка с фронта больше не требует отдельного поля базового адреса.
+- Заморозка при едином выделении: `LocalBufMut::with_shared_cap` выделяет заголовок и полезную нагрузку разом, после чего `freeze` лишь передаёт существующий заголовок, исключая второе выделение.
+- Статистика активных блоков: `BufPool::total_live_block_cnt` суммирует число занятых блоков по пяти классам размеров.
 - Пулы без копирования: заморозка лишь передаёт владение, блок возвращается в пул при освобождении последнего представления.
 - Освобождение неиспользуемых: по активному максимуму (high-water mark) определяется, размаппировать или оставить резидентные страницы на месте.
+- Единообразие размера страницы: `page_byte` читает базовую страницу процесса, `io_align` берёт максимум из базовой страницы и `ALIGN_4K`; `page_round_up` / `page_round_down` используются для отображения блоков страниц и диапазона пересборки; страницы 16 KiB на Apple Silicon не трактуются как 4 KiB.
 - При сбое буфер не теряется: комбинатор возвращает ошибку вместе с буфером.
 - Необязательный `bytes`: обёртки над `Bytes` и `BytesMut`.
+- По умолчанию `no_std` + `alloc`: поддерживается компиляция целевых платформ без ОС; `std` лишь добавляет конверсию ошибок стандартной библиотеки.
 
 ## Структура файлов
 
 - `src/lib.rs`: экспорт модулей, все публичные типы импортируются из корня crate.
 - `src/error.rs`: `BufError` и конвертация в `io::Error`.
-- `src/sys.rs`: приватные системные вызовы, подсказки о больших страницах, маппинг и освобождение страничных блоков, удаление резидентных страниц.
+- `src/sys.rs`: приватные системные вызовы и кеш размера страницы, подсказки для больших страниц, отображение и высвобождение блоков страниц, отбраковка резидентных страниц.
 - `src/raw.rs`: `IoPair`, а также `ByteBuf` и `ByteBufMut` при необязательной зависимости `bytes`.
 - `src/aligned.rs`: `ALIGN_4K` и `AlignedBuf`.
 - `src/slice.rs`: `Slice` и трейты-расширения для нарезки на обеих сторонах (чтение/запись) — `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` и токены `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` и `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` и `ManagedBuf`, обеспечивающие повторное использование управляемых буферов приёма сетевым бэкендом; `new` при конструировании определяет класс размера по `buf_len` и кеширует его; `acquire` напрямую заимствует блок соответствующего класса, а при превышении максимального класса возвращает ошибку неподдерживаемости.
 - `src/comb.rs`: четыре трейта-комбинатора, а также `copy_managed` и `copy_managed_pooled`.
 - `examples/buf_basic.rs`: полный выполнимый пример.
 
 ## Использование и интерфейс
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Обзор ядра `hio_buf`: выравниванное хранилище и компактные представления, неатомарный локальный владелец,
+//! постраничный пул блоков и арендная комбинатория потоков,
+//! всё приводится в действие простым однофайловым исполнителем поверх фрагментированной имитации передачи.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Прогоняет `fut` до завершения в текущем потоке.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Каждая из приведённых ниже симулированных передач завершается без ожидания пробуждения — достаточно одного spin-цикла.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Исток фрагментации: одна `read` отдаёт не более `frag` байт.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: начиная с `pos` в полезной нагрузке доступно `take` байт для чтения,
+    // целевой буфер содержит `buf_cap()` байт для записи.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: приведённое выше копирование инициализирует ровно первые `take` байта.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Приёмник фрагментации: одна `write` принимает не более `frag` байт.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: после расщепления каждый собственный буфер соответствует одной валидной записи,
+      // `take` по-прежнему укладывается в читаемый интервал.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` — единственный невосстановленный токен в данном вызове.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Управляемый исток: `fill_buf` выдаёт окно на не более `frag` байт.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Выравниванное хранилище и компактное представление. `slice_mut` открывает окно для записи,
+  // `read_exact` заполняет его, `into_inner` возвращает владельца, далее `slice`
+  // читает инициализированную префикс-часть без повторного выделения.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Два собственных буфера объединяются в один scatter-gather вектор для единственного вызова.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Локальный владелец. Замороженный префикс и замороженный хвост разделяют одно и то же выделение,
+  // нарезка не порождает копий; блок изымается, когда становится единственным владельцем.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Пул блоков страниц. Забираем блок минимального подходящего класса, заполняем фрагментированным чтением и замораживаем без копирования;
+  // при деструкции замороженного представления блок возвращается; свободные области блоков страниц снимаются с отображения при следующей стрижке.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Арендный комбинатор. `read_exact` заполняет фрагментированный исток, `write_all` опустошает фрагментированный приёмник,
+  // `copy_managed_pooled` пропускает окно управляемого читающего через тот же пуловый блок.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Полный выполнимый пример — [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Полный исполняемый пример см. [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Интерфейс
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: вместимость, видимая длина и проверка на пустоту.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: адрес первого байта и видимый префикс.
 - `clear` / `truncate` / `set_len`: скрыть все байты, усечь, изменить видимую длину; `set_len` — `unsafe`, при превышении вместимости усекает до вместимости.
-- `hint_hugepage`: просит ядро поддержать эту аллокацию большими страницами; `false` означает, что не поддерживается, отклонено или нет байтов для подсказки.
 
 Пустое значение использует висящий указатель с адресом `ALIGN_4K`, срез нулевой длины остаётся легитимным; `Deref`, `AsRef` и `AsMut` указывают на видимый префикс. Токен `IoBuf` — это адрес, вместимость и длина; `IoBufMut` дополнительно передаёт ядру всю вместимость.
 
 ### Компактные представления
 
-`Slice<B>` хранит `start..end` поверх нижележащего буфера, оба смещения ужимаются в `u32`, `Slice<Vec<u8>>` занимает ровно 32 байта, повторное разрезание не требует аллокации.
+`Slice<B>` хранит `start..end` поверх нижнего буфера; два смещения упакованы в `u32`; `Slice<Vec<u8>>` занимает ровно 32 байта на 64-разрядных целевых и 20 байт на 32-разрядных; повторная нарезка не вызывает выделения.
 
 - `Slice::new` / `new_mut`: проверяют диапазон по инициализированному префиксу и записываемой вместимости соответственно; выход за границы возвращает `BufError::SliceOutOfBound`, хвостовое смещение, не помещающееся в `u32`, возвращает `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: вернуть или занять владельца; последние два выходят из представления.
 - `start` / `end` / `range`: абсолютные смещения представления в нижележащем буфере.
-- `sub_slice` / `sub_slice_mut` / `flatten`: продолжить разрезание или слить два уровня представлений в один.
+- `flatten`: сводит два уровня представлений в один; смещения отсчитываются от внешнего буфера.
 - `IoBufExt::try_slice` / `slice`: нарезает представление для каждого буфера только для чтения, `slice` паникует при выходе за границы.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: нарезает представление с записью для каждого записываемого буфера.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` — токен, передаваемый ядру; `into_raw` у `LocalBufMut` отдаёт видимый префикс, `into_raw_mut` — всю вместимость.
 
+### Размер страницы и выравнивание
+
+`ALIGN_4K` (4096) — лишь минимальное выравнивание для прямого I/O, оно не равно базовой странице ядра: базовая страница на Apple Silicon — 16 KiB, на части arm64 Linux — 64 KiB. Длина отображения `PageArena`, диапазон изъятия `discard_range` и смещения `F_NOCACHE`/прямого записи в бэкенде должны рассчитываться от базовой страницы.
+
+- `page_byte`: базовая страница текущего процесса; на Unix определяется через `sysconf(_SC_PAGESIZE)`; при `feature = "std"` значение кешируется один раз через `OnceLock`; в сборке `no_std + alloc` запрос выполняется каждый раз, `OnceLock` не используется; на Windows, Miri и bare-metal — откат к `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`; прямой I/O и дескрипторный некэшируемый транспорт используют этот шаг единообразно.
+- `page_round_up` / `page_round_down`: округление длины вверх/вниз до целого числа базовых страниц; переполнение при округлении вверх насыщается до `usize::MAX`, а при необходимости выделения проверка раскладки всё равно отклоняет.
+- `PageArena`: `try_new` округляет ёмкость вверх до целых базовых страниц; `len` всегда кратно базовой странице; `discard_range` сжимает диапазон внутрь до целых базовых страниц, диапазон между страницами не повреждает данные выживших подстраниц.
+
 ### Пул страничных блоков
 
 `SizeClass` — пять классов размеров блоков, `CLASS_CNT` равно 5.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: принимает монотонное значение в наносекундах, оценивает high-water mark через целочисленное экспоненциальное скользящее среднее, размаппировать idle-арены или оставить резидентные страницы на месте; возвращает число освобождённых.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: активные блоки, маппированные арены и число маппированных байтов.
 - Клонирование лишь инкрементирует счётчик дескрипторов; при освобождении последнего дескриптора полностью свободные арены размаппируются немедленно, загруженные арены освобождаются при возврате последнего блока.
-- Реализует `ReclaimHook`, `on_reclaim` пересылает в `trim_idle_rss`.
+- `PoolInner` реализует `ReclaimHook`; `on_reclaim` в `BufPool` пересылает в `trim_idle_rss`.
+- `reclaim_weak`: возвращает `Weak<dyn ReclaimHook>`, связанный с общим состоянием пула. Хук живёт вместе с областью блоков страниц; при регистрации хука изъятия драйверу не приходится удерживать `Rc<BufPool>`, существующий исключительно ради `Weak`.
 
 `PooledBuf` — выданный записываемый блок; деструкция, заморозка или освобождение токена возвращают блок в арену.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: видимая длина, размер блока, класс и изменение длины.
 - `as_slice` / `as_mut_slice` / `set_len`: видимые байты и `unsafe` изменение длины.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: непроинициализированное представление всего блока и адрес первого байта, не ограниченные `len`; вызывающие, удерживающие headroom/tailroom, могут напрямую адресовать любое смещение при нулевом `len`, не кэшируя базовый адрес самостоятельно.
 - `freeze`: замораживает видимые байты в `LocalBuf`, заголовок заменяется на заголовок блока с кастомным колбэком освобождения; даже после освобождения всех дескрипторов пула, деструкция последнего представления возвращает блок в правильную арену, пустое значение возвращается сразу.
 - Реализует `IoBuf`, `IoBufMut` и `SetLen`; токен `PooledRaw` держит весь блок.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: полностью заполняет диапазон `0..buf_cap()`; на первой итерации буфер напрямую передаётся потоку без обёртки `Slice`, и после заполнения происходит возврат, а в цикл дочитывания вход выполняется только при частичном чтении или `Interrupted`; нулевая ёмкость означает немедленный успех, ёмкость свыше `u32::MAX` отклоняется до передачи буфера; преждевременное завершение источника приводит к `UnexpectedEof`, а уменьшение буфера потоком — к `InvalidData`.
 - `write_all`: записывает весь инициализированный префикс; на первой итерации буфер также напрямую передаётся получателю, и после полной записи за один раз происходит возврат; если получатель не принимает ни одного байта, возвращается `WriteZero`.
-- `write_vec_all`: записывает весь вектор по `total_len`; после частичной записи внутренний курсор скрывает принятые байты, следующий цикл продолжается с правильной позиции.
+- `write_vec_all`: записывает весь вектор по `total_len`; после частичной записи внутренний курсор скрывает принятые байты, следующий раунд продолжается с корректной позиции; возвращает `(результат, число принятых байтов, исходный вектор)`, при неудаче также указывает записанный префикс, на основании чего вызывающий решает, можно ли повторить весь сегмент целиком.
 - `read_exact_at`: последовательное позиционное чтение с `&self` от `off`, смещение смещается по мере прогресса; переполнение `u64` при сложении смещений — `BufError::OffsetOverflow`.
 - `write_all_at`: эксклюзивное позиционное письмо с `&mut self`, предотвращает пересечение записей на одном дескрипторе.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` и `copy_managed_pooled` записывают каждое окно, выдаваемое управляемым читателем, в писатель: окно сначала копируется в стейдж, затем `consume` выводит его из обращения, и только потом передаётся на запись, поэтому писатель не заимствует кольцевой буфер читателя.
 
-- `copy_managed`: на первой итерации выделяется промежуточный `LocalBufMut` без заголовка фиксированного размера 64 КБ, после чего на каждой итерации выполняются `clear`, а затем `put_slice`.
+- Оба используют один и тот же цикл: временный буфер повторно забирается лишь когда его ёмкость мала для текущего окна, иначе переиспользуется; окно сначала копируется сырьём во временный буфер с `set_len`, затем выводится через `consume`.
+- `copy_managed`: в первом проходе выделяется временный `LocalBufMut` без заголовка фиксированного размера 64 KiB.
 - `copy_managed_pooled`: первый раунд берёт из пула минимальный блок, вмещающий размер окна; при увеличении окна растёт до `K64`, превышение всех классов — `InvalidInput`; стейдж из пула, при ошибке или отмене возвращается сразу.
 - Оба возвращают общее число байтов, принятых писателем; переполнение `u64` — `InvalidData`.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, двусторонняя конвертация с `Bytes`; реализует `IoBuf`, токен — сам `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; реализует `IoBuf`, `IoBufMut` и `SetLen`, записываемый адрес покрывает всю вместимость.
 
+### Фичи и компиляционные гейты
+
+По умолчанию включена `std`; при отключении компиляция идёт как `#![no_std]` + `alloc`, что позволяет работать на целевых платформах без ОС, например `aarch64-unknown-none`, `x86_64-unknown-none`.
+
+- `default = ["std"]`: поведение хоста остаётся неизменным.
+- `std`: лишь добавляет конверсию в `std::io::Error` и прокидывает `hio_trait/std`, `thiserror/std` и опциональный `bytes/std`.
+- `bytes`: активирует `ByteBuf` и `ByteBufMut`; сам `bytes` отключает свои дефолтные фичи, поэтому в `no_std` тоже доступен.
+- Зависимость `libc` на Unix отключает дефолтные фичи, благодаря чему сборка `#![no_std]` с `--no-default-features` становится возможной.
+
+Без `std` `BufError` по-прежнему конвертируется в `hio_trait::IoError`; гейтирована лишь конверсия в `std::io::Error`. На bare-metal целевых выделение блоков страниц идёт через `alloc_zeroed` глобального аллокатора, высвобождение — через `dealloc`, `discard_chunk` возвращает `false`.
+
 ### Ошибки
 
-`BufError` имеет три варианта: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` и `OffsetOverflow { off, delta }`; при конвертации в `io::Error` все три маппятся в `InvalidInput`.
+У `BufError` три варианта: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` и `OffsetOverflow { off, delta }`. При включённой `std` конверсия в `io::Error` единообразно маппит в `InvalidInput`; в любой комбинации фич доступен перевод в `hio_trait::IoError`.

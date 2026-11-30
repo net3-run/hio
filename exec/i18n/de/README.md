@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-Single-Core-Scheduling-Kern von hio. Ein OS-Thread belegt einen Ausführkern exklusiv; Tasks, Ready-Queue, Timer-Rad und Blocking-Pool gehören sämtlich diesem Thread. Der Scheduling-Hot-Path ist lockfrei und emittiert keine atomaren Instruktionen.
+Das uniprocere Scheduling-Kernel von hio. Ein Betriebssystem-Thread besitzt exklusiv einen Ausführungskern; Tasks, Ready-Queues, Timer-Räder und Blockierungs-Pools gehören diesem Thread. Der Scheduling-Hot-Path verwendet weder Locks noch atomare Anweisungen.
 
 Er stellt der上层 drei Operationen bereit: Task erzeugen und wecken, Task per Deadline wecken und Blocking-Aufrufe an Off-Core-Threads delegieren. Kompletionsereignisse liefert der Driver des Aufrufenden; derselbe Kern läuft daher sowohl auf einem echten Plattformdriver als auch auf einem rein speicherbasierten deterministischen Test-Backend.
 
 ## Kernmerkmale
 
 - Verzerrte Referenzzählung: Der 56-Byte-Task-Header verwendet im Owner-Thread eine gewöhnliche Zählung; erst über Kern-Grenzen klonter Waker greifen auf den fernen Zähler zu. Lokales Wecken, Klonen und Freigeben sind einfache Lese-/Schreibzugriffe.
-- Tasks halten keine Referenz: Per Kernkontext abgeleitete Tasks vermerken lediglich zugehörigen Thread und Kontext-ID; Anlegen und Freigeben sparen je eine Referenzzählung. Der Ticket-Eingang wird erst beim Rückfluss des Tickets per ID abgerufen.
+- Paginierte Task-Slots: fünf Size-Klassen von 128 bis 2048 Byte werden in 16-Byte-Ausrichtung von 16-KiB-Seiten aufgeschnitten. Jeder Kern hält einen Cache freier Blöcke; der Hot-Path für Spawn und Completion emittiert keine atomaren Anweisungen, die Adresse ändert sich während der Lebensdauer einer Task nicht. Sind alle Blöcke einer Seite zurückgegeben, wird die Seite direkt an den globalen Allocator übergeben. Size-Klassen, die über einen aufeinanderfolgenden 1-Hz-Tick ungenutzt bleiben, spülen ihre Cache-Blöcke ebenfalls in die Seite zurück, sodass idle Kerne keinen Speicher langfristig halten. Futures mit Alignierungsbedarf über 16 Byte fallen auf eine separate Heap-Allokation zurück.
+- Atomar-freier Root-Wake: Der Waker der `block_on`-Root-Future hält Ref-Count und Wake-Flag in gewöhnlichen Speicherzellen des Owner-Threads; lokaler Wake, Clone und Drop emittieren keine atomaren Anweisungen. Erst wenn ein Waker in einen anderen Thread geklont wird, wird er zu einer Strong-Reference aufgewertet und signalisiert den Loop über ein atomares Feld. Cross-Core-Wakes werden über einen lock-freien Hook-Slot emittiert – es wird nicht mehr pro Wake gesperrt. Beim Shutdown-Signal werden in-flight Cross-Core-Signale auf ihren Abschluss gewartet, dann werden verbleibende lokale Referenzen in Strong-Ref-Counts umgerechnet, und verspätete Waker werden vom letzten Thread, der sie freigibt, recycelt.
+- Einzelner Entry pro Runde: Der Executor führt pro Runde genau einen Context-Entry aus; Wake-Tickets, Time-Advance und Task-Drive teilen denselben Entered-Zustand. Runden ohne Timer sampeln den Reclaim-Clock träge im 64-Runden-Takt; idle oder rein lokale Loops rufen die Uhr nicht mehr pro Runde auf.
+- Adaptiver Spin durch Remote-Wakes: Die Park-Budget wird nur dann auf `SHORT_SPIN_CNT` zurückgesetzt, wenn tatsächlich ein Ticket cross-core zurückfließt oder die Root-Future einen Remote-Wake beobachtet; jeder Spin ohne erfasste Arbeit halbiert sie. Ein rein uniprozessorer I/O-Loop spinnt daher nullmal vor dem Kernel-Wait und erfasst bei Remote-Producer-Bursts den unmittelbar darauffolgenden Wake.
+- Tasks halten keine Referenz: Tasks, die über einen Core-Context gespawnt werden, speichern nur Context-ID, In-Box-Pointer und Generation; Erzeugung und Freigabe sparen jeweils eine Ref-Count-Operation. Cross-Core-Tickets landen direkt in der In-Box; es wird keine globale Registry mehr durchsucht. In-Boxen werden pro Generation wiederverwendet, abgelaufene Tickets gehen an den Sender zurück, sodass verspätete Waker nicht in einen neuen Context geschrieben werden.
 - Allocations-freie Ready-Queue: Ein 2-KB-Fix-Ring residiert im L1-Cache, dazu ein Recently-Woken-Slot und eine intrusive Overflow-Liste, die Task-Header-Felder wiederverwendet. Nach Abklingen des Peaks fällt die Queue auf ihre feste Belegung zurück.
-- Konstantzeitiges Timing: Ein vierstufiges 64-Slot-Bitmap-Timer-Rad belegt insgesamt 4 KB. Die nächste Deadline wird per Bitmap-Rotation und Trailing-Zero-Zählung in einem Schritt bestimmt; leere Slots werden übersprungen.
-- Idle-Memory-Reklamation: Ein 1-Hz-Reklamations-Hook rückt mit der Schleife vor. Slot-Tabellen, Pufferpools oder Driver können ihn nutzen, um inaktiven physikalischen Speicher zurückzugeben – ohne dedizierte Timer-Task.
-- Lazy-Start-Blocking-Pool: Erst der erste Blocking-Task erzeugt den Worker-Thread; nach Idle-Timeout beendet der Thread sich selbst. Kerne ohne Blocking-Nutzung hinterlassen keinen residualen Thread.
+- Konstantzeitige Timer: Das vierstufige 64-Slot-Bitmap-Timer-Rad belegt insgesamt 4 KB. Die nächste Deadline wird per Bitmap-Rotation und Trailing-Zero-Count auf einen Schlag berechnet, leere Slots werden übersprungen. `with_tick_ns` erlaubt die Tick-Granularität auf 250 µs oder 500 µs zu setzen; die vierstufige 64-Slot-Struktur und der 4-KB-Beibehalt bleiben unverändert, der darstellbare Radius verkürzt sich mit der Tick-Größe. Sub-Tick-Deadlines laufen über einen präzisen Nanosekunden-Fast-Path; bevor sie fällig werden, bleibt die LinkedList unverändert. Beim Cascade-Crossing wird die komplette fällige LinkedList bulk-umverteilt, innerhalb desselben Slots bleibt FIFO gewahrt. Bulk-Cancel rechnet nur einmal nach dem Entfernen des aktuellen Minimums um und vermeidet ein per-Item-Rescan.
+- Gewichtetes Group Scheduling: Auxiliary-Groups werden nach minimalem skalierten virtual run time ausgewählt. Die Share-Konvertierung verwendet vorab berechnete Fixed-Point-Reziproken – ein MUL+ADD und ein Rechtsverschieben genügen zur Charge-Abrechnung, keine Integer-Division mehr. Die Charge sampelt die monotone Uhr alle 8 Tasks und verbucht nach Batch-Durchschnitt pro Task; so bleibt das Share-Feedback erhalten, bei gleichzeitig reduzierter Clock-Aufrufdichte. Kerne, die die Auxiliary-Group nie nutzen, überspringen die Idle-Reset vollständig.
+- Idle-Memory-Reclaim: Der 1-Hz-Reclaim-Hook avanciert mit dem Loop; Slot-Tabellen, Buffer-Pools oder Treiber können so freie physische Seiten zurückgeben, ohne eine dedizierte Timer-Task zu benötigen. Der Hook lebt in einer generationierten dicht besetzten Slot-Tabelle; Deregistrierung und Liveness-Check sind konstante Zeit. Die Tick-Snapshot wiederverwendet denselben Buffer; bei stabilem Betrieb wird nicht mehr allokiert. Auch die idle Size-Klassen der Task-Slot-Tabelle hängen an diesem Tick und fließen nur in die Park-Obergrenze ein, wenn tatsächlich Caches-Blöcke vorhanden sind.
+- Lazy-Start des Blockierungs-Pools: Erst die erste blockierende Task erzeugt einen Worker-Thread; nach Idle-Timeout beendet der Thread sich selbst. Kerne ohne Blockierungs-Bedürfnis hinterlassen keine Threads. Ergebnisse fließen über einen lock-freien Single-Value-Channel zurück; der Waiter spinnt lock-frei. Cancel und Pool-Shutdown werden in explizite Fehler umgewandelt.
 - Geordnetes Herunterfahren: Der Executor schließt zunächst das Root-Wake, hebt dann aktive Tasks auf, leert das Timer-Rad, joined die Worker-Threads und gibt den Driver erst zuletzt frei. Verspätetes Wake trifft lediglich das bereits geschlossene Signal.
+- `no_std` + `alloc` Dual-Track: Das Default-Feature `std` liefert System-Clock, Blockierungs-Pool und Standard-Library-Fehlerkonvertierung. Sind die Default-Features deaktiviert, kompiliert der Scheduling-Kernel, das Timer-Rad und die Ticket-In-Box vollständig; der lokale Zustand wird stattdessen über eine unified Slot-Schnittstelle getragen. Bare-Target-Plattformen können über `register_bare_tls_hook` einen Callback „current core ID + per-core slot pointer" registrieren; ohne Registrierung wird auf den eingebauten statischen Slot von Core 0 zurückgefallen.
 
 ## Datei-Layout
 
@@ -22,22 +26,27 @@ Er stellt der上层 drei Operationen bereit: Task erzeugen und wecken, Task per 
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Paket-Übersicht und Export der öffentlichen Schnittstelle.                                   |
 | `src/task.rs`           | Task-Header, verzerrte Referenzzählung, Zustandsmaschine und roher Task-Handle.              |
+| `src/slab.rs`           | Per-Core Size-Klassen Task-Slot-Cache, 16-KiB-Paginated-Splitting und Page-Level-Reclaim.  |
+| `src/tls.rs`            | Unified Slot für per-Kern-lokale Zustände, Host-Thread-Lokale und Bare-Metal-Slot-Callbacks.   |
+| `src/cold_mutex.rs`     | Cold-Path-Exklusivität: Host-`Mutex` oder Bare-Metal-Byte-Spinlock.      |
+| `src/portable.rs`       | Panic-Konvergenz, Ref-Count-Overflow-Termination und Yield-Fallback.             |
 | `src/waker.rs`          | Zweipfadige Wake-Tabelle, geliehener Waker und interner Ticket-Eingang.                      |
 | `src/queue.rs`          | Ready-Ring, Overflow-Liste, Kooperationsbudget und Kernkontext.                              |
 | `src/timer.rs`          | Timer-Rad, Sleep- und Timeout-Primitiven, zyklisches Timing und Reklamations-Hook.           |
-| `src/blocking.rs`       | Blocking-Thread-Pool mit bedarfsgesteuerter Erstellung und Idle-Beendigung.                  |
+| `src/blocking.rs`       | On-Demand-Blockierungs-Pool mit Idle-Timeout-Exit (nur `std`).       |
 | `src/exec.rs`           | Executor-Schleife, Systemuhr und Shutdown-Reihenfolge.                                       |
 | `src/join.rs`           | Task-Join-Handle und Ergebnis-Erweiterungen.                                                 |
+| `src/comb.rs`           | Zero-Allocation `join`, `try_join`, `select` und `Either`. |
 | `src/error.rs`          | Fehlerursachen bei Task-Ausfall.                                                             |
 | `examples/exec_loop.rs` | Komplette Demo: Task-Ableitung, Yield, Timing, Blocking und Bereinigung beim Herunterfahren. |
 
 ## Verwendung und Schnittstellen
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! Auf einem deterministischen Mock-Backend einen `Executor` antreiben: Tasks spawnen,
+//! kooperativ yielden, auf sleep, interval und timeout warten, eine
+//! Blockierungs-Closure offloaden, einen 1-Hz-Reclaim-Hook registrieren
+//! und demonstrieren, wie beim Drop des Executors eine Hintergrund-Task abgebrochen wird.
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// Zählt die Anzahl empfangener Reclaim-Ticks.
 struct TickHook {
-  /// Number of offered ticks.
+  /// Anzahl empfangener Ticks.
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// Setzt ein Flag, wenn die haltende Future discarded wird.
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// Flag, das mit dem Haupt-Thread geteilt wird.
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// Demonstrativ gesammelte Werte.
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// Output der gespawnten Task, über `JoinResultExt` lesbar.
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// Output einer über den freien Entry-Point gespawnten Task.
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// Output der offgeladenen Blockierungs-Closure.
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// Anzahl der während des Sleeps der Root-Future empfangenen Reclaim-Ticks.
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // Die gespawnte Task yieldet dreimal, bevor sie einen Wert erzeugt.
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // Der freie Entry-Point zeigt auf den von diesem Thread betretenen Context.
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // Die Blockierungs-Closure läuft außerhalb des Kerns und meldet das Ergebnis über den Loop.
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // Ein Tick pro Periode, bereitgestellt vom selben 4-KB-Timer-Rad.
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // Der innere sleep überschreitet die Deadline, daher time-out der Race zuerst.
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // Abgebrochene Tasks melden Cancel statt einen Rückgabewert.
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // Nach Überschreiten eines Intervalls auf der simulierten Uhr wird der 1-Hz-Hook ausgelöst.
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // Die Hintergrund-Task parkt hier; der Drop des Executors bricht sie ab.
+    // Der Probe wird von der Future erfasst; eine nicht gepollte Task gibt ihn trotzdem frei.
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ Die vollständige Demo befindet sich in `examples/exec_loop.rs` und läuft auf e
 
 ### Executor
 
-`Executor<D, C = SystemClock>` bindet einen Kernkontext an einen Driver.
+`Executor<D, C = SystemClock>` ist unter `std` ein Alias für `ExecutorWithClock<D, C>` und bindet einen Core-Context an einen Driver. Bare-Metal hat keine Systemuhr, daher muss bei `Executor<D, C>` der Clock-Typ explizit angegeben werden. Ein einziger generischer Struct trägt beide Builds; die Loop- und Shutdown-Sequenz wird nur einmal geschrieben.
 
-- `new`, `with_driver_clock`, `with_clock`: Konstruktion mit Systemuhr, eigener Driver-Uhr bzw. beliebiger Uhr.
+- `new`, `with_driver_clock`, `with_clock`: Konstruktion mit System-Clock, dem eigenen Driver-Clock bzw. einer beliebigen Clock. `new` ist nur unter `std` verfügbar.
 - `driver`, `ctx`, `local_wake`, `enter`: Driver, Kernkontext und Loop-Wake-Handle abgreifen oder den Kontext betreten.
-- `spawn`, `spawn_blocking`, `set_blocking_cfg`: Task ableiten, Blocking-Closure einreichen und deren Konfiguration vor der Pool-Erstellung setzen.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: Task spawnen, Blockierungs-Closure einreichen bzw. die Pool-Konfiguration vor der Erzeugung setzen; die letzten beiden existieren nur unter `std`.
+- `set_poll_budget`, `poll_budget`: Polling-Budget setzen oder auslesen. `PollBudget` umfasst ein kooperatives Task-Budget und ein User-Space-Busy-Poll-Budget; `from_mode` mappt `PollMode::BusyPoll` auf ein Spin-Fenster von maximal 50 µs, alle anderen Wait-Strategien behalten das Interrupt-Budget.
 - `register_reclaim`, `unregister_reclaim`: 1-Hz-Reklamations-Hook hinzufügen bzw. entfernen.
-- `block_on`: Treibt die Root-Future. Jeder Durchgang leert zuerst die Cross-Core-Tickets, schreitet das Zeitrad und den Reklamations-Takt vor und führt eine Runde des Kooperations-Budgets aus; der Single-Core-Fast-Path springt direkt in den nächsten Durchgang, solange in der lokalen Queue, in ausstehenden Tickets oder in Root-Wakeups noch Arbeit vorliegt – erst wenn alle drei leer sind, wird gewartet. Liegen keine Timer vor und liefert der Treiber `has_dirty_reclaim()` den Wert `false`, wird `None` übergeben und es blockiert unendlich; andernfalls wird bis zur nächsten Deadline beschränkt gewartet. Die Leerheitsprüfung der lokalen Queue liest ausschließlich den Längen-Zähler und durchsucht nicht den Ready-Ring. Reentry innerhalb der eigenen getriebenen Future löst unmittelbar einen Fehler aus.
+- `block_on`: Trieb die Root-Future. Pro Runde werden zuerst die Cross-Core-Tickets geleert, das Timer-Rad und der Reclaim-Tick vorangewärmt und ein kooperativer Budget-Durchlauf ausgeführt. Der uniprozessorer Fast-Path geht direkt in die nächste Runde, wenn lokale Queue, ausstehende Tickets oder Root-Wake noch Arbeit haben; nur wenn alle drei leer sind, wird gewartet. Ohne Timer und bei `has_dirty_reclaim()` des Drivers gleich `false` wird `None` als unendliche Blockierung übergeben, andernfalls wird auf die nächste Deadline bounded gewartet. Die lokale Leere-Prüfung der Queue liest nur den Längen-Zähler, ohne die Ready-Ring zu durchsuchen. In Runden ohne Deadlines, ohne Reclaim-Hooks und bei nicht-dirty Driver wird der Clock-Lesung übersprungen; die Anzeige bleibt bei der letzten Advance-Position. Danach montierte relative Deadlines und periodische Ticks refreshen diese Anzeige erst über die Uhr und werden dann in absolute Zeit umgerechnet. Re-Entry innerhalb einer von sich selbst getriebenen Future liefert direkt einen Fehler.
 - Implementiert `Clock` und `LocalSpawn`; der Drop-Prozedere schließt das Signal, hebt Tasks auf, joined Worker-Threads und gibt den Driver frei – jeweils in fester Reihenfolge.
 
-`SystemClock` nutzt `Instant` als Nullpunkt; Lesungen sind monotone Nanosekunden, systembedingte Standby-Zeiten ausgenommen.
+`SystemClock` basiert auf `Instant`, die Anzeige liefert monotone Nanosekunden und schließt System-Suspend-Zeiten aus; verfügbar nur unter `std`. Auf Bare-Metal übergibt der Aufrufer seinen eigenen `Clock` über `with_clock`.
 
 ### Kernkontext und Tasks
 
@@ -189,31 +199,32 @@ Die vollständige Demo befindet sich in `examples/exec_loop.rs` und läuft auf e
 - `new`, `with_now_ns`: Erstellung ab null oder mit gegebenem Zeitwert.
 - `enter`: Betritt den Kontext bis zum Drop der Guard; `spawn` leitet Tasks ab.
 - `drive_budget`, `drive_until_idle`, `drain_remote`: Führt eine Kooperationsbudget-Runde aus, läuft bis Idle oder verarbeitet ausschließlich ferne Tickets.
-- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: Zeitleiste voranbringen und abfragen.
-- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool`, `has_active`, `ready`, `wake_sink`, `shutdown_active`.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: Zeitleisten vorantreiben und abfragen. `next_deadline_ns` liest einen Cache, der bei jedem Arm, Disarm und Advance aktualisiert wird; die Abfrage selbst verleiht das Timer-Rad nicht.
+- `next_slab_reclaim_ns`: Nächstes 1-Hz-Reclaim-Tick für den idle-Slab-Reclaim, nur wenn Caches-Blöcke vorhanden sind.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` existieren nur unter `std`.
 
-`ReadyQueue` ist die allocations-freie Ready-Queue mit `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` und Längenabfrage. `drive_budget` liefert `DriveStat { polled, has_more }` zurück. Die feste Geometrie wird durch die Konstanten `L1_RING_CAP`, `LIFO_STREAK_MAX` und `COOP_BUDGET` beschrieben.
+`ReadyQueue` ist eine zero-allocation Ready-Queue, über `CoreContext::ready` erreichbar; intern aufgebaut aus `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` und Längen-Abfragen. `drive_budget` liefert `DriveStat { polled, has_more }` zurück. Die feste Form wird durch die Konstanten `L1_RING_CAP`, `LIFO_STREAK_MAX` und `COOP_BUDGET` beschrieben.
 
-`spawn_local` und `try_spawn_local` leiten Tasks in den aktuell betretenen Kontext ab; `yield_now` überlässt einen Durchgang und weist die Neuplanung an die FIFO-Seite. `RawTask` und `LocalWakeHandle` bieten taskbezogene Scheduling-, Abbruch-, Wake- und Join-Operationen. `TaskSched` ist der Scheduler-Vertrag, den ein Task mitführt; `TaskHdr` ist der 56-Byte-Task-Header; `current_owner_id` liefert die Owner-ID des aktuellen Threads.
+`spawn_local` und `try_spawn_local` spawnen Tasks in den aktuellen Entered-Context; `yield_now` yieldet einmal und überlässt die Re-Anordnung dem FIFO-Ende. `RawTask` bietet Task-level Scheduling, Cancel, Wake und Join; `TaskSched` ist der von der Task getragene Scheduler-Vertrag, `TaskHdr` ein fester 56-Byte-Task-Header, und `current_owner_id` liefert die Owner-ID des aktuellen Threads.
 
-`JoinHandle<T>` implementiert `Future<Output = io::Result<T>>` und bietet `is_finished`, `cancel`, `detach` und `abort`. `JoinResultExt` stellt auf dem Ergebnis `exec_error`, `is_cancelled`, `is_panicked` und `unwrap_or_cancel` bereit, sodass Abbruch und Panic unterscheidbar verarbeitet werden können.
+Die Join-Task, die auf ein `JoinHandle<T>` wartet, wird per Fertigstellungs-Nachricht ans FIFO-Ende statt in den nächsten Wake-Slot eingereiht: Tasks derselben Stufe einer gerade fertig gewordenen Task enden üblicherweise in derselben Runde; das Vorziehen der Join-Task würde sie nur erneut blockieren. `JoinHandle<T>` implementiert `Future<Output = ExecResult<T>>`; unter `std` ist dieser Alias `io::Result<T>`, auf Bare-Metal die allokalations-unabhängige `hio_trait::IoResult<T>`; bereitgestellt werden `is_finished`, `cancel`, `detach` und `abort`. `JoinResultExt` bietet auf dem Ergebnis `exec_error`, `is_cancelled`, `is_panicked` und `unwrap_or_cancel`, sodass Cancel und Panic getrennt behandelt werden können.
 
 ### Timing
 
-`TimerWheel` ist ein vierstufiges Bitmap-Timer-Rad. `new`, `arm`, `disarm`, `advance_into`, `clear`, `next_expiration`, `next_deadline_ns` decken Befestigung, Stornierung, Vorrutschen und Abfragen ab. `TOTAL_SLOT`, `WHEEL_SPAN` und `NS_PER_TICK` beschreiben seine feste Skalierung.
+`TimerWheel` ist ein vierstufiges Bitmap-Timer-Rad. `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` decken Armierung, De-Registrierung, Advance und Abfragen ab. `SLOT_CNT`, `WHEEL_SPAN` und `NS_PER_TICK` beschreiben die festen Slots und die Standard-Tick-Granularität; `tick_ns` und `span_ns` liefern die Laufzeit-Granularität und den maximal darstellbaren Radius. `WHEEL_SPAN` wird immer in Ticks gezählt (2²⁴ Ticks), daher gilt `span_ns = WHEEL_SPAN × tick_ns`: Standard 1 ms ≈ 4,7 h, 250 µs ≈ 70 min, 125 µs ≈ 35 min.
 
-`sleep` und `sleep_until` liefern einen `Sleep` mit eingebettetem `TimerNode` zurück, ohne Speicher zu allozieren. `timeout` und `timeout_at` liefern `Timeout<F>`; bei Ablauf wird `Elapsed` gemeldet. `interval` liefert `Interval`; `tick` schaltet zyklisch vor und überspringt angesammelte Takte. `Deadline` akzeptiert `Instant` oder einen Nanosekunden-Wert.
+`sleep` und `sleep_until` liefern einen `Sleep` mit eingebettetem `TimerNode` und allozieren keinen Heap; der Node wird bei der ersten Polling-In-Place initialisiert. Da innere Futures, die nie gepollt werden, bei einem `Timeout` nur die Deadline-Beschreibung schreiben und keinen Node aufbauen, liefert `node` vor dem ersten Polling `None` zurück. `timeout` und `timeout_at` liefern `Timeout<F>`; Überlauf meldet `Elapsed`. `interval` liefert ein `Interval`; `tick` avanciert pro Periode und überspringt aufgelaufene Ticks. `Deadline` akzeptiert `Instant` (nur `std`) oder eine Nanosekunden-Anzeige.
 
 `register_reclaim`, `try_register_reclaim` und `unregister_reclaim` verwalten den 1-Hz-Reklamations-Hook im Kontext; die Periode beträgt `RECLAIM_INTERVAL_NS`. `TimerStat { fired, reclaimed }` meldet die Anzahl der ausgelösten Nodes und die Anzahl der ausgeführten Hooks pro Vorschritt.
 
 ### Blocking-Pool
 
-`BlockingPool` erzeugt den ersten Worker-Thread erst beim ersten `spawn`; inaktive Threads, die die `idle_timeout` überschritten haben, beenden sich selbst.
+Der gesamte Blockierungs-Pool liegt unter dem `std`-Feature. `BlockingPool` erzeugt erst beim ersten `spawn` den ersten Worker-Thread; Threads, die länger als `idle_timeout` idle sind, beenden sich selbst.
 
 - `new`, `with_wake`: Erstellung ohne bzw. mit Loop-Wake-Quelle.
 - `spawn`: Reicht eine Closure ein und liefert `BlockingHandle<R>` zurück.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: Zähler abfragen oder den Pool schließen.
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`: Standardobergrenze `DEFAULT_MAX_THREAD`, Standard-Idle-Zeit `DEFAULT_IDLE_TIMEOUT`.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: Default-Obergrenze `DEFAULT_MAX_THREAD`, Default-Idle `DEFAULT_IDLE_TIMEOUT`; `worker_init` ist ein Hook, der pro Worker-Thread einmal vor der ersten Task ausgeführt wird. Default ist ein No-Op; Plattformen können ihn nutzen, um Energy-Efficiency-Core-Bindings oder Background-QoS zu setzen.
 - `BlockingHandle` implementiert `Future<Output = io::Result<R>>` und bietet `is_finished`, `cancel` und `abort`. Das Verwerfen der Handle bricht den Task ab.
 - `spawn_blocking` und `try_spawn_blocking`: Reicht eine Closure in den aktuell betretenen Kontext ein.
 
@@ -223,4 +234,4 @@ Die vollständige Demo befindet sich in `examples/exec_loop.rs` und läuft auf e
 
 Der Eingang jedes Kernkontexts ist in der sharded Registry unter Owner-Thread und Kontext-ID registriert; erst beim Rückfluss eines Tickets wird der Producer-Handle per ID abgerufen. Die Registrierung wird erst beim Schließen des Eingangs storniert; verspätete Tickets gibt der Sender vor Ort frei.
 
-`ExecError` unterscheidet Task-Abruf, Task-Panic, fehlenden Executor und bereits geschlossenen Executor und lässt sich in `std::io::Error` konvertieren.
+`ExecError` unterscheidet Task-Cancel, Task-Panic, fehlenden Executor und geschlossenen Executor. Unter `std` wird er in `std::io::Error` konvertiert, auf Bare-Metal in `hio_trait::IoError`; die genaue Ursache wird im Raw-System-Code-Feld kodiert, sodass `JoinResultExt` Cancel und Panic weiterhin unterscheiden kann. `TaskWakeRef` bleibt ein 8-Byte-atomar-freier Handle, `TaskHdr` bleibt 56 Byte; beide werden per Compile-Time-`assert_size!` fixiert.

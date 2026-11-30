@@ -6,11 +6,11 @@ Các tầng được kích hoạt theo nhu cầu: mạng (TCP/UDP/UDS), tệp ti
 
 ## Đặc điểm cốt lõi
 
-- Phụ thuộc duy nhất: ứng dụng chỉ viết `use hio::...`, backend và gói miền được lắp ráp tĩnh bằng đặc tính, lựa chọn nền tảng không áp dụng ở mỗi lần gọi.
+- Phụ thuộc đơn: ứng dụng chỉ viết `use hio::...`, backend và gói domain được lắp ráp tĩnh bằng feature, việc chọn nền tảng không gắn với mỗi lần gọi.
 - Độc quyền mỗi lõi: một `Runtime` điều khiển một lõi, tác vụ không yêu cầu `Send`, bộ điều khiển, pool đệm và hàng đợi đều không vượt tuyến trình.
 - Biệt danh nền tảng tĩnh: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` được gắn kết với hệ thống đích ở thời điểm biên dịch, mã nghiệp vụ được đơn hình hóa theo đó.
 - Hồ sơ phần cứng: `RuntimeBuilder` suy luận độ sâu vòng, chế độ chờ và giới hạn pool chặn theo cấu hình sẵn có và khám phá phần cứng, `Runtime::profile` báo cáo giá trị hiệu lực thực tế.
-- Lối vào hai chế độ: `Runtime::block_on` điều khiển thủ công, `#[hio::main]` và `#[hio::test]` lắp ráp lối vào đơn lõi hoặc đa lõi đối xứng ở thời điểm biên dịch.
+- Lệnh nhập kép: `Runtime::block_on` vận hành thủ công, `#[hio::main]` và `#[hio::test]` lắp ráp lệnh nhập đơn lõi hoặc đa lõi đối xứng ở thời điểm biên dịch.
 - Đặc tính trực giao: mạng, tệp tin, DNS, TLS, HTTP, tín hiệu, kênh truyền, lưới liên lõi được điều khiển cổng riêng biệt, tầng chưa kích hoạt không đi vào đồ thị phụ thuộc.
 - Giao diện bare-metal: dưới `target_os = "none"` biên dịch bằng `#![no_std]` + `alloc`, giữ nguyên kiểu miền, loại bỏ `Runtime` chuyên dụng cho host.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` và `#[hio::test]` được [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) xuất lại dưới đặc tính `macro`. Mặc định `mode = "master"`; khi `mode = "each"` mỗi lõi chạy một bản riêng, trả về giá trị từ lõi số 0.
+`#[hio::main]` và `#[hio::test]` được [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) xuất lại dưới feature `macro`. Mặc định `mode = "master"`; khi `mode = "each"`, mỗi lõi chạy một phiên, trả về giá trị của lõi số 0.
 
 ```rust
 use std::io;
@@ -84,7 +84,7 @@ async fn main() -> io::Result<()> {
 
 ### Xuất lại module
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` và `hio::tty` tiếp xúc kiểu của crate tương ứng theo đặc tính. `hio::time` cung cấp `sleep`, `timeout` và `interval`; `hio::topo` cung cấp khám phá cấu trúc, danh sách lõi khả dụng và gắn lõi.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` và `hio::tty` bắt lộ loại của các crate tương ứng theo feature. `hio::time` cung cấp `sleep`, `timeout` và `interval`; `hio::topo` cung cấp khám phá topology, danh sách lõi khả dụng và gán lõi.
 
 ## Điều khiển cổng đặc tính
 
@@ -93,27 +93,27 @@ async fn main() -> io::Result<()> {
 | Mặc định   | `macro`                         | `Runtime`, biệt danh nền tảng và lối vào macro       |
 | `macro`    | Không                           | `#[hio::main]`, `#[hio::test]`                       |
 | `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Không                           | Nguyên thủy đồng bộ đơn lõi `hio::sync`              |
-| `mesh`     | Không                           | Điều phối liên lõi `hio::mesh`                       |
-| `chan`     | `hio_chan/rt`                   | Kênh chặn và không đồng bộ `hio::chan`              |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                   | Nền tảng socket `hio::net`                           |
-| `tcp`      | `net`                           | Luồng TCP và listener `hio::tcp`                     |
-| `udp`      | `net`                           | Datagram và gửi/nhận lô `hio::udp`                   |
-| `uds`      | `net`                           | Socket miền Unix `hio::uds`                          |
-| `dns`      | `net`, `udp`, `sync`           | Trình phân giải `hio::dns`                           |
-| `fs`       | Backend `fs`                    | Tệp tin không đồng bộ `hio::fs`                      |
-| `tls`      | `hio_tls/ktls`                  | Luồng TLS `hio::tls`                                |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | Client HTTP `hio::req`                               |
+| `sync`     | Không                           | nguyên thủy đồng bộ đơn lõi `hio::sync`               |
+| `mesh`     | Không                           | điều phối đa lõi `hio::mesh`                          |
+| `chan`     | `hio_chan/rt`                   | kênh đồng bộ và bất đồng bộ `hio::chan`               |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
+| `net`      | backend `net`                   | nền tảng socket `hio::net`                            |
+| `tcp`      | `net`                           | dòng TCP và lắng nghe `hio::tcp`                      |
+| `udp`      | `net`                           | datagram và gửi/nhận hàng loạt `hio::udp`             |
+| `uds`      | `net`                           | socket Unix domain `hio::uds`                         |
+| `dns`      | `net`, `udp`, `sync`           | trình phân giải `hio::dns`                            |
+| `fs`       | backend `fs`                   | tệp bất đồng bộ `hio::fs`                             |
+| `tls`      | `hio_tls/ktls`                  | dòng TLS `hio::tls`                                   |
+| `req`      | `tcp`, `dns`, `tls`, `fs`     | client HTTP `hio::req`                                |
 | `req-json` | `req`                           | Thân yêu cầu JSON                                    |
-| `signal`   | `hio_signal`                    | Luồng tín hiệu `hio::signal`                         |
-| `shm`      | `chan`                          | Bộ nhớ dùng chung `hio::shm`                         |
-| `watch`    | Backend `watch`                 | Theo dõi thư mục và montage `hio::watch`             |
-| `proc`     | Backend `proc`                  | Tiến trình con `hio::proc`                           |
-| `tty`      | Backend `tty`                   | Thông tin terminal `hio::tty`                        |
+| `signal`   | `hio_signal`                    | dòng tín hiệu `hio::signal`                            |
+| `shm`      | `chan`                          | bộ nhớ chia sẻ `hio::shm`                             |
+| `watch`    | backend `watch`                 | lắng nghe thư mục và mount `hio::watch`               |
+| `proc`     | backend `proc`                  | quá trình con `hio::proc`                             |
+| `tty`      | backend `tty`                   | thông tin terminal `hio::tty`                         |
 | `ext`      | Mở rộng `fs`, `net`            | Tùy chọn mở rộng tệp tin và socket                   |
 | `pass`     | `uds`                           | Truyền mô tả miền Unix                               |
-| `bare`     | `hio_bare`                      | Backend bare-metal                                   |
+| `bare`     | `hio_bare`                      | backend bare-metal                                    |
 | `full`     | Tất cả                          | Lắp ráp đầy đủ                                       |
 
 `target_os = "none"` chỉ cho phép các lát cắt `bare`, `net`, `fs` và `watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` và `mock` chuyên dụng cho host không khả dụng trên bare-metal, khi kích hoạt sẽ đưa ra chẩn đoán rõ ràng bằng `compile_error!`.

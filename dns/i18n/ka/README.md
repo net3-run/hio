@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio-ს DNS გარბენის ფენა. ერთი ბირთვული ასინქრონული რანაიმის შიგნით ახორციელებს დომენის კვალს, აღარ გდის `getaddrinfo`-ის მსგავს სინქრონულ ბლოკირებულ გამოძახებებს თრედი-პულებში. სოკეტი მოდის [hio_net](https://docs.rs/hio_net)-დან, ხოლო ჩასმის/გადაცვლის დრაივერის შეთანხმება [hio_trait](https://docs.rs/hio_trait)-დან.
+hio-ს DNS რეზოლუშენის ფენა. იგი ერთგანტის ასინქრონულ runtime-ში ასრულებს დომენის გარჩევას და აღარ გადასვამს `getaddrinfo`-ის ტიპის სინქრონულ ბლოკირებად გამოძახებას threads pool-ში. სოკეტები მოდის [hio_net](https://docs.rs/hio_net)-დან, I/O driver-ის კონტრაქტი მოდის [hio_trait](https://docs.rs/hio_trait)-დან.
 
 ზუბდის პაკეტი იწერება ფიქსირებულ სტეკის ბუფერში, პასუხი საწყის პაკეტზე ანალიზდება; შედეგები TTL-ის მიხედვით ბირთვში იკეშებიან, ამიტომ ერთსა და იმავე სახელწოდების პარალელური მოთხოვნები მხოლოდ ერთ მარშუტულ პაკეტს გასცემენ. ორმაგი სტექის დომენი RFC 8305-ის მიხედვით პარალელურად კვავს `A` და `AAAA` ტიპებს, შემდეგ შეხურებულ მისამართთა სიაზე დაკავშირების დარბას ახორციელებს.
 
 ## ძირითადი მახასიათებლები
 
-- ჰეპის შეერთების გარეშე კოდირება/დეკოდირება: `encode_query` კითხვას 512 ბაიტიან სტეკის მასივში წერს, `decode_reply` პასუხს ადგილზე ანალიზის. შეკუმშვის საჩვენებლები მხოლოდ მკაცრად უკანა ხტუნვას აკმაყოფილებს; ხტუნვების რაოდენობას, სამიზნის საზღვრებსა და სახელწოდების სიგრძეს აქვს ზღვრები. მავნე ციკლური საჩვენებლები `PointerLoop`-ს ან `MalformedPkt`-ს მიიღებენ.
+- Heap-ის გარეშე კოდირება-დეკოდირება: `encode_query` კითხვას 1232 ბაიტის სტეკის მასივში წერს და EDNS0 OPT ჩანაწერით განაცხადებს 1232 ბაიტის UDP payload-ს; `decode_reply` ადგილზე იკითხვს პასუხს და იგნორირებს OPT-ს. კომპრესიული pointer-ი მხოლოდ სტრიქტულად უკან გადახტომას იღებს; გადახტომების რაოდენობა, მიზნის საზღვრები და სახელის სიგრძე ზედა ზღვრით შეზღუდულია; მაცდური ციკლური pointer-ი `PointerLoop`-ს ან `MalformedPkt`-ს დასახელებს.
 - სიმკვრივეთი TTL კეში: ფიქსირებული ზღვრის ორმაგი ბმული LRU; ოთახები თავისუფალი ბმულის ჯაჭვიდან იხმარება, კეშის ზღვრის მიაღწევის შემდეგ აღარ იზრდება. თითოეული ჩანაწერი აბსოლუტურ ამოღების წარმუხს ინახავს, 1 Hz რეკლამაციის კრჩქა ამოღებულ ჩანაწერებს წაშლის.
 - მიმდინარე მოთხოვნების გაერთიანება: ერთი და იმავე `(დომენი, ტიპი)`-ს პარალელური მოთხოვნები ერთ `Notify`-ს აზიარებენ; მხოლოდ პირველი გამომწერის ხვდება ქსელს, დანარჩენი გამომწერები გამოღვიძების შემდეგ იმავე შედეგს იკითხვენ. ლიდერის გაუქმებისას ასევე გამოიყავს დროის ამოფარცილის შედეგი, მოგვიანებით მობილენები გარდამწყვეტი შეჩერებით აღარ უნდა ჩერდნენ.
-- ორმაგი სტექის დარბა: პარალელურად კვავს `AAAA` და `A`; წარმატებული ოჯახი立აღმდეგვევ იყენება. `A`-ს წარმატების შემთხვევაში მეორე ოჯახს 50 მწამ. მიწდომის დრო მიეცემა; ერთი ოჯახის წარუმატებლობის ან ცარილობისას მეორე უწყებს იმსაჯვას მისივე მოთხოვნის დროის ამოფარცილამდე, ერთი ოჯახის წარმატების გამო ადრეულდარბაში არ ხდება. დაკავშირებისას IPv6-ის, IPv4-ის შეხურული თანმიმდევრობით, 250 მწამ. ინტერვალის დაწყებით მცდელობები ხდება; ერთადერთი მიმდინარე მცდელობის წარუმატებლობისას მყისიერად იწყება შემდეგი მისამართი, პირველი წარმატებული კავშირი ყველა გამარხულ ამოცანას გააუქმებს და მათ სოკეტებს დააბრუნებს.
-- UDP და TCP — ორი მარშუტი: ჩვეულებრივი პასუხები UDP-ით მიდის; `tcp` თავისებურების ჩართულობის და დრაივერის `TcpDriver`-ის ახორციელების შემთხვევაში, მკვეთრი მონიშნით აღჭურვილი პასუხები ავტომატურად ორბაიტიანი სიგრძის წინაწერით TCP ზუბდებში ბორბალდება.
-- სისტემური კონფიგურაცია: `load_system_cfg` კითხულობს `/etc/resolv.conf`-ს და `/etc/hosts`-ს. ფაილების არარსებობისას `127.0.0.1:53`-ზე და ცარიელ მასპინძელთა ცხრილზე მიდის; სანდო (sandbox) და Miri გარემოებებში ქცევა თანმიმდევრობით იგივე რჩება.
+- ორსტექიანიანი race: ერთდროულად `AAAA` და `A` კითხვებს ცხადებს. `A` პირველად წარმატებით დასრულდეს — `AAAA`-ს 50 მს catch-up დროს აძლევს; `AAAA` პირველად წარმატებით დასრულდეს — `A` გაგრძელებს, რადგან ყველა IPv6 ცდას წააგოთ, მხოლოდ IPv4 სია დარჩა fallback-ად. ერთი ოჯახის წაგა ან ცარილობა მეორე ოჯახს საკუთარ timeout-ს ჩაცალაქსებს, ერთ ოჯახის წაგაზე ადრეულ გაუქმებას არ ახდენს. კავშირის დროს IPv6/IPv4 ალტერნირული წესით ირიბება, 250 მს ინტერვალზე ცდილობს; ერთადერთი მიმდინარე ცდა წააგოს — მაშინვე მომდევნო მისამართს იწყებს; პირველი წარმატული კავშირი ყველა წაგებულ ამოცანას უქმდება და მათ სოკეტებს აგროვებს.
+- UDP და TCP ორი მარშრუტი: ჩვეულებრივი პასუხები UDP-ით მიმდის, nameserver-ის სოკეტები და მიღების buffer-ები სერვერის მიხედვით იმხმარება; `tcp` feature-ის ჩართვით და driver-ის `TcpDriver`-ის განხორციელებით, truncation flag-ის მქონე პასუხები ავტომატურად 2 ბაიტის length prefix-ის მქონე TCP კითხვებად იქცევა.
+- სისტემის კონფიგურაცია: `load_system_cfg` Unix-ზე კითხულობს `/etc/resolv.conf` და `/etc/hosts`; Windows-ზე კითხულობს `%SystemRoot%\System32\drivers\etc\hosts`, და ყოველთვის ამატებს `localhost`-ის loopback მისამართს. ფაილის გარეშე fallback `127.0.0.1:53` და ცარიელი hosts-ის ცხრილია; sandbox-ისა და Miri-ის გარემოში ქცევა ერთნაირია.
 
-## მოდულების სტრუქტურა
+## ფაილების განლაგება
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` და შეკუმშვის საჩვენებლების დაცვა.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` და `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU ოთახთა ცხრილი და მიმდინარე მოთხოვნების გაერთიანება.
-- `src/resolver.rs`: `Resolver` — პასუხისმგებელი მასპინძელთა ცხრილის, კეშის, UDP ზუბდებისა და TCP უკან დაბრუნებისთვის.
+- `src/resolver/`: `Resolver` — hosts-ის ცხრილი, cache, UDP კითხვები და TCP fallback-ის პასუხისმალუ; `mod.rs` — საერთო მდგომარეობა და ერთი კითხვის შესვლის წერტილი, `future.rs` — ready ან pending დაბრუნების ტიპი, `udp.rs` და `tcp.rs` — ორივე transport-ის მარშრუტი.
 - `src/eyeball.rs`: მისამართთა შეხურება, ორმაგი სტექის გარბენის დარბა და დაკავშირების დარბა.
 - `examples/dns_resolve.rs`: სრული დემონსტრაცია — გარბენა, მისამართთა შეხურება და დარბა.
 
-## გამოყენების მაგალითები
+## გამოყენება და ინტერფეისი
 
 შემდეგი სრულად გაშვებადი მაგალითი შეესაბამება `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! ორსტექიანიანი დომენის გარჩევა და მიღებული მისამართების race-ის დაწყება.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! პროგრამა დეტერმინისტული memory backend-ზე მუშაობს: ერთი task-ი nameserver-ის როლს ასრმულებს, resolver-ი sim network-ზე
+//! რეალური datagram-ებს მიიღებს/გაგზავნის, executor-ი sim clock-ს წინ აწევს. ამიტომ იმპრინტი მისამართების მიმდევრობა ყველა
+//! პლატფორმაზე ერთნაირია.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ჩართვის შემდეგ, მაგალითი ასევე [`hio_dns::connect_happy`] მეშვეობით იწყებს გარჩევას
+//! და კავშირს: ჯერ TCP-ით truncated UDP პასუხს ცდილობს, შემდეგ იმავე კავშირის race-ს ამყარებს.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// მაგალითის კავშირის პორტი.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// მაგალითის სერვერის მიერ დაბრუნებული თითოეული პასუხის TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// მობმუნი (unbound) streaming სოკეტის გახსნა და მართვით მიღება.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// loopback-ის საშუალო (temp) პორტზე datagram სოკეტის დაბმადბა.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// პასუხის flag სიტყვის აგება, საარჩევოდ truncation flag-ის დადება.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query`-ის კითხვის echo და loopback მისამართის პასუხის დართვა.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // კითხვის ბოლოში მყოფი EDNS0 OPT პასუხში echo-ს არ ჩანს.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A`-ს `127.0.0.1`-ს პასუხობს, `AAAA`-ს `::1`-ს, სანამ loop drop-ს არ იქნება.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## გარბენის ინტერფეისი
 
-`Resolver::resolve` მასპინძელთა ცხრილით, TTL კეშით, მიმდინარე გაერთიანებით, UDP ზუბდებით თანმიმდევრობით იღებს მნიშვნელობას და მოთხოვნის ტიპის მისამართთა სიას დააბრუნებს. დომენის სახელწოდებები ერთიანდება მცირე ასოებად და ბოლო წერტილი მოიშლება; IP ლიტერალები პირდაპირ საკუთარ თავს დააბრუნებენ.
+`Resolver::resolve` hosts-ის ცხრილით, TTL cache-ით, in-flight dedup-ით, UDP კითხვით თანმიმდევრობით იღებს და კითხვის ტიპის მისამართების სიას `AddrList` (`SmallVec<[IpAddr; 4]>`, ჩვეულებრივი 1–4 მისამართი heap-ს არ იყენებს) დაბრუნებს. დომენი ერთსუფთოდ ქვედა რეგისტრში იქცევა და ბოლოს წერტილი იცილება; IP literal-ები თავადვე დაბრუნდებიან.
 
-`Resolver::resolve_auto` `tcp` თავისებურების ჩართულობისას ხელმისაწვდომია. პირველ რიგში ივლით იმავე UDP მარშუტს; მკვეთრი მონიშნის მიღების შემდეგ ავტომატურად TCP ზუბდებზე გადის და სრულ შედეგს იმავე კეშიში წერს.
+`Resolver::resolve_one` იმავე hosts-ის ცხრილის სინქრონული ერთმისამართიანი პრობერია: სახელი უკვე ნორმალიზებულია და ჩანაწერი მხოლოდ ერთი კითხვის ოჯახის მისამართს ასახავს — პირდაპირ `IpAddr` დაბრუნება, future არ ააგებს, მომხმარებლებისთვის, რომლებიც ერთი მისამართი საკმარისია; დანარჩენ შემთხვევებში `None` დაბრუნება, `resolve` გრძელებს cache-ისა და network-ის ძიებას.
+
+იგი `ResolveFuture`-ს დაბრუნებს: ერთმისამართიანი hosts-ის ცხრილის hit-ზე სახელის ნორმალიზაცია გატარდება, მხოლოდ ერთი მისამართი იწერება და პირველი poll-ის დროს ააგება-დაბრუნება ხდება, ცხრილის ძიება და ეს აგება მწოდანს inline-ში ჩამისულდება; cache ან დანარჩენი hosts-ის hit-ი ასევე პირველი poll-ზე პირდაპირ შედეგს აძლევს; მხოლოდ რეალური კითხვის დაწყებაზე ხდება boxing და transport-ის ხარჯი, და network-ის state machine trait object-ში იboxing-დება, მომავლის ტიპი მის კონკრეტულ ტიპის პარამეტრს არ ატანს.
+
+`Resolver::resolve_auto` `tcp` feature-ის ჩართვასთან ხელმისაწვდომია. იგი ჯერ იმავე UDP მარშრუტს მივლის, truncation flag-ის მიღებაზე ავტომატურად TCP კითხვაზე გადამისვლას და სრულ შედეგს იმავე cache-ში წერს; kernel-ის მიერ ზედმეტი datagram-ის საკუთარ buffer-ში კვეთვა, truncation flag-ის გარეშე, მაგრამ unparsable პასუხი, ასევე TCP-ზე გადადის.
+
+`Resolver::resolve_txt` TXT ჩანაწერს კითხულობს და თითოეული ჩანაწერის ყველა ტექსტური ბლოკს დაბრუნებს. TXT მისამართის პასუხი არაა, ამიტომ მისამართთა cache-ში არ შედის.
 
 `connect_happy` ასევე `Resolver::resolve_auto`-ს მეშვეობით აკვავებს ორმაგი სტექის მისამართებს, ამიტომ მკვეთრი UDP პასუხები ჯერ TCP-ით დასრულდება, შემდეგ გადავა დაკავშირების დარბაზე.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## კოდირების/დეკოდირების ინტერფეისი
 
-`QType` წარმოადგენს `A` ან `AAAA`-ს. `encode_query` გამომწერის 512 ბაიტიან მასივში ერთ რეკურსიულ ზუბდს წერს და სიგრძეს დააბრუნებს; `decode_reply` ვალიდირებს ტრანზაქციის ნომერს, პასუხის ბიტებს და შეკუმშვის საჩვენებლების, ამოღებს მკვეთრი მონიშნს, მინიმალურ TTL-ს და მისამართთა ჩანაწერებს.
+`QType` `A`, `AAAA` ან `TXT`-ს ასახავს. `encode_query` მწოდნის 1232 ბაიტის მასივში EDNS0 OPT-ის მქონე რეკურსიულ კითხვას წერს და სიგრძეს დაბრუნებს; `decode_reply` transaction ID-ს, response bit-ს და compression pointer-ებს აშკლიალებს, truncation flag-ს, minimal TTL-ს და მისამართის ჩანაწერებს ამოწმებს. `decode_txt_li` იმავე datagram-ის TXT ჩანაწერებს პარსავს.
 
 ## კონფიგურაციის ინტერფეისი
 
-`DnsCfg` ინახავს სახელწიფოს სერვერების სიას, მასპინძელთა ცხრილს, ერთი მცდელობის დროის ამოფარცილს და გამეორების გადს. გუბირდებული დროის ამოფარცილი 250 მწამ. არის, გორჯული გამეორება.
+`DnsCfg` nameserver-ების სია, hosts-ის ცხრილი, ერთჯერადი timeout და retry rounds-ის რაოდენობას ინახავს. ნაგულისხმევი timeout 250 მს, 2 retry round. `with_host_map` ვალდებულად იღებს ნებისმიერ მნიშვნელობას, რომელიც `AddrList`-ში გარდაიქმნება; `HashMap<String, Vec<IpAddr>>` და `parse_host_file`-ის შედეგი პირდაპირ შეიძლება ჩასვა.
 
 `parse_resolv_conf` და `parse_host_file` ზუსტ ტექსტურ ანალიზის ფუნქციებია, ფაილური სისტემისკენ არ მიდიან. `load_system_cfg` კითხულობს პლატფორმის ფაილებს და კონფიგურაციაში შეიყვანება; ფაილების არარსებობისას loopback სერვერი და ცარიელი მასპინძელთა ცხრილი ინახება.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6-ის, IPv4-ის შეხურული თანმიმდევრობით ქმნის სამიზნე მისამართთა სიას.
 
-`race_resolve` პარალელურად აკვავს ორ ოჯახს; პირველად მიღწეული ოჯახი立აღმდეგვევ იყენება, მეორე ოჯახს 50 მწამ. მიწდომის დრო მიეცემა.
+`race_resolve` ორ ოჯახის მისამართებს პარალელურად გარჩევს. `A` პირველად მივიდეს — `AAAA`-ს 50 მს catch-up დროს აძლევს; `AAAA` პირველად მივიდეს — `A` გაგრძელებს, IPv4 fallback სიას შენარჩუნებს.
 
 `race_connect` მოცემული ინტერვალის მიხედვით ექი ექიმ დაკავშირების მცდელობას იწყებს; პირველი წარმატებული შედეგის დაბრუნებისას დანარჩენ ამოცანებს გააუქმებს.
 

@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio 執行時的緩衝區基礎層，為單核事件循環提供對齊儲存、緊湊視圖、非原子本機屬主、頁對齊頁塊池，以及免裝箱的讀寫組合器。
+hio 執行時的緩衝區基礎層，為單核事件迴圈提供對齊儲存、緊湊檢視、非原子本地屬主、頁對齊頁塊池，以及免裝箱的讀寫組合器。
 
-完成型讀寫調用核心持有緩衝區期間，使用者態不能留下獨佔指標，回傳後緩衝區還要原樣交回。`hio_buf` 把這些約束固化成型別：位址在生命週期內穩定，所有權整體交出再重建，失敗或取消都不洩漏分配。
+完成型讀寫調用在核心持有緩衝區期間，使用者態不能留下獨佔指標，回傳後緩衝區還要原樣交回。`hio_buf` 把這些約束固化成型別：位址在生命週期內穩定，所有權整體交出再重建，失敗或取消都不洩漏分配。
 
 ## 核心特點
 
@@ -12,30 +10,36 @@ hio 執行時的緩衝區基礎層，為單核事件循環提供對齊儲存、�
 - 位址穩定：內聯負載在交給核心前提升到共享塊，移走令牌不會讓指標失效。
 - 緊湊視圖：偏移用 `u32` 保存，重複切分不再分配。
 - 非原子計數：單核內用普通整數維護屬主數，省掉原子指令。
+- 緊湊可變屬主：`LocalBufMut` 用帶標記的 `Backing` 把「裸分配」與「共用頭」壓在 32 位元組內，前沿回收不再需要單獨的基底位址欄位。
+- 單次分配凍結：`LocalBufMut::with_shared_cap` 直接分配頭與負載，之後 `freeze` 只移交既有頭，省下第二次分配。
+- 活躍塊統計：`BufPool::total_live_block_cnt` 彙總五個尺寸類的在用塊數。
 - 池化零複製：凍結只移交所有權，區塊在最後一個視圖釋放時歸還。
 - 閒置回收：按活躍高水位決定解除映射還是就地丟棄常駐頁。
+- 頁大小統一：`page_byte` 讀取行程基頁，`io_align` 取基頁與 `ALIGN_4K` 的較大者，`page_round_up` / `page_round_down` 供頁塊映射與回收跨度使用；Apple Silicon 的 16 KiB 頁不會被當成 4 KiB。
 - 失敗不丟緩衝區：組合器把錯誤與緩衝區一起交回。
 - 可選 `bytes`：提供 `Bytes` 與 `BytesMut` 的包裝。
+- 預設 `no_std` + `alloc`：無作業系統目標也能編譯，`std` 只追加標準函式庫錯誤轉換。
 
 ## 檔案配置
 
 - `src/lib.rs`：模組匯出，全部公開型別從 crate 根匯入。
 - `src/error.rs`：`BufError` 與到 `io::Error` 的轉換。
-- `src/sys.rs`：私有系統調用，大頁提示、頁塊映射與釋放、常駐頁丟棄。
+- `src/sys.rs`：私有系統呼叫與頁大小快取，大頁提示、頁塊映射與釋放、常駐頁丟棄。
 - `src/raw.rs`：`IoPair`，以及可選 `bytes` 依賴下的 `ByteBuf` 與 `ByteBufMut`。
 - `src/aligned.rs`：`ALIGN_4K` 與 `AlignedBuf`。
 - `src/slice.rs`：`Slice` 與讀寫兩側的切分擴充特徵 `IoBufExt`、`IoBufMutExt`。
 - `src/local.rs`：`LocalBuf`、`LocalBufMut` 與令牌 `LocalRaw`、`LocalMutRaw`。
 - `src/pool.rs`：`BufPool`、`PoolCfg`、`PooledBuf`、`PooledRaw`、`SizeClass` 與 `CLASS_CNT`。
+- `src/managed.rs`：`ManagedBufPool` 與 `ManagedBuf`，供網路後端的託管接收緩衝重用；`new` 在構建時把 `buf_len` 解析成尺寸類並快取，`acquire` 直接以該檔借塊，超出最大檔位時回報不支援。
 - `src/comb.rs`：四個組合器特徵，以及 `copy_managed` 與 `copy_managed_pooled`。
 - `examples/buf_basic.rs`：完整可執行示範。
 
 ## 使用與介面
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! 走查 `hio_buf` 的核心：對齊儲存與緊湊檢視、非原子本地屬主、
+//! 頁對齊的頁塊池，以及租借式流組合器，
+//! 全部由分片模擬傳輸上的簡易單檔案執行器驅動。
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// 在當前執行緒把 `fut` 驅動到完成。
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// 下面的每個模擬傳輸都不等喚起就結束，一個忙迴圈足夠。
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// 分片來源：單次 `read` 最多交出 `frag` 位元組。
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: 從負載內 `pos` 起有 `take` 個可讀位元組，
+    // 目標緩衝持有 `buf_cap()` 個可寫位元組。
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: 上面的複製恰好初始化了前 `take` 個位元組。
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// 分片去向：單次 `write` 最多接收 `frag` 位元組。
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: 拆分為每個自有緩衝對應一個有效表項，
+      // `take` 仍落在該可讀區間內。
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` 是本次呼叫中唯一未還原的代幣。
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// 託管來源：`fill_buf` 借出至多 `frag` 位元組的視窗。
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // 對齊儲存與緊湊檢視。`slice_mut` 開啟可寫視窗，
+  // `read_exact` 填滿它，`into_inner` 歸還屬主，隨後 `slice`
+  // 讀取已初始化前綴，不再二次分配。
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // 兩個自有緩衝合併成一個分散聚集向量，供單次呼叫使用。
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // 本地屬主。凍結的前綴與凍結尾部共用同一次分配，
+  // 切片不產生複製，塊在成為唯一屬主時被收歸。
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // 頁塊池。取最小合適檔位的一塊，用分片讀取填滿並免複製凍結；
+  // 凍結檢視析構時塊歸還，閒置頁塊區在下一次修剪時解除映射。
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // 租借式組合器。`read_exact` 填滿分片來源，`write_all` 排空分片去向，
+  // `copy_managed_pooled` 讓託管讀取器的視窗流經同一個池化塊。
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-完整可執行示範見 [examples/buf_basic.rs](../../examples/buf_basic.rs)。
+完整可執行示範見 [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs)。
 
 ## 介面
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`：容量、可見長度與判空。
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`：首位元組位址與可見前綴。
 - `clear` / `truncate` / `set_len`：隱藏全部位元組、截斷、調整可見長度；`set_len` 為 `unsafe`，超出容量時截到容量。
-- `hint_hugepage`：請求核心以大頁支撐該分配，`false` 表示不支援、被拒絕或沒有位元組可提示。
 
 空值使用位址為 `ALIGN_4K` 的懸空指標，零長度切片仍然合法；`Deref`、`AsRef` 與 `AsMut` 都指向可見前綴。`IoBuf` 令牌是位址、容量與長度，`IoBufMut` 另把整段容量交給核心。
 
 ### 緊湊視圖
 
-`Slice<B>` 在底層緩衝區之上保存 `start..end`，兩個偏移壓成 `u32`，`Slice<Vec<u8>>` 恰好 32 位元組，再次切分不分配。
+`Slice<B>` 在底層緩衝區之上儲存 `start..end`，兩個偏移壓成 `u32`，`Slice<Vec<u8>>` 在 64 位目標恰好 32 位元組、32 位目標 20 位元組，再次切分不分配。
 
 - `Slice::new` / `new_mut`：分別按已初始化前綴與可寫容量檢查範圍；越界回傳 `BufError::SliceOutOfBound`，末端偏移放不進 `u32` 時回傳 `CapOverflow`。
 - `into_inner` / `as_inner` / `as_inner_mut`：取回或借用屬主，後兩者會跳出視圖。
 - `start` / `end` / `range`：視圖在底層緩衝區中的絕對偏移。
-- `sub_slice` / `sub_slice_mut` / `flatten`：繼續切分，或把兩層視圖合併成一層。
+- `flatten`：把兩層檢視合併成一層，偏移相對於最外層緩衝。
 - `IoBufExt::try_slice` / `slice`：為每個唯讀緩衝區切出視圖，`slice` 越界時恐慌。
 - `IoBufMutExt::try_slice_mut` / `slice_mut`：為每個可寫緩衝區切出可寫視圖。
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` 是交給核心的令牌；`LocalBufMut` 的 `into_raw` 交出其可見前綴，`into_raw_mut` 交出整段容量。
 
+### 頁大小與對齊
+
+`ALIGN_4K`（4096）只是直接 I/O 的最小對齊，不等於核心基頁：Apple Silicon 的基頁是 16 KiB，部分 arm64 Linux 是 64 KiB。`PageArena` 的映射長度、`discard_range` 的回收跨度以及後端的 `F_NOCACHE`/直寫偏移都必須按基頁計算。
+
+- `page_byte`：當前行程的基頁，Unix 上由 `sysconf(_SC_PAGESIZE)` 解析；`feature = "std"` 時用 `OnceLock` 只快取一次，`no_std + alloc` 建置每次查詢、不使用 `OnceLock`；Windows、Miri 與裸機回退為 `ALIGN_4K`。
+- `io_align`：`ALIGN_4K.max(page_byte())`，直接 I/O 與描述符級無快取傳輸統一使用該粒度。
+- `page_round_up` / `page_round_down`：把長度向上/向下取整到整基頁；向上取整溢出時飽和到 `usize::MAX`，需要分配時仍由佈局檢查拒絕。
+- `PageArena`：`try_new` 把容量向上取整到整基頁，`len` 總是基頁的整數倍；`discard_range` 只向內收縮到整基頁，跨頁範圍不會誤傷仍存活的子頁資料。
+
 ### 頁塊池
 
 `SizeClass` 是五檔區塊大小，`CLASS_CNT` 為 5。
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`：接收單調奈秒讀數，按整數指數加權移動平均估計高水位，解除閒置頁塊區映射或就地丟棄常駐頁，回傳回收數量。
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`：活躍區塊、映射頁塊區與映射位元組數。
 - 複製只增加句柄計數；最後一個句柄釋放時，完全閒置的頁塊區立即解除映射，忙碌的頁塊區在最後一塊歸還時自行釋放。
-- 實作 `ReclaimHook`，`on_reclaim` 轉發到 `trim_idle_rss`。
+- `PoolInner` 實作 `ReclaimHook`，`BufPool` 的 `on_reclaim` 轉發到 `trim_idle_rss`。
+- `reclaim_weak`：回傳綁定共用池狀態的 `Weak<dyn ReclaimHook>`。鉤子隨頁塊區存活，驅動註冊回收鉤子時無須再保留一個僅為 `Weak` 而存在的 `Rc<BufPool>`。
 
 `PooledBuf` 是借出的可寫區塊，析構、凍結或令牌釋放都會把區塊還回頁塊區。
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`：可見長度、區塊大小、檔位與長度調整。
 - `as_slice` / `as_mut_slice` / `set_len`：可見位元組與 `unsafe` 長度調整。
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`：整塊的未初始化檢視與首位元組位址，不受 `len` 截斷；保留 headroom/tailroom 的呼叫方在 `len` 為零時也能直接定址任意偏移，無須自行快取基底位址。
 - `freeze`：把可見位元組凍結成 `LocalBuf`，頭部換成帶自訂釋放回呼的區塊頭；即使池句柄全部釋放，最後一個視圖析構時仍把區塊還回正確的頁塊區，空值直接歸還。
 - 實作 `IoBuf`、`IoBufMut` 與 `SetLen`；令牌 `PooledRaw` 持有整塊。
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`：把 `0..buf_cap()` 填滿；首趟直接把緩衝區交給流、不套 `Slice`，填滿即回傳，只有部分讀或 `Interrupted` 才進入續傳迴圈；容量為零直接成功，超過 `u32::MAX` 在遞交前拒絕；源提前結束報 `UnexpectedEof`，流把緩衝區改小報 `InvalidData`。
 - `write_all`：寫出整個已初始化前綴；首趟同樣直接遞交緩衝區，一次寫完即回傳；接收方一個位元組都不接受報 `WriteZero`。
-- `write_vec_all`：按 `total_len` 寫完整個向量，部分寫入後由內部游標隱藏已接受位元組，下一輪從正確位置繼續。
+- `write_vec_all`：依 `total_len` 寫完整個向量，部分寫入後由內部游標隱藏已接受的位元組，下一輪從正確位置繼續；回傳 `(結果, 已接受位元組數, 原向量)`，失敗時同樣給出已寫前綴，呼叫方據此判斷能否整段重放。
 - `read_exact_at`：以 `&self` 從 `off` 起連續定位讀取，偏移隨進度前移；偏移相加超出 `u64` 報 `BufError::OffsetOverflow`。
 - `write_all_at`：以 `&mut self` 獨佔定位寫入，避免同一句柄上的寫入交錯。
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` 與 `copy_managed_pooled` 把託管讀取器每次借出的視窗寫進寫出端，視窗先複製進暫存，再 `consume` 退役，然後才递交寫出，因此寫出不借用讀取器的環形緩衝。
 
-- `copy_managed`：首輪分配固定 64 KB 的無頭 `LocalBufMut` 暫存，此後每輪 `clear` 後 `put_slice`。
+- 兩者共用同一迴圈：暫存容量不足當前視窗時才重新取得，否則重用；視窗先原始複製進暫存並 `set_len`，再 `consume` 退役。
+- `copy_managed`：首輪分配固定 64 KB 的無頭 `LocalBufMut` 暫存。
 - `copy_managed_pooled`：首輪按視窗尺寸從池中取最小可容納的區塊，視窗變大時最多升到 `K64`，超出所有檔位報 `InvalidInput`；暫存區塊來自池，失敗或取消時直接歸還。
 - 兩者都回傳寫出端接受的位元組總數，計數超出 `u64` 報 `InvalidData`。
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`：`new`、`into_inner`、`as_inner`，並與 `Bytes` 雙向轉換；實作 `IoBuf`，令牌就是 `Bytes`。
 - `ByteBufMut`：`new`、`with_cap`、`into_inner`、`as_inner`、`as_inner_mut`、`freeze`；實作 `IoBuf`、`IoBufMut` 與 `SetLen`，可寫位址覆蓋整段容量。
 
+### 特性與編譯門控
+
+預設啟用 `std`；關閉後以 `#![no_std]` + `alloc` 編譯，可在 `aarch64-unknown-none`、`x86_64-unknown-none` 等無作業系統目標上使用。
+
+- `default = ["std"]`：維持宿主行為不變。
+- `std`：僅追加 `std::io::Error` 的轉換，並透傳 `hio_trait/std`、`thiserror/std` 與可選的 `bytes/std`。
+- `bytes`：啟用 `ByteBuf` 與 `ByteBufMut`；`bytes` 自身關閉預設特性，因此 `no_std` 下也可用。
+- Unix 的 `libc` 相依性關閉預設特性，`--no-default-features` 的 `#![no_std]` 建置因此可用。
+
+無 `std` 時，`BufError` 仍可轉換為 `hio_trait::IoError`，只有 `std::io::Error` 的轉換被門控。裸機目標的頁塊分配走全域配置器的 `alloc_zeroed`，釋放走 `dealloc`，`discard_chunk` 回傳 `false`。
+
 ### 錯誤
 
-`BufError` 有 `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }` 與 `OffsetOverflow { off, delta }` 三個變體，轉換為 `io::Error` 時統一映射到 `InvalidInput`。
+`BufError` 有 `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }` 與 `OffsetOverflow { off, delta }` 三個變體。啟用 `std` 時轉換為 `io::Error` 統一映射到 `InvalidInput`；任何特性組合下都可轉換為 `hio_trait::IoError`。

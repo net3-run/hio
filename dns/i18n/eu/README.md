@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio-ren DNS ireser-geruza. Nukleo bakarreko asinkrono exekuzio-unean burutzen ditu izen-domeinuen kontsultak, eta ez du `getaddrinfo` bezalako deialdi sinkrono blokeatzaileak hileta-piletara pasatzen. Socketak [hio_net](https://docs.rs/hio_net)-tik datoz, eta bidatu-jaso gidariaren hitzarmena [hio_trait](https://docs.rs/hio_trait)-tik.
+hio-ren DNS ebazte-geruza da. Mononucleo asinkro exekutzaileran domeinu-izen konprometak burutzen ditu, `getaddrinfo` bezalako sinkroniko blokeante deitek ez dute lortzen hilo-pilara. Socketak [hio_net](https://docs.rs/hio_net) datoz, eta bidali-jaso driver kontratua [hio_trait](https://docs.rs/hio_trait) datoz.
 
 Kontsulta-mesuak stack-eko atzizki finkoan idazten dira, eta erantzuna mesu berean aztertzen da; azterketa-emaitzak TTLren arabera nukleo barruan kaxean gordetzen dira, eta izen bereko kontsulta paraleloek sare-mezu bakarra bidaltzen dute. Bi-stack domeinuak RFC 8305 arren arabera `A` eta `AAAA` paraleloki aztertzen dira, eta gero, txertakailu helbide-zerrendarekin lasterketan konektatzen da.
 
 ## Ezaugarri nagusiak
 
-- Pilarekin loturik gabeko kodeketa-deskodeketa: `encode_query`-k galderea 512 byte-ko stack-matrizean idazten du, eta `decode_reply`-k erantzuna in-situ irakurten du. Pointer ukituak aurrerako salto zorrotzak soilik baimentzen ditu; salto kopurua, helburu-mugak eta izen-luzera guztiak goi-muga batekin datoz, eta pointer ziklo maltzurak `PointerLoop` edo `MalformedPkt` sortzen du.
+- Heapik gabeko kodeketa: `encode_query`-k galderak 1232 byteko pile-errenkadara idazten du, EDNS0 OPT erregistroarekin 1232 byteko UDP karga adieraziz; `decode_reply`-k in-situ irakurten du erantzuna eta OPT saltzatzen du. Presaturiko pointerek atzerako salta zorrotzak soilik baimentzen dituzte; salta kopurua, helburu-muga eta izen-luzera guztiek muga duten, eta ziklo pointer zikinak `PointerLoop` edo `MalformedPkt` jasoko du.
 - TTL kaxe trinkoa: goi-muga finkoko LRU bikoitz-katekoa, slotak kate librean berretzen dira, eta kaxea mugan iristean ez da handitzen. Erregistro bakoitzak azken-data absolutua erregistratzen du, eta 1 Hz berreskuramendu hook-ek kadututa dauden erregistroak garbikitzen ditu.
 - Bidean dauden kontsulten batzea: `(domeinua, mota)` bereko kontsulta paraleloek `Notify` bat partekatzen dute; lehen deitzaileak soilik sarbidea du sarea, eta gainerako deitzaileek, piztuta, emaitza bera irakurten dute. Lidera bertan behera utzita bada, ordu-muga emaitza ere argitaratzen da, eta gertukoek ez dute betiko geldirik egongo.
-- Bi-stack lasterketa: lehenik `AAAA` eta `A` aldi berean kontsultatzen dira, eta arrakastatsua den helbide-familia berehala erabiltzen da; `A` lehen gaineratzen badu, besteari 50 milisegundoko harreratze-aldia eman zaio. Familia bat huts egiten badu edo hutsa bada, bestea bere kontsultaren ordu-muga arte itxaroten jarraitzen du; ez da familia bakar bateko porrotarengatik lehenasunez utziko. Konektatzean, IPv6 eta IPv4 txertailuz ordenatzen dira, eta 250 milisegundoko tartean saiakera abiarazten dira. Bidean dagoen saiakera bakarrak huts egiten badu, hurrengo helbidea berehala abiarazten da; lehen konektu arrakastatsuek porrotxoak den akil guztiak bertan behera utziko ditu eta haien socketak berreskuratuko ditu.
-- UDP eta TCP bideak bi: erantzun arruntek UDP bidea erabiltzen dute; `tcp` ezaugarria gaituta eta gidariak `TcpDriver` inplementatzen badu, trunkeatze sinalea duten erantzunek automatikoki bi byte-ko luze-ohikoarekin TCP kontsultara bihurtzen dira.
-- Sistemaren konfigurazioa: `load_system_cfg`-k `/etc/resolv.conf` eta `/etc/hosts` irakurten ditu. Fitxategiak ez badiraude, `127.0.0.1:53` eta huts ostalari-taulan oinarrituko da; sandbox eta Miri inguruneetan portaera berdina izango da.
+- Bikoiztu-stack lasterketa: `AAAA` eta `A` batera konprometen dira. `A` lehen arrakatzean `AAAA`-ri 50 milisegundeko jarraipen-denbora ematen zaio; `AAAA` lehen arrakatzean `A`-k jarraitzen du, IPv6 saio guztiak huts egin ondoren soilik IPv4 zerrenda behera-eramauna gisa erabil daitekeelako. Lehen familia huts egiten edo hutsa dagoenean bestea bere konpromete muga-derba arte espero du, ez da lehen familia hutsakengatik azken orduan utziko. Konexioa eraikitzean IPv6 eta IPv4 txandaka ordenatzen dira, 250 milisegundeko tartea hasi; in-flight saio bakarra huts egitean hurrengo helbidea berehala hasten da, eta lehen arrakastatsu konexioak huts egindako zereginak guztiak bertan behera uzten ditu eta haien socketak berreskuratzen ditu.
+- UDP eta TCP bide bi: erantzun arraroak UDP bidea erabiltzen du, izen-server socketak eta jasotako bufferak serveraren arabera erabiltzen dira; `tcp` ezaugarria gaituta eta driverak `TcpDriver` inplementatzean, trunkazio flaga duten erantzunak automatikoki 2 byteko luze-aurradua duten TCP konprometuetara aldatzen dira.
+- Sistemaren konfigura: `load_system_cfg` Unix-en `/etc/resolv.conf` eta `/etc/hosts` irakurten ditu; Windows-en `%SystemRoot%\System32\drivers\etc\hosts` irakurten du, eta beti `localhost`-en loopback helbidea gehitzen du. Fitxategiak falta bada `127.0.0.1:53` eta huts ostalgailu-taula erabiltzen ditu, sandbox eta Miri inguruetan jokabera berdina mantentzen du.
 
-## Moduluen egitura
+## Fitxategi-negarra
 
 - `src/codec.rs`:`QType`, `encode_query`, `decode_reply`, `DnsReply` eta pointer ukituen babesa.
 - `src/conf.rs`:`DnsCfg`, `parse_resolv_conf`, `parse_host_file` eta `load_system_cfg`.
 - `src/cache.rs`:`DnsCache`, `QueryKey`, LRU slot-taula eta bidean dauden kontsulten batzea.
-- `src/resolver.rs`:`Resolver`; ostalari-taula, kaxea, UDP kontsulta eta TCP ordezkoa kudeatzen dituena.
+- `src/resolver/`: `Resolver`, ostalgailu-taula, cachea, UDP konprometak eta TCP behera-eramauna erantzun; `mod.rs` partekatutako egoera eta konpromete-irabaspuntu bakarra, `future.rs` prest edo itxaron-egoeran den itzulera-motak, `udp.rs` eta `tcp.rs` bi transporte-bideak banaka.
 - `src/eyeball.rs`:helbideen txertaketa, bi-stack ireser lasterketa eta konektu lasterketa.
 - `examples/dns_resolve.rs`:iresera, helbideen txertaketa eta lasterketa erakustaldi osoa.
 
-## Erabilera adibidea
+## Erabilera eta interfazea
 
 Hurrengo adibide exekutzain osoa `examples/dns_resolve.rs`-i dagokio:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Bikoiztu-stack domeinu-izena ebazten du eta lortutako helbideen lasterketa abiarazten du.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Programa determinista memoria-backend baten gainean exekutatzen da: zeregin batek izen-servera antzen du, eta ebaztaileak simulazio-
+//! sare bidez datagrama erreak bidali-jaso egiten ditu, exekutzaileak simulazio-orloja aurreratzen du. Beraz, inprimatutako helbideen ordena edozein
+//! plataforman berbera da.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` gaitzean, adibidea [`hio_dns::connect_happy`] bidez ebazten
+//! eta konexioa eraikitzen ere bada: lehen TCP bidez UDP erantzun trunkatuak berriztatzen ditu, eta gero konexio lasterketa bera aplikatzen du.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Adibide konexioaren portua.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Adibide-zerbitzariak itzultzen duen erantzun bakoitzaren TTL-a.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Socket fluxu gatzik gabeko bat irekitzen eta kontrolatzen du.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Datagrama socketa loopback portu aldi baterakoan lotzen du.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Erantzun flaga hitza eraikitzen du, aukeran trunkazio-flaga ezarriz.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query`-ren galdera bereraman, loopback helbide-erantzun batekin.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Konpromete amaieran EDNS0 OPT ez da erantzunean bereraman.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A`-ri `127.0.0.1` erantzuten dio, `AAAA`-ri `::1` erantzuten dio, zikloak baztertzen den arte.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Ireser interfazea
 
-`Resolver::resolve`-k ostalari-taula, TTL kaxea, bidean dauden kontsulten batzea eta UDP kontsultaren ordenan balioa eskuratzen du, eta eskatutako motako helbide-zerrenda itzultzen du. Domeinuak letra txikietara bihurtzen dira eta azken puntua kentzen da; IP literalak bere buru berdin itzultzen du.
+`Resolver::resolve` ostalgailu-taula, TTL cachea, in-flight konbinazioa, UDP konpromete ordenan balioak eskuratzen ditu, eta konpromete motako helbide zerrenda `AddrList` itzultzen du (`SmallVec<[IpAddr; 4]>`, arraroa den batetik laura helbideek ez dute heap erabiltzen). Domeinu-izenak txiki-letretara biratzen dira eta azken puntu kendu; IP literalak bere buru itzultzen dute.
 
-`Resolver::resolve_auto`-k `tcp` ezaugarria gaituta erabilgarri dago. Lehen, UDP bide berean doan, trunkeatze sinalea jasotzean automatikoki TCP kontsultara aldatzen du, eta emaitza osotsua kaxe berean gordetzen du.
+`Resolver::resolve_one` ostalgailu-taula beraren sinkroniko helbide-ziurketu bakarra da: izena normalizatuta dagoenean eta sarrera bakarrik konpromete motako helbide bakarra mapatzen duenean `IpAddr` zuzenean itzultzen du, future ez da eraikitzen, helbide bakarra jakin badagun deitailerentzat egokia; gainerako kasuetan `None` itzultzen du, eta `resolve`-k cachea eta sarearekin jarraitzen du.
+
+`ResolveFuture` itzultzen du: helbide-bakarreko ostalgailu-taula akatsak izen normalizazioa saltzatzen du, helbide bakarra gordetzen du eta lehenengo poltzadan eraikiz itzultzen du, taula-konprometea eta eraikera hau deitaileran inline dira; cachea edo ostalgailu-taula bestelako akatsak lehenengo poltzadan emaitza zuzenean ematen du; konpromete erreailean soilik boxea eta transporterako kostua ordaintzen du, eta sare-egoera makina trait objektu gisa boxatzen da, etorkizun motak ez du bere tipo-espezifiko parametroa garraiatzen.
+
+`Resolver::resolve_auto` `tcp` ezaugarria gaituta erabilgarri dago. Lehen bide berdean UDP bidea erabiltzen du, trunkazio flaga jasotzean automatikoki TCP konprometera aldatzen du, eta emaitza osoa cache berean idazten du; nukleoak datagrama luzeak bere bufferera tronkatzen dituenean trunkazio flaga gabe baina ezin irakurritako erantzunak, berehalako TCP bideratzen dira.
+
+`Resolver::resolve_txt` TXT erregistroak konprometzen ditu eta erregistro bakoitzaren testu bloke guztiak itzultzen ditu. TXT ez da helbide-erantzuna, beraz ez da helbide cachean sartzen.
 
 `connect_happy`-k berdin `Resolver::resolve_auto` bidez bi-stack helbideak aztertzen ditu; beraz, trunkeatutako UDP erantzunek lehen TCP bidea osatzen dute, eta gero konektu lasterketan sartzen dira.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kodeketa-deskodeketa interfazea
 
-`QType`-k `A` edo `AAAA` adierazten du. `encode_query`-k deitzailearen 512 byte-ko matrizean kontsulta erradikoa bat idazten du eta luzera itzultzen du; `decode_reply`-k transakzio-zenbakia, erantzun bitak eta pointer ukituak egiaztatzen ditu, trunkeatze sinalea, TTL minimoa eta helbide-erregistroak ateratzen ditu.
+`QType` `A`, `AAAA` edo `TXT` adierazten du. `encode_query` deitaileriaren 1232 byteko errenkadara EDNS0 OPT errepikari konpromete bat idazten du eta luze itzultzen du; `decode_reply` transakzio-zenbakia, erantzun bita eta presaturiko pointerak egiaztatzen ditu, trunkazio-flaga, min TTL eta helbide erregistroak ateratzen ditu. `decode_txt_li` mezua bera TXT erregistroak analizatzen ditu.
 
 ## Konfigurazio interfazea
 
-`DnsCfg`-k izen-zerbitzarien zerrenda, ostalari-taula, ordu-muga bakana eta saiakera-itzulera kopurua gordetzen ditu. Lehenetsitako ordu-muga 250 milisegundokoa da, bi saiakera-itzulerarekin.
+`DnsCfg` izen-server zerrenda, ostalgailu-taula, konpromete bakarraren muga-derba eta berriztaren borondateak gordetzen ditu. Muga-derba lehenetsia 250 milisegun, berrizta bi borondate. `with_host_map` `AddrList`-ra bihur dezakeen edozein balio onartzen du, `HashMap<String, Vec<IpAddr>>` eta `parse_host_file` emaitzak zuzenean pasatzen dira.
 
 `parse_resolv_conf` eta `parse_host_file` testu zurrun azterketa funtzioak dira, ez dute fitxategi-sistema kutsatzen. `load_system_cfg`-k plataforma-fitxategiak irakurtzen ditu eta konfigurazioan betetzen; fitxategiak ez badiraude, buikle zerbitzaria eta ostalari-taula hutsa gordetzen dira.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li`-k IPv6, IPv4 txertailuz helbide-zerrenda sortzen du.
 
-`race_resolve`-k bi helbide-familia paraleloki aztertzen ditu; lehen iristen dena berehala erabiltzen da, eta bestea 50 milisegundoko harreratze-aldia jasotzen du.
+`race_resolve` bi familia helbideak paraleloan ebazten ditu. `A` lehen iristekean `AAAA`-ri 50 milisegundeko jarraipen-denbora ematen zaio; `AAAA` lehen iristekean `A`-k jarraitzen du, IPv4 behera-eramaun zerrenda mantenduz.
 
 `race_connect`-k emandako tartean, bat-bat konektu saioak abiarazten ditu; lehen emaitza arrakastatsua itzultzean, gainerako lanak bertan behera uzten ditu.
 

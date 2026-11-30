@@ -1,20 +1,24 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_exec
 
-የhio አንድ-ኮር ማስተባበሪ ኬርነል። አንድ የኦፕሬቲንግ ሲስተም ቤት-ጊዜ አንድን ማስፈጽሪያ ኮር በቋሚ ይይዛል፤ ተልእኮች፣ ዝግጁ ሥርጭት፣ ጊዜ-ጀልባ እና የታገለ ጊዜ ጊሮ ሁሉም ለዚያ ቤት-ጊዜ ይመለሳሉ። ማስተባበሪ ሞቃት-ጉዞ ላይ ውጥን አይጨምርም፣ አቶሚክ ትዕዛዝም አያስተላለፍም።
+የ hio ማንዩ-ኩሪ መጠመቂያ ኩርነል። የኦፕሬቲንግ ሲስተም ቲጦር አንድን ዳሳኛ ፋኩን በቀላሉ ይበቃል፤ ተግባሮች፣ ዝግጁ ሰንሰለቶች፣ የጊዜ ሳጋ እና የመግደብ ሱጥ ሁሉም በዚያ ቲጦር ወንድ ይሆናሉ፤ የመጠመቂያ ሙሉ ጊዜ መስመር ምንም መጻረጫ አይጨምርም፣ አቶሚክ መመሪያዎችም አይላክም።
 
 ለላይኛው ግንኙነት ሶስት ነገሮችን ይሰጣል፤ ተልእኮ ፍጠራ እና ድሣሽ፣ በሙሉ-ጊዜ መሠረት ተልእኮ ድሣሽ፣ የታገለ ጥላያን ኮር ውጭ ቤት-ጊዜዎች ወደ ጋራ። የተጠናቀቀ ማዕበል ከተጠሪው ማሻጋሪ በመግባት ይመጣል፣ ስለዚህ አንዱ ኬርነል በእውነተኛ መዋቅር ማሻጋሪ ላይ ሆነ ይሰራል፣ በሙሉ-ጠፊታ ገምተኛ ሙከራ ለጋሪ ግንኙነት ላይም።
 
 ## ቁልፍ ባህሪያት
 
 - የተዘዋወረ ወረፋ-ቁጥር፤ 56 ባይት ተልእኮ-ራዕስ በባለ-ሀቅ ቤት-ጊዜ ላይ ስለ-ቁጥር ይጠቀማል፤ ኮር-ለ-ኮር የተቀየረ ድሣሽ ብቻ ርቀት-ቁጥር ይጠቀማል፤ ተፈጥሯዊ ድሣሽ፣ ቅጂ እና ማስወገድ ሁሉም ስለ-ቁጥር ማንበስ-መጻፍር ናቸው።
-- ተልእኮ ወረፋ አይይዝም፤ በኮር አውድ የተፈጠረ ተልእኮ የሚቀረው ባለ-ሀቅ ቤት-ጊዜ እና አውድ ቁጥር ብቻ ነው፣ ፍጠራና ማስወገድ እያንዳንዱ ከወረፋ-ቁጥር አንድ ጊዜ ይቆራል፤ መጽረፊያ ትኬት ወደ ኋላ ሲመለስ ብቻ ነው በቁጥር ያገኛለዋት።
+- የጥቅል ተግባር ቁርጥ፦ 128 እስከ 2048 ባይት ያሉ አምስት ደረጃ ወጥቶች በ16 ባይት ማጠጋጋት ከ16 KiB ጥቅል ይቆራሉ፣ በእያንዳንዱ ኩሪ ነፃ ቁርጦችን የሚያከማች ካሽ አለ፤ ማደሻና ማጠናቂያ ሙሉ ጊዜ መስመር አቶሚክ መመሪያ አይላክም፣ አድራሻው የተግባር ዕድሜ ሁሉም አይቀይርም፤ ሙሉ ጥቅል ቁርጦች ተመልሰው ከዋለ ጥቅሉ በቀጥታ ወደ ጠቅላላ አከማችቻ ይመልሳል፣ አንድ 1 Hz ግፊት ጊዜ ገና አልተጠቀመላቸውም የሆነ ወጥት ካሽ ቁርጦችን ወደ ጥቅል ይመልሳል፣ ባዶ ኩሪዎች ስለዚህ ጤረ ጊዜ ማረኛ አያይዙም። ከ16 ባይት ይበልጥ ማጠጋጋት የሚፈልጉ ፊዩቸሮች ወደ ነፃ ሺፕ አከማቻ ይመለሳሉ።
+- ዜሮ-አቶሚክ ሥነ-ጥበብ ማስታራት፦ `block_on` ሥነ-ጥበብ ፊዩቸር ማስታራቻ ማሳሰቢያ ስርዓት ሲቆጣጠሪ እና ማስታራት ቅጂ በባለቤቱ ቲጦር ምቹ ክፍል ውስጥ ይቆያሉ፣ አገልጋይ ማስታራት፣ መብታት፣ ማፍታት አቶሚክ መመሪያ አይላክም፤ ወደ ሌላ ቲጦር የተባታተመ ማስታራቻ ብቻ ወደ ጠንካራ ማሳሰቢያ ይሰፋል እና በአቶሚክ ሜዳ ይጨነቃል። ኩሪ-ዲኩሪ ማስታራት በሌላ መጻረጫ የለሽ ሁቆን-ቁርጥ ይላካል፣ ለእያንዳንዱ ማስታራት መጻረጫ አይጨምርም፤ መጥፋት ሲጠየቅ በመጀመሪያ በጉዞ ያሉ ኩሪ-ዲኩሪ ምልክቶች ይጠብቃል፣ ከዚያ ያሉ አገልጋይ ማሳሰቢያዎች ወደ ጠንካራ ማሳሰቢያ ስርዓት ሲቆጣጠሪ ይቀየራሉ፣ ቀድሞ የደረሰ ማስታራቻ በመጨረሻ ማፍቻ ቲጦር ይሰበሰባል።
+- አንድ-ጊዜ መግቢያ ሞገድ፦ መጠመቂያው በእያንዳንዱ ዙር አንድ ጊዜ ሁኔታ-መግቢያ ያደራል፤ ማስታራት ትኬቶች፣ ጊዜ ማፋጫ እና ተግባር መነቃቂያ በተመሳሳይ መግቢያ ሁኔታ ይጋራሉ፤ የሰሞተር የሌለበት ዙር በ64 ዙር ግፊት ርቂት የጊዜ ማሰባሰብ ይሰራል፣ ባዶ ወይም ፈጸማ አገልጋይ ሞገድ በእያንዳንዱ ዙር ሰሞተርን አይሞክርም።
+- በርቀት-ማስታራት የሚመራ ይላከት ማደቅፍት፦ ትኬቶች በእውነት ኩሪ-ዲኩሪ ተመልሰው ካሉ ወይም ሥነ-ጥበብ ፊዩቸር በርቀት ማስታራት ከተመለከተ ከኛ፣ ማቆያ-ቅጥያ ገደብ ወደ `SHORT_SPIN_CNT` ይመለሳል፤ እያንዳንዱ ማደቅፍት ሥራ አልገኘም ከሆነ ወደ ግማሽ ይቆራል። ፈጸማ ማንዩ-ኩሪ I/O ሞገድ ስለዚህ ኩሪ-ሞከር በፊት ዜሮ ማደቅፍት ያደራል፣ በርቀት አምራች በጠብታ ጊዜ በቀጥላ ያለውን ቀጣይ ማስታራት ይይዛል።
+- ተግባሮች ማሳሰቢያ አያይዙ፦ በኩሪ ሁኔታ የተፈጠሩ ተግባሮች ሁኔታ ቁጥር፣ እንቦክስ አድራሻ እና ወገን ቁጥር ብቻ ያመዘግባሉ፣ ማደሻና ማፍታት እያንዳንዱ ትርፍ ማሳሰቢያ ስርዓት ሲቆጣጠሪ ይቀንሳሉ፤ ኩሪ-ዲኩሪ ትኬቶች በቀጥታ በዚያ እንቦክስ ይደርሳሉ፣ ጠቅላላ መዝገብ ማግለብ አያስፈልግም። እንቦክስ በወገን ይደጋፋል፣ የተጠፉ ትኬቶች ወደ ላኪ ገብተኛ ይመለሳሉ፣ ስለዚህ ቀድሞ የደረሰ ማስታራቻ ወደ አዲስ ሁኔታ ሊጻፍ አይችልም።
 - ዜሮ-ማስፈጠር ዝግጁ ሥርጭት፤ 2 KB ቋሚ ማድረብ በመጀመሪያ-ደረጃ ካሽ ውስጥ በቋሚ ይኖራል፣ ከዚያም የቅርብ-ድሣሽ ጫላ አንድ እና ተልእኮ-ራዕስ መስኮችን የሚጠቀም የገባ-አረፋ ሥርጭት አንድ፤ ጠልቅ ባጠፋ ሥርጭቱ ወደ ቋሚ መጠን ይመለሳል።
-- ቋሚ-ጊዜ ማስተባበር፤ አራት-ደረጃ 64-ጫላ ቢት-ማጣቀሻ ጊዜ-ጀልባ ጠቅላላ 4 KB ይይዛል፣ ቀጣይ ሙሉ-ጊዜ በቢት-ማጣቀሻ ማዞር እና የመጨረሻ-ዜሮ ቁጥር በአንድ ዕለቃ ይገኛል፣ ባዶ ጫላዎች ሁሉ ይሸላላሉ።
-- የባዶ ማስጎድያ መልሶ-ምላት፤ 1 Hz መልሶ-ምላት ማገገሚያ በዙር ጊዜ ይጠፋል፣ ጫላ-ሠንጥብ፣ ማጽዳ-ጊሮ ወይም ማሻጋሪ በዚህ የባዶ ፊዚካል ማስጎድያ ማስተላለፍ ይችላሉ፣ ተወጥቶ-ጊዜ ጠቋሚ ተልእኮ ያለማስፈልግ።
-- ድንጋይ-መጀመሪያ የታገለ ጊዜ ጊሮ፤ የመጀመሪያው የታገለ ተልእኮ ብቻ ነው የሥራ ቤት-ጊዜዎችን የሚፈጥር፣ ከባዶ-ጊዜ ሙሌት በኋላ ቤት-ጊዜዎቹ በራሳቸው ይወጣሉ፣ የታገለ ሞያ ያልተጠቀሙበት ኮሮች ቤት-ጊዜ አይተርፋቸውም።
+- ቋሚ-ጊዜ ሰሞተር፦ አራት ደረጃ 64 ቁርጥ ቢት-ማፕ የጊዜ ሳጋ ሁሉ 4 KB ይይዛል፣ ቀጣይ ጊዜ-ግደብ በቢት-ማፕ ማዞር እና የመጨረሻ ዜሮ ቁጥር በአንድ ጊዜ ይገኛል፣ ባዶ ቁርጦች ሁሉ ይጠብሳሉ። `with_tick_ns` ግፊት ወደ 250 µs ወይም 500 µs ሊቀይር ይችላል፣ አራት ደረጃ 64 ቁርጥ ድርጊትና 4 KB መጠን አይቀይርም፣ ሙሉ ሳጋ የሚታወቅ ጊዜ ግፊት ሲቀሬ ይቀሳሳል፤ ከግፊት ያነሰ ጊዜ-ግደብ ትክክለኛ ናኖ ሰከንድ ፈጥንተኛ መንገድ ይሂዳል፣ ላሉ ጊዜ ሲመጣ ሰንሰለቱን አይንቀሳቀስም፣ ደረጃ-አልቀስ ሲያልፋል ሙሉ የደረሰ ሰንሰለት በጥቅል ዳግም ይካፈላል፣ በአንድ ቁርጥ ውስጥ FIFO ይጠጋጋል። በጥቅል መቋረጥ ማህደረ-ጥቅል ከአሁኑ ያነሰ ቁጥር ሲወርድ ብቻ አንድ ጊዜ ዳግም ይሰራል፣ ገና-ገና ማግለብ ይከላከላል።
+- ክብደት-ተመሠጥተኛ ጉሮ መጠመቂያ፦ አገልጋይ መጠመቂያ ጉሮዎች በቆራ ስብስብ ቫርቹዋል ምንቅስቃሴ ጊዜ ይምረጣሉ፣ ክፍል ምርጥ የገደበ ቋሚ-ነጥብ ተመጣጣኝ ይጠቀማሉ፣ አንድ ማባዛት-ማዋቅር እና አንድ ቀኝ-ለጥ ማጅግነት ይበካል፣ ሙሉ ቁጥር ማኪያ አያስፈልግም፤ ማጅግነት ሁሉም 8 ተግባሮችን ባህርያዊ ጊዜ-ጠቋሚ ይቆጥራል፣ በጥቅል አማካይ በተግባር ሲቆጠረ ክፍል ምላሽ ይጠብቃል ጊዜ ሞከርንም ይቀንሳል፤ ያልተጠቀመው አገልጋይ ጉሪ ኩሪ በሙሉ ባዶ-መመለስ ይታይታል።
+- ባዶ ማረኛ መመልሻ፦ 1 Hz መመልሻ ሁቆን ሞገዱን ይከተላል፣ ቁርጥ ሠሌዳ፣ ቡፋር ሱጥ ወይም አሳልጣ በዚህ ነፃ የሂደት ማረኛ ሊመልሱ ይችላሉ፣ ነፃ የጊዜ-ቁጥጥር ተግባር አያስፈልግም፤ ሁቆን በወገን-ባዶ ዝርዝር ቁርጥ ሠሌዳ ውስጥ ይቆያል፣ መሰረዝና መገኘት ሁለቱም ቋሚ ጊዜ ይታላሉ፣ ግፊት ግማሽ-ምስል ተመሳሳይ ቡፋር ይጠቀማል፣ ጥበቃ ጊዜ አከማቻ አይጨምርም፤ የተግባር ቁርጥ ሠሌዳ ባዶ ወጥቶች እንዲሁ በዚህ ግፊት ይገናኛሉ፣ ካሽ ቁርጦች ብቻ ሲኖሩ ቀጣይ መመልሻ ጊዜ ወደ ማቆያ-ግደብ ይጨምራል።
+- ርቂት-ማብቃት የመግደብ ሱጥ፦ የመጀመሪያው የመግደብ ተግባር ከዋለ የሥራ ቲጦር ይፈጥራል፣ ባዶ ጊዜ-ግደብ ከተቆራ በኋላ ቲጦሩ በራሱ ይውጣል፣ የመግደብ አቅም ያልተጠቀሙበት ኩሪዎች ቲጦር አይተርፉም፤ ውጤቶች በሌላ መጻረጫ የለሹ አንድ-እሴት መስክ ይመለሳሉ፣ ጠብቃ በማደቅፍት ጊዜ መጻረጫ አይጨምርም፣ መቋረጥና ሱጥ መዝጋት ግልጽ ስህተት ይሁኑ።
 - ቅድመ-ተከታታይ ማቋረጥ፤ ማስፈጽሚያ መጀመሪያ የመሠረት ድሣሽ ይዘጋል፣ ከዚያም ሠርገኛ ተልእኮችን ይሰርዝ፣ ጊዜ-ጀልባን ያቅጥብ፣ የሥራ ቤት-ጊዜዎችን ያገባራል፣ ጨረሱም ማሻጋሪን ይፈቃል፣ ዘፈቀረ ድሣሽ የተዘጋውን ምልክት ብቻ ነው የሚደርሰው።
+- `no_std` + `alloc` ሁለት-መስመር፦ በዘፈቃደ `std` ባህሪ ስርዓት ጊዜ-ጠቋሚ፣ የመግደብ ቲጦር ሱጥ እና የመደብር ቤተ-ሙከራ ስህተት ለውጥ ይሰጣል፤ የዘፈቃደ ባህሪዎች ሲጠፋ፣ መጠመቂያ ኩርነል፣ የጊዜ ሳጋ እና ትኬት እንቦክስ በሙሉ ይጽናሉ፣ ቦታዊ ሁኔታ በተገባረ ቁርጥ መገናኛ ይቆጠባል፣ ጥገና-መካከኛ ፕላትፎርሞች `register_bare_tls_hook` በመጠቀም "አሁን ኩሪ ቁጥር + በኩሪ ቁርጥ አድራሻ" ተመለስ-ጊዜ ሊመዘግቡ ይችላሉ፣ ሲመዘገቡ ከሆነ ወደ ኩሪ 0 ባህርያዊ ጥበቃ ቁርጥ ይመለሳሉ።
 
 ## የፋይል አወቃቀር
 
@@ -22,22 +26,27 @@
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | የፓኬጅ ማጠቃለል እና ቀጥሎ-ገብቻ ኢንተርፊስ ማውጣት።                           |
 | `src/task.rs`           | ተልእኮ-ራዕስ፣ የተዘዋወረ ወረፋ-ቁጥር፣ የሁለት-ሁነት ማሻጋሪ እና ወጥ ተልእኮ-እጅ።       |
+| `src/slab.rs`           | በኩሪ ወጥት ተግባር ቁርጥ ካሽ፣ 16 KiB የጥቅል ቅራት እና ጥቅል-ደረጃ መመልሻ።  |
+| `src/tls.rs`            | የኩሪ ቦታዊ ሁኔታ ተገባረ ቁርጥ፣ አቤታይ ቲጦር-ቦታዊ እና ጥገና-መካከኛ ቁርጥ ተመለስ-ጊዜ።   |
+| `src/cold_mutex.rs`     | ሥርዓት-ጊዜ መጻረጫ፦ አቤታይ `Mutex` ወይም ጥገና-መካከኛ አንድ-ባይት ማደቅፍት መጻረጫ።      |
+| `src/portable.rs`       | ፓኒክ ማጠቃለያ፣ ማሳሰቢያ ስርዓት ሲቆጣጠሪ ከፍተኛ መጠን መጥፋት-ሳሽ እና ማስወጣ ማረጋገጫ።             |
 | `src/waker.rs`          | ሁለት-መንገድ ድሣሽ ሠንጥብ፣ የተሾመ ድሣሽ እና ኮር-ለ-ኮር ትኬት መጽረፊያ።            |
 | `src/queue.rs`          | ዝግጁ ማድረብ፣ የገባ-አረፋ ሥርጭት፣ አባባሊ-ቅንኝት እና ኮር አውድ።                 |
 | `src/timer.rs`          | ጊዜ-ጀልባ፣ ቁጠባ እና ጊዜ-ፈጸማ መሠረታዊ ጠቋሚዎች፣ ጊዜ-ኪኬ እና መልሶ-ምላት ማገገሚያዎች። |
-| `src/blocking.rs`       | በፍላጎት ፍጠራ፣ በባዶ-ጊዜ ውጤት የታገለ ቤት-ጊዜ ጊሮ።                         |
+| `src/blocking.rs`       | በአያድ የሚፈጠር፣ ባዶ ጊዜ ሲቆጥር ውጭ የሚሸፈነ የመግደብ ቲጦር ሱጥ (`std` ብቻ)።       |
 | `src/exec.rs`           | ማስፈጽሚያ ዙር፣ ሲስተም ሰዓት እና የማቋረጥ ቅድሚያ-ተከታታይ።                     |
 | `src/join.rs`           | ተልእኮ-እረፍት እጅ እና ውጤት ማሰጋገጫ።                                   |
+| `src/comb.rs`           | ነፃ-አከማቻ `join`፣ `try_join`፣ `select` እና `Either`። |
 | `src/error.rs`          | የተልእኮ ጥፋት ምክንያቶች።                                            |
 | `examples/exec_loop.rs` | ሙሉ ማሳያ፤ ተልእኮ ፍጠር፣ ማስገባዝ፣ ጊዜ፣ ማግገጥ እና ሲጣረበረፈ መንሸራhhtት።        |
 
 ## መጠቀም እና ኢንተርፊስ
 
 ```rust
-//! Drives one `Executor` on the deterministic mock backend: spawns tasks,
-//! yields cooperatively, waits on a sleep, an interval and a timeout, offloads
-//! a blocking closure, arms the 1 Hz reclaim hook and shows that a background
-//! task is cancelled when the executor drops.
+//! በረጋ-ግድ ሞክ ድሆ-አኳን ዙሪያ አንድ `Executor` መግፋት፦ ተግባር ማደሻ፣
+//! ተግባር-ጋራ ማስወጣ፣ sleep፣ interval እና timeout መጠበቅ፣ አንድ
+//! የመግደብ ጅምላ ማስገባት፣ 1 Hz መመልሻ ሁቆን ማገጣጠም፣ እና አክሲጄተር ሲፈሰስ
+//! ኋላ-ተግባር መቋረጥ ማሳየት።
 
 use std::{cell::Cell, io, rc::Rc, time::Duration};
 
@@ -48,9 +57,9 @@ use hio_exec::{
 use hio_mock::MockDriver;
 use hio_trait::{DriverCfg, ReclaimHook};
 
-/// Counts the reclaim ticks it receives.
+/// ደረሱት የመመልሻ ግፊቶችን ያቆጥር።
 struct TickHook {
-  /// Number of offered ticks.
+  /// ደረሱት የግፊት ቁጥር።
   cnt: Rc<Cell<u32>>,
 }
 
@@ -60,9 +69,9 @@ impl ReclaimHook for TickHook {
   }
 }
 
-/// Sets a flag when the future holding it is dropped.
+/// አባቂውን ፊዩቸር ሲጥፋ አንድ ምልክት ይጭፍ።
 struct DropProbe {
-  /// Flag shared with the main thread.
+  /// ከዋና ቲጦር የሚጋራ ምልክት።
   flag: Rc<Cell<bool>>,
 }
 
@@ -72,15 +81,15 @@ impl Drop for DropProbe {
   }
 }
 
-/// Values collected by the demonstration.
+/// ማሳያ ለመሸፋፊያ ዋጋ።
 struct Summary {
-  /// Output of a spawned task, read through `JoinResultExt`.
+  /// የተጠለመ ተግባር ውጤት፣ በ `JoinResultExt` ይነባል።
   joined: u32,
-  /// Output of a task spawned through the free entry point.
+  /// በነፃ መግቢያ የተጠለመ ተግባር ውጤት።
   nested: u32,
-  /// Output of the offloaded blocking closure.
+  /// የተገኘ የመግደብ ጅምላ ውጤት።
   offloaded: u32,
-  /// Reclaim ticks received while the root future slept.
+  /// ሥነ-ጥበብ ፊዩቸር ወቅር ጊዜ ውስጥ ደረሱት የመመልሻ ግፊቶች ቁጥር።
   tick: u32,
 }
 
@@ -94,19 +103,19 @@ fn main() -> io::Result<()> {
   let cleaned = Rc::new(Cell::new(false));
 
   let summary = exec.block_on(async {
-    // A spawned task yields three times before it produces a value.
+    // የተጠለመ ተግባር ዋጋውን ከመፍጠር በፊት ሦስት ጊዜ ይጨፍጋል።
     let joined = exec.spawn(async {
       for _ in 0..3 {
         yield_now().await;
       }
       21_u32
     });
-    // The free entry point targets the context entered on this thread.
+    // ነፃ መግቢያ ወደ ይህ ቲጦር ውስጥ የገባውን ሁኔታ ያመላጭ።
     let nested = spawn_local(async {
       sleep(Duration::from_millis(2)).await;
       20_u32
     });
-    // A blocking closure runs off core and reports back through the loop.
+    // የመግደብ ጅምላ ከፋኩ ውጭ ይሠራል፣ እና በሞገድ ውጤቱን ይመልሳል።
     let offloaded = exec.spawn_blocking(|| 4_u32);
 
     let joined_out = joined
@@ -116,28 +125,28 @@ fn main() -> io::Result<()> {
     let nested_out = nested.await.expect("a local task yields its output");
     let offloaded_out = offloaded.await.expect("a blocking job yields its output");
 
-    // One tick per period, served by the same 4 KB wheel.
+    // በእያንዳንዱ ዙር አንድ ግፊት፣ በተመሳሪው 4 KB የጊዜ ሳጋ ይሰጣል።
     let mut ticker = interval(Duration::from_millis(1));
     let first = ticker.tick().await;
     let second = ticker.tick().await;
     assert_eq!(second - first, NS_PER_TICK, "one tick per period");
 
-    // The inner sleep outlives the deadline, so the race expires first.
+    // ውስጣዊ sleep ጊዜ-ግደብን ስለሚቀጥር፣ በፍጥነት ምዛኝ በመጀመሪያ ይቆራል።
     let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
     assert!(expired.is_err(), "the timeout must win the race");
 
-    // A cancelled task reports the cancellation instead of a value.
+    // ተቋረጮቹ ተግባሮች ዋጋውን ዘንብ አድርጎ መቋረጥ ይፈልጋሉ።
     let cancelled = exec.spawn(async {
       sleep(Duration::from_secs(60)).await;
     });
     cancelled.cancel();
     assert!(cancelled.await.is_cancelled(), "the task was cancelled");
 
-    // The 1 Hz hook fires once the simulated clock passes one interval.
+    // ሞክ ሰሞተር አንድ ክፍተትን ሲያልፋል፣ 1 Hz ሁቆን ይነቃል።
     sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
 
-    // A background task stays parked here; dropping the executor cancels it.
-    // The probe is captured by the future, so an unpolled task still drops it.
+    // ኋላ-ተግባር እዚህ ይቆማል፤ አክሲጄተር ሲጥፋ ይቋረጣል።
+    // ጥቁል በፊዩቸር ተይዟል፣ ስለዚህ አልተሸፈነም ተግባር ግን ይጥፋዋል።
     let probe = DropProbe {
       flag: Rc::clone(&cleaned),
     };
@@ -171,16 +180,17 @@ fn main() -> io::Result<()> {
 
 ### ማስፈጽሚያ
 
-`Executor<D, C = SystemClock>` ኮር አውድን ከማሻጋሪ ጋር በአንድ ላይ ይያያዛል።
+`Executor<D, C = SystemClock>` `ExecutorWithClock<D, C>` በ `std` ውስጥ ትርጓሜ ሲሆን፣ አንድ ኩሪ ሁኔታን እና አንድ አሳልጣን በአንድ ላይ ይደጋግራል፤ ጥገና-መካከኛ ስርዓት ጊዜ-ጠቋሚ ስላልቆቀበ ስለዚህ `Executor<D, C>` ጊዜ-ጠቋሚ ዓይነትን በግልጽ ማሳየት አለበት። አንድ ሴነ-ጠባይ መዋቅር በአንድ ላይ ሁለቱን ህንጻዎች ይደግፋል፣ ሞገድ እና መዝጊያ ደረጃ በአንድ ጊዜ ብቻ ይጻፋሉ።
 
-- `new`፣ `with_driver_clock`፣ `with_clock`፤ በሲስተም ሰዓት፣ በማሻጋሪው ራሱ ሰዓት ወይም በማንኛውም ሰዓት በቀጥታ ይገነባል።
+- `new`፣ `with_driver_clock`፣ `with_clock`፦ በቅድመ-ቅድም በስርዓት ጊዜ-ጠቋሚ፣ በአሳልጣው ራሱ ጊዜ-ጠቋሚ ወይም በማንኛውም ጊዜ-ጠቋሚ ህንጻ፤ `new` በ `std` ብቻ ይገኛል።
 - `driver`፣ `ctx`፣ `local_wake`፣ `enter`፤ ማሻጋሪ፣ ኮር አውድ፣ ዙር ድሣሽ እጅ ይመልሳል ወይም ወደ አውድ ይግባ።
-- `spawn`፣ `spawn_blocking`፣ `set_blocking_cfg`፤ ተልእኮ ፍጠር፣ የታገለ ማረጋገጫ ጋራ፣ ጊሮ ከመፍጠር በፊት አማራጭ ማስገባት።
+- `spawn`፣ `spawn_blocking`፣ `set_blocking_cfg`፦ ተግባር ማደሻ፣ የመግደብ ጅምላ ማስገባት፣ በሱጥ ህንጻ ሲቆድ ምንቀታውን ማስጀመር፤ የመጨረሻዎቹ ሁለት በ `std` ብቻ አሉ።
+- `set_poll_budget`፣ `poll_budget`፦ ማሰላ-ቅጥያ ገደብ መግጠፍ ወይም መነባት፤ `PollBudget` ተግባር-ጋራ ማሰላ-ቅጥያ ገደብ እና ተጠቃሚ-ምድር በፍጥነት ማደቅፍት ገደብ ይካፈላል፣ `from_mode` `PollMode::BusyPoll` ወደ 50 µs ወይም ከዚህ ያነሰ ማደቅፍት ሰሌዳ ይቀይረዋል፣ ክልጠፉ ተጠቃሚ ድርጅት መጠበቂያ ገደብ ይጠብቃል።
 - `register_reclaim`፣ `unregister_reclaim`፤ 1 Hz መልሶ-ምላት ማገገሚያ ጨምር ወይም አስወግድ።
-- `block_on`፡ የራጅ ፊውቸርን ይሹጣል። በእያንዳንዱ ዙር መጀመሪያ፣ ከተለያዩ ፍለጆች የሚዛመዱ ቅሎቶችን ይባክላል፣ የጊዜ ጭንዳን እና የቅጣት ግጣምን ይቀልላል፣ የተባበሪ በገበያን ይገልጣል፤ የንዑስ ፍለጋ ፈጣን መንገድ፣ የባህላዊ ባርፊያ፣ የሚጠብቁ ቅሎቶች ወይም የራጅ ማወጣ ሥራ ሲኖር ወደ ቀጣይ ዙር በቀጥታ ይሄዳል፣ ሶስቱም ባዶ ከሆኑ ብቻ ይጠበቃል። ትንቅስት ከሌለ እና የሹጣኙ `has_dirty_reclaim()` ስሜትነት ሲሆን፣ `None` ማስገባት ወላለጋ ማቆም ያደርጋል፤ በሌላ ጊዜ በቅርብ ገደብ-ጊዜ ገደብ ገብተኛ ጠብቃል። የባህላዊ ባርፊያ ባዶ መሆን በሚገመት፣ የገጽ ቁጥርን ብቻ ያንብባል፣ የተዘጋጀ ጭንዳን አያሳስፍም። በራሱ የሚሹጥበት ፊውቸር ውስጥ መገባት ስህተትን በቀጥታ ይፈጥራል።
+- `block_on`፦ ሥነ-ጥበብ ፊዩቸርን ይመራል። በእያንዳንዱ ዙር በመጀመሪያ ኩሪ-ዲኩሪ ትኬቶች ያጽዳል፣ የጊዜ ሳጋ እና መመልሻ ግፊት ያሳፍላል፣ አንድ ዙር ተግባር-ጋራ ቅጥያ ያሰራል፤ ማንዩ-ኩሪ ፈጥንተኛ መንገድ በአገልጋይ ሰንሰለት፣ ጸግ-ለስ ትኬቶች ወይም ሥነ-ጥበብ ማስታራት ሥራ ሲኖር በቀጥላ ቀጣይ ዙር ይገባል፣ ሶስቱም ባዶ ሲሆን ብቻ ይጠብቃል። ሰሞተር የለም እና አሳልጣው `has_dirty_reclaim()` ገበታ ሲሆን `None` ማድመስ ይደረጋል፣ ከዚህ በፊት ጠቅላ-ክፍተት ያለው በግዢ መጠበቂያ ይሰራል። አገልጋይ ባዶ ሰንሰለት ማረጋገጫ ርግብ-ቁጥርን ብቻ ያነባል፣ ዝግጁ ሜዳን አይሸፍንም። የጊዜ ሳጋ ጊዜ-ግደብ የሌለው፣ መመልሻ ሁቆን የሌለው እና አሳልጣው ዝቅ ሲሆን አንድ ዙር ሰሞተርን አይነበም፣ ርግቡ በመጨረሻው ማሳፈሪያ ላይ ይቆማል፤ ከዚያ በኋላ በተገጣጠሙ ንጽ-ራዕይ ጊዜ-ግደቶች እና ዙር ግፊቶች በመጀመሪያ ሰሞተርን በራዕይ ይሻረዱታሉ፣ ከዚያ ወደ ሙሉ ጊዜ ይቀይራሉ። በራሱ አሳልጣ ፊዩቸር ውስጥ እንደገና መግባት በቀጥታ ስህተት ይረዳል።
 - `Clock` እና `LocalSpawn` ይተግበራል፤ ማፈስ በቋሚ ቅድሚያ-ተከታታይ ምልክት ይዘጋል፣ ተልእኮ ይሰርዝ፣ የሥራ ቤት-ጊዜዎችን ያገባራል እና ማሻጋሪን ይፈቃል።
 
-`SystemClock` በ`Instant` እንደ መነሻ ነው፣ ውጤቱ ተከታታይ ናኖ-ሰከንድ ነው፣ የሲስተም ቁጠባ ጊዜ ያስወግዳል።
+`SystemClock` `Instant`ን ሥነ-ጠባይ ያድራል፣ ርግብ ባህርያዊ ናኖ ሰከንድ ነው፣ የስርዓት ምድር-ቆይታ ጊዜን ያገድ፣ በ `std` ብቻ ይሰጣል። ጥገና-መካከኛ ላይ ጠቃቢው በ `with_clock` ራሱን `Clock` ያስገባል።
 
 ### ኮር አውድ እና ተልእኮ
 
@@ -189,31 +199,32 @@ fn main() -> io::Result<()> {
 - `new`፣ `with_now_ns`፤ ከዜሮ ወይም ከተሰጠ ውጤት ጋር ይፈጥራል።
 - `enter`፤ ወደ አውድ ይግባ ጠባቂ ሲፈላ እስከዚያ፤ `spawn` ተልእኮ ይፈጥራል።
 - `drive_budget`፣ `drive_until_idle`፣ `drain_remote`፤ አንድ ዙር አባባሊ-ቅንኝት ይሠራል፣ ባዶ እስኪደርስ ድረስ ይሠራል፣ ወይም ርቀት ትኬቶች ብቻ ይቆጣጠራል።
-- `advance_time`፣ `now_ns`፣ `next_deadline_ns`፣ `next_wakeup_ns`፣ `set_clock_anchor`፤ ጊዜ-መስመርን ማሳደግ እና ማጠያቀል።
-- `register_reclaim`፣ `unregister_reclaim`፣ `set_remote_wake`፣ `set_blocking_cfg`፣ `spawn_blocking`፣ `blocking_worker_cnt`፣ `has_blocking_pool`፣ `has_active`፣ `ready`፣ `wake_sink`፣ `shutdown_active`።
+- `advance_time`፣ `now_ns`፣ `next_deadline_ns`፣ `next_wakeup_ns`፣ `set_clock_anchor`፦ ጊዜ-መስመርን ማሳፈል እና ማጥያቄ፤ `next_deadline_ns` በእያንዳንዱ መገጣጠም፣ መቋረጥ እና ማሳፈር ጊዜ ይጠራል ባህርያዊ ማሰሪያ፣ ጠያቂው ራሱ የጊዜ ሳጋን አይቆጣጠርም።
+- `next_slab_reclaim_ns`፦ ተግባር ቁርጥ ባዶ መመልሻ ቀጣይ 1 Hz ግፊት፣ ካሽ ቁርጦች ሲኖሩ ብቻ ይመልሳል።
+- `register_reclaim`፣ `unregister_reclaim`፣ `set_remote_wake`፣ `has_active`፣ `ready`፣ `wake_sink`፣ `shutdown_active`፤ `set_clock_anchor`፣ `set_blocking_cfg`፣ `spawn_blocking`፣ `blocking_worker_cnt`፣ `has_blocking_pool` በ `std` ብቻ አሉ።
 
-`ReadyQueue` ዜሮ-ማስፈጠር ዝግጁ ሥርጭት ነው፣ `push_fifo`፣ `push_lifo`፣ `pop_fifo`፣ `pop`፣ `clear` እና ርዝመት ጠያቂ ይሰጣል፤ `drive_budget` `DriveStat { polled, has_more }` ይመልሳል። ቋሚ ቅርጽ በቋሚ-ገለባዎች `L1_RING_CAP`፣ `LIFO_STREAK_MAX` እና `COOP_BUDGET` ይገለጻል።
+`ReadyQueue` ነፃ-አከማቻ ዝግጁ ሰንሰለት ሲሆን፣ በ `CoreContext::ready` ይገኛል፣ ውስጣዊ በ `push_fifo`፣ `push_lifo`፣ `pop_fifo`፣ `pop`፣ `clear` እና ርግብ-ጥያቄ ከተገበረ አይነት ይሠራል፤ `drive_budget` `DriveStat { polled, has_more }` ይመልሳል። ገና-ጊዜ ድርጊት በ `L1_RING_CAP`፣ `LIFO_STREAK_MAX` እና `COOP_BUDGET` ቋሚዎች ይገለጻል።
 
-`spawn_local` እና `try_spawn_local` በአሁን ተገባ አውድ ውስጥ ተልእኮ ይፈጥራሉ፣ `yield_now` አንድ ጊዜ ይሰጣል እና ዳግመ-ማስገባዝን በFIFO ጎን ይሰጣል። `RawTask` እና `LocalWakeHandle` የተልእኮ ደረጃ ማስተባበር፣ ማሰርዝ፣ ድሣሽ እና እረፍት ይሰጣሉ፤ `TaskSched` ተልእኮ የሚያጋድለው ማስተባበሪ መስጠግ ነው፣ `TaskHdr` ቋሚ 56-ባይት ተልእኮ-ራዕስ ነው፣ `current_owner_id` የአሁን ቤት-ጊዜ ባለ-ሀቅ ቁጥር ይመልሳል።
+`spawn_local` እና `try_spawn_local` ወደ አሁን ውስጥ የገባው ሁኔታ ተግባር ያደላሉ፣ `yield_now` አንድ ጊዜ ይጨፍጋል እና ዳግም-ማስቀመጥን FIFO ንገት ይሰጣል። `RawTask` ተግባር-ደረጃ መጠመቅ፣ መቋረጥ፣ ማስታራት እና መገናኛ ይሰጣል፤ `TaskSched` ተግባሩ ያጫወተው መጠመቂያ ሕብረት ሲሆን፣ `TaskHdr` ገና-ጊዜ 56 ባይት ተግባር-ራዕይ ነው፣ `current_owner_id` አሁን ቲጦሩን ባለቤት ቁጥር ይመልሳል።
 
-`JoinHandle<T>` `Future<Output = io::Result<T>>` ይተግበራል፣ `is_finished`፣ `cancel`፣ `detach` እና `abort` ይሰጣል። `JoinResultExt` በውጤት ላይ `exec_error`፣ `is_cancelled`፣ `is_panicked` እና `unwrap_or_cancel` ይሰጣል፣ ማሰርዝ እና ፓኒክ እንዲለያዩ ለማድረግ።
+`JoinHandle<T>`ን የሚጠብቅ ምርጥ ተግባር በጸወት-ፍጸመ ትኩረት ወደ FIFO ንገት ይሰላል ወይም ማደቅፍት ቁርጥ ይሰላል፦ ወደፊት ተገብ ተግባሮች ተመሳሳይ ዙር ሲያበቃ ከዋለ፣ ምርጥ-ተጠቃሚውን መጀመሪያ ማስጀመር ለሁለተኛ ጊዜ መጠበቅ ብቻ ያደርገዋል። `JoinHandle<T>` `Future<Output = ExecResult<T>>` ያሳደጋል፣ `std` ስር ዚህ ትርጓሜ `io::Result<T>` ሲሆን፣ ጥገና-መካከኛ ላይ ነፃ-አከማቻ-ጠባቂ `hio_trait::IoResult<T>` ነው፤ `is_finished`፣ `cancel`፣ `detach` እና `abort` ይሰጣል። `JoinResultExt` በውጤት ላይ `exec_error`፣ `is_cancelled`፣ `is_panicked` እና `unwrap_or_cancel` ይሰጣል፣ መቋረጥን እና ፓኒክን ማጋልጠት እንዲችሉ ያደርጋል።
 
 ### ጊዜ
 
-`TimerWheel` አራት-ደረጃ ቢት-ማጣቀሻ ጊዜ-ጀልባ ነው፣ `new`፣ `arm`፣ `disarm`፣ `advance_into`፣ `clear`፣ `next_expiration`፣ `next_deadline_ns` ግባ፣ ውድር፣ ማሳደግ እና ጠያቂን ያቀርባሉ፤ `TOTAL_SLOT`፣ `WHEEL_SPAN` እና `NS_PER_TICK` የቋሚ ትኩሳትን ይገልጻሉ።
+`TimerWheel` አራት ደረጃ ቢት-ማፕ የጊዜ ሳጋ ሲሆን፣ `new`፣ `with_tick_ns`፣ `arm`፣ `disarm`፣ `advance_into`፣ `clear`፣ `next_deadline_ns` መገጣጠም፣ መቋረጥ፣ ማሳፈር እና ጠያቄን ይሸፍናሉ፤ `SLOT_CNT`፣ `WHEEL_SPAN` እና `NS_PER_TICK` ገና-ጊዜ ቁርጥ እና ቅድመ-ቅድመ ግፊትን ይገልጻሉ፣ `tick_ns` እና `span_ns` ሥራ ጊዜ ግፊት እና ገደብ ሲባረቅ ያለውን ረጅም ጊዜን ይገልጻሉ። `WHEEL_SPAN` ሁልጊዜ በግፊት ይቆጠራል (2²⁴ ግፊቶች)፣ ስለዚህ `span_ns = WHEEL_SPAN × tick_ns`፦ ቅድመ-ቅድም 1 ms ከ4.7 ሰዓት በገላ፣ 250 µs ከ70 ደቂቃ በገላ፣ 125 µs ከ35 ደቂቃ በገላ።
 
-`sleep` እና `sleep_until` ውስጥ-ገብ `TimerNode` ያለው `Sleep` ይመልሳሉ፣ ማስጎድያ አይስጡም፤ `timeout` እና `timeout_at` `Timeout<F>` ይመልሳሉ፣ ጊዜ-ፈጸማ `Elapsed` ይገልጻል፤ `interval` `Interval` ይመልሳል፣ `tick` በዙሬይያ ይግፋግፋል እና ተጠቃሽ ኪኬዎችን ይሸላላል። `Deadline` `Instant` ወይም ናኖ-ሰከንድ ውጤት ይቀበላል።
+`sleep` እና `sleep_until` ውስጣዊ `TimerNode` ያለውን `Sleep` ይመልሳሉ፣ ምንም አከማቻ አይጨምሩም፤ ቁርጥ በመጀመሪያው ማሰላ ጊዜ በራሱ ይጀመራል፣ ስለዚህ ውስጣዊ ፊዩቸር ዝግጁ ሲሆን፣ ምንም ጊዜ አልተሰላም `Timeout` ጊዜ-ግደብ መግለጫ ብቻ ይጻፋል፣ ቁርጥ አይገነባም፣ `node` በመጀመሪያው ማሰላ ሲቆድ `None` ይመልሳል። `timeout` እና `timeout_at` `Timeout<F>` ይመልሳሉ፣ ግፊት-ግደብ ይረዳል `Elapsed`፤ `interval` `Interval` ይመልሳል፣ `tick` በዙር ይሳፍላል እና የተራ ተደጋፋ ግፊቶችን ይሳላል። `Deadline` `Instant`ን (በ `std` ብቻ) ወይም ናኖ ሰከንድ ርግብ ይቀበላል።
 
 `register_reclaim`፣ `try_register_reclaim` እና `unregister_reclaim` የገባ አውድ 1 Hz መልሶ-ምላት ማገገሚያዎችን ይቆጣጠራሉ፣ ዙሬይያ `RECLAIM_INTERVAL_NS` ነው፤ `TimerStat { fired, reclaimed }` አንድ ማሳደግ ውስጥ የተነጠሩ ነጥቦችን እና የተሠሩ ማገገሚያዎችን ይገልጻል።
 
 ### የታገለ ጊዜ ጊሮ
 
-`BlockingPool` በመጀመሪያ `spawn` ጊዜ የመጀመሪያውን የሥራ ቤት-ጊዜ ይፈጥራል፣ `idle_timeout` ከታተመ ቤት-ጊዜ በራሱ ይወጣል።
+የመግደብ ሱጥ ሙሉ በ `std` ባህሪ ውስጥ ይገኛል። `BlockingPool` በመጀመሪያው `spawn` ጊዜ የመጀመሪያውን የሥራ ቲጦር ይፈጥራል፣ ከ `idle_timeout` የሚቆጥር ባዶ-ጊዜ ከጥበቀ በኋላ ቲጦሩ በራሱ ይውጣል።
 
 - `new`፣ `with_wake`፤ ዙር ድሣሽ ምንጭ ያለ ወይም ከነበረ ጋር ይፈጥራል።
 - `spawn`፤ ማረጋገጫ ይላካል እና `BlockingHandle<R>` ይመልሳል።
 - `worker_cnt`፣ `idle_cnt`፣ `pending_cnt`፣ `shutdown`፤ ቁጥሮችን ይመልከት ወይም ጊሮን ይዘጋ።
-- `BlockingCfg { max_thread, idle_timeout, stack_size }`፤ ልዩ-ገብ ተጠቃቀሚ `DEFAULT_MAX_THREAD`፣ ልዩ-ገብ ባዶ-ጊዜ `DEFAULT_IDLE_TIMEOUT`።
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`፦ ቅድመ-ቅድመ ገደብ `DEFAULT_MAX_THREAD`፣ ቅድመ-ቅድመ ባዶ-ጊዜ `DEFAULT_IDLE_TIMEOUT`፤ `worker_init` እያንዳንዱ የሥራ ቲጦር በመጀመሪያው ሥራ ሲቆድ አንድ ጊዜ የሚሠራ መጀመሪያ-መገናኛ ነው፣ ቅድመ-ቅድም ምንም አይሠራ፣ ፕላትፎርም በዚህ የመብረቅ-ፋኩ ግጥም ወይም ኋላ-ቅርን ማቅረጫ ማስጀመር ይችላል።
 - `BlockingHandle` `Future<Output = io::Result<R>>` ይተግበራል፣ `is_finished`፣ `cancel` እና `abort` ይሰጣል፣ እጅን ማጭላት ተልእኮን ይሰርዝ።
 - `spawn_blocking` እና `try_spawn_blocking`፤ በአሁን ተገባ አውድ ውስጥ ማረጋገጫ ይላካል።
 
@@ -223,4 +234,4 @@ fn main() -> io::Result<()> {
 
 እያንዳንዱ ኮር አውድ መጽረፊያ በባለ-ሀቅ ቤት-ጊዜ እና አውድ ቁጥር በሽፋን ማዘጋጀት ይመዝገባል፣ ተልእኮ ትኬት ወደ ኋላ ሲመለስ በቁጥር ማመንጫ እጅ ይገኛል። መጽረፊያ ሲዘጋ ብቻ ነው የሚሰረዘው፣ ዘፈቀረ ትኬት በላኪው ግዞ ይፈቃል።
 
-`ExecError` የተልእኮ ማሰርዝ፣ የተልእኮ ፓኒክ፣ የሌለ ማስፈጽሚያ እና የተዘጋ ማስፈጽሚያን ይለያል፣ እና ወደ `std::io::Error` ሊቀየር ይችላል።
+`ExecError` ተግባር መቋረጥ፣ ተግባር ፓኒክ፣ አክሲጄተር አጥፋል እና አክሲጄተር ዝግመተኛልን ይለያል፤ `std` ስር ወደ `std::io::Error` ይቀየራል፣ ጥገና-መካከኛ ስር ወደ `hio_trait::IoError` ይቀየራል፣ ዝርዝር ምክንያት በነፃ ስርዓት ኮድ ሜዳ ውስጥ ይሳቅል፣ `JoinResultExt` ስለዚህ መቋረጥን እና ፓኒክን ማጋልጠት ይችላል። `TaskWakeRef` 8 ባይት ዜሮ-አቶሚክ አጸፋሪ ይቆያል፣ `TaskHdr` 56 ባይት ይቆያል፣ ሁለቱም በድርጊት-ጊዜ `assert_size!` ተቆርጭተው ይቆያሉ።

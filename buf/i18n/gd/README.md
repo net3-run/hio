@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Seata bhun-bhufar an ruathar hio, a' toirt seachad stòradh cothromach, seallaidhean teann, eileanachd ionadail neo-atomach, lòn bloigean duilleig cothromach le duilleag, is co-thagadairean leugh-sgrìobh gun chiste airson cearcall tachairtean aon-chèit.
+An t-sreath bhunaiteach bhuafar aig ùine-obrach hio, a' toirt seachad stòras co-thaobhach, seallaidhean teann, eumail ionadail neo-atomach, linn blocaichean-duilleig co-thaobhach ri duilleag, agus co-thasgladairean leugh/sgrìobh gun bhogsa, do lùb-thachair aon-chrois.
 
-Fhad 's a bheil an niùclás a' cumail a' bhufradh rè gairm leugh-sgrìobh crìochnach, chan urrainn don spàs-luchd-cleachdaidh comharra dligheach a chur air ais; an dèidh tilleadh, feumar a' bhufradh a chur air ais gu mionaideach. Tha `hio_buf` a' leaghadh nan cumhaichean sin nan seòrsaichean: seòladh seasmhach tro bheatha, eileanachd air a chur a-mach gu lèir is air ath-thogail, chan eil meach no cur às a' sgur roinnte.
+Ann an gairm leugh/sgrìobh crìochnaichte, fad 's a tha an niùclas a' cumail air a' bhufair, chan fhaigh an àite-cleachdaiche comharraich eumail air fàgail; nuair a thilleas, feumar am bufar a chur air ais mar a bha e. Tha `hio_buf` a' cruadhachd nan cumhaichean sin ann an seòrsan: tha seòladhean seasmhach thar na beatha, tha an eumail air a thomail gu lèir agus air ath-thogail; chan eil sgaradh a' dìleachadh air fàilligeadh no cur-ghoirid.
 
 ## Na prìomh fheartan
 
@@ -12,30 +10,36 @@ Fhad 's a bheil an niùclás a' cumail a' bhufradh rè gairm leugh-sgrìobh crì
 - Seòladh seasmhach: tha an tasgadh ceadach air a thogail gu bloca co-roinnte mus tèid a chur chun niùclais; chan eil a' gluasad a' chomharra a' cur às don chomharra.
 - Sealladh teann: sgaoileadh air a shàbhaladh ann an `u32`, chan eil gearradh eile a' roinn.
 - Àireamh neo-atomach: a-staigh aon chèit, tha àireamhan àbhaisteach a' cumail àireamh nan eileanach, gan sàbhaladh bho àireamhan atomach.
+- Eumail atharraichte teann: Tha `LocalBufMut` a' cleachdadh `Backing` le comharra gus "sgaradh gàn" is "cinn cho-roinn" a phacadh ann an 32 bheid; chan eil thuairteam roimhe feumach air raon seòlaidh bhunaiteach fa leth tuilleadh.
+- Geasaigh le aon sgaradh: Tha `LocalBufMut::with_shared_cap` a' sgaradh a' chin is a' chlàir ann an aon ghearradh; nì `freeze` dìreach a' tomhas an t-sìn a tha ann mu thràth, a' sàbhaileadh an dàrna sgaraidh.
+- Staitistig blocaichean-beò: Tha `BufPool::total_live_block_cnt` a' cruinneachd àireamhan nan blocaichean ann an còig clasaichean-mheud.
 - Lòn gun chòip: chan eil an stuth a' cur a-mach ach an eileanachd; tha an bloca air a chur air ais nuair a thèid an sealladh mu dheireadh a sgur.
 - Ais-ghabhail falamh: air bunait an àrd-uisge ghnìomhaich, dearbhadh a bheil dì-mheòrachadh no caochlaidh nan duilleag còmhnaigich san àite.
+- Mearachd aon-ghnè duilleig: Tha `page_byte` a' leughadh duilleag bhunaiteach a' phròiseis; tha `io_align` a' gabhail an co-mheas eadar an duilleag bhunaiteach is `ALIGN_4K`; tha `page_round_up` / `page_round_down` airson mapa a' bhloc-duilleig is sgaoileadh thuairt; chan eil duilleagan 16 KiB Apple Silicon air an gabhail mar 4 KiB.
 - Chan eil meach a' call a' bhufradh: tha na co-thagadairean a' cur an mhearachd is a' bhufradh air adhart còmhla.
 - `bytes` roghainneil: a' toirt còmhdach air `Bytes` is `BytesMut`.
+- `no_std` + `alloc` mar àbhaist: faodar a thogail air targaidan gun OPS; chan eil `std` ach a' cur a-steach tionndadh mearachdan a' bhun-stòir-eidhilteach.
 
 ## Cuir a-mach nan faidhealan
 
 - `src/lib.rs`: eadar-dhèanadh nam moduilean, gach seòrach foillseachail air a lorg o chòrn a' chràite.
 - `src/error.rs`: `BufError` is tionndadh gu `io::Error`.
-- `src/sys.rs`: gairmean siostam prìobhaideach, comharran mòr-duilleig, meòrachadh is sgur nan duilleag-bhloc, caochlaidh nan duilleag còmhnaigich.
+- `src/sys.rs`: gairmean siostaim phrìobhaideach is còg duilleag bhunaiteach; comhairlean duilleig mhòir, mapa is fuasgladh bloca duilleig, fuasgladh duilleig chòmhlaich.
 - `src/raw.rs`: `IoPair`, is `ByteBuf` is `ByteBufMut` fo bhuaidh `bytes` roghainneil.
 - `src/aligned.rs`: `ALIGN_4K` is `AlignedBuf`.
 - `src/slice.rs`: `Slice` is feartan leudachaidh gearraidh don taobh leugh is sgrìobh, `IoBufExt` is `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` is na comharran `LocalRaw` is `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` is `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` is `ManagedBuf` airson ath-chleachdadh buafaichean fàgail stiùirte airson cùl-bhallaichean lìonra; nì `new` `buf_len` a mhìneachadh mar chlas-mheud aig àm togail agus a chògadh; bheir `acquire` bloc bhon chlas sin gu dìreach, is "gun taic" a nì e nuair a dh'fhuasglas an clas as motha.
 - `src/comb.rs`: ceithir fheartan co-thagaire, is `copy_managed` is `copy_managed_pooled`.
 - `examples/buf_basic.rs`: taisbeanadh coileanta a ghabhas ruith.
 
 ## Cleachdadh is eadar-aghaidh
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Siubhal tro chridhe `hio_buf`: stòras co-thaobhach is seallaidhean teann, eumail ionadail neo-atomach,
+//! linn blocaichean-duilleig co-thaobhach, is co-thasglach sruth còiseachd,
+//! uile air an treòrachadh le cur-seachadaire aon-fhaidh simplidh air gluasad sìm eadar targaidean.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Thraing `fut` gu crìochnachd air an snàithlean làithreach.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Chan eil gach gluasad sìm gu h-ìosal a' feitheamh air èirigh; lùb-bòsta gu leòr.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Tùs targaidean: bheir `read` aon-ùine co-dhiù `frag` bheid.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAIFDEAS: tha `take` bheid leughail bho `pos` sa chlàr,
+    // is tha `buf_cap()` bheid sgrìobhail aig am bufair targaid.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAIFDEAS: dh'fhuasg e an còp ach na `take` bheid chiad.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Tùs targaidean: gabhaidh `write` aon-ùine co-dhiù `frag` bheid.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAIFDEAS: às dèidh an sgaraidh, tha gach bufair-eumail a' freagairt ri aon ionad dligheach san abhladh,
+      // is tha `take` fhathast sa raon leughail sin.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAIFDEAS: `raw` is aon dhual nach deach a thilleadh sa ghairm seo.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Tùs stiùirte: bheir `fill_buf` uinneag cho-dhiù `frag` bheid.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Stòras co-thaobhach is seallaidhean teann. Bheir `slice_mut` uinneag sgrìobhail,
+  // nì `read_exact` a lìonadh, thillear `into_inner` an eumail, is bheir `slice`
+  // an roinn mhion-ghinealaichte leughail, gun an dàrna sgaradh.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Dà bhufair-eumail air an cur ri chèile ann an abhladh sgaoil-tharraing aon-ghairm.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Eumail ionadail. Tha a' mhion-ghinealaichte reubte is an t-seann reubte a' roinn an aon sgaradh;
+  // chan eil slicing a' dèanamh còpan; thèid am bloc a fhuasgladh nuair a thèid e gu bhith na eumail shingilte.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Linn bloca-duilleig. Gabh aon bhloc den chlas as lugha a tha freagarrach, lìon e le leughadh targaidean is geasaich gun chòp;
+  // nuair a thèid sealladh reubte a dhìteadh, thillear am bloc; tèid slighean bloca-duilleig còmhla a mhapa-chur a-mach aig an ath-ghàirne.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Co-thasglach còiseachd. Nì `read_exact` tùs targaidean a lìonadh, nì `write_all` tìr targaidean a fhalamhachadh,
+  // nì `copy_managed_pooled` uinneag an leughadair stiùirte a ruith tron aon bhloc-stiùirte.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Faigh an taisbeanadh coileanta a ghabhas ruith aig [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Faodaidhear demo gu lèir ri-ranach ann an [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Eadar-aghaidh
 
@@ -300,18 +301,17 @@ Tha seòladh toiseach `AlignedBuf` cothromach ri `ALIGN_4K` (4096 byte); tha an 
 - `cap` / `len` / `is_empty`: comas, fad so-leabhair is dearbhadh falamh.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: seòladh a' chiad byte is ro-cheann so-leabhair.
 - `clear` / `truncate` / `set_len`: falach gach byte, gearradh, fhad so-leabhair a dh'atharrachadh; `set_len` na `unsafe`, ma thèid thar an choimas, gearraidh gu fhad an choimas.
-- `hint_hugepage`: iarr air an niùclás a' roinneadh a bhith air a chur seachad le mòr-dhuilleag; `false` a' ciallachadh nach eil taic ann, gu bheil e air a dhiùltadh, no nach eil byte ann as urrainn comharra a chur orra.
 
 Tha luach falamh a' cleachdadh comharra anail aig seòladh `ALIGN_4K`; tha gearradh fad nialasach laghail fhathast; `Deref`, `AsRef` is `AsMut` uile a' buntainn ris an ro-cheann so-leabhair. Is e seòladh, comas is fad a th' ann an comharra `IoBuf`; `IoBufMut` a' cur a' choimas gu lèir chun niùclais cuideachd.
 
 ### Seallaidhean teann
 
-Tha `Slice<B>` a' sàbhaladh `start..end` os cionn a' bhufradh bunait, dà shgaoileadh air am pàcadh gu `u32`; `Slice<Vec<u8>>` dìreach 32 byte, chan eil gearradh eile a' roinn.
+Tha `Slice<B>` a' cumail `start..end` os cionn a' bhufair bhunaiteach; dà oifse air am pasgadh ann an `u32`; tha `Slice<Vec<u8>>` dìreach 32 bheid air targaid 64-bit, 20 bheid air targaid 32-bit; chan eil sgaradh a-rithist nuair a nì thu slice a-rithist.
 
 - `Slice::new` / `new_mut`: sgrùdadh na raon stèidhichte air an ro-cheann tùsach is comas sgrìobhail; thar chrìochan a' cur air ais `BufError::SliceOutOfBound`, ma tha an sgaoileadh deireannach a' falbh `u32`, a' cur air ais `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: gabh air ais no iarr eileanachd; an dithis mu dheireadh a' falbh bhon shealladh.
 - `start` / `end` / `range`: sgaoileadh absalo an seallaidh sa bhufradh bunait.
-- `sub_slice` / `sub_slice_mut` / `flatten`: lean gun gearradh, no dhà shealladh a cheangal ann an aon.
+- `flatten`: cur dà shreath seallaidh ri chèile ann an aon; oifsean coimeasach ris a' bhufair as àirde a-muigh.
 - `IoBufExt::try_slice` / `slice`: gearr sealladh bho gach bufradh leugh-a-mhàin; `slice` a' pancaig ma thèid thar crìochan.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: gearr sealladh sgrìobhail bho gach bufradh sgrìobhail.
 
@@ -354,6 +354,15 @@ Chan eil slighe sa luach aig `LocalBufMut`, chan eil `Clone` a' cur an gnìomh: 
 
 Is e `LocalMutRaw` an comharra a chaidh a chur chun niùclais; `into_raw` aig `LocalBufMut` a' cur a ro-cheann so-leabhair air adhart, `into_raw_mut` a' cur a' choimas gu lèir air adhart.
 
+### Meud duilleig is co-thaobhachd
+
+Tha `ALIGN_4K` (4096) dìreach an co-thaobhachd as lugha do I/O dìreach, chan eil e co-ionann ri duilleag bhunaiteach an niùclais: tha duilleag bhunaiteach Apple Silicon 16 KiB, is tha pàirt de Linux arm64 64 KiB. Feumar fad mapa `PageArena`, sgaoileadh fuasglaidh `discard_range`, is oifsean `F_NOCACHE`/dìreach-sgrìobh a' chùil air an àireamhachadh a-rèir na duilleige bhunaiteach.
+
+- `page_byte`: duilleag bhunaiteach a' phròiseis làithreach, air Unix thèid a mhìneachadh le `sysconf(_SC_PAGESIZE)`; le `feature = "std"` chleachdar `OnceLock` airson a chògadh aon uair; air togalaichean `no_std + alloc` nì e iarrtas gach turas, gun `OnceLock`; Windows, Miri is aon-ghnè tana a' dol air ais gu `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`; tha I/O dìreach is glacadh còiseachd-làraich gun chòg a' cleachdadh an graingeas seo gu coitcheann.
+- `page_round_up` / `page_round_down`: fad a cheannach gu h-àrd no gu h-ìosal gu slàn-dhuilleag bhunaiteach; nuair a bhaibhsidh a' cheannach a-mach gu h-àrd, sàdaraidh e gu `usize::MAX`; ma tha sgaradh ri dhèanamh, càineas an sealladh-lèirsinne fhathast.
+- `PageArena`: nì `try_new` an comas a cheannach gu slàn-dhuilleag bhunaiteach gu h-àrd; tha `len` an-còmhnaidh iomradh slàn air an duilleag bhunaiteach; chan eil `discard_range` ach a' cumhachd a-steach gu slàn-dhuilleag bhunaiteach; chan eil raon a' dol thar duilleig a' cunnartachadh dàta fo-dhuilleig a tha beò fhathast.
+
 ### Lòn duilleag-bhloc
 
 Is e `SizeClass` còig clàsan meud bhloc, `CLASS_CNT` = 5.
@@ -375,12 +384,14 @@ Tha `BufPool` a' cumail còig ìre de roinnean blocaichean-làir aig aon chrìoc
 - `trim_idle_rss`: gabh leugh nanoseconds monotonach; meudachadh àrd-uisge le cuibheas easponantach cuaimhichte gluais eadar-àireamh; dì-mheòrachadh lòn falamh no caochlaidh duilleagan còmhnaigich san àite; cur air ais àireamh na h-ais-ghabhal.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocaichean gnìomhach, lòn duilleag-bhloc meòrachadh is àireamh byte meòrachadh.
 - Clònochan dìreach a' meudachadh àireamh nan làimh; nuair a thèid an làmh mu dheireadh a sgur, lòn falamh gu tur air a dhi-mheòrachadh sa bhad; lòn trang air a sgur gu fèin-fhulachadh nuair a thilleas a' bhloc mu dheireadh.
-- A' cur `ReclaimHook` an gnìomh; `on_reclaim` a' toir air adhart gu `trim_idle_rss`.
+- Tha `PoolInner` a' cur an gnìomh `ReclaimHook`; tha `on_reclaim` aig `BufPool` a' seirbheiseachadh gu `trim_idle_rss`.
+- `reclaim_weak`: a' tilleadh `Weak<dyn ReclaimHook>` ceangailte ris an linn cho-roinn. Tha an croig beò leis a' linn-bloca-duilleig; nuair a chleachdar croig thuairt, chan eil `Rc<BufPool>` fa leth airson `Weak` a chumail a dhìth.
 
 Is e `PooledBuf` bloca sgrìobhail air a dh'fhaighinn; dì-dhèanta, stuth, no sgur a' chomharra — uile a' cur a' bhloc air ais don lòn duilleag-bhloc.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: fad so-leabhair, meud a' bhloc, clàras is fhad a dh'atharrachadh.
 - `as_slice` / `as_mut_slice` / `set_len`: byte so-leabhair is fhad a dh'atharrachadh `unsafe`.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: sealladh gun mheasgachadh a' bhloc gu lèir is seòladh a' chiad bheid, gun e `len` a' gearradh; bho chruth an eadar-theachdaireachd le ceann-rùm/cùl-rùm, nuair a tha `len` a' cur air fhicse, faodar seòladh oifse sam bith gu dìreach gun seòladh bunaiteach a chògadh.
 - `freeze`: na byte so-leabhair air an stuthadh gu `LocalBuf`, an ceann air atharrachadh gu ceann bloca le cùis-eagrais sgur cusgair; eadhon ma thèid gach làmh a' lùin a sgur, nuair a thèid an sealladh mu dheireadh a dhì-dhèanta, tha e a' cur a' bhloc air ais don lòn ceart; luach falamh air a chur air ais gu dìreach.
 - A' cur `IoBuf`, `IoBufMut` is `SetLen` an gnìomh; tha an comharra `PooledRaw` a' cumail a' bhloc gu lèir.
 
@@ -390,7 +401,7 @@ Tha `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` is `WriteAtRentExt` air an cu
 
 - Tha `read_exact` a' lìonadh `0..buf_cap()`; anns a' chiad chuairt thèid am bùfar a thairgheadh gu dìreach don sruth gun `Slice`, nuair a thèid e a lìonadh thèid a thilgeadh, chan eil ach leughadh pàirteach no `Interrupted` a' dol a-steach don chuairleachd leantainn; ma tha cumail neoni, soirbheachas sa bhad, ma tha e os cionn `u32::MAX` thèid a dhiùltadh mus tèid e a chur; ma thèid an tùs air ais ro thric thèid `UnexpectedEof` a chur, ma thèid an sruth a' bùfar a dh'fhaidiceadh thèid `InvalidData` a chur.
 - Tha `write_all` a' sgrìobhadh a' phrìomh-phàirt air a chur ann gu lèir; anns a' chiad chuairt thèid am bùfar a thairgheadh gu dìreach, nuair a sgrìobhas e aon uair thèid a thilgeadh; ma gheibh an t-òrach aon bhiot gu b' fheàrr thèid `WriteZero` a chur.
-- `write_vec_all`: sgrìobh am beactar gu lèir a rèir `total_len`; an dèidh sgrìobhadh pàirteach, tha cuirsidh in-imche a' falach nan byte a ghabh e, an ath-thuras a leantainn on àite ceart.
+- `write_vec_all`: sgrìobh an abhladh gu lèir a-rèir `total_len`; às dèidh sgrìobh pàirteach, tha cuursar in-imrich a' falach na bheid a ghabhad; bheir e air adhart bhon àite ceart; a' tilleadh `(toradh, bheid ghabhail, am bhall tùsail)`; air fàilligeadh, a' toirt seachad a' phrìomh roinn sgrìobhte cuideachd, gus am faic an cur-tarraidh anail a dh'fhaodras iomadh ath-ghluasad.
 - `read_exact_at`: le `&self`, leugh leantainneach stèidhichte air `off`, sgaoileadh a' gluasad le adhartas; ma thèid suim sgaoileadh thar `u64`, `BufError::OffsetOverflow`.
 - `write_all_at`: le `&mut self`, sgrìobhadh stèidhichte gu sònraichte, eileamaid sgrìobhadh air an aon làimh a sheachnadh.
 
@@ -400,7 +411,8 @@ Nuair a thachras mearachd airson gin de na dòighean, a' bhufradh air a chur air
 
 Tha `copy_managed` is `copy_managed_pooled` a' sgrìobhadh an uinneig a bheir an leughadair riaghlaichte a-mach gach turas don t-sgrìobhadair; an uinneig air a còipeachadh don chruach-tùis an toiseach, an uair sin `consume` air a cheangal, an uair sin a sheachdain don sgrìobhadair; mar sin chan eil an sgrìobhadair a' toirt iarrt air bhufradh fàinne an leughadair.
 
-- Tha `copy_managed` a' stèidheadh `LocalBufMut` gun chin de 64 KB seasmhach san chiad chuairt mar làraimh eadar-amais, an uair sin gach cuairt `clear` an uair sin `put_slice`.
+- Tha iad a' roinn an aon lùb: ma tha comas-stìorachd gu leòir airson an uinneig làithreach, ath-chleachd; ma nì e sgaradh a-rithist; nì an uinneag còp amharach dhan stòr-stèir is `set_len`, an uair sin `consume` a dhìteadh.
+- `copy_managed`: sa chiad chuair, sgaradh `LocalBufMut` gun cheann 64 KB stèidhichte.
 - `copy_managed_pooled`: an turas ciad, gabh a' bhloc as lugha a ghabh meud an uinneig bhon lòn; nuair a mhòthaicheas an uinneig, suas gu `K64`; thar a h-uile clàras, `InvalidInput`; is e bloca on lòn a th' anns a' chruach-tùis, air meach no cur às air a chur air ais gu dìreach.
 - Tha iad uile a' cur air ais suim nan byte a ghabh an sgrìobhadair; ma thèid an àireamh thar `u64`, `InvalidData`.
 
@@ -413,6 +425,17 @@ Nuair a chuirear an eis-air `bytes` roghainneil an gnìomh, tha `ByteBuf` a' cum
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, is tionndadh dà-thaobh le `Bytes`; a' cur `IoBuf` an gnìomh, is e `Bytes` an comharra fhèin.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; a' cur `IoBuf`, `IoBufMut` is `SetLen` an gnìomh, seòladh sgrìobhail a' còmhdach a' choimas gu lèir.
 
+### Feartan is geataichean togail
+
+Tha `std` air a chur an gnìomh gu àbhaisteach; nuair a dh'fhaodar a dhùnadh, thèid a thogail le `#![no_std]` + `alloc`, ri fhaighinn air targaidan gun OPS mar `aarch64-unknown-none`, `x86_64-unknown-none` msaa.
+
+- `default = ["std"]`: a' cumail eagarachd an t-sèid mar a bha i.
+- `std`: a' cur a-steach tionndadh `std::io::Error` a-mhàin, is a' pàigh `hio_trait/std`, `thiserror/std` is `bytes/std` roghnach.
+- `bytes`: a' cur an gnìomh `ByteBuf` is `ByteBufMut`; tha `bytes` a' dùnadh na feartan àbhaisteach aige fhèin, mar sin faodar a chleachdadh fo `no_std` cuideachd.
+- Tha an eis-bun `libc` Unix a' dùnadh feartan àbhaisteach, gus an tèid togal `#![no_std]` le `--no-default-features` a chleachdadh.
+
+Gun `std`, faodaidh `BufError` fhathast tionndadh gu `hio_trait::IoError`; chan eil ach tionndadh `std::io::Error` air a shealbhachadh. Air targaid aon-ghnè, tha sgaradh bloc-duilleig a' dol tro `alloc_zeroed` an t-sgaradair cruinneil, is `dealloc` airson fuasgladh; `discard_chunk` a' tilleadh `false`.
+
 ### Mearachdan
 
-Tha trì seòrsaichean aig `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` is `OffsetOverflow { off, delta }`; nuair a thionndaidhear gu `io::Error`, tha iad uile a' map gu `InvalidInput`.
+Tha trì eadar-dhealachaidhean aig `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` is `OffsetOverflow { off, delta }`. Nuair a tha `std` air a chur an gnìomh, tha tionndadh gu `io::Error` a' mapadh gu `InvalidInput` gu coitcheann; fo gach co-mheas feart, faodaidh e tionndadh gu `hio_trait::IoError`.

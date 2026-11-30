@@ -11788,3 +11788,123 @@ y53KiA-ncVNzl2earUJJHw res.map(|_| ())
 bjV-xUabXpSLx3Gc8w-l5g .await?;
 IiaUsE3iirBwE11e74ZaEA Ok(())
 j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/sw/n5leRz06GjPWPySqNY6ecw
+IB66YYe3im6U-xeXJH5Pjg # hio
+nYh3U2lFTJX0DQUlseHvvg Muda wa asinkroni wa kumbukumbu ya chini, kiufundi mmoja kwa kila kiufundi, wa mizunguko, ulioandaliwa mahususan kwa injini za uhifadhi na usafirishaji wa mtandao wa njia nyingi.
+DG92iAj1TXLEuNbfshrPHQ Kila kiufundi cha utelezi kinazungusha mzunguko wa matukio na poo ya kumbukumbu ya kibinafsi, njia za kasi hutoa operesheni za atomiki na mgogoro wa vidungi, na baada ya wimbi la utaratibu wa juu kupona, hawarudisha kikumbukumbu cha kimwili cha bure kwa mfumo wa operesheni kiotomatiki.
+_80e2-l1a72VuFQgP6SQvA # Sifa za Kuu
+IHA_VnrA15mlOGjWamuvHg Usiriadisho wa kiini kimoja: kichwa cha kazi chenye hesabu ya upanuzi ya mabaiti 56, mzunguko thabiti wa tayari wa KB 2 pamoja na orodha ya kuongezeka ya kuingiliwa, duara la wakati la taratibu la ramani ya biti ya KB 4, kumbukumbu ya kudumu ya kiini kimoja chini ya KB 64, njia ya moto yenye sifuri ya maagizo ya atomiki.
+ZtwJ5YWvbB8am8i1bydfIw Ukusanyaji wa kurududia wa kurasa za kimwili: jedwali la sloti la bitimu la tabaka mbili la kurasa ndogo za KB 4 pamoja na mpaka chini wa kijeraha cha kurudi ili kuzuia mapigano ya usahihi, poo ya bufaa ya kusawazisha kurasa ya ngazi tano inarudisha kikumbukumbu cha kimwili kiotomatiki kwa kiasi cha mawimbi ya kuzunguka, kikumbukumbu cha hali ya mtumiaji cha muunganisho 100,000 za bure chini ya MB 13.
+-efOIlgHv_zLqfIfqoK3uA Drivua ya asili ya vyombo vyote: Linux kwenye kiini cha kisasa (5.1+) hutumia `io_uring` kwa msingi na kuhifadhi offloading ya kiini, kwenye viini vya kale au komba zilizo linganywa hurudi kwenye `epoll` kiotomatiki, inaweza kusababishwa kwa `RuntimeBuilder::backend` / `Backend` au `HIO_LINUX_BACKEND`, na kutathminiwa kwenye `Runtime::backend()`; macOS hufaa kiwango cha huduma ya vichanga vikubwa na vidogo na ishara za baiti za matukio; Windows huchanganya ukaguzi wa haii wa byuri sifuri na mzunguko wa I/O usio na uga. Kila eneo la vyombo lina kura yake ya kujenga tofauti.
+KqnSDguc8XOGZRvrGnC2tw Utaratibu wa kutegemea vyombo: wakati wa ujenzi hutambua nishati ndogo, kodi ya CPU ya cgroup, na nodi ya ndani ya NUMA, husubiri kwa maingizo kiotomatiki, hupinga uga wa kutazama kiini, na kuweka mstari mzunguko kwenye nodi ya ndani; uga wa kukata hupungua kulingana na vyombo (macOS kiwango cha huduma ya nyuma, Windows EcoQoS, Linux ikawa na kikomo kwenye seti ya vichanga vya ufanisi wa nishati), inaweza kubadilishwa kwa `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
+iIsOzLzKySXFJB1jwTZbHA Vizio vya uwezo vya kutengwa: msingi wa mtandao, usafirishaji wa mtiririko, datagrami, soketi za eneo la ndani, kusoma na kuandika faili, ufafanuzi wa majina ya eneo, usafirishaji wa usiri, na maombi ya haitikineti havijengwa kwenye mwingiliano mmoja, sifa zinawashwa kulingana na mahitaji, sehemu zisizotumika hazina gharama ya kukusanya.
+T7oI-uXTsK53xs-l0n8fCg Kukodisha usawa wa mamlaka: jumla ya stack iliundwa kwenye ukodishaji wa mamlaka na modeli ya kufuta sifuri ya dirisha la uongozi, mtiririko wa usiri hutumia usiri na utupu sifuri wa mahali pale bila bufaa mbili na unakubali kuhamisho wa kiini, injini ya maombi hutumia vitufe vya tovuti vya ndani na utambuzi wa vekta ya upana wa neno.
+hSPAURM6WzjoR7hZLeSyMA # Kipimo cha Mwangaliko
+_yHrMuJj0xM18uVuH9k7ag Ulinganisho na `tokio`, `smol`, `compio`, `monoio` na maabaza ya matambarare, mizunguko na kumbukumbu ya mabaiti kwenye vifaa halisi 11 vya kufanana, ikiwa na Linux (x86_64, aarch64), macOS na Windows, jumla ya majukuu 100 ya kulinganishwa.
+xT3q-NznqTC0P4RoLTaGVw Uwiano wa kasi wa wastani wa kijiometri ukilinganishwa na ushindani bora (zaidi ya 1 inamaanisha hio inakuzwa):
+cGYq4CrAq-HxCwECcyPVOA | Jukwaa | Idadi ya vifaa | Uwiano wa kasi |
+KWHY3AnR9v9f9_6cAWEmpw | Linux x86_64 | 6 | 1.1 |
+mFGp7S9UQy5_kNSK1W9GOw | Linux aarch64 | 2 | 1.2 |
+8_m3_WVNAPQqUxlExp3Qgw | macOS aarch64 | 1 | 1.4 |
+JK6dY5CuYpeI9ZDyE3yglA | Windows x86_64 | 1 | 1.6 |
+aDZrhum5i-VybS0RtN84Og | Windows aarch64 | 1 | 1.5 |
+_mjBsjkYBXI4yhn8UuXZUQ Nyenzo za ushirikiano, utambuzi wa majina ya tovuti, ishara, takamati za wakati na kutengeneza kazi zinaongoza kwa uwazi; kupinduka kwa pakiti ndogo za mtandao na jadweli ya nafasi bado zikicheka, tofauti na vitu vya kuboresha vimekumbushwa katika [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Muhtasari wa kielelezo, ulinganisho wa kila jukuu na taarifa za kifaa kwa kifaa ziko katika [ripoti ya kipimo](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+upPr2kF3Ut_NMX_9ZP8TJg # Muundo wa Tabaka ya Paki
+nvvJ6g-lIavHeewgKbxNew Uhandisi huu unajumuisha wanachama 31 wa eneo la kazi: tabaka sita pamoja na msingi wa POSIX jumla crate 30 za msingi, pamoja na seti ya ukaguzi wa mbinu tofauti `hio_bench`.
+Q0gw5_uS2yF4GISgM4WRkQ Tabaka la mikataba: `hio_trait` (protokoli ya kuchanganua buffa, topolojia ya hardware, kufungua vichanga vya nje na sifa za drivua orthogonal).
+WnOKRfu7KnevtpnAkE8RxA Tabaka la msingi: `hio_slab` (mstari wa kuingilia na jedwali la nafasi za kurasa ndogo), `hio_buf` (kuchanganua pointer ya nje, buffa ya vipande ambavyo si atomiki, mabaka mitano ya kumbukumbu na mchanganyiko wa mizunguko ya kawaida), `hio_queue` (mzunguko wa kumbukumbu ya pamoja bila lock kati ya miradi, jedwali la nafasi za lock ya mfululizo na mwingiliano wa kusubiri anwani).
+z1okxR5myUrn5rGOHxwjUA Tabaka la msingi la POSIX: `hio_posix` (kuunganisha POSIX ya pamoja kwa drivua za Linux na macOS), `hio_linux_sys` (mifumo ya msingi ya pamoja kwa mizunguko mbili ya matukio ya Linux), `hio_fsblock` (injini ya faili inayokata), `hio_reactor` (injini ya ukojo ya pamoja kwa mizunguko mbili ya matukio ya POSIX).
+Vc7UKUs6viPLbmaEa7t7fQ Tabaka la drivua: `hio_uring` (muungano wa moja kwa moja usio na uzio kwenye mzunguko wa `io_uring`), `hio_linux` (kufaa kiotomatiki kati ya `io_uring` na `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, drivua ya ukaguzi wa chaosi inayotegemea kumbukumbu peke yake `hio_mock` na drivua ya bare-metal `hio_bare`.
+oL0-O2oVnSqmUmi4GqvVPw Tabaka la mpanga: `hio_exec` (mzunguko wa matukio ya kiini kimoja na mazinga ya kukata ya kuanza polepole), `hio_sync` (mifumo ya mwingiliano inayowekwa kwenye stack bila kuweka kwenye heap), `hio_mesh` (mkondo wa mifumo ya nje unaowekwa polepole kwa mahitaji), `hio_chan` (mifumo ya kukata na ya async isiyo na lock).
+sy8Xk4IVsrxjemKakcbUTQ Tabaka la uwandani: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls`, na `hio_req`.
+-I_kyVGkcQZdril31cgiFA Tabaka la njia: `hio_macro` (makro ya mchakato yanayotegemea standard library peke yake bila ughatika) na njia ya mbinu ya kati inayofunga `hio`.
+E3yxjPeh8DoEsv1qVF0mCA Seti ya ukaguzi: `hio_bench` (ukaguzi wa msingi wa mbinu tofauti).
+BXoO_HU2cZBOVow1rNM8zA # Matumizi na Kikamilisho
+9ed6yL23svwhlzgfdA3VIQ Mgawanyo wa majukumu na mageuko ya muundo, angalia [issue](https://atomgit.com/net3/hio/tree/main/issue). Jina la pakeji ya lala ni `hio`, jina la maktaba ni `hio`.
+Elnt29KEfnsxMaK2jcfjPg Umbizo la ngozi kwa chaguo-msingi huwezesha `macro` tu; mfano wa kiini kimoja hapasi chini unahitaji kufungua kichocheo `req` (kinakuleta `tcp`, `dns`, `tls`, `fs` kwenye mwingiliano), mfano wa viini vingi unahitaji kufungua kichocheo `tcp`.
+B4Wp5bfHWFZIjsCN6ykg0g Mfano wa kuendesha kwa kiufundi mmoja mdogo zaidi:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+2ChuCVSyPQ8QP-yP6U6-VA // Unda mteja fanya ombi la HTTPS, soma nguzo kamili ya jibu
+Ysjpp1iQgYgT1VcZKfkFxA let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+xRxqgK58W5FDqEJBkeGzrA let body = client.get("https://example.com").send().await?.into_buf().await?;
+5ZpDyh-pwlbaX2EAMBuwBw println!("received {} bytes", body.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+uSJxyHvQbUwA-ucpISsjsg Mfano wa kusikiliza usawa wa kiufundi kadhaa (gharama sifuri ya uthangakamuu wa kufikia kiufundi):
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+AGAuD4hb_WsBTMgAW-MStA // Unganisha na rudisha kutumia anwani ya kusikiliza
+m-3NipwsHNbo6Wu6D-Z-kA let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+PEvZE9GNTiHxXCctNLiobw let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+dL3qqn7WlMues4OAtmQGoA listener
+E1DjcID3BO5Zno3jhIyZvA .serve(async |stream, _peer| {
+ioBUJinSbz_KVMiWb_B67w // Pokea kwenye dirisho la kusimamiwa, kisha andika tena kwa usafirishaji sifuri bila kunakili
+Z0dtp7ymc8mdqXyitOqhFA let buf = stream.recv_managed().await?;
+OPv_ncJ-Xwo8sh__K7X7gg let (res, _) = stream.write_zc(buf).await;
+y53KiA-ncVNzl2earUJJHw res.map(|_| ())
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/ur/n5leRz06GjPWPySqNY6ecw
+IB66YYe3im6U-xeXJH5Pjg # hio
+nYh3U2lFTJX0DQUlseHvvg کراس پلٹ فارم، ہر کور پر سنگل تھریڈ، کم میموری والی اسیسنک رانی ٹائم، جو مخصوص طور پر اسٹوریج انجن اور ملٹی پاتھ نیٹ ورک ٹرانسمیشن کے لیے ڈیزائن کی گئی ہے۔
+DG92iAj1TXLEuNbfshrPHQ ہر ایگزیوشن کور آزادانہ اپنا پرائیویٹ ایونٹ لوپ اور میموری پول چلاتا ہے؛ ہوٹ پاتھز میں ایٹومک آپریشنز اور لوک کونٹینشن ختم کی گئی ہیں، اور اعلیٰ کائنکری سنسی کی دھماکی ٹوٹنے کے بعد خالی فزیکل میموری خودکار طور پر آپریٹنگ سسٹم واپس کی جاتی ہے۔
+_80e2-l1a72VuFQgP6SQvA # نمایاں خصوصیات
+IHA_VnrA15mlOGjWamuvHg سنگل کور شیڈولنگ: 56 بائٹ بوس گنٹ کردہ ٹاسک ہیڈر، 2 KB مستقل ریڈی رِنگ جو انٹروسیو اوورفلو لنکڈ لسٹ کے ہمراہ، 4 KB بٹ میپ ہیرارکیکل ٹائم وہیل، سنگل کور ریسائڈنٹ میموری 64 KB سے کم، ہاٹ پاٹھ میں صفر ایٹومک ہدایات۔
+ZtwJ5YWvbB8am8i1bydfIw فزیکل پیج ایلاسک ری کلیمیشن: 4 KB مائیکرو پیج ڈوئل لیئر بائٹ میپ سلاٹ ٹیبل جس میں منوٹونک جنریشن لاور باؤنڈ فریز ہٹس سے بچاؤ؛ پانچ درجوں کی پیج الائنڈ بفر پول سلائیڈنگ واٹر لیول پر فزیکل میموری خودکار واپس کرتی ہے؛ سو ہزار خالی کنکشنز کے لیے یوزر اسپیس میموری 13 MB سے کم۔
+-efOIlgHv_zLqfIfqoK3uA ناتیو کراس پلیٹ فارم ڈرائیور: Linux جدید کورنل (5.1+) پر بطور ڈیفالٹ `io_uring` استعمال کرتا ہے اور کورنل آف لوڈنگ برقرار رکھتا ہے، پرانے کورنل یا محدود کانتینرز میں خودکار طور پر `epoll` پر واپسی کرتا ہے، `RuntimeBuilder::backend` / `Backend` یا `HIO_LINUX_BACKEND` کے ذریعے مقرر کیا جا سکتا ہے، اور `Runtime::backend()` سے حقیقی بیکنڈ دریافت کیا جا سکتا ہے؛ macOS بڑے/چھوٹے کور سروس لیولز اور ایونٹ بائٹس ہنٹس کے مطابق ڈھلتا ہے؛ Windows صفر بائٹ لائیو니스 پراکنگ اور بی-ترتی I/O رنگز کو ضم کرتا ہے۔ ہر پلیٹ فارم کی الگ پیکنجنگ سے الگ کامپائلنگ۔
+KqnSDguc8XOGZRvrGnC2tw پلیٹ فارم خودموزوں ٹیوننگ: بلڈنگ کے وقت لو-پاور، cgroup CPU کوٹے اور NUMA لوکل نود کی شناخت کرتا ہے، خودکار طور پر انٹروپٹ ویٹنگ پر بدل جاتا ہے، کورنل پولنگ تھریڈ سے بچتا ہے اور لوکل نود پر رِنک کوآلاوز تقسیم کرتا ہے؛ بلاکنگ تھریڈز پلیٹ فارم کے مطابق ڈگریڈ ہوتے ہیں (macOS بیک گراؤنڈ سروس لیول، Windows EcoQoS، Linux انرجی ایفیشینسی کور سیٹ میں محدود)، `HIO_LOW_POWER`، `HIO_CGROUP_CPU_QUOTA`، `HIO_NO_NUMA_LOCAL` سے اوور رائڈ کیا جا سکتا ہے۔
+iIsOzLzKySXFJB1jwTZbHA اورتھوگونل کیپبلٹی سلائسز: نیٹ ورک فاؤنڈیشن، اسٹریمنگ ٹرانسپورٹ، ڈیٹاگرامز، لوکل ڈومین سوکٹس، فائل ریڈ/وائٹ، ڈومین ریزولوشن، انکرپٹڈ ٹرانسمیشن اور ہائپر ٹیکسٹ ریکویسٹس آپس میں علیحدہ؛ فیچرز کو ضرورت کے مطابق آن کریں؛ غیر فعال ماڈیولز پر صفر کمپلیکیشن اوور ہیڈ۔
+T7oI-uXTsK53xs-l0n8fCg خالص اوور شیپ لینڈنگ: پورا اسٹیک اوور شیپ لینڈنگ اور مینجڈ ونڈو زیرو کاپی ماڈل پر مبنی؛ انکرپٹڈ سٹریمز ڈبل بفرنگ سے پاک ان پلیس انکرپشن/ڈی کرپشن استعمال کرتی ہیں جس میں کینل آف لوڈنگ سپورٹ ہے؛ ریکویسٹ انجن ان لائن سائٹ کیز اور ورڈ ویڈتھ ویکٹر اسکننگ استعمال کرتا ہے۔
+hSPAURM6WzjoR7hZLeSyMA # کارکردگی کی جانچ
+_yHrMuJj0xM18uVuH9k7ag `tokio`، `smol`، `compio`، `monoio` اور مختلف چینلز، کویوز اور بائٹ بفر لائبریریوں کا 11 حقیقی مشینوں پر ایک ہی مشین میں موازنہ، جس میں Linux (x86_64، aarch64)، macOS اور Windows شامل ہیں، کل 100 قابلِ موازنہ منظرنامے۔
+xT3q-NznqTC0P4RoLTaGVw بہترین مقابل کے نسبت جیومیٹریک اوسط تیز کاری تناسب (1 سے بڑا ہو تو hio تیز ہے):
+cGYq4CrAq-HxCwECcyPVOA | پلیٹ فارم | مشینوں کی تعداد | تیز کاری تناسب |
+KWHY3AnR9v9f9_6cAWEmpw | Linux x86_64 | 6 | 1.1 |
+mFGp7S9UQy5_kNSK1W9GOw | Linux aarch64 | 2 | 1.2 |
+8_m3_WVNAPQqUxlExp3Qgw | macOS aarch64 | 1 | 1.4 |
+JK6dY5CuYpeI9ZDyE3yglA | Windows x86_64 | 1 | 1.6 |
+aDZrhum5i-VybS0RtN84Og | Windows aarch64 | 1 | 1.5 |
+_mjBsjkYBXI4yhn8UuXZUQ سمنکیشن پرائمیٹوز، ڈومین نیم ریزولوشن، سگنلز، ٹائمروں اور ٹاسک ڈیرویشن میں نمایاں برتری ہے؛ نیٹ ورک چھوٹے پیکٹ ایکو اور اسلوٹ ٹیبل ابھی پیچھے ہیں، فاصلہ اور بہتری کے پوائنٹس [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) میں ریکارڈ ہیں۔ درجہ بندی کا خلاصہ، منظرنامہ وار موازنہ اور مشین وار تفصیل [تقریرِ جانچ](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) میں دیکھیں۔
+upPr2kF3Ut_NMX_9ZP8TJg # تہہ دار پیکجز کی ساخت
+nvvJ6g-lIavHeewgKbxNew پروجیکٹ میں 31 ورک اسپیس ممبرز ہیں: چھ تہوں اور POSIX بیس لیول مجموعی طور پر 30 کور crate شامل ہیں، علاوہ کراس ران ٹائم ایولیویشن سوٹ `hio_bench` بھی ہے۔
+Q0gw5_uS2yF4GISgM4WRkQ کنٹریکٹ لیول: `hio_trait` (بفر ڈیکومپوزیشن پروٹوکول، ہارڈویئر ٹوپالوجی، کراس کور واکنگ اور اورتھوگنل ڈرائیو ٹریٹس)۔
+WnOKRfu7KnevtpnAkE8RxA فائونڈیشن لیول: `hio_slab` (انٹروسیو لنکڈ لسٹس اور مائیکرو پیج اسلوٹ ٹیبلز)، `hio_buf` (ریو پوائنٹر ڈیکومپوزیشن، نان ایٹامک سلائس بفرز، پانچ درجے والی میموری پولز اور جنرک اسٹریم کمبینیٹرز)، `hio_queue` (کراس پروسیس لوک فری شیئرڈ میموری رنز، سیکوئنس لوک اسلوٹ ٹیبلز اور ایڈریس ویٹنگ سنکرونائزیشن)۔
+z1okxR5myUrn5rGOHxwjUA POSIX بیس لیول: `hio_posix` (Linux اور macOS بیکنڈز میں شیئرڈ POSIX وریپرز)، `hio_linux_sys` (دو Linux ایونٹ لوپز میں شیئرڈ سسٹم پرائمٹوز)، `hio_fsblock` (بلاکنگ فائل انجین)، `hio_reactor` (دو POSIX ایونٹ لوپز میں مشترکہ ریڈینیس انجین)۔
+Vc7UKUs6viPLbmaEa7t7fQ بیکنڈ لیول: `hio_uring` (زیرو وریپنگ ڈائریکٹ `io_uring` رِنز)، `hio_linux` (`io_uring` اور `epoll` خودکار ایڈاپٹیشن)، `hio_epoll`، `hio_mac`، `hio_win`، پیور میموری ڈیٹرمنسٹک کھوس ٹیسٹنگ بیکنڈ `hio_mock` اور بیئر میٹل بیکنڈ `hio_bare`۔
+oL0-O2oVnSqmUmi4GqvVPw شیڈولنگ لیول: `hio_exec` (سنگل کور ایونٹ لوپ اور لیِز اسٹارٹ بلاکنگ پولز)، `hio_sync` (اسٹک ان لائن زیرو ہِیپ الائِٹھن سینکرنائزیشن پرائمٹوز)، `hio_mesh` (آن-ڈیمانڈ لیِز الائِٹھن کراس کور چینل میگز)، `hio_chan` (بلاکنگ اور اسیئنکرونس لوک فری چینلز)۔
+sy8Xk4IVsrxjemKakcbUTQ ڈومین لیول: `hio_signal`، `hio_net`، `hio_tcp`، `hio_udp`، `hio_uds`، `hio_fs`، `hio_dns`، `hio_tls` اور `hio_req`۔
+-I_kyVGkcQZdril31cgiFA فیسڈ لیول: `hio_macro` (پیور اسٹینڈرڈ لائبریری زیرو ڈیپینڈنسی پروسیڈرل میکروز) اور ٹاپ لیول اسٹیٹک اسمبلی فیسڈ `hio`۔
+E3yxjPeh8DoEsv1qVF0mCA ایولیویشن سوٹ: `hio_bench` (کراس ران ٹائم بینچ مارک ایولیویشن)۔
+BXoO_HU2cZBOVow1rNM8zA # استعمال اور انٹرفیس
+9ed6yL23svwhlzgfdA3VIQ کام کی تقسیم اور آرکیٹیکچر کی ارتقاء کے حوالے [issue](https://atomgit.com/net3/hio/tree/main/issue) ملاحظہ کریں۔ فیسیڈ پیکیج کا نام `hio` ہے، لائبریری کا نام `hio` ہے۔
+Elnt29KEfnsxMaK2jcfjPg فیصد پہلے سے صرف `macro` فعال کرتا ہے؛ نچلے سینگل کور مثال کے لیے `req` فیچر فعال کرنا ضروری ہے (خودکار طور پر `tcp`، `dns`، `tls`، `fs` شامل ہوتے ہیں)، ملٹی کور مثال کے لیے `tcp` فعال کرنا ضروری ہے۔
+B4Wp5bfHWFZIjsCN6ykg0g منیمل سنگل کور ایگزیوشن مثال:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+2ChuCVSyPQ8QP-yP6U6-VA // کلائنٹ بنائیں اور HTTPS درخواست بھیجیں، مکمل ریسپانس باڈی پڑھیں
+Ysjpp1iQgYgT1VcZKfkFxA let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+xRxqgK58W5FDqEJBkeGzrA let body = client.get("https://example.com").send().await?.into_buf().await?;
+5ZpDyh-pwlbaX2EAMBuwBw println!("received {} bytes", body.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+uSJxyHvQbUwA-ucpISsjsg ملٹی کور سیمٹرک لسنگ مثال (زیرو کراس کور کوئو اوور ہیڈ):
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+AGAuD4hb_WsBTMgAW-MStA // لیسننگ ایڈریس بائنڈ کریں اور دوبارہ استعمال کریں
+m-3NipwsHNbo6Wu6D-Z-kA let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+PEvZE9GNTiHxXCctNLiobw let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+dL3qqn7WlMues4OAtmQGoA listener
+E1DjcID3BO5Zno3jhIyZvA .serve(async |stream, _peer| {
+ioBUJinSbz_KVMiWb_B67w // منیجڈ ونڈو سے وصول کریں، پھر زیرو-کاپی طبعی بحال لکھیں
+Z0dtp7ymc8mdqXyitOqhFA let buf = stream.recv_managed().await?;
+OPv_ncJ-Xwo8sh__K7X7gg let (res, _) = stream.write_zc(buf).await;
+y53KiA-ncVNzl2earUJJHw res.map(|_| ())
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```

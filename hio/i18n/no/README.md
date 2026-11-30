@@ -6,11 +6,11 @@ Hvert lag aktiveres etter behov: nettverk (TCP/UDP/UDS), filer, DNS, TLS, HTTP-k
 
 ## Kjennetegn
 
-- Enkel avhengighet: applikasjoner skriver bare `use hio::...`; bakender og domene-pakker samles statisk ved hjelp av trekk, og plattformvalg pålegges ikke per kall.
+- Enkel avhengighet: Applikasjonen skriver bare `use hio::...`, backends og domenepakker monteres statisk via egenskaper; plattformvalg utføres ikke ved hvert kall.
 - Eksklusiv per kjerne: én `Runtime` driver én kjerne; oppgaver krever ikke `Send`, og driver, buffertank og kø deler ikke tråder.
 - Statiske plattformaliaser: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` binder seg til målplattformen ved kompilingstid; forretningskoden monatiseres deretter.
 - Maskinvareprofil: `RuntimeBuilder` utleder ringdybde, ventemodus og blokkerende pool-overskyt ut fra forhåndssetninger og maskinvareoppdagelse; `Runtime::profile` rapporterer gjeldende verdier.
-- To inngangspunkter: `Runtime::block_on` for manuell driving; `#[hio::main]` og `#[hio::test]` samler sammen en kjernes eller symmetrisk flerkjernes inngangspunkt ved kompilingstid.
+- Dobbelmodus-inngang: `Runtime::block_on` driveres manuelt; `#[hio::main]` og `#[hio::test]` setter sammen en-kjerne- eller symmetrisk flerkjerne-inngang ved kompileringstid.
 - Ortogonale trekk: nettverk, filer, DNS, TLS, HTTP, signaler, kanaler, tverrkjernetoppologi er hver for seg portaltstilt; inaktive lag forlater avhengighetsskjema.
 - Bare metall-fasade: med `target_os = "none"` kompilert som `#![no_std]` + `alloc`, beholdt domenetypene, men fjernet vertsspesifikt `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` og `#[hio::test]` gjenergives av [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) under `macro`-trekk. Standard `mode = "master"`; ved `mode = "each"` kjører hver kjerne sin egen kopi og returnerer verdien fra kjerne 0.
+`#[hio::main]` og `#[hio::test]` eksporteres på nytt av [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) under `macro`-egenskapen. Standard er `mode = "master"`; ved `mode = "each"` kjører hver kjerne ett eksemplar, og verdien fra kjerne 0 returneres.
 
 ```rust
 use std::io;
@@ -84,7 +84,7 @@ async fn main() -> io::Result<()> {
 
 ### Modulgjenutsending
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer tilsvarende crate-typere etter trekk. `hio::time` tilbyr `sleep`, `timeout` og `interval`; `hio::topo` tilbyr topologi-oppdagelse, tilgjengelige kjerne-lister og kjernebinding.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer de tilsvarende crate-typer via egenskaper. `hio::time` tilbyr `sleep`, `timeout` og `interval`; `hio::topo` tilbyr topologioppdagelse, liste over tilgjengelige kjerner og kjernebinding.
 
 ## Trekkportaler
 
@@ -92,28 +92,28 @@ async fn main() -> io::Result<()> {
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Standard     | `macro`                         | `Runtime`, plattformaliaser og makro-innganger        |
 | `macro`    | Ingen                           | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Ingen                           | `hio::sync` en kjernes synkronprimitives             |
-| `mesh`     | Ingen                           | `hio::mesh` tverrkjernescheduling                     |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
+| `sync`     | Ingen                           | `hio::sync` en-kjerne-synkroniseringsprimitiver      |
+| `mesh`     | Ingen                           | `hio::mesh` tverrkjerne-scheduling                    |
 | `chan`     | `hio_chan/rt`                   | `hio::chan` blokkerende og asynkrone kanaler         |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Bakende `net`                   | `hio::net` sokkellunderlag                           |
-| `tcp`      | `net`                           | `hio::tcp` TCP-strøm og lytter                       |
-| `udp`      | `net`                           | `hio::udp` datagram og batch send/mottak             |
-| `uds`      | `net`                           | `hio::uds` Unix domenesokler                         |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolver                                  |
-| `fs`       | Bakende `fs`                    | `hio::fs` asynkrone filer                            |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strøm                                 |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-klient                               |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
+| `net`      | Backend `net`                   | `hio::net` socket-grunnlag                            |
+| `tcp`      | `net`                           | `hio::tcp` TCP-strømmer og lyttere                    |
+| `udp`      | `net`                           | `hio::udp` datagrammer og bulk send/mottak           |
+| `uds`      | `net`                           | `hio::uds` Unix-domaine-sockets                       |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` DNS-oppslager                              |
+| `fs`       | Backend `fs`                    | `hio::fs` asynkrone filer                             |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS-strømmer                               |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP-klient                                |
 | `req-json` | `req`                           | JSON-forespørsels kropp                              |
-| `signal`   | `hio_signal`                    | `hio::signal` signalstrøm                            |
-| `shm`      | `chan`                          | `hio::shm` delt minne                                |
-| `watch`    | Bakende `watch`                 | `hio::watch` katalog- og monter-observasjoner       |
-| `proc`     | Bakende `proc`                  | `hio::proc` underprosesser                           |
-| `tty`      | Bakende `tty`                   | `hio::tty` terminalinformasjon                       |
+| `signal`   | `hio_signal`                    | `hio::signal` signaletter                             |
+| `shm`      | `chan`                          | `hio::shm` delt minne                                 |
+| `watch`    | Backend `watch`                 | `hio::watch` overvåking av kataloger og monteringer   |
+| `proc`     | Backend `proc`                  | `hio::proc` prosesser                                 |
+| `tty`      | Backend `tty`                   | `hio::tty` terminalinfo                               |
 | `ext`      | `fs`, `net` utvidelser          | Utvidede fil- og sokkel-opsjoner                     |
 | `pass`     | `uds`                           | Unix domene-deskriptor passering                     |
-| `bare`     | `hio_bare`                      | Bare metall-bakende                                    |
+| `bare`     | `hio_bare`                      | Baremetall-backend                                    |
 | `full`     | Alle                            | Full konfigurering                                     |
 
 `target_os = "none"` tillater kun `bare`, `net`, `fs` og `watch`-deler: vertsspesifikke `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` og `mock` er utilgjengelig på bare metall, og aktivering gir tydelig diagnostikk via `compile_error!`.

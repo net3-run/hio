@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio runtime-ийн Linux backend нь `io_uring`-ийн шууд kernel интерфейс дээр үндэслэн хийгдсэн бөгөөд нэг цөмийн гүйлгэх loop-д топологийн илрүүлэлт, нэгдсэн сэслилэлт, тогтмол файл слот, TCP, kernel TLS, UDP-ийн багын боловсруулалт болон сегментийн нэгжлэлт, Unix доменний socket болон файл асинхрон примитивуудыг хангадаг.
+hio хөдөлгөөний Linux хойд тал, `io_uring` гүйцэтгэл түрхэн үйл явдлын мөчир болон `epoll` бэлэн түрхэн үйл явдлын мөчир нэгтгэн, нэг цонхны гүйцэтгэлд тополуцийн илрүүлэлт, хэсэг хоорондын ямаралтын үйлдэл, тогтмол файл цонхны байрлал, TCP, цөмний TLS, UDP цөөнлөг боловсруулалт болон хуваалт нэгтгэл, Unix мужийн зохил болон файлын асинхрон анхан эдллийг хангадаг.
 
-Дууссан kernel request-үүд return болтол buffer болон descriptor-ийн төлөвийг хадгалдаг, энгийн систем thread нь аль ч ring-д харьяалагдахгүй. `hio_linux` нь ring instance, in-flight slot болон buffer pool-ийг нэг work core-д тогцуулдаг, thread хооронд зөвхөн `LinuxWake` сэслилэлтийн handle-ийг хуваасан; сэслилэлт нь эхний ээлжээр shared atomic wake flag-ээр явагдах бөгөөд ижил process-ийн work core нь message ring-ээр шууд completion event-ийг хүргэнэ.
+Нэг төлбөр нь хөдөлгөөний орчинд автоматаар хойд талыг сонгодог: шинэ цөм нь `io_uring` замаар, хуучин цөм эсвэл хязгаарлагдмал бүрхүүлэгч нь `epoll` руу буцна. Хоёр мөчир нь нэг хуваагддаг нээлттэй төрлийг хуваасан, `LinuxDriver` болон бүх зэрэглэл нь компиляцийн үеийн хойд талын тоолол, протоколын давхарга нь бодит гүйцэтгэлийг мэдэх шаардлагагүй.
+
+Гүйцэтгэл түрхэн цөмний хүсэлт буцаахаас өмнө хэсэг хугацаанд дутуулагдмол болон тайлбарын төлвийг барьсаар байна, энгийн системийн хэсэг нь аль ч гэрэнд багтдаггүй. `hio_linux` нь гэрний загвар, дундаас явсан цонх болон дутуулагдмолын цөөнлийг нэг ажиллалт цонхны хөдөлгөөнд тогтмол болгож, зөвхөн хэсэг хоорондын ямаралтын зэрэглэл `LinuxWake`-ийг хуваалдаг; ямаралт нь түрхүүн атомич ямаралтын тэмдэглэлийг ухаж, нэг процессийн ажиллалт цонх нь шууд мессежийн гэрээр гүйцэтгэл үйл явдлыг хэргэлдэж чадна.
 
 ## Үндсэн онцлогууд
 
+- Хоёр хойд талын автоматаар тохиргох: `LinuxBackend` нь автоматаар, шаардлагатай `io_uring` болон шаардлагатай `epoll`-ийг ялгаж; автоматаар нь илрүүлэлтийн дүнг process түвшний гурван төлвийн хаяхад (мэдэгдэжгүй, боломжтой, боломжгүй) хадгалдаг. Мэдэгдэжгүй үед эхлээд `io_uring_disabled`-ийг шалгаж дараа нь бодит гэр барьж, амжилттай бол боломжтой гэж тэмдэглэж, чадварын таслалтаар боломжгүй гэж тэмдэглэх; боломжтой үед шууд гэр барьж, хөдөлгөөний үед таслалт бол боломжгүй гэж дахин тэмдэглэх; боломжгүй үед шууд `epoll` замаар. Түрхүүн нөөцнүүдийн цэлүүр зөвхөн буцаж, хаягаа өөрчлөхгүй.
+- Алдаагаар буцаах: `io_uring_setup` нь `ENOSYS`, `EPERM`, `EACCES` эсвэл `EINVAL`-ийг буцаах үед тогтмол боломжгүй гэж тэмдэглэж `epoll`-д шилжүүлнэ; `io_uring_disabled=2` систем илрүүлэлт хийхгүй. Түрхүүн цэлүүргээс бус өөр алдаа бүтэн дээш буцааж хаягддаггүй.
+- Зэрэглэл хоёр хойд талын хооронд шууд алдаа: `epoll` мөчирний зохил эсвэл файл нь `io_uring` хөдөлгөөнд өгөгдөх үед `InvalidInput` авах ба тухайн мөчирний тайлбартай хоцрохгүй.
 - Wrapper-гүй kernel интерфейс: SQE, CQE болон shared ring head-ийг kernel ABI-д байт бүрээрээ тодорхойлж, compile-time size болон offset assertion-аар шалгадаг, гуравдугаар талын wrapper library-г ашиглахгүй.
 - Нэг алхам алхамаар feature negotiation: ring init-ийн үед kernel version-ийн дэмжлэгийн түвшинд тулгуурлан `EINVAL` flag-аар буцна, opcode probe болон ring descriptor registration-ийг бүрэн ашиглахыг оролдсон бөгөөд барагдахгүй үед нийтлэг замд буцна.
 - Nэгдсэн cross-core wake: `LinuxWake` нь wake flag, `eventfd` болон target ring descriptor-ийг агуулна; target core хэвтээгүй үед syscall үүсгэхгүй, cross work-core-д эхний ээлжээр `IORING_OP_MSG_RING` zero-handle delivery-г ашиглах бөгөөд энгийн thread нь `eventfd`-д буцна.
@@ -17,41 +20,43 @@ hio runtime-ийн Linux backend нь `io_uring`-ийн шууд kernel инте
 - Нэг удаагийн slot хайлт: Бүрэн дуусах үйл явдал нэг `get_checked_mut`-ээр нэгэн зэрэг үеийг баталгаажуулж slot-ийг авдаг; чөлөөлсөн эсвэл хугацаа нь дууссан бүрэн дуусах үйл явдлыг шууд хаяж, хүснэгтийг давтлан хайхгүй.
 - Нийлбэрлэгдсэн задгайлт: `LinuxFile` ба `LinuxSock` нь нэг `Rc<OwnedFd>`-ийг хамтын ашигладаг, явдалтай үйлдлүүд тус бүр нь clone барьдаг; `Drop` нь анхны `file_drop` / `sock_drop`-ээр дуудагч урсгал дотор аюулгүйгаар чөлөөлөгдөн, даалгавар дараалалд оруулахгүй.
 - Нөхцөлт сул байдал дахь чөлөөлөлт: `has_dirty_reclaim` нь зөвхөн slab-д чөлөөлж болох хуудас гарсан, чөлөөлөлтийн hook бүртгэгдсэн эсвэл түр хугацааны бүффер хадгалалтын дээд хэмжээг дагаж хэтэрсэн үед л true болгоно; тул сул байдлын хугарч нь хязгааргүйгээр block хийж хугаралгүй явах боломжтой.
-- Ортогональ feature slice: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` тус бүдээрээ тусдаа compile gate-д хяналттай; Linux биш target-үүд хэвийн compile болгох бөгөөд зөвхөн `LinuxError`-ийг экспортлоно.
+- Зэргэлцээгүй онцлог хэсэг: `uring`, `poll` болон `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` тус бүр тусдаа хяналттайгаар компиляц хийгдэж; Linux бус зорилтууд хоосон сан болж, дээд давхаргын ажлын орон зайг нэг цонхны шалгалтыг дуусгах боломжийг баталгаажуулна.
+- Жилбэрлэг болон орчны илрүүлэлт: `tune` модуль нь `topology/core_type` болон `cpu_capacity`-ийг уншиж Perf/Eff цонхуудыг ялгаж (файл байхгүй эсвэл утга мэдэгдэжгүй үед бүгдийг Perf гэж үзнэ), энэ процессын cgroup v2-ийн `cpu.max` (эсвэл v1 `cpu,cpuacct` суухын доорх `cpu.cfs_quota_us`) өвчлөгч мөчлэгт CPU хуваарийг тодорхойлж, ACPI платформын түвшин эсвэл батарейн төлөгөөр бага идэвхлэгдлийн горимыг тодорхойлно; `profile_env` нь үр дүнг `ProfileEnv` болгон багтаах. `probe_eff_cpu_li` нь нэг илрүүлэлтэд бага идэвхлэгдлийн цонхны жагсаалтыг өгч, `confine_eff_cpu` нь барих ажиллалт хэсэгүүдийг тухайн цуглуулгад хязгаарлаж, `bind_local_numa` нь эхний зөвшөөрөгдсөн цонхын NUMA цэгт `MPOL_PREFERRED` тохиргож, тополуцийг өмнө нь барсан дуудлагч `bind_local_numa_node`-ээр шууд цэгийг зааж чадна; цөм дэмжлэггүй, эрх зүйлгүй эсвэл цэг хэтэрхий үед `false` буцааж алдаа гарахгүй.
+- Хуваагддаг Linux анхан эдлэл: топологи, цаг, дохионы хөдөлгүүр, цөөнлөг хүснэгтийн скан, процессын ялгаварлалт, хуваагддаг дутуулагдмол, файлын чухлуулт болон цөмний TLS нь [hio_linux_sys](https://docs.rs/hio_linux_sys)-д нэгтгэн гүйцэтгэгдэж, энэ crate зөвхөн гэрээ холболт болон дахин гаргахыг хийх.
 
 ## Feature gate-үүд
 
-| Feature нэр            | Нийтлэн нээх                                         | Шинэ чадвар                                                                                                                 |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Default хоосон feature | Өгөгдөхгүй                                           | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                        |
-| `net`                  | Өгөгдөхгүй                                           | Sparse fixed file slot table, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                 |
-| `tcp`                  | `net`                                                | `TcpDriver` implementation, buffer ring managed receive (`ENOBUFS` refill агуусан) болон `SEND_ZC` zero-copy write fallback |
-| `ktls`                 | Өгөгдөхгүй (`tcp`-ийг нэгэн зэрэг нээх шаардлагатай) | `SOL_TLS` / `TCP_ULP` key installation болон `AsKtlsFd`                                                                     |
-| `udp`                  | `net`                                                | `UdpDriver` implementation, 64 packet batch I/O, GSO/GRO segment aggregation болон non-blocking burst fast path             |
-| `uds`                  | `net`                                                | `UdsDriver` implementation, `AF_UNIX` path болон abstract socket async connect I/O                                          |
-| `fs`                   | Өгөгдөхгүй                                           | `LinuxFile`, `FsDriver` fixed-point I/O, `O_DIRECT`, `fsync`/`fdatasync`, pre-allocation болон directory management         |
+| Онцлогийн нэр   | Хамаарч нээх              | Шинэ чадвар                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Хуваагддаг онцлог | `uring`, `poll`       | Хоёр хойд талыг сонгох боломж                                                                                   |
+| `uring`  | Үгүй                    | `io_uring` гүйцэтгэл түрхэн мөчир, анхан гэр үйлдлийн код `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` бэлэн түрхэн мөчир                                                                             |
+| `net`    | Үгүй                    | Хоёр хойд тал хуваах `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` тогтмол файл цонхны хуудас |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` дутуулагдмол гэр гэрэгтэй зөөлөн авдал ( `ENOBUFS` дахин хангах ба `SEND_ZC`), `epoll` бэлэн түрхэн хөдөлгүүрээр илгээх ба авах   |
+| `ktls`   | Үгүй                    | `SOL_TLS` / `TCP_ULP` түлхүүр суулгах; `tcp`-ийг нэгтгэн нээх үед `LinuxSock` нь `AsKtlsFd` гүйцэтгэнэ                      |
+| `udp`    | `net`                 | `UdpDriver`, 64 пакет цөөнлөг илгээх ба авах болон блокгүй дүрвэх хурдан замаар; `io_uring` нь нэмэлтээр GSO/GRO хуваалт нэгтгэл                   |
+| `uds`    | `net`                 | `UdsDriver` гүйцэтгэл, `AF_UNIX` зам болон абстракт зохилын асинхрон холболт, илгээх ба авах                                       |
+| `fs`     | Үгүй                    | `LinuxFile`, `FsDriver` цэгт унших ба бичих, `O_DIRECT`, `fsync`/`fdatasync`, урьдчилан зааглах болон хүснэгтийн удирдлага            |
+| `signal` | Үгүй                    | `SignalDriver`, `LinuxSignal`; хоёр хойд тал хуваах `sigaction` боловсруулагч болон ямаралтын тайлбар цонхны байрлал                   |
+| `shm`    | Үгүй                    | `ShmDriver` болон `LinuxShm`                                                                      |
+| `proc`   | Үгүй                    | `ProcSpawnDriver`, `proc_spawn` болон `proc_kill`                                                  |
+| `tty`    | Үгүй                    | `TtyDriver` болон `LinuxRawGuard`                                                                 |
+| `watch`  | Үгүй                    | `WatchDriver`, хүснэгтийн чухлуулт, процесс дуусах хүлээлт болон анхан тайлбарын хүлээлт                                           |
 
-Нэгэн зэрэг `fs` болон `tcp` нээсэн үед, `LinuxDriver` нэмэлтээр `SendFileDriver`-ийг гүйцэтгэнэ, pipe pool-ээр `splice`-ийг ашиглан файл → socket zero-copy шилжүүлгээ бүтээнэ.
+`uring` эсвэл `poll`-ын аль нэгэн нь хамгийн багадаа шаардагдах ба өөр эсвэл Linux зорилт компиляц алдаа гарах. `fs` болон `tcp`-ийг нэгтгэн нээх үед `LinuxDriver` нь нэмэлтээр `SendFileDriver`-ийг гүйцэтгэнэ: `io_uring` нь хөргүүрлэг цонхны `splice` замаар, `epoll` нь `sendfile` замаар.
 
 ## Файлын бүтэц
 
+Энэ crate нь зөвхөн хойд талын сонголты болон шилжих зэрэглэлийн давхаргыг хадгалж, хоёр үйл явдлын мөчрийн гүйцэтгэл нь тус тусын хойд талын crate-д байрладаг.
+
 - `src/lib.rs`: module organization, feature gate болон crate root public export.
-- `src/error.rs`: `LinuxError` болон `io::Error` руу хөрвүүлэх.
-- `src/topo.rs`: `LinuxTopo` topology parsing (cgroup/cpuset quota-д нийцсэн) болон `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` kernel struct, constant, `op_code` болон syscall wrapper.
-- `src/uring/ring.rs`: ring memory mapping, submit болон completion cursor advance.
-- `src/uring/mod.rs`: `LinuxPlatform` болон `LinuxDriver` event loop implementation.
-- `src/wake.rs`: atomic wake flag, `eventfd` болон message ring wake implementation `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` cancel reclaim state machine болон timeout primitive.
-- `src/net.rs`: sparse fixed file slot, `LinuxSock`, `UnboundSock`, `LinuxBufPool` болон `NetDriver`.
-- `src/bufring.rs`: kernel registered buffer ring `PbufRing` болон slot reclaim.
-- `src/tcp.rs`: `TcpDriver`, vector I/O болон `MSG_FASTOPEN` connect.
-- `src/tcp_zc.rs`: managed receive, buffer ring `ENOBUFS` self-healing болон `SEND_ZC` zero-copy send.
-- `src/ktls.rs`: `SOL_TLS` key struct болон `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO control message encoding/decoding болон дэмжлэгтэйгүй kernel-д автоматаар fallback.
-- `src/uds.rs`: `UdsDriver` болон orphan connection receive descriptor reclaim.
-- `src/fs.rs`: `LinuxFile` болон `FsDriver` бүрэн асинхрон файл, directory болон sync примитив.
-- `src/splice.rs`: pipe pool management болон `SendFileDriver`.
+- `src/tune.rs`: P/E цонхны төрөл болон бага идэвхлэгдлийн цонхны жагсаалт, cgroup CPU хуваари, бага идэвхлэгдлийн төлөв болон NUMA орон нутгийн холболтын илрүүлэлт.
+- `src/select/mod.rs`: `LinuxBackend` сонголт, нэг удаагийн илрүүлэлт, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` болон бүх зэрэглэлийн тоололын гэрээ дамжуулалт.
+- `src/select/net.rs`: Хоёр хойд тал хуваах `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` болон `LinuxSock`-ийн `AsKtlsFd` түлхүүрээр суулгах.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Тус бүрийн хөдөлгүүрийн гэрээг одоо хэрэглэж буй хойд талыгаар `io_uring` эсвэл `epoll`-д дамжуулах.
+- Топологи, цаг, дохионы хөдөлгүүр, цөөнлөг хүснэгтийн скан, процессын ялгаварлалт, хуваагддаг дутуулагдмол, файлын чухлуулт болон цөмний TLS-ийг hio_linux_sys гүйцэтгэж, crate гаргац нь зөвхөн `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` болон kTLS гэж хамтаг дамжуулна.
+- `io_uring` гүйцэтгэл түрхэн гүйцэтгэл (цөмний ABI, гэр, цуцлах, ямаралт, зохил, дутуулагдмол гэр болон файлын анхан эдлэл) нь [hio_uring](https://docs.rs/hio_uring)-д байрладаг.
+- `epoll` бэлэн түрхэн гүйцэтгэл нь [hio_epoll](https://docs.rs/hio_epoll)-д байрладаг.
 - `examples/wake_cancel.rs`: cross-thread wake, async nop болон timeout buffer return demo.
 
 ## Хэрэглээ болон interface
@@ -59,7 +64,7 @@ hio runtime-ийн Linux backend нь `io_uring`-ийн шууд kernel инте
 Дараах бүрэн ажиллах жишээ нь `examples/wake_cancel.rs`-тэй мөн бүрт:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Нэг Linux үйл явдлын мөчир дээр холимог ямаралт, асинхрон хоосон үйлдэл болон хугацаа хэтэрсэн дутуулагдмол буцаах.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Хөдөлгөөний демонстраци.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Анхан хоосон үйлдэл болон хугацаа хэтэрсэн цонхны байрлал зөвхөн гүйцэтгэл түрхэн хойд талд байдаг.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Энгийн системийн хэсэг нь гэр барьдаггүй учраас зөвхөн үйл явдлын тооллыг дээшлүүлж чадна.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Асинхрон хоосон үйлдэл нь ижил мөчрөөр гүйцэтгэгдэнэ.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Хугацаа хэтэрх нь дутуулагдмолыг амьд болгож, хугацаа дуусаж хүрсэн үед өгөгдсөн байдалдаа буцаана.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Хойд талын сонголт
+
+- `LinuxBackend::Auto` нь дефолтаар автоматаар илрүүлдэг: орчны хувьсагч `HIO_LINUX_BACKEND` эхний байр, дараа нь `/proc/sys/kernel/io_uring_disabled`-ийг унших, эцэст нь нэг бодит `io_uring_setup`-ээр баталгаажуулах; амжилттай барьсан гэрийг шууд хэрэглэх бөгөөд нэмэлт илрүүлэлтын гэр үүсгэхгүй.
+- `HIO_LINUX_BACKEND` нь `auto`, `uring`, `io_uring`, `epoll` болон `poll`-ийг хүлээн авч, бусад утга нь `InvalidInput` буцаана.
+- `LinuxDriver::with_backend` нь хойд талыг харагдахуйд шаардаж чадна; компиляцдаггүй хойд талыг хүсвэл `Unsupported` буцаана.
+- `LinuxDriver::backend` нь бодит хэрэглэж буй `IoUring` эсвэл `Epoll`-ийг буцаана.
+- `LinuxPlatform::new_driver` нь `LinuxDriver::new`-тэй адил бөгөөд автоматаар горим хэрэглэнэ.
+
 ### Үндсэн driver болон cross-core wake
 
 - `LinuxPlatform` нь `Platform`-ыг гүйцэтгэнэ, `new_driver`-ээр одоогийн thread-д холбогдсон `Rc<LinuxDriver>` болон thread хооронд дамжуулах боломжтой `LinuxWake`-ийг бүрдүүлнэ.
-- `LinuxDriver` нь `IoDriver`-ийг (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) гүйцэтгэж, `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` болон төлөв ажиглах арга (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) бий болгоно.
-- `LinuxWake` нь `RemoteWake`-ийг гүйцэтгэнэ, `wake` нь энгийн thread-д, `wake_from_core` нь дуудагч thread driver агуулсан үед эхний ээлжээр message ring-ээр шууд хүргэнэ.
+- `LinuxDriver` нь `IoDriver`-ийг гүйцэтгэнэ (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) бөгөөд `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` болон төлөвийн ажиглалтын арга (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) хангана. `epoll` хойд талд анхан гэр цонхны байрлал байхгүй тул эдгээр ажиглалтын аргаас тэг эсвэл `false` буцаж, илгээх арга нь `Unsupported` буцаана.
+- `LinuxWake` нь `RemoteWake`-ийг гүйцэтгэнэ, `wake` нь энгийн хэсэгт зориулсан, `wake_from_core` нь дуудлага хийсэн хэсэг нь хөдөлгүүр барьсан бөгөөд хоёр тал нь `io_uring` үед эхлээд мессежийн гэрийн шууд хэрэгслээр дамжуулж, өөрөөр бол `eventfd`-д буцна.
 - `op_code` нь дотоод probe ашиглах `io_uring` opcode constant-уудыг ил гаргадаг.
 
 ### Толологийн илрүүлэлт болон цаг
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` feature-ийг нээх шаардлагатай.
 
-- `UnboundSock` нь тодорхой `io_uring` ring-д холбогдсонгүй өндөр түвшний socket descriptor-ийг хүчингүйлэнэ (`AsRawFd` болон `AsFd`-ийг гүйцэтгэнэ, `domain` / `sock_type` ашиглан protocol family болон type-ийг харах боломжтой), `sock_adopt`-ээр target core-д шилжүүлэх боломжтой.
-- `LinuxSock` нь сонголттой тогтмол файл слот индекс агуулдаг (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), ownership drop үед автоматаар слот-ийг хасах болон descriptor-ийг хаана.
-- `LinuxBufPool` болон `LinuxManagedBuf` нь page arena-ээр удирдагдах receive buffer-ийг бий болгоно; kernel buffer ring registration-ийг дэмждэг (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` нь `NetDriver`-ийг (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, анхны `sock_drop`) гүйцэтгэж, тогтмол файл хүснэгтийн ажиглалт болон polling интерфейс (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) бий болгоно.
+- `UnboundSock` нь одоо тодорхой үйл явдлын мөчрэд холбогдөөгүй үндсэн зохилын тайлбарыг хаалгана (`AsRawFd` болон `AsFd` гүйцэтгэх, `domain` / `sock_type`-ээр протоколын аил болон төрлийг харах) бөгөөд `sock_adopt`-ээр зорилт цонх руу шилжүүлж чадна.
+- `LinuxSock` нь `io_uring` эсвэл `epoll` хувилгаар бүрдэж, `raw_fd`, `domain`, `sock_type` болон `detach_fd` хангана; `io_uring` хувилгад нэмэлтээр тогтмол файл цонхны индекс `fixed_idx` бөгөөд эзэн зааглагдмолын зааглагдах үед цонхны байрлалыг автоматаар цуцлаж тайлбарыг хаана.
+- `LinuxBufPool` болон `LinuxManagedBuf` нь хуудасны аранд удирдагддаг авсан дутуулагдмол хангаж, `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` ажиглана; `io_uring` хувилгад нэмэлтээр `pbuf_active`, `enobuf_cnt` болон шууд `alloc`, `epoll` хувилга нь цөмний баяртай мэдэгдэлийн ачаар шаардлагын дагуу зээлдэнэ.
+- `LinuxDriver`-ийн хоёр хойд тал нь `NetDriver`-ийг гүйцэтгэнэ (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, дефолт `sock_drop`); тогтмол файл хуудасны ажиглалт (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) нь `epoll`-д тэг буцаана.
 
 ### TCP дамжуулалт болон kernel encryption
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### Файл үйлдэл болон zero-copy илгээ
 
-- `fs` шинж чанарыг идэвхжүүлбэл `LinuxFile`-ийг (`raw_fd` ба `AsRawFd`) экспортлож, `LinuxDriver` нь `FsDriver`-ийг гүйцэтгэн `direct_supported` судалгаа, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` ба `SyncMode::Barrier` нь `IORING_FSYNC_DATASYNC`-ээр явдаг), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, анхны `file_drop`, мөн `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` бий болгоно.
-- `fs` болон `tcp`-ийг нэгэн зэрэг нээсэн үед, `LinuxDriver` нь `SendFileDriver::send_file_raw`-ийг гүйцэтгэнэ, core дотор хос pipe-ийг cache-д ашиглан `splice`-ээр асинхрон файл бүсийг streaming socket-д шилжүүлнэ.
+- `fs` онцлогийг нээсний дараа `LinuxFile` (`raw_fd` болон `AsRawFd`) гаргана, `LinuxDriver` нь `FsDriver`-ийг гүйцэтгэнэ, `Cap::direct_io` шинжээ, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring`-д `SyncMode::Data` болон `SyncMode::Barrier` нь `IORING_FSYNC_DATASYNC` замаар, `epoll`-д харьцуулбал `fdatasync`, `SyncMode::Full` нь `fsync` замаар), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, дефолт `file_drop` болон `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `fs` болон `tcp`-ийг нэгтгэн нээх үед `LinuxDriver` нь `SendFileDriver::send_file_raw`-ийг гүйцэтгэнэ: `io_uring` нь цонхны доторх хосуудыг хөргүүрлэг цонхуудаар хаяглан `splice`-ээр асинхрон зөөлж файлын бүсийг орсон зохилд шилжүүлнэ, `epoll` нь ижилхэн нууц хуурах илгээлтийг `sendfile(2)`-ээр гүйцэтгэнэ.
+- `io_uring` нь тогтмол дутуулагдмолыг дэмжнэ: `register_buf_li` нь `IoSliceRaw` жагсаалтаар `IORING_REGISTER_BUFFERS`-ийг бүртгэлд, `file_read_fixed_at` болон `file_write_fixed_at` нь цонхны индексээр `READ_FIXED` / `WRITE_FIXED` замаар явж, зөрүү бүрээр барьцлах хуудасны зардлыг хураана; `unregister_buf_li` нь цуцлаж, хөдөлгүүр зааглагдах үед гэрийг хаахаас өмнө автоматаар цуцлах.
+- `register_buf_li` нь `unsafe` арга: бүртгэлийн явцад дутуулагдмолын хаяг ба урт нь хүчинтэй байх ёстой, чөлөөлөгдөх эсвэл дахин зааглагдахгүй байх. `epoll` хойд талд тогтмол дутуулагдмолын хуудас байхгүй, бүртгэл нь `Unsupported` буцаж, цуцлалт нь хоосон үйлдэл болно.
 
 ### Linux биш cross-build
 
-Linux биш target-үүдэд driver, network болон файл type-үүдийг экспортлохгүй, зөвхөн `LinuxError` болон `From<LinuxError> for io::Error`-ийг хадгалж, дээд түвшний workspace нь macOS, Windows гэх мэт орчинд cross-platform compile болон check-ийг гүйцэтгэх боломжийг хангана.
+Linux бус зорилт дор хөдөлгүүр, сүлжээ болон файлын төрлүүд гаргахгүй, crate-ийн гол хэсэг нь хоосон бөгөөд дээд давхаргын ажлын орон зай macOS, Windows гэх мэт орчинд нэг цонхны компиляц ба шалгалтыг дуусгах боломжийг баталгаажуулна.

@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Warstwa asynchronicznego systemu plików w hio.
+Asynchroniczna warstwa systemu plików hio.
 
 Jedno otwarcie, para transferów pozycyjnych i zestaw operacji swobodnych pokrywają wszystkie wymagania silnika przechowywania wobec dysku: odczyt i zapis wg przesunięcia, trzy poziomy trwałości, rezerwacja przestrzeni, wskazówki cache'a, tworzenie katalogów, zmiana nazwy i enumeracja.
 
@@ -21,31 +19,30 @@ Wszystkie argumenty ścieżek mają niezależne od siebie czas życia. Krótkoż
 - Sterownik jako kontekst: `OpenOpt::new(driver)` pamięta sterownik, `open` zwraca bezpośrednio `File`; `File` implementuje jednocześnie `AsyncReadAtRent`, `AsyncWriteAtRent` i `AsDriverFile` – odczyt wg przesunięcia nie przesuwa kursora, a wielu czytelników może współdzielić ten sam uchwyt.
 - Trzy poziomy synchronizacji: `sync_data` zapisuje wyłącznie dane, `sync_barrier` zapisuje na dysk również metadane, `sync_all` dociera za bufor zapisu urządzenia (na macOS to `F_FULLFSYNC`).
 - Automatyczne sklecanie sektorów: `DirectBufWriter` wewnętrznie utrzymuje bufor wyrównany do sektora; po wypełnieniu całego sektora natychmiast zapisuje go na dysk, a `flush` domyka ostatni fragment zgodnie z `FlushMode` – zerowaniem lub odczytem oryginalnego sektora w celu zachowania jego bity końcowych. Na ścieżce krytycznej nie ma przydziałów z kopca.
-- Odczyt i zapis oparte na puli: `FileBufReader` i `FileBufWriter` wypożyczają bloki z [BufPool](https://docs.rs/hio_buf) na żądanie; po opróżnieniu blok jest zwracany, a uchwyt w spoczynku nie zajmuje pamięci.
+- Strumień odczytu i zapisu z pulą buforów: `FileBufReader` i `FileBufWriter` wypożyczają bloki z [BufPool](https://docs.rs/hio_buf) w miarę potrzeb, zwracają je po opróżnieniu, a bezczynne uchwyty nie zajmują pamięci.
 - Zero-copy bez zależności krzyżowych: `send_file` ogranicza się do `SendFileDriver`, `AsDriverFile` i `AsDriverSock`; najpierw weryfikuje, że plik i gniazdo pochodzą z tego samego sterownika, a następnie przekazuje backendowi wywołanie `sendfile`, `SPLICE` lub `TransmitFile`; pakiet ten w związku z tym nie zależy od żadnych pakietów protokołu sieciowego.
 - Liniowy model własności uchwytu: `close` konsumuje uchwyt i czeka, aż sterownik asynchronicznie go zamknie; destruktor natomiast zwalnia uchwyt synchronicznie w wątku wywołującym przez `file_drop`, bez alokacji i bez zależności od executora.
 
-## Struktura modułów
+## Struktura plików
 
-- `src/error.rs`: warianty `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` enumu `FsError`, alias `Result` oraz konwersja do `std::io::Error`.
+- `src/error.rs`: warianty `Io`, `InvalidSectorSize` i `DriverMismatch` typu `FsError`, alias `Result` oraz konwersja na `std::io::Error`.
 - `src/opt.rs`: łańcuchowy budowniczy `OpenOpt`, obsługujący odczyt/zapis, tworzenie, wykluczające tworzenie, cięcie, dopisywanie, zapis bezpośredni, pomijanie cache'a i bity uprawnień.
 - `src/file.rs`: otwieranie, transfer pozycyjny, odczyt z wypełnianiem i zapis z opróżnianiem, synchronizacja, cięcie, rezerwacja, wskazówki, metadane i zamykanie `File`.
 - `src/op.rs`: funkcje swobodne do odczytu i zapisu całego pliku oraz zarządzania katalogami; przyjmują sterownik i ścieżkę.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` i `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` i `FileBufWriter` oraz wspólne pętle ponawiania przerwanych operacji i buforowania tymczasowego.
+- `src/watch.rs`: `FileWatch`, który zawęża monitorowanie katalogu do pojedynczej nazwy pliku.
 - `src/send_file.rs`: `send_file` i `send_file_fallback`.
 - `examples/fs_direct.rs`: kompletna demonstracja zapisu niebuforowanego fragmentów o nieparzystej długości, a następnie odczytu i weryfikacji przez czytnik oparty na puli.
 
-## Przykład użycia
+## Użycie i interfejsy
 
 Poniższy kompletny, działający przykład odpowiada `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Zapisuje fragmenty o nieparzystej długości do pliku niebuforowanego przez obiekt zapisujący z wyrównaniem do sektorów, a następnie odczytuje je z powrotem przez czytnik korzystający z puli.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Symulowany backend przechowuje cały przykład w pamięci, dzięki czemu można go uruchomić w dowolnym środowisku bez używania rzeczywistych deskryptorów. Każdy future jest
+//! napędzany przez poniższą małą pętlę i nie wymaga crate’a z executorem.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Rozmiary fragmentów przekazywanych do obiektu zapisującego; wszystkie są niewyrównane do sektorów.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Katalog, do którego zapisuje przykład.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Odpytuje `fut` między krokami pętli, doprowadzając go do zakończenia.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Dopóki backend nie zadeklaruje obsługi, symulowany backend odrzuca otwarcie w trybie niebuforowanym.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragmenty dowolnej długości, łączone strumieniowo w pełne sektory.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Przycina wypełnienie zerami ostatniego sektora z powrotem do długości logicznej.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Odczyt z powrotem przez jeden blok z puli na raz daje dokładnie te bajty.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` zwraca podległy `hio_trait::OpenOpt`, `driver` zwraca przypięty sterownik.
+`raw_opt` zwraca bazowy `hio_trait::OpenOpt`, a `driver` — powiązany sterownik.
 
 ### Transfer pozycyjny i zarządzanie przechowywaniem
 

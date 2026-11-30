@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-Grunnlagslag buffer-kerfis hio-keyranns, sem veitir jafnaðri geymslu, þéttum útsýnum, óatómskum staðbundnum eigendumátta, síðu jöfnuðum síðublokkaþingum og ópakkuðum les- og skrifta-samstillum fyrir eina kjarna atburðahlökk.
+Grunnlagstæra fyrir búffur í hio-keyrslumótinu, veitir samstillta geymslu, þéttar sérsýnir, óatómískar staðbundnar eigurskipulög, síðusamstillta síðublokkpotta og pakklausar les-/skrifasamhverfingu.
 
-Les- og skrifta-höfðanir af lokunartegund: á meðan kjarninn heldur buffer mættu ekki loka vísi í notandastig, og þegar komið er aftur skal buffer skilað eins og hann var. `hio_buf` festir þessar takmarkanir í gerðir: heimilisstaður er stöðugur yfir líftíma, eigandur skilað heill og endurgerður, hvorki villur né afpásun losar úthlutun.
+Fullbunaðir les-/skrifaköll krefjast þess að kerfisþátturinn skili ekki einkasýni eftir sig meðan kjarninn heldur á búffunni, og búffan skal skilað í sömu stöðu eftir endurgjörð. `hio_buf` festir þessi takmarkanir í tegundir: slóð er stöðug í allan líftíma, eigur er skiluð heild en endurbyggð, hvorki mistök né hættir leka úthlutun.
 
 ## Grunneiginleikar
 
@@ -12,30 +10,36 @@ Les- og skrifta-höfðanir af lokunartegund: á meðan kjarninn heldur buffer m�
 - Heimilisstaður stöðugur: innfelldur greinargagn hækkaður í sameigða blokk áður en skilað er til kjarna, flutt letturinn gildir ekki vísi.
 - Þétt útsýni: frávíkur geymdar í `u32`, endurtekin skurðsla án nýrrar úthlutunar.
 - Óatómsk tala: á einum kjarna er algengt tala notuð til eigandatala, án atómskra skipanir.
+- Þétt breytileg eigurskipulög: `LocalBufMut` notar merkt `Backing` til að pakka „þurra úthlutun" og „deilda hönd" inn í 32 bít, forvinda endurúthlutun krefst ekki lengur sérstaks grunnslóðarviðurs.
+- Eina úthlutun frost: `LocalBufMut::with_shared_cap` úthlutar hönd og gagna beint, síðan flytur `freeze` aðeins til gagnandi hönd, sparað annarri úthlutun.
+- Virkum blokkum: `BufPool::total_live_block_cnt` sameinar fjölda í notkun í fimm stærðflókka.
 - Þingað zero-copy: frjósa skilar einungis eigandur, blokk skilað þegar síðasta útsýni frjást.
 - Auðskráð endurnýting: ákvarðanir um að fjarlægja kortun eða fella inniþjálfandi síður byggðar á virkri hámarkslínu.
+- Einlita síðastærð: `page_byte` les grunnsíðu ferlisins, `io_align` tekur stærri af grunnsíðu og `ALIGN_4K`, `page_round_up` / `page_round_down` notaðir fyrir síðublokkvinnslu og endurúthlutunarsvið; 16 KiB síður Apple Silicon eru ekki taldar 4 KiB.
 - Villur losa ekki buffer: samstillar skila villu og buffer samstundis.
 - Valfrjálst `bytes`: veitir veldingu yfir `Bytes` og `BytesMut`.
+- Sjálfgefið `no_std` + `alloc`: keyrslur án stýrikerfis markmið er mögulegt, `std` bætir aðeins staðlaðar rafmismunaraðgerðir.
 
 ## Skrársetning
 
 - `src/lib.rs`: kaflaútflutningur, allir almennt til þegar gerðir innborgaðir frá rót krófs.
 - `src/error.rs`: `BufError` og umbreyting í `io::Error`.
-- `src/sys.rs`: almennt kerfiskall, stórsíðavangur, síðublokkakortun og frjálsun, inniþjálfandi síðafella.
+- `src/sys.rs`: Einkaleyfi kerfiskall og síðastærð geymsla, stórsíðu vísbendingar, síðublokkvinnslu og úthlutun, fasta síðuhúsku.
 - `src/raw.rs`: `IoPair`, auk `ByteBuf` og `ByteBufMut` ef valfrjálst `bytes` eftirfylgni er virk.
 - `src/aligned.rs`: `ALIGN_4K` og `AlignedBuf`.
 - `src/slice.rs`: `Slice` og skurðframingar fyrir les- og skriftahlið: `IoBufExt` og `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` og lettar `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` og `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` og `ManagedBuf`, fyrir stýrðar viðtekningarbúffur í netbakenda; `new` skiptir `buf_len` í stærðflókka við myndun og geymir, `acquire` notar beint þann flókk, við yfirskref frá hámarki er óuppsett tilkynnt.
 - `src/comb.rs`: fjórir samstilla-eiginleikar, auk `copy_managed` og `copy_managed_pooled`.
 - `examples/buf_basic.rs`: fullkomin keyranleg dæmi.
 
 ## Notkun og gómi
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Gera yfirsýn yfir kjarnann í `hio_buf`: samstillt geymsla og þéttar sérsýnir, óatómískar staðbundnar eigurskipulög,
+//! síðusamstillt síðublokkpotta, og lánsfjalla straum samhverfingu,
+//! allt drifið af einföldum einskramskeyrslu á þeljum í samstilltum flutningi.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Keyra `fut` til lokunar í núverandi þráð.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Hver flutningur hér að neðan lokar án vekjar, einn virkur hringur er nægilegur.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Þelupprunaleg: ein `read` afhendir mest `frag` bítum.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // ÖRYGGI: frá `pos` í hleðslunni eru `take` lesanlegir bítar,
+    // markmiðsbúffan hefur `buf_cap()` ritanlega bíta.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // ÖRYGGI: afritið hér að ofan uppfærði nákvæmlega fyrstu `take` bítana.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Þelmarkmið: ein `write` tekur við mest `frag` bítum.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // ÖRYGGI: eftir sundrun er hver eigin búffa í samsvari við gildan reit,
+      // `take` fellur enn innan þess lesanlega bils.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // ÖRYGGI: `raw` er eina einkaleyfið sem ekki er endurheimt í þessari köllun.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Stýrð upprunaleg: `fill_buf` lánaði glugga upp að `frag` bítum.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Samstillt geymsla og þétt sérsýn. `slice_mut` opnar ritanleg glugga,
+  // `read_exact` fyllir hann, `into_inner` skilur eigandann, síðan `slice`
+  // les uppfærð frumleiðingu, engin önnur úthlutun.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // Tvær eigin búffur sameinaðar í einn dreifa-samloka vektora, fyrir eina köllun.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Staðbundinn eigandi. Frostið frumleið og frostrað mót skipta sömu úthlutun,
+  // sneið skapar ekki afrit, blokk er endurheimt þegar hún verður eini eigandinn.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Síðublokkpotti. Tekið líkast minnst stig, fyllt með þellum og frostað án afritar;
+  // þegar frosta sérsýn niðurbrotið er, blokk skiluð; hlutlaus síðublokk svæði afvunnt við næstu skurðslu.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Lánssamhverfing. `read_exact` fyllir þelupprunalega, `write_all` tæmir þelmarkmið,
+  // `copy_managed_pooled` leyfir stýrðum lesara glugga að fara í gegnum sama pottablokk.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Fullkomið keyranlegt dæmi sést í [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Fullkkeyrslanlegt dæmi er í [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Gómi
 
@@ -300,18 +301,17 @@ Byrjunarheimilisstaður `AlignedBuf` er jafnaður að `ALIGN_4K` (4096 bæt), ge
 - `cap` / `len` / `is_empty`: burðargeta, sýnileg lengd og tómtaprófun.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: heimilisstaður fyrsta bæt og sýnileg forsetja.
 - `clear` / `truncate` / `set_len`: fela alla bæt, stokka, stilla sýnilega lengd; `set_len` er `unsafe`, of stefnir að burðargetu ef hún er oförð.
-- `hint_hugepage`: biður kjarna um að styðja úthlutun með stórsíðum, `false` þýðir óstuddur, hagnaður eða engir bætir til vanga.
 
 Tómvísir notast með ógildum vísi á heimilisstað `ALIGN_4K`, núll lengd skurðsla enn lögleg; `Deref`, `AsRef` og `AsMut` vísa all til sýnilegrar forsetju. `IoBuf` lettur er heimilisstaður, burðargeta og lengd, `IoBufMut` skilar aukið heila burðargetu til kjarna.
 
 ### Þétt útsýni
 
-`Slice<B>` geymir `start..end` yfir grunn buffer, tveggja frávíkur pressaðar í `u32`, `Slice<Vec<u8>>` nákvæmlega 32 bæt, endurtekin skurðsla án nýrrar úthlutunar.
+`Slice<B>` geymir `start..end` yfir neðri búffunni, tveir frávíkðir samþjappaðir í `u32`, `Slice<Vec<u8>>` er nákvæmlega 32 bítar á 64-bita markmiði, 20 bítar á 32-bita markmiði, endurkasa skapar ekki úthlutun.
 
 - `Slice::new` / `new_mut`: sannprófa hvorki upprunatíða forsetju né skrifanlega burðargetu; of stefnir skilar `BufError::SliceOutOfBound`, ef lok-frávika fæst ekki í `u32` skilar `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: sækja eða lána eigandann, síðari tvær hlaupa út úr útsýni.
 - `start` / `end` / `range`: algildar frávíkur útsýnis í grunn buffer.
-- `sub_slice` / `sub_slice_mut` / `flatten`: halda áfram skurð eða samþætta tvennt lagsútsýni í eitt.
+- `flatten`: sameina tvennt sérsýn í eitt, frávikið relativt að ystu búffunni.
 - `IoBufExt::try_slice` / `slice`: skera útsýni fyrir hvern lesbarinn buffer, `slice` hleypur af ef of stefnir.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: skera skrifanlegt útsýni fyrir hvern skrifanlegan buffer.
 
@@ -354,6 +354,15 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 
 `LocalMutRaw` er lettur sem skilað er til kjarna; `into_raw` hjá `LocalBufMut` skilar sýnilega forsetju, `into_raw_mut` skilar heila burðargetuna.
 
+### Síðastærð og samstilling
+
+`ALIGN_4K` (4096) er aðeins lágmarks samstilling beinna I/O, ekki jafngildi kjarnagrunnsíðu: grunnsíða Apple Silicon er 16 KiB, sumir arm64 Linux 64 KiB. Vinnslulegn `PageArena`, endurúthlutunarsvið `discard_range` og bakenda `F_NOCACHE`/beinna skrif frávikið verða að reikna út frá grunnsíðu.
+
+- `page_byte`: grunnsíða núverandi ferlis, á Unix lesið úr `sysconf(_SC_PAGESIZE)`; við `feature = "std"` er `OnceLock` notað til að geyma einu sinni, `no_std + alloc` byggir spyrja í hverjum tilfelli án `OnceLock`; Windows, Miri og hreint mál endurgera í `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, bein I/O og lýsingaraðgerð án geymslu nota samkveðnar þessa stærð。
+- `page_round_up` / `page_round_down`: námunda lengd að ofan/niður til heildargrunnsíðu; við ofanflæði í ofannámöndun er takmarkað í `usize::MAX`, þörf á úthlutun er samt hafnað af upplýsingaathugun.
+- `PageArena`: `try_new` námundar rými að ofan til heildargrunnsíðu, `len` er alltaf heilt margfeldi grunnsíðu; `discard_range` sker einungis inn á heildargrunnsíðu, víðara svæði sem nær yfir síður skadar ekki lifandi undirsíðugögn.
+
 ### Síðublokkaþing
 
 `SizeClass` er fimm stiga blokkstærðir, `CLASS_CNT` er 5.
@@ -375,12 +384,14 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 - `trim_idle_rss`: tekur móttaka vaxandi nánósekundamælingar, metir hámarkslínu með heiltölulagafjölunar meðaltal, fjarlægir auðkenn á síðublokkasvæðum eða fellur inniþjálfandi síður í stað, skilar fjölda endurnýta.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: virkir blokkir, kórtað síðublokkasvæði og kórtaðir bætir.
 - Klón skiptir einungis um handfangatala; þegar síðasti handfangi frjást, auðskráð svæði fjarlægjir kortun beint, upptekinn svæði frjást sjálfkraft þegar síðasta blokk skilað.
-- Uppfyllir `ReclaimHook`, `on_reclaim` veldur til `trim_idle_rss`.
+- `PoolInner` framkvæmir `ReclaimHook`, `on_reclaim` í `BufPool` er endurgreint í `trim_idle_rss`.
+- `reclaim_weak`: skilar `Weak<dyn ReclaimHook>` tengdum sameiginlegri pottastöðu. Hokin lifir með síðublokksvæði, stýrir skráningu endurúthlutunshokka krefst ekki að ganga á `Rc<BufPool>` sem er til einvörðungu fyrir `Weak`.
 
 `PooledBuf` er lánin skrifanleg blokk, niðurbrot, frjósa eða lettur frjálsun skila blokk til baka í síðublokkasvæði.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: sýnileg lengd, blokkstærð, stig og lengdastilling.
 - `as_slice` / `as_mut_slice` / `set_len`: sýnilegir bætir og `unsafe` lengdastilling.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: óuppfærð sérsýn heildarblokks og fyrsta bits slóð, ekki skorðað af `len`; kallar sem geyma headroom/tailroom geta beint aðgengið hvaða frávika sem er þegar `len` er núll, án þess að geyma grunnslóð sjálf.
 - `freeze`: frjósa sýnilega bæt í `LocalBuf`, höfuðið skilað með eigin frjálsunarherman; jafnvel ef allir handfanga á þingi eru frjós, síðasta útsýni niðurbrot skilar blokk til réts svæðis, tómt gildi skilað beint.
 - Uppfyllir `IoBuf`, `IoBufMut` og `SetLen`; lettur `PooledRaw` heldur heila blokk.
 
@@ -390,7 +401,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 
 - `read_exact`: Fyllir `0..buf_cap()`; fyrsta umferðin afhendir straumnum buffer beint án `Slice`, fullt þýðir skil, aðeils hlutalestur eða `Interrupted` fer í endurköllunarslúðu; rými sem er núll skilar beint, yfir `u32::MAX` er hikið undan áður en afhent; uppruni sem endar snemma skilar `UnexpectedEof`, straumur sem minnkar buffer skilar `InvalidData`.
 - `write_all`: Skrifar heilan forseta; fyrsta umferðin afhendir buffer beint, ef alls er skrifuð í einu er skilað; ef móttakandi tekur ekki einn bága skilar `WriteZero`.
-- `write_vec_all`: skrifa heila segull eftir `total_len`, eftir hlutaskriftar hulur innri spjaldtakskra skilaða bæt, næsta hring heldur áfram frá rétti stað.
+- `write_vec_all`: skrifa allan vektor þar til `total_len`, eftir hlutskrift fela innri vísir viðtekna bíta, næsti hringur heldur áfram frá réttri stöðu; skilar `(niðurstöður, viðtekna bita fjöldi, upprunalegur vektor)`, við mistak skilar líka skrifuðum frumleiðingu, kallar ákvarðar hvort allt sé endurtekið.
 - `read_exact_at`: með `&self` frá `off` samfelld staðsetning les, frávika fer fram með árangri; frávika samsetning of `u64` skilar `BufError::OffsetOverflow`.
 - `write_all_at`: með `&mut self` einkastaðsett staðsetning skrift, forðast skrifaskýrslur á sama handfanga.
 
@@ -400,7 +411,8 @@ Aðferðir skila buffer með villu ef villur koma upp.
 
 `copy_managed` og `copy_managed_pooled` skrifar hvert lánin glugga frá rekstri lesara til skrifenda, gluggi fyrst afritaður í tímabundna geymslu, svo `consume` niðurlægrar, og þá skilað til skrifta, þannig að skrif notar ekki lesara hringbuffer.
 
-- `copy_managed`: Fyrsta umferðin dreifir fastan 64 KB skálalaust `LocalBufMut` sem milliber, frá og með hverri umferð `clear` og svo `put_slice`.
+- Báð nota sama hring: endurheimta bráðabirgðaráfanga aðeins ef rými er ónógu fyrir núverandi glugga, annars endurnyta; gluggi fyrst beint afritaður í bráðabirgðir og `set_len`, síðan `consume` afritað.
+- `copy_managed`: fyrsti hringur úthlutar fastan 64 KB höndulaust `LocalBufMut` bráðabirgðir.
 - `copy_managed_pooled`: fyrsti hringur tekur smæsta blokk frá þingi sem rýmstærð, gluggi stækkar hámark upp í `K64`, of öll stigráð skilar `InvalidInput`; tímabundin blokk úr þingi, mistök eða afpásun skila beint.
 - Bæði skila allra samtals móttaka báta á skrifendinum, tala of `u64` skilar `InvalidData`.
 
@@ -413,6 +425,17 @@ Munurinn er einungis upprunabú: fyrra byggir eigin hvolfblokk, seinni nýtir þ
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, og tvíhliða umbreyting við `Bytes`; uppfyllir `IoBuf`, letturinn er `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; uppfyllir `IoBuf`, `IoBufMut` og `SetLen`, skrifanlegur heimilisstaður nær heilu burðargetu.
 
+### Eiginleikar og komið afmörkun
+
+`std` virkt sjálfgefið; þegar slökkuð er komið með `#![no_std]` + `alloc`, notar á `aarch64-unknown-none`, `x86_64-unknown-none` og aðrar stýrikerfislaus markmið.
+
+- `default = ["std"]`: viðhalda ógærðu hegðun gæslunnar.
+- `std`: bætir aðeins `std::io::Error` til umskipta, og sendir í gegn `hio_trait/std`, `thiserror/std` og valfrjálst `bytes/std`.
+- `bytes`: virkar `ByteBuf` og `ByteBufMut`; `bytes` sjálfur sleppir sjálfgefið eiginleikum, þannig að í boði við `no_std`.
+- `libc` ályktun Unix sleppir sjálfgefið eiginleikum, þannig að `--no-default-features` `#![no_std]` komið er í boði.
+
+Án `std` getur `BufError` samt umskift í `hio_trait::IoError`, aðeins `std::io::Error` umskiptur eru afmarkað. Hreins markmið síðublokk úthlutun fer í gegnum alhliða úthluta `alloc_zeroed`, lausn í gegnum `dealloc`, `discard_chunk` skilar `false`.
+
 ### Villur
 
-`BufError` hefur þrjá undgerðir: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`, við umbreyting í `io::Error` er öllu vísað í `InvalidInput`.
+`BufError` hefur þrjá breytinga: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`. Þegar `std` er virkt, umskipt í `io::Error` mappið einbeint til `InvalidInput`; í hvaða eiginleikablasmi sem er má umskipt í `hio_trait::IoError`.

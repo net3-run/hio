@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio-ৰ DNS প্ৰতিৰূপণ স্তৰ। ই একক-কোৰ প্ৰতি-সময় চলনত ডমেইন সোধা সম্পূৰ্ণ কৰে, `getaddrinfo`-ৰ দৰা এক-সময় ৰুদ্ধকাৰী কলক আৰু থ্ৰেড-পুলত নহে। স'কেট [hio_net](https://docs.rs/hio_net)ৰ পৰা আহে, প্ৰেৰণ-প্ৰাপ্ত ড্ৰাইভাৰ চুক্তি [hio_trait](https://docs.rs/hio_trait)ৰ পৰা আহে।
+hio-ৰ DNS resolution স্তৰ। ই single-core async runtime-ত domain query সম্পন্ন কৰে, `getaddrinfo` যেনা synchronous blocking call-ক thread pool-ত নিয়া নোহোৱা। Socket [hio_net](https://docs.rs/hio_net)-ৰ পৰা আহে, আৰু I/O driver contract [hio_trait](https://docs.rs/hio_trait)-ৰ পৰা আহে।
 
 সোধা প্ৰতিলিপি স্থিৰ স্টেক বুফাৰত লিখা হয়, প্ৰতিশ্ৰুতি সেই একেই প্ৰতিলিপিৰ ওপৰত প্ৰতিৰূপণ কৰা হয়; প্ৰতিৰূপণ ফলাফল TTL অনুসৰি কৰ-অন্তৰ্গত কেছত ৰখা হয়, একেই নামৰ সমান্তৰাল সোধাই একেদুৰা নেটৱৰ্ক প্ৰতিলিপি পাঠায়। দ্বৈত-ষ্টেক ডমেইন RFC 8305 অনুসৰি সমান্তৰাৱৈ `A` আৰু `AAAA` প্ৰতিৰূপণ কৰে, তাৰ পিছত পাৰ্থক্যপূৰ্ণ ঠিকানা তালিকাই জিৰীয়া সংযোগ স্থাপন কৰে।
 
 ## মূল বৈশিষ্ট্য
 
-- হিপ-যোগ নাই-কোৰ এনক'ড-ডিক'ড: `encode_query`-ই সোধা 512 বাইট স্টেক অৰেয়াত লিখে, `decode_reply`-ই স্থানত প্ৰতিশ্ৰুতি পঢ়ে। সংকোচন পইণ্টাৰে কেৱল কঠোৰ পিছ-লৈ সৰ্জন অনুমোদন কৰে, সৰ্জন সংখ্যা, লক্ষ্য সীমা আৰু নামৰ দৈৰ্ঘ্যৰ সকলোৰে সীমা আছে, মনুকীৰ্ণ চক্ৰ পইণ্টাৰে `PointerLoop` বা `MalformedPkt` পাব।
+- Heap-বিহীন codec: `encode_query`-এ question-ক 1232 byte stack array-ত লিখে, EDNS0 OPT record সৈতে 1232 byte UDP payload ঘোষণা কৰে; `decode_reply`-এ response-ক in-place পঢ়ে আৰু OPT skip কৰে। Compressed pointer-বোৰে strict backward jump-ই পাব পাৰে, jump count, target boundary আৰু name length-ৰ সকলোতে upper bound আছে, malicious loop pointer-বোৰে `PointerLoop` বা `MalformedPkt` পাব।
 - সংকোচিত TTL কেছ: স্থিৰ সীমাৰ দ্বৈত-সংযুক্ত LRU, স্লটক নিঃসংকট লিন্কড লিস্টৰ পৰা পুনৰ্ব্যৱহাৰ কৰা হয়, কেছ সীমাৰ পিছত আৰু বৃদ্ধি নহয়। প্ৰতিটো প্ৰবিষ্টিত পৰম নিৰ্মাণ-পৰোপৰ কাল ৰেক'ড কৰা হয়, 1 Hz পুনৰুদ্ধাৰ হুকিয়ে নিৰ্মাণ-পৰোপৰ প্ৰবিষ্টিত মুছ যায়।
 - পথত থকা সোধা সংযোজন: একেই `(ডমেইন, প্ৰকাৰ)`-ৰ সমান্তৰাল সোধাই একেটা `Notify` ভাগ কৰে, কেৱল প্ৰথম কলকাৰেই নেটৱৰ্কত প্ৰৱেশ কৰে, বাকী কলকাৰে সজাগ কৰাৰ পিছত একেই ফলাফল পঢ়ে। নেতাক বাতিল কৰিলেও টাইম-আউট ফলাফল প্ৰকাশ কৰা হয়, পিছৰ কলকাৰে স্থায়ীভাৱে ঠেক নাথাকে।
-- দ্বৈত-ষ্টেক জিৰীয়া: প্ৰথমে একেৰাহে `AAAA` আৰু `A` সোধা কৰা হয়, সফল পৰিয়ালেই তৎক্ষণাত ব্যৱহাৰ কৰে; `A`-ই প্ৰথমে সফল হ'লে আনটো পৰিয়ালে 50 মিলিছেকেণ্ডৰ পিছত কৰা সুবিধা পায়, কোনো পৰিয়াল ব্যৰ্থ বা খালী হ'লে আনটো পৰিয়ালে নিজৰ সোধা টাইম-আউটলৈকে অপেক্ষা কৰে, এক পৰিয়ালৰ ব্যৰ্থতাত আগতীয়াকৈ ত্যাগ নকৰা হয়। সংযোগ স্থাপনৰ সময়ত IPv6, IPv4 পাৰ্থক্যপূৰ্ণ কৰি সজা হয়, 250 মিলিছেকেণ্ডৰ মাজলৈ প্ৰত্যাখ্যা আৰম্ভ কৰা হয়; একমাত্ৰ পথত থকা প্ৰত্যাখ্যা ব্যৰ্থ হ'লে তৎক্ষণাত পৰৱৰ্তী ঠিকানা আৰম্ভ কৰা হয়, প্ৰথম সফল সংযোগে সকলো হাৰাওঁৱা কাম বাতিল কৰি সিংহাৰ স'কেট পুনৰুদ্ধাৰ কৰে।
-- UDP আৰু TCP-ৰ দুটা পথ: সাধাৰণ প্ৰতিশ্ৰুতি UDP-ৰে যায়; `tcp` বৈশিষ্ট্য সক্রিয় আৰু ড্ৰাইভাৰে `TcpDriver` অনুসৰণ কৰে তেতিয়া, কাটা চিন থকা প্ৰতিশ্ৰুতি স্বয়ংক্ৰিয়ভাৱে দু-বাইট দৈৰ্ঘ্য পূৰ্বচলনৰ TCP সোধালৈ সলনি হয়।
-- প্ৰণালী ছ'ফৰেশ্বিং: `load_system_cfg`-ই `/etc/resolv.conf` আৰু `/etc/hosts` পঢ়ে। ফাইল নাথাকিলে `127.0.0.1:53` আৰু খালী হ'ষ্ট তালিকালৈ ফিৰিয়া যায়, ছেণ্ডবেক আৰু Miri পৰিৱেশত আচৰণ একেই থাকে।
+- Dual-stack race: `AAAA` আৰু `A` একেবাৰে query কৰা হয়। `A` আগতে successful হ'লে `AAAA`-ক 50 millisecond catch-up time পাওঁ; `AAAA` আগতে successful হ'লে `A`-এ query কৰি থাকে, কাৰণ সকলো IPv6 attempt ব্যৰ্থ হ'লত IPv4 list-ইহে fallback হ'ব পাৰে। এটা family ব্যৰ্থ বা empty হ'লে আনটো family-এ নিজৰ query timeout লৈ অপেক্ষা কৰে, একক family ব্যৰ্থতাত আগতে abandon নকৰে। Connection স্থাপন কৰিবলৈ IPv6, IPv4 alternate sort কৰা হয়, 250 millisecond interval-ত attempt আৰম্ভ কৰা হয়; একমাত্র in-flight attempt ব্যৰ্থ হ'লে তৎক্ষণাৎ next address-ত attempt আৰম্ভ কৰা হয়, প্ৰথম successful connection-এ সকলো losing task cancel কৰে আৰু সিহঁতৰ socket reclaim কৰে।
+- UDP আৰু TCP দুটা path: সাধাৰণ response UDP-ৰ মাজেৰে যায়, name server socket আৰু receive buffer server অনুসৰি reuse কৰা হয়; `tcp` feature on কৰি driver-এ `TcpDriver` implement কৰিলে, truncation flag থকা response-বোৰ automatically two-byte length prefix-সৈতে TCP query-ত সলনি হয়।
+- System config: `load_system_cfg` Unix-ত `/etc/resolv.conf` আৰু `/etc/hosts` পঢ়ে; Windows-ত `%SystemRoot%\System32\drivers\etc\hosts` পঢ়ে, আৰু সদায় `localhost`-ৰ loopback address যোগ কৰে। File নথিয়া থাকিলে `127.0.0.1:53` আৰু empty host table-লৈ fallback হয়, sandbox আৰু Miri environment-ত আচৰণ একেই থাকে।
 
-## ম'ডুল গঠন
+## File layout
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` আৰু সংকোচন পইণ্টাৰ সুৰক্ষা।
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` আৰু `load_system_cfg`।
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU স্লট তালিকা আৰু পথত থকা সোধা সংযোজন।
-- `src/resolver.rs`: `Resolver`, হ'ষ্ট তালিকা, কেছ, UDP সোধা আৰু TCP পশ্চাৎগমনৰ প্ৰতীদ্বাৰী।
+- `src/resolver/`: `Resolver`, host table, cache, UDP query আৰু TCP fallback-ৰ দায়িত্ব; `mod.rs`-ত shared state আৰু single query entry point, `future.rs`-ত ready বা pending return type, `udp.rs` আৰু `tcp.rs` দুটা transport path।
 - `src/eyeball.rs`: ঠিকানা পাৰ্থক্যপূৰ্ণ, দ্বৈত-ষ্টেক প্ৰতিৰূপণ জিৰীয়া আৰু সংযোগ জিৰীয়া।
 - `examples/dns_resolve.rs`: প্ৰতিৰূপণ, ঠিকানা পাৰ্থক্যপূৰ্ণ আৰু জিৰীয়াৰ সম্পূৰ্ণ প্ৰদৰ্শন।
 
-## ব্যৱহাৰ উদাহৰণ
+## Usage আৰু interface
 
 তলত দিয়া সম্পূৰ্ণ চলনযোগ্য উদাহৰণ `examples/dns_resolve.rs`-ৰ সৈতে মিলে:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Ekuta dual-stack domain name resolve kore prapt address-der race thikona.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Program-টো deterministic memory backend-ত চলে: ekuta task name server-ৰ ভূমিকা ন্যায়, resolver-এ simulated
+//! network-ত real datagram-বোৰ পাঠায়, executor-এ simulated clock আগবঢ়ায়। সেয়েহে print কৰা address-ৰ ক্ৰম যিকোনো
+//! platform-ত একেই।
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` on কৰিলে, example-টোত [`hio_dns::connect_happy`] ৰে resolve
+//! আৰু connect কৰা হয়: ই আগতে truncated UDP response-বোৰ TCP-ৰে retry কৰে, তাৰ পিছত একে connect race apply কৰে।
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Example connection-ৰ port।
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// Example server-এ প্ৰতিটো response-ত দিয়া TTL।
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Ekuta unbound stream socket open কৰি take over কৰা।
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Loopback ephemeral port-ত ekuta datagram socket bind কৰা।
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Response flag word তৈয়াৰ কৰা, optionally truncation flag set কৰা।
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query`-ৰ question echo কৰি ekuta loopback address answer সৈতে দিয়া।
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // Query-ৰ শেষত থকা EDNS0 OPT response-ত echo নহয়।
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A`-ৰ বাবে `127.0.0.1` response, `AAAA`-ৰ বাবে `::1` response, loop drop নোহালৈ।
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## প্ৰতিৰূপণ ইণ্টাৰফেস
 
-`Resolver::resolve`-ই হ'ষ্ট তালিকা, TTL কেছ, পথত সংযোজন, UDP সোধাৰ ক্ৰম অনুসৰি মান লৈ, বিচৰা প্ৰকাৰৰ ঠিকানা তালিকা ঘূৰাই দিয়ে। ডমেইনক একেৰাহে সৰু-আকাৰলৈ সলনি কৰি শেষৰ ড'ট আঁতৰোৱা হয়; IP লিটাৰেলক পোনপটীয়াকৈ নিজকে ঘূৰাই দিয়া হয়।
+`Resolver::resolve`-এ host table, TTL cache, in-flight coalescing, UDP query-ৰ ক্ৰম অনুসৰি মান লয়, requested type-ৰ address list `AddrList` (`SmallVec<[IpAddr; 4]>`, সাধাৰণতে একৰ পৰা চাৰিটাকৈ address heap নকৰে) return কৰে। Domain name-বোৰ uniformly lowercase-ত সলনি কৰি শেষৰ dot দূৰ কৰা হয়; IP literal-বোৰ itself return কৰা হয়।
 
-`Resolver::resolve_auto` `tcp` বৈশিষ্ট্য সক্রিয় কৰিলে ব্যৱহাৰ কৰিব পৰা যায়। ই প্ৰথমে একেই UDP পথৰে যায়, কাটা চিন পোৱাৰ পিছত স্বয়ংক্ৰিয়ভাৱে TCP সোধাত সলনি হয়, আৰু সম্পূৰ্ণ ফলাফলকে একেই কেছত লিখে।
+`Resolver::resolve_one` একে host table-ৰ synchronous single-address probe: name already normalized আৰু entry-এ ekuta requested family address-হে map কৰিলে direct `IpAddr` return কৰে, future তৈয়াৰ নকৰে, ekuta addressই-হে প্ৰয়োজন জনা caller-ৰ বাবে উপযুক্ত; আন কোনো situation-ত `None` return কৰে, আৰু `resolve`-এ cache আৰু network চাৰি থাকে।
+
+ই `ResolveFuture` return কৰে: single-address host table hit-ত name normalization skip কৰি, ekuta address-হে save কৰি first poll-ত assemble কৰি return কৰে, lookup আৰু assemble দুটাই caller-ত inline হয়; cache বা আন host table hit-ও first poll-ত directly result দিয়ে; only যি খণ্ডত query actual আৰম্ভ কৰা হয় তাতহে boxing আৰু transfer overhead আছে, আৰু network state machine-ক trait object হিচাপে box কৰা হয়, future type-ত concrete type parameter নাথাকে।
+
+`Resolver::resolve_auto` `tcp` feature on কৰিলে use কৰিব পাৰি। ই আগতে একে UDP path-ৰ মাজেৰে যায়, truncation flag পাই automatically TCP query-ত সলনি হয়, আৰু full result-ই একে cache-ত লিখে; kernel-এ oversized datagram-সমূহ নিজৰ buffer-লৈ truncate কৰে, ফলত truncation flag নথিয়াকৈও parse নোৱা response-বোৰো একেদৰে TCP-লৈ যায়।
+
+`Resolver::resolve_txt`-এ TXT record-বোৰ query কৰি প্ৰতিটো record-ৰ সকলো text block return কৰে। TXT address answer নহয়, সেয়েহে address cache-ত যায় না।
 
 `connect_happy` একেদৰে `Resolver::resolve_auto` ৰ মাজেৰে দ্বৈত-ষ্টেক ঠিকানা প্ৰতিৰূপণ কৰে, সেয়েহে কাটা UDP প্ৰতিশ্ৰুতিয়ে প্ৰথমে TCP-ত পূৰণ কৰে, তাৰ পিছত সংযোগ জিৰীয়াত প্ৰৱেশ কৰে।
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## এনক'ড-ডিক'ড ইণ্টাৰফেস
 
-`QType`-ই `A` বা `AAAA` প্ৰতিনিধি কৰে। `encode_query`-ই কলকাৰৰ 512 বাইট অৰেয়াত এটা পুনৰাবৃত্তি সোধা লিখি দৈৰ্ঘ্য ঘূৰাই দিয়ে; `decode_reply`-ই চৰকাৰী নম্বৰ, প্ৰতিশ্ৰুতি বিট আৰু সংকোচন পইণ্টাৰ পৰীক্ষা কৰি কাটা চিন, ন্যূনতম TTL আৰু ঠিকানা ৰেক'ৰ্ড উলিওৱা কৰে।
+`QType`-এ `A`, `AAAA` বা `TXT` সংজ্ঞা কৰে। `encode_query`-এ caller-ৰ 1232 byte array-ত EDNS0 OPT সৈতে recursive query লিখি length return কৰে; `decode_reply`-এ transaction ID, response bit আৰু compressed pointer validate কৰি, truncation flag, minimum TTL আৰু address record extract কৰে। `decode_txt_li`-এ একে packet-ৰ TXT record-বোৰ parse কৰে।
 
 ## ছ'ফৰেশ্বিং ইণ্টাৰফেস
 
-`DnsCfg`-ই নামৰ ছাৰ্ভাৰ তালিকা, হ'ষ্ট তালিকা, এক-বাৰ টাইম-আউট আৰু পুনৰ প্ৰত্যাখ্যাৰ ফুৰা সংখ্যা ৰাখি থয়। ডিফ'ল্ট টাইম-আউট 250 মিলিছেকেণ্ড, পুনৰ প্ৰত্যাখ্যা দুটা ফুৰে।
+`DnsCfg`-এ name server list, host table, single timeout আৰু retry round সংখ্যা store কৰে। Default timeout 250 millisecond, retry দুটা round। `with_host_map`-এ যিকোনো value accept কৰে যি `AddrList`-লৈ convert হ'ব পাৰে, `HashMap<String, Vec<IpAddr>>` আৰু `parse_host_file`-ৰ result দুয়োটাই directly pass কৰিব পাৰি।
 
 `parse_resolv_conf` আৰু `parse_host_file` পুৰো টেক্সট প্ৰতিৰূপণ ফলন, ফাইল ছ'ষ্টেমত প্ৰৱেশ নকৰে। `load_system_cfg`-ই প্ল্যাটফৰ্ম ফাইল পঢ়ি ছ'ফৰেশ্বিং ভৰোৱা কৰে; ফাইল নাথাকিলে লুপব্যাক ছাৰ্ভাৰ আৰু খালী হ'ষ্ট তালিকা ৰখা হয়।
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li`-ই IPv6, IPv4 পাৰ্থক্যপূৰ্ণ কৰি লক্ষ্য ঠিকানা তালিকা উৎপন্ন কৰে।
 
-`race_resolve`-ই দুটা পৰিয়ালৰ ঠিকানা সমান্তৰাৱৈ প্ৰতিৰূপণ কৰে, প্ৰথমে আগীয়া পৰিয়ালেই তৎক্ষণাত ব্যৱহাৰ কৰে, আনটো পৰিয়ালে 50 মিলিছেকেণ্ডৰ পিছত কৰা সুবিধা পায়।
+`race_resolve`-এ দুটা family-ৰ address-বোৰ parallel-ত resolve কৰে। `A` আগতে পালে `AAAA`-ক 50 millisecond catch-up time পাওঁ; `AAAA` আগতে পালে `A`-এ continue কৰে, IPv4 fallback list ৰখা হয়।
 
 `race_connect`-ই নিৰ্দিষ্ট মাজলৈ এটাই এটা সংযোগ প্ৰত্যাখ্যা আৰম্ভ কৰে, প্ৰথম সফল ফলাফল ঘূৰি আহিলে বাকী কামসমূহ বাতিল কৰা হয়।
 

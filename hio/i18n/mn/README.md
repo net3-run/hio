@@ -6,11 +6,11 @@
 
 ## Гол онцлог
 
-- Нэг хамаарал: апп зөвхөн `use hio::...` бичнэ; бэкэнд ба салбарын багыг онцлогийн статик ассемблиар тохируулна; платформын сонголт тунш дуудлагад шилждэггүй.
+- Нэгж хамаарал: Хэрэглэгч зөвхөн `use hio::...` бичих; арын болон салбарын пакетуудыг feature статик нэгтгэлээр агуулна, платформын сонголтыг хайрлыг бүрд шийддэггүй.
 - Нэг цөм ганц: нэг `Runtime` нэг цөмийг удирдна; ажилд `Send` шаардлагагүй; драйв, буферийн пул болон хүртээл нь цонхил хооронд шилждэггүй.
 - Статик платформын алиас: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` компиляцийн үед зорилтот системд холбогдоно; бизнес код үүний дагуу монофороз болно.
 - Харварын профайл: `RuntimeBuilder` урьдчилсан тохиргоо болон харварын шалгалтаас эргэлтийн гүн, хүлээх горим, блоклогийн пулын дээд хязгаарыг дүрслэнэ; `Runtime::profile` бодитоор хүчинтэй утгыг тайлбарлана.
-- Хоёр горимын оролтын хэсэг: `Runtime::block_on` гараар удирдах; `#[hio::main]` ба `#[hio::test]` компиляцийн үед нэг цөм эсвэл тэгш олон цөмийн оролтыг ассемблилнэ.
+- Хоёр горимын оролт: `Runtime::block_on` гараар хөдөлгөх; `#[hio::main]` ба `#[hio::test]` нийлүүлэх үед нэг ястай эсвэл симметрик олон ястай оролтыг нэгтгэнэ.
 - Ортгонал онцлогууд: сүлжээ, файл, DNS, TLS, HTTP, дохио, канал, цөм хоорондын mesh тус бүр тусдаа хянагдана; идэвхжээгүй давхарга хамаарлын зургийн олдгүй.
 - Нян машин фасад: `target_os = "none"` дор `#![no_std]` + `alloc`-оор компилицлэгдэнэ; салбарын төрлүүдийг хадгалан, хост зориулалтын `Runtime`-ийг хасна.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ба `#[hio::test]` нь [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) -г `macro` онцлог дээр дахин экспортилжээ. Дефолт `mode = "master"`; `mode = "each"` үед нэг цөм бүр нэг хэсэг ажиллуулж, 0-р цөмийн утгыг буцаана.
+`#[hio::main]` ба `#[hio::test]` нь [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) -оор `macro` feature-т дахин экспортлогддог. Өгөгдсөн нь `mode = "master"`; `mode = "each"` үед бүрэн яст нь тус бүр нэг хэсгээс ажиллана, 0-р ясны утгыг буцаана.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Модулийн дахин экспорт
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ба `hio::tty` нь онцлогийн дагуу харгалзах crate-ийн төрлүүдийг илэрхийлнэ. `hio::time` нь `sleep`, `timeout`, `interval` өгнө; `hio::topo` нь топологийн шалгалт, ашиглах боломжит цөмний жагсаалт болон цөм тогтоолтыг өгнө.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ба `hio::tty` нь feature-ээр харгалзах crate-ийн төрлүүдийг нээх. `hio::time` нь `sleep`, `timeout`, `interval` өгнө; `hio::topo` нь топологийн илрүүлэлт, ашиглах ястны жагсаалт болон ястны холболт өгнө.
 
 ## Онцлогийн хяналт
 
 | Онцлог       | Хамт нээх                        | Шинэ чадвар                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Дефолт       | `macro`                         | `Runtime`, платформын алиас ба макросын оролтын хэсэг  |
-| `macro`    | Үгүй                            | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock`  |
-| `sync`     | Үгүй                            | `hio::sync` нэг цөмний синхрон примоор                |
-| `mesh`     | Үгүй                            | `hio::mesh` цөм хоорондын зохицуулалт                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` блоклог болон асинхрон канал              |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                               |
-| `net`      | Бэкэнд `net`                    | `hio::net` сокет суурь                                 |
-| `tcp`      | `net`                           | `hio::tcp` TCP урсгал ба сонсогч                      |
-| `udp`      | `net`                           | `hio::udp` датаграм болон бүтэн багцаар илгээх/авалт  |
-| `uds`      | `net`                           | `hio::uds` Unix domain socket                          |
-| `dns`      | `net`, `udp`, `sync`           | `hio::dns` загасагч                                   |
-| `fs`       | Бэкэнд `fs`                    | `hio::fs` асинхрон файл                                |
-| `tls`      | `hio_tls/ktls`                 | `hio::tls` TLS урсгал                                  |
-| `req`      | `tcp`, `dns`, `tls`, `fs`     | `hio::req` HTTP хэрэглэгч                              |
+| `macro`    | гүй                              | `#[hio::main]`、`#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+| `sync`     | гүй                              | `hio::sync` нэг яст синхрон хэрэглээ                |
+| `mesh`     | гүй                              | `hio::mesh` олон ястын диспетчерлэл                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` блоктой ба асинхрон ханга             |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+| `net`      | арын `net`                      | `hio::net` сокет суурь                              |
+| `tcp`      | `net`                           | `hio::tcp` TCP урсгал ба сонирхол                   |
+| `udp`      | `net`                           | `hio::udp` датаграм ба бүлгийн илгээлт/буцаалт      |
+| `uds`      | `net`                           | `hio::uds` Unix бүсийн сокет                        |
+| `dns`      | `net`、`udp`、`sync`            | `hio::dns` шийдвэрлэгч                              |
+| `fs`       | арын `fs`                       | `hio::fs` асинхрон файл                              |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS урсгал                               |
+| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP хэрэглэгч                           |
 | `req-json` | `req`                           | JSON хүсэлтийн бүдүүр                                  |
-| `signal`   | `hio_signal`                    | `hio::signal` дохионы урсгал                          |
-| `shm`      | `chan`                         | `hio::shm` хуваасан санах ойд                         |
-| `watch`    | Бэкэнд `watch`                 | `hio::watch` каталог ба суулгасны сонсогч             |
-| `proc`     | Бэкэнд `proc`                  | `hio::proc` дотоод процесс                             |
-| `tty`      | Бэкэнд `tty`                   | `hio::tty` терминалын мэдээлэл                         |
+| `signal`   | `hio_signal`                    | `hio::signal` дохионы урсгал                         |
+| `shm`      | `chan`                          | `hio::shm` хуваасан дүүрэн                           |
+| `watch`    | арын `watch`                    | `hio::watch` сан болон mount сонирхол            |
+| `proc`     | арын `proc`                     | `hio::proc` дэд процесс                              |
+| `tty`      | арын `tty`                      | `hio::tty` терминалын мэдээлэл                       |
 | `ext`      | `fs`, `net` өргөтгөл           | Файл болон сокетийн өргөтгөлийн сонголтууд            |
 | `pass`     | `uds`                          | Unix domain тодорхойлогчийн дамжуулалт                |
-| `bare`     | `hio_bare`                     | Нян машин бэкэнд                                      |
+| `bare`     | `hio_bare`                      | барааны арын                                          |
 | `full`     | Бүгд                            | Бүрэн ассембли                                        |
 
 `target_os = "none"` нь зөвхөн `bare`, `net`, `fs`, `watch` хэсгийг зөвшөөрдөг: хост зориулалтын `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls`, `mock` нь наян машинд ашиглах боломжгүй; идэвхжүүлэхэд `compile_error!`-оор тодорхой diagnostics гаргана.

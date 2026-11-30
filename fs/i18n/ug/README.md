@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hio نىڭ ئاسىمخروم ھۆججەت سىستېمىسى قاتلىمى.
+hio نىڭ ئەسسىز ھۆججەت سىستېمىسى قەۋىتى.
 
 ئۇ بىر قېتىم ئېچىش، بىر جۈپ مۇقىم نۇقتىدا يۆتكىلىش ۋە بىر تۈركۈم ئەركىن ئوپېراتسىيە ئارقىلىق، ساخلاش مۇدىرىگىنىڭ دىسكىغا بولغان بارلىق تەلەپلىرىنى قاپلايدۇ: offset بويىچە ئوقۇش/يېزىش، ئۈچ دەرىجىلىك تۇراقلىق يۈكلەش، بوشلۇق رېزېرۋلاش، كېشى ئېلانى، دىرېكتورىيە قۇرۇش، ئىسمىنى ئۆزگەرتىش ۋە تىزىملىق.
 
@@ -21,31 +19,30 @@ hio نىڭ ئاسىمخروم ھۆججەت سىستېمىسى قاتلىمى.
 - دراۋېر = context: `OpenOpt::new(driver)` دراۋېرنى ەسلىتىدۇ، `open` بىۋاسىتە `File` قايتۇرىدۇ؛ `File` بىرلا ۋاقىتتا `AsyncReadAtRent`، `AsyncWriteAtRent` ۋە `AsDriverFile` نى ئىجرا قىلىدۇ، offset بويىچە ئوقۇش كۇرسۇرنى ئىلگىرى سۈرمىدۇ، بىر نەچچە ئوقۇغۇچى بىر ئوخشاش ھەندىكە بىلەن ئورتاقلىشالايدۇ.
 - ئۈچ دەرىجىلىك سىنخرونلاشتۇرۇش: `sync_data` پەقەت سانلارنى (data) بېسىپ چىقىرىدۇ، `sync_barrier` مېتادېتا بىلەن بىرگە دىسكىغا يۈكلەيدۇ، `sync_all` قۇرۇلما يېزىش كېشىگىچە يېتىدۇ (macOS دا `F_FULLFSYNC`).
 - سېكتور ئاپتوماتىك بىرىلگۈسى: `DirectBufWriter` ئىچىدە بىر سېكتور تەڭشىك بۇففېر بار، پۈتۈن سېكتور تولغىنى ئازار دىسكىغا يۈكلەيدۇ؛ `flush` ۋاقتىدا `FlushMode` بويىچە ئاخىرغى بۆلەكنى تولۇقلايدۇ——نول بىلەن تولۇلاش، ياكى ئەسلى سېكتورنى قايتا ئوقۇپ ئۇنىڭ ئاخرىدىكى بىتلارنى ساقلاش. قىزغۇن يولدا heap بۆلۈملىشى يوق.
-- بۇففېرلىق ئاقىملىق ئوقۇش/يېزىش: `FileBufReader` بىلەن `FileBufWriter` [BufPool](https://docs.rs/hio_buf) دىن تەلەپ بويىچە بۆلەك ئىجارىلىدۇ، تۈگىگەندە قايتۇرىدۇ، پۇتۇن ھەندىكە يادرو ئىشغىللانمايدۇ.
+- توپلاملاشتۇرۇلغان ئېقىملۇق ئوقۇش/يازغۇش: `FileBufReader` بىلەن `FileBufWriter` [BufPool](https://docs.rs/hio_buf) دىن كېرەك-ئارلىقىغا ئاساسەن بۆلەك ئالىدۇ، تەتۈرگەندە ئۇداللا قايتۇرىدۇ، كۈتۈۋاتقان قوللىمىلار خاتىرە ئىگىلىمەيدۇ.
 - ھېچقانداق كرىسس چىڭكەشكە ئىگە بولمىغان كۆچۈرمەس: `send_file` پەقەت `SendFileDriver`، `AsDriverFile` ۋە `AsDriverSock` نى تەلەپ قىلىدۇ، ھۆججەت بىلەن socket نىڭ بىر دراۋېردا كېلىپ چىققانلىقىنى دەلىللەپ، ئانان تەپلەككە `sendfile`، `SPLICE` ياكى `TransmitFile` قوزغىتىشقا بېرىدۇ؛ شۇڭا بۇ پاكە ھېچقانداق تور پروتوكول پاكىسىغا باغلىنىمايدۇ.
 - تۇتقۇچنىڭ سىزىقلىق ئىگىدارلىقى: `close` تۇتقۇچنى ئىستېمال قىلىدۇ ھەمدە قوزغاتقۇچنىڭ ئاسىنكرون ھالدا يېپىشىنى كۈتىدۇ؛ دېسترۇكتور بولسا `file_drop` ئارقىلىق چاقىرىش جەريانىدا تۇتقۇچنى ماس قەدەمدە قويۇپ بېرىدۇ، ھېچقانداق تەقسىملەش قىلمايدۇ، ئىجرا قىلغۇچقىمۇ بېقىنمايدۇ。
 
-## مودۇل قۇرۇلمىسى
+## ھۆججەت ئورۇنلاشتۇرۇش
 
-- `src/error.rs`: `FsError` نىڭ `Io`، `Closed`، `InvalidSectorSize`، `DriverMismatch` تارماقلىرى، `Result` ئالماشتۇرغۇچىسى ۋە `std::io::Error` غا ئايلاندۇرۇش.
+- `src/error.rs`: `FsError` نىڭ `Io`، `InvalidSectorSize`، `DriverMismatch` تارماقلىرى، `Result` لۇقابىسى ۋە `std::io::Error` غا ئايلاندۇرۇش.
 - `src/opt.rs`: `OpenOpt` زەنجىرىلىك قۇرغۇچى، ئوقۇش/يېزىش، قۇرۇش، ئېكسكلۇزىپ قۇرۇش، كېسىش، قوشۇش، بىۋاسىتە يېزىش، كېشىسىز ۋە ھوقۇق بىتلىرى قاپلانغان.
 - `src/file.rs`: `File` نىڭ ئېچىش، مۇقىم نۇقتىدا يۆتكىلىش، تولۇقلاش ئوقۇش ۋە تۈگىتىش يېزىش، سىنخرونلاشتۇرۇش، كېسىش، رېزېرۋلاش، ئېلانى، مېتادېتا ۋە تاقاش.
 - `src/op.rs`: پۈتۈن ھۆججەت ئوقۇش/يېزىش ۋە دىرېكتورىيە باشقۇرۇش ئەركىن فۇنكسىيەلىرى، دراۋېر ۋە يول قوبۇل قىلىدۇ.
-- `src/buf_io.rs`: `DirectBufWriter`، `FlushMode`، `FileBufReader` ۋە `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`، `FlushMode`، `FileBufReader` بىلەن `FileBufWriter`، ئورتاق ئۈزۈلۈشتىن قايتا سىناش ۋە ۋاقتىنچە ساقلاش ھەلقى.
+- `src/watch.rs`: `FileWatch`، دېرېكتورىرىك كۆزىتىشنى بىر ھۆججەت نامىغا چەكلەيدۇ.
 - `src/send_file.rs`: `send_file` ۋە `send_file_fallback`.
 - `examples/fs_direct.rs`: بۇففېرسىز يېزىش تاقاسان پىسلىقنى، ئانان بۇففېرلىق ئوقۇغۇچى ئارقىلىق قايتا ئوقۇپ دەلىللەشنىڭ تولۇق كۆرسىتىشى.
 
-## ئىشلىتىش مىساللىرى
+## ئىشلىتىش ۋە كىرگۈچ
 
 تۆۋەندىكى تولۇق ئىجرا قىلىدىغان مىسال `examples/fs_direct.rs` كە ماس:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! ھەكسېتارغا ماسلاشتۇرۇلغان يازغۇچ ئارقىلىق تەك ئۇزۇنلۇقتىكى پارچىلارنى بۇfferلەنمىگەن ھۆججەتكە يازىدۇ، ئانان توپلام ئوقۇغۇچ ئارقىلىق قايتا ئۇقىدۇ.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! مۆلچەرلىك كەلپىك بۇ مىسالنىڭ ھەممىسىنى خاتىرە ئىچىدە ساقلايدۇ، شۇڭا ھەقىقىي تەسۋىرگۈچنى تېگۈشمەسلىك بىلەن ھەر قانداق مۇھىتتا ئىجرا قىلغىلى بولىدۇ. ھەر بىر future
+//! ئاستىدىكى كىچىك ھەلقة تەرىپىدىن يېتەكچىلىنىدۇ، ئىجرا قىلغۇچ crate كېرەك ئەمەس.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// يازغۇچقا بېرىلىدىغان پارچا چوڭلۇقى، ھەممىسى ھەكسېتارغا ماس ئەمەس.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// مىسالدا يېزىلىدىغان دېرېكتورىرىك.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// ھەلق قەدەملىرى ئارىسىدا `fut` نى كۆزىتىپ، تاماملىنىشىغىچە يېتەكچىلەيدۇ.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // كەلپىك تەمىنلىگۈچ قوللاشنى ئالدىن ئېلان قىلمىغان بولسا، مۆلچەرلىك كەلپىك بۇfferلەنمىگەن ئېچىشنى رەت قىلىدۇ.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // ھەرقانداق ئۇزۇنلۇقتىكى پارچىلار، ئېقىم شەكىللىكىدە تولۇق ھەكسېتارغا بىرلەشتۈرۈلىدۇ.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // ئاخىرقى ھەكسېتاردىكى نۆل تولدۇرۇشنى لوگىك ئۇزۇنلۇققا قايتۇرىدۇ.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // بىر پەسلىدە بىر توپلام بۆلىكى ئارقىلىق قايتا ئۇقىلىدۇ، دەل شۇ بايتلار ئېلىنىدۇ.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` ئاستىدىكى `hio_trait::OpenOpt` نى ئالىدۇ، `driver` باغلانغان دراۋېرنى ئالىدۇ.
+`raw_opt` ئاستىدىكى `hio_trait::OpenOpt` نى چىقىرىدۇ، `driver` باغلانغان ھەرىكەتچىنى چىقىرىدۇ.
 
 ### مۇقىم نۇقتىدا يۆتكىلىش ۋە ساخلاش باشقۇرۇش
 

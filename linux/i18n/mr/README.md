@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-hio रनटाइमचे Linux बॅकएंड, जे थेट `io_uring` मूळ कर्नल इंटरफेसवर आधारित आहे, एकल-कोर एक्झिक्यूशन लूपला टोपोलॉजी डिटेक्शन, मिक्स्ड वकअप, फिक्स्ड फाइल स्लॉट्स, TCP, कर्नल TLS, UDP बॅच प्रोसेसिंग व सेगमेंटेशन ऍग्रिगेशन, Unix डोमेन सॉकेट्स आणि फाइल असिंक्रोनस प्रिमिटिव्ह प्रदान करते.
+hio रनटाइमची Linux बॅकएंड, जी `io_uring` कम्प्लीशन-टाइप इव्हेंट लूप आणि `epoll` रेडी-टाइप इव्हेंट लूप दोन्ही प्रदान करते; सिंगल-कोर एक्झिक्युशन लूपकडे टोपोलॉजी डिटेक्शन, क्रॉस-थ्रेड वॉकअप, फिक्स्ड फाइल स्लॉट्स, TCP, किनॅल TLS, UDP बॅच प्रोसेसिंग व सेगमेंटेशन अ‍ॅग्रीगेशन, Unix डोमेन सोकेट्स तसेच फाइल असिंक्रनस पुराइमरी उपलब्ध करून देते.
 
-कम्प्लीशन-टाइप कर्नल रिक्वेस्ट परतण्यापूर्वी नेहमी बफर व डिस्क्रिप्शन स्टेट धरून ठेवते, तर साधे सिस्टम थ्रेड्स कोणत्याही रिंगशी संबंधित नसतात. `hio_linux` रिंग इन्स्टन्स, इन-फ्लाइट स्लॉट्स व बफर पूल एकाच वर्क कोरला फिक्स करतो, फक्त क्रॉस-थ्रेड शेअर्ड वकअप हँडल `LinuxWake` शेअर करतो; वकअप प्राधान्यने शेअर्ड अटॉमिक वॉकी फ्लॅग वापरतो, सॅम-प्रॉसेस वर्क कोर थेट मॅसेज रिंगमधून कम्प्लीशन इव्हेंट देऊ शकतो.
+एक रिलीज रनटाइमन्यून बॅकएंड आपोआप निवडते: नवीन कर्नेलसाठी `io_uring`, जुने कर्नेल किंवा मर्यादित कँटेनरसाठी `epoll` वर परतते. दोन्ही लूप एकाच पब्लिक टाइप सेट शेअर करतात; `LinuxDriver` आणि प्रत्येक हँडल कॉम्पायल-टाइम बॅकएंडचे इनम आहेत; प्रोटोकॉल लेअरकडे प्रत्यक्ष अ‍ॅम्प्लेमेशनची जाणीव आवश्यक नाही.
+
+कम्प्लीशन-टाइप कर्नेल रिक्वेस्ट परतण्यापर्यंत बफर व डिस्क्रिप्टर स्टेट धरून राहतात, तर सामान्य सिस्टम थ्रेड कोणत्याही रिंगशी संबंधित नसते. `hio_linux` रिंग इंस्टन्स, इन-फ्लाइट स्लॉट्स आणि बफर पूल एकाच वर्क कोरवर फिक्स करतो, फक्त क्रॉस-थ्रेड वॉकअप हँडल `LinuxWake` शेअर होते; वॉकअप सर्वप्रथम शेअर्ड अ‍ॅटॉमिक अवेक फ्लॅगने जाते, समप्रोसेस वर्क कोर थेट मेसेज रिंगमधून कम्प्लीशन इव्हेंट्स पोहोचवू शकतो.
 
 ## मुख्य वैशिष्ट्ये
 
+- डुअल-बॅकएंड आपोआप अडॅप्टेशन: `LinuxBackend` ऑटो, मॅन्युअल `io_uring` आणि मॅन्युअल `epoll` मध्ये फरक करतो; ऑटो मोड डिटेक्शन निकाश प्रोसेस-लेव्हल ट्रि-स्टेट कॅशमध्ये (अज्ञात, उपलब्ध, उपलब्ध नाही) साठवतो. अज्ञात असताना सर्वप्रथम `io_uring_disabled` तपासून नंतर प्रत्यक्षात रिंग तयार करते, यशस्वी झाले तर उपलब्ध नोंदवतो, कॅपॅबिलिटी रिजेक्शन झाले तर उपलब्ध नाही नोंदवतो; उपलब्ध असताना थेट रिंग तयार करते, रनटाइमवर डिसेब्लेड झाले तर उपलब्ध नाही नोंदवते; उपलब्ध नसताना थेट `epoll` वापरते. क्षणिक स्रोत कमतरता फक्त फॉलबॅक करते, कॅश बदलत नाही.
+- यशावर फॉलबॅक: `io_uring_setup` जेव्हा `ENOSYS`, `EPERM`, `EACCES` किंवा `EINVAL` परतवतो तेव्हा ती स्थायीरित्या उपलब्ध नाही म्हणून नोंदवून `epoll` वर झुगवते; `io_uring_disabled=2` असलेल्या सिस्टमवर डिटेक्शन करत नाही. क्षणिक कमतरतेव्यतिरिक्त इतर सर्व त्रुटी उघडत्याने वर जावू देत आणि कॅशमध्ये साठवत नाही.
+- हँडल क्रॉस-बॅकएंड त्वरित एरर: `epoll` लूपचा सोकेट किंवा फाइल `io_uring` ड्रायव्हरकडे दिल्यास `InvalidInput` मिळते, त्या लूपकडच्या डिस्क्रिप्टरमध्ये हात घालत नाही.
 - शून्य-रॅपिंग कर्नल इंटरफेस: सबमिट क्यू इटम्स, कम्प्लीशन क्यू इटम्स व शेअर्ड रिंग हेड्स कर्नल ABI नुसार बाइट-बा-बाइट मॅप होतात, कॉम्पायल-टाइम साइझ व ऑफसेट अ‍ॅरेशनने तपासले जातात, तृतीयक र‍ॅपिंग लायब्ररीने न करता.
 - प्रगतिशील फीचर नेगोशिएशन: रिंग इनिशियलायझेशन कर्नल आवृत्तीच्या सपोर्टनुसार `EINVAL` फ्लॅग्सवर फॉलबॅक करते, ऑपकोड डिटेक्शन व रिंग डिस्क्रिप्टर रजिस्ट्रेशन संपूर्ण प्रयत्नांनी सक्षम करतो व उपलब्ध नसल्यास जनरल पाथवर परततो.
 - मिक्स्ड क्रॉस-कोर वकअप: `LinuxWake` वॉकी फ्लॅग, `eventfd` व टार्गेट रिंग डिस्क्रिप्टर धरून असतो; टार्गेट कोर स्लिपिंगमध्ये नसेल तर सिस्टम कॉल टरिगर होत नाही, क्रॉस-वर्क-कोर प्राधान्यने `IORING_OP_MSG_RING` शून्य-हँडल डिस्पॅच वापरतो, साधे थ्रेड्स `eventfd` वर फॉलबॅक करतात.
@@ -17,41 +20,43 @@ hio रनटाइमचे Linux बॅकएंड, जे थेट `io_urin
 - एकच स्लॉट शोध: पूर्णतेची घटना एकाच `get_checked_mut` ने जनरेशन सत्यापित करते आणि स्लॉट मिळवते; आधीच मुक्त केलेले किंवा कालबाह्य कंप्लीशन थेट टाकून दिले जातात, सारणीत पुन्हा शोध घेतला जात नाही.
 - समकालिक डिस्ट्रक्शन: `LinuxFile` आणि `LinuxSock` सिंगल-कोर `Rc<OwnedFd>` सामायिक करतात; प्रगतीपथावरील ऑपरेशन्स प्रत्येकी क्लोन धारण करतात; `Drop` डीफॉल्ट `file_drop` / `sock_drop` मार्फत कॉल करणाऱ्या थ्रेडवर रद्दीकरणासह सुरक्षितपणे रिलीज करते आणि कोणतेही टास्क रांगेत टाकत नाही.
 - अटींनुसार निष्क्रिय पुनःप्राप्ती: slab मध्ये पुनःप्राप्त करता येणारे पृष्ठ दिसले, पुनःप्राप्ती हुक नोंदणीकृत असला किंवा तात्पुरता बफर राखीव मर्यादेपेक्षा जास्त असल्यासच `has_dirty_reclaim` सत्य धारण करते; त्यामुळे निष्क्रिय लूप अनिर्बंध काळ ब्लॉक होऊ शकतो आणि निरर्थक फिरत नाही.
-- ऑर्थोगोनल फीचर स्लाइस: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` एकमेकांपासून स्वतंत्र गेटेड कंपाइलेशन; नॉन-Linux टार्गेट्स सामान्यपणे कंपाइल होऊ शकतात, फक्त `LinuxError` निर्यात होते.
+- लंबोकोन फीचर स्लाइसिंग: `uring`, `poll` आणि `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` प्रत्येक स्वतंत्रपणे गेटेड कॉम्पायल होतात; नॉन-Linux टार्गेटवर रिकामी लायब्ररी कॉम्पायल होते, ज्यामुळे वरच्या वर्कस्पेसला क्रॉस-प्लॅटफॉर्म चेक पूर्ण करता येते.
+- हार्डवेअर व पर्यावरण डिटेक्शन: `tune` मॉड्यूल `topology/core_type` आणि `cpu_capacity` वाचून Perf/Eff कोअर वेगळे करते (फाइल नसेल किंवा मूल्य अज्ञात असेल तर सर्व Perf मानले जातात), या प्रोसेसच्या cgroup v2 च्या `cpu.max` (किंवा v1 `cpu,cpuacct` माउंटखालील `cpu.cfs_quota_us`) आन्वीय शृंकेवरून CPU क्वॉटा ठरवते, आणि ACPI प्लॅटफॉर्म टियर किंवा बॅटरी स्थितीवरून लो-पावर मोड ओळखते; `profile_env` निकाल `ProfileEnv` मध्ये एकत्र करतो. `probe_eff_cpu_li` त्याच डिटेक्शनमध्ये इन-अफिसिएंसी कोअरची यादी देतो, `confine_eff_cpu` ब्लॉकिंग वर्कर्स त्या संचवर मर्यादित करतो, `bind_local_numa` पहिल्या परवानगी मिळालेल्या कोअरच्या NUMA नॉडला `MPOL_PREFERRED` सेट करते; टोपोलॉजी आधीच धारण असलेल्या कॉलरने `bind_local_numa_node` वरून थेट नॉड निर्दिष्ट करतात; कर्नेल सपोर्ट नाही, परवानगी पुरेशी नाही किंवा नॉड बंधनाबाहेर असल्यास `false` परतवते आणि फेल होत नाही.
+- शेअर्ड Linux पुराइमरी: टोपोलॉजी, क्लॉक, सिग्नल इंजिन, बॅच डायरेक्टरी स्कॅन, प्रोसेस स्पॉर्न, शेअर्ड मेमरी, फाइल वॉचिंग आणि किनॅल TLS हे [hio_linux_sys](https://docs.rs/hio_linux_sys) केंद्रितपणे अ‍ॅम्प्लेमेटेड आहेत; हे crate फक्त कॉन्ट्रॅक्ट बांधणी आणि रि-एक्सपोर्ट करते.
 
 ## फीचर गेटिंग
 
-| फीचर नाव         | सह-सक्षम                     | नवीन क्षमता                                                                                                         |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| डिफॉल्ट रिक फीचर | नाही                         | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                |
-| `net`            | नाही                         | स्पार्स फिक्स्ड फाइल स्लॉट टेबल, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                      |
-| `tcp`            | `net`                        | `TcpDriver` इम्प्लिमेंटेशन, बफर रिंग मॅनेज्ड रिसेप्शन (सह `ENOBUFS` रिफिल) व `SEND_ZC` ज़يرو-कॉपि राइट फॉलबॅक       |
-| `ktls`           | नाही (`tcp` सह सक्षम आवश्यक) | `SOL_TLS` / `TCP_ULP` की इंस्टॉलेशन व `AsKtlsFd`                                                                    |
-| `udp`            | `net`                        | `UdpDriver` इम्प्लिमेंटेशन, 64-पॅकेट बॅच रिसेप्ट/सेंड, GSO/GRO सेगमेंटेशन ऍग्रिगेशन व नॉन-ब्लॉकिंग बर्स्ट फास्ट-पाथ |
-| `uds`            | `net`                        | `UdsDriver` इम्प्लिमेंटेशन, `AF_UNIX` पाथ व अब्स्ट्रॅक्ट सॉकेट असिंक्रोनस कनेक्ट रिसेप्ट/सेंड                       |
-| `fs`             | नाही                         | `LinuxFile`, `FsDriver` पॉइंट रिड/राइट, `O_DIRECT`, `fsync`/`fdatasync`, प्री-अ‍लॉकेशन व डायरेक्टरी मॅनेजमेंट       |
+| फीचर नाव   | सोबत चालू होते              | नवीन कॅपॅबिलिटी                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| डीफॉल्ट फीचर | `uring`, `poll`       | डुअल-बॅकएंड निवडा शक्य                                                                                   |
+| `uring`  | नाही                    | `io_uring` कम्प्लीशन-टाइप लूप, रॉ रिंग ऑपकोड `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` रेडी-टाइप लूप                                                                             |
+| `net`    | नाही                    | दोन्ही बॅकएंडसाठी सामायिक `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` फिक्स्ड फाइल स्लॉट टेबल |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` बफर रिंगने हस्तगत केलेल्या रिसेप्शन (यामध्ये `ENOBUFS` रिफिल) आणि `SEND_ZC`, `epoll` रेडी-ड्रिव्हन राय/व्हायट   |
+| `ktls`   | नाही                    | `SOL_TLS` / `TCP_ULP` की इंस्टॉलेशन; `tcp` सोबत चालू असताना `LinuxSock` `AsKtlsFd` अ‍ॅम्प्लेमेटेड                      |
+| `udp`    | `net`                 | `UdpDriver`, 64-पॅकेट बॅच राय/व्हायट आणि नॉन-ब्लॉकिंग बर्स्ट फॅस्ट-पाथ; `io_uring` ला GSO/GRO सेगमेंटेशन अ‍ॅग्रीगेशन                   |
+| `uds`    | `net`                 | `UdsDriver` अ‍ॅम्प्लेमेशन, `AF_UNIX` पाथ आणि अब्सट्रॅक्ट सोकेट्स असिंक्रनस कनेक्ट/राय/व्हायट                                       |
+| `fs`     | नाही                    | `LinuxFile`, `FsDriver` पॉइन्टेड राय/व्हायट, `O_DIRECT`, `fsync`/`fdatasync`, प्री-अ‍ॅलोकेशन आणि डायरेक्टरी व्यवस्थापन            |
+| `signal` | नाही                    | `SignalDriver`, `LinuxSignal`; दोन्ही बॅकएंडसाठी सामायिक `sigaction` हँडलर आणि वॉकअप डिस्क्रिप्टर स्लॉट                   |
+| `shm`    | नाही                    | `ShmDriver` आणि `LinuxShm`                                                                      |
+| `proc`   | नाही                    | `ProcSpawnDriver`, `proc_spawn` आणि `proc_kill`                                                  |
+| `tty`    | नाही                    | `TtyDriver` आणि `LinuxRawGuard`                                                                 |
+| `watch`  | नाही                    | `WatchDriver`, डायरेक्टरी वॉचिंग, प्रोसेस इट वेट आणि रॉ डिस्क्रिप्टर वेट                                           |
 
-`fs` व `tcp` एकत्र सक्षम केल्यास, `LinuxDriver` `SendFileDriver` अतिरिक्त इम्प्लिमेंट करते, पायप पूलद्वारे `splice` मधून फाइल-ला-सॉकेट ज़يرو-कॉपि ट्रांसफर पूर्ण करते.
+किमान `uring` किंवा `poll` पैकी एक आवश्यक, अन्यथा Linux टार्गेटवर कॉम्पायल फेल होईल. `fs` आणि `tcp` दोन्ही चालू असताना, `LinuxDriver` तसेच `SendFileDriver` अ‍ॅम्प्लेमेटेड: `io_uring` पायप पूल `splice` वापरतो, `epoll` `sendfile` वापरतो.
 
 ## फाइल लेआउट
 
+हे crate फक्त बॅकएंड निवड आणि पोर्टेबल हँडल लेअर ठेवते; दोन्ही इव्हेंट लूपची अ‍ॅम्प्लेमेशन त्यांच्या स्वतःच्या बॅकएंड crate मध्ये आहे.
+
 - `src/lib.rs`: मॉड्यूल संघटना, फीचर गेटिंग व crate रुट पब्लिक एक्सपोर्ट्स.
-- `src/error.rs`: `LinuxError` व `io::Error` मध्ये रूपांतरण.
-- `src/topo.rs`: `LinuxTopo` टोपोलॉजी पार्सिंग (cgroup/cpuset क्वॉट्सा पालन करून) व `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` कर्नल स्ट्रक्चर, कॉन्स्टंट्स, `op_code` व सिस्टम कॉल र‍ॅपर्स.
-- `src/uring/ring.rs`: रिंग मेमरी मॅपिंग, सबमिट व कम्प्लीशन कर्सर प्रगती.
-- `src/uring/mod.rs`: `LinuxPlatform` व `LinuxDriver` इव्हेंट लूप इम्प्लिमेंटेशन.
-- `src/wake.rs`: अटॉमिक वॉकी फ्लॅग, `eventfd` व मॅसेज रिंग वकअप इम्प्लिमेंटेशन `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` कॅन्सेल रीक्लेम स्टेट मशीन व टाइमआउट प्रिमिटिव्ह.
-- `src/net.rs`: स्पार्स फिक्स्ड फाइल स्लॉट्स, `LinuxSock`, `UnboundSock`, `LinuxBufPool` व `NetDriver`.
-- `src/bufring.rs`: कर्नल-रजिस्टर बफर रिंग `PbufRing` व स्लॉट रीक्लेमेशन.
-- `src/tcp.rs`: `TcpDriver`, वेक्टर रिड/राइट व `MSG_FASTOPEN` कनेक्शन.
-- `src/tcp_zc.rs`: मॅनेज्ड रिसेप्शन, बफर रिंग `ENOBUFS` सेल्फ-हेलिंग व `SEND_ZC` ज़يرو-कॉपि सेंड.
-- `src/ktls.rs`: `SOL_TLS` की स्ट्रक्चर व `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO कंट्रोल मॅसेज कोडिंग/डेकोडिंग व असाध्य कर्नल ऑटो फॉलबॅक.
-- `src/uds.rs`: `UdsDriver` व ऑर्फन कनेक्शन रिसेव्ह डिस्क्रिप्टर रीक्लेमेशन.
-- `src/fs.rs`: `LinuxFile` व `FsDriver` संपूर्ण असिंक्रोनस फाइल, डायरेक्टरी व सिंक्रोनायझेशन प्रिमिटिव्ह.
-- `src/splice.rs`: पायप पूल मॅनेजमेंट व `SendFileDriver`.
+- `src/tune.rs`: P/E कोअर टायप आणि इन-अफिसिएंसी कोअर यादी, cgroup CPU क्वॉटा, लो-पावर स्थिती आणि NUMA लोकल बाइंडिंग डिटेक्शन.
+- `src/select/mod.rs`: `LinuxBackend` निवड, एकदा-च डिटेक्शन, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` आणि प्रत्येक हँडल इनमच्या कॉन्ट्रॅक्ट फॉरवर्डिंग.
+- `src/select/net.rs`: दोन्ही बॅकएंडसाठी सामायिक `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, तसेच `LinuxSock` च्या `AsKtlsFd` की-बेस्ड इंस्टॉलेशन.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: प्रत्येक ड्रायव्हर कॉन्ट्रॅक्ट सध्याच्या बॅकएंडनुसार `io_uring` किंवा `epoll` वर फॉरवर्ड.
+- टोपोलॉजी, क्लॉक, सिग्नल इंजिन, बॅच डायरेक्टरी स्कॅन, प्रोसेस स्पॉर्न, शेअर्ड मेमरी, फाइल वॉचिंग आणि किनॅल TLS हे hio_linux_sys ने अ‍ॅम्प्लेमेटेड आहेत; crate रूट फक्त `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` आणि kTLS इंटरफेस रि-एक्सपोर्ट करते.
+- `io_uring` कम्प्लीशन-टाइप अ‍ॅम्प्लेमेशन (कर्नेल ABI, रिंग, कॅन्सलेशन, वॉकअप, सोकेट्स, बफर रिंग आणि फाइल पुराइमरी) [hio_uring](https://docs.rs/hio_uring) मध्ये आहे.
+- `epoll` रेडी-टाइप अ‍ॅम्प्लेमेशन [hio_epoll](https://docs.rs/hio_epoll) मध्ये आहे.
 - `examples/wake_cancel.rs`: क्रॉस-थ्रेड वकअप, असिंक्रोनस नॉप व टाइमआउट बफर रिटर्न डेमो.
 
 ## वापर व इंटरफेस
@@ -59,7 +64,7 @@ hio रनटाइमचे Linux बॅकएंड, जे थेट `io_urin
 खालील संपूर्ण चालू-योग्य उदाहरण `examples/wake_cancel.rs` शी संबंधित आहे:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! एकाच Linux इव्हेंट लूपवरील मिश्र वॉकअप, असिंक्रनस नॉप आणि टाइमआउट बफर रिक्लेम.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// डिमो चालवणे.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // रॉ नॉप आणि टाइमआउट स्लॉट फक्त कम्प्लीशन-टाइप बॅकएंडवर उपलब्ध.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // सामान्य सिस्टम थ्रेड रिंग धरत नाही, त्यामुळे फक्त इव्हेंट काउंट वाढवू शकतो.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // असिंक्रनस नॉप त्याच लूपमधून पूर्ण होते.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // टाइमआउट बफरला जिवंत ठेवतो, समाप्त झाल्यावर मूळप्रमाणे परतवतो.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### बॅकएंड निवड
+
+- `LinuxBackend::Auto` डीफॉल्ट ऑटो-डिटेक्शन: प्रथम पर्यावरण चर `HIO_LINUX_BACKEND`, नंतर `/proc/sys/kernel/io_uring_disabled` वाचणे, शेवटी एक प्रत्यक्ष `io_uring_setup` ने सत्यापन; यशस्वीरित्या तयार झालेली रिंग थेट वापरात येते, वेगळी प्रोब रिंग तयार केली जात नाही.
+- `HIO_LINUX_BACKEND` ला `auto`, `uring`, `io_uring`, `epoll` आणि `poll` स्वीकारते, इतर व्हॅल्यूंकडे `InvalidInput` परतवते.
+- `LinuxDriver::with_backend` ने बॅकएंड स्पष्टपणे मजबूर करता येते; कॉम्पायल न झालेल्या बॅकएंडकडे `Unsupported` परतवते.
+- `LinuxDriver::backend` खरोखर वापरलेले `IoUring` किंवा `Epoll` परतवते.
+- `LinuxPlatform::new_driver` ही `LinuxDriver::new` इतर अ‍ॅक्विव्हलेंट, ऑटो मोड वापरते.
+
 ### बेसिक ड्रायव्हर व क्रॉस-कोर वकअप
 
 - `LinuxPlatform` `Platform` इम्प्लिमेंट करते, `new_driver` द्वारे सध्याच्या थ्रेडशी बद्ध `Rc<LinuxDriver>` व क्रॉस-थ्रेड व्हायन करू शकणारा `LinuxWake` तयार करते.
-- `LinuxDriver`, `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) ची अंमलबजावणी करतो आणि `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` तसेच स्थिती निरीक्षण पद्धती (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) उपलब्ध करून देतो.
-- `LinuxWake` `RemoteWake` इम्प्लिमेंट करते, `wake` साध्या थ्रेड्ससाठी, `wake_from_core` कॉलिंग थ्रेडने ड्रायव्हर धरून असताना प्राधान्यने मॅसेज रिंग डायरेक्ट डिस्पॅच वापरतो.
+- `LinuxDriver` `IoDriver` अ‍ॅम्प्लेमेटेड (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), तसेच `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` आणि स्टेट निरीक्षण पद्धती (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`) प्रदान करते. `epoll` बॅकएंडला रॉ रिंग स्लॉट नाहीत, त्यामुळे या निरीक्षण पद्धती शून्य किंवा `false` परतवतात, सबमिट पद्धती `Unsupported` परतवतात.
+- `LinuxWake` `RemoteWake` अ‍ॅम्प्लेमेटेड, `wake` सामान्य थ्रेडसाठी, `wake_from_core` कॉलिंग थ्रेडने ड्रायव्हर धारण केले असताना आणि दोन्ही बाजू `io_uring` असताना प्रथम मेसेज रिंग डायरेक्ट डिलिव्हरी वापरतो, अन्यथा `eventfd` वर फॉलबॅक.
 - `op_code` इनर्नल प्रोब्स वापरणाऱ्या `io_uring` ऑपकोड कॉन्स्टंट्स प्रकट करते.
 
 ### टोपोलॉजी डिटेक्शन व क्लॉक
@@ -142,10 +156,10 @@ fn main() {}
 
 `net` फीचर सक्षम असणे आवश्यक.
 
-- `UnboundSock` विशिष्ट `io_uring` रिंगशी बद्ध न केलेले बेसिक सॉकेट डिस्क्रिप्टर एंक्‍लोज करते (`AsRawFd` व `AsFd` इम्प्लिमेंट करते, `domain` / `sock_type` प्रोटोकॉल फॅमिली व टाइप पाहण्यासाठी), व `sock_adopt` द्वारे टार्गेट कोरला हस्तांतरित करता येते.
-- `LinuxSock` पर्यायी फिक्स्ड फाइल स्लॉट इंडेक्ससह जोडले जाते (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), ऑनरशाप डिस्ट्रक्शनवेळी स्लॉट आपोआप डीरजिस्टर करून डिस्क्रिप्टर बंद करते.
-- `LinuxBufPool` व `LinuxManagedBuf` पेज-आर्नेना मॅनेजमेंट आधारित रिसेप्शन बफर्स प्रदान करतात; कर्नल बफर रिंग रजिस्ट्रेशन सपोर्ट करते (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver`, `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, डीफॉल्ट `sock_drop`) ची अंमलबजावणी करतो आणि फिक्स्ड फाइल सारणीचे निरीक्षण व पोलिंग इंटरफेस (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`) उपलब्ध करून देतो.
+- `UnboundSock` विशिष्ट इव्हेंट लूपशी बद्ध न झालेल्या लॉवर-लेवर सोकेट डिस्क्रिप्टरचा कॅप्स्युल करतो (`AsRawFd` आणि `AsFd` अ‍ॅम्प्लेमेटेड, `domain` / `sock_type` ने प्रोटोकॉल फॅमिली आणि टायप पाहता येते), `sock_adopt` द्वारे टार्गेट कोरवर हलवता येते.
+- `LinuxSock` `io_uring` किंवा `epoll` व्हॅरिएंटने तयार होतो, `raw_fd`, `domain`, `sock_type` आणि `detach_fd` प्रदान करते; `io_uring` व्हॅरिएंटकडे फिक्स्ड फाइल स्लॉट इंडेक्स `fixed_idx` असतो, ऑव्नेरशिप डिस्ट्रक्शनवेळी स्लॉट आपोआप अनरजिस्टर करून डिस्क्रिप्टर बंद होतो.
+- `LinuxBufPool` आणि `LinuxManagedBuf` पेज-अ‍ॅरिना व्यवस्थापित रिसेप्शन बफर प्रदान करतात, `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` निरीक्षण करतात; `io_uring` व्हॅरिएंटकडे `pbuf_active`, `enobuf_cnt` आणि डायरेक्ट `alloc` आहे, `epoll` व्हॅरिएंट कर्नेल बाईट-हिन्टने आवश्यकतेनुसार भाडे घेते.
+- `LinuxDriver` च्या दोन्ही बॅकएंड `NetDriver` अ‍ॅम्प्लेमेटेड (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, डीफॉल्ट `sock_drop`); फिक्स्ड फाइल टेबल निरीक्षण (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` खाली शून्य परतवते.
 
 ### TCP ट्रान्सफर व कर्नल एन्क्रिप्शन
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### फाइल ऑपरेशन्स व ज़يرو-कॉपि सेंड
 
-- `fs` वैशिष्ट्य सक्षम केल्यावर `LinuxFile` (`raw_fd` व `AsRawFd`) निर्यात केला जातो; `LinuxDriver`, `FsDriver` ची अंमलबजावणी करून `direct_supported` तपासणी, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` व `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` मार्गे जातात), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, डीफॉल्ट `file_drop` तसेच `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` उपलब्ध करून देतो.
-- `fs` व `tcp` एकत्र सक्षम केल्यास, `LinuxDriver` `SendFileDriver::send_file_raw` इम्प्लिमेंट करते, कोर-लोकल पेयर्ड पायप्स कॅश करून `splice` द्वारे फाइल रीजन ते स्ट्रीमिंग सॉकेट असिंक्रोनसपणे हलवते.
+- `fs` फीचर चालू केल्यावर `LinuxFile` (`raw_fd` आणि `AsRawFd`) एक्सपोर्ट होते, `LinuxDriver` `FsDriver` अ‍ॅम्प्लेमेटेड, `Cap::direct_io` खरी, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` खाली `SyncMode::Data` आणि `SyncMode::Barrier` `IORING_FSYNC_DATASYNC` वापरतात, `epoll` खाली संबंधित `fdatasync`, `SyncMode::Full` `fsync` वापरतो), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, डीफॉल्ट `file_drop`, तसेच `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `fs` आणि `tcp` दोन्ही चालू असताना, `LinuxDriver` `SendFileDriver::send_file_raw` अ‍ॅम्प्लेमेटेड: `io_uring` कोर-आतन्य जोडी पायप कॅश करून `splice` द्वारे असिंक्रनसपणे फाइल क्षेत्राची हल्ला स्ट्रीमिंग सोकेटवर करतो, `epoll` त्याच झिरोकॉपी पाठवण्यासाठी `sendfile(2)` वापरतो.
+- `io_uring` फिक्स्ड बफर सपोर्ट करते: `register_buf_li` `IoSliceRaw` यादीने `IORING_REGISTER_BUFFERS` रजिस्टर करते, `file_read_fixed_at` आणि `file_write_fixed_at` स्लॉट इंडेक्सनुसार `READ_FIXED` / `WRITE_FIXED` वापरतात, प्रत्येक ट्रान्सफरमधील पॉज-लॉक व्यवहार टाळतात; `unregister_buf_li` अनरजिस्टर करते, ड्रायव्हर डिस्ट्रक्शनवेळी रिंग बंद करण्याआधी आपोआप अनरजिस्टर होते.
+- `register_buf_li` ही `unsafe` पद्धत आहे: रजिस्ट्रेशन कालावधीत बफर पत्ता आणि लांबी वैध राहिले पाहिजेत, रिलीज किंवा री-अ‍ॅलॉकेट करू नये. `epoll` बॅकएंडला फिक्स्ड बफर टेबल नाही, रजिस्ट्रेशन `Unsupported` परतवते, अनरजिस्ट्रेशन नॉप आहे.
 
 ### नॉन-Linux क्रॉस बिल्ड
 
-नॉन-Linux टार्गेट्समध्ये ड्रायव्हर, नेटवर्किंग व फाइल टाइप्स निर्यात होत नाहीत, फक्त `LinuxError` व `From<LinuxError> for io::Error` ठेवले जातात, त्यामुळे वरच्या वर्कस्पेसमध्ये macOS, Windows इत्यादी वातावरणात क्रॉस-प्लॅटफॉर्म कंपाइलेशन व तपासणी पूर्ण करता येते.
+नॉन-Linux टार्गेटवर ड्रायव्हर, नेटवर्किंग आणि फाइल टाइप्स एक्सपोर्ट नाहीत; crate शरीर रिकामे असते, ज्यामुळे वरच्या वर्कस्पेसला macOS, Windows इत्यादी पर्यावरणात क्रॉस-प्लॅटफॉर्म कॉम्पायल आणि चेक पूर्ण करता येते.

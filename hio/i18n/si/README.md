@@ -6,11 +6,11 @@ thread-per-core async runtime façade. යෙදුමක් මෙම crate එ
 
 ## මූලික ලක්ෂණ
 
-- Single dependency: යෙදුම `use hio::...` පමණක් ලියයි, backend සහ domain packages features මගින් statically assemble වේ; platform selection එක එක call එකට පමුවෙත.
+- තනි අවශ්‍යතාවය: යෙදුම `use hio::...` පමණක් ලියයි; පසුබද්ධ සහ ක්ෂේත්‍ර පැකේජ ලක්ෂණ මගින් ස්ථිතිකව සංයෝජනය කෙරේ, ප්‍රතිමා තේරීම හැම කැමකටම නොවැටේ.
 - Per-core exclusive: `Runtime` එකක core එකක් drive කරයි; tasks සඳහා `Send` අවශ්‍ය නොවේ; driver, buffer pool සහ queue thread අතර share නොකරයි.
 - Static platform aliases: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` compile-time දී target system එකට bind වේ; business code එම අනුව monomorphize වේ.
 - Hardware tiers: `RuntimeBuilder` presets සහ hardware probing අනුව ring depth, wait mode සහ blocking pool limit derive කරයි; `Runtime::profile` actual effective values වාර්තා කරයි.
-- Dual-mode entry: `Runtime::block_on` manual driving සඳහා; `#[hio::main]` සහ `#[hio::test]` compile-time දී single-core හෝ symmetric multi-core entry assemble කරයි.
+- ද්වි-මාදිලි ඇතුල්වීම: `Runtime::block_on` අත්කර ධාවනය, `#[hio::main]` සහ `#[hio::test]` සම්පූරණ කාලයේදී ඒක-කර්මකල හෝ සමමිතික බහු-කර්මකල ඇතුල්වීම සංයෝජනය කරයි.
 - Orthogonal features: network, file, DNS, TLS, HTTP, signals, channels, cross-core mesh සෑම එකක්ම gated; enable නොකළ layers dependency graph එකට ඇතුළත් නොවේ.
 - Bare-metal façade: `target_os = "none"` යටතේ `#![no_std]` + `alloc` භාවිතයෙන් compile වේ, domain types රැකගනී, host-specific `Runtime` ඉවත් කරයි.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` සහ `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) මගින් `macro` feature යටතේ re-export වේ. Default `mode = "master"`; `mode = "each"` දී සෑම core එකක්ම own copy එකක් execute කරයි, core 0 හි value ආපසු ලබා දේ.
+`#[hio::main]` සහ `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) විසින් `macro` ලක්ෂණය යටතේ නැවත ප්‍රතිනිෂ්පාදනය කෙරේ. පෙරනිමි `mode = "master"`; `mode = "each"` විට සෑම කර්මකලයකම එකක් ධාවනය කරයි, 0 සංඛ්‍යාත්මක කර්මකලයේ අගය ආපසු ලබා දේ.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Module re-exports
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` සහ `hio::tty` feature අනුව corresponding crate හි types expose කරයි. `hio::time` `sleep`, `timeout` සහ `interval` ලබා දේ; `hio::topo` topology probing, available core list සහ core pinning ලබා දේ.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` සහ `hio::tty` ලක්ෂණ අනුව අදාළ crate වර්ග ප්‍රදර්ශනය කරයි. `hio::time` මගින් `sleep`、`timeout` සහ `interval` පවරයි; `hio::topo` මගින් ආකාර ඡේදනය、භාවිතයට හැකි කර්මකල ලැයිස්තුව සහ කර්මකල බැඳීම පවරයි.
 
 ## Feature gating
 
 | Feature       | අමතරව enable වන                        | අලුත් capability                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Default       | `macro`                         | `Runtime`, platform aliases සහ macro entry                          |
-| `macro`    | නොම                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | නොම                              | `hio::sync` single-core sync primitives                             |
-| `mesh`     | නොම                              | `hio::mesh` cross-core scheduling                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` blocking සහ async channels                           |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | backend `net`                      | `hio::net` socket foundation                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP stream සහ listen                              |
-| `udp`      | `net`                           | `hio::udp` datagram සහ batch I/O                          |
-| `uds`      | `net`                           | `hio::uds` Unix domain socket                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` resolver                                    |
-| `fs`       | backend `fs`                       | `hio::fs` async file                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS stream                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP client                               |
+| `macro`    | නැත                              | `#[hio::main]`、`#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+| `sync`     | නැත                              | `hio::sync` ඒක-කර්මකල සමකාලීන මූලධර්ම                             |
+| `mesh`     | නැත                              | `hio::mesh` බහු-කර්මකල අර්ධාදායනය                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` අවහානික සහ අසමකාලීන චානල්                           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+| `net`      | පසුබද්ධ `net`                      | `hio::net` සෝකට් මූලිකය                                |
+| `tcp`      | `net`                           | `hio::tcp` TCP ගල සහ අනුවීක්ෂක                              |
+| `udp`      | `net`                           | `hio::udp` දත්තපත්‍ර සහ සමූහයෙන් යැවීම/ලැබීම                          |
+| `uds`      | `net`                           | `hio::uds` Unix වෘත්ත සෝකට්                             |
+| `dns`      | `net`、`udp`、`sync`            | `hio::dns` විසඳුම්කරු                                    |
+| `fs`       | පසුබද්ධ `fs`                       | `hio::fs` අසමකාලීන ගොනු                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ගල                                    |
+| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP ක්ලයන්ට්                               |
 | `req-json` | `req`                           | JSON request body                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` signal stream                                 |
-| `shm`      | `chan`                          | `hio::shm` shared memory                                  |
-| `watch`    | backend `watch`                    | `hio::watch` directory සහ mount watch                          |
-| `proc`     | backend `proc`                     | `hio::proc` subprocess                                   |
-| `tty`      | backend `tty`                      | `hio::tty` terminal info                                  |
+| `signal`   | `hio_signal`                    | `hio::signal` සංඥා ගල                                 |
+| `shm`      | `chan`                          | `hio::shm` බෙදාගත් මතකය                                  |
+| `watch`    | පසුබද්ධ `watch`                    | `hio::watch` වේලාව සහ බැඳීම් නිරීක්ෂණය                          |
+| `proc`     | පසුබද්ධ `proc`                     | `hio::proc` උප-ප්‍රත්‍යාය                                   |
+| `tty`      | පසුබද්ධ `tty`                      | `hio::tty` අන්ත තොරතුරු                                  |
 | `ext`      | `fs`, `net` extensions                | extended file සහ socket options                                 |
 | `pass`     | `uds`                           | Unix domain descriptor passing                                    |
-| `bare`     | `hio_bare`                      | bare-metal backend                                             |
+| `bare`     | `hio_bare`                      | බේර් මෙටල් පසුබද්ධය                                             |
 | `full`     | සියල්ල                            | full assembly                                             |
 
 `target_os = "none"` `bare`, `net`, `fs` සහ `watch` slices පමණක් allow කරයි: host-specific `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` සහ `mock` bare-metal එකේ available නොවේ; enable කළ විට `compile_error!` clear diagnostic එකක් දේ.

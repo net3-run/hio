@@ -6,11 +6,11 @@
 
 ## मुख्य विशेषताहरू
 
-- एकमात्र निर्भरता: एप्लिकेसनले `use hio::...` मात्र लेख्छ; ब्याकएन्ड र डोमेन प्याकेज फिचरद्वारा स्थिर रूपमा एकत्र गरिन्छ, प्लेटफर्म छनोट प्रत्येक कलमा नपर्ने गरी।
+- एकल निर्भरता: एप्लिकेशनले `use hio::...` मात्र लेख्छ, ब्याकएन्ड र डोमेन प्याकेजहरू फिचरमार्फत स्थिर रूपमा जडान गरिन्छन्, र प्लेटफर्म छनोट प्रत्येक कलमा गरिनु पर्दैन।
 - प्रत्येक न्यु विशिष्ट: एउटा `Runtime` ले एउटा न्यु चलाउँछ, टास्कहरूमा `Send` आवश्यक हुँदैन, ड्राइभर, बफर पूल र क्यु कुनै पनि थ्रेडमा सारिएनन्।
 - स्थिर प्लेटफर्म एलियास: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` कम्पाइल-टाइममा लक्ष्य सिस्टमसँग बन्धित हुन्छन्, व्यवसाय कूड यसअनुसार मोनोमोर्फाइज हुन्छ।
 - हार्डवेयर प्रोफाइल: `RuntimeBuilder` ले प्रिसेट र हार्डवेयर डटेक्सन अनुसार रिङ डेप्थ, पर्ल मोड र ब्लकिङ पूल सीमा निकाल्छ; `Runtime::profile` ले वास्तविक लागू मानहरू प्रतिवेदन गर्छ।
-- द्विमोड एन्ट्रीपాయిन्ट: `Runtime::block_on` ले हस्त-ड्राइभ गर्छ; `#[hio::main]` र `#[hio::test]` कम्पाइल-टाइममा सिङ्गल-न्यु वा सिमेट्रिक मल्टी-न्यु एन्ट्रीपాయిन्ट एकत्र गर्छन्।
+- दोहोरो-मोड प्रवेशद्वार: `Runtime::block_on` मार्फत म्यानुअल रूपमा सञ्चालन गरिन्छ, जबकि `#[hio::main]` र `#[hio::test]` ले कम्पाइल समयमा एकल-कोर वा सिमेट्रिक मल्टिकोर प्रवेशद्वार जडान गर्छन्।
 - प्रसथ-लम्ब फिचर: नेटवर्क, फाइल, DNS, TLS, HTTP, सिग्नल, च्यानल, क्रस-न्यु ग्रिड — प्रत्येक आफ्नै गेटेड हुन्छ; सक्रिय नभएको तह निर्भरता-चित्रमा पर्दैन।
 - बेयरमेटर फेसड: `target_os = "none"` मा `#![no_std]` + `alloc` ले कम्पाइल हुन्छ; डोमेन टाइपहरू राखिन्छ, होस्ट-विशिष्ट `Runtime` हटाइन्छ।
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` र `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ले `macro` फिचरअन्तरगत पुनर्निर्देश गर्छ। डिफोल्ट `mode = "master"`; `mode = "each"` मा प्रत्येक न्युले एउटा प्रति चलाउँछ, ०-न्युको मान फर्काउँछ।
+`#[hio::main]` र `#[hio::test]` लाई `macro` फिचर अन्तर्गत [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) ले पुनः निर्यात गर्छ। पूर्वनिर्धारित `mode = "master"` हुन्छ; `mode = "each"` हुँदा हरेक कोरमा छुट्टै प्रति चल्छ र 0 नम्बर कोरको मान फर्काइन्छ।
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### मोड्युल पुनर्निर्देश
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` र `hio::tty` ले फिचरअनुसार सम्बन्धित crate को टाइपहरू खुलाउँछन्। `hio::time` ले `sleep`, `timeout` र `interval` प्रदान गर्छ; `hio::topo` ले टोपोलोजी डटेक्सन, उपलब्ध न्यु सूची र CPU बन्धन प्रदान गर्छ।
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` र `hio::tty` ले फिचरअनुसार सम्बन्धित crate का टाइपहरू उपलब्ध गराउँछन्। `hio::time` ले `sleep`、`timeout` र `interval` उपलब्ध गराउँछ; `hio::topo` ले टोपोलोजी डिस्कभरी, उपलब्ध कोरहरूको सूची र कोर बाइन्डिङ उपलब्ध गराउँछ।
 
 ## फिचर गेटिङ
 
 | फिचर       | सह-सक्रिय                        | नयाँ क्षमता                                             |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | डिफोल्ट       | `macro`                         | `Runtime`, प्लेटफर्म एलियास र म्याक्रो एन्ट्रीपాయిन्ट                          |
-| `macro`    | कुनै छैन                              | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | कुनै छैन                              | `hio::sync` सिङ्गल-न्यु सिंक प्रिमिटिभ                             |
-| `mesh`     | कुनै छैन                              | `hio::mesh` क्रस-न्यु शेडुलिङ                                 |
-| `chan`     | `hio_chan/rt`                   | `hio::chan` ब्लकिङ र असमकालिक च्यानल                           |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | ब्याकएन्ड `net`                      | `hio::net` सोकेट बेसलाइन                                |
-| `tcp`      | `net`                           | `hio::tcp` TCP स्रोत र लिस्टर                              |
-| `udp`      | `net`                           | `hio::udp` डेटाग्राम र ब्याच पसंद-पठन                          |
-| `uds`      | `net`                           | `hio::uds` युनिक्स डोमेन सोकेट                             |
-| `dns`      | `net`, `udp`, `sync`            | `hio::dns` रिजोल्वर                                    |
-| `fs`       | ब्याकएन्ड `fs`                       | `hio::fs` असमकालिक फाइल                                   |
-| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS स्रोत                                    |
-| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP क्लाइन्ट                               |
+| `macro`    | छैन                              | `#[hio::main]`、`#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`、`MockRuntimeBuilder`、`run_each_mock` |
+| `sync`     | छैन                              | `hio::sync` एकल-कोर सिंक्रोनाइजेसन प्रिमिटिभहरू                             |
+| `mesh`     | छैन                              | `hio::mesh` क्रस-कोर शेड्युलिङ                                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ब्लकिङ र एसिन्क्रोनस च्यानलहरू                           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
+| `net`      | ब्याकएन्ड `net`                      | `hio::net` सकेटको आधार                                |
+| `tcp`      | `net`                           | `hio::tcp` TCP स्ट्रिम र लिसनिङ                              |
+| `udp`      | `net`                           | `hio::udp` डेटाग्राम र ब्याच प्रेषण-प्राप्ति                          |
+| `uds`      | `net`                           | `hio::uds` Unix डोमेन सकेट                             |
+| `dns`      | `net`、`udp`、`sync`            | `hio::dns` रिजल्भर                                    |
+| `fs`       | ब्याकएन्ड `fs`                       | `hio::fs` एसिन्क्रोनस फाइल                                   |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS स्ट्रिम                                    |
+| `req`      | `tcp`、`dns`、`tls`、`fs`       | `hio::req` HTTP क्लायन्ट                               |
 | `req-json` | `req`                           | JSON अनुरोध बडी                                          |
-| `signal`   | `hio_signal`                    | `hio::signal` सिग्नल स्रोत                                 |
-| `shm`      | `chan`                          | `hio::shm` साझा मेमोरि                                  |
-| `watch`    | ब्याकएन्ड `watch`                    | `hio::watch` डाइरेक्टोरी र माउन्ट मनिटरिङ                          |
-| `proc`     | ब्याकएन्ड `proc`                     | `hio::proc` उप-प्रक्रिया                                   |
+| `signal`   | `hio_signal`                    | `hio::signal` सिग्नल स्ट्रिम                                 |
+| `shm`      | `chan`                          | `hio::shm` साझा मेमोरी                                  |
+| `watch`    | ब्याकएन्ड `watch`                    | `hio::watch` डाइरेक्टरी र माउन्ट निगरानी                          |
+| `proc`     | ब्याकएन्ड `proc`                     | `hio::proc` चाइल्ड प्रोसेस                                   |
 | `tty`      | ब्याकएन्ड `tty`                      | `hio::tty` टर्मिनल जानकारी                                  |
 | `ext`      | `fs`, `net` एक्सटेंशन                | एक्सटेंडेड फाइल र सोकेट विकल्प                                 |
 | `pass`     | `uds`                           | युनिक्स डोमेन डिस्क्रिप्टर हस्तान्तरण                                    |
-| `bare`     | `hio_bare`                      | बेयरमेटर ब्याकएन्ड                                             |
+| `bare`     | `hio_bare`                      | बेयर-मेटल ब्याकएन्ड                                             |
 | `full`     | सबै                            | पूर्ण एकत्रीकरण                                             |
 
 `target_os = "none"` मा `bare`, `net`, `fs` र `watch` स्लाइस मात्र अनुमित छ: होस्ट-विशिष्ट `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` र `mock` बेयरमेटरमा उपलब्ध हुँदैनन्, सक्रिय गर्दा `compile_error!` ले स्पष्ट निदान दिन्छ।

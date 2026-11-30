@@ -42,7 +42,7 @@ pub use self::{
   conn::{ReqDriver, ReqTcp},
   default::{
     DefaultRequestBuilder, DefaultResponse, clear_default_client, delete, get, head,
-    install_default_client, post, put, request,
+    install_default_client, options, patch, post, put, request,
   },
   request::{AlpnPolicy, Body, HeaderPair, Method, Request, RequestBuilder, StatusCode},
   response::Response,
@@ -62,6 +62,31 @@ use crate::{
   mid::HeaderTarget,
   pool::ConnPool,
 };
+
+/// Declares the HTTP method convenience constructors once for both the typed
+/// client and the thread-local default client.
+///
+/// The macro is textual scoped, so `mod default` must stay declared after it.
+macro_rules! method_fn {
+  ($(
+    $(#[$doc:meta])*
+    client $name:ident = $variant:ident;
+  )*) => {$(
+    $(#[$doc])*
+    pub fn $name<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+      self.request(Method::$variant, url)
+    }
+  )*};
+  ($(
+    $(#[$doc:meta])*
+    default $name:ident = $variant:ident;
+  )*) => {$(
+    $(#[$doc])*
+    pub fn $name(url: impl Into<Box<str>>) -> DefaultRequestBuilder {
+      request(Method::$variant, url)
+    }
+  )*};
+}
 
 mod builder;
 mod conn;
@@ -142,39 +167,21 @@ impl<D: ReqDriver> Client<D> {
     Self::builder(driver).build()
   }
 
-  /// Starts a `GET` request.
-  pub fn get<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Get, url)
-  }
-
-  /// Starts a `POST` request.
-  pub fn post<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Post, url)
-  }
-
-  /// Starts a `PUT` request.
-  pub fn put<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Put, url)
-  }
-
-  /// Starts a `DELETE` request.
-  pub fn delete<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Delete, url)
-  }
-
-  /// Starts a `HEAD` request.
-  pub fn head<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Head, url)
-  }
-
-  /// Starts a `PATCH` request.
-  pub fn patch<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Patch, url)
-  }
-
-  /// Starts an `OPTIONS` request.
-  pub fn options<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
-    self.request(Method::Options, url)
+  method_fn! {
+    /// Starts a `GET` request.
+    client get = Get;
+    /// Starts a `POST` request.
+    client post = Post;
+    /// Starts a `PUT` request.
+    client put = Put;
+    /// Starts a `DELETE` request.
+    client delete = Delete;
+    /// Starts a `HEAD` request.
+    client head = Head;
+    /// Starts a `PATCH` request.
+    client patch = Patch;
+    /// Starts an `OPTIONS` request.
+    client options = Options;
   }
 
   /// Starts a request with an explicit method.

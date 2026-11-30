@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-የhio መስመረ ጊዜ ባፈር መሠረታዊ ደረጃ፣ ለአንድ-ኒውክሊየስ ኤቨንት ለውጥ ሳይክል የማመጣጠን ክምችት፣ ትክክል ቅርጽ፣ ያልሆነ አቶሚክ የቦቅ ባለቀበላ፣ ገጽ-ማመጣጠን ገጽ-ቁጥብ ፖል፣ እና ያለ-ጥቅል የማንበብ/የጽሕ ስብሰባ ይሰጣል።
+hio ግብሪያዊ ጊዜ የመቀመሪያ መሠረታዊ ሥርጭት፣ ለአንድ-ኑክላር ኤቫንት ሉፕ ውህደት ክምችት፣ አሳሳብ አሻሽት፣ ያልሆነ አቶሚክ ላክላል አባል፣ ገጽ-ውህደት ገጽ-ክፍያ ጉምረት፣ እና ያለ አጽናት የማነበብ/ጽሕፈት አባባሪ ያቀርባል።
 
-የተፈጸመ-አይነት የማንበብ/የጽሕ ይዞ በኪኔል ባፈርን የያዘበት ጊዜ፣ የተጠቃሚ ደረጃ የፍላጅ ጠቋሚ ላይ አይቆይም፤ ይዞ ሲመለስ ባፈሩ በትክክሉ ተመላሽ ይሰጣል። `hio_buf` እነዚህን ሁኔታዎች ወደ አይነት ይጣበቃል፤ አድራሻ በጊዜኛ ውስጥ ዋጋ፣ ባለቀበላ ሙሉ በሙሉ ሲወጣ እንደገና ይገነባል፣ መከላከል ወይም መለገስ ምንም ክፍያ አይፈጥርም።
+የማጠቃለያ ሥርዓት የማነበብ/ጽሕፈት ጥረቶች ኬርነል መቀመሪያን ገዢ ሳለ፣ የተጠቃሚ ሁኔታ ዘገና አባል አያቆይም፣ ተመልሶ መቀመሪያው ተመሳሳይ ሁኔታ ይመላሳል። `hio_buf` እነዚህን ግድቆች ወደ አይነት ይቀይራል፦ አድራሻ በኑግጠራት ውስጥ ዘወትር ይሆናል፣ ግብይት ሙሉ በሙሉ ይሰጣል እንዲሁም ይታባል፣ አልፋት ወይም ማሰራዝም አቅራኚ አያጣም።
 
 ## ዋና ለሳሪያዎች
 
@@ -12,30 +10,36 @@
 - አድራሻ ዋጋ፤ የተካፈለ ክምችት ለኪኔል ከመስጠት በፊት ወደ የጋራ ቁጥብ ይቀጥላል፣ ቶከን ሲያቀየር ጠቋሚው ወደ ማንኛውም አይገባም።
 - ትክክል ቅርጽ፤ ውጥ-ጊዜ በ `u32` ይቀመጣል፣ ድጋፍ ያለው ክፍጣት እንደገና አይከፍልም።
 - ያልሆነ አቶሚክ ሲጋጭ፤ በአንድ ኒውክሊየስ ውስጥ ቀላል ቁጥር ይጠቀማል፣ አቶሚክ መመሪያዎችን ይቆጥባል።
+- አሳሳብ ተለዋዋጭ አባል፦ `LocalBufMut` የጠቆምቶ `Backing` በመጠቀም "የቅጂ አቅራኚ" እና "የማከፋፈሊያ ራስ" በ 32 ባይት ውስጥ ይጥጋል፣ ቀደምት ምላሽ ሳለ በየቻል የመሠረት አድራሻ መስኬት አያስፈልግም።
+- አንድ ጊዜ አቅራኚ ማጠቃጠብ፦ `LocalBufMut::with_shared_cap` ራስ እና ክፍል በቀጥታ ይጫወታል፣ ከዚያ `freeze` ያለው ራስን ብቻ ይሰጣል፣ ሁለተኛ አቅራኚን ያስወግዳል።
+- ጥራት ያላቸው ክፍያዎች ስታቲስቲክስ፦ `BufPool::total_live_block_cnt` ሁሉንም ሁራዊ መጠን ተከታታይ በጠቀሙ ክፍያዎችን ይጠቅሳል።
 - ፖል ያለ-ግዕዝ ዝውውር፤ መገለል ባለቀበላን ብቻ ይያዛል፣ ቁጥቡ በመጨረሻው ቅርጽ ሲፈታ ይመለሳል።
 - ነፃ ጭማሪ፤ በንቁ ከፍተኛ ሙጫ መገጃጅ ያለው ገጽ-ገጻጅ ቅረጽ ወይም ደረት ገጽ ጭማሪ ይወስናል።
+- ገጽ መጠን አንድነት፦ `page_byte` ሂደት መሠረት ገጽን ያነባል፣ `io_align` መሠረት ገጽ እና `ALIGN_4K` ዋናውን ይወስዳል፣ `page_round_up` / `page_round_down` ለገጽ ክፍያ ማገናኛ እና ምላሽ ግፊት ይጠቀማሉ፤ Apple Silicon 16 KiB ገጾች እንደ 4 KiB አይቆጠሩም።
 - በመከላከል ባፈር አይጠፋም፤ ስብሰባው ስህተቱንና ባፈሩን በሉጉ ይመልሳል።
 - አማራይ `bytes`፤ `Bytes` እና `BytesMut` መከታተኛ ይሰጣል።
+- በራሱ `no_std` + `alloc`፦ ሳወን በኦፕሬቲንግ ሲስተም ተርገት እንኳን ይገመታል፣ `std` የመደበኛ ሰንጠረዥ ስሌታዎችን ብቻ ይጨምራል።
 
 ## ፋይል አወሳሰድ
 
 - `src/lib.rs`፤ ሞዱል መዋጥ፣ ሁሉም ብሄር አይነቶች ከክሬት ሥር ይገባሉ።
 - `src/error.rs`፤ `BufError` እና ወደ `io::Error` ሽግግር።
-- `src/sys.rs`፤ ፊጋር (private) ሲስተም ጠቋሚ፣ ትልቅ-ገጽ ምክረ-ጊዜ፣ ገጽ-ቁጥብ ገጻጅና ጭማሪ፣ ደረት-ገጽ ጭማሪ።
+- `src/sys.rs`፦ የገደብ ስርዓት ጥረቶች እና ገጽ መጠን ካሽ፣ ትላልቅ ገጽ ግንዛቤ፣ ገጽ ክፍያ ማገናኛ እና ልቀት፣ ቋሚ ገጽ ማጥፋት።
 - `src/raw.rs`፤ `IoPair`፣ እና አማራይ `bytes` ንክሕ ክርክር ስር `ByteBuf` እና `ByteBufMut`።
 - `src/aligned.rs`፤ `ALIGN_4K` እና `AlignedBuf`።
 - `src/slice.rs`፤ `Slice` እና የማንበብ/የጽሕ ሁለት-ወገን ክፍጣት ስፋት መረጃ `IoBufExt`፣ `IoBufMutExt`።
 - `src/local.rs`፤ `LocalBuf`፣ `LocalBufMut` እና ቶከን `LocalRaw`፣ `LocalMutRaw`።
 - `src/pool.rs`፤ `BufPool`፣ `PoolCfg`፣ `PooledBuf`፣ `PooledRaw`፣ `SizeClass` እና `CLASS_CNT`።
+- `src/managed.rs`፦ `ManagedBufPool` እና `ManagedBuf`፣ ለአውታራዊ ሁለተኛ የግባቢ መቀመሪያ ጥቅም ያገኛል፤ `new` በፍጠር ላይ `buf_len` ወደ መጠን ተከታታይ ይገልጻል እና ይከፍላል፣ `acquire` በቀጥታ እንደዚያን ደረጃ ክፍያ ይበዛል፣ ከፍተኛ ደረጃን ሲገፋ አይቻልም ይገልጻል።
 - `src/comb.rs`፤ አራት ስብሰባ መረጃ፣ እና `copy_managed` እና `copy_managed_pooled`።
 - `examples/buf_basic.rs`፤ ሙሉ የሚሠራ መጋለጫ።
 
 ## ጥቅም እና መገጣጠም
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! ለ `hio_buf` ዋና ሕብሪት ማሳያ፦ ውህደት ክምችት እና አሳሳብ አሻሽት፣ ያልሆነ አቶሚክ ላክላል አባል፣
+//! ገጽ-ውህደት ገጽ-ክፍያ ጉምረት፣ እና የተበዙ ሥርዓት አባባሪ፣
+//! ሁሉም በፍራግመንት ሞዴል አስተላላፊ ላይ ቀላል አንድ-ፋይል ገናታ ይነቅሳል።
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// በአሁኑ ገናታ `fut` ወደ ማጠቃለያ ይነቅሳል።
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// ከዚህ በታች ያለው ሁሉም ሞዴል አስተላላፊ ያለ ማብራት ይጨርቃል፣ አንድ ጭማሪ ሉፕ በቂ ነው።
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// ፍራግመንት ምንጭ፦ አንድ `read` ከ `frag` ባይት በላይ አይሰጥም።
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // ተጠያቂነት፦ ከክፍል ውስጥ `pos` ጀምሮ `take` ባይቶች ሊነበቡ ይችላሉ፣
+    // መዳረሻ መቀመሪያ `buf_cap()` ጽሕፈት ባይቶች ይይዛል።
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // ተጠያቂነት፦ ከላይ ያለው ቅዳራ ቀደም `take` ባይቶችን ተጠናቅቆታል።
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// ፍራግመንት መዳረሻ፦ አንድ `write` ከ `frag` ባይት በላይ አይቀበልም።
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // ተጠያቂነት፦ ከፍለጋ በኋላ ሁሉም ግብረ-ስሪታዊ መቀመሪያ አንድ ትክክለኛ መዝገብ ክፍል ላይ ይዛመዳል፣
+      // `take` በዚያ ማነብ ወሰን ውስጥ ይቀጥላል።
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // ተጠያቂነት፦ `raw` በዚህ ጥረት ውስጥ ያልተመለሰ ብቸኛው ጠቆሚ ነው።
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// የማከፋፈሊያ ምንጭ፦ `fill_buf` ከ `frag` ባይት ያነሰ ማስታረቅ ይበዛል።
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // ውህደት ክምችት እና አሳሳብ አሻሽት። `slice_mut` ጽሕፈት ማስታረቅ ያክፍታል፣
+  // `read_exact` ይሙላል፣ `into_inner` አባልነት ይመልሳል፣ ከዚያ `slice`
+  // ተጠናቅቆቻል መጀመሪያን ያነባል፣ ወደ ሁለተኛ አቅራኚ አይመለስም።
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // ሁለት ግብረ-ስሪታዊ መቀመሪያዎች ወደ አንድ ወርቀኝ-መገልብሽ ቬክተር ይቀራረባሉ፣ ለአንድ ጥረት ይጠቀማሉ።
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // ላክላል አባል። ተጠቃቅሟል መጀመሪያ እና ተጠቃቅሟል መጨረሻ ተመሳሳይ አቅራኚ ይካፈላሉ፣
+  // ቅርጫት ቅዳራ አያመጣም፣ ክፍያ ብቸኛ አባል ሲሆን ይወሰዳል።
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // ገጽ ክፍያ ጉምረት። ትንሹ ተገቢ ደረጃ ክፍያን ይፈልጋል፣ በፍራግመንት ማነብ ይሙላል እና ያለ ቅዳራ ይጠቃቅማል፤
+  // ተጠቃቅሟል አሻሽት ሲፈርስ ክፍያ ይመለሳል፣ ነፃ ገጽ ክፍያ ወሰን በቀጣይ ማጣጣጥ ጊዜ ያገለግላል።
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // የተበዙ አባባሪ። `read_exact` ፍራግመንት ምንጭን ይሙላል፣ `write_all` ፍራግመንት መዳረሻን ያጸጋግላል፣
+  // `copy_managed_pooled` የማከፋፈሊያ ማንቤያ ማስታረቅ በተመሳሳይ ጉምረት ክፍያ ይያዛል።
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-ሙሉ የሚሠራ መጋለጫ [examples/buf_basic.rs](../../examples/buf_basic.rs) ይመልከቱ።
+ሙሉ የሚሰራ ማሳያ [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) ይመልከቱ።
 
 ## መገጣጠም
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`፤ አቅም፣ ታይቶ-ረዝም እና ክፉ-ምጥ።
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`፤ የመጀመሪያ ባይት አድራሻ እና ታይቶ-ቅድመ-ፍታ።
 - `clear` / `truncate` / `set_len`፤ ሁሉንም ባይቶች ማደብቅ፣ ማጭመዝ፣ ታይቶ-ረዝምን ማስተካከል፤ `set_len` `unsafe` ነው፣ ከአቅም በላይ ሲሆን ወደ አቅም ይቀጠባል።
-- `hint_hugepage`፤ ኪኔል ይህን ክፍያ በትልቅ-ገጽ ለማድገ ይጠይቃል፣ `false` ያመጣጫ አልባት፣ የተፈጸመ፣ ወይም ለምክረ-ጊዜ ባይት አልባት ይገልጻል።
 
 ክፉ ዋጋ በአድራሻው `ALIGN_4K` ሆኖ የተዘጋ ጠቋሚ ይጠቀማል፣ ዜሮ-ረዝም ፍታ ተቀባይነት ይኖረዋል፤ `Deref`፣ `AsRef` እና `AsMut` ሁሉም ወደ ታይቶ-ቅድመ-ፍታ ይመልሳሉ። `IoBuf` ቶከን አድራሻ፣ አቅም እና ረዝም ነው፣ `IoBufMut` ሙሉውን አቅም ለኪኔል ይሰጣል።
 
 ### ትክክል ቅርጽ
 
-`Slice<B>` በታችኛው ባፈር ላይ `start..end` ይቆጥባል፣ ሁለቱን ውጥ-ጊዜዎች ወደ `u32` ይጭማራል፣ `Slice<Vec<u8>>` በትክክል 32 ባይት ነው፣ ድጋፍ ያለው ክፍጣት አይከፍልም።
+`Slice<B>` በንሥር መቀመሪያ ላይ `start..end` ይቀምጣል፣ ሁለቱ ልዩነቶች ወደ `u32` ይጭገ፣ `Slice<Vec<u8>>` በ 64 ቢት ተርግት ትክክሉ 32 ባይት፣ በ 32 ቢት ተርግት 20 ባይት፣ ዳግም መቅረጭ አቅራኚ አያስፈልግም።
 
 - `Slice::new` / `new_mut`፤ በመጀመሪያ ታይቶ-ቅድመ-ፍታና ጽሕ-አስችላ አቅም ጋር ክልል ይጠይቃል፤ ከክልል ውጭ `BufError::SliceOutOfBound` ይመልሳል፣ መጨረሻ ውጥ-ጊዜ በ `u32` ለማስገባት ከሚችልበት ጊዜ `CapOverflow` ይመልሳል።
 - `into_inner` / `as_inner` / `as_inner_mut`፤ ባለቀበላን መውሰን ወይም መጠቀም፣ በመጨረሻ ሁለቱ ከቅርጹ ውጭ ይወጣሉ።
 - `start` / `end` / `range`፤ ቅርጹ በታችኛው ባፈር ውስጥ ያለው አስተጓጎሊ ውጥ-ጊዜ።
-- `sub_slice` / `sub_slice_mut` / `flatten`፤ ክፍጣትን ቀጣይ ማድረግ፣ ወይም ሁለት-ደረጃ ቅርጾችን ወደ አንድ-ደረጃ መዋጣት።
+- `flatten`፦ ሁለት ደረጃ አሻሽቶችን ወደ አንድ ደረጃ ያጣምራል፣ ልዩነቶች ከውጭኛው መቀመሪያ ጋር ግንኙነት አላቸው።
 - `IoBufExt::try_slice` / `slice`፤ ሁሉንም ተጠቃሚ-ማንበብ ባፈር ቅርጽ መቀንጠር፣ `slice` ከክልል ውጭ ሲሆን ይጋጭል።
 - `IoBufMutExt::try_slice_mut` / `slice_mut`፤ ሁሉንም ጽሕ-አስችላ ባፈር ጽሕ-አስችላ ቅርጽ መቀንጠር።
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` ለኪኔል የሚሰጠው ቶከን ነው፤ `LocalBufMut` `into_raw` ታይቶ ቅድመ-ፍታውን ይሰጣል፣ `into_raw_mut` ሙሉውን አቅም ይሰጣል።
 
+### ገጽ መጠን እና ውህደት
+
+`ALIGN_4K` (4096) ቀጥተኛ I/O ያነሰ ውህደት ብቻ ነው፣ ከኬርነል መሠረት ገጽ ጋር እኩል አይደለም፦ Apple Silicon መሠረት ገጽ 16 KiB ነው፣ አንዳንድ arm64 Linux 64 KiB ነው። `PageArena` ማገናኛ ርዝሚያ፣ `discard_range` ምላሽ ግፊት እና ሁለተኛ ኦፊት `F_NOCACHE`/ቀጥታ ጽሕፈት ማስተካከያ በመሠረት ገጽ መሠረት መስራት አለባቸው።
+
+- `page_byte`፦ የአሁን ሂደት መሠረት ገጽ፣ በUnix ላይ `sysconf(_SC_PAGESIZE)` ይገልጻል፤ `feature = "std"` ሲጠቀም `OnceLock` በአንድ ጊዜ ብቻ ይከፍላል፣ `no_std + alloc` ግንባታ በእያንዳንዱ ፍለጋ ይጠይቃል፣ `OnceLock` አይጠቀምም፤ Windows፣ Miri እና ብላብ ማሽን ወደ `ALIGN_4K` ይመለሳሉ።
+- `io_align`፦ `ALIGN_4K.max(page_byte())`፣ ቀጥተኛ I/O እና መግለጫ ደረጃ ያለ-ካሽ ንብረት ይህን ደረጃ ይጠቀማሉ።
+- `page_round_up` / `page_round_down`፦ ርዝሚያን ወደ ሙል መሠረት ገጽ ወደ ላይ/ታች ያጠጋጋል፤ ወደ ላይ ያልፋት ወደ `usize::MAX` ይሰጋል፣ አቅራኚ ሲያስፈልግ ከገጽታ ማረጋገጫ ይወዳጃል።
+- `PageArena`፦ `try_new` ችሎታን ወደ ሙል መሠረት ገጽ ይጠጋጋል፣ `len` ሁልጊዜ መሠረት ገጽ ኢንቲጀር እጥፊት ነው፤ `discard_range` ወደ ውስጥ ወደ ሙል መሠረት ገጽ ብቻ ይቀነሳል፣ በገጾች ላይ ያለ ልዩነት ቡርሻ ገጽ ውሂብ አይጎዳም።
+
 ### ገጽ-ቁጥብ ፖል
 
 `SizeClass` አምስት-ደረጃ ቁጥብ መጠን ነው፣ `CLASS_CNT` 5 ነው።
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`፤ ቀጣይ-ናኖ-ሰከንድ ማጣት ይቀበላል፣ በሙሉ-ኤክስፖነንሻል ክፈፍተኛ ህጋ-ማዕበል አማካይ ከፍተኛ ሙጫን ይገምግማል፣ ነፃ ገጽ-ቁጥብ ክልሎች ገጻጅን ይሰብራል ወይም ደረት-ገጾችን በቦታው ይቀለጣል፣ የገጸው ቁጥር ይመልሳል።
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`፤ ተጠቃምታ ቁጥቦች፣ ገጣጠመ ገጽ-ቁጥብ ክልሎች እና ገጣጠሙ ባይቶች ቁጥር።
 - መቀጠፍ ሳጥን-ቁጥርን ብቻ ይጨምራል፤ የመጨረሻ ሳጥን ሲፈታ፣ ሙሉ በሙሉ ነፃ ገጽ-ቁጥብ ክልሎች በድንገት ይፈታሉ፣ ሲሞሉት ገጽ-ቁጥብ ክልሎች በመጨረሻ ቁጥቡ ሲመለስ በእራሱ ይፈታል።
-- `ReclaimHook` ያዳርጋል፣ `on_reclaim` ወደ `trim_idle_rss` ይጓጓዛል።
+- `PoolInner` `ReclaimHook` ያስፈጽማል፣ `BufPool` ማስተዳደሪ `on_reclaim` ወደ `trim_idle_rss` ያራራል።
+- `reclaim_weak`፦ ከፋፋሪ ጉምረት ሁኔታ ጋር የተያያዘ `Weak<dyn ReclaimHook>` ይመልሳል። ጌብ በገጽ ክፍያ ወሰን ጋር ይጸናል፣ ግራቪተር ማስተዳደሪ የግዣ ጌብ ሲያስጀምር ለ `Weak` ብቻ የሚገኘ `Rc<BufPool>` መጠበቅ አያስፈልግም።
 
 `PooledBuf` የተጠቀመ ጽሕ-አስችላ ቁጥብ ነው፣ መስራት፣ መገለል ወይም ቶከን መፍታት ቁጥቡን ወደ ገጽ-ቁጥብ ክልል ይመልሳል።
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`፤ ታይቶ-ረዝም፣ ቁጥብ መጠን፣ ደረጃ እና ረዝም ማስተካከል።
 - `as_slice` / `as_mut_slice` / `set_len`፤ ታይቶ ባይቶች እና `unsafe` ረዝም ማስተካከል።
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`፦ ሙሉ ክፍያ ያልተጀመረ አሻሽት እና የመጀመሪያ ባይት አድራሻ፣ በ `len` አይቆራጥም፤ headroom/tailroom ጠብቆ ያለ ጠያቂ በ `len` ዜሮ ሲሆን ማንኛውንም ልዩነት በቀጥታ ማግኘት ይችላል፣ በራሱ መሠረት አድራሻን መከፋል አያስፈልግም።
 - `freeze`፤ ታይቶ ባይቶችን ወደ `LocalBuf` ይቀይራል፣ ርዕሱ ወደ ሌሎች ርግሳ ያለው ቁጥብ-ርዕስ ይቀየራል፤ ፖል ሳጥኖች ሁሉ ሲፈቱም፣ የመጨረሻው ቅርጽ ሲፈታ ቁጥቡ ወደ ትክክለኛው ገጽ-ቁጥብ ክልል ይመለሳል፣ ክፉ ዋጋ በቀጥታ ይመለሳል።
 - `IoBuf`፣ `IoBufMut` እና `SetLen` ያዳርጋል፤ ቶከን `PooledRaw` ሙሉ ቁጥብ ይይዛል።
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`፡ `0..buf_cap()` የሚለውን ያሟላል፤ የመጀመሪያ ጊዜ ተመጣጣኝን በቀጥታ ለፍሰት ይሰጣል፣ `Slice` አይለበስም፣ ሲሟላ ይመለሳል፣ ማዕከላዊ ክፍል ወይም `Interrupted` ብቻ ወደ ቀጣይ ሳርክል ይገባል፤ አቅም ዜሮ ቢሆን በቀጥታ ይሳካል፣ ከ`u32::MAX` በላይ ቢሆን ከመግባት በፊት ይጠራጋላል፤ ምንጭ በፊት ቢያቪ ሲቀርፍ `UnexpectedEof`፣ ፍሰት ተመጣጣኝን ሲቀንስ `InvalidData` ይረዳል።
 - `write_all`፡ ሙሉውን የተነሳ ቀዳሚ ጭነት ይጻፋል፤ የመጀመሪያ ጊዜ በተመሳሳይ ሁኔታ ተመጣጣኝን በቀጥታ ያስረካል፣ በአንድ ጊዜ ሲጻፍ ይመለሳል፤ ተቀባዩ አንድ ፓይት እስኪወስድም `WriteZero` ይረዳል።
-- `write_vec_all`፤ በ `total_len` ሙሉውን መተላለፊያ ይጽራል፣ ገባ-ጊዜ ሲሆን በውስጣዊ ኩርሰር የተቀበሉ ባይቶች ይደብቃሉ፣ ቀጣይ ዙር ከትክክለኛው ቦታ ይቀጥላል።
+- `write_vec_all`፦ በ `total_len` መሠረት ሙሉ ቬክተርን ይጻፍ፣ ከፊት ጽሕፈት በውስጣዊ ማረጋገጫ ተቀባይ ባይቶች ይጠብቃል፣ ቀጣይ ንግግር ከትክክለኛ ሥፋት ይቀጥላል፤ `(ውጤት, ተቀባይ ባይቶች, ዋና ቬክተር)` ይመልሳል፣ ሲወድቅ ተጻፈረ መጀመሪያን እንዲሁ ይሰጣል፣ ጠያቂ በዚህ ምክንያት ሙሉ ተደጋጋሚ ማድረስ ይቻላል ወይ አይቻልም ይወስናል።
 - `read_exact_at`፤ በ `&self` ከ `off` ጀምሮ ቀጣይ-ማሰብ ማንበብ፣ ውጥ-ጊዜው ከግጭጥሞ ጋር ይቀድሳል፤ ውጥ-ጊዜዎች ድምር ከ `u64` ሲሳፋፍ `BufError::OffsetOverflow` ይሰጣል።
 - `write_all_at`፤ በ `&mut self` ቁጥ-ጠብቃ ማሰብ-ጽሕ፣ ተመሳሳይ ሳጥን ላይ ጽሕዎችን በላቀ እንቅፋት ያስቀርታል።
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` እና `copy_managed_pooled` ጋራ ተነባቢውን በእያንዳንዱ ክፍጣት ወጥፊ ይጽራሉ፤ ሥፋቱ ቅድመ-ማግባብሺ ይቅጠፋል፣ ከዚያ `consume` ሊዝ ይወስዳል፣ ከዚያ ጽሕ ይመላል፣ ስለዚህ ጽሕ ተነባቢውን የሞገድ-መካከል አይጠቀምም።
 
-- `copy_managed`፡ የመጀመሪያ ጊዜ ቋሚ 64 KB ያለራስ `LocalBufMut` ለቅጠት ይገባል፣ ከዚያ በኋላ ሁሉም ጊዜ `clear` በኋላ `put_slice` ይገባል።
+- ሁለቱም ተመሳሳይ ሉፕ ይካፈላሉ፦ የተያዘ ችሎታ ከአሁን ማስታረቅ ሲያነስ ዳግም ይፈላል፣ እንዲሁም ይጠቀማል፤ ማስታረቅ በመጀመሪያ ቅዳራ ወደ ጊዜያዊ ይግባና `set_len` ይሰራል፣ ከዚያ `consume` ይወዳጃል።
+- `copy_managed`፦ የመጀመሪያ ንግግር ጠጣር 64 KB ያለ-ራስ `LocalBufMut` ጊዜያዊ ይጫወታል።
 - `copy_managed_pooled`፤ የመጀመሪያ ዙር በሥፋት መጠን ከፖል ያነሰ መጠን ይሰጣል፣ ሥፋቱ ሲጨምስ ከፍተኛ በኩል ወደ `K64` ይወጣል፣ ከሁሉም ደረጃዎች በላይ ሲሆን `InvalidInput` ይሰጣል፤ ቅድመ-ማግባብሺው ከፖል ነው፣ ስህተት ወይም ማቆም ሲሆን በቀጥታ ይመለሳል።
 - ሁለቱም ለጽሕ ወዳኛው የተቀበሉትን ባይቶች ጠቅላላ ቁጥር ይመልሳሉ፣ ሲጋጭ ከ `u64` ሲሳፋፍ `InvalidData` ይሰጣል።
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`፤ `new`፣ `into_inner`፣ `as_inner`፣ እና ከ `Bytes` ሁለት-አቅጣጫ ሽግግር፤ `IoBuf` ያዳርጋል፣ ቶከኑ `Bytes` ብቻ ነው።
 - `ByteBufMut`፤ `new`፣ `with_cap`፣ `into_inner`፣ `as_inner`፣ `as_inner_mut`፣ `freeze`፤ `IoBuf`፣ `IoBufMut` እና `SetLen` ያዳርጋል፣ ጽሕ-አስችላ አድራሻ ሙሉውን አቅም ይሸፍናል።
 
+### ጥቅሶች እና ግንባታ ገብታ
+
+በራሱ `std` ይገጸፋል፤ ሲጠፋ በ `#![no_std]` + `alloc` ይገመታል፣ ሳወን በኦፕሬቲንግ ሲስተም ተርገቶች ላይ ለጥቅም ይገኛል።
+
+- `default = ["std"]`፦ የማዕከል ተግባር አይቀይርም።
+- `std`፦ `std::io::Error` ማስተካከያ ብቻ ይጨምራል፣ `hio_trait/std`፣ `thiserror/std` እና ምርጫዊ `bytes/std` ያሳድጋል።
+- `bytes`፦ `ByteBuf` እና `ByteBufMut` ይገፋል፤ `bytes` ራሱ በራሱ ጥቅሶችን ይጥፋል፣ ስለዚህ በ `no_std` ስርም ይጠቀማል።
+- Unix `libc` ግባው በራሱ ጥቅሶችን ይጥፋል፣ `--no-default-features` `#![no_std]` ግንባታ ስለዚህ ይጠቀማል።
+
+`std` ሳይኖር፣ `BufError` ወደ `hio_trait::IoError` ገና ሊቀየር ይችላል፣ `std::io::Error` ማስተካከያ ብቻ በገብታ ይቆጠባል። ብላብ ማሽን ተርግት ገጽ ክፍያ አቅራኚ ከጠቅላላ አቅራኚ `alloc_zeroed` ይገባል፣ ልቀት `dealloc` ይገባል፣ `discard_chunk` `false` ይመልሳል።
+
 ### ስህተቶች
 
-`BufError` ሦስት ቅጽ-ለውጦች አሉት፤ `CapOverflow { cap }`፣ `SliceOutOfBound { start, end, limit }` እና `OffsetOverflow { off, delta }`፤ ወደ `io::Error` ሲቀየር ሁሉም ወደ `InvalidInput` ይመጣጠናሉ።
+`BufError` `CapOverflow { cap }`፣ `SliceOutOfBound { start, end, limit }` እና `OffsetOverflow { off, delta }` ሦስት ቅጥጥር አሉት። `std` ሲገፋ ወደ `io::Error` ማስተካከያ በአንድነት ወደ `InvalidInput` ይገናኛል፤ በማንኛውም ጥቅሳት ጥምረት ወደ `hio_trait::IoError` ሊቀየር ይችላል።

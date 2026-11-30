@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-ຊັ້ນການແກ້ໄຂ DNS ຂອງ hio. ໃນ runtime ແອັສແຊັນໄຊຄູກໍ້ດຽວ, ມັນສຳເລັດການສອບຖາມໂດເມັນໂດຍບໍ່ສົ່ງການເອີ້ນແບບ blocking ສິງກຣີວ ເຊັ່ນ `getaddrinfo` ເຂົ້າໄປໃນ thread pool. socket ມາຈາກ [hio_net](https://docs.rs/hio_net), ສັນຍາ driver ການຮັບ-ສົ່ງມາຈາກ [hio_trait](https://docs.rs/hio_trait).
+ແຖບການແຍກຄວາມ DNS ຂອງ hio. ມັນສຳເລັດການຖາມ domain ໃນ async runtime ເຫຼືອໃຈດຽວ, ບໍ່ໄດ້ປຽບການສຳພັນ blocking ແບບ sync ເຊັ່ນ `getaddrinfo` ເຂົ້າ thread pool ແລ້ວ. socket ມາຈາກ [hio_net](https://docs.rs/hio_net), ໂປຣໂຕໂຄວ໌ driver ສຳລັບການສົ່ງ-ຮັບ ມາຈາກ [hio_trait](https://docs.rs/hio_trait).
 
 ພວກເຊັນ query ຖືກຂຽນລົງໃນ stack buffer ເກາະ, response ຖືກ parse ໃນພວກເຊັນເດີມ; ຜົນການແກ້ໄຂຖືກຖ້ວຍໄວ້ໃນ cache ຕາມ TTL ຢູ່ໃນ core, query ແບບ concurrent ທີ່ມີຊື່ດຽວກັນຈະສົ່ງພວກເຊັນເຄືອຂ່າຍພຽງຄັ້ງດຽວ. ໂດເມັນ dual-stack ຖືກ parse ແບບ parallel ຕາມ RFC 8305 ຕັ້ງ `A` ກັບ `AAAA`, ຈາກນັ້ນໃຊ້ລາຍການ address ແບບຂ້າມກັນເພື່ອແຂ່ງເສັມ connection.
 
 ## ຂໍ້ເອກະລັກຫຼັກ
 
-- ການ encode/decode ທີ່ບໍ່ໃຊ້ heap: `encode_query` ຂຽນ question ລົງໃນ stack array ຂະໜາດ 512 byte, `decode_reply` ຕັດສອບ response ໃນທີ່ດຽວ. compression pointer ກຳນົດໃຫ້ກະແດງພຽງທາງຫຼັງພໍດີ, ຈຳນວນຄ້າງ, ຂອບເຂດເປົ້າໝາຍ ແລະ ຄວາມຍາວຊື່ມີ ceiling ຕັ້ງ, pointer loop ທີ່ມີພາດຈະໄດ້ຮັບ `PointerLoop` ຫຼື `MalformedPkt`.
+- ເອກອັດສະໄໄຄັງບໍ່ໃຊ້ heap: `encode_query` ຂຽນ question ເຂົ້າ stack array 1232 ແບັດ, ນຳ EDNS0 OPT record ຕົວເລກ UDP payload 1232 ແບັດ; `decode_reply` ວິດຈາງ response ໃນບ່ອນຕົວແລະກຸ້ມ OPT. compression pointer ຮັບສະເພາະການກະໂດນຫຼັງ, ຈຳນວນການກະໂດນ, ຈຳກັດ target ແລະ ລະຍະນາມ ມີຂີດເໜືອ, pointer ລູບປັ່ນມະຫານຈະໄດ້ `PointerLoop` ຫຼື `MalformedPkt`.
 - TTL cache ສະໜິດ: doubly-linked LRU ທີ່ມີ ceiling ເກາະ, slot ຖືກຖອນໃຊ້ຈາກ free list, ຫຼັງຈາກຮອດ ceiling ຈະບໍ່ຂະຫຍາຍຕໍ່. ລາຍການແຕ່ລະຕົວບອກໄລຍະ expire ເກນ, 1 Hz eviction hook ຈະລ້າລາຍການທີ່ໝົດອາຍຸ.
 - ການຮວບຮວມ query ທີ່ກຳລັງດຳເນີນ: query ແບບ concurrent ທີ່ມີ `(ໂດເມັນ, ປະເພດ)` ເດີມກັນຈະແບ່ງຫຼາຍ `Notify` ດຽວ, ຜູ້ເອີ້ນທຳອິດເທົ່ານັ້ນຈະເຂົ້າເຖິງເຄືອຂ່າຍ, ຜູ້ເອີ້ນອື່ນຈະອ່ານຜົນດຽວກັນຫຼັງຈາກຖືກ wake. ເມື່ອ leader ຖືກ cancel, ຜົນ timeout ຈະຖືກ publish ເຊັ່ນດຽວກັນ, ຜູ້ມາຫຼັງຈະບໍ່ hang ຄົງ.
-- ການແຂ່ງ dual-stack: ສອບຖາມ `AAAA` ແລະ `A` ທັງສອງຖ້ວມກັນກ່ອນ, ແກນທີ່ສຳເລັດຈະຖືກໃຊ້ທັນທີ; ເມື່ອ `A` ສຳເລັດກ່ອນ, ແກນອື່ນຈະໄດ້ຮັບ 50 millisecond ເພື່ອຂັບຕໍ່, ເມື່ອແກນດຽວລົ້ມ ຫຼື ໜ້າວ່າ, ແກນອື່ນຈະຕໍ່ສູງຮອດ timeout ຂອງ query ຂອງມັນເອງ, ບໍ່ຍອມພາຍໃນເຫດການລົ້ມຂອງແກນດຽວ. ເມື່ອເສັມ connection, ລາຍການ address ຖືກວາງຮຽງແບບ IPv6, IPv4 ຂ້າມກັນ, ເລີ່ມລອງແຕ່ລະຕົວດ້ວຍ interval 250 millisecond; ເມື່ອ in-flight attempt ດຽວລົ້ມ, ຈະເລີ່ມ address ຕໍ່ໄປທັນທີ, ຜົນສຳເລັດທຳອິດຈະ cancel ທຸກໆຕົວທີ່ຍາບ ແລະ ຖອນ socket ຂອງມັນ.
-- ເສັ້ນທາງ UDP ແລະ TCP ສອງແບບ: response ເລື້ອຍໆໄປທາງ UDP; ເມື່ອ active feature `tcp` ແລະ driver ຕັ້ງ `TcpDriver`, response ທີ່ມີ truncated flag ຈະປ່ຽນເປັນ TCP query ທີ່ມີ two-byte length prefix ອັດຕະໂນມັດ.
-- ການຕັ້ງຄວາມລະບົບ: `load_system_cfg` ຕັດສອບ `/etc/resolv.conf` ແລະ `/etc/hosts`. ເມື່ອໄຟລ໌ບໍ່ມີ, ຈະ fallback ເປັນ `127.0.0.1:53` ແລະ ຕາຕະລາງ host ໜ້າ, ໃນ sandbox ແລະ Miri ສະພາບການຈະເປັນດຽວກັນ.
+- ການແຂ່ງໂຕ້ dual-stack: ຖາມ `AAAA` ແລະ `A` ກວດດຽວກັນ. ເມື່ອ `A` ສຳເລັດກ່ອນ `AAAA` ຈະໄດ້ເວລາກະໂດນ 50 ມິນລິວິດ; ເມື່ອ `AAAA` ສຳເລັດກ່ອນ `A` ສືບຕໍ່ຖາມ, ເພາະຫຼັງຈາກທັງໝົດ IPv6 ແລ້ງມີພຽງ IPv4 ລາຍການທີ່ສາມາດກູ້ໄດ້. ແລ້ງ 1 ໂຕ້ ຫຼື ບໍ່ມີຕົວ ແລ້ງໂຕ້ອື່ນສືບຕໍ່ລໍຖ້າຈົນຖາມຂ້າງຕົນເອງເກີນເວລາ, ບໍ່ຖອນຕົນເອງເກີນເວລາຕົວມະຫານ. ເວລາສ້າງ connection ຈັດຕັ້ງ IPv6, IPv4 ແລ້ວສະຫຼັບກັນ, ກະໂດນການທົດລອງເລີ່ມ 250 ມິນລິວິດ; ເວລາການທົດລອງດຽວຢູ່ໃນກາງແລ້ງ ລວງການທົດລອງ address ຕໍ່ໄປ, ການສຳເລັດ connection ທຳອິດຈະຫຍຸດທັງໝົດໜ້າທີ່ແລ້ງ ແລະ ກູ້ socket.
+- UDP ແລະ TCP ສອງແບັງເກັ່ງ: ຄຳຕອບປົກກະຕິໄປ UDP, ອາຍື່ນະມະດີ server socket ແລະ ແຖກຈັບ server ໃຊ້ຮ່ວມກັນ; ເມື່ອເປີດ `tcp` feature ແລະ driver ຕັ້ງຄ່າວ `TcpDriver`, ຄຳຕອບທີ່ມີ truncation ລະຫັດຈະປ່ຽນລົມ TCP query ທີ່ມີ 2-ແບັດ length ໜ້າກັນ.
+- ຕັ້ງຄ່າລະບົບ: `load_system_cfg` ໃນ Unix ງິດຈາງ `/etc/resolv.conf` ແລະ `/etc/hosts`; ໃນ Windows ງິດຈາງ `%SystemRoot%\System32\drivers\etc\hosts`, ແລະ ສະເໝີເພີ່ມ loopback address ຂອງ `localhost`. ເມື່ອໄຟລ໌ບໍ່ມີ ກູ້ໄປ `127.0.0.1:53` ແລະ ລາຍການ host ບໍ່ມີ, ລະດົກການໃນ sandbox ແລະ Miri environment ກໍ່ແມ່ນຄືກັນ.
 
-## ໂຄງສ້າງ module
+## ແບບຈຳລອງໄຟລ໌
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` ແລະ ການປ້ອງກັນ compression pointer.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` ແລະ `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU slot table ແລະ ການຮວບຮວມ query ທີ່ກຳລັງດຳເນີນ.
-- `src/resolver.rs`: `Resolver`, ຫ້າງດູແລຕາຕະລາງ host, cache, UDP query ແລະ TCP fallback.
+- `src/resolver/`: `Resolver`, ຊຸ່ນໂປຣໂຕໂຄວ໌ ລາຍການ host, ແຖກຈັບ, UDP query ແລະ TCP ກູ້; `mod.rs` ສະພາບໝູ່ໃດ ແລະ ເຂດໄຮ່ query ດຽວ, `future.rs` ຄຳຕອບທີ່ພ້ອມ ຫຼື ຍັງບໍ່ພ້ອມ, `udp.rs` ແລະ `tcp.rs` ເປັນສອງແບັງເກັ່ງສົ່ງ.
 - `src/eyeball.rs`: ລາຍການ address ແບບຂ້າມກັນ, ການແຂ່ງ parse dual-stack ແລະ ການແຂ່ງເສັມ connection.
 - `examples/dns_resolve.rs`: ຕົວຢ່າງຄົບຖ້ວນສະແດງການແກ້ໄຂ, ລາຍການ address ແບບຂ້າມກັນ ແລະ ການແຂ່ງ.
 
-## ຕົວຢ່າງການໃຊ້
+## ການໃຊ້ ແລະ ເຂດໄຮ່
 
 ຕົວຢ່າງຄົບຖ້ວນທີ່ run ໄດ້ຕໍ່ໄປນີ້ເຊື່ອມກັບ `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! ແຍກຄວາມ domain dual-stack ແລະ ເລີ່ມການແຂ່ງໂຕ້ຕໍ່ address ທີ່ໄດ້.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! ໂປຣແກຣມ ປິ່ນໃນ deterministic memory backend: ໜ້າທີ່ 1 ຫຼິ່ນໂຮງ ສະເໜືອ, ການແຍກຄວາມ ງິດຈາງ ມັນ ເໜືອ ລາຍການ real ຜ່ານ simulated
+//! network ສົ່ງ-ຮັບ datagram real, executor ໃຫ້ simulated clock ເພີ່ມຂຶ້ນ. ດັ່ງນັ້ນ ຕາລັດ address ທີ່ພ້ອຍອອກມາ ທຸກ
+//! platform ກໍ່ຄືກັນ.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! ເມື່ອເປີດ `--features tcp`, ຕົວຢ່າງຈະຜ່ານ [`hio_dns::connect_happy`] ກໍ່ແຍກຄວາມ
+//! ແລະ ສ້າງ connection: ມັນຈະໃຊ້ TCP retry UDP ຄຳຕອບທີ່ຕັດ, ກໍ່ໃຊ້ການແຂ່ງໂຕ້ຄືກັນ.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// ເລກ port ຂອງຕົວຢ່າງ connection.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL ຂອງແຕ່ລະຄຳຕອບທີ່ຕົວຢ່າງ server ພ້ອຍ.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// ເປີດ ແລະ ຫຼິ່ນ stream socket ທີ່ຍັງບໍ່ bind.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// bind datagram socket ຢູ່ loopback ເລກ port ບໍ່ຄືນ.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// ສ້າງ response flag word, ສາມາດຕັ້ງ truncation ລະຫັດໄດ້.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// echo question ຂອງ `query`, ແລະ ເພີ່ມ loopback address ຄຳຕອບ 1 ຕົວ.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT ທີ່ຢູ່ປາຍ query ບໍ່ຖືກ echo ເຂົ້າ response.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// ຕອບ `A` ດ້ວຍ `127.0.0.1`, ຕອບ `AAAA` ດ້ວຍ `::1`, ຈົນກວ່າ loop ຖືກ drop.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## API ການແກ້ໄຂ
 
-`Resolver::resolve` ຕາມລຳດັບຕາຕະລາງ host, TTL cache, ການຮວບຮວມ in-flight, UDP query, ກັບຄືນລາຍການ address ທີ່ຕ້ອງການປະເພດ. ໂດເມັນຈະຖືກປ່ຽນເປັນ lowercase ແລະ ຫານຈຸດທ້າຍ; IP literal ຈະກັບຄືນຕົວມັນເອງ.
+`Resolver::resolve` ງິດຈາງຕາມ ລາຍການ host, TTL cache, ການປະສົມທີ່ຍັງໃນກາງ, UDP query, ຕອບ address list ຂອງຊະນິດທີ່ຖາມ `AddrList` (`SmallVec<[IpAddr; 4]>`, ຕາມປົກກະຕິ 1-4 address ບໍ່ໃຊ້ heap). Domain ຈະປ່ຽນເປັນ lowercase ແລະ ຍ້ອງປາຍ dot ອອກ; IP literal ຈະຕອບຕົນເອງກົດ.
 
-`Resolver::resolve_auto` ໃຊ້ໄດ້ເມື່ອ active feature `tcp`. ມັນໄປເສັ້ນ UDP ດຽວກ່ອນ, ເມື່ອຮັບ truncated flag ຈະປ່ຽນໃຊ້ TCP query ອັດຕະໂນມັດ, ແລະ ຂຽນຜົນຄົບໃສ່ cache ດຽວກັນ.
+`Resolver::resolve_one` ເປັນ sync single-address probe ຂອງລາຍການ host ດຽວກັນ: ເມື່ອນາມໄດ້ normalize ແລ້ວ ແລະ ແຕ່ງການມີພຽງ address 1 ຕົວຂອງຊະນິດທີ່ຖາມ ຈະຕອບ `IpAddr` ກົດ, ບໍ່ຕັ້ງ future, ເໝາະສຳລັບ caller ທີ່ຮູ້ວ່າຕ້ອງການພຽງ address ໜຶ່ງ; ກໍ່ຕົນ ຕອບ `None`, ໃຫ້ `resolve` ສືບຕໍ່ຖາມ cache ແລະ network.
+
+ມັນຕອບ `ResolveFuture`: ລາຍການ host single-address hit ຍ້ອງ skip ການ normalize ນາມ, ເພີ່ມພຽງ address 1 ຕົວ ແລະ ຕັ້ງຕົວຕອບໃນ initial poll, ການຖາມ ແລະ ການຕັ້ງຕົວ ຖືກ inline ເຂົ້າ caller; cache ຫຼື ລາຍການ host ອື່ນ hit ກໍ່ຕອບກົດໃນ initial poll; ສະເພາະເມື່ອຕ້ອງຖາມຈິງຈຶ່ງມີ boxing ແລະ ສຳພັນ overhead, ແລະ network state machine ເປັນ trait object box, ລາຍລຸດ future ບໍ່ carry ແຜ່ນ concrete type parameter ຕໍ່ໄປ.
+
+`Resolver::resolve_auto` ໃຊ້ໄດ້ເມື່ອເປີດ `tcp` feature. ມັນເລີ່ມໄປ UDP path ດຽວກັນ, ເມື່ອຮັບ truncation ລະຫັດ ຈະປ່ຽນລົມ TCP query ກົດ, ແລະ ຂຽນຜົນຜະລິດສ່ວນບໍ່ຕັດໃສ່ cache ດຽວກັນ; ພາຍໃນ kernel ທີ່ຕັດ datagram ຈຳນວນສູງ ໄປຕາມ buffer ຕົນເອງ ແລະ ດັ່ງນັ້ນບໍ່ມີ truncation ລະຫັດ ແຕ່ບໍ່ສາມາດ decode, ກໍ່ປ່ຽນລົມ TCP.
+
+`Resolver::resolve_txt` ຖາມ TXT record ແລະ ຕອບທັງໝົດ text chunk ຂອງແຕ່ລະ record. TXT ບໍ່ແມ່ນ address ຄຳຕອບ, ດັ່ງນັ້ນບໍ່ເຂົ້າ address cache.
 
 `connect_happy` ກໍ່ຜ່ານ `Resolver::resolve_auto` ເພື່ອແກ້ໄຂ address dual-stack, ດັ່ງນັ້ນ truncated UDP response ຈະໄປ TCP ກ່ອນ, ຈາກນັ້ນຈຶ່ງເຂົ້າການແຂ່ງເສັມ connection.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## API encode/decode
 
-`QType` ສະແດງ `A` ຫຼື `AAAA`. `encode_query` ຂຽນ recursive query ຕົວໃນ 512 byte array ຂອງ caller ແລະ ກັບຄືນຄວາມຍາວ; `decode_reply` ຕັກສອບ transaction ID, response bit ແລະ compression pointer, ຕັດເອົາ truncated flag, minimum TTL ແລະ address records.
+`QType` ເປັນ `A`, `AAAA` ຫຼື `TXT`. `encode_query` ຂຽນ recursive query ທີ່ມີ EDNS0 OPT ໃສ່ caller ຂອງ 1232-ແບັດ array ແລະ ຕອບ length; `decode_reply` ປ້ອນ transaction number, response ລະຫັດ ແລະ compression pointer, ປັດ truncation ລະຫັດ, ເຫຼັກ TTL ແລະ address record ອອກ. `decode_txt_li` decode TXT record ຂອງ datagram ດຽວກັນ.
 
 ## API ການຕັ້ງຄວາມ
 
-`DnsCfg` ຖ້ວຍ name server list, ຕາຕະລາງ host, timeout ຕໍ່ໂຕ ແລະ ຈຳນວນ retry rounds. Default timeout 250 millisecond, retry ສອງຮອບ.
+`DnsCfg` ຫ້າມ server list, ລາຍການ host, ເວລາຂ້າງ timeout ແລະ ຈຳນວນ retry round. ຕາມປົກກະຕິ timeout 250 ມິນລິວິດ, retry 2 ເທື່ອ. `with_host_map` ຮັບຄ່າທີ່ປ່ຽນເປັນ `AddrList` ໄດ້, ຜົນຂອງ `HashMap<String, Vec<IpAddr>>` ແລະ `parse_host_file` ສາມາດສົ່ງເຂົ້າກົດໄດ້.
 
 `parse_resolv_conf` ແລະ `parse_host_file` ເປັນ text parsing ຟັງຊັນເທົ່ານັ້ນ, ບໍ່ເຂົ້າເຖິງ filesystem. `load_system_cfg` ຕັດສອບໄຟລ໌ platform ແລະ ໃສ່ຄວາມຕັ້ງ; ເມື່ອໄຟລ໌ບໍ່ມີ, ຈະຮັກສາ loopback server ແລະ ຕາຕະລາງ host ໜ້າ.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` ສ້າງ target address list ແບບຂ້າມກັນລະຫວ່າງ IPv6 ກັບ IPv4.
 
-`race_resolve` ແກ້ໄຂ address ສອງແກນແບບ parallel, ແກນທີ່ເຖິງກ່ອນຈະຖືກໃຊ້ທັນທີ, ແກນອື່ນຈະໄດ້ຮັບ 50 millisecond ເພື່ອຂັບຕໍ່.
+`race_resolve` ແຍກຄວາມ address ສອງຊະນິດພ້ອມກັນ. ເມື່ອ `A` ເຖິງກ່ອນ `AAAA` ຈະໄດ້ເວລາກະໂດນ 50 ມິນລິວິດ; ເມື່ອ `AAAA` ເຖິງກ່ອນ `A` ສືບຕໍ່ໃຊ້ງານ, ຫ້າມ IPv4 fallback list.
 
 `race_connect` ເລີ່ມ connection attempt ແຕ່ລະຕົວຕາມ interval ທີ່ກຳນົດ, ເມື່ອຜົນສຳເລັດທຳອິດກັບຄືນ, ຈະ cancel ທຸກໆຕົວທີ່ເຫຼືອ.
 

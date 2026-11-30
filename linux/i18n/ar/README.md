@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-خلفية نظام لينوكس لتشغيل hio، مُنفَّذة مباشرةً على واجهة النواة الأولية لـ `io_uring`، توفّر لحلقة تنفيذ النواة المفردة: اكتشاف البنية، الاستيقاظ الهجين، حقول الملفات الثابتة، TCP، تشفير TLS على مستوى النواة، المعالجة الدفعية لـ UDP وتجميع التقسيمات، مقابس Domain الخاصة بنظام Unix، وعمليات الملفات غير المتزامنة.
+خادم Linux لبيئة تشغيل hio، يوفِّر حلقة أحداث `io_uring` بنمط الاكتمال وحلقة أحداث `epoll` بنمط الجاهزية معًا، مقدِّمًا لِحلقات التنفيذ أحادية النواة: استكشاف البنية، استيقاظًا عبر الخيوط، فتحات ملفات ثابتة، TCP، TLS في النظام، معالجة دفعات وتجميع تقطيع UDP، واسات مجال Unix، ومبادئ ملفات غير متزامنة.
 
-الطلبات النواة من النوع المُكمَّل تحتفظ بالحواجز وحالة الوصف حتى عودتها، بينما لا تنتمي أي خيوط نظام عادية إلى أي حلقة. تثبّت `hio_linux` مثال الحلقة والحُقُول قيد التنفيذ وخِزانة الحواجز على نواة عمل مفردة، ولا تشارك عبر الخيوط سوى مقبض الاستيقاظ `LinuxWake`؛ يُفضَّل الاستيقاظ عبر راية استيقاظ ذرّية مشتركة، ويمكن لنواة العمل ضمن نفس العملية تسليم أحداث الإكمال مباشرةً عبر حلقة الرسائل.
+تختار حزمة النشر الواحد الخادم تلقائيًّا حسب بيئة التشغيل: الأنظمة الأحدث تستخدم `io_uring`، بينما تعود الأنظمة الأقدم أو الحاويات المقيدة إلى `epoll`. تشارك حلقتا الأحداث نفس مجموعة الأنواع العامة، `LinuxDriver` وكل المقابض عدّات مرمية على مستوى الخادم وقت الترجمة، فلا تحتاج طبقة البروتوكول إلى معرفة بالتنفيذ الفعلي.
+
+تبقى طلبات النظام بنمط الاكتمال حائزةً على حالة المخزن والمعرِّفات حتى عودتها، بينما لا تنتمي خيوط النظام العادية إلى أي حلقة. تُثبِّت `hio_linux` أمثلة الحلقات والفتحات الجارية وجمع المخازن على نواة عاملة واحدة، وتشارك عبر الخيوط مقبض الاستيقاظ `LinuxWake` فقط؛ يعطي الاستيقاظ الأولوية لعلامة اليقظة الذرّية المشتركة، وتستطيع نوى التشغيل في نفس العملية استثمار أحداث الاكتمال مباشرة عبر حلقة الرسائل.
 
 ## المزايا الأساسية
 
+- تكيّف تلقائي بين خادمين: يميّز `LinuxBackend` بين الوضع التلقائي والإجبار على `io_uring` والإجبار على `epoll`؛ يخزِّن الوضع التلقائي نتيجة الاستكشاف في مخزن مؤقت ثلاثي الحالة على مستوى العملية (غير معروف، متاح، غير متاح). عند عدم المعرفة يتحقق من `io_uring_disabled` ثم ينشئ حلقة فعلية، يَسجِّل النجاح متاحًا والرفض قدرائيًّا غير متاح؛ عند التوفر ينشئ الحلقة مباشرة، وإن عُبِّئت وقت التشغيل يُغيَّر السجل إلى غير متاح؛ عند عدم التوفر يهبط مباشرة إلى `epoll`. عجز الموارد اللحظي لا يُسبِّب سوى الهبوط دون تعديل المخزن المؤقت.
+- عند الفشل يهبط فورًا: إذا أرجعت `io_uring_setup` قيمة `ENOSYS` أو `EPERM` أو `EACCES` أو `EINVAL` تُسجَّل غير متاحة دائمًا ويُتحوَّل إلى `epoll`؛ لا تستكشف الأنظمة التي `io_uring_disabled=2`. الأخطاء الأخرى غير العجز اللحظي تُمرَّر كما هي دون تخزين مؤقت.
+- المقابض بين الخادمتين تُبلِّغ خطأً فوريًّا: تسليم واسات أو ملفات من حلقة `epoll` إلى مُشغِّل `io_uring` يُرجِع `InvalidInput`، ولا تُلمَس معرِّفات لا تنتمي إلى تلك الحلقة.
 - واجهة نواة بلا غلاف: تُرتَّب عناصر طابور التسليم وعناصر طابور الإكمال ورأس الحلقة المشتركة على مستوى بايت وفق ABI النواة، مع تحقق عبر ادعاءات الحجم والإزاحة وقت التجميع، دون المرور بمكتبة غلاف ثالثة.
 - تفاوض تدريجي على الميزات: عند تهيئة الحلقة، تُستَخدَم علامات `EINVAL` تراجعًا حسب مستوى دعم إصدار النواة؛ يُستَكشف كودُ العمليات وتُسجَّل مُعرِّفاتُ الحلقة بأقصى قدر ممكن، مع التراجع إلى المسار العام عند النقصان.
 - استيقاظ هجين عبر النوى: تحفظ `LinuxWake` راية الاستيقاظ و`eventfd` ومعرّف الحلقة الهدف؛ عندما لا تكون النواة الهدف في سبات، لا تُستدعى أي مكالمة نظام. يُفضَّل عبر نوى العمل التسليم بدون مقبض عبر `IORING_OP_MSG_RING`، مع تراجع الخيوط العادية إلى `eventfd`.
@@ -17,41 +20,43 @@
 - بحث وحيد عن الخانة: يستخدم حدث الاكتمال استدعاءً واحدًا لـ `get_checked_mut` للتحقق من الجيل واكتساب الخانة معًا، وتُستبعد عمليات الاكتمال المُحرَّرة أو منتهية الصلاحية مباشرةً دون إعادة استعلام الجدول.
 - تدمير متزامن: تشارك `LinuxFile` و `LinuxSock` نواة واحدة من `Rc<OwnedFd>`، حيث تحمل كل عملية جارية نسخةً مُكرَّرةً؛ يحرّر `Drop` بأمان عبر `file_drop` / `sock_drop` الافتراضيَين في خيط الاستدعاء دون طابور مهام.
 - استرجاع خمول مشروط: يُشعَر `has_dirty_reclaim` بالصواب فقط عند ظهور صفحات قابلة للاسترجاع في الطبقة، أو تسجيل خطاف استرجاع، أو تجاوز المخزن المرحّل حدّ الاحتفاظ؛ فيمكن لحلقة الخمول أن تنتظر بلا حدودٍ دون دوران خامل.
-- شرائح ميزات متعامدة: تُجمَّع ميزات `net` و`tcp` و`udp` و`uds` و`fs` و`ktls` بشكل مستقل عبر بوابات تجميع؛ الأهداف غير لينوكس تُجمَّع بشكل طبيعي، مع تصدير `LinuxError` فقط.
+- مقاطع ميزات متعامدة: `uring`، `poll`، و`net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` يتحكَّم في ترجمتها كلٌّ على حدة؛ تُترجَم أهداف غير Linux كحزمة فارغة، مما يضمن إكمال المناطق العليا فحصها عبر المنصات.
+- استكشاف العتاد والبيئة: يقرأ وحدة `tune` `topology/core_type` و`cpu_capacity` للتمييز بين نوى الأداء/الكفاءة (عند غياب الملف أو عدم معرفة القيمة تُعامل كلها كـ Perf)، ويتتبَّع سلسلة السّلف في cgroup v2 لهذه العملية عبر `cpu.max` (أو `cpu.cfs_quota_us` تحت تثبيت v1 `cpu,cpuacct`) لتحديد حصة المعالج، ويحدِّد وضع توفير الطاقة من مستوى منصة ACPI أو حالة البطارية؛ تجمِّع `profile_env` النتائج في `ProfileEnv`. توفِّر `probe_eff_cpu_li` قائمة نوى الكفاءة ضمن نفس جولة الاستكشاف، وتقيَّد `confine_eff_cpu` عمال الانسداد بتلك المجموعة، وتضبط `bind_local_numa` `MPOL_PREFERRED` لعقدة NUMA أول نواة مسموح بها، ومن يملك بنية جاهزًا يستخدم `bind_local_numa_node` لتعيين العقدة مباشرةً؛ عند عدم دعم النظام أو نقص الصلاحيات أو خروج العقدة عن الحد تُرجِع `false` دون فشل.
+- مبادئ Linux مشتركة: البنية، الساعة، محرك الإشارات، مسح المجلدات الدفعاتي، اشتقاق العمليات، الذاكرة المشتركة، مراقبة الملفات، وTLS في النظام تُنفَّذ مركزيًّا في [hio_linux_sys](https://docs.rs/hio_linux_sys)؛ هذا الـ crate يقوم فقط بربط العقود وإعادة التصدير.
 
 ## بوابات الميزات
 
-| اسم الميزة           | التفعيل المرتبط                 | القدرات الجديدة                                                                                                                       |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| ميزات افتراضية فارغة | لا شيء                          | `LinuxPlatform`، `LinuxDriver`، `LinuxWake`، `LinuxTopo`، `LinuxClock`، `LinuxError`                                                  |
-| `net`                | لا شيء                          | جدول حقول ملفات ثابتة متناثرة، `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf`                                          |
-| `tcp`                | `net`                           | تنفيذ `TcpDriver`، استقبال مُدار عبر حلقة الحواجز (بما في ذلك إعادة التعبئة عند `ENOBUFS`)، والتراجع عن الكتابة بلا نسخ عبر `SEND_ZC` |
-| `ktls`               | لا شيء (يتطلب تفعيل `tcp` معًا) | تثبيت المفاتيح عبر `SOL_TLS` / `TCP_ULP` وتنفيذ `AsKtlsFd`                                                                            |
-| `udp`                | `net`                           | تنفيذ `UdpDriver`، إرسال واستقبال دفعة من 64 حزمة، تجميع تقسيمات GSO/GRO، ومسار سريع غير حاسم للاندفاعات                              |
-| `uds`                | `net`                           | تنفيذ `UdsDriver`، اتصال غير متزامن عبر مسارات `AF_UNIX` والمقابس التجريدية                                                           |
-| `fs`                 | لا شيء                          | `LinuxFile`، قراءة وكتابة ثابتة عبر `FsDriver`، `O_DIRECT`، `fsync`/`fdatasync`، تخصيص مسبق وإدارة المجلدات                           |
+| اسم الميزة | يُفعَّل معها | القدرات الجديدة |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| الميزات الافتراضية | `uring`، `poll` | اختيار أيٍّ من الخادمتين |
+| `uring` | لا شيء | حلقة `io_uring` بنمط الاكتمال، وأوامر الحلقة الخام `op_code` |
+| `poll` | `hio_epoll` | حلقة `epoll` بنمط الجاهزية |
+| `net` | لا شيء | `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf` مشتركة بين الخادمتين؛ جدول فتحات الملفات الثابتة في `io_uring` |
+| `tcp` | `net` | `TcpDriver`؛ استلام مُدار بحلقة التخزين في `io_uring` (مع إعادة تعبئة `ENOBUFS`) و`SEND_ZC`، وإرسال واستلام مُدار بالجاهزية في `epoll` |
+| `ktls` | لا شيء | تثبيت المفاتيح عبر `SOL_TLS` / `TCP_ULP`؛ عند تفعيل `tcp` معًا، يُنفِّذ `LinuxSock` سمة `AsKtlsFd` |
+| `udp` | `net` | `UdpDriver`، إرسال واستلام دفعات حتى 64 حزمة ومسار سريع غير محجوز للانفجارات؛ إضافة إلى تجميع التقطيع GSO/GRO في `io_uring` |
+| `uds` | `net` | تنفيذ `UdsDriver`، إنشاء اتصالات غير متزامنة وإرسال واستلام عبر مسارات `AF_UNIX` والواسات المحجوبة |
+| `fs` | لا شيء | `LinuxFile`، `FsDriver` للقراءة/الكتابة عند إزاحة محددة، `O_DIRECT`، `fsync`/`fdatasync`، تخصيص مسبق وإدارة المجلدات |
+| `signal` | لا شيء | `SignalDriver`، `LinuxSignal`؛ معالج `sigaction` وفتحة معرِّف الاستيقاظ مشتركتان بين الخادمتين |
+| `shm` | لا شيء | `ShmDriver` و`LinuxShm` |
+| `proc` | لا شيء | `ProcSpawnDriver`، `proc_spawn` و`proc_kill` |
+| `tty` | لا شيء | `TtyDriver` و`LinuxRawGuard` |
+| `watch` | لا شيء | `WatchDriver`، مراقبة المجلدات، انتظار إنهاء العمليات وانتظار معرِّفات خام |
 
-عند تفعيل `fs` و`tcp` معًا، ينفّذ `LinuxDriver` بالإضافة `SendFileDriver` لنقل بدون نسخ من الملف إلى المقبس عبر `splice` مع خزانة أنابيب.
+مطلوب تفعيل `uring` أو `poll` على الأقل، وإلا فشل ترميز هدف Linux. عند تفعيل `fs` و`tcp` معًا، يُنفِّذ `LinuxDriver` سمة `SendFileDriver` إضافيًّا: `io_uring` يستخدم `splice` عبر مجموعة أنابيب، و`epoll` يستخدم `sendfile`.
 
 ## تخطيط الملفات
 
+يحتفظ هذا الـ crate بطبقة اختيار الخادم والمقابض المنقولة فقط؛ يقع تنفيذ حلقتي الأحداث في الـ crate الخاص بكل خادم.
+
 - `src/lib.rs`: تنظيم الوحدات، بوابات الميزات، والتصديرات العامة على مستوى جذر crate.
-- `src/error.rs`: `LinuxError` وتحويلها إلى `io::Error`.
-- `src/topo.rs`: تحليل البنية عبر `LinuxTopo` (مع مراعاة حصص cgroup/cpuset) و`LinuxClock`.
-- `src/uring/abi.rs`: هياكل نواة `io_uring` والثوابت و`op_code` وغلاف استدعاءات النظام.
-- `src/uring/ring.rs`: إسناد ذاكرة الحلقة وتقدّم مؤشرات التسليم والإكمال.
-- `src/uring/mod.rs`: تنفيذ حلقة الأحداث لـ `LinuxPlatform` و`LinuxDriver`.
-- `src/wake.rs`: تنفيذ الاستيقاظ `LinuxWake` عبر راية استيقاظ ذرّية، `eventfd`، وحلقة الرسائل.
-- `src/cancel.rs`: آلة حالات الإلغاء والاستعادة لـ `UringOp` و`OpFuture` وعمليات المهلة الزمنية.
-- `src/net.rs`: حقول ملفات ثابتة متناثرة، `LinuxSock`، `UnboundSock`، `LinuxBufPool`، و`NetDriver`.
-- `src/bufring.rs`: حلقة الحواجز المسجَّلة في النواة `PbufRing` واستعادة الحقول.
-- `src/tcp.rs`: `TcpDriver`، الإرسال والاستقبال المتجهي، وإنشاء اتصال عبر `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: استقبال مُدار، شفء ذاتي عند `ENOBUFS` في حلقة الحواجز، وإرسال بدون نسخ عبر `SEND_ZC`.
-- `src/ktls.rs`: هياكل مفاتيح `SOL_TLS` و`install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`، ترميز وفكّ رسائل تحكم GSO/GRO، والتراجع التلقائي عند نواة غير مدعومة.
-- `src/uds.rs`: `UdsDriver` واستعادة مُعرِّفات الاستقبال المتّهمة بالتشابك.
-- `src/fs.rs`: `LinuxFile` و`FsDriver` مع كامل عمليات الملفات والمجلدات والمزامنة غير المتزامنة.
-- `src/splice.rs`: إدارة خزانة أنابيب وتنفيذ `SendFileDriver`.
+- `src/tune.rs`：أنواع نوى P/E وقائمة نوى الكفاءة، حصة المعالج عبر cgroup، وضع توفير الطاقة، واستكشاف الربط المحلي لـ NUMA.
+- `src/select/mod.rs`：اختيار `LinuxBackend`، استكشاف مرة واحدة، وتحويلة اتفاقيات `LinuxDriver` / `LinuxWake` / `LinuxPlatform` وعدّات المقابض.
+- `src/select/net.rs`：`UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf`، وتثبيت `LinuxSock` كـ `AsKtlsFd` بالمفتاح.
+- `src/select/tcp.rs`، `udp.rs`، `uds.rs`، `fs.rs`، `ext.rs`، `mount.rs`：تحويل اتفاقيات كل مشغِّل حسب الخادم الحالي إلى `io_uring` أو `epoll`.
+- تُنفَّذ البنية، الساعة، محرك الإشارات، مسح المجلدات الدفعاتي، اشتقاق العمليات، الذاكرة المشتركة، مراقبة الملفات، وTLS في النظام عبر hio_linux_sys؛ يعيد جذر الـ crate تصدير `LinuxTopo`، `LinuxClock`، `mono_now_ns`، `LinuxSignal`، `LinuxShm`، `LinuxDirWatch` وواجهات kTLS فقط.
+- تنفيذ `io_uring` بنمط الاكتمال (ABI النظام، الحلقة، الإلغاء، الاستيقاظ، الواسات، حلقة التخزين، ومبادئ الملفات) يقع في [hio_uring](https://docs.rs/hio_uring).
+- تنفيذ `epoll` بنمط الجاهزية يقع في [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: عرض الاستيقاظ عبر الخيوط، العمليات الفارغة غير المتزامنة، وإرجاع حواجز المهلة الزمنية.
 
 ## الاستخدام والواجهات
@@ -59,7 +64,7 @@
 المثال الكامل القابل للتشغيل أدناه يقابل `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! استيقاظ مختلط، عمليات فارغة غير متزامنة، وإرجاع مخزن مؤقَّت بمهلة على حلقة أحداث Linux واحدة.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// عرض تشغيلي.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // العمليات الفارغة الخام وفتحات المهلة موجودة فقط في الخادم بنمط الاكتمال.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // خيوط النظام العادية لا تحمل حلقة، لذا يمكنها فقط زيادة عداد الأحداث.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // تُنجز العمليات الفارغة غير المتزامنة عبر نفس الحلقة.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // تُبقي المهلة المخزن نشطًا، وتُرجعه كما هو عند الانتهاء.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### اختيار الخادم
+
+- يكتشف `LinuxBackend::Auto` تلقائيًّا افتراضيًا: تُعطى الأولوية لمتغير البيئة `HIO_LINUX_BACKEND`، ثم يقرأ `/proc/sys/kernel/io_uring_disabled`، وأخيرًا يتحقق باستدعاء `io_uring_setup` حقيقي واحد؛ الحلقة التي أُنشئت بنجاح تُستخدَم مباشرةً دون إنشاء حلقة استكشاف إضافية.
+- يقبل `HIO_LINUX_BACKEND` القيم `auto`، `uring`، `io_uring`، `epoll`، و`poll`، والقيم الأخرى تُرجِع `InvalidInput`.
+- يفرض `LinuxDriver::with_backend` خادمًا صراحةً؛ إذا طُلب خادم لم يُدرَج في البناء تُرجِع `Unsupported`.
+- تُرجِع `LinuxDriver::backend` القيمة الفعلية المستخدمة: `IoUring` أو `Epoll`.
+- تُكافئ `LinuxPlatform::new_driver` عن `LinuxDriver::new`، وتستخدم وضع الاكتشاف التلقائي.
+
 ### السائق الأساسي والاستيقاظ عبر النوى
 
 - ينفّذ `LinuxPlatform` الواجهة `Platform`، وينشئ عبر `new_driver` كائن `Rc<LinuxDriver>` مرتبطًا بالخييط الحالي مع `LinuxWake` قابل للتسليم بين الخيوط.
-- يطبّق `LinuxDriver` تنفيذ `IoDriver` (`submit_wait`، `flush_submit`، `reclaim_idle`، `has_dirty_reclaim`، `local_wake`)، ويوفّر `nop`، `timeout_with_buf`، `submit_nop`، `submit_poll_in`، `take_slot_res` بالإضافة إلى طرق مراقبة الحالة (`setup_flag`، `feat_flag`، `supports_op`، `ring_registered`، `no_iowait`، `live_slot_cnt`، `live_page_cnt`، `msg_wake_cnt`، `event_wake_cnt`).
-- ينفّذ `LinuxWake` الواجهة `RemoteWake`؛ تُستدعى `wake` من خيوط النظام العادية، بينما تُفضِّل `wake_from_core` التسليم المباشر عبر حلقة الرسائل عندما يحمل الخيط المُستدعِ السائق.
+- يُنفِّذ `LinuxDriver` سمة `IoDriver` (`submit_wait`، `flush_submit`، `reclaim_idle`، `has_dirty_reclaim`، `local_wake`)، ويوفِّر `nop`، `timeout_with_buf`، `submit_nop`، `submit_poll_in`، `take_slot_res`، بالإضافة إلى طرق مراقبة الحالة (`setup_flag`، `feat_flag`، `supports_op`، `ring_registered`، `no_iowait`، `live_slot_cnt`، `live_page_cnt`، `msg_wake_cnt`، `event_wake_cnt`). لا يحتوي خادم `epoll` على فتحات حلقة خام، فتُرجِع طرق المراقبة صفرًا أو `false`، وتُرجِع طرق الإرسال `Unsupported`.
+- يُنفِّذ `LinuxWake` سمة `RemoteWake`؛ تُستخدَم `wake` من الخيوط العادية، وتُعطي `wake_from_core` الأولوية للاستثمار المباشر عبر حلقة الرسائل عندما يملك الخيط الداعي المُشغِّل وطرفا الاتصال كلاهما `io_uring`، وإلا تعود إلى `eventfd`.
 - يتعرّض `op_code` على ثوابت أكواد عمليات `io_uring` المستخدمة في مسابر داخلية.
 
 ### اكتشاف البنية والساعة
@@ -142,10 +156,10 @@ fn main() {}
 
 يتطلب تفعيل ميزة `net`.
 
-- تغليف `UnboundSock` لمعرّف مقبس أساسي غير مرتبط بحلقة `io_uring` محددة (ينفّذ `AsRawFd` و`AsFd`، ويمكن عرض عائلة البروتوكول والنوع عبر `domain` / `sock_type`)، مع إمكانية نقله إلى نواة الهدف عبر `sock_adopt`.
-- يحمل `LinuxSock` فهرس حقل ملف ثابت اختياري (`fixed_idx`، `raw_fd`، `detach_fd`، `domain`، `sock_type`)؛ عند فكّ التملك، يُسجَّل الحقل ويُغلق المُعرِّف تلقائيًا.
-- توفّر `LinuxBufPool` و`LinuxManagedBuf` حواجز استقبال مُدارة على ساحة صفحات؛ تدعم تسجيل حلقة الحواجز في النواة (`pbuf_active`، `enobuf_cnt`، `alloc`، `live_buf_cnt`، `live_arena_cnt`، `mapped_byte_cnt`، `buf_cap`، `buf_len`).
-- يطبّق `LinuxDriver` تنفيذ `NetDriver` (`sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new`، `sock_close`، `sock_drop` الافتراضي)، ويوفّر واجهات مراقبة جدول الملفات الثابت والاستطلاع (`fixed_fd_cap`، `fixed_fd_live_cnt`، `fixed_fd_active`، `submit_poll_sock`).
+- يغلف `UnboundSock` معرِّف الواسة الأساسية غير المرتبطة بعد بحلقة أحداث محددة (يُنفِّذ `AsRawFd` و`AsFd`، وتُستخدَم `domain` / `sock_type` لاستعراض عائلة البروتوكول والنوع)، ويمكن نقلها إلى النواة المستهدفة عبر `sock_adopt`.
+- يتكوَّن `LinuxSock` من متغيِّر `io_uring` أو `epoll`، ويوفِّر `raw_fd`، `domain`، `sock_type`، و`detach_fd`؛ متغيِّر `io_uring` يملك أيضًا فهرس فتحة الملف الثابت `fixed_idx`، وعند تفكيك الملكية تُسجَّل الفتحة تلقائيًّا ويُغلق المعرِّف.
+- توفِّر `LinuxBufPool` و`LinuxManagedBuf` تخزين استلام مُدار عبر ساحة صفحات، مع مراقبة `buf_cap`، `buf_len`، `live_buf_cnt`، `live_arena_cnt`، `mapped_byte_cnt`؛ متغيِّر `io_uring` يملك أيضًا `pbuf_active`، `enobuf_cnt`، وتخصيصًا مباشرًا `alloc`، ومتغيِّر `epoll` يُستأجر حسب الحاجة عبر تلميح بايتات النظام.
+- يُنفِّذ كلٌّ من الخادمتين في `LinuxDriver` سمة `NetDriver` (`sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new`، `sock_close`، و`sock_drop` الافتراضي)؛ مراقبة جدول الملفات الثابت (`fixed_fd_cap`، `fixed_fd_live_cnt`، `fixed_fd_active`) تُرجِع صفرًا في `epoll`.
 
 ### نقل TCP وتشفير النواة
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### عمليات الملفات والإرسال بدون نسخ
 
-- عند تفعيل ميزة `fs`، تُصدَّر `LinuxFile` (`raw_fd` و `AsRawFd`)، ويطبّق `LinuxDriver` تنفيذ `FsDriver`، معيّدًا فحص `direct_supported`، `file_open`، `file_read_at`، `file_write_at`، `file_sync` (`SyncMode::Data` و `SyncMode::Barrier` عبر `IORING_FSYNC_DATASYNC`)، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، `file_drop` الافتراضي، وكذلك `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
-- عند تفعيل `fs` و`tcp` معًا، ينفّذ `LinuxDriver` `SendFileDriver::send_file_raw`؛ تُخزَّن أنابيب مُجمَّعة على مستوى النواة ويُشغَّل نقل نطاقات الملفات إلى مقبس تيار بشكل غير متزامن عبر `splice`.
+- عند تفعيل ميزة `fs`، يُصدَّر `LinuxFile` (`raw_fd` و`AsRawFd`)، ويُنفِّذ `LinuxDriver` سمة `FsDriver` مع `Cap::direct_io` حقيقيًا، `file_open`، `file_read_at`، `file_write_at`، `file_sync` (في `io_uring` يتبع `SyncMode::Data` و`SyncMode::Barrier` مسار `IORING_FSYNC_DATASYNC`، وفي `epoll` يُقابلهما `fdatasync`، بينما `SyncMode::Full` يتبع `fsync`)، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، و`file_drop` الافتراضي، بالإضافة إلى `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+- عند تفعيل `fs` و`tcp` معًا، يُنفِّذ `LinuxDriver` سمة `SendFileDriver::send_file_raw`: `io_uring` يُخزِّن أنابيبًا زوجية داخل النواة وينقل مقاطع الملف بشكل غير متزامن إلى واسات التدفق عبر `splice`، بينما `epoll` يستخدم `sendfile(2)` لإتمام نفس الإرسال بدون نسخة.
+- يدعم `io_uring` التخزين الثابت: يسجِّل `register_buf_li` قائمة `IoSliceRaw` عبر `IORING_REGISTER_BUFFERS`، وتعمل `file_read_fixed_at` و`file_write_fixed_at` حسب فهرس الفتحة عبر `READ_FIXED` / `WRITE_FIXED`، مما يوفِّر نفقة قفل الصفحات في كل نقل؛ يسجِّل `unregister_buf_li` إلغاء التسجيل، وعند تفكيك المُشغِّل يُنفَّذ الإلغاء تلقائيًّا قبل إغلاق الحلقة.
+- `register_buf_li` هي طريقة `unsafe`: يجب أن تظل عناوين وأطوال مناطق التخزين سارية أثناء التسجيل، ولا يجوز تحريرها أو إعادة تخصيصها. لا يحتوي خادم `epoll` على جدول تخزين ثابت، فيُرجِع التسجيل `Unsupported`، والإلغاء عملية فارغة.
 
 ### تجميع متقاطع غير لينوكس
 
-لا تُصدَّر أنواع السائق أو الشبكة أو الملفات في الأهداف غير لينوكس، وتُحفظ فقط `LinuxError` و`From<LinuxError> for io::Error`، لضمان قيام مناطق العمل الأعلى بإتمام التجميع والفحص عبر المنصات (macOS، Windows، وغيرها).
+لا تُصدَّر أنواع المُشغِّلات والشبكات والملفات على أهداف غير Linux، ويتكوَّن جسم الـ crate من فراغ، مما يضمن أن المناطق العليا يمكنها إكمال الترميز والفحص عبر المنصات في بيئات مثل macOS وWindows.

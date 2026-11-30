@@ -6,11 +6,11 @@ Iga kiht aktiveeritakse vajaduse järgi: võrk (TCP/UDP/UDS), failid, DNS, TLS, 
 
 ## Põhiomadused
 
-- Üks sõltuvus: rakendus kirjutab ainult `use hio::...`; backend ja domeenipakid koostatakse omaduste järgi statisitselt, platvormivalik ei ulatu igaule kutsele.
+- Üks sõltuvus: rakendus kirjutab ainult `use hio::...`, tausta- ja domeenipakid koostatakse staatiliselt featurega, platvormi valik ei toimu iga kutsu korral.
 - Iga tuumale eraldatud: üks `Runtime` ajab ühte tuuma; ülesanded ei nõua `Send`, draiver, puhveripood ja jardi ei läbi teisi lõimeid.
 - Statisitsed platvormialiased: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` seotakse koostamisel sihtmärgisüsteemiga; ärikood monoteerib vastavalt sellele.
 - Raudvara profiil: `RuntimeBuilder` tuletab eelvaatete ja raudvara tuvastuse põhjal ringi sügavuse, ooteviisi ja blokeeritud poodi piiri; `Runtime::profile` raporteerib tegelikult kehtivad väärtused.
-- Kaksmoodne sisepunkt: `Runtime::block_on` käivitab ajurakku käsitööna; `#[hio::main]` ja `#[hio::test]` koostavad koostamisel ühe tuuma või sümmeetrika mitmetuumalist sisepunkti.
+- Kahe režiimi sissepend: `Runtime::block_on` juhitakse käsitsi, `#[hio::main]` ja `#[hio::test]` koostavad kompileerimisel ühetuumse või sümmeetrilise mitutuumse sissependi.
 - Ortogoonaalsed omadused: võrk, failid, DNS, TLS, HTTP, signaalid, kanalid ja tuumadevaheline mesh on eraldi juhitud; mittetoimivad kihid ei kuulu sõltuvuste grafi.
 - Palja raudvara faad: `target_os = "none"` all kompilertakse `#![no_std]` + `alloc` abil, säilitatakse domeenitüübid ja eemaldatakse peremeesle spetsiifiline `Runtime`.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ja `#[hio::test]` eksporteerib [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) `macro` omaduse all. Vaikimisi `mode = "master"`; `mode = "each"` korral jookseb iga tuum oma eksemplari ja tagastab tuuma 0 väärtuse.
+`#[hio::main]` ja `#[hio::test]` edastatakse uuesti [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) poolt `macro` feature all. Vaikimisi `mode = "master"`; kui `mode = "each"`, jookseb iga tuum oma eraldi eksemplariga ja tagastatakse 0. tuuma väärtus.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Moodulite uuesti eksport
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` avaldavad omaduste järgi vastavate crate'ide tüübid. `hio::time` pakub `sleep`, `timeout` ja `interval`; `hio::topo` pakub topoloogia tuvastust, saadavate tuumade nimekirja ja tuumakinnitust.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` avavad omadustest sõltuvalt vastavad crate tüübid. `hio::time` pakub `sleep`, `timeout` ja `interval`; `hio::topo` pakub topoloogia tuvastust, vabade tuumade loendi ja tuuma sidumist.
 
 ## Omaduste juhtimine
 
 | Omadus | Kaasavõetud | Uued võimekused |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Vaikimisi | `macro` | `Runtime`, platvormialiased ja makro sisepunktid |
-| `macro` | Puudub | `#[hio::main]`, `#[hio::test]` |
-| `mock` | `hio_mock` | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync` | Puudub | `hio::sync` ühe tuuma sünkroonelemendid |
-| `mesh` | Puudub | `hio::mesh` tuumadevaheline ajastus |
-| `chan` | `hio_chan/rt` | `hio::chan` blokeerivad ja asünkroonsed kanalid |
-| `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
-| `net` | Backend `net` | `hio::net` pistikute alus |
-| `tcp` | `net` | `hio::tcp` TCP voog ja kuulaja |
-| `udp` | `net` | `hio::udp` andmesõnumid ja massiline saatmine/vastuvõtt |
-| `uds` | `net` | `hio::uds` Unixi domeeni pistikud |
-| `dns` | `net`, `udp`, `sync` | `hio::dns` resolvents |
-| `fs` | Backend `fs` | `hio::fs` asünkroonsed failid |
-| `tls` | `hio_tls/ktls` | `hio::tls` TLS voog |
-| `req` | `tcp`, `dns`, `tls`, `fs` | `hio::req` HTTP klient |
+| `macro`    | ei ole                          | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | ei ole                          | `hio::sync` ühetuumne sünkrooniprimiid               |
+| `mesh`     | ei ole                          | `hio::mesh` tuumadevaheline juhtimine                |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokeerivad ja asünkroonsed kanaliid    |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | taust `net`                     | `hio::net` soketite alus                             |
+| `tcp`      | `net`                           | `hio::tcp` TCP vood ja kuulajad                      |
+| `udp`      | `net`                           | `hio::udp` datagrammid ja partii edastus/vastuvõtt   |
+| `uds`      | `net`                           | `hio::uds` Unixi piirkonna soketid                   |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolüüja                                 |
+| `fs`       | taust `fs`                      | `hio::fs` asünkroonsed failid                        |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS vood                                  |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP klient                               |
 | `req-json` | `req` | JSON päringu keha |
-| `signal` | `hio_signal` | `hio::signal` signaalivoog |
-| `shm` | `chan` | `hio::shm` jagatud mälu |
-| `watch` | Backend `watch` | `hio::watch` kausta ja kinnituse jälgimine |
-| `proc` | Backend `proc` | `hio::proc` alamtarkvara |
-| `tty` | Backend `tty` | `hio::tty` terminali teave |
+| `signal`   | `hio_signal`                    | `hio::signal` signaalivood                            |
+| `shm`      | `chan`                          | `hio::shm` jagatud mälum                             |
+| `watch`    | taust `watch`                   | `hio::watch` kataloogi ja märgistuse jälgimine      |
+| `proc`     | taust `proc`                    | `hio::proc` alamprotsessid                           |
+| `tty`      | taust `tty`                     | `hio::tty` terminaliinfo                              |
 | `ext` | `fs`, `net` laiendused | Laiendatud faili ja pistiku valikud |
 | `pass` | `uds` | Unixi domeeni kirjeldaja edastus |
-| `bare` | `hio_bare` | Palja raudvara backend |
+| `bare`     | `hio_bare`                      | palja mingu taust                                    |
 | `full` | Kõik | Täielik konfiguratsioon |
 
 `target_os = "none"` lubab ainult `bare`, `net`, `fs` ja `watch` tüüku: peremeesle spetsiifilised `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ja `mock` ei ole paljal raudvaral saadaval; aktiveerimisel annab `compile_error!` selge diagnoosi.

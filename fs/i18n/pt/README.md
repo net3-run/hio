@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-A camada de sistema de ficheiros assíncrono do hio.
+Camada de sistema de arquivos assíncrono do hio.
 
 Com uma única abertura, um par de transferências posicionadas e um conjunto de operações livres, cobre todos os requisitos que um motor de armazenamento impõe ao disco: leitura e escrita por deslocamento, três níveis de persistência, reserva de espaço, dicas de cache, criação de diretórios, renomeação e listagem.
 
@@ -21,31 +19,30 @@ Todos os parâmetros de caminho possuem ciclo de vida independente. Caminhos loc
 - Driver como contexto: `OpenOpt::new(driver)` retém o driver, e `open` devolve diretamente um `File`; o `File` implementa simultaneamente `AsyncReadAtRent`, `AsyncWriteAtRent` e `AsDriverFile` — a leitura por deslocamento não avança o cursor, e vários leitores podem partilhar o mesmo manipulo.
 - Três níveis de sincronização: `sync_data` só escreve dados, `sync_barrier` grava dados e metadados, `sync_all` vai até à cache de escrita do dispositivo (no macOS, `F_FULLFSYNC`).
 - Justaposição automática de setores: o `DirectBufWriter` retém internamente um buffer alinhado a setores; ao encher um setor completo, grava imediatamente. Na `flush`, completa o último bloco conforme o `FlushMode` — preenchimento com zeros, ou leitura do setor original para preservar os bytes de cauda. Na via quente não há alocação na heap.
-- Leitura/escrita em streaming via pool: o `FileBufReader` e o `FileBufWriter` emprestam blocos do [BufPool](https://docs.rs/hio_buf) sob demanda, devolvem assim que esvaziam, e manipulos ociosos não ocupam memória.
+- Leitura/escrita em streaming com pool: `FileBufReader` e `FileBufWriter` emprestam blocos sob demanda de [BufPool](https://docs.rs/hio_buf); ao esvaziar, devolvem imediatamente; handles ociosos não consomem memória.
 - Cópia zero sem dependências cruzadas: o `send_file` só impõe `SendFileDriver`, `AsDriverFile` e `AsDriverSock`, valida primeiro que ficheiro e soquete vêm do mesmo driver, depois delega ao backend para acionar `sendfile`, `SPLICE` ou `TransmitFile`; o pacote, assim, não depende de nenhum pacote de protocolos de rede.
 - Propriedade linear do handle: `close` consome o handle e aguarda o encerramento assíncrono do driver; o destrutor, via `file_drop`, liberta o handle de forma síncrona na thread de chamada, com zero alocação e sem dependência de executor.
 
-## Estrutura dos módulos
+## Layout dos arquivos
 
-- `src/error.rs`: variantes `Io`, `Closed`, `InvalidSectorSize` e `DriverMismatch` de `FsError`, o alias `Result` e a conversão para `std::io::Error`.
+- `src/error.rs`: variantes `Io`, `InvalidSectorSize`, `DriverMismatch` de `FsError`, o alias `Result` e a conversão para `std::io::Error`.
 - `src/opt.rs`: construtor encadeado de `OpenOpt`, cobrindo leitura/escrita, criação, criação exclusiva, truncamento, anexação, escrita direta, sem cache e bits de permissão.
 - `src/file.rs`: abertura, transferências posicionadas, leitura com preenchimento e escrita com esvaziamento, sincronização, truncamento, reserva, dicas, metadados e fecho do `File`.
 - `src/op.rs`: funções livres para leitura/escrita de ficheiros inteiros e gestão de diretórios, que recebem driver e caminho.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` e `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` e `FileBufWriter`, com laço compartilhado de retentativa por interrupção e buffer.
+- `src/watch.rs`: `FileWatch`, que restringe a observação de diretórios a um único nome de arquivo.
 - `src/send_file.rs`: `send_file` e `send_file_fallback`.
 - `examples/fs_direct.rs`: demonstração completa de escrita sem cache de fragmentos de tamanho ímpar e leitura de verificação via leitor em pool.
 
-## Exemplo de utilização
+## Uso e interface
 
 O seguinte exemplo completo e executável corresponde a `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+///! Grava fragmentos de tamanho ímpar em um arquivo não bufferizado por meio de um gravador alinhado a setores e os lê de volta por meio de um leitor com pool.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+///! O backend simulado mantém o exemplo inteiro em memória, portanto não é necessário tocar descritores reais para executá-lo em qualquer ambiente. Cada future é
+///! impulsionado pelo pequeno laço abaixo, sem necessidade de um crate de executor.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Tamanhos dos fragmentos entregues ao gravador, todos desalinhados em relação a setores.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Diretório onde o exemplo grava.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Envia polling em `fut` entre os passos do laço, impulsionando-o até a conclusão.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Antes que o backend declare suporte, o backend simulado rejeita aberturas não bufferizadas.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragmentos de qualquer tamanho são concatenados em streaming para formar setores completos.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Remove o preenchimento a zero do último setor, restabelecendo o tamanho lógico.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Lê de volta uma vez por meio de um bloco do pool, obtendo exatamente aqueles bytes.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));

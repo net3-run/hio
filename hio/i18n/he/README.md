@@ -6,11 +6,11 @@
 
 ## מאפיינים מרכזיים
 
-- תלות יחידה: האפליקציה כותבת רק `use hio::...`, מצעים וכלי דומיין נועדים סטטית באמצעות תכונות, ובחירת הפלטפורמה אינה נפלה לכל פניה.
+- תלות יחידה: האפליקציה כותבת רק `use hio::...`, המפלס האחורי וחבילות התחום נספרים סטטית באמצעות תכונות, ובחירת הפלטפורמה אינה נכפת על כל קריאה.
 - ייחוד לכל ליבה: `Runtime` אחד מגייס ליבה אחת, המשימות אינן מחובות להיות `Send`, המפעילים, אגפי הביפרים והצברים אינם חורגים מהרדף.
 - כינאוים סטטיים של הפלטפורמה: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` קשורים למערכת היעד בשלב תרגום, וקוד העסק נמונורפיזצ'ה בהתאם.
 - רמות חומרה: `RuntimeBuilder` מנתב את עומק ה-ring, מצב המתנה ומגבלת אגף החסימה מתוך הגדרות מוקדמות וחקירת חומרה, ו`Runtime::profile` מדווח את הערכים המעמדים בפועל.
-- כניסה דו-מצבית: `Runtime::block_on` להנעת יד, `#[hio::main]` ו`#[hio::test]` עושים עימוד ליבה-יחידה או רב-ליבות סימטרי בשלב תרגום.
+- נקודת כניסה דו־מודוסית: `Runtime::block_on` מונע ידנית, `#[hio::main]` ו־`#[hio::test]` מספרים בשלב הקומפילציה כניסה בעבור ליבה יחידה או ליבות סימטריות.
 - תכונות אורתוגונליות: רשת, קבצים, DNS, TLS, HTTP, אותות, ערוצים, רשת בין-ליבות – כל אחת בשער נפרד; שכבות שלא נפתחו אינן נכנסות לתרשים התלויות.
 - ממשק ליבה-בארה: תחת `target_os = "none"` מתרגם עם `#![no_std]` + `alloc`, שומר על סוגי הדומיין, ומוריד את ה`Runtime` היועוד למוסד.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` ו`#[hio::test]` מיוצאים שנית על ידי [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) תחת תכונת `macro`. ברירת המחדל `mode = "master"`; כאשר `mode = "each"` כל ליבה מריצה עותק נפרד, ומחזירה את הערך של ליבה 0.
+`#[hio::main]` ו־`#[hio::test]` מיוצאים מחדש על־ידי [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) תחת תכונת `macro`. ברירת המחדל היא `mode = "master"`; ב־`mode = "each"` כל ליבה מריצה עותק משלה, ומחזירה את הערך של ליבה 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### ייצוא חוזר של מודולים
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ו`hio::tty` מציגים את סוגי הקראטה המתאימים לפי תכונה. `hio::time` מספק `sleep`, `timeout` ו`interval`; `hio::topo` מספק חקירת טופולוגיה, רשימת ליבות זמינות וקיפוי ליבה.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ו־`hio::tty` חושפים סוגים מה־crate המתאים לפי תכונה. `hio::time` מספקת `sleep`, `timeout` ו־`interval`; `hio::topo` מספקת גילוי טופולוגיה, רשימת ליבות זמינות וקישור ליבה.
 
 ## שערות תכונות
 
 | תכונה | נפתחת יחד | יכולת חדשה |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | ברירת המחדל | `macro` | `Runtime`, כינויי פלטפורמה ונקודות כניסת מקרו |
-| `macro` | אין | `#[hio::main]`, `#[hio::test]` |
-| `mock` | `hio_mock` | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync` | אין | פרימיטיבים סינכרניים לליבה-יחידה ב-`hio::sync` |
-| `mesh` | אין | אדמינה בין-ליבות ב-`hio::mesh` |
-| `chan` | `hio_chan/rt` | ערוצים חוסמים ואסינכרוניים ב-`hio::chan` |
-| `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
-| `net` | מוצע `net` | בסיס socket ב-`hio::net` |
-| `tcp` | `net` | זרם TCP ומאזין ב-`hio::tcp` |
-| `udp` | `net` | דאטה גרם ושליחה/קליטה בכומה ב-`hio::udp` |
-| `uds` | `net` | Unix domain socket ב-`hio::uds` |
-| `dns` | `net`, `udp`, `sync` | פותר DNS ב-`hio::dns` |
-| `fs` | מוצע `fs` | קובץ אסינכרוני ב-`hio::fs` |
-| `tls` | `hio_tls/ktls` | זרם TLS ב-`hio::tls` |
-| `req` | `tcp`, `dns`, `tls`, `fs` | לקוח HTTP ב-`hio::req` |
+| `macro`    | אין                              | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | אין                              | פרימיטיבי סנכרון בליבה יחידה של `hio::sync`                             |
+| `mesh`     | אין                              | שיבוץ בין־ליבות של `hio::mesh`                                 |
+| `chan`     | `hio_chan/rt`                   | ערוצים בלוקיים ואסינכרוניים של `hio::chan`                           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | מפלס אחורי `net`                      | בסיס שקעים של `hio::net`                                |
+| `tcp`      | `net`                           | זרמי TCP והאזנות של `hio::tcp`                              |
+| `udp`      | `net`                           | דאטגרמות ושליחה/קבלה בלטים של `hio::udp`                          |
+| `uds`      | `net`                           | שקעי דומיין Unix של `hio::uds`                             |
+| `dns`      | `net`, `udp`, `sync`            | פרסר של `hio::dns`                                    |
+| `fs`       | מפלס אחורי `fs`                       | קבצים אסינכרוניים של `hio::fs`                                   |
+| `tls`      | `hio_tls/ktls`                  | זרם TLS של `hio::tls`                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | לקוח HTTP של `hio::req`                               |
 | `req-json` | `req` | גוף בקשת JSON |
-| `signal` | `hio_signal` | זרם אותות ב-`hio::signal` |
-| `shm` | `chan` | זיכרון משותף ב-`hio::shm` |
-| `watch` | מוצע `watch` | ניטור תיקייה והברקת ב-`hio::watch` |
-| `proc` | מוצע `proc` | תהליך בן ב-`hio::proc` |
-| `tty` | מוצע `tty` | מידע טרמינל ב-`hio::tty` |
+| `signal`   | `hio_signal`                    | זרם אותות של `hio::signal`                                 |
+| `shm`      | `chan`                          | זיכרון שיתופי של `hio::shm`                                  |
+| `watch`    | מפלס אחורי `watch`                    | ניטור תיקיות והצמדות של `hio::watch`                          |
+| `proc`     | מפלס אחורי `proc`                     | תהליכי משנה של `hio::proc`                                   |
+| `tty`      | מפלס אחורי `tty`                      | מידע מסך של `hio::tty`                                  |
 | `ext` | `fs`, `net` – הרחבות | אפשרויות קבצים ו-socket מורחבות |
 | `pass` | `uds` | העברת מזהה Unix domain |
-| `bare` | `hio_bare` | מוצע ליבה-בארה |
+| `bare`     | `hio_bare`                      | מפלס אחורי bare-metal                                             |
 | `full` | הכל | עימוד מלא |
 
 `target_os = "none"` מאפשר רק את החיתוכים `bare`, `net`, `fs` ו`watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` ו`mock` היועודים למוסד אינם זמינים על ליבה-בארה, והפעלתם תיתן אבחנה ברורה באמצעות `compile_error!`.

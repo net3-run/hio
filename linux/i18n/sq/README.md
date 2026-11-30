@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Backend Linux i runtime-t hio, i implementuar drejtpërdrejt mbi interfacedet origjinale të brendshme `io_uring`, ofron ciklit të ekzekutimit në një bërës të vetëm: zbulim topologjie, ndezje e përzierë, vende fikse skedarësh, TCP, TLS brendshëm, lote UDP dhe grumbullim segmentesh, soketa domeni Unix dhe origina asinkrone skedarësh.
+Backend-i Linux i kohës së ekzekutimit hio, ofron njëkohësisht cikël ngjarkime me përfundim `io_uring` dhe cikël ngjarkime me gati `epoll`, duke furnizuar ciklin ekzekutiv me bërthamë të vetme me zbulim topologjie, zgjim ndërrrejesh, vende fiksueshme skedarish, TCP, TLS bërthamor, trajtim në lotet dhe agregim ndarjesh UDP, soketa Unix domain dhe primitive asinkrone skedarish.
 
-Kërkesat e përfunduara të brendshme mbajnë buferet dhe gjendjen e përshkruesit deri në rikthim, ndërsa gërmat e zakonshme të sistemit nuk i përkasin asnjë unaze. `hio_linux` fiksos instance-t e unazës, vendet në pritje dhe pushtin e buferëve në një bërës të vetëm pune, duke ndarë midis gërmave vetëm dorën e ndezjes `LinuxWake`; ndezja prioriteton shenjën atomike e ndarë e ndezur, bërësit e punës në të njëjtën proces mund të depozitojnë ngjarjet e përfundimit direkt përmes unazës së mesazheve.
+Një publikim zgjedh automatikisht backend-in sipas mjedisit të ekzekutimit: bërthamat e reja përdorin `io_uring`, bërthamat e vjetra ose qelat e kufizuara rikthehen te `epoll`. Të dyja cikat ngjarkime ndajnë të njëjtën koleksion tipe publike, `LinuxDriver` dhe të gjitha dorezat janë enumra backend-i në kohë kompilimi, shtresa e protokollit nuk kërkon njohuri të implementimit real.
+
+Kërkesat e bërthamës me përfundim mbajnë buferin dhe gjendjen e përshkrimit deri në kthim, ndërsa rrejet e zakonshme të sistemit nuk përkasin asnjë unazë. `hio_linux` fiksuesht unazën, slotet në zhvillim dhe pëlhëren e buferave te një bërthamë e vetme pune, ndan midis rrejeve vetëm dorëzën e zgjimit `LinuxWake`; zgjimi përparëson përmes flamurit atomik të përbashkët të zgjuar, bërthama e punës në të njëjtën proces mund të dërgojë ngjarje përfundimi drejtpërdrejt përmes unazës së mesazheve.
 
 ## Karakteristika kryesore
 
+- Përshtatje automatike me dy backend-e: `LinuxBackend` dallon modalitetin automatik, detyrimin `io_uring` dhe detyrimin `epoll`; modaliteti automatik ruaj përfundimin e zbulimit në një kosh tre-gjendje në nivel procesi (e panjohur, e disponueshme, e padisponueshme). Kur është e panjohur, fillimisht kontrollohet `io_uring_disabled` pastaj ndërtohet unaza në mënyrë reale, suksesi shënohet si i disponueshëm, refuzimi i aftësisë si i padisponueshëm; kur është i disponueshëm ndërtohet unaza direkt, ndalimi gjatë ekzekutimit shënohet si i padisponueshëm; kur është i padisponueshëm shkojnë direkt te `epoll`. Mungesa e përkohshme resurse thjesht rikthen, nuk ndryshon koshin.
+- Dështimi rikthen menjëherë: kur `io_uring_setup` kthen `ENOSYS`, `EPERM`, `EACCES` ose `EINVAL` shënohet si përfundimisht i padisponueshëm dhe kalohet te `epoll`; sistemet me `io_uring_disabled=2` nuk zbulohen. Gabimet e tjera përveç mungesës së përkohshme resurse kthehen siç janë lart dhe nuk koshin.
+- Dorezat raportojnë gabim menjëherë midis backend-eve: duke i dorëzuar soketin ose skedarin e ciklit `epoll` driverit `io_uring` jep `InvalidInput`, pa prekur përshkruesit që nuk përkasin atë cikël.
 - Interfacedet e brendshme pa mbështjellje: itemet e radhës së dërgimit, itemet e radhës së përfundimit dhe koka e ndarë e unazës mapohen bajt-për-bajt sipas ABI-s së brendshme, të verifikuara nga assert-et e madhësisë dhe zhvendosjes në kohën e kompilimit, pa kaluar te bibliotekat e mbështjelljes së palëve të treta.
 - Negociim progresiv i veçorive: initializimi i unazës rëzikon shenjën `EINVAL` sipas nivelit të mbështetjes së versionit të brendshme; skanimi i kodeve operacioni dhe regjistrimi i përshkruesve të unazës aktivizohen me përpjekje dhe kthehen te rruga e përgjithshme kur mungojnë.
 - Ndezje e përzierë midis bërësve: `LinuxWake` mban shenjën e ndezur, `eventfd` dhe përshkruesin e unazës së objektivit; kur bërësi i objektivit nuk është në gjumë, nuk aktivizohet thirrje sistemet; midis bërësve të punës prioriteton depozitimin me dorë zero përmes `IORING_OP_MSG_RING`, gërmat e zakonshme rëzikon `eventfd`.
@@ -17,41 +20,43 @@ Kërkesat e përfunduara të brendshme mbajnë buferet dhe gjendjen e përshkrue
 - Kërkim i vetëm vendi: ngjarjet e përfundimit përdorin një thirrje të `get_checked_mut` që njëkohësisht verifikon brezin dhe merr vendin; përfundimet e liruara ose të skaduara hedhen direkt, pa ripërsëritje kërkimi në tabelë.
 - Dekonstrukim sinkron: `LinuxFile` dhe `LinuxSock` ndajnë `Rc<OwnedFd>` me bërthorë të vetme; veprimet në progres mbajnë secila një kopje; `Drop` liron në mënyrë të sigurt kundrejt anulimit në golin e thirrjes përmes `file_drop` / `sock_drop` të parapërcaktuarit, pa futur punë në radhë.
 - Riciklim kushtor në pranim të lirë: `has_dirty_reclaim` vërtetohet vetëm kur në slab ka faqe të riciklueshme, kur është regjistruar hook ricikrimi ose kur buferi i përkohshëm tejetë kufirin e rezervës; cikli i zbrazët prandaj mund të bllokojë pafundsisht pa bërë punë zbrazët.
-- Pjesëzim ortogonale i veçorive: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` secila kompilohet me portë të pavarur; objektivat jo-Linux vazhdojnë të kompilojnë siç duhet, duke eksportuar vetëm `LinuxError`.
+- Prizma të veçuar vetish: `uring`, `poll` dhe `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` secila me portë të pavarur kompilimi; objektivat jo-Linux kompilojnë si librari bosh, duke siguruar që hapësira e punës sipërme të kryejë kontrollin ndërplatformë.
+- Zbulim harduerik dhe mjedisor: moduli `tune` lexon `topology/core_type` dhe `cpu_capacity` për të dalluar bërthamat Perf/Eff (kur skedarët mungojnë ose vlerat janë të panjohura, të gjitha trajtohen si Perf), përgjatë zinxhirit të parëve cgroup v2 të procesit aktual `cpu.max` (ose `cpu.cfs_quota_us` nën montimin v1 `cpu,cpuacct`) për të përcaktuar kotën CPU, dhe nga niveli i platformës ACPI ose gjendja e batrisë për të përcaktuar modalitetin e energjisë së ulët; `profile_env` i mblidhet rezultatet në `ProfileEnv`. `probe_eff_cpu_li` jep listën e bërthamave me energoefikasitet në të njëjtën vërtetim, `confine_eff_cpu` e kufizon punëtorin bllokues në atë koleksion, `bind_local_numa` vendos `MPOL_PREFERRED` për nyjen NUMA të bërthamës së parë të lejuar, të thirrësit që kanë tashmë topologjinë përdorin `bind_local_numa_node` për të specifikuar nyjen direkt; kur bërthama nuk e mbështet, leja e mungon ose nyja është jashtë kufijve kthen `false` pa dështuar.
+- Primitive të përbashkëta Linux: topologjia, ora, motori i sinjaleve, skanim i lotet direktorish, lindje procesi, memorie e përbashkët, monitorim skedarish dhe TLS bërthamor implementohen në qendër nga [hio_linux_sys](https://docs.rs/hio_linux_sys), ky crate bën vetëm lidhjen e kontratës dhe ri-eksportin.
 
 ## Portat e veçorive
 
-| Emri i veçorisë            | Aktivizon gjithashtu                       | Aftësi të reja                                                                                                                                           |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Veçori e bosh e parazgjedh | Asnjë                                      | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                     |
-| `net`                      | Asnjë                                      | Tabela sparsa e vendeve fikse të skedarëve, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                                |
-| `tcp`                      | `net`                                      | Implementimi i `TcpDriver`, marrja e menaxhuar me unazën e buferëve (përmbajdhur ripërshtatjen `ENOBUFS`) dhe rëziku i `SEND_ZC` për shkruarje pa kopjim |
-| `ktls`                     | Asnjë (kërkon hapjen e `tcp` njëkohësisht) | Vendosja e çelësve `SOL_TLS` / `TCP_ULP` dhe `AsKtlsFd`                                                                                                  |
-| `udp`                      | `net`                                      | Implementimi i `UdpDriver`, lote 64 pakosh, grumbullimi GSO/GRO dhe rruga e shpejtë jo-blokuale për rënie                                                |
-| `uds`                      | `net`                                      | Implementimi i `UdsDriver`, rrugët `AF_UNIX` dhe soketat abstrakte asinkrone për lidhje dhe dërgim-marrje                                                |
-| `fs`                       | Asnjë                                      | `LinuxFile`, `FsDriver` me lexim/shkrim në pikë fiks, `O_DIRECT`, `fsync`/`fdatasync`, parapraktizim dhe menaxhim direktorish                            |
+| Emri i vetisë   | Ndezhet gjithashtu              | Aftësi e re                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Veti e parazgjedhur | `uring`, `poll`       | Dy backend-e të zgjidhshme                                                                                   |
+| `uring`  | Asnjë                    | Cikël me përfundim `io_uring`, operatorë të parë unaze `op_code`                                                  |
+| `poll`   | `hio_epoll`           | Cikël me gati `epoll`                                                                             |
+| `net`    | Asnjë                    | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` të përbashkët nga dy backend-et; tabela e vendeve fiksueshme skedarish për `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; trajtimi i paketave të hyrjes nga unaza e buferave `io_uring` (përfshirë ripërsëritje `ENOBUFS`) dhe `SEND_ZC`, drejtuesi me gati `epoll` për dërgim/marrje   |
+| `ktls`   | Asnjë                    | Vendosje çelësesh `SOL_TLS` / `TCP_ULP`; kur hapet gjithashtu `tcp`, `LinuxSock` implementon `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, trajtim i 64 paketave në lotet dhe shtigji i shpejtë i spërkatjes pa bllokim; `io_uring` ka edhe agregim ndarje GSO/GRO                   |
+| `uds`    | `net`                 | Implementimi i `UdsDriver`, rrugët `AF_UNIX` dhe soketa abstraktë asinkrone për lidhje/dërgim/marrje                                       |
+| `fs`     | Asnjë                    | `LinuxFile`, `FsDriver` lexim/shkrim me koordinata, `O_DIRECT`, `fsync`/`fdatasync`, paracilim dhe menaxhim direktorish            |
+| `signal` | Asnjë                    | `SignalDriver`, `LinuxSignal`; të dyja backend-et ndajnë procesorin `sigaction` dhe vendin e përshkruesit të zgjimit                   |
+| `shm`    | Asnjë                    | `ShmDriver` dhe `LinuxShm`                                                                      |
+| `proc`   | Asnjë                    | `ProcSpawnDriver`, `proc_spawn` dhe `proc_kill`                                                  |
+| `tty`    | Asnjë                    | `TtyDriver` dhe `LinuxRawGuard`                                                                 |
+| `watch`  | Asnjë                    | `WatchDriver`, monitorim direktorish, pritje për mbarim procesi dhe pritje përshkruesish të parë                                           |
 
-Kur `fs` dhe `tcp` hapen njëkohësisht, `LinuxDriver` implementon shtesë `SendFileDriver`, duke përdorur pushtin e qylave për të kryer transferim pa kopjim nga skedar në soket përmes `splice`.
+Kërkon të paktën njërin mes `uring` ose `poll`, përndryshe kompilimi për objektivat Linux dështon. Kur hapen njëherësh `fs` dhe `tcp`, `LinuxDriver` implementon shtesë `SendFileDriver`: `io_uring` përdor unazën e çarjeve `splice`, `epoll` përdor `sendfile`.
 
 ## Ndarrja e skedarëve
 
+Ky crate mban vetëm zgjedhjen e backend-it dhe shtresën e dorezave portable, implementimet e dy cikleve ngjarkime ndodhin në crate-t e tyre respective backend.
+
 - `src/lib.rs`: organizimi i modulave, portat e veçorive dhe eksportet e hapura të rrënjës së crate-it.
-- `src/error.rs`: `LinuxError` dhe konvertimi te `io::Error`.
-- `src/topo.rs`: analiza e topologjisë `LinuxTopo` (sipas kufijve cgroup/cpuset) dhe `LinuxClock`.
-- `src/uring/abi.rs`: strukturat, konstantet, `op_code` dhe mbështjelljet e thirrjeve sistemet të brendshme `io_uring`.
-- `src/uring/ring.rs`: mapimi i memorisë së unazës, dërgimi dhe shtymja e treguesve të dërgimit dhe përfundimit.
-- `src/uring/mod.rs`: implementimi i ciklit të ngjarjeve të `LinuxPlatform` dhe `LinuxDriver`.
-- `src/wake.rs`: shenjën atomike e ndezur, `eventfd` dhe implementimi i ndezjes me unazë mesazhesh `LinuxWake`.
-- `src/cancel.rs`: mašina e gjendjes së anulimit dhe grumbullimit `UringOp`, `OpFuture` dhe origina me kufizim kohe.
-- `src/net.rs`: vende sparsa fikse skedarësh, `LinuxSock`, `UnboundSock`, `LinuxBufPool` dhe `NetDriver`.
-- `src/bufring.rs`: unaza e buferëve e regjistruar te brendshmi `PbufRing` dhe rikthimi i vendeve.
-- `src/tcp.rs`: `TcpDriver`, dërgim-marrje me vektor dhe lidhje `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: marrja e menaxhuar, vetë-shërimi `ENOBUFS` me unazën e buferëve dhe dërgim pa kopjim `SEND_ZC`.
-- `src/ktls.rs`: strukturat e çelësve `SOL_TLS` dhe `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, kodim-dekodim i mesazheve të kontrollit GSO/GRO dhe rëziku automatik kur brendshmi nuk është i disponueshëm.
-- `src/uds.rs`: `UdsDriver` dhe grumbullimi i përshkruesve të marrjes së lidhjeve të palidhura.
-- `src/fs.rs`: `LinuxFile` dhe `FsDriver` me origina të plota asinkrone skedarësh, direktorish dhe sinkronizimi.
-- `src/splice.rs`: menaxhimi me pusht qylave dhe `SendFileDriver`.
+- `src/tune.rs`: tipe bërthamash P/E dhe lista e bërthamave me energoefikasitet, kota CPU cgroup, gjendje energjie të ulët dhe zbulim lidhjeje NUMA lokale.
+- `src/select/mod.rs`: zgjedhja `LinuxBackend`, vërtetim njëherësh, kontrata e transferimit për `LinuxDriver` / `LinuxWake` / `LinuxPlatform` dhe enumrat e dorezave.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` të përbashkët nga dy backend-et, si dhe vendosja me çelës `AsKtlsFd` e `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: transferim i kontratave të driverave sipas backend-it aktual te `io_uring` ose `epoll`.
+- Topologjia, ora, motori i sinjaleve, skanim i lotet direktorish, lindje procesi, memorie e përbashkët, monitorim skedarish dhe TLS bërthamor implementohen nga hio_linux_sys, rrënja e crate-it ri-eksporton vetëm `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` dhe ndërfaqen kTLS.
+- Implementimi me përfundim `io_uring` (ABI bërthame, unazë, anulim, zgjim, soketa, unaza buferash dhe primitive skedarish) ndodhet në [hio_uring](https://docs.rs/hio_uring).
+- Implementimi me gati `epoll` ndodhet në [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: demonstrim i ndezjes midis gërmave, operacioni asinkron i bosh dhe kthim i buferit me kufizim kohe.
 
 ## Përdorimi dhe interfacedet
@@ -59,7 +64,7 @@ Kur `fs` dhe `tcp` hapen njëkohësisht, `LinuxDriver` implementon shtesë `Send
 Shembull i plotë i ekzekutueshëm më poshtë përket `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Zgjim i përzier, operacion asinkron bosh dhe kthim buferi me kohëlimit mbi një cikël ngjarkime Linux të vetëm.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Demonstrim ekzekutimi.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Operacionet bosh të para dhe slotet me kohëlimit ekzistojnë vetëm te backend-i me përfundim.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Rrejet e zakonshme të sistemit nuk mbajnë unazë, prandaj vetëm mund të rrisin numrin e ngjarjeve.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Operacioni asinkron bosh përfundohet përmes të njëjtit cikël.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Kohëlimiti mban buferin gjallë, pas skadimit kthehet siç ishte.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Zgjedhja e backend-it
+
+- `LinuxBackend::Auto` zbulon automatikisht si parazgjedhje: ndryshuesi i mjedisit `HIO_LINUX_BACKEND` ka përparësi, pastaj lexon `/proc/sys/kernel/io_uring_disabled`, në fund verifikon me një `io_uring_setup` reale; unaza e ndërtuar me sukses përdoret menjëherë, nuk krijohet unazë e shtesë zbulimi.
+- `HIO_LINUX_BACKEND` pranon `auto`, `uring`, `io_uring`, `epoll` dhe `poll`, vlerat e tjera kthejnë `InvalidInput`.
+- `LinuxDriver::with_backend` mund të detyrojë backend-in eksplikisht; kërkesa për backend që nuk është kompiluar kthen `Unsupported`.
+- `LinuxDriver::backend` kthen `IoUring` ose `Epoll` që përdoret realisht.
+- `LinuxPlatform::new_driver` është ekuivalente me `LinuxDriver::new`, përdor modalitetin automatik.
+
 ### Drejtuesi bazë dhe ndezja midis bërësve
 
 - `LinuxPlatform` implementon `Platform`, duke krijuar me `new_driver` një `Rc<LinuxDriver>` të lidhur me gërmën aktuale dhe një `LinuxWake` të transferueshme midis gërmave.
-- `LinuxDriver` zbaton `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) dhe ofron `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` si dhe metoda vëzhgimi gjendjeje (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` implementon `RemoteWake`, `wake` për gërmat e zakonshme, `wake_from_core` kur gërma thirrëse mban drejtuesin prioriteton depozitim direkt me unazë mesazhesh.
+- `LinuxDriver` implementon `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`) dhe ofron `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` si dhe metoda vëzhgimi gjendjeje (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Backend-i `epoll` nuk ka slotet e para të unazës, këto metoda vëzhgimi kthejnë zero ose `false`, metodat e dërgimit kthejnë `Unsupported`.
+- `LinuxWake` implementon `RemoteWake`, `wake` përdoret nga rrejet e zakonshme, `wake_from_core` kur rrja e thirrëse mban driverin dhe të dyja anët janë `io_uring` përparëson drejtpërdrejt me unazën e mesazheve, përndryshe rikthehet te `eventfd`.
 - `op_code` eksponon konstantet e kodeve operacioni `io_uring` të përdorura nga sondat e brendshme.
 
 ### Zbulimi i topologjisë dhe ora
@@ -142,10 +156,10 @@ fn main() {}
 
 Kërkon hapjen e veçorisë `net`.
 
-- `UnboundSock` mbështjell dorën e soketosë së poshtme që nuk është lidhur me një unazë `io_uring` konkrete (implementon `AsRawFd` dhe `AsFd`, `domain` / `sock_type` për familjen dhe llojin e protokollit), mund të transferohet te bërësi objektiv me `sock_adopt`.
-- `LinuxSock` mban një tregues opsional të vendit fiks të skedarit (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), duke e deregjistruar automatikisht vendin dhe duke mbyllur dorën gjatë shkompozimit të pronësisë.
-- `LinuxBufPool` dhe `LinuxManagedBuf` ofrojnë bufera marrjeje të menaxhuara me arenë faqesh; mbështet regjistrimin e unazës së buferëve të brendshme (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` zbaton `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` e parapërcaktuar) dhe ofron ndërfaqe vëzhgimi të tabelës fiks të skedarëve dhe të rrjedhës (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` inkapsulon përshkruesin e poshtëm të soketit që nuk është lidhur ende me një cikël ngjarkime specifik (implementon `AsRawFd` dhe `AsFd`, `domain` / `sock_type` shohin familjen dhe tipin e protokollit), mund të migrimet te bërthama e synuar përmes `sock_adopt`.
+- `LinuxSock` përbëhet nga varianti `io_uring` ose `epoll`, ofron `raw_fd`, `domain`, `sock_type` dhe `detach_fd`; varianti `io_uring` ka edhe treguesin e vendit fiksueshëm `fixed_idx`, i cili me shkatërrimin e pronësisë anulon automatikisht vendin dhe mbyll përshkruesin.
+- `LinuxBufPool` dhe `LinuxManagedBuf` ofrojnë bufera marrëse të menaxhuara sipas arenave faqeve, vëzhgojnë `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; varianti `io_uring` ka shtesë `pbuf_active`, `enobuf_cnt` dhe `alloc` direkt, varianti `epoll` qelon sipas nevojë me sugjerim byteash bërthamor.
+- Të dyja backend-et e `LinuxDriver` implementojnë `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, parazgjedhja `sock_drop`); vëzhgimi i tabelës fiksueshme skedarish (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) kthen zero nën `epoll`.
 
 ### Transporti TCP dhe kodimi i brendshëm
 
@@ -167,9 +181,11 @@ Kërkon hapjen e veçorisë `uds`.
 
 ### Operacionet e skedarëve dhe dërgim pa kopjim
 
-- Pas aktivizimit të veçorisë `fs` eksportohet `LinuxFile` (`raw_fd` dhe `AsRawFd`); `LinuxDriver` zbaton `FsDriver` dhe ofron zbulim `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` dhe `SyncMode::Barrier` ekinë përmes `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` e parapërcaktuar, si dhe `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Kur `fs` dhe `tcp` hapen njëkohësisht, `LinuxDriver` implementon `SendFileDriver::send_file_raw`, kastron qyla në çiftë brenda bërësit dhe transporton asinkronisht intervale skedarësh te soketa me rrugë përmes `splice`.
+- Kur hapet vetia `fs`, eksportohet `LinuxFile` (`raw_fd` dhe `AsRawFd`), `LinuxDriver` implementon `FsDriver`, `Cap::direct_io` e vërtetë, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (nën `io_uring` `SyncMode::Data` dhe `SyncMode::Barrier` shkojnë përmes `IORING_FSYNC_DATASYNC`, nën `epoll` përkatësi `fdatasync`, `SyncMode::Full` shkon përmes `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, parazgjedhja `file_drop`, si dhe `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Kur hapen njëherësh `fs` dhe `tcp`, `LinuxDriver` implementon `SendFileDriver::send_file_raw`: `io_uring` cashon çarjet çift brenda bërthamës dhe transporton asinkronisht intervalin e skedarit te soketi me rrjedhje përmes `splice`, `epoll` përdor `sendfile(2)` për të kryer dërgim të njëjtë zero-kopi.
+- `io_uring` mbështet bufera fiksueshme: `register_buf_li` regjistron `IORING_REGISTER_BUFFERS` me listë `IoSliceRaw`, `file_read_fixed_at` dhe `file_write_fixed_at` shkojnë përmes `READ_FIXED` / `WRITE_FIXED` sipas treguesit të vendit, kursinë koston e bllokimit faqeve për çdo transferim; `unregister_buf_li` anulon, shkatërrimi i driverit e anulon edhe para mbylljes së unazës.
+- `register_buf_li` është metodë `unsafe`: gjatë regjistrimit adresa dhe gjatësia e buferit duhet të mbeten të vlefshme, nuk duhet të lirohen ose rihyjnë. Backend-i `epoll` nuk ka tabelë buferash fiksueshme, regjistrimi kthen `Unsupported`, anulimi është operacion bosh.
 
 ### Ndërtimi i kryqëzuar jo-Linux
 
-Për objektivat jo-Linux, nuk eksportohen drejtuesi, rrjeti dhe skedarët, mbahet vetëm `LinuxError` dhe `From<LinuxError> for io::Error`, duke garantuar se hapësirat e punës të sipërm mund të përfundojnë ndërtimin dhe verifikimin ndërplatformë në macOS, Windows etj.
+Nën objektivat jo-Linux nuk eksportohen tipe driverash, rrjesh dhe skedarish, trupi i crate-it është bosh, duke siguruar që hapësira e punës sipërme mund të përfundojë kompilimin dhe kontrollin ndërplatformë në macOS, Windows dhe mjedise të tjera.

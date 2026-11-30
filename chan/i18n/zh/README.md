@@ -12,7 +12,7 @@ hio 的通道库：同一套无锁队列内核同时提供阻塞端点与异步�
 - 单次原子读改写的一次性通道：`oneshot` 用发送方与接收方各自的退出标志确定内核归属，已完成的一轮在接收方没有原子操作；`OneshotPool` 复用内核以避免重复分配。
 - 关闭广播：`NullQueue` 不承载消息，只广播全部发送方已关闭；`CloseHandle` 可克隆，最后一个句柄释放或显式 `close` 时唤醒接收方。
 - 紧凑等待组：`WaitGroup` 把等待位、守卫数与所有者计数打包进单个 64 位原子字，`guard` 与守卫析构各执行一次原子更新；`InlineWaitGroup` 可直接内嵌。
-- 选路原语：`Select` 用位图登记最多 64 个通道的到达事件，超出后按需挂接溢出字，支持阻塞与异步等待；活动槽同型时整轮扫描在单态函数内完成。`TypedSelect` 对同型接收端走单态探测，省去每槽函数指针；`Multiplex` 按每通道权重排空同构通道。
+- 选路原语：`Select` 用位图登记最多 64 个通道的到达事件，超出后按需挂接溢出字，支持阻塞与异步等待；活动槽同型时整轮扫描在单态函数内完成。`TypedSelect` 在签名中固定接收端类型，运行时走 `Select` 的同一轮转选路，只用类型参数在编译期拒绝异类接收端；`Multiplex` 按每通道权重排空同构通道。
 - 同线程通道：`*_local_async` 返回 `!Send` 端点，编译器保证两端留在同一线程，内核因此关掉全部跨核唤醒栅栏。
 - 按平台与容量选唤醒协议：异步端点构造时按 `barrier::light_barrier_free()` 与容量决定协议，Linux 注册了加速 `membarrier`、Windows 上大容量与无界端点走「热路径零硬件栅栏 + 停驻侧一次进程级刷新」的非对称协议，小容量（`cap <= 8`）与其余平台保持对称 SC，见 `shared::async_sc_bounded`。
 - 可选运行时集成：启用 `rt` 后，同核唤醒以 0 原子 LIFO 入队，超时复用 4KB 定时轮，并以 1Hz 钩子回收分段队列的空闲块。
@@ -43,7 +43,7 @@ hio 的通道库：同一套无锁队列内核同时提供阻塞端点与异步�
 - `src/wait.rs`：等待注册表 `WaitReg`、阻塞节点 `BlockNode`、可固定在未来中的异步节点与内联 `SingleWait`。
 - `src/wait_multi.rs`：多等待者注册表 `MultiWait`。
 - `src/select.rs`：`Select`、`SelectMode`、`SelectToken` 与 `SelectRx`。
-- `src/typed.rs`：同型接收端的单态轮转选择器 `TypedSelect` 与 `TypedToken`。
+- `src/typed.rs`：`Select` 的同型类型壳 `TypedSelect` 与 `TypedToken`，用类型参数在编译期固定接收端。
 - `src/sel_state.rs`：`Select` 与 `Multiplex` 共用的无锁到达位图与等待状态。
 - `src/mux.rs`：加权批量排空的 `Multiplex`、`Mux` 与 `DEFAULT_WEIGHT`。
 - `src/oneshot.rs`：一次性通道 `OneshotTx`、`OneshotRx` 与内核池 `OneshotPool`。
@@ -203,7 +203,7 @@ drop(send_fut);
 
 `SelectToken::slot_idx` 读出槽位号，`recv` 从对应接收端取出消息；token 未消费即析构时会释放预占槽位。
 
-多个接收端类型相同时用 `TypedSelect`：槽位直接保存 `&R`，探测调用接收端的单态方法，不经过 `SelVtable` 函数指针，公平性与 `SelectMode::Rr` 一致。`Select` 对同型活动槽也会把整轮扫描合并成一次单态调用，但入口仍经操作表；对性能极敏感的同型扇入首选 `TypedSelect`。接口为 `add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`，`rt` 下另有 `select_timeout_async`。`TypedToken::slot_idx` 给出槽位，`recv(&R)` 取出消息。
+多个接收端类型相同时可用 `TypedSelect`：它在签名中固定接收端类型，运行时就是走 `SelectMode::Rr` 的 `Select`，槽位、位图、同型扫描与唤醒协议完全一致；类型参数只负责在编译期拒绝异类接收端。接口与 `Select` 相同：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`，`rt` 下另有 `select_timeout_async`。`TypedToken::slot_idx` 给出槽位，`recv(&R)` 取出消息。
 
 以下演示对应 `examples/typed_select.rs`：
 

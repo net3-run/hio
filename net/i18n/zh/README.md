@@ -19,7 +19,7 @@ hio 网络栈的公共基座。它把各传输后端共用的部分放在同一�
 - `src/addr.rs`：`ToSockAddr`、`SingleAddrIter` 与全部地址来源实现。
 - `src/pool.rs`：`NetBufPool`、`NetBufPoolCfg`、`DEFAULT_DRIVER_BUF_CAP` 与 `DEFAULT_DRIVER_BUF_LEN`。
 - `src/sock.rs`：`SockOpt`、`Unbound<D>`、`OwnedSock<D>` 与 `NetCore<D>`。
-- `src/split.rs`：`SockDropGuard<D>` 与通用 `ReuniteError<R, W>`，供 TCP 与 UDS 的所有权半部复用。
+- `src/split.rs`：`SockDropGuard<D>`、通用 `ReuniteError<R, W>`，以及 `forward_half!`、`split_io!` 两个宏；TCP 与 UDS 的借用/所有权半部与读写 trait 实现由它们复用。
 - `src/serve.rs`：`Acceptor`、`serve`、`serve_with`、`serve_concurrent` 与 `DEFAULT_BACKLOG`，TCP 与 UDS 监听器共用。串行循环只在接受失败时结束，处理器失败只影响自己那条连接；`serve_with` 把每次处理器失败交给回调。
 - `examples/net_base.rs`：地址解析、惰性缓冲区池与未绑定套接字的完整演示。
 

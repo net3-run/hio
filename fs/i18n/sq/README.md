@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Shtresa asinkrone e sistemit të skedarëve hio.
+Shtresa e sistemit të skedarëve asinkrone të hio.
 
 Me një hapje, një çift transferimesh fikse dhe një grup veprimesh të lira, ajo mbulon kërkesat e plotë të motorit të ruajtjes për disk: lexim dhe shkrim sipas ofsetit, tre nivele persistence, rezervim hapësire, këshillë keshi, krijim direktorësesh, ndryshim emri dhe listim.
 
@@ -21,31 +19,30 @@ Të gjitha argumentet e shtegut kanë cikël të jetës të pavarur. Shtegat lok
 - Driveri është konteksti: `OpenOpt::new(driver)` kujton driverin, `open` kthen drejtëpërdrejt `File`; `File` zbaton njëkohësisht `AsyncReadAtRent`, `AsyncWriteAtRent` dhe `AsDriverFile`; leximi sipas ofsetit nuk shtyn kursorin, dhe lexuesit e shumtë mund të ndajnë të njëjtën dorezë.
 - Tre nivele sinxhnizimi: `sync_data` fshin vetëm të dhënat, `sync_barrier` shkruan në disk së bashku me metadatenë, `sync_all` shkon përtej keshit të shkrimit të pajisjes (në macOS është `F_FULLFSYNC`).
 - Bashkim automatik i sektorëve: `DirectBufWriter` mban brenda një bufer të ngjitur me sektor; kur plotësohet një sektor i plotë, shkruhet menjëherë në disk. `flush` plotëson bllokun e fundët sipas `FlushMode` — mbushje me zero, ose lexim i pasqyrës së sektorit origjinal për të ruajtur byte-at e fundit të tij. Në shtegun e nxehtë nuk ka asnjë alokim në grumb.
-- Lexim/shkrim me rrjedhje të puçizuar: `FileBufReader` dhe `FileBufWriter` huazojnë blloqe nga [BufPool](https://docs.rs/hio_buf) sipas kërkesës; kur zboshohen, i kthejnë menjëherë; dorezat e papërdorura nuk zënë memorie.
+- Lexim/shkrim rrjedhës me rezervuar: `FileBufReader` dhe `FileBufWriter` marrin blloqe sipas nevojës nga [BufPool](https://docs.rs/hio_buf), i kthehen menjëherë kur zbrazen, dorezat e papërdorura nuk zënë memorie.
 - Zero-copy pa varësi kryzore: `send_file` kufizohet vetëm me `SendFileDriver`, `AsDriverFile` dhe `AsDriverSock`; verifikon fillimisht se skedari dhe soketi vijnë nga i njëjti driver, pastaj ia dorëzon backend-it për të aktivizuar `sendfile`, `SPLICE` ose `TransmitFile`; paketa prandaj nuk varas asnjë paketë protokoll rrjeti.
 - Pronësia lineare e dorezës: `close` konsumon dorezën dhe pret që drajveri ta mbyllë në mënyrë asinkrone; destruktori, nëpërmjet `file_drop`, e liron dorezën sinkronikisht në fijen thirrëse, me zero alokime dhe pa u varur nga ekzekutori.
 
-## Struktura e moduleve
+## Vendosja e skedarëve
 
-- `src/error.rs`: degët `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` të `FsError`, alias i `Result` dhe konvertimi te `std::io::Error`.
+- `src/error.rs`: degat `Io`, `InvalidSectorSize`, `DriverMismatch` të `FsError`, alias-i `Result` dhe konvertimi në `std::io::Error`.
 - `src/opt.rs`: ndërtuesi zinxhi `OpenOpt`, që mbulon lexim/shkrim, krijim, krijim ekskluziv, prerje, shtim, shkrim i drejtpërdrejtë, pa kesh dhe bita e lejeve.
 - `src/file.rs`: hapja e `File`, transferime fikse, lexim me mbushje dhe shkrim me boshetim, sinxhnizim, prerje, rezervim, këshillë, metadatenë dhe mbyllje.
 - `src/op.rs`: funksione të lira për lexim/shkrim të skedarit të tërë dhe administrim direktorësesh; marrin driver dhe shteg.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` dhe `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` dhe `FileBufWriter`, cikli i përbashkët i riprovojës së ndërprerjes dhe stërvitjes.
+- `src/watch.rs`: `FileWatch`, ngustëzon vëzhgjimin e dosjes vetëm për një emër skedari.
 - `src/send_file.rs`: `send_file` dhe `send_file_fallback`.
 - `examples/fs_direct.rs`: demonstrim i plotë: shkrim pa bufer i fragmenteve me gjatësi jo-të plotë, pastaj lexim përmes lexuesit të puçizuar për verifikim.
 
-## Shembuj përdorimi
+## Përdorimi dhe interfaqet
 
 Shembulli i mëposhtëm, i plotë dhe i ekzekutueshëm, korrespondon me `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Shkruan copa me gjatësi te çuditë në një skedar pa buffer duke përdorur shkruesin e përputhur me sektor, pastaj i lexon përsëri me lexuesin me rezervuar.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Backend i simuluar mban të gjithë shembullin në memorie, kështu që mund të ekzekutohet në çdo mjedis pa prekur përshkrues të vërtetë. Çdo future drejtohet nga
+//! cikli i vogël më poshtë, pa pasur nevojë për një crate ekzekutori.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Madhësitë e copave që i jepejmë shkruesit, asnjëra e përputhur me sektor.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Drektoria ku shembulli shkruan.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Pyet periodikisht `fut` midis hapve të ciklit, duke ta shtyrë deri në përfundim.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Para se backend të deklarojë mbështetjen, backend i simuluar refuzon hapjen pa buffer.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Copa me gjatësi të çfarëdo, bashkohen në rrjedhë në sektorë të plotë.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Prish mbushjen me zero të sektorit të fundit kthehtas gjatësinë logjike.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Lexohet përsëri një herë me një bllok rezervuari, duke marrë pikërisht ato copa.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` merr `hio_trait::OpenOpt` bazë, `driver` merr driverin e lidhur.
+`raw_opt` merr `hio_trait::OpenOpt` bazës, `driver` merr driverin e lidhur.
 
 ### Transferime fikse dhe menaxhim i ruajtjes
 

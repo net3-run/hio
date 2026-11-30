@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio चालनकालीन बफर पाया-सरणी, एक-कॉर इव्हेंट लूपला संरेखित संग्रह, संकुचित दृश्ये, अणु नसलेले स्थानिक मालिक, पृष्ठ-संरेखित पृष्ठ-ब्लॉक-पूल, तसेच बॉक्सिंगविनैध वाचन-लेखन संयोजक उपलब्ध करून देते.
+hio चालत्या काळातील बफर मूलभूत स्तर, एक-कोर इव्हेंट लूपसाठी संरेखित स्टोरेज, संक्षिप्त दृश्ये, गैर-परमाणु स्थानीय स्वामित्व, पान-संरेखित पान-खंड तळे व बॉक्सिंगशिवाय वाचन-लेखन संमिश्रक.
 
-पूर्णता-प्रकाराची वाचन-लेखन कॉल कर्नेलने बफर धरून असलेल्या काळात वापरकर्ता-पैमान्यावर एकरूप पॉइंटर बाकी राहू शकत नाहीत; परतल्यावर बफर मूळप्रमाणे परत द्यावा लागतो. `hio_buf` ही मर्यादांकडे प्रकारांमध्ये ठसवते: पत्ता जीवनकालात स्थिर राहतो, मालिक संपूर्णपणे बाहेर देऊन पुन्हा उभारण्यात येते, अपयश किंवा रद्दीत वितरण रिसाव होत नाही.
+पूर्णता-प्रकारातील वाचन-लेखन कॉल कर्नेल बफर धरून असताना युजर-स्टेटमध्ये एक्झक्लुसिव्ह पॉइंटर्स राहू नयेत, परताव्यानंतर बफर मूळ स्वरूपात परत द्यावा लागतो. `hio_buf` ही बंधने टाइप्समध्ये स्थिर करते: पत्ता आयुष्यकाळात स्थिर, स्वामित्व संपूर्णपणे बाहेर देऊन पुन्हा बांधले जाते, अयशस्वी किंवा रद्दीकरण दोन्हीत अलोकेशन लीक होत नाही.
 
 ## मुख्य वैशिष्ट्ये
 
@@ -12,30 +10,36 @@ hio चालनकालीन बफर पाया-सरणी, एक-क�
 - पत्ता स्थिरता: इनलाइन लोड कर्नेलकडे देण्यापूर्वी सामायीकृत ब्लॉकमध्ये वरच्या पातळीवर घेण्यात येतो, टोकन काढल्यावर पॉइंटर निरुपयोगी होत नाही.
 - संकुचित दृश्ये: ऑफसेट `u32` मध्ये साठवले जातात, पुनरावृत्ती छंदात पुन्हा वितरण होत नाही.
 - अणु-नासूची गणना: एक-कॉरमध्ये सामान्य पूर्णांकाने मालिक संख्या ठेवली जाते, अणु निर्देशन टाळले जातात.
+- संक्षिप्त परिवर्तनशील स्वामी: `LocalBufMut` चिन्हांकित `Backing` वापरून "नग्न अलोकेशन" व "सहभागित हेड" ३२ बाइटमध्ये दाबते, अग्रभागी पुनर्प्राप्तीसाठी स्वतंत्र पाया-पत्ता कलम लागत नाही.
+- एकदाच अलोकेशन फ्रीझ: `LocalBufMut::with_shared_cap` हेड व बालक थेट अलोकेट करते, त्यानंतर `freeze` फक्त आधीच असलेले हेड हस्तांतरित करतो, दुसरे अलोकेशन टाळते.
+- सक्रिय ब्लॉक सांख्यिकी: `BufPool::total_live_block_cnt` पाच आकार वर्गांमधील वापरातले ब्लॉक एकत्रित करतो.
 - पूल-कार्यक्रमित शून्य-कॉपी: स्थिर करणे फक्त मालिक हस्तांतरण करते, ब्लॉक शेवटच्या दृश्यामुक्ता होताच परत दिला जातो.
 - सुटकेची वसुल: सक्रिय उच्च पातळीनुसार नक्कल उतरवणं की स्थानिक निवासी पृष्ठ काढणं ठरवले जाते.
+- पान-आकार एकसुरता: `page_byte` प्रक्रियेचे मूल-पान वाचते, `io_align` मूल-पान व `ALIGN_4K` पैकी मोठे घेते, `page_round_up` / `page_round_down` पान-खंड इच्छा व पुनर्प्राप्ती रेंजसाठी वापरतात; Apple Silicon चे १६ KiB पाने ४ KiB म्हणून गणले जात नाहीत.
 - अपयशात बफर निसटत नाही: संयोजक चूक आणि बफर दोघंही एकत्र परत देतो.
 - पर्यायी `bytes`: `Bytes` आणि `BytesMut` च्या ढवाखुणा प्रदान करते.
+- डिफॉल्ट `no_std` + `alloc`: ऑस-शिवाय टार्गेटवरही कम्पायल होतो, `std` फक्त स्टँडर्ड लायब्ररी त्रुटी रूपांतरण जोडतो.
 
 ## फाइल रचना
 
 - `src/lib.rs`: मॉड्यूल निर्यात, सर्व सार्वजनिक प्रकार crate मूळापासून आयात.
 - `src/error.rs`: `BufError` आणि `io::Error` कडेची रूपांतरणे.
-- `src/sys.rs`: खाजगी सिस्टम-कॉल, मोठ्या पृष्ठ सूचना, पृष्ठ-ब्लॉक नक्कल व मुक्ती, निवासी पृष्ठ काढणे.
+- `src/sys.rs`: खासगी सिस्टम कॉल व पान-आकार कॅश, बड्या पानांची सूचना, पान-खंड इच्छा व मुक्त, टिकाऊ पाने टाकणे.
 - `src/raw.rs`: `IoPair`, तसेच पर्यायी `bytes` अवलंबित्वखालील `ByteBuf` आणि `ByteBufMut`.
 - `src/aligned.rs`: `ALIGN_4K` आणि `AlignedBuf`.
 - `src/slice.rs`: `Slice` आणि वाचन-लेखन दोन्ही बाजूंच्या छंदाचा विस्तारित लक्षण `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` आणि टोकन `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` आणि `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` व `ManagedBuf`, नेटवर्क बॅकएंडच्या संचालित ग्रहण बफर पुनर्वापरसाठी; `new` रचना वेळी `buf_len` ला आकार वर्गात रूपांतरित करून कॅश करते, `acquire` त्याच टप्प्यातून थेट ब्लॉक भाडे घेते, सर्वाधिक टप्प्यापलीकडे असल्यास समर्थित नाही असे सांगते.
 - `src/comb.rs`: चार संयोजक लक्षणं, तसेच `copy_managed` आणि `copy_managed_pooled`.
 - `examples/buf_basic.rs`: संपूर्ण चालवता येणारे प्रदर्शन.
 
 ## वापरा आणि संपर्क
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf` च्या केंद्रकाची पाहणी: संरेखित स्टोरेज व संक्षिप्त दृश्ये, गैर-परमाणु स्थानीय स्वामित्व,
+//! पान-संरेखित पान-खंड तळे, व भाडे-प्रकार फ्लो संमिश्रक,
+//! सर्व शेल्ड-निमितीन ट्रांसमिशनवरील सोप्या एक-फाइल चालकाद्वारे चालवलेले.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// सध्याच्या थ्रेडवर `fut` पूर्णतेपर्यंत चालवतो.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// खालील प्रत्येक निमितीन ट्रांसमिशन वेकअप न वाट पाहता संपते, एक बिझी लूप पुरेसा आहे.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// शेल्ड स्रोत: एकदा `read` जास्तीत जास्त `frag` बाइट बाहेर देतो.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: बालकातून `pos` पासून `take` वाचण्यायोग्य बाइट आहेत,
+    // लक्ष्य बफरमध्ये `buf_cap()` लेखण्यायोग्य बाइट आहेत.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: वरील कॉपीने पहिले `take` बाइट अचूकपणे इनिशियलाइझ केले.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// शेल्ड गती: एकदा `write` जास्तीत जास्त `frag` बाइट स्वीकारते.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: विभागणीनंतर प्रत्येक स्व-बफरला एक वैध प्रविष्टी असते,
+      // `take` अजून त्या वाचन-क्षेत्रातच असते.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` हा या कॉलमध्ये एकमेव परत न केलेला टोकन आहे.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// संचालित स्रोत: `fill_buf` जास्तीत जास्त `frag` बाइटची खिडकी भाडे देतो.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // संरेखित स्टोरेज व संक्षिप्त दृश्ये. `slice_mut` लेखन-खिडकी उघडते,
+  // `read_exact` ती भरते, `into_inner` स्वामित्व परत देतो, त्यानंतर `slice`
+  // इनिशियलाइझ केलेली पूर्व-रचना वाचते, दुसरे अलोकेशन नसते.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // दोन स्व-बफर एकवट करून एक स्कॅटर-गॅथर वेक्टर, एकदा कॉलसाठी.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // स्थानीय स्वामित्व. फ्रीझ केलेली पूर्व-रचना व फ्रीझ केलेली शेवट-रचना त्याच अलोकेशन विभागतात,
+  // स्लाइस कॉपी तयार करत नाहीत, ब्लॉक एकाधिक स्वामी बनल्यावर परत घेतले जातात.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // पान-खंड तळे. सर्वात लहान योग्य टप्प्याचा ब्लॉक घेऊन शेल्ड-वाचनेने भरून कॉपीशिवाय फ्रीझ;
+  // फ्रीझ दृश्य विनाभूषण होताना ब्लॉक परत दिला जातो, मोकळे पान-खंड क्षेत्र पुढच्या कलिंगदरम्यान अनमॅप होते.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // भाडे-प्रकार संमिश्रक. `read_exact` शेल्ड-स्रोत भरते, `write_all` शेल्ड-गती रिकामी करते,
+  // `copy_managed_pooled` संचालित वाचकाची खिडकी त्याच पूल्ड ब्लॉकमधून वाहते.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-संपूर्ण चालवता येणारे प्रदर्शन [examples/buf_basic.rs](../../examples/buf_basic.rs) पाहा.
+संपूर्ण चालकडेमो घात पाहण्यासाठी [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) पहा.
 
 ## संपर्क
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: क्षमता, दृश्य लांबी आणि रिकामेपणे तपासणी.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: पहिला बाइट पत्ता आणि दृश्य पूर्व-भाग.
 - `clear` / `truncate` / `set_len`: सर्व बाइट लपवणे, कपात, दृश्य लांबी समायोजन; `set_len` हे `unsafe` आहे, क्षमतेपलीकडे गेल्यास क्षमतेपर्यंत कपात होते.
-- `hint_hugepage`: कर्नेलला मोठ्या पृष्ठने हे वितरण आधारित ठेवण्याची सूचना, `false` म्हणजे अशक्त, नाकारणं, किंवा सूचना देण्यास बाइट नाहीत.
 
 रिकामी किंमत पत्ता `ALIGN_4K` असलेला लटकी पॉइंटर वापरीते, शून्य-लांबी स्लिक्स कायम वैध; `Deref`, `AsRef` आणि `AsMut` सर्व दृश्य पूर्व-भागाकडे निर्देशित. `IoBuf` टोकन हे पत्ता, क्षमता आणि लांबी आहे, `IoBufMut` हे संपूर्ण क्षमता कर्नेलकडे देते.
 
 ### संकुचित दृश्ये
 
-`Slice<B>` मूळ बफरवर `start..end` साठवते, दोन ऑफसेट `u32` मध्ये दाबले जातात, `Slice<Vec<u8>>` अगदी 32 बाइट घेते, पुन्हा छंद केल्यास वितरण होत नाही.
+`Slice<B>` मूळ बफरवर `start..end` साठवते, दोन ऑफसेट्स `u32` मध्ये दाबलेले, `Slice<Vec<u8>>` ६४-बिट टार्गेटवर खूणशी ३२ बाइट, ३२-बिट टार्गेटवर २० बाइट, पुनः-स्लाइसिंगमध्ये अलोकेशन नसते.
 
 - `Slice::new` / `new_mut`: अनुक्रमे प्रारंभित पूर्व-भाग आणि लेखनयोग्य क्षमतेप्रमाणे पडदा तपासतात; पडद्याबाहेर `BufError::SliceOutOfBound` परत, शेवटचा ऑफसेट `u32` मध्ये नव्हता तर `CapOverflow` परत.
 - `into_inner` / `as_inner` / `as_inner_mut`: मालिक परत घ्या किंवा उधारी घ्या, मागील दोन दृश्यबाहेर जातात.
 - `start` / `end` / `range`: दृश्य मूळ बफरमधील निरपेक्ष ऑफसेट.
-- `sub_slice` / `sub_slice_mut` / `flatten`: पुढे छंद, किंवा दोन पातळींचे दृश्य एक पातळीवर विलीन.
+- `flatten`: दोन स्तरांची दृश्ये एकात एकवट करते, ऑफसेट्स सर्वात बाह्य बफरच्या सापेक्ष.
 - `IoBufExt::try_slice` / `slice`: प्रत्येक फक्त-वाचन बफरला दृश्य छंद, `slice` पडद्याबाहेर panic.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: प्रत्येक लेखनयोग्य बफरला लेखनयोग्य दृश्य छंद.
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` हे कर्नेलकडे द्यावयाचे टोकन; `LocalBufMut` च्या `into_raw` ने दृश्य पूर्व-भाग देतो, `into_raw_mut` ने संपूर्ण क्षमता देतो.
 
+### पान-आकार व संरेखन
+
+`ALIGN_4K` (४०९६) फक्त थेट I/O चे न्यूनतम संरेखन आहे, कर्नेल मूल-पानाशी समतुल्य नाही: Apple Silicon चे मूल-पान १६ KiB, काही arm64 Linux ६४ KiB. `PageArena` ची इच्छा लांबी, `discard_range` ची पुनर्प्राप्ती रेंज व बॅकएंडचे `F_NOCACHE`/थेट-लेखन ऑफसेट सर्व मूल-पानावरून गणले पाहिजेत.
+
+- `page_byte`: सध्याच्या प्रक्रियेचे मूल-पान, Unix वर `sysconf(_SC_PAGESIZE)` द्वारे ठरवले जाते; `feature = "std"` असताना `OnceLock` वापरून एकदाच कॅश होते, `no_std + alloc` बिल्ड्स प्रत्येकदा विचारतात, `OnceLock` नसते; Windows, Miri व बेर-मेटल `ALIGN_4K` वर परत जातात.
+- `io_align`: `ALIGN_4K.max(page_byte())`, थेट I/O व वर्णन-स्तरीय नो-कॅश स्थानांतरणे एकत्र या ग्रन्युलैटी वापरतात.
+- `page_round_up` / `page_round_down`: लांबी पूर्ण मूल-पानावर वर/खाली गोल करते; वर-गोलनेहून व्हॉफ्लो `usize::MAX` वर सतत होते, आवश्यक असताना अलोकेशन लےआउट तपासावरून नाकारले जाते.
+- `PageArena`: `try_new` क्षमता पूर्ण मूल-पानावर वर गोल करते, `len` नेहमी मूल-पानाचा गुणाज असतो; `discard_range` फक्त आतल्या बाजून पूर्ण मूल-पानांपर्यंत आणीबाणी करते, पान-पलीकडील रेंजे जिवंत उप-पान डेटाला धोका पोहोचवत नाहीत.
+
 ### पृष्ठ-ब्लॉक पूल
 
 `SizeClass` ही पाच पल्लांची ब्लॉक-आकार, `CLASS_CNT` 5 आहे.
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: एकतरंजीक नॅनो-सेकंद रीडिंग स्वीकारते, पूर्णांक घातांकभारित गतिशील सरासरीने उच्च पातळीचे अंदाज घेते, सुटकेच्या पृष्ठ-ब्लॉक-क्षेत्रांची नक्कल उतरवते किंवा स्थानिक निवासी पृष्ठ काढते, वसुली संख्या परत देते.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: सक्रिय ब्लॉक, नक्कल पृष्ठ-ब्लॉक-क्षेत्रे आणि नक्कल बाइट-संख्या.
 - क्लोन फक्त हँडल-गणना वाढवतो; शेवटचा हँडल मुक्ती झाल्यास, पूर्ण सुटकेची पृष्ठ-ब्लॉक-क्षेत्रे थेट नक्कल-उतरवले जाते, काम करणारी पृष्ठ-ब्लॉक-क्षेत्रे शेवटच्या ब्लॉक परतीत स्वतः मुक्ती.
-- `ReclaimHook` अमलबजावणी, `on_reclaim` `trim_idle_rss` कडे पुनर्निर्देशित.
+- `PoolInner` `ReclaimHook` अंमलबजावणी करतो, `BufPool` चे `on_reclaim` `trim_idle_rss` कडे पाठवतो.
+- `reclaim_weak`: सहभागित तळे स्थितीशी बद्ध `Weak<dyn ReclaimHook>` परत देतो. हुक पान-खंड तळेशी राहतो, त्यामुळे पुनर्प्राप्ती हुक नोंदवताना फक्त `Weak` साठी असलेले `Rc<BufPool>` ठेवण्याची गरज नाही.
 
 `PooledBuf` ही उधरलेली लेखनयोग्य ब्लॉक, विनाश, स्थिर करणे किंवा टोकन मुक्ती ती ब्लॉक पृष्ठ-ब्लॉक-क्षेत्रात परत देते.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: दृश्य लांबी, ब्लॉक-आकार, पल्ला आणि लांबी समायोजन.
 - `as_slice` / `as_mut_slice` / `set_len`: दृश्य बाइट आणि `unsafe` लांबी समायोजन.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: संपूर्ण ब्लॉकचे अ-इनिशियलाइझ दृश्ये व पहिल्या बाइटचे पत्ते, `len` ने कपाटलेले नाहीत; हेडरूम/टेलरूम धरून असलेल्या कॉलर्सना `len` शून्य असतानाही कोणत्याही ऑफसेटला थेट पत्ता लावता येतो, पाया-पत्ता स्वतः कॅश करण्याची गरज नसते.
 - `freeze`: दृश्य बाइट `LocalBuf` मध्ये स्थिर करते, शीर्षक कस्टम मुक्ती कॉलबॅक असलेल्या ब्लॉक-शीर्षकात बदलते; पूल हँडल सर्व मुक्ती झाल्या तरी, शेवटच्या दृश्याच्या विनाशात ब्लॉक योग्य पृष्ठ-ब्लॉक-क्षेत्रात परत दिला जातो, रिकामी किंमत थेट परत.
 - `IoBuf`, `IoBufMut` आणि `SetLen` अमलबजावणी; टोकन `PooledRaw` संपूर्ण ब्लॉक धारण करते.
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: `0..buf_cap()` पूर्ण भरणे; पहिल्या फेरीत बफर थेट स्ट्रीमकडे देतो, `Slice` मध्ये वाभळ न करता, पूर्ण भरले की परततो, फक्त आंशिक रीड किंवा `Interrupted` झाल्यास रिट्राय लूपमध्ये जातो; कॅपासिटी शून्य असल्यास थेट यश, `u32::MAX` पेक्षा जास्त असल्यास देण्यापूर्वी टाळले जाते; सोर्स आधी संपल्यास `UnexpectedEof`, स्ट्रीमने बफर लहान केल्यास `InvalidData`.
 - `write_all`: संपूर्ण इनिशियलाइझ्ड प्रिफिक्स लिहिणे; पहिली फेरी इतकेच बफर थेट देतो, एकाच फेरीत पूर्ण लिहिले की परततो; रिसीवरने एक बेटही स्वीकारले नाही तर `WriteZero`.
-- `write_vec_all`: `total_len`नुसार संपूर्ण सदिश लिहिणे, भागीदार लेखनानंतर आतच्या कर्सरने स्वीकृत बाइट लपवले जातात, पुढील चक्र योग्य ठिकाणापासून सुरू.
+- `write_vec_all`: `total_len` नुसार संपूर्ण वेक्टर लिहितो, आंशिक लेखनानंतर आतील कर्सर स्वीकारलेले बाइट लपवतो, पुढील चक्र योग्य स्थानातून सुरू करते; `(परिणाम, स्वीकारलेले बाइट, मूळ वेक्टर)` परत देतो, अयशस्वीतही लिहिलेली पूर्व-रचना देतो, कॉलर पूर्ण खंड पुन्हा चालवता येईल का ते ठरवतो.
 - `read_exact_at`: `&self` ने `off` पासून सतत स्थानिक वाचन, ऑफसेट प्रगतीनुसार पुढे सरकतो; ऑफसेट बेरीज `u64` पलीकडे गेल्यास `BufError::OffsetOverflow`.
 - `write_all_at`: `&mut self` ने एकरूप स्थानिक लेखन, त्याच हँडलवरील लेखन-मेलवण टाळण्यासाठी.
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` आणि `copy_managed_pooled` प्रबद्ध वाचक प्रत्येक उधरलेला विंडो लेखन-पथात लिहतात, विंडो आधी अंतरिम स्थानात कॉपी, मग `consume` निवृत्ती, आणि मग लेखन-पथकडे प्रविष्टी, त्यामुळे लेखन वाचकाला वृत्त-बफर धरत नाही.
 
-- `copy_managed`: पहिल्या फेरीत ६४ KB चे फिक्स्ड हेडर-लेस `LocalBufMut` टॅंकरी अलोकेशन, त्यानंतर प्रत्येक फेरीत `clear` नंतर `put_slice`.
+- दोन्ही एकाच लूप वापरतात: स्टेजिंग क्षमता सध्याच्या खिडकीसाठी पुरेशी नसल्यावरच पुन्हा घेतात, नाही तर पुनर्वापर; खिडकी आधी कच्ची कॉपी करून स्टेजिंगमध्ये टाकते व `set_len` करते, मग `consume` निवृत्त करते.
+- `copy_managed`: पहिल्या फेरीत स्थिर ६४ KB हेडर-हीन `LocalBufMut` स्टेजिंग अलोकेट करते.
 - `copy_managed_pooled`: पहिल्या फेरीत विंडो-आकारानुसार पूलमधून किमान पुरेशा ब्लॉक घेतो, विंडो वाढल्यास जास्तीत जास्त `K64` पर्यंत, सर्व पल्लांपलीकडे `InvalidInput`; अंतरिम ब्लॉक पूलमधून, अपयश किंवा रद्दीत थेट परत.
 - दोन्ही लेखन-पथाने स्वीकारलेल्या एकूण बाइट-संख्या परत देतात, गणना `u64` पलीकडे गेल्यास `InvalidData`.
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, आणि `Bytes` शी दोन्ही दिशेने रूपांतरण; `IoBuf` अमलबजावणी, टोकन म्हणजे `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` आणि `SetLen` अमलबजावणी, लेखनयोग्य पत्ता संपूर्ण क्षमता व्यापतो.
 
+### फीचर्स व कम्पायल गेटिंग
+
+डिफॉल्टने `std` सुरू असते; बंद केल्यावर `#![no_std]` + `alloc` ने कम्पायल होतो, `aarch64-unknown-none`, `x86_64-unknown-none` यांसारख्या ऑस-शिवाय टार्गेटवर वापरता येते.
+
+- `default = ["std"]`: होस्ट वागणूक न बदलता ठेवतो.
+- `std`: फक्त `std::io::Error` रूपांतरण जोडतो, व `hio_trait/std`, `thiserror/std` व वैकल्पिक `bytes/std` थेट पुढे सोडतो.
+- `bytes`: `ByteBuf` व `ByteBufMut` सुरू करते; `bytes` स्वतः डिफॉल्ट फीचर्स बंद करते, त्यामुळे `no_std` त्वरही वापरता येते.
+- Unix चे `libc` अवलंबन डिफॉल्ट फीचर्स बंद असते, त्यामुळे `--no-default-features` `#![no_std]` बिल्ड्स वापरता येतात.
+
+`std` नसतानाही `BufError` `hio_trait::IoError` मध्ये रूपांतरित होऊ शकतो, फक्त `std::io::Error` रूपांतरण गेट केलेले आहे. बेर-मेटल टार्गेटचे पान-खंड अलोकेशन ग्लोबल अलोकेशरचे `alloc_zeroed` मधून होते, मुक्तकरण `dealloc` मधून, `discard_chunk` `false` परत देतो.
+
 ### चूक
 
-`BufError` मध्ये `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` आणि `OffsetOverflow { off, delta }` ही तीन पर्यायी, `io::Error` मध्ये रूपांतरित करता `InvalidInput` मध्ये एकत्रितपणे सापडवले.
+`BufError` मध्ये तीन व्हेरिएंट्स आहेत: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` व `OffsetOverflow { off, delta }`. `std` सुरू असताना `io::Error` मध्ये रूपांतर `InvalidInput` वर एकसुरत होतो; कोणत्याही फीचर संयोगांत `hio_trait::IoError` मध्ये रूपांतर उपलब्ध आहे.

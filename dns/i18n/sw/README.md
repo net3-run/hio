@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-Tabaka la uchambuzi wa DNS la hio. Inakamilisha utafutaji wa majina ya domeni ndani ya runtime asynkroni ya kiini kimoja, isipoteze tena wito uliozuia wa sync kama `getaddrinfo` kwenye puuli ya miguu. Soketi zinapatikana kwa [hio_net](https://docs.rs/hio_net), na mkataba wa driver wa kutuma na kupokea unapatikana kwa [hio_trait](https://docs.rs/hio_trait).
+Tabaka la uchambuzi wa DNS la hio. Inakamilisha uchunguzi wa majina ya domain ndani ya runtime ya asynchronous ya kiini-moja; sasa haibaki tena kuingiza `getaddrinfo` — kiitiko cha synchronous ambacho hujibu — kwenye thread pool. Sockets zinatoka [hio_net](https://docs.rs/hio_net), na mabidi ya driver ya kutuma na kupokea yanatoka [hio_trait](https://docs.rs/hio_trait).
 
 Arifa ya utafutaji huiandikwa kwenye buffer imara ya stack, na jibu linalitafsiriwa kwenye arifa asilia; matokeo ya uchambuzi huhifadhiwa kwa TTL ndani ya kiini, na utafutaji unaendelea kwa jina kilekile hutumia arifa moja tu ya mitandao. Majina ya domeni ya stack mbili huchambuliwa kwa pamoja kulingana na RFC 8305 `A` na `AAAA`, kisha orodha ya maelezo yaliyochanganyikiwa hutumiwa kwa shindani la kuunda muungano.
 
 ## Sifa muhimu
 
-- Upakishi na utafakuzi bila heap: `encode_query` huliandika swali kwenye array ya stack ya baiti 512, na `decode_reply` hulisoma jibu mahali pale. Kielelezo cha mng'ao huendeshwa tu kwa kurudi nyuma kwa usahihi, idadi ya kurudi, mipaka ya lengo na urefu wa jina zote zina kiwango cha juu; kielelezo cha mzunguko ambacho haliko thabiti kitatoa `PointerLoop` au `MalformedPkt`.
+- Encoding na decoding bila kutumia heap: `encode_query` inandika swali kwenye array ya stack ya baiti 1232, na kuweka rekodi ya EDNS0 OPT inayoangalisha mzigo wa UDP wa baiti 1232; `decode_reply` inasoma jibu mahali pake na kupitisha OPT. Pointi za kukompresa zinakaribishwa tu kuruka nyuma kwa makali, idadi ya kuruka, mipaka ya lengo na urefu wa jina zote zina vikwazo; pointi za mzunguko mbaya zitatoa `PointerLoop` au `MalformedPkt`.
 - Hifadhi ya TTL iliyoangaziwa: LRU ya kamba mbili na kiwango cha juu imara, nafuзи zinazorudiwa kutoka kwenye orodha ya bure, na hifadhi haiendelei kukua baada ya kufikia mpaka. Kila sehemu huandika wakati halisi wa kumalizika, na hifadhi ya 1 Hz huondoa sehemu zilizokadha.
 - Muunganiko wa utafutaji unaendelea: utafutaji unaendelea kwa jina kilekile `(jina la domeni, aina)` hutumia `Notify` moja, kiongozi wa kwanza tu anaingia mitandaoni, wachungu wengine hufikia jibu ile ile baada ya kuaonyeshwa. Akipigwa kengeu, matokeo ya kupinga wakati huyatilika pia, wakati wote haiwezi kusimama milele.
-- Shindani la stack mbili: kwanza utafutaji wa `AAAA` na `A` hufanyika kwa pamoja, kundi linalofanikiwa hutumia mara moja; ukilekile `A` kwanza linafanikiwa, kundi lingine hupata nyakati 50 ya milisekunde ya kufuata, na kundi linaloshindwa au tupu huliendelea kusubiri mpaka utafutaji wake uweze kupinga wakati, haiachi kwa kushindwa kwa kundi moja tu. Wakati wa muunganiko, maelezo hupangwa kwa mpangilio wa IPv6, IPv4, jaribio halianza kwa nafasi ya milisekunde 250; jaribio moja tu linalokuwepo linashindwa, jaribio jengwa linaanza mara moja kwa maelezo ifuatayo, muunganiko wa kwanza unafanikiwa hufuta ajira zote zilizoshindwa na kurudisha soketi zake.
-- Njia mbili za UDP na TCP: majibu ya kawaida hutumia UDP; sifa `tcp` ikiwa imewashwa na driver imeteunwa `TcpDriver`, majoibu yenye alama ya ukatomwaji huchukua kiambani cha kufanikiwa kwa TCP yenye kamba mbili za urefu.
-- Mwongozo wa mzunguko: `load_system_cfg` husoma `/etc/resolv.conf` na `/etc/hosts`. Ikiwa faili hazipo, hutumia `127.0.0.1:53` na orodha tupu ya vifaa, na mazingira ya sanda na Miri yana tabia ile ile.
+- Shinikizo la stack mbili: kuchunguza `AAAA` na `A` kwa wakati mmoja. Ukifanikiwa `A` kwanza, `AAAA` inapata milisekondi 50 ya kufuata; ukifanikiwa `AAAA` kwanza, `A` inaendelea kuchunguza, kwa sababu baada ya majaribio yote ya IPv6 kushindwa, orodha ya IPv4 pekee iweze kutumika kama fallback. Ukishindwa au kuwa wapi kikundi kimoja, kikundi kingine kinaendelea kusubiri hadi muda wa uchunguzi wake ukamie; hakiendi nyuma kwa kushindwa kwa kikundi kimoja pekee. Mara ya kuanzisha muunganiko, anwani zinapakwa kwa mpangilio wa IPv6, IPv4 kwa mpinganyo, ikianzisha majaribio kwa umbali wa milisekondi 250; kushindwa kwa jaribio moja lilo kwenye njia linakutia anwani inayofuata mara moja, muunganiko wa kwanza wa kufanikiwa unatahamisha miradi yote iliyoangushwa na kurejelea sockets zake.
+- Njia mbili: UDP na TCP. Majibu ya kawaida yanapita kwenye UDP, sockets za server ya majina na buffers za kupokea zinarejelewa kwa kila server; ikiwa feature ya `tcp` imewashwa na driver inakamilisha `TcpDriver`, maelezo yenye alama ya truncation yanabadilishwa kwenye uchunguzi wa TCP wenye prefix ya mbaiti mbili za urefu.
+- Mwongozo wa mfumo: `load_system_cfg` kwenye Unix inasoma `/etc/resolv.conf` na `/etc/hosts`; kwenye Windows inasoma `%SystemRoot%\System32\drivers\etc\hosts`, na daima kuongeza anwani ya loopback ya `localhost`. Ikipungukia faili, inarudi kwenye `127.0.0.1:53` na jedwali la hosts tupu, na tabia inayolingana kwenye sandbox na mazingira ya Miri.
 
-## Muundo wa moduli
+## Muundo wa faili
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` na ulinzi dhidi ya kielelezo cha mng'ao.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` na `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, jedwali la nafuзи za LRU na muunganiko wa utafutaji unaendelea.
-- `src/resolver.rs`: `Resolver`, inayojibu orodha ya vifaa, hifadhi, utafutaji wa UDP na urejesho wa TCP.
+- `src/resolver/`: `Resolver`, inayojali jedwali la hosts, kumbukumbu, uchunguzi wa UDP na kurejesha kwa TCP; `mod.rs` hushiriki hali ya pamoja na mlango mmoja wa uchunguzi, `future.rs` aina ya kurudi inayojipanga au isiyomalizika, `udp.rs` na `tcp.rs` ni njia mbili za usafirishaji.
 - `src/eyeball.rs`: kuchanganya maelezo, shindani la uchambuzi wa stack mbili na shindani la muunganiko.
 - `examples/dns_resolve.rs`: onyesho kamili la uchambuzi, kuchanganya maelezo na shindani.
 
-## Mfano wa matumizi
+## Matumizi na interface
 
 Mfano kamili unaendeshwa hapa chini unalingana na `examples/dns_resolve.rs`:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Uchunguzi wa domain ya stack mbili na kuanzisha shinikizo kwa anwani zilizopatikana.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Programu inatumia backend ya memory ya determinism: kazi moja inainua server ya majina, resolver kupitia
+//! network ya kuigwa inatumia datagrams halisi, executor inasukuma saa ya kuigwa. Kwa hiyo mpangilio wa anwani zilizochapishwa kwenye
+//! mfumo wowote ni sawa.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Ikiwa `--features tcp` imewashwa, mfano pia unachunguza kupitia [`hio_dns::connect_happy`]
+//! na kuunganisha: kwanza inarudia majibu ya UDP yaliyopitishwa kwa TCP, kisha inatumia shinikizo la muunganiko sawa.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Port ya muunganiko wa mfano.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL ya kila jibu ambalo server ya mfano inarudi.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Kufungua na kubadilisha socket ya streaming isiyojibiwa.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Kujibi socket ya datagram kwenye port ya muda ya loopback.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Kuunda neno la alama za jibu, kufafanua alama ya truncation kwa chaguo.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Kurudia swali la `query`, na kufikisha jibu moja la anwani ya loopback.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT ya mwisho wa uchunguzi haihurudishi kwenye jibu.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Kuajibu `A` na `127.0.0.1`, `AAAA` na `::1`, hadi loop iachwe.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kifaa cha uchambuzi
 
-`Resolver::resolve` hufuata mpangilio wa orodha ya vifaa, hifadhi ya TTL, muunganiko wa utafutaji unaendelea, na utafutaji wa UDP, na huleta orodha ya maelezo ya aina iliyombwa. Jina la domeni hutafsiriwa kuwa herufi na nukta ya mwisho hutoa; maelezo ya IP hurudiwa wenyewe.
+`Resolver::resolve` inachukua thamani kwa mpangilio wa jedwali la hosts, kumbukumbu ya TTL, kuunganisha kwa kufanya, na uchunguzi wa UDP, inarudi orodha ya anwani `AddrList` ya aina iliyohitajika (`SmallVec<[IpAddr; 4]>`, anwani 1-4 za kawaida hazichukui heap). Majina ya domain yote yanabadilishwa kwa herufi ndogo na nukta ya mwisho hutoa; anwani za IP zinarudi wewe.
 
-`Resolver::resolve_auto` hupatikana sifa `tcp` ikiwa imewashwa. Inaanza kwa njia ile ile ya UDP, ikikiri alama ya ukatomwaji hutuma utafutaji wa TCP, na hutoa matokeo kamili kwenye hifadhi ile ile.
+`Resolver::resolve_one` ni probe ya anwani moja ya synchronous kwa jedwali sawa la hosts: jina limekamilika, na entry ya jedwali inawekeza anwani moja tu ya kikundi kilichohitajika, inarudi `IpAddr` moja kwa moja, isianzishie future, inafaa kwa kuita ambao wana taarifa ya kuwahitaji anwani moja; hali nyingine zinarudi `None`, na `resolve` inakaa kuchunguza kumbukumbu na mtandao.
+
+Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina, inahifadha anwani moja tu na kuunda matokeo wakati wa polling ya kwanza, uchunguzi wa jedwali na kuunda matokeo yote vinakamishwa kwenye mkitaji; hit ya kumbukumbu au jedwali la hosts lingine linatoa matokeo sawa wakati wa polling ya kwanza; tu uchunguzi halisi unakodhiya gharama ya packing na usafirishaji, na state machine ya mtandao inapakwa kama trait object, aina ya wakati ujao haina tena parameters zake maalum.
+
+`Resolver::resolve_auto` inatumika ikiwa feature ya `tcp` imewashwa. Kwanza inapita kwenye njia ile ile ya UDP, ikipokea alama ya truncation, inabadili kwenye uchunguzi wa TCP bila kuulizwa, na matokeo kamili yanandikwa kwenye kumbukumbu ile ile; majibu ambayo kernel inakata datagram ndefu kwenye buffer yake, isipo alama ya truncation isikae kuchambua, pia yanabadilika kwenye TCP.
+
+`Resolver::resolve_txt` inachunguza rekodi za TXT na kurudi sehemu zote za maandishi ya kila rekodi. TXT si jibu la anwani, kwa hivyo haingii kwenye kumbukumbu ya anwani.
 
 `connect_happy` pia huchambua maelezo ya stack mbili kupitia `Resolver::resolve_auto`, hivyo majoibu ya UDP yaliyotomwa huchukua TCP kwanza, kisha kuingia shindani la muunganiko.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Kifaa cha upakishi/utafakuzi
 
-`QType` inawakilisha `A` au `AAAA`. `encode_query` huliandika utafutaji wa rekurisi kwenye array ya baiti 512 ya kiume na huleta urefu; `decode_reply` huhakiki namba ya biashara, sehemu za jibu na kielelezo cha mng'ao, hutoka alama ya ukatomwaji, TTL ndogo zaidi na rekodi za maelezo.
+`QType` inawakilisha `A`, `AAAA` au `TXT`. `encode_query` inandika uchunguzi wa recursive wenye EDNS0 OPT kwenye array ya baiti 1232 ya mkitaji na kurudi urefu; `decode_reply` inathibisha namba ya transaction, biti ya jibu na pointi za kukompresa, inatoa alama ya truncation, TTL ya chini na rekodi za anwani. `decode_txt_li` inachambua rekodi za TXT za datagram ile ile.
 
 ## Kifaa cha mwongozo
 
-`DnsCfg` huhifadhi orodha ya seva za majina, orodha ya vifaa, wakati wa kupinga kwa mara moja na idadi ya mizunguko ya urupono. Wakati wa kupinga wa chache ni milisekunde 250, na mizunguko miwili ya urupono.
+`DnsCfg` inahifadhi orodha ya servers ya majina, jedwali la hosts, muda wa timeout ya mwingine na idadi ya kuzungusha tena. Timeout ya chaguo-msingi ni milisekondi 250, kuzungusha mara mbili. `with_host_map` inakubali thamani yoyote inayoweza kubadilishwa kuwa `AddrList`, matokeo ya `HashMap<String, Vec<IpAddr>>` na `parse_host_file` yanaweza kuingizwa moja kwa moja.
 
 `parse_resolv_conf` na `parse_host_file` ni vifungo vya uchambuzi wa maandishi ya kawaida, havishiki faili. `load_system_cfg` husoma faili za mfumo na hujaza mwongozo; ikiwa faili hazipo, seva ya kung'anishwa na orodha tupu ya vifaa huondolewa.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` huleta orodha ya maelezo lengo kwa mpangilio wa IPv6, IPv4.
 
-`race_resolve` huchambua maelezo ya makundi mawili kwa pamoja, kundi linalofika mara moja hutumiwa, kundi lingine hupata nyakati 50 ya milisekunde ya kufuata.
+`race_resolve` inachunguza vikundi viwili vya anwani kwa parallel. `A` ikiwadia kwanza, `AAAA` inapata milisekondi 50 ya kufuata; `AAAA` ikiwadia kwanza, `A` inaendelea kufanya kazi, ikiahidi orodha ya IPv4 ya kurejelea.
 
 `race_connect` huanzisha jaribio la muunganiko kimoja kimoja kwa nafasi yaliyotolewa, na kwanza matokeo yanayofanikiwa, ajira zingine zote zinaisha.
 

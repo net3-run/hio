@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-A hio aszinkron fájlrendszer-rétege.
+hio aszinkron fájlrendszerrétege.
 
 Egy megnyitással, egy rögzített pozíciós átvitel-párossal és egy szabad műveletek-családdal lefedi a tárolási motorok diszk iránti teljes követeléseit: eltolás szerinti olvasás-írás, három fokozatú tartósítás, területfoglalás, cache-utalás, könyvtár-alkotás, átnevezés és listázás.
 
@@ -21,31 +19,30 @@ Minden útvonal-parameter saját, független élettartammal rendelkezik. A rövi
 - A driver maga a kontextus: az `OpenOpt::new(driver)` megjegyzi a drivert, az `open` pedig közvetlenül `File`-t ad vissza; a `File` egyszerre megvalósítja az `AsyncReadAtRent`-et, az `AsyncWriteAtRent`-et és az `AsDriverFile`-t is — az eltolás szerinti olvasás nem tolja előre a kurzort, így több olvasó is megoszthatja ugyanazt a handlert.
 - Három fokozatú szinkronizálás: a `sync_data` csak az adatokat írja le, a `sync_barrier` a metaadatokat is lefekteti lemezre, a `sync_all` pedig az eszköz íróbujyeréig jut el (macOS-en ez a `F_FULLFSYNC`).
 - Sektorgyűjtés: a `DirectBufWriter` belsejében egy szektorra igazított bufer van; ha egy teljes szektor megtel, az azonnal lemezre kerül, a `flush`-nél pedig a `FlushMode` szerint pótolódik az utolsó darab — nullázással, vagy az eredeti szektor visszakérdezésével annak végbyte-ainak megőrzésével. A forró útvonalon nincs heap-allocáció.
-- Buferpoolos áramlás: a `FileBufReader` és a `FileBufWriter` igény szerint kölcsönöz darabokat a [BufPoolból](https://docs.rs/hio_buf); ha kiürültek, azonnal visszaadják, az üres handler nem foglal memóriát.
+- Poolosított áramlós olvasás/írás: a `FileBufReader` és a `FileBufWriter` a [BufPool](https://docs.rs/hio_buf) poolból igény szerint kölcsönöz blokkokat, kiürítéskor azonnal visszatéríti őket, a tétlen fogantyúk nem foglalnak memóriát.
 - Keresztezett függőségek nélküli másolat mentes átvitel: a `send_file` csak a `SendFileDriver`-t, az `AsDriverFile`-t és az `AsDriverSock`-et korlátozza; először ellenőrzi, hogy a fájl és a socket ugyanabból a driverből származik-e, majd a háttérrendszerre bízza a `sendfile`, `SPLICE` vagy `TransmitFile` indítását; a csomag ezért nem függ egyetlen hálózati protokollcsomagtól sem.
 - Lecke lineáris tulajdonlása: a `close` felveszi a lecke-t, és várja a hajtómű aszinkron lezárását; a destruktor a `file_drop` révén szinkron módon szabadítja fel a lecke-t a hívó szálon, nulla allokapcióval, futtatótól való függés nélkül.
 
-## Modul szerkezet
+## Fájl-elrendezés
 
-- `src/error.rs`: a `FsError` `Io`, `Closed`, `InvalidSectorSize` és `DriverMismatch` ágai, a `Result` alias és a `std::io::Error`-ba való konverzió.
+- `src/error.rs`：a `FsError` `Io`, `InvalidSectorSize`, `DriverMismatch` ágai, a `Result` alias és a `std::io::Error` felé való konverzió.
 - `src/opt.rs`: az `OpenOpt` láncolt builder, amely lefedi az olvasás-írás, létrehozás, kizáró létrehozás, lecsúsztatás, hozzáfűzés, közvetlen írás, cache-mentesség és jogosultási bitek.
 - `src/file.rs`: a `File` megnyitása, rögzített pozíciós átvitellek, feltöltési olvasás és kiürítési írás, szinkronizálás, lecsúsztatás, területfoglalás, utalás, metaadatok és bezárás.
 - `src/op.rs`: teljes fájl olvasása-írására és könyvtárkezelésre szolgáló szabad függvények, driver és útvonal paraméterekkel.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` és `FileBufWriter`.
+- `src/buf_io/`：a `DirectBufWriter`, a `FlushMode`, a `FileBufReader` és a `FileBufWriter`, valamint a közös megszakítási újrapróbálkozási és átmeneti pufferezési ciklus.
+- `src/watch.rs`：a `FileWatch`, amely a könyvtármegfigyelést egyetlen fájlnévre szűkíti.
 - `src/send_file.rs`: `send_file` és `send_file_fallback`.
 - `examples/fs_direct.rs`: teljes bemutató, amely nem buferített módban szektorra nem igazított darabokat ír, majd buferpoolos olvasóval visszakérdezi és ellenőrzi.
 
-## Használati példák
+## Használat és interfész
 
 Az alábbi teljes, futtatható példa az `examples/fs_direct.rs`-nek felel meg:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! A szektoregyezített írón keresztül páratlan hosszúságú töredékeket írunk pufferetlen fájlba, majd poolosított olvasóval visszafüvenjük.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! A szimulált backend az egész példát memóriában tárolja, így bármilyen környezetben futtatható valós leírók megérintése nélkül. Minden future-t
+//! az alábbi kis ciklus hajtja; futtatási keret crate nem szükséges.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Az írónak átadott töredékek méretei, mindegyik szektoregyezítetlen.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// A minta célkönyvtára.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// A ciklus lépései között poll-oljuk a `fut`-ot, addig hajtva, amíg be nem fejeződik.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Amíg a backend nem jelent be támogatást, a szimulált backend elutasítja a pufferetlen megnyitást.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Tetszőleges hosszúságú töredékek, amelyek áramlósan összeállítva teljes szektorokká válnak.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Az utolsó szektor nullapadlását a logikai hosszra vágjuk vissza.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Egy poolblokkon keresztül egyben visszafüvenjük, és pontosan azokat a bájtokat kapjuk.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-A `raw_opt` kiveszi az alatta fekvő `hio_trait::OpenOpt`-ot, a `driver` pedig a rögzített drivert.
+A `raw_opt` kiveszi a belső `hio_trait::OpenOpt`-ot, a `driver` pedig a kötött drivert.
 
 ### Rögzített pozíciós átvitel és tárolási irányítás
 

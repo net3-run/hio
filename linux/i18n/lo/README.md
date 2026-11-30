@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-ຫຼັງ Linux ຂອງ hio runtime ສ້າງແນ່ນອນຈາກ interface kernel ບົກວ່ອງ `io_uring`, ປະກອບການສອບທົດ topology, ການຕື່ນແບບປະສົມ, ສະໜາມໄຟລ໌ຄົງທີ່, TCP, TLS ໃນ kernel, UDP batch ແລະ ການລວມ segmentation, Unix domain socket ແລະ ພື້ນຖານ file asynchronous ໃຫ້ກັບ execution loop ເທດ core ຫົດ
+ຕັ້ງແດນຮຽ່ນ Linux ຂອງ hio runtime, ໃຫ້ທັງ `io_uring` ລູບປະຕິບັດການແບບສຳເຣັດການ ແລະ `epoll` ລູບປະຕິບັດການແບບພ້ອມ, ນຳໃຫ້ແກ່ລູບປະຕິບັດການ core ດຽວ: ການກວດຈັບ topology, ການຕັບຕື້ນລ່າງຖ້ຽວ, ສະໝອງໄຟລ໌ແປດໂຕ, TCP, ເຄີແນວ TLS, ການປະມຸນ UDP ແລະ ການເອກະພາບ segment, Unix domain socket ແລະ ອະນຸພັນ file ບໍ່ກຳນົດເວລາ.
 
-ບົດເຫມາວ kernel ແບບ completion ຈະຮັບ buffer ແລະ ສະຖານະ descriptor ໄວ້ຕະຫຼອດຈົນກ່ອນຄືນຜົນ, ສ່ວນ thread ທົ່ວໄປຂອງ system ບໍ່ກ່ຽວຂ້ອງກັບ ring ເດັ່ນໃດ. `hio_linux` ຕິດ ring instance, in-flight slot ແລະ buffer pool ໃສ່ core ຫຼ້າງດຽວ, ການແບ່ງປັນຂ້າມ thread ມີພຽງ wake handle `LinuxWake` ເທົ່ານັ້ນ; ການຕື່ນຈະໃຊ້ shared atomic flag ກ່ອນ, worker core ໃນ process ດຽວກັນສາມາດ post completion event ຜ່ານ message ring ໂດຍກົງ
+ຜົນຜະລິດໜຶ່ງຈະເລືອກຕັ້ງແດນຮຽ່ນອັດຕະໂນມັດຕາມສະພາບແວດລ້ອມ runtime: ເຄີແນວໃໝ່ໃຊ້ `io_uring`, ເຄີແນວເກົ່າ ຫຼື ຮ່າງ container ຈຳກັດຈະກັບຄືນໃຊ້ `epoll`. ລູບທັງສອງແບບແບ່ງໃຊ້ຊຸດ type ທາງເງື່ອນດຽວກັນ, `LinuxDriver` ແລະ ຕົວແທນແຕ່ລະຕົ້ນແມ່ນ enum ຂອງຕັ້ງແດນຮຽ່ນທາງ compile-time, ຊັ້ນ protocol ບໍ່ຕ້ອງຮູ້ຈິງການຈັດການ.
+
+ຄວາມຕ້ອງການຂອງ kernel ແບບສຳເຣັດການ ຈະຄັບໄວ້ buffer ແລະ ສະພາບຂອງເຄື່ອງສະແດງ ຈົນກ່ວາກັບຄືນ, ອັນຖ້ຽວລະບົບທຳມະດາກໍບໍ່ຢູ່ໃນ ring ເທື່ອ. `hio_linux` ເຊື່ອມ ring instance, ສະໝອງທີ່ຢູ່ໃນການ ແລະ buffer pool ເຂົ້າກັບ core worker ດຽວ, ແບ່ງໃຊ້ພຽງຕົວແທນການຕັບຕື້ນ `LinuxWake` ລ່າງຖ້ຽວ; ການຕັບຕື້ນໃຊ້ shared atomic flag ລ້າງກ່ອນ, core worker ໃນກຳປັບດຽວກັນສາມາດຮັບເຫດການສຳເຣັດຜ່ານ message ring ໄດ້ໂດຍກົງ.
 
 ## ຄຸນສົມບັດຫຼັກ
 
+- ການປັບຕົວອັດຕະໂນມັດຕັ້ງແດນຮຽ່ນສອງຢ່າງ: `LinuxBackend` ປັບແຍກ auto, ແກ້ງ `io_uring` ແລະ ແກ້ງ `epoll`; ຮູບແບບ auto ຈະເກັບຜົນການກວດຈັບໃນ cache ສາມສະພາບຂອງກຳປັບ (ບໍ່ຮູ້, ໃຊ້ໄດ້, ບໍ່ໃຊ້ໄດ້). ເມື່ອບໍ່ຮູ້ ຈະກວດ `io_uring_disabled` ກ່ອນ ແລ້ວຈຶ່ງສ້າງ ring ຈິງ, ສຳເຣັດລົງໄວ້ໃຊ້ໄດ້, ຖືກຮ້າຍລົງໄວ້ບໍ່ໃຊ້ໄດ້; ເມື່ອໃຊ້ໄດ້ ຈະສ້າງ ring ໂດຍກົງ, ຖ້າຖືກ disable ໃນ runtime ຈະປັບລົງໄວ້ບໍ່ໃຊ້ໄດ້; ຖ້າບໍ່ໃຊ້ໄດ້ ຈະໃຊ້ `epoll` ໂດຍກົງ. ການຂາດຫາຍຊັບພະຍາກອນຊົ່ວຄາວພຽງກັບຄືນ, ບໍ່ປ່ຽນ cache.
+- ລົ້ມເຫລວແມ່ນກັບຄືນ: ເມື່ອ `io_uring_setup` ກັບຄືນ `ENOSYS`, `EPERM`, `EACCES` ຫຼື `EINVAL` ຈະລົງໄວ້ບໍ່ໃຊ້ໄດ້ຖາວອນ ແລະ ປ່ຽນໃຊ້ `epoll`; ລະບົບທີ່ `io_uring_disabled=2` ບໍ່ກວດ. ຄວາມຜິດອື່ນນອກຈາກການຂາດຫາຍຊົ່ວຄາວ ຈະສົ່ງຂຶ້ນແບບເດືອດ ແລະ ບໍ່ເກັບໃນ cache.
+- ຕົວແທນຫາຕັ້ງແດນຮຽ່ນແຕກຕ່າງກັນ ແຈ້ງຄວາມຜິດທັນທີ: ນຳ socket ຫຼື file ຂອງ loop `epoll` ໄປໃຫ້ driver `io_uring` ຈະໄດ້ຮັບ `InvalidInput`, ບໍ່ແຕກຕົວສະແດງທີ່ບໍ່ແມ່ນຂອງ loop ນັ້ນ.
 - ບໍ່ໃຊ້ wrapper ຂອງ kernel interface: submission queue entry, completion queue entry ແລະ shared ring head ສະທ້ອນຕາມ kernel ABI ທຸກ byte, ກວດສອບຜ່ານ compile-time size ແລະ offset assertions, ບໍ່ຜ່ານ library ຈາກພາກສາມ
 - ການປຽບປະສັງຄຸນສົມບັດແບບເລືອດເຊິ່ງ: ການ init ring ຈະ fallback flag `EINVAL` ຕາມ version ຂອງ kernel, opcode probe ແລະ ring descriptor registration ທຸກຂໍ້ຈະ enable ເມື່ອສາມາດໄດ້ ແລະ ກັບກ່ອນໄປ generic path ເມື່ອບໍ່ມີ
 - ການຕື່ນຂ້າມ core ແບບປະສົມ: `LinuxWake` ຮັບ clear flag, `eventfd` ແລະ target ring descriptor; ເມື່ອ target core ບໍ່ແມ່ນ idle ຈະບໍ່ trigger system call, ຂ້າມ worker core ຈະໃຊ້ `IORING_OP_MSG_RING` zero-handle delivery ກ່ອນ, thread ທົ່ວໄປຈະ fallback `eventfd`
@@ -17,41 +20,43 @@
 - ຄົ້ນຫາ slot ຄັ້ງດຽວ: ເຫດການສຳເລັດໃຊ້ `get_checked_mut` ຄັ້ງດຽວ ກວດສອບ generation ແລະ ເອີ້ນ slot ຕົ້ນຕໍ່, ເຫດການທີ່ຖືກລະລາຍ ຫຼື ຜ່າສະໄໝ ຈະຖືກຖ່າຍບໍ່ມີການຄົ້ນຫາຕາຕະລາງຊ້ຳ.
 - ທຳລາຍໂດຍປະສານ: `LinuxFile` ແລະ `LinuxSock` ໃຊ້ຮ່ວມ `Rc<OwnedFd>` ໜ່ວຍດຽວ, ຂໍ້ມູນ in-flight ແຕ່ລະອັນຖື clone; `Drop` ແລ່ນຜ່ານ `file_drop` / `sock_drop` ທຳມະດາ ແລ້ວລະລາຍຢ່າງປອດໄພໃນ thread ທີ່ເອີ້ນ ໂດຍບໍ່ຕ້ອງແຈ້ງເພີ່ມໜ້າທີ່.
 - ລະລາຍ idle ທີ່ມີເງື່ອນໄຂ: `has_dirty_reclaim` ຈະຖືກຕັ້ງເປັນ true ອີກທາງແດນໃດໜຶ່ງ: slab ມີໜ້າທີ່ທີ່ສາມາດລະລາຍໄດ້, ມີ reclaim hook ທີ່ຖືກຈັດທະນາ, ຫຼື buffer ຊົ່ວ່າງເກີນຂີດຈຳກັດເກັບຮັກສາ, ດັ່ງນັ້ນ loop ໄດ້ວ ສາມາດ block ຖາວອນໂດຍບໍ່ຕ້ອງ spin.
-- ຊິ້ນໜາສາເຂດຄຸນສົມບັດ orthogonally: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` ທຸກຂໍ້ gate ການ compile ໂດຍຕົນເອງ; non-Linux targets ຍັງ compile ໄດ້ປົກກະຕິ, ອອກສ່ວນພຽງ `LinuxError` ເທົ່ານັ້ນ
+- ແຜ່ນ feature ແຍກອອກ: `uring`, `poll` ແລະ `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` ແຕ່ລະຕົ້ນ compilation ແຍກອອກເປັນເອກະລາດ; ລຸກເປົ້າທີ່ບໍ່ແມ່ນ Linux ຈະ compile ຂາຍ library ທຸ້ງ, ເຮັດໃຫ້ workspace ຊັ້ນເທິສາມາດສຳເຣັດການກວດສອບຫຼາຍ platform ໄດ້.
+- ການກວດຈັບ hardware ແລະ ສະພາບແວດລ້ອມ: ໂມດູນ `tune` ຄ່ອນອ່ານ `topology/core_type` ແລະ `cpu_capacity` ເພື່ອປັບແຍກ core Perf/Eff (ເມື່ອໄຟລ໌ບໍ່ມີ ຫຼື ຄ່າບໍ່ຮູ້ ຈະເບິ່ງວ່າເປັນ Perf ທຸກຕົ້ນ), ຕາມ ancestor chain ຂອງ `cpu.max` ຂອງ cgroup v2 ຂອງກຳປັບນີ້ (ຫຼື `cpu.cfs_quota_us` ຕາມ mount `cpu,cpuacct` ຂອງ v1) ເພື່ອປັບແຍກ CPU quota, ແລະ ຕາມລະດັບ ACPI platform ຫຼື ສະພາບແບັດເຕີ ເພື່ອປັບແຍກ low-power mode; `profile_env` ຈະປະກອບຜົນເປັນ `ProfileEnv`. `probe_eff_cpu_li` ຈະໃຫ້ລາຍຊື່ effective core ໃນການກວດຈັບດຽວກັນ, `confine_eff_cpu` ຈະຈຳກັດ blocking worker ໃສ່ສະໜຸກນັ້ນ, `bind_local_numa` ຈະຕັ້ງ `MPOL_PREFERRED` ສຳລັບ NUMA node ຂອງ core ທຳອິດທີ່ອະນຸມັດ, ໜ້າທີ່ມີ topology ຢູ່ແລ້ວຈະປ່ຽນໃຊ້ `bind_local_numa_node` ບອກ node ໂດຍກົງ; ເມື່ອ kernel ບໍ່ຮອງຮັບ, ໃຫ້ສິນທານບໍ່ພຽງ ຫຼື node ຕ່າງອອກຈະກັບຄືນ `false` ໂດຍບໍ່ລົ້ມເຫລວ.
+- ອະນຸພັນ Linux ທົ່ວໄປ: topology, ໂມງ, signal engine, ການ scan directory ເປັນ batch, ການ spawn ກຳປັບ, shared memory, ການລາຍເຖິງ file ແລະ kernel TLS ເຮັດດ້ວຍໃນ [hio_linux_sys](https://docs.rs/hio_linux_sys) ຈຸດໃຕ້, crate ນີ້ພຽງຈຶ່ງຈຳກັດ contract ແລະ ຂຶ້ນໃໝ່ export.
 
 ## Feature gate
 
-| ຊື່ feature | Enable ດ້ວຍ                    | ຄວາມສາມາດໃໝ່                                                                                                     |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Feature ຖານ | ບໍ່ມີ                          | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                             |
-| `net`       | ບໍ່ມີ                          | Sparse fixed file slot table, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                      |
-| `tcp`       | `net`                          | implement `TcpDriver`, managed buffer ring receive (ລວມ `ENOBUFS` refill) ແລະ `SEND_ZC` zero-copy write fallback |
-| `ktls`      | ບໍ່ມີ (ຕ້ອງ enable `tcp` ພ້ອມ) | key installation ຂອງ `SOL_TLS` / `TCP_ULP` ແລະ `AsKtlsFd`                                                        |
-| `udp`       | `net`                          | implement `UdpDriver`, 64-packet batch send/recv, GSO/GRO segmentation ແລະ non-blocking burst fast path          |
-| `uds`       | `net`                          | implement `UdsDriver`, `AF_UNIX` path ແລະ abstract socket async connect/send/recv                                |
-| `fs`        | ບໍ່ມີ                          | `LinuxFile`, `FsDriver` pwrite/pread, `O_DIRECT`, `fsync`/`fdatasync`, preallocation ແລະ directory management    |
+| ຊື່ feature   | ຕາມເປີດອັດຕະໂນມັດ              | ຄວາມສາມາດໃໝ່                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| feature ເດີມ | `uring`, `poll`       | ເລືອກຕັ້ງແດນຮຽ່ນໄດ້ສອງຢ່າງ                                                                                   |
+| `uring`  | ບໍ່ມີ                    | ລູບປະຕິບັດການແບບສຳເຣັດການຂອງ `io_uring`, raw ring opcode `op_code`                                                  |
+| `poll`   | `hio_epoll`           | ລູບປະຕິບັດການແບບພ້ອມຂອງ `epoll`                                                                             |
+| `net`    | ບໍ່ມີ                    | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` ທີ່ຕັ້ງແດນຮຽ່ນທັງສອງແບ່ງໃຊ້; ຕາບ້ານ fixed file slot ຂອງ `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; ການມືດ buffer ring ຂອງ `io_uring` (ລວມ `ENOBUFS` ກັບຄືນ) ແລະ `SEND_ZC`, ການມືດແບບພ້ອມຂອງ `epoll`   |
+| `ktls`   | ບໍ່ມີ                    | ການຕັ້ງ key ຂອງ `SOL_TLS` / `TCP_ULP`; ຖ້າເປີດ `tcp` ດ້ວຍກັນ `LinuxSock` ຈະເຮັດ `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, ການມືດ 64 ພາກເປັນ batch ແລະ fast path ທັນໄວ non-blocking burst; `io_uring` ອີກມີ GSO/GRO ເອກະພາບ segment                   |
+| `uds`    | `net`                 | `UdsDriver` ສຳເຣັດ, `AF_UNIX` ຫາງ ແລະ abstract socket ສ້າງເຊື່ອມກັນ ແລະ ມືດ-ຮັບ ບໍ່ກຳນົດເວລາ                                       |
+| `fs`     | ບໍ່ມີ                    | `LinuxFile`, `FsDriver` ອ່ານ-ຂຽນຕາມຈຸດ, `O_DIRECT`, `fsync`/`fdatasync`, ຕັ້ງບ່ອນໜ້າ ແລະ ຈັດການ directory            |
+| `signal` | ບໍ່ມີ                    | `SignalDriver`, `LinuxSignal`; ຕັ້ງແດນຮຽ່ນທັງສອງແບ່ງໃຊ້ `sigaction` handler ແລະ ສະໝອງ wake descriptor                   |
+| `shm`    | ບໍ່ມີ                    | `ShmDriver` ແລະ `LinuxShm`                                                                      |
+| `proc`   | ບໍ່ມີ                    | `ProcSpawnDriver`, `proc_spawn` ແລະ `proc_kill`                                                  |
+| `tty`    | ບໍ່ມີ                    | `TtyDriver` ແລະ `LinuxRawGuard`                                                                 |
+| `watch`  | ບໍ່ມີ                    | `WatchDriver`, ການລາຍເຖິງ directory, ຄາດຫວັງການສິ້ນສຸດຂອງກຳປັບ ແລະ ຄາດຫວັງ raw descriptor                                           |
 
-ເມື່ອ enable `fs` ແລະ `tcp` ພ້ອມກັນ, `LinuxDriver` ຈະ implement `SendFileDriver` ເພີ່ມ, ໃຊ້ pipe pool ຜ່ານ `splice` ເຮັດ file-to-socket zero-copy transfer
+ຕ້ອງມີ `uring` ຫຼື `poll` ໂດຍໜ້ອຍໜຶ່ງ, ສັ້ນນີ້ Linux target ຈະ compile ວັນ. ເມື່ອເປີດ `fs` ແລະ `tcp` ດ້ວຍກັນ, `LinuxDriver` ຈະເຮັດ `SendFileDriver` ເພີ່ມ: `io_uring` ໃຊ້ pipe pool ຜ່ານ `splice`, `epoll` ໃຊ້ `sendfile`.
 
 ## ແຜນທີ່ file
 
+crate ນີ້ປັດໄວ້ພຽງການເລືອກຕັ້ງແດນຮຽ່ນ ແລະ ຊັ້ນ portable handle, ການສ້າງລູບປະຕິບັດການທັງສອງແບບຢູ່ໃນ backend crate ຂອງແຕ່ລະຕົ້ນ.
+
 - `src/lib.rs`: module organization, feature gate ແລະ public exports ຂອງ crate root
-- `src/error.rs`: `LinuxError` ແລະ conversion ໄປ `io::Error`
-- `src/topo.rs`: `LinuxTopo` topology resolution (ຮັບ cgroup/cpuset quotas) ແລະ `LinuxClock`
-- `src/uring/abi.rs`: `io_uring` kernel structs, constants, `op_code` ແລະ syscall wrappers
-- `src/uring/ring.rs`: ring memory mapping, submit ແລະ completion cursor advancement
-- `src/uring/mod.rs`: `LinuxPlatform` ແລະ `LinuxDriver` event loop implementation
-- `src/wake.rs`: atomic clear flag, `eventfd` ແລະ message ring wake implementation `LinuxWake`
-- `src/cancel.rs`: `UringOp`, `OpFuture` cancel/reclaim state machine ແລະ timeout primitives
-- `src/net.rs`: sparse fixed file slots, `LinuxSock`, `UnboundSock`, `LinuxBufPool` ແລະ `NetDriver`
-- `src/bufring.rs`: kernel-registered buffer ring `PbufRing` ແລະ slot reclamation
-- `src/tcp.rs`: `TcpDriver`, vectored send/recv ແລະ `MSG_FASTOPEN` connect
-- `src/tcp_zc.rs`: managed receive, buffer ring `ENOBUFS` self-heal ແລະ `SEND_ZC` zero-copy send
-- `src/ktls.rs`: `SOL_TLS` key structs ແລະ `install_ktls_key`
-- `src/udp.rs`: `UdpDriver`, GSO/GRO control message encode/decode ແລະ automatic fallback ເມື່ອ kernel ບໍ່ support
-- `src/uds.rs`: `UdsDriver` ແລະ orphan connection receive descriptor reclamation
-- `src/fs.rs`: `LinuxFile` ແລະ `FsDriver` ທຸກ async file, directory ແລະ sync primitives
-- `src/splice.rs`: pipe pool management ແລະ `SendFileDriver`
+- `src/tune.rs`: ແບບ core P/E ແລະ ລາຍຊື່ effective core, cgroup CPU quota, ສະພາບ low-power ແລະ ການກວດຈັບ NUMA local binding.
+- `src/select/mod.rs`: ການເລືອກ `LinuxBackend`, ການກວດຈັບຄັ້ງດຽວ, ການ forward contract ຂອງ `LinuxDriver` / `LinuxWake` / `LinuxPlatform` ແລະ enum ຂອງຕົວແທນແຕ່ລະຕົ້ນ.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` ທີ່ຕັ້ງແດນຮຽ່ນທັງສອງແບ່ງໃຊ້, ແລະ ການຕັ້ງ key ຂອງ `AsKtlsFd` ຕາມ `LinuxSock`.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: ສົ່ງໂອນ driver contract ແຕ່ລະຕົ້ນຕາມຕັ້ງແດນຮຽ່ນປັດຈຸບັນໄປຫາ `io_uring` ຫຼື `epoll`.
+- topology, ໂມງ, signal engine, ການ scan directory ເປັນ batch, ການ spawn ກຳປັບ, shared memory, ການລາຍເຖິງ file ແລະ kernel TLS ເຮັດດ້ວຍ hio_linux_sys, crate root ເກີນ re-export ທີ່ `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` ແລະ interface ຂອງ kTLS.
+- `io_uring` ການສ້າງແບບສຳເຣັດການ (kernel ABI, ring, cancellation, wake, socket, buffer ring ແລະ file primitives) ຢູ່ໃນ [hio_uring](https://docs.rs/hio_uring).
+- `epoll` ການສ້າງແບບພ້ອມ ຢູ່ໃນ [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: cross-thread wake, async nop ແລະ timeout buffer return demonstration
 
 ## ການໃຊ້ ແລະ interface
@@ -59,7 +64,7 @@
 ຕົວຢ່າງແບບ full-runnable ຕາມນີ້ກ່ຽວກັບ `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! ການຕັບຕື້ນປະສົມ, ອະນຸພັນ async no-op ແລະ ການຄາດຫວັງ buffer ກັບຄືນ ຢູ່ເທິງ Linux event loop ດຽວ.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// ການ run demo.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // ອະນຸພັນ raw no-op ແລະ ສະໝອງ timeout ມີພຽງໃນຕັ້ງແດນຮຽ່ນແບບສຳເຣັດການ.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // ອັນຖ້ຽວລະບົບທຳມະດາບໍ່ຄຸ້ມ ring, ດັ່ງນັ້ນໄດ້ພຽງເພີ່ມ event count ໄດ້.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // ອະນຸພັນ no-op ສຳເຣັດຜ່ານ loop ດຽວກັນ.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // ການ timeout ຈະຮັກສາ buffer ໃຫ້ມີຊີວິດ, ເວລາສຸດຈະກັບຄືນແບບເດືອດ.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### ການເລືອກຕັ້ງແດນຮຽ່ນ
+
+- `LinuxBackend::Auto` ເດີມຈະກວດຈັບອັດຕະໂນມັດ: ຕົວແປງໝວດ `HIO_LINUX_BACKEND` ລ້າງກ່ອນ, ດັ່ງນັ້ນອ່ານ `/proc/sys/kernel/io_uring_disabled`, ສຸດທ້າຍໃຊ້ `io_uring_setup` ຈິງຄັ້ງໜຶ່ງຢືນຢັນ; ring ທີ່ສ້າງສຳເຣັດຈະໃຊ້ໄດ້ທັນທີ, ບໍ່ສ້າງ ring ກວດຈັບເພີ່ມ.
+- `HIO_LINUX_BACKEND` ຮັບ `auto`, `uring`, `io_uring`, `epoll` ແລະ `poll`, ຄ່າອື່ນກັບຄືນ `InvalidInput`.
+- `LinuxDriver::with_backend` ສາມາດແກ້ງຕັ້ງແດນຮຽ່ນໂດຍກົງໄດ້; ຖ້າຮ້ອງຂໍຕັ້ງແດນຮຽ່ນທີ່ບໍ່ໄດ້ compile ເຂົ້າມາ ຈະກັບຄືນ `Unsupported`.
+- `LinuxDriver::backend` ກັບຄືນ `IoUring` ຫຼື `Epoll` ທີ່ໃຊ້ຈິງ.
+- `LinuxPlatform::new_driver` ເທົ່າກັບ `LinuxDriver::new`, ໃຊ້ mode auto.
+
 ### ການຕໍ່ driver ຫຼັກ ແລະ cross-core wake
 
 - `LinuxPlatform` implement `Platform`, ໃຊ້ `new_driver` ສ້າງ `Rc<LinuxDriver>` ທີ່ bind ກັບ thread ທີ່ກຳລັງໃຊ້ ແລະ `LinuxWake` ທີ່ສາມາດ pass ຂ້າມ thread
-- `LinuxDriver` ປະຕິບັດຕາມ `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), ແລະ ໃຫ້ `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` ພ້ອມທັງ methodology ການສັງເກດສະຖານະ (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` implement `RemoteWake`, `wake` ໃຊ້ໄດ້ກັບ thread ທົ່ວໄປ, `wake_from_core` ເມື່ອ thread ທີ່ call ຮັບ driver ຈະໃຊ້ message ring direct post ກ່ອນ
+- `LinuxDriver` ເຮັດ `IoDriver`（`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`）, ແລະ ໃຫ້ `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` ແລະ ວິທີ observe ສະຖິດິ（`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`）. ຕັ້ງແດນຮຽ່ນ `epoll` ບໍ່ມີ raw ring slot, ວິທີ observe ເຫົ່ານີ້ກັບຄືນສູນ ຫຼື `false`, ວິທີ submit ກັບຄືນ `Unsupported`.
+- `LinuxWake` ເຮັດ `RemoteWake`, `wake` ໃຫ້ຖ້ຽວທຳມະດາໃຊ້, `wake_from_core` ເມື່ອຖ້ຽວ caller ເກັບ driver ື້ນ ແລະ ສອງຂາງແມ່ນ `io_uring` ທັງໆ ຈະເລືອກໃຊ້ message ring ຊຳລະໂດຍກົງກ່ອນ, ສັ້ນນີ້ກັບໄປໃຊ້ `eventfd`.
 - `op_code` ອອກສ່ວນ `io_uring` opcode constants ທີ່ internal probe ໃຊ້
 
 ### Topology probing ແລະ clock
@@ -142,10 +156,10 @@ fn main() {}
 
 ຕ້ອງ enable `net` feature
 
-- `UnboundSock` ຜູກຕັ້ງ underlying socket descriptor ທີ່ຍັງບໍ່ bind ກັບ ຮຽງ `io_uring` ເດັ່ນໃດ (implement `AsRawFd` ແລະ `AsFd`, ກວດ `domain` / `sock_type` ເພື່ອເບິ່ງ protocol family ແລະ type), ສາມາດ migrate ໄປ target core ຜ່ານ `sock_adopt`
-- `LinuxSock` ມີ optional fixed file slot index (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), ເມື່ອ ownership drop ຈະ unregister slot ແລະ close fd ອັດຕະໂນມັດ
-- `LinuxBufPool` ແລະ `LinuxManagedBuf` ປະກອບ receive buffers ທີ່ manage ຜ່ານ page arena; support kernel buffer ring registration (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`)
-- `LinuxDriver` ປະຕິບັດຕາມ `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, ມີ `sock_drop` ທຳມະດາ), ແລະ ໃຫ້ interface ການສັງເກດ fd table ຄົງ ພ້ອມທັງ poll (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` ຄຸ້ມ raw socket descriptor ທີ່ຍັງບໍ່ bind ເຂົ້າກັບ event loop ດີເລີ່ງ (ເຮັດ `AsRawFd` ແລະ `AsFd`, `domain` / `sock_type` ເບິ່ງ protocol family ແລະ ຕົວ), ສາມາດຍ້າມໄປ target core ໄດ້ຜ່ານ `sock_adopt`.
+- `LinuxSock` ສ້າງຈາກ variant ຂອງ `io_uring` ຫຼື `epoll`, ໃຫ້ `raw_fd`, `domain`, `sock_type` ແລະ `detach_fd`; variant ຂອງ `io_uring` ອີກມີ fixed file slot index `fixed_idx`, ຕາມ ownership drop ຈະ auto-unregister ສະໝອງ ແລະ ຕັ້ງຕົວສະແດງ.
+- `LinuxBufPool` ແລະ `LinuxManagedBuf` ໃຫ້ການຈັດການ receive buffer ຕາມ page arena, observe `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; variant ຂອງ `io_uring` ອີກມີ `pbuf_active`, `enobuf_cnt` ແລະ `alloc` ໂດຍກົງ, variant ຂອງ `epoll` ໃຊ້ kernel byte hint ຕາມຕ້ອງການ.
+- ຕັ້ງແດນຮຽ່ນທັງສອງຂອງ `LinuxDriver` ເຮັດ `NetDriver`（`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, ເດີມ `sock_drop`）; ການ observe ຕາບ້ານ fixed file（`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`）ຕາມ `epoll` ຈະກັບຄືນສູນ.
 
 ### TCP transfer ແລະ kernel crypto
 
@@ -167,9 +181,11 @@ fn main() {}
 
 ### File operations ແລະ zero-copy send
 
-- ເມື່ອເປີດ feature `fs` ແລ້ວ ຈະ export `LinuxFile` (`raw_fd` ແລະ `AsRawFd`), `LinuxDriver` ປະຕິບັດຕາມ `FsDriver`, ໃຫ້ ກວດວ່າ `direct_supported` ມີບໍ່, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` ແລະ `SyncMode::Barrier` ລ້າງຜ່ານ `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ມີ `file_drop` ທຳມະດາ, ພ້ອມທັງ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- ເມື່ອ enable `fs` ແລະ `tcp` ພ້ອມກັນ, `LinuxDriver` implement `SendFileDriver::send_file_raw`, cache in-core pipe pairs ແລະ ໃຊ້ `splice` ສືບ file ranges ໄປຫາ stream sockets ແບບ async
+- ເມື່ອເປີດ feature `fs` ຈະ export `LinuxFile`（`raw_fd` ແລະ `AsRawFd`）, `LinuxDriver` ເຮັດ `FsDriver`, `Cap::direct_io` ເປັນ true, `file_open`, `file_read_at`, `file_write_at`, `file_sync`（ຕາມ `io_uring` ໃຊ້ `SyncMode::Data` ແລະ `SyncMode::Barrier` ໄປ `IORING_FSYNC_DATASYNC`, ຕາມ `epoll` ໃຊ້ `fdatasync` ຕາມກັນ, `SyncMode::Full` ໄປ `fsync`）, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ເດີມ `file_drop`, ແລະ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- ເມື່ອເປີດ `fs` ແລະ `tcp` ດ້ວຍກັນ, `LinuxDriver` ເຮັດ `SendFileDriver::send_file_raw`: `io_uring` ຈະ cache pipe ສອງຝ່ຢູ່ໃນ core ແລະ ໃຊ້ `splice` ຍ້າມ file range ໄປຫາ streaming socket ໂດຍ async, `epoll` ປ່ຽນໃຊ້ `sendfile(2)` ສຳເຣັດການສົ່ງ zero-copy ດຽວກັນ.
+- `io_uring` ຮອງຮັບ fixed buffer: `register_buf_li` ໃຊ້ `IoSliceRaw` list ນຳໃສ່ `IORING_REGISTER_BUFFERS`, `file_read_fixed_at` ແລະ `file_write_fixed_at` ໃຊ້ slot index ໄປ `READ_FIXED` / `WRITE_FIXED`, ປັດ overhead ຂອງ lock page ໃນທຸກຄັ້ງທີ່ສົ່ງ; `unregister_buf_li` ຕັ້ງບໍ່ໃຊ້, ເວລາ driver ສິ້ນສຸດ ກໍ auto-unregister ກ່ອນຈະ close ring.
+- `register_buf_li` ເປັນວິທີ `unsafe`: ເວລາ register ທີ່ address ແລະ ວັດຊາ buffer ຕ້ອງຍັງມີປະສິດທິພາບ, ບໍ່ໄດ້ຖືກ free ຫຼື ຈັດໃໝ່. ຕັ້ງແດນຮຽ່ນ `epoll` ບໍ່ມີ fixed buffer table, register ກັບຄືນ `Unsupported`, unregister ເປັນ no-op.
 
 ### Non-Linux cross-build
 
-ເມື່ອ non-Linux targets ບໍ່ອອກສ່ວນ driver, network ແລະ file types, ສຳຮັບພຽງ `LinuxError` ແລະ `From<LinuxError> for io::Error`, ໃຫ້ upper-level workspace ສາມາດ compile ແລະ check cross-platform ໄດ້ໃນ macOS, Windows ແລະ ເພື່ອນໆ
+ຕາມ target ທີ່ບໍ່ແມ່ນ Linux ຈະບໍ່ export driver, network ແລະ file type, crate body ທຸ້ງ, ເຮັດໃຫ້ workspace ຊັ້ນເທິສາມາດ compile ແລະ ກວດສອບຫຼາຍ platform ໄດ້ໃນ macOS, Windows ແລະ ອື່ນໆ.

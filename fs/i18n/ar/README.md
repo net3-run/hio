@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-طبقة نظام الملفات غير المتزامِن في hio.
+طبقة نظام الملفات غير المتزامن في hio.
 
 تُغطي بفتحٍ واحدٍ ونقَلَين ثابتَي الموقع ومجموعةٍ من العمليات الحرة جميعَ متطلبات محرِّك التخزين من القرص: القراءة والكتابة بإزاحة، ثلاث درجات من التثبيت، حجز المساحة، تلميحات التخزين المؤقّت، إنشاء المجلدات، إعادة التسمية، والتعداد.
 
@@ -21,31 +19,30 @@
 - المحرِّك هو السياق: يتذكّر `OpenOpt::new(driver)` المحرِّك، وتُرجع `open` كائن `File` مباشرة؛ وتطبّق `File` في آنٍ واحد `AsyncReadAtRent` و`AsyncWriteAtRent` و`AsDriverFile`، حيث لا تُقدّم القراءة بالإزاحة المؤشّر، فيستطيع قُرّاء متعدّدون تقاسم المؤشّر نفسه.
 - ثلاث درجات للمزامنة: `sync_data` يُغسِل البيانات فقط، `sync_barrier` يُثبّت البيانات مع البيانات الوصفية على القرص، و`sync_all` يصل إلى ما بعد ذاكرة التخزين المؤقّت للكتابة في الجهاز (أي `F_FULLFSYNC` على macOS).
 - تجميع تلقائي للقطاعات: يحتفظ `DirectBufWriter` داخليًّا بكتلة تخزينٍ مؤقّت محاذاة للقطاع؛ وعند امتلاء القطاع يُثبَّت فورًا، وتُكمَّل الكتلة الأخيرة عند `flush` وفق `FlushMode`—تعبئةٌ بالصفــر، أو إعادةُ قراءة القطاع الأصلي للحفاظ على بايتاته الخلفية. لا يوجد تخصيصٌ من الكومة في المسار الساخن.
-- قراءة وكتابة مُجرّاة مُجمَّعة: يستعير `FileBufReader` و`FileBufWriter` الكتل من [BufPool](https://docs.rs/hio_buf) عند الطلب، ويُعيدها فور تفريغها، ولا تشغل المؤشّرات الخاملة ذاكرة.
+- قراءة وكتابة تدفّقية مُجمَّعة: تستعير `FileBufReader` و`FileBufWriter` الكتل من [BufPool](https://docs.rs/hio_buf) عند الطلب، وتُعاد فور تفريغها، ولا تشغل المعرّفات الخاملة ذاكرة.
 - نقلٌ بدون نسخٍ وبدون اعتماد متقاطع: تُقيَّد `send_file` بـ `SendFileDriver` و`AsDriverFile` و`AsDriverSock` فقط؛ فتتحقّق أولًا من أن الملف والجراب من محرِّكٍ واحد، ثم تُمرّرهما للمحرِّك الخلفي ليطلق `sendfile` أو `SPLICE` أو `TransmitFile`؛ ولذا لا تعتمد هذه الحزمة على أيِّ حزمة بروتوكول شبكي.
 - الملكية الخطية للمقبض: `close` تستهلك المقبض وتنتظر إغلاق السائق غير المتزامن؛ بينما يُحرَّر المقبض عند التدمير عبر `file_drop` بشكل متزامن على خيط الاستدعاء، بدون تخصيص، ولا يعتمد على المنفِّذ.
 
-## بنية الحزم
+## تخطيط الملفات
 
-- `src/error.rs`: فروع `FsError`—`Io` و`Closed` و`InvalidSectorSize` و`DriverMismatch`—واسم `Result` المعرَّف وتحويله إلى `std::io::Error`.
+- `src/error.rs`: فروع `Io` و`InvalidSectorSize` و`DriverMismatch` في `FsError`، وبديل `Result` والتحويل إلى `std::io::Error`.
 - `src/opt.rs`: مُنشئ سلسليّ لـ `OpenOpt`، يغطّي القراءة والكتابة، الإنشاء، الإنشاء الحصري، القصّ، الإضافة، الكتابة المباشرة، الإعفاء من التخزين المؤقّت، وبتات الصلاحيات.
 - `src/file.rs`: فتح `File`، النقل الثابت الموقع، القراءة المملوءة والكتابة المفرَّغة، المزامنة، القصّ، الحجز، التلميحات، البيانات الوصفية، والإغلاق.
 - `src/op.rs`: دوال حرة لقراءة وكتابة الملف كاملًا وإدارة المجلدات، تستقبل المحرِّك والمسار.
-- `src/buf_io.rs`: `DirectBufWriter` و`FlushMode` و`FileBufReader` و`FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter` و`FlushMode` و`FileBufReader` و`FileBufWriter`، مع حلقة مشتركة لإعادة المحاولة عند المقاطعة وللتخزين المؤقت.
+- `src/watch.rs`: `FileWatch`، يُضيّق مراقبة المجلد على اسم ملف واحد.
 - `src/send_file.rs`: `send_file` و`send_file_fallback`.
 - `examples/fs_direct.rs`: عرضٌ شامل لكتابة شذرات ذات أحجامٍ فردية بغير تخزينٍ مؤقّت، ثم قراءتها للتحقّق عبر القارئ المُجمَّع.
 
-## مثال الاستخدام
+## الاستخدام والواجهة
 
 المثال التام القابل للتشغيل أدناه يُقابل `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! كتابة قطع بأطوال فردية عبر كاتب موائم للقطاع إلى ملف غير مخزَّن مؤقتًا، ثمّ قراءتها مجددًا عبر القارئ المُجمَّع.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! تخزّن الخلفية الوهمية هذا المثال بأكمله في الذاكرة، فيمكن تشغيله في أي بيئة دون لمس موصِّفات حقيقية. كل future
+//! تُحرَّكها الحلقة الصغيرة أدناه، دون الحاجة إلى حزمة مُنفِّذ.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// أحجام القطع المُسلَّمة للكاتب، جميعها غير مؤاتمة للقطاع.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// المجلد الذي يُكتب إليه في المثال.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// استبيان `fut` بين خطوات الحلقة، وتدويره حتى إكماله.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // ما لم تُعلِن الخلفية عن دعمها، فسترفض الخلفية الوهمية الفتح غير المخزَّن مؤقتًا.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // قطع بأطوال عشوائية، تُجمَّع بالتدفّق لتكوين قطاعات كاملة.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // قصّ التعبئة الصفرية للقطاع الأخير إلى الطول المنطقي.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // قراءة مرة واحدة عبر كتلة مُجمَّعة واحدة، للحصول على تلك البايتات تحديدًا.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-تُستخرج `raw_opt` كائن `hio_trait::OpenOpt` الأساسي، وتُستخرج `driver` المحرِّك المرتبط.
+`raw_opt` يستخرج `hio_trait::OpenOpt` الكامن تحته، و`driver` يستخرج المُحرِّك المرتبط.
 
 ### النقل الثابت الموقع وإدارة التخزين
 

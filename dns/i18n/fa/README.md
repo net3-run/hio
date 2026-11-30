@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-لایهٔ حلِ نام‌های DNS در hio. این مؤدیپل درخواست‌های دامنه‌ای را در زمان‌بندی‌کنندهٔ ناهمگامِ تک‌هسته‌ای انجام می‌دهد و دیگر فراخوانی‌های همگامِ مسدودکننده مانند `getaddrinfo` را به استخرِ نخ‌ها نمی‌سپارد. سوکت‌ها از [hio_net](https://docs.rs/hio_net) تأمین می‌شوند و قرارداد رانندهٔ تبادلِ داده از [hio_trait](https://docs.rs/hio_trait).
+لایهٔ DNS در hio. این لایهٔ پرس‌وجوی نام دامنه را درون رانت‌تایم ناهمزam تک‌هسته‌ای انجام می‌دهد و دیگر فراخوانی همگام و مسدودکنندهٔ `getaddrinfo` را به استخر رشته نمی‌سپارد. سوکت‌ها از [hio_net](https://docs.rs/hio_net) و قرارداد درایوی ارسال و دریافت از [hio_trait](https://docs.rs/hio_trait) تأمین می‌شود.
 
 بسته‌های درخواست در بافرِ پشتهٔ ثابت نوشته می‌شوند و پاسخ‌ها روی همان بستهٔ اصلی تفسیر می‌گردند؛ نتایج تفسیر بر اساس TTL در هستهٔ داخلی کش می‌شوند و درخواست‌های همزمانِ هم‌نام تنها یک بستهٔ شبکه ارسال می‌کنند. دامنه‌های دوشاخه‌ای بر اساس RFC 8305 به‌صورت موازی برای `A` و `AAAA` حل می‌شوند، سپس با فهرستِ نشانی‌های جابه‌جا برای رقابت در برقراری ارتباط استفاده می‌شود.
 
 ## ویژگی‌های کلیدی
 
-- کدگذاری و رمزگشایی بدون تخصیص از پشته: `encode_query` سؤال را در آرایهٔ پشته‌ای 512 بایتی می‌نویسد و `decode_reply` پاسخ را درجا می‌خواند. نشانگرهای فشرده تنها پرشِ سختِ به‌سمت عقب را اجازه می‌دهند؛ تعدادِ پرش‌ها، مرزِ هدف و طولِ نام همگی سقف دارند. نشانگرهای حلقه‌ایِ بدخواه به `PointerLoop` یا `MalformedPkt` می‌انجامند.
+- رمزگذاری و رمزگشایی بدون اتصال هپی: `encode_query` پرسش‌ها را در آرایهٔ ۱۲۳۲ بایتی روی استک می‌نویسد و یک رکورد EDNS0 OPT اضافه می‌کند که بار UDP به‌اندازهٔ ۱۲۳۲ بایت را اعلام می‌کند؛ `decode_reply` پاسخ را در جایگاه خود می‌خواند و رکورد OPT را رد می‌کند. اشاره‌گرهای فشرده‌سازی فقط جهشِ سخت به‌سمت عقب را مجاز می‌دانند؛ تعداد جهش‌ها، مرز مقصد و طول نام همگی سقف دارند و اشاره‌گرهای حلقه‌ایِ خصمانه `PointerLoop` یا `MalformedPkt` برمی‌گردانند.
 - کشِ TTL فشرده: LRU دوشکفت‌زنجیره‌ای با سقف ثابت، مکان‌ها از لیستِ آزاد بازچرخانی می‌شوند و کش پس از رسیدن به سقف دیگر رشد نمی‌کند. هر ورودی لحظهٔ انقضای مطلق را ثبت می‌کند و هُکِ بازیابیِ 1 Hz، ورودی‌های منقضی را پاک می‌کند.
 - ادغام درخواست‌های در حالِ انجام: درخواست‌های همزمانِ یک `(دامنه، نوع)` یک `Notify` مشترک دارند، تنها اولین فراخواننده به شبکه دسترسی دارد و فراخواننده‌های دیگر پس از بیدار شدن همان نتیجه را می‌خوانند. هنگام لغوِ رهبر، نتیجهٔ مهلت‌گذرانی نیز منتشر می‌شود و فراخواننده‌های متأخر تا ابد آویخته نمی‌مانند.
-- رقابت دوشاخه‌ای: ابتدا `AAAA` و `A` همزمان حل می‌شوند، خانوادهٔ موفق بلافاصله استفاده می‌شود؛ اگر `A` زودتر موفق شود، خانوادهٔ دیگر 50 میلی‌ثانیهٔ زمانِ جبران می‌گیرد. اگر یک خانواده شکست بخورد یا خالی باشد، خانوادهٔ دیگر تا مهلتِ درخواستِ خود منتظر می‌ماند و به‌دلیل شکستِ تک‌خانواده‌ای زودتر تسلیم نمی‌شود. هنگام برقراری ارتباط، نشانی‌ها به‌نوبت IPv6 و IPv4 مرتب می‌شوند و تلاش‌ها با فاصلهٔ 250 میلی‌ثانیه آغاز می‌شوند؛ هنگام شکستِ تنها تلاشِ در حالِ انجام، نشانیِ بعدی بلافاصله آغاز می‌شود، اولین اتصالِ موفق تمامی وظایفِ بازنده را لغو و سوکت‌هایشان را بازیابی می‌کند.
-- دو مسیر UDP و TCP: پاسخ‌های عادی از طریق UDP می‌روند؛ هنگام فعال بودن ویژگی `tcp` و پیاده‌سازی `TcpDriver` توسط راننده، پاسخ‌هایی با پرچمِ قطع به‌طور خودکار به درخواست TCP با پیشوندِ طولِ دو بایتی تبدیل می‌شوند.
-- پیکربندیِ سیستم: `load_system_cfg` فایل‌های `/etc/resolv.conf` و `/etc/hosts` را می‌خواند. در غیابِ فایل، به `127.0.0.1:53` و جدولِ میزبانِ خالی برمی‌گردد؛ رفتار در محیط‌های ساندباکس و Miri یکسان است.
+- مسابقهٔ دونامه: پرس‌وجوی همزمان `AAAA` و `A`. اگر `A` زودتر موفق شود، `AAAA` پنجاه میلی‌ثانیه زمان تعقیب می‌گیرد؛ اگر `AAAA` زودتر موفق شود، `A` پرس‌وجو را ادامه می‌دهد، زیرا پس از شکست تمام تلاش‌های IPv6 فقط فهرست IPv4 برای بازگشت وجود دارد. اگر یکی از خانواده‌ها شکست بخورد یا خالی باشد، خانوادهٔ دیگر تا مهلت پرس‌وجوی خود ادامه می‌دهد و به‌دلیل شکست یک‌جانبه زودتر تسلیم نمی‌شود. هنگام برقراری اتصال، آدرس‌ها به‌ترتیب جابه‌جایی IPv6 و IPv4 مرتب می‌شوند و تلاش‌ها با فاصلهٔ ۲۵۰ میلی‌ثانیه آغاز می‌شوند؛ اگر تنها تلاشِ در جریان شکست بخورد، فوراً آدرس بعدی آغاز می‌شود و نخستین اتصال موفق، تمام وظایف بازنده را لغو و سوکت‌های آن‌ها را بازیابی می‌کند.
+- دو مسیر UDP و TCP: پاسخ‌های عادی از UDP عبور می‌کنند و سوکت سرور نام و بافر دریافت به‌ازای هر سرور بازتولید می‌شوند؛ اگر ویژگی `tcp` فعال باشد و درایو `TcpDriver` را پیاده‌سازی کرده باشد، پاسخ‌هایی که نشان بریده‌شدگی دارند به‌طور خودکار به پرس‌وجوی TCP با پیشوند طولِ دوبایتی تبدیل می‌شوند.
+- پیکربندی سیستم: `load_system_cfg` در Unix فایل‌های `/etc/resolv.conf` و `/etc/hosts` را می‌خواند؛ در ویندوز `%SystemRoot%\System32\drivers\etc\hosts` را می‌خواند و همواره آدرس حلقهٔ `localhost` را تکمیل می‌کند. در نبود فایل‌ها، به `127.0.0.1:53` و جدول میزبان خالی بازمی‌گردد و رفتار در محیط‌های ساندباکس و Miri همسان می‌ماند.
 
-## ساختارِ مؤدیپل‌ها
+## چیدمان فایل‌ها
 
 - `src/codec.rs`: `QType`، `encode_query`، `decode_reply`، `DnsReply` و محافظت از نشانگرهای فشرده.
 - `src/conf.rs`: `DnsCfg`، `parse_resolv_conf`، `parse_host_file` و `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`، `QueryKey`، جدولِ مکان‌های LRU و ادغامِ درخواست‌های در حالِ انجام.
-- `src/resolver.rs`: `Resolver`، مسئولِ جدولِ میزبان‌ها، کش، درخواست‌های UDP و بازگشت به TCP.
+- `src/resolver/`: `Resolver` مسئول جدول میزبان، کش، پرس‌وجوی UDP و بازگشت TCP است؛ `mod.rs` وضعیت مشترک و نقطهٔ ورودیِ تک‌پرسش، `future.rs` نوع بازگشتیِ برقرارشده یا در انتظار، و `udp.rs` و `tcp.rs` به‌ترتیب دو مسیر انتقال.
 - `src/eyeball.rs`: جابه‌جاییِ نشانی‌ها، رقابتِ حلِ دوشاخه‌ای و رقابتِ برقراریِ ارتباط.
 - `examples/dns_resolve.rs`: نمایشِ کاملِ حل، جابه‌جاییِ نشانی و رقابت.
 
-## نمونه‌های استفاده
+## کاربرد و رابط
 
 نمونهٔ کاملِ قابلِ اجرا زیر معادلِ `examples/dns_resolve.rs` است:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! حل یک نام دامنهٔ دونامه و آغاز مسابقه برای آدرس‌های به‌دست‌آمده.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! برنامه روی پشتیابی قطعی درونی اجرا می‌شود: یک وظیفه نقش سرور نام را بازی می‌کند و حل‌گر از طریق شبیه‌سازی
+//! شبکه، داده‌گرام‌های واقعی را ارسال/دریافت می‌کند و اجراکننده ساعت شبیه‌سازی را جلو می‌برد. بنابراین ترتیب آدرس‌های چاپ‌شده در هر
+//! سکو یکسان است.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! پس از فعال‌سازی `--features tcp`، نمونه همچنین از طریق [`hio_dns::connect_happy`] حل
+//! و اتصال می‌کند: نخست پاسخ‌های بریده‌شدهٔ UDP را با TCP تکرار می‌کند، سپس همان مسابقهٔ برقراری اتصال را اعمال می‌کند.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// پورت اتصال نمونه.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL هر پاسخ برگردانده‌شده از سمت سرور نمونه.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// باز کردن و تصاحب یک سوکت جریانیِ پیوندنشده.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// پیوند یک سوکت داده‌گرامی روی پورت موقتی حلقه.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// ساخت کلمهٔ پرچم‌های پاسخ، با امکان‌دار قرار دادن پرچم بریده‌شدگی.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// تکرار پرسشِ `query` همراه با یک پاسخ آدرس حلقه.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT در انتهای پرسش در پاسخ تکرار نمی‌شود.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// پاسخ `127.0.0.1` برای `A` و `::1` برای `AAAA`، تا حلقه ردّ شود.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## رابط‌های حل
 
-`Resolver::resolve` به ترتیب جدولِ میزبان، کشِ TTL، ادغامِ در حالِ انجام و درخواستِ UDP مقدار می‌گیرد و فهرستِ نشانی‌های نوعِ درخواستی را برمی‌گرداند. نامِ دامنه به‌طور یکپارچه به حروفِ کوچک تبدیل و نقطهٔ پایانی حذف می‌شود؛ نشانی‌های IPِ متغیرِ متنی مستقیمِ خود را برمی‌گردانند.
+`Resolver::resolve` به ترتیب جدول میزبان، کش TTL، ادغام در جریان و پرس‌وجوی UDP مقدار را می‌گیرد و فهرست آدرس‌های نوع درخواستی `AddrList` را برمی‌گرداند (`SmallVec<[IpAddr; 4]>`؛ یک تا چهار آدرس معمولی روی هپ قرار نمی‌گیرد). نام دامنه به‌طور یکسان به حروف کوچک تبدیل و نقطهٔ پایانی آن حذف می‌شود؛ مقدار صریح IP خود را برمی‌گرداند.
 
-`Resolver::resolve_auto` هنگام فعال بودن ویژگی `tcp` در دسترس است. ابتدا همان مسیرِ UDP را طی می‌کند، پس از دریافتِ پرچمِ قطع به‌طور خودکار به درخواستِ TCP تغییر مسیر می‌دهد و نتیجهٔ کامل را در همان کش می‌نویسد.
+`Resolver::resolve_one` پرتابهٔ همگامِ تک‌آدرس روی همان جدول میزبان است: اگر نام به‌دست‌آمده باشد و آیتم جدول فقط یک آدرس از خانوادهٔ درخواستی را نگاشت کند، مستقیماً `IpAddr` برمی‌گرداند و future نمی‌سازد؛ مناسب فراخوان‌هایی که می‌دانند فقط یک آدرس لازم دارند. در سایر موارد `None` برمی‌گرداند و `resolve` ادامهٔ بررسی کش و شبکه را بر عهده دارد.
+
+`ResolveFuture` برمی‌گرداند: برخورد در جدول میزبانِ تک‌آدرس، نرمال‌سازی نام را رد می‌کند، تنها یک آدرس را ذخیره و در نخستین پرس‌پس‌پرتی آماده و برمی‌گرداند؛ جست‌وجو در جدول و این آماده‌سازی هر دو در فراخوان‌کننده درون‌خطی‌سازی می‌شوند. برخورد کش یا سایر جداول میزبان نیز در نخستین پرس‌پس‌پرتی مستقیم نتیجه را می‌دهد. تنها وقتی پرس‌وجوی واقعی آغاز شود، هزینهٔ جعبه‌بندی و انتقال پرداخت می‌شود و ماشین حالت شبکه به‌صورت trait object جعبه‌بندی می‌شود، به‌طوری که آینده‌نوع دیگر پارامتر نوع معین آن را همراه نمی‌کند.
+
+`Resolver::resolve_auto` هنگام فعال بودن ویژگی `tcp` در دسترس است. نخست از همان مسیر UDP عبور می‌کند، پس از دریافت پرچم بریده‌شدگی به‌طور خودکار به پرس‌وجوی TCP تغییر می‌دهد و نتیجهٔ کامل را در همان کش می‌نویسد؛ پاسخ‌هایی که کرنل داده‌گرام بیش‌ازاندازه را به بافر خود بریده و فاقد پرچم بریده‌شدگی‌اند اما قابل تحلیل نیستند، نیز به TCP تغییر مسیر می‌دهند.
+
+`Resolver::resolve_txt` رکوردهای TXT را پرس‌وجو کرده و تمام بلوک‌های متنی هر رکورد را برمی‌گرداند. TXT پاسخ آدرس نیست، از این‌رو وارد کش آدرس نمی‌شود.
 
 `connect_happy` نیز از طریق `Resolver::resolve_auto` نشانی‌های دوشاخه‌ای را حل می‌کند، بنابراین پاسخ‌های UDPِ قطع‌شده ابتدا مسیرِ TCP را طی کرده و سپس وارد رقابتِ برقراریِ ارتباط می‌شوند.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## رابط‌های کدگذاری و رمزگشایی
 
-`QType` نشانِدهٔ `A` یا `AAAA` است. `encode_query` یک درخواستِ بازگشتی را در آرایهٔ 512 بایتیِ فراخواننده می‌نویسد و طول را برمی‌گرداند؛ `decode_reply` شمارهٔ تراکنش، بیتیِ پاسخ و نشانگرهای فشرده را کنترل می‌کند، پرچمِ قطع، حداقلِ TTL و رکوردهای نشانی را استخراج می‌نماید.
+`QType` نشان‌دهندهٔ `A`، `AAAA` یا `TXT` است. `encode_query` یک پرس‌وجوی بازگشتی همراه EDNS0 OPT در آرایهٔ ۱۲۳۲ بایتی فراخوان‌کننده می‌نویسد و طول را برمی‌گرداند؛ `decode_reply` شمارهٔ تراکنش، بیت پاسخ و اشاره‌گرهای فشرده‌سازی را اعتبارسنجی می‌کند، پرچم بریده‌شدگی، حداقل TTL و رکوردهای آدرس را استخراج می‌کند. `decode_txt_li` رکوردهای TXT همان دیتاگرام را تحلیل می‌کند.
 
 ## رابط‌های پیکربندی
 
-`DnsCfg` فهرستِ سرورهای نام‌گذاری، جدولِ میزبان، مهلتِ تک‌درخواست و تعدادِ دورِ تلاشِ مجدد را نگهداری می‌کند. مهلتِ پیش‌فرض 250 میلی‌ثانیه و دو دورِ تلاشِ مجدد.
+`DnsCfg` فهرست سرورهای نام، جدول میزبان، مهلت تک‌بار و تعداد چرخه‌های تکرار را نگه می‌دارد. مهلت پیش‌فرض ۲۵۰ میلی‌ثانیه و دو چرخهٔ تکرار است. `with_host_map` هر مقداری که به `AddrList` تبدیل شود را می‌پذیرد؛ نتیجهٔ `HashMap<String, Vec<IpAddr>>` و `parse_host_file` هر دو به‌طور مستقیم قابل انتقال هستند.
 
 `parse_resolv_conf` و `parse_host_file` توابعِ تفسیرِ متنیِ خالص هستند و به سیستمِ فایل دسترسی ندارند. `load_system_cfg` فایل‌های پلتفرم را می‌خواند و پیکربندی را پر می‌کند؛ در غیابِ فایل، سرورِ حلقه و جدولِ میزبانِ خالی حفظ می‌شود.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` فهرستِ نشانی‌های هدف را به‌نوبت IPv6 و IPv4 تولید می‌کند.
 
-`race_resolve` دو خانوادهٔ نشانی را به‌صورت موازی حل می‌کند، خانوادهٔ برساندهٔ زودتر بلافاصله استفاده می‌شود و خانوادهٔ دیگر 50 میلی‌ثانیهٔ زمانِ جبران می‌گیرد.
+`race_resolve` آدرس‌های دو خانواده را به‌صورت هم‌زمان حل می‌کند. اگر `A` زودتر برسد، `AAAA` پنجاه میلی‌ثانیه زمان تعقیب می‌گیرد؛ اگر `AAAA` زودتر برسد، `A` ادامه می‌دهد تا فهرست بازگشت IPv4 حفظ شود.
 
 `race_connect` با فاصلهٔ داده‌شده، تلاش‌های اتصال را یکی‌یکی آغاز می‌کند و پس از بازگشتِ اولین نتیجهٔ موفق، وظایفِ باقی‌مانده را لغو می‌نماید.
 

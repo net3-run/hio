@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Haen system ffeiliau anghynhredol hio.
+Haen system ffeiliau amherthynol hio.
 
 Drwy un agor, pâr o drosglwyddiadau ffinol a set o weithrediadau rhydd, mae'n cwmpasu pob gofyniad peiriant storio at y disg: darllen ac ysgrifennu yn ôl goshodiad, tri lefel o barhaedd, cadw gofod, awgrymiadau bwfr, crado cyfeiriadau, ail-enwi a rhestru.
 
@@ -21,31 +19,30 @@ Mae gan bob paramedd llwybr ei gylch oes annibynnol. Gellir pasio llwybrau leol 
 - Y gychwr yw'r cyd-destun: mae `OpenOpt::new(driver)` yn cofio'r gychwr, ac mae `open` yn dychwelyd `File` yn uniongyrchol; mae `File` yn rhoi arfer `AsyncReadAtRent`, `AsyncWriteAtRent` a `AsDriverFile` at yr un tro, mae darllen yn ôl goshodiad heb symud y gysgod, ac mae llawer o ddarllenwyr yn gallu rhannu'r un llawes.
 - Tri lefel o gydweddu: mae `sync_data` yn brwsio data yn unig, mae `sync_barrier` yn llyfnhau metadata i'r disg hefyd, mae `sync_all` yn cyrraedd y tu hwnt i bwfr ysgrifennu'r dyfais (sef `F_FULLFSYNC` ar macOS).
 - Tynnu sectorau awtomatig: mae `DirectBufWriter` yn dal bwfr gyd-lyniadu sectorau mewnol, pan fo sector cyfan wedi'i lenwi mae'n llyfnhau'n syth i'r disg, pan fo `flush` mae'n cwmpasu'r bloc diwethaf yn ôl `FlushMode` — llenwi â sero, neu ddarllen y sector gwreiddiol i gadw ei bythiau cefn. Nid oes gytbwys ar y lôn poeth.
-- Darllen/ysgrifennu llifo pwlyddus: mae `FileBufReader` a `FileBufWriter` yn ffiguno blociau o [BufPool](https://docs.rs/hio_buf) wrth anghen, yn eu dychwelyd yn syth pan fo'n wag, ac nid yw llawes gwythiol yn llwytho cof.
+- Darllen/ysgrifennu strwiming olchi: mae `FileBufReader` a `FileBufWriter` yn noddio ffiniau o [BufPool](https://docs.rs/hio_buf) yn ôl anghenion, yn eu dychwedd ar olchi, a llawnes anghynnil heb ddefnyddio cymhell.
 - Copi sero heb ddibyniaeth croes: mae `send_file` dim ond yn cymhysgu `SendFileDriver`, `AsDriverFile` a `AsDriverSock`, yn gwirio bod ffeil a socket o'r un gychwr cyn trosglwyddo i'r cysylltyr i dddechrau `sendfile`, `SPLICE` neu `TransmitFile`; felly nid yw'r pecyn hwn yn dibynnu ar unrhyw becyn protocol rhwydwaith.
 - Perchennogaeth llinol ar henwl: mae `close` yn defalu'r henwl ac yn aros i'r gyrrwr ei gau yn anghydsynol; mae'r dinistrydd yn rhyddhau'r henwl yn gydsynol ar y gwŵyn galw drwy `file_drop`, dim adnodiad, nac yn dibynnu ar weithredydd.
 
-## Strwyddr modwlau
+## Trefadur ffeil
 
-- `src/error.rs`: ganghennau `Io`, `Closed`, `InvalidSectorSize` a `DriverMismatch` o `FsError`, enw gwrthrych `Result` a thrawsnewidiad i `std::io::Error`.
+- `src/error.rs`: canghennau `Io`, `InvalidSectorSize`, a `DriverMismatch` o `FsError`, enw gellir `Result` a throsolchi i `std::io::Error`.
 - `src/opt.rs`: adeiladwr cadwyn `OpenOpt`, yn cwmpasu darllen/ysgrifennu, cradio, cradio gwythiol, torri, ychwanegu, ysgrifennu uniongyrchol, di-bwfr a bitiau hawdd.
 - `src/file.rs`: agor, trosglwyddiad ffinol, darllen llyfn a ysgrifennu wag, cydweddu, torri, cadwadau, awgrymiadau, metadata a chau ar gyfer `File`.
 - `src/op.rs`: ffwythiannau rhydd ar gyfer darllen/ysgrifennu holl ffeil a rheoli cyfeiriadau, yn derbyn gychwr a llwybr.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` a `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` a `FileBufWriter`, cylchoad cyfrannol ail-cesio tagad a stêio.
+- `src/watch.rs`: `FileWatch`, yn crynhoi gwylio ffolder i un enw ffeil.
 - `src/send_file.rs`: `send_file` a `send_file_fallback`.
 - `examples/fs_direct.rs`: dangos ardderfynol o ysgrifennu bloci rhyfedd di-bwfr ac ail ddarllen a chyfaddawyd trwy ddarllennydd pwlyddus.
 
-## Enghreifftiau defnydd
+## Defnydd a rhyngwyneb
 
 Mae'r enghraifft barhannol gyflawn canlynol yn cyfateb i `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Ysgrifennu darnau bach o hyd odrif i ffeil an-wstrin drwy ysgrifennydd cyfatebol sector, yna eu darllen yn ôl drwy darllenydd olchi.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Mae cefndr model yn cadw'r enghraifft gyfan mewn cymhell, felly gall reol mewn unrhyw amgylchyn heb gyfferyd â disgrifwyr go iawn. Mae bob ffydol yn cael ei gyrru gan
+//! gylch fach isod, heb angyn crate gweithredydd.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Maint y darnau bach a roddir i'r ysgrifennydd, pawb nhw heb gyfateb sector.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Y ffolder a ysgrifennir gan yr enghraifft.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Polen `fut` rhwng camau'r gylch, yn ei gyrru nes ei gorffodi.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Cyn i'r cefndr ddatgan cefnogaeth, bydd y cefndr model yn gwrthod agor an-wstrin.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Darnau bach o unrhyw hyd, yn cael eu llifo gyfuno'n sectorau cyflawn.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Llofn y llawn sero yn y sector diwethaf yn ôl hyd llacol.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Darllen yn ôl mewn un ffin olchi, gan gael yn union y bythynau hynny.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-Mae `raw_opt` yn tynnu `hio_trait::OpenOpt` isafol, ac mae `driver` yn tynnu'r gychwr a gysylltodd.
+Mae `raw_opt` yn tynnu `hio_trait::OpenOpt` gwaelodol, mae `driver` yn tynnu'r gyrrydd cysylltedig.
 
 ### Trosglwyddiad ffinol a gweinyggiaeth storio
 

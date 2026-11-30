@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-Qata çareserkirina DNS ya hio. Ew lêpirsînên navdomanê di runtimeya async ya yek-navaqî de biqedîne û bangên sync ên astengker ên wek `getaddrinfo` êdî naxavête havîra mijaran. Soket ji [hio_net](https://docs.rs/hio_net) tên, peymana ajokerê ya şandin û wergirtinê jî ji [hio_trait](https://docs.rs/hio_trait) tê。
+Qata çareserkirina DNS a hio. Li nav rewşa asînkron a tenê-karker pirsên navên xwedo temam dike, êdî bixêkirina sync-bloke wek `getaddrinfo` berdan nav komê jêre nake. Socket' ji [hio_net](https://docs.rs/hio_net) tê, mîhengiya serûşeviya derxistin-baskirinê jî ji [hio_trait](https://docs.rs/hio_trait) tê.
 
 Peyama lêpirsînê di tampona stack a fixed de tê nivîsîn, bersiv li ser heman peyamê tê şîrovekirin; encamên şîrovekirinê li gorî TTL di navaqê de têne cachekirin û ji bo lêpirsînên hevpar ên heman navê tenê yek peyama torê tê şandin. Ji bo navdomanên dual-stack, `A` û `AAAA` li gorî RFC 8305 bi awayekî paralel têne çareserkirin û paşê bi lîsteya navnîşanên têkilhevkî re pêşbaziya avakirina girêdanê tê kirin。
 
 ## Taybetmendiyên bingehîn
 
-- Kodkirin û dekodkirin bê girêdana heap: `encode_query` pirsekê di arraya stack a 512 baytî de dinivîse, `decode_reply` jî bersivê li cihê xwe dixwîne. Pointerên kompresyonê tenê dikarin bi hişkî paşve birevin; hejmara revînê, sînorên hedef û dirêjahiya nav hemî sînorên jorîn digirin, pointerên xerab ên çerxok jî `PointerLoop` an `MalformedPkt` didin。
+- Hemû-bûna bê-heap: `encode_query` pirs dikeve nav rêze-çaryeka stack a 1232 byte, bi tomarê EDNS0 OPT a ku barê UDP ya 1232 byte rave dike; `decode_reply` bersiva li cihê xwe dixwîne û OPT derbas dike. Nîşandeyên pêçandî tenê guherîna paşbera qatdar dihêlin, hejmara guherîn, sînorê armanc û dirêjahiya nav hemû sînor hene, nîşandeke dorhêl a dijmin `PointerLoop` an `MalformedPkt` dide.
 - Cacheya TTL ya kompakt: LRUyeke zincîra du-alî bi sînorekî fixed, slot ji zincîra valahiyê dîsa têne bikaranîn û piştî ku cache digihêje sînorê xwe êdî mezin nabe. Her tomar dema qedandina mutleq tomar dike û çenga vegerandinê ya 1 Hz tomarên qediyayî paqij dike。
 - Yekkirina lêpirsînên di rê de: lêpirsînên hevpar ên heman `(navdoman, cure)` `Notify`yekê parve dikin, tenê bangera yekem diçe ser torê û bangerên din piştî hişyarbûnê heman encamê dixwînin. Dema ku rêber jî were betalkirin, encama timeout tê weşandin, da ku yên paşê hatî bêdawî neyên rawestandin。
-- Pêşbaziya dual-stack: pêşî `AAAA` û `A` di heman demê de têne lêpirsîn û malbata serketî tavilê tê bikaranîn; heke `A` pêşî serkeve, malbata din 50 milîçirke dem digire ku bigihêje. Heke malbatek têk biçe an vala be, malbata din heta timeouta lêpirsîna xwe bendewar dimîne û ji ber têkçûna malbateke tenê zû dev nade. Dema avakirina girêdanê, navnîşan bi awayekî IPv6, IPv4 yek bi yek têne rêzkirin û hewil bi navbera 250 milîçirkeyan têne destpêkirin; heke hewila tenê ya di rê de têk biçe, navnîşana paşê tavilê tê destpêkirin. Girêdana yekem a serketî hemû peywirên windabûyî betal dike û soketên wan vedigire。
-- Du rêyên UDP û TCP: bersivên asayî bi UDP diçin; dema ku taybetmendiya `tcp` vekirî be û ajoker `TcpDriver` pêk bîne, bersivên bi alaya qutbûnê bi xweber dibin lêpirsînên TCP bi pêşgira dirêjahiya du-baytî。
-- Vebijarkên pergalê: `load_system_cfg` `/etc/resolv.conf` û `/etc/hosts` dixwîne. Dema ku pelên heyî tunebin, vedigere `127.0.0.1:53` û tabloya host a vala û tevger di hawîrdorên sandbox û Miri de heman dimîne。
+- Pêşveketina dual-stack: `AAAA` û `A` bi heman demî tên pirsîn. Dema `A` berê serkeft, `AAAA` 50 mîlîsaniye wexta dûrandinê distîne; dema `AAAA` berê serkeft, `A` berdewam dike pirsîn, ji ber ku piştî hemû hewldanên IPv6 sernekevin, tenê lîsteya IPv4 ji bo veguhestinê ma ye. Dema yeke ji malbatan sernekeve an vala be, ya din heta wexta qedîna pirsiyê xwe berdewam dike, ji ber sernekeveya malbatekê bêyî berawirdkirinê ji ber xerabûnê rawest nake. Dema girêdanê, bi rêza IPv6, IPv4 bi navbera 250 mîlîsaniye hewldan destpê dike; dema hewldana tena lêş sernekeve, berdan adresa din derdike, yekem girêdana serkeftû hemû karê xerab bexşîne û socket'ên wan vedigire.
+- Du rêyên UDP û TCP: bersivên asayî li ser UDP diçin, socketê serverê navdêr û bufferê wergirtinê bi serverê têne serbixwekirin; dema taybetmendiya `tcp` vekirî be û driver `TcpDriver` bicihbîne, bersivê bi nîşana qutbûyî otomatîk veguherîne pirsê TCP bi pêşandeya dirêjahiya du-byte.
+- Arasteyandina sîstemê: `load_system_cfg` li Unix `/etc/resolv.conf` û `/etc/hosts` dixwîne; li Windows `%SystemRoot%\System32\drivers\etc\hosts` dixwîne, û her tim adresa loopback a `localhost` zêde dike. Dema pel tune be, vegeriya `127.0.0.1:53` û nexşeya xwedo ya vala, di hawirdora sandboks û Miri de tevger hevseng dimîne.
 
-## Avahiya modulê
+## Avahîya pelan
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` û parastina pointerên kompresyonê。
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` û `load_system_cfg`。
 - `src/cache.rs`: `DnsCache`, `QueryKey`, tabloya slotên LRU û yekkirina lêpirsînên di rê de。
-- `src/resolver.rs`: `Resolver`, ku berpirsiyariya tabloya host, cacheyê, lêpirsînên UDP û vegera TCP digire ser xwe。
+- `src/resolver/`: `Resolver`, berpirsiyarê nexşeya xwedo, kaxe, pirsên UDP û veguhestina TCP; `mod.rs` rewşa parvekirî û destpêka pirsê yekane, `future.rs` awayê vegerandina amade an bêçare, `udp.rs` û `tcp.rs` bi têra du rêyên veguhestinê.
 - `src/eyeball.rs`: têkilhevkirina navnîşanan, pêşbaziya çareserkirina dual-stack û pêşbaziya avakirina girêdanê。
 - `examples/dns_resolve.rs`: nîşandana temam a çareserkirinê, têkilhevkirina navnîşanan û pêşbaziyê。
 
-## Mînaka bikaranînê
+## Bikaranîn û rûber
 
 Mînaka temam a jêrîn a ku dikare bê xebitandin li hev `examples/dns_resolve.rs` ye:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! Navên xwedo dual-stack çareser bike û li ser navgohiyên wergirtî pêşveketinê dest pê bike.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! Bername li ser paşxana bîrî bêguherîn çalîk dibe: carek role serverê navdêr dilîze, çareserkerek bi sîmulasyona
+//! tora derxistin-baskirina datagramên rastîn, executor dema sîmulasyonê pêşdixşîne. Ji ber vê, rêza navgohiyên hatî çapkirin li ser her
+//! platformê wekhev e.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! Piştî vekirina `--features tcp`, nûmun hê jî bi [`hio_dns::connect_happy`] çareser
+//! û girêdanê dike: berê bi TCP bersiva qutbûyî ya UDP dubare dike, paşê heman pêşveketina girêdanê bi kar tîne.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// Portê girêdana nûmunê.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// TTL a her bersivê ku aliyê xizmetkarê nûmunê vedigere.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// Socketa herikîn a nebendkirî vedike û digire.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// Socketa datagramê li ser porta loopback a demkî dibinde.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// Qata nîşana bersivê avakirîn, bi vebijêrkî nîşana qutbûyî dayînin.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// Pirsê `query` paşde bide, bi bersiva yek adresa loopback.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // EDNS0 OPT a dawiya pirsê di bersivê de paşde nayê dayîn.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// Ji bo `A` bi `127.0.0.1` bersiv bike, ji bo `AAAA` bi `::1`, heta ku dorhêl bê xwarin.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## APIya çareserkirinê
 
-`Resolver::resolve` bi rêza tabloya host, cacheya TTL, yekkirina di rê de û lêpirsîna UDP nirxan werdigire û lîsteya navnîşanên cureya xwestî vedigere. Navdoman bi yekrengî têne guherandin bo tîpên biçûk û xala dawî ya wan tê rakirin; literala IP rasterast xwe vedigere。
+`Resolver::resolve` bi rêza nexşeya xwedo, kaxe TTL, hevwegirtina lêş, pirsê UDP nirx digire, lîsteya navgohiyên awayê xwestî vedigerîne `AddrList` (`SmallVec<[IpAddr; 4]>`, yek heta çar navgohiyên asayî heap nadişopînin). Navên xwedo wekhev dike biçûk û xala dawî derdibe; navgohiya IP rasterast xwe vedigerîne.
 
-`Resolver::resolve_auto` dema ku taybetmendiya `tcp` vekirî be peyda ye. Ew pêşî heman rêya UDP digere, piştî wergirtina alaya qutbûnê bi xweber diguhere bo lêpirsîna TCP û encama temam dinivîse nav heman cacheyê。
+`Resolver::resolve_one` lêgerîna yek-adres a hevbûyî ya heman nexşeya xwedo ye: dema nav normalîze bûye û tomarkirina li ser tenê yek adresa malbatê xwestî nîşan dide, rasterast `IpAddr` vedigerîne, future nayê avakirin, ji bo aliyên xwestokê ku tenê yek adres lazim e guncav e; rewşên din `None` vedigerîne, `resolve` berdewam dike kaxe û torê bersive.
+
+Ew `ResolveFuture` vedigerîne: lêdana nexşeya xwedo ya yek-adres normalîzasyona navê derbas dike, tenê yek adres diparêze û di yekem polînê de komkirî vedigerîne, lêgerîna nexşeyê û vê komkirinê her du inline dibin aliyê xwestokê; lêdana kaxe an din ji nexşeya xwedo jî heman di yekem polînê de rasterast encamê dide; tenê dema pirsê rastî dest pê bike, lêgerîna boxkirinê û veguhestinê çêdibe, û rewşa tora wekî objektê trait tê boxkirin, awayê pêşde parameterê taybetmendiya wê naxe.
+
+`Resolver::resolve_auto` dema taybetmendiya `tcp` vekirî be guncav e. Berê heman rêya UDP dike, piştî wergirtina nîşana qutbûyî otomatîk veguherîne pirsê TCP, û encamê tevahî dikeve heman kaxe; dema kernel datagrama zêde dirêj qut dike bo bufferê xwe, ji ber vê nîşana qutbûyî nîne lê nabe ku were çareserkirin, her wekî veguherîne TCP.
+
+`Resolver::resolve_txt` tomarkirina TXT dipirse û hemû blokên nivîsê yên her tomarkirinê vedigerîne. TXT bersiva adresê nîne, ji ber vê kaxe ya adresê nîne.
 
 `connect_happy` her wiha navnîşanên dual-stack bi rêya `Resolver::resolve_auto` çareser dike, ji ber vê yekê bersivên UDP yên qutbûyî pêşî bi TCP têne temamkirin û paşê dikevin pêşbaziya avakirina girêdanê。
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## APIya kodkirin û dekodkirinê
 
-`QType` `A` an `AAAA` temsîl dike. `encode_query` lêpirsîneke recursive di arraya 512 baytî ya bangerê de dinivîse û dirêjahiyê vedigere; `decode_reply` hejmara danûstandinê, bitên bersivê û pointerên kompresyonê verast dike û alaya qutbûnê, TTLya herî kêm û tomarên navnîşanê derdixe。
+`QType` nîşan dide `A`, `AAAA` an `TXT`. `encode_query` li ser rêze-çaryeka 1232 byte a xwestokê pirsê recursive bi EDNS0 OPT dinivîse û dirêjahiyê vedigerîne; `decode_reply` hejmara kar, bita bersivê û nîşandeja pêçandî kontrol dike, nîşana qutbûyî, TTL ya herî kêm û tomarkirina adresê derdixîne. `decode_txt_li` tomarkirina TXT a heman datagramê çareser dike.
 
 ## APIya veavakirinê
 
-`DnsCfg` lîsteya serverên nav, tabloya host, timeouta yekcar û hejmara doranên dîsa hewildanê diparêze. Timeouta default 250 milîçirke ye û du dor dîsa têne hewldan。
+`DnsCfg` lîsteya serverên navdêr, nexşeya xwedo, wexta qedîna yekane û hejmara dorên dubarekirinê diparêze. Wexta qedîn a bingehîn 250 mîlîsaniye, du dor dubarekirin. `with_host_map` her nirxê ku veguherîne `AddrList` qebûl dike, encamê `HashMap<String, Vec<IpAddr>>` û `parse_host_file` rasterast têne barkirin.
 
 `parse_resolv_conf` û `parse_host_file` fonksiyonên şîrovekirina nivîsa paqij in û ser pergala pelan naçin. `load_system_cfg` pelên platformê dixwîne û veavakirinê dagire; dema ku pel tunebin, servera loopback û tabloya host a vala têne parastin。
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` bi awayekî IPv6, IPv4 yek bi yek lîsteya navnîşanên hedef çêdike。
 
-`race_resolve` her du malbatên navnîşanê bi awayekî paralel çareser dike, malbata ku pêşî digihêje tavilê tê bikaranîn û malbata din 50 milîçirke dem digire ku bigihêje。
+`race_resolve` du malbatên adresan bi paralel çareser dike. Dema `A` berê tê, `AAAA` 50 mîlîsaniye wexta dûrandinê distîne; dema `AAAA` berê tê, `A` berdewam dike, lîsteya veguhestina IPv4 parastî ye.
 
 `race_connect` hewilên girêdanê bi navbera dayî yek bi yek dest pê dike û piştî vegere encama yekem a serketî, peywirên mayî betal dike。
 

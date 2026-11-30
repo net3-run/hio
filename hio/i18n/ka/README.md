@@ -6,11 +6,11 @@
 
 ## მთავარი თვისებები
 
-- ერთი დამოკიდებულება: აპლიკაცია მხოლოდ `use hio::...` წერს; backend-ები და დომენის პაკეტები feature-ებით სტატიკურად იმონტაჟება, პლატფორმის არჩევა ყოველ invocation-ზე არ ხდება.
+- ერთიანი დამოკიდებულება: აპლიკაცია მხოლოდ `use hio::...` წერს; ბექენდები და დომენის პაკეტები ფიჩერებით სტატიკურად იწყობიან; პლატფორმის არჩევა ყოველ გამოწვევაზე არ ხდება.
 - ბირთვზე ექსკლუზიურად: ერთი `Runtime` ერთ ბირთვს აწარმოებს; ამოცანები `Send`-ს არ საჭიროებენ, driver, ბუფერების პული და რიგი thread-ებს შორის არ გადავიწროვება.
 - სტატიკური პლატფორმის alias-ები: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` კომპილაციის დროს target სისტემას უკავშირდება; ბიზნეს კოდი ამ საფუძველზე მონომორფიზდება.
 - ჰარდუერის პროფილი: `RuntimeBuilder` პრესეტებისა და ჰარდუერის დეტექციის საფუძველზე გამოითვლის რგოლის სიღრმეს, expect რეჟიმს და blocking pool-ის ზედადაბას; `Runtime::profile` ავლენს რეალურად მოქმედი მნიშვნელობებს.
-- ორეგიმი entry: `Runtime::block_on` ხელით მართავს; `#[hio::main]` და `#[hio::test]` კომპილაციის დროს ერთბირთვიან ან სიმეტრიულ მრავალბირთვიან entry-ს აწყობენ.
+- ორმაგი რეჟიმის შესასვლელი: `Runtime::block_on` – ხელოვნური მართვის რეჟიმი; `#[hio::main]` და `#[hio::test]` კომპილაციის დროს ერთი ბირთვის ან სიმეტრული მრავალბირთვის შესასვლელს აწყობენ.
 - ორთოგონალური features: ქსელი, ფაილები, DNS, TLS, HTTP, სიგნალები, არხები, ბირთვთაშორისი mesh — თითოეული დამოუკიდებლად feature-ით გაკონტროლებულია; გამორთული ფენები dependency graph-ში არ შედიან.
 - bare-metal facade: `target_os = "none"`-ის შემთხვევაში `#![no_std]` + `alloc`-ით კომპილაცია; დომენის ტიპები ინარჩუნდება, ჰოსტს მხოლოდ `Runtime` ამოიღება.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-`#[hio::main]` და `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-ში `macro` feature-ით რე-ექსპორტდებიან. საწყისი `mode = "master"`; `mode = "each"`-ის შემთხვევაში თითო ბირთვი ერთ კოპიას ახორციელებს და 0-ე ბირთვის მნიშვნელობას აბრუნებს.
+`#[hio::main]` და `#[hio::test]` [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)-ით `macro` ფიჩერის ქვეშ ხელახლა ექსპორტდება. ნაგულისხმობი `mode = "master"`; `mode = "each"`-ის შემთხვევაში ყოველი ბირთვი საკუთარ ასლს ასრულებს და 0-ე ბირთვის მნიშვნელობას ბრუნავს.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### მოდულების რე-ექსპორტი
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` და `hio::tty` feature-ებით შესაბამისი crate-ის ტიპებს ავლენს. `hio::time` გთავაზობთ `sleep`, `timeout` და `interval`-ს; `hio::topo` — topologia detection, ხელმისაწვდომი ბირთვების სია და ბირთვზე მიბმა.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` და `hio::tty` ფუნქციონალის მიხედვით შესაბამის კრეტების ტიპებს ავლიან. `hio::time` იძლევა `sleep`, `timeout` და `interval`; `hio::topo` იძლევა ტოპოლოგიის აღმოჩენას, მოხმარებად ბირთვების სიას და ბირთვზე დაკავშირებას.
 
 ## feature-ებით გაკონტროლება
 
 | Feature | თანაქცევა | ახალი functionality |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | საწყისი | `macro` | `Runtime`, პლატფორმის alias-ები და macro entry |
-| `macro` | არა | `#[hio::main]`, `#[hio::test]` |
-| `mock` | `hio_mock` | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync` | არა | `hio::sync` ერთბირთვიანი synchronization primitives |
-| `mesh` | არა | `hio::mesh` ბირთვთაშორისი დაგეგმვა |
-| `chan` | `hio_chan/rt` | `hio::chan` blocking და async არხები |
-| `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
-| `net` | backend `net` | `hio::net` socket infrastructure |
-| `tcp` | `net` | `hio::tcp` TCP flows და listeners |
-| `udp` | `net` | `hio::udp` datagrams და batch I/O |
-| `uds` | `net` | `hio::uds` Unix domain sockets |
-| `dns` | `net`, `udp`, `sync` | `hio::dns` resolver |
-| `fs` | backend `fs` | `hio::fs` async files |
-| `tls` | `hio_tls/ktls` | `hio::tls` TLS flows |
-| `req` | `tcp`, `dns`, `tls`, `fs` | `hio::req` HTTP client |
+| `macro`    | არა                             | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | არა                             | `hio::sync` ერთი ბირთვის სინქრონული პრიმიტივები     |
+| `mesh`     | არა                             | `hio::mesh` ბირთვთაშორისი განაწილება                 |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` ბლოკირებადი და ასინქრონული არხები       |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | ბექენდი `net`                   | `hio::net` სოკეტების საბაზისო ფენა                   |
+| `tcp`      | `net`                           | `hio::tcp` TCP ნაკადები და გასმენა                  |
+| `udp`      | `net`                           | `hio::udp` დაგრამები და მასიური გაგზავნა/მიღება     |
+| `uds`      | `net`                           | `hio::uds` Unix დომენის სოკეტები                    |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` რეზოლვერი                               |
+| `fs`       | ბექენდი `fs`                   | `hio::fs` ასინქრონული ფაილები                       |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS ნაკადები                              |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP კლიენტი                              |
 | `req-json` | `req` | JSON request bodies |
-| `signal` | `hio_signal` | `hio::signal` signal streams |
-| `shm` | `chan` | `hio::shm` shared memory |
-| `watch` | backend `watch` | `hio::watch` directory და mount monitoring |
-| `proc` | backend `proc` | `hio::proc` subprocesses |
-| `tty` | backend `tty` | `hio::tty` terminal info |
+| `signal`   | `hio_signal`                    | `hio::signal` სიგნალების ნაკადი                      |
+| `shm`      | `chan`                          | `hio::shm` საერთო მეხსიერება                        |
+| `watch`    | ბექენდი `watch`                 | `hio::watch` კატალოგისა და მონტაჟის დაკვირვება     |
+| `proc`     | ბექენდი `proc`                  | `hio::proc` ქალი პროცესები                           |
+| `tty`      | ბექენდი `tty`                   | `hio::tty` ტერმინალის ინფორმაცია                     |
 | `ext` | `fs`, `net` extensions | გაფართოებული file და socket options |
 | `pass` | `uds` | Unix domain descriptor passing |
-| `bare` | `hio_bare` | bare-metal backend |
+| `bare`     | `hio_bare`                      | bare-metal ბექენდი                                   |
 | `full` | ყველა | სრული მონტაჟი |
 
 `target_os = "none"` მხოლოდ `bare`, `net`, `fs` და `watch` slice-ებს აშვებს: ჰოსტს მხოლოდ `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` და `mock` bare-metal-ზე ხელმისაწვდომი არ არის; ჩართვისას `compile_error!` მკაფიო diagnostics-ით გამოიწვევება.

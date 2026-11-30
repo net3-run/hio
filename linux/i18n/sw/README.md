@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-Kiungo cha nyuma cha Linux kwa hio runtime, limetengenezwa moja kwa moja kulingana na kiti cha kernel cha `io_uring`, likitoa kwa mzunguko wa kutumwa kwenye kiini kimoja utambuzi wa topolojia, utawazishaji mchanganyiko, nafasi zisizobadilika za faili, TCP, TLS ya kernel, usambazaji wa UDP kwa makundi na uunganishaji wa sehemu, soketi za eneo la Unix na vifungo vya asinkroni vya faili.
+Kipengele cha Linux cha hio runtime, kinachotoa mzunguko wa matukio wa `io_uring` wa kukamilishwa na mzunguko wa matukio wa `epoll` wa ukojwa tayari, kikupelekeza kwa mzunguko wa utelezi wa kiini moja utambuzi wa toposhia, uthubutu wa mstari mwingi, nafasi zisizobadilika za faili, TCP, TLS ya kernel, mizunguko ya UDP na uunganaji wa sehemu, soketi za udhima ya Unix na kanuni za faili zisizokamilika.
 
-Demandi za kernel za aina ya kumaliza hurudi na kuendelea kubeba buffer na hali ya maelezo hadi kutolewa, na nyuklia za mfumo za kawaida hazitajili kwenye pete yeyote. `hio_linux` inaandaa pete, nafasi zilizopo na poili ya buffer kwenye kiini kimoja cha kazi, na kushiriki tu kiti cha kutawazisha `LinuxWake` kati ya nyuklia; utawazishaji unapendelea alama ya atomiki ya kutulia iliyoshirikiwa, na kiini cha kazi cha mfululo huo kinaweza kutuma tukio la kumaliza moja kwa moja kupitia pete ya ujumbe.
+Kipapatuo kimoja kinachaguliwa kiotomatiki kulingana na mazingira ya utendaji: kernel mpya inapita `io_uring`, kernel ya zamani au kontena zenye kikomo inarudisha `epoll`. Mzunguko wote mbili wanagawanya aina za umma zilizowekwa pamoja, `LinuxDriver` na viunganishi vyote ni muumati wa kipengele cha wakati wa kushirikisha, tabaka la protokoli halihitaji kugundua utendaji halisi.
+
+Ombi la kernel la kukamilisha linaendelea kubeba bufamu na hali ya maenelezo hadi kurudi; mstari wa mfumo wa kawaida haumiwi na mzunguko yoyote. `hio_linux` inasimamisha mfano wa mzunguko, nafasi zilizomo na pwani ya bufamu kwenye kiini moja cha kazi, ikiwa uthubutu mwingi unagawanywa na kiunganishi cha uthubutu `LinuxWake`; uthubutu hutia kipaumbele alama ya kawaida ya atomiki ya uthubutu, kiini cha kazi cha prosesa ileile kinaweza kutoa tukio la kukamilisha moja kwa moja kupitia mzunguko wa ujumbe.
 
 ## Sifa kuu
 
+- Ulinganaji wa otomatiki wa vipengele viwili: `LinuxBackend` inatofautisha utendaji wa otomatiki, kutia kipaumbele `io_uring` na kutia kipaumbele `epoll`; hali ya otomatiki inaandika matokeo ya utambuzi kwenye kumbukumbu ya hali tatu ya kiwango cha prosesa (isijulikani, inapatikana, haipatikani). Isijulikani, angalia kwanza `io_uring_disabled` kisha kuunda mzunguko halisi, kufanikiwa rekodi kama inapatikana, kutokuwa na uwezo rekodi kama haipatikani; inapatikani unda mzunguko moja kwa moja, kukiwepushwa wakati wa utendaji badilisha kurekodi haipatikani; haipatikani ndogo `epoll`. Uhabaishaji wa wakati wa rasilimali inarudisha tu, haibadili kumbukumbu.
+- Kushindikana inarudisha: `io_uring_setup` inarudi `ENOSYS`, `EPERM`, `EACCES` au `EINVAL` rekodi kama haipatikani daima na kubadilisha kwenda `epoll`; mfumo wa `io_uring_disabled=2` hautamshughulikia. Makosa mengine yasiyo uhabaishaji wa wakati ya kufuata wazi na si kumbukumbu.
+- Viunganishi vya kufikisha makosa kufikia kipengele kingine: Kupeleka soketi au faili ya mzunguko wa `epoll` kwa driver ya `io_uring` itakuwa na `InvalidInput`, haitikisii maenelezo yasiyokuwa ya mzunguko huo.
 - Kiti cha kernel kisicho na uvumbuzi: vipengele vya kundi la mzaa, vipengele vya kundi la kumaliza na kichwa cha pete kilichoshirikiwa vinaandikishwa kwa bajeti ya ABI ya kernel, vilivyothibitishwa na maamukani ya ukubwa na mwingiliano wa wakati wa kutumwa, bila kutumia maktaba za uvumbuzi za wingu.
 - Ushauriano wa sifa kwa hatua: kuanzishwa kwa pete linaondoka kwa alama ya `EINVAL` kulingana na kipimo cha msaada wa toleo la kernel; utambuzi wa maelezo na usajili wa vigezo vya pete vinajaribiwa kuwazi na kutoroka kwenye njia ya jumla kama vikiwepo.
 - Utawazishaji mchanganyiko kati ya nyuklia: `LinuxWake` inabeba alama ya kutulia, `eventfd` na kigezo cha pete ya dhumu; kiini cha dhumu chikichakaa hakitoi system call, nyuklia za kazi zinazofanana zinapendelea kutumia `IORING_OP_MSG_RING` bila kiti cha kutuma, na nyuklia za kawaida zinarudi kwenye `eventfd`.
@@ -17,41 +20,43 @@ Demandi za kernel za aina ya kumaliza hurudi na kuendelea kubeba buffer na hali 
 - Utafutaji wa sloti mara moja: tukio la ukamilishaji hutumia `get_checked_mut` mara moja ili kuthibitisha kizazi na kupata sloti kwa wakati mmoja; ukamilishaji uliotolewa au ulio pitwa na wakati hutupwa moja kwa moja, bila kutafuta tena kwenye jedwali.
 - Uvunjaji wa usawaziri: `LinuxFile` na `LinuxSock` hushiriki `Rc<OwnedFd>` ya thread moja; kila operesheni inayoendelea inashikilia clone; `Drop` kupitia `file_drop` / `sock_drop` chaguo-msingi hughairi na kuachilia kwa usalama kwenye thread inayotoa wito, bila kuweka kazi kwenye foleni.
 - Urejeshaji wa masharti wakati bila shughuli: `has_dirty_reclaim` huwekwa kuwa kweli tu ikiwa slab ina kurasa zinazoweza kurejeshwa, ndoano ya urejeshaji imesajiliwa, au kitaliazi cha kuweka muda kimezidi kikomo cha uhifadhi; kwa hiyo, kitanzi cha kutofanya kazi kinaweza kuzuia kwa muda usio na kikomo badala ya kuzunguka bure.
-- Sektia za sifa zenye mstari: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` zote zinaunganishwa kwa utengenezi wa siku nyingine; lengo lisilo Linux linaweza bado kutengenezwa kwa kawaida, na kutoa tu `LinuxError`.
+- Vipande vya sifa visivyohusiana: `uring`, `poll` na `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` vyote vinakusanywa kwa kikao cha kushirikisha vya kipekee; lengo lisilo Linux linakusanywa kama halmashauri tupu, kuhakikisha eneo la kazi la juu linaweza kumaliza uchunguzi wa platform nyingi.
+- Utambuzi wa vifaa na mazingira: moduli ya `tune` inasoma `topology/core_type` na `cpu_capacity` kutofautisha viini vya Perf/Eff (kwa kushindwa kugundua faili au thamani isijulikani zote zinachukuliwa Perf), ikifuatilia mfululizo wa mababa wa cgroup v2 ya prosesa hii `cpu.max` (au v1 `cpu,cpuacct` inayovutiwa chini ya `cpu.cfs_quota_us`) kuteleza kiasi cha CPU, na kutambua hali ya nishati ya chini kutoka kwa ngazi ya jukwaa la ACPI au hali ya betri; `profile_env` inaunda matokeo kuwa `ProfileEnv`. `probe_eff_cpu_li` inatoa orodha ya viini vya ufanisi nishati ndani ya utambuzi mmoja, `confine_eff_cpu` inasimamisha kazi yenye kutambaa kwenye seti hiyo, `bind_local_numa` inaweka `MPOL_PREFERRED` kwa nodi ya NUMA ya kiini cha kwanza kilichoruhusiwa, mpelekezi aliyekuwa na toposhia anabadilisha kwa `bind_local_numa_node` kuteleza nodi moja kwa moja; pale kernel haikutambua, haki hazitoshi au nodi nje ya mipaka inarudi `false` badala ya kushindwa.
+- Kanuni za Linux zilizogawanywa: toposhia, saa, injini ya ishara, uchunguzi wa batch ya katalogi, kuzaliana prosesa, hali ya kugawanya, kufuatilia faili na TLS ya kernel zinazotumwa kwenye kituo kimoja na [hio_linux_sys](https://docs.rs/hio_linux_sys), crate hii inafanya tu kuketi na kurejesha.
 
 ## Mida ya sifa
 
-| Jina la sifa               | Inapoingizwa                    | Mwezo mpya                                                                                                                                          |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Sifa tupu ya chaguo-msingi | Hakuna                          | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                                                |
-| `net`                      | Hakuna                          | Jedwali la nafasi zisizobadilika za faili taa, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                                        |
-| `tcp`                      | `net`                           | Utelemkezaji wa `TcpDriver`, kupokea kwa buffer iliyoshikiliwa na pete (ikiwa na `ENOBUFS` kutakaidi) na kutoka kwa `SEND_ZC` bila nukuu            |
-| `ktls`                     | Hakuna (inahitaji `tcp` kuwemo) | Uwekaji wa kaa za `SOL_TLS` / `TCP_ULP` na `AsKtlsFd`                                                                                               |
-| `udp`                      | `net`                           | Utelemkezaji wa `UdpDriver`, kupokea na kutuma kwa makundi ya pakiti 64, uunganishaji wa sehemu GSO/GRO na njia ya haraka isiyo na uzuizaji         |
-| `uds`                      | `net`                           | Utelemkezaji wa `UdsDriver`, njia za `AF_UNIX` na soketi za abstract ambazo zinajenga muunganisho wa asinkroni kwa kupokea na kutuma                |
-| `fs`                       | Hakuna                          | `LinuxFile`, `FsDriver` ya kusoma na kuandika katika nafasi maalum, `O_DIRECT`, `fsync`/`fdatasync`, uwakala wa mfululizo na usimamizi wa vidirisha |
+| Jina la sifa   | Inapoanishwa              | Uwezo mpya                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Sifa za chaguo-maswali | `uring`, `poll`       | Vipengele viwili vinavyoweza kuchaguliwa                                                                                   |
+| `uring`  | Hakuna                    | Mzunguko wa kukamilisha wa `io_uring`, mawakilishi ya awali ya op_code `op_code`                                                  |
+| `poll`   | `hio_epoll`           | Mzunguko wa ukojwa tayari wa `epoll`                                                                             |
+| `net`    | Hakuna                    | `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` zinazogawanywa na vipengele vyote viwili; nafasi zisizobadilika za faili za `io_uring` |
+| `tcp`    | `net`                 | `TcpDriver`; mzunguko wa bufamu wa `io_uring` unaendesha kupokea (ikiwa `ENOBUFS` inarudishwa) na `SEND_ZC`, `epoll` inaendesha kutuma na kupokea kwa kuwepo   |
+| `ktls`   | Hakuna                    | Kupaka mufu wa `SOL_TLS` / `TCP_ULP`; pale `tcp` imewashwa pamoja `LinuxSock` inakamilisha `AsKtlsFd`                      |
+| `udp`    | `net`                 | `UdpDriver`, kutuma na kupokea mizunguko 64 na njia ya kasi ya mto wa kupuuza; `io_uring` pia ina uunganaji wa sehemu GSO/GRO                   |
+| `uds`    | `net`                 | `UdsDriver` inakamilisha, njia ya `AF_UNIX` na uhusiano wa awali na kupokea kwa kutumwa soketi za abstract                                       |
+| `fs`     | Hakuna                    | `LinuxFile`, `FsDriver` kutumia na kupokea kwa nafasi maalum, `O_DIRECT`, `fsync`/`fdatasync`, kukabiliwa mbele na maeneo ya katalogi            |
+| `signal` | Hakuna                    | `SignalDriver`, `LinuxSignal`; vipengele vyote viwili vinagawanya kiendeleza cha `sigaction` na nafasi ya maenelezo ya uthubutu                   |
+| `shm`    | Hakuna                    | `ShmDriver` na `LinuxShm`                                                                      |
+| `proc`   | Hakuna                    | `ProcSpawnDriver`, `proc_spawn` na `proc_kill`                                                  |
+| `tty`    | Hakuna                    | `TtyDriver` na `LinuxRawGuard`                                                                 |
+| `watch`  | Hakuna                    | `WatchDriver`, kufuatilia katalogi, kusubiri kufuata prosesa na kusubiri maenelezo ya awali                                           |
 
-Wakati `fs` na `tcp` zinapoingizwa pamoja, `LinuxDriver` inatelemka `SendFileDriver` kwa ziada, ikitumia poili ya mabomba kupitia `splice` kufanya usafirishaji wa faili kwenda kwenye soketi bila nukuu.
+Chini ya `uring` au `poll` moja nje, kushirikisha lengo la Linux litakushindwa. Ikiwa `fs` na `tcp` vinawashwa pamoja, `LinuxDriver` inakamilisha `SendFileDriver` zaidi: `io_uring` inakabiliwa na pwani ya mzunguko `splice`, `epoll` inakabiliwa na `sendfile`.
 
 ## Mpangilio wa faili
 
+Crate hii inabakisha tu uchaguzi wa kipengele na tabaka la viunganishi vinavyoweza kuhamishwa, utendaji wa mzunguko mbili wa matukio umeletwa kwenye crate zao za kipengele zao.
+
 - `src/lib.rs`: mpangilio wa moduli, mida ya sifa na kutoa awali la msingi wa crate.
-- `src/error.rs`: `LinuxError` na kubadilika kwake kufikilia `io::Error`.
-- `src/topo.rs`: uchambuzi wa topolojia ya `LinuxTopo` (ukiangalia mipaka ya cgroup/cpuset) na `LinuxClock`.
-- `src/uring/abi.rs`: vifaa vya kernel ya `io_uring`, vigezo, `op_code` na uvumbuzi wa system calls.
-- `src/uring/ring.rs`: mpangilio wa kumbukumi ya pete, mzunguko wa kumaisha na uendeshaji wa vichwa vya kumaliza.
-- `src/uring/mod.rs`: utelemkezaji wa mzunguko wa matukio wa `LinuxPlatform` na `LinuxDriver`.
-- `src/wake.rs`: alama ya atomiki ya kutulia, `eventfd` na utelemkezaji wa utawazishaji kwa pete ya ujumbe `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` mashine ya hali ya ukaguzi na vifungo vya muda wa kupita.
-- `src/net.rs`: nafasi zisizobadilika za faili taa, `LinuxSock`, `UnboundSock`, `LinuxBufPool` na `NetDriver`.
-- `src/bufring.rs`: pete ya buffer `PbufRing` iliyosajiliwa na kernel na uokeshaji wa nafasi.
-- `src/tcp.rs`: `TcpDriver`, kupokea na kutuma kwa vector na kujenga muunganisho wa `MSG_FASTOPEN`.
-- `src/tcp_zc.rs`: kupokea kwa buffer iliyoshikiliwa, uzalishaji wa kiumbe cha `ENOBUFS` wa pete ya buffer na kutuma kwa `SEND_ZC` bila nukuu.
-- `src/ktls.rs`: muundo wa kaa za `SOL_TLS` na `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, eneo na ukandizi wa ujumbe wa usimamizi wa GSO/GRO na kutoroka kwa kiotomati kwa kernel isiyo wezekanayo.
-- `src/uds.rs`: `UdsDriver` na uokeshaji wa vigezo vya kupokea vya muunganisho usiowa na mwenyelezi.
-- `src/fs.rs`: `LinuxFile` na `FsDriver` vifungo vyote vya asinkroni vya faili, vidirisha na usawazishaji.
-- `src/splice.rs`: usimamizi wa poili ya mabomba na `SendFileDriver`.
+- `src/tune.rs`: Aina ya kiini P/E na orodha ya viini vya ufanisi nishati, kiasi cha CPU ya cgroup, hali ya nishati ya chini na utambuzi wa kuunganisha NUMA wa ndani.
+- `src/select/mod.rs`: Uchaguzi wa `LinuxBackend`, utambuzi wa mara moja, kuketi na kurejesha `LinuxDriver` / `LinuxWake` / `LinuxPlatform` na muumati wa viunganishi vyote.
+- `src/select/net.rs`: `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf` zinazogawanywa na vipengele vyote viwili, na kupaka kufu ya `AsKtlsFd` ya `LinuxSock` kwa kufu.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: Kupeleka kuketi za driver kila ipo kulingana na kipengele cha sasa kwenda `io_uring` au `epoll`.
+- Toposhia, saa, injini ya ishara, uchunguzi wa batch ya katalogi, kuzaliana prosesa, hali ya kugawanya, kufuatilia faili na TLS ya kernel zinazotumwa na hio_linux_sys, kuzunguka crate kinaandaa tu `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` na mifumo ya kTLS.
+- Utendaji wa kukamilisha wa `io_uring` (ABI ya kernel, mzunguko, kufuta, uthubutu, soketi, mzunguko wa bufamu na kanuni za faili) upo kwenye [hio_uring](https://docs.rs/hio_uring).
+- Utendaji wa ukojwa tayari wa `epoll` upo kwenye [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: mfano wa utawazishaji kati ya nyuklia, vitendo tupu vya asinkroni na uokeshaji wa buffer baada ya muda kupita.
 
 ## Matumizi na kiti cha kurudi
@@ -59,7 +64,7 @@ Wakati `fs` na `tcp` zinapoingizwa pamoja, `LinuxDriver` inatelemka `SendFileDri
 Mfano kamili unaoweza kutumwa hapa chini unalingana na `examples/wake_cancel.rs`:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Uthubutu wa mchanganyiko mmoja kwa mzunguko mmoja wa matukio ya Linux, kutumwa tupu na kurudi bufamu kwa muda.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Tuma onyeshelezo.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // Kutumwa tupu na nafasi ya muda vinatoka kwa kipengele cha kukamilisha pekee.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // Mstari wa mfumo wa kawaida hana mzunguko, kwa hiyo anaweza tu kuongeza idadi ya matukio.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Kutumwa tupu kwa asili kinaendeshwa kupitia mzunguko mmoja.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Muda unakiasha bufamu iweze kubaki, ikishia wakati wake inarudi kama ilivyokuwa.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Uchaguzi wa Kipengele
+
+- `LinuxBackend::Auto` kwa chaguo-maswali inakusanya kiotomatiki: tokeo la mazingira `HIO_LINUX_BACKEND` linakuja kwanza, kisha kusoma `/proc/sys/kernel/io_uring_disabled`, na mwisho kutumia `io_uring_setup` halisi mara moja kuthibitisha; mzunguko ulioundwa kwanza unatumiwa moja kwa moja, hakuna mzunguko mwingine wa utambuzi.
+- `HIO_LINUX_BACKEND` inakubali `auto`, `uring`, `io_uring`, `epoll` na `poll`, thamani nyingine inarudi `InvalidInput`.
+- `LinuxDriver::with_backend` inaweza kutia kipaumbele kipengele; kupanga kipengele isiyokusanywa inarudi `Unsupported`.
+- `LinuxDriver::backend` inarudi `IoUring` au `Epoll` inayotumwa halisi.
+- `LinuxPlatform::new_driver` ni sawa na `LinuxDriver::new`, inatumia hali ya otomatiki.
+
 ### Dira ya msingi na utawazishaji kati ya nyuklia
 
 - `LinuxPlatform` inatelemka `Platform`, ikitengeneza kwa `new_driver` `Rc<LinuxDriver>` iliyoimba kwa nyuklia ya sasa na `LinuxWake` inayoweza kupitishwa kati ya nyuklia.
-- `LinuxDriver` hutekeleza `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), na hutoa `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` pamoja na mbinu za kuchunguza hali (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- `LinuxWake` inatelemka `RemoteWake`; `wake` inatumika na nyuklia za kawaida, na `wake_from_core` inapendelea kutuma moja kwa moja kupitia pete ya ujumbe wakati nyuklia inayoitisha ina diria.
+- `LinuxDriver` inakamilisha `IoDriver` (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), na kutoa `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` na mifumo ya kujua hali (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Kipengele cha `epoll` hakina nafasi za awali za mzunguko, mifumo hii ya kujua hali inarudi sifuri au `false`, mifumo ya kutuma inarudi `Unsupported`.
+- `LinuxWake` inakamilisha `RemoteWake`, `wake` kwa matumizi ya mistari ya kawaida, `wake_from_core` pale mstari wa kuwahi una driver na mamoja mawili ni `io_uring` inapita kwanza mzunguko wa ujumbe kupinda moja kwa moja, badala ya kurudisha `eventfd`.
 - `op_code` inatoa vigezo vya maelezo ya `io_uring` ambavyo tumika na viprobe vya ndani.
 
 ### Utambuzi wa topolojia na saa
@@ -142,10 +156,10 @@ fn main() {}
 
 Inahitaji sifa ya `net` iwe wezeshe.
 
-- `UnboundSock` inavumbua kigezo cha soketi ya chini ambacho hakijaimbikwa kwenye pete maalum ya `io_uring` (inatelemka `AsRawFd` na `AsFd`; `domain` / `sock_type` kuona familia ya protokoli na aina), na inaweza kuhamishwa kwenye kiini cha dhumu kupitia `sock_adopt`.
-- `LinuxSock` ina index ya nafasi ya faili isiyobadilika ambayo inaweza kuwa wazi (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`); wakati haki ya umiliki inainuliwa, nafasi hutolewa na kufungwa kigezo kiotomati.
-- `LinuxBufPool` na `LinuxManagedBuf` hutoa buffer za kupokea zilizosimamiwa kwa arena za kurasa; zinapenda kusakinisha pete ya buffer ya kernel (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- `LinuxDriver` hutekeleza `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, `sock_drop` chaguo-msingi), na hutoa violesura vya kuchunguza jedwali la faili zilizowekwa na vya polling (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- `UnboundSock` inaushika maenelezo ya soketi ya chini isiyobadilishwa kwenye mzunguko maalum wa matukio (inakamilisha `AsRawFd` na `AsFd`, `domain` / `sock_type` kutangaza mawasiliano na aina), inaweza kuhamishwa kwa kiini la lengo kupitia `sock_adopt`.
+- `LinuxSock` inajengwa kwa mabadiliko ya `io_uring` au `epoll`, inatoa `raw_fd`, `domain`, `sock_type` na `detach_fd`; mabadiliko ya `io_uring` pia yana shamba la nafasi isizobadilika ya faili `fixed_idx`, ikifunga nafasi na kufunga maenelezo kwenye kuharibiwa.
+- `LinuxBufPool` na `LinuxManagedBuf` zinatoa bufamu za kupokea zinazoendeswa kwa ajira ya kuruka, kulinganisha `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`; mabadiliko ya `io_uring` pia yana `pbuf_active`, `enobuf_cnt` na `alloc` moja kwa moja, mabadiliko ya `epoll` yanakabiliwa kwa kupuuza kupitia kinga za mibai ya kernel.
+- Vipengele vyote viwili vya `LinuxDriver` vinakamilisha `NetDriver` (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, kufanya `sock_drop` kwa chaguo-maswali); kulinganisha nafasi zisizobadilika za faili (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) chini ya `epoll` inarudi sifuri.
 
 ### Usafirishaji wa TCP na usimbishaji wa kernel
 
@@ -167,9 +181,11 @@ Inahitaji sifa ya `uds` iwe wezeshe.
 
 ### Vitendo vya faili na kutuma bila nukuu
 
-- Kipengele `fs` kikiwashwa, `LinuxFile` (`raw_fd` na `AsRawFd`) husafirishwa nje, `LinuxDriver` hutekeleza `FsDriver`, na hutoa uchunguzi wa `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`SyncMode::Data` na `SyncMode::Barrier` hutumia `IORING_FSYNC_DATASYNC`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, `file_drop` chaguo-msingi, pamoja na `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
-- Wakati `fs` na `tcp` zinapoziwa pamoja, `LinuxDriver` inatelemka `SendFileDriver::send_file_raw`, ikibeba mabomba yaliyopangiwa kati ya nyuklia na kusafirisha eneo la faili kwenye soketi ya msogoro kwa asinkroni kupitia `splice`.
+- Ikiwa sifa ya `fs` imewashwa inatoa `LinuxFile` (`raw_fd` na `AsRawFd`), `LinuxDriver` inakamilisha `FsDriver`, `Cap::direct_io` ikuwa kweli, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (chini ya `io_uring` `SyncMode::Data` na `SyncMode::Barrier` vinakabiliwa na `IORING_FSYNC_DATASYNC`, chini ya `epoll` vinakabiliwa na `fdatasync`, `SyncMode::Full` inakabiliwa na `fsync`), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, kufanya `file_drop` kwa chaguo-maswali, na `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Ikiwa `fs` na `tcp` vinawashwa pamoja, `LinuxDriver` inakamilisha `SendFileDriver::send_file_raw`: `io_uring` inakabiliwa na pwani ya mzunguko wa ndani na `splice` kwa kutuma sehemu za faili kwa soketi ya mto, `epoll` inakabiliwa na `sendfile(2)` kukamilisha kutuma kwa kutumia miguu sifuri.
+- `io_uring` inakubali bufamu zisizobadilika: `register_buf_li` huandikishia `IORING_REGISTER_BUFFERS` kwa orodha ya `IoSliceRaw`, `file_read_fixed_at` na `file_write_fixed_at` vinakabiliwa na `READ_FIXED` / `WRITE_FIXED` kwa shamba la nafasi, kikato gharama ya kuandaa kuruka kila mguu; `unregister_buf_li` inafuta, na driver ikiharibiwa pia inafuta kabla ya kufunga mzunguko.
+- `register_buf_li` ni mifumo ya `unsafe`: wakati wa kuandikishia, nafasi na urefu wa bufamu lazima ziweze kubaki; zisifungwe au kugawanywa tena. Kipengele cha `epoll` hakina nafasi za bufamu zisizobadilika, kuandikishia inarudi `Unsupported`, kufuta ni kitendo tupu.
 
 ### Ujenzi wa cross-build ambao sio Linux
 
-Kwenye lengo lisilo Linux, hakuwezi kutoa diria, mtandao na aina za faili; inabaki na `LinuxError` na `From<LinuxError> for io::Error` tu, na kuhakikisha kwamba maeneo ya juu yanaweza kukamilisha ujenzi na uhakiki wa mstari wa pamoja kwenye mazingira kama macOS, Windows, n.k.
+Chini ya lengo lisilo Linux, driver, mtandao na aina za faili hazitoi, crate kuu ni tupu, kuhakikisha eneo la kazi la juu linaweza kumaliza kushirikisha na uchunguzi wa platform nyingi kwenye macOS, Windows na mazingira mengine.

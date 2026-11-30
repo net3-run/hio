@@ -6,11 +6,11 @@ Setiap layer diaktifkan sesuai kebutuhan: jaringan (TCP/UDP/UDS), file, DNS, TLS
 
 ## Fitur Inti
 
-- Dependensi tunggal: aplikasi hanya menulis `use hio::...`, backend dan paket domain dirakit secara statis oleh fitur, pemilihan platform tidak terjadi pada setiap pemanggilan.
+- Ketergantungan tunggal: aplikasi hanya menulis `use hio::...`, backend dan paket domain dirakit secara statis oleh fitur, pemilihan platform tidak turun ke setiap panggilan.
 - Eksklusif per-core: satu `Runtime` menggerakkan satu core, task tidak memerlukan `Send`, driver, buffer pool, dan antrean tidak melintasi thread.
 - Alias platform statis: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` diikat ke sistem target pada saat kompilasi; kode bisnis dimonomorfkan sesuai tersebut.
 - Tingkat perangkat keras: `RuntimeBuilder` menurunkan kedalaman ring, mode tunggu, dan batas pool blocking berdasarkan preset dan deteksi perangkat keras; `Runtime::profile` melaporkan nilai yang benar-benar berlaku.
-- Entri bermode ganda: `Runtime::block_on` untuk penggerak manual, `#[hio::main]` dan `#[hio::test]` merakit entri single-core atau simetris multi-core pada saat kompilasi.
+- Entri dua mode: `Runtime::block_on` digerakkan secara manual, `#[hio::main]` dan `#[hio::test]` merakit entri single-core atau simetris multi-core pada waktu kompilasi.
 - Fitur ortogonal: jaringan, file, DNS, TLS, HTTP, sinyal, channel, dan mesh lintas-core masing-masing di-gate; layer yang tidak diaktifkan tidak masuk ke dalam graf dependensi.
 - Fasade bare-metal: di bawah `target_os = "none"`, dikompilasi dengan `#![no_std]` + `alloc`, mempertahankan tipe domain, dan menghilangkan `Runtime` yang khusus host.
 
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### Ekspor Ulang Modul
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, dan `hio::tty` mengungkap tipe crate yang sesuai berdasarkan fitur. `hio::time` menyediakan `sleep`, `timeout`, dan `interval`; `hio::topo` menyediakan deteksi topologi, daftar core yang tersedia, dan pengikatan CPU.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, dan `hio::tty` mengekspos tipe crate yang sesuai berdasarkan fitur. `hio::time` menyediakan `sleep`, `timeout`, dan `interval`; `hio::topo` menyediakan deteksi topologi, daftar core yang tersedia, dan pengikatan core.
 
 ## Gate Fitur
 
 | Fitur      | Mengaktifkan ikut               | Kemampuan baru                                       |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | Default    | `macro`                         | `Runtime`, alias platform, dan entri makro           |
-| `macro`    | Tidak ada                       | `#[hio::main]`, `#[hio::test]`                       |
-| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
-| `sync`     | Tidak ada                       | Primitif sinkronisasi single-core `hio::sync`        |
-| `mesh`     | Tidak ada                       | Penjadwalan lintas-core `hio::mesh`                   |
-| `chan`     | `hio_chan/rt`                   | Channel blocking dan asinkron `hio::chan`            |
+| `macro`    | Tidak ada                          | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                          | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | Tidak ada                              | Primitif sinkronisasi single-core `hio::sync`                             |
+| `mesh`     | Tidak ada                              | Penjadwalan lintas-core `hio::mesh`                                 |
+| `chan`     | `hio_chan/rt`                   | Kanal blocking dan asinkron `hio::chan`                           |
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
-| `net`      | Backend `net`                   | Fondasi socket `hio::net`                            |
-| `tcp`      | `net`                           | Aliran TCP dan listener `hio::tcp`                   |
-| `udp`      | `net`                           | Datagram dan kirim-terima batch `hio::udp`           |
-| `uds`      | `net`                           | Socket domain Unix `hio::uds`                        |
-| `dns`      | `net`, `udp`, `sync`           | Resolver `hio::dns`                                  |
-| `fs`       | Backend `fs`                   | File asinkron `hio::fs`                              |
-| `tls`      | `hio_tls/ktls`                  | Aliran TLS `hio::tls`                                 |
-| `req`      | `tcp`, `dns`, `tls`, `fs`      | Klien HTTP `hio::req`                                 |
+| `net`      | Backend `net`                      | Fondasi socket `hio::net`                                |
+| `tcp`      | `net`                           | Aliran dan listener TCP `hio::tcp`                              |
+| `udp`      | `net`                           | Datagram dan kirim/terima massal `hio::udp`                          |
+| `uds`      | `net`                           | Socket domain Unix `hio::uds`                             |
+| `dns`      | `net`, `udp`, `sync`            | Resolver `hio::dns`                                    |
+| `fs`       | Backend `fs`                       | File asinkron `hio::fs`                                   |
+| `tls`      | `hio_tls/ktls`                  | Aliran TLS `hio::tls`                                    |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | Klien HTTP `hio::req`                               |
 | `req-json` | `req`                           | Body permintaan JSON                                  |
-| `signal`   | `hio_signal`                    | Aliran sinyal `hio::signal`                           |
-| `shm`      | `chan`                          | Memori bersama `hio::shm`                             |
-| `watch`    | Backend `watch`                 | Penyiaga direktori dan mount `hio::watch`            |
-| `proc`     | Backend `proc`                  | Subproses `hio::proc`                                 |
-| `tty`      | Backend `tty`                   | Informasi terminal `hio::tty`                         |
+| `signal`   | `hio_signal`                    | Aliran sinyal `hio::signal`                                 |
+| `shm`      | `chan`                          | Memori bersama `hio::shm`                                  |
+| `watch`    | Backend `watch`                    | Pengawasan direktori dan mount `hio::watch`                          |
+| `proc`     | Backend `proc`                     | Proses anak `hio::proc`                                   |
+| `tty`      | Backend `tty`                      | Info terminal `hio::tty`                                  |
 | `ext`      | Ekstensi `fs`, `net`           | Opsi file dan socket yang diperluas                   |
 | `pass`     | `uds`                           | Penurunan deskriptor domain Unix                      |
-| `bare`     | `hio_bare`                      | Backend bare-metal                                     |
+| `bare`     | `hio_bare`                      | Backend bare-metal                                             |
 | `full`     | Semua                           | Rakitan penuh                                          |
 
 `target_os = "none"` hanya memungkinkan irisan `bare`, `net`, `fs`, dan `watch`: `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls`, dan `mock` yang khusus host tidak tersedia di bare-metal; pengaktifannya menghasilkan diagnostik yang jelas melalui `compile_error!`.

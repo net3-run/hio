@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-Asynchronous na filesystem layer ng hio.
+Ang asinkronong file system layer ng hio.
 
 Sa pamamagitan ng isang pagbubukas, isang pares ng positional transfer, at isang set ng standalone na operasyon, sakop ang lahat ng requirement ng storage engine para sa disk: pagbasa at pagsulat base sa offset, tatlong antas ng persistence, reserba ng espasyo, cache hint, pagbuo ng directory, pagpapalit-pangalan, at paglilista.
 
@@ -21,31 +19,30 @@ Bawat path parameter ay may sariling lifecycle. Ang maikis na buhay na local pat
 - Ang driver ay ang context: ang `OpenOpt::new(driver)` ay nalalangan ang driver, at ang `open` ay direktang nagbabalik ng `File`; ang `File` ay kaparehong nagpapatupad ng `AsyncReadAtRent`, `AsyncWriteAtRent`, at `AsDriverFile`, ang pagbasa base sa offset ay hindi nagpapagalaw ng cursor, at maraming mambabasa ang maaaring magbahagi ng iisang handle.
 - Tatlong antas ng sync: ang `sync_data` ay nagpapalimot ng data lang, ang `sync_barrier` ay kasama ang metadata at naglalagay sa disk, ang `sync_all` ay sumisikat hanggang device write cache (macOS ang `F_FULLFSYNC`).
 - Awtomatikong pagkakasama ng sector: ang `DirectBufWriter` ay naglalaman ng isang sector-aligned buffer sa loob, kapag puno ang buong sector agad na naglalagay sa disk, ang `flush` ay nagpapaganda ng huling bloke base sa `FlushMode` — zero-padding, o pagbabasbinar ng orihinal na sector upang panatilihin ang huling bytes. Walang heap allocation sa hot path.
-- Pooled streaming I/O: ang `FileBufReader` at `FileBufWriter` ay tumatanggap ng mga bloke mula sa [BufPool](https://docs.rs/hio_buf) ayon sa pangangailangan, kapag nabaon agad na ibinabalik, ang idle na handle ay hindi kumakatawan ng memorya.
+- Pool na streaming na pagbabasa at pagsulat: `FileBufReader` at `FileBufWriter` ay humihiram ng bloke mula sa [BufPool](https://docs.rs/hio_buf) ayon sa pangangailangan, ibinabalik kapag walang laman na, at ang idle na handle ay hindi sumasakop ng memorya.
 - Zero-copy na walang cross-dependency: ang `send_file` ay nagbibigay-limit lamang ng `SendFileDriver`, `AsDriverFile`, at `AsDriverSock`, una nagpapatunay na ang file at socket ay nagmula sa iisang driver, tapos inipinapasa sa backend upang patakbuhin ang `sendfile`, `SPLICE`, o `TransmitFile`; kaya hindi nagdepende ang pakete sa anumang network protocol package.
 - Lihit na pag-asa ng handle: ang `close` ay nagku-konsumo ng handle at naghihintay sa asinkronong pagsara ng driver; ang destructor naman ay ginagawa gamit ang `file_drop` upang i-release nang pagsabay ang handle sa calling thread — walang allocation, at hindi nananampahan sa executor.
 
-## Struktura ng Module
+## Layout ng Mga File
 
-- `src/error.rs`: mga sangay ng `FsError` na `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch`, ang `Result` type alias at conversion sa `std::io::Error`.
+- `src/error.rs`: ang mga sangay ng `Io`, `InvalidSectorSize`, at `DriverMismatch` sa `FsError`, ang `Result` na alias, at ang conversion patungo sa `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` chain builder, sakop ang pagbasa/pagsulat, paglikha, exclusive na paglikha, pag-truncate, pag-append, direct write, no-cache, at permission bits.
 - `src/file.rs`: pagbubukas ng `File`, positional transfer, pagpuno-basa at pagpaloob-sulat, pag-sync, pag-truncate, pag-reserve, hint, metadata at pagpapatag.
 - `src/op.rs`: standalone function ng buong-file I/O at directory management, tumatanggap ng driver at path.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, at `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, at `FileBufWriter`; ang shared na interrupt retry at staging loop.
+- `src/watch.rs`: `FileWatch`, naglilimita ng directory watching sa isang filename lamang.
 - `src/send_file.rs`: `send_file` at `send_file_fallback`.
 - `examples/fs_direct.rs`: buong demo ng unbuffered na pagsulat ng mga maliliit na odd fragments, tapos binabaling-balik at inia-assess ng pooled reader.
 
-## Mga Halimbawa ng Paggamit
+## Paggamit at Interfeis
 
 Ang sumusunod na kumpletong maipagbabagay na halimbawa ay kumakatawan sa `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Ipinasusulat ang mga fragment na may katamtam na haba sa non-buffered file gamit ang sector-aligned na writer, pagkatapos ay babasahin muli gamit ang pooled reader.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Ang mock backend ay naglilinis ng buong halimbawa sa memorya, kaya't maaaring gumana sa anumang kapaligiran nang hindi nakakasakop ng tunay na descriptor. Bawat future ay pinapatakbo ng
+//! maliliit na loop sa ibaba, hindi nangangailangan ng executor crate.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Mga laki ng fragment na ipinapasa sa writer; lahat ay hindi sector-aligned.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Ang directory kung saan isusulat ng halimbawa.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Pinopole ang `fut` sa pagitan ng mga hakbang ng loop, pinapatakbo hanggang sa tapos.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Bago ang pagdedeklar ng suporta sa backend, ang mock backend ay tatanggihan ang non-buffered na pagbubukas.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Mga fragment ng anumang haba, pinapa-stream at pinagsasama sa buong sector.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Pinuputol ang zero-padding ng huling sector pabalik sa logical na haba.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Babasahin pabalik sa isang pool block bawat pagkakataon, eksaktong nakuha ang mga bytes na iyan.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-Ang `raw_opt` ay kumukuha ng underlying `hio_trait::OpenOpt`, ang `driver` ay kumukuha ng nabind na driver.
+`raw_opt` ay nakukuha ang underlying na `hio_trait::OpenOpt`, `driver` ay nakukuha ang naka-bind na driver.
 
 ### Positional Transfer at Pag-aari ng Storage
 

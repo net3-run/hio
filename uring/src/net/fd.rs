@@ -7,9 +7,8 @@ use std::{
 
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_slab::Slab;
-#[cfg(all(feature = "tcp", not(feature = "ktls")))]
-use hio_trait::AsKtlsFd;
 
+#[cfg(all(feature = "tcp", not(feature = "ktls")))]
 use super::*;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::uring::inner::{FdEntry, release_fd_slot};

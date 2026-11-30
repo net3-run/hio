@@ -1,48 +1,43 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_dns
 
-hio හි DNS විග්‍රහණ ස්තරය. එය ඒක-මූල ඒසිංක්-කර්මය-කරුවා තුළ නාම පිහිටුම් විමසුම් සම්පූර්ණ කරයි; `getaddrinfo` වැනි මූලික-විරෝධී ආයාමය thread pool එකකට යැවීම නතරයි. සොකට් [hio_net](https://docs.rs/hio_net) වෙතින් ලැබේ; ලබා-ගැනීම/බලාපදිංචි ප්‍රේරණා ගිවිසුම [hio_trait](https://docs.rs/hio_trait) වෙතින් ලැබේ.
+hio හි DNS විභේදන මට්ටමය. එය තනි-කර්නල් අසමහර භාවිතාකරණ වේලාවේදී දෘශ්‍ය නාම ප්‍රශ්න අවසානයට ගෙන යයි; `getaddrinfo` වැනි සමකාලීය ආවේනික අභ්‍යන්තර ත්‍රි-කර්ම පුළියට යවන්නේ නැත. සොකට් [hio_net](https://docs.rs/hio_net) සිට ලැබේ; විශාය-ප්‍රයෝජ්‍යක ධාවක ගිවිසුම [hio_trait](https://docs.rs/hio_trait) සිට ලැබේ.
 
 විමසුම් පණිවිඩ නිශ්චිත stack buffer එකකට ලියන අතර, ප්‍රතිචාර මුල් පණිවිඩ මත විග්‍රහණය කරයි; විග්‍රහණ ප්‍රතිඵල TTL අනුව මූලය තුළ තැන්පත් කරන අතර, එකම නාමය සඳහා සමකාලීය විමසුම්වලට ජාල පණිවිඩය එකක් පමණි යවයි. ද්වි-ස්ථර නාම RFC 8305 අනුව `A` සහ `AAAA` සමාන්තරව විග්‍රහණය කරන අතර, අදාළ-පිළිවෙල ලිපින ලැයිස්තුවක් හරහා ඉක්මන්තර ඒකාබද්ධය සිදු කරයි.
 
 ## මූලික විශේෂතා
 
-- Heap නොසපිසන encode/decode: `encode_query` ඥාප්තියක් 512 බයිට stack array එකකට ලියයි, `decode_reply` ප්‍රතිචාරය in-place කියවයි. සම්පීඩන නිමේශක පමණක් දැඩි පසුපසට යනු ඇත; යන වාර ගණන, ඉලක්ක මායිම සහ නාම දිගට සීමා ඇත. දුෂ්කර්මනීය චක්‍රීය නිමේශකයකට `PointerLoop` හෝ `MalformedPkt` ලැබේ.
+- Heap-රහිත සම්බන්ධිත සංචික-විසංචික: `encode_query` ප්‍රශ්නය 1232 බයිට තරපට සංයුක්තයට ලියයි, EDNS0 OPT සටහනක් සමඟ 1232 බයිට UDP පාර්ශ්ව භාරයක් දැක්වීමක් එකතු කරයි; `decode_reply` ප්‍රතිචාරය මුල් ස්ථානයේ කියවයි, OPT ඉවත් කරයි. සංපීඩිත යතුරු ප්‍රතිශේෂ පසුපිට ප්‍රවේශයට පමණක් අවසර දේ; චලන ගණන, ඉලක්ක සීමා සහ නාම උඳුරු සෑම ගැනීමකම සීමා ඇත; අසරණ චක්‍රයේ යතුරු `PointerLoop` හෝ `MalformedPkt` ලෙස ප්‍රතිඵල වේ.
 - සංචිත TTL cache: නිශ්චිත ඉහළ සීමාවක් සහිත ද්වි-දාම LRU; ස්ථාන free list එකකින් නැවත භාවිතා කරන අතර, cache සීමාවට ළඟා වූ පසු නොවැඩිවේ. සෑම ප්‍රවේශයකටම නිශ්චිත ඉවත්වීමේ කාලය තිබේ; 1 Hz ඉවත්වීමේ hook එක ඉවත්වූ ප්‍රවේශය ඉවත් කරයි.
 - විමසුම්-මාර්ග සංයුක්තිය: එකම `(නාම, ආකාරය)` සඳහා සමකාලීය විමසුම් `Notify` එකක් බෙදාගනී, පළමු අභිමතා පමණි ජාලයට පිවිසෙන අතර, අන් අභිමතා අවදි වූ පසු එකම ප්‍රතිඵලය කියවයි. නායකයා අහෝසි වූ විට කාල-තෘප්තිය ප්‍රතිඵලය ද ප්‍රකාශනයේ; පසුව ආ අභිමතා සදහට සිරවෙයි නැත.
-- ද්වි-ස්ථර ඉක්මන්තරය: මුලින්ම `AAAA` සහ `A` එකවර විමසයි, සාර්ථක පවුල අද්‍ය වශයෙන් භාවිතා වේ; `A` ප්‍රථමයෙන් සාර්ථක වූ විට අනෙක් පවුලට 50 මිලි-තත්පර ඉරක්මන් කාලය ලැබේ, එක් පවුලක් අසාර්ථක වුවහොත් හෝ හිස් වුවහොත් අනෙක් පවුල ඒගේ විමසුම් කාල-තෘප්තිය දක්වා බලාපොරොත්තු වේ; එක් පවුලක් අසාර්ථක වීම නිසා අද්‍ය සහිත ඉවත්වීමක් නොවේ. ඒකාබද්ධ කිරීමේදී IPv6, IPv4 අදාළ-පිළිවෙලින් සැකසේ, 250 මිලි-තත්පර පරතරයෙන් උත්සාහයන් අරඹයි; එකම විමසුම්-මාර්ග උත්සාහය අසාර්ථක වූ විට ඉදිරි ලිපිනය අද්‍ය අරඹයි, ප්‍රථම සාර්ථක ඒකාබද්ධය අනෙක් අසාර්ථක කාර්යයන් ඉවත් කර ඒවායේ සොකට් නැවත ලබා ගනී.
-- UDP සහ TCP පෙරමුණු දෙක: සාමාන්‍ය ප්‍රතිචාර UDP හරහා යයි; `tcp` ගුණාංගය ඔව්වා වන අතර ප්‍රේරණය `TcpDriver` ක්‍රියාත්මක කරන විට, කපන ලක්ෂණය සහිත ප්‍රතිචාරය ස්වයංක්‍රීයව දෙ-බයිට දිග ඉදිරි-සහය TCP විමසුමක් වේ.
-- පද්ධති වින්‍යාසය: `load_system_cfg` `/etc/resolv.conf` සහ `/etc/hosts` කියවයි. ගොනුව නොමැති විට `127.0.0.1:53` හා හිස් ආරක්ෂණය වෙත පසුබැසේ; සැන්ඩබොක්ස් සහ Miri වෙනම තත්ත්වයන්හි දැනුම එකම පවතී.
+- ද්වි-භේද ඉවසීම: `AAAA` සහ `A` එකටම ප්‍රශ්න කිරීම. `A` පළමුව සාර්ථක වූ විට `AAAA` ට 50 මිලි තත්පරක පසුකරුම කාලයක් ලැබේ; `AAAA` පළමුව සාර්ථක වූ විට `A` ප්‍රශ්න කිරීම දිගටම කරගනී, මන්දකි හැම IPv6 උත්සාහයක් අසාර්ථක වූ පසුව IPv4 ලැයිස්තුවක් පමණක් පසුබෑමට ඇත. එකම භේදයක් අසාර්ථක හෝ ෂුන්‍යය වූ විට අනෙක් භේදය එයම ස්වයං ප්‍රශ්න සීමා කාලය දක්වා දිගටම දැරී, එකම භේදයක් අසාර්ථක වීමෙන් ඉදිරිපිට සිතියමක් නැත. සම්බන්ධ කිරීමේදී IPv6, IPv4 අන්තර්වෙත ලෙස ගොනු කළ යුතුය, 250 මිලි තත්පරක ප්‍රවේශයකින් උත්සාහ ආරම්භ කරයි; එකම දිවෙන උත්සාහය අසාර්ථක වූ විට ඉහළ අඩ්‍රස එක සෑම ආරම්භයක්ම ඉක්මනින් කරයි, පළමුව සාර්ථක සම්බන්ධය සියලු අසාර්ථක කාර්යයන් අවලංගු කරයි සහ ඒවායේ සොකට් ප්‍රතිස්ථාපනය කරයි.
+- UDP සහ TCP මාර්ග දෙක: සාමාන්‍ය ප්‍රතිචාර UDP හරහා යයි, නාම සේවාක සොකට් සහ ප්‍රයෝජ්‍යක බෑෆර් සේවාක අනුව නැවත භාවිතා කරයි; `tcp` විශේෂය ක්‍රියාත්මක කළ හා ධාවකය `TcpDriver` සම්පූර්ණ කළ විට, ආකෘතික අංකනය සහිත ප්‍රතිචාර ස්වයංක්‍රීයව දෙ-බයිට දිග අගය ආරම්භය සහිත TCP ප්‍රශ්න වලට වෙනස් කරයි.
+- පද්ධති වින්යාසය: `load_system_cfg` Unix-ේදී `/etc/resolv.conf` සහ `/etc/hosts` කියවයි; Windows-ේදී `%SystemRoot%\System32\drivers\etc\hosts` කියවයි, සහ `localhost` හි පසුපිට අඩ්‍රස සෑම විටම එකතු කරයි. ගොනු නොමැති විට `127.0.0.1:53` සහ ෂුන්‍ය උතුරු ලැයිස්තුවක් දක්වා පසුබැඹීම, සැන්ඩ්බොක්ස් සහ Miri වාතයේදී හැසිරීම එකම ලෙස පවතී.
 
-## මොඩියුල ව්‍යුහය
+## ගොනු සැලැස්ම
 
 - `src/codec.rs`: `QType`, `encode_query`, `decode_reply`, `DnsReply` සහ සම්පීඩන නිමේශක ආරක්ෂාව.
 - `src/conf.rs`: `DnsCfg`, `parse_resolv_conf`, `parse_host_file` සහ `load_system_cfg`.
 - `src/cache.rs`: `DnsCache`, `QueryKey`, LRU ශුන්‍ය-ස්ථාන පටුනාව සහ විමසුම්-මාර්ග සංයුක්තිය.
-- `src/resolver.rs`: `Resolver`, ආරක්ෂණ, cache, UDP විමසුම් සහ TCP පසුබැසීම සඳහා ප්‍රායෝගිකයි.
+- `src/resolver/`: `Resolver`, උතුරු ලැයිස්තුව, ස්පන්දු, UDP ප්‍රශ්න සහ TCP පසුබෑම සඳහා වගා කළ යුතුය; `mod.rs` හි බෙදන ලද තත්ත්වය සහ තනි ප්‍රශ්න ප්‍රවේශය, `future.rs` හි සූදානම් හෝ අවලංගු ප්‍රතිපිටපත් ආකාරය, `udp.rs` සහ `tcp.rs` අනුරූපී ලෙස විෂම ප්‍රවේශ දෙක.
 - `src/eyeball.rs`: ලිපින අදාළ-පිළිවෙල, ද්වි-ස්ථර විග්‍රහණ ඉක්මන්තරය සහ ඒකාබද්ධ ඉක්මන්තරය.
 - `examples/dns_resolve.rs`: විග්‍රහණය, ලිපින අදාළ-පිළිවෙල සහ ඉක්මන්තරය සඳහා සම්පූර්ණ උදාහරණය.
 
-## භාවිතා උදාහරණ
+## භාවිතය සහ අතුරු මුහුණ
 
 පහත සම්පූර්ණ චලනය විය හැකි උදාහරණය `examples/dns_resolve.rs` අනුවයි:
 
 ```rust
-//! Resolves one dual-stack name and races the resulting addresses.
+//! ද්වි-භේද ආරම්භයක් විභේදනය කර ලැබෙන අඩ්‍රසයන් ඉවසීමක් ආරම්භ කරයි.
 //!
-//! The program runs on the deterministic in-memory backend: a task plays the
-//! name server, the resolver sends real datagrams through the mock fabric and
-//! the executor advances the simulated clock. The printed address order is
-//! therefore identical on every platform.
+//! ක්‍රියාවලිය නිශ්චිත මතක පසුපසු වේලාවක චලනය වේ: එකම කාර්යයක් නාම සේවාකයක් ලෙස ක්‍රියා කරයි, විභේදකය සමහර
+//! ජාලය හරහා ප්‍රතිදාන දත්ත පාකුල් භාර දේ, චලකය සමහර කාලය ඉදිරියට ගෙන යයි. එබැවින් ඕනෑම
+//! ක්ෂේත්‍රයක මුද්‍රණ කළ අඩ්‍රස අනුපිළිවෙල සමාන වේ.
 //!
-//! With `--features tcp` the example also resolves and connects through
-//! [`hio_dns::connect_happy`], which retries a truncated UDP reply over TCP and
-//! then applies the same connection race.
+//! `--features tcp` ක්‍රියාත්මක කළ විට, උදාහරණය [`hio_dns::connect_happy`] හරහා විභේදනය කිරීමටද
+//! සහ සම්බන්ධයක් කිරීමටද: එය TCP-ෙන් ආකෘතික UDP පිළිතුරු නැවත උත්සාහ කරයි, පසුව සමාන සම්බන්ධ ඉවසීමකට යොදයි.
 
 use std::{
   error::Error,
-  io,
   net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
   rc::Rc,
   time::Duration,
@@ -51,25 +46,27 @@ use std::{
 use hio_buf::{LocalBuf, LocalBufMut};
 #[cfg(feature = "tcp")]
 use hio_dns::connect_happy;
-use hio_dns::{DnsCfg, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect, reply_flag};
+use hio_dns::{
+  DnsCfg, EDNS_OPT_LEN, MAX_PKT_LEN, QType, Resolver, interleave_addr_li, race_connect,
+};
 use hio_exec::Executor;
 use hio_mock::{MockDriver, MockSock};
 use hio_net::{NetCore, SockOpt};
-use hio_trait::{Domain, DriverCfg, SockType, TcpDriver, UdpDriver};
+use hio_trait::{Domain, DriverCfg, IoResult, SockType, TcpDriver, UdpDriver};
 
-/// Port the example connects to.
+/// උදාහරණ සම්බන්ධයේ දුරාවලය.
 const PORT: u16 = 8080;
-/// TTL of every answer the example server returns.
+/// උදාහරණ සේවාකය ප්‍රමාණවත් කරන සෑම පිළිතුරකම TTL.
 const TTL: u32 = 60;
 
-/// Opens and adopts one unbound stream socket.
-fn open_stream(core: &NetCore<MockDriver>) -> io::Result<MockSock> {
+/// අනභිඥිත ස්ත්‍රිත සොකට් එකක් විවෘත කරයි සහ භාර ගනී.
+fn open_stream(core: &NetCore<MockDriver>) -> IoResult<MockSock> {
   let unbound = core.open_unbound(Domain::V4, SockType::Stream, &SockOpt::new())?;
   unbound.adopt(core.driver())
 }
 
-/// Binds one datagram socket on an ephemeral loopback port.
-fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
+/// පසුපිට අර්ධ-කාලීන දුරාවලයක දත්ත පාකුල් සොකට් එකක් අඩංකු වේ.
+fn bind_udp(core: &NetCore<MockDriver>) -> IoResult<(MockSock, SocketAddr)> {
   let unbound = core.open_unbound(Domain::V4, SockType::Dgram, &SockOpt::new())?;
   let sock = unbound.adopt(core.driver())?;
   core
@@ -79,14 +76,22 @@ fn bind_udp(core: &NetCore<MockDriver>) -> io::Result<(MockSock, SocketAddr)> {
   Ok((sock, local))
 }
 
-/// Echoes the question of `query` with one loopback answer.
+/// පිළිතුරු අංකනය සංයෝජනය කරයි, විකල්ප ආකෘතික අංකනය සකසයි.
+fn reply_flag(truncated: bool, rcode: u8) -> u16 {
+  let base = 0x8000 | 0x0100 | 0x0080 | u16::from(rcode & 0x0F);
+  if truncated { base | 0x0200 } else { base }
+}
+
+/// `query` හි ප්‍රශ්නය නැවත ප්‍රතිදාන කරයි, පසුපිට අඩ්‍රස උත්තරයක් සමඟ.
 fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
-  let mut out = query.to_vec();
+  // ප්‍රශ්න අවසානයේ EDNS0 OPT පිළිතුරට නැවත ප්‍රතිදාන නොවේ.
+  let question = &query[..query.len() - EDNS_OPT_LEN];
+  let mut out = question.to_vec();
   out[2..4].copy_from_slice(&reply_flag(false, 0).to_be_bytes());
   out[6..8].copy_from_slice(&1u16.to_be_bytes());
   out[8..12].fill(0);
-  let qtype_off = query.len() - 4;
-  let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
+  let qtype_off = question.len() - 4;
+  let qtype = u16::from_be_bytes([question[qtype_off], question[qtype_off + 1]]);
   out.extend_from_slice(&[0xC0, 0x0C]);
   out.extend_from_slice(&qtype.to_be_bytes());
   out.extend_from_slice(&1u16.to_be_bytes());
@@ -104,7 +109,7 @@ fn reply_pkt(query: &[u8], ip: IpAddr) -> Vec<u8> {
   out
 }
 
-/// Answers `A` with `127.0.0.1` and `AAAA` with `::1` until the loop is dropped.
+/// `A` ට `127.0.0.1` පිළිතුරු දේ, `AAAA` ට `::1` පිළිතුරු දේ, චක්‍රය හැසිරවෙනතුරු.
 async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
   loop {
     let (res, buf) = driver
@@ -114,7 +119,7 @@ async fn serve(driver: Rc<MockDriver>, sock: MockSock) {
       continue;
     };
     let query = &buf.as_slice()[..n];
-    let qtype_off = query.len() - 4;
+    let qtype_off = query.len() - 4 - EDNS_OPT_LEN;
     let qtype = u16::from_be_bytes([query[qtype_off], query[qtype_off + 1]]);
     let ip = if qtype == QType::Aaaa.code() {
       IpAddr::V6(Ipv6Addr::LOCALHOST)
@@ -184,9 +189,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## විග්‍රහණ අතුරු-පUIViewරුව
 
-`Resolver::resolve` ආරක්ෂණ, TTL cache, විමසුම්-මාර්ග සංයුක්තිය, UDP විමසුම් අනුපිළිවෙලෙන් අගය ලබා ගනී, ඉල්ලූ ආකාරයේ ලිපින ලැයිස්තුව ආපසු ලබා දේ. නාමයන් ඒකාබද්ධයෙන් කුඩා අකුරුවලට හැරවී අවසන් තිත ඉවත් වේ; IP අකුරු-මාත්‍රයන් ඒවායේම ආපසු ලැබේ.
+`Resolver::resolve` උතුරු ලැයිස්තුව, TTL ස්පන්දු, දිවෙන සංයෝජනය, UDP ප්‍රශ්න අනුපිළිවෙලට අගය ලබා ගනී, ඉල්ලන භේදයේ අඩ්‍රස ලැයිස්තුව `AddrList` (`SmallVec<[IpAddr; 4]>`, සාමාන්‍ය එක-භාගයක් හෝ හතරක් අඩ්‍රස heap නොගනී) ප්‍රමාණවත් කරයි. ආරම්භ සෑම අකුරක්ම ධ්‍යාත විය හැකි ආකාරයෙන් වෙනස් කර අවසාන කරුණු ඉවත් කරයි; IP ලියකිරීම් සෑම තමන්ම ප්‍රමාණවත් කරයි.
 
-`Resolver::resolve_auto` `tcp` ගුණාංගය ඔව්වා විට භාවිතා කළ හැක. එය මුලින්ම එම UDP පෙරමුණ හරහා යන අතර, කපන ලක්ෂණය ලද පසු ස්වයංක්‍රීයව TCP විමසුමකට හැරේ, සම්පූර්ණ ප්‍රතිඵලය එම cache එකට ලියයි.
+`Resolver::resolve_one` සමාන උතුරු ලැයිස්තුවේ සමකාලීය තනි-අඩ්‍රස සිදුවීමයි: නාමය නිෂ්කර්ම සෑම ආකාරයෙන්ම වේනම්, සහ ලැයිස්තු අභ්‍යන්තරය ඉල්ලන භේදයේ තනි අඩ්‍රසයක් පමණක් ඡායා කරයිනම් `IpAddr` සෑම ප්‍රමාණවත්, future නොනිර්මාණය, එක් අඩ්‍රසයක් පමණක් අවශ්‍ය භාගයන් සඳහා සුදුසුයි; අනෙක් ආකාරයන් `None` ප්‍රමාණවත්, `resolve` ස්පන්දු සහ ජාලය ප්‍රශ්න කරයි.
+
+එය `ResolveFuture` ප්‍රමාණවත් කරයි: තනි-අඩ්‍රස උතුරු ලැයිස්තු සංයෝජනය නාම නිෂ්කර්ම ඉවත් කරයි, තනි අඩ්‍රසයක් පමණක් ගබඩා කර ප්‍රථම ද්වාරනයේදී සංයෝජනය කරයි, ලැයිස්තු පිසුම් සහ මෙම සංයෝජනය ඡායකයට ආන්තික වේ; ස්පන්දු හෝ අනෙක් උතුරු ලැයිස්තු සංයෝජනය සමානව ප්‍රථම ද්වාරනයේදී සෑම ප්‍රතිඵලයම ලබා දේ; සැබෑවට ප්‍රශ්නය ආරම්භ කිරීම පමණක් බැගුණු සහ ප්‍රවේශ මිල ගණන දරයි, සහ ජාල ස්ථිතිය ඡන්ත්‍ර භාගයක් ලෙස බැගුණු, අනාගත ආකාරය නැවත එහි නිශ්චිත ආකාර පරාමිතිය හදිසියෙන් ගනී.
+
+`Resolver::resolve_auto` `tcp` විශේෂය ක්‍රියාත්මක විට දියත් වේ. එය සමාන UDP මාර්ගය පළමුව යයි, ආකෘතික අංකනය ලැබූ විට ස්වයංක්‍රීයව TCP ප්‍රශ්නයට වෙනස් කරයි, සහ සම්පූර්ණ ප්‍රතිඵලය එකම ස්පන්දුවට ලියයි; නුකුලය දිගුවූ දත්ත පාකුල් තම බෑෆර් දක්වා ආකෘතික කරයි, එබැවින් ආකෘතික අංකනය නොමැති නමුත් විභේදනය නොහැකි ප්‍රතිචාර, සමානව TCP-ට වෙනස් කරයි.
+
+`Resolver::resolve_txt` TXT අභ්‍යන්තර ප්‍රශ්න කරයි සහ සෑම අභ්‍යන්තරයකම සම්පූර්ණ ලේඛන කොටස් ප්‍රමාණවත් කරයි. TXT අඩ්‍රස උත්තරයක් නොවන බැවින්, අඩ්‍රස ස්පන්දුවට ඇතුළු නොවේ.
 
 `connect_happy` ද `Resolver::resolve_auto` හරහා ද්වි-ස්ථර ලිපින විග්‍රහණය කරයි, එබැවින් කපන ලද UDP ප්‍රතිචාරය මුලින් TCP හරහා සම්පූර්ණ කර පසුව ඒකාබද්ධ ඉක්මන්තරයට පිවිසේ.
 
@@ -194,11 +205,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## encode/decode අතුරු-පUIViewරුව
 
-`QType` `A` හෝ `AAAA` නිරූපණය කරයි. `encode_query` අභිමතාකරුවාගේ 512 බයිට array එකකට ඒකාබද්ධ ඥාප්තියක් ලියා දිග ආපසු ලබා දේ; `decode_reply` transaction number, response bit සහ සම්පීඩන නිමේශක පරීක්ෂා කර, truncation flag, අවම TTL සහ ලිපින අවන්‍යයන් ඉවත් කරයි.
+`QType` `A`, `AAAA` හෝ `TXT` දක්වා දේ. `encode_query` කැඳවන්නාගේ 1232 බයිට සංයුක්තයක EDNS0 OPT සහිත ප්‍රතිපිළිපතුවක් ලියයි සහ දිග ප්‍රමාණවත් කරයි; `decode_reply` කාර්ය අංකය, ප්‍රතිචාර අංකනය සහ සංපීඩිත යතුරු පරීක්ෂා කරයි, ආකෘතික අංකනය, අවම TTL සහ අඩ්‍රස අභ්‍යන්තර ඉවත් කරයි. `decode_txt_li` සමාන පාකුලක TXT අභ්‍යන්තර විශ්ලේෂණය කරයි.
 
 ## වින්‍යාස අතුරු-පUIViewරුව
 
-`DnsCfg` නාම සේවක ලැයිස්තුව, ආරක්ෂණ, තනි කාල-තෘප්තිය සහ පුනරාවර්තන වාර ගණන ගබඩා කරයි. Default කාල-තෘප්තිය 250 මිලි-තත්පරයි, පුනරාවර්තන වාර දෙකයි.
+`DnsCfg` නාම සේවාක ලැයිස්තුව, උතුරු ලැයිස්තුව, තනි සීමා කාලය සහ පුනරාවර්තන චක්‍ර ගණන ගබඩා කරයි. මූලික සීමා කාලය මිලි තත්පර 250, පුනරාවර්තන චක්‍ර දෙක. `with_host_map` ඕනෑම `AddrList`-ට පරිවර්තනය කළ හැකි අගයක් පිළිගනී, `HashMap<String, Vec<IpAddr>>` සහ `parse_host_file` ප්‍රතිඵල සෑම ට්‍රාන්ස්පරාන්ට් ලෙසම දියත් වේ.
 
 `parse_resolv_conf` සහ `parse_host_file` ඛණ්ඩ text විශ්ලේෂණ ක්‍රියාකාරකයි, ගොනු පද්ධතියට පිවිසෙයි නැත. `load_system_cfg` platform ගොනු කියවා වින්‍යාසයට යෙදයි; ගොනුව නොමැති විට loopback සේවකය හා හිස් ආරක්ෂණය රැඳී සිටී.
 
@@ -210,7 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 `interleave_addr_li` IPv6, IPv4 අදාළ-පිළිවෙලින් ඉලක්ක ලිපින ලැයිස්තුවක් උපයෝජනා කරයි.
 
-`race_resolve` දෙ-පවුල ලිපින සමාන්තරව විග්‍රහණය කරයි, මුලින්ම ලැබෙන පවුල අද්‍ය වශයෙන් භාවිතා වන අතර, අනෙක් පවුලට 50 මිලි-තත්පර ඉරක්මන් කාලය ලැබේ.
+`race_resolve` ආරම්භ දෙකක අඩ්‍රස සමානව විභේදනය කරයි. `A` පළමුව ලැබූ විට `AAAA` ට 50 මිලි තත්පරක පසුකරුම කාලයක් ලැබේ; `AAAA` පළමුව ලැබූ විට `A` දිගටම ක්‍රියා කරයි, IPv4 පසුබෑම් ලැයිස්තුව රඳවා ගනී.
 
 `race_connect` දැක්වූ පරතරයෙන් එකක්-එකක් ඒකාබද්ධ උත්සාහයන් අරඹයි, ප්‍රථම සාර්ථක ප්‍රතිඵලය ආපසු පැවැත්වූ පසු අනෙක් කාර්යයන් ඉවත් කරයි.
 

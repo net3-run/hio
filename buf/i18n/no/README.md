@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio-runtidets grunnleggende bufferlag, som gir justert lagring, kompakte visninger, ikke-atomære lokale eiere, sidejusterte sideblokkpuljer og pakkefrie les/skriv-kompositorer for enkelkjernete hendelseløkker.
+hio-kjernets buffergrunnlagslag – gir enkeltkjernetetløkken justert lagring, kompakte visninger, ikke-atomært lokalt eierskap, sidejusterte sideblokkpuljer og boks-frie lese-/skrivekombinatorer.
 
-Fullførte les/skriv-tilkallinger krever at brukermiljø ikke kan beholde eksklusive pekere mens kjernen holder bufferen, og at bufferen leveres tilbake i original form etter retur. `hio_buf` forankrer disse begrensningene i typene: adresser er stabile gjennom levetiden, eierskap overføres som helhet og gjenskapes, og verken feil eller kansellering leaker tillatelser.
+Ved fullføringsbaserte lese-/skrivekall kan ikke brukerrummet beholde en eksklusiv peker mens kjernen holder bufferen; etter retur skal bufferen leveres tilbake som den var. `hio_buf` koder disse begrensningene fast i typene: adressen er stabil gjennom levetiden, eierskapet overleveres som helhet og gjenopprettes, verken feil eller avbryting lekker allokeringer.
 
 ## Kjerneegenskaper
 
@@ -12,30 +10,36 @@ Fullførte les/skriv-tilkallinger krever at brukermiljø ikke kan beholde eksklu
 - Adresser stabile: innebygd last oppgraderes til en delt blokk før overlevering til kjernen; å fjerne tokenet gjører ikke pekeren ugyldig.
 - Kompakte visninger: forskyvinger lagres som `u32`, gjentatt inndeling allokerer ikke på nytt.
 - Ikke-atomær telling: vanlig heltal vedlikeholder eierantall innenfor en enkelt kjern, og sparer atomære instruksjoner.
+- Kompakt mutabel eier: `LocalBufMut` bruker en tagget `Backing` til å presse «rå allokering» og «delt head» inn i 32 byte; frontgjenvinning krever ikke lenger et separat basisadressefelt.
+- Én allokering for frysing: `LocalBufMut::with_shared_cap` allokerer head og payload i ett slag; `freeze` overfører deretter kun den eksisterende headen og sparer en andre allokering.
+- Antall aktive blokker: `BufPool::total_live_block_cnt` summerer antallet blokker i bruk over de fem størrelsesklassene.
 - Puljet null-kopiering: frysing overfører bare eierskap; blokken returneres når den siste visningen frigis.
 - Inaktiv gjenvinning: avgjør ut fra aktiv høyvann om sideene skal demappes eller om tilstedeværende sider skal kastes på plass.
+- Entydig sidestørrelse: `page_byte` leser prosessens basisside; `io_align` velger den største av basissiden og `ALIGN_4K`; `page_round_up` / `page_round_down` brukes til sideblokkmapping og gjenvinningsspenn; Apples Silicons 16 KiB-sider behandles ikke som 4 KiB.
 - Feil mister ikke bufferen: kompositoren returnerer feilen og bufferen sammen.
 - Valgfritt `bytes`: gir pakker av `Bytes` og `BytesMut`.
+- Standard `no_std` + `alloc`: kompilerer også for OS-løse mål; `std` legger kun til standardbibliotek-feilomvandlinger.
 
 ## Filstruktur
 
 - `src/lib.rs`: modul-eksporter, alle offentlige typer importeres fra rotet av crate.
 - `src/error.rs`: `BufError` og konvertering til `io::Error`.
-- `src/sys.rs`: private systemkall, store side-hint, sideblokk-mapping og frigivning, kasting av tilstedeværende sider.
+- `src/sys.rs`: private systemkall og cache for sidestørrelse, storsidehints, sideblokkmapping og frigjøring, forkasting av velletsider.
 - `src/raw.rs`: `IoPair`, samt `ByteBuf` og `ByteBufMut` under valgfri `bytes`-avhengighet.
 - `src/aligned.rs`: `ALIGN_4K` og `AlignedBuf`.
 - `src/slice.rs`: `Slice` og inndelingsutvidringstrøk for les- og skriv-siden `IoBufExt`, `IoBufMutExt`.
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` og tokenene `LocalRaw`, `LocalMutRaw`.
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` og `CLASS_CNT`.
+- `src/managed.rs`: `ManagedBufPool` og `ManagedBuf` for administrert mottaksbuffergjenbruk i nettverksbaken; `new` oversetter `buf_len` til en størrelsesklasse ved konstruksjon og melder den; `acquire` låner en blokk direkte fra den klassen og rapporterer at det ikke støttes ved overskridelse av den største klassen.
 - `src/comb.rs`: fire kompositor-trøk, samt `copy_managed` og `copy_managed_pooled`.
 - `examples/buf_basic.rs`: full kjørbar demo.
 
 ## Bruk og grensesnitt
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! Gå gjennom kjernen i `hio_buf`: justert lagring og kompakte visninger, ikke-atomært lokalt eierskap,
+//! sidejustert sideblokkpulje, og utleid-baserte strømkombinatorer,
+//! alt drevet av en enkel en-fil-exekverer over delte simulerte transport.
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// Drev `fut` til fullbyrdelse på gjeldende tråd.
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// Hver simulert transport under fullfører uten å vente på vekking; en busy-loop er tilstrekkelig.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// Delt kilde: ett `read`-kall leverer maks `frag` byte.
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: Det finnes `take` lesbare byte fra `pos` i lasten.
+    // Mottakerbufferen holder `buf_cap()` skrivebare byte.
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: Kopien ovenfor initialiserte nøyaktig de første `take` byte.
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// Delt mottaker: ett `write`-kall mottar maks `frag` byte.
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: Etter splitting samsvarer hver eiet buffer med en gyldig post.
+      // `take` faller fortsatt innenfor det lesbare området.
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` er den eneste ikke-gjenopprettede tokenen i dette kall.
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// Administrert kilde: `fill_buf` låner et vindu på maks `frag` byte.
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // Justert lagring og kompakte visninger. `slice_mut` åpner et skrivbart vindu,
+  // `read_exact` fyller det, `into_inner` gir tilbake eierskapet; deretter leser `slice`
+  // den initialiserte prefixen uten en andre allokering.
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // To eide buffre slås sammen til én spre-/samlesettevektor for ett kall.
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // Lokalt eierskap. Den fryste prefix og fryste enden deler samme allokering,
+  // skåres lager ingen kopier; blokken gjenvinnes når den blir den ene eieren.
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // Sideblokkpulje. Hent en blokk av minste passende klasse, fyll den med delte leser og fryse uten kopiering;
+  // den fryste visningens drop returnerer blokken; inaktive sideblokkområder unmappes ved neste trim.
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // Utleid-basert kombinator. `read_exact` fyller delte kilde, `write_all` tømmer delte mottaker,
+  // `copy_managed_pooled` lar administrerte leserens vindu gå gjennom samme puljerte blokk.
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-Full kjørbar demo i [examples/buf_basic.rs](../../examples/buf_basic.rs).
+Komplett kjørbar demo finnes i [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
 
 ## Grensesnitt
 
@@ -300,18 +301,17 @@ Startadressen til `AlignedBuf` er justert til `ALIGN_4K` (4096 byte), strukturen
 - `cap` / `len` / `is_empty`: kapasitet, synlig lengde og tom-sjekk.
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresse til første byte og synlig prefiks.
 - `clear` / `truncate` / `set_len`: skjuler alle byte, trunker, justerer synlig lengde; `set_len` er `unsafe`, og ved overskudd av kapasitet trunkeres til kapasitet.
-- `hint_hugepage`: ber kjernen om å understøtte allokasjonen med store sider, `false` betyr ikke støttet, avvist eller ingen byte å hinte.
 
 Tom verdi bruker en hengtende peker med adresse `ALIGN_4K`, null-lengde slice er fortsatt gyldig; `Deref`, `AsRef` og `AsMut` peker alle mot synlig prefiks. `IoBuf`-token er adresse, kapasitet og lengde, `IoBufMut` overfører i tillegg hele kapasiteten til kjernen.
 
 ### Kompakte visninger
 
-`Slice<B>` lagrer `start..end` over underliggende buffer, de to forskyvingene komprimeres til `u32`, `Slice<Vec<u8>>` er nøyaktig 32 byte, gjentatt inndeling allokerer ikke.
+`Slice<B>` lagrer `start..end` over den underliggende bufferen; to offsetter pakkes til `u32`, `Slice<Vec<u8>>` er nøyaktig 32 byte på 64-bits mål og 20 byte på 32-bits mål; ny skåring allokerer ikke.
 
 - `Slice::new` / `new_mut`: sjekker intervall mot henholdsvis initialisert prefiks og skrivbar kapasitet; utenfor grensen returneres `BufError::SliceOutOfBound`, ved ende-forskyving som ikke går inn i `u32` returneres `CapOverflow`.
 - `into_inner` / `as_inner` / `as_inner_mut`: henter eller låner eieren, de to siste forlater visningen.
 - `start` / `end` / `range`: absolutte forskyvninger i underliggende buffer.
-- `sub_slice` / `sub_slice_mut` / `flatten`: fortsetter inndeling, eller slår sammen to nivåer av visninger til ett.
+- `flatten`: Slår to visningsnivåer sammen til ett, offsetter relative til den ytterste bufferen.
 - `IoBufExt::try_slice` / `slice`: kutter ut visninger for hver skrivebeskyttet buffer, `slice` paniker ved overskredelse.
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: kutter ut skrivbare visninger for hver skrivbar buffer.
 
@@ -354,6 +354,15 @@ Etter at første buffer er opprettet holder vokteren tokenet; hvis den andre opp
 
 `LocalMutRaw` er tokenet levert til kjernen; `LocalBufMut` sin `into_raw` overgir synlig prefiks, `into_raw_mut` overgir hele kapasiteten.
 
+### Sidestørrelse og justering
+
+`ALIGN_4K` (4096) er bare den minste justeringen for direkte I/O, ikke det samme som kjernens basisside: Apples Silicon har basisside på 16 KiB, delvis arm64 Linux har 64 KiB. `PageArena`s mappinglengde, `discard_range`-gjenvinningsspenn og bakens `F_NOCACHE`/direkte-skrive-offsetter må alle beregnes etter basissiden.
+
+- `page_byte`: Prosessens basisside, utledet på Unix via `sysconf(_SC_PAGESIZE)`; med `feature = "std"` melder `OnceLock` bare én gang, `no_std + alloc`-bygginger spør hver gang og bruker ikke `OnceLock`; Windows, Miri og bar maskinvare faller tilbake til `ALIGN_4K`.
+- `io_align`: `ALIGN_4K.max(page_byte())`, direkte I/O og deskriptornivåets cache-fri overføring bruker begge denne kornstørrelsen.
+- `page_round_up` / `page_round_down`: Avrundes opp/ned til heile basissider; ved oppavrundingsoverflyt mættes det til `usize::MAX`, ved allokering avvises det likevel av layoutkontrollen.
+- `PageArena`: `try_new` avrundet kapasiteten opp til heile basissider, `len` er alltid et multippel av basissiden; `discard_range` trekker seg kun innover til heile basissider, tverrgående sider vil ikke skade fortsatt levende datasider.
+
 ### Sideblokkpulje
 
 `SizeClass` er fem nivåer av blokkstørrelse, `CLASS_CNT` er 5.
@@ -375,12 +384,14 @@ Etter at første buffer er opprettet holder vokteren tokenet; hvis den andre opp
 - `trim_idle_rss`: mottar monotone nanosekund-lesinger, estimerer høyvann med heltallsbasert eksponentiell vektet glidende gjennomsnitt, demapper inaktive sideblokkarenaer eller kaster tilstedeværende sider på plass, returnerer antall gjenvinnet.
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktive blokker, mappede sideblokkarenaer og mappede byte.
 - Kloning øker bare håndterantall; når siste håndtering frigis, demappes helt inaktive sideblokkarenaer umiddelbart, travle sideblokkarenaer frigis automatisk når siste blokk returneres.
-- Implementerer `ReclaimHook`, `on_reclaim` videresendes til `trim_idle_rss`.
+- `PoolInner` implementerer `ReclaimHook`, `BufPool` sin `on_reclaim` videresender til `trim_idle_rss`.
+- `reclaim_weak`: Returnerer et bundet delte puljestatustils `Weak<dyn ReclaimHook>`. Haken lever med sideblokkområdet; bakendene kan registrere gjenvinningshaker uten å beholde en `Rc<BufPool>` som kun finnes for `Weak`s skyld.
 
 `PooledBuf` er en lånt ut skrivbar blokk, destruksjon, frysing eller token-frigivning returnerer blokken til sideblokkarenaen.
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: synlig lengde, blokkstørrelse, nivå og lengdejustering.
 - `as_slice` / `as_mut_slice` / `set_len`: synlige byte og `unsafe` lengdejustering.
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: Uinitialiserte visninger av hele blokken og første byte-adresse, ikke skåret av `len`; kallere som beholder headroom/tailroom kan adressere vilkårlige offsetter selv når `len` er null, uten å beholde basisadressen selv.
 - `freeze`: fryser synlige byte til `LocalBuf`, hoden byttes til en blokkhode med egendefinert frigivningscallback; selv om alle puljehåndlinger er frigitt, returneres blokken til riktig sideblokkarena når siste visning destrueres, tom verdi returneres direkte.
 - Implementerer `IoBuf`, `IoBufMut` og `SetLen`; tokenet `PooledRaw` holder hele blokken.
 
@@ -390,7 +401,7 @@ Etter at første buffer er opprettet holder vokteren tokenet; hvis den andre opp
 
 - `read_exact`: fyller ut `0..buf_cap()`; første runde overgir bufferen direkte til streamen uten å wrappe i `Slice`, og returneres umiddelbart ved fylling, kun delvis lesing eller `Interrupted` fører inn i gjenopptaksløkken; null kapasitet returneres som umiddelbar suksess, over `u32::MAX` avvises før overgivelse; kilde som slutter for tidlig rapporteres som `UnexpectedEof`, stream som reduserer bufferen rapporteres som `InvalidData`.
 - `write_all`: skriver ut hele den initialiserte prefiksen; første runde overgir bufferen direkte på samme måte, og returneres ved én fullstendig skrift; mottaker som ikke aksepterer ett eneste byte rapporteres som `WriteZero`.
-- `write_vec_all`: skriver hele vektoren etter `total_len`, delvis skriving skjuler aksepterte byte ved internt markør, neste runde fortsetter fra riktig posisjon.
+- `write_vec_all`: Skriver ut hele vektoren etter `total_len`; ved delvis skriving gjøler den indre cursoren de aksepterte byte, neste runde fortsetter fra rett posisjon; returnerer `(resultat, antall aksepterte byte, opprinnelig vektor)`; ved feil leveres også den skrevne prefixen, kalleren kan da vurdere om hel gjenreproduksjon er mulig.
 - `read_exact_at`: kontinuerlig posisjonsbasert lesing med `&self` fra `off`, forskyvning flyttes frem med fremskritt; forskyvnings-sum over `u64` gir `BufError::OffsetOverflow`.
 - `write_all_at`: eksklusiv posisjonsbasert skriving med `&mut self`, unngår krysset skriving på samme håndtering.
 
@@ -400,7 +411,8 @@ Ved feil i metodene returneres bufferen sammen med feilen.
 
 `copy_managed` og `copy_managed_pooled` skriver hvert lånt vindu fra forvaltet leser til skrivende ende, vinduet kopieres først til midlertidig lagring, deretter `consume` for å pensjonere, før skriving leveres, slik at skriving ikke låner leserens ringbuffer.
 
-- `copy_managed`: første runde allokerer en fast 64 KB stor hodløs `LocalBufMut` som mellombuffer, hvorpå hver påfølgende runde utfører `clear` etterfulgt av `put_slice`.
+- Begge deler samme loop: forelegget hentes på nytt kun når kapasiteten er utilstrekkelig for det gjeldende vinduet, ellers gjenbrukes det; vinduet kopieres først rakt inn i forelegget og `set_len` settes, deretter pensjoneres det med `consume`.
+- `copy_managed`: Første runde allokerer et fast 64 KB head-løs `LocalBufMut`-forelegg.
 - `copy_managed_pooled`: første runde henter minste blokk som rommer vindusstørrelse fra puljen, vindu som vokser stiger maksimalt til `K64`, utover alle nivåer gir `InvalidInput`; midlertidig blokk kommer fra puljen, ved feil eller kansellering returneres direkte.
 - Begge returnerer totalt antall byte akseptert av skrivende ende, telling over `u64` gir `InvalidData`.
 
@@ -413,6 +425,17 @@ Når valgfri `bytes`-avhengighet er aktivert, pakker `ByteBuf` immutable `Bytes`
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, med toveis konvertering med `Bytes`; implementerer `IoBuf`, tokenet er selve `Bytes`.
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementerer `IoBuf`, `IoBufMut` og `SetLen`, skrivbar adresse dekker hele kapasiteten.
 
+### Egenskaper og kompilinggating
+
+`std` er aktiv som standard; når den slås av, kompileres med `#![no_std]` + `alloc`, kan brukes på OS-løse mål som `aarch64-unknown-none`, `x86_64-unknown-none` osv.
+
+- `default = ["std"]`: Beholder vertsets adferd.
+- `std`: Tilføyer kun `std::io::Error`-omvandlinger, og videresender `hio_trait/std`, `thiserror/std` og valgfri `bytes/std`.
+- `bytes`: Aktiverer `ByteBuf` og `ByteBufMut`; `bytes` slår av sine standard-egenskaper, så den kan også brukes med `no_std`.
+- Unix `libc`-avhengighet har standard-egenskaper slått av, så `--no-default-features` `#![no_std]`-bygginger kan brukes.
+
+Uten `std` kan `BufError` fortsatt konverteres til `hio_trait::IoError`, bare `std::io::Error`-omvandlingen er gated. Bar maskinvare sideblokkallokering går gjennom global allokator sin `alloc_zeroed`, frigjøring går gjennom `dealloc`, `discard_chunk` returnerer `false`.
+
 ### Feil
 
-`BufError` har tre varianter: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`, konvertering til `io::Error` mapper alle til `InvalidInput`.
+`BufError` har tre varianter: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`. Med `std` aktivert, konverteres til `io::Error` og avbildes enhetlig til `InvalidInput`; under alle egenskapkombinasjoner kan den konverteres til `hio_trait::IoError`.

@@ -34,9 +34,13 @@ use libc::EVFILT_SIGNAL;
 use libc::c_int;
 use libc::{EV_RECEIPT, F_SETFD, FD_CLOEXEC, fcntl, kevent64_s, kqueue};
 
+#[cfg(feature = "watch")]
+use super::WATCH_UDATA_BIT;
+#[cfg(any(feature = "watch", feature = "signal"))]
+use super::event::submit_change_sync_fd;
 #[cfg(feature = "net")]
 use super::inner::DEFER_RELEASE_LI;
-use super::{DriverInner, WATCH_UDATA_BIT, event::submit_change_sync_fd, platform::effective_cfg};
+use super::{DriverInner, platform::effective_cfg};
 #[cfg(feature = "signal")]
 use crate::signal::{SignalState, shutdown_signal};
 #[cfg(feature = "watch")]

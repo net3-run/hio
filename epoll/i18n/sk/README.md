@@ -1,0 +1,152 @@
+# hio_epoll
+
+Linuxový ready-state backend pre hio runtime. Jedným popisovačom `epoll` prevádzkuje jedrovú slučku udalostí a poskytuje prebudenie naprieč vláknami, topológiu a hodiny, riadenie pripravenosti soketov, TCP, UDP, Unix doménové sokety, súborové operácie, monitorovanie signálov a odosielanie cez `sendfile`.
+
+[hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) sa dá použiť priamo, alebo v automatickom režime slúži ako záloha, keď jadro nepodporuje `io_uring` (napr. verzia pod 5.1) alebo keď obmedzenia kontajnerových opráv nedovoľujú. Obe zdieľajú rovnakú sadu verejných typov a kontraktu ovládania [hio_trait](https://docs.rs/hio_trait), takže horné vrstvy protokolu nemusí zaujímať, aký backend je v skutočnosti.
+
+`epoll` neumie ovládať bežné súbory; výzvy súvisiace s diskom sa odovzdávajú zdieľanému vláknu diskového poolu spustenému na vyžiadanie a dokončené udalosti sa vráť do slučky udalostí spolu s prebudením.
+
+## Hlavné vlastnosti
+
+- Jednoduchý popisovač slučka udalostí: `epoll_create1` vytvára slučku, `epoll_pwait2` so nanosekundovou exspiráciou zbiera hotovostné stavy (na starších jadrách sa odpojí na `epoll_wait` s milisekundovou exspiráciou zaokrúhľenou nahor), jeden cyklus spracuje max. 128 udalostí, po uvoľnení voľného stavu sa udrží 32 slotov.
+- Okrajové spúšťanie: pri adoptovaní soketu sa raz nahlasí čitateľský záujem `EPOLLIN | EPOLLET | EPOLLRDHUP`, čitateľský okraj oznamuje len skutočný prechod stavu; `HIO_EPOLL_ET=0` počas tvorby slučky prepne na hladinové spúšťanie. `EPOLLOUT` zostáva hladinový a aktivuje sa iba, keď zapisovateľ stojí, aby sa slučka nenechala vzbudiť takmer vždy platným stavom zapisovateľnosti. Pre každý soket sa zaznamenáva jadrovo registrovaný vzor záujmu a `EPOLL_CTL_MOD` sa odosiela len pri zmene vzoru; zlyhanie úprav vymaže hotovostné bity a chybu odloží na ďalšie čakanie, nikdy sa neuvažuje ako hotovosť.
+- Cache riadenie čitateľskej hotovosti: ak je jedno čítanie kratšie ako kapacita bufferu, dokáže sa, že soket je vyčerpaný, a okamžite sa vymaže `RD_READY` / `RD_ASSUMED`; ďalšie prijímanie stojí na `epoll_pwait2`. Keď sa prečíta celé okno, cache bit sa zachová; okrajovo spúšťané jadro nebude opakovane oznamovať rovnaký čitateľný stav, cache bit umožňuje ďalšiemu prijímajúcemu vstúpiť priamo do jadra bez trvalého státia. Výsledok nula bytov (half-close od protistrany) tiež zachová cache bit, ďalšie čítania vráť priamo 0. Dokumentácia modulu uvádza túto invariantnosť „vyčerpanie na `EAGAIN` alebo zachovanie plného okna".
+- Cache hotovosti a generická kontrola: handle obaluje `Sock` z zdieľaného engine [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs), drží `Rc<SockReady>` priamo, horúca cesta číta cache bity bez požičania drivera ani vyhľadávania v tabuľke; `SockReadyTable` pre každý slot overuje generáciu `ReadyKey`, oneskorené jadrové udalosti neposedia uvoľnené alebo prekrúžené sloty.
+- Half-close a izolácia expirovaných chýb: `EPOLLRDHUP` sa zaznamená ako `RD_EOF`, označuje len, že protistrana uzavrela zapisovaciu stranu, neprobí čakajúcich zapisovateľov; pri strete s `WouldBlock` sa vymažú cache bity a expirované `RD_ERR`, stále existujúce chyby oznamuje ďalšie `EPOLLERR`.
+- Odosielanie bez signálu: `send` cesta jednotne používa `MSG_NOSIGNAL`, reset protistrany sa vráti ako chyba, `SIGPIPE` sa nevygeneruje.
+- Soket busy-polling: keď je `DriverCfg.net_busy_poll_us` nenulové, adoptované sokety (vrátane `sock_from_std_tcp` / `sock_from_std_udp`) jednorazovo nastaví `SO_BUSY_POLL` a podľa aktuálneho jadra volajúceho vlákna nastaví `SO_INCOMING_CPU`, aby sieťový stack nechal softové prerušenia príjmu pre tento soket na tom istom jadre. Ak jadro nepodporuje alebo odmieta ktorýkoľvek parameter, zachová sa len predvolaná cesta prerušení, adopcia stále úspešná.
+- Prebudenie naprieč vláknami: `EpollWake` pozostáva z `eventfd` a zdieľaného `AwakeFlag`. Kým cieľová slučka beží, len sa nastaví vlajka; do počítadla sa zapíše až keď cieľ ide do spánku; po uzatvorení slučky je prebudenie no-op.
+- Čistý cyklus s nulovým požičaním: signálový obranný stav sa cacheuje na `EpollDriver`, keď nie sú žiadne monitorovania, celý cyklus preskočí požičanie signálového stavu; štyri thread-local lazy-free zväzky najprv skontrovali prázdnosť, prázdny cyklus nerobí demóciu weak-reference ani neberie požičanie zväzku.
+- Prekrúženie generičnej slotovej tabuľky: sloty pre monitorovanie adresárov, procesov, raw popisovačov a mount monitorov udržiava `GenSlab` z [hio_slab](https://docs.rs/hio_slab) s O(1) lokalizáciou podľa indexu a generácie; oneskorené jadrové udalosti neposedia uvoľnené alebo prekrúžené sloty.
+- Prekrúženie zdieľaného základu: [hio_posix](https://docs.rs/hio_posix) poskytuje súborové vlákna poolu a soketové pomôcky, [hio_linux_sys](https://docs.rs/hio_linux_sys) poskytuje topológiu, hodiny, signálový engine, hromadné skenovanie adresárov, spúšťanie procesov, zdieľanú pamäť, súborový monitoring a raw popisovačové poll; oba Linuxové backendy zdieľajú rovnakú implementáciu.
+- Zero-copy v jadre: keď sú súčasne zapnuté `fs` aj `tcp`, implementuje `SendFileDriver`, cez `libc::sendfile` odosiela súborový interval do stream socketu, max. 1 MiB za jediný prechod, keď je odosielači buffer plný, stojí na zapisovateľnej hotovosti a pokračuje.
+- Synchrónna deštrukcia: `Drop` pre `EpollSock` na volajúcom vlákne cancellation-safe odhlási záujom, vráti slot, zavrie popisovač a prebudí čakajúce úlohy; `EpollFile` zdieľa popisovač cez `Rc<OwnedFd>`, bežiace operácie držia kópie, posledný držiteľ zavre. Horná vrstva cez predvolené `sock_drop` / `file_drop` jednoducho zahodí handle, uvoľnenie nedispečuje úlohu.
+- Ortogonálne feature rezy: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` sú jednotlivé gateované, importujú sa podľa potreby; ne-Linuxové ciele sa stále dajú kompilovať.
+
+## Feature gate
+
+| Feature názov | Zapnuté spolu | Nové možnosti |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| Predvolaný prázdny feature | žiadny | `EpollPlatform`, `EpollDriver`, `EpollWake` |
+| `net` | žiadny | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, stavy pripravenosti soketov a `NetDriver` / `NetStdDriver` |
+| `tcp` | `net` | Implementácia `TcpDriver`, vektorové odosielanie/prijímanie, riadené prijímanie podľa adaptívnych veľkostných tried; implementácia `AsKtlsFd` pre `EpollSock` |
+| `udp` | `net` | Implementácia `UdpDriver`, hromadné odosielanie/prijímanie 64 paktov, ECN odosielanie/prijímanie a segmentované odosielanie |
+| `uds` | `net` | Implementácia `UdsDriver`, sokety súborového súboru a abstraktného namespace |
+| `fs` | žiadny | `EpollFile`, `FsDriver`, `FsExtDriver`, zdieľaný engine [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) |
+| `signal` | žiadny | `SignalDriver`, signálový handle je `LinuxSignal` z hio_linux_sys |
+| `shm` | žiadny | `ShmDriver` a `EpollShm` |
+| `proc` | žiadny | `ProcSpawnDriver`, `proc_spawn` a `proc_kill` |
+| `tty` | žiadny | `TtyDriver` a `EpollRawGuard` |
+| `watch` | žiadny | `WatchDriver`, monitorovanie adresárov, čakanie na ukončenie procesu a čakanie na raw popisovač |
+
+Keď sú súčasne zapnuté `fs` aj `tcp`, `EpollDriver` navyše implementuje `SendFileDriver`.
+
+## Súborová štruktúra
+
+- `src/lib.rs`: organizácia modulov, feature gate a verejné exporty na koreni crate.
+- `src/epoll.rs`: `EpollPlatform`, `EpollDriver`, slučka udalostí `epoll`, zdieľaný hotovostný stav `ReactorInner` a pomocné vyprázdňovanie.
+- `src/wake.rs`: `EpollWake` zložené z `eventfd` a `AwakeFlag`.
+- `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, implementácia `ReactorHost`, presmerovanie `NetDriver` / `NetStdDriver` do zdieľaného engine a cache riadenie čitateľskej hotovosti (`note_stream_read`).
+- `src/tcp.rs`: presmerovanie `TcpDriver` a rozložité odosielanie `MSG_NOSIGNAL` pre `StreamVecHost`.
+- `src/udp.rs`: presmerovanie `UdpDriver` a po-paketové odpojenie `UdpBatchHost`.
+- `src/uds.rs`: presmerovanie `UdsDriver`; súborový súbor a abstraktný namespace kóduje zdieľaný engine.
+- `src/fs.rs`: nepríhľadný handle `EpollFile`, viazanie `FsBlockHost` a presmerovanie `FsDriver`; všeobecné operácie poskytuje `hio_fsblock::op`.
+- `src/fs_ext.rs`: `FsExtDriver`, rozptýlené/zoskupené čítanie/zápis, intervalové závery, odkazy a časové pečiatky.
+- `src/fs_bulk.rs`: odovzdá hromadné skenovanie adresárov a dotazovanie na informácie o zvitkoch z hio_linux_sys na diskový pool.
+- `src/signal.rs`: `SignalDriver`, napojenie procesovej úrovňovej signálovej registračnej tabuľky z hio_linux_sys.
+- `src/watch.rs`: `WatchDriver` a token slot tabuľka založená na `GenSlab`; čakanie na adresár, ukončenie procesu a raw popisovač.
+- `src/mount.rs`: monitorovanie mount tabuľky `EpollMountWatch` a čakací slot tabuľka založená na `GenSlab`.
+- `src/proc.rs`: `ProcSpawnDriver`, viazanie implementácie spúšťania procesov z hio_linux_sys.
+- `src/shm.rs`: `ShmDriver` a `EpollShm`.
+- `src/splice.rs`: `SendFileDriver`, prenášanie súborových intervalov cez `libc::sendfile`.
+- `src/net_ext.rs`: optimalizácia soketov a export natívneho handle pre `NetExtDriver`.
+- `src/uds_pass.rs`: prenos viacero popisovačov, `MAX_PASS_FD` a pomôcky pre odosielanie/prijímanie pochádzajú zo zdieľaného engine.
+- `src/tty.rs`: raw režim terminálu a čítanie/zápis rozmerov.
+- Topológiu a hodiny poskytuje hio_linux_sys, tento crate ich neexportuje znovu.
+
+## Použitie a rozhranie
+
+```rust
+use std::time::Duration;
+
+use hio_epoll::EpollPlatform;
+use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+
+fn run() -> std::io::Result<()> {
+  let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+  // Iné vlákna môžu sklonovať EpollWake a zavolať wake.
+  wake.wake()?;
+  driver.submit_wait(Some(Duration::from_millis(1)))?;
+  Ok(())
+}
+```
+
+### Základné ovládanie a prebudenie naprieč vláknami
+
+- `EpollPlatform` implementuje `Platform`: `probe_topo` vráti `LinuxTopo` z hio_linux_sys, `new_driver` vytvorí `Rc<EpollDriver>` viazaný na aktuálne vlákno a `EpollWake`, ktorý sa dá sklonovať naprieč vláknami. `EpollDriver::new` je privátne, konštrukcia prechádza vždy touto bránou.
+- `EpollDriver` implementuje `IoDriver`: `flush_submit` (ready-state model nemá odosielači front, vráti počet signálov doručených v tomto cykle), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (vráti popisovač `epoll`) a `local_wake`.
+- `EpollDriver::cfg()` vráti `DriverCfg` z čias konštrukcie; `register_aux_drain` zaregistruje weak-reference hook pre pomocné vyprázdňovanie; po zapnutí `fs`, `fs_pool_started` a `fs_pool` postupne reportujú a spúšťajú diskový pool tejto slučky.
+- `EpollWake` implementuje `RemoteWake`, `wake` sa dá zavolať z ľubovoľného vlákna. Handle generuje `new_driver`, kópie zdieľajú rovnaký `eventfd`; po uzatvorení slučky sa volanie stane no-op.
+- `hio_posix::aux::AuxDrain::drain` vráti počet položiek spracovaných v tomto cykle. `submit_wait` pred spánkom aj po návrate vyprázdni registrované zdroje, položky vtlačované jadrými vláknami nečakajú na časovač.
+
+### Topológia a hodiny
+
+- `LinuxTopo` z hio_linux_sys implementuje `Topology`, načíta povolené logické CPU a poskytuje `pin_current` a `pin_verify` na viazanie jadra.
+- `LinuxClock` z hio_linux_sys implementuje `Clock`, `now_ns` číta monotónne hodiny; `mono_now_ns` vráti nanosekundový časový údaj z rovnakých hodín.
+- `platform::IS_NATIVE` označuje, či aktuálna build smeruje do Linuxovej platformy.
+
+### Sokety a buffere
+
+Vyžaduje zapnutý feature `net`.
+
+- `UnboundSock` zapúšťa popisovač ešte nepripojený k nejakej slučke, implementuje `AsRawFd` a `AsFd`, `domain` a `sock_type` zobrazia protokolovú rodinu a typ, a cez hodnotu sa dá premiestniť na cieľové jadro.
+- `EpollSock` je soket už adoptovaný slučkou, poskytuje `raw_fd`, `domain`, `sock_type` a `AsRawFd`. Tento typ sa nedá preniesť naprieč vláknami; po uzavretí `raw_fd` vráti `-1`.
+- `EpollBufPool` a `EpollManagedBuf` sú typové aliasy pre `ManagedBufPool` a `ManagedBuf` z [hio_buf](https://docs.rs/hio_buf), zdieľané s ostatnými backendmi.
+- `EpollDriver` implementuje `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` a predvolené `sock_drop`; navyše implementuje `NetStdDriver` s `sock_from_std_tcp` a `sock_from_std_udp`.
+- Nové popisovače sa jednotne nastavujú ako neblokujúce s `FD_CLOEXEC` a podľa `SockCfg` sa aplikujú opcie ako opakovanie adresy, odosielači/prijímači buffere a `IPV6_V6ONLY`.
+
+### TCP a odosielanie súborov
+
+Vyžaduje zapnutý feature `tcp`.
+
+- `EpollDriver` implementuje `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` a `tcp_shutdown`.
+- `tcp_connect_with` najprv dokončí bežné pripojenie a potom odoslela prvý paket; asynchrónne pripojenie signálom zapisovateľnej hotovosti a pomocou `SO_ERROR` rozlíši úspech od zamietnutia.
+- `tcp_recv_managed` prijíma len jadrovo odoslané čitateľné hotovosti, pre každý soket 3-bitovú adaptívnu veľkostnú triedu (K1/K2/K4/K16/K64, počiatočne K4) si požičiava bloky z poolu: prečítanie celého bloku zvýši stupeň, séria krátkych čítaní zníži stupeň, `EAGAIN` zachová stupeň. Horúca cesta už nezavolá `FIONREAD` ani nepotrebuje `MSG_PEEK` na kontrolu zastaraného okraja; `FIONREAD` zostáva len ako verejné dotazovacie rozhranie `NetExtDriver::sock_fionread`.
+- Vektorové prijímanie používa `readv`, vektorové odosielanie `sendmsg` s `MSG_NOSIGNAL`; do 16 `iovec` položiek sa umiestni na stack, nad limit sa presunie na heap a obmedzuje `UIO_MAXIOV`. `tcp_send_zc` na `epoll` nemá zero-copy cestu, funguje rovnako ako `tcp_send`.
+- Keď sú súčasne zapnuté `fs` aj `tcp`, `SendFileDriver::send_file_raw` prenáša súborové intervaly cez `sendfile`; posun nad rozsah `i64` vráti chybu, dĺžka sa zastrie na zvyšný representovateľný rozsah, nulová dĺžka sa vráti hneď.
+
+### UDP prenos
+
+Vyžaduje zapnutý feature `udp`.
+
+- `EpollDriver` implementuje `UdpDriver`: synchronné konfigurácie `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; asynchrónne odosielanie/prijímanie `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; neblokujúca rýchla cesta `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- Hromadná limit je 64 datagramov. Hromadné odosielanie/prijímanie v prvom rade dokončí celú šaržu jedným `recvmmsg` resp. `sendmmsg`, ak jadro to nenavrátne, odpojí sa na po-paketové `recvmsg` resp. `sendmsg`.
+- `set_gro` nastaví `UDP_GRO`; `gso_max_seg` jednorazovým pokusným nastavením zistí podporu `UDP_SEGMENT` a podľa adresnej rodiny vráti maximálnu veľkosť payloadu (IPv4 65507, IPv6 65487), pri zlyhaní sondy alebo resetu vráti 1; `udp_send_gso` spojí max. 64 segmentov do jedného `sendmsg` s `UDP_SEGMENT`.
+- Cieľová adresa pre pripojený soket sa overuje kópiou protistrany z adopcie a `udp_connect`, hromadné odosielanie nevola `getpeername` po každej šarži; nezhoda cieľovej adresy sa zamietne s `EISCONN`.
+
+### Unix doménové sokety
+
+Vyžaduje zapnutý feature `uds`.
+
+- `EpollDriver` implementuje `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` a `uds_shutdown`, podporuje cesty v súborevom systéme a abstraktné mená s NUL ako prvým byteom.
+- `uds_bind` pri strete s `EADDRINUSE` najprv zistí cestu; vymaže a skúsi znova len ak stále existuje socket súbor s zamietnutým spojením, aktívni listeneri a bežné súbory zostanú nedotknuté.
+
+### SÚBOROVÉ OPERÁCIE
+
+Vyžaduje zapnutý feature `fs`.
+
+- `EpollFile` poskytuje `raw_fd`, `AsRawFd` a `Debug`. Po uzavretí `raw_fd` vráti `-1`.
+- `EpollDriver` implementuje `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, predvolené `file_drop` a navyše `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `file_open` podporuje `O_DIRECT` a výzvu na vypnutie cache; čítanie/zápis s pozíciou používa `pread` a `pwrite` bez posúvania zdieľaného súborového kurzora; `file_sync` s `SyncMode::Data` a `Barrier` ide cez `fdatasync`, `Full` cez `fsync`.
+- `EpollDriver` implementuje `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` a `fs_set_time`.
+
+### Signály
+
+Vyžaduje zapnutý feature `signal`.
+
+- `EpollDriver` implementuje `SignalDriver`, `Cap::signal` je `POSIX_SUPPORTED` a poskytuje `signal_open`, `signal_next` a `signal_close`; signálový handle je `hio_linux_sys::signal::LinuxSignal`, zdieľaný s `io_uring` backendom – rovnaká procesová úrovňová signálová registrácia a handler.
+- Obranný stav sa cacheuje v driveri, `signal_open` nastaví pravdu, `signal_close` a uzavretie slučky ho obnovia podľa skutočného stavu; cykly bez monitorovania nepožičiavajú signálový stav.
+
+### Cross-platform build
+
+Na ne-Linuxových cieľoch je telo crate prázdne – typy ovládania, siete, súborov aj signálov neexistujú. Horné workspace tak dokážu dokončiť cross-platform kompiláciu a kontrolu v prostrediach ako macOS, Windows a pod.

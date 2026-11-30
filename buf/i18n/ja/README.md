@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio ランタイムのバッファ基盤レイヤー。シングルクォア・イベントループ向けに、アラインストレージ、コンパクトビュー、非アトミックなローカルオーナー、ページアライメントページブロックプール、およびボックス化しない読み書きコンビナを提供する。
+hio ランタイムのバッファ基盤レイヤ。シングルコアイベントループ向けに、アラインメント付き格納、コンパクトビュー、非アトミックなローカル所有権、ページアラインのページブロックプール、およびボックス不要な読み書きコンバイナを提供する。
 
-完了型読み書き呼び出しでは、カーネルがバッファを保持している間、ユーザー空間で独占ポインタを残せない。返却後にはバッファをそのまま返還しなければならない。`hio_buf` はこれらの制約を型に固める：アドレスはライフサイクル内で安定し、所有権は一度全体で渡して再構築し、失敗やキャンセルでもアロケーションをリークしない。
+完了型読み書きコールでは、カーネルがバッファを保持している間、ユーザーランドで独占ポインタを残すことはできず、返却後にバッファをそのまま返す必要がある。`hio_buf` はこれらの制約を型として固定する：アドレスはライフタイム内で安定し、所有権は全体で引き渡してから再構築され、失敗やキャンセルでもアロケーションはリークしない。
 
 ## コア機能
 
@@ -12,30 +10,36 @@ hio ランタイムのバッファ基盤レイヤー。シングルクォア・�
 - アドレス安定：インラインペイロードはカーネルに渡す前に共有ブロックへ昇格し、トークンを移してもポインタが無効化されない。
 - コンパクトビュー：オフセットを `u32` で保存し、繰り返し分割でもアロケーションしない。
 - 非アトミックカウント：シングルクォア内で通常整数により所有権数を管理し、アトミック命令を省く。
+- コンパクトな可変オ〖ナ：`LocalBufMut` はタグ付き `Backing` を用いて「生アロケーション」と「共有ヘッダ」を 32 バイト以内に圧縮し、フロンティア回収に別途のベースアドレスフィールドが不要になる。
+- 単回アロケーションでフリーズ：`LocalBufMut::with_shared_cap` がヘッダとペイロードを直接アロケートし、以降の `freeze` は既存ヘッダを移譲するのみで、2 回目アロケーションを省ける。
+- アクティブブロック統計：`BufPool::total_live_block_cnt` が 5 個のサイズクラスの使用ブロック数を集計する。
 - プール化ゼロコピー：フリーズは所有権の移動のみを行い、ブロックは最後のビューが解放された際に返還される。
 - アイドルリカリー：アクティブ高水位に基づき、マッピング解除かリジーデントページのその場破棄かを決定。
+- ページサイズ統一：`page_byte` がプロセスのベースページを読み、`io_align` がベースページと `ALIGN_4K` の较大者を採用、`page_round_up` / `page_round_down` がページブロックのマッピングと回収スパンに供される。Apple Silicon の 16 KiB ページは 4 KiB として扱われない。
 - 失敗でバッファを失わない：コンビナがエラーとバッファを同時に返す。
 - オプションの `bytes`：`Bytes` と `BytesMut` のラッパーを提供。
+- デフォルトは `no_std` + `alloc`：OS 非依存ターゲットでもコンパイル可能、`std` は標準ライブラリのエラー変換のみを付加する。
 
 ## ファイルレイアウト
 
 - `src/lib.rs`：モジュールエクスポート。公開型はすべてクレートルートからインポート。
 - `src/error.rs`：`BufError` と `io::Error` への変換。
-- `src/sys.rs`：非公開システムコール。ラージページヒント、ページブロックのマッピングと解放、リジーデントページ破棄。
+- `src/sys.rs`：プライベートシステムコールとページサイズキャッシュ。ラージページ ヒント、ページブロックのマッピングと解放、常駐ページのディスカード。
 - `src/raw.rs`：`IoPair`、およびオプション `bytes` 依存下の `ByteBuf` と `ByteBufMut`。
 - `src/aligned.rs`：`ALIGN_4K` と `AlignedBuf`。
 - `src/slice.rs`：`Slice` と読み書き両面の分割拡張トレイト `IoBufExt`、`IoBufMutExt`。
 - `src/local.rs`：`LocalBuf`、`LocalBufMut` とトークン `LocalRaw`、`LocalMutRaw`。
 - `src/pool.rs`：`BufPool`、`PoolCfg`、`PooledBuf`、`PooledRaw`、`SizeClass` と `CLASS_CNT`。
+- `src/managed.rs`：`ManagedBufPool` と `ManagedBuf`。ネットワークバックエンドのマネージド受信バッファ再利用に供する。`new` は構築時に `buf_len` をサイズクラスに解決してキャッシュし、`acquire` はその階層から直接ブロックを借用する。最大階層を超えると非対応を報告する。
 - `src/comb.rs`：4つのコンビナトレイト、および `copy_managed` と `copy_managed_pooled`。
 - `examples/buf_basic.rs`：完全に実行可能なデモ。
 
 ## 使用とインターフェース
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf` の核心を走査する：アラインメント付き格納とコンパクトビュー、非アトミックなローカル所有権、
+//! ページアラインのページブロックプール、およびローン型ストリームコンバイナ、
+//! すべてが分片シミュレーション転送上の簡易シングルファイルエグゼキュータによって駆動される。
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// 現在のスレッドで `fut` を完了まで駆動する。
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// 以下の変則転送はいずれもウェイクアップを待たずに終了するため、バスィーループ 1 回で十分。
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// 分片ソース：単回 `read` 最大 `frag` バイトを返す。
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: ペイロード内 `pos` から `take` バイトが読取可であり、
+    // 対象バッファは `buf_cap()` バイトの書込可領域を保有する。
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: 上記のコピーは先頭 `take` バイトをちょうど初期化している。
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// 分片行き先：単回 `write` 最大 `frag` バイトを受領する。
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: 分割後、各自有バッファは有効なテーブルエントリ 1 件に対応し、
+      // `take` は依然としてその読取可能範囲内に収まる。
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` は本コールで唯一未リセットのトークンである。
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// マネージドソース：`fill_buf` が最大 `frag` バイトのウィンドウを借用する。
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // アラインメント付き格納とコンパクトビュー。`slice_mut` が書込可能ウィンドウを開き、
+  // `read_exact` がそれを満たし、`into_inner` が所有権を返却、その後 `slice`
+  // が初期化済みプレフィックスを読み取り、2 回目アロケーションが発生しない。
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // 2 つの自有バッファを 1 つの分散集積ベクタに結合し、単回コールで使用。
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // ローカル所有権。フリーズ済みプレフィックスとフリーズ済みテールが同一アロケーションを共有し、
+  // スライスでコピーが発生せず、ブロックは唯一所有権になる時に回収される。
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // ページブロックプール。最小適切な階層のブロックを取り出し、分片読み込みで満たしてコピー不要でフリーズ；
+  // フリーズ済みビューの破棄時にブロックを返却し、アイドルなページブロック領域は次回トリミング時にマッピング解除される。
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // ローン型コンバイナ。`read_exact` が分片ソースを満たし、`write_all` が分片行き先を排出、
+  // `copy_managed_pooled` がマネージドリーダのウィンドウを同一プール化ブロック経由で流す。
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-完全に実行可能なデモは [examples/buf_basic.rs](../../examples/buf_basic.rs) を参照。
+完全な実行デモは [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) を参照。
 
 ## インターフェース
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`：キャパシティ、可視長、空判定。
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`：先頭バイトアドレスと可視プレフィックス。
 - `clear` / `truncate` / `set_len`：全バイトを非可視化、切り詰め、可視長の調整。`set_len` は `unsafe` で、キャパシティ超過時はキャパシティまで切り詰める。
-- `hint_hugepage`：カーネルにこのアロケーションをラージページでサポートするよう要求。`false` は非対応、拒否、またはヒント対象バイトなし。
 
 空値は `ALIGN_4K` アドレスのダンギングポインタを使用し、長ゼロスライスは依然として合法。`Deref`、`AsRef`、`AsMut` はすべて可視プレフィックスを指す。`IoBuf` トークンはアドレス・キャパシティ・長さ、`IoBufMut` はさらに全キャパシティをカーネルに渡す。
 
 ### コンパクトビュー
 
-`Slice<B>` は基盤バッファ上に `start..end` を保存し、2つのオフセットを `u32` に圧縮。`Slice<Vec<u8>>` はちょうど 32 バイトで、再分割時もアロケーションしない。
+`Slice<B>` は基底バッファの上に `start..end` を保存し、2 つのオフセットを `u32` にパックする。`Slice<Vec<u8>>` は 64 ビットターゲットでちょうど 32 バイト、32 ビットターゲットで 20 バイトであり、再スライスでアロケーションは発生しない。
 
 - `Slice::new` / `new_mut`：それぞれ初期化済みプレフィックスと書き込み可能キャパシティで範囲を検証。範囲外は `BufError::SliceOutOfBound`、末尾オフセットが `u32` に収まらない場合は `CapOverflow`。
 - `into_inner` / `as_inner` / `as_inner_mut`：オーナーの取得または借用。後者はビューから抜け出す。
 - `start` / `end` / `range`：基盤バッファ内での絶対オフセット。
-- `sub_slice` / `sub_slice_mut` / `flatten`：分割の継続、または2層ビューの1層への結合。
+- `flatten`：2 階のビューを 1 階に統合し、オフセットは最外層バッファ基準。
 - `IoBufExt::try_slice` / `slice`：各読み出し専用バッファからビューを切り出す。`slice` は範囲外でパニック。
 - `IoBufMutExt::try_slice_mut` / `slice_mut`：各書き込み可能バッファから書き込み可能ビューを切り出す。
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` はカーネルに渡すトークン。`LocalBufMut` の `into_raw` は可視プレフィックスを渡し、`into_raw_mut` は全キャパシティを渡す。
 
+### ページサイズとアラインメント
+
+`ALIGN_4K`（4096）は直接 I/O の最小アラインメントであり、カーネルのベースページに等しいとは限らない：Apple Silicon のベースページは 16 KiB、一部の arm64 Linux は 64 KiB である。`PageArena` のマッピング長、`discard_range` の回収スパン、バックエンドの `F_NOCACHE` / 直書オフセットはすべてベースページ基準で計算しなければならない。
+
+- `page_byte`：現在のプロセスのベースページ。Unix では `sysconf(_SC_PAGESIZE)` で解決する。`feature = "std"` では `OnceLock` で 1 回のみキャッシュ、`no_std + alloc` ビルドでは毎回クエリし `OnceLock` を使わない。Windows、Miri、バーメタルは `ALIGN_4K` にフォールバック。
+- `io_align`：`ALIGN_4K.max(page_byte())`。直接 I/O とディスクリプタレベルのキャッシュバイパス転送はこの粒度を統一使用する。
+- `page_round_up` / `page_round_down`：長さをベースページ単位で切り上げ／切り下げる。切り上げでオーバーフロー時は `usize::MAX` に飽和、アロケーションが必要な場合はレイアウトチェックで引き続き拒否される。
+- `PageArena`：`try_new` は容量をベースページ単位で切り上げ、`len` は常にベースページの整数倍。`discard_range` は内側へベースページ単位で縮小のみ行い、ページまたぎ範囲でも生存中のサブページデータを誤傷しない。
+
 ### ページブロックプール
 
 `SizeClass` は5段階のブロックサイズ、`CLASS_CNT` は 5。
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`：単調ナノ秒読み込みを受け取り、整数指数加重移動平均で高水位を推定、アイドルページブロックエリアのマッピング解除またはリジーデントページのその場破棄を実行、回収数を返す。
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`：アクティブブロック数、マッピング済みページブロックエリア数、マッピングバイト数。
 - クローンはハンドルカウントのみインクリメント。最後のハンドル解放時に、完全アイドルのページブロックエリアは即座にマッピング解除、アクティブなページブロックエリアは最後のブロック返還時に自動解放。
-- `ReclaimHook` を実装し、`on_reclaim` は `trim_idle_rss` にフォワード。
+- `PoolInner` は `ReclaimHook` を実装し、`BufPool` の `on_reclaim` は `trim_idle_rss` へフォワードする。
+- `reclaim_weak`：共有プール状態にバインドした `Weak<dyn ReclaimHook>` を返す。フックはページブロックエリアの生存と連動するため、回収フックを登録する際に `Weak` のためにだけ存在する `Rc<BufPool>` を保持する必要がない。
 
 `PooledBuf` は借用中の書き込み可能ブロック。デストラクタ、フリーズ、トークン解放のいずれでもブロックをページブロックエリアに返還。
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`：可視長、ブロックサイズ、クラス、長調整。
 - `as_slice` / `as_mut_slice` / `set_len`：可視バイトと `unsafe` 長調整。
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`：ブロック全体の未初期化ビューと先頭バイトアドレス。`len` で切り詰められず、headroom/tailroom を保持する呼び出し元は `len` がゼロの場合でも任意オフセットを直接アドレスでき、ベースアドレスを自分でキャッシュする必要がない。
 - `freeze`：可視バイトを `LocalBuf` にフリーズ。ヘッダをカスタム解放コールバック付きブロックヘッダへ置換。プールハンドルが全解放されても、最後のビュー破棄時に正しいページブロックエリアへ返還。空値は直接返還。
 - `IoBuf`、`IoBufMut`、`SetLen` を実装。トークン `PooledRaw` はブロック全体を保持。
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`：`0..buf_cap()` を埋める。第1回はバッファを `Slice` で巻かずに直接ストリームに渡すので、埋まれば即座に返り、部分読み取りまたは `Interrupted` の場合にのみ継続ループに入る。容量が0ならそのまま成功し、`u32::MAX` を超える場合は渡し前に拒否する。ソースが途中で終了すれば `UnexpectedEof` を返し、ストリームがバッファを縮めれば `InvalidData` を返す。
 - `write_all`：初期化済みのプレフィックス全体を書き出す。第1回も同様にバッファを直接渡し、一度で書き切れば即座に返る。受信側が1バイトも受け取らない場合は `WriteZero` を返す。
-- `write_vec_all`：`total_len` でベクトル全体を書き出し、部分書き込み後は内部カーソルで受入済みバイトを隠蔽し、次のラウンドで正しい位置から継続。
+- `write_vec_all`：`total_len` に従ってベクタ全体を完全に書き込む。部分的な書き込み後は内部カーソルが受け入れたバイト数を隠蔽し、次ラウンドで正しい位置から継続する。`(結果, 受け入れバイト数, 元ベクタ)` を返す。失敗時も書き込み済みプレフィックスを返し、呼び出し元はそれに基づき全区間リプレイが可能かを判断できる。
 - `read_exact_at`：`&self` で `off` から連続位置指定読み出し、オフセットは進捗に従い前方移動。オフセット加算が `u64` を超過すると `BufError::OffsetOverflow`。
 - `write_all_at`：`&mut self` で排他的位置指定書き出し、同一ハンドル上の書き込み交差を回避。
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` と `copy_managed_pooled` はマネージドリーダーが毎回借用するウィンドウを書き出し端へ書き込む。ウィンドウは先にステージへコピーし、`consume` で退役、それから書き出しを提出するため、書き出しはリーダーのリングバッファを借用しない。
 
-- `copy_managed`：第1回は固定64 KBのヘッドなし `LocalBufMut` を割り当てて一時保持し、以降は各回 `clear` の後に `put_slice` を実行する。
+- 両者は同一ループを共有する：ステージング容量が現在のウィンドウに不足する場合のみ再取得、それ以外は再利用。ウィンドウをまず生コピーでステージングに移し `set_len`、その後 `consume` で退役させる。
+- `copy_managed`：初回は固定 64 KB のヘッダレス `LocalBufMut` ステージングをアロケートする。
 - `copy_managed_pooled`：初回はウィンドウサイズに応じた最小収容ブロックをプールから取得。ウィンドウ拡大時に最大 `K64` まで昇格、全クラス超過は `InvalidInput`。ステージブロックはプール由来で、失敗やキャンセル時は直接返還。
 - 両者は書き出し端が受入したバイト総数を返し、カウントが `u64` を超過すると `InvalidData`。
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`：`new`、`into_inner`、`as_inner`、`Bytes` と的双向変換。`IoBuf` を実装し、トークンは `Bytes` 自体。
 - `ByteBufMut`：`new`、`with_cap`、`into_inner`、`as_inner`、`as_inner_mut`、`freeze`。`IoBuf`、`IoBufMut`、`SetLen` を実装し、書き込み可能アドレスは全キャパシティをカバー。
 
+### フィーチャとコンパイルゲート
+
+デフォルトで `std` を有効化。無効時は `#![no_std]` + `alloc` でコンパイルされ、`aarch64-unknown-none`、`x86_64-unknown-none` などの OS 非依存ターゲットで使用可能。
+
+- `default = ["std"]`：ホストの挙動を維持。
+- `std`：`std::io::Error` 変換のみを付加し、`hio_trait/std`、`thiserror/std`、および任意の `bytes/std` を透過する。
+- `bytes`：`ByteBuf` と `ByteBufMut` を有効化。`bytes` 自身はデフォルトフィーチャを無効化しているため、`no_std` 下でも使用可能。
+- Unix の `libc` 依存はデフォルトフィーチャを無効化しており、`--no-default-features` の `#![no_std]` ビルドが使用可能。
+
+`std` が無い場合でも、`BufError` は `hio_trait::IoError` へ変換可能であり、ゲートされるのは `std::io::Error` への変換のみ。バーメタルターゲットではページブロックアロケーションがグローバルアロケータの `alloc_zeroed`、解放が `dealloc` を経ち、`discard_chunk` は `false` を返す。
+
 ### エラー
 
-`BufError` は `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }`、`OffsetOverflow { off, delta }` の3変体。`io::Error` への変換は一律 `InvalidInput` にマッピング。
+`BufError` には `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }`、`OffsetOverflow { off, delta }` の 3 変体がある。`std` を有効時に `io::Error` への変換は一律 `InvalidInput` にマッピングされる。任意のフィーチャ組合せで `hio_trait::IoError` へ変換可能。

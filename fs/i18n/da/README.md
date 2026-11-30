@@ -1,8 +1,6 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_fs
 
-hios asynkron filsystemlag.
+hio's asynkrone filsystemlag.
 
 Det dækker lagermotorens fulde krav til disk med én åbning, et par fastpunkts-overførsler og en gruppe fristående operationer: læs/skriv efter offset, tre persistensniveauer, pladsreservering, cache-hint, katalogoprettelse, omnavngivelse og enumeration.
 
@@ -21,31 +19,30 @@ Alle stieparametre har uafhængige levetider. Lokale stier med kort levetid kan 
 - Driver som kontekst: `OpenOpt::new(driver)` husker driveren, `open` returnerer direkte `File`; `File` implementerer samtidig `AsyncReadAtRent`, `AsyncWriteAtRent` og `AsDriverFile`; læsning efter offset fremrykker ikke markøren, flere læsere kan dele samme hank.
 - Tre synkroniseringsniveauer: `sync_data` flusher kun data, `sync_barrier` flusher også metadata til disk, `sync_all` går forbi enhedens skrive-cache (på macOS er det `F_FULLFSYNC`).
 - Automatisk sektorsammensætning: `DirectBufWriter` indeholder internt en sektoralignet buffer; når en hel sektor er skrevet, tømmes den øjeblikkelig til disk; `flush` fuldender den sidste blok efter `FlushMode` – nulopfyldning, eller læsning tilbage af den oprindelige sektor for at bevare dens ålebytes. Ingen heap-allokering på den hurtige sti.
-- Poolbaseret strømnings-I/O: `FileBufReader` og `FileBufWriter` låner blokke efter behov fra [BufPool](https://docs.rs/hio_buf); når de er tømt, returneres de øjeblikkeligt; inaktive hanker optager ikke hukommelse.
+- Poolet strømningsbaseret læs/skriv: `FileBufReader` og `FileBufWriter` låner blokke fra [BufPool](https://docs.rs/hio_buf) efter behov, afleverer dem straks når de er tomme, og inaktive håndterer optager ikke hukommelse.
 - Null-kopi uden krydsafhængigheder: `send_file` begrænser kun `SendFileDriver`, `AsDriverFile` og `AsDriverSock`; den validerer først, at fil og sokkel stammer fra samme driver, før bagenden triggerer `sendfile`, `SPLICE` eller `TransmitFile`; pakken afhænger derfor ikke af nogen netværksprotokolpakke.
 - Lineær ejendomsret for håndtag: `close` forbruger håndtaget og venter på driverens asynkrone lukning; destruktøren frigiver håndtaget synkront i den kaldende tråd via `file_drop` – nulallokering, og ingen afhængighed af eksekverer.
 
-## Modulstruktur
+## Filstruktur
 
-- `src/error.rs`: `FsError`s `Io`, `Closed`, `InvalidSectorSize` og `DriverMismatch`-varianter, `Result`-alias og konvertering til `std::io::Error`.
+- `src/error.rs`: `FsError`-grene `Io`, `InvalidSectorSize`, `DriverMismatch`, `Result`-alias og konvertering til `std::io::Error`.
 - `src/opt.rs`: `OpenOpt` kædebaseret bygger, der dækker læs/skriv, opret, eksklusiv opretning, truncering, tilføjelse, direkte skrivning, cache-undgåelse og tilladelsesbits.
 - `src/file.rs`: `File`s åbning, fastpunkts-overførsler, udfyldningslæsning og udtømningsskrivning, synkronisering, truncering, reservering, hint, metadata og lukning.
 - `src/op.rs`: fristående funktioner til hel-fil-læs/skriv og katalogadministration, der modtager driver og sti.
-- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` og `FileBufWriter`.
+- `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` og `FileBufWriter`, delte afbrydselsgenforsøg og bufferingsløkker.
+- `src/watch.rs`: `FileWatch`, indsnævrer katalogovervågning til ét enkelt filnavn.
 - `src/send_file.rs`: `send_file` og `send_file_fallback`.
 - `examples/fs_direct.rs`: en komplet demonstration af ubuffret skrivning af ulige fragmenter, hvorefter læsning og verifikation gennem poolbaseret læser.
 
-## Brugsdeksempel
+## Brug og grænseflade
 
 Følgende komplette, kørbare eksempel svarer til `examples/fs_direct.rs`:
 
 ```rust
-//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
-//! writer, then reads them back through a pooled reader.
+//! Skriver fragmenter af ulige længde til ubuffrede filer via en sektoralignet skriver og læser dem derefter tilbage via en poolet læser.
 //!
-//! The mock backend keeps the whole example in memory, so it runs everywhere
-//! without touching a real descriptor. Every future is driven by the tiny loop
-//! below, which needs no executor crate.
+//! Simuleret bagende gemmer hele eksemplet i hukommelsen, så det kan køres i ethvert miljø uden at røre reelle deskriptorer. Hver future drives af
+//! den lille løkke herunder og kræver ikke en executor-crate.
 
 use std::{
   future::Future,
@@ -61,13 +58,13 @@ use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as r
 use hio_mock::MockDriver;
 use hio_trait::DriverCfg;
 
-/// Sizes of the chunks handed to the writer, none of them sector aligned.
+/// Fragmentstørrelser sendt til skriveren, alle sektor-misalignerede.
 const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
 
-/// Directory the example writes into.
+/// Katalog, eksemplet skriver til.
 const DIR: &str = "/demo";
 
-/// Drives `fut` to completion by polling it between loop steps.
+/// Poller `fut` mellem løkskridt og driver den til fuldførelse.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -81,13 +78,13 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
 
 fn main() -> io::Result<()> {
   let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
-  // The mock refuses unbuffered opens until the backend claims support.
-  driver.set_direct_supported(true);
+  // Inden bagenden erklærer understøttelse afviser simuleret bagende ubuffret åbning.
+  driver.set_direct_io(true);
 
   block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
   let path = Path::new(DIR).join("log.bin");
 
-  // Chunks of any length, streamed into whole sectors.
+  // Fragmenter i vilkårlig længde strømmekombineres til hele sektorer.
   let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
     .iter()
     .enumerate()
@@ -105,7 +102,7 @@ fn main() -> io::Result<()> {
   )?;
   let mut writer = DirectBufWriter::new(file);
   writer.flush_mode(FlushMode::ZeroPad);
-  // Trims the zero padding of the last sector back to the logical length.
+  // Klipper nulpadningen på den sidste sektor tilbage til den logiske længde.
   writer.exact_len(true);
   for chunk in &chunk_li {
     block_on(&driver, writer.write(chunk))?;
@@ -114,7 +111,7 @@ fn main() -> io::Result<()> {
   block_on(&driver, writer.close())?;
   println!("staged {written} bytes into whole sectors");
 
-  // Reading back through one pooled block at a time returns exactly those bytes.
+  // Læses tilbage på én gang via en poolblok – netop de pågældende bytes.
   let expect: Vec<u8> = chunk_li.concat();
   let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
   let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
@@ -147,7 +144,7 @@ let file = OpenOpt::new(driver)
   .await?;
 ```
 
-`raw_opt` udtrækker den underliggende `hio_trait::OpenOpt`; `driver` udtrækker den bundne driver.
+`raw_opt` henter den underliggende `hio_trait::OpenOpt`, `driver` henter den boundede driver.
 
 ### Fastpunkts-overførsler og lagerforvaltning
 

@@ -1,6 +1,8 @@
 # hio
 
-线程每核的异步运行时门面。应用只依赖这一个 crate，平台后端在编译期静态选定：Linux 用 io_uring 或 epoll，macOS 用 kqueue，Windows 用 IOCP，裸机用板卡提供的完成环。
+每核单线程的异步运行时门面。应用只依赖这一个 crate，平台后端在编译期静态选定：Linux 用 io_uring 或 epoll，macOS 用 kqueue，Windows 用 IOCP，裸机用板卡提供的完成环。
+
+包名与库名均为 `hio`。调度组、通道种类标签与 kTLS 转换等接线符号标为 `#[doc(hidden)]`；`DriverCfg`、`PollMode` 等后端契约改由 `hio::r#trait` 暴露，公开面以下述模块为准。
 
 各层按需启用：网络（TCP/UDP/UDS）、文件、DNS、TLS、HTTP 客户端、信号、定时器、跨核调度与通道。没有全局工作窃取，也没有跨核共享状态；每个核拥有自己的驱动、缓冲池与任务队列，跨核只通过消息与唤醒协作。
 
@@ -8,7 +10,7 @@
 
 - 单依赖：应用只写 `use hio::...`，后端与领域包由特性静态装配，平台选择不落到每次调用。
 - 每核独占：一个 `Runtime` 驱动一个核，任务不要求 `Send`，驱动、缓冲池与队列都不跨线程。
-- 静态平台别名：`PlatPlatform`、`PlatDriver`、`PlatTopo`、`PlatWake` 在编译期绑定目标系统，业务代码据此单态化。
+- 静态平台别名：`PlatPlatform`、`PlatDriver` 与 `PlatTopo` 在编译期绑定目标系统，业务代码据此单态化；`PlatWake` 是 `local_wake` 返回的唤醒句柄。
 - 硬件档位：`RuntimeBuilder` 按预设与硬件探测推导环深、等待方式与阻塞池上限，`Runtime::profile` 报告实际生效值。
 - 双模入口：`Runtime::block_on` 手工驱动，`#[hio::main]` 与 `#[hio::test]` 在编译期装配单核或对称多核入口。
 - 正交特性：网络、文件、DNS、TLS、HTTP、信号、通道、跨核网格各自门控，未启用的层不进入依赖图。
@@ -47,7 +49,7 @@ fn main() -> io::Result<()> {
 `Runtime` 提供：
 
 - `block_on`：在当前线程驱动一个 future，进入期间安装活动驱动上下文。
-- `spawn` / `spawn_in`：把 `!Send` 任务排入本核调度组，返回可等待的 `JoinHandle`。
+- `spawn` / `spawn_in`：把 `!Send` 任务排入本核调度组，返回可等待的 `JoinHandle`；调度组与份额调优件从 `hio::rt::tuning` 取用。
 - `spawn_blocking`：把阻塞闭包交给本核懒启动的工作线程池。
 - `set_group_share` / `group_share`：调整调度组的公平份额。
 - `driver`、`cap`、`profile`、`backend`、`pinned_cpu`、`local_wake`、`core_state`：读取本核的驱动、能力、档位与唤醒句柄。
@@ -84,7 +86,7 @@ async fn main() -> io::Result<()> {
 
 ### 模块重导出
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::time` 提供 `sleep`、`timeout` 与 `interval`；`hio::topo` 提供拓扑探测、可用核列表与绑核。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名，其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout` 与 `interval`；`hio::topo` 提供拓扑探测、可用核列表与绑核。
 
 ## 特性门控
 

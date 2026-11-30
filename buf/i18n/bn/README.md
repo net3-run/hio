@@ -1,10 +1,8 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_buf
 
-hio রানটাইমের বাফার মৌলিক স্তর, সিঙ্গেল-কোর ইভেন্ট লুপের জন্য অ্যালাইনড স্টোরেজ, কমপ্যাক্ট ভিউ, নন-অ্যাটমিক লোকাল মালিকানা, পেজ-অ্যালাইনড পেজ-ব্লক পুল এবং বক্সিং-মুক্ত রিড-রাইট কম্বাইনার প্রদান করে।
+hio রানটাইমের বাফার ফাউন্ডেশন লেয়ার, সিঙ্গেল-কোর ইভেন্ট লুপের জন্য অ্যালাইনড স্টোরেজ, কমপ্যাক্ট ভিউ, নন-অ্যাটমিক লোকাল অউনারশিপ, পেজ-অ্যালাইনড পেজ-ব্লক পুল, এবং বক্সিং-মুক্ত রিড-রাইট কম্পোজার প্রদান করে।
 
-কমপ্লিটিং রিড-রাইট কলগুলো কার্নেল বাফারটি ধরে রাখে তার সময়, ইউজার-স্পেসে এক্সক্লুসিভ পয়েন্টার রাখা যায় না, ফেরত এসে বাফারটি অবিকল আগের অবস্থায় হস্তান্তর করতে হয়। `hio_buf` এই সীমাবদ্ধতাগুলো টাইপে স্থির করে: ঠিকানা লাইফসাইকেলের মধ্যে স্থিতিশীল, মালিকানা পুরোপুরি হস্তান্তর করে আবার পুনর্গঠন, ব্যর্থতা বা বাতিলে কোনো অ্যলোকেশন লিক হয় না।
+কমপ্লিশন-স্টাইল রিড-রাইট কলগুলোতে কার্নেল বাফার ধরে রাখে, সেই সময় ইউজার-স্পেসে এক্সক্লুসিভ পয়েন্টার রেখে রাখা যায় না, রিটার্নের পর বাফার অবিকৃত অবস্থায় ফেরত দিতে হয়।`hio_buf` এই সীমাবদ্ধতাগুলোকে টাইপে স্থায়ী করে: লাইফসাইকেলের সময় ঠিকানা স্থিতিশীল, অউনারশিপ পুরোপুরি হস্তান্তরিত করে পুনর্গঠিত হয়, ব্যর্থতা বা বাতিল হলেও অ্যালাকেশন লিক হয় না।
 
 ## মূল বৈশিষ্ট্য
 
@@ -12,30 +10,36 @@ hio রানটাইমের বাফার মৌলিক স্তর, �
 - ঠিকানা স্থিতিশীল: ইনলাইন পেলোকে কার্নেলে দিতে আগে শেয়ার্ড ব্লকে উন্নীত করা হয়, টোকেন সরালে পয়েন্টার অবৈধ হয় না।
 - কমপ্যাক্ট ভিউ: অফসেট `u32`-এ সংরক্ষিত, পুনরাবৃত্ত সেগমেন্টেশনে নতুন অ্যলোকেশন হয় না।
 - নন-অ্যাটমিক কাউন্ট: সিঙ্গেল-কোরে সাধারণ ইন্টিজার দিয়ে মালিক সংখ্যা রক্ষ করা হয়, অ্যাটমিক ইন্সট্রাকশন এড়ানো হয়।
+- কমপ্যাক্ট মিউটেবল অউনার:`LocalBufMut` ট্যাগড `Backing` দিয়ে "র‍্যাও অ্যালাকেশন" ও "শেয়ার্ড হেড" ৩২ বাইটের মধ্যে চাপ দেয়, ফ্রন্ট-এন্ড রিক্ল্যামিং-এ এখন আর আলাদা বেস-অ্যাড্রেস ফিল্ডের দরকার পড়ে না।
+- একবার অ্যালাকেশন ফ্রিজ:`LocalBufMut::with_shared_cap` সরাসরি হেড ও পেলোড অ্যালাকেশন করে, পরে `freeze` শুধু বিদ্যমান হেড হস্তান্তর করে, দ্বিতীয় অ্যালাকেশন বাঁচায়।
+- সক্রিয় ব্লক পরিসংখ্যান:`BufPool::total_live_block_cnt` পাঁচটি সাইজ ক্লাসের ব্যবহৃত ব্লক সংখ্যা সংকলন করে।
 - পুলিংড জিরো-কপি: ফ্রিজ শুধু মালিকানা হস্তান্তর করে, ব্লকটি শেষ ভিউ মুক্তি পালে ফেরত দেওয়া হয়।
 - আইডল রিকোয়ারি: সক্রিয় হাই-ওয়াটারমার্ক অনুযায়ী ম্যাপ আনবাইন্ড করব নাকি রিজিডেন্ট পেজ ইন-প্লেসে ডিসকার্ড করব ঠিক করা হয়।
+- পেজ সাইজ একরূপকরণ:`page_byte` প্রসেসের বেস পেজ পড়ে, `io_align` বেস পেজ ও `ALIGN_4K`-এর মধ্যে বড়টি নেয়, `page_round_up` / `page_round_down` পেজ-ব্লক ম্যাপিং ও রিক্ল্যাম স্প্যানের জন্য ব্যবহৃত হয়; Apple Silicon-এর ১৬ KiB পেজ ৪ KiB হিসেবে গণ্য হয় না।
 - ব্যর্থতায় বাফার না হারিয়ে: কম্বাইনার ত্রুটি ও বাফার একসাথে ফেরত দেয়।
 - ঐচ্ছিক `bytes`: `Bytes` ও `BytesMut`-এর র‍্যাপার প্রদান করে।
+- ডিফল্ট `no_std` + `alloc`: অপারেটিং সিস্টেমবিহীন টার্গেটেও কম্পাইল করা যায়, `std` শুধু স্ট্যান্ডার্ড লাইব্রেরি এরর কনভার্সন যোগ করে।
 
 ## ফাইল বিন্যাস
 
 - `src/lib.rs`: মডিউল এক্সপোর্ট, সব পাবলিক টাইপ ক্রেটের রুট থেকে ইমপোর্ট।
 - `src/error.rs`: `BufError` ও `io::Error`-এর প্রতিরূপ।
-- `src/sys.rs`: প্রাইভেট সিস্টেম কল, হিউজ পেজ হিন্ট, পেজ-ব্লক ম্যাপিং ও মুক্তি, রিজিডেন্ট পেজ ডিসকার্ড।
+- `src/sys.rs`: প্রাইভেট সিস্টেম কল ও পেজ সাইজ ক্যাশ, লার্জ-পেজ হিন্ট, পেজ-ব্লক ম্যাপিং ও রিলিজ, রেসিডেন্ট পেজ ডিসকার্ড।
 - `src/raw.rs`: `IoPair`, এবং ঐচ্ছিক `bytes` নির্ভরতার নিচে `ByteBuf` ও `ByteBufMut`।
 - `src/aligned.rs`: `ALIGN_4K` ও `AlignedBuf`।
 - `src/slice.rs`: `Slice` এবং রিড/রাইট উভয় পাশের স্লাইসিং এক্সটেনশন ট্রেট `IoBufExt`, `IoBufMutExt`।
 - `src/local.rs`: `LocalBuf`, `LocalBufMut` এবং টোকেন `LocalRaw`, `LocalMutRaw`।
 - `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` ও `CLASS_CNT`।
+- `src/managed.rs`: `ManagedBufPool` ও `ManagedBuf`, নেটওয়ার্ক ব্যাচএন্ডের ম্যানেজড রিসিভ বাফার পুনর্ব্যবহারের জন্য;`new` কনস্ট্রাকশনে `buf_len` কে সাইজ ক্লাসে রিসলভ করে ক্যাশ করে, `acquire` সরাসরি সেই গ্রেড থেকে ব্লক ধার নেয়, সর্বোচ্চ গ্রেড ছাড়ালে আনসাপোর্টেড রিপোর্ট করে।
 - `src/comb.rs`: চারটি কম্বাইনার ট্রেট, এবং `copy_managed` ও `copy_managed_pooled`।
 - `examples/buf_basic.rs`: সম্পূর্ণ চলনসই ডেমো।
 
 ## ব্যবহার ও ইন্টারফেস
 
 ```rust
-//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
-//! local owners, a page-aligned arena pool, and the rental stream combinators,
-//! all driven by a tiny single-file executor over fragmented mock transports.
+//! `hio_buf`-এর কেন্দ্রীয় অংশ যাচাই: অ্যালাইনড স্টোরেজ ও কমপ্যাক্ট ভিউ, নন-অ্যাটমিক লোকাল অউনারশিপ,
+//! পেজ-অ্যালাইনড পেজ-ব্লক পুল, এবং লেন-ভিত্তিক স্ট্রিম কম্পোজার,
+//! সবকিছু শ্লিক সিমুলেটেড ট্রান্সফারের সাধারণ সিঙ্গেল-ফাইল এক্সিকিউটর দ্বারা চালিত।
 
 use std::{
   future::Future,
@@ -55,10 +59,9 @@ use hio_trait::{
   IoVecBuf, IoVecBufMut, SetLen,
 };
 
-/// Drives `fut` to completion on the current thread.
+/// বর্তমান থ্রেডে `fut` কে সম্পন্ন অবস্থায় নিয়ে যায়।
 ///
-/// Every mock transport below finishes without waiting for a wake-up, so one
-/// busy loop is enough.
+/// নিচের প্রতিটি সিমুলেটেড ট্রান্সফার ওয়েক-আপ অপেক্ষা না করেই শেষ হয়, একটি ব্যাসি লুপই যথেষ্ট।
 fn block_on<F: Future>(fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -69,7 +72,7 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Fragmented source: one `read` hands out at most `frag` bytes.
+/// শ্লিক সোর্স: একটি `read` সর্বোচ্চ `frag` বাইট হস্তান্তর করতে পারে।
 struct FragRead {
   payload: &'static [u8],
   pos: usize,
@@ -92,10 +95,10 @@ impl AsyncReadRent for FragRead {
       .min(self.frag)
       .min(buf.buf_cap());
     let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
-    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
-    // destination holds `buf_cap()` writable bytes.
+    // SAFETY: পেলোডের `pos` থেকে `take` টি পড়ার উপলব্ধ বাইট আছে,
+    // লক্ষ্য বাফারে `buf_cap()` টি লেখার উপলব্ধ বাইট আছে।
     unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
-    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    // SAFETY: উপরের কপি সঠিকভাবে প্রথম `take` টি বাইট ইনিশিয়ালাইজ করেছে।
     unsafe { SetLen::set_len(&mut buf, take) };
     self.pos += take;
     (Ok(take), buf)
@@ -109,7 +112,7 @@ impl AsyncReadRent for FragRead {
   }
 }
 
-/// Fragmented sink: one `write` accepts at most `frag` bytes.
+/// শ্লিক ডেস্টিনেশন: একটি `write` সর্বোচ্চ `frag` বাইট গ্রহণ করতে পারে।
 struct FragSink {
   out: Vec<u8>,
   frag: usize,
@@ -144,14 +147,14 @@ impl AsyncWriteRent for FragSink {
       if take == 0 {
         continue;
       }
-      // SAFETY: the split wrote one live entry per owned buffer, and `take`
-      // stays inside that readable span.
+      // SAFETY: ভাঙনের পরে প্রতিটি নিজস্ব বাফার একটি বৈধ এন্ট্রির সাথে মিলে যায়,
+      // `take` এখনো সেই রিডেবল ইন্টারভালের মধ্যে পড়ে।
       let part = unsafe { from_raw_parts(entry.ptr, take) };
       self.out.extend_from_slice(part);
       done += take;
       left -= take;
     }
-    // SAFETY: `raw` is the one un-restored token of this call.
+    // SAFETY: `raw` এই কলে একমাত্র আন-রেস্টোরড টোকেন।
     (Ok(done), unsafe { B::from_raw(raw) })
   }
 
@@ -164,7 +167,7 @@ impl AsyncWriteRent for FragSink {
   }
 }
 
-/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+/// ম্যানেজড সোর্স:`fill_buf` সর্বোচ্চ `frag` বাইটের উইন্ডো ধার দেয়।
 struct FragReader {
   payload: &'static [u8],
   pos: usize,
@@ -193,9 +196,9 @@ impl AsyncReadManaged for FragReader {
 }
 
 fn main() {
-  // Aligned storage and compact views. `slice_mut` opens a writable window,
-  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
-  // reads the initialized prefix without a second allocation.
+  // অ্যালাইনড স্টোরেজ ও কমপ্যাক্ট ভিউ।`slice_mut` একটি রাইটেবল উইন্ডো খোলে,
+  // `read_exact` তাকে পূর্ণ করে, `into_inner` অউনারশিপ ফেরত দেয়, তারপর `slice`
+  // ইনিশিয়ালাইজড প্রিফিক্স পড়ে, দ্বিতীয়বার অ্যালাকেশন হয় না।
   let aligned = AlignedBuf::with_cap(ALIGN_4K);
   assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
   let mut stream = FragRead::new(b"aligned slice demo", 4);
@@ -205,21 +208,21 @@ fn main() {
   let aligned = win.into_inner();
   assert_eq!(aligned.as_slice(), b"aligned ");
 
-  // Two owned buffers become one scatter/gather vector for a single call.
+  // দুটি নিজস্ব বাফারকে একটি স্ক্যাটার-গ্যাথার ভেক্টরে মিলিয়ে একটি কলের জন্য ব্যবহার করা হয়।
   let head = aligned.slice(..7);
   let tail = LocalBuf::from_static(b" demo");
   let pair = IoPair::new(head, tail);
   let mut sink = FragSink::new(4);
-  let (res, pair) = block_on(sink.write_vec_all(pair));
+  let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
   res.unwrap();
+  assert_eq!(cnt, 12);
   assert_eq!(sink.out.as_slice(), b"aligned demo");
   let (head, tail) = pair.into_inner();
   assert_eq!(head.as_init(), b"aligned");
   assert_eq!(tail.as_slice(), b" demo");
 
-  // Local owners. A frozen prefix and the frozen tail share one allocation,
-  // slicing costs no copy, and the block is recovered once it is the sole
-  // owner.
+  // লোকাল অউনারশিপ। ফ্রিজ করা প্রিফিক্স ও ফ্রিজ করা টেইল একই অ্যালাকেশন শেয়ার করে,
+  // স্লাইস কপি তৈরি করে না, ব্লক একক অউনার হতে থাকলে রিকলিম করা হয়।
   let mut local = LocalBufMut::with_cap(64);
   local.put_slice(b"hello world");
   let head = local.split_to_frozen(5);
@@ -238,9 +241,8 @@ fn main() {
   again.put_slice(b"rewritten");
   assert_eq!(again.as_slice(), b"rewritten");
 
-  // Arena pool. One block of the smallest fitting class is filled by a
-  // fragmented read and frozen without copying; the block returns when the
-  // frozen view drops, and the idle arena is unmapped on the next trim.
+  // পেজ-ব্লক পুল। ক্ষুদ্রতম উপযুক্ত গ্রেডের একটি ব্লক নিয়ে শ্লিক রিড দিয়ে পূর্ণ করে কপিবিহীন ফ্রিজ;
+  // ফ্রিজ ভিউ ডিসপোজ হলে ব্লক ফেরত যায়, আইডল পেজ-ব্লক অঞ্চল পরের ট্রিমিংয়ে আনম্যাপ করা হয়।
   let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
   let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
   assert_eq!(block.class(), SizeClass::K2);
@@ -260,9 +262,8 @@ fn main() {
   assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
   println!("pool reclaimed {reclaimed} idle arena");
 
-  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
-  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
-  // reader's windows through one pooled block.
+  // লেন-ভিত্তিক কম্পোজার।`read_exact` শ্লিক সোর্স পূর্ণ করে, `write_all` শ্লিক ডেস্টিনেশন খালি করে,
+  // `copy_managed_pooled` ম্যানেজড রিডারের উইন্ডোকে একই পুলড ব্লকের মধ্যে প্রবাহিত করে।
   let payload = b"fragmented rental transport";
   let mut src = FragRead::new(payload, 3);
   let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
@@ -286,7 +287,7 @@ fn main() {
 }
 ```
 
-সম্পূর্ণ চলনসই ডেমো দেখুন [examples/buf_basic.rs](../../examples/buf_basic.rs)।
+সম্পূর্ণ চলমান ডেমো দেখুন [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs)-এ।
 
 ## ইন্টারফেস
 
@@ -300,18 +301,17 @@ fn main() {
 - `cap` / `len` / `is_empty`: ক্ষমতা, দৃশ্যমান দৈর্ঘ্য ও খালি পরীক্ষা।
 - `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: প্রথম বাইটের ঠিকানা ও দৃশ্যমান প্রিফিক্স।
 - `clear` / `truncate` / `set_len`: সব বাইট লুকানো, ট্রাংকেট, দৃশ্যমান দৈর্ঘ্য সামঞ্জস্য; `set_len` হলো `unsafe`, ক্ষমতা ছাড়ালে ক্ষমতায় ট্রাংকেট হয়।
-- `hint_hugepage`: কার্নেলের কাছে এই অ্যলোকেশনের জন্য হিউজ পেজ চাপ দেওয়া হয়, `false` মানে আনসাপোর্টেড, অস্বীকৃত বা কোনো বাইট হিন্ট করা নেই।
 
 খালি মানের জন্য `ALIGN_4K` ঠিকানার ডাংলিং পয়েন্টার ব্যবহৃত হয়, শূন্য-দৈর্ঘ্য স্লাইস এখনও বৈধ; `Deref`, `AsRef` ও `AsMut` সবই দৃশ্যমান প্রিফিক্সের দিকে ইঙ্গিত করে। `IoBuf` টোকেন হলো ঠিকানা, ক্ষমতা ও দৈর্ঘ্য, `IoBufMut` পুরো ক্ষমতা কার্নেলে দেয়।
 
 ### কমপ্যাক্ট ভিউ
 
-`Slice<B>` নিচের বাফারের উপর `start..end` সংরক্ষণ করে, দুই অফসেট `u32`-এ সংকুচিত, `Slice<Vec<u8>>` ঠিক 32 বাইট, পুনরায় স্লাইস করতে অ্যলোকেশন হয় না।
+`Slice<B>` বেস বাফারের উপরে `start..end` সংরক্ষণ করে, দুটি অফসেটকে `u32`-এ চাপ দেয়, `Slice<Vec<u8>>` ৬৪-বিট টার্গেটে ঠিক ৩২ বাইট, ৩২-বিট টার্গেটে ২০ বাইট, পুনর্-স্লাইসিং অ্যালাকেশন করে না।
 
 - `Slice::new` / `new_mut`: যথার্থ ইনিশিয়ালাইজড প্রিফিক্স ও লেখা যায় ক্ষমতার বিরুদ্ধে রেঞ্জ যাচাই করে; আউট-অব-বাউন্ড `BufError::SliceOutOfBound` ফেরত দেয়, শেষ অফসেট `u32`-এ না ঢুকলে `CapOverflow`।
 - `into_inner` / `as_inner` / `as_inner_mut`: মালিক ফেরত নেওয়া বা ভাড়া নেওয়া, শেষ দুটি ভিউ থেকে বের হয়ে যায়।
 - `start` / `end` / `range`: ভিউটি নিচের বাফারে এর পরম অফসেট।
-- `sub_slice` / `sub_slice_mut` / `flatten`: আরও স্লাইস করা, বা দুই স্তরের ভিউ এক স্তরে মিলিয়ে দেওয়া।
+- `flatten`: দুই স্তরের ভিউকে এক স্তরে মিলিয়ে, অফসেট সর্ববাইরের বাফারের সাপেক্ষে।
 - `IoBufExt::try_slice` / `slice`: প্রতিটি রিড-অনলি বাফারের জন্য ভিউ কাটা, `slice` আউট-অব-বাউন্ডে প্যানিক করে।
 - `IoBufMutExt::try_slice_mut` / `slice_mut`: প্রতিটি রাইটেবল বাফারের জন্য রাইটেবল ভিউ কাটা।
 
@@ -354,6 +354,15 @@ fn main() {
 
 `LocalMutRaw` কার্নেলে দেওয়া টোকেন; `LocalBufMut`-এর `into_raw` দৃশ্যমান প্রিফিক্স দেয়, `into_raw_mut` পুরো ক্ষমতা দেয়।
 
+### পেজ সাইজ ও অ্যালাইনমেন্ট
+
+`ALIGN_4K` (৪০৯৬) শুধু ডাইরেক্ট I/O-এর ন্যূনতম অ্যালাইনমেন্ট, কার্নেলের বেস পেজ নয়: Apple Silicon-এর বেস পেজ ১৬ KiB, কিছু arm64 Linux-এ ৬৪ KiB।`PageArena`-এর ম্যাপিং দৈর্ঘ্য, `discard_range`-এর রিক্ল্যাম স্প্যান এবং ব্যাচএন্ডের `F_NOCACHE`/ডাইরেক্ট-রাইট অফসেট বেস পেজ অনুযায়ী গণনা করতে হবে।
+
+- `page_byte`: বর্তমান প্রসেসের বেস পেজ, Unix-এ `sysconf(_SC_PAGESIZE)` দিয়ে রিসলভ হয়;`feature = "std"` থাকলে `OnceLock` দিয়ে একবার মাত্র ক্যাশ, `no_std + alloc` বিল্ডে প্রতি ক্যোয়ারিতে ক্যাশ করা হয় না, `OnceLock` ব্যবহৃত হয় না; Windows, Miri ও বারেটমেটে `ALIGN_4K`-এ ফলব্যাক।
+- `io_align`: `ALIGN_4K.max(page_byte())`, ডাইরেক্ট I/O ও ডেসক্রিপ্টর-লেভেল নো-ক্যাশ ট্রান্সফার এই গ্রেইন সাইজ ব্যবহার করে।
+- `page_round_up` / `page_round_down`: দৈর্ঘ্যকে উপরে/নিচে পূর্ণ বেস পেজে রাউন্ড করে; উপরের রাউন্ডিং ওভারফ্লোয়ে `usize::MAX`-এ স্যাচুরেট, অ্যালাকেশন প্রয়োজনে লেআউট চেক দ্বারা প্রত্যাখ্যাত।
+- `PageArena`: `try_new` ক্যাপাসিটিকে পূর্ণ বেস পেজে উপরের রাউন্ড করে, `len` সর্বদা বেস পেজের পূর্ণ গুণিতক;`discard_range` শুধু ভেতরের দিকে পূর্ণ বেস পেজে সংকুচিত, পেজ-ক্রস রেনজ সক্রিয় সাব-পেজ ডেটা ক্ষতিগ্রস্ত করে না।
+
 ### পেজ-ব্লক পুল
 
 `SizeClass` পাঁচ ধাপের ব্লক সাইজ, `CLASS_CNT` হলো 5।
@@ -375,12 +384,14 @@ fn main() {
 - `trim_idle_rss`: মনোটোনিক ন্যানোসেকেন্ড রিডিং নেয়, ইন্টিজার এক্সপোনারিয়াল ওয়েটেড মুভিং অ্যাভারেজ দিয়ে হাই-ওয়াটারমার্ক আনুমানিক করে, আইডল পেজ-ব্লক আর্নেনের ম্যাপ আনবাইন্ড বা রিজিডেন্ট পেজ ইন-প্লেসে ডিসকার্ড করে, রিকোয়ারি সংখ্যা ফেরত দেয়।
 - `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: সক্রিয় ব্লক, ম্যাপড পেজ-ব্লক আর্নেন ও ম্যাপড বাইট সংখ্যা।
 - ক্লোনিং শুধু হ্যান্ডেল কাউন্ট বাড়ায়; শেষ হ্যান্ডেল মুক্ত হলে, পুরোপুরি আইডল পেজ-ব্লক আর্নেন সাথে সাথে আনম্যাপ হয়, ব্যস্ত আর্নেন শেষ ব্লক ফেরত এলে নিজে মুক্ত হয়।
-- `ReclaimHook` ইমপ্লিমেন্ট করে, `on_reclaim` `trim_idle_rss`-এ ফরওয়ার্ড করে।
+- `PoolInner` `ReclaimHook` ইমপ্লিমেন্ট করে, `BufPool`-এর `on_reclaim` `trim_idle_rss`-এ ফরোয়ার্ড করে।
+- `reclaim_weak`: শেয়ার্ড পুল স্টেটের সাথে বাঁধিত `Weak<dyn ReclaimHook>` রিটার্ন করে। হুক পেজ-ব্লক অঞ্চলের সাথে বেঁচে থাকে, ড্রাইভার রিক্ল্যাম হুক নিবন্ধন করতে শুধুমাত্র `Weak`-এর জন্য একটি `Rc<BufPool>` সংরক্ষণের দরকার পড়ে না।
 
 `PooledBuf` ভাড়া করা রাইটেবল ব্লক, ডিস্ট্রাক্ট, ফ্রোজ বা টোকেন মুক্তি—সবই ব্লকটি পেজ-ব্লক আর্নেনে ফেরত দেয়।
 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: দৃশ্যমান দৈর্ঘ্য, ব্লক সাইজ, ধাপ ও দৈর্ঘ্য সামঞ্জস্য।
 - `as_slice` / `as_mut_slice` / `set_len`: দৃশ্যমান বাইট ও `unsafe` দৈর্ঘ্য সামঞ্জস্য।
+- `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: পুরো ব্লকের আন-ইনিশিয়ালাইজড ভিউ ও প্রথম বাইটের ঠিকানা, `len` দ্বারা কাস্ট করা হয় না; হেডরুম/টেইলরুম সংরক্ষিত কলার `len` শূন্য হলেও যেকোনো অফসেটে সরাসরি ঠিকানাকরণ করতে পারে, নিজে বেস-অ্যাড্রেস ক্যাশ করার দরকার নেই।
 - `freeze`: দৃশ্যমান বাইট `LocalBuf`-এ ফ্রোজ করা, হেড কাস্টম ফ্রি কলব্যাকযুক্ত ব্লক হেডে বদলানো; পুল হ্যান্ডেলের সব মুক্ত হলেও শেষ ভিউ ডিস্ট্রাক্ট হলে ব্লকটি সঠিক পেজ-ব্লক আর্নেনে ফেরত দেয়, খালি মান সরাসরি ফেরত।
 - `IoBuf`, `IoBufMut` ও `SetLen` ইমপ্লিমেন্ট করে; টোকেন `PooledRaw` পুরো ব্লক ধরে রাখে।
 
@@ -390,7 +401,7 @@ fn main() {
 
 - `read_exact`: `0..buf_cap()` পূর্ণ করে; প্রথম প্যাশে সরাসরি বালফকে স্ট্রিমে হস্তান্তর করা হয়, `Slice`-এ র্যাপ করা হয় না, পূর্ণ হলেই ফেরত দেওয়া হয়, শুধু আংশিক রিড বা `Interrupted` হলে কন্টিনিউয়েশন লুপে যায়; ক্যাপাসিটি শূন্য হলে সরাসরি সফল, `u32::MAX`-এর বেশি হলে জমা দেওয়ার আগে প্রত্যাখ্যান করা হয়; সোর্স আগাম শেষ হলে `UnexpectedEof` রিপোর্ট, স্ট্রিম বালফ সংকুচিত করলে `InvalidData` রিপোর্ট।
 - `write_all`: সম্পূর্ণ ইনিশিয়ালাইজড প্রিফিক্স লেখা হয়; প্রথম প্যাশেও সরাসরি বালফ জমা দেওয়া হয়, একবারে লেখা শেষ হলেই ফেরত দেওয়া হয়; রিসিভার এক বাইটও গ্রহণ না করলে `WriteZero` রিপোর্ট।
-- `write_vec_all`: `total_len` অনুযায়ী পুরো ভেক্টর লেখা, আংশিক রাইটের পর ইন্টার্নাল কুর্সর গ্রহিত বাইট লুকায়, পরবর্তি রাউন্ড সঠিক পজিশন থেকে চালু।
+- `write_vec_all`: `total_len` অনুযায়ী পুরো ভেক্টর লেখে, আংশিক লেখার পর অভ্যন্তরীণ কাসর দিয়ে গৃহীত বাইট লুকানো হয়, পরের রাউন্ড সঠিক অবস্থান থেকে শুরু হয়; রিটার্ন `(ফলাফল, গৃহীত বাইট সংখ্যা, মূল ভেক্টর)`, ব্যর্থতায়ও লেখা প্রিফিক্স দেওয়া হয়, কলার পুরো সেগমেন্ট রিপ্লে করা যাবে কিনা তার সিদ্ধান্ত নেয়।
 - `read_exact_at`: `&self` দিয়ে `off` থেকে কন্টিনিউয়াস লোকিটেড রিড, অফসেট প্রগ্রেস অনুযায়ী এগিয়ে যায়; অফসেট যোগফল `u64` ছাড়ালে `BufError::OffsetOverflow`।
 - `write_all_at`: `&mut self` দিয়ে এক্সক্লুসিভ লোকিটেড রাইট, একই হ্যান্ডেলের রাইট ইন্টারলিভিং এড়ানো।
 
@@ -400,7 +411,8 @@ fn main() {
 
 `copy_managed` ও `copy_managed_pooled` ম্যানেজড রিডারের প্রতি ভাড়া দেওয়া উইন্ডো রাইটারে লেখে, উইন্ডো প্রথমে স্টেজিং-এ কপি করা হয়, তারপর `consume` দিয়ে রেটিয়ার করা, তারপর রাইট সাবমিট, তাই রাইটিং রিডারের রিং বাফার ধার না।
 
-- `copy_managed`: প্রথম রাউন্ডে ৬৪ KiB নির্দিষ্ট হেডারবিহীন `LocalBufMut` স্টেজিং অ্যালোকেশন করা হয়, এরপর প্রতি রাউন্ডে `clear` করে `put_slice` করা হয়।
+- দুটি একই লুপ ভাগ করে: স্টেজ ক্যাপাসিটি বর্তমান উইন্ডোর জন্য যথেষ্ট না হলে নতুন করে অ্যাকোয়ার, অন্যথায় পুনর্ব্যবহার; উইন্ডো প্রথমে স্টেজে র‍্যাও কপি করে `set_len` করে, তারপর `consume` দিয়ে রিটাইার।
+- `copy_managed`: প্রথম রাউন্ডে ৬৪ KB-এর ফিক্সড হেডলেস `LocalBufMut` স্টেজ অ্যালাকেশন।
 - `copy_managed_pooled`: প্রথম রাউন্ডে উইন্ডো সাইজ অনুযায়ী পুল থেকে সর্বনিম্ন উপযোগী ব্লক নেওয়া, উইন্ডো বড় হলে সর্বোচ্চ `K64` পর্যন্ত, সব ধাপ ছাড়ালে `InvalidInput`; স্টেজিং ব্লক পুল থেকে, ব্যর্থতা বা বাতিলে সরাসরি ফেরত।
 - দুটিই রাইটার গ্রহণকৃত মোট বাইট ফেরত দেয়, কাউন্ট `u64` ছাড়ালে `InvalidData`।
 
@@ -413,6 +425,17 @@ fn main() {
 - `ByteBuf`: `new`, `into_inner`, `as_inner`, এবং `Bytes`-এর দ্বিমুখী রূপান্তর; `IoBuf` ইমপ্লিমেন্ট করে, টোকেন হলো `Bytes`।
 - `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` ও `SetLen` ইমপ্লিমেন্ট করে, রাইটেবল ঠিকানা পুরো ক্ষমতা কভার করে।
 
+### ফিচার ও কম্পাইল গেটিং
+
+ডিফল্টে `std` সক্রিয়; বন্ধ করলে `#![no_std]` + `alloc` দিয়ে কম্পাইল হয়, `aarch64-unknown-none`, `x86_64-unknown-none` ইত্যাদি অপারেটিং-সিস্টেমবিহীন টার্গেটে ব্যবহারযোগ্য।
+
+- `default = ["std"]`: হোস্ট বিহেবিয়ার অপরিবর্তিত রাখা।
+- `std`: শুধু `std::io::Error` কনভার্সন যোগ করে, এবং `hio_trait/std`, `thiserror/std` ও ইচ্ছাধীন `bytes/std` পাস-থ্রু করে।
+- `bytes`: `ByteBuf` ও `ByteBufMut` সক্রিয় করে;`bytes` নিজে তার ডিফল্ট ফিচার বন্ধ রাখে, তাই `no_std`-এও ব্যবহারযোগ্য।
+- Unix-এর `libc` নির্ভরতা ডিফল্ট ফিচার বন্ধ রাখে, তাই `--no-default-features`-এর `#![no_std]` বিল্ড ব্যবহারযোগ্য।
+
+`std` না থাকলেও `BufError`-কে `hio_trait::IoError`-এ রূপান্তর করা যায়, শুধু `std::io::Error` কনভার্সন গেটিং করা। বারেটম টার্গেটে পেজ-ব্লক অ্যালাকেশন গ্লোবাল অ্যালোকেশনারের `alloc_zeroed` দিয়ে, রিলিজ `dealloc` দিয়ে, `discard_chunk` `false` রিটার্ন করে।
+
 ### ত্রুটি
 
-`BufError`-এ `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ও `OffsetOverflow { off, delta }` তিনটি ভ্যারিয়েন্ট আছে, `io::Error`-এ রূপান্তরে সবই `InvalidInput`-এ ম্যাপ হয়।
+`BufError`-এ তিনটি ভ্যারিয়েন্ট:`CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ও `OffsetOverflow { off, delta }`।`std` সক্রিয় হলে `io::Error`-এ কনভার্সন সর্বত্র `InvalidInput`-এ ম্যাপ হয়; যেকোনো ফিচার কম্বিনেশনে `hio_trait::IoError`-এ রূপান্তর সম্ভব।

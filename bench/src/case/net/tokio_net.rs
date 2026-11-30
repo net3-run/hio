@@ -16,11 +16,11 @@ use tokio::{
 use super::scene::NetUds;
 use super::{
   BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL,
-  scene::{self, NetRt, net_cases},
+  scene::{self, JoinUnwrap, NetRt, net_case},
 };
 use crate::{
   Registry,
-  base::{Drive, JoinDrop, SyncCase, Work},
+  base::{Drive, SyncCase, Work},
   rt::tokio_rt::TokioCt,
 };
 
@@ -33,7 +33,7 @@ impl NetRt for TokioNet {
   type TcpListener = TcpListener;
   type TcpStream = TcpStream;
   type Udp = UdpSocket;
-  type Join = JoinDrop<JoinHandle<()>>;
+  type Join = JoinUnwrap<JoinHandle<()>>;
 
   fn rt() -> TokioCt {
     TokioCt::real()
@@ -44,9 +44,7 @@ impl NetRt for TokioNet {
   }
 
   fn spawn(fut: impl Future<Output = ()> + 'static) -> Self::Join {
-    JoinDrop {
-      join: spawn_local(fut),
-    }
+    JoinUnwrap(spawn_local(fut))
   }
 
   async fn bind_tcp() -> TcpListener {
@@ -140,14 +138,13 @@ impl NetUds for TokioNet {
   }
 }
 
-net_cases!(
+net_case!(
   TokioNet,
   echo64 => Echo64,
   pipe64k => Pipe64k,
   conn_rate => ConnRate,
   udp_ping => UdpPing,
   echo_multi64 => EchoMulti64,
-  #[cfg(not(windows))]
   tcp_proxy4k => TcpProxy4k,
   udp_batch64 => UdpBatch64,
   #[cfg(unix)]
@@ -181,22 +178,14 @@ pub fn reg(reg: &mut Registry) {
     vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
     EchoMulti64::new,
   );
-  // The row is recorded as unavailable on Windows, where the native listener
-  // registration used to hang after the first iteration (issue 197).
-  #[cfg(not(windows))]
+  // The scene binds its listeners with the native `tokio` API, so the
+  // std-listener conversion that used to hang after the first iteration on
+  // Windows (issue 197) is no longer on this path.
   reg.sync(
     "net/tcp_proxy_4k",
     Work::Op,
     vec![("msg_b", PROXY_CHUNK as u64)],
     TcpProxy4k::new,
-  );
-  #[cfg(windows)]
-  reg.skip(
-    "net/tcp_proxy_4k",
-    "tokio",
-    Work::Op,
-    vec![("msg_b", PROXY_CHUNK as u64)],
-    "tokio proxy scene hangs on Windows (issue 197)",
   );
   reg.sync(
     "net/udp_batch_64",

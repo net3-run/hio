@@ -3,7 +3,6 @@ use std::mem::MaybeUninit;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_slab::SlotKey;
 #[cfg(all(feature = "tcp", not(feature = "ktls")))]
-use hio_trait::AsKtlsFd;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::BufResult;
 #[cfg(any(feature = "tcp", feature = "uds"))]

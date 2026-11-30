@@ -1,13 +1,16 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_linux
 
-A hio futtatókörnyezet Linux backend-je, közvetlenül az `io_uring` nyers kernel-API-ra építve, egyetlen magos végrehajtási ciklus számára biztosítva topológiai felderítést, vegyes ébresztést, rögzített fájlslotokat, TCP-t, kernel TLS-t, UDP batch-műveleteket és segment-aggregációt, Unix domain socket-eket és fájl-aszinkron primíveket.
+A hio futtató Linux-hátszíne, amely egyidejűleg `io_uring` befejezésalapú és `epoll` készenlétalapú eseménytörlőt biztosít, az egyetlen magos végrehajtási ciklushoz kínálva topológia-felmérést, szál-átmeneti ébresztést, fix fájlslotokat, TCP-t, kernel TLS-t, UDP tömegkezelést és szegmensen aggregálást, Unix-domén socketeket, valamint fájl aszinkron primitíveket.
 
-A teljesítési alapú kernel-kérések a visszatérésig folyamatosan foglaltan tartják a puffereket és a leíró állapotot, az általános rendszerfolyamatok viszont egyetlen gyűrűhöz sem tartoznak. A `hio_linux` egyetlen munkamaghoz rögzíti a gyűrűpéldányt, a futó slotokat és a buffer-poolt, csupán egy szálközöti megosztott ébresztési fogantyút, a `LinuxWake`-t biztosítva; az ébresztés elsődlegesen a megosztott atomi ébredési zászlón keresztül történik, ugyanazon folyamatban a munkamag közvetlenül üzenetgyűrűn keresztül juttathat el teljesítési eseményeket.
+Egy release a futtatókörnyezet alapján automatikusan választ hátszínt: az újabb kernel az `io_uring`-t használja, a régebbi kernel vagy korlátozott konténer pedig az `epoll`-ra esik vissza. Mindkét törlő ugyanazt a nyilvános típuskészletet osztja; a `LinuxDriver` és az egyes fogantyúk fordítási idejű hátszín-enumerációk, így a protokollrétegnek nem kell ismernie a tényleges implementációt.
+
+A befejezésalapú kernelkérések visszatérésükig folyamatosan tartják a puffert és a leíró állapotát, a rendszerszálak pedig nem tartoznak egyetlen gyűrűhöz sem. Az `hio_linux` egyetlen munkamághoz rögzíti a gyűrű példányt, a futó slotokat és a puffertárat, kizárólag a szál-átmeneti ébresztési fogantyút, a `LinuxWake`-t oszthatja meg; az ébresztés először a megosztott atomi éberségi jelet használja, azonos processzben lévő munkamag közvetlenül az üzenetgyűrűn keresztül juttatja el a befejezési eseményt.
 
 ## Fő jellemzők
 
+- Két hátszín automatikus illeszkedése: a `LinuxBackend` három módot különböztet meg – automatikus, kényszeres `io_uring` és kényszeres `epoll`; az automatikus mód a felderítés eredményét processzszintű háromállapotú gyorsítótárazásba (ismeretlen, elérhető, nem elérhető) tárolja. Ismeretlen állapotnál először az `io_uring_disabled`-t ellenőrzi, majd ténylegesen létrehozza a gyűrűt; siker esetén elérhetőnek, képességi elutasítás esetén nem elérhetőnek jelöli; elérhetőnél közvetlenül létrehozza a gyűrűt, futásidőben történő letiltás esetén pedig átjelöli nem elérhetőre; nem elérhetőségnél közvetlenül `epoll`-ra vált. Az ideiglenes erőforrás-hiány csak visszaköt, a gyorsítótárat nem módosítja.
+- Sikertelenség esetén azonnali visszakötés: ha az `io_uring_setup` `ENOSYS`, `EPERM`, `EACCES` vagy `EINVAL`-t ad vissza, akkor tartósan nem elérhetőnek jelöli, és `epoll`-ra vált; `io_uring_disabled=2` esetén a rendszer nem felderít. Az ideiglenes hiányon kívüli további hibákat változtatatlanul továbbítja a felső rétegnek, és nem tárolja őket.
+- Fogantyúk hátszín-átmenete azonnali hiba: ha egy `epoll` törlő socketjét vagy fájlját `io_uring` hajtóművel próbáljuk használni, `InvalidInput` hibát kapunk, és nem érintjük meg az adott törlőhöz nem tartozó leírókat.
 - Burkolat nélküli kernel-API: a beküldési sor elemek, a teljesítési sor elemek és a megosztott gyűrűfej kernel-ABI szerint bájt-bájt szinten leképeződik, fordítási korabeli méret- és eltolás-assertíókkal ellenőrizve, harmadik féltől származó burkolatolókönyvtár nélkül.
 - Fokozatos funkciómegegyeztetés: a gyűrű inicializálása kernel-verzió szerinti támogatottság szerint `EINVAL` zászlóra esik vissza, a műveletkód-felderítés és a gyűrűleíró-regisztráció mind best-effort alapú, hiány esetén általános útra tér vissza.
 - Vegyes magközti ébresztés: a `LinuxWake` ébredési zászlót, `eventfd`-t és célgyűrűleírót tartalmaz; ha a célmag nem alvó állapotban van, nem generál rendszerhívást, munkamagok között elsődlegesen `IORING_OP_MSG_RING` null fogantyús továbbítást használ, általános szálak esetén `eventfd`-re esik vissza.
@@ -17,41 +20,43 @@ A teljesítési alapú kernel-kérések a visszatérésig folyamatosan foglaltan
 - Egyetlen rekeszkeresés: a befejezési események egyetlen `get_checked_mut` hívással egyszerre ellenőrzik a generációt és szerzik meg a rekeszt; a már felszabadított vagy lejárt befejezéseket a rendszer azonnal eldobja, ismételt táblakeresés nélkül.
 - Szinkron destrukció: a `LinuxFile` és a `LinuxSock` egy közös, egymagos `Rc<OwnedFd>`-t használ, a folyamatban lévő műveletek pedig egy-egy klónt birtokolnak; a `Drop` az alapértelmezett `file_drop` / `sock_drop` útján a hívó szálon, megszakításbiztosan végzi a felszabadítást, feladatok várólistára helyezése nélkül.
 - Feltételes erőforrás-visszanyerés tétlen állapotban: a `has_dirty_reclaim` csak akkor kap igaz értéket, ha a slabben visszanyerhető lapok jelennek meg, visszanyerési horog van regisztrálva, vagy az átmeneti puffer meghaladja a megtartási felső korlátot; így a tétlen ciklus korlátlan ideig blokkolhat aktív várakozás nélkül.
-- Orthogonális funkció-vágatok: a `net`, `tcp`, `udp`, `uds`, `fs`, `ktls` mind függetlenül, feature-gate-elt fordítás; nem Linux célpontok is hibátlanul fordíthatók, kizárólag a `LinuxError` kerül exportálásra.
+- Ortogonális funkció-szeletek: az `uring`, `poll` és a `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` mind önállóan kapcsolt fordítást kap; nem Linux célnál üres könyvtárként fordul, így a felsőrétegű munkaterületek teljesíthetik a platformok közti ellenőrzést.
+- Hardver- és környezeti felderítés: a `tune` modul a `topology/core_type` és `cpu_capacity` alapján különíti meg a Perf/Eff magokat (hiányzó fájl vagy ismeretlen érték esetén mind Perf-nek tekinti), az adott folyamat cgroup v2 `cpu.max` (vagy v1 `cpu,cpuacct` csatolás alatti `cpu.cfs_quota_us`) őslánca mentén állapítja meg a CPU-kvótát, az ACPI platform-szint vagy az akkumulátor-állapot alapján pedig az alacsony fogyasztású módot; a `profile_env` az eredményt `ProfileEnv`-be szervezi. A `probe_eff_cpu_li` ugyanabban a felderítésben adja a hatékony magok listáját, a `confine_eff_cpu` a blokkoló workerokat korlátozza erre a halmadatra, a `bind_local_numa` az első engedélyezett mag NUMA-csomópontjához állít be `MPOL_PREFERRED`-t, a már topológiával rendelkező hívó pedig a `bind_local_numa_node`-on keresztül közvetlenül jelölheti meg a csomópontot; ha a kernel nem támogatja, nincs elég jogosultság, vagy a csomópont határokon kívül esik, `false`-t ad vissza hiba nélkül.
+- Közös Linux primitívek: a topológia, óra, jel-motor, tömeges könyvtárszkennelés, folyamat-levezetés, megosztott memória, fájl-figyelés és kernel TLS központosan a [hio_linux_sys](https://docs.rs/hio_linux_sys) implementálja; ez a crate csak szerződés-kötést és továbbexportálást végez.
 
 ## Feature-gate
 
-| Funkció              | Kapcsolódó feature                               | Új képesség                                                                                                                   |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------ |
-| Alapértelmezett üres | Nincs                                            | `LinuxPlatform`, `LinuxDriver`, `LinuxWake`, `LinuxTopo`, `LinuxClock`, `LinuxError`                                          |
-| `net`                | Nincs                                            | Ritka rögzített fájlslot-táblázat, `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`                              |
-| `tcp`                | `net`                                            | `TcpDriver` implementáció, buffer-gyűrűt kezelő fogadás (az `ENOBUFS` pótlással) és `SEND_ZC` null buffer másolású visszaesés |
-| `ktls`               | Nincs (a `tcp` egyidejű engedélyezése szükséges) | `SOL_TLS` / `TCP_ULP` kulcsbeállítás és `AsKtlsFd`                                                                            |
-| `udp`                | `net`                                            | `UdpDriver` implementáció, 64 csomag batch küldés-fogadás, GSO/GRO segment-aggregáció és nem blokkolós burst gyorsút          |
-| `uds`                | `net`                                            | `UdsDriver` implementáció, `AF_UNIX` útvonal és absztrakt socket aszinkron kapcsolódás-küldés-fogadás                         |
-| `fs`                 | Nincs                                            | `LinuxFile`, `FsDriver` célzott olvasás-írás, `O_DIRECT`, `fsync`/`fdatasync`, előreszabás és könyvtárkezelés                 |
+| Funkciónév   | Együtt engedélyezve              | Új képesség                                                                                       |
+| -------- | --------------------- | ---------------------------------------------------------------------------------------------- |
+| Alapértelmezett funkció | `uring`, `poll`       | Mindkét hátszín kiválasztható                                                                                   |
+| `uring`  | Nincs                    | `io_uring` befejezésalapú törlő, nyers gyűrű-utasitasok `op_code`                                                  |
+| `poll`   | `hio_epoll`           | `epoll` készenlétalapú törlő                                                                             |
+| `net`    | Nincs                    | Mindkét hátszín által megosztott `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`; `io_uring` fix fájlslot-táblázat |
+| `tcp`    | `net`                 | `TcpDriver`; `io_uring` puffergyűrű-kezelésű fogadás (tartalmaz `ENOBUFS`-ra újratöltést) és `SEND_ZC`, `epoll` készenlétalapú küldés-fogadás   |
+| `ktls`   | Nincs                    | `SOL_TLS` / `TCP_ULP` kulcs-beállítás; ha `tcp` is engedélyezve van, a `LinuxSock` implementálja az `AsKtlsFd`-t                      |
+| `udp`    | `net`                 | `UdpDriver`, 64 csomag tömegküldés-fogadás és nemblokkolós burst gyorsút; `io_uring` emellett GSO/GRO szegmens-aggregáció is                   |
+| `uds`    | `net`                 | `UdsDriver` implementáció, `AF_UNIX` útvonalas és absztrakt socket aszinkron kapcsolat-építés, küldés-fogadás                                       |
+| `fs`     | Nincs                    | `LinuxFile`, `FsDriver` pozicionált olvasás-írás, `O_DIRECT`, `fsync`/`fdatasync`, előzetes foglalás és könyvtárkezelés            |
+| `signal` | Nincs                    | `SignalDriver`, `LinuxSignal`; mindkét hátszín által megosztott `sigaction` kezelő és ébresztési leíró-slot                   |
+| `shm`    | Nincs                    | `ShmDriver` és `LinuxShm`                                                                      |
+| `proc`   | Nincs                    | `ProcSpawnDriver`, `proc_spawn` és `proc_kill`                                                  |
+| `tty`    | Nincs                    | `TtyDriver` és `LinuxRawGuard`                                                                 |
+| `watch`  | Nincs                    | `WatchDriver`, könyvtár-figyelés, folyamat-befejezésre várás és nyers leíró várása                                           |
 
-A `fs` és `tcp` egyidejű engedélyezése esetén a `LinuxDriver` további `SendFileDriver` implementációt biztosít, csőpoolon keresztül `splice` segítségével fájl-to-socket null buffer másolású átvitelt valósítva meg.
+Legalább az `uring` vagy a `poll` egyikének bekapcsolása szükséges, egyébként a Linux cél fordítása sikertelen lesz. Ha az `fs` és a `tcp` egyszerre engedélyezve van, a `LinuxDriver` emellett `SendFileDriver`-t is implementál: `io_uring` esetben a cső-pool `splice`-jét használja, `epoll` esetben pedig `sendfile`-t.
 
 ## Fájl-elrendezés
 
+Ez a crate csak a hátszín-választást és a hordozható fogantyú-réteget tartja, a két eseménytörlő implementációja a saját hátszín crate-ekben található.
+
 - `src/lib.rs`: modul-szerkezet, feature-gate és crate gyök exportálások.
-- `src/error.rs`: `LinuxError` és `io::Error`-ra való konverzió.
-- `src/topo.rs`: `LinuxTopo` topológia-kiértelmezés (cgroup/cpuset kvóták tiszteletben tartásával) és `LinuxClock`.
-- `src/uring/abi.rs`: `io_uring` kernel-szerkezetek, konstansok, `op_code` és rendszerhívás burkolatok.
-- `src/uring/ring.rs`: gyűrű memória-mappálás, beküldési és teljesítési kurzorok előrehaladása.
-- `src/uring/mod.rs`: `LinuxPlatform` és `LinuxDriver` eseményciklus implementáció.
-- `src/wake.rs`: atomi ébredési zászló, `eventfd` és üzenetgyűrűs ébresztés implementációja, `LinuxWake`.
-- `src/cancel.rs`: `UringOp`, `OpFuture` cancelálás-visszanyerés állapotgépe és timeout primívek.
-- `src/net.rs`: ritka rögzített fájlslotok, `LinuxSock`, `UnboundSock`, `LinuxBufPool` és `NetDriver`.
-- `src/bufring.rs`: kernel-regisztrált buffer-gyűrű `PbufRing` és slot-visszanyerés.
-- `src/tcp.rs`: `TcpDriver`, vektoros küldés-fogadás és `MSG_FASTOPEN` kapcsolódás.
-- `src/tcp_zc.rs`: kezelte fogadás, buffer-gyűrű `ENOBUFS` önmozgás és `SEND_ZC` null buffer másolású küldés.
-- `src/ktls.rs`: `SOL_TLS` kulcs-szerkezetek és `install_ktls_key`.
-- `src/udp.rs`: `UdpDriver`, GSO/GRO irányítóüzenet-kódolás-dekódolás és nem elérhető kernel automatikus visszaesése.
-- `src/uds.rs`: `UdsDriver` és árvák kapcsolat fogadó leíró visszanyerése.
-- `src/fs.rs`: `LinuxFile` és `FsDriver` teljes aszinkron fájl-, könyvtár- és szinkron primívek.
-- `src/splice.rs`: csőpool-kezelés és `SendFileDriver`.
+- `src/tune.rs`: P/E magtípusok és hatékony maglista, cgroup CPU-kvóta, alacsony fogyasztású állapot és NUMA helyi kötési felderítés.
+- `src/select/mod.rs`: `LinuxBackend` választás, egyszeri felderítés, `LinuxDriver` / `LinuxWake` / `LinuxPlatform` és az egyes fogantyú-enumerációk szerződés-átirányítása.
+- `src/select/net.rs`: mindkét hátszín által megosztott `UnboundSock`, `LinuxSock`, `LinuxBufPool`, `LinuxManagedBuf`, valamint a `LinuxSock` `AsKtlsFd`-jának kulcs-alapú beállítása.
+- `src/select/tcp.rs`, `udp.rs`, `uds.rs`, `fs.rs`, `ext.rs`, `mount.rs`: az egyes hajtómű-szerződések jelenlegi hátszín szerinti átirányítása `io_uring`-ra vagy `epoll`-ra.
+- A topológia, óra, jel-motor, tömeges könyvtárszkennelés, folyamat-levezetés, megosztott memória, fájl-figyelés és kernel TLS a hio_linux_sys implementálja; a crate gyökere csak továbbexportálja a `LinuxTopo`, `LinuxClock`, `mono_now_ns`, `LinuxSignal`, `LinuxShm`, `LinuxDirWatch` és a kTLS interfészeket.
+- A `io_uring` befejezésalapú implementáció (kernel ABI, gyűrű, lemondás, ébresztés, socketek, puffergyűrű és fájlprimitívek) itt található: [hio_uring](https://docs.rs/hio_uring).
+- Az `epoll` készenlétalapú implementáció itt található: [hio_epoll](https://docs.rs/hio_epoll).
 - `examples/wake_cancel.rs`: szálközti ébresztés, aszinkron NOP és timeout buffer-visszadás demó.
 
 ## Használat és interfész
@@ -59,7 +64,7 @@ A `fs` és `tcp` egyidejű engedélyezése esetén a `LinuxDriver` további `Sen
 Az alábbi teljesen futtatható példa a `examples/wake_cancel.rs`-t követi:
 
 ```rust
-//! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+//! Egyszeres Linux eseménytörlőn történő kevert ébresztés, aszinkron noop és időtúllépéses puffer-visszaadás.
 
 #[cfg(target_os = "linux")]
 use std::io;
@@ -75,14 +80,15 @@ mod imp {
     time::Duration,
   };
 
-  use hio_linux::LinuxPlatform;
-  use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+  use hio_linux::{LinuxBackend, LinuxDriver};
+  use hio_trait::{DriverCfg, IoDriver, RemoteWake};
 
-  /// Runs the demonstration.
+  /// Futtatási demó.
   pub fn run() -> io::Result<()> {
-    let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
+    // A nyers noop és az időtúllépéses slotok csak befejezésalapú hátszínen léteznek.
+    let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
 
-    // A plain operating-system thread owns no ring, so it raises the counter.
+    // A rendszerszálak nem birtokolnak gyűrűt, ezért csak esemény-számlálót tudnak növelni.
     let sender = thread::spawn(move || {
       thread::sleep(Duration::from_millis(1));
       wake.wake()
@@ -92,7 +98,7 @@ mod imp {
 
     let mut cx = Context::from_waker(Waker::noop());
 
-    // The async no-op resolves through the same loop.
+    // Az aszinkron noop ugyanabban a törlőben fejeződik be.
     let mut nop = pin!(driver.nop());
     loop {
       if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
@@ -102,7 +108,7 @@ mod imp {
       driver.submit_wait(Some(Duration::from_millis(5)))?;
     }
 
-    // The timeout keeps the buffer alive and hands it back on expiry.
+    // Az időtúllépés életben tartja a puffert, lejárata után változatlanul adja vissza.
     let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
     let (res, buf) = loop {
       if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -125,11 +131,19 @@ fn main() -> io::Result<()> {
 fn main() {}
 ```
 
+### Hátszín-választás
+
+- A `LinuxBackend::Auto` alapértelmezetten automatikus felderítést végez: elsőként a `HIO_LINUX_BACKEND` környezeti változót használja, majd beolvassa a `/proc/sys/kernel/io_uring_disabled` fájlt, végül egy valódi `io_uring_setup`-pal ellenőrzi; a sikeresen létrehozott gyűrűt azonnal üzembe helyezik, nem hoznak létre extra felderítő gyűrűt.
+- A `HIO_LINUX_BACKEND` elfogadja az `auto`, `uring`, `io_uring`, `epoll` és `poll` értékeket; más érték esetén `InvalidInput`-t ad.
+- A `LinuxDriver::with_backend` explicit módon kényszeríthet hátszínt; ha a kért hátszín nem fordítódott be, `Unsupported`-t ad.
+- A `LinuxDriver::backend` a ténylegesen használt `IoUring`-t vagy `Epoll`-t adja vissza.
+- A `LinuxPlatform::new_driver` a `LinuxDriver::new`-val ekvivalens, automatikus módot használ.
+
 ### Alapvető driver és magközti ébresztés
 
 - A `LinuxPlatform` implementálja a `Platform`-t, a `new_driver` segítségével létrehoz egy a jelenlegi szálhoz köthető `Rc<LinuxDriver>`-t és szálközöti továbbítható `LinuxWake`-t.
-- A `LinuxDriver` megvalósítja az `IoDriver` felületet (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), továbbá biztosítja a `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` metódusokat, valamint az állapotfigyelő metódusokat (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`).
-- A `LinuxWake` implementálja a `RemoteWake`-t, a `wake` általános szálak számára, a `wake_from_core` a hívó szál driver-birtoklásakor elsődlegesen üzenetgyűrűs egyenes továbbítást használ.
+- A `LinuxDriver` implementálja az `IoDriver`-t (`submit_wait`, `flush_submit`, `reclaim_idle`, `has_dirty_reclaim`, `local_wake`), és biztosítja a `nop`, `timeout_with_buf`, `submit_nop`, `submit_poll_in`, `take_slot_res` és az állapot-figyelő metódusokat (`setup_flag`, `feat_flag`, `supports_op`, `ring_registered`, `no_iowait`, `live_slot_cnt`, `live_page_cnt`, `msg_wake_cnt`, `event_wake_cnt`). Az `epoll` hátszínben nincs nyers gyűrű-slot, ezért ezek a figyelő metódusok nullát vagy `false`-t adnak, a beküldési metódusok pedig `Unsupported`-t.
+- A `LinuxWake` implementálja a `RemoteWake`-t; a `wake` rendszerszálak számára érhető el, a `wake_from_core` pedig akkor, ha a hívó szál hajtóművel rendelkezik és mindkét vége `io_uring`, először az üzenetgyűrű közvetlen eljuttatását használja, egyébként `eventfd`-re esik vissza.
 - Az `op_code` a belső felderítés által használt `io_uring` műveletkód konstansokat adja.
 
 ### Topológiai felderítés és óra
@@ -142,10 +156,10 @@ fn main() {}
 
 A `net` feature engedélyezése szükséges.
 
-- Az `UnboundSock` egy konkrét `io_uring` gyűrűhöz nem kötött alapszintű socket leírót takar (implementálja az `AsRawFd` és `AsFd`-t, a `domain` / `sock_type` a protokollcsaládot és típust adja), a `sock_adopt` segítségével átmenable a célmaghoz.
-- A `LinuxSock` opcionális rögzített fájlslot indexet tartalmaz (`fixed_idx`, `raw_fd`, `detach_fd`, `domain`, `sock_type`), tulajdonjog szétrongyázásakor automatikusan lejegyzik a slotot és lezárja a leírót.
-- A `LinuxBufPool` és a `LinuxManagedBuf` oldaltérkezelés alapú fogadóbuffereket biztosít; kernel buffer-gyűrű regisztrációra is képes (`pbuf_active`, `enobuf_cnt`, `alloc`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt`, `buf_cap`, `buf_len`).
-- A `LinuxDriver` megvalósítja a `NetDriver` felületet (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, az alapértelmezett `sock_drop`), továbbá állapotmegfigyelési és lekérdezési felületeket biztosít a rögzített fájlleíró-táblához (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`, `submit_poll_sock`).
+- Az `UnboundSock` egy konkrét eseménytörlőhöz még nem kötött alacsony szintű socket leírást takar (implementálja az `AsRawFd`-t és az `AsFd`-t; a `domain` / `sock_type` a protokollcsoportot és a típust mutatja), és a `sock_adopt`-on keresztül áthelyezhető a célmagra.
+- A `LinuxSock` `io_uring` vagy `epoll` változatból áll; biztosítja a `raw_fd`, `domain`, `sock_type` és `detach_fd`-t; az `io_uring` változatban fix fájlslot-index is van, a `fixed_idx`, amely a tulajdonlás felszabadításakor automatikusan lejegyzékeli a slotot és lezárja a leíró.
+- A `LinuxBufPool` és a `LinuxManagedBuf` lap-arena-alapú fogadási puffer-kezelést biztosít; figyellik a `buf_cap`, `buf_len`, `live_buf_cnt`, `live_arena_cnt`, `mapped_byte_cnt` értékeket; az `io_uring` változatban emellett `pbuf_active`, `enobuf_cnt` és közvetlen `alloc` is van, az `epoll` változatban pedig a kernel byte-hintája alapján igény szerint bérel.
+- A `LinuxDriver` mindkét hátszíne implementálja a `NetDriver`-t (`sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`, az alapértelmezett `sock_drop`); a fix fájltábla figyelése (`fixed_fd_cap`, `fixed_fd_live_cnt`, `fixed_fd_active`) `epoll` alatt nullát ad.
 
 ### TCP transzfer és kernel-kriptó
 
@@ -167,9 +181,11 @@ A `uds` feature engedélyezése szükséges.
 
 ### Fájlműveletek és null buffer másolású küldés
 
-- Az `fs` funkció engedélyezésekor a `LinuxFile` (`raw_fd` és `AsRawFd`) is exportálásra kerül, a `LinuxDriver` pedig megvalósítja az `FsDriver` felületet; biztosítja a `direct_supported` képességellenőrzést, a `file_open`, `file_read_at`, `file_write_at`, `file_sync` (a `SyncMode::Data` és a `SyncMode::Barrier` esetében az `IORING_FSYNC_DATASYNC` használatával), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` metódusokat, az alapértelmezett `file_drop` metódust, valamint az `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` metódusokat.
-- A `fs` és `tcp` egyidejű engedélyezése esetén a `LinuxDriver` implementálja a `SendFileDriver::send_file_raw`-t, magon belüli párosított csövet cache-el és `splice` segítségével aszinkron módon mozgat fájlintervallumokat stream socket-be.
+- Az `fs` funkció engedélyezése esetén exportálódik a `LinuxFile` (`raw_fd` és `AsRawFd`), a `LinuxDriver` implementálja a `FsDriver`-t; `Cap::direct_io` igaz, `file_open`, `file_read_at`, `file_write_at`, `file_sync` (`io_uring` alatt `SyncMode::Data` és `SyncMode::Barrier` az `IORING_FSYNC_DATASYNC`-t, `epoll` alatt a `fdatasync`-t, `SyncMode::Full` pedig a `fsync`-t használja), `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, az alapértelmezett `file_drop`, valamint `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- Ha az `fs` és a `tcp` egyszerre engedélyezve van, a `LinuxDriver` implementálja a `SendFileDriver::send_file_raw`-t: `io_uring` esetén a magon belüli párosított csőket gyorsítótárazza, és `splice`-sal aszinkron módon juttat el fájl-intervallumokat stream socket-re, `epoll` esetén pedig `sendfile(2)`-val hajtja végre a szintén nullamásolásos küldést.
+- Az `io_uring` fix puffert támogat: a `register_buf_li` `IoSliceRaw` listával regisztrál `IORING_REGISTER_BUFFERS`-re, a `file_read_fixed_at` és a `file_write_fixed_at` slot-index alapján `READ_FIXED` / `WRITE_FIXED` utasításokat ad ki, elkerülve minden transzfernél a lapzárási költséget; a `unregister_buf_li` lejegyzékezi, a hajtómű felszabadításakor a gyűrű bezárása előtt automatikusan lejegyzékezi.
+- A `register_buf_li` `unsafe` metódus: a regisztráció ideje alatt a puffer címe és hossza érvényben marad, nem szabad felszabadítani vagy újrafoglalni. Az `epoll` hátszínben nincs fix puffer-tábla, a regisztráció `Unsupported`-t ad, a lejegyzékelés üres művelet.
 
 ### Nem Linux cross-build
 
-Nem Linux célpontokon a driver-, hálózat- és fájltípusok nem kerülnek exportálásra, csupán a `LinuxError` és a `From<LinuxError> for io::Error` maradvány, így a felső szintű workspace macOS, Windows és hasonló környezetekben is cross-platform fordításra és ellenőrzésre alkalmas.
+Nem Linux céloknál nem exportálódik hajtómű-, hálózat- és fájltípus; a crate törzse üres, így a felsőrétegű munkaterületek macOS, Windows és más környezetben is elvégezhetik a platformok közti fordítást és ellenőrzést.

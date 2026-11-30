@@ -6,11 +6,11 @@
 
 ## الميزات الأساسية
 
-- اعتماد واحد: يكتب التطبيق `use hio::...` فقط، وتُجمَّع المنصة الخلفية وحزم المجالات بشكل ثابت عبر السمات، ولا يقع اختيار المنصة في كل استدعاء.
+- اعتمادية مفردة: التطبيق يكتب فقط `use hio::...`، تُجمَّع الحزم الخلفية والمجالية ساكنًا عبر السمات، ولا ينعكس اختيار المنصّة على كل استدعاء.
 - حصرية لكل نوية: يقود `Runtime` واحد نوية واحدة، ولا تتطلب المهام `Send`، ولا تعبر السائقات وأحواض التخزين والقوائم حدود الخيوط.
 - أسماء مستعارة ثابتة للمنصة: تُربط `PlatPlatform` و`PlatDriver` و`PlatTopo` و`PlatWake` بالنظام الهدف في وقت الترجمة، ويُفرد الكود الخاصي بناءً عليها.
 - مستويات الأجهزة: يستنتج `RuntimeBuilder` عمق الحلقات وطريقة الانتظار وحد حوض الانسداد من الإعداد المسبق واستكشاف الأجهزة، بينما يُبلِّغ `Runtime::profile` عن القيم الفعلية السارية.
-- مدخل مزدوج النمط: يقود `Runtime::block_on` يدوياً، بينما يجمع `#[hio::main]` و`#[hio::test]` في وقت الترجمة مدخلات نواة واحدة أو متعددة متناظرة.
+- مدخل ثنائيّ النمط: `Runtime::block_on` يُشغَّل يدويًّا، و`#[hio::main]` و`#[hio::test]` يُجمَّع عند وقت الترجمة مدخل نوّي مفرد أو نوويّ متماثل متعدّد الأنوية.
 - سمات متعامدة: كل من الشبكة والملفات وDNS وTLS وHTTP والإشارات والقنوات والشبكة العنقودية عبر الأنوية مُبوَّابة بشكل مستقل، والطبقات غير المفعَّلة لا تدخل في مخطط الاعتماد.
 - واجهة الأجهزة العارية: يُترجم تحت `target_os = "none"` بـ `#![no_std]` + `alloc`، مع الحفاظ على أنواع المجالات وإسقاط `Runtime` المخصص للمضيف.
 
@@ -65,7 +65,7 @@ let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx }
 assert_eq!(idx_li, [0, 1, 2, 3]);
 ```
 
-تُعاد تصدير `#[hio::main]` و`#[hio::test]` عبر [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) تحت سمة `macro`. الافتراضي `mode = "master"`؛ عند `mode = "each"` تعمل كل نوية بنسخة مستقلة وتُرجع قيمة النوية رقم 0.
+`#[hio::main]` و`#[hio::test]` تُعاد صدراهما عبر [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) تحت سمة `macro`. الافتراضيّ `mode = "master"`؛ عند `mode = "each"` تعمل كل نواة نسخة مستقلّة، ويُعاد القيمة من النواة ذات الرقم 0.
 
 ```rust
 use std::io;
@@ -84,36 +84,36 @@ async fn main() -> io::Result<()> {
 
 ### إعادة تصدير الوحدات
 
-`hio::buf` و`hio::slab` و`hio::sync` و`hio::mesh` و`hio::chan` و`hio::signal` و`hio::net` و`hio::tcp` و`hio::udp` و`hio::uds` و`hio::fs` و`hio::dns` و`hio::tls` و`hio::req` و`hio::time` و`hio::topo` و`hio::watch` و`hio::shm` و`hio::proc` و`hio::tty` تُعرض أنواع crate المقابلة عبر السمات. يوفر `hio::time` كل من `sleep` و`timeout` و`interval`؛ ويوفر `hio::topo` استكشاف الطوبولوجيا وقائمة الأنوية المتاحة وتثبيت الأنوية.
+`hio::buf`، `hio::slab`، `hio::sync`، `hio::mesh`، `hio::chan`، `hio::signal`، `hio::net`، `hio::tcp`، `hio::udp`، `hio::uds`، `hio::fs`، `hio::dns`، `hio::tls`، `hio::req`، `hio::time`، `hio::topo`، `hio::watch`، `hio::shm`، `hio::proc` و`hio::tty` تُعرِض أنواع الحزم المقابلة حسب السمة. `hio::time` يوفّر `sleep` و`timeout` و`interval`؛ و`hio::topo` يوفّر استكشاف الطوبولوجيا وقائمة الأنوية المتاحة والتثبيت على نواة.
 
 ## بوابة السمات
 
 | السمة       | تُفعَّل معها                     | القدرات الجديدة                                       |
 | ---------- | ------------------------------- | ---------------------------------------------------- |
 | الافتراضي   | `macro`                         | `Runtime` وأسماء المنصة المستعارة ومدخلات الماكروهات  |
-| `macro`    | لا شيء                          | `#[hio::main]` و`#[hio::test]`                        |
-| `mock`     | `hio_mock`                      | `MockRuntime` و`MockRuntimeBuilder` و`run_each_mock`  |
-| `sync`     | لا شيء                          | بدائيات مزامنة نوية واحدة في `hio::sync`             |
-| `mesh`     | لا شيء                          | جدولة عبر الأنوية في `hio::mesh`                    |
-| `chan`     | `hio_chan/rt`                   | قنوات متزامنة وغير متزامنة في `hio::chan`           |
-| `bytes`    | `hio_buf/bytes`                 | `ByteBuf` و`ByteBufMut`                               |
-| `net`      | الخلفية `net`                   | أساس المنافذ في `hio::net`                           |
-| `tcp`      | `net`                           | تيارات واستماع TCP في `hio::tcp`                    |
-| `udp`      | `net`                           | رسائل ودفعة إرسال/استقبال في `hio::udp`            |
-| `uds`      | `net`                           | منافذ دالة Unix في `hio::uds`                        |
-| `dns`      | `net` و`udp` و`sync`            | محلّل DNS في `hio::dns`                              |
-| `fs`       | الخلفية `fs`                   | ملفات غير متزامنة في `hio::fs`                       |
-| `tls`      | `hio_tls/ktls`                  | تيارات TLS في `hio::tls`                            |
-| `req`      | `tcp` و`dns` و`tls` و`fs`      | عميل HTTP في `hio::req`                             |
+| `macro`    | لا شيء                          | `#[hio::main]`، `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`، `MockRuntimeBuilder`، `run_each_mock` |
+| `sync`     | لا شيء                          | بدائل التزامن الأحادية النواة لـ`hio::sync`           |
+| `mesh`     | لا شيء                          | جدولة بين الأنوية عبر `hio::mesh`                    |
+| `chan`     | `hio_chan/rt`                   | قنوات متزامنة وغير متزامنة عبر `hio::chan`          |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`، `ByteBufMut`                              |
+| `net`      | خلفيّة `net`                   | قاعدة المقابس عبر `hio::net`                          |
+| `tcp`      | `net`                           | تدفّقات TCP والاستماع عبر `hio::tcp`                  |
+| `udp`      | `net`                           | رسائل UDP والإرسال والاستقبال بالجملة عبر `hio::udp`  |
+| `uds`      | `net`                           | مقابس نطاق Unix عبر `hio::uds`                       |
+| `dns`      | `net`، `udp`، `sync`           | محلّل DNS عبر `hio::dns`                              |
+| `fs`       | خلفيّة `fs`                    | ملفات غير متزامنة عبر `hio::fs`                       |
+| `tls`      | `hio_tls/ktls`                  | تدفّقات TLS عبر `hio::tls`                           |
+| `req`      | `tcp`، `dns`، `tls`، `fs`     | عميل HTTP عبر `hio::req`                             |
 | `req-json` | `req`                           | جسم طلب JSON                                          |
-| `signal`   | `hio_signal`                    | تيارات الإشارات في `hio::signal`                    |
-| `shm`      | `chan`                          | ذاكرة مشتركة في `hio::shm`                          |
-| `watch`    | الخلفية `watch`                | مراقبة المجلدات والمُثبّتات في `hio::watch`          |
-| `proc`     | الخلفية `proc`                 | عمليات فرعية في `hio::proc`                          |
-| `tty`      | الخلفية `tty`                  | معلومات الطرفية في `hio::tty`                       |
+| `signal`   | `hio_signal`                    | تدفّقات الإشارات عبر `hio::signal`                   |
+| `shm`      | `chan`                          | ذاكرة مشتركة عبر `hio::shm`                          |
+| `watch`    | خلفيّة `watch`                 | مراقبة الأدلّة وأحداث التثبيت عبر `hio::watch`       |
+| `proc`     | خلفيّة `proc`                  | عمليات فرعيّة عبر `hio::proc`                         |
+| `tty`      | خلفيّة `tty`                   | معلومات الطرفية عبر `hio::tty`                       |
 | `ext`      | امتدادات `fs` و`net`          | خيارات ملفات ومنافذ موسّعة                           |
 | `pass`     | `uds`                           | تمرير موصِّفات دالة Unix                             |
-| `bare`     | `hio_bare`                      | منصة خلفية للأجهزة العارية                          |
+| `bare`     | `hio_bare`                      | خلفيّة جهاز عاري                                    |
 | `full`     | الكل                            | تجميع كامل                                           |
 
 يسمح `target_os = "none"` بشرائح `bare` و`net` و`fs` و`watch` فقط: `Runtime` و`chan` و`dns` و`mesh` و`signal` و`tls` و`mock` المخصصة للمضيف غير متاحة على الجهاز العاري، وعند التفعيل يُقدَّم تشخيص واضح عبر `compile_error!`.
