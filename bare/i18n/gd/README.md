@@ -11,7 +11,7 @@ Tha an draibhear a' cunntadh air `core` is `alloc` a-mhàin, 's e gu bheil e a' 
 - Dìon an aghaidh ath-cheangail: nuair a bhios clat air a leigeil ma sgaoil, bidh a' charabaid a' meudachadh; bidh crìochnaidh an-ùine às deidh tasgadh a chur dheth air a chunntadh mar chrìochnaidh seann-mhòr air sgàth nach eil a' charabaid a' freagairt, chan eil i a' bualadh clat ath-cheangailte.
 - Dùsgadh gun chall: mus cadal, anns an aon sgìne sgìth, dearbhaich e carabaid a' dhùsgaidh is àireamh nan crìochnaidhean, feitheamh giorra le `sevl`/`wfe`, feitheamh fada le `wfi` is earrann eadar-dhualain.
 - Featan ortagonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` fa leth; air falbh gu dearbhaidh, faodar iad a chur an taca ri chèile is an togail gu `aarch64-unknown-none` is `x86_64-unknown-none`.
-- Slatan roinnean plugable: tha `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` air an ceangal le `BareDriver::set_*_hook` (no `with_*_hook`); nuair a tha slat a dhìth, bidh an comas co-fhreagarrach a' tilleadh `Unsupported`, is bidh `cap()` a' cur dheth an comas sin cuideachd.
+- Hookaichean raoin a ghabhas a phlugadh a-steach: tha `BareBlkVolumeHook`、`BareShmHook`、`BareProcHook`、`BareConsoleHook`、`BareSignalHook` air an ceangal tro `BareDriver::set_*_hook`; nuair a tha hook a dhìth, tillidh an comas freagarrach `Unsupported`, agus cuiridh `cap()` an comas sin dheth cuideachd.
 - Dearbhadh seilbh cheàrn: bidh ceàrn leasach cuir-rèidh is leasach comharra a' giùlan comharradh an duala, nuair a chuirear ri draibhear eile, till `InvalidInput`, chan eil e a' dèanamh mearachd air slotan neo-chòrr.
 - Gun tuairm leabhar-lìn stannardach: tha mearachdan inntearnata dràibhearan a' cur an gnìomh `Display` le làimh is a' tionndadh gu `hio_trait::IoError`, a' cumail còd staid thùsail an uidheim; bidh crocan raointe a' tilleadh `IoResult` dìreach, chan eil eadar-aghaidhean phoblach a' nochdadh enum mearachdan inntearnata.
 
@@ -144,7 +144,7 @@ Nuair a chuirear `watch` an gnìomh, bidh `WatchDriver` air a chur an gnìomh.
 
 ### Slatan roinnean
 
-Tha gach slat roinne air a ghleidheadh ann an cruth `&'static dyn` taobh a-staigh an draibheair, ceangailte le `set_*_hook`, a' tilleadh an draibheair fhèin le `with_*_hook` ann an slabhraidh. Bidh slat nach eil air a cheangal a' ceadachd gairm co-fhreagarrach a' tilleadh `Unsupported`, bidh `IoDriver::cap()` a' glanadh a' bhitted co-fhreagarrach; bidh an t-àireamh `CAP` a' nochdadh featan togail fhathast.
+Tha na hookaichean raoin uile air an stòradh an taobh a-staigh an draibheir ann an riochd `&'static dyn`, agus air an ceangal le `set_*_hook`. Ma tha hook gun cheangal, tillidh a’ ghairm fhreagarrach `Unsupported`, agus falamhaichidh `IoDriver::cap()` am bit freagarrach; tha an t-seachdain `CAP` fhathast a’ nochdadh fheartan aig àm a’ chompailidh.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` is `volume_info` a' taic `FsBulkDirDriver`; `mount_list` a' toirt snapshot tòiseachaidh do leasach cuir-rèidh. Bidh aistean roinne air an dèanamh gu dìreach le sreath cèile a' leughadh a-mhàin an ùra, gan seachnadh deasbad blàr.
 - `MountWatchDriver` (`watch`): `mount_watch_open` a' sìoladh snapshot leis a' chlaid aig a' chiad fhosgail; bidh an t-ùra a' seachdadh `inject_mount_event` airson teothachd-plugable, bidh an draibhear a' ùrachadh snapshot is a' dùsgadh tasgaidean a bhios a' feitheamh. Ma tha barrachd air 8 tachartasan am meacaid aig aon leasach, lughdaich e aon `Overflow`, bu chòir don neach-gairm `mount_list` a leughadh a-rithist. Bidh ceàrn a' giùlan comharradh duala, ma chuirear ri draibhear eile, till `InvalidInput`.
@@ -162,8 +162,3 @@ Tha gach slat roinne air a ghleidheadh ann an cruth `&'static dyn` taobh a-staig
 
 `BareDoneItem` 's e aiste 16 byte `#[repr(C)]`: `slot_key` ag iaradh air slot, `res` 's e àireamh bytes, ceàrn no staidh dhiùbhalach, `flag` 's e comharra deiseil no falbh. Bidh staidh dhiùbhalach air a mhàpachadh gu `IoError`, bidh an còd tùsail air a ghleidheadh.
 
-## Eisimeilean is staidh
-
-Gun tuairm ach ri [hio_trait](https://crates.io/crates/hio_trait) is [hio_slab](https://crates.io/crates/hio_slab), gach aon le feartan àbhaisteach air an cur dheth.
-
-Bidh clàr slòtan crìochnaidh a' cleachdadh a-rithist `hio_slab::PagedSlab` is `InFlightSlot`; bidh slòtan comhaidhean a' cleachdadh a-rithist `SignalTable`; bidh sreathan tachasan ceanglachaidh, consabal is catalaig a' cleachdadh a-rithist `GenSlab` is `VecDeque`. Mar sin, thèid dearbhadh ginealaich is ionadachadh tarrghaidh a chur an gnìomh aon uair a-mhàin san t-seancha cho-roinnte, gun atharrachadh air crànaichean `no_std` is `alloc`.

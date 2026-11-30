@@ -32,7 +32,7 @@ Completion-style syscalls hold their buffers and platform structures until they 
 - Generational dense slot table: `GenSlab<T>` stores values densely via `entry_li`; free indices form a linked list chained into the empty slots themselves, and with `u64` payloads each slot occupies only 16 bytes; O(1) resolution by key. `iter` / `iter_mut` iterate with keys; `to_usize` / `from_usize` let drivers push into `udata`; slots whose generation is exhausted retire, and `reset` raises the lower bound so all old keys become permanently invalid.
 - Flat slot table: `Slab<T>` addresses values contiguously by `u32` index; free indices are chained into empty slots themselves, and insertion reuses the most recent hole; handles carry no generation and are handed to owners already protected by reference counting, so no allocation occurs in steady state.
 - Weak-hook table: `WeakHookList<T: ?Sized>` is built on `alloc::rc::Weak` to unify weak-reference registration, pruning, and upgrade-and-drain; it supports `Weak<dyn Trait>` without extending the lifetime of the observed object.
-- Generic recovery guard: `RawGuard<R, F>` restores a decomposed token via its callback on drop, so backends no longer need to hand-write `ManuallyDrop` guards.
+- Generic recovery guard: `RawGuard<R, F>` restores a decomposed token via its callback on drop, and `BufRawGuard<B>` rebuilds a buffer from its token on drop or on `into_buf`; backends no longer need to hand-write `ManuallyDrop` guards.
 - Ready key: `ReadyKey` packs a slot index and a generation into a single 64-bit word; `encode` / `decode` is the shared ABI for epoll `udata`, kqueue `udata`, and completion keys; `GEN_MAX` and `READY_PER_SEG` fix the generation cap and the number of slots per segment.
 - Signal slot table: `SignalTable` reuses slot positions via generation guards, maintains per-core arm counts by signal type, and caches pending signals, errors, and wakers for delivery.
 - Portable base: compiles with `#![no_std]` + `alloc` and introduces no locks, atomics, or cross-core shared types beyond `hio_trait`; only Unix and Windows use platform allocators and virtual-memory commit, while OS-less targets fall back to the global allocator.
@@ -51,7 +51,7 @@ Completion-style syscalls hold their buffers and platform structures until they 
 - `src/paged.rs`: 4KB pages, two-level bitmap, and page-level reclamation.
 - `src/gen_slab.rs`: generational dense slot table `GenSlab<T>`.
 - `src/slab.rs`: flat slot table `Slab<T>` with `u32` index addressing.
-- `src/guard.rs`: drop-restore guard `RawGuard`.
+- `src/guard.rs`: drop-restore guards `RawGuard` and `BufRawGuard`.
 - `src/ready_key.rs`: `ReadyKey`, `GEN_MAX`, and `READY_PER_SEG`.
 - `src/signal.rs`: signal-subscription slot table `SignalTable` and poll result `SignalPoll`.
 - `src/waker.rs`: single-slot waker `WakerSlot`, using a pure-safe `Cell<Option<Waker>>` so that stack-resident wait nodes can replace and retrieve the waker outside of a borrow.
@@ -291,6 +291,11 @@ Slots whose generation reaches `GEN_MAX` retire after release and are never reus
 - `new`: registers the token and callback.
 - `raw` / `raw_mut`: borrow the token before restoration.
 - `disarm`: takes the token out and disarms the guard; the callback will no longer run.
+
+`BufRawGuard<B>` fixes the callback to `B::from_raw` for an `IoBuf` token that carries no destructor of its own.
+
+- `new`: wraps an un-restored buffer token.
+- `into_buf`: rebuilds the buffer and disarms the guard.
 
 ### Ready Key
 

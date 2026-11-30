@@ -11,7 +11,7 @@ Stýrir endurnýta aðeins `core` og `alloc`, og er hægt að koma beint í `tar
 - Marki gegn endurnýting: slóðamerki eykst þegar slóða er losuð, seint lokið eftir verkefnis aflögun er skilgreint sem öldum lokið vegna merkis mismatch, trefur ekki endurnýta slóðu.
 - Taplaust kvöskun: áður en svefndur er staðfengt kvöskunarmarki og lokið-fjöldi í sama markgæti svæði, stutt bið notar `sevl`/`wfe`, langur svefndur notar `wfi` með millikjarna afbroti.
 - Hornrétt eiginleikar: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` eru hverjir sína einir; sjálfgefin lögð, getur fengið beint í `aarch64-unknown-none` og `x86_64-unknown-none`.
-- Fjarlægjanlegir sviðshrekkjir: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` festir með `BareDriver::set_*_hook` (eða `with_*_hook`); þegar hrekkjir vantar skilar viðeðandi eiginleiki `Unsupported`, og `cap()` lokið viðeðandi bita.
+- Plugguð sviðshorn: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` eru hengd í gegnum `BareDriver::set_*_hook`; þegar horn vantar skilar samsvarandi geta `Unsupported` og `cap()` slökkva einnig á samsvarandi getu.
 - Handtakseignavottun: festing-vaktari og boð-vaktari handtak ber eigandamerki, gefið öðru stýri skilar `InvalidInput`, trefur ekki aðgerð ótengd slóðu.
 - Ekkert treyst á staðlaða safn: stýrsleifar handskrifa `Display` fyrir innri villur og breyta þeim yfir í `hio_trait::IoError`, þar með upprunalegum ástandskóðum tækis varðveittum; sviðshegriðar skila beint `IoResult` og opin viðmót bera ekki fram innri villutölur.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Sviðshrekkjir
 
-Sviðshrekkjir eru allar geymdar sem `&'static dyn` innan stýris, festur með `set_*_hook`, keðju-skila stýrið sjálft með `with_*_hook`. Ófestur hrekkjir gerir viðeðandi kall skila `Unsupported`, `IoDriver::cap()` hatar viðeðandi bita; `CAP` fasti sýnir framhaldandi forritunartíma eiginleika.
+All sviiðshorn eru geymd í driflinum sem `&'static dyn` og hengd í gegnum `set_*_hook`. Óhengd horn gera að samsvarandi kalli skila `Unsupported`; `IoDriver::cap()` hreinsar samsvarandi bita, en `CAP` fastar tálsa enn sýna eiginleika á þýðistíma.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` styðja `FsBulkDirDriver`; `mount_list` veitir festing-vaktari upprunalega myndsætu. Skráir fram af plátustig óskrifanlegum dragna lag, fer ekki í blokk-lýsingargagn.
 - `MountWatchDriver` (`watch`): `mount_watch_open` fyrsta opnun festir myndsætu með hrekki; pláta tilkynnir heitt innsending með `inject_mount_event`, stýrir uppfærir myndsætu og vekur bíða verkefni. Einn vaktari birgð yfir 8 stök teygjir í eitt `Overflow`, kallar á að lesa `mount_list` aftur. Handtak ber eigandamerki, gefið öðru stýri skilar `InvalidInput`.
@@ -162,8 +162,3 @@ Sviðshrekkjir eru allar geymdar sem `&'static dyn` innan stýris, festur með `
 
 `BareDoneItem` er `#[repr(C)]` 16 bytes skrá: `slot_key` bendir aftur í slóðu, `res` er bytefjöldi, handtak eða neikvæð stöð, `flag` er reiðubúnað eða útgöngumerki. Neikvæð stöð myndað í `IoError`, upprunalegur tölumerki varðveittur.
 
-## Gildi og stilla
-
-Einungis treyst á [hio_trait](https://crates.io/crates/hio_trait) og [hio_slab](https://crates.io/crates/hio_slab), bæði með sjálfgefnar eiginleika lokaðum.
-
-Kvittunarstaðastafli endurnýtir `hio_slab::PagedSlab` og `InFlightSlot`; merkjastaðir endurnýtir `SignalTable`; uppsetningar-, stjórnborðs- og skrálistaatburðaöskurðir endurnýtir `GenSlab` með `VecDeque`. Kynslóðargagn og vakningarskipti eru þar með innfelld einungis einu sinni í samnýta lög, og `no_std` og `alloc` takmörkunir breytast ekki.

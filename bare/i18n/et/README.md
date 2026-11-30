@@ -11,7 +11,7 @@ Draiver sõltub ainult `core`-st ja `alloc`-st ning koostatakse otse `target_os 
 - Kood kaitseb korduskasutamise eest: sloti vabastamisel suureneb kood; ülesande tühistamise järel hilinenud lõpuletemine, mille kood ei klapita, loetakse vananenud lõpuletmiseks ja ei suunda taaskasutatud sloti.
 - Kaotamatu äratamine: enne magamist kontrollitakse samas kriitilises piirkonnas äratamiskoodi ja lõpuletmiste arvu; lühike ootus kasutab `sevl`/`wfe`, pikk ootus `wfi`-t koos tuumavahelise katkestusega.
 - Ortogonaalsed omadused: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` on igaüks sõltumatu; vaikimisi on kõik sulgunud, neid saab suvaliselt kombineerida ja koostada `aarch64-unknown-none`-le ning `x86_64-unknown-none`-le.
-- Plugitavad ala-hookid: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` kinnitatakse `BareDriver::set_*_hook`-iga (või `with_*_hook`-iga); puuduv hook teeb vastava võime tagastada `Unsupported`-i ja `cap()` sulgeb selle võime vastavalt.
+- Pistatavad domeenikonksud: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` paigaldatakse meetodi `BareDriver::set_*_hook` kaudu; kui konks puudub, tagastab vastav võimekus `Unsupported` ja `cap()` lülitab seejärel selle võimekuse välja.
 - Käibete omaniku kontroll: kinnituskinnitus- ja signaalikinnitus-käibelid kannavad omaniku tähist; kui neid antakse teise draiveri kasutada, tagastatakse `InvalidInput` ja mitteseotud slotte ei puuduta.
 - Sõltuvusi standardraamatukogust pole: draiveri sisemised vead realizeerivad käsitsi kirjutatud `Display` ja teisendatakse `hio_trait::IoError`-iks, säilitades seadme algse olekukoodi; valdkonna kinkidest tagastatakse otse `IoResult`, avalik liides ei paljasta sisemisi veaenumereatsioone.
 
@@ -144,7 +144,7 @@ Kui `watch` on lubatud, implementeeritakse `WatchDriver`-i.
 
 ### Ala-hookid
 
-Kõik ala-hookid on draiveri sees salvestatud kujul `&'static dyn`; kinnitatakse `set_*_hook`-iga, `with_*_hook` tagastab draiveri ise ahelena. Kinnitamata hook teeb vastava kõne tagastada `Unsupported`-i, `IoDriver::cap()` kustutab vastava bti; `CAP` konstant peegeldab endiselt koosteaegseid omadusi.
+Domeenikonksud hoitakse draiveris kujul `&'static dyn` ja paigaldatakse meetodiga `set_*_hook`. Paigaldamata konksude korral tagastab vastav kutse `Unsupported`; `IoDriver::cap()` kustutab vastava biti; konstant `CAP` peegeldab endiselt kompileerimisaegseid omadusi.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ja `volume_info` toetavad `FsBulkDirDriver`-i; `mount_list` pakub kinnituskinnitus-le algse snapshots. Kausta kirjed toodetakse plaaditasemel loetu ketta kihist otse, mitte läbi blokkkirjelduse.
 - `MountWatchDriver` (`watch`): `mount_watch_open` kasutab esimesel avamisel hooki snapshots seemikule; plaat teatab `inject_mount_event`-iga kuumeplugimist, draiver uuendab snapshots-i ja äratab ootavaid ülesandeid. Kui ühe kuulaja ootuses on üle 8 sündmust, volditakse need üheks `Overflow`-iks; kutsuja peaks lugema `mount_list`-i uuesti. Käibel kannab omaniku tähist; teise draiveri käsile andmine tagastab `InvalidInput`-i.
@@ -162,8 +162,3 @@ Kõik ala-hookid on draiveri sees salvestatud kujul `&'static dyn`; kinnitatakse
 
 `BareDoneItem` on `#[repr(C)]` 16-baitne kirje: `slot_key` viitab tagasi slotile; `res` on baitide arv, käibel või negatiivne olek; `flag` on valmisuse või väljumise lipp. Negatiivne olek kaardistatakse `IoError`-ile, algne kood säilitatakse.
 
-## Sõltuvused ja olek
-
-Sõltub ainult [hio_trait](https://crates.io/crates/hio_trait) ja [hio_slab](https://crates.io/crates/hio_slab), millel mõlemal on vaikimisi omadused välja lülitatud.
-
-Lõpetussammaste tabel taaskasutab `hio_slab::PagedSlab`i ja `InFlightSlot`i; signaalisammaste tabel taaskasutab `SignalTable`t; monteerimise, konsooli ja kataloogi sündmuste järjekorrad taaskasutavad `GenSlab`i koos `VecDeque`ga. Generatsioonide kontrollimine ja ärkamise asendamine realiseeritakse seetõttu ainult üks kord jagatud kihis, `no_std` ja `alloc` piirangud jäävad muutumatutena.

@@ -11,7 +11,7 @@ Driver អាស្រ័យតែ `core` ហើយ `alloc` ប៉ុណ្ណ�
 - ការការពារ reuse ដោយ代号: ពេល slot ត្រូវ release 代号 ត្រូវ increment; បន្ទាប់ពី task cancel, ការបម្រុងដែលមកដល់យឺត ព្រោះ代号 មិនត្រូវគ្នា ត្រូវ count ថា stale ការបម្រុង, មិន hit slot ដែល reuse ទេ។
 - ការ wake ដែលគ្មាន loss: មុនពេល sleep ត្រូវ verify ការ wake 代号 និង completion count នៅក្នុង critical section តែមួយ; ការរង់ចាំខ្លីប្រើ `sevl`/`wfe`, ការរង់ចាំយូរប្រើ `wfi` បន្ថែម inter-core interrupt។
 - លក្ខណៈ orthogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` រាល់តែមួយឯករាជ្យ; តាមព្រឹត្តិការណ៍ទាំងអស់បិទ, អាច combine compile ទៅ `aarch64-unknown-none` និង `x86_64-unknown-none` តាមចេតនា។
-- Domain hook ដែលអាចដកដូសបាន: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ត្រូវ mount តាមរយៈ `BareDriver::set_*_hook` (ឬ `with_*_hook`); ពេលគ្មាន hook, លទ្ធភាពដែលត្រូវគ្នានឹង return `Unsupported`, `cap()` ក៏នឹងបិទលទ្ធភាពនោះដែរ។
+- ហ្គុកដែនដែលអាចដុលចូលបាន៖ `BareBlkVolumeHook` រហូតដល់ `BareSignalHook` ត្រូវបានភ្ជាប់តាម `BareDriver::set_*_hook` ។ ពេលខ្វះហ្គុក សមត្ថភាពដែលត្រូវគ្នានឹងវានឹងត្រឡប់ `Unsupported` ហើយ `cap()` ក៏បិទសមត្ថភាពនោះផងដែរ។
 - ការ verify handle ownership: mount watch និង signal watch handle កាន់ owning identity, ផ្តល់ឱ្យ driver ផ្សេងប្រើពេល វានឹង return `InvalidInput`, មិន mis-operate slot ដែលមិនពាក់ព័ន្ធ។
 - គ្មានការពឹងផ្អែកលើ std៖ កំហុសខាងក្នុងរបស់កម្មវិធីបញ្ជាអនុវត្ត `Display` ដោយដៃ ហើយបម្លែងទៅជា `hio_trait::IoError` ដោយរក្សាកូដស្ថានភាពដើមរបស់ឧបករណ៍។ ហ៊ុកដែនត្រឡប់ `IoResult` ដោយផ្ទាល់ ហើយចំណុចប្រទាក់សាធារណៈមិនបង្ហាញ enum កំហុសខាងក្នុងឡើយ។
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Domain hook
 
-Domain hook ទាំងអស់ រក្សាទុកជា `&'static dyn` ក្នុង driver, ប្រើ `set_*_hook` mount, ប្រើ `with_*_hook` chain return driver ខ្លួន។ Hook ដែលមិនមើកឡើង ធ្វើឱ្យ call ដែលត្រូវគ្នា return `Unsupported`, `IoDriver::cap()` នឹង clear bit ដែលត្រូវគ្នា; `CAP` constant នៅតែ reflect compile-time feature។
+ហ្គុកដែនទាំងអស់ត្រូវបានរក្សាទុកក្នុងដ្រាយវើរជាទម្រង់ `&'static dyn` ហើយភ្ជាប់តាម `set_*_hook` ។ ហ្គុកដែលមិនទាន់ភ្ជាប់នឹងធ្វើឱ្យការហៅដែលត្រូវគ្នានឹងវាត្រឡប់ `Unsupported` ហើយ `IoDriver::cap()` នឹងលុប bit ដែលត្រូវគ្នា។ ថេរ `CAP` នៅតែឆ្លុះបញ្ចាំងលក្ខណៈពេលកំណត់។
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` និង `volume_info` support `FsBulkDirDriver`; `mount_list` ផ្តល់ initial snapshot សម្រាប់ mount watch។ Directory record ត្រូវ board-level read-only volume layer ផ្តល់ផ្ទាល់, មិន go តាម block descriptor។
 - `MountWatchDriver` (`watch`): `mount_watch_open` ពេល open ដំបូង ប្រើ hook seed snapshot; board ប្រើ `inject_mount_event` report hotplug, driver update snapshot និង wake waiting task។ បើ backlog នៃ monitor តែមួយ លើស 8 ពេល ត្រូវ fold ជារាល់តែមួយ `Overflow`, caller គួរ read `mount_list` ម្តងទៀត។ Handle កាន់ owning identity, ផ្តល់ទៅ driver ផ្សេង return `InvalidInput`។
@@ -162,8 +162,3 @@ Domain hook ទាំងអស់ រក្សាទុកជា `&'static dyn` 
 
 `BareDoneItem` ជា `#[repr(C)]` 16 បាយតូច record: `slot_key` ចង្អុលត្រឡប់ slot, `res` ជា byte ចំនួន, handle ឬ negative status, `flag` ជា readiness ឬ exit flag។ Negative status ត្រូវ map ទៅ `IoError`, រក្សា original code។
 
-## Dependency និង កាលានុវត្តភាព
-
-ពឹងផ្អែកតែលើ [hio_trait](https://crates.io/crates/hio_trait) និង [hio_slab](https://crates.io/crates/hio_slab) ប៉ុណ្ណោះ ដែលទាំងពីរបានបិទមុខងារលំនាំដើម។
-
-តារាងរន្ធបញ្ចប់ប្រើឡើងវិញ `hio_slab::PagedSlab` និង `InFlightSlot`; រន្ធសញ្ញាប្រើឡើងវិញ `SignalTable`; ជួរព្រឹត្តិការណ៍ម៉ោន កុងសូល និងថតឯកសារ ប្រើឡើងវិញ `GenSlab` បូក `VecDeque`។ ដូច្នេះ ការផ្ទៀងផ្ទាត់ជំនាន់ និងការជំនួសការភ្ញាក់ ត្រូវបានអនុវត្តតែម្តងគត់នៅក្នុងស្រទាប់រួម ហើយការរឹតបន្តឹង `no_std` និង `alloc` មិនផ្លាស់ប្តូរ។

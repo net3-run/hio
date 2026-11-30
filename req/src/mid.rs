@@ -190,13 +190,6 @@ impl RetryCfg {
     self
   }
 
-  /// Replaces the built-in transient predicate.
-  #[inline]
-  pub const fn with_retry_if(mut self, retry_if: fn(&ReqError) -> bool) -> Self {
-    self.retry_if = Some(retry_if);
-    self
-  }
-
   /// Maximum retries.
   #[inline]
   pub const fn max_retry(&self) -> u32 {

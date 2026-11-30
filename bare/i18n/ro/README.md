@@ -11,7 +11,7 @@ Driverul depinde doar de `core` și `alloc` și poate fi compilat direct cu `tar
 - Protejare anti-reutilizare prin generație: la eliberarea slotului, generația se incrementează; completările întârziate după anularea unui task sunt marcate ca expirate datorită neconcordanței de generație și nu lovesc slotul reutilizat.
 - Trezire fără pierderi: înainte de somn, se verifică în aceeași zonă critică atât eticheta de trezire, cât și contorul de completări; pentru așteptare scurtă se folosește `sevl`/`wfe`, pentru așteptare lungă `wfi` plus întrerupere inter-nucleu.
 - Funcții ortogonale: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` sunt independente; toate sunt dezactivate implicit și pot fi combinate liber pentru compilare pe `aarch64-unknown-none` și `x86_64-unknown-none`.
-- Cârlige modulare de domeniu: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` se atașează prin `BareDriver::set_*_hook` (sau `with_*_hook`); dacă lipsește un cârlig, funcția corespunzătoare returnează `Unsupported`, iar `cap()` dezactivează respectivul bit.
+- Hook-uri de domeniu plug-in: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` sunt montate prin `BareDriver::set_*_hook`; în lipsa hook-ului, capacitatea corespunzătoare returnează `Unsupported`, iar `cap()` dezactivează în consecință acea capacitate.
 - Verificare de apartenență a mânerului: mânerii de monitorizare a montării și a semnalelor conțin un identificator de deținător; dacă sunt utilizați de un alt driver, se returnează `InvalidInput`, prevenind operații pe sloturi neconexe.
 - Fără dependențe de biblioteca standard: erorile interne ale driverului implementează un `Display` scris manual și sunt convertite în `hio_trait::IoError`, păstrând codurile de stare originale ale dispozitivului; hook-urile de domeniu returnează direct `IoResult`, iar interfața publică nu expune enumerația internă de erori.
 
@@ -144,7 +144,7 @@ Cu `watch` activat se implementează `WatchDriver`.
 
 ### Cârlige de domeniu
 
-Cârligele de domeniu se stochează în driver sub forma `&'static dyn`; se atașează prin `set_*_hook` și se returnează driverul însuși în lanț prin `with_*_hook`. Cârligele neatașate fac ca apelurile corespunzătoare să returneze `Unsupported`, iar `IoDriver::cap()` curăță bitul aferent; constanta `CAP` reflectă în continuare funcțiile la compilare.
+Hook-urile de domeniu sunt toate stocate în driver sub forma `&'static dyn` și se montează cu `set_*_hook`. Hook-urile nemontate fac ca apelul corespunzător să returneze `Unsupported`, iar `IoDriver::cap()` șterge bitul corespunzător; constanta `CAP` reflectă în continuare caracteristicile de la compilare.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` și `volume_info` susțin `FsBulkDirDriver`; `mount_list` furnizează un instantaneu inițial pentru monitorizarea montării. Înregistrările de director sunt produse direct de stratul de volumi read-only la nivel de placă, fără a trece prin descriptori de bloc.
 - `MountWatchDriver` (`watch`): la prima deschidere, `mount_watch_open` semănează un instantaneu prin cârlig; placa raportează evenimentele hot-plug cu `inject_mount_event`, iar driverul actualizează instantaneul și trezește taskurile așteptătoare. Dacă un monitor are un backlog de peste 8 evenimente, se colapsează într-un singur `Overflow`; apelantul trebuie să recitească `mount_list`. Mânerul conține un identificator de deținător; înmânarea unui altui driver returnează `InvalidInput`.
@@ -162,8 +162,3 @@ Cârligele de domeniu se stochează în driver sub forma `&'static dyn`; se ata�
 
 `BareDoneItem` este un record `#[repr(C)]` de 16 octeți: `slot_key` indică înapoi slotul, `res` este numărul de octeți, mânerul sau starea negativă, `flag` este flag-ul de gata sau de ieșire. Starea negativă se mapează în `IoError`, păstrând codul original.
 
-## Dependențe și stare
-
-Depinde exclusiv de [hio_trait](https://crates.io/crates/hio_trait) și [hio_slab](https://crates.io/crates/hio_slab), ambele cu caracteristicile implicite dezactivate.
-
-Tabelele de sloturi de completare reutilizează `hio_slab::PagedSlab` și `InFlightSlot`; sloturile de semnale reutilizează `SignalTable`; cozile de evenimente pentru montare, consolă și directoare reutilizează `GenSlab` plus `VecDeque`. Verificarea generației și înlocuirea la trezire se implementează astfel o singură dată, în stratul comun, iar constrângerile `no_std` și `alloc` rămân neschimbate.

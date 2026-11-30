@@ -11,7 +11,7 @@ Drivverket avheng berre av `core` og `alloc`, og kan kompilerast direkte på `ta
 - Serietalet mot gjenbruk: ved frisetaking av slot aukar serietalet, seint komne fullføringar etter oppgåve-avbrot blir telde som utdaterte fordi serietalet ikkje stemmer, og treffar ikkje gjenbrukte slot.
 - Null-tap-vakking: før soving vert vakkingsserietalet og fullføringscounten validerte i same kritiske område, kort venting skjer med `sevl`/`wfe`, lang venting med `wfi` pluss inter-kjerne-interrupt.
 - Ortogonal eigenskapar: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` er kvar for seg; alle er av som standard, og kan kombinerast fritt ved kompilering til `aarch64-unknown-none` og `x86_64-unknown-none`.
-- Pluggbare domenehokkar: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monterast via `BareDriver::set_*_hook` (eller `with_*_hook`); ved mangel på hokk gir tilhørande evne `Unsupported`, og `cap()` slår av den eigenskapen.
+- Pluggbare fagkrok: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monterast via `BareDriver::set_*_hook`; når ein krok manglar, gjev tilsvarande evne `Unsupported`, og `cap()` slår også av evna.
 - Handtak-tilhøyring: monterings- og signal-lyttarhandtak bær ein eigaridentifisering, overgjeve til anna drivverk gir `InvalidInput`, og unngår feiloperasjonar på uavhengige slot.
 - Ingen avheng av standardbiblioteket: indre drivarfeil handskriver ein `Display`-implementasjon og konverterer til `hio_trait::IoError`, og bevarer den opphavlege statuskoden frå eininga; fagfeltshakar returnerer `IoResult` direkte, og det offentlege grensesnittet openber ikkje indre feilenum.
 
@@ -144,7 +144,7 @@ Med `watch` aktivert implementerast `WatchDriver`.
 
 ### Domenehokkar
 
-Domenehokkar er alle lagre som `&'static dyn` i drivverket, monterast med `set_*_hook` og returnerte kjedeform med `with_*_hook`. Umonterte hokkar gjer at tilhørande kall returnerer `Unsupported`, og `IoDriver::cap()` ryddar tilsvarande bit; `CAP`-konstanten speglar framleis kompilertidseigenskapar.
+Alle fagkrok lagra som `&'static dyn` i drivaren og monterast med `set_*_hook`. Umonterte krok gjev `Unsupported` for tilsvarande kall, og `IoDriver::cap()` ryddar tilsvarande bit; `CAP`-konstanten speglar framleis eigenskapar på kompileringstid.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` understøtter `FsBulkDirDriver`; `mount_list` gjer initialt snapskot for monteringslyttaren. Katalogposter produserast direkte av plates ber-aleen volüm-lag, ikkje via blokk-UTFORSKRIVAR.
 - `MountWatchDriver` (`watch`): `mount_watch_open` såar snapskot via hokken ved fyrste opning; plata rapporterer hotplug med `inject_mount_event`, drivverket oppdaterer snapskot og vekkar ventande oppgåver. Når éin lyttar har meir enn 8 ventande, faldast dei til éin `Overflow`, kaller bør gjenlesse `mount_list`. Handtak bær eigaridentifisering, overgjeve til anna drivverk gjev `InvalidInput`.
@@ -162,8 +162,3 @@ Domenehokkar er alle lagre som `&'static dyn` i drivverket, monterast med `set_*
 
 `BareDoneItem` er ein `#[repr(C)]`-post på 16 byte: `slot_key` peikar tilbake til slot, `res` er bytetall, handtak eller negativ status, `flag` er klar- eller avslutningsflagg. Negativ status mappast til `IoError`, originalkoden vert bevart.
 
-## Avhengingar og tilstand
-
-Berre avhengig av [hio_trait](https://crates.io/crates/hio_trait) og [hio_slab](https://crates.io/crates/hio_slab), begge med standardfunksjonar stengde.
-
-Fullføringsplattabellen gjenbrukar `hio_slab::PagedSlab` og `InFlightSlot`; signalplattar gjenbrukar `SignalTable`; montering-, konsoll- og kataloghendingskøar gjenbrukar `GenSlab` pluss `VecDeque`. Generasjonsvalidering og vekking/utskifting er difor berre implementert ein gong i det delte laget, med `no_std`- og `alloc`-avgrensingar uendra.

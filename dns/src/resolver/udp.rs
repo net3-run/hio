@@ -13,8 +13,7 @@ use hio_trait::{Clock, Domain, SockType, UdpDriver};
 use super::{Lookup, Resolver, reply_to_lookup};
 use crate::{
   cache::QueryKey,
-  codec::{MAX_PKT_LEN, QType, decode_reply, decode_txt_li, encode_query},
-  conf::normalize_name_into,
+  codec::{MAX_PKT_LEN, decode_reply, encode_query},
   error::{DnsError, Result},
 };
 
@@ -49,42 +48,6 @@ impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
         terminal_udp,
       )
       .await
-  }
-
-  /// Resolves the TXT records of `host`.
-  ///
-  /// TXT answers are not address answers, so they bypass the address cache and
-  /// are never stored; the caller receives every chunk of every record.
-  /// Concurrent TXT lookups are not coalesced.
-  ///
-  /// # Errors
-  ///
-  /// Returns [`DnsError::InvalidName`] for a malformed name, the negative and
-  /// truncation outcomes of a UDP attempt, and [`DnsError::Timeout`] when every
-  /// attempt expires.
-  pub async fn resolve_txt(&self, host: &str) -> Result<Vec<String>> {
-    let norm = normalize_name_into(host).ok_or(DnsError::InvalidName)?;
-    let key = QueryKey::from_normalized(norm.name.as_ref(), QType::Txt);
-    self
-      .retry_nameserver(
-        |nameserver| self.query_txt_once(&key, nameserver),
-        terminal_udp,
-      )
-      .await
-  }
-
-  /// Sends one TXT question to `nameserver` and parses one reply.
-  async fn query_txt_once(&self, key: &QueryKey, nameserver: SocketAddr) -> Result<Vec<String>> {
-    let id = self.next_id();
-    let (buf, n) = self.query_udp_exchange(key, nameserver, id).await?;
-    let reply = decode_txt_li(&buf.as_slice()[..n], id)?;
-    if reply.truncated {
-      return Err(DnsError::Truncated);
-    }
-    if reply.txt_li.is_empty() {
-      return Err(DnsError::NoRecord);
-    }
-    Ok(reply.txt_li)
   }
 
   /// Leases a datagram socket bound for `nameserver`.

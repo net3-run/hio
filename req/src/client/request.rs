@@ -114,36 +114,6 @@ impl StatusCode {
   pub const fn as_u16(self) -> u16 {
     self.0
   }
-
-  /// Whether the code is in the `1xx` range.
-  #[inline]
-  pub const fn is_informational(self) -> bool {
-    self.0 >= 100 && self.0 < 200
-  }
-
-  /// Whether the code is in the `2xx` range.
-  #[inline]
-  pub const fn is_success(self) -> bool {
-    self.0 >= 200 && self.0 < 300
-  }
-
-  /// Whether the code is in the `3xx` range.
-  #[inline]
-  pub const fn is_redirection(self) -> bool {
-    self.0 >= 300 && self.0 < 400
-  }
-
-  /// Whether the code is in the `4xx` range.
-  #[inline]
-  pub const fn is_client_error(self) -> bool {
-    self.0 >= 400 && self.0 < 500
-  }
-
-  /// Whether the code is in the `5xx` range.
-  #[inline]
-  pub const fn is_server_error(self) -> bool {
-    self.0 >= 500 && self.0 < 600
-  }
 }
 
 impl Display for StatusCode {

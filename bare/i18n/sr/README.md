@@ -11,7 +11,7 @@ hio backend za bare-metal i unikernel. Pozive operativnog sistema zamenjuje `Bar
 - Генерацијска ознака против повторног коришћења: при ослобађању слота се повећава ознака; касни завршетак после отказивања задатка, јер ознака не одговара, рачуна се као застарели завршетак и не погађа поново коришћени слот.
 - Нула губитака буђења: пре спавања, у истај критичкој зони, проверавају се генерацијска ознака буђења и бројач завршетака; кратко чекање користи `sevl`/`wfe`, дуго чекање користи `wfi` са међужарним прекидом.
 - Ортогоналне карактеристике: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` су међусобно независне; подразумевано су све искључене и могу се изабирани комбиновати за компилацију на `aarch64-unknown-none` и `x86_64-unknown-none`.
-- Прикључни доменски хук-ови: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` се прикључују преко `BareDriver::set_*_hook` (или `with_*_hook`); када хук не постоји, одговарајућа способност враћа `Unsupported`, а `cap()` такође искључује ту способност.
+- Ubacivi domenski hakovi: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` priključuju se putem `BareDriver::set_*_hook`; u slučaju da hak nedostaje, odgovarajuća sposobnost vraća `Unsupported`, a `cap()` zatvara tu sposobnost.
 - Верификација припадности ручке: ручке за праћење качења и сигнале носе ознаку власника; када се предају другом дриверу, враћа се `InvalidInput` и не долази до погрешне операције на несродним слотовима.
 - Bez zavisnosti od standardne biblioteke: interne greške drajvera ručno implementiraju `Display` i konvertuju se u `hio_trait::IoError`, čuvajući originalni kod statusa uređaja; domenski hakovi direktno vraćaju `IoResult`, a javni interfejs ne izlaže interne greške.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Доменски хук-ови
 
-Сви доменски хук-ови се чувају у дриверу у форми `&'static dyn`; прикључују се преко `set_*_hook`, врате дривер ланцано преко `with_*_hook`. Неприкључени хук чини одговарајући позив да врати `Unsupported`, `IoDriver::cap()` брише одговарајући бит; `CAP` константе и даље одражавају компилационе карактеристике.
+Svi domenski hakovi pohranjeni su u drajveru u obliku `&'static dyn` i priključeni su putem `set_*_hook`. Nepriključeni hakovi uzrokuju da odgovarajući pozivi vrate `Unsupported`, a `IoDriver::cap()` briše odgovarajući bit; konstanta `CAP` i dalje odražava funkcionalnost iz vremena kompajliranja.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` и `volume_info` подржавају `FsBulkDirDriver`; `mount_list` даје почетни снимак за праћење качења. Записнице директоријума директно производи ниво плоче са заједничким волуменом, не иде кроз блок дескриптор.
 - `MountWatchDriver` (`watch`): `mount_watch_open` при првом отварању користи хук за сејање снимка; плоче користе `inject_mount_event` за пријављивање топлотног убацивања/вађења, дривер ажурира снимак и буди чекајуће задатке. Када једно праћење има више од 8 догађаја у заостајању, они се спојавају у један `Overflow`; позивач треба поново да чита `mount_list`. Ручка носи ознаку власника; преношење другом дриверу враћа `InvalidInput`.
@@ -162,8 +162,3 @@ fn start() -> hio_trait::IoResult<()> {
 
 `BareDoneItem` је `#[repr(C)]` запис од 16 бајтова: `slot_key` указује назад на слот, `res` је број бајтова, ручка или негативно стање, `flag` је ознака спремноста или изласка. Негативно стање се мапира на `IoError`, оригинални код се чува.
 
-## Зависности и стање
-
-Zavisi isključivo od [hio_trait](https://crates.io/crates/hio_trait) i [hio_slab](https://crates.io/crates/hio_slab), oba sa isključenim podrazumevanim osobinama.
-
-Tabela slotova za završavanje ponovo koristi `hio_slab::PagedSlab` i `InFlightSlot`; signal slotovi ponovo koriste `SignalTable`; redovi za montiranje, konzolu i direktorijumska dešavanja ponovo koriste `GenSlab` uz `VecDeque`. Generacija validacije i zamena buđenja time se implementira samo jednom u deljenom sloju, `no_std` i `alloc` ograničenja ostaju nepromenjena.

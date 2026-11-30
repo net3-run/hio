@@ -11,7 +11,7 @@ Vadītāji ir atkarīgi tikai no `core` un `alloc`, un tos var tieši kompilēt 
 - Paaudzes kods pret atkalizlietošanu: slots atbrīvošanas laikā paaudzes kods tiek palielināts; pēc uzdevuma atcelšanas vēlu ieradusies pabeigšanas, jo paaudzes kods neatbild, tiek uzskatīta par novecojušu pabeigšanu un nesatikš atkalizlietoto slots.
 - Nulle zudumu modinājums: pirms miega tajā pašā kritiskajā zonā tiek pārbaudīts modinājuma paaudzes kods un pabeigšanas skaits; īsai gaidīšanai tiek izmantots `sevl`/`wfe`, garai gaidīšanai `wfi` kopā ar starpkodolu pārtraukumu.
 - Ortogonālas iezīmes: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` katrs atsevišķs; pēc noklusējuma visas ir izslēgtas, un tās var brīvi kombinēt kompilācijai uz `aarch64-unknown-none` un `x86_64-unknown-none`.
-- Izņemamas jomu tausti: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` tiek pieslēgti caur `BareDriver::set_*_hook` (vai `with_*_hook`); ja tausts nav pieslēgts, atbilstošā iespēja atgriež `Unsupported`, un `cap()` atbilstoši izslēdz šo iespēju.
+- Iespiejamie jomas kārķi: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` tiek piemontēti ar `BareDriver::set_*_hook`; ja kārķis trūkst, atbilstošā funkcija atgriež `Unsupported`, un `cap()` atbilstoši atspējo šo funkciju.
 - Roku piederības pārbaude: montāžas novērošanas un signālu novērošanas rokas nes īpašnieka identifikatoru; nododot tās citam vadītājam lietošanai, atgriež `InvalidInput`, neveidojot kļūdas nesavienotos slots.
 - Bez standarta bibliotēkas atkarības: vadītāju iekšējās kļūdu realizācijā `Display` tiek rakstīts manuāli un pārveidots par `hio_trait::IoError`, saglabājot ierīces sākotnējo stāvokļa kodu; jomas taustiņi tieši atgriež `IoResult`, publiskais interfeiss neatklāj iekšējos kļūdu uzskaitītājus.
 
@@ -144,7 +144,7 @@ Ieslēdzot `watch`, reāalizē `WatchDriver`.
 
 ### Jomu tausti
 
-Visi jomu tausti tiek saglabāti vadītājā `&'static dyn` formā; pieslēgti ar `set_*_hook`, ar `with_*_hook` ķēdes veidā atgriež vadītāju pašu. Nepieslēgti tausti padara atbilstošo izsaukumu atgriež `Unsupported`; `IoDriver::cap()` notīra atbilstošo bitu; `CAP` konstantes joprojām atspoguļo kompilācijas laika iezīmes.
+Jomas kārķi tiek saglabāti vadītājā `&'static dyn` formā un piemontēti ar `set_*_hook`. Nepiemontēts kārķis liek atbilstošajam izsaukumam atgriezt `Unsupported`, un `IoDriver::cap()` notīra atbilstošo bitu; `CAP` konstantes joprojām atspoguļo kompilācijas laika īpašības.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` un `volume_info` atbalsta `FsBulkDirDriver`; `mount_list` montāžas novērošanai sniedz sākotnēju nokrāsu. Kataloga ieraksti tiek tieši ražoti dēļa līmeņa lasāmo tomšu slāņa, neiet caur bloku deskriptoriem.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pirmo atvēršanu ar taustām sēklas nokrāsu; dēlis ar `inject_mount_event` ziņo par karstās ielikt/izņemt; vadītājs atjaunina nokrāsu un modina gaidījos uzdevumus. Ja viens novērotājs uzkrāj vairāk par 8 notikumiem, tie tiek salikti vienā `Overflow`; izsaucejamajam jāatlasa `mount_list`. Rokas nes īpašnieka identifikatoru; nododot citam vadītājam, atgriež `InvalidInput`.
@@ -162,8 +162,3 @@ Visi jomu tausti tiek saglabāti vadītājā `&'static dyn` formā; pieslēgti a
 
 `BareDoneItem` ir `#[repr(C)]` 16 baitu ieraksts: `slot_key` norāda uz slots; `res` ir baitu skaits, roka vai negatīvs stāvoklis; `flag` ir gatavības vai iziešanas karognīši. Negatīvie stāvokļi tiek kartēti uz `IoError`; sākotnējie kodi tiek saglabāti.
 
-## Atkarības un stāvoklis
-
-Atkarīgs tikai no [hio_trait](https://crates.io/crates/hio_trait) un [hio_slab](https://crates.io/crates/hio_slab), abiem ar izslēgtām noklusētajām iezīmēm.
-
-Pabeigšanas slotu tabulas atkārtoti izmanto `hio_slab::PagedSlab` un `InFlightSlot`; signālu sloti atkārtoti izmanto `SignalTable`; karšanas, konsoles un kataloga notikumu rindas atkārtoti izmanto `GenSlab` un `VecDeque`. Paaudzes validācija un pamošanas aizvietošana tāpēc tiek realizētas tikai reizi kopīgajā slānī, `no_std` un `alloc` ierobežojumi nemainās.

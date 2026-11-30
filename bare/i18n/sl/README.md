@@ -11,7 +11,7 @@ Gonilniki so odvisni le od `core` in `alloc` in se lahko neposredno preprevodejo
 - Generacijska zaščita pred ponovno uporabo: ob sprostitvi vrstice se poveča generacija, zamudno dokončanje po preklicu naloge se zaradi neujemanja generacije obravnava kot zastalo dokončanje in ne zadene ponovno uporabljene vrstice.
 - Brez izgube budjenja: pred spanjem se v isti kritični coni preveri generacija budjenja in števec dokončanj, kratko čakanje uporablja `sevl`/`wfe`, dolgo čakanje pa `wfi` skupaj z medjedrsko prekinitvijo.
 - Pravokotne lastnosti: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` so vse neodvisne; privzeto so vse izklopljene, poljubne kombinacije pa se lahko preprevodejo za `aarch64-unknown-none` in `x86_64-unknown-none`.
-- Vtične področne kljuge: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` se priključejo prek `BareDriver::set_*_hook` (ali `with_*_hook`); ob manjkajoči kljuki ustrezna zmogljivost vrne `Unsupported`, `cap()` pa ustrezno izklopi to zmogljivost.
+- Vtični kavlji domene: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` se pripnejo prek `BareDriver::set_*_hook`; ob manjkajočem kavlju ustrezna zmožnost vrne `Unsupported`, `cap()` pa s tem izklopi tudi to zmožnost.
 - Preverjanje pripadnosti roča: roči za spremljanje namestitve in signalov nosijo identifikator lastnika, ob predaji drugemu gonilniku vrnejo `InvalidInput`, zato ne morejo zmotno delovati na tuji vrstici.
 - Brez odvisnosti od standardne knjižnice: notranje napake gonilnika so ročno implementirane prek `Display` in pretvorjene v `hio_trait::IoError`, ohranijo pa izvorne statusne kode naprave; domenske kljuke neposredno vrnejo `IoResult`, javni vmesniki pa ne razkrijejo notranjih naštevnih tipov napak.
 
@@ -144,7 +144,7 @@ Ob vklopu `watch` se implementira `WatchDriver`.
 
 ### Področne kljuge
 
-Področne kljuge so vse shranjene v gonilniku v obliki `&'static dyn`, priključejo se s `set_*_hook`, s `with_*_hook` pa verižno vrnejo samega gonilnika. Ne priključena kljuka povzroči, da ustrezen klic vrne `Unsupported`, `IoDriver::cap()` pa počisti ustrezen bit; konstanta `CAP` še naprej odraža lastnosti ob prevajanju.
+Kavlji domene so shranjeni v gonilniku v obliki `&'static dyn` in se pripnejo z `set_*_hook`. Nepripnjeni kavlji povzročijo, da ustrezni klic vrne `Unsupported`, `IoDriver::cap()` pa počisti ustrezni bit; konstanta `CAP` še vedno odraža značilnosti v času prevajanja.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` in `volume_info` podpirata `FsBulkDirDriver`; `mount_list` zagotovi začetno kopijo za spremljanje namestitve. Vnosi imenika nastanejo neposredno v ploščni samo za branje plasti volumnov, ne skozi blokovske deskriptorje.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ob prvem odpiranju s kljuko zaseje kopijo; plošča s `inject_mount_event` prijavi tople vtačanja/odstranjevanja, gonilnik posodobi kopijo in zbudi čakajoče naloge. Če se pri enem spremljanju kopiči več kot 8, se zgrbnijo v en `Overflow`, klicatelj pa naj ponovno prebere `mount_list`. Ročaj nosi identifikator lastnika, ob predaji drugemu gonilniku vrne `InvalidInput`.
@@ -162,8 +162,3 @@ Področne kljuge so vse shranjene v gonilniku v obliki `&'static dyn`, priključ
 
 `BareDoneItem` je zapis 16 bajtov `#[repr(C)]`: `slot_key` kaže nazaj na vrstico, `res` je število bajtov, ročaj ali negativno stanje, `flag` pa je zastavica pripravljenosti ali zaključka. Negativno stanje se preslika v `IoError`, izvirna koda pa se ohrani.
 
-## Odvisnosti in stanje
-
-Odvisno le od [hio_trait](https://crates.io/crates/hio_trait) in [hio_slab](https://crates.io/crates/hio_slab), oba z onemogočenimi privzetimi funkcijami.
-
-Tabela zaključitvenih rež ponovno uporablja `hio_slab::PagedSlab` in `InFlightSlot`; signalne reže ponovno uporabljajo `SignalTable`; čakalne vrste za priklop, konzolo in dogodke imenika ponovno uporabljajo `GenSlab` in `VecDeque`. Preverjanje generacije in zamenjava prebujanja sta zato izvedena le enkrat v skupni plasti, omejitve `no_std` in `alloc` pa ostanejo nespremenjene.

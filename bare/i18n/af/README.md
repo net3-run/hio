@@ -11,7 +11,7 @@ Die togter berus slegs op `core` en `alloc` en kan direk op `target_os = "none"`
 - Kode-hergebruikverhulling: by slot-vrystelling word die kode verhoog; vertraagde voltooiings na taak-kansellering word as verouderde voltooiings getel omdat die kode nie ooreenkom nie, en tref nie 'n hergebruikte slot nie.
 - Verlieslose wekking: voor slaap word die wekkode en voltooitelling in dieselfde kritieke area geverifieer; kort wagte gebruik `sevl`/`wfe`, lang wagte gebruik `wfi` met inter-kern onderbrekings.
 - Ortogonale kenmerke: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` is elk onafhanklik; standaard almal uit, en kan willekeurig gekombineer word om op `aarch64-unknown-none` en `x86_64-unknown-none` te kompileer.
-- Uitskeibare domeinhakes: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` word gemonteer via `BareDriver::set_*_hook` (of `with_*_hook`); sonder 'n haak gee die ooreenstemkende koningsvermoë `Unsupported` terug, en `cap()` sluit ook daardie koningsvermoë toe.
+- Inpropbare domeinhake: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` word deur `BareDriver::set_*_hook` gemonteer; wanneer 'n haak ontbreek, gee die ooreenstemmende vermoë `Unsupported` terug, en `cap()` sal daardie vermoë ook daarmee saam sluit.
 - Handvatsel-eienaarskapsverifikasie: montage-waarneming en signaal-waarneming handvatsels dra 'n eienaarsidentifikasie; wanneer vir 'n ander togter gebruik word, word `InvalidInput` teruggegee, wat onbedoelde operasie op ongerelateerde slots voorkom.
 - Geen standaardbibliotek-afhanklikheid nie: stuurprogram-intern foutimplementasies skryf handmatig `Display` en omskakel na `hio_trait::IoError`, bewaar toestelle se ruwe statuskode; domeingehookte retour direk `IoResult`, en die openbare koppelvlak bloot nie binnese foutenumerasies nie.
 
@@ -144,7 +144,7 @@ Wanneer `watch` geaktiveer is, word `WatchDriver` geïmplementeer.
 
 ### Domeinhakes
 
-Domeinhakes word almal as `&'static dyn` binne die togter gestoor, gemonteer met `set_*_hook`, en `with_*_hook` keur die togter self in 'n ketting terug. Ongemonteerde hakes laat ooreenstemkende aanroepe `Unsupported` teruggee; `IoDriver::cap()` skrap die ooreenstemkende bit; `CAP`-konstantes weerspieël nog steeds compiletied-kenmerke.
+Domeinhake word almal in die vorm `&'static dyn` in die drywer gestoor en met `set_*_hook` gemonteer. Onopgemonteerde hake laat die ooreenstemmende oproepe `Unsupported` teruggee; `IoDriver::cap()` sal die ooreenstemmende bis verwyder; die `CAP`-konstante weerspieël steeds die kompileertyd-eienskappe.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` en `volume_info` ondersteun `FsBulkDirDriver`; `mount_list` verskaf die initiale foto vir montage-waarneming. Gidsrekords word direk deur die boordvlak se leë-alleen-volumelaag gegenereer, gaan nie deur blok-deskriptors nie.
 - `MountWatchDriver` (`watch`): `mount_watch_open` saai 'n foto met die hake by die eerste oopmaak; die boord meld warm-stek met `inject_mount_event`, en die togter dateer die foto en wek wagtake. As een waarneming se opgehou meer as 8 is, word dit in 'n enkele `Overflow` saamgevat; die aanroeper moet `mount_list` herlees. Handvatsels dra 'n eienaarsidentifikasie; vir 'n ander togter word `InvalidInput` teruggegee.
@@ -162,8 +162,3 @@ Domeinhakes word almal as `&'static dyn` binne die togter gestoor, gemonteer met
 
 `BareDoneItem` is 'n `#[repr(C)]` 16-bate rekord: `slot_key` wys terug na die slot, `res` is bataantal, handvatsel of negatiewe status, `flag` is gereedheid- of uitstaptogvlag. Negatiewe status word na `IoError` gemap; die oorspronklike kode word bewaar.
 
-## Afhanklikhede en toestand
-
-Afhang slegs van [hio_trait](https://crates.io/crates/hio_trait) en [hio_slab](https://crates.io/crates/hio_slab), albei met verstekken eienskappe uit.
-
-Voltooi-slot-tabels hergebruik `hio_slab::PagedSlab` en `InFlightSlot`; sein-slotte hergebruik `SignalTable`; mount-, konsol- en gidsgebeurtenis-resies hergebruik `GenSlab` by `VecDeque`. Generasie-validasie en wekking-vervanging word dus slegs een keer in die gedeelde laag geïmplementeer; `no_std`- en `alloc`-beperkings bly ongewysig.

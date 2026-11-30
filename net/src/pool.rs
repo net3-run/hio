@@ -70,13 +70,6 @@ impl NetBufPoolCfg {
     self
   }
 
-  /// Sets the policy of the local arena pool.
-  #[inline]
-  pub const fn with_local_cfg(mut self, cfg: PoolCfg) -> Self {
-    self.local_cfg = cfg;
-    self
-  }
-
   /// Number of buffers the driver pool holds.
   #[inline]
   pub const fn driver_buf_cap(&self) -> u16 {

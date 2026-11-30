@@ -11,7 +11,7 @@ Driveren afhænger kun af `core` og `alloc` og kan kompileres direkte på `targe
 - Epoke-beskyttelse mod genbrug: når et slot frigives, inkrementeres epoken; for sent ankomne fuldførelser efter annullering af en opgave regnes som ugyldige, fordi epoken ikke stemmer, og de rammer ikke et genbrugt slot.
 - Væk uden tab: før søvn valideres vække-epoke og fuldførelsessætning i samme kritiske sektion; kort vent bruger `sevl`/`wfe`, lang vent bruger `wfi` plus inter-core-interruption.
 - Ortogonale funktioner: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` er hver især uafhængige; alle er slukket som standard og kan kombineres vilkårligt til kompile til `aarch64-unknown-none` og `x86_64-unknown-none`.
-- Udskiftelige områdehænger: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monteres via `BareDriver::set_*_hook` (eller `with_*_hook`); mangler hængen, returnerer den pågældende evne `Unsupported`, og `cap()` slukker også for evnen.
+- Udskiftelige domænehooks: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monteres via `BareDriver::set_*_hook`; når et hook mangler, returnerer den tilsvarende kapacitet `Unsupported`, og `cap()` deaktiverer også den pågældende kapacitet.
 - Håndtags-ejerskabsvalidering: mount-overvågning- og signal-overvågningshåndtag bærer en ejeridentifikation; overrastes de til en anden driver, returneres `InvalidInput`, så de ikke ved en fejl betjener fremmede slots.
 - Ingen afhængighed af standardbibliotek: driverinterne fejl implementerer håndskrevet `Display` og konverteres til `hio_trait::IoError`, hvorpå enhedens oprindelige statuskode bevares; domænehooks returnerer direkte `IoResult`, og den offentlige grænseflade udstiller ikke interne fejl-enumere.
 
@@ -144,7 +144,7 @@ Når `watch` er aktiveret, implementeres `WatchDriver`.
 
 ### Områdehænger
 
-Alle områdehænger gemmes i driveren som `&'static dyn`, monteres med `set_*_hook` og kæder sig tilbage til driveren med `with_*_hook`. En ikke-monteret hænger får den tilsvarende kald til at returnere `Unsupported`, og `IoDriver::cap` rydder den tilsvarende bit; `CAP`-konstanter afspejler stadig kompilertidens funktioner.
+Alle domænehooks opbevares i driveren som `&'static dyn` og monteres via `set_*_hook`. Når et hook ikke er monteret, returnerer det tilsvarende opkald `Unsupported`, og `IoDriver::cap()` rydder den tilsvarende bit; `CAP`-konstanterne afspejler stadig kompileringstidspunktsfunktioner.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` understøtter `FsBulkDirDriver`; `mount_list` leverer startsnapshot til mount-overvågning. Filsystemposter produceres direkte af board-niveaus read-only-volumelag og går ikke gennem blokdeskriptorer.
 - `MountWatchDriver` (`watch`): `mount_watch_open` frøer snapshot med hængen ved første åbning; boardet rapporterer hotplug via `inject_mount_event`, og driveren opdaterer snapshot og vækker ventende opgaver. Når en enkelt overvågning har over 8 hændelser i kø, foldes de til én `Overflow`, og kaldersiden bør genlæse `mount_list`. Håndtaget bærer ejeridentifikation; overrastes det til en anden driver, returneres `InvalidInput`.
@@ -162,8 +162,3 @@ Alle områdehænger gemmes i driveren som `&'static dyn`, monteres med `set_*_ho
 
 `BareDoneItem` er en 16-bytes-optegning med `#[repr(C)]`: `slot_key` peger tilbage til slottet, `res` er byteantal, håndtag eller negativ status, og `flag` er klarheds- eller afslutningsmærke. Negativ status mapperes til `IoError` med bevaring af oprindelig kode.
 
-## Afhængigheder og tilstand
-
-Afholder kun til [hio_trait](https://crates.io/crates/hio_trait) og [hio_slab](https://crates.io/crates/hio_slab), begge med standardfeatures deaktiveret.
-
-Fuldførelsesslot-tabeller genbruger `hio_slab::PagedSlab` og `InFlightSlot`; signalslots genbruger `SignalTable`; mount-, konsol- og katalogbegivenhedskøer genbruger `GenSlab` plus `VecDeque`. Generationsvalidering og vækkereplacement implementeres derfor kun én gang i det delte lag; `no_std`- og `alloc`-betingelserne forbliver uændrede.

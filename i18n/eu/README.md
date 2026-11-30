@@ -6,12 +6,28 @@ Exekuzio-nukleo bakoitzak berezko gertaera-zikloa eta memoria-pila modu independ
 
 ## Ezaugarri nagusiak
 
-- Nukle bakarreko aginte muturrera: 56 byteko zenbaketa-biaseko karga-burua, 2 KB-ko prest-errenka finkoa inbasiozko gainditze-zerrendarekin, 4 KB-ko bit-maparen gerakak denbora-erloia; nukle bakarraren memoria egoerako 64 KB baino gutxiago, bide-beroan atomiko instrukzio zero.
+- Nukleo bakarreko eskedatzea: 56 byte-ko kontadore-hestetako lanburu-burua, 2 KB-ko finko prest-zirklua gainaztur-zerrenda intrusiboarekin konbinatuta, 4 KB-ko bit-mapen denbora-zerra mailakatua; nukleo bakoitzeko memorian bizi dena 64 KB-ren azpitik, bide beroan atomo-instrukziorik ez.
 - Orri fisikoen berreskuramendu malgua: 4 KB-ko mikro-orrien bit-mapa bikoitzeko slot-taula, belaunaldi monotonoaren muga beherakoa akats-tantorriak saihesteko; orri-linia bost mailako buffer-pila urrats-urritsuarekin memoria fisikoa automatikoki itzultzen du; ehun milaka konekta libre erabiltzaile-egoerako memoria 13 MB baino gutxiago.
 - Jatorrizko plataforma-osoko gidatzaileak: Linux-ek kernel modernoetan (5.1+) `io_uring` erabiltzen du lehenetsita, kernel-deskarga mantenduz; kernel zaharretan edo konteyner mugatuetan `epoll`-ra itzulera automatikoa egiten du; `RuntimeBuilder::backend` / `Backend` edo `HIO_LINUX_BACKEND` zehaztu daitezke, eta `Runtime::backend()` bidez benetako backend kontsulta daiteke; macOS zentro handi/txikien zerbitzu-mailak eta gertaera-byte iragarkiak egokitzen ditu; Windows zero-byte bizitza-egiaztapena eta thread-gabeko sarrera-irteera eraztunak batzen ditu. Plataformen bakoitza pakete independenteetan bereizita konpilatzen da.
 - Plataforma-ordezkako doikuntza adaptiboa: eraikitzean potentzia baxua, cgroup CPU kotak eta NUMA nodo lokalak detektatzen dira; automatikoki interrupt-itxarona erabiltzen da, kernel-en polling thread-a saihesten da eta nodo lokalean eraztun-ilarak esleitzen dira; blokeatutako thread-ak platformaren arabera jaitsi egiten dira (macOS atzeko zerbitzu-maila, Windows EcoQoS, Linux energia-efizientziako zentro multzora mugatuta); `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL` gainiruzteko erabil daitezke.
 - Ahalmenen zatiketa ortogonala: sare-oinarrizkoa, fluxu-transmisioa, datagramak, sarbide-lokaleko socketak, fitxategi irakurketa-idazketa, domeinu-izenen ebazpena, transmisioa enkriptatua eta htx-eskariak elkarrekiko desegin daitezke; ahalmenak beharrazoera arabera gaitu; erabil ez den modulua zero konpilazio-kostua.
 - Jabetzaren mailegu purua: stack guztia jabetzaren mailegu eta kudeatutako bideko zero-kopia modeloan oinarritua; fluxu enkriptatuak buffer bikoitzik gabe in-situ enkriptatze/deskriptatzean eta kernel-deskarga eusten; eskari-motorra gune-zenbaketa inline eta hitz-zabalbeheko bektore-scan erabiltzen ditu.
+
+## Prestazio-ebaluazioa
+
+11 benetako maquinatan, `tokio`, `smol`, `compio`, `monoio` eta hamaika kanal-, ilara- eta byte-bufereko liburutegiekin berdintsu konparatuta, Linux (x86_64, aarch64), macOS eta Windows barne hartuta; guztira 100 konparagarriko eszenatoki.
+
+Hobetsi onenarekiko geometriazko batez besteko azelerazio-erlazioa (1 baino handiagoa bada, hio azkarragoa da):
+
+| Plataforma | Makina-kopurua | Azelerazio-erlazioa |
+|---|---:|---:|
+| Linux x86_64 | 6 | 1.1 |
+| Linux aarch64 | 2 | 1.2 |
+| macOS aarch64 | 1 | 1.4 |
+| Windows x86_64 | 1 | 1.6 |
+| Windows aarch64 | 1 | 1.5 |
+
+Sinkronizazio-printzioak, domain-izenen ebazpena, seinaleak, denbora-pizgarriak eta lanen jaiotzea nabarmen aurreratuak dira; sare-pakete txikien ekoia eta slot-taulak oraindik atzeran daude, aldea eta hobetpenak [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)-n erregistratuta daude. Sailkapen-txostenak, eszena bakoitzeko konparaketa eta makina bakoitzeko xehetasunak [Ebaluazio-txostena](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)-n aurkitzen dira.
 
 ## Paketeen egitura gerakakoa
 
@@ -28,7 +44,7 @@ Proiektuak 31 lane-gune kide ditu: sei mailak eta POSIX oinarrizko maila guztira
 
 ## Erabilera eta interfazeak
 
-Zeregin banaketa xehetsia eta arkitektura eboluzioa [issue/index.md](https://atomgit.com/net3/hio/blob/main/issue/index.md) dokumentuan ikus daitezke; runtime arteko oinarrizko baloraketa eta txostenak [hio_bench](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) dokumentuan.
+Lanen zatiketa eta arkitektura-eboluzioa [issue](https://atomgit.com/net3/hio/tree/main/issue)-n ikus daiteke. Ate-paketearen izena `hio_runtime` da, eta liburutegiaren izena `hio`.
 
 Aurrealdea lehenetsitako moduan `macro` besterik ez pizten du; beheragoko nukleo bakarreko adibideak `req` ezaugarria piztea behar du (implizituki `tcp`, `dns`, `tls`, `fs` sartzen ditu), eta nukleo anitzeko adibideak `tcp` piztea behar du.
 

@@ -8,7 +8,7 @@
 use core::{
   future::Future,
   iter::FusedIterator,
-  ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign},
+  ops::{BitAndAssign, BitOr, BitOrAssign},
 };
 
 use crate::{IoDriver, IoResult};
@@ -224,15 +224,6 @@ impl BitOrAssign for SignalSet {
   #[inline]
   fn bitor_assign(&mut self, rhs: Self) {
     *self = self.union(rhs);
-  }
-}
-
-impl BitAnd for SignalSet {
-  type Output = Self;
-
-  #[inline]
-  fn bitand(self, rhs: Self) -> Self {
-    self.intersect(rhs)
   }
 }
 

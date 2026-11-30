@@ -37,7 +37,7 @@ pub use chan::{
 };
 pub use error::SignalError;
 pub use flag::{
-  ReloadFlag, ShutdownFlag, SignalWatch, watch_control_with, watch_ctrl_c_with, watch_reload_with,
+  ReloadFlag, ShutdownFlag, SignalWatch, watch_control_with, watch_reload_with,
   watch_shutdown_all_with, watch_shutdown_with, watch_with,
 };
 pub use signal::{

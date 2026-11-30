@@ -88,3 +88,48 @@ YQlpsVE2g9Eu3l1ML69VEA # File Handles
 RjGFRnDgdU33x08P8enAmA `BlockFile::from_owned_fd` wraps a descriptor; with `cloned_fd`, in-flight operations each hold an `Rc<OwnedFd>`; `detach_fd` detaches the descriptor before closing; `belongs_to` determines whether the handle belongs to the current driver.
 Qy3abZg5ZZJNq85l_9wQaA # Driver Operations
 JYGkLve3AwwxtM5Ap2AUAw `FsBlockHost` abstracts the backend loop and disk pool; generic functions in `hio_fsblock::op` such as `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, and `fs_read_dir` submit requests to the pool and return complete `FsDriver`/`FsExtDriver` implementations.
+@README.md/en/eKe5GBjJXPeA7zaasakRuQ
+FNIFNtX2m8tJgLxchEMvsg # hio_fsblock
+bvAQgU6PAGg49YLdp9m8EA A blocking file engine shared by hio readiness-based backendsbin and reused by Linux `epoll` and macOS `kqueue`: a lazily started single-worker-thread disk pool, file handles that are cancellation-safe across threads, and generic implementations of `FsDriver` and `FsExtDriver`.
+IvEKzpwoi2ZbhxgDN6h1XQ Readiness loops cannot directly drive regular files, so all potentially blocking calls are handed off to the disk pool's worker thread. With the engine centralized in one place, the two backends retain only their event loops and readiness tablesbin and no longer each carry a copy of the filesystem code.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+zpJrxFoO6-s8CWoZyAlCzQ Lazily started disk pool: `FsPool` creates its sole worker thread only on the first file operation, so a purely network loop occupies neither a disk thread nor ring memory; `start_with_hook` can request an execution class or core binding when the worker thread starts.
+UAXfnPfwCINHNX5gTiQ8mA Drain hooks: `FsPool` implements both `hio_posix::aux::AuxDrain` and `hio_trait::AuxDrain`, so a readiness loop can drain completed items before sleeping through either contract.
+azvuerRedBiyH8osEZCrpQ Single-cache-line ring slots: the core and worker thread hand off tasks through two 128 B-aligned single-producer/single-consumer rings, and `FsOp`, `SubJob`, and `DoneJob` are all confined to a single cache line.
+98plxpFE7nbZZc9SsSlmKQ Cancellation-safe handles: `BlockFile` shares descriptors via `Rc<OwnedFd>`; when a future is dropped, in-flight operations still pin the descriptor, and only the last owner actually closes it.
+XPsJRY6J9h-L8VGdKbRlMA Buffers stay on their owning core: disassembled buffers are rebuilt and released by the [hio_slab](https://docs.rs/hio_slab) restore guards on completion or cancellation; abandoned payloads are parked next to the slot and are always destructed on the core that created them.
+De_ckxn7T_akLggCCoMhDg Unified file contract: `FsBlockHost` abstracts the backend loop and disk pool; the `op` module generically implements open/read/write/sync/alloc/advise/stat, directory operations, scatter/gather reads and writes, byte-range locks, and link operations.
+9FZJb-6EHJQps7F8EOxguA Append-write semantics: scatter/gather writes on append handles go through `writev`; `O_APPEND` is not discarded on XNU because of `pwritev`, and the offset argument does not overwrite existing content.
+McoLDMVnP0hEkhnP53XDcg Platform differences are localized: Linux and Darwin differences such as `sync`, `alloc`, `advise`, and `O_DIRECT`/`F_NOCACHE` remain in `cfg` branches within `hio_posix`; this crate handles only scheduling and handle lifetimes.
+CKU7q6XlSFSJfryah5zwWg # Feature Gates
+LImL_f4cKfzqC-GxSCTwtw | Feature name | Also enables | Added capability |
+v5yJ9ozo-mDWYuFTDsCSAQ | Default empty feature | None | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+jeR5Tp0qPcVfAHNKvvdAgw Non-Unix targets compile no modules, but the crate still builds normally, which facilitates whole-workspace slice checks.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+gkv0lSwm6EFvOihf4s-woA `src/lib.rs`: module organization and platform gating.
+hIOsDmOv3LYYuc7U6uUOZQ `src/pool.rs`: lazily started disk pool, two SPSC rings, submission, cancellation, reclamation, and worker thread.
+f4LsrkLr49h0-f3Z3o1jtQ `src/file.rs`: `BlockFile` handles that share descriptors across cancellation.
+XDwHCpeGxkUKB5zy5DCCwg `src/op.rs`: `FsBlockHost`, generic `FsDriver`/`FsExtDriver` operation implementations, and the `fs_driver_impl!` / `fs_ext_driver_impl!` macros used for backend forwarding.
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wu6Tucqp9Xg8O1KjQAG9WA use hio_fsblock::FsPool;
+Z5d_uXtlbTMaBoBeIEhntA use hio_trait::{IoResult, RemoteWake};
+nE-dKZ2r28Q1hyzFV7pu2Q /// Minimal wake handle: used by the disk pool to wake its owning event loop after an operation completes.
+ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
+9qyCM6a-RK-4QWDOKX2wqA struct Wake;
+ruN3kMjZSK8zx19iLmMttg impl RemoteWake for Wake {
+LtBYUPX50P70HMdX9GAhUQ fn wake(&self) -> IoResult<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+UHWWtpzMGbYPY-O0FeY4mA fn main() -> IoResult<()> {
+VppDlzNM4YsL3tht7lT1uA // Construction starts the worker thread; subsequent file operations are all submitted to the two SPSC rings.
+i2CIOR7veI11eXGVWchE8Q let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+UcIhS7QGvWwbpgnsVUN7bg assert_eq!(pool.in_flight_cnt(), 0);
+99AL278acmYsYUI1kfSs3Q assert!(!pool.has_dirty_reclaim());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+yDIoU4_UdzwOrdurYtLieA # Disk Pool
+xsndQCxU_3w-V4nVLxI42g `FsPool::start` starts the sole worker thread, and `start_with_hook` can run an execution class or bind a core when the worker thread starts; `submit` and `submit_batch` return `FsFuture`, and dropping the future cancels it. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt`, and `worker_qos` expose runtime status, while `reclaim_idle` reclaims idle slots.
+YQlpsVE2g9Eu3l1ML69VEA # File Handles
+RjGFRnDgdU33x08P8enAmA `BlockFile::from_owned_fd` wraps a descriptor; with `cloned_fd`, in-flight operations each hold an `Rc<OwnedFd>`; `detach_fd` detaches the descriptor before closing; `belongs_to` determines whether the handle belongs to the current driver.
+Qy3abZg5ZZJNq85l_9wQaA # Driver Operations
+JYGkLve3AwwxtM5Ap2AUAw `FsBlockHost` abstracts the backend loop and disk pool; generic functions in `hio_fsblock::op` such as `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, and `fs_read_dir` submit requests to the pool and return complete `FsDriver`/`FsExtDriver` implementations.

@@ -11,7 +11,7 @@ Riešenie závisí len na `core` a `alloc` a dá sa priamo kompilovať na `targe
 - Číslo generácie proti opätovnému použitiu: pri uvoľnení slotu sa číslo generácie zvýši; oneskorené dokončenia po zrušení úlohy sa kvôli neshode generácie počítajú ako zastarané a nezasia opäť použité sloty.
 - Prebudenie bez straty: pred spánkom sa v rovnakom kritickom úseku overí generácia prebuzenia a počet dokončení; krátke čakanie používa `sevl`/`wfe`, dlhé čakanie `wfi` spolu s medzijadrovým prerušením.
 - Ortogonálne vlastnosti: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` sú navzájom nezávislé; predvolane sú všetky vypnuté, dajú sa ľubovoľne kombinovať a kompilovať pre `aarch64-unknown-none` aj `x86_64-unknown-none`.
-- Zapojiteľné doménové háčiky: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` sa pripájajú cez `BareDriver::set_*_hook` (alebo `with_*_hook`); ak chýba háčik, príslušná schopnosť vráti `Unsupported` a `cap()` tú schopnosť vypne.
+- Zásuvné doménové hooky: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` sa registrujú cez `BareDriver::set_*_hook`; ak hook chýba, príslušná schopnosť vráti `Unsupported` a `cap()` následne túto schopnosť tiež vypne.
 - Overenie vlastníctva úchytu: úchyt pre monitorovanie pripojení a monitorovanie signálov nese identifikátor vlastníka; ak sa prenesie do iného riešenia, vráti sa `InvalidInput` a nedôjde k omylnému zásahu do nesúvisiacich slotov.
 - Žiadna závislosť na štandardnej knižnici: interná implementácia chýb v ovladači má ručne implementované `Display` a prevedie sa na `hio_trait::IoError`, pričom sa zachovávajú pôvodné stavové kódy zariadenia; doménové háky vracejú priamo `IoResult`, verejné rozhranie neodhaluje internú chybovú enumeráciu.
 
@@ -144,7 +144,7 @@ Po zapnutí `watch` implementuje `WatchDriver`.
 
 ### Doménové háčiky
 
-Doménové háčiky sa v riešení ukladajú v tvare `&'static dyn`, pripájajú sa cez `set_*_hook`, reťazovo vracajú riešenie cez `with_*_hook`. Nepripojený háčik spôsobí, že príslušné volanie vráti `Unsupported`; `IoDriver::cap()` odpíše príslušný bit; konštanta `CAP` naďalej odráža kompilačné vlastnosti.
+Doménové hooky sa v driveri ukladajú vo forme `&'static dyn` a registrujú sa pomocou `set_*_hook`. Neregistrované hooky spôsobia, že príslušné volanie vráti `Unsupported`; `IoDriver::cap()` vymaže príslušný bit; konštanta `CAP` stále odráža vlastnosti dostupné v čase kompilácie.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` a `volume_info` podporujú `FsBulkDirDriver`; `mount_list` poskytne počiatočný snímkom pre monitorovanie pripojení. Záznamy adresára produkuje len čitateľná vrstva zväzu dosky, nejdú cez blokový deskriptor.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pri prvom otvorení osiaje snímkom cez háčik; doska nahlasuje horúce výbery cez `inject_mount_event`, riešenie aktualizuje snímok a prebudí čakajúce úlohy. Ak hromadenie jedného monitorovania presiahne 8, preloží sa na jeden `Overflow`, volajúci by mal opätovne prečítať `mount_list`. Úchyt nese identifikátor vlastníka, prenesenie do iného riešenia vráti `InvalidInput`.
@@ -162,8 +162,3 @@ Doménové háčiky sa v riešení ukladajú v tvare `&'static dyn`, pripájajú
 
 `BareDoneItem` je 16-bajtový záznam `#[repr(C)]`: `slot_key` odkazuje späť na slot, `res` je počet bajtov, úchyt alebo záporný stav, `flag` je značka hotovosti alebo ukončenia. Záporný stav sa mapuje na `IoError`, pôvodný kód sa zachováva.
 
-## Závislosti a stav
-
-Závisí výhradne na [hio_trait](https://crates.io/crates/hio_trait) a [hio_slab](https://crates.io/crates/hio_slab), pri ktorých sú vypnuté predvolené vlastnosti.
-
-Tabuľka kompletačných slotov opäť využíva `hio_slab::PagedSlab` a `InFlightSlot`; signálové sloty opäť využívajú `SignalTable`; fronty udalostí pre montovanie, konzolu a adresáre opäť využívajú `GenSlab` a `VecDeque`. Generačné overovanie a náhrada prebúdzania sa teda implementujú len raz v zdieľanej vrstve, obmedzenia `no_std` a `alloc` zostávajú nezmenené.

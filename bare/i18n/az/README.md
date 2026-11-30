@@ -11,7 +11,7 @@ Draqver yalnız `core` və `alloc`-dan asılıdır və `target_os = "none"` üz�
 - Nəsil nömrəsi yenidən istifadədən qorunur: slot sərbəst buraxıldıqda nəsil nömrəsi artırılır, tapşırıq ləğv edildikdə gecikmiş tamamlanma nəsil nömrəsinin uyğun olmaması səbəbindən köhnə tamamlanma kimi sayılır, yenidən istifadə olunan slotda təsbit olunmur.
 - Sıfır itki ilə oyatma: yuxudan əvvəl eyni kritik sahədə oyadma nəsil nömrəsi ilə tamamlanma sayını yoxlayır, qısa gözləmə üçün `sevl`/`wfe`, uzun gözləmə üçün `wfi` əlavə nüvələr arası fasilə istifadə olunur.
 - Perpendikulyar xüsusiyyətlər: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` hər biri müstəqildir; hamısı standart olaraq bağlıdır, istənilən kombinasiya `aarch64-unknown-none` və `x86_64-unknown-none` üçün kompilasiya olun bilər.
-- Qoşula bilən sahə çəngəlləri: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` (və ya `with_*_hook`) vasitəsilə qoşulur; çəngəl olmayan zaman uyğun qabiliyyət `Unsupported` qaytarır, `cap()` da həmin qabiliyyəti söndürür.
+- Yenilənə bilən sahə qanadları: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` vasitəsilə quraşdırılır; qanad çatışmadıqda uyğun imkan `Unsupported` qaytarır, `cap()` də uyğun imkanı bağlayır.
 - Mənəvənə münasibət yoxlaması: montaj dinləməsi və siqnal dinləməsi mənəvənləri sahibi kimlik daşıyır, başqa draqverə verildikdə `InvalidInput` qaytarır, qeyri-münasib slotlara təsadüfən təsir etmir.
 - Standart kitabxanadan asılılıq yoxdur: sürücünün daxili xətaları əl ilə yazılmış `Display`-i həyata keçirir və `hio_trait::IoError`-ə çevrilir, cihazın ilkin status kodu qorunur; sahə xüccətləri birbaşa `IoResult` qaytarır, ictimai interfeys daxili xəta enumunu kəşf etmir.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Sahə çəngəlləri
 
-Sahə çəngəlləri hamısı `&'static dyn` formasında draqver daxilinə saxlanılır, `set_*_hook` ilə qoşulur, `with_*_hook` zəncərlə draqverin özü qaytarılır. Qoşulmamış çəngəl uyğun çağırışın `Unsupported` qaytarmasına səbəb olur, `IoDriver::cap()` uyğun biti söndürür; `CAP` sabili kompilasiya zamanı xüsusiyyətləri hələ də əks etdirir.
+Bütün sahə qanadları sürüç daxilində `&'static dyn` formasında saxlanılır və `set_*_hook` vasitəsilə quraşdırılır. Quraşdırılmamış qanad uyğun çağırışın `Unsupported` qaytarmasına səbəb olur, `IoDriver::cap()` uyğun bit-i təmizləyir; `CAP` sabiti hələ də kompilyasiya zamanı xüsusiyyətləri əks etdirir.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` və `volume_info` `FsBulkDirDriver`-i dəstəkləyir; `mount_list` montaj dinləməsi üçün ilkin surət təmin edir. Qovluq qeydləri lövhə səviyyəli oxunmamış yığır təbəqəsindən birbaşa hasil olunur, blok təsvircisindən keçmir.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ilk açalma zamanı çəngəllə surəti toxumlayır; lövhə `inject_mount_event` ilə istilik qoşmanı report edir, draqver surəti yeniləyir və gözləyən tapşırığı oyadır. Tək dinləmənin 8-dən çox gecikməsi tək `Overflow`-a qovuşdurulur, çağırışçı `mount_list`-i yenidən oxumalıdır. Əl sahibi kimlik daşıyır, başqa draqverə verildikdə `InvalidInput` qaytarır.
@@ -162,8 +162,3 @@ Sahə çəngəlləri hamısı `&'static dyn` formasında draqver daxilinə saxla
 
 `BareDoneItem` `#[repr(C)]` 16 baytlı qeyddir: `slot_key` slotu qaytarır, `res` bayt sayı, əl və ya mənfi vəziyyətdir, `flag` hazırlıq və ya çıqqıq bayrağıdır. Mənfi vəziyyət `IoError`-ə əks olunur, ilkin kod saxlanılır.
 
-## Asılılıqlar və vəziyyət
-
-Yeganə asılılıqlar [hio_trait](https://crates.io/crates/hio_trait) və [hio_slab](https://crates.io/crates/hio_slab)-dır; ikisinin də standart xüsusiyyətləri söndürülür.
-
-Tamamlanma slot cədvəli `hio_slab::PagedSlab` və `InFlightSlot`-dan təkrar istifadə edir; siqnal slotları `SignalTable`-dan; montaj, konsol və qovluq hadisə növbələri `GenSlab` və `VecDeque`-dən. Nəsl təsdiqi və oyandırma əvəzləməsi belə yalnız ortaq qatda bir dəfə həyata keçirilir; `no_std` və `alloc` məhdudiyyətləri dəyişməz qalır.

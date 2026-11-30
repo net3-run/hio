@@ -131,6 +131,13 @@ pub trait ReactorHost: Sized {
   /// Registers a pool reclaim hook with the loop.
   fn add_reclaim(inner: &mut Self::Inner, hook: Weak<dyn ReclaimHook>);
 
+  /// Applies backend-specific tuning to a descriptor as it is adopted.
+  ///
+  /// Linux uses this to apply the loop's busy-poll budget and expected CPU;
+  /// every other loop keeps the descriptor exactly as the kernel opened it.
+  #[inline]
+  fn tune_adopted(_driver: &Self, _fd: RawFd) {}
+
   /// Bits a write report accepts as writable.
   const WRITE_MASK: u8;
   /// Bits a plain read retry drops.

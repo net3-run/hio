@@ -11,7 +11,7 @@ Dîvrîv tenê ser `core` û `alloc` girêdayî ne, li ser `target_os = "none"`-
 - Dîjîtalê ji dubare bikaranînê: dema qalibê tê berdan, dîjîtal zêde dibe; piştî betal kirina kar, temamkirina derêketî ji ber nedayîna dîjîtalê wekî temamkirina kevn tê hejmartin, qalibê dubare bikaranînê naxe dest.
 - Bejiyan bê xerabûn: berî xewê di hembera herêmî heman de nîşana bejîyandinê û hejmarê temamkirinê kontrol dike, çawêskirina kurt bi `sevl`/`wfe` ye, çawêskirina dirêj bi `wfi` û qutbûna di navbera kolan de ye.
 - Taybetmendiyên perpendîkul: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` her yek serbixwe ye; bi awayê bingehîn hemû nefaal in, dikarin bi awayekî serbest li ser `aarch64-unknown-none` û `x86_64-unknown-none`-ê bên kompîlkirin.
-- Qûçikên qadeyî yên têketbar: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` bi rêya `BareDriver::set_*_hook` (an jî `with_*_hook`) tên girêdan; dema qûçik tune be, karîgeriya têkildar `Unsupported` vedigerîne, `cap()` jî wê karîgeriyê girtî dike.
+- Hilkeyên qadî yên vebijarkî: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` bi rêya `BareDriver::set_*_hook` tên girtin; dema hileke nehebe, kapasîteya têkildar `Unsupported` vedigerîne, `cap()` jî wê kapasîteyê dixwimîne.
 - Kontrolkirina xwediyê destpêyê: destpêyên guhêrîna nêzîmkirinê û guhêrîna sînyalan nîşana xwedîyê dihewînin, dema ji dîvrîvekî din re tên dayîn `InvalidInput` vedigerîne, nabe ser qalibên bê têkiliyê car bigire.
 - Bê girêdayîbûna pirtûkgeha standard: xeletiyên navxweyî yên ajoker `Display`-ê destanî dihunêrin û veguherînin `hio_trait::IoError`, kodên rewşa aslî ya amûrê diparêzin; kûkên erê rasterast `IoResult` vedigerin, navbera vekirî lîsteya xeletiyên navxweyî nêberdide.
 
@@ -144,7 +144,7 @@ Dema `watch` aktîf be `WatchDriver`-ê mebest dike.
 
 ### Qûçikên qadeyî
 
-Hemû qûçikên qadeyî bi şêweya `&'static dyn` di nav dîvrîvê de tên tomarkirin, bi `set_*_hook` tên girêdan, bi `with_*_hook` dîvrîv bi awayekî zincîrî vedigerîne. Qûçikên nehatî girêdan serîlêdanên têkildar `Unsupported` vedigerînin, `IoDriver::cap()` wê bitê paqij dike; nîşana `CAP` hîn jî taybetmendiya dema kompîlasyonê nîşan dide.
+Hemû hilkeyên qadî wekî `&'static dyn` di nav driver de tên tomarkirin û bi `set_*_hook` tên girtin. Hilkeyên negihandî bangkirina têkildar `Unsupported` vedigerîne, `IoDriver::cap()` bitê têkildar paqij dike; konsantên `CAP` hîn jî taybetmendiyên dema komilkirinê nîşan didin.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` û `volume_info` ji bo `FsBulkDirDriver`-ê binavî; `mount_list` ji bo guhêrîna nêzîmkirinê wêneya destpêkê peyda dike. Qeydên dîrokê ji aliyê qata cildê xwendina-tenê ya asta-plakê rasterast tên çêkirin, ji nûvekirina blokî derbas nabin.
 - `MountWatchDriver` (`watch`): `mount_watch_open` dema yekem vegirtinê bi qûçikê wêneyê çê dike; pla `inject_mount_event` ji bo girtin/vekirina germ bi kar tîne, dîvrîv wêneyê nûve dike û karên çavêşan bejînde. Dema komkirina guhêrikekê ji 8 zêdetir be, dike yek `Overflow`, karanîn divê `mount_list`-ê dîsa bixwîne. Destpêya nîşana xwedîyê dihewîne, dema ji dîvrîvekî din re were dayîn `InvalidInput` vedigerîne.
@@ -162,8 +162,3 @@ Hemû qûçikên qadeyî bi şêweya `&'static dyn` di nav dîvrîvê de tên to
 
 `BareDoneItem` qeyda 16 baytî ya `#[repr(C)]` ye: `slot_key` qalibê nîşan dike, `res` hejmara baytan, destpêya an rewşa neyînî ye, `flag` nîşana amadebûnê an derketinê ye. Rewşa neyînî li `IoError` tê guherandin, koda xeta tê girêdan.
 
-## Girêdayî û Rewş
-
-Tenê li ser [hio_trait](https://crates.io/crates/hio_trait) û [hio_slab](https://crates.io/crates/hio_slab) girêdayî ye, her du jî taybetmendiyên bingehînê neçalak dikin.
-
-Tabloya qutiyên temamkirinê `hio_slab::PagedSlab` û `InFlightSlot` dubare bikar tîne; qutiyên sînyalan `SignalTable` dubare bikar tîne; rêzeyên bûyeran yên girêdanê, konsoleyê û dîrokê `GenSlab` zêde `VecDeque` dubare bikar tînin. Kontrola nifşê û guherandina bexşandinê ji ber vê yekê tenê carekê di qatê hevpar de tê kirin, sînorkirinên `no_std` û `alloc` nayên guhertin.

@@ -11,7 +11,7 @@ Driveris priklauso tik nuo `core` ir `alloc`, tiesiogiai kompiliuojamas su `targ
 - Generacijos kodas neleidžia pakartotinai naudoti: lizdą išlaisvinant generacijos kodas didinamas; vėluojanti baigtis po uždavinio atšaukimo, nes generacijos kodas nesutampa, skaitoma pasenusia baigtimi ir nepataiko į pakartotinai naudojamą lizdą.
 - Nuliniis prarandamais pabudinimais: prieš miegą toje pačioje kritinėje srityje patikrinamas pabudimo generacijos kodas ir baigčių skaičius; trumpas laukimas su `sevl`/`wfe`, ilgas laukimas su `wfi` ir tarpbranduoliu pertraukimu.
 - Ortonalios savybės: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` – kiekviena nepriklausoma; pagal numatymą visos išjungtos, galima laisvai derinti ir kompiliuoti į `aarch64-unknown-none` bei `x86_64-unknown-none`.
-- Išimami srities hook'ai: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` prisijungiami per `BareDriver::set_*_hook` (arba `with_*_hook`); kai hook'o nėra, atitinkama galimybė grąžina `Unsupported`, o `cap()` taip pat neįgalina tos galimybės.
+- Įjungiami srities kabliai: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` prikabinami per `BareDriver::set_*_hook`; kai kablio nėra, atitinkama galimybė grąžina `Unsupported`, o `cap()` taip pat atitinkamai išjungia tą galimybę.
 - Rankenėlės valdymo validacija: montavimo stebėjimo ir signalo stebėjimo rankenėlės neša valdytojo identifikatorių; jas perduodant kitam driveriui grąžinamas `InvalidInput`, todėl netyčiamai nepataikoma į nesusijusius lizdus.
 - Be standartinės bibliotekos priklausomybės: vidinės driverio klaidos rankraštu įgyvendina `Display` ir konvertuojamos į `hio_trait::IoError`, išsaugant įrenginio pirminį būsenos kodą; srities hook'ai tiesiogiai grąžina `IoResult`, vieša sąsaja neatskleidžia vidinių klaidų enum'ų.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Srities hook'ai
 
-Srities hook'ai visi laikomi kaip `&'static dyn` driverio viduje, prisijungiami per `set_*_hook`, grandinėti per `with_*_hook` grąžinančius patį driverį. Neprisijungti hook'ai atitinkamam skambučiai grąžina `Unsupported`; `IoDriver::cap()` išvalia atitinkamą bitą; `CAP` konstantos vis tiek atspindi kompiliavimo laiką savybes.
+Srities kabliai tvarkyklėje saugomi kaip `&'static dyn` ir prikabinami naudojant `set_*_hook`. Neprikabinti kabliai leidžia atitinkamam iškvietimui grąžinti `Unsupported`, o `IoDriver::cap()` išvalo atitinkamą bitą; `CAP` konstanta vis dar atspindi kompiliavimo laiko ypatybes.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ir `volume_info` palaiko `FsBulkDirDriver`; `mount_list` suteikia pirminę kopiją montavimo stebėjimui. Katalogo įrašus tiesiogiai generuoja plokštės lygio tik skaitomojo tomo sluoksnis, ne per blokų deskriptorius.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pirmąjį kartą atverdamas sukelia hook'o kopiją; plokštė karštąjį įterpimą praneša per `inject_mount_event`, driveris atnaujina kopiją ir pabudina laukiančius uždavinius. Kai vieno stebėtojo atsispūdis viršija 8 įrašus, jie suglaustomi į vieną `Overflow`; kviečiantis turėtų perskaityti `mount_list`. Rankenėlės neša valdytojo identifikatorių; kitam driveriui perduodant grąžinamas `InvalidInput`.
@@ -162,8 +162,3 @@ Srities hook'ai visi laikomi kaip `&'static dyn` driverio viduje, prisijungiami 
 
 `BareDoneItem` yra `#[repr(C)]` 16 baitų įrašas: `slot_key` rodo į lizdą, `res` – baitų skaičius, rankenėlė ar neigiama būsena, `flag` – paruoštumo ar baigimo vėliava. Neigiama būsena atitinkama `IoError`, pirminis kodas išlaikomas.
 
-## Priklausomybės ir būsena
-
-Priklauso tik nuo [hio_trait](https://crates.io/crates/hio_trait) ir [hio_slab](https://crates.io/crates/hio_slab), abiem išjungtomis numatytomis savybėmis.
-
-Baigčių lizdų lentelė pernaudoja `hio_slab::PagedSlab` ir `InFlightSlot`; signalo lizdai pernaudoja `SignalTable`; montavimo, konsolės ir katalogo įvykių eilutės pernaudoja `GenSlab` ir `VecDeque`. Generacijos validacija ir pabudimo pakeitimas taip įgyvendinami tik kartą bendrame sluoksnyje; `no_std` ir `alloc` apribojimai nekeičiami.

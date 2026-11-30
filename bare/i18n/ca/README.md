@@ -11,7 +11,7 @@ El motor depèn només de `core` i `alloc`, i es pot compilar directament amb `t
 - Prevenció de reutilització mitjançant codi de generació: en alliberar una ranura, el codi de generació s'incrementa; les finalitzacions tardanes després de cancel·lar una tasca, que no coincideixen amb el codi, es compten com a finalitzacions obsoletes i no afecten les ranures reutilitzades.
 - Despertar sense pèrdues: abans de quedar en repòs, dins de la mateixa regió crítica es validen el codi de despertar i el comptador de finalitzacions; les esperes curtes utilitzen `sevl`/`wfe` i les esperes llargues utilitzen `wfi` més una interrupció inter-nucli.
 - Característiques ortogonals: `fs`, `net`, `watch`, `shm`, `proc`, `tty` i `signal` són independents entre si; per defecte totes estan desactivades i es poden combinar lliurement per compilar per a `aarch64-unknown-none` i `x86_64-unknown-none`.
-- Ganxes de domini encoixinables: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook` i `BareSignalHook` s'adapten mitjançant `BareDriver::set_*_hook` (o `with_*_hook`); quan manca una ganxa, la capacitat corresponent retorna `Unsupported` i `cap()` desactiva aquesta capacitat.
+- Ganxos de domini endollables: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook` i `BareSignalHook` es munten mitjançant `BareDriver::set_*_hook`; si falta un ganxo, la capacitat corresponent retorna `Unsupported` i `cap()` també desactivarà aquesta capacitat com a conseqüència.
 - Validació de propietat dels tirants: els tirants d'observació de muntatge i d'observació de senyals porten un identificador de propietari; si se'ls passa a un altre motor, es retorna `InvalidInput` per evitar operacions errònies sobre ranures no relacionades.
 - Sense dependència de la biblioteca estàndard: els errors interns del controlador implementen manualment `Display` i es converteixen a `hio_trait::IoError`, preservant el codi d'estat brut del dispositiu; els ganxos de domini tornen directament un `IoResult` i les interfícies públiques no exposeixen l'enumeració d'errors interna.
 
@@ -144,7 +144,7 @@ Activant `watch`, s'implementa `WatchDriver`.
 
 ### Ganxes de domini
 
-Les ganxes de domini es conserven al motor en forma de `&'static dyn`; s'adapten amb `set_*_hook` i retornen el mateix motor en cadena amb `with_*_hook`. Una ganxa sense adaptar fa que la crida corresponent retorni `Unsupported` i `IoDriver::cap()` neteja el bit corresponent; la constant `CAP` continua reflectint les característiques en temps de compilació.
+Els ganxos de domini es desen tots dins del controlador en forma de `&'static dyn` i es munten amb `set_*_hook`. Els ganxos no muntats fan que la crida corresponent retorni `Unsupported`; `IoDriver::cap()` n'esborra el bit corresponent, mentre que la constant `CAP` continua reflectint les característiques en temps de compilació.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` i `volume_info` donen suport a `FsBulkDirDriver`; `mount_list` proporciona una instantània inicial per a l'observació de muntatge. Els registres de directori es generen directament per la capa de volum només lectura de la placa, sense passar pels descriptors de bloc.
 - `MountWatchDriver` (`watch`): la primera vegada que s'obre `mount_watch_open`, s'embriga una instantània mitjançant la ganxa; la placa notifica insercions/eliminacions en calent amb `inject_mount_event` i el motor actualitza la instantània i desperta les tasques en espera. Quan una observació acumula més de 8 esdeveniments, es redueixen a una sola `Overflow` i el crident ha de rellegir `mount_list`. El tirant porta un identificador de propietari i, si es passa a un altre motor, es retorna `InvalidInput`.
@@ -162,8 +162,3 @@ Les ganxes de domini es conserven al motor en forma de `&'static dyn`; s'adapten
 
 `BareDoneItem` és un registre de 16 bytes amb `#[repr(C)]`: `slot_key` apunta de retorn a la ranura, `res` és el nombre de bytes, un tirant o un estat negatiu, i `flag` és un marcador de disponibilitat o finalització. Els estats negatius es mapegen a `IoError` i es conserva el codi original.
 
-## Dependències i estat
-
-Sols depèn de [hio_trait](https://crates.io/crates/hio_trait) i [hio_slab](https://crates.io/crates/hio_slab), amb les característiques per defecte desactivades en ambdós.
-
-La taula de slots de completament reutilitza `hio_slab::PagedSlab` i `InFlightSlot`; els slots de senyals reutilitzen `SignalTable`; les files d'esdeveniments de muntatge, consola i directori reutilitzen `GenSlab` més `VecDeque`. La validació de generació i la substitució de despertars es fan, doncs, una sola vegada a la capa compartida, sense canviar les restriccions de `no_std` i `alloc`.

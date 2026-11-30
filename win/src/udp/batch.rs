@@ -1,0 +1,309 @@
+//! Non-blocking batch receive and send primitives.
+
+use std::{
+  io,
+  mem::size_of,
+  net::{Ipv4Addr, SocketAddr, SocketAddrV4},
+  ptr,
+};
+
+use hio_slab::RawGuard;
+use hio_trait::{IoResult, IoSliceMutRaw, IoSliceRaw, UdpBatch, UdpBatchMut, UdpPktMeta};
+use windows_sys::Win32::Networking::WinSock::{
+  MSG_TRUNC, SOCKADDR_STORAGE, SOCKET, WSABUF, WSAMSG, WSAEWOULDBLOCK, recvfrom, sendto,
+};
+
+use super::cmsg::{CTRL_BYTE_CNT, CTRL_WORD_CNT, decode_ctrl};
+use crate::net::{SockAddrBuf, WsaRecvMsgFn, wsa_last_error};
+
+/// Datagrams moved by one batched system call.
+pub(super) const BATCH_MAX: usize = 64;
+
+/// Metadata of a batch slot the kernel did not fill.
+pub(super) const META_ZERO: UdpPktMeta = UdpPktMeta {
+  addr: SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0)),
+  len: 0,
+  gso_seg: 0,
+  ecn: 0,
+  truncated: false,
+};
+
+/// Runs one non-blocking Winsock call until it answers or reports `WouldBlock`.
+///
+/// `None` comes back strictly when the kernel has nothing to do; every other
+/// outcome, including a real error, is reported as `Some`.
+pub(super) fn try_call<T>(mut call: impl FnMut() -> IoResult<T>) -> Option<IoResult<T>> {
+  loop {
+    match call() {
+      Ok(val) => return Some(Ok(val)),
+      Err(err) if err.raw_os_error() == Some(WSAEWOULDBLOCK) => return None,
+      Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+      Err(err) => return Some(Err(err)),
+    }
+  }
+}
+
+/// Receives one datagram without waiting.
+///
+/// `ptr` must name `cap` writable bytes owned by the caller. `None` is returned
+/// strictly when the socket is empty.
+pub(super) fn recv_from_raw(
+  raw: SOCKET,
+  ptr: *mut u8,
+  cap: usize,
+) -> Option<IoResult<(usize, SocketAddr)>> {
+  let len = cap.min(i32::MAX as usize) as i32;
+  try_call(|| {
+    let mut sa = SockAddrBuf::empty();
+    // SAFETY: `ptr` names `len` writable bytes owned by the caller, and `sa`
+    // owns one address buffer that reports its capacity, so the kernel writes
+    // at most one address into it.
+    let res = unsafe { recvfrom(raw, ptr, len, 0, sa.as_mut_ptr(), sa.len_mut()) };
+    if res < 0 {
+      return Err(wsa_last_error());
+    }
+    Ok((res as usize, sa.to_addr()?))
+  })
+}
+
+/// Receives one datagram together with its ancillary metadata.
+///
+/// `ptr` must name `cap` writable bytes owned by the caller. `None` is returned
+/// strictly when the socket is empty.
+fn recv_msg_raw(
+  fun: WsaRecvMsgFn,
+  raw: SOCKET,
+  ptr: *mut u8,
+  cap: usize,
+) -> Option<IoResult<(usize, UdpPktMeta)>> {
+  try_call(|| recv_msg_once(fun, raw, ptr, cap))
+}
+
+/// Issues one non-blocking `WSARecvMsg` and decodes its metadata.
+fn recv_msg_once(
+  fun: WsaRecvMsgFn,
+  raw: SOCKET,
+  ptr: *mut u8,
+  cap: usize,
+) -> IoResult<(usize, UdpPktMeta)> {
+  let mut name = SockAddrBuf::empty();
+  let mut iov = WSABUF {
+    len: cap.min(u32::MAX as usize) as u32,
+    buf: ptr,
+  };
+  let mut ctrl = [0u64; CTRL_WORD_CNT];
+  let mut msg = WSAMSG {
+    name: name.as_mut_ptr(),
+    namelen: size_of::<SOCKADDR_STORAGE>() as i32,
+    lpBuffers: &raw mut iov,
+    dwBufferCount: 1,
+    Control: WSABUF {
+      len: CTRL_BYTE_CNT as u32,
+      buf: ctrl.as_mut_ptr().cast(),
+    },
+    dwFlags: 0,
+  };
+  let mut got = 0u32;
+  // SAFETY: every pointer inside `msg` names one live local of this frame, and
+  // a null overlapped pointer asks for the synchronous form of the call.
+  let res = unsafe { fun(raw, &raw mut msg, &raw mut got, ptr::null_mut(), None) };
+  if res != 0 {
+    return Err(wsa_last_error());
+  }
+  let len = (got as usize).min(cap);
+  let addr = SockAddrBuf::decode_raw(name.as_ptr(), msg.namelen)?;
+  let (gso_seg, ecn) = decode_ctrl(&msg);
+  Ok((
+    len,
+    UdpPktMeta {
+      addr,
+      len,
+      gso_seg,
+      ecn,
+      truncated: msg.dwFlags & MSG_TRUNC != 0,
+    },
+  ))
+}
+
+/// Receives one batch slot through the message form when it is available.
+fn recv_slot_raw(
+  fun: Option<WsaRecvMsgFn>,
+  raw: SOCKET,
+  ptr: *mut u8,
+  cap: usize,
+) -> Option<IoResult<(usize, UdpPktMeta)>> {
+  match fun {
+    Some(fun) => recv_msg_raw(fun, raw, ptr, cap),
+    None => recv_from_raw(raw, ptr, cap).map(|res| {
+      res.map(|(len, addr)| {
+        (
+          len,
+          UdpPktMeta {
+            addr,
+            len,
+            gso_seg: 0,
+            ecn: 0,
+            truncated: false,
+          },
+        )
+      })
+    }),
+  }
+}
+
+/// Receives up to [`BATCH_MAX`] datagrams without waiting.
+///
+/// The drain stops at the first empty slot or real error; datagrams already
+/// received before that stay counted, mirroring one `recvmmsg` call.
+pub(super) fn recv_batch_raw(
+  raw: SOCKET,
+  fun: Option<WsaRecvMsgFn>,
+  slice_li: &[IoSliceMutRaw],
+  meta_li: &mut [UdpPktMeta],
+) -> Option<IoResult<usize>> {
+  let cnt = slice_li.len().min(meta_li.len());
+  let mut got = 0usize;
+  while got < cnt {
+    let slot = slice_li[got];
+    match recv_slot_raw(fun, raw, slot.ptr, slot.len) {
+      Some(Ok((_, meta))) => {
+        meta_li[got] = meta;
+        got += 1;
+      }
+      Some(Err(err)) => {
+        return if got == 0 {
+          Some(Err(err))
+        } else {
+          Some(Ok(got))
+        };
+      }
+      None => return if got == 0 { None } else { Some(Ok(got)) },
+    }
+  }
+  Some(Ok(got))
+}
+
+/// Sends one datagram without waiting.
+///
+/// `ptr` must name `len` readable bytes owned by the caller. `None` is returned
+/// strictly when the send buffer is full.
+pub(super) fn send_to_raw(
+  raw: SOCKET,
+  ptr: *const u8,
+  len: usize,
+  sa: &SockAddrBuf,
+) -> Option<IoResult<usize>> {
+  let len = len.min(i32::MAX as usize) as i32;
+  try_call(|| {
+    // SAFETY: `ptr` names `len` readable bytes owned by the caller, and `sa`
+    // owns the destination bytes together with their exact length.
+    let res = unsafe { sendto(raw, ptr, len, 0, sa.as_ptr(), sa.len()) };
+    if res < 0 {
+      Err(wsa_last_error())
+    } else {
+      Ok(res as usize)
+    }
+  })
+}
+
+/// Sends up to [`BATCH_MAX`] datagrams without waiting.
+///
+/// A single destination address broadcasts every packet to it; otherwise the
+/// addresses pair one to one with the packets. The count reports accepted
+/// datagrams, not bytes.
+pub(super) fn send_batch_raw(
+  raw: SOCKET,
+  pkt_li: &[IoSliceRaw],
+  addr_li: &[SocketAddr],
+) -> Option<IoResult<usize>> {
+  let broadcast = addr_li.len() == 1;
+  let cnt = if broadcast {
+    pkt_li.len()
+  } else {
+    pkt_li.len().min(addr_li.len())
+  }
+  .min(BATCH_MAX);
+  if cnt == 0 {
+    return Some(Ok(0));
+  }
+  let first = SockAddrBuf::from_addr(addr_li[0]);
+  let mut sent = 0usize;
+  for (slot, pkt) in pkt_li.iter().take(cnt).enumerate() {
+    let owned;
+    let sa = if broadcast {
+      &first
+    } else {
+      owned = SockAddrBuf::from_addr(addr_li[slot]);
+      &owned
+    };
+    match send_to_raw(raw, pkt.ptr, pkt.len, sa) {
+      Some(Ok(_)) => sent += 1,
+      Some(Err(err)) => {
+        return if sent == 0 {
+          Some(Err(err))
+        } else {
+          Some(Ok(sent))
+        };
+      }
+      None => return if sent == 0 { None } else { Some(Ok(sent)) },
+    }
+  }
+  Some(Ok(sent))
+}
+
+/// Sums the payload lengths of the first `cnt` segments of a coalesced send.
+pub(super) fn batch_byte_cnt(seg_li: &[&[u8]], cnt: usize) -> usize {
+  seg_li.iter().take(cnt).map(|seg| seg.len()).sum()
+}
+
+/// Guard that restores a decomposed send batch when it is orphaned.
+pub(super) type BatchRawGuard<B> =
+  hio_slab::RawGuard<<B as UdpBatch>::Raw, fn(<B as UdpBatch>::Raw)>;
+
+/// Guard that restores a decomposed receive batch when it is orphaned.
+pub(super) type BatchMutRawGuard<B> =
+  hio_slab::RawGuard<<B as UdpBatchMut>::Raw, fn(<B as UdpBatchMut>::Raw)>;
+
+/// Drop callback of one send batch.
+#[inline]
+fn batch_drop<B: UdpBatch>(raw: B::Raw) {
+  // SAFETY: the token comes from one un-restored `into_raw_batch` call and this
+  // drop is its only restore.
+  drop(unsafe { B::from_raw_batch(raw) });
+}
+
+/// Drop callback of one receive batch.
+#[inline]
+fn batch_mut_drop<B: UdpBatchMut>(raw: B::Raw) {
+  // SAFETY: the token comes from one un-restored `into_raw_mut_batch` call and
+  // this drop is its only restore.
+  drop(unsafe { B::from_raw_mut_batch(raw) });
+}
+
+/// Wraps one un-restored send-batch token.
+#[inline]
+pub(super) fn batch_guard_new<B: UdpBatch>(raw: B::Raw) -> BatchRawGuard<B> {
+  RawGuard::new(raw, batch_drop::<B> as fn(B::Raw))
+}
+
+/// Wraps one un-restored receive-batch token.
+#[inline]
+pub(super) fn batch_mut_guard_new<B: UdpBatchMut>(raw: B::Raw) -> BatchMutRawGuard<B> {
+  RawGuard::new(raw, batch_mut_drop::<B> as fn(B::Raw))
+}
+
+/// Rebuilds a send batch and disarms its guard.
+#[inline]
+pub(super) fn batch_guard_restore<B: UdpBatch>(guard: BatchRawGuard<B>) -> B {
+  // SAFETY: the token comes from one un-restored `into_raw_batch` call and this
+  // rebuild is its only restore.
+  unsafe { B::from_raw_batch(guard.disarm()) }
+}
+
+/// Rebuilds a receive batch and disarms its guard.
+#[inline]
+pub(super) fn batch_mut_guard_restore<B: UdpBatchMut>(guard: BatchMutRawGuard<B>) -> B {
+  // SAFETY: the token comes from one un-restored `into_raw_mut_batch` call and
+  // this rebuild is its only restore.
+  unsafe { B::from_raw_mut_batch(guard.disarm()) }
+}

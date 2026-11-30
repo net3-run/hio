@@ -17,10 +17,6 @@ use std::time::Instant;
 use hio_queue::{Backoff, barrier, park};
 
 #[cfg(feature = "rt")]
-use crate::rt::wait_wheel;
-#[cfg(feature = "rt")]
-use crate::stream::race_timer;
-#[cfg(feature = "rt")]
 use crate::ui_wake::{ChanUiGate, UiWakeHook};
 use crate::{shared::deadline_after, wait::WaitHandle};
 
@@ -333,18 +329,6 @@ impl<const THRESHOLD: usize> InlineWaitGroup<THRESHOLD> {
     })
     .await;
   }
-
-  /// Races async completion against `hio_exec`'s timing wheel (`#[cfg(feature = "rt")]`).
-  #[cfg(feature = "rt")]
-  pub async fn wait_timeout_async(&self, dur: Duration) -> bool {
-    race_timer(
-      self.wait_async(),
-      wait_wheel(dur),
-      |()| true,
-      |_| self.is_ready(),
-    )
-    .await
-  }
 }
 
 struct WaitGroupInner<T> {
@@ -597,18 +581,6 @@ impl<T> WaitGroup<T> {
       Poll::Pending
     })
     .await;
-  }
-
-  /// Races async wait against `hio_exec`'s timing wheel (`#[cfg(feature = "rt")]`).
-  #[cfg(feature = "rt")]
-  pub async fn wait_timeout_async(&self, dur: Duration) -> bool {
-    race_timer(
-      self.wait_async(),
-      wait_wheel(dur),
-      |()| true,
-      |_| self.is_ready(),
-    )
-    .await
   }
 
   /// Binds a coalesced UI wake adapter notified once active count drops to `<= threshold`.

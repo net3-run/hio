@@ -9,7 +9,7 @@ hio 就绪型后端共享的套接字引擎，由 Linux `epoll` 与 macOS `kqueu
 - 单核就绪缓存：每个套接字自带缓存的就绪位与唤醒器，热路径直接读句柄，既不借用驱动也不查表；循环只保留弱槽位把内核事件还原成句柄。
 - 分段代际就绪表：槽位按 `READY_PER_SEG` 分段分配，代际递增避免旧事件命中复用槽位；空闲段在回收轮关闭并截断，活跃循环不会被回收定时器唤醒。
 - 静态单态化接入：`ReactorHost` 只描述注册、写就绪布防、回收钩子与平台策略，`Sock<H>`、`SockReadyTable` 等共享类型在编译期为每个后端单态化，没有动态分发。
-- 统一协议实现：流、数据报、Unix 域、扩展选项与 `SCM_RIGHTS` 描述符传递都只写一份；后端通过薄封装转发 `*Driver` 契约。
+- 统一协议实现：流、数据报、Unix 域、扩展选项与 `SCM_RIGHTS` 描述符传递都只写一份；后端只需引用 `uds_driver_impl!`、`tcp_driver_impl!`、`udp_driver_impl!`、`net_driver_impl!` 宏，契约转发在编译期生成。
 - 平台差异内聚：Linux 的按需写就绪、`MSG_NOSIGNAL`、`MSG_CMSG_CLOEXEC`，与 Darwin 的常驻双过滤器、`SO_NOSIGPIPE`、`recvmsg_x` / `sendmsg_x` / `writev` 都收敛为 `ReactorHost` 常量与 `UdpBatchHost` / `StreamVecHost` 钩子。
 - 托管缓冲留在所属核：缓冲池只登记弱回收钩子（`hio_slab::WeakHookList`），实际块仍由池拥有并在创建它的核心回收，空闲连接不占读缓冲。
 - 已连接数据报：`udp_send_connected` / `try_send_connected` 省略目的地址，直接走 `send`，避免已连接套接字上的 `EISCONN`。
@@ -68,3 +68,5 @@ fn main() -> IoResult<()> {
 ### 后端接入
 
 `ReactorHost` 只描述注册、写就绪布防、回收钩子与平台策略；`ReactorInner` 保存共享状态与弱回收钩子。各后端实现 `ReactorHost` 后，流、数据报与 Unix 域操作由本 crate 单态化生成。
+
+`tcp_driver_impl!`、`udp_driver_impl!`、`net_driver_impl!` 生成 `*Driver` 的转发实现，后端只保留公开句柄、平台系统调用与少数钩子；收养时的描述符调优由 `ReactorHost::tune_adopted` 承担，默认不做任何改动。Unix 域与文件系统的契约由 `uds_driver_impl!` 与 `hio_fsblock::fs_driver_impl!` 生成。

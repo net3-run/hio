@@ -11,7 +11,7 @@ Driver များသည် `core` နှင့် `alloc` သာသာ depend 
 - Generation number anti-reuse - slot release တွင် generation ကို increment လုပ်ပြီး task cancel ဖြစ်ပြီးမှ late completion သည် generation မ ကိုက်ညီမှုကြောင့် stale completion အဖြစ် count လုပ်ပြီး reused slot ကို hit မလုပ်တော့ပါ။
 - Zero lost wakeup - sleep မမီသော ကြိုတင် critical section တစ်ခုတည်းတွင် wakeup generation နှင့် completion count ကို validate လုပ်ပြီး short wait သည် `sevl`/`wfe` ဖြင့်၊ long wait သည် `wfi` နှင့် inter-core interrupt ဖြင့်။
 - Orthogonal features - `fs`၊ `net`၊ `watch`၊ `shm`၊ `proc`၊ `tty`၊ `signal` များသည် တစ်ခုချင်းစီ independent ဖြစ်ပြီး default တွင် အားလုံး disable ဖြစ်ကာ `aarch64-unknown-none` နှင့် `x86_64-unknown-none` တွင် ကိုယ့်လိုအသွင်ကို compile နိုင်သည်။
-- Pluggable domain hooks - `BareBlkVolumeHook`၊ `BareShmHook`၊ `BareProcHook`၊ `BareConsoleHook`၊ `BareSignalHook` များကို `BareDriver::set_*_hook` (သို့မဟုတ် `with_*_hook`) မှတစ်ဆင့် mount လုပ်ပြီး၊ hook မရှိလျှင် corresponding capability သည် `Unsupported` နှင့် return လုပ်ကာ `cap()` သည် capability ကို disable လုပ်သည်။
+- ချိတ်ဆက်နိုင်သော domain hook များ - `BareBlkVolumeHook`၊ `BareShmHook`၊ `BareProcHook`၊ `BareConsoleHook`၊ `BareSignalHook` များကို `BareDriver::set_*_hook` မှတစ်ဆင့် တပ်ဆင်သည်။ hook လွတ်နေလျှင် နှိုင်းယှဉ်သော capability မှ `Unsupported` ပြန်လာပြီး၊ `cap()` သည်လည်း ထို capability ကို ပိတ်မည်။
 - Handle ownership verification - mount watching နှင့် signal watching handle များတွင် owner identifier ပါဝင်ပြီး အခြား driver တစ်ခုအတွက် hand လက်ခံလျှင် `InvalidInput` နှင့် return လုပ်ကာ unrelated slot များကို misoperate မလုပ်တော့ပါ။
 - standard library မူတည်မှုမရှိပါ— driver အတွင်းပိုင်း error များအတွက် `Display` ကို ကိုယ်တိုင်ရေးသားအကောင်အထည်ဖော်ပြီး `hio_trait::IoError` သို့ ပြောင်းလဲကာ device ၏ မူရင်း status code များကို ထိန်းသိမ်းထားသည်။ domain hook များက `IoResult` ကို တိုက်ရိုက်ပြန်ပေးပြီး public interface များက internal error enum ကို ထုတ်ဖော်မပြပါ။
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Domain Hooks
 
-Domain hooks များအားလုံးသည် `&'static dyn` format ဖြင့် driver ထဲတွင် store လုပ်ပြီး `set_*_hook` ဖြင့် mount လုပ်ကာ `with_*_hook` ဖြင့် driver ကို chain return လုပ်သည်။ Mount မထားသော hooks များသည် corresponding calls များကို `Unsupported` နှင့် return လုပ်ပြီး `IoDriver::cap()` သည် corresponding bits များကို clear လုပ်သည်။ `CAP` constants များသည် compile-time features များကို ဆက်လက် reflect လုပ်နေဆဲဖြစ်သည်။
+domain hook များအားလုံးကို `&'static dyn` ပုံစံဖြင့် driver အတွင်းသိမ်းဆည်းထားပြီး၊ `set_*_hook` ဖြင့် တပ်ဆင်သည်။ မတပ်ဆင်ထားသော hook သည် နှိုင်းယှဉ်သော invoke မှ `Unsupported` ပြန်လာစေပြီး၊ `IoDriver::cap()` သည် နှိုင်းယှဉ်သော bit ကို ရှင်းလိမ့်မည်။ `CAP` ကိန်းသေများသည် compile-time characteristics များကို ဆက်လက်ပြသနေမည်။
 
 - `BareBlkVolumeHook` (`fs`/`watch`) - `read_dir_bulk` နှင့် `volume_info` သည် `FsBulkDirDriver` ကို support လုပ်ပြီး၊ `mount_list` သည် mount watching အတွက် initial snapshot ကို ပေးသည်။ Directory entries များသည် board-level read-only volume layer မှ တိုက်ရိုက် produce လုပ်ပြီး block descriptors မှတစ်ဆင့် မဖြတ်သန်းပါ။
 - `MountWatchDriver` (`watch`) - `mount_watch_open` သည် first open တွင် hook ဖြင့် snapshot ကို seed လုပ်ပြီး၊ board သည် `inject_mount_event` ဖြင့် hot-plug ကို report လုပ်ကာ driver သည် snapshot ကို update လုပ်ပြီး waiting tasks များကို wake လုပ်သည်။ Watch တစ်ခု၏ backlog သည် 8 items ထက် ကျော်လျှင် `Overflow` တစ်ခုအဖြစ် fold လုပ်ပြီး caller သည် `mount_list` ကို ပြန်ဖတ်ရမည်။ Handle များတွင် owner identifier ပါဝင်ပြီး အခြား driver များအား hand လက်ခံလျှင် `InvalidInput` နှင့် return လုပ်သည်။
@@ -162,8 +162,3 @@ Domain hooks များအားလုံးသည် `&'static dyn` format �
 
 `BareDoneItem` သည် `#[repr(C)]` 16-byte record ဖြစ်သည် - `slot_key` သည် slot သို့ back-point ပြီး၊ `res` သည် byte count၊ handle သို့မဟုတ် negative status ဖြစ်ကာ၊ `flag` သည် readiness သို့မဟုတ် exit flag ဖြစ်သည်။ Negative status များသည် `IoError` သို့ map လုပ်ပြီး original code ကို preserve လုပ်သည်။
 
-## Dependencies and Status
-
-[hio_trait](https://crates.io/crates/hio_trait) နှင့် [hio_slab](https://crates.io/crates/hio_slab) ကိုသာ မူတည်ပြီး နှစ်ခုလုံး၏ default feature များကို ပိတ်ထားသည်။
-
-completion slot table က `hio_slab::PagedSlab` နှင့် `InFlightSlot` ကို ပြန်လည်အသုံးပြုပြီး signal slot များက `SignalTable` ကို ပြန်လည်အသုံးပြုသည်။ mount၊ console နှင့် directory event queue များက `GenSlab` နှင့် `VecDeque` ကို ပြန်လည်အသုံးပြုသည်။ ထို့ကြောင့် generation စစ်ဆေးမှုနှင့် wake-up အစားထိုးမှုကို shared layer တွင် တစ်ကြိမ်သာ အကောင်အထည်ဖော်ရပြီး `no_std` နှင့် `alloc` ကန့်သတ်ချက်များ မပြောင်းလဲပါ။

@@ -123,8 +123,8 @@ pub mod shm {
 pub mod signal {
   pub use hio_signal::{
     Control, ControlEvent, ReloadFlag, ShutdownFlag, Signal, SignalError, SignalWatch, ctrl_c,
-    reload, shutdown, shutdown_all, wait, wait_any, watch_control_with, watch_ctrl_c_with,
-    watch_reload_with, watch_shutdown_all_with, watch_shutdown_with, watch_with,
+    reload, shutdown, shutdown_all, wait, wait_any, watch_control_with, watch_reload_with,
+    watch_shutdown_all_with, watch_shutdown_with, watch_with,
   };
   // The channel bridge exists only when `hio_signal/chan` is on, which this
   // facade ties to its own `chan` feature.

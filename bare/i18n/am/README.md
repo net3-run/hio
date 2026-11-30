@@ -11,7 +11,7 @@
 - ኮድ ቁልፍ ዳግም-ጠቀም መከላከያ፡ ኦ-ነጠል ሲለቀቅ ኮድ ቁልፉ ይጨምራል፣ ሥራ በተቀረጸ በኋላ የዘጠበቀ ሙረት ምክንያቱም ኮድ ቁልፍ ስማይዛመድ ዘጠግ ሙረት ይቆጠራል፣ ዳግመ-ጠቀም ኦ-ነጠሉን አይተኛም።
 - ዜሮ-ግብዣ-ጥፋት ማስተነባከያ፡ ከመተኛት በፊት በአንድ ቅድ-ሚና (critical section) የማስተነባከያ ኮድ ቁልፍ እና የሙረት ቁጥር ይተረጎማሉ፤ ጥቂት ጠባብ `sevl`/`wfe` ይጠቀማል፣ ረጅም ጠባብ `wfi` ከነጠላ-ነጠላ መክፈቻ ጋር ይጠቀማል።
 - ተገለጸ-ተገለጸ (orthogonal) ባህሪያት፡ `fs`፣ `net`፣ `watch`፣ `shm`፣ `proc`፣ `tty`፣ `signal` — እያንዳንዳቸው የራሳቸው ናቸው፤ በሥርዓታዊ ነገር ሁሉ ይዘጋሉ፣ ማንኛውንም ስብስብ ወደ `aarch64-unknown-none` እና `x86_64-unknown-none` መጻመር ይቻላል።
-- መጠቅለሊያ ዘርፋዊ ጥብቆች፡ `BareBlkVolumeHook`፣ `BareShmHook`፣ `BareProcHook`፣ `BareConsoleHook`፣ `BareSignalHook` — በ `BareDriver::set_*_hook` (ወይም `with_*_hook`) ይገናኛሉ፤ ጥብቅ ሲጠፋ ተመጣጣኝ አቅም `Unsupported` ይመልሳል፣ `cap()` ይህን አቅም ይዘጋል።
+- የሚሰኩ የዘርፍ ሁኮች፦ `BareBlkVolumeHook`፣ `BareShmHook`፣ `BareProcHook`፣ `BareConsoleHook`፣ `BareSignalHook` በ`BareDriver::set_*_hook` ይሰካሉ፤ ሁክ ሲጎድል ተዛማጁ ችሎታ `Unsupported` ይመልሳል፣ `cap()`ም በዚህ ምክንያት ያንን ችሎታ ያሰናክለዋል።
 - ህላት (handle) ባለታይ ምርጫ፡ መትከል ጠባብ እና ሳይግናል ጠባብ ህላቶች ባለታይ መለያ ይዘው ይቆያሉ፣ ለሌላ መሣሪያ ሲሰጡ `InvalidInput` ይመልሳሉ፣ ግልባጠ ኦ-ነጠሎችን በተሳሳብ አይንካሉ።
 - ከስታንዳርድ ላይብረሪ ጥገኝነት የለም፦ የአሽከርካሪው የውስጥ ስህተት አይነቶች በእጅ የተጻፈ `Display` ትግበራ ይኖራቸዋል እና ወደ `hio_trait::IoError` ይቀየራሉ፤ የመሳሪያው የመጀመሪያ ሁኔታ ኮድ ይጠበቃል፤ የዶሜይን ወንጭፎች በቀጥታ `IoResult` ይመለሳሉ፥ የህዝብ በይነገጹ የውስጥ የስህተት enum አያጋልጥም።
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### ዘርፋዊ ጥብቆች
 
-ዘርፋዊ ጥብቆች ሁሉም `&'static dyn` ቅጽል በመሣሪያ ውስጥ ይቆያሉ፣ በ `set_*_hook` ይገናኛሉ፣ በ `with_*_hook` በሰንሰለት-ገቢ (chained) መሣሪያውን ይመልሳሉ። ያልተገናኘ ጥብቅ ተመጣጣኝ ጥያቄ `Unsupported` እንዲመልስ ያደርጋል፣ `IoDriver::cap()` ተመጣጣኝ ውሽማ ያጽዳል፤ `CAP` ቋሚ ቁጥር ግን ከመጻመር-ጊዜ ባህሪያትን ይገልጻል።
+የዘርፍ ሁኮች ሁሉም በድራይቨሩ ውስጥ በ`&'static dyn` መልክ ይቀመጣሉ፣ በ`set_*_hook` ይሰካሉ። ያልተሰኩ ሁኮች ተዛማጁ ጥሪ `Unsupported` እንዲመልስ ያደርጋሉ፣ `IoDriver::cap()` ተዛማጁን ቢት ያጠፋል፤ `CAP` ቋሚው አሁንም የኮምፓይል ጊዜ ባህሪያትን ያንጸባርቃል።
 
 - `BareBlkVolumeHook` (`fs`/`watch`)፡ `read_dir_bulk` እና `volume_info` `FsBulkDirDriver` ያድሉ። `mount_list` ለመትከል ጠባብ መጀመሪያ-ምስል (initial snapshot) ይሰጣል። የገበታ መዝገቦች በቦርድ-ደረጃ ማንኛው-መነቃቂ ቮልዩም ደረጃ ቀጥታ ይፈጠራሉ፣ በላብ ዘፈርቶ አይሄዱም።
 - `MountWatchDriver` (`watch`)፡ `mount_watch_open` ጀምሮ ሲከፈተ ጥብቅ ከምስል ይሞላል፤ ቦርዱ በ `inject_mount_event` ቁል-ሞታታ ይገልጣል፣ መሣሪያው ምስልን ያዘጋጃል እና ጠባቂ ሥራ ያነቃል። ከአንድ ጠባብ 8 ስዕሎች በቆሻሽ ባለው ጊዜ ወደ አንድ `Overflow` ይጠቀሳሉ፣ ጠቀሚያው `mount_list` ዳግም መነበብ ይጠቃል። ህላት ባለታይ መለያ ይቆጥራል፣ ለሌላ መሣሪያ ሲሰጥ `InvalidInput` ይመልሳል።
@@ -162,8 +162,3 @@ fn start() -> hio_trait::IoResult<()> {
 
 `BareDoneItem` `#[repr(C)]` 16-ባይት መዝገብ ነው፡ `slot_key` ኦ-ነጠሉን ይመለሳል፣ `res` ባይቶች፣ ህላት ወይም አሉታዊ ሁኔታ ነው፣ `flag` ዝግጁ ወይም መጨረሻ ምልክት ነው። አሉታዊ ሁኔታ ወደ `IoError` ይገልጣል፣ ጥንታዊ ኮድ ይጠበቃል።
 
-## ግጥም እና ሁኔታ
-
-የሚመረኮዘው በ[hio_trait](https://crates.io/crates/hio_trait) እና [hio_slab](https://crates.io/crates/hio_slab) ላይ ብቻ ነው፤ ሁለቱም ነባሪ ባህሪያትን አሰናንተዋል።
-
-የማጠናቀቂያ ቀዳዳ ሰንጠረዥ `hio_slab::PagedSlab` እና `InFlightSlot` ን እንደገና ይጠቀማል፤ የሲግናል ቀዳዳዎች `SignalTable` ን እንደገና ይጠቀማሉ፤ የመግጠም፣ የኮንሶል እና የዳይሬክቶሪ ክስተት ወረፋዎች `GenSlab` ከ`VecDeque` ጋር እንደገና ይጠቀማሉ። ስለዚህ የትውልድ ማረጋገጫ እና የመቀስቀስ መተካት በጋራ ንብርብር ውስጥ አንድ ጊዜ ብቻ ይተገበራሉ፤ የ`no_std` እና `alloc` ገደቦች አይለወጡም።

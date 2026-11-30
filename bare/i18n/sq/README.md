@@ -11,7 +11,7 @@ Driver-i varët vetëm nga `core` dhe `alloc` dhe mund të kompilohet drejtpërd
 - Kodi i kufizimit të ripërdorimit: te lëshimi i gropës rritet kodi, përfundimet e vonuara pas anulimit të detyrës me kod që nuk përputhet llogariten si të paraskaduar dhe nuk godasin gropën e ripërdorur.
 - Zgjim pa humbje: para gjumit, në të njëjtën zonë kritike verifikohet kodi i zgjimimit dhe numërimi i përfundimeve; pritja e shkurtër përdor `sevl`/`wfe`, pritja e gjatë përdor `wfi` me ndërprerje mes thellojve.
 - Karakteristika të ortogonale: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` secila e pavarur; të gjitha të çaktivuara në mënyrë të parazgjedhur, mund të kombinohen në ndërtim për `aarch64-unknown-none` dhe `x86_64-unknown-none`.
-- Kancellet e çastueshme të fushave: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ngjiten përmes `BareDriver::set_*_hook` (ose `with_*_hook`); kur mungon kancelleri, kapaciteti përkatës kthen `Unsupported`, `cap()` gjithashtu e çaktivizon atë kapacitet.
+- Grepa të plugueshëm të domenit: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` montohen përmes `BareDriver::set_*_hook`; kur mungon grepi, aftësia përkatëse kthehet `Unsupported`, dhe `cap()` gjithashtu e fik atë aftësi.
 - Verifikimi i pronësisë së dorëpruajësve: dorëpruajësit e vëzhgimit të montimeve dhe sinjaleve mbajnë identifikuesin e pronësisë; kur përdoren nga një driver tjetër kthehet `InvalidInput`, nuk operohet gabimisht në groda të padërsyuara.
 - Pa varësi nga libreria standarde: gabimet e brendshme të driver-it implementojnë `Display` të shkruar dorë dhe konvertohen në `hio_trait::IoError`, duke ruajtur kodet origjinale të gjendjes së pajisjes; hook-et e domain-it kthejnë drejtpërdrejt `IoResult`, ndërsa interface-i publik nuk ekspozon enum-et e brendshme të gabimeve.
 
@@ -144,7 +144,7 @@ Me `watch` aktivizuar, implementon `WatchDriver`.
 
 ### Kancellet e fushave
 
-Të gjithaancellet e fushave ruhen brenda driver-it në formën `&'static dyn`, ngjiten me `set_*_hook`, kthehen me zinxhir me `with_*_hook` duke kthyer vetë driver-in. Kancellet e papërcaktuara bëjnë thirrjet përkatëse të kthejnë `Unsupported`, `IoDriver::cap()` e pastron bitin përkatës; konstantja `CAP` ende pasqyron karakteristikat e kohës së kompilimit.
+Grepat e domenit ruhen të gjithë brenda driverit në formën `&'static dyn` dhe montohen me `set_*_hook`. Grepat e pamontuar bëjnë që thirrja përkatëse të kthejë `Unsupported`, `IoDriver::cap()` fshin bitin përkatës; konstanta `CAP` vazhdon të pasqyrojë veçoritë e kohës së përpilimit.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` dhe `volume_info` mbështesin `FsBulkDirDriver`; `mount_list` ofron snapshot-in fillestar për vëzhgimin e montimeve. Regjistrat e direktorisë prodhohen drejtpërdrejt nga shtresa e vetëm-leksimore e vëllimeve të pllakës, nuk kalojnë përmes descriptorëve të bllokut.
 - `MountWatchDriver` (`watch`): `mount_watch_open` herën e parë kur hapet mbijson snapshot-in me kancellerin; pllaka raportohet me `inject_mount_event` për ngarkim të nxeftë, driver-i përditëson snapshot-in dhe zgjon detyrat e pritshme. Kur një vëzhgim mbledh më shumë se 8, mbledhet në një `Overflow`, thirri i duhet të rileojë `mount_list`. Dorëpruajësi mban identifikuesin e pronësisë, kur doret te driver tjetër kthen `InvalidInput`.
@@ -162,8 +162,3 @@ Të gjithaancellet e fushave ruhen brenda driver-it në formën `&'static dyn`, 
 
 `BareDoneItem` është regjistër 16-bajt `#[repr(C)]`: `slot_key` kthehet te groda, `res` është numri i bajeve, dorëpruajësi ose gjendje negative, `flag` është shenja e gatishmërisë ose daljeje. Gjendja negative mapohet te `IoError`, kodi origjinal ruhet.
 
-## Varësitë dhe gjendja
-
-Varësi vetëm nga [hio_trait](https://crates.io/crates/hio_trait) dhe [hio_slab](https://crates.io/crates/hio_slab), të cilat kanë veçoritë e parapaguara të çaktivuara.
-
-Tabela e slotave të përfundimit rishfryn `hio_slab::PagedSlab` dhe `InFlightSlot`; slotet e sinjaleve rishfryrën `SignalTable`; radhat e ngjarjeve për montim, konsolë dhe direktori rishfryrën `GenSlab` plus `VecDeque`. Kështu verifikimi i gjeneratës dhe zëvendësimi i zgjimit implementohen vetëm një herë në shtresën e përbashkët, kufizimet `no_std` dhe `alloc` mbeten të pandryshuara.

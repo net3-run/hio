@@ -14,14 +14,13 @@ The two system backends differ in their readiness loops, but the underlying sysc
 - [Usage and Interfaces](#usage-and-interfaces)
   - [Socket Addresses](#socket-addresses)
   - [Syscall Retry](#syscall-retry)
-  - [Buffer Restoration Guard](#buffer-restoration-guard)
+  - [Descriptor Helpers](#descriptor-helpers)
   - [Weak Hook Registry](#weak-hook-registry)
 
 ## Core Features
 
 - One-time socket address encoding: `SockAddrBuf` supports both Linux fixed-length addresses and Darwin's `sin_len` prefix, shared across bind, connect, accept, and name lookup.
 - Eliminate three copies of Unix domain socket code: `SockAddrUn`, `bind_fd`, and `reclaim_stale` uniformly handle file paths, Linux abstract namespace, and stale socket detection.
-- Optional buffer ownership guard: `IoGuard` restores the decomposed buffer on both completion and cancellation, preventing allocation leaks when in-flight operations are dropped.
 - Unified signal mapping: the conversion between POSIX signal numbers and `SignalKind` is maintained in a single place. Linux's `sigaction` handler, wakeup-descriptor slots, and process-level registry are carried by hio_linux_sys; macOS `kqueue` retains its own installation and propagation mechanism.
 - Portable shared memory: `PosixShm` unifies `MAP_SHARED` mapping, backing-object length validation, descriptor adoption, and release; the creation method is still provided by each backend.
 - Child-process foundation: `encode_env_pair` / `build_envp` complete environment encoding before fork or `posix_spawn`; `proc_kill` delivers standard signals uniformly.
@@ -31,7 +30,7 @@ The two system backends differ in their readiness loops, but the underlying sysc
 
 | Feature       | Enables   | New Capabilities                                                          |
 | ------------ | -------- | -------------------------------------------------------------------------- |
-| default       | none      | `retry_eintr`, `AuxDrain`, `AuxList`, `IoGuard`, `check_raw_fd`          |
+| default       | none      | `retry_eintr`, `AuxDrain`, `AuxList`, `check_raw_fd`, `set_cloexec`      |
 | `net`        | none      | `SockAddrBuf`, `sock_name`, integer socket options, non-blocking configuration, listen helpers, and explicit `sock_fionread` |
 | `tcp`        | `net`     | `iov_dst` and `class_for_hint`                                            |
 | `udp`        | `net`     | Datagram traffic-class receive option                                       |
@@ -48,7 +47,7 @@ Non-Unix targets compile no modules; the crate still builds cleanly, facilitatin
 - `src/lib.rs`: Module organization and feature gating.
 - `src/err.rs`: Error capture, signal-interruption retry, and invalid-argument construction.
 - `src/aux.rs`: Auxiliary completion-hook registry `AuxList` (backed by `hio_slab::WeakHookList`) and wakeup-list reclamation.
-- `src/guard.rs`: Restoration guard for decomposed buffers, `IoGuard`.
+- `src/guard.rs`: Raw descriptor helpers `check_raw_fd` and `set_cloexec`.
 - `src/net.rs`: Socket addresses, name lookup, integer options, and send/receive size classification.
 - `src/uds.rs`: Unix domain socket addresses, open, bind, and stale file reclamation.
 - `src/fs.rs`: POSIX file and directory syscall helpers.
@@ -90,9 +89,9 @@ fn main() -> hio_trait::IoResult<()> {
 
 `retry_eintr` re-executes the closure when `EINTR` is returned; `retry_eintr_size` handles syscalls returning `isize`. Other errors are returned immediately as `IoError`; `interrupted` and `would_block` distinguish retry from readiness.
 
-### Buffer Restoration Guard
+### Descriptor Helpers
 
-`IoGuard::new` holds the decomposed token and restoration function; `restore` explicitly reclaims the buffer, and it is automatically restored on drop. `check_raw_fd` and `set_cloexec` validate descriptors and set close-on-exec.
+`check_raw_fd` rejects closed descriptors before they reach the kernel; `set_cloexec` marks a descriptor close-on-exec.
 
 ### Weak Hook Registry
 

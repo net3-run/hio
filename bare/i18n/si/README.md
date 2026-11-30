@@ -11,7 +11,7 @@ Driver `core` සහ `alloc` වලට පමණක් dependency ඇති අ�
 - Generation number anti-reuse: slot free වන විට generation increment වන අතර, task cancellation පසු late completion generation mismatch නිසා stale completion ලෙස count වන අතර, reused slot වලට hit නොවේ.
 - Zero-loss wakeup: sleep පෙර එකම critical section මඟින් wakeup generation සහ completion count verify කරයි, කෙටි wait සඳහා `sevl`/`wfe`, දිගු wait සඳහා `wfi` සහ inter-core interrupt.
 - Orthogonal features: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` සෑම එකක්ම independent; default එක සියල්ල off, arbitrary combinations `aarch64-unknown-none` සහ `x86_64-unknown-none` වෙත compile කළ හැක.
-- Pluggable domain hooks: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` (හෝ `with_*_hook`) මඟින් attach වේ; hook නොමැති විට අදාළ capability `Unsupported` ට්‍රිකර් වන අතර, `cap()` ද අදාළ capability off කරයි.
+- හිස්කරිය හැකි ක්ෂේත්‍ර ඝූක්: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` යන ඝූක් `BareDriver::set_*_hook` හරහා බඳවා ගැනේ; ඝූක් නොමැති විට අදාළ හැකියාව `Unsupported` යන ප්‍රතිඵලය දක්වන අතර, `cap()` ද එම හැකියාව අවිනිශ්චිත කරයි.
 - Handle ownership verification: mount watch සහ signal watch handles owner identifier දරන අතර, වෙනත් driver වෙත hand-off කළ විට `InvalidInput` ට්‍රිකර් වන අතර, අදාළ නොවන slots වලට misoperation නොවේ.
 - ප්‍රමිති පුස්තකාලය යිෆිහන්ඩන්ට්සය: ධාවක අභ්‍යන්තර දෝෂ සඳහා අතකින් ලියූ `Display` ක්‍රියාකාරීත්වයක් සකසා `hio_trait::IoError` වෙත පරිවර්තනය කරයි, උපාංගයේ මුල් ප්‍රතිඵල කේතයන් රැකගනිමින්; ක්ෂේත්‍ර හුක්ස් සෘජුව `IoResult` වේ; පොදු මුහුණත අභ්‍යන්තර දෝෂ enum වි නිරූපණය නොකරයි.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Domain hooks
 
-Domain hooks සියල්ල `&'static dyn` form driver internal save කරන අතර, `set_*_hook` මඟින් attach, `with_*_hook` chain driver itself ට්‍රිකර් කරයි. Attached නොවූ hooks corresponding calls `Unsupported` ට්‍රිකර් කරන අතර, `IoDriver::cap()` corresponding bits clear කරයි; `CAP` constants compile-time features reflect කරයි.
+ක්ෂේත්‍ර ඝූක් සියල්ල `&'static dyn` ආකාරයෙන් ධාවකය තුළ ගබඩා කර ඇති අතර, `set_*_hook` ඔස්සේ බඳවා ගනී. බඳව නොගත් ඝූක් සඳහා අදාළ ගමන් `Unsupported` ප්‍රතිඵලය දක්වන අතර, `IoDriver::cap()` අදාල බිට් ඉවත් කරයි; `CAP` නියතය තවමත් සම්පාදන කාල විශේෂත්වයන් ප්‍රතිබිම්බ කරයි.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` සහ `volume_info` `FsBulkDirDriver` support කරයි; `mount_list` mount watch initial snapshot supply කරයි. Directory records board-level read-only volume layer මඟින් direct produce වන අතර, block descriptors හරහා නොයයි.
 - `MountWatchDriver` (`watch`): `mount_watch_open` initial open විට hook snapshot seed කරයි; board `inject_mount_event` මඟින් hot-plug report කරයි, driver snapshot update කර waiting tasks wakeup කරයි. Single watch backlog 8 items ඉක්මවන විට single `Overflow` fold කරයි, caller `mount_list` re-read කළ යුතුය. Handle owner identifier දරන අතර, other driver වලට hand-off විට `InvalidInput` ට්‍රිකර් කරයි.
@@ -162,8 +162,3 @@ Domain hooks සියල්ල `&'static dyn` form driver internal save කර�
 
 `BareDoneItem` `#[repr(C)]` 16-byte record: `slot_key` slot ට්‍රිකර් කරයි, `res` byte count, handle හෝ negative status, `flag` ready හෝ exit flag. Negative status `IoError` වෙත map වේ, original code preserve වේ.
 
-## Dependencies and status
-
-[hio_trait](https://crates.io/crates/hio_trait) සහ [hio_slab](https://crates.io/crates/hio_slab) පමණක් යිෆිහන්ඩන්ට්ස්, දෙකම default features අවහිත කළ.
-
-සම්පූර්ණ කිරීමේ slot ධාවකය `hio_slab::PagedSlab` සහ `InFlightSlot` නැවත භාවිතා කරයි; සංඥා slots `SignalTable` නැවත භාවිතා කරයි; මව්ල්ලාගේ, කන්සෝල් සහ ඩිරිකටරි සිසිලය ඉව්වුන්ටු `GenSlab` සහ `VecDeque` නැවත භාවිතා කරයි. ජනීය වලංගු කිරීම සහ ආවේක්ෂණ වෙනත් කිරීම එබැවින් බෙදාගත් ස්තරයේ පමණක් එකවර ක්‍රියාමානුක්‍රියා කෙරේ, `no_std` සහ `alloc` සීමාවන් නොමිනි.

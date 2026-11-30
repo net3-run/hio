@@ -11,7 +11,7 @@ O dispositivo só depende de `core` e `alloc`, e compílase directamente en `tar
 - Xeral para evitar a reutilización: ao liberar un chan, incrémase o xeral; un remate tardío despois dunha cancelación de tarefa considérase obsoleto porque o xeral non coincide, polo que non impacta nun chan reutilizado.
 - Despertar sen perda: antes de dormidir, na mesma zona crítica verifícase o xeral de despertar e o contador de remates; as esperas curtas usan `sevl`/`wfe`, e as longas usan `wfi` máis unha interrupción entre núcleos.
 - Características ortogonais: `fs`, `net`, `watch`, `shm`, `proc`, `tty` e `signal` son independentes entre si; por defecto todas están desactivadas, e poden combinarse libremente para compilar en `aarch64-unknown-none` e `x86_64-unknown-none`.
-- Ganchos de dominio plugables: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook` e `BareSignalHook` montanse mediante `BareDriver::set_*_hook` (ou `with_*_hook`); cando falta un gancho, a capacidade correspondente devolve `Unsupported`, e `cap()` tamén desactiva esa capacidade.
+- Ganchos de dominio enchufables: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` móntanse mediante `BareDriver::set_*_hook`; cando falta un gancho, a capacidade correspondente devolve `Unsupported` e `cap()` tamén desactiva esa capacidade.
 - Verificación de propiedade dos manipulos: os manipulos de monitor de montaxes e de monitor de sinais levan un identificador de propiedade; se se entrega a outro dispositivo, devólvese `InvalidInput` e non se manipulan chans alleos.
 - Sen dependencias da biblioteca estándar: os erros internos dos controladores implementan `Display` escrito a man e convértenos en `hio_trait::IoError`, preservando os códigos de estado orixinais do dispositivo; os ganchos de dominio devolven directamente `IoResult`, e as interfaces públicas non expoñen as enumeracións de erro internas.
 
@@ -144,7 +144,7 @@ Activando `watch` implementase `WatchDriver`.
 
 ### Ganchos de dominio
 
-Todos os ganchos de dominio guardanse no dispositivo como `&'static dyn`; montanse con `set_*_hook` e chainan con `with_*_hook` devolvendo o propio dispositivo. Un gancho non montado fai que a chamada correspondente devolva `Unsupported`, e `IoDriver::cap()` desactiva o bit correspondente; a constante `CAP` segue a reflectir as características de compilación.
+Todos os ganchos de dominio guárdanse no condutor en forma de `&'static dyn` e móntanse con `set_*_hook`. Un gancho sen montar fai que a chamada correspondente devolva `Unsupported`, e `IoDriver::cap()` limpará o bit correspondente; a constante `CAP` segue a reflectir as características en tempo de compilación.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` e `volume_info` sustantan `FsBulkDirDriver`; `mount_list` fornece unha instantánea inicial ao monitor de montaxes. Os rexistros de directorio xéranos directamente a capa de volumes de só lectura da placa, sen pasar por descritores de bloque.
 - `MountWatchDriver` (`watch`): ao abrir por primeira vez con `mount_watch_open`, o gancho inxecta a instantánea; a placa informa de inserción/extracción en quente mediante `inject_mount_event`, e o dispositivo actualiza a instantánea e desperta as tarefas agardantes. Cando un único monitor acumula máis de 8 eventos, plegaos nun `Overflow`; o chamador debe relexer `mount_list`. O manipulo leva un identificador de propiedade; entregalo a outro dispositivo devolve `InvalidInput`.
@@ -162,8 +162,3 @@ Todos os ganchos de dominio guardanse no dispositivo como `&'static dyn`; montan
 
 `BareDoneItem` é un rexistro de 16 bytes con `#[repr(C)]`: `slot_key` apunta ao chan, `res` son bytes, un manipulo ou un estado negativo, e `flag` é a bandeira de prontitude ou de remate. O estado negativo mapease a `IoError` conservando o código orixinal.
 
-## Dependencias e estado
-
-Só depende de [hio_trait](https://crates.io/crates/hio_trait) e [hio_slab](https://crates.io/crates/hio_slab), ambos coas características por defecto desactivadas.
-
-As táboas de slots de completude reutilizan `hio_slab::PagedSlab` e `InFlightSlot`; os slots de sinais reutilizan `SignalTable`; as filas de montaxe, consola e eventos de directorio reutilizan `GenSlab` máis `VecDeque`. A verificación de xeración e a substitución de despertares, polo tanto, só se implementan unha vez na capa compartida, mantendo invariables as restricións de `no_std` e `alloc`.

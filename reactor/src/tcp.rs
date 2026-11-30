@@ -365,3 +365,128 @@ pub fn tcp_shutdown<'a, H: ReactorHost>(
 ) -> impl Future<Output = IoResult<()>> + use<'a, H> {
   stream_shutdown(driver, sock, how)
 }
+
+/// Implements [`hio_trait::TcpDriver`] for one readiness-backend driver.
+///
+/// Both readiness backends name only their public socket and unbound wrappers
+/// differently, and only the connect-with-payload path is a genuine platform
+/// choice: Linux folds `MSG_NOSIGNAL` into a later `sendmsg`, while Darwin can
+/// ride the first bytes on the SYN through `connectx`. `$connect_with` names
+/// the backend entry point for that path and keeps the same shape as
+/// [`tcp_connect_with`], receiving the shared handle rather than the public
+/// wrapper; every other call is forwarded to the shared engine.
+///
+/// `$sock` must be a tuple newtype carrying one shared reactor handle in field
+/// `0`, and `$unbound` must be the matching newtype used as its constructor.
+#[macro_export]
+macro_rules! tcp_driver_impl {
+  ($driver:ty, $sock:path, $unbound:path, $connect_with:path) => {
+    impl ::hio_trait::TcpDriver for $driver {
+      fn tcp_bind(&self, sock: &$sock, addr: ::std::net::SocketAddr) -> ::hio_trait::IoResult<()> {
+        $crate::tcp::tcp_bind(self, &sock.0, addr)
+      }
+
+      fn tcp_listen(&self, sock: &$sock, backlog: i32) -> ::hio_trait::IoResult<()> {
+        $crate::tcp::tcp_listen(self, &sock.0, backlog)
+      }
+
+      fn tcp_local_addr(&self, sock: &$sock) -> ::hio_trait::IoResult<::std::net::SocketAddr> {
+        $crate::tcp::tcp_local_addr(self, &sock.0)
+      }
+
+      fn tcp_peer_addr(&self, sock: &$sock) -> ::hio_trait::IoResult<::std::net::SocketAddr> {
+        $crate::tcp::tcp_peer_addr(self, &sock.0)
+      }
+
+      fn tcp_set_nodelay(&self, sock: &$sock, nodelay: bool) -> ::hio_trait::IoResult<()> {
+        $crate::tcp::tcp_set_nodelay(self, &sock.0, nodelay)
+      }
+
+      fn tcp_accept_unbound<'a>(
+        &'a self,
+        listener: &'a $sock,
+      ) -> impl ::core::future::Future<
+        Output = ::hio_trait::IoResult<(Self::UnboundSock, ::std::net::SocketAddr)>,
+      > + use<'a> {
+        async move {
+          let (unbound, peer) = $crate::tcp::tcp_accept_unbound(self, &listener.0).await?;
+          Ok(($unbound(unbound), peer))
+        }
+      }
+
+      fn tcp_connect<'a>(
+        &'a self,
+        sock: &'a $sock,
+        addr: ::std::net::SocketAddr,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::IoResult<()>> + use<'a> {
+        $crate::tcp::tcp_connect(self, &sock.0, addr)
+      }
+
+      fn tcp_connect_with<'a, B: ::hio_trait::IoBuf>(
+        &'a self,
+        sock: &'a $sock,
+        addr: ::std::net::SocketAddr,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $connect_with(self, &sock.0, addr, buf)
+      }
+
+      fn tcp_recv<'a, B: ::hio_trait::IoBufMut>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::tcp::tcp_recv(self, &sock.0, buf)
+      }
+
+      async fn tcp_recv_managed<'a>(
+        &'a self,
+        sock: &'a $sock,
+        pool: &'a Self::BufPool,
+      ) -> ::hio_trait::IoResult<Self::ManagedBuf> {
+        $crate::tcp::tcp_recv_managed(self, &sock.0, pool).await
+      }
+
+      fn tcp_recv_vec<'a, B: ::hio_trait::IoVecBufMut>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::tcp::tcp_recv_vec(self, &sock.0, buf)
+      }
+
+      fn tcp_send<'a, B: ::hio_trait::IoBuf>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::tcp::tcp_send(self, &sock.0, buf)
+      }
+
+      fn tcp_send_zc<'a, B: ::hio_trait::IoBuf>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        // No completion engine here: the trait contract degrades to a plain send.
+        $crate::tcp::tcp_send_plain(self, &sock.0, buf)
+      }
+
+      fn tcp_send_vec<'a, B: ::hio_trait::IoVecBuf>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::tcp::tcp_send_vec(self, &sock.0, buf)
+      }
+
+      fn tcp_shutdown<'a>(
+        &'a self,
+        sock: &'a $sock,
+        how: ::hio_trait::Shutdown,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::IoResult<()>> + use<'a> {
+        $crate::tcp::tcp_shutdown(self, &sock.0, how)
+      }
+    }
+  };
+}

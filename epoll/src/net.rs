@@ -32,10 +32,8 @@
 
 use std::{
   cell::RefCell,
-  future::Future,
   mem::size_of,
-  net::{TcpStream, UdpSocket},
-  os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd},
+  os::fd::{OwnedFd, RawFd},
   rc::{Rc, Weak},
 };
 
@@ -44,15 +42,9 @@ use hio_linux_sys::topo::current_cpu;
 use hio_reactor::{
   RD_ASSUMED, RD_ERR, RD_READY, ReactorHost, ReadyEvent, Sock as ReactorSock, SockReady,
   UnboundSock as ReactorUnbound, WR_READY,
-  net::{
-    buf_pool_new, sock_adopt, sock_close, sock_from_std_tcp, sock_from_std_udp,
-    sock_from_std_udp_with_cfg, sock_open,
-  },
 };
 use hio_slab::ReadyKey;
-#[cfg(feature = "tcp")]
-use hio_trait::AsKtlsFd;
-use hio_trait::{Domain, IoResult, NetDriver, NetStdDriver, ReclaimHook, SockCfg, SockType};
+use hio_trait::{IoResult, ReclaimHook};
 use libc::{
   EPOLLERR, EPOLLHUP, EPOLLIN, EPOLLOUT, EPOLLRDHUP, EPOLLRDNORM, MSG_CMSG_CLOEXEC, MSG_NOSIGNAL,
   SOL_SOCKET, c_int, c_void,
@@ -126,34 +118,6 @@ fn set_sock_opt(fd: RawFd, opt: c_int, value: c_int) {
 /// the core that adopts it. Dropping it only closes the descriptor.
 pub struct UnboundSock(pub(crate) ReactorUnbound);
 
-impl UnboundSock {
-  /// Address family of this socket.
-  #[inline]
-  pub fn domain(&self) -> Domain {
-    self.0.domain()
-  }
-
-  /// Transport kind of this socket.
-  #[inline]
-  pub fn sock_type(&self) -> SockType {
-    self.0.sock_type()
-  }
-}
-
-impl AsRawFd for UnboundSock {
-  #[inline]
-  fn as_raw_fd(&self) -> RawFd {
-    self.0.as_raw_fd()
-  }
-}
-
-impl AsFd for UnboundSock {
-  #[inline]
-  fn as_fd(&self) -> BorrowedFd<'_> {
-    self.0.as_fd()
-  }
-}
-
 /// Socket handle adopted by one loop.
 ///
 /// The value is `!Send` because it holds the single-core readiness state of its
@@ -162,41 +126,19 @@ pub struct EpollSock(pub(crate) ReactorSock<EpollDriver>);
 
 const _: () = assert!(size_of::<EpollSock>() <= SOCK_BYTE_MAX);
 
-impl EpollSock {
-  /// Raw descriptor, or `-1` once a close took ownership.
-  #[inline]
-  pub fn raw_fd(&self) -> RawFd {
-    self.0.raw_fd()
-  }
-
-  /// Address family of this socket.
-  #[inline]
-  pub fn domain(&self) -> Domain {
-    self.0.domain()
-  }
-
-  /// Transport kind of this socket.
-  #[inline]
-  pub fn sock_type(&self) -> SockType {
-    self.0.sock_type()
-  }
-}
-
-impl AsRawFd for EpollSock {
-  #[inline]
-  fn as_raw_fd(&self) -> RawFd {
-    self.0.as_raw_fd()
-  }
-}
-
-#[cfg(feature = "tcp")]
-impl AsKtlsFd for EpollSock {}
-
 /// Handle to one managed buffer pool owned by a loop.
 pub type EpollBufPool = ManagedBufPool;
 
 /// Buffer borrowed from a [`EpollBufPool`] and returned on drop.
 pub type EpollManagedBuf = ManagedBuf;
+
+hio_reactor::net_driver_impl!(
+  EpollDriver,
+  EpollSock,
+  UnboundSock,
+  EpollBufPool,
+  EpollManagedBuf
+);
 
 /// Cached read bits a completed read consumes.
 ///
@@ -282,6 +224,11 @@ impl ReactorHost for EpollDriver {
     inner.add_reclaim(hook);
   }
 
+  #[inline]
+  fn tune_adopted(driver: &Self, fd: RawFd) {
+    tune_adopted_sock(fd, driver.cfg().net_busy_poll_us);
+  }
+
   const WRITE_MASK: u8 = WR_READY | RD_ERR;
   const CLEAR_READ: u8 = RD_READY | RD_ASSUMED | RD_ERR;
   const CLEAR_READ_KERNEL: u8 = Self::CLEAR_READ;
@@ -296,58 +243,12 @@ impl ReactorHost for EpollDriver {
   }
 }
 
-impl NetDriver for EpollDriver {
-  type UnboundSock = UnboundSock;
-  type Sock = EpollSock;
-  type BufPool = EpollBufPool;
-  type ManagedBuf = EpollManagedBuf;
-
-  fn sock_open(&self, domain: Domain, ty: SockType, cfg: &SockCfg) -> IoResult<Self::UnboundSock> {
-    sock_open(domain, ty, cfg).map(UnboundSock)
-  }
-
-  fn sock_adopt(&self, unbound: Self::UnboundSock) -> IoResult<Self::Sock> {
-    tune_adopted_sock(unbound.0.as_raw_fd(), self.cfg().net_busy_poll_us);
-    sock_adopt(self, unbound.0).map(EpollSock)
-  }
-
-  fn buf_pool_new(&self, buf_cap: u16, buf_len: u32) -> IoResult<Self::BufPool> {
-    buf_pool_new(self, buf_cap, buf_len)
-  }
-
-  #[inline]
-  fn buf_acquire(&self, pool: &EpollBufPool) -> IoResult<EpollManagedBuf> {
-    pool.acquire()
-  }
-
-  fn sock_close<'a>(&'a self, sock: Self::Sock) -> impl Future<Output = IoResult<()>> + use<'a> {
-    let result = sock_close(self, sock.0);
-    async move { result }
-  }
-}
-
-impl NetStdDriver for EpollDriver {
-  fn sock_from_std_tcp(&self, sock: TcpStream) -> IoResult<Self::Sock> {
-    tune_adopted_sock(sock.as_raw_fd(), self.cfg().net_busy_poll_us);
-    sock_from_std_tcp(self, sock).map(EpollSock)
-  }
-
-  fn sock_from_std_udp(&self, sock: UdpSocket) -> IoResult<Self::Sock> {
-    tune_adopted_sock(sock.as_raw_fd(), self.cfg().net_busy_poll_us);
-    sock_from_std_udp(self, sock).map(EpollSock)
-  }
-
-  fn sock_from_std_udp_with_cfg(&self, sock: UdpSocket, cfg: &SockCfg) -> IoResult<Self::Sock> {
-    tune_adopted_sock(sock.as_raw_fd(), self.cfg().net_busy_poll_us);
-    sock_from_std_udp_with_cfg(self, sock, cfg).map(EpollSock)
-  }
-}
-
 #[cfg(all(test, any(feature = "tcp", feature = "udp", feature = "uds")))]
 mod test {
   use std::task::{Context, Waker};
 
   use hio_reactor::{RD_ASSUMED, RD_EOF, RD_ERR, RD_READY, SockReady, WR_READY};
+  use hio_trait::{Domain, SockType};
 
   use super::*;
 

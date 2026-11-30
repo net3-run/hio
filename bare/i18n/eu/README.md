@@ -11,7 +11,7 @@ Driver-ak `core` eta `alloc` baino ez ditu menpe, eta `target_os = "none"`-en zu
 - Kodigoa berriro erabiltzea saihesteko: slota askatzean kodigoa handitzen da; zereginak utzita beranduago iristen den egitasmoa kodigoa ez bat datorrela zeharkatze gisa hartzen da, eta berriro erabilitako slotari ez dio kolpatuko.
 - Pitzeko itzaropenik gabe: lo egin aurretik kritiko-eremu berean esnarpen-kodigoa eta egitasmo-kontaketa egiaztatzen dira; itxarpen laburrean `sevl`/`wfe` erabiltzen da, luzean `wfi` eta nukleo-arte interruptuak.
 - Ezaugarri ortogonalak: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` guztiak independenteak; lehenetsita guztiak itzita, eta `aarch64-unknown-none` eta `x86_64-unknown-none`-n libre konbinatu eta konpilatu daitezke.
-- Arlo-hook plugaeleak: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` (edo `with_*_hook`) bidez konektatzen dira; hookik ez badago, ahal baimenak `Unsupported`-a itzultzen du, eta `cap()`-k ere ahal hori itzali du.
+- Domainuko hook pluggagarriak: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` bidez muntatzen dira; hookik ez dagoenean, dagokion gaitasunak `Unsupported` itzultzen du, eta `cap()`-ek gaitasun hori ere itzaliko du.
 - Etsai-borobila egiaztapena: muntzio-ikuskapen eta seinale-ikuskapen etsaiak jabe-identifikatzailea daramate; beste driver bati ematen badira `InvalidInput`-a itzultzen dute, slot erabatekin jokatu gabe.
 - Liburutegi estandarraren ezarpenik gabe: gidatzailearen barruko errorea eskuiz `Display` implementatzen du eta `hio_trait::IoError` bihurtzen da, gailuaren jatorrizko egoera-kodeak gordetzen direlarik; hiru gaitasunak zuzenean `IoResult` itzultzen dute, interfaze publikoak ez du barruko errota-zenbakizuna erakusten.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Arlo-hookak
 
-Arlo-hookak guztiak `&'static dyn` formatan gordetzen dira driver-an; `set_*_hook` bidez konektatzen dira, `with_*_hook` bidez driver-a berean katekatu itzultzen dute. Konektatu gabeko hookak dagokien deiek `Unsupported`-a itzuli dadite, `IoDriver::cap()`-k dagokien bita garbitu du; `CAP` kontanteak konpilazio-aldiko ezaugarriak oraindik adierazten ditu.
+Domainuko hook guztiak `&'static dyn` forman gordetzen dira driverraren barruan, eta `set_*_hook` erabiliz muntatzen dira. Muntatu gabeko hookek dagokion deia `Unsupported` itzultzea eragiten dute, `IoDriver::cap()`-ek dagokion bita garbitzen du; `CAP` konstanteak oraindik konpilazio-garaiko ezaugarriak islatzen ditu.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` eta `volume_info` `FsBulkDirDriver`-ri eusten diete; `mount_list` muntzio-ikuskapenerako lehen-birak ematen du. Direktorio-erregistroak plaka-mailako bolumen irakurri-betean zuzenean sortzen dira, bloke-deskrioreetatik pasatzen ez dira.
 - `MountWatchDriver` (`watch`): `mount_watch_open` lehen irekitzean hook-arekin birak hasi egiten du; plakak `inject_mount_event` bidez beroa/berriroa erreportatzen du, driver-ak birak eguneratu eta itxarailu-zeriginak esnatzen ditu. Ikuskapen bakarrak 8 baino gehiago pilatzen baditu, `Overflow` batean batzen dira; deilek `mount_list` berriro irakurri behar du. Etsaiak jabe-identifikatzailea daramat, beste driver bati ematen badira `InvalidInput`-a itzultzen du.
@@ -162,8 +162,3 @@ Arlo-hookak guztiak `&'static dyn` formatan gordetzen dira driver-an; `set_*_hoo
 
 `BareDoneItem` `#[repr(C)]` 16 byte-eko erregistroa da: `slot_key`-k slot-era itzultzen du, `res` bytes-zenbakia, etsaia edo negatibo-egoera, `flag` prest edo irten-zenbakia. Egoera negatiboak `IoError`-ra mapatzen dira, jatorrizko kodoak gordetzen dira.
 
-## Menpeak eta egoera
-
-[hio_trait](https://crates.io/crates/hio_trait) eta [hio_slab](https://crates.io/crates/hio_slab) bakarrik erabiltzen dituzte, ezaugarri lehenetsiak itxita.
-
-Osaketa-txoko taulak `hio_slab::PagedSlab` eta `InFlightSlot` bererabiltzen ditu; seinale-txokoak `SignalTable` bererabiltzen du; muntzioaren, kontsolaren eta hautagaien gertaera-ilarak `GenSlab` eta `VecDeque` bererabiltzen dituzte. Gertaera-balioztatzea eta abiarazte-aldaketa berenba berriz partekatutako geruzan betetzen dira, `no_std` eta `alloc` murrizketak ez dira aldatzen.

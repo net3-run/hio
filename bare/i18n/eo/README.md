@@ -11,7 +11,7 @@ La duktero dependas nur de `core` kaj `alloc`, kaj kompilaĵeblas rekte sur `tar
 - Generacia kodo kontraŭ reuzo: ĉe slot-liberigo la kodo pliiĝas; malfrua kompletado post taska nuligo, pro nekonformeco de la kodo, kalkuliĝas kiel malnova kompletado kaj ne atingas reuzitan sloton.
 - Nulperdo vekiĝo: antaŭ dormo, en la sama kritika zono, kontroli la veki-kodon kaj la kompletadnombron; mallonga atendo uzas `sevl`/`wfe`, longa atendo uzas `wfi` kun interkerna interruptado.
 - Orthogaj trajtoj: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` estas ĉiuj sendependaj; defaŭte ĉiuj estas malŝaltitaj, kaj ajna kombinaĵo povas esti kompilita por `aarch64-unknown-none` kaj `x86_64-unknown-none`.
-- Forpreneblaj domena haketoj: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ligas per `BareDriver::set_*_hook` (aŭ `with_*_hook`); se mankas haketo, la koresponda kapablo revenas `Unsupported`, kaj `cap()` ankaŭ malŝaltas tiun kapablon.
+- Interŝoveblaj domajnaj kanceroj: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` alĝigitaj per `BareDriver::set_*_hook`; kiam kancero mankas, la koresponda kapableco revenu `Unsupported`, kaj `cap()` laŭe fermon tiun kapablecon.
 - Manĝila posed-ekzamenado: mont-observaj kaj signal-observaj manĝiloj portas posedan identigilon; se donitaj al alia duktero, revenas `InvalidInput`, ne miskoraktante nerelatan sloton.
 - Sen standarda biblioteka dependeco: enaj eraroj de laŭritro havas mane skribitan `Display`-realigon kaj konvertiĝas al `hio_trait::IoError`, konservante la originajn stat-kodojn de la aparato; domajnaj hokoĵoj rekte revenas `IoResult`, kaj la publikaj interfaĝoj ne malkaŝas enajn erarajn enumojn.
 
@@ -144,7 +144,7 @@ Kiam `watch` estas ŝaltita, realas `WatchDriver`.
 
 ### Domena haketoj
 
-Domena haketoj ĉiuj estas konservitaj en la duktero kiel `&'static dyn`, ligitaj per `set_*_hook` kaj ĉen-revenantaj per `with_*_hook` kiel la duktero mem. Senhaketa voko revenas `Unsupported`; `IoDriver::cap()` forigas la korespondan biton; la `CAP`-konstanto daŭre reflektas kompiltajn trajtojn.
+Ĉiuj domajnaj kanceroj estas konservitaj en la ŝoforo en la formo `&'static dyn`, alĝigitaj per `set_*_hook`. Se kancero ne estas alĝinita, la koresponda voko revenu `Unsupported`, kaj `IoDriver::cap()` forviŝu la korespondan biton; la konstanto `CAP` plu reflektas kompilfajn trajtojn.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` kaj `volume_info` subtenas `FsBulkDirDriver`; `mount_list` provizas komencajn bildojn por mont-observo. Dosierujaj registriloj produktas de la placa nur-lega voluma tavolo, ne irante per blokaj deskriptoroj.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ĉe la unua malfermo semas bildon per la haketo; la tablo raportas varmet-ŝaltadon per `inject_mount_event`; la duktero ĝisdatigas la bildon kaj vekas atendajn taskojn. Se unu observo amas pli ol 8 eventojn, ĝi faldiĝas en unu `Overflow`; la vokanto devas re-legi `mount_list`. La manĝilo portas posedan identigilon; se donita al alia duktero, ĝi revenas `InvalidInput`.
@@ -162,8 +162,3 @@ Domena haketoj ĉiuj estas konservitaj en la duktero kiel `&'static dyn`, ligita
 
 `BareDoneItem` estas `#[repr(C)]` 16-bajta registrilo: `slot_key` reindikas al la slot; `res` estas bajtnombro, manĝilo aŭ negativa stato; `flag` estas pret- aŭ elira flago. Negativa stato mapas al `IoError`; la originala kodo konserviĝas.
 
-## Dependeco kaj stato
-
-Dependas nur de [hio_trait](https://crates.io/crates/hio_trait) kaj [hio_slab](https://crates.io/crates/hio_slab), ambaŭ kun defaŭtaj trajtoj malsŝaltitaj.
-
-La kompletigaj fosaĵoj tabeliĝas per reuzo de `hio_slab::PagedSlab` kaj `InFlightSlot`; la signalaj fosaĵoj reuzas `SignalTable`; la mont-, konsol- kaj direktoriaj eventovicoj reuzas `GenSlab` kun `VecDeque`. Generacia validigo kaj veka anstataŭigo do realziĝas nur unufoje en la komuna tavolo; la `no_std` kaj `alloc`-limoj restas senŝanĝaj.

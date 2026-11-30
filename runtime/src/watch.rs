@@ -51,21 +51,6 @@ pub fn dir_watch_close(watch: DirWatch) -> IoResult<()> {
   current_driver().dir_watch_close(watch)
 }
 
-/// Waits until child process `pid` terminates.
-#[cfg(not(target_os = "none"))]
-pub async fn wait_proc_exit(pid: u32) -> IoResult<ProcExitStatus> {
-  current_driver().proc_wait_exit(pid).await
-}
-
-/// Waits for readiness on a raw non-socket descriptor.
-#[cfg(not(target_os = "none"))]
-pub async fn wait_raw_fd(
-  handle: <PlatDriver as WatchDriver>::WatchRawHandle,
-  kind: RawPollKind,
-) -> IoResult<RawPollReady> {
-  current_driver().raw_fd_wait(handle, kind).await
-}
-
 #[cfg(all(feature = "fs", not(target_os = "none")))]
 use hio_fs::watch::FileWatch as HioFileWatch;
 

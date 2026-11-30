@@ -11,7 +11,7 @@ A driver csak a `core` és az `alloc` függőségekre támaszkodik, és `target_
 - Generációs kód az újrahasználat ellen: a slot felszabadításakor a generációs kód növekedik; a lemondott feladatok késői befejezései a generációs kód-eltérés miatt elavultnak (stale) számítanak, és nem érik el az újrahasznált slot-ot.
 - Nulla veszteséges ébresztés: alvás előtt ugyanabban a kritikus tartományban ellenőrzik az ébresztési generációt és a befejezési számlálót; rövid várakozáshoz `sevl`/`wfe`, hosszú várakozáshoz `wfi` plusz magközi megszakítás.
 - Ortogonális funkciók: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` mindegyike független; alapértelmezetten mind kikapcsolva, tetszőleg kombinálva fordítható `aarch64-unknown-none` és `x86_64-unknown-none` célra.
-- Cserélhető domain-hookok: a `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` a `BareDriver::set_*_hook` (vagy `with_*_hook`) függvénnyel csatolható; hook hiányában a megfelelő funkció `Unsupported`-ot ad vissza, a `cap()` pedig kikapcsolja a kapcsolódó kapacitást.
+- Beágyazható területi hookok: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` a `BareDriver::set_*_hook` függvények révén csatolva; ha hiányzik a hook, a kapcsolódó képesség `Unsupported`-t ad vissza, a `cap()` pedig lekapcsolja a kapcsolódó képességet.
 - Nyíl-azonosítási ellenőrzés: a csatolás-figyelési és a szignál-figyelési nyilak owner-azonosítót hordoznak; ha egy másik driver használja őket, `InvalidInput`-ot adnak vissza, és nem működtetnek meg idegen slot-ot.
 - Standard könyvtár-függéstől mentes: a driverek belső hiba-kezelése kézzel írt `Display` implementációval működik és `hio_trait::IoError`-re alakítja, megőrizve az eszköz eredeti állapotkódjait; a doménhook-ok közvetlenül `IoResult`-t adnak vissza, a nyilvános interfész nem teszi láthatóvá a belső hibaenumereket.
 
@@ -144,7 +144,7 @@ A `BareDriver::with_shared_hook` egy `Arc<dyn BarePlatHook>`-ot fogad el; a táb
 
 ### Domain-hookok
 
-A domain-hookok mind `&'static dyn` formában tárolódnak a driver-ben; `set_*_hook`-kal csatolhatók, `with_*_hook`-tal láncoltan a driver-t adja vissza. Csatolt hook hiányában a megfelelő hívás `Unsupported`-ot ad, az `IoDriver::cap()` lekapcsolja a kapcsolódó bit-et; a `CAP` konstans továbbra is a fordítási idejű funkciókat tükrözi.
+A driver a területi hookokat mind `&'static dyn` alakban tárolja, és a `set_*_hook` függvényekkel csatolja. A nem csatolt hookok esetén a kapcsolódó hívás `Unsupported`-t ad vissza, az `IoDriver::cap()` törli a megfelelő bitet; a `CAP` konstans továbbra is a fordítási idejű funkciókat tükrözi.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` és `volume_info` a `FsBulkDirDriver`-t támasztja alá; `mount_list` a csatolás-figyelésnek nyújtja az induló snapshott. A könyvtár-rekordokat a táblaszintű csak-olvasási kötet-réteg közvetlenül gyártja, nem megy blokk-deskriptoron keresztül.
 - `MountWatchDriver` (`watch`): `mount_watch_open` az első megnyitásnál hook-kal seed-eli a snapshot-ot; a tábla `inject_mount_event`-tel jelenti a hotplug eseményeket, a driver frissíti a snapshot-ot és felébreszti a várakozó feladatokat. Ha egy figyelés 8-nál több eseményt halmoz fel, egyetlen `Overflow`-ba csavarodik; a hívónak újra kell olvasnia a `mount_list`-t. A nyíl owner-azonosítót hordoz; ha másik drivernek adják, `InvalidInput`-ot ad.
@@ -162,8 +162,3 @@ A `BareSubmitItem` egy 12 mezős `#[repr(C)]` deskriptor (a `_pad` explicit töl
 
 A `BareDoneItem` egy 16 byte-os `#[repr(C)]` rekord: a `slot_key` a slot-ra mutat vissza, a `res` byte-szám, nyíl vagy negatív állapot, a `flag` készenléti vagy kilépési jelzés. A negatív állapotok `IoError`-ra leképeződnek, az eredeti kód megőrzésre kerül.
 
-## Függőségek és állapot
-
-Kizárólag [hio_trait](https://crates.io/crates/hio_trait) és [hio_slab](https://crates.io/crates/hio_slab) függőséggel rendelkezik, mindkettő alapértelmezett feature-ok nélkül.
-
-A befejezési csatlakozási táblázat a `hio_slab::PagedSlab` és `InFlightSlot` újrafelhasználását alkalmazza; a jelcsatlakozások a `SignalTable`-t újrahasznosítják; a csatolási, konzol és könyvtár-eseménysorok a `GenSlab` + `VecDeque` újrafelhasználására épülnek. A generációs ellenőrzés és az ébresztés-pótlás így csak egyszer, a közös rétegben valósul meg, a `no_std` és `alloc` korlátozások pedig változatlanok.

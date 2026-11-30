@@ -11,10 +11,8 @@
 
 use std::{
   cell::RefCell,
-  future::Future,
   mem::size_of,
-  net::{TcpStream, UdpSocket},
-  os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd},
+  os::fd::{OwnedFd, RawFd},
   rc::{Rc, Weak},
 };
 
@@ -22,15 +20,9 @@ use hio_buf::{ManagedBuf, ManagedBufPool};
 use hio_reactor::{
   RD_EOF, RD_ERR, READ_KERNEL_MASK, READ_MASK, ReactorHost, ReadyEvent, Sock as ReactorSock,
   SockReady, UnboundSock as ReactorUnbound, WR_READY,
-  net::{
-    buf_pool_new, sock_adopt, sock_close, sock_from_std_tcp, sock_from_std_udp,
-    sock_from_std_udp_with_cfg, sock_open,
-  },
 };
 use hio_slab::ReadyKey;
-#[cfg(feature = "tcp")]
-use hio_trait::AsKtlsFd;
-use hio_trait::{Domain, IoResult, NetDriver, NetStdDriver, ReclaimHook, SockCfg, SockType};
+use hio_trait::{IoResult, ReclaimHook};
 use libc::{EV_ADD, EV_CLEAR, EVFILT_READ, EVFILT_WRITE, c_int, kevent64_s};
 
 use crate::kqueue::{DriverInner, MacDriver, PendingReg, defer_release};
@@ -45,34 +37,6 @@ const SOCK_BYTE_MAX: usize = 24;
 /// the core that adopts it. Dropping it only closes the descriptor.
 pub struct UnboundSock(pub(crate) ReactorUnbound);
 
-impl UnboundSock {
-  /// Address family of this socket.
-  #[inline]
-  pub fn domain(&self) -> Domain {
-    self.0.domain()
-  }
-
-  /// Transport kind of this socket.
-  #[inline]
-  pub fn sock_type(&self) -> SockType {
-    self.0.sock_type()
-  }
-}
-
-impl AsRawFd for UnboundSock {
-  #[inline]
-  fn as_raw_fd(&self) -> RawFd {
-    self.0.as_raw_fd()
-  }
-}
-
-impl AsFd for UnboundSock {
-  #[inline]
-  fn as_fd(&self) -> BorrowedFd<'_> {
-    self.0.as_fd()
-  }
-}
-
 /// Socket handle adopted by one loop.
 ///
 /// The value is `!Send` because it holds the single-core readiness state of its
@@ -84,41 +48,13 @@ pub struct MacSock(pub(crate) ReactorSock<MacDriver>);
 
 const _: () = assert!(size_of::<MacSock>() <= SOCK_BYTE_MAX);
 
-impl MacSock {
-  /// Raw descriptor, or `-1` once a close took ownership.
-  #[inline]
-  pub fn raw_fd(&self) -> RawFd {
-    self.0.raw_fd()
-  }
-
-  /// Address family of this socket.
-  #[inline]
-  pub fn domain(&self) -> Domain {
-    self.0.domain()
-  }
-
-  /// Transport kind of this socket.
-  #[inline]
-  pub fn sock_type(&self) -> SockType {
-    self.0.sock_type()
-  }
-}
-
-impl AsRawFd for MacSock {
-  #[inline]
-  fn as_raw_fd(&self) -> RawFd {
-    self.0.as_raw_fd()
-  }
-}
-
-#[cfg(feature = "tcp")]
-impl AsKtlsFd for MacSock {}
-
 /// Handle to one managed buffer pool owned by a loop.
 pub type MacBufPool = ManagedBufPool;
 
 /// Buffer borrowed from a [`MacBufPool`] and returned on drop.
 pub type MacManagedBuf = ManagedBuf;
+
+hio_reactor::net_driver_impl!(MacDriver, MacSock, UnboundSock, MacBufPool, MacManagedBuf);
 
 /// Builds the readiness report of one `kevent64` event.
 pub(crate) fn ready_event(filter: i16, eof: bool, err: bool, hint: Option<u32>) -> ReadyEvent {
@@ -222,49 +158,6 @@ impl ReactorHost for MacDriver {
   const CLEAR_WRITE: u8 = WR_READY | RD_EOF | RD_ERR;
   const SEND_FLAG: c_int = 0;
   const RECV_FLAG: c_int = 0;
-}
-
-impl NetDriver for MacDriver {
-  type UnboundSock = UnboundSock;
-  type Sock = MacSock;
-  type BufPool = MacBufPool;
-  type ManagedBuf = MacManagedBuf;
-
-  fn sock_open(&self, domain: Domain, ty: SockType, cfg: &SockCfg) -> IoResult<Self::UnboundSock> {
-    sock_open(domain, ty, cfg).map(UnboundSock)
-  }
-
-  fn sock_adopt(&self, unbound: Self::UnboundSock) -> IoResult<Self::Sock> {
-    sock_adopt(self, unbound.0).map(MacSock)
-  }
-
-  fn buf_pool_new(&self, buf_cap: u16, buf_len: u32) -> IoResult<Self::BufPool> {
-    buf_pool_new(self, buf_cap, buf_len)
-  }
-
-  #[inline]
-  fn buf_acquire(&self, pool: &MacBufPool) -> IoResult<MacManagedBuf> {
-    pool.acquire()
-  }
-
-  fn sock_close<'a>(&'a self, sock: Self::Sock) -> impl Future<Output = IoResult<()>> + use<'a> {
-    let result = sock_close(self, sock.0);
-    async move { result }
-  }
-}
-
-impl NetStdDriver for MacDriver {
-  fn sock_from_std_tcp(&self, sock: TcpStream) -> IoResult<Self::Sock> {
-    sock_from_std_tcp(self, sock).map(MacSock)
-  }
-
-  fn sock_from_std_udp(&self, sock: UdpSocket) -> IoResult<Self::Sock> {
-    sock_from_std_udp(self, sock).map(MacSock)
-  }
-
-  fn sock_from_std_udp_with_cfg(&self, sock: UdpSocket, cfg: &SockCfg) -> IoResult<Self::Sock> {
-    sock_from_std_udp_with_cfg(self, sock, cfg).map(MacSock)
-  }
 }
 
 #[cfg(test)]

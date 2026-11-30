@@ -11,7 +11,7 @@ Mae'r gyrrwr yn dibynnu ar `core` a `alloc` yn unig, ac mae'n cyfieithu'n uniong
 - Codau rhag aildefnydd: pan ryddir slot mae'r cod yn cynyddu; gorffeniadau diweddariol ar ôl canslo tasg yn cael eu cyfrif fel gorffeniadau hen oherwydd cod anghyffredinol, ac ni allant eu daro slot aildefnydd.
 - Deffro heb golli: cyn cysgu mae cod deffro a nifer y gorffeniadau yn cael eu dilysu yn yr un ardal gofodol; mae arosion byr yn defnyddio `sevl`/`wfe`, ac mae arosion hir yn defnyddio `wfi` gyda thorri rhwng craiddau.
 - Nodweddau orthogonol: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` pob un annibynnol; caeedig bob un ar ddechrau, gellir eu cyfuno'n rhydd ar gyfer `aarch64-unknown-none` a `x86_64-unknown-none`.
-- Hwcïau domwinaidd plugadwy: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` eu cysylltu drwy `BareDriver::set_*_hook` (neu `with_*_hook`); pan nad oes hwc mae'r gallu cyfatebol yn dychwelyd `Unsupported`, ac mae `cap()` hefyd yn cau'r gallu hwnnw.
+- Bachynnau parth plwgadwy: mae `BareBlkVolumeHook`、`BareShmHook`、`BareProcHook`、`BareConsoleHook`、`BareSignalHook` yn cael eu gosod drwy `BareDriver::set_*_hook`; pan fydd bachyn ar goll, bydd y gallu cyfatebol yn dychwelyd `Unsupported`, a bydd `cap()` hefyd yn analluogi'r gallu hwnnw yn sgil hynny.
 - Dilysu perchnaeth amlen: mae amlennau gwylio mowntio a gwylio signal yn cario nodyn perchen; pan gaiff eu rhoi i ddefnydd gan gyrrwr arall maent yn dychwelyd `InvalidInput`, heb wneud gweithrediadau drwy ddrwyll ar slotau anghysylltiedig.
 - Dim dibyniaeth ar y llyfrgell safonol: mae gwallau mewnol y gyrrwr yn rhoi gweithrediad `Display` â llaw a'u troi'n `hio_trait::IoError`, gan gadw codau statws gwreiddiol y ddyfais; mae crocynnau maes yn dychwelyd `IoResult` yn uniongyrchol, ac nid yw'r rhyngwyneb cyhoeddus yn datgelu enumau gwall mewnol.
 
@@ -144,7 +144,7 @@ Ar ôl galluogi `watch` mae `WatchDriver` yn cael ei weithredu.
 
 ### Hwcïau domwinaidd
 
-Mae pob hwc domwinaidd wedi'i storio yn y gyrrwr yn ffurf `&'static dyn`, cysylltu gyda `set_*_hook`, yn dychwelyd y gyrrwr ei hun mewn cadwyn gyda `with_*_hook`. Mae hwc heb ei gysylltu yn gwneud i'r galw cyfatebol dychwelyd `Unsupported`, mae `IoDriver::cap()` yn clirio'r bit cyfatebol; mae cysonion `CAP` yn dal adlewyrchu nodweddion cyfieithu.
+Mae'r bachynnau parth i gyd yn cael eu cadw yn y gyrrwr ar ffurf `&'static dyn`, ac yn cael eu gosod â `set_*_hook`. Mae bachyn heb ei osod yn achosi i'r alwad gyfatebol ddychwelyd `Unsupported`, a bydd `IoDriver::cap()` yn clirio'r did cyfatebol; mae'r cysonyn `CAP` yn dal i adlewyrchu nodweddion amser crynhoi.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): mae `read_dir_bulk` a `volume_info` yn gefnogaeth i `FsBulkDirDriver`; mae `mount_list` yn darparu sgrin dechreuol i wylio mowntio. Mae cofnodion ffolder yn cael eu cynhyrchu'n uniongyrchol gan haen cyfaint darllen-unig lefel y bwrdd, heb fynd trwy disgrifwyr bloc.
 - `MountWatchDriver` (`watch`): pan fo `mount_watch_open` yn agor am y tro cyntaf mae'n blannu sgrin trwy'r hwc; mae'r bwrdd yn defnyddio `inject_mount_event` i adrodd hot-plug, mae'r gyrrwr yn diweddaru'r sgrin ac yn deffro tasgau'n aros. Pan fydd mwy na 8 o orfodion wrth un gwyliwr mae'n eu plygu i un `Overflow`, dylai'r galwfydd ailddarllen `mount_list`. Mae amlen yn cario nodyn perchen; rhoi i gyrrwr arall yn dychwelyd `InvalidInput`.
@@ -162,8 +162,3 @@ Mae `BareSubmitItem` yn disgrifwr `#[repr(C)]` 12 meudr (gan gynnwys maes lledyn
 
 Mae `BareDoneItem` yn gofnod `#[repr(C)]` 16 beit: mae `slot_key` yn pwyntio'n ôl at y slot, mae `res` yn nifer o eithiau, amlen neu statws negatif, mae `flag` yn baner barod neu gorffeno. Mae statws negatif yn cael ei fapio i `IoError`; mae'r cod gwreiddiol yn cael ei gadw.
 
-## Dibynniadau a sefyllbwyd
-
-Dim ond dibynnu ar [hio_trait](https://crates.io/crates/hio_trait) a [hio_slab](https://crates.io/crates/hio_slab), pob un â nodweddion rhagosodedig wedi'u cau.
-
-Mae tabl slotiau cwblhau yn ailddefnyddio `hio_slab::PagedSlab` a `InFlightSlot`; mae slotiau signalau yn ailddefnyddio `SignalTable`; mae ciliwau digwyddiadau gosod, consol a chyfeiriadur yn ailddefnyddio `GenSlab` gyda `VecDeque`. Felly dim ond unwaith y mae dilysu cenhedlaeth a disodli gwygio'n cael eu gwneud yn y haen gyffredin, gyda chyfyngiadau `no_std` a `alloc` heb eu newid.

@@ -11,7 +11,7 @@ Driver ຂຶ້ນກັບ `core` ແລະ `alloc` ເທົ່ານັ້�
 - Generation ປ້ອງກັນ reuse: ເວລາ release slot ເພີ່ມ generation, ຫຼັງຈາກ cancel task ທີ່ completion ເດີອັດ ຖືກຈັດເປັນ stale completion ເພາະ generation ບໍ່ກົງ, ບໍ່ມີທາງ hit slot ທີ່ຖືກ reuse.
 - Zero lost wake: ກ່ອນ sleep ກວດໄຂ wake generation ແລະ completion count ໃນ critical section ແດ່ດຽວ, short wait ໃຊ້ `sevl`/`wfe`, long wait ໃຊ້ `wfi` ພ້ອມ inter-core interrupt.
 - Orthogonal features: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` ຕ່າງເປັນຂອງຕົນເອງ; ໂດຍ default ທຸກວ່າປິດ, ສາມາດ combine ໄດ້ກັບ `aarch64-unknown-none` ແລະ `x86_64-unknown-none`.
-- Domain hooks ທີ່ສາມາດແກ້ໄຂໄດ້: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ສົມຜ່ານ `BareDriver::set_*_hook` (ຫຼື `with_*_hook`); ເວລາ hook ທ່າງຕົ້ນ, ຄວາມສາມາດທີ່ກ່ືກັບກັບຄຶ້ນ `Unsupported`, `cap()` ກໍປິດຄວາມສາມາດນັ້ນຕາມ.
+- ຮອຍຂົງເຂດທີ່ສາມາດເຊື່ອມຕໍ່ໄດ້: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ແມ່ນຕິດຕັ້ງຜ່ານ `BareDriver::set_*_hook`; ເມື່ອຂາດຮອຍ, ອຸດສາຫະພາບທີ່ກ່ຽວຂ້ອງຈະກັ້ນຄືນ `Unsupported`, ແລະ `cap()` ກໍຈະປິດອຸດສາຫະພາບນັ້ນຕາມມາ.
 - Handle ownership validation: mount watch ແລະ signal watch handle ມີ owner id, ຖ້າໃຫ້ driver ອື່ນໃຊ້ ກັບຄຶ້ນ `InvalidInput`, ບໍ່ມີທາງ operate slot ທີ່ບໍ່ກ່ຶກັບ.
 - ບໍ່ມີການຕາມລັບມາດຕະຖານ: ການຜິດພາດພາຍໃນຂອງ driver ຄ່ງ `Display` ໂດຍມື ແລະ ປ່ຽນເປັນ `hio_trait::IoError`, ຮັກສາເລກສະຖານະຕັ້ງເດີມຂອງເຄື່ອງ; hook ຕາມດ້ານກັບຄືນ `IoResult` ຕັ້ງໜ້າ, ໂຄງສະໜາດບໍ່ສະແດງ enum ການຜິດພາດພາຍໃນ.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Domain hooks
 
-Domain hooks ທັງໝົດຖືກ preserve ໃນ driver ຕາມ `&'static dyn`, ສົມຜ່ານ `set_*_hook`, ກັບຄຶ້ນ driver ເອງຜ່ານ `with_*_hook`. ເວລາ hook ທ່າງຕົ້ນ ເວັ້ນແທ້ກັບກັບຄຶ້ນ `Unsupported`, `IoDriver::cap()` ກໍ clear bit ທີ່ກ່ືກັບ; `CAP` constant ຍັງສະທ້ອນ compile-time feature.
+ຮອຍຂົງເຂດທັງໝົດຖືກເກັບຢູ່ໃນ driver ໃນຮູບແບບ `&'static dyn`, ແລະຕິດຕັ້ງຜ່ານ `set_*_hook`. ຮອຍທີ່ບໍ່ໄດ້ຕິດຕັ້ງຈະເຮັດໃຫ້ການເອີ້ນທີ່ກ່ຽວຂ້ອງກັ້ນຄືນ `Unsupported`, `IoDriver::cap()` ຈະລ້າງ bit ທີ່ກ່ຽວຂ້ອງ; ຄ່າຄົງທີ່ `CAP` ຍັງສະທ້ອນຄຸນສົມບັດ compile-time.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ແລະ `volume_info` ສະໜັບສະໜູນ `FsBulkDirDriver`; `mount_list` ໃຫ້ initial snapshot ສຳລັບ mount watching. Directory records ຜ່ານ board-level read-only volume layer ເປັນ direct, ບໍ່ຜ່ານ block descriptor.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ຄັ້ງທຳອິດໃຊ້ hook seed snapshot; board ງາວ `inject_mount_event` ສຳລັບ hot-plug, driver ປັບ snapshot ແລ້ວ wake waiting task. ເວລາ backlog ຂອງ watch ເອກະສານເໜີກວ່າ 8 ຕົວ fold ເປັນ `Overflow` ເອກະສານ, caller ຕ້ອງອ່ານ `mount_list` ອີກຄັ້ງ. Handle ມີ owner id, ໃຫ້ driver ອື່ນ ກັບຄຶ້ນ `InvalidInput`.
@@ -162,8 +162,3 @@ Domain hooks ທັງໝົດຖືກ preserve ໃນ driver ຕາມ `&'sta
 
 `BareDoneItem` ເປັນ `#[repr(C)]` 16-byte record: `slot_key` ກັບຄຶ້ນ slot, `res` ເປັນ byte count, handle ຫຼື negative status, `flag` ເປັນ readiness ຫຼື exit flag. Negative status ກັບຄຶ້ນເປັນ `IoError`, original code ຍັງຢູ່.
 
-## ຄວາມຂຶ້ນກັບ ແລະ state
-
-ຕາມລັບມາດຕະຖານ [hio_trait](https://crates.io/crates/hio_trait) ແລະ [hio_slab](https://crates.io/crates/hio_slab) ເທົ່ານັ້ນ, ທັງສອງປິດ default features。
-
-ຕາຕະລາງ slot ສຳເລັດ ແຊ້ມື່ນໆ `hio_slab::PagedSlab` ແລະ `InFlightSlot`；slot ສັນຍານ ແຊ້ມື່ນໆ `SignalTable`；ຕາດັ່ງກິດຈະການ mount, console ແລະ directory ແຊ້ມື່ນໆ `GenSlab` ກວ່າ `VecDeque`。ການກວດສອບ generation ແລະ ການປ່ຽນ wake ຈຶ່ງ implement ໃນ shared layer ພຽງຄັ້ງດຽວ, ເງື່ອນໄຂ `no_std` ແລະ `alloc` ບໍ່ປ່ຽນ。

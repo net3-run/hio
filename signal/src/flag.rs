@@ -144,12 +144,6 @@ impl ShutdownFlag {
     watch_with(driver, set, move |kind| flag.set_kind(kind))
   }
 
-  /// Arms the interrupt signal and records its delivery on this latch.
-  pub fn watch_ctrl_c<D: SignalDriver>(&self, driver: Rc<D>) -> Result<SignalWatch, SignalError> {
-    let flag = self.clone();
-    watch_ctrl_c_with(driver, move |kind| flag.set_kind(kind))
-  }
-
   /// Arms the supported kinds of [`SignalSet::TERM`] and records them.
   pub fn watch_shutdown<D: SignalDriver>(&self, driver: Rc<D>) -> Result<SignalWatch, SignalError> {
     let flag = self.clone();
@@ -311,17 +305,6 @@ where
       }
     }
   })
-}
-
-/// Arms the interrupt signal and forwards every delivery to `on_hit`.
-pub fn watch_ctrl_c_with<D: SignalDriver, F>(
-  driver: Rc<D>,
-  on_hit: F,
-) -> Result<SignalWatch, SignalError>
-where
-  F: FnMut(SignalKind) + 'static,
-{
-  watch_with(driver, SignalSet::INTERRUPT, on_hit)
 }
 
 /// Arms the supported kinds of [`SignalSet::TERM`] and forwards deliveries.

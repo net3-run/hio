@@ -1,18 +1,24 @@
 # hio_bench
 
-hio 컴포넌트의 크로스 런타임 벤치마크 평가 스위트. `buf`, `slab`, `queue`, `spawn`(크로스 코어 메시 워킹 및 블로킹 오프로딩 포함), `timer`, `sync`, `signal`, `chan`, `net`, `fs`, `req`, `tls`, `dns`, `mock` 총 14개 벤치마크 그룹 모두 hio 구현에 연결되어 경쟁 제품과 동일 머신에서 비교.
+hio 컴포넌트의 런타임 간 벤치마크 스위트. `buf`, `slab`, `queue`, `spawn`(코어 간 메시 웨이크업과 블로킹 오프로드 포함), `timer`, `sync`, `signal`, `chan`, `net`, `fs`, `req`, `tls`, `dns`, `mock` 총 14개 벤치마크 그룹이 모두 hio 구현에 연결되었으며, 경쟁 제품과 동일 머신에서 비교합니다.
 
-각 대상 호스트는 실제 하드웨어에서 네이티브로 실행되며, 이종 시뮬레이터로 대체하지 않습니다: 컴파일 능력이 있는 호스트는 자체에서 컴파일하여 실행하고, `build: false`의 순수 실행 디바이스(예: `6t`)는 `build.js`가 지정한 빌드 머신에서 크로스 컴파일하여 산출물을 실기에 배포한 후 네이티브로 실행합니다. 결과는 호스트별로 JSON으로 수집하고, 병합 시 결정론적 지문을 검증한 뒤 최종적으로 문서의 성능 섹션으로 렌더링합니다.
+각 대상 호스트는 실제 하드웨어에서 네이티브로 실행되며 이기종 시뮬레이터를 사용하지 않습니다: 컴파일 가능한 호스트는 자체적으로 컴파일해 실행하고, `build: false`인 순수 실행 장치(예: `6t`)는 `build.js`가 지정한 빌드 머신에서 크로스 컴파일한 뒤 산출물을 실기기에 배포해 네이티브로 실행합니다. 결과는 호스트별로 JSON으로 수집되며, 병합 시 결정적 핑거프린트를 검증하고 최종적으로 문서의 성능 장으로 렌더링됩니다.
 
-Linux 호스트에서 커널이 `io_uring`을 지원하지 않는 경우(예: `6t`의 Linux 4.9), 모든 `hio` 시나리오는 자동 `epoll` 폴백으로 실행됩니다; `compio`와 `monoio`는 해당 호스트에서 스킵되며 Linux의 `parity`에는 영향을 주지 않습니다. 스킵된 행은 0으로 위장하지 않고 결과에 `meta.skip_reason`을 포함하며, 문서 상세에는 "해당 없음"으로 표시하고 원인을 부기합니다. 실행 시점에 드러난 장애도 한 행만 손실됩니다: 테스트 케이스가 측정 스레드에서 예외를 던진 경우(예: 커널이 소켓 거부)에 벤치마크 프레임워크가 해당 패닉을 포착하여 해당 행 전체를 스킵으로 기록하고 원인을 명시하며, 나머지 행은 계속 측정됩니다. 다중 호스트 수집이 한 곳의 환경 문제로 무효화되지 않습니다. Direct I/O 행은 등록 시점에 목표 디렉토리를 실측합니다: `HIO_BENCH_DIRECT_DIR`으로 지정된 디렉토리가 우선하고 독점이며, 미지정 시 시스템 임시 디렉토리, `/var/tmp`, 현재 디렉토리 순으로 탐색합니다; `O_DIRECT`(Linux)/`F_NOCACHE`(macOS)/`FILE_FLAG_NO_BUFFERING`(Windows) 중 하나라도 실패하면 `reg.skip`으로 처리하며, 절대 페이지 캐시로 폴백한 뒤 `direct = true`로 표시되지 않습니다. `compio`의 Linux 리액터 메타는 `io_uring`으로 기록되며, 더 이상 `epoll`으로 오표기되지 않습니다.
+${ ./bench/overview.md }
 
 ## 공정성 및 메타데이터
 
-각 행 결과에는 `meta`가 포함됩니다: 구현 라이브러리 버전, 컴파일 특성, 런타임 스레드 수, 하위 리액터(`io_uring` / `epoll` / `kqueue` / `iocp` / `hio_exec` / `none`), Direct I/O 여부, SIMD 여부, 스킵 사유, 그리고 `hio` 런타임에서 실제로 적용된 하드웨어 프로파일 요약 `meta.profile`.
+각 결과 행에는 `meta`가 포함됩니다: 구현 라이브러리 버전, 컴파일 기능, 런타임 스레드 수, 하위 이벤트 리액터(`io_uring` / `epoll` / `kqueue` / `iocp` / `hio_exec` / `none`), Direct I/O 여부, SIMD 여부, 건너뛴 이유, 그리고 `hio` 런타임에서 실제로 적용된 하드웨어 등급 요약 `meta.profile`입니다.
+
+Linux 호스트의 커널이 `io_uring`을 지원하지 않는 경우(예: `6t`의 Linux 4.9), 모든 `hio` 시나리오는 자동 `epoll` 폴백으로 실행됩니다. `compio`와 `monoio`는 해당 호스트에서 건너뛰며 Linux 핑거프린트에는 영향을 주지 않습니다. 건너뛴 행은 0으로 가장하지 않으며 원본 JSON에 `meta.skip_reason`이 포함됩니다. 상세 표는 실제 측정된 행만 나열하고 건너뛴 행은 집계에 참여하지 않습니다. 런타임에만 드러나는 장애도 마찬가지로 한 행만 잃습니다. 측정 스레드에서 사례가 오류를 던지면(예: 커널이 소켓 거부) 벤치마크 프레임워크가 이 panic을 포착해 해당 행 전체를 건너뜀으로 기록하고 이유를 명시하며, 나머지 행은 계속 측정을 완료합니다. 다중 호스트 수집은 한 곳의 환경 문제 때문에 무효화되지 않습니다.
+
+Direct I/O 행은 등록 시점에 대상 디렉터리를 실제로 테스트합니다: `HIO_BENCH_DIRECT_DIR`로 지정한 디렉터리가 우선이며 독점적으로 사용되고, 설정되지 않으면 시스템 임시 디렉터리, `/var/tmp`, 현재 디렉터리를 순서대로 탐색합니다. `O_DIRECT`(Linux) / `F_NOCACHE`(macOS) / `FILE_FLAG_NO_BUFFERING`(Windows) 중 하나라도 실패하면 건너뛰며, 절대 조용히 페이지 캐시로 폴백한 뒤 `direct = true`로 표시하지 않습니다. Linux의 `compio`는 `reactor` 필드가 `io_uring`으로 기록됩니다.
 
 `meta.profile`은 `Runtime::profile()`과 `Runtime::cap()`이 보고하는 실제 적용값을 기록하고, `preset`은 요청한 등급을 별도로 기록합니다. 필드로 `preset`(`balanced` / `latency` / `throughput` / `low_memory`), `page_byte`과 `io_align`, `perf_cpu_cnt` / `eff_cpu_cnt`, `max_blocking`, `sq_cap`, `poll_mode`과 `poll_us`, `net_busy_poll_us`, `napi`, 그리고 능력 비트 `cap_sqpoll` / `cap_iopoll` / `cap_napi`를 포함합니다. 커널이 거부하거나 다운그레이드한 `SqPoll` / `IoPoll` / NAPI는 폴백된 `interrupt`과 `napi = false`로 표시되며, 요청값을 사실처럼 기록하지 않습니다.
 
-단일 머신 내에서 먼저 `direct`, 스레드 수, `preset`, `page_byte`, `poll_mode` / `poll_us`, `net_busy_poll_us`, `napi`, 능력 비트, `sq_cap` 및 `max_blocking`이 모두 동일한 그룹 내에서 가속비를 계산하며, Direct I/O와 페이지 캐시, 단일 스레드와 멀티스레드, 또는 다른 하드웨어 프로파일의 행을 동일한 평균에 포함하는 것은 금지됩니다. 크로스 호스트 집계는 호스트와 무관한 의도 키(시나리오, direct, 스레드 수, preset, 폴링 전략, NAPI 및 능력 비트)로 병합하며, `page_byte`, `sq_cap`, `max_blocking`은 로컬 공평성 키에서만 유효합니다; 따라서 호스트별 페이지 크기나 링 깊이가 달라도 하나의 기하평균으로 집계되며, 서로 덧셈이 안 되는 여러 그룹으로 나뉘지 않습니다. `profile`이 없는 경쟁 제품 행은 동일 시나리오의 기본 `hio` 행 그룹을 상속하여 대조군이 여전히 유효하게 유지되며, `meta`가 전혀 없는 과거 캐시는 별도 구데이터 그룹으로 분류되어 실측 프로파일과 혼합 계산되지 않습니다. `reqwest`와 `hyper`는 각각 독립된 행으로 표시되며, 동일한 상위/하위 클라이언트로 병합되지 않습니다. 원본 상세 데이터는 모든 행과 메타데이터를 보존하여 조건별 재검증이 가능하도록 합니다.
+단일 머신 내에서는 먼저 `direct`, 스레드 수, `preset`, `page_byte`, `poll_mode` / `poll_us`, `net_busy_poll_us`, `napi`, 기능 비트, `sq_cap`, `max_blocking`이 모두 동일한 그룹 안에서 가속비를 계산하며, Direct I/O와 페이지 캐시, 단일 스레드와 다중 스레드, 또는 서로 다른 하드웨어 등급의 행을 같은 평균에 넣는 것은 금지됩니다.
+
+호스트 간 집계는 호스트와 무관한 의도 키(시나리오, `direct`, 스레드 수, `preset`, 폴링 정책, NAPI, 기능 비트)로 다시 병합되며, `page_byte`, `sq_cap`, `max_blocking`은 로컬 공정성 키에서만 효력을 가집니다. 따라서 서로 다른 호스트의 페이지 크기나 링 깊이가 달라도 하나의 기하 평균으로 집계될 수 있으며, 서로 더해지지 않는 여러 그룹으로 쪼개지지 않습니다. `profile`이 없는 경쟁 제품 행은 동일 시나리오의 기본 `hio` 행 그룹을 따르므로 대조군이 여전히 성립합니다. `meta`가 전혀 없는 과거 캐시는 별도의 레거시 데이터 그룹으로 분류하고 어떤 측정 등급과도 섞어 계산하지 않습니다. `reqwest`와 `hyper`는 각각 독립 행으로 두고 하나의 상위/하위 클라이언트로 병합하지 않습니다. 원본 상세 자료는 모든 행과 메타데이터를 보존하여 조건별 재검토가 가능합니다.
 
 ### 하드웨어 등급 및 NAPI 대조
 
@@ -21,36 +27,48 @@ Linux 호스트에서 커널이 `io_uring`을 지원하지 않는 경우(예: `6
 - `hio-latency`: `.preset(ProfilePreset::Latency)`, 타임 휠 틱 간격을 축소하고 인플라이트 버짓을 조임; 프리셋은 폴링 모드를 파생하지 않음.
 - `hio-throughput`: `.preset(ProfilePreset::Throughput)`, 링 깊이 증가와 인플라이트 예산 확장.
 - `hio-lowmem`: `.preset(ProfilePreset::LowMemory)`, 링 깊이와 블로킹 풀 상한 축소.
-- `hio-napi`: 프로브 실행 시 프로파일을 읽고 `napi = true`를 설정하고 소켓 바이스폴링 예산을 지정하며, 드라이버가 실제 빌드 시 NAPI를 등록합니다. Linux에서만 커널이 등록을 수락하는 경우(`Runtime::profile().napi`가 true)에 측정하며, 그렇지 않으면 해당 행은 `meta.skip_reason`에 원인을 기록하고 상세에서 "해당 없음"으로 표시되며, 전체 벤치마크 실행이 실패하지 않습니다.
+- `hio-napi`: 프로브 런타임의 등급을 읽어 `napi = true`로 설정하고 소켓 busy-poll 예산을 제공하며, 드라이버가 실제 빌드 시 NAPI를 등록합니다. Linux이면서 커널이 등록을 허용할 때(`Runtime::profile().napi`가 참)만 측정하며, 그렇지 않으면 해당 행은 `meta.skip_reason`에 이유를 기록하고 상세 표에는 포함되지 않습니다.
 
 상기 대조 행과 기본 `hio` 행은 상세 테이블에 나란히 표시됩니다; 개요의 기하평균은 경쟁 제품과 동일 그룹의 기본 행만 집계하며, 프로파일과 NAPI 행은 기본 평균에 혼합되지 않습니다.
 
 개요는 먼저 모든 비교 가능한 시나리오와 분류의 기하평균 가속비를 제시하고, 시나리오별로 가장 빠른 hio 구현, 최적 경쟁 제품 및 양측 중앙 레이턴시를 나열합니다. 단일 호스트 결과인 경우 측정된 호스트를 직접 명시하며, 다중 호스트 집계로 위장하지 않습니다.
 
-NAPI는 기본적으로 비활성화되며, 명시적 등급도 대조 행에만 적용됩니다; 기본 `RuntimeBuilder::new()`는 여전히 `Balanced` 등급을 따르며 기본 행의 ID와 의미는 변하지 않습니다. 새로운 대조 행이 추가되면 레지스트리 지문이 변경되므로, 결과 병합 시 모든 호스트에서 동일한 빌드로 전체 재실행해야 합니다.
-
-${ ./bench/overview.md }
+NAPI는 기본적으로 꺼져 있으며, 명시적 등급도 비교 행에만 적용됩니다. 기본 `RuntimeBuilder::new()`는 여전히 `Balanced` 등급을 사용합니다. 비교 행을 추가하면 레지스트리 핑거프린트가 바뀌므로, 결과를 병합할 때는 모든 호스트에서 동일한 빌드로 전체를 다시 실행해야 합니다.
 
 ## 시나리오
 
 - `buf`: 할당/해제(64B~1MB 4단계), 핸들 클론, 구간 뷰, 쓰기 패딩. `hio_buf`는 `Vec`와 `bytes`와 비교. 할당, 풀 취득, 구간 뷰와 `bytes`/`hio_buf`의 핸들 클론은 바이트를 이동하지 않으며 초당 작업 수만 보고합니다; `Vec`의 전역 복사 및 쓰기 패딩만 바이트 속도로 보고합니다.
 - `slab`: 슬롯 등록/해제와 핫 키 조회. `hio_slab`의 조밀 `Slab`은 세대 검증을 안 하는 `slab`과 비교; 세대 지원 `GenSlab`과 페이지형 `PagedSlab`은 동일하게 세대 검증을 하는 `slotmap`과 대조하며, 보호 레이어 자체의 오버헤드와 경쟁 제품이 세대 안전성을 위해 지불하는 비용을 각각 확인할 수 있습니다.
-- `queue`: 단일 스레드 왕복, 크로스 코어 SPSC 및 4P4C 선풍. 용량 1024의 `SpscRing`, `MpmcRing`, `OneSpsc`를 `crossbeam-queue`의 `ArrayQueue`와 비교하며, SPSC 링은 `rtrb`와도 대조; 무한 분할 `SpscSeg`, `MpmcSeg`는 `SegQueue`와 비교; 크로스 코어 시나리오는 배치당 65536개 메시지로 고정 배치 타이밍을 사용하며, 표의 단일 소모 시간과 테일 레이턴시는 해당 배치 소모 시간이고 스루풋은 초당 메시지로 환산합니다. 크로스 코어 배치에서는 상주 워커 풀에 태스크만 전달하고 스레드를 재생성하지 않습니다.
-- `spawn`: 빈 작업 생성 및 조인, 양보 왕복, 64 작업 일괄 생성, 크로스 코어 메시 원격 워킹, 단일 및 64 병행 블로킹 오프로딩. `hio_exec`은 `tokio`(단일 스레드 및 멀티스레드), `smol`, `compio`와 비교하며 Linux에서 `monoio` 추가; `spawn/remote_wake`는 `hio_mesh::Sharded`가 4개 상주 샤드 간에서 로테이션으로 전달; `spawn/blocking_round`와 `spawn/blocking_batch64`는 `hio_exec::spawn_blocking`이 `tokio::task::spawn_blocking`과 비교하며, 양측 모두 런타임 기본 블로킹 풀 폭을 유지(hio 기본 상한 16, tokio 기본 512). 멀티스레드 `tokio` 행은 `tokio::spawn`을 통해 일괄 작업을 실제로 워크-스티얼링 워크 스레드에 전달하며, `LocalSet`에서 공전하지 않습니다.
-- `timer`: 수면 조립 후 취소, 1000개 규모 동시 수면 일괄 만료, 이미 준비된 요청의 timeout 패스. 가상 시계 시나리오(`timer/fire_batch_virtual`, hio와 시간 정지 tokio)와 실제 월시계 시나리오(`timer/fire_batch`, 나머지 런타임)은 다른 시나리오 ID를 사용하며, 리포트는 두 종류의 시계를 동일한 비교에 넣지 않습니다; 각 시나리오의 `Work::Op` 일괄 카운트(배치 × 병행 수)는 모든 런타임에서 일관됩니다.
+- `queue`: 단일 스레드 왕복, 코어 간 단일 생산자 단일 소비자 및 4생산자 4소비자 팬아웃. 용량 1024의 `SpscRing`, `MpmcRing`, `OneSpsc`는 `crossbeam-queue`의 `ArrayQueue`와 비교하고, 단일 생산자 단일 소비자 링은 추가로 `rtrb`와 대조합니다. 언바운디드 세그먼트형 `SpscSeg`, `MpmcSeg`는 `SegQueue`와 비교합니다. 코어 간 시나리오는 배치당 65536개 메시지이며 고정 배치로 시간을 측정합니다. 표의 1회 소요 시간과 꼬리 지연은 해당 배치의 소요 시간이고, 처리량은 초당 메시지 수로 환산했습니다. 코어 간 배치는 상주 작업 풀에만 작업을 제출하고 스레드를 재생성하지 않습니다.
+- `spawn`: 빈 작업 생성 및 합류, 양보 왕복, 64개 작업 배치 생성, 코어 간 메시 원격 웨이크업, 단일 및 64 동시 블로킹 오프로드. `hio_exec`는 `tokio`(단일 스레드 및 다중 스레드), `smol`, `compio`와 비교하며 Linux에서는 `monoio`도 추가합니다. `spawn/remote_wake`는 `hio_mesh::Sharded`가 네 개의 상주 샤드 사이를 라운드 로빈으로 제출합니다. `spawn/blocking_round`와 `spawn/blocking_batch64`는 `hio_exec::spawn_blocking`이 `tokio::task::spawn_blocking`과 비교하며, 양쪽 모두 런타임 기본 블로킹 풀 너비를 유지합니다(hio 기본 상한 16, tokio 기본 512). 다중 스레드 `tokio` 행은 `tokio::spawn`으로 배치 작업을 실제 work-stealing 워커 스레드에 제출하며, `LocalSet`에서 헛돌지 않습니다.
+- `timer`: 슬립 설정 후 취소, 천 단위 동시 슬립의 배치 만료, 이미 준비된 요청의 timeout 고속 경로. 가상 시계 시나리오(`timer/fire_batch_virtual`, hio 및 시간을 일시정지한 tokio)와 실제 벽시계 시나리오(`timer/fire_batch`, 나머지 런타임)는 서로 다른 시나리오 ID를 사용하므로, 보고서가 두 시계를 같은 비교에 넣지 않습니다. 각 시나리오의 `Work::Op` 배치 카운트(배치 × 동시성)는 모든 런타임에서 일관되게 유지됩니다.
 - `sync`: 무경쟁 머뷸스락, ReadWriteLock 공유 읽기와 독점 쓰기, 시그널, oneshot, 유계 mpsc, 알림 핑퐁. `hio_sync`와 `tokio::sync`는 각자 자신의 런타임과 스택으로 비교합니다.
 - `signal`: 매 라운드 자체에게 신호를 한 번 보내고 도달을 대기하며, 커널 전달과 런타임 워킹 경로를 측정. `hio_signal`은 `SIGUSR1`, `tokio::signal`은 `SIGUSR2`를 사용하며, 두 핸들러가 동일 프로세스에서 공존 가능합니다; Unix에서만 해당 시나리오를 등록.
-- `chan`: 블로킹 전체 매트릭스 — 용량 1(spsc) 및 경계 100, 무계 × `spsc`, `mpsc`(1/2/4/8/16 프로듀서), `mpmc`(2/4/8/16 대칭 팬아웃), `select`(폴링/무작위/편향 3전략), 가중 `multiplex`, 1만 가드 대기 그룹과 비동기 oneshot; 동일 스택 비동기 비교는 tokio 현재 스레드에서 실행. 경쟁 제품은 `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`이며, `hio_chan`은 연결 완료. 블로킹 배치의 프로듀서/컨슈머는 상주 프로세스 레벨 워킹 풀을 사용하며, 배치 내에서 작업만 전달하고 매 라운드 `pthread_create`를 하지 않습니다. `chan/rt_*`에는 동일 스택 비동기 매트릭스가 추가로 있습니다: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, 파킹 집중형 `rt_spsc_park`, `rt_mpsc4_park`(용량 1, 메시지당 필수 파킹) 및 강제 비대칭 프로토콜 대조 행 `rt_spsc_park_asym`, `rt_mpsc4_park_asym`(구현 이름 `hio-chan-asym`; 용량 1에서 `ASYNC_SC_MAX_BOUND`는 기본적으로 대칭 SC를 선택하므로 대조 행은 반대쪽을 강제해야 비용 표기가 가능), 및 스루풋 행의 강제 SC 대조 `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc`(구현 이름 모두 `hio-chan-sc`); 메시지 수, 용량 및 프로듀서/컨슈머 위상은 블로킹 매트릭스와 일치하며, 기존 블로킹 행의 정체성은 변경되지 않습니다. `rt_select4_typed_rr`와 `rt_select4_rr`은 동일 프로토콜 동일 파라미터이며, 선택기를 단일형 `TypedSelect`로 교체할 뿐입니다; `rt_*_local_b100`은 `!Send` 로컬 엔드포인트를 사용하며 단일 스레드 `HioCore`에만 등록; park 두 행과 스루풋 행의 `_sc` 대조는 "소용량은 대칭 SC, 대용량과 무계는 비대칭"이라는 선택 규칙을 함께 지키며, `./tool/benchGuard.js`는 두 행의 중앙값 비율로 실행 가능한 회귀 임계값을 제공합니다. 경쟁 제품 기준: `hio_chan`의 async 엔드포인트는 `hio_exec`에서 실행되며, `select`는 `SelectMode::Rr`, `multiplex`는 네 개 독립 링의 `Multiplex`, `oneshot`은 네이티브 oneshot; `tokio`의 spsc/mpsc는 `tokio::sync::mpsc`를 사용하고, `rt_select4_rr`와 `rt_multiplex4`는 모두 네 개 독립 채널에서 로테이션 시작점의 `tokio::select!`(취소 안전, 메시지 유실 없음), `rt_oneshot`은 `tokio::sync::oneshot`을 사용하고, `rt_mpmc4_b100`은 mpsc 수신 측이 클론 불가로 `skip_reason`을 함께 스킵; `async-channel`, `kanal`과 `crossfire`는 네이티브 4-웨이 비동기 select/multiplex가 없으며, 그 `rt_select4_rr`/`rt_multiplex4`는 네 개 독립 유계 채널에서 실제 pending인 형평성 `select`(회전 시작점으로 네 개의 `recv` future 폴링, 4-웨이 모두 준비되지 않으면 전체 waker 등록 후 `Pending` 반환, `try_recv` + `yield`로 블로킹 위장하지 않음)를 사용하고, `rt_oneshot`은 독립 전송 작업이 수신 측 실제 pending를驱动; `async-channel`/`kanal`의 oneshot은 `bounded(1)`로 단일 핸드오프를 모의합니다.
-- `net`: 64B 에코, 64 연결 동시 에코, 4KiB 4계층 프록시, 64KiB 파이프 스트림, 연결 설정 속도, UDP 핑퐁, 64패킷 UDP 벌크, `net/udp_managed_64`(동일 루프백 서버에서 관리형 풀링 수신과 고전적 호출측 버퍼 수신의 비교), Unix 도메인 에코 및 4코어 에코 메시. `std::net`, `tokio`, `smol`, `compio`(Linux에는 `monoio` 추가) 및 `hio_tcp`/`hio_udp`/`hio_uds`의 동일 시나리오 비교; `hio` 연결은 배치 간 재사용, 모든 TCP 소켓에 `TCP_NODELAY` 활성화, 전량 `write_all`, EOF `got == 0` 검사 및 종료 정리 수행. 왕복당 1회 또는 소켓 버퍼가 매만 1회마다 피어를 웨이크업해야 하는 시나리오(단일 연결 에코, 4KiB 4계층 프록시, UDP 핑퐁, 64패킷 UDP 벌크, 연결 설정 속도, 즉 `net/tcp_echo_64b`, `net/tcp_proxy_4k`, `net/udp_pingpong`, `net/udp_batch_64`, `net/tcp_conn_rate`) 및 두 가지 파이프 스트림 scene(`net/tcp_pipe_64k`, `net/uds_echo_64k`)는 클라이언트와 서버 태스크가 동일한 런타임 스레드를 공유하게 하여 `tokio`/`smol`/`compio`의 피어 모델과 일치시키고, 스레드 간 웨이크업에 따른 스케줄링 지연이 전송 비용에 포함되지 않도록 함. 64 연결 에코(`net/tcp_echo_multi_64`)와 `net/udp_managed_64`의 관리형/고전적 두 행은 여전히 서버를 독립 런타임 스레드에 상주: 클라이언트 웨이크업마다 수십 건의 인플라이트 작업이 동반되며, 1회 웨이크업이 이미 전체 배치에 상계됨. `net/tcp_echo_multi_64`의 `hio` 동작은 2 스레드(클라이언트 1 + 서버 1), `std` 동작은 연결당 1 스레드 총 64 스레드이며, 해당 행은 단핵 비동기 모델만 측정하여 동일 코어 수 모델과 혼산하지 않음. `compio`/`monoio`에 미구현된 multi/proxy/udp-batch 행은 `skip_reason`에 명시적으로 불가로 기록됨.
-- `fs`: 64MiB 순차 읽기(1MiB 블록), 4KiB 랜덤 읽기(핫 페이지 캐시), 64MiB 순차 쓰기(1MiB 블록), 파일 스위치, 4×4KiB 일괄 벡터 쓰기, 추가 hio 측 4KiB Direct 랜덤 읽기, 4KiB Direct 랜덤 쓰기와 QD=16 하이 큐 디PTH Direct 읽기. `std::fs`, `tokio::fs`, `smol::fs`, `compio::fs`와 `hio_fs` 동일 머신 비교; 버퍼는 측정 루프 밖에서 사전 할당하고 크로스 배치 재사용, 쓰기 목표에 명시적 `truncate`. 임시 파일은 RAII 가드 삭제: 쓰기 목표는 테스트 케이스 해제 시, 공유 데이터 파일은 전체 실행 종료(panic unwind 포함) 시 일괄 삭제. 시나리오 이름의 `1m`, `4k`는 블록 길이를 의미; 순차 읽기와 순차 쓰기는 각 64MiB 이동.
-- `req`: HTTP/1.1과 HTTPS Keep-Alive 재사용 연결, 16 동시 요청과 64KiB 응답 본문, 서버는 측정 배치 밖 상주이며 비동기 `reqwest`/`hyper` 클라이언트는 블로킹 API로 폴백하지 않음. 클라이언트는 각각 `hio::req`, 상위 비동기 `reqwest`(`resp.bytes().await`)와 하위 `hyper 1.x`. `hyper`는 tokio current-thread(`hyper-ct`)와 4 워커 멀티스레드(`hyper-mt`) 두 행이 있으며, `hio`/`reqwest`와 동일 루프백 서버, 동일 HTTP/1.1 연결 재사용, 동일 TLS 공급자(rustls + ring)를 사용하고 session ticket 비활성화; `reqwest`와 `hyper`는 각각 마킹, 병합되지 않음. 리포트는 요청당 월시계 시간(`ns_med`)과 초당 요청 수를 보고, 대용량 응답 본문 행은 바이트 스루풋으로 집계.
-- `tls`: TLS 1.3 완전 핸드셰이크(`tls/handshake_full`), 세션 복원 핸드셰이크(`tls/handshake_resume`), 4KiB 에코, 16MiB 단방향 스트림. `hio_tls`은 `hio_tcp` 위에서 `tokio-rustls`와 비교; 서버는 독립 스레드와 런타임 사용, 완전 핸드셰이크 그룹은 세션 티켓 비활성, 복원 그룹은 서버가 티켓 발급, 클라이언트는 동일 세션 스토리지 재사용; 에코와 단방향 스트림은 첫 배치 연결 수립 후 크로스 배치 핫 연결 재사용, 전송만 측정하여 핸드셰이크를 매 샘플에 혼합하지 않음. 모든 소켓에 `TCP_NODELAY` 활성화.
-- `dns`: 정적 레코드 히트, 루프백 UDP 풀-링크 조회, 64 동시 동일 이름 조회와 순수 인코딩/디코딩 마이크로 벤치마크. `hio_dns`는 극단적 `tokio` 베이스라인과 비교: 히트 시나리오는 원시 해시 테이블로 하한, 조회 시나리오는 캐시 비활성으로 인코딩, 송신/수신 및 디코딩의 실제 오버헤드만 측정; `dns/singleflight_64`는 hio가 64 대기자를 1개 인플라이트 조회로 병합하는 것을 검증하며, tokio 베이스라인은 64개 데이터그램 송신. `dns/codec_encode_query`와 `dns/codec_decode_reply_a4`는 동일 이름과 동일 4개 A 레코드 패킷을 사용하여 `hio_dns` 스택 인코딩/디코딩과 `hickory-proto` 0.25 비교. `hickory-resolver`는 두 번째 캐시/전송/싱글플라이 기본값이 완전히 다른 완전 비동기 DNS 스택을 도입하므로 여전히 연결하지 않음.
+- `chan`: 블로킹 전체 매트릭스와 동일 스택 비동기 매트릭스.
+  - 블로킹 매트릭스: 용량 1, 바운디드 100, 언바운디드. `spsc`, `mpsc`(생산자 1/2/4/8/16), `mpmc`(2/4/8/16 대칭 팬아웃)를 포함하고, 추가로 `select`(폴링/랜덤/편향), 가중 멀티플렉싱(`multiplex`), 대기 그룹, 비동기 `oneshot`이 있습니다.
+  - 경쟁 제품: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan`은 전부 연결되었습니다. 블로킹 배치의 생산자/소비자는 프로세스 수준 작업 풀에 상주하며, 배치 내에서는 작업만 제출합니다.
+  - 비동기 매트릭스 `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, 그리고 용량 1의 파킹 행 `rt_spsc_park`, `rt_mpsc4_park`와 비대칭을 강제하는 대조 행 `rt_spsc_park_asym`, `rt_mpsc4_park_asym`(구현 이름 `hio-chan-asym`), 처리량 행의 강제 SC 대조 `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc`(구현 이름 `hio-chan-sc`)입니다.
+  - 선택 규칙: 용량 1일 때 `bounded_async`는 기본적으로 대칭 SC를 사용하고, 파킹 행의 `_asym` 대조는 다른 쪽을 강제합니다. `./tool/benchGuard.js`는 두 그룹의 중위값 비율로 회귀 임계값을 설정합니다. `rt_select4_typed_rr`과 `rt_select4_rr`은 동일 프로토콜·동일 파라미터이며, 선택자만 단형 `TypedSelect`로 바꿉니다. `rt_*_local_b100`은 `!Send` 로컬 엔드포인트를 사용하고 단일 스레드 `HioCore`에만 등록됩니다.
+  - 경쟁 제품 기준: `hio_chan` 비동기 엔드포인트는 `hio_exec` 위에서 실행되고, `select`는 `SelectMode::Rr`, `multiplex`는 네 개의 독립 ring을 쓰는 `Multiplex`, `oneshot`은 네이티브 구현을 사용합니다. `tokio`의 spsc/mpsc는 `tokio::sync::mpsc`를 사용하며, `rt_select4_rr`과 `rt_multiplex4`는 모두 네 개의 독립 channel 위에서 시작점을 돌아가며 선택하는 `tokio::select!`입니다(취소 안전, 메시지 손실 없음). `rt_oneshot`은 `tokio::sync::oneshot`을 사용하고, `rt_mpmc4_b100`은 mpsc 수신 측을 복제할 수 없어 건너뜁니다. `async-channel`, `kanal`, `crossfire`에는 네이티브 4방향 비동기 select/multiplex가 없으므로 해당 행은 실제로 대기 상태에 들어가는 공정한 `select`를 사용합니다. `rt_oneshot`은 독립 송신 작업이 수신 측을 대기 상태로 만들며, `async-channel`/`kanal`의 oneshot은 `bounded(1)`로 단일 핸드오프를 모사합니다.
+- `net`: 루프백 TCP, UDP 및 Unix 도메인 시나리오.
+  - 시나리오: 64B 에코, 64 연결 동시 에코, 4KiB L4 프록시, 64KiB 파이프 스트림, 연결 수립 속도, UDP 핑퐁, 64 패킷 UDP 배치, `net/udp_managed_64`(동일 루프백 서버에서 관리형 풀 수신과 고전적 호출자 버퍼 수신 비교), Unix 도메인 에코 및 4코어 에코 그리드.
+  - 경쟁 제품: `std::net`, `tokio`, `smol`, `compio`(Linux에서는 `monoio` 추가)와 `hio_tcp`/`hio_udp`/`hio_uds`.
+  - 단일 스레드 모델: 단일 연결 에코, L4 프록시, UDP 핑퐁, 64 패킷 UDP 배치, 연결 수립 속도(`net/tcp_echo_64b`, `net/tcp_proxy_4k`, `net/udp_pingpong`, `net/udp_batch_64`, `net/tcp_conn_rate`) 그리고 두 개의 파이프 스트림(`net/tcp_pipe_64k`, `net/uds_echo_64k`)은 클라이언트와 서버 작업이 동일 런타임 스레드를 공유하게 하며, `tokio`/`smol`/`compio`의 상대편 모델과 일치합니다. 스레드 간 웨이크업의 스케줄링 지연을 전송 비용에 포함하지 않도록 합니다. `net/udp_batch_64`의 hio 행은 스레드 1개만 사용하고, 양 끝은 논블로킹 배치 수신과 양보 기반 진행을 사용하며 드라이버 파킹에 들어가지 않습니다.
+  - 2스레드 모델: 64 연결 에코(`net/tcp_echo_multi_64`)와 `net/udp_managed_64`의 관리형/고전형 두 행은 독립 서버 스레드를 유지합니다. 전자의 hio 행은 2스레드(클라이언트 1 + 서버 1)이고, `std` 행은 연결마다 1스레드로 총 64스레드이며, 단일 코어 비동기 모델만 측정하고 동일 코어 수 모델과 섞어 계산하지 않습니다.
+  - 프로토콜 세부 사항: hio 연결은 배치 간 재사용되며, 모든 TCP 소켓에 `TCP_NODELAY`가 활성화되고, 모든 쓰기에는 `write_all`을 사용하며, EOF는 `got == 0`으로 확인한 뒤 정리하고 닫습니다. `compio`/`monoio`에서 구현되지 않은 동시 에코, 프록시, UDP 배치 행은 `skip_reason`으로 기록됩니다.
+- `fs`: 64MiB 순차 읽기(1MiB 블록), 4KiB 랜덤 읽기(핫 페이지 캐시), 64MiB 순차 쓰기(1MiB 블록), 파일 열고 닫기, 4×4KiB 배치 벡터 쓰기, 추가로 hio 측 4KiB Direct 랜덤 읽기, 4KiB Direct 랜덤 쓰기, QD=16 고큐 깊이 Direct 읽기.
+  - 경쟁 제품: `std::fs`, `tokio::fs`, `smol::fs`, `compio::fs`와 `hio_fs`를 동일 머신에서 비교합니다.
+  - 버퍼링 및 정리: 버퍼는 타이밍 루프 밖에서 미리 할당하고 배치 간 재사용하며, 쓰기 대상은 명시적으로 `truncate`합니다. 임시 파일은 RAII 가드로 삭제합니다: 쓰기 대상은 케이스와 함께 해제되고, 공유 데이터 파일은 전체 실행이 끝날 때(panic unwind 포함) 일괄 삭제됩니다. 시나리오 이름의 `1m`, `4k`는 블록 길이를 의미하며; 순차 읽기와 순차 쓰기는 각각 64MiB를 이동합니다.
+- `req`: HTTP/1.1 및 HTTPS 지속 연결 재사용, 16 동시 요청, 64KiB 응답 본문.
+  - 클라이언트: `hio::req`, 고수준 비동기 `reqwest`(`resp.bytes().await`), 저수준 `hyper 1.x`; 서버는 타이밍 배치 밖에서 상주하며, 비동기 클라이언트는 블로킹 인터페이스로 폴백하지 않습니다.
+  - 공정성: `hyper`에는 tokio 단일 스레드(`hyper-ct`)와 4 worker 다중 스레드(`hyper-mt`) 두 행이 있으며, `hio`/`reqwest`와 동일한 루프백 서버, 동일한 HTTP/1.1 연결 재사용, 동일한 TLS 제공자(rustls + ring)를 사용하고 세션 티켓은 비활성화합니다. `reqwest`와 `hyper`는 각각 표시하고 병합하지 않습니다. 보고서는 요청당 벽시계 시간(`ns_med`)과 초당 요청 수를 보고하며, 큰 응답 본문 행은 바이트 처리량으로 집계합니다.
+- `tls`: TLS 1.3 전체 핸드셰이크(`tls/handshake_full`), 세션 재개 핸드셰이크(`tls/handshake_resume`), 4KiB 에코, 16MiB 단방향 스트림. `hio_tls`는 `hio_tcp` 위에서 `tokio-rustls`와 비교합니다. 서버는 독립 스레드와 런타임을 사용하고, 전체 핸드셰이크 그룹은 세션 티켓을 비활성화하며, 재개 그룹은 서버가 티켓을 발급하고 클라이언트가 동일 세션 저장소를 재사용합니다. 에코와 단방향 스트림은 첫 배치에서 연결을 맺은 뒤 배치 간에 핫 연결을 재사용하며 전송만 시간을 측정하고, 각 샘플에 핸드셰이크를 섞지 않습니다. 모든 소켓에 `TCP_NODELAY`를 활성화합니다.
+- `dns`: 정적 레코드 히트, 루프백 UDP 전체 경로 질의, 64 동시 동일 이름 질의, 순수 코덱 마이크로벤치마크. `hio_dns`는 최소한의 `tokio` 베이스라인과 비교합니다: 히트 시나리오는 베어 해시 테이블을 하한으로 사용하고, 질의 시나리오는 캐시를 끄고 인코딩, 송수신, 디코딩의 실제 비용만 측정합니다. `dns/singleflight_64`는 hio가 64개의 대기자를 하나의 인플라이트 질의로 병합하는지 검증하고, tokio 베이스라인은 64개의 데이터그램을 보냅니다. `dns/codec_encode_query`와 `dns/codec_decode_reply_a4`는 동일한 이름과 동일한 4개의 A 레코드로 구성된 메시지를 사용해 `hio_dns`의 스택 상 인코딩/디코딩과 `hickory-proto` 0.26을 비교합니다. `hickory-resolver`는 캐시/전송/싱글플라이트 기본값이 완전히 다른 두 번째 전체 비동기 DNS 스택을 도입하므로 여전히 연결하지 않습니다.
 - `mock`: `hio_mock` 풀-링크 에코 회귀와 카오스 오버헤드 배수, 경쟁 제품 없음.
 
 ## 통합 벤치마크
 
-trait는 인터페이스: 동기 시나리오는 `SyncCase` 구현, 비동기 시나리오는 `Drive` 어댑터에서 한 번 작성하여 모든 런타임에 인스턴스화, 채널 라이브러리는 토폴로지에 따라 `ChanLib`(블로킹), `MpmcLib`(멀티 컨슈머) 또는 공용 `RtLib`(비동기 엔드포인트, 블로킹과 `rt` 매트릭스가 동일 flavour를 공유하여 두 부본을 유지하지 않음)를 구현. 경쟁 제품은 `bench-라이브러리명` 피처로 개별 크롭하고, `bench` 피처는 전체 포함; `monoio`는 Linux의 `bench-monoio` 피처에서만 컴파일하여 Darwin/Windows 의존도 그래프에 포함되지 않습니다.
+trait는 통합 접점입니다: 동기 시나리오는 `SyncCase`를 구현하고, 비동기 시나리오는 `Drive` 어댑터 위에서 한 번 작성하면 모든 런타임에서 인스턴스화됩니다. 채널 라이브러리는 토폴로지에 따라 `ChanLib`(블로킹), `MpmcLib`(다중 소비자) 또는 공용 `RtLib`(비동기 엔드포인트, 블로킹과 `rt` 매트릭스가 같은 flavour를 공유)를 구현합니다. 경쟁 제품은 `bench-라이브러리명` 기능별로 개별 트리밍되며, `bench` 기능은 전체를 포함합니다. `monoio`는 Linux의 `bench-monoio` 기능에서만 컴파일되고 Darwin/Windows 의존성 그래프에는 들어가지 않습니다.
 
 로컬 빠른 반복:
 
@@ -60,20 +78,13 @@ cargo run --profile bench -p hio_bench --example bench -- --filter chan/mpsc8 --
 cargo run --profile bench -p hio_bench --example bench -- --list
 ```
 
-벤치마크 바이너리는 `bench` 프로필을 사용: 해당 프로필의 `panic = "unwind"`는 사전 컴파일된 표준 라이브러리와 일치하며, `release` 프로필의 `immediate-abort`는 `core` 재빌드가 필요.
+벤치마크 바이너리는 `bench` 컴파일 프로파일을 사용합니다: Cargo는 bench 대상에 `panic = "unwind"`를 강제하고, `release` 프로파일은 `panic = "abort"`를 사용합니다.
 
 `--filter`는 시나리오명, `--imp`는 구현명으로 서브스트링 필터링하며 중첩 가능. 단일 구현만 실행하면 `sample`, `perf` 프로파일링과 결합하기 용이. `--exact`는 두 가지를 전체 문자열 동등 비교로 변경: 일부 시나리오명은 동반 시나리오의 접두사(`chan/rt_spsc_b100`와 그 강제 SC 대조 `chan/rt_spsc_b100_sc`)로, 서브스트링 필터는 반드시 두 행을 동시에 선택하며 프로세스 레벨 카운트는 행으로 분해할 수 없어 전체 문자열 매칭으로만 단일 행을 선택할 수 있습니다. `--sec`는 단일 타이밍 샘플의 목표 초를 설정하며 0.001~1 사이 값만 허용하고, 범위를 벗어나면 즉시 오류 종료, 조용한 절단 없음; 필터 후 측정 가능한 케이스가 없으면 동일한 방식으로 논비제로드 코드로 종료하고 더 넓은 `--filter`를 사용하도록 안내합니다.
 
-`--out`이 지정한 리포트 파일은 각 케이스 완료 시마다 한 번씩 다시 작성되며, 단일 케이스가 죽을 경우 이미 완료된 케이스는 여전히 파일에 보존되어 카테고리별 재실행 결과와 병합 가능합니다; 정상 종료만 전체 라운드 완료를 의미하며, 수집기는 여전히 종료 코드와 레지스트리 지문으로 결과 사용 가능성을 판정합니다.
+`--out`으로 지정한 보고서 파일은 케이스가 하나 완료될 때마다 다시 작성되므로, 단일 케이스가 멈춰도 이미 완료된 케이스는 파일에 남아 있으며 카테고리별 재실행 결과와 병합할 수 있습니다. 정상 종료만이 전체 라운드가 완전했다는 것을 의미하며, 수집기는 여전히 종료 코드와 레지스트리 핑거프린트로 결과의 사용 가능 여부를 판정합니다.
 
-멀티호스트 실기 벤치마크(호스트 목록은 `~/.config/action/bench.js`의 내보내기 배열):
-
-```sh
-bunx rs.bench            # 전체 호스트
-bunx rs.bench -H local   # 로컬만
-```
-
-원클릭 벤치마크 및 문서 렌더링(지문 검증, SVG 업로드, 오프라인 재렌더링 포함):
+원클릭 벤치마크 및 문서 렌더링(호스트 목록은 `~/.config/action/bench.js`의 내보낸 배열):
 
 ```sh
 ./bench/bench/bench.js                 # 전체 호스트
@@ -95,7 +106,7 @@ bunx rs.bench -H local   # 로컬만
 ./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
 ```
 
-`hyperfine`은 `--prepare`로 우선 `sync; echo 3 > /proc/sys/vm/drop_caches`를 사용하며, 커널이 거부하면 더 긴 프리웜으로 다운그레이드; `asm`은 `hio --bench audit_atomic` 빌드 산출물에 `objdump`로 지정 심벌의 기계 코드를 추출(`--package/--bench/--example`으로 목표 변경 가능); `mca`는 동일 심벌을 `llvm-mca`에 전달하여 병목 테이블 출력; `strace`는 `epoll_wait`/`io_uring_enter`/`read`/`write` 등 시스템 콜 횟수 집계. `--runs`는 양의 정수 검증, `--warmup`은 비부정 정수 검증, `--symbol`은 쉼표 필터 후 최소 1개 심벌 유지; 실제 실행된 서브커맨드만 해당 출력 하위 디렉토리 생성. 툴은 로컬 네이티브 컴파일 필요; 원격 호스트는 현재 통일 라우팅이 없어, SSH로 목표 머신에서 네이티브 실행 가능(`tool/testRun.js` 등 실행 래핑은 아직 `perfAudit.js`에 연결되지 않으며, 후속 연결 예정).
+`hyperfine`는 `--prepare`로 `sync; echo 3 > /proc/sys/vm/drop_caches`를 우선 사용하고, 커널이 거부하면 더 긴 워밍업으로 폴백합니다. `asm`은 `hio_runtime --bench audit_atomic` 산출물을 빌드한 뒤 `objdump`로 지정된 심볼의 기계어를 추출합니다(`--package`/`--bench`/`--example`로 대상을 변경할 수 있음). `mca`는 동일 심볼을 `llvm-mca`에 넘겨 병목 표를 출력합니다. `strace`는 `epoll_wait`/`io_uring_enter`/`read`/`write` 등의 시스템 콜 횟수를 집계합니다. `--runs`는 양의 정수로, `--warmup`은 음이 아닌 정수로 검증하며, `--symbol`은 쉼표로 필터링한 뒤 최소 하나의 심볼이 남아야 합니다. 실제로 실행된 하위 명령만 해당 출력 하위 디렉터리를 생성합니다. 도구는 로컬 네이티브 컴파일을 요구하며, 원격 호스트는 현재 통합 라우팅이 없으므로 SSH를 통해 대상 머신에서 이 스크립트를 직접 네이티브 실행할 수 있습니다(`tool/testRun.js` 등 실행 래퍼는 아직 `perfAudit.js`에 연결되지 않았으며 추후 연결 예정입니다).
 
 ## 부하 무관 단일 단위 작업량
 
@@ -107,9 +118,9 @@ bunx rs.bench -H local   # 로컬만
 ./tool/insBench.js --check
 ```
 
-`perf stat`는 벤치마크 프로세스 전체를 커버: 프리웜, 캘리브레이션과 측정 샘플은 동일한 행을 실행하므로, 툴은 `hio_bench`의 샘플링 구조(`iter`, `lat_iter`, `retry_cnt`)로 프로세스가 실제로 처리한 단위 수를 재구성한 후 메시지당(또는 바이트당, 작업당) 명령 수, 사이클 수, 분기 수, 분기 오류와 L1 미스를 환산. `--repeat`는 중앙값 취하고 반복 간 변동계수 제공: 동일 빌드에서 명령 수 변동은 보통 1% 이내, 세션 간은 캘리브레이션 계단 비중 차이로 약 2% 시스템 편차 가능. `--base`는 베이스라인과 현재 바이너리를 라운드별 교차 측정하여 단일 라운드 순차 실행보다 드리프트에 강함.
+`perf stat`은 전체 벤치마크 프로세스를 포괄합니다: 워밍업, 캘리브레이션, 타이밍 샘플이 모두 동일한 명령 행에서 실행되므로, 도구는 `hio_bench`의 샘플링 구조(`iter`, `lat_iter`, `retry_cnt`)에 따라 프로세스가 실제로 처리한 단위 수를 재구성한 뒤 메시지당(또는 바이트당, 작업당) 명령어 수, 사이클 수, 분기 수, 분기 오예측, L1 미스로 환산합니다. `--repeat`는 중위값을 구하고 반복 간 변동 계수를 제공합니다. 동일 빌드에서 명령어 수의 반복 측정 변동은 매우 작으며, 세션 간에는 캘리브레이션 사다리 비중이 달라 약간의 계통 편향이 생길 수 있습니다. `--base`는 베이스라인과 현재 바이너리를 회차마다 교대로 측정하게 하므로 단일 순차 실행보다 드리프트에 더 강합니다.
 
-`--check`는 내장 자체 검증을 실행합니다. 방향: 단일형 `TypedSelect`는 이종 `Select`보다 적은 일을 해야 합니다(로컬 409.7 대 452.0 명령/메시지, 비율 0.907). 알려진 이득: 셀렉터 wake-up 수정 전후 두 바이너리를 3라운드 교차, 명령 수 541–553에서 458–462로 감소(−16.6%), 사이클 수 −19.0%, `ns_med`의 −23%와 동향; 동일 빌드 반복 변동계수 0.02%–1.1%.
+`--check`는 내장 자체 검증을 실행합니다. 방향: 단형 `TypedSelect`는 이기종 `Select`보다 더 적은 작업을 해야 합니다. 선택자 웨이크업 경로를 최적화한 뒤에는 명령어 수와 사이클 수가 함께 감소해야 하며, `ns_med`의 변화와 같은 방향이어야 합니다.
 
 벤치의 필터 기본은 서브스트링 매칭, 카운팅은 전체 프로세스이므로 한 번에 한 행만 측정할 수 있습니다: 여러 행에 매칭되면 도구는 자동으로 `--exact`로 재시도하고, 여전히 선택되지 않으면 오류를 보고하며 희석된 잘못된 수를 제시하지 않습니다. `perf_event_paranoid`이 지나치게 높으면 동일한 방식으로 오류 종료하며, 조용히 0을 반환하지 않습니다.
 

@@ -11,7 +11,7 @@ Driverlar faqat `core` va `alloc` ga bog'liq, `target_os = "none"` da to'g'ridan
 - Kod qayta ishlatishdan himoya: slot qo'yib yuborilganda kod oshadi; vazifa bekor qilingandan keyin kechikkan yakun kod mos kelmasligi sababli eskirgan yakun sifatida hisoblanadi va qayta ishlatilgan slotga tegmaydi.
 - Noldan yo'qotmasligi: uxlashdan oldin xuddi shu kritik hududda uyg'onish kodini va yakunlar sonini tekshiradi; qisqa kuting `sevl`/`wfe` bilan, uzun kuting `wfi` va yadroaro ustirish bilan.
 - Perpendikulyar xususiyatlar: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` har biri mustaqil; barchasi defolt holatda o'chiq bo'lib, istalgan kombinatsiya `aarch64-unknown-none` va `x86_64-unknown-none` ga kompilyatsiya qilinadi.
-- Olib qo'yiladigan sohaviy xoklar: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` (yoki `with_*_hook`) orqali ulanadi; xok bo'lmasa mos imkoniyat `Unsupported` qaytadi, `cap()` ham shu imkoniyatni o'chiradi.
+- Domen plug-in gilovlari: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` orqali `BareDriver::set_*_hook` yordamida oʻrnatiladi; gilov mavjud boʻlmasa, mos imkoniyat `Unsupported` qaytaradi, `cap()` ham shu imkoniyatni oʻchiradi.
 - Dum tegishliligini tekshirish: mount kuzatuvchi va signal kuzatuvchi dumlari egalik identifikatorini olib yuradi; boshqa driverga berilganda `InvalidInput` qaytadi va tasodifan bog'liq bo'lmagan slotlarga ta'sir qilmaydi.
 - Standart kutubxona boʻyicha bogʻliqlik yoʻq: tayanch ichki xatolar qoʻlda yozilgan `Display` ni amalga oshiradi va `hio_trait::IoError` ga aylantiriladi, qurilma asl holat kodi saqlanib qoladi; soha ilgaklari toʻgʻridan-toʻgʻri `IoResult` ni qaytaradi, ochiq interfeyslar ichki xato enumlarini ochib bermaydi.
 
@@ -144,7 +144,7 @@ fn start() -> hio_trait::IoResult<()> {
 
 ### Sohaviy xoklar
 
-Barcha sohaviy xoklar driverda `&'static dyn` shaklida saqlanadi; `set_*_hook` bilan ulanadi, `with_*_hook` bilan zanjirli holda driver o'zini qaytadi. Ulalmagan xok mos chaqiruv `Unsupported` qaytiradi; `IoDriver::cap()` mos bitni o'chiradi. `CAP` doimiylar hali ham kompilyatsiya davri xususiyatlarini aks ettiradi.
+Domen gilovlari hammasi ham `&'static dyn` shaklida drayver ichida saqlanadi va `set_*_hook` yordamida oʻrnatiladi. Oʻrnatilmagan gilovlar mos chaqiruvlar `Unsupported` qaytarishiga olib keladi, `IoDriver::cap()` mos bitni oʻchiradi; `CAP` doimiylari hamma vaqt kompilyatsiya davri xususiyatlarini aks ettirib turadi.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` va `volume_info` `FsBulkDirDriver` ni qo'llab-quvvatlaydi; `mount_list` mount kuzatuvchi uchun boshlang'ich snopshot beradi. Katalog yozuvlari platali o'qish uchun hajm qatlami to'g'ridan-to'g'ri ishlab chiqadi; blok deskriptoridan o'tmaydi.
 - `MountWatchDriver` (`watch`): `mount_watch_open` birinchi ochilganda xok bilan snopshot ekiladi; plat `inject_mount_event` bilan issiq ulash-hurilishni xabar beradi, driver snopshotni yangilaydi va kutilayotgan vazifani uyg'onadi. Bitta kuzatuvchida 8 tadan oshiq to'planish yuzaga kelganda bitta `Overflow` ga qayta ishlanadi; chaqiruvchi `mount_list` ni qayta o'qishi kerak. Dum egalik identifikatorini olib yuradi; boshqa driverga berilsa `InvalidInput` qaytadi.
@@ -162,8 +162,3 @@ Barcha sohaviy xoklar driverda `&'static dyn` shaklida saqlanadi; `set_*_hook` b
 
 `BareDoneItem` `#[repr(C)]` 16 baytlik yozuv: `slot_key` slotga ko'rsatadi; `res` baytlar soni, dum yoki manfiy holat; `flag` tayyor yoki chiqish belgisi. Manfiy holat `IoError` ga xaritalanadi; asl kod saqlanadi.
 
-## Vaziyatlar va holat
-
-Faqat [hio_trait](https://crates.io/crates/hio_trait) va [hio_slab](https://crates.io/crates/hio_slab) ga bogʻliq, ikkalasida ham standart xususiyatlar oʻchirilgan.
-
-Tamomlanish slot jadvali `hio_slab::PagedSlab` va `InFlightSlot` ni qayta ishlatadi; signal slotlari `SignalTable` ni qayta ishlatadi; oʻrnatish, konsol va katalog voqealar navbati `GenSlab` va `VecDeque` ni qayta ishlatadi. Avlod tekshiruvi va oʻzgartirib uygʻotish shuning uchun faqat umumi qatlamda bitta marta amalga oshiriladi, `no_std` va `alloc` qoidalari oʻzgarishsiz qoladi.

@@ -19,9 +19,10 @@ use std::{
 };
 
 use hio_slab::{GenSlab, Slab};
+use hio_trait::IoSliceRaw;
 use libc::{EINVAL, IP_TOS, IPPROTO_IP, SOL_UDP};
 
-use super::*;
+use super::{batch::send_batch_raw, *};
 use crate::uring::abi::{IORING_CQE_BUFFER_SHIFT, IORING_CQE_F_BUFFER};
 
 /// `SOL_UDP` option that reports the coalesced segment size.

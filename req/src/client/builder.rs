@@ -106,16 +106,6 @@ impl<D: ReqDriver> ClientBuilder<D> {
     self
   }
 
-  /// Adds a field injected into every request that lacks it.
-  pub fn with_default_header(
-    mut self,
-    name: impl Into<Box<str>>,
-    val: impl Into<Box<str>>,
-  ) -> Self {
-    self.cfg.default_header_li.push(HeaderPair::new(name, val));
-    self
-  }
-
   /// Sets how many redirects one request may follow.
   pub fn with_max_redirect(mut self, cnt: u32) -> Self {
     self.cfg.max_redirect = cnt;
@@ -144,13 +134,6 @@ impl<D: ReqDriver> ClientBuilder<D> {
   #[cfg(feature = "tls")]
   pub fn with_tls_cfg(mut self, cfg: ClientConfig) -> Self {
     self.tls_cfg = Some(cfg);
-    self
-  }
-
-  /// Adds a DER trust anchor to the default rustls configuration.
-  #[cfg(feature = "tls")]
-  pub fn with_root_cert(mut self, der: impl Into<Vec<u8>>) -> Self {
-    self.root_li.push(CertificateDer::from(der.into()));
     self
   }
 

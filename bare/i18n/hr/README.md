@@ -11,7 +11,7 @@ Upravitelj ovisi samo o `core` i `alloc`, a na `target_os = "none"` može se izr
 - Generacija sprječava ponovno korištenje: pri oslobađanju slot-a generacija se uvećava, kasni završetak nakon poništavanja zadatka računa se kao zastarjeli završetak jer generacija ne odgovara, pa ne pogoduje ponovno korištenom slot-u.
 - Probuđenje bez gubitka: prije spavanja, u istom kritičnom području provjerava se generacija probuđenja i broj završetaka, kratko čekanje koristi `sevl`/`wfe`, a dugo čekanje koristi `wfi` uz međujezgrinski prekid.
 - Orogonalne značajke: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` – svaka neovisna; zadano su sve isključene, a mogu se proizvoljno kombinirati za prevodnju na `aarch64-unknown-none` i `x86_64-unknown-none`.
-- Ispaljivi domenski hookovi: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` – povezuju se putem `BareDriver::set_*_hook` (ili `with_*_hook`); kad hook ne postoji, odgovarajuća mogućnost vraća `Unsupported`, a `cap()` također isključuje tu mogućnost.
+- Plugabilni domenski hookovi: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` priključuju se putem `BareDriver::set_*_hook`; ako hook nedostaje, odgovarajuća sposobnost vraća `Unsupported`, a `cap()` također isključuje tu sposobnost.
 - Provjera vlasništva ručki: ručke za nadzor montiranja i nadzor signala nose oznaku vlasnika; kad se predoče drugom upravitelju, vraća se `InvalidInput`, pa se ne događa pogrešno djelovanje na nepovezane slot-ove.
 - Bez ovisnosti o standardnoj biblioteci: interne pogreške upravitelja implementiraju ručno napisanu `Display` implementaciju i pretvaraju se u `hio_trait::IoError`, čuvajući izvorne statusne kodove uređaja; domenske kuke izravno vraćaju `IoResult`, a javno sučelje ne izlaže interne enumeracije pogreške.
 
@@ -144,7 +144,7 @@ Kad je `watch` aktiviran, implementira se `WatchDriver`.
 
 ### Domaenski hookovi
 
-Svi domenski hookovi čuvaju se u upravitelju kao `&'static dyn`, povezuju se s `set_*_hook`, a `with_*_hook` lančano vraća sam upravitelj. Nepovezani hook čini da odgovarajući poziv vraća `Unsupported`, `IoDriver::cap()` briše odgovarajući bit; konstanta `CAP` i dalje odražava značajke vremena prevodnje.
+Svi domenski hookovi pohranjeni su u vozaču u obliku `&'static dyn`, priključeni putem `set_*_hook`. Nepriključeni hookovi čine da odgovarajući pozivi vrate `Unsupported`, a `IoDriver::cap()` briše odgovarajući bit; konstante `CAP` i dalje odražavaju značajke vremena kompilacije.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` i `volume_info` podržavaju `FsBulkDirDriver`; `mount_list` osigurava početnu snimku za nadzor montiranja. Zapisi direktorija izravno proizvodi sloj samo za čitanje zapisa na ploči, ne prolaze kroz blokovske opisnike.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pri prvom otvaranju sije snimku putem hooka; ploća javlja toplo ubacivanje/izvlačenje s `inject_mount_event`, upravitelj ažurira snimku i budi čekajući zadatak. Kad jedan nadzor ima više od 8 zaleglosti, sklapa se u jedan `Overflow`, pozivač treba ponovno pročitati `mount_list`. Ručka nosi oznaku vlasnika, predočena drugom upravitelju vraća `InvalidInput`.
@@ -162,8 +162,3 @@ Svi domenski hookovi čuvaju se u upravitelju kao `&'static dyn`, povezuju se s 
 
 `BareDoneItem` je zapisa od 16 bajtova `#[repr(C)]`: `slot_key` ukazuje natrag na slot, `res` je broj bajtova, ručka ili negativno stanje, `flag` je oznaka spremnosti ili završetka. Negativno stanje preslikava se na `IoError`, izvorni kôd se čuva.
 
-## Ovisnosti i stanje
-
-Ovisi isključivo o [hio_trait](https://crates.io/crates/hio_trait) i [hio_slab](https://crates.io/crates/hio_slab), kod kojih su zadane značajke isključene.
-
-Tablica slotova za dovršetak ponovno koristi `hio_slab::PagedSlab` i `InFlightSlot`; slotovi za signale ponovno koriste `SignalTable`; redovi za događaje montaže, konzole i direktorija ponovno koriste `GenSlab` uz `VecDeque`. Generacijska validacija i zamjena buđenja stoga se implementiraju jednom, u zajedničkom sloju, uz nepromijenjena ograničenja `no_std` i `alloc`.
