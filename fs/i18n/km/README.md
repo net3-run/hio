@@ -1,0 +1,184 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_fs
+
+ស្រទាប់ប្រព័ន្ធវាយអស៊ីនក្រុងរបស់ hio។
+
+វាគ្របដណ្តប់តម្រូវការទាំងអស់របស់ storage engine ទៅកាន់ឌីសក្តិច ដោយការបើកម្តង ការផ្ទេរកំណត់ទីតាំងមួយគូ និងការប្រើប្រាស់សេរីមួយក្រុម៖ អាន/សរសេរតាម offset, ភ្នុទទុក 3 កម្រិត, ក្តាប់ស្ថាន, ជូនដំណឹងកាស, បង្កើតថត, ប្តូរឈ្មោះ និងបង្ហាញបញ្ជី។
+
+ក្នុង interface ទាំងមូលមិនមាន conditional compilation សម្រាប់ប្រព័ន្ធសកម្មទេ ការប្រើប្រាស់ដូចគ្នាមួយអាចបញ្ជា backend ប្រភេទការពិពណ៌នា memory បាន ក៏អាចបញ្ជា kqueue, io_uring និង IOCP backend បានដែរ។
+
+ជម្រើសបើកត្រូវបានចំណតទៅ driver មួយ និងត្រឡាប់វិញ `File` ផ្ទាល់។ `File` អនុវត្តលក្ខណៈកម្សត់កំណត់ទីតាំង ឯក្តីជំនួយទូទៅមិនចាំបាច់បញ្ជាក់អត្ថប្រភេទ driver ជាក់លាក់ទេ។
+
+`DirectBufWriter` រៀប slice ខ្នាតខ្លីវែងប៉ុនណាជាន់ sector ពេញ រួចសរសេរទៅ file ដែលបើកដោយរបៀបមិនមានកាស។ `FileBufReader` និង `FileBufWriter` រាល់ដងវិញយក block មួយគត់ពី buffer pool ពេល handle ឈប់ប្រើប្រាស់ វាមិនប្រើ buffer ទៀតទេ។
+
+`send_file` ចាប់ផ្តើមការផ្ទេរក្នុង kernel ត្រឹមតែពេល file និង socket ស្ថិតក្នុង driver ដូចគ្នា ឯ `send_file_fallback` ផ្តល់ការផ្ទេរតាម buffer pool សម្រាប់ backend ដែលគ្មាន sendfile។
+
+ប៉ារ៉ាម៉ែត្រ path គ្រប់យ៉ាងមានវដ្តជីវិតដាច់ដោយឡែកពីគ្នា។ Path ដែលមានវដ្តជីវិតខ្លីអាចប្រគូនទៅការប្រើប្រាស់ណាមួយបានផ្ទាល់ ដោយមិនចាំបាច់ពន្យារការវិញយក driver ទេ។
+
+## លក្ខណៈសំខាន់
+
+- Driver ជា context៖ `OpenOpt::new(driver)` ចងចាំ driver, `open` ត្រឡាប់វិញ `File` ផ្ទាល់។ `File` អនុវត្ត `AsyncReadAtRent`, `AsyncWriteAtRent` និង `AsDriverFile` អានតាម offset មិនជំរុញ cursor, អ្នកអានច្រើនអាចប្រើប្រាស់ handle ដូចគ្នាបាន។
+- ការ sync 3 កម្រិត៖ `sync_data` គ្រាន់តែ flush ទិន្នន័យ, `sync_barrier` យក metadata ទៅសរសេរលើឌីសក្តិច, `sync_all` ធ្វើដល់ឆ្លងកាសសរសេររបស់ឧបករណ៍ (លើ macOS គឺ `F_FULLFSYNC`)។
+- ការតភ្ជាប់ sector ដោយស្វ័យប្រវត្តិ៖ `DirectBufWriter` រក្សា buffer មួយត្រូវនឹង sector នៅក្នុងខ្លួន ពេលសរសេរ sector ពេញវាសរសេរទៅឌីសក្តិចភ្លាម ពេល `flush` វាបំពេញ block ចុងក្រោយតាម `FlushMode` — zero-fill ឬអាន sector ដើមត្រឡប់វិញដើម្បីរក្សា bytes ខាងក្រោយ។ Hot path គ្មានការបង្កើត memory លើ heap។
+- ការអាន/សរសេរ streaming តាម buffer pool៖ `FileBufReader` និង `FileBufWriter` វិញយក block ពី [BufPool](https://docs.rs/hio_buf) តាមតម្រូវការ ពេលអស់ block ក៏ត្រឡាប់វិញ ឯ handle ដែលមិនប្រើមិនប្រើ memory។
+- Zero-copy ដោយគ្មាន cross-dependency៖ `send_file` កំណត់ត្រឹម `SendFileDriver`, `AsDriverFile` និង `AsDriverSock` ដើម្បីផ្ទៀងផ្ទាត់ file និង socket មកពី driver ដូចគ្នា រួចប្រគូន backend ធ្វើឱ្យ `sendfile`, `SPLICE` ឬ `TransmitFile` ដំណើរការ។ ដូច្នេះ package រូបនេះមិនពឹងផ្អែកលើ network protocol package ណាមួយទេ។
+- ម្ចាស់កម្មវិធីបែបបន្តិច៖ `close` ប្រើ handle ហើយរង់ចាំការបិទដង្វៃរបស់ driver; destructor បញ្ចេញ handle ដោយសំបូសតាម `file_drop` នៅ thread ដែលហៅ ដោយមិនចែកចាយ ក៏មិនពឹងផ្អែកលើ executor ទេ។
+
+## រចនាសាស្ត្រ module
+
+- `src/error.rs`៖ ធាន `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` របស់ `FsError`, alias របស់ `Result` និងការ convert ទៅ `std::io::Error`។
+- `src/opt.rs`៖ កុងស្ត្រុកទ័រ chain របស់ `OpenOpt` គ្របដណ្តប់ការអាន/សរសេរ, បង្កើត, បង្កើតដោយ exclusive, truncate, append, ប្រព្ត (direct write), ដកចេញកាស និង permission bits។
+- `src/file.rs`៖ ការបើក, ការផ្ទេរកំណត់ទីតាំង, ការអាន fill និងសរសេរ drain, ការ sync, truncate, ក្តាប់ស្ថាន, ជូនដំណឹង, metadata និងការបិទរបស់ `File`។
+- `src/op.rs`៖ អនុគមន៍សេរីសម្រាប់ការអាន/សរសេរពេញ file និងគ្រប់គ្រងថត ដែលដើរសារ driver និង path។
+- `src/buf_io.rs`៖ `DirectBufWriter`, `FlushMode`, `FileBufReader` និង `FileBufWriter`។
+- `src/send_file.rs`៖ `send_file` និង `send_file_fallback`។
+- `examples/fs_direct.rs`៖ ការបង្ហាញពេញលេញនៃការសរសេរ fragment ដែលមិនមានកាស រួចអានត្រឡប់មកផ្ទៀងផ្ទាត់តាម pool reader។
+
+## ឧទាហរណ៍ប្រើប្រាស់
+
+ឧទាហរណ៍ដែលអាចដំណើរការពេញលេញខាងក្រោមត្រូវគ្នានឹង `examples/fs_direct.rs`៖
+
+```rust
+//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
+//! writer, then reads them back through a pooled reader.
+//!
+//! The mock backend keeps the whole example in memory, so it runs everywhere
+//! without touching a real descriptor. Every future is driven by the tiny loop
+//! below, which needs no executor crate.
+
+use std::{
+  future::Future,
+  io,
+  path::Path,
+  pin::pin,
+  rc::Rc,
+  task::{Context, Poll, Waker},
+};
+
+use hio_buf::BufPool;
+use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as read_all};
+use hio_mock::MockDriver;
+use hio_trait::DriverCfg;
+
+/// Sizes of the chunks handed to the writer, none of them sector aligned.
+const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
+
+/// Directory the example writes into.
+const DIR: &str = "/demo";
+
+/// Drives `fut` to completion by polling it between loop steps.
+fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
+  let mut fut = pin!(fut);
+  let mut cx = Context::from_waker(Waker::noop());
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    driver.tick();
+  }
+}
+
+fn main() -> io::Result<()> {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+  // The mock refuses unbuffered opens until the backend claims support.
+  driver.set_direct_supported(true);
+
+  block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
+  let path = Path::new(DIR).join("log.bin");
+
+  // Chunks of any length, streamed into whole sectors.
+  let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
+    .iter()
+    .enumerate()
+    .map(|(idx, &len)| vec![idx as u8 + 1; len])
+    .collect();
+  let file = block_on(
+    &driver,
+    OpenOpt::new(Rc::clone(&driver))
+      .read(true)
+      .write(true)
+      .create(true)
+      .truncate(true)
+      .direct(true)
+      .open(&path),
+  )?;
+  let mut writer = DirectBufWriter::new(file);
+  writer.flush_mode(FlushMode::ZeroPad);
+  // Trims the zero padding of the last sector back to the logical length.
+  writer.exact_len(true);
+  for chunk in &chunk_li {
+    block_on(&driver, writer.write(chunk))?;
+  }
+  let written = writer.pos();
+  block_on(&driver, writer.close())?;
+  println!("staged {written} bytes into whole sectors");
+
+  // Reading back through one pooled block at a time returns exactly those bytes.
+  let expect: Vec<u8> = chunk_li.concat();
+  let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
+  let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
+  let mut got = vec![0u8; expect.len()];
+  block_on(&driver, reader.read_exact(&mut got))?;
+  block_on(&driver, reader.close())?;
+
+  assert_eq!(got, expect, "the pooled reader must reproduce the payload");
+  let stored = block_on(&driver, read_all(&driver, &path))?;
+  println!("read {} bytes back through the pooled reader", got.len());
+  println!("stored length on the file is {}", stored.len());
+  Ok(())
+}
+```
+
+## Interface
+
+### ការបើក
+
+រាល់ method របស់ `OpenOpt` ប្រើប្រាស់ហើយត្រឡាប់វិញ builder, `open` វិញយក builder ដើម្បីបើក។ `direct(true)` ទាមទារ backend ដើមដាក់បើកការផ្ទេរមិនមានកាស។ ពេលឧបករណ៍មិនអាចសម្តង់ ការបើកខាតបង់ផ្ទាល់ មិនមែនស្ងាត់ត្រឡប់ទៅ page cache ទេ ដូច្នេះ fallback branch របស់ caller តែងតែទទួលបាន។
+
+```rust
+let file = OpenOpt::new(driver)
+  .read(true)
+  .write(true)
+  .create_new(true)
+  .direct(true)
+  .mode(0o640)
+  .open("payload.bin")
+  .await?;
+```
+
+`raw_opt` យក `hio_trait::OpenOpt` ដែលនៅជានិរតីមក, `driver` យក driver ដែលបានចំណតមក។
+
+### ការផ្ទេរកំណត់ទីតាំង និងការគ្រប់គ្រង storage
+
+`File::read_at` និង `write_at` រាល់ពួកចាប់ផ្តើមការផ្ទេរមួយដង ត្រឡាប់វិញ bytes ពិតប្រាកដ និង buffer។ `read_exact_at` និង `write_all_at` ធ្វើ loop ក្នុងខ្លួន រាល់ដងគ្រាន់យក segment ដែលមិនទាន់ដំណើរការបង្តាយទៅ view របស់ buffer ដូចគ្នា មិន copy bytes ឡើយក្នុងរដ្ឋបាល។
+
+`sync_data`, `sync_barrier`, `sync_all` ត្រឹមការរក្សាទុកបីកម្រិត; `set_len` កាត់ឬពង្រីក, `allocate` ចម្អាលកន្លែងប៉ុន្តែមិនពង្រីកឯកសារ, `advise` បង្ហាញលំនាំចូលប្រើ, `stat` អានមេទាឌាទា, `close` ប្រើ handle ហើយរង់ចាំការបញ្ចេញ; destructor បញ្ចុះត្រឡាដោយសំបូសតាម `file_drop`, ផ្លូវទាំងពីរមិនបង្កការរហូត descriptor។
+
+`File::open` បើកដោយរបៀប read-only, `File::create` សរសេរ និង truncate, `File::from_raw` ប្រគូន handle ដែល backend បានបើករួចហើយ។
+
+### ការសរសេរ sector
+
+`DirectBufWriter::new` ប្រើ sector 4KB, `with_sector` ទទួលតម្លៃ power of 2 ណាដែលមិនតូចជាង 4KB, តម្លៃមិនត្រឹមត្រូវត្រឡាប់វិញ `FsError::InvalidSectorSize`។
+
+`write` ទទួល slice វែងប៉ុនណា ពេលសរសេរ sector ពេញវាសរសេរទៅឌីសក្តិចភ្លាម។ `flush` បំពេញ block ចុងក្រោយ រួចអាចសរសេរទៀតបាន។ `close` បំពេញ, កាត់ត្រឹមតម្លៃដែលបានសរសេរ និងបិទ។ ពេលសរសេរខាតបង់ sector នោះនៅតែរក្សាទុកក្នុងខ្លួន ការ `write` ឬ `flush` បន្ទាប់នឹង retry មុន ហើយ caller មិនចាំបាច់ submit វិញទេ។
+
+`flush_mode` ជ្រើសរើសរបៀបបំពេញ៖ `FlushMode::ZeroPad` គ្រាន់ zero-fill, `FlushMode::ReadModifyWrite` អាន sector ដើមត្រឡប់មកសិន រក្សា bytes ដែលបានរក្សាទុកខាងក្រោយ logical end។ `sync_on_flush` ធ្វើឱ្យរាល់ការសរសេរទៅឌីសក្តិចធ្វើដល់ឆ្លងកាសសរសេររបស់ឧបករណ៍។ `exact_len` ធ្វើឱ្យ file length ស្មើនឹង logical written length ដំណើរការគ្រាន់តែក្នុង zero-fill — ព្រោះ Read-Modify-Write គឺដើម្បីរក្សា sector tail។
+
+### ការអាន/សរសេរ streaming តាម buffer pool
+
+`FileBufReader::new` ប្រើ block 64KB, `with_class` បញ្ជាក់ `SizeClass`។ `fill_buf` វិញយក window បច្ចុប្បន្ន, `consume` ត្រឡាប់វិញ prefix, `read` និង `read_exact` copy ផ្ទាល់ទៅ slice របស់ caller។ ពេល window អស់វាត្រឡាប់ buffer ភ្លាម។ `release_idle` ត្រឡាប់វិញ window ដែលមិនទាន់អានអស់ទៅ buffer pool រួចកំណត់ file offset ត្រឡប់ទៅ bytes ដែលមិនទាន់អាន ពេលអានបន្ទាប់នឹងយកវិញបាន។
+
+`FileBufWriter::new` និង `with_class` ប្រើដូចគ្នា។ `write_all` រក្សា bytes នៅក្នុង pool block ពេលពេញក៏ submit, `flush` submit bytes ដែលនៅសល់ និងត្រឡាប់ buffer។ ការអានខ្លីនឹងបន្តអានពី offset ដែលបានឈប់ `Interrupted` retry ក្នុងខ្លួន buffer block មិនត្រូវបានវិញយកឡើងវិញទេ។
+
+សម្រាប់ file មិនមានកាស សូមប្រើ `DirectBufWriter`៖ pool writer នៅពេល `flush` អាច submit ត្រឹមតែមិនម្ល៉េះ sector មួយ។
+
+### ការផ្ញើ file zero-copy
+
+`send_file` ទទួល `AsDriverFile` និង `AsDriverSock` ផ្ទៀងផ្ទាត់ថាទាំងពីរស្ថិតក្នុង driver ដូចគ្នា រួច loop ផ្ទេរក្នុង kernel រហូតដល់ requested length ដល់ ឬជួប file end, ត្រឡាប់វិញ bytes ដែលបានផ្ទេរពិតប្រាកដ។
+
+`send_file_fallback` សម្រាប់ការផ្ទេរដែលមានតែ `AsyncWriteRent`៖ វិញយក block 64KB ពី buffer pool, អានហើយសរសេរ, block ត្រឡាប់វិញបន្ទាប់រាល់ការ submit។ កម្រិតសរសេរដែលអាចធ្វើបានរាល់ការអាន ត្រូវបានបង្រួមទៅក្នុង requested range, driver មិនអានចេញពី range នោះទេ។
+
+### ការប្រើប្រាស់សេរី
+
+`read` អាន file ទាំងមូល, `write` ជ្រលប file ទាំងមូល, `metadata` អាន path metadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` និង `read_dir` ត្រូវនឹងការប្រើប្រាស់ថតដែលមានឈ្មោះដូចគ្នា, `list_file_li` ត្រឡាប់វិញត្រឹមតែឈ្មោះ regular files ក្នុងថតនោះ។

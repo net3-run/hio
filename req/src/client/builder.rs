@@ -1,0 +1,232 @@
+//! Client builder, policy configuration and TLS setup.
+
+#[cfg(feature = "tls")]
+#[expect(
+  clippy::disallowed_types,
+  reason = "rustls requires Arc for shared TLS config"
+)]
+use std::sync::Arc;
+use std::{
+  cell::{Cell, RefCell},
+  collections::VecDeque,
+  rc::Rc,
+  time::Duration,
+};
+
+#[cfg(feature = "tls")]
+use hio_buf::BufPool;
+use hio_dns::{DnsCfg, Resolver};
+use hio_exec::SystemClock;
+use hio_net::NetCore;
+#[cfg(feature = "tls")]
+use hio_tls::{SecretExtract, TlsConnector};
+use hio_trait::Clock;
+use ihash::{HashMap, HashMapExt};
+#[cfg(feature = "tls")]
+use rustls::{ClientConfig, RootCertStore, pki_types::CertificateDer};
+
+use super::{AlpnPolicy, Client, ClientCore, HeaderPair, ReqDriver};
+#[cfg(feature = "tls")]
+use crate::error::ReqError;
+use crate::{
+  error::Result,
+  pool::{ConnPool, PoolCfg},
+};
+
+/// Immutable client policy.
+#[derive(Debug, Clone)]
+pub(super) struct ClientCfg {
+  /// Default request deadline.
+  pub(super) timeout: Option<Duration>,
+  /// Fields injected into every request that lacks them.
+  pub(super) default_header_li: Vec<HeaderPair>,
+  /// Maximum redirects followed by one request.
+  pub(super) max_redirect: u32,
+  /// ALPN preference.
+  pub(super) alpn: AlpnPolicy,
+}
+
+/// Builder of one [`Client`].
+pub struct ClientBuilder<D: ReqDriver> {
+  /// Network core, which owns the shared driver handle.
+  core: NetCore<D>,
+  /// Request policy.
+  cfg: ClientCfg,
+  /// Idle-connection policy.
+  pool_cfg: PoolCfg,
+  /// Optional resolver replacing the default one.
+  resolver: Option<Resolver<D>>,
+  /// Clock that stamps idle connections.
+  clock: Rc<dyn Clock>,
+  #[cfg(feature = "tls")]
+  /// Optional rustls configuration supplied by the caller.
+  tls_cfg: Option<ClientConfig>,
+  #[cfg(feature = "tls")]
+  /// Extra trust anchors added to a default configuration.
+  root_li: Vec<CertificateDer<'static>>,
+}
+
+impl<D: ReqDriver> ClientBuilder<D> {
+  /// Starts a builder over `driver`.
+  pub fn new(driver: Rc<D>) -> Self {
+    let core = NetCore::new(driver);
+    Self {
+      core,
+      cfg: ClientCfg {
+        timeout: None,
+        default_header_li: Vec::new(),
+        max_redirect: 5,
+        alpn: AlpnPolicy::Auto,
+      },
+      pool_cfg: PoolCfg::new(),
+      resolver: None,
+      clock: Rc::new(SystemClock::new()),
+      #[cfg(feature = "tls")]
+      tls_cfg: None,
+      #[cfg(feature = "tls")]
+      root_li: Vec::new(),
+    }
+  }
+
+  /// Sets the default request deadline.
+  pub fn with_timeout(mut self, timeout: Duration) -> Self {
+    self.cfg.timeout = Some(timeout);
+    self
+  }
+
+  /// Replaces the idle-connection policy.
+  pub fn with_pool_cfg(mut self, cfg: PoolCfg) -> Self {
+    self.pool_cfg = cfg;
+    self
+  }
+
+  /// Sets the ALPN preference.
+  pub fn with_alpn(mut self, alpn: AlpnPolicy) -> Self {
+    self.cfg.alpn = alpn;
+    self
+  }
+
+  /// Adds a field injected into every request that lacks it.
+  pub fn with_default_header(
+    mut self,
+    name: impl Into<Box<str>>,
+    val: impl Into<Box<str>>,
+  ) -> Self {
+    self.cfg.default_header_li.push(HeaderPair::new(name, val));
+    self
+  }
+
+  /// Sets how many redirects one request may follow.
+  pub fn with_max_redirect(mut self, cnt: u32) -> Self {
+    self.cfg.max_redirect = cnt;
+    self
+  }
+
+  /// Replaces the default resolver.
+  pub fn with_resolver(mut self, resolver: Resolver<D>) -> Self {
+    self.resolver = Some(resolver);
+    self
+  }
+
+  /// Replaces the clock that stamps idle connections.
+  ///
+  /// A deterministic test passes the mock driver here so idle expiry follows
+  /// the simulated timeline.
+  pub fn with_clock(mut self, clock: Rc<dyn Clock>) -> Self {
+    self.clock = clock;
+    self
+  }
+
+  /// Uses a caller-built rustls configuration.
+  ///
+  /// [`Self::build`] still overrides `alpn_protocols` from the policy and
+  /// enables traffic-secret extraction.
+  #[cfg(feature = "tls")]
+  pub fn with_tls_cfg(mut self, cfg: ClientConfig) -> Self {
+    self.tls_cfg = Some(cfg);
+    self
+  }
+
+  /// Adds a DER trust anchor to the default rustls configuration.
+  #[cfg(feature = "tls")]
+  pub fn with_root_cert(mut self, der: impl Into<Vec<u8>>) -> Self {
+    self.root_li.push(CertificateDer::from(der.into()));
+    self
+  }
+
+  /// Builds the client.
+  ///
+  /// # Errors
+  ///
+  /// Returns a TLS configuration failure.
+  pub fn build(self) -> Result<Client<D>> {
+    let resolver = self
+      .resolver
+      .unwrap_or_else(|| Resolver::new(self.core.clone(), DnsCfg::new()));
+    // The arena pool of the network core backs the TLS and file buffers, so
+    // their blocks are returned by the same 1 Hz reclaim tick as the connection
+    // buffers.
+    #[cfg(feature = "tls")]
+    let tls = build_tls(
+      self.tls_cfg,
+      self.root_li,
+      self.cfg.alpn,
+      self.core.shared_pool(),
+    )?;
+    let core = Rc::new(ClientCore {
+      core: self.core,
+      resolver,
+      h1_pool: ConnPool::with_cfg(self.pool_cfg),
+      h2_map: RefCell::new(HashMap::new()),
+      h2_lru: RefCell::new(VecDeque::new()),
+      cfg: self.cfg,
+      clock: self.clock,
+      #[cfg(feature = "tls")]
+      tls,
+      sweep_id: Cell::new(None),
+    });
+    core.register_sweep();
+    Ok(Client { core })
+  }
+}
+
+/// Builds the connector from the caller configuration or from the trust anchors.
+#[cfg(feature = "tls")]
+#[expect(
+  clippy::disallowed_types,
+  reason = "rustls requires Arc for shared TLS config"
+)]
+fn build_tls(
+  user_cfg: Option<ClientConfig>,
+  root_li: Vec<CertificateDer<'static>>,
+  policy: AlpnPolicy,
+  pool: Rc<BufPool>,
+) -> Result<TlsConnector> {
+  let mut cfg = match user_cfg {
+    Some(cfg) => cfg,
+    None => {
+      let mut store = RootCertStore::empty();
+      for der in root_li {
+        store
+          .add(der)
+          .map_err(|_| ReqError::InvalidUrl("invalid TLS trust anchor"))?;
+      }
+      ClientConfig::builder()
+        .with_root_certificates(store)
+        .with_no_client_auth()
+    }
+  };
+  apply_tls_policy(&mut cfg, policy);
+  Ok(TlsConnector::new(Arc::new(cfg)).with_pool(pool))
+}
+
+/// Applies the ALPN policy and secret extraction to `cfg`.
+#[cfg(feature = "tls")]
+fn apply_tls_policy(cfg: &mut ClientConfig, policy: AlpnPolicy) {
+  cfg.alpn_protocols = match policy {
+    AlpnPolicy::Http1Only => vec![b"http/1.1".to_vec()],
+    AlpnPolicy::Auto => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
+    AlpnPolicy::H2PriorKnowledge => vec![b"h2".to_vec()],
+  };
+  cfg.enable_secret_extraction();
+}

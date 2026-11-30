@@ -1,0 +1,184 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_fs
+
+La asinka dosiersista nivelo de hio.
+
+Per unu malfermo, para fiksaj translokoj kaj aro da liberaj operacioj, ĝi kovras ĉiujn postulojn de la stokadmotoro al la disko: legado kaj skribado laŭ ŝovetoj, tri daŭrigivo-niveloj, spaco-reservo, kasko-avizoj, direktorio-kreado, renomado kaj listo.
+
+La tuta interfaco enhavas neniun operacisisteman kondiĉan kompilon; la sama alvoko povas stimuli memortan simulon kaj ankaŭ kqueue, io_uring kaj IOCP fonojn.
+
+La malfermo-opsioj estas ligitaj al certa kondukilo kaj revas `File`n rekte. `File` plenumas la fiksan leas-trajton; ĝeneralaj helpiloj ne bezonas nomi konkretan kondukilan tipon.
+
+`DirectBufWriter` kunmetas arbitre longajn malgrandajn trankontojn en plenajn sekciojn, skribante en dosieron malfermitan per senbufera metodo. `FileBufReader` kaj `FileBufWriter` ĉiufoje prenas de la kaska pulto nur unu blokon; ĉu la premo ne plu estas uzata, ĝi ne plu okupas la kaskon.
+
+`send_file` komencas kernan translokion nur se la dosiero kaj la socketo apartenas al la sama kondukilo; `send_file_fallback` provizas pultan retranson por fonoj sen sendfile.
+
+Ĉiu voja argumento havas sian propran sendependan vivodaŭron. Lokaj vojoj kun mallonga vivodaŭro povas rekte transdoniĝi al iu ajn operacio, sen devigo etendi la prenaron de la kondukilo.
+
+## Kernaj trajtoj
+
+- La kondukilo estas la kunteksto: `OpenOpt::new(driver)` memoras la kondukilon, `open` revas `File`n rekte; `File` samtempe plenumas `AsyncReadAtRent`, `AsyncWriteAtRent` kaj `AsDriverFile`; legado laŭ ŝoveto ne antaŭenigas la kursoron, kaj pluraj legantoj povas dividi saman premon.
+- Tri daŭrigivo-niveloj: `sync_data` nur elverŝas datenojn; `sync_barrier` skribas ankaŭ metadatumojn al la disko; `sync_all` iras ĝis post la skribkasko de la aparato (sur macOS tio estas `F_FULLFSYNC`).
+- Aŭtomata sekciuma kunmeto: `DirectBufWriter` interne tenas sekciume kongruan buferon; tute pleniĝinta sekciesto tuj skribas al la disko. Dum `flush`, la lasta bloko kompletas laŭ `FlushMode` — nulplenigo aŭ relado de la origina sekciesto por konservi ĝiajn finajn bytojn. Sur la varmpado ne estas stakaj alokoj.
+- Pultaj fluintaj legado kaj skribado: `FileBufReader` kaj `FileBufWriter` prenas blokojn laŭ bezono el [BufPool](https://docs.rs/hio_buf); malplenigita bloko tuj revivas; inaktivaj premoj ne okupas memoron.
+- Nulkopia sen krucdependeco: `send_file` limas nur `SendFileDriver`, `AsDriverFile` kaj `AsDriverSock`; ĝi unue kontrolas, ke la dosiero kaj socketo venas de la sama kondukilo, poste la fona sistemo trairas `sendfile`, `SPLICE` aŭ `TransmitFile`; tiu pakaĵo do ne dependas de iu ajn retprotokola pakaĵo.
+- Lineara posedaĵo de la manpoŝo: `close` konsumas la manpoŝon kaj atendas asinkronan fermadon de la ŝofilo; la destrukto per `file_drop` sinkrone liberigas la manpoŝon en la vokanta fadeno, nula allokado, nek dependas de plenumilo.
+
+## Modula strukturo
+
+- `src/error.rs`: branĉoj `Io`, `Closed`, `InvalidSectorSize`, `DriverMismatch` de `FsError`, `Result`-pseŭdonimo kaj konvertado al `std::io::Error`.
+- `src/opt.rs`: ĉena konstruilo de `OpenOpt`, kovranta legado/skribado, kreado, ekskluziva kreado, trankoto, aldono, rekta skribo, senkasko kaj permesbitoj.
+- `src/file.rs`: malfermo, fiksaj translokoj, plenigo-legado kaj malplenigo-skribado, sinkronigo, trankoto, reservo, avizo, metadatumoj kaj fermo de `File`.
+- `src/op.rs`: liberaj funkcioj por tuta-dosiera legado kaj skribado kaj direktorio-administrado, ricevanta kondukilon kaj vojon.
+- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` kaj `FileBufWriter`.
+- `src/send_file.rs`: `send_file` kaj `send_file_fallback`.
+- `examples/fs_direct.rs`: plena demostro de senbufera skribo de nepara-fragmentoj, poste religado kaj kontrolo per pultaj leganto.
+
+## Uzaj ekzemploj
+
+La sekvanta plena, rulsebla ekzemplo kongruas kun `examples/fs_direct.rs`:
+
+```rust
+//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
+//! writer, then reads them back through a pooled reader.
+//!
+//! The mock backend keeps the whole example in memory, so it runs everywhere
+//! without touching a real descriptor. Every future is driven by the tiny loop
+//! below, which needs no executor crate.
+
+use std::{
+  future::Future,
+  io,
+  path::Path,
+  pin::pin,
+  rc::Rc,
+  task::{Context, Poll, Waker},
+};
+
+use hio_buf::BufPool;
+use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as read_all};
+use hio_mock::MockDriver;
+use hio_trait::DriverCfg;
+
+/// Sizes of the chunks handed to the writer, none of them sector aligned.
+const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
+
+/// Directory the example writes into.
+const DIR: &str = "/demo";
+
+/// Drives `fut` to completion by polling it between loop steps.
+fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
+  let mut fut = pin!(fut);
+  let mut cx = Context::from_waker(Waker::noop());
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    driver.tick();
+  }
+}
+
+fn main() -> io::Result<()> {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+  // The mock refuses unbuffered opens until the backend claims support.
+  driver.set_direct_supported(true);
+
+  block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
+  let path = Path::new(DIR).join("log.bin");
+
+  // Chunks of any length, streamed into whole sectors.
+  let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
+    .iter()
+    .enumerate()
+    .map(|(idx, &len)| vec![idx as u8 + 1; len])
+    .collect();
+  let file = block_on(
+    &driver,
+    OpenOpt::new(Rc::clone(&driver))
+      .read(true)
+      .write(true)
+      .create(true)
+      .truncate(true)
+      .direct(true)
+      .open(&path),
+  )?;
+  let mut writer = DirectBufWriter::new(file);
+  writer.flush_mode(FlushMode::ZeroPad);
+  // Trims the zero padding of the last sector back to the logical length.
+  writer.exact_len(true);
+  for chunk in &chunk_li {
+    block_on(&driver, writer.write(chunk))?;
+  }
+  let written = writer.pos();
+  block_on(&driver, writer.close())?;
+  println!("staged {written} bytes into whole sectors");
+
+  // Reading back through one pooled block at a time returns exactly those bytes.
+  let expect: Vec<u8> = chunk_li.concat();
+  let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
+  let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
+  let mut got = vec![0u8; expect.len()];
+  block_on(&driver, reader.read_exact(&mut got))?;
+  block_on(&driver, reader.close())?;
+
+  assert_eq!(got, expect, "the pooled reader must reproduce the payload");
+  let stored = block_on(&driver, read_all(&driver, &path))?;
+  println!("read {} bytes back through the pooled reader", got.len());
+  println!("stored length on the file is {}", stored.len());
+  Ok(())
+}
+```
+
+## Interfaco
+
+### Malfermo
+
+Ĉiu metodo de `OpenOpt` konsumas kaj revas la konstruilon; `open` prenas la konstruilon por kompletigi la malfermon. `direct(true)` postulas, ke la fona sistemo nacie enŝaltu senbujan translokion; kiam la aparato ne povas plenumi ĝin, la malfermo simple malsukcesas anstataŭ sekrete reveri al paĝkasko, do la degrada branĉo de la alvokanto estas ĉiam atingebla.
+
+```rust
+let file = OpenOpt::new(driver)
+  .read(true)
+  .write(true)
+  .create_new(true)
+  .direct(true)
+  .mode(0o640)
+  .open("payload.bin")
+  .await?;
+```
+
+`raw_opt` elprenas la suban `hio_trait::OpenOpt`; `driver` elprenas la ligitan kondukilon.
+
+### Fiksaj translokoj kaj stokadministrado
+
+`File::read_at` kaj `write_at` komencas po unu translokion, revidante la fakte translokitajn bytojn kaj la buferon. `read_exact_at` kaj `write_all_at` ciklas interne; ĉiufoje nur la neprocesita segmento transdonas al vido de la sama bufero, sen kopii bytojn tra la tuta procezo.
+
+`sync_data`, `sync_barrier`, `sync_all` kongruas kun tri niveloj da daŭreco; `set_len` trankas aŭ etendas, `allocate` rezervas spacon sen etendi la dosieron, `advise` konsilas pri la alira reĝimo, `stat` legas metadatumojn, `close` konsumas la poŝon kaj atendas liberigon; la disfaktigado per `file_drop` sinkone revenigas, ambaŭ vojoj ne perdas priskribojn.
+
+`File::open` malfermas en nurlegebla reĝimo; `File::create` skribas kaj trunkas; `File::from_raw` prenas la de la fona sistemo jam malfermitan premon.
+
+### Sekcia skribo
+
+`DirectBufWriter::new` uzas 4KB-ajn sekciojn; `with_sector` akceptas ajnan potenco de 2 ne pli malgrandan ol 4KB; nevalida valoro revas `FsError::InvalidSectorSize`.
+
+`write` akceptas arbitre longan trankonton; kiam tuta sekciesto plenigis, ĝi tuj skribas al la disko. `flush` kompletigas la lastan blokon; poste skribado daŭreblas. `close` kompletigas, trunkas al la skribita longo laŭ bezono kaj fermas. Ĉe skriba malsukceso la sekciesto restas provizore interne; la sekva `write` aŭ `flush` unue reprovos, do la alvokanto ne bezonas denove submeti.
+
+`flush_mode` elektas la kompletigan metodon: `FlushMode::ZeroPad` nur nulplenigas; `FlushMode::ReadModifyWrite` unue relegas la originan sekcieson, konservante la jam stokitajn bytojn post la logika fino. `sync_on_flush` garantias, ke ĉiu disk-skribo atingas la skribkaskon de la aparato. `exact_len` egaligas la dosierlongon al la logika skribita longo, funkcianta nur sub nulplenigo — legi-ŝanĝi-skribi ja celis konservi la sekciajn finojn.
+
+### Pultaj fluintaj legado kaj skribado
+
+`FileBufReader::new` uzas 64KB-ajn blokojn; `with_class` indikas `SizeClass`. `fill_buf` elpruntas la nunan fenestron; `consume` revivigas la antaŭsufikson; `read` kaj `read_exact` rekte kopias en la trankonton de la alvokanto. Kiam la fenestro legiĝis malplena, la bufero tuj revivas; `release_idle` ankaŭ revivigas la ne tute legeblan fenestron al la kaska pulto kaj retroigas la dosieran ŝoveton al nelegitaj bytoj — la sekva legado ilin reakiro.
+
+`FileBufWriter::new` kaj `with_class` havas saman uzon. `write_all` provizore stoku bytojn en pultajn blokojn; plena bloko tuj submitas. `flush` submitas restajn bytojn kaj revivigas la buferon. Kurta legado denove ekas de la ŝoveto kie ĝi haltis; `Interrupted` interne reprovos, kaj la bufera bloko ne re-elpruntos pro tio.
+
+Por senbuferaj dosieroj, uzu `DirectBufWriter`: la pultaj skribantoj dum `flush` eble submitas longon pli malgrandan ol unu sekcio.
+
+### Nulkopia dosiertransloko
+
+`send_file` akceptas `AsDriverFile` kaj `AsDriverSock`; post kontrolo, ke ambaŭ apartenas al la sama kondukilo, ĝi ciklake komencas kernajn translokojn ĝis la petita longo sendis aŭ la dosiera fino renkontiĝis, kaj revidas la fakte translokitajn bytojn.
+
+`send_file_fallback` celas translokojn kun nur `AsyncWriteRent`: laŭ 64KB blokoj elprutas el la kaska pulto, legitaj bytoj tuj skribiĝas, kaj la bloko revivas post ĉiu submeto. La skribebla areo de ĉiu legado etaliĝas al la petita intervalo; la kondukilo ne legos ekster la intervalo.
+
+### Liberaj operacioj
+
+`read` legas la tutan dosieron; `write` kovras la tutan dosieron; `metadata` legas la vojan metadatumojn; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` kaj `read_dir` respondas al samnomaj direktorio-operacioj; `list_file_li` revas nur la nomojn de normalaj dosieroj sub la direktorio.

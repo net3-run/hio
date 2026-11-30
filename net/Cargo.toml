@@ -1,0 +1,71 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_net"
+description = "Network socket base for hio: zero-allocation socket address parsing, core-local buffer pools created on first use with a 1 Hz reclaim hook, socket option builders and a linear unbound socket handle"
+keywords = ["socket", "zero-alloc", "buffer-pool", "networking", "async"]
+categories = ["network-programming", "asynchronous", "memory-management"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+# The socket base compiles under `#![no_std]` with `alloc`: no socket call,
+# address parse or buffer pool needs the standard library. `std` stays the
+# default for host builds and only adds the standard-library error conversions,
+# so a bare-metal build turns it off without losing the contract.
+[features]
+default = ["std"]
+std = ["hio_trait/std", "hio_buf/std", "hio_exec/std", "thiserror/std"]
+# Extended socket options, readiness inspection and scatter-gather UDP.
+ext = []
+
+[dependencies]
+thiserror = { version = "2.0.21", default-features = false }
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.1"
+default-features = false
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.1"
+default-features = false
+
+[dependencies.hio_exec]
+path = "../exec"
+version = "0.1.1"
+default-features = false
+
+[dev-dependencies.hio_mock]
+path = "../mock"
+version = "0.1.1"
+
+# The integration tests use the standard IO error, so a `--all-targets` build
+# without `std` skips them instead of failing to resolve it.
+[[test]]
+name = "net"
+required-features = ["std"]
+
+[[test]]
+name = "zero_alloc"
+harness = false
+required-features = ["std"]
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

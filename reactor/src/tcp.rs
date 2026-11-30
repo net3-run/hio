@@ -1,0 +1,367 @@
+//! Stream primitives on top of the shared readiness handle.
+//!
+//! Every operation waits on the cached readiness of its side before it calls
+//! the kernel, so a retry after `EAGAIN` parks without a doomed system call;
+//! only a `WouldBlock` clears the matching bits and parks until the next
+//! report.
+//!
+//! The managed receive path sizes its block from a per-socket adaptive
+//! `SizeClass` cache instead of probing the socket with `FIONREAD`, so an idle
+//! connection owns no read buffer and a busy one pays no extra `ioctl`.
+
+use std::{future::Future, io, net::SocketAddr, os::fd::RawFd};
+
+use hio_buf::{ManagedBuf, ManagedBufPool};
+use hio_posix::{
+  err::{interrupted, would_block},
+  net::{
+    INLINE_IOV_CNT, SockAddrBuf, class_for_hint, connect_in_progress, iov_dst, set_sock_opt_int,
+    sock_name,
+  },
+};
+use hio_trait::{
+  BufResult, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut,
+  SetLen, Shutdown, SockType,
+};
+use libc::{
+  IPPROTO_TCP, TCP_NODELAY, accept, bind, c_int, connect, getpeername, getsockname, iovec, readv,
+  recv,
+};
+
+use crate::{
+  guard::{VecGuard, VecMutGuard},
+  host::ReactorHost,
+  net::{
+    Sock, UnboundSock, finish_pending_connect, sock_target, stream_accept_fd, stream_listen,
+    stream_recv, stream_send, stream_shutdown, wait_read, wait_write,
+  },
+  ready::{READ_KERNEL_MASK, READ_MASK},
+};
+
+/// Loop hook that moves one scatter/gather stream write.
+///
+/// The readiness loop carries the same retry policy on both platforms, but the
+/// system call differs: Linux folds `MSG_NOSIGNAL` into a `sendmsg`, while
+/// Darwin keeps its signal policy on the descriptor and calls `writev`.
+pub trait StreamVecHost: ReactorHost {
+  /// Submits `iov` on the connected stream `fd`.
+  fn send_vec(fd: RawFd, iov: &[IoSliceRaw]) -> isize;
+}
+
+/// Binds `sock` to `addr`.
+pub fn tcp_bind<H: ReactorHost>(driver: &H, sock: &Sock<H>, addr: SocketAddr) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  let sa = SockAddrBuf::from_addr(addr);
+  // SAFETY: `sa` owns the address bytes and reports their exact length, and
+  // `fd` is a live socket descriptor this loop owns.
+  let res = unsafe { bind(fd, sa.as_ptr(), sa.addr_len()) };
+  if res < 0 {
+    Err(IoError::from(io::Error::last_os_error()))
+  } else {
+    Ok(())
+  }
+}
+
+/// Starts listening on a bound `sock`.
+pub fn tcp_listen<H: ReactorHost>(driver: &H, sock: &Sock<H>, backlog: i32) -> IoResult<()> {
+  stream_listen(driver, sock, backlog)
+}
+
+/// Local address of `sock`.
+pub fn tcp_local_addr<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> IoResult<SocketAddr> {
+  let fd = sock_target(driver, sock)?;
+  sock_name(fd, getsockname)
+}
+
+/// Peer address of a connected `sock`.
+pub fn tcp_peer_addr<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> IoResult<SocketAddr> {
+  let fd = sock_target(driver, sock)?;
+  sock_name(fd, getpeername)
+}
+
+/// Selects whether Nagle's algorithm is disabled on `sock`.
+pub fn tcp_set_nodelay<H: ReactorHost>(driver: &H, sock: &Sock<H>, nodelay: bool) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  set_sock_opt_int(fd, IPPROTO_TCP, TCP_NODELAY, c_int::from(nodelay))
+}
+
+/// Waits for one incoming connection on `listener`.
+pub fn tcp_accept_unbound<'a, H: ReactorHost>(
+  driver: &'a H,
+  listener: &'a Sock<H>,
+) -> impl Future<Output = IoResult<(UnboundSock, SocketAddr)>> + use<'a, H> {
+  let domain = listener.domain();
+  async move {
+    let (client_fd, addr) = stream_accept_fd(driver, listener, |fd| {
+      let mut addr = SockAddrBuf::empty();
+      // SAFETY: `fd` is a live listening descriptor, `addr` owns one
+      // `sockaddr_storage`, and `len_mut` names its capacity that the kernel
+      // updates to the length it wrote.
+      let res = unsafe { accept(fd, addr.as_mut_ptr(), addr.len_mut()) };
+      (res, addr)
+    })
+    .await?;
+    let peer = addr.to_addr()?;
+    let unbound = UnboundSock::from_raw(client_fd, domain, SockType::Stream);
+    Ok((unbound, peer))
+  }
+}
+
+/// Connects a previously bound or freshly opened `sock` to `addr`.
+pub fn tcp_connect<'a, H: ReactorHost>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  addr: SocketAddr,
+) -> impl Future<Output = IoResult<()>> + use<'a, H> {
+  let target = sock_target(driver, sock);
+  let ep = SockAddrBuf::from_addr(addr);
+  async move {
+    let fd = target?;
+    loop {
+      // SAFETY: `ep` owns the remote address and reports its exact length,
+      // and `fd` is a live socket descriptor this loop owns.
+      let res = unsafe { connect(fd, ep.as_ptr(), ep.addr_len()) };
+      if res == 0 {
+        return Ok(());
+      }
+      let err = IoError::from(io::Error::last_os_error());
+      if interrupted(&err) {
+        continue;
+      }
+      if connect_in_progress(&err) {
+        return finish_pending_connect(sock, fd).await;
+      }
+      return Err(err);
+    }
+  }
+}
+
+/// Connects `sock` and then sends `buf` through the ordinary write path.
+pub async fn tcp_connect_with<'a, H: ReactorHost, B: IoBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  addr: SocketAddr,
+  buf: B,
+) -> BufResult<usize, B> {
+  match tcp_connect(driver, sock, addr).await {
+    Ok(()) => tcp_send(driver, sock, buf).await,
+    Err(err) => (Err(err), buf),
+  }
+}
+
+/// Receives into `buf`, returning how many bytes arrived.
+pub fn tcp_recv<'a, H: ReactorHost, B: IoBufMut>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  stream_recv(driver, sock, buf)
+}
+
+/// Receives into a buffer rented from `pool`.
+pub async fn tcp_recv_managed<H: ReactorHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  pool: &ManagedBufPool,
+) -> IoResult<ManagedBuf> {
+  let fd = sock_target(driver, sock)?;
+  let ready = sock.ready();
+  loop {
+    // The optimistic adoption bit is deliberately ignored here: the block is
+    // sized from a kernel report or from the per-socket size class, so this
+    // path never probes a socket the kernel has not announced.
+    //
+    // A cached kernel report lets the read run before any park, because a
+    // previous read that filled its block may have left bytes queued. A
+    // rejected interest change still owes the readable side an error, and a
+    // closed handle owes `EBADF`, so both keep the wait in front of the read.
+    if !ready.has(READ_KERNEL_MASK) || ready.rd_interest_err() || ready.closed.get() {
+      wait_read(sock, READ_KERNEL_MASK).await?;
+    }
+    // A backend that delivers a byte count with its event (kqueue) still picks
+    // the smallest block that covers it; epoll delivers none, so the adaptive
+    // class of this socket decides.
+    let hint = ready.take_rd_hint();
+    let class = if hint == 0 {
+      ready.rd_size_class()
+    } else {
+      class_for_hint(hint)
+    };
+    let mut buf = pool.alloc_class(class);
+    let cap = buf.buf_cap();
+    loop {
+      // SAFETY: the kernel writes at most `cap` bytes into the storage
+      // `buf_mut_ptr` names, which `buf` owns for the whole call.
+      let res = unsafe { recv(fd, buf.buf_mut_ptr().cast(), cap, 0) };
+      if res >= 0 {
+        let read = res as usize;
+        // SAFETY: the kernel initialized exactly `read` bytes of the block it
+        // was offered, and `read` cannot exceed its capacity.
+        unsafe { buf.set_len(read) };
+        // A full block upgrades the class for the next receive; a short read
+        // leaves the tier alone and only feeds the downgrade counter.
+        ready.note_recv_class(read, cap);
+        H::note_stream_read(ready, read, cap);
+        return Ok(buf);
+      }
+      let err = IoError::from(io::Error::last_os_error());
+      if interrupted(&err) {
+        continue;
+      }
+      if would_block(&err) {
+        // The report no longer holds a byte, so the block returns to the pool
+        // and the loop parks again without exposing an empty buffer. `EAGAIN`
+        // holds the size class: the socket said nothing about the next read.
+        drop(buf);
+        ready.clear(H::CLEAR_READ_KERNEL);
+        break;
+      }
+      return Err(err);
+    }
+  }
+}
+
+/// Receives a scatter/gather vector of buffers.
+pub fn tcp_recv_vec<'a, H: ReactorHost, B: IoVecBufMut>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    let seg_cnt = buf.vec_len();
+    if seg_cnt == 0 {
+      return (Ok(0), buf);
+    }
+    let cap = buf.total_cap();
+    let mut stack = [IoSliceMutRaw::EMPTY; INLINE_IOV_CNT];
+    let mut heap_li = Vec::new();
+    let dst = iov_dst(seg_cnt, &mut stack, &mut heap_li);
+    let (raw, written) = buf.into_raw_mut_vec(dst);
+    let guard = VecMutGuard::<B>::new(raw);
+    let iov = if seg_cnt <= INLINE_IOV_CNT {
+      stack.as_ptr()
+    } else {
+      heap_li.as_ptr()
+    };
+    let ready = sock.ready();
+    loop {
+      // The optimistic adoption bit lets the first read skip a wait; an
+      // interrupted call consumed nothing, so the cached bit stays set.
+      if !ready.has(READ_MASK)
+        && let Err(err) = wait_read(sock, READ_MASK).await
+      {
+        return (Err(err), guard.restore());
+      }
+      // SAFETY: `iov` names `written` entries built by the decomposition,
+      // each pointing at writable storage kept alive by the guard, and `fd`
+      // is a live socket.
+      let res = unsafe { readv(fd, iov.cast::<iovec>(), written as c_int) };
+      if res >= 0 {
+        let mut buf = guard.restore();
+        // SAFETY: the kernel initialized `res` bytes across the offered
+        // entries, which cannot exceed the vector capacity it was given.
+        unsafe { buf.set_vec_len(res as usize) };
+        H::note_stream_read(ready, res as usize, cap);
+        return (Ok(res as usize), buf);
+      }
+      let err = IoError::from(io::Error::last_os_error());
+      if interrupted(&err) {
+        continue;
+      }
+      if would_block(&err) {
+        ready.note_eagain(H::CLEAR_READ);
+        continue;
+      }
+      return (Err(err), guard.restore());
+    }
+  }
+}
+
+/// Sends `buf`.
+pub fn tcp_send<'a, H: ReactorHost, B: IoBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  stream_send(driver, sock, buf, false)
+}
+
+/// Sends `buf` as a plain readiness-driven write.
+///
+/// Doc note: this backs the `TcpDriver::tcp_send_zc` contract of a readiness
+/// backend. Such an engine has no completion-based zero-copy send, so the
+/// regular path carries the payload; the trait keeps its `zc` name only for
+/// API compatibility with completion backends that do.
+pub fn tcp_send_plain<'a, H: ReactorHost, B: IoBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  tcp_send(driver, sock, buf)
+}
+
+/// Sends a scatter/gather vector of buffers.
+pub fn tcp_send_vec<'a, H: ReactorHost + StreamVecHost, B: IoVecBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    let seg_cnt = buf.vec_len();
+    if seg_cnt == 0 {
+      return (Ok(0), buf);
+    }
+    let mut stack = [IoSliceRaw::EMPTY; INLINE_IOV_CNT];
+    let mut heap_li = Vec::new();
+    let dst = iov_dst(seg_cnt, &mut stack, &mut heap_li);
+    let (raw, written) = buf.into_raw_vec(dst);
+    let guard = VecGuard::<B>::new(raw);
+    let iov: &[IoSliceRaw] = if seg_cnt <= INLINE_IOV_CNT {
+      &stack[..written]
+    } else {
+      &heap_li[..written]
+    };
+    let ready = sock.ready();
+    loop {
+      // A fresh socket assumes write readiness, so the first send reaches the
+      // kernel directly; only a `WouldBlock` clears the bit and parks.
+      if !ready.has(H::WRITE_MASK)
+        && let Err(err) = wait_write(sock).await
+      {
+        return (Err(err), guard.restore());
+      }
+      let res = H::send_vec(fd, iov);
+      if res >= 0 {
+        return (Ok(res as usize), guard.restore());
+      }
+      let err = IoError::from(io::Error::last_os_error());
+      if interrupted(&err) {
+        continue;
+      }
+      if would_block(&err) {
+        ready.clear(H::CLEAR_WRITE);
+        continue;
+      }
+      return (Err(err), guard.restore());
+    }
+  }
+}
+
+/// Shuts down one direction of `sock`.
+pub fn tcp_shutdown<'a, H: ReactorHost>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  how: Shutdown,
+) -> impl Future<Output = IoResult<()>> + use<'a, H> {
+  stream_shutdown(driver, sock, how)
+}

@@ -1,0 +1,71 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_uds"
+description = "Unix domain stream and listener for hio: path-addressed bind and connect, zero-atomic split halves, accept loops and optional handle passing"
+keywords = ["unix-socket", "ipc", "uds", "async", "networking"]
+categories = ["network-programming", "asynchronous", "os::unix-apis"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = []
+# Atomic multi-handle passing over local streams.
+pass = []
+
+[dependencies]
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.1"
+features = ["std"]
+
+[dependencies.hio_net]
+path = "../net"
+version = "0.1.1"
+
+[dev-dependencies.hio_buf]
+path = "../buf"
+version = "0.1.1"
+
+[dev-dependencies.hio_exec]
+path = "../exec"
+version = "0.1.1"
+
+[dev-dependencies.hio_mock]
+path = "../mock"
+version = "0.1.1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies.hio_mac]
+path = "../mac"
+version = "0.1.1"
+features = ["uds"]
+
+[target.'cfg(target_os = "linux")'.dev-dependencies.hio_linux]
+path = "../linux"
+version = "0.1.1"
+features = ["uds"]
+
+[target.'cfg(target_os = "windows")'.dev-dependencies.hio_win]
+path = "../win"
+version = "0.1.1"
+features = ["uds"]
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

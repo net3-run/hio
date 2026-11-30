@@ -1,0 +1,119 @@
+# hio
+
+Fasada asynchronicznego runtime'u na wątek per rdzeń. Aplikacja zależy tylko od tego jednego crate'u; backend platformowy jest statycznie wybierany w czasie kompilacji: na Linuxie io_uring lub epoll, na macOS kqueue, na Windowsie IOCP, na baremetal pierścień kompletacji dostarczony przez płytę.
+
+Warstwy włączane na żądanie: sieci (TCP/UDP/UDS), pliki, DNS, TLS, klient HTTP, sygnały, timery, harmonizacja międzyrdzeniowa i kanały. Brak globalnego kradzieży pracy, brak stanu współdzielonego między rdzeniami; każdy rdzeń posiada własny sterownik, pulę buforów i kolejkę zadań; współpraca między rdzeniami odbywa się wyłącznie za pomocą komunikatów i wybudzeń.
+
+## Kluczowe cechy
+
+- Jedna zależność: aplikacja pisze tylko `use hio::...`; backend i pakiety domenowe są statycznie składane przez funkcje, wybór platformy nie przenika do każdego wywołania.
+- Wyłączność per rdzeń: jeden `Runtime` obsługuje jeden rdzeń; zadania nie wymagają `Send`, a sterownik, pula buforów i kolejki nie przekraczają wątków.
+- Statyczne aliasy platformowe: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` wiążą system docelowy w czasie kompilacji; kod biznesowy jest na ich podstawie monomorfizowany.
+- Poziomy sprzętowe: `RuntimeBuilder` na podstawie presetów i wykrywania sprzętu wyznacza głębokość pierścienia, sposób oczekiwania i limit puli blokującej; `Runtime::profile` raportuje faktycznie obwiązujące wartości.
+- Podwójny punkt wejścia: `Runtime::block_on` obsługuje ręcznie; `#[hio::main]` i `#[hio::test]` składają w czasie kompilacji punkt wejścia jednordzeniowy lub symetrycznego wielordzenia.
+- Ortogonalne funkcje: sieci, pliki, DNS, TLS, HTTP, sygnały, kanały i mesh międzyrdzeniowy są bramkowane niezależnie; niewłączone warstwy nie wchodzą do grafu zależności.
+- Fasada baremetal: przy `target_os = "none"` kompilacja z `#![no_std]` + `alloc`; zachowanie typów domenowych, usunięcie `Runtime` dedykowanego dla hosta.
+
+## Użycie i interfejs
+
+```rust
+use std::io;
+
+use hio::Runtime;
+
+fn main() -> io::Result<()> {
+  // Buduje jednordzeniowy runtime; pętla zdarzeń przypięta do bieżącego wątku.
+  let rt = Runtime::new()?;
+  let out = rt.block_on(async {
+    // Zadania nie wymagają Send; mogą przechwytywać jednowątkowy stan typu Rc i RefCell.
+    hio::spawn_local(async { 21 * 2 }).await.expect("join")
+  });
+  assert_eq!(out, 42);
+  Ok(())
+}
+```
+
+### Jednordzeniowy runtime
+
+`Runtime::new` buduje z domyślną konfiguracją; gdy trzeba wskazać backend, poziom lub przypięcie do rdzenia, używaj `RuntimeBuilder`.
+
+- `RuntimeBuilder::new`: domyślnie `Backend::Auto`, `ProfilePreset::Balanced`, bez przypięcia do rdzenia.
+- `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` i `Iocp`; gdy wskaże się pętlę niewspieraną na bieżącej platformie, `build` zwraca `Unsupported`.
+- `preset` / `profile`: wybór poziomu albo bezpośrednie zainstalowanie wydedukowanego `HardwareProfile`.
+- `pin_cpu` / `pin_li` / `numa_local`: przypięcie do pojedynczego logicznego rdzenia, grupy rdzeni lub najbliższego węzła NUMA.
+- `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: skale kola czasowego i geometria pierścienia.
+- `build`: tworzy `Runtime`; odrzucone przez jądro pollowania lub rejestracje są cofane, a `profile` raportuje faktyczne wartości.
+
+`Runtime` oferuje:
+
+- `block_on`: napędza future na bieżącym wątku; na czas wejścia instaluje aktywny kontekst sterownika.
+- `spawn` / `spawn_in`: umieszcza zadanie `!Send` w grupie harmonogramu bieżącego rdzenia; zwraca czekalny `JoinHandle`.
+- `spawn_blocking`: przekazuje blokującą zamknięcie leniwie uruchamianej puli wątków roboczych bieżącego rdzenia.
+- `set_group_share` / `group_share`: regulowanie sprawiedliwego udziału grupy harmonogramu.
+- `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: odczyt sterownika, możliwości, poziomu i uchwytu wybudzenia bieżącego rdzenia.
+- `current_driver` / `try_current_driver`: pobranie sterownika bieżącego rdzenia wewnątrz runtime'u.
+
+### Wielordzień i makro wejścia
+
+`run_each` tworzy przypięty `Runtime` dla każdego rdzenia, symetrycznie uruchamia ten sam wyrażenie zamykające, a na końcu zbiera wyniki w kolejności rdzeni.
+
+```rust
+use hio_trait::Placement;
+
+// 4 rdzenie zwracają własny indeks.
+let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+assert_eq!(idx_li, [0, 1, 2, 3]);
+```
+
+`#[hio::main]` i `#[hio::test]` są eksportowane ponownie przez [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) pod funkcją `macro`. Domyślnie `mode = "master"`; przy `mode = "each"` każdy rdzeń uruchamia własną kopię, zwracana jest wartość rdzenia 0.
+
+```rust
+use std::io;
+
+// Składa w czasie kompilacji jednordzeniowy punkt wejścia.
+#[hio::main]
+async fn main() -> io::Result<()> {
+  hio::spawn_local(async {}).await.expect("join");
+  Ok(())
+}
+```
+
+### Poziomy sprzętowe
+
+`ProfilePreset` obejmuje `Balanced`, `Latency`, `Throughput` i `LowMemory`. `Runtime::profile` zwraca głębokość pierścienia faktycznie zaakceptowaną przez sterownik, `poll_mode`, `napi`, `page_byte` itp.; odrzucone przez jądro żądania pojawiają się jako wartości awaryjne, a żądana wartość nie jest zapisywana jako fakt.
+
+### Ponowny eksport modułów
+
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` eksponują typy odpowiedniego crate'a w zależności od funkcji. `hio::time` oferuje `sleep`, `timeout` i `interval`; `hio::topo` oferuje wykrywanie topologii, listę dostępnych rdzeni i przypięcie do rdzenia.
+
+## Bramkowanie funkcji
+
+| Funkcja    | Włączane łącznie              | Nowa możliwość                                      |
+| ---------- | ------------------------------- | ---------------------------------------------------- |
+| domyślna   | `macro`                         | `Runtime`, aliasy platformowe i makro wejścia      |
+| `macro`    | brak                            | `#[hio::main]`, `#[hio::test]`                     |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | brak                            | `hio::sync` prymitywy synchronizacji jednordzeniowej |
+| `mesh`     | brak                            | `hio::mesh` harmonizacja międzyrdzeniowa            |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` kanały blokujące i asynchroniczne       |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | backend `net`                   | `hio::net` podstawa gniazd                           |
+| `tcp`      | `net`                           | `hio::tcp` strumienie TCP i nasłuchiwanie            |
+| `udp`      | `net`                           | `hio::udp` datagramy i przesyłanie hurtowe            |
+| `uds`      | `net`                           | `hio::uds` gniazda domeny Unix                        |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` resolver                                   |
+| `fs`       | backend `fs`                    | `hio::fs` pliki asynchroniczne                        |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` strumienie TLS                             |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` klient HTTP                                |
+| `req-json` | `req`                           | Ciało żądania JSON                                    |
+| `signal`   | `hio_signal`                    | `hio::signal` strumienie sygnałów                     |
+| `shm`      | `chan`                          | `hio::shm` pamięć współdzielona                      |
+| `watch`    | backend `watch`                 | `hio::watch` nasłuchiwanie katalogów i montowań       |
+| `proc`     | backend `proc`                  | `hio::proc` procesy potomne                            |
+| `tty`      | backend `tty`                   | `hio::tty` informacje o terminalu                      |
+| `ext`      | rozszerzenia `fs`, `net`        | rozszerzone opcje plików i gniazd                     |
+| `pass`     | `uds`                           | przekazywanie deskryptora w domenie Unix               |
+| `bare`     | `hio_bare`                      | backend baremetal                                      |
+| `full`     | wszystkie                       | pełne złożenie                                         |
+
+`target_os = "none"` dopuszcza wyłącznie wycinki `bare`, `net`, `fs` i `watch`: `Runtime` dedykowany dla hosta, `chan`, `dns`, `mesh`, `signal`, `tls` i `mock` są niedostępne na baremetal; ich włączenie generuje jasną diagnozę przez `compile_error!`.

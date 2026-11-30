@@ -1,0 +1,119 @@
+# hio
+
+스레드당 코어별 비동기 런타임 페사드. 애플리케이션은 이 단일 crate에만 의존하며, 플랫폼 백엔드는 컴파일 타임에 정적으로 선택된다: Linux는 io_uring 또는 epoll, macOS는 kqueue, Windows는 IOCP, 베어메탈은 보드가 제공하는 완료 링을 사용한다.
+
+각 레이어는按需 활성화된다: 네트워킹(TCP/UDP/UDS), 파일, DNS, TLS, HTTP 클라이언트, 시그널, 타이머, 크로스코어 스케줄링 및 채널. 전역 워크스테얼링도, 크로스코어 공유 상태도 없다. 각 코어는 자체 드라이버, 버퍼 풀, 태스크 큐를 소유하며, 크로스코어 협력은 메시지 및 웨이크업으로만 이루어진다.
+
+## 핵심 특징
+
+- 단일 의존성: 애플리케이션은 `use hio::...`만 작성하면 되고, 백엔드와 도메인 패키지는 기능(feature)으로 정적으로 조립되며, 플랫폼 선택이 매 호출로 전파되지 않는다.
+- 코어당 독점: 하나의 `Runtime`이 하나의 코어를 구동하며, 태스크에 `Send`가 요구되지 않고, 드라이버·버퍼 풀·큐 모두 스레드를 넘지 않는다.
+- 정적 플랫폼 별칭: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake`가 컴파일 타임에 대상 시스템에 바인딩되고, 비즈니스 코드는 이 기준으로 모노모र्फ화된다.
+- 하드웨어 등급: `RuntimeBuilder`가 프리셋과 하드웨어 탐지를 기반으로 링 깊이, 대기 방식, 블로킹 풀 상한을 추론하며, `Runtime::profile`이 실제로 적용된 값을 보고한다.
+- 듀얼 모드 엔트리: `Runtime::block_on`은 수동 구동, `#[hio::main]`과 `#[hio::test]`는 컴파일 타임에 싱글코어 또는 대칭 멀티코어 엔트리를 조립한다.
+- 직교적 기능: 네트워킹, 파일, DNS, TLS, HTTP, 시그널, 채널, 크로스코어 메시가 각자 게이트되며, 활성화되지 않은 레이어는 의존성 그래프에 포함되지 않는다.
+- 베어메탈 페사드: `target_os = "none"`에서 `#![no_std]` + `alloc`으로 컴파일되며, 도메인 타입은 유지하고 호스트 전용 `Runtime`은 제거한다.
+
+## 사용 및 인터페이스
+
+```rust
+use std::io;
+
+use hio::Runtime;
+
+fn main() -> io::Result<()> {
+  // 싱글코어 런타임을 구성하고, 이벤트 루프를 현재 스레드에 바인딩한다.
+  let rt = Runtime::new()?;
+  let out = rt.block_on(async {
+    // 태스크에 Send가 불필요하며, Rc, RefCell 등 단일 스레드 상태를 캡처할 수 있다.
+    hio::spawn_local(async { 21 * 2 }).await.expect("join")
+  });
+  assert_eq!(out, 42);
+  Ok(())
+}
+```
+
+### 싱글코어 런타임
+
+`Runtime::new`는 기본 구성으로 빌드하며; 백엔드, 등급 또는 코어 바인딩을 지정해야 할 때는 `RuntimeBuilder`를 사용한다.
+
+- `RuntimeBuilder::new`: 기본값 `Backend::Auto`, `ProfilePreset::Balanced`, 코어 미바인딩.
+- `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue`, `Iocp`; 현재 플랫폼이 지원하지 않는 루프를 지정하면 `build`가 `Unsupported`를 반환한다.
+- `preset` / `profile`: 등급 선택 또는 추론된 `HardwareProfile` 직접 설치.
+- `pin_cpu` / `pin_li` / `numa_local`: 단일 논리 코어, 코어 그룹 또는 가장 가까운 NUMA 노드에 바인딩.
+- `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: 타임휠 틱과 링 기하.
+- `build`: `Runtime` 생성; 커널이 거부한 폴링 또는 등록은 폴백되며, `profile`이 실제 값을 보고한다.
+
+`Runtime`이 제공하는 것:
+
+- `block_on`: 현재 스레드에서 future를 구동하며, 진입 동안 활성 드라이버 컨텍스트를 설치한다.
+- `spawn` / `spawn_in`: `!Send` 태스크를 현재 코어 스케줄링 그룹에 배치하고, 대기 가능한 `JoinHandle`을 반환한다.
+- `spawn_blocking`: 블로킹 클로저를 현재 코어의 지연 시작 워커 스레드 풀에 위임한다.
+- `set_group_share` / `group_share`: 스케줄링 그룹의 공정 배분을 조정한다.
+- `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: 현재 코어의 드라이버, 기능, 등급, 웨이크 핸들을 읽는다.
+- `current_driver` / `try_current_driver`: 런타임 내부에서 현재 코어 드라이버를 가져온다.
+
+### 멀티코어 및 매크로 엔트리
+
+`run_each`는 각 코어에 바인딩된 `Runtime`을 생성하고, 동일한 클로저를 대칭적으로 실행한 뒤 코어 순서대로 결과를 수집한다.
+
+```rust
+use hio_trait::Placement;
+
+// 4개 코어가 각자 자신의 인덱스를 반환한다.
+let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+assert_eq!(idx_li, [0, 1, 2, 3]);
+```
+
+`#[hio::main]`과 `#[hio::test]`는 [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md)에서 `macro` 기능 하에 재수출된다. 기본값은 `mode = "master"`; `mode = "each"`일 때 각 코어가 하나씩 실행하고 0번 코어의 값을 반환한다.
+
+```rust
+use std::io;
+
+// 컴파일 타임에 싱글코어 엔트리를 조립한다.
+#[hio::main]
+async fn main() -> io::Result<()> {
+  hio::spawn_local(async {}).await.expect("join");
+  Ok(())
+}
+```
+
+### 하드웨어 등급
+
+`ProfilePreset`에는 `Balanced`, `Latency`, `Throughput`, `LowMemory`가 있다. `Runtime::profile`은 드라이버가 실제로接受的한 링 깊이, `poll_mode`, `napi`, `page_byte` 등을 반환하며; 커널에 거부된 요청은 폴백 값으로 나타나고, 요청 값을 사실로 기록하지 않는다.
+
+### 모듈 재수출
+
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, `hio::tty`가 기능에 따라 각 crate의 타입을 노출한다. `hio::time`은 `sleep`, `timeout`, `interval`을 제공하고, `hio::topo`는 토폴로지 탐지, 사용 가능한 코어 목록, 코어 바인딩을 제공한다.
+
+## 기능 게이트
+
+| 기능       | 함께 활성화                      | 추가 기능                                            |
+| ---------- | ------------------------------- | ---------------------------------------------------- |
+| 기본       | `macro`                         | `Runtime`, 플랫폼 별칭 및 매크로 엔트리              |
+| `macro`    | 없음                            | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | 없음                            | `hio::sync` 싱글코어 동기 원시                       |
+| `mesh`     | 없음                            | `hio::mesh` 크로스코어 스케줄링                      |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` 블로킹 및 비동기 채널                    |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | 백엔드 `net`                    | `hio::net` 소켓 베이스                                 |
+| `tcp`      | `net`                           | `hio::tcp` TCP 스트림 및 리스너                       |
+| `udp`      | `net`                           | `hio::udp` 데이터그램 및 배치 송수신                  |
+| `uds`      | `net`                           | `hio::uds` Unix 도메인 소켓                          |
+| `dns`      | `net`, `udp`, `sync`           | `hio::dns` 리졸버                                    |
+| `fs`       | 백엔드 `fs`                     | `hio::fs` 비동기 파일                                 |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS 스트림                                |
+| `req`      | `tcp`, `dns`, `tls`, `fs`      | `hio::req` HTTP 클라이언트                            |
+| `req-json` | `req`                           | JSON 요청 본문                                        |
+| `signal`   | `hio_signal`                    | `hio::signal` 시그널 스트림                           |
+| `shm`      | `chan`                          | `hio::shm` 공유 메모리                               |
+| `watch`    | 백엔드 `watch`                  | `hio::watch` 디렉터리 및 마운트 감시                  |
+| `proc`     | 백엔드 `proc`                   | `hio::proc` 자식 프로세스                             |
+| `tty`      | 백엔드 `tty`                    | `hio::tty` 터미널 정보                               |
+| `ext`      | `fs`, `net` 확장                | 확장 파일 및 소켓 옵션                               |
+| `pass`     | `uds`                           | Unix 도메인 디스크립터 전달                          |
+| `bare`     | `hio_bare`                      | 베어메탈 백엔드                                      |
+| `full`     | 전체                            | 전체 조립                                            |
+
+`target_os = "none"`에서는 `bare`, `net`, `fs`, `watch` 슬라이스만 허용한다: 호스트 전용 `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls`, `mock`은 베어메탈에서 사용 불가하며, 활성화 시 `compile_error!`로 명확한 진단을 제공한다.

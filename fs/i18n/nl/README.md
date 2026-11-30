@@ -1,0 +1,184 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_fs
+
+De asynchrone bestandsysteemlaag van hio.
+
+Met één openbewerking, een paar positionele overdrachten en een reeks vrije operaties dekt het alle schijfvereisten van een opslag-engine: lezen/schrijven op offset, drie persistentieniveaus, ruimte-reservering, cache-aanwijzingen, mapcreatie, hernoemen en opsommen.
+
+De volledige interface bevat geen enkele OS-afhankelijke voorwaardelijke compilatie; dezelfde aanroep kan zowel een geheugensimulatie aandrijven als de kqueue-, io_uring- en IOCP-achterkanten.
+
+De openopties zijn gekoppeld aan een driver en leveren direct `File` op. `File` implementeert de positionele-huur-trait, zodat generieke helpers geen specifieke drivetype hoeven op te geven.
+
+`DirectBufWriter` voegt segmenten van willekeurige, kleine lengte samen tot volledige sectoren en schrijft die naar bestanden die ongebufferd zijn geopend. `FileBufReader` en `FileBufWriter` lenen per keer slechts één blok uit de bufferpool; wanneer een handle pauzeert, bezet deze geen buffer meer.
+
+`send_file` start een kernel-overdracht alleen als het bestand en de socket tot dezelfde driver behoren; `send_file_fallback` biedt een gepoolde tussenschakeling voor achterkanten zonder sendfile.
+
+Elke padparameter heeft een eigen onafhankelijke levenscyclus. Een lokaal pad met korte levensduur kan rechtstreeks aan elke operatie worden doorgegeven zonder de huurperiode van de driver te verlengen.
+
+## Kernkenmerken
+
+- Driver als context: `OpenOpt::new(driver)` onthoudt de driver, `open` levert direct `File` op; `File` implementeert gelijktijdig `AsyncReadAtRent`, `AsyncWriteAtRent` en `AsDriverFile`, waarbij lezen op offset de cursor niet verplaatst en meerdere lezers dezelfde handle kunnen delen.
+- Drie synchronisatieniveaus: `sync_data` vult alleen gegevens door, `sync_barrier` schrijft metadata eveneens naar schijf, `sync_all` gaat tot voorbij de apparaatschrijfcache (op macOS is dat `F_FULLFSYNC`).
+- Automatische sectorassemblage: `DirectBufWriter` houdt intern een sectoruitgelijnde buffer bij; zodra een volledige sector is opgevuld, wordt die direct naar schijf geschreven. Bij `flush` wordt het laatste blok voltoegd volgens `FlushMode` — nulinvulling, of de oorspronkelijke sector wordt opgelezen om de staartbytes te behouden. Op de hot path zijn geen heap-toewijzingen.
+- Gepoolde stromende lezing/schrijving: `FileBufReader` en `FileBufWriter` lenen blokken op aanvraag uit [BufPool](https://docs.rs/hio_buf); zodra leeg, wordt het blok teruggegeven; inactieve handles bezetten geen geheugen.
+- Zero-copy zonder kruisafhankelijkheden: `send_file` is gebonden aan `SendFileDriver`, `AsDriverFile` en `AsDriverSock`; het valideert eerst dat bestand en socket van dezelfde driver afkomstig zijn, daarna geeft het aan de backend door die `sendfile`, `SPLICE` of `TransmitFile` triggert; dit pakket heeft daarom geen afhankelijkheid van enig netwerkprotocol-pakket.
+- Lineaire eigendom van handles: `close` verbruikt de handle en wacht op asynchrone sluiting door de driver; destructie geeft de handle synchroon vrij in de aanroepthread via `file_drop`, met nultoewijzingen en zonder afhankelijkheid van de executor.
+
+## Modulestructuur
+
+- `src/error.rs`: de takken `Io`, `Closed`, `InvalidSectorSize` en `DriverMismatch` van `FsError`, de `Result`-alias en de conversie naar `std::io::Error`.
+- `src/opt.rs`: de `OpenOpt`-kettingbuilder, omvat lezen/schrijven, aanmaken, exclusief aanmaken, afknippen, toevoegen, direct schrijven, cachevrij en permissiebits.
+- `src/file.rs`: openen van `File`, positionele overdrachten, vullezen en leegschrijven, synchronisatie, afknippen, reserveren, adviseren, metadata en sluiten.
+- `src/op.rs`: vrije functies voor volledig-bestand-lezen/-schrijven en mapbeheer, die een driver en een pad ontvangen.
+- `src/buf_io.rs`: `DirectBufWriter`, `FlushMode`, `FileBufReader` en `FileBufWriter`.
+- `src/send_file.rs`: `send_file` en `send_file_fallback`.
+- `examples/fs_direct.rs`: volledige demonstratie: ongebufferd schrijven van oneven fragmenten, waarna een gepoolde reader de gegevens terugleest en valideert.
+
+## Gebruiksvoorbeeld
+
+Het volgende complete, draaibare voorbeeld komt overeen met `examples/fs_direct.rs`:
+
+```rust
+//! Writes odd-sized chunks to an unbuffered file through the sector-aligned
+//! writer, then reads them back through a pooled reader.
+//!
+//! The mock backend keeps the whole example in memory, so it runs everywhere
+//! without touching a real descriptor. Every future is driven by the tiny loop
+//! below, which needs no executor crate.
+
+use std::{
+  future::Future,
+  io,
+  path::Path,
+  pin::pin,
+  rc::Rc,
+  task::{Context, Poll, Waker},
+};
+
+use hio_buf::BufPool;
+use hio_fs::{DirectBufWriter, File, FileBufReader, FlushMode, OpenOpt, read as read_all};
+use hio_mock::MockDriver;
+use hio_trait::DriverCfg;
+
+/// Sizes of the chunks handed to the writer, none of them sector aligned.
+const CHUNK_LEN_LI: [usize; 4] = [13, 317, 5000, 1];
+
+/// Directory the example writes into.
+const DIR: &str = "/demo";
+
+/// Drives `fut` to completion by polling it between loop steps.
+fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
+  let mut fut = pin!(fut);
+  let mut cx = Context::from_waker(Waker::noop());
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    driver.tick();
+  }
+}
+
+fn main() -> io::Result<()> {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+  // The mock refuses unbuffered opens until the backend claims support.
+  driver.set_direct_supported(true);
+
+  block_on(&driver, hio_fs::create_dir_all(&*driver, DIR))?;
+  let path = Path::new(DIR).join("log.bin");
+
+  // Chunks of any length, streamed into whole sectors.
+  let chunk_li: Vec<Vec<u8>> = CHUNK_LEN_LI
+    .iter()
+    .enumerate()
+    .map(|(idx, &len)| vec![idx as u8 + 1; len])
+    .collect();
+  let file = block_on(
+    &driver,
+    OpenOpt::new(Rc::clone(&driver))
+      .read(true)
+      .write(true)
+      .create(true)
+      .truncate(true)
+      .direct(true)
+      .open(&path),
+  )?;
+  let mut writer = DirectBufWriter::new(file);
+  writer.flush_mode(FlushMode::ZeroPad);
+  // Trims the zero padding of the last sector back to the logical length.
+  writer.exact_len(true);
+  for chunk in &chunk_li {
+    block_on(&driver, writer.write(chunk))?;
+  }
+  let written = writer.pos();
+  block_on(&driver, writer.close())?;
+  println!("staged {written} bytes into whole sectors");
+
+  // Reading back through one pooled block at a time returns exactly those bytes.
+  let expect: Vec<u8> = chunk_li.concat();
+  let file = block_on(&driver, File::open(Rc::clone(&driver), &path))?;
+  let mut reader = FileBufReader::new(file, Rc::new(BufPool::new()));
+  let mut got = vec![0u8; expect.len()];
+  block_on(&driver, reader.read_exact(&mut got))?;
+  block_on(&driver, reader.close())?;
+
+  assert_eq!(got, expect, "the pooled reader must reproduce the payload");
+  let stored = block_on(&driver, read_all(&driver, &path))?;
+  println!("read {} bytes back through the pooled reader", got.len());
+  println!("stored length on the file is {}", stored.len());
+  Ok(())
+}
+```
+
+## Interface
+
+### Openen
+
+Elke methode van `OpenOpt` consumeert en levert de builder op; `open` huurt de builder en voltooit het openen. `direct(true)` vereist dat de backend native ongebufferde overdracht inschakelt; kan het apparaat dit niet, dan faalt het openen direct in plaats van stilletjes terug te vallen op de pagina-cache — de degradatietak van de oproeper blijft daardoor altijd bereikbaar.
+
+```rust
+let file = OpenOpt::new(driver)
+  .read(true)
+  .write(true)
+  .create_new(true)
+  .direct(true)
+  .mode(0o640)
+  .open("payload.bin")
+  .await?;
+```
+
+`raw_opt` levert de onderliggende `hio_trait::OpenOpt` op, `driver` de gekoppelde driver.
+
+### Positionele overdrachten en opslagbeheer
+
+`File::read_at` en `write_at` initiëren elk één overdracht en retourneren het daadwerkelijke byteaantal plus de buffer. `read_exact_at` en `write_all_at` lopen intern in een lus: elke iteratie geeft alleen het nog niet verwerkte segment door aan een view van dezelfde buffer, zonder tussentijds bytes te kopiëren.
+
+`sync_data`, `sync_barrier` en `sync_all` corresponderen met drie niveaus van persistie; `set_len` knipt af of breidt uit, `allocate` reserveert ruimte zonder het bestand te verlengen, `advise` geeft het toegangsprofiel door, `stat` leest metagegevens, `close` verbruikt de handle en wacht op vrijgave; destructie geeft synchroon terug via `file_drop`, en geen van beide paden lekt descriptoren.
+
+`File::open` opent in alleen-lezenmodus, `File::create` opent voor schrijven en knipt af, `File::from_raw` neemt een door de backend al geopende handle over.
+
+### Schrijven per sector
+
+`DirectBufWriter::new` gebruikt 4KB-sectoren; `with_sector` accepteert elke macht van 2 die minstens 4KB bedraagt; ongeldige waarden leveren `FsError::InvalidSectorSize` op.
+
+`write` accepteert segmenten van willekeurige lengte; zodra een volledige sector is opgevuld, wordt die naar schijf geschreven. `flush` voltooit het laatste blok, waarna doorgeschreven kan worden. `close` voltooit, knipt indien nodig af tot de geschreven lengte en sluit. Bij een schrijffout blijft de sector intern bewaard; de volgende `write` of `flush` probeert het eerst opnieuw — de oproeper hoeft niets opnieuw in te dienen.
+
+`flush_mode` bepaalt de voltooiingsmethode: `FlushMode::ZeroPad` doet uitsluitend nulinvulling, `FlushMode::ReadModifyWrite` leest eerst de oorspronkelijke sector op om de reeds opgeslagen bytes na het logische einde te behouden. `sync_on_flush` zorgt dat elke schijfschrijving tot aan de apparaatschrijfcache gaat. `exact_len` zorgt dat de bestandslengte gelijk is aan de logische schrijflengte; dit geldt alleen bij nulinvulling — read-modify-write is immers juist bedoeld om de sectortaart te behouden.
+
+### Gepoolde stromende lezing/schrijving
+
+`FileBufReader::new` gebruikt 64KB-blokken; `with_class` specificeert `SizeClass`. `fill_buf` leent het huidige venster uit, `consume` geeft het verbruikte voorvoegsel terug, `read` en `read_exact` kopiëren direct in het segment van de oproeper. Zodra het venster leeg is, wordt de buffer onmiddellijk teruggegeven; `release_idle` geeft ook het nog niet volledig gelezen venster terug aan de bufferpool en stelt de bestandsoffset terug naar de ongelezen bytes, die bij de volgende lezing opnieuw worden opgehaald.
+
+`FileBufWriter::new` en `with_class` werken op dezelfde manier. `write_all` bufferen bytes in poolblokken; zodra een blok vol is, wordt het ingediend. `flush` dient de resterende bytes in en geeft de buffer terug. Een korte lezing hervat vanaf het gestopte offset; `Interrupted` wordt intern opnieuw geprobeerd, waarbij poolblokken niet opnieuw uit de pool worden geleend.
+
+Voor ongebufferde bestanden: gebruik `DirectBufWriter`; de gepoolde schrijver kan bij `flush` een lengte van minder dan één sector indienen.
+
+### Zero-copy bestandsdoorgeven
+
+`send_file` accepteert `AsDriverFile` en `AsDriverSock`, valideert dat beide tot dezelfde driver behoren en initieert in een lus kernel-overdrachten tot de gevraagde lengte is verzonden of het einde van het bestand is bereikt; het aantal daadwerkelijk overgedragen bytes wordt teruggegeven.
+
+`send_file_fallback` is bedoeld voor overdrachten met alleen `AsyncWriteRent`: per 64KB wordt een blok uit de bufferpool geleend, de gelezen bytes worden direct geschreven en het blok wordt na elke inlichting teruggegeven. De schrijfbare ruimte per lezing wordt ingeperkt tot het gevraagde interval; de driver leest niet buiten dat interval.
+
+### Vrije operaties
+
+`read` leest het gehele bestand, `write` overschrijft het gehele bestand, `metadata` leest de padmetadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` en `read_dir` corresponderen met de gelijknamige mapoperaties, en `list_file_li` retourneert alleen de namen van reguliere bestanden in de map.
