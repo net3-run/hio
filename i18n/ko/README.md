@@ -44,7 +44,7 @@
 
 ## 사용 및 인터페이스
 
-태스크 분할 및 아키텍처 진화는 [issue](https://atomgit.com/net3/hio/tree/main/issue)를 참조하십시오. 퍼사드 패키지의 패키지 이름은 `hio`이고, 라이브러리 이름은 `hio`입니다.
+태스크 분할 및 아키텍처 진화는 [issue](https://atomgit.com/net3/hio/tree/main/issue)에서 확인하세요. 패사드 패키지의 패키지명은 `hio`이고, 라이브러리명은 `hio`입니다.
 
 패사드는 기본적으로 `macro`만 활성화합니다. 아래 싱글코어 예제는 `req` 피처를 활성화해야 합니다(암묵적으로 `tcp`, `dns`, `tls`, `fs` 포함), 멀티코어 예제는 `tcp` 피처를 활성화해야 합니다.
 

@@ -1,9 +1,12 @@
 //! macOS operating-system backend for hio.
 
+// These dependencies are declared for the macOS target table only, so they are
+// named here only when the macOS-only modules do not already reach them.
+#[cfg(target_os = "macos")]
 use hio_buf as _;
-#[cfg(not(all(target_os = "macos", feature = "net")))]
+#[cfg(all(target_os = "macos", not(feature = "net")))]
 use hio_reactor as _;
-#[cfg(not(all(target_os = "macos", any(feature = "net", feature = "fs"))))]
+#[cfg(all(target_os = "macos", not(any(feature = "net", feature = "fs"))))]
 use hio_slab as _;
 
 #[cfg(any(target_os = "macos", test))]

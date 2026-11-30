@@ -44,7 +44,7 @@ Projekt obejmuje 31 członków przestrzeni roboczej: sześć warstw wraz z warst
 
 ## Użycie i interfejsy
 
-Podział zadań i ewolucję architektury opisano w [issue](https://atomgit.com/net3/hio/tree/main/issue). Nazwa pakietu pakietu fasadowego to `hio`, a nazwa biblioteki to `hio`.
+Podział zadań i ewolucję architektury zob. [issue](https://atomgit.com/net3/hio/tree/main/issue). Nazwa pakietu fasady to `hio`, a nazwa biblioteki to `hio`.
 
 Fasada domyślnie aktywuje wyłącznie `macro`; poniższy przykład jednordzeniowy wymaga włączenia funkcji `req` (implikuje `tcp`, `dns`, `tls`, `fs`), przykład wielordzeniowy wymaga włączenia `tcp`.
 

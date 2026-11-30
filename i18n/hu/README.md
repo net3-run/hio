@@ -44,7 +44,7 @@ A projekt 31 munkaterület-tagot tartalmaz: a hat réteg és a POSIX alapréteg 
 
 ## Használat és interfész
 
-A feladatfelbontás és az architektúra fejlődése: lásd [issue](https://atomgit.com/net3/hio/tree/main/issue). A kapucsomag csomagneve `hio`, a könyvtár neve `hio`.
+A feladatok bontása és az architektúra fejlődése – lásd [issue](https://atomgit.com/net3/hio/tree/main/issue). A facade-csomag neve `hio`, a könyvtár neve `hio`.
 
 A facadeszolgáltatás alapértelmezettként csak a `macro`-t engedélyezi; az alábbi egyszálas minta a `req` funkció megnyitását igényli (implicíten `tcp`, `dns`, `tls`, `fs` is bevonul), a többmagos minta a `tcp` megnyitását.
 

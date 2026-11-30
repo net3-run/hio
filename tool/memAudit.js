@@ -3,7 +3,7 @@
 // artifact for every capability slice, compare their sizes, and run the same
 // harness on every Linux host to read real physical RSS from /proc.
 //
-// The bench target `runtime/benches/mem_audit.rs` prints the five budget metrics and
+// The bench target `hio/benches/mem_audit.rs` prints the five budget metrics and
 // exits non-zero when one of them is violated; this script owns the artifact
 // sizes, the remote distribution and the cleanup.
 //
@@ -41,7 +41,7 @@ const USAGE =
     'stripped release sizes and run it on the Linux hosts.\n\n' +
     'Every argument after the first -- reaches the audit harness.',
   BENCH = 'mem_audit',
-  BENCH_PATH = ROOT + '/runtime/benches/' + BENCH + '.rs',
+  BENCH_PATH = ROOT + '/hio/benches/' + BENCH + '.rs',
   KIND_BENCH = 'bench',
   RUN_FEATURE = 'full',
   SLICE_DEFAULT = 'tcp,fs,udp,full',

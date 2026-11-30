@@ -57,7 +57,7 @@ hio 运行时的 Linux `io_uring` 完成型后端：每个工作核独占一个�
 - `src/wake.rs`：清醒标志、`eventfd`、`MSG_RING` 跨核唤醒。
 - `src/fixedfd.rs`：网络与文件共用的稀疏固定描述符表。
 - `src/net.rs`、`net_ext.rs`：套接字句柄、托管缓冲池与扩展选项。
-- `src/tcp.rs`、`tcp_zc.rs`、`recvm.rs`、`bufring.rs`：流操作、零拷贝发送、多发型托管收包与缓冲环。
+- `src/tcp.rs`、`tcp_zc.rs`、`recvm.rs`、`multishot.rs`、`bufring.rs`：流操作、零拷贝发送、多发型托管收包、流接收与数据报共用的多 shot 状态机以及缓冲环。
 - `src/udp.rs`、`uds.rs`、`uds_pass.rs`：数据报、Unix 域与描述符传递。
 - `src/fs.rs`、`fs_ext.rs`、`fs_bulk.rs`、`scratch.rs`、`splice.rs`：文件、批量目录、暂存缓冲与文件到套接字传输。
 - `src/signal.rs`、`shm.rs`、`proc.rs`、`tty.rs`、`watch.rs`、`mount.rs`：辅助域。

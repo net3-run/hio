@@ -44,7 +44,7 @@ La projekto enhavas 31 laborspacajn membrojn: sesaj tavoloj kaj la POSIX-baza ta
 
 ## Uzado kaj interfacoj
 
-Taska dividado kaj arkitektura evoluado videblaj en [issue](https://atomgit.com/net3/hio/tree/main/issue). La nomo de la porda pakaĵo estas `hio`, la nomo de la biblioteko estas `hio`.
+Taska divido kaj arkitektura evoluo: vidu [issue](https://atomgit.com/net3/hio/tree/main/issue). La paka nomo de la fasado-pako estas `hio`, la biblioteka nomo estas `hio`.
 
 La fasado jeĉe aktivigas nur `macro`; la sekvanta unukerna ekzemplo postulas la `req`-econ (implicite enportante `tcp`, `dns`, `tls`, `fs`), la plurkerna ekzemplo postulas la `tcp`-econ.
 

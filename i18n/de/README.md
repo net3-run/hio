@@ -44,7 +44,7 @@ Das Projekt umfasst 31 Workspace-Mitglieder: 30 Kern-Crates in den sechs Schicht
 
 ## Verwendung und Schnittstellen
 
-Task-Aufteilung und Architekturentwicklung siehe [issue](https://atomgit.com/net3/hio/tree/main/issue). Der Paketname des Gate-Pakets ist `hio`, der Bibliothekname ist `hio`.
+Zur Aufgabenzerlegung und Architekturevolution siehe [issue](https://atomgit.com/net3/hio/tree/main/issue). Der Paketname des Fassadenpakets ist `hio`, der Bibliotheksname ist `hio`.
 
 Die Facade aktiviert standardmäßig nur `macro`; das folgende Single-Core-Beispiel erfordert die Aktivierung des `req`-Features (zieht `tcp`, `dns`, `tls`, `fs` implizit mit), das Multi-Core-Beispiel erfordert `tcp`.
 

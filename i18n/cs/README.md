@@ -44,7 +44,7 @@ Projekt obsahuje 31 členů workspace: šest vrstev spolu s POSIX základní vrs
 
 ## Použití a rozhraní
 
-Rozdělování úloh a evoluční vývoj architektury viz [issue](https://atomgit.com/net3/hio/tree/main/issue). Název façádového balíčku je `hio`, název knihovny je `hio`.
+Rozdělení úkolů a vývoj architektury viz [issue](https://atomgit.com/net3/hio/tree/main/issue). Název bránového balíčku je `hio`, název knihovny je `hio`.
 
 Ve výchozím stavu facade aktivuje pouze `macro`; následující jednójádrený příklad vyžaduje feature `req` (implicitně zahrnuje `tcp`, `dns`, `tls`, `fs`), vícejądrený příklad vyžaduje `tcp`.
 

@@ -42,6 +42,14 @@ pub(crate) use hio_slab::BufRawGuard;
 #[cfg(any(feature = "tcp", feature = "fs", feature = "net"))]
 use hio_slab::RawGuard;
 use hio_slab::{InFlightSlot, SlotKey, SlotState};
+#[cfg(any(
+  feature = "tcp",
+  feature = "udp",
+  feature = "uds",
+  feature = "fs",
+  feature = "net"
+))]
+use hio_trait::IoBufMut;
 use hio_trait::{BufResult, IoBuf, IoError, IoResult};
 #[cfg(any(feature = "tcp", feature = "fs", feature = "net"))]
 use hio_trait::{IoVecBuf, IoVecBufMut};
@@ -87,6 +95,66 @@ pub(crate) fn res_len(res: i32) -> IoResult<usize> {
 #[inline]
 pub(crate) fn res_ok(res: i32) -> IoResult<()> {
   res_len(res).map(|_| ())
+}
+
+/// Finishes a receive into one contiguous buffer.
+///
+/// The stream and positional read paths differ only in the owner that keeps
+/// the descriptor alive, so they share this tail: drop that owner, restore the
+/// buffer and record the byte count the kernel reported.
+///
+/// # Safety
+///
+/// `raw` must come from one matching [`UringOp::submit`] whose request the
+/// kernel has finished, and `res` must be that request's result.
+#[cfg(any(
+  feature = "tcp",
+  feature = "udp",
+  feature = "uds",
+  feature = "fs",
+  feature = "net"
+))]
+#[inline]
+pub(crate) unsafe fn complete_recv<B: IoBufMut, F>(
+  raw: (BufRawGuard<B>, F),
+  res: i32,
+) -> BufResult<usize, B> {
+  let (guard, owner) = raw;
+  // The completion proves the kernel finished with the descriptor.
+  drop(owner);
+  // SAFETY: forwarded from this function's contract; the token is un-restored.
+  let mut buf = unsafe { guard.into_buf() };
+  if res >= 0 {
+    // SAFETY: the kernel initialized `res` bytes of the capacity it was
+    // offered, and `res` cannot exceed the length that capacity was clamped to.
+    unsafe { buf.set_len(res as usize) };
+  }
+  (res_len(res), buf)
+}
+
+/// Finishes a send from one contiguous buffer.
+///
+/// # Safety
+///
+/// Same contract as [`complete_recv`].
+#[cfg(any(
+  feature = "tcp",
+  feature = "udp",
+  feature = "uds",
+  feature = "fs",
+  feature = "net"
+))]
+#[inline]
+pub(crate) unsafe fn complete_send<B: IoBuf, F>(
+  raw: (BufRawGuard<B>, F),
+  res: i32,
+) -> BufResult<usize, B> {
+  let (guard, owner) = raw;
+  // The completion proves the kernel finished with the descriptor.
+  drop(owner);
+  // SAFETY: forwarded from this function's contract; the token is un-restored.
+  let buf = unsafe { guard.into_buf() };
+  (res_len(res), buf)
 }
 
 /// Error reported when the driver state closed under a parked caller.

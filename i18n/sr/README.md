@@ -44,7 +44,7 @@ Svako izvršno jezgro nezavisno pokreće privatnu petlju događaja i memorijski 
 
 ## Korišćenje i interfejsi
 
-Разлагање задатака и еволуција архитектуре доступни су у [issue](https://atomgit.com/net3/hio/tree/main/issue). Фасадни пакет носи назив `hio`, а библиотека `hio`.
+Декомпозицију задатака и еволуцију архитектуре погледајте у [issue](https://atomgit.com/net3/hio/tree/main/issue)。Назив фасадног пакета је `hio`, а назив библиотеке је `hio`。
 
 Фасада подразумано омогућава само `macro`; једно-језгро пример испод захтева омогућавање `req` карактеристике (имплицитно доноси `tcp`, `dns`, `tls`, `fs`), много-језгро пример захтева омогућавање `tcp`.
 

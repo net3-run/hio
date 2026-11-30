@@ -45,9 +45,10 @@ use hio_trait::{
 
 use crate::{
   cancel::{
-    BoxRawGuard, BufRawGuard, CTX_BYTE_CNT, CloseOp, MAX_RW_LEN, OpFuture, UringOp, res_len, res_ok,
+    BoxRawGuard, BufRawGuard, CTX_BYTE_CNT, CloseOp, MAX_RW_LEN, OpFuture, UringOp, complete_recv,
+    complete_send, res_ok,
   },
-  fixedfd::{NO_FIXED_IDX, defer_fixed_release},
+  fixedfd::{NO_FIXED_IDX, decode_fixed_idx, defer_fixed_release},
   scratch::{PATH_BUF_LEN, PooledPath},
   uring::{
     DriverInner, UringDriver,

@@ -44,7 +44,7 @@ Het project omvat 31 workspace-leden: de zes lagen en de POSIX-basislaag bevatte
 
 ## Gebruik en interfaces
 
-Taaksplitsing en architectuurevolutie zie [issue](https://atomgit.com/net3/hio/tree/main/issue). De pakketnaam van de facade-crate is `hio`, de bibliotheeknaam is `hio`.
+Zie [issue](https://atomgit.com/net3/hio/tree/main/issue) voor de taakopdeling en de architectuurevolutie. De pakketnaam van het facade-pakket is `hio` en de bibliotheeknaam is `hio`.
 
 De facade activeert standaard alleen `macro`; voor het onderstaande single-core-voorbeeld moet de `req`-feature worden ingeschakeld (wat impliciet `tcp`, `dns`, `tls` en `fs` meesleept), en voor het multi-core-voorbeeld moet `tcp` worden ingeschakeld.
 

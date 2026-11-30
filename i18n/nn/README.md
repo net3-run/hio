@@ -44,7 +44,7 @@ Prosjektet inneheld 31 arbeidsromsmedlem: seks lag og POSIX-grunnlagslaget gir t
 
 ## Bruk og grensesnitt
 
-Deling av oppgåvar og utvikling av arkitekturen finn du i [issue](https://atomgit.com/net3/hio/tree/main/issue). Namnet på portkassen er `hio`, namnet på biblioteket er `hio`.
+Sjå oppgåvesplitting og arkitekturutvikling i [issue](https://atomgit.com/net3/hio/tree/main/issue). Fasadepakkens pakkenamn er `hio`, biblioteksnamnet er `hio`.
 
 Fasaden aktiverer berre `macro` som standard; enkelkjernedømet nedanfor krev at `req`-egenskap er aktivert (medfører implisitt `tcp`, `dns`, `tls`, `fs`); fleirkjernedømet krev at `tcp` er aktivert.
 

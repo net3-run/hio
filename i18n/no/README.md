@@ -44,7 +44,7 @@ Prosjektet inneholder 31 arbeidsromsmedlemmer: 30 kjernecrates fordelt over seks
 
 ## Bruk og grensesnitt
 
-Oppgaveoppdeling og arkitekturutvikling finnes i [issue](https://atomgit.com/net3/hio/tree/main/issue). Gate-pakkens pakkenavn er `hio`, biblioteknavnet er `hio`.
+Oppgavainndeling og arkitekturendringer – se [issue](https://atomgit.com/net3/hio/tree/main/issue). Pakkenavnet for dørpakken er `hio`, og biblioteknavnet er `hio`.
 
 Fasaden aktiverer som standard kun `macro`; eksemplene nedenfor for enkeltkjern krever at `req`-feature er aktivert (inkluderer implisitt `tcp`, `dns`, `tls`, `fs`), og eksemplene for flerkjern krever at `tcp` er aktivert.
 

@@ -44,7 +44,7 @@ Synchronization primitives, domain name resolution, signals, timers, task spawni
 
 ## பயன்பாடும் இடைமுகங்களும்
 
-பணி பிரிப்பு மற்றும் architecture முன்னேற்றம் [issue](https://atomgit.com/net3/hio/tree/main/issue)-இல் காணலாம். Facade package-ன் பெயர் `hio`, library-ன் பெயர் `hio`.
+பணிப் பிரிவு மற்றும் கட்டமைப்புப் பரிணாமத்திற்கு [issue](https://atomgit.com/net3/hio/tree/main/issue) ஐப் பார்க்கவும். முகப்புத் தொகுப்பின் பேக்கேஜ் பெயர் `hio`, நூலகப் பெயர் `hio`.
 
 முகப்பு இயல்பாக `macro`-ஐ மட்டுமே இயக்குகிறது; கீழுள்ள ஒற்றைக் கோர் எடுத்துக்காட்டிற்கு `req` அம்சத்தை இயக்க வேண்டும் (இது மறைமுகமாக `tcp`, `dns`, `tls`, `fs` ஆகியவற்றையும் சேர்க்கிறது), பல்கோர் எடுத்துக்காட்டிற்கு `tcp` அம்சத்தை இயக்க வேண்டும்.
 

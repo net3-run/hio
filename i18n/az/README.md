@@ -44,7 +44,7 @@ Layihə 31 iş sahəsi üzvündən ibarətdir: altı qat və POSIX əsas qatı c
 
 ## İstifadə və interfeys
 
-Vəzifələrin bölünməsi və arxiv inkişafı haqqında [issue](https://atomgit.com/net3/hio/tree/main/issue)-da baxın. Gateway paketinin adı `hio`, kitabxananın adı `hio`-dur.
+Tapşırıqların bölməsi və arxitekturanın inkişafı [issue](https://atomgit.com/net3/hio/tree/main/issue) üzərində təsvir olunub. Qapı paketinin adı `hio`, kitabxanasının adı isə `hio`-dur.
 
 Fasad standart olaraq yalnız `macro`-yu aktivləşdirir; aşağıdakı tək nüvə nümunəsi üçün `req` xüsusiyyətinin aktivləşdirilməsi tələb olunur (onlayın `tcp`, `dns`, `tls`, `fs` daxil edir), çox nüvə nümunəsi üçün `tcp` aktivləşdirilməlidir.
 

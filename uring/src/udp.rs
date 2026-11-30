@@ -23,26 +23,16 @@
 //! receive then runs the single-shot `recvmsg` entry instead. That managed
 //! shape lives in a focused submodule beside this file.
 
-#[cfg(all(feature = "udp", feature = "tcp"))]
-use std::{
-  cell::Cell,
-  collections::VecDeque,
-  pin::Pin,
-  ptr::copy_nonoverlapping,
-  rc::Rc,
-  sync::atomic::Ordering,
-  task::{Context, Poll, Waker},
-  time::Duration,
-};
 use std::{
   cell::RefCell,
-  future::Future,
   io,
   mem::{MaybeUninit, align_of, size_of, zeroed},
   net::{Ipv4Addr, SocketAddr, SocketAddrV4},
   ptr::null_mut,
   slice::from_raw_parts_mut,
 };
+#[cfg(all(feature = "udp", feature = "tcp"))]
+use std::{collections::VecDeque, ptr::copy_nonoverlapping, rc::Rc, task::Waker};
 
 use hio_posix::{
   net::SockAddrBuf,

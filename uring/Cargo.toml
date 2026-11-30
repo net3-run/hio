@@ -35,24 +35,13 @@ shm = ["hio_linux_sys/shm"]
 tty = ["hio_posix/tty"]
 watch = ["hio_linux_sys/watch", "dep:hio_posix"]
 
-[dependencies]
-[dependencies.hio_trait]
-path = "../trait"
-version = "0.1.2"
-features = ["std"]
-
-[dependencies.hio_slab]
-path = "../slab"
-version = "0.1.2"
-
-[dependencies.hio_buf]
-path = "../buf"
-version = "0.1.2"
-
 [lints]
 workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+hio_trait = { version = "0.1.2", path = "../trait", features = ["std"] }
+hio_slab = { version = "0.1.2", path = "../slab" }
+hio_buf = { version = "0.1.2", path = "../buf" }
 libc = "0.2.191"
 hio_fsblock = { version = "0.1.1", path = "../fsblock", optional = true }
 hio_linux_sys = { version = "0.1.1", path = "../linux_sys" }

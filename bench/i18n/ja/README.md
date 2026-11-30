@@ -106,7 +106,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 ./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
 ```
 
-`hyperfine` は `--prepare` として優先的に `sync; echo 3 > /proc/sys/vm/drop_caches` を使用し、カーネルが拒否した場合はより長いウォームアップへフォールバックする；`asm` は `hio --bench audit_atomic` の成果物をビルドした後、`objdump` で指定シンボルの機械語を抽出する（`--package`/`--bench`/`--example` で対象を変更可能）；`mca` は同一シンボルを `llvm-mca` に渡してボトルネック表を出力する；`strace` は `epoll_wait`/`io_uring_enter`/`read`/`write` などのシステムコール回数を集計する。`--runs` は正整数、`--warmup` は非負整数として検証し、`--symbol` はカンマでフィルタした後、少なくとも 1 つのシンボルが残らなければならない；対応する出力サブディレクトリは実際に実行されたサブコマンドのみが作成する。ツールはローカルマシンでのネイティブコンパイルを要求する；リモートホストには現在統一ルーティングがなく、SSH 経由で対象マシン上で本スクリプトをネイティブに実行できる（`tool/testRun.js` などの実行ラッパーはまだ `perfAudit.js` に接続されておらず、後日対応する）。
+`hyperfine` は `sync; echo 3 > /proc/sys/vm/drop_caches` を `--prepare` として優先使用し、カーネルが拒否した場合はより長いウォームアップにフォールバック；`asm` は `hio --bench audit_atomic` の成果物をビルドした後、`objdump` で指定シンボルの機械語を抽出（`--package`/`--bench`/`--example` で対象を変更可能）；`mca` は同一シンボルを `llvm-mca` に渡しボトルネック表を出力；`strace` は `epoll_wait`/`io_uring_enter`/`read`/`write` などのシステムコール回数を集計。`--runs` は正整数、`--warmup` は非負整数であることを検証し、`--symbol` はカンマ区切りのフィルタ後少なくとも1つのシンボルが残ること；実際に実行されたサブコマンドのみが対応する出力サブディレクトリを作成する。ツールはローカルでのネイティブコンパイルが前提；リモートホストには現時点で統一ルーティングが未整備であり、必要に応じて SSH 経由で対象マシン上にて本スクリプトをネイティブ実行可能（`tool/testRun.js` 等のランタイムラップは `perfAudit.js` への組み込みが未実装で、後日対応予定）。
 
 ## 負荷非依存の単位作業量
 

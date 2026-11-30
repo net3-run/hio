@@ -8,7 +8,6 @@ mod token;
 
 pub use core::Select;
 
-pub(crate) use mode::SKEW_MAX;
 pub use mode::SelectMode;
 pub use token::{RawTok, SelectRaw, SelectRx, SelectToken};
 

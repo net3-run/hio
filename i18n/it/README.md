@@ -44,7 +44,7 @@ Il progetto include 31 membri del workspace: 30 crate core distribuiti su sei li
 
 ## Utilizzo e interfacce
 
-Per la decomposizione dei task e l'evoluzione dell'architettura, vedere [issue](https://atomgit.com/net3/hio/tree/main/issue). Il nome del pacchetto gate è `hio`, il nome della libreria è `hio`.
+La scomposizione delle attività e l'evoluzione dell'architettura sono descritte in [issue](https://atomgit.com/net3/hio/tree/main/issue). Il nome del pacchetto facade è `hio`, il nome della libreria è `hio`.
 
 La facciata abilita di default solo `macro`; gli esempi single-core sottostanti richiedono l'feature `req` (che abilita implicitamente `tcp`, `dns`, `tls`, `fs`), mentre gli esempi multi-core richiedono `tcp`.
 

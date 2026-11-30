@@ -10,9 +10,8 @@
 //! driver and its handle types, so that selector can forward to the completion
 //! loop without carrying any kernel ABI code of its own.
 
+#[cfg(target_os = "linux")]
 use hio_buf as _;
-#[cfg(not(target_os = "linux"))]
-use hio_slab as _;
 
 /// Native-platform gate for the backend implementation.
 #[cfg(target_os = "linux")]
@@ -83,6 +82,8 @@ mod tty;
 
 #[cfg(all(target_os = "linux", feature = "tcp"))]
 mod bufring;
+#[cfg(all(target_os = "linux", feature = "tcp"))]
+mod multishot;
 #[cfg(all(target_os = "linux", feature = "tcp"))]
 mod recvm;
 #[cfg(all(target_os = "linux", feature = "tcp"))]

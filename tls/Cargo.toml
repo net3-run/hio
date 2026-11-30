@@ -68,7 +68,9 @@ hio_linux = { path = "../linux", version = "0.1.1", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-hio_linux_sys = { version = "0.1.1", path = "../linux_sys", optional = true }
+hio_linux_sys = { version = "0.1.1", path = "../linux_sys", optional = true, features = [
+  "ktls"
+] }
 
 [package.metadata.docs.rs]
 all-features = true

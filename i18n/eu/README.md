@@ -44,7 +44,7 @@ Proiektuak 31 lane-gune kide ditu: sei mailak eta POSIX oinarrizko maila guztira
 
 ## Erabilera eta interfazeak
 
-Lanen zatiketa eta arkitektura-eboluzioa [issue](https://atomgit.com/net3/hio/tree/main/issue)-n ikus daiteke. Ate-paketearen izena `hio` da, eta liburutegiaren izena `hio`.
+Zereginen zatiketa eta arkitektura eboluzioa [issue](https://atomgit.com/net3/hio/tree/main/issue) ikusi. Fachada-paketaren izena `hio` da, liburutegiaren izena `hio` da.
 
 Aurrealdea lehenetsitako moduan `macro` besterik ez pizten du; beheragoko nukleo bakarreko adibideak `req` ezaugarria piztea behar du (implizituki `tcp`, `dns`, `tls`, `fs` sartzen ditu), eta nukleo anitzeko adibideak `tcp` piztea behar du.
 

@@ -63,6 +63,126 @@ macro_rules! forward_half {
   };
 }
 
+/// Implements the rent read/write traits of every half of one split stream.
+///
+/// The borrowed and owning halves of a protocol differ only in the driver call
+/// their bodies make: `recv`/`send` under TCP, `uds_recv`/`uds_send` under UDS.
+/// The six trait impls that forward a call to those bodies are identical, so a
+/// protocol crate keeps the bodies and lets this macro write the forwarding.
+///
+/// The invoking module names the driver type parameter and bound, the six half
+/// types, the inherent body methods, and the two write-half type names used to
+/// disambiguate the inherent `shutdown` from the trait one. It must also have
+/// `AsyncReadRent`, `AsyncWriteRent`, `BufResult`, `IoBuf`, `IoBufMut`,
+/// `IoVecBuf`, `IoVecBufMut`, `IoResult` and `Shutdown` in scope.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! split_io {
+  (
+    driver = $d:ident : $bound:path;
+    read_half = $rd:ty;
+    write_half = $wr:ty;
+    write_name = $wr_name:ident;
+    owned_read = $ord:ty;
+    owned_read_ref = $ord_ref:ty;
+    owned_write = $owr:ty;
+    owned_write_ref = $owr_ref:ty;
+    owned_write_name = $owr_name:ident;
+    read = $read:ident;
+    read_vec = $read_vec:ident;
+    write = $write:ident;
+    write_vec = $write_vec:ident;
+    shared_read = $sread:ident;
+    shared_read_vec = $sread_vec:ident;
+    shared_write = $swrite:ident;
+    shared_write_vec = $swrite_vec:ident;
+  ) => {
+    impl<$d: $bound> AsyncReadRent for $rd {
+      async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$read(buf).await
+      }
+
+      async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$read_vec(buf).await
+      }
+    }
+
+    impl<$d: $bound> AsyncWriteRent for $wr {
+      async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$write(buf).await
+      }
+
+      async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$write_vec(buf).await
+      }
+
+      async fn flush(&mut self) -> IoResult<()> {
+        Ok(())
+      }
+
+      async fn shutdown(&mut self) -> IoResult<()> {
+        $wr_name::shutdown(self, Shutdown::Write).await
+      }
+    }
+
+    impl<$d: $bound> AsyncReadRent for $ord {
+      async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$sread(buf).await
+      }
+
+      async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$sread_vec(buf).await
+      }
+    }
+
+    impl<$d: $bound> AsyncReadRent for $ord_ref {
+      async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$sread(buf).await
+      }
+
+      async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$sread_vec(buf).await
+      }
+    }
+
+    impl<$d: $bound> AsyncWriteRent for $owr {
+      async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$swrite(buf).await
+      }
+
+      async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$swrite_vec(buf).await
+      }
+
+      async fn flush(&mut self) -> IoResult<()> {
+        Ok(())
+      }
+
+      async fn shutdown(&mut self) -> IoResult<()> {
+        $owr_name::shutdown(self, Shutdown::Write).await
+      }
+    }
+
+    impl<$d: $bound> AsyncWriteRent for $owr_ref {
+      async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$swrite(buf).await
+      }
+
+      async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+        self.$swrite_vec(buf).await
+      }
+
+      async fn flush(&mut self) -> IoResult<()> {
+        Ok(())
+      }
+
+      async fn shutdown(&mut self) -> IoResult<()> {
+        $owr_name::shutdown(self, Shutdown::Write).await
+      }
+    }
+  };
+}
+
 /// Message of a guard whose handle was already released.
 const TXT_GUARD: &str = "split guard released its socket with a live half";
 

@@ -44,7 +44,7 @@ Projekt sisaldab 31 tööruumi liiget: kuue kihiga ja POSIX baaskihiga kokku 30 
 
 ## Kasutamine ja liidesed
 
-Ülesannete jaotamine ja arhitektuuri areng on toodud [issue](https://atomgit.com/net3/hio/tree/main/issue). Väravapakku pakunimi on `hio` ja raamatukonna nimi on `hio`。
+Ülesannete jaotus ja arhitektuuri areng – vaata [issue](https://atomgit.com/net3/hio/tree/main/issue). Facaadi paketi nimi on `hio`, teeku nimi on `hio`.
 
 Faasid lubab vaikimisi ainult `macro`; all toodud ühetuumaline näide nõuab `req` omaduse lubamist (mis kaasa toob `tcp`, `dns`, `tls`, `fs`), mituetuumaline näide nõuab `tcp` lubamist.
 

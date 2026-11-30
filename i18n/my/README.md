@@ -44,7 +44,7 @@ Project တွင် workspace member 31 ခု ပါဝင်သည်။ Six 
 
 ## Usage and Interface
 
-Task splitting နှင့် architecture evolution ကို [issue](https://atomgit.com/net3/hio/tree/main/issue) တွင် ကြည့်နိုင်သည်။ Entry package ၏ package name သည် `hio` ဖြစ်ပြီး၊ library name သည် `hio` ဖြစ်သည်။
+အလုပ်ခွဲခြင်းနှင့် architecture evolution အတွက် [issue](https://atomgit.com/net3/hio/tree/main/issue) ကိုကြည့်ပါ။ Gateway package ၏ package name မှာ `hio` ဖြစ်ပြီး library name မှာ `hio` ဖြစ်ပါတယ်။
 
 facade သည် default တွင် `macro` သာ enable ထားသည်။ အောက်ပါ single-core example အတွက် `req` feature ကို enable လုပ်ရမည် (implicit ဖြင့် `tcp`၊ `dns`၊ `tls`၊ `fs` ကို တွဲပါဝင်သည်)၊ multi-core example အတွက် `tcp` ကို enable လုပ်ရမည်။
 

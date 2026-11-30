@@ -44,7 +44,7 @@
 
 ## 使用與介面
 
-任務拆分與架構演進見 [issue](https://atomgit.com/net3/hio/tree/main/issue)。門面包的套件名是 `hio`，函式庫名稱是 `hio`。
+任務拆分與架構演進見 [issue](https://atomgit.com/net3/hio/tree/main/issue)。門面包的包名是 `hio`，庫名是 `hio`。
 
 門面預設只啟用 `macro`；下面的單核心示例需開啟 `req` 特性（隱式帶入 `tcp`、`dns`、`tls`、`fs`），多核心示例需開啟 `tcp`。
 

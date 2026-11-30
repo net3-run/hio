@@ -87,7 +87,7 @@ export const objdumpFind = async () => {
   // public API. The statically linked C allocator carries the same class of
   // artifact: musl's `free` takes a spin lock whose LL/SC pair lives in the
   // binary. Documented exceptions live here, mirroring the residual `free`
-  // notes in runtime/benches/audit_atomic.rs.
+  // notes in hio/benches/audit_atomic.rs.
   FOREIGN_DROP_GLUE_RE = /drop_glue.*6rustls/,
   C_ALLOCATOR_SET = new Set([
     'free',

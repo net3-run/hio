@@ -3,7 +3,7 @@
 // atomic instruction. Optional `--perf` samples the same binary on the Linux
 // hosts with hardware performance counters.
 //
-// The bench target `runtime/benches/audit_atomic.rs` hosts one `#[inline(never)]`
+// The bench target `hio/benches/audit_atomic.rs` hosts one `#[inline(never)]`
 // symbol per hot path, so the symbol survives fat LTO and keeps its own
 // instruction range. The release strip is disabled for this audit only.
 
@@ -46,7 +46,7 @@ const USAGE =
     'Linux hosts.\n\n' +
     'Every argument after the first -- reaches the audit harness.',
   BENCH = 'audit_atomic',
-  BENCH_PATH = ROOT + '/runtime/benches/' + BENCH + '.rs',
+  BENCH_PATH = ROOT + '/hio/benches/' + BENCH + '.rs',
   KIND_BENCH = 'bench',
   SYMBOL_DEFAULT =
     'hot_spawn_local_poll,hot_timer_arm_cancel,hot_tcp_managed_read,hot_local_buf_slice,hot_req_pool_borrow_return,hot_tls_in_place_decrypt,hot_chan_same_core_wake',

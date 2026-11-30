@@ -1,367 +1,236 @@
-//! Blocking `std::net` baseline of the network scenes.
+//! Blocking `std::net` adapter of the runtime-neutral network scenes.
+//!
+//! The scenes are written as async bodies so they are shared with the async
+//! adapters. Here every awaited operation runs its blocking syscall inline and
+//! is ready on the first poll, the server role lives on an OS thread, and a
+//! minimal thread-parking executor drives the root body.
 
 #[cfg(unix)]
-use std::fs::remove_file;
-#[cfg(unix)]
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::{
-  hint::black_box,
+  fs::remove_file,
+  os::unix::net::{UnixListener, UnixStream},
+  path::Path,
+};
+use std::{
+  future::Future,
   io::{Read, Write},
-  net::{TcpListener, TcpStream, UdpSocket},
-  thread,
+  net::{SocketAddr, TcpListener, TcpStream, UdpSocket},
+  pin::{Pin, pin},
+  sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+  },
+  task::{Context, Poll, Wake, Waker},
+  thread::{self, JoinHandle, Thread},
 };
 
 #[cfg(unix)]
-use super::uds_path;
-use super::{BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL};
+use super::scene::NetUds;
+use super::{
+  BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL,
+  scene::{self, NetRt, net_cases},
+};
 use crate::{
   Registry,
   base::{SyncCase, Work},
 };
 
-/// Listener cell shared by the TCP scenes: `run` takes the socket and the
-/// next call rebinds, so the timed batch never pays the bind.
-struct ListenCell(Option<TcpListener>);
+/// Blocking `std::net` baseline.
+struct StdNet;
 
-impl ListenCell {
-  /// Binds one loopback listener.
-  fn new() -> Self {
-    Self(Some(TcpListener::bind(LOOPBACK).unwrap()))
-  }
-
-  /// Returns the cached listener or binds a fresh one.
-  fn take(&mut self) -> TcpListener {
-    self
-      .0
-      .take()
-      .unwrap_or_else(|| TcpListener::bind(LOOPBACK).unwrap())
-  }
-}
-
-/// Sequential request round trip over one echo connection.
-struct Echo64(ListenCell);
-
-impl SyncCase for Echo64 {
+impl NetRt for StdNet {
   const NAME: &'static str = "std";
-  fn run(&mut self, iter: u64) -> u64 {
-    let listener = self.0.take();
-    let peer = listener.local_addr().unwrap();
-    let server = thread::spawn(move || {
-      let (mut sock, _) = listener.accept().unwrap();
-      sock.set_nodelay(true).unwrap();
-      let mut buf = [0_u8; MSG];
-      for _ in 0..iter {
-        sock.read_exact(&mut buf).unwrap();
-        sock.write_all(&buf).unwrap();
-      }
-    });
-    let mut sock = TcpStream::connect(peer).unwrap();
-    sock.set_nodelay(true).unwrap();
-    let buf = [0x11_u8; MSG];
-    let mut back = [0_u8; MSG];
-    for _ in 0..iter {
-      sock.write_all(&buf).unwrap();
-      sock.read_exact(&mut back).unwrap();
-    }
-    black_box(back);
-    server.join().unwrap();
-    iter
+  type Rt = ();
+  type TcpListener = TcpListener;
+  type TcpStream = TcpStream;
+  type Udp = UdpSocket;
+  type Join = ThreadJoin;
+
+  fn rt() {}
+
+  fn drive<F: Future<Output = u64> + 'static>(_rt: &mut (), fut: F) -> u64 {
+    block_on(fut)
   }
-}
 
-/// Bulk one-way stream through one drained connection.
-struct Pipe64k(ListenCell);
-
-impl SyncCase for Pipe64k {
-  const NAME: &'static str = "std";
-  fn run(&mut self, _iter: u64) -> u64 {
-    let listener = self.0.take();
-    let peer = listener.local_addr().unwrap();
-    let server = thread::spawn(move || {
-      let (mut sock, _) = listener.accept().unwrap();
-      sock.set_nodelay(true).unwrap();
-      let mut buf = vec![0_u8; CHUNK];
-      let mut left = TOTAL;
-      while left > 0 {
-        let got = sock.read(&mut buf).unwrap();
-        assert!(got > 0, "unexpected EOF in std pipe");
-        black_box(&buf[..got]);
-        left -= got as u64;
-      }
-    });
-    let mut sock = TcpStream::connect(peer).unwrap();
-    sock.set_nodelay(true).unwrap();
-    let buf = vec![0x22_u8; CHUNK];
-    for _ in 0..TOTAL / CHUNK as u64 {
-      sock.write_all(&buf).unwrap();
-    }
-    server.join().unwrap();
-    TOTAL
+  fn spawn(fut: impl Future<Output = ()> + 'static) -> Self::Join {
+    let fut = SendFut(fut);
+    ThreadJoin(Some(thread::spawn(move || block_on(fut.into_inner()))))
   }
-}
 
-/// Connect, one exchange and close, the churn scene.
-struct ConnRate(ListenCell);
-
-impl SyncCase for ConnRate {
-  const NAME: &'static str = "std";
-  fn run(&mut self, iter: u64) -> u64 {
-    let listener = self.0.take();
-    let peer = listener.local_addr().unwrap();
-    let server = thread::spawn(move || {
-      for _ in 0..iter {
-        let (mut sock, _) = listener.accept().unwrap();
-        sock.set_nodelay(true).unwrap();
-        let mut buf = [0_u8; 1];
-        sock.read_exact(&mut buf).unwrap();
-        sock.write_all(&buf).unwrap();
-      }
-    });
-    let mut buf = [7_u8; 1];
-    for _ in 0..iter {
-      let mut sock = TcpStream::connect(peer).unwrap();
-      sock.set_nodelay(true).unwrap();
-      sock.write_all(&buf).unwrap();
-      sock.read_exact(&mut buf).unwrap();
-    }
-    server.join().unwrap();
-    iter
+  async fn bind_tcp() -> TcpListener {
+    TcpListener::bind(LOOPBACK).unwrap()
   }
-}
 
-/// UDP request round trip between two bound sockets.
-struct UdpPing(Option<UdpSocket>);
-
-impl SyncCase for UdpPing {
-  const NAME: &'static str = "std";
-  fn run(&mut self, iter: u64) -> u64 {
-    let probe = self
-      .0
-      .take()
-      .unwrap_or_else(|| UdpSocket::bind(LOOPBACK).unwrap());
-    let echo = UdpSocket::bind(LOOPBACK).unwrap();
-    let echo_addr = echo.local_addr().unwrap();
-    let server = thread::spawn(move || {
-      let mut buf = [0_u8; MSG];
-      for _ in 0..iter {
-        let (got, from) = echo.recv_from(&mut buf).unwrap();
-        echo.send_to(&buf[..got], from).unwrap();
-      }
-    });
-    let buf = [0x33_u8; MSG];
-    let mut back = [0_u8; MSG];
-    for _ in 0..iter {
-      probe.send_to(&buf, echo_addr).unwrap();
-      probe.recv_from(&mut back).unwrap();
-    }
-    black_box(back);
-    server.join().unwrap();
-    self.0 = Some(probe);
-    iter
+  fn tcp_addr(listener: &TcpListener) -> SocketAddr {
+    listener.local_addr().unwrap()
   }
-}
 
-/// Binds the unix scene listener on a fresh socket file.
-#[cfg(unix)]
-fn bind_uds() -> UnixListener {
-  let path = uds_path("std");
-  let _ = remove_file(&path);
-  UnixListener::bind(path).unwrap()
-}
+  async fn accept_tcp(listener: &TcpListener) -> TcpStream {
+    listener.accept().unwrap().0
+  }
 
-/// Unix domain bulk stream through one drained connection.
-#[cfg(unix)]
-struct Uds64k(Option<UnixListener>);
+  async fn connect_tcp(addr: SocketAddr) -> TcpStream {
+    TcpStream::connect(addr).unwrap()
+  }
 
-#[cfg(unix)]
-impl Drop for Uds64k {
-  fn drop(&mut self) {
-    // A closed listener leaves its socket file on disk; the hio, tokio and
-    // smol rows unlink theirs, so the baseline removes its own on the way out.
-    let _ = remove_file(uds_path("std"));
+  fn nodelay(stream: &TcpStream, on: bool) {
+    stream.set_nodelay(on).unwrap();
+  }
+
+  async fn read(stream: &mut TcpStream, mut buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let got = stream.read(&mut buf).unwrap();
+    (got, buf)
+  }
+
+  async fn read_exact(stream: &mut TcpStream, mut buf: Vec<u8>) -> (usize, Vec<u8>) {
+    stream.read_exact(&mut buf).unwrap();
+    (buf.len(), buf)
+  }
+
+  async fn write_all(stream: &mut TcpStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    stream.write_all(&buf).unwrap();
+    (buf.len(), buf)
+  }
+
+  async fn bind_udp() -> UdpSocket {
+    UdpSocket::bind(LOOPBACK).unwrap()
+  }
+
+  fn udp_addr(sock: &UdpSocket) -> SocketAddr {
+    sock.local_addr().unwrap()
+  }
+
+  async fn udp_send(
+    sock: &UdpSocket,
+    buf: Vec<u8>,
+    len: usize,
+    to: SocketAddr,
+  ) -> (usize, Vec<u8>) {
+    sock.send_to(&buf[..len], to).unwrap();
+    (len, buf)
+  }
+
+  async fn udp_recv(sock: &UdpSocket, mut buf: Vec<u8>) -> (usize, SocketAddr, Vec<u8>) {
+    let (got, from) = sock.recv_from(&mut buf).unwrap();
+    (got, from, buf)
   }
 }
 
 #[cfg(unix)]
-impl SyncCase for Uds64k {
-  const NAME: &'static str = "std";
-  fn run(&mut self, _iter: u64) -> u64 {
-    let listener = self.0.take().unwrap_or_else(bind_uds);
-    let path = listener
-      .local_addr()
-      .unwrap()
-      .as_pathname()
-      .unwrap()
-      .to_path_buf();
-    let server = thread::spawn(move || {
-      let (mut sock, _) = listener.accept().unwrap();
-      let mut buf = vec![0_u8; CHUNK];
-      let mut left = TOTAL;
-      while left > 0 {
-        let got = sock.read(&mut buf).unwrap();
-        assert!(got > 0, "unexpected EOF in std uds pipe");
-        black_box(&buf[..got]);
-        left -= got as u64;
-      }
-    });
-    let mut sock = UnixStream::connect(path).unwrap();
-    let buf = vec![0x44_u8; CHUNK];
-    for _ in 0..TOTAL / CHUNK as u64 {
-      sock.write_all(&buf).unwrap();
-    }
-    server.join().unwrap();
-    TOTAL
+impl NetUds for StdNet {
+  type UnixListener = UnixListener;
+  type UnixStream = UnixStream;
+
+  async fn bind_uds(path: &Path) -> UnixListener {
+    UnixListener::bind(path).unwrap()
+  }
+
+  async fn accept_uds(listener: &UnixListener) -> UnixStream {
+    listener.accept().unwrap().0
+  }
+
+  async fn connect_uds(path: &Path) -> UnixStream {
+    UnixStream::connect(path).unwrap()
+  }
+
+  async fn uds_read(stream: &mut UnixStream, mut buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let got = stream.read(&mut buf).unwrap();
+    (got, buf)
+  }
+
+  async fn uds_write_all(stream: &mut UnixStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    stream.write_all(&buf).unwrap();
+    (buf.len(), buf)
+  }
+
+  fn unlink_uds(path: &Path) {
+    let _ = remove_file(path);
   }
 }
 
-/// Sixty-four concurrent echo connections, one round trip each per iteration.
-struct EchoMulti64(ListenCell);
+/// Scene future that may cross to a scene thread.
+///
+/// `NetRt::spawn` cannot demand `Send`, because the completion-based adapters
+/// spawn `!Send` futures on their local runtimes. This adapter is only
+/// instantiated for [`StdNet`], and every `spawn` call comes from the scene
+/// bodies, whose futures capture only [`StdNet`]'s `std::net` and
+/// `std::os::unix::net` sockets plus owned buffers, so the moved future is
+/// `Send` even though the trait signature cannot say so.
+struct SendFut<F>(F);
 
-impl SyncCase for EchoMulti64 {
-  const NAME: &'static str = "std";
-  fn run(&mut self, iter: u64) -> u64 {
-    let listener = self.0.take();
-    let peer = listener.local_addr().unwrap();
-    let server = thread::spawn(move || {
-      let mut handle_li = Vec::with_capacity(MULTI_CONN);
-      for _ in 0..MULTI_CONN {
-        let (mut sock, _) = listener.accept().unwrap();
-        sock.set_nodelay(true).unwrap();
-        handle_li.push(thread::spawn(move || {
-          let mut buf = [0_u8; MSG];
-          for _ in 0..iter {
-            sock.read_exact(&mut buf).unwrap();
-            sock.write_all(&buf).unwrap();
-          }
-        }));
-      }
-      for handle in handle_li {
-        handle.join().unwrap();
-      }
-    });
-    let mut handle_li = Vec::with_capacity(MULTI_CONN);
-    for _ in 0..MULTI_CONN {
-      handle_li.push(thread::spawn(move || {
-        let mut sock = TcpStream::connect(peer).unwrap();
-        sock.set_nodelay(true).unwrap();
-        let buf = [0x31_u8; MSG];
-        let mut back = [0_u8; MSG];
-        for _ in 0..iter {
-          sock.write_all(&buf).unwrap();
-          sock.read_exact(&mut back).unwrap();
-        }
-        black_box(back);
-      }));
-    }
-    for handle in handle_li {
+impl<F> SendFut<F> {
+  /// Returns the wrapped future, so the scene thread receives the wrapper
+  /// rather than a field projection of it.
+  fn into_inner(self) -> F {
+    self.0
+  }
+}
+
+// SAFETY: the only futures reaching here are the scene bodies instantiated with
+// `StdNet`, whose captures are `Send` std socket handles and owned buffers.
+unsafe impl<F> Send for SendFut<F> {}
+
+/// Completion handle of one scene thread.
+struct ThreadJoin(Option<JoinHandle<()>>);
+
+impl Future for ThreadJoin {
+  type Output = ();
+
+  fn poll(mut self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<()> {
+    if let Some(handle) = self.0.take() {
       handle.join().unwrap();
     }
-    server.join().unwrap();
-    iter * MULTI_CONN as u64
+    Poll::Ready(())
   }
 }
 
-/// L4 stream proxy moving 4 KiB frames between client and backend.
-struct TcpProxy4k {
-  /// Listener of the backend echo server.
-  backend: TcpListener,
-  /// Listener of the proxy itself.
-  proxy: TcpListener,
+/// Wakes the thread parked in [`block_on`].
+struct Unpark {
+  /// Thread to unpark.
+  thread: Thread,
+  /// Set by a wake that races the park call.
+  woken: AtomicBool,
 }
 
-impl TcpProxy4k {
-  /// Binds both loopback listeners once.
-  fn new() -> Self {
-    Self {
-      backend: TcpListener::bind(LOOPBACK).unwrap(),
-      proxy: TcpListener::bind(LOOPBACK).unwrap(),
+impl Wake for Unpark {
+  fn wake(self: Arc<Self>) {
+    self.woken.store(true, Ordering::Release);
+    self.thread.unpark();
+  }
+}
+
+/// Drives one blocking scene body to completion on the calling thread.
+fn block_on<F: Future>(fut: F) -> F::Output {
+  let state = Arc::new(Unpark {
+    thread: thread::current(),
+    woken: AtomicBool::new(false),
+  });
+  let waker = Waker::from(Arc::clone(&state));
+  let mut cx = Context::from_waker(&waker);
+  let mut fut = pin!(fut);
+  loop {
+    state.woken.store(false, Ordering::Release);
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    if !state.woken.swap(false, Ordering::AcqRel) {
+      thread::park();
     }
   }
 }
 
-impl SyncCase for TcpProxy4k {
-  const NAME: &'static str = "std";
-  fn run(&mut self, iter: u64) -> u64 {
-    let backend_listener = self.backend.try_clone().unwrap();
-    let backend_addr = backend_listener.local_addr().unwrap();
-    let backend = thread::spawn(move || {
-      let (mut sock, _) = backend_listener.accept().unwrap();
-      sock.set_nodelay(true).unwrap();
-      let mut buf = vec![0_u8; PROXY_CHUNK];
-      for _ in 0..iter {
-        sock.read_exact(&mut buf).unwrap();
-        sock.write_all(&buf).unwrap();
-      }
-    });
-    let proxy_listener = self.proxy.try_clone().unwrap();
-    let proxy_addr = proxy_listener.local_addr().unwrap();
-    let proxy = thread::spawn(move || {
-      let (mut client, _) = proxy_listener.accept().unwrap();
-      client.set_nodelay(true).unwrap();
-      let mut upstream = TcpStream::connect(backend_addr).unwrap();
-      upstream.set_nodelay(true).unwrap();
-      let mut buf = vec![0_u8; PROXY_CHUNK];
-      for _ in 0..iter {
-        client.read_exact(&mut buf).unwrap();
-        upstream.write_all(&buf).unwrap();
-        upstream.read_exact(&mut buf).unwrap();
-        client.write_all(&buf).unwrap();
-      }
-    });
-    let mut sock = TcpStream::connect(proxy_addr).unwrap();
-    sock.set_nodelay(true).unwrap();
-    let buf = vec![0x41_u8; PROXY_CHUNK];
-    let mut back = vec![0_u8; PROXY_CHUNK];
-    for _ in 0..iter {
-      sock.write_all(&buf).unwrap();
-      sock.read_exact(&mut back).unwrap();
-      assert_eq!(back[0], 0x41, "proxy payload");
-    }
-    proxy.join().unwrap();
-    backend.join().unwrap();
-    iter
-  }
-}
-
-/// Sixty-four-datagram UDP batches echoed back to the sender.
-struct UdpBatch64(Option<UdpSocket>);
-
-impl SyncCase for UdpBatch64 {
-  const NAME: &'static str = "std";
-  fn run(&mut self, iter: u64) -> u64 {
-    let probe = self
-      .0
-      .take()
-      .unwrap_or_else(|| UdpSocket::bind(LOOPBACK).unwrap());
-    let echo = UdpSocket::bind(LOOPBACK).unwrap();
-    let echo_addr = echo.local_addr().unwrap();
-    let server = thread::spawn(move || {
-      let mut buf = [0_u8; MSG];
-      for _ in 0..iter {
-        for _ in 0..BATCH_PKT {
-          let (got, from) = echo.recv_from(&mut buf).unwrap();
-          echo.send_to(&buf[..got], from).unwrap();
-        }
-      }
-    });
-    let buf = [0x55_u8; MSG];
-    let mut back = [0_u8; MSG];
-    for _ in 0..iter {
-      for _ in 0..BATCH_PKT {
-        probe.send_to(&buf, echo_addr).unwrap();
-      }
-      let mut got = 0_usize;
-      while got < BATCH_PKT {
-        let (cnt, _) = probe.recv_from(&mut back).unwrap();
-        assert_eq!(cnt, MSG, "udp batch payload");
-        got += 1;
-      }
-    }
-    server.join().unwrap();
-    self.0 = Some(probe);
-    iter * BATCH_PKT as u64
-  }
-}
+net_cases!(
+  StdNet,
+  echo64 => Echo64,
+  pipe64k => Pipe64k,
+  conn_rate => ConnRate,
+  udp_ping => UdpPing,
+  echo_multi64 => EchoMulti64,
+  tcp_proxy4k => TcpProxy4k,
+  udp_batch64 => UdpBatch64,
+  #[cfg(unix)]
+  uds64k => Uds64k,
+);
 
 /// Registers the `std::net` scenes.
 pub fn reg(reg: &mut Registry) {
@@ -369,28 +238,26 @@ pub fn reg(reg: &mut Registry) {
     "net/tcp_echo_64b",
     Work::Op,
     vec![("msg_b", MSG as u64)],
-    || Echo64(ListenCell::new()),
+    Echo64::new,
   );
   reg.sync_once(
     "net/tcp_pipe_64k",
     Work::Byte,
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
-    || Pipe64k(ListenCell::new()),
+    Pipe64k::new,
   );
-  reg.sync("net/tcp_conn_rate", Work::Op, Vec::new(), || {
-    ConnRate(ListenCell::new())
-  });
+  reg.sync("net/tcp_conn_rate", Work::Op, Vec::new(), ConnRate::new);
   reg.sync(
     "net/udp_pingpong",
     Work::Op,
     vec![("msg_b", MSG as u64)],
-    || UdpPing(Some(UdpSocket::bind(LOOPBACK).unwrap())),
+    UdpPing::new,
   );
   reg.sync(
     "net/tcp_echo_multi_64",
     Work::Op,
     vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
-    || EchoMulti64(ListenCell::new()),
+    EchoMulti64::new,
   );
   reg.sync(
     "net/tcp_proxy_4k",
@@ -402,14 +269,14 @@ pub fn reg(reg: &mut Registry) {
     "net/udp_batch_64",
     Work::Msg,
     vec![("msg_b", MSG as u64), ("batch", BATCH_PKT as u64)],
-    || UdpBatch64(Some(UdpSocket::bind(LOOPBACK).unwrap())),
+    UdpBatch64::new,
   );
   #[cfg(unix)]
   reg.sync_once(
     "net/uds_echo_64k",
     Work::Byte,
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
-    || Uds64k(None),
+    Uds64k::new,
   );
   reg.skip(
     "net/tcp_echo_mesh",

@@ -17,7 +17,7 @@
 use std::{rc::Rc, result::Result as StdResult};
 
 pub(crate) use hio_net::SockDropGuard;
-use hio_net::{BorrowedHalf, NetCore, OwnedHalf, ReuniteError, Reunited, forward_half};
+use hio_net::{BorrowedHalf, NetCore, OwnedHalf, ReuniteError, Reunited, forward_half, split_io};
 use hio_trait::{
   AsDriverSock, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoResult, IoVecBuf,
   IoVecBufMut, Shutdown, UdsDriver,
@@ -53,10 +53,9 @@ impl<'a, D: UdsDriver> ReadHalf<'a, D> {
       .uds_shutdown(self.half.sock(), how)
       .await
   }
-}
 
-impl<D: UdsDriver> AsyncReadRent for ReadHalf<'_, D> {
-  async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Receives into `buf` through the local socket.
+  async fn read_impl<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
     self
       .half
       .core()
@@ -65,7 +64,8 @@ impl<D: UdsDriver> AsyncReadRent for ReadHalf<'_, D> {
       .await
   }
 
-  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Vector receive, unsupported on a local stream.
+  async fn read_vec_impl<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
     (Err(vec_unsupported()), buf)
   }
 }
@@ -100,10 +100,9 @@ impl<'a, D: UdsDriver> WriteHalf<'a, D> {
       .uds_shutdown(self.half.sock(), how)
       .await
   }
-}
 
-impl<D: UdsDriver> AsyncWriteRent for WriteHalf<'_, D> {
-  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Sends `buf` through the local socket.
+  async fn write_impl<B: IoBuf>(&self, buf: B) -> BufResult<usize, B> {
     self
       .half
       .core()
@@ -112,16 +111,9 @@ impl<D: UdsDriver> AsyncWriteRent for WriteHalf<'_, D> {
       .await
   }
 
-  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Vector send, unsupported on a local stream.
+  async fn write_vec_impl<B: IoVecBuf>(&self, buf: B) -> BufResult<usize, B> {
     (Err(vec_unsupported()), buf)
-  }
-
-  async fn flush(&mut self) -> IoResult<()> {
-    Ok(())
-  }
-
-  async fn shutdown(&mut self) -> IoResult<()> {
-    WriteHalf::shutdown(self, Shutdown::Write).await
   }
 }
 
@@ -192,26 +184,6 @@ impl<D: UdsDriver> OwnedReadHalf<D> {
   }
 }
 
-impl<D: UdsDriver> AsyncReadRent for OwnedReadHalf<D> {
-  async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_shared(buf).await
-  }
-
-  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_vec_shared(buf).await
-  }
-}
-
-impl<D: UdsDriver> AsyncReadRent for &OwnedReadHalf<D> {
-  async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_shared(buf).await
-  }
-
-  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_vec_shared(buf).await
-  }
-}
-
 forward_half!(D, OwnedReadHalf<D>, UdsDriver, half);
 
 /// Owning write half of a [`UnixStream`].
@@ -254,40 +226,24 @@ impl<D: UdsDriver> OwnedWriteHalf<D> {
   }
 }
 
-impl<D: UdsDriver> AsyncWriteRent for OwnedWriteHalf<D> {
-  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.write_shared(buf).await
-  }
-
-  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.write_vec_shared(buf).await
-  }
-
-  async fn flush(&mut self) -> IoResult<()> {
-    Ok(())
-  }
-
-  async fn shutdown(&mut self) -> IoResult<()> {
-    OwnedWriteHalf::shutdown(self, Shutdown::Write).await
-  }
-}
-
-impl<D: UdsDriver> AsyncWriteRent for &OwnedWriteHalf<D> {
-  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.write_shared(buf).await
-  }
-
-  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.write_vec_shared(buf).await
-  }
-
-  async fn flush(&mut self) -> IoResult<()> {
-    Ok(())
-  }
-
-  async fn shutdown(&mut self) -> IoResult<()> {
-    OwnedWriteHalf::shutdown(self, Shutdown::Write).await
-  }
-}
-
 forward_half!(D, OwnedWriteHalf<D>, UdsDriver, half);
+
+split_io! {
+  driver = D: UdsDriver;
+  read_half = ReadHalf<'_, D>;
+  write_half = WriteHalf<'_, D>;
+  write_name = WriteHalf;
+  owned_read = OwnedReadHalf<D>;
+  owned_read_ref = &OwnedReadHalf<D>;
+  owned_write = OwnedWriteHalf<D>;
+  owned_write_ref = &OwnedWriteHalf<D>;
+  owned_write_name = OwnedWriteHalf;
+  read = read_impl;
+  read_vec = read_vec_impl;
+  write = write_impl;
+  write_vec = write_vec_impl;
+  shared_read = read_shared;
+  shared_read_vec = read_vec_shared;
+  shared_write = write_shared;
+  shared_write_vec = write_vec_shared;
+}

@@ -44,7 +44,7 @@ Projekt vsebuje 31 članov delovnega prostora: šest slojev in osnovni sloj POSI
 
 ## Uporaba in vmesniki
 
-Razdelitev nalog in razvoj arhitekture so v [issue](https://atomgit.com/net3/hio/tree/main/issue). Ime paketa fašade je `hio`, ime knjižnice pa `hio`.
+Razdelitev nalog in razvoj arhitekture glejte v [issue](https://atomgit.com/net3/hio/tree/main/issue). Ime paketa komponente 门面包 je `hio`, ime knjižnice je `hio`.
 
 Fasada privzeto omogoča samo `macro`; spodnji enojedrni primer zahteva omogočitev značilnosti `req` (ki implicitno prinese `tcp`, `dns`, `tls`, `fs`), večjedrni primer pa zahteva omogočitev `tcp`.
 

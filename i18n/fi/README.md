@@ -44,7 +44,7 @@ Työalue sisältää 31 jäsentä: kuudesta kerroksesta ja POSIX-peruskerroksest
 
 ## Käyttö ja rajapinnat
 
-Tehtävien jakaminen ja arkkitehtuurin kehitys näkyvät [issueen](https://atomgit.com/net3/hio/tree/main/issue) kautta. Facade-paketin pakettinimi on `hio` ja kirjaston nimi on `hio`.
+Tehtävien jako ja arkkitehtuurin kehitys: katso [issue](https://atomgit.com/net3/hio/tree/main/issue). 门面包 -moduulin paketinimi on `hio`, kirjastonimi on `hio`.
 
 Etupinnan oletuksena on vain `macro`-ominaisuus; alla olevat yhteen ytimeen perustuvat esimerkit vaativat `req`-ominaisuuden (joka implisiittisesti sisältää `tcp`, `dns`, `tls` ja `fs`), ja usean ytimen esimerkit vaativat `tcp`-ominaisuuden.
 

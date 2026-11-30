@@ -38,14 +38,14 @@ const MEMBER_LI: [&str; 31] = [
   "tls",
   "req",
   "macro",
-  "runtime",
+  "hio",
   "bench",
 ];
 
 /// Root manifest declaring the workspace member list.
 const MANIFEST_ROOT: &str = include_str!("../../Cargo.toml");
 /// Assembly facade manifest exposing the feature graph.
-const MANIFEST_HIO: &str = include_str!("../../runtime/Cargo.toml");
+const MANIFEST_HIO: &str = include_str!("../../hio/Cargo.toml");
 /// Linux backend manifest that must keep kernel TLS network-free.
 const MANIFEST_LINUX: &str = include_str!("../../linux/Cargo.toml");
 /// Linux completion backend manifest that must keep kernel TLS network-free.

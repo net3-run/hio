@@ -38,6 +38,18 @@ impl SmolRt {
   }
 }
 
+/// Spawns on the executor of the innermost `drive` call.
+///
+/// # Panics
+///
+/// Panics outside a driven body, which no registered scenario does.
+pub(crate) fn local_spawn(fut: impl Future<Output = ()> + 'static) -> smol::Task<()> {
+  CURRENT
+    .with(|slot| slot.borrow().clone())
+    .expect("smol spawn outside drive")
+    .spawn(fut)
+}
+
 /// Clears the published executor even when a scenario body panics.
 struct CtxGuard;
 
@@ -63,10 +75,7 @@ impl Drive for SmolRt {
   }
 
   fn spawn(fut: impl Future<Output = ()> + 'static) -> impl Future<Output = ()> + 'static {
-    CURRENT
-      .with(|slot| slot.borrow().clone())
-      .expect("smol spawn outside drive")
-      .spawn(fut)
+    local_spawn(fut)
   }
 
   fn yield_once() -> impl Future<Output = ()> {

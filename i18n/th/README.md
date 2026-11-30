@@ -44,7 +44,7 @@ synchronization primitive, การ resolve ชื่อโดเมน, signal
 
 ## การใช้งานและ interface
 
-การแบ่งงานและการพัฒนาสถาปัตยกรรม ดูที่ [issue](https://atomgit.com/net3/hio/tree/main/issue) ชื่อแพ็กเกจของ facade package คือ `hio` และชื่อไลบรารีคือ `hio`
+การแบ่งงานและการวิวัฒนาการของสถาปัตยกรรม โปรดดูที่ [issue](https://atomgit.com/net3/hio/tree/main/issue) ชื่อแพ็กเกจของแพ็กเกจ facade คือ `hio` และชื่อไลบรารีคือ `hio`
 
 facade ค่าเริ่มต้นเปิดใช้เฉพาะ `macro`; ตัวอย่าง single-core ด้านล่างต้องเปิด `req` feature (ซึ่ง implicit include `tcp`, `dns`, `tls`, `fs`) และตัวอย่าง multi-core ต้องเปิด `tcp`
 

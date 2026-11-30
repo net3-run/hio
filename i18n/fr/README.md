@@ -44,7 +44,7 @@ Le projet comprend 31 membres de workspace : 30 crates répartis en six couches 
 
 ## Utilisation et interfaces
 
-Le découpage des tâches et l'évolution de l'architecture sont décrits dans l'[issue](https://atomgit.com/net3/hio/tree/main/issue). Le nom du paquet de la façade est `hio`, le nom de la bibliothèque est `hio`.
+Pour la décomposition des tâches et l'évolution de l'architecture, voir [issue](https://atomgit.com/net3/hio/tree/main/issue). Le nom du package de façade est `hio`, et le nom de la bibliothèque est `hio`.
 
 La façade n'active par défaut que `macro` ; les exemples monocœur ci-dessous nécessitent l'activation de la fonctionnalité `req` (qui entraîne implicitement `tcp`, `dns`, `tls`, `fs`), et les exemples multicœur celle de `tcp`.
 

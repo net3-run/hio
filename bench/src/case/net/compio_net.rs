@@ -1,13 +1,12 @@
-//! `compio` implementation of the network scenes.
+//! `compio` adapter of the runtime-neutral network scenes.
 //!
 //! compio hands buffers to the kernel, so every operation receives its buffer
-//! back beside the completion. The scenes allocate one buffer of the scene size
-//! per role and reuse it across iterations, matching the `hio` seats that recycle
-//! the returned buffer instead of paying an allocation per I/O.
+//! back beside the completion. The scene bodies already recycle the returned
+//! `Vec`, which is why the adapter is only a thin mapping onto `BufResult`.
 
 #[cfg(unix)]
-use std::fs::remove_file;
-use std::hint::black_box;
+use std::{fs::remove_file, path::Path};
+use std::{future::Future, net::SocketAddr};
 
 #[cfg(unix)]
 use compio::net::{UnixListener, UnixStream};
@@ -15,209 +14,154 @@ use compio::{
   BufResult,
   io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
   net::{TcpListener, TcpStream, UdpSocket},
+  runtime::JoinHandle,
 };
 
 #[cfg(unix)]
-use super::uds_path;
-use super::{CHUNK, LOOPBACK, MSG, TOTAL};
+use super::scene::NetUds;
+use super::{
+  CHUNK, LOOPBACK, MSG, TOTAL,
+  scene::{self, NetRt, net_cases},
+};
 use crate::{
   Registry,
-  base::{Drive, SyncCase, Work},
+  base::{Drive, JoinDrop, SyncCase, Work},
   rt::compio_rt::{CompioRt, compio_spawn},
 };
 
-/// Sequential request round trip over one echo connection.
-struct Echo64(CompioRt);
+/// compio single-threaded runtime.
+struct CompioNet;
 
-impl SyncCase for Echo64 {
+impl NetRt for CompioNet {
   const NAME: &'static str = "compio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = compio_spawn(async move {
-        let (mut sock, _) = listener.accept().await.unwrap();
-        sock.set_nodelay(true).unwrap();
-        // Allocate once, then recycle the buffer `compio` hands back with every
-        // completion so the loop measures the transport, not the allocator.
-        let mut buf = vec![0_u8; MSG];
-        for _ in 0..iter {
-          let BufResult(res, back) = sock.read_exact(buf).await;
-          res.unwrap();
-          let BufResult(res, back) = sock.write_all(back).await;
-          res.unwrap();
-          buf = back;
-        }
-      });
-      let mut sock = TcpStream::connect(peer).await.unwrap();
-      sock.set_nodelay(true).unwrap();
-      let mut buf = vec![0x11_u8; MSG];
-      for _ in 0..iter {
-        let BufResult(res, back) = sock.write_all(buf).await;
-        res.unwrap();
-        let BufResult(res, back) = sock.read_exact(back).await;
-        res.unwrap();
-        buf = back;
-      }
-      server.await.unwrap();
-      iter
-    })
+  type Rt = CompioRt;
+  type TcpListener = TcpListener;
+  type TcpStream = TcpStream;
+  type Udp = UdpSocket;
+  type Join = JoinDrop<JoinHandle<()>>;
+
+  fn rt() -> CompioRt {
+    CompioRt::new()
+  }
+
+  fn drive<F: Future<Output = u64> + 'static>(rt: &mut CompioRt, fut: F) -> u64 {
+    Drive::drive(rt, fut)
+  }
+
+  fn spawn(fut: impl Future<Output = ()> + 'static) -> Self::Join {
+    JoinDrop {
+      join: compio_spawn(fut),
+    }
+  }
+
+  async fn bind_tcp() -> TcpListener {
+    TcpListener::bind(LOOPBACK).await.unwrap()
+  }
+
+  fn tcp_addr(listener: &TcpListener) -> SocketAddr {
+    listener.local_addr().unwrap()
+  }
+
+  async fn accept_tcp(listener: &TcpListener) -> TcpStream {
+    listener.accept().await.unwrap().0
+  }
+
+  async fn connect_tcp(addr: SocketAddr) -> TcpStream {
+    TcpStream::connect(addr).await.unwrap()
+  }
+
+  fn nodelay(stream: &TcpStream, on: bool) {
+    stream.set_nodelay(on).unwrap();
+  }
+
+  async fn read(stream: &mut TcpStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let BufResult(res, back) = stream.read(buf).await;
+    (res.unwrap(), back)
+  }
+
+  async fn read_exact(stream: &mut TcpStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let BufResult(res, back) = stream.read_exact(buf).await;
+    res.unwrap();
+    (back.len(), back)
+  }
+
+  async fn write_all(stream: &mut TcpStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let BufResult(res, back) = stream.write_all(buf).await;
+    res.unwrap();
+    (back.len(), back)
+  }
+
+  async fn bind_udp() -> UdpSocket {
+    UdpSocket::bind(LOOPBACK).await.unwrap()
+  }
+
+  fn udp_addr(sock: &UdpSocket) -> SocketAddr {
+    sock.local_addr().unwrap()
+  }
+
+  async fn udp_send(
+    sock: &UdpSocket,
+    buf: Vec<u8>,
+    _len: usize,
+    to: SocketAddr,
+  ) -> (usize, Vec<u8>) {
+    // The received buffer carries its own length, so the whole `Vec` is the
+    // datagram; compio's `IoBuf` does not accept a borrowed slice outside
+    // `'static`.
+    let BufResult(res, back) = sock.send_to(buf, to).await;
+    res.unwrap();
+    (back.len(), back)
+  }
+
+  async fn udp_recv(sock: &UdpSocket, buf: Vec<u8>) -> (usize, SocketAddr, Vec<u8>) {
+    let BufResult(res, back) = sock.recv_from(buf).await;
+    let (got, from) = res.unwrap();
+    (got, from, back)
   }
 }
-
-/// Bulk one-way stream through one drained connection.
-struct Pipe64k(CompioRt);
-
-impl SyncCase for Pipe64k {
-  const NAME: &'static str = "compio";
-  fn run(&mut self, _iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = compio_spawn(async move {
-        let (mut sock, _) = listener.accept().await.unwrap();
-        sock.set_nodelay(true).unwrap();
-        let mut buf = vec![0_u8; CHUNK];
-        let mut left = TOTAL;
-        while left > 0 {
-          let BufResult(res, back) = sock.read(buf).await;
-          let got = res.unwrap();
-          assert!(got > 0, "unexpected EOF in compio pipe");
-          black_box(back.as_slice());
-          left -= got as u64;
-          buf = back;
-        }
-      });
-      let mut sock = TcpStream::connect(peer).await.unwrap();
-      sock.set_nodelay(true).unwrap();
-      let mut buf = vec![0x22_u8; CHUNK];
-      let mut moved = 0_u64;
-      while moved < TOTAL {
-        let BufResult(res, back) = sock.write_all(buf).await;
-        res.unwrap();
-        moved += CHUNK as u64;
-        buf = back;
-      }
-      server.await.unwrap();
-      TOTAL
-    })
-  }
-}
-
-/// Connect, one exchange and close, the churn scene.
-struct ConnRate(CompioRt);
-
-impl SyncCase for ConnRate {
-  const NAME: &'static str = "compio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = compio_spawn(async move {
-        // One payload buffer serves every accepted connection.
-        let mut buf = vec![0_u8; 1];
-        for _ in 0..iter {
-          let (mut sock, _) = listener.accept().await.unwrap();
-          sock.set_nodelay(true).unwrap();
-          let BufResult(res, back) = sock.read_exact(buf).await;
-          res.unwrap();
-          let BufResult(res, back) = sock.write_all(back).await;
-          res.unwrap();
-          buf = back;
-        }
-      });
-      let mut buf = vec![7_u8; 1];
-      for _ in 0..iter {
-        let mut sock = TcpStream::connect(peer).await.unwrap();
-        sock.set_nodelay(true).unwrap();
-        let BufResult(res, back) = sock.write_all(buf).await;
-        res.unwrap();
-        let BufResult(res, back) = sock.read_exact(back).await;
-        res.unwrap();
-        buf = back;
-      }
-      server.await.unwrap();
-      iter
-    })
-  }
-}
-
-/// UDP request round trip between two bound sockets.
-struct UdpPing(CompioRt);
-
-impl SyncCase for UdpPing {
-  const NAME: &'static str = "compio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let probe = UdpSocket::bind(LOOPBACK).await.unwrap();
-      let echo = UdpSocket::bind(LOOPBACK).await.unwrap();
-      let echo_addr = echo.local_addr().unwrap();
-      let server = compio_spawn(async move {
-        let mut buf = vec![0_u8; MSG];
-        for _ in 0..iter {
-          let BufResult(res, back) = echo.recv_from(buf).await;
-          let (got, from) = res.unwrap();
-          let BufResult(res, back) = echo.send_to(back, from).await;
-          res.unwrap();
-          let _ = got;
-          buf = back;
-        }
-      });
-      let mut buf = vec![0x33_u8; MSG];
-      for _ in 0..iter {
-        let BufResult(res, back) = probe.send_to(buf, echo_addr).await;
-        res.unwrap();
-        let BufResult(res, back) = probe.recv_from(back).await;
-        black_box(res.unwrap());
-        buf = back;
-      }
-      server.await.unwrap();
-      iter
-    })
-  }
-}
-
-/// Unix domain bulk stream through one drained connection.
-#[cfg(unix)]
-struct Uds64k(CompioRt);
 
 #[cfg(unix)]
-impl SyncCase for Uds64k {
-  const NAME: &'static str = "compio";
-  fn run(&mut self, _iter: u64) -> u64 {
-    self.0.drive(async move {
-      let path = uds_path("compio");
-      let _ = remove_file(&path);
-      let listener = UnixListener::bind(&path).await.unwrap();
-      let server_path = path.clone();
-      let server = compio_spawn(async move {
-        let (mut sock, _) = listener.accept().await.unwrap();
-        let mut buf = vec![0_u8; CHUNK];
-        let mut left = TOTAL;
-        while left > 0 {
-          let BufResult(res, back) = sock.read(buf).await;
-          let got = res.unwrap();
-          assert!(got > 0, "unexpected EOF in compio uds pipe");
-          buf = back;
-          black_box(&buf[..got]);
-          left -= got as u64;
-        }
-        let _ = remove_file(&server_path);
-      });
-      let mut sock = UnixStream::connect(&path).await.unwrap();
-      let mut buf = vec![0x44_u8; CHUNK];
-      let mut moved = 0_u64;
-      while moved < TOTAL {
-        let BufResult(res, back) = sock.write_all(buf).await;
-        res.unwrap();
-        buf = back;
-        moved += CHUNK as u64;
-      }
-      server.await.unwrap();
-      TOTAL
-    })
+impl NetUds for CompioNet {
+  type UnixListener = UnixListener;
+  type UnixStream = UnixStream;
+
+  async fn bind_uds(path: &Path) -> UnixListener {
+    UnixListener::bind(path).await.unwrap()
+  }
+
+  async fn accept_uds(listener: &UnixListener) -> UnixStream {
+    listener.accept().await.unwrap().0
+  }
+
+  async fn connect_uds(path: &Path) -> UnixStream {
+    UnixStream::connect(path).await.unwrap()
+  }
+
+  async fn uds_read(stream: &mut UnixStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let BufResult(res, back) = stream.read(buf).await;
+    (res.unwrap(), back)
+  }
+
+  async fn uds_write_all(stream: &mut UnixStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let BufResult(res, back) = stream.write_all(buf).await;
+    res.unwrap();
+    (back.len(), back)
+  }
+
+  fn unlink_uds(path: &Path) {
+    let _ = remove_file(path);
   }
 }
+
+net_cases!(
+  CompioNet,
+  echo64 => Echo64,
+  pipe64k => Pipe64k,
+  conn_rate => ConnRate,
+  udp_ping => UdpPing,
+  #[cfg(unix)]
+  uds64k => Uds64k,
+);
 
 /// Registers the `compio` network scenes.
 pub fn reg(reg: &mut Registry) {
@@ -225,29 +169,27 @@ pub fn reg(reg: &mut Registry) {
     "net/tcp_echo_64b",
     Work::Op,
     vec![("msg_b", MSG as u64)],
-    || Echo64(CompioRt::new()),
+    Echo64::new,
   );
   reg.sync_once(
     "net/tcp_pipe_64k",
     Work::Byte,
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
-    || Pipe64k(CompioRt::new()),
+    Pipe64k::new,
   );
-  reg.sync("net/tcp_conn_rate", Work::Op, Vec::new(), || {
-    ConnRate(CompioRt::new())
-  });
+  reg.sync("net/tcp_conn_rate", Work::Op, Vec::new(), ConnRate::new);
   reg.sync(
     "net/udp_pingpong",
     Work::Op,
     vec![("msg_b", MSG as u64)],
-    || UdpPing(CompioRt::new()),
+    UdpPing::new,
   );
   #[cfg(unix)]
   reg.sync_once(
     "net/uds_echo_64k",
     Work::Byte,
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
-    || Uds64k(CompioRt::new()),
+    Uds64k::new,
   );
   for scene in [
     "net/tcp_echo_multi_64",

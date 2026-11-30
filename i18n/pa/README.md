@@ -44,7 +44,7 @@ Synchronous primitives, DNS resolution, signals, timers ਅਤੇ task spawning 
 
 ## ਵਰਤੋਂ ਅਤੇ ਇੰਟਰਫੇਸ
 
-Task splitting ਅਤੇ architecture evolution [issue](https://atomgit.com/net3/hio/tree/main/issue) 'ਚ ਦੇਖੋ। Façade package ਦਾ package name `hio` ਹੈ, library name `hio` ਹੈ।
+ਟਾਸਕ ਵੰਡ ਅਤੇ ਆਰਕਿਟੈਕਚਰ ਵਿਕਾਸ ਲਈ [issue](https://atomgit.com/net3/hio/tree/main/issue) ਵੇਖੋ। ਗੇਟ ਪੈਕੇਜ ਦਾ ਪੈਕੇਜ ਨਾਮ `hio` ਹੈ, ਲਾਇਬ੍ਰੇਰੀ ਨਾਮ `hio` ਹੈ।
 
 ਫ਼ਸਾਡ ਡਿਫ਼ਾਲਟ ਰੂਪ ਵਿੱਚ ਸਿਰਫ਼ `macro` ਸਮਰੱਥ ਕਰਦਾ ਹੈ; ਹੇਠਾਂ ਦਿੱਤੇ ਇਕ-ਕੋਰ ਉਦਾਹਰਣ ਲਈ `req` ਵਿਸ਼ੇਸ਼ਤਾ ਚਾਲੂ ਕਰਨੀ ਲਾਜ਼ਮੀ ਹੈ (ਜਿਸ ਨਾਲ `tcp`, `dns`, `tls`, `fs` ਆਪਣੇ ਆਪ ਸ਼ਾਮਲ ਹੁੰਦੇ ਹਨ), ਅਤੇ ਬਹੁ-ਕੋਰ ਉਦਾਹਰਣ ਲਈ `tcp` ਚਾਲੂ ਕਰਨਾ ਲਾਜ਼ਮੀ ਹੈ।
 

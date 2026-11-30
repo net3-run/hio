@@ -66,9 +66,6 @@ test-support = []
 name = "signal"
 required-features = ["signal", "test-support"]
 
-[dependencies]
-ihash = "0.2.3"
-
 [dependencies.hio_trait]
 path = "../trait"
 version = "0.1.2"
@@ -86,6 +83,7 @@ version = "0.1.2"
 workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
+ihash = "0.2.3"
 hio_queue = { version = "0.1.1", path = "../queue", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "windows")'.dependencies.windows-sys]

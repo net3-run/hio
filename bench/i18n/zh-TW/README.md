@@ -106,7 +106,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 ./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
 ```
 
-`hyperfine` 優先使用 `sync; echo 3 > /proc/sys/vm/drop_caches` 作為 `--prepare`，核心拒絕時降級為更長預熱；`asm` 建置 `hio --bench audit_atomic` 產物後用 `objdump` 擷取指定符號的機器碼（可用 `--package`/`--bench`/`--example` 更改目標）；`mca` 把同一符號交給 `llvm-mca` 輸出瓶頸表；`strace` 統計 `epoll_wait`/`io_uring_enter`/`read`/`write` 等系統呼叫次數。`--runs` 校驗為正整數、`--warmup` 校驗為非負整數，`--symbol` 逗號過濾後必須至少保留一個符號；僅實際執行的子命令建立對應輸出子目錄。工具要求本機原生編譯；遠端主機目前尚無統一的路由，可自行透過 SSH 在目標機原生執行本腳本（`tool/testRun.js` 等執行封裝暫未接入 `perfAudit.js`，後續再接）。
+`hyperfine` 優先用 `sync; echo 3 > /proc/sys/vm/drop_caches` 作為 `--prepare`，核心拒絕時降級為更長預熱；`asm` 建置 `hio --bench audit_atomic` 產物後用 `objdump` 抽取指定符號的機器碼（可用 `--package`/`--bench`/`--example` 改目標）；`mca` 把同一符號交給 `llvm-mca` 輸出瓶頸表；`strace` 統計 `epoll_wait`/`io_uring_enter`/`read`/`write` 等系統呼叫次數。`--runs` 校驗為正整數、`--warmup` 校驗為非負整數，`--symbol` 逗號過濾後必須至少保留一個符號；僅實際運行的子命令建立對應輸出子目錄。工具要求本機原生編譯；遠端主機目前尚無統一路由，可自行透過 SSH 在目標機原生執行本腳本（`tool/testRun.js` 等運行封裝暫未接入 `perfAudit.js`，後續再接）。
 
 ## 負載無關的每單位工作量
 

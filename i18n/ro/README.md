@@ -44,7 +44,7 @@ Proiectul conține 31 de membri ai spațiului de lucru: 30 de crate nucleu pe ce
 
 ## Utilizare și interfață
 
-Împărțirea sarcinilor și evoluția arhitecturii sunt descrise în [issue](https://atomgit.com/net3/hio/tree/main/issue). Numele pachetului facade este `hio`, iar numele bibliotecii este `hio`.
+Împărțirea sarcinilor și evoluția arhitecturii sunt prezentate în [issue](https://atomgit.com/net3/hio/tree/main/issue). Numele pachetului pentru pachetul fațadă este `hio`, iar numele bibliotecii este `hio`.
 
 Fațada activează implicit doar `macro`; exemplul pentru un singur nucleu de mai jos necesită activarea funcției `req` (care include implicit `tcp`, `dns`, `tls`, `fs`), iar exemplul pentru mai multe nuclee necesită `tcp`.
 

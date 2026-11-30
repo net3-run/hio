@@ -312,7 +312,7 @@ impl UringFile {
   /// Index in the fixed-descriptor table, when the table has room.
   #[inline]
   pub fn fixed_idx(&self) -> Option<u32> {
-    (self.fixed_idx != NO_FIXED_IDX).then_some(self.fixed_idx)
+    decode_fixed_idx(self.fixed_idx)
   }
 
   /// Whether the fixed slot of this handle is registered in the loop.

@@ -44,7 +44,7 @@ O proxecto inclúe 31 membros do espazo de traballo: 30 crates de núcleo nas se
 
 ## Uso e interfaces
 
-A partición de tarefas e a evolución da arquitectura están en [issue](https://atomgit.com/net3/hio/tree/main/issue). O nome do paquete de portadas é `hio` e o nome da biblioteca é `hio`.
+A división de tarefas e a evolución da arquitectura pódense consultar en [issue](https://atomgit.com/net3/hio/tree/main/issue). O nome do paquete de fachada é `hio` e o nome da biblioteca é `hio`.
 
 A fachada só activa `macro` por defecto; o exemplo de un único nucleo de abaixo require activar a característica `req` (que trae implícita `tcp`, `dns`, `tls`, `fs`), e o exemplo multi-nucleo require activar `tcp`.
 

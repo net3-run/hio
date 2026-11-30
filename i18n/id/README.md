@@ -44,7 +44,7 @@ Proyek ini mencakup 31 anggota workspace: 30 crate inti pada enam lapisan dan la
 
 ## Penggunaan dan Antarmuka
 
-Pemisahan tugas dan evolusi arsitektur tersedia di [issue](https://atomgit.com/net3/hio/tree/main/issue). Nama paket fasad adalah `hio`, nama pustakanya adalah `hio`.
+Pemecahan tugas dan evolusi arsitektur dapat dilihat di [issue](https://atomgit.com/net3/hio/tree/main/issue). Paket fasad memiliki nama paket `hio` dan nama pustaka `hio`.
 
 Facade secara default hanya mengaktifkan `macro`; contoh single-core di bawah memerlukan fitur `req` (secara implisit menarik `tcp`, `dns`, `tls`, `fs`), contoh multi-core memerlukan fitur `tcp`.
 

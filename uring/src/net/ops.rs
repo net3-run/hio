@@ -18,7 +18,7 @@ use crate::cancel::BufRawGuard;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::cancel::{CTX_BYTE_CNT, UringOp};
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use crate::cancel::{MAX_RW_LEN, res_len, res_ok};
+use crate::cancel::{MAX_RW_LEN, complete_recv, complete_send, res_ok};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::uring::abi::Sqe;
 #[cfg(any(feature = "tcp", feature = "uds"))]
@@ -61,18 +61,8 @@ impl<B: IoBufMut> UringOp for RecvOp<B> {
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
-    let (guard, fd) = raw;
-    // The completion proves the kernel finished with the descriptor.
-    drop(fd);
-    // SAFETY: `guard` owns the token from one un-restored `into_raw_mut` on
-    // this buffer, and this is its only restore.
-    let mut buf = unsafe { guard.into_buf() };
-    if res >= 0 {
-      // SAFETY: the kernel initialized `res` bytes of the buffer it was
-      // offered, and `res` cannot exceed the capacity handed over.
-      unsafe { buf.set_len(res as usize) };
-    }
-    (res_len(res), buf)
+    // SAFETY: inherited from the trait method contract.
+    unsafe { complete_recv(raw, res) }
   }
 
   #[inline]
@@ -117,13 +107,8 @@ impl<B: IoBuf> UringOp for SendOp<B> {
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
-    let (guard, fd) = raw;
-    // The completion proves the kernel finished with the descriptor.
-    drop(fd);
-    // SAFETY: `guard` owns the token from one un-restored `into_raw` on this
-    // buffer, and this is its only restore.
-    let buf = unsafe { guard.into_buf() };
-    (res_len(res), buf)
+    // SAFETY: inherited from the trait method contract.
+    unsafe { complete_send(raw, res) }
   }
 
   #[inline]

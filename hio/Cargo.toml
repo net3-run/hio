@@ -7,9 +7,8 @@ keywords = ["async", "runtime", "thread-per-core", "io-uring", "kqueue"]
 categories = ["asynchronous", "network-programming"]
 
 [lib]
-# The package name is `hio` because `hio` is taken on crates.io; the
-# library name stays `hio` so every `use hio::...` path and the facade's own
-# documentation remain unchanged.
+# The package and the library share the name `hio`, so every `use hio::...`
+# path and the facade's own documentation remain unchanged.
 name = "hio"
 
 [package.edition]

@@ -44,7 +44,7 @@ Proje 31 iş alanı üyesi içerir: altı katman ve POSIX temel katmanı dahil 3
 
 ## Kullanım ve arabirimler
 
-Görev bölünmesi ve mimari gelişimi [issue](https://atomgit.com/net3/hio/tree/main/issue) adresinde görüntülenir. Geçit paketinin paket adı `hio`, kütüphane adı `hio`'dur.
+Görev bölümü ve mimari evrim için bkz. [issue](https://atomgit.com/net3/hio/tree/main/issue). Fasiat paketi adı `hio`, kütüphane adı `hio`'dur.
 
 Facade varsayılan olarak yalnızca `macro`'yu etkinleştirir; aşağıdaki tek çekirdek örneği için `req` özelliğinin açılması gerekir (gizli olarak `tcp`, `dns`, `tls`, `fs`'i içerir), çok çekirdekli örneği için `tcp` özelliğinin açılması gerekir.
 

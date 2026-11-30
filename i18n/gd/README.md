@@ -44,7 +44,7 @@ Tha 31 ball oisean-obrach aig an obair: 30 crate niùclasach a thaobh siath ìre
 
 ## Cleachdadh is Eadar-aghaidh
 
-Faighnich sgaradh tasgaidh agus leasachadh craoite sa [issue](https://atomgit.com/net3/hio/tree/main/issue). Is e `hio` ainm a' phacaid geata, agus is e `hio` ainm a' leabhair.
+Airson sgaradh nan tasgaidhean agus leasachadh an structair, faic [issue](https://atomgit.com/net3/hio/tree/main/issue). Is e `hio` ainm a' phacaid fhacadh, agus is e `hio` ainm a' leabhair.
 
 Tha an t-aghaidh a' cur an gnìomh `macro` a-mhàin gu àbhaisteach; feumaidh an eisimpleir aon-chnern gu h-ìosal am feart `req` a chur an gnìomh (a' toirt a-steach gu fèin-mhìnic `tcp`, `dns`, `tls`, `fs`); feumaidh an eisimpleir iomadh-chnern `tcp` a chur an gnìomh.
 

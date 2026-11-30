@@ -44,7 +44,7 @@ Projekt sadrži 31 član radnog prostora: šest slojeva i POSIX temeljni sloj č
 
 ## Upotreba i sučelja
 
-Podjela zadataka i evolucija arhitekture pogledajte u [issue](https://atomgit.com/net3/hio/tree/main/issue). Naziv paketa fasade je `hio`, a naziv biblioteke je `hio`.
+Za podjelu zadataka i razvoj arhitekture vidite [issue](https://atomgit.com/net3/hio/tree/main/issue). Naziv gateway paketa je `hio`, a naziv biblioteke je `hio`.
 
 Facade podrazumijevano aktivira samo `macro`; donji jednijeogrinski primjer zahtijeva aktivaciju `req` funkcije (implicitno uvodi `tcp`, `dns`, `tls`, `fs`), multinijeogrinski primjer zahtijeva aktivaciju `tcp`.
 

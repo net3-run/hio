@@ -44,7 +44,7 @@ Ang proyekto ay may 31 miyembro ng workspace: 30 sentral na crate sa anim na ant
 
 ## Paggamit at Interface
 
-Ang pagsasplit ng task at pag-unlad ng arkitektura ay nakikita sa [issue](https://atomgit.com/net3/hio/tree/main/issue). Ang package name ng front-door ay `hio`, at ang lib name ay `hio`.
+Para sa paghahati-hati ng mga gawain at ebolusyon ng arkitektura, tingnan ang [issue](https://atomgit.com/net3/hio/tree/main/issue). Ang pangalan ng package ng facade ay `hio`, at ang pangalan ng library ay `hio`.
 
 Ang facade ay naka-enable lamang ng `macro` sa default; ang single-core na halimbawang nasa ibaba ay nangangailangan ng `req` feature (nag-a-auto-pull ng `tcp`, `dns`, `tls`, `fs`), at ang multi-core na halimbawa ay nangangailangan ng `tcp`.
 

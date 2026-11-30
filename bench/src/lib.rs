@@ -46,7 +46,7 @@ use hio_queue::spin_stats;
 /// be normalised per unit instead of per batch.
 #[cfg(feature = "spin-stats")]
 static RUN_WORK: AtomicU64 = AtomicU64::new(0);
-use sonic_rs::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 
 pub mod base;
 pub(crate) mod case;

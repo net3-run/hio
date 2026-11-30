@@ -44,7 +44,7 @@ Projektet omfatter 31 workspace-medlemmer: seks lag og POSIX-baselag med i alt 3
 
 ## Brug og grænseflader
 
-Task-opdeling og arkitekturevolution ses i [issue](https://atomgit.com/net3/hio/tree/main/issue). Facade-pakkens pagnavn er `hio`, og bibliotekets navn er `hio`.
+Opgaveopdeling og arkitekturudvikling – se [issue](https://atomgit.com/net3/hio/tree/main/issue). Facadepakken har pakkenavnet `hio` og biblioteksnavnet `hio`.
 
 Facaden aktiverer som standard kun `macro`; det nedenstående enkeltkernet-eksempel kræver aktivering af `req`-egenskab (medbringer implicit `tcp`, `dns`, `tls`, `fs`), mens flerkernet-eksemplet kræver aktivering af `tcp`.
 

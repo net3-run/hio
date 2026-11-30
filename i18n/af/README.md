@@ -44,7 +44,7 @@ Die projek bevat 31 werkruimte-lede: 30 kern-krate oor ses vlakke en die POSIX-b
 
 ## Gebruik en koppelvlakke
 
-Sien [issue](https://atomgit.com/net3/hio/tree/main/issue) vir taakopdeling en argitektuur-evolusie. Die pakketnaam van die façade-pakket is `hio`, en die biblioteeknaam is `hio`.
+Vir taakopdeling en argitektuurevolusie, sien [issue](https://atomgit.com/net3/hio/tree/main/issue). Die pakkanaam van 门面包 is `hio`, die biblioteeknaam is `hio`.
 
 Die fasade aktiveer standaard slegs `macro`; die onderstaande enkelkern-voorbeeld vereis die `req`-kenmerk (wat implisiet `tcp`, `dns`, `tls`, `fs` insluit); die meervoudige-kern-voorbeeld vereis `tcp`.
 

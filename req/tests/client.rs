@@ -33,6 +33,7 @@ use hio_req::{
 use hio_tcp::TcpListener;
 use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg, IoError, IoResult};
 use ihash::{HashMap, HashMapExt};
+use serde::{Deserialize, Serialize};
 
 /// Largest slice one server read offers.
 const READ_CHUNK: usize = 4096;
@@ -419,7 +420,7 @@ fn h1_file_body_uses_the_zero_copy_path() {
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "json")]
-#[derive(Debug, PartialEq, sonic_rs::Serialize, sonic_rs::Deserialize)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Payload {
   /// Payload identifier.
   id: u64,

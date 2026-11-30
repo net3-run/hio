@@ -44,7 +44,7 @@ Di projeyê de 31 endamên workspace hene: 30 crate yên bingehîn ji şeş qata
 
 ## Bikaranîn û Rûyên Dervayî
 
-Jihevberdana kar û pêşveçûna pîşesazî li [issue](https://atomgit.com/net3/hio/tree/main/issue) hene. Navê paka fasadê `hio` e, navê kûtîxanê `hio` ye.
+Li ser dabeşkirina karan û pêşveçûna arşîtecture, li [issue](https://atomgit.com/net3/hio/tree/main/issue) binêrin. Navê paka deriyê `hio` ye, navê kûrtexneyê jî `hio` ye.
 
 Bi destpêyî tenê `macro` tê çalakirin; mînakî tenê-komputerê jêra divê taybetmendiya `req` were çalakkirin (bi xweber `tcp`, `dns`, `tls`, `fs` dihîne), mînakî pir-komputerê jêra divê `tcp` were çalakkirin.
 

@@ -37,6 +37,15 @@ use crate::uring::{
 /// The sentinel keeps the field at 4 bytes; `Option<u32>` would take 8.
 pub(crate) const NO_FIXED_IDX: u32 = u32::MAX;
 
+/// Resolves the stored sentinel into the index a handle owns, if any.
+///
+/// Sockets and files keep the same `u32` field, so both handles expose the
+/// index through this one decoder instead of repeating the sentinel test.
+#[inline]
+pub(crate) fn decode_fixed_idx(idx: u32) -> Option<u32> {
+  (idx != NO_FIXED_IDX).then_some(idx)
+}
+
 /// Whether a fixed-descriptor table was registered with the kernel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TableState {

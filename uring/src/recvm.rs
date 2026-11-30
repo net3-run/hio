@@ -14,18 +14,7 @@
 //! the entry once, and a full queue pauses it with an explicit cancel, exactly
 //! like the multishot accept pump.
 
-use std::{
-  cell::{Cell, RefCell},
-  collections::VecDeque,
-  future::Future,
-  io,
-  mem::take,
-  pin::Pin,
-  rc::Rc,
-  sync::atomic::Ordering,
-  task::{Context, Poll, Waker},
-  time::Duration,
-};
+use std::{cell::RefCell, collections::VecDeque, io, mem::take, rc::Rc, task::Waker};
 
 use hio_slab::{GenSlab, ReadyKey, Slab};
 use hio_trait::{IoError, IoResult, text::TXT_POOL_EMPTY};
@@ -33,6 +22,10 @@ use libc::{EINVAL, ENOBUFS, EOPNOTSUPP};
 
 use crate::{
   bufring::PbufRing,
+  multishot::{
+    DropState, MultiShotEntry, MultiShotPump, MultiShotWait, close_state, drop_entries, open_entry,
+    pump_entries, resolve_entries,
+  },
   net::{SharedFd, UringManagedBuf},
   uring::{
     DriverInner, MULTI_READY_MAX,
@@ -204,11 +197,80 @@ impl MultiRecv {
         .map(|code| RecvItem::Err(IoError::from(io::Error::from_raw_os_error(code))))
     }
   }
+}
 
-  /// Whether this entry serves `fd` and `pbuf`.
+impl MultiShotEntry for MultiRecv {
+  type Item = RecvItem;
+  type Outcome = MultiRecvOutcome;
+
   #[inline]
-  fn serves(&self, fd: &SharedFd, pbuf: &Rc<PbufRing>) -> bool {
+  fn entry_serves(&self, fd: &SharedFd, pbuf: &Rc<PbufRing>) -> bool {
     self.fd.as_ref().is_some_and(|cur| cur.eq_slot(fd.slot())) && Rc::ptr_eq(&self.pbuf, pbuf)
+  }
+
+  #[inline]
+  fn entry_owns_slot(&self, slot: u32) -> bool {
+    self.fd.as_ref().is_some_and(|cur| cur.eq_slot(slot))
+  }
+
+  #[inline]
+  fn entry_closing(&self) -> bool {
+    self.closing
+  }
+
+  #[inline]
+  fn take_item(&mut self) -> Option<RecvItem> {
+    self.ready_li.pop_front()
+  }
+
+  #[inline]
+  fn idle(&self) -> Option<MultiRecvOutcome> {
+    self.idle_item().map(MultiRecvOutcome::Item)
+  }
+
+  #[inline]
+  fn arm_wanted(&self) -> bool {
+    self.wants_arm()
+  }
+
+  #[inline]
+  fn parked_waker(&mut self) -> &mut MultiWaker {
+    &mut self.waker
+  }
+
+  fn begin_close(&mut self) -> Option<SharedFd> {
+    self.closing = true;
+    self.fd.take()
+  }
+
+  fn clear_ready(&mut self, out: &mut Vec<Waker>) {
+    // Blocks already selected and queued belong to no caller any more, so they
+    // return to the ring instead of waiting for the cancel's last completion.
+    self.ready_li.clear();
+    self.waker.drain(out);
+  }
+
+  fn close_state(&mut self) -> DropState {
+    close_state(self.armed, &mut self.cancelling)
+  }
+
+  fn build_arm(&mut self, key: ReadyKey) -> Option<Sqe> {
+    let fd = self.fd.as_ref()?;
+    let len = self.pbuf.buf_len().min(i32::MAX as u32);
+    Some(
+      Sqe::prep_recv_select_multi(fd.as_raw_fd(), self.pbuf.bgid(), len, 0, recv_udata(key))
+        .with_maybe_fixed(self.fixed_idx),
+    )
+  }
+
+  #[inline]
+  fn set_armed(&mut self) {
+    self.armed = true;
+  }
+
+  #[inline]
+  fn wrap_item(item: RecvItem) -> MultiRecvOutcome {
+    MultiRecvOutcome::Item(item)
   }
 }
 
@@ -230,121 +292,47 @@ impl DriverInner {
     fixed_idx: Option<u32>,
     pbuf: Rc<PbufRing>,
   ) -> ReadyKey {
-    let key = self.recv_slab.insert(MultiRecv {
-      fd: Some(fd),
-      fixed_idx,
-      pbuf,
-      ready_li: VecDeque::new(),
-      waker: MultiWaker::new(),
-      armed: false,
-      retired: false,
-      cancelling: false,
-      closing: false,
-      paused: false,
-      eof: false,
-      terminal: None,
-    });
-    self.recv_need_arm_li.push(key);
-    key
+    open_entry(
+      &mut self.recv_slab,
+      &mut self.recv_need_arm_li,
+      MultiRecv {
+        fd: Some(fd),
+        fixed_idx,
+        pbuf,
+        ready_li: VecDeque::new(),
+        waker: MultiWaker::new(),
+        armed: false,
+        retired: false,
+        cancelling: false,
+        closing: false,
+        paused: false,
+        eof: false,
+        terminal: None,
+      },
+    )
   }
 
-  /// Removes every entry of `fd`, cancels its kernel operation and hands back
+  /// Removes every entry of `slot`, cancels its kernel operation and hands back
   /// its parked wakers so the caller wakes them outside this borrow.
   pub(crate) fn drop_multi_recv(&mut self, slot: u32) -> Vec<Waker> {
-    let key_li: Vec<ReadyKey> = self
-      .recv_slab
-      .iter()
-      .filter(|(_, entry)| entry.fd.as_ref().is_some_and(|cur| cur.eq_slot(slot)))
-      .map(|(key, _)| key)
-      .collect();
-    let mut out = Vec::new();
-    for key in key_li {
-      let Some(entry) = self.recv_slab.get_mut(key) else {
-        continue;
-      };
-      entry.closing = true;
-      if let Some(fd) = entry.fd.take() {
-        // The reference leaves the entry here, inside the driver borrow, so it
-        // is released into the slot table instead of dropping re-entrantly.
-        drop(fd.release_in(&mut self.fd_slab));
-      }
-      // Blocks already selected and queued belong to no caller any more, so
-      // return them to the ring right here instead of waiting for the cancel's
-      // last completion, which only retires the entry.
-      entry.ready_li.clear();
-      entry.waker.drain(&mut out);
-      if entry.armed {
-        // The kernel still owns this entry, so it stays listed and armed until
-        // the last completion arrives; only then may the block it selected be
-        // released and the provided buffer ring unregistered. A cancel already
-        // in flight covers the entry, and a second one would name a dying
-        // request.
-        if !entry.cancelling {
-          entry.cancelling = true;
-          self.cancel_li.push(recv_udata(key));
-        }
-      } else {
-        // Nothing is in the kernel, so no completion can arrive to retire it.
-        self.recv_slab.remove(key);
-      }
-    }
-    out
+    drop_entries(
+      &mut self.recv_slab,
+      &mut self.fd_slab,
+      &mut self.cancel_li,
+      slot,
+      recv_udata,
+    )
   }
 
   /// Arms every multishot receive entry the dirty queue still names.
   pub(crate) fn pump_multi_recv(&mut self) {
-    // Blocks returned by dropped managed buffers may still be unpublished; one
-    // tail store per turn covers the whole burst before the next submission. A
-    // loop without a pending tail pays no weak-upgrade walk at all.
-    if self.pbuf_tail_dirty.load(Ordering::Relaxed) > 0 {
-      for weak in &self.pbuf_ring_li {
-        if let Some(pbuf) = weak.upgrade() {
-          pbuf.flush_tail();
-        }
-      }
-    }
-    if self.recv_need_arm_li.is_empty() {
-      return;
-    }
-    if self.ring.sq_free() == 0 {
-      let _ = self.ring.submit_and_wait(0, Some(Duration::ZERO));
-    }
-    let DriverInner {
-      recv_slab,
-      recv_need_arm_li,
-      ring,
-      ..
-    } = self;
-    while !recv_need_arm_li.is_empty() {
-      let key = recv_need_arm_li[0];
-      let Some(entry) = recv_slab.get(key) else {
-        recv_need_arm_li.swap_remove(0);
-        continue;
-      };
-      if !entry.wants_arm() {
-        recv_need_arm_li.swap_remove(0);
-        continue;
-      }
-      if ring.sq_free() == 0 {
-        // The remaining dirty entries stay queued for the next turn.
-        break;
-      }
-      let Some(fd) = entry.fd.as_ref() else {
-        recv_need_arm_li.swap_remove(0);
-        continue;
-      };
-      let len = entry.pbuf.buf_len().min(i32::MAX as u32);
-      let sqe =
-        Sqe::prep_recv_select_multi(fd.as_raw_fd(), entry.pbuf.bgid(), len, 0, recv_udata(key))
-          .with_maybe_fixed(entry.fixed_idx);
-      if ring.push_sqe(sqe).is_err() {
-        break;
-      }
-      if let Some(entry) = recv_slab.get_mut(key) {
-        entry.armed = true;
-      }
-      recv_need_arm_li.swap_remove(0);
-    }
+    pump_entries(
+      &mut self.recv_slab,
+      &mut self.recv_need_arm_li,
+      &mut self.ring,
+      &self.pbuf_tail_dirty,
+      &self.pbuf_ring_li,
+    );
   }
 }
 
@@ -482,160 +470,95 @@ pub(crate) fn apply_recv_completion(
 /// queued outcome or parks on the entry. Dropping this future leaves the armed
 /// entry alive, so a block the kernel already selected still reaches the next
 /// caller instead of being lost.
-pub(crate) struct MultiRecvWait<'a> {
-  /// Loop that owns the connection and its entries.
-  driver: &'a Rc<RefCell<DriverInner>>,
-  /// Connected descriptor shared with the handle.
-  fd: SharedFd,
-  /// Fixed-table index of the connection, when it owns one.
-  fixed_idx: Option<u32>,
-  /// Ring the selected blocks come from.
-  pbuf: Rc<PbufRing>,
-  /// Handle-cached receive identifier, so a later future resolves in O(1).
-  cache: &'a Cell<u64>,
-  /// Whether this future already created or joined the entry.
-  joined: bool,
-  /// Slot key of the entry this future joined.
-  key: Option<ReadyKey>,
-  /// Token of this caller's waker in the entry, removed when it is dropped.
-  parked: Option<u64>,
-}
+pub(crate) type MultiRecvWait<'a> = MultiShotWait<'a, RecvPump>;
 
-impl<'a> MultiRecvWait<'a> {
-  /// Builds a wait for the next block of `fd`.
+/// Stream-receive protocol the shared multishot skeleton drives.
+pub(crate) struct RecvPump;
+
+impl MultiShotPump for RecvPump {
+  type Entry = MultiRecv;
+  type Outcome = MultiRecvOutcome;
+
   #[inline]
-  pub(crate) fn new(
-    driver: &'a Rc<RefCell<DriverInner>>,
+  fn form_off(_inner: &DriverInner) -> bool {
+    false
+  }
+
+  #[inline]
+  fn off_outcome() -> Option<MultiRecvOutcome> {
+    None
+  }
+
+  #[inline]
+  fn resolve(
+    inner: &DriverInner,
+    cached: u64,
+    fd: &SharedFd,
+    pbuf: &Rc<PbufRing>,
+  ) -> Option<ReadyKey> {
+    resolve_entries(&inner.recv_slab, cached, UDATA_RECV_BASE, fd, pbuf)
+  }
+
+  #[inline]
+  fn entry_holds(inner: &DriverInner, fd: &SharedFd) -> bool {
+    inner
+      .recv_slab
+      .iter()
+      .any(|(_, entry)| entry.entry_owns_slot(fd.slot()))
+  }
+
+  #[inline]
+  fn open(
+    inner: &mut DriverInner,
     fd: SharedFd,
     fixed_idx: Option<u32>,
     pbuf: Rc<PbufRing>,
-    cache: &'a Cell<u64>,
-  ) -> Self {
-    Self {
-      driver,
-      fd,
-      fixed_idx,
-      pbuf,
-      cache,
-      joined: false,
-      key: None,
-      parked: None,
-    }
+  ) -> ReadyKey {
+    inner.open_multi_recv(fd, fixed_idx, pbuf)
   }
-}
 
-impl Future for MultiRecvWait<'_> {
-  type Output = MultiRecvOutcome;
-
-  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-    let this = self.get_mut();
-    let mut inner = this.driver.borrow_mut();
-    let key = match this.key {
-      Some(key) => key,
-      None => {
-        match resolve_entry(&inner, this.cache.get(), &this.fd, &this.pbuf) {
-          Some(key) => key,
-          None if !this.joined => {
-            // A second pool may already have armed this connection; two
-            // multishot entries on one socket would compete for the same
-            // stream.
-            if inner.recv_slab.iter().any(|(_, entry)| {
-              entry
-                .fd
-                .as_ref()
-                .is_some_and(|fd| fd.eq_slot(this.fd.slot()))
-            }) {
-              return Poll::Ready(MultiRecvOutcome::Busy);
-            }
-            this.joined = true;
-            let fd = this.fd.clone_in(&mut inner);
-            let key = inner.open_multi_recv(fd, this.fixed_idx, Rc::clone(&this.pbuf));
-            this.cache.set(recv_udata(key));
-            key
-          }
-          // A close removed the entry while this caller was parked.
-          None => return Poll::Ready(MultiRecvOutcome::Closed),
-        }
-      }
-    };
-    this.key = Some(key);
-    let mut rearm = false;
-    let mut ready = None;
-    let paused = {
-      let Some(entry) = inner.recv_slab.get_mut(key) else {
-        this.parked = None;
-        return Poll::Ready(MultiRecvOutcome::Closed);
-      };
-      if entry.closing {
-        this.parked = None;
-        return Poll::Ready(MultiRecvOutcome::Closed);
-      }
-      if let Some(item) = entry.ready_li.pop_front() {
-        rearm = entry.wants_arm();
-        ready = Some(item);
-        false
-      } else {
-        // A caller asking again after the ring ran dry re-arms the entry; any
-        // single-shot receive that served the previous call has already
-        // finished. The pause survives the completion that reported it, so the
-        // fallback and the entry never compete for the same stream.
-        if let Some(item) = entry.idle_item() {
-          ready = Some(item);
-          false
-        } else {
-          take(&mut entry.paused)
-        }
-      }
-    };
-    if rearm || paused {
-      inner.recv_need_arm_li.push(key);
-    }
-    if let Some(item) = ready {
-      this.parked = None;
-      return Poll::Ready(MultiRecvOutcome::Item(item));
-    }
-    let Some(entry) = inner.recv_slab.get_mut(key) else {
-      this.parked = None;
-      return Poll::Ready(MultiRecvOutcome::Closed);
-    };
-    entry.waker.park_next(&mut this.parked, cx.waker());
-    Poll::Pending
+  #[inline]
+  fn queue_arm(inner: &mut DriverInner, key: ReadyKey) {
+    inner.recv_need_arm_li.push(key);
   }
-}
 
-/// Resolves the entry of `fd` and `pbuf`, preferring the handle's cached key.
-fn resolve_entry(
-  inner: &DriverInner,
-  cached: u64,
-  fd: &SharedFd,
-  pbuf: &Rc<PbufRing>,
-) -> Option<ReadyKey> {
-  if cached != 0 {
-    let key = recv_key(cached);
-    if inner
-      .recv_slab
-      .get(key)
-      .is_some_and(|entry| entry.serves(fd, pbuf))
-    {
-      return Some(key);
-    }
+  #[inline]
+  fn entry_mut(inner: &mut DriverInner, key: ReadyKey) -> Option<&mut MultiRecv> {
+    inner.recv_slab.get_mut(key)
   }
-  inner
-    .recv_slab
-    .iter()
-    .find_map(|(key, entry)| entry.serves(fd, pbuf).then_some(key))
-}
 
-impl Drop for MultiRecvWait<'_> {
-  fn drop(&mut self) {
-    let Some(token) = self.parked.take() else {
-      return;
-    };
-    let Some(key) = self.key else {
-      return;
-    };
+  #[inline]
+  fn pack(key: ReadyKey) -> u64 {
+    recv_udata(key)
+  }
+
+  #[inline]
+  fn arm_on_pop(entry: &MultiRecv, _off: bool) -> bool {
+    entry.arm_wanted()
+  }
+
+  #[inline]
+  fn empty(entry: &mut MultiRecv, _off: bool) -> (bool, Option<MultiRecvOutcome>) {
+    // A caller asking again after the ring ran dry re-arms the entry; any
+    // single-shot receive that served the previous call has already finished.
+    // The pause survives the completion that reported it, so the fallback and
+    // the entry never compete for the same stream.
+    (take(&mut entry.paused), None)
+  }
+
+  #[inline]
+  fn busy_outcome() -> MultiRecvOutcome {
+    MultiRecvOutcome::Busy
+  }
+
+  #[inline]
+  fn closed_outcome() -> MultiRecvOutcome {
+    MultiRecvOutcome::Closed
+  }
+
+  fn unpark(driver: &Rc<RefCell<DriverInner>>, key: ReadyKey, token: u64) {
     release_parked(
-      self.driver,
+      driver,
       key,
       token,
       |inner, key| inner.recv_slab.get_mut(key).map(|entry| &mut entry.waker),

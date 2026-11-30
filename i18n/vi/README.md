@@ -44,7 +44,7 @@ Dự án bao gồm 31 thành viên workspace: sáu tầng cùng tầng nền POS
 
 ## Sử dụng và giao diện
 
-Việc chia nhỏ nhiệm vụ và diễn tiến kiến trúc xem tại [issue](https://atomgit.com/net3/hio/tree/main/issue). Tên gói của gói facade là `hio`, tên thư viện là `hio`.
+Phân chia nhiệm vụ và diễn tiến kiến trúc xem [issue](https://atomgit.com/net3/hio/tree/main/issue). Tên gói của gói facade là `hio`, tên thư viện là `hio`.
 
 Facade mặc định chỉ kích hoạt `macro`; ví dụ đơn nhân bên dưới cần bật feature `req` (kéo theo ngầm `tcp`, `dns`, `tls`, `fs`), ví dụ đa nhân cần bật `tcp`.
 

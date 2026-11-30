@@ -34,26 +34,18 @@ proc = ["hio_posix/proc"]
 tty = ["hio_posix/tty"]
 signal = ["hio_posix/signal", "dep:parking_lot"]
 
-[dependencies]
-hio_reactor = { version = "0.1.1", path = "../reactor" }
-
 [dependencies.hio_trait]
 path = "../trait"
 version = "0.1.2"
 features = ["std"]
 
-[dependencies.hio_slab]
-path = "../slab"
-version = "0.1.2"
-
-[dependencies.hio_buf]
-path = "../buf"
-version = "0.1.2"
-
 [lints]
 workspace = true
 
 [target."cfg(target_os = \"macos\")".dependencies]
+hio_reactor = { version = "0.1.1", path = "../reactor" }
+hio_slab = { version = "0.1.2", path = "../slab" }
+hio_buf = { version = "0.1.2", path = "../buf" }
 ihash = "0.2.3"
 libc = "0.2.191"
 parking_lot = { version = "0.12.5", optional = true }

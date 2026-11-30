@@ -1,345 +1,158 @@
-//! `tokio` current-thread implementation of the network scenes.
-
-use std::{hint::black_box, net};
+//! `tokio` current-thread adapter of the runtime-neutral network scenes.
 
 #[cfg(unix)]
-use tokio::fs::remove_file;
+use std::{fs::remove_file, path::Path};
+use std::{future::Future, net::SocketAddr};
+
 #[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
 use tokio::{
   io::{AsyncReadExt, AsyncWriteExt},
   net::{TcpListener, TcpStream, UdpSocket},
-  task::spawn_local,
+  task::{JoinHandle, spawn_local},
 };
 
-use super::{BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL};
+#[cfg(unix)]
+use super::scene::NetUds;
+use super::{
+  BATCH_PKT, CHUNK, LOOPBACK, MSG, MULTI_CONN, PROXY_CHUNK, TOTAL,
+  scene::{self, NetRt, net_cases},
+};
 use crate::{
   Registry,
-  base::{Drive, SyncCase, Work},
+  base::{Drive, JoinDrop, SyncCase, Work},
   rt::tokio_rt::TokioCt,
 };
 
-/// Sequential request round trip over one echo connection.
-struct Echo64(TokioCt);
+/// `tokio` current-thread runtime.
+struct TokioNet;
 
-impl SyncCase for Echo64 {
+impl NetRt for TokioNet {
   const NAME: &'static str = "tokio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = spawn_local(async move {
-        let (mut sock, _) = listener.accept().await.unwrap();
-        sock.set_nodelay(true).unwrap();
-        let mut buf = vec![0_u8; MSG];
-        for _ in 0..iter {
-          sock.read_exact(&mut buf).await.unwrap();
-          sock.write_all(&buf).await.unwrap();
-        }
-      });
-      let mut sock = TcpStream::connect(peer).await.unwrap();
-      sock.set_nodelay(true).unwrap();
-      let buf = vec![0x11_u8; MSG];
-      let mut back = vec![0_u8; MSG];
-      for _ in 0..iter {
-        sock.write_all(&buf).await.unwrap();
-        sock.read_exact(&mut back).await.unwrap();
-      }
-      black_box(&back);
-      server.await.unwrap();
-      iter
-    })
+  type Rt = TokioCt;
+  type TcpListener = TcpListener;
+  type TcpStream = TcpStream;
+  type Udp = UdpSocket;
+  type Join = JoinDrop<JoinHandle<()>>;
+
+  fn rt() -> TokioCt {
+    TokioCt::real()
   }
-}
 
-/// Bulk one-way stream through one drained connection.
-struct Pipe64k(TokioCt);
-
-impl SyncCase for Pipe64k {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, _iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = spawn_local(async move {
-        let (mut sock, _) = listener.accept().await.unwrap();
-        let mut buf = vec![0_u8; CHUNK];
-        let mut left = TOTAL;
-        while left > 0 {
-          let got = sock.read(&mut buf).await.unwrap();
-          assert!(got > 0, "unexpected EOF in tokio pipe");
-          black_box(&buf[..got]);
-          left -= got as u64;
-        }
-      });
-      let mut sock = TcpStream::connect(peer).await.unwrap();
-      sock.set_nodelay(true).unwrap();
-      let buf = vec![0x22_u8; CHUNK];
-      for _ in 0..TOTAL / CHUNK as u64 {
-        sock.write_all(&buf).await.unwrap();
-      }
-      server.await.unwrap();
-      TOTAL
-    })
+  fn drive<F: Future<Output = u64> + 'static>(rt: &mut TokioCt, fut: F) -> u64 {
+    Drive::drive(rt, fut)
   }
-}
 
-/// Connect, one exchange and close, the churn scene.
-struct ConnRate(TokioCt);
-
-impl SyncCase for ConnRate {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = spawn_local(async move {
-        for _ in 0..iter {
-          let (mut sock, _) = listener.accept().await.unwrap();
-          sock.set_nodelay(true).unwrap();
-          let mut buf = [0_u8; 1];
-          sock.read_exact(&mut buf).await.unwrap();
-          sock.write_all(&buf).await.unwrap();
-        }
-      });
-      let mut buf = [7_u8; 1];
-      for _ in 0..iter {
-        let mut sock = TcpStream::connect(peer).await.unwrap();
-        sock.set_nodelay(true).unwrap();
-        sock.write_all(&buf).await.unwrap();
-        sock.read_exact(&mut buf).await.unwrap();
-      }
-      server.await.unwrap();
-      iter
-    })
-  }
-}
-
-/// UDP request round trip between two bound sockets.
-struct UdpPing(TokioCt);
-
-impl SyncCase for UdpPing {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let probe = UdpSocket::bind(LOOPBACK).await.unwrap();
-      let echo = UdpSocket::bind(LOOPBACK).await.unwrap();
-      let echo_addr = echo.local_addr().unwrap();
-      let server = spawn_local(async move {
-        let mut buf = vec![0_u8; MSG];
-        for _ in 0..iter {
-          let (got, from) = echo.recv_from(&mut buf).await.unwrap();
-          echo.send_to(&buf[..got], from).await.unwrap();
-        }
-      });
-      let buf = vec![0x33_u8; MSG];
-      let mut back = vec![0_u8; MSG];
-      for _ in 0..iter {
-        probe.send_to(&buf, echo_addr).await.unwrap();
-        probe.recv_from(&mut back).await.unwrap();
-      }
-      black_box(&back);
-      server.await.unwrap();
-      iter
-    })
-  }
-}
-
-/// Unix domain bulk echo over one connection.
-#[cfg(unix)]
-struct Uds64k(TokioCt);
-
-#[cfg(unix)]
-impl SyncCase for Uds64k {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, _iter: u64) -> u64 {
-    self.0.drive(async move {
-      let path = super::uds_path("tokio");
-      let _ = remove_file(&path).await;
-      let listener = UnixListener::bind(&path).unwrap();
-      let server = spawn_local(async move {
-        let (mut sock, _) = listener.accept().await.unwrap();
-        let mut buf = vec![0_u8; CHUNK];
-        let mut left = TOTAL;
-        while left > 0 {
-          let got = sock.read(&mut buf).await.unwrap();
-          assert!(got > 0, "unexpected EOF in tokio pipe");
-          black_box(&buf[..got]);
-          left -= got as u64;
-        }
-      });
-      let mut sock = UnixStream::connect(&path).await.unwrap();
-      let buf = vec![0x44_u8; CHUNK];
-      for _ in 0..TOTAL / CHUNK as u64 {
-        sock.write_all(&buf).await.unwrap();
-      }
-      server.await.unwrap();
-      let _ = remove_file(&path).await;
-      TOTAL
-    })
-  }
-}
-
-/// Sixty-four concurrent echo connections, one round trip each per iteration.
-struct EchoMulti64(TokioCt);
-
-impl SyncCase for EchoMulti64 {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let listener = TcpListener::bind(LOOPBACK).await.unwrap();
-      let peer = listener.local_addr().unwrap();
-      let server = spawn_local(async move {
-        let mut handle_li = Vec::with_capacity(MULTI_CONN);
-        for _ in 0..MULTI_CONN {
-          let (mut sock, _) = listener.accept().await.unwrap();
-          sock.set_nodelay(true).unwrap();
-          handle_li.push(spawn_local(async move {
-            let mut buf = [0_u8; MSG];
-            for _ in 0..iter {
-              sock.read_exact(&mut buf).await.unwrap();
-              sock.write_all(&buf).await.unwrap();
-            }
-          }));
-        }
-        for handle in handle_li {
-          handle.await.unwrap();
-        }
-      });
-      let mut handle_li = Vec::with_capacity(MULTI_CONN);
-      for _ in 0..MULTI_CONN {
-        handle_li.push(spawn_local(async move {
-          let mut sock = TcpStream::connect(peer).await.unwrap();
-          sock.set_nodelay(true).unwrap();
-          let buf = [0x31_u8; MSG];
-          let mut back = [0_u8; MSG];
-          for _ in 0..iter {
-            sock.write_all(&buf).await.unwrap();
-            sock.read_exact(&mut back).await.unwrap();
-          }
-          black_box(back);
-        }));
-      }
-      for handle in handle_li {
-        handle.await.unwrap();
-      }
-      server.await.unwrap();
-      iter * MULTI_CONN as u64
-    })
-  }
-}
-
-/// L4 stream proxy moving 4 KiB frames between client and backend.
-///
-/// The row is skipped on Windows (issue 197), so the types are gated with it.
-#[cfg(not(windows))]
-struct TcpProxy4k {
-  backend: net::TcpListener,
-  proxy: net::TcpListener,
-  rt: TokioCt,
-}
-
-#[cfg(not(windows))]
-impl TcpProxy4k {
-  fn new() -> Self {
-    let backend = net::TcpListener::bind(LOOPBACK).unwrap();
-    backend.set_nonblocking(true).unwrap();
-    let proxy = net::TcpListener::bind(LOOPBACK).unwrap();
-    proxy.set_nonblocking(true).unwrap();
-    Self {
-      backend,
-      proxy,
-      rt: TokioCt::real(),
+  fn spawn(fut: impl Future<Output = ()> + 'static) -> Self::Join {
+    JoinDrop {
+      join: spawn_local(fut),
     }
   }
-}
 
-#[cfg(not(windows))]
-impl SyncCase for TcpProxy4k {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, iter: u64) -> u64 {
-    let backend_std = self.backend.try_clone().unwrap();
-    let proxy_std = self.proxy.try_clone().unwrap();
-    self.rt.drive(async move {
-      let backend_listener = TcpListener::from_std(backend_std).unwrap();
-      let backend_addr = backend_listener.local_addr().unwrap();
-      let proxy_listener = TcpListener::from_std(proxy_std).unwrap();
-      let proxy_addr = proxy_listener.local_addr().unwrap();
-      let backend = spawn_local(async move {
-        let (mut sock, _) = backend_listener.accept().await.unwrap();
-        sock.set_nodelay(true).unwrap();
-        let mut buf = vec![0_u8; PROXY_CHUNK];
-        for _ in 0..iter {
-          sock.read_exact(&mut buf).await.unwrap();
-          sock.write_all(&buf).await.unwrap();
-        }
-      });
-      let proxy = spawn_local(async move {
-        let (mut client, _) = proxy_listener.accept().await.unwrap();
-        client.set_nodelay(true).unwrap();
-        let mut upstream = TcpStream::connect(backend_addr).await.unwrap();
-        upstream.set_nodelay(true).unwrap();
-        let mut buf = vec![0_u8; PROXY_CHUNK];
-        for _ in 0..iter {
-          client.read_exact(&mut buf).await.unwrap();
-          upstream.write_all(&buf).await.unwrap();
-          upstream.read_exact(&mut buf).await.unwrap();
-          client.write_all(&buf).await.unwrap();
-        }
-      });
-      let mut sock = TcpStream::connect(proxy_addr).await.unwrap();
-      sock.set_nodelay(true).unwrap();
-      let buf = vec![0x41_u8; PROXY_CHUNK];
-      let mut back = vec![0_u8; PROXY_CHUNK];
-      for _ in 0..iter {
-        sock.write_all(&buf).await.unwrap();
-        sock.read_exact(&mut back).await.unwrap();
-        assert_eq!(back[0], 0x41, "proxy payload");
-      }
-      proxy.await.unwrap();
-      backend.await.unwrap();
-      iter
-    })
+  async fn bind_tcp() -> TcpListener {
+    TcpListener::bind(LOOPBACK).await.unwrap()
+  }
+
+  fn tcp_addr(listener: &TcpListener) -> SocketAddr {
+    listener.local_addr().unwrap()
+  }
+
+  async fn accept_tcp(listener: &TcpListener) -> TcpStream {
+    listener.accept().await.unwrap().0
+  }
+
+  async fn connect_tcp(addr: SocketAddr) -> TcpStream {
+    TcpStream::connect(addr).await.unwrap()
+  }
+
+  fn nodelay(stream: &TcpStream, on: bool) {
+    stream.set_nodelay(on).unwrap();
+  }
+
+  async fn read(stream: &mut TcpStream, mut buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let got = stream.read(&mut buf).await.unwrap();
+    (got, buf)
+  }
+
+  async fn read_exact(stream: &mut TcpStream, mut buf: Vec<u8>) -> (usize, Vec<u8>) {
+    stream.read_exact(&mut buf).await.unwrap();
+    (buf.len(), buf)
+  }
+
+  async fn write_all(stream: &mut TcpStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    stream.write_all(&buf).await.unwrap();
+    (buf.len(), buf)
+  }
+
+  async fn bind_udp() -> UdpSocket {
+    UdpSocket::bind(LOOPBACK).await.unwrap()
+  }
+
+  fn udp_addr(sock: &UdpSocket) -> SocketAddr {
+    sock.local_addr().unwrap()
+  }
+
+  async fn udp_send(
+    sock: &UdpSocket,
+    buf: Vec<u8>,
+    len: usize,
+    to: SocketAddr,
+  ) -> (usize, Vec<u8>) {
+    sock.send_to(&buf[..len], to).await.unwrap();
+    (len, buf)
+  }
+
+  async fn udp_recv(sock: &UdpSocket, mut buf: Vec<u8>) -> (usize, SocketAddr, Vec<u8>) {
+    let (got, from) = sock.recv_from(&mut buf).await.unwrap();
+    (got, from, buf)
   }
 }
 
-/// Sixty-four-datagram UDP batches echoed back to the sender.
-struct UdpBatch64(TokioCt);
+#[cfg(unix)]
+impl NetUds for TokioNet {
+  type UnixListener = UnixListener;
+  type UnixStream = UnixStream;
 
-impl SyncCase for UdpBatch64 {
-  const NAME: &'static str = "tokio";
-  fn run(&mut self, iter: u64) -> u64 {
-    self.0.drive(async move {
-      let probe = UdpSocket::bind(LOOPBACK).await.unwrap();
-      let echo = UdpSocket::bind(LOOPBACK).await.unwrap();
-      let echo_addr = echo.local_addr().unwrap();
-      let server = spawn_local(async move {
-        let mut buf = [0_u8; MSG];
-        for _ in 0..iter {
-          for _ in 0..BATCH_PKT {
-            let (got, from) = echo.recv_from(&mut buf).await.unwrap();
-            echo.send_to(&buf[..got], from).await.unwrap();
-          }
-        }
-      });
-      let buf = [0x55_u8; MSG];
-      let mut back = [0_u8; MSG];
-      for _ in 0..iter {
-        for _ in 0..BATCH_PKT {
-          probe.send_to(&buf, echo_addr).await.unwrap();
-        }
-        let mut got = 0_usize;
-        while got < BATCH_PKT {
-          let (cnt, _) = probe.recv_from(&mut back).await.unwrap();
-          assert_eq!(cnt, MSG, "udp batch payload");
-          got += 1;
-        }
-      }
-      server.await.unwrap();
-      iter * BATCH_PKT as u64
-    })
+  async fn bind_uds(path: &Path) -> UnixListener {
+    UnixListener::bind(path).unwrap()
+  }
+
+  async fn accept_uds(listener: &UnixListener) -> UnixStream {
+    listener.accept().await.unwrap().0
+  }
+
+  async fn connect_uds(path: &Path) -> UnixStream {
+    UnixStream::connect(path).await.unwrap()
+  }
+
+  async fn uds_read(stream: &mut UnixStream, mut buf: Vec<u8>) -> (usize, Vec<u8>) {
+    let got = stream.read(&mut buf).await.unwrap();
+    (got, buf)
+  }
+
+  async fn uds_write_all(stream: &mut UnixStream, buf: Vec<u8>) -> (usize, Vec<u8>) {
+    stream.write_all(&buf).await.unwrap();
+    (buf.len(), buf)
+  }
+
+  fn unlink_uds(path: &Path) {
+    let _ = remove_file(path);
   }
 }
+
+net_cases!(
+  TokioNet,
+  echo64 => Echo64,
+  pipe64k => Pipe64k,
+  conn_rate => ConnRate,
+  udp_ping => UdpPing,
+  echo_multi64 => EchoMulti64,
+  #[cfg(not(windows))]
+  tcp_proxy4k => TcpProxy4k,
+  udp_batch64 => UdpBatch64,
+  #[cfg(unix)]
+  uds64k => Uds64k,
+);
 
 /// Registers the `tokio` network scenes.
 pub fn reg(reg: &mut Registry) {
@@ -347,32 +160,29 @@ pub fn reg(reg: &mut Registry) {
     "net/tcp_echo_64b",
     Work::Op,
     vec![("msg_b", MSG as u64)],
-    || Echo64(TokioCt::real()),
+    Echo64::new,
   );
   reg.sync_once(
     "net/tcp_pipe_64k",
     Work::Byte,
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
-    || Pipe64k(TokioCt::real()),
+    Pipe64k::new,
   );
-  reg.sync("net/tcp_conn_rate", Work::Op, Vec::new(), || {
-    ConnRate(TokioCt::real())
-  });
+  reg.sync("net/tcp_conn_rate", Work::Op, Vec::new(), ConnRate::new);
   reg.sync(
     "net/udp_pingpong",
     Work::Op,
     vec![("msg_b", MSG as u64)],
-    || UdpPing(TokioCt::real()),
+    UdpPing::new,
   );
   reg.sync(
     "net/tcp_echo_multi_64",
     Work::Op,
     vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
-    || EchoMulti64(TokioCt::real()),
+    EchoMulti64::new,
   );
-  // The std-listener to tokio-listener conversion deadlocks on Windows: the
-  // row hangs after its first iteration and stalls the whole matrix (issue
-  // 197). The row is recorded as unavailable there so parity stays stable.
+  // The row is recorded as unavailable on Windows, where the native listener
+  // registration used to hang after the first iteration (issue 197).
   #[cfg(not(windows))]
   reg.sync(
     "net/tcp_proxy_4k",
@@ -392,14 +202,14 @@ pub fn reg(reg: &mut Registry) {
     "net/udp_batch_64",
     Work::Msg,
     vec![("msg_b", MSG as u64), ("batch", BATCH_PKT as u64)],
-    || UdpBatch64(TokioCt::real()),
+    UdpBatch64::new,
   );
   #[cfg(unix)]
   reg.sync_once(
     "net/uds_echo_64k",
     Work::Byte,
     vec![("chunk_b", CHUNK as u64), ("total_b", TOTAL)],
-    || Uds64k(TokioCt::real()),
+    Uds64k::new,
   );
   reg.skip(
     "net/tcp_echo_mesh",

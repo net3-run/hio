@@ -44,7 +44,7 @@ Cuimsíonn an tionscadal 31 ball oibreacháin: 30 crate lárnúil trasna na sé 
 
 ## Úsáid agus eangair
 
-Féach [issue](https://atomgit.com/net3/hio/tree/main/issue) le haghaidh miondealú na dtascanna agus éabhlóid na hailtireachta. Is é `hio` ainm phacáiste an chrsata facáide, agus is é `hio` ainm na leabharlainne.
+Féach [issue](https://atomgit.com/net3/hio/tree/main/issue) chun miondealú na dtascanna agus éabhlóid na hailtireachta a fheiceáil. Is é `hio` ainm an phacáiste façade, agus is é `hio` ainm na leabharlainne.
 
 Ní chumasaíonn an façád ach `macro` de réir réamhshocraithe; teastaíonn gné `req` ón sampla aonchroí thíos (tagann `tcp`, `dns`, `tls` agus `fs` isteach go hintuigthe léi), agus teastaíonn `tcp` ón sampla ilchroí.
 

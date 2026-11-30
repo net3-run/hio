@@ -9,25 +9,31 @@ members = [
   "buf",
   "queue",
 
-  # Layer 2.5: POSIX base shared by the Linux and macOS backends, the Linux-only
-  # OS primitives shared by both Linux loops, the blocking file engine and the
-  # readiness engine both POSIX loops plug into.
+  # Layer 2.5a: POSIX base shared by the Linux and macOS backends.
   "posix",
+
+  # Layer 2.5b: Linux-only OS primitives shared by both Linux loops, the
+  # blocking file engine and the readiness engine both POSIX loops plug into.
   "linux_sys",
   "fsblock",
   "reactor",
 
-  # Layer 3: isolated operating-system backend and chaos mock.
+  # Layer 3a: isolated operating-system backend and chaos mock.
   "uring",
-  "linux",
   "epoll",
   "mac",
   "win",
   "mock",
   "bare",
 
-  # Layer 4: single-core scheduling and communication kernel.
+  # Layer 3b: Linux selector that forwards to the completion or readiness
+  # backend above.
+  "linux",
+
+  # Layer 4a: single-core scheduler.
   "exec",
+
+  # Layer 4b: communication kernel.
   "sync",
   "mesh",
   "chan",
@@ -45,14 +51,11 @@ members = [
 
   # Layer 6: proc-macro library and static assembly facade.
   "macro",
-  "runtime",
+  "hio",
 
   # Cross-runtime benchmark suite of the components above.
   "bench",
 ]
-
-[workspace.metadata.cargo-shear]
-ignored = ["serde"]
 
 # Members carry their own `version`: each crate is released and bumped on its
 # own, so this table deliberately has no `version` key for them to inherit.

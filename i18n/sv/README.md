@@ -44,7 +44,7 @@ Projektet har 31 medlemmar i arbetsytan: de sex lagren och POSIX-baslagret omfat
 
 ## Användning och gränssnitt
 
-Uppgiftsuppdelning och arkitekturutveckling – se [issue](https://atomgit.com/net3/hio/tree/main/issue). Facadepakets paketnamn är `hio`, biblioteksnamnet är `hio`.
+Uppdelning av uppgifter och arkitekturutveckling – se [issue](https://atomgit.com/net3/hio/tree/main/issue). Fassadpaketets paketnamn är `hio`, och biblioteksnamnet är `hio`.
 
 Fasaden aktiverar som standard endast `macro`; det enkärniga exemplet nedan kräver att `req`-funktionen aktiveras (vilket implicit tar med `tcp`, `dns`, `tls` och `fs`), medan det flerkärniga exemplet kräver att `tcp` aktiveras.
 

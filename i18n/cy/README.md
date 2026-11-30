@@ -44,7 +44,7 @@ Mae'r peirianwaith yn cynnwys 31 aelod gweithle: chwe haen a haen sylfaen POSIX 
 
 ## Defnydd a rhyngwyneb
 
-Gwelir rhannu tasgau ac esblygiad megin ddangos yn [issue](https://atomgit.com/net3/hio/tree/main/issue). Enw'r pecyn ydrin yw `hio`, ac enw'r llefr yw `hio`.
+Rhannu tasgau a esblygiad y golyddfa: gweler [issue](https://atomgit.com/net3/hio/tree/main/issue). Mae enw pecyn Menmianbao yn `hio`, ac mae enw'r llyfrgell yn `hio`.
 
 Mae'r fasad yn galluogloi dim ond `macro` yn ddiofyn; mae'r enghraifft un craidd isod yn angenrhaid i `req` arall (yn cyflwyno'n awtomatig `tcp`, `dns`, `tls`, `fs`); mae'r enghraifft lluosog craidd yn angenrhaid i `tcp`.
 

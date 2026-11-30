@@ -16,7 +16,7 @@ compile_error!("hio_win needs a 64-bit Windows target for its completion tokens"
 use hio_buf as _;
 #[cfg(not(target_os = "windows"))]
 use hio_slab as _;
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "windows")]
 use ihash as _;
 
 #[cfg(all(

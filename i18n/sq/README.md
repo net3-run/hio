@@ -44,7 +44,7 @@ Projekti përmban 31 anëtarë të hapësirës së punës: gjashtë shtresat dhe
 
 ## Përdorimi dhe ndërfaqet
 
-Ndarja e detyrave dhe evolucioni i arkitekturës shihen në [issue](https://atomgit.com/net3/hio/tree/main/issue). Emri i paketës së portës është `hio`, emri i librarisë është `hio`.
+Ndarja e detyrave dhe evolucioni i arkitekturës, shih [issue](https://atomgit.com/net3/hio/tree/main/issue). Emri i paketës së portës është `hio`, emri i bibliotekës është `hio`.
 
 Façadat aktivon vetëm `macro` si parazgjedhje; shembja me bërthomë të vetme më poshtë kërkon aktivizim të veçorisë `req` (që sjell implicitisht `tcp`, `dns`, `tls`, `fs`), shembja me shumë bërthomë kërkon aktivizim të `tcp`.
 

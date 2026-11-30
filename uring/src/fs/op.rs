@@ -101,18 +101,8 @@ impl<B: IoBufMut> UringOp for ReadAtOp<B> {
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
-    let (guard, fd) = raw;
-    // The completion proves the kernel finished with the descriptor.
-    drop(fd);
-    // SAFETY: `guard` owns the token from one un-restored `into_raw_mut` on
-    // this buffer, and this is its only restore.
-    let mut buf = unsafe { guard.into_buf() };
-    if res >= 0 {
-      // SAFETY: the kernel initialized `res` bytes of the capacity it was
-      // offered, so the new length cannot exceed the capacity.
-      unsafe { buf.set_len(res as usize) };
-    }
-    (res_len(res), buf)
+    // SAFETY: inherited from the trait method contract.
+    unsafe { complete_recv(raw, res) }
   }
 
   #[inline]
@@ -162,13 +152,8 @@ impl<B: IoBuf> UringOp for WriteAtOp<B> {
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
-    let (guard, fd) = raw;
-    // The completion proves the kernel finished with the descriptor.
-    drop(fd);
-    // SAFETY: `guard` owns the token from one un-restored `into_raw` on this
-    // buffer, and this is its only restore.
-    let buf = unsafe { guard.into_buf() };
-    (res_len(res), buf)
+    // SAFETY: inherited from the trait method contract.
+    unsafe { complete_send(raw, res) }
   }
 
   #[inline]

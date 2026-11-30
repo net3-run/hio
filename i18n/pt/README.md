@@ -44,7 +44,7 @@ O projeto contém 31 membros no workspace: as seis camadas e a camada de base PO
 
 ## Uso e interfaces
 
-A divisão de tarefas e a evolução da arquitetura estão em [issue](https://atomgit.com/net3/hio/tree/main/issue). O nome do pacote de fachada é `hio`, e o nome da biblioteca é `hio`.
+Para a divisão de tarefas e a evolução da arquitetura, consulte [issue](https://atomgit.com/net3/hio/tree/main/issue). O nome do pacote de fachada é `hio`, e o nome da biblioteca é `hio`.
 
 A fachada habilita apenas `macro` por padrão; o exemplo de núcleo único abaixo requer a feature `req` (que traz implicitamente `tcp`, `dns`, `tls`, `fs`), e o exemplo multinúcleo requer `tcp`.
 

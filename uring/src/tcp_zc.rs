@@ -23,7 +23,7 @@ use libc::MSG_NOSIGNAL;
 
 use crate::{
   bufring::PbufRing,
-  cancel::{BufRawGuard, CTX_BYTE_CNT, MAX_RW_LEN, OpFuture, UringOp, closed_err, res_len},
+  cancel::{BufRawGuard, CTX_BYTE_CNT, MAX_RW_LEN, OpFuture, UringOp, closed_err, complete_send},
   net::{SharedFd, UringBufPool, UringManagedBuf, UringSock},
   recvm::{MultiRecvOutcome, MultiRecvWait, RecvItem, empty_buf},
   uring::{
@@ -221,14 +221,9 @@ impl<B: IoBuf> UringOp for SendZcOp<B> {
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
-    let (guard, fd) = raw;
-    // The notification that lands here proves the kernel finished with both the
-    // descriptor and the buffer.
-    drop(fd);
-    // SAFETY: `guard` owns the token from one un-restored `into_raw` on this
-    // buffer, and this is its only restore.
-    let buf = unsafe { guard.into_buf() };
-    (res_len(res), buf)
+    // SAFETY: the notification that lands here proves the kernel finished with
+    // both the descriptor and the buffer, so the trait's contract holds.
+    unsafe { complete_send(raw, res) }
   }
 
   #[inline]

@@ -106,7 +106,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 ./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
 ```
 
-`hyperfine`는 `--prepare`로 `sync; echo 3 > /proc/sys/vm/drop_caches`를 우선 사용하고, 커널이 거부하면 더 긴 워밍업으로 폴백합니다. `asm`은 `hio --bench audit_atomic` 산출물을 빌드한 뒤 `objdump`로 지정된 심볼의 기계어를 추출합니다(`--package`/`--bench`/`--example`로 대상을 변경할 수 있음). `mca`는 동일 심볼을 `llvm-mca`에 넘겨 병목 표를 출력합니다. `strace`는 `epoll_wait`/`io_uring_enter`/`read`/`write` 등의 시스템 콜 횟수를 집계합니다. `--runs`는 양의 정수로, `--warmup`은 음이 아닌 정수로 검증하며, `--symbol`은 쉼표로 필터링한 뒤 최소 하나의 심볼이 남아야 합니다. 실제로 실행된 하위 명령만 해당 출력 하위 디렉터리를 생성합니다. 도구는 로컬 네이티브 컴파일을 요구하며, 원격 호스트는 현재 통합 라우팅이 없으므로 SSH를 통해 대상 머신에서 이 스크립트를 직접 네이티브 실행할 수 있습니다(`tool/testRun.js` 등 실행 래퍼는 아직 `perfAudit.js`에 연결되지 않았으며 추후 연결 예정입니다).
+`hyperfine`은 `sync; echo 3 > /proc/sys/vm/drop_caches`를 `--prepare`로 우선 사용하며, 커널이 거부하면 더 긴 워밍업으로 대체합니다. `asm`은 `hio --bench audit_atomic` 산출물을 빌드한 뒤 `objdump`로 지정 심볼의 기계 코드를 추출합니다(`--package`/`--bench`/`--example`로 대상 변경 가능). `mca`는 동일한 심볼을 `llvm-mca`에 전달해 병목 테이블을 출력합니다. `strace`는 `epoll_wait`/`io_uring_enter`/`read`/`write` 등 시스템 콜 횟수를 집계합니다. `--runs`는 양의 정수, `--warmup`은 음이 아닌 정수로 검증되며, `--symbol`은 쉼표 필터링 후 최소 한 개의 심볼이 남아야 합니다. 실제 실행된 서브커맨드만 해당 출력 서브디렉토리를 생성합니다. 도구는 로컬 네이티브 컴파일을 요구하며, 원격 호스트에는 현재 통합 라우팅이 없으므로 SSH로 대상 머신에서 이 스크립트를 직접 네이티브 실행할 수 있습니다(`tool/testRun.js` 등 런타임 래퍼는 `perfAudit.js`에 아직 미연결이며 추후 도입 예정).
 
 ## 부하 무관 단일 단위 작업량
 

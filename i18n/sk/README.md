@@ -44,7 +44,7 @@ Projekt obsahuje 31 členov workspace: šesť vrstiev a POSIX základná vrstva 
 
 ## Použitie a rozhrania
 
-Rozdelenie úloh a vývoj architektúry pozrite v [issue](https://atomgit.com/net3/hio/tree/main/issue). Názov fascádnového balíka je `hio`, názov knižnice je `hio`.
+Rozdelenie úloh a architektonický vývoj nájdete v [issue](https://atomgit.com/net3/hio/tree/main/issue). Názov balíka bránového balíka je `hio`, názov knižnice je `hio`.
 
 Fasáda predvolene povoľuje iba `macro`; jednojadrový príklad vyžaduje zapnutie vlastnosti `req` (implikuje `tcp`, `dns`, `tls`, `fs`), viacjadrový príklad vyžaduje zapnutie `tcp`.
 

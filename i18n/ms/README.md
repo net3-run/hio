@@ -44,7 +44,7 @@ Projek ini mengandungi 31 ahli ruang kerja: enam lapisan dan lapisan asas POSIX 
 
 ## Penggunaan dan Antara Muka
 
-Pembahagian tugasan dan evolusi seni bina sila rujuk [issue](https://atomgit.com/net3/hio/tree/main/issue). Nama pek gerbang ialah `hio`, dan nama perpustakaan ialah `hio`.
+Pembahagian tugas dan evolusi seni bina, sila rujuk [issue](https://atomgit.com/net3/hio/tree/main/issue). Nama pakej MenMianBao ialah `hio`, dan nama perpustakaan ialah `hio`.
 
 Fasad secara lalai hanya mengehadkan `macro`; contoh teras tunggal di bawah memerlukan ciri `req` (secara tersirat membawa masuk `tcp`, `dns`, `tls`, `fs`), contoh berbilang teras memerlukan `tcp`.
 

@@ -44,7 +44,7 @@ Projektą sudaro 31 darbo erdvės narys: šeši sluoksniai ir POSIX pamatinis sl
 
 ## Naudojimas ir sąsajos
 
-Užduočių skaidymas ir architektūros raida – [issue](https://atomgit.com/net3/hio/tree/main/issue). Vartų paketo pavadinimas – `hio`, bibliotekos pavadinimas – `hio`.
+Informacijos apie užduočių skaidymą ir architektūros evoliuciją rasite [issue](https://atomgit.com/net3/hio/tree/main/issue). Fasado paketo pavadinimas yra `hio`, bibliotekos pavadinimas – `hio`.
 
 Fasadas pagal numatytuosius nustatymus įjungia tik `macro`; toliau pateiktas vieno branduolio pavyzdys reikalauja įjungti `req` savybę (numanomai įtraukia `tcp`, `dns`, `tls`, `fs`), kelių branduolių pavyzdys reikalauja įjungti `tcp`.
 

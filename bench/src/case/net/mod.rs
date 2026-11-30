@@ -23,6 +23,7 @@ use crate::{
   rt::{hio_reactor, io_uring_ok},
 };
 
+mod scene;
 mod std_net;
 
 #[cfg(feature = "bench-tokio")]

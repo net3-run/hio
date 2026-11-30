@@ -106,7 +106,7 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 ./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
 ```
 
-`hyperfine` በቅድሚያ `sync; echo 3 > /proc/sys/vm/drop_caches` ከ `--prepare` ጋር ይጠቀማል፣ ኒኤል ሲገዳዝ ወደ ረጅም ቅድመ-ጭነት ይወርዳል፤ `asm` `hio --bench audit_atomic` ውጤት ሲገነባ ከኋላ በ `objdump` የተመረጠ ምልክት ማሽን-ኮድ ያውጣል (በ `--package`/`--bench`/`--example` ግብ ሊቀየር ይችላል)፤ `mca` ተመሳሳይ ምልክትን ወደ `llvm-mca` ማብከሽ ክፍተት ሰንጠረዥ ያሳድጋል፤ `strace` `epoll_wait`/`io_uring_enter`/`read`/`write` ወዘተ የስርዓት ጥራት ቁጥር ያቆጣጥራል። `--runs` አዎንታዊ ሙሉ-አ�ልቂ ምስል ማለት፣ `--warmup` አሉታዊ ያልሆነ ሙሉ-አውቂ ምስል ማለት፣ `--symbol` ኮማ-ፍልጠር ከተጠቀመ ቢያንስ አንድ ምልክት መተርፍ አለበት፤ በእውነት የተሥሩ ቅጥ-እዛዚዎች ተዛማጅ ውጤት ቅርንጫፍ-ዶሲሪ ብቻ ይፍጠራሉ። መሣሪያው በቦታ ባዶ ግንባታ ይፈልጋል፤ ሩቅ መሳሪያዎች ለአሁን ተመጣጣኝ ጉዞ አልባቸውም፣ በራስ-ሄድነት በ SSH በግሙጅ መሳሪያ ላይ ማዕቀጉን በቀጥታ ማሳየት ይችላሉ (`tool/testRun.js` ወዘተ የሥራ መከታተያ ወደ `perfAudit.js` ገና አልተገባም፣ ቀጣይ ላይ ይገባል)።
+`hyperfine` በመጀመሪያ `sync; echo 3 > /proc/sys/vm/drop_caches` ን እንደ `--prepare` ይጠቀማል፤ ኒውክለስ ሲከላከል ወደ ረጅም ቅድመ-ሙቀት ይቀንሳል፤ `asm` የ `hio --bench audit_atomic` ውጤትን ከገነባ በኋላ `objdump` በመጠቀም የተተዉ ምልክት የማሽን ኮድ ያውጣል (ግቡን ለመቀየር `--package`/`--bench`/`--example` መጠቀም ይቻላል)፤ `mca` ተመሳሳይ ምልክትን `llvm-mca` ለማስገባት ያስገባል እና የቆማ ሰንጠረዥ ያስገነባል፤ `strace` የ `epoll_wait`/`io_uring_enter`/`read`/`write` ወዘተ ሲስተም ጥሪያዎችን ጊዜ ያቆጥራል። `--runs` አዎንታዊ ፍጹም ቁጥር እንደሆነ ይረጋገጣል፣ `--warmup` አሉታዊ ያልሆነ ፍጹም ቁጥር እንደሆነ ይረጋገጣል፣ `--symbol` በኮማ መጣራት ከፍጸመ በኋላ ቢያንስ አንድ ምልክት መተርከት ያስፈልጋል፤ በእውነት የሚሰሩ ርዕስ ትእዛዞች ብቻ ተመጣጣኝ ውጤት ንድፍ-ዶስያ ይፈጥራሉ። መሣሪያው በቦታ ላይ የገና ማጭበርበር ያስፈልገታል፤ ርቀት ማሽኖች አሁን አንድ ዋና መንገድ የለ፣ በ SSH በኩል በግብዶች ላይ በገና ማከናወን ይቻላል (`tool/testRun.js` ወዘተ የመሥራት መቀመጫዎች ግና ወደ `perfAudit.js` አልተገናኙም፣ በኋላ እንደገና ይገናኛሉ)።
 
 ## Load-independent per-unit-work
 

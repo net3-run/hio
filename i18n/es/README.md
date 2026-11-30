@@ -44,7 +44,7 @@ El proyecto incluye 31 miembros de espacio de trabajo: seis capas y la capa base
 
 ## Uso e interfaz
 
-La división de tareas y la evolución de la arquitectura se pueden consultar en [issue](https://atomgit.com/net3/hio/tree/main/issue). El nombre del paquete del crate de fachada es `hio` y el nombre de la biblioteca es `hio`.
+El desglose de tareas y la evolución de la arquitectura se detallan en [issue](https://atomgit.com/net3/hio/tree/main/issue). El nombre del paquete Fachada es `hio`, y el nombre de la biblioteca es `hio`.
 
 La fachada solo habilita `macro` por defecto; el ejemplo de un solo núcleo de abajo requiere activar la característica `req` (que implica implícitamente `tcp`, `dns`, `tls`, `fs`), y el ejemplo multi-núcleo requiere activar `tcp`.
 

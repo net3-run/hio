@@ -19,7 +19,10 @@ use super::{
   fd::{PENDING_FD_RELEASE, PendingFdRelease},
   *,
 };
-use crate::{fixedfd::NO_FIXED_IDX, uring::DriverInner};
+use crate::{
+  fixedfd::{NO_FIXED_IDX, decode_fixed_idx},
+  uring::DriverInner,
+};
 
 /// Operations a socket resolves before its reserved fixed slot is registered.
 ///
@@ -87,7 +90,7 @@ impl UringSock {
   /// the index after the kernel table names it.
   #[inline]
   pub fn fixed_idx(&self) -> Option<u32> {
-    (self.fixed_idx != NO_FIXED_IDX).then_some(self.fixed_idx)
+    decode_fixed_idx(self.fixed_idx)
   }
 
   /// Reserved index whose registration already reached the kernel.

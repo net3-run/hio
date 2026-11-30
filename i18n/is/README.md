@@ -44,7 +44,7 @@ Verkefnið inniheldur 31 vinnusviðsluþætti: sex lög og POSIX grunnlagslagið
 
 ## Notkun og tengimót
 
-Verkefnaskipting og arkitektúrþróun staðsett í [vandræðum](https://atomgit.com/net3/hio/tree/main/issue). Inngangspakki: pakkafn er `hio`, búnafn er `hio`.
+Umritð verkefna og þróun skipulags má sjá í [issue](https://atomgit.com/net3/hio/tree/main/issue). Pakkafn 门面包 er `hio`, bóknafn er `hio`.
 
 Gáttin virkjar sjálfgefið aðeins `macro`; einhjarndæmið hér að neðan krefst þess að `req` eiginleiki sé virkjaður (tjálfur með `tcp`, `dns`, `tls`, `fs`), fjölhjarndæmi krefst `tcp`.
 

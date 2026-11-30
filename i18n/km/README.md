@@ -44,7 +44,7 @@
 
 ## ការប្រើប្រាស់ និងឯកសារ
 
-ការបែងចែកទំហាន់ និងការវិវត្តន៍រចនាសម្ព័ន្ធ មើល [issue](https://atomgit.com/net3/hio/tree/main/issue)។ កញ្ចប់ facade មានឈ្មោះ `hio`, ឈ្មោះឈុតគឺ `hio`។
+ការបំបែកភារកិច្ច និងការវិវត្តន៍រចនាសម្ព័ន្ធ សូមមើល [issue](https://atomgit.com/net3/hio/tree/main/issue)។ ឈ្មោះប្រអប់នៃប្រអប់门面 គឺជា `hio` ហើយឈ្មោះ library គឺជា `hio`។
 
 Facade ដោយព្រឹត្តបើកតែ `macro` ។ ឧទាហរណ៍ single-core ខាងក្រោមត្រូវបើក `req` feature (ដោយស្របទៅ `tcp`  `dns`  `tls`  `fs`) ឧទាហរណ៍ multi-core ត្រូវបើក `tcp` ។
 

@@ -44,7 +44,7 @@ Loyihada 31 ta ish maydoni a'zosi bor: olti qatlam va POSIX asos qatlami jami 30
 
 ## Ishlatish va interfeyslar
 
-Vazifa boʻlishuvi va arxitektura rivojlanishi [issue](https://atomgit.com/net3/hio/tree/main/issue)da koʻrsatilgan. Darvozali paketning nomi `hio`, kutubxona nomi `hio`.
+Vazifalarni ajratish va arxitektura evolyutsiyasi haqida [issue](https://atomgit.com/net3/hio/tree/main/issue) bo‘limiga qarang. Fasad paketining paket nomi `hio`, kutubxona nomi esa `hio`.
 
 Facade standart ravishda faqat `macro` ni yoqadi; quyidagi yadroli misol uchun `req` xususiyati yoqilishi kerak (yashirin ravishda `tcp`, `dns`, `tls`, `fs` ni olib keladi), ko'p yadroli misol uchun `tcp` yoqilishi kerak.
 

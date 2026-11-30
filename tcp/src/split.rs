@@ -22,7 +22,7 @@
 use std::{cell::RefCell, net::SocketAddr, rc::Rc};
 
 pub(crate) use hio_net::SockDropGuard;
-use hio_net::{BorrowedHalf, NetCore, OwnedHalf, ReuniteError, Reunited, forward_half};
+use hio_net::{BorrowedHalf, NetCore, OwnedHalf, ReuniteError, Reunited, forward_half, split_io};
 use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf,
   IoBufMut, IoResult, IoVecBuf, IoVecBufMut, KtlsKey, Shutdown, TcpDriver,
@@ -80,11 +80,9 @@ impl<'a, D: TcpDriver> ReadHalf<'a, D> {
   pub fn peer_addr(&self) -> IoResult<SocketAddr> {
     peer_addr_of(self.half.core(), self.half.sock())
   }
-}
 
-impl<D: TcpDriver> AsyncReadRent for ReadHalf<'_, D> {
-  async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    let mut buf = buf;
+  /// Drains a pending managed window, then receives into `buf`.
+  async fn read_impl<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
     if let Some(cnt) = drain_pending(self.rx, &mut buf) {
       return (Ok(cnt), buf);
     }
@@ -96,7 +94,8 @@ impl<D: TcpDriver> AsyncReadRent for ReadHalf<'_, D> {
       .await
   }
 
-  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Vector receive, rejected while a managed window is still pending.
+  async fn read_vec_impl<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
     if window_pending(self.rx) {
       return (Err(pending_vec_err()), buf);
     }
@@ -180,12 +179,9 @@ impl<'a, D: TcpDriver> WriteHalf<'a, D> {
   pub fn peer_addr(&self) -> IoResult<SocketAddr> {
     peer_addr_of(self.half.core(), self.half.sock())
   }
-}
 
-impl<D: TcpDriver> AsyncWriteRent for WriteHalf<'_, D> {
-  /// Always takes the plain send path; call [`WriteHalf::write_zc`] to opt into
-  /// zero-copy for large payloads.
-  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Plain send path; [`AsyncWriteRent::write`] always takes it.
+  async fn write_impl<B: IoBuf>(&self, buf: B) -> BufResult<usize, B> {
     self
       .half
       .core()
@@ -194,21 +190,14 @@ impl<D: TcpDriver> AsyncWriteRent for WriteHalf<'_, D> {
       .await
   }
 
-  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+  /// Vector send path.
+  async fn write_vec_impl<B: IoVecBuf>(&self, buf: B) -> BufResult<usize, B> {
     self
       .half
       .core()
       .driver()
       .tcp_send_vec(self.half.sock(), buf)
       .await
-  }
-
-  async fn flush(&mut self) -> IoResult<()> {
-    Ok(())
-  }
-
-  async fn shutdown(&mut self) -> IoResult<()> {
-    WriteHalf::shutdown(self, Shutdown::Write).await
   }
 }
 
@@ -320,26 +309,6 @@ impl<D: TcpDriver> OwnedReadHalf<D> {
   }
 }
 
-impl<D: TcpDriver> AsyncReadRent for OwnedReadHalf<D> {
-  async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_shared(buf).await
-  }
-
-  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_vec_shared(buf).await
-  }
-}
-
-impl<D: TcpDriver> AsyncReadRent for &OwnedReadHalf<D> {
-  async fn read<B: IoBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_shared(buf).await
-  }
-
-  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
-    self.read_vec_shared(buf).await
-  }
-}
-
 impl<D: TcpDriver> AsyncReadManaged for OwnedReadHalf<D> {
   async fn fill_buf(&mut self) -> IoResult<&[u8]> {
     fill_window(self.rx.get_mut(), self.half.core(), self.half.sock()).await
@@ -425,44 +394,24 @@ impl<D: TcpDriver> OwnedWriteHalf<D> {
   }
 }
 
-impl<D: TcpDriver> AsyncWriteRent for OwnedWriteHalf<D> {
-  /// Always takes the plain send path; call [`OwnedWriteHalf::write_zc`] to opt
-  /// into zero-copy for large payloads.
-  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    OwnedWriteHalf::write_shared(self, buf).await
-  }
-
-  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    OwnedWriteHalf::write_vec_shared(self, buf).await
-  }
-
-  async fn flush(&mut self) -> IoResult<()> {
-    Ok(())
-  }
-
-  async fn shutdown(&mut self) -> IoResult<()> {
-    OwnedWriteHalf::shutdown(self, Shutdown::Write).await
-  }
-}
-
-impl<D: TcpDriver> AsyncWriteRent for &OwnedWriteHalf<D> {
-  /// Always takes the plain send path; call [`OwnedWriteHalf::write_zc`] to opt
-  /// into zero-copy for large payloads.
-  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    OwnedWriteHalf::write_shared(self, buf).await
-  }
-
-  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
-    OwnedWriteHalf::write_vec_shared(self, buf).await
-  }
-
-  async fn flush(&mut self) -> IoResult<()> {
-    Ok(())
-  }
-
-  async fn shutdown(&mut self) -> IoResult<()> {
-    OwnedWriteHalf::shutdown(self, Shutdown::Write).await
-  }
-}
-
 forward_half!(D, OwnedWriteHalf<D>, TcpDriver, half, ktls);
+
+split_io! {
+  driver = D: TcpDriver;
+  read_half = ReadHalf<'_, D>;
+  write_half = WriteHalf<'_, D>;
+  write_name = WriteHalf;
+  owned_read = OwnedReadHalf<D>;
+  owned_read_ref = &OwnedReadHalf<D>;
+  owned_write = OwnedWriteHalf<D>;
+  owned_write_ref = &OwnedWriteHalf<D>;
+  owned_write_name = OwnedWriteHalf;
+  read = read_impl;
+  read_vec = read_vec_impl;
+  write = write_impl;
+  write_vec = write_vec_impl;
+  shared_read = read_shared;
+  shared_read_vec = read_vec_shared;
+  shared_write = write_shared;
+  shared_write_vec = write_vec_shared;
+}

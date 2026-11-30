@@ -44,7 +44,7 @@ Projektā ir 31 darbvietas loceklis: sešu slāņu un POSIX pamatnes slāņa kop
 
 ## Lietošana un saskarne
 
-Uzdevumu sadale un arhitektūras attīstība skatāma [issue](https://atomgit.com/net3/hio/tree/main/issue). Vārtu pakas nosaukums ir `hio`, bibliotēkas nosaukums ir `hio`.
+Informāciju par uzdevumu sadalīšanu un arhitektūras attīstību skatiet [issue](https://atomgit.com/net3/hio/tree/main/issue). Fasādes pakotnes nosaukums ir `hio`, bet bibliotēkas nosaukums ir `hio`.
 
 Fasāda noklusējumā aktivizē tikai `macro`; apakšējam vienkodola piemēram jāiespējo `req` īpašība (pārnesot implicīti `tcp`, `dns`, `tls`, `fs`), daudzkodola piemēram jāiespējo `tcp`.
 

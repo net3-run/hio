@@ -44,7 +44,7 @@ El projecte inclou 31 membres de l'espai de treball: 30 crates nuclears repartit
 
 ## Ús i interfícies
 
-La divisió de tasques i l'evolució de l'arquitectura es poden consultar a [issue](https://atomgit.com/net3/hio/tree/main/issue). El nom del paquet del paquet de façana és `hio` i el nom de la biblioteca és `hio`.
+La descomposició de tasques i l'evolució de l'arquitectura es poden consultar a [issue](https://atomgit.com/net3/hio/tree/main/issue). El nom de paquet del paquet de façana és `hio` i el nom de la biblioteca és `hio`.
 
 La façana només activa `macro` per defecte; l'exemple de nucli sol següent requereix activar el tret `req` (que incorpora implícitament `tcp`, `dns`, `tls`, `fs`), i l'exemple de multinucli requereix activar `tcp`.
 
