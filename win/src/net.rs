@@ -39,19 +39,17 @@ mod ov;
 mod sock;
 mod wsa;
 
-pub use buf::{WinBufPool, WinManagedBuf};
-pub use sock::{UnboundSock, WinSock};
-
 pub(crate) use addr::SockAddrBuf;
 #[cfg(feature = "tcp")]
 pub(crate) use buf::class_for_hint;
+pub use buf::{WinBufPool, WinManagedBuf};
 #[cfg(any(feature = "tcp", feature = "udp"))]
 pub(crate) use err::sock_name;
 pub(crate) use err::{normalize_sock_err, sock_target, wsa_last_error};
-#[cfg(feature = "udp")]
-pub(crate) use ext::{WsaRecvMsgFn, WsaSendMsgFn};
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 pub(crate) use ext::WsaExtCache;
+#[cfg(feature = "udp")]
+pub(crate) use ext::{WsaRecvMsgFn, WsaSendMsgFn};
 pub(crate) use opt::{set_nonblocking, set_sock_opt_int};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) use ov::{
@@ -59,6 +57,7 @@ pub(crate) use ov::{
   stream_shutdown, update_accept_context, update_connect_context,
 };
 pub(crate) use ov::{KIND_RECV, await_sock_ov, submit_sock_state};
+pub use sock::{UnboundSock, WinSock};
 #[cfg(feature = "uds")]
 pub(crate) use wsa::is_ifs_unix;
 pub(crate) use wsa::{family_of, open_raw_socket};

@@ -1,10 +1,6 @@
 //! Stream endpoints: byte pipes, listeners, UDS and handle passing.
 
-use std::{
-  io,
-  net::SocketAddr,
-  path::Path,
-};
+use std::{io, net::SocketAddr, path::Path};
 
 use hio_trait::{IoResult, PathView, Shutdown};
 

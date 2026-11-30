@@ -7,9 +7,9 @@ use std::{
   sync::OnceLock,
 };
 
+use hio_trait::{Domain, IoError, IoResult};
 #[cfg(feature = "uds")]
 use windows_sys::Win32::Networking::WinSock::AF_UNIX;
-use hio_trait::{Domain, IoError, IoResult};
 use windows_sys::Win32::Networking::WinSock::{
   ADDRESS_FAMILY, AF_INET, AF_INET6, INVALID_SOCKET, SO_PROTOCOL_INFOW, SOCK_STREAM, SOCKET,
   SOL_SOCKET, WSA_FLAG_NO_HANDLE_INHERIT, WSA_FLAG_OVERLAPPED, WSADATA, WSAPROTOCOL_INFOW,

@@ -9,15 +9,16 @@ use hio_trait::{
   text::TXT_SEG_ZERO,
 };
 use windows_sys::Win32::Networking::WinSock::{
-  IP_DONTFRAGMENT, IP_TOS, IP_TTL, IPPROTO_IP, IPPROTO_IPV6, IPPROTO_UDP, IPV6_DONTFRAG, IPV6_TCLASS,
-  IPV6_UNICAST_HOPS, IPV6_V6ONLY, UDP_RECV_MAX_COALESCED_SIZE, UDP_SEND_MSG_SIZE, WSABUF, WSAMSG,
-  bind, connect, getsockname,
+  IP_DONTFRAGMENT, IP_TOS, IP_TTL, IPPROTO_IP, IPPROTO_IPV6, IPPROTO_UDP, IPV6_DONTFRAG,
+  IPV6_TCLASS, IPV6_UNICAST_HOPS, IPV6_V6ONLY, UDP_RECV_MAX_COALESCED_SIZE, UDP_SEND_MSG_SIZE,
+  WSABUF, WSAMSG, bind, connect, getsockname,
 };
 
 use super::{
   batch::{
-    BATCH_MAX, META_ZERO, batch_byte_cnt, batch_guard_new, batch_guard_restore, batch_mut_guard_new,
-    batch_mut_guard_restore, recv_batch_raw, recv_from_raw, send_batch_raw, send_to_raw, try_call,
+    BATCH_MAX, META_ZERO, batch_byte_cnt, batch_guard_new, batch_guard_restore,
+    batch_mut_guard_new, batch_mut_guard_restore, recv_batch_raw, recv_from_raw, send_batch_raw,
+    send_to_raw, try_call,
   },
   cmsg::{CTRL_WORD_CNT, put_u32_cmsg},
   offload::{get_sock_opt_u32, ignore_opt_unsupported, is_gso_err, uso_supported},

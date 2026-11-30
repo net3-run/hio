@@ -53,7 +53,7 @@ use hio_slab::{GenSlab, ReadyKey, Slab};
 use hio_trait::{IoError, IoResult, UdpPktMeta, text::TXT_BATCH_CAP};
 #[cfg(all(feature = "udp", feature = "tcp"))]
 use libc::{EINVAL, ENOBUFS, EOPNOTSUPP};
-use libc::{c_int, c_uint};
+use libc::c_int;
 
 #[cfg(all(feature = "udp", feature = "tcp"))]
 use crate::{
