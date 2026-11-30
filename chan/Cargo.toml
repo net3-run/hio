@@ -35,7 +35,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.1"
+version = "0.1.2"
 features = ["std"]
 optional = true
 
@@ -43,7 +43,7 @@ optional = true
 path = "../queue"
 default-features = false
 features = ["std"]
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_exec]
 path = "../exec"

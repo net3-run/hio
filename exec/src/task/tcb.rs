@@ -12,10 +12,7 @@ use core::{
 use hio_slab::{LinkNode, LinkTarget};
 use hio_trait::{DropTicket, assert_align, assert_size};
 
-use crate::{
-  error::ExecError,
-  tls,
-};
+use crate::{error::ExecError, tls};
 
 /// Task is being polled right now.
 pub(crate) const STATE_RUNNING: u8 = 1 << 0;

@@ -71,16 +71,16 @@ ihash = "0.2.3"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.1"
+version = "0.1.2"
 features = ["std"]
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.1"
+version = "0.1.2"
 
 [lints]
 workspace = true

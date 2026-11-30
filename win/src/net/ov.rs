@@ -7,8 +7,8 @@ use hio_trait::{BufResult, IoBuf, IoBufMut, IoResult, Shutdown};
 use windows_sys::Win32::{
   Foundation::HANDLE,
   Networking::WinSock::{
-    SD_BOTH, SD_RECEIVE, SD_SEND, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT,
-    SOCKET, WSABUF, WSARecv, WSASend, listen, setsockopt, shutdown,
+    SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOCKET,
+    SOL_SOCKET, WSABUF, WSARecv, WSASend, listen, setsockopt, shutdown,
   },
   System::IO::OVERLAPPED,
 };

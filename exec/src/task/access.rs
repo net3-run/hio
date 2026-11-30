@@ -1,11 +1,6 @@
 //! Header field and reference-count accessors.
 
-use core::{
-  cell::UnsafeCell,
-  future::Future,
-  ptr::NonNull,
-  task::Waker,
-};
+use core::{cell::UnsafeCell, future::Future, ptr::NonNull, task::Waker};
 
 use super::tcb::{
   FLAG_STAGE_BUSY, FLAG_YIELD_FIFO, LOCAL_REF_MAX, REMOTE_CNT_MASK, REMOTE_CNT_MAX,

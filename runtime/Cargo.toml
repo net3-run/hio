@@ -111,7 +111,7 @@ optional = true
 [dependencies.hio_macro]
 path = "../macro"
 optional = true
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_sync]
 path = "../sync"

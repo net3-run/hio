@@ -212,10 +212,7 @@ pub(crate) unsafe fn node_take_waker(node: NonNull<TimerNode>) -> Option<Waker> 
 /// # Safety
 ///
 /// `node` must point to a live `TimerNode`.
-pub(super) unsafe fn node_refresh_waker(
-  node: NonNull<TimerNode>,
-  waker: &Waker,
-) -> Option<Waker> {
+pub(super) unsafe fn node_refresh_waker(node: NonNull<TimerNode>, waker: &Waker) -> Option<Waker> {
   // SAFETY: the caller guarantees `node` is live.
   let ptr = unsafe { node_waker_ptr(node) };
   // SAFETY: `ptr` addresses the live waker slot, and only a shared borrow is

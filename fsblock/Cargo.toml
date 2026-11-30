@@ -25,7 +25,7 @@ workspace = true
 default = []
 
 [dependencies]
-hio_trait = { version = "0.1.1", path = "../trait", features = ["std"] }
+hio_trait = { version = "0.1.2", path = "../trait", features = ["std"] }
 
 [lints]
 workspace = true

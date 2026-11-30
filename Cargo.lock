@@ -847,7 +847,7 @@ dependencies = [
 
 [[package]]
 name = "hio_bare"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "hio_slab",
  "hio_trait",
@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "hio_buf"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "bytes",
  "hio_trait",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "hio_macro"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "hio_mesh"
@@ -1088,7 +1088,7 @@ dependencies = [
 
 [[package]]
 name = "hio_queue"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "hio_trait",
  "ihash",
@@ -1182,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "hio_slab"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "hio_trait",
 ]
@@ -1233,7 +1233,7 @@ dependencies = [
 
 [[package]]
 name = "hio_trait"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "hio_udp"

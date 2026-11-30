@@ -28,5 +28,5 @@ pub(crate) use reclaim::ReclaimHookList;
 pub use reclaim::{RECLAIM_INTERVAL_NS, ReclaimId};
 pub use wait::{Deadline, Elapsed, Interval, Sleep, Timeout};
 pub(crate) use wait::{SleepPhase, SleepWheel};
-pub(crate) use wheel::{node_deadline_ns_set, node_mark_fired_immediate, node_take_waker};
 pub use wheel::{NS_PER_TICK, SLOT_CNT, TimerNode, TimerStat, TimerWheel, WHEEL_SPAN};
+pub(crate) use wheel::{node_deadline_ns_set, node_mark_fired_immediate, node_take_waker};

@@ -34,8 +34,8 @@ proc = []
 tty = []
 
 [dependencies]
-hio_slab = { version = "0.1.1", path = "../slab" }
-hio_trait = { version = "0.1.1", path = "../trait", features = ["std"] }
+hio_slab = { version = "0.1.2", path = "../slab" }
+hio_trait = { version = "0.1.2", path = "../trait", features = ["std"] }
 
 [[test]]
 name = "fs"
