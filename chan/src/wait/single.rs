@@ -1,0 +1,628 @@
+//! Single-waiter and dummy registries.
+
+use core::{
+  cell::UnsafeCell,
+  sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering},
+  task::Waker,
+  time::Duration,
+};
+
+use hio_queue::{CachePad, barrier, park};
+
+use super::{
+  BlockNode, NODE_CLOSED, NODE_INIT, NODE_WAIT, WaitHandle, WaitNode, WaitReg, current_tid,
+  replace_wait_handle,
+};
+#[cfg(feature = "rt")]
+use crate::ui_wake::UiWakeHook;
+use crate::{
+  bit_lock,
+  sel_state::{SelHandle, SelState},
+};
+
+pub(crate) const FUTEX_PARKED: u32 = 0;
+pub(crate) const FUTEX_DONE: u32 = 2;
+pub(crate) const FUTEX_INIT: u32 = 3;
+
+const SW_KIND_MASK: u8 = 0b0000_0011;
+pub(super) const SW_EMPTY: u8 = 0;
+pub(super) const SW_FUTEX: u8 = 1;
+const SW_ASYNC: u8 = 2;
+const SW_SEL_BIT: u8 = 0b0000_0100;
+const SW_CLOSED_BIT: u8 = 0b0000_1000;
+const SW_UI_BIT: u8 = 0b0001_0000;
+/// A waker already consumed the current async registration.
+///
+/// `wake_one` publishes it together with the cleared kind bits, so the woken
+/// owner can cancel without taking [`SW_LOCK_BIT`]: the slot it would empty is
+/// already empty and the state it would publish is already published. Mirrors
+/// `MultiWait`'s `NODE_WOKEN` fast path.
+///
+/// The token is sticky: no path clears it, because clearing it would need a
+/// lock-free read-modify-write on the hot word of every woken cancel. It never
+/// reports a stale wake because the fast path also requires the kind bits, the
+/// closed bit and the lock bit to be clear, and the only transition that
+/// empties those under this registry is a `wake_one` that took this
+/// registration's waker out of the slot. A block that assumes the token was
+/// cleared on re-registration, and drops that kind check, re-reports a wake.
+const SW_WOKEN_BIT: u8 = 0b0010_0000;
+const SW_LOCK_BIT: u8 = 0b1000_0000;
+
+/// Cold half of [`SingleWait`]: park word, async waker, selector and UI hooks.
+///
+/// Only a parked waiter, a waking producer, or an armed selector touches these
+/// slots, so they sit on a line of their own behind the hot `state` probe.
+struct SingleWaitWake {
+  futex: AtomicU32,
+  waker: UnsafeCell<Option<WaitHandle>>,
+  tid: UnsafeCell<u64>,
+  sel: UnsafeCell<Option<SelHandle>>,
+  #[cfg(feature = "rt")]
+  ui_hook: UnsafeCell<Option<UiWakeHook>>,
+}
+
+/// Hot line of [`SingleWait`]: the probe word and the wake-protocol mode.
+///
+/// Both fields share one padded line so the per-message probe never touches a
+/// second line just to learn the protocol mode.
+#[repr(C)]
+pub(super) struct SwHot {
+  pub(super) st: AtomicU8,
+  sc: bool,
+  local: bool,
+}
+
+/// Zero-heap-allocation registry specialized for single-producer / single-consumer ends.
+///
+/// # One waiter at a time
+///
+/// The registry holds a single waker slot, so it is only correct while at most
+/// one async waiter is registered at a time. The end types carry that: a
+/// channel end converts between its blocking and async halves by value
+/// (`into_async` / `into_blocking`), so a `SendFut` and a blocked `send` can
+/// never share this registry.
+///
+/// `AsyncTx::send(&self)` / `AsyncRx::recv(&self)` only borrow the end, though,
+/// so two futures on the same end (`join!(tx.send(a), tx.send(b))`) would have
+/// the second registration overwrite the first waker. That was already true of
+/// the register/replace path and is not made worse by the woken-cancel token:
+/// the slot only ever holds the latest waker, and a wake is delivered to it.
+/// A caller multiplexing one end over several futures must use the multi-waiter
+/// registry (`MultiWait`) instead.
+#[repr(C, align(128))]
+pub struct SingleWait {
+  /// Hot wait-state probe read by every sender, on its own cache line.
+  pub(super) state: CachePad<SwHot>,
+  /// Cold park word and waiter slots, on the following cache line.
+  wake: CachePad<SingleWaitWake>,
+}
+
+// SAFETY: `wake` slots are serialized by `SW_LOCK_BIT` in `state`; `futex` and `state` are atomic.
+unsafe impl Send for SingleWait {}
+// SAFETY: `SW_LOCK_BIT` grants mutual exclusion over slots without allocation.
+unsafe impl Sync for SingleWait {}
+
+impl Default for SingleWait {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+impl SingleWait {
+  /// Constructs an empty single-waiter registry.
+  #[inline]
+  pub const fn new() -> Self {
+    Self {
+      state: CachePad::new(SwHot {
+        st: AtomicU8::new(SW_EMPTY),
+        sc: false,
+        local: false,
+      }),
+      wake: CachePad::new(SingleWaitWake {
+        futex: AtomicU32::new(FUTEX_INIT),
+        waker: UnsafeCell::new(None),
+        tid: UnsafeCell::new(0),
+        sel: UnsafeCell::new(None),
+        #[cfg(feature = "rt")]
+        ui_hook: UnsafeCell::new(None),
+      }),
+    }
+  }
+
+  #[inline]
+  fn lock_state(&self) -> u8 {
+    bit_lock::lock_bit(&self.state.st, SW_LOCK_BIT)
+  }
+
+  /// Drops the lock and publishes an ordinary state transition.
+  #[inline]
+  fn unlock_state(&self, val: u8) {
+    bit_lock::unlock_store(&self.state.st, SW_LOCK_BIT, val);
+  }
+
+  /// Drops the lock and publishes a registration a waker must see before it rechecks.
+  ///
+  /// `Release`, paired with the waiter-side closing edge: `sc_fence` on SC-mode
+  /// channels (where the producer runs the matching `sc_fence`) or `heavy_barrier`
+  /// under the asymmetric membarrier protocol with the producer's `light_barrier`.
+  #[inline]
+  fn publish_state(&self, val: u8) {
+    self.state.st.store(val & !SW_LOCK_BIT, Ordering::Release);
+  }
+}
+
+impl WaitReg for SingleWait {
+  unsafe fn reg_async(&self, node: &WaitNode, waker: &Waker) -> bool {
+    let prev = self.lock_state();
+    if (prev & SW_CLOSED_BIT) != 0 {
+      self.unlock_state(prev);
+      node.state.store(NODE_CLOSED, Ordering::Release);
+      return false;
+    }
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let slot = unsafe { &mut *self.wake.waker.get() };
+    let old = replace_wait_handle(slot, waker);
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    unsafe { *self.wake.tid.get() = current_tid() };
+    node.state.store(NODE_WAIT, Ordering::Release);
+    // `SW_WOKEN_BIT` is deliberately left as it is: it stays set after the woken
+    // waiter cancels, and it never misleads the next cancel because the guard
+    // below also requires the kind bits to be empty. Keeping the token sticky
+    // means `cancel_async` needs no lock-free read-modify-write to clear it, and
+    // it keeps the guard the single load-bearing condition.
+    let next = (prev & !SW_KIND_MASK) | SW_ASYNC;
+    self.publish_state(next);
+    drop(old);
+    true
+  }
+
+  unsafe fn cancel_async(&self, node: &WaitNode) -> bool {
+    // A waker already consumed this registration: `wake_one` took the handle
+    // out of the slot and published the cleared kind bits together with
+    // `SW_WOKEN_BIT` before waking, so there is no slot to empty and no state
+    // to publish. Skipping the lock here is the park-dense steady state: the
+    // waiter is only ever cancelled after it was woken.
+    //
+    // The token is left in place: clearing it would need a lock-free RMW on the
+    // hot word on every woken cancel. A sticky token never misleads, because
+    // the guard below also requires the kind bits to be empty, and the only
+    // transition that empties them under this registry (with `SW_CLOSED_BIT`
+    // clear and no lock held) is a `wake_one` that took this registration's
+    // waker out of the slot. `close` clears the kind too, hence its own check.
+    let st = self.state.st.load(Ordering::Acquire);
+    if (st & SW_WOKEN_BIT) != 0 && (st & (SW_LOCK_BIT | SW_KIND_MASK | SW_CLOSED_BIT)) == 0 {
+      node.state.store(NODE_INIT, Ordering::Release);
+      return true;
+    }
+    let was_armed = node.status() == NODE_WAIT;
+    node.state.store(NODE_INIT, Ordering::Release);
+    let prev = self.lock_state();
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let old = unsafe { (*self.wake.waker.get()).take() };
+    let next = prev & !SW_KIND_MASK;
+    self.unlock_state(next);
+    drop(old);
+    was_armed && (prev & SW_KIND_MASK) == SW_EMPTY && (prev & SW_CLOSED_BIT) == 0
+  }
+
+  unsafe fn reg_blocking(&self, _node: &BlockNode) -> bool {
+    let prev = self.lock_state();
+    if (prev & SW_CLOSED_BIT) != 0 {
+      self.unlock_state(prev);
+      return false;
+    }
+    self.wake.futex.store(FUTEX_INIT, Ordering::Release);
+    // A previous async wake leaves `SW_WOKEN_BIT` behind so its owner can cancel
+    // without the lock. A blocking registration has no async owner to observe
+    // it, and leaving it set would keep `wake_one` off the lockless
+    // `fast == SW_FUTEX` path forever after a single async wake.
+    let next = (prev & !(SW_KIND_MASK | SW_WOKEN_BIT)) | SW_FUTEX;
+    self.publish_state(next);
+    true
+  }
+
+  unsafe fn park_blocking(&self, _node: &BlockNode, timeout: Option<Duration>) {
+    if self
+      .wake
+      .futex
+      .compare_exchange(
+        FUTEX_INIT,
+        FUTEX_PARKED,
+        Ordering::AcqRel,
+        Ordering::Acquire,
+      )
+      .is_ok()
+    {
+      match timeout {
+        None => park::wait(&self.wake.futex, FUTEX_PARKED),
+        Some(dur) => {
+          let _ = park::wait_timeout(&self.wake.futex, FUTEX_PARKED, dur);
+        }
+      }
+    }
+  }
+
+  unsafe fn finish_blocking(&self, _node: &BlockNode) -> bool {
+    let prev = self.lock_state();
+    let was_woken = (prev & SW_KIND_MASK) == SW_EMPTY;
+    let next = prev & !SW_KIND_MASK;
+    self.unlock_state(next);
+    was_woken && (prev & SW_CLOSED_BIT) == 0
+  }
+
+  const TRACK_WAITER: bool = true;
+
+  #[inline]
+  fn sc(&self) -> bool {
+    self.state.sc
+  }
+
+  #[inline]
+  fn set_sc(&mut self, sc: bool) {
+    self.state.sc = sc;
+  }
+
+  #[inline]
+  fn local(&self) -> bool {
+    self.state.local
+  }
+
+  #[inline]
+  fn set_local(&mut self, local: bool) {
+    self.state.local = local;
+  }
+
+  #[inline]
+  fn has_waiter(&self) -> bool {
+    // Light half of the Dekker pair: order the caller's publish before this
+    // `Acquire` probe. On SC-mode channels the caller runs `sc_fence` instead,
+    // and the waiter's registration edge pairs with that same fence; under the
+    // asymmetric protocol the waiter's `heavy_barrier` flushes the other half.
+    // A local end has no peer thread to order against.
+    if !self.state.local {
+      barrier::light_barrier();
+    }
+    let st = self.state.st.load(Ordering::Acquire);
+    (st & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) != 0
+  }
+
+  #[inline]
+  fn wake_one(&self) -> Option<bool> {
+    let sc = self.sc();
+    let fast = self.state.st.load(Ordering::Acquire);
+    if (fast & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) == 0 {
+      return None;
+    }
+    // Lockless claim of a lone futex waiter, the common MPSC case: no selector
+    // or UI hook is bound, so a single `compare_exchange` consumes the wait
+    // token instead of serializing every waking producer on `SW_LOCK_BIT`.
+    if fast == SW_FUTEX
+      && self
+        .state
+        .st
+        .compare_exchange(SW_FUTEX, SW_EMPTY, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+    {
+      if self.wake.futex.swap(FUTEX_DONE, Ordering::AcqRel) == FUTEX_PARKED {
+        park::wake_one(&self.wake.futex);
+      }
+      return Some(false);
+    }
+    let prev = self.lock_state();
+    let kind = prev & SW_KIND_MASK;
+    let (waker, waiter_tid) = if kind == SW_ASYNC {
+      // SAFETY: `SW_LOCK_BIT` held exclusively.
+      unsafe { ((*self.wake.waker.get()).take(), *self.wake.tid.get()) }
+    } else {
+      (None, 0)
+    };
+    // Take the bound selector out to notify after the unlock: `SelState::notify`
+    // publishes a bit, wakes a futex and, under `rt`, runs a user wake hook, none
+    // of which may run under this lock.
+    let mut notify_sel = None;
+    // Preserve the armed bit only when the locked state actually carried it, so
+    // waking a selector-free state lands back on `SW_EMPTY` instead of leaving a
+    // phantom `SW_SEL_BIT` that pins `has_waiter` on the slow path forever.
+    let mut keep_sel = prev & SW_SEL_BIT;
+    if (prev & SW_SEL_BIT) != 0 {
+      // SAFETY: `SW_LOCK_BIT` held exclusively; the bit implies a stored handle.
+      if let Some(s) = unsafe { (*self.wake.sel.get()).as_ref() } {
+        if s.is_waiting() {
+          notify_sel = Some(s.clone());
+        }
+        // Keep the armed bit while the selector is explicitly armed. `arm_all(true)`
+        // sets it before `wait_blocking` / `arm_async` publish the wait state, so a
+        // sender in that window must not clear it: doing so would permanently lose
+        // every later wake. The selector's own `arm_all(false)` clears it.
+        if !s.is_armed() {
+          keep_sel = 0;
+        }
+      } else {
+        keep_sel = 0;
+      }
+    }
+    #[cfg(feature = "rt")]
+    let ui_wake = if (prev & SW_UI_BIT) != 0 {
+      // SAFETY: `SW_LOCK_BIT` held exclusively.
+      unsafe {
+        (*self.wake.ui_hook.get())
+          .as_ref()
+          .and_then(UiWakeHook::try_take_wake)
+      }
+    } else {
+      None
+    };
+    let need_wake =
+      kind == SW_FUTEX && self.wake.futex.swap(FUTEX_DONE, Ordering::AcqRel) == FUTEX_PARKED;
+    // Leave the consumed-wake token for the woken async owner to observe. A
+    // futex waiter has no node to cancel, so it must not set the bit.
+    let woken = if kind == SW_ASYNC { SW_WOKEN_BIT } else { 0 };
+    let next = (prev & !(SW_KIND_MASK | SW_SEL_BIT)) | keep_sel | woken;
+    self.unlock_state(next);
+
+    let mut all_local = !need_wake;
+    let mut woke = need_wake;
+    if need_wake {
+      park::wake_one(&self.wake.futex);
+    }
+    if let Some(s) = notify_sel {
+      all_local &= s.waiter_is_local();
+      s.notify_sc(sc);
+      woke = true;
+    }
+    if let Some(w) = waker {
+      w.wake();
+      all_local &= waiter_tid != 0 && waiter_tid == current_tid();
+      woke = true;
+    }
+    #[cfg(feature = "rt")]
+    if let Some(adapter) = ui_wake {
+      adapter.wake_ui();
+      all_local = false;
+      woke = true;
+    }
+    woke.then_some(all_local)
+  }
+
+  /// A single-waiter registry needs one wake whatever the batch size.
+  #[inline]
+  fn wake_many(&self, _cnt: usize) {
+    let _ = self.wake_one();
+  }
+
+  fn add_sel(&self, sel: SelHandle) {
+    let sc = self.sc();
+    let prev = self.lock_state();
+    let closed = (prev & SW_CLOSED_BIT) != 0;
+    let notify_now = if closed { Some(sel.clone()) } else { None };
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let old = unsafe { (*self.wake.sel.get()).replace(sel) };
+    // The selector stays invisible to senders until it arms itself.
+    self.unlock_state(prev & !SW_SEL_BIT);
+    drop(old);
+    if let Some(s) = notify_now {
+      s.notify_sc(sc);
+    }
+  }
+
+  fn remove_sel(&self, state_ptr: *const SelState) {
+    let prev = self.lock_state();
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let old = unsafe {
+      let slot = &mut *self.wake.sel.get();
+      if slot.as_ref().is_some_and(|s| s.state_ptr() == state_ptr) {
+        slot.take()
+      } else {
+        None
+      }
+    };
+    let next = prev & !SW_SEL_BIT;
+    self.unlock_state(next);
+    drop(old);
+  }
+
+  fn arm_sel(&self) {
+    let prev = self.lock_state();
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let bound = unsafe { (*self.wake.sel.get()).is_some() };
+    if bound {
+      self.publish_state(prev | SW_SEL_BIT);
+    } else {
+      self.unlock_state(prev);
+    }
+  }
+
+  fn disarm_sel(&self) {
+    let prev = self.lock_state();
+    self.unlock_state(prev & !SW_SEL_BIT);
+  }
+
+  fn close(&self) {
+    let prev = self.lock_state();
+    let kind = prev & SW_KIND_MASK;
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let waker = unsafe { (*self.wake.waker.get()).take() };
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let sel = unsafe { (*self.wake.sel.get()).clone() };
+    #[cfg(feature = "rt")]
+    let ui_wake = if (prev & SW_UI_BIT) != 0 {
+      // SAFETY: `SW_LOCK_BIT` held exclusively.
+      unsafe {
+        (*self.wake.ui_hook.get())
+          .as_ref()
+          .and_then(UiWakeHook::try_take_wake)
+      }
+    } else {
+      None
+    };
+    let need_wake =
+      kind == SW_FUTEX && self.wake.futex.swap(FUTEX_DONE, Ordering::AcqRel) == FUTEX_PARKED;
+    let next = (prev & !SW_KIND_MASK) | SW_CLOSED_BIT;
+    self.unlock_state(next);
+
+    if need_wake {
+      park::wake_all(&self.wake.futex);
+    }
+    if let Some(w) = waker {
+      w.wake();
+    }
+    if let Some(s) = sel {
+      s.notify_sc(self.sc());
+    }
+    #[cfg(feature = "rt")]
+    if let Some(adapter) = ui_wake {
+      adapter.wake_ui();
+    }
+  }
+
+  #[inline]
+  fn is_closed(&self) -> bool {
+    (self.state.st.load(Ordering::Acquire) & SW_CLOSED_BIT) != 0
+  }
+
+  #[cfg(feature = "rt")]
+  fn set_ui_hook(&self, hook: UiWakeHook) {
+    let prev = self.lock_state();
+    let closed = (prev & SW_CLOSED_BIT) != 0;
+    let notify_now = if closed { hook.try_take_wake() } else { None };
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let old = unsafe { (*self.wake.ui_hook.get()).replace(hook) };
+    self.unlock_state(prev | SW_UI_BIT);
+    drop(old);
+    if let Some(adapter) = notify_now {
+      adapter.wake_ui();
+    }
+  }
+
+  #[cfg(feature = "rt")]
+  #[inline]
+  fn arm_ui(&self) {
+    if (self.state.st.load(Ordering::Acquire) & SW_UI_BIT) == 0 {
+      return;
+    }
+    let prev = self.lock_state();
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    if let Some(hook) = unsafe { (*self.wake.ui_hook.get()).as_ref() } {
+      hook.arm();
+    }
+    self.unlock_state(prev);
+  }
+
+  #[cfg(feature = "rt")]
+  #[inline]
+  fn reset_ui(&self) {
+    if (self.state.st.load(Ordering::Acquire) & SW_UI_BIT) == 0 {
+      return;
+    }
+    let prev = self.lock_state();
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    if let Some(hook) = unsafe { (*self.wake.ui_hook.get()).as_ref() } {
+      hook.reset_idle();
+    }
+    self.unlock_state(prev);
+  }
+}
+
+/// Zero-waiter registry for unbounded channel senders that never block on capacity.
+#[derive(Default)]
+pub struct DummyWait {
+  closed: AtomicBool,
+}
+
+impl DummyWait {
+  /// Constructs an open dummy registry.
+  #[inline]
+  pub const fn new() -> Self {
+    Self {
+      closed: AtomicBool::new(false),
+    }
+  }
+}
+
+impl WaitReg for DummyWait {
+  unsafe fn reg_async(&self, node: &WaitNode, _waker: &Waker) -> bool {
+    !self.is_closed() || {
+      node.state.store(NODE_CLOSED, Ordering::Release);
+      false
+    }
+  }
+
+  unsafe fn cancel_async(&self, _node: &WaitNode) -> bool {
+    false
+  }
+
+  unsafe fn reg_blocking(&self, _node: &BlockNode) -> bool {
+    !self.is_closed()
+  }
+
+  unsafe fn park_blocking(&self, _node: &BlockNode, _timeout: Option<Duration>) {}
+
+  unsafe fn finish_blocking(&self, _node: &BlockNode) -> bool {
+    false
+  }
+
+  const TRACK_WAITER: bool = false;
+
+  #[inline]
+  fn sc(&self) -> bool {
+    false
+  }
+
+  #[inline]
+  fn set_sc(&mut self, _sc: bool) {}
+
+  #[inline]
+  fn local(&self) -> bool {
+    false
+  }
+
+  #[inline]
+  fn set_local(&mut self, _local: bool) {}
+
+  #[inline]
+  fn has_waiter(&self) -> bool {
+    false
+  }
+
+  #[inline]
+  fn wake_one(&self) -> Option<bool> {
+    None
+  }
+
+  #[inline]
+  fn wake_many(&self, _cnt: usize) {}
+
+  #[inline]
+  fn add_sel(&self, _sel: SelHandle) {}
+
+  #[inline]
+  fn remove_sel(&self, _state_ptr: *const SelState) {}
+
+  #[inline]
+  fn arm_sel(&self) {}
+
+  #[inline]
+  fn disarm_sel(&self) {}
+
+  #[inline]
+  fn close(&self) {
+    self.closed.store(true, Ordering::Release);
+  }
+
+  #[inline]
+  fn is_closed(&self) -> bool {
+    self.closed.load(Ordering::Acquire)
+  }
+
+  #[cfg(feature = "rt")]
+  #[inline]
+  fn set_ui_hook(&self, _hook: UiWakeHook) {}
+
+  #[cfg(feature = "rt")]
+  #[inline]
+  fn arm_ui(&self) {}
+
+  #[cfg(feature = "rt")]
+  #[inline]
+  fn reset_ui(&self) {}
+}

@@ -1,0 +1,133 @@
+# hio_bench
+
+hio ኮምፖነንት የተለያዩ ራንታይሞች መካከል ያለው የብዜንችማርክ ግምገማ ስብስብ። `buf`፣ `slab`፣ `queue`፣ `spawn` (ክብራ-ኮር ግሬድ ግብነት እና ብሎኪንግ ኦፍሎድ ጨምሮ)፣ `timer`፣ `sync`፣ `signal`፣ `chan`፣ `net`፣ `fs`፣ `req`፣ `tls`፣ `dns`፣ `mock`፤ 14 የብዜንችማርክ ጉጥቦች ሁሉም በhio ስሪት ተገብተዋል፣ ከተቋቋሚዎች ጋር በተመሳሳይ መሳሪያ ላይ ተነጻጸረ።
+
+እያንዳንዱ ግሙጅ መሳሪያ በእውነተኛ ሃርድዌር ላይ በቀጥታ ይሠራል፣ ተራገፊ ሲሙሌተር አይጠቀምም፡ የግንኙነት አቅም ያላቸው ማሽኖች በቦታ ላይ ይገነባሉ እና ይገዙ፤ `build: false` የሆኑ የመሥራት-ብቻ መሳሪያዎች (ለምሳሌ `6t`) በ `build.js` የተመደበው የግንኙነት ማሽን ይገነባል፣ ውጤቱ ወደ ረግጫ መሳሪያ ተመላሽ ተደርጎ በቀጥታ ይገዛል። ውጤቶች በማሽን በ JSON ይመለሳሉ፣ ሲቀላቀሉ የተረጋገጠ ፍንጭ ይገምገማል፣ መጨረሻው ወደ ሰነድ ውስጥ ያለው የአስፈጻሚነት ተግባር ይቀላቀላል።
+
+${ ./bench/overview.md }
+
+## ፍጹምነት እና metadata
+
+እያንዳንዱ የውጤት ጊዜ `meta` ይይዛል፡ የስሪት ቤብሊዮተክ ቫርዬን፣ የግንኙነት ባህሪያት፣ የራንታይም ገጽፈ ብዛት፣ ስር ያለው የኤቨንት ሪአክተር (`io_uring` / `epoll` / `kqueue` / `iocp` / `hio_exec` / `none`)፣ የቀጥታ I/O ማለት ወይም አለመሆኑ፣ የSIMD ማለት ወይም አለመሆኑ፣ የፍሊጥ ምክንያት፣ እና `hio` ራንታይም በተፈጸመ ሁኔታ የሚሰራው የሃርድዌር ደረጃ ማጣቀሻ `meta.profile`።
+
+Linux መሳሪያ ኒኤል `io_uring` አያግዛም ቢሆን (ለምሳሌ `6t` ላይ ያለው Linux 4.9)፣ ሁሉም `hio` ስኬኖ በራስ-ሙከራ `epoll` ምላሽ ይሰራሉ፤ `compio` እና `monoio` በዚህ መሳሪያ ላይ ይፈላሉ፣ የLinux ፍንጭ አይጎዳም። የፈሉት ጊዜዎች ዜሮ ሆነው አይቀራጩም፣ ጥቅል JSON ውስጥ `meta.skip_reason` ይኖራል፤ ዝርዝር ሰንጠረዥ በተፈጸመው ጊዜዎች ብቻ ያስቀምጣል፣ የፈሉት ጊዜዎች ከጠቀላቋ ተጠቃሽ አይሆኑም። በሥራ ጊዜ የተገኙ ችግሮችም አንድ ጊዜ ብቻ ይጠፋሉ፡ ጉዳዩ በጊዜ-ገጽፈ ውስጥ ግጭት (ለምሳሌ ኒኤል ሶኬት መጋጠሚያ) ሲያመጣ፣ ብዜንችማርክ ፈጣነት ይቀጥላል፣ ሁሉንም ጊዜ ስሪት-ፍሊጥ ይገልጻል እና ምክንያቱን ይጽፋል፣ ሌሎቹ ጊዜዎች መቀጠል ይቀጥላሉ፣ የብዙ-ማሽን ማግኘት በአንድ የአካባቢ ችግር ምክንያት አይጠፋም።
+
+ቀጥታ I/O ጊዜዎች በመዝግብ ጊዜ የግሙጅ ዶሲሪ ይረጋጋሉ፡ በ `HIO_BENCH_DIRECT_DIR` የተመረጠው ዶሲሪ ቅድሚያ ይይዛል እና ባጠቃቀ፣ ሲሌላኛም በቅድሚያ ስርዓት ጊዜያዊ ዶሲሪ፣ `/var/tmp` እና አሁን ያለው ዶሲሪ ይፈትሳሉ፤ `O_DIRECT` (Linux) / `F_NOCACHE` (macOS) / `FILE_FLAG_NO_BUFFERING` (Windows) ማንኛውም ሲያትር ይፈላል፣ በጣም ቁልፍ ወደ ፔጅ ካች ተመላሽ ሆነው `direct = true` ተብሎ አይቀመጥም። `compio` በLinux ላይ `reactor` መስኩ `io_uring` ይመዘገባል።
+
+`meta.profile` በ `Runtime::profile()` እና `Runtime::cap()` የተጠቀሱ እውነተኛ ዋጋዎችን ያስመዝናል፣ `preset` ደግሞ የተጠየቀውን profile ያስመዝናል። Fields: `preset` (`balanced` / `latency` / `throughput` / `low_memory`)፣ `page_byte` እና `io_align`፣ `perf_cpu_cnt` / `eff_cpu_cnt`፣ `max_blocking`፣ `sq_cap`፣ `poll_mode` እና `poll_us`፣ `net_busy_poll_us`፣ `napi`፣ እና capability bits `cap_sqpoll` / `cap_iopoll` / `cap_napi`። ኒውክሌር ካገፋ ወይም ያወሰደ `SqPoll` / `IoPoll` / NAPI በ fallback ውስጥ `interrupt` እና `napi = false` ይታያሉ፣ የተጠየቀውን ዋጋ እውነት ተብሎ አይጻፍም።
+
+በአንድ ማሽን ውስጥ በ `direct`፣ ገጽፈ ብዛት፣ `preset`፣ `page_byte`፣ `poll_mode` / `poll_us`፣ `net_busy_poll_us`፣ `napi`፣ ባህሪያት ቢት፣ `sq_cap` እና `max_blocking` ሁሉም ተመሳሳይ ሆኖ የተመረጠው ጉጥብ ውስጥ የፍጥነት ጥራት ይቀላቀላል፣ ቀጥታ I/O ከፔጅ ካች፣ ከአንድ-ገጽፈ ከብዙ-ገጽፈ፣ ወይም ከተለያዩ የሃርድዌር ደረጃዎች ጊዜዎች በአንድ አማካይ ውስጥ አይቀላቀሉም።
+
+የክብራ-ማሽን ጠቀላቋ እንደገና ከማሽን-ያልተገናኘ ውጤት-ቅል (ስኬኖ፣ `direct`፣ ገጽፈ ብዛት፣ `preset`፣ ፖሊንግ ፖሊሲ፣ NAPI እና ባህሪያት ቢት) ይቀላቀላል፣ `page_byte`፣ `sq_cap`፣ `max_blocking` በቦታ ፍጥነት ቅል ብቻ ይሠራሉ፤ ስለዚህ የተለያዩ ማሽኖች የፔጅ መጠን ወይም የሬን ዝቅ ሲሆኑም ወደ አንድ ጂኦሜትሪክ አማካይ ሊቀላቀሉ ይችላሉ፣ ወደ ንጹህ አይለገጩም ብዙ ጉጥቦች አይሆኑም። `profile` የሌላቸው ተቋቋሚ ጊዜዎች ተመሳሳይ ስኬኖ ድህረጋ `hio` ጊዜ ጉጥብ ይከተላሉ፣ የመገናኛ ጉጥብ ገና ትክክል ይሆናል፤ ሙሉ ሆኖ `meta` ያልተቀጠበ የግጥም ካሽ በራሱ የሞላ-ድራ ጉጥብ ይገባል፣ ከማንኛውም በተፈጸመ ደረጃ አይቀላቀልም። `reqwest` እና `hyper` እያንዳንዱ በራሱ ጊዜ ይኖራል፣ በአንድ ከፍ-ሰሪ/ትላያ-ሰሪ ላይክህንት አይቀላቀልም። አጠቃላይ ዝርዝር ሁሉንም ጊዜዎች እና ሜታ-ዳታ ይቆጥባል፣ በሁኔታ ተመሳስኮ ለመገምገም በቂ ይሸፍናል።
+
+### Hardware profiles እና NAPI comparison
+
+`net/tcp_echo_64b` default `hio` row ካልተባለ በፀረፍ 3 explicit profile comparisons እና 1 NAPI comparison ይመዘናል፣ ሁሉም independent implementation suffix ይጠቀማሉ፣ ስለዚህ ያሉ default row ID እና row semantics ሳይቀየሩ፣ ወደ default average አይገቡም፡
+
+- `hio-latency`：`.preset(ProfilePreset::Latency)`，የጊዜ ክብ ቅጥብን ያጭልና in-flight budgetን ያጠቃልላል；ጥቅሉ polling modeን አያጣምርም。
+- `hio-throughput`፡ `.preset(ProfilePreset::Throughput)`፣ ring depth ከፍ ሲል in-flight budget ያግምታል።
+- `hio-lowmem`፡ `.preset(ProfilePreset::LowMemory)`፣ ring depth እና blocking pool limit ይጥፋል።
+- `hio-napi`፡ የተገኙ ራንታይም ደረጃ ይነጣጠራል፣ `napi = true` ይጥል እና ሶኬት busy-poll ክፍያ ይስጣል፣ በሥሪት ወቅት NAPI ይመዝገባል። Linux ብቻ እና ኒኤል መዝገብ ይቀበላል (በ `Runtime::profile().napi` እውነት) ሲሆን ብቻ ይለካል፤ ይልቁንም ዚህ ጊዜ በ `meta.skip_reason` ምክንያቱ ይመዘገባል፣ ወደ ዝርዝር ሰንጠረዥ አይገባም።
+
+የላይቹ comparison rows default `hio` row ጋር በዝርዝር ቻርት ላይ በጥቅጥፋት ይታያሉ። Overview geometric mean competitor-identical group ውስጥ default rows ብቻ ይቆጠራል፣ profile እና NAPI rows ወደ default average አይገቡም።
+
+Overview ሁሉንም comparable scenes እና categories geometric mean speedup ratio ይሰጣል፣ ከዚያም በscene-ቅደም ትርጉም በፍጥነት ከፍተኛ hio implementation፣ ከፍተኛ competitor እና ሁለቱም median latency ያሳያል። አንድ ማሽን ብቻ ውጤቶች ያሉት በትክክል የተሳሳሉ ማሽን ያሳያሉ፣ multi-host aggregation ሆኖ ጥቁል አይሆንም።
+
+NAPI በድህረጋ ዝግ ነው፣ ከፍተኛ ደረጃም የመገናኛ ጊዜዎች ብቻ ይከተላል፤ ድህረጋ `RuntimeBuilder::new()` ገና `Balanced` ደረጃ ይከተላል። አዲስ የመገናኛ ጊዜዎች የመዝገብ ፍንጭ ይቀይራሉ፣ ውጤቶች ሲቀላቀሉ በሁሉም ማሽኖች በተመሳሳይ ሥሪት ሙሉ በሙል እንደገና መሥራት ያስፈልጋል።
+
+## ሁኔታዎች
+
+- `buf`፡ allocation/deallocation (64B ~ 1MB, 4 sizes)፣ handle clone፣ range view፣ write fill። `hio_buf` ከ `Vec` እና `bytes` ጋር ይነጻጸራል። Allocation፣ pool retrieval፣ range view እና `bytes`/`hio_buf` handle clone bytes አይተላለፉም፣ በሰከንድ operations ብቻ ይሰጣሉ፤ `Vec` full copy እና write fill ብቻ byte throughput ይሰጣሉ።
+- `slab`፡ slot registration/deregistration እና hot-key lookup። `hio_slab` dense `Slab` ከgeneration check የሌውልዋት `slab` ጋር ይነጻጸራል፤ generation-ጋር `GenSlab` እና page-based `PagedSlab` ደግሳ ተመሳሳይ generation check ያላቸው `slotmap` ጋር ይነጻጸራሉ፣ protection layer overhead እና competitor generation safety cost ሁለቱም በተናጠል ይታያሉ።
+- `queue`፡ አንድ-ገጽፈ ወረውረ፣ ክብራ-ኮር አንድ-ፕሮዳየር-አንድ-ኮንሰምር እና አራት-ፕሮዳየር-አራት-ኮንሰምር ፋን-ዳውት። 1024 አቅም ያለው `SpscRing`፣ `MpmcRing`፣ `OneSpsc` ከ `crossbeam-queue` `ArrayQueue` ጋር፣ አንድ-ፕሮዳየር-አንድ-ኮንሰምር ሬ ከ `rtrb` ጋር፤ ውሱጥ ያልሆኑ ክፍሎች ያላቸው `SpscSeg`፣ `MpmcSeg` ከ `SegQueue` ጋር። ክብራ-ኮር ስኬኖ በአንድ ቤች 65536 መልእክቶች፣ በቋሚ ቤች ጊዜ መለኪያ፣ ሰንጠረዥ ውስጥ የአንድ ጊዜ ጊዜ እና የመጨረሻ-ደረጃ ህዝብ ዚያ ኤች ጊዜ ነው፣ ትሉቅ ወደ በሰከንድ መልእክት ቁጥር ተቀይሯል። ክብራ-ኮር ቤች ለቋሚ የሥራ ገጽፈ ወርዲ ብቻ ተልእክቶች ይላካል፣ ገጽፎችን እንደገና አያሳርፍም።
+- `spawn`፡ ባዶ ተልእክት ፈጣን ማጣቀሻ እና ማገናኛ፣ ምላሽ ወረውረ፣ 64 ተልእክቶች ብብ-ፈጠር፣ ክብራ-ኮር ግሬድ ሩቅ-ግብነት፣ አንድ-ጊዜ እና 64 ተዋጪ ብሎኪንግ ኦፍሎድ። `hio_exec` ከ `tokio` (አንድ-ገጽፈ እና ብዙ-ገጽፈ)፣ `smol`፣ `compio` ጋር፣ Linux ላይ `monoio` ተጨምሯል፤ `spawn/remote_wake` በ `hio_mesh::Sharded` በአራት ቋሚ ሽፍቶች መካከል ይተላለፋል፤ `spawn/blocking_round` እና `spawn/blocking_batch64` በ `hio_exec::spawn_blocking` ከ `tokio::task::spawn_blocking` ጋር፣ ሁለቱም ራንታይም ድህረጋ ብሎኪንግ ፖል ስፋት ይቆጥባሉ (hio ድህረጋ ላምዳ 16፣ tokio ድህረጋ 512)። ብዙ-ገጽፈ `tokio` ጊዜዎች በ `tokio::spawn` ብብ ተልእክቶችን በግብሩ ወደ work-stealing ሥራ-ገጽፎች ይላካሉ፣ በ `LocalSet` ላይ ጋገይት አያደርጉም።
+- `timer`፡ ስለም ግንባታ ከኋላ ማቅረጽ፣ ሺ-ደረጃ ተዋጪ ስለም ብብ ወቅደት፣ ዝግ ሆኖ ባለው ጥያቄ timeout ፈጣን ጊዜ። ፈጣን-ጊዜ ስኬኖ (`timer/fire_batch_virtual`፣ hio እና ጊዜ የቆሰለው tokio) እና እውነተኛ ክፍ-ጊዜ ስኬኖ (`timer/fire_batch`፣ ሌሎቹ ራንታይሞች) የተለያዩ ስኬኖ ID ይጠቀማሉ፣ ገልጻ ከፊት ሁለቱንም ጊዜዎች በአንድ ንፅጽጽ አይገባም፤ እያንዳንዱ ስኬኖ `Work::Op` ብብ ቁጥር (ቤች × ተዋጪነት) በሁሉም ራንታይሞች አንድ ይቆያል።
+- `sync`፡ uncontended mutex፣ read-write lock shared read እና exclusive write፣ semaphore፣ oneshot፣ bounded mpsc፣ notification ping-pong። `hio_sync` እና `tokio::sync` እያንዳንዳቸው ገና own runtime stack ይነጻጸራሉ።
+- `signal`፡ በእያንዳንዱ round ራሱን signal ላኪ ወደ arrival መጠባበቅ፣ kernel delivery + runtime wake-up path መሳሳት። `hio_signal` `SIGUSR1` ይጠቀማል፣ `tokio::signal` `SIGUSR2` ይጠቀማል፣ የተለያዩ handler functions በአንድ process ውስጥ በአንድነት ሊሠሩ ይችላሉ፤ Unix ብቻ scene ይመዘናል።
+- `chan`፡ ብሎኪንግ ሙሉ-ማትሪክስ እና ሁሉ-ገጽፈ ኤሲንክ ማትሪክስ።
+  - ብሎኪንግ ማትሪክስ፡ አቅም 1፣ ውሱጥ 100፣ ውህደት፣ `spsc`፣ `mpsc` (1/2/4/8/16 ፕሮዳየር) እና `mpmc` (2/4/8/16 ተመጣጣኝ ፋን-ዳውት) ይጠቃል፣ ሌላ `select` (ፖሊንግ/ዘፈግፈግ/ቅድሚያ)፣ ክብደት-ባለው ብዙ-ማትሪክስ (`multiplex`)፣ ጠብቃ-ግድ እና ኤሲንክ `oneshot`።
+  - ተቋቋሚዎች፡ `std`፣ `crossbeam-channel`፣ `flume`፣ `crossfire`፣ `kanal`፣ `async-channel`፤ `hio_chan` ሙሉ በሙሉ ተገብቷል። ብሎኪንግ ቤች ፕሮዳየር/ኮንሰምር በፕሮሰስ-ደረጃ የሥራ ገጽፈ ወርዲ ይኖራሉ፣ በቤች ውስጥ ተልእክቶች ብቻ ይተላለፋሉ።
+  - ኤሲንክ ማትሪክስ `chan/rt_*`፡ `rt_spsc_b100`፣ `rt_mpsc4_b100`፣ `rt_mpmc4_b100`፣ `rt_select4_rr`፣ `rt_select4_typed_rr`፣ `rt_multiplex4`፣ `rt_oneshot`፣ `rt_spsc_local_b100`፣ `rt_mpsc4_local_b100`፣ እና አቅም 1 የቆሰል ጊዜዎች `rt_spsc_park`፣ `rt_mpsc4_park` እና ግድ-ተለይኛ ተገናኛ ጊዜዎች `rt_spsc_park_asym`፣ `rt_mpsc4_park_asym` (ስሪት ስም `hio-chan-asym`)፣ ትሉቅ ጊዜዎች ግድ SC ተገ
+  - የምርጫ ሕግ፡ አቅም 1 ሲሆን `bounded_async` በድህረጋ ተመጣጣኝ SC ይከተላል፣ ማቆየት ጊዜዎች `_asym` ተገናኛ ሌላውን ወገን ይገዳዋል፤ `./tool/benchGuard.js` በሁለት የመጀመሪያ-ጊዜ ቅል-ጥቅል ወረፋ-ሻገር ይጭባ። `rt_select4_typed_rr` እና `rt_select4_rr` ተመሳሳይ ፕሮቶኮል እና መለኪያዎች ይኖራቸዋል፣ መሳኪያውን ወደ ሁሉም-አይነት `TypedSelect` ብቻ ይቀይራል፤ `rt_*_local_b100` `!Send` ባቋኛ-ጫጫ ያለው ወገን ይጠቀማል፣ በአንድ-ገጽፈ `HioCore` ላይ ብቻ ይመዘገባል።
+  - የተቋቋሚ መለኪያ፡ `hio_chan` ኤሲንክ ወገኖች በ `hio_exec` ላይ ይሠራሉ፣ `select` `SelectMode::Rr` ይጠቀማል፣ `multiplex` አራት የተናገለ ሬን ያላቸው `Multiplex` ይጠቀማል፣ `oneshot` ተፈጥሯዊ ስሪት ይጠቀማል፤ `tokio` spsc/mpsc `tokio::sync::mpsc` ይጠቀማል፣ `rt_select4_rr` እና `rt_multiplex4` ሁለቱም አራት የተናገለ ሻነል ላይ የሚተላለፍ መነሻ ያላቸው `tokio::select!` ናቸው (ማቋቋሚያ-ጠባቂ፣ መልእክት አይቀረውም)፣ `rt_oneshot` `tokio::sync::oneshot` ይጠቀማል፣ `rt_mpmc4_b100` mpsc ተቀባይ ክፍት-ቅዳ ማድረግ አይቻልም ስለዚህ ይፈላል፤ `async-channel`፣ `kanal` እና `crossfire` ተፈጥሯዊ አራት-ቀን ኤሲንክ select/multiplex የላቸውም፣ ተመጣጣኛቸው ጊዜዎች በእውነተኛ የተጣበቀ ትክክል `select` ይጠቀማሉ፣ `rt_oneshot` በየጋጀ የላኪያ ተልእክት ተቀባዩን ያቆይጋል፣ `async-channel`/`kanal` oneshot `bounded(1)` ተጠቅሞ አንድ-ክፍል ማስተላለፊያ ያስቀላል።
+- `net`፡ ሎፕባክ TCP፣ UDP እና Unix ዶሚይን ስኬኖዎች።
+  - ስኬኖዎች፡ 64B ኤቮ፣ 64 ግንኙነት ተዋጪ ኤቮ፣ 4KiB አራት-ቀን ፕሮክሲ፣ 64KiB ፓይፕ ፈሳሽ፣ ግንኙነት ግንባታ ፍጥነት፣ UDP ፒንግ-ፖንግ፣ 64 ፓኬት UDP ብብ፣ `net/udp_managed_64` (በተመሳሳይ ሎፕባክ ሰርቬር ላይ የተጫኖ ፖል-ፓኬት ተቀባይ እና ባህላዊ ተጠቃሚ-ቦሌን ተቀባይ ንፅጽጽ)፣ Unix ዶሚይን ኤቮ እና አራት-ኮር ኤቮ ግሬድ።
+  - ተቋቋሚዎች፡ `std::net`፣ `tokio`፣ `smol`፣ `compio` (Linux ላይ `monoio` ተጨምሯል) እና `hio_tcp`/`hio_udp`/`hio_uds`።
+  - አንድ-ገጽፈ ሞዴል፡ አንድ-ግንኙነት ኤቮ፣ አራት-ቀን ፕሮክሲ፣ UDP ፒንግ-ፖንግ፣ 64 ፓኬት UDP ብብ፣ ግንኙነት ግንባታ ፍጥነት (`net/tcp_echo_64b`፣ `net/tcp_proxy_4k`፣ `net/udp_pingpong`፣ `net/udp_batch_64`፣ `net/tcp_conn_rate`) እና ሁለት ፓይፕ ፈሳሾች (`net/tcp_pipe_64k`፣ `net/uds_echo_64k`) ተጠቃሚ እና ሰርቬር ተልእክቶችን በተመሳሳይ ራንታይም ገጽፈ ይጋራሉ፣ ከ `tokio`/`smol`/`compio` ተገላቢጦሽ ሞዴል ጋር ይስማማል፣ ክብራ-ገጽፈ ግብነት የሰሌዳ ጊዜ ወደ ንቅልት ባዶ አይገባም። `net/udp_batch_64` hio ጊዜዎች 1 ገጽፈ ብቻ ይጠቀማሉ፣ ሁለቱም ወገኖች ያል-ጣፋጭ ብብ-ተቀባይ ከ ቅባት ጋር ይቀጥላሉ፣ ወደ ሄ-ማቆየት አይገቡም።
+  - ሁለት-ገጽፈ ሞዴል፡ 64 ግንኙነት ኤቮ (`net/tcp_echo_multi_64`) እና `net/udp_managed_64` የተጫኖ/ባህላዊ ሁለት ጊዜዎች የጋገን ሰርቬር ገጽፈ ይቆጥባሉ፤ ቀዳሚው hio ጊዜ 2 ገጽፎች (ተጠቃሚ 1 + ሰርቬር 1)፣ `std` ጊዜ በእያንዳንዱ ግንኙነት ገጽፈ በጠቅላላ 64 ገጽፎች፣ አንድ-ኮር ኤሲንክ ሞዴል ብቻ ይለካል፣ ከተመሳሳይ ኮር-ቁጥር ሞዴል አይቀላቀልም።
+  - የፕሮቶኮል ዝርዝር፡ hio ግንኙነቶች ከቤች በኩል ይደጋፋሉ፣ ሁሉም TCP ሶኬቶች `TCP_NODELAY` ተጭነዋል፣ ሙሉ `write_all`፣ EOF በ `got == 0` ይገለጻል እና ይጣራል። `compio`/`monoio` ያልተገቡ ተዋጪ ኤቮ፣ ፕሮክሲ እና UDP ብብ ጊዜዎች በ `skip_reason` ይመዘገባሉ።
+- `fs`፡ 64MiB ተከታታይ ማንበብ (1MiB ቦሌን)፣ 4KiB ዘፈግፈግ ማንበብ (ሙቅ ፔጅ ካሽ)፣ 64MiB ተከታታይ ማጽፋት (1MiB ቦሌን)፣ ፋይል ግብ/ሻገር፣ 4×4KiB ብብ ቬክተር ማጽፋት፣ ሌላ hio ወገን 4KiB ቀጥታ ዘፈግፈግ ማንበብ፣ 4KiB ቀጥታ ዘፈግፈግ ማጽፋት እና QD=16 ከፍተኛ የቀጥታ ንቅልት ማንበብ።
+  - ተቋቋሚዎች፡ `std::fs`፣ `tokio::fs`፣ `smol::fs`፣ `compio::fs` እና `hio_fs` በተመሳሳይ መሳሪያ ላይ ተነጻጸሩ።
+  - ቦሌን እና ጽዳት፡ ቦሌኖች ከጊዜ ሴርክል ውጭ ቅድመ-ክፍፍል ይሠራሉ እና ከቤች በኩል ይደጋፋሉ፣ ማጽፊያ ግብ `truncate` በግሌነት ይገለጻል። ጊዜያዊ ፋይሎች በ RAII ጠብቃ ይጠፋሉ፡ ማጽፊያ ግብ ከጉዳዩ ሲለቀቅ፣ ተጋራ ዳታ ፋይል በሙሉ ምድረ-አቋራጭ ሳይጠፋ (panic ስርጭት ጨምሮ) በአንድ ላይ ይጠፋል። ስኬኖ ስም ውስጥ `1m`፣ `4k` ቦሌን ርዝማት ይገልጻሉ፤ ተከታታይ ማንበብ እና ማጽፋት እያንዳንዱ 64MiB ያንቀሳቅሳል።
+- `req`፡ HTTP/1.1 እና HTTPS ቋሚ ግንኙነት ጥባት፣ 16 ተዋጪ ጥያቄ እና 64KiB መልስ-ጥቅል።
+  - ተጠቃሚ፡ `hio::req`፣ ከፍ-ሰሪ ኤሲንክ `reqwest` (`resp.bytes().await`) እና ትላያ-ሰሪ `hyper 1.x`፤ ሰርቬር ከጊዜ ቤች ውጭ ቋሚ ነው፣ ኤሲንክ ተጠቃሚዎች ወደ ብሎኪንግ መጋጠሚያ አይመለሱም።
+  - ፍጥነት፡ `hyper` ከ tokio አንድ-ገጽፈ (`hyper-ct`) እና 4 ወርኬር ብዙ-ገጽፈ (`hyper-mt`) ሁለት ጊዜዎች አሉት፣ ከ `hio`/`reqwest` በተመሳሳይ ሎፕባክ ሰርቬር፣ ተመሳሳይ HTTP/1.1 ግንኙነት ጥባት፣ ተመሳሳይ TLS አቅራቢ (rustls + ring) እና session ticket ገብቶ ይጠቀማሉ፤ `reqwest` እና `hyper` በየራሱ ተመዝግቧል፣ አይቀላቀልም። ገልጻ በእያንዳንዱ ጥያቄ ወጋ-ጊዜ (`ns_med`) እና በሰከንድ ጥያቄ ቁጥር ይሰጣል፣ ትላያ-መልስ-ጥቅል ጊዜዎች በባዮት-ትሉቅ ይቆጠራሉ።
+- `tls`፡ TLS 1.3 ሙሉ ማወሃሄድ (`tls/handshake_full`)፣ ኪላ-መልሶ-መገንባት ማወሃሄድ (`tls/handshake_resume`)፣ 4KiB ኤቮ፣ 16MiB አንድ-አቅጣጫ ፈሳሽ። `hio_tls` በ `hio_tcp` ላይ ከ `tokio-rustls` ጋር ተነጻጸረ፤ ሰርቬር የጋገን ገጽፈ እና ራንታይም ይጠቀማል፣ ሙሉ-ማወሃሄድ ጉጥብ ኪላ-ሽፋን ይገዳዋል፣ መልሶ-መገንባት ጉጥብ ሰርቬር ሽፋን ያወጣል፣ ተጠቃሚ ተመሳሳይ ኪላ-ማግባት ይጠቀማል፤ ኤቮ እና አንድ-አቅጣጫ ፈሳሽ በመጀመሪያ ቤች ግንኙነት ሲገነባ ከቤች በኩል ሙቅ ግንኙነት ይደጋፋል፣ ጊዜ ትሉቅ ብቻ ይለካል፣ ማወሃሄድ ወደ እያንዳንዱ ሳምፕል አይቀላቀልም። ሁሉም ሶኬቶች `TCP_NODELAY` ተጭነዋል።
+- `dns`፡ ጠቅልል መዝገብ ምርጫ፣ ሎፕባክ UDP ሙሉ-ግድግዳ ጥያቄ፣ 64 ተዋጪ አንድ-ስም ጥያቄ እና ንጹህ አስተግባራዊ ጥቅል-ፈንታ ማይክሮ-ብዜንችማርክ። `hio_dns` ከጣም ጥሬ `tokio` መሠረት ጋር፡ ምርጫ ስኬኖ ታጋሽ ሃሽ ሰንጠረዥ ዝቅተኛ-ግድግዳ ያደርጋል፣ ጥያቄ ስኬኖ ካሽ ዝግ፣ ትክክለኛ አስተግባር፣ ላኪያ እና ፈንታ ብቻ ይለካል፤ `dns/singleflight_64` hio 64 ተጠቃቸዎችን ወደ አንድ በጉዞ-ላይ ጥያቄ እንደሚጣመር ያረጋግጣል፣ tokio መሠረት 64 ዳታግራሞች ይላካል። `dns/codec_encode_query` እና `dns/codec_decode_reply_a4` ተመሳሳይ ስም እና ተመሳሳይ አራት A መዝገብ ጽሑፍ ይጠቀማሉ፣ `hio_dns` ስታክ-ላይ ጥቅል-ፈንታ ከ `hickory-proto` 0.26 ጋር ይነጻጸራል። `hickory-resolver` ሁለተኛ ካሽ/ትሉቅ/ሲንግልፍላይ ድህረጋዎች ተለያዩ የሙሉ ኤሲንክ DNS ስታክ ያስገባል፣ ስለዚህ ገና አይገባም።
+- `mock`፡ `hio_mock` full-path echo regression እና chaos overhead ratio፣ competitors የሉም።
+
+## የውህደት መገምገሚያ
+
+trait የግባ-ገብ ገጽ ነው፡ ሲንክ ስኬኖዎች `SyncCase` ይገልጻሉ፣ ኤሲንክ ስኬኖዎች በ `Drive` አዳፕተር ላይ አንድ ጊዜ ተጽፈው በሁሉም ራንታይሞች ይፈጸማሉ፣ ሻነል ቤብሊዮተክስ በቶፖሎጂ `ChanLib` (ብሎኪንግ)፣ `MpmcLib` (ብዙ-ተቀባይ) ወይም ተጋራ `RtLib` (ኤሲንክ ወገኖች፣ ብሎኪንግ እና `rt` ማትሪክስ አንድ ፍሌወር ይጋራሉ) ይገልጻሉ። ተቋቋሚዎች በ `bench-ቤብሊዮተክ-ስም` ባህሪ በየራሱ ይቆራሉ፣ `bench` ባህሪ ሁሉን ይጠቃል፤ `monoio` በLinux `bench-monoio` ባህሪ ውስጥ ብቻ ይገነባል፣ ወደ Darwin/Windows የጭነት ማዕቀጫ አይገባም።
+
+በዚህ ማሽን ላይ ፈጣን ድግግሞሽ፦
+
+```sh
+cargo run --profile bench -p hio_bench --example bench -- --filter slab
+cargo run --profile bench -p hio_bench --example bench -- --filter chan/mpsc8 --imp hio
+cargo run --profile bench -p hio_bench --example bench -- --list
+```
+
+ብዜንችማርክ ባይናሪ በ `bench` ግንባታ ደረጃ ይሠራል፡ Cargo ለ bench ግብ `panic = "unwind"` ይገዳዋል፣ `release` ደረጃ ግን `panic = "abort"` ይጠቀማል።
+
+`--filter` በscene name፣ `--imp` በimplementation name substring filtering፣ stackable። Single implementation ለ `sample`፣ `perf` profiling ጋር ቀላል ግንዛቤ። `--exact` ሁለቱን full-string equality ወደ: some scene names companion scene prefix (`chan/rt_spsc_b100` እና asymmetric SC forced `chan/rt_spsc_b100_sc`)፣ substring filtering በእርግጥ 2 rows ይምረጣል፣ process-level count ለrow split አይችልም፣ full-string match ብቻ single row ማግኘት ይችላል። `--sec` single timing sample target seconds ይገልጻል፣ 0.001 ወደ 1 ብቻ ይቀበላል፣ out-of-range direct error exit፣ silent truncation አይሆንም፤ filtering ከገና testable cases ወደ zero ከጠፋ non-zero exit code እና wider `--filter` retry hint ይሰጣል።
+
+በ `--out` የተመደበው ገልጻ ፋይል ከእያንዳንዱ ጉዳይ ሲጨርስ እንደገና ይጻፋል፣ አንድ ጉዳይ ሲቆዝ ከተጠናቀቁት ጉዳዮች በፋይሉ ውስጥ ይቆያሉ፣ ከዓይነት-ዋጋ እንደገና የተሥሩ ውጤቶች ሊቀላቀሉ ይችላሉ፤ ትክክለኛ መውጣት ብቻ ሙሉ ምድረ-አቋራጭ እንደሆነ ይረጋግጣል፣ አጋኝ ግን በመውጣት ኮድ እና የመዝገብ ፍንጭ ውጤቱ ጠቋሚ እንደሆነ ይወስናል።
+
+አንድ-ጠብቃ ብዜንችማርክ እና ሰነድ ማሳየት (የመሳሪያ ማስቀመጫ በ `~/.config/action/bench.js` የተላካ ማሰለጠጢ ውስጥ)፡
+
+```sh
+./bench/bench/bench.js                 # ሁሉም hosts
+./bench/bench/bench.js --local         # ራስ-ማሽን ብቻ
+./bench/bench/bench.js --host n1,sea   # ገና hosts
+./bench/bench/bench.js --render --offline
+```
+
+እያንዳንዱ ሆስት በራስ-ሰብሎ ይሰራል፡ አንዱ ዘገተ ከሆነ ሌሎቹን አይጎዳም፣ ዘገተ ያደረገው ሆስት ተሳፋፋ ውጤት በገምገማ ውስጥ አይገባም፤ ስክሪፕቱ ከማብራሪያ ማጠናቀቅ በኋላ ዘገተ ምክንያቶችን ይደርስ እና በዜሮ ያልሆነ ኮድ ይወጣል።
+
+## Process-level evidence
+
+`./tool/perfAudit.js` steady-state median ውጤቶች የሚመልሱትን evidence ይሰበስበል፣ output ወደ `target/perf/<run_id>/<host>/` fixed፣ exit ወይም signal ሲከተል temporary directory cleanup፡
+
+```sh
+./tool/perfAudit.js hyperfine   # Cold start: net/tcp_conn_rate እና fs/open_close
+./tool/perfAudit.js asm --symbol bench::main --package hio_bench --example bench
+./tool/perfAudit.js mca --symbol bench::main --package hio_bench --example bench
+./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
+```
+
+`hyperfine` በቅድሚያ `sync; echo 3 > /proc/sys/vm/drop_caches` ከ `--prepare` ጋር ይጠቀማል፣ ኒኤል ሲገዳዝ ወደ ረጅም ቅድመ-ጭነት ይወርዳል፤ `asm` `hio --bench audit_atomic` ውጤት ሲገነባ ከኋላ በ `objdump` የተመረጠ ምልክት ማሽን-ኮድ ያውጣል (በ `--package`/`--bench`/`--example` ግብ ሊቀየር ይችላል)፤ `mca` ተመሳሳይ ምልክትን ወደ `llvm-mca` ማብከሽ ክፍተት ሰንጠረዥ ያሳድጋል፤ `strace` `epoll_wait`/`io_uring_enter`/`read`/`write` ወዘተ የስርዓት ጥራት ቁጥር ያቆጣጥራል። `--runs` አዎንታዊ ሙሉ-አ�ልቂ ምስል ማለት፣ `--warmup` አሉታዊ ያልሆነ ሙሉ-አውቂ ምስል ማለት፣ `--symbol` ኮማ-ፍልጠር ከተጠቀመ ቢያንስ አንድ ምልክት መተርፍ አለበት፤ በእውነት የተሥሩ ቅጥ-እዛዚዎች ተዛማጅ ውጤት ቅርንጫፍ-ዶሲሪ ብቻ ይፍጠራሉ። መሣሪያው በቦታ ባዶ ግንባታ ይፈልጋል፤ ሩቅ መሳሪያዎች ለአሁን ተመጣጣኝ ጉዞ አልባቸውም፣ በራስ-ሄድነት በ SSH በግሙጅ መሳሪያ ላይ ማዕቀጉን በቀጥታ ማሳየት ይችላሉ (`tool/testRun.js` ወዘተ የሥራ መከታተያ ወደ `perfAudit.js` ገና አልተገባም፣ ቀጣይ ላይ ይገባል)።
+
+## Load-independent per-unit-work
+
+`./tool/insBench.js` `perf stat` በ scene ክንዝ work ያገባል፣ ክንዝ time ይሳሳል፡ neighbor processes, turbo frequency እና frequency cap `ns_med` በ 20-30 percentage points push ይችላሉ፣ instruction count ግን አይቀይርም። ስለዚህ "change truly more efficient" ሲገመግም ይህን ይጠቀማል፣ "user how long wait" ሲገመግም `ns_med` ይጠቀማል።
+
+```sh
+./tool/insBench.js --scene chan/rt_select4_rr --imp hio-chan --repeat 3
+./tool/insBench.js --scene chan/rt_select4_rr --imp hio-chan --base ./target/release/examples/bench
+./tool/insBench.js --check
+```
+
+`perf stat` ሙሉውን የብዜንችማርክ ፕሮሰስ ይሸፍናል፡ ቅድመ-ጭነት፣ ማስተካከያ እና ጊዜ ሳምፕሎች ሁሉ በተመሳሳይ ጊዜ ይሠራሉ፣ ስለዚህ መሣሪያው በ `hio_bench` የሳምፕል መዋቅር (`iter`፣ `lat_iter`፣ `retry_cnt`) በመጠቀም ፕሮሰሱ በእውነት የሠራቸውን አካላት ቁጥር ይተሥራል፣ ከዚያ ወደ በእያንዳንዱ መልእክት (ወይም በእያንዳንዱ ባዮት፣ በእያንዳንዱ ኦፐሬሽን) እንስትራ ቁጥር፣ ሳይክል ቁጥር፣ ቅርንጫፍ ቁጥር፣ ቅርንጫፍ ስህተት እና L1 ጉዳት ይቀይራል። `--repeat` መሃል ይቀዳጃል እና በጭብጭቶች መካከል የፍራክሽን ኮፊሽንቴንት ይሰጣል፤ በተመሳሳይ ግንባታ ውስጥ የእንስትራ ቁጥር ድጎ�lteር መለኪያ ልዩነት ትንሽ ነው፣ ክብራ-ኪላ ሳይታ ካል-ማስተካከያ ከፍታ ሲለያዩ ትንሽ ሥርዓት-ጭማቂ ይኖራል። `--base` መሠረት እና ጊዜያዊ ባይናሪ በየዙር ይቀያየራሉ፣ ከአንድ-ዙር ተከታታይ ሥራ ጋር ሲነጻጸር ለማንፈሳት ከፍተኛ ደረጃ ይቀር።
+
+`--check` ውጫዊ ራስ-ግምገማ ይሥራል። አቅጣጫ፡ ሁሉም-አይነት `TypedSelect` ከተለያዩ-አይነት `Select` ዝቅ ያህል ሥራ መሥራት ይገባዋል፤ መሳኪያ ግብነት ጉዞ ሲቀናጸን፣ እንስትራ ቁጥር እና ሳይክል ቁጥር በተመሳሳይ አቅጣጫ መቀነስ አለባቸው፣ እና ከ `ns_med` ለውጥ ጋር ተመሳሳይ አቅጣጫ ይኖራቸዋል።
+
+Benchmark filter default substring matching፣ count process-level ስለሆነ single row ሳሳት ብቻ፡ multi-row hit ሲከሰት tool automatic `--exact` retry ይገባል፣ still no match error፣ diluted wrong numbers አይሰጥም። `perf_event_paranoid` ከፍ ያለ ሲሆን እንዲሁ error exit፣ silent 0 return አይሆንም።
+
+## መለኪያዎች
+
+እያንዳንዱ ንብርብር ጀምሮ ድጋሚ ውጤት ቁጥርን እስከ አንድ ቡድን የመለኪያ ጥለላን ሙሉት ድረስ ያስተካክላል፣ ከዚያም አራት-አሦት ናሙሳትን በጊዜ ይለካል፤ መካከለኛ፣ መካከለኛ ፍጹም ልዩነት፣ P05፣ P95ን ያቀርባል፣ እንዲሁም ከነጠሎ 128 ጥብቅ አወልድ ፈተና የተገኙ P50 / P99 / P999 ድንበራዊ ጅምሮችን። አንድ ጥብቅ አወልድ ከፕላቶ ሰዓት አሃዝ ያነሰ ከሆነ፣ ፈተናው በቡድን ውስጥ ምንጮችን በጭሮ ይለካና ወደ አንድ አወልድ ይቀይራል፤ ቡድን ማዕቀፍ በ `lat_iter` ይቀደፋል፣ ናኖሰኮንድ ደረጃ ድርጊቶች ወደ 0 ተቆጣጣሪ ሆኖ መቀመጡን ይከለክላል። ቋሚ ቡድን ሁኔታ (ለምሳሌ ሙሉ ፋይል ምርመራ) ንጽጽፍ አወልድን ማከፋፈል ስለማይቻል፣ የሙሉ ቡድን ናሙሳት ላይ ያለውን ወሰን ይጠቀማል እና ሜዶቹን ሙሉ ያደርጋል (`lat_iter` 0)። ንቅርኳሽ በ `Work` አሃዞች ይሰጣል፡ ጂባይት ሥርዓቶች ብፍንዳን ይሰጣሉ፣ መልእክት ሥርዓቶች msg/s ይሰጣሉ፣ ድርጊት ሥርዓቶች ጂባይት ፍጥነትን አይወሰዱም። የናሙሳት ፍጹም ልዩነት ከመካከለኛ 10% ከሚብል፣ ወይም P95 ከመካከለኛ 1.5 እጥፍ (ሚቸፈፈ ግባታ) ከሚብል፣ በጣም ሁለት ቡድኖች ድጋሚ ይለካሉና ትንሽ ትርጓሜ ያለው ቡድን ይመረጣል፤ ድጋሚ ግምት ቁጥር በሥርዓት ይመዝገባል፣ ሙላት መሣሪያ ጊዜያዊ ማስታገብያ ስለማይበኝ። አንድ ሁኔታ ለብዙ hio ስሪቶች ከተመዘገበ፣ ስሌት ውጤት ቀጣይነቱ ከፍተኛውን ከተሻለ ጠረፍ አይነት ጋር ያነጻጸራል። አስቀዳሚነት ወደ ደካማ ፈጸማ ይሄዳል፣ ጠንካራ ፈጸማ ጥራት ያለው JSON ለሰብሪያ ማንቆቅሮ መጻጸር ይጸንባል።
+
+ተለያየ አኒ ማዕከል የሚያገናወዙ መዋጫ ሚናዎች ሁኔታ ጆሮ አስተዳደር ሃላፊነት በአገልጋይ ሥርዓት የተወሰደ ነው፣ አንድ ስሪት በሁለት ግልጽ የሚለያዩ የማስገባት ሁኔታዎች ውስጥ በረግታ ሊቀመጥ ይችላል፣ አንድ ዙር መካከለኛ ይሁን በጭማሪ ይለዋወጣል። ከ 2 እጥፍ ያነሰ ልዩነት በአንድ ዙር ውጤት ላይ ማወሰን አይመሰገንም፣ ድጋሚ ሰብሪያ ገብቶ ወይም `--sec`ን ቀስቶ ከዚያ ያነጻጸሩ።
+
+${ ./bench/detail.md }

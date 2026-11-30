@@ -1,0 +1,101 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_req"
+description = "Thread-local HTTP client for hio: 24-byte inline authority, lock-free per-core connection pool, HTTP/1.1 and HTTP/2 framing, TLS and DNS integration"
+keywords = ["http", "client", "h2", "connection-pool", "async"]
+categories = [
+  "network-programming",
+  "asynchronous",
+  "web-programming::http-client"
+]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = []
+json = ["dep:sonic-rs"]
+tls = ["dep:hio_tls", "dep:rustls"]
+
+[dependencies]
+ihash = "0.2.3"
+itoa = "1"
+memchr = "2.8.3"
+hio_sync = { version = "0.1.1", path = "../sync" }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+smallvec = "1.16.6"
+sonic-rs = { version = "0.5.12", optional = true }
+thiserror = "2.0.21"
+
+[dependencies.hio_fs]
+path = "../fs"
+version = "0.1.1"
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.2"
+features = ["std"]
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.2"
+
+[dependencies.hio_exec]
+path = "../exec"
+version = "0.1.1"
+
+[dependencies.hio_net]
+path = "../net"
+version = "0.1.1"
+
+[dependencies.hio_tcp]
+path = "../tcp"
+version = "0.1.1"
+
+[dependencies.hio_dns]
+path = "../dns"
+version = "0.1.1"
+
+[dependencies.hio_tls]
+path = "../tls"
+optional = true
+version = "0.1.1"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+hio_mock = { path = "../mock", version = "0.1.1" }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring"] }
+serde = { version = "1.0.229", features = ["derive"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+hio_linux = { path = "../linux", version = "0.1.1", features = [
+  "tcp",
+  "udp",
+  "fs",
+  "ktls"
+] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+hio_mac = { path = "../mac", version = "0.1.1", features = [
+  "tcp",
+  "udp",
+  "fs"
+] }
+
+[package.metadata.docs.rs]
+all-features = true

@@ -1,0 +1,418 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_buf
+
+Lớp cơ sở vùng đệm của runtime hio, cung cấp cho vòng lặp sự kiện đơn nhân: bộ nhớ có căn chỉnh, bản xem gọn, quyền sở hữu địa phương phi nguyên tử, hồ sơ khối trang có căn chỉnh theo trang, và bộ tổ hợp đọc/ghi không cần đóng gói (boxing).
+
+Trong các вызов đọc/ghi kiểu hoàn tất (completion), khi kernel giữ vùng đệm, phía người dùng không được để lại con trỏ độc quyền; sau khi trở về, vùng đệm phải được trả lại nguyên trạng. `hio_buf` mã hóa các ràng buộc này thành kiểu: địa chỉ ổn định trong suốt vòng đời, quyền sở hữu được trao đi toàn bộ rồi tái dựng, thất bại hoặc hủy bỏ đều không rò rỉ phân bổ.
+
+## Đặc điểm cốt lõi
+
+- Giao nhận không để lại alias: token giữ toàn bộ quyền sở hữu, trong khi kernel sử dụng không có tham chiếu lơ lửng.
+- Địa chỉ ổn định: tải inline được nâng lên khối chia sẻ trước khi giao cho kernel; di chuyển token không làm con trỏ vô hiệu.
+- Bản xem gọn: dịch chuyển lưu bằng `u32`, cắt lặp không phân bổ thêm.
+- Đếm phi nguyên tử: trong đơn nhân dùng số nguyên thường để duy trì số chủ sở hữu, tiết kiệm chỉ lệnh nguyên tử.
+- Hồ sơ không sao chép (zero-copy): đóng băng chỉ chuyển giao quyền sở hữu, khối được trả về khi bản xem cuối cùng được giải phóng.
+- Thu hồi trạng thái rảnh: dựa vào mức cao hoạt động để quyết định hủy ánh xạ hoặc bỏ trang cư trú tại chỗ.
+- Thất bại không mất vùng đệm: bộ tổ hợp trả lại lỗi cùng vùng đệm.
+- Tùy chọn `bytes`: cung cấp lớp bọc cho `Bytes` và `BytesMut`.
+
+## Bố cục tệp
+
+- `src/lib.rs`: xuất mô-đun, mọi kiểu công khai được import từ gốc crate.
+- `src/error.rs`: `BufError` và chuyển đổi sang `io::Error`.
+- `src/sys.rs`: hệ thống gọi riêng tư, gợi ý trang lớn, ánh xạ và giải phóng khối trang, bỏ trang cư trú.
+- `src/raw.rs`: `IoPair`, cùng `ByteBuf` và `ByteBufMut` dưới phụ thuộc `bytes` tùy chọn.
+- `src/aligned.rs`: `ALIGN_4K` và `AlignedBuf`.
+- `src/slice.rs`: `Slice` cùng đặc trưng mở rộng cắt cho phía đọc/ghi `IoBufExt`, `IoBufMutExt`.
+- `src/local.rs`: `LocalBuf`, `LocalBufMut` cùng token `LocalRaw`, `LocalMutRaw`.
+- `src/pool.rs`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` và `CLASS_CNT`.
+- `src/comb.rs`: bốn đặc trưng bộ tổ hợp, cùng `copy_managed` và `copy_managed_pooled`.
+- `examples/buf_basic.rs`: demo chạy được hoàn chỉnh.
+
+## Sử dụng và giao diện
+
+```rust
+//! Walks the core of `hio_buf`: aligned storage and compact views, non-atomic
+//! local owners, a page-aligned arena pool, and the rental stream combinators,
+//! all driven by a tiny single-file executor over fragmented mock transports.
+
+use std::{
+  future::Future,
+  io::{self, Error, ErrorKind},
+  pin::pin,
+  ptr::copy_nonoverlapping,
+  slice::from_raw_parts,
+  task::{Context, Poll, Waker},
+};
+
+use hio_buf::{
+  ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+  PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+};
+use hio_trait::{
+  AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+  IoVecBuf, IoVecBufMut, SetLen,
+};
+
+/// Drives `fut` to completion on the current thread.
+///
+/// Every mock transport below finishes without waiting for a wake-up, so one
+/// busy loop is enough.
+fn block_on<F: Future>(fut: F) -> F::Output {
+  let mut fut = pin!(fut);
+  let mut cx = Context::from_waker(Waker::noop());
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+  }
+}
+
+/// Fragmented source: one `read` hands out at most `frag` bytes.
+struct FragRead {
+  payload: &'static [u8],
+  pos: usize,
+  frag: usize,
+}
+
+impl FragRead {
+  fn new(payload: &'static [u8], frag: usize) -> Self {
+    Self {
+      payload,
+      pos: 0,
+      frag,
+    }
+  }
+}
+
+impl AsyncReadRent for FragRead {
+  async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+    let take = (self.payload.len() - self.pos)
+      .min(self.frag)
+      .min(buf.buf_cap());
+    let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+    // SAFETY: `take` readable bytes start at `pos` inside the payload, and the
+    // destination holds `buf_cap()` writable bytes.
+    unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+    // SAFETY: the copy above initialized exactly the first `take` bytes.
+    unsafe { SetLen::set_len(&mut buf, take) };
+    self.pos += take;
+    (Ok(take), buf)
+  }
+
+  async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+    (
+      Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+      buf,
+    )
+  }
+}
+
+/// Fragmented sink: one `write` accepts at most `frag` bytes.
+struct FragSink {
+  out: Vec<u8>,
+  frag: usize,
+}
+
+impl FragSink {
+  fn new(frag: usize) -> Self {
+    Self {
+      out: Vec::new(),
+      frag,
+    }
+  }
+}
+
+impl AsyncWriteRent for FragSink {
+  async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+    let take = buf.buf_len().min(self.frag);
+    self.out.extend_from_slice(&buf.as_init()[..take]);
+    (Ok(take), buf)
+  }
+
+  async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+    let mut table = [IoSliceRaw::EMPTY; 2];
+    let (raw, cnt) = buf.into_raw_vec(&mut table);
+    let mut left = self.frag;
+    let mut done = 0;
+    for entry in &table[..cnt] {
+      if left == 0 {
+        break;
+      }
+      let take = entry.len.min(left);
+      if take == 0 {
+        continue;
+      }
+      // SAFETY: the split wrote one live entry per owned buffer, and `take`
+      // stays inside that readable span.
+      let part = unsafe { from_raw_parts(entry.ptr, take) };
+      self.out.extend_from_slice(part);
+      done += take;
+      left -= take;
+    }
+    // SAFETY: `raw` is the one un-restored token of this call.
+    (Ok(done), unsafe { B::from_raw(raw) })
+  }
+
+  async fn flush(&mut self) -> io::Result<()> {
+    Ok(())
+  }
+
+  async fn shutdown(&mut self) -> io::Result<()> {
+    Ok(())
+  }
+}
+
+/// Managed source: `fill_buf` lends a window of at most `frag` bytes.
+struct FragReader {
+  payload: &'static [u8],
+  pos: usize,
+  frag: usize,
+}
+
+impl FragReader {
+  fn new(payload: &'static [u8], frag: usize) -> Self {
+    Self {
+      payload,
+      pos: 0,
+      frag,
+    }
+  }
+}
+
+impl AsyncReadManaged for FragReader {
+  async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+    let end = (self.pos + self.frag).min(self.payload.len());
+    Ok(&self.payload[self.pos..end])
+  }
+
+  fn consume(&mut self, amt: usize) {
+    self.pos += amt;
+  }
+}
+
+fn main() {
+  // Aligned storage and compact views. `slice_mut` opens a writable window,
+  // `read_exact` fills it, `into_inner` returns the owner, and `slice` then
+  // reads the initialized prefix without a second allocation.
+  let aligned = AlignedBuf::with_cap(ALIGN_4K);
+  assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+  let mut stream = FragRead::new(b"aligned slice demo", 4);
+  let win = aligned.slice_mut(0..8);
+  let (res, win) = block_on(stream.read_exact(win));
+  res.unwrap();
+  let aligned = win.into_inner();
+  assert_eq!(aligned.as_slice(), b"aligned ");
+
+  // Two owned buffers become one scatter/gather vector for a single call.
+  let head = aligned.slice(..7);
+  let tail = LocalBuf::from_static(b" demo");
+  let pair = IoPair::new(head, tail);
+  let mut sink = FragSink::new(4);
+  let (res, pair) = block_on(sink.write_vec_all(pair));
+  res.unwrap();
+  assert_eq!(sink.out.as_slice(), b"aligned demo");
+  let (head, tail) = pair.into_inner();
+  assert_eq!(head.as_init(), b"aligned");
+  assert_eq!(tail.as_slice(), b" demo");
+
+  // Local owners. A frozen prefix and the frozen tail share one allocation,
+  // slicing costs no copy, and the block is recovered once it is the sole
+  // owner.
+  let mut local = LocalBufMut::with_cap(64);
+  local.put_slice(b"hello world");
+  let head = local.split_to_frozen(5);
+  let tail = local.freeze();
+  assert_eq!(head.as_slice(), b"hello");
+  assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+
+  let mut seed = LocalBufMut::with_cap(64);
+  seed.put_slice(b"reuse me: this payload outlives the inline slot");
+  let frozen = seed.freeze();
+  let view = LocalBuf::slice(&frozen, ..4);
+  let frozen = frozen.try_into_mut().unwrap_err();
+  drop(view);
+  let mut again = frozen.try_into_mut().unwrap();
+  again.clear();
+  again.put_slice(b"rewritten");
+  assert_eq!(again.as_slice(), b"rewritten");
+
+  // Arena pool. One block of the smallest fitting class is filled by a
+  // fragmented read and frozen without copying; the block returns when the
+  // frozen view drops, and the idle arena is unmapped on the next trim.
+  let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+  let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+  assert_eq!(block.class(), SizeClass::K2);
+  assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+  let mut stream = FragRead::new(b"pooled block", 3);
+  let win = block.slice_mut(0..12);
+  let (res, win) = block_on(stream.read_exact(win));
+  res.unwrap();
+  let block = win.into_inner();
+  let frozen = block.freeze();
+  assert_eq!(frozen.as_slice(), b"pooled block");
+  assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+  drop(frozen);
+  assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+  let reclaimed = pool.trim_idle_rss(1);
+  assert_eq!(reclaimed, 1);
+  assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+  println!("pool reclaimed {reclaimed} idle arena");
+
+  // Rental combinators. `read_exact` fills a fragmented source, `write_all`
+  // drains a fragmented sink, and `copy_managed_pooled` moves a managed
+  // reader's windows through one pooled block.
+  let payload = b"fragmented rental transport";
+  let mut src = FragRead::new(payload, 3);
+  let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+  res.unwrap();
+  assert_eq!(out.as_slice(), payload);
+
+  let mut sink = FragSink::new(4);
+  let (res, back) = block_on(sink.write_all(out.freeze()));
+  res.unwrap();
+  assert_eq!(sink.out.as_slice(), payload);
+  assert_eq!(back.as_slice(), payload);
+
+  let mut reader = FragReader::new(payload, 5);
+  let mut sink = FragSink::new(4);
+  let pool = BufPool::new();
+  let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+  assert_eq!(total, payload.len() as u64);
+  assert_eq!(sink.out.as_slice(), payload);
+  assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+  println!("copied {total} byte through a pooled block");
+}
+```
+
+Demo chạy được hoàn chỉnh xem tại [examples/buf_basic.rs](../../examples/buf_basic.rs).
+
+## Giao diện
+
+### Bộ nhớ có căn chỉnh
+
+Địa chỉ bắt đầu của `AlignedBuf` được căn chỉnh theo `ALIGN_4K` (4096 byte), cấu trúc chiếm 24 byte, dùng để đọc/ghi trực tiếp; nó độc quyền toàn bộ phân bổ, có thể di chuyển xuyên luồng, nhưng không chia sẻ byte có thể ghi.
+
+- `try_with_cap` / `with_cap`: phân bổ `cap` byte, độ dài hiển thị bằng không; khi bố cục không thể biểu diễn, hàm trước trả về `BufError::CapOverflow`, hàm sau hoảng loạn (panic) trực tiếp.
+- `with_zeroed`: phân bổ `cap` byte và khởi tạo bằng không, độ dài hiển thị bằng sức chứa.
+- `from_slice`: phân bổ và sao chép `src`, độ dài hiển thị bằng độ dài lát cắt.
+- `cap` / `len` / `is_empty`: sức chứa, độ dài hiển thị và kiểm tra rỗng.
+- `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: địa chỉ byte đầu và tiền tố hiển thị.
+- `clear` / `truncate` / `set_len`: ẩn toàn bộ byte, cắt bớt, điều chỉnh độ dài hiển thị; `set_len` là `unsafe`, khi vượt sức chứa sẽ cắt về sức chứa.
+- `hint_hugepage`: yêu cầu kernel hỗ trợ phân bổ này bằng trang lớn, `false` nghĩa là không hỗ trợ, bị từ chối hoặc không có byte nào để gợi ý.
+
+Giá trị rỗng dùng con trỏ lơ lửng có địa chỉ `ALIGN_4K`, lát cắt độ dài không vẫn hợp lệ; `Deref`, `AsRef` và `AsMut` đều trỏ đến tiền tố hiển thị. Token `IoBuf` gồm địa chỉ, sức chứa và độ dài, `IoBufMut` còn trao toàn bộ sức chứa cho kernel.
+
+### Bản xem gọn
+
+`Slice<B>` lưu `start..end` trên vùng đệm nền, hai dịch chuyển nén thành `u32`, `Slice<Vec<u8>>` đúng 32 byte, cắt lần nữa không phân bổ.
+
+- `Slice::new` / `new_mut`: kiểm tra phạm vi theo tiền tố đã khởi tạo và sức chứa có thể ghi tương ứng; vượt giới hạn trả về `BufError::SliceOutOfBound`, khi dịch chuyển cuối không chứa được trong `u32` thì trả về `CapOverflow`.
+- `into_inner` / `as_inner` / `as_inner_mut`: lấy lại hoặc mượn chủ sở hữu, hai hàm sau thoát khỏi bản xem.
+- `start` / `end` / `range`: dịch chuyển tuyệt đối của bản xem trong vùng đệm nền.
+- `sub_slice` / `sub_slice_mut` / `flatten`: tiếp tục cắt, hoặc gộp hai lớp bản xem thành một lớp.
+- `IoBufExt::try_slice` / `slice`: cắt bản xem cho từng vùng đệm chỉ đọc, `slice` hoảng loạn khi vượt giới hạn.
+- `IoBufMutExt::try_slice_mut` / `slice_mut`: cắt bản xem có thể ghi cho từng vùng đệm có thể ghi.
+
+`Slice` triển khai `IoBuf`, `IoBufMut` và `SetLen`: khi tháo rời, di chuyển địa chỉ nền về điểm bắt đầu hiển thị, token giữ toàn bộ phân bổ, khi tái dựng thì theo token tái tạo cùng một bản xem.
+
+### Vecto hai đoạn
+
+`IoPair<A, B>` là bộ đôi của hai vùng đệm, trường công khai, một lần gọi có thể gửi hai đoạn.
+
+- `new` / `into_inner`: bọc và lấy lại hai chủ sở hữu.
+- `IoVecBuf`: `vec_len` luôn bằng 2, `total_len` là tổng hai độ dài đã khởi tạo, `into_raw_vec` ghi tối đa hai mục.
+- `IoVecBufMut`: `total_cap` là tổng hai sức chứa, `into_raw_mut_vec` ghi tối đa hai mục có thể ghi, `set_vec_len` trước hết lấp đầy đoạn một rồi phân bổ đoạn hai.
+
+Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo rời thứ hai hoảng loạn, guard khôi phục vùng đệm thứ nhất, không rò rỉ cũng không giải phóng trùng.
+
+### Chủ sở hữu địa phương
+
+`LocalBuf` và `LocalBufMut` chỉ thuộc một nhân, bộ đếm tham chiếu đặt trong `Cell<u32>`, kiểu được đánh dấu không `Send` cũng không `Sync`.
+
+`LocalBuf` có ba cách lưu trữ: tải không vượt quá 23 byte (`INLINE_CAP`) đặt trong giá trị; tải tĩnh mượn `&'static [u8]`; tải lớn hơn đặt vào khối chung. Khối chung có hai loại đầu: khối thường đặt 16 byte `RcShared` cùng tải trong cùng một phân bổ, đầu tách rời `DetachedShared` phân bổ riêng, trỏ đến một khối trần có kích thước chính xác. Chỉ `LocalBuf` thực hiện `Clone`: tải inline sao chép từng byte, tải tĩnh chia sẻ, khối chung tăng một.
+
+- `new` / `from_static`: giá trị rỗng không phân bổ, tải tĩnh không sao chép.
+- `copy_from_slice`: sao chép tải vào giá trị inline hoặc khối chung thường.
+- `from_vec`: tải không vượt quá `INLINE_CAP` được sao chép inline; tải lớn hơn trực tiếp tiếp quản phân bổ heap của `Vec`, không sao chép cũng không phân bổ lại; vector rỗng được xử lý theo sao chép thường và tự giải phóng.
+- `len` / `is_empty` / `as_slice`: byte hiển thị.
+- `slice`: tải inline sao chép thành giá trị inline mới; tải tĩnh và khối chia sẻ chia sẻ không sao chép (zero-copy), khối chia sẻ tăng thêm một trước rồi di chuyển con trỏ.
+- `split_to` / `split_off`: tại vị trí chỉ định chia đôi byte hiển thị, khối chia sẻ chỉ tăng tham chiếu và di chuyển con trỏ, tải inline sao chép tại chỗ.
+- `try_into_mut`: chỉ thành công khi tải là khối chung thường hoặc khối đầu tách rời và `ref_cnt == 1`; inline, tĩnh, vẫn còn chủ sở hữu khác, và khối pool đều trả về nguyên trạng. Khối đầu tách rời đồng thời tách khỏi đầu, khôi phục thành bộ đệm có thể ghi không đầu theo địa chỉ cơ sở và dung lượng gốc. Khi thành công `len > 0` từ `ptr` đến cuối khối đều có thể ghi, `len == 0` trực tiếp thu hồi tiền tố.
+
+`IoBuf::into_raw` của `LocalBuf` nâng tải inline khác rỗng lên khối chia sẻ trước, di chuyển token không làm địa chỉ giao cho kernel vô hiệu; inline rỗng trả về địa chỉ lơ lửng độ dài không. Token `LocalRaw` giữ nguyên giá trị gốc, `from_raw` lấy lại trực tiếp.
+
+`LocalBufMut` không có đường dẫn inline, cũng không thực hiện `Clone`: `with_cap` khi `cap > 0` trực tiếp phân bổ khối trần không đầu đúng `cap` byte, không thêm bất kỳ đầu nào, nên yêu cầu 4 KiB trúng đúng lớp kích thước 4 KiB của bộ phân bổ; `cap == 0` cũng không phân bổ như `new`. Giải phóng độc quyền trực tiếp giải phóng khối trần.
+
+- `len` / `cap` / `is_empty` / `remaining_mut`: độ dài hiển thị, sức chứa, kiểm tra rỗng và phần còn lại có thể ghi.
+- `as_slice` / `as_mut_slice` / `truncate` / `set_len`: đọc/ghi byte hiển thị và điều chỉnh độ dài, `set_len` là `unsafe`.
+- `clear`: ẩn tất cả byte, và khi là chủ sở hữu duy nhất thì đưa tiền tố trống ở đầu khối vào dung lượng; khối đầu tách rời đồng thời tách khỏi đầu, khôi phục về trạng thái không đầu.
+- `reserve`: khi dung lượng còn lại đủ thì không phân bổ; là chủ sở hữu duy nhất và cả khối đủ dùng thì dời tiền tố về đầu khối và thu hồi tiền tố; nếu không thì phân bổ khối trần mới, dung lượng lấy giá trị lớn nhất của `len + additional`, `GROW_MIN` (64) và hai lần dung lượng cũ, sau đó sao chép tiền tố.
+- `put_slice` / `put_u8`: đảm bảo không gian trước rồi thêm.
+- `split_to_frozen` / `freeze`: đóng băng `at` byte đầu hoặc toàn bộ thành `LocalBuf` chỉ đọc, dùng chung cùng một khối với giá trị có thể thay đổi và phạm vi không chồng nhau; khối không đầu khi chia sẻ lần đầu được bổ sung đầu tách rời, `freeze` đối với tải không vượt quá `INLINE_CAP` chuyển sang sao chép inline và giải phóng khối trần.
+
+`LocalMutRaw` là token giao cho kernel; `into_raw` của `LocalBufMut` giao tiền tố hiển thị, `into_raw_mut` giao toàn bộ sức chứa.
+
+### Hồ sơ khối trang
+
+`SizeClass` là năm cấp kích thước khối, `CLASS_CNT` bằng 5.
+
+- `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` tương ứng 1, 2, 4, 16 và 64 KB.
+- `block_per_arena`: ba cấp đầu mỗi vùng khối trang có 64 khối, `K16` có 32 khối, `K64` có 16 khối.
+- `arena_byte_len`: kích thước khối nhân số khối, luôn là bội số nguyên của 4KB.
+- `for_size`: cấp nhỏ nhất chứa được kích thước đó, bằng không hoặc vượt 64 KB trả về `None`.
+
+`PoolCfg` mô tả chính sách thu hồi, `new` mặc định không giữ vùng khối trang, thu hồi sau hai nhịp rảnh liên tiếp.
+
+- `with_min_keep_arena` / `min_keep_arena`: số vùng khối trang tối thiểu giữ lại khi mỗi cấp ở trạng thái rảnh.
+- `with_idle_tick_min` / `idle_tick_min`: bao nhiêu nhịp rảnh liên tiếp trước khi cho phép thu hồi.
+
+`BufPool` trong lõi đơn giữ năm cấp vùng khối trang, mỗi vùng khối trang ánh xạ trực tiếp từ kernel, trạng thái khối nén vào bitmap `u64`: các bit khả dụng của 64 vùng khối trang đầu được inline trên bucket, phần dư đặt vào bitmap bổ sung. Phân bổ và trả về là đường dẫn nóng inline; khi trả về chỉ có vùng khối trang chuyển từ đầy sang có khối trống mới ghi bit khả dụng, các trường hợp khác không chạm bitmap. Trạng thái bucket đặt trong `UnsafeCell`, mỗi thao tác chỉ lấy một lần mượn độc quyền trong cùng một gọi và kết thúc ngay, vừa không phát sinh xung đột mượn, vừa không trả chi phí kiểm tra thời gian chạy của `RefCell`; `handle_cnt` đặt ở trường đầu của cấu trúc, chia sẻ dòng cache đầu với đếm `Rc` và trường nóng của bucket đầu, đường dẫn trả về đọc nó trước, sau đó quyết định có chạm trạng thái trống hay không.
+
+- `new` / `with_cfg` / `cfg`: tạo hồ sơ và đọc hoặc đặt chính sách.
+- `alloc` / `alloc_for`: cho mượn khối theo cấp chỉ định hoặc kích thước nhỏ nhất chứa được, hàm sau trả về `None` với kích thước không và siêu lớn.
+- `trim_idle_rss`: nhận giá trị nanôgiây đơn điệu, ước tính mức cao bằng trung bình cộng di chuyển trọng số mũ nguyên, hủy ánh xạ vùng khối trang rảnh hoặc bỏ trang cư trú tại chỗ, trả về số lượng thu hồi.
+- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: số khối hoạt động, số vùng khối trang ánh xạ và số byte ánh xạ.
+- Nhân bản chỉ tăng bộ đếm tay nắm; khi tay nắm cuối cùng được giải phóng, vùng khối trang rảnh hoàn toàn hủy ánh xạ ngay, vùng khối trang bận tự giải phóng khi khối cuối cùng được trả về.
+- Triển khai `ReclaimHook`, `on_reclaim` chuyển tiếp sang `trim_idle_rss`.
+
+`PooledBuf` là khối có thể ghi được cho mượn, hủy, đóng băng hoặc giải phóng token đều trả khối về vùng khối trang.
+
+- `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: độ dài hiển thị, kích thước khối, cấp và điều chỉnh độ dài.
+- `as_slice` / `as_mut_slice` / `set_len`: byte hiển thị và điều chỉnh độ dài `unsafe`.
+- `freeze`: đóng băng byte hiển thị thành `LocalBuf`, đầu được thay bằng đầu khối có callback giải phóng tùy chỉnh; dù tay nắm hồ sơ đều được giải phóng, khi bản xem cuối cùng bị hủy vẫn trả khối về vùng khối trang đúng, giá trị rỗng trả về ngay.
+- Triển khai `IoBuf`, `IoBufMut` và `SetLen`; token `PooledRaw` giữ toàn bộ khối.
+
+### Bộ tổ hợp
+
+`ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` và `WriteAtRentExt` được triển khai tự động cho mọi luồng tương ứng, trả về `impl Future` gốc, không đóng gói (boxing).
+
+- `read_exact`: điền đầy `0..buf_cap()`; lượt đầu trực tiếp đưa buffer cho stream, không bọc `Slice`, điền đầy là trả về, chỉ đọc một phần hoặc `Interrupted` mới vào vòng lặp tiếp tục; dung lượng bằng không thành công ngay, vượt quá `u32::MAX` bị từ chối trước khi giao; nguồn kết thúc sớm báo `UnexpectedEof`, stream thu nhỏ buffer báo `InvalidData`.
+- `write_all`: ghi ra toàn bộ tiền tố đã khởi tạo; lượt đầu cũng trực tiếp giao buffer, ghi xong một lần là trả về; bên nhận không chấp nhận byte nào báo `WriteZero`.
+- `write_vec_all`: ghi toàn bộ vecto theo `total_len`, sau ghi một phần, con trỏ nội bộ ẩn byte đã chấp nhận, vòng tiếp theo tiếp tục từ vị trí đúng.
+- `read_exact_at`: đọc có định vị liên tục từ `off` với `&self`, dịch chuyển tiến cùng tiến độ; tổng dịch chuyển vượt `u64` báo `BufError::OffsetOverflow`.
+- `write_all_at`: ghi có định vị độc quyền với `&mut self`, tránh ghi chồng chéo trên cùng một tay nắm.
+
+Khi các phương thức gặp lỗi, vùng đệm được trả lại cùng lỗi.
+
+### Sao chép có quản lý
+
+`copy_managed` và `copy_managed_pooled` ghi cửa sổ mỗi lần cho mượn của bộ đọc có quản lý vào đầu ra, trước tiên sao chép cửa sổ vào vùng đệm tạm, rồi `consume` loại bỏ, sau đó mới gửi ghi, do đó đầu ra không mượn vòng đệm của bộ đọc.
+
+- `copy_managed`: vòng đầu phân bổ `LocalBufMut` không đầu cố định 64 KB làm lưu tạm, các vòng sau mỗi vòng `clear` rồi `put_slice`.
+- `copy_managed_pooled`: vòng đầu lấy từ hồ sơ khối nhỏ nhất chứa được theo kích thước cửa sổ, cửa sổ lớn dần tối đa lên `K64`, vượt mọi cấp báo `InvalidInput`; khối đệm tạm từ hồ sơ, thất bại hoặc hủy bỏ trả về ngay.
+- Cả hai đều trả về tổng số byte đầu ra chấp nhận, đếm vượt `u64` báo `InvalidData`.
+
+Khác biệt giữa hai chỉ ở nguồn vùng đệm tạm: hàm trước tự tạo khối heap, hàm sau tái sử dụng khối hồ sơ.
+
+### Tay nắm byte tùy chọn
+
+Khi kích hoạt phụ thuộc `bytes` tùy chọn, `ByteBuf` bọc `Bytes` bất biến, `ByteBufMut` bọc `BytesMut`, cả hai đều là `#[repr(transparent)]`.
+
+- `ByteBuf`: `new`, `into_inner`, `as_inner`, cùng chuyển đổi hai chiều với `Bytes`; triển khai `IoBuf`, token chính là `Bytes`.
+- `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; triển khai `IoBuf`, `IoBufMut` và `SetLen`, địa chỉ có thể ghi bao phủ toàn bộ sức chứa.
+
+### Lỗi
+
+`BufError` có ba biến thể `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` và `OffsetOverflow { off, delta }`, khi chuyển đổi sang `io::Error` đều ánh xạ thống nhất về `InvalidInput`.

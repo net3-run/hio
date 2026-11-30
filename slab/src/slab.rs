@@ -1,0 +1,160 @@
+//! Contiguous slot table that hands out stable `u32` indices.
+//!
+//! The table owns one entry per index. A released index is threaded through the
+//! vacant entry that replaces its value, so a hole stores both its own index and
+//! the link to the next hole: the table needs no separate free stack and an
+//! insert recycles the most recent hole with one index. Unlike [`crate::GenSlab`]
+//! the handle carries no generation: it is meant for owners that already guard
+//! reuse with their own reference count, such as the driver-held socket
+//! descriptor table.
+//!
+//! The slot array only grows, so a steady state with a stable live count pays no
+//! allocation and the entries stay cache dense.
+
+use alloc::vec::Vec;
+use core::mem::replace;
+
+/// Link of the last vacant entry, and an empty free-list head.
+///
+/// A real index only reaches `u32::MAX` once the table holds 2^32 entries, so
+/// the sentinel stays outside the practical slot range.
+const FREE_NONE: u32 = u32::MAX;
+
+/// One dense slot: a live value or the link to the next vacant slot.
+enum SlotEntry<T> {
+  /// Value bound to this index.
+  Occupied(T),
+  /// Index of the next vacant slot, or [`FREE_NONE`].
+  Vacant(u32),
+}
+
+/// Dense slot table with a `u32` index per live value.
+pub struct Slab<T> {
+  /// Entries in index order, each live or linked into the free list.
+  slot_li: Vec<SlotEntry<T>>,
+  /// Most recently released index, or [`FREE_NONE`].
+  free_head: u32,
+  /// Slots currently bound to a value.
+  live_cnt: usize,
+}
+
+impl<T> Slab<T> {
+  /// Creates an empty table.
+  #[inline]
+  pub const fn new() -> Self {
+    Self {
+      slot_li: Vec::new(),
+      free_head: FREE_NONE,
+      live_cnt: 0,
+    }
+  }
+
+  /// Creates an empty table that can hold `cap` values without growing.
+  #[inline]
+  pub fn with_capacity(cap: usize) -> Self {
+    Self {
+      slot_li: Vec::with_capacity(cap),
+      free_head: FREE_NONE,
+      live_cnt: 0,
+    }
+  }
+
+  /// Binds `val` to a free slot and returns its index.
+  ///
+  /// # Panics
+  /// Panics when the table already holds `u32::MAX + 1` (2^32) slots, because
+  /// the index of the next slot no longer fits the `u32` handle the callers
+  /// store.
+  #[inline]
+  pub fn insert(&mut self, val: T) -> u32 {
+    let head = self.free_head;
+    let idx = if head == FREE_NONE {
+      let idx = u32::try_from(self.slot_li.len()).expect("slab slot index overflows u32");
+      self.slot_li.push(SlotEntry::Occupied(val));
+      idx
+    } else {
+      // The vacant entry carries the link to the next hole, so the value can
+      // replace it in place without a separate free stack.
+      let next = match replace(&mut self.slot_li[head as usize], SlotEntry::Occupied(val)) {
+        SlotEntry::Vacant(next) => next,
+        SlotEntry::Occupied(_) => unreachable!("a free slot is empty"),
+      };
+      self.free_head = next;
+      head
+    };
+    self.live_cnt += 1;
+    idx
+  }
+
+  /// Resolves `idx` to the live value it names.
+  #[inline]
+  pub fn get(&self, idx: u32) -> Option<&T> {
+    match self.slot_li.get(idx as usize)? {
+      SlotEntry::Occupied(val) => Some(val),
+      SlotEntry::Vacant(_) => None,
+    }
+  }
+
+  /// Resolves `idx` to the mutable live value it names.
+  #[inline]
+  pub fn get_mut(&mut self, idx: u32) -> Option<&mut T> {
+    match self.slot_li.get_mut(idx as usize)? {
+      SlotEntry::Occupied(val) => Some(val),
+      SlotEntry::Vacant(_) => None,
+    }
+  }
+
+  /// Releases the value named by `idx` and returns it.
+  ///
+  /// A stale or out-of-range index yields `None` and changes nothing.
+  #[inline]
+  pub fn remove(&mut self, idx: u32) -> Option<T> {
+    let head = self.free_head;
+    let entry = self.slot_li.get_mut(idx as usize)?;
+    if matches!(entry, SlotEntry::Vacant(_)) {
+      return None;
+    }
+    let SlotEntry::Occupied(val) = replace(entry, SlotEntry::Vacant(head)) else {
+      unreachable!("the entry was just checked as occupied");
+    };
+    self.free_head = idx;
+    self.live_cnt -= 1;
+    Some(val)
+  }
+
+  /// Drops every value and resets the table so all indices restart from zero.
+  ///
+  /// The slot table itself is cleared, so the free list is empty afterwards and
+  /// the next insert reuses index zero; a caller that still holds an index must
+  /// treat it as stale.
+  pub fn clear(&mut self) {
+    self.slot_li.clear();
+    self.free_head = FREE_NONE;
+    self.live_cnt = 0;
+  }
+
+  /// Values currently bound to a slot.
+  #[inline]
+  pub fn len(&self) -> usize {
+    self.live_cnt
+  }
+
+  /// Whether the table holds no value.
+  #[inline]
+  pub fn is_empty(&self) -> bool {
+    self.live_cnt == 0
+  }
+
+  /// Slots allocated so far, live or free.
+  #[inline]
+  pub fn slot_cnt(&self) -> usize {
+    self.slot_li.len()
+  }
+}
+
+impl<T> Default for Slab<T> {
+  #[inline]
+  fn default() -> Self {
+    Self::new()
+  }
+}

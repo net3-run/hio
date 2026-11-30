@@ -1,0 +1,197 @@
+//! Cross-platform memory barriers for lock-free wake edge checks.
+//!
+//! The asymmetric pair [`heavy_barrier`] / [`light_barrier`] lets a cold waiter
+//! flush every process thread with one `SYS_membarrier` (Linux) or
+//! `FlushProcessWriteBuffers` (Windows) call, keeping the hot wake check free of
+//! hardware StoreLoad fences. [`park_fence`] closes a wait-state publication
+//! before the following queue recheck when no asymmetric pair is involved.
+//!
+//! The queues and channels publish with `Release` stores/RMWs and probe with
+//! `Acquire` loads, then close the wake edge with this asymmetric pair: a hot
+//! producer runs [`light_barrier`] before its wait-state probe, while the cold
+//! waiter publishes its registration, runs [`heavy_barrier`] and only then
+//! rechecks the queue (see `hio_queue::park::Doorbell` and `hio_chan::ChanShared`).
+//! On Linux/Windows with the expedited membarrier registered that costs no
+//! per-message hardware fence; elsewhere [`light_barrier`] degrades to
+//! `fence(SeqCst)`.
+
+use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, fence};
+
+#[cfg(all(feature = "std", target_os = "linux", not(miri)))]
+mod sys_impl {
+  use core::sync::atomic::{Ordering, compiler_fence, fence};
+  use std::sync::OnceLock;
+
+  use libc::{SYS_membarrier, c_int, syscall};
+
+  const MEMBARRIER_CMD_PRIVATE_EXPEDITED: c_int = 8;
+  const MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED: c_int = 16;
+
+  static EXPEDITED_OK: OnceLock<bool> = OnceLock::new();
+
+  #[inline]
+  fn is_registered() -> bool {
+    *EXPEDITED_OK.get_or_init(|| {
+      // SAFETY: `SYS_membarrier` with `MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED` takes no pointers.
+      let rc = unsafe { syscall(SYS_membarrier, MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED, 0) };
+      rc == 0
+    })
+  }
+
+  #[inline]
+  pub(super) fn heavy_barrier() {
+    if is_registered() {
+      // SAFETY: registered above for private expedited process-wide membarrier.
+      let rc = unsafe { syscall(SYS_membarrier, MEMBARRIER_CMD_PRIVATE_EXPEDITED, 0) };
+      if rc == 0 {
+        compiler_fence(Ordering::SeqCst);
+        return;
+      }
+    }
+    fence(Ordering::SeqCst);
+  }
+
+  #[inline]
+  pub(super) fn light_barrier() {
+    if is_registered() {
+      compiler_fence(Ordering::SeqCst);
+    } else {
+      fence(Ordering::SeqCst);
+    }
+  }
+
+  #[inline]
+  pub(super) fn light_free() -> bool {
+    is_registered()
+  }
+}
+
+#[cfg(all(feature = "std", target_os = "windows", not(miri)))]
+mod sys_impl {
+  use core::sync::atomic::{Ordering, compiler_fence};
+
+  #[link(name = "kernel32")]
+  unsafe extern "system" {
+    fn FlushProcessWriteBuffers();
+  }
+
+  #[inline]
+  pub(super) fn heavy_barrier() {
+    // SAFETY: documented kernel32 API flushing write buffers across all local threads.
+    unsafe { FlushProcessWriteBuffers() };
+    compiler_fence(Ordering::SeqCst);
+  }
+
+  #[inline]
+  pub(super) fn light_barrier() {
+    compiler_fence(Ordering::SeqCst);
+  }
+
+  #[inline]
+  pub(super) fn light_free() -> bool {
+    true
+  }
+}
+
+#[cfg(any(
+  miri,
+  not(feature = "std"),
+  all(feature = "std", not(target_os = "linux"), not(target_os = "windows"))
+))]
+mod sys_impl {
+  use core::sync::atomic::{Ordering, fence};
+
+  #[inline]
+  pub(super) fn heavy_barrier() {
+    fence(Ordering::SeqCst);
+  }
+
+  #[inline]
+  pub(super) fn light_barrier() {
+    fence(Ordering::SeqCst);
+  }
+
+  #[inline]
+  pub(super) fn light_free() -> bool {
+    false
+  }
+}
+
+/// Reports whether the asymmetric [`light_barrier`] half costs no hardware fence here.
+///
+/// `true` once the platform can publish a wait-state check without a `StoreLoad`
+/// fence (Linux with the expedited `membarrier` registered, Windows via the
+/// kernel call kept on the cold side only), `false` where [`light_barrier`]
+/// degrades to `fence(SeqCst)`. A caller that has to choose between the
+/// asymmetric pair and the symmetric SC protocol uses this to decide: the
+/// asymmetric pair wins per message exactly when the light half is free, and
+/// otherwise both protocols cost one fence per message while the asymmetric one
+/// adds a second fence to the cold path.
+#[inline]
+pub fn light_barrier_free() -> bool {
+  sys_impl::light_free()
+}
+
+/// Heavy asymmetric barrier executed by the parking / slow edge before rechecking the queue.
+///
+/// Forces a process-wide hardware ordering across all threads in the process on Linux
+/// (`SYS_membarrier`) and Windows (`FlushProcessWriteBuffers`), or emits `fence(SeqCst)`
+/// elsewhere.
+#[inline]
+pub fn heavy_barrier() {
+  sys_impl::heavy_barrier();
+}
+
+/// Light asymmetric barrier executed by the hot check path (`send` / `recv` wakeup test).
+///
+/// Emits `compiler_fence(SeqCst)` (zero hardware fence instructions) when paired with an
+/// active asymmetric [`heavy_barrier`], or `fence(SeqCst)` on symmetric targets and Miri.
+#[inline]
+pub fn light_barrier() {
+  sys_impl::light_barrier();
+}
+
+/// Orders a wait-state publication before the following queue recheck.
+///
+/// Cold parking edge: one hardware `SeqCst` fence between the registration store
+/// and the acquire load of the recheck, so a producer that missed the registration
+/// is guaranteed to be seen by that recheck. Never executed per message on the
+/// asymmetric (`heavy_barrier` / `light_barrier`) protocol.
+#[inline]
+pub fn park_fence() {
+  sc_fence();
+}
+
+/// Hardware `SeqCst` fence closing the Dekker store-load edge of the SC wake protocol.
+///
+/// SC-mode wait registries (`WaitReg::sc`) pair this fence on both sides instead
+/// of the asymmetric [`heavy_barrier`] / [`light_barrier`] pair: the hot producer
+/// runs it between publishing the item and probing the wait state, and the cold
+/// async waiter runs it between publishing its registration and rechecking the
+/// queue. On x86_64 this is `mfence` and on aarch64 `dmb ish`, tens of cycles
+/// instead of a process-wide `membarrier` / `FlushProcessWriteBuffers` IPI.
+#[inline]
+pub fn sc_fence() {
+  fence(Ordering::SeqCst);
+}
+
+/// Atomically publishes `val` to `pub_atom` and loads `check_atom` with SC-RCsc visibility.
+///
+/// On `aarch64` (`store(SeqCst)` + `load(SeqCst)` compiles to `stlr` + `ldar`), avoiding
+/// an extra standalone `dmb ish`.
+#[inline]
+pub fn publish_and_check_u8(pub_atom: &AtomicU8, val: u8, check_atom: &AtomicU8) -> u8 {
+  pub_atom.store(val, Ordering::SeqCst);
+  check_atom.load(Ordering::SeqCst)
+}
+
+/// Word-sized sibling of [`publish_and_check_u8`].
+#[inline]
+pub fn publish_and_check_usize(
+  pub_atom: &AtomicUsize,
+  val: usize,
+  check_atom: &AtomicUsize,
+) -> usize {
+  pub_atom.store(val, Ordering::SeqCst);
+  check_atom.load(Ordering::SeqCst)
+}

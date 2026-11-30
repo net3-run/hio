@@ -1,0 +1,16 @@
+//! Thread-free DNS resolver bound to the active platform driver.
+
+#[cfg(feature = "tcp")]
+pub use hio_dns::connect_happy;
+pub use hio_dns::{
+  AAAA_HEAD_START, AddrList, CONNECT_DELAY, DEFAULT_ATTEMPT_CNT, DEFAULT_CACHE_ENTRY,
+  DEFAULT_TIMEOUT, DnsCache, DnsCfg, DnsError, DnsReply, FALLBACK_NAMESERVER, MAX_PKT_LEN,
+  MAX_PTR_JUMP, QType, QueryKey, Result, TxtReply, decode_reply, decode_txt_li, encode_query,
+  interleave_addr_li, load_system_cfg, parse_host_file, parse_resolv_conf, race_connect,
+  race_resolve,
+};
+
+use crate::rt::PlatDriver;
+
+/// Platform-specialized resolver sharing the per-core network buffers and cache.
+pub type Resolver = hio_dns::Resolver<PlatDriver>;

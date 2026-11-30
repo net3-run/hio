@@ -1,0 +1,494 @@
+//! Thread-local HTTP client over HTTP/1.1 and HTTP/2.
+//!
+//! One [`Client`] owns an `Rc`-shared core: the per-core connection pool, the
+//! multiplexed HTTP/2 map, the DNS resolver and the TLS configuration. Every
+//! request reuses an idle HTTP/1.1 connection when one is fresh and otherwise
+//! opens a transport, dispatches on ALPN, and parks the connection again once the
+//! response is drained.
+//!
+//! The convenience [`get`], [`post`], [`put`], [`delete`] and [`request`]
+//! functions use a [`LazyCell`](std::cell::LazyCell) thread-local default client
+//! installed with [`install_default_client`]. That path boxes one local future
+//! per call because the concrete driver type is erased; the typed [`Client`] and
+//! the whole [`crate::mid`] pipeline stay monomorphic and allocation free.
+//!
+//! The module splits along the protocol it speaks: [`request`] owns the request
+//! model and builder, [`response`] the body streaming, [`conn`] the transport
+//! and connection leases, [`redirect`] the replay rules, [`default`] the
+//! thread-local sender, [`builder`] the client policy, [`h2_pool`] the
+//! multiplexed connection map, and this file the shared client core and its
+//! exchange paths.
+
+use std::{
+  cell::{Cell, RefCell},
+  collections::VecDeque,
+  fmt::{Debug, Formatter, Result as FmtResult},
+  net::SocketAddr,
+  rc::Rc,
+};
+
+use hio_buf::BufPool;
+use hio_dns::{CONNECT_DELAY, Resolver, interleave_addr_li, race_connect, race_resolve};
+use hio_exec::{ReclaimId, timeout as exec_timeout};
+use hio_fs::{send_file, send_file_fallback};
+use hio_net::NetCore;
+use hio_tcp::TcpStream;
+#[cfg(feature = "tls")]
+use hio_tls::TlsConnector;
+use hio_trait::{AsyncWriteRent, Clock};
+
+pub use self::{
+  builder::ClientBuilder,
+  conn::{ReqDriver, ReqTcp},
+  default::{
+    DefaultRequestBuilder, DefaultResponse, clear_default_client, delete, get, head,
+    install_default_client, post, put, request,
+  },
+  request::{AlpnPolicy, Body, HeaderPair, Method, Request, RequestBuilder, StatusCode},
+  response::Response,
+};
+use self::{
+  builder::ClientCfg,
+  conn::{H1Lease, H2Rx, H2Sock, H2Tx, Opened, Trans, dial, ip_literal},
+  redirect::{redirect_next, redirect_status, stale_conn_err},
+  request::{Builder, authority_text, h1_close_requested, h1_head, h2_head_field_li, send_file_h2},
+  response::{HeadView, RespBody},
+};
+use crate::{
+  auth::{Scheme, SmolAuth},
+  error::{ReqError, Result},
+  h1::H1Conn,
+  h2::H2Conn,
+  mid::HeaderTarget,
+  pool::ConnPool,
+};
+
+mod builder;
+mod conn;
+mod default;
+mod h2_pool;
+mod redirect;
+mod request;
+mod response;
+
+#[cfg(feature = "tls")]
+use conn::server_name;
+
+/// State shared by every [`Client`] handle.
+struct ClientCore<D: ReqDriver> {
+  /// Network core that owns the driver handle and the buffer pools.
+  core: NetCore<D>,
+  /// Resolver, always present and already configured with an IP-literal fast path.
+  resolver: Resolver<D>,
+  /// Idle HTTP/1.1 connections.
+  h1_pool: ConnPool<H1Conn<Trans<D>>>,
+  /// Live HTTP/2 connections keyed by site.
+  h2_map: h2_pool::H2Map<D>,
+  /// Sites ordered from least to most recently used, so eviction is O(1).
+  h2_lru: RefCell<VecDeque<SmolAuth>>,
+  /// Request policy.
+  cfg: ClientCfg,
+  /// Clock that stamps idle connections.
+  clock: Rc<dyn Clock>,
+  #[cfg(feature = "tls")]
+  /// Connector that runs the unbuffered handshake.
+  tls: TlsConnector,
+  /// 1 Hz hook that retires idle multiplexed connections, once registered.
+  sweep_id: Cell<Option<ReclaimId>>,
+}
+
+/// A thread-local HTTP client.
+///
+/// Cloning a client is one reference-count bump; every clone shares the same
+/// pool, resolver and TLS configuration.
+pub struct Client<D: ReqDriver> {
+  /// Shared state.
+  core: Rc<ClientCore<D>>,
+}
+
+impl<D: ReqDriver> Clone for Client<D> {
+  #[inline]
+  fn clone(&self) -> Self {
+    Self {
+      core: Rc::clone(&self.core),
+    }
+  }
+}
+
+impl<D: ReqDriver> Debug for Client<D> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    f.debug_struct("Client")
+      .field("idle_conn_cnt", &self.idle_conn_cnt())
+      .field("h2_conn_cnt", &self.h2_conn_cnt())
+      .field("cfg", &self.core.cfg)
+      .finish()
+  }
+}
+
+impl<D: ReqDriver> Client<D> {
+  /// Starts a builder over `driver`.
+  #[inline]
+  pub fn builder(driver: Rc<D>) -> ClientBuilder<D> {
+    ClientBuilder::new(driver)
+  }
+
+  /// Builds a client with the default policy.
+  ///
+  /// # Errors
+  ///
+  /// Returns a TLS configuration failure.
+  #[inline]
+  pub fn new(driver: Rc<D>) -> Result<Self> {
+    Self::builder(driver).build()
+  }
+
+  /// Starts a `GET` request.
+  pub fn get<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Get, url)
+  }
+
+  /// Starts a `POST` request.
+  pub fn post<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Post, url)
+  }
+
+  /// Starts a `PUT` request.
+  pub fn put<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Put, url)
+  }
+
+  /// Starts a `DELETE` request.
+  pub fn delete<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Delete, url)
+  }
+
+  /// Starts a `HEAD` request.
+  pub fn head<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Head, url)
+  }
+
+  /// Starts a `PATCH` request.
+  pub fn patch<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Patch, url)
+  }
+
+  /// Starts an `OPTIONS` request.
+  pub fn options<'a>(&'a self, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    self.request(Method::Options, url)
+  }
+
+  /// Starts a request with an explicit method.
+  pub fn request<'a>(&'a self, method: Method, url: impl Into<Box<str>>) -> RequestBuilder<'a, D> {
+    Builder::start(self, method, url)
+  }
+
+  /// Sends one request, following redirects and applying the default pipeline.
+  ///
+  /// A redirect chain longer than `max_redirect` reports
+  /// [`ReqError::TooManyRedirect`]; a policy of zero returns the `3xx` response
+  /// itself, so a caller can inspect the hop manually.
+  ///
+  /// # Errors
+  ///
+  /// Returns URL, DNS, transport, protocol, TLS and timeout failures, and
+  /// [`ReqError::TooManyRedirect`] once the hop limit is exceeded.
+  pub async fn execute(&self, req: Request<D>) -> Result<Response<D>> {
+    let mut req = req;
+    for pair in &self.core.cfg.default_header_li {
+      if !req.has_header(&pair.name) {
+        req.header_li.push(pair.clone());
+      }
+    }
+    let max = self.core.cfg.max_redirect;
+    let mut left = max;
+    loop {
+      let mut resp = self.send_timed(&req).await?;
+      let Some(status) = redirect_status(&resp) else {
+        return Ok(resp);
+      };
+      if left == 0 {
+        if max == 0 {
+          return Ok(resp);
+        }
+        return Err(ReqError::TooManyRedirect);
+      }
+      let Some(next) = self.follow(&req, status, &mut resp).await? else {
+        return Ok(resp);
+      };
+      req = next;
+      left -= 1;
+    }
+  }
+
+  /// Sends one request under its deadline.
+  async fn send_timed(&self, req: &Request<D>) -> Result<Response<D>> {
+    let timeout = req.timeout.or(self.core.cfg.timeout);
+    match timeout {
+      None => self.send_once(req).await,
+      Some(dur) => match exec_timeout(dur, self.send_once(req)).await {
+        Ok(out) => out,
+        Err(_) => Err(ReqError::Timeout),
+      },
+    }
+  }
+
+  /// Sends one request without redirect handling.
+  async fn send_once(&self, req: &Request<D>) -> Result<Response<D>> {
+    self.core.h1_pool.register_current();
+    // The shared arena pool may have been created before the loop started, so its
+    // 1 Hz reclaim hook is installed on the first request inside a context.
+    self.core.core.pool().register_reclaim();
+    self.core.register_sweep();
+    let now = self.core.clock.now_ns();
+    if let Some(lease) = self.core.h1_pool.try_acquire(&req.auth, now) {
+      let lease = H1Lease::pooled(lease, Rc::clone(&self.core.clock));
+      // A pooled connection may have been closed by the peer while it sat idle.
+      // An idempotent request whose stale lease failed before any response byte is
+      // replayed once on a freshly opened connection, instead of surfacing the
+      // close of a connection the caller never chose.
+      match self.exchange_h1(req, lease).await {
+        Ok(resp) => return Ok(resp),
+        Err(err) if req.method.is_idempotent() && stale_conn_err(&err) => {}
+        Err(err) => return Err(err),
+      }
+    }
+    if self.h2_allowed(&req.auth)
+      && let Some(conn) = self.h2_lookup(&req.auth)
+    {
+      return self.exchange_h2(req, conn).await;
+    }
+    match self.establish(&req.auth).await? {
+      Opened::H1(lease) => self.exchange_h1(req, *lease).await,
+      Opened::H2(conn) => self.exchange_h2(req, conn).await,
+    }
+  }
+
+  /// Opens a transport and dispatches on the negotiated protocol.
+  async fn establish(&self, auth: &SmolAuth) -> Result<Opened<D>> {
+    match auth.scheme() {
+      Scheme::Http => {
+        if self.core.cfg.alpn == AlpnPolicy::H2PriorKnowledge {
+          let conn = self.open_h2_plain(auth).await?;
+          Ok(Opened::H2(conn))
+        } else {
+          let tcp = self.connect_tcp(auth).await?;
+          let conn = H1Conn::new(Trans::Plain(tcp));
+          Ok(Opened::H1(Box::new(H1Lease::fresh(
+            conn,
+            self.core.h1_pool.clone(),
+            auth.clone(),
+            Rc::clone(&self.core.clock),
+          ))))
+        }
+      }
+      Scheme::Https => self.establish_tls(auth).await,
+    }
+  }
+
+  /// Opens a TLS connection and dispatches on ALPN.
+  #[cfg(feature = "tls")]
+  async fn establish_tls(&self, auth: &SmolAuth) -> Result<Opened<D>> {
+    let tcp = self.connect_tcp(auth).await?;
+    let name = server_name(auth.host());
+    let tls = self.core.tls.connect(name, D::tls_wrap(tcp)).await?;
+    if tls.alpn_protocol() == Some(b"h2".as_slice()) {
+      let (rx, tx) = tls.into_split_with(D::tls_split);
+      let conn = Rc::new(H2Conn::new((H2Rx::Tls(rx), H2Tx::Tls(tx)))?);
+      self.h2_store(auth, Rc::clone(&conn));
+      Ok(Opened::H2(conn))
+    } else {
+      Ok(Opened::H1(Box::new(H1Lease::fresh(
+        H1Conn::new(Trans::Tls(tls)),
+        self.core.h1_pool.clone(),
+        auth.clone(),
+        Rc::clone(&self.core.clock),
+      ))))
+    }
+  }
+
+  /// Reports that HTTPS is unavailable in this build.
+  #[cfg(not(feature = "tls"))]
+  async fn establish_tls(&self, _auth: &SmolAuth) -> Result<Opened<D>> {
+    Err(ReqError::TlsDisabled)
+  }
+
+  /// Opens a plaintext HTTP/2 connection with prior knowledge.
+  async fn open_h2_plain(&self, auth: &SmolAuth) -> Result<Rc<H2Conn<H2Sock<D>>>> {
+    let tcp = self.connect_tcp(auth).await?;
+    let (rx, tx) = tcp.into_split();
+    let conn = Rc::new(H2Conn::new((H2Rx::Plain(rx), H2Tx::Plain(tx)))?);
+    self.h2_store(auth, Rc::clone(&conn));
+    Ok(conn)
+  }
+
+  /// Opens one TCP transport to `auth`.
+  ///
+  /// An IP literal dials directly. A name follows RFC 8305: `AAAA` and `A` run
+  /// in parallel, the answers are interleaved, and every address is raced with
+  /// one stagger timer, so a broken family or a dead address costs a fraction of
+  /// a round trip instead of a full timeout.
+  async fn connect_tcp(&self, auth: &SmolAuth) -> Result<TcpStream<D>> {
+    let port = auth.port();
+    if let Some(ip) = ip_literal(auth.host()) {
+      return Ok(dial(self.core.core.clone(), SocketAddr::new(ip, port)).await?);
+    }
+    let (v6_li, v4_li) = race_resolve(&self.core.resolver, auth.host()).await?;
+    let addr_li = interleave_addr_li(&v6_li, &v4_li, port);
+    if addr_li.is_empty() {
+      return Err(ReqError::InvalidUrl("host has no address"));
+    }
+    let core = self.core.core.clone();
+    let racer = move |addr: SocketAddr| {
+      let core = core.clone();
+      async move { dial(core, addr).await }
+    };
+    Ok(race_connect(addr_li, CONNECT_DELAY, racer).await?)
+  }
+
+  /// Sends one request over HTTP/1.1.
+  async fn exchange_h1(&self, req: &Request<D>, mut lease: H1Lease<D>) -> Result<Response<D>> {
+    let head = h1_head(req)?;
+    let is_head = req.method == Method::Head;
+    {
+      let conn = lease.conn_mut().ok_or(ReqError::PoolClosed)?;
+      match &req.body {
+        Body::Empty => conn.write_head(head).await?,
+        Body::Buf(buf) => conn.write_request(head, buf.slice(..)).await?,
+        Body::File { file, offset, len } => {
+          conn.write_head(head).await?;
+          let sent = if conn.io().can_send_file() {
+            send_file(file, &*conn.io(), *offset, *len).await?
+          } else {
+            let pool = self.core.core.shared_pool();
+            send_file_fallback(file, conn.io(), *offset, *len, &pool).await?
+          };
+          conn.io().flush().await?;
+          if sent != *len {
+            return Err(ReqError::UnexpectedEof);
+          }
+        }
+      }
+    }
+    let conn = lease.conn_mut().ok_or(ReqError::PoolClosed)?;
+    let head = conn.read_final_head(is_head).await?;
+    // A protocol switch leaves HTTP/1.1 framing, and a request that asked for
+    // `Connection: close` leaves the peer no reason to keep the socket, so
+    // neither may go back to the idle pool even when the head claims
+    // persistence.
+    let keep_alive = head.keep_alive() && head.status() != 101 && !h1_close_requested(req);
+    Ok(Response {
+      status: StatusCode(head.status()),
+      head: HeadView::H1(Box::new(head)),
+      body: RespBody::H1 {
+        lease: Box::new(lease),
+        keep_alive,
+        done: false,
+      },
+    })
+  }
+
+  /// Sends one request over one HTTP/2 stream.
+  async fn exchange_h2(
+    &self,
+    req: &Request<D>,
+    conn: Rc<H2Conn<H2Sock<D>>>,
+  ) -> Result<Response<D>> {
+    let authority = authority_text(&req.auth);
+    let header_li = h2_head_field_li(req, &authority);
+    let has_body = !req.body.is_empty();
+    let mut stream = conn.start_request(&header_li, !has_body)?;
+    match &req.body {
+      Body::Empty => {}
+      Body::Buf(buf) => stream.send_data(buf.slice(..), true).await?,
+      Body::File { file, offset, len } => {
+        send_file_h2(file, &mut stream, *offset, *len).await?;
+      }
+    }
+    let head = stream.recv_head().await?;
+    Ok(Response {
+      status: StatusCode(head.status()),
+      head: HeadView::H2(head),
+      body: RespBody::H2 {
+        _conn: conn,
+        stream,
+        done: false,
+      },
+    })
+  }
+
+  /// Builds and drains the request that follows one redirect.
+  ///
+  /// Returns `None` when the redirect cannot be replayed, such as a `307` whose
+  /// body is an open file, or when the `Location` value is unusable.
+  async fn follow(
+    &self,
+    req: &Request<D>,
+    status: u16,
+    resp: &mut Response<D>,
+  ) -> Result<Option<Request<D>>> {
+    let Some(raw) = resp.header("location") else {
+      return Ok(None);
+    };
+    let location = raw.to_owned();
+    let Some(next) = redirect_next(req, status, &location) else {
+      return Ok(None);
+    };
+    resp.drain().await?;
+    Ok(Some(next))
+  }
+
+  /// Number of idle HTTP/1.1 connections.
+  #[inline]
+  pub fn idle_conn_cnt(&self) -> usize {
+    self.core.h1_pool.idle_cnt()
+  }
+
+  /// Number of sites with at least one idle connection.
+  #[inline]
+  pub fn idle_site_cnt(&self) -> usize {
+    self.core.h1_pool.site_cnt()
+  }
+
+  /// Number of live HTTP/2 connections.
+  #[inline]
+  pub fn h2_conn_cnt(&self) -> usize {
+    self.core.h2_map.borrow().len()
+  }
+
+  /// Number of pooled blocks still owned by the client.
+  pub fn buf_live_block_cnt(&self) -> usize {
+    self.core.core.shared_pool().total_live_block_cnt()
+  }
+
+  /// Number of idle connections whose record protection is in the kernel.
+  pub fn ktls_conn_cnt(&self) -> usize {
+    let mut cnt = 0;
+    self
+      .core
+      .h1_pool
+      .for_each_idle(|conn| cnt += usize::from(conn.io_ref().is_ktls()));
+    cnt
+  }
+
+  /// Userspace TLS bytes retained by every idle connection.
+  pub fn user_tls_size(&self) -> usize {
+    let mut byte_cnt = 0;
+    self
+      .core
+      .h1_pool
+      .for_each_idle(|conn| byte_cnt += conn.io_ref().user_tls_size());
+    byte_cnt
+  }
+
+  /// Buffer pool shared by file copies and the TLS layer.
+  #[inline]
+  pub fn buf_pool(&self) -> Rc<BufPool> {
+    self.core.core.shared_pool()
+  }
+
+  /// Driver that owns the sockets and files of this client.
+  #[inline]
+  pub fn driver(&self) -> &Rc<D> {
+    self.core.core.driver_rc()
+  }
+}

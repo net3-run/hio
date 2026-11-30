@@ -1,0 +1,75 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_tcp"
+description = "TCP socket and stream layer for hio: reuse-bound listener and hole-punching socket builder, zero-atomic split halves, managed receive windows and adaptive zero-copy writes"
+keywords = ["tcp", "socket", "zero-copy", "async", "networking"]
+categories = ["network-programming", "asynchronous"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+mesh = ["dep:hio_mesh"]
+
+[dependencies]
+thiserror = "2.0.21"
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.2"
+features = ["std"]
+
+[dependencies.hio_net]
+path = "../net"
+version = "0.1.1"
+
+[dependencies.hio_mesh]
+path = "../mesh"
+optional = true
+version = "0.1.1"
+
+[dev-dependencies.hio_buf]
+path = "../buf"
+version = "0.1.1"
+
+[dev-dependencies.hio_exec]
+path = "../exec"
+version = "0.1.1"
+
+[dev-dependencies.hio_mock]
+path = "../mock"
+version = "0.1.1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies.hio_mac]
+path = "../mac"
+version = "0.1.1"
+features = ["tcp"]
+
+[target.'cfg(target_os = "linux")'.dev-dependencies.hio_linux]
+path = "../linux"
+version = "0.1.1"
+features = ["tcp"]
+
+[target.'cfg(target_os = "windows")'.dev-dependencies.hio_win]
+path = "../win"
+version = "0.1.1"
+features = ["tcp"]
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

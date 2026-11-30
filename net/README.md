@@ -1,0 +1,138 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+[![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/en/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/zh/README.md) [![Français](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/fr.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/fr/README.md) [![Deutsch](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/de.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/de/README.md) [![Español](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/es.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/es/README.md) [![日本語](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ja.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ja/README.md) [![العربية](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ar.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ar/README.md) [![Português](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/pt.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/pt/README.md) [![Русский](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ru.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ru/README.md) [![Italiano](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/it.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/it/README.md) [![Nederlands](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/nl.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/nl/README.md) [![한국어](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ko.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ko/README.md) [![Türkçe](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tr.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/tr/README.md) [![Indonesia](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/id.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/id/README.md) [![正體中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh-TW.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/zh-TW/README.md) [![हिन्दी](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hi.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/hi/README.md) [![Polski](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/pl.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/pl/README.md) [![தமிழ்](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ta.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ta/README.md) [![Gaeilge](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ga.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ga/README.md) [![Svenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sv.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/sv/README.md) [![বাংলা](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/bn.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/bn/README.md) [![עברית](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/he.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/he/README.md) [![ไทย](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/th.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/th/README.md) [![Norsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/no.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/no/README.md) [![Tiếng Việt](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/vi.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/vi/README.md) [![मराठी](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/mr.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/mr/README.md) [![Bahasa Melayu](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ms.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ms/README.md) [![Dansk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/da.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/da/README.md) [![Română](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ro.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ro/README.md) [![اردو](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ur.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ur/README.md) [![Čeština](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/cs.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/cs/README.md) [![فارسی](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/fa.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/fa/README.md) [![తెలుగు](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/te.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/te/README.md) [![ਪੰਜਾਬੀ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/pa.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/pa/README.md) [![ಕನ್ನಡ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/kn.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/kn/README.md) [![ગુજરાતી](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/gu.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/gu/README.md) [![Ελληνικά](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/el.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/el/README.md) [![Suomi](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/fi.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/fi/README.md) [![Català](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ca.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ca/README.md) [![Gàidhlig](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/gd.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/gd/README.md) [![Қазақша](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/kk.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/kk/README.md) [![Filipino](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tl.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/tl/README.md) [![Kiswahili](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sw.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/sw/README.md) [![ئۇيغۇرچە](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ug.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ug/README.md) [![Magyar](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hu.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/hu/README.md) [![Українська](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/uk.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/uk/README.md) [![Oʻzbekcha](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/uz.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/uz/README.md) [![മലയാളം](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ml.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ml/README.md) [![Slovenčina](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sk.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/sk/README.md) [![Afrikaans](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/af.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/af/README.md) [![Hrvatski](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hr.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/hr/README.md) [![Српски](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sr.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/sr/README.md) [![Български](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/bg.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/bg/README.md) [![አማርኛ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/am.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/am/README.md) [![Cymraeg](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/cy.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/cy/README.md) [![ଓଡ଼ିଆ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/or.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/or/README.md) [![සිංහල](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/si.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/si/README.md) [![Euskara](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/eu.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/eu/README.md) [![Lietuvių](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/lt.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/lt/README.md) [![Беларуская](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/be.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/be/README.md) [![Galego](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/gl.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/gl/README.md) [![မြန်မာ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/my.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/my/README.md) [![Slovenščina](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sl.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/sl/README.md) [![Azərbaycanca](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/az.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/az/README.md) [![অসমীয়া](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/as.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/as/README.md) [![ខ្មែរ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/km.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/km/README.md) [![नेपाली](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ne.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ne/README.md) [![Kurdî](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ku.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ku/README.md) [![Latviešu](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/lv.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/lv/README.md) [![Eesti](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/et.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/et/README.md) [![Татарча](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tt.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/tt/README.md) [![Íslenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/is.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/is/README.md) [![ქართული](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ka.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ka/README.md) [![Shqip](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sq.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/sq/README.md) [![Հայերեն](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hy.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/hy/README.md) [![Монгол](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/mn.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/mn/README.md) [![Кыргызча](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ky.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ky/README.md) [![Македонски](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/mk.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/mk/README.md) [![ລາວ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/lo.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/lo/README.md) [![Тоҷикӣ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tg.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/tg/README.md) [![Esperanto](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/eo.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/eo/README.md) [![Nynorsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/nn.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/nn/README.md) [![سۆرانی](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ckb.svg)](https://atomgit.com/net3/hio/blob/main/net/i18n/ckb/README.md)
+
+# hio_net
+
+The common foundation of the hio network stack. It places the parts shared across all transport backends at the same layer: in-place parsing of address literals, per-core lazily created buffer pools, socket option builders, and linear socket handles not yet adopted by any core.
+
+The interfaces are designed around a single-core event loop. `NetCore<D>` holds a driver and a buffer pool; `Unbound<D>` represents a configured but unregistered socket; `ToSockAddr` parses numeric addresses only without performing DNS lookups.
+
+- [Core Features](#core-features)
+- [File layout](#file-layout)
+- [Usage and interfaces](#usage-and-interfaces)
+- [Design Rationale](#design-rationale)
+
+## Core Features
+
+- Zero-allocation address parsing: `to_sock_addr` and `first_sock_addr` on `ToSockAddr` parse text in place into `SocketAddr` without DNS resolution. `SingleAddrIter` stores its result in a stack-allocated `Option<SocketAddr>`; `size_hint`, `count`, and `ExactSizeIterator::len` are all derived from that single field. Implementations cover `str`, `String`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `(IpAddr, u16)`, `(Ipv4Addr, u16)`, `(Ipv6Addr, u16)`, `([u8; 4], u16)`, `([u8; 16], u16)`, `(&str, u16)`, `(String, u16)`, `[SocketAddr; N]`, and `&T`. Malformed text returns `NetError::InvalidAddr`; an empty source returns `NetError::EmptyAddr`.
+- Lazy buffer pools: `NetBufPool<D>` uses two `OnceCell`s to hold the driver-managed pool and the local arena pool respectively. `NetBufPool::new` and `NetCore::new` only set up empty slots without allocating any buffers; `driver_pool` calls `NetDriver::buf_pool_new` on first use, does not cache failures, and retries on the next call; `local_pool` creates the pool via `BufPool::with_cfg` on first use. `alloc(size)` picks the smallest `SizeClass` that can hold `size`; `alloc_class(class)` fetches the specified size class directly.
+- 1 Hz reclaim hook: if the local pool is created while already inside a `hio_exec::CoreContext`, it registers itself as a `ReclaimHook` via `hio_exec::try_register_reclaim`; the executor's per-second reclaim tick then calls `on_reclaim` to release idle arena memory. `is_reclaim_registered` reports whether registration succeeded; when no context is active the pool remains unregistered, so it can be created before the event loop starts. `trim_idle_rss(now_ns)` manually triggers the same reclaim flow when the pool already exists, without creating an uncreated pool; the hook is unregistered when `NetBufPool` is dropped.
+- Linear socket handles: `Unbound<D>` wraps `NetDriver::UnboundSock` and is moved across threads by value; `adopt` consumes the handle and calls `NetDriver::sock_adopt` on the target core, so the same descriptor cannot be registered twice. `OwnedSock<D>` owns a registered handle, stores it in `ManuallyDrop`, and releases it synchronously on drop, while `close` and `into_parts` pass the handle by value to the driver's completion callback or another wrapper. `SockOpt` is a copyable builder for `SockCfg`, providing `with_reuse_addr`, `with_reuse_port`, `with_reuse_addr_port`, `with_nodelay`, `with_snd_buf`, `with_rcv_buf`, `with_buf_size`, and `with_v6_only`; the two bulk-setting methods directly reuse `SockCfg`'s implementation. `NetCore<D>` uses two `Rc`s to share the driver and pool, and `clone` only increments the reference counts.
+- Low coupling and no thread synchronization: besides `thiserror`, the crate depends only on `hio_trait`, `hio_buf`, and `hio_exec` — not on `hio_sync`, `hio_dns`, or any protocol crate. `NetBufPool` uses `PhantomData<*mut ()>` to remain `!Send + !Sync`; `NetCore<D>` inherits the same constraint through its `Rc<NetBufPool<D>>`. Cross-thread communication moves only ownership of `Unbound<D>`. Internal pool state is organized with `Rc`, `Cell`, and `RefCell` — no atomics or locks.
+
+## File layout
+
+- `src/lib.rs`: module declarations, crate-level documentation, global lint constraints, and crate-root re-exports.
+- `src/error.rs`: the failure variants of `NetError`, the `Result<T>` alias, and the conversion to `std::io::Error`.
+- `src/addr.rs`: `ToSockAddr`, `SingleAddrIter`, and all address-source implementations.
+- `src/pool.rs`: `NetBufPool`, `NetBufPoolCfg`, `DEFAULT_DRIVER_BUF_CAP`, and `DEFAULT_DRIVER_BUF_LEN`.
+- `src/sock.rs`: `SockOpt`, `Unbound<D>`, `OwnedSock<D>`, and `NetCore<D>`.
+- `src/split.rs`: `SockDropGuard<D>` and the generic `ReuniteError<R, W>`, shared by the TCP and UDS ownership halves.
+- `src/serve.rs`: `Acceptor`, `serve`, `serve_with`, `serve_concurrent`, and `DEFAULT_BACKLOG`, shared by TCP and UDS listeners. The serial loop terminates only when accepting fails; a handler failure affects only its own connection, and `serve_with` passes each handler failure to the callback.
+- `examples/net_base.rs`: a complete walkthrough of address parsing, lazy buffer pools, and unbound sockets.
+
+## Usage and interfaces
+
+The following fully runnable example corresponds to `examples/net_base.rs`:
+
+```rust
+//! Resolves socket addresses in place, borrows lazily created pool buffers, and adopts linear unbound sockets on a single core.
+
+use std::{
+  error::Error,
+  net::{IpAddr, Ipv4Addr, Ipv6Addr},
+};
+
+use hio_buf::SizeClass;
+use hio_exec::CoreContext;
+use hio_mock::MockDriver;
+use hio_net::{DEFAULT_DRIVER_BUF_CAP, DEFAULT_DRIVER_BUF_LEN, NetCore, SockOpt, ToSockAddr};
+use hio_trait::{Domain, DriverCfg, SockType};
+
+/// Resolves text and value sources without touching the heap.
+fn parse_demo() -> Result<(), Box<dyn Error>> {
+  // Text literals are parsed in place: no DNS queries are performed and no intermediate strings are created. IPv4 and IPv6
+  // literals share the same entry point.
+  let v4 = "127.0.0.1:8080".first_sock_addr()?;
+  let v6 = "[::1]:443".first_sock_addr()?;
+  assert_eq!(v4.to_string(), "127.0.0.1:8080");
+  assert_eq!(v6.to_string(), "[::1]:443");
+
+  // The address value and port already exist in memory; the tuple source merely wraps them in a `SocketAddr`.
+  let pair4 = (IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), 9000).first_sock_addr()?;
+  let pair6 = (IpAddr::V6(Ipv6Addr::LOCALHOST), 9001).first_sock_addr()?;
+  assert_eq!(pair4.to_string(), "10.0.0.1:9000");
+  assert_eq!(pair6.to_string(), "[::1]:9001");
+
+  println!("v4={v4} v6={v6} pair4={pair4} pair6={pair6}");
+  Ok(())
+}
+
+/// Creates the two pools on first use and adopts an unbound socket.
+fn core_demo() -> Result<(), Box<dyn Error>> {
+  let cfg = DriverCfg::new();
+  let (driver, _wake) = MockDriver::new(&cfg)?;
+  let ctx = CoreContext::new();
+  let _enter = ctx.enter();
+  let core = NetCore::new(driver);
+
+  // `NetCore::new` wraps an uninitialized pool: neither backing pool exists yet, so constructing the core
+  // does not allocate any buffer storage.
+  assert!(!core.pool().is_driver_init());
+  assert!(!core.pool().is_local_init());
+  assert!(!core.pool().is_reclaim_registered());
+
+  // The arena pool is created only on the first local borrow. Because this occurs within an entered core context, the pool also registers
+  // its 1 Hz reclamation hook.
+  let block = core.pool().alloc_class(SizeClass::K1);
+  assert_eq!(block.class(), SizeClass::K1);
+  assert_eq!(block.cap(), SizeClass::K1.block_size());
+  assert_eq!(block.len(), 0);
+  assert!(core.pool().is_local_init());
+  assert!(core.pool().is_reclaim_registered());
+
+  // `alloc` selects the smallest size class that can accommodate the requested size.
+  let sized = core.pool().alloc(3000).expect("3000 fits a size class");
+  assert_eq!(sized.class(), SizeClass::K4);
+  assert_eq!(sized.cap(), SizeClass::K4.block_size());
+
+  // The driver-managed receive pool is created by the backend on first borrow and cached thereafter; failed creation results are not cached.
+  let pool = core.pool().driver_pool(core.driver())?;
+  assert_eq!(pool.total_cap(), usize::from(DEFAULT_DRIVER_BUF_CAP));
+  assert_eq!(pool.buf_len(), DEFAULT_DRIVER_BUF_LEN as usize);
+  assert!(core.pool().is_driver_init());
+
+  // The options type is a copyable builder wrapping `SockCfg`, the configuration contract.
+  let opt = SockOpt::new()
+    .with_reuse_addr_port()
+    .with_nodelay(true)
+    .with_buf_size(64 * 1024, 32 * 1024);
+  let unbound = core.open_unbound(Domain::V4, SockType::Stream, &opt)?;
+  assert_eq!(unbound.domain(), Domain::V4);
+  assert_eq!(unbound.sock_type(), SockType::Stream);
+
+  // `Unbound` is a linear handle: adopting it consumes the handle and registers it with the current core, so the same descriptor cannot be
+  // adopted twice.
+  let sock = unbound.adopt(core.driver())?;
+  println!("adopted socket: {sock:?}");
+  Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+  parse_demo()?;
+  core_demo()?;
+  Ok(())
+}
+```
+
+## Design Rationale
+
+The standard library's `ToSocketAddrs` hands text to DNS resolution, which may allocate and may block, and it binds numeric parsing and name resolution to the same code path. `hio_net` handles only numeric addresses: text is passed in place to `SocketAddr::parse`, while domain-name strings are left to the higher-level `hio_dns`. `ToSockAddr` unifies text, `SocketAddr`, address-and-port tuples, arrays, and other sources behind a single trait, so protocol code need not care which form the caller supplied; `SingleAddrIter` lets a single result be returned as an iterator without boxing or allocating a `Vec`.
+
+Whether a buffer pool is needed depends on whether a connection actually uses managed receiving. Programs that only send and receive over plain sockets need no driver pool; programs doing a little protocol parsing need no large arena either. The two `OnceCell`s defer creation to the first borrow: `NetBufPool::new` itself performs no heap allocation, and `NetCore::new` allocates only one `Rc` for the shared handle. A failed `driver_pool` result is not written into the slot, so a transient error cannot render the pool permanently unavailable. The driver pool is allocated by the backend as a fixed number of blocks; the local pool maps arenas by size class. Their purposes differ, so one never triggers the other.
+
+Arenas grow during traffic bursts but the idle blocks still hold their mapped pages after the burst ends. Each core already has the executor's reclaim tick, so the pool only needs to register as a `ReclaimHook` — no built-in timer or background thread required. A one-second granularity is enough to reclaim idle memory without reclaim becoming a burden in itself. Reclaim is attached to the executor rather than the pool: idle detection has a unified clock source, the pool does not need to hold a timer, and it does not need to assume it sits inside a running loop.
+
+A socket descriptor can only be registered once; `Unbound` encodes this constraint into the type system through its consuming `adopt`: the handle is passed by value and ceases to exist after adoption. Pool state belongs to a single core, so `NetBufPool`'s `!Send + !Sync` turns cross-thread sharing into a compile-time error; across cores only `Unbound` is moved, and the raw handle it carries is `Send`. No atomic counters or locks are needed — correctness is guaranteed by ownership rather than synchronization primitives.
+

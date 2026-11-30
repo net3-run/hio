@@ -1,0 +1,106 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_win"
+description = "Windows IOCP and IoRing backend for hio: processor-group pinning, private batch completion loop, inline-overlapped slots, TCP/UDP/UDS with USO/URO, and file primitives"
+keywords = ["iocp", "windows", "async", "overlapped", "runtime"]
+categories = ["asynchronous", "network-programming", "os::windows-apis"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = []
+net = [
+  "windows-sys/Win32_Networking_WinSock",
+  "windows-sys/Win32_Storage_FileSystem",
+  "windows-sys/Win32_System_WindowsProgramming"
+]
+tcp = ["net"]
+udp = ["net"]
+uds = ["net"]
+signal = ["windows-sys/Win32_System_Console"]
+fs = [
+  "windows-sys/Win32_Security",
+  "windows-sys/Win32_Storage_FileSystem",
+  "windows-sys/Win32_System_LibraryLoader",
+  "windows-sys/Win32_System_WindowsProgramming"
+]
+proc = [
+  "windows-sys/Win32_Security",
+  "windows-sys/Win32_Storage_FileSystem",
+  "windows-sys/Win32_System_Console",
+  "windows-sys/Win32_System_LibraryLoader"
+]
+shm = ["windows-sys/Win32_System_Memory", "windows-sys/Win32_Security"]
+tty = [
+  "windows-sys/Win32_System_Console",
+  "windows-sys/Win32_Storage_FileSystem"
+]
+watch = [
+  "windows-sys/Win32_Security",
+  "windows-sys/Win32_Storage_FileSystem",
+  "windows-sys/Win32_System_LibraryLoader",
+  "windows-sys/Win32_System_SystemServices",
+  "windows-sys/Win32_System_WindowsProgramming"
+]
+# Integration tests drive the console-control path directly, because Windows
+# exposes no user-mode call that raises a control event for this process. The
+# empty feature only gates that test hook, so a production build never exports
+# it.
+test-support = []
+
+[[test]]
+name = "signal"
+required-features = ["signal", "test-support"]
+
+[dependencies]
+ihash = "0.2.3"
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.2"
+features = ["std"]
+
+[dependencies.hio_slab]
+path = "../slab"
+version = "0.1.2"
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.2"
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+hio_queue = { version = "0.1.1", path = "../queue", default-features = false, features = ["std"] }
+
+[target.'cfg(target_os = "windows")'.dependencies.windows-sys]
+version = "0.61.2"
+features = [
+  "Win32_Foundation",
+  "Win32_System_IO",
+  "Win32_System_Kernel",
+  "Win32_System_Performance",
+  "Win32_System_Pipes",
+  "Win32_System_Power",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading"
+]
+
+[package.metadata.docs.rs]
+all-features = true
+targets = ["x86_64-pc-windows-msvc"]

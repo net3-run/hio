@@ -1,0 +1,26 @@
+[package]
+readme = "README.md"
+name = "hio_trait"
+description = "Pure contract layer for hio: buffers, topology, drivers and ownership-lending streams"
+keywords = ["async", "io", "buffer", "zero-copy", "runtime"]
+categories = ["asynchronous", "no-std"]
+version = "0.1.2"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+# The contract layer is `no_std` by default and pulls no external dependency.
+# `std` only adds lossless conversions between [`IoError`], [`PathView`],
+# [`PathOwned`] and the standard library types, so a host build can opt in
+# without giving up the portable types used by every backend.
+[features]
+default = []
+std = []
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

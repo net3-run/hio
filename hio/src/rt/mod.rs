@@ -1,0 +1,174 @@
+//! Single-core runtime, explicit core pinning and symmetric multi-core orchestration.
+
+mod builder;
+mod driver;
+mod expand;
+mod orch;
+mod runtime;
+
+use std::{cell::RefCell, rc::Rc};
+
+#[cfg(feature = "mock")]
+pub use builder::MockRuntimeBuilder;
+pub use builder::RuntimeBuilder;
+pub use driver::Backend;
+#[cfg(feature = "mesh")]
+pub(crate) use driver::no_numa_local_env;
+#[doc(hidden)]
+pub use expand::{
+  __MacroCoreSpec, __macro_core_all, __macro_core_cnt, __macro_core_perf, __macro_mock_block_on,
+  __macro_mock_cfg, __macro_run_each, __macro_run_master,
+};
+#[cfg(target_os = "linux")]
+use hio_linux::{LinuxDriver, LinuxPlatform, LinuxTopo, LinuxWake};
+#[cfg(target_os = "macos")]
+use hio_mac::{MacDriver, MacPlatform, MacTopo, MacWake};
+#[cfg(target_os = "windows")]
+use hio_win::{WinDriver, WinPlatform, WinTopo, WinWake};
+#[cfg(feature = "mesh")]
+pub(crate) use orch::no_cpu_err;
+#[cfg(feature = "mock")]
+pub use orch::run_each_mock;
+pub use orch::{CoreCtx, run_each};
+#[cfg(feature = "mock")]
+pub use runtime::MockRuntime;
+pub use runtime::{CoreRuntime, Runtime};
+
+#[cfg(feature = "net")]
+use crate::net::NetCore;
+
+#[cfg(target_os = "linux")]
+/// Static platform selection on Linux.
+pub type PlatPlatform = LinuxPlatform;
+#[cfg(target_os = "linux")]
+/// Static driver type on Linux.
+pub type PlatDriver = LinuxDriver;
+#[cfg(target_os = "linux")]
+/// Static topology probe on Linux.
+pub type PlatTopo = LinuxTopo;
+#[cfg(target_os = "linux")]
+/// Static remote wake handle on Linux.
+pub type PlatWake = LinuxWake;
+
+#[cfg(target_os = "macos")]
+/// Static platform selection on macOS.
+pub type PlatPlatform = MacPlatform;
+#[cfg(target_os = "macos")]
+/// Static driver type on macOS.
+pub type PlatDriver = MacDriver;
+#[cfg(target_os = "macos")]
+/// Static topology probe on macOS.
+pub type PlatTopo = MacTopo;
+#[cfg(target_os = "macos")]
+/// Static remote wake handle on macOS.
+pub type PlatWake = MacWake;
+
+#[cfg(target_os = "windows")]
+/// Static platform selection on Windows.
+pub type PlatPlatform = WinPlatform;
+#[cfg(target_os = "windows")]
+/// Static driver type on Windows.
+pub type PlatDriver = WinDriver;
+#[cfg(target_os = "windows")]
+/// Static topology probe on Windows.
+pub type PlatTopo = WinTopo;
+#[cfg(target_os = "windows")]
+/// Static remote wake handle on Windows.
+pub type PlatWake = WinWake;
+
+thread_local! {
+  /// Active driver handle installed for free I/O calls on this core thread.
+  static CURRENT_DRIVER: RefCell<Option<Rc<PlatDriver>>> = const { RefCell::new(None) };
+}
+
+#[cfg(feature = "net")]
+thread_local! {
+  /// Core network context lazily built for the active runtime on this thread.
+  static CURRENT_NET_CORE: RefCell<Option<NetCore>> = const { RefCell::new(None) };
+}
+
+/// Restores the thread-local driver slots when `Runtime::block_on` exits.
+pub(crate) struct DriverGuard {
+  prev: Option<Rc<PlatDriver>>,
+  #[cfg(feature = "net")]
+  prev_net: Option<NetCore>,
+}
+
+impl DriverGuard {
+  pub(crate) fn enter(driver: Rc<PlatDriver>) -> Self {
+    let prev = CURRENT_DRIVER.with(|slot| slot.borrow_mut().replace(driver));
+    // The network context belongs to the runtime being entered, so a nested or
+    // sequential `block_on` never reuses a context tied to a dropped driver.
+    #[cfg(feature = "net")]
+    let prev_net = CURRENT_NET_CORE.with(|slot| slot.borrow_mut().take());
+    Self {
+      prev,
+      #[cfg(feature = "net")]
+      prev_net,
+    }
+  }
+}
+
+impl Drop for DriverGuard {
+  fn drop(&mut self) {
+    let prev = self.prev.take();
+    CURRENT_DRIVER.with(|slot| {
+      *slot.borrow_mut() = prev;
+    });
+    #[cfg(feature = "net")]
+    {
+      let prev_net = self.prev_net.take();
+      CURRENT_NET_CORE.with(|slot| {
+        *slot.borrow_mut() = prev_net;
+      });
+    }
+  }
+}
+
+/// Returns the active driver handle if called inside a [`Runtime`] on this thread.
+#[inline]
+pub fn try_current_driver() -> Option<Rc<PlatDriver>> {
+  CURRENT_DRIVER.with(|slot| slot.borrow().as_ref().map(Rc::clone))
+}
+
+/// Returns the active driver handle of the current thread's [`Runtime`].
+///
+/// Panics if called outside [`Runtime::block_on`] or a spawned task on the runtime thread.
+#[inline]
+pub fn current_driver() -> Rc<PlatDriver> {
+  try_current_driver().expect("hio::current_driver called outside a hio::Runtime")
+}
+
+/// Returns the network context of the active runtime on this thread.
+///
+/// The context is built lazily on the first call of one [`Runtime::block_on`]
+/// run and then shared by reference counting, so every socket opened through it
+/// reuses the same driver handle and buffer pool. `None` means no runtime is
+/// active on this thread.
+#[cfg(feature = "net")]
+#[inline]
+pub fn try_current_net_core() -> Option<NetCore> {
+  // The hot path clones only the cached context. `DriverGuard::enter` clears
+  // the slot when a new runtime is entered, so a cached core always belongs to
+  // the active run and no driver lookup is needed to validate it.
+  if let Some(core) = CURRENT_NET_CORE.with(|slot| slot.borrow().as_ref().cloned()) {
+    return Some(core);
+  }
+  // Cold path: the first call of a run builds the context from its driver.
+  let driver = try_current_driver()?;
+  Some(CURRENT_NET_CORE.with(|slot| {
+    slot
+      .borrow_mut()
+      .get_or_insert_with(|| NetCore::new(driver))
+      .clone()
+  }))
+}
+
+/// Returns the network context of the active runtime on this thread.
+///
+/// Panics if called outside [`Runtime::block_on`] or a spawned task on the runtime thread.
+#[cfg(feature = "net")]
+#[inline]
+pub fn current_net_core() -> NetCore {
+  try_current_net_core().expect("hio::net::current_net_core called outside a hio::Runtime")
+}

@@ -1,0 +1,781 @@
+//! Reference-count-free oneshot channel on a `Box` kernel owned by whichever side finishes last.
+//!
+//! A round that is already complete costs one atomic read-modify-write on the
+//! sender and none on the receiver: lifetime is settled by two exit flags
+//! instead of an `Arc` count.
+
+#[cfg(feature = "rt")]
+use core::mem::replace;
+use core::{
+  alloc::Layout,
+  cell::{Cell, UnsafeCell},
+  future::Future,
+  mem::{ManuallyDrop, MaybeUninit},
+  pin::Pin,
+  ptr::NonNull,
+  sync::atomic::{AtomicU32, Ordering},
+  task::{Context, Poll},
+  time::Duration,
+};
+use std::{alloc::dealloc, sync::Arc, time::Instant};
+
+use hio_queue::{Backoff, MpmcRing, RawQueue, barrier, park};
+
+#[cfg(feature = "rt")]
+use crate::rt::wait_wheel;
+#[cfg(feature = "rt")]
+use crate::ui_wake::{ChanUiGate, UiWakeHook};
+use crate::{
+  bit_lock,
+  error::{RecvErr, RecvTimeoutErr, SendErr, TryRecvErr},
+  shared::deadline_after,
+  stream::race_timer,
+  wait::{WaitHandle, replace_wait_handle},
+};
+
+/// Guards the `waker` and `ui_hook` cells.
+const OS_LOCK: u32 = 1 << 0;
+/// Receiver parked with an async waker.
+const OS_ASYNC_WAIT: u32 = 1 << 1;
+/// Receiver parked on the futex word.
+const OS_FUTEX_WAIT: u32 = 1 << 2;
+/// Receiver bound a UI wake hook.
+const OS_UI_HOOK: u32 = 1 << 3;
+/// Sender wrote the value.
+const OS_EXIST: u32 = 1 << 4;
+/// Sender is done with `val`, but may still be waking the receiver.
+const OS_TX_EXIT: u32 = 1 << 5;
+/// Sender will never touch the kernel again when waiters were armed.
+const OS_TX_FIN: u32 = 1 << 6;
+/// Receiver consumed the value, met a dropped sender, or was dropped.
+const OS_RX_EXIT: u32 = 1 << 7;
+/// Receiver ever armed a waiter or UI hook prior to observing `OS_TX_EXIT` (sticky).
+const OS_ARMED: u32 = 1 << 8;
+/// Kernel carries boxed [`ColdData`] (a `OneshotPool` handle or a bound `UiWakeHook`).
+const OS_COLD: u32 = 1 << 9;
+
+const WAIT_MASK: u32 = OS_ASYNC_WAIT | OS_FUTEX_WAIT;
+const WAKE_MASK: u32 = WAIT_MASK | OS_UI_HOOK;
+
+#[inline]
+const fn can_rx_free(s: u32) -> bool {
+  s & OS_TX_FIN != 0 || (s & (OS_TX_EXIT | OS_ARMED) == OS_TX_EXIT)
+}
+
+/// Rarely needed pool and UI hook sidecar boxed outside the inline [`Inner`] frame.
+struct ColdData<T: Send> {
+  pool: KernelPool<T>,
+  #[cfg(feature = "rt")]
+  ui_hook: Option<UiWakeHook>,
+}
+
+/// Compact kernel holding inline `MaybeUninit<T>`, the protocol / futex word, and the waker slot.
+struct Inner<T: Send> {
+  state: AtomicU32,
+  /// Set once the receiver moved `val` out, so a later free knows whether to drop it.
+  taken: Cell<bool>,
+  waker: UnsafeCell<Option<WaitHandle>>,
+  cold: UnsafeCell<Option<Box<ColdData<T>>>>,
+  val: UnsafeCell<MaybeUninit<T>>,
+}
+
+/// Recycled kernel pool that lets a finished oneshot pair skip the allocator.
+type KernelPool<T> = Option<Arc<MpmcRing<Box<Inner<T>>>>>;
+
+// SAFETY: `val` is written by the single sender before `OS_EXIST` (`Release`) and read by the
+// single receiver after observing it (`Acquire`); `waker` and `cold` serialize on `OS_LOCK`.
+unsafe impl<T: Send> Send for Inner<T> {}
+// SAFETY: every cross-thread transition serializes through `state` and `OS_LOCK`.
+unsafe impl<T: Send> Sync for Inner<T> {}
+
+impl<T: Send> Inner<T> {
+  #[inline]
+  fn new() -> Self {
+    Self {
+      state: AtomicU32::new(0),
+      taken: Cell::new(false),
+      waker: UnsafeCell::new(None),
+      cold: UnsafeCell::new(None),
+      val: UnsafeCell::new(MaybeUninit::uninit()),
+    }
+  }
+
+  /// Drops an unconsumed value and clears every protocol bit for pool reuse.
+  ///
+  /// Any already-boxed [`ColdData`] allocation stays attached with `pool = None`
+  /// so acquiring from [`OneshotPool`] reuses it without another heap write or
+  /// an `Arc` reference cycle back into the pool.
+  fn reset(&mut self) {
+    if (*self.state.get_mut() & OS_EXIST) != 0 && !self.taken.get() {
+      // SAFETY: the sender wrote `val` and nobody took it.
+      unsafe { (*self.val.get_mut()).assume_init_drop() };
+    }
+    *self.state.get_mut() = 0;
+    self.taken.set(false);
+    self.waker = UnsafeCell::new(None);
+    if let Some(cold) = self.cold.get_mut().as_deref_mut() {
+      cold.pool = None;
+      #[cfg(feature = "rt")]
+      {
+        cold.ui_hook = None;
+      }
+    }
+  }
+
+  #[inline]
+  fn lock_state(&self) -> u32 {
+    bit_lock::lock_bit(&self.state, OS_LOCK)
+  }
+
+  /// Releases `OS_LOCK` via CAS, arming `set_mask | OS_ARMED` only while `OS_TX_EXIT` is still clear.
+  ///
+  /// `OS_COLD` is always preserved so a post-send `ColdData` install cannot trigger the raw
+  /// `dealloc` shortcut and leak `cold`.
+  #[inline]
+  fn unlock_arm_if_open(&self, set_mask: u32, clear_mask: u32) -> u32 {
+    let mut cur = self.state.load(Ordering::Relaxed);
+    let cold_bit = set_mask & OS_COLD;
+    loop {
+      let arm = if (cur & OS_TX_EXIT) == 0 && (set_mask & !OS_COLD) != 0 {
+        set_mask | OS_ARMED
+      } else {
+        cold_bit
+      };
+      let next = (cur & !(OS_LOCK | clear_mask)) | arm;
+      match self
+        .state
+        // AcqRel, not Release: the receiver reads `val` right after seeing
+        // `OS_EXIST` in the value this CAS returns, which only synchronizes
+        // with the sender's publish when the read half acquires.
+        .compare_exchange_weak(cur, next, Ordering::AcqRel, Ordering::Relaxed)
+      {
+        Ok(_) => return next,
+        Err(observed) => cur = observed,
+      }
+    }
+  }
+
+  /// Releases `OS_LOCK` without modifying `OS_ARMED` or any bit a lock-free
+  /// peer (`tx_exit`, the receiver's futex wait clear) set while the lock was held.
+  #[inline]
+  fn unlock_plain(&self) {
+    bit_lock::unlock_keep(&self.state, OS_LOCK);
+  }
+
+  /// Publishes the sender's exit with a single atomic `fetch_or` and returns
+  /// `(wake_bits, need_fin, rx_gone)`.
+  ///
+  /// The transition goes through a raw pointer instead of a `&self` method: the
+  /// receiver frees the kernel as soon as it observes this exit, and a protected
+  /// borrow still alive on this stack would make that free undefined under Tree
+  /// Borrows.
+  ///
+  /// # Safety
+  ///
+  /// `inner` points to the kernel of the calling sender, which has not exited yet.
+  #[inline]
+  unsafe fn tx_exit(inner: NonNull<Inner<T>>, exist: bool) -> (u32, bool, bool) {
+    let flag_mask = OS_TX_EXIT | if exist { OS_EXIST } else { 0 };
+    // SAFETY: the caller owns the sender side, so the kernel is alive here.
+    let prev = unsafe {
+      (*inner.as_ptr())
+        .state
+        .fetch_or(flag_mask, Ordering::AcqRel)
+    };
+    (
+      prev & WAKE_MASK,
+      (prev & OS_ARMED) != 0,
+      (prev & OS_RX_EXIT) != 0,
+    )
+  }
+
+  /// Wakes the receiver for `wake` bits returned by [`Self::tx_exit`], then
+  /// publishes `OS_TX_FIN` through a raw pointer.
+  ///
+  /// # Safety
+  ///
+  /// `inner` points to a live kernel whose sender has published `OS_TX_EXIT`
+  /// and still owes `OS_TX_FIN`, so no free can race the accesses below.
+  #[cold]
+  #[inline(never)]
+  unsafe fn wake_rx(inner: NonNull<Inner<T>>, wake: u32) -> bool {
+    // SAFETY: `OS_TX_FIN` is still clear, so the receiver cannot free yet.
+    let kernel = unsafe { inner.as_ref() };
+    if wake & OS_FUTEX_WAIT != 0 {
+      park::wake_all(&kernel.state);
+    }
+    if wake & (OS_ASYNC_WAIT | OS_UI_HOOK) != 0 {
+      let _ = kernel.lock_state();
+      // SAFETY: `OS_LOCK` held exclusively.
+      let waker = unsafe { (*kernel.waker.get()).take() };
+      #[cfg(feature = "rt")]
+      // SAFETY: `OS_LOCK` held exclusively.
+      let ui_wake = unsafe {
+        (*kernel.cold.get())
+          .as_deref()
+          .and_then(|c| c.ui_hook.as_ref())
+          .and_then(UiWakeHook::try_take_wake)
+      };
+      kernel.unlock_plain();
+      if let Some(waker) = waker {
+        waker.wake();
+      }
+      #[cfg(feature = "rt")]
+      if let Some(adapter) = ui_wake {
+        adapter.wake_ui();
+      }
+    }
+    // SAFETY: still the sender's kernel; the same argument as above applies.
+    let fin_prev = unsafe {
+      (*inner.as_ptr())
+        .state
+        .fetch_or(OS_TX_FIN, Ordering::AcqRel)
+    };
+    fin_prev & OS_RX_EXIT != 0
+  }
+
+  /// Marks the receiver gone through a raw pointer and returns `true` when the
+  /// sender already finished.
+  ///
+  /// # Safety
+  ///
+  /// `inner` points to a live kernel whose receiver has not exited yet.
+  #[inline]
+  unsafe fn exit_rx(inner: NonNull<Inner<T>>) -> bool {
+    // SAFETY: the caller owns the receiver side, so the kernel is alive here.
+    let prev = unsafe {
+      (*inner.as_ptr())
+        .state
+        .fetch_or(OS_RX_EXIT, Ordering::AcqRel)
+    };
+    can_rx_free(prev)
+  }
+
+  #[cfg(feature = "rt")]
+  fn reset_ui_idle(&self) {
+    let _ = self.lock_state();
+    // SAFETY: `OS_LOCK` held exclusively.
+    if let Some(hook) = unsafe {
+      (*self.cold.get())
+        .as_deref()
+        .and_then(|c| c.ui_hook.as_ref())
+    } {
+      hook.reset_idle();
+    }
+    self.unlock_plain();
+  }
+}
+
+impl<T: Send> Drop for Inner<T> {
+  fn drop(&mut self) {
+    if (*self.state.get_mut() & OS_EXIST) != 0 && !self.taken.get() {
+      // SAFETY: the sender wrote `val` and nobody took it.
+      unsafe { (*self.val.get_mut()).assume_init_drop() };
+    }
+  }
+}
+
+/// Retires an exiting receiver, freeing or recycling `inner` when the sender
+/// is already fully done.
+#[inline(always)]
+fn exit_rx_or_release<T: Send>(inner: NonNull<Inner<T>>, s: u32) {
+  // SAFETY: the caller is a receiver that did not exit yet, so the kernel is alive.
+  if can_rx_free(s) || unsafe { Inner::exit_rx(inner) } {
+    release_slow(inner);
+  }
+}
+
+/// Frees or recycles a kernel whose sender and receiver are both done with it.
+#[cold]
+#[inline(never)]
+fn release_slow<T: Send>(inner: NonNull<Inner<T>>) {
+  // SAFETY: the caller observed the peer finished or gone, so it owns the allocation.
+  let mut kernel = unsafe { Box::from_raw(inner.as_ptr()) };
+  let ring = kernel
+    .cold
+    .get_mut()
+    .as_deref_mut()
+    .and_then(|c| c.pool.take());
+  if let Some(ring) = ring {
+    kernel.reset();
+    drop(ring.try_push(kernel));
+  }
+}
+
+/// Constructs a oneshot pair `(OneshotTx<T>, OneshotRx<T>)`.
+#[inline]
+pub fn channel<T: Send>() -> (OneshotTx<T>, OneshotRx<T>) {
+  let inner = NonNull::from(Box::leak(Box::new(Inner::new())));
+  (
+    OneshotTx { inner: Some(inner) },
+    OneshotRx {
+      inner: Some(inner),
+      step: RxStep::Open,
+    },
+  )
+}
+
+/// Optional reusable kernel pool eliminating heap allocation across repeated RPC responses.
+pub struct OneshotPool<T: Send> {
+  pool: Arc<MpmcRing<Box<Inner<T>>>>,
+}
+
+impl<T: Send> OneshotPool<T> {
+  /// Creates a pool caching up to `cap.max(1)` reusable oneshot kernels.
+  pub fn new(cap: usize) -> Self {
+    Self {
+      pool: Arc::new(MpmcRing::new(cap.max(1))),
+    }
+  }
+
+  /// Acquires a pooled or freshly allocated oneshot channel pair.
+  pub fn channel(&self) -> (OneshotTx<T>, OneshotRx<T>) {
+    // Pool entries are reset when they are released, keeping their `ColdData`
+    // box ready so reuse installs only the pool handle before marking `OS_COLD`.
+    let mut kernel = self
+      .pool
+      .try_pop()
+      .unwrap_or_else(|| Box::new(Inner::new()));
+    let pool_handle = Some(Arc::clone(&self.pool));
+    if let Some(cold) = kernel.cold.get_mut().as_deref_mut() {
+      cold.pool = pool_handle;
+    } else {
+      *kernel.cold.get_mut() = Some(Box::new(ColdData {
+        pool: pool_handle,
+        #[cfg(feature = "rt")]
+        ui_hook: None,
+      }));
+    }
+    *kernel.state.get_mut() = OS_COLD;
+    let inner = NonNull::from(Box::leak(kernel));
+    (
+      OneshotTx { inner: Some(inner) },
+      OneshotRx {
+        inner: Some(inner),
+        step: RxStep::Open,
+      },
+    )
+  }
+}
+
+impl<T: Send> Clone for OneshotPool<T> {
+  fn clone(&self) -> Self {
+    Self {
+      pool: Arc::clone(&self.pool),
+    }
+  }
+}
+
+/// How far a receiver got, which keeps repeated `try_recv` calls stable after completion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RxStep {
+  /// Still waiting for the value or the sender's exit.
+  Open,
+  /// Value consumed; the kernel is gone.
+  Taken,
+  /// Sender dropped without sending; the kernel is gone.
+  Closed,
+}
+
+/// Single-use oneshot sender executing a single atomic RMW on an uncontended send.
+pub struct OneshotTx<T: Send> {
+  inner: Option<NonNull<Inner<T>>>,
+}
+
+// SAFETY: moving the unique `OneshotTx` across threads moves the single-writer ownership.
+unsafe impl<T: Send> Send for OneshotTx<T> {}
+// SAFETY: `&OneshotTx` only loads the protocol state.
+unsafe impl<T: Send> Sync for OneshotTx<T> {}
+
+impl<T: Send> OneshotTx<T> {
+  /// Sends `val` with a single atomic RMW; returns `Err(SendErr(val))` if receiver already dropped.
+  #[inline]
+  pub fn send(self, val: T) -> Result<(), SendErr<T>> {
+    // Suppress `OneshotTx::drop`: `send` moves `inner` out directly.
+    let mut this = ManuallyDrop::new(self);
+    // `send` takes `self` by value, so the kernel is always present here.
+    let Some(inner) = this.inner.take() else {
+      return Err(SendErr(val));
+    };
+    // SAFETY: exclusive sender access to `val` until `tx_exit` publishes it.
+    unsafe { (*(*inner.as_ptr()).val.get()).write(val) };
+    // SAFETY: `self.inner` keeps the shared oneshot kernel alive until `tx_exit` releases it.
+    let kernel = unsafe { inner.as_ref() };
+    // SAFETY: `inner` still holds the sender side of the kernel here.
+    let (wake, need_fin, rx_gone) = unsafe { Inner::tx_exit(inner, true) };
+    if rx_gone {
+      // SAFETY: the receiver exited before `OS_EXIST` was published, so it never took `val`.
+      let val = unsafe { (*kernel.val.get()).assume_init_read() };
+      kernel.taken.set(true);
+      release_slow(inner);
+      return Err(SendErr(val));
+    }
+    // SAFETY: the sender still owes `OS_TX_FIN`, so the kernel cannot be freed yet.
+    if need_fin && unsafe { Inner::wake_rx(inner, wake) } {
+      release_slow(inner);
+    }
+    Ok(())
+  }
+
+  /// Returns `true` if the paired receiver was dropped before receiving.
+  #[inline]
+  pub fn is_closed(&self) -> bool {
+    self.inner.is_some_and(|inner| {
+      // SAFETY: the kernel outlives every live `OneshotTx`.
+      unsafe { inner.as_ref() }.state.load(Ordering::Acquire) & OS_RX_EXIT != 0
+    })
+  }
+}
+
+impl<T: Send> Drop for OneshotTx<T> {
+  fn drop(&mut self) {
+    let Some(inner) = self.inner.take() else {
+      return;
+    };
+    // SAFETY: `inner` still holds the sender side of the kernel here.
+    let (wake, need_fin, mut rx_gone) = unsafe { Inner::tx_exit(inner, false) };
+    // SAFETY: the sender still owes `OS_TX_FIN`, so the kernel cannot be freed yet.
+    if !rx_gone && need_fin && unsafe { Inner::wake_rx(inner, wake) } {
+      rx_gone = true;
+    }
+    if rx_gone {
+      release_slow(inner);
+    }
+  }
+}
+
+/// Single-use hybrid blocking/async oneshot receiver.
+pub struct OneshotRx<T: Send> {
+  inner: Option<NonNull<Inner<T>>>,
+  step: RxStep,
+}
+
+// SAFETY: moving the unique `OneshotRx` across threads moves the single-reader ownership.
+unsafe impl<T: Send> Send for OneshotRx<T> {}
+// SAFETY: shared access only installs the UI hook under `OS_LOCK`.
+unsafe impl<T: Send> Sync for OneshotRx<T> {}
+
+/// Marks a terminal protocol snapshot where the sender exited without a value.
+struct RxClosed;
+
+impl<T: Send> OneshotRx<T> {
+  /// Resolves a lock-free protocol snapshot, moving the value out or retiring
+  /// this receiver. Returns `None` while the word holds no completion.
+  #[inline(always)]
+  fn resolve(&mut self, inner: NonNull<Inner<T>>, s: u32) -> Option<Result<T, RxClosed>> {
+    if s & OS_EXIST != 0 {
+      Some(Ok(self.take_published(inner, s)))
+    } else if s & OS_TX_EXIT != 0 {
+      self.retire_closed(inner, s);
+      Some(Err(RxClosed))
+    } else {
+      None
+    }
+  }
+
+  /// Non-blocking check consuming the value on arrival with a single `Acquire` load on hit.
+  #[inline(always)]
+  pub fn try_recv(&mut self) -> Result<T, TryRecvErr> {
+    match self.step {
+      RxStep::Taken => return Err(TryRecvErr::Empty),
+      RxStep::Closed => return Err(TryRecvErr::Closed),
+      RxStep::Open => {}
+    }
+    // An open receiver always holds its kernel.
+    let Some(inner) = self.inner else {
+      return Err(TryRecvErr::Closed);
+    };
+    // SAFETY: the receiver did not exit, so the kernel is alive.
+    let s = unsafe { inner.as_ref() }.state.load(Ordering::Acquire);
+    match self.resolve(inner, s) {
+      Some(Ok(val)) => Ok(val),
+      Some(Err(RxClosed)) => Err(TryRecvErr::Closed),
+      None => Err(TryRecvErr::Empty),
+    }
+  }
+
+  /// Moves the published value out and retires this receiver.
+  #[inline(always)]
+  fn take_published(&mut self, inner: NonNull<Inner<T>>, s: u32) -> T {
+    self.inner = None;
+    self.step = RxStep::Taken;
+    let ptr = inner.as_ptr();
+    // SAFETY: `OS_EXIST` was observed, and only this receiver reads `val`, at most once.
+    let val = unsafe { (*(*ptr).val.get()).assume_init_read() };
+    if (s & (OS_TX_EXIT | OS_ARMED | OS_COLD)) == OS_TX_EXIT {
+      // SAFETY: `ptr` owns the `Box::leak` allocation; `val` is moved out, and `OS_ARMED`/`OS_COLD`
+      // being clear guarantees both `waker` and `cold` are `None`.
+      unsafe { dealloc(ptr.cast::<u8>(), Layout::new::<Inner<T>>()) };
+    } else {
+      // SAFETY: `ptr` stays alive until `retire_taken_slow` publishes `OS_RX_EXIT` / releases it.
+      unsafe { (*ptr).taken.set(true) };
+      retire_taken_slow(inner, s);
+    }
+    val
+  }
+
+  /// Retires this receiver on a dropped sender without a value.
+  fn retire_closed(&mut self, inner: NonNull<Inner<T>>, s: u32) {
+    self.inner = None;
+    self.step = RxStep::Closed;
+    exit_rx_or_release(inner, s);
+  }
+
+  /// Blocks via adaptive backoff + Futex until value arrives or sender drops.
+  #[inline]
+  pub fn recv(mut self) -> Result<T, RecvErr> {
+    match self.recv_deadline(None) {
+      Ok(val) => Ok(val),
+      Err(RecvTimeoutErr::Closed | RecvTimeoutErr::Timeout) => Err(RecvErr),
+    }
+  }
+
+  /// Blocks until value arrives, sender drops, or `dur` elapses.
+  #[inline]
+  pub fn recv_timeout(&mut self, dur: Duration) -> Result<T, RecvTimeoutErr> {
+    self.recv_deadline(Some(deadline_after(Instant::now(), dur)))
+  }
+
+  fn recv_deadline(&mut self, deadline: Option<Instant>) -> Result<T, RecvTimeoutErr> {
+    match self.try_recv() {
+      Ok(v) => return Ok(v),
+      Err(TryRecvErr::Closed) => return Err(RecvTimeoutErr::Closed),
+      Err(TryRecvErr::Empty) => {}
+    }
+
+    let mut backoff = Backoff::new();
+    while !backoff.is_done() {
+      backoff.snooze();
+      match self.try_recv() {
+        Ok(v) => {
+          // The spin budget succeeded; no time-based hook remains.
+          return Ok(v);
+        }
+        Err(TryRecvErr::Closed) => return Err(RecvTimeoutErr::Closed),
+        Err(TryRecvErr::Empty) => {}
+      }
+    }
+
+    loop {
+      if let Some(dl) = deadline
+        && Instant::now() >= dl
+      {
+        return Err(RecvTimeoutErr::Timeout);
+      }
+      // Reaching here means `try_recv` reported `Empty`, so the kernel is present.
+      let Some(inner) = self.inner else {
+        return Err(RecvTimeoutErr::Closed);
+      };
+      // SAFETY: `self.inner` keeps the shared oneshot kernel alive until `tx_exit` releases it.
+      let kernel = unsafe { inner.as_ref() };
+      // The sender publishes with a single `fetch_or`, so an uncontended
+      // completion needs no `OS_LOCK` spinlock at all: one plain load is enough
+      // to retire the kernel before the slower arm-and-park path below.
+      let ready = kernel.state.load(Ordering::Acquire);
+      if let Some(res) = self.resolve(inner, ready) {
+        return res.map_err(|RxClosed| RecvTimeoutErr::Closed);
+      }
+      let prev = kernel.lock_state();
+      if prev & (OS_EXIST | OS_TX_EXIT) != 0 {
+        kernel.unlock_plain();
+        if let Some(res) = self.resolve(inner, prev) {
+          return res.map_err(|RxClosed| RecvTimeoutErr::Closed);
+        }
+      }
+      let armed = kernel.unlock_arm_if_open(OS_FUTEX_WAIT, WAIT_MASK);
+      if armed & OS_TX_EXIT != 0
+        && let Some(res) = self.resolve(inner, armed)
+      {
+        return res.map_err(|RxClosed| RecvTimeoutErr::Closed);
+      }
+      // Cold parking edge: publish the registration, then flush every thread's
+      // store buffer before the recheck. Blocking is never the hot path, so the
+      // process-wide barrier is paid only here.
+      barrier::heavy_barrier();
+
+      let s = kernel.state.load(Ordering::Acquire);
+      if s & (OS_EXIST | OS_TX_EXIT) != 0 {
+        kernel.state.fetch_and(!OS_FUTEX_WAIT, Ordering::AcqRel);
+        if let Some(res) = self.resolve(inner, s) {
+          return res.map_err(|RxClosed| RecvTimeoutErr::Closed);
+        }
+      }
+
+      match deadline {
+        None => park::wait(&kernel.state, armed),
+        Some(dl) => {
+          let now = Instant::now();
+          if now >= dl {
+            kernel.state.fetch_and(!OS_FUTEX_WAIT, Ordering::AcqRel);
+            return Err(RecvTimeoutErr::Timeout);
+          }
+          let _ = park::wait_timeout(&kernel.state, armed, dl - now);
+        }
+      }
+      kernel.state.fetch_and(!OS_FUTEX_WAIT, Ordering::AcqRel);
+    }
+  }
+
+  /// Races async reception against `timer`, remaining retryable if `Timeout` is returned.
+  pub async fn recv_with_timer<'a, TF>(&'a mut self, timer: TF) -> Result<T, RecvTimeoutErr>
+  where
+    TF: Future<Output = ()> + 'a,
+  {
+    race_timer(
+      Pin::new(&mut *self),
+      timer,
+      |res| res.map_err(|RecvErr| RecvTimeoutErr::Closed),
+      |_| Err(RecvTimeoutErr::Timeout),
+    )
+    .await
+  }
+
+  /// Races async reception against `hio_exec`'s 4KB timing wheel (`#[cfg(feature = "rt")]`).
+  #[cfg(feature = "rt")]
+  pub async fn recv_timeout_async(&mut self, dur: Duration) -> Result<T, RecvTimeoutErr> {
+    self.recv_with_timer(wait_wheel(dur)).await
+  }
+
+  /// Binds a coalesced UI wake adapter notified when the sender sends or drops (`#[cfg(feature = "rt")]`).
+  #[cfg(feature = "rt")]
+  pub fn bind_ui_wake<A: hio_trait::UiWakeAdapter + 'static>(&self, adapter: A) -> Arc<ChanUiGate> {
+    let (hook, gate) = UiWakeHook::new(adapter);
+    if let Some(inner) = self.inner {
+      let mut spare = Some(Box::new(ColdData {
+        pool: None,
+        ui_hook: Some(hook),
+      }));
+      // SAFETY: `self.inner` keeps the shared oneshot kernel alive until `tx_exit` releases it.
+      let kernel = unsafe { inner.as_ref() };
+      let _ = kernel.lock_state();
+      // SAFETY: `OS_LOCK` held exclusively.
+      let old = unsafe {
+        let cold = &mut *kernel.cold.get();
+        if let Some(existing) = cold.as_deref_mut() {
+          let incoming = spare.as_deref_mut().and_then(|c| c.ui_hook.take());
+          replace(&mut existing.ui_hook, incoming)
+        } else {
+          *cold = spare.take();
+          None
+        }
+      };
+      let post = kernel.unlock_arm_if_open(OS_UI_HOOK | OS_COLD, 0);
+      drop(old);
+      drop(spare);
+      if post & OS_TX_EXIT != 0 {
+        let _ = kernel.lock_state();
+        // SAFETY: `OS_LOCK` held exclusively.
+        let wake_now = unsafe {
+          (*kernel.cold.get())
+            .as_deref()
+            .and_then(|c| c.ui_hook.as_ref())
+            .and_then(UiWakeHook::try_take_wake)
+        };
+        kernel.unlock_plain();
+        if let Some(adapter) = wake_now {
+          adapter.wake_ui();
+        }
+      }
+    }
+    gate
+  }
+  /// Slow wait registration path extracted so `Future::poll` stays an inline fast check.
+  #[cold]
+  #[inline(never)]
+  fn poll_wait(&mut self, cx: &mut Context<'_>) -> Poll<Result<T, RecvErr>> {
+    // Reaching here means `try_recv` reported `Empty`, so the kernel is present.
+    let Some(inner) = self.inner else {
+      return Poll::Ready(Err(RecvErr));
+    };
+    // SAFETY: `self.inner` keeps the shared oneshot kernel alive until `retire_closed` or `take_published`.
+    let kernel = unsafe { inner.as_ref() };
+    // The sender's single `fetch_or` needs no lock for the receiver to retire:
+    // recheck the protocol word plainly before taking `OS_LOCK` to arm a waker.
+    let ready = kernel.state.load(Ordering::Acquire);
+    if let Some(res) = self.resolve(inner, ready) {
+      return Poll::Ready(res.map_err(|RxClosed| RecvErr));
+    }
+    let prev = kernel.lock_state();
+    if prev & (OS_EXIST | OS_TX_EXIT) != 0 {
+      kernel.unlock_plain();
+      if let Some(res) = self.resolve(inner, prev) {
+        return Poll::Ready(res.map_err(|RxClosed| RecvErr));
+      }
+    }
+    // SAFETY: `OS_LOCK` held exclusively.
+    let old_waker = unsafe { replace_wait_handle(&mut *kernel.waker.get(), cx.waker()) };
+    #[cfg(feature = "rt")]
+    if prev & OS_UI_HOOK != 0 {
+      // SAFETY: `OS_LOCK` held exclusively.
+      if let Some(hook) = unsafe {
+        (*kernel.cold.get())
+          .as_deref()
+          .and_then(|c| c.ui_hook.as_ref())
+      } {
+        hook.arm();
+      }
+    }
+    let post = kernel.unlock_arm_if_open(OS_ASYNC_WAIT, WAIT_MASK);
+    drop(old_waker);
+    if (post & OS_ASYNC_WAIT) == 0 {
+      // `tx_exit` set `OS_TX_EXIT` while `OS_LOCK` was held, so `OS_ARMED` was not set:
+      // clear `waker` before fast deallocation can observe `OS_ARMED == 0`.
+      let _ = kernel.lock_state();
+      // SAFETY: `OS_LOCK` held exclusively.
+      let orphan = unsafe { (*kernel.waker.get()).take() };
+      kernel.unlock_plain();
+      drop(orphan);
+    }
+    // Async registration edge: the sender publishes and probes in one AcqRel
+    // RMW, so only this side needs the StoreLoad order between its registration
+    // and the recheck. A local fence closes it; the process-wide membarrier is
+    // reserved for the futex parking edge above, where a real sleep amortises
+    // the IPI. A runtime that polls this future on the same core as its sender
+    // would otherwise pay one process-wide IPI per round trip.
+    barrier::park_fence();
+
+    match self.try_recv() {
+      Ok(val) => Poll::Ready(Ok(val)),
+      Err(TryRecvErr::Closed) => Poll::Ready(Err(RecvErr)),
+      Err(TryRecvErr::Empty) => Poll::Pending,
+    }
+  }
+}
+
+impl<T: Send> Future for OneshotRx<T> {
+  type Output = Result<T, RecvErr>;
+
+  #[inline]
+  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+    let this = self.get_mut();
+    match this.try_recv() {
+      Ok(val) => Poll::Ready(Ok(val)),
+      Err(TryRecvErr::Closed) => Poll::Ready(Err(RecvErr)),
+      Err(TryRecvErr::Empty) => this.poll_wait(cx),
+    }
+  }
+}
+
+/// Cold retirement path after taking a published value when `ColdData` or waiter cleanup applies.
+#[cold]
+#[inline(never)]
+fn retire_taken_slow<T: Send>(inner: NonNull<Inner<T>>, s: u32) {
+  #[cfg(feature = "rt")]
+  if s & OS_UI_HOOK != 0 {
+    // SAFETY: `inner` stays alive until `exit_rx_or_release` publishes `OS_RX_EXIT`.
+    unsafe { inner.as_ref() }.reset_ui_idle();
+  }
+  exit_rx_or_release(inner, s);
+}
+
+impl<T: Send> Drop for OneshotRx<T> {
+  fn drop(&mut self) {
+    if let Some(inner) = self.inner.take() {
+      // SAFETY: the receiver did not exit yet, so the kernel is alive.
+      let rx_owns = unsafe { Inner::exit_rx(inner) };
+      if rx_owns {
+        release_slow(inner);
+      }
+    }
+  }
+}

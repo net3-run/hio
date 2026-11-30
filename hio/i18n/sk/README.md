@@ -1,0 +1,119 @@
+# hio
+
+Fasáda asynchrónneho runtime – jedno vlákno na jadro. Aplikácia závisí len od tohto jedného crate; platformový backend sa staticky volí v čase kompilácie: Linux používa io_uring alebo epoll, macOS kqueue, Windows IOCP, bare-metal dokončovacie kolo dodané deskou.
+
+Každá vrstva sa povoľuje na požiadanie: sieť (TCP/UDP/UDS), súbory, DNS, TLS, HTTP klient, signály, časovače, medzijadrové plánovanie a kanály. Žiadny globálny work-stealing, žiadny medzijadrový zdieľaný stav; každé jadro vlastní vlastný ovládač, pool buffrov a front úloh, medzijadrová spolupráca prebieha len cez správy a prebudenia.
+
+## Kľúčové vlastnosti
+
+- Jediná závislosť: aplikácia píše len `use hio::...`, backendy a doménové balíky sa staticky zostavujú podľa feature, výber platformy nezákladá na každé volanie.
+- Exkluzívne na jadro: jeden `Runtime` riadi jedno jadro, úlohy nevyžadujú `Send`, ovládač, pool buffrov a front neprekonávajú vlákna.
+- Statické platformové aliasy: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` sa viažu na cieľový systém v čase kompilácie, obchodný kód podľa toho monomorfizuje.
+- Hardvérové profily: `RuntimeBuilder` odvodzuje hĺbku kola, spôsob čakania a horné limity blokujúceho poolu z predvolených profilov a detekcie hardvéru; `Runtime::profile` hlási reálne platné hodnoty.
+- Dvojrežimový vstup: `Runtime::block_on` manuálne riadi, `#[hio::main]` a `#[hio::test]` v čase kompilácie zostavujú jednojadrový alebo symetrický multi-core vstup.
+- Ortogonálne feature: sieť, súbory, DNS, TLS, HTTP, signály, kanály, medzijadrová mriežka – každé bránené samostatne, nepovolené vrstvy nevchádzajú do grafu závislostí.
+- Bare-metal fasáda: pri `target_os = "none"` kompilácia s `#![no_std]` + `alloc`, zachovanie doménových typov, odstránenie hostiteľského `Runtime`.
+
+## Použitie a rozhrania
+
+```rust
+use std::io;
+
+use hio::Runtime;
+
+fn main() -> io::Result<()> {
+  // Vytvorenie jednojadrového runtime, udalostný cyklus viazaný na aktuálne vlákno.
+  let rt = Runtime::new()?;
+  let out = rt.block_on(async {
+    // Úlohy nevyžadujú Send, môžu zachytiť jednovláknové stavy ako Rc a RefCell.
+    hio::spawn_local(async { 21 * 2 }).await.expect("join")
+  });
+  assert_eq!(out, 42);
+  Ok(())
+}
+```
+
+### Jednojadrový runtime
+
+`Runtime::new` vytvorí s predvolenou konfiguráciou; na špecifikáciu backendu, profilu alebo viazania na jadro použite `RuntimeBuilder`.
+
+- `RuntimeBuilder::new`: predvolene `Backend::Auto`, `ProfilePreset::Balanced`, bez viazania na jadro.
+- `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue` a `Iocp`; špecifikovanie nepodporovaného cyklu pre aktuálnu platformu – `build` vráti `Unsupported`.
+- `preset` / `profile`: výber profilu, alebo priame inštalovanie odvodeného `HardwareProfile`.
+- `pin_cpu` / `pin_li` / `numa_local`: viazanie na jedno logické jadro, skupinu jadier alebo najbližší NUMA uzol.
+- `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: tick časového kola a geometria kola.
+- `build`: vytvorí `Runtime`; polling alebo registrácia odmietnutá jadrom sa siahne do fallbacku a `profile` to úprimne hlási.
+
+`Runtime` poskytuje:
+
+- `block_on`: riadi future na aktuálnom vlákne, počas vstupu inštaluje aktívny kontext ovládača.
+- `spawn` / `spawn_in`: zaraduje `!Send` úlohy do plánovacej skupiny tohto jadra, vráti čakateľný `JoinHandle`.
+- `spawn_blocking`: odovzdáva blokujúci closure laziť spustenému poolu prácnich vlákien tohto jadra.
+- `set_group_share` / `group_share`: úprava férového podielu plánovacej skupiny.
+- `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: čítanie ovládača, schopností, profilu a prebuditeľa tohto jadra.
+- `current_driver` / `try_current_driver`: zisk ovládača aktuálneho jadra vo vnútri runtime.
+
+### Multi-core a makro vstup
+
+`run_each` pre každé jadro vytvorí viazaný `Runtime`, symetricky vykoná na rovnakom closure a na konci zhromaždí výsledky podľa poradia jadier.
+
+```rust
+use hio_trait::Placement;
+
+// 4 jadrá vráti vlastný index.
+let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+assert_eq!(idx_li, [0, 1, 2, 3]);
+```
+
+`#[hio::main]` a `#[hio::test]` sú re-exportované pod feature `macro` prostredníctvom [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md). Predvolene `mode = "master"`; pri `mode = "each"` každé jadro vykoná vlastnú kópiu a vráti hodnotu jadra 0.
+
+```rust
+use std::io;
+
+// Kompilačne zostavený jednojadrový vstup.
+#[hio::main]
+async fn main() -> io::Result<()> {
+  hio::spawn_local(async {}).await.expect("join");
+  Ok(())
+}
+```
+
+### Hardvérové profily
+
+`ProfilePreset` má `Balanced`, `Latency`, `Throughput` a `LowMemory`. `Runtime::profile` vráti hĺbku kola reálne prijatú ovládačom, `poll_mode`, `napi`, `page_byte` a pod.; požiadavky odmietnuté jadrom sa prejavia ako fallback hodnoty, nie ako fakty.
+
+### Re-export modúlov
+
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` podľa feature odhaľujú typy zodpovedajúceho crate. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje detekciu topológie, zoznam dostupných jadier a viazanie na jadro.
+
+## Bránenie podľa feature
+
+| Feature    | Sprevádza zapnutím             | Nové schopnosti                                      |
+| ---------- | ------------------------------- | ---------------------------------------------------- |
+| default    | `macro`                         | `Runtime`, platformové aliasy a makro vstupy         |
+| `macro`    | –                               | `#[hio::main]`, `#[hio::test]`                       |
+| `mock`     | `hio_mock`                      | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync`     | –                               | `hio::sync` jednovlákné synchronizačné primitívy     |
+| `mesh`     | –                               | `hio::mesh` medzijadrové plánovanie                  |
+| `chan`     | `hio_chan/rt`                   | `hio::chan` blokujúce a asynchrónne kanály           |
+| `bytes`    | `hio_buf/bytes`                 | `ByteBuf`, `ByteBufMut`                              |
+| `net`      | backend `net`                   | `hio::net` základňa socketov                         |
+| `tcp`      | `net`                           | `hio::tcp` TCP prúdy a počúvanie                    |
+| `udp`      | `net`                           | `hio::udp` datagramy a dávkové odosielanie/príjem    |
+| `uds`      | `net`                           | `hio::uds` Unix domain sockety                       |
+| `dns`      | `net`, `udp`, `sync`            | `hio::dns` DNS resolver                              |
+| `fs`       | backend `fs`                    | `hio::fs` asynchronné súbory                         |
+| `tls`      | `hio_tls/ktls`                  | `hio::tls` TLS prúdy                                 |
+| `req`      | `tcp`, `dns`, `tls`, `fs`       | `hio::req` HTTP klient                               |
+| `req-json` | `req`                           | JSON požadovacie telo                                |
+| `signal`   | `hio_signal`                    | `hio::signal` prúd signálov                           |
+| `shm`      | `chan`                          | `hio::shm` zdieľaná pamäť                            |
+| `watch`    | backend `watch`                 | `hio::watch` sledovanie adresárov a montovaní        |
+| `proc`     | backend `proc`                  | `hio::proc` podprocesy                               |
+| `tty`      | backend `tty`                   | `hio::tty` informácie o termináli                    |
+| `ext`      | rozšírenia `fs`, `net`          | rozšírené možnosti súborov a socketov                |
+| `pass`     | `uds`                           | prenos deskriptorov Unix domain                      |
+| `bare`     | `hio_bare`                      | bare-metal backend                                    |
+| `full`     | všetko                          | kompletné zostavenie                                 |
+
+`target_os = "none"` povoľuje len časti `bare`, `net`, `fs` a `watch`: hostiteľské `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls` a `mock` nie sú na bare-metal dostupné; pri zapnutí `compile_error!` poskytne jasnú diagnostiku.

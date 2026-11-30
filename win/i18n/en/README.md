@@ -1,0 +1,283 @@
+# hio_win
+
+The Windows backend for the hio runtime, targeting the MSVC toolchain, implemented directly on top of completion ports and Windows 11 `IoRing`, providing processor-group topology, cross-thread wake, TCP, UDP, Unix domain sockets, and file primitives to a single-core execution loop.
+
+Windows completion ports do not distinguish event types; a single wait can harvest multiple completion records simultaneously. `hio_win` creates a private port with concurrency of 1 for each loop, converging submission, reaping, and wake into the same thread; when the number of logical processors exceeds 64, affinity is encoded per processor group. On Windows 11 the file layer funnels `IoRing` completion events into the same port via `NtAssociateWaitCompletionPacket`; older kernels and unsupported operations fall back to Overlapped I/O.
+
+## Core Features
+
+- Multi-processor groups: `WinTopo` reads processor cores, NUMA nodes, and group affinity via `GetLogicalProcessorInformationEx`, and filters out processors unavailable to the process using `GetProcessGroupAffinity`; CPU identifiers are encoded as `group_number << 6 | bit_in_group`, and `SetThreadGroupAffinity` is called when pinning.
+- Zero-allocation completion slots: Each in-flight operation occupies a 64-byte, cache-line-aligned slot; the first 32 bytes exactly cover the 64-bit `OVERLAPPED`, and the address returned by the kernel is the slot address. A 4KB page base cache resolves the address back to the slot; foreign or stale addresses are discarded directly without dereferencing. A single `GetQueuedCompletionStatusEx` call harvests at most 256 records.
+- Zero-allocation overlapped state: kernel-visible state for `WSARecvMsg`/`WSASendTo`/`WSASendMsg`/`AcceptEx`/`ConnectEx` (`WSABUF` arrays, send/receive addresses, control buffers, accept address buffers) is placed in thread-local `OpPool` slots, with addresses fixed between submission and completion; state enters the orphan table alongside its payload and is returned to the pool only after draining the completion following cancellation, eliminating per-packet `Box::new` in steady state. The `WSABUF` arrays for scattered send/receive also come from the pool within 16 segments; vectors are allocated only beyond that window.
+- System-call-free wake: `WinWake` coordinates sender and target loop via a three-state shared flag (running, notified, idle); when the target is running or a notification has already been delivered, only the atomic flag is updated; `PostQueuedCompletionStatus` is used to post a wake record only when the target is idle; a sender that collides with an in-flight claim waits for it to settle, and if the claim fails and is retracted the waiting side re-issues the wake.
+- Lazy resolution of extension pointers: `AcceptEx`, `GetAcceptExSockaddrs`, `ConnectEx`, `TransmitFile`, `WSARecvMsg`, and `WSASendMsg` are each queried once per loop by address family and the results are cached, including failures. During initialization, each address family is probed using `XP1_IFS_HANDLES`; when supported, `FILE_SKIP_COMPLETION_PORT_ON_SUCCESS` and `FILE_SKIP_SET_EVENT_ON_HANDLE` are set, meaning synchronous completions no longer post records.
+- Managed receive: `tcp_recv_managed` first waits for readability via a zero-byte `WSARecv` without occupying a buffer; it then reads the available byte count with `FIONREAD`, borrows the smallest size class that fits the hint, and reads the entire payload in one shot.
+- UDP segmentation and coalescing: `UDP_SEND_MSG_SIZE` enables send-side segmentation (USO), with a maximum of 512 segments per operation, and the payload limit is 65507 bytes for IPv4 and 65487 bytes for IPv6; `UDP_RECV_MAX_COALESCED_SIZE` enables receive-side coalescing (URO), where `UDP_COALESCED_INFO` and the traffic class are decoded from the `WSAMSG` control buffer with boundary checks. During socket adoption, `SIO_UDP_CONNRESET` is used to disable reporting of ICMP port unreachable errors.
+- Unix domain sockets: Stream sockets over `AF_UNIX` introduced in Windows 10; paths are encoded in UTF-8 and terminated with a NUL, and empty paths, abstract names, internal NULs, and overly long paths are rejected. Clients bind a three-byte null address before connecting. When `WSAEADDRINUSE` occurs, a stale socket file is deleted only if it remains a reparse point and a probe connection returns `WSAECONNREFUSED`.
+- File and directory primitives: Windows 11 `IoRing` handles positioned reads/writes and flushing; append writes, metadata operations, and older kernels use Overlapped. Blocking calls such as opening with timeout paths, setting the length, and enumerating directories are delegated to a single-threaded `FsOffload` started upon first use. `TransmitFile` sends file ranges to the socket, with a single-call limit of 0x7FFF_FFFE bytes.
+- Hardware adaptivity and QoS: processor cores are classified as P/E cores by `PROCESSOR_RELATIONSHIP.EfficiencyClass` (higher values indicate greater performance orientation); `low_power` reads the system power state to detect battery-saving or AC-offline; `set_eco_qos` enables `EXECUTION_SPEED` of `ThreadPowerThrottling` for blocking/file threads while the event loop retains normal priority. All probe and set failures silently fall back without altering the compile-time `Cap`.
+
+## Feature Gating
+
+| Feature Name | Implicitly Enabled | New Capabilities |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------- |
+| Default (empty) feature | none       | `WinPlatform`, `WinDriver`, `WinWake`, `WinTopo`, `WinClock`, `mono_now_ns`, `low_power`, `eco_qos_enabled`, `set_eco_qos`, `set_normal_priority`, `set_preferred_node` |
+| `net` | None | `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, `NetDriver` implementation |
+| `tcp` | `net` | `TcpDriver` implementation, connection establishment via `AcceptEx`/`ConnectEx`, vectored I/O, managed receive |
+| `udp` | `net` | `UdpDriver` implementation, 64-packet batch I/O, USO/URO, ECN |
+| `uds` | `net` | `UdsDriver` implementation, `AF_UNIX` path encoding, and stale path reclamation |
+| `fs`       | none       | `WinFile`, `FixedIoRef`, `IoRingSummary`, `FsDriver` impl, `IoRing` detection and `FsOffload`               |
+| `proc`     | none       | `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist and process signals                                        |
+| `shm`      | none       | `WinShm`, `ShmDriver` impl                                                                           |
+| `signal`   | none       | `WinSignal`, `SignalDriver` impl                                                                     |
+| `tty`      | none       | `WinRawGuard`, `TtyDriver` impl                                                                      |
+| `watch`    | none       | `WinDirWatch`, `WinMountWatch`, `WatchDriver` and `MountWatchDriver` impls                             |
+| `test-support` | none   | test-only `simulate_ctrl_event`, allowing integration tests to drive the console event path directly                                   |
+
+When both `fs` and `tcp` are enabled, `WinDriver` additionally implements `SendFileDriver` and provides `send_file_handle` and `send_file_raw`, utilizing `TransmitFile` to complete the transfer from file to socket.
+
+## File Layout
+
+- `src/lib.rs`: Module organization, feature gating, and public exports from the crate root.
+- `src/iocp.rs`: `WinPlatform`, `WinDriver`, `AuxDrain` from `hio_trait`, `ihash`-based page addresses and orphan table, drain registration on `hio_slab::WeakHookList`, completion-port reaping.
+- `src/mount.rs` / `src/watch.rs`: slots for mount and directory/process/handle watching reuse `hio_slab::GenSlab`; handles carry packed generation keys directly.
+- `src/raw_guard.rs`: buffer reclamation markers wrapping `hio_slab::RawGuard`; the cancellation and completion paths share a single rebuild.
+- `src/topo.rs`: `WinTopo`, processor-group and P/E-core detection, power and EcoQoS probing, soft pinning hints, `WinClock`, `mono_now_ns`.
+- `src/wake.rs`: Tri-state wakefulness flags and `PostQueuedCompletionStatus` wakeups; implements `WinWake`.
+- `src/op_pool.rs`: `OpPool`/`OpCell` with chunked pre-allocation by state type, providing address-stable slots for overlapped operations.
+- `src/ioring.rs`: `IoRing` dynamic loading, `IoRingBridge` that directly reuses `windows-sys` generated layouts, `IoRingSummary` and wait-completion-packet association; fixed-handle and fixed-buffer registration, with `FileRef`/`BufRef` supporting both raw and registered references.
+- `src/net.rs`: `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, Winsock extension caching, and address encoding.
+- `src/tcp.rs`: `TcpDriver` implementation, `AcceptEx`/`ConnectEx`, vectored I/O, managed receive, and `TransmitFile`.
+- `src/udp.rs`: `UdpDriver` implementation, batch I/O, USO/URO control messages, and per-packet fallback.
+- `src/uds.rs`: `UdsDriver` implementation, local address encoding, and stale path reclamation.
+- `src/fs.rs`: `WinFile`, `FsDriver`, `SendFileDriver`, `FsOffload`, and Overlapped file primitives.
+- `src/proc.rs`: `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist, process signal mapping, and `ntdll` suspend/resume.
+- `src/shm.rs`: `WinShm`, `ShmDriver` impl, and page-file section mapping.
+- `src/tty.rs`: `WinRawGuard`, `TtyDriver` impl, console geometry, and raw terminal mode.
+- `src/signal.rs`: console event subscription and `WinSignal`; subscription slots, pending-delivery bitmap, and wake replacement reuse `hio_slab::SignalTable`.
+- `examples/wake_cancel.rs`: Demonstration of cross-thread wakeups, auxiliary draining, staged submission, and idle reclamation.
+
+## Usage and Interfaces
+
+The following complete runnable example corresponds to `examples/wake_cancel.rs`:
+
+```rust
+//! Cross-thread wake, auxiliary drain, and staged submission on a single Windows event loop.
+
+#[cfg(target_os = "windows")]
+use std::io;
+
+#[cfg(target_os = "windows")]
+mod imp {
+  use std::{
+    cell::Cell,
+    io,
+    rc::{Rc, Weak},
+    sync::{
+      Arc,
+      atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+  };
+
+  use hio_trait::{AuxDrain, Clock, DriverCfg, IoDriver, Platform, RemoteWake, Topology};
+  use hio_win::{WinClock, WinPlatform, WinTopo, mono_now_ns};
+
+  /// Duration the demo allows the sender to run.
+  const WAIT_BOUND: Duration = Duration::from_secs(2);
+
+  /// Interval between two consecutive sender wakes.
+  const SEND_PAUSE: Duration = Duration::from_millis(1);
+
+  /// Short wait cap for ending the demo.
+  const SHORT_WAIT: Duration = Duration::from_millis(1);
+
+  /// Number of entries the producer enqueues per wake.
+  const ITEM_CNT: usize = 3;
+
+  /// Auxiliary sources the loop drains before and after each wait.
+  struct DrainHook {
+    /// Number of entries enqueued by the producer but not yet released by the loop.
+    pending: Arc<AtomicUsize>,
+    /// Number of entries this hook has released over the loop's lifetime.
+    drained: Cell<usize>,
+  }
+
+  impl AuxDrain for DrainHook {
+    fn drain(&self) -> usize {
+      let n = self.pending.swap(0, Ordering::AcqRel);
+      self.drained.set(self.drained.get() + n);
+      n
+    }
+  }
+
+  /// Run the demo.
+  pub fn run() -> io::Result<()> {
+    let topo = WinPlatform::probe_topo()?;
+    let cpu_li = topo.allowed_cpu_li();
+    assert!(!cpu_li.is_empty(), "the kernel must report a CPU");
+    // Each processor group on Windows addresses at most 64 CPUs, so placement uses the group-aware affinity that the topology has already encoded into
+    // CPU identifiers.
+    WinTopo::pin_current(&cpu_li[0])?;
+
+    let (driver, wake) = WinPlatform::new_driver(&DriverCfg::new())?;
+
+    let pending = Arc::new(AtomicUsize::new(0));
+    let hook = Rc::new(DrainHook {
+      pending: Arc::clone(&pending),
+      drained: Cell::new(0),
+    });
+    // The loop holds only weak references; each source manages its own lifecycle.
+    driver.register_aux_drain(Rc::downgrade(&hook) as Weak<dyn AuxDrain>);
+
+    // Plain OS threads do not hold the loop, so they only increment the wake count and
+    // push work for the auxiliary drain.
+    let stop = Arc::new(AtomicBool::new(false));
+    let sender_stop = Arc::clone(&stop);
+    let sender_pending = Arc::clone(&pending);
+    let sender = thread::spawn(move || -> io::Result<()> {
+      while !sender_stop.load(Ordering::Relaxed) {
+        sender_pending.fetch_add(ITEM_CNT, Ordering::Relaxed);
+        wake.wake()?;
+        thread::sleep(SEND_PAUSE);
+      }
+      Ok(())
+    });
+
+    let clock = WinClock;
+    let start_ns = clock.now_ns();
+    let deadline = Instant::now() + WAIT_BOUND;
+    // A wake that arrives before the loop resets to idle merely turns the next iteration into a non-blocking scan with no kernel record, so the sender keeps waking
+    // until a wake record is actually reaped.
+    while driver.wake_event_cnt() == 0 && Instant::now() < deadline {
+      driver.submit_wait(Some(SEND_PAUSE))?;
+    }
+    stop.store(true, Ordering::Relaxed);
+    sender.join().expect("sender thread panicked")?;
+    assert!(
+      driver.wake_event_cnt() >= 1,
+      "a wake record must be harvested"
+    );
+    assert!(
+      hook.drained.get() > 0,
+      "the loop must drain the auxiliary source"
+    );
+
+    // No operations are staged in the kernel, so the flush submits nothing.
+    let flushed = driver.flush_submit()?;
+    assert_eq!(flushed, 0, "nothing was staged");
+
+    // A bounded wait returns after the timer expires even without any completion.
+    driver.submit_wait(Some(SHORT_WAIT))?;
+    assert!(
+      mono_now_ns() >= start_ns,
+      "the clock must not run backwards"
+    );
+
+    // Idle reclamation returns all slots and abandoned payloads.
+    driver.reclaim_idle();
+    assert_eq!(driver.live_slot_cnt(), 0, "every slot must be released");
+    assert_eq!(driver.orphan_cnt(), 0, "no abandoned future may remain");
+    Ok(())
+  }
+}
+
+#[cfg(target_os = "windows")]
+fn main() -> io::Result<()> {
+  imp::run()
+}
+
+#[cfg(not(target_os = "windows"))]
+fn main() {}
+```
+
+### Basic Driver and Cross-Thread Wakeups
+
+- `WinPlatform` implements `Platform`; `probe_topo` returns `WinTopo`, and `new_driver` creates an `Rc<WinDriver>` bound to the current thread along with a `WinWake` that can be passed across threads; `WinDriver::new` is available as an equivalent.
+- `WinDriver` implements `IoDriver`: `flush_submit` first drains auxiliary sources and signal posts, and flushes the ring queue when `fs` is enabled; `submit_wait(None)` waits for completion, wakeups, or signals, while `Some(d)` limits the wait duration, where a zero duration performs a single non-blocking harvest; `reclaim_idle` reclaims idle slot pages, orphaned payloads, and expired weak hooks; it also provides `has_dirty_reclaim`, `raw_poll_handle`, and `local_wake`.
+- `WinDriver` ships with `cfg`, `iocp_raw`, `register_reclaim`, `wake_event_cnt`, `live_slot_cnt`, `live_page_cnt`, `orphan_cnt`, `register_aux_drain`, `init_blocking_thread`, `nop`, and `nop_with_buf`; enabling `net` adds `wsa_ext_query_cnt`.
+- `WinDriver::cfg` returns the effective geometry and wait policy: completion ports have no kernel submission polling thread or I/O polling queue, so `PollMode::SqPoll`/`PollMode::IoPoll` fall back to `Interrupt`; under battery or battery-saving mode `BusyPoll` is also forced to fall back. NAPI and its budget are zeroed; `sq_cap` and `cq_mult` are clamped to the kernel-reported `IoRing` queue limits. `PollMode::BusyPoll { us }` is retained as a user-space spin budget; `IoRing` submission never waits — ring completions are funneled into the same port via wait-completion packets and reaped uniformly by the port wait using the caller's timeout, so slow file I/O does not block ready network completions, wakes, or sub-millisecond timeouts.
+- `WinDriver::init_blocking_thread` is called by blocking-pool workers at startup; it is equivalent to `set_eco_qos`.
+- `AuxDrain::drain` returns the number of items processed in the current round. `submit_wait` drains registered sources once before entering the kernel and once after returning, so items pushed by the core thread do not need to wait for a timer, and items pushed by other threads arrive together with wakeups.
+- `WinWake` implements `RemoteWake`; `wake` can be called from any thread. After the handle is closed, calls become no-ops. When the target loop is running or a notification has already been delivered, only the shared flag is updated; a wake record is posted only when the target is idle. A collision with an in-flight claim waits for it to settle; if the claim fails and is retracted, the waiting side re-issues the wake. `post_cnt` counts the number of posts that actually entered the kernel.
+
+### Topology Probing and Clocks
+
+- `WinTopo` implements `Topology`: it reads processor cores, NUMA nodes, and processor groups, filters by the groups available to the process, and sorts `allowed_cpu_li` by node, physical core, and number. The maximum `EfficiencyClass` value maps to `CoreKind::Perf`; all others map to `CoreKind::Eff`. On homogeneous machines every core is treated as a P core. `pin_current` hard-pins the current thread via group affinity; `pin_verify` reads back the group number and mask for verification.
+- `low_power` reads `GetSystemPowerStatus`: either the battery-saving bit in `SystemStatusFlag` or AC-offline is treated as a low-power state; on query failure it returns `false`.
+- `eco_qos_enabled` and `set_eco_qos` read and write the current thread's EcoQoS execution-speed control via `GetThreadInformation`/`SetThreadInformation(ThreadPowerThrottling)`; they are called by blocking and file worker threads at startup. `FsOffload` is already wired in, and `WinDriver::init_blocking_thread` is available for other blocking pools. When the kernel or power policy rejects the setting, the original state is silently preserved.
+- `set_normal_priority` restores the calling thread to normal priority; `WinDriver::new` uses it to ensure the event loop is not preempted on priority by blocking threads.
+- `set_preferred_node` provides a soft pinning hint. Windows has no public `SetThreadPreferredNode` export, so `SetThreadIdealProcessorEx` is used to specify the ideal processor: the scheduler prefers to place the thread on that CPU without imposing a hard affinity. This is a scheduling hint only; it does not set a NUMA memory policy. When deterministic memory locality is required, use `pin_current` for a hard group-affinity pin. On failure the thread remains unpinned.
+- `WinClock` implements `Clock`; both `now_ns` and `mono_now_ns` read the performance counter; the frequency is read and cached only on the first query, and 128-bit intermediate values are used for conversion to avoid overflow.
+- The `platform` module exists only in Windows builds, and `IS_NATIVE` is always true.
+
+### General Sockets and Buffers
+
+The `net` feature must be enabled.
+
+- `UnboundSock` wraps a descriptor that has not yet been assigned to a loop, implements `AsRawSocket` and `AsSocket`, allows viewing the protocol family and type via `domain` and `sock_type`, and can be moved across threads by value.
+- `WinSock` is a socket adopted by a loop, providing `raw_socket`, `raw_handle`, `domain`, `sock_type`, `skip_iocp_on_success`, and `is_bound`; it implements `AsRawSocket`, and additionally implements `AsKtlsFd` when `tcp` is enabled. During destruction, all in-flight operations for the handle are canceled before the descriptor is closed.
+- `WinBufPool` and `WinManagedBuf` are type aliases for `hio_buf::ManagedBufPool` and `ManagedBuf` respectively, sharing the same implementation as other backends. The pool exposes `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, and `mapped_byte_cnt`; the buffer exposes `len`, `cap`, `is_empty`, `class`, and `as_slice`, and implements `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, and `SetLen`.
+- `WinDriver` implements `NetDriver`, providing `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, and `sock_close`. All sockets are opened in overlapped, non-inheritable mode and set to non-blocking; upon adoption, they are bound to the loop's port, and address reuse, `TCP_NODELAY`, send/receive buffers, and `IPV6_V6ONLY` are applied according to `SockCfg`.
+
+### TCP Transport
+
+- When the `tcp` feature is enabled, `WinDriver` implements `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec`, and `tcp_shutdown`.
+- `tcp_accept_unbound` uses `AcceptEx` for receiving; the new descriptor is opened outside the port and can be migrated to another core before adoption; `tcp_connect` and `tcp_connect_with` use `ConnectEx` to establish connections, with the latter sending the first packet along with the handshake.
+- Vectored I/O is bounded by 16 inline `WSABUF`s, moving to the heap when exceeded; `tcp_send_zc` is identical to `tcp_send`, where overlapped sending itself no longer copies the caller's buffer.
+- The completion flag for `WSARecv` is written into the in-flight slot's overlapped record rather than an async stack frame, so the kernel can still safely write it back after cancellation.
+- `tcp_recv_managed` waits for readability with a zero-byte `WSARecv`, and after reading `FIONREAD`, borrows the smallest pool block according to the hint; if the data is taken by another reader, the pool block is returned and it waits again.
+- When both `fs` and `tcp` are enabled, `WinDriver::send_file_handle` and `SendFileDriver::send_file_raw` use `TransmitFile` for chunked transfer, with a single chunk limit of 0x7FFF_FFFE bytes; if the file ends early, the number of bytes sent is returned.
+
+### UDP Batching and Segmentation
+
+The `udp` feature must be enabled.
+
+- `WinDriver` implements `UdpDriver`, including synchronous configuration (`udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`), async single-packet and batch I/O (`udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`), and non-blocking fast paths (`try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`).
+- Connected sockets send via `udp_send_connected` and `try_send_connected`, omitting the destination address; `sock_from_std_udp_with_cfg` adopts a standard UDP socket and applies configuration on a best-effort basis.
+- The single batch limit is 64 datagrams, and segmented sending is capped at 512 segments. `gso_max_seg` reads `UDP_SEND_MSG_SIZE` to determine if the provider supports USO; if supported, it returns the full payload budget, otherwise 1. Errors indicating unsupported segmentation or exceeding limits automatically fall back to per-packet sending.
+- `set_gro` toggles receive coalescing via `UDP_RECV_MAX_COALESCED_SIZE`; unavailable providers ignore this setting. The control buffer of received messages is validated item by item according to length and offset; decoding stops if truncated or corrupted.
+- `set_tos_ecn` writes `IP_TOS` for IPv4 and `IPV6_TCLASS` for IPv6; on the receiving end, the lower two bits of the traffic class appended by `IP_RECVTOS` or `IPV6_RECVTCLASS` are taken as the ECN code point.
+- Datagram sockets use `SIO_UDP_CONNRESET = FALSE` upon adoption to prevent ICMP port unreachable from manifesting as `WSAECONNRESET` in subsequent receives; `IP_RECVTOS` is enabled simultaneously, and IPv6 additionally enables `IPV6_RECVTCLASS` and `IP_RECVTOS`.
+
+### Unix Domain Sockets
+
+The `uds` feature must be enabled.
+
+- `WinDriver` implements `UdsDriver`, providing `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send`, and `uds_shutdown`.
+- Paths must be file system paths encodable in UTF-8; empty paths, abstract names with a NUL as the first byte, internal NULs, and lengths that cannot fit into `sun_path` including the trailing NUL will be rejected.
+- Windows requires the target socket of `ConnectEx` to have a local address first, so clients bind a three-byte null address initially; `AcceptEx` reserves full address storage for both sides plus the margin required by the documentation for each receive.
+- When `uds_bind` encounters `WSAEADDRINUSE`, it checks the entry: only socket files that remain reparse points and return `WSAECONNREFUSED` on a probe connection are deleted before retrying; active listeners, regular files, directories, and symbolic links are left as is.
+- `uds_recv_with_handle` reads the frame directly into the caller's buffer without an intermediate temporary allocation; when the payload exceeds the buffer capacity, the entire frame is drained first before returning an error, preventing misalignment of subsequent frames.
+
+### File Operations and Zero-Copy Sending
+
+The `fs` feature must be enabled.
+
+- `WinFile` implements `AsRawHandle` and `Debug`. The handle is stored as an `Rc<OwnedHandle>`; each in-flight operation holds its own clone, and after the future is canceled and the value discarded, the last holder still closes it.
+- `WinDriver` implements `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, as well as `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `file_read_at` and `file_write_at` are submitted to `IoRing` when available; append writes and unsupported file handles switch to Overlapped. `file_sync` prioritizes ring flushing and falls back to `FsOffload` on failure. `file_set_len` and `file_alloc` are completed using `FileEndOfFileInfo` and `FileAllocationInfo` of `SetFileInformationByHandle`, with the latter only expanding the reservation without shrinking. `file_advise` does not change data and returns success directly.
+- `overlapped_read_at` and `overlapped_write_at` force the completion port path, facilitating the verification of the fallback branch on kernels that support rings. `fs_offload_pending_cnt` and `fs_offload_orphan_cnt` observe unfinished tasks and those canceled but not yet harvested.
+- `FsOffload` starts on the first blocking file call; a single thread performs open, sync, set-length, preallocation, metadata, and directory operations. The worker calls `set_eco_qos` at startup to yield performance cores to the event loop. Tasks are delivered via a channel; the completion result and one wake are sent back to the loop. On loop exit the channel is closed first, then the thread is joined.
+- `ioring_info` returns `Option<IoRingSummary>`, in which `version`, `sq_size`, `cq_size`, and `can_read`, `can_write`, `can_flush`, `can_cancel`, `can_register_file`, `can_register_buf` describe the current ring; `ioring_sentinel_cnt` and `ioring_cqe_cnt` count wake records and completion entries. When the ring is unavailable, all operations retain the Overlapped fallback.
+- `ioring_register_file_li` and `ioring_register_buf_li` register file handle arrays and `IORING_BUFFER_INFO` arrays as fixed entries respectively; on completion they return the first index reported by the kernel. If the kernel has not exported the corresponding entry point or `IsIoRingOpSupported` does not support it, `Ok(None)` is returned and the caller continues with raw handles and pointers. `ioring_read_fixed` and `ioring_write_fixed` specify both a fixed file and a fixed buffer index via `FixedIoRef`, submitted through `IORING_REF_REGISTERED` so the kernel no longer resolves raw handles and user pointers. Buffer registration requires the address to satisfy `hio_buf::io_align()` (`max(ALIGN_4K, page_byte())`); otherwise `InvalidInput` is returned because the kernel reads this fixed memory directly. Both are `unsafe`: the caller must guarantee that handles remain open and buffer addresses remain readable until completion. The record array is copied into the registration entry first; if the future is cancelled the copy lives in the orphan table until completion, so the kernel never reads a freed array. Registration entries themselves go through the ring's submission queue; when the queue is full the entry is submitted before retrying.
+
+### Directory, Process, and Handle Watching
+
+Requires the `watch` feature to be enabled.
+
+- `WinDriver` implements `WatchDriver`: directories use double-buffered overlapped `ReadDirectoryChangesW` reads; child-process exit and raw-handle readiness are funneled into the same completion port via `NtAssociateWaitCompletionPacket`, with no background threads spawned.
+- `raw_fd_wait` submits a zero-byte read on an overlapped pipe and associates the event with a wait-completion packet; a synchronous pipe not opened with `FILE_FLAG_OVERLAPPED` cannot be awaited asynchronously and returns `Unsupported` directly, instead of returning a "not ready" result that makes the caller spin.
+- When the wait-completion-packet future is cancelled, the pipe read is first cancelled via `CancelIoEx`; the overlapped record is released together with the completion reported by the associated event, and the loop thread does not call blocking `GetOverlappedResult`. If the packet is already signalled at the moment of association, `RemoveWaitCompletionPacket = TRUE` is used to retract the stale completion, preventing an inflated reap count.
+- If cancellation occurs while the loop state is already borrowed, the handle enters a thread-local deferred queue and is settled on the next `flush_submit`/`submit_wait` round. Completion states produced by cancellation or close are mapped to a closed-handle error, not a timeout.
+
+### Console Signals
+
+The `signal` feature must be enabled.
+
+- `WinSignal` is a console-event subscription handle; `WinDriver` implements `SignalDriver`: `Cap::signal` is `SignalSet::SHUTDOWN`, covering interrupt, exit, close, logoff, and shutdown (`CTRL_CLOSE_EVENT` maps to `SignalKind::Close`; `SignalKind::Hangup` is Unix-only and returns unsupported here). `signal_open` validates the requested set; `signal_next` waits for the next delivery. The handle holds only a weak reference to its owning loop; calls after the loop is destroyed return an error. Using the handle through another loop's driver is rejected; `signal_close` idempotently releases the subscription. Before opening a new handle, historical deliveries are reaped so that events are not replayed onto it.
+
+### Non-Windows Cross-Building
+
+On non-Windows targets the driver, network, file, and signal modules are not compiled; the `platform` module and all public exports do not exist, and the crate compiles to an empty library. Upstream workspaces can therefore complete cross-platform compilation and checks on Linux, macOS, and other environments.

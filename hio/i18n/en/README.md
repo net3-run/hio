@@ -1,0 +1,119 @@
+# hio
+
+Per-core, single-threaded async runtime facade. Applications depend on this single crate; the platform backend is statically selected at compile time: io_uring or epoll on Linux, kqueue on macOS, IOCP on Windows, and a completion queue provided by the board on bare-metal.
+
+Each layer is enabled on demand: networking (TCP/UDP/UDS), file I/O, DNS, TLS, HTTP client, signals, timers, cross-core scheduling, and channels. There is no global work stealing and no cross-core shared state; each core owns its own driver, buffer pool, and task queue, with cross-core coordination happening only through messages and wakeups.
+
+## Core Features
+
+- Single dependency: applications only write `use hio::...`; backends and domain-specific crates are statically assembled via features, so platform selection does not happen on every call.
+- Per-core exclusivity: one `Runtime` drives one core; tasks do not require `Send`, and the driver, buffer pool, and queues never cross threads.
+- Static platform aliases: `PlatPlatform`, `PlatDriver`, `PlatTopo`, and `PlatWake` are bound to the target system at compile time, allowing business code to be monomorphized accordingly.
+- Hardware profiles: `RuntimeBuilder` derives ring depth, wait mode, and blocking pool limits from presets and hardware probing; `Runtime::profile` reports the values actually in effect.
+- Dual-mode entry points: `Runtime::block_on` provides manual runtime driving, while `#[hio::main]` and `#[hio::test]` assemble single-core or symmetric multicore entry points at compile time.
+- Orthogonal features: networking, file I/O, DNS, TLS, HTTP, signals, channels, and cross-core mesh are each gated independently; disabled layers do not enter the dependency graph.
+- Bare-metal facade: compiles with `#![no_std]` + `alloc` under `target_os = "none"`, retaining domain types while removing the host-only `Runtime`.
+
+## Usage and API
+
+```rust
+use std::io;
+
+use hio::Runtime;
+
+fn main() -> io::Result<()> {
+  // Build a single-core runtime; the event loop is bound to the current thread.
+  let rt = Runtime::new()?;
+  let out = rt.block_on(async {
+    // Tasks need not be Send and may capture single-thread state such as Rc and RefCell.
+    hio::spawn_local(async { 21 * 2 }).await.expect("join")
+  });
+  assert_eq!(out, 42);
+  Ok(())
+}
+```
+
+### Single-Core Runtime
+
+`Runtime::new` builds with default configuration; use `RuntimeBuilder` when you need to specify a backend, profile, or core pinning.
+
+- `RuntimeBuilder::new`: defaults to `Backend::Auto` and `ProfilePreset::Balanced`, with no core pinning.
+- `backend`: `Auto`, `IoUring`, `Epoll`, `Kqueue`, and `Iocp`; `build` returns `Unsupported` if the specified loop is not supported on the current platform.
+- `preset` / `profile`: select a preset or install a derived `HardwareProfile` directly.
+- `pin_cpu` / `pin_li` / `numa_local`: pin to a single logical core, a set of cores, or the nearest NUMA node.
+- `tick_ns`, `sq_cap`, `cq_mult`, `fixed_fd_cap`, `submit_all`: timer-wheel granularity and ring geometry.
+- `build`: creates the `Runtime`; polls or registrations rejected by the kernel fall back gracefully and are reported truthfully by `profile`.
+
+`Runtime` provides:
+
+- `block_on`: drives a future on the current thread, installing the active driver context for its duration.
+- `spawn` / `spawn_in`: enqueues a `!Send` task into this core's scheduling group and returns an awaitable `JoinHandle`.
+- `spawn_blocking`: delegates a blocking closure to this core's lazily started worker thread pool.
+- `set_group_share` / `group_share`: adjust the fair share of the scheduling group.
+- `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: read this core's driver, capabilities, profile, and wakeup handles.
+- `current_driver` / `try_current_driver`: retrieve the current core's driver from within the runtime.
+
+### Multi-Core and Macro Entry Points
+
+`run_each` creates a pinned `Runtime` for each core, runs the same closure symmetrically, and collects results in core order.
+
+```rust
+use hio_trait::Placement;
+
+// Four cores each return their own index.
+let idx_li = hio::run_each(4, Placement::Auto, |ctx| async move { ctx.core_idx })?;
+assert_eq!(idx_li, [0, 1, 2, 3]);
+```
+
+`#[hio::main]` and `#[hio::test]` are re-exported by [hio_macro](https://atomgit.com/net3/hio/blob/main/macro/i18n/zh/README.md) when the `macro` feature is enabled. The default is `mode = "master"`; with `mode = "each"`, each core runs its own instance, and the value from core 0 is returned.
+
+```rust
+use std::io;
+
+// Assemble a single-core entry point at compile time.
+#[hio::main]
+async fn main() -> io::Result<()> {
+  hio::spawn_local(async {}).await.expect("join");
+  Ok(())
+}
+```
+
+### Hardware Profiles
+
+`ProfilePreset` offers `Balanced`, `Latency`, `Throughput`, and `LowMemory`. `Runtime::profile` returns the ring depth, `poll_mode`, `napi`, `page_byte`, and other values actually accepted by the driver; requests rejected by the kernel appear as their fallback values, not the requested values.
+
+### Module Re-exports
+
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, and `hio::tty` expose types from their corresponding crates according to the enabled features. `hio::time` provides `sleep`, `timeout`, and `interval`; `hio::topo` provides topology discovery, a list of available cores, and core pinning.
+
+## Feature Gating
+
+| Feature       | Enables                        | Capabilities Added                                   |
+| ---------- | ------------------------------- | ---------------------------------------------------- |
+| Default       | `macro`                         | `Runtime`, platform aliases, and macro entry points   |
+| `macro` | None | `#[hio::main]`, `#[hio::test]` |
+| `mock` | `hio_mock` | `MockRuntime`, `MockRuntimeBuilder`, `run_each_mock` |
+| `sync` | None | Single-core synchronization primitives in `hio::sync` |
+| `mesh` | None | Cross-core scheduling in `hio::mesh` |
+| `chan` | `hio_chan/rt` | Blocking and asynchronous channels in `hio::chan` |
+| `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
+| `net` | Backend `net` | Socket foundation in `hio::net` |
+| `tcp` | `net` | TCP streams and listeners in `hio::tcp` |
+| `udp` | `net` | Datagrams and batch send/receive in `hio::udp` |
+| `uds` | `net` | Unix domain sockets in `hio::uds` |
+| `dns` | `net`, `udp`, `sync` | Resolver in `hio::dns` |
+| `fs` | Backend `fs` | Asynchronous file support in `hio::fs` |
+| `tls` | `hio_tls/ktls` | TLS streams in `hio::tls` |
+| `req` | `tcp`, `dns`, `tls`, `fs` | HTTP client in `hio::req` |
+| `req-json` | `req`                           | JSON request bodies                                    |
+| `signal` | `hio_signal` | Signal streams in `hio::signal` |
+| `shm` | `chan` | Shared memory in `hio::shm` |
+| `watch` | Backend `watch` | Directory and mount monitoring in `hio::watch` |
+| `proc` | Backend `proc` | Child processes in `hio::proc` |
+| `tty` | Backend `tty` | Terminal information in `hio::tty` |
+| `ext`      | `fs`, `net` extensions         | Extended file and socket options                       |
+| `pass`     | `uds`                           | Unix domain descriptor passing                          |
+| `bare` | `hio_bare` | Bare-metal backend |
+| `full`     | All                            | Full assembly                                          |
+
+Under `target_os = "none"`, only the `bare`, `net`, `fs`, and `watch` slices are permitted: the host-only `Runtime`, `chan`, `dns`, `mesh`, `signal`, `tls`, and `mock` are unavailable on bare-metal; enabling any of them produces a clear `compile_error!` diagnostic.

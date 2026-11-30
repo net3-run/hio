@@ -1,0 +1,484 @@
+//! Single-core resolver: hosts table, TTL cache, UDP transport and TCP fallback.
+//!
+//! A lookup walks three levels in order. A static host table answers without the
+//! network, the TTL cache answers without leaving the core, and only a miss
+//! reaches the name server. Concurrent misses for the same key share one query
+//! through [`DnsCache`].
+//!
+//! The UDP path reuses one bound socket per name server, sends one stack buffer
+//! carrying an EDNS0 `OPT` record and waits for the reply under
+//! [`hio_exec::timeout`]. A reply with the truncation flag becomes
+//! [`DnsError::Truncated`] in the UDP-only path; the TCP-capable impl retries
+//! the same question over a two-byte length-prefixed stream.
+//!
+//! The state shared by every clone of one resolver lives behind a single
+//! [`Rc`], so cloning a resolver costs one reference-count increment.
+
+mod future;
+#[cfg(feature = "tcp")]
+mod tcp;
+mod udp;
+
+use std::{
+  cell::{Cell, RefCell},
+  future::Future,
+  net::{IpAddr, SocketAddr},
+  rc::Rc,
+};
+
+use fastrand::Rng;
+use hio_exec::SystemClock;
+use hio_net::{NetCore, SockDropGuard};
+use hio_trait::{Clock, UdpDriver};
+use ihash::{HashMap, HashMapExt};
+
+use self::future::ResolveFuture;
+use crate::{
+  AddrList,
+  cache::{DnsCache, Inflight, JoinRole, Leg, QueryKey, WaitOutcome},
+  codec::{DnsReply, QType},
+  conf::{DEFAULT_CACHE_ENTRY, DnsCfg, NormName, normalize_name_into},
+  error::{DnsError, Result},
+};
+
+/// Fixed mixing constant of the transaction identifier seed.
+const SEED_FALLBACK: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// First multiplier of the SplitMix64 finalizer.
+const MIX_A: u64 = 0xBF58_476D_1CE4_E5B9;
+/// Second multiplier of the SplitMix64 finalizer.
+const MIX_B: u64 = 0x94D0_49BB_1331_11EB;
+
+/// Retries one lookup may make after its leader was cancelled.
+///
+/// A leader cancelled by its own caller — a Happy Eyeballs family task stopped
+/// once the other family answered, for example — never queried, so the waiter
+/// must retry rather than report a timeout no name server produced. The bound
+/// keeps a leader that is cancelled over and over by another task from trapping
+/// this caller in a join/abandon spin: past it the caller reports
+/// [`DnsError::Timeout`], which is what the cancelled leader used to publish.
+const ABANDON_RETRY_MAX: u8 = 2;
+
+/// Spreads a clock reading into a well-distributed random seed.
+///
+/// A monotonic clock read starts from a small value, so the SplitMix64
+/// finalizer — Steele, Lea and Flood, "Fast Splittable Pseudorandom Number
+/// Generators", OOPSLA 2014 — mixes every input bit before it seeds the
+/// transaction identifier generator.
+#[inline]
+fn seed_state(val: u64) -> u64 {
+  let mut z = val.wrapping_add(SEED_FALLBACK);
+  z = (z ^ (z >> 30)).wrapping_mul(MIX_A);
+  z = (z ^ (z >> 27)).wrapping_mul(MIX_B);
+  z ^ (z >> 31)
+}
+
+/// One answer plus its TTL.
+struct Lookup {
+  /// Address records of the answer.
+  addr_li: AddrList,
+  /// Smallest TTL of the answer records, in seconds.
+  ttl: u32,
+}
+
+/// Outcome of the host-table and cache fast path.
+enum FastLookup {
+  /// An answer owned by the resolver, moved straight into the future.
+  List(AddrList),
+  /// An answer shared with the cache that already owns it.
+  Shared(Rc<AddrList>),
+  /// Miss that continues through the network with this key.
+  Miss(QueryKey),
+}
+
+/// Builds a one-address answer inline.
+#[inline]
+fn one_addr(addr: IpAddr) -> AddrList {
+  smallvec::smallvec![addr]
+}
+
+/// Turns a decoded reply into a [`Lookup`] and rejects a truncated or empty one.
+fn reply_to_lookup(reply: DnsReply) -> Result<Lookup> {
+  if reply.truncated {
+    return Err(DnsError::Truncated);
+  }
+  if reply.addr_li.is_empty() {
+    return Err(DnsError::NoRecord);
+  }
+  Ok(Lookup {
+    addr_li: reply.addr_li,
+    ttl: reply.min_ttl,
+  })
+}
+
+/// Publishes a leader outcome even when the leader future is cancelled.
+///
+/// A caller that drops a lookup while it leads the singleflight would otherwise
+/// leave the in-flight entry in place, so every later lookup for the same key
+/// would wait forever. The guard releases the entry and wakes the waiters on
+/// drop unless the leader already completed. It marks the slot abandoned instead
+/// of publishing an outcome: the leader was cancelled by its own caller, so no
+/// query failed, and a waiter that reported [`DnsError::Timeout`] here would
+/// receive an error no name server produced.
+struct LeaderGuard<'a, C: Clock + 'static> {
+  /// Cache that owns the in-flight table.
+  cache: &'a DnsCache<C>,
+  /// Key of the query.
+  key: QueryKey,
+  /// Transport leg of the query.
+  leg: Leg,
+  /// Slot that waiters share.
+  state: Rc<Inflight>,
+  /// Whether the outcome still has to be published.
+  armed: bool,
+}
+
+impl<'a, C: Clock + 'static> LeaderGuard<'a, C> {
+  /// Arms a guard for one leader.
+  fn new(cache: &'a DnsCache<C>, key: &QueryKey, leg: Leg, state: &Rc<Inflight>) -> Self {
+    Self {
+      cache,
+      key: key.clone(),
+      leg,
+      state: Rc::clone(state),
+      armed: true,
+    }
+  }
+
+  /// Publishes the real outcome and disarms the guard.
+  fn publish(mut self, out: Result<Rc<AddrList>>, ttl: u32) {
+    self
+      .cache
+      .complete(&self.key, self.leg, &self.state, out, ttl);
+    self.armed = false;
+  }
+}
+
+impl<C: Clock + 'static> Drop for LeaderGuard<'_, C> {
+  fn drop(&mut self) {
+    if self.armed {
+      self.cache.abandon(&self.key, self.leg, &self.state);
+    }
+  }
+}
+
+/// Idle datagram sockets keyed by the name server they were bound for.
+type UdpIdlePool<D> = RefCell<HashMap<SocketAddr, Vec<SockDropGuard<D>>>>;
+
+/// State shared by every clone of one resolver.
+struct ResolverInner<D: UdpDriver, C: Clock + 'static> {
+  /// Driver, pools and socket helpers of this core.
+  core: NetCore<D>,
+  /// Name server list, host table and timeouts.
+  cfg: DnsCfg,
+  /// TTL cache and in-flight table.
+  cache: Rc<DnsCache<C>>,
+  /// Random state of the transaction identifier generator.
+  rng: RefCell<Rng>,
+  /// Monotonic part of the transaction identifier.
+  seq: Cell<u16>,
+  /// Idle bound datagram sockets of every name server.
+  udp_idle: UdpIdlePool<D>,
+  /// Whether the host table is non-empty and every key is already a normalized
+  /// non-literal name, so an exact probe may answer a single-address entry
+  /// without normalizing.
+  host_map_fast: bool,
+}
+
+/// DNS resolver bound to one core.
+pub struct Resolver<D: UdpDriver, C: Clock + 'static = SystemClock> {
+  /// Driver, configuration, cache and transports shared by every clone.
+  inner: Rc<ResolverInner<D, C>>,
+}
+
+impl<D: UdpDriver, C: Clock + 'static> Clone for Resolver<D, C> {
+  #[inline]
+  fn clone(&self) -> Self {
+    Self {
+      inner: Rc::clone(&self.inner),
+    }
+  }
+}
+
+impl<D: UdpDriver> Resolver<D, SystemClock> {
+  /// Creates a resolver with the default cache on the system clock.
+  pub fn new(core: NetCore<D>, cfg: DnsCfg) -> Self {
+    Self::with_cache(core, cfg, DnsCache::new(DEFAULT_CACHE_ENTRY))
+  }
+}
+
+impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
+  /// Creates a resolver over an explicit cache.
+  pub fn with_cache(core: NetCore<D>, cfg: DnsCfg, cache: Rc<DnsCache<C>>) -> Self {
+    // An exact probe answers a single-address entry without the reclaim hook and
+    // the full-name scan only when every key already is the normalized form used
+    // by the normalizing path and no key is an IP literal, which takes precedence
+    // over the table. Any other table falls back to that path.
+    let host_map_fast = !cfg.host_map.is_empty()
+      && cfg.host_map.keys().all(|key| {
+        normalize_name_into(key).is_some_and(|norm| norm.name.as_ref() == key.as_str())
+          && key.parse::<IpAddr>().is_err()
+      });
+    // The cache clock is monotonic and works under Miri isolation, unlike the
+    // wall clock, so it seeds the transaction identifiers without an unsupported
+    // system call.
+    let seed = seed_state(cache.now_ns());
+    Self {
+      inner: Rc::new(ResolverInner {
+        core,
+        cfg,
+        cache,
+        rng: RefCell::new(Rng::with_seed(seed)),
+        seq: Cell::new(0),
+        udp_idle: RefCell::new(HashMap::new()),
+        host_map_fast,
+      }),
+    }
+  }
+
+  /// Network core that owns the driver and the buffer pools.
+  #[inline]
+  pub fn core(&self) -> &NetCore<D> {
+    &self.inner.core
+  }
+
+  /// Active configuration.
+  #[inline]
+  pub fn cfg(&self) -> &DnsCfg {
+    &self.inner.cfg
+  }
+
+  /// Shared answer cache.
+  #[inline]
+  pub fn cache(&self) -> &Rc<DnsCache<C>> {
+    &self.inner.cache
+  }
+
+  /// Resolves `host` into records of `qtype`.
+  ///
+  /// # Errors
+  ///
+  /// Returns [`DnsError::InvalidName`] for a malformed name,
+  /// [`DnsError::NoNameServer`] when the configuration is empty,
+  /// [`DnsError::NxDomain`] for a negative answer, [`DnsError::Truncated`] when
+  /// the datagram is too large for UDP and [`DnsError::Timeout`] when every
+  /// attempt expires.
+  ///
+  /// # Panics
+  ///
+  /// Polling the returned future panics when a network attempt is needed and no
+  /// core context is entered, because the receive timeout arms a timer on that
+  /// context.
+  ///
+  /// Inlined unconditionally: the host-table hit is a handful of instructions,
+  /// and only inlining lets the caller build the answer in place instead of
+  /// moving a return slot that holds the miss state.
+  #[inline(always)]
+  pub fn resolve<'s>(
+    &'s self,
+    host: &str,
+    qtype: QType,
+  ) -> impl Future<Output = Result<AddrList>> + use<'s, D, C> {
+    if let Some(addr) = self.host_map_one(host, qtype) {
+      return ResolveFuture::ready_one(addr);
+    }
+    self.resolve_slow(host, qtype)
+  }
+
+  /// Answers a single-address static table entry without building a future.
+  ///
+  /// A caller that only needs one address of a name configured in the host
+  /// table can take it synchronously, which costs one hash lookup and no
+  /// future construction or poll. The name must already be normalized and must
+  /// not be an IP literal, exactly like the probe [`Self::resolve`] runs before
+  /// it falls back to the cache and the wire; anything else returns `None` and
+  /// is settled by awaiting [`Self::resolve`].
+  ///
+  /// A table entry with several addresses, or with an address of another
+  /// family, also returns `None` so the caller sees the full answer.
+  #[inline]
+  pub fn resolve_one(&self, host: &str, qtype: QType) -> Option<IpAddr> {
+    self.host_map_one(host, qtype)
+  }
+
+  /// Answers a lookup the single-address probe could not settle.
+  ///
+  /// Kept out of line so [`Resolver::resolve`] stays small enough for the
+  /// compiler to inline it into the awaiting caller; the table probe and the
+  /// `ReadyOne` construction then cost no call and no return-slot copy.
+  #[inline(never)]
+  fn resolve_slow(&self, host: &str, qtype: QType) -> ResolveFuture<'_> {
+    match self.resolve_fast(host, qtype) {
+      Ok(FastLookup::List(addr_li)) => ResolveFuture::hit_list(addr_li),
+      Ok(FastLookup::Shared(addr_li)) => ResolveFuture::ready_rc(addr_li),
+      Ok(FastLookup::Miss(key)) => ResolveFuture::miss(self.lookup_udp_key(key)),
+      Err(err) => ResolveFuture::ready_err(err),
+    }
+  }
+
+  /// Answers a single-address host-table entry without normalizing the name.
+  ///
+  /// Only usable when every table key is already a normalized non-literal name,
+  /// so an exact probe is equivalent to a normalized one. An entry of another
+  /// family returns `None` and leaves the answer to the normalizing path, which
+  /// is also where the cache reclaim hook is registered.
+  #[inline]
+  fn host_map_one(&self, host: &str, qtype: QType) -> Option<IpAddr> {
+    if !self.inner.host_map_fast {
+      return None;
+    }
+    let addr_li = self.inner.cfg.host_map.get(host)?;
+    if let [addr] = addr_li.as_slice()
+      && qtype.matches(*addr)
+    {
+      return Some(*addr);
+    }
+    None
+  }
+
+  /// Runs the reclaim hook, name normalization, host table and cache lookup.
+  ///
+  /// The miss key only allocates when a network query is unavoidable, and the
+  /// normalized name copies once, straight into the key's shared `Rc`.
+  #[inline]
+  fn resolve_fast(&self, host: &str, qtype: QType) -> Result<FastLookup> {
+    self.inner.cache.enable_reclaim();
+    let norm = normalize_name_into(host).ok_or(DnsError::InvalidName)?;
+    match self.local_lookup(&norm, qtype) {
+      Some(Ok(addr_li)) => return Ok(FastLookup::List(addr_li)),
+      Some(Err(err)) => return Err(err),
+      None => {}
+    }
+    if let Some(addr_li) = self.inner.cache.get_rc_str(norm.name.as_ref(), qtype) {
+      return Ok(FastLookup::Shared(addr_li));
+    }
+    Ok(FastLookup::Miss(self.miss_key(&norm, qtype)))
+  }
+
+  /// Builds the key of the coalesced query a host-table and cache miss needs.
+  #[cold]
+  #[inline(never)]
+  fn miss_key(&self, norm: &NormName<'_>, qtype: QType) -> QueryKey {
+    QueryKey::from_normalized(norm.name.as_ref(), qtype)
+  }
+
+  /// Resolves through the host table, then the cache, then one coalesced query.
+  async fn lookup_udp_key(&self, key: QueryKey) -> Result<AddrList> {
+    self
+      .lookup_with(
+        key,
+        Leg::Udp,
+        |key| async move { self.query_udp(&key).await },
+      )
+      .await
+  }
+
+  /// Runs one coalesced lookup and lets `query` fill the cache on a miss.
+  ///
+  /// A waiter whose leader was cancelled joins the key again instead of
+  /// reporting the leader's cancellation as its own failure. The retry is
+  /// bounded by [`ABANDON_RETRY_MAX`].
+  async fn lookup_with<F, Fut>(&self, key: QueryKey, leg: Leg, query: F) -> Result<AddrList>
+  where
+    F: Fn(QueryKey) -> Fut,
+    Fut: Future<Output = Result<Lookup>>,
+  {
+    // The cache was already probed by `resolve_fast` in the same poll, with no
+    // await in between, so only the singleflight join remains here.
+    let mut abandon_cnt = 0u8;
+    loop {
+      match self.inner.cache.join(&key, leg) {
+        JoinRole::Wait(state) => match state.wait().await {
+          // A published outcome, success or failure, is this caller's answer.
+          WaitOutcome::Done(out) => return out,
+          // The leader was cancelled before it queried, so this caller never
+          // reached the network: re-join and lead the query itself.
+          WaitOutcome::Abandoned => {
+            abandon_cnt += 1;
+            if abandon_cnt > ABANDON_RETRY_MAX {
+              return Err(DnsError::Timeout);
+            }
+          }
+        },
+        JoinRole::Lead(state) => {
+          let guard = LeaderGuard::new(self.inner.cache.as_ref(), &key, leg, &state);
+          let res = query(key.clone()).await;
+          let ttl = res.as_ref().map_or(0, |lookup| lookup.ttl);
+          // One `Rc` serves the cache and the waiters, so completion no longer
+          // deep-copies the answer twice before the leader reads its own copy.
+          let out = res.map(|lookup| Rc::new(lookup.addr_li));
+          guard.publish(out.clone(), ttl);
+          return out.map(|addr_li| addr_li.as_ref().clone());
+        }
+      }
+    }
+  }
+
+  /// Answers from the static host table or from an IP literal.
+  ///
+  /// A host-table entry of another family falls through to the network, because
+  /// the table may only name the IPv4 address of a dual-stack host.
+  ///
+  /// The literal hint comes from the normalization pass, so a name that cannot
+  /// be an address never pays for the failed parse and no byte is scanned twice.
+  fn local_lookup(&self, norm: &NormName<'_>, qtype: QType) -> Option<Result<AddrList>> {
+    let host = norm.name.as_ref();
+    if norm.literal
+      && let Ok(addr) = host.parse::<IpAddr>()
+    {
+      return Some(if qtype.matches(addr) {
+        Ok(one_addr(addr))
+      } else {
+        Err(DnsError::NoRecord)
+      });
+    }
+    let addr_li = self.inner.cfg.host_map.get(host)?;
+    // A matching address is copied inline either way, so one entry and many
+    // entries share this path; an entry of another family leaves the answer to
+    // the network, because the table may only name the IPv4 address of a
+    // dual-stack host.
+    let out: AddrList = addr_li
+      .iter()
+      .copied()
+      .filter(|addr| qtype.matches(*addr))
+      .collect();
+    (!out.is_empty()).then_some(Ok(out))
+  }
+
+  /// Runs `send` against every configured name server and retry round.
+  ///
+  /// `terminal` names the errors another server or round cannot fix, so the
+  /// caller reports them at once instead of replaying the whole rotation.
+  async fn retry_nameserver<F, Fut, T>(
+    &self,
+    mut send: F,
+    terminal: fn(&DnsError) -> bool,
+  ) -> Result<T>
+  where
+    F: FnMut(SocketAddr) -> Fut,
+    Fut: Future<Output = Result<T>>,
+  {
+    if self.inner.cfg.nameserver_li.is_empty() {
+      return Err(DnsError::NoNameServer);
+    }
+    let round_cnt = self.inner.cfg.attempt_cnt.max(1);
+    let mut last_err = None;
+    for _ in 0..round_cnt {
+      for nameserver in &self.inner.cfg.nameserver_li {
+        match send(*nameserver).await {
+          Ok(value) => return Ok(value),
+          Err(err) if terminal(&err) => return Err(err),
+          Err(err) => last_err = Some(err),
+        }
+      }
+    }
+    Err(last_err.unwrap_or(DnsError::Timeout))
+  }
+
+  /// Returns a fresh transaction identifier.
+  fn next_id(&self) -> u16 {
+    let seq = self.inner.seq.get().wrapping_add(1);
+    self.inner.seq.set(seq);
+    self.inner.rng.borrow_mut().u16(..) ^ seq
+  }
+}

@@ -1,0 +1,30 @@
+[term]
+quiet = true
+
+# Host and bare-metal builds are configured separately.
+#
+# Rebuilding std from source is only meaningful for a hosted target: the release
+# profile's fat LTO, `codegen-units = 1` and immediate-abort strategy then also
+# cover the standard library. The flag is therefore not set here because Cargo
+# cannot scope `[unstable] build-std` per target, and a global setting blocks
+# every `target_os = "none"` build (std has no implementation there).
+#
+# The release/baseline tooling passes it explicitly for the host triple:
+#   cargo -Z build-std=std,panic_abort build --release --target <host>
+# A bare-metal build instead asks for the `core`/`alloc` subset:
+#   cargo -Z build-std=core,alloc build --target <bare-triple>
+#
+# Requires the nightly toolchain and the `rust-src` component.
+
+# Keep release binaries portable across modern CPUs without pinning `target-cpu`.
+# Enable baseline AES/SIMD target features for compile-time `ihash` backends:
+#   x86_64: AES-NI + SSE2 (standard since Haswell / Zen 1)
+#   aarch64: AES + NEON (standard on ARMv8)
+#
+# `target_os = "none"` is excluded on purpose: a bare-metal target must not be
+# handed host vector instructions before its FPU/SIMD state has been enabled.
+[target.'cfg(all(target_arch = "x86_64", not(target_os = "none")))']
+rustflags = ["-C", "target-feature=+aes,+sse2"]
+
+[target.'cfg(all(target_arch = "aarch64", not(target_os = "none")))']
+rustflags = ["-C", "target-feature=+aes,+neon"]

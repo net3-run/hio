@@ -1,0 +1,778 @@
+//! Public datagram entry points and the driver forwarding macro.
+
+use std::{future::Future, io, net::SocketAddr};
+
+#[cfg(target_os = "linux")]
+use hio_posix::net_ext::{GSO_OFF, GSO_OK, GSO_PROBE_SEG, UDP_GRO, UDP_SEGMENT};
+use hio_posix::{
+  net::{SockAddrBuf, is_dont_frag, set_sock_opt_int, set_sock_ttl, sock_name},
+  net_ext::{BATCH_MAX, sock_peer},
+};
+#[cfg(target_os = "linux")]
+use hio_trait::net_ext::{GSO_MAX_PAYLOAD_V4, GSO_MAX_PAYLOAD_V6, max_gso_payload};
+use hio_trait::{
+  BufResult, Domain, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, UdpBatch,
+  UdpBatchMut, UdpPktMeta,
+  text::{TXT_BATCH_CAP, TXT_SEG_ZERO},
+};
+#[cfg(target_os = "linux")]
+use libc::{ENOPROTOOPT, EOPNOTSUPP, SOL_UDP};
+use libc::{IP_TOS, IPPROTO_IP, IPPROTO_IPV6, IPV6_TCLASS, bind, c_int, connect, getsockname};
+
+#[cfg(target_os = "linux")]
+use super::raw::send_gso_seg_raw;
+use super::{
+  META_ZERO, TXT_BATCH_ADDR, TXT_ZERO_PROGRESS,
+  batch::{UdpBatchHost, recv_batch_raw, send_batch_raw},
+  raw::{recv_from_raw, recv_meta_from_raw, send_connected_raw, send_gso_raw, send_to_raw},
+};
+use crate::{
+  guard::{BatchGuard, BatchMutGuard},
+  host::ReactorHost,
+  net::{Sock, sock_target, wait_read, wait_write},
+  ready::READ_MASK,
+};
+
+/// Binds `sock` to `addr`.
+pub fn udp_bind<H: ReactorHost>(driver: &H, sock: &Sock<H>, addr: SocketAddr) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  let sa = SockAddrBuf::from_addr(addr);
+  // SAFETY: `sa` owns the address bytes and reports their exact length, and
+  // `fd` is a live socket descriptor this loop owns.
+  let res = unsafe { bind(fd, sa.as_ptr(), sa.addr_len()) };
+  if res < 0 {
+    Err(IoError::from(io::Error::last_os_error()))
+  } else {
+    Ok(())
+  }
+}
+
+/// Fixes the default destination of `sock` to `addr`.
+///
+/// The peer cache of the handle is refreshed here, so a batched send validates
+/// its destinations without a `getpeername` per call. A failed connect leaves
+/// the socket in a state the kernel decides, so the cache is re-read instead of
+/// being trusted from the previous call.
+pub fn udp_connect<H: ReactorHost>(driver: &H, sock: &Sock<H>, addr: SocketAddr) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  let sa = SockAddrBuf::from_addr(addr);
+  // SAFETY: `sa` owns the remote address and reports its exact length, and `fd`
+  // is a live socket descriptor this loop owns.
+  let res = unsafe { connect(fd, sa.as_ptr(), sa.addr_len()) };
+  if res < 0 {
+    sock.set_cached_peer(sock_peer(fd).ok().flatten());
+    Err(IoError::from(io::Error::last_os_error()))
+  } else {
+    sock.set_cached_peer(Some(addr));
+    Ok(())
+  }
+}
+
+/// Local address of `sock`.
+pub fn udp_local_addr<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> IoResult<SocketAddr> {
+  let fd = sock_target(driver, sock)?;
+  sock_name(fd, getsockname)
+}
+
+/// Enables or disables receive-side datagram coalescing.
+#[cfg(target_os = "linux")]
+pub fn set_gro<H: ReactorHost>(driver: &H, sock: &Sock<H>, enabled: bool) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  match set_sock_opt_int(fd, SOL_UDP, UDP_GRO, c_int::from(enabled)) {
+    Err(err) if matches!(err.raw_os_error(), Some(ENOPROTOOPT | EOPNOTSUPP)) => Ok(()),
+    other => other,
+  }
+}
+
+/// Enables or disables receive-side datagram coalescing.
+#[cfg(not(target_os = "linux"))]
+pub fn set_gro<H: ReactorHost>(driver: &H, sock: &Sock<H>, _enabled: bool) -> IoResult<()> {
+  sock_target(driver, sock)?;
+  Ok(())
+}
+
+/// Largest segment size one coalesced send may use.
+#[cfg(target_os = "linux")]
+pub fn gso_max_seg<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> u16 {
+  let Ok(fd) = sock_target(driver, sock) else {
+    return 1;
+  };
+  let state = &sock.ready().gso_state;
+  match state.get() {
+    GSO_OFF => return 1,
+    GSO_OK => {}
+    _ => {
+      // Probe offload support with one segment-sized set, then restore the
+      // neutral value. The two sets are deliberately separate: a rejected
+      // probe only marks the socket unsupported, while a rejected reset would
+      // leave a permanent probe-size segment that silently splits every later
+      // plain send larger than one segment.
+      if set_sock_opt_int(fd, SOL_UDP, UDP_SEGMENT, GSO_PROBE_SEG).is_err() {
+        state.set(GSO_OFF);
+        return 1;
+      }
+      if set_sock_opt_int(fd, SOL_UDP, UDP_SEGMENT, 0).is_err() {
+        // The reset failed, so the kernel keeps segmenting at the probe size.
+        // Cap the reported segment size at exactly that value and mark
+        // coalescing off: callers then never put more than one segment into a
+        // send, which the stuck socket still delivers as one datagram.
+        state.set(GSO_OFF);
+        return GSO_PROBE_SEG as u16;
+      }
+      state.set(GSO_OK);
+    }
+  }
+  match sock.domain() {
+    Domain::V4 => GSO_MAX_PAYLOAD_V4,
+    Domain::V6 => GSO_MAX_PAYLOAD_V6,
+  }
+}
+
+/// Largest segment size one coalesced send may use.
+///
+/// Validating the handle keeps a foreign or closed socket from being reported
+/// as offload capable; the value itself is always one here.
+#[cfg(not(target_os = "linux"))]
+pub fn gso_max_seg<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> u16 {
+  let _ = sock_target(driver, sock);
+  1
+}
+
+/// Sets the type-of-service or traffic-class byte carrying ECN bits.
+pub fn set_tos_ecn<H: ReactorHost>(driver: &H, sock: &Sock<H>, tos: u8) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  match sock.domain() {
+    Domain::V4 => set_sock_opt_int(fd, IPPROTO_IP, IP_TOS, c_int::from(tos)),
+    Domain::V6 => {
+      set_sock_opt_int(fd, IPPROTO_IPV6, IPV6_TCLASS, c_int::from(tos))?;
+      // A dual-stack socket routes v4-mapped peers through the IPv4 option
+      // too; a v6-only socket rejects it, which is why this is best effort.
+      let _ = set_sock_opt_int(fd, IPPROTO_IP, IP_TOS, c_int::from(tos));
+      Ok(())
+    }
+  }
+}
+
+/// Sets the IPv4 TTL or IPv6 unicast hop limit for outbound datagrams on `sock`.
+pub fn set_ttl<H: ReactorHost>(driver: &H, sock: &Sock<H>, ttl: u32) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  set_sock_ttl(fd, sock.domain(), ttl)
+}
+
+/// Reports whether the kernel has Don't Fragment enabled on `sock`.
+#[must_use]
+#[inline]
+pub fn dont_frag_ok<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> bool {
+  sock_target(driver, sock).is_ok_and(|fd| is_dont_frag(fd, sock.domain()))
+}
+
+/// Receives one datagram together with its source address and ancillary metadata.
+pub fn udp_recv_meta_from<'a, H: ReactorHost, B: IoBufMut>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  mut buf: B,
+) -> impl Future<Output = BufResult<UdpPktMeta, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    let ready = sock.ready();
+    loop {
+      if !ready.has(READ_MASK)
+        && let Err(err) = wait_read(sock, READ_MASK).await
+      {
+        return (Err(err), buf);
+      }
+      match recv_meta_from_raw(fd, buf.buf_mut_ptr(), buf.buf_cap()) {
+        Some(Ok(meta)) => {
+          // SAFETY: the kernel initialized `meta.len` bytes within `buf` capacity.
+          unsafe { buf.set_len(meta.len) };
+          return (Ok(meta), buf);
+        }
+        Some(Err(err)) => return (Err(err), buf),
+        None => ready.note_eagain(H::CLEAR_READ),
+      }
+    }
+  }
+}
+
+/// Receives one datagram together with its source address.
+pub fn udp_recv_from<'a, H: ReactorHost, B: IoBufMut>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  mut buf: B,
+) -> impl Future<Output = BufResult<(usize, SocketAddr), B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    let ready = sock.ready();
+    loop {
+      // The optimistic adoption bit lets the first receive skip a wait only
+      // while the kernel has not spoken; a `WouldBlock` clears it and parks.
+      if !ready.has(READ_MASK)
+        && let Err(err) = wait_read(sock, READ_MASK).await
+      {
+        return (Err(err), buf);
+      }
+      match recv_from_raw(fd, buf.buf_mut_ptr(), buf.buf_cap()) {
+        Some(Ok((n, addr))) => {
+          // SAFETY: the kernel initialized exactly `n` bytes of the offered
+          // capacity, and `n` cannot exceed it.
+          unsafe { buf.set_len(n) };
+          return (Ok((n, addr)), buf);
+        }
+        Some(Err(err)) => return (Err(err), buf),
+        None => ready.note_eagain(H::CLEAR_READ),
+      }
+    }
+  }
+}
+
+/// Sends one datagram on a socket already fixed to its peer.
+///
+/// The call omits the destination, which is both cheaper and the only form a
+/// connected socket accepts on every platform.
+pub fn udp_send_connected<'a, H: ReactorHost, B: IoBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    let ready = sock.ready();
+    loop {
+      // A fresh socket assumes write readiness, so the first datagram reaches
+      // the kernel directly; only a `WouldBlock` clears the bit and parks.
+      if !ready.has(H::WRITE_MASK)
+        && let Err(err) = wait_write(sock).await
+      {
+        return (Err(err), buf);
+      }
+      match send_connected_raw::<H>(fd, buf.buf_ptr(), buf.buf_len()) {
+        Some(res) => return (res, buf),
+        None => ready.clear(H::CLEAR_WRITE),
+      }
+    }
+  }
+}
+
+/// Tries one connected send without waiting.
+///
+/// `None` is returned strictly when the kernel reports `WouldBlock`.
+pub fn try_send_connected<H: ReactorHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  buf: &[u8],
+) -> Option<IoResult<usize>> {
+  let fd = match sock_target(driver, sock) {
+    Ok(fd) => fd,
+    Err(err) => return Some(Err(err)),
+  };
+  send_connected_raw::<H>(fd, buf.as_ptr(), buf.len())
+}
+
+/// Sends one datagram to `addr`.
+pub fn udp_send_to<'a, H: ReactorHost, B: IoBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+  addr: SocketAddr,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    let ready = sock.ready();
+    loop {
+      // A fresh socket assumes write readiness, so the first datagram reaches
+      // the kernel directly; only a `WouldBlock` clears the bit and parks.
+      if !ready.has(H::WRITE_MASK)
+        && let Err(err) = wait_write(sock).await
+      {
+        return (Err(err), buf);
+      }
+      match send_to_raw::<H>(fd, buf.buf_ptr(), buf.buf_len(), addr) {
+        Some(res) => return (res, buf),
+        None => ready.clear(H::CLEAR_WRITE),
+      }
+    }
+  }
+}
+
+/// Receives a batch of datagrams with one system call.
+pub fn udp_recv_batch<'a, H: ReactorHost + UdpBatchHost, B: UdpBatchMut>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  batch: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), batch),
+    };
+    let want = batch.batch_len().min(BATCH_MAX);
+    if want == 0 {
+      return (Ok(0), batch);
+    }
+    let mut slice_li = [IoSliceMutRaw::EMPTY; BATCH_MAX];
+    let mut meta_li = [META_ZERO; BATCH_MAX];
+    let (raw, cnt) = batch.into_raw_mut_batch(&mut slice_li[..want]);
+    let guard = BatchMutGuard::<B>::new(raw);
+    if cnt == 0 {
+      return (Ok(0), guard.restore());
+    }
+    let ready = sock.ready();
+    loop {
+      // The optimistic adoption bit lets the first receive skip a wait; a
+      // `WouldBlock` clears it and parks.
+      if !ready.has(READ_MASK)
+        && let Err(err) = wait_read(sock, READ_MASK).await
+      {
+        return (Err(err), guard.restore());
+      }
+      match recv_batch_raw::<H>(fd, &mut slice_li[..cnt], &mut meta_li[..cnt]) {
+        Some(Ok(n)) => {
+          let mut batch = guard.restore();
+          // SAFETY: `n` datagrams were written into the first `n` slots, and
+          // their reported lengths cannot exceed the capacities offered.
+          unsafe { batch.set_batch_len(&meta_li[..n]) };
+          return (Ok(n), batch);
+        }
+        Some(Err(err)) => return (Err(err), guard.restore()),
+        None => ready.note_eagain(H::CLEAR_READ),
+      }
+    }
+  }
+}
+
+/// Sends a batch of datagrams with one system call.
+pub fn udp_send_batch<'a, H: ReactorHost + UdpBatchHost, B: UdpBatch>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  batch: B,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), batch),
+    };
+    let want = batch.batch_len().min(BATCH_MAX);
+    if want == 0 {
+      return (Ok(0), batch);
+    }
+    let mut slice_li = [IoSliceRaw::EMPTY; BATCH_MAX];
+    let mut addr_li = [META_ZERO.addr; BATCH_MAX];
+    let (raw, cnt) = batch.into_raw_batch(&mut slice_li[..want], &mut addr_li[..want]);
+    let guard = BatchGuard::<B>::new(raw);
+    if cnt == 0 {
+      return (Ok(0), guard.restore());
+    }
+    let ready = sock.ready();
+    loop {
+      // A fresh socket assumes write readiness, so the first batch reaches the
+      // kernel directly; only a `WouldBlock` clears the bit and parks.
+      if !ready.has(H::WRITE_MASK)
+        && let Err(err) = wait_write(sock).await
+      {
+        return (Err(err), guard.restore());
+      }
+      // The cache is read after the park, so a `udp_connect` that ran on this
+      // core while the task waited is already reflected here.
+      let peer = sock.cached_peer();
+      match send_batch_raw::<H>(fd, peer, &slice_li[..cnt], &addr_li[..cnt]) {
+        Some(res) => return (res, guard.restore()),
+        None => ready.clear(H::CLEAR_WRITE),
+      }
+    }
+  }
+}
+
+/// Sends coalesced segments of `seg_size` bytes each with one system call.
+pub fn udp_send_gso<'a, H: ReactorHost + UdpBatchHost, B: IoBuf>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+  buf: B,
+  addr: SocketAddr,
+  seg_size: u16,
+) -> impl Future<Output = BufResult<usize, B>> + use<'a, H, B> {
+  let target = sock_target(driver, sock);
+  async move {
+    let fd = match target {
+      Ok(fd) => fd,
+      Err(err) => return (Err(err), buf),
+    };
+    if seg_size == 0 {
+      return (
+        Err(IoError::from(io::Error::new(
+          io::ErrorKind::InvalidInput,
+          TXT_SEG_ZERO,
+        ))),
+        buf,
+      );
+    }
+    let total = buf.buf_len();
+    if total == 0 {
+      return (Ok(0), buf);
+    }
+    let seg = usize::from(seg_size);
+    #[cfg(target_os = "linux")]
+    let max_payload = max_gso_payload(addr);
+    let mut off = 0usize;
+    let ready = sock.ready();
+    while off < total {
+      #[cfg(target_os = "linux")]
+      let gso_on = ready.gso_state.get() != GSO_OFF;
+      #[cfg(target_os = "linux")]
+      let seg_cap = if gso_on {
+        (max_payload / seg).clamp(1, BATCH_MAX)
+      } else {
+        BATCH_MAX
+      };
+      #[cfg(not(target_os = "linux"))]
+      let seg_cap = BATCH_MAX;
+      let mut seg_li: [&[u8]; BATCH_MAX] = [&[]; BATCH_MAX];
+      let mut cnt = 0;
+      for part in buf.as_init()[off..].chunks(seg).take(seg_cap) {
+        seg_li[cnt] = part;
+        cnt += 1;
+      }
+      if !ready.has(H::WRITE_MASK)
+        && let Err(err) = wait_write(sock).await
+      {
+        return (Err(err), buf);
+      }
+      // Read after the park so a `udp_connect` on this core is reflected.
+      let peer = sock.cached_peer();
+      #[cfg(target_os = "linux")]
+      let res = if gso_on && cnt > 1 {
+        send_gso_seg_raw::<H>(fd, sock, &seg_li[..cnt], addr, seg_size)
+      } else {
+        send_gso_raw::<H>(fd, peer, &seg_li[..cnt], addr, seg_size)
+      };
+      #[cfg(not(target_os = "linux"))]
+      let res = send_gso_raw::<H>(fd, peer, &seg_li[..cnt], addr, seg_size);
+      match res {
+        Some(Ok(0)) => {
+          return (
+            Err(IoError::from(io::Error::new(
+              io::ErrorKind::WriteZero,
+              TXT_ZERO_PROGRESS,
+            ))),
+            buf,
+          );
+        }
+        Some(Ok(n)) => off += n,
+        Some(Err(err)) => return (Err(err), buf),
+        None => ready.clear(H::CLEAR_WRITE),
+      }
+    }
+    (Ok(off), buf)
+  }
+}
+
+/// Tries one receive without waiting.
+pub fn try_recv_from<H: ReactorHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  buf: &mut [u8],
+) -> Option<IoResult<(usize, SocketAddr)>> {
+  let fd = match sock_target(driver, sock) {
+    Ok(fd) => fd,
+    Err(err) => return Some(Err(err)),
+  };
+  recv_from_raw(fd, buf.as_mut_ptr(), buf.len())
+}
+
+/// Tries one send without waiting.
+pub fn try_send_to<H: ReactorHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  buf: &[u8],
+  addr: SocketAddr,
+) -> Option<IoResult<usize>> {
+  let fd = match sock_target(driver, sock) {
+    Ok(fd) => fd,
+    Err(err) => return Some(Err(err)),
+  };
+  send_to_raw::<H>(fd, buf.as_ptr(), buf.len(), addr)
+}
+
+/// Tries one batched receive without waiting.
+pub fn try_recv_batch<H: ReactorHost + UdpBatchHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  buf_li: &mut [&mut [u8]],
+  meta_li: &mut [UdpPktMeta],
+) -> Option<IoResult<usize>> {
+  let fd = match sock_target(driver, sock) {
+    Ok(fd) => fd,
+    Err(err) => return Some(Err(err)),
+  };
+  let cnt = buf_li.len().min(meta_li.len()).min(BATCH_MAX);
+  if cnt == 0 {
+    return Some(Ok(0));
+  }
+  let mut slice_li = [IoSliceMutRaw::EMPTY; BATCH_MAX];
+  for (slot, buf) in slice_li.iter_mut().zip(buf_li.iter_mut()).take(cnt) {
+    *slot = IoSliceMutRaw {
+      ptr: buf.as_mut_ptr(),
+      len: buf.len(),
+    };
+  }
+  recv_batch_raw::<H>(fd, &mut slice_li[..cnt], &mut meta_li[..cnt])
+}
+
+/// Tries one batched send without waiting.
+pub fn try_send_batch<H: ReactorHost + UdpBatchHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  pkt_li: &[&[u8]],
+  addr_li: &[SocketAddr],
+) -> Option<IoResult<usize>> {
+  let fd = match sock_target(driver, sock) {
+    Ok(fd) => fd,
+    Err(err) => return Some(Err(err)),
+  };
+  if pkt_li.is_empty() {
+    return Some(Ok(0));
+  }
+  // Packets without any destination would silently disappear, so the queue
+  // shape is rejected instead of reporting a bogus zero-send.
+  if addr_li.is_empty() {
+    return Some(Err(IoError::from(io::Error::new(
+      io::ErrorKind::InvalidInput,
+      TXT_BATCH_ADDR,
+    ))));
+  }
+  let cnt = if addr_li.len() == 1 {
+    pkt_li.len().min(BATCH_MAX)
+  } else {
+    pkt_li.len().min(addr_li.len()).min(BATCH_MAX)
+  };
+  let mut slice_li = [IoSliceRaw::EMPTY; BATCH_MAX];
+  for (slot, pkt) in slice_li.iter_mut().zip(pkt_li).take(cnt) {
+    *slot = IoSliceRaw {
+      ptr: pkt.as_ptr(),
+      len: pkt.len(),
+    };
+  }
+  send_batch_raw::<H>(fd, sock.cached_peer(), &slice_li[..cnt], addr_li)
+}
+
+/// Tries one coalesced send without waiting.
+pub fn try_send_gso<H: ReactorHost + UdpBatchHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  seg_li: &[&[u8]],
+  addr: SocketAddr,
+  seg_size: u16,
+) -> Option<IoResult<usize>> {
+  let fd = match sock_target(driver, sock) {
+    Ok(fd) => fd,
+    Err(err) => return Some(Err(err)),
+  };
+  if seg_size == 0 {
+    return Some(Err(IoError::from(io::Error::new(
+      io::ErrorKind::InvalidInput,
+      TXT_SEG_ZERO,
+    ))));
+  }
+  if seg_li.is_empty() {
+    return Some(Ok(0));
+  }
+  // A table wider than one syscall cannot be split transparently: the caller
+  // would never learn that the tail stayed behind, so the shape is rejected.
+  if seg_li.len() > BATCH_MAX {
+    return Some(Err(IoError::from(io::Error::new(
+      io::ErrorKind::InvalidInput,
+      TXT_BATCH_CAP,
+    ))));
+  }
+  #[cfg(target_os = "linux")]
+  if sock.ready().gso_state.get() != GSO_OFF && seg_li.len() > 1 {
+    return send_gso_seg_raw::<H>(fd, sock, seg_li, addr, seg_size);
+  }
+  send_gso_raw::<H>(fd, sock.cached_peer(), seg_li, addr, seg_size)
+}
+
+/// Implements [`hio_trait::UdpDriver`] for one readiness-backend driver.
+///
+/// The datagram contract is identical on both readiness backends: every call
+/// forwards to the shared engine, and only the loop's batched system calls
+/// differ, which [`UdpBatchHost`] already isolates. One declarative expansion
+/// therefore keeps the forwarded calls from drifting between the backends.
+///
+/// `$sock` must be a tuple newtype carrying one shared reactor handle in
+/// field `0`.
+#[macro_export]
+macro_rules! udp_driver_impl {
+  ($driver:ty, $sock:path) => {
+    impl ::hio_trait::UdpDriver for $driver {
+      fn udp_bind(&self, sock: &$sock, addr: ::std::net::SocketAddr) -> ::hio_trait::IoResult<()> {
+        $crate::udp::udp_bind(self, &sock.0, addr)
+      }
+
+      fn udp_connect(
+        &self,
+        sock: &$sock,
+        addr: ::std::net::SocketAddr,
+      ) -> ::hio_trait::IoResult<()> {
+        $crate::udp::udp_connect(self, &sock.0, addr)
+      }
+
+      fn udp_local_addr(&self, sock: &$sock) -> ::hio_trait::IoResult<::std::net::SocketAddr> {
+        $crate::udp::udp_local_addr(self, &sock.0)
+      }
+
+      fn set_gro(&self, sock: &$sock, enabled: bool) -> ::hio_trait::IoResult<()> {
+        $crate::udp::set_gro(self, &sock.0, enabled)
+      }
+
+      fn gso_max_seg(&self, sock: &$sock) -> u16 {
+        $crate::udp::gso_max_seg(self, &sock.0)
+      }
+
+      fn set_tos_ecn(&self, sock: &$sock, tos: u8) -> ::hio_trait::IoResult<()> {
+        $crate::udp::set_tos_ecn(self, &sock.0, tos)
+      }
+
+      fn set_ttl(&self, sock: &$sock, ttl: u32) -> ::hio_trait::IoResult<()> {
+        $crate::udp::set_ttl(self, &sock.0, ttl)
+      }
+
+      fn dont_frag_ok(&self, sock: &$sock) -> bool {
+        $crate::udp::dont_frag_ok(self, &sock.0)
+      }
+
+      fn udp_recv_from<'a, B: ::hio_trait::IoBufMut>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<
+        Output = ::hio_trait::BufResult<(usize, ::std::net::SocketAddr), B>,
+      > + use<'a, B> {
+        $crate::udp::udp_recv_from(self, &sock.0, buf)
+      }
+
+      fn udp_recv_meta_from<'a, B: ::hio_trait::IoBufMut>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<::hio_trait::UdpPktMeta, B>>
+      + use<'a, B> {
+        $crate::udp::udp_recv_meta_from(self, &sock.0, buf)
+      }
+
+      fn udp_send_to<'a, B: ::hio_trait::IoBuf>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+        addr: ::std::net::SocketAddr,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::udp::udp_send_to(self, &sock.0, buf, addr)
+      }
+
+      fn udp_send_connected<'a, B: ::hio_trait::IoBuf>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        // The shared call omits the destination, which is the only form a
+        // connected socket accepts on every platform.
+        $crate::udp::udp_send_connected(self, &sock.0, buf)
+      }
+
+      fn try_send_connected(
+        &self,
+        sock: &$sock,
+        buf: &[u8],
+      ) -> Option<::hio_trait::IoResult<usize>> {
+        $crate::udp::try_send_connected(self, &sock.0, buf)
+      }
+
+      fn udp_recv_batch<'a, B: ::hio_trait::UdpBatchMut>(
+        &'a self,
+        sock: &'a $sock,
+        batch: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::udp::udp_recv_batch(self, &sock.0, batch)
+      }
+
+      fn udp_send_batch<'a, B: ::hio_trait::UdpBatch>(
+        &'a self,
+        sock: &'a $sock,
+        batch: B,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::udp::udp_send_batch(self, &sock.0, batch)
+      }
+
+      fn udp_send_gso<'a, B: ::hio_trait::IoBuf>(
+        &'a self,
+        sock: &'a $sock,
+        buf: B,
+        addr: ::std::net::SocketAddr,
+        seg_size: u16,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
+        $crate::udp::udp_send_gso(self, &sock.0, buf, addr, seg_size)
+      }
+
+      fn try_recv_from(
+        &self,
+        sock: &$sock,
+        buf: &mut [u8],
+      ) -> Option<::hio_trait::IoResult<(usize, ::std::net::SocketAddr)>> {
+        $crate::udp::try_recv_from(self, &sock.0, buf)
+      }
+
+      fn try_send_to(
+        &self,
+        sock: &$sock,
+        buf: &[u8],
+        addr: ::std::net::SocketAddr,
+      ) -> Option<::hio_trait::IoResult<usize>> {
+        $crate::udp::try_send_to(self, &sock.0, buf, addr)
+      }
+
+      fn try_recv_batch(
+        &self,
+        sock: &$sock,
+        buf_li: &mut [&mut [u8]],
+        meta_li: &mut [::hio_trait::UdpPktMeta],
+      ) -> Option<::hio_trait::IoResult<usize>> {
+        $crate::udp::try_recv_batch(self, &sock.0, buf_li, meta_li)
+      }
+
+      fn try_send_batch(
+        &self,
+        sock: &$sock,
+        pkt_li: &[&[u8]],
+        addr_li: &[::std::net::SocketAddr],
+      ) -> Option<::hio_trait::IoResult<usize>> {
+        $crate::udp::try_send_batch(self, &sock.0, pkt_li, addr_li)
+      }
+
+      fn try_send_gso(
+        &self,
+        sock: &$sock,
+        seg_li: &[&[u8]],
+        addr: ::std::net::SocketAddr,
+        seg_size: u16,
+      ) -> Option<::hio_trait::IoResult<usize>> {
+        $crate::udp::try_send_gso(self, &sock.0, seg_li, addr, seg_size)
+      }
+    }
+  };
+}

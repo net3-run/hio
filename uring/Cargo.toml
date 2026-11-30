@@ -1,0 +1,63 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_uring"
+description = "Linux io_uring completion backend for hio: fixed descriptor table, TCP/kTLS zero-copy, UDP batch/GSO/GRO, UDS handle passing and async file operations"
+keywords = ["io_uring", "linux", "async", "runtime", "completion"]
+categories = ["asynchronous", "network-programming", "os::linux-apis"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = []
+net = ["hio_posix/net"]
+tcp = ["net", "hio_posix/tcp"]
+udp = ["net", "hio_posix/udp"]
+uds = ["net", "hio_posix/uds"]
+fs = ["hio_posix/fs", "hio_linux_sys/fs", "dep:hio_fsblock"]
+ktls = ["hio_linux_sys/ktls"]
+proc = ["hio_linux_sys/proc"]
+signal = ["hio_posix/signal", "hio_linux_sys/signal"]
+shm = ["hio_linux_sys/shm"]
+tty = ["hio_posix/tty"]
+watch = ["hio_linux_sys/watch", "dep:hio_posix"]
+
+[dependencies]
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.2"
+features = ["std"]
+
+[dependencies.hio_slab]
+path = "../slab"
+version = "0.1.2"
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.2"
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.191"
+hio_fsblock = { version = "0.1.1", path = "../fsblock", optional = true }
+hio_linux_sys = { version = "0.1.1", path = "../linux_sys" }
+hio_posix = { version = "0.1.1", path = "../posix", optional = true }
+hio_queue = { version = "0.1.1", path = "../queue", default-features = false }
+
+[package.metadata.docs.rs]
+all-features = true

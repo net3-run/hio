@@ -1,0 +1,82 @@
+# hio
+
+Plattformuavhengig asynkron kjøretid med én tråd per kjerne og lavt minnebruk, spesielt utformet for lagringsmotorer og nettverksoverføring over flere stier.
+
+Hver utførelseskjerne kjører uavhengig sin egen private hendelsesløkke og minnepool, eliminerer atomiske operasjoner og låsekonflikter i den kritiske kodeveien, og returnerer automatisk ledig fysisk minne til operativsystemet når en topp med svært høy samtidighet har avtatt.
+
+## Kjernefunksjoner
+
+- Enkjerne-scheduling: 56-byte biasert teller oppgavehode, 2 KB fast klar-ring med intrusivt overflytende lenkeliste, 4 KB bitmønster-basert hierarkisk tidshjul, enkjerne-resident minne under 64 KB, null atomære instrukser på varm bane.
+- Elastisk gjenvinning av fysiske sider: en tolags bitkart-basert plasstabell for mikrosider på 4 KB kombineres med en monoton nedre generasjonsgrense som forhindrer falske treff, sidejusterte bufferpooler i fem nivåer returnerer automatisk fysisk minne basert på et glidende vannmerke, og 100 000 inaktive tilkoblinger krever under 13 MB minne i brukerommet.
+- Opprinnelige plattformuavhengige drivere: Linux bruker `io_uring` som standard på moderne kjerner (5.1+) med kjerneavlastning, og faller automatisk tilbake til `epoll` på eldre kjerner eller begrensede containere; kan spesifiseres via `RuntimeBuilder::backend` / `Backend` eller `HIO_LINUX_BACKEND`, og det faktiske backend slås opp via `Runtime::backend()`; macOS tilpasses big.LITTLE-tjenstesteg og hendelsesbytesvaringer; Windows integrerer nullbytes keepalive og trådløse inndata/utdata-ringer. Hver plattform pakkes uavhengig med isolert kompilering.
+- Plattformadaptiv justering: Ved komprimering detekteres lav strømforsyning, cgroup-CPU-kvote og NUMA-lokale noder, og systemet bytter automatisk til avbruddsbasert venting, unngår kjernepollingstråder og allokerer ringebuffer på lokale noder; blokkerende tråder nedgraderes per plattform (macOS bakgrunnstjenstesteg, Windows EcoQoS, Linux begrenset til energieffektiv kjernesett), og kan overskrives med `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
+- Ortogonal oppdeling av funksjoner: nettverksfundament, strømmetransport, datagrammer, lokale domenesokler, fillesing og -skriving, domenenavnoppløsning, kryptert transport og hypertekstforespørsler er frakoblet hverandre, funksjoner aktiveres etter behov, og moduler som ikke er aktivert, gir ingen kompileringsoverhead.
+- Rent eierskapslån: Hele stakken er basert på en nullkopieringsmodell med eierskapslån og forvaltede vinduer, krypterte strømmer bruker kryptering og dekryptering på stedet uten dobbeltbufring og støtter kjerneavlasting, og forespørselsmotoren bruker inline-nettstednøkler og ordbreddebasert vektorskanning.
+
+## Ytelsesvurdering
+
+Sammenlignet med `tokio`, `smol`, `compio`, `monoio` og diverse kanaler, køer og bytebuffer-bibliotek på 11 fysiske maskiner, dekkende Linux (x86_64, aarch64), macOS og Windows, i alt 100 sammenlignbare scener.
+
+Geometrisk gjennomsnittlig akselerasjon over den beste konkurrenten (over 1 betyr at hio er raskere):
+
+| Platform | Antall maskiner | Akselerasjon |
+|---|---:|---:|
+| Linux x86_64 | 6 | 1.1 |
+| Linux aarch64 | 2 | 1.2 |
+| macOS aarch64 | 1 | 1.4 |
+| Windows x86_64 | 1 | 1.6 |
+| Windows aarch64 | 1 | 1.5 |
+
+Synkroniseringsprimitiver, domenenavnløsing, signaler, timer og oppgavederivasjon leder tydelig; ekko for små nettverkspakker og slottefler ligger fortsatt etter. Forskjeller og forbedringspunkter er registrert i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategorivisning, scenegjennomgang og maskinspesifikke detaljer finnes i [rapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+
+## Lagdelt pakkestruktur
+
+Prosjektet inneholder 31 arbeidsromsmedlemmer: 30 kjernecrates fordelt over seks lag og POSIX-basislaget, i tillegg til tverr-runtime-utvelgningssuiten `hio_bench`.
+
+1. Kontraktlag: `hio_trait` (buffertolkningsprotokoll, hardwaretopologi, tverrkjernevakking og ortogonale driver-egenskaper).
+2. Basislage: `hio_slab` (invaderende lenkelister og mikroside-slottstabeller), `hio_buf` (råpekertolking, ikke-atomære skivebufferer, femtrinnspumpe og generiske strømkompositorer), `hio_queue` (tverrprosess låsfrie delte minneringer, sekvenslås-slottstabeller og adresseventingsynkronisering).
+3. POSIX-basislage: `hio_posix` (POSIX-tilsløyning delt mellom Linux- og macOS-backend), `hio_linux_sys` (systemprimitiver delt mellom de to Linux-hendelsessyklene), `hio_fsblock` (blokkerende filmotor), `hio_reactor` (beredskapsmotor delt mellom de to POSIX-hendelsessyklene).
+4. Backendlag: `hio_uring` (null-tilsløyning direkte `io_uring`-ring), `hio_linux` (automatisk tilpasning mellom `io_uring` og `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, rent minnbasert deterministisk kaos-testbackend `hio_mock` og nakenmaskinbackend `hio_bare`.
+5. Planleggingslag: `hio_exec` (enkeltkjernehendelsessyklus og seint initiert blokkerende pulje), `hio_sync` (stakk-inlinjet null-hedgeallokering synkroniseringsprimitiver), `hio_mesh` (etter behov seint allokerende tverrkjernetunnelnett), `hio_chan` (blokkerende og asynkron låsfrie kanaler).
+6. Domainlag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
+7. Facadelag: `hio_macro` (rent standardbibliotek nullavhengighet prosedyremakroer) og toppnivå statisk samling facade `hio`.
+8. Utvelgningssuite: `hio_bench` (tverr-runtime referanseutvelgning).
+
+## Bruk og grensesnitt
+
+Oppgaveoppdeling og arkitekturutvikling finnes i [issue](https://atomgit.com/net3/hio/tree/main/issue). Gate-pakkens pakkenavn er `hio`, biblioteknavnet er `hio`.
+
+Fasaden aktiverer som standard kun `macro`; eksemplene nedenfor for enkeltkjern krever at `req`-feature er aktivert (inkluderer implisitt `tcp`, `dns`, `tls`, `fs`), og eksemplene for flerkjern krever at `tcp` er aktivert.
+
+Minimalistisk eksempel på kjøring med én kjerne:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Opprette klient og starte HTTPS-forespørsel, lese fullt responslegeme
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+Eksempel på symmetrisk lytting på flere kjerner (uten køoverhead på tvers av kjerner):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Binde og gjenbruke lytteadresse
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |stream, _peer| {
+            // Mottak i forvaltet vindu, deretter nullkopiert skrivebak av originalt innhold
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write_zc(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```

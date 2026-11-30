@@ -1,0 +1,74 @@
+[package]
+version = "0.1.1"
+readme = "README.md"
+name = "hio_tls"
+description = "Unbuffered TLS stream for hio: in-place rustls state machine over any rental stream, zero idle buffers, and Linux kTLS hand-off after the handshake"
+keywords = ["tls", "rustls", "ktls", "zero-copy", "async"]
+categories = ["network-programming", "asynchronous", "cryptography"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = []
+ktls = ["dep:hio_linux_sys"]
+
+[[test]]
+name = "ktls"
+path = "tests/ktls.rs"
+required-features = ["ktls"]
+
+[dependencies]
+hio_sync = { version = "0.1.1", path = "../sync" }
+rustls = { version = "0.23.46", default-features = false, features = [
+  "ring",
+  "std",
+  "tls12"
+] }
+thiserror = "2.0.21"
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.2"
+features = ["std"]
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.2"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+hio_exec = { path = "../exec", version = "0.1.1" }
+hio_fs = { path = "../fs", version = "0.1.1" }
+hio_mock = { path = "../mock", version = "0.1.1" }
+hio_net = { path = "../net", version = "0.1.1" }
+hio_tcp = { path = "../tcp", version = "0.1.1" }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+libc = "0.2.191"
+hio_linux = { path = "../linux", version = "0.1.1", features = [
+  "tcp",
+  "fs",
+  "ktls"
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+hio_linux_sys = { version = "0.1.1", path = "../linux_sys", optional = true }
+
+[package.metadata.docs.rs]
+all-features = true

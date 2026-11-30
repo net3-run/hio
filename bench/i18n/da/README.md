@@ -1,0 +1,133 @@
+# hio_bench
+
+En benchmarksuite på tværs af runtime-miljøer for hio-komponenter. Alle 14 benchmarkgrupper, `buf`, `slab`, `queue`, `spawn` (herunder mesh-vækning på tværs af kerner og offload af blokerende opgaver), `timer`, `sync`, `signal`, `chan`, `net`, `fs`, `req`, `tls`, `dns` og `mock`, er integreret med hio-implementeringen og sammenlignes med konkurrenterne på samme maskine.
+
+Hver målvært kører nativt på reel hardware uden brug af heterogene emulatorer: Værter med kompileringskapacitet kompilerer og kører lokalt, mens rene kørselsenheder med `build: false` (f.eks. `6t`) krydskompileres på den buildmaskine, der angives af `build.js`, hvorefter artefakterne distribueres til den fysiske maskine og køres nativt. Resultaterne indsamles pr. vært som JSON, de deterministiske fingeraftryk valideres ved sammenlægningen, og til sidst gengives resultaterne i dokumentationens ydelsesafsnit.
+
+${ ./bench/overview.md }
+
+## Rimelighed og metadata
+
+Hver resultatrække indeholder `meta`: implementeringsbibliotekets version, kompileringsfeatures, antal runtimetråde, den underliggende hændelsesreaktor (`io_uring` / `epoll` / `kqueue` / `iocp` / `hio_exec` / `none`), om Direct I/O anvendes, om SIMD anvendes, årsagen til en eventuel overspringelse samt `meta.profile`, der er et resumé af den hardwareprofil, som faktisk er aktiv for `hio`-runtimen.
+
+På Linux-værter, hvis kerne ikke understøtter `io_uring` (f.eks. Linux 4.9 på `6t`), kører alle `hio`-scenarier via automatisk `epoll`-fallback. `compio` og `monoio` springes over på den pågældende vært uden at påvirke Linux-fingeraftrykket. Rækker, der springes over, registreres ikke som 0; den rå JSON indeholder `meta.skip_reason`. Detaljetabellen viser kun faktisk målte rækker, og overspringte rækker indgår ikke i sammenfatningen. Fejl, der først viser sig under kørslen, koster ligeledes kun én række: Når et testcase udløser en panic i måletråden, f.eks. fordi kernen afviser en socket, fanger benchmarkframeworket panic'en, markerer hele rækken som sprunget over og angiver årsagen, mens de øvrige rækker måles færdig. Indsamlingen fra flere værter kasseres derfor ikke på grund af et enkelt miljøproblem.
+
+Rækker med Direct I/O afprøver målmappen under registreringen: Mappen angivet i `HIO_BENCH_DIRECT_DIR` har forrang og anvendes udelukkende. Hvis den ikke er angivet, sonderes systemets midlertidige mappe, `/var/tmp` og den aktuelle mappe i nævnte rækkefølge. Hvis blot én af `O_DIRECT` (Linux), `F_NOCACHE` (macOS) eller `FILE_FLAG_NO_BUFFERING` (Windows) mislykkes, springes rækken over; der faldes aldrig stille tilbage til sidecachen, mens rækken stadig markeres med `direct = true`. For `compio` registreres feltet `reactor` på Linux som `io_uring`.
+
+`meta.profile` registrerer de faktisk gældende værdier rapporteret af `Runtime::profile()` og `Runtime::cap()`; `preset` registrerer desuden den anmodede profil. Felterne omfatter `preset` (`balanced` / `latency` / `throughput` / `low_memory`), `page_byte` og `io_align`, `perf_cpu_cnt` / `eff_cpu_cnt`, `max_blocking`, `sq_cap`, `poll_mode` og `poll_us`, `net_busy_poll_us`, `napi`, samt evnebits `cap_sqpoll` / `cap_iopoll` / `cap_napi`. `SqPoll` / `IoPoll` / NAPI afvist eller degraderet af kernen fremstår med den degraderede `interrupt` og `napi = false`; anmodede værdier skrives ikke som faktum.
+
+På den enkelte maskine beregnes speedup først inden for grupper, hvor `direct`, trådantal, `preset`, `page_byte`, `poll_mode` / `poll_us`, `net_busy_poll_us`, `napi`, kapabilitetsbits, `sq_cap` og `max_blocking` alle er ens. Det er ikke tilladt at lægge rækker med Direct I/O og sidecache, én tråd og flere tråde eller forskellige hardwareprofiler ind i samme gennemsnit.
+
+Ved den efterfølgende sammenfatning på tværs af værter sammenlægges resultaterne efter en værtsuafhængig intentionsnøgle (scenarie, `direct`, trådantal, `preset`, pollingstrategi, NAPI og kapabilitetsbits), mens `page_byte`, `sq_cap` og `max_blocking` kun indgår i den lokale nøgle for fair sammenligning. Dermed kan værter med forskellig sidestørrelse eller ringdybde stadig samles i ét geometrisk gennemsnit uden at blive opdelt i flere grupper, som ikke kan lægges sammen. Konkurrentrækker uden `profile` anvender grupperingen fra standardrækken for `hio` i samme scenarie, så kontrolgruppen stadig er gyldig. Historiske cachede resultater helt uden `meta` placeres separat i en gruppe for gamle data og blandes ikke med nogen faktisk målt profil. `reqwest` og `hyper` har hver sin række og sammenlægges ikke til én højniveau-/lavniveauklient. De rå detaljer bevarer alle rækker og metadata, så resultaterne nemt kan efterprøves ud fra valgte kriterier.
+
+### Hardwareprofil og NAPI-sammenligning
+
+Ud over den standard-`hio`-række registreres der for `net/tcp_echo_64b` yderligere tre eksplicite niveauforskrivelser og én NAPI-forskrivelse, alle med uafhængige implementationsnaknav; de eksisterende standardrækkes ID og semantik ændres derfor ikke, og de indgår heller ikke i standardgennemnittet:
+
+- `hio-latency`: `.preset(ProfilePreset::Latency)`, forkorter tidsrulleinterval og strammer on-flight-budget; præssetudstillingen udleder ikke pollingsmode.
+- `hio-throughput`: `.preset(ProfilePreset::Throughput)`, øget ringdybde og udvidet in-flight-budget.
+- `hio-lowmem`: `.preset(ProfilePreset::LowMemory)`, reduceret ringdybde og blokeringspools maksimum.
+- `hio-napi`: aflæser profilen på den runtime, der bruges til sonderingen, sætter `napi = true` og angiver et busy-poll-budget for socketen, hvorefter driveren registrerer NAPI ved den faktiske build. Der måles kun på Linux, og når kernen accepterer registreringen (`Runtime::profile().napi` er sand). Ellers registreres årsagen i `meta.skip_reason`, og rækken kommer ikke med i detaljetabellen.
+
+Forskrivelsesrækkerne ovenfor vises parallelt med standard-`hio`-rækken i detaljetabellen; oversigtens geometriske middel udregnes kun over standardrækkerne i samme gruppe som konkurrenterne — niveauerækker og NAPI-rækker blander sig ikke i standardgennemnittet.
+
+Oversigten angiver først det geometriske middelfremskylningsforhold over alle sammenlignelige scenarier og kategorier, derefter pr. scenarie den hurtigste hio-implementation, den bedste konkurrent og deres respektive medianforløbstid. Resultater fra kun én vært navngiver eksplicit den testede vært og masqueraderes ikke som tværværtsamling.
+
+NAPI er slået fra som standard, og selv en eksplicit profil gælder kun for kontrolrækkerne. Standardkaldet `RuntimeBuilder::new()` anvender stadig profilen `Balanced`. Nye kontrolrækker ændrer registrets fingeraftryk, og ved sammenlægning af resultaterne skal der derfor foretages en fuld genkørsel på alle værter med samme build.
+
+## Scenarier
+
+- `buf`: Allokering/fritagelse (4 trin, 64B–1MB), handle-klonning, intervalvisninger og skriveudfyldning. `hio_buf` sammenlignes med `Vec` og `bytes`. Allokering, pool-hentning, intervalvisninger og handle-klonning for `bytes`/`hio_buf` flytter ingen bytes og rapporteres kun i operationer/sekund; kun `Vec`-blokkopiering og skriveudfyldning rapporteres i bytes/sekund.
+- `slab`: Slot-registrering/afregistrering og opslag af hot keys. Den tætte `Slab` i `hio_slab` sammenlignes med `slab` uden generationsvalidering; generationsbaseret `GenSlab` og sidebaseret `PagedSlab` konfreres desuden med `slotmap`, som ligeledes validerer generation — beskyttelselslagets egen overhead og konkurrenternes pris for generations sikkerhed kan derved adskilles.
+- `queue`: enkelttrådet rundtur, én producent/én forbruger på tværs af kerner samt fan-out med fire producenter og fire forbrugere. `SpscRing`, `MpmcRing` og `OneSpsc` med kapacitet 1024 sammenlignes med `ArrayQueue` fra `crossbeam-queue`; ringen med én producent og én forbruger sammenlignes desuden med `rtrb`. De ubegrænsede, segmenterede `SpscSeg` og `MpmcSeg` sammenlignes med `SegQueue`. I scenarier på tværs af kerner indeholder hvert batch 65536 meddelelser, og der tid måles med faste batches. Tiden pr. enkelt kørsel og halelatensen i tabellen er tiden for hele batchen, mens gennemløbet er omregnet til meddelelser pr. sekund. Batches på tværs af kerner sender kun opgaver til den permanente arbejdspulje; trådene opbygges ikke på ny.
+- `spawn`: oprettelse og samling af tomme opgaver, yield-rundturer, batchoprettelse af 64 opgaver, fjernvækning i et mesh på tværs af kerner samt enkeltvis og 64 samtidige offloads af blokerende opgaver. `hio_exec` sammenlignes med `tokio` (én tråd og flere tråde), `smol` og `compio` samt desuden `monoio` på Linux. `spawn/remote_wake` bruger `hio_mesh::Sharded` til roterende fordeling mellem fire permanente shards. `spawn/blocking_round` og `spawn/blocking_batch64` sammenligner `hio_exec::spawn_blocking` med `tokio::task::spawn_blocking`, og begge sider bevarer runtime'ens standardbredde for den blokerende pulje (hio har som standard en øvre grænse på 16, tokio 512). Rækkerne med flertrådet `tokio` sender batchopgaverne reelt til work-stealing-arbejdstråde via `tokio::spawn` i stedet for blot at køre i tomgang i et `LocalSet`.
+- `timer`: annullering efter armering af en sleep, batchudløb af tusind samtidige sleeps samt timeout-hurtigstien for en allerede klar forespørgsel. Scenarier med virtuelt ur (`timer/fire_batch_virtual`, hio og tokio med pauset tid) og scenarier med reelt vægur (`timer/fire_batch`, de øvrige runtimes) anvender forskellige scenarie-id'er, så rapporten ikke sammenligner de to urtyper. Batchtællingen for `Work::Op` (batches × samtidighed) er den samme på alle runtimes i hvert scenarie.
+- `sync`: Ulåst mutex, R/W-lås delte læsning og eksklusiv skrivning, semaphore, oneshot, begrænset mpsc, notifikations-pingpong. `hio_sync` og `tokio::sync` konfreres hver med deres egen runtime i samme stak.
+- `signal`: Hver runde sender processen ét signal til sig selv og venter på leverance; måler kernen udlevering plus runtime-vågningsvejen. `hio_signal` bruger `SIGUSR1`, `tokio::signal` bruger `SIGUSR2`; de to håndteringsrutiner kan koeksistere i samme proces. Scenariet registreres kun på Unix.
+- `chan`: en komplet blokerende matrix og en asynkron matrix på samme stak.
+  - Den blokerende matrix: kapacitet 1, begrænset til 100 og ubegrænset, med dækning af `spsc`, `mpsc` (1/2/4/8/16 producenter) og `mpmc` (2/4/8/16 symmetrisk fan-out) samt `select` (round-robin/tilfældig/bias), vægtet multiplexing (`multiplex`), afventningsgruppe og asynkron `oneshot`.
+  - Konkurrenter: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal` og `async-channel`; `hio_chan` er fuldt integreret. Producenterne/forbrugerne i de blokerende batches ligger i processens permanente arbejdspulje, og der sendes kun opgaver inden for batchen.
+  - Den asynkrone matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100` samt parkeringsrækkerne med kapacitet 1, `rt_spsc_park` og `rt_mpsc4_park`, de tvungne asymmetriske kontrolrækker `rt_spsc_park_asym` og `rt_mpsc4_park_asym` (implementeringsnavn `hio-chan-asym`) og de SC-tvungne kontrolrækker for gennemløbsrækkerne, `rt_spsc_b100_sc` og `rt_mpsc4_b100_sc` (implementeringsnavn `hio-chan-sc`).
+  - Regler for valg af side: Ved kapacitet 1 anvender `bounded_async` som standard symmetrisk SC, mens `_asym`-kontrolrækkerne for parkering tvinger den modsatte side. `./tool/benchGuard.js` fastsætter regressionstærsklen ud fra medianforholdet mellem to grupper. `rt_select4_typed_rr` og `rt_select4_rr` bruger samme protokol og parametre; kun selektoren udskiftes med den monomorfe `TypedSelect`. `rt_*_local_b100` bruger lokale `!Send`-endepunkter og registreres kun på en enkelttrådet `HioCore`.
+  - Sammenligningsgrundlag for konkurrenterne: De asynkrone endepunkter i `hio_chan` kører på `hio_exec`, `select` bruger `SelectMode::Rr`, `multiplex` bruger `Multiplex` med fire uafhængige ringe, og `oneshot` bruger den native implementering. `tokio` bruger `tokio::sync::mpsc` til spsc/mpsc. Både `rt_select4_rr` og `rt_multiplex4` bruger `tokio::select!` på fire uafhængige channels med roterende startpunkt (annulleringssikkert og uden tab af meddelelser), `rt_oneshot` bruger `tokio::sync::oneshot`, og `rt_mpmc4_b100` springes over, fordi mpsc-modtagerenden ikke kan klones. `async-channel`, `kanal` og `crossfire` har ingen native firevejs asynkron select/multiplex, så de tilsvarende rækker bruger en fair `select`, der reelt suspenderer. I `rt_oneshot` får en selvstændig sendeopgave modtagerenden til at suspendere, og oneshot i `async-channel`/`kanal` bruger `bounded(1)` til at simulere en enkelt overdragelse.
+- `net`: scenarier med loopback-TCP, UDP og Unix-domæner.
+  - Scenarier: 64B-ekko, samtidigt ekko over 64 forbindelser, 4KiB lag-4-proxy, 64KiB-pipeline-strøm, hastighed for forbindelsesoprettelse, UDP-pingpong, UDP-batch med 64 pakker, `net/udp_managed_64` (på samme loopback-server: sammenligning mellem administreret, poolbaseret pakke modtagelse og klassisk modtagelse med kalderens buffer), Unix-domæne-ekko og et ekko-mesh med fire kerner.
+  - Konkurrenter: `std::net`, `tokio`, `smol`, `compio` (samt `monoio` på Linux) og `hio_tcp`/`hio_udp`/`hio_uds`.
+  - Model med én tråd: Ekko over én forbindelse, lag-4-proxy, UDP-pingpong, UDP-batch med 64 pakker og hastighed for forbindelsesoprettelse (`net/tcp_echo_64b`, `net/tcp_proxy_4k`, `net/udp_pingpong`, `net/udp_batch_64`, `net/tcp_conn_rate`) samt to pipeline-strømme (`net/tcp_pipe_64k`, `net/uds_echo_64k`) lader klient- og serveropgaver dele samme runtimetråd. Det svarer til modpartsmodellen for `tokio`/`smol`/`compio` og forhindrer, at planlægningsforsinkelsen ved vækning på tværs af tråde medregnes i transmissionsomkostningerne. hio-rækken for `net/udp_batch_64` bruger kun 1 tråd; begge ender bruger ikke-blokerende batchmodtagelse og yield til fremdrift og går ikke i driverparkering.
+  - Model med to tråde: Ekko over 64 forbindelser (`net/tcp_echo_multi_64`) og de administrerede/klassiske rækker for `net/udp_managed_64` bevarer en selvstændig servertråd. I det første tilfælde har hio-rækken 2 tråde (klient 1 + server 1), mens `std`-rækken har én tråd pr. forbindelse, i alt 64 tråde. Der måles kun på den asynkrone enkeltkernemodel, som ikke blandes med modeller med samme antal kerner.
+  - Protokoldetaljer: hio-forbindelser genbruges på tværs af batches, alle TCP-sockets har `TCP_NODELAY` aktiveret, og alle skrivninger bruger `write_all`. EOF kontrolleres med `got == 0`, hvorefter forbindelsen ryddes op og lukkes. Rækker for samtidigt ekko, proxy og UDP-batch, som ikke er implementeret i `compio`/`monoio`, registreres med `skip_reason`.
+- `fs`: 64MiB sekventiel læsning (1MiB-blokke), 4KiB tilfældig læsning (varm sidecache), 64MiB sekventiel skrivning (1MiB-blokke), åbning/lukning af filer og 4×4KiB vektorskrivning i batch samt på hio-siden 4KiB tilfældig Direct-læsning, 4KiB tilfældig Direct-skrivning og Direct-læsning med høj kødybde ved QD=16.
+  - Konkurrenter: `std::fs`, `tokio::fs`, `smol::fs`, `compio::fs` og `hio_fs` sammenlignes på samme maskine.
+  - Buffere og oprydning: Bufferne allokeres på forhånd uden for den timede løkke og genbruges på tværs af batches, og skrivemålet afkortes eksplicit med `truncate`. Midlertidige filer slettes af RAII-vagter: Skrivemålet frigives sammen med testcaset, og den delte datafil slettes samlet ved afslutningen af hele kørslen, også ved panic-afvikling. `1m` og `4k` i scenarienavnene angiver bloklængden; sekventiel læsning og sekventiel skrivning flytter hver 64MiB.
+- `req`: genbrug af vedvarende HTTP/1.1- og HTTPS-forbindelser, 16 samtidige forespørgsler og et svarlegeme på 64KiB.
+  - Klienter: `hio::req`, den asynkrone højniveauklient `reqwest` (`resp.bytes().await`) og lavniveauklienten `hyper 1.x`. Serveren kører permanent uden for de timede batches, og de asynkrone klienter falder ikke tilbage til blokkerende grænseflader.
+  - Fair sammenligning: `hyper` har to rækker, tokio med én tråd (`hyper-ct`) og flere tråde med 4 workers (`hyper-mt`), og bruger sammen med `hio`/`reqwest` samme loopback-server, samme genbrug af HTTP/1.1-forbindelser og samme TLS-udbyder (rustls + ring), mens session tickets er deaktiveret. `reqwest` og `hyper` markeres separat og sammenlægges ikke. Rapporten angiver væg urtiden pr. forespørgsel (`ns_med`) og forespørgsler pr. sekund, mens rækker med store svarlegemer måles efter bytegennemløb.
+- `tls`: fuldt TLS 1.3-håndtryk (`tls/handshake_full`), håndtryk med sessionsgenoptagelse (`tls/handshake_resume`), 4KiB-ekko og 16MiB envejsstrøm. `hio_tls` kører oven på `hio_tcp` og sammenlignes med `tokio-rustls`. Serveren bruger en selvstændig tråd og runtime. I gruppen med fuldt håndtryk deaktiveres sessionsbilletter, mens serveren i genoptagelsesgruppen udsteder billetter, og klienten genbruger samme sessionslager. Ekko og envejsstrøm etablerer forbindelsen i det første batch og genbruger derefter den varme forbindelse på tværs af batches. Kun transmissionen tid måles, så håndtrykket ikke indgår i hver stikprøve. Alle sockets har `TCP_NODELAY` aktiveret.
+- `dns`: hit på statiske poster, fuld forespørgselsvej over loopback-UDP, 64 samtidige forespørgsler på samme navn og en ren mikrobenchmark for kodning/afkodning. `hio_dns` sammenlignes med en meget enkel `tokio`-baseline: Hitscenariet bruger en bar hash-tabel som nedre grænse, mens forespørgselsscenarierne slår cachen fra og kun måler de reelle omkostninger ved kodning, afsendelse/modtagelse og afkodning. `dns/singleflight_64` verificerer, at hio samler 64 ventende kald til én igangværende forespørgsel, mens tokio-baselinen sender 64 datagrammer. `dns/codec_encode_query` og `dns/codec_decode_reply_a4` bruger samme navn og samme pakke med fire A-poster til at sammenligne stakbaseret kodning/afkodning i `hio_dns` med `hickory-proto` 0.26. `hickory-resolver` ville introducere endnu en komplet asynkron DNS-stak med helt forskellige standarder for cache, transport og singleflight og integreres derfor fortsat ikke.
+- `mock`: `hio_mock` end-to-end eko-regression og kaos-overhead-multiplikator; ingen konkurrent.
+
+## Tilslutning af benchmark
+
+Traits udgør integrationsfladen: Synkrone scenarier implementerer `SyncCase`, mens asynkrone scenarier skrives én gang på `Drive`-adapteren og instantieres for alle runtimes. Channel-biblioteker implementerer efter topologi `ChanLib` (blokerende), `MpmcLib` (flere forbrugerender) eller det fælles `RtLib` (asynkrone endepunkter, hvor den blokerende matrix og `rt`-matricen deler én flavour). Konkurrenter skræddersys enkeltvis via `bench-biblioteksnavn`-features, og `bench`-featuren omfatter alle. `monoio` kompileres kun under Linux-featuren `bench-monoio` og indgår ikke i afhængighedsgrafen for Darwin/Windows.
+
+Hurtig iteration på lokal maskine:
+
+```sh
+cargo run --profile bench -p hio_bench --example bench -- --filter slab
+cargo run --profile bench -p hio_bench --example bench -- --filter chan/mpsc8 --imp hio
+cargo run --profile bench -p hio_bench --example bench -- --list
+```
+
+Benchmark-binærfilen bruger kompileringsprofilen `bench`: Cargo håndhæver `panic = "unwind"` for bench-mål, mens profilen `release` bruger `panic = "abort"`.
+
+`--filter` filtrerer efter scenarlenavn (delstreng), `--imp` efter implementationsnavn (delstreng); kan stackes. At køre én implementation alene egner sig til at kombinere med `sample`, `perf`-profilling. `--exact` ændrer begge til hel-streng-samsvarende: nogle scenarlenavne er præfiks til andre (`chan/rt_spsc_b100` og dets tvungne SC kontrol `chan/rt_spsc_b100_sc`), så delstrengfiltrering altid peger på begge rækker, og proces-niveau tælling kan ikke splittes pr. række – kun hel-streng-match peger på én række alene. `--sec` sætter målepunktets målsekunder, accepterer kun 0.001–1, ude for interval afslutter med fejl uden stille truncering; hvis intet testtilfælde overlever filtreringen, afsluttes også med ikke-nul kode og anbefaling om bredere `--filter`.
+
+Rapportfilen angivet med `--out` skrives om efter hvert afsluttet testcase. Hvis et enkelt testcase går i stå, bevares de afsluttede testcases stadig i filen og kan sammenlægges med resultater fra genkørsler efter kategori. Kun en normal afslutning betyder, at hele runden er fuldført; indsamleren afgør stadig ud fra exitkoden og registrets fingeraftryk, om resultatet kan bruges.
+
+Evaluering og dokumentgengivelse med ét klik (værtslisten findes i det eksporterede array i `~/.config/action/bench.js`):
+
+```sh
+./bench/bench/bench.js                 # Alle værter
+./bench/bench/bench.js --local         # Kun lokal
+./bench/bench/bench.js --host n1,sea   # Angivne værter
+./bench/bench/bench.js --render --offline
+```
+
+Værterne kører uafhængigt af hinanden: Hvis én fejler, påvirker det ikke de øvrige værter, og værter, der fejler, vises ikke i rapporten med gamle resultater. Når renderingen er afsluttet, viser scriptet fejlårsagerne og afslutter med en afslutningskode forskellig fra nul.
+
+## Procesniveau bevis
+
+`./tool/perfAudit.js` indsamler beviser, som steady-state median ikke kan besvare, og skriver fast til `target/perf/<run_id>/<host>/`; ved afslutning eller signal ryddes temp-kataloget:
+
+```sh
+./tool/perfAudit.js hyperfine   # Kold start: net/tcp_conn_rate og fs/open_close
+./tool/perfAudit.js asm --symbol bench::main --package hio_bench --example bench
+./tool/perfAudit.js mca --symbol bench::main --package hio_bench --example bench
+./tool/perfAudit.js strace --scene net/tcp_conn_rate --imp hio
+```
+
+`hyperfine` bruger fortrinsvis `sync; echo 3 > /proc/sys/vm/drop_caches` som `--prepare` og skifter til længere opvarmning, hvis kernen afviser det. `asm` bygger artefaktet `hio --bench audit_atomic` og bruger derefter `objdump` til at udtrække maskinkoden for de angivne symboler (målet kan ændres med `--package`/`--bench`/`--example`). `mca` sender samme symbol til `llvm-mca` og udskriver en flaskehals tabel, mens `strace` tæller antallet af systemkald som `epoll_wait`/`io_uring_enter`/`read`/`write`. `--runs` valideres som et positivt heltal, `--warmup` som et ikke-negativt heltal, og efter komma filtrering af `--symbol` skal der være mindst ét symbol tilbage. Kun de under kommandoer, der faktisk køres, opretter deres respektive outputundermapper. Værktøjet kræver nativ kompilering på den lokale maskine. Der findes i øjeblikket ingen fælles rute for fjernværter, men scriptet kan køres nativt på mål maskinen via SSH (kørselsindkapslinger som `tool/testRun.js` er endnu ikke tilsluttet `perfAudit.js`; det tilføjes senere).
+
+## Last-uafhængig per enhed workload
+
+`./tool/insBench.js` bruger `perf stat` til at tælle hvor meget ét scenarie arbejder, ikke hvor lang tid det tager: naboprocesser, turbo-boost og frekvenslofter kan flytte `ns_med` med mange procentpoint, men instruktionsantallet forbliver uændret. Brug det til at vurdere »gør ændringen reelt mere effektiv?«, og `ns_med` til at vurdere »hvorfør venten er?«.
+
+```sh
+./tool/insBench.js --scene chan/rt_select4_rr --imp hio-chan --repeat 3
+./tool/insBench.js --scene chan/rt_select4_rr --imp hio-chan --base ./target/release/examples/bench
+./tool/insBench.js --check
+```
+
+`perf stat` dækker hele benchmarkprocessen: Opvarmning, kalibrering og timede stikprøver kører alle samme række. Værktøjet rekonstruerer derfor det antal enheder, processen reelt behandler, ud fra `hio_bench`s stikprøvestruktur (`iter`, `lat_iter`, `retry_cnt`) og omregner det til instruktioner, cyklusser, forgreninger, fejlforudsagte forgreninger og L1-cachemiss pr. meddelelse (eller pr. byte eller operation). `--repeat` tager medianen og angiver variationskoefficienten mellem gentagelserne. Ved samme build er variationen mellem gentagne målinger af instruktionsantallet meget lille, mens forskellige andele af kalibreringstrinnene kan give en lille systematisk afvigelse på tværs af sessioner. `--base` lader baseline og det aktuelle binære program skiftevis måles runde for runde, hvilket er mere modstandsdygtigt over for drift end en enkelt sekventiel kørsel.
+
+`--check` kører den indbyggede selvkontrol. Retning: Den monomorfe `TypedSelect` bør udføre mindre arbejde end den heterogene `Select`. Efter optimering af selektorens vækningssti bør antallet af instruktioner og cyklusser falde tilsvarende, og ændringen bør have samme retning som ændringen i `ns_med`.
+
+Benchmarks filtrering default er delstreng-match og tælling er proces-niveau, så kun én række ad gangen: ved fler-række-match skifter værktøjet automatisk til `--exact` og forsøger igen; erst hvis ingen række vælges, gives fejl i stedet for en udvandet tal. Hvis `perf_event_paranoid` for høj, afsluttes med fejl – ingen stille 0-return.
+
+## Metrikker
+
+Hvert item kalibrerer først iterationstal indtil en batch fylder samplingvinduet, timinges derefter over 15 samples; rapporten viser median, median absolut deviation, P05, P95 samt P50/P99/P999 halelatens fra separat 128-gangs enkeltoperation-probe. Når enkeltoperation er kortere end platformklokkegranularitet, prober automatisk over en batch med flere operationer og omregner; batchstørrelsen logges i `lat_iter` for at undgå at nanosekundoperationer kvantiseres til 0. Faste batch-scenarier (f.eks. hel fil-scanning) kan ikke opdelves i enkeltoperationer; hele batchets øvre hale erstatter og felterne forbliver komplette (`lat_iter` = 0). Gennemstrømning outputteres pr. `Work`-enhed: byte-rækker giver båndbredde, beskedrækker giver msg/s, operationsrækker fabrikerer ikke bytes-hastighed. Når samples absolut deviation overskrider medianen 10% eller P95 overskrider medianen 1,5-gang (spredte stop), re-måles max. to sæt og det med lavest dispersion vælges; re-måleantal logges pr. række for at undgå at midlertidig optagelse på delt maskine forurener samlingen. Når samme scenarie har flere hio-implementationer registreret, sammenlignes den hurtigste med den bedste konkurrent i oversigten. Fremskridt skrives til standard error; standard output forbliver ren JSON til samleren.
+
+Trådscheduling for cross-core blokerende kanaler ligger hos operativsystemet; samme build kan stabilt falde i to forskellige opvågningsmønstre, og en enkelt runde medians kan variere med en faktor som følge heraf. Forskelle under 2× bør ikke afgøres ud fra en enkelt runde; gentag indsamlingen eller øg `--sec`, før sammenligning foretages.
+
+${ ./bench/detail.md }

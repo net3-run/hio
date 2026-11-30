@@ -1,0 +1,17 @@
+//! Heterogeneous O(1) bitmap-driven channel `Select` supporting blocking and async modes.
+
+mod async_entry;
+mod core;
+mod mode;
+mod slot;
+mod token;
+
+pub use core::Select;
+
+pub(crate) use mode::SKEW_MAX;
+pub use mode::SelectMode;
+pub use token::{RawTok, SelectRaw, SelectRx, SelectToken};
+
+#[cfg(test)]
+#[path = "../tests/unit/select.rs"]
+mod locality_test;
