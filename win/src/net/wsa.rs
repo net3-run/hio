@@ -20,7 +20,7 @@ use windows_sys::Win32::Networking::WinSock::{
 const WSA_VERSION: u16 = 0x0202;
 
 /// Address families a Winsock handle supports.
-struct WsaState {
+pub(super) struct WsaState {
   /// `XP1_IFS_HANDLES` holds for an IPv4 stream socket.
   ifs_v4: bool,
   /// `XP1_IFS_HANDLES` holds for an IPv6 stream socket.
