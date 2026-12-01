@@ -4,7 +4,14 @@
 //! receive then runs the single-shot `recvmsg` entry instead. That managed
 //! shape lives in a focused submodule beside this file.
 
-use std::{mem::MaybeUninit, net::SocketAddr, ptr::null_mut};
+use std::{
+  cell::RefCell,
+  mem::MaybeUninit,
+  net::SocketAddr,
+  os::fd::{OwnedFd, RawFd},
+  ptr::null_mut,
+  rc::Rc,
+};
 
 use hio_posix::net_ext::{CTRL_BYTE_CNT, decode_cmsg, put_seg_cmsg};
 use hio_slab::SlotKey;
@@ -14,9 +21,12 @@ use super::guard::MsgSlotGuard;
 use crate::{
   cancel::{BufRawGuard, CTX_BYTE_CNT, MAX_RW_LEN, UringOp, res_len},
   net::SharedFd,
-  uring::abi::{
-    Sqe,
-    op_code::{OP_RECVMSG, OP_SENDMSG},
+  uring::{
+    DriverInner,
+    abi::{
+      Sqe,
+      op_code::{OP_RECVMSG, OP_SENDMSG},
+    },
   },
 };
 
@@ -116,8 +126,10 @@ pub(super) unsafe fn finish_recv_slot(
 
 /// Receive of one datagram together with its source address.
 pub(super) struct RecvMsgOp<B: IoBufMut> {
-  /// Datagram descriptor, shared with the handle.
-  pub(super) fd: SharedFd,
+  /// Datagram descriptor slot, retained inside `submit_in`.
+  pub(super) fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  pub(super) raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   pub(super) fixed_idx: Option<u32>,
   /// Destination buffer.
@@ -133,17 +145,31 @@ impl<B: IoBufMut> UringOp for RecvMsgOp<B> {
     OP_RECVMSG
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
-    let Self { fd, fixed_idx, buf } = self;
+    let Self {
+      fd_slot,
+      raw_fd,
+      fixed_idx,
+      buf,
+    } = self;
+    inner.retain_fd(fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), fd_slot, raw_fd);
     let (raw, ptr, cap) = buf.into_raw_mut();
     prep_recv_slot((fd, fixed_idx), (ptr, cap), false, key, || {
       // SAFETY: `raw` is the token of the matching split call and is un-restored.
       unsafe { BufRawGuard::new(raw) }
     })
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.2.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
@@ -172,8 +198,10 @@ impl<B: IoBufMut> UringOp for RecvMsgOp<B> {
 
 /// Receive of one datagram together with its source address and ancillary metadata.
 pub(super) struct RecvMsgMetaOp<B: IoBufMut> {
-  /// Datagram descriptor, shared with the handle.
-  pub(super) fd: SharedFd,
+  /// Datagram descriptor slot, retained inside `submit_in`.
+  pub(super) fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  pub(super) raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   pub(super) fixed_idx: Option<u32>,
   /// Destination buffer.
@@ -189,17 +217,31 @@ impl<B: IoBufMut> UringOp for RecvMsgMetaOp<B> {
     OP_RECVMSG
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
-    let Self { fd, fixed_idx, buf } = self;
+    let Self {
+      fd_slot,
+      raw_fd,
+      fixed_idx,
+      buf,
+    } = self;
+    inner.retain_fd(fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), fd_slot, raw_fd);
     let (raw, ptr, cap) = buf.into_raw_mut();
     prep_recv_slot((fd, fixed_idx), (ptr, cap), true, key, || {
       // SAFETY: `raw` is the token of the matching split call and is un-restored.
       unsafe { BufRawGuard::new(raw) }
     })
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.2.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
@@ -227,8 +269,10 @@ impl<B: IoBufMut> UringOp for RecvMsgMetaOp<B> {
 /// `off` and `len` select a window of the owned buffer, so the coalescing loop
 /// reuses one allocation without copying its payload.
 pub(super) struct SendMsgOp<B: IoBuf> {
-  /// Datagram descriptor, shared with the handle.
-  pub(super) fd: SharedFd,
+  /// Datagram descriptor slot, retained inside `submit_in`.
+  pub(super) fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  pub(super) raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   pub(super) fixed_idx: Option<u32>,
   /// Source buffer.
@@ -252,13 +296,16 @@ impl<B: IoBuf> UringOp for SendMsgOp<B> {
     OP_SENDMSG
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
     let Self {
-      fd,
+      fd_slot,
+      raw_fd,
       fixed_idx,
       buf,
       addr,
@@ -266,6 +313,8 @@ impl<B: IoBuf> UringOp for SendMsgOp<B> {
       len,
       seg,
     } = self;
+    inner.retain_fd(fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), fd_slot, raw_fd);
     let (raw, ptr, _cap) = buf.into_raw();
     // SAFETY: `off + len` never exceeds the initialized prefix, which the
     // single-datagram clamp and the coalescing windows both guarantee.
@@ -325,6 +374,11 @@ impl<B: IoBuf> UringOp for SendMsgOp<B> {
       .with_maybe_fixed(fixed_idx);
     // SAFETY: `raw` is the token of the matching split call and is un-restored.
     (sqe, (slot, unsafe { BufRawGuard::new(raw) }, fd))
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.2.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {

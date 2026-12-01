@@ -96,13 +96,13 @@ pub(super) struct H1Lease<D: ReqDriver> {
 /// Storage of one lease.
 enum H1LeaseInner<D: ReqDriver> {
   /// Lease taken from the pool; the pool handle inside it already names the site.
-  Pooled(PooledConn<H1Conn<Trans<D>>>),
+  Pooled(PooledConn<Box<H1Conn<Trans<D>>>>),
   /// Connection opened for this request, with the pool it returns to.
   Fresh {
-    /// Connection, taken once it was parked.
-    conn: Option<H1Conn<Trans<D>>>,
+    /// Boxed fresh connection so `H1Lease` fits inline inside `Response` without a per-request box.
+    conn: Option<Box<H1Conn<Trans<D>>>>,
     /// Pool that receives the connection back.
-    pool: ConnPool<H1Conn<Trans<D>>>,
+    pool: ConnPool<Box<H1Conn<Trans<D>>>>,
     /// Site of the connection.
     auth: SmolAuth,
   },
@@ -110,7 +110,7 @@ enum H1LeaseInner<D: ReqDriver> {
 
 impl<D: ReqDriver> H1Lease<D> {
   /// Wraps a pooled lease.
-  pub(super) fn pooled(lease: PooledConn<H1Conn<Trans<D>>>, clock: Rc<dyn Clock>) -> Self {
+  pub(super) fn pooled(lease: PooledConn<Box<H1Conn<Trans<D>>>>, clock: Rc<dyn Clock>) -> Self {
     Self {
       inner: H1LeaseInner::Pooled(lease),
       clock,
@@ -119,8 +119,8 @@ impl<D: ReqDriver> H1Lease<D> {
 
   /// Wraps a freshly opened connection.
   pub(super) fn fresh(
-    conn: H1Conn<Trans<D>>,
-    pool: ConnPool<H1Conn<Trans<D>>>,
+    conn: Box<H1Conn<Trans<D>>>,
+    pool: ConnPool<Box<H1Conn<Trans<D>>>>,
     auth: SmolAuth,
     clock: Rc<dyn Clock>,
   ) -> Self {
@@ -137,8 +137,8 @@ impl<D: ReqDriver> H1Lease<D> {
   /// Mutably borrows the connection.
   pub(super) fn conn_mut(&mut self) -> Option<&mut H1Conn<Trans<D>>> {
     match &mut self.inner {
-      H1LeaseInner::Pooled(lease) => lease.conn_mut(),
-      H1LeaseInner::Fresh { conn, .. } => conn.as_mut(),
+      H1LeaseInner::Pooled(lease) => lease.conn_mut().map(|conn| &mut **conn),
+      H1LeaseInner::Fresh { conn, .. } => conn.as_deref_mut(),
     }
   }
 
@@ -302,8 +302,8 @@ pub(super) type H2Sock<D> = (H2Rx<D>, H2Tx<D>);
 
 /// Connection opened by one request.
 pub(super) enum Opened<D: ReqDriver> {
-  /// HTTP/1.1 connection lease.
-  H1(Box<H1Lease<D>>),
+  /// HTTP/1.1 connection boxed so the fresh lease can move it without reboxing.
+  H1(Box<H1Conn<Trans<D>>>),
   /// Multiplexed HTTP/2 connection.
   H2(Rc<H2Conn<H2Sock<D>>>),
 }

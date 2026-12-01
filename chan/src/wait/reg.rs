@@ -4,13 +4,19 @@ use core::{task::Waker, time::Duration};
 
 use hio_queue::barrier;
 
-use super::{BlockNode, WaitNode};
+use super::BlockNode;
 use crate::sel_state::{SelHandle, SelState};
 #[cfg(feature = "rt")]
 use crate::ui_wake::UiWakeHook;
 
 /// Abstraction over single-waiter, multi-waiter, and no-op wait registries.
 pub trait WaitReg: Send + Sync + Default {
+  /// Stack-pinned registration node needed while an async waiter is queued.
+  type AsyncNode: Send;
+
+  /// Builds an unqueued async wait node for slow-path registration.
+  fn new_async_node() -> Self::AsyncNode;
+
   /// Registers an async `waker` on stack-pinned `node`, replacing if already registered.
   ///
   /// Returns `false` if the registry is already closed.
@@ -18,14 +24,32 @@ pub trait WaitReg: Send + Sync + Default {
   /// # Safety
   ///
   /// `node` must remain pinned and valid until unlinked via `cancel_async` or woken by this registry.
-  unsafe fn reg_async(&self, node: &WaitNode, waker: &Waker) -> bool;
+  unsafe fn reg_async(&self, node: &Self::AsyncNode, waker: &Waker) -> bool;
+
+  /// Registers an async `waker` on `node` and closes the parking barrier edge.
+  ///
+  /// Returns `false` if the registry is already closed.
+  ///
+  /// # Safety
+  ///
+  /// `node` must remain pinned and valid until unlinked via `cancel_async` or woken by this registry.
+  #[inline]
+  unsafe fn reg_async_edge(&self, node: &Self::AsyncNode, waker: &Waker) -> bool {
+    // SAFETY: forwarded from this method's contract.
+    if unsafe { self.reg_async(node, waker) } {
+      self.park_edge();
+      true
+    } else {
+      false
+    }
+  }
 
   /// Cancels an async wait on `node`, returning `true` if `node` was already woken and needs baton-pass.
   ///
   /// # Safety
   ///
-  /// `node` must point to the `WaitNode` previously passed to `reg_async`.
-  unsafe fn cancel_async(&self, node: &WaitNode) -> bool;
+  /// `node` must point to the `AsyncNode` previously passed to `reg_async`.
+  unsafe fn cancel_async(&self, node: &Self::AsyncNode) -> bool;
 
   /// Registers the calling thread on `node` as a blocking waiter.
   ///

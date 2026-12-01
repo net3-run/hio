@@ -1,17 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
-| dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
-| dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
-| dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
-| dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
-
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -23,18 +11,6 @@
 | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
 | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
 | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
-| dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
-| dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
-| dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
 
 #### Linux x86_64 · 4 核
 
@@ -54,25 +30,37 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
-| dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
-| dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
-| dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
-| dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+| dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+| dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+| dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+| dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
-| dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
-| dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
-| dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
-| dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+| dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+| dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+| dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+| dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+| dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| dns/cache_hit | hio | 14.1 | tokio-table | 13.6 | 1 |
+| dns/codec_decode_reply_a4 | hio | 134.2 | hickory | 858.9 | 6.4 |
+| dns/codec_encode_query | hio | 33.4 | hickory | 483.1 | 14.4 |
+| dns/local_udp_query | hio | 47,234.2 | tokio-udp | 51,305.2 | 1.1 |
+| dns/singleflight_64 | hio | 83,688.2 | tokio-udp | 898,455.2 | 10.7 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -85,6 +73,18 @@
 | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
 | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
 | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+| dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+| dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+| dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+| dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
 
 ### macOS aarch64
 

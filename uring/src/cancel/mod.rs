@@ -28,7 +28,7 @@ use std::{
   future::Future,
   io,
   mem::{MaybeUninit, align_of, size_of},
-  os::fd::RawFd,
+  os::fd::{OwnedFd, RawFd},
   pin::Pin,
   ptr,
   rc::Rc,
@@ -37,9 +37,9 @@ use std::{
 };
 
 pub(crate) use hio_slab::BufRawGuard;
-#[cfg(any(feature = "tcp", feature = "fs", feature = "net"))]
-use hio_slab::RawGuard;
 use hio_slab::{InFlightSlot, SlotKey, SlotState};
+#[cfg(any(feature = "tcp", feature = "fs", feature = "net"))]
+pub(crate) use hio_slab::{VecMutRawGuard, VecRawGuard};
 #[cfg(any(
   feature = "tcp",
   feature = "udp",
@@ -49,8 +49,6 @@ use hio_slab::{InFlightSlot, SlotKey, SlotState};
 ))]
 use hio_trait::IoBufMut;
 use hio_trait::{BufResult, IoBuf, IoError, IoResult};
-#[cfg(any(feature = "tcp", feature = "fs", feature = "net"))]
-use hio_trait::{IoVecBuf, IoVecBufMut};
 
 use crate::uring::{
   DriverInner, LinkTag, TXT_RING_FULL,
@@ -73,8 +71,6 @@ mod timeout;
   feature = "net"
 ))]
 pub(crate) use guard::BoxRawGuard;
-#[cfg(any(feature = "tcp", feature = "fs", feature = "net"))]
-pub(crate) use guard::{VecMutRawGuard, VecRawGuard};
 #[cfg(any(feature = "net", feature = "fs"))]
 pub(crate) use op::{CloseOp, close_recoverable};
 pub(crate) use op::{NopOp, PollInOp};
@@ -225,9 +221,40 @@ pub(crate) trait UringOp: 'static {
   /// for an operation whose kernel structure lives there.
   fn submit(
     self,
+    _key: SlotKey,
+    _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
+  ) -> (Sqe, Self::Raw)
+  where
+    Self: Sized,
+  {
+    unreachable!("override submit or submit_in")
+  }
+
+  /// Builds the entry while the driver state is already mutably borrowed.
+  ///
+  /// Hot socket operations override this to retain descriptor slots inside the
+  /// existing submission borrow instead of borrowing `DriverInner` per call.
+  #[inline]
+  fn submit_in(
+    self,
+    _driver: &Rc<RefCell<DriverInner>>,
+    _inner: &mut DriverInner,
     key: SlotKey,
     slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
-  ) -> (Sqe, Self::Raw);
+  ) -> (Sqe, Self::Raw)
+  where
+    Self: Sized,
+  {
+    self.submit(key, slot_ctx_ptr)
+  }
+
+  /// Releases resources from `raw` while the driver state is mutably borrowed.
+  ///
+  /// Any returned descriptor must be dropped after dropping the `DriverInner` borrow.
+  #[inline]
+  fn release_in(_raw: &mut Self::Raw, _inner: &mut DriverInner) -> Option<OwnedFd> {
+    None
+  }
 
   /// Turns a completion into the future's value.
   ///
@@ -404,7 +431,7 @@ impl<O: UringOp> OpFuture<'_, O> {
         // submission never re-resolves the key it just created.
         let (key, slot_nn) = inner.slab.alloc_with_ptr(op.kind(), op.aux());
         let ctx_ptr = InFlightSlot::raw_ctx_ptr(slot_nn);
-        let (mut sqe, raw) = op.submit(key, ctx_ptr);
+        let (mut sqe, mut raw) = op.submit_in(this.driver, &mut inner, key, ctx_ptr);
         let mut link_tag = None;
         // The driver owns the timespec until the kernel reports the tag back,
         // so a cancelled future can never free memory the kernel still reads.
@@ -438,8 +465,10 @@ impl<O: UringOp> OpFuture<'_, O> {
           // already consumed the operation, so the token is released through a
           // synthetic completion instead of [`UringOp::fail`]; `-EAGAIN` maps
           // onto the same `WouldBlock` kind the reservation miss reports.
+          let released_fd = O::release_in(&mut raw, &mut inner);
           inner.slab.free(key);
           drop(inner);
+          drop(released_fd);
           this.state = OpState::Done;
           // SAFETY: `raw` comes from the submission that just built the entry,
           // and the entry never reached the kernel.
@@ -460,7 +489,7 @@ impl<O: UringOp> OpFuture<'_, O> {
       }
       OpState::InFlight { key, raw, link_tag } => {
         let link_tag = *link_tag;
-        let (res, timed_out) = {
+        let (res, timed_out, released_fd) = {
           let mut inner = this.driver.borrow_mut();
           if let Some(pair) = inner.slab.take_result_and_free(*key) {
             // The expiry record is consumed together with a harvested result; the
@@ -469,14 +498,16 @@ impl<O: UringOp> OpFuture<'_, O> {
               Some(link) => inner.take_link_fired(link.tag, link.r#gen),
               None => false,
             };
-            (Some(pair), timed_out)
+            let released_fd = raw.as_mut().and_then(|r| O::release_in(r, &mut inner));
+            (Some(pair), timed_out, released_fd)
           } else {
             if let Some(slot) = inner.slab.get_checked_mut(*key) {
               slot.register_waker(cx.waker());
             }
-            (None, false)
+            (None, false, None)
           }
         };
+        drop(released_fd);
         let Some((res, cqe_flag)) = res else {
           return Poll::Pending;
         };

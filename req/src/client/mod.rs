@@ -51,7 +51,9 @@ use self::{
   builder::ClientCfg,
   conn::{H1Lease, H2Rx, H2Sock, H2Tx, Opened, Trans, dial, ip_literal},
   redirect::{redirect_next, redirect_status, stale_conn_err},
-  request::{Builder, authority_text, h1_close_requested, h1_head, h2_head_field_li, send_file_h2},
+  request::{
+    Builder, authority_text, h1_close_requested, h1_head_spec, h2_head_field_li, send_file_h2,
+  },
   response::{HeadView, RespBody},
 };
 use crate::{
@@ -105,8 +107,8 @@ struct ClientCore<D: ReqDriver> {
   core: NetCore<D>,
   /// Resolver, always present and already configured with an IP-literal fast path.
   resolver: Resolver<D>,
-  /// Idle HTTP/1.1 connections.
-  h1_pool: ConnPool<H1Conn<Trans<D>>>,
+  /// Idle HTTP/1.1 connections (boxed once at open so pooled leases stay small).
+  h1_pool: ConnPool<Box<H1Conn<Trans<D>>>>,
   /// Live HTTP/2 connections keyed by site.
   h2_map: h2_pool::H2Map<D>,
   /// Sites ordered from least to most recently used, so eviction is O(1).
@@ -120,6 +122,8 @@ struct ClientCore<D: ReqDriver> {
   tls: TlsConnector,
   /// 1 Hz hook that retires idle multiplexed connections, once registered.
   sweep_id: Cell<Option<ReclaimId>>,
+  /// Whether this core already registered its idle/pool reclaim hooks on the runtime.
+  hook_ready: Cell<bool>,
 }
 
 /// A thread-local HTTP client.
@@ -241,11 +245,14 @@ impl<D: ReqDriver> Client<D> {
 
   /// Sends one request without redirect handling.
   async fn send_once(&self, req: &Request<D>) -> Result<Response<D>> {
-    self.core.h1_pool.register_current();
-    // The shared arena pool may have been created before the loop started, so its
-    // 1 Hz reclaim hook is installed on the first request inside a context.
-    self.core.core.pool().register_reclaim();
-    self.core.register_sweep();
+    if !self.core.hook_ready.get() {
+      self.core.h1_pool.register_current();
+      // The shared arena pool may have been created before the loop started, so its
+      // 1 Hz reclaim hook is installed on the first request inside a context.
+      self.core.core.pool().register_reclaim();
+      self.core.register_sweep();
+      self.core.hook_ready.set(true);
+    }
     let now = self.core.clock.now_ns();
     if let Some(lease) = self.core.h1_pool.try_acquire(&req.auth, now) {
       let lease = H1Lease::pooled(lease, Rc::clone(&self.core.clock));
@@ -265,7 +272,15 @@ impl<D: ReqDriver> Client<D> {
       return self.exchange_h2(req, conn).await;
     }
     match self.establish(&req.auth).await? {
-      Opened::H1(lease) => self.exchange_h1(req, *lease).await,
+      Opened::H1(conn) => {
+        let lease = H1Lease::fresh(
+          conn,
+          self.core.h1_pool.clone(),
+          req.auth.clone(),
+          Rc::clone(&self.core.clock),
+        );
+        self.exchange_h1(req, lease).await
+      }
       Opened::H2(conn) => self.exchange_h2(req, conn).await,
     }
   }
@@ -279,13 +294,7 @@ impl<D: ReqDriver> Client<D> {
           Ok(Opened::H2(conn))
         } else {
           let tcp = self.connect_tcp(auth).await?;
-          let conn = H1Conn::new(Trans::Plain(tcp));
-          Ok(Opened::H1(Box::new(H1Lease::fresh(
-            conn,
-            self.core.h1_pool.clone(),
-            auth.clone(),
-            Rc::clone(&self.core.clock),
-          ))))
+          Ok(Opened::H1(Box::new(H1Conn::new(Trans::Plain(tcp)))))
         }
       }
       Scheme::Https => self.establish_tls(auth).await,
@@ -304,12 +313,7 @@ impl<D: ReqDriver> Client<D> {
       self.h2_store(auth, Rc::clone(&conn));
       Ok(Opened::H2(conn))
     } else {
-      Ok(Opened::H1(Box::new(H1Lease::fresh(
-        H1Conn::new(Trans::Tls(tls)),
-        self.core.h1_pool.clone(),
-        auth.clone(),
-        Rc::clone(&self.core.clock),
-      ))))
+      Ok(Opened::H1(Box::new(H1Conn::new(Trans::Tls(tls)))))
     }
   }
 
@@ -354,15 +358,19 @@ impl<D: ReqDriver> Client<D> {
 
   /// Sends one request over HTTP/1.1.
   async fn exchange_h1(&self, req: &Request<D>, mut lease: H1Lease<D>) -> Result<Response<D>> {
-    let head = h1_head(req)?;
     let is_head = req.method == Method::Head;
+    let spec = h1_head_spec(req);
     {
       let conn = lease.conn_mut().ok_or(ReqError::PoolClosed)?;
       match &req.body {
-        Body::Empty => conn.write_head(head).await?,
-        Body::Buf(buf) => conn.write_request(head, buf.slice(..)).await?,
+        Body::Empty => {
+          conn.send_head_with(spec).await?;
+        }
+        Body::Buf(buf) => {
+          conn.send_request_with(spec, buf.slice(..)).await?;
+        }
         Body::File { file, offset, len } => {
-          conn.write_head(head).await?;
+          conn.send_head_with(spec).await?;
           let sent = if conn.io().can_send_file() {
             send_file(file, &*conn.io(), *offset, *len).await?
           } else {
@@ -387,7 +395,7 @@ impl<D: ReqDriver> Client<D> {
       status: StatusCode(head.status()),
       head: HeadView::H1(Box::new(head)),
       body: RespBody::H1 {
-        lease: Box::new(lease),
+        lease,
         keep_alive,
         done: false,
       },

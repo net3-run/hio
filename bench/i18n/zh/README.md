@@ -48,7 +48,7 @@ NAPI 默认关闭，显式档位也只作用于对照行；默认 `RuntimeBuilde
   - 阻塞矩阵：容量 1、有界 100、无界，覆盖 `spsc`、`mpsc`（1/2/4/8/16 生产者）与 `mpmc`（2/4/8/16 对称扇出），另有 `select`（轮询/随机/偏置）、加权多路复用（`multiplex`）、等待组与异步 `oneshot`。
   - 竞品：`std`、`crossbeam-channel`、`flume`、`crossfire`、`kanal`、`async-channel`；`hio_chan` 全部接入。阻塞批次的生产者/消费者常驻进程级工作池，批次内只投递任务。
   - 异步矩阵 `chan/rt_*`：`rt_spsc_b100`、`rt_mpsc4_b100`、`rt_mpmc4_b100`、`rt_select4_rr`、`rt_select4_typed_rr`、`rt_multiplex4`、`rt_oneshot`、`rt_spsc_local_b100`、`rt_mpsc4_local_b100`，以及容量 1 的停驻行 `rt_spsc_park`、`rt_mpsc4_park` 与强制非对称的对照行 `rt_spsc_park_asym`、`rt_mpsc4_park_asym`（实现名 `hio-chan-asym`），吞吐行的强制 SC 对照 `rt_spsc_b100_sc`、`rt_mpsc4_b100_sc`（实现名 `hio-chan-sc`）。
-  - 选边规则：容量 1 时 `bounded_async` 默认走对称 SC，停驻行的 `_asym` 对照强制另一侧；`./tool/benchGuard.js` 用两组中位比值设回归门槛。`rt_select4_typed_rr` 与 `rt_select4_rr` 同协议同参数，只把选择器换成 `TypedSelect`（`Select` 的同型类型壳），用来确认类型壳不引入额外开销；`rt_*_local_b100` 用 `!Send` 本地端点，只注册在单线程 `HioCore` 上。
+  - 选边规则：容量 `<= 256` 时 `bounded_async` 默认走对称 SC，停驻行的 `_asym` 对照强制另一侧；`./tool/benchGuard.js` 用两组中位比值设回归门槛。`rt_select4_typed_rr` 与 `rt_select4_rr` 同协议同参数，只把选择器换成 `TypedSelect`（`Select` 的同型类型壳），用来确认类型壳不引入额外开销；`rt_*_local_b100` 用 `!Send` 本地端点，只注册在单线程 `HioCore` 上。
   - 竞品口径：`hio_chan` 异步端点跑在 `hio_exec` 上，`select` 用 `SelectMode::Rr`，`multiplex` 用四条独立 ring 的 `Multiplex`，`oneshot` 用原生实现；`tokio` 的 spsc/mpsc 用 `tokio::sync::mpsc`，`rt_select4_rr` 与 `rt_multiplex4` 都是四条独立 channel 上轮换起点的 `tokio::select!`（取消安全，不丢消息），`rt_oneshot` 用 `tokio::sync::oneshot`，`rt_mpmc4_b100` 因 mpsc 接收端不可克隆而跳过；`async-channel`、`kanal` 与 `crossfire` 没有原生四路异步 select/multiplex，其对应行用真正挂起的公平 `select`，`rt_oneshot` 由独立发送任务驱动接收端挂起，`async-channel`/`kanal` 的 oneshot 用 `bounded(1)` 模拟单次交接。
 - `net`：回环 TCP、UDP 与 Unix 域场景。
   - 场景：64B 回声、64 连接并发回声、4KiB 四层代理、64KiB 管道流、连接建立速率、UDP 乒乓、64 包 UDP 批发、`net/udp_managed_64`（同一回环服务端上托管池化收包与经典调用方缓冲收包对比）、Unix 域回声与四核回声网格。
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `--out` 指定的报告文件在每完成一个用例后重写一次，单个用例卡死时已完成的用例仍保留在文件里，可与按类别重跑的结果合并；只有正常退出才代表整轮完整，采集器仍以退出码和注册表指纹判定结果是否可用。
 
-一键评测与文档渲染（主机清单在 `~/.config/action/bench.js` 的导出数组）：
+一键评测与文档渲染（主机清单在 `~/.config/action/bench.js` 的导出数组；单跑 `--local` 时无需该配置）：
 
 ```sh
-./bench/bench/bench.js                 # 全部主机
-./bench/bench/bench.js --local         # 仅本机
-./bench/bench/bench.js --host n1,sea   # 指定主机
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # 全部主机
+./bench/bench/bench.js --local                # 仅更新本机（默认取 hostname）
+./bench/bench/bench.js --local c1             # 仅更新名为 c1 的本机缓存（或 --local --name c1）
+./bench/bench/bench.js --host n1,sea          # 仅重跑指定主机并合并其余主机已有缓存
+./bench/bench/bench.js --local c1 --offline   # --offline 可搭配任意模式，跳过 S3 上传并保留现有 SVG 链接
+./bench/bench/bench.js --render --offline     # 仅基于缓存重渲染图表与文档
 ```
 
-各主机独立运行：某台失败不影响其余主机，失败的主机不会拿旧结果出现在报告里；脚本在渲染完成后列出失败原因并以非零码退出。
+各主机独立运行：某台失败不影响其余主机，失败的主机不会拿旧结果覆盖当前报告；局部更新（`--local` / `--host`）默认保留其余主机的已有缓存并在渲染完成后合并汇总。Linux 主机默认使用原生 `glibc`（`unknown-linux-gnu`）编译运行评测，避免 `musl` 分配器影响吞吐数据。若存在失败主机，脚本在渲染完成后列出失败原因并以非零码退出。
 
 ## 进程级证据
 

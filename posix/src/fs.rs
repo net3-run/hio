@@ -5,11 +5,11 @@
 //! expresses durability and allocation with `fcntl`, while Linux uses
 //! `fdatasync`, `fallocate` and `posix_fadvise`.
 
-#[cfg(target_os = "linux")]
-use std::io;
 use std::{
   ffi::{CStr, CString},
   fs,
+  future::Future,
+  io,
   mem::MaybeUninit,
   os::{
     fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
@@ -18,7 +18,9 @@ use std::{
   path::Path,
 };
 
-use hio_trait::{Advise, DirEntry, FileStat, IoError, IoResult, OpenOpt, PathOwned, SyncMode};
+use hio_trait::{
+  Advise, DirEntry, FileStat, IoError, IoResult, OpenOpt, PathOwned, PathView, SyncMode,
+};
 #[cfg(target_os = "linux")]
 use libc::F_OFD_SETLK;
 #[cfg(not(target_os = "linux"))]
@@ -579,4 +581,83 @@ pub fn fd_is_append(raw: RawFd) -> IoResult<bool> {
     return Err(last_os_err());
   }
   Ok(fl & O_APPEND != 0)
+}
+
+/// Asynchronous directory create and metadata hooks for [`mkdir_all_with`].
+pub trait MkdirHost {
+  /// Creates one directory at `path`.
+  fn dir_mkdir<'a, 'b>(
+    &'a self,
+    path: PathView<'b>,
+  ) -> impl Future<Output = IoResult<()>> + use<'a, 'b, Self>;
+
+  /// Reads metadata of `path`.
+  fn dir_stat<'a, 'b>(
+    &'a self,
+    path: PathView<'b>,
+  ) -> impl Future<Output = IoResult<FileStat>> + use<'a, 'b, Self>;
+}
+
+/// Creates a directory together with any missing parent.
+pub async fn mkdir_all_with<O: MkdirHost + ?Sized>(host: &O, path: PathView<'_>) -> IoResult<()> {
+  if path.is_empty() {
+    return Ok(());
+  }
+  match host.dir_mkdir(path).await {
+    Ok(()) => Ok(()),
+    // An existing entry is fine only when it is the directory the caller asked
+    // for; a file in its place is the original error.
+    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
+      if host.dir_stat(path).await?.is_dir {
+        Ok(())
+      } else {
+        Err(err)
+      }
+    }
+    // A missing parent is the only other recoverable outcome. Walking upwards
+    // collects the missing entries until an existing ancestor is reached, and
+    // only the collected entries are created, so nothing above the requested
+    // tree, such as `/` or a read-only mount, is touched.
+    Err(err) if err.kind() == io::ErrorKind::NotFound => {
+      let mut missing_li = vec![path.to_owned_path()];
+      let mut cur = path.to_owned_path();
+      loop {
+        let Some(parent) = cur.parent().map(PathOwned::from) else {
+          return Err(err);
+        };
+        // An empty parent means a lone relative component with nothing above
+        // it, so the original miss stands.
+        if parent.is_empty() {
+          return Err(err);
+        }
+        cur = parent;
+        match host.dir_mkdir(cur.as_view()).await {
+          Ok(()) => break,
+          Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            if host.dir_stat(cur.as_view()).await?.is_dir {
+              break;
+            }
+            return Err(e);
+          }
+          Err(e) if e.kind() == io::ErrorKind::NotFound => missing_li.push(cur.clone()),
+          Err(e) => return Err(e),
+        }
+      }
+      // The probe collected the missing entries deepest first; creating them in
+      // reverse order restores the parent-before-child sequence.
+      for dir in missing_li.into_iter().rev() {
+        match host.dir_mkdir(dir.as_view()).await {
+          Ok(()) => {}
+          Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            if !host.dir_stat(dir.as_view()).await?.is_dir {
+              return Err(e);
+            }
+          }
+          Err(e) => return Err(e),
+        }
+      }
+      Ok(())
+    }
+    Err(err) => Err(err),
+  }
 }

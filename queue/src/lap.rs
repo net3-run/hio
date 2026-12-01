@@ -59,6 +59,10 @@ impl LapSkip {
   /// The ticket following `ticket`.
   #[inline]
   pub(crate) fn next(&self, ticket: u64) -> u64 {
+    // Power-of-two rings leave zero tail gap, so advancing is one increment.
+    if self.skip == 0 {
+      return ticket.wrapping_add(1);
+    }
     // Positions `cap..buf_cap` own no slot, so the last live position wraps
     // straight to position 0 of the next lap.
     let at_lap_end = (ticket & self.mask) + 1 == self.cap;

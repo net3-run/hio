@@ -14,7 +14,7 @@ use super::{Client, ReqDriver, Response};
 use crate::{
   auth::{SmolAuth, parse_url},
   error::{ReqError, Result},
-  h1::{HeaderRef, is_token, request_head},
+  h1::{HeadSpec, HeaderRef, is_token},
   h2::{H2Stream, is_bad_field},
   mid::{HeaderTarget, Mid, Next, RetryReq},
 };
@@ -511,34 +511,38 @@ pub(super) fn build_request<D: ReqDriver>(
   })
 }
 
-/// Encodes one HTTP/1.1 request head.
+/// Extracts the borrowed head specification of one HTTP/1.1 request.
 ///
-/// The field list borrows the request fields and the two synthesized values, so
-/// a request with N fields costs one vector of slices and no per-field copy.
-pub(super) fn h1_head<D: ReqDriver>(req: &Request<D>) -> Result<LocalBuf> {
+/// Returning a borrowed spec instead of a serialized buffer avoids a heap allocation
+/// and per-request authority string formatting on every exchange.
+pub(super) fn h1_head_spec<D: ReqDriver>(
+  req: &Request<D>,
+) -> HeadSpec<'_, impl Iterator<Item = (&str, &str)>> {
   let has_host = req
     .header_li
     .iter()
     .any(|pair| pair.name.eq_ignore_ascii_case("host"));
-  let host = (!has_host).then(|| authority_text(&req.auth));
-  let mut num = Buffer::new();
-  let len_text = req.body.len().map(|len| num.format(len));
-  let mut field_li: Vec<(&str, &str)> = Vec::with_capacity(4 + req.header_li.len());
-  if let Some(host) = &host {
-    field_li.push(("host", host.as_str()));
-  }
-  if let Some(len) = len_text {
-    field_li.push(("content-length", len));
-  }
-  for pair in &req.header_li {
+  let host = (!has_host).then(|| {
+    let port = (req.auth.port() != req.auth.scheme().default_port()).then_some(req.auth.port());
+    (req.auth.host(), port)
+  });
+  let content_len = req.body.len();
+  let field_li = req.header_li.iter().filter_map(|pair| {
     if pair.name.eq_ignore_ascii_case("content-length")
       || pair.name.eq_ignore_ascii_case("transfer-encoding")
     {
-      continue;
+      None
+    } else {
+      Some((pair.name.as_ref(), pair.val.as_ref()))
     }
-    field_li.push((pair.name.as_ref(), pair.val.as_ref()));
+  });
+  HeadSpec {
+    method: req.method.as_str(),
+    target: &req.target,
+    host,
+    content_len,
+    header_li: field_li,
   }
-  request_head(req.method.as_str(), &req.target, &field_li)
 }
 
 /// Whether a request carries `Connection: close`.

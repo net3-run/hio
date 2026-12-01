@@ -177,6 +177,7 @@ impl<D: ReqDriver> ClientBuilder<D> {
       #[cfg(feature = "tls")]
       tls,
       sweep_id: Cell::new(None),
+      hook_ready: Cell::new(false),
     });
     core.register_sweep();
     Ok(Client { core })

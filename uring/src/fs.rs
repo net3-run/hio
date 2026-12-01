@@ -34,7 +34,7 @@ use std::{
 
 use hio_posix::{
   err::{invalid_input, range_error, retry_eintr, retry_eintr_size},
-  fs::{MAX_OFF, TXT_PATH_NUL, path_to_cstring},
+  fs::{MAX_OFF, MkdirHost, TXT_PATH_NUL, mkdir_all_with, path_to_cstring},
 };
 use hio_slab::SlotKey;
 use hio_trait::{

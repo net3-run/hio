@@ -2,12 +2,12 @@
 
 use core::mem;
 
-use hio_buf::{IoBufMutExt, LocalBuf, LocalBufMut};
+use hio_buf::{IoBufMutExt, IoPair, LocalBuf, LocalBufMut, WriteRentExt};
 use hio_trait::{AsyncReadRent, AsyncWriteRent, ErrorKind, IoBuf, IoBufMut, IoError};
 
 use super::{
   TXT_BARE_LF,
-  encode::{write_head, write_request},
+  encode::{HeadSpec, encode_head_spec, write_head, write_request},
   head::{BodyMode, H1Cfg, Head},
   scan::{HeadScan, field_split, find_lf, has_bad_field_ctl},
 };
@@ -92,6 +92,12 @@ impl Recv {
   /// relative to [`Recv::data`], stays in place across a growth. `Ok(0)` means
   /// the stream reached its end.
   async fn fill<S: AsyncReadRent>(&mut self, io: &mut S, min_free: usize) -> Result<usize> {
+    // Reclaim consumed prefix capacity left after `split_to_frozen` once no
+    // response head slice still shares this backing block.
+    if self.buf.is_empty() && self.buf.cap() > 0 {
+      self.buf.clear();
+      self.pos = 0;
+    }
     if self.buf.buf_cap() - self.buf.len() < min_free {
       self.buf.reserve(min_free);
     }
@@ -163,6 +169,8 @@ pub struct H1Conn<S> {
   io: S,
   /// Pre-read window.
   recv: Recv,
+  /// Reusable scratch buffer for encoding outgoing request heads.
+  tx_buf: LocalBufMut,
   /// Parser limits.
   cfg: H1Cfg,
   /// Framing of the current body.
@@ -191,6 +199,7 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
     Self {
       io,
       recv: Recv::new(),
+      tx_buf: LocalBufMut::new(),
       cfg,
       mode: BodyMode::Empty,
       rem: 0,
@@ -423,6 +432,48 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
       }
       BodyMode::Chunked | BodyMode::Eof => Ok(None),
     }
+  }
+
+  /// Encodes one request head directly into the reusable scratch buffer, sends
+  /// it in full, and flushes the transport.
+  pub(crate) async fn send_head_with<'a, I>(&mut self, spec: HeadSpec<'a, I>) -> Result<()>
+  where
+    I: IntoIterator<Item = (&'a str, &'a str)>,
+  {
+    let mut buf = mem::take(&mut self.tx_buf);
+    buf.clear();
+    if let Err(err) = encode_head_spec(&mut buf, spec) {
+      self.tx_buf = buf;
+      return Err(err);
+    }
+    let (res, buf) = self.io.write_all(buf).await;
+    self.tx_buf = buf;
+    res?;
+    self.io.flush().await?;
+    Ok(())
+  }
+
+  /// Encodes one request head directly into the reusable scratch buffer, writes
+  /// head + body as a single scatter pair, and flushes the transport.
+  pub(crate) async fn send_request_with<'a, I, B: IoBuf>(
+    &mut self,
+    spec: HeadSpec<'a, I>,
+    body: B,
+  ) -> Result<()>
+  where
+    I: IntoIterator<Item = (&'a str, &'a str)>,
+  {
+    let mut buf = mem::take(&mut self.tx_buf);
+    buf.clear();
+    if let Err(err) = encode_head_spec(&mut buf, spec) {
+      self.tx_buf = buf;
+      return Err(err);
+    }
+    let (res, _, pair) = self.io.write_vec_all(IoPair::new(buf, body)).await;
+    self.tx_buf = pair.into_inner().0;
+    res?;
+    self.io.flush().await?;
+    Ok(())
   }
 
   /// Sends one encoded head and flushes it.

@@ -1,21 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| queue/mpmc_round_b1024 | hio-mpmc | 20.2 | crossbeam | 20.7 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 41.7 | crossbeam-seg | 52.8 | 1.3 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,891,135 | crossbeam-seg | 5,233,004 | 0.8 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 8,424,621 | crossbeam | 6,700,482 | 0.8 |
-| queue/one_round | hio-one | 2.1 | crossbeam | 20.7 | 10.1 |
-| queue/spsc_round_b1024 | hio-spsc | 5.2 | rtrb | 5.2 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 3.9 | crossbeam-seg | 52.9 | 13.6 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,044,063 | crossbeam-seg | 3,422,414 | 3.3 |
-| queue/spsc_xthread_b1024 | hio-spsc | 1,041,331 | rtrb | 842,495 | 0.8 |
-
 #### Linux x86_64 · 8 核
 
 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -31,22 +15,6 @@
 | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 32.6 | 8.9 |
 | queue/spsc_seg_xthread | hio-spsc-seg | 1,795,919 | crossbeam-seg | 3,913,346 | 2.2 |
 | queue/spsc_xthread_b1024 | hio-spsc | 1,235,568 | crossbeam | 1,003,806 | 0.8 |
-
-#### Linux x86_64 · 8 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| queue/mpmc_round_b1024 | hio-mpmc | 13 | crossbeam | 12.1 | 0.9 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 31 | crossbeam-seg | 33.1 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 10,703,947 | crossbeam-seg | 10,319,731 | 1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 15,843,168 | crossbeam | 8,733,747 | 0.6 |
-| queue/one_round | hio-one | 2.8 | crossbeam | 11.8 | 4.2 |
-| queue/spsc_round_b1024 | hio-spsc | 6.5 | rtrb | 6.5 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 4.4 | crossbeam-seg | 34.8 | 7.9 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 5,174,448 | crossbeam-seg | 4,494,552 | 0.9 |
-| queue/spsc_xthread_b1024 | hio-spsc | 13,143,991 | crossbeam | 715,523 | 0.1 |
 
 #### Linux x86_64 · 4 核
 
@@ -70,33 +38,49 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.8 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 28.6 | crossbeam-seg | 32.6 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,054,630 | crossbeam-seg | 2,125,487 | 0.7 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 8,188,141 | crossbeam | 3,295,631 | 0.4 |
-| queue/one_round | hio-one | 1.7 | crossbeam | 11.3 | 6.5 |
-| queue/spsc_round_b1024 | hio-spsc | 4.8 | rtrb | 4.1 | 0.8 |
-| queue/spsc_seg_round | hio-spsc-seg | 3.6 | crossbeam-seg | 32.4 | 8.9 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,139,397 | crossbeam-seg | 3,716,882 | 3.3 |
-| queue/spsc_xthread_b1024 | hio-spsc | 1,569,915 | crossbeam | 729,347 | 0.5 |
+| queue/mpmc_round_b1024 | hio-mpmc | 13 | crossbeam | 12.1 | 0.9 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 31 | crossbeam-seg | 33.1 | 1.1 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 10,703,947 | crossbeam-seg | 10,319,731 | 1 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 15,843,168 | crossbeam | 8,733,747 | 0.6 |
+| queue/one_round | hio-one | 2.8 | crossbeam | 11.8 | 4.2 |
+| queue/spsc_round_b1024 | hio-spsc | 6.5 | rtrb | 6.5 | 1 |
+| queue/spsc_seg_round | hio-spsc-seg | 4.4 | crossbeam-seg | 34.8 | 7.9 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 5,174,448 | crossbeam-seg | 4,494,552 | 0.9 |
+| queue/spsc_xthread_b1024 | hio-spsc | 13,143,991 | crossbeam | 715,523 | 0.1 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| queue/mpmc_round_b1024 | hio-mpmc | 31.2 | crossbeam | 32.3 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 46.8 | crossbeam-seg | 49.2 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,213,451 | crossbeam-seg | 3,262,889 | 0.8 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 4,831,453 | crossbeam | 5,463,895 | 1.1 |
-| queue/one_round | hio-one | 18.4 | crossbeam | 32 | 1.7 |
-| queue/spsc_round_b1024 | hio-spsc | 10.5 | rtrb | 10.8 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 12.3 | crossbeam-seg | 47.1 | 3.8 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,694,285 | crossbeam-seg | 4,498,372 | 2.7 |
-| queue/spsc_xthread_b1024 | hio-spsc | 781,162 | rtrb | 726,362 | 0.9 |
+| queue/mpmc_round_b1024 | hio-mpmc | 20.2 | crossbeam | 20.7 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 41.7 | crossbeam-seg | 52.8 | 1.3 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,891,135 | crossbeam-seg | 5,233,004 | 0.8 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 8,424,621 | crossbeam | 6,700,482 | 0.8 |
+| queue/one_round | hio-one | 2.1 | crossbeam | 20.7 | 10.1 |
+| queue/spsc_round_b1024 | hio-spsc | 5.2 | rtrb | 5.2 | 1 |
+| queue/spsc_seg_round | hio-spsc-seg | 3.9 | crossbeam-seg | 52.9 | 13.6 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,044,063 | crossbeam-seg | 3,422,414 | 3.3 |
+| queue/spsc_xthread_b1024 | hio-spsc | 1,041,331 | rtrb | 842,495 | 0.8 |
+
+#### Linux x86_64 · 8 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| queue/mpmc_round_b1024 | hio-mpmc | 12 | crossbeam | 11.8 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 28.1 | crossbeam-seg | 32.5 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 5,476,675 | crossbeam-seg | 2,603,475 | 0.5 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 7,517,033 | crossbeam | 3,509,044 | 0.5 |
+| queue/one_round | hio-one | 1.9 | crossbeam | 11.7 | 6.1 |
+| queue/spsc_round_b1024 | hio-spsc | 3.1 | rtrb | 4.3 | 1.4 |
+| queue/spsc_seg_round | hio-spsc-seg | 3.5 | crossbeam-seg | 32.5 | 9.3 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,153,514 | crossbeam-seg | 4,124,889 | 3.6 |
+| queue/spsc_xthread_b1024 | hio-spsc | 2,867,179 | crossbeam | 774,553 | 0.3 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -113,6 +97,22 @@
 | queue/spsc_seg_round | hio-spsc-seg | 61.5 | crossbeam-seg | 189.1 | 3.1 |
 | queue/spsc_seg_xthread | hio-spsc-seg | 5,337,969 | crossbeam-seg | 12,320,313 | 2.3 |
 | queue/spsc_xthread_b1024 | hio-spsc | 4,800,052 | rtrb | 4,081,719 | 0.9 |
+
+#### Linux aarch64 · 6 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| queue/mpmc_round_b1024 | hio-mpmc | 31.2 | crossbeam | 32.3 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 46.8 | crossbeam-seg | 49.2 | 1.1 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,213,451 | crossbeam-seg | 3,262,889 | 0.8 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 4,831,453 | crossbeam | 5,463,895 | 1.1 |
+| queue/one_round | hio-one | 18.4 | crossbeam | 32 | 1.7 |
+| queue/spsc_round_b1024 | hio-spsc | 10.5 | rtrb | 10.8 | 1 |
+| queue/spsc_seg_round | hio-spsc-seg | 12.3 | crossbeam-seg | 47.1 | 3.8 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,694,285 | crossbeam-seg | 4,498,372 | 2.7 |
+| queue/spsc_xthread_b1024 | hio-spsc | 781,162 | rtrb | 726,362 | 0.9 |
 
 ### macOS aarch64
 

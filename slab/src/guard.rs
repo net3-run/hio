@@ -5,7 +5,7 @@
 //! the rebuild never runs, so the token would leak its allocation. This guard
 //! runs the rebuild from its own drop unless the caller explicitly disarms it.
 
-use hio_trait::IoBuf;
+use hio_trait::{IoBuf, IoVecBuf, IoVecBufMut, UdpBatch, UdpBatchMut};
 
 /// Holds one raw value and restores it on drop unless disarmed.
 ///
@@ -114,3 +114,65 @@ fn drop_buf_raw<B: IoBuf>(raw: B::Raw) {
   // SAFETY: the guard restores a token produced by one un-restored split call.
   drop(unsafe { B::from_raw(raw) });
 }
+
+/// Generates a typed raw restore guard wrapping [`RawGuard`].
+macro_rules! raw_guard_kind {
+  (
+    $(#[$meta:meta])*
+    pub struct $name:ident<$trait:ident, $restore_fn:ident, $drop_fn:ident, $from_raw:ident>,
+    $new_doc:expr,
+    $restore_doc:expr
+  ) => {
+    $(#[$meta])*
+    pub struct $name<B: $trait>(RawGuard<<B as $trait>::Raw, fn(<B as $trait>::Raw)>);
+
+    impl<B: $trait> $name<B> {
+      #[doc = $new_doc]
+      #[inline]
+      pub unsafe fn new(raw: B::Raw) -> Self {
+        Self(RawGuard::new(raw, $drop_fn::<B> as fn(B::Raw)))
+      }
+
+      #[doc = $restore_doc]
+      #[inline]
+      pub unsafe fn $restore_fn(self) -> B {
+        // SAFETY: forwarded from this method's contract; the token is un-restored.
+        unsafe { B::$from_raw(self.0.disarm()) }
+      }
+    }
+
+    /// Rebuilds and drops one un-restored token on orphan cleanup.
+    fn $drop_fn<B: $trait>(raw: B::Raw) {
+      // SAFETY: the guard restores a token produced by one un-restored split call.
+      drop(unsafe { B::$from_raw(raw) });
+    }
+  };
+}
+
+raw_guard_kind!(
+  /// Restore guard for one scatter/gather readable vector decomposed into its raw token.
+  pub struct VecRawGuard<IoVecBuf, into_vec, drop_vec_raw, from_raw>,
+  "Wraps an un-restored token produced by `IoVecBuf::into_raw_vec`.\n\n# Safety\n\n`raw` must come from one `into_raw_vec` call on `B` that has not been restored yet.",
+  "Rebuilds the owned vector without running the drop guard.\n\n# Safety\n\nThe inner token must come from one matching split call and must not have been restored yet."
+);
+
+raw_guard_kind!(
+  /// Restore guard for one scatter/gather writable vector decomposed into its raw token.
+  pub struct VecMutRawGuard<IoVecBufMut, into_vec, drop_vec_mut_raw, from_raw>,
+  "Wraps an un-restored token produced by `IoVecBufMut::into_raw_mut_vec`.\n\n# Safety\n\n`raw` must come from one `into_raw_mut_vec` call on `B` that has not been restored yet.",
+  "Rebuilds the owned vector without running the drop guard.\n\n# Safety\n\nThe inner token must come from one matching split call and must not have been restored yet."
+);
+
+raw_guard_kind!(
+  /// Restore guard for one send datagram batch decomposed into its raw token.
+  pub struct BatchRawGuard<UdpBatch, into_batch, drop_batch_raw, from_raw_batch>,
+  "Wraps an un-restored token produced by `UdpBatch::into_raw_batch`.\n\n# Safety\n\n`raw` must come from one `into_raw_batch` call on `B` that has not been restored yet.",
+  "Rebuilds the owned batch without running the drop guard.\n\n# Safety\n\nThe inner token must come from one matching split call and must not have been restored yet."
+);
+
+raw_guard_kind!(
+  /// Restore guard for one receive datagram batch decomposed into its raw token.
+  pub struct BatchMutRawGuard<UdpBatchMut, into_batch, drop_batch_mut_raw, from_raw_mut_batch>,
+  "Wraps an un-restored token produced by `UdpBatchMut::into_raw_mut_batch`.\n\n# Safety\n\n`raw` must come from one `into_raw_mut_batch` call on `B` that has not been restored yet.",
+  "Rebuilds the owned batch without running the drop guard.\n\n# Safety\n\nThe inner token must come from one matching split call and must not have been restored yet."
+);

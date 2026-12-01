@@ -33,13 +33,22 @@ impl UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(pair) => pair,
         Err(err) => return (Err(err), buf),
       };
-      OpFuture::new(&self.inner, RecvOp { fd, fixed_idx, buf }).await
+      OpFuture::new(
+        &self.inner,
+        RecvOp {
+          fd_slot,
+          raw_fd,
+          fixed_idx,
+          buf,
+        },
+      )
+      .await
     }
   }
 
@@ -49,13 +58,22 @@ impl UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(pair) => pair,
         Err(err) => return (Err(err), buf),
       };
-      OpFuture::new(&self.inner, SendOp { fd, fixed_idx, buf }).await
+      OpFuture::new(
+        &self.inner,
+        SendOp {
+          fd_slot,
+          raw_fd,
+          fixed_idx,
+          buf,
+        },
+      )
+      .await
     }
   }
 

@@ -22,6 +22,7 @@ use hio_posix::{
     sock_leave_multicast_v4, sock_linger, sock_peer,
   },
 };
+use hio_slab::{VecMutRawGuard, VecRawGuard};
 use hio_trait::{
   BufResult, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut,
   SockKeepAlive, udp_empty_cap_err,
@@ -29,7 +30,6 @@ use hio_trait::{
 use libc::{EISCONN, MSG_DONTWAIT, MSG_PEEK, c_int, c_void, iovec, msghdr, recv, recvmsg, sendmsg};
 
 use crate::{
-  guard::{VecGuard, VecMutGuard},
   host::ReactorHost,
   net::{Sock, sock_target},
   op::{Attempt, Side, ready_op},
@@ -207,12 +207,15 @@ pub fn udp_recv_vec_from<'a, H: ReactorHost, B: IoVecBufMut>(
     let mut heap_li = Vec::new();
     let dst = iov_dst(vec_len, &mut stack, &mut heap_li);
     let (raw, wrote) = buf.into_raw_mut_vec(dst);
-    let guard = VecMutGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_mut_vec` call and is un-restored.
+    let guard = unsafe { VecMutRawGuard::<B>::new(raw) };
     if wrote > MAX_IOV_CNT {
-      return (Err(iov_limit_err()), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(iov_limit_err()), unsafe { guard.into_vec() });
     }
     let Ok(iov_cnt) = c_int::try_from(wrote) else {
-      return (Err(iov_limit_err()), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(iov_limit_err()), unsafe { guard.into_vec() });
     };
     let mut sa = SockAddrBuf::empty();
     // SAFETY: `msghdr` is a plain C structure that is valid when zeroed, and
@@ -242,7 +245,8 @@ pub fn udp_recv_vec_from<'a, H: ReactorHost, B: IoVecBufMut>(
       Attempt::raw(rc)
     })
     .await;
-    let mut out_buf = guard.restore();
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    let mut out_buf = unsafe { guard.into_vec() };
     match res {
       Ok(n) => {
         sa.set_len(msg.msg_namelen);
@@ -285,12 +289,15 @@ pub fn udp_send_vec_to<'a, H: ReactorHost, B: IoVecBuf>(
     let mut heap_li = Vec::new();
     let dst = iov_dst(vec_len, &mut stack, &mut heap_li);
     let (raw, wrote) = buf.into_raw_vec(dst);
-    let guard = VecGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_vec` call and is un-restored.
+    let guard = unsafe { VecRawGuard::<B>::new(raw) };
     if wrote > MAX_IOV_CNT {
-      return (Err(iov_limit_err()), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(iov_limit_err()), unsafe { guard.into_vec() });
     }
     let Ok(iov_cnt) = c_int::try_from(wrote) else {
-      return (Err(iov_limit_err()), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(iov_limit_err()), unsafe { guard.into_vec() });
     };
     let sa = SockAddrBuf::from_addr(addr);
     // SAFETY: `msghdr` is a plain C structure that is valid when zeroed, and
@@ -319,7 +326,8 @@ pub fn udp_send_vec_to<'a, H: ReactorHost, B: IoVecBuf>(
       Attempt::raw(rc)
     })
     .await;
-    (res, guard.restore())
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    (res, unsafe { guard.into_vec() })
   }
 }
 

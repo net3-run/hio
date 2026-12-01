@@ -252,10 +252,6 @@ impl Session for UnsendableClose {
     )
   }
 
-  async fn write_cipher_vec(&mut self, _pair: [PooledBuf; 2]) -> (IoResult<()>, [PooledBuf; 2]) {
-    panic!("a close notification uses one record")
-  }
-
   async fn flush_io(&mut self) -> IoResult<()> {
     Ok(())
   }

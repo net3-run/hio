@@ -2,6 +2,7 @@
 
 use hio_buf::{IoPair, LocalBuf, LocalBufMut, WriteRentExt};
 use hio_trait::{AsyncWriteRent, IoBuf};
+use itoa::Buffer;
 
 use super::{
   TXT_BAD_NAME, TXT_BAD_VALUE,
@@ -11,6 +12,77 @@ use crate::error::{ReqError, Result};
 
 /// Text of a rejected request target.
 const TXT_BAD_TARGET: &str = "invalid request target";
+
+/// Borrowed HTTP/1.1 request head specification for direct formatting into a reusable buffer.
+pub(crate) struct HeadSpec<'a, I> {
+  /// HTTP method token.
+  pub(crate) method: &'a str,
+  /// Origin-form request target.
+  pub(crate) target: &'a str,
+  /// Optional synthesized `host` header `(name, optional_port)`.
+  pub(crate) host: Option<(&'a str, Option<u16>)>,
+  /// Optional synthesized `content-length` value.
+  pub(crate) content_len: Option<u64>,
+  /// Forwarded caller headers (already filtered for conflicts).
+  pub(crate) header_li: I,
+}
+
+/// Writes one request line, optional synthesized `host` / `content-length`,
+/// and field iterator into `dst` with zero intermediate heap allocations.
+pub(crate) fn encode_head_spec<'a, I>(dst: &mut LocalBufMut, spec: HeadSpec<'a, I>) -> Result<()>
+where
+  I: IntoIterator<Item = (&'a str, &'a str)>,
+{
+  let HeadSpec {
+    method,
+    target,
+    host,
+    content_len,
+    header_li,
+  } = spec;
+  if !is_token(method.as_bytes()) {
+    return Err(ReqError::InvalidMethod);
+  }
+  if target.is_empty() || has_bad_ctl(target.as_bytes()) || target.as_bytes().contains(&b' ') {
+    return Err(ReqError::InvalidHeader(TXT_BAD_TARGET));
+  }
+  dst.put_slice(method.as_bytes());
+  dst.put_u8(b' ');
+  dst.put_slice(target.as_bytes());
+  dst.put_slice(b" HTTP/1.1\r\n");
+  let mut num = Buffer::new();
+  if let Some((host_name, port)) = host {
+    if has_bad_field_ctl(host_name.as_bytes()) {
+      return Err(ReqError::Smuggling(TXT_BAD_VALUE));
+    }
+    dst.put_slice(b"host: ");
+    dst.put_slice(host_name.as_bytes());
+    if let Some(port) = port {
+      dst.put_u8(b':');
+      dst.put_slice(num.format(port).as_bytes());
+    }
+    dst.put_slice(b"\r\n");
+  }
+  if let Some(len) = content_len {
+    dst.put_slice(b"content-length: ");
+    dst.put_slice(num.format(len).as_bytes());
+    dst.put_slice(b"\r\n");
+  }
+  for (name, val) in header_li {
+    if !is_token(name.as_bytes()) {
+      return Err(ReqError::InvalidHeader(TXT_BAD_NAME));
+    }
+    if has_bad_field_ctl(val.as_bytes()) {
+      return Err(ReqError::Smuggling(TXT_BAD_VALUE));
+    }
+    dst.put_slice(name.as_bytes());
+    dst.put_slice(b": ");
+    dst.put_slice(val.as_bytes());
+    dst.put_slice(b"\r\n");
+  }
+  dst.put_slice(b"\r\n");
+  Ok(())
+}
 
 /// Writes one request line and its fields into `dst`.
 ///
@@ -29,30 +101,16 @@ pub fn encode_request(
   target: &str,
   header_li: &[(&str, &str)],
 ) -> Result<()> {
-  if !is_token(method.as_bytes()) {
-    return Err(ReqError::InvalidMethod);
-  }
-  if target.is_empty() || has_bad_ctl(target.as_bytes()) || target.as_bytes().contains(&b' ') {
-    return Err(ReqError::InvalidHeader(TXT_BAD_TARGET));
-  }
-  dst.put_slice(method.as_bytes());
-  dst.put_u8(b' ');
-  dst.put_slice(target.as_bytes());
-  dst.put_slice(b" HTTP/1.1\r\n");
-  for &(name, val) in header_li {
-    if !is_token(name.as_bytes()) {
-      return Err(ReqError::InvalidHeader(TXT_BAD_NAME));
-    }
-    if has_bad_field_ctl(val.as_bytes()) {
-      return Err(ReqError::Smuggling(TXT_BAD_VALUE));
-    }
-    dst.put_slice(name.as_bytes());
-    dst.put_slice(b": ");
-    dst.put_slice(val.as_bytes());
-    dst.put_slice(b"\r\n");
-  }
-  dst.put_slice(b"\r\n");
-  Ok(())
+  encode_head_spec(
+    dst,
+    HeadSpec {
+      method,
+      target,
+      host: None,
+      content_len: None,
+      header_li: header_li.iter().copied(),
+    },
+  )
 }
 
 /// Encodes one request head into a fresh read-only buffer.

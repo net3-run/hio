@@ -279,6 +279,13 @@ impl MultiWait {
 }
 
 impl WaitReg for MultiWait {
+  type AsyncNode = WaitNode;
+
+  #[inline]
+  fn new_async_node() -> WaitNode {
+    WaitNode::new_async()
+  }
+
   unsafe fn reg_async(&self, node: &WaitNode, waker: &Waker) -> bool {
     let mut guard = self.inner.lock();
     if guard.closed {

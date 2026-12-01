@@ -18,9 +18,11 @@ use hio_trait::{
 };
 use libc::{AF_INET, AF_INET6, SOCK_CLOEXEC, SOCK_DGRAM, SOCK_NONBLOCK, SOCK_STREAM, socket};
 
+#[cfg(feature = "udp")]
+use super::sock::GSO_UNKNOWN;
 use super::{
   pool::UringBufPoolInner,
-  sock::{FIXED_SLOT_PROMOTE, FIXED_SLOT_READY, GSO_UNKNOWN},
+  sock::{FIXED_SLOT_PROMOTE, FIXED_SLOT_READY},
   *,
 };
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds", feature = "net"))]
@@ -66,6 +68,23 @@ impl UringDriver {
     }
     let fd = sock.cloned_fd()?;
     Ok((fd, self.promote_fixed(sock)))
+  }
+
+  /// Resolves descriptor slot, raw fd, and fixed slot without borrowing `DriverInner`.
+  ///
+  /// The caller must hold `&UringSock` until submission so `slot` remains live until
+  /// [`DriverInner::retain_fd`] runs inside the submission borrow.
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds", feature = "net"))]
+  #[inline]
+  pub(crate) fn sock_target_slot(&self, sock: &UringSock) -> IoResult<SockSlotTarget> {
+    if !sock.belongs_to(&self.inner) {
+      return Err(IoError::invalid_input(TXT_FOREIGN_SOCK));
+    }
+    let slot = sock.fd_slot();
+    if slot == NO_FD_SLOT {
+      return Err(closed_input());
+    }
+    Ok((slot, sock.fd_raw_unchecked(), self.promote_fixed(sock)))
   }
 
   /// Advances the promotion counter of `sock` and registers its reserved slot

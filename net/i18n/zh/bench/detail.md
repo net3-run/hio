@@ -1,22 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 79,462.3 | compio | 77,606 | 1 |
-| net/tcp_echo_64b | hio-throughput | 13,790.2 | monoio | 13,165.3 | 1 |
-| net/tcp_echo_mesh | hio | 47,233 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 874,536.4 | std | 460,791.8 | 0.5 |
-| net/tcp_pipe_64k | hio | 19,837,318 | monoio | 20,352,441 | 1 |
-| net/tcp_proxy_4k | hio | 31,790.7 | compio | 32,086.8 | 1 |
-| net/udp_batch_64 | hio | 493,163.3 | std | 615,661.2 | 1.2 |
-| net/udp_managed_64 | hio-managed | 383,021 | - | - | - |
-| net/udp_pingpong | hio | 12,178.5 | monoio | 11,847 | 1 |
-| net/uds_echo_64k | hio | 16,408,104 | monoio | 13,048,922 | 0.8 |
-
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -33,23 +16,6 @@
 | net/udp_managed_64 | hio-managed | 248,751 | - | - | - |
 | net/udp_pingpong | hio | 41,265.3 | monoio | 9,111 | 0.2 |
 | net/uds_echo_64k | hio | 13,893,724 | monoio | 11,440,362 | 0.8 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 118,255.1 | compio | 115,758.9 | 1 |
-| net/tcp_echo_64b | hio | 17,298.2 | monoio | 15,420.7 | 0.9 |
-| net/tcp_echo_mesh | hio | 25,644,012 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 1,560,320.8 | monoio | 1,131,553.2 | 0.7 |
-| net/tcp_pipe_64k | hio | 34,454,091 | monoio | 31,727,844 | 0.9 |
-| net/tcp_proxy_4k | hio | 47,399.8 | compio | 40,675.2 | 0.9 |
-| net/udp_batch_64 | hio | 568,640.6 | tokio | 785,013.4 | 1.4 |
-| net/udp_managed_64 | hio-managed | 1,256,673 | - | - | - |
-| net/udp_pingpong | hio | 17,249.3 | monoio | 13,679.3 | 0.8 |
-| net/uds_echo_64k | hio | 17,658,890 | monoio | 18,602,638 | 1.1 |
 
 #### Linux x86_64 · 4 核
 
@@ -74,35 +40,52 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 122,492.3 | compio | 63,775.4 | 0.5 |
-| net/tcp_echo_64b | hio-napi | 47,908 | tokio | 9,741.6 | 0.2 |
-| net/tcp_echo_mesh | hio | 87,435.8 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 558,363.6 | std | 179,635.5 | 0.3 |
-| net/tcp_pipe_64k | hio | 22,733,127 | monoio | 22,100,239 | 1 |
-| net/tcp_proxy_4k | hio | 139,476.3 | tokio | 24,637.2 | 0.2 |
-| net/udp_batch_64 | hio | 555,102.1 | std | 397,330.4 | 0.7 |
-| net/udp_managed_64 | hio-classic | 266,659.9 | - | - | - |
-| net/udp_pingpong | hio | 47,357.6 | monoio | 8,575.2 | 0.2 |
-| net/uds_echo_64k | hio | 13,216,063 | monoio | 12,681,700 | 1 |
+| net/tcp_conn_rate | hio | 118,255.1 | compio | 115,758.9 | 1 |
+| net/tcp_echo_64b | hio | 17,298.2 | monoio | 15,420.7 | 0.9 |
+| net/tcp_echo_mesh | hio | 25,644,012 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 1,560,320.8 | monoio | 1,131,553.2 | 0.7 |
+| net/tcp_pipe_64k | hio | 34,454,091 | monoio | 31,727,844 | 0.9 |
+| net/tcp_proxy_4k | hio | 47,399.8 | compio | 40,675.2 | 0.9 |
+| net/udp_batch_64 | hio | 568,640.6 | tokio | 785,013.4 | 1.4 |
+| net/udp_managed_64 | hio-managed | 1,256,673 | - | - | - |
+| net/udp_pingpong | hio | 17,249.3 | monoio | 13,679.3 | 0.8 |
+| net/uds_echo_64k | hio | 17,658,890 | monoio | 18,602,638 | 1.1 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 135,296.5 | compio | 137,247 | 1 |
-| net/tcp_echo_64b | hio-throughput | 22,864.7 | tokio | 22,728 | 1 |
-| net/tcp_echo_mesh | hio | 427,365.7 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 711,315.2 | monoio | 1,476,081.2 | 2.1 |
-| net/tcp_pipe_64k | hio | 26,153,670 | compio | 27,006,432 | 1 |
-| net/tcp_proxy_4k | hio | 58,950.8 | monoio | 46,253.5 | 0.8 |
-| net/udp_batch_64 | hio | 471,221 | tokio | 675,424.5 | 1.4 |
-| net/udp_managed_64 | hio-classic | 460,541.2 | - | - | - |
-| net/udp_pingpong | hio | 15,458.8 | monoio | 15,582 | 1 |
-| net/uds_echo_64k | hio | 13,917,198 | monoio | 13,782,037 | 1 |
+| net/tcp_conn_rate | hio | 79,462.3 | compio | 77,606 | 1 |
+| net/tcp_echo_64b | hio-throughput | 13,790.2 | monoio | 13,165.3 | 1 |
+| net/tcp_echo_mesh | hio | 47,233 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 874,536.4 | std | 460,791.8 | 0.5 |
+| net/tcp_pipe_64k | hio | 19,837,318 | monoio | 20,352,441 | 1 |
+| net/tcp_proxy_4k | hio | 31,790.7 | compio | 32,086.8 | 1 |
+| net/udp_batch_64 | hio | 493,163.3 | std | 615,661.2 | 1.2 |
+| net/udp_managed_64 | hio-managed | 383,021 | - | - | - |
+| net/udp_pingpong | hio | 12,178.5 | monoio | 11,847 | 1 |
+| net/uds_echo_64k | hio | 16,408,104 | monoio | 13,048,922 | 0.8 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| net/tcp_conn_rate | hio | 70,036 | compio | 63,985 | 0.9 |
+| net/tcp_echo_64b | hio-lowmem | 10,214.8 | monoio | 9,310.2 | 0.9 |
+| net/tcp_echo_mesh | hio | 72,734.3 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 627,198.8 | std | 164,984.5 | 0.3 |
+| net/tcp_pipe_64k | hio | 24,645,868 | monoio | 21,319,847 | 0.9 |
+| net/tcp_proxy_4k | hio | 25,023.8 | tokio | 23,906.5 | 1 |
+| net/udp_batch_64 | hio | 382,674.6 | std | 361,738.1 | 0.9 |
+| net/udp_managed_64 | hio-classic | 254,664.8 | - | - | - |
+| net/udp_pingpong | hio | 9,575 | monoio | 8,587.6 | 0.9 |
+| net/uds_echo_64k | hio | 11,252,140 | monoio | 11,911,817 | 1.1 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -120,6 +103,23 @@
 | net/udp_managed_64 | hio-classic | 4,098,288.6 | - | - | - |
 | net/udp_pingpong | hio | 159,699.7 | std | 162,675 | 1 |
 | net/uds_echo_64k | hio | 78,909,323 | tokio | 79,470,417 | 1 |
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| net/tcp_conn_rate | hio | 135,296.5 | compio | 137,247 | 1 |
+| net/tcp_echo_64b | hio-throughput | 22,864.7 | tokio | 22,728 | 1 |
+| net/tcp_echo_mesh | hio | 427,365.7 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 711,315.2 | monoio | 1,476,081.2 | 2.1 |
+| net/tcp_pipe_64k | hio | 26,153,670 | compio | 27,006,432 | 1 |
+| net/tcp_proxy_4k | hio | 58,950.8 | monoio | 46,253.5 | 0.8 |
+| net/udp_batch_64 | hio | 471,221 | tokio | 675,424.5 | 1.4 |
+| net/udp_managed_64 | hio-classic | 460,541.2 | - | - | - |
+| net/udp_pingpong | hio | 15,458.8 | monoio | 15,582 | 1 |
+| net/uds_echo_64k | hio | 13,917,198 | monoio | 13,782,037 | 1 |
 
 ### macOS aarch64
 

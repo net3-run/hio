@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 
 const PLATFORM_SUFFIX = {
     darwin: 'apple-darwin',
-    linux: 'unknown-linux-musl',
+    linux: 'unknown-linux-gnu',
     win32: 'pc-windows-msvc'
   },
   ARCH_PREFIX = { arm64: 'aarch64', x64: 'x86_64' },

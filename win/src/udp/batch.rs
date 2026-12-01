@@ -7,8 +7,7 @@ use std::{
   ptr,
 };
 
-use hio_slab::RawGuard;
-use hio_trait::{IoResult, IoSliceMutRaw, IoSliceRaw, UdpBatch, UdpBatchMut, UdpPktMeta};
+use hio_trait::{IoResult, IoSliceMutRaw, IoSliceRaw, UdpPktMeta};
 use windows_sys::Win32::Networking::WinSock::{
   MSG_TRUNC, SOCKADDR_STORAGE, SOCKET, WSABUF, WSAEWOULDBLOCK, WSAMSG, recvfrom, sendto,
 };
@@ -249,56 +248,4 @@ pub(super) fn send_batch_raw(
     }
   }
   Some(Ok(sent))
-}
-
-/// Guard that restores a decomposed send batch when it is orphaned.
-pub(super) type BatchRawGuard<B> =
-  hio_slab::RawGuard<<B as UdpBatch>::Raw, fn(<B as UdpBatch>::Raw)>;
-
-/// Guard that restores a decomposed receive batch when it is orphaned.
-pub(super) type BatchMutRawGuard<B> =
-  hio_slab::RawGuard<<B as UdpBatchMut>::Raw, fn(<B as UdpBatchMut>::Raw)>;
-
-/// Drop callback of one send batch.
-#[inline]
-fn batch_drop<B: UdpBatch>(raw: B::Raw) {
-  // SAFETY: the token comes from one un-restored `into_raw_batch` call and this
-  // drop is its only restore.
-  drop(unsafe { B::from_raw_batch(raw) });
-}
-
-/// Drop callback of one receive batch.
-#[inline]
-fn batch_mut_drop<B: UdpBatchMut>(raw: B::Raw) {
-  // SAFETY: the token comes from one un-restored `into_raw_mut_batch` call and
-  // this drop is its only restore.
-  drop(unsafe { B::from_raw_mut_batch(raw) });
-}
-
-/// Wraps one un-restored send-batch token.
-#[inline]
-pub(super) fn batch_guard_new<B: UdpBatch>(raw: B::Raw) -> BatchRawGuard<B> {
-  RawGuard::new(raw, batch_drop::<B> as fn(B::Raw))
-}
-
-/// Wraps one un-restored receive-batch token.
-#[inline]
-pub(super) fn batch_mut_guard_new<B: UdpBatchMut>(raw: B::Raw) -> BatchMutRawGuard<B> {
-  RawGuard::new(raw, batch_mut_drop::<B> as fn(B::Raw))
-}
-
-/// Rebuilds a send batch and disarms its guard.
-#[inline]
-pub(super) fn batch_guard_restore<B: UdpBatch>(guard: BatchRawGuard<B>) -> B {
-  // SAFETY: the token comes from one un-restored `into_raw_batch` call and this
-  // rebuild is its only restore.
-  unsafe { B::from_raw_batch(guard.disarm()) }
-}
-
-/// Rebuilds a receive batch and disarms its guard.
-#[inline]
-pub(super) fn batch_mut_guard_restore<B: UdpBatchMut>(guard: BatchMutRawGuard<B>) -> B {
-  // SAFETY: the token comes from one un-restored `into_raw_mut_batch` call and
-  // this rebuild is its only restore.
-  unsafe { B::from_raw_mut_batch(guard.disarm()) }
 }

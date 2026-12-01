@@ -42,13 +42,13 @@ pub(crate) fn async_sc() -> bool {
 
 /// Largest bound that still defaults to the SC wake protocol.
 ///
-/// A bounded end parks once per message when the peer is only one message ahead,
-/// which is what a small bound enforces, and a park costs about 50-58 ns of
-/// process-wide flush against the 7.5 ns a pair of `sc_fence` costs per message.
-/// The measured crossover sits at a bound of 14-17 messages; the default stays
-/// conservative below it, because losing 1.5x on a handoff costs more than
-/// missing the bulk win on a mid-size bound.
-pub(crate) const ASYNC_SC_MAX_BOUND: usize = 8;
+/// Cross-host measurements on Linux (`x86_64`, `aarch64`), macOS, and Windows
+/// show symmetric SC (`sc_fence` + zero-extra-fence `sc_fence_after_rmw` on x86)
+/// beating asymmetric `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`,
+/// ~1.5-2.5 us per park) even at `cap = 100`. Keeping `ASYNC_SC_MAX_BOUND = 256`
+/// keeps bounded async channels up to 256 slots on fast SC while leaving
+/// bulk-buffered (`cap > 256`) and unbounded channels on asymmetric barriers.
+pub(crate) const ASYNC_SC_MAX_BOUND: usize = 256;
 
 /// Wake protocol for a bounded async end of `cap` slots.
 ///

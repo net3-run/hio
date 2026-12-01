@@ -1,4 +1,10 @@
 use std::mem::MaybeUninit;
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+use std::{
+  cell::RefCell,
+  os::fd::{OwnedFd, RawFd},
+  rc::Rc,
+};
 
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use hio_slab::SlotKey;
@@ -20,6 +26,8 @@ use crate::cancel::{MAX_RW_LEN, complete_send};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::cancel::{complete_recv, res_ok};
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+use crate::uring::DriverInner;
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use crate::uring::abi::Sqe;
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use crate::uring::abi::op_code::OP_SEND;
@@ -29,8 +37,10 @@ use crate::uring::abi::op_code::{OP_RECV, OP_SHUTDOWN};
 /// Receive of one contiguous buffer.
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) struct RecvOp<B: IoBufMut> {
-  /// Connected descriptor, shared with the handle.
-  pub(crate) fd: SharedFd,
+  /// Connected descriptor slot, retained inside `submit_in`.
+  pub(crate) fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  pub(crate) raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   pub(crate) fixed_idx: Option<u32>,
   /// Destination buffer.
@@ -47,19 +57,28 @@ impl<B: IoBufMut> UringOp for RecvOp<B> {
     OP_RECV
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
+    inner.retain_fd(self.fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), self.fd_slot, self.raw_fd);
     let (raw, ptr, cap) = self.buf.into_raw_mut();
     // The kernel field is 32 bits wide, so a larger buffer is offered its
     // representable prefix.
     let len = cap.min(MAX_RW_LEN) as u32;
-    let sqe = Sqe::prep_recv(self.fd.as_raw_fd(), ptr, len, 0, key.encode())
-      .with_maybe_fixed(self.fixed_idx);
+    let sqe =
+      Sqe::prep_recv(fd.as_raw_fd(), ptr, len, 0, key.encode()).with_maybe_fixed(self.fixed_idx);
     // SAFETY: `raw` is the token of the matching split call and is un-restored.
-    (sqe, (unsafe { BufRawGuard::new(raw) }, self.fd))
+    (sqe, (unsafe { BufRawGuard::new(raw) }, fd))
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.1.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
@@ -76,8 +95,10 @@ impl<B: IoBufMut> UringOp for RecvOp<B> {
 /// Send of one contiguous buffer.
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 pub(crate) struct SendOp<B: IoBuf> {
-  /// Connected descriptor, shared with the handle.
-  pub(crate) fd: SharedFd,
+  /// Connected descriptor slot, retained inside `submit_in`.
+  pub(crate) fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  pub(crate) raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   pub(crate) fixed_idx: Option<u32>,
   /// Source buffer.
@@ -94,18 +115,27 @@ impl<B: IoBuf> UringOp for SendOp<B> {
     OP_SEND
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
+    inner.retain_fd(self.fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), self.fd_slot, self.raw_fd);
     let (raw, ptr, len) = self.buf.into_raw();
     let len = len.min(MAX_RW_LEN) as u32;
     // `MSG_NOSIGNAL` keeps a closed peer from raising `SIGPIPE` in the loop.
-    let sqe = Sqe::prep_send(self.fd.as_raw_fd(), ptr, len, MSG_NOSIGNAL, key.encode())
+    let sqe = Sqe::prep_send(fd.as_raw_fd(), ptr, len, MSG_NOSIGNAL, key.encode())
       .with_maybe_fixed(self.fixed_idx);
     // SAFETY: `raw` is the token of the matching split call and is un-restored.
-    (sqe, (unsafe { BufRawGuard::new(raw) }, self.fd))
+    (sqe, (unsafe { BufRawGuard::new(raw) }, fd))
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.1.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {

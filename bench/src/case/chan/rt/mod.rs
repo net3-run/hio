@@ -126,11 +126,11 @@ pub(crate) trait RtLibMc: RtLib {
 /// Emits the shared async `send`/`recv` bodies of one flavour.
 macro_rules! rt_ops {
   () => {
-    #[inline]
+    #[inline(always)]
     async fn send<T: Send + Unpin + 'static>(tx: &Self::Tx<T>, item: T) {
       tx.send(item).await.unwrap();
     }
-    #[inline]
+    #[inline(always)]
     async fn recv<T: Send + Unpin + 'static>(rx: &Self::Rx<T>) -> Option<T> {
       rx.recv().await.ok()
     }
@@ -140,11 +140,11 @@ macro_rules! rt_ops {
 /// Emits the shared async bodies of a flavour whose futures need pinning.
 macro_rules! rt_pin_ops {
   () => {
-    #[inline]
+    #[inline(always)]
     async fn send<T: Send + Unpin + 'static>(tx: &Self::Tx<T>, item: T) {
       pin!(tx.send(item)).await.unwrap();
     }
-    #[inline]
+    #[inline(always)]
     async fn recv<T: Send + Unpin + 'static>(rx: &Self::Rx<T>) -> Option<T> {
       pin!(rx.recv()).await.ok()
     }

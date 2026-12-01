@@ -21,8 +21,8 @@ const TXT_LOCAL = 'local',
   TRIPLE_MAC_X64 = 'x86_64-apple-darwin',
   TRIPLE_WIN_ARM = 'aarch64-pc-windows-msvc',
   TRIPLE_WIN_X64 = 'x86_64-pc-windows-msvc',
-  TRIPLE_LINUX_ARM = 'aarch64-unknown-linux-musl',
-  TRIPLE_LINUX_X64 = 'x86_64-unknown-linux-musl',
+  TRIPLE_LINUX_ARM = 'aarch64-unknown-linux-gnu',
+  TRIPLE_LINUX_X64 = 'x86_64-unknown-linux-gnu',
   // Canonical Rust target triple of a host whose configuration names none.
   tripleDerive = (distro, tag_li = []) => {
     if (distro === 'macos') {

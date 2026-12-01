@@ -97,7 +97,8 @@ impl<B: IoVecBufMut> UringOp for ReadVecAtOp<B> {
     let (guard, table, written) =
       stage_iov::<PooledIovMut, _>(pool, seg_cnt, use_inline, slot_ctx_ptr, |dst_li| {
         let (raw, written) = buf.into_raw_mut_vec(dst_li);
-        (VecMutRawGuard::new(raw), written)
+        // SAFETY: `raw` is the token of the matching `into_raw_mut_vec` call and is un-restored.
+        (unsafe { VecMutRawGuard::new(raw) }, written)
       });
     let sqe = Sqe::prep_readv_at(
       fd.as_raw_fd(),
@@ -192,7 +193,8 @@ impl<B: IoVecBuf> UringOp for WriteVecAtOp<B> {
     let (guard, table, written) =
       stage_iov::<PooledIov, _>(pool, seg_cnt, use_inline, slot_ctx_ptr, |dst_li| {
         let (raw, written) = buf.into_raw_vec(dst_li);
-        (VecRawGuard::new(raw), written)
+        // SAFETY: `raw` is the token of the matching `into_raw_vec` call and is un-restored.
+        (unsafe { VecRawGuard::new(raw) }, written)
       });
     let sqe = Sqe::prep_writev_at(
       fd.as_raw_fd(),

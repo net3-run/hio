@@ -1,18 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.2 | 1 |
-| slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.6 | 1.1 |
-| slab/gen_insert_remove | hio-gen | 4.5 | slotmap | 3.1 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.4 | 0.8 |
-| slab/insert_remove | hio-slab | 13.1 | slab | 3.5 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.8 | slotmap | 1.4 | 0.5 |
-
 #### Linux x86_64 · 8 核
 
 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -25,19 +12,6 @@
 | slab/gen_lookup_hot | hio-gen | 1.6 | slotmap | 1.2 | 0.8 |
 | slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 |
 | slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.2 | 0.5 |
-
-#### Linux x86_64 · 8 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 3.9 | slab | 3.8 | 1 |
-| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.7 | 1.1 |
-| slab/gen_insert_remove | hio-gen | 5.2 | slab | 3.4 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1.9 | slotmap | 1.7 | 0.9 |
-| slab/insert_remove | hio-slab | 12.4 | slab | 3.6 | 0.3 |
-| slab/lookup_hot | hio-slab | 3 | slab | 1.6 | 0.5 |
 
 #### Linux x86_64 · 4 核
 
@@ -58,27 +32,40 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
-| slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-| slab/gen_insert_remove | hio-gen | 6.7 | slab | 2.8 | 0.4 |
-| slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.1 | 0.7 |
-| slab/insert_remove | hio-slab | 8.8 | slab | 2.8 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.3 | slotmap | 1.1 | 0.5 |
+| slab/dense_insert_remove | hio-dense | 3.9 | slab | 3.8 | 1 |
+| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.7 | 1.1 |
+| slab/gen_insert_remove | hio-gen | 5.2 | slab | 3.4 | 0.7 |
+| slab/gen_lookup_hot | hio-gen | 1.9 | slotmap | 1.7 | 0.9 |
+| slab/insert_remove | hio-slab | 12.4 | slab | 3.6 | 0.3 |
+| slab/lookup_hot | hio-slab | 3 | slab | 1.6 | 0.5 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.8 | 1.2 |
-| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.4 | 0.9 |
-| slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.4 | 0.7 |
-| slab/insert_remove | hio-slab | 10.7 | slotmap | 3 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
+| slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.2 | 1 |
+| slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.6 | 1.1 |
+| slab/gen_insert_remove | hio-gen | 4.5 | slotmap | 3.1 | 0.7 |
+| slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.4 | 0.8 |
+| slab/insert_remove | hio-slab | 13.1 | slab | 3.5 | 0.3 |
+| slab/lookup_hot | hio-slab | 2.8 | slotmap | 1.4 | 0.5 |
+
+#### Linux x86_64 · 8 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| slab/dense_insert_remove | hio-dense | 3.5 | slab | 2.7 | 0.8 |
+| slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.3 | 1 |
+| slab/gen_insert_remove | hio-gen | 3.3 | slab | 2.9 | 0.9 |
+| slab/gen_lookup_hot | hio-gen | 1.3 | slotmap | 1.1 | 0.8 |
+| slab/insert_remove | hio-slab | 8.3 | slab | 2.7 | 0.3 |
+| slab/lookup_hot | hio-slab | 2 | slotmap | 1.1 | 0.6 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -92,6 +79,19 @@
 | slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
 | slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
 | slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
+
+#### Linux aarch64 · 6 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.8 | 1.2 |
+| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.4 | 0.9 |
+| slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 | 0.7 |
+| slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.4 | 0.7 |
+| slab/insert_remove | hio-slab | 10.7 | slotmap | 3 | 0.3 |
+| slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
 
 ### macOS aarch64
 

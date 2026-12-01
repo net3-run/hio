@@ -34,10 +34,6 @@ pub struct Stats {
   pub read_inflight_pauses: u64,
   /// Times the inflight budget ran out and the ring reported itself empty.
   pub read_inflight_exhausted: u64,
-  /// Times the producer entered the full-ring grace ladder.
-  pub push_grace_calls: u64,
-  /// Grace iterations spent in that ladder.
-  pub push_grace_steps: u64,
   /// Times the consumer's `start_read` probed the cursor.
   pub read_start_calls: u64,
   /// Times the cached view said empty, forcing an `Acquire` load of the
@@ -105,8 +101,6 @@ thread_local! {
   static READ_INFLIGHT_CALLS: Cell<u64> = const { Cell::new(0) };
   static READ_INFLIGHT_PAUSES: Cell<u64> = const { Cell::new(0) };
   static READ_INFLIGHT_EXHAUSTED: Cell<u64> = const { Cell::new(0) };
-  static PUSH_GRACE_CALLS: Cell<u64> = const { Cell::new(0) };
-  static PUSH_GRACE_STEPS: Cell<u64> = const { Cell::new(0) };
   static READ_START_CALLS: Cell<u64> = const { Cell::new(0) };
   static READ_START_EMPTY: Cell<u64> = const { Cell::new(0) };
   static READ_START_EMPTY_CONFIRMED: Cell<u64> = const { Cell::new(0) };
@@ -145,8 +139,6 @@ pub fn take() -> Stats {
     read_inflight_calls: READ_INFLIGHT_CALLS.with(|c| c.replace(0)),
     read_inflight_pauses: READ_INFLIGHT_PAUSES.with(|c| c.replace(0)),
     read_inflight_exhausted: READ_INFLIGHT_EXHAUSTED.with(|c| c.replace(0)),
-    push_grace_calls: PUSH_GRACE_CALLS.with(|c| c.replace(0)),
-    push_grace_steps: PUSH_GRACE_STEPS.with(|c| c.replace(0)),
     read_start_calls: READ_START_CALLS.with(|c| c.replace(0)),
     read_start_empty: READ_START_EMPTY.with(|c| c.replace(0)),
     read_start_empty_confirmed: READ_START_EMPTY_CONFIRMED.with(|c| c.replace(0)),
@@ -208,18 +200,6 @@ pub fn record_read_inflight(pauses: u32, exhausted: bool) {
   if exhausted {
     bump(&READ_INFLIGHT_EXHAUSTED, 1);
   }
-}
-
-/// Records one entry into the producer's full-ring grace ladder.
-#[inline]
-pub fn record_push_grace_call() {
-  bump(&PUSH_GRACE_CALLS, 1);
-}
-
-/// Records one grace iteration of that ladder.
-#[inline]
-pub fn record_push_grace_step() {
-  bump(&PUSH_GRACE_STEPS, 1);
 }
 
 /// Records one `start_read` probe of the cursor.

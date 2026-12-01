@@ -195,12 +195,17 @@ impl RawRing {
     if self.sq_published == self.cached_sq_head && wait_nr == 0 && !self.needs_cq_flush() {
       return Ok(0);
     }
+    let sqpoll = self.setup_flag & IORING_SETUP_SQPOLL != 0;
     let mut submitted = 0usize;
     loop {
-      let before_head = self.refresh_sq_head();
+      let before_head = if sqpoll {
+        self.refresh_sq_head()
+      } else {
+        self.cached_sq_head
+      };
       let to_submit = self.sq_published.wrapping_sub(before_head);
-      match self.enter_once(to_submit, wait_nr, timeout) {
-        Ok(_) => {}
+      let entered = match self.enter_once(to_submit, wait_nr, timeout) {
+        Ok(n) => n,
         Err(err) if err.raw_os_error() == Some(libc::ETIME) => {
           // A timeout only ends the wait; the shared head records exactly what
           // the kernel consumed before it started waiting.
@@ -208,11 +213,20 @@ impl RawRing {
           submitted += after_head.wrapping_sub(before_head) as usize;
           return Ok(submitted);
         }
-        // The shared head already reflects whatever the kernel consumed, so a
-        // failed enter leaves the next call perfectly in sync.
-        Err(err) => return Err(err),
-      }
-      let after_head = self.refresh_sq_head();
+        // Refresh the shared head even on error so an interrupted enter that still
+        // consumed SQEs keeps `cached_sq_head` accurate for non-SQPOLL rings.
+        Err(err) => {
+          self.refresh_sq_head();
+          return Err(err);
+        }
+      };
+      let after_head = if sqpoll {
+        self.refresh_sq_head()
+      } else {
+        let head = before_head.wrapping_add(entered as u32);
+        self.cached_sq_head = head;
+        head
+      };
       let accepted = after_head.wrapping_sub(before_head) as usize;
       submitted += accepted;
       let pending_now = self.sq_published.wrapping_sub(after_head);

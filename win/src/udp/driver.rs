@@ -2,6 +2,7 @@
 
 use std::{future::Future, net::SocketAddr, ptr};
 
+use hio_slab::{BatchMutRawGuard, BatchRawGuard};
 use hio_trait::{
   BufResult, Domain, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, UdpBatch,
   UdpBatchMut, UdpDriver, UdpPktMeta, check_udp_batch_cap, check_udp_cap,
@@ -20,8 +21,7 @@ use windows_sys::Win32::Networking::WinSock::{
 
 use super::{
   batch::{
-    BATCH_MAX, META_ZERO, batch_guard_new, batch_guard_restore, batch_mut_guard_new,
-    batch_mut_guard_restore, recv_batch_raw, recv_from_raw, send_batch_raw, send_to_raw, try_call,
+    BATCH_MAX, META_ZERO, recv_batch_raw, recv_from_raw, send_batch_raw, send_to_raw, try_call,
   },
   cmsg::{CTRL_WORD_CNT, put_u32_cmsg},
   offload::{get_sock_opt_u32, ignore_opt_unsupported, is_gso_err, uso_supported},
@@ -318,16 +318,17 @@ impl UdpDriver for WinDriver {
       let mut slice_li = [IoSliceMutRaw::EMPTY; BATCH_MAX];
       let mut meta_li = [META_ZERO; BATCH_MAX];
       let (raw_token, cnt) = batch.into_raw_mut_batch(&mut slice_li[..want]);
-      let guard = batch_mut_guard_new::<B>(raw_token);
+      // SAFETY: `raw_token` is the token of the matching `into_raw_mut_batch` call and is un-restored.
+      let guard = unsafe { BatchMutRawGuard::<B>::new(raw_token) };
       if cnt == 0 {
         // SAFETY: `guard` owns the only token produced by the decomposition.
-        return (Ok(0), batch_mut_guard_restore::<B>(guard));
+        return (Ok(0), unsafe { guard.into_batch() });
       }
       // One empty slot would consume a datagram without delivering it, so the
       // whole batch is refused before the first system call.
       if let Err(err) = check_udp_batch_cap(slice_li[..cnt].iter().map(|slot| slot.len)) {
         // SAFETY: `guard` owns the only token produced by the decomposition.
-        return (Err(err), batch_mut_guard_restore::<B>(guard));
+        return (Err(err), unsafe { guard.into_batch() });
       }
       let fun = self
         .inner()
@@ -339,7 +340,7 @@ impl UdpDriver for WinDriver {
       // trip through the completion port entirely.
       if let Some(res) = recv_batch_raw(raw, fun, &slice_li[..cnt], &mut meta_li[..cnt]) {
         // SAFETY: `guard` owns the only token produced by the decomposition.
-        let mut batch = batch_mut_guard_restore::<B>(guard);
+        let mut batch = unsafe { guard.into_batch() };
         return match res {
           Ok(n) => {
             // SAFETY: `n` datagrams were written into the first `n` slots, and
@@ -376,7 +377,7 @@ impl UdpDriver for WinDriver {
           }
           // SAFETY: `owner` owns the only token produced by the decomposition,
           // and it has not been restored yet.
-          let mut batch = batch_mut_guard_restore::<B>(owner);
+          let mut batch = unsafe { owner.into_batch() };
           // SAFETY: the first slot holds the datagram the completion reported
           // and the drain filled `total - 1` more with their own lengths.
           unsafe { batch.set_batch_len(&meta_li[..total]) };
@@ -384,7 +385,7 @@ impl UdpDriver for WinDriver {
         }
         Err(err) => {
           // SAFETY: `owner` owns the only token produced by the decomposition.
-          let batch = batch_mut_guard_restore::<B>(owner);
+          let batch = unsafe { owner.into_batch() };
           (Err(err), batch)
         }
       }
@@ -409,14 +410,15 @@ impl UdpDriver for WinDriver {
       let mut slice_li = [IoSliceRaw::EMPTY; BATCH_MAX];
       let mut addr_li = [META_ZERO.addr; BATCH_MAX];
       let (raw_token, cnt) = batch.into_raw_batch(&mut slice_li[..want], &mut addr_li[..want]);
-      let guard = batch_guard_new::<B>(raw_token);
+      // SAFETY: `raw_token` is the token of the matching `into_raw_batch` call and is un-restored.
+      let guard = unsafe { BatchRawGuard::<B>::new(raw_token) };
       if cnt == 0 {
         // SAFETY: `guard` owns the only token produced by the decomposition.
-        return (Ok(0), batch_guard_restore::<B>(guard));
+        return (Ok(0), unsafe { guard.into_batch() });
       }
       if let Some(res) = send_batch_raw(raw, &slice_li[..cnt], &addr_li[..cnt]) {
         // SAFETY: `guard` owns the only token produced by the decomposition.
-        let batch = batch_guard_restore::<B>(guard);
+        let batch = unsafe { guard.into_batch() };
         return (res, batch);
       }
       let win = SendWindow {
@@ -440,12 +442,12 @@ impl UdpDriver for WinDriver {
           }
           // SAFETY: `owner` owns the only token produced by the decomposition,
           // and it has not been restored yet.
-          let batch = batch_guard_restore::<B>(owner);
+          let batch = unsafe { owner.into_batch() };
           (Ok(total), batch)
         }
         Err(err) => {
           // SAFETY: `owner` owns the only token produced by the decomposition.
-          let batch = batch_guard_restore::<B>(owner);
+          let batch = unsafe { owner.into_batch() };
           (Err(err), batch)
         }
       }
