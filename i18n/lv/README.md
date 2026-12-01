@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Tīkla un bufera ērtie interfeisi
+### Jauni interfeisi
 
 `hio::tcp` fasādē pievienoti ērti funkciju, kas balstās uz pašlaik aktīvo kodolu, izvairoties no manuāla `NetCore` izveidošanas:
 

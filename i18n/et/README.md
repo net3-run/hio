@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Võrgu ja puhveri mugavliidesed
+### Uus liides
 
 `hio::tcp` faasadis lisati mugavad funktsioonid, mis põhinevad kehtival runtime tuumal, ilma et peaks käsitsi looma `NetCore`-i:
 

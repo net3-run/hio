@@ -7,9 +7,9 @@ Fiecare scenă listează doar implementarea cea mai rapidă hio și cel mai bun 
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 fire de execuție)
+#### Linux x86_64 · 4 nuclee · model 1
 
-Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: io_uring. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 fire de execuție)
+#### Linux x86_64 · 8 nuclee · model 1
 
-Amprentă `6bb0a9a510efe1e5`. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
+Reactor de evenimente: io_uring. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Amprentă `6bb0a9a510efe1e5`. Unitatea de timp: nanosecunde (ns); factor de acce
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 fire de execuție)
+#### Linux x86_64 · 8 nuclee · model 2
 
-Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: io_uring. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 fire de execuție)
+#### Linux x86_64 · 4 nuclee · model 2
 
-Amprentă `6bb0a9a510efe1e5`. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
+Reactor de evenimente: io_uring. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Amprentă `6bb0a9a510efe1e5`. Unitatea de timp: nanosecunde (ns); factor de acce
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 fire de execuție)
+#### Linux x86_64 · 8 nuclee · model 3
 
-Amprentă `6bb0a9a510efe1e5`. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
+Reactor de evenimente: io_uring. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Amprentă `6bb0a9a510efe1e5`. Unitatea de timp: nanosecunde (ns); factor de acce
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 fire de execuție)
+#### Linux aarch64 · 6 nuclee
 
-Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: io_uring. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 fir de execuție)
+#### Linux aarch64 · 1 nucleu
 
-Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: epoll. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Amprentă `5d47bc22b8f87ccc`. Unitatea de durată: nanosecunde (ns); raportul de
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 fire de execuție)
+#### macOS aarch64 · 12 nuclee · model 1
 
-Amprentă `fee69f207e93cb19`. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
+Reactor de evenimente: kqueue. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Amprentă `fee69f207e93cb19`. Unitatea de timp: nanosecunde (ns); factor de acce
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 fire de execuție)
+#### macOS aarch64 · 12 nuclee · model 2
 
-Amprentă `6e5bf46d2703a44c`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: kqueue. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Amprentă `6e5bf46d2703a44c`. Unitatea de durată: nanosecunde (ns); raportul de
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 fire de execuție)
+#### Windows x86_64 · 8 nuclee
 
-Amprentă `7dd5c63a85c3f911`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: iocp. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Amprentă `7dd5c63a85c3f911`. Unitatea de durată: nanosecunde (ns); raportul de
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 fire de execuție)
+#### Windows aarch64 · 8 nuclee
 
-Amprentă `7dd5c63a85c3f911`. Unitatea de durată: nanosecunde (ns); raportul de accelerare = durata mediană a concurenților / durata mediană a hio.
+Reactor de evenimente: iocp. Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurenților / timpul median al hio.
 
 | Scenă | Implementarea cea mai rapidă hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |

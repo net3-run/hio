@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Rûberên hêsanî yên tor û buffer
+### Rûniştimanê Nû
 
 Fasadê `hio::tcp` fonksiyonên hêsanî yên li ser bingeha navendê ya niha zêde dike, ji afirandina destî ya `NetCore` derbas dibe:
 

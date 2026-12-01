@@ -7,9 +7,9 @@ En cada escenario solo se lista la implementación más rápida de hio y el mejo
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 hilos)
+#### Linux x86_64 · 4 núcleos · modelo 1
 
-Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: io_uring. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de acelera
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 hilos)
+#### Linux x86_64 · 8 núcleos · modelo 1
 
-Huella `6bb0a9a510efe1e5`. Unidad de tiempo: nanosegundos (ns); factor de aceleración = tiempo mediano del competidor / tiempo mediano de hio.
+Reactor de eventos: io_uring. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Huella `6bb0a9a510efe1e5`. Unidad de tiempo: nanosegundos (ns); factor de aceler
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 hilos)
+#### Linux x86_64 · 8 núcleos · modelo 2
 
-Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: io_uring. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de acelera
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 hilos)
+#### Linux x86_64 · 4 núcleos · modelo 2
 
-Huella `6bb0a9a510efe1e5`. Unidad de tiempo: nanosegundos (ns); factor de aceleración = tiempo mediano del competidor / tiempo mediano de hio.
+Reactor de eventos: io_uring. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Huella `6bb0a9a510efe1e5`. Unidad de tiempo: nanosegundos (ns); factor de aceler
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 hilos)
+#### Linux x86_64 · 8 núcleos · modelo 3
 
-Huella `6bb0a9a510efe1e5`. Unidad de tiempo: nanosegundos (ns); factor de aceleración = tiempo mediano del competidor / tiempo mediano de hio.
+Reactor de eventos: io_uring. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Huella `6bb0a9a510efe1e5`. Unidad de tiempo: nanosegundos (ns); factor de aceler
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 hilos)
+#### Linux aarch64 · 6 núcleos
 
-Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: io_uring. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de acelera
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 hilo)
+#### Linux aarch64 · 1 núcleo
 
-Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: epoll. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Huella `5d47bc22b8f87ccc`. Unidad de tiempo: nanosegundos (ns); ratio de acelera
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 hilos)
+#### macOS aarch64 · 12 núcleos · modelo 1
 
-Huella `fee69f207e93cb19`. Unidad de tiempo: nanosegundos (ns); factor de aceleración = tiempo mediano del competidor / tiempo mediano de hio.
+Reactor de eventos: kqueue. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Huella `fee69f207e93cb19`. Unidad de tiempo: nanosegundos (ns); factor de aceler
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 hilos)
+#### macOS aarch64 · 12 núcleos · modelo 2
 
-Huella `6e5bf46d2703a44c`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: kqueue. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Huella `6e5bf46d2703a44c`. Unidad de tiempo: nanosegundos (ns); ratio de acelera
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 hilos)
+#### Windows x86_64 · 8 núcleos
 
-Huella `7dd5c63a85c3f911`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: iocp. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Huella `7dd5c63a85c3f911`. Unidad de tiempo: nanosegundos (ns); ratio de acelera
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 hilos)
+#### Windows aarch64 · 8 núcleos
 
-Huella `7dd5c63a85c3f911`. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de los competidores / tiempo mediano de hio.
+Reactor de eventos: iocp. Unidad de tiempo: nanosegundos (ns); ratio de aceleración = tiempo mediano de la competencia / tiempo mediano de hio.
 
 | Escenario | Implementación más rápida de hio | Tiempo mediano de hio | Mejor competidor | Tiempo mediano del competidor | Factor de aceleración |
 | --- | --- | ---: | --- | ---: | ---: |

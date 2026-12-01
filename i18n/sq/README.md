@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Interfaqet e shkurtuara për rrjetin dhe buferizimin
+### Interface e re
 
 Fasadja `hio::tcp` shton funksione të reja të bazuara në bërthamën aktuale, duke u liruar nga krijimi manual i `NetCore`:
 
