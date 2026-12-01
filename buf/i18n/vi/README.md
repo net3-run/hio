@@ -443,3 +443,7 @@ Không có `std`, `BufError` vẫn chuyển được sang `hio_trait::IoError`, 
 ### Lỗi
 
 `BufError` có ba biến thể `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` và `OffsetOverflow { off, delta }`. Khi bật `std`, chuyển đổi sang `io::Error` thống nhất ánh xạ đến `InvalidInput`; mọi tổ hợp đặc tính đều chuyển được sang `hio_trait::IoError`.
+
+## Chi tiết đánh giá hiệu năng
+
+${ ./bench/detail.md }

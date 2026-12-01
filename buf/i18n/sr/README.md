@@ -443,3 +443,7 @@ fn main() {
 ### Грешке
 
 `BufError` има три варијанте: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` и `OffsetOverflow { off, delta }`. Када је `std` укључено, конверзија у `io::Error` се мапира на `InvalidInput`; у било којој комбинацији карактеристика може се конвертовати у `hio_trait::IoError`.
+
+## Detalji procene performansi
+
+${ ./bench/detail.md }

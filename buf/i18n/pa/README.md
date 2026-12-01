@@ -443,3 +443,7 @@ fn main() {
 ### ਏਰਰ
 
 `BufError` ਦੇ ਤਿੰਨ ਵੇਰੀਐਂਟ ਨੇ: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ਅਤੇ `OffsetOverflow { off, delta }`। `std` ਚਾਲੂ ਹੋਣ 'ਤੇ `io::Error` ਵਿੱਚ ਬਦਲਣਾ ਸਿੱਧਾ `InvalidInput` 'ਤੇ ਮੈਪ ਹੁੰਦਾ ਹੈ; ਕਿਸੇ ਵੀ ਫ਼ੀਚਰ ਜੋੜ 'ਤੇ `hio_trait::IoError` ਵਿੱਚ ਬਦਲਿਆ ਜਾ ਸਕਦਾ ਹੈ।
+
+## ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ ਦੇ ਵੇਰਵੇ
+
+${ ./bench/detail.md }

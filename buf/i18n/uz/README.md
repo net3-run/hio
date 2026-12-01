@@ -443,3 +443,7 @@ Ixtiyoriy `bytes` bog'liqligi yoqilganda, `ByteBuf` o'zgarmas `Bytes` ni qoplayd
 ### Xatolar
 
 `BufError` uch xil variantga ega: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` va `OffsetOverflow { off, delta }`. `std` yoqilganda `io::Error` ga konversiya yagona `InvalidInput` ga xaritalanadi; istalgan xususiyat kombinatsiyasida ham `hio_trait::IoError` ga aylantirish mumkin.
+
+## Ish samaradorligi baholash tafsilotlari
+
+${ ./bench/detail.md }

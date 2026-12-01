@@ -443,3 +443,7 @@ Default e `std` enabled; off kaa e `#![no_std]` + `alloc` ma compile, `aarch64-u
 ### ତ୍ରୁଟି
 
 `BufError` e `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` aru `OffsetOverflow { off, delta }` teju variant. `std` enabled eile `io::Error` ma conversion unified e `InvalidInput` ma map; ehi feature combination ma `hio_trait::IoError` ma convert hoi sakata.
+
+## ପ୍ରଦର୍ଶନ ପରୀକ୍ଷା ବିସ୍ତୃତ ବିବରଣୀ
+
+${ ./bench/detail.md }

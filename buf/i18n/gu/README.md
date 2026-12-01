@@ -443,3 +443,7 @@ fn main() {
 ### એરર
 
 `BufError` માં ત્રણ વેરિયન્ટ છે: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` અને `OffsetOverflow { off, delta }`. `std` સક્રિય હોય ત્યારે `io::Error` માં રૂપાંતરણ `InvalidInput` પર એકસમાન મેપ થાય છે; કોઈપણ ફીચર કોમ્બિનેશનમાં `hio_trait::IoError` માં રૂપાંતરિત થઈ શકે છે.
+
+## પ્રદર્શન મૂલ્યાંકનની વિગતો
+
+${ ./bench/detail.md }

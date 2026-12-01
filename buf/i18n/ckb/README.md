@@ -443,3 +443,7 @@ fn main() {
 ### هەڵەکان
 
 `BufError` سێ جۆر هەیە: `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` و `OffsetOverflow { off, delta }`. کاتی `std` چالاکبوو، گەڕانەوەی `io::Error` بە ڕێک ڕادەگەڕێتەوە بۆ `InvalidInput`؛ لە هەر کۆبونەوەیەکی تایبەتمەندییەوە دەکرێت بۆ `hio_trait::IoError` بگەڕێتەوە.
+
+## وردەکارییەکانی هەڵسەنگاندنی کارایی
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ fn main() {
 ### Помилки
 
 `BufError` має три варіанти: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` та `OffsetOverflow { off, delta }`. При увімкненому `std` перетворення в `io::Error` уніфіковано мапується в `InvalidInput`; при будь-якій комбінації особливостей конвертується в `hio_trait::IoError`.
+
+## Деталі оцінки продуктивності
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ Son `std` kan `BufError` steeds na `hio_trait::IoError` omskryf word; slegs die 
 ### Foute
 
 `BufError` het drie variante: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` en `OffsetOverflow { off, delta }`. Met `std` aktiveer word die omskrywing na `io::Error` uniform na `InvalidInput` gekaart; onder enige eienskapkombinasie kan dit na `hio_trait::IoError` omskryf word.
+
+## Prestasie-evaluasiedetail
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ fn main() {
 ### エラー
 
 `BufError` には `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }`、`OffsetOverflow { off, delta }` の 3 変体がある。`std` を有効時に `io::Error` への変換は一律 `InvalidInput` にマッピングされる。任意のフィーチャ組合せで `hio_trait::IoError` へ変換可能。
+
+## 性能評価明細
+
+${ ./bench/detail.md }

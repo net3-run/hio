@@ -443,3 +443,7 @@ Gan `std`, is féidir `BufError` fós a thionchar go `hio_trait::IoError`; níl 
 ### Earráidí
 
 Tá trí athróg ag `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` agus `OffsetOverflow { off, delta }`. Le `std` i ngníomh, máipíonn an tionchar go `io::Error` go `InvalidInput` go hiomlán; faoi chomhcheangal gnéithe ar bith, is féidir é a thionchar go `hio_trait::IoError`.
+
+## Mionsonraí Mheasúnaithe Fheidhmiúlachta
+
+${ ./bench/detail.md }

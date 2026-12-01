@@ -443,3 +443,7 @@ fn main() {
 ### خاتالىق
 
 `BufError` نىڭ `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` بىلەن `OffsetOverflow { off, delta }` دىن ئىبارەت ئۈچ ۋارىيانتى بار。`std` قوزغىتىلغاندا `io::Error` غا ئايلاندۇرۇلۇپ، بىرلىككە كەلتۈرۈلۈپ `InvalidInput` غا تەڭشىلىدۇ؛ ھەر قانداق ئىقتىدار بىرىكمىسىدە `hio_trait::IoError` غا ئايلاندۇرۇشقا بولىدۇ。
+
+## ئىقتىدار باھالاش تەپسىلاتى
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ Aukerako `bytes` dependentzia gaituta dagoenean, `ByteBuf`-ek `Bytes` aldaezina 
 ### Erroreak
 
 `BufError`-rek hiru balio desberdin ditu: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` eta `OffsetOverflow { off, delta }`. `std` aktibatuta dagoenean, `io::Error`-ra bikoizketak `InvalidInput`-era batzen dute; edozein ezaugarri konbinazioan `hio_trait::IoError`-ra bikoitu daiteke.
+
+## Gaitasun-ebalio xehemena
+
+${ ./bench/detail.md }

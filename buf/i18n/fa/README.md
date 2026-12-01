@@ -443,3 +443,7 @@ fn main() {
 ### خطاها
 
 `BufError` سه تنوع دارد: `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` و `OffsetOverflow { off, delta }`. با فعال بودن `std`، تبدیل به `io::Error` یکتا به `InvalidInput` نگاشت می‌شود؛ در هر ترکیب ویژگی‌ها به `hio_trait::IoError` قابل تبدیل است.
+
+## جزئیات ارزیابی عملکرد
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ Default olaraq `std` aktivdir; söndürüldükdə `#![no_std]` + `alloc` ilə ko
 ### Xəta
 
 `BufError`-da üç variant var: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` və `OffsetOverflow { off, delta }`. `std` aktiv olanda `io::Error`-a çevrilmə birlikdə `InvalidInput`-a xəritələnir; istənilən xüsusiyyət kombinasiyasında `hio_trait::IoError`-a çevrilmə mümkün.
+
+## Performans qiymətləndirmə detalları
+
+${ ./bench/detail.md }

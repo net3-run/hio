@@ -443,3 +443,7 @@ Default enable `std`; ເມື່ອ disable ແລ້ວ compile ດ້ວຍ 
 ### Error
 
 `BufError` ມີ 3 variants: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ແລະ `OffsetOverflow { off, delta }`. ເມື່ອ enable `std` ກໍ convert ເປັນ `io::Error` ແລະ map ເຖິງ `InvalidInput`; ຕາເກືອ feature combination ແຕ່ລະຕາເກືອສາມາດ convert ເປັນ `hio_trait::IoError` ໄດ້.
+
+## ລາຍລັອກການປະເມີນປະສິດທິພາບ
+
+${ ./bench/detail.md }

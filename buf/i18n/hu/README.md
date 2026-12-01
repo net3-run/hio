@@ -443,3 +443,7 @@ Alapértelmezett `std`; kikapcsolva `#![no_std]` + `alloc`-lal fordul, `aarch64-
 ### Hibák
 
 A `BufError` három variánsa: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` és `OffsetOverflow { off, delta }`. `std` kapcsolása esetén az `io::Error`-ra való átalakítás egyetletesen `InvalidInput`-ra képezi; bármilyen kapcsoló kombinációban `hio_trait::IoError`-ra is alakítható.
+
+## Teljesítmény-értékelés részletei
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ Bila `std`, `BufError` bado inaweza kubadilishwa kuwa `hio_trait::IoError`, ni m
 ### Makosa
 
 `BufError` ina mabadili mitatu: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, na `OffsetOverflow { off, delta }`. Wakati wa `std` kuwa imewashwa, mabadiliko ya `io::Error` husambazwa kwa usawa kwenye `InvalidInput`; kwenye mchanganyiko wowote wa sifa inaweza kubadilishwa kuwa `hio_trait::IoError`.
+
+## Maelezo ya Tathmini ya Utendaji
+
+${ ./bench/detail.md }

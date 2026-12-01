@@ -443,3 +443,7 @@ Munurinn er einungis upprunabú: fyrra byggir eigin hvolfblokk, seinni nýtir þ
 ### Villur
 
 `BufError` hefur þrjá breytinga: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`. Þegar `std` er virkt, umskipt í `io::Error` mappið einbeint til `InvalidInput`; í hvaða eiginleikablasmi sem er má umskipt í `hio_trait::IoError`.
+
+## Smáatriði um framkomumat
+
+${ ./bench/detail.md }

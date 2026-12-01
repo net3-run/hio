@@ -443,3 +443,7 @@ fn main() {
 ### 錯誤
 
 `BufError` 有 `CapOverflow { cap }`、`SliceOutOfBound { start, end, limit }` 與 `OffsetOverflow { off, delta }` 三個變體。啟用 `std` 時轉換為 `io::Error` 統一映射到 `InvalidInput`；任何特性組合下都可轉換為 `hio_trait::IoError`。
+
+## 效能評測明細
+
+${ ./bench/detail.md }

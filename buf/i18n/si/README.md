@@ -443,3 +443,7 @@ Default `std` enabled; disabled විට `#![no_std]` + `alloc` compile කර�
 ### දෝෂ
 
 `BufError` `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` variants 3ක් ඇත. `std` enabled විට `io::Error` conversion `InvalidInput` ට unified mapping; any feature combination වලදී `hio_trait::IoError` වෙත convert කළ හැක.
+
+## කාර්ය සාධන මැනීමේ විස්තර
+
+${ ./bench/detail.md }

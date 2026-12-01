@@ -443,3 +443,7 @@ Bê `std`, `BufError` hê dikare bibe `hio_trait::IoError`, tenê veguherîna `s
 ### Şêl
 
 `BufError` sê guhêr e: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` û `OffsetOverflow { off, delta }`. Dema `std` çalak be, veguherîna bo `io::Error` bi yek-çewra ve `InvalidInput` dixe; di her kombînasyona taybetmendî de dikare bibe `hio_trait::IoError`.
+
+## Hûrgelên Nirxandina Performansê
+
+${ ./bench/detail.md }

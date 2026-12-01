@@ -443,3 +443,7 @@ fn main() {
 ### الأخطاء
 
 لـ`BufError` ثلاثة متغيّرات: `CapOverflow { cap }` و`SliceOutOfBound { start, end, limit }` و`OffsetOverflow { off, delta }`. عند تفعيل `std` يُحوَّل إلى `io::Error` موحّدًا إلى `InvalidInput`؛ وفي أيّ تركيبة ميزات يمكن تحويله إلى `hio_trait::IoError`.
+
+## تفاصيل تقييم الأداء
+
+${ ./bench/detail.md }

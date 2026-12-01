@@ -443,3 +443,7 @@ Default เปิด `std`; ปิดแล้ว compile ด้วย `#![no_st
 ### Error
 
 `BufError` มี 3 variant: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` กับ `OffsetOverflow { off, delta }`. เปิด `std` แล้ว convert เป็น `io::Error` mapping ทั้งหมดไป `InvalidInput`; ทุก feature combination convert เป็น `hio_trait::IoError` ได้
+
+## รายละเอียดการประเมินประสิทธิภาพ
+
+${ ./bench/detail.md }

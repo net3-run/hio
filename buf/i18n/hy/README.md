@@ -443,3 +443,7 @@ fn main() {
 ### Սխալներ
 
 `BufError`-ն ունի `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` և `OffsetOverflow { off, delta }` երեք տարման ձև։ `std` միացված լինելիս `io::Error`-ի փոխարկումը միատեսակ համապատասխանում է `InvalidInput`-ի, ցանկացած հատկությունների համադրության դեպքում կարող է փոխարկվել `hio_trait::IoError`։
+
+## Արտադրողականության գնահատման մանրամասներ
+
+${ ./bench/detail.md }

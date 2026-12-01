@@ -443,3 +443,7 @@ fn main() {
 ### ስህተቶች
 
 `BufError` `CapOverflow { cap }`፣ `SliceOutOfBound { start, end, limit }` እና `OffsetOverflow { off, delta }` ሦስት ቅጥጥር አሉት። `std` ሲገፋ ወደ `io::Error` ማስተካከያ በአንድነት ወደ `InvalidInput` ይገናኛል፤ በማንኛውም ጥቅሳት ጥምረት ወደ `hio_trait::IoError` ሊቀየር ይችላል።
+
+## የፍጥነት ምርመራ ዝርዝር
+
+${ ./bench/detail.md }

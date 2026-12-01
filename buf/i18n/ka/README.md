@@ -443,3 +443,7 @@ fn main() {
 ### შეცდომები
 
 `BufError` სამი ვარიანტს აცვლის: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` და `OffsetOverflow { off, delta }`. `std`-ის ჩართვისას `io::Error`-ში კონვერტაცია ზუსტად `InvalidInput`-ზე აბმება; ნებისმიერი თვისებების კომბინაციისას `hio_trait::IoError`-ში კონვერტაცია შესაძლებელია.
+
+## პერფორმანსის შეფასების დეტალები
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ Utan `std` kan `BufError` framleis omgangast til `hio_trait::IoError`, berre `st
 ### Feil
 
 `BufError` har tre variantar: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`. Med `std` slått on, omgang til `io::Error` mapper samla til `InvalidInput`; under kva som helst eigarkombinasjon kan omgangast til `hio_trait::IoError`.
+
+## Ytreutprøving – detaljar
+
+${ ./bench/detail.md }

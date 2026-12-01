@@ -443,3 +443,7 @@ Bez `std` `BufError` joprojām var pārrakstīt uz `hio_trait::IoError`, tikai `
 ### Kļūdas
 
 `BufError` trīs varianti: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` un `OffsetOverflow { off, delta }`. Ar `std` iespējots, pārrakstīšana uz `io::Error` vienoti atbilst `InvalidInput`; ar jebkuru funkciju kombināciju var pārrakstīt uz `hio_trait::IoError`.
+
+## Snieguma izvērtēšanas sīkratījums
+
+${ ./bench/detail.md }

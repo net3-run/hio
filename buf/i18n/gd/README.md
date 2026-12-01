@@ -443,3 +443,7 @@ Gun `std`, faodaidh `BufError` fhathast tionndadh gu `hio_trait::IoError`; chan 
 ### Mearachdan
 
 Tha trì eadar-dhealachaidhean aig `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` is `OffsetOverflow { off, delta }`. Nuair a tha `std` air a chur an gnìomh, tha tionndadh gu `io::Error` a' mapadh gu `InvalidInput` gu coitcheann; fo gach co-mheas feart, faodaidh e tionndadh gu `hio_trait::IoError`.
+
+## Mion-fhiosrachadh air measadh coileanaidh
+
+${ ./bench/detail.md }

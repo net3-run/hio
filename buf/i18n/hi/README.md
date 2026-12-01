@@ -443,3 +443,7 @@ fn main() {
 ### एरर
 
 `BufError` में `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` व `OffsetOverflow { off, delta }` तीन variants हैं। `std` enabled पर `io::Error` में convert करने पर सब `InvalidInput` पर map; किसी भी feature combo में `hio_trait::IoError` में convert हो सकता है।
+
+## प्रदर्शन मूल्यांकन विवरण
+
+${ ./bench/detail.md }

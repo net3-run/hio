@@ -443,3 +443,7 @@ Optional `bytes` dependency enable ചെയ്താൽ, `ByteBuf` immutable `B
 ### Errors
 
 `BufError`-ന് `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ഉം `OffsetOverflow { off, delta }` എന്ന മൂന്ന് വേരിയന്റുകളുണ്ട്. `std` എനബിൾ ആകെ `io::Error`-ലേക്കുള്ള കൺവേർഷൻ `InvalidInput`-ലേക്ക് യൂണിഫോം മാപ്പ് ചെയ്യുന്നു; ഏത് ഫീച്ചർ കോമ്പിനേഷനിലും `hio_trait::IoError`-ലേക്ക് കൺവേർട്ട് ചെയ്യാം.
+
+## പ്രകർഷണ വിലയിരുത്തൽ വിശദാംശങ്ങൾ
+
+${ ./bench/detail.md }

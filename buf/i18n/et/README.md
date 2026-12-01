@@ -443,3 +443,7 @@ Vaikimisi `std` on lubatud; puhtutamisel kompileeritakse `#![no_std]` + `alloc`-
 ### Vead
 
 `BufError` kolm varianti: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ja `OffsetOverflow { off, delta }`. `std` lubamisel teisendatakse `io::Error`-iks ühtselt `InvalidInput`-ile; mistahes tunnuste kombinatsioonil saab teisendada `hio_trait::IoError`-iks.
+
+## Jõudluse hindamise üksikasjad
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ fn main() {
 ### Σφάλματα
 
 Το `BufError` έχει τρεις variant: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` και `OffsetOverflow { off, delta }`. Με `std` ενεργοποιημένο, η μετατροπή σε `io::Error` mapping-άρει ομοιόμορφα σε `InvalidInput`· σε οποιοδήποτε features combination μπορεί να μετατραπεί σε `hio_trait::IoError`.
+
+## Λεπτομέρειες αξιολόγησης απόδοσης
+
+${ ./bench/detail.md }

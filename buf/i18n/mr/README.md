@@ -443,3 +443,7 @@ fn main() {
 ### चूक
 
 `BufError` मध्ये तीन व्हेरिएंट्स आहेत: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` व `OffsetOverflow { off, delta }`. `std` सुरू असताना `io::Error` मध्ये रूपांतर `InvalidInput` वर एकसुरत होतो; कोणत्याही फीचर संयोगांत `hio_trait::IoError` मध्ये रूपांतर उपलब्ध आहे.
+
+## कार्यप्रदर्शन मूल्यांकन तपशील
+
+${ ./bench/detail.md }

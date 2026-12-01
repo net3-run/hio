@@ -443,3 +443,7 @@ Heb `std`, mae `BufError` yn dal yn gallu trawsnewid i `hio_trait::IoError`; dim
 ### Gwallau
 
 Mae tair amrywiaeth i `BufError`: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`. Pan fo `std` wedi'i galluogi, mae trawsnewid i `io::Error` yn mapio i `InvalidInput` yn unedig; mae'n gallu trawsnewid i `hio_trait::IoError` o dan unrhyw gyfuniad nodweddion.
+
+## Manyllion Gwerthusiad Perfformiad
+
+${ ./bench/detail.md }

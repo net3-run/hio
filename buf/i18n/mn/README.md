@@ -443,3 +443,7 @@ fn main() {
 ### Алдаа
 
 `BufError` нь `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` болон `OffsetOverflow { off, delta }` гэсэн гурван хувилбартай. `std`-ийг идэвхжүүлбэл `io::Error`-д хувиргах нь нэгдэн `InvalidInput`-д зэрэгт; ямар ч онцлогын хослол дор `hio_trait::IoError`-д хувиргах боломжтой.
+
+## Бүтээмжийн шалгалтын дэлгэрэнгүй
+
+${ ./bench/detail.md }

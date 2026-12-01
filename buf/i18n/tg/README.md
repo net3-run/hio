@@ -443,3 +443,7 @@ fn main() {
 ### Хатоҳо
 
 `BufError` се вариант дорад: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ва `OffsetOverflow { off, delta }`. Ҳангоми фаъол шудани `std`, табдил ба `io::Error` ба `InvalidInput` якҷоя мувофиқат мекунад; дар ҳар гуна таркиби хусусиятҳо ба `hio_trait::IoError` табдил дода мешавад.
+
+## Муфассалоти баҳодиҳии самаранокӣ
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ fn main() {
 ### ত্ৰুটি
 
 `BufError`-ত `CapOverflow { cap }`,`SliceOutOfBound { start, end, limit }` আৰু `OffsetOverflow { off, delta }` তিনিটা ভেৰিয়েণ্ট আছে।`std` সক্রিয় কৰিলে `io::Error`-লৈ ট্ৰান্সফৰ্ম একেবাৰে `InvalidInput`-লৈ মেপ কৰে;যিকোনো ফিচাৰ সংমিশ্ৰণত `hio_trait::IoError`-লৈ ট্ৰান্সফৰ্ম সম্ভৱ।
+
+## কাৰ্যক্ষমতা মূল্যানক বিবৰণ
+
+${ ./bench/detail.md }

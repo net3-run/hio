@@ -443,3 +443,7 @@ Sen `std`, `BufError` segue podendo converterse a `hio_trait::IoError`; só a co
 ### Erros
 
 `BufError` ten tres variantes: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` e `OffsetOverflow { off, delta }`. Cando está activado `std`, a conversión a `io::Error` mapea sempre a `InvalidInput`; en calquera combinación de características pode converterse a `hio_trait::IoError`.
+
+## Detalle da avaliación de rendemento
+
+${ ./bench/detail.md }

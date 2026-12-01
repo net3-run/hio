@@ -443,3 +443,7 @@ fn main() {
 ### ایررز
 
 `BufError` کے تین ویرینٹس ہیں: `CapOverflow { cap }`، `SliceOutOfBound { start, end, limit }` اور `OffsetOverflow { off, delta }`۔ `std` فعال ہونے پر `io::Error` میں کنورژن یکجا طور پر `InvalidInput` پر ماپ ہوتی ہے؛ کسی بھی فیچر کمبو میں `hio_trait::IoError` میں کنورژن ممکن ہے۔
+
+## کارکردگی کے جائزے کی تفصیل
+
+${ ./bench/detail.md }

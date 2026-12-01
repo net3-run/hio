@@ -443,3 +443,7 @@ fn main() {
 ### తప్పులు
 
 `BufError` `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` అనే మూడు వేరియంట్‌లను కలిగి ఉంది. `std` ఎనేబుల్‌ అయితే `io::Error`లో మార్పిడి యూనిఫామ్‌గా `InvalidInput`కు మ్యాప్‌ అవుతుంది; ఏ ఫీచర్‌ కంబినేషన్‌లోనైనా `hio_trait::IoError`గా మార్చవచ్చు.
+
+## పనితీరు మూల్యాంకనం వివరాలు
+
+${ ./bench/detail.md }

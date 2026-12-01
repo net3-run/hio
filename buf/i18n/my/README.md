@@ -443,3 +443,7 @@ default တွင် `std` ကို enable လုပ်ထားပြီး၊
 ### Errors
 
 `BufError` တွင် `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }`, `OffsetOverflow { off, delta }` ဆိုသည့် variant ၃ မျိုးရှိသည်。`std` enable လုပ်ထားလျှင် `io::Error` သို့ convert လုပ်ရာတွင် `InvalidInput` သို့ တစ်တန်းတည်း map လုပ်ပြီး၊ feature combination မည်မျှတွင်မဆို `hio_trait::IoError` သို့ convert လုပ်နိုင်သည်。
+
+## စွမ်းရည် သုံးသပ်ချက် အသေးစိတ်
+
+${ ./bench/detail.md }

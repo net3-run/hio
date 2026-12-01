@@ -443,3 +443,7 @@ fn main() {
 ### ত্রুটি
 
 `BufError`-এ তিনটি ভ্যারিয়েন্ট:`CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ও `OffsetOverflow { off, delta }`।`std` সক্রিয় হলে `io::Error`-এ কনভার্সন সর্বত্র `InvalidInput`-এ ম্যাপ হয়; যেকোনো ফিচার কম্বিনেশনে `hio_trait::IoError`-এ রূপান্তর সম্ভব।
+
+## পারফরম্যান্স মূল্যায়ন বিস্তারিত
+
+${ ./bench/detail.md }

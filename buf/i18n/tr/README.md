@@ -443,3 +443,7 @@ Varsayılan olarak `std` etkindir; kapatıldığında `#![no_std]` + `alloc` ile
 ### Hata
 
 `BufError`'ın `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ve `OffsetOverflow { off, delta }` olmak üzere üç varyantı vardır. `std` etkinse `io::Error` dönüşümü birleşik olarak `InvalidInput`'a eşlenir; herhangi bir özellik kombinasyonunda `hio_trait::IoError`'a dönüştürülebilir.
+
+## Performans Değerlendirmesi Detayları
+
+${ ./bench/detail.md }

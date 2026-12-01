@@ -443,3 +443,7 @@ Default `std` enable; off गर्यो भने `#![no_std]` + `alloc` म�
 ### त्रुटि
 
 `BufError` मा `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` र `OffsetOverflow { off, delta }` तीन variants छन्।`std` enable गर्दा `io::Error` मा conversion unified `InvalidInput` मा map गर्छ; any feature combination मा `hio_trait::IoError` मा convert गर्न सकिन्छ।
+
+## प्रदर्शन परीक्षण विवरण
+
+${ ./bench/detail.md }
