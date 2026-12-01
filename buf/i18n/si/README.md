@@ -396,6 +396,7 @@ Complete runnable demo [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: දෘශ්‍ය දිග, කොටස් ප්‍රමාණය, පංතිය සහ දිග සකස් කිරීම。
 - `as_slice` / `as_mut_slice` / `set_len`: දෘශ්‍ය බයිට සහ `unsafe` දිග සකස් කිරීම。
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: full block uninitialized views සහ first byte address, `len` truncation වලට ලක් නොවේ; headroom/tailroom retain කරන callers `len` zero විට arbitrary offset address කර සිටිය හැක, base address cache කරන අවශ්‍යතාව නොමැත.
+- `open_mut`: ඉල්ලීමට අනුව දෘශ්‍ය දිග `offset + need` දක්වා වර්ධනය කර ලිවිය හැකි ඛණ්ඩයක් ආපසු ලබා දෙයි; සම්පූර්ණයෙන් අරඹයාණය සම්පූර්ණ වූ ඛණ්ඩවල නැවත ශුන්‍යකරණය අපේක්ෂා නොකරයි; අරඹයාණය රහිත දෘශ්‍යයක් හරහා ලිවීමෙන් පූර්ණ ඛණ්ඩ ව්‍යාකෘතිය බිඳ වැටුණු අවස්ථාවේදී පමණක් අවසානයේ ලිවීම නොවූ ආරෝපණය ඉල්ලීමට අනුව ශුන්‍ය පුරවයි.
 - `freeze`: දෘශ්‍ය බයිට `LocalBuf` බවට කැටි කරන අතර, ශීර්ෂය අභිරුචි මුදා හැරීමේ ආපසු ඇමතුමක් සහිත කොටස් ශීර්ෂයකට මාරු කෙරේ; තටාක හැන්ඩල් සියල්ල මුදා හැරුවද, අවසන් දර්ශනය විනාශ වන විට කොටස නිවැරදි පිටු-කොටස් ප්‍රදේශයට ආපසු එවන අතර, හිස් අගය කෙලින්ම ආපසු දෙනු ලැබේ。
 - `IoBuf`, `IoBufMut` සහ `SetLen` ක්‍රියාත්මක කෙරේ; `PooledRaw` ටෝකනය සම්පූර්ණ කොටස දරයි。
 

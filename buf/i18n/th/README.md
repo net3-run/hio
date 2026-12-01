@@ -396,6 +396,7 @@ Demo ที่รันได้ครบถ้วนดูที่ [examples/b
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ความยาวที่มองเห็น, block size, ระดับ และการปรับความยาว.
 - `as_slice` / `as_mut_slice` / `set_len`: ไบต์ที่มองเห็นและการปรับความยาวแบบ `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninit view ของทั้ง block กับ address ของ byte แรก, ไม่ถูก `len` truncation; ผู้เรียกที่ reserve headroom/tailroom สามารถ address offset ใดก็ได้แม้ `len` เป็น 0, ไม่ต้อง cache base address เอง
+- `open_mut`：ขยายความยาวที่มองเห็นได้ตามต้องการไปจนถึง `offset + need` และคืน slice ที่เขียนได้ โดยข้ามการเติมศูนย์ซ้ำในบล็อกที่เริ่มต้นใช้งานเต็มทั้งบล็อกแล้ว; เติมศูนย์พื้นที่ส่วนท้ายที่ยังไม่เขียนตามต้องการเฉพาะเมื่อเคยทำให้ความหมายของทั้งบล็อกเสียหายจากการเขียนผ่านมุมมองที่ยังไม่เริ่มใช้งาน
 - `freeze`: freeze ไบต์ที่มองเห็นเป็น `LocalBuf`, เปลี่ยน header เป็น block header ที่มี custom drop callback; แม้ pool handle ถูกปล่อยหมด, เมื่อ view สุดท้ายถูก drop ยังคืน block กลับ page-block arena ที่ถูกต้อง, ค่าว่างคืนโดยตรง.
 - implement `IoBuf`, `IoBufMut` และ `SetLen`; token `PooledRaw` ถือ block ทั้งก้อน.
 

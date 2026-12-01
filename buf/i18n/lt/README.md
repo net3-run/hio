@@ -396,6 +396,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: matomas ilgis, bloko dydis, klasė ir ilgio koregavimas.
 - `as_slice` / `as_mut_slice` / `set_len`: matomos baitys ir `unsafe` ilgio koregavimas.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: viso bloko neginicializuotas vaizdas ir pirmojo baito adresas, nepaveiktas `len` kirpimo; kviečiantys, kurie laiko headroom/tailroom, kai `len` lygus nuliui, gali tiesiogiai adresuoti bet kurį poslinkį, be savarankiškai talpinto bazinio adreso.
+- `open_mut`：poreikio atveju praplečia matomą ilgį iki `offset + need` ir grąžina keičiamą skirtinę, praleidžia dubliuotą nuliavimą jau pilnai inicializuotiems blokams; tik tuo atveju, kai visa bloko semantika buvo pažeista rašant per neinizializuotą rodmenį, poreikio atveju nulimi užpildo nerašytą galinį regioną.
 - `freeze`: matomos baitys užšaldomos į `LocalBuf`, antraštė pakeičiama bloko antrašte su savita atlaisvinimo grįžimu; net jei visi rezervaro rankovės atlaisvinamos, paskutinio vaizdo naikinimas bloką vis tiek grąžina į tinkamą puslapių blokų zoną, tuščios reikšmės grąžinamos tiesiogiai.
 - Įgyvendina `IoBuf`, `IoBufMut` ir `SetLen`; žetonas `PooledRaw` laiko visą bloką.
 

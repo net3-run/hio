@@ -396,6 +396,7 @@ O `IoBuf::into_raw` de `LocalBuf` promove primeiro a carga en liña non baleira 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: lonxitude visible, tamaño do bloque, categoría e axuste de lonxitude.
 - `as_slice` / `as_mut_slice` / `set_len`: bytes visibles e axuste de lonxitude `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: vistas non inicializadas do bloque completo e enderezo do primeiro byte, non truncadas por `len`; os chamadores que conservan headroom/tailroom poden direccionar calquera desprazamento directamente cando `len` é cero, sen ter que gardar eles mesmos o enderezo base.
+- `open_mut`: amplía a lonxitude visible ata `offset + need` segundo a necesidade e devolve unha fatía escribile; salta a reinicialización a cero duplicada dos bloques xa inicializados por completo; só completará a zona final non escrita con zeros segundo a necesidade se a semántica do bloque completo se corrompeu ao escribir a través dunha vista non inicializada.
 - `freeze`: xela os bytes visibles nun `LocalBuf` e cambia o cabezal por un cabezal de bloque con callback de liberación personalizado; aínda que se liberen todas as manexas da piscina, ao desmontarse a última vista devólvese o bloque á zona de páxina correcta; o valor baleiro devólvese directamente.
 - Implementa `IoBuf`, `IoBufMut` e `SetLen`; o token `PooledRaw` retén todo o bloque.
 

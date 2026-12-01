@@ -396,6 +396,7 @@ Na die eerste buffer se ontbinding hou die wagter eers die teken, as die tweede 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: sigbare lengte, blokgrootte, vlak en lengte-aanpassing.
 - `as_slice` / `as_mut_slice` / `set_len`: sigbare byte en `unsafe` lengte-aanpassing.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: Die oninisieerde weerspieël en eerste-byte-adres van die hele blok, nie afgesny deur `len` nie; aanroppers wat kopruimte en stert-ruimte behou kan enige verskuiwing direk adresseer selfs wanneer `len` nul is, sonder om die basis self te cache.
+- `open_mut`: brei die sigbare lengte soos nodig tot `offset + need` uit en gee ’n skryfbare skyfie terug, en slaan herhaalde nulstelling van blokke wat reeds as heel blok geïnisialiseer is, oor; vul die ongeskrewe stertarea slegs soos nodig met nulle wanneer die heelbloksemantiek voorheen deur skryfwerk via ’n ongeïnisialiseerde aansig beskadig is.
 - `freeze`: bevries sigbare byte as `LocalBuf`, die kop word vervang met 'n blokkop met 'n aangepaste vrystellingskallaab; selfs al word alle poel-handvatsels vrygestel, word die blok by die laaste aansig se ontmanteling nog na die korrekte blaaiblok-arena teruggegee, leë waardes word direk teruggegee.
 - Implementeer `IoBuf`, `IoBufMut` en `SetLen`; teiken `PooledRaw` hou die volledige blok.
 

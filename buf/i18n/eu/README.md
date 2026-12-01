@@ -396,6 +396,7 @@ Lehen bufferra desmuntatu ondoren, guardak tokena edukitzen du lehenik; bigarren
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ikusgai den luzera, bloke-tamaina, klasea eta luzeraren doikuntza.
 - `as_slice` / `as_mut_slice` / `set_len`: ikusgai dauden byteak eta `unsafe` luzera-doikuntza.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: bloke osoaren hasieratu gabeko ikuspegiak eta lehen bideroko helbidea, `len`-ek ez du moztu; headroom/tailroom gordetzen dituen deitzaileak `len` zeroan posizio guztietara zuzenean helbideratu dezakete, oinarri-helbidea beren cachean gordetzen ez dutelako.
+- `open_mut`: beharrean hedatzen du ikusgai den luzera `offset + need`-ra, eta idazteko esleia itzultzen du; saltatzen ditu osorik hasieratutako blokeetako zerotze bikoiztuak; soilik hasieratu gabeko ikuspegitik bloke osoko semantika kaltetua izan bada, beharrean zero betetzen du amaierako idazten gabeko eremua.
 - `freeze`: ikusgai dauden byteak `LocalBuf` bihurtuz izozten ditu; burua askapen-callback pertsonalizatua duen bloke-buru batekin ordezkatzen du; poolaren helduleku guztiak askatu arren, azken bistaren destruktoreak blokea arena egokira itzultzen du; balio hutsak zuzenean itzultzen dira.
 - `IoBuf`, `IoBufMut` eta `SetLen` inplementatzen ditu; `PooledRaw` tokenak bloke osoa edukitzen du.
 

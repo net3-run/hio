@@ -396,6 +396,7 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: urefu unaoonekana, ukubwa wa block, daraja na kurekebisha urefu.
 - `as_slice` / `as_mut_slice` / `set_len`: baiti zinazonekana na kurekebisha urefu kwa `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: mandhari zisizoanzishwa za kundi zote na mwanjani wa baibiti ya kwanza, hazikabati na `len`; waandaaji waliohusisha headroom/tailroom haweweza kufikia mareferesho yoyote hata `len` ikiwa sifuri, bila kuhifadhi mwanjani msingi wenyewe.
+- `open_mut`: kunusurisha urefu unaonekana hadi `offset + need` na kurudisha sehemu inayoweza kuandikwa, kukwepa kufuta kwa sifuri kwa upate katika visakani vilivyojikaza kikamilifu; kufuta kwa sifuri eneo la mwisho lisiloandikwa kwa mahitaji tu ikiwa mantiki ya kishakani kamili imedhulishwa kupitia onyesho lisilojikaza.
 - `freeze`: kufumsha baiti zinazonekana kuwa `LocalBuf`, kichwa hupachika kwenye kichwa cha block yenye mwamuli wa kufuta wa kibinafsi; hata kama mtaji wa kundi wote wamelazimishwa, wakati mwono wa mwisho unafutwa block inaruhusishwa kwenye eneo sahihi; thamani tupu inarudishwa moja kwa moja.
 - Inatekeleza `IoBuf`, `IoBufMut` na `SetLen`; token `PooledRaw` inahudumia block nzima.
 

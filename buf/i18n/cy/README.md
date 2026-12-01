@@ -396,6 +396,7 @@ Mae `PooledBuf` yn bloc gyswifr a benychydig; mae diddarnu, rhewi neu ryddhau to
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: hyd gweladwy, maint bloc, dosbarth a addasu hyd.
 - `as_slice` / `as_mut_slice` / `set_len`: beiciau gweladwy a addasu hyd `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: golygfa an-deilwredig o'r bloc cyfan a chyfeiriad y byth sylfaenol, heb ei gyfyngi gan `len`; gall gwario cyrhaeddiad a wnaeth ardal pen/hyd ar wahân gyrraedd unrhyw osgiliad yn uniongyrchol wrth i `len` fod yn sero, heb sylfaen ei hun ei chysylltu.
+- `open_mut`：Ehangu'r hyd gweladwy hyd at `offset + need` ar hawl ac ad-dychanu gellyn newidiadwy, gan anwybyddu ail-zerio blociau sydd eisoes wedi'u deffro'n gyflawn; dim ond pan fydd cyd-ynhynas y bloc cyfan wedi'i dinistrio drwy ysgrifennu trwy olwg an-deffroedig y caiff y rhan olch an-ysgrifenedig ei llenwi â sero ar hawl.
 - `freeze`: rhewi'r beiciau gweladwy i `LocalBuf`, y pen yn cael ei amnewid â phen bloc gyda callgofnodi gollyng custom; hyd yn oed os caiff pob llawlen pŵl ei rhyddhau, wrth i'r golygiant olaf gael ei ddiddarnu mae'n dal yn dychwelyd y bloc i'r bloc tudalen cywir, gwerthoedd wag yn cael eu dychwelyd yn uniongyrchol.
 - Gweithredu `IoBuf`, `IoBufMut` a `SetLen`; mae tocyn `PooledRaw` yn dal y bloc cyfan.
 

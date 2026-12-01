@@ -396,6 +396,7 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: panjang terlihat, ukuran blok, kelas, dan penyesuaian panjang.
 - `as_slice` / `as_mut_slice` / `set_len`: byte terlihat dan penyesuaian panjang `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: tampilan tidak terinisialisasi seluruh blok dan alamat byte pertama, tidak terpotong oleh `len`; pemanggil yang menyimpan headroom/tailroom tetap dapat mengalamatkan offset apa pun saat `len` nol, tanpa perlu meng-cache basis sendiri.
+- `open_mut`: menambah panjang yang terlihat hingga `offset + need` sesuai kebutuhan dan mengembalikan slice yang dapat ditulis, melewati pengnolan ulang blok yang telah diinisialisasi sepenuhnya; hanya jika semantik blok utuh pernah dirusak oleh penulisan melalui view yang belum diinisialisasi, barulah area ekor yang belum ditulis diisi nol sesuai kebutuhan.
 - `freeze`: membekukan byte terlihat menjadi `LocalBuf`, header diganti dengan header blok yang memiliki callback pelepasan khusus; bahkan jika semua handle kolam dibebaskan, saat tampilan terakhir destruksi blok tetap dikembalikan ke arena blok halaman yang benar, nilai kosong langsung dikembalikan.
 - Mengimplementasikan `IoBuf`, `IoBufMut` dan `SetLen`; token `PooledRaw` memegang blok utuh.
 

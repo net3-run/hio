@@ -15,7 +15,7 @@
 //! per-message hardware fence; elsewhere [`light_barrier`] degrades to
 //! `fence(SeqCst)`.
 
-use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, compiler_fence, fence};
+use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, fence};
 
 #[cfg(all(feature = "std", target_os = "linux", not(miri)))]
 mod sys_impl {

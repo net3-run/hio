@@ -396,6 +396,7 @@ fn main() {
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, tier ແລະ length adjustment.
 - `as_slice` / `as_mut_slice` / `set_len`: visible byte ແລະ `unsafe` length adjustment.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninitialized view ຂອງ block ທັງໝົດ ແລະ first byte address, ບໍ່ຖືກ `len` truncate; ຜູ້ເອີ້ງທີ່ຮັກສາ headroom/tailroom ເມື່ອ `len` ເປັນ zero ກໍສາມາດ address offset ໃດກໍໄດ້ໂດຍກົງ, ບໍ່ຕ້ອງ cache base address ດ້ວຍຕົນເອງ.
+- `open_mut`：ຂະຫຍາຍຄວາມຍາວທີ່ເຫັນໄດ້ໄປເຖິງ `offset + need` ເມື່ອຕ້ອງການ ແລະ ກັບເສັ້ນສະໜາມທີ່ຂຽນໄດ້, ຂ້າມການຕັ້ງຄ່າສູນຊ້າງສຳລັບບລັອກທີ່ໄດ້ຈັດຕັ້ງຄ່າສົມບູນແລ້ວ; ເມື່ອໃດທີ່ເຄີຍຂຽນທາງມຸມເບິ່ງທີ່ບໍ່ໄດ້ຈັດຕັ້ງຄ່າ ຈົນເສຍໂປລິມີຂອງບລັອກສົມບູນ ກໍເຕີມສູນສ່ວນຫຼັງທີ່ຍັງບໍ່ໄດ້ຂຽນ ເມື່ອຕ້ອງການ.
 - `freeze`: ຝອມ visible byte ເປັນ `LocalBuf`, header ໄປເປັນ block header ທີ່ມີ custom drop callback; ຂຶ້ນກັບ pool handle ທັງໝົດຖືກ reclaim, last view drop ຍັງ reclaim block ກັບ page block arena ທີ່ຖືກຕ້ອງ, empty value ຊ້ອນກັບໂດຍກົງ.
 - Implement `IoBuf`, `IoBufMut` ແລະ `SetLen`; token `PooledRaw` ດຶງ block ທັງໂຕ.
 

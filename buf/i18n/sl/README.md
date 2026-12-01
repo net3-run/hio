@@ -396,6 +396,7 @@ Po razredu prvega medpomnika žeton najprej drži stražar, če panika razredu d
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: vidna dolžina, velikost bloka, razred in prilagajanje dolžine.
 - `as_slice` / `as_mut_slice` / `set_len`: vidni bite in `unsafe` prilagajanje dolžine.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: nezaznani pogodi celotnega bloka in naslov prvega bajta, brez odseka s strani `len`; klicatelji, ki ohranjajo headroom/tailroom, lahko ob `len` = 0 neposredno naslovijo poljubni zamik brez lastnega predpomnjenja osnovnega naslova.
+- `open_mut`: Po potrebi razširi vidno dolžino do `offset + need` in vrne spremenljivni rez, preskoči podvojeno ničljenje blokov, ki so že v celoti inicializirani; samo če je bila semantika celotnega bloka prej uničena prek neinicializiranega pogleda, po potrebi dopolni z ničlami koncno nezapisano območje.
 - `freeze`: vidne bite zamrzne v `LocalBuf`, glavo zamenja z blokovno glavo s po-meri sprostitvenim povratnim klicem; tudi ob sprostitvi vseh ročnic poola, uničenje zadnjega pogleda blok vrne v pravilni predel, prazna vrednost pa se neposredno vrne.
 - Implementira `IoBuf`, `IoBufMut` in `SetLen`; žeton `PooledRaw` drži celoten blok.
 

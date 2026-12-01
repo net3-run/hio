@@ -396,6 +396,7 @@ Ang `PooledBuf` ay na-lease na writable block, ang pag-destructor, pag-freeze, o
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, antas, at pagsasa-adjust ng length.
 - `as_slice` / `as_mut_slice` / `set_len`: visible bytes at `unsafe` na pagsasa-adjust ng length.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninitialized view at address ng unang byte ng buong block, hindi tinatapos ng `len`; ang mga caller na may headroom/tailroom ay direktang maaaring i-address ang alinmang offset kahit zero ang `len`, hindi kailangang mag-cache ng base address.
+- `open_mut`: Ayon sa pangangailangan, pinapalawak ang nakikiting haba hanggang sa `offset + need` at binabalik ang isang writable slice; iniwasan ang paulit-ulit na pagpapa-zero ng mga bloke na ganap na ini-initialize sa antas ng bloke; lamang kung dati na sa pamamagitan ng hindi pa ini-initialize na view ay naaksahan ang semantika ng buong bloke, ay ayon sa pangangailangan papadadala ang hindi pa isinulat na sakling dulo ng zero.
 - `freeze`: i-freeze ang visible bytes sa `LocalBuf`, ang header ay palitan ng block header na may custom na release callback; kahit lahat na na-release ang mga handle ng pool, pag-destructor ng huling view ay ibinabalik ang block sa tamang page block region, ang empty value ay diretso na ibinabalik.
 - Nagl-limplement ng `IoBuf`, `IoBufMut`, at `SetLen`; ang token `PooledRaw` ay humahawak ng buong block.
 

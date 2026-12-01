@@ -396,6 +396,7 @@ Complete runnable demo e dekhie [examples/buf_basic.rs](https://atomgit.com/net3
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ଦୃଷ୍ଟାତ୍ମକ ଦୈର୍ଘ୍ୟ, ବ୍ଲକ୍ ଆକାର, ଡାଗର ଓ ଦୈର୍ଘ୍ୟ ସେଟ୍।
 - `as_slice` / `as_mut_slice` / `set_len`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ ଓ `unsafe` ଦୈର୍ଘ୍ୟ ସେଟ୍।
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: full block ke uninitialized view aru first-byte address, `len` se truncate nahi; headroom/tailroom hold karata caller `len` zero ehi arbitrary offset ma direct address kar sakta, base-address ni khud cache karne ebi.
+- `open_mut` : ଦୃଶ୍ୟମାନ ଦୈର୍ଘ୍ୟକୁ ଆବଶ୍ୟକତା ଅନୁସାରେ `offset + need` ପର୍ଯ୍ୟନ୍ତ ପ୍ରସାରଣ କରି ଏକ ଲେଖନୀୟ ସ୍ଲାଇସ୍ ପ୍ରତ୍ୟାହୃତ କରେ; ପୂର୍ଣ୍ଣ-ନ୍ୟାସିତ ବ୍ଲକ୍‌ଗୁଡ଼ିକରେ ପୁନରାବୃତ୍ତ ଶୂନ୍ୟୀକରଣକୁ ଅବହେଳା କରେ; କେବଳ ଅନ୍ୟନ୍ୟାସିତ ଦୃଷ୍ଟିକୋଣ ଦ୍ୱାରା ପୂର୍ବରୁ ପୂର୍ଣ୍ଣ-ବ୍ଲକ୍ ସମ୍ବିଧି କ୍ଷତିଗ୍ରସ୍ତ କରାଯାଇଥିଲେ, ଶେଷର ଲେଖାହେନଥିବା ଅଞ୍ଚଳକୁ ଆବଶ୍ୟକତା ଅନୁସାରେ ଶୂନ୍ୟ ପୂରଣ କରେ।
 - `freeze`: ଦୃଷ୍ଟାତ୍ମକ ବାଇଟ୍ `LocalBuf` ରେ ଫ୍ରିଜ୍, ମୁଦ୍ଦା କଷ୍ଟମ୍ ମୁକ୍ତି କ୍ୟାଲବ୍ୟାକ୍ ବିଶିଷ୍ଟ ବ୍ଲକ୍ ମୁଦ୍ଦାରେ ପରିବର୍ତ୍ତିତ; ପୁଲ୍ ହ୍ୟାଣ୍ଡଲ୍ ସମସ୍ତ ମୁକ୍ତ ହେଲେ ମଧ୍ୟ, ଶେଷ ଭ୍ୟୁ ବିଂଶିଷ୍ଟିକରଣରେ ବ୍ଲକ୍ ସଠିକ୍ ଅରେନାକୁ ଫେରାଏ, ଖାଲି ମୂଲ୍ୟ ସିଧା ଫେରାଏ।
 - `IoBuf`, `IoBufMut` ଏବଂ `SetLen` ଚାଲାଇରେ; ଟୋକେନ୍ `PooledRaw` ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ଦେଖିରଖେ।
 

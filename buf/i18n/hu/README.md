@@ -396,6 +396,7 @@ A `PooledBuf` egy kölcsönzött, írható blokk; a selejtezés, befagyasztás v
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: látható hossz, blokkméret, szint és hosszbeállítás.
 - `as_slice` / `as_mut_slice` / `set_len`: látható bájtok és `unsafe` hosszbeállítás.
 - a `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: a teljes kötetcikre kiterjedő inicializálatlan nézetek és az első bájt címei, a `len` nem truncálja; a headroom/tailroom-ot megőrző hívó `len` = 0 esetén is közvetlenül címzi bármilyen eltolást, anélkül, hogy saját magának gyorsítótárazná a báziscímet.
+- `open_mut`: szükség esetén kiterjeszti a látható hosszt `offset + need`-re, és visszaad egy írható szeletet; kihagyja a már teljesen inicializált blokkoknál a felesleges nullázást; csak akkor egészíti ki nullákkal a nem írt végzónát igény szerint, ha a nem inicializált nézeten keresztül történt írás megrongálta a teljes blokk szémantikáját.
 - `freeze`: a látható bájtokat `LocalBuf`-fá befagyasztja, a fejlécet egyedi felszabadítási visszahívású blokkfejléccre cseréli; még akkor is, ha minden pusztító-fogantyú felszabadul, az utolsó nézet selejtezésekor a blokkot a megfelelő lapblokk-területre teszi vissza, ürtérték esetén közvetlenül visszaadja.
 - Implementálja az `IoBuf`, `IoBufMut` és `SetLen` jegyet; a `PooledRaw` token a teljes blokkot tartja.
 

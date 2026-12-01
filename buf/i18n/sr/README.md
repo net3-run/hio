@@ -396,6 +396,7 @@ fn main() {
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: видљива дужина, величина блока, класа и подешавање дужине.
 - `as_slice` / `as_mut_slice` / `set_len`: видљиви бајтови и `unsafe` подешавање дужине.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: неиницијализован поглед целог блока и адреса првог бајта, без ограничења `len`; позиваоци који чувају headroom/tailroom могу директно адресирати било који померај чак и када је `len` нула, без самокеширања основе.
+- `open_mut`: po potrebi proširuje vidljivu dužinu do `offset + need` i vraća upisni isec; preskače ponovno poništavanje nula za blokove koji su već potpuno inicijalizovani; samo ako je semantika celog bloka ranije narušena pisanjem kroz neinicijalizovani prikaz, po potrebi dopunjuje nule u nedopisani završni deo.
 - `freeze`: замрзне видљиве бајтове у `LocalBuf`; заглавље се замењује блок-заглављем са наведеном повратном функцијом; чак и када се ослобе све руке басена, при деструкцији последњег прегледа блок се враћа у исправну страничну област; празна вредност се директно враћа.
 - Реализује `IoBuf`, `IoBufMut` и `SetLen`; токен `PooledRaw` држи цели блок.
 

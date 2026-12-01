@@ -396,6 +396,7 @@ La `IoBuf::into_raw` de `LocalBuf` unue antaŭtigas ne-vakan enlinian ŝarĝon a
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: videbla longeco, blok-grandeco, nivelo kaj longeco-ajustado.
 - `as_slice` / `as_mut_slice` / `set_len`: videblaj bajtoj kaj `unsafe` longeco-ajustado。
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neinitializitaj vidoj de la tuta bloko kaj la unua bajta adreso, ne tranĉitaj per `len`; vokantoj, kiuj konservas headroom/tailroom, povas rekte adresi ajnan depliron eĉ kiam `len` estas nulo, sen mem kaŝi la bazan adreson.
+- `open_mut`：Laŭbezone etendi la videblan longon al `offset + need` kaj revenigi skribeblan tranĉon, preterirante la redundan nuligon de jam tute inicializitaj blokoj; nur kiam la tut-bloka semantiko estis antaŭe detruita per neinicializita vido, la ne-skribita fina regiono estas laŭbezone nulita.
 - `freeze`: frostigu la videblajn bajtojn en `LocalBuf`; la kapo estas anstataŭita per blok-kapo kun proprigo-liberigo-revokoj; eĉ kiam ĉiuj puto-manĝiloj estas liberigitaj, kiam la lasta viduo disfaras, la bloko ankoraŭ estas redonita al la ĝusta paĝblos-areo; nula valoro estas rekte redonita.
 - Realigi `IoBuf`, `IoBufMut` kaj `SetLen`; la tokeno `PooledRaw` tenas la tutan blokon.
 

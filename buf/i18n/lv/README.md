@@ -396,6 +396,7 @@ Sadalot pirmo buferi, sargs vispirms tur žetonu, ja otra sadalīšana panikā, 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: redzamais garums, bloka lielums, līmenis un garuma korekcija.
 - `as_slice` / `as_mut_slice` / `set_len`: redzamie baiti un `unsafe` garuma korekcija.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: visa bloka neinitializēts skats un pirmā baita adrese, netiek saīsināts ar `len`; izsaukumi, kas saglabā headroom/tailroom, ar `len` nulli var tieši adresēt jebkuru nobīdi, nav jākešatmiņo pamatadrese pats.
+- `open_mut`: pēc vajadzības paparina redzamo garumu līdz `offset + need` un atgriež rakstāmu šķēlienu, izlaižot atkārtotu nulļošanu pilnībā inicializētiem blokiem; pēc vajadzības nulleina nerakstīto reģiona galu tikai tad, ja iepriekš, rakstot caur neinitializētu skatu, tika bojāta visa bloka semantika.
 - `freeze`: sasaldē redzamos baitus `LocalBuf`, virsotne tiek nomainīta ar bloka virsotni ar pielāgotu atbrīvošanas atgriezenisko saiti; pat ja visi pulciņa roktāvi tiek atbrīvoti, pēdējā skata dekonstruēšanas laikā bloks tiek atgriezts pareizajā arenā, tukša vērtība tiek atgriezta tieši.
 - Īsteno `IoBuf`, `IoBufMut` un `SetLen`; žetons `PooledRaw` tur visu bloku.
 

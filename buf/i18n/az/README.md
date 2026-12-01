@@ -396,6 +396,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: görünən uzunluq, blok ölçüsü, dərəcə və uzunluq tənzimi.
 - `as_slice` / `as_mut_slice` / `set_len`: görünən baytlar və `unsafe` uzunluq tənzimi.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: tam blokun təyin olunmamış görünüşü və ilk bayt ünvanı, `len` kəsintisinə tabe deyil; headroom/tailroom saxlayan çağırıcılar `len` sıfır olduqda istənilən ofseti birbaşa ünvanlaya bilir, əsas ünvanı öz keşləməzdən.
+- `open_mut`: lazım olduqda görünən uzunluğu `offset + need`-ə qədər uzadır və yazıla bilən dilim qaytarır; artıq blok səviyyəsində tam təşəkküləşdirilmiş bloqların təkrar sıfırlanmasını atır; yalnız başlanğıclandırılmamış görünüş vasitəsilə tam blok semantikasının pozulması halında, lazım olduqda sonuncu yazılmamış sahəni sıfırla doldurur.
 - `freeze`: görünən baytları `LocalBuf`-a dondur, başlığı xüsusi azad edilmə geriçağrısı olan blok başlığı ilə əvəz et; hovuz növbəti bütövən azad olunduqda belə, son görünüş ləğv olunduqda blok düzgün aranya qaytarılır, boş dəyər birbaşa qaytarılır.
 - `IoBuf`, `IoBufMut` və `SetLen` həyata keçirir; token `PooledRaw` tam blok saxlayır.
 

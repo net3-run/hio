@@ -396,6 +396,7 @@ Etter at det første bufferet er brote ned, held ein guard på tokenet; om nedbr
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: synleg lengd, blokkstorleik, klasse og lengdejustering.
 - `as_slice` / `as_mut_slice` / `set_len`: synlege byte og `unsafe` lengdejustering.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: heilblokk uinitialiserte utsyn og førstebyte-adresse, ikkje kutt av `len`; kallar som held headroom/tailroom kan adressera kva som helst offset når `len` er null utan å sjølve buffere grunnadressa.
+- `open_mut`: Utvidar den synlege lengda til `offset + need` etter behov og returnerer ei skriveleg skive, hoppar over overflødig nullsetjing av fullt initialiserte blokkar; set berre null i den uskrevne sluta etter behov dersom semantikk for heile blokkar er øyrrlegd gjennom skrift via ein ueinitialisert visning.
 - `freeze`: frys dei synlege byta til ein `LocalBuf`, og byt hovudet ut med eit blokkhovud med eigendefinert frigjerings-callback; sjølv om alle pool-handtak er frigjevne, gjev den siste visninga ved destruksjon framleis blokka tilbake til rett arena, og ein tom verdi blir returnert direkte.
 - Implementerer `IoBuf`, `IoBufMut` og `SetLen`; tokenet `PooledRaw` held heile blokka.
 

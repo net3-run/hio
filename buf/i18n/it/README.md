@@ -396,6 +396,7 @@ Dopo la disassemblazione del primo buffer, il token è tenuto da una guardia; se
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: lunghezza visibile, dimensione del blocco, classe e regolazione della lunghezza.
 - `as_slice` / `as_mut_slice` / `set_len`: byte visibili e regolazione `unsafe` della lunghezza.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: viste non inizializzate dell'intero blocco e indirizzo del primo byte, non troncato da `len`; i chiamanti che conservano headroom/tailroom possono indirizzare qualsiasi offset direttamente anche a `len` pari a zero, senza dover cacheare da soli l'indirizzo base.
+- `open_mut`: estende la lunghezza visibile fino a `offset + need` quando necessario e restituisce una slice scrivibile, omettendo la cancellazione a zero ridondante dei blocchi già completamente inizializzati; pone a zero la regione non scritta in coda solo quando la semantica a blocchi completi è stata precedentemente compromessa da scritture tramite una view non inizializzata.
 - `freeze`: congela i byte visibili in un `LocalBuf`, sostituendo la testata con una che include un callback di rilascio personalizzato; anche se tutti gli handle del pool vengono rilasciati, la distruzione dell'ultima vista restituisce il blocco all'area corretta, mentre i valori vuoti vengono restituiti direttamente.
 - Implementa `IoBuf`, `IoBufMut` e `SetLen`; il token `PooledRaw` detiene l'intero blocco.
 

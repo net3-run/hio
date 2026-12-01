@@ -396,6 +396,7 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: lungime vizibilă, mărimea blocului, clasa și ajustarea lungimii.
 - `as_slice` / `as_mut_slice` / `set_len`: octeți vizibili și ajustare `unsafe` a lungimii.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: vizualizări neinițializate ale întregului bloc și adresa primului octet, netroncate de `len`; apelatorii care păstrează headroom/tailroom pot adresa direct orice ofset chiar și când `len` este zero, fără a-și cachea propria adresă de bază.
+- `open_mut`: extinde la nevoie lungimea vizibilă până la `offset + need` și returnează un slice cu acces de scriere, omitând reinițializarea cu zerouri a blocurilor deja inițializate integral; completează cu zerouri, numai la nevoie, zona nescrisă de la final doar dacă semantica blocului complet a fost anterior compromisă prin scriere printr-o vizualizare neinițializată.
 - `freeze`: îngheață octeții vizibili într-un `LocalBuf`, înlocuind antetul cu un antet de bloc cu callback de eliberare personalizat; chiar și când toate handle-urile piscinei sunt eliberate, distrugerea ultimei vederi returnează blocul în zona de pagini corectă; valoarea goală este restituită direct.
 - Implementează `IoBuf`, `IoBufMut` și `SetLen`; jetonul `PooledRaw` deține blocul integral.
 

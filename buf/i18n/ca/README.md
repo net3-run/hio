@@ -396,6 +396,7 @@ El `IoBuf::into_raw` de `LocalBuf` primer promou la càrrega en línia no buida 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: longitud visible, mida del bloc, classe i ajust de longitud.
 - `as_slice` / `as_mut_slice` / `set_len`: bytes visibles i ajust de longitud `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: vistes no inicialitzades de tot el bloc i l'adreça del primer byte, no truncades per `len`; els cridants que reserven headroom/tailroom poden adreçar desplaçaments arbitraris directament fins i tot quan `len` és zero, sense haver de fer memòria seva pròpia de l'adreça base.
+- `open_mut`：expandir la longitud visible a la demanda fins a `offset + need` i retornar un tall mutable, omes el neteig redundant a zero dels blocs ja totalment inicialitzats; només es posen a zero les àrees de cua no escrites a la demanda quan la semàntica de bloc complet s'ha vist compromesa per escriptures a través d'una vista no inicialitzada.
 - `freeze`: congela els bytes visibles en un `LocalBuf` i substitueix la capçalera per una capçalera de bloc amb callback d'alliberament personalitzat; fins i tot si es lliuren totes les mànegues del pool, el destruidor de la darrera vista retorna el bloc a la zona de blocs de pàgina correcta; el valor buit es retorna directament.
 - Implementa `IoBuf`, `IoBufMut` i `SetLen`; el testimoni `PooledRaw` reté el bloc sencer.
 

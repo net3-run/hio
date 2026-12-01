@@ -396,6 +396,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: dirêjahiya xuya, mezinahiya blokê, pile û veguhertina dirêjahiya.
 - `as_slice` / `as_mut_slice` / `set_len`: byte-ên xuya û veguhertina dirêjahiya ya `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: dîtina ne-başkirî ya blokê temam û adresa bayta yekem, ji `len` qut nabe; alîkarên xwedî headroom/tailroom dema `len` sifir be jî dikarin rasterast jêderên herûdem bibînin, bêyî xwe kaxa adresa bingehîn bigrin.
+- `open_mut`：Bi awayê daxwazê dirêjahiya xuya heta `offset + need` fireh dike û qateke nivîsbar vegerîne; sifirkirina dubare ya blokên bi tevahî amadebûyî derbas dike; tenê dema ku berê bi nêrînek ne-amadekirî wateya blokên tevahî xirab bibe, beşa ne-nivîsbar a dawî bi sifirê tije dike.
 - `freeze`: byte-ên xuya wekî `LocalBuf` tenê-xwendinê don dike, sereke bi serekeke blokê bi callbacka jêbirinê ya diyarkirî tê guhertin; her çend hemû destkêşiyên hewzê hatin azadkirin jî, dema dîmena dawî tê çatkirin blokê dîsa vedigerîne li warê bloka-pelanê a rast, nirxa vala rasterast tê vegerandin.
 - `IoBuf`, `IoBufMut` û `SetLen` wate dike; token-a `PooledRaw` bloka tevahî digire.
 

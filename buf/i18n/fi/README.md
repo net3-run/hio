@@ -396,6 +396,7 @@ Ensimmäisen puskurin purkamisen jälkeen tokeni on guardaation hallinnassa; toi
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: näkyvä pituus, kappalekoko, luokka ja pituuden säätö.
 - `as_slice` / `as_mut_slice` / `set_len`: näkyvät tavut ja `unsafe`-pituuden säätö.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: koko palan alustamaton näkymä ja ensimmäisen tavun osoite, ei rajattu `len`:llä; headroom/tailroom säilyttävä kutsija voi osoittaa mielivaltaiseen siirtoon vaikka `len` olisi nolla, ilman erillistä perusosoitteen tallennusta.
+- `open_mut`: laajentaa tarpeen mukaan näkyvän pituuden arvoon `offset + need` ja palauttaa kirjoitettavan leikkauksen; ohittaa täysin alustettujen lohkujen toistuvan nollauksen; nollaa vain tarpeen mukaan kirjoittamaton loppuosa, jos aiempi kirjoitus alustamattoman näkymän kautta on rikkinut lohkotason eheyden.
 - `freeze`: jäädyttää näkyvät tavut `LocalBuf`:ksi, otsikko vaihdetaan kustomipalautuskutsun kappaleen otsikoksi; vaikka kaikki kertymän kahvas vapautettaisiin, viimeisen näkymän tuhoaminen palauttaa silti kappaleen oikeaan sivualueeseen, tyhjyys palautetaan suoraan.
 - Toteuttaa `IoBuf`:n, `IoBufMut`:n ja `SetLen`:n; tokeni `PooledRaw` omistaa koko kappaleen.
 

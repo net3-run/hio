@@ -396,6 +396,7 @@ empty value သည် `ALIGN_4K` address ၌သော dangling pointer ကို
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate` - visible length၊ block size၊ tier နှင့် length adjustments။
 - `as_slice` / `as_mut_slice` / `set_len` - visible bytes နှင့် `unsafe` length adjustment။
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr` - block တစ်ခုလုံး၏ uninitialized view နှင့် first byte address, `len` ဖြင့် truncate မလုပ်ပါ။ headroom/tailroom ကို retain လုပ်ထားသော caller များသည် `len` သည် 0 ဖြစ်ချိန်တွင်လည်း arbitrary offset ကို တိုက်ရိုက် address လုပ်နိုင်ပြီး၊ base address ကို မိမိဘာသာ cache လုပ်ရန် မလိုပါ။
+- `open_mut`：လိုအပ်သလို တွေ့နိုင်သော အလျားကို `offset + need` အထိ ချဲ့ထွင်ပြီး ရေးသားနိုင်သော slice ကို ပြန်ဆောင်ပါ၊ တစ်ခုလုံး ဖန်တီးပြီးသား block များအတွက် ပြန်လည် သုတ်သုံးခြင်းကို မလုပ်ပါ။ မပြောင်းလဲသေးသော မျက်နှာဖြင့် တစ်ခုလုံး၏ အဓိပ္ပာယ်ဖွဲ့ချက်ကို ပျက်စီးစေခဲ့မှသာလျှင် လိုအပ်သလို နောက်ဆုံး မရေးသားသေးသော နေရာများကို သုတ်သုံးပါ။
 - `freeze` - visible bytes များကို `LocalBuf` အဖြစ် freeze လုပ်ပြီး၊ header ကို custom free callback ပါသော block header အဖြစ် ပြောင်းသည်။ pool handles အားလုံး release ချိန်ဖြစ်စေ၊ last view ကို destructor ၌ block ကို မူရင်း page block arena သို့ return လုပ်သည်။ empty value သည် တိုက်ရိုက် return လုပ်သည်။
 - `IoBuf`၊ `IoBufMut` နှင့် `SetLen` ကို implement လုပ်သည်။ token `PooledRaw` သည် block တစ်ခုလုံးကို hold လျက်ရှိသည်။
 

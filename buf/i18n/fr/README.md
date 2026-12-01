@@ -396,6 +396,7 @@ Après démontage du premier tampon, un garde détient d'abord le jeton ; si le 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate` : longueur visible, taille de bloc, classe et ajustement de longueur.
 - `as_slice` / `as_mut_slice` / `set_len` : octets visibles et ajustement de longueur `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr` : vues non initialisées du bloc entier et adresses du premier octet, non tronquées par `len` ; l'appelant conservant un headroom/tailroom peut adresser directement n'importe quel décalage même quand `len` est nul, sans avoir à mettre en cache l'adresse de base lui-même.
+- `open_mut` : étend au besoin la longueur visible jusqu’à `offset + need` et renvoie une tranche mutable, en évitant les remises à zéro redondantes des blocs déjà entièrement initialisés ; la zone finale non écrite n’est complétée par des zéros, au besoin, que si une écriture antérieure via une vue non initialisée a compromis la sémantique du bloc entier.
 - `freeze` : gèle les octets visibles en un `LocalBuf`, en remplaçant l'en-tête par un en-tête de bloc muni d'un rappel de libération personnalisé ; même si tous les handles du pool sont libérés, la destruction de la dernière vue rend le bloc à la bonne arène, et une valeur vide est restituée directement.
 - Implémente `IoBuf`, `IoBufMut` et `SetLen` ; le jeton `PooledRaw` détient le bloc entier.
 

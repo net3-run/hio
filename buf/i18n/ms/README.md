@@ -396,6 +396,7 @@ Selepas penguraian penimbal pertama, token dipegang oleh penjaga; jika penguraia
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: panjang nampak, saiz blok, kelas dan pelarasan panjang.
 - `as_slice` / `as_mut_slice` / `set_len`: bait nampak dan pelarasan panjang `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: papak tidak diinisiasi bagi blok penuh dan alamat bait pertama, tidak dipotong oleh `len`; pihak pemanggil yang mengekalkan headroom/tailroom boleh terus mengalamatkan sesaran apa-apa walaupun `len` sifar, tanpa perlu mengekang alamat asas sendiri.
+- `open_mut`：memperluas panjang yang kelihatan mengikut keperluan sehingga `offset + need` dan mengembalikan slais boleh ditulis, sambil melewati pengisian sifar berulang bagi blok yang telah diinisialisasi sepenuhnya; hanya mengisi kawasan hujung yang belum ditulis dengan sifar mengikut keperluan jika semantik blok penuh telah rosak melalui penulisan pada paparan yang belum diinisialisasi.
 - `freeze`: membekukan bait nampak menjadi `LocalBuf`, kepala digantikan dengan kepala blok yang mempunyai callback pelepasan tersuai; walaupun semua pemegang kolam dilepaskan, penguraian paparan terakhir masih mengembalikan blok ke arena blok halaman yang betul, nilai kosong dikembalikan terus.
 - Implementasi `IoBuf`, `IoBufMut` dan `SetLen`; token `PooledRaw` memegang blok sepenuhnya.
 

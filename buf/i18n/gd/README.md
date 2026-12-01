@@ -396,6 +396,7 @@ Is e `PooledBuf` bloca sgrìobhail air a dh'fhaighinn; dì-dhèanta, stuth, no s
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: fad so-leabhair, meud a' bhloc, clàras is fhad a dh'atharrachadh.
 - `as_slice` / `as_mut_slice` / `set_len`: byte so-leabhair is fhad a dh'atharrachadh `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: sealladh gun mheasgachadh a' bhloc gu lèir is seòladh a' chiad bheid, gun e `len` a' gearradh; bho chruth an eadar-theachdaireachd le ceann-rùm/cùl-rùm, nuair a tha `len` a' cur air fhicse, faodar seòladh oifse sam bith gu dìreach gun seòladh bunaiteach a chògadh.
+- `open_mut`：Leudaich an fhad shealltainn gu `offset + need` an-dragh, agus thillear geàrradh sgrìobhach; seachn nìolachadh dùbailte nan blocaichean a chaidh a dhèanamh tùsail gu tur; chan ann ach nuair a chaidh seantachas a' bhuilg gu tur a bhriseadh le bhidio neo-thùsail roimhe, aon aon an roinn neo-sgrìobhte aig an deireadh an-dragh.
 - `freeze`: na byte so-leabhair air an stuthadh gu `LocalBuf`, an ceann air atharrachadh gu ceann bloca le cùis-eagrais sgur cusgair; eadhon ma thèid gach làmh a' lùin a sgur, nuair a thèid an sealladh mu dheireadh a dhì-dhèanta, tha e a' cur a' bhloc air ais don lòn ceart; luach falamh air a chur air ais gu dìreach.
 - A' cur `IoBuf`, `IoBufMut` is `SetLen` an gnìomh; tha an comharra `PooledRaw` a' cumail a' bhloc gu lèir.
 

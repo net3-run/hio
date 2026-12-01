@@ -396,6 +396,7 @@ Birinchi bufer buzilganda tokenni avval gvardiya saqlaydi, ikkinchi buzishda pan
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ko'rinadigan uzunlik, blok o'lchami, daraja va uzunlikni sozlash.
 - `as_slice` / `as_mut_slice` / `set_len`: ko'rinadigan baytlar va `unsafe` uzunlikni sozlash.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: butun blokning boshlanmagan ko'rinishlari va birinchi bayt manzili; `len` bilan kesilmaydi; headroom/tailroom saqlab qolganim chaqiruvchilar `len` nol bo'lsa ham istalgan siljishga to'g'ridan-to'g'ri manzil tayinlaydi; o'zi asosiy manzilni keshlash shart emas.
+- `open_mut`: Kerak bo'lganda ko'rinadigan uzunlikni `offset + need` gacha kengaytiradi va yoziladigan slice'ni qaytaradi; to'liq blokda tashlangan bloklarni takroran nolga to'ldirishdan o'tkazib yuboradi; faqat nolashilmagan ko'rinish orqali butun blok semantikasi buzilgan bo'lsa, kerak bo'lganda oxiridagi yozilmagan sohani nol bilan to'ldiradi.
 - `freeze`: ko'rinadigan baytlarni `LocalBuf` ga to'xtatadi, boshi maxsus ozod qilish callback bilan blok boshiga almashtiriladi; hovuli tutqichlari butunlay ozod qilinsa ham, oxirgi ko'rinish buzilganda blok to'g'ri sahifa bloklar hududiga qaytariladi, bo'sh qiymat to'g'ridan-to'ri qaytariladi.
 - `IoBuf`, `IoBufMut` va `SetLen` ni amalga oshiradi; token `PooledRaw` butun blokni saqlaydi.
 

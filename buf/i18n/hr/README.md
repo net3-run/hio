@@ -396,6 +396,7 @@ Nakon raskopavanja prvog međuspremika čuvar prvo drži token; ako raskopavanje
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: vidljiva duljina, veličina bloka, razred i podešavanje duljine.
 - `as_slice` / `as_mut_slice` / `set_len`: vidljivi bajtovi i `unsafe` podešavanje duljine.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neinicijalizirani pregled cijelog bloka i adresa prvog bajta, bez ograničenja od `len`; pozivači koji zadržavaju headroom/tailroom mogu s `len` nula izravno adresirati bilo koji odmak, bez vlastite predmemorije početne adrese.
+- `open_mut`: Po potrebi proširuje vidljivu duljinu do `offset + need` te vraća upisni rez, pri čemu se preskače višestruko postavljanje na nulu za već potpuno inicijalizirane blokove; tek ako je semantika cijelog bloka prethodno oštećena pisanjem kroz neinicijalizirani pogled, neupisani repni dio po potrebi se postavlja na nulu.
 - `freeze`: vidljive bajtove zamrzne u `LocalBuf`; zaglavlje se zamijeni zaglavljem s vlastitim pozadnim pozivom za oslobađanje; čak i ako se svi ručki bazena oslobode, pri destrukturi zadnjeg pogleda blok se vraća u pravu zonu stranica; prazna vrijednost odmah se vraća.
 - Implementira `IoBuf`, `IoBufMut` i `SetLen`; token `PooledRaw` drži cijeli blok.
 

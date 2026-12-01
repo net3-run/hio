@@ -396,6 +396,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: sýnileg lengd, blokkstærð, stig og lengdastilling.
 - `as_slice` / `as_mut_slice` / `set_len`: sýnilegir bætir og `unsafe` lengdastilling.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: óuppfærð sérsýn heildarblokks og fyrsta bits slóð, ekki skorðað af `len`; kallar sem geyma headroom/tailroom geta beint aðgengið hvaða frávika sem er þegar `len` er núll, án þess að geyma grunnslóð sjálf.
+- `open_mut`：Útstækka sýnilega lengd upp í `offset + need` eftir þörfum og skila rithæfu skurði, sleppa endurteknri núllsetningu á stökum sem eru þegar í heildinni upphafsett; núllsetja aðeins óskrifað loka-svæði eftir þörfum ef heildarstök-gervirni var áður rakt með skrifu í óupphafsetta skoðun.
 - `freeze`: frjósa sýnilega bæt í `LocalBuf`, höfuðið skilað með eigin frjálsunarherman; jafnvel ef allir handfanga á þingi eru frjós, síðasta útsýni niðurbrot skilar blokk til réts svæðis, tómt gildi skilað beint.
 - Uppfyllir `IoBuf`, `IoBufMut` og `SetLen`; lettur `PooledRaw` heldur heila blokk.
 
