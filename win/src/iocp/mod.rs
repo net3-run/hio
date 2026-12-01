@@ -432,12 +432,12 @@ pub(crate) struct DriverInner {
   pub(crate) signal: SignalState,
   /// Ring geometry chosen when the loop was created.
   pub(crate) cfg: DriverCfg,
-  /// Whether the machine asked this process to trade throughput for power.
+  /// Whether a fast file open has already armed the inline path.
   ///
-  /// The value is sampled once, when the loop is created, and decides whether
-  /// the file worker it starts runs under EcoQoS.
+  /// The loop starts with every open on the offload worker, so it never runs a
+  /// lookup that could wait on a redirector timeout on its own thread.
   #[cfg(feature = "fs")]
-  pub(crate) low_power: bool,
+  pub(crate) open_inline_armed: Cell<bool>,
   /// Whether a file open runs on the loop thread instead of the offload worker.
   ///
   /// The inline path is retired for the rest of the loop's life once a few
@@ -548,7 +548,7 @@ impl WinDriver {
       signal: SignalState::new(wake.clone()),
       cfg,
       #[cfg(feature = "fs")]
-      low_power,
+      open_inline_armed: Cell::new(false),
       #[cfg(feature = "fs")]
       open_inline_off: Cell::new(false),
       #[cfg(feature = "fs")]

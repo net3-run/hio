@@ -139,9 +139,6 @@ pub struct WinSock {
   pub(super) skip_iocp: bool,
   /// Whether the socket has a bound local address.
   pub(super) bound: Cell<bool>,
-  /// Whether a receive on this socket must deliver ancillary metadata.
-  #[cfg(feature = "udp")]
-  pub(super) dgram_meta: Cell<bool>,
   /// Cached result of the send-side segmentation-offload probe.
   #[cfg(feature = "udp")]
   pub(super) uso_ok: Cell<Option<bool>>,
@@ -203,24 +200,6 @@ impl WinSock {
   #[inline]
   pub(crate) fn mark_bound(&self) {
     self.bound.set(true);
-  }
-
-  /// Whether a receive on this socket must deliver ancillary metadata.
-  ///
-  /// The message form is only worth its control buffer once the owner asks for
-  /// ECN bits or for the coalescing segment size, so the batch drain keeps the
-  /// cheaper plain form until then.
-  #[cfg(feature = "udp")]
-  #[inline]
-  pub(crate) fn wants_dgram_meta(&self) -> bool {
-    self.dgram_meta.get()
-  }
-
-  /// Marks that a receive of this socket must deliver ancillary metadata.
-  #[cfg(feature = "udp")]
-  #[inline]
-  pub(crate) fn mark_dgram_meta(&self) {
-    self.dgram_meta.set(true);
   }
 
   /// Result of the send-side segmentation-offload probe, when it already ran.

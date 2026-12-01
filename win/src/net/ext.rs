@@ -379,16 +379,33 @@ impl WsaExtCache {
   }
 }
 
+/// Entry point Winsock can report as absent.
+///
+/// Every extension entry point is an `Option` of a function pointer, so a
+/// provider that answers with a null pointer reports the extension as missing.
+trait ExtPtr: Copy + 'static {
+  /// Whether the provider left this entry unresolved.
+  fn absent(self) -> bool;
+}
+
+impl<F: Copy + 'static> ExtPtr for Option<F> {
+  #[inline]
+  fn absent(self) -> bool {
+    self.is_none()
+  }
+}
+
 /// Resolves one extension entry point through the process-wide table.
 ///
 /// `entry` holds the memo of this loop: a missing one asks the shared table,
 /// which runs the ioctl only when no loop of this process resolved the pair
-/// yet, and increments `query_cnt` once. Only a successful resolution reaches
-/// the shared table, so one bad socket cannot disable an extension for every
-/// later loop. The raw nullable pointer comes back unchanged so the caller
-/// decides what a null entry means.
+/// yet, and increments `query_cnt` once. A provider that answers with a null
+/// pointer stays out of the shared table, so one unusual socket cannot disable
+/// the extension for every later loop. The shared entry point is used by every
+/// socket of this process, which is what Winsock intends while all sockets come
+/// from one provider stack.
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
-fn query_ext<T: Copy>(
+fn query_ext<T: ExtPtr>(
   entry: &mut Option<Result<T, i32>>,
   shared: &'static OnceLock<T>,
   sock: SOCKET,
@@ -402,7 +419,9 @@ fn query_ext<T: Copy>(
   let resolved = match shared.get() {
     Some(fun) => Ok(*fun),
     None => query_one::<T>(sock, guid).map(|fun| {
-      let _ = shared.set(fun);
+      if !fun.absent() {
+        let _ = shared.set(fun);
+      }
       fun
     }),
   };
@@ -413,7 +432,7 @@ fn query_ext<T: Copy>(
 
 /// Asks the provider of `sock` for one extension entry point.
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
-fn query_one<T: Copy>(sock: SOCKET, guid: &GUID) -> IoResult<T> {
+fn query_one<T: ExtPtr>(sock: SOCKET, guid: &GUID) -> IoResult<T> {
   let mut fun = MaybeUninit::<T>::uninit();
   let mut got = 0u32;
   // SAFETY: `guid` names one readable `GUID`, `fun` holds one writable

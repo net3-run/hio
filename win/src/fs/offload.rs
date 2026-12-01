@@ -280,20 +280,17 @@ pub(crate) struct FsOffload {
   worker: RefCell<Option<JoinHandle<()>>>,
   /// Wake handle the worker rings after a job and the spawn path needs.
   wake: WinWake,
-  /// Whether the worker trades execution speed for power.
-  low_power: bool,
 }
 
 impl FsOffload {
   /// Creates the loop-side handle without starting the worker.
-  pub(super) fn new(wake: WinWake, low_power: bool) -> Rc<Self> {
+  pub(super) fn new(wake: WinWake) -> Rc<Self> {
     Rc::new(Self {
       job_pipe: Some(Arc::new(JobPipe::new())),
       done_rx: Arc::new(SpscSeg::<OffloadDone>::new()),
       state: RefCell::new(OffloadState::new()),
       worker: RefCell::new(None),
       wake,
-      low_power,
     })
   }
 
@@ -309,15 +306,13 @@ impl FsOffload {
     let job_pipe = Arc::clone(pipe);
     let done_tx = Arc::clone(&self.done_rx);
     let wake = self.wake.clone();
-    let low_power = self.low_power;
     let spawned = thread::Builder::new()
       .name("hio-win-fs".into())
       .spawn(move || {
-        // A low-power process keeps its file worker off the performance cores;
-        // a balanced loop leaves the worker on the same class as the loop.
-        if low_power {
-          let _ = apply_worker_qos();
-        }
+        // The worker asks the process policy at spawn time: a loop that trades
+        // execution speed for power, or a process that opted into EcoQoS, gets
+        // a worker off the performance cores.
+        let _ = apply_worker_qos();
         worker_loop(&job_pipe, &done_tx, &wake);
       })?;
     *worker = Some(spawned);
@@ -391,7 +386,7 @@ impl FsOffload {
     Ok(())
   }
 
-  /// Slots currently owned by a caller.
+  /// Slots a caller, or one staged inline completion, still owns.
   #[inline]
   pub(super) fn pending_cnt(&self) -> usize {
     self.state.borrow().live_cnt

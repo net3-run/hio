@@ -23,11 +23,12 @@ impl Drop for WinDriver {
       drop(signal_waker_li);
     }
     // An offload worker may still push a completion record or park until it is
-    // told to stop, so it is taken out and joined before the drain loop: the
-    // join then runs on this thread while the port is still open, and the drop
-    // happens outside the cell borrow so the worker may re-enter the driver on
-    // its exit path. Doing this first also keeps the worker from outliving the
-    // slot table when the drain below times out and leaks it.
+    // told to stop, so the loop drops its handle before the drain loop. The
+    // drop closes the job pipe and joins the worker when this handle is the last
+    // one; a future that still holds the handle keeps the worker alive until it
+    // is dropped, which is safe because the wake handle keeps the port open.
+    // Dropping here also happens outside the cell borrow, so the worker may
+    // re-enter the driver on its exit path.
     #[cfg(feature = "fs")]
     let fs_offload = self.inner.borrow_mut().fs_offload.take();
     #[cfg(feature = "fs")]

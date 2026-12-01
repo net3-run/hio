@@ -66,10 +66,10 @@ pub(super) fn recv_from_raw(
 
 /// Issues one non-blocking `WSARecvFrom` and reports the datagram layout.
 ///
-/// The address-only form never pays for a control buffer, which is what the
-/// batch drain uses when the caller does not ask for ancillary metadata. The
-/// reported flags carry `MSG_TRUNC`, so a datagram the buffer could not hold is
-/// still marked as truncated.
+/// The plain form is the fallback for a provider that does not implement
+/// `WSARecvMsg`: it reports neither ECN bits nor a segment size. The call
+/// finishes inside this turn, so the flags it writes carry `MSG_TRUNC` for a
+/// datagram the buffer could not hold.
 fn recv_plain_raw(raw: SOCKET, ptr: *mut u8, cap: usize) -> Option<IoResult<(usize, UdpPktMeta)>> {
   try_call(|| {
     let mut name = SockAddrBuf::empty();
@@ -175,9 +175,9 @@ fn recv_slot_raw(
 ///
 /// The drain stops at the first empty slot or real error; datagrams already
 /// received before that stay counted, mirroring one `recvmmsg` call. `fun`
-/// selects the message form: `Some` delivers the ancillary metadata with every
-/// datagram, while `None` drains through the plain form and reports zero
-/// metadata, which is what a caller that ignores ECN and coalescing pays.
+/// selects the message form, which carries the ECN bits and the coalescing
+/// segment size; `None` is the fallback for a provider that does not implement
+/// the extension, and its datagrams report zero metadata.
 pub(super) fn recv_batch_raw(
   raw: SOCKET,
   fun: Option<WsaRecvMsgFn>,
@@ -278,10 +278,9 @@ fn send_uso_raw(
     }
   });
   match outcome {
-    // The provider advertises the offload but refuses this message, so the
-    // caller sends the batch one datagram at a time in this same call instead
-    // of reporting a full send buffer it would wait on forever.
-    Some(Err(err)) if is_gso_err(&err) => Some(Ok(0)),
+    // A refused offload is reported like a full send buffer: the caller of this
+    // helper falls through to one plain datagram per packet either way.
+    Some(Err(err)) if is_gso_err(&err) => None,
     other => other,
   }
 }

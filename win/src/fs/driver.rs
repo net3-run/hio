@@ -273,8 +273,7 @@ impl WinDriver {
       return Ok(offload);
     }
     let wake = self.local_wake();
-    let low_power = self.inner().borrow().low_power;
-    let offload = FsOffload::new(wake, low_power);
+    let offload = FsOffload::new(wake);
     self.register_aux_drain(Rc::downgrade(&offload) as Weak<dyn AuxDrain>);
     self.inner().borrow_mut().fs_offload = Some(offload.clone());
     Ok(offload)
@@ -284,17 +283,25 @@ impl WinDriver {
   #[inline]
   fn open_inline_now(&self) -> bool {
     let inner = self.inner().borrow();
-    inner.cfg.inline_open && !inner.open_inline_off.get()
+    inner.cfg.inline_open && inner.open_inline_armed.get() && !inner.open_inline_off.get()
   }
 
-  /// Records how long one inline open took.
+  /// Records how long one file open took.
   ///
-  /// A fast open clears the streak; [`SLOW_OPEN_STREAK`] consecutive slow ones
-  /// retire the inline path of this loop, because the lookup then waits on
-  /// something the loop must not wait on itself.
-  fn note_open_slow(&self, elapsed: Duration) {
+  /// A fast open through the worker arms the inline path, because a lookup that
+  /// answered that quickly is a local one. Once armed, [`SLOW_OPEN_STREAK`]
+  /// consecutive slow opens retire it for the rest of the loop's life, which is
+  /// what a share that starts answering late looks like. The loop therefore
+  /// never runs an open inline before one open has already come back fast, so a
+  /// path that blocks for a whole redirector timeout cannot stall it.
+  fn note_open_time(&self, elapsed: Duration) {
     let inner = self.inner().borrow();
-    if elapsed <= INLINE_OPEN_SLOW {
+    let fast = elapsed <= INLINE_OPEN_SLOW;
+    if !inner.open_inline_armed.get() {
+      inner.open_inline_armed.set(fast);
+      return;
+    }
+    if fast {
       inner.open_slow_streak.set(0);
       return;
     }
@@ -364,7 +371,7 @@ impl WinDriver {
     }
   }
 
-  /// Jobs the offload worker still owns for this loop.
+  /// Jobs, staged inline completions and unpolled results still owned here.
   pub fn fs_offload_pending_cnt(&self) -> usize {
     self
       .find_offload()
@@ -399,20 +406,26 @@ impl FsDriver for WinDriver {
       let wide = wide?;
       let offload = self.offload()?;
       let owned = if self.open_inline_now() {
-        // A local lookup answers in a few microseconds, so running it on this
-        // thread saves the whole worker hand-off. The outcome still travels
-        // through the offload drain, so a caller that drops the future has its
-        // handle closed by the loop exactly like a job that ran on the worker.
+        // A lookup that already answered quickly through the worker answers
+        // just as quickly on this thread, so running it here saves the whole
+        // hand-off. The outcome still travels through the offload drain, so a
+        // caller that drops the future has its handle closed by the loop
+        // exactly like a job that ran on the worker.
         let started = Instant::now();
         let opened = open_handle(&wide, param.access, param.disposition, param.file_attr);
-        self.note_open_slow(started.elapsed());
+        self.note_open_time(started.elapsed());
         offload.complete_inline(opened).await?
       } else {
-        offload
+        // The worker owns the blocking call, so the timing below spans the
+        // hand-off as well; a local open still answers far inside the bound.
+        let started = Instant::now();
+        let opened = offload
           .run_blocking(move || {
             open_handle(&wide, param.access, param.disposition, param.file_attr)
           })
-          .await?
+          .await?;
+        self.note_open_time(started.elapsed());
+        opened
       };
       let handle = owned.as_raw_handle();
       self.associate_handle(handle, SLOT_COMPLETION_KEY)?;

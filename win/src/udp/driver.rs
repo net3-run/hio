@@ -53,15 +53,13 @@ fn uso_ok(sock: &WinSock, raw: SOCKET) -> bool {
 }
 
 impl WinDriver {
-  /// Message form of the receive path, when this socket must deliver metadata.
+  /// Message form of the receive path, when the provider implements it.
   ///
-  /// A socket whose owner never asked for ECN bits or the coalescing segment
-  /// size keeps the plain receive, which saves the control buffer and its walk
-  /// on every datagram of a batch.
+  /// Every receive keeps the message form: `configure_dgram_sock` asks the
+  /// kernel for the type-of-service byte, which is the only way the ECN bits
+  /// and the coalescing segment size reach the caller. A provider without the
+  /// extension falls back to the plain form, which reports neither.
   fn recv_msg_fn(&self, sock: &WinSock, raw: SOCKET) -> Option<WsaRecvMsgFn> {
-    if !sock.wants_dgram_meta() {
-      return None;
-    }
     self
       .inner()
       .borrow_mut()
@@ -134,11 +132,6 @@ impl UdpDriver for WinDriver {
 
   fn set_gro(&self, sock: &WinSock, enabled: bool) -> IoResult<()> {
     let raw = sock_target(self, sock)?;
-    if enabled {
-      // A coalesced datagram only reports its segment size through ancillary
-      // metadata, so every later receive of this socket keeps the message form.
-      sock.mark_dgram_meta();
-    }
     let val = if enabled { i32::from(u16::MAX) } else { 0 };
     ignore_opt_unsupported(set_sock_opt_int(
       raw,
@@ -267,9 +260,6 @@ impl UdpDriver for WinDriver {
       let cap = buf.buf_cap();
       let (raw_buf, ptr, _cap) = buf.into_raw_mut();
       let guard = guard_new::<IoBufOwner<B>>(raw_buf);
-      // Only the metadata form can report ECN bits and the coalescing segment
-      // size, so asking for it retires the plain receive of this socket.
-      sock.mark_dgram_meta();
       let fun = self.recv_msg_fn(sock, raw);
       let (res, owner) = recv_overlapped(self, sock, raw, (ptr, cap), fun, guard).await;
       let mut buf = guard_restore::<IoBufOwner<B>>(owner);

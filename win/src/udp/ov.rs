@@ -58,6 +58,12 @@ struct RecvState {
   msg: WSAMSG,
   /// Flags `WSARecvFrom` reads and updates.
   flag: u32,
+  /// Whether [`RecvState::flag`] holds flags the provider really wrote.
+  ///
+  /// `WSARecvFrom` updates the caller's flag word only when the call completes
+  /// inline; a deferred completion leaves it untouched, so a later read would
+  /// report zero rather than the flags of the finished receive.
+  flags_seen: bool,
   /// Byte count `WSARecvMsg` reports.
   got: u32,
   /// Whether [`RecvState::msg`] carries the ancillary buffer.
@@ -76,6 +82,7 @@ impl RecvState {
       ctrl: [0; CTRL_WORD_CNT],
       msg: WSAMSG::default(),
       flag: 0,
+      flags_seen: false,
       got: 0,
       with_ctrl: false,
     }
@@ -112,8 +119,9 @@ impl RecvState {
       let (gso_seg, ecn) = decode_ctrl(&self.msg);
       (gso_seg, ecn, self.msg.dwFlags)
     } else {
-      // `WSARecvFrom` reports its flags in the caller word, not in a header.
-      (0, 0, self.flag)
+      // `WSARecvFrom` reports its flags in the caller word, not in a header, and
+      // only for a receive that completed inside the call.
+      (0, 0, if self.flags_seen { self.flag } else { 0 })
     };
     Ok((
       len,
@@ -177,6 +185,10 @@ pub(super) async fn recv_overlapped<P: 'static>(
     }
   };
   let outcome = if res == 0 {
+    // A synchronous completion is the only case where the provider filled the
+    // flag word of this state.
+    // SAFETY: `base` still addresses the live pooled state the call just filled.
+    unsafe { (*base).flags_seen = true };
     // SAFETY: `base` still addresses the live pooled state the call just filled.
     Ok((unsafe { (*base).got }) as usize)
   } else {

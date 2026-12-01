@@ -208,24 +208,29 @@ pub fn set_eco_qos() -> bool {
 static WORKER_ECO_QOS: AtomicBool = AtomicBool::new(false);
 
 /// Opts every later worker of this process into or out of EcoQoS.
+///
+/// The request can only turn the policy on: a worker still runs under EcoQoS
+/// while the system asks for power savings, so `false` restores the default
+/// decision instead of forcing full-speed execution.
 pub fn request_worker_eco_qos(enable: bool) {
   WORKER_ECO_QOS.store(enable, Ordering::Relaxed);
 }
 
 /// Whether a worker of this process should run under EcoQoS.
 ///
-/// The explicit request wins, and a machine that asks applications to trade
-/// throughput for power (battery saver, or running on battery) counts as the
-/// same request.
+/// The policy is on when the process opted in, and also while the machine asks
+/// applications to trade throughput for power (battery saver, or running on
+/// battery).
 pub fn worker_eco_qos() -> bool {
   WORKER_ECO_QOS.load(Ordering::Relaxed) || low_power()
 }
 
 /// Applies the worker power policy to the calling thread.
 ///
-/// A balanced loop leaves the thread as it is; only a low-power process trades
-/// execution speed for power. The return value reports whether EcoQoS is now in
-/// force on the calling thread.
+/// A worker of a balanced process on wall power is left as it is, because a
+/// throttled worker would push every blocking call it serves onto an efficiency
+/// core. The return value reports whether EcoQoS is now in force on the calling
+/// thread.
 pub fn apply_worker_qos() -> bool {
   worker_eco_qos() && set_eco_qos()
 }

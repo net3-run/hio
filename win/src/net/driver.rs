@@ -126,8 +126,6 @@ impl NetDriver for WinDriver {
       skip_iocp,
       bound: Cell::new(false),
       #[cfg(feature = "udp")]
-      dgram_meta: Cell::new(false),
-      #[cfg(feature = "udp")]
       uso_ok: Cell::new(None),
       owner: Rc::downgrade(self.inner()),
       _not_send: PhantomData,
