@@ -396,6 +396,7 @@ Após a desmontagem do primeiro buffer, um guardião retém o token; se a desmon
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: comprimento visível, tamanho do bloco, classe e ajustes de comprimento.
 - `as_slice` / `as_mut_slice` / `set_len`: bytes visíveis e ajuste de comprimento `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: vistas não inicializadas do bloco inteiro e endereço do primeiro byte, sem truncamento por `len`; chamadores que mantêm headroom/tailroom conseguem endereçar qualquer deslocamento mesmo com `len` zero, sem precisar cachearem o endereço base.
+- `open_mut`: expandir o comprimento visível até `offset + need` sob demanda e retornar uma fatia gravável, pular a re-inicialização por zero de blocos já totalmente inicializados; zerar a região não escrita no final somente sob demanda, e apenas quando a semântica de bloco inteiro tiver sido comprometida por escrita através de uma visão não inicializada.
 - `freeze`: congela os bytes visíveis num `LocalBuf`, substituindo o cabeçalho por um cabeçalho de bloco com callback de liberação personalizado; mesmo com todos os handles do pool liberados, a destruição da última vista devolve o bloco à arena correta; valores nulos são devolvidos diretamente.
 - Implementa `IoBuf`, `IoBufMut` e `SetLen`; o token `PooledRaw` detém o bloco integral.
 

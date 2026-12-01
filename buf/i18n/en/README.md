@@ -396,6 +396,7 @@ After decomposing the first buffer, a guard holds its token; if the second decom
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, tier, and length adjustment.
 - `as_slice` / `as_mut_slice` / `set_len`: visible bytes and `unsafe` length adjustment.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninit views over the entire block and the first-byte address, not truncated by `len`; callers retaining headroom/tailroom can address arbitrary offsets even when `len` is zero, without caching the base address themselves.
+- `open_mut`: Extends the visible length to `offset + need` on demand and returns a mutable slice, skipping redundant zeroing of fully-initialized blocks; only zeroes the unwritten tail region on demand when block semantics have previously been corrupted through an uninitialized view.
 - `freeze`: freezes visible bytes into a `LocalBuf`, replacing the header with a block header carrying a custom release callback; even after all pool handles are dropped, the last view's destructor still returns the block to the correct arena; empty values are returned directly.
 - Implements `IoBuf`, `IoBufMut`, and `SetLen`; the token `PooledRaw` holds the entire block.
 

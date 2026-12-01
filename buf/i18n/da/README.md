@@ -396,6 +396,7 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: Synlig længde, blok-størrelse, klasse og længdejustering.
 - `as_slice` / `as_mut_slice` / `set_len`: Synlige bytes og `unsafe` længdejustering.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: Uninitierede visninger over hele blokken og første-bytes adresse, ikke beskåret af `len`; kaldende med headroom/tailroom kan adressere vilkårlige offset direkte, selv når `len` er nul, uden selv at cache baseadressen.
+- `open_mut`: Udvider den synlige længde til `offset + need` efter behov og returnerer en skrivbar slice, og springer over gentaget nulstilling af fuldt initialiserede blokke; kun når helbloksemantikken er blevet beskadiget via en uinitialiseret visning, nulstilles den uskrevne hale efter behov.
 - `freeze`: Frys synlige bytes til `LocalBuf`, header udskiftes med blok-header med custom frigørelses-kald; selv når alle pulje-handler frigives, returneres blokken til det korrekte sideblok-område når den sidste visning destrueres, tom værdi returneres direkte.
 - Implementerer `IoBuf`, `IoBufMut` og `SetLen`; token `PooledRaw` holder hele blokken.
 

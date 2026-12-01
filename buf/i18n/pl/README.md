@@ -396,6 +396,7 @@ Po rozbiórce pierwszego bufora strażnik trzyma żeton; gdy rozbiórka drugiego
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: widoczna długość, rozmiar bloku, klasa oraz zmiana długości.
 - `as_slice` / `as_mut_slice` / `set_len`: widoczne bajty oraz `unsafe` zmiana długości.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: nieinicjowany widok całego bloku i adres pierwszego bajtu, bez obcinania przez `len`; wywołujący z headroom/tailroom mogą bezpośrednio adresować dowolne przesunięcie nawet przy `len` równym zero, bez samodzielnego cache'owania adresu bazowego.
+- `open_mut`: na żądanie rozszerza widoczną długość do `offset + need` i zwraca wycinek do zapisu, pomijając ponowne zerowanie bloków w pełni zainicjalizowanych; wypełnienie zerami niezapisanego ogona jest wykonywane na żądanie wyłącznie wtedy, gdy wcześniej przez nieiniciowany widok naruszono semantykę całego bloku.
 - `freeze`: zamraża widoczne bajty w `LocalBuf`, zastępując nagłówek bloku na nagłówek z niestandardowym wywołaniem zwrotnym zwalniania; nawet gdy wszystkie uchwyty puli zostaną zwolnione, destrukcja ostatniego widoku zwróci blok do właściwej strefy, a wartość pusta jest zwracana bezpośrednio.
 - Implementuje `IoBuf`, `IoBufMut` i `SetLen`; żeton `PooledRaw` trzyma cały blok.
 

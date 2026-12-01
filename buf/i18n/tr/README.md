@@ -396,6 +396,7 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: görünür uzunluk, blok boyutu, kademe ve uzunluk ayarı.
 - `as_slice` / `as_mut_slice` / `set_len`: görünür baytlar ve `unsafe` uzunluk ayarı.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: Tam bloğun başlatılmamış görüntüsü ve ilk bayt adresi; `len` ile kırpılmaz. headroom/tailroom saklayan çağrıcılar, `len` sıfır olsa bile istediği ofseti doğrudan adresleyebilir; taban adresi kendileri önbelleğe almak zorunda kalmazlar.
+- `open_mut`: Görünür uzunluğu, talep üzerine `offset + need` değerine genişletir ve yazılabilir bir dilim döndürür; tam olarak başlatılmış bloklardaki tekrarlı sıfırlamayı atlar; yalnızca daha önce başlatılmamış bir görünüm yoluyla tüm blok semantiği bozulmuşsa, yazılmamış son bölgeyi talep üzerine sıfırlar.
 - `freeze`: görünür baytları `LocalBuf` olarak dondurur, başlığı özel serbest bırakma geri çağrılı olan blok başlığıyla değiştirir; havuz işaretçilerinin tümü serbest bırakılsa bile son görünüm ayrıştırıldığında blok doğru sayfa bloğu arenasına geri döner, boş değer doğrudan iade edilir.
 - `IoBuf`, `IoBufMut` ve `SetLen` uygular; belirteç `PooledRaw` tüm bloğu tutar.
 

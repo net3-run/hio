@@ -396,6 +396,7 @@ Tras desmontar el primer búfer, un guardián retiene el token; si el desmontaje
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: longitud visible, tamaño del bloque, clase y ajuste de longitud.
 - `as_slice` / `as_mut_slice` / `set_len`: bytes visibles y ajuste de longitud `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: vistas sin inicializar del bloque completo y dirección del primer byte, no truncadas por `len`; un llamador que conserve headroom/tailroom puede direccionar cualquier offset directamente incluso con `len` en cero, sin necesidad de cachear la dirección base por su cuenta.
+- `open_mut`: amplía la longitud visible hasta `offset + need` bajo demanda y devuelve un fragmento mutable, omitiendo el relleno en cero repetido de los bloques ya completamente inicializados; solo si una vista no inicializada ha corrompido previamente la semántica de un bloque completo, se rellenan a cero bajo demanda las zonas no escritas de la parte final.
 - `freeze`: congela los bytes visibles en un `LocalBuf` y sustituye la cabecera por una cabecera de bloque con callback de liberación personalizado; incluso si todos los manejadores de la piscina se liberan, al destruirse la última vista el bloque se devuelve al área de bloques de página correcta; un valor vacío se devuelve directamente.
 - Implementa `IoBuf`, `IoBufMut` y `SetLen`; el token `PooledRaw` retiene el bloque completo.
 

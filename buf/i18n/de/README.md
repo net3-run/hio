@@ -396,6 +396,7 @@ Nach dem Zerlegen des ersten Puffers hält ein Guard den Token, panikt das Zerle
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: Sichtbare Länge, Blockgröße, Stufe und Längenanpassung.
 - `as_slice` / `as_mut_slice` / `set_len`: Sichtbare Bytes und `unsafe`-Längenanpassung.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: uninitialisierte Views über den gesamten Block sowie die erste-Byte-Adresse, nicht durch `len` beschnitten; Aufrufer, die Headroom/Tailroom behalten, können bei `len` = 0 jede Offset-Adresse direkt auflösen, ohne die Basis selbst zu cachen.
+- `open_mut`: Erweitert die sichtbare Länge bei Bedarf auf `offset + need` und gibt einen schreibbaren Slice zurück, wobei das erneute Nullsetzen bereits vollständig initialisierter Blöcke übersprungen wird; nur wenn die Semantik ganzer Blöcke zuvor durch Schreiben über eine nicht initialisierte Ansicht beschädigt wurde, wird die unbeschriebene Endregion bei Bedarf mit Nullen aufgefüllt.
 - `freeze`: Einfriert die sichtbaren Bytes in einen `LocalBuf`, der Kopf wird durch einen Blockkopf mit benutzerdefiniertem Free-Callback ersetzt; selbst wenn alle Pool-Handles freigegeben sind, gibt die Destruktion der letzten Ansicht den Block an die korrekte Arena zurück, ein leerer Wert wird direkt zurückgegeben.
 - Implementiert `IoBuf`, `IoBufMut` und `SetLen`; der Token `PooledRaw` hält den gesamten Block.
 

@@ -396,6 +396,7 @@ fn main() {
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: 가시 길이, 블록 크기, 단계, 길이 조정.
 - `as_slice` / `as_mut_slice` / `set_len`: 가시 바이트 및 `unsafe` 길이 조정.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: 전체 블록의 초기화되지 않은 뷰와 첫 바이트 주소로, `len`으로 잘리지 않습니다. headroom/tailroom을 보존하는 호출자는 `len`이 0일 때에도 임의 오프셋에 직접 접근할 수 있으며, 자체적으로 베이스 주소를 캐시할 필요가 없습니다.
+- `open_mut`: 필요 시 가시 길이를 `offset + need`까지 확장하여 쓰기 가능 슬라이스를 반환하고, 이미 전체 블록이 초기화된 블록에 대한 반복 제로화를 건너뛰며, 초기화되지 않은 뷰를 통해 전체 블록 의미론이 손상된 경우에만 필요 시末尾 미작성 영역을 제로로 채웁니다.
 - `freeze`: 가시 바이트를 `LocalBuf`로 동결하고, 헤더를 커스텀 해제 콜백이 있는 블록 헤더로 교체합니다. 풀 핸들이 모두 해제되어도 마지막 뷰가 해체될 때 블록을 올바른 페이지 블록 영역으로 반환하며, 빈 값은 즉시 반환됩니다.
 - `IoBuf`, `IoBufMut`, `SetLen`을 구현합니다. 토큰 `PooledRaw`는 전체 블록을 보유합니다.
 

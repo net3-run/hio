@@ -396,6 +396,7 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: độ dài hiển thị, kích thước khối, cấp và điều chỉnh độ dài.
 - `as_slice` / `as_mut_slice` / `set_len`: byte hiển thị và điều chỉnh độ dài `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: hiển thị chưa khởi tạo và địa chỉ byte đầu của cả khối, không bị cắt bởi `len`; bên gọi giữ headroom/tailroom khi `len` bằng không vẫn định địa chỉ được bất kỳ dịch chuyển nào, không cần tự đệm địa chỉ gốc.
+- `open_mut`: Mở rộng độ dài hiển thị đến `offset + need` theo nhu cầu và trả về lát cắt có thể ghi, bỏ qua việc đặt zero lặp trên các khối đã khởi tạo toàn bộ; chỉ khi từng làm hỏng ngữ nghĩa toàn khối qua view chưa khởi tạo mới đặt zero vùng chưa ghi ở phần đuôi theo nhu cầu.
 - `freeze`: đóng băng byte hiển thị thành `LocalBuf`, đầu được thay bằng đầu khối có callback giải phóng tùy chỉnh; dù tay nắm hồ sơ đều được giải phóng, khi bản xem cuối cùng bị hủy vẫn trả khối về vùng khối trang đúng, giá trị rỗng trả về ngay.
 - Triển khai `IoBuf`, `IoBufMut` và `SetLen`; token `PooledRaw` giữ toàn bộ khối.
 

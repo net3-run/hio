@@ -396,6 +396,7 @@ Is é `PooledBuf` an bloc in-éireach a ghlacadh; díréimíonn, frithghníomhan
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: fad in-éireach, méid bloic, teaghrán, agus cothromú.
 - `as_slice` / `as_mut_slice` / `set_len`: bearta in-éireach agus cothromú `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: amharcraí neamh-eangaithe ar an m
+- `open_mut`: Leathnaítear an fad léirithe go dtí `offset + need` de réir is gá agus slise scríofe a thabhairt ar ais; caithtear a tharaidh an nialú athchúrsamhach ar bhloic atá bailithe go hiomlán; ní nialaítear réigiúin neamhscríofa an choda deireannaigh de réir is gá ach amháin nuair a mhairtear semintic na bloic iomláine roimhe seo trí shraith neamhthábhaithe a scríobh.
 - `freeze`: frithghníomhaigh bearta in-éireach ina `LocalBuf`, cinn bloc le callback scaoilte custaim; fiú nuair a scaoiltear gach cuingeach iompair, cuireann an radharc deiridh an bloc ar ais sa iomparach ceart; fánaonn → seoladh díreach.
 - Cumasaíonn `IoBuf`, `IoBufMut` agus `SetLen`; leictreon `PooledRaw` a ghlacann an t-ualach iomlán.
 
