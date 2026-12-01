@@ -13,11 +13,12 @@ use core::mem::ManuallyDrop;
 
 use crate::ready_key::{GEN_MAX, ReadyKey};
 
-/// High bit of the state word, set while the entry holds a live value.
+/// High bit of the state word, set while the entry is vacant or retired.
 ///
-/// A generation never reaches this bit: [`GEN_MAX`] is one below it, so the
-/// state word carries both the generation and the live marker in one `u32`.
-const OCCUPIED_BIT: u32 = 1 << 31;
+/// A valid generation never reaches this bit: [`GEN_MAX`] is one below it, so
+/// an occupied entry carries bit 31 clear (`state == gen`), enabling a single
+/// `(state ^ key.r#gen) | (state & VACANT_BIT) == 0` guard on hot lookups.
+const VACANT_BIT: u32 = 1 << 31;
 
 /// Link of the last vacant entry, and an empty free-list head.
 ///
@@ -39,8 +40,8 @@ union SlotVal<T> {
 
 /// One dense slot: its value while live and the generation guarding its index.
 struct GenEntry<T> {
-  /// Generation the next handout at this index carries, or the live generation
-  /// with [`OCCUPIED_BIT`] set.
+  /// Live generation when [`VACANT_BIT`] is clear, or the next generation with
+  /// [`VACANT_BIT`] set while vacant or retired.
   state: u32,
   /// Live value, or the free-list link while vacant.
   val: SlotVal<T>,
@@ -50,13 +51,13 @@ impl<T> GenEntry<T> {
   /// Generation of this entry, live or awaiting its next handout.
   #[inline]
   fn r#gen(&self) -> u32 {
-    self.state & !OCCUPIED_BIT
+    self.state & !VACANT_BIT
   }
 
   /// Whether this entry holds a live value.
   #[inline]
   fn is_occupied(&self) -> bool {
-    self.state & OCCUPIED_BIT != 0
+    self.state & VACANT_BIT == 0
   }
 }
 
@@ -89,7 +90,7 @@ impl<T> GenSlab<T> {
   ///
   /// Zero is reserved for "no key", so a floor below one is raised to one. A
   /// floor above [`GEN_MAX`] is clamped, because the state word reserves its top
-  /// bit for the live marker.
+  /// bit for the vacant marker (`VACANT_BIT`, set when free and clear when live).
   #[inline]
   pub const fn with_gen(r#gen: u32) -> Self {
     Self {
@@ -129,20 +130,21 @@ impl<T> GenSlab<T> {
       let idx = u32::try_from(self.entry_li.len()).expect("slot index overflows u32");
       let r#gen = self.r#gen;
       self.entry_li.push(GenEntry {
-        state: r#gen | OCCUPIED_BIT,
+        state: r#gen,
         val: SlotVal {
           payload: ManuallyDrop::new(val),
         },
       });
       (idx, r#gen)
     } else {
-      let entry = &mut self.entry_li[head as usize];
+      // SAFETY: `free_head` is only ever populated from indices pushed into `entry_li`.
+      let entry = unsafe { self.entry_li.get_unchecked_mut(head as usize) };
       debug_assert!(!entry.is_occupied(), "a free slot holds no value");
       let r#gen = entry.r#gen();
       // SAFETY: a vacant entry holds the free-list link, never a live value.
       let next = unsafe { entry.val.next_free };
       self.free_head = next;
-      entry.state = r#gen | OCCUPIED_BIT;
+      entry.state = r#gen;
       entry.val = SlotVal {
         payload: ManuallyDrop::new(val),
       };
@@ -158,30 +160,24 @@ impl<T> GenSlab<T> {
   /// retired, and an index outside the table.
   #[inline]
   pub fn get(&self, key: ReadyKey) -> Option<&T> {
-    // One unsigned check rejects both the reserved zero generation and every
-    // value that could set the live marker in `key.r#gen | OCCUPIED_BIT`.
-    if key.r#gen.wrapping_sub(1) >= GEN_MAX {
-      return None;
-    }
     let entry = self.entry_li.get(key.idx as usize)?;
-    if entry.state != (key.r#gen | OCCUPIED_BIT) {
+    // Every live entry stores `1 <= r#gen <= GEN_MAX` with `VACANT_BIT == 0`,
+    // so zero mismatch rejects wrong generation, zero/overflow keys, and vacant slots.
+    if ((entry.state ^ key.r#gen) | (entry.state & VACANT_BIT)) != 0 {
       return None;
     }
-    // SAFETY: the state word proved this entry holds a live value.
+    // SAFETY: the state guard proved `entry` holds a live value.
     Some(unsafe { &entry.val.payload })
   }
 
   /// Resolves `key` to the mutable live entry it names.
   #[inline]
   pub fn get_mut(&mut self, key: ReadyKey) -> Option<&mut T> {
-    if key.r#gen.wrapping_sub(1) >= GEN_MAX {
-      return None;
-    }
     let entry = self.entry_li.get_mut(key.idx as usize)?;
-    if entry.state != (key.r#gen | OCCUPIED_BIT) {
+    if ((entry.state ^ key.r#gen) | (entry.state & VACANT_BIT)) != 0 {
       return None;
     }
-    // SAFETY: the state word proved this entry holds a live value, and
+    // SAFETY: the state guard proved `entry` holds a live value, and
     // `&mut self` excludes every other borrow.
     Some(unsafe { &mut entry.val.payload })
   }
@@ -192,26 +188,23 @@ impl<T> GenSlab<T> {
   /// released at [`GEN_MAX`] retires, so its index is never handed out again.
   #[inline]
   pub fn remove(&mut self, key: ReadyKey) -> Option<T> {
-    if key.r#gen.wrapping_sub(1) >= GEN_MAX {
-      return None;
-    }
     let head = self.free_head;
     let entry = self.entry_li.get_mut(key.idx as usize)?;
-    if entry.state != (key.r#gen | OCCUPIED_BIT) {
+    if ((entry.state ^ key.r#gen) | (entry.state & VACANT_BIT)) != 0 {
       return None;
     }
     self.live_cnt -= 1;
-    // SAFETY: the state word proved this entry holds a live value, and the
+    // SAFETY: the state guard proved `entry` holds a live value, and the
     // entry is vacated below, so the value is taken exactly once.
     let val = unsafe { ManuallyDrop::take(&mut entry.val.payload) };
     if key.r#gen < GEN_MAX {
-      entry.state = key.r#gen + 1;
+      entry.state = (key.r#gen + 1) | VACANT_BIT;
       entry.val.next_free = head;
       self.free_head = key.idx;
     } else {
       // Exhausted: keep the index out of the free list so it never aliases a
       // stale key again.
-      entry.state = key.r#gen;
+      entry.state = key.r#gen | VACANT_BIT;
       entry.val.next_free = FREE_NONE;
     }
     Some(val)
@@ -331,19 +324,19 @@ impl<T> GenSlab<T> {
     for (idx, entry) in self.entry_li.iter_mut().enumerate() {
       let r#gen = entry.r#gen();
       if entry.is_occupied() {
-        // Clear the marker before running the destructor, so a panicking drop
+        // Set vacant before running the destructor, so a panicking drop
         // can never release the same value twice.
-        entry.state = r#gen;
-        // SAFETY: the occupied bit marked a live value.
+        entry.state = r#gen | VACANT_BIT;
+        // SAFETY: the entry was live before setting `VACANT_BIT`.
         unsafe { ManuallyDrop::drop(&mut entry.val.payload) };
       }
       if r#gen < GEN_MAX {
-        entry.state = r#gen + 1;
+        entry.state = (r#gen + 1) | VACANT_BIT;
         entry.val.next_free = self.free_head;
         self.free_head = idx as u32;
       } else {
         // Exhausted: retire the index instead of handing it out again.
-        entry.state = r#gen;
+        entry.state = r#gen | VACANT_BIT;
         entry.val.next_free = FREE_NONE;
       }
     }
@@ -353,10 +346,10 @@ impl<T> GenSlab<T> {
   fn drop_live(&mut self) {
     for entry in &mut self.entry_li {
       if entry.is_occupied() {
-        // Clear the marker first, so a panicking destructor cannot make the
+        // Set vacant first, so a panicking destructor cannot make the
         // value observable for a second drop.
-        entry.state &= !OCCUPIED_BIT;
-        // SAFETY: the occupied bit marked a live value, and it is now cleared.
+        entry.state |= VACANT_BIT;
+        // SAFETY: the entry was live before setting `VACANT_BIT`.
         unsafe { ManuallyDrop::drop(&mut entry.val.payload) };
       }
     }

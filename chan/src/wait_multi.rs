@@ -148,6 +148,134 @@ impl MultiWait {
     guard.sel_armed = guard.any_sel_intent();
     self.publish_state(guard.compute_state());
   }
+
+  /// Slow wake path executed only when `try_wake_one` or `wake_one` observes a waiter bit.
+  #[cold]
+  #[inline(never)]
+  fn wake_one_with(&self, fast: u8) -> Option<bool> {
+    if (fast & (MW_WAIT_BIT | MW_SEL_BIT | MW_UI_BIT)) == 0 {
+      return None;
+    }
+    let sc = self.sc();
+
+    enum WakeAction {
+      None,
+      Async(WaitHandle, u64),
+    }
+
+    // Thread handle of the blocking waiter, copied out under the mutex before the
+    // handoff is published. Once the owner observes `BLOCK_WOKEN` it may return and
+    // drop its stack-pinned node, so the handle must be used only after the unlock.
+    let mut block_wake = None;
+    let (action, sel_wake, ui_wake) = {
+      let mut guard = self.inner.lock();
+      // Hand the token to the oldest blocking waiter. The node is linked, so its
+      // owner still waits: publish the state before the unlock. The owner leaves
+      // without taking this mutex, so the wake cannot self-deadlock.
+      let mut block = false;
+      // SAFETY: the mutex is held, so any popped node is linked and pinned by its owner.
+      if let Some(node) = unsafe { guard.block_li.pop_front() } {
+        // SAFETY: `node` is pinned until its owner observes `BLOCK_WOKEN`.
+        let nr = unsafe { node.as_ref() };
+        block_wake = Some(nr.wake.clone());
+        nr.publish_wake();
+        block = true;
+      }
+      let action = if !block {
+        // SAFETY: `guard` protects intrusive queue links and `waker`.
+        match unsafe { guard.async_li.pop_front() } {
+          // SAFETY: `node` was pinned by caller and stays alive until unlink or lock drop.
+          Some(node) => unsafe {
+            let nr = node.as_ref();
+            let tid = nr.tid.get();
+            let waker = (*node_waker(node.as_ptr())).take();
+            // Publish last: `cancel_async`'s lock-free fast path treats an
+            // `Acquire` sighting of this state as proof that the node was
+            // already unlinked and its waker taken, so the owner may drop the
+            // node at once.
+            nr.state.store(NODE_WOKEN, Ordering::Release);
+            match waker {
+              Some(w) => WakeAction::Async(w, tid),
+              None => WakeAction::None,
+            }
+          },
+          None => WakeAction::None,
+        }
+      } else {
+        WakeAction::None
+      };
+      // Collect armed selectors only when one is armed, avoiding stack zero-init
+      // of an 8-slot handle array on selector-free wakes.
+      let sel_wake = if guard.sel_armed {
+        let mut inline_li: [Option<SelHandle>; 8] = [const { None }; 8];
+        let mut spill_li: Vec<SelHandle> = Vec::new();
+        let mut inline_cnt = 0;
+        for s in &guard.sel_li {
+          if s.is_waiting() {
+            let handle = s.clone();
+            if inline_cnt < inline_li.len() {
+              inline_li[inline_cnt] = Some(handle);
+              inline_cnt += 1;
+            } else {
+              spill_li.push(handle);
+            }
+          }
+        }
+        guard.sel_armed = guard.any_sel_waiting();
+        Some((inline_li, inline_cnt, spill_li))
+      } else {
+        None
+      };
+      #[cfg(feature = "rt")]
+      let ui_wake = guard.ui_hook.as_ref().and_then(UiWakeHook::try_take_wake);
+      #[cfg(not(feature = "rt"))]
+      let ui_wake: Option<()> = None;
+      self
+        .state
+        .st
+        .store(guard.compute_state(), Ordering::Release);
+      (action, sel_wake, ui_wake)
+    };
+
+    let mut all_local = true;
+    let mut woke = false;
+    if let Some(t) = block_wake {
+      t.unpark();
+      all_local = false;
+      woke = true;
+    }
+    if let Some((mut inline_li, inline_cnt, spill_li)) = sel_wake {
+      for s in inline_li.iter_mut().take(inline_cnt).flatten() {
+        all_local &= s.waiter_is_local();
+        s.notify_sc(sc);
+        woke = true;
+      }
+      for s in spill_li {
+        all_local &= s.waiter_is_local();
+        s.notify_sc(sc);
+        woke = true;
+      }
+    }
+    match action {
+      WakeAction::None => {}
+      WakeAction::Async(waker, waiter_tid) => {
+        waker.wake();
+        all_local &= waiter_tid != 0 && waiter_tid == current_tid();
+        woke = true;
+      }
+    }
+
+    #[cfg(feature = "rt")]
+    if let Some(adapter) = ui_wake {
+      adapter.wake_ui();
+      all_local = false;
+      woke = true;
+    }
+    #[cfg(not(feature = "rt"))]
+    let _ = ui_wake;
+
+    woke.then_some(all_local)
+  }
 }
 
 impl WaitReg for MultiWait {
@@ -165,6 +293,10 @@ impl WaitReg for MultiWait {
       if !(*(*node_ptr).link.get()).linked {
         guard.async_li.push_back(node_ptr);
       }
+    }
+    #[cfg(feature = "rt")]
+    if let Some(hook) = guard.ui_hook.as_ref() {
+      hook.arm();
     }
     node.state.store(NODE_WAIT, Ordering::Release);
     self.publish_state(guard.compute_state());
@@ -246,6 +378,7 @@ impl WaitReg for MultiWait {
   }
 
   const TRACK_WAITER: bool = true;
+  const HAS_MULTI_WAITER: bool = true;
 
   #[inline]
   fn sc(&self) -> bool {
@@ -269,12 +402,9 @@ impl WaitReg for MultiWait {
 
   #[inline]
   fn has_waiter(&self) -> bool {
-    // Light half of the Dekker pair: order the caller's publish before this
-    // `Acquire` probe; on SC-mode channels the caller runs `sc_fence` instead
-    // and the waiter's registration edge pairs with that same fence, while the
-    // asymmetric protocol's parked waiter closes the other half with
-    // `heavy_barrier`. A local end has no peer thread to order against.
-    if !self.state.local {
+    // Light half of the asymmetric Dekker pair: skipped on SC and local ends
+    // because SC runs `sc_fence` in `wake_fence` and local ends stay on one core.
+    if !self.state.local && !self.state.sc {
       barrier::light_barrier();
     }
     (self.state.st.load(Ordering::Acquire) & (MW_WAIT_BIT | MW_SEL_BIT | MW_UI_BIT)) != 0
@@ -282,132 +412,27 @@ impl WaitReg for MultiWait {
 
   #[inline]
   fn wake_one(&self) -> Option<bool> {
-    let sc = self.sc();
     let fast = self.state.st.load(Ordering::Acquire);
     if (fast & (MW_WAIT_BIT | MW_SEL_BIT | MW_UI_BIT)) == 0 {
       return None;
     }
+    self.wake_one_with(fast)
+  }
 
-    enum WakeAction {
-      None,
-      Async(WaitHandle, u64),
-    }
-
-    // Thread handle of the blocking waiter, copied out under the mutex before the
-    // handoff is published. Once the owner observes `BLOCK_WOKEN` it may return and
-    // drop its stack-pinned node, so the handle must be used only after the unlock.
-    let mut block_wake = None;
-    let (action, mut inline_li, inline_cnt, spill_li, ui_wake) = {
-      let mut guard = self.inner.lock();
-      // Hand the token to the oldest blocking waiter. The node is linked, so its
-      // owner still waits: publish the state before the unlock. The owner leaves
-      // without taking this mutex, so the wake cannot self-deadlock.
-      let mut block = false;
-      // SAFETY: the mutex is held, so any popped node is linked and pinned by its owner.
-      if let Some(node) = unsafe { guard.block_li.pop_front() } {
-        // SAFETY: `node` is pinned until its owner observes `BLOCK_WOKEN`.
-        let nr = unsafe { node.as_ref() };
-        block_wake = Some(nr.wake.clone());
-        nr.publish_wake();
-        block = true;
-      }
-      let action = if !block {
-        // SAFETY: `guard` protects intrusive queue links and `waker`.
-        match unsafe { guard.async_li.pop_front() } {
-          // SAFETY: `node` was pinned by caller and stays alive until unlink or lock drop.
-          Some(node) => unsafe {
-            let nr = node.as_ref();
-            let tid = nr.tid.get();
-            let waker = (*node_waker(node.as_ptr())).take();
-            // Publish last: `cancel_async`'s lock-free fast path treats an
-            // `Acquire` sighting of this state as proof that the node was
-            // already unlinked and its waker taken, so the owner may drop the
-            // node at once.
-            nr.state.store(NODE_WOKEN, Ordering::Release);
-            match waker {
-              Some(w) => WakeAction::Async(w, tid),
-              None => WakeAction::None,
-            }
-          },
-          None => WakeAction::None,
-        }
+  #[inline]
+  fn try_wake_one(&self) -> Option<bool> {
+    if !self.state.local {
+      if self.state.sc {
+        barrier::sc_fence();
       } else {
-        WakeAction::None
-      };
-      // Collect the armed selectors to notify after the unlock: `SelState::notify`
-      // publishes a bit, wakes a futex and, under `rt`, runs a user wake hook, none
-      // of which may run under this lock. Only a selector that published its wait
-      // state is notified. The registry stays armed while any bound selector still
-      // is: `arm_all(true)` runs before the wait state is published, so a selector
-      // in that window is armed but not yet waiting, and clearing the bit here
-      // would lose every later wake. Its own `arm_all(false)` disarms it.
-      //
-      // The common selector count fits a stack array, so a wake under the mutex
-      // allocates nothing; a larger fan-out spills into a heap list.
-      let mut inline_li: [Option<SelHandle>; 8] = Default::default();
-      let mut spill_li: Vec<SelHandle> = Vec::new();
-      let mut inline_cnt = 0;
-      if guard.sel_armed {
-        for s in &guard.sel_li {
-          if s.is_waiting() {
-            let handle = s.clone();
-            if inline_cnt < inline_li.len() {
-              inline_li[inline_cnt] = Some(handle);
-              inline_cnt += 1;
-            } else {
-              spill_li.push(handle);
-            }
-          }
-        }
-        guard.sel_armed = guard.any_sel_waiting();
-      }
-      #[cfg(feature = "rt")]
-      let ui_wake = guard.ui_hook.as_ref().and_then(UiWakeHook::try_take_wake);
-      #[cfg(not(feature = "rt"))]
-      let ui_wake: Option<()> = None;
-      self
-        .state
-        .st
-        .store(guard.compute_state(), Ordering::Release);
-      (action, inline_li, inline_cnt, spill_li, ui_wake)
-    };
-
-    let mut all_local = true;
-    let mut woke = false;
-    if let Some(t) = block_wake {
-      t.unpark();
-      all_local = false;
-      woke = true;
-    }
-    for s in inline_li.iter_mut().take(inline_cnt).flatten() {
-      all_local &= s.waiter_is_local();
-      s.notify_sc(sc);
-      woke = true;
-    }
-    for s in spill_li {
-      all_local &= s.waiter_is_local();
-      s.notify_sc(sc);
-      woke = true;
-    }
-    match action {
-      WakeAction::None => {}
-      WakeAction::Async(waker, waiter_tid) => {
-        waker.wake();
-        all_local &= waiter_tid != 0 && waiter_tid == current_tid();
-        woke = true;
+        barrier::light_barrier();
       }
     }
-
-    #[cfg(feature = "rt")]
-    if let Some(adapter) = ui_wake {
-      adapter.wake_ui();
-      all_local = false;
-      woke = true;
+    let fast = self.state.st.load(Ordering::Acquire);
+    if (fast & (MW_WAIT_BIT | MW_SEL_BIT | MW_UI_BIT)) == 0 {
+      return None;
     }
-    #[cfg(not(feature = "rt"))]
-    let _ = ui_wake;
-
-    woke.then_some(all_local)
+    self.wake_one_with(fast)
   }
 
   fn add_sel(&self, sel: SelHandle) {
@@ -518,20 +543,8 @@ impl WaitReg for MultiWait {
 
   #[cfg(feature = "rt")]
   #[inline]
-  fn arm_ui(&self) {
-    if (self.state.st.load(Ordering::Acquire) & MW_UI_BIT) == 0 {
-      return;
-    }
-    let guard = self.inner.lock();
-    if let Some(hook) = guard.ui_hook.as_ref() {
-      hook.arm();
-    }
-  }
-
-  #[cfg(feature = "rt")]
-  #[inline]
   fn reset_ui(&self) {
-    if (self.state.st.load(Ordering::Acquire) & MW_UI_BIT) == 0 {
+    if (self.state.st.load(Ordering::Relaxed) & MW_UI_BIT) == 0 {
       return;
     }
     let guard = self.inner.lock();

@@ -42,21 +42,29 @@ impl UringDriver {
       .borrow_mut()
       .aux_li
       .register(Rc::downgrade(&pool) as Weak<dyn AuxDrain>);
+    self.has_aux.set(true);
     let _ = self.fs_pool.set(pool);
     Ok(self.fs_pool.get().expect("the disk pool was just stored"))
   }
 
   /// Drains auxiliary completion hooks outside the driver borrow.
   pub(super) fn drain_aux(&self) -> usize {
+    if !self.has_aux.get() {
+      return 0;
+    }
     let mut live_li = {
       let mut inner = self.inner.borrow_mut();
       if inner.aux_li.is_empty() {
+        self.has_aux.set(false);
         return 0;
       }
       let mut scratch = take(&mut inner.aux_live_li);
       inner.aux_li.upgrade_into(&mut scratch);
       scratch
     };
+    if live_li.is_empty() {
+      self.has_aux.set(false);
+    }
     let cnt: usize = live_li.iter().map(|hook| hook.drain()).sum();
     live_li.clear();
     let mut inner = self.inner.borrow_mut();

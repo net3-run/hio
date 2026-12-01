@@ -149,150 +149,15 @@ impl SingleWait {
   fn publish_state(&self, val: u8) {
     self.state.st.store(val & !SW_LOCK_BIT, Ordering::Release);
   }
-}
 
-impl WaitReg for SingleWait {
-  unsafe fn reg_async(&self, node: &WaitNode, waker: &Waker) -> bool {
-    let prev = self.lock_state();
-    if (prev & SW_CLOSED_BIT) != 0 {
-      self.unlock_state(prev);
-      node.state.store(NODE_CLOSED, Ordering::Release);
-      return false;
-    }
-    // SAFETY: `SW_LOCK_BIT` held exclusively.
-    let slot = unsafe { &mut *self.wake.waker.get() };
-    let old = replace_wait_handle(slot, waker);
-    // SAFETY: `SW_LOCK_BIT` held exclusively.
-    unsafe { *self.wake.tid.get() = current_tid() };
-    node.state.store(NODE_WAIT, Ordering::Release);
-    // `SW_WOKEN_BIT` is deliberately left as it is: it stays set after the woken
-    // waiter cancels, and it never misleads the next cancel because the guard
-    // below also requires the kind bits to be empty. Keeping the token sticky
-    // means `cancel_async` needs no lock-free read-modify-write to clear it, and
-    // it keeps the guard the single load-bearing condition.
-    let next = (prev & !SW_KIND_MASK) | SW_ASYNC;
-    self.publish_state(next);
-    drop(old);
-    true
-  }
-
-  unsafe fn cancel_async(&self, node: &WaitNode) -> bool {
-    // A waker already consumed this registration: `wake_one` took the handle
-    // out of the slot and published the cleared kind bits together with
-    // `SW_WOKEN_BIT` before waking, so there is no slot to empty and no state
-    // to publish. Skipping the lock here is the park-dense steady state: the
-    // waiter is only ever cancelled after it was woken.
-    //
-    // The token is left in place: clearing it would need a lock-free RMW on the
-    // hot word on every woken cancel. A sticky token never misleads, because
-    // the guard below also requires the kind bits to be empty, and the only
-    // transition that empties them under this registry (with `SW_CLOSED_BIT`
-    // clear and no lock held) is a `wake_one` that took this registration's
-    // waker out of the slot. `close` clears the kind too, hence its own check.
-    let st = self.state.st.load(Ordering::Acquire);
-    if (st & SW_WOKEN_BIT) != 0 && (st & (SW_LOCK_BIT | SW_KIND_MASK | SW_CLOSED_BIT)) == 0 {
-      node.state.store(NODE_INIT, Ordering::Release);
-      return true;
-    }
-    let was_armed = node.status() == NODE_WAIT;
-    node.state.store(NODE_INIT, Ordering::Release);
-    let prev = self.lock_state();
-    // SAFETY: `SW_LOCK_BIT` held exclusively.
-    let old = unsafe { (*self.wake.waker.get()).take() };
-    let next = prev & !SW_KIND_MASK;
-    self.unlock_state(next);
-    drop(old);
-    was_armed && (prev & SW_KIND_MASK) == SW_EMPTY && (prev & SW_CLOSED_BIT) == 0
-  }
-
-  unsafe fn reg_blocking(&self, _node: &BlockNode) -> bool {
-    let prev = self.lock_state();
-    if (prev & SW_CLOSED_BIT) != 0 {
-      self.unlock_state(prev);
-      return false;
-    }
-    self.wake.futex.store(FUTEX_INIT, Ordering::Release);
-    // A previous async wake leaves `SW_WOKEN_BIT` behind so its owner can cancel
-    // without the lock. A blocking registration has no async owner to observe
-    // it, and leaving it set would keep `wake_one` off the lockless
-    // `fast == SW_FUTEX` path forever after a single async wake.
-    let next = (prev & !(SW_KIND_MASK | SW_WOKEN_BIT)) | SW_FUTEX;
-    self.publish_state(next);
-    true
-  }
-
-  unsafe fn park_blocking(&self, _node: &BlockNode, timeout: Option<Duration>) {
-    if self
-      .wake
-      .futex
-      .compare_exchange(
-        FUTEX_INIT,
-        FUTEX_PARKED,
-        Ordering::AcqRel,
-        Ordering::Acquire,
-      )
-      .is_ok()
-    {
-      match timeout {
-        None => park::wait(&self.wake.futex, FUTEX_PARKED),
-        Some(dur) => {
-          let _ = park::wait_timeout(&self.wake.futex, FUTEX_PARKED, dur);
-        }
-      }
-    }
-  }
-
-  unsafe fn finish_blocking(&self, _node: &BlockNode) -> bool {
-    let prev = self.lock_state();
-    let was_woken = (prev & SW_KIND_MASK) == SW_EMPTY;
-    let next = prev & !SW_KIND_MASK;
-    self.unlock_state(next);
-    was_woken && (prev & SW_CLOSED_BIT) == 0
-  }
-
-  const TRACK_WAITER: bool = true;
-
-  #[inline]
-  fn sc(&self) -> bool {
-    self.state.sc
-  }
-
-  #[inline]
-  fn set_sc(&mut self, sc: bool) {
-    self.state.sc = sc;
-  }
-
-  #[inline]
-  fn local(&self) -> bool {
-    self.state.local
-  }
-
-  #[inline]
-  fn set_local(&mut self, local: bool) {
-    self.state.local = local;
-  }
-
-  #[inline]
-  fn has_waiter(&self) -> bool {
-    // Light half of the Dekker pair: order the caller's publish before this
-    // `Acquire` probe. On SC-mode channels the caller runs `sc_fence` instead,
-    // and the waiter's registration edge pairs with that same fence; under the
-    // asymmetric protocol the waiter's `heavy_barrier` flushes the other half.
-    // A local end has no peer thread to order against.
-    if !self.state.local {
-      barrier::light_barrier();
-    }
-    let st = self.state.st.load(Ordering::Acquire);
-    (st & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) != 0
-  }
-
-  #[inline]
-  fn wake_one(&self) -> Option<bool> {
-    let sc = self.sc();
-    let fast = self.state.st.load(Ordering::Acquire);
+  /// Slow wake path executed only when `try_wake_one` or `wake_one` observes a waiter bit.
+  #[cold]
+  #[inline(never)]
+  fn wake_one_with(&self, fast: u8) -> Option<bool> {
     if (fast & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) == 0 {
       return None;
     }
+    let sc = self.sc();
     // Lockless claim of a lone futex waiter, the common MPSC case: no selector
     // or UI hook is bound, so a single `compare_exchange` consumes the wait
     // token instead of serializing every waking producer on `SW_LOCK_BIT`.
@@ -382,6 +247,172 @@ impl WaitReg for SingleWait {
       woke = true;
     }
     woke.then_some(all_local)
+  }
+}
+
+impl WaitReg for SingleWait {
+  unsafe fn reg_async(&self, node: &WaitNode, waker: &Waker) -> bool {
+    let prev = self.lock_state();
+    if (prev & SW_CLOSED_BIT) != 0 {
+      self.unlock_state(prev);
+      node.state.store(NODE_CLOSED, Ordering::Release);
+      return false;
+    }
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let slot = unsafe { &mut *self.wake.waker.get() };
+    let old = replace_wait_handle(slot, waker);
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    unsafe { *self.wake.tid.get() = current_tid() };
+    #[cfg(feature = "rt")]
+    if (prev & SW_UI_BIT) != 0 {
+      // SAFETY: `SW_LOCK_BIT` held exclusively.
+      if let Some(hook) = unsafe { (*self.wake.ui_hook.get()).as_ref() } {
+        hook.arm();
+      }
+    }
+    node.state.store(NODE_WAIT, Ordering::Release);
+    // `SW_WOKEN_BIT` is deliberately left as it is: it stays set after the woken
+    // waiter cancels, and it never misleads the next cancel because the guard
+    // below also requires the kind bits to be empty. Keeping the token sticky
+    // means `cancel_async` needs no lock-free read-modify-write to clear it, and
+    // it keeps the guard the single load-bearing condition.
+    let next = (prev & !SW_KIND_MASK) | SW_ASYNC;
+    self.publish_state(next);
+    drop(old);
+    true
+  }
+
+  unsafe fn cancel_async(&self, node: &WaitNode) -> bool {
+    // A waker already consumed this registration: `wake_one` took the handle
+    // out of the slot and published the cleared kind bits together with
+    // `SW_WOKEN_BIT` before waking, so there is no slot to empty and no state
+    // to publish. Skipping the lock here is the park-dense steady state: the
+    // waiter is only ever cancelled after it was woken.
+    //
+    // The token is left in place: clearing it would need a lock-free RMW on the
+    // hot word on every woken cancel. A sticky token never misleads, because
+    // the guard below also requires the kind bits to be empty, and the only
+    // transition that empties them under this registry (with `SW_CLOSED_BIT`
+    // clear and no lock held) is a `wake_one` that took this registration's
+    // waker out of the slot. `close` clears the kind too, hence its own check.
+    let st = self.state.st.load(Ordering::Acquire);
+    if (st & SW_WOKEN_BIT) != 0 && (st & (SW_LOCK_BIT | SW_KIND_MASK | SW_CLOSED_BIT)) == 0 {
+      node.state.store(NODE_INIT, Ordering::Release);
+      return true;
+    }
+    let was_armed = node.status() == NODE_WAIT;
+    node.state.store(NODE_INIT, Ordering::Release);
+    let prev = self.lock_state();
+    // SAFETY: `SW_LOCK_BIT` held exclusively.
+    let old = unsafe { (*self.wake.waker.get()).take() };
+    let next = prev & !SW_KIND_MASK;
+    self.unlock_state(next);
+    drop(old);
+    was_armed && (prev & SW_KIND_MASK) == SW_EMPTY && (prev & SW_CLOSED_BIT) == 0
+  }
+
+  unsafe fn reg_blocking(&self, _node: &BlockNode) -> bool {
+    let prev = self.lock_state();
+    if (prev & SW_CLOSED_BIT) != 0 {
+      self.unlock_state(prev);
+      return false;
+    }
+    self.wake.futex.store(FUTEX_INIT, Ordering::Release);
+    // A previous async wake leaves `SW_WOKEN_BIT` behind so its owner can cancel
+    // without the lock. A blocking registration has no async owner to observe
+    // it, and leaving it set would keep `wake_one` off the lockless
+    // `fast == SW_FUTEX` path forever after a single async wake.
+    let next = (prev & !(SW_KIND_MASK | SW_WOKEN_BIT)) | SW_FUTEX;
+    self.publish_state(next);
+    true
+  }
+
+  unsafe fn park_blocking(&self, _node: &BlockNode, timeout: Option<Duration>) {
+    if self
+      .wake
+      .futex
+      .compare_exchange(
+        FUTEX_INIT,
+        FUTEX_PARKED,
+        Ordering::AcqRel,
+        Ordering::Acquire,
+      )
+      .is_ok()
+    {
+      match timeout {
+        None => park::wait(&self.wake.futex, FUTEX_PARKED),
+        Some(dur) => {
+          let _ = park::wait_timeout(&self.wake.futex, FUTEX_PARKED, dur);
+        }
+      }
+    }
+  }
+
+  unsafe fn finish_blocking(&self, _node: &BlockNode) -> bool {
+    let prev = self.lock_state();
+    let was_woken = (prev & SW_KIND_MASK) == SW_EMPTY;
+    let next = prev & !SW_KIND_MASK;
+    self.unlock_state(next);
+    was_woken && (prev & SW_CLOSED_BIT) == 0
+  }
+
+  const TRACK_WAITER: bool = true;
+  const HAS_MULTI_WAITER: bool = false;
+
+  #[inline]
+  fn sc(&self) -> bool {
+    self.state.sc
+  }
+
+  #[inline]
+  fn set_sc(&mut self, sc: bool) {
+    self.state.sc = sc;
+  }
+
+  #[inline]
+  fn local(&self) -> bool {
+    self.state.local
+  }
+
+  #[inline]
+  fn set_local(&mut self, local: bool) {
+    self.state.local = local;
+  }
+
+  #[inline]
+  fn has_waiter(&self) -> bool {
+    // Light half of the asymmetric Dekker pair: skipped on SC and local ends
+    // because SC runs `sc_fence` in `wake_fence` and local ends stay on one core.
+    if !self.state.local && !self.state.sc {
+      barrier::light_barrier();
+    }
+    let st = self.state.st.load(Ordering::Acquire);
+    (st & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) != 0
+  }
+
+  #[inline]
+  fn wake_one(&self) -> Option<bool> {
+    let fast = self.state.st.load(Ordering::Acquire);
+    if (fast & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) == 0 {
+      return None;
+    }
+    self.wake_one_with(fast)
+  }
+
+  #[inline]
+  fn try_wake_one(&self) -> Option<bool> {
+    if !self.state.local {
+      if self.state.sc {
+        barrier::sc_fence();
+      } else {
+        barrier::light_barrier();
+      }
+    }
+    let fast = self.state.st.load(Ordering::Acquire);
+    if (fast & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) == 0 {
+      return None;
+    }
+    self.wake_one_with(fast)
   }
 
   /// A single-waiter registry needs one wake whatever the batch size.
@@ -496,22 +527,8 @@ impl WaitReg for SingleWait {
 
   #[cfg(feature = "rt")]
   #[inline]
-  fn arm_ui(&self) {
-    if (self.state.st.load(Ordering::Acquire) & SW_UI_BIT) == 0 {
-      return;
-    }
-    let prev = self.lock_state();
-    // SAFETY: `SW_LOCK_BIT` held exclusively.
-    if let Some(hook) = unsafe { (*self.wake.ui_hook.get()).as_ref() } {
-      hook.arm();
-    }
-    self.unlock_state(prev);
-  }
-
-  #[cfg(feature = "rt")]
-  #[inline]
   fn reset_ui(&self) {
-    if (self.state.st.load(Ordering::Acquire) & SW_UI_BIT) == 0 {
+    if (self.state.st.load(Ordering::Relaxed) & SW_UI_BIT) == 0 {
       return;
     }
     let prev = self.lock_state();
@@ -562,6 +579,7 @@ impl WaitReg for DummyWait {
   }
 
   const TRACK_WAITER: bool = false;
+  const HAS_MULTI_WAITER: bool = false;
 
   #[inline]
   fn sc(&self) -> bool {
@@ -617,10 +635,6 @@ impl WaitReg for DummyWait {
   #[cfg(feature = "rt")]
   #[inline]
   fn set_ui_hook(&self, _hook: UiWakeHook) {}
-
-  #[cfg(feature = "rt")]
-  #[inline]
-  fn arm_ui(&self) {}
 
   #[cfg(feature = "rt")]
   #[inline]

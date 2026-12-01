@@ -73,9 +73,11 @@ impl<T> Slab<T> {
       self.slot_li.push(SlotEntry::Occupied(val));
       idx
     } else {
+      // SAFETY: `free_head` is only ever populated from valid indices pushed into `slot_li`.
+      let slot = unsafe { self.slot_li.get_unchecked_mut(head as usize) };
       // The vacant entry carries the link to the next hole, so the value can
       // replace it in place without a separate free stack.
-      let next = match replace(&mut self.slot_li[head as usize], SlotEntry::Occupied(val)) {
+      let next = match replace(slot, SlotEntry::Occupied(val)) {
         SlotEntry::Vacant(next) => next,
         SlotEntry::Occupied(_) => unreachable!("a free slot is empty"),
       };

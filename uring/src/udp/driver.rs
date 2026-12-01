@@ -40,7 +40,7 @@ use super::{
 };
 use crate::{
   cancel::{MAX_RW_LEN, OpFuture},
-  net::{GSO_OFF, GSO_OK, UringBufPool, UringManagedBuf, UringSock},
+  net::{GSO_OFF, GSO_OK, SendOp, UringBufPool, UringManagedBuf, UringSock},
   uring::UringDriver,
 };
 
@@ -261,22 +261,8 @@ impl UdpDriver for UringDriver {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
-      let len = buf.buf_len().min(MAX_RW_LEN);
-      // The destination stays implicit, so the entry carries no address and a
-      // connected socket never rejects it for an unexpected peer.
-      OpFuture::new(
-        &self.inner,
-        SendMsgOp {
-          fd,
-          fixed_idx,
-          buf,
-          addr: None,
-          off: 0,
-          len,
-          seg: None,
-        },
-      )
-      .await
+      // Use direct `IORING_OP_SEND` so connected datagrams skip `MsgSlotGuard` TLS borrow and `msghdr` setup.
+      OpFuture::new(&self.inner, SendOp { fd, fixed_idx, buf }).await
     }
   }
 

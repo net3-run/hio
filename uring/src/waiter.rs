@@ -7,7 +7,11 @@
 //! parks on the same entry. Draining appends straight into the loop's reused
 //! scratch buffer, so a completion never allocates a fresh waker list.
 
-use std::{cell::RefCell, rc::Rc, task::Waker};
+use std::{
+  cell::{Cell, RefCell},
+  rc::Rc,
+  task::Waker,
+};
 
 use hio_slab::ReadyKey;
 
@@ -156,6 +160,8 @@ struct ParkedWakerDrop {
 }
 
 thread_local! {
+  /// Fast thread-local flag skipping `PARKED_WAKER_DROP_LI.borrow_mut()` when empty.
+  static HAS_PARKED_WAKER_DROP: Cell<bool> = const { Cell::new(false) };
   /// Parked waiters whose removal landed while the driver was borrowed.
   ///
   /// A future dropped inside the completion pass cannot take the driver cell
@@ -165,31 +171,31 @@ thread_local! {
     const { RefCell::new(Vec::new()) };
 }
 
+/// Records one deferred waiter removal and marks the fast thread-local flag.
+fn defer_parked_drop(driver: Rc<RefCell<DriverInner>>, spot: ParkedWakerSpot, token: u64) {
+  HAS_PARKED_WAKER_DROP.with(|flag| flag.set(true));
+  PARKED_WAKER_DROP_LI.with(|li| {
+    li.borrow_mut().push(ParkedWakerDrop {
+      driver,
+      spot,
+      token,
+    });
+  });
+}
+
 /// Queues the waker removal of one dropped accept caller for the next drain.
 pub(crate) fn defer_parked_accept_drop(
   driver: Rc<RefCell<DriverInner>>,
   key: ReadyKey,
   token: u64,
 ) {
-  PARKED_WAKER_DROP_LI.with(|li| {
-    li.borrow_mut().push(ParkedWakerDrop {
-      driver,
-      spot: ParkedWakerSpot::Accept(key),
-      token,
-    });
-  });
+  defer_parked_drop(driver, ParkedWakerSpot::Accept(key), token);
 }
 
 /// Queues the waker removal of one dropped receive caller for the next drain.
 #[cfg(feature = "tcp")]
 pub(crate) fn defer_parked_recv_drop(driver: Rc<RefCell<DriverInner>>, key: ReadyKey, token: u64) {
-  PARKED_WAKER_DROP_LI.with(|li| {
-    li.borrow_mut().push(ParkedWakerDrop {
-      driver,
-      spot: ParkedWakerSpot::Recv(key),
-      token,
-    });
-  });
+  defer_parked_drop(driver, ParkedWakerSpot::Recv(key), token);
 }
 
 /// Queues the waker removal of one dropped datagram caller for the next drain.
@@ -199,13 +205,7 @@ pub(crate) fn defer_parked_recvmsg_drop(
   key: ReadyKey,
   token: u64,
 ) {
-  PARKED_WAKER_DROP_LI.with(|li| {
-    li.borrow_mut().push(ParkedWakerDrop {
-      driver,
-      spot: ParkedWakerSpot::Recvmsg(key),
-      token,
-    });
-  });
+  defer_parked_drop(driver, ParkedWakerSpot::Recvmsg(key), token);
 }
 
 /// Removes every queued waiter whose driver is no longer borrowed.
@@ -214,6 +214,9 @@ pub(crate) fn defer_parked_recvmsg_drop(
 /// inside the completion pass still leaves its entry before the next turn
 /// sleeps on a stale waker.
 pub(crate) fn drain_parked_waker_li() {
+  if !HAS_PARKED_WAKER_DROP.with(Cell::get) {
+    return;
+  }
   PARKED_WAKER_DROP_LI.with(|li| {
     let mut li = li.borrow_mut();
     let mut idx = 0;
@@ -252,6 +255,7 @@ pub(crate) fn drain_parked_waker_li() {
       drop(inner);
       li.swap_remove(idx);
     }
+    HAS_PARKED_WAKER_DROP.with(|flag| flag.set(!li.is_empty()));
   });
 }
 

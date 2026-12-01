@@ -209,12 +209,10 @@ impl IoDriver for UringDriver {
   }
 
   fn flush_submit(&self) -> IoResult<usize> {
-    let mut waker_li;
-    let mut release_raw_li;
+    let mut waker_li = self.waker_buf_li.take();
+    let mut release_raw_li = self.release_raw_buf_li.take();
     let res = {
       let mut inner = self.inner.borrow_mut();
-      waker_li = take(&mut inner.waker_buf_li);
-      release_raw_li = take(&mut inner.release_raw_buf_li);
       // A listener or managed pool that parked since the last turn leaves its
       // multishot entry staged; pumping before the flush lets one enter publish
       // it together with every cancel and every staged user entry.
@@ -253,12 +251,10 @@ impl IoDriver for UringDriver {
     } else {
       timeout
     };
-    let mut waker_li;
-    let mut release_raw_li;
+    let mut waker_li = self.waker_buf_li.take();
+    let mut release_raw_li = self.release_raw_buf_li.take();
     let res = {
       let mut inner = self.inner.borrow_mut();
-      waker_li = take(&mut inner.waker_buf_li);
-      release_raw_li = take(&mut inner.release_raw_buf_li);
       let out = submit_wait_inner(&mut inner, wait_timeout, &mut waker_li, &mut release_raw_li);
       inner.drain_release_fd_li();
       out
@@ -273,6 +269,16 @@ impl IoDriver for UringDriver {
 
   fn reclaim_idle(&self) {
     let now_ns = mono_now_ns();
+    {
+      let buf = self.waker_buf_li.take();
+      if !buf.is_empty() || buf.capacity() <= SCRATCH_KEEP {
+        self.waker_buf_li.set(buf);
+      }
+      let buf = self.release_raw_buf_li.take();
+      if !buf.is_empty() || buf.capacity() <= SCRATCH_KEEP {
+        self.release_raw_buf_li.set(buf);
+      }
+    }
     #[cfg(not(feature = "net"))]
     {
       let mut inner = self.inner.borrow_mut();
@@ -298,6 +304,18 @@ impl IoDriver for UringDriver {
   }
 
   fn has_dirty_reclaim(&self) -> bool {
+    let waker_dirty = {
+      let buf = self.waker_buf_li.take();
+      let dirty = buf.capacity() > SCRATCH_KEEP;
+      self.waker_buf_li.set(buf);
+      dirty
+    };
+    let raw_dirty = {
+      let buf = self.release_raw_buf_li.take();
+      let dirty = buf.capacity() > SCRATCH_KEEP;
+      self.release_raw_buf_li.set(buf);
+      dirty
+    };
     let inner = self.inner.borrow();
     // A page is only reclaimable above the keep floor the live slots and the
     // configured minimum imply; an idle table whose pages are all kept reports
@@ -324,8 +342,8 @@ impl IoDriver for UringDriver {
       || scratch_dirty
       || aux_dirty
       || deferred_dirty
-      || inner.waker_buf_li.capacity() > SCRATCH_KEEP
-      || inner.release_raw_buf_li.capacity() > SCRATCH_KEEP
+      || waker_dirty
+      || raw_dirty
   }
 
   fn local_wake(&self) -> Self::Wake {

@@ -244,9 +244,7 @@ impl PagedSlab {
     // A page that was completely free stops being an idle-pass candidate as
     // soon as this claim clears one bit. `open_page` counted a freshly opened
     // page, so the same decrement covers it.
-    if dir.free_mask == u64::MAX {
-      self.idle_page_cnt -= 1;
-    }
+    self.idle_page_cnt -= usize::from(dir.free_mask == u64::MAX);
     // The `avail` clear is issued before the free-mask store: nothing else
     // touches `word0` between the `lowest` pick and this clear, so the
     // compiler keeps the loaded word in a register instead of re-reading it
@@ -301,21 +299,19 @@ impl PagedSlab {
     // A reclaimed entry holds no page and an occupied slot keeps its bit
     // clear, so both rejects prove nothing else touched the entry.
     let page_ptr = dir.page_ptr;
-    let free_mask = dir.free_mask;
-    let bit = 1u64 << local_idx;
-    if page_ptr.is_null() || free_mask & bit != 0 {
+    if page_ptr.is_null() {
       return false;
     }
     // SAFETY: the entry holds a live page and `local_idx` stays below the slot
     // count, so the computed address is a live slot. Only the slot pointer is
     // formed, never a `&Page`, so sibling slots keep independent borrow stacks.
     let mut slot_nn = unsafe { NonNull::new_unchecked(slot_ptr(page_ptr, local_idx)) };
+    // SAFETY: `slot_nn` addresses a live slot; reading `gen` (4B) and `state_raw`
+    // (1B) separately matches the store widths and avoids x86 STLF stalls.
+    let slot_gen = unsafe { InFlightSlot::gen_raw(slot_nn) };
     // SAFETY: `slot_nn` addresses a live slot.
-    let word = unsafe { InFlightSlot::gen_state_raw(slot_nn) };
-    // One fused load serves both checks: the generation guard, and the retired
-    // rejection (a slot handed out by `alloc` is always armed, so a free state
-    // on an occupied bit means the slot was retired at `IN_FLIGHT_GEN_MAX`).
-    if InFlightSlot::gen_of_word(word) != key.r#gen || !InFlightSlot::word_is_occupied(word) {
+    let state_raw = unsafe { InFlightSlot::state_raw_ptr(slot_nn) };
+    if slot_gen != key.r#gen || !InFlightSlot::raw_is_occupied(state_raw) {
       return false;
     }
     // SAFETY: the checks above proved the slot is occupied by `key` and `&mut
@@ -323,6 +319,8 @@ impl PagedSlab {
     let reusable = unsafe { slot_nn.as_mut() }.reset_free();
     self.live_slot_cnt -= 1;
     if reusable {
+      let free_mask = dir.free_mask;
+      let bit = 1u64 << local_idx;
       let new_mask = free_mask | bit;
       dir.free_mask = new_mask;
       // The `avail` bit already holds while the page had another free slot, so
@@ -332,24 +330,63 @@ impl PagedSlab {
       }
       // The returned bit was clear, so reaching the full mask is a transition
       // into a page the idle pass may release.
-      if new_mask == u64::MAX {
-        self.idle_page_cnt += 1;
-      }
+      self.idle_page_cnt += usize::from(new_mask == u64::MAX);
     }
     true
   }
 
-  /// Resolves `idx` to the slot pointer of an occupied entry.
+  /// Harvests the completion result and frees the slot in one lookup when `Completed`.
   ///
-  /// Returns `None` for an index outside the directory, an entry without a page
-  /// and a slot whose free bit is set. A retired slot keeps its bit clear, so
-  /// the caller still checks the raw state before trusting the slot.
+  /// Returns `None` without freeing when the key does not match a completed
+  /// live slot.
+  #[inline]
+  pub fn take_result_and_free(&mut self, key: SlotKey) -> Option<(i32, u32)> {
+    let idx = key.idx as usize;
+    let page_idx = idx / SLOT_PER_PAGE;
+    let local_idx = idx % SLOT_PER_PAGE;
+    let dir = self.page_dir_li.get_mut(page_idx)?;
+    let page_ptr = dir.page_ptr;
+    if page_ptr.is_null() {
+      return None;
+    }
+    // SAFETY: `page_ptr` is a live page and `local_idx < SLOT_PER_PAGE`.
+    let mut slot_nn = unsafe { NonNull::new_unchecked(slot_ptr(page_ptr, local_idx)) };
+    // SAFETY: `slot_nn` addresses a live slot.
+    let slot_gen = unsafe { InFlightSlot::gen_raw(slot_nn) };
+    // SAFETY: `slot_nn` addresses a live slot.
+    let state_raw = unsafe { InFlightSlot::state_raw_ptr(slot_nn) };
+    if slot_gen != key.r#gen || !InFlightSlot::raw_is_completed(state_raw) {
+      return None;
+    }
+    // SAFETY: `slot_gen` and `state_raw` proved the slot belongs to `key` and
+    // is completed, and `&mut self` grants exclusive access.
+    let slot = unsafe { slot_nn.as_mut() };
+    let out = slot.take_result();
+    let reusable = slot.reset_free();
+    self.live_slot_cnt -= 1;
+    if reusable {
+      let free_mask = dir.free_mask;
+      let bit = 1u64 << local_idx;
+      let new_mask = free_mask | bit;
+      dir.free_mask = new_mask;
+      if free_mask == 0 {
+        self.avail.set(page_idx);
+      }
+      self.idle_page_cnt += usize::from(new_mask == u64::MAX);
+    }
+    out
+  }
+
+  /// Resolves `idx` to the slot pointer of a live page entry.
+  ///
+  /// Returns `None` for an index outside the directory or an entry without a
+  /// page; callers validate generation and occupied state from `gen_raw` and `state_raw_ptr`.
   #[inline]
   fn slot_nn_by_idx(&self, idx: usize) -> Option<NonNull<InFlightSlot>> {
     let page_idx = idx / SLOT_PER_PAGE;
     let local_idx = idx % SLOT_PER_PAGE;
     let dir = self.page_dir_li.get(page_idx)?;
-    if dir.page_ptr.is_null() || dir.free_mask & (1u64 << local_idx) != 0 {
+    if dir.page_ptr.is_null() {
       return None;
     }
     // SAFETY: the entry holds a live page and `local_idx` stays below the slot
@@ -365,11 +402,10 @@ impl PagedSlab {
   pub fn get_ptr_checked(&self, key: SlotKey) -> Option<NonNull<InFlightSlot>> {
     let slot_nn = self.slot_nn_by_idx(key.idx as usize)?;
     // SAFETY: `slot_nn` addresses a live slot.
-    let word = unsafe { InFlightSlot::gen_state_raw(slot_nn) };
-    // One fused load serves both checks: the generation guard, and the retired
-    // rejection (a slot handed out by `alloc` is always armed, so a free state
-    // on an occupied bit means the slot was retired at `IN_FLIGHT_GEN_MAX`).
-    if InFlightSlot::gen_of_word(word) != key.r#gen || !InFlightSlot::word_is_occupied(word) {
+    let slot_gen = unsafe { InFlightSlot::gen_raw(slot_nn) };
+    // SAFETY: `slot_nn` addresses a live slot.
+    let state_raw = unsafe { InFlightSlot::state_raw_ptr(slot_nn) };
+    if slot_gen != key.r#gen || !InFlightSlot::raw_is_occupied(state_raw) {
       return None;
     }
     Some(slot_nn)
@@ -394,11 +430,13 @@ impl PagedSlab {
       return None;
     }
     // SAFETY: `slot_nn_by_idx` proved the slot belongs to a live page.
-    let word = unsafe { InFlightSlot::gen_state_raw(slot_nn) };
-    if !InFlightSlot::word_is_occupied(word) {
+    let state_raw = unsafe { InFlightSlot::state_raw_ptr(slot_nn) };
+    if !InFlightSlot::raw_is_occupied(state_raw) {
       return None;
     }
-    Some((SlotKey::new(idx, InFlightSlot::gen_of_word(word)), slot_nn))
+    // SAFETY: `slot_nn` addresses a live slot.
+    let slot_gen = unsafe { InFlightSlot::gen_raw(slot_nn) };
+    Some((SlotKey::new(idx, slot_gen), slot_nn))
   }
 
   /// Shared view of the slot named by `key`.

@@ -63,7 +63,7 @@ impl<'a, F: Flavor> RecvFut<'a, F> {
       // SAFETY: `self.node` remains pinned while `RecvFut` is live.
       let was_woken = unsafe { self.shared.rx_wait.cancel_async(&self.node) };
       self.registered = false;
-      if was_woken && !self.shared.inner.queue().is_empty() {
+      if F::RxReg::HAS_MULTI_WAITER && was_woken && !self.shared.inner.queue().is_empty() {
         // Forward the baton: a peer task was woken for a slot this receiver
         // consumed, and more items are already queued.
         self.shared.rx_wait.wake_one();
@@ -119,12 +119,10 @@ impl<F: Flavor> Future for RecvFut<'_, F> {
       return Poll::Ready(Err(RecvErr));
     }
     this.registered = true;
-    #[cfg(feature = "rt")]
-    this.shared.rx_wait.arm_ui();
     // Close the registration edge: SC-mode channels pair with the producer's
     // `sc_fence` (a few hardware-fence cycles), other channels pair with the
     // fence-free producer probe through a process-wide flush, and local
-    // channels skip it.
+    // channels skip it. `reg_async` already armed any attached UI hook.
     this.shared.rx_wait.park_edge();
 
     if let Some(val) = this.shared.inner.queue().try_pop_final() {

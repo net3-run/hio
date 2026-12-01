@@ -170,11 +170,12 @@ impl LocalBufMut {
   #[inline]
   pub fn clear(&mut self) {
     self.len = 0;
-    let Some((base, total_cap)) = self.reclaim_block() else {
-      return;
-    };
-    self.ptr = base;
-    self.cap = total_cap;
+    if let Backing::Shared(shared) = self.backing
+      && let Some((base, total_cap, _detached)) = unique_block(shared)
+    {
+      self.ptr = base;
+      self.cap = total_cap;
+    }
   }
 
   /// Base and capacity of the whole block once this value alone owns it.

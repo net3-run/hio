@@ -16,6 +16,8 @@ struct PooledShared {
   arena_idx: u32,
   /// Slot the block occupies inside its arena.
   slot_idx: u8,
+  /// Whether any byte in the block may be uninitialized.
+  maybe_uninit: bool,
 }
 
 const _: () = assert!(offset_of!(PooledShared, header) == 0);
@@ -30,9 +32,12 @@ unsafe fn drop_pooled_shared(shared: NonNull<RcShared>) {
   // SAFETY: the header sits at offset zero of the box leaked by `freeze`, and
   // the last owner is calling now, so the box is rebuilt exactly once.
   let boxed = unsafe { Box::from_raw(shared.as_ptr().cast::<PooledShared>()) };
-  boxed
-    .pool
-    .release_block(boxed.class, boxed.arena_idx, boxed.slot_idx);
+  boxed.pool.release_block(
+    boxed.class,
+    boxed.arena_idx,
+    boxed.slot_idx,
+    boxed.maybe_uninit,
+  );
 }
 
 /// Writable buffer borrowed from a [`BufPool`].
@@ -55,6 +60,8 @@ pub struct PooledBuf {
   pub(super) arena_idx: u32,
   /// Slot the block occupies inside its arena.
   pub(super) slot_idx: u8,
+  /// Whether `as_uninit_mut` exposed `&mut [MaybeUninit<u8>]` since allocation.
+  pub(super) maybe_uninit: bool,
 }
 
 impl PooledBuf {
@@ -130,9 +137,49 @@ impl PooledBuf {
   /// below [`Self::len`] uninitialized while it remains visible.
   #[inline]
   pub fn as_uninit_mut(&mut self) -> &mut [MaybeUninit<u8>] {
+    self.maybe_uninit = true;
     // SAFETY: this value is the only writer of its block, which spans `cap`
     // writable bytes, and a `MaybeUninit<u8>` has the same layout as a byte.
     unsafe { from_raw_parts_mut(self.ptr.as_ptr().cast::<MaybeUninit<u8>>(), self.cap) }
+  }
+
+  /// Zero-fills `self.len..self.cap` once when a caller may have written `MaybeUninit::uninit`.
+  #[cold]
+  #[inline(never)]
+  fn init_all_cold(&mut self) {
+    let tail = self.cap - self.len;
+    if tail > 0 {
+      // SAFETY: `0..self.len` is already initialized; writing zeroes across `self.len..self.cap`
+      // initializes every remaining byte of the block.
+      unsafe { ptr::write_bytes(self.ptr.as_ptr().add(self.len), 0, tail) };
+    }
+    self.maybe_uninit = false;
+  }
+
+  /// Exposes `offset..end` (`end = (offset + need).min(cap)`) as an initialized
+  /// mutable byte slice, extending the visible length to `end`.
+  ///
+  /// Blocks freshly mapped from the kernel or recycled without `as_uninit_mut`
+  /// already contain initialized bytes, avoiding a per-record zero-fill; only
+  /// blocks tainted by an exclusive `MaybeUninit` view are cleared on demand.
+  ///
+  /// # Panics
+  /// Panics when `offset > self.cap()`.
+  #[inline]
+  pub fn open_mut(&mut self, offset: usize, need: usize) -> &mut [u8] {
+    assert!(
+      offset <= self.cap,
+      "offset {offset} exceeds buffer capacity {}",
+      self.cap
+    );
+    let end = offset.saturating_add(need).min(self.cap);
+    if self.maybe_uninit {
+      self.init_all_cold();
+    }
+    self.len = end;
+    // SAFETY: either all `cap` bytes remained initialized from allocation and
+    // subsequent byte writes, or `init_all_cold` just initialized the block.
+    unsafe { from_raw_parts_mut(self.ptr.as_ptr().add(offset), end - offset) }
   }
 
   /// First byte of the whole block.
@@ -185,6 +232,7 @@ impl PooledBuf {
       class: me.class,
       arena_idx: me.arena_idx,
       slot_idx: me.slot_idx,
+      maybe_uninit: me.maybe_uninit,
     });
     let raw = Box::into_raw(boxed);
     // SAFETY: `Box::into_raw` never returns a null pointer.
@@ -211,7 +259,7 @@ impl Drop for PooledBuf {
   fn drop(&mut self) {
     self
       .pool
-      .release_block(self.class, self.arena_idx, self.slot_idx);
+      .release_block(self.class, self.arena_idx, self.slot_idx, self.maybe_uninit);
   }
 }
 

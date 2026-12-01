@@ -53,6 +53,11 @@ pub trait WaitReg: Send + Sync + Default {
   /// Whether this registry tracks waiters (`false` for `DummyWait` unbounded TX ends).
   const TRACK_WAITER: bool;
 
+  /// Whether multiple concurrent futures may register on this end (`true` for `MultiWait`).
+  ///
+  /// Single-waiter ends skip post-wake queue emptiness/fullness probes on baton handoff.
+  const HAS_MULTI_WAITER: bool;
+
   /// Whether this end uses the SC wake protocol (fixed at channel construction).
   ///
   /// SC mode pairs `hio_queue::barrier::sc_fence` on both sides: the hot producer
@@ -122,6 +127,17 @@ pub trait WaitReg: Send + Sync + Default {
   /// task was woken, or `Some(false)` for any remote, blocking, or selector wake.
   fn wake_one(&self) -> Option<bool>;
 
+  /// Runs the wake fence, checks for waiters once, and wakes one if present.
+  #[inline]
+  fn try_wake_one(&self) -> Option<bool> {
+    self.wake_fence();
+    if self.has_waiter() {
+      self.wake_one()
+    } else {
+      None
+    }
+  }
+
   /// Wakes up to `cnt` waiters after a batch freed or delivered that many slots.
   ///
   /// The fan-out is capped: each woken peer re-probes the queue and forwards
@@ -157,10 +173,6 @@ pub trait WaitReg: Send + Sync + Default {
   /// Binds a coalesced UI wake hook onto this registry (`#[cfg(feature = "rt")]`).
   #[cfg(feature = "rt")]
   fn set_ui_hook(&self, hook: UiWakeHook);
-
-  /// Arms the bound UI gate before the park fence and queue recheck (`#[cfg(feature = "rt")]`).
-  #[cfg(feature = "rt")]
-  fn arm_ui(&self);
 
   /// Resets the bound UI gate back to `UI_IDLE` when draining (`#[cfg(feature = "rt")]`).
   #[cfg(feature = "rt")]

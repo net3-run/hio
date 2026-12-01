@@ -588,10 +588,9 @@ impl<T: Send> OneshotRx<T> {
       {
         return res.map_err(|RxClosed| RecvTimeoutErr::Closed);
       }
-      // Cold parking edge: publish the registration, then flush every thread's
-      // store buffer before the recheck. Blocking is never the hot path, so the
-      // process-wide barrier is paid only here.
-      barrier::heavy_barrier();
+      // Parking edge: the sender publishes and probes in one `AcqRel` RMW, so a
+      // local fence closes the StoreLoad edge without a process-wide IPI flush.
+      barrier::park_fence();
 
       let s = kernel.state.load(Ordering::Acquire);
       if s & (OS_EXIST | OS_TX_EXIT) != 0 {

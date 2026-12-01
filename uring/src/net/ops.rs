@@ -1,26 +1,30 @@
 use std::mem::MaybeUninit;
 
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use hio_slab::SlotKey;
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use hio_trait::BufResult;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::Shutdown;
 use hio_trait::{IoBuf, IoBufMut, IoError, IoResult};
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use libc::{MSG_NOSIGNAL, c_int};
 
 use super::*;
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use crate::cancel::BufRawGuard;
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use crate::cancel::{CTX_BYTE_CNT, UringOp};
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+use crate::cancel::{MAX_RW_LEN, complete_send};
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use crate::cancel::{MAX_RW_LEN, complete_recv, complete_send, res_ok};
-#[cfg(any(feature = "tcp", feature = "uds"))]
+use crate::cancel::{complete_recv, res_ok};
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use crate::uring::abi::Sqe;
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+use crate::uring::abi::op_code::OP_SEND;
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use crate::uring::abi::op_code::{OP_RECV, OP_SEND, OP_SHUTDOWN};
+use crate::uring::abi::op_code::{OP_RECV, OP_SHUTDOWN};
 
 /// Receive of one contiguous buffer.
 #[cfg(any(feature = "tcp", feature = "uds"))]
@@ -70,7 +74,7 @@ impl<B: IoBufMut> UringOp for RecvOp<B> {
 }
 
 /// Send of one contiguous buffer.
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 pub(crate) struct SendOp<B: IoBuf> {
   /// Connected descriptor, shared with the handle.
   pub(crate) fd: SharedFd,
@@ -80,7 +84,7 @@ pub(crate) struct SendOp<B: IoBuf> {
   pub(crate) buf: B,
 }
 
-#[cfg(any(feature = "tcp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 impl<B: IoBuf> UringOp for SendOp<B> {
   type Raw = (BufRawGuard<B>, SharedFd);
   type Output = BufResult<usize, B>;

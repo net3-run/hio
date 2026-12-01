@@ -1,10 +1,10 @@
 //! Plaintext into sealed records, packed into pooled blocks.
 
-use core::{mem::MaybeUninit, result::Result as CoreResult, slice::from_raw_parts};
+use core::{result::Result as CoreResult, slice::from_raw_parts};
 use std::ptr::copy_nonoverlapping;
 
 use hio_buf::{BufPool, PooledBuf, SizeClass};
-use hio_trait::{IoBufMut, IoSliceRaw};
+use hio_trait::IoSliceRaw;
 use rustls::unbuffered::{EncodeError, EncodeTlsData, EncryptError, WriteTraffic};
 
 use crate::{
@@ -212,7 +212,7 @@ pub(super) fn encrypt_vec<Data>(
       }
       let rent = stage.as_mut().expect("the stage block was just rented");
       let take = (RECORD_PLAIN_MAX - stage_len).min(rest.len()).min(budget);
-      let head = rent.as_uninit().as_mut_ptr().cast::<u8>();
+      let head = rent.as_mut_ptr();
       // SAFETY: the stage block has `stage_len + take <= RECORD_PLAIN_MAX`
       // writable bytes and `rest` does not overlap it.
       unsafe { copy_nonoverlapping(rest.as_ptr(), head.add(stage_len), take) };
@@ -222,7 +222,7 @@ pub(super) fn encrypt_vec<Data>(
         continue;
       }
       // SAFETY: exactly the first `stage_len` bytes were initialized above.
-      let pending = unsafe { from_raw_parts(rent.as_uninit().as_ptr().cast::<u8>(), stage_len) };
+      let pending = unsafe { from_raw_parts(rent.as_ptr(), stage_len) };
       match seal_batch(
         traffic,
         &mut buf,
@@ -247,7 +247,7 @@ pub(super) fn encrypt_vec<Data>(
   if stage_len > 0 {
     let rent = stage.as_mut().expect("a filled stage keeps its block");
     // SAFETY: exactly the first `stage_len` bytes were initialized.
-    let pending = unsafe { from_raw_parts(rent.as_uninit().as_ptr().cast::<u8>(), stage_len) };
+    let pending = unsafe { from_raw_parts(rent.as_ptr(), stage_len) };
     match seal_batch(
       traffic,
       &mut buf,
@@ -484,20 +484,13 @@ fn grow_encode(err: EncodeError) -> Option<usize> {
   }
 }
 
-/// Exposes `offset..offset + need` of `buf` as an output slice.
+/// Exposes `offset..offset + need` of `buf` as an initialized output slice.
 ///
-/// Only the window the next record needs is zeroed, so packing several records
-/// into one block costs one zero-fill per record and never touches bytes past
-/// that record's potential ciphertext. The visible length becomes exactly the
-/// window end, so the caller truncates it back to the sealed length after the
-/// record is written. A single-record caller passes offset zero.
+/// Defers to [`PooledBuf::open_mut`], so clean pooled blocks avoid zero-filling
+/// before encryption while still tracking any caller that used `as_uninit_mut`.
+#[inline]
 fn open_out_at(buf: &mut PooledBuf, offset: usize, need: usize) -> &mut [u8] {
-  let end = offset.saturating_add(need).min(buf.cap());
-  buf.as_uninit()[offset..end].fill(MaybeUninit::new(0));
-  // SAFETY: `0..offset` holds the ciphertext of earlier records and the window
-  // `offset..end` was just initialized.
-  unsafe { buf.set_len(end) };
-  &mut buf.as_mut_slice()[offset..end]
+  buf.open_mut(offset, need)
 }
 
 /// Hides the bytes past the encoded prefix.

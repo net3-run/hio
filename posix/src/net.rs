@@ -87,11 +87,10 @@ impl SockAddrBuf {
     }
   }
 
-  /// Buffer holding the platform encoding of `addr`.
-  pub fn from_addr(addr: SocketAddr) -> Self {
-    // SAFETY: `sockaddr_storage` is a plain C byte buffer that is valid when
-    // zeroed; the variant below writes the whole address on top of it.
-    let mut storage: sockaddr_storage = unsafe { zeroed() };
+  /// Overwrites the active variant bytes of this buffer for `addr` without
+  /// zeroing the unused trailing bytes of [`sockaddr_storage`].
+  #[inline]
+  pub fn write_addr(&mut self, addr: SocketAddr) {
     let len = match addr {
       SocketAddr::V4(v4) => {
         // SAFETY: an all-zero `sockaddr_in` is a valid value, and every field
@@ -108,7 +107,7 @@ impl SockAddrBuf {
         };
         // SAFETY: the size and alignment bounds asserted above make `storage` a
         // valid destination for one `sockaddr_in`.
-        unsafe { (&raw mut storage).cast::<sockaddr_in>().write(sin) };
+        unsafe { (&raw mut self.storage).cast::<sockaddr_in>().write(sin) };
         size_of::<sockaddr_in>()
       }
       SocketAddr::V6(v6) => {
@@ -128,14 +127,23 @@ impl SockAddrBuf {
         sin6.sin6_scope_id = v6.scope_id();
         // SAFETY: the size and alignment bounds asserted above make `storage` a
         // valid destination for one `sockaddr_in6`.
-        unsafe { (&raw mut storage).cast::<sockaddr_in6>().write(sin6) };
+        unsafe { (&raw mut self.storage).cast::<sockaddr_in6>().write(sin6) };
         size_of::<sockaddr_in6>()
       }
     };
-    Self {
-      storage,
-      len: len as socklen_t,
-    }
+    self.len = len as socklen_t;
+  }
+
+  /// Buffer holding the platform encoding of `addr`.
+  pub fn from_addr(addr: SocketAddr) -> Self {
+    let mut out = Self {
+      // SAFETY: `sockaddr_storage` is a plain C byte buffer that is valid when
+      // zeroed; `write_addr` fills the active variant and sets `len`.
+      storage: unsafe { zeroed() },
+      len: 0,
+    };
+    out.write_addr(addr);
+    out
   }
 
   /// Read-only view of the address for the kernel.

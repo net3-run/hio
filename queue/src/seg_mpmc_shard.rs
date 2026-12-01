@@ -67,13 +67,11 @@ const _: () = assert!(BLOCK_CAP < 1 << LANE_SHIFT);
 /// Process-wide monotonic counter handing each consumer thread a first hot lane.
 static NEXT_SCAN: AtomicUsize = AtomicUsize::new(0);
 /// Consecutive wins the hot lane may take before the scan rotates.
-const SKEW_MAX: u8 = 4;
+const SKEW_MAX: u8 = 32;
 
 thread_local! {
-  /// Lane the last successful pop or select came from; `usize::MAX` until use.
-  static HOT: Cell<usize> = const { Cell::new(usize::MAX) };
-  /// Consecutive wins the hot lane has taken since the last rotation.
-  static SKEW: Cell<u8> = const { Cell::new(0) };
+  /// Packed `(hot_lane, skew)` for this consumer thread; `usize::MAX` until use.
+  static SCAN: Cell<(usize, u8)> = const { Cell::new((usize::MAX, 0)) };
 }
 
 // SAFETY: the lane is built and destroyed by the shard table only.
@@ -89,20 +87,20 @@ impl<T> Lane for MpmcSeg<T, LANE_SPARE> {
   }
 }
 
-/// Returns the lane a consumer scan probes first, assigning one on first use.
+/// Returns the `(hot_lane, skew)` pair, assigning a hot lane on first use.
 ///
 /// The hint spreads consumers that first reach an idle queue over different
 /// lanes, so they do not all probe lane zero.
 #[inline]
-fn hot_lane() -> usize {
-  HOT.with(|c| {
-    let v = c.get();
-    if v != usize::MAX {
-      return v;
+fn scan_state() -> (usize, u8) {
+  SCAN.with(|c| {
+    let (hot, skew) = c.get();
+    if hot != usize::MAX {
+      return (hot, skew);
     }
     let v = NEXT_SCAN.fetch_add(1, Ordering::Relaxed) & SHARD_MASK;
-    c.set(v);
-    v
+    c.set((v, 0));
+    (v, 0)
   })
 }
 
@@ -158,39 +156,38 @@ impl<T> MpmcShardSeg<T> {
 
   /// Records a hit on the current hot lane and rotates after [`SKEW_MAX`] wins.
   #[inline]
-  fn hot_hit(i: usize, used: usize) {
-    let skew = SKEW.get() + 1;
+  fn hot_hit(i: usize, skew: u8, used: usize) {
+    let skew = skew + 1;
     if skew >= SKEW_MAX {
       // Probe the next used lane first on the following call; a hot lane still
       // wins every other sweep, so no lane starves.
-      SKEW.set(0);
-      HOT.set(Self::next_used(used, i));
+      SCAN.set((Self::next_used(used, i), 0));
     } else {
-      SKEW.set(skew);
+      SCAN.set((i, skew));
     }
   }
 
   /// Moves the hot lane to a lane that just yielded after a failed hot probe.
   #[inline]
   fn hot_switch(i: usize) {
-    HOT.set(i);
-    SKEW.set(1);
+    SCAN.set((i, 1));
   }
 
   /// Pops one message, probing the hot lane before the rest of the sweep.
   #[inline]
   fn pop_scan(&self, used: usize) -> Option<T> {
-    let hot = hot_lane() & SHARD_MASK;
+    let (hot_raw, skew) = scan_state();
+    let hot = hot_raw & SHARD_MASK;
     if used & (1usize << hot) != 0 {
       #[cfg(test)]
       self.probes.fetch_add(1, Ordering::Relaxed);
       if let Some(lane) = self.shard.lane_loaded(hot)
         && let Some(v) = lane.try_pop()
       {
-        Self::hot_hit(hot, used);
+        Self::hot_hit(hot, skew, used);
         return Some(v);
       }
-      SKEW.set(0);
+      SCAN.set((hot, 0));
     }
     scan_used(used, hot, |i| {
       #[cfg(test)]
@@ -205,7 +202,8 @@ impl<T> MpmcShardSeg<T> {
   /// Claims one select token, probing the hot lane before the rest of the sweep.
   #[inline]
   fn select_scan(&self, used: usize) -> Option<(*mut (), usize)> {
-    let hot = hot_lane() & SHARD_MASK;
+    let (hot_raw, skew) = scan_state();
+    let hot = hot_raw & SHARD_MASK;
     if used & (1usize << hot) != 0 {
       #[cfg(test)]
       self.probes.fetch_add(1, Ordering::Relaxed);
@@ -214,10 +212,10 @@ impl<T> MpmcShardSeg<T> {
         .lane_loaded(hot)
         .and_then(|lane| lane.try_select())
       {
-        Self::hot_hit(hot, used);
+        Self::hot_hit(hot, skew, used);
         return Some((raw, off | (hot << LANE_SHIFT)));
       }
-      SKEW.set(0);
+      SCAN.set((hot, 0));
     }
     scan_used(used, hot, |i| {
       #[cfg(test)]

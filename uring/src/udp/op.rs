@@ -6,10 +6,7 @@
 
 use std::{mem::MaybeUninit, net::SocketAddr, ptr::null_mut};
 
-use hio_posix::{
-  net::SockAddrBuf,
-  net_ext::{CTRL_BYTE_CNT, decode_cmsg, put_seg_cmsg},
-};
+use hio_posix::net_ext::{CTRL_BYTE_CNT, decode_cmsg, put_seg_cmsg};
 use hio_slab::SlotKey;
 use hio_trait::{BufResult, IoBuf, IoBufMut, IoError, IoResult, UdpPktMeta};
 
@@ -283,7 +280,7 @@ impl<B: IoBuf> UringOp for SendMsgOp<B> {
       // peer, and an explicit address would be rejected by some stacks.
       let (name, name_len) = match addr {
         Some(addr) => {
-          (*base).addr = SockAddrBuf::from_addr(addr);
+          (*base).addr.write_addr(addr);
           (
             (*base).addr.as_ptr().cast_mut().cast(),
             (*base).addr.addr_len(),

@@ -6,6 +6,77 @@
 
 use super::*;
 
+/// Handles CQE side effects when the slot was abandoned by a dropped future.
+#[cfg(any(feature = "net", feature = "fs", feature = "tcp", feature = "uds"))]
+#[cold]
+#[inline(never)]
+fn handle_orphan_cqe(
+  slot: &InFlightSlot,
+  key: SlotKey,
+  cqe: &Cqe,
+  #[cfg(any(feature = "net", feature = "fs"))] close_orphan_li: &mut Vec<(SlotKey, RawFd)>,
+  #[cfg(feature = "tcp")] pbuf_ring_li: &[Weak<PbufRing>],
+) {
+  #[cfg(not(any(feature = "net", feature = "fs", feature = "tcp", feature = "uds")))]
+  let _ = (slot, key, cqe);
+  #[cfg(any(feature = "net", feature = "fs"))]
+  if slot.kind() == OP_CLOSE {
+    // An abandoned close landed. A recoverable error means the kernel left
+    // the descriptor open, so the loop closes it here instead of leaking it;
+    // the tracking entry leaves the table in every outcome.
+    if let Some(pos) = close_orphan_li
+      .iter()
+      .position(|(tracked, _)| *tracked == key)
+    {
+      let (_, fd) = close_orphan_li.swap_remove(pos);
+      if cqe.res < 0 && close_recoverable(-cqe.res) {
+        // SAFETY: the kernel reported a recoverable close error, so `fd` is
+        // still open and this loop is its only owner.
+        unsafe { drop(OwnedFd::from_raw_fd(fd)) };
+      }
+    }
+    return;
+  }
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  if slot.kind() == OP_ACCEPT && cqe.res >= 0 && cqe.flag & IORING_CQE_F_NOTIF == 0 {
+    // An orphaned accept landed after its future vanished; close the fresh
+    // socket descriptor instead of leaking it.
+    // SAFETY: `cqe.res` was just opened by the completed accept entry and
+    // has no other owner.
+    unsafe { drop(OwnedFd::from_raw_fd(cqe.res)) };
+    return;
+  }
+  #[cfg(feature = "fs")]
+  if slot.kind() == OP_OPENAT && cqe.res >= 0 && cqe.flag & IORING_CQE_F_NOTIF == 0 {
+    // An orphaned open landed after its future vanished; close the fresh
+    // file descriptor instead of leaking it.
+    // SAFETY: `cqe.res` was just opened by the completed openat entry and
+    // has no other owner.
+    unsafe { drop(OwnedFd::from_raw_fd(cqe.res)) };
+    return;
+  }
+  #[cfg(feature = "tcp")]
+  if slot.kind() == OP_RECV
+    && cqe.flag & IORING_CQE_F_BUFFER != 0
+    && cqe.flag & IORING_CQE_F_BUF_MORE == 0
+    && cqe.flag & IORING_CQE_F_NOTIF == 0
+  {
+    // An orphaned provided-buffer receive selected a block the vanished
+    // future can no longer hand back, so the block returns to its ring
+    // here. A partially consumed block is still owned by the kernel and
+    // must stay in the ring until its last completion.
+    let bgid = slot.aux();
+    let bid = (cqe.flag >> IORING_CQE_BUFFER_SHIFT) as u16;
+    if let Some(pbuf) = pbuf_ring_li
+      .iter()
+      .filter_map(Weak::upgrade)
+      .find(|pbuf| pbuf.bgid() == bgid)
+    {
+      pbuf.recycle_bid(bid);
+    }
+  }
+}
+
 /// Applies one user completion to its slot and records a wake-up.
 ///
 /// Reports whether the completion named a live slot; a late entry whose slot
@@ -27,67 +98,17 @@ fn apply_cqe(
   let key = SlotKey::decode(cqe.user_data);
   let action = match slab.get_checked_mut(key) {
     Some(slot) => {
-      #[cfg(any(feature = "net", feature = "fs"))]
-      if slot.state() == SlotState::Orphan && slot.kind() == OP_CLOSE {
-        // An abandoned close landed. A recoverable error means the kernel left
-        // the descriptor open, so the loop closes it here instead of leaking it;
-        // the tracking entry leaves the table in every outcome.
-        if let Some(pos) = close_orphan_li
-          .iter()
-          .position(|(tracked, _)| *tracked == key)
-        {
-          let (_, fd) = close_orphan_li.swap_remove(pos);
-          if cqe.res < 0 && close_recoverable(-cqe.res) {
-            // SAFETY: the kernel reported a recoverable close error, so `fd` is
-            // still open and this loop is its only owner.
-            unsafe { drop(OwnedFd::from_raw_fd(fd)) };
-          }
-        }
-      }
-      #[cfg(any(feature = "tcp", feature = "uds"))]
-      if slot.state() == SlotState::Orphan
-        && slot.kind() == OP_ACCEPT
-        && cqe.res >= 0
-        && cqe.flag & IORING_CQE_F_NOTIF == 0
-      {
-        // An orphaned accept landed after its future vanished; close the fresh
-        // socket descriptor instead of leaking it.
-        // SAFETY: `cqe.res` was just opened by the completed accept entry and
-        // has no other owner.
-        unsafe { drop(OwnedFd::from_raw_fd(cqe.res)) };
-      }
-      #[cfg(feature = "fs")]
-      if slot.state() == SlotState::Orphan
-        && slot.kind() == OP_OPENAT
-        && cqe.res >= 0
-        && cqe.flag & IORING_CQE_F_NOTIF == 0
-      {
-        // An orphaned open landed after its future vanished; close the fresh
-        // file descriptor instead of leaking it.
-        // SAFETY: `cqe.res` was just opened by the completed openat entry and
-        // has no other owner.
-        unsafe { drop(OwnedFd::from_raw_fd(cqe.res)) };
-      }
-      #[cfg(feature = "tcp")]
-      if slot.state() == SlotState::Orphan
-        && slot.kind() == OP_RECV
-        && cqe.flag & IORING_CQE_F_BUFFER != 0
-        && cqe.flag & IORING_CQE_F_BUF_MORE == 0
-        && cqe.flag & IORING_CQE_F_NOTIF == 0
-      {
-        // An orphaned provided-buffer receive selected a block the vanished
-        // future can no longer hand back, so the block returns to its ring
-        // here. A partially consumed block is still owned by the kernel and
-        // must stay in the ring until its last completion.
-        let bgid = slot.aux();
-        let bid = (cqe.flag >> IORING_CQE_BUFFER_SHIFT) as u16;
-        if let Some(pbuf) = pbuf_ring_li
-          .iter()
-          .filter_map(Weak::upgrade)
-          .find(|pbuf| pbuf.bgid() == bgid)
-        {
-          pbuf.recycle_bid(bid);
-        }
+      #[cfg(any(feature = "net", feature = "fs", feature = "tcp", feature = "uds"))]
+      if slot.state() == SlotState::Orphan {
+        handle_orphan_cqe(
+          slot,
+          key,
+          &cqe,
+          #[cfg(any(feature = "net", feature = "fs"))]
+          close_orphan_li,
+          #[cfg(feature = "tcp")]
+          pbuf_ring_li,
+        );
       }
       if cqe.flag & IORING_CQE_F_NOTIF != 0 {
         slot.complete_notif()
@@ -467,21 +488,8 @@ pub(super) fn submit_wait_inner(
   Ok(reaped + sig_hit_pre + tail_hit)
 }
 
-/// Returns an emptied scratch buffer to its slot, keeping the larger allocation.
-pub(super) fn recycle_buf<T>(slot: &mut Vec<T>, buf: Vec<T>) {
-  if buf.is_empty() && buf.capacity() > slot.capacity() {
-    *slot = buf;
-  }
-}
-
 /// Releases an oversized scratch buffer once idle reclamation runs.
 pub(super) fn shrink_scratch(inner: &mut DriverInner) {
-  if inner.waker_buf_li.is_empty() && inner.waker_buf_li.capacity() > SCRATCH_KEEP {
-    inner.waker_buf_li = Vec::new();
-  }
-  if inner.release_raw_buf_li.is_empty() && inner.release_raw_buf_li.capacity() > SCRATCH_KEEP {
-    inner.release_raw_buf_li = Vec::new();
-  }
   #[cfg(any(feature = "fs", feature = "tcp"))]
   inner.scratch.borrow_mut().trim();
   #[cfg(feature = "fs")]

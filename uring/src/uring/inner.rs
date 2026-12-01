@@ -58,10 +58,6 @@ pub(crate) struct DriverInner {
   /// so the idle pass can decide over the whole deferral table in constant time
   /// instead of scanning it.
   pub(crate) deferred_live_cnt: usize,
-  /// Waker scratch reused across turns instead of allocating each time.
-  pub(crate) waker_buf_li: Vec<Waker>,
-  /// Deferred-token scratch reused across turns instead of allocating each time.
-  pub(crate) release_raw_buf_li: Vec<Box<dyn Any>>,
   /// Path and scatter/gather buffers reused across file and TCP operations.
   #[cfg(any(feature = "fs", feature = "tcp"))]
   pub(crate) scratch: PoolRef,

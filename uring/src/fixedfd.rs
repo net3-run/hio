@@ -15,7 +15,7 @@
 //! number.
 
 use std::{
-  cell::RefCell,
+  cell::{Cell, RefCell},
   ffi::c_void,
   mem::{replace, size_of},
   os::fd::RawFd,
@@ -293,6 +293,8 @@ struct PendingFixedRelease {
 }
 
 thread_local! {
+  /// Fast thread-local flag skipping `PENDING_FIXED_RELEASE.borrow_mut()` when empty.
+  static HAS_PENDING_FIXED_RELEASE: Cell<bool> = const { Cell::new(false) };
   /// Fixed-table indices whose release landed while the driver was borrowed.
   ///
   /// A handle dropped inside the completion pass cannot take the driver cell,
@@ -305,6 +307,7 @@ thread_local! {
 /// Queues the release of one fixed-table index for the next drain.
 #[cfg(feature = "fs")]
 pub(crate) fn defer_fixed_release(driver: Rc<RefCell<DriverInner>>, idx: u32) {
+  HAS_PENDING_FIXED_RELEASE.with(|flag| flag.set(true));
   PENDING_FIXED_RELEASE.with(|li| {
     li.borrow_mut().push(PendingFixedRelease { driver, idx });
   });
@@ -316,6 +319,9 @@ pub(crate) fn defer_fixed_release(driver: Rc<RefCell<DriverInner>>, idx: u32) {
 /// descriptor-reference drain, so a re-entrant handle teardown still returns
 /// its index before the loop stages the next adoption.
 pub(crate) fn drain_pending_fixed_release() {
+  if !HAS_PENDING_FIXED_RELEASE.with(Cell::get) {
+    return;
+  }
   PENDING_FIXED_RELEASE.with(|li| {
     let mut li = li.borrow_mut();
     let mut idx = 0;
@@ -334,5 +340,6 @@ pub(crate) fn drain_pending_fixed_release() {
       drop(inner);
       li.swap_remove(idx);
     }
+    HAS_PENDING_FIXED_RELEASE.with(|flag| flag.set(!li.is_empty()));
   });
 }

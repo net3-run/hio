@@ -122,7 +122,7 @@ impl<T> MpmcRing<T> {
       let diff = (turn as i64).wrapping_sub(tail as i64);
       if diff == 0 {
         // `AcqRel`: the ticket claim publishes the slot for a selector's probe.
-        match self.tail.compare_exchange(
+        match self.tail.compare_exchange_weak(
           tail,
           self.lap.next(tail),
           Ordering::AcqRel,
@@ -147,9 +147,11 @@ impl<T> MpmcRing<T> {
         // The stamp lags `tail` while the consumer of the previous lap still
         // owns the slot. If that consumer already claimed its head ticket it is
         // mid-release: pause for it instead of reporting a full ring, bounded so
-        // a genuinely full ring still refuses.
+        // a genuinely full ring still refuses. Because `turn < tail`, `head`
+        // cannot have passed `tail` (`head <= tail <= head + lap_span`), so an
+        // exact lap span between `head` and `tail` means genuinely full.
         let head = self.head.load(Ordering::Acquire);
-        if self.lap.len(head, tail) < self.lap.cap() as usize && inflight_spin < spin_budget {
+        if head.wrapping_add(self.lap.lap_span()) != tail && inflight_spin < spin_budget {
           inflight_spin += 1;
           spin_loop();
           continue;
@@ -203,7 +205,7 @@ impl<T> MpmcRing<T> {
       let diff = (turn as i64).wrapping_sub(expected as i64);
       if diff == 0 {
         // `AcqRel`: the ticket claim is the item-visibility observable of a selector.
-        match self.head.compare_exchange(
+        match self.head.compare_exchange_weak(
           head,
           self.lap.next(head),
           Ordering::AcqRel,

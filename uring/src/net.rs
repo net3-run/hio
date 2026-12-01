@@ -148,7 +148,10 @@ mod pool;
 mod sock;
 
 pub(crate) use fd::drain_pending_fd_release;
-pub(crate) use ops::{RecvOp, SendOp, ShutdownOp, shutdown_how};
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+pub(crate) use ops::SendOp;
+#[cfg(any(feature = "tcp", feature = "uds"))]
+pub(crate) use ops::{RecvOp, ShutdownOp, shutdown_how};
 pub(crate) use pool::{PlainBufStore, UringBufPoolInner};
 pub use pool::{UringBufPool, UringManagedBuf};
 #[cfg(all(test, not(miri)))]

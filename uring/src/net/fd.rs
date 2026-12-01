@@ -1,5 +1,5 @@
 use std::{
-  cell::RefCell,
+  cell::{Cell, RefCell},
   mem::{forget, take},
   os::fd::{OwnedFd, RawFd},
   rc::Rc,
@@ -108,6 +108,7 @@ impl Clone for SharedFd {
         Err(_) => true,
       };
       if pending {
+        HAS_PENDING_RETAIN.with(|flag| flag.set(true));
         PENDING_FD_RETAIN.with(|li| {
           li.borrow_mut().push(PendingFdRetain {
             driver: rc,
@@ -125,12 +126,16 @@ impl Clone for SharedFd {
 }
 
 thread_local! {
+  /// Fast thread-local flag skipping `PENDING_FD_RELEASE.borrow_mut()` when empty.
+  static HAS_PENDING_RELEASE: Cell<bool> = const { Cell::new(false) };
+  /// Fast thread-local flag skipping `PENDING_FD_RETAIN.borrow_mut()` when empty.
+  static HAS_PENDING_RETAIN: Cell<bool> = const { Cell::new(false) };
   /// References whose release landed while the driver was mutably borrowed.
   ///
   /// An orphan reclaim runs inside the completion pass, which already holds the
   /// driver borrow. The reference is queued here and released once that borrow
   /// ends, so no descriptor destructor re-enters the cell.
-  pub(super) static PENDING_FD_RELEASE: RefCell<Vec<PendingFdRelease>> =
+  static PENDING_FD_RELEASE: RefCell<Vec<PendingFdRelease>> =
     const { RefCell::new(Vec::new()) };
   /// Reference retains whose driver was mutably borrowed.
   ///
@@ -139,6 +144,14 @@ thread_local! {
   /// descriptor alive for the clone.
   static PENDING_FD_RETAIN: RefCell<Vec<PendingFdRetain>> =
     const { RefCell::new(Vec::new()) };
+}
+
+/// Queues a deferred descriptor/multishot release and marks the thread flag.
+pub(super) fn push_pending_fd_release(entry: PendingFdRelease) {
+  HAS_PENDING_RELEASE.with(|flag| flag.set(true));
+  PENDING_FD_RELEASE.with(|li| {
+    li.borrow_mut().push(entry);
+  });
 }
 
 /// One queued reference rise waiting for the driver borrow to end.
@@ -154,6 +167,9 @@ struct PendingFdRetain {
 /// The release drain runs this first, so a descriptor whose clone and its
 /// owner left during the same borrow is never closed under the clone.
 fn drain_pending_fd_retain() {
+  if !HAS_PENDING_RETAIN.with(Cell::get) {
+    return;
+  }
   PENDING_FD_RETAIN.with(|li| {
     let mut li = li.borrow_mut();
     let mut idx = 0;
@@ -172,6 +188,7 @@ fn drain_pending_fd_retain() {
       drop(inner);
       li.swap_remove(idx);
     }
+    HAS_PENDING_RETAIN.with(|flag| flag.set(!li.is_empty()));
   });
 }
 
@@ -198,8 +215,14 @@ pub(crate) fn drain_pending_fd_release() {
   // A retain queued by a clone under the borrow is applied first, so the
   // releases below never drop a descriptor its clone still names.
   drain_pending_fd_retain();
+  if !HAS_PENDING_RELEASE.with(Cell::get) {
+    return;
+  }
   loop {
-    let batch = PENDING_FD_RELEASE.with(|li| take(&mut *li.borrow_mut()));
+    let batch = PENDING_FD_RELEASE.with(|li| {
+      HAS_PENDING_RELEASE.with(|flag| flag.set(false));
+      take(&mut *li.borrow_mut())
+    });
     if batch.is_empty() {
       return;
     }
@@ -245,6 +268,7 @@ pub(crate) fn drain_pending_fd_release() {
       }
     }
     if !retry_li.is_empty() {
+      HAS_PENDING_RELEASE.with(|flag| flag.set(true));
       PENDING_FD_RELEASE.with(|li| {
         let mut q = li.borrow_mut();
         if q.is_empty() {
@@ -281,15 +305,13 @@ impl Drop for SharedFd {
       Err(_) => true,
     };
     if pending {
-      PENDING_FD_RELEASE.with(|li| {
-        li.borrow_mut().push(PendingFdRelease {
-          driver: rc,
-          slot,
-          fixed_idx: NO_FIXED_IDX,
-          #[cfg(any(feature = "tcp", feature = "uds"))]
-          drop_multi: false,
-          release_fd: true,
-        });
+      push_pending_fd_release(PendingFdRelease {
+        driver: rc,
+        slot,
+        fixed_idx: NO_FIXED_IDX,
+        #[cfg(any(feature = "tcp", feature = "uds"))]
+        drop_multi: false,
+        release_fd: true,
       });
     }
   }

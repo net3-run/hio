@@ -17,7 +17,7 @@ use hio_trait::{AsKtlsFd, IoError, KtlsKey};
 use hio_trait::{Domain, IoResult, SockType};
 
 use super::{
-  fd::{PENDING_FD_RELEASE, PendingFdRelease},
+  fd::{PendingFdRelease, push_pending_fd_release},
   *,
 };
 use crate::{
@@ -201,15 +201,13 @@ impl UringSock {
         // A re-entrant drop queues fixed-slot and multishot cleanup for the
         // post-borrow drain, preserving the fixed slot table and cancelling
         // any active kernel multishot entry outside the borrow.
-        PENDING_FD_RELEASE.with(|li| {
-          li.borrow_mut().push(PendingFdRelease {
-            driver: rc,
-            slot,
-            fixed_idx,
-            #[cfg(any(feature = "tcp", feature = "uds"))]
-            drop_multi: slot != NO_FD_SLOT,
-            release_fd: false,
-          });
+        push_pending_fd_release(PendingFdRelease {
+          driver: rc,
+          slot,
+          fixed_idx,
+          #[cfg(any(feature = "tcp", feature = "uds"))]
+          drop_multi: slot != NO_FD_SLOT,
+          release_fd: false,
         });
       }
     }

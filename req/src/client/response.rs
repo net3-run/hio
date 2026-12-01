@@ -196,6 +196,50 @@ impl<D: ReqDriver> Response<D> {
   ///
   /// Returns the first body failure.
   pub async fn into_buf(mut self) -> Result<LocalBuf> {
+    match &mut self.body {
+      RespBody::H1 {
+        lease,
+        keep_alive,
+        done,
+      } => {
+        if !*done && let Some(conn) = lease.conn_mut() {
+          match conn.try_take_body_buf().await {
+            Ok(Some(buf)) => {
+              *done = true;
+              lease.release(*keep_alive);
+              return Ok(buf);
+            }
+            Ok(None) => {}
+            Err(err) => {
+              *done = true;
+              lease.release(false);
+              return Err(err);
+            }
+          }
+        }
+      }
+      RespBody::H2 { stream, done, .. } => {
+        if *done {
+          return Ok(LocalBuf::new());
+        }
+        let Some(first) = stream.next_chunk().await? else {
+          *done = true;
+          return Ok(LocalBuf::new());
+        };
+        let Some(second) = stream.next_chunk().await? else {
+          *done = true;
+          return Ok(first);
+        };
+        let mut out = LocalBufMut::with_shared_cap(first.len() + second.len());
+        out.put_slice(&first);
+        out.put_slice(&second);
+        while let Some(chunk) = stream.next_chunk().await? {
+          out.put_slice(&chunk);
+        }
+        *done = true;
+        return Ok(out.freeze());
+      }
+    }
     let mut out = LocalBufMut::new();
     while self.body.append_next(&mut out).await? {}
     Ok(out.freeze())

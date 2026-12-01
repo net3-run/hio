@@ -348,6 +348,83 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
     }
   }
 
+  /// Collects a fixed-length or empty body directly into one owned buffer.
+  ///
+  /// When the pre-read window already holds every remaining byte, the slice is
+  /// split zero-copy; otherwise the exact remaining length (capped at 16 MiB)
+  /// is pre-allocated and filled straight from the transport without copying
+  /// through the staging window. Returns `Ok(None)` for chunked or EOF-framed
+  /// bodies so the caller falls back to streaming collection.
+  pub(crate) async fn try_take_body_buf(&mut self) -> Result<Option<LocalBuf>> {
+    match self.mode {
+      BodyMode::Empty => Ok(Some(LocalBuf::new())),
+      BodyMode::Length(_) => {
+        if self.rem == 0 {
+          self.mode = BodyMode::Empty;
+          return Ok(Some(LocalBuf::new()));
+        }
+        if let Ok(rem) = usize::try_from(self.rem)
+          && self.recv.avail() >= rem
+        {
+          let frozen = self.recv.take_head(rem);
+          self.rem = 0;
+          self.mode = BodyMode::Empty;
+          return Ok(Some(frozen));
+        }
+        let init_cap = usize::try_from(self.rem)
+          .unwrap_or(usize::MAX)
+          .min(16 * 1024 * 1024);
+        let mut out = LocalBufMut::with_shared_cap(init_cap);
+        let avail = self.recv.avail();
+        if avail > 0 {
+          out.put_slice(self.recv.data());
+          self.recv.consume(avail);
+          self.rem -= avail as u64;
+        }
+        while self.rem > 0 {
+          if out.remaining_mut() == 0 {
+            let need = usize::try_from(self.rem)
+              .unwrap_or(usize::MAX)
+              .min(self.cfg.read_chunk().max(64 * 1024));
+            out.reserve(need);
+          }
+          let start = out.len();
+          let want = usize::try_from(self.rem)
+            .unwrap_or(usize::MAX)
+            .min(out.remaining_mut());
+          let end = start.saturating_add(want).min(u32::MAX as usize);
+          if end <= start {
+            return Err(ReqError::H1(TXT_READ_WINDOW));
+          }
+          let buf_owned = mem::take(&mut out);
+          let slice = match buf_owned.try_slice_mut(start..end) {
+            Ok(slice) => slice,
+            Err(err) => return Err(IoError::from(err).into()),
+          };
+          let (res, view) = self.io.read(slice).await;
+          out = view.into_inner();
+          match res {
+            Ok(0) => {
+              self.eof = true;
+              return Err(ReqError::UnexpectedEof);
+            }
+            Ok(cnt) => {
+              if out.len() < start + cnt {
+                return Err(ReqError::H1(TXT_LEN_CHANGED));
+              }
+              self.rem = self.rem.saturating_sub(cnt as u64);
+            }
+            Err(err) if err.kind() == ErrorKind::Interrupted => {}
+            Err(err) => return Err(err.into()),
+          }
+        }
+        self.mode = BodyMode::Empty;
+        Ok(Some(out.freeze()))
+      }
+      BodyMode::Chunked | BodyMode::Eof => Ok(None),
+    }
+  }
+
   /// Sends one encoded head and flushes it.
   ///
   /// # Errors
