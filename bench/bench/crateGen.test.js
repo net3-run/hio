@@ -166,34 +166,40 @@ test('each fairness group credits only the rival that won it', () => {
 })
 
 test('the fragment leads with the geometric mean and one row per rival', () => {
-  const md = crateMd(crateOf('buf'), pair_li),
-    line_li = md.split('\n')
+  const [overview, detail] = crateMd(crateOf('buf'), pair_li),
+    line_li = overview.split('\n')
   expect(line_li[0]).toBe('hio_buf 覆盖 3 个可对比场景，几何平均加速比 ×2.7。')
-  expect(md).toContain('| 竞品 | 场景数 | 几何平均加速比 |')
-  expect(md).toContain('| bytes | 2 | 4.9 |')
-  expect(md).toContain('| vec | 1 | 0.8 |')
-  expect(md).toContain('> 大于 1 表示 hio 更快。明细如下。')
+  expect(overview).toContain('| 竞品 | 场景数 | 几何平均加速比 |')
+  expect(overview).toContain('| bytes | 2 | 4.9 |')
+  expect(overview).toContain('| vec | 1 | 0.8 |')
+  expect(overview).toContain('> 大于 1 表示 hio 更快。')
   expect(line_li.indexOf('| bytes | 2 | 4.9 |')).toBeLessThan(
     line_li.indexOf('| vec | 1 | 0.8 |')
   )
-  expect(md).not.toContain('领先')
-  expect(md).not.toContain('落后')
-  expect(md).not.toContain('chan/')
-  expect(md).not.toContain('spawn/')
+  expect(overview).not.toContain('领先')
+  expect(overview).not.toContain('落后')
+  expect(overview).not.toContain('chan/')
+  expect(overview).not.toContain('spawn/')
+  expect(detail).not.toContain('chan/')
+  expect(detail).not.toContain('spawn/')
 })
 
 test('a crate with several rivals embeds the uploaded chart before the table', () => {
   const url = 'https://example.test/buf.svg',
-    md = crateMd(crateOf('buf'), pair_li, url)
-  expect(md).toContain(`![hio_buf 相对各竞品的几何平均加速比](${url})`)
-  expect(md.indexOf('![')).toBeLessThan(md.indexOf('| 竞品'))
-  expect(md.indexOf('| 竞品')).toBeLessThan(md.indexOf('### Linux x86_64'))
+    [overview, detail] = crateMd(crateOf('buf'), pair_li, url)
+  expect(overview).toContain(`![hio_buf 相对各竞品的几何平均加速比](${url})`)
+  expect(overview.indexOf('![')).toBeLessThan(overview.indexOf('| 竞品'))
+  expect(detail).toContain('### Linux x86_64')
 })
 
 test('a crate with one rival skips the chart', () => {
-  const md = crateMd(crateOf('exec'), pair_li, 'https://example.test/exec.svg')
-  expect(md).not.toContain('![')
-  expect(md).toContain('| tokio | 3 | 5.8 |')
+  const [overview] = crateMd(
+    crateOf('exec'),
+    pair_li,
+    'https://example.test/exec.svg'
+  )
+  expect(overview).not.toContain('![')
+  expect(overview).toContain('| tokio | 3 | 5.8 |')
 })
 
 test('a scene measured in several fairness groups counts once', () => {
@@ -210,48 +216,53 @@ test('a scene measured in several fairness groups counts once', () => {
         ])
       ]
     ],
-    md = crateMd(crateOf('buf'), pair),
-    lead = md.split('\n')[0]
+    [overview] = crateMd(crateOf('buf'), pair),
+    lead = overview.split('\n')[0]
   // ×6 and ×4 share one scene and merge to √24, while split_view is ×2. Both
   // the lead and the rival table average the two scene-level gains, so they
   // agree on ×3.1 instead of weighting clone_handle twice.
   expect(lead).toBe('hio_buf 覆盖 2 个可对比场景，几何平均加速比 ×3.1。')
-  expect(md).toContain('| bytes | 2 | 3.1 |')
+  expect(overview).toContain('| bytes | 2 | 3.1 |')
 })
 
 test('fragment headings stay below the README chapter', () => {
-  const md = crateMd(crateOf('exec'), pair_li)
-  expect(md).not.toMatch(/^#{1,2} /m)
-  expect(md).toMatch(/^### Linux x86_64$/m)
-  expect(md).toMatch(/^#### Linux x86_64 · 8 核$/m)
-  gfmColumnCheck(md)
+  const [overview, detail] = crateMd(crateOf('exec'), pair_li)
+  expect(overview).not.toMatch(/^#{1,2} /m)
+  expect(detail).not.toMatch(/^#{1,2} /m)
+  expect(detail).toMatch(/^### Linux x86_64$/m)
+  expect(detail).toMatch(/^#### Linux x86_64 · 8 核$/m)
+  gfmColumnCheck(overview)
+  gfmColumnCheck(detail)
 })
 
 test('a crate without a competitor is reported as a baseline', () => {
-  const md = crateMd(crateOf('mock'), pair_li)
-  expect(md).toContain('没有外部竞品')
-  expect(md).toContain('| 场景 | 实现 | 中位耗时 |')
-  expect(md).toContain('| mock/wake_storm | mock | 5 |')
-  expect(md).not.toContain('加速比')
-  expect(md).not.toContain('几何平均')
-  gfmColumnCheck(md)
+  const [overview, detail] = crateMd(crateOf('mock'), pair_li)
+  expect(overview).toContain('没有外部竞品')
+  expect(overview).not.toContain('加速比')
+  expect(overview).not.toContain('几何平均')
+  expect(detail).toContain('| 场景 | 实现 | 中位耗时 |')
+  expect(detail).toContain('| mock/wake_storm | mock | 5 |')
+  expect(detail).not.toContain('加速比')
+  expect(detail).not.toContain('几何平均')
+  gfmColumnCheck(overview)
+  gfmColumnCheck(detail)
 })
 
 test('an offline render keeps the cached chart link', async () => {
-  const md_dir = await mkdtemp(join(tmpdir(), 'hio-crate-')),
-    crate_dir = join(md_dir, 'crate'),
-    buf_md = join(crate_dir, 'buf.md'),
+  const root_dir = await mkdtemp(join(tmpdir(), 'hio-crate-')),
+    crate_dir = join(root_dir, 'buf', 'i18n', 'zh'),
+    buf_md = join(crate_dir, 'bench.md'),
     old_url = 'https://example.test/cached-buf.svg'
   await mkdir(crate_dir, { recursive: true })
   await Bun.write(buf_md, `![hio_buf 相对各竞品的几何平均加速比](${old_url})\n`)
   // Without a URL function the render is offline: the previous link survives.
-  await crateGen(md_dir, pair_li)
+  await crateGen(root_dir, pair_li)
   expect(await Bun.file(buf_md).text()).toContain(old_url)
   // A URL function replaces it after an upload.
   const new_url = 'https://example.test/fresh-buf.svg'
-  await crateGen(md_dir, pair_li, () => new_url)
+  await crateGen(root_dir, pair_li, () => new_url)
   expect(await Bun.file(buf_md).text()).toContain(new_url)
-  await rm(md_dir, { recursive: true, force: true })
+  await rm(root_dir, { recursive: true, force: true })
 })
 
 test('crate prefixes are unique and claim every scene once', () => {
@@ -267,22 +278,34 @@ test('crate prefixes are unique and claim every scene once', () => {
 })
 
 test('crateGen writes one fragment per crate', async () => {
-  const md_dir = await mkdtemp(join(tmpdir(), 'hio-crate-')),
+  const root_dir = await mkdtemp(join(tmpdir(), 'hio-crate-')),
     xml_li = crateXmlLi(pair_li)
-  await crateGen(md_dir, pair_li)
+  await crateGen(root_dir, pair_li)
   // Only hio_buf races two rival families in this fixture; a single rival
   // would produce a one-bar chart with nothing to compare.
   expect(xml_li.map(({ crate }) => crate.file)).toEqual(['buf'])
   expect(xml_li[0].xml).toStartWith('<svg')
-  const name_li = (await readdir(join(md_dir, 'crate'))).sort()
-  expect(name_li).toEqual(CRATE_LI.map((crate) => crate.file + '.md').sort())
-  expect(await Bun.file(join(md_dir, 'crate', 'slab.md')).text()).toContain(
-    '没有采集到相关场景'
-  )
+  const name_li = (await readdir(root_dir)).sort()
+  expect(name_li).toEqual(CRATE_LI.map((crate) => crate.file).sort())
+  expect(
+    await Bun.file(join(root_dir, 'slab', 'i18n', 'zh', 'bench.md')).text()
+  ).toContain('没有采集到相关场景')
+  expect(
+    await Bun.file(
+      join(root_dir, 'slab', 'i18n', 'zh', 'bench', 'detail.md')
+    ).text()
+  ).toBe('')
   for (const crate of CRATE_LI) {
     gfmColumnCheck(
-      await Bun.file(join(md_dir, 'crate', crate.file + '.md')).text()
+      await Bun.file(
+        join(root_dir, crate.file, 'i18n', 'zh', 'bench.md')
+      ).text()
+    )
+    gfmColumnCheck(
+      await Bun.file(
+        join(root_dir, crate.file, 'i18n', 'zh', 'bench', 'detail.md')
+      ).text()
     )
   }
-  await rm(md_dir, { recursive: true, force: true })
+  await rm(root_dir, { recursive: true, force: true })
 })

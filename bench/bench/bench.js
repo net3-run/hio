@@ -472,7 +472,7 @@ const nameValid = (raw) => {
       )
     await mdGen(MD_DIR, pair_li, url_li ? url_li.slice(0, 2) : null)
     await crateGen(
-      MD_DIR,
+      WS_ROOT,
       pair_li,
       offline ? null : (crate) => crate_url_map.get(crate.file) ?? ''
     )

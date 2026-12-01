@@ -34,7 +34,6 @@ import {
 
 const DATA_DIR = join(import.meta.dirname, 'data'),
   ROOT = join(import.meta.dirname, '..', '..'),
-  MD_DIR = join(import.meta.dirname, '..', 'i18n', 'zh', 'bench'),
   OS_TEXT = { linux: 'Linux', macos: 'macOS', windows: 'Windows' },
   // A runtime ships several flavors of one family. The crate summary compares
   // against the family, so the flavors merge into one label.
@@ -171,8 +170,6 @@ ${tableMd(['场景', '实现', '中位耗时'], baselineRowLi(report, prefix_li)
     ).size
     return `${crate.name} 的 ${scene_cnt} 个场景由 hio 自身的确定性模拟实现参与，没有外部竞品，可作回归基线；下表列出 ${pair_li.length} 台主机上最快实现的中位耗时。`
   },
-  // A fragment of a crate that races rivals: one summary sentence, the chart,
-  // the rival table and the per-host detail.
   // One crate fragment pair: the overview carries the lead, chart and rival
   // table and sits next to the README introduction; the per-platform detail
   // tables live in their own file so the crate README can include them at the
@@ -234,7 +231,7 @@ ${tableMd(['场景', '实现', '中位耗时'], baselineRowLi(report, prefix_li)
   crateMd = (crate, pair_li, url = '') => {
     const crate_pair_li = cratePairLi(pair_li, crate)
     if (!crate_pair_li.length) {
-      return `${crate.name} 本轮评测没有采集到相关场景。\n`
+      return [`${crate.name} 本轮评测没有采集到相关场景。\n`, '']
     }
     return crate.baseline
       ? baselineMd(crate, crate_pair_li)
@@ -252,10 +249,10 @@ ${tableMd(['场景', '实现', '中位耗时'], baselineRowLi(report, prefix_li)
   // Writes every fragment pair. Without `svgUrlFn` an offline render keeps
   // the image link already in the previous overview; an empty upload result
   // falls back to that link as well, matching the overview chapters.
-  crateGen = async (md_dir, pair_li, svgUrlFn = null) => {
+  crateGen = async (root_dir, pair_li, svgUrlFn = null) => {
     await Promise.all(
       CRATE_LI.map(async (crate) => {
-        const crate_dir = join(ROOT, crate.file, 'i18n', 'zh'),
+        const crate_dir = join(root_dir, crate.file, 'i18n', 'zh'),
           overview_path = join(crate_dir, 'bench.md'),
           detail_path = join(crate_dir, 'bench', 'detail.md')
         await mkdir(join(crate_dir, 'bench'), { recursive: true })
@@ -283,6 +280,6 @@ if (import.meta.main) {
         await Bun.file(join(DATA_DIR, name)).json()
       ])
     )
-  await crateGen(MD_DIR, pair_li)
+  await crateGen(ROOT, pair_li)
   console.log(`rendered <crate>/i18n/zh/bench.md`)
 }
