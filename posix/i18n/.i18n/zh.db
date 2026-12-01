@@ -1,0 +1,120 @@
+$U0YpKiXPO_olszQNTJHCjA
+H7xVnSBYq6sUzC-I7rkbYA # hio_posix
+CJ8LSLVM7AeUkXwP5TdfMg hio 运行时的 POSIX 公共底座，收纳 Linux 与 macOS 后端共享的普通 Unix 能力：系统调用重试、套接字地址与选项、Unix 域套接字、文件系统调用与信号映射。Linux 专属的拓扑探测、信号引擎、批量目录扫描、进程派生与文件监听由 [hio_linux_sys](https://docs.rs/hio_linux_sys) 提供，共享内存映射与子进程环境编码的可移植部分留在这里；阻塞文件池与通用文件契约由 [hio_fsblock](https://docs.rs/hio_fsblock) 提供。
+xpJzCI98XknuVJdJMdNAyA 两个系统后端的就绪循环不同，但底层系统调用几乎一致。把这些代码放在一处，后端只保留各自的完成机制，内核适配的差异由 `cfg` 分支集中表达。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+ZOrKIowX-5379lZm7Hu9ig 一次编码套接字地址：`SockAddrBuf` 同时支持 Linux 的定长地址与 Darwin 的 `sin_len` 前缀，bind、connect、accept 与名称查询共用。
+-HoHQEmW99U3Go0rQZS0xg 消除三份 Unix 域套接字副本：`SockAddrUn`、`bind_fd`、`reclaim_stale` 统一处理文件路径、Linux 抽象命名空间与残留套接字探测。
+R8t9je0bmE5-y1oTpd-Qlw 统一信号映射：POSIX 信号编号与 `SignalKind` 的转换只维护一份。Linux 的 `sigaction` 处理器、唤醒描述符槽位与进程级注册表由 hio_linux_sys 承载；macOS `kqueue` 保留自己的安装与传递机制。
+ZuB8UsGBA0Ds8ZbA_Qbjyw 可移植共享内存：`PosixShm` 统一 `MAP_SHARED` 映射、后备对象长度校验、描述符收编与释放，创建方式仍由各后端提供。
+KYHQQr8OxPeE_5PDIXTUOg 子进程底座：`encode_env_pair` / `build_envp` 在 fork 或 `posix_spawn` 前完成环境编码，`proc_kill` 统一投递标准信号。
+xGgTW8VoXSYxM56BaOO2bg 弱钩子注册表：`AuxList` 用 [hio_slab](https://docs.rs/hio_slab) 的 `WeakHookList` 存放排空钩子，每轮把存活钩子升级成 `Rc` 交给调用方；回调在借用结束后运行、可重入循环，已死钩子随同一次排空剪除。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+Amg8txX44qrsdoS6wgvo1g | 特性名       | 连带开启 | 新增能力                                                                   |
+kbVcMxwmoeZ9Ehf6M3K7Pg | 默认空特性   | 无       | `retry_eintr`、`AuxDrain`、`AuxList`、`check_raw_fd`、`set_cloexec`        |
+bT5O3qcYqjRMeVg938zTbw | `net`        | 无       | `SockAddrBuf`、`sock_name`、整数套接字选项、非阻塞配置、监听辅助与显式 `sock_fionread` |
+EoTADdoUzMNL2osw5qEKAw | `tcp`        | `net`    | `iov_dst` 与 `class_for_hint`                                              |
+4Xf8cYW3DesMz7ZdAG790A | `udp`        | `net`    | 数据报流量类别接收选项                                                     |
+nrZj6FrVBaAUFKsP5lJH9A | `uds`        | `net`    | `SockAddrUn`、`open_unix`、`bind_fd`、`reclaim_stale`                      |
+eBVla0Cja26mOeV8Qn0f7Q | `fs`         | 无       | POSIX 打开/同步/预分配/建议/范围锁/链接辅助                                |
+WAK4wWTBxFRiv8DMh7BPMA | `signal`     | 无       | `POSIX_SUPPORTED`、`kind_to_sig`、`sig_to_kind`                            |
+sZkCoI5Ms_FztEQJgRf-Lw | `shm`        | 无       | `PosixShm`、`check_shm_len`、`map_shared_fd`、`shm_from_raw_fd`             |
+0K66BJfT1wqV4bP5hCif-A | `proc`       | 无       | `encode_env_pair`、`build_envp`、`proc_kill`                               |
+jeR5Tp0qPcVfAHNKvvdAgw 非 Unix 目标不编译任何模块，crate 仍可正常构建，便于全工作区切片检查。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+WHogddX414BtHOKH6tEnWg `src/lib.rs`：模块组织与特性门控。
+Y6XTem9cSSqTuTPexXLI9g `src/err.rs`：错误捕获、信号中断重试与无效参数构造。
+A7J23p_jZN29OhbtCCK9pg `src/aux.rs`：辅助完成钩子注册表 `AuxList`（底层为 `hio_slab::WeakHookList`）与唤醒列表回收。
+OIWwv4wGs3cAVEglqbjkkg `src/guard.rs`：原始描述符辅助 `check_raw_fd` 与 `set_cloexec`。
+-HQK0_mI2RsBr6QiYEsLRw `src/net.rs`：套接字地址、名称查询、整数选项与收发尺寸分级。
+5lXUtlaYBBXJPBzFc63hAg `src/uds.rs`：Unix 域套接字地址、打开、绑定与残留文件回收。
+quux8T1RT5Cz_bSHVlEmgA `src/fs.rs`：POSIX 文件与目录系统调用辅助。
+YIli6p1VhedSYy3k93Dz3w `src/signal.rs`：POSIX 信号编号与信号种类映射，供各后端与 hio_linux_sys 共用。
+KQLDazWJBJmJEmxsb7kgzw `src/shm.rs`：`MAP_SHARED` 映射与共享内存描述符收编。
+LKn-6eKQ-QMfEuBcN6eDSg `src/proc.rs`：子进程环境编码与信号投递。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+kdPSm48Ps2BP9c81oPf3Sg 以下示例需开启 `net` 特性：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+q8rpDlCKWgpKlE9yr1MFAg use std::net::{Ipv4Addr, SocketAddr};
+WAOltl_dnB5RcEvem-DM8g use hio_posix::err::retry_eintr;
+vi4PwU09-oVH48pIcLWlOg use hio_posix::guard::check_raw_fd;
+VBihgkz2vPWrcFMKvVFjWg use hio_posix::net::SockAddrBuf;
+_zBhtx7Jqrvefk6avgJZgA fn main() -> hio_trait::IoResult<()> {
+TQrUI8cdgb64PNYEV1rVYA // 一次编码 IPv4 与 IPv6 地址，bind、connect、accept 共用同一缓冲。
+cO-pdvTKgbwt45xRzK9sZA let want = SocketAddr::from((Ipv4Addr::LOCALHOST, 8080));
+AXXPGq18sYnjzWrAbOSuJw let sa = SockAddrBuf::from_addr(want);
+m-ptJl3RtES47RTLcKMk9g assert_eq!(sa.to_addr()?, want);
+NBUg_OeJHu5bHGbbMpIHuw // 系统调用被信号打断时重试，其他错误原样返回。
+fXMiagxGTWBLbhbLykwJaw assert_eq!(retry_eintr(|| 0)?, 0);
+XoZVs5Ucs-L97jGadf760g // 拒绝已关闭的描述符，避免把 -1 交给内核。
+v7HaJtiUvexidoapbeSj7g assert!(check_raw_fd(-1).is_err());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+E1k2cizkqsIZw3uEcT29Aw # 套接字地址
+6igqjwg5ZRgMl1-I5sSYNg `SockAddrBuf` 同时容纳 Linux 的定长地址与 Darwin 的 `sin_len` 前缀，`from_addr`、`as_ptr`、`addr_len` 与 `to_addr` 覆盖 bind、connect、accept 与名称查询。
+iWAGwJW6q3HWLZSyPiNhlA # 系统调用重试
+jDu6Moj0VKrk-NbE1Vtofw `retry_eintr` 在返回 `EINTR` 时重跑闭包，`retry_eintr_size` 处理返回 `isize` 的系统调用；其他错误立即以 `IoError` 返回，`interrupted` 与 `would_block` 用于区分重试与就绪。
+dS85hkWJ96pUCSdfZ7BHcA # 描述符辅助
+hhPffzIlmNRfd1YfhunOFA `check_raw_fd` 在交给内核前拒绝已关闭的描述符，`set_cloexec` 把描述符标记为关闭即释放。
+ZdJrAWrneGRHBQelxlrBdw # 弱钩子注册表
+3H3NLgwfHbLEuWNoJa0Bfw `AuxList` 用 `Weak<dyn AuxDrain>` 登记排空钩子，`register` 加入，`reclaim_idle` 按容量剪除已死项，`has_idle_capacity` 供事件循环判断是否需要排空。
+@README.md/en/U0YpKiXPO_olszQNTJHCjA
+H7xVnSBYq6sUzC-I7rkbYA # hio_posix
+CJ8LSLVM7AeUkXwP5TdfMg The shared POSIX foundation of the hio runtime, housing the plain Unix capabilities shared by the Linux and macOS backends: syscall retry, socket addresses and options, Unix domain sockets, filesystem calls, and signal mapping. Linux-specific topology probing, the signal engine, batch directory scanning, process spawning, and file watching are provided by [hio_linux_sys](https://docs.rs/hio_linux_sys); the portable portions of shared-memory mapping and child-process environment encoding live here. The blocking file pool and the generic file contract are provided by [hio_fsblock](https://docs.rs/hio_fsblock).
+xpJzCI98XknuVJdJMdNAyA The two system backends differ in their readiness loops, but the underlying syscalls are nearly identical. Keeping this code in one place means each backend retains only its own completion mechanism, and kernel-adaptation differences are expressed centrally through `cfg` branches.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+ZOrKIowX-5379lZm7Hu9ig One-time socket address encoding: `SockAddrBuf` supports both Linux fixed-length addresses and Darwin's `sin_len` prefix, shared across bind, connect, accept, and name lookup.
+-HoHQEmW99U3Go0rQZS0xg Eliminate three copies of Unix domain socket code: `SockAddrUn`, `bind_fd`, and `reclaim_stale` uniformly handle file paths, Linux abstract namespace, and stale socket detection.
+R8t9je0bmE5-y1oTpd-Qlw Unified signal mapping: the conversion between POSIX signal numbers and `SignalKind` is maintained in a single place. Linux's `sigaction` handler, wakeup-descriptor slots, and process-level registry are carried by hio_linux_sys; macOS `kqueue` retains its own installation and propagation mechanism.
+ZuB8UsGBA0Ds8ZbA_Qbjyw Portable shared memory: `PosixShm` unifies `MAP_SHARED` mapping, backing-object length validation, descriptor adoption, and release; the creation method is still provided by each backend.
+KYHQQr8OxPeE_5PDIXTUOg Child-process foundation: `encode_env_pair` / `build_envp` complete environment encoding before fork or `posix_spawn`; `proc_kill` delivers standard signals uniformly.
+xGgTW8VoXSYxM56BaOO2bg Weak hook registry: `AuxList` uses [hio_slab](https://docs.rs/hio_slab)'s `WeakHookList` to store drain hooks, upgrading live hooks to `Rc` each round and handing them to the caller; callbacks run after the borrow ends and are reentrant within the loop; dead hooks are pruned during the same drain pass.
+CKU7q6XlSFSJfryah5zwWg # Feature Gates
+Amg8txX44qrsdoS6wgvo1g | Feature       | Enables   | New Capabilities                                                          |
+kbVcMxwmoeZ9Ehf6M3K7Pg | Default empty features   | None       | `retry_eintr`, `AuxDrain`, `AuxList`, `check_raw_fd`, `set_cloexec`        |
+bT5O3qcYqjRMeVg938zTbw | `net`        | none      | `SockAddrBuf`, `sock_name`, integer socket options, non-blocking configuration, listen helpers, and explicit `sock_fionread` |
+EoTADdoUzMNL2osw5qEKAw | `tcp`        | `net`     | `iov_dst` and `class_for_hint`                                            |
+4Xf8cYW3DesMz7ZdAG790A | `udp`        | `net`     | Datagram traffic-class receive option                                       |
+nrZj6FrVBaAUFKsP5lJH9A | `uds`        | `net`     | `SockAddrUn`, `open_unix`, `bind_fd`, `reclaim_stale`                    |
+eBVla0Cja26mOeV8Qn0f7Q | `fs`         | none      | POSIX open/sync/preallocate/advise/range-lock/link helpers                |
+WAK4wWTBxFRiv8DMh7BPMA | `signal`     | none      | `POSIX_SUPPORTED`, `kind_to_sig`, `sig_to_kind`                           |
+sZkCoI5Ms_FztEQJgRf-Lw | `shm`        | none      | `PosixShm`, `check_shm_len`, `map_shared_fd`, `shm_from_raw_fd`           |
+0K66BJfT1wqV4bP5hCif-A | `proc`       | none      | `encode_env_pair`, `build_envp`, `proc_kill`                               |
+jeR5Tp0qPcVfAHNKvvdAgw Non-Unix targets compile no modules; the crate still builds cleanly, facilitating workspace-wide slice checks.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+WHogddX414BtHOKH6tEnWg `src/lib.rs`: Module organization and feature gating.
+Y6XTem9cSSqTuTPexXLI9g `src/err.rs`: Error capture, signal-interruption retry, and invalid-argument construction.
+A7J23p_jZN29OhbtCCK9pg `src/aux.rs`: Auxiliary completion-hook registry `AuxList` (backed by `hio_slab::WeakHookList`) and wakeup-list reclamation.
+OIWwv4wGs3cAVEglqbjkkg `src/guard.rs`: raw file descriptor helpers `check_raw_fd` and `set_cloexec`.
+-HQK0_mI2RsBr6QiYEsLRw `src/net.rs`: Socket addresses, name lookup, integer options, and send/receive size classification.
+5lXUtlaYBBXJPBzFc63hAg `src/uds.rs`: Unix domain socket addresses, open, bind, and stale file reclamation.
+quux8T1RT5Cz_bSHVlEmgA `src/fs.rs`: POSIX file and directory syscall helpers.
+YIli6p1VhedSYy3k93Dz3w `src/signal.rs`: Mapping between POSIX signal numbers and signal kinds, shared across backends and hio_linux_sys.
+KQLDazWJBJmJEmxsb7kgzw `src/shm.rs`: `MAP_SHARED` mapping and shared-memory descriptor adoption.
+LKn-6eKQ-QMfEuBcN6eDSg `src/proc.rs`: Child-process environment encoding and signal delivery.
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
+kdPSm48Ps2BP9c81oPf3Sg The following example requires the `net` feature to be enabled:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+q8rpDlCKWgpKlE9yr1MFAg use std::net::{Ipv4Addr, SocketAddr};
+WAOltl_dnB5RcEvem-DM8g use hio_posix::err::retry_eintr;
+vi4PwU09-oVH48pIcLWlOg use hio_posix::guard::check_raw_fd;
+VBihgkz2vPWrcFMKvVFjWg use hio_posix::net::SockAddrBuf;
+_zBhtx7Jqrvefk6avgJZgA fn main() -> hio_trait::IoResult<()> {
+TQrUI8cdgb64PNYEV1rVYA // Encode IPv4 and IPv6 addresses in one pass; bind, connect, and accept share the same buffer.
+cO-pdvTKgbwt45xRzK9sZA let want = SocketAddr::from((Ipv4Addr::LOCALHOST, 8080));
+AXXPGq18sYnjzWrAbOSuJw let sa = SockAddrBuf::from_addr(want);
+m-ptJl3RtES47RTLcKMk9g assert_eq!(sa.to_addr()?, want);
+NBUg_OeJHu5bHGbbMpIHuw // Retry when a syscall is interrupted by a signal; return other errors as-is.
+fXMiagxGTWBLbhbLykwJaw assert_eq!(retry_eintr(|| 0)?, 0);
+XoZVs5Ucs-L97jGadf760g // Reject closed descriptors to avoid handing -1 to the kernel.
+v7HaJtiUvexidoapbeSj7g assert!(check_raw_fd(-1).is_err());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+E1k2cizkqsIZw3uEcT29Aw # Socket Addresses
+6igqjwg5ZRgMl1-I5sSYNg `SockAddrBuf` accommodates both Linux fixed-length addresses and Darwin's `sin_len` prefix; `from_addr`, `as_ptr`, `addr_len`, and `to_addr` cover bind, connect, accept, and name lookup.
+iWAGwJW6q3HWLZSyPiNhlA # Syscall Retry
+jDu6Moj0VKrk-NbE1Vtofw `retry_eintr` re-executes the closure when `EINTR` is returned; `retry_eintr_size` handles syscalls returning `isize`. Other errors are returned immediately as `IoError`; `interrupted` and `would_block` distinguish retry from readiness.
+dS85hkWJ96pUCSdfZ7BHcA # File Descriptor Helpers
+hhPffzIlmNRfd1YfhunOFA `check_raw_fd` rejects already-closed descriptors before they are handed to the kernel; `set_cloexec` marks descriptors as close-on-exec.
+ZdJrAWrneGRHBQelxlrBdw # Weak Hook Registry
+3H3NLgwfHbLEuWNoJa0Bfw `AuxList` registers drain hooks as `Weak<dyn AuxDrain>`; `register` adds entries, `reclaim_idle` prunes dead entries per capacity, and `has_idle_capacity` lets the event loop determine whether a drain is needed.

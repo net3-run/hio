@@ -1,0 +1,237 @@
+# hio_exec
+
+Jądro harmonogramowania single-core w hio. Jeden wątek OS-owy monopolizuje jeden rdzeń wykonawczy – zadania, kolejka gotowości, koło czasowe i pula blokująca należą wyłącznie do tego wątku. Gorący ścieżka harmonogramowania jest wolna od blokad i nie emituje instrukcji atomowych.
+
+Udostępnia warstwie wyższej trzy rzeczy: tworzenie i wzbudzanie zadań, wzbudzanie zadań w terminie, przekazywanie wywołań blokujących do wątków poza-rdzeniowych. Zdarzenia ukończenia są dostarczane przez sterownik strony wywołującej, więc to samo jądro działa zarówno na rzeczywistym sterowniku platformy, jak i na deterministycznym backendzie testowym opartym wyłącznie na pamięci.
+
+## Kluczowe cechy
+
+- Przesunięte zliczanie odwołań: 56-bajtowy nagłówek zadania używa zwykłego zliczenia w wątku właścicielskim; jedynie sklonowany między-rdzeniowo wzbudnik korzysta ze zdalnego zliczenia – lokalne wzbudzenie, klonowanie i zwalnianie to zwykłe odczyty i zapisy.
+- Slab zadań paginowany: pięć klas rozmiarowych od 128 do 2048 B, wyrównanie 16 B, pokawałkowane z 16-KiB stron; każdy rdzeń buforuje swobodne bloki, hot-path pochodzenia i ukończenia nie emituje instrukcji atomowych, adres pozostaje niezmienny w trakcie życia zadania; gdy wszystkie bloki całości strony zostaną zwrócone, strona jest natychmiast przekazana globalnemu allocatorowi; klasa rozmiarowa nieużywana przez pełny tak 1 Hz również odpiera buforowane bloki do strony, dzięki czemu wolny rdzeń nie trzyma pamięci przez dłuższy czas. Future wymagające wyrównania powyżej 16 B cofa się do niezależnego alokowania w stogu.
+- Zero-atomic root wake: waker future'a głównego `block_on` przechowuje licznik referencji i bit wzbudzenia w zwykłej komórce wątku właściciela; lokalne wzbudzenie, klonowanie i zwolnienie nie emitują instrukcji atomowych; tylko waker sklonowany do innego wątku zostaje podniesiony do silnej referencji i sygnalizowany przez pole atomowe do pętli. Wzbudzenie międzyrdzeniowe jest emitowane przez bezblokadkowy slot hooka, bez blokad przy każdym wzbudzeniu; przy sygnale zamknięcia najpierw czeka się na wyjście w locie sygnałów międzyrdzeniowych, następnie pozostałe lokalne referencje są przeliczone na licznik silnych referencji, a opóźniony waker jest zwalniany przez ostatni wątek go uwalniający.
+- Single-entry loop: wykonawca w każdej rundzie wykonuje tylko jedno wejście w kontekst; bilety wzbudzenia, postępowanie czasu i sterowanie zadaniami współdzielą ten sam stan wejścia; runda bez timerów opiera się na leniwym próbkowaniu zegara co 64 takty, puste lub czysto lokalne pętle nie wywołują zegara w każdej rundzie.
+- Adaptive spinning sterowane zdalnym wzbudzeniem: budżet parkowania resetuje się do `SHORT_SPIN_CNT` tylko gdy międzyrdzeniowo wrócił bilet lub future główny zaobserwował wzbudzenie zdalne; każdy spin, który nie doczeka się pracy, jest halowany. Czysty single-core I/O loop dzięki temu ma zero spinów przed wejściem w wait kernela, a przy burstach zdalnego producenta łapie najbliższe kolejne wzbudzenie.
+- Zadania nie trzymają referencji: zadanie wyprowadzone przez kontekst rdzenia zapisuje tylko numer kontekstu, wskaźnik skrzynki pocztowej i pokolenie, co eliminuje po jedno zliczenie referencji przy utworzeniu i zwolnieniu; bilety międzyrdzeniowe trafiają bezpośrednio do tej skrzynki, bez skanowania globalnego rejestru. Skrzynka jest powtarzana per pokolenie, przestarzałe bilety zwracane są nadawcy, więc opóźniony waker nie zapisze się do nowego kontekstu.
+- Kolejka gotowości bez alokacji: 2 KB stałego pierścienia stale zamieszkałego w cache L1, plus jedno ostatnio wzbudzone gniazdo i inwazyjna lista przepełnienia wzruszająca pola nagłówka zadania – po opadnięciu szczytu kolejka wraca do stałego przydziału.
+- Stałoczasowe timery: czteropoziomowe koło czasowe 64 slotów bitmapowych zajmuje łącznie 4 KB; najbliższy termin jest wyliczany jednorazowo przez rotację bitmapy i liczenie końcowych zer; puste sloty są całkowicie pomijane. `with_tick_ns` zmienia granulat do 250 µs lub 500 µs; cztero-poz. 64-slot layout i 4 KB zajętości pozostają bez zmian, natomiast maksymalny czas reprezentowalny przez pełny obieg skracza się wraz z mniejszym granulatem; terminy subtickowe idą ścieżką szybkiego nanosekundy precyzyjnej, do wygaśnięcia lista łańcuchowa pozostaje nienaruszona, przy przekroczeniu kaskady cała wygasła lista jest masowo redystrybuowana, w tym samym slocie zachowana jest FIFO. Masowe anulowanie wykonuje pojedynczą recalculację po usunięciu bieżącego minimum, omijając kolejne przeskanowania.
+- Weighted group scheduling: pomocnicze grupy są schedulowane według minimalnego skalowanego wirtualnego czasu wykonania; konwersja udziału używa wcześniejszego obliczonego odwrotnego stałopozycyjnego; rozliczenie to jedno mnożenie-dodanie i jedno przesunięcie w prawo, bez dzielenia całkowitoliczbowego; billing sample mono clock co 8 zadań, per-batch średnia rozliczana per task, zachowując informację zwrotną o udziale i redukując wywołania zegara; rdzenie, które nigdy nie użyły grupy pomocniczej, całkowicie pomijają reset bezczynności.
+- Odzyskiwanie swobodnej pamięci: hook odzysku 1 Hz postępuje wraz z pętlą; tablica slotów, pula buforów lub sterownik mogą w ten sposób zwrócić swobodną pamięć fizyczną, bez dedykowanego zadania timera; hooki są przechowywane w gęstej tablicy slotów z generacjami, odwołanie i odczyt stanu są stałoczasowe; snapshot takty ponownie używa tego samego bufora, stabilny runtime nie alokuje już; swobodne klasy rozmiarów w tablicy slotów zadań są również przypięte do tego taktu, a czas następnego odzysku jest wliczany do limitu parkowania tylko gdy istnieją faktycznie buforowane bloki.
+- Leniwe startowanie puli blokującej: dopiero pierwsze zadanie blokujące tworzy wątek roboczy, po przekroczeniu czasu bezczynności wątek sam się zamyka; rdzeń nieużywający funkcji blokujących nie zostawia żadnych wątków; wynik jest zwracany przez bezblokadkowy kanał jednowartościowy, strona oczekująca przy polling nie blokuje, anulowanie i zamknięcie puli przekładają się na wyraźny błąd.
+- Uporządkowane zamknięcie: wykonawca najpierw zamyka wzbudnik główny, następnie anuluje aktywne zadania, czyści koła czasowe, scala wątki robocze, a na końcu zwalnia sterownik – spóźnione wzbudzenie uderzy jedynie w już zamknięty sygnał.
+- Podwójny szyn `no_std` + `alloc`: domyślny feature `std` dostarcza systemowy zegar, pulę blokujących wątków i konwersję błędów standard library; po wyłączeniu domyślnych cech, jądro harmonogramowania, koło czasowe i skrzynka biletów kompilują się kompletnie, stan lokalny jest obsługiwany przez zjednoczony interfejs slotów; platformy bare-metal mogą zarejestrować callback „bieżący numer rdzenia + wskaźnik slotu per rdzeń" przez `register_bare_tls_hook`, gdy brak rejestracji, fallback na wbudowany statyczny slot rdzenia 0.
+
+## Układ plików
+
+| Plik                    | Zawartość                                                                                                 |
+| ----------------------- | -------------------------------------------------- |
+| `src/lib.rs`            | Przegląd pakietu i eksporty interfejsu publicznego.                                                       |
+| `src/task/`             | Nagłówek zadania, przesunięty licznik referencji, maszyna stanów i uchwyt surowego zadania.       |
+| `src/slab.rs`           | Bufor slotów zadań per klasa rozmiaru per rdzeń, pokawałkowanie 16-KiB stron i odzysk na poziomie strony.  |
+| `src/tls.rs`            | Zjednoczony slot stanu lokalnego rdzenia, thread-local hosta i callback slotów bare-metal.   |
+| `src/cold_mutex.rs`     | Mutowacja cold-path: `Mutex` hosta lub jednobajtowy spinlock bare-metal.      |
+| `src/portable.rs`       | Konwergencja panicu, terminacja przy przepełnieniu licznika referencji i fallback yield.             |
+| `src/waker.rs`          | Dwuszpalty tabelę wzbudzania, pożyczany wzbudnik i między-rdzeniowa skrzynka odbiorcza biletów.           |
+| `src/queue/`            | Pierścień gotowości, lista łańcuchowa przepełnienia, budżet współpracy i kontekst rdzenia.             |
+| `src/timer/`            | Koło czasu, prymitywy snu i przekroczenia limitu, cykliczne harmonogramowanie i hak odzyskiwania.       |
+| `src/blocking.rs`       | Pula blokujących wątków tworzona na żądanie, samorozbierana po bezczynności (tylko `std`).       |
+| `src/exec/`             | Pętla wykonawcy, zegar systemowy i kolejność wygaszania.                   |
+| `src/join.rs`           | Uchwyt połączenia zadania i rozszerzenia wyniku.                                                          |
+| `src/comb.rs`           | Zero-allocający `join`, `try_join`, `select` i `Either`. |
+| `src/error.rs`          | Przyczyny niepowodzenia zadania.                                                                          |
+| `examples/exec_loop.rs` | Pełna demonstracja: wyprowadzanie zadań, ustępowanie, timowanie, blokowanie i czyszczenie przy zamykaniu. |
+
+## Użycie i interfejs
+
+```rust
+//! Napędzanie `Executor` na deterministycznym backendzie mock: pochodzenie zadań,
+//! współdzielone yield, oczekiwanie na sleep, interval i timeout, offload zadanego
+//! blokującego closure, montowanie hooka odzysku 1 Hz oraz demonstracja anulowania
+//! zadań w tle przy destrukcji wykonawcy.
+
+use std::{cell::Cell, io, rc::Rc, time::Duration};
+
+use hio_exec::{
+  Executor, JoinResultExt, NS_PER_TICK, RECLAIM_INTERVAL_NS, interval, sleep, spawn_local, timeout,
+  yield_now,
+};
+use hio_mock::MockDriver;
+use hio_trait::{DriverCfg, ReclaimHook};
+
+/// Liczy odebrane takty odzysku.
+struct TickHook {
+  /// Liczba otrzymanych taktów.
+  cnt: Rc<Cell<u32>>,
+}
+
+impl ReclaimHook for TickHook {
+  fn on_reclaim(&self, _now_ns: u64) {
+    self.cnt.set(self.cnt.get() + 1);
+  }
+}
+
+/// Ustawia flagę, gdy jego future zostanie porzucony.
+struct DropProbe {
+  /// Flaga współdzielona z wątkiem głównym.
+  flag: Rc<Cell<bool>>,
+}
+
+impl Drop for DropProbe {
+  fn drop(&mut self) {
+    self.flag.set(true);
+  }
+}
+
+/// Demonstracja zebranych wartości.
+struct Summary {
+  /// Wynik pochodzonego zadania, czytany przez `JoinResultExt`.
+  joined: u32,
+  /// Wynik zadania pochodzonego przez wolny entry point.
+  nested: u32,
+  /// Wynik offloadowanego blokującego closure.
+  offloaded: u32,
+  /// Liczba otrzymanych taktów odzysku podczas snu future'a głównego.
+  tick: u32,
+}
+
+fn main() -> io::Result<()> {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  let tick_cnt = Rc::new(Cell::new(0_u32));
+  let _hook = exec.register_reclaim(Rc::new(TickHook {
+    cnt: Rc::clone(&tick_cnt),
+  }));
+  let cleaned = Rc::new(Cell::new(false));
+
+  let summary = exec.block_on(async {
+    // Pochodzone zadanie yielduje trzy razy przed wyprodukowaniem wartości.
+    let joined = exec.spawn(async {
+      for _ in 0..3 {
+        yield_now().await;
+      }
+      21_u32
+    });
+    // Wolny entry point wskazuje na kontekst wejścia bieżącego wątku.
+    let nested = spawn_local(async {
+      sleep(Duration::from_millis(2)).await;
+      20_u32
+    });
+    // Blokujące closure jest wykonywane poza rdzeniem, a wynik zgłaszany przez pętlę.
+    let offloaded = exec.spawn_blocking(|| 4_u32);
+
+    let joined_out = joined
+      .await
+      .unwrap_or_cancel()
+      .expect("a spawned task yields its output");
+    let nested_out = nested.await.expect("a local task yields its output");
+    let offloaded_out = offloaded.await.expect("a blocking job yields its output");
+
+    // Jeden tick per cykl, dostarczany przez to samo 4-KB koło czasowe.
+    let mut ticker = interval(Duration::from_millis(1));
+    let first = ticker.tick().await;
+    let second = ticker.tick().await;
+    assert_eq!(second - first, NS_PER_TICK, "one tick per period");
+
+    // Wewnętrzny sleep przekracza termin, więc w wyścigu timeout wygrywa.
+    let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
+    assert!(expired.is_err(), "the timeout must win the race");
+
+    // Anulowane zadanie raportuje anulowanie zamiast wartości.
+    let cancelled = exec.spawn(async {
+      sleep(Duration::from_secs(60)).await;
+    });
+    cancelled.cancel();
+    assert!(cancelled.await.is_cancelled(), "the task was cancelled");
+
+    // Po symulowanym zegarze przekroczeniu interwału hook 1 Hz zostaje wywołany.
+    sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
+
+    // Zadanie w tle parkuje tutaj; porzucenie wykonawcy je anuluje.
+    // Sonda jest zapanikowana przez future, więc niepróbkowane zadanie nadal ją porzuca.
+    let probe = DropProbe {
+      flag: Rc::clone(&cleaned),
+    };
+    exec.spawn(async move {
+      let _probe = probe;
+      sleep(Duration::from_secs(60)).await;
+    });
+
+    Summary {
+      joined: joined_out,
+      nested: nested_out,
+      offloaded: offloaded_out,
+      tick: tick_cnt.get(),
+    }
+  });
+
+  drop(exec);
+  assert!(cleaned.get(), "shutdown must drop the background task");
+  assert!(summary.tick >= 1, "the reclaim hook must run at 1 Hz");
+  println!(
+    "exec: joined {}, nested {}, offloaded {}, reclaim tick {}",
+    summary.joined, summary.nested, summary.offloaded, summary.tick,
+  );
+  Ok(())
+}
+```
+
+Pełną demonstrację patrz w `examples/exec_loop.rs`, uruchamianą na deterministycznym backendzie testowym.
+
+## Interfejs
+
+### Wykonawca
+
+`Executor<D, C = SystemClock>` to alias `ExecutorWithClock<D, C>` pod `std`, łączący kontekst rdzenia z driverem; bare-metal nie ma systemowego zegara, więc `Executor<D, C>` musi wyraźnie podać typ zegara. Jeden spójny generic struct obsługuje oba buildy, pętla i porządek zamknięcia są pisane raz.
+
+- `new`, `with_driver_clock`, `with_clock`: konstruują odpowiednio z systemowym zegarem, zegarem samego drivera lub dowolnym zegarem; `new` jest dostępny tylko pod `std`.
+- `driver`, `ctx`, `local_wake`, `enter`: odzyskaj sterownik, kontekst rdzenia, uchwyt wzbudzenia pętli lub wejdź do kontekstu.
+- `spawn`, `spawn_blocking`, `set_blocking_cfg`: pochodzenie zadań, złożenie blokującego closure, ustawienie konfiguracji puli przed jej utworzeniem; dwa ostatnie istnieją tylko pod `std`.
+- `set_poll_budget`, `poll_budget`: instalacja lub odczyt budżetu polling; `PollBudget` rozdziela budżet współdzielonych zadań i budżet user-space busy-polling, `from_mode` mapuje `PollMode::BusyPoll` na spin window nieprzekraczające 50 µs, pozostałe strategie oczekiwania zachowują budżet przerw.
+- `register_reclaim`, `unregister_reclaim`: rejestracja i odrejestracja haka odzyskiwania o częstotliwości 1 Hz.
+- `block_on`: napędza future główny. W każdej rundzie najpierw czyści międzyrdzeniowe bilety, postępuje koło czasowe i takty odzysku, wykonuje jedną rundę budżetu współdzielonego; single-core fast path wchodzi bezpośrednio w kolejną rundę, gdy lokalna kolejka, oczekujące bilety lub wzbudzenie głównego mają jeszcze pracę, czeka dopiero gdy wszystkie trzy są puste. Bez timerów i gdy `has_dirty_reclaim()` drivera jest false, przekazuje `None` dla bezwarunkowego bloku, inaczej ograniczone oczekiwanie do najbliższego terminu. Lokalna pusta kolejka sprawdza tylko licznik długości, bez skanowania ringa gotowości. Runda bez terminów, bez hooka odzysku i bez brudnego drivera pomija odczyt zegara, odczyt zostaje na ostatnio postąpionej pozycji; relatywne terminy i cykliczne takty zamontowane później najpierw odświeżają odczyt zegarem, potem są rozstrzygane na czas absolutny. Reentrancja w own-driven future powoduje bezpośredni error.
+- Implementuje `Clock` i `LocalSpawn`; destruktor w ustalonej kolejności zamyka sygnał, anuluje zadania, scala wątki robocze i zwalnia sterownik.
+
+`SystemClock` opiera się na `Instant`, odczyt to monotonne nanosekundy, wykluczające czas uśpienia systemu, dostępny tylko pod `std`. Na bare-metal stronie wywołującej przekazuje własny `Clock` przez `with_clock`.
+
+### Kontekst rdzenia i zadania
+
+`CoreContext` przechowuje kolejkę gotowości, tablicę aktywnych zadań, koła czasowe, między-rdzeniową skrzynkę odbiorczą biletów i pulę blokującą.
+
+- `new`, `with_now_ns`: utworzenie od zera lub z podanym odczytem.
+- `enter`: wejście do kontekstu aż do zniszczenia guarda; `spawn` wyprowadza zadanie.
+- `drive_budget`, `drive_until_idle`, `drain_remote`: wykonanie rundy budżetu kooperacyjnego, bieg do stanu bezczynności lub przetwarzanie wyłącznie biletów zdalnych.
+- `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: postępowanie i zapytania o timeline; `next_deadline_ns` czyta cache odświeżane przy każdym montowaniu, odwołaniu i postępowaniu, samo zapytanie nie pożycza koła czasowego.
+- `next_slab_reclaim_ns`: następny tak 1 Hz odzysku slotów zadań, zwracany tylko gdy istnieją buforowane bloki.
+- `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` istnieją tylko pod `std`.
+
+`ReadyQueue` to zero-allocation ready queue, dostępny przez `CoreContext::ready`, wewnętrznie skomponowany z `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` i zapytania o długość; `drive_budget` zwraca `DriveStat { polled, has_more }`. Stały kształt jest opisany przez stałe `L1_RING_CAP`, `LIFO_STREAK_MAX` i `COOP_BUDGET`.
+
+`spawn_local` i `try_spawn_local` wyprowadzają zadania do aktualnie wejściowego kontekstu, `yield_now` yielduje raz i oddaje reordering do FIFO-end. `RawTask` dostarcza schedulowania, anulowania, wzbudzenia i połączenia na poziomie zadania; `TaskSched` to scheduler contract noszony przez zadanie, `TaskHdr` to stałe 56-bajtowe task header, `current_owner_id` zwraca numer właściciela bieżącego wątku.
+
+Join task oczekujące na `JoinHandle<T>` jest kładzione na FIFO-end przez completion notification zamiast najbliższego wzbudzenia slotu: tasks samej generacji zwykle kończą się w tej samej rundzie, uruchomienie joinera pierwsze tylko ponownie go zablokuje. `JoinHandle<T>` implementuje `Future<Output = ExecResult<T>>`, pod `std` ten alias to `io::Result<T>`, bare-metal to allocation-independent `hio_trait::IoResult<T>`; dostarcza `is_finished`, `cancel`, `detach` i `abort`. `JoinResultExt` na wyniku dostarcza `exec_error`, `is_cancelled`, `is_panicked` i `unwrap_or_cancel`, umożliwiające rozróżnienie anulowania i panicu.
+
+### Timowanie
+
+`TimerWheel` to czteropoziomowe bitmapowe koło czasowe, `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` pokrywają montowanie, odwoływanie, postępowanie i zapytania; `SLOT_CNT`, `WHEEL_SPAN` i `NS_PER_TICK` opisują stałe sloty i domyślny granulat, `tick_ns` i `span_ns` raportują bieżący granulat i maksymalny reprezentowalny czas. `WHEEL_SPAN` jest zawsze liczony w takach (2²⁴ ticks), więc `span_ns = WHEEL_SPAN × tick_ns`: domyślnie 1 ms to ok. 4,7 h, 250 µs to ok. 70 min, 125 µs to ok. 35 min.
+
+`sleep` i `sleep_until` zwracają `Sleep` z embedded `TimerNode`, bez alokacji; węzeł jest zainicjalizowany in-place przy pierwszym polling, więc wewnętrzny future jest gotowy, nigdy niepolowany `Timeout` zapisuje tylko termin deadline, nie buduje węzła, `node` zwraca `None` przed pierwszym polling. `timeout` i `timeout_at` zwracają `Timeout<F>`, timeout raportuje `Elapsed`; `interval` zwraca `Interval`, `tick` postępuje per cykl i pomija zaległe takty. `Deadline` przyjmuje `Instant` (tylko `std`) lub nanosekundowy odczyt.
+
+`register_reclaim`, `try_register_reclaim` i `unregister_reclaim` zarządzają hakami odzyskiwania o częstotliwości 1 Hz wchodzącymi do kontekstu, o okresie `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` raportuje liczbę wyzwolonych węzłów i wykonanych haków podczas jednego przemieszczenia.
+
+### Pula blokująca
+
+Pula blokująca jako całość jest pod cecha `std`. `BlockingPool` tworzy pierwszy roboczy thread dopiero przy pierwszym `spawn`, threads przekraczające `idle_timeout` są bezczynnie same zamykane.
+
+- `new`, `with_wake`: utworzenie bez lub ze źródłem wzbudzenia pętli.
+- `spawn`: składa zamknięcie i zwraca `BlockingHandle<R>`.
+- `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: obserwacja liczników lub zamknięcie puli.
+- `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: domyślny limit `DEFAULT_MAX_THREAD`, domyślna idle `DEFAULT_IDLE_TIMEOUT`; `worker_init` to hook wywoływany raz per roboczy thread przed pierwszym zadaniem, domyślnie no-op, platforma może go użyć do ustawienia energy-efficiency core binding lub background QoS.
+- `BlockingHandle` implementuje `Future<Output = io::Result<R>>`, oferując `is_finished`, `cancel` i `abort`; odrzucenie uchytu anuluje zadanie.
+- `spawn_blocking` i `try_spawn_blocking`: złożenie zamknięcia do aktualnie aktywnego kontekstu.
+
+### Wzbudzenie między-rdzeniowe i błędy
+
+`WakeDrainQueue` to skrzynka odbiorcza biletów po stronie wątku właścicielskiego; `set_remote_wake` instaluje źródło wzbudzenia pętli; `WakeReturn` to uchwyt producenta przekazywany wątkowi zdalnemu; `WakerRef` to pożyczany wzbudnik niezwiększający zliczenia.
+
+Skrzynka odbiorcza każdego kontekstu rdzenia jest zarejestrowana w szlakowanym rejestrze pod kątem wątku właścicielskiego i numeru kontekstu; uchwyt producenta pobiera się po numerze dopiero przy powrocie biletu zadania. Odrejestracja następuje przy zamknięciu skrzynki; spóźnione bilety są zwalniane lokalnie przez nadawcę.
+
+`ExecError` rozróżnia anulowanie zadania, panic zadania, brak executora i zamknięty executor; pod `std` konwertowany do `std::io::Error`, bare-metal do `hio_trait::IoError`, z konkretnym powodem zakodowanym w raw system code field, dzięki czemu `JoinResultExt` nadal potrafi rozróżnić anulowanie i panic. `TaskWakeRef` pozostaje 8-byte zero-atomic handle, `TaskHdr` pozostaje 56 bajtów, oba są przypięte przez compile-time `assert_size!`.

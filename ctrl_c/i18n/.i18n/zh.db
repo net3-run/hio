@@ -1,0 +1,160 @@
+$fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA 终端界面、游戏循环或渲染程序通常无法在帧中间 `.await`，进程收到 `Ctrl+C` 时会在输出中途被直接杀死，终端状态来不及恢复。
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` 为 [hio](https://crates.io/crates/hio) 运行时安装一次性信号监听，把 `Ctrl+C`（以及 Unix 的 `SIGTERM`）记录到可跨核共享的无锁闩锁中，业务代码在每帧结束后主动轮询即可。
+4TLHzr5UVHez32azvJdWdA 拦截信号只推迟终止时机，不会吞掉退出请求：检测到信号后由调用方决定恢复终端、保存进度或直接退出。
+BToVobQvOJ2eIicmbQg8UA # 使用
+G7Dvjwwmg-NuuSsFRiMFdg 演示代码见 [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs)。
+LrOZjrYEUo3zT2prkmi6qw 运行命令：`cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! 等待 Ctrl+C 并报告结果
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` 必须运行在 hio 运行时内，返回 `false` 表示当前没有运行时，此时操作系统默认行为保持不变。
+Cmi3CMZ-uUY9XqvMrqUGVQ # 在帧循环中轮询
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // 绘制一帧，然后检查是否收到中断
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` 只做一次 acquire 读取，不分配、不加锁，可在热路径每帧调用。
+v2w2VwLY-QmEQrDHxi2JIg # 跨核通知
+6aMhFAlBoRgm8WR_IHTA4A `flag()` 返回底层 `hio::signal::ShutdownFlag`，克隆成本是一次引用计数，可交给其他执行核心或阻塞线程轮询。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // 把 flag 交给需要感知退出的其他核心
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # 退出前执行一次清理
+HvEzifb0PxMptpmlZzXvVw `watch_with` 在首次收到信号时调用闭包，适合恢复终端、刷盘或打印统计；重复信号不会再次触发。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // 恢复终端、保存进度
+IrjnqwlceXbE8UhgqYbf1g // 主循环
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw 需要同时监听 Unix `SIGTERM` 时改用 `watch_shutdown` 或 `watch_shutdown_with`。
+chuYXfB1PfdE_QTkVw4REw # 接口
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA 可克隆的闩锁与监听入口。
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`：创建空闲闩锁，不安装信号处理器。
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`：在当前 hio 运行时安装 `Ctrl+C` 监听，返回是否安装成功。
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`：额外监听 Unix `SIGTERM`，Windows 上只监听 `Ctrl+C`。
+mQO7ORgq8erAdGu2FlaEDw `hit()`：闩锁是否已被信号或手动请求置位。
+lxSa5K98BhSsubueDm0NFw `set()`：手动置位，可用于测试、自定义按键或转发其他退出源。
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`：克隆底层 `ShutdownFlag`，供其他核心轮询。
+EYSilR0W-ZH7XIn6yVVoPg 每次调用 `watch` / `watch_shutdown` 都会安装独立的监听任务，任务归属当前运行时，并在运行时生命周期内保持。
+Bh4XFntt4_nO1j-Uu67cCA # watch_with 与 watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w 在当前运行时安装监听，并在首次收到信号时执行一次 `on_signal`。闭包在信号任务中运行，不能阻塞；需要异步清理时应通过通道唤醒业务任务。
+L5jPvAqkAglXuvLmXVqvoQ 返回 `false` 表示当前没有 hio 运行时，监听未安装。
+BVL927lXUd0Wg-7stnteDQ # 与 hio::signal 的关系
+pFvODBfwZuay7Og9g5Y1rw 闩锁直接复用 `hio::signal::ShutdownFlag`，没有第二套通道或锁：
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` 只是对 `ShutdownFlag` 的薄封装，负责在 `watch` 时找到当前运行时驱动。
+HcUMLD7QEP97c3rLdnrPOQ 信号后端、去重与跨核唤醒由 `hio::signal` 提供；本 crate 不注册任何全局状态。
+rTkcb04ALJ2TYeymG88v_A 支持 Unix 与 Windows；其他目标在编译期报错。
+@README.md/en/fiafTax3a1_9kc5VAvrxBw
+mWMTYAKDEBCF4DucI1-gIw # hio_ctrl_c
+CvVUWWjvkD8pIYpmqD8xwA Terminal UIs, game loops, or renderers typically cannot `.await` mid-frame; when the process receives `Ctrl+C`, it is killed outright mid-output, leaving no time to restore terminal state.
+_OUw59-fBbq64be6v5XUnw `hio_ctrl_c` installs a one-shot signal listener for the [hio](https://crates.io/crates/hio) runtime, recording `Ctrl+C` (and `SIGTERM` on Unix) into a lock-free latch shareable across cores; application code simply polls it at the end of each frame.
+4TLHzr5UVHez32azvJdWdA Intercepting the signal only defers the termination point; it does not swallow the exit request: once detected, the caller decides whether to restore the terminal, save progress, or exit directly.
+BToVobQvOJ2eIicmbQg8UA # Usage
+G7Dvjwwmg-NuuSsFRiMFdg See [`watch.rs`](https://atomgit.com/net3/hio/blob/main/ctrl_c/examples/watch.rs) for a demo.
+LrOZjrYEUo3zT2prkmi6qw Run command: `cargo run -p hio_ctrl_c --example watch`
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+ulrGr2MMcZj77A7u4URpKg //! Wait for Ctrl+C and report the result
+LEd1n6mi-2VMW3n9tp1JFA //! cargo run -p hio_ctrl_c --example watch
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+_cdG7YrwJENNeN30B2NGnQ use hio::time::sleep;
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+m47EXYqE0PUVO1Y3XIPlCg assert!(sig.watch(), "requires a running hio runtime");
+Rqo3ISGNVI0u6ewLSpNZxA println!("Press Ctrl+C to exit");
+ObYQiOsfA5fNyJ88YPZsxw while !sig.hit() {
+W36eRTitd3w4x0AddtTcJg sleep(Duration::from_millis(100)).await;
+CgMfnJzliFhetCkAxKq7Vw println!("Interrupted");
+j9puHgaNvpb1sY_XsgqlVw ```
+dBoYpzMZZcsscQR6saJ_aw `watch()` must run inside an hio runtime; it returns `false` when no runtime is present, in which case the OS default behavior is preserved.
+Cmi3CMZ-uUY9XqvMrqUGVQ # Polling in a Frame Loop
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+GDd86Yo_U7ussJDLA5rjFA // Render a frame, then check for an interrupt
+RmKqvC1k8SLNznOQx9UVjQ if sig.hit() {
+RD4wEnhGzN0pEaRLziPG7w break;
+j9puHgaNvpb1sY_XsgqlVw ```
+elQqUmoHFJpPXM4fb2R2NA `hit()` performs a single acquire read with no allocation or locking, making it safe to call every frame on a hot path.
+v2w2VwLY-QmEQrDHxi2JIg # Cross-Core Notification
+6aMhFAlBoRgm8WR_IHTA4A `flag()` returns the underlying `hio::signal::ShutdownFlag`; cloning costs a single reference-count increment and can be handed to other execution cores or blocking threads for polling.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Wh2l2sPkQAXs-acnYrw5QA use hio_ctrl_c::CtrlC;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+_KFZogatqqw09Qvl8L-IXQ let sig = CtrlC::new();
+PVlrq5mTEUWIKVWQPHXMOw assert!(sig.watch());
+o0K6uPD_G6tWVr1wKeS0Xg let flag = sig.flag();
+PUSO6BLamsiX8QzQNKZ6lQ // Hand the flag to other cores that need to observe shutdown
+dsmXVrWSTGTBU2nwt5njjw while !flag.hit() {
+j9puHgaNvpb1sY_XsgqlVw ```
+kUkDa8QHewV7d2ANQlBaGw # One-Shot Cleanup Before Exit
+HvEzifb0PxMptpmlZzXvVw `watch_with` invokes the closure on the first signal, ideal for restoring the terminal, flushing disk, or printing statistics; repeated signals do not re-trigger it.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+axC7vF6QZKDUd8PlTmarkg use hio_ctrl_c::watch_with;
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+xliLs_CFrpympM1tmU9-Ew async fn main() {
+ujVSF2LjiMXW9ixpdt_yLA assert!(watch_with(|| {
+L2tpDIN8H6lOuKwpuQehFg // Restore the terminal and save progress
+IrjnqwlceXbE8UhgqYbf1g // Main loop
+j9puHgaNvpb1sY_XsgqlVw ```
+E4BVpoqYB5SESNadOzSsYw To also listen for Unix `SIGTERM`, use `watch_shutdown` or `watch_shutdown_with` instead.
+chuYXfB1PfdE_QTkVw4REw # API
+ZsmJmfJfhW1xCTF4D8i_Uw # CtrlC
+8yZ2z8saSRXGh46iGeuCiA A cloneable latch and listener entry point.
+HYp2mgn_DnS8bcWEtKQqmA `CtrlC::new()`: creates an idle latch without installing a signal handler.
+Cg6t2nLF3UcMD5z6A1PYEQ `watch()`: installs a `Ctrl+C` listener in the current hio runtime; returns whether installation succeeded.
+gfakvhBW6IlauvV2undILQ `watch_shutdown()`: additionally listens for Unix `SIGTERM`; on Windows only `Ctrl+C` is listened for.
+mQO7ORgq8erAdGu2FlaEDw `hit()`: whether the latch has been set by a signal or a manual request.
+lxSa5K98BhSsubueDm0NFw `set()`: manually sets the latch; useful for testing, custom key bindings, or forwarding other exit sources.
+q10Ev7LLuMZTd8E0S0U-oQ `flag()`: clones the underlying `ShutdownFlag` for polling by other cores.
+EYSilR0W-ZH7XIn6yVVoPg Each call to `watch` / `watch_shutdown` installs an independent listener task owned by the current runtime, which persists for the runtime's lifetime.
+Bh4XFntt4_nO1j-Uu67cCA # watch_with and watch_shutdown_with
+zpcfGuX02XR9kyp-L8vEDQ `pub fn watch_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+W5SW8fFQleF9sQrkO6j_Mg `pub fn watch_shutdown_with<F>(on_signal: F) -> bool where F: FnOnce() + 'static`
+6Hb-BjT26LZwsUmHrohu_w Installs a listener in the current runtime and runs `on_signal` once on the first signal. The closure runs inside the signal task and must not block; for asynchronous cleanup, wake the business task via a channel instead.
+L5jPvAqkAglXuvLmXVqvoQ A return of `false` indicates no hio runtime is present and the listener was not installed.
+BVL927lXUd0Wg-7stnteDQ # Relationship to hio::signal
+pFvODBfwZuay7Og9g5Y1rw The latch directly reuses `hio::signal::ShutdownFlag`; there is no second channel or lock:
+HoZ2ja9Y9f-7Zp_xB9WhiQ `CtrlC` is merely a thin wrapper around `ShutdownFlag`, responsible for locating the current runtime driver when `watch` is called.
+HcUMLD7QEP97c3rLdnrPOQ The signal backend, deduplication, and cross-core wake-up are provided by `hio::signal`; this crate registers no global state.
+rTkcb04ALJ2TYeymG88v_A Unix and Windows are supported; other targets produce a compile-time error.

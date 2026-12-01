@@ -1,0 +1,394 @@
+//! Per-core driver state: the ring, the slot table and the descriptor tables.
+//!
+//! One core owns one [`DriverInner`]; the driver surface in the parent module
+//! borrows it for the duration of a turn, so every helper here assumes the cell
+//! is already borrowed by the caller.
+
+use super::*;
+
+/// One owned socket descriptor held by the driver instead of a per-socket
+/// allocation.
+///
+/// `ref_cnt` counts the handle plus every operation token that keeps the
+/// descriptor open, so a cancelled request never lets the kernel close or reuse
+/// the number under a completion that has not been harvested yet.
+#[cfg(feature = "net")]
+pub(crate) struct FdEntry {
+  /// Descriptor the entry owns, closed when the last reference leaves.
+  fd: OwnedFd,
+  /// Handle and in-flight operation tokens that still reference the entry.
+  ref_cnt: u32,
+}
+
+/// State owned by one core thread.
+pub(crate) struct DriverInner {
+  /// Kernel ring.
+  pub(crate) ring: RawRing,
+  /// Slots for operations in flight.
+  pub(crate) slab: PagedSlab,
+  /// Signal watches owned by this loop.
+  ///
+  /// Declared before `wake` so its fallback drop runs while the event
+  /// descriptor can still be open.
+  #[cfg(feature = "signal")]
+  pub(crate) signal: Rc<RefCell<LinuxSignalState>>,
+  /// Whether any signal handle currently watches a signal.
+  ///
+  /// Cached so a turn without a watch skips the state borrow entirely; it is
+  /// refreshed whenever a watch is armed, released or drained.
+  #[cfg(feature = "signal")]
+  pub(crate) signal_armed: bool,
+  /// Cross-thread wake handle owned by this loop.
+  pub(crate) wake: UringWake,
+  /// Geometry this driver was built with.
+  pub(crate) cfg: DriverCfg,
+  /// Cancellation identifiers waiting for submission queue room.
+  pub(crate) cancel_li: Vec<u64>,
+  /// Standalone deadlines waiting for a `TIMEOUT_REMOVE` submission slot.
+  pub(crate) timeout_remove_li: Vec<u64>,
+  /// Owner tokens whose slot overlay the kernel still reads.
+  ///
+  /// A dropped future leaves the inline table in the slot context, so its
+  /// buffer token cannot be stored there; it waits here until the slot is
+  /// released and is then dropped outside every cell borrow.
+  pub(crate) deferred_raw_li: DeferredRaw,
+  /// Tokens currently waiting in [`DriverInner::deferred_raw_li`].
+  ///
+  /// Kept in lockstep by [`DriverInner::defer_raw`] and [`take_deferred_raw`],
+  /// so the idle pass can decide over the whole deferral table in constant time
+  /// instead of scanning it.
+  pub(crate) deferred_live_cnt: usize,
+  /// Waker scratch reused across turns instead of allocating each time.
+  pub(crate) waker_buf_li: Vec<Waker>,
+  /// Deferred-token scratch reused across turns instead of allocating each time.
+  pub(crate) release_raw_buf_li: Vec<Box<dyn Any>>,
+  /// Path and scatter/gather buffers reused across file and TCP operations.
+  #[cfg(any(feature = "fs", feature = "tcp"))]
+  pub(crate) scratch: PoolRef,
+  /// Whether the internal wake poll is armed in the kernel.
+  pub(crate) wake_armed: bool,
+  /// Whether the armed wake poll is the multishot form.
+  pub(crate) wake_poll_multi: bool,
+  /// Cross-core `MSG_RING` wakes this loop reaped.
+  pub(crate) msg_wake_cnt: u64,
+  /// Event-descriptor wake polls this loop reaped.
+  pub(crate) event_wake_cnt: u64,
+  /// Sparse fixed-descriptor table shared by the sockets and files of this loop.
+  #[cfg(any(feature = "net", feature = "fs"))]
+  pub(crate) fixed_fd: FixedFdTable,
+  /// Owned descriptors of the sockets this loop adopted, indexed by the `u32`
+  /// slot each handle stores.
+  ///
+  /// The table replaces a per-socket `Rc<OwnedFd>` allocation: one contiguous
+  /// entry per socket keeps an idle connection off the allocator entirely.
+  #[cfg(feature = "net")]
+  pub(crate) fd_slab: Slab<FdEntry>,
+  /// Fixed-table indices waiting for the SQ to flush before release.
+  #[cfg(any(feature = "net", feature = "fs"))]
+  pub(crate) release_fd_li: Vec<u32>,
+  /// Registered auxiliary drains (e.g. threadpool completions).
+  #[cfg(feature = "fs")]
+  pub(crate) aux_li: WeakHookList<dyn AuxDrain>,
+  /// Reusable scratch vector holding upgraded auxiliary drains per turn.
+  #[cfg(feature = "fs")]
+  pub(crate) aux_live_li: Vec<Rc<dyn AuxDrain>>,
+  /// Whether user buffers are currently registered as fixed buffers.
+  #[cfg(any(feature = "fs", feature = "tcp", feature = "udp"))]
+  pub(crate) fixed_buf_registered: bool,
+  /// Byte range of every registered fixed buffer, in table order.
+  #[cfg(any(feature = "fs", feature = "tcp", feature = "udp"))]
+  pub(crate) fixed_buf_range_li: Vec<(u64, u64)>,
+  /// Idle-memory hooks registered by pools owned by this loop.
+  #[cfg(feature = "net")]
+  pub(crate) reclaim_li: WeakHookList<dyn ReclaimHook>,
+  /// Next provided buffer group identifier to hand out.
+  #[cfg(feature = "tcp")]
+  pub(crate) next_bgid: u16,
+  /// Provided buffer rings registered by pools owned by this loop.
+  #[cfg(feature = "tcp")]
+  pub(crate) pbuf_ring_li: Vec<Weak<PbufRing>>,
+  /// Provided buffer rings of this loop with an unpublished producer tail.
+  ///
+  /// A ring raises the count once its tail becomes pending and lowers it on the
+  /// flush, so a turn without managed receives skips the weak-upgrade walk of
+  /// `pbuf_ring_li` entirely.
+  #[cfg(feature = "tcp")]
+  pub(crate) pbuf_tail_dirty: Arc<AtomicU32>,
+  /// Pipe pairs kept alive while a splice between a file and a socket runs.
+  #[cfg(all(feature = "fs", feature = "tcp"))]
+  pub(crate) splice_pipe_li: Vec<(OwnedFd, OwnedFd)>,
+  /// Multishot accept entries owned by the listeners of this loop.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  pub(crate) accept_slab: GenSlab<MultiAccept>,
+  /// Accept entries whose multishot submission still needs an arm entry.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  pub(crate) accept_need_arm_li: Vec<ReadyKey>,
+  /// Multishot receive entries owned by the managed pools of this loop.
+  #[cfg(feature = "tcp")]
+  pub(crate) recv_slab: GenSlab<MultiRecv>,
+  /// Receive entries whose multishot submission still needs an arm entry.
+  #[cfg(feature = "tcp")]
+  pub(crate) recv_need_arm_li: Vec<ReadyKey>,
+  /// Multishot `recvmsg` entries owned by the managed pools of this loop.
+  ///
+  /// The provided buffer ring and the waker list it parks on both come from the
+  /// managed-pool machinery, which the compile-time feature gate already
+  /// carries, so a datagram endpoint joins the same pump shape as a stream.
+  #[cfg(all(feature = "udp", feature = "tcp"))]
+  pub(crate) recvmsg_slab: GenSlab<MultiRecvMsg>,
+  /// `recvmsg` entries whose multishot submission still needs an arm entry.
+  #[cfg(all(feature = "udp", feature = "tcp"))]
+  pub(crate) recvmsg_need_arm_li: Vec<ReadyKey>,
+  /// Whether the kernel rejected the multishot `recvmsg` form on this loop.
+  ///
+  /// The rejection describes the kernel, not one socket, so a single `EINVAL`,
+  /// `EOPNOTSUPP` or old-kernel single-shot signature retires the form for every
+  /// datagram socket of the loop and every managed receive falls back to the
+  /// single-shot entry.
+  #[cfg(all(feature = "udp", feature = "tcp"))]
+  pub(crate) recvmsg_multi_off: bool,
+  /// Deadline timespecs, their free lists and the tags whose expiry is pending.
+  ///
+  /// A linked timeout entry names one timespec by address, so the driver owns
+  /// every timespec until the kernel reports that entry back; a cancelled future
+  /// can then never free memory the kernel still polls. The table is sized once
+  /// to the submission depth, so no deadline allocation ever moves an address
+  /// the kernel holds.
+  pub(crate) link_ts: LinkTs,
+  /// Descriptors of abandoned closes whose completion the kernel still owes.
+  ///
+  /// A close token is a bare descriptor without a destructor, so a future dropped
+  /// in flight would leak it whenever the kernel reports a recoverable error and
+  /// leaves the descriptor open. The completion pass looks the slot up here and
+  /// releases it.
+  #[cfg(any(feature = "net", feature = "fs"))]
+  pub(crate) close_orphan_li: Vec<(SlotKey, RawFd)>,
+  /// NAPI registration currently enabled, if any.
+  #[cfg(feature = "net")]
+  pub(crate) napi_reg: Option<abi::IoUringNapi>,
+}
+
+impl Drop for DriverInner {
+  fn drop(&mut self) {
+    // A provided buffer ring must leave the kernel before its mapping is
+    // unmapped, so every surviving registration is dropped first.
+    #[cfg(feature = "tcp")]
+    for weak in &self.pbuf_ring_li {
+      if let Some(pbuf) = weak.upgrade() {
+        pbuf.unregister(&self.ring);
+      }
+    }
+    // The kernel must drop every registered slot before the ring goes away, so
+    // the table is unregistered while the descriptor is still alive.
+    #[cfg(any(feature = "net", feature = "fs"))]
+    self.fixed_fd.unregister(&self.ring);
+    // NAPI tracking belongs to this ring, so it leaves the kernel before the
+    // descriptor closes instead of lingering in the network stack.
+    #[cfg(feature = "net")]
+    if let Some(arg) = self.napi_reg.take() {
+      let _ = self
+        .ring
+        .register(IORING_UNREGISTER_NAPI, (&raw const arg).cast::<c_void>(), 1);
+    }
+    // Fixed buffers are pinned user memory, so the registration leaves the
+    // kernel while the ring descriptor is still open instead of relying on the
+    // close to release it.
+    #[cfg(any(feature = "fs", feature = "tcp", feature = "udp"))]
+    if self.fixed_buf_registered {
+      let _ = self.ring.unregister_buf_li();
+      self.fixed_buf_registered = false;
+      self.fixed_buf_range_li.clear();
+    }
+    #[cfg(feature = "signal")]
+    {
+      // The handler must stop touching this loop's event descriptor before it
+      // closes, so every watch is released while the descriptor is still open.
+      let mut sig_waker_li = Vec::new();
+      self.signal.borrow_mut().shutdown(&mut sig_waker_li);
+      // The borrow is gone before any task runs, so a destructor that re-enters
+      // the loop finds the cell free. Each parked task is woken instead of merely
+      // dropped: a dropped waker leaves the signal waiter parked forever, while a
+      // wake makes its next poll observe the released watch.
+      for waker in sig_waker_li {
+        waker.wake();
+      }
+    }
+    // Wake handles may outlive the loop; a later wake must not touch the
+    // descriptor once this loop is gone.
+    self.wake.close();
+    // Multishot entries and socket closes keep references into `fd_slab`. The
+    // handles are drained first so their `SharedFd` drops observe a dead loop
+    // (the strong count is already zero) and never try to re-borrow it, and the
+    // descriptor table then closes every remaining descriptor exactly once.
+    #[cfg(any(feature = "tcp", feature = "uds"))]
+    {
+      self.accept_slab.reset();
+      self.accept_need_arm_li.clear();
+    }
+    #[cfg(feature = "tcp")]
+    {
+      self.recv_slab.reset();
+      self.recv_need_arm_li.clear();
+    }
+    #[cfg(all(feature = "udp", feature = "tcp"))]
+    {
+      self.recvmsg_slab.reset();
+      self.recvmsg_need_arm_li.clear();
+    }
+    #[cfg(feature = "net")]
+    self.fd_slab.clear();
+  }
+}
+
+impl DriverInner {
+  /// Reserves one kernel-visible deadline and reports its tag and address.
+  ///
+  /// The driver owns the timespec until the kernel reports the tag back, so a
+  /// future that is dropped or cancelled never frees memory a linked timeout
+  /// entry may still read. See [`LinkTs`] for the reuse rule of a tag whose
+  /// expiry record is still pending and for the generation that keeps a stale
+  /// future away from a reused slot.
+  #[inline]
+  pub(crate) fn alloc_link_ts(&mut self, dur: Duration) -> (LinkTag, u64) {
+    self.link_ts.alloc(dur)
+  }
+
+  /// Releases a deadline that never reached the kernel.
+  ///
+  /// This is the one release without a generation: it runs right after
+  /// [`Self::alloc_link_ts`] when the ring rejects the entry, so no other
+  /// allocation can have reused the slot in between.
+  #[inline]
+  pub(crate) fn free_link_ts(&mut self, tag: u64) {
+    self.link_ts.release_unarmed(tag);
+  }
+
+  /// Takes the expiry record of the reservation named by `tag` and `gen`,
+  /// reporting whether the deadline fired.
+  #[inline]
+  pub(crate) fn take_link_fired(&mut self, tag: u64, gen_no: u64) -> bool {
+    self.link_ts.take_fired(tag, gen_no)
+  }
+
+  /// Records the descriptor of an abandoned close for the completion pass.
+  ///
+  /// A build without a socket or file layer has no close operation, so the call
+  /// reduces to a no-op there.
+  #[inline]
+  pub(crate) fn watch_close_orphan(&mut self, key: SlotKey, fd: RawFd) {
+    #[cfg(any(feature = "net", feature = "fs"))]
+    self.close_orphan_li.push((key, fd));
+    #[cfg(not(any(feature = "net", feature = "fs")))]
+    let _ = (key, fd);
+  }
+
+  /// Whether any multishot receive entry is still armed in the kernel.
+  ///
+  /// Teardown keeps draining while one is armed, because the kernel still owns
+  /// the provided blocks that entry selected.
+  pub(crate) fn has_armed_recv(&self) -> bool {
+    #[cfg(feature = "tcp")]
+    if self.recv_slab.iter().any(|(_, entry)| entry.is_armed()) {
+      return true;
+    }
+    #[cfg(all(feature = "udp", feature = "tcp"))]
+    if self.recvmsg_slab.iter().any(|(_, entry)| entry.is_armed()) {
+      return true;
+    }
+    false
+  }
+
+  /// Releases fixed slot `idx` immediately if no SQEs remain unconsumed, or defers it.
+  #[cfg(any(feature = "net", feature = "fs"))]
+  pub(crate) fn release_or_defer_fixed_slot(&mut self, idx: u32) {
+    if self.ring.sq_unflushed() == 0 && self.ring.sq_pending() == 0 {
+      self.fixed_fd.release(&self.ring, idx);
+    } else {
+      self.release_fd_li.push(idx);
+    }
+  }
+
+  /// Releases deferred fixed slots once the SQ has no unflushed/pending entries.
+  #[cfg(any(feature = "net", feature = "fs"))]
+  pub(crate) fn drain_release_fd_li(&mut self) {
+    if !self.release_fd_li.is_empty()
+      && self.ring.sq_unflushed() == 0
+      && self.ring.sq_pending() == 0
+    {
+      for idx in take(&mut self.release_fd_li) {
+        self.fixed_fd.release(&self.ring, idx);
+      }
+    }
+  }
+
+  /// No-op when fixed descriptor tables are compiled out.
+  #[cfg(not(any(feature = "net", feature = "fs")))]
+  #[inline]
+  pub(crate) fn drain_release_fd_li(&mut self) {}
+
+  /// Parks one owner token beside the slot index it belongs to.
+  ///
+  /// The index is the slot key itself, so releasing the slot later is a direct
+  /// take instead of a scan of every deferred token.
+  pub(crate) fn defer_raw(&mut self, key: SlotKey, raw: Box<dyn Any>) {
+    let idx = key.idx as usize;
+    if self.deferred_raw_li.len() <= idx {
+      self.deferred_raw_li.resize_with(idx + 1, || None);
+    }
+    // A slot carries at most one token: the single drop that abandons the slot
+    // parks it here, and the completion that reclaims the slot releases it. A
+    // displaced token would be dropped while the kernel still reads it, so a
+    // second defer is a driver bug and must never be papered over in release
+    // builds.
+    assert!(
+      self.deferred_raw_li[idx].replace(raw).is_none(),
+      "a slot must not defer two tokens"
+    );
+    self.deferred_live_cnt += 1;
+  }
+}
+
+#[cfg(feature = "net")]
+impl DriverInner {
+  /// Stores `fd` as a live entry and returns the slot the handle carries.
+  #[inline]
+  pub(crate) fn alloc_fd(&mut self, fd: OwnedFd) -> u32 {
+    self.fd_slab.insert(FdEntry { fd, ref_cnt: 1 })
+  }
+
+  /// Adds one operation token reference to `slot`.
+  #[inline]
+  pub(crate) fn retain_fd(&mut self, slot: u32) {
+    retain_fd_slot(&mut self.fd_slab, slot);
+  }
+
+  /// Drops one reference to `slot`, returning the descriptor when the last one
+  /// leaves so the caller can close it outside the driver borrow.
+  #[inline]
+  pub(crate) fn release_fd(&mut self, slot: u32) -> Option<OwnedFd> {
+    release_fd_slot(&mut self.fd_slab, slot)
+  }
+}
+
+/// Adds one reference to `slot` in `fd_slab`.
+#[cfg(feature = "net")]
+#[inline]
+fn retain_fd_slot(fd_slab: &mut Slab<FdEntry>, slot: u32) {
+  if let Some(entry) = fd_slab.get_mut(slot) {
+    entry.ref_cnt += 1;
+  }
+}
+
+/// Drops one reference to `slot` and returns the descriptor when it was the
+/// last one.
+#[cfg(feature = "net")]
+pub(crate) fn release_fd_slot(fd_slab: &mut Slab<FdEntry>, slot: u32) -> Option<OwnedFd> {
+  {
+    let entry = fd_slab.get_mut(slot)?;
+    if entry.ref_cnt > 1 {
+      entry.ref_cnt -= 1;
+      return None;
+    }
+  }
+  fd_slab.remove(slot).map(|entry| entry.fd)
+}

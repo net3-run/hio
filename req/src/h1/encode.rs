@@ -1,0 +1,96 @@
+//! Request-head encoding and write helpers.
+
+use hio_buf::{IoPair, LocalBuf, LocalBufMut, WriteRentExt};
+use hio_trait::{AsyncWriteRent, IoBuf};
+
+use super::{
+  TXT_BAD_NAME, TXT_BAD_VALUE,
+  scan::{has_bad_ctl, has_bad_field_ctl, is_token},
+};
+use crate::error::{ReqError, Result};
+
+/// Text of a rejected request target.
+const TXT_BAD_TARGET: &str = "invalid request target";
+
+/// Writes one request line and its fields into `dst`.
+///
+/// Validation runs before the first byte is appended only in the sense that a
+/// failure leaves the buffer usable for a caller that discards it; the caller
+/// owns `dst` and should stop on error.
+///
+/// # Errors
+///
+/// Returns [`ReqError::InvalidMethod`] for a method outside the token grammar,
+/// [`ReqError::InvalidHeader`] for a rejected target or field name, and
+/// [`ReqError::Smuggling`] for a field value that could inject a line break.
+pub fn encode_request(
+  dst: &mut LocalBufMut,
+  method: &str,
+  target: &str,
+  header_li: &[(&str, &str)],
+) -> Result<()> {
+  if !is_token(method.as_bytes()) {
+    return Err(ReqError::InvalidMethod);
+  }
+  if target.is_empty() || has_bad_ctl(target.as_bytes()) || target.as_bytes().contains(&b' ') {
+    return Err(ReqError::InvalidHeader(TXT_BAD_TARGET));
+  }
+  dst.put_slice(method.as_bytes());
+  dst.put_u8(b' ');
+  dst.put_slice(target.as_bytes());
+  dst.put_slice(b" HTTP/1.1\r\n");
+  for &(name, val) in header_li {
+    if !is_token(name.as_bytes()) {
+      return Err(ReqError::InvalidHeader(TXT_BAD_NAME));
+    }
+    if has_bad_field_ctl(val.as_bytes()) {
+      return Err(ReqError::Smuggling(TXT_BAD_VALUE));
+    }
+    dst.put_slice(name.as_bytes());
+    dst.put_slice(b": ");
+    dst.put_slice(val.as_bytes());
+    dst.put_slice(b"\r\n");
+  }
+  dst.put_slice(b"\r\n");
+  Ok(())
+}
+
+/// Encodes one request head into a fresh read-only buffer.
+///
+/// # Errors
+///
+/// Inherits the errors of [`encode_request`].
+pub fn request_head(method: &str, target: &str, header_li: &[(&str, &str)]) -> Result<LocalBuf> {
+  let mut dst = LocalBufMut::new();
+  encode_request(&mut dst, method, target, header_li)?;
+  Ok(dst.freeze())
+}
+
+/// Writes one owned head in full and flushes the stream.
+///
+/// # Errors
+///
+/// Forwards a transport failure.
+pub async fn write_head<S: AsyncWriteRent>(io: &mut S, head: LocalBuf) -> Result<()> {
+  let (res, _head) = io.write_all(head).await;
+  res?;
+  io.flush().await?;
+  Ok(())
+}
+
+/// Writes one owned head and one body as a two-entry scatter without copying
+/// either into a combined buffer.
+///
+/// # Errors
+///
+/// Forwards a transport failure.
+pub async fn write_request<S: AsyncWriteRent, B: IoBuf>(
+  io: &mut S,
+  head: LocalBuf,
+  body: B,
+) -> Result<()> {
+  let (res, _, _pair) = io.write_vec_all(IoPair::new(head, body)).await;
+  res?;
+  io.flush().await?;
+  Ok(())
+}

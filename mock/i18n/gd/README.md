@@ -1,0 +1,457 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_mock
+
+Cùl-ghnàth chaos cinnteach hio, a bheir in-stealladh meallaidh ath-aithriseach, siostam faidhlichean is lìonra ann am cuimhne glan, a bharr uair a' ghualainn air a thasgladh le làimh, airson loop-tionnaid a' chridhe aonair. Tha e a' cur cur a-steach, crìochnachadh, cur às is ath-ghabhail nan obrachaidh crìochnachaidh anns an aon loop-deuchaidh, gus na slighean copaidh niallach, leasach buaidheag is ath-ghabhail phàigh a dhearbhadh a-rithist gun aon chnothadh fìor.
+
+## Feartan bunasach
+
+- In-stealladh meallaidh aon chridhe: tha gach obrach ann an ciadail air an draibhear san aon thrèad, a' cur a-steach crìochnachadh air a mheasgachadh, seirbheis ghearr, cur às chur ri buaidheag leasach is crìochnachadh gu ìle, a' leantainn an siol.
+- Taobh slocan phàigh: Tha `PagedSlab` a' cumail 64 sloc ann an slighe ann an duilleag 4KB; thèid duilleagan gu lèir falamh a leigeal a-mach aig ìre meadhan gluasaid easponantail nuair a nì thu ath-ghabhail cearcallach no làimhe; bidh ath-ghabhail a' togail `gen_floor`, chan urrainn do chrìochnachadh gu ìle buaidh a dhèanamh air slocan ath-chleachdte.
+- Copaidh niallach dà-ghnè: gabhaidh `tcp_send_zc` crìochnachadh le `MORE` an toiseach, bidh am buaidheag fhathast air a chumail sa chnothadh, an uair sin bidh `NOTIF` a' cur ris a' chuid is a' toirt air ais an aon bhlòc; ma thèid a' chuid a dhìochuimseachadh, tha an cinnlach `ManuallyDrop` a' fàgail an eileis anns an sloc, chan tèid a leigeal gu nuair a ruigeas an dearbhadh.
+- Cùl-ghnàth cuimhne glan: tha `MockFs` a' stòradh crann-còd is susbaint faidhlichean, tha `MockNet` a' ceangal ceàrran sruth le fàire-bhite, a' cur taic ris a' chur air adhart is a' ghabhail a-steach ann an grùpa, dì-thomhas earrainn is bit dearbhadh gu robh gu ìle.
+- Còradh comharran ann an staid-chuimhne: bidh `SignalState` a' cumail faireachdainn `MockSignal` tro liosta-saor nan slocan, bidh `inject_signal` agus `inject_signal_err` a' ghabhail lìbhrigidh is teàrlamhan a rèir mapa-bhìtean nan comharran, chan fhalbh earrach eadar `await`an leantainneach, chan fheumar gearran siostam no stiùiridhean atomach.
+- Uair a' ghualainn làimhe: chan eil `MockClock` a' leughàm uair an siostam-obrachaidh, tha an loop-deuchaidh a' tasgladh aig gach ceum, tha an draibhear a' tasgladh aon fhhiolm aig gach ceum gu seasmhach.
+- Ath-aithris le sìol: bheir an aon sìol `ChaosCfg` an aon sreath mheallaidh, faodaidh atharrachaidh nan cunntairean is duilleagan slocan a chur an coimeas aon air aon.
+
+## Càirdeachd faidhlichean
+
+| Faidhle                  | Susbaint                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `src/lib.rs`             | Eadar-bhuidhinn mhòdhan; tha na h-eadar-ghnàthan foillteach uile air an cur a-steach bho mheadhan a' phacaid.                      |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` is sruth nas ionnsa.                                                     |
+| `src/clock.rs`           | `MockClock` is mion-chunnt nan nanosecundeann gach fiolm.                                                                          |
+| `src/wake.rs`            | `MockWake`, clàradh còiseachd thrèad-mheadhanaich is àireamh an draibhair.                                                         |
+| `src/signal.rs`          | `SignalState`, `MockSignal` agus liosta-saor nan slocan-comharran.                                |
+| `src/topo.rs`            | `MockTopo` is càirdeachd 12 phròiseasair seasmhach.                                                                                |
+| `src/fs.rs`              | Crann-còd cuimhne glan `MockFs` is làmh `MockFile`.                                                                                |
+| `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` is `MockUnboundSock`.                                                       |
+| `src/driver.rs`          | `MockDriver`, `MockPlatform`, ciadail obrachaidh is seòrsaichean cùisean asionach.                                                 |
+| `examples/mock_chaos.rs` | Taisbeanadh slàn: càirdeachd, copaidh niallach, cur às, faidhlichean, buaidheag leasach, ath-ghabhail phàigh is uair a' ghualainn. |
+
+## Cleachdadh is eadar-ghnàth
+
+```rust
+//! Drives the deterministic chaos backend on one thread: probes the simulated
+//! topology, sends with the two-stage zero-copy path, cancels a future while
+//! the kernel still owns its buffer, streams a mock file onto a mock socket,
+//! rents managed receive buffers and shrinks the 4KB slot pages.
+
+use std::{
+  future::Future,
+  path::Path,
+  pin::pin,
+  task::{Context, Poll, Waker},
+  time::Duration,
+};
+
+use hio_mock::{ChaosCfg, MockClock, MockDriver, MockPlatform, MockTopo, is_enobufs};
+use hio_trait::{
+  Clock, CoreKind, DriverCfg, FsDriver, IoDriver, NetDriver, OpenOpt, Placement, Platform,
+  SendFileDriver, TcpDriver, Topology,
+};
+
+/// Seed of the reproducible fault stream.
+const SEED: u64 = 0x5eed_cafe;
+/// Payload of the zero-copy demonstration.
+const ZC_TEXT: &[u8] = b"zero-copy payload";
+/// Payload written to the mock file.
+const FILE_TEXT: &[u8] = b"streamed from the mock file system";
+/// Payload sent to the managed receive.
+const MANAGED_TEXT: &[u8] = b"managed receive";
+/// Nanoseconds in one simulated millisecond.
+const NS_PER_MS: u64 = 1_000_000;
+/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+const BURST_CNT: usize = 130;
+
+/// Polls `fut` between loop steps until it completes.
+fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
+  let mut fut = pin!(fut);
+  let mut cx = Context::from_waker(Waker::noop());
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    let _ = driver.tick();
+  }
+}
+
+/// Prints the 12-CPU, two-node topology and one core placement.
+fn show_topo() {
+  let topo = MockPlatform::probe_topo().expect("probe mock topology");
+  let cpu_li = topo.allowed_cpu_li();
+  let mut numa_li = Vec::new();
+  for cpu in cpu_li {
+    if !numa_li.contains(&cpu.numa) {
+      numa_li.push(cpu.numa);
+    }
+  }
+  let perf_cnt = cpu_li
+    .iter()
+    .filter(|cpu| cpu.kind == CoreKind::Perf)
+    .count();
+  let eff_cnt = cpu_li.len() - perf_cnt;
+  let core_li = topo.select_core_li(4, Placement::PerfCoreFirst);
+  let id_li: Vec<u16> = core_li.iter().map(|cpu| cpu.id).collect();
+
+  MockTopo::reset_pin();
+  let head = core_li.first().expect("one selected core");
+  MockTopo::pin_current(head).expect("pin selected core");
+  assert!(MockTopo::pin_verify(head.id));
+
+  println!(
+    "topo: {} CPU, {} NUMA node, {} perf, {} eff",
+    cpu_li.len(),
+    numa_li.len(),
+    perf_cnt,
+    eff_cnt,
+  );
+  println!("placement: {id_li:?}, pinned to CPU {}", head.id);
+}
+
+/// Runs the two-stage zero-copy send and returns the same buffer.
+fn show_zero_copy(driver: &MockDriver) {
+  let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
+  let payload = ZC_TEXT.to_vec();
+  let want = payload.len();
+  let more_before = driver.chaos_stat().zc_more_cnt;
+
+  let mut fut = pin!(driver.tcp_send_zc(&tx, payload));
+  let mut cx = Context::from_waker(Waker::noop());
+  assert!(fut.as_mut().poll(&mut cx).is_pending());
+
+  // First stage: the kernel posts `MORE` and keeps the buffer.
+  let _ = driver.tick();
+  assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
+  assert!(fut.as_mut().poll(&mut cx).is_pending());
+
+  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  let mut spin = 0;
+  let (res, back) = loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      break out;
+    }
+    assert!(spin < 16, "zero-copy notification never arrived");
+    let _ = driver.tick();
+    spin += 1;
+  };
+  let sent = res.expect("zero-copy send");
+  assert!(sent <= want);
+  assert_eq!(back.len(), want);
+  assert_eq!(&back[..sent], &ZC_TEXT[..sent]);
+
+  let (res, got) = block_on(driver, driver.tcp_recv(&rx, vec![0u8; want]));
+  let got_len = res.expect("zero-copy receive");
+  assert!(got_len <= sent);
+  assert_eq!(&got[..got_len], &ZC_TEXT[..got_len]);
+  println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
+}
+
+/// Drops a zero-copy future while the kernel still owns its buffer.
+fn show_cancel(driver: &MockDriver) {
+  let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
+  let more_before = driver.chaos_stat().zc_more_cnt;
+  let notif_before = driver.chaos_stat().zc_notif_cnt;
+  let cancel_before = driver.chaos_stat().cancel_cnt;
+
+  {
+    let mut fut = pin!(driver.tcp_send_zc(&tx, b"orphan".to_vec()));
+    let mut cx = Context::from_waker(Waker::noop());
+    assert!(fut.as_mut().poll(&mut cx).is_pending());
+    assert_eq!(driver.live_slot_cnt(), 1);
+  }
+
+  // The future is gone, yet the slot still owns the buffer.
+  assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
+  assert_eq!(driver.live_slot_cnt(), 1);
+
+  let _ = driver.tick();
+  assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
+  assert_eq!(driver.live_slot_cnt(), 1);
+
+  let mut spin = 0;
+  while driver.chaos_stat().zc_notif_cnt == notif_before {
+    assert!(spin < 16, "zero-copy notification never arrived");
+    let _ = driver.tick();
+    spin += 1;
+  }
+  assert_eq!(driver.live_slot_cnt(), 0);
+  println!("cancel: the orphaned buffer is released only after NOTIF");
+}
+
+/// Writes a mock file, reserves space and streams it onto a mock socket.
+fn show_file(driver: &MockDriver) {
+  let opt = OpenOpt::new()
+    .with_read(true)
+    .with_write(true)
+    .with_create(true);
+  let file = block_on(driver, driver.file_open(Path::new("/mock.bin"), opt)).expect("open file");
+  let (res, _buf) = block_on(driver, driver.file_write_at(&file, FILE_TEXT.to_vec(), 0));
+  let written = res.expect("write file");
+  assert!(written <= FILE_TEXT.len());
+  block_on(driver, driver.file_alloc(&file, 0, 4096)).expect("reserve file space");
+  let stat = block_on(driver, driver.file_stat(&file)).expect("stat file");
+  assert!(stat.is_file);
+  assert!(!stat.is_dir);
+  assert_eq!(stat.size, written as u64);
+
+  let (tx, rx) = driver.tcp_pair().expect("send-file pair");
+  let sent = block_on(driver, driver.send_file_raw(&file, &tx, 0, stat.size)).expect("send file");
+  assert!(sent <= stat.size);
+  let (res, got) = block_on(driver, driver.tcp_recv(&rx, vec![0u8; FILE_TEXT.len()]));
+  let got_len = res.expect("receive file stream");
+  assert!(got_len <= sent as usize);
+  assert_eq!(&got[..got_len], &FILE_TEXT[..got_len]);
+  block_on(driver, driver.file_close(file)).expect("close file");
+  println!(
+    "file: wrote {written}, stat size {}, sent {sent}, received {got_len}",
+    stat.size,
+  );
+}
+
+/// Rents managed receive buffers and tolerates the injected exhaustion.
+fn show_managed(driver: &MockDriver) {
+  let (tx, rx) = driver.tcp_pair().expect("managed pair");
+  let pool = driver.buf_pool_new(2, 64).expect("managed pool");
+  let (res, _buf) = block_on(driver, driver.tcp_send(&tx, MANAGED_TEXT.to_vec()));
+  let sent = res.expect("managed send");
+  assert!(sent <= MANAGED_TEXT.len());
+
+  let mut rented_len = None;
+  for _ in 0..8 {
+    match block_on(driver, driver.tcp_recv_managed(&rx, &pool)) {
+      Ok(buf) => {
+        rented_len = Some(buf.as_slice().len());
+        println!(
+          "managed: len {} in a {} byte chunk, {} chunk free",
+          buf.as_slice().len(),
+          buf.cap(),
+          pool.free_cnt(),
+        );
+        break;
+      }
+      Err(err) if is_enobufs(&err) => {
+        println!("managed: injected ENOBUFS, retrying after one tick");
+        let _ = driver.tick();
+      }
+      Err(err) => panic!("managed receive failed: {err}"),
+    }
+  }
+  match rented_len {
+    Some(len) => assert!(len <= sent),
+    None => println!("managed: every attempt hit the injected ENOBUFS"),
+  }
+}
+
+/// Fills several slot pages, then returns the idle pages to the allocator.
+fn show_slab(driver: &MockDriver) {
+  let (tx, _rx) = driver.tcp_pair().expect("slab pair");
+  let mut fut_li = Vec::new();
+  for _ in 0..BURST_CNT {
+    fut_li.push(Box::pin(driver.tcp_send(&tx, b"page".to_vec())));
+  }
+  let page_before = driver.live_page_cnt();
+  assert!(page_before >= 3);
+  let _ = driver.tick();
+  for fut in &mut fut_li {
+    let mut cx = Context::from_waker(Waker::noop());
+    assert!(fut.as_mut().poll(&mut cx).is_ready());
+  }
+  drop(fut_li);
+  assert_eq!(driver.live_slot_cnt(), 0);
+
+  let floor_before = driver.slab_gen_floor();
+  let reclaim_before = driver.reclaim_idle_cnt();
+  driver.advance_clock(Duration::from_secs(1));
+  for _ in 0..4 {
+    driver.reclaim_idle();
+  }
+  // Let the late completions of the recycled pages arrive and be discarded.
+  for _ in 0..4 {
+    let _ = driver.tick();
+  }
+  let floor_after = driver.slab_gen_floor();
+  let reclaim_after = driver.reclaim_idle_cnt();
+  println!(
+    "slab: {} page before, {} page after, {} page reclaimed, floor {floor_before} -> {floor_after}",
+    page_before,
+    driver.live_page_cnt(),
+    reclaim_after - reclaim_before,
+  );
+  println!(
+    "stale: {} injected, {} ignored",
+    driver.chaos_stat().stale_cqe_injected_cnt,
+    driver.chaos_stat().stale_cqe_ignored_cnt,
+  );
+  assert!(driver.live_page_cnt() < page_before);
+}
+
+/// Reads both clocks and advances the driver time by hand.
+fn show_clock(driver: &MockDriver) {
+  let mut clock = MockClock::new();
+  clock.advance(Duration::from_millis(1));
+  assert_eq!(Clock::now_ns(&clock), NS_PER_MS);
+  assert_eq!(clock.tick_cnt(), 0);
+
+  let before = Clock::now_ns(driver);
+  driver.advance_clock(Duration::from_millis(5));
+  let after = Clock::now_ns(driver);
+  assert_eq!(after, before + 5 * NS_PER_MS);
+  println!(
+    "clock: MockClock {} ns, driver {} ns -> {} ns",
+    Clock::now_ns(&clock),
+    before,
+    after,
+  );
+}
+
+/// Prints the counters collected by the chaos engine.
+fn print_summary(driver: &MockDriver) {
+  let stat = driver.chaos_stat();
+  println!(
+    "chaos seed {SEED}: submit {}, complete {}, reorder {}, short {}, enobufs {}",
+    stat.submit_cnt, stat.complete_cnt, stat.reorder_cnt, stat.short_io_cnt, stat.enobufs_cnt,
+  );
+  println!(
+    "zc_more {}, zc_notif {}, cancel {}, orphan_drop {}, stale_inject {}, stale_ignore {}, reclaim {}",
+    stat.zc_more_cnt,
+    stat.zc_notif_cnt,
+    stat.cancel_cnt,
+    stat.orphan_drop_cnt,
+    stat.stale_cqe_injected_cnt,
+    stat.stale_cqe_ignored_cnt,
+    stat.reclaim_page_cnt,
+  );
+  println!(
+    "live slot {}, live page {}",
+    driver.live_slot_cnt(),
+    driver.live_page_cnt(),
+  );
+}
+
+fn main() {
+  show_topo();
+
+  let chaos = ChaosCfg::new(SEED)
+    .with_zc_notif_delay_max(2)
+    .with_stale_cqe_pct(30)
+    .with_enobufs_pct(25)
+    .with_short_io_pct(15)
+    .with_short_max_len(8)
+    .with_reorder_pct(20)
+    .with_reclaim_every_tick(8);
+  let (driver, _wake) = MockDriver::with_chaos(&DriverCfg::new(), chaos).expect("chaos driver");
+
+  show_zero_copy(&driver);
+  show_cancel(&driver);
+  show_file(&driver);
+  show_managed(&driver);
+  show_slab(&driver);
+  show_clock(&driver);
+  print_summary(&driver);
+}
+```
+
+Faodaidh tu taisbeanadh ruith slàn fhaighinn ann an [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+
+## Eadar-ghnàth
+
+### Draibhear is platal
+
+Tha `MockPlatform` a' cur an gnìomh `Platform`: bidh `probe_topo` a' tilgeil air ais `MockTopo`, bidh `new_driver` a' tilgeil air ais an draibhear is làmh còiseachaidh; tha na seòrsaichean co-cheangailte `Topo`, `Wake` is `Driver` nan `MockTopo`, `MockWake` is `MockDriver` fa leth.
+
+Tha `MockDriver` a' cumail staid an loop-deuchaidh gu lèir; chan urrainn e a chleachdadh ach san thrèad a chruthaich e.
+
+- `new` / `with_chaos`: a' cruthachadh draibhear ciar a rèir `DriverCfg`, no le càirdeachd chaos foillteach; bidh an dà chuid a' tilgeil air ais `Rc<Self>` is `MockWake`.
+- `tick`: a' cur a' chiadail a chaidh a chumail a-steach do liosta nan obrach ann an slighe is a' tasgladh ceum, a' tilgeil air ais àireamh nan obrach a chaidh a chrìochnachadh sa cheum.
+- `advance_clock` / `now_ns`: a' tasgladh no a' leughàm uair a' mhodhail le làimh.
+- `chaos_stat`: a' tilgeil air ais dealbh nan cunntairean.
+- `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: àireamh nan slocan ann an slighe, àireamh nan duilleagan 4KB, tòisich nan còd is àireamh chruinneachail nan duilleagan air an cur air ais.
+- `tcp_pair` / `uds_pair`: a' cruthachadh paidhir cheàrran sruth ceangailte.
+- `set_direct_supported`: a' taghadh an gabh e fosgladh gun bhuaideag.
+- `take_wake_cnt` / `take_wake_record`: a' leughàm is a' cur air cùl clàr còiseachaidh mheadhanaich; bidh an tè mu dheireadh a' tilgeil air ais cuideachd a' chridhe-tùis as ùire a chaidh a chlàradh san thrèad-uasal tro `wake_from_core`.
+- A' cur an gnìomh `Clock`: bidh `now_ns` a' seachnadh gu uair a' mhodhail.
+- A' cur an gnìomh `IoDriver`: bidh `flush_submit` a' gluasad a' chiadail a chaidh a chumail, bidh `submit_wait` a' tasgladh ceum, bidh `reclaim_idle` a' cur air ais duilleagan anamh gu tur, bidh `local_wake` a' tilgeil air ais làmh còiseachaidh a bheir air an loop seo.
+- A' cur an gnìomh `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` is `FsDriver` aig an aon àm, a' cur iarrtasan faidhlich is socaid a-steach don aon liosta ann an slighe.
+
+### Càirdeachd is cunntairean chaos
+
+Tha `ChaosCfg` a' mìneachd ìre mheallaidh; bidh raointean sgàthanan a' gearradh gu 100 nuair a thathar gan suidheachadh tro dhòighean `with_*`.
+
+- `seed`: sìol sruth ionnsaich ath-aithriseach.
+- `reorder_pct`: sgàthan crìochnachaidh air a mheasgachadh.
+- `short_io_pct`: sgàthan seirbheis air a gearradh.
+- `short_max_len`: àireamh as motha de bhitean seirbheis ghearr.
+- `enobufs_pct`: sgàthan teagamh sònrachaidh buaidheag leasach.
+- `zc_notif_delay_max`: àireamh as motha de bhiadagannan cùlaibh mus tèig dearbhadh copaidh niallach.
+- `stale_cqe_pct`: sgàthan crìochnachaidh gu ìle a chaidh a dh'fhàgail.
+- `reclaim_every_tick`: gach ùine biadag is ath-ghabhail duilleagan anamh; niallas a' ciallachd dhùn.
+- `new`: càirdeachd ciar, gun mhealladh; tha `Default` co-ionann ri `new(0)`.
+- `stress`: càirdeachd àrd, 40% air a mheasgachadh, 35% seirbheis ghearr, 64 byte sgaoil seirbheis ghearr, 15% cur às, 3 biadagan cùlaibh dhearbhadh, 30% gu ìle, ath-ghabhail gach 16 biadag.
+- `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: a' còmhdach gach raon fa leth.
+
+Tha `ChaosStat` a' cumail cunntairean: `submit_cnt` àireamh chur a-steach, `complete_cnt` àireamh crìochnachaidh, `reorder_cnt` àireamh mheasgaidh, `short_io_cnt` àireamh seirbheis ghearr, `enobufs_cnt` àireamh chur às (tha cur às a' phuill is cur às a chaidh a-steach uile ann), `zc_more_cnt` àireamh crìochnachaidh toisich le `MORE`, `zc_notif_cnt` àireamh crìochnachaidh dhearbhadh, `cancel_cnt` àireamh cùisean ann an slighe air an cur às, `orphan_drop_cnt` àireamh slocan ùighear air an leigeal (tha slocan ùighear a chaidh a leigeal aig an crìochnachadh is ceàrran gun bhoigh aig an sèanachadh uile ann), `stale_cqe_injected_cnt` àireamh chrìochnachadh gu ìle air an cur a-steach, `stale_cqe_ignored_cnt` àireamh chrìochnachadh gu ìle air an cur às, `reclaim_page_cnt` àireamh duilleagan air an cur air ais.
+
+Tha `MOCK_ENOBUFS_MSG` na theist mheallaidh a ghabhas nuair a bhith a' cur às; bidh `is_enobufs` a' mìneachd a bheil e mealladh a' mhìneachaidh seo, 's e an cumha gu bheil `OutOfMemory` is gu bheil `ENOBUFS` anns an teist.
+
+### Càirdeachd
+
+Tha `MockTopo` a' modalachadh 2 nod chunntadh cuimhne neo-chòrr, tha 2 chrìdh choileanta is 2 chrìdh èifeachd aig gach nod, tha 2 bhràthair cèithir-trèid aig gach cridhe coileanta, 12 phròiseasair lochdach gu tur.
+
+- `new` / `with_cpu_li` / `Default`: a' togail càirdeachd àbhaisteach, no a rèir liosta phròiseasair a bheir an neach-chuir a-steach.
+- `reset_pin`: a fhalamhachadh clàradh ceangail chridhe an thrèid a th' ann an-dràsta.
+- `Topology`: bidh `probe` a' tilgeil air ais càirdeachd sheasmhach, bidh `allowed_cpu_li` a' toirt liosta phròiseasair, bidh `pin_current` a' clàradh a' phròiseasair a th' ann an-dràsta, bidh `pin_verify` a' dèanamh deuchainn an clàraich.
+
+### Còiseachd
+
+Tha `MockWake` na làmh còiseachaidh trasna thrèidean, a' cur an gnìomh `RemoteWake`.
+
+- `wake` / `wake_from_core`: a' cur ris an àireamh san thrèad-uasal, bidh `wake_from_core` a' clàradh a' chridhe-tùis cuideachd; san thrèad eile bidh an dà chuid a' gairm `Thread::unpark` a-mhàin, chan eil iad ag ath-sgrìobhadh a' chlàraich.
+- Chan eil còiseachd a thigich às deidh an draibhear a leòlachadh a' togail clàradh a-rithist; chan eil an clàr thrèad-mheadhanaich a fuireach.
+- Bidh `MockDriver::take_wake_record` a' leughàm is a' cur air cùl àireamh is a' chridhe-tùis as ùire; bidh `take_wake_cnt` a' tilgeil air ais an àireamh a-mhàin, ach bidh e cuideachd a' cur air cùl an clàraich sin.
+
+### Uair a' ghualainn
+
+Tha `MockClock` na uair a' ghualainn aon-ùine nach eil a' leughàm uair an siostam-obrachaidh.
+
+- `new`: a' stad aig niallas.
+- `now_ns` / `tick_cnt`: àireamh nanosecundeann an-dràsta is àireamh cheuman a chaidh a chur an gnìomh.
+- `advance` / `advance_ns`: a' tasgladh a rèir eadar-ama no àireamh nanosecundeann, a' cur ris gu sàthach.
+- `step_tick`: a' tasgladh nanosecundeann sònraichte is a' cur ceum ris an àireamh cheuman.
+- `Clock::now_ns`: le ainm co-ionann ris an dòigh fhèin, a' seachnadh gu an aon leughadh.
+
+### Siostam faidhlichean
+
+Tha `MockFs` na chuir an gnìomh cuimhne glan taobh a-muigh `FsDriver`: 's e `/` an còd-fhrèamh, bidh slighean air an gearradh a rèir `/` is `\` agus air an sèideadh `.` is `..`, bidh làmh aig gach faidhle fosgaile, bidh liosta chòd air an rèiteachadh a rèir ainm. Tha `MockFile` na làmh àireamaichte, a' cur an gnìomh `Debug`.
+
+- Nuair a fhosglas, sgrùdhaich e `direct`, `create`, `create_new` is `truncate`; feumaidh an t-slighe-phàrant a bhith na chòd, bidh cruthachadh dhùbailte a' tilgeil air ais `AlreadyExists`.
+- Bidh leughadh is sgrìobhadh a' sgrùdadh cùisean a rèir am modh a chaidh a fhosgladh; bidh sgrìobhadh a cur ris a' cheann-fhad an fhaidhlich; nì sgrìobhadh leudachadh niallas an fhaidhlich; bidh `file_alloc` a' glèidheadh comas a-mhàin; bidh `file_set_len` a' cur an fhad.
+- Tha obrachan còd a' còmhdach cruthachaidh, cruthachadh ath-thachdail, toirt air falbh faidhlichean, toirt air falbh còd falamh, ath-ainmeachadh, cothromachadh còd is liostadh; chan urrainn don chòd-fhrèamh a bhith air a thoirt air falbh no air a ath-ainmeachadh, chan urrainn dha ath-ainmeachadh gluasad còd a-steach don fhreumh fhèin.
+- Bidh slighe neo-laghail UTF-8, sgaoileadh a bharrachd air an t-spas-seòlaidh, còd neo-fhalamh, msaa air an càradh gu `io::ErrorKind` iomchaid.
+
+Tha seòrsa co-cheangailte `File` aig `FsDriver` na `MockFile`; tha na dòighean a' toirt a-steach `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, a bharr `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+
+Bidh `send_file_raw` aig `SendFileDriver` a' leughàm raon sònraichte bho fhaidhle mheadhail is a' sgrìobhadh gu ceàrr sruth, a' tilgeil air ais àireamh nan bit air an sgrìobhadh.
+
+### Puill bhuaidheag is socaid
+
+Tha `MockBufPool` air a chruthachadh le `NetDriver::buf_pool_new`, a' cumail àireamh sheasmhach de bhlocaan air an toiseachadh gu niallas.
+
+- `total_cap` / `buf_len` / `free_cnt`: àireamh iomlan nan blocaan, àireamh bit gach bloca is àireamh anamh an-dràsta.
+- Ma dh'fheumhas bloca, bidh `ENOBUFS` a' gabhail; bidh cur às a chaidh a-steach a' falbh gu an aon mhealladh.
+- Tha `MockManagedBuf` na bhlòc leasach: bidh `as_slice` a' toirt ro-rinn a chaidh a thogail, bidh `cap` a' toirt comas a' bhloca gu lèir, a' cur an gnìomh `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` is `SetLen`; aig an sèanachadh bidh e a' toirt air ais a' bhloca don phuill.
+
+Tha `MockSock` na làmh socaid clàraichte air an draibhear. Tha `MockUnboundSock` na làmh a chaidh fhosgladh leis an draibhear ach nach eil air a thoirt don loop-tionnaid fhathast; bidh `sock_adopt` a' dèanamh deuchainn an draibhair is an thrèid-uasail, bidh làmh bhon taobh a-muigh a' gabhail `Unsupported`; bidh làmh a ghabhail ach nach deach a ghabh a chlàradh nuair a thèid an thrèad-uasal a sèanachadh, bidh an ath cheum an draibhair a' leigeal a-mach an ceàrr.
+
+Tha na dòighean aig `NetDriver` nan `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` is `sock_close`; bidh an dà dhòigh a ghabhail socaid bhon stàrd-lìbrir a' tilgeil air ais `Unsupported`.
+
+Tha `TcpDriver` a' còmhdach `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` is `tcp_shutdown`; bidh `tcp_connect_with` a' ceangal an toiseach is a' cur a-mach a' bhuaidheag an dèidh sin.
+
+Tha `UdpDriver` a' còmhdach `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` is `udp_send_gso`, a bharr dòighean gun-bhlocaidh `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` is `try_send_gso`. Tha càrraidh earrainn àbhaisteach 1472 byte; bidh portean eadailteach datagram a' toirt a-mach bho 50000.
+
+Tha `UdsDriver` a' còmhdach `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` is `uds_shutdown`; bidh clàr nasla slighe a' dèanamh cinnteach gu bheil an aon slighe gan ceangal aon uair a-mhàin; bidh seòladh mheadhanaich air a riochdachadh le seòladh neo-shonraichte.
+
+### Simhulation Chaos Leudaichte
+
+- `ExtChaosCfg` agus `ExtChaosStat`: còradh leathad faireachdainn catadair (`watch_overflow_pct`), ath-òrdachadh (`watch_reorder_pct`), còmhrag sgeilg-bite (`lock_conflict_pct`), ceàrr quota làimhse UDS (`handle_quota_cap`) is gearradh teachdaireachd-smachd (`cmsg_trunc_pct`).
+- Cunntas clòimh: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, ceangal-dur, ceangal-bochd, sgeilg-raoin, comharra-ùine is leughadh/sgrìobhadh beactair), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` is `TtyDriver`, uile a' cumail aon-chridhe gun ghearran siostam agus a' freagairt ris an sgrùdadh teann Miri.

@@ -1,0 +1,100 @@
+[package]
+version = "0.1.2"
+readme = "README.md"
+name = "hio_exec"
+description = "Single-core thread-per-core async scheduler kernel for hio"
+keywords = ["async", "runtime", "executor", "scheduler", "timer"]
+categories = ["asynchronous", "concurrency"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+# The scheduler kernel compiles under `#![no_std]` with `alloc`: the bare build
+# keeps the ready queue, the timing wheel and the ticket inbox, while the
+# `std` feature adds the blocking worker pool, the host monotonic clock and
+# lossless conversions into the standard library error and IO result types.
+[features]
+default = ["std"]
+std = ["hio_trait/std", "hio_slab/std", "hio_queue/std"]
+
+[dependencies.hio_queue]
+version = "0.1.3"
+path = "../queue"
+default-features = false
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.4"
+default-features = false
+
+[dependencies.hio_slab]
+path = "../slab"
+version = "0.1.3"
+default-features = false
+
+[lints]
+workspace = true
+
+[dev-dependencies.hio_mock]
+path = "../mock"
+
+# Every integration test drives host threads, real channels or the standard
+# library error and IO types, so `--all-targets` builds stay clean under a bare
+# feature set by skipping them instead of failing to resolve `std`.
+[[test]]
+name = "blocking"
+required-features = ["std"]
+
+[[test]]
+name = "comb"
+required-features = ["std"]
+
+[[test]]
+name = "exec"
+required-features = ["std"]
+
+[[test]]
+name = "fast_wake"
+required-features = ["std"]
+
+[[test]]
+name = "queue"
+required-features = ["std"]
+
+[[test]]
+name = "sched"
+required-features = ["std"]
+
+[[test]]
+name = "task"
+required-features = ["std"]
+
+[[test]]
+name = "timer"
+required-features = ["std"]
+
+[[test]]
+name = "ui_bridge"
+required-features = ["std"]
+
+# The example drives the host mock backend through standard library threads and
+# IO types, so a bare build skips it instead of failing to resolve `std`.
+[[example]]
+name = "exec_loop"
+required-features = ["std"]
+
+
+[package.metadata.docs.rs]
+all-features = true

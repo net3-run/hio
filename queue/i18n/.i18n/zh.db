@@ -1,0 +1,586 @@
+$x8ZvszCWq9OBUoYT8FGK_Q
+MsZGREEDSnPBqhH4jgd5UQ # hio_queue
+_eV1rMYqiQwlw9NXR1fu5A hio 运行时的无锁队列与跨进程共享内存组件。它提供有界环、容量 1 交接、无界分段队列、侵入式链表，以及共享内存映射上的环与分页 slab。唤醒侧提供三态标志、拓扑感知退避、进程内地址等待，以及跨进程 futex 与 wait-on-address 驱动。
+-BSGNvFqxLmnCq2YFzvTTA 队列只使用原子操作和平台系统调用，不持有全局锁。进程内的环、单槽与分段队列统一落到 `RawQueue` 接口，选择器与等待逻辑无需区分具体队列类型。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+6GvQUbtKt7PHdgECvqGlIg 缓存行隔离：`CachePad` 按目标架构的缓存行对齐（x86_64、aarch64、arm64ec、powerpc64 为 128 字节），生产者与消费者游标分处不同行，避免伪共享。
+LizS6j-hacd4f9g92L4KSA 有界环：`SpscRing`、`MpscRing`、`MpmcRing` 的槽数组按逻辑容量布局，票号跳过每圈未使用的尾部位置，生产者在快路径上不读取消费者游标。`SpscRing` 与 `LazySpscRing` 支持批量压入与弹出，`MpscRing` 支持批量弹出；`LazySpscRing` 在首次写入前不分配槽内存。
+gduAK2C_L1wLIZwsuDs0SA 单槽交接：`OneSpsc` 使用单槽与原子状态字，`OneMpsc`、`OneMpmc` 使用双槽与票号；逻辑容量固定为 1，存储内联，不分配堆内存。
+ul0S-96pTLEnp87mueS07w 分段队列：`SpscSeg`、`MpscSeg`、`MpmcSeg` 的容量无上限。SPSC 与 MPSC 的块为 128 槽，MPMC 的块为 63 槽；读完的块进入备用池，稳定状态下不反复调用分配器。MPMC 的每个槽带 `WRITE`、`READ`、`DESTROY` 状态，由最后一个读者回收整块；生产者用 CAS 认领票号，最后一个可用槽的生产者在写值前安装后继块，消费者只取已发布槽，因此慢生产者查找块时不会跨过已被回收的块。无界 MPMC 另有按生产者线程分道的 `MpmcShardSeg`：16 条独立 `MpmcSeg` 车道各自保留整套回收协议，生产者与消费者不再争用同一条票号行；消费者按 `used` 位图只扫描用过的车道。分片车道按需安装、每条只缓存 1 / 2 个备用块，空通道的 `MpscShardSeg` / `MpmcShardSeg` 约 1.2 KB / 0.9 KB（`u64` 载荷），单车道 `SegFifo` 约 2.0 KB / 1.4 KB；未使用车道不分配消息块，每条使用车道在首次发送时才分配车道外壳与第一块（`u64` 下外壳 512 字节、块 2072 / 1024 字节）。
+Z1hlMeQzgEiF0WamDEC9WQ 侵入式 MPSC：`IntrusiveMpsc` 将 `MpscNode` 嵌入业务对象，入队为一次 `swap`，出队返回 `PopRes::Item`、`PopRes::Empty` 或 `PopRes::Busy`，`drain_batch` 按批处理节点。
+0InxCG5i42U58syONJWf5Q 唤醒标志：`AwakeFlag` 维护 `IDLE`、`NOTIFIED`、`AWAKE` 三态；`mark_notified` 在目标已醒时直接返回，发现别人的唤醒仍在途时先等待认领落定，撤回则重新认领并发起系统调用，`reset_to_idle` 返回与入睡竞争的唤醒，避免丢失唤醒。
+JICTkZt9SPXIgsUG1ipkfA 统一睡眠门：`SleepGate` 把门控状态、缓存行填充与 `light_barrier` / `heavy_barrier` 配对收在一处，供选择器、运行时核心与 UI 循环共用。状态为 `IDLE`、`ARMED`、`PENDING`、`SIGNALED`：认领后先停在 `PENDING`，唤醒成功才置 `SIGNALED`，失败退回 `ARMED`，因此看到在途认领的一方会等它落定，而不是把未送达的唤醒当成已通知。`AwakeFlag` 在唤醒失败时撤回 `NOTIFIED` 位，重试才不会被自己上一次的标记挡住。
+7sksLi4D9jHt-Fhu1MPiLA 一次性交接：`oneshot` 用一次 `fetch_or` 发布值与唤醒，接收端单次读取即可取走；支持阻塞、异步、超时与取消。
+FnEyjpFCSnf8gzxhtz4aIw 退避与停车：`Backoff` 与 `BackoffCfg` 按自旋、让出两级预算推进，默认值按架构与可用 CPU 数选择，`set_cfg` 可覆盖全局配置。`park` 模块提供进程内 `wait`、`wait_timeout`、`wake_one`、`wake_all`，以及配对非对称屏障的 `Doorbell`。
+qicjRmPPYLBL-LVVzHnsnw 原始队列接口：`RawQueue` 统一压入、弹出、长度与容量查询；`RawSelectQueue` 用 `try_select` 取 token、`read_token` 移动元素，MPMC 实现在 select 阶段占槽。
+aBz8LuzplbZCt8ulPGMjpw 共享内存头的布局指纹由本地 FNV-1a 计算，共享环与 slab 不使用哈希库；`ihash` 只用于 Windows 命名信号量等待表缓存。
+aW42CbJNd_MBDO3qvr9aLw 跨进程等待：`OsSharedPark` 实现 [hio_trait](https://atomgit.com/net3/hio/blob/main/trait/src/shm.rs) 的 `SharedPark`，macOS 使用 `os_sync_wait_on_address`，Linux 使用 `FUTEX_WAIT_BITSET` 与单调时钟截止时间。`ShmParkTable` 与 `ShmParkCtx` 将等待计数表放入共享映射，并按映射基址换算偏移。
+gdDuKwV_2tFm4gM2Xz-0Rw 共享内存环与 slab：`ShmSpscRing`、`ShmMpscRing` 把内部指针表示为相对映射基址的字节偏移，可在不同进程的不同虚拟地址上附加；`ShmPagedSlab` 用固定页、位图与代际 seqlock 提供快照读。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+adFzWRQJ8RMu4KWsqiFK0A | 特性名    | 连带开启                          | 新增能力                                                                                                             |
+Sc532Xh-JjwqXnQb7cuNcQ | `default` | `std`、`shm`                      | 同时开启下面两项                                                                                                     |
+X_7OUADH0DcT6NNmOkKh-Q | `std`     | `hio_trait/std`、`thiserror?/std`、`libc`、`ihash`（仅 Windows） | 进程内地址等待与门铃（`park`、`Doorbell`、`OsSharedPark`）、一次性交接 `Oneshot`、`ShmError` 到 `std::io::Error` 的转换，以及按 CPU 数探测退避配置；Windows 目标的命名信号量等待表使用 `ihash` |
+YBHU-avLe0heAShfQX2BCA | `shm`     | 引入 `thiserror` | `ShmSpscRing`、`ShmMpscRing`、`ShmPagedSlab`、`ShmHandle`、`ShmError`、`ShmSlabHdr` 与 `TAG_LIVE` / `TAG_RETIRED` / `GEN_MAX` 常量 |
+yU-QRor7Fdq7BOu4Jokrlw 关闭 `std`（`--no-default-features`）时整包以 `#![no_std]` + `alloc` 编译：进程内环、单槽队列、分段队列、侵入式 MPSC、`Backoff`、`AwakeFlag` 与 `ShmParkTable`/`ShmParkCtx` 仍可用，退避的让出阶段退化为 `core::hint::spin_loop()`，屏障走纯硬件 `fence`；`park`、`Doorbell`、`OsSharedPark` 与 `std::io::Error` 转换被移除。再关闭 `shm` 还会移除共享内存环、共享内存 slab、`ShmError` 与 `thiserror` 依赖，此时依赖树中不含 `std`、`libc` 与 `windows-sys`。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+kHram68JqkttiWBQmvb73w 只有外部按路径引用的实现保留 `pub mod`（`backoff`、`barrier`、`park`、`spin_stats`）；其余模块私有，公开项统一从 crate 根扁平导出。
+sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`：模块声明、特性门控与公开导出。
+r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`：`RawQueue` 与 `RawSelectQueue` trait。
+bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`：缓存行对齐包装 `CachePad`。
+oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`：有界环的票号运算与槽位映射。
+tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`：有界 SPSC 环与懒分配变体。
+F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`：有界 MPSC 环。
+lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`：有界 MPMC 环。
+f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`：容量 1 的 SPSC、MPSC、MPMC 队列。
+t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`：无界 SPSC 分段队列。
+OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`：无界 MPSC 分段队列，单一票号链，跨生产者全局 FIFO。
+yhHDBtwEJjE8F3BXH5HbIg `src/seg_shard.rs`：MPSC 与 MPMC 分道队列共用的车道机制：线程车道缓存、16 槽惰性安装表、首次安装竞争、备用块回收、位图扫描与销毁（`std` 特性）。
+tbXfK3vEJfx1TJ1Tvh0sgg `src/seg_mpsc_shard.rs`：无界 MPSC 的按生产者线程分道变体，16 条独立 `MpscSeg` 车道，同一线程内 FIFO、跨线程无序（`std` 特性）。
+HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`：无界 MPMC 分段队列，单一票号链，跨生产者全局 FIFO。
+2J5OoAO2Rw0A_9ABG-tpEg `src/seg_mpmc_shard.rs`：无界 MPMC 的按生产者线程分道变体，16 条独立 `MpmcSeg` 车道，消费者扫描全部车道；同一线程内 FIFO、跨线程无序（`std` 特性）。
+Axq-JBcAEgSxw06PpHgDjg `src/intrusive.rs`：侵入式 MPSC 队列与节点。
+rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`：三态唤醒标志。
+MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`：睡眠门 `SleepGate`，含在途认领态 `PENDING`。
+OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`：一次性单值交接 `OneshotTx`、`OneshotRx` 与 `oneshot`（`std` 特性）。
+iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`：自旋与让出退避。
+a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`：进程内地址等待、唤醒与门铃（`std` 特性）。
+o022ity5ziQy7YnPw7gnrg `src/barrier.rs`：唤醒边界的内存屏障。`light_barrier` / `heavy_barrier` 构成非对称配对（Linux 注册 expedited `membarrier` 时热路径零硬件栅栏，Windows 走 `compiler_fence` + 冷路径 `FlushProcessWriteBuffers`），`sc_fence` 是对称 SC 协议的单一硬栅栏，`light_barrier_free` 报告本机非对称协议的轻半段是否免硬件栅栏（调用方据此在两种协议间选边）。
+zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`：跨进程 `SharedPark` 驱动（`std` 特性）与无 `std` 可用的共享等待表。
+xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`：共享内存 SPSC 与 MPSC 环（`shm` 特性）。
+8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`：共享内存分页 slab（`shm` 特性）。
+0_AngkkOlt5HBIBz8LSznQ `src/error.rs`：`ShmError`（`shm` 特性）。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+ApYZKlrDH6Hw_4UWBS4r6Q 进程内的环、单槽与分段队列都实现 `hio_queue::RawQueue`。导入 trait 后使用 `try_push` 与 `try_pop`。`LazySpscRing` 只实现 `RawQueue`；其余有界环、单槽队列与分段队列同时实现 `RawSelectQueue`，供选择器做两阶段取数。
+lBoppsNMeME6pA4pZ3dNaA # 有界环
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
+PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
+FytDwSV5Cm9n96bube97Zg ring.try_push(1_u32).unwrap();
+JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+-B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
+IJr6Vs6aElSBA1lMq7zvFQ assert_eq!(ring.push_batch(&mut src), 2);
+j9puHgaNvpb1sY_XsgqlVw ```
+G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`、`LazySpscRing::new(cap)`、`MpscRing::new(cap)`、`MpmcRing::new(cap)` 创建逻辑容量为 `cap` 的队列。
+3i_dN9HbQWDBeWtgMPsA3Q `SpscRing` 与 `LazySpscRing` 提供 `push_batch` 与 `pop_batch`，`MpscRing` 提供 `pop_batch`。`LazySpscRing` 在第一次写入前不分配槽数组，`is_allocated` 报告该状态。
+D6AJDwDGRnhHKJQnOIDqBw `MpscRing` 与 `MpmcRing` 用 `Release` 槽戳发布元素并配非对称屏障（生产者轻屏障、停驻侧重屏障），与选择器的空队列探测配对；`MpscRing` 的消费端只写自己的缓存字，不做 CAS。
+38qE-9s11wMBSvBSm5lMpw # 单槽交接与分段队列
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
+VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
+sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
+kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
+ZtZFAMVdCQeGqNWMORNifg seg.push(2_u32);
+MyF_le6ywheLStHXNmw9mQ assert_eq!(seg.try_pop(), Some(2));
+j9puHgaNvpb1sY_XsgqlVw ```
+HJILWfcCEt9ZiiYhG8-y_A `OneSpsc::new()`、`OneMpsc::new()`、`OneMpmc::new()` 不接收容量，逻辑容量固定为 1，状态与槽内联在结构体中。
+0wZVCVKQXS85X4XYveF3gw `SpscSeg::new()`、`MpscSeg::new()`、`MpmcSeg::new()` 创建无界队列。`push` 不返回失败；`trim_spare` 释放备用池中的块并返回数量。三类队列的备用块数分别为 1、8、4。
+Q1KKKKLPEzBlwJzVt2IUdw # 侵入式队列
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+nd2QkNwOz3Cb1wNybymBSg use core::ptr::NonNull;
+-C0VEaLiyd8IRbEZLca8bQ use hio_queue::{IntrusiveMpsc, MpscNode, PopRes};
+QpRIgkSkiXWZAV8gjd2d-g let queue = IntrusiveMpsc::new();
+0J_XOs3Zt8uMYCElafQwEw let mut node = MpscNode::new();
+LOLgMh1sE-HacpLCnn5yGQ // SAFETY: node 独占且地址在出队前保持有效
+bzxpScxbroRNcMnT-d8meg unsafe { queue.push(NonNull::from(&mut node)) };
+J9EZrntIf_QMUt4DVD2AEQ match unsafe { queue.try_pop() } {
+UiQ85uABUTvJdsy2sPqIUA PopRes::Item(_) => {}
+u8GKWOELvvZSn8hmAqD2kg PopRes::Empty => {}
+2o5maJib2LTjJEfQ3oCJ4g PopRes::Busy => {}
+j9puHgaNvpb1sY_XsgqlVw ```
+nM0JCnh8XCY9NYdz3k_vFQ `IntrusiveMpsc::new` 在堆上分配一个 stub 节点。`push` 以一次 `swap` 链接节点；`try_pop` 在生产者尚未完成链接时返回 `PopRes::Busy`，`drain_batch(limit, on_item)` 对 `Busy` 自旋，并在单消费者约束下批量出队后返回数量。
+MsI_JeZW2Oie8ZuprjTV_w # 唤醒、退避与停车
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
+YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
+HIiD7C5B27FxJMZw8iC2Lg // 发送方：目标已醒时返回 true，无需系统调用；在途唤醒未落定则自己发起系统调用
+7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
+pa0-0XRp-D_D0weh9zmbqA // 目标循环：发布 IDLE，返回是否存在与之竞争的唤醒
+FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
+GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
+GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
+5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
+j_qyLVF8iReDfcJrhivfcg backoff.spin();
+v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
+j9puHgaNvpb1sY_XsgqlVw ```
+w1TAGOzXwnZ_la_mUZp3FQ `AwakeFlag` 的 `new` 返回 `AWAKE` 状态；`set_awake` 清除待处理通知，`reset_to_idle` 在入睡前发布 `IDLE`。`mark_notified` 记录唤醒并报告本次是否需要系统调用：目标清醒时返回真；只有 `NOTIFIED` 位时说明另一发送方的调用仍在途，先有界自旋让出等待它落定，若目标转为 `AWAKE` 则视为已送达，若认领被撤回则重新认领并返回假，由调用方发起系统调用。
+k91EaYxzGl45QqjUAMpEHA `BackoffCfg::new(spin_limit, yield_limit)` 指定预算；`Backoff::new` 使用当前全局配置，`with_cfg` 使用显式配置，`with_profile` 接收 `HardwareProfile` 推导出的自旋与让出深度，`for_selector_wait` 用于选择器阻塞等待。`spin`、`snooze`、`yield_now` 推进序列，`is_done` 报告预算耗尽，`reset` 重新开始。`set_cfg` 覆盖进程级配置，`active_cfg` 返回生效配置。
+8Gsn-6sdXu7hhCdorRb2ag `hio_queue::park` 模块的 `wait`、`wait_timeout`、`wake_one`、`wake_all` 操作 `AtomicU32`。`Doorbell` 提供 `arm`、`ring`、`disarm`、`is_armed`、`wait_if_armed` 与 `park_until`。
+m1CWwJPyiWOyuMULWaxp5g # 原始队列接口
+Nw6J2r5cYFpAfXBXCmvsdA `RawQueue` 定义 `Item` 与 `IS_BOUNDED`，并提供以下方法：
+isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`：从指针移动一个元素，成功时所有权转移给队列。
+TxYObgDYSbYkuiqQghbHYA `try_push`、`try_push_one`：按值压入，失败时返回原值。`try_push_one` 只探测一次：满环立即失败，不运行阻塞发送端的满环宽限自旋，供异步发送与 `try_send` 自行掌握重试预算。
+LzS8InVthPeBy3L6S9Y5FQ `try_pop`、`try_pop_final`、`try_pop_cached`：弹出元素；后两者供等待与选择路径复查。
+aZUvjrtkzEi9V72hWSppUQ `len`、`cap`、`is_empty`、`is_full`：查询长度与容量，无界队列的 `cap` 返回 `None`。
+S_azQsyOUcz7MRd_SyTz-A `RawSelectQueue` 增加 `Token` 与 `CLAIM_ON_SELECT`，并提供：
+QbQrpd9GS7D0VQ87lpYSvg `try_select`：尝试选取下一个可读元素并返回 token；`CLAIM_ON_SELECT` 为 true 时同时占槽。
+CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`：按 token 移出元素。
+lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`：丢弃未读取的占槽 token；`CLAIM_ON_SELECT` 为 true 时需要调用。
+irMKR0ncMBPY3rnYqDNBsA `MpmcRing`、`OneMpmc` 与 `MpmcSeg` 的 `CLAIM_ON_SELECT` 为 true，其余实现为 false。
+E8IpDHumo96zJFQHb4cLGg `CachePad<T>` 将值按缓存行对齐，`CachePad::new` 构造，`into_inner` 取出内值。
+KAop39cUmpLVmlRreNzxxQ # 跨进程等待
+gOauYmQtpC9GdJzQTtJctw `OsSharedPark` 实现 `hio_trait::SharedPark` 的 `wait_u32`、`wake_one` 与 `wake_all`。macOS 通过 `dlsym` 解析 `os_sync_wait_on_address`，Linux 使用 `FUTEX_WAIT_BITSET` 与单调时钟截止时间，Miri 使用进程内表；其他系统返回 `Unsupported`。
+GtUmSMgoGOEdtAck93pusg `ShmParkTable<BUCKET>` 是位于共享区头部的等待计数表，含 `magic`、`region_hash` 与 `wait_cnt_li`，`init_in_place(region_hash)` 完成初始化。每个桶的字把轮转 epoch 放在高 16 位、当前 epoch 的等待计数放在低 16 位，`waiter_epoch` 与 `waiter_count` 分别读取两半，`pack_waiter(epoch, cnt)` 按该布局打包。Windows 的跨进程等待按 `epoch & 15` 轮转 16 个命名信号量，同一桶内不同地址不会互相窃取唤醒。
+JwHDj540VntLoijaK_d3jw `ShmParkCtx { table, base_addr }` 绑定等待表与当前进程的映射基址，`rel_offset` 把原子地址换算为映射内偏移。
+_ejFWkbEj8aokYfffx1nAw # 共享内存环与分页结构
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+-oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
+IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
+d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
+wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
+eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
+ZU3penm_nELaNF-FCz9O_A let cap = 64;
+M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
+5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
+Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
+JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+j9puHgaNvpb1sY_XsgqlVw ```
+htGjTzBRBS41BdcFsnX3EA `ShmSpscRing` 与 `ShmMpscRing` 的共享区基址至少按 128 字节对齐，`ShmRingHdr`、`ShmProducerLine`、`ShmConsumerLine` 分别位于偏移 0、128、256。两个环与 `ShmPagedSlab` 的元素类型都要求 `Copy`。
+j-DKjEHAXrmVCi8GErL3Zg 构造与附加：
+h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` 返回精确字节数。
+uQM23OMDUGQonP6dmxnrkw `init_in_slice` 在可写切片内初始化。
+xQ5NUF-uschicP7TOuAjew `unsafe init_raw` 在原始映射指针上初始化。
+vHEWWKl7wObythipXETOQg `unsafe attach_raw` 与 `unsafe attach_shm` 在已初始化映射上附加；`attach_shm` 接收 `hio_trait::ShmRegion`。
+nVrd8WyE5Xvkn91SQ0KPvQ `ShmSpscRing` 提供 `try_push`、`push_batch`、`try_pop`、`pop_batch`、`len`、`is_empty`、`is_full`、`cap`。`ShmMpscRing` 提供 `try_push`、`try_pop`、`len`、`is_empty`、`cap`。
+MbHZkcpjwoxAMaYX5k32gw SPSC 环隔离生产者与消费者状态，适合每个工作进程 PID 使用一个环。MPSC 环假定生产者互信：生产者在认领 `tail` 后、发布 `slot.turn` 前崩溃时，消费者会停在该未完成槽。
+TnFP8gJVtn89DjFbij1JNA `ShmPagedSlab` 在固定预映射区内分配槽，提供 `required_byte_len(page_cnt, slot_per_page)`、`init_in_slice`、`unsafe init_raw`、`unsafe attach_raw`、`capacity`、`alloc`、`update`、`free`、`try_read_snapshot` 与 `for_each_live`。
+83I6jRkuDjO8NhQ1G5LffQ 槽状态由 `TAG_FREE`、`TAG_WRITING`、`TAG_LIVE`、`TAG_RETIRED` 标记，代际达到 `GEN_MAX` 后永久退休。`ShmHandle` 打包页号、槽号与代际，提供 `new`、`page_idx`、`slot_idx`、`r#gen`、`to_u64` 与 `from_u64`。
+EjnidtJY5gXprG_a092VBg `ShmError` 包含 `BadMagic`、`VersionMismatch`、`KindMismatch`、`LayoutMismatch`、`Unaligned`、`BufferTooSmall`、`InvalidCap` 与 `SlabFull`。`ShmSlabHdr` 与 `ShmSlabSlot` 是导出的 slab 头与槽结构。
+@README.md/en/x8ZvszCWq9OBUoYT8FGK_Q
+MsZGREEDSnPBqhH4jgd5UQ # hio_queue
+_eV1rMYqiQwlw9NXR1fu5A Lock-free queues and cross-process shared-memory components for the hio runtime. Provides bounded rings, capacity-1 handoffs, unbounded segmented queues, intrusive linked lists, plus rings and paged slabs on shared-memory mappings. The wake side offers a three-state flag, topology-aware backoff, in-process address wait, and cross-process futex / wait-on-address drivers.
+-BSGNvFqxLmnCq2YFzvTTA Queues use only atomic operations and platform syscalls; no global locks are held. In-process rings, single-slot, and segmented queues all conform to the `RawQueue` interface, so selector and wait logic need not distinguish concrete queue types.
+hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Core Features
+6GvQUbtKt7PHdgECvqGlIg Cache-line isolation: `CachePad` aligns to the target architecture's cache line (128 bytes on x86_64, aarch64, arm64ec, powerpc64), placing producer and consumer cursors on separate lines to avoid false sharing.
+LizS6j-hacd4f9g92L4KSA Bounded rings: The slot arrays in `SpscRing`, `MpscRing`, and `MpmcRing` are laid out to the logical capacity; ticket numbers skip unused tail positions each lap, and producers never read the consumer cursor on the fast path. `SpscRing` and `LazySpscRing` support batch push and pop; `MpscRing` supports batch pop; `LazySpscRing` defers slot-memory allocation until the first write.
+gduAK2C_L1wLIZwsuDs0SA Single-slot handoff: `OneSpsc` uses a single slot with an atomic state word; `OneMpsc` and `OneMpmc` use dual slots with ticket numbers. Logical capacity is fixed at 1, storage is inline, and no heap allocation is made.
+ul0S-96pTLEnp87mueS07w Segmented queues: `SpscSeg`, `MpscSeg`, and `MpmcSeg` have unbounded capacity. SPSC and MPSC blocks are 128 slots; MPMC blocks are 63 slots. Fully-read blocks enter a spare pool, so the allocator is not called repeatedly in steady state. Each MPMC slot carries `WRITE`, `READ`, and `DESTROY` states; the last reader reclaims the entire block. Producers claim ticket numbers via CAS; the producer of the last available slot installs the successor block before writing the value, and consumers only pick up published slots, so a slow producer searching for a block will not skip past an already-reclaimed block. Unbounded MPMC additionally offers `MpmcShardSeg`, sharded by producer thread: 16 independent `MpmcSeg` lanes each retain the full reclaim protocol, so producers and consumers no longer contend on the same ticket line; consumers scan only used lanes via a `used` bitmap. Shard lanes are installed on demand, each caching only 1 / 2 spare blocks; an empty-channel `MpscShardSeg` / `MpmcShardSeg` occupies roughly 1.2 KB / 0.9 KB (`u64` payload), and a single-lane `SegFifo` roughly 2.0 KB / 1.4 KB. Unused lanes allocate no message blocks; each active lane allocates its lane shell and first block only on first send (under `u64`, shell = 512 bytes, block = 2072 / 1024 bytes).
+Z1hlMeQzgEiF0WamDEC9WQ Intrusive MPSC: `IntrusiveMpsc` embeds `MpscNode` in application objects; enqueuing is a single `swap`, dequeuing returns `PopRes::Item`, `PopRes::Empty`, or `PopRes::Busy`, and `drain_batch` processes nodes in batches.
+0InxCG5i42U58syONJWf5Q Wake flag: `AwakeFlag` maintains three states: `IDLE`, `NOTIFIED`, `AWAKE`. `mark_notified` returns immediately when the target is already awake; if another sender's wake is still in flight, it waits for that claim to settle—if the claim is retracted, it re-claims and issues the syscall. `reset_to_idle` returns any wake racing with sleep, preventing lost wakes.
+JICTkZt9SPXIgsUG1ipkfA Unified sleep gate: `SleepGate` co-locates gate state, cache-line padding, and the `light_barrier` / `heavy_barrier` pair, shared by selector, runtime core, and UI loops. States are `IDLE`, `ARMED`, `PENDING`, `SIGNALED`: after claiming, the gate parks in `PENDING`; it advances to `SIGNALED` only on successful wake and reverts to `ARMED` on failure—so an observer seeing an in-flight claim waits for it to settle rather than treating an undelivered wake as already notified. `AwakeFlag` retracts the `NOTIFIED` bit when a wake fails, so a retry is not blocked by its own previous mark.
+7sksLi4D9jHt-Fhu1MPiLA One-shot handoff: `oneshot` publishes value and wake in a single `fetch_or`; the receiver can take it with one read. Supports blocking, async, timeout, and cancellation.
+FnEyjpFCSnf8gzxhtz4aIw Backoff and parking: `Backoff` and `BackoffCfg` advance through two-tier budgets of spin and yield; defaults are chosen by architecture and available CPU count, and `set_cfg` can override the global configuration. The `park` module provides in-process `wait`, `wait_timeout`, `wake_one`, `wake_all`, plus a `Doorbell` with paired asymmetric barriers.
+qicjRmPPYLBL-LVVzHnsnw Raw queue interface: `RawQueue` unifies push, pop, length, and capacity queries; `RawSelectQueue` uses `try_select` to obtain a token and `read_token` to move an element—MPMC implementations claim a slot during the select phase.
+aBz8LuzplbZCt8ulPGMjpw The layout fingerprint of the shared-memory header is computed with a local FNV-1a; shared rings and slabs use no hashing library. `ihash` is used only for the Windows named-semaphore wait-table cache.
+aW42CbJNd_MBDO3qvr9aLw Cross-process wait: `OsSharedPark` implements `SharedPark` from [hio_trait](https://atomgit.com/net3/hio/blob/main/trait/src/shm.rs). macOS uses `os_sync_wait_on_address`; Linux uses `FUTEX_WAIT_BITSET` with a monotonic-clock deadline. `ShmParkTable` and `ShmParkCtx` place the wait-count table inside the shared mapping and convert addresses to offsets relative to the mapping base.
+gdDuKwV_2tFm4gM2Xz-0Rw Shared-memory rings and slab: `ShmSpscRing` and `ShmMpscRing` represent internal pointers as byte offsets relative to the mapping base, so they can be attached at different virtual addresses in different processes; `ShmPagedSlab` provides snapshot reads via fixed pages, bitmaps, and generational seqlocks.
+CKU7q6XlSFSJfryah5zwWg # Feature Gates
+adFzWRQJ8RMu4KWsqiFK0A | Feature   | Enables                           | Added capability                                                                                                     |
+Sc532Xh-JjwqXnQb7cuNcQ | `default` | `std`, `shm`                      | Enables both of the following                                                                                        |
+X_7OUADH0DcT6NNmOkKh-Q | `std`     | `hio_trait/std`, `thiserror?/std`, `libc`, `ihash` (Windows only) | In-process address wait and doorbell (`park`, `Doorbell`, `OsSharedPark`), one-shot handoff `Oneshot`, `ShmError` to `std::io::Error` conversion, and CPU-count-probed backoff configuration; Windows named-semaphore wait table uses `ihash` |
+YBHU-avLe0heAShfQX2BCA | `shm`     | Pulls in `thiserror` | `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmError`, `ShmSlabHdr`, and `TAG_LIVE` / `TAG_RETIRED` / `GEN_MAX` constants |
+yU-QRor7Fdq7BOu4Jokrlw With `std` disabled (`--no-default-features`), the entire crate compiles as `#![no_std]` + `alloc`: in-process rings, single-slot queues, segmented queues, intrusive MPSC, `Backoff`, `AwakeFlag`, and `ShmParkTable`/`ShmParkCtx` remain available; the yield phase of backoff degrades to `core::hint::spin_loop()`, and barriers use pure hardware `fence` instructions. `park`, `Doorbell`, `OsSharedPark`, and `std::io::Error` conversion are removed. Disabling `shm` as well removes shared-memory rings, shared-memory slab, `ShmError`, and the `thiserror` dependency, leaving no `std`, `libc`, or `windows-sys` in the dependency tree.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+kHram68JqkttiWBQmvb73w Only externally path-referenced implementations retain `pub mod` (`backoff`, `barrier`, `park`, `spin_stats`); all other modules are private, and public items are re-exported flatly from the crate root.
+sAI4tzB5MoRmZ5UPyAJMuQ `src/lib.rs`: module declarations, feature gates, and public re-exports.
+r-O4dcTjpfR8zIskSxzIbA `src/raw.rs`: `RawQueue` and `RawSelectQueue` traits.
+bXdzJFtbRHVEn8pDKMNpVA `src/pad.rs`: cache-line-aligned wrapper `CachePad`.
+oVDhil-tKgDdie4CGFkQnQ `src/lap.rs`: ticket arithmetic and slot indexing for bounded rings.
+tiUaT-7zQW0MoRzNraruaw `src/spsc_ring.rs`: bounded SPSC ring and lazy-allocation variant.
+F4ujbQ6FFXBuDuBKc6oS_w `src/mpsc_ring.rs`: bounded MPSC ring.
+lLqu_AdvqsmJv4xacYTAjA `src/mpmc_ring.rs`: bounded MPMC ring.
+f6Jxdl5pAT8GagpWjVxTAA `src/one.rs`: capacity-1 SPSC, MPSC, and MPMC queues.
+t80i8Zv7Xo3vbRdIPrU0UA `src/seg_spsc.rs`: unbounded SPSC segmented queue.
+OuGPNTLuuSt04iZOaHwH4w `src/seg_mpsc.rs`: unbounded MPSC segmented queue, single ticket chain, global FIFO across producers.
+yhHDBtwEJjE8F3BXH5HbIg `src/seg_shard.rs`: shared lane machinery for MPSC and MPMC sharded queues: per-thread lane cache, 16-slot lazy-install table, first-install contention, spare-block reclamation, bitmap scanning, and destruction (`std` feature).
+tbXfK3vEJfx1TJ1Tvh0sgg `src/seg_mpsc_shard.rs`: unbounded MPSC sharded-by-producer-thread variant, 16 independent `MpscSeg` lanes; FIFO within a thread, unordered across threads (`std` feature).
+HRiqkGidXzSa7fIYqVuhPA `src/seg_mpmc.rs`: unbounded MPMC segmented queue, single ticket chain, global FIFO across producers.
+2J5OoAO2Rw0A_9ABG-tpEg `src/seg_mpmc_shard.rs`: unbounded MPMC sharded-by-producer-thread variant, 16 independent `MpmcSeg` lanes; consumers scan all lanes; FIFO within a thread, unordered across threads (`std` feature).
+Axq-JBcAEgSxw06PpHgDjg `src/intrusive.rs`: intrusive MPSC queue and node.
+rd9ms9uMQpwVxeAOdwggQA `src/awake.rs`: three-state wake flag.
+MaplDoztGxqdGk32cAfbQQ `src/sleep_gate.rs`: sleep gate `SleepGate` with in-flight claim state `PENDING`.
+OLn4W6mv_7HzDN2MSLyaRw `src/oneshot.rs`: one-shot single-value handoff `OneshotTx`, `OneshotRx`, and `oneshot` (`std` feature).
+iBRPjZytA2Q8NUcHtKybPQ `src/backoff.rs`: spin-and-yield backoff.
+a7kxPXvZSyYqO-kQnYdFZw `src/park.rs`: in-process address wait, wake, and doorbell (`std` feature).
+o022ity5ziQy7YnPw7gnrg `src/barrier.rs`: memory barriers at wake boundaries. `light_barrier` / `heavy_barrier` form an asymmetric pair (on Linux with expedited `membarrier` registered, the hot path uses zero hardware fences; on Windows, `compiler_fence` + cold-path `FlushProcessWriteBuffers`). `sc_fence` is the single hard fence for the symmetric SC protocol. `light_barrier_free` reports whether the light half of the local asymmetric protocol is free of hardware fences (callers use this to pick between the two protocols).
+zP6dywHULRoLZ1XqSmqltQ `src/park_shared.rs`: cross-process `SharedPark` driver (`std` feature) and the shared wait table available without `std`.
+xHYXHFSy4jYQ3B38xcr0Iw `src/shm_ring.rs`: shared-memory SPSC and MPSC rings (`shm` feature).
+8EWjIZPMYgCq9F4qD3tNJg `src/shm_slab.rs`: shared-memory paged slab (`shm` feature).
+0_AngkkOlt5HBIBz8LSznQ `src/error.rs`: `ShmError` (`shm` feature).
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
+ApYZKlrDH6Hw_4UWBS4r6Q All in-process rings, single-slot, and segmented queues implement `hio_queue::RawQueue`. After importing the trait, use `try_push` and `try_pop`. `LazySpscRing` implements only `RawQueue`; the remaining bounded rings, single-slot queues, and segmented queues also implement `RawSelectQueue` for two-phase selector retrieval.
+lBoppsNMeME6pA4pZ3dNaA # Bounded Rings
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+tOg1ypO24BpO2HsjvlaD9w use hio_queue::{RawQueue, SpscRing};
+PhYuP3gua9Ja15AIkdAb-g let ring = SpscRing::new(64);
+FytDwSV5Cm9n96bube97Zg ring.try_push(1_u32).unwrap();
+JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+-B-oFfP6_35m_TmULKXZEQ let mut src = vec![2_u32, 3];
+IJr6Vs6aElSBA1lMq7zvFQ assert_eq!(ring.push_batch(&mut src), 2);
+j9puHgaNvpb1sY_XsgqlVw ```
+G8MU-1RVufHQKzouRdc5Sg `SpscRing::new(cap)`, `LazySpscRing::new(cap)`, `MpscRing::new(cap)`, `MpmcRing::new(cap)` create queues with logical capacity `cap`.
+3i_dN9HbQWDBeWtgMPsA3Q `SpscRing` and `LazySpscRing` provide `push_batch` and `pop_batch`; `MpscRing` provides `pop_batch`. `LazySpscRing` does not allocate the slot array before the first write; `is_allocated` reports that state.
+D6AJDwDGRnhHKJQnOIDqBw `MpscRing` and `MpmcRing` publish elements with a `Release` slot stamp paired with asymmetric barriers (light barrier on the producer side, heavy barrier on the parked side), coordinating with the selector's empty-queue probe. The consumer side of `MpscRing` only writes its own cached word—no CAS.
+38qE-9s11wMBSvBSm5lMpw # Single-Slot Handoff and Segmented Queues
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Z-j60xD3SV7kKYdmp2CIdA use hio_queue::{OneSpsc, RawQueue, SpscSeg};
+VRtO9a-DQYKYDNmPtrNUmg let one = OneSpsc::new();
+sSciejzwLok1WvWzp75l4g one.try_push(1_u32).unwrap();
+kVQF_q6L-kNkJhGfWFG-SA let seg = SpscSeg::new();
+ZtZFAMVdCQeGqNWMORNifg seg.push(2_u32);
+MyF_le6ywheLStHXNmw9mQ assert_eq!(seg.try_pop(), Some(2));
+j9puHgaNvpb1sY_XsgqlVw ```
+HJILWfcCEt9ZiiYhG8-y_A `OneSpsc::new()`, `OneMpsc::new()`, `OneMpmc::new()` take no capacity argument; logical capacity is fixed at 1, with state and slot inline in the struct.
+0wZVCVKQXS85X4XYveF3gw `SpscSeg::new()`, `MpscSeg::new()`, `MpmcSeg::new()` create unbounded queues. `push` does not return failure; `trim_spare` frees blocks from the spare pool and returns the count. Spare-block counts are 1, 8, and 4 for the three queue types respectively.
+Q1KKKKLPEzBlwJzVt2IUdw # Intrusive Queue
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+nd2QkNwOz3Cb1wNybymBSg use core::ptr::NonNull;
+-C0VEaLiyd8IRbEZLca8bQ use hio_queue::{IntrusiveMpsc, MpscNode, PopRes};
+QpRIgkSkiXWZAV8gjd2d-g let queue = IntrusiveMpsc::new();
+0J_XOs3Zt8uMYCElafQwEw let mut node = MpscNode::new();
+LOLgMh1sE-HacpLCnn5yGQ // SAFETY: node is exclusive and its address remains valid until dequeued
+bzxpScxbroRNcMnT-d8meg unsafe { queue.push(NonNull::from(&mut node)) };
+J9EZrntIf_QMUt4DVD2AEQ match unsafe { queue.try_pop() } {
+UiQ85uABUTvJdsy2sPqIUA PopRes::Item(_) => {}
+u8GKWOELvvZSn8hmAqD2kg PopRes::Empty => {}
+2o5maJib2LTjJEfQ3oCJ4g PopRes::Busy => {}
+j9puHgaNvpb1sY_XsgqlVw ```
+nM0JCnh8XCY9NYdz3k_vFQ `IntrusiveMpsc::new` allocates a stub node on the heap. `push` links the node with a single `swap`; `try_pop` returns `PopRes::Busy` when the producer has not yet finished linking, and `drain_batch(limit, on_item)` spins on `Busy` and, under the single-consumer constraint, batch-dequeues and returns the count.
+MsI_JeZW2Oie8ZuprjTV_w # Wake, Backoff, and Parking
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+UcWDuW6RGvXCh8cl26ib-A use hio_queue::{AwakeFlag, Backoff, BackoffCfg};
+YaCvDdyPl0K-48G6Qg8TgQ let flag = AwakeFlag::new();
+HIiD7C5B27FxJMZw8iC2Lg // Sender side: returns true when the target is already awake (no syscall needed); if an in-flight wake has not settled, the sender issues the syscall itself
+7W8bwQfYlG7Mb7O_SaOXuw let already_awake = flag.mark_notified();
+pa0-0XRp-D_D0weh9zmbqA // Target loop: publishes IDLE; returns whether a competing wake is in flight
+FkA_eB-3jL_s0UR038OMGA let raced = flag.reset_to_idle();
+GsCVYN2gg3L8oZOPrbNLVA assert!(already_awake);
+GTjpz7bBBnuZ64RmTXiqZA assert!(raced);
+5nufXmbDljYHkGEozgjgKQ let mut backoff = Backoff::with_cfg(BackoffCfg::new(6, 10));
+j_qyLVF8iReDfcJrhivfcg backoff.spin();
+v9KhaJWIp1HWle5DlN6lsQ backoff.snooze();
+j9puHgaNvpb1sY_XsgqlVw ```
+w1TAGOzXwnZ_la_mUZp3FQ `AwakeFlag::new` returns the `AWAKE` state; `set_awake` clears pending notifications, and `reset_to_idle` publishes `IDLE` before sleeping. `mark_notified` records the wake and reports whether a syscall is needed this time: it returns true when the target is already awake. If only the `NOTIFIED` bit is set, another sender's call is still in flight—the caller spins with a bounded yield until it settles; if the target transitions to `AWAKE`, the wake is considered delivered; if the claim is retracted, the flag re-claims and returns false, leaving the caller to issue the syscall.
+k91EaYxzGl45QqjUAMpEHA `BackoffCfg::new(spin_limit, yield_limit)` sets the budgets. `Backoff::new` uses the current global configuration, `with_cfg` takes an explicit configuration, `with_profile` accepts spin and yield depths derived from a `HardwareProfile`, and `for_selector_wait` is for selector blocking waits. `spin`, `snooze`, and `yield_now` advance the sequence; `is_done` reports budget exhaustion; `reset` restarts. `set_cfg` overrides the process-level configuration; `active_cfg` returns the effective configuration.
+8Gsn-6sdXu7hhCdorRb2ag `wait`, `wait_timeout`, `wake_one`, and `wake_all` in the `hio_queue::park` module operate on `AtomicU32`. `Doorbell` provides `arm`, `ring`, `disarm`, `is_armed`, `wait_if_armed`, and `park_until`.
+m1CWwJPyiWOyuMULWaxp5g # Raw Queue Interface
+Nw6J2r5cYFpAfXBXCmvsdA `RawQueue` defines `Item` and `IS_BOUNDED`, and provides the following methods:
+isYM285BJj-r1rKrW_wjiw `unsafe try_push_ptr`: moves an element from a pointer; on success, ownership transfers to the queue.
+TxYObgDYSbYkuiqQghbHYA `try_push`, `try_push_one`: push by value; on failure the original value is returned. `try_push_one` probes only once: a full ring fails immediately without running the blocking-sender's full-ring grace spin, leaving retry-budget control to async senders and `try_send`.
+LzS8InVthPeBy3L6S9Y5FQ `try_pop`, `try_pop_final`, `try_pop_cached`: pop an element; the latter two serve the wait and select paths for re-checking.
+aZUvjrtkzEi9V72hWSppUQ `len`, `cap`, `is_empty`, `is_full`: query length and capacity; `cap` returns `None` for unbounded queues.
+S_azQsyOUcz7MRd_SyTz-A `RawSelectQueue` adds `Token` and `CLAIM_ON_SELECT`, and provides:
+QbQrpd9GS7D0VQ87lpYSvg `try_select`: attempts to select the next readable element and returns a token; when `CLAIM_ON_SELECT` is true, it also claims the slot.
+CjcoCcpRT3VUgqUj5b8Zag `unsafe read_token`: moves out the element identified by the token.
+lZjtXi79c4ASlRhb35zbcw `unsafe drop_token`: discards an unread slot-claiming token; must be called when `CLAIM_ON_SELECT` is true.
+irMKR0ncMBPY3rnYqDNBsA `CLAIM_ON_SELECT` is true for `MpmcRing`, `OneMpmc`, and `MpmcSeg`; false for all other implementations.
+E8IpDHumo96zJFQHb4cLGg `CachePad<T>` aligns a value to a cache line; `CachePad::new` constructs it, and `into_inner` extracts the inner value.
+KAop39cUmpLVmlRreNzxxQ # Cross-Process Wait
+gOauYmQtpC9GdJzQTtJctw `OsSharedPark` implements `wait_u32`, `wake_one`, and `wake_all` from `hio_trait::SharedPark`. macOS resolves `os_sync_wait_on_address` via `dlsym`; Linux uses `FUTEX_WAIT_BITSET` with a monotonic-clock deadline; Miri uses an in-process table; other systems return `Unsupported`.
+GtUmSMgoGOEdtAck93pusg `ShmParkTable<BUCKET>` is the wait-count table at the header of the shared region, containing `magic`, `region_hash`, and `wait_cnt_li`; `init_in_place(region_hash)` completes initialization. Each bucket word stores the rotating epoch in the high 16 bits and the wait count for the current epoch in the low 16 bits; `waiter_epoch` and `waiter_count` read the respective halves, and `pack_waiter(epoch, cnt)` packs into that layout. Windows cross-process wait rotates 16 named semaphores by `epoch & 15`, so different addresses in the same bucket cannot steal each other's wakes.
+JwHDj540VntLoijaK_d3jw `ShmParkCtx { table, base_addr }` binds the wait table to the current process's mapping base; `rel_offset` converts an atomic address to an offset within the mapping.
+_ejFWkbEj8aokYfffx1nAw # Shared-Memory Rings and Paged Structures
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+-oZ947kVn3HG0NXES-CXlQ use core::mem::MaybeUninit;
+IGYtdRiWM2Woq3GcImk20A use hio_queue::ShmSpscRing;
+d6ONIr--UJPlj8KeWKLscw #[repr(align(128))]
+wUqUnrKjPaUACakLlwIvSA struct Buf([MaybeUninit<u8>; 4096]);
+eBN8U7sz-aqiShaFZQ1Puw let mut buf = Buf([MaybeUninit::uninit(); 4096]);
+ZU3penm_nELaNF-FCz9O_A let cap = 64;
+M6JuWtjqezFZ8YBy7E-z3w assert!(ShmSpscRing::<u64>::required_byte_len(cap).unwrap() <= buf.0.len());
+5RRaymm7ok98dVosoW0idA let ring = ShmSpscRing::<u64>::init_in_slice(&mut buf.0, cap).unwrap();
+Q0h_9mNPiZrjwUjgROf4NQ ring.try_push(1_u64).unwrap();
+JCF1g_pfI1Y4qUDJV8F7xg assert_eq!(ring.try_pop(), Some(1));
+j9puHgaNvpb1sY_XsgqlVw ```
+htGjTzBRBS41BdcFsnX3EA The shared-region base for `ShmSpscRing` and `ShmMpscRing` must be at least 128-byte aligned; `ShmRingHdr`, `ShmProducerLine`, and `ShmConsumerLine` are at offsets 0, 128, and 256 respectively. Element types for both rings and for `ShmPagedSlab` require `Copy`.
+j-DKjEHAXrmVCi8GErL3Zg Construction and attachment:
+h-cimum3JmhDUOo3_VeCoQ `required_byte_len(cap)` returns the exact byte length.
+uQM23OMDUGQonP6dmxnrkw `init_in_slice` initializes within a writable slice.
+xQ5NUF-uschicP7TOuAjew `unsafe init_raw` initializes on a raw mapping pointer.
+vHEWWKl7wObythipXETOQg `unsafe attach_raw` and `unsafe attach_shm` attach to an already-initialized mapping; `attach_shm` accepts a `hio_trait::ShmRegion`.
+nVrd8WyE5Xvkn91SQ0KPvQ `ShmSpscRing` provides `try_push`, `push_batch`, `try_pop`, `pop_batch`, `len`, `is_empty`, `is_full`, and `cap`. `ShmMpscRing` provides `try_push`, `try_pop`, `len`, `is_empty`, and `cap`.
+MbHZkcpjwoxAMaYX5k32gw SPSC rings isolate producer and consumer state, making it suitable to use one ring per worker-PID. MPSC rings assume producer trust: if a producer crashes after claiming `tail` but before publishing `slot.turn`, the consumer will stall at that unfinished slot.
+TnFP8gJVtn89DjFbij1JNA `ShmPagedSlab` allocates slots within a fixed pre-mapped region and provides `required_byte_len(page_cnt, slot_per_page)`, `init_in_slice`, `unsafe init_raw`, `unsafe attach_raw`, `capacity`, `alloc`, `update`, `free`, `try_read_snapshot`, and `for_each_live`.
+83I6jRkuDjO8NhQ1G5LffQ Slot states are tagged with `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE`, and `TAG_RETIRED`; when the generation reaches `GEN_MAX` the slot is permanently retired. `ShmHandle` packs page index, slot index, and generation, providing `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64`, and `from_u64`.
+EjnidtJY5gXprG_a092VBg `ShmError` includes `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap`, and `SlabFull`. `ShmSlabHdr` and `ShmSlabSlot` are the exported slab header and slot structures.
+$tiASj4iW4FAjZMR4gDkaDg
+vELuN2kUs3WcwzOq7ec7ow hio_queue 覆盖 9 个可对比场景，几何平均加速比 ×1.4。
+0bVEeC_YYJG_gV0QSRLajA ![hio_queue 相对各竞品的几何平均加速比](https://x-0.kdns.fr/QUZsFeCk0OLnJ7JQkkCIEIcTaAsEQIClcfRT8TMMRcg)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+S6VfdcLWWAcpVOFCMpBy0Q | crossbeam | 8 | 1.5 |
+C46AVhUeBN0i_vuINOXE-g | rtrb | 2 | 0.8 |
+C8_FC27YTxvt4nFX1UzWKw 大于 1 表示 hio 更快。明细如下。
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+9K3Tsw9368H0v7quae1b3w | queue/mpmc_round_b1024 | hio-mpmc | 20.2 | crossbeam | 20.7 | 1 |
+j0uTAt89K-VYzHsSTMBuGQ | queue/mpmc_seg_round | hio-mpmc-seg | 41.7 | crossbeam-seg | 52.8 | 1.3 |
+4bzhfqYAJ6fsrPU09SwJ5g | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,891,135 | crossbeam-seg | 5,233,004 | 0.8 |
+LeQlm5LRpnv6zDzXt8Vw1A | queue/mpmc_xthread4_b1024 | hio-mpmc | 8,424,621 | crossbeam | 6,700,482 | 0.8 |
+gH8BVBcaU4lVgktKZrSRsw | queue/one_round | hio-one | 2.1 | crossbeam | 20.7 | 10.1 |
+oz5xu0HJFSSQUP2C8Lo9jA | queue/spsc_round_b1024 | hio-spsc | 5.2 | rtrb | 5.2 | 1 |
+hRj6eG2dh4NRPKoyZj9kYQ | queue/spsc_seg_round | hio-spsc-seg | 3.9 | crossbeam-seg | 52.9 | 13.6 |
+Rkb9bm6M-ZJpVxTSNnycNw | queue/spsc_seg_xthread | hio-spsc-seg | 1,044,063 | crossbeam-seg | 3,422,414 | 3.3 |
+27sPl1Xt3AAntW7xMrDe5w | queue/spsc_xthread_b1024 | hio-spsc | 1,041,331 | rtrb | 842,495 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+6TMJVmUEv3sK8woxbgvSQg | queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.3 | 1 |
+NEhcEhbf6KVwTFc6d1d_fg | queue/mpmc_seg_round | hio-mpmc-seg | 28.9 | crossbeam-seg | 32.5 | 1.1 |
+WRIx0IblYmCQX59mIPJOOQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,809,855 | crossbeam-seg | 2,469,190 | 0.9 |
+om_fGYovbnLHJ08KyaBcMA | queue/mpmc_xthread4_b1024 | hio-mpmc | 9,146,637 | crossbeam | 2,514,035 | 0.3 |
+iyQabkkLrg9u5RZBE50QQg | queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.2 |
+pq8l7pLbNo82SWH-c_V58A | queue/spsc_round_b1024 | hio-spsc | 4.2 | rtrb | 4.3 | 1 |
+uAn-lvLQpOHrTkSGdRrS1w | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 32.6 | 8.9 |
+M-2VN4i0VIPaP4ugtNxzIQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,795,919 | crossbeam-seg | 3,913,346 | 2.2 |
+LrIa6l3OQRScHRY83dLyzg | queue/spsc_xthread_b1024 | hio-spsc | 1,235,568 | crossbeam | 1,003,806 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+xGegEGMDHdVt6N5Z0rT9rA | queue/mpmc_round_b1024 | hio-mpmc | 13 | crossbeam | 12.1 | 0.9 |
+_Wr-XZNTf5i0Jjc2mPh1DA | queue/mpmc_seg_round | hio-mpmc-seg | 31 | crossbeam-seg | 33.1 | 1.1 |
+mGIOmhbOFIOs_u0S5AbT3w | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 10,703,947 | crossbeam-seg | 10,319,731 | 1 |
+er7DFZ3nZJ5XwuUKRLlPQw | queue/mpmc_xthread4_b1024 | hio-mpmc | 15,843,168 | crossbeam | 8,733,747 | 0.6 |
+cRN1pjwf9p9m0rvlBFaLMg | queue/one_round | hio-one | 2.8 | crossbeam | 11.8 | 4.2 |
+QeFnpLMUeU4-HnAlpTb8TQ | queue/spsc_round_b1024 | hio-spsc | 6.5 | rtrb | 6.5 | 1 |
+azCd0ctZPJidlMyhImTYkA | queue/spsc_seg_round | hio-spsc-seg | 4.4 | crossbeam-seg | 34.8 | 7.9 |
+dXoAoMFsmkmdlBGy1yoExA | queue/spsc_seg_xthread | hio-spsc-seg | 5,174,448 | crossbeam-seg | 4,494,552 | 0.9 |
+OfT7HBd0BWtv4y41nC5y6A | queue/spsc_xthread_b1024 | hio-spsc | 13,143,991 | crossbeam | 715,523 | 0.1 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+Y0r34EeI0xJQDFORCwR2lA | queue/mpmc_round_b1024 | hio-mpmc | 11.2 | crossbeam | 11 | 1 |
+nTSZkpGOq7tdp6pDq7G-8A | queue/mpmc_seg_round | hio-mpmc-seg | 27.7 | crossbeam-seg | 33.5 | 1.2 |
+i50ShT8zGApVp-JVSQh8mg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,211,268 | crossbeam-seg | 1,983,639 | 0.9 |
+egNOJQ6G4FbGWH07yTFXeQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,283,009 | crossbeam | 644,585 | 0.1 |
+eOzRObxomZ-y_WFjDaKuIQ | queue/one_round | hio-one | 1.5 | crossbeam | 10.9 | 7.2 |
+mIiUedUcjNQUaCf3CnrETw | queue/spsc_round_b1024 | hio-spsc | 3.5 | rtrb | 3.6 | 1 |
+nPQsmFhiWXw_aDw9tx-i9Q | queue/spsc_seg_round | hio-spsc-seg | 3.2 | crossbeam-seg | 33.4 | 10.4 |
+-0hO5zcMwIOuFF8UbfQyxg | queue/spsc_seg_xthread | hio-spsc-seg | 1,131,492 | crossbeam-seg | 1,898,479 | 1.7 |
+TfIRRydXLHKB96IKUaBKOA | queue/spsc_xthread_b1024 | hio-spsc | 2,593,328 | rtrb | 208,293 | 0.1 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+zCkwUSc-awYG52obv3RhKQ | queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.8 | 1 |
+a7aVURBrvsFwp9SOfWlPew | queue/mpmc_seg_round | hio-mpmc-seg | 28.6 | crossbeam-seg | 32.6 | 1.1 |
+8UeGT0Jckuapk0GDMKvcfQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,054,630 | crossbeam-seg | 2,125,487 | 0.7 |
+jHe-EB9vTFUrorFDmyrDXA | queue/mpmc_xthread4_b1024 | hio-mpmc | 8,188,141 | crossbeam | 3,295,631 | 0.4 |
+yTBkLOpIj3IS9RBUgo88LQ | queue/one_round | hio-one | 1.7 | crossbeam | 11.3 | 6.5 |
+xsCBNypyrZO2Smjay5qlHw | queue/spsc_round_b1024 | hio-spsc | 4.8 | rtrb | 4.1 | 0.8 |
+hZ83Txg9K-BmzH5H6C2N0g | queue/spsc_seg_round | hio-spsc-seg | 3.6 | crossbeam-seg | 32.4 | 8.9 |
+29S53uFgcYE6PoDbBNKp3A | queue/spsc_seg_xthread | hio-spsc-seg | 1,139,397 | crossbeam-seg | 3,716,882 | 3.3 |
+zvdDLbrPHclwKLXP_qY2-Q | queue/spsc_xthread_b1024 | hio-spsc | 1,569,915 | crossbeam | 729,347 | 0.5 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+YEwntLDD5Tz2YzrZjwOwVg | queue/mpmc_round_b1024 | hio-mpmc | 31.2 | crossbeam | 32.3 | 1 |
+8qPFi0f1uAgalaUQ-ydRRA | queue/mpmc_seg_round | hio-mpmc-seg | 46.8 | crossbeam-seg | 49.2 | 1.1 |
+_sBtgCd4c6Pt3h0M-uOWpQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,213,451 | crossbeam-seg | 3,262,889 | 0.8 |
+dPmmZhYSqNwzRCfv_ud-xw | queue/mpmc_xthread4_b1024 | hio-mpmc | 4,831,453 | crossbeam | 5,463,895 | 1.1 |
+1hWGY2qk3GFcA9oUGKJJag | queue/one_round | hio-one | 18.4 | crossbeam | 32 | 1.7 |
+HScykz49WBud8YQVFWFeOw | queue/spsc_round_b1024 | hio-spsc | 10.5 | rtrb | 10.8 | 1 |
+vLFDHWIykMDJNDOUVAZQqQ | queue/spsc_seg_round | hio-spsc-seg | 12.3 | crossbeam-seg | 47.1 | 3.8 |
+btTuCOWUUtRJ2C34xetWXQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,694,285 | crossbeam-seg | 4,498,372 | 2.7 |
+fsvY6i3CWKLaAPfDK-ndBA | queue/spsc_xthread_b1024 | hio-spsc | 781,162 | rtrb | 726,362 | 0.9 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+Zgb8RVgpIo8kuU3XaHfPxw | queue/mpmc_round_b1024 | hio-mpmc | 106.4 | crossbeam | 99.7 | 0.9 |
+JT_sNiPlQQxzftBs23BPwA | queue/mpmc_seg_round | hio-mpmc-seg | 172.1 | crossbeam-seg | 188.7 | 1.1 |
+_dHWO7mVM1fqYbS6CT7PMA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,263,021 | crossbeam-seg | 13,162,969 | 1.1 |
+XKownWooODTYtc5LUYm7gg | queue/mpmc_xthread4_b1024 | hio-mpmc | 27,172,604 | crossbeam | 12,555,781 | 0.5 |
+MOrwV07Bv5Fpx5VJwdIEjg | queue/one_round | hio-one | 36.4 | crossbeam | 97.4 | 2.7 |
+i1rVxTGmhwmYU4vHocGH0Q | queue/spsc_round_b1024 | hio-spsc | 51.9 | rtrb | 60.9 | 1.2 |
+fNA6kYQ8rp9eZwlaDWiJCA | queue/spsc_seg_round | hio-spsc-seg | 61.5 | crossbeam-seg | 189.1 | 3.1 |
+0dIjwRF5vFxdUWhkyPK8Jw | queue/spsc_seg_xthread | hio-spsc-seg | 5,337,969 | crossbeam-seg | 12,320,313 | 2.3 |
+JhmDcm9iLVS46t0IRFbo7g | queue/spsc_xthread_b1024 | hio-spsc | 4,800,052 | rtrb | 4,081,719 | 0.9 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+3ueag2AoMoeRMcz07jpfsw | queue/mpmc_round_b1024 | hio-mpmc | 12.1 | crossbeam | 11.8 | 1 |
+jrvV0jmDZh2Y41BkzRMQLA | queue/mpmc_seg_round | hio-mpmc-seg | 16.6 | crossbeam-seg | 15.1 | 0.9 |
+IfmSwlEqCJGME8SmJqfxSQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,404,750 | crossbeam-seg | 1,469,334 | 1 |
+SLlGN6gytOntb7TKfrBXrQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 11,486,500 | crossbeam | 4,165,042 | 0.4 |
+UtSofCQZ-PUtC4w3VvZODA | queue/one_round | hio-one | 8.3 | crossbeam | 15.3 | 1.8 |
+pK4qtT4CL8CdLwNmwmgDmw | queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 4.8 | 1 |
+VQisjUatCQOb_-rWGTp5ug | queue/spsc_seg_round | hio-spsc-seg | 4.7 | crossbeam-seg | 15.1 | 3.2 |
+EOy4szgruS08l4cMzN_mBg | queue/spsc_seg_xthread | hio-spsc-seg | 162,541 | crossbeam-seg | 902,500 | 5.6 |
+ZoCy1TrRbDI2-gSPhwiIZw | queue/spsc_xthread_b1024 | hio-spsc | 210,334 | rtrb | 281,708 | 1.3 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+wlbJFKYpqhyHewqZeDNGng | queue/mpmc_round_b1024 | hio-mpmc | 12.7 | crossbeam | 12.3 | 1 |
+T_UTSE8mELhHJzBI_k_W8g | queue/mpmc_seg_round | hio-mpmc-seg | 18.2 | crossbeam-seg | 16.8 | 0.9 |
+J1u2_-EsG6lIzYXZBYvwmw | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,428,209 | crossbeam-seg | 1,582,625 | 1.1 |
+pde2HbMYyIy5eYIw-fo61A | queue/mpmc_xthread4_b1024 | hio-mpmc | 2,081,166 | crossbeam | 2,264,875 | 1.1 |
+65SLo9BfTJmV8QpL4ltAJw | queue/one_round | hio-one | 8.8 | crossbeam | 16.1 | 1.8 |
+yqhlKqAPSJTG7Wm3E2sV5A | queue/spsc_round_b1024 | hio-spsc | 5.1 | rtrb | 5.3 | 1 |
+cVFH6HMx58cDSqYozpUveg | queue/spsc_seg_round | hio-spsc-seg | 5.1 | crossbeam-seg | 16 | 3.1 |
+WT9EmwGXt4kC4uKSrKOzfg | queue/spsc_seg_xthread | hio-spsc-seg | 170,458 | crossbeam-seg | 1,563,542 | 9.2 |
+wIrF95wbGGDmJy2TsgmXqA | queue/spsc_xthread_b1024 | hio-spsc | 242,250 | crossbeam | 759,750 | 3.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+nBLamfh8hh8-RaEvTZrniA | queue/mpmc_round_b1024 | hio-mpmc | 14.6 | crossbeam | 15.5 | 1.1 |
+WGG1KTqcrBRjKBF-Qbcm_A | queue/mpmc_seg_round | hio-mpmc-seg | 32.2 | crossbeam-seg | 40.1 | 1.2 |
+oVNb5NzTwbsXjCFU01i4lw | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,572,100 | crossbeam-seg | 1,615,300 | 1 |
+2HeCnIL996Wv5W6k05nvgg | queue/mpmc_xthread4_b1024 | hio-mpmc | 987,100 | crossbeam | 1,130,200 | 1.1 |
+wbbiK3UBTJiUgPNBVWD4Zg | queue/one_round | hio-one | 1.4 | crossbeam | 15.2 | 11.2 |
+zxrgTAIMxgU7VN0TwZym8A | queue/spsc_round_b1024 | hio-spsc | 3.7 | rtrb | 4 | 1.1 |
+A61ENMS5e87NQaOV130s2w | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 39.1 | 10.7 |
+dFsfzTOx_TQ0iI9w8uhi7g | queue/spsc_seg_xthread | hio-spsc-seg | 434,700 | crossbeam-seg | 1,647,200 | 3.8 |
+GEVOUlZO1kxmgRade8B3Dw | queue/spsc_xthread_b1024 | hio-spsc | 548,600 | rtrb | 239,000 | 0.4 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+ZZGpzRGxlYTRawf1jfEuFw | queue/mpmc_round_b1024 | hio-mpmc | 62.4 | crossbeam | 63.5 | 1 |
+gpxqTikWXS56zlDjfJUy7Q | queue/mpmc_seg_round | hio-mpmc-seg | 110.4 | crossbeam-seg | 133.2 | 1.2 |
+CKEQD76cAIvrGQTnexBi1w | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,286,100 | crossbeam-seg | 5,208,600 | 1.2 |
+SKpek2-ulUdzzJT92hARLg | queue/mpmc_xthread4_b1024 | hio-mpmc | 3,706,500 | crossbeam | 3,080,800 | 0.8 |
+w5gK3QvpHq0D0ogROnO9hQ | queue/one_round | hio-one | 22.4 | crossbeam | 63.4 | 2.8 |
+aaMedRJfQp9JAWtl-Cq4GQ | queue/spsc_round_b1024 | hio-spsc | 28.9 | rtrb | 34.6 | 1.2 |
+d9OvgzBi9K4yUouq2fF0Vg | queue/spsc_seg_round | hio-spsc-seg | 35.5 | crossbeam-seg | 132.6 | 3.7 |
+bo1GmsN0lngZEqfmRD3SYw | queue/spsc_seg_xthread | hio-spsc-seg | 1,945,600 | crossbeam-seg | 5,009,600 | 2.6 |
+pGupYH0N6cZmoRDTKi2ENQ | queue/spsc_xthread_b1024 | hio-spsc | 4,589,400 | crossbeam | 3,215,100 | 0.7 |
+@bench.md/en/tiASj4iW4FAjZMR4gDkaDg
+vELuN2kUs3WcwzOq7ec7ow hio_queue covers 9 comparable scenarios, with a geometric mean speedup of ×1.4.
+0bVEeC_YYJG_gV0QSRLajA ![Geometric mean speedup of hio_queue vs. each competitor](https://x-0.kdns.fr/QUZsFeCk0OLnJ7JQkkCIEIcTaAsEQIClcfRT8TMMRcg)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+S6VfdcLWWAcpVOFCMpBy0Q | crossbeam | 8 | 1.5 |
+C46AVhUeBN0i_vuINOXE-g | rtrb | 2 | 0.8 |
+C8_FC27YTxvt4nFX1UzWKw A value greater than 1 indicates hio is faster. Details below.
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+9K3Tsw9368H0v7quae1b3w | queue/mpmc_round_b1024 | hio-mpmc | 20.2 | crossbeam | 20.7 | 1 |
+j0uTAt89K-VYzHsSTMBuGQ | queue/mpmc_seg_round | hio-mpmc-seg | 41.7 | crossbeam-seg | 52.8 | 1.3 |
+4bzhfqYAJ6fsrPU09SwJ5g | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,891,135 | crossbeam-seg | 5,233,004 | 0.8 |
+LeQlm5LRpnv6zDzXt8Vw1A | queue/mpmc_xthread4_b1024 | hio-mpmc | 8,424,621 | crossbeam | 6,700,482 | 0.8 |
+gH8BVBcaU4lVgktKZrSRsw | queue/one_round | hio-one | 2.1 | crossbeam | 20.7 | 10.1 |
+oz5xu0HJFSSQUP2C8Lo9jA | queue/spsc_round_b1024 | hio-spsc | 5.2 | rtrb | 5.2 | 1 |
+hRj6eG2dh4NRPKoyZj9kYQ | queue/spsc_seg_round | hio-spsc-seg | 3.9 | crossbeam-seg | 52.9 | 13.6 |
+Rkb9bm6M-ZJpVxTSNnycNw | queue/spsc_seg_xthread | hio-spsc-seg | 1,044,063 | crossbeam-seg | 3,422,414 | 3.3 |
+27sPl1Xt3AAntW7xMrDe5w | queue/spsc_xthread_b1024 | hio-spsc | 1,041,331 | rtrb | 842,495 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+6TMJVmUEv3sK8woxbgvSQg | queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.3 | 1 |
+NEhcEhbf6KVwTFc6d1d_fg | queue/mpmc_seg_round | hio-mpmc-seg | 28.9 | crossbeam-seg | 32.5 | 1.1 |
+WRIx0IblYmCQX59mIPJOOQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,809,855 | crossbeam-seg | 2,469,190 | 0.9 |
+om_fGYovbnLHJ08KyaBcMA | queue/mpmc_xthread4_b1024 | hio-mpmc | 9,146,637 | crossbeam | 2,514,035 | 0.3 |
+iyQabkkLrg9u5RZBE50QQg | queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.2 |
+pq8l7pLbNo82SWH-c_V58A | queue/spsc_round_b1024 | hio-spsc | 4.2 | rtrb | 4.3 | 1 |
+uAn-lvLQpOHrTkSGdRrS1w | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 32.6 | 8.9 |
+M-2VN4i0VIPaP4ugtNxzIQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,795,919 | crossbeam-seg | 3,913,346 | 2.2 |
+LrIa6l3OQRScHRY83dLyzg | queue/spsc_xthread_b1024 | hio-spsc | 1,235,568 | crossbeam | 1,003,806 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+xGegEGMDHdVt6N5Z0rT9rA | queue/mpmc_round_b1024 | hio-mpmc | 13 | crossbeam | 12.1 | 0.9 |
+_Wr-XZNTf5i0Jjc2mPh1DA | queue/mpmc_seg_round | hio-mpmc-seg | 31 | crossbeam-seg | 33.1 | 1.1 |
+mGIOmhbOFIOs_u0S5AbT3w | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 10,703,947 | crossbeam-seg | 10,319,731 | 1 |
+er7DFZ3nZJ5XwuUKRLlPQw | queue/mpmc_xthread4_b1024 | hio-mpmc | 15,843,168 | crossbeam | 8,733,747 | 0.6 |
+cRN1pjwf9p9m0rvlBFaLMg | queue/one_round | hio-one | 2.8 | crossbeam | 11.8 | 4.2 |
+QeFnpLMUeU4-HnAlpTb8TQ | queue/spsc_round_b1024 | hio-spsc | 6.5 | rtrb | 6.5 | 1 |
+azCd0ctZPJidlMyhImTYkA | queue/spsc_seg_round | hio-spsc-seg | 4.4 | crossbeam-seg | 34.8 | 7.9 |
+dXoAoMFsmkmdlBGy1yoExA | queue/spsc_seg_xthread | hio-spsc-seg | 5,174,448 | crossbeam-seg | 4,494,552 | 0.9 |
+OfT7HBd0BWtv4y41nC5y6A | queue/spsc_xthread_b1024 | hio-spsc | 13,143,991 | crossbeam | 715,523 | 0.1 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+Y0r34EeI0xJQDFORCwR2lA | queue/mpmc_round_b1024 | hio-mpmc | 11.2 | crossbeam | 11 | 1 |
+nTSZkpGOq7tdp6pDq7G-8A | queue/mpmc_seg_round | hio-mpmc-seg | 27.7 | crossbeam-seg | 33.5 | 1.2 |
+i50ShT8zGApVp-JVSQh8mg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,211,268 | crossbeam-seg | 1,983,639 | 0.9 |
+egNOJQ6G4FbGWH07yTFXeQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,283,009 | crossbeam | 644,585 | 0.1 |
+eOzRObxomZ-y_WFjDaKuIQ | queue/one_round | hio-one | 1.5 | crossbeam | 10.9 | 7.2 |
+mIiUedUcjNQUaCf3CnrETw | queue/spsc_round_b1024 | hio-spsc | 3.5 | rtrb | 3.6 | 1 |
+nPQsmFhiWXw_aDw9tx-i9Q | queue/spsc_seg_round | hio-spsc-seg | 3.2 | crossbeam-seg | 33.4 | 10.4 |
+-0hO5zcMwIOuFF8UbfQyxg | queue/spsc_seg_xthread | hio-spsc-seg | 1,131,492 | crossbeam-seg | 1,898,479 | 1.7 |
+TfIRRydXLHKB96IKUaBKOA | queue/spsc_xthread_b1024 | hio-spsc | 2,593,328 | rtrb | 208,293 | 0.1 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+zCkwUSc-awYG52obv3RhKQ | queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.8 | 1 |
+a7aVURBrvsFwp9SOfWlPew | queue/mpmc_seg_round | hio-mpmc-seg | 28.6 | crossbeam-seg | 32.6 | 1.1 |
+8UeGT0Jckuapk0GDMKvcfQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,054,630 | crossbeam-seg | 2,125,487 | 0.7 |
+jHe-EB9vTFUrorFDmyrDXA | queue/mpmc_xthread4_b1024 | hio-mpmc | 8,188,141 | crossbeam | 3,295,631 | 0.4 |
+yTBkLOpIj3IS9RBUgo88LQ | queue/one_round | hio-one | 1.7 | crossbeam | 11.3 | 6.5 |
+xsCBNypyrZO2Smjay5qlHw | queue/spsc_round_b1024 | hio-spsc | 4.8 | rtrb | 4.1 | 0.8 |
+hZ83Txg9K-BmzH5H6C2N0g | queue/spsc_seg_round | hio-spsc-seg | 3.6 | crossbeam-seg | 32.4 | 8.9 |
+29S53uFgcYE6PoDbBNKp3A | queue/spsc_seg_xthread | hio-spsc-seg | 1,139,397 | crossbeam-seg | 3,716,882 | 3.3 |
+zvdDLbrPHclwKLXP_qY2-Q | queue/spsc_xthread_b1024 | hio-spsc | 1,569,915 | crossbeam | 729,347 | 0.5 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+YEwntLDD5Tz2YzrZjwOwVg | queue/mpmc_round_b1024 | hio-mpmc | 31.2 | crossbeam | 32.3 | 1 |
+8qPFi0f1uAgalaUQ-ydRRA | queue/mpmc_seg_round | hio-mpmc-seg | 46.8 | crossbeam-seg | 49.2 | 1.1 |
+_sBtgCd4c6Pt3h0M-uOWpQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,213,451 | crossbeam-seg | 3,262,889 | 0.8 |
+dPmmZhYSqNwzRCfv_ud-xw | queue/mpmc_xthread4_b1024 | hio-mpmc | 4,831,453 | crossbeam | 5,463,895 | 1.1 |
+1hWGY2qk3GFcA9oUGKJJag | queue/one_round | hio-one | 18.4 | crossbeam | 32 | 1.7 |
+HScykz49WBud8YQVFWFeOw | queue/spsc_round_b1024 | hio-spsc | 10.5 | rtrb | 10.8 | 1 |
+vLFDHWIykMDJNDOUVAZQqQ | queue/spsc_seg_round | hio-spsc-seg | 12.3 | crossbeam-seg | 47.1 | 3.8 |
+btTuCOWUUtRJ2C34xetWXQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,694,285 | crossbeam-seg | 4,498,372 | 2.7 |
+fsvY6i3CWKLaAPfDK-ndBA | queue/spsc_xthread_b1024 | hio-spsc | 781,162 | rtrb | 726,362 | 0.9 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+Zgb8RVgpIo8kuU3XaHfPxw | queue/mpmc_round_b1024 | hio-mpmc | 106.4 | crossbeam | 99.7 | 0.9 |
+JT_sNiPlQQxzftBs23BPwA | queue/mpmc_seg_round | hio-mpmc-seg | 172.1 | crossbeam-seg | 188.7 | 1.1 |
+_dHWO7mVM1fqYbS6CT7PMA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,263,021 | crossbeam-seg | 13,162,969 | 1.1 |
+XKownWooODTYtc5LUYm7gg | queue/mpmc_xthread4_b1024 | hio-mpmc | 27,172,604 | crossbeam | 12,555,781 | 0.5 |
+MOrwV07Bv5Fpx5VJwdIEjg | queue/one_round | hio-one | 36.4 | crossbeam | 97.4 | 2.7 |
+i1rVxTGmhwmYU4vHocGH0Q | queue/spsc_round_b1024 | hio-spsc | 51.9 | rtrb | 60.9 | 1.2 |
+fNA6kYQ8rp9eZwlaDWiJCA | queue/spsc_seg_round | hio-spsc-seg | 61.5 | crossbeam-seg | 189.1 | 3.1 |
+0dIjwRF5vFxdUWhkyPK8Jw | queue/spsc_seg_xthread | hio-spsc-seg | 5,337,969 | crossbeam-seg | 12,320,313 | 2.3 |
+JhmDcm9iLVS46t0IRFbo7g | queue/spsc_xthread_b1024 | hio-spsc | 4,800,052 | rtrb | 4,081,719 | 0.9 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+3ueag2AoMoeRMcz07jpfsw | queue/mpmc_round_b1024 | hio-mpmc | 12.1 | crossbeam | 11.8 | 1 |
+jrvV0jmDZh2Y41BkzRMQLA | queue/mpmc_seg_round | hio-mpmc-seg | 16.6 | crossbeam-seg | 15.1 | 0.9 |
+IfmSwlEqCJGME8SmJqfxSQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,404,750 | crossbeam-seg | 1,469,334 | 1 |
+SLlGN6gytOntb7TKfrBXrQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 11,486,500 | crossbeam | 4,165,042 | 0.4 |
+UtSofCQZ-PUtC4w3VvZODA | queue/one_round | hio-one | 8.3 | crossbeam | 15.3 | 1.8 |
+pK4qtT4CL8CdLwNmwmgDmw | queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 4.8 | 1 |
+VQisjUatCQOb_-rWGTp5ug | queue/spsc_seg_round | hio-spsc-seg | 4.7 | crossbeam-seg | 15.1 | 3.2 |
+EOy4szgruS08l4cMzN_mBg | queue/spsc_seg_xthread | hio-spsc-seg | 162,541 | crossbeam-seg | 902,500 | 5.6 |
+ZoCy1TrRbDI2-gSPhwiIZw | queue/spsc_xthread_b1024 | hio-spsc | 210,334 | rtrb | 281,708 | 1.3 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+wlbJFKYpqhyHewqZeDNGng | queue/mpmc_round_b1024 | hio-mpmc | 12.7 | crossbeam | 12.3 | 1 |
+T_UTSE8mELhHJzBI_k_W8g | queue/mpmc_seg_round | hio-mpmc-seg | 18.2 | crossbeam-seg | 16.8 | 0.9 |
+J1u2_-EsG6lIzYXZBYvwmw | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,428,209 | crossbeam-seg | 1,582,625 | 1.1 |
+pde2HbMYyIy5eYIw-fo61A | queue/mpmc_xthread4_b1024 | hio-mpmc | 2,081,166 | crossbeam | 2,264,875 | 1.1 |
+65SLo9BfTJmV8QpL4ltAJw | queue/one_round | hio-one | 8.8 | crossbeam | 16.1 | 1.8 |
+yqhlKqAPSJTG7Wm3E2sV5A | queue/spsc_round_b1024 | hio-spsc | 5.1 | rtrb | 5.3 | 1 |
+cVFH6HMx58cDSqYozpUveg | queue/spsc_seg_round | hio-spsc-seg | 5.1 | crossbeam-seg | 16 | 3.1 |
+WT9EmwGXt4kC4uKSrKOzfg | queue/spsc_seg_xthread | hio-spsc-seg | 170,458 | crossbeam-seg | 1,563,542 | 9.2 |
+wIrF95wbGGDmJy2TsgmXqA | queue/spsc_xthread_b1024 | hio-spsc | 242,250 | crossbeam | 759,750 | 3.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+nBLamfh8hh8-RaEvTZrniA | queue/mpmc_round_b1024 | hio-mpmc | 14.6 | crossbeam | 15.5 | 1.1 |
+WGG1KTqcrBRjKBF-Qbcm_A | queue/mpmc_seg_round | hio-mpmc-seg | 32.2 | crossbeam-seg | 40.1 | 1.2 |
+oVNb5NzTwbsXjCFU01i4lw | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,572,100 | crossbeam-seg | 1,615,300 | 1 |
+2HeCnIL996Wv5W6k05nvgg | queue/mpmc_xthread4_b1024 | hio-mpmc | 987,100 | crossbeam | 1,130,200 | 1.1 |
+wbbiK3UBTJiUgPNBVWD4Zg | queue/one_round | hio-one | 1.4 | crossbeam | 15.2 | 11.2 |
+zxrgTAIMxgU7VN0TwZym8A | queue/spsc_round_b1024 | hio-spsc | 3.7 | rtrb | 4 | 1.1 |
+A61ENMS5e87NQaOV130s2w | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 39.1 | 10.7 |
+dFsfzTOx_TQ0iI9w8uhi7g | queue/spsc_seg_xthread | hio-spsc-seg | 434,700 | crossbeam-seg | 1,647,200 | 3.8 |
+GEVOUlZO1kxmgRade8B3Dw | queue/spsc_xthread_b1024 | hio-spsc | 548,600 | rtrb | 239,000 | 0.4 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median time | Best competitor | Competitor median time | Speedup |
+ZZGpzRGxlYTRawf1jfEuFw | queue/mpmc_round_b1024 | hio-mpmc | 62.4 | crossbeam | 63.5 | 1 |
+gpxqTikWXS56zlDjfJUy7Q | queue/mpmc_seg_round | hio-mpmc-seg | 110.4 | crossbeam-seg | 133.2 | 1.2 |
+CKEQD76cAIvrGQTnexBi1w | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,286,100 | crossbeam-seg | 5,208,600 | 1.2 |
+SKpek2-ulUdzzJT92hARLg | queue/mpmc_xthread4_b1024 | hio-mpmc | 3,706,500 | crossbeam | 3,080,800 | 0.8 |
+w5gK3QvpHq0D0ogROnO9hQ | queue/one_round | hio-one | 22.4 | crossbeam | 63.4 | 2.8 |
+aaMedRJfQp9JAWtl-Cq4GQ | queue/spsc_round_b1024 | hio-spsc | 28.9 | rtrb | 34.6 | 1.2 |
+d9OvgzBi9K4yUouq2fF0Vg | queue/spsc_seg_round | hio-spsc-seg | 35.5 | crossbeam-seg | 132.6 | 3.7 |
+bo1GmsN0lngZEqfmRD3SYw | queue/spsc_seg_xthread | hio-spsc-seg | 1,945,600 | crossbeam-seg | 5,009,600 | 2.6 |
+pGupYH0N6cZmoRDTKi2ENQ | queue/spsc_xthread_b1024 | hio-spsc | 4,589,400 | crossbeam | 3,215,100 | 0.7 |

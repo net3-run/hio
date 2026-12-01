@@ -1,0 +1,239 @@
+//! Response head, body streaming and collection.
+
+use std::{
+  fmt::{Debug, Formatter, Result as FmtResult},
+  rc::Rc,
+};
+
+use hio_buf::{LocalBuf, LocalBufMut};
+
+use super::{
+  ReqDriver,
+  conn::{H1Lease, H2Sock},
+  request::{HeaderPair, StatusCode},
+};
+use crate::{
+  error::Result,
+  h1::{Head, HeaderRef},
+  h2::{H2Conn, H2Head, H2Stream},
+};
+
+/// Owned response head.
+pub(super) enum HeadView {
+  /// HTTP/1.1 head; boxed because its inline header spans dwarf an HTTP/2 head.
+  H1(Box<Head>),
+  /// HTTP/2 head.
+  H2(H2Head),
+}
+
+/// Response body state.
+pub(super) enum RespBody<D: ReqDriver> {
+  /// HTTP/1.1 connection leased for the body.
+  H1 {
+    /// Leased connection.
+    lease: Box<H1Lease<D>>,
+    /// Whether the connection may carry another message.
+    keep_alive: bool,
+    /// Whether the body was drained.
+    done: bool,
+  },
+  /// HTTP/2 stream of a multiplexed connection.
+  H2 {
+    /// Connection that keeps the stream alive.
+    _conn: Rc<H2Conn<H2Sock<D>>>,
+    /// Stream handle.
+    stream: H2Stream,
+    /// Whether the body was drained.
+    done: bool,
+  },
+}
+
+impl<D: ReqDriver> RespBody<D> {
+  /// Appends the next body chunk to `out`, returning false once it ended.
+  ///
+  /// An HTTP/1.1 chunk is copied straight out of the connection read window,
+  /// because the window is reused by the next read. An HTTP/2 chunk is the
+  /// pooled frame block itself; collecting a body copies it here, while
+  /// [`Response::chunk_managed`] returns it without a copy.
+  async fn append_next(&mut self, out: &mut LocalBufMut) -> Result<bool> {
+    match self {
+      Self::H1 {
+        lease,
+        keep_alive,
+        done,
+      } => {
+        if *done {
+          return Ok(false);
+        }
+        let mut ended = false;
+        let mut failure = None;
+        {
+          let Some(conn) = lease.conn_mut() else {
+            *done = true;
+            return Ok(false);
+          };
+          match conn.read_body_chunk().await {
+            Ok(Some(body_chunk)) => {
+              let cnt = body_chunk.len();
+              out.put_slice(body_chunk);
+              conn.consume_body(cnt);
+            }
+            Ok(None) => ended = true,
+            Err(err) => failure = Some(err),
+          }
+        }
+        if ended {
+          *done = true;
+          lease.release(*keep_alive);
+        }
+        if let Some(err) = failure {
+          *done = true;
+          lease.release(false);
+          return Err(err);
+        }
+        Ok(!ended)
+      }
+      Self::H2 { stream, done, .. } => {
+        if *done {
+          return Ok(false);
+        }
+        match stream.next_chunk().await? {
+          Some(chunk) => {
+            out.put_slice(&chunk);
+            Ok(true)
+          }
+          None => {
+            *done = true;
+            Ok(false)
+          }
+        }
+      }
+    }
+  }
+}
+
+/// Response of a [`Client`](super::Client) request.
+pub struct Response<D: ReqDriver> {
+  /// Status code.
+  pub(super) status: StatusCode,
+  /// Parsed head.
+  pub(super) head: HeadView,
+  /// Body state.
+  pub(super) body: RespBody<D>,
+}
+
+impl<D: ReqDriver> Response<D> {
+  /// Response status.
+  #[inline]
+  pub const fn status(&self) -> StatusCode {
+    self.status
+  }
+
+  /// First value of the field named `name`, compared case-insensitively.
+  pub fn header(&self, name: &str) -> Option<&str> {
+    match &self.head {
+      HeadView::H1(head) => head.header(name),
+      HeadView::H2(head) => head.header_str(name),
+    }
+  }
+
+  /// Every field in wire order.
+  pub fn header_li(&self) -> Vec<HeaderRef<'_>> {
+    match &self.head {
+      HeadView::H1(head) => head.header_ref_li().collect(),
+      HeadView::H2(head) => head
+        .field_li()
+        .iter()
+        .map(|field| HeaderRef {
+          name: field.name_str(),
+          val: field.val_str(),
+        })
+        .collect(),
+    }
+  }
+
+  /// Owned copy of every field in wire order.
+  pub(super) fn header_li_owned(&self) -> Vec<HeaderPair> {
+    self
+      .header_li()
+      .into_iter()
+      .map(|field| HeaderPair::new(field.name, field.val))
+      .collect()
+  }
+
+  /// Returns the next body chunk, or `None` once the body ended.
+  ///
+  /// An HTTP/2 chunk is the pooled frame block itself, so it costs no copy. An
+  /// HTTP/1.1 chunk is copied out of the connection read window because the
+  /// window is reused by the next read.
+  ///
+  /// # Errors
+  ///
+  /// Returns a framing, transport or stream failure.
+  pub async fn chunk_managed(&mut self) -> Result<Option<LocalBuf>> {
+    if let RespBody::H2 { stream, done, .. } = &mut self.body {
+      if *done {
+        return Ok(None);
+      }
+      return match stream.next_chunk().await? {
+        Some(chunk) => Ok(Some(chunk)),
+        None => {
+          *done = true;
+          Ok(None)
+        }
+      };
+    }
+    let mut out = LocalBufMut::new();
+    Ok(self.body.append_next(&mut out).await?.then(|| out.freeze()))
+  }
+
+  /// Collects the whole body into one buffer.
+  ///
+  /// The buffer is grown in place, so an HTTP/1.1 body is copied once instead
+  /// of once into a chunk and once into the collection.
+  ///
+  /// # Errors
+  ///
+  /// Returns the first body failure.
+  pub async fn into_buf(mut self) -> Result<LocalBuf> {
+    let mut out = LocalBufMut::new();
+    while self.body.append_next(&mut out).await? {}
+    Ok(out.freeze())
+  }
+
+  /// Decodes the whole body as JSON.
+  ///
+  /// # Errors
+  ///
+  /// Returns a body failure or a `sonic-rs` decoding failure.
+  #[cfg(feature = "json")]
+  pub async fn json<T>(self) -> Result<T>
+  where
+    T: for<'de> sonic_rs::Deserialize<'de>,
+  {
+    let buf = self.into_buf().await?;
+    Ok(sonic_rs::from_slice(buf.as_slice())?)
+  }
+
+  /// Discards the remaining body.
+  ///
+  /// Dropping the response would close the connection; draining it lets the
+  /// connection return to the pool.
+  pub(super) async fn drain(&mut self) -> Result<()> {
+    while self.chunk_managed().await?.is_some() {}
+    Ok(())
+  }
+}
+
+impl<D: ReqDriver> Debug for Response<D> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+    let header_cnt = match &self.head {
+      HeadView::H1(head) => head.header_span_li().len(),
+      HeadView::H2(head) => head.field_li().len(),
+    };
+    f.debug_struct("Response")
+      .field("status", &self.status)
+      .field("header_cnt", &header_cnt)
+      .finish()
+  }
+}

@@ -1,0 +1,427 @@
+//! Portable socket tuning, `FIONREAD` inspection and scatter/gather limits.
+//!
+//! Every helper takes a raw descriptor so the Linux and Darwin backends share
+//! one implementation of the option round-trips, and the layout assertions pin
+//! the scatter/gather view to the kernel `iovec` so a caller may hand a slice
+//! table to `recvmsg`/`sendmsg` without a copy.
+
+use std::{
+  io,
+  mem::{align_of, size_of, zeroed},
+  net::{Ipv4Addr, SocketAddr},
+  os::fd::RawFd,
+  time::Duration,
+};
+
+use hio_trait::{
+  IoError, IoResult, IoSliceMutRaw, IoSliceRaw, SockKeepAlive, assert_align, assert_size,
+  text::{TXT_BATCH_ADDR, TXT_OPT_RANGE},
+};
+#[cfg(target_os = "macos")]
+use libc::TCP_KEEPALIVE as TCP_IDLE_OPT;
+#[cfg(not(target_os = "macos"))]
+use libc::TCP_KEEPIDLE as TCP_IDLE_OPT;
+use libc::{
+  CMSG_DATA, CMSG_FIRSTHDR, CMSG_LEN, CMSG_NXTHDR, ENOPROTOOPT, ENOTCONN, ENOTSUP, EOPNOTSUPP,
+  FIONREAD, IP_ADD_MEMBERSHIP, IP_DROP_MEMBERSHIP, IP_RECVTOS, IP_TOS, IP_TTL, IPPROTO_IP,
+  IPPROTO_IPV6, IPPROTO_TCP, IPV6_RECVTCLASS, IPV6_TCLASS, SO_BROADCAST, SO_KEEPALIVE, SO_LINGER,
+  SOL_SOCKET, TCP_KEEPINTVL, c_int, c_void, cmsghdr, getpeername, getsockopt, in_addr, ioctl,
+  iovec, ip_mreq, linger, msghdr, setsockopt, socklen_t,
+};
+#[cfg(target_os = "linux")]
+use libc::{CMSG_SPACE, EINVAL, EIO, EPERM, SOL_UDP, c_uint};
+
+use crate::{
+  err::invalid_input,
+  net::{SockAddrBuf, get_sock_opt_int, set_sock_opt_int},
+};
+
+assert_size!(IoSliceRaw, size_of::<iovec>());
+assert_align!(IoSliceRaw, align_of::<iovec>());
+assert_size!(IoSliceMutRaw, size_of::<iovec>());
+assert_align!(IoSliceMutRaw, align_of::<iovec>());
+
+/// Largest number of entries one scatter/gather call may carry.
+pub use crate::MAX_IOV_CNT;
+
+/// Whether `err` reports that the socket does not implement an option.
+fn opt_unsupported(err: &IoError) -> bool {
+  matches!(
+    err.raw_os_error(),
+    Some(code) if code == ENOPROTOOPT || code == ENOTSUP || code == EOPNOTSUPP
+  )
+}
+
+/// Builds one overflow error for a socket option value.
+fn opt_overflow() -> IoError {
+  invalid_input(TXT_OPT_RANGE)
+}
+
+/// Reads the keep-alive schedule of `fd`.
+///
+/// A non-TCP socket rejects the idle and interval options; both then report
+/// zero instead of failing, because the enable flag is still meaningful.
+pub fn sock_keepalive(fd: RawFd) -> IoResult<SockKeepAlive> {
+  let enabled = get_sock_opt_int(fd, SOL_SOCKET, SO_KEEPALIVE)? != 0;
+  let idle_sec = match get_sock_opt_int(fd, IPPROTO_TCP, TCP_IDLE_OPT) {
+    Ok(v) => v.max(0) as u32,
+    Err(err) if opt_unsupported(&err) => 0,
+    Err(err) => return Err(err),
+  };
+  let interval_sec = match get_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPINTVL) {
+    Ok(v) => v.max(0) as u32,
+    Err(err) if opt_unsupported(&err) => 0,
+    Err(err) => return Err(err),
+  };
+  Ok(SockKeepAlive {
+    enabled,
+    idle_sec,
+    interval_sec,
+  })
+}
+
+/// Applies the keep-alive schedule in `cfg` to `fd`.
+pub fn set_keepalive(fd: RawFd, cfg: SockKeepAlive) -> IoResult<()> {
+  // Both values must fit the kernel integer before any option is changed, so a
+  // rejected schedule leaves the socket untouched.
+  let idle = c_int::try_from(cfg.idle_sec).map_err(|_| opt_overflow())?;
+  let interval = c_int::try_from(cfg.interval_sec).map_err(|_| opt_overflow())?;
+  set_sock_opt_int(fd, SOL_SOCKET, SO_KEEPALIVE, c_int::from(cfg.enabled))?;
+  if cfg.idle_sec > 0 {
+    set_sock_opt_int(fd, IPPROTO_TCP, TCP_IDLE_OPT, idle)?;
+  }
+  if cfg.interval_sec > 0 {
+    set_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPINTVL, interval)?;
+  }
+  Ok(())
+}
+
+/// Reads the `SO_LINGER` timeout of `fd`.
+pub fn sock_linger(fd: RawFd) -> IoResult<Option<Duration>> {
+  // SAFETY: `linger` is a plain C structure that is valid when zeroed, and the
+  // kernel writes exactly one value of that layout through the pointer.
+  let mut value: linger = unsafe { zeroed() };
+  let mut len = size_of::<linger>() as socklen_t;
+  // SAFETY: `value` and `len` are live locals matching the `linger` layout.
+  let res = unsafe {
+    getsockopt(
+      fd,
+      SOL_SOCKET,
+      SO_LINGER,
+      (&raw mut value).cast::<c_void>(),
+      &raw mut len,
+    )
+  };
+  if res < 0 {
+    return Err(IoError::from(io::Error::last_os_error()));
+  }
+  if value.l_onoff == 0 {
+    Ok(None)
+  } else {
+    Ok(Some(Duration::from_secs(value.l_linger.max(0) as u64)))
+  }
+}
+
+/// Applies the `SO_LINGER` timeout `dur` to `fd`.
+pub fn set_linger(fd: RawFd, dur: Option<Duration>) -> IoResult<()> {
+  let value = match dur {
+    None => linger {
+      l_onoff: 0,
+      l_linger: 0,
+    },
+    Some(dur) => linger {
+      l_onoff: 1,
+      l_linger: c_int::try_from(dur.as_secs()).map_err(|_| opt_overflow())?,
+    },
+  };
+  // SAFETY: `value` is initialized and valid for `SO_LINGER`.
+  let res = unsafe {
+    setsockopt(
+      fd,
+      SOL_SOCKET,
+      SO_LINGER,
+      (&raw const value).cast::<c_void>(),
+      size_of::<linger>() as socklen_t,
+    )
+  };
+  if res < 0 {
+    Err(IoError::from(io::Error::last_os_error()))
+  } else {
+    Ok(())
+  }
+}
+
+/// Reads whether `SO_BROADCAST` is enabled on `fd`.
+pub fn sock_broadcast(fd: RawFd) -> IoResult<bool> {
+  Ok(get_sock_opt_int(fd, SOL_SOCKET, SO_BROADCAST)? != 0)
+}
+
+/// Sets `SO_BROADCAST` on `fd`.
+pub fn set_broadcast(fd: RawFd, enabled: bool) -> IoResult<()> {
+  set_sock_opt_int(fd, SOL_SOCKET, SO_BROADCAST, c_int::from(enabled))
+}
+
+/// Reads the `IP_TTL` hop limit of `fd`.
+pub fn sock_ip_ttl(fd: RawFd) -> IoResult<u32> {
+  Ok(get_sock_opt_int(fd, IPPROTO_IP, IP_TTL)?.max(0) as u32)
+}
+
+/// Sets the `IP_TTL` hop limit of `fd`.
+pub fn set_ip_ttl(fd: RawFd, ttl: u32) -> IoResult<()> {
+  let value = c_int::try_from(ttl).map_err(|_| opt_overflow())?;
+  set_sock_opt_int(fd, IPPROTO_IP, IP_TTL, value)
+}
+
+/// Joins IPv4 multicast `group` through local interface `iface`.
+pub fn sock_join_multicast_v4(fd: RawFd, group: Ipv4Addr, iface: Ipv4Addr) -> IoResult<()> {
+  multicast_membership(fd, IP_ADD_MEMBERSHIP, group, iface)
+}
+
+/// Leaves IPv4 multicast `group` on local interface `iface`.
+pub fn sock_leave_multicast_v4(fd: RawFd, group: Ipv4Addr, iface: Ipv4Addr) -> IoResult<()> {
+  multicast_membership(fd, IP_DROP_MEMBERSHIP, group, iface)
+}
+
+/// Applies one IPv4 multicast membership change.
+fn multicast_membership(fd: RawFd, opt: c_int, group: Ipv4Addr, iface: Ipv4Addr) -> IoResult<()> {
+  let req = ip_mreq {
+    imr_multiaddr: in_addr {
+      s_addr: u32::from_ne_bytes(group.octets()),
+    },
+    imr_interface: in_addr {
+      s_addr: u32::from_ne_bytes(iface.octets()),
+    },
+  };
+  // SAFETY: `req` is an initialized `ip_mreq` and `fd` is a live socket.
+  let res = unsafe {
+    setsockopt(
+      fd,
+      IPPROTO_IP,
+      opt,
+      (&raw const req).cast::<c_void>(),
+      size_of::<ip_mreq>() as socklen_t,
+    )
+  };
+  if res < 0 {
+    Err(IoError::from(io::Error::last_os_error()))
+  } else {
+    Ok(())
+  }
+}
+
+/// Readable byte count queued on `fd` (`FIONREAD`).
+pub fn sock_fionread(fd: RawFd) -> IoResult<usize> {
+  let mut avail: c_int = 0;
+  // SAFETY: `FIONREAD` writes exactly one readable byte count through `avail`.
+  let res = unsafe { ioctl(fd, FIONREAD as _, &raw mut avail) };
+  if res < 0 {
+    Err(IoError::from(io::Error::last_os_error()))
+  } else {
+    Ok(avail.max(0) as usize)
+  }
+}
+
+/// Peer `fd` is connected to, or `None` when it has no fixed peer.
+pub fn sock_peer(fd: RawFd) -> IoResult<Option<SocketAddr>> {
+  let mut sa = SockAddrBuf::empty();
+  // SAFETY: `sa` owns one address-sized buffer and reports that capacity, so
+  // the kernel writes at most one address into it.
+  let res = unsafe { getpeername(fd, sa.as_mut_ptr(), sa.len_mut()) };
+  if res < 0 {
+    let err = IoError::from(io::Error::last_os_error());
+    return if err.raw_os_error() == Some(ENOTCONN) {
+      Ok(None)
+    } else {
+      Err(err)
+    };
+  }
+  sa.to_addr().map(Some)
+}
+
+/// Whether `lhs` and `rhs` name the same endpoint.
+///
+/// A dual-stack socket reports an IPv4 peer in its IPv4-mapped IPv6 form, so
+/// that spelling and the plain IPv4 one name the same peer.
+pub fn same_sock_addr(lhs: SocketAddr, rhs: SocketAddr) -> bool {
+  if lhs == rhs {
+    return true;
+  }
+  match (lhs, rhs) {
+    (SocketAddr::V6(left), SocketAddr::V6(right)) => {
+      // Only a mapped pair may be compared through its IPv4 form; two plain
+      // IPv6 addresses both map to `None`, so the full address must decide.
+      let left_v4 = left.ip().to_ipv4_mapped();
+      let right_v4 = right.ip().to_ipv4_mapped();
+      left.port() == right.port()
+        && left.scope_id() == right.scope_id()
+        && match (left_v4, right_v4) {
+          (Some(left), Some(right)) => left == right,
+          _ => left.ip() == right.ip(),
+        }
+    }
+    (SocketAddr::V6(v6), SocketAddr::V4(v4)) | (SocketAddr::V4(v4), SocketAddr::V6(v6)) => {
+      v6.port() == v4.port() && v6.ip().to_ipv4_mapped() == Some(*v4.ip())
+    }
+    _ => false,
+  }
+}
+
+/// Datagrams one batched UDP call may carry.
+pub const BATCH_MAX: usize = 64;
+
+/// Number of datagrams one batched receive may carry.
+#[inline]
+pub fn batch_recv_cnt(slice_cnt: usize, meta_cnt: usize) -> usize {
+  slice_cnt.min(meta_cnt).min(BATCH_MAX)
+}
+
+/// Number of datagrams one batched send may carry.
+///
+/// An empty queue reports zero, while queued packets without any destination
+/// are rejected with `InvalidInput` instead of silently disappearing.
+#[inline]
+pub fn batch_send_cnt(pkt_cnt: usize, addr_cnt: usize) -> IoResult<usize> {
+  if pkt_cnt == 0 {
+    return Ok(0);
+  }
+  if addr_cnt == 0 {
+    return Err(invalid_input(TXT_BATCH_ADDR));
+  }
+  // One address broadcasts every packet to it; otherwise destinations pair
+  // one to one with the packets.
+  Ok(if addr_cnt == 1 {
+    pkt_cnt.min(BATCH_MAX)
+  } else {
+    pkt_cnt.min(addr_cnt).min(BATCH_MAX)
+  })
+}
+
+/// 64-bit words reserved for the ancillary data of one message.
+pub const CTRL_WORD_CNT: usize = 8;
+
+/// Bytes reserved for the ancillary data of one message.
+pub const CTRL_BYTE_CNT: usize = CTRL_WORD_CNT * size_of::<u64>();
+
+/// Bits of the traffic-class byte that carry the ECN code point.
+pub const ECN_MASK: u8 = 0x03;
+
+/// `SOL_UDP` send segmentation offload option.
+#[cfg(target_os = "linux")]
+pub const UDP_SEGMENT: c_int = 103;
+
+/// `SOL_UDP` receive coalescing option.
+#[cfg(target_os = "linux")]
+pub const UDP_GRO: c_int = 104;
+
+/// Segment size used to probe `UDP_SEGMENT` support.
+#[cfg(target_os = "linux")]
+pub const GSO_PROBE_SEG: c_int = 1400;
+
+/// Cached state before the `UDP_SEGMENT` probe ran.
+#[cfg(target_os = "linux")]
+pub const GSO_UNKNOWN: u8 = 0;
+
+/// Cached state when the `UDP_SEGMENT` probe succeeded.
+#[cfg(target_os = "linux")]
+pub const GSO_OK: u8 = 1;
+
+/// Cached state when `UDP_SEGMENT` was rejected or disabled.
+#[cfg(target_os = "linux")]
+pub const GSO_OFF: u8 = 2;
+
+const _: () = assert!(CTRL_BYTE_CNT >= size_of::<cmsghdr>() + size_of::<c_int>());
+
+/// Whether `err` reports that the kernel rejected segmentation offload.
+#[cfg(target_os = "linux")]
+#[inline]
+pub fn is_gso_err(err: &IoError) -> bool {
+  matches!(
+    err.raw_os_error(),
+    Some(EINVAL | EIO | ENOPROTOOPT | EPERM | EOPNOTSUPP)
+  )
+}
+
+/// Reads `UDP_GRO` segment size and ECN code point from ancillary data.
+///
+/// Absent ancillary messages report zero, and a malformed payload is ignored
+/// instead of reading outside the control buffer the kernel filled.
+pub fn decode_cmsg(msg: &msghdr) -> (u16, u8) {
+  #[cfg(target_os = "linux")]
+  let mut gso_seg = 0u16;
+  #[cfg(not(target_os = "linux"))]
+  let gso_seg = 0u16;
+  let mut ecn = 0u8;
+  // SAFETY: `CMSG_LEN(0)` only computes the aligned header length and reads no
+  // memory.
+  let head_len = unsafe { CMSG_LEN(0) } as usize;
+  let base = msg.msg_control.cast::<u8>();
+  let total: usize = msg.msg_controllen as _;
+  // SAFETY: `msg` describes a control buffer the kernel filled, so the first
+  // message pointer is either null or inside that buffer.
+  let mut cmsg = unsafe { CMSG_FIRSTHDR(msg) };
+  while !cmsg.is_null() {
+    // SAFETY: `cmsg` names one ancillary header inside the control buffer, so
+    // its declared length is readable.
+    let cmsg_len = unsafe { (*cmsg).cmsg_len } as usize;
+    let off = cmsg.cast::<u8>().addr().wrapping_sub(base.addr());
+    // A truncated or malformed message must never hand out a payload range that
+    // reaches past the buffer the kernel filled.
+    if cmsg_len < head_len || off.saturating_add(cmsg_len) > total {
+      break;
+    }
+    // SAFETY: the bound above proves the whole message, header included, lies
+    // inside the control buffer, so its fields and payload are readable.
+    let (level, kind, data) = unsafe {
+      (
+        (*cmsg).cmsg_level,
+        (*cmsg).cmsg_type,
+        CMSG_DATA(cmsg).cast_const(),
+      )
+    };
+    let payload = cmsg_len - head_len;
+    match (level, kind) {
+      #[cfg(target_os = "linux")]
+      (SOL_UDP, UDP_GRO) => {
+        if payload >= size_of::<c_int>() {
+          // SAFETY: payload has at least one `c_int`, read unaligned.
+          let val = unsafe { data.cast::<c_int>().read_unaligned() };
+          gso_seg = val.clamp(0, c_int::from(u16::MAX)) as u16;
+        } else if payload >= size_of::<u16>() {
+          // SAFETY: payload has at least one `u16`, read unaligned.
+          gso_seg = unsafe { data.cast::<u16>().read_unaligned() };
+        }
+      }
+      (IPPROTO_IP, IP_TOS | IP_RECVTOS) | (IPPROTO_IPV6, IPV6_TCLASS | IPV6_RECVTCLASS) => {
+        if payload >= size_of::<c_int>() {
+          // SAFETY: payload has at least one `c_int`, read unaligned.
+          let tos = unsafe { data.cast::<c_int>().read_unaligned() } as u8;
+          ecn = tos & ECN_MASK;
+        } else if payload >= 1 {
+          // SAFETY: the payload holds at least one byte.
+          ecn = unsafe { *data } & ECN_MASK;
+        }
+      }
+      _ => {}
+    }
+    // SAFETY: `msg` and `cmsg` still describe the same control buffer.
+    cmsg = unsafe { CMSG_NXTHDR(msg, cmsg) };
+  }
+  (gso_seg, ecn)
+}
+
+/// Writes one `SOL_UDP`/`UDP_SEGMENT` ancillary message into `ctrl`.
+///
+/// Returns the number of control bytes the kernel must be told about.
+#[cfg(target_os = "linux")]
+pub fn put_seg_cmsg(ctrl: &mut [u64; CTRL_WORD_CNT], seg_size: u16) -> usize {
+  let cmsg = ctrl.as_mut_ptr().cast::<cmsghdr>();
+  // SAFETY: `ctrl` is `u64`-aligned with `CTRL_BYTE_CNT >= 64` bytes, so this
+  // message and its payload fit inside it.
+  unsafe {
+    (*cmsg).cmsg_len = CMSG_LEN(size_of::<u16>() as c_uint) as _;
+    (*cmsg).cmsg_level = SOL_UDP;
+    (*cmsg).cmsg_type = UDP_SEGMENT;
+    CMSG_DATA(cmsg).cast::<u16>().write_unaligned(seg_size);
+    CMSG_SPACE(size_of::<u16>() as c_uint) as usize
+  }
+}

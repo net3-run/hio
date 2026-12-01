@@ -1,0 +1,68 @@
+# hio_fsblock
+
+hio:n valmiustyyppiin perustuvien taustapalvelinten yhteinen estoava tiedostomoottori, jota Linuxin `epoll` ja macOSin `kqueue` käyttävät uudelleen: laiskasti käynnistyvä yhden suorituslankan levyalusta, lankojen välillä peruutusvarma tiedostokäsittely sekä `FsDriver`n ja `FsExtDriver`n yleiset toteutukset.
+
+Valmiuskierto ei voi ajaa tavallisia tiedostoja suoraan, joten kaikki mahdollisesti estoavat kutsut luovutetaan levyalustan suorituslankalle. Moottorin keskittämisen jälkeen molemmat taustapalvelimet pitävät vain tapahtumakierron ja valmiustaulun, eikä kummankaan tarvitse enää omaa tiedostojärjestelmäkoodia.
+
+## Keskeiset ominaisuudet
+
+- Laiskasti käynnistyvä levyalusta: `FsPool` luo ainoan suorituslankansa vasta ensimmäisen tiedostotoiminnon yhteydessä, puhdas verkkokierto ei käytä levylinjaa eikä rengasmuistia; `start_with_hook` voi pyytää suoritusluokkaa tai ydinsitoutusta lankan käynnistyessä.
+- Tyhjennyskoukku: `FsPool` toteuttaa sekä `hio_posix::aux::AuxDrain`in että `hio_trait::AuxDrain`in, valmiuskierto voi tyhjentää valmiit kohdat minkä tahansa sopimuksen kautta ennen nukkumaanmenoa.
+- Yksivälimuistirivin rengaspaikka: ydin ja suorituslanka siirtävät tehtäviä kahden 128 B tasatutun yksituottajan/yksikuluttajan renkaan kautta, ja `FsOp`, `SubJob` sekä `DoneJob` on rajoitettu yhden välimuistirivin sisälle.
+- Peruutusvarma käsittely: `BlockFile` jakaa kuvaustunnisteen `Rc<OwnedFd>`:n, ja kun se jossain vaiheessa hylätään, vireillä olevat operaatiot pitävät kuvaustunnistetta yllä, vasta viimeinen omistaja sulkee sen todella.
+- Puskurit pysyvät omistavassa ytimeen: hajotetut puskurit [hio_slab](https://docs.rs/hio_slab):n palautusvartija luo uudelleen ja vapauttaa valmiin tai perutun tehtävän yhteydessä; hylätyt kuormat pysyvät paikan vieressä ja tuhotaan aina siinä ytimeen, joka ne loi.
+- Yhtenäinen tiedostosopimus: `FsBlockHost` abstrahoi taustapalvelimen kierron ja levyalustan, `op`-moduuli toteuttaa generiset open/read/write/sync/alloc/advise/stat, hakemistotoiminnot, hashin lukemisen ja kirjoittamisen, tavutasan lukon sekä linkitustoiminnot.
+- Lisäyskirjoituksen semantiikka: lisäyskäsittelyn hashin kirjoitus kulkee `writev`:n kautta, `O_APPEND` ei hylää `pwritev`:llä XNU:ssa, eikä siirtoargumentti ylikirjoita olemassa olevaa sisältöä.
+- Alustavien erojen kapsulointi: `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` jne. Linuxin ja Darwinin väliset erot pidetään `hio_posix`:n `cfg`-haaroissa, tämä paketti hoitaa vain ajoitusta ja käsittelyjen elinajan.
+
+## Ominaisuusportaat
+
+| Ominaisuus    | Mukaan avattu | Uusi toiminnallisuus |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Oletus tyhjä ominaisuus | Ei | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+Ei-Unix-tavoitteilla mitään moduulia ei käännellä, mutta crate voidaan silti rakentaa normaalisti, mikä helpottaa koko työtilavan viipaleen tarkistusta.
+
+## Tiedostojen rakenne
+
+- `src/lib.rs`: moduulien järjestys ja alustaportaat.
+- `src/pool.rs`: laiskasti käynnistyvä levyalusta, kaksi SPSC-rengasta, lähettäminen, peruutus, palautus ja suorituslanka.
+- `src/file.rs`: peruutusta jakavaa kuvaustunnistetta käyttävä `BlockFile`-käsittely.
+- `src/op.rs`: `FsBlockHost`, generiset `FsDriver`/`FsExtDriver`-operaation toteutukset sekä taustapalvelimen siirtoon käytettävät `fs_driver_impl!` / `fs_ext_driver_impl!`-makrot.
+
+## Käyttö ja rajapinnat
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Minimaalinen herätyskäsittely: levyalusta käyttää tätä herättääkseen sen omistavan tapahtumakierron, kun operaatio on valmis.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // Rakenne käynnistää suorituslankansa; myöhemmät tiedostotoiminnot lähetetään yhdenmukaisesti kahden SPSC-renkaan kautta.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Levyalusta
+
+`FsPool::start` käynnistää ainoan suorituslankansa, `start_with_hook` voi pyytää suoritusluokkaa tai ydinsitoutusta lankan käynnistyessä; `submit` ja `submit_batch` palauttavat `FsFuture`:n, ja futuren hylkäys peruuttaa operaation. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` ja `worker_qos` paljastavat toiminnallisen tilan, ja `reclaim_idle` palauttaa tyhjät paikat.
+
+### Tiedostokäsittely
+
+`BlockFile::from_owned_fd` kääskee kuvaustunnisteen, `cloned_fd`-operaatiot vireessä olevat pitävät kukin yhden `Rc<OwnedFd>`:n, `detach_fd` irrottaa kuvaustunnisteen ennen sulkemista; `belongs_to` määrittää, kuuluuko käsittely nykyiseen ajuriin.
+
+### Ajurin operaatiot
+
+`FsBlockHost` abstrahoi taustapalvelimen kierron ja levyalustan; `hio_fsblock::op`:n generiset funktiot, kuten `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat` ja `fs_read_dir`, lähettävät pyynnön alustalle ja palauttavat täydet `FsDriver`/`FsExtDriver`-toteutukset.

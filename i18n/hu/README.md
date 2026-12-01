@@ -1,0 +1,107 @@
+# hio
+
+Krosszplatformos, magonkénti monoszálas, alacsony memóriaigényű aszinkron runtime, tárház-motorokhoz és többútvonalas hálózati adatátvitelhez tervezve.
+
+Minden futtatómag saját, privát eseménykört és memóriatartályt üzemeltet; a kritikus útvonalakon az atomműveletek és a zárviaszk nulla, a magas egyidejűség csúcai után pedig a szabad fizikai memória automatikusan visszaadott az operációs rendszernek.
+
+## Teljesítmény-elemzés
+
+11 fizikai gépen natív fordítással, azonos gépeken `tokio`, `smol`, `compio`, `monoio` és különböző csatorna-, sor- és bájtbuffer-könyvtárakkal végzett összehasonlítás; lefedett rendszerek: Linux (x86_64, aarch64), macOS és Windows, összesen 103 összehasonlítható scenárió. Az összes scenárióra számított geometriai átlagos gyorsulási tényező ×1,3 (1-nél nagyobb érték azt jelenti, hogy az hio gyorsabb):
+
+| Platform | Gép száma | Geometriai átlagos gyorsulási tényező |
+|---|---:|---:|
+| Linux x86_64 | 5 | 1.1 |
+| Linux aarch64 | 2 | 1.3 |
+| macOS aarch64 | 2 | 1.6 |
+| Windows x86_64 | 1 | 1.6 |
+| Windows aarch64 | 1 | 1.5 |
+
+Szinkronizációs primitívek (×6,6), DNS-feloldás (×4,4), időzítők (×3,5), jelek (×3) és feladatindítás (×2,7) vezet; csatornák (×0,8), hálózati kis-csomag-echo és slot-táblázatok (×0,6) még mindig elmaradnak. A fejlesztési elemek a [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) oldalon vannak rögzítve. Kategóriánkénti összesítés, scenáriónkénti összehasonlítás és gépenkénti részletes adatok a [teszti jelentésben](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) tekinthetők.
+
+## Főbb jellemzők
+
+- Egy magos ütemezés: 56 bájtos eltolásos-számlázású feladatfej, 2 KB-os fix kész gyűrű invazív csorgós listajelöléssel, 4 KB-os bitkés hierarchikus időkerék; egy magos állandó memória kevesebb mint 64 KB, a forró útvonalon nulla atomi utasítás.
+- Rugalmas fizikai oldal-visszaigénylés: 4 KB-os mikrooldal kétrétegű bitmappás foglalat-táblázata monoton nemzedék-alsóhatár téves találatok elleni védelmével, öt fokozatú, oldalra igazított puffertartályok csúszó vízsint szerinti automatikus fizikai memória-visszaadás; 100 000 inaktív kapcsolat esetén user-space memória 13 MB alatt.
+- Natív teljes platfroms-vezérlők: Linux az újabb magokon (5.1+) alapértelmezetten az `io_uring`-t használja a magterhelés-átvitel megtartásával, a régebbi magokon vagy korlátozott konténerekben pedig automatikusan `epoll`-ra tér vissza; a backend megadható a `RuntimeBuilder::backend` / `Backend` vagy a `HIO_LINUX_BACKEND` segítségével, a tényleges backend lekérdezése a `Runtime::backend()`-on keresztül történik; macOS: nagy és kis magok szolgáltatási szintjeihez és eseménybájtos utaláshoz való alkalmazkodás; Windows: nulla bájtos élességellenőrzés és szál nélküli I/O gyűrű ötvözése. Minden platform önálló csomagba van bontva szigetelt fordításhoz.
+- Platformra alkalmazkodó hangolás: fordításkor az alacsony fogyasztású üzemmód, a cgroup CPU-kvóta és a NUMA helyi csomópont felismerése, automatikus áttérés megszakításvárakozásra, a magszintű polling-szál elkerülése és a gyűrűs sorok helyi csomópontra való kiosztása; a blokkoló szálak platformonkénti ledegrálása (macOS háttér-szolgáltatási szint, Windows EcoQoS, Linux energiahatékony magcsoportba korlátozás), felülírható a `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL` segítségével.
+- Ortogonális képtárválaszték: hálózati alapréteg, áramlós áthelyezés, datagramok, helyi domén szivárványok, fájl I/O, doménmegoldás, titkosított áthelyezés és hypertext kérések egymástól teljesen függetlenek; a funkciók igény szerint kapcsolhatók, a nem használt modulok fordítási költsége nulla.
+- Tiszta ownership-bérlet: a teljes stack ownership-bérlet és managed ablakos nulla-másolásos modellre épül; a titkosított streamek duplapuffer-mentes, helyszíni titkosítást/dekódolást alkalmaznak kernel offload támogatással; a kérés-motor inline site-kulcsokat és szószélességű vektorszkenelést használ.
+
+## Rétegesített csomagstruktúra
+
+A projekt 32 munkaterület-tagot tartalmaz: 30 magos crate hét csoportba oszlik – Kontraktek, Alap, POSIX-alap, Backend, Ütemezés, Domain és Facáda –, emellett a futásidejű értékelő szuit `hio_bench` és a Ctrl+C adapter csomag `hio_ctrl_c` is része a munkaterületnek.
+
+1. Szerződésréteg: `hio_trait` (puffer-szétválasztási protokoll, hardvertopológia, magok közti ébresztés és ortogonális vezérlő-tulajdonságok).
+2. Alapréteg: `hio_slab` (beágyazott láncolt listák és mikrolap-slot táblázatok), `hio_buf` (nyers pointer szétválasztás, nem atomáris szelet-pufferek, ötfokozatú memóriaparkok és általános stream-kombinátorok), `hio_queue` (folyamatok közti zárolásmentes közös memória gyűrű, sorrend-zárolt slot táblázatok és cím-alapú várakozási szinkronizáció).
+3. POSIX alapréteg: `hio_posix` (a Linux és a macOS backendek által közösen használt POSIX burkolat), `hio_linux_sys` (a két Linux eseményciklus által megosztott rendszerprimitívek), `hio_fsblock` (blokkoló fájlmotor, fájl-driver-átirányítást generál a `fs_driver_impl!` segítségével), `hio_reactor` (a két POSIX eseményciklus által közös készenléti motor, socket-driver-átirányítást generál a `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` és `uds_driver_impl!` segítségével).
+4. Backend-réteg: `hio_uring` (burkolat nélkül közvetlen `io_uring` gyűrűhöz, a multi-shot várakozók közös `multishot` állapotgépet használnak), `hio_linux` (`io_uring` és `epoll` automatikus alkalmazkodása), `hio_epoll`, `hio_mac`, `hio_win`, tisztán memóriában futó determinisztikus káoszteszt backend: `hio_mock` és bare-metal backend: `hio_bare`. Az `hio_epoll` és `hio_mac` socket- és fájl-driverjeit az alapréteg makrói generálják, így csak az eseményciklus, a nyilvános fogantyúk és a platform rendszerhívások maradtak meg.
+5. Ütemezési réteg: `hio_exec` (egymagos eseménykörforgás és késleltetett indítású blokkoló medence), `hio_sync` (stack-en beágyazott, nulla heap-allokációs szinkronizációs prímek), `hio_mesh` (szükségleti alapú késleltetett allokalációjú magok közti csatornarács), `hio_chan` (blokkoló és aszinkron zárolásmentes csatornák).
+6. Témakör-reteg: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` és `hio_req`.
+7. Fasádréteg: `hio_macro` (isztán standard könyvtár, null függőségű procedure makró) és a tetejei statikus összeszerelési fasád `hio` (a csomag- és könyvtárnév is `hio`, a belső finomhangolási és összekapcsolási szimbólumokat `#[doc(hidden)]`-vel rejtik).
+8. Értékelő szoftvercsomag: `hio_bench` (futtatókör-közti referenciaértékelés).
+
+## Használat és interfész
+
+A feladatok bontása és az architektúra fejlődése – lásd [issue](https://atomgit.com/net3/hio/tree/main/issue). A facade-csomag neve `hio`, a könyvtár neve `hio`.
+
+A facadeszolgáltatás alapértelmezettként csak a `macro`-t engedélyezi; az alábbi egyszálas minta a `req` funkció megnyitását igényli (implicíten `tcp`, `dns`, `tls`, `fs` is bevonul), a többmagos minta a `tcp` megnyitását.
+
+Minimális egymagos futási példa:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Klienst hoz létre és HTTPS-kérést indít, majd a teljes választestet beolvassa
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+### Hálózati és puffer-kényelmi interfések
+
+`hio::tcp` facáda új kényelmi függvényeket kapott a jelenlegi magra építve, így feleslegessé vált a `NetCore` kézi létrehozása:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: a jelenlegi futásidejű magon történő listenő cím kötése; a `listen_reused` cím-újrahasznosítást is engedélyez.
+- `connect`: numerikus címhez való csatlakozás.
+- `connect_host`: IP-literaloknál közvetlen csatlakozás; doménnevek esetén A/AAAA kerekesített felbontás, minden címhez eltolt indulású verseny – hibás address family vagy elhalt cím esetén is csupán egy RTT töredéke a veszteség.
+- `hio::dns::current_resolver` / `try_current_resolver`: a jelenlegi mag szállokális resolverének lekérése.
+
+Két új interfész a puffer- és fájloldalon:
+
+- `hio::buf::ReadRentExt::append(buf)`: közvetlenül a `Vec` fennmaradó kapacitásába olvas és növeli a hosszát; ha a szabad kapacitás nulla, `Ok(0)`-t ad vissza, köztes allokáció nélkül.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: az eltolásos írás megosztott vevőre váltott; a backend explicit eltolással adja le, így több, egymást nem átfedő intervallum írása egyszerre tarthat fenn.
+
+`Ctrl+C` / `SIGTERM` pollinghoz lásd a különálló crate-ot: [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+
+Szimmetrikus többmagos figyelési példa (nulla magok közti sor-költség):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Figyelő címhez kötözés és újrahasznosítás
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |stream, _peer| {
+            // Kezelőablakos fogadás, majd nulla másolással az eredeti forma visszaírása
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write_zc(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```

@@ -1,0 +1,351 @@
+# hio_req
+
+Thread-local HTTP client for hio.
+
+It places URL and connection pool, HTTP/1.1 messages, HTTP/2 multiplexing, HPACK, DNS, TLS, and JSON in the same layer, yet each component remains independent: every connection belongs to a single core, state is managed by `Rc`, `RefCell`, and `Cell`, and the hot path is free of locks and atomic operations.
+
+Upper layers can write `get`, `post`, and `.await` just like common clients, while the underlying layer still reuses single-core connection pools and multiplexed connections; middleware is composed with Rust 2024's `AsyncFn`, the entire chain is monomorphized at compile time, and no `Box<dyn ...>` is produced.
+
+## Performance Benchmark
+
+${ ./bench.md }
+
+## Core Features
+
+- Single-core lock-free: connection pools, flow tables, and flow windows are all modeled around thread ownership and never shared across cores.
+- Connection reuse: idle HTTP/1.1 connections are reclaimed per site and automatically returned to the pool after `keep-alive` responses are drained; HTTP/2 connections persist per site and are reused.
+- Automatic protocol negotiation: TLS offers `h2` and `http/1.1` per `AlpnPolicy`, and after the handshake, `alpn_protocol` selects multiplexed or message-based connections; cleartext can use HTTP/2 prior knowledge directly.
+- Zero-copy upload: `.body_file(file, offset, len)` uses `send_file` on cleartext or kernel-offloaded connections; on userspace TLS it automatically falls back to encrypted read/write, never bypassing record protection.
+- Zero-copy receive: HTTP/2's `chunk_managed` returns pooled frame blocks directly; HTTP/1.1 copies once from the connection read window and immediately returns it.
+- Monomorphized middleware: `AsyncFn`, `Next`, `pipe`, and `Middleware` form a zero-boxing pipeline; retry, timeout, and auth headers are all inlined at compile time.
+- Strict message hardening: request-smuggling risks such as conflicting `Content-Length`, coexisting `Transfer-Encoding` and `Content-Length`, and obs-fold are all rejected.
+- Optional JSON: `sonic-rs` is pulled in only when the `json` feature is enabled; the default build has no JSON dependency.
+
+## Usage and Interface
+
+The following example corresponds to `examples/req_basic.rs`, which spins up a keep-alive server on a deterministic simulated backend and demonstrates, in sequence, the retry middleware, auth-header middleware, thread-local `get`/`post`, and `into_buf`.
+
+```rust
+//! An HTTP/1.1 demo running on a deterministic simulated backend.
+//!
+//! The program first starts an in-process keep-alive server, deliberately truncates the first response so the retry middleware has work to do,
+//! then sends requests via the typed client and thread-local convenience functions respectively.
+//! No real sockets are touched at any point, so it completes instantly on any platform.
+
+use std::{
+  cell::Cell,
+  io::{Error as IoError, ErrorKind, Result as IoResult},
+  net::Ipv4Addr,
+  rc::Rc,
+  time::Duration,
+};
+
+use hio_buf::{LocalBuf, LocalBufMut, WriteRentExt};
+use hio_exec::{Executor, spawn_local};
+use hio_mock::MockDriver;
+use hio_net::NetCore;
+use hio_req::mid::{RetryCfg, bearer_auth_mid, header_mid, retry_mid};
+use hio_req::{ClientBuilder, get, install_default_client, post};
+use hio_tcp::TcpListener;
+use hio_trait::{AsyncReadRent, AsyncWriteRent, Clock, DriverCfg};
+
+/// Maximum number of bytes the demo server reads in a single call.
+const READ_CHUNK: usize = 4096;
+
+/// Response body returned by the server after a healthy connection.
+const BODY: &[u8] = b"hello from hio_req";
+
+fn main() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+  let core = NetCore::new(Rc::clone(&driver));
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let listener = TcpListener::bind(core.clone(), (Ipv4Addr::LOCALHOST, 0)).expect("bind");
+    let addr = listener.local_addr().expect("listener address");
+    let first = Rc::new(Cell::new(true));
+    let _server = spawn_local(async move {
+      loop {
+        let Ok((stream, _peer)) = listener.accept().await else {
+          return;
+        };
+        let flag = Rc::clone(&first);
+        drop(spawn_local(serve(stream, flag)));
+      }
+    });
+
+    let clock: Rc<dyn Clock> = Rc::clone(&driver) as Rc<dyn Clock>;
+    let client = ClientBuilder::new(Rc::clone(&driver))
+      .with_clock(clock)
+      .build()
+      .expect("client");
+    let url = format!("http://127.0.0.1:{}/demo", addr.port());
+
+    // The first request encounters a truncated response; the retry middleware opens a new connection and succeeds.
+    let resp = client
+      .get(url.clone())
+      .send_with(retry_mid(
+        RetryCfg::new().with_delay(Duration::from_millis(1)),
+      ))
+      .await
+      .expect("retried request");
+    println!("retry status: {}", resp.status());
+    let body = resp.into_buf().await.expect("retry body");
+    println!("retry body: {}", String::from_utf8_lossy(body.as_slice()));
+
+    // The header middleware injects a field into ordinary requests.
+    let resp = client
+      .get(url.clone())
+      .send_with(bearer_auth_mid("demo-token"))
+      .await
+      .expect("header middleware");
+    let body = resp.into_buf().await.expect("header body");
+    println!("header body: {}", String::from_utf8_lossy(body.as_slice()));
+
+    // The convenience path uses the thread-local default client.
+    install_default_client(client);
+    let body = get(url.clone())
+      .header("x-demo", "convenience")
+      .send()
+      .await
+      .expect("default get")
+      .into_buf()
+      .expect("default body");
+    println!("default get: {}", String::from_utf8_lossy(body.as_slice()));
+
+    let body = post(url)
+      .body_buf(b"payload".as_slice())
+      .send()
+      .await
+      .expect("default post")
+      .into_buf()
+      .expect("default post body");
+    println!("default post: {}", String::from_utf8_lossy(body.as_slice()));
+
+    // Middleware constructors are just plain values; this line only shows that header helper values can be constructed without holding a client.
+    let _mid = header_mid("x-example", "value");
+  });
+}
+
+/// Continue reading more bytes into `buf`; returns `false` when input is exhausted.
+async fn fill<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> bool {
+  let chunk = LocalBufMut::with_cap(READ_CHUNK);
+  let (res, chunk) = stream.read(chunk).await;
+  match res {
+    Ok(0) => false,
+    Ok(cnt) => {
+      buf.extend_from_slice(&chunk.as_slice()[..cnt]);
+      true
+    }
+    Err(_) => false,
+  }
+}
+
+/// Read one request header and return its length.
+async fn read_head<S: AsyncReadRent>(stream: &mut S, buf: &mut Vec<u8>) -> IoResult<usize> {
+  loop {
+    if let Some(pos) = buf.windows(4).position(|win| win == b"\r\n\r\n") {
+      return Ok(pos + 4);
+    }
+    if !fill(stream, buf).await {
+      return Err(IoError::from(ErrorKind::UnexpectedEof));
+    }
+  }
+}
+
+/// Service keep-alive requests; the first response is intentionally truncated.
+async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<bool>>) {
+  let mut buf = Vec::new();
+  loop {
+    let Ok(head_end) = read_head(&mut stream, &mut buf).await else {
+      return;
+    };
+    buf.drain(..head_end);
+    if first.replace(false) {
+      let _ = stream
+        .write_all(LocalBuf::from_static(b"HTTP/1.1 200 OK\r\nContent-Len"))
+        .await;
+      return;
+    }
+    let mut out = format!(
+      "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nX-Demo: yes\r\n\r\n",
+      BODY.len()
+    )
+    .into_bytes();
+    out.extend_from_slice(BODY);
+    if stream
+      .write_all(LocalBuf::copy_from_slice(&out))
+      .await
+      .0
+      .is_err()
+    {
+      return;
+    }
+    let _ = stream.flush().await;
+  }
+}
+```
+
+## Feature Gates
+
+No optional dependencies are enabled by default.
+
+- `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
+- `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, and `ClientBuilder::with_tls_cfg`.
+- `ktls`: on top of `tls`, offloads the TLS record layer to the Linux kernel; after the handshake, connections no longer occupy userspace TLS state; automatically falls back to userspace when the kernel `tls` module is not loaded.
+
+Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both JSON and TLS: `features = ["json", "tls"]`.
+
+## Client
+
+`ClientBuilder::new(driver)` takes a driver; building yields a cloneable `Client`. Cloning only increments the reference count once; all handles share the connection pool, resolver, and TLS configuration.
+
+Common configuration:
+
+- `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
+- `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
+- `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
+- `with_default_header(name, value)`: injects the field when a request is missing it.
+- `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
+- `with_resolver(Resolver)`: replaces the default DNS resolver.
+- `with_clock(Rc<dyn Clock>)`: replaces the clock used for idle timestamps; pass a simulated driver in deterministic tests.
+- `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
+- `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
+
+The default TLS configuration has an empty root certificate set; HTTPS requires explicitly providing trust anchors or a full configuration, otherwise the handshake will fail due to inability to verify the server certificate.
+
+```rust
+// system_root_li() reads the platform certificate store and returns a list of CertificateDer.
+let mut root_li = rustls::RootCertStore::empty();
+for der in system_root_li() {
+  root_li.add(der)?;
+}
+let tls_cfg = rustls::ClientConfig::builder()
+  .with_root_certificates(root_li)
+  .with_no_client_auth();
+
+// You can also just call .with_root_cert(der) to append a single trust anchor.
+let client = hio_req::ClientBuilder::new(driver.clone())
+  .with_timeout(std::time::Duration::from_secs(30))
+  .with_tls_cfg(tls_cfg)
+  .build()?;
+
+let resp = client
+  .post("https://example.com/api")
+  .header("accept", "application/json")
+  .body_buf(b"payload".as_slice())
+  .send()
+  .await?;
+```
+
+`Client` provides `get`, `post`, `put`, `delete`, `head`, `patch`, `options`, and `request(method, url)`. All `RequestBuilder` methods are chainable:
+
+- `header(name, value)`: appends a field; the name is normalized to lowercase.
+- `body_buf(impl IoBuf)`: copies the visible prefix into an in-memory body.
+- `body_local(LocalBuf)`: transfers the in-memory body directly without copying.
+- `body_file(file, offset, len)`: uses a file range as the request body.
+- `timeout(Duration)`: overrides the deadline for this request.
+- `json_body(&T)`: serializes to a JSON body and sets the content type.
+- `send()`: sends through the default pipeline.
+- `send_with(mid)`: wraps an additional layer of middleware outside `Client::execute`.
+- `into_request()`: only parses the URL and returns a `Request`, convenient for custom service composition.
+
+`Response` exposes:
+
+- `status()`: returns a `StatusCode` with `is_success()`, `is_redirection()`, `is_client_error()`, `is_server_error()`, and `is_informational()`.
+- `header(name)`: looks up the first field by name, case-insensitive.
+- `header_li()`: returns all field views in wire order.
+- `chunk_managed()`: returns the next `LocalBuf` chunk; returns `None` when done.
+- `into_buf()`: aggregates the remaining response body into a single `LocalBuf`.
+- `json::<T>()`: decodes the remaining response body as JSON.
+
+The request body and status code types are `Body`, `Method`, `StatusCode`, and `HeaderPair` respectively; `Method::custom` validates custom methods against RFC 9110 token syntax.
+
+## Middleware
+
+Middleware is built on `AsyncFn`: a service is any `AsyncFn(Request) -> Result<Response>`, and middleware is `AsyncFn(Request, Next<&S>) -> Result<Response>`. `pipe` composes the two, and `Middleware` further wraps the composition; the entire chain has no dynamic dispatch.
+
+```rust
+use hio_req::mid::{Next, pipe};
+
+let service = async |req| client.execute(req).await;
+let stack = pipe(service, async |req, next: Next<_>| {
+  let resp = next.run(req).await?;
+  Ok(resp)
+});
+let resp = stack(request).await?;
+```
+
+Middleware that needs to store configuration is implemented with `Mid`: its `run` method takes the inner service as a generic parameter, so helper functions need not name a concrete service type and remain fully monomorphized.
+
+- `retry_mid(RetryCfg)`: retries only idempotent methods; defaults to two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, `with_backoff`, and `with_retry_if`; built-in predicates cover `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests with non-replayable response bodies (e.g. an open file) are not retried.
+- `timeout_mid(Duration)`: deadline for a single attempt; returns `ReqError::Timeout` on expiry.
+- `header_mid(name, value)`: injects the field when it is missing.
+- `bearer_auth_mid(token)`: injects `authorization: Bearer <token>`.
+
+```rust
+let resp = client
+  .get("http://example.com/data")
+  .send_with(retry_mid(RetryCfg::new().with_delay(Duration::from_millis(20))))
+  .await?;
+```
+
+`Middleware::with` accepts a raw `AsyncFn` middleware; `Middleware::with_mid` accepts a `Mid` constructor; the two can be chained alternately.
+
+## Thread-Local Default Client
+
+`install_default_client(client)` installs a concrete client onto the current thread; `clear_default_client()` removes it. Afterward, free functions can be called directly without explicitly holding a client:
+
+```rust
+use hio_req::{get, post, install_default_client};
+
+install_default_client(client);
+let body = get("http://127.0.0.1:8080/").send().await?.into_buf()?;
+let resp = post("http://127.0.0.1:8080/echo")
+  .body_buf(b"hello".as_slice())
+  .send()
+  .await?;
+```
+
+Free functions include `get`, `post`, `put`, `delete`, `head`, and `request(method, url)`, returning `DefaultRequestBuilder`; after sending you get `DefaultResponse`. The default slot is stored via `thread_local! { LazyCell<RefCell<Option<...>>> }` and is not allocated until used.
+
+This convenience path must erase the concrete driver type, so each call boxes a local future; the typed `Client` and the entire middleware pipeline remain zero-boxing. Sending without an installed client returns `ReqError::NoDefaultClient`.
+
+## Connection Reuse and Protocol Negotiation
+
+HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is valid, the lease is returned to the pool via `mark_reusable`; if the request headers carry `Connection: close`, it is not returned to the pool even when the response declares a persistent connection, and connections that were dropped early, hit a protocol error, or timed out are closed directly. A 1 Hz reclamation hook on the executor cleans up expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` let you observe pool state.
+
+HTTP/2 connections are kept per site in a single-core map, and multiple requests on the same connection each hold their own `H2Stream`. After a connection receives `GOAWAY`, fails at the transport level, or closes, the next lookup removes it and creates a new one on demand; the map has a per-site cap, and when exceeded, unusable connections are evicted first. Concurrent stream counts track registered streams per RFC 9113 §5.1.2: a stream that has locally sent `END_STREAM` still counts as half-closed, occupying a peer slot until the response direction also ends. `1xx` interim responses are discarded and do not count toward the concurrency limit; a `1xx` with `END_STREAM`, or more than 8 `1xx` responses, resets the stream with a stream error; `te` is forwarded only when its value is `trailers`, and other connection-related fields are not sent on the wire.
+
+Protocol selection:
+
+- Cleartext with `H2PriorKnowledge`: splits the `TcpStream` directly and sends HTTP/2 prior knowledge.
+- Cleartext with other policies: uses HTTP/1.1.
+- TLS: after the handshake, reads ALPN; if `h2` is negotiated, splits the TLS stream into HTTP/2, otherwise uses HTTP/1.1.
+
+When the URL host is an IPv4 or IPv6 literal, connect directly without issuing a DNS query; other hosts are resolved via RFC 8305 Happy Eyeballs v2: query AAAA and A in parallel, interleave by family, initiate the next connection every 250 ms, and the first success wins while cancelling remaining attempts. A failed or empty query in one family does not block the other.
+
+Redirects follow at most 5 hops by default, supporting 301, 302, 303, 307, and 308. Non-idempotent requests on 303 and 301/302 are converted to `GET` with the body discarded, and fields describing that body are removed; 307/308 preserve the method and replayable body, returning the response as-is when replay is not possible. Relative `Location` values are resolved per RFC 3986; fragment-only references like `#fragment` retain the current path and query; cross-origin redirects strip `authorization`, `cookie`, `proxy-authorization`, and the stale `host` field. When the hop count is exhausted, `ReqError::TooManyRedirect` is returned; setting `with_max_redirect` to 0 disables following and returns the `3xx` response directly.
+
+## File Layout
+
+- `src/client/`: client, builder, request and response, default client, and protocol dispatch. Split by responsibility into `mod.rs` (client core and protocol dispatch), `builder.rs` (client policy and TLS configuration), `h2_pool.rs` (multiplexed connection table and idle cleanup), `request.rs` (request model and builder), `response.rs` (response headers and streaming response body), `conn.rs` (transport and connection lease), `redirect.rs` (redirect replay), and `default.rs` (thread-local default client).
+- `src/mid.rs`: `AsyncFn` middleware, `Next`, `pipe`, `Middleware`, and retry, timeout, and header injection.
+- `src/auth.rs`: URL parsing and 24-byte inline authority.
+- `src/pool/`: idle connection pool with per-site and total limits, plus reclamation hooks; split into `mod.rs` (policy), `inner.rs` (site table and LRU heap), `lease.rs` (pool handle and lease), and `reclaim.rs` (reclamation hooks).
+- `src/h1/`: HTTP/1.1 message scanning, header parsing, chunked decoding, and request encoding; split into `scan.rs`, `head.rs`, `conn.rs`, and `encode.rs`.
+- `src/hpack/`: RFC 7541 static table, canonical Huffman encoding/decoding, and 4 KB dynamic table; split into `huffman.rs`, `table.rs`, and `codec.rs`.
+- `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
+- `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
+- `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
+- `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
+- `tests/miri_mem.rs`: cancellation, partial-packet retry, hundred-stream cancellation, reclaim-to-zero, and thousand-connection density audit.
+
+## Testing
+
+```sh
+./test.sh
+cargo nextest run -p hio_req --all-features
+./tool/miriTest.js -p hio_req
+```
+
+The simulated portion of `tests/miri_mem.rs` runs under Miri with Tree Borrows and strict provenance checks; the real loopback portion establishes one thousand keep-alive connections on Linux and macOS, prints `ktls_cnt`, `user_tls_size`, `rss_delta_kb`, and `kb_per_conn`, and verifies that descriptor count returns to the starting point. When Linux has `ktls` enabled and the kernel `tls` module is loaded, `ktls_cnt` should be 1000 and `user_tls_size` should be 0; otherwise it falls back to userspace TLS with per-connection overhead under 2 KB.

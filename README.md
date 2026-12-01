@@ -1,0 +1,118 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+[![English](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/en.svg)](https://atomgit.com/net3/hio/blob/main/i18n/en/README.md) [![简体中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh.svg)](https://atomgit.com/net3/hio/blob/main/i18n/zh/README.md) [![Français](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/fr.svg)](https://atomgit.com/net3/hio/blob/main/i18n/fr/README.md) [![Deutsch](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/de.svg)](https://atomgit.com/net3/hio/blob/main/i18n/de/README.md) [![Español](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/es.svg)](https://atomgit.com/net3/hio/blob/main/i18n/es/README.md) [![日本語](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ja.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ja/README.md) [![العربية](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ar.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ar/README.md) [![Português](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/pt.svg)](https://atomgit.com/net3/hio/blob/main/i18n/pt/README.md) [![Русский](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ru.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ru/README.md) [![Italiano](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/it.svg)](https://atomgit.com/net3/hio/blob/main/i18n/it/README.md) [![Nederlands](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/nl.svg)](https://atomgit.com/net3/hio/blob/main/i18n/nl/README.md) [![한국어](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ko.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ko/README.md) [![Türkçe](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tr.svg)](https://atomgit.com/net3/hio/blob/main/i18n/tr/README.md) [![Indonesia](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/id.svg)](https://atomgit.com/net3/hio/blob/main/i18n/id/README.md) [![正體中文](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/zh-TW.svg)](https://atomgit.com/net3/hio/blob/main/i18n/zh-TW/README.md) [![हिन्दी](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hi.svg)](https://atomgit.com/net3/hio/blob/main/i18n/hi/README.md) [![Polski](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/pl.svg)](https://atomgit.com/net3/hio/blob/main/i18n/pl/README.md) [![தமிழ்](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ta.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ta/README.md) [![Gaeilge](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ga.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ga/README.md) [![Svenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sv.svg)](https://atomgit.com/net3/hio/blob/main/i18n/sv/README.md) [![বাংলা](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/bn.svg)](https://atomgit.com/net3/hio/blob/main/i18n/bn/README.md) [![עברית](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/he.svg)](https://atomgit.com/net3/hio/blob/main/i18n/he/README.md) [![ไทย](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/th.svg)](https://atomgit.com/net3/hio/blob/main/i18n/th/README.md) [![Norsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/no.svg)](https://atomgit.com/net3/hio/blob/main/i18n/no/README.md) [![Tiếng Việt](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/vi.svg)](https://atomgit.com/net3/hio/blob/main/i18n/vi/README.md) [![मराठी](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/mr.svg)](https://atomgit.com/net3/hio/blob/main/i18n/mr/README.md) [![Bahasa Melayu](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ms.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ms/README.md) [![Dansk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/da.svg)](https://atomgit.com/net3/hio/blob/main/i18n/da/README.md) [![Română](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ro.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ro/README.md) [![اردو](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ur.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ur/README.md) [![Čeština](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/cs.svg)](https://atomgit.com/net3/hio/blob/main/i18n/cs/README.md) [![فارسی](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/fa.svg)](https://atomgit.com/net3/hio/blob/main/i18n/fa/README.md) [![తెలుగు](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/te.svg)](https://atomgit.com/net3/hio/blob/main/i18n/te/README.md) [![ਪੰਜਾਬੀ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/pa.svg)](https://atomgit.com/net3/hio/blob/main/i18n/pa/README.md) [![ಕನ್ನಡ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/kn.svg)](https://atomgit.com/net3/hio/blob/main/i18n/kn/README.md) [![ગુજરાતી](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/gu.svg)](https://atomgit.com/net3/hio/blob/main/i18n/gu/README.md) [![Ελληνικά](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/el.svg)](https://atomgit.com/net3/hio/blob/main/i18n/el/README.md) [![Suomi](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/fi.svg)](https://atomgit.com/net3/hio/blob/main/i18n/fi/README.md) [![Català](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ca.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ca/README.md) [![Gàidhlig](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/gd.svg)](https://atomgit.com/net3/hio/blob/main/i18n/gd/README.md) [![Қазақша](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/kk.svg)](https://atomgit.com/net3/hio/blob/main/i18n/kk/README.md) [![Filipino](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tl.svg)](https://atomgit.com/net3/hio/blob/main/i18n/tl/README.md) [![Kiswahili](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sw.svg)](https://atomgit.com/net3/hio/blob/main/i18n/sw/README.md) [![ئۇيغۇرچە](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ug.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ug/README.md) [![Magyar](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hu.svg)](https://atomgit.com/net3/hio/blob/main/i18n/hu/README.md) [![Українська](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/uk.svg)](https://atomgit.com/net3/hio/blob/main/i18n/uk/README.md) [![Oʻzbekcha](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/uz.svg)](https://atomgit.com/net3/hio/blob/main/i18n/uz/README.md) [![മലയാളം](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ml.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ml/README.md) [![Slovenčina](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sk.svg)](https://atomgit.com/net3/hio/blob/main/i18n/sk/README.md) [![Afrikaans](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/af.svg)](https://atomgit.com/net3/hio/blob/main/i18n/af/README.md) [![Hrvatski](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hr.svg)](https://atomgit.com/net3/hio/blob/main/i18n/hr/README.md) [![Српски](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sr.svg)](https://atomgit.com/net3/hio/blob/main/i18n/sr/README.md) [![Български](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/bg.svg)](https://atomgit.com/net3/hio/blob/main/i18n/bg/README.md) [![አማርኛ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/am.svg)](https://atomgit.com/net3/hio/blob/main/i18n/am/README.md) [![Cymraeg](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/cy.svg)](https://atomgit.com/net3/hio/blob/main/i18n/cy/README.md) [![ଓଡ଼ିଆ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/or.svg)](https://atomgit.com/net3/hio/blob/main/i18n/or/README.md) [![සිංහල](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/si.svg)](https://atomgit.com/net3/hio/blob/main/i18n/si/README.md) [![Euskara](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/eu.svg)](https://atomgit.com/net3/hio/blob/main/i18n/eu/README.md) [![Lietuvių](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/lt.svg)](https://atomgit.com/net3/hio/blob/main/i18n/lt/README.md) [![Беларуская](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/be.svg)](https://atomgit.com/net3/hio/blob/main/i18n/be/README.md) [![Galego](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/gl.svg)](https://atomgit.com/net3/hio/blob/main/i18n/gl/README.md) [![မြန်မာ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/my.svg)](https://atomgit.com/net3/hio/blob/main/i18n/my/README.md) [![Slovenščina](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sl.svg)](https://atomgit.com/net3/hio/blob/main/i18n/sl/README.md) [![Azərbaycanca](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/az.svg)](https://atomgit.com/net3/hio/blob/main/i18n/az/README.md) [![অসমীয়া](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/as.svg)](https://atomgit.com/net3/hio/blob/main/i18n/as/README.md) [![ខ្មែរ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/km.svg)](https://atomgit.com/net3/hio/blob/main/i18n/km/README.md) [![नेपाली](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ne.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ne/README.md) [![Kurdî](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ku.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ku/README.md) [![Latviešu](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/lv.svg)](https://atomgit.com/net3/hio/blob/main/i18n/lv/README.md) [![Eesti](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/et.svg)](https://atomgit.com/net3/hio/blob/main/i18n/et/README.md) [![Татарча](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tt.svg)](https://atomgit.com/net3/hio/blob/main/i18n/tt/README.md) [![Íslenska](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/is.svg)](https://atomgit.com/net3/hio/blob/main/i18n/is/README.md) [![ქართული](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ka.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ka/README.md) [![Shqip](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/sq.svg)](https://atomgit.com/net3/hio/blob/main/i18n/sq/README.md) [![Հայերեն](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/hy.svg)](https://atomgit.com/net3/hio/blob/main/i18n/hy/README.md) [![Монгол](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/mn.svg)](https://atomgit.com/net3/hio/blob/main/i18n/mn/README.md) [![Кыргызча](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ky.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ky/README.md) [![Македонски](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/mk.svg)](https://atomgit.com/net3/hio/blob/main/i18n/mk/README.md) [![ລາວ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/lo.svg)](https://atomgit.com/net3/hio/blob/main/i18n/lo/README.md) [![Тоҷикӣ](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/tg.svg)](https://atomgit.com/net3/hio/blob/main/i18n/tg/README.md) [![Esperanto](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/eo.svg)](https://atomgit.com/net3/hio/blob/main/i18n/eo/README.md) [![Nynorsk](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/nn.svg)](https://atomgit.com/net3/hio/blob/main/i18n/nn/README.md) [![سۆرانی](https://fastly.jsdelivr.net/npm/@i18n.site/svg@2.2.2/ckb.svg)](https://atomgit.com/net3/hio/blob/main/i18n/ckb/README.md)
+
+# hio
+
+A cross-platform, per-core single-threaded, low-memory asynchronous runtime, specifically designed for storage engines and multi-path network transport.
+
+Each execution core independently runs a private event loop and memory pool, eliminates atomic operations and lock contention on the hot path, and automatically returns idle physical memory to the operating system after high-concurrency floods subside.
+
+- [Performance Benchmark](#performance-benchmark)
+- [Core Features](#core-features)
+- [Layered Package Structure](#layered-package-structure)
+- [Usage and Interfaces](#usage-and-interfaces)
+  - [New API](#new-api)
+
+## Performance Benchmark
+
+Natively compiled on 11 real machines and benchmarked against `tokio`, `smol`, `compio`, `monoio`, and assorted channel, queue, and byte-buffer libraries on the same hardware, covering Linux (x86_64, aarch64), macOS, and Windows across 103 comparable scenarios. The geometric mean speedup across all scenarios is ×1.3 (values greater than 1 indicate hio is faster):
+
+| Platform | Hosts | Geometric Mean Speedup |
+|---|---:|---:|
+| Linux x86_64 | 5 | 1.1 |
+| Linux aarch64 | 2 | 1.3 |
+| macOS aarch64 | 2 | 1.6 |
+| Windows x86_64 | 1 | 1.6 |
+| Windows aarch64 | 1 | 1.5 |
+
+Synchronization primitives (×6.6), domain resolution (×4.4), timers (×3.5), signals (×3), and task spawning (×2.7) lead; channels (×0.8), small-packet network echo, and slot tables (×0.6) still lag behind. Open improvements are tracked in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Categorized summaries, per-scenario comparisons, and per-host details are available in the [benchmark report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+
+## Core Features
+
+- Single-core scheduling: 56-byte biased-counting task header, 2 KB fixed-capacity ready ring with an intrusive overflow list, 4 KB bitmap-based hierarchical time wheel; single-core resident memory under 64 KB, zero atomic instructions on the hot path.
+- Elastic physical page reclamation: a 4 KB micro-page dual-layer bitmap slot table combined with a monotonic generation lower bound to prevent false hits, a five-tier page-aligned buffer pool that automatically returns physical memory according to sliding watermarks, and user-space memory for 100,000 idle connections kept under 13 MB.
+- Native full-platform drivers: On Linux, modern kernels (5.1+) default to `io_uring` with kernel offload, automatically falling back to `epoll` on older kernels or restricted containers; the backend can be specified via `RuntimeBuilder::backend` / `Backend` or `HIO_LINUX_BACKEND` and queried through `Runtime::backend()`. On macOS, it adapts to big/small core service levels and event byte hints; on Windows, it integrates zero-byte liveness probes with threadless I/O rings. Each platform is packaged in isolated compilation units.
+- Platform-adaptive tuning: At build time, it detects low-power mode, cgroup CPU quota, and NUMA local nodes, automatically switching to interrupt-based waiting, avoiding kernel polling threads, and allocating ring queues on local nodes; blocking threads are downgraded per platform (macOS background service level, Windows EcoQoS, Linux pinned to energy-efficient core sets). Overridable via `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, and `HIO_NO_NUMA_LOCAL`.
+- Orthogonal capability slicing: the network foundation, streaming, datagrams, local domain sockets, file reading and writing, domain name resolution, encrypted transport, and hypertext requests are mutually decoupled, enabling features on demand with zero compilation overhead for disabled modules.
+- Pure ownership leasing: the full stack is built on the ownership leasing and managed window zero-copy model, encrypted streams employ double-buffer-free in-place encryption and decryption with kernel offloading support, and the request engine utilizes inline site keys and word-width vector scanning.
+
+## Layered Package Structure
+
+The workspace contains 32 members: 30 core crates organized into seven groups—contracts, substrate, POSIX foundations, backends, scheduling, domain, and facades—plus a cross-runtime benchmark suite `hio_bench` and a Ctrl+C adapter package `hio_ctrl_c`.
+
+1. Contract layer: `hio_trait` (buffer decomposition protocol, hardware topology, cross-core wake-up, and orthogonal driver traits).
+2. Foundation layer: `hio_slab` (intrusive linked lists and micro-page slot tables), `hio_buf` (raw pointer decomposition, non-atomic slice buffers, five-tier memory pools, and generic stream combinators), `hio_queue` (cross-process lock-free shared-memory rings, sequence-lock slot tables, and address-wait synchronization).
+3. POSIX foundation layer: `hio_posix` (shared POSIX abstractions for the Linux and macOS backends), `hio_linux_sys` (system primitives shared by both Linux event loops), `hio_fsblock` (blocking file engine that generates file-driver forwarding via `fs_driver_impl!`), and `hio_reactor` (shared readiness engine for both POSIX event loops, generating socket-driver forwarding via `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!`, and `uds_driver_impl!`).
+4. Backend layer: `hio_uring` (zero-encapsulation direct `io_uring` rings, with multi-shot waiters sharing a `multishot` state machine), `hio_linux` (automatic `io_uring` / `epoll` adaptation), `hio_epoll`, `hio_mac`, `hio_win`, the in-memory deterministic chaos-testing backend `hio_mock`, and the bare-metal backend `hio_bare`. The socket and file drivers in `hio_epoll` and `hio_mac` are generated by foundation-layer macros; only the event loop, public handles, and platform system calls remain.
+5. Scheduling layer: `hio_exec` (single-core event loop with lazy-start blocking pool), `hio_sync` (stack-inlined zero-heap-allocation synchronization primitives), `hio_mesh` (lazily allocated cross-core channel mesh on demand), `hio_chan` (blocking and async lock-free channels).
+6. Domain layer: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls`, and `hio_req`.
+7. Facade layer: `hio_macro` (a dependency-free procedural macro built on the standard library alone) and the top-level static-assembly facade `hio` (both the package name and library name are `hio`; internal tuning and wiring symbols are sealed behind `#[doc(hidden)]`).
+8. Benchmark suite: `hio_bench` (cross-runtime benchmarking).
+
+## Usage and Interfaces
+
+See the [issue](https://atomgit.com/net3/hio/tree/main/issue) for task breakdown and architecture evolution. The facade package's package name is `hio`, and its library name is `hio`.
+
+The facade enables only `macro` by default; the single-core example below requires the `req` feature (which implicitly enables `tcp`, `dns`, `tls`, and `fs`), while the multi-core example requires `tcp`.
+
+Minimal single-core runtime example:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Create a client and send an HTTPS request, then read the complete response body
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+### New API
+
+The `hio::tcp` facade now provides convenience functions built on the current core, eliminating the need to manually create a `NetCore`:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: bind a listening address on the current runtime core; the latter enables address reuse.
+- `connect`: connect to a numeric address.
+- `connect_host`: direct connect for IP literals; for domain names, A/AAAA records are resolved in interleaved fashion and each address is raced with staggered offsets, so a bad family or dead address costs only a fraction of an RTT.
+- `hio::dns::current_resolver` / `try_current_resolver`: obtain the per-thread resolver for the current core.
+
+Two new interfaces are added on the buffer and file side:
+
+- `hio::buf::ReadRentExt::append(buf)`: reads directly into the remaining capacity of a `Vec` and extends its length; returns `Ok(0)` when spare capacity is zero, with no intermediate allocation.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: positional writes now use a shared receiver; the backend commits at an explicit offset, allowing writes to multiple disjoint intervals to be in flight concurrently.
+
+For `Ctrl+C` / `SIGTERM` polling, see the standalone crate [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+
+Multi-core symmetric listening example (zero cross-core queue overhead):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Bind to and reuse the listening address
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |stream, _peer| {
+            // Receive into a managed window, then write the data back verbatim with zero-copy
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write_zc(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```
+

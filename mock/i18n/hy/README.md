@@ -1,0 +1,457 @@
+[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
+
+# hio_mock
+
+hio-ի բեկրոնոսական խաոսային հետին մասը՝ եզակիրական իրադարձությունների ցիկլի համար վերաձևավորելի սխալների ներդրում, թելի ներսում գործող ֆայլերի համակարգ և ցանց, ինչպես նաև ձեռքով առաջ շարժվող ժամացույց։ Այն աշխատավարժությունների ներկայացումը, ավարտը, չեղարկումը և վերաշահումը միավորում է նույն թեստային ցիկլում, ինչպես՝ զրո-սաթիտ, բուֆերների վարձք և էջերի վերաշահում, որպեսզի այս ուղիները կրկին ստուգվեն առանց իրական միջուկի։
+
+## Հիմնական առանձնահատկություններ
+
+- Եզակիրական սխալների ներդրում. բոլոր գործողությունները դասավորվում են նույն թելի հաղորդչի մեջ, սերմի հիման վրա ներդրվում են՝ անկարգավոր ավարտներ, կարճ փոխանցումներ, վարձված բուֆերի չափազանց մատակարարում և ուշացված ավարտներ։
+- Էջավոր լոկների աղյուսակ. `PagedSlab`-ը 4KB էջում տեղաբաշխում է 64 ամուր լոկ, իսկ լիովին դատարկ էջերը մաքրվում են պարբերական կամ ձեռքով վերաշահման ժամանակ՝ էքսպոնենցիալ շարժական միջինի վալեվսի հիման վրա։ Վերաշահումը բարձրացնում է `gen_floor`-ը, և ուշացված ավարտները չեն հանդիպում վերաօգտագործվող լոկերի։
+- Երկփուլ զրո-սաթիտ. `tcp_send_zc`-ը նախ ստանում է `MORE` նշանով ավարտ, բուֆերը դեռ պահվում է միջուկի կողմից, ապա `NOTIF`-ը արթնացնում է խնդիրը և նույն բլոկը վերադարձնում է թղթակցին։ Երբ խնդիրը ջնջվում է, `ManuallyDrop` նշանը սեփականատիրոջ իրավունքը թողնում է լոկի մեջ, և ազատում է միայն ծանուցումի ժամանակ։
+- Մաքուր թելային հետին մաս. `MockFs`-ը պահպանում է ֆոլդերների ծառը և ֆայլերի բովանդակությունը, `MockNet`-ը բայթերի շրջանակով միացնում է հոսքային վերջիակներ, տվյալների պատույզները ապահովվում են խմբաքանակ ընդունում ու ուղարկում, կտորների արտամղում և հստակ փափախի ծանուցման բիտով։
+- Հիշողության վիճակի նշանի ներարկում՝ `SignalState`-ը սլոտների ազատ ցուցակով պահում է `MockSignal`-ի դիտարկումը, `inject_signal`-ը և `inject_signal_err`-ը նշանային բիթային քարտեզի հիման վրա թեղում են փոխանցումը և գործադրման խոչընդոտները, անընդհատ `await`-երի միջև իրադարձությունները չեն կորչում, սիստեմային կանչերի և ատոմային հրամանների կարիք չկա։
+- Ձեռքով ժամացույց. `MockClock`-ը չի կարդում օպերացիոն համակարգի ժամանակը, թեստային ցիկլը քայլ առ քայլ առաջ է շարժում, հաղորդիչը յուրաքանչյուր քայլում ֆիքսված մեկ միլիվայրկյան առաջ է շարժվում։
+- Սերմի վերաձևավորելիություն. նույն `ChaosCfg` սերմը տվում է նույն սխալների հաջորդականությունը, հաշվիչները և լոկ-էջերի փոփոխությունները հնարավոր է համեմատել յուրաքանչյուր անգամ։
+
+## Ֆայլերի դասավորություն
+
+| Ֆայլ                     | Պարապում                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| `src/lib.rs`             | Մոդուլների էքսպորտ, բաց ինտերֆեյսները բոլորը ներմուծվում են փաթեթի արմատից։                                         |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` և պատահական հոսքը։                                        |
+| `src/clock.rs`           | `MockClock`-ը և մեկ միլիվայրկյանի նանովայրկյանների հաստատունը։                                                      |
+| `src/wake.rs`            | `MockWake`, թելային տեղային արթնացման գրանցում և հաղորդչի համարը։                                                   |
+| `src/signal.rs`          | `SignalState`, `MockSignal` և նշանային սլոտների ազատ ցուցակ։                                |
+| `src/topo.rs`            | `MockTopo`-ն և ձևաձևված 12 պրոցեսորների դասավորությունը։                                                            |
+| `src/fs.rs`              | `MockFs`-ի թելային ֆոլդերների ծառ և `MockFile` ձեռք։                                                                |
+| `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` և `MockUnboundSock`։                                         |
+| `src/driver.rs`          | `MockDriver`, `MockPlatform`, գործողությունների շարք և ասինխրոն խնդիրների տարբեր տեսակներ։                          |
+| `examples/mock_chaos.rs` | Վերջնական ցուցադրություն. թոպոլոգիա, զրո-սաթիտ, չեղարկում, ֆայլեր, վարձված բուֆերներ, էջերի վերաշահում և ժամացույց։ |
+
+## Օգտագործում և ինտերֆեյս
+
+```rust
+//! Drives the deterministic chaos backend on one thread: probes the simulated
+//! topology, sends with the two-stage zero-copy path, cancels a future while
+//! the kernel still owns its buffer, streams a mock file onto a mock socket,
+//! rents managed receive buffers and shrinks the 4KB slot pages.
+
+use std::{
+  future::Future,
+  path::Path,
+  pin::pin,
+  task::{Context, Poll, Waker},
+  time::Duration,
+};
+
+use hio_mock::{ChaosCfg, MockClock, MockDriver, MockPlatform, MockTopo, is_enobufs};
+use hio_trait::{
+  Clock, CoreKind, DriverCfg, FsDriver, IoDriver, NetDriver, OpenOpt, Placement, Platform,
+  SendFileDriver, TcpDriver, Topology,
+};
+
+/// Seed of the reproducible fault stream.
+const SEED: u64 = 0x5eed_cafe;
+/// Payload of the zero-copy demonstration.
+const ZC_TEXT: &[u8] = b"zero-copy payload";
+/// Payload written to the mock file.
+const FILE_TEXT: &[u8] = b"streamed from the mock file system";
+/// Payload sent to the managed receive.
+const MANAGED_TEXT: &[u8] = b"managed receive";
+/// Nanoseconds in one simulated millisecond.
+const NS_PER_MS: u64 = 1_000_000;
+/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+const BURST_CNT: usize = 130;
+
+/// Polls `fut` between loop steps until it completes.
+fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
+  let mut fut = pin!(fut);
+  let mut cx = Context::from_waker(Waker::noop());
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    let _ = driver.tick();
+  }
+}
+
+/// Prints the 12-CPU, two-node topology and one core placement.
+fn show_topo() {
+  let topo = MockPlatform::probe_topo().expect("probe mock topology");
+  let cpu_li = topo.allowed_cpu_li();
+  let mut numa_li = Vec::new();
+  for cpu in cpu_li {
+    if !numa_li.contains(&cpu.numa) {
+      numa_li.push(cpu.numa);
+    }
+  }
+  let perf_cnt = cpu_li
+    .iter()
+    .filter(|cpu| cpu.kind == CoreKind::Perf)
+    .count();
+  let eff_cnt = cpu_li.len() - perf_cnt;
+  let core_li = topo.select_core_li(4, Placement::PerfCoreFirst);
+  let id_li: Vec<u16> = core_li.iter().map(|cpu| cpu.id).collect();
+
+  MockTopo::reset_pin();
+  let head = core_li.first().expect("one selected core");
+  MockTopo::pin_current(head).expect("pin selected core");
+  assert!(MockTopo::pin_verify(head.id));
+
+  println!(
+    "topo: {} CPU, {} NUMA node, {} perf, {} eff",
+    cpu_li.len(),
+    numa_li.len(),
+    perf_cnt,
+    eff_cnt,
+  );
+  println!("placement: {id_li:?}, pinned to CPU {}", head.id);
+}
+
+/// Runs the two-stage zero-copy send and returns the same buffer.
+fn show_zero_copy(driver: &MockDriver) {
+  let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
+  let payload = ZC_TEXT.to_vec();
+  let want = payload.len();
+  let more_before = driver.chaos_stat().zc_more_cnt;
+
+  let mut fut = pin!(driver.tcp_send_zc(&tx, payload));
+  let mut cx = Context::from_waker(Waker::noop());
+  assert!(fut.as_mut().poll(&mut cx).is_pending());
+
+  // First stage: the kernel posts `MORE` and keeps the buffer.
+  let _ = driver.tick();
+  assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
+  assert!(fut.as_mut().poll(&mut cx).is_pending());
+
+  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  let mut spin = 0;
+  let (res, back) = loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      break out;
+    }
+    assert!(spin < 16, "zero-copy notification never arrived");
+    let _ = driver.tick();
+    spin += 1;
+  };
+  let sent = res.expect("zero-copy send");
+  assert!(sent <= want);
+  assert_eq!(back.len(), want);
+  assert_eq!(&back[..sent], &ZC_TEXT[..sent]);
+
+  let (res, got) = block_on(driver, driver.tcp_recv(&rx, vec![0u8; want]));
+  let got_len = res.expect("zero-copy receive");
+  assert!(got_len <= sent);
+  assert_eq!(&got[..got_len], &ZC_TEXT[..got_len]);
+  println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
+}
+
+/// Drops a zero-copy future while the kernel still owns its buffer.
+fn show_cancel(driver: &MockDriver) {
+  let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
+  let more_before = driver.chaos_stat().zc_more_cnt;
+  let notif_before = driver.chaos_stat().zc_notif_cnt;
+  let cancel_before = driver.chaos_stat().cancel_cnt;
+
+  {
+    let mut fut = pin!(driver.tcp_send_zc(&tx, b"orphan".to_vec()));
+    let mut cx = Context::from_waker(Waker::noop());
+    assert!(fut.as_mut().poll(&mut cx).is_pending());
+    assert_eq!(driver.live_slot_cnt(), 1);
+  }
+
+  // The future is gone, yet the slot still owns the buffer.
+  assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
+  assert_eq!(driver.live_slot_cnt(), 1);
+
+  let _ = driver.tick();
+  assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
+  assert_eq!(driver.live_slot_cnt(), 1);
+
+  let mut spin = 0;
+  while driver.chaos_stat().zc_notif_cnt == notif_before {
+    assert!(spin < 16, "zero-copy notification never arrived");
+    let _ = driver.tick();
+    spin += 1;
+  }
+  assert_eq!(driver.live_slot_cnt(), 0);
+  println!("cancel: the orphaned buffer is released only after NOTIF");
+}
+
+/// Writes a mock file, reserves space and streams it onto a mock socket.
+fn show_file(driver: &MockDriver) {
+  let opt = OpenOpt::new()
+    .with_read(true)
+    .with_write(true)
+    .with_create(true);
+  let file = block_on(driver, driver.file_open(Path::new("/mock.bin"), opt)).expect("open file");
+  let (res, _buf) = block_on(driver, driver.file_write_at(&file, FILE_TEXT.to_vec(), 0));
+  let written = res.expect("write file");
+  assert!(written <= FILE_TEXT.len());
+  block_on(driver, driver.file_alloc(&file, 0, 4096)).expect("reserve file space");
+  let stat = block_on(driver, driver.file_stat(&file)).expect("stat file");
+  assert!(stat.is_file);
+  assert!(!stat.is_dir);
+  assert_eq!(stat.size, written as u64);
+
+  let (tx, rx) = driver.tcp_pair().expect("send-file pair");
+  let sent = block_on(driver, driver.send_file_raw(&file, &tx, 0, stat.size)).expect("send file");
+  assert!(sent <= stat.size);
+  let (res, got) = block_on(driver, driver.tcp_recv(&rx, vec![0u8; FILE_TEXT.len()]));
+  let got_len = res.expect("receive file stream");
+  assert!(got_len <= sent as usize);
+  assert_eq!(&got[..got_len], &FILE_TEXT[..got_len]);
+  block_on(driver, driver.file_close(file)).expect("close file");
+  println!(
+    "file: wrote {written}, stat size {}, sent {sent}, received {got_len}",
+    stat.size,
+  );
+}
+
+/// Rents managed receive buffers and tolerates the injected exhaustion.
+fn show_managed(driver: &MockDriver) {
+  let (tx, rx) = driver.tcp_pair().expect("managed pair");
+  let pool = driver.buf_pool_new(2, 64).expect("managed pool");
+  let (res, _buf) = block_on(driver, driver.tcp_send(&tx, MANAGED_TEXT.to_vec()));
+  let sent = res.expect("managed send");
+  assert!(sent <= MANAGED_TEXT.len());
+
+  let mut rented_len = None;
+  for _ in 0..8 {
+    match block_on(driver, driver.tcp_recv_managed(&rx, &pool)) {
+      Ok(buf) => {
+        rented_len = Some(buf.as_slice().len());
+        println!(
+          "managed: len {} in a {} byte chunk, {} chunk free",
+          buf.as_slice().len(),
+          buf.cap(),
+          pool.free_cnt(),
+        );
+        break;
+      }
+      Err(err) if is_enobufs(&err) => {
+        println!("managed: injected ENOBUFS, retrying after one tick");
+        let _ = driver.tick();
+      }
+      Err(err) => panic!("managed receive failed: {err}"),
+    }
+  }
+  match rented_len {
+    Some(len) => assert!(len <= sent),
+    None => println!("managed: every attempt hit the injected ENOBUFS"),
+  }
+}
+
+/// Fills several slot pages, then returns the idle pages to the allocator.
+fn show_slab(driver: &MockDriver) {
+  let (tx, _rx) = driver.tcp_pair().expect("slab pair");
+  let mut fut_li = Vec::new();
+  for _ in 0..BURST_CNT {
+    fut_li.push(Box::pin(driver.tcp_send(&tx, b"page".to_vec())));
+  }
+  let page_before = driver.live_page_cnt();
+  assert!(page_before >= 3);
+  let _ = driver.tick();
+  for fut in &mut fut_li {
+    let mut cx = Context::from_waker(Waker::noop());
+    assert!(fut.as_mut().poll(&mut cx).is_ready());
+  }
+  drop(fut_li);
+  assert_eq!(driver.live_slot_cnt(), 0);
+
+  let floor_before = driver.slab_gen_floor();
+  let reclaim_before = driver.reclaim_idle_cnt();
+  driver.advance_clock(Duration::from_secs(1));
+  for _ in 0..4 {
+    driver.reclaim_idle();
+  }
+  // Let the late completions of the recycled pages arrive and be discarded.
+  for _ in 0..4 {
+    let _ = driver.tick();
+  }
+  let floor_after = driver.slab_gen_floor();
+  let reclaim_after = driver.reclaim_idle_cnt();
+  println!(
+    "slab: {} page before, {} page after, {} page reclaimed, floor {floor_before} -> {floor_after}",
+    page_before,
+    driver.live_page_cnt(),
+    reclaim_after - reclaim_before,
+  );
+  println!(
+    "stale: {} injected, {} ignored",
+    driver.chaos_stat().stale_cqe_injected_cnt,
+    driver.chaos_stat().stale_cqe_ignored_cnt,
+  );
+  assert!(driver.live_page_cnt() < page_before);
+}
+
+/// Reads both clocks and advances the driver time by hand.
+fn show_clock(driver: &MockDriver) {
+  let mut clock = MockClock::new();
+  clock.advance(Duration::from_millis(1));
+  assert_eq!(Clock::now_ns(&clock), NS_PER_MS);
+  assert_eq!(clock.tick_cnt(), 0);
+
+  let before = Clock::now_ns(driver);
+  driver.advance_clock(Duration::from_millis(5));
+  let after = Clock::now_ns(driver);
+  assert_eq!(after, before + 5 * NS_PER_MS);
+  println!(
+    "clock: MockClock {} ns, driver {} ns -> {} ns",
+    Clock::now_ns(&clock),
+    before,
+    after,
+  );
+}
+
+/// Prints the counters collected by the chaos engine.
+fn print_summary(driver: &MockDriver) {
+  let stat = driver.chaos_stat();
+  println!(
+    "chaos seed {SEED}: submit {}, complete {}, reorder {}, short {}, enobufs {}",
+    stat.submit_cnt, stat.complete_cnt, stat.reorder_cnt, stat.short_io_cnt, stat.enobufs_cnt,
+  );
+  println!(
+    "zc_more {}, zc_notif {}, cancel {}, orphan_drop {}, stale_inject {}, stale_ignore {}, reclaim {}",
+    stat.zc_more_cnt,
+    stat.zc_notif_cnt,
+    stat.cancel_cnt,
+    stat.orphan_drop_cnt,
+    stat.stale_cqe_injected_cnt,
+    stat.stale_cqe_ignored_cnt,
+    stat.reclaim_page_cnt,
+  );
+  println!(
+    "live slot {}, live page {}",
+    driver.live_slot_cnt(),
+    driver.live_page_cnt(),
+  );
+}
+
+fn main() {
+  show_topo();
+
+  let chaos = ChaosCfg::new(SEED)
+    .with_zc_notif_delay_max(2)
+    .with_stale_cqe_pct(30)
+    .with_enobufs_pct(25)
+    .with_short_io_pct(15)
+    .with_short_max_len(8)
+    .with_reorder_pct(20)
+    .with_reclaim_every_tick(8);
+  let (driver, _wake) = MockDriver::with_chaos(&DriverCfg::new(), chaos).expect("chaos driver");
+
+  show_zero_copy(&driver);
+  show_cancel(&driver);
+  show_file(&driver);
+  show_managed(&driver);
+  show_slab(&driver);
+  show_clock(&driver);
+  print_summary(&driver);
+}
+```
+
+Վերջնական գործարկվող ցուցադրությունը տես [examples/mock_chaos.rs](../../examples/mock_chaos.rs)։
+
+## Ինտերֆեյս
+
+### Հաղորդիչ և պլատֆորմ
+
+`MockPlatform`-ը իրականացնում է `Platform`-ը. `probe_topo`-ն վերադարձնում է `MockTopo`, `new_driver`-ը վերադարձնում է հաղորդիչը և արթնացման ձեռքը։ Առնչական տեսակները `Topo`, `Wake` և `Driver`-ը համապատասխանաբար `MockTopo`, `MockWake` և `MockDriver`-ն են։
+
+`MockDriver`-ը պահպանում է ամբողջ թեստային ցիկլի վիճակը և կարող է օգտագործվել միայն այն թելում, որտեղ այն ստեղծվել է։
+
+- `new` / `with_chaos`. `DriverCfg`-ի հիման վրա ստեղծում է հանգստյան հաղորդիչ, կամ աչքոտ խաոսային վարույթով. երկուսն էլ վերադարձնում են `Rc<Self>` և `MockWake`։
+- `tick`. Ժամանակավոր շարքը միավորում է ամուր ցուցակի և քայլ առաջ է շարժվում, վերադարձնում է այս քայլում ավարտված գործողությունների քանակը։
+- `advance_clock` / `now_ns`. Ժամացույցի ձեռքով առաջ շարժում կամ սիմուլյացիոն ժամանակի կարդում։
+- `chaos_stat`. Հաշվիչների նկարահանված վիճակի ստացում։
+- `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`. Ամուր լոկերի թիվ, 4KB էջերի թիվ, սերնդի սկզբնական մակարդակ և կուտակված վերաշահված էջերի թիվ։
+- `tcp_pair` / `uds_pair`. Մի զույգ միացված հոսքային վերջիակների ստեղծում։
+- `set_direct_supported`. Ընտրում է՝ անբուֆերային բացումը ընդունվի, թե ոչ։
+- `take_wake_cnt` / `take_wake_record`. Տեղային արթնացման գրառումը կարդում և զրոյացնում է։ Երկրորդը միաժամանակ վերադարձնում է վերջին անգամ իրավատեր թելում `wake_from_core`-ի միջոցով գրանցված աղբյուրի միջուկը։
+- `Clock`-ի իրականացում. `now_ns`-ը փոխանցվում է սիմուլյացիոն ժամացույցին։
+- `IoDriver`-ի իրականացում. `flush_submit`-ը տեղափոխում է ժամանակավոր շարքը, `submit_wait`-ը քայլ առաջ է շարժում, `reclaim_idle`-ը անմիջապես վերաշահում է անգործ էջերը, `local_wake`-ը վերադարձնում է այս ցիկլին ցուցացող արթնացման ձեռքը։
+- Նույնպես իրականացնում է `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` և `FsDriver`՝ ֆայլերի և զոկետների հարցումները միավորելով նույն ամուր ցուցակի մեջ։
+
+### Խաոսային վարույթ և հաշվիչներ
+
+`ChaosCfg`-ը նկարագրում է սխալների հաճախությունը, տոկոսային դաշաթները `with_*` մեթոդներով կարգավորելիս սահմանափակվում են 100-ով։
+
+- `seed`. Վերաձևավորելի պատահական հոսքի սերմ։
+- `reorder_pct`. Անկարգավոր ավարտների տոկոսը։
+- `short_io_pct`. Կարճված փոխանցումների տոկոսը։
+- `short_max_len`. Կարճ փոխանցման առավելագույն բայթերի թիվը։
+- `enobufs_pct`. Վարձված բուֆերի հատկացման անհաջողության տոկոսը։
+- `zc_notif_delay_max`. Ձրո-սաթիտի ծանուցման նախ նախընծայված բարձրաձայն քայլերի առավելագույն թիվը։
+- `stale_cqe_pct`. Ուշացված ավարտներ թողնելու տոկոսը։
+- `reclaim_every_tick`. Յուրաքանչյուր քայլից ինչքան է հետո անգործ էջերը վերաշահվում, զրոն նշանակում է դադարեցված։
+- `new`. Հանգստյան վարույթ, սխալներ չեն ներդրվում. `Default`-ը հավասար է `new(0)`-ի։
+- `stress`. Բարձր ինտենսիվության վարույթ. անկարգավոր 40%, կարճ փոխանցում 35%, կարճ փոխանցման սահման 64 բայթ, մատակարարման անհաջողություն 15%, ծանուցման ուշացում 3 քայլ, ուշացված 30%, յուրաքանչյուր 16 քայլում վերաշահում։
+- `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`. Յուրաքանչյուր դաշաթը հաջորդապես փոխարինվում է համապատասխան դաշաթին։
+
+`ChaosStat`-ը պահպանում է հաշվիչներ. `submit_cnt`՝ ներկայացումների թիվ, `complete_cnt`՝ ավարտների թիվ, `reorder_cnt`՝ անկարգավոր ավարտների թիվ, `short_io_cnt`՝ կարճ փոխանցումների թիվ, `enobufs_cnt`՝ մատակարարման անհաջողության թիվը (պուլի և ներդրված մատակարումները երկուսն էլ հաշվվում են), `zc_more_cnt`՝ `MORE` նշանով առաջին ավարտների թիվ, `zc_notif_cnt`՝ ծանուցման ավարտների թիվ, `cancel_cnt`՝ ամուր խնդիրների չեղարկման թիվ, `orphan_drop_cnt`՝ ջնջված անտեր լոկերի թիվը (ավարտի ժամանակ ջնջված անտեր լոկերը և փոխարինման ժամանակ չուղարկված վերջիակները երկուսն էլ հաշվվում են), `stale_cqe_injected_cnt`՝ ներդրված ուշացված ավարտների թիվ, `stale_cqe_ignored_cnt`՝ անտեսված ուշացված ավարտների թիվ, `reclaim_page_cnt`՝ վերաշահված էջերի թիվ։
+
+`MOCK_ENOBUFS_MSG`-ը ներդրված մատակարման ժամանակ փոխանցվող սխալի հաղորդագրությունն է. `is_enobufs`-ը որոշում է՝ սխալը այդ ներդրումն է, թե ոչ, պայմանը `OutOfMemory` փոքրազանգված լինելը և հաղորդագրության մեջ `ENOBUFS`-ի առկայությունն են։
+
+### Թոպոլոգիա
+
+`MockTopo`-ն սիմուլյացիա է կատարում 2 NUMA (ոչ-համաձայնեցված հիշողության մատուցման) հանգույցի համար, յուրաքանչյուր հանգույցը ունի 2 տպագրական և 2 արդյունավետության միջուկ, յուրաքանչյուր տպագրական միջուկը ունի 2 հիպերթրեդային եղբայր, ընդհանուր՝ 12 լոգիկական պրոցեսոր։
+
+- `new` / `with_cpu_li` / `Default`. Տեղեկատվական դասավորության կառուցում, կամ կանչողի առաջարկած պրոցեսորների ցուցակի հիման վրա կառուցում։
+- `reset_pin`. Ստեղծվող թելի միջուկի կապի գրառման ջնջում։
+- `Topology`. `probe`-ը վերադարձնում է ձևաձևված դասավորություն, `allowed_cpu_li`-ը տալիս է պրոցեսորների ցուցակը, `pin_current`-ը գրանցում է ընթացիկ պրոցեսորը, `pin_verify`-ը ստուգում է գրառումը։
+
+### Արթնացում
+
+`MockWake`-ը թելերի միջև արթնացման ձեռք է, իրականացնում է `RemoteWake`-ը։
+
+- `wake` / `wake_from_core`. Իրավատեր թելում հաշվիչը ավելացվում է, `wake_from_core`-ը նաև գրանցում է աղբյուրի միջուկը։ Որոնյա թելում երկուսն էլ միայն `Thread::unpark` են կանչում, գրառաման աղյուսակը չեն փոխում։
+- Հաղորդիչի քանդումից հետո ժամանող արթնացումները գրառաման մուտքը չեն վերակառուցում, թելային տեղային գրառաման աղյուսակը չի կուտակվում։
+- `MockDriver::take_wake_record`-ը հաշվիչը և վերջին աղբյուրի միջուկը կարդում և զրոյացնում է. `take_wake_cnt`-ը միայն հաշվիչն է վերադարձնում, համապատասխան գրառումը նույնպես զրոյացնում է։
+
+### Ժամացույց
+
+`MockClock`-ը մոնոտոն ժամացույց է, որը չի կարդում օպերացիոն համակարգի ժամանակը։
+
+- `new`. Նստված զրոյական պահին։
+- `now_ns` / `tick_cnt`. Ընթացիկ նանովայրկյանների քանակը և կատարված քայլերի թիվը։
+- `advance` / `advance_ns`. Ժամանակային միջամուցիկի կամ նանովայրկյանների թվի հիման վրա առաջ շարժում, լարումով գումարում։
+- `step_tick`. Պարապված նանովայրկյանների թվով առաջ շարժում և քայլերի թվին մեկի ավելացում։
+- `Clock::now_ns`. Իմաստական մեթոդի հետ նույնանուն, փոխանցվում է նույն կարդման։
+
+### Ֆայլերի համակարգ
+
+`MockFs`-ը `FsDriver`-ի հետևապահ թելային իրականացումն է. արմատային ֆոլդերը `/` է, ճանապարհները կտրվում են `/`-ով և `\`-ով, ապա `.` և `..`-ը վերացվում են, յուրաքանչյուր բացված ֆայլը համապատասխանում է մեկ ձեռքի, ֆոլդերների ցուցակը դասավորվում է անունով։ `MockFile`-ը համարակալված ձեռք է, իրականացնում է `Debug`-ը։
+
+- Բացելիս ստուգվում են `direct`, `create`, `create_new` և `truncate` դաշաթները. ծնող ճանապարհը պետք է լինի ֆոլդեր, կրկնվող ստեղծումը վերադարձնում է `AlreadyExists`։
+- Կարդումն ու գրումը իրավունքները ստուգվում են բացման ռեժիմով. ավելացման գրումը տեղակայվում է ֆայլի վերջում. գրումը զրոյով ընդարձակում է ֆայլը. `file_alloc`-ը միայն տարածք է առանձնացնում. `file_set_len`-ը խմբագրում է երկարությունը։
+- Ֆոլդերների գործողությունները ընդգրկում են՝ ստեղծում, ռեկուրսիվ ստեղծում, ֆայլի ջնջում, դատարկ ֆոլդերի ջնջում, վերանույնացում, ֆոլդերի ճկման համաժամանկացում և համարում. արմատային ֆոլդերը չի կարելի ջնջել կամ վերանույնացնել, վերանույնացումը չի կարող ֆոլդեր տեղափոխել իրեն իսկ պատվիրապետող ենթածառ։
+- Ճանապարհը օրինական UTF-8 չլինելը, միջակայքի հեռավոր դուրս գալը հասցեային տարածությունից, ֆոլդերի անդառնալի լինելը՝ արտացոլվում են համապատասխան `io::ErrorKind`-ի վրա։
+
+`FsDriver`-ի առնչական տեսակը `File`-ը `MockFile`-ն է, մեթոդներն են՝ `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ինչպես նաև `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`։
+
+`SendFileDriver`-ի `send_file_raw`-ը սիմուլյացիոն ֆայլից կարդում է նշված միջակայքը և գրում է հոսքային վերջիակի, վերադարձնում է իրական բայթերի թիվը։
+
+### Բուֆերային պուլ և զոկետներ
+
+`MockBufPool`-ը ստեղծվում է `NetDriver::buf_pool_new`-ի միջոցով և պահպանում է ֆիքսված թվով զրոյապատված բլոկներ։
+
+- `total_cap` / `buf_len` / `free_cnt`. Բլոկների ընդհանուր թիվ, յուրաքանչյուր բլոկի բայթերի թիվ և ընթացիկ ազատ բլոկների թիվ։
+- Բլոկի հատկացման անհաջողությունը հաղորդում է `ENOBUFS`, ներդրված մատակարումն էլ միանում է նույն սխալին։
+- `MockManagedBuf`-ը վարձված բլոկն է. `as_slice`-ը տալիս է ինիցիալիզացված նախգոտքը, `cap`-ը՝ ամբողջ բլոկի տարողությունը, իրականացնում է `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` և `SetLen`-ը. փոխարինման ժամանակ բլոկը վերադարձվում է պուլին։
+
+`MockSock`-ը հաղորդիչին գրանցված զոկետի ձեռքն է։ `MockUnboundSock`-ը հաղորդիչի կողմից բացված, բայց դեռ իրադարձությունների ցիկլին չնվիրված ձեռքն է. `sock_adopt`-ը ստուգում է հաղորդիչն ու իրավատեր թելը, օտար ձեռքը հաղորդում է `Unsupported`. Միշտ ընդունված, բայց չնվիրված ձեռքը իրավատեր թելի փոխարինման ժամանակ գրանցվում է, հաղորդիչը հաջորդ քայլում ազատում է վերջիակը։
+
+`NetDriver`-ի մեթոդներն են՝ `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` և `sock_close`. Ստանդարտ գրադարանի զոկետից ընդունելու երկու մեթոդները վերադարձնում են `Unsupported`։
+
+`TcpDriver`-ը ընդգրկում է `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` և `tcp_shutdown`. `tcp_connect_with`-ը նախ միանում է, ապա ուղարկում է բուֆերը։
+
+`UdpDriver`-ը ընդգրկում է `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` և `udp_send_gso`, ինչպես նաև ոչ-լոկացնող `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` և `try_send_gso`։ Ընդունելի կտորի ծավալը՝ 1472 բայթ, տվյալների պատույզների ժամանակավոր գիծը սկսվում է 50000-ից։
+
+`UdsDriver`-ը ընդգրկում է `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` և `uds_shutdown`. Ճանապարհի վերահսկման աղյուսակը երաշխավորում է, որ նույն ճանապարհը կարող է կապվել միայն մեկ անգամ, տեղային հասցեն ներկայացված է որպես անորոշ չլինած հասցե։
+
+### Տարածված խաոսային սիմուլյացիա
+
+- `ExtChaosCfg` և `ExtChaosStat`՝ համապատասխանաբար ներարկում են դիրեկտորիայի վաբչի օվերֆլոու (`watch_overflow_pct`), խառնաշփոթ (`watch_reorder_pct`), բայթային փականոցի հակասություն (`lock_conflict_pct`), UDS համատարածի քուոտային սահման (`handle_quota_cap`) և կառավարման հաղորդագրության կտրտում (`cmsg_trunc_pct`)։
+- Ծածկույթի պայմանավորվածություն՝ `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, ամուր հղում, փուշ հղում, միջակայքային փականոց, ժամանակային կնիք և վեկտորային կարդել-գրել), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` և `TtyDriver`՝ բոլորը պահպանում են մեկ միների առանց սիստեմային կանչերի և համապատասխանում են Miri-ի խիստ ստուգումներին։

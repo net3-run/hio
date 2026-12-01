@@ -1,0 +1,85 @@
+//! Zero-residue ready queue, cooperative drive budget and core-local context.
+//!
+//! The queue keeps one 2 KB ring resident in L1, one LIFO slot for self-waking
+//! tasks and an intrusive overflow chain that reuses the `queue_next` field of
+//! the task header. No path allocates, so a burst of a hundred thousand tiny
+//! tasks leaves the queue at its fixed 2 KB footprint once it drains.
+//!
+//! A [`CoreContext`] owns one queue, one active task list and one remote ticket
+//! inbox. Every value is single-core state built from `Cell` and `RefCell`: the
+//! module never names an atomic type, because nothing here crosses a thread
+//! boundary. Cross-core wake-ups arrive as tickets through
+//! [`crate::WakeDrainQueue`], which performs the cross-thread handoff itself.
+
+use alloc::{boxed::Box, rc::Rc, vec::Vec};
+#[cfg(feature = "std")]
+use core::cell::OnceCell;
+use core::{
+  cell::{Cell, RefCell, UnsafeCell},
+  future::Future,
+  marker::PhantomData,
+  mem::{MaybeUninit, forget, take},
+  pin::Pin,
+  ptr::{self, NonNull},
+  task::{Context, Poll, Waker},
+};
+#[cfg(feature = "std")]
+use std::time::Instant;
+
+use hio_slab::IntrusiveList;
+use hio_trait::{Clock, DropTicket, LocalSpawn, ReclaimHook, RemoteWake, WakeSink, assert_size};
+
+#[cfg(feature = "std")]
+use crate::blocking::{BlockingCfg, BlockingHandle, BlockingPool};
+use crate::{
+  error::ExecError,
+  exec::is_root_waker,
+  join::JoinHandle,
+  sched::{
+    SchedGroup, SchedGroupTable, preempt_arm_from_anchor, preempt_ensure_armed, preempt_slice_ns,
+    preempt_take_trigger,
+  },
+  slab::{TASK_SLAB_RECLAIM, TaskSlab},
+  task::{
+    FLAG_OVERFLOW, FLAG_YIELD_FIFO, RawTask, STATE_ACTIVE_LINKED, STATE_COMPLETED,
+    STATE_REMOTE_CLEANUP, STATE_SCHEDULED, TaskHdr, TaskSched, current_owner_id,
+    current_polled_task, local_dec, local_inc, owner_of, queue_next_get, queue_next_set,
+    sched_group_get, sched_group_set, slot_flag_get, slot_flag_set, state_and, state_get, state_or,
+    vtable_of,
+  },
+  timer::{
+    NS_PER_TICK, RECLAIM_INTERVAL_NS, ReclaimHookList, ReclaimId, SleepPhase, SleepWheel,
+    TimerNode, TimerStat, TimerWheel, node_deadline_ns_set, node_mark_fired_immediate,
+    node_take_waker,
+  },
+  tls::{self, ExecTlsState},
+  waker::{WakeDrainQueue, WakeHook, WakeInbox, local_waker_hdr},
+};
+
+/// Number of task slots in the fixed L1 ring.
+pub const L1_RING_CAP: usize = 256;
+mod ctx;
+mod guard;
+mod ready;
+mod sched;
+mod spawn;
+mod yield_fut;
+
+pub use ctx::CoreContext;
+pub(crate) use ctx::CoreInner;
+pub(crate) use guard::{current_ctx_now_ns, unlink_active_task};
+pub use ready::{COOP_BUDGET, DriveStat, LIFO_STREAK_MAX, ReadyQueue};
+pub(crate) use ready::{chain_push, pop_lifo_first, release_queue_ref};
+pub(crate) use sched::{
+  CoreSched, arm_current_sleep, register_reclaim_current, spawn_blocking_current,
+  unregister_reclaim_current,
+};
+pub use sched::{
+  group_share, sched_group, set_group_share, spawn_local, spawn_local_in, try_group_share,
+  try_set_group_share, try_spawn_local, try_spawn_local_in, yield_now,
+};
+pub use spawn::CoreGuard;
+pub use yield_fut::YieldNow;
+#[cfg(test)]
+#[path = "../tests/unit/queue.rs"]
+mod test;

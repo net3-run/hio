@@ -1,0 +1,269 @@
+# hio_chan
+
+hio యొక్క ఛానెల్ లైబ్రరీ: ఒకే lock-free క్యూ కేర్న్‌లు blocking endpoints మరియు async endpoints ను ఒకేసారి అందిస్తాయి.
+
+ఛానెల్ సృష్టించబడుతున్నప్పుడు static రకం నిర్దీకరించబడుతుంది, ఎండ్‌పాయింట్లు zero-copy తో దిశ మార్చుకోగలవు. suspend మరియు wakeup వేటింగ్ నోడ్‌లు భవిష్యత్తు లేదా caller stack frame పై fixed గా ఉంటాయి, సాధారణ send/recv లో heap memory అసైన్మెంట్ జరగదు.
+
+## ప్రధాన లక్షణాలు
+
+- stack-fenced wait node: `SingleWait` ఛానెల్ కోర్ లోపలికి inline చేయబడింది, `WaitNode` నేరుగా `RecvFut`, `SendFut` యొక్క field గా ఉంటుంది, async suspend మరియు blocking suspend ఒకే state machine ను share చేస్తాయి, wait path లో boxing జరగదు.
+- static రకాలు: `spsc`, `mpsc`, `mpmc` compile-time లో queue implementation, production & consumption cardinality, మరియు wait registry ని ఎంచుకుంటాయి; `Single` మరియు `Multi` handle clone చేయగలదా లేదా cross-thread share చేయగలదా అని నిర్దేశిస్తాయి.
+- blocking & async endpoints మధ్య interchange: నాలుగు construction combinations blocking send/recv, async send/recv, మరియు mixed send/recv కనుగుంటాయి; `into_async`, `into_blocking` kernel ownership ను direct గా transfer చేస్తాయి, data copy చేయవు.
+- single atomic read-modify-write one-shot channel: `oneshot` sender మరియు receiver లోని exit flag లతో kernel ownership ని నిర్ణయిస్తుంది, completed round లో receiver పై atomic operation లేదు; `OneshotPool` kernel ను reuse చేసి repeat allocation ని నివారించుతుంది.
+- close broadcast: `NullQueue` messages carry చేయదు, కేవలం అన్ని senders closed అని broadcast చేస్తుంది; `CloseHandle` cloneable, final handle drop లేదా explicit `close` చేసినప్పుడు receiver wakeup అవుతుంది.
+- compact wait group: `WaitGroup` wait bit, guard count, owner count ను single 64-bit atomic word లో pack చేస్తుంది, `guard` మరియు guard destructor ఏ ఒక్కరూ atomic update ఒకసారి చేస్తాయి; `InlineWaitGroup` నేరుగా embed చేయవచ్చు.
+- రూటింగ్ ప్రిమిటివ్‌లు：`Select` గరిష్ఠంగా 64 ఛానెళ్ల ఆగమన ఈవెంట్‌లను బిట్‌మ్యాప్‌తో నమోదు చేస్తుంది，పరిమితి దాటితే అవసరాన్నిబట్టి ఓవర్‌ఫ్లో వర్డ్‌లను జతచేస్తుంది，బ్లాకింగ్ మరియు అసింక్రనస్ నిరీక్షణకు మద్దతు ఇస్తుంది；యాక్టివ్ స్లాట్‌లు ఏకరూపంగా ఉన్నప్పుడు మొత్తం రౌండ్ స్కాన్ మోనోమార్ఫిక్ ఫంక్షన్‌లోనే పూర్తవుతుంది。`TypedSelect` సిగ్నేచర్‌లో రిసీవర్ రకాన్ని స్థిరపరుస్తుంది，రన్‌టైమ్‌లో `Select` వాడే అదే రౌండ్-రాబిన్ రూటింగ్ మార్గాన్ని వెళ్తుంది，టైప్ పారామీటర్‌ల సాయంతో కంపైల్ టైమ్‌లో భిన్న రకాల రిసీవర్‌లను మాత్రమే తిరస్కరిస్తుంది；`Multiplex` ప్రతి ఛానెల్ వెయిట్ ప్రకారం ఏకరూప ఛానెళ్లను ఖాళీ చేస్తుంది。
+- same-thread channel: `*_local_async` `!Send` endpoints ను return చేస్తుంది, compiler రెండు ends ఒకే thread లో ఉండేలా ensure చేస్తుంది, kernel అందువల్ల అన్ని cross-core wakeup fences ను disable చేస్తుంది.
+- platform & capacity ప్రకారం wakeup protocol ఎంచుకోవడం: async endpoint construction లో `barrier::light_barrier_free()` మరియు capacity ప్రకారం protocol నిర్ణయించబడుతుంది, Linux లో accelerated `membarrier` register అయింది, Windows పై large capacity & unbounded endpoints "hot path zero hardware fence + parked side one process-level refresh" asymmetric protocol ను వాడతాయి, small capacity (`cap <= 8`) మరియు మిగతా platforms symmetric SC ను maintain చేస్తాయి, `shared::async_sc_bounded` చూడండి.
+- optional runtime integration: `rt` enable చేస్తే, same-core wakeup 0 atomic LIFO queue లో enqueue అవుతుంది, timeout 4KB timer wheel ను reuse చేస్తుంది, మరియు 1Hz hook పై segmented queue యొక్క idle blocks ను reclaim చేస్తుంది.
+
+## feature gating
+
+| feature     | status   | పని                                                                                                              |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| default build | empty feature | ఛానెల్, blocking & async endpoints, routing, wait group, one-shot channel & close broadcast                                                          |
+| `rt`     | non-default | [hio_exec](https://docs.rs/hio_exec) introduce చేస్తుంది; async endpoints కు `send_timeout`, `recv_timeout`, అలాగే `select_timeout_async`, `recv_timeout_async`, `bind_ui_wake`, `register_reclaim`, `TrimSpare` మరియు UI wakeup gate కలపబడ్డాయి |
+
+async endpoints `rt` పై depend చేయవు: `send`, `recv` zero-boxing futures generate చేస్తాయి, `send_with_timer`, `recv_with_timer` arbitrary timer futures ను accept చేస్తాయి.
+
+## file layout
+
+- `src/lib.rs`: module declarations, endpoints & error type re-exports, అలాగే `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` unified trait.
+- `src/error.rs`: ఛానెల్ operations & timeout error types.
+- `src/block_tx.rs`: blocking sender `Tx`, `MTx` మరియు `WeakTx`.
+- `src/block_rx.rs`: blocking receiver `Rx`, `MRx`, `WeakRx` మరియు iterator views.
+- `src/async_tx.rs`: async sender `AsyncTx`, `MAsyncTx` మరియు zero-boxing send future `SendFut`.
+- `src/async_rx.rs`: async receiver `AsyncRx`, `MAsyncRx` మరియు zero-boxing recv future `RecvFut`.
+- `src/local.rs`: same-thread endpoints `LocalTx`, `LocalRx` మరియు `!Send` futures `LocalSendFut`, `LocalRecvFut`.
+- `src/spsc.rs`: single-producer single-constructor constructor, అలాగే `Ring`, `One`, `Seg` type aliases.
+- `src/mpsc.rs`: multi-producer single-consumer constructor, అలాగే `Ring`, `One`, `Seg`, `Null` type aliases.
+- `src/mpmc.rs`: multi-producer multi-consumer constructor, అలాగే `Ring`, `One`, `Seg`, `Null` type aliases.
+- `src/flavor.rs`: `Flavor`, `FlavorMp`, `FlavorMc`, `FlavorSelect`, `Single`, `Multi` static type definitions.
+- `src/shared.rs`: `ChanShared` kernel, 128-byte cache line తో queue & cold refcount విభజన.
+- `src/wait.rs`: wait registry `WaitReg`, blocking node `BlockNode`, future లో fixed చేయగల async node మరియు inline `SingleWait`.
+- `src/wait_multi.rs`: multi-waiter registry `MultiWait`.
+- `src/select.rs`: `Select`, `SelectMode`, `SelectToken` మరియు `SelectRx`.
+- `src/typed.rs`：`Select` యొక్క ఏకరూప టైప్ షెల్‌లు `TypedSelect` మరియు `TypedToken`，టైప్ పారామీటర్‌లతో కంపైల్ టైమ్‌లో రిసీవర్‌ను స్థిరపరుస్తాయి。
+- `src/sel_state.rs`: `Select` మరియు `Multiplex` share చేసే lock-free arrival bitmap & wait state.
+- `src/mux.rs`: weighted batch drain `Multiplex`, `Mux` మరియు `DEFAULT_WEIGHT`.
+- `src/oneshot.rs`: one-shot channel `OneshotTx`, `OneshotRx` మరియు kernel pool `OneshotPool`.
+- `src/null.rs`: zero-buffer close broadcast queue `NullQueue` మరియు `CloseHandle`.
+- `src/wg.rs`: `WaitGroup`, `InlineWaitGroup` మరియు `WaitGuard`.
+- `src/stream.rs`: timer race helper మరియు reusable `AsyncStream`, `AsyncSink` polling state.
+- `src/rt.rs`: `rt` feature పై `TrimSpare` మరియు idle block reclaim hook.
+- `src/ui_wake.rs`: `rt` feature పై single-edge UI wakeup gate `ChanUiGate`, [hio_queue](https://atomgit.com/net3/hio/blob/main/queue/src/lib.rs) యొక్క `SleepGate` ను reuse చేస్తుంది.
+- `examples/basic.rs`: blocking routing మరియు blocking-to-async conversion యొక్క complete demo.
+- `examples/typed_select.rs`: same-type channels `TypedSelect` blocking routing demo.
+- `examples/mem_audit.rs`: idle channel resident memory లెక్కించి, construction, single send, మరియు drain తర్వాత అని మూడు విభాగాలలో allocation events ని report చేస్తుంది.
+
+## usage & interface
+
+క్రింద ఉన్న complete example `examples/basic.rs` కు అనుగుణం:
+
+```rust
+//! blocking & async mixed hio_chan, Select routing, మరియు rt timeout demo.
+
+#[cfg(feature = "rt")]
+use core::time::Duration;
+use std::thread;
+
+#[cfg(feature = "rt")]
+use hio_chan::RecvTimeoutErr;
+use hio_chan::{Select, SelectMode, mpsc, spsc};
+#[cfg(feature = "rt")]
+use hio_exec::Executor;
+#[cfg(feature = "rt")]
+use hio_trait::DriverCfg;
+
+fn main() {
+  // 1. blocking MPSC మరియు OS threads పై multi-channel Select.
+  let (tx_a, rx_a) = mpsc::bounded_block::<&'static str>(4);
+  let (tx_b, rx_b) = spsc::bounded_block::<&'static str>(4);
+
+  let prod_a = thread::spawn(move || tx_a.send("alpha").expect("send alpha"));
+  let prod_b = thread::spawn(move || tx_b.send("beta").expect("send beta"));
+
+  let mut sel = Select::new(SelectMode::Rr);
+  let ia = sel.add(&rx_a);
+  let ib = sel.add(&rx_b);
+  let mut msg_li = Vec::new();
+  while msg_li.len() < 2 {
+    let tok = sel.select().expect("select ready");
+    if tok.slot_idx() == ia {
+      msg_li.push(tok.recv(&rx_a));
+    } else if tok.slot_idx() == ib {
+      msg_li.push(tok.recv(&rx_b));
+    }
+  }
+  prod_a.join().expect("join a");
+  prod_b.join().expect("join b");
+  println!("blocking select received: {msg_li:?}");
+
+  // 2. blocking producer -> async hio_exec receiver, 4KB timer wheel timeout తో.
+  #[cfg(feature = "rt")]
+  {
+    use hio_mock::MockPlatform;
+    use hio_trait::Platform;
+
+    let (btx, arx) = mpsc::bounded_block_async::<u64>(4);
+    let h = thread::spawn(move || btx.send(42).expect("hybrid send"));
+
+    let (drv, _w) = MockPlatform::new_driver(&DriverCfg::new()).expect("mock driver");
+    let exec = Executor::new(drv);
+    let got = exec.block_on(async move {
+      let val = arx
+        .recv_timeout(Duration::from_millis(50))
+        .await
+        .expect("async recv");
+      assert!(matches!(
+        arx.recv_timeout(Duration::from_millis(1)).await,
+        Err(RecvTimeoutErr::Timeout) | Err(RecvTimeoutErr::Closed)
+      ));
+      val
+    });
+    h.join().expect("join hybrid producer");
+    println!("hybrid async value: {got}");
+  }
+}
+```
+
+demo output రెండు lines: `blocking select received: ["alpha", "beta"]` (రెండు producer threads క్రమం ప్రకారం) మరియు `hybrid async value: 42`. రెండవ భాగం `rt` feature enable అయి ఉండాలి.
+
+### constructors
+
+`hio_chan::spsc`, `mpsc`, `mpmc` ఏదేని next functions export చేస్తాయి:
+
+- `bounded_block(cap)`: bounded ring, blocking sender & blocking receiver.
+- `bounded_async(cap)`: bounded ring, async sender & async receiver.
+- `bounded_block_async(cap)`: bounded ring, blocking sender & async receiver.
+- `bounded_async_block(cap)`: bounded ring, async sender & blocking receiver.
+- `one_block()`, `one_async()`: capacity 1 handoff queue.
+- `unbounded_block()`, `unbounded_async()`: unbounded segmented queue.
+- `unbounded_block_fifo()`, `unbounded_async_fifo()`: unbounded segmented queue యొక్క global FIFO variant (`SegFifo`), ticket number తో అన్ని producers మధ్య, handle cross-thread move తర్వాత కూడా reception order ని ensure చేస్తుంది, అధికం multi-producers ఒకే ticket line ను share చేయడం. `mpmc` మరియు `mpsc` రెండూ provide చేస్తాయి.
+- `bounded_local_async(cap)`, `one_local_async()`, `unbounded_local_async()`: `spsc` మరియు `mpsc` యొక్క same-thread channel, `LocalTx` మరియు `LocalRx` return చేస్తుంది.
+- `mpsc` మరియు `mpmc` లో `null_block()`, `null_async()` కూడా ఉన్నాయి: close broadcast channel, `CloseHandle` మరియు receiver return చేస్తుంది.
+- `build(flavor)` మరియు `new::<F, S, R>()`: custom `Flavor` నుండి endpoints construct చేయడం.
+
+`mpsc::unbounded_block()`, `mpsc::unbounded_async()` మరియు `mpsc::unbounded_local_async()` యొక్క `Seg` producer thread ప్రకారం sharded unbounded queue: ఒకే producer thread లోని sends strict FIFO, వేల different producers మధ్య order guarantee లేదు. sharding thread ఆధారంగా ఉంటుంది send handle కాదు, అందువల్ల `MTx`, `MAsyncTx` handle ని వేరే thread కు move చేసిన తర్వాత, ఆ handle యొక్క previous messages అ కొత్త thread నుండి పంపిన messages కంటే తర్వాత receive అవ్వవచ్చు. cross-thread move తర్వాత single-handle order ని maintain చేయాలంటే, ఆ handle ను ఒక thread లో fixed గా ఉంచుని send చేయండి, లేదా మీరే synchronization చేసి send చేయండి.
+
+global order అవసరమైతే `mpsc::unbounded_block_fifo()` లేదా `mpsc::unbounded_async_fifo()` (`SegFifo`) వాడండి: ఇది single ticket chain ని maintain చేస్తుంది, receiver అన్ని producers నుండి పంపిన messages ను send order లో చూస్తుంది, handle cross-thread move అయినా order తప్పుదు; అధికం multi-producers ప్రతి message send లో ఒకే ticket cache line పై contention, producer count పెరిగేకొద్ది throughput తగ్గుతుంది. throughput priority మరియు single-thread లోని order మాత్రమే depend అయితే default `Seg` వాడండి.
+
+`mpmc::unbounded_block()`, `mpmc::unbounded_async()` యొక్క `Seg` కూడా producer thread ప్రకారం sharded: 16 independent `MpmcSeg` lanes ఏదొకటి multiple producers & multiple consumers ని handle చేస్తాయి, consumers lanes మధ్య round-robin scan చేస్తాయి. ఒకే producer thread లో FIFO, వేల producers మధ్య order లేదు; handle cross-thread move ప్రభావం `mpsc` తో same. single-handle cross-thread order లేదా global ticket order అవసరమైతే `mpmc::unbounded_block_fifo()`, `mpmc::unbounded_async_fifo()` (`SegFifo`) వాడండి, ఇది single `tail`/`head` chain కి తిరిగి వస్తుంది, అధికం అన్ని threads ఒకే ticket line పై contention.
+
+రెండు default `Seg` లోని 16 lanes on-demand install అవుతాయి, ప్రతి lane 1 / 2 spare blocks మాత్రమే cache చేస్తుంది, empty channel resident memory ~1.2 KB (MPSC) మరియు 0.9 KB (MPMC), single-lane `SegFifo` ~2.0 KB మరియు 1.4 KB (`u64` payload). unused lanes message blocks assign చేయవు, ప్రతి producer lane మొదటి send వేళే wrapper install చేసి మొదటి block assign చేస్తుంది (`u64` లో wrapper 512 bytes, block 2072 / 1024 bytes); consumer `used` bitmap ప్రకారం scan చేస్తుంది, single producer high-numbered lane లో ఉన్నా ఒకే lane మాత్రమే probe అవుతుంది. channels ఎక్కువ, send threads తక్కువ అయితే `Ring` లేదా `SegFifo` prioritize చేయండి.
+
+### blocking endpoints
+
+`Tx`, `MTx` లో `try_send`, `send`, `send_timeout`, `send_batch` ఉన్నాయి; `Rx`, `MRx` లో `try_recv`, `recv`, `recv_timeout`, `recv_batch`, `try_iter`, `iter` ఉన్నాయి.
+
+రెండు ends లో `len`, `cap`, `is_empty`, `is_full`, `is_closed`, `tx_cnt`, `rx_cnt` query status ఉన్నాయి, `into_async` async endpoint కి convert చేస్తుంది. `MTx`, `MRx` యొక్క `downgrade` `WeakTx`, `WeakRx` ఇస్తుంది, weak handles channel lifetime ని extend చేయవు.
+
+### async endpoints
+
+`AsyncTx`, `MAsyncTx`, `AsyncRx`, `MAsyncRx` లో `try_send`, `send`, `try_recv`, `recv`, `try_send_batch`, `try_recv_batch`, అలాగే `send_with_timer`, `recv_with_timer` ఉన్నాయి. `rt` enable చేస్తే `send_timeout`, `recv_timeout`, `bind_ui_wake` మరియు `register_reclaim` కూడా ఉన్నాయి.
+
+`AsyncStream`, `AsyncSink` cross-poll future state ని store చేస్తాయి, select loop లో repeated polling send/recv కు.
+
+### same-thread channels
+
+రెండు ends ఒకే thread లో ఉన్నప్పుడు, wakeup protocol యొక్క fences కేవలం cost మాత్రమే. `spsc::bounded_local_async`, `mpsc::bounded_local_async` మొదలైన constructors `LocalTx`, `LocalRx` return చేస్తాయి, వాటి `PhantomData<Rc<()>>` endpoints మరియు `send`, `recv` generate చేసే futures లన్నీ `!Send` గా ఉండేలా చేస్తుంది, compiler cross-thread move ని reject చేస్తుంది, kernel దాన్ని ఆధారంగా `sc_fence`, `light_barrier` మరియు parked-side fences skip చేస్తుంది.
+
+```rust
+use hio_chan::spsc;
+
+let (tx, rx) = spsc::bounded_local_async::<u32>(4);
+
+// ఒకే thread లో non-blocking send/recv నేరుగా చేయవచ్చు, alternating అయితే ఎప్పటికీ suspend అవ్వదు.
+tx.try_send(1).expect("space ఉంది");
+assert_eq!(rx.try_recv().expect("queue లో ఉంది"), 1);
+
+// ring full అయితే send future wakeup register చేస్తుంది, same-thread వ్యతిరేక end dequeue అవడం వేచి ఉంటుంది.
+let send_fut = tx.send(2);
+drop(send_fut);
+```
+
+`LocalTx` లో `try_send`, `send`, `try_send_batch` మరియు status queries ఉన్నాయి, `LocalRx` లో `try_recv`, `recv`, `try_recv_batch` మరియు status queries ఉన్నాయి. `mpsc` యొక్క `LocalTx` ఒకే thread లో `clone` చేయవచ్చు, `spsc` యొక్క clone చేయలేరు.
+
+same-thread endpoints blocking send/recv, `into_blocking`, weak handles, `Select` registration మరియు `register_reclaim` provide చేయవు: ఈ interfaces kernel ని వేరే thread కి hand over చేస్తాయి లేదా cross-thread boundary introduce చేస్తాయి, fence-free premise తో conflict అవుతుంది.
+
+### wakeup protocol
+
+cross-thread endpoints కు Dekker edge ని close చేయడానికి రెండు routes ఉన్నాయి, construction లో platform & capacity ప్రకారం ఒకటి ఎంచుకోవడం (`shared::async_sc` / `shared::async_sc_bounded`, blocking endpoints asymmetric ని fixed గా వాడతాయి):
+
+- asymmetric: hot path లో producer కేవలం `light_barrier` మాత్రమే చేస్తుంది, Linux లో `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (లేదా Windows) register అయితే అది `compiler_fence`, అంటే ప్రతి message కు zero hardware fences; parked side ఒకసారి process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`) pay చేస్తుంది.
+- symmetric SC: రెండు ends publish & probe మధ్య ఒక్కొక్క `fence(SeqCst)` execute చేస్తాయి, ప్రతి message కు ~7.5 ns, కానీ parking కు process-level refresh అవసరం లేదు.
+
+asymmetric scheme ప్రతి message కు రెండు fences save చేస్తుంది, అధికం actual parking వేళ మాత్రమే. low parking rate లో ఇది faster (throughput scenarios −25% −44%), కానీ dense parking లో 1.5–1.6x తుది (capacity 1 ping-pong pattern). అందువల్ల bounded endpoints యొక్క default: `cap <= ASYNC_SC_MAX_BOUND` (8) SC కు, `cap > 8` మరియు unbounded endpoints platform default asymmetric protocol కు; `Multiplex` ప్రతి stream తన capacity ప్రకారం side ఎంచుకుంటుంది. `chan/rt_*_park` scenarios లో `_asym` comparison lines, `chan/rt_*_b100` scenarios లో `_sc` comparison lines, `./tool/benchGuard.js` వాటి median ratio తో ఈ rule రెండు ends ని guard చేస్తుంది.
+
+### routing
+
+`Select::new(mode)` selector ని create చేస్తుంది, `add` slot index return చేస్తుంది, `remove` registration రద్దు చేస్తుంది, `active_cnt` registered channels లెక్కిస్తుంది.
+
+blocking wait కు `try_select`, `select`, `select_timeout`; async wait కు `select_async`, `select_with_timer`, `select_timeout_async` `rt` పై timer wheel reuse చేస్తుంది. `SelectMode` యొక్క `Rr`, `Rand`, `Bias` multiple channels simultaneously ready అయినప్పుడు scan order ని నిర్ణయిస్తాయి.
+
+`SelectToken::slot_idx` slot index ని read చేస్తుంది, `recv` corresponding receiver నుండి message తీసుకుంటుంది; token consumed అవ్వకే drop అయితే pre-reserved slot release అవుతుంది.
+
+బహుళ రిసీవర్‌ల రకం ఒకేలా ఉన్నప్పుడు `TypedSelect` ఉపయోగించవచ్చు：ఇది సిగ్నేచర్‌లో రిసీవర్ రకాన్ని స్థిరపరుస్తుంది，రన్‌టైమ్‌లో ఇది `SelectMode::Rr` వాడే `Select` అంతే，స్లాట్‌లు、బిట్‌మ్యాప్、ఏకరూప స్కాన్ మరియు వేకప్ ప్రోటోకాల్ పూర్తిగా ఒకేలా ఉంటాయి；టైప్ పారామీటర్‌ల బాధ్యత కంపైల్ టైమ్‌లో భిన్న రకాల రిసీవర్‌లను తిరస్కరించడం మాత్రమే。ఇంటర్‌ఫేస్ `Select`తో ఒకేలా ఉంటుంది：`add`、`remove`、`active_cnt`、`try_select`、`select`、`select_timeout`、`select_async`，`rt` కింద అదనంగా `select_timeout_async` ఉంటుంది。`TypedToken::slot_idx` స్లాట్‌ను ఇస్తుంది，`recv(&R)` సందేశాన్ని తీసుకుంటుంది。
+
+క్రింద ఉన్న demo `examples/typed_select.rs` కు అనుగుణం:
+
+```rust
+use hio_chan::{TypedSelect, mpsc};
+
+let (tx0, rx0) = mpsc::bounded_block_async::<u32>(4);
+let (tx1, rx1) = mpsc::bounded_block_async::<u32>(4);
+// same-type receiving ends ను కలిసి ఉంచండి, lifetime selector ని cover చేస్తుంది
+let rx_li = [rx0, rx1];
+
+let mut sel = TypedSelect::new();
+for rx in &rx_li {
+  sel.add(rx);
+}
+
+tx0.send(1).expect("మొదటి ring కు send");
+tx1.send(2).expect("రెండవ ring కు send");
+
+let mut sum = 0;
+for _ in 0..2 {
+  let tok = sel.select().expect("ప్రతి ring లో ఒక message ఉంది");
+  let idx = tok.slot_idx();
+  sum += tok.recv(&rx_li[idx]);
+}
+assert_eq!(sum, 3);
+```
+
+`Multiplex::new()` isomorphic multi-stream multiplexer ని create చేస్తుంది, `bounded_tx`, `bounded_tx_with_weight` send endpoints ని attach చేసి `MTx` return చేస్తాయి. blocking drain కు `try_recv`, `recv`, `recv_timeout`; async drain కు `recv_async`, `recv_with_timer`, `recv_timeout_async` `rt` పై timer wheel reuse చేస్తుంది. ప్రతి channel ప్రతి round లో maximum weight messages drain అవుతాయి, `DEFAULT_WEIGHT` 128.
+
+### one-shot channel
+
+`oneshot::channel()` `(OneshotTx, OneshotRx)` return చేస్తుంది. sender `send(self, val)` ఒక్కసారే call చేయవచ్చు; receiver `try_recv`, `recv`, `recv_timeout` తో read చేస్తుంది.
+
+`OneshotPool::new(cap)` maximum `cap` kernels ను cache చేస్తుంది, `channel()` తీసుకుని complete అయిన తర్వాత తిరిగి ఇస్తుంది, subsequent requests cached kernels ను prioritize చేస్తాయి.
+
+### close broadcast
+
+`mpsc::null_block()`, `mpsc::null_async()`, `mpmc::null_block()`, `mpmc::null_async()` `CloseHandle` మరియు receiver return చేస్తాయి.
+
+`CloseHandle` cloneable, `tx_cnt` remaining handles count return చేస్తుంది, `is_rx_dropped` అన్ని receivers drop అయ్యాయో verify చేస్తుంది, `close` current handle ని explicit గా consume చేస్తుంది. final handle drop అయినప్పుడు, receiver యొక్క `recv` closed error తో return అవుతుంది.
+
+### wait group
+
+`WaitGroup::new`, `with_data`, `with_threshold` wait group ని create చేస్తాయి; `guard` `WaitGuard` derive చేస్తుంది, guard drop అయినప్పుడు count decrement అవుతుంది; `set_threshold` wakeup threshold ని dynamic గా adjust చేస్తుంది; `cnt`, `is_ready`, `data`, `wait`, `wait_timeout` queries & waiting.
+
+`InlineWaitGroup` const generic తో threshold ని specify చేస్తుంది, `add`, `done`, `done_many`, `cnt`, `is_ready`, `wait`, `wait_timeout` provide చేస్తుంది, నేరుగా struct లో embed చేయవచ్చు.
+
+### memory measurement
+
+`examples/mem_audit.rs` counting allocator ని install చేస్తుంది, ప్రతి channel type కు మూడు exact heap allocation events print చేస్తుంది: construction తర్వాత, single message send తర్వాత, మరియు drain తర్వాత ఇంకా hold చేస్తున్న spare blocks.
+
+```sh
+cargo run -p hio_chan --example mem_audit
+```
+
+inline portion వేలగా `size_of` తో print అవుతుంది. bounded rings & message blocks heap portion లో dominant, handles & sharded lane arrays inline portion లో dominant.
+
+### unified operations & errors
+
+`BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code కు same-category endpoints ను unified గా handle చేయడానికి allow చేస్తాయి.
+
+errors operation ప్రకారం differentiated: `TrySendErr` లో `Full`, `Closed`; `SendErr` అన్ని receivers closed అని సూచిస్తుంది, `SendTimeoutErr` లో `Timeout`, `Closed`; `TryRecvErr` లో `Empty`, `Closed`; `RecvErr` అన్ని senders closed అని సూచిస్తుంది, `RecvTimeoutErr` లో `Timeout`, `Closed`. send failure errors లన్నీ `into_inner` ద్వారా message ని reclaim చేయవచ్చు.

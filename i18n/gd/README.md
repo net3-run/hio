@@ -1,0 +1,107 @@
+# hio
+
+Ruith asincronach eadar-phlatafaraim, aon theaglais gach niùclais le cuimhne ìosal, air a dhealbhadh gu sònraichte airson ean stòrachais is cur seachad lìonra ioma-shlighe.
+
+Bidh gach niùclais chur-ruith a' cur lùb-tachartain is puil cuimhne prìobhaideach an gnìomh gu neo-eisimeileach, bidh slighean teth a' cur às do thrùpa atamach is farpais ghearrainn, agus nuair a bhriseas an smàl àrd-chomharrachd a-mach, bidh cuimhne fhisigeach saor air a chur air ais don t-siostam obrachaidh gu fèin-ghluasadach.
+
+## Mion-sgrùdadh leasachaidh
+
+11 inneal fìor le fìor-choimearthaichte, air an dèanamh coimeas air an aon inneal ri `tokio`, `smol`, `compio`, `monoio` is leabharan cainéal, cuirp is buafair bhyte eadar-dhealaichte, a' còmhdach Linux (x86_64, aarch64), macOS is Windows, gu h-àrd 103 seata faicil coimeis. Is e ×1.3 an luathachadh mheadhanach geoimeatrach air a h-uile seata (nas motha na 1 a' ciallachadh gu bheil hio nas luaithe):
+
+| Plataform | Àireamh òsan | Luathachadh mheadhanach geoimeatrach |
+|---|---:|---:|
+| Linux x86_64 | 5 | 1.1 |
+| Linux aarch64 | 2 | 1.3 |
+| macOS aarch64 | 2 | 1.6 |
+| Windows x86_64 | 1 | 1.6 |
+| Windows aarch64 | 1 | 1.5 |
+
+Prìomh-atharrachaidhean sioncaichte (×6.6), pàrseadh ainm-làrach (×4.4), tidsearan (×3.5), comharran (×3) is leas-thùsan (×2.7) air an toiseach; cainéil (×0.8), eaco pacaidean-beaga lìon is clàran suidhe (×0.6) fhathast air ais, tha na leasachaidhean air an clàradh ann an [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Faic a' chuartachadh roinneil, coimeas seata air seata is mion-fiosrachadh gach inneal ann an [taic-làimhe deuchainnean](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+
+## Prìomh fheartan
+
+- Sgiobadh aon-chridhe: ceann tasgaidh àireamhaireachd chlach 56 bhiot, feansa deiseil stèidhichte 2 KB a' cur an àrd sèine sùbailte tuiteamach, roth-ùine roinneil le mìnap 4 KB, cuimhne cunbhalach aon-chridhe nas lugha na 64 KB, gun stairn àtomach air an t-slighe teth.
+- Lùthachadh ath-tharraing duilleagan fhisigeach: clàr slot bitmap dà-shrath duilleag-mhicro 4 KB còmhla ri crìoch-ìosal ginealaich aon-ùdarach gus buillean ceàrr a sheachnadh, bidh puil bhàffair chruinneach duilleag co-ionann còig-ìre a' cur cuimhne fhisigeach air ais a-rèir comas gluasadach gu fèin-ghluasadach, cuimhne stàit-chleachdaiche deich mìle ceangal saor fo 13 MB.
+- Dràibhear saoraidh air gach seata: Tha Linux a' cleachdadh `io_uring` gu dearfadh ann an kernelan ùr-nodha (5.1+) le toirt-kernel air a chumail; air kernelan còrr no ann an cothroman cuingichte, thilleas e gu `epoll` gu fèin-ghluasadach. Faodar a sònrachadh le `RuntimeBuilder::backend` / `Backend` no `HIO_LINUX_BACKEND`, is faodar an cùl fìor a lorg le `Runtime::backend()`; tha macOS a' cur an sàs ìrean-seirbheis nan còraichean mòra is bheaga le comharrachadh bayt-tachartais; tha Windows a' cur a-steach sgrùdadh-beatha null-bhaidh is cearcall-innput/ais-thoirt gun snàithlean. Tha gach seata air a roinn ann am pàigean sònraichte is air an iomairt faobrach.
+- Fèin-cheangail seata: aig àm togail, sgrùdadh cùis-ìosal, cunntas CPU cgroup is nodal NUMA ionadail; gu fèin-ghluasadach, atharraich gu feitheamh-sgearran, seachain snàithleanan-criochnachadh-kernel is roinn cearcall-buifearan air an nodal ionadail; tha snàithleanan bacadh a' falbh a-rèir seata (ìre-seirbheis cùil macOS, EcoQoS Windows, cuingeachadh còraichean-innleachd Linux), is faodar `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL` a chur an sàs.
+- Mòran cumhachd ceàrnanach: bun-ùrlar lìonra, cur seachad sreathach, pacaidhean dàta, seòladairean roinneil-àite, leughadh/sgrìobhadh faidhle, fuasgladh ainm-loidhne, cur seachad crioptaichte is iarrtasan hipeartheacs, gach tè air a dèanta ceàrnanach bho a chèile, feartan a' toirt a-steach air feum, fo chosgais co-dhàimh gun mhoduil nach eil air a chur an gnìomh.
+- Leasa dhreach glan: stac iomlan stèidhichte air leasa dhreach is modh gun-choipe uinneag stiùirichte, bidh sreathan crioptaichte a' cleachdadh crioptachadh/fosgladh anns an àite gun dà phuilleag-bhàffair le taic airson falamhachadh niùclas, bidh ean iarrtasan a' cleachdadh iuchraichean làraich a-staigh is scan bheactair leud-facail.
+
+## Structar pacaid sèitheamhach
+
+Tha 32 buill àite-obrach anns a’ phròiseict: tha 30 cratean cridhe air an roinn eadar seachd buidhnean — cùmhnantan, bun-structar, bunait POSIX, backendan, sgiudaladh, fearainn agus façadean — a bharrachd air sùite dhearbhaidhean coileanaidh thar-runtime `hio_bench` agus pasgan freagarrachaidh Ctrl+C `hio_ctrl_c`.
+
+1. Ìre-chonainn: `hio_trait` (prothaid briseadh-buifearan, toposgaidh luing, cuairt-eadar-còraich is comasan dràibhraidh onarach).
+2. Ìre-bunais: `hio_slab` (sreap-ionnsaigheach is clàr-slota micro-page), `hio_buf` (briseadh-phointear cruaidh, buifearan gearraidh neo-ath-mhaidhnic, còig ìre pòla cuimhne is combinadair sruth coitcheann), `hio_queue` (cearall cuimhne-roinnadh eadar-chnamhach gun chlaon, clàr-slota sreath-luach is co-ionannachd feitheamh-aidhir).
+3. Seata bon-PXIX: `hio_posix` (cuairt-PXIX a tha còrr aig cùl-thaobh Linux is macOS), `hio_linux_sys` (prìomh-atharrachaidhean siostam a tha còrr aig dà chuairt-thachartais Linux), `hio_fsblock` (innleag fhaidhle blocaichte, a' gineadh stiùiriche faidhle-leasachaidh le `fs_driver_impl!`), `hio_reactor` (innleag deiseil a tha còrr aig dà chuairt-thachartais PXIX, a' gineadh stiùiriche suigheadh-leasachaidh le `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` is `uds_driver_impl!`).
+4. Cùl-thaobh: `hio_uring` (ceangal dìreach gun chuingeachan gu cearcall `io_uring`, cuairt-thachartais ioma-shot a' cur `multishot` stàit-mheacainn ann an còrr), `hio_linux` (auto-aiste `io_uring` is `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, cùl-thaobh deuchainn chaos dearbhach cuimhne glan `hio_mock` is cùl-thaobh mionaid `hio_bare`. Tha stiùirichean suigheadh is faidhle aig `hio_epoll` is `hio_mac` air an gineadh le maoch seata bon, dìreach a' cumail na cuairt-thachartais, làimhsean fosgaichte is gairm siostam na platairime.
+5. Ìre-sgrìobhaidh: `hio_exec` (cuairt-thachartais aon-choireach is bogsa bacadh lùb-dhealaichte), `hio_sync` (prìomh-chanan co-ionannachaidh stac-innleadach gun dhòigheachd stac), `hio_mesh` (lìonra cluich eadar-choireach ro-mheasgte a rèir feum), `hio_chan` (cluich bacadh is neo-shinkilte gun chlaon).
+6. Ìre raoinn: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` is `hio_req`.
+7. Aghaidh: `hio_macro` (maoch-proiseas a' cleachdadh leabhar-làimhe stèidhichte a-mhàin, gun eisimeileachdan) is aghaidh ailt-staitig aghaidh-ùir `hio` (is e `hio` an t-ainm pacaid is an t-ainm leabhair, soidhnichean roghainn is ceangal a-staigh air an cur fo `#[doc(hidden)]`).
+8. Seata-measaidh: `hio_bench` (measadh-bun eadar-runn).
+
+## Cleachdadh is Eadar-aghaidh
+
+Airson sgaradh nan tasgaidhean agus leasachadh an structair, faic [issue](https://atomgit.com/net3/hio/tree/main/issue). Is e `hio` ainm a' phacaid fhacadh, agus is e `hio` ainm a' leabhair.
+
+Tha an t-aghaidh a' cur an gnìomh `macro` a-mhàin gu àbhaisteach; feumaidh an eisimpleir aon-chnern gu h-ìosal am feart `req` a chur an gnìomh (a' toirt a-steach gu fèin-mhìnic `tcp`, `dns`, `tls`, `fs`); feumaidh an eisimpleir iomadh-chnern `tcp` a chur an gnìomh.
+
+Eisimpleir ruith aon-niùclais aon-èifeachd:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Cruthaich eòlaiche is dèan iarrtas HTTPS, leugh an corp freagairt gu lèir
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+### Eadar-aghaidhean goireasach airson lìonraidhean is bufaran
+
+Chaidh gnìomhan goireasach stèidhichte air a’ chridhe làithreach a chur ris an fhaçade `hio::tcp`, gun fheum tuilleadh air `NetCore` a chruthachadh le làimh:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: ceanglaidh iad seòladh èisteachd ris a’ chridhe runtime làithreach; cuiridh am fear mu dheireadh ath-chleachdadh seòlaidh an comas.
+- `connect`: dèan ceangal ri seòladh àireamhach.
+- `connect_host`: dèan ceangal dìreach ri seòladh IP litreachail; thèid ainmean fearainn fhuasgladh le rannsachaidhean A/AAAA eadar-shnaighte agus thèid gach seòladh a chur dhan rèis le tòiseachaidhean air an sgapadh. Cha bhithear a’ call ach earrann bheag de RTT air droch theaghlach no seòladh marbh.
+- `hio::dns::current_resolver` / `try_current_resolver`: faigh fuasglaiche a’ chridhe làithrich a tha ionadail dhan t-snàthan.
+
+Chaidh dà eadar-aghaidh ùr a chur ri taobh nam bufaran is nam faidhlichean:
+
+- `hio::buf::ReadRentExt::append(buf)`: leugh gu dìreach dhan chomas a tha air fhàgail ann an `Vec` agus leudaich an fhaid aige; till `Ok(0)` nuair a bhios an comas saor neoni, gun riarachaidhean eadar-mheadhanach sam bith.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: tha sgrìobhaidhean a-rèir suidheachaidh a-nis a’ cleachdadh glacadair co-roinnte; cuiridh am backend a-steach iad aig an offset a tha air a thoirt seachad gu soilleir, agus faodaidh grunn sgrìobhaidhean air raointean nach eil a’ dol thar a chèile a bhith air an rathad aig an aon àm.
+
+Airson pòlaidh `Ctrl+C` / `SIGTERM`, faic an crate neo-eisimeileach [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+
+Eisimpleir faighneachd chumharrach ioma-niùclais (gun chosgais sreabhaidh eadar-niùclais):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Ceangail is ath-chleachd seòladh a' nasgaidh
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |stream, _peer| {
+            // Gabhail tron bhonn làimh-sgrìobhte, an uair sgrìobh air ais gun chopa mar a bha e
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write_zc(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```

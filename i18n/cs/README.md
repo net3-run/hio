@@ -1,0 +1,107 @@
+# hio
+
+Krosplatformní asynchronní runtime s jedním vláknem na jádro a nízkou spotřebou paměti, navržený speciálně pro úložišťové enginy a vícestupňový síťový přenos.
+
+Každé výkonné jádro běží s vlastním privátním cyklem událostí a paměťovým bazénem, na horkých cestách jsou eliminovány atomické operace a zámočný závod, a po odeznění špičky vysoké konkurence se volná fyzická paměť automaticky vrací operačnímu systému.
+
+## Vyhodnocení výkonu
+
+Na 11 reálných strojích nativně kompilováno; srovnání na stejném hardwaru s `tokio`, `smol`, `compio`, `monoio` a s řadou knihoven pro kanály, fronty a byte buffer, pokrytí Linuxu (x86_64, aarch64), macOS a Windows, celkem 103 srovatelných scénářů. Geometrický průměr zrychlení napříč všemi scénáři je ×1,3 (hodnota větší než 1 znamená, že hio je rychlejší):
+
+| Platforma | Počet strojů | Geometrický průměr zrychlení |
+|---|---:|---:|
+| Linux x86_64 | 5 | 1.1 |
+| Linux aarch64 | 2 | 1.3 |
+| macOS aarch64 | 2 | 1.6 |
+| Windows x86_64 | 1 | 1.6 |
+| Windows aarch64 | 1 | 1.5 |
+
+Synchronní primitiva (×6,6), rozlučování doménových jmen (×4,4), časovače (×3,5), signály (×3) a generování úloh (×2,7) vedou; kanály (×0,8), echo malých sítových pakětů a tabulky slotů (×0,6) zatím zaostávají. Zápisy o vylepšení najdete v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Souhrny podle kategorií, srovnání po jednotlivých scénářích a podrobnosti rozdělené podle strojů viz [zkušební zpráva](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+
+## Klíčové vlastnosti
+
+- Jednojádrové plánování: 56býtková hlavička úlohy s biasovaným počítadlem, 2 KB pevný hotový prstenec s invazivním přelivovým seznamem, 4 KB hierarchické časové kolo s bitmapou, rezidentní paměť na jedno jádro pod 64 KB, nulový počet atomických instrukcí na horké cestě.
+- Elastické obnovení fyzických stránek: 4 KB mikrostránková dvouvrstvá bitmapová tabulka slotů s monotónní generací proti falešným zásahům, pětistupňová stránkově zarovnaná buffrová paměť podle posuvné hladiny automaticky vrací fyzickou paměť, stovka tisíc volných spojení má uživatelský stav paměti pod 13 MB.
+- Nativní multiplatformní ovladač: Linux na moderních jádrech (5.1+) implicitně používá `io_uring` s odloadem do jádra, na starších jádrech nebo v omezených kontaineřích automaticky přepíná na `epoll`, lze specifikovat přes `RuntimeBuilder::backend` / `Backend` nebo `HIO_LINUX_BACKEND`, skutečný backend lze doptat přes `Runtime::backend()`; macOS se přizpůsobuje úrovním služeb heterogenních jader a byteovým pokynům událostí; Windows integruje zero-byte keepalive a bezvláknové vstupní/výstupní kroužky. Každá platforma má nezávislé balíkování s izolovaným kompilováním.
+- Platformně adaptivní ladění: Při sestavování detekuje režim nízké spotřeby, cgroup CPU kvótu a lokální NUMA uzel, automaticky přepne na čekání na přerušení, vyvaruje se jádrových pollingových vláken a alokuje kroužkové fronty na lokálním uzlu; blokovací vlákna se dle platformy degradují (macOS pozadí service level, Windows EcoQoS, Linux omezeno na množinu energeticky úsporných jader), lze přepsat pomocí `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
+- Ortogonální řezy funkcí: síťová základna, streamovací přenos, datagramy, lokální doménové sokety, souborový vstup/výstup, rozklad doménových jmen, šifrovaný přenos a hypertextové požadavky jsou vzájemně decouplé, funkce se aktivují podle potřeby, nepoužitý moduly mají nulové kompilační náklady.
+- Čisté půjčení vlastnictví: celý stack je postaven na modelu půjčení vlastnictví a spravovaného okna s nulovým kopírováním, šifrovaný stream používá in-place šifrování/dekódování bez dvojího bufferu a podporuje offload jádra, požadavkový engine používá inlinované klíčové body a slovníkovou vektorovou skenovací metodu.
+
+## Vrstvená struktura balíčků
+
+Projekt obsahuje 32 členů workspace: 30 jádrových crate rozdělených do sedmi skupin (smluvní, základní vrstva, POSIX základy, backend, plánování, doménové a fasádní), k tomu meziprovozní evaluační sada `hio_bench` a Ctrl+C adaptační balík `hio_ctrl_c`.
+
+1. Smluvní vrstva: `hio_trait` (protokol rozkládání bufferů, hardwarová topologie, cross-core probuzení a ortogonální drivarové traits).
+2. Základní vrstva: `hio_slab` (intrusive singly-linked lists a slotové tabulky mikrostran), `hio_buf` (rozkládání raw pointerů, neatomické slice buffery, pětistranné paměťové pooly a univerzální streamové kombinatora), `hio_queue` (cross-process lock-free kroužky sdílené paměti, sequence-lock slotové tabulky a synchronizace čekání na adresu).
+3. Základní vrstva POSIX: `hio_posix` (POSIX obal sdílený back-endy Linux a macOS), `hio_linux_sys` (systémové primitiva sdílená oběma Linuxovými event loop), `hio_fsblock` (blokovací souborový engine; přeposílání souborových driverů generuje makro `fs_driver_impl!`), `hio_reactor` (ready engine sdílený oběma POSIX event loop; přeposílání socket driverů generují makra `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` a `uds_driver_impl!`).
+4. Vrstva back-endů: `hio_uring` (přímý přístup k kroužku `io_uring` bez obalu; multishot čekací moduly sdílejí `multishot` stroj stavů), `hio_linux` (automatická adaptace `io_uring` i `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, čistě in-memory deterministický chaos testovací back-end `hio_mock` a bare-metal back-end `hio_bare`. Socket i souborové drivery v `hio_epoll` a `hio_mac` jsou generovány makry z základní vrstvy; zachovány jsou pouze event loop, veřejné handle a systémová volání platformy.
+5. Dispeching vrstva: `hio_exec` (single-core event loop a lazy-start blokovací pool), `hio_sync` (stack-inline zero-allocation synchronizační primitivy), `hio_mesh` (on-demand lazy-alokovaná cross-core channel mřížka), `hio_chan` (blokovací a asynchronní lock-free kanály).
+6. Doménová vrstva: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` a `hio_req`.
+7. Vrstva fasád: `hio_macro` (procedurální makra čistě ze standardní knihovny, bez závislostí) a vrchní statická sestavovací fasáda `hio` (název balíčku i knihovny je `hio`; interní laděcí a propojovací symboly jsou uzavřeny pomocí `#[doc(hidden)]`).
+8. Sada benchmarků: `hio_bench` (cross-runtime benchmarky).
+
+## Použití a rozhraní
+
+Rozdělení úkolů a vývoj architektury viz [issue](https://atomgit.com/net3/hio/tree/main/issue). Název bránového balíčku je `hio`, název knihovny je `hio`.
+
+Ve výchozím stavu facade aktivuje pouze `macro`; následující jednójádrený příklad vyžaduje feature `req` (implicitně zahrnuje `tcp`, `dns`, `tls`, `fs`), vícejądrený příklad vyžaduje `tcp`.
+
+Příklad minimálního běhu na jednom jádře:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Vytvořit klienta, odeslat HTTPS požadavek a přečíst celé tělo odpovědi
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+### Pohodlné rozhraní sítě a buffrů
+
+Fasáda `hio::tcp` nově nabízí pohodlné funkce založené na aktuálním jádře, které eliminují ruční vytváření `NetCore`:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: váže posluchačskou adresu v aktuálním runtime jádře, druhá varianta navíc zapne opakované použití adresy.
+- `connect`: připojí se k číselné adrese.
+- `connect_host`: IP literal se propojí přímo; doménové jméno se resolvuje střídavě A/AAAA a pro každou adresu se spouští posunuté závodění — špatná adresní rodina či mrtvá adresa stojí jen zlomek jednoho RTT.
+- `hio::dns::current_resolver` / `try_current_resolver`: získá intra-threadový resolver aktuálního jádra.
+
+Na straně buffrů a souborů jsou nově přidána dva rozhraní:
+
+- `hio::buf::ReadRentExt::append(buf)`: čte přímo do zbývající kapacity `Vec` a prodluží jeho délku; při nulové volné kapacitě vrací `Ok(0)`, bez mezipřidělení.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: poziční zápis nyní používá sdíleného příjemce; backend odesílá podle explicitního posunu a zápisy do více nesouvisejících intervalů mohou probíhat současně.
+
+Opakování (polling) `Ctrl+C` / `SIGTERM` je v nezávislém crate [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+
+Příklad symetrického naslouchání na více jader (nulový náklad mezipřádrových front):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Bindnout a znovu použít naslouchací adresu
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |stream, _peer| {
+            // Přijmout v hostovaném okně, pak nulovou kopíí zapsat zpět beze změn
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write_zc(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```

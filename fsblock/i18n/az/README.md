@@ -1,0 +1,68 @@
+# hio_fsblock
+
+hio hazır rejimi arxa tərəflərinin ortaq bloklanma fayl motoru, Linux `epoll` və macOS `kqueue` əsasında: tənbəl başlanğıc tək işçi işğən disk hovuzu, işğən-ler arası ləğv-güvəni fayl tutmaqları, eləcə də `FsDriver` və `FsExtDriver`-in ümumi tədbiqi.
+
+Hazır dövrü adi faylları birbaşa idarə edə bilmədiyi üçün, bütün bloklanma ehtimalı olan çağırışlar disk hovuzunun işçi işğəninə yönləndirilir. Motor bir yerdə cəmləşdirildikdə, iki arxa tərəf yalnız hadisə dövrü və hazır cədvəlini saxlayır, artıq ayrayay fayl sisteminin kodu saxlanmır.
+
+## Əsas xüsusiyyətlər
+
+- Tənbəl başlanğıc disk hovuzu: `FsPool` ilk fayl əməliyyatında tək işçi işğəni yaradır, təmiz şəbəkə dövrü disk işğəni və halqa yadaxatını işğətmir; `start_with_hook` işçi işğəninin başlanğıcında icra sinfini və ya ÇIP birləşməsini tələk edə bilər.
+- Boşaltma çapaqları: `FsPool` həm `hio_posix::aux::AuxDrain`, həm də `hio_trait::AuxDrain`-i tədbiq edir; hazır dövrü hər hansı razılaşma ilə yuxu öncəsi tamamlanmış əməliyyatları boşalda bilər.
+- Tək keş xəttı halqa yeri: Çip və işçi işğən iki 128 B düzlənmiş tək istehsalçı/tək istehlakçı halqası ilə tapşırıq təqdim edir; `FsOp`, `SubJob` və `DoneJob` hamısı tək keş xəttinə məhdudlaşdırılır.
+- Ləğv-güvəni tutmaqlar: `BlockFile` tavsifəni `Rc<OwnedFd>` ilə ortaq şəkildə saxlayır; gələcəkdə atıldıqda getməkdəki əməliyyatlar tavsifəni hələ də sabitləşdirir, yalnız son sahib həqiqi bağlayır.
+- Buferlər öz Çipində qalır: Süqulmuş buferlər [hio_slab](https://docs.rs/hio_slab) qorucusu tərəfindən tamamlandıqda və ya ləğv olunduqda yenidən qurulur və azad edilir; tərk olunmuş yük yerinin yanında dayanır və həmişə onu yaradan Çipdə parçalanır.
+- Birləşdirilmiş fayl razılaşması: `FsBlockHost` arxa tərəf dövrünü və disk hovuzunu abstraktlaşdırır; `op` modulu ümumi şəkildə open/read/write/sync/alloc/advise/stat, qovluq əməliyyatları, səpəl-məhdud oxuma-yazma, bayt-dəstə qıflları və bağlantı əməliyyatlarını həyata keçirir.
+- Əlavə yazma mənası: Əlavə tutmağın səpəl yazmaları `writev`-dən keçir; `O_APPEND` XNU-da `pwritev` səbəbindən atılmır, sürüşmə parametri isə mövcud məzmunu əvəz etmir.
+- Platform fərqləri cəmləşdirilmişdir: `sync`, `alloc`, `advise`, `O_DIRECT`/`F_NOCACHE` kimi Linux və Darwin fərqləri `hio_posix`-in `cfg` qollarında saxlanılır; bu paket yalnız proqramlaşdırma və tutmaq ömrünü idarə edir.
+
+## Xüsusiyyət qapıları
+
+| Xüsusiyyət adı     | Əlaqəli açılma | Yeni bacarıqlar                                                       |
+| ---------- | -------- | -------------------------------------------------------------- |
+| Təsəvvüf boş xüsusiyyət | Yox       | `FsPool`, `FsOp`, `FsFuture`, `FsOutcome`, `BlockFile`, `FsBlockHost` |
+
+Qeyri-Unic məqsədlər heç bir modulu yığmır, crate normallıqla yığılmağa davam edir; bütün workspace dilim yoxlaması üçün asanlaşdırır.
+
+## Fayl yerləşdirməsi
+
+- `src/lib.rs`: modül təşkilatı və platform qapıları.
+- `src/pool.rs`: tənbəl başlanğıc disk hovuzu, iki SPSC halqası, təqdimetmə, ləğv, bərpa və işçi işğən.
+- `src/file.rs`: ləğv-ler arası ortaq tavsifəni tutan `BlockFile` tutmağı.
+- `src/op.rs`: `FsBlockHost`, ümumi `FsDriver`/`FsExtDriver` əməliyyat tədbiqi, eləcə də arxa tərəf yönləndirməsi üçün `fs_driver_impl!` / `fs_ext_driver_impl!` makroları.
+
+## İstifadə və interfeys
+
+```rust
+use hio_fsblock::FsPool;
+use hio_trait::{IoResult, RemoteWake};
+
+/// Minimal oyanma tutmağı: disk hovuzu əməliyyatı tamalandıqdan sonra məxsus hadisə dövrünü oyaşdırmaq üçün istifadə olunur.
+#[derive(Clone)]
+struct Wake;
+
+impl RemoteWake for Wake {
+  fn wake(&self) -> IoResult<()> {
+    Ok(())
+  }
+}
+
+fn main() -> IoResult<()> {
+  // Qurulma zamanı işçi işğən başlatılır; sonrakı fayl əməliyyatları iki SPSC halqasına yönləndirilir.
+  let pool = FsPool::start(Wake, "hio-fsblock-demo")?;
+  assert_eq!(pool.in_flight_cnt(), 0);
+  assert!(!pool.has_dirty_reclaim());
+  Ok(())
+}
+```
+
+### Disk hovuzu
+
+`FsPool::start` tək işçi işğəni başlatır; `start_with_hook` işçi işğəninin başlanğıcında icra sinfini və ya ÇIP birləşməsini tələk edə bilər. `submit` və `submit_batch` `FsFuture` qaytarır, future atılandakı ləğv olur. `in_flight_cnt`, `live_slot_cnt`, `skipped_cancel_cnt` və `worker_qos` işləmə vəziyyətini açıqlayır; `reclaim_idle` boş yerləri bərpadır.
+
+### Fayl tutmaqları
+
+`BlockFile::from_owned_fd` tavsifəni sarıqlayır; `cloned_fd` getməkdəki əməliyyatların hər biri `Rc<OwnedFd>` tutur; `detach_fd` bağlamadan əvvəl tavsifəni ayırır; `belongs_to` tutmağın cari sürücüyə aid olub-olmadığını yoxlayır.
+
+### Sürücü əməliyyatları
+
+`FsBlockHost` arxa tərəf dövrünü və disk hovuzunu abstraktlaşdırır; `hio_fsblock::op`-un `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_stat`, `fs_read_dir` kimi ümumi funksiyalar istəkləri hovuza yönləndirir və tam `FsDriver`/`FsExtDriver` tədbiqini qaytarır.
