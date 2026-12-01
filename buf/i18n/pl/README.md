@@ -4,6 +4,10 @@ Warstwa bazowa buforów runtime'u hio – zapewnia jednowątkowej pętli zdarze�
 
 W wywołaniach odczytu i zapisu w modelu zakończenia, podczas gdy jądro trzyma bufor, w przestrzeni użytkownika nie wolno zostawiać wyłącznego wskaźnika; po powrocie bufor należy oddać w niezmienionej formie. `hio_buf` utrwala te ograniczenia w typach: adres pozostaje stabilny przez cały cykl życia, własność jest całościowo przekazywana i odbudowywana, a niepowodzenie lub anulowanie nie powodują wycieku alokacji.
 
+## Testy wydajności
+
+${ ./bench.md }
+
 ## Kluczowe cechy
 
 - Przekazanie bez aliasowania: żeton trzyma pełne właścicielstwo, podczas użycia przez kernel nie ma zwisających odwołań.

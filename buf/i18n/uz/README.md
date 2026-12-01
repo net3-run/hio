@@ -4,6 +4,10 @@ hio runtime'ning bufer asosiy qatlami — bir yadroli voqealar sikli uchun tuzil
 
 Bajarilish turidagi o'qish/yozish chaqiruvlari yadro buferni ushlab turgan davrda foydalanuvchi holati monolyk ko'rsatgich qoldira olmaydi; qaytdan keyin bufer shakli o'zgarib topshirilishi shart. `hio_buf` ushbu cheklovlarni turlarga joylashtiradi: manzillar hayot davri mobaynida barqaror, egalik butun o'tkaziladi va qayta quriladi; muvaffaqiyatsizlik yoki bekor qilishda ham taqsimot yiroq bo'lmaydi.
 
+## Ishlash samaradorligi baholash
+
+${ ./bench.md }
+
 ## Asosiy xususiyatlar
 
 - Topshirishda aliaslar qoldirilmasligi: token butun blok egasini saqlaydi, yadro ishlatganda osir referentlar bo'lmaydi.

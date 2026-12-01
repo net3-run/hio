@@ -4,6 +4,10 @@ Die Puffer-Grundlage des hio-Runtimes: stellt der Single-Core-Event-Loop alignie
 
 Bei Completion-Read-/Write-Calls darf User Space während des Kernel-Besitzes des Buffers keine exklusiven Pointer zurücklassen; nach der Rückkehr muss der Buffer unverändert übergeben werden. `hio_buf` verankert diese Einschränkungen als Typ: Adressen sind für die gesamte Lebensdauer stabil, Ownership wird komplett übergeben und wiederhergestellt, weder Fehler noch Abbruch leaken Allokationen.
 
+## Performance-Benchmark
+
+${ ./bench.md }
+
 ## Kernmerkmale
 
 - Kein Alias bei Übergabe: Der Token hält den gesamten Block als Owner, während der Kernel ihn verwendet, besteht keine hängende Referenz.

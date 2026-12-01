@@ -4,6 +4,10 @@ Sreang bhonn buafar an riththíme hio: soláthraíonn sí gáistear comhchuingit
 
 Glaonna léimh/scríobh críochnaithe: fadtí a bheidh an croí ag coinneáil an bhuaicrú, ní féidir leis an spás úsáideora comhadóga deimhinneacha a fhágáil; tar éis an tuairim, caithfear an buafar a chur ar ais gan athrú. Déanann `hio_buf` na srianuithe seo soladú i ngnéithe: fanann seoltaí cobhsaí tríd an saolré, tugtar úinéaracht uileas amach agus athchóirítear í, agus ní scaoileann teip ná cur in áirit gábhal ar bith.
 
+## Measúnú Feidhmíochta
+
+${ ./bench.md }
+
 ## Príomhthréithe
 
 - Ní fhágann an seoladh aon ailiús: gleacaíonn an leictreon an t-ualach iomlán, agus ní bhíonn tagairt chluasach ann le linn úsáid an núicléas.

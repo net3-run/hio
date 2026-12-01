@@ -4,6 +4,10 @@ An t-sreath bhunaiteach bhuafar aig ùine-obrach hio, a' toirt seachad stòras c
 
 Ann an gairm leugh/sgrìobh crìochnaichte, fad 's a tha an niùclas a' cumail air a' bhufair, chan fhaigh an àite-cleachdaiche comharraich eumail air fàgail; nuair a thilleas, feumar am bufar a chur air ais mar a bha e. Tha `hio_buf` a' cruadhachd nan cumhaichean sin ann an seòrsan: tha seòladhean seasmhach thar na beatha, tha an eumail air a thomail gu lèir agus air ath-thogail; chan eil sgaradh a' dìleachadh air fàilligeadh no cur-ghoirid.
 
+## Deuchainn Feumaireachd
+
+${ ./bench.md }
+
 ## Na prìomh fheartan
 
 - Chan eil co-theip air fhàgail ann an eadar-theachd: tha an comharra a' cumail eileanachd a' bhloc gu lèir, chan eil iomradh anail fad 's a bheil an niùclás a' cleachdadh.

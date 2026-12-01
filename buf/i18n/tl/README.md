@@ -4,6 +4,10 @@ Ang pundasyonal na buffer layer ng hio runtime, naglalaan ng aligned storage, co
 
 Sa completion-style na read/write calls, habang hawak ng kernel ang buffer, hindi maaaring mag-iwan ng exclusive pointer sa user space; pagkatapos ng return, ang buffer ay dapat ibalik sa kanyang katayuan. Iniiyak ng `hio_buf` ang mga constraint na ito sa mga type: ang address ay estabili sa buong lifetime, ang ownership ay ibinibigat bilang isang buo pagkatapos muling itayo, at sa pagkabigo o pagkansela ay walang naglalaglag na allocation.
 
+## Pagsusuri ng Pagganap
+
+${ ./bench.md }
+
 ## Pangunahing Katangian
 
 - Walang alias sa handover: ang token ay humahawak ng buong ownership, walang dangling reference habang ginagamit ng kernel.

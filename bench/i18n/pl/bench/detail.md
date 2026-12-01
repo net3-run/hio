@@ -7,9 +7,9 @@ Każdy scenariusz zawiera wyłącznie najszybszą implementację hio i najlepsze
 
 ### Linux x86_64
 
-#### sea（linux/x86_64，4 wątki）
+#### Linux x86_64 · 4 rdzenie · Model 1
 
-Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: io_uring. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); 
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 wątków)
+#### Linux x86_64 · 8 rdzeni · Model 1
 
-Odcisk `6bb0a9a510efe1e5`. Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
+Reaktor zdarzeń: io_uring. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Odcisk `6bb0a9a510efe1e5`. Jednostka czasu: nanosekundy (ns); współczynnik prz
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 wątków)
+#### Linux x86_64 · 8 rdzeni · Model 2
 
-Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: io_uring. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); 
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 wątki)
+#### Linux x86_64 · 4 rdzenie · Model 2
 
-Odcisk `6bb0a9a510efe1e5`. Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
+Reaktor zdarzeń: io_uring. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Odcisk `6bb0a9a510efe1e5`. Jednostka czasu: nanosekundy (ns); współczynnik prz
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 wątków)
+#### Linux x86_64 · 8 rdzeni · Model 3
 
-Odcisk `6bb0a9a510efe1e5`. Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
+Reaktor zdarzeń: io_uring. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Odcisk `6bb0a9a510efe1e5`. Jednostka czasu: nanosekundy (ns); współczynnik prz
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 wątków)
+#### Linux aarch64 · 6 rdzeni
 
-Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: io_uring. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); 
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 wątek)
+#### Linux aarch64 · 1 rdzeń
 
-Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: epoll. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Odcisk cyfrowy `5d47bc22b8f87ccc`. Jednostka czasu wykonania: nanosekundy (ns); 
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 wątków)
+#### macOS aarch64 · 12 rdzeni · Model 1
 
-Odcisk `fee69f207e93cb19`. Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
+Reaktor zdarzeń: kqueue. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Odcisk `fee69f207e93cb19`. Jednostka czasu: nanosekundy (ns); współczynnik prz
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 wątków)
+#### macOS aarch64 · 12 rdzeni · Model 2
 
-Odcisk cyfrowy `6e5bf46d2703a44c`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: kqueue. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Odcisk cyfrowy `6e5bf46d2703a44c`. Jednostka czasu wykonania: nanosekundy (ns); 
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 wątków)
+#### Windows x86_64 · 8 rdzeni
 
-Odcisk cyfrowy `7dd5c63a85c3f911`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: iocp. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Odcisk cyfrowy `7dd5c63a85c3f911`. Jednostka czasu wykonania: nanosekundy (ns); 
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 wątków)
+#### Windows aarch64 · 8 rdzeni
 
-Odcisk cyfrowy `7dd5c63a85c3f911`. Jednostka czasu wykonania: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu wykonania konkurencji / mediana czasu wykonania hio.
+Reaktor zdarzeń: iocp. Jednostka czasu: nanosekunda (ns); współczynnik przyspieszenia = mediana czasu konkurenta / mediana czasu hio.
 
 | Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Współczynnik przyspieszenia |
 | --- | --- | ---: | --- | ---: | ---: |

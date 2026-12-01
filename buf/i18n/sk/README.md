@@ -4,6 +4,10 @@ Základná vrstva bufforov pre runtime hio – poskytuje zarovnané úložisko, 
 
 Dokončené volania čítania a zapisovania – kým jadro drží buffor, používateľský priestor nemôže ponechať exkluzívny ukazovateľ; po návrate sa buffor musí vrátiť v nezmenenom stave. `hio_buf` tieto obmedzenia spevňuje do typov: adresa zostáva stabilná počas celého životného cyklu, vlastníctvo sa odovzdáva ako celok a potom sa prebuduje, pri zlyhaní aj zrušení nedochádza k úniku alokácie.
 
+## Testovanie výkonnosti
+
+${ ./bench.md }
+
 ## Hlavné vlastnosti
 
 - Prepis bez aliasov: token drží celé vlastníctvo bloku, počas použitia jadrom neexistujú visuté referencie.

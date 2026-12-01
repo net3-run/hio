@@ -4,6 +4,10 @@ Baska tufila tavolo de la hio-ekzekvdosio, kiu provizas alĝustigitan stokadon, 
 
 Dum kompletigo-stilaj leg-skrib-vokadoj, ĉar la kerno tenas la bufrilon, la uzospaco ne rajtas lasi ekskluzivan montraĵon; post reveno la bufrilo devas esti resendita sen ŝanĝo. `hio_buf` fiksas tiujn limigojn en tipojn: la adreso restas stabila dum la tuta daŭro, la propreco estas tute eldonata kaj poste rekonstruita, kaj nek malsukceso nek nuligo kaŭzas memorperdon.
 
+## Presta-provo
+
+${ ./bench.md }
+
 ## Centraj trajtoj
 
 - Transdono ne lasas aliajn: la tokeno posedas la tutan blokon, dum uzo de la kerno ne ekzistas penda referenco.

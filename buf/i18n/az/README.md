@@ -4,6 +4,10 @@ hio çalışma zamanı üçün bufer əsas təbəqəsi, tək-çəkrək hadisə d
 
 Tamamlanma-şəkilli oxuma-yazma çağırışlarında kernel buferi saxladığı müddətdə istifadəçi modunda təkbaşına imlec qoyulmamalıdır, qayıtdan sonra bufer orijinal halında təhvil verilməlidir. `hio_buf` bu məhdudiyyətləri tiplərə bənd edir: ünvan həyat dövrü ərzində sabit qalır, sahiblik tam təhvil olunur və yenidən qurulur, uğursuzluq və ya ləğv zamanı bölmə axını baş vermir.
 
+## Performans qiymətləndirməsi
+
+${ ./bench.md }
+
 ## Əsas xüsusiyyətlər
 
 - Təslimdə alias qalmır: token tam blok sahibini saxlayır, kernel istifadə etdiyi müddətdə asılı istinad yoxdur.

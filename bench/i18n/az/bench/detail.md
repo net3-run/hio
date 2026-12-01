@@ -7,9 +7,9 @@ Hər ssenaridə yalnız ən sürətli hio implementasiyası və ən yaxşı rəq
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 ox)
+#### Linux x86_64 · 4 çekirdek · Model 1
 
-İzm `5d47bc22b8f87ccc`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: io_uring. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Hər ssenaridə yalnız ən sürətli hio implementasiyası və ən yaxşı rəq
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 ox)
+#### Linux x86_64 · 8 çekirdek · Model 1
 
-Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib median müddəti / hio median müddəti.
+Hadisə reaktoru: io_uring. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 ox)
+#### Linux x86_64 · 8 çekirdek · Model 2
 
-İzm `5d47bc22b8f87ccc`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: io_uring. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 ox)
+#### Linux x86_64 · 4 çekirdek · Model 2
 
-Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib median müddəti / hio median müddəti.
+Hadisə reaktoru: io_uring. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 ox)
+#### Linux x86_64 · 8 çekirdek · Model 3
 
-Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib median müddəti / hio median müddəti.
+Hadisə reaktoru: io_uring. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 ox)
+#### Linux aarch64 · 6 çekirdek
 
-İzm `5d47bc22b8f87ccc`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: io_uring. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 ox)
+#### Linux aarch64 · 1 çekirdek
 
-İzm `5d47bc22b8f87ccc`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: epoll. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Parmak izi `6bb0a9a510efe1e5`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 ox)
+#### macOS aarch64 · 12 çekirdek · Model 1
 
-Parmak izi `fee69f207e93cb19`. Çəkilən müddət vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib median müddəti / hio median müddəti.
+Hadisə reaktoru: kqueue. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Parmak izi `fee69f207e93cb19`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### lokal (macos/aarch64, 12 core)
+#### macOS aarch64 · 12 çekirdek · Model 2
 
-İzm `6e5bf46d2703a44c`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: kqueue. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Parmak izi `fee69f207e93cb19`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 ox)
+#### Windows x86_64 · 8 çekirdek
 
-İzm `7dd5c63a85c3f911`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: iocp. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Parmak izi `fee69f207e93cb19`. Çəkilən müddət vahidi: nanosaniyə (ns); sü
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 ox)
+#### Windows aarch64 · 8 çekirdek
 
-İzm `7dd5c63a85c3f911`. Vaxt vahidi: nano-saniyə (ns); Sürətlənmə əmsalı = Rəqibin median vaxtı / hio median vaxtı.
+Hadisə reaktoru: iocp. Çəkiliş vaxtı vahidi: nanosekund (ns); Sürətlənmə nisbəti = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
 
 | Ssenari | hio ən sürətli implementasiya | hio median müddət | Ən yaxşı rəqib | Rəqib median müddət | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |

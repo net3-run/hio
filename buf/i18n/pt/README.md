@@ -4,6 +4,10 @@ Camada base de buffer do runtime hio, que fornece armazenamento alinhado, vistas
 
 Em chamadas de leitura/escrita de estilo completado, enquanto o kernel retém o buffer, o espaço do usuário não pode manter ponteiros exclusivos; após o retorno, o buffer deve ser devolvido intacto. `hio_buf` codifica essas restrições em tipos: o endereço é estável durante o ciclo de vida, a propriedade é transferida integralmente e reconstruída, e falhas ou cancelamentos não vazam alocações.
 
+## Avaliação de Desempenho
+
+${ ./bench.md }
+
 ## Características principais
 
 - Transições sem aliasing: o token detém a posse integral do bloco; durante o uso pelo núcleo, não há referências penduradas.

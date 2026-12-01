@@ -4,6 +4,10 @@ Lapisan dasar buffer runtime hio, menyediakan penyimpanan teraliansi, tampilan k
 
 Panggilan baca-tulis berbasis penyelesaian: selama kernel memegang buffer, pengguna tidak boleh menyisakan pointer eksklusif; setelah kembali, buffer harus dikembalikan apa adanya. `hio_buf` mengunci konstrain ini menjadi tipe: alamat stabil selama siklus hidup, kepemilikan diserahkan utuh lalu dibangun ulang, kegagalan atau pembatalan tidak membocorkan alokasi.
 
+## Uji Kinerja
+
+${ ./bench.md }
+
 ## Fitur utama
 
 - Serah terima tanpa alias: token memegang kepemilikan blok utuh, tidak ada referensi mengambang selama penggunaan kernel.

@@ -4,6 +4,10 @@ hio-runtidets buffertgrundläggande lager som för en enkärnig eventloop tillha
 
 Kompletteringsbaserade läs-/skrivanrop: medan kärnan håller bufferten får användarläget inte låta kvarstå en exklusiv pekar, och efter återkomst måste bufferten lämnas tillbaka i oförändrat skick. `hio_buf` inbackar dessa begränsningar i typer: adressen är stabil under hela livscykeln, ägarskapet överlämnas helhäftigt och återskapas därefter, och varken fel eller avbrott läcker allokeringar.
 
+## Prestandaevaluering
+
+${ ./bench.md }
+
 ## Centrala egenskaper
 
 - Överlämning lämnar inga alias: tokenen innehar äganderätten till hela blocket, inga hangande referenser under kärnans användning.

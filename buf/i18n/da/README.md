@@ -4,6 +4,10 @@ hio-kørertidets buffergrundlag, der leverer aligneret lagring, kompakte visning
 
 Ved afslutningsbaserede læse/skriv-opkald må brugerlevel ikke efterlade en eksklusiv peger, mens kerneholder bufferen; når opkaldet returneres, skal bufferen afleveres ubehandlet. `hio_buf` indkapsler disse begrænsninger som typer: adressen er stabil i hele levetiden, ejerskabet afleveres helhedsvist og genoprettes herefter, og hverken fejl eller annullering lækker allokeringer.
 
+## Ydeevneevaluering
+
+${ ./bench.md }
+
 ## Kernemæssige egenskaber
 
 - Overdragelse uden aliase: token holder hele ejerskabet, ingen dængende referencer mens kernelen bruger det.

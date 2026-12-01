@@ -7,9 +7,9 @@ Jokaisessa skenaariossa luetellaan vain hion nopein toteutus ja paras kilpailija
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 lankaa)
+#### Linux x86_64 · 4 ydintä · Lajemalli 1
 
-Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: io_uring. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytys
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 lankaa)
+#### Linux x86_64 · 8 ydintä · Lajemalli 1
 
-Sormenjälki `6bb0a9a510efe1e5`. Kestomittayksikkö: nanosekunti (ns); nopeutuskerroin = kilpailijan mediaanikesto / hion mediaanikesto.
+Tapahtumareaktori: io_uring. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Sormenjälki `6bb0a9a510efe1e5`. Kestomittayksikkö: nanosekunti (ns); nopeutusk
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 lankaa)
+#### Linux x86_64 · 8 ydintä · Lajemalli 2
 
-Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: io_uring. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytys
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 lankaa)
+#### Linux x86_64 · 4 ydintä · Lajemalli 2
 
-Sormenjälki `6bb0a9a510efe1e5`. Kestomittayksikkö: nanosekunti (ns); nopeutuskerroin = kilpailijan mediaanikesto / hion mediaanikesto.
+Tapahtumareaktori: io_uring. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Sormenjälki `6bb0a9a510efe1e5`. Kestomittayksikkö: nanosekunti (ns); nopeutusk
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 lankaa)
+#### Linux x86_64 · 8 ydintä · Lajemalli 3
 
-Sormenjälki `6bb0a9a510efe1e5`. Kestomittayksikkö: nanosekunti (ns); nopeutuskerroin = kilpailijan mediaanikesto / hion mediaanikesto.
+Tapahtumareaktori: io_uring. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Sormenjälki `6bb0a9a510efe1e5`. Kestomittayksikkö: nanosekunti (ns); nopeutusk
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 lankaa)
+#### Linux aarch64 · 6 ydintä
 
-Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: io_uring. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytys
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 lanka)
+#### Linux aarch64 · 1 ydin
 
-Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: epoll. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Sormenjälki `5d47bc22b8f87ccc`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytys
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 lankaa)
+#### macOS aarch64 · 12 ydintä · Lajemalli 1
 
-Sormenjälki `fee69f207e93cb19`. Kestomittayksikkö: nanosekunti (ns); nopeutuskerroin = kilpailijan mediaanikesto / hion mediaanikesto.
+Tapahtumareaktori: kqueue. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Sormenjälki `fee69f207e93cb19`. Kestomittayksikkö: nanosekunti (ns); nopeutusk
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 säiettä)
+#### macOS aarch64 · 12 ydintä · Lajemalli 2
 
-Sormenjälki `6e5bf46d2703a44c`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: kqueue. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Sormenjälki `6e5bf46d2703a44c`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytys
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 lankaa)
+#### Windows x86_64 · 8 ydintä
 
-Sormenjälki `7dd5c63a85c3f911`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: iocp. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Sormenjälki `7dd5c63a85c3f911`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytys
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 lankaa)
+#### Windows aarch64 · 8 ydintä
 
-Sormenjälki `7dd5c63a85c3f911`. Kestoaikayksikkö: nanosekuntia (ns); kiihdytyskerroin = kilpailijan median-kestoaika / hion median-kestoaika.
+Tapahtumareaktori: iocp. Suoritusaikayksikkö: nanosekunti (ns); Nopeutustekoija = kilpailijoiden median suoritusaika / hion median suoritusaika.
 
 | Skenaario | hion nopein toteutus | hion mediaanikesto | Paras kilpailija | Kilpailijan mediaanikesto | Nopeutuskerroin |
 | --- | --- | ---: | --- | ---: | ---: |

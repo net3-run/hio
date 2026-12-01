@@ -4,6 +4,10 @@ Stratul de bază al buferelelor din runtime-ul hio, care furnizează stocare ali
 
 Apelurile de citire/scriere de tip complet: în timp ce nucleul deține bufferul, starea de utilizator nu poate lăsa un pointer exclusiv; după returnare, bufferul trebuie restituit intact. `hio_buf` cristalizează aceste constrângeri în tipuri: adresa este stabilă pe parcursul ciclului de viață, proprietatea este cedată integral și reconstruită, iar eșecul sau anularea nu scapă alocări.
 
+## Evaluarea performanței
+
+${ ./bench.md }
+
 ## Puncte cheie
 
 - Predarea nu lasă alias-uri: jetonul deține proprietatea peste blocul integral, fără referințe dândalânde pe durata utilizării de către nucleu.

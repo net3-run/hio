@@ -1,21 +1,21 @@
-Mae hio_buf yn orchuddio 7 scenario cymharadwy, gyda chymhareb gyflymu cymedr geometrig o ×1.4.
+Mae hio_buf yn cwmpasu 7 senario cyferbynnol, gyda chyfartaledd geometrig cyflymu ×1.4.
 
-![cyfartaledd geometrig cymhareb gyflymiad hio_buf mewn cymhariaeth â phob gwrthlyfydd](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Cyfartaledd geometrig cyflymu hio_buf o gymharu â phob gwrthwynebol](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Gwrthwybynnwyr | Nifer y scenario | Cymhareb gyflymu cymedr geometrig |
+| Gwrthwynebol | Nifer senarios | Cyfartaledd geometrig cyflymu |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Mwy na 1 yn dangos bod hio yn gynt. Mae manylion fel a ganlyn.
+> Mae mwy na 1 yn dangos bod hio yn gyflymach. Dyma'r manwlion isod.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 crae
+#### Linux x86_64 · 4 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · 8 crae
+#### Linux x86_64 · 8 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · 8 crae
+#### Linux x86_64 · 8 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · 4 crae
+#### Linux x86_64 · 4 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · 8 crae
+#### Linux x86_64 · 8 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 crae
+#### Linux aarch64 · 6 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 crae
+#### Linux aarch64 · 1 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 crae
+#### macOS aarch64 · 12 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · 12 crae
+#### macOS aarch64 · 12 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 crae
+#### Windows x86_64 · 8 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / am
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 crae
+#### Windows aarch64 · 8 craidd
 
-Uned amser: nanosegond (ns); cymhareb cyflymu = amser canolyn y gystadleuwr / amser canolyn hio.
+Unedau amser: nanoeiliad (ns); cymhareb cyflymu = amser canolig gwrthwynebol / amser canolig hio.
 
-| Senarios | Dargyfeirio cyflymaf hio | Amser canolran hio | Cystadleuwr gorau | Amser canolran y cystadleuwr | Cyfradd cyflymiad |
+| Senario | Cyflwyniad cyflymaf hio | Amser canolig hio | Gwrthwynebol gorau | Amser canolig gwrthwynebol | Cymhareb cyflymu |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

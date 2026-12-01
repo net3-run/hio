@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Mga Handang Interface para sa Network at Buffer
+### Bagong Interfase
 
 Idinagdag ng `hio::tcp` facade ang mga convenient function na batay sa kasalukuyang core, upang maiwasan ang manual na pagbuo ng `NetCore`:
 

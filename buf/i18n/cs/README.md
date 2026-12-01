@@ -4,6 +4,10 @@ Základní vrstva bufferů v runtime hio, poskytující zarovnané úložiště,
 
 Dokončovací čtení/zápis: po dobu, co jádro drží buffer, uživatelský režim nesmí ponechat exkluzivní ukazatel; po návratu se buffer vrátí v původním stavu. `hio_buf` zakotví tyto omezení do typů: adresa je stabilní v průběhu životního cyklu, vlastnictví se předává jako celek a poté obnoví, selhání ani zrušení neuvolní alokaci.
 
+## Hodnocení výkonu
+
+${ ./bench.md }
+
 ## Klíčové vlastnosti
 
 - Předání bez aliasů: token drží celý blok vlastnictví, během používání jádrem neexistují visící odkazy.

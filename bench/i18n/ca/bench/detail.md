@@ -7,9 +7,9 @@ Cada escenari només llista la implementació hio més ràpida i el competidor �
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 fils)
+#### Linux x86_64 · 4 nuclis · Model 1
 
-Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: io_uring. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceler
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 fils)
+#### Linux x86_64 · 8 nuclis · Model 1
 
-Petjada digital `6bb0a9a510efe1e5`. Unitat de temps: nanosegons (ns); ràtio d'acceleració = temps mediat del competidor / temps mediat de hio.
+Reactor d'esdeveniments: io_uring. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Petjada digital `6bb0a9a510efe1e5`. Unitat de temps: nanosegons (ns); ràtio d'a
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 fils)
+#### Linux x86_64 · 8 nuclis · Model 2
 
-Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: io_uring. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceler
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 fils)
+#### Linux x86_64 · 4 nuclis · Model 2
 
-Petjada digital `6bb0a9a510efe1e5`. Unitat de temps: nanosegons (ns); ràtio d'acceleració = temps mediat del competidor / temps mediat de hio.
+Reactor d'esdeveniments: io_uring. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Petjada digital `6bb0a9a510efe1e5`. Unitat de temps: nanosegons (ns); ràtio d'a
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 fils)
+#### Linux x86_64 · 8 nuclis · Model 3
 
-Petjada digital `6bb0a9a510efe1e5`. Unitat de temps: nanosegons (ns); ràtio d'acceleració = temps mediat del competidor / temps mediat de hio.
+Reactor d'esdeveniments: io_uring. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Petjada digital `6bb0a9a510efe1e5`. Unitat de temps: nanosegons (ns); ràtio d'a
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 fils)
+#### Linux aarch64 · 6 nuclis
 
-Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: io_uring. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceler
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 fil)
+#### Linux aarch64 · 1 nucli
 
-Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: epoll. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Empremta `5d47bc22b8f87ccc`. Unitat del temps: nanosegons (ns); ràtio d'acceler
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 fils)
+#### macOS aarch64 · 12 nuclis · Model 1
 
-Petjada digital `fee69f207e93cb19`. Unitat de temps: nanosegons (ns); ràtio d'acceleració = temps mediat del competidor / temps mediat de hio.
+Reactor d'esdeveniments: kqueue. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Petjada digital `fee69f207e93cb19`. Unitat de temps: nanosegons (ns); ràtio d'a
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 fils)
+#### macOS aarch64 · 12 nuclis · Model 2
 
-Empremta `6e5bf46d2703a44c`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: kqueue. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Empremta `6e5bf46d2703a44c`. Unitat del temps: nanosegons (ns); ràtio d'acceler
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 fils)
+#### Windows x86_64 · 8 nuclis
 
-Empremta `7dd5c63a85c3f911`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: iocp. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Empremta `7dd5c63a85c3f911`. Unitat del temps: nanosegons (ns); ràtio d'acceler
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 fils)
+#### Windows aarch64 · 8 nuclis
 
-Empremta `7dd5c63a85c3f911`. Unitat del temps: nanosegons (ns); ràtio d'acceleració = temps medí del competidor / temps medí de hio.
+Reactor d'esdeveniments: iocp. Unitat de durada: nanosegons (ns); factor d'acceleració = durada mediana dels competidors / durada mediana de hio.
 
 | Escenari | Implementació hio més ràpida | Temps mediat hio | Competidor òptim | Temps mediat competidor | Ràtio d'acceleració |
 | --- | --- | ---: | --- | ---: | ---: |

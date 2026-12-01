@@ -4,6 +4,10 @@ Couche fondamentale de tamponnement du runtime hio, fournissant un stockage alig
 
 Lors d'un appel de lecture/écriture de type complété, pendant que le noyau détient le tampon, l'espace utilisateur ne peut laisser aucun pointeur exclusif ; à son retour, le tampon doit être restitué tel quel. `hio_buf` fige ces contraintes dans les types : l'adresse reste stable sur tout le cycle de vie, la propriété est cédée en bloc puis reconstruite, et ni un échec ni un annulation ne fuient d'allocation.
 
+## Évaluation des performances
+
+${ ./bench.md }
+
 ## Caractéristiques principales
 
 - Aucun alias lors de la remise : le jeton détient l'unique propriétaire du bloc entier, et aucune référence pendante n'existe pendant que le noyau l'utilise.

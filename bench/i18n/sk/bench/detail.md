@@ -7,9 +7,9 @@ Pre každý scenár sú uvedené len najrýchlejšia implementácia hio a najlep
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 vlákna)
+#### Linux x86_64 · 4 jadrá · typ stroja 1
 
-Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: io_uring. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýc
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 vlákien)
+#### Linux x86_64 · 8 jadrá · typ stroja 1
 
-Odtlačok `6bb0a9a510efe1e5`. Jednotka času: nanosekunda (ns); zrýchlenie = medián času konkurenta / medián času hio.
+Reaktor udalostí: io_uring. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Odtlačok `6bb0a9a510efe1e5`. Jednotka času: nanosekunda (ns); zrýchlenie = me
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 vlákien)
+#### Linux x86_64 · 8 jadrá · typ stroja 2
 
-Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: io_uring. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýc
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 vlákna)
+#### Linux x86_64 · 4 jadrá · typ stroja 2
 
-Odtlačok `6bb0a9a510efe1e5`. Jednotka času: nanosekunda (ns); zrýchlenie = medián času konkurenta / medián času hio.
+Reaktor udalostí: io_uring. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Odtlačok `6bb0a9a510efe1e5`. Jednotka času: nanosekunda (ns); zrýchlenie = me
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 vlákien)
+#### Linux x86_64 · 8 jadrá · typ stroja 3
 
-Odtlačok `6bb0a9a510efe1e5`. Jednotka času: nanosekunda (ns); zrýchlenie = medián času konkurenta / medián času hio.
+Reaktor udalostí: io_uring. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Odtlačok `6bb0a9a510efe1e5`. Jednotka času: nanosekunda (ns); zrýchlenie = me
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 vlákien)
+#### Linux aarch64 · 6 jadrá
 
-Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: io_uring. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýc
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 vlákno)
+#### Linux aarch64 · 1 jadro
 
-Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: epoll. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Odtlačok `5d47bc22b8f87ccc`. Jednotka času: nanosekundy (ns); koeficient zrýc
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 vlákien)
+#### macOS aarch64 · 12 jadrá · typ stroja 1
 
-Odtlačok `fee69f207e93cb19`. Jednotka času: nanosekunda (ns); zrýchlenie = medián času konkurenta / medián času hio.
+Reaktor udalostí: kqueue. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Odtlačok `fee69f207e93cb19`. Jednotka času: nanosekunda (ns); zrýchlenie = me
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### lokálne (macos/aarch64, 12 vlákien)
+#### macOS aarch64 · 12 jadrá · typ stroja 2
 
-Odtlačok `6e5bf46d2703a44c`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: kqueue. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Odtlačok `6e5bf46d2703a44c`. Jednotka času: nanosekundy (ns); koeficient zrýc
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 vlákien)
+#### Windows x86_64 · 8 jadrá
 
-Odtlačok `7dd5c63a85c3f911`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: iocp. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Odtlačok `7dd5c63a85c3f911`. Jednotka času: nanosekundy (ns); koeficient zrýc
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 vlákien)
+#### Windows aarch64 · 8 jadrá
 
-Odtlačok `7dd5c63a85c3f911`. Jednotka času: nanosekundy (ns); koeficient zrýchlenia = mediánna doba konkurencie / mediánna doba hio.
+Reaktor udalostí: iocp. Jednotka trvania: nanosekundy (ns); faktor zrýchlenia = mediánové trvanie konkurencie / mediánové trvanie hio.
 
 | Scenár | Najrýchlejšia implementácia hio | Medián času hio | Najlepší konkurent | Medián času konkurenta | Zrýchlenie |
 | --- | --- | ---: | --- | ---: | ---: |

@@ -4,6 +4,10 @@ hio runtime'i puhverite põhisammas, mis pakub ühtumandri sündmustsüklile joo
 
 Lõpplikud lugemiskirjutuse kõned, kui tuum hoiab puhverit, ei tohi kasutajasammas jätta ainuomaseid näitajaid; tagasi tulles tuleb puhver tagasi anda samas olekus. `hio_buf` kinnitab need piirangud tüüpideks: aadress on eluea vältel stabiilne, omandus antakse tervikuna edasi ja taastatakse, ebaõnnestumine või tühistamine ei leki määramist.
 
+## Jõudluse hindamine
+
+${ ./bench.md }
+
 ## Põhimõttelised tunnused
 
 - Üleminek ei jäta aliaseid: sümbol hoiab kogu eralduse omanikuna, tuuma kasutamise ajal ei ole rippuvaid viideteid.

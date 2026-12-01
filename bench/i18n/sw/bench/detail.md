@@ -7,9 +7,9 @@ Mazingira kila mmoja huchujia utekelezaji wa hio wa kasi zaidi na shindani bora 
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, miguza 4)
+#### Linux x86_64 · vichwi 4 · Aina ya kifaa 1
 
-Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: io_uring. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwia
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, miguza 8)
+#### Linux x86_64 · vichwi 8 · Aina ya kifaa 1
 
-Alama `6bb0a9a510efe1e5`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wastani la muda wa shindani / wastani la muda wa hio.
+Kiungiaji cha matukio: io_uring. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Alama `6bb0a9a510efe1e5`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wa
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, miguza 8)
+#### Linux x86_64 · vichwi 8 · Aina ya kifaa 2
 
-Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: io_uring. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwia
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, miguza 4)
+#### Linux x86_64 · vichwi 4 · Aina ya kifaa 2
 
-Alama `6bb0a9a510efe1e5`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wastani la muda wa shindani / wastani la muda wa hio.
+Kiungiaji cha matukio: io_uring. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Alama `6bb0a9a510efe1e5`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wa
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, miguza 8)
+#### Linux x86_64 · vichwi 8 · Aina ya kifaa 3
 
-Alama `6bb0a9a510efe1e5`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wastani la muda wa shindani / wastani la muda wa hio.
+Kiungiaji cha matukio: io_uring. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Alama `6bb0a9a510efe1e5`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wa
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, miguza 6)
+#### Linux aarch64 · vichwi 6
 
-Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: io_uring. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwia
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, mguja 1)
+#### Linux aarch64 · kifu 1
 
-Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: epoll. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Alama ya utambulisho `5d47bc22b8f87ccc`. Kipimo cha muda: nanosekunde (ns); uwia
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, miguza 12)
+#### macOS aarch64 · vichwi 12 · Aina ya kifaa 1
 
-Alama `fee69f207e93cb19`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wastani la muda wa shindani / wastani la muda wa hio.
+Kiungiaji cha matukio: kqueue. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Alama `fee69f207e93cb19`. Kipimo cha muda: nanosekundi (ns); uwiano wa kasi = wa
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, ganda 12)
+#### macOS aarch64 · vichwi 12 · Aina ya kifaa 2
 
-Alama ya utambulisho `6e5bf46d2703a44c`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: kqueue. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Alama ya utambulisho `6e5bf46d2703a44c`. Kipimo cha muda: nanosekunde (ns); uwia
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, miguza 8)
+#### Windows x86_64 · vichwi 8
 
-Alama ya utambulisho `7dd5c63a85c3f911`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: iocp. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Alama ya utambulisho `7dd5c63a85c3f911`. Kipimo cha muda: nanosekunde (ns); uwia
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, miguza 8)
+#### Windows aarch64 · vichwi 8
 
-Alama ya utambulisho `7dd5c63a85c3f911`. Kipimo cha muda: nanosekunde (ns); uwiano wa kasi = muda wa kati wa bidhaa za ushindani / muda wa kati wa hio.
+Kiungiaji cha matukio: iocp. Uniti ya muda: nanosekondi (ns); uwiano wa kasi = wastani wa muda wa wadau / wastani wa muda wa hio.
 
 | Mazingira | Utekelezaji wa hio wa kasi zaidi | Wastani la muda wa hio | Shindani bora zaidi | Wastani la muda wa shindani | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |

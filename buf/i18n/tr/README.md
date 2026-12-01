@@ -4,6 +4,10 @@ hio çalışma zamanının tampon temel katmanı; tek çekirdekli olay döngüs�
 
 Tamamlamalı okuma/yazma çağrılarında, çekirdek tamponu elinde tuttuğu sürece kullanıcı modunda münhasır bir pointer bırakılamaz; çağrı tamamlandıktan sonra tampon olduğu gibi iade edilir. `hio_buf` bu kısıtlamaları tipe yansıtır: adres yaşam döngüsü boyunca istikrarlıdır, mülkiyet bütünüyle devredilir ve yeniden inşa edilir; başarısızlık ya da iptal durumunda bile hiçbir dağıtım sızıntısı olmaz.
 
+## Performans Değerlendirmesi
+
+${ ./bench.md }
+
 ## Öne Çıkan Özellikler
 
 - Devir teslimde takma ad bırakılmaz: belirteç tüm bloğun sahipliğini tutar, çekirdek kullanımı süresince asla asılı referans oluşmaz.

@@ -4,6 +4,10 @@ hio-runtimein puskureiden perustaso, joka tarjoaa yksiydys-tapahtulosilmukselle 
 
 Kokonaisuuksellisissa luku- ja kirjoituskutsussa kernelin pidättäessä puskuria käyttötaso ei voi jättää yksinoikeuspitimiä, ja paluun jälkeen puskuri täytyy palauttaa ennallaan. `hio_buf` sulkee nämä rajoitukset tyyppitasolle: osoite pysyy vakaana koko elinkaaren ajan, omistus luovutetaan kokonaisuutena ja palautetaan, eikä epäonnistuminen tai peruutus vuoda varauksia.
 
+## Suorituskyvyn arviointi
+
+${ ./bench.md }
+
 ## Ydintoiminnallisuudet
 
 - Vuorovaihto ei jätä aliaseja: tokeni omistaa koko kappaleen, ja ydinkäytön aikana ei ole roikkuvia viittauksia.

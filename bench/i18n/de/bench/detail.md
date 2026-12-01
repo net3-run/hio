@@ -7,9 +7,9 @@ Jedes Szenario listet nur die schnellste hio-Implementierung und den besten Konk
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 Threads)
+#### Linux x86_64 · 4 Kerne · Modell 1
 
-Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: io_uring. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Me
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 Threads)
+#### Linux x86_64 · 8 Kerne · Modell 1
 
-Fingerabdruck `6bb0a9a510efe1e5`. Zeitangabe in Nanosekunden (ns); Beschleunigungsfaktor = Medianlaufzeit des Konkurrenten / Medianlaufzeit von hio.
+Ereignisreaktor: io_uring. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingerabdruck `6bb0a9a510efe1e5`. Zeitangabe in Nanosekunden (ns); Beschleunigun
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 Threads)
+#### Linux x86_64 · 8 Kerne · Modell 2
 
-Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: io_uring. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Me
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 Threads)
+#### Linux x86_64 · 4 Kerne · Modell 2
 
-Fingerabdruck `6bb0a9a510efe1e5`. Zeitangabe in Nanosekunden (ns); Beschleunigungsfaktor = Medianlaufzeit des Konkurrenten / Medianlaufzeit von hio.
+Ereignisreaktor: io_uring. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingerabdruck `6bb0a9a510efe1e5`. Zeitangabe in Nanosekunden (ns); Beschleunigun
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 Threads)
+#### Linux x86_64 · 8 Kerne · Modell 3
 
-Fingerabdruck `6bb0a9a510efe1e5`. Zeitangabe in Nanosekunden (ns); Beschleunigungsfaktor = Medianlaufzeit des Konkurrenten / Medianlaufzeit von hio.
+Ereignisreaktor: io_uring. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingerabdruck `6bb0a9a510efe1e5`. Zeitangabe in Nanosekunden (ns); Beschleunigun
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 Threads)
+#### Linux aarch64 · 6 Kerne
 
-Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: io_uring. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Me
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 Thread)
+#### Linux aarch64 · 1 Kern
 
-Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: epoll. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Fingerprint `5d47bc22b8f87ccc`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Me
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 Threads)
+#### macOS aarch64 · 12 Kerne · Modell 1
 
-Fingerabdruck `fee69f207e93cb19`. Zeitangabe in Nanosekunden (ns); Beschleunigungsfaktor = Medianlaufzeit des Konkurrenten / Medianlaufzeit von hio.
+Ereignisreaktor: kqueue. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingerabdruck `fee69f207e93cb19`. Zeitangabe in Nanosekunden (ns); Beschleunigun
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 Threads)
+#### macOS aarch64 · 12 Kerne · Modell 2
 
-Fingerprint `6e5bf46d2703a44c`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: kqueue. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Fingerprint `6e5bf46d2703a44c`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Me
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 Threads)
+#### Windows x86_64 · 8 Kerne
 
-Fingerprint `7dd5c63a85c3f911`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: iocp. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Fingerprint `7dd5c63a85c3f911`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Me
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 Threads)
+#### Windows aarch64 · 8 Kerne
 
-Fingerprint `7dd5c63a85c3f911`. Laufzeiteinheit: Nanosekunden (ns); Speedup = Medianlaufzeit des Wettbewerbers / Medianlaufzeit von hio.
+Ereignisreaktor: iocp. Zeiteinheit: Nanosekunden (ns); Beschleunigungsfaktor = Median-Durchlaufzeit der Konkurrenz / Median-Durchlaufzeit von hio.
 
 | Szenario | schnellste hio-Implementierung | hio-Medianlaufzeit | bester Konkurrent | Konkurrenten-Medianlaufzeit | Beschleunigungsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |

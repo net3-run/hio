@@ -7,9 +7,9 @@ Hvert scenario lister kun den raskeste hio-implementasjonen og den beste konkurr
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 tråder)
+#### Linux x86_64 · 4 kjerner · Maskinmodell 1
 
-Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: io_uring. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfakto
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 tråder)
+#### Linux x86_64 · 8 kjerner · Maskinmodell 1
 
-Fingerprint `6bb0a9a510efe1e5`. Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentens median varighet / hios median varighet.
+Hendingsreaktor: io_uring. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingerprint `6bb0a9a510efe1e5`. Tidsenhet: nanosekunder (ns); akselerasjonsforho
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 tråder)
+#### Linux x86_64 · 8 kjerner · Maskinmodell 2
 
-Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: io_uring. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfakto
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 tråder)
+#### Linux x86_64 · 4 kjerner · Maskinmodell 2
 
-Fingerprint `6bb0a9a510efe1e5`. Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentens median varighet / hios median varighet.
+Hendingsreaktor: io_uring. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingerprint `6bb0a9a510efe1e5`. Tidsenhet: nanosekunder (ns); akselerasjonsforho
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 tråder)
+#### Linux x86_64 · 8 kjerner · Maskinmodell 3
 
-Fingerprint `6bb0a9a510efe1e5`. Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentens median varighet / hios median varighet.
+Hendingsreaktor: io_uring. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingerprint `6bb0a9a510efe1e5`. Tidsenhet: nanosekunder (ns); akselerasjonsforho
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 tråder)
+#### Linux aarch64 · 6 kjerner
 
-Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: io_uring. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfakto
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 tråd)
+#### Linux aarch64 · 1 kjerne
 
-Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: epoll. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Fingeravtrykk `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); akselerasjonsfakto
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 tråder)
+#### macOS aarch64 · 12 kjerner · Maskinmodell 1
 
-Fingerprint `fee69f207e93cb19`. Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentens median varighet / hios median varighet.
+Hendingsreaktor: kqueue. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingerprint `fee69f207e93cb19`. Tidsenhet: nanosekunder (ns); akselerasjonsforho
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 tråder)
+#### macOS aarch64 · 12 kjerner · Maskinmodell 2
 
-Fingeravtrykk `6e5bf46d2703a44c`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: kqueue. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Fingeravtrykk `6e5bf46d2703a44c`. Tidsenhet: nanosekund (ns); akselerasjonsfakto
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 tråder)
+#### Windows x86_64 · 8 kjerner
 
-Fingeravtrykk `7dd5c63a85c3f911`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: iocp. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Fingeravtrykk `7dd5c63a85c3f911`. Tidsenhet: nanosekund (ns); akselerasjonsfakto
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 tråder)
+#### Windows aarch64 · 8 kjerner
 
-Fingeravtrykk `7dd5c63a85c3f911`. Tidsenhet: nanosekund (ns); akselerasjonsfaktor = median tid for konkurrenter / median tid for hio.
+Hendingsreaktor: iocp. Tidsenhet: nanosekunder (ns); Speedup = median-varighet for konkurrenter / median-varighet for hio.
 
 | Scenario | Raskeste hio-implementasjon | Hio median varighet | Beste konkurrent | Konkurrent median varighet | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |

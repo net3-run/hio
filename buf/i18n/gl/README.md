@@ -4,6 +4,10 @@ Capa básica de búferes do tempo de execución de hio: ofrece almacenamento ali
 
 Nas chamadas completas de lectura/escrita, mentres o núcleo retén o búfer, o espazo de usuario non pode deixar apuntas exclusivas; ao devolverse, o búfer debe entregarse intacto. `hio_buf` fixa esas restricións en tipos: o enderezo é estable durante o ciclo de vida, a propiedade entégrase e reconstrúese, e nin un fallo nin unha cancelación fican fugas de asignación.
 
+## Avaliación de rendemento
+
+${ ./bench.md }
+
 ## Características principais
 
 - A entrega non deixa alias: o token retén a propiedade de todo o bloque, e durante o uso do núcleo non hai referencias pendentes.

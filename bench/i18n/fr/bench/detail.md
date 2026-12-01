@@ -7,9 +7,9 @@ Chaque scénario ne liste que l'implémentation hio la plus rapide et le meilleu
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 threads)
+#### Linux x86_64 · 4 cœurs · modèle 1
 
-Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : io_uring. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'acc
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 threads)
+#### Linux x86_64 · 8 cœurs · modèle 1
 
-Empreinte `6bb0a9a510efe1e5`. Unité de temps : nanosecondes (ns) ; gain de vitesse = temps médian du concurrent / temps médian hio.
+Réacteur d'événements : io_uring. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Empreinte `6bb0a9a510efe1e5`. Unité de temps : nanosecondes (ns) ; gain de vite
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 threads)
+#### Linux x86_64 · 8 cœurs · modèle 2
 
-Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : io_uring. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'acc
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 threads)
+#### Linux x86_64 · 4 cœurs · modèle 2
 
-Empreinte `6bb0a9a510efe1e5`. Unité de temps : nanosecondes (ns) ; gain de vitesse = temps médian du concurrent / temps médian hio.
+Réacteur d'événements : io_uring. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Empreinte `6bb0a9a510efe1e5`. Unité de temps : nanosecondes (ns) ; gain de vite
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 threads)
+#### Linux x86_64 · 8 cœurs · modèle 3
 
-Empreinte `6bb0a9a510efe1e5`. Unité de temps : nanosecondes (ns) ; gain de vitesse = temps médian du concurrent / temps médian hio.
+Réacteur d'événements : io_uring. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Empreinte `6bb0a9a510efe1e5`. Unité de temps : nanosecondes (ns) ; gain de vite
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 threads)
+#### Linux aarch64 · 6 cœurs
 
-Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : io_uring. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'acc
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 thread)
+#### Linux aarch64 · 1 cœur
 
-Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : epoll. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Empreinte `5d47bc22b8f87ccc`. Unité de temps : nanoseconde (ns) ; facteur d'acc
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 threads)
+#### macOS aarch64 · 12 cœurs · modèle 1
 
-Empreinte `fee69f207e93cb19`. Unité de temps : nanosecondes (ns) ; gain de vitesse = temps médian du concurrent / temps médian hio.
+Réacteur d'événements : kqueue. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Empreinte `fee69f207e93cb19`. Unité de temps : nanosecondes (ns) ; gain de vite
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 threads)
+#### macOS aarch64 · 12 cœurs · modèle 2
 
-Empreinte `6e5bf46d2703a44c`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : kqueue. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Empreinte `6e5bf46d2703a44c`. Unité de temps : nanoseconde (ns) ; facteur d'acc
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 threads)
+#### Windows x86_64 · 8 cœurs
 
-Empreinte `7dd5c63a85c3f911`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : iocp. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Empreinte `7dd5c63a85c3f911`. Unité de temps : nanoseconde (ns) ; facteur d'acc
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 threads)
+#### Windows aarch64 · 8 cœurs
 
-Empreinte `7dd5c63a85c3f911`. Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian de la solution concurrente / temps médian de hio.
+Réacteur d'événements : iocp. Unité de durée : nanosecondes (ns) ; facteur d'accélération = durée médiane de la concurrence / durée médiane de hio.
 
 | Scénario | Implémentation hio la plus rapide | Temps médian hio | Meilleur concurrent | Temps médian du concurrent | Gain de vitesse |
 | --- | --- | ---: | --- | ---: | ---: |

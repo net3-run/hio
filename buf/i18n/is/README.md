@@ -4,6 +4,10 @@ Grunnlagstæra fyrir búffur í hio-keyrslumótinu, veitir samstillta geymslu, �
 
 Fullbunaðir les-/skrifaköll krefjast þess að kerfisþátturinn skili ekki einkasýni eftir sig meðan kjarninn heldur á búffunni, og búffan skal skilað í sömu stöðu eftir endurgjörð. `hio_buf` festir þessi takmarkanir í tegundir: slóð er stöðug í allan líftíma, eigur er skiluð heild en endurbyggð, hvorki mistök né hættir leka úthlutun.
 
+## Aflmeting
+
+${ ./bench.md }
+
 ## Grunneiginleikar
 
 - Engin vörpun skiluð við skiptingu: letturinn heldur heilum eigendumátt, engin ógild vörpun á meðan kjarninn notar.

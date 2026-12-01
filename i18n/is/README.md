@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Net- og búffurþægindagrensskil
+### Bæta við viðmóti
 
 Í `hio::tcp` yfirborði eru bætt við þægindafalla sem byggjast á núverandi kjarna, þannig að ekki þarf að mynda `NetCore` handvirkt:
 

@@ -4,6 +4,10 @@ Osnovni sloj za međuspremnike u hio runtime-u: osigurava poravnano pohranjivanj
 
 Kod završnih čitačkih/pisanih poziva, dok jezgra drži međuspremnik, korisnički sloj ne smije zadržavati isključivu pokazivač; nakon povratka međuspremnik se vraća nepromijenjen. `hio_buf` ta ograničenja utjelovljuje u tipovima: adresa je stabilna tijekom životnog ciklusa, vlasništvo se u cjelini predaje pa ponovno izgrađuje, a ni neuspjeh ni otkaživanje ne curi alokacije.
 
+## Procjena performansi
+
+${ ./bench.md }
+
 ## Glavne značajke
 
 - Prenos bez aliaseva: token drži vlasništvo nad cijelom blokom; tijekom korištenja u kernelu ne postoje viseće reference.

@@ -7,9 +7,9 @@ Për çdo skenë lihet vetëm realizimi më i shpejtë i hio-s dhe konkurenti m�
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 fije)
+#### Linux x86_64 · 4 bërthama · Modele 1
 
-Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: io_uring. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raport
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 fije)
+#### Linux x86_64 · 8 bërthama · Modele 1
 
-Gjurma `6bb0a9a510efe1e5`. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = koha mediane e konkurentit / koha mediane e hio-s.
+Reagjent ngjarjesh: io_uring. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Gjurma `6bb0a9a510efe1e5`. Njësia e kohës: nanosekonda (ns); raporti i ngritje
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 fije)
+#### Linux x86_64 · 8 bërthama · Modele 2
 
-Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: io_uring. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raport
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 fije)
+#### Linux x86_64 · 4 bërthama · Modele 2
 
-Gjurma `6bb0a9a510efe1e5`. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = koha mediane e konkurentit / koha mediane e hio-s.
+Reagjent ngjarjesh: io_uring. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Gjurma `6bb0a9a510efe1e5`. Njësia e kohës: nanosekonda (ns); raporti i ngritje
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 fije)
+#### Linux x86_64 · 8 bërthama · Modele 3
 
-Gjurma `6bb0a9a510efe1e5`. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = koha mediane e konkurentit / koha mediane e hio-s.
+Reagjent ngjarjesh: io_uring. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Gjurma `6bb0a9a510efe1e5`. Njësia e kohës: nanosekonda (ns); raporti i ngritje
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 fije)
+#### Linux aarch64 · 6 bërthama
 
-Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: io_uring. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raport
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 fije)
+#### Linux aarch64 · 1 bërthamë
 
-Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: epoll. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Gjurma `5d47bc22b8f87ccc`. Njësia e kohës së kaluar: nanosekonda (ns); Raport
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 fije)
+#### macOS aarch64 · 12 bërthama · Modele 1
 
-Gjurma `fee69f207e93cb19`. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = koha mediane e konkurentit / koha mediane e hio-s.
+Reagjent ngjarjesh: kqueue. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Gjurma `fee69f207e93cb19`. Njësia e kohës: nanosekonda (ns); raporti i ngritje
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### lokal (macos/aarch64, 12 fiza)
+#### macOS aarch64 · 12 bërthama · Modele 2
 
-Gjurma `6e5bf46d2703a44c`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: kqueue. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Gjurma `6e5bf46d2703a44c`. Njësia e kohës së kaluar: nanosekonda (ns); Raport
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 fije)
+#### Windows x86_64 · 8 bërthama
 
-Gjurma `7dd5c63a85c3f911`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: iocp. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Gjurma `7dd5c63a85c3f911`. Njësia e kohës së kaluar: nanosekonda (ns); Raport
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 fije)
+#### Windows aarch64 · 8 bërthama
 
-Gjurma `7dd5c63a85c3f911`. Njësia e kohës së kaluar: nanosekonda (ns); Raporti i ngritjes së shpejtësisë = koha mediane e kaluar e konkurentit / koha mediane e kaluar e hio.
+Reagjent ngjarjesh: iocp. Njësia e kohëmatjes: nanosekondë (ns); raporti i nxitimit = koha mediane e konkurentëve / koha mediane e hio.
 
 | Skenë | Realizimi më i shpejtë i hio-s | Koha mediane e hio-s | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i ngritjes |
 | --- | --- | ---: | --- | ---: | ---: |

@@ -7,9 +7,9 @@ Setiap skenario hanya mencantumkan implementasi hio tercepat dan kompetitor terb
 
 ### Linux x86_64
 
-#### sea（linux/x86_64，4 thread）
+#### Linux x86_64 · 4 core · Tipe Mesin 1
 
-Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: io_uring. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan =
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3（linux/x86_64，8 thread）
+#### Linux x86_64 · 8 core · Tipe Mesin 1
 
-Sidik jari `6bb0a9a510efe1e5`. Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: io_uring. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Sidik jari `6bb0a9a510efe1e5`. Satuan waktu: nanodetik (ns); rasio percepatan = 
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2（linux/x86_64，8 thread）
+#### Linux x86_64 · 8 core · Tipe Mesin 2
 
-Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: io_uring. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan =
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1（linux/x86_64，4 thread）
+#### Linux x86_64 · 4 core · Tipe Mesin 2
 
-Sidik jari `6bb0a9a510efe1e5`. Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: io_uring. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Sidik jari `6bb0a9a510efe1e5`. Satuan waktu: nanodetik (ns); rasio percepatan = 
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1（linux/x86_64，8 thread）
+#### Linux x86_64 · 8 core · Tipe Mesin 3
 
-Sidik jari `6bb0a9a510efe1e5`. Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: io_uring. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Sidik jari `6bb0a9a510efe1e5`. Satuan waktu: nanodetik (ns); rasio percepatan = 
 
 ### Linux aarch64
 
-#### n1（linux/aarch64，6 thread）
+#### Linux aarch64 · 6 core
 
-Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: io_uring. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan =
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t（linux/aarch64，1 thread）
+#### Linux aarch64 · 1 core
 
-Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: epoll. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Sidik jari `5d47bc22b8f87ccc`. Satuan waktu: nanosecond (ns); rasio percepatan =
 
 ### macOS aarch64
 
-#### m2（macos/aarch64，12 thread）
+#### macOS aarch64 · 12 core · Tipe Mesin 1
 
-Sidik jari `fee69f207e93cb19`. Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: kqueue. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Sidik jari `fee69f207e93cb19`. Satuan waktu: nanodetik (ns); rasio percepatan = 
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 thread)
+#### macOS aarch64 · 12 core · Tipe Mesin 2
 
-Sidik jari `6e5bf46d2703a44c`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: kqueue. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Sidik jari `6e5bf46d2703a44c`. Satuan waktu: nanosecond (ns); rasio percepatan =
 
 ### Windows x86_64
 
-#### winyx（windows/x86_64，8 thread）
+#### Windows x86_64 · 8 core
 
-Sidik jari `7dd5c63a85c3f911`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: iocp. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Sidik jari `7dd5c63a85c3f911`. Satuan waktu: nanosecond (ns); rasio percepatan =
 
 ### Windows aarch64
 
-#### warm（windows/aarch64，8 thread）
+#### Windows aarch64 · 8 core
 
-Sidik jari `7dd5c63a85c3f911`. Satuan waktu: nanosecond (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
+Reaktor event: iocp. Satuan waktu: nanodetik (ns); rasio percepatan = median waktu kompetitor / median waktu hio.
 
 | Skenario | Implementasi hio tercepat | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |

@@ -4,6 +4,10 @@ hio-kjernens buffertgrunnlegg – gjev enkjern-handteringssyklusen justert lagri
 
 Fullføringsbaserte les-/skriv-tilkallingar: medan kjernen held bufferten, kan brukarmodusen ikkje halde ei eksklusiv peikar, og etter returnering skal bufferten overleverast att slik ho var. `hio_buf` kodar desse betingingane inn i typar: adressa er stabil i levetida, eigarskapen overleverast heil og blir gjenbygd, og verken feil eller avbrot gjev lekkasjar av allokeringar.
 
+## Prestandavurdering
+
+${ ./bench.md }
+
 ## Kjernefunksjonar
 
 - Overlevering utan alias: tokenet held heile eigarskapet til blokka, og det finst ingen dinglande referansar medan kjernen brukar ho.

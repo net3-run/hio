@@ -4,6 +4,10 @@
 
 Completion-style read/write call मा kernel ले buffer राख्ने अवधिमा user-space ले exclusive pointer छोड्न पाउँदैन, call फर्केपछि buffer लाई उही रूपमा फिर्ता गर्नुपर्छ।`hio_buf` ले यी constraints लाई type मा fixed गर्छ: address ले lifecycle भित्र stable रहन्छ, ownership पूरा गरी hand over गरेर rebuild हुन्छ, failure वा cancellation दुवैमा allocation leak हुँदैन।
 
+## प्रदर्शन मूल्याङ्कन
+
+${ ./bench.md }
+
 ## मुख्य विशेषताहरू
 
 - हस्तान्तरणमा एल्ययास नछाड्ने: टोकनले सम्पूर्ण ब्लक ओनरसुधे राख्छ, इनरन प्रयोग कालावधिमा ड्याङ्गल रेफरेन्स हुँदैन।

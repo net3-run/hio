@@ -7,9 +7,9 @@ Kiekviename scenarijuje nurodoma tik greičiausia hio implementacija ir geriausi
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 gijos)
+#### Linux x86_64 · 4 branduoliai · 1 modelis
 
-Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: io_uring. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pa
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 gijos)
+#### Linux x86_64 · 8 branduoliai · 1 modelis
 
-Identifikatorius `6bb0a9a510efe1e5`. Laiko vienetas: nanosekundės (ns); paspartėjimo koeficientas = konkurento medianinis laikas / hio medianinis laikas.
+Įvykių reaktorius: io_uring. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Identifikatorius `6bb0a9a510efe1e5`. Laiko vienetas: nanosekundės (ns); paspart
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 gijos)
+#### Linux x86_64 · 8 branduoliai · 2 modelis
 
-Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: io_uring. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pa
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 gijos)
+#### Linux x86_64 · 4 branduoliai · 2 modelis
 
-Identifikatorius `6bb0a9a510efe1e5`. Laiko vienetas: nanosekundės (ns); paspartėjimo koeficientas = konkurento medianinis laikas / hio medianinis laikas.
+Įvykių reaktorius: io_uring. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Identifikatorius `6bb0a9a510efe1e5`. Laiko vienetas: nanosekundės (ns); paspart
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 gijos)
+#### Linux x86_64 · 8 branduoliai · 3 modelis
 
-Identifikatorius `6bb0a9a510efe1e5`. Laiko vienetas: nanosekundės (ns); paspartėjimo koeficientas = konkurento medianinis laikas / hio medianinis laikas.
+Įvykių reaktorius: io_uring. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Identifikatorius `6bb0a9a510efe1e5`. Laiko vienetas: nanosekundės (ns); paspart
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 gijos)
+#### Linux aarch64 · 6 branduoliai
 
-Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: io_uring. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pa
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 gija)
+#### Linux aarch64 · 1 branduolys
 
-Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: epoll. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Pirštų atspaudas `5d47bc22b8f87ccc`. Trukmės vienetas: nanosekundės (ns); pa
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 gijos)
+#### macOS aarch64 · 12 branduolių · 1 modelis
 
-Identifikatorius `fee69f207e93cb19`. Laiko vienetas: nanosekundės (ns); paspartėjimo koeficientas = konkurento medianinis laikas / hio medianinis laikas.
+Įvykių reaktorius: kqueue. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Identifikatorius `fee69f207e93cb19`. Laiko vienetas: nanosekundės (ns); paspart
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 gijų)
+#### macOS aarch64 · 12 branduolių · 2 modelis
 
-Pirštų atspaudas `6e5bf46d2703a44c`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: kqueue. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Pirštų atspaudas `6e5bf46d2703a44c`. Trukmės vienetas: nanosekundės (ns); pa
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 gijos)
+#### Windows x86_64 · 8 branduoliai
 
-Pirštų atspaudas `7dd5c63a85c3f911`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: iocp. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Pirštų atspaudas `7dd5c63a85c3f911`. Trukmės vienetas: nanosekundės (ns); pa
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 gijos)
+#### Windows aarch64 · 8 branduoliai
 
-Pirštų atspaudas `7dd5c63a85c3f911`. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkuruojančių produktų trukmės mediana / hio trukmės mediana.
+Įvykių reaktorius: iocp. Trukmės vienetas: nanosekundės (ns); pagreitėjimo koeficientas = konkurentų produktų medianinė trukmė / hio medianinė trukmė.
 
 | Scenarijus | Greičiausia hio implementacija | hio medianinis laikas | Geriausias konkurentas | Konkurento medianinis laikas | Paspartėjimo koef. |
 | --- | --- | ---: | --- | ---: | ---: |

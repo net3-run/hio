@@ -7,9 +7,9 @@ Igas stsenaariumis on loetletud ainult kiimaim hio implementatsioon ja parim kon
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 lõimi)
+#### Linux x86_64 · 4 tuuma · masinamudel 1
 
-Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: io_uring. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = 
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 lõimi)
+#### Linux x86_64 · 8 tuuma · masinamudel 1
 
-Sõrmeljälj: `6bb0a9a510efe1e5`. Ajaühik: nanosekund (ns); kiirendus = konkurendi mediaankaeg / hio mediaankaeg.
+Sündmuste reageerija: io_uring. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Sõrmeljälj: `6bb0a9a510efe1e5`. Ajaühik: nanosekund (ns); kiirendus = konkure
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 lõimi)
+#### Linux x86_64 · 8 tuuma · masinamudel 2
 
-Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: io_uring. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = 
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 lõimi)
+#### Linux x86_64 · 4 tuuma · masinamudel 2
 
-Sõrmeljälj: `6bb0a9a510efe1e5`. Ajaühik: nanosekund (ns); kiirendus = konkurendi mediaankaeg / hio mediaankaeg.
+Sündmuste reageerija: io_uring. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Sõrmeljälj: `6bb0a9a510efe1e5`. Ajaühik: nanosekund (ns); kiirendus = konkure
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 lõimi)
+#### Linux x86_64 · 8 tuuma · masinamudel 3
 
-Sõrmeljälj: `6bb0a9a510efe1e5`. Ajaühik: nanosekund (ns); kiirendus = konkurendi mediaankaeg / hio mediaankaeg.
+Sündmuste reageerija: io_uring. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Sõrmeljälj: `6bb0a9a510efe1e5`. Ajaühik: nanosekund (ns); kiirendus = konkure
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 lõimi)
+#### Linux aarch64 · 6 tuuma
 
-Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: io_uring. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = 
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 lõim)
+#### Linux aarch64 · 1 tuum
 
-Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: epoll. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Sõrmejälg `5d47bc22b8f87ccc`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = 
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 lõimi)
+#### macOS aarch64 · 12 tuuma · masinamudel 1
 
-Sõrmeljälj: `fee69f207e93cb19`. Ajaühik: nanosekund (ns); kiirendus = konkurendi mediaankaeg / hio mediaankaeg.
+Sündmuste reageerija: kqueue. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Sõrmeljälj: `fee69f207e93cb19`. Ajaühik: nanosekund (ns); kiirendus = konkure
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 lõime)
+#### macOS aarch64 · 12 tuuma · masinamudel 2
 
-Sõrmejälg `6e5bf46d2703a44c`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: kqueue. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Sõrmejälg `6e5bf46d2703a44c`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = 
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 lõimi)
+#### Windows x86_64 · 8 tuuma
 
-Sõrmejälg `7dd5c63a85c3f911`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: iocp. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Sõrmejälg `7dd5c63a85c3f911`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = 
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 lõimi)
+#### Windows aarch64 · 8 tuuma
 
-Sõrmejälg `7dd5c63a85c3f911`. Ajakulu ühik: nanosekund (ns); kiirendussuhe = konkureerivate toodete mediaanajakulu / hio mediaanajakulu.
+Sündmuste reageerija: iocp. Ajakulu ühik: nanosekund (ns); kiirenduse suhe = konkureendi mediaankaht / hio mediaankaht.
 
 | Stsenaarium | hio kiimaim implementatsioon | hio mediaankaeg | Parim konkurent | Konkurendi mediaankaeg | Kiirendus |
 | --- | --- | ---: | --- | ---: | ---: |

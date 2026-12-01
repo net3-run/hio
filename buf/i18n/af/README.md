@@ -4,6 +4,10 @@ Die bufferfundamentlaag van die hio-runtime; verskaf gelykgestelde opberging, ko
 
 Gevolgde lees-skryf-oproepes: terwyl die kern die buffer hou, mag die gebruikersmod nie 'n eksklusiewe wyser agterlaat nie, en die buffer moet na terugkeer soos dit is oorhandig word. `hio_buf` fiks hierdie beperkings in tipes: adresse bly stabiel oor die hele lewensiklus, eienaarskap word heel oorhandig en dan herbou, en swak of kansellasie lek nie toewysings nie.
 
+## Prestasie-evaluasie
+
+${ ./bench.md }
+
 ## Kernkenmerke
 
 - Oorgawes laat geen aliase nie: die teken hou die volledige blokeienaarskap, en daar is geen sweefverwysings nie terwyl die kern dit gebruik.

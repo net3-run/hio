@@ -29,7 +29,7 @@
 
 ## 계층별 패키지 구조
 
-프로젝트는 31개의 워크스페이스 멤버로 구성됩니다. 핵심 crate 30개는 계약, 기반, POSIX 기반, 백엔드, 스케줄링, 도메인, 파사드의 7개 그룹으로 나뉘며, 이와 별도로 크로스 런타임 벤치마크 스위트 `hio_bench`가 있습니다.
+프로젝트는 32개의 워크스페이스 멤버로 구성됩니다. 30개의 핵심 crate는 계약, 기반, POSIX 기반, 백엔드, 스케줄링, 도메인, 파사드의 7개 그룹으로 나뉘며, 그 외에 런타임 간 벤치마크 스위트 `hio_bench`와 Ctrl+C 어댑터 패키지 `hio_ctrl_c`가 있습니다.
 
 1. 컨트랙트 레이어：`hio_trait`（버퍼 분해 프로토콜、하드웨어 토폴로지、코어 간 웨이크업 및 직교 드라이버 트레이트）。
 2. 베이스 레이어：`hio_slab`（침범형 링크드 리스트 및 마이크로 페이지 슬롯 테이블）、`hio_buf`（생 포인터 분해、비원자 슬라이스 버퍼、5단계 메모리 풀 및 범용 스트림 조합자）、`hio_queue`（프로세스 간 무잠금 공유 메모리 링、시퀀스 로크 슬롯 테이블 및 주소 대기 동기화）。
@@ -58,6 +58,33 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
     Ok(())
 }
 ```
+
+### 새로운 인터페이스
+
+`hio::tcp` 파사드에 현재 코어를 기반으로 하는 편의 함수가 추가되어 `NetCore`를 직접 생성할 필요가 없습니다:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: 현재 런타임 코어에서 리스닝 주소를 바인딩하며, 후자는 주소 재사용을 활성화합니다.
+- `connect`: 숫자 형식 주소에 연결합니다.
+- `connect_host`: IP 리터럴은 직접 연결합니다. 도메인 이름은 A/AAAA 레코드를 교차로 해석하고 각 주소에 대해 시차를 둔 경쟁 연결을 수행하며, 잘못된 주소 패밀리나 응답하지 않는 주소가 있어도 RTT 하나의 극히 일부만 손실됩니다.
+- `hio::dns::current_resolver` / `try_current_resolver`: 현재 코어의 스레드 로컬 리졸버를 가져옵니다.
+
+버퍼 및 파일 관련 인터페이스 두 개가 추가되었습니다:
+
+- `hio::buf::ReadRentExt::append(buf)`: `Vec`의 남은 용량에 직접 읽어 들여 길이를 늘리며, 남은 용량이 0이면 `Ok(0)`을 반환하고 중간 할당이 발생하지 않습니다.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: 위치 지정 쓰기가 공유 리시버로 변경되었으며, 백엔드는 명시적 오프셋에 따라 작업을 제출하고 서로 겹치지 않는 여러 구간에 대한 쓰기를 동시에 진행할 수 있습니다.
+
+`Ctrl+C` / `SIGTERM` 폴링은 별도 crate인 [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c)를 참조하세요.
 
 멀티코어 대칭 리스닝 예(크로스 코어 큐 오버헤드 제로):
 

@@ -7,9 +7,9 @@ Za vsak scenarij sta navedeni samo najhitrejša implementacija hio in najboljša
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 niti)
+#### Linux x86_64 · 4 jedri · Model 1
 
-Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: io_uring. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = 
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 niti)
+#### Linux x86_64 · 8 jeder · Model 1
 
-Prstni odtis `6bb0a9a510efe1e5`. Časovna enota: nanosekunda (ns); faktor pospešitve = mediana časa konkurenčne rešitve / mediana časa hio.
+Reaktor dogodkov: io_uring. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Prstni odtis `6bb0a9a510efe1e5`. Časovna enota: nanosekunda (ns); faktor pospe�
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 niti)
+#### Linux x86_64 · 8 jeder · Model 2
 
-Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: io_uring. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = 
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 niti)
+#### Linux x86_64 · 4 jedri · Model 2
 
-Prstni odtis `6bb0a9a510efe1e5`. Časovna enota: nanosekunda (ns); faktor pospešitve = mediana časa konkurenčne rešitve / mediana časa hio.
+Reaktor dogodkov: io_uring. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Prstni odtis `6bb0a9a510efe1e5`. Časovna enota: nanosekunda (ns); faktor pospe�
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 niti)
+#### Linux x86_64 · 8 jeder · Model 3
 
-Prstni odtis `6bb0a9a510efe1e5`. Časovna enota: nanosekunda (ns); faktor pospešitve = mediana časa konkurenčne rešitve / mediana časa hio.
+Reaktor dogodkov: io_uring. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Prstni odtis `6bb0a9a510efe1e5`. Časovna enota: nanosekunda (ns); faktor pospe�
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 niti)
+#### Linux aarch64 · 6 jeder
 
-Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: io_uring. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = 
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 nit)
+#### Linux aarch64 · 1 jedro
 
-Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: epoll. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Prstni odtis `5d47bc22b8f87ccc`. Enota za čas: nanosekunde (ns); pospešitev = 
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 niti)
+#### macOS aarch64 · 12 jeder · Model 1
 
-Prstni odtis `fee69f207e93cb19`. Časovna enota: nanosekunda (ns); faktor pospešitve = mediana časa konkurenčne rešitve / mediana časa hio.
+Reaktor dogodkov: kqueue. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Prstni odtis `fee69f207e93cb19`. Časovna enota: nanosekunda (ns); faktor pospe�
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 niti)
+#### macOS aarch64 · 12 jeder · Model 2
 
-Prstni odtis `6e5bf46d2703a44c`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: kqueue. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Prstni odtis `6e5bf46d2703a44c`. Enota za čas: nanosekunde (ns); pospešitev = 
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 niti)
+#### Windows x86_64 · 8 jeder
 
-Prstni odtis `7dd5c63a85c3f911`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: iocp. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Prstni odtis `7dd5c63a85c3f911`. Enota za čas: nanosekunde (ns); pospešitev = 
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 niti)
+#### Windows aarch64 · 8 jeder
 
-Prstni odtis `7dd5c63a85c3f911`. Enota za čas: nanosekunde (ns); pospešitev = medijanski čas konkurentov / medijanski čas hio.
+Reaktor dogodkov: iocp. Enota časa: nanosekunde (ns); Pospešitev = medianski čas tekmovalec / medianski čas hio.
 
 | Scenarij | Najhitrejša implementacija hio | Mediana časa hio | Najboljša konkurenčna rešitev | Mediana časa konkurenčne rešitve | Faktor pospešitve |
 | --- | --- | ---: | --- | ---: | ---: |

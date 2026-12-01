@@ -4,6 +4,10 @@ De bufferfundamentlaag van de hio-runtime biedt een single-core event loop: uitg
 
 Bij voltooiingsgestuurde lees/schrijfacties mag de user-space tijdens de periode dat de kernel de buffer houdt geen exclusieve pointers achterlaten; na terugkeer wordt de buffer ongewijzigd teruggegeven. `hio_buf` verankert deze beperkingen in types: het adres is stabiel binnen de levenscyclus, eigendom wordt als geheel overgedragen en hernomen, en noch een mislukking noch een annulering lekt een allocatie.
 
+## Prestatie-evaluatie
+
+${ ./bench.md }
+
 ## Kernkenmerken
 
 - Geen aliasing bij overdracht: de token bezit het volledige blok en er zijn geen losse referenties tijdens het gebruik door de kernel.

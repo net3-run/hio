@@ -4,6 +4,10 @@ hio exekutatzailearen bufer oinarrizko gerua; nukleo bakoko gertaera-zikloarentz
 
 Osatu-iraikun irakurki-idatzi deietan, nukleok buferak edukitzen dituen bitartean, erabiltzaile-egoeran ezin dira zerotzaile esklusiboak utzi, itzulketan buferak jatorrizko egoeran itzuli behar dira. `hio_buf`-k murrizketa horiek motetan sendotu egiten ditu: helbidea bizitza-zikloan egonkorra da, jabetza osorik ematera berreskuratzen da, akatsak edo bertaketak ezin dute banaketa isurtu.
 
+## Prestazio-balorazioa
+
+${ ./bench.md }
+
 ## Ezaugarri nagusiak
 
 - Eskualdaketan ez da aliasik uzten: tokenak bloke osoaren jabea dauka, eta kernelak erabiltzen duen bitartean ez dago erreferentzia zintzilik.

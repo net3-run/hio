@@ -4,6 +4,10 @@ hio ສ່ວນຫຼັກຂອງ buffer ໃນ runtime, ໃຫ້ບໍລ�
 
 ການເອີ້ງ read/write ແບບ completion, ໃນໄລຍະທີ່ kernel ກຳລັງຮັກສາ buffer ດ້ວຍ, user-space ບໍ່ສາມາດຮັກສາ exclusive pointer ໄດ້, ເມື່ອກັບຄືນມາ buffer ກໍຕ້ອງຍາກຄືເກົ່າ. `hio_buf` ຈັບ constraint ເຫຼັງເປັນ type: address ລະດຶ່ງຢູ່ໃນ lifecycle, ownership ເຊື່ອງທັງໝົດແລ້ວຮ່າງໃໝ່, ວິຈາຍ ຫຼື cancel ບໍ່ leak allocation.
 
+## การประเมินประสิทธิภาพ
+
+${ ./bench.md }
+
 ## ລັກສະນະຫຼັກ
 
 - ການ hand over ບໍ່ມີ alias ເຫຼືມ: token ດຶງຖື ownership ທັງໂຕ, ໃນລະຫວ່າງ kernel ໃຊ້ບໍ່ມີ dangling reference.

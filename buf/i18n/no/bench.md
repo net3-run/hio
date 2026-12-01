@@ -1,21 +1,21 @@
-hio_buf dekker 7 sammenlignbare scenarier, med en geometrisk gjennomsnittlig akselerasjonsfaktor på ×1,4.
+hio_buf dekker 7 sammenlignbare scenerier, med et geometrisk gjennomsnittlig akselerasjonsforhold på ×1,4.
 
-![Geometrisk gjennomsnittlig speedup for hio_buf i forhold til de respektive konkurrentene](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_bufs geometriske gjennomsnittlige akselerasjonsforhold i forhold til konkurrentene](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Konkurrent | Antall scenarier | Geometrisk gjennomsnittlig akselerasjonsfaktor |
+| Konkurrenter | Antall scenerier | Geometrisk gjennomsnittlig akselerasjonsforhold |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Verdi over 1 betyr at hio er raskere. Detaljene følger.
+> Større enn 1 betyr at hio er raskere. Detaljene er som følger.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Linux x86_64 · 8 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Linux x86_64 · 8 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Linux x86_64 · 4 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Linux x86_64 · 8 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Linux aarch64 · 6 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Linux aarch64 · 1 kjerne
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### macOS aarch64 · 12 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### macOS aarch64 · 12 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Windows x86_64 · 8 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbru
 
 #### Windows aarch64 · 8 kjerner
 
-Tidsenhet: nanosekunder (ns); hastighetsforhold = konkurrentenes mediane tidsbruk / hios mediane tidsbruk.
+Tidsenhet: nanosekunder (ns); akselerasjonsforhold = konkurrentenes median tid / hios median tid.
 
-| Scenario | Raskeste hio-implementasjon | hios mediane tidsbruk | Beste konkurrent | Konkurrentens mediane tidsbruk | Hastighetsøkning |
+| Scenarie | Raskeste hio-implementering | hio median tid | Beste konkurrent | Konkurrentens median tid | Akselerasjonsforhold |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

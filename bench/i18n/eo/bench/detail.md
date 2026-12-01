@@ -7,9 +7,9 @@
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 fadenoj)
+#### Linux x86_64 · 4 kernoj · modelo 1
 
-Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: io_uring. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidad
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 fadenoj)
+#### Linux x86_64 · 8 kernoj · modelo 1
 
-Fingrospuro `6bb0a9a510efe1e5`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto = mediana daŭro de la konkuranto / mediana daŭro de hio.
+Eventreactoro: io_uring. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingrospuro `6bb0a9a510efe1e5`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 fadenoj)
+#### Linux x86_64 · 8 kernoj · modelo 2
 
-Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: io_uring. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidad
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 fadenoj)
+#### Linux x86_64 · 4 kernoj · modelo 2
 
-Fingrospuro `6bb0a9a510efe1e5`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto = mediana daŭro de la konkuranto / mediana daŭro de hio.
+Eventreactoro: io_uring. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingrospuro `6bb0a9a510efe1e5`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 fadenoj)
+#### Linux x86_64 · 8 kernoj · modelo 3
 
-Fingrospuro `6bb0a9a510efe1e5`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto = mediana daŭro de la konkuranto / mediana daŭro de hio.
+Eventreactoro: io_uring. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingrospuro `6bb0a9a510efe1e5`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 fadenoj)
+#### Linux aarch64 · 6 kernoj
 
-Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: io_uring. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidad
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 fadeno)
+#### Linux aarch64 · 1 kerno
 
-Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: epoll. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Fingroprunto `5d47bc22b8f87ccc`. Unuo de tempodaŭro: nanosekundoj (ns); rapidad
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 fadenoj)
+#### macOS aarch64 · 12 kernoj · modelo 1
 
-Fingrospuro `fee69f207e93cb19`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto = mediana daŭro de la konkuranto / mediana daŭro de hio.
+Eventreactoro: kqueue. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingrospuro `fee69f207e93cb19`. Daŭro-unuo: nanosekundoj (ns); rapidega raporto
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### loka (macos/aarch64, 12 fadenoj)
+#### macOS aarch64 · 12 kernoj · modelo 2
 
-Fingroprunto `6e5bf46d2703a44c`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: kqueue. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Fingroprunto `6e5bf46d2703a44c`. Unuo de tempodaŭro: nanosekundoj (ns); rapidad
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 fadenoj)
+#### Windows x86_64 · 8 kernoj
 
-Fingroprunto `7dd5c63a85c3f911`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: iocp. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Fingroprunto `7dd5c63a85c3f911`. Unuo de tempodaŭro: nanosekundoj (ns); rapidad
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 fadenoj)
+#### Windows aarch64 · 8 kernoj
 
-Fingroprunto `7dd5c63a85c3f911`. Unuo de tempodaŭro: nanosekundoj (ns); rapidadico = meza tempodaŭro de konkurencaj produktoj / meza tempodaŭro de hio.
+Eventreactoro: iocp. Daŭro-unuo: nanosekundoj (ns); akcelproporcio = mezdaŭro de konkuraĵo / mezdaŭro de hio.
 
 | scenaro | plejrapida hio-implemento | mediana daŭro de hio | plej bona konkuranto | mediana daŭro de la konkuranto | rapidega raporto |
 | --- | --- | ---: | --- | ---: | ---: |

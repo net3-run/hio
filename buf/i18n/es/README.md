@@ -4,6 +4,10 @@ Capa de bufferes de base del runtime de hio; proporciona almacenamiento alineado
 
 Las llamadas de lectura/escritura de tipo completas exigen que, mientras el kernel retiene el buffer, el espacio de usuario no pueda dejar punteros exclusivos; al regresar, el buffer debe devolverse tal cual. `hio_buf` solidifica estas restricciones en tipos: la dirección es estable durante todo el ciclo de vida, la propiedad se cede íntegramente y se reconstruye, y ni el fallo ni la cancelación filtran asignaciones.
 
+## Evaluación de rendimiento
+
+${ ./bench.md }
+
 ## Características principales
 
 - La entrega no deja alias: el token mantiene la propiedad del bloque completo y durante el uso del kernel no hay referencias colgantes.

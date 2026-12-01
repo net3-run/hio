@@ -4,6 +4,10 @@ hio runtime ke buffer foundation layer, single-core event loop ke liye aligned s
 
 Completion-type read/write calls kernel buffer hold karibina, user-space exclusively pointer chhara rakhata nahi, return buffer as-is phir wapas dila jai. `hio_buf` in constraints ni types ma solidify karata: address lifecycle ke doura stable, ownership wholly hand-off re-rebuild, failure ba cancel ma allocation leak nahi hoi.
 
+## ପ୍ରଦର୍ଶନ ମୂଲ୍ୟାଙ୍କନ
+
+${ ./bench.md }
+
 ## ମୌଳିକ ବୈଶିଷ୍ଟ୍ୟ
 
 - ହାତକୁ ହାତ୍ ଦେବାରେ ଟାଇଅଲେସ୍ ଅସ୍ତିତ୍ୱ ନାହିଁ: ଟୋକେନ୍ ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ୍ ମଳିକି ଦେଖିରଖେ, କର୍ଣେଲ୍ ବ୍ୟବହାର ସମୟରେ ଲଙ୍ଘନ ରେଫରେନ୍ସ ନାହିଁ।

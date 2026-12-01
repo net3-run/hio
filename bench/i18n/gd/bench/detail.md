@@ -7,9 +7,9 @@ Anns gach suidheachadh, cha tèid ach an cur-an-gnìomh hio as luaithe agus am f
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 snàithean)
+#### Linux x86_64 · 4 crìochan · Seòrsa 1
 
-Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: io_uring. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = mea
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 snàithean)
+#### Linux x86_64 · 8 crìochan · Seòrsa 1
 
-Clò-meòir `6bb0a9a510efe1e5`。Aonad ùine: nana-diog (ns)；co-mheas luathachaidh = ùine mheadhanach an fharpaisiche / ùine mheadhanach hio。
+Freagairtiche tachairtean: io_uring. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Clò-meòir `6bb0a9a510efe1e5`。Aonad ùine: nana-diog (ns)；co-mheas luathach
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 snàithean)
+#### Linux x86_64 · 8 crìochan · Seòrsa 2
 
-Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: io_uring. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = mea
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 snàithean)
+#### Linux x86_64 · 4 crìochan · Seòrsa 2
 
-Clò-meòir `6bb0a9a510efe1e5`。Aonad ùine: nana-diog (ns)；co-mheas luathachaidh = ùine mheadhanach an fharpaisiche / ùine mheadhanach hio。
+Freagairtiche tachairtean: io_uring. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Clò-meòir `6bb0a9a510efe1e5`。Aonad ùine: nana-diog (ns)；co-mheas luathach
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 snàithean)
+#### Linux x86_64 · 8 crìochan · Seòrsa 3
 
-Clò-meòir `6bb0a9a510efe1e5`。Aonad ùine: nana-diog (ns)；co-mheas luathachaidh = ùine mheadhanach an fharpaisiche / ùine mheadhanach hio。
+Freagairtiche tachairtean: io_uring. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Clò-meòir `6bb0a9a510efe1e5`。Aonad ùine: nana-diog (ns)；co-mheas luathach
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 snàithean)
+#### Linux aarch64 · 6 crìochan
 
-Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: io_uring. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = mea
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 snàithe)
+#### Linux aarch64 · 1 crìoch
 
-Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: epoll. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Lorgan `5d47bc22b8f87ccc`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = mea
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 snàithean)
+#### macOS aarch64 · 12 crìochan · Seòrsa 1
 
-Clò-meòir `fee69f207e93cb19`。Aonad ùine: nana-diog (ns)；co-mheas luathachaidh = ùine mheadhanach an fharpaisiche / ùine mheadhanach hio。
+Freagairtiche tachairtean: kqueue. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Clò-meòir `fee69f207e93cb19`。Aonad ùine: nana-diog (ns)；co-mheas luathach
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### ionadail (macos/aarch64, 12 snàithnean)
+#### macOS aarch64 · 12 crìochan · Seòrsa 2
 
-Lorgan `6e5bf46d2703a44c`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: kqueue. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Lorgan `6e5bf46d2703a44c`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = mea
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 snàithean)
+#### Windows x86_64 · 8 crìochan
 
-Lorgan `7dd5c63a85c3f911`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: iocp. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Lorgan `7dd5c63a85c3f911`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = mea
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 snàithean)
+#### Windows aarch64 · 8 crìochan
 
-Lorgan `7dd5c63a85c3f911`。Aonad-ùine: niotaisecan (ns); co-mheas luatha = meadh-ùine na far-aghaidh / meadh-ùine hio.
+Freagairtiche tachairtean: iocp. Aonad ùine: nanodrachan (ns); còrr luaidhe = ùine mheadhainn nan far-aghaidhean / ùine mheadhainn hio.
 
 | Suidheachadh | Cur-an-gnìomh hio as luaithe | Ùine mheadhanach hio | Farpaisiche as fheàrr | Ùine mheadhanach an fharpaisiche | Co-mheas luathachaidh |
 | --- | --- | ---: | --- | ---: | ---: |

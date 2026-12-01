@@ -4,6 +4,10 @@ hio laiko tarpsnio buferio pagrindinis sluoksnis, vieno branduolio įvykių ratu
 
 Baigiamieji skaitymo-rašymo kvietimai, kol branduolys laiko buferį, naudotojo režime negali palikti išskirtinių rodyklių, o sugrįždami buferį reikia atiduoti nepakeistą. `hio_buf` šiuos apribojimus įtvirtina tipuose: adresas gyvavimo ciklo metu stabilus, savininkas visą dalį perduodamas ir vėl atstatomas, klaida ar atšaukimas neatleidžia priskirtos atminties.
 
+## Našumo vertinimas
+
+${ ./bench.md }
+
 ## Pagrindinės savybės
 
 - Perdavimas be aliasių: žetonas laiko visą bloko savininko teises, branduoliui naudojant nėra paklusios nuorodos.

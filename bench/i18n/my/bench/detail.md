@@ -7,9 +7,9 @@
 
 ### Linux x86_64
 
-#### sea（linux/x86_64၊ ထရက် ၄ ခု）
+#### Linux x86_64 · 4 core · model 1
 
-ဖျံ့ရစ် `5d47bc22b8f87ccc`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3（linux/x86_64၊ ထရက် ၈ ခု）
+#### Linux x86_64 · 8 core · model 1
 
-လက်ဗျာအဏ္ဍာ `6bb0a9a510efe1e5`။ အချိန်ကြာယူနစ် - နာနိုစက္ကန့်（ns）；အမြန်နှုန်းပိုချေ = ပြိုင်ဘက် အလယ်ဗဟိုအချိန်ကြာ / hio အလယ်ဗဟိုအချိန်ကြာ။
+Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2（linux/x86_64၊ ထရက် ၈ ခု）
+#### Linux x86_64 · 8 core · model 2
 
-ဖျံ့ရစ် `5d47bc22b8f87ccc`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1（linux/x86_64၊ ထရက် ၄ ခု）
+#### Linux x86_64 · 4 core · model 2
 
-လက်ဗျာအဏ္ဍာ `6bb0a9a510efe1e5`။ အချိန်ကြာယူနစ် - နာနိုစက္ကန့်（ns）；အမြန်နှုန်းပိုချေ = ပြိုင်ဘက် အလယ်ဗဟိုအချိန်ကြာ / hio အလယ်ဗဟိုအချိန်ကြာ။
+Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1（linux/x86_64၊ ထရက် ၈ ခု）
+#### Linux x86_64 · 8 core · model 3
 
-လက်ဗျာအဏ္ဍာ `6bb0a9a510efe1e5`။ အချိန်ကြာယူနစ် - နာနိုစက္ကန့်（ns）；အမြန်နှုန်းပိုချေ = ပြိုင်ဘက် အလယ်ဗဟိုအချိန်ကြာ / hio အလယ်ဗဟိုအချိန်ကြာ။
+Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@
 
 ### Linux aarch64
 
-#### n1（linux/aarch64၊ ထရက် ၆ ခု）
+#### Linux aarch64 · 6 core
 
-ဖျံ့ရစ် `5d47bc22b8f87ccc`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: io_uring။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t（linux/aarch64၊ ထရက် ၁ ခု）
+#### Linux aarch64 · 1 core
 
-ဖျံ့ရစ် `5d47bc22b8f87ccc`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: epoll။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@
 
 ### macOS aarch64
 
-#### m2（macos/aarch64၊ ထရက် ၁၂ ခု）
+#### macOS aarch64 · 12 core · model 1
 
-လက်ဗျာအဏ္ဍာ `fee69f207e93cb19`။ အချိန်ကြာယူနစ် - နာနိုစက္ကန့်（ns）；အမြန်နှုန်းပိုချေ = ပြိုင်ဘက် အလယ်ဗဟိုအချိန်ကြာ / hio အလယ်ဗဟိုအချိန်ကြာ။
+Event reactor: kqueue။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64၊ 12 ထရေ့)
+#### macOS aarch64 · 12 core · model 2
 
-ဖျံ့ရစ် `6e5bf46d2703a44c`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: kqueue။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@
 
 ### Windows x86_64
 
-#### winyx（windows/x86_64၊ ထရက် ၈ ခု）
+#### Windows x86_64 · 8 core
 
-ဖျံ့ရစ် `7dd5c63a85c3f911`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: iocp။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@
 
 ### Windows aarch64
 
-#### warm（windows/aarch64၊ ထရက် ၈ ခု）
+#### Windows aarch64 · 8 core
 
-ဖျံ့ရစ် `7dd5c63a85c3f911`။ အချိန်ယူယူနစ်: နာနိုစက္ကန့် (ns)။ အမြန်နှုန်းတိုးတက်ချိုး = ယှဉ်ပြိုင် မက်ဒီယန်အချိန် / hio မက်ဒီယန်အချိန်။
+Event reactor: iocp။ Time unit: nanosecond (ns); Speedup = competitor median time / hio median time။
 
 | အသွင်ပုံ | hio အမြန်ဆုံးအသုံးချမှု | hio အလယ်ဗဟိုအချိန်ကြာ | အကောင်းဆုံးပြိုင်ဘက် | ပြိုင်ဘက်အလယ်ဗဟိုအချိန်ကြာ | အမြန်နှုန်းပိုချေ |
 | --- | --- | ---: | --- | ---: | ---: |

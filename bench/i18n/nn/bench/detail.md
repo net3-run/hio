@@ -7,9 +7,9 @@ Kvart scenario viser berre den snauaste hio-implementasjonen og den beste konkur
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 trådar)
+#### Linux x86_64 · 4 kjernar · maskintype 1
 
-Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: io_uring. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = medi
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 trådar)
+#### Linux x86_64 · 8 kjernar · maskintype 1
 
-Fingeravtrykk `6bb0a9a510efe1e5`. Tidsenhet: nanosekund (ns); snauheitsfaktor = konkurrant median tid / hio median tid.
+Hendingarreaktor: io_uring. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingeravtrykk `6bb0a9a510efe1e5`. Tidsenhet: nanosekund (ns); snauheitsfaktor = 
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 trådar)
+#### Linux x86_64 · 8 kjernar · maskintype 2
 
-Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: io_uring. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = medi
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 trådar)
+#### Linux x86_64 · 4 kjernar · maskintype 2
 
-Fingeravtrykk `6bb0a9a510efe1e5`. Tidsenhet: nanosekund (ns); snauheitsfaktor = konkurrant median tid / hio median tid.
+Hendingarreaktor: io_uring. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingeravtrykk `6bb0a9a510efe1e5`. Tidsenhet: nanosekund (ns); snauheitsfaktor = 
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 trådar)
+#### Linux x86_64 · 8 kjernar · maskintype 3
 
-Fingeravtrykk `6bb0a9a510efe1e5`. Tidsenhet: nanosekund (ns); snauheitsfaktor = konkurrant median tid / hio median tid.
+Hendingarreaktor: io_uring. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingeravtrykk `6bb0a9a510efe1e5`. Tidsenhet: nanosekund (ns); snauheitsfaktor = 
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 trådar)
+#### Linux aarch64 · 6 kjernar
 
-Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: io_uring. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = medi
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 tråd)
+#### Linux aarch64 · 1 kjerne
 
-Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: epoll. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Fingraf `5d47bc22b8f87ccc`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = medi
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 trådar)
+#### macOS aarch64 · 12 kjernar · maskintype 1
 
-Fingeravtrykk `fee69f207e93cb19`. Tidsenhet: nanosekund (ns); snauheitsfaktor = konkurrant median tid / hio median tid.
+Hendingarreaktor: kqueue. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingeravtrykk `fee69f207e93cb19`. Tidsenhet: nanosekund (ns); snauheitsfaktor = 
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### lokal (macos/aarch64, 12 trådar)
+#### macOS aarch64 · 12 kjernar · maskintype 2
 
-Fingraf `6e5bf46d2703a44c`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: kqueue. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Fingraf `6e5bf46d2703a44c`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = medi
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 trådar)
+#### Windows x86_64 · 8 kjernar
 
-Fingraf `7dd5c63a85c3f911`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: iocp. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Fingraf `7dd5c63a85c3f911`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = medi
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 trådar)
+#### Windows aarch64 · 8 kjernar
 
-Fingraf `7dd5c63a85c3f911`. Tidsenhet: nanosekund (ns); hastigheitsfaktor = median tid for konkurrent / median tid for hio.
+Hendingarreaktor: iocp. Tidsenhet: nanosekund (ns); akselerasjon = median brukstid for konkurrentane / median brukstid for hio.
 
 | Scenario | Snauaste hio-implementasjon | hio median tid | Beste konkurrant | Konkurreant median tid | Snauheitsfaktor |
 | --- | --- | ---: | --- | ---: | ---: |

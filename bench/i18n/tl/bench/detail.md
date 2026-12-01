@@ -7,9 +7,9 @@ Para sa bawat senaryo, tanging ang pinakamabilis na implementasyon ng hio at ang
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 na thread)
+#### Linux x86_64 · 4 core · Model 1
 
-Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: io_uring. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 na thread)
+#### Linux x86_64 · 8 core · Model 1
 
-Fingerprint `6bb0a9a510efe1e5`. Yunit ng tagal: nanosecond (ns); speedup = median na tagal ng karibal / median na tagal ng hio.
+Reaktor ng mga pangyayari: io_uring. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingerprint `6bb0a9a510efe1e5`. Yunit ng tagal: nanosecond (ns); speedup = media
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 na thread)
+#### Linux x86_64 · 8 core · Model 2
 
-Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: io_uring. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 na thread)
+#### Linux x86_64 · 4 core · Model 2
 
-Fingerprint `6bb0a9a510efe1e5`. Yunit ng tagal: nanosecond (ns); speedup = median na tagal ng karibal / median na tagal ng hio.
+Reaktor ng mga pangyayari: io_uring. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingerprint `6bb0a9a510efe1e5`. Yunit ng tagal: nanosecond (ns); speedup = media
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 na thread)
+#### Linux x86_64 · 8 core · Model 3
 
-Fingerprint `6bb0a9a510efe1e5`. Yunit ng tagal: nanosecond (ns); speedup = median na tagal ng karibal / median na tagal ng hio.
+Reaktor ng mga pangyayari: io_uring. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingerprint `6bb0a9a510efe1e5`. Yunit ng tagal: nanosecond (ns); speedup = media
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 na thread)
+#### Linux aarch64 · 6 core
 
-Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: io_uring. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, isang thread)
+#### Linux aarch64 · 1 core
 
-Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: epoll. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Fingerprint `5d47bc22b8f87ccc`. Unit ng oras: nanosegundo (ns); ratio ng speedup
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 na thread)
+#### macOS aarch64 · 12 core · Model 1
 
-Fingerprint `fee69f207e93cb19`. Yunit ng tagal: nanosecond (ns); speedup = median na tagal ng karibal / median na tagal ng hio.
+Reaktor ng mga pangyayari: kqueue. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingerprint `fee69f207e93cb19`. Yunit ng tagal: nanosecond (ns); speedup = media
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 thread)
+#### macOS aarch64 · 12 core · Model 2
 
-Fingerprint `6e5bf46d2703a44c`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: kqueue. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Fingerprint `6e5bf46d2703a44c`. Unit ng oras: nanosegundo (ns); ratio ng speedup
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 na thread)
+#### Windows x86_64 · 8 core
 
-Fingerprint `7dd5c63a85c3f911`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: iocp. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Fingerprint `7dd5c63a85c3f911`. Unit ng oras: nanosegundo (ns); ratio ng speedup
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 na thread)
+#### Windows aarch64 · 8 core
 
-Fingerprint `7dd5c63a85c3f911`. Unit ng oras: nanosegundo (ns); ratio ng speedup = median na oras ng mga kalaban / median na oras ng hio.
+Reaktor ng mga pangyayari: iocp. Yunit ng orasan: nanosegundo (ns); Ratio ng pagpabilis = Katamtang orasan ng mga kalabang produkto / Katamtang orasan ng hio.
 
 | Senaryo | Pinakamabilis na implementasyon ng hio | Median na tagal ng hio | Pinakamahusay na karibal | Median na tagal ng karibal | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |

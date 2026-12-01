@@ -4,6 +4,10 @@ hio runtime ၏ buffer အခြေခံ layer ဖြစ်ပြီး single-
 
 completion-based read/write call များတွင် kernel က buffer ကို hold နေစဉ် user-space မှာ exclusive pointer ကို မချန်ထားရပါ။ ပြန်ရောက်ပြီးနောက် buffer ကို မူလအတိုင်း ပြန်လှပ်ရသည်။ `hio_buf` သည် ဤ constraints များကို type များတွင် encode လုပ်ထားသည် - address သည် lifecycle အတွင်း stable ဖြစ်ပြီး ownership ကို တစ်ကြိမ်တည်း handover လုပ်ပြီး ပြန် build လုပ်သည်၊ failure သို့မဟုတ် cancellation ဖြစ်လျှင် allocation leak မဖြစ်စေပါ။
 
+## စွမ်းဆောင်ရည် စမ်းသပ်ခြင်း
+
+${ ./bench.md }
+
 ## အဓိက features
 
 - handoff ၌ alias များမကျန်ရှိ - token သည် block တစ်ခုလုံး၏ ownership ကို hold လျက်ရှိပြီး၊ kernel သုံးချိန်အတွင်း dangling reference များမရှိ။

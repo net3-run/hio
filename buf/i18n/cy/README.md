@@ -4,6 +4,10 @@ Haen bufor sylfaenol rhedeg hio; yn darparu storio alinedig, golygion cywasgiedi
 
 Galwadau darllen/ysgrifennu mewn arddull gorffeni: tra bod y craidd yn dal y bfr, ni all cofod defnyddiwr adael pwyntyb unigryw; ar ôl dychwelyd, rhaid dychwelyd y bfr yn gyfan. Mae `hio_buf` yn sefydlu'r terfydd hyn fel mathau: mae cyfeiriadau'n sefydlog o fewn yr oesfa, mae berchnidiaeth yn cael ei goroesi'n gyfan yna ei ailadeiladu, a ni all na methiant na chanslo gollyngu dosbarthiadau.
 
+## Gwerthusiad Perfformiad
+
+${ ./bench.md }
+
 ## Nodweddau craidd
 
 - Dim enwad sydd yn aros wrth drosglwyddo: mae'r tocyn yn dal perchedigaeth y bloc cyfan, heb gyfeiriant digyfarwedd tra bod y craidd yn defnyddio.

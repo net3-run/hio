@@ -4,6 +4,10 @@ Capa bàsica de bufers del runtime hio; proveeix emmagatzematge alineat, vistes 
 
 En crides de lectura/escriptura completives, mentre el nucli reté el bufer, l'usuari no pot deixar punteres exclusives; en tornar, el bufer ha de ser entregat tal com era. `hio_buf` converteix aquestes restriccions en tipus: l'adreça és estable durant el cicle de vida, la propietat es transmet íntegrament i es reconstrueix, i ni el fracàs ni la cancel·lació produeixen fugues de memòria.
 
+## Avaluació de rendiment
+
+${ ./bench.md }
+
 ## Característiques principals
 
 - Lliurament sense àlies: el testimoni reté la propietat del bloc sencer, i durant la utilització pel nucli no hi ha referències pendents.

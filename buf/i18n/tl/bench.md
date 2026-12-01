@@ -1,21 +1,21 @@
-Sumasaklaw ang hio_buf sa 7 mahahambing na esenario, na may geometric mean speedup na ×1.4.
+Ang hio_buf ay nakakasakop ng 7 kaharapang scenario, na may geometric mean speedup na ×1.4.
 
-![Geometric mean ng speedup ng hio_buf kumpara sa bawat kalakal](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometric mean speedup ng hio_buf laban sa bawat kalaban](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Kumpetitor | Bilang ng esenario | Geometric mean speedup |
+| Kalaban | Bilang ng Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Kung higit sa 1, nangangahulugan na mas mabilis ang hio. Narito ang mga detalye.
+> Ang higit sa 1 ay nangangahulugang mas mabilis ang hio. Narito ang mga detalye.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Linux x86_64 · 8 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Linux x86_64 · 8 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Linux x86_64 · 4 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Linux x86_64 · 8 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Linux aarch64 · 6 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Linux aarch64 · 1 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### macOS aarch64 · 12 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### macOS aarch64 · 12 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Windows x86_64 · 8 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / medi
 
 #### Windows aarch64 · 8 core
 
-Yunit ng tagal: nanosegundo (ns); speedup = median na tagal ng katunggali / median na tagal ng hio.
+Yunit ng oras: nanosecond (ns); Speedup ratio = median na oras ng kalaban / median na oras ng hio.
 
-| Eksena | Pinakamabilis na implementation ng hio | Median time ng hio | Pinakamahusay na competitor | Median time ng competitor | Speedup |
+| Scenario | Pinakamabilis na hio implementation | Median na oras ng hio | Pinakamainring kalaban | Median na oras ng kalaban | Speedup ratio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

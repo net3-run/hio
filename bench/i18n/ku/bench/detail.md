@@ -7,9 +7,9 @@ Di her senaryoyê de tenê pêkanîna hio ya herî bilez û pêşbaza herî baş
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 têl)
+#### Linux x86_64 · 4 navok · Cûra amrê 1
 
-Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: io_uring. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 têl)
+#### Linux x86_64 · 8 navok · Cûra amrê 1
 
-Şopa tilî `6bb0a9a510efe1e5`. Yekeya demê: nanosaniye (ns); rêjeya bilezkirinê = dema medyanê ya pêşbazê / dema medyanê ya hio.
+Reaktora bûyeran: io_uring. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 têl)
+#### Linux x86_64 · 8 navok · Cûra amrê 2
 
-Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: io_uring. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 têl)
+#### Linux x86_64 · 4 navok · Cûra amrê 2
 
-Şopa tilî `6bb0a9a510efe1e5`. Yekeya demê: nanosaniye (ns); rêjeya bilezkirinê = dema medyanê ya pêşbazê / dema medyanê ya hio.
+Reaktora bûyeran: io_uring. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 têl)
+#### Linux x86_64 · 8 navok · Cûra amrê 3
 
-Şopa tilî `6bb0a9a510efe1e5`. Yekeya demê: nanosaniye (ns); rêjeya bilezkirinê = dema medyanê ya pêşbazê / dema medyanê ya hio.
+Reaktora bûyeran: io_uring. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 têl)
+#### Linux aarch64 · 6 navok
 
-Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: io_uring. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 têl)
+#### Linux aarch64 · 1 navok
 
-Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: epoll. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 têl)
+#### macOS aarch64 · 12 navok · Cûra amrê 1
 
-Şopa tilî `fee69f207e93cb19`. Yekeya demê: nanosaniye (ns); rêjeya bilezkirinê = dema medyanê ya pêşbazê / dema medyanê ya hio.
+Reaktora bûyeran: kqueue. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Nîşana parma `5d47bc22b8f87ccc`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### Herêmî (macos/aarch64, 12 hêl)
+#### macOS aarch64 · 12 navok · Cûra amrê 2
 
-Nîşana parma `6e5bf46d2703a44c`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: kqueue. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Nîşana parma `6e5bf46d2703a44c`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 têl)
+#### Windows x86_64 · 8 navok
 
-Nîşana parma `7dd5c63a85c3f911`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: iocp. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Nîşana parma `7dd5c63a85c3f911`. Yekeya demê: nanosekond (ns); rêjeya lezgir
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 têl)
+#### Windows aarch64 · 8 navok
 
-Nîşana parma `7dd5c63a85c3f911`. Yekeya demê: nanosekond (ns); rêjeya lezgiriyê = dema navendî ya rakîban / dema navendî ya hio.
+Reaktora bûyeran: iocp. Yekîneya demê: nanosekond (ns); Rêjeya lezgîn = dema navîn a rîvalan / dema navîn a hio.
 
 | Senaryo | Pêkanîna herî bilez a hio | Dema medyanê ya hio | Pêşbaza herî baş | Dema medyanê ya pêşbazê | Rêjeya bilezkirinê |
 | --- | --- | ---: | --- | ---: | ---: |

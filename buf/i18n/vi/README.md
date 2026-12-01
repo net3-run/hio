@@ -4,6 +4,10 @@ Tầng cơ sở bộ đệm của runtime hio, cung cấp bộ lưu trữ căn c
 
 Các cuộc gọi đọc/ghi dạng hoàn tất, trong khi kernel giữ bộ đệm, không gian người dùng không được giữ trỏ độc quyền; sau khi trả về, bộ đệm phải được trả lại nguyên trạng. `hio_buf` đóng cứng các ràng buộc này thành kiểu: địa chỉ ổn định trong vòng đời, quyền sở hữu chuyển giao toàn bộ rồi tái xây dựng, thất bại hoặc hủy đều không rò rỉ phân bổ.
 
+## Đánh giá hiệu năng
+
+${ ./bench.md }
+
 ## Đặc điểm cốt lõi
 
 - Giao nhận không để lại alias: token giữ toàn bộ quyền sở hữu, trong khi kernel sử dụng không có tham chiếu lơ lửng.

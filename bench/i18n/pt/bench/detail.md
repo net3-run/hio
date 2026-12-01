@@ -7,9 +7,9 @@ Cada cenário lista apenas a implementação mais rápida do hio e o concorrente
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 threads)
+#### Linux x86_64 · 4 núcleos · Modelo 1
 
-Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: io_uring. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Ace
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 threads)
+#### Linux x86_64 · 8 núcleos · Modelo 1
 
-Fingerprint `6bb0a9a510efe1e5`. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: io_uring. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingerprint `6bb0a9a510efe1e5`. Unidade de tempo: nanossegundos (ns); fator de a
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 threads)
+#### Linux x86_64 · 8 núcleos · Modelo 2
 
-Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: io_uring. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Ace
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 threads)
+#### Linux x86_64 · 4 núcleos · Modelo 2
 
-Fingerprint `6bb0a9a510efe1e5`. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: io_uring. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingerprint `6bb0a9a510efe1e5`. Unidade de tempo: nanossegundos (ns); fator de a
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 threads)
+#### Linux x86_64 · 8 núcleos · Modelo 3
 
-Fingerprint `6bb0a9a510efe1e5`. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: io_uring. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingerprint `6bb0a9a510efe1e5`. Unidade de tempo: nanossegundos (ns); fator de a
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 threads)
+#### Linux aarch64 · 6 núcleos
 
-Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: io_uring. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Ace
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 thread)
+#### Linux aarch64 · 1 núcleo
 
-Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: epoll. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Impressão digital `5d47bc22b8f87ccc`. Unidade de tempo: nanossegundos (ns); Ace
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 threads)
+#### macOS aarch64 · 12 núcleos · Modelo 1
 
-Fingerprint `fee69f207e93cb19`. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: kqueue. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingerprint `fee69f207e93cb19`. Unidade de tempo: nanossegundos (ns); fator de a
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 threads)
+#### macOS aarch64 · 12 núcleos · Modelo 2
 
-Impressão digital `6e5bf46d2703a44c`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: kqueue. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Impressão digital `6e5bf46d2703a44c`. Unidade de tempo: nanossegundos (ns); Ace
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 threads)
+#### Windows x86_64 · 8 núcleos
 
-Impressão digital `7dd5c63a85c3f911`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: iocp. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Impressão digital `7dd5c63a85c3f911`. Unidade de tempo: nanossegundos (ns); Ace
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 threads)
+#### Windows aarch64 · 8 núcleos
 
-Impressão digital `7dd5c63a85c3f911`. Unidade de tempo: nanossegundos (ns); Aceleração = tempo mediano do concorrente / tempo mediano do hio.
+Reator de eventos: iocp. Unidade de tempo: nanossegundos (ns); fator de aceleração = tempo mediano dos concorrentes / tempo mediano do hio.
 
 | Cenário | Implementação mais rápida do hio | Tempo mediano do hio | Melhor concorrente | Tempo mediano do concorrente | Fator de aceleração |
 | --- | --- | ---: | --- | ---: | ---: |

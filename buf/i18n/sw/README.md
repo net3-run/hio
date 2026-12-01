@@ -4,6 +4,10 @@ Tabaka la msingi la kumbukumbu za hio, likitoa hifadhi iliyolinganishwa, mandhar
 
 Vipita vya kukamilika vya kusoma na kuandika, wakati kichwa kinaiba kumbukumbu, hali ya mtumiaji haiwezi kuachilia kielelezo cha pekee, na baada ya kurudishwa kumbukumbu lazima irudishwe kama ilivyokuwa. `hio_buf` huisha vigelezo hivi kama aina: mwanjani unabaki thabiti wakati wa maisha yake, umiliki hupelekwa kikamilifu na kujengwa upya, kushindikana au kughairi halitupuri makusanyo.
 
+## Kipimo cha Utendaji
+
+${ ./bench.md }
+
 ## Sifa kuu
 
 - Uhamisho haiachwi alias: token ina haki ya umiliki ya block nzima; wakati kiume kinatumia hakuna marejeleo yaliyokatika.

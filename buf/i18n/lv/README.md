@@ -4,6 +4,10 @@ hio darbības laika buferu pamatne, kas viendkodola notikumu ciklam nodrošina i
 
 Pabeigta veida lasīšanas-rakstīšanas izsaukumos, kamēr kodols tur buferi, lietotāja režīmā nedrīkst palikt ekskluzīvi rādītāji, un pēc atgriešanas buferis jāatgriež nemainīgā veidā. `hio_buf` fiksē šos ierobežojumus kā tipus: adrese dzīves ciklā ir stabila, īpašumtiesības tiek pilnībā pārsniegtas un atjaunotas, neizdošanās vai atcelšana neizraisa atlaižu noplūdi.
 
+## Veiktspējas novērtējums
+
+${ ./bench.md }
+
 ## Galvenās īpašības
 
 - Pārdošana neatstāj aliasus: žetons tur visa bloka īpašumu, kodola lietošanas laikā nav karajošu atsaucešu.

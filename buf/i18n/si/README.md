@@ -4,6 +4,10 @@ hio runtime හි බෆර මූලික සඳිලය; single-core event 
 
 Completion-style read/write calls kernel buffer එක රඳින කාලයට, user-space වල exclusive pointer එකක් නොතිරී තිබිය යුතු අතර, call එකින් පසු buffer එක මුල් තත්ත්වයෙන් නැවත ආපසු ලබා දිය යුතුය. `hio_buf` මෙම සීමාවන් types ලෙස සඟවා ගනී: address එක ජීවිතකාලය තුළ ස්ථාවර, ownership wholesale transfer කර නැවත construct කරන අතර, failure හෝ cancellation යි allocation leak විය නොහැක.
 
+## ප්‍රතිදාන ඇගයීම
+
+${ ./bench.md }
+
 ## ප්‍රධාන ලක්ෂණ
 
 - භාරදීමෙන් අපර නාම ඉතිරි නොවේ: ටෝකනය සම්පූර්ණ කොටසේ හිමිකාරීත්වය දරන බැවින්, කර්නලය භාවිත කරන අතර එල්ලී ඇති යොමු නොමැත。

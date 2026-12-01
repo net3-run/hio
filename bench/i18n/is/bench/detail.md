@@ -7,9 +7,9 @@ Fyrir hvert svið eru aðeins birtar hraðasta hio-útfærslan og besta samkeppn
 
 ### Linux x86_64
 
-#### sea (linux/x86_64, 4 þræðir)
+#### Linux x86_64 · 4 kjarna · Vélgerð 1
 
-Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: io_uring. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -136,9 +136,9 @@ Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = 
 | tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
 | tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
 
-#### c3 (linux/x86_64, 8 þræðir)
+#### Linux x86_64 · 8 kjarna · Vélgerð 1
 
-Fingrafar `6bb0a9a510efe1e5`. Tímaeining: nanósekúndur (ns); hröðunarhlutfall = miðgildistími samkeppnisvöru / miðgildistími hio.
+Atburðaher: io_uring. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -256,9 +256,9 @@ Fingrafar `6bb0a9a510efe1e5`. Tímaeining: nanósekúndur (ns); hröðunarhlutfa
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
 
-#### c2 (linux/x86_64, 8 þræðir)
+#### Linux x86_64 · 8 kjarna · Vélgerð 2
 
-Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: io_uring. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -385,9 +385,9 @@ Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = 
 | tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
 | tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-#### s1 (linux/x86_64, 4 þræðir)
+#### Linux x86_64 · 4 kjarna · Vélgerð 2
 
-Fingrafar `6bb0a9a510efe1e5`. Tímaeining: nanósekúndur (ns); hröðunarhlutfall = miðgildistími samkeppnisvöru / miðgildistími hio.
+Atburðaher: io_uring. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -505,9 +505,9 @@ Fingrafar `6bb0a9a510efe1e5`. Tímaeining: nanósekúndur (ns); hröðunarhlutfa
 | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
 | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
 
-#### c1 (linux/x86_64, 8 þræðir)
+#### Linux x86_64 · 8 kjarna · Vélgerð 3
 
-Fingrafar `6bb0a9a510efe1e5`. Tímaeining: nanósekúndur (ns); hröðunarhlutfall = miðgildistími samkeppnisvöru / miðgildistími hio.
+Atburðaher: io_uring. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -627,9 +627,9 @@ Fingrafar `6bb0a9a510efe1e5`. Tímaeining: nanósekúndur (ns); hröðunarhlutfa
 
 ### Linux aarch64
 
-#### n1 (linux/aarch64, 6 þræðir)
+#### Linux aarch64 · 6 kjarna
 
-Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: io_uring. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -756,9 +756,9 @@ Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = 
 | tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
 | tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
-#### 6t (linux/aarch64, 1 þráður)
+#### Linux aarch64 · 1 kjarni
 
-Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: epoll. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -887,9 +887,9 @@ Fingraför `5d47bc22b8f87ccc`. Tímaeining: nánósekúndur (ns); hraðauksun = 
 
 ### macOS aarch64
 
-#### m2 (macos/aarch64, 12 þræðir)
+#### macOS aarch64 · 12 kjarna · Vélgerð 1
 
-Fingrafar `fee69f207e93cb19`. Tímaeining: nanósekúndur (ns); hröðunarhlutfall = miðgildistími samkeppnisvöru / miðgildistími hio.
+Atburðaher: kqueue. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1007,9 +1007,9 @@ Fingrafar `fee69f207e93cb19`. Tímaeining: nanósekúndur (ns); hröðunarhlutfa
 | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
 | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
 
-#### local (macos/aarch64, 12 þráði)
+#### macOS aarch64 · 12 kjarna · Vélgerð 2
 
-Fingraför `6e5bf46d2703a44c`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: kqueue. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1138,9 +1138,9 @@ Fingraför `6e5bf46d2703a44c`. Tímaeining: nánósekúndur (ns); hraðauksun = 
 
 ### Windows x86_64
 
-#### winyx (windows/x86_64, 8 þræðir)
+#### Windows x86_64 · 8 kjarna
 
-Fingraför `7dd5c63a85c3f911`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: iocp. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -1267,9 +1267,9 @@ Fingraför `7dd5c63a85c3f911`. Tímaeining: nánósekúndur (ns); hraðauksun = 
 
 ### Windows aarch64
 
-#### warm (windows/aarch64, 8 þræðir)
+#### Windows aarch64 · 8 kjarna
 
-Fingraför `7dd5c63a85c3f911`. Tímaeining: nánósekúndur (ns); hraðauksun = miðgildi tíma keppendanna / miðgildi tíma hio.
+Atburðaher: iocp. Tímamælingareining: nánósekúndur (ns); Hröðunarhlutfall = miðgildi keppendatíma / miðgildi hio-tíma.
 
 | Svið | hraðasta hio-útfærsla | miðgildistími hio | besta samkeppnisvara | miðgildistími samkeppnisvöru | hröðunarhlutfall |
 | --- | --- | ---: | --- | ---: | ---: |

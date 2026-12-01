@@ -4,6 +4,10 @@ Temeljna plastična plasti hio poganjalnika – zagotavlja poravnano shranjevanj
 
 Pri dokončujočih klicih za branje/zapisovanje medtem, ko jedro drži platično, uporabniško stanje ne sme puščati izključnih kazalcev; po vrnitvi se platično vrne v prvotnem stanju. `hio_buf` te omejitve utrdi v tip: naslov je stabilen v celotni življenjski dobi, lastnost se celotno predajo in znova gradijo, ob neuspehu ali preklicu ne pride do utekanja razporedb.
 
+## Preizkušanje zmogljivosti
+
+${ ./bench.md }
+
 ## Ključne lastnosti
 
 - Predaja brez aliasanja: žeton drži lastništvo celotnega bloka, med uporabo v jedru ni visečih referenc.
