@@ -40,7 +40,7 @@ use crate::{
 unsafe fn cancel_send<F: Flavor>(shared: &ChanShared<F>, node: &WaitNode) -> bool {
   // SAFETY: forwarded from this function's contract.
   let was_woken = unsafe { shared.tx_wait.cancel_async(node) };
-  if was_woken && !shared.inner.queue().is_full() {
+  if F::TxReg::HAS_MULTI_WAITER && was_woken && !shared.inner.queue().is_full() {
     shared.tx_wait.wake_one();
   }
   was_woken

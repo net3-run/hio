@@ -11,7 +11,7 @@ use core::{mem::MaybeUninit, ptr::copy_nonoverlapping};
 use std::rc::Rc;
 
 use hio_buf::{BufPool, PooledBuf, SizeClass};
-use hio_trait::{ErrorKind, IoBufMut, IoError, IoSliceMutRaw, IoSliceRaw};
+use hio_trait::{ErrorKind, IoError, IoSliceMutRaw, IoSliceRaw};
 #[cfg(all(target_os = "linux", feature = "ktls"))]
 use rustls::{CipherSuite, ProtocolVersion};
 use rustls::{
@@ -209,7 +209,7 @@ impl TlsCore {
         user.rx_buf = Some(buf);
         return Err(TlsError::RecordOverflow);
       };
-      let head = next.as_uninit().as_mut_ptr().cast::<u8>();
+      let head = next.as_mut_ptr();
       // SAFETY: the live span fits the previous block and the next block is
       // strictly larger, so the copy stays inside both allocations.
       unsafe { copy_nonoverlapping(buf.as_slice().as_ptr(), head, user.rx_len) };
@@ -477,7 +477,7 @@ impl PlainBuf {
     };
     if let Some(old) = self.buf.take() {
       let live = old.as_slice();
-      let head = next.as_uninit().as_mut_ptr().cast::<u8>();
+      let head = next.as_mut_ptr();
       // SAFETY: `live` holds `live.len()` readable bytes and `next` reserves
       // that many writable bytes at its base; the two blocks do not overlap.
       unsafe { copy_nonoverlapping(live.as_ptr(), head, live.len()) };
@@ -494,7 +494,7 @@ impl PlainBuf {
       return;
     };
     let base = buf.len();
-    let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+    let head = buf.as_mut_ptr();
     // SAFETY: `reserve` reserved `src.len()` bytes past `base` and `src` does
     // not overlap the block.
     unsafe { copy_nonoverlapping(src.as_ptr(), head.add(base), src.len()) };

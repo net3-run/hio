@@ -396,6 +396,7 @@ fn main() {
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`：可见长度、块大小、档位与长度调整。
 - `as_slice` / `as_mut_slice` / `set_len`：可见字节与 `unsafe` 长度调整。
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`：整块的未初始化视图与首字节地址，不受 `len` 截断；保留 headroom/tailroom 的调用方在 `len` 为零时也能直接寻址任意偏移，无需自行缓存基址。
+- `open_mut`：按需扩展可见长度到 `offset + need` 并返回可写切片，跳过已全块初始化块的重复清零；仅在曾通过未初始化视图写坏整块语义时才按需补零尾部未写区域。
 - `freeze`：把可见字节冻结成 `LocalBuf`，头部换成带自定义释放回调的块头；即使池句柄全部释放，最后一个视图析构时仍把块还回正确的页块区，空值直接归还。
 - 实现 `IoBuf`、`IoBufMut` 与 `SetLen`；令牌 `PooledRaw` 持有整块。
 

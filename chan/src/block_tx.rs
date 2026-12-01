@@ -161,7 +161,7 @@ pub(crate) fn send_shared<F: Flavor>(
       Ok(()) => {
         // SAFETY: `node` is still pinned on this frame.
         let was_woken = unsafe { shared.tx_wait.finish_blocking(&node) };
-        if was_woken && !shared.inner.queue().is_full() {
+        if was_woken && F::TxReg::HAS_MULTI_WAITER && !shared.inner.queue().is_full() {
           // A waker handed this sender the baton but the queue still has room:
           // pass the wake on instead of letting it die here.
           shared.tx_wait.wake_one();
@@ -198,6 +198,9 @@ pub(crate) fn send_shared<F: Flavor>(
     }
     match shared.inner.queue().try_push(item) {
       Ok(()) => {
+        if was_woken && F::TxReg::HAS_MULTI_WAITER && !shared.inner.queue().is_full() {
+          shared.tx_wait.wake_one();
+        }
         shared.on_send();
         return Ok(());
       }

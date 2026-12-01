@@ -369,13 +369,10 @@ impl<F: Flavor> ChanShared<F> {
   /// the waiter-side process-wide flush on every async park.
   #[inline]
   pub(crate) fn on_send(&self) {
-    if F::RxReg::TRACK_WAITER {
-      self.rx_wait.wake_fence();
-      if self.rx_wait.has_waiter()
-        && let Some(local) = self.rx_wait.wake_one()
-      {
-        self.record_wake_locality(local);
-      }
+    if F::RxReg::TRACK_WAITER
+      && let Some(local) = self.rx_wait.try_wake_one()
+    {
+      self.record_wake_locality(local);
     }
   }
 
@@ -384,13 +381,10 @@ impl<F: Flavor> ChanShared<F> {
   /// Same publish/probe pairing as [`Self::on_send`], asymmetric or SC by mode.
   #[inline]
   pub(crate) fn on_recv(&self) {
-    if F::TxReg::TRACK_WAITER {
-      self.tx_wait.wake_fence();
-      if self.tx_wait.has_waiter()
-        && let Some(local) = self.tx_wait.wake_one()
-      {
-        self.record_wake_locality(local);
-      }
+    if F::TxReg::TRACK_WAITER
+      && let Some(local) = self.tx_wait.try_wake_one()
+    {
+      self.record_wake_locality(local);
     }
   }
 

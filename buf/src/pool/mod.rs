@@ -227,7 +227,7 @@ impl BufPool {
   #[inline]
   pub fn alloc(&self, class: SizeClass) -> PooledBuf {
     let pool = Rc::clone(&self.inner);
-    let (ptr, arena_idx, slot_idx) = pool.take_block(class);
+    let (ptr, arena_idx, slot_idx, maybe_uninit) = pool.take_block(class);
     PooledBuf {
       ptr,
       cap: class.block_size(),
@@ -236,6 +236,7 @@ impl BufPool {
       class,
       arena_idx,
       slot_idx,
+      maybe_uninit,
     }
   }
 

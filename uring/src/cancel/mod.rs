@@ -454,35 +454,28 @@ impl<O: UringOp> OpFuture<'_, O> {
         // points into a slab-owned page, so it is never null. `op.submit` plus
         // the successful `push_sqe` above never free or reuse that slot, and
         // `inner` still holds the only mutable borrow of the slab, so this is a
-        // unique reference to a live slot.
-        unsafe { &mut *slot_nn.as_ptr() }.register_waker(cx.waker());
+        // unique reference to a live slot in `Submitted` state.
+        unsafe { &mut *slot_nn.as_ptr() }.arm_waker(cx.waker());
         Poll::Pending
       }
       OpState::InFlight { key, raw, link_tag } => {
         let link_tag = *link_tag;
         let (res, timed_out) = {
           let mut inner = this.driver.borrow_mut();
-          let res = match inner.slab.get_checked_mut(*key) {
-            Some(slot) => match slot.take_result() {
-              Some(pair) => Some(pair),
-              None => {
-                slot.register_waker(cx.waker());
-                None
-              }
-            },
-            None => None,
-          };
-          // The expiry record is consumed only together with a harvested
-          // result, so a poll that just re-registers the waker keeps it. The
-          // generation guards against a slot the driver already reused.
-          let timed_out = match (&res, link_tag) {
-            (Some(_), Some(link)) => inner.take_link_fired(link.tag, link.r#gen),
-            _ => false,
-          };
-          if res.is_some() {
-            inner.slab.free(*key);
+          if let Some(pair) = inner.slab.take_result_and_free(*key) {
+            // The expiry record is consumed together with a harvested result; the
+            // generation guards against a slot the driver already reused.
+            let timed_out = match link_tag {
+              Some(link) => inner.take_link_fired(link.tag, link.r#gen),
+              None => false,
+            };
+            (Some(pair), timed_out)
+          } else {
+            if let Some(slot) = inner.slab.get_checked_mut(*key) {
+              slot.register_waker(cx.waker());
+            }
+            (None, false)
           }
-          (res, timed_out)
         };
         let Some((res, cqe_flag)) = res else {
           return Poll::Pending;

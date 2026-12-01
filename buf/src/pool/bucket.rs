@@ -15,6 +15,9 @@ pub(super) struct ArenaSlot {
   ptr: *mut u8,
   /// Bit `i` set when block `i` is free.
   free_mask: u64,
+  /// Bit `i` set when free block `i` may hold uninitialized bytes after an
+  /// exclusive `&mut [MaybeUninit<u8>]` view was handed out.
+  dirty_uninit_mask: u64,
   /// Consecutive ticks this arena spent completely idle.
   idle_tick: u32,
   /// Whether the resident pages were already dropped in place.
@@ -67,7 +70,7 @@ impl ClassBucket {
 
   /// Claims the lowest free block of `class`.
   #[inline]
-  pub(super) fn take_block(&mut self, class: SizeClass) -> (NonNull<u8>, u32, u8) {
+  pub(super) fn take_block(&mut self, class: SizeClass) -> (NonNull<u8>, u32, u8, bool) {
     let arena_idx = match self.avail.lowest() {
       Some(arena_idx) => arena_idx,
       None => self.open_arena(class),
@@ -83,16 +86,19 @@ impl ClassBucket {
     // SAFETY: an available bit is cleared exactly when its arena runs out of
     // free blocks or is released, and `open_arena` returns the entry it just
     // appended or reopened, so the index stays inside `arena_li`.
-    let (base, slot_idx, exhausted) = {
+    let (base, slot_idx, exhausted, maybe_uninit) = {
       // SAFETY: an available bit names an arena inside the directory, and this
       // `&mut self` borrow excludes every other access to it.
       let arena = unsafe { self.arena_li.get_unchecked_mut(arena_idx) };
       debug_assert!(arena.free_mask != 0, "an available arena has no free block");
       let slot_idx = arena.free_mask.trailing_zeros() as u8;
-      arena.free_mask &= !(1u64 << slot_idx);
+      let bit = 1u64 << slot_idx;
+      let maybe_uninit = (arena.dirty_uninit_mask & bit) != 0;
+      arena.free_mask &= !bit;
+      arena.dirty_uninit_mask &= !bit;
       arena.idle_tick = 0;
       arena.discarded = false;
-      (arena.ptr, slot_idx, arena.free_mask == 0)
+      (arena.ptr, slot_idx, arena.free_mask == 0, maybe_uninit)
     };
     if exhausted {
       self.avail.clear(arena_idx);
@@ -105,7 +111,7 @@ impl ClassBucket {
     // SAFETY: an arena block is a real mapping address, so the pointer is never
     // null, and `open_arena` rejects every index that does not fit `u32`.
     let block = unsafe { NonNull::new_unchecked(ptr) };
-    (block, arena_idx as u32, slot_idx)
+    (block, arena_idx as u32, slot_idx, maybe_uninit)
   }
 
   /// Maps a fresh arena, reusing a released directory entry when possible.
@@ -118,6 +124,7 @@ impl ClassBucket {
     let arena = ArenaSlot {
       ptr: sys::alloc_chunk(class.arena_byte_len()),
       free_mask: class.full_mask(),
+      dirty_uninit_mask: 0,
       idle_tick: 0,
       discarded: false,
     };
@@ -165,6 +172,7 @@ impl ClassBucket {
         return false;
       }
       arena.free_mask = 0;
+      arena.dirty_uninit_mask = 0;
       arena.idle_tick = 0;
       arena.discarded = false;
       base
@@ -288,7 +296,7 @@ impl PoolInner {
 
   /// Claims one block of `class`.
   #[inline]
-  pub(super) fn take_block(&self, class: SizeClass) -> (NonNull<u8>, u32, u8) {
+  pub(super) fn take_block(&self, class: SizeClass) -> (NonNull<u8>, u32, u8, bool) {
     // SAFETY: `PoolInner` is `!Send + !Sync`, so no other borrow exists on this
     // thread or any other. `ClassBucket::take_block` never calls external user
     // code and never drops an opaque user value, and it ends the borrow before
@@ -298,7 +306,13 @@ impl PoolInner {
 
   /// Returns one block and unmaps its arena when the pool is already gone.
   #[inline]
-  pub(super) fn release_block(&self, class: SizeClass, arena_idx: u32, slot_idx: u8) {
+  pub(super) fn release_block(
+    &self,
+    class: SizeClass,
+    arena_idx: u32,
+    slot_idx: u8,
+    maybe_uninit: bool,
+  ) {
     // Read the handle count first: it shares the hot cache line with the `Rc`
     // counters, and a live handle takes the exit below without ever touching
     // the idle state.
@@ -322,6 +336,7 @@ impl PoolInner {
       let free_mask = arena.free_mask;
       let was_empty = free_mask == 0;
       arena.free_mask = free_mask | 1u64 << slot_idx;
+      arena.dirty_uninit_mask |= u64::from(maybe_uninit) << slot_idx;
       arena.discarded = false;
       let idle = handle_gone && arena.free_mask == class.full_mask();
       (was_empty, idle)

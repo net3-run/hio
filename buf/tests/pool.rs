@@ -1,6 +1,7 @@
 //! Behavior of the five-class arena pool under Tree Borrows and strict
 //! provenance.
 
+use core::mem::MaybeUninit;
 #[cfg(all(target_os = "linux", not(miri)))]
 use std::fs;
 use std::rc::Rc;
@@ -394,4 +395,25 @@ fn whole_block_view_addresses_any_offset_behind_zero_len() {
   let at = unsafe { base.add(OFF) };
   // SAFETY: `at` names the byte initialized above.
   assert_eq!(unsafe { *at }, BYTE);
+}
+
+#[test]
+fn open_mut_preserves_initialized_prefix_after_uninit_view() {
+  let pool = BufPool::new();
+  let mut buf = pool.alloc(SizeClass::K1);
+  // Taint the block via an uninit view, then write an initialized prefix via SetLen.
+  let uninit = buf.as_uninit_mut();
+  uninit[..4].copy_from_slice(&[
+    MaybeUninit::new(0x11),
+    MaybeUninit::new(0x22),
+    MaybeUninit::new(0x33),
+    MaybeUninit::new(0x44),
+  ]);
+  // SAFETY: the first 4 bytes were just initialized above.
+  unsafe { SetLen::set_len(&mut buf, 4) };
+
+  let tail = buf.open_mut(4, 8);
+  assert_eq!(tail.len(), 8);
+  assert_eq!(buf.as_slice()[..4], [0x11, 0x22, 0x33, 0x44]);
+  assert_eq!(&buf.as_slice()[4..12], &[0u8; 8]);
 }

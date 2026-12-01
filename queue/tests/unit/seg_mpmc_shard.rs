@@ -6,6 +6,5 @@
 use crate::seg_shard::shard_lane_tests;
 
 shard_lane_tests!(crate::MpmcShardSeg<u64>, {
-  HOT.set(0);
-  SKEW.set(0);
+  SCAN.set((0, 0));
 });

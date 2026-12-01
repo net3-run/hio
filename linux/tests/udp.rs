@@ -526,12 +526,19 @@ fn udp_try_fast_path() {
   assert_eq!((n, peer), (4, client_addr));
   assert_eq!(&buf[..n], b"fast");
 
-  // A zero-byte datagram still round-trips through an empty buffer.
+  // A zero-length datagram still round-trips, but a zero-capacity receive slot
+  // is refused before the syscall so the datagram stays queued.
   let res = driver.try_send_to(&client, b"", server_addr);
   assert_eq!(res.expect("empty must not block").expect("empty failed"), 0);
-  let mut empty = [0u8; 0];
-  let (n, peer) = try_recv_ready(&driver, &server, &mut empty);
+  let mut empty = [];
+  let err = driver
+    .try_recv_from(&server, &mut empty)
+    .expect("a definite error, never WouldBlock")
+    .expect_err("an empty receive buffer must fail");
+  assert_eq!(err.kind(), ErrorKind::InvalidInput);
+  let (n, peer) = try_recv_ready(&driver, &server, &mut buf);
   assert_eq!((n, peer), (0, client_addr));
+  assert_eq!(&buf[..4], b"fast", "a zero-length receive wrote nothing");
 
   // An empty batch sends nothing.
   let res = driver.try_send_batch(&client, &[], &[server_addr]);

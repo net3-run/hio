@@ -427,14 +427,17 @@ impl SelState {
   pub fn wait_blocking(
     &self,
     timeout: Option<Duration>,
+    all_sc: bool,
     mut recheck_fn: impl FnMut() -> bool,
   ) -> bool {
     self.futex.store(0, Ordering::Release);
     self.wait_tid.store(current_tid(), Ordering::Relaxed);
     self.wait_kind.swap(WAIT_FUTEX, Ordering::AcqRel);
-    // Edge A (channel publish to wait-state probe) still needs the flush until
-    // every bound queue advertises a prefenced publish.
-    barrier::heavy_barrier();
+    if all_sc {
+      barrier::sc_fence();
+    } else {
+      barrier::heavy_barrier();
+    }
     let ready = recheck_fn();
     if ready {
       self.wait_kind.store(WAIT_IDLE, Ordering::Release);
@@ -594,6 +597,9 @@ pub(crate) trait SelBlock<'a>: SelArmed {
   /// Rechecks readiness after the park fence.
   fn recheck_ready(&mut self) -> bool;
 
+  /// Whether every attached channel end uses the SC wake protocol.
+  fn sc_all(&self) -> bool;
+
   /// Blocks until a slot is ready, every slot closes, or `deadline` passes.
   fn block_deadline(&mut self, deadline: Option<Instant>) -> Result<Self::Tok, RecvTimeoutErr> {
     if let Some(tok) = self.try_fast_tok() {
@@ -630,9 +636,10 @@ pub(crate) trait SelBlock<'a>: SelArmed {
           Some(dl - now)
         }
       };
+      let all_sc = self.sc_all();
       self.arm_all(true);
       armed = true;
-      let _woke_early = state.wait_blocking(rem, || self.recheck_ready());
+      let _woke_early = state.wait_blocking(rem, all_sc, || self.recheck_ready());
     };
     if armed {
       self.arm_all(false);

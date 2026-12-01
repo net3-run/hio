@@ -373,6 +373,11 @@ impl<'a, F: FlavorSelect> SelBlock<'a> for Multiplex<F> {
   fn recheck_ready(&mut self) -> bool {
     self.has_ready_post_barrier()
   }
+
+  #[inline]
+  fn sc_all(&self) -> bool {
+    self.sc_all
+  }
 }
 
 impl<F: FlavorSelect> SelArmed for Multiplex<F> {

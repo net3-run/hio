@@ -21,8 +21,6 @@ mod link_ts;
 mod reap;
 pub(crate) mod ring;
 
-#[cfg(any(feature = "tcp", feature = "fs"))]
-use std::cell::Cell;
 #[cfg(any(feature = "fs", feature = "watch"))]
 use std::cell::OnceCell;
 #[cfg(feature = "net")]
@@ -37,7 +35,7 @@ use std::rc::Weak;
 use std::sync::atomic::AtomicU32;
 use std::{
   any::Any,
-  cell::RefCell,
+  cell::{Cell, RefCell},
   future::Future,
   io,
   mem::{forget, size_of, take},
@@ -107,8 +105,7 @@ use self::{
     KernelTimespec, Sqe,
   },
   reap::{
-    push_cancel_any, queue_timeout_remove_li, reap, recycle_buf, shrink_scratch, submit_wait_inner,
-    wake_task_li,
+    push_cancel_any, queue_timeout_remove_li, reap, shrink_scratch, submit_wait_inner, wake_task_li,
   },
   ring::RawRing,
 };
@@ -254,9 +251,16 @@ pub struct UringDriver {
   /// Disk pool for blocking file operations, started on demand.
   #[cfg(feature = "fs")]
   fs_pool: OnceCell<Rc<FsPool>>,
+  /// Fast check skipping [`Self::drain_aux`] borrow when no auxiliary drain is active.
+  #[cfg(feature = "fs")]
+  has_aux: Cell<bool>,
   /// Shared `inotify` multiplexer for directory watches on this loop.
   #[cfg(feature = "watch")]
   inotify: OnceCell<Rc<InotifyMux>>,
+  /// Waker scratch reused across turns without taking the inner `RefCell`.
+  waker_buf_li: Cell<Vec<Waker>>,
+  /// Deferred-token scratch reused across turns without taking the inner `RefCell`.
+  release_raw_buf_li: Cell<Vec<Box<dyn Any>>>,
 }
 
 impl UringDriver {
@@ -296,8 +300,6 @@ impl UringDriver {
       timeout_remove_li: Vec::new(),
       deferred_raw_li: Vec::new(),
       deferred_live_cnt: 0,
-      waker_buf_li: Vec::new(),
-      release_raw_buf_li: Vec::new(),
       #[cfg(any(feature = "fs", feature = "tcp"))]
       scratch: ScratchPool::new(),
       wake_armed: false,
@@ -366,8 +368,12 @@ impl UringDriver {
       open_slow_streak: Cell::new(0),
       #[cfg(feature = "fs")]
       fs_pool: OnceCell::new(),
+      #[cfg(feature = "fs")]
+      has_aux: Cell::new(false),
       #[cfg(feature = "watch")]
       inotify: OnceCell::new(),
+      waker_buf_li: Cell::new(Vec::new()),
+      release_raw_buf_li: Cell::new(Vec::new()),
     });
     // A busy-poll request implies NAPI, and an explicit `napi` flag registers
     // it on its own. A kernel that rejects the command leaves the loop on the
@@ -609,8 +615,21 @@ impl UringDriver {
     // the driver again immediately.
     wake_task_li(&mut waker_li);
     release_raw_li.clear();
-    let mut inner = self.inner.borrow_mut();
-    recycle_buf(&mut inner.waker_buf_li, waker_li);
-    recycle_buf(&mut inner.release_raw_buf_li, release_raw_li);
+    let prev_waker = self.waker_buf_li.take();
+    self
+      .waker_buf_li
+      .set(if prev_waker.capacity() > waker_li.capacity() {
+        prev_waker
+      } else {
+        waker_li
+      });
+    let prev_raw = self.release_raw_buf_li.take();
+    self
+      .release_raw_buf_li
+      .set(if prev_raw.capacity() > release_raw_li.capacity() {
+        prev_raw
+      } else {
+        release_raw_li
+      });
   }
 }

@@ -432,8 +432,10 @@ impl<T, const SPARE: usize> MpmcSeg<T, SPARE> {
           return (block_ptr, offset);
         }
         Err(cur) => {
+          if base_of(cur) != base_of(t_idx) || block_ptr.is_null() {
+            block_ptr = self.tail.block.load(Ordering::Acquire);
+          }
           t_idx = cur;
-          block_ptr = self.tail.block.load(Ordering::Acquire);
           spin_lazy(&mut backoff);
         }
       }
@@ -505,8 +507,10 @@ impl<T, const SPARE: usize> MpmcSeg<T, SPARE> {
           return Some((block_ptr, offset));
         }
         Err(cur) => {
+          if base_of(cur) != base_of(h_idx) || block_ptr.is_null() {
+            block_ptr = self.head.block.load(Ordering::Acquire);
+          }
           h_idx = cur;
-          block_ptr = self.head.block.load(Ordering::Acquire);
           spin_lazy(&mut backoff);
         }
       }

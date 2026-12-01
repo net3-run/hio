@@ -578,6 +578,11 @@ impl<'a> SelBlock<'a> for Select<'a> {
   fn recheck_ready(&mut self) -> bool {
     self.has_ready_post_barrier()
   }
+
+  #[inline]
+  fn sc_all(&self) -> bool {
+    Self::sc_all(self)
+  }
 }
 
 impl SelArmed for Select<'_> {

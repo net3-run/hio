@@ -271,8 +271,7 @@ pub struct InFlightSlot {
 assert_size!(InFlightSlot, SLOT_SIZE);
 assert_align!(InFlightSlot, SLOT_ALIGN);
 const _: () = assert!(offset_of!(InFlightSlot, ctx) == 0);
-// Pins the word `gen_state_raw` decodes: byte 4 above `gen` is `state_raw`, so
-// one aligned 8-byte load covers generation and state.
+// Keeps `gen` and `state_raw` adjacent in the final metadata words of `InFlightSlot`.
 const _: () = assert!(
   offset_of!(InFlightSlot, r#gen) % 8 == 0
     && offset_of!(InFlightSlot, state_raw) == offset_of!(InFlightSlot, r#gen) + 4
@@ -312,40 +311,28 @@ impl InFlightSlot {
     unsafe { (&raw const (*ptr.as_ptr()).r#gen).read() }
   }
 
-  /// Reads `gen`, `state_raw` and the two tag bytes as one raw word.
-  ///
-  /// The layout assert pins `state_raw` to byte 4 above `gen`, so the guarded
-  /// lookup decodes both of its checks from this single load: the low half is
-  /// the generation and bits `32..39` are `state_raw & STATE_MASK`, which is what
-  /// [`Self::word_is_occupied`] shifts out. The decode assumes a little-endian
-  /// target, which every supported backend uses.
+  /// Reads the raw state byte through a raw pointer, matching the 1-byte
+  /// store width of [`Self::arm`] and [`Self::reset_free`] to avoid STLF stalls.
   ///
   /// # Safety
   ///
   /// `ptr` must address a live slot.
   #[inline]
-  pub(crate) unsafe fn gen_state_raw(ptr: NonNull<Self>) -> u64 {
-    // SAFETY: `ptr` addresses a live slot; the 8-byte window starting at `gen`
-    // stays inside the 64-byte slot, and reading plain tag bytes forms no
-    // reference to any of them. A `u8` array view keeps the cast alignment
-    // neutral, so the load is one instruction on every supported target.
-    unsafe { u64::from_le_bytes((&raw const (*ptr.as_ptr()).r#gen).cast::<[u8; 8]>().read()) }
+  pub(crate) unsafe fn state_raw_ptr(ptr: NonNull<Self>) -> u8 {
+    // SAFETY: `ptr` addresses a live slot and a 1-byte projection reads only `state_raw`.
+    unsafe { (&raw const (*ptr.as_ptr()).state_raw).read() }
   }
 
-  /// Generation half of the word returned by [`Self::gen_state_raw`].
+  /// Whether a `state_raw` byte names a non-free (occupied) slot.
   #[inline]
-  pub(crate) const fn gen_of_word(word: u64) -> u32 {
-    word as u32
+  pub(crate) const fn raw_is_occupied(state_raw: u8) -> bool {
+    state_raw & STATE_MASK != 0
   }
 
-  /// Whether the state half of a [`Self::gen_state_raw`] word is occupied.
-  ///
-  /// Byte 4 of the word is `state_raw` (bits `32..40` per the layout assert),
-  /// and [`SlotState::Free`] decodes to zero, so a retired slot whose
-  /// generation still matches is rejected by the same predicate.
+  /// Whether a `state_raw` byte names [`SlotState::Completed`].
   #[inline]
-  pub(crate) const fn word_is_occupied(word: u64) -> bool {
-    (word >> 32) & (STATE_MASK as u64) != 0
+  pub(crate) const fn raw_is_completed(state_raw: u8) -> bool {
+    (state_raw & STATE_MASK) == SlotState::Completed as u8
   }
 
   /// Current state, without the orphan-context flag.
@@ -434,6 +421,10 @@ impl InFlightSlot {
   /// the bare `Free` byte, because [`Self::reset_free`] and page
   /// initialization overwrite `state_raw` completely, so no orphan flag can
   /// survive onto a reusable slot and this store needs no state read back.
+  ///
+  /// `res` and `cqe_flag` are only read after completion overwrites them, so
+  /// leaving them untouched saves two stores on the hot submit path.
+  #[inline]
   pub fn arm(&mut self, kind: u8, aux: u16) {
     debug_assert!(
       self.state_raw == SlotState::Free as u8,
@@ -442,8 +433,17 @@ impl InFlightSlot {
     self.state_raw = SlotState::Submitted as u8;
     self.kind = kind;
     self.aux = aux;
-    self.res = 0;
-    self.cqe_flag = 0;
+  }
+
+  /// Sets the future's waker on a freshly submitted slot without re-matching state.
+  #[inline]
+  pub fn arm_waker(&mut self, waker: &Waker) {
+    debug_assert!(
+      self.state_raw == SlotState::Submitted as u8 && self.waker.is_none(),
+      "arm_waker requires a Submitted slot with no waker",
+    );
+    self.waker = Some(waker.clone());
+    self.state_raw = SlotState::Waiting as u8;
   }
 
   /// Registers the future's waker, keeping the current clone when possible.
@@ -609,12 +609,33 @@ impl InFlightSlot {
   /// bytes and the result are unobservable while the slot is free (every
   /// lookup rejects a freed slot and [`Self::arm`] rewrites them), so the
   /// clearing stores would be dead weight on the hot free path.
+  #[inline]
   pub fn reset_free(&mut self) -> bool {
+    if self.state_raw == SlotState::Completed as u8 || self.state_raw == SlotState::Submitted as u8
+    {
+      debug_assert!(
+        self.waker.is_none() && !self.has_orphan_ctx(),
+        "Completed or Submitted slot should hold neither waker nor orphan context",
+      );
+      self.state_raw = SlotState::Free as u8;
+      // A handout at `IN_FLIGHT_GEN_MAX` retires instead of advancing, so the
+      // packed key can never enter the driver's reserved completion-tag ranges.
+      if self.r#gen >= IN_FLIGHT_GEN_MAX {
+        return false;
+      }
+      self.r#gen += 1;
+      return true;
+    }
+    self.clear_slow()
+  }
+
+  /// Slow path for releasing a slot that still holds a waker or orphan context.
+  #[cold]
+  #[inline(never)]
+  fn clear_slow(&mut self) -> bool {
     self.waker = None;
     self.drop_orphan();
     self.state_raw = SlotState::Free as u8;
-    // A handout at `IN_FLIGHT_GEN_MAX` retires instead of advancing, so the
-    // packed key can never enter the driver's reserved completion-tag ranges.
     if self.r#gen >= IN_FLIGHT_GEN_MAX {
       return false;
     }
