@@ -278,9 +278,11 @@ fn send_uso_raw(
     }
   });
   match outcome {
-    // A refused offload is reported like a full send buffer: the caller of this
-    // helper falls through to one plain datagram per packet either way.
-    Some(Err(err)) if is_gso_err(&err) => None,
+    // The provider advertises the offload but refuses this message, so nothing
+    // was sent: reporting zero inside this call lets the caller fall back to one
+    // plain datagram per packet, where a `None` would leave the batch unsent and
+    // look like a full send buffer it would wait on.
+    Some(Err(err)) if is_gso_err(&err) => Some(Ok(0)),
     other => other,
   }
 }
