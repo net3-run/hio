@@ -435,66 +435,7 @@ impl FsDriver for UringDriver {
   }
 
   async fn fs_mkdir_all(&self, path: PathView<'_>) -> IoResult<()> {
-    if path.is_empty() {
-      return Ok(());
-    }
-    match self.fs_mkdir(path).await {
-      Ok(()) => Ok(()),
-      // An existing entry is fine only when it is the directory the caller
-      // asked for; a file in its place is the original error.
-      Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
-        if self.fs_stat(path).await?.is_dir {
-          Ok(())
-        } else {
-          Err(err)
-        }
-      }
-      // A missing parent is the only other recoverable outcome. The probe walks
-      // upwards until it reaches an entry that exists, and only the entries
-      // collected below that ancestor are created, so nothing above the
-      // requested tree, such as `/` or a read-only parent mount, is written.
-      Err(err) if err.kind() == io::ErrorKind::NotFound => {
-        let mut missing_li = vec![path.to_owned_path()];
-        let mut cur = path.to_owned_path();
-        loop {
-          let Some(parent) = cur.parent().map(PathOwned::from) else {
-            return Err(err);
-          };
-          // An empty parent means a lone relative component with nothing above
-          // it, so the original miss stands.
-          if parent.is_empty() {
-            return Err(err);
-          }
-          cur = parent;
-          match self.fs_mkdir(cur.as_view()).await {
-            Ok(()) => break,
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-              if self.fs_stat(cur.as_view()).await?.is_dir {
-                break;
-              }
-              return Err(e);
-            }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => missing_li.push(cur.clone()),
-            Err(e) => return Err(e),
-          }
-        }
-        // The probe collected the missing entries deepest first; creating them
-        // in reverse order restores the parent-before-child sequence.
-        for dir in missing_li.into_iter().rev() {
-          match self.fs_mkdir(dir.as_view()).await {
-            Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-              if !self.fs_stat(dir.as_view()).await?.is_dir {
-                return Err(e);
-              }
-            }
-            Err(e) => return Err(e),
-          }
-        }
-        Ok(())
-      }
-      Err(err) => Err(err),
-    }
+    mkdir_all_with(self, path).await
   }
 
   fn fs_unlink<'a, 'b>(
@@ -593,5 +534,23 @@ impl FsDriver for UringDriver {
         })
         .await
     }
+  }
+}
+
+impl MkdirHost for UringDriver {
+  #[inline]
+  fn dir_mkdir<'a, 'b>(
+    &'a self,
+    path: PathView<'b>,
+  ) -> impl Future<Output = IoResult<()>> + use<'a, 'b> {
+    self.fs_mkdir(path)
+  }
+
+  #[inline]
+  fn dir_stat<'a, 'b>(
+    &'a self,
+    path: PathView<'b>,
+  ) -> impl Future<Output = IoResult<FileStat>> + use<'a, 'b> {
+    self.fs_stat(path)
   }
 }

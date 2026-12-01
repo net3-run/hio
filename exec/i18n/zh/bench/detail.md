@@ -1,22 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 311,458.5 | tokio | 979,943.7 | 3.1 |
-| spawn/blocking_round | hio | 16,111.1 | tokio | 42,022.1 | 2.6 |
-| spawn/done | hio | 62 | tokio-ct | 317.2 | 5.1 |
-| spawn/many_batch | hio | 3,094.8 | monoio | 7,372.9 | 2.4 |
-| spawn/remote_wake | hio-mesh | 40,927.5 | - | - | - |
-| spawn/yield_rt | hio | 25.9 | tokio-mt | 58.8 | 2.3 |
-| timer/arm_cancel | hio | 36.5 | compio | 101.2 | 2.8 |
-| timer/fire_batch | - | - | compio | 72,644.8 | - |
-| timer/fire_batch_virtual | hio | 48,201.3 | tokio-ct | 1,136,207 | 23.6 |
-| timer/timeout_ready | hio | 5 | compio | 5.3 | 1.1 |
-
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -33,23 +16,6 @@
 | timer/fire_batch | - | - | smol | 77,943 | - |
 | timer/fire_batch_virtual | hio | 81,308.9 | tokio-ct | 418,299.8 | 5.1 |
 | timer/timeout_ready | hio | 11.3 | compio | 5.8 | 0.5 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 3,087,382.7 | tokio | 1,023,256.1 | 0.3 |
-| spawn/blocking_round | hio | 179,443.4 | tokio | 462,146.2 | 2.6 |
-| spawn/done | hio | 90.2 | monoio | 191.9 | 2.1 |
-| spawn/many_batch | hio | 4,176 | monoio | 4,902.4 | 1.2 |
-| spawn/remote_wake | hio-mesh | 1,284,302.4 | - | - | - |
-| spawn/yield_rt | hio | 36.5 | tokio-mt | 42.7 | 1.2 |
-| timer/arm_cancel | hio | 44.4 | compio | 133.9 | 3 |
-| timer/fire_batch | - | - | compio | 316,373.5 | - |
-| timer/fire_batch_virtual | hio | 48,671.1 | tokio-ct | 474,297 | 9.7 |
-| timer/timeout_ready | hio | 6.3 | compio | 7.1 | 1.1 |
 
 #### Linux x86_64 · 4 核
 
@@ -74,35 +40,52 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 124,655.8 | tokio | 401,165.9 | 3.2 |
-| spawn/blocking_round | hio | 21,929.4 | tokio | 35,870.3 | 1.6 |
-| spawn/done | hio | 81.3 | monoio | 148.4 | 1.8 |
-| spawn/many_batch | hio | 5,625.8 | monoio | 4,289.1 | 0.8 |
-| spawn/remote_wake | hio-mesh | 39,033.8 | - | - | - |
-| spawn/yield_rt | hio | 26.3 | tokio-mt | 33.3 | 1.3 |
-| timer/arm_cancel | hio | 29.1 | compio | 106.7 | 3.7 |
-| timer/fire_batch | - | - | compio | 77,526.1 | - |
-| timer/fire_batch_virtual | hio | 77,729.1 | tokio-ct | 411,836.4 | 5.3 |
-| timer/timeout_ready | hio | 11.6 | compio | 6 | 0.5 |
+| spawn/blocking_batch64 | hio | 3,087,382.7 | tokio | 1,023,256.1 | 0.3 |
+| spawn/blocking_round | hio | 179,443.4 | tokio | 462,146.2 | 2.6 |
+| spawn/done | hio | 90.2 | monoio | 191.9 | 2.1 |
+| spawn/many_batch | hio | 4,176 | monoio | 4,902.4 | 1.2 |
+| spawn/remote_wake | hio-mesh | 1,284,302.4 | - | - | - |
+| spawn/yield_rt | hio | 36.5 | tokio-mt | 42.7 | 1.2 |
+| timer/arm_cancel | hio | 44.4 | compio | 133.9 | 3 |
+| timer/fire_batch | - | - | compio | 316,373.5 | - |
+| timer/fire_batch_virtual | hio | 48,671.1 | tokio-ct | 474,297 | 9.7 |
+| timer/timeout_ready | hio | 6.3 | compio | 7.1 | 1.1 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 158,813.3 | tokio | 1,154,853.7 | 7.3 |
-| spawn/blocking_round | hio | 36,491.3 | tokio | 108,557.5 | 3 |
-| spawn/done | hio | 67.2 | tokio-ct | 292.5 | 4.4 |
-| spawn/many_batch | hio | 2,779.8 | monoio | 5,545.2 | 2 |
-| spawn/remote_wake | hio-mesh | 187,419.8 | - | - | - |
-| spawn/yield_rt | hio | 27.7 | tokio-mt | 71.1 | 2.6 |
-| timer/arm_cancel | hio | 36.3 | compio | 108.8 | 3 |
-| timer/fire_batch | - | - | compio | 84,167.4 | - |
-| timer/fire_batch_virtual | hio | 47,166.1 | tokio-ct | 654,576 | 13.9 |
-| timer/timeout_ready | hio | 5.3 | compio | 5.7 | 1.1 |
+| spawn/blocking_batch64 | hio | 311,458.5 | tokio | 979,943.7 | 3.1 |
+| spawn/blocking_round | hio | 16,111.1 | tokio | 42,022.1 | 2.6 |
+| spawn/done | hio | 62 | tokio-ct | 317.2 | 5.1 |
+| spawn/many_batch | hio | 3,094.8 | monoio | 7,372.9 | 2.4 |
+| spawn/remote_wake | hio-mesh | 40,927.5 | - | - | - |
+| spawn/yield_rt | hio | 25.9 | tokio-mt | 58.8 | 2.3 |
+| timer/arm_cancel | hio | 36.5 | compio | 101.2 | 2.8 |
+| timer/fire_batch | - | - | compio | 72,644.8 | - |
+| timer/fire_batch_virtual | hio | 48,201.3 | tokio-ct | 1,136,207 | 23.6 |
+| timer/timeout_ready | hio | 5 | compio | 5.3 | 1.1 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| spawn/blocking_batch64 | hio | 111,731.4 | tokio | 539,960.9 | 4.8 |
+| spawn/blocking_round | hio | 23,835.2 | tokio | 36,852.2 | 1.5 |
+| spawn/done | hio | 79 | monoio | 155.3 | 2 |
+| spawn/many_batch | hio | 2,978.4 | monoio | 4,104.6 | 1.4 |
+| spawn/remote_wake | hio-mesh | 38,308.9 | - | - | - |
+| spawn/yield_rt | hio | 22.8 | tokio-mt | 33.1 | 1.4 |
+| timer/arm_cancel | hio | 28.2 | compio | 105.3 | 3.7 |
+| timer/fire_batch | - | - | compio | 73,356.7 | - |
+| timer/fire_batch_virtual | hio | 34,397.4 | tokio-ct | 373,027.8 | 10.8 |
+| timer/timeout_ready | hio | 5.2 | compio | 5.5 | 1.1 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -120,6 +103,23 @@
 | timer/fire_batch | - | - | smol | 183,341.6 | - |
 | timer/fire_batch_virtual | hio | 440,711.8 | tokio-ct | 4,118,373.6 | 9.3 |
 | timer/timeout_ready | hio | 19.6 | tokio-ct | 329 | 16.7 |
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| spawn/blocking_batch64 | hio | 158,813.3 | tokio | 1,154,853.7 | 7.3 |
+| spawn/blocking_round | hio | 36,491.3 | tokio | 108,557.5 | 3 |
+| spawn/done | hio | 67.2 | tokio-ct | 292.5 | 4.4 |
+| spawn/many_batch | hio | 2,779.8 | monoio | 5,545.2 | 2 |
+| spawn/remote_wake | hio-mesh | 187,419.8 | - | - | - |
+| spawn/yield_rt | hio | 27.7 | tokio-mt | 71.1 | 2.6 |
+| timer/arm_cancel | hio | 36.3 | compio | 108.8 | 3 |
+| timer/fire_batch | - | - | compio | 84,167.4 | - |
+| timer/fire_batch_virtual | hio | 47,166.1 | tokio-ct | 654,576 | 13.9 |
+| timer/timeout_ready | hio | 5.3 | compio | 5.7 | 1.1 |
 
 ### macOS aarch64
 

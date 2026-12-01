@@ -1,6 +1,6 @@
 use std::{
   cell::{Cell, RefCell},
-  mem::{forget, take},
+  mem::{forget, replace, take},
   os::fd::{OwnedFd, RawFd},
   rc::Rc,
 };
@@ -19,6 +19,25 @@ impl SharedFd {
   #[inline]
   pub(crate) fn as_raw_fd(&self) -> RawFd {
     self.raw
+  }
+
+  /// Wraps a slot reference retained by the caller inside an active `DriverInner` borrow.
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+  #[inline]
+  pub(crate) fn new_retained(driver: Weak<RefCell<DriverInner>>, slot: u32, raw: RawFd) -> Self {
+    Self { driver, slot, raw }
+  }
+
+  /// Releases this reference inside an active `DriverInner` borrow and clears the slot
+  /// so [`Drop`] skips a second driver borrow.
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+  #[inline]
+  pub(crate) fn take_release_in(&mut self, inner: &mut DriverInner) -> Option<OwnedFd> {
+    let slot = replace(&mut self.slot, NO_FD_SLOT);
+    if slot == NO_FD_SLOT {
+      return None;
+    }
+    inner.release_fd(slot)
   }
 
   /// Slot of the descriptor entry.
@@ -287,6 +306,9 @@ pub(crate) fn drain_pending_fd_release() {
 
 impl Drop for SharedFd {
   fn drop(&mut self) {
+    if self.slot == NO_FD_SLOT {
+      return;
+    }
     let Some(rc) = self.driver.upgrade() else {
       // The loop and its table are gone, so the descriptor is already closed.
       return;

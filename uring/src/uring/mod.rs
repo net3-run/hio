@@ -259,8 +259,12 @@ pub struct UringDriver {
   inotify: OnceCell<Rc<InotifyMux>>,
   /// Waker scratch reused across turns without taking the inner `RefCell`.
   waker_buf_li: Cell<Vec<Waker>>,
+  /// Cached `waker_buf_li.capacity() > SCRATCH_KEEP` to avoid swapping in `has_dirty_reclaim`.
+  waker_buf_dirty: Cell<bool>,
   /// Deferred-token scratch reused across turns without taking the inner `RefCell`.
   release_raw_buf_li: Cell<Vec<Box<dyn Any>>>,
+  /// Cached `release_raw_buf_li.capacity() > SCRATCH_KEEP` to avoid swapping in `has_dirty_reclaim`.
+  release_raw_dirty: Cell<bool>,
 }
 
 impl UringDriver {
@@ -373,7 +377,9 @@ impl UringDriver {
       #[cfg(feature = "watch")]
       inotify: OnceCell::new(),
       waker_buf_li: Cell::new(Vec::new()),
+      waker_buf_dirty: Cell::new(false),
       release_raw_buf_li: Cell::new(Vec::new()),
+      release_raw_dirty: Cell::new(false),
     });
     // A busy-poll request implies NAPI, and an explicit `napi` flag registers
     // it on its own. A kernel that rejects the command leaves the loop on the
@@ -616,20 +622,20 @@ impl UringDriver {
     wake_task_li(&mut waker_li);
     release_raw_li.clear();
     let prev_waker = self.waker_buf_li.take();
-    self
-      .waker_buf_li
-      .set(if prev_waker.capacity() > waker_li.capacity() {
-        prev_waker
-      } else {
-        waker_li
-      });
+    let waker = if prev_waker.capacity() > waker_li.capacity() {
+      prev_waker
+    } else {
+      waker_li
+    };
+    self.waker_buf_dirty.set(waker.capacity() > SCRATCH_KEEP);
+    self.waker_buf_li.set(waker);
     let prev_raw = self.release_raw_buf_li.take();
-    self
-      .release_raw_buf_li
-      .set(if prev_raw.capacity() > release_raw_li.capacity() {
-        prev_raw
-      } else {
-        release_raw_li
-      });
+    let raw = if prev_raw.capacity() > release_raw_li.capacity() {
+      prev_raw
+    } else {
+      release_raw_li
+    };
+    self.release_raw_dirty.set(raw.capacity() > SCRATCH_KEEP);
+    self.release_raw_buf_li.set(raw);
   }
 }

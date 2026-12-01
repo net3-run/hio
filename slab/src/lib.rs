@@ -19,7 +19,9 @@ mod waker;
 mod weak_hook;
 
 pub use gen_slab::GenSlab;
-pub use guard::{BufRawGuard, RawGuard};
+pub use guard::{
+  BatchMutRawGuard, BatchRawGuard, BufRawGuard, RawGuard, VecMutRawGuard, VecRawGuard,
+};
 pub use list::{DrainGuard, IntrusiveList, LinkNode, LinkTarget};
 pub use paged::{Page, PagedSlab, SLOT_PER_PAGE};
 pub use ready_key::{GEN_MAX, READY_PER_SEG, ReadyKey};

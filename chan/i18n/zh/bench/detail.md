@@ -1,55 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| chan/async_spsc_b100 | hio-chan | 55.2 | crossfire | 37.6 | 0.7 |
-| chan/mpmc16_b100 | hio-chan | 264.1 | crossfire | 273.6 | 1 |
-| chan/mpmc16_unbounded | hio-chan | 65.7 | crossbeam | 94.4 | 1.4 |
-| chan/mpmc2_b100 | hio-chan | 157.1 | crossbeam | 233.7 | 1.5 |
-| chan/mpmc2_unbounded | hio-chan | 106.7 | kanal | 32.3 | 0.3 |
-| chan/mpmc4_b100 | hio-chan | 251.3 | crossfire | 304.2 | 1.2 |
-| chan/mpmc4_unbounded | hio-chan | 86.7 | kanal | 32.3 | 0.4 |
-| chan/mpmc8_b100 | hio-chan | 270.9 | crossfire | 292.1 | 1.1 |
-| chan/mpmc8_unbounded | hio-chan | 68.2 | kanal | 39.7 | 0.6 |
-| chan/mpsc1_b100 | hio-chan | 280.1 | crossfire | 75.9 | 0.3 |
-| chan/mpsc1_unbounded | hio-chan | 55.9 | kanal | 32.9 | 0.6 |
-| chan/mpsc16_b100 | hio-chan | 348.1 | crossfire | 199.5 | 0.6 |
-| chan/mpsc16_unbounded | hio-chan | 17.3 | kanal | 33.6 | 1.9 |
-| chan/mpsc2_b100 | hio-chan | 305.3 | crossfire | 140 | 0.5 |
-| chan/mpsc2_unbounded | hio-chan | 12.8 | kanal | 33.3 | 2.6 |
-| chan/mpsc4_b100 | hio-chan | 287.1 | crossfire | 177.2 | 0.6 |
-| chan/mpsc4_unbounded | hio-chan | 13.1 | kanal | 33.5 | 2.6 |
-| chan/mpsc8_b100 | hio-chan | 326.9 | crossfire | 183 | 0.6 |
-| chan/mpsc8_unbounded | hio-chan | 14.9 | kanal | 36.3 | 2.4 |
-| chan/multiplex4 | hio-chan | 37.3 | crossfire | 53.1 | 1.4 |
-| chan/oneshot_rt | hio-chan | 373.3 | crossfire | 347.6 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 60.9 | kanal | 51.5 | 0.8 |
-| chan/rt_mpsc4_b100 | hio-chan | 62.4 | kanal | 48.7 | 0.8 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 51.8 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 36.3 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 226.3 | kanal | 140.2 | 0.6 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 2,030.2 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 43.7 | kanal | 61.4 | 1.4 |
-| chan/rt_oneshot | hio-chan | 165.8 | tokio | 358.8 | 2.2 |
-| chan/rt_select4_rr | hio-chan | 118.3 | kanal | 61.6 | 0.5 |
-| chan/rt_select4_typed_rr | hio-chan | 114.9 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 53 | crossfire | 39.9 | 0.8 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 40.1 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 29.9 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 180.3 | kanal | 124.6 | 0.7 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 2,033.9 | - | - | - |
-| chan/select4_bias | hio-chan | 121.8 | crossfire | 84.5 | 0.7 |
-| chan/select4_rand | hio-chan | 168.9 | crossfire | 111.8 | 0.7 |
-| chan/select4_rr | hio-chan | 175.6 | crossfire | 93.3 | 0.5 |
-| chan/spsc_b100 | hio-chan | 34.7 | crossfire | 95 | 2.7 |
-| chan/spsc_one | hio-chan | 347.2 | crossbeam | 747.7 | 2.2 |
-| chan/spsc_unbounded | hio-chan | 13.1 | kanal | 33.3 | 2.5 |
-| chan/wg10k | hio-chan-inline | 94,000.2 | crossfire-inline | 135,719.9 | 1.4 |
-
 #### Linux x86_64 · 8 核
 
 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -90,6 +40,47 @@
 | chan/spsc_one | hio-chan | 408 | crossbeam | 177.5 | 0.4 |
 | chan/spsc_unbounded | hio-chan | 17.1 | kanal | 19.3 | 1.1 |
 | chan/wg10k | hio-chan-inline | 55,191 | crossfire-inline | 57,493.3 | 1 |
+
+#### Linux x86_64 · 4 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| chan/async_spsc_b100 | hio-chan | 27.6 | crossfire | 22.7 | 0.8 |
+| chan/mpmc16_b100 | hio-chan | 53.2 | crossfire | 20.6 | 0.4 |
+| chan/mpmc16_unbounded | hio-chan | 18.6 | kanal | 31.3 | 1.7 |
+| chan/mpmc2_b100 | hio-chan | 41.8 | crossfire | 18.4 | 0.4 |
+| chan/mpmc2_unbounded | hio-chan | 16.7 | crossfire | 17.8 | 1.1 |
+| chan/mpmc4_b100 | hio-chan | 51 | crossfire | 25 | 0.5 |
+| chan/mpmc4_unbounded | hio-chan | 16.8 | kanal | 23 | 1.4 |
+| chan/mpmc8_b100 | hio-chan | 50.4 | crossfire | 20.7 | 0.4 |
+| chan/mpmc8_unbounded | hio-chan | 18.4 | kanal | 26.5 | 1.4 |
+| chan/mpsc1_b100 | hio-chan | 57 | crossbeam | 25.2 | 0.4 |
+| chan/mpsc1_unbounded | hio-chan | 28.7 | crossfire | 19.1 | 0.7 |
+| chan/mpsc16_b100 | hio-chan | 321.4 | crossbeam | 26.5 | 0.1 |
+| chan/mpsc16_unbounded | hio-chan | 23 | kanal | 23.2 | 1 |
+| chan/mpsc2_b100 | hio-chan | 65.1 | crossbeam | 23 | 0.4 |
+| chan/mpsc2_unbounded | hio-chan | 64.3 | crossfire | 18.7 | 0.3 |
+| chan/mpsc4_b100 | hio-chan | 77.7 | crossbeam | 25.8 | 0.3 |
+| chan/mpsc4_unbounded | hio-chan | 25.2 | crossfire | 19.1 | 0.8 |
+| chan/mpsc8_b100 | hio-chan | 204.9 | crossbeam | 27.2 | 0.1 |
+| chan/mpsc8_unbounded | hio-chan | 23.6 | crossbeam | 19.9 | 0.8 |
+| chan/multiplex4 | hio-chan | 26.8 | crossfire | 15.4 | 0.6 |
+| chan/oneshot_rt | hio-chan | 294.2 | crossfire | 282.3 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 37.2 | kanal | 31.7 | 0.9 |
+| chan/rt_mpsc4_b100 | hio-chan | 32.8 | crossfire | 27 | 0.8 |
+| chan/rt_multiplex4 | hio-chan | 32.1 | tokio | 77.9 | 2.4 |
+| chan/rt_oneshot | hio-chan | 174.9 | tokio | 284 | 1.6 |
+| chan/rt_select4_rr | hio-chan | 67.5 | kanal | 77.3 | 1.1 |
+| chan/rt_spsc_b100 | hio-chan | 28.8 | crossfire | 23.2 | 0.8 |
+| chan/select4_bias | hio-chan | 91.5 | crossfire | 75.6 | 0.8 |
+| chan/select4_rand | hio-chan | 142.3 | crossfire | 34.3 | 0.2 |
+| chan/select4_rr | hio-chan | 155.2 | crossfire | 24.7 | 0.2 |
+| chan/spsc_b100 | hio-chan | 16.2 | crossbeam | 26.2 | 1.6 |
+| chan/spsc_one | hio-chan | 111.7 | kanal | 110.4 | 1 |
+| chan/spsc_unbounded | hio-chan | 15.2 | kanal | 20.5 | 1.4 |
+| chan/wg10k | hio-chan-inline | 52,400.2 | crossfire-inline | 55,482.8 | 1.1 |
 
 #### Linux x86_64 · 8 核
 
@@ -147,40 +138,49 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| chan/async_spsc_b100 | hio-chan | 27.6 | crossfire | 22.7 | 0.8 |
-| chan/mpmc16_b100 | hio-chan | 53.2 | crossfire | 20.6 | 0.4 |
-| chan/mpmc16_unbounded | hio-chan | 18.6 | kanal | 31.3 | 1.7 |
-| chan/mpmc2_b100 | hio-chan | 41.8 | crossfire | 18.4 | 0.4 |
-| chan/mpmc2_unbounded | hio-chan | 16.7 | crossfire | 17.8 | 1.1 |
-| chan/mpmc4_b100 | hio-chan | 51 | crossfire | 25 | 0.5 |
-| chan/mpmc4_unbounded | hio-chan | 16.8 | kanal | 23 | 1.4 |
-| chan/mpmc8_b100 | hio-chan | 50.4 | crossfire | 20.7 | 0.4 |
-| chan/mpmc8_unbounded | hio-chan | 18.4 | kanal | 26.5 | 1.4 |
-| chan/mpsc1_b100 | hio-chan | 57 | crossbeam | 25.2 | 0.4 |
-| chan/mpsc1_unbounded | hio-chan | 28.7 | crossfire | 19.1 | 0.7 |
-| chan/mpsc16_b100 | hio-chan | 321.4 | crossbeam | 26.5 | 0.1 |
-| chan/mpsc16_unbounded | hio-chan | 23 | kanal | 23.2 | 1 |
-| chan/mpsc2_b100 | hio-chan | 65.1 | crossbeam | 23 | 0.4 |
-| chan/mpsc2_unbounded | hio-chan | 64.3 | crossfire | 18.7 | 0.3 |
-| chan/mpsc4_b100 | hio-chan | 77.7 | crossbeam | 25.8 | 0.3 |
-| chan/mpsc4_unbounded | hio-chan | 25.2 | crossfire | 19.1 | 0.8 |
-| chan/mpsc8_b100 | hio-chan | 204.9 | crossbeam | 27.2 | 0.1 |
-| chan/mpsc8_unbounded | hio-chan | 23.6 | crossbeam | 19.9 | 0.8 |
-| chan/multiplex4 | hio-chan | 26.8 | crossfire | 15.4 | 0.6 |
-| chan/oneshot_rt | hio-chan | 294.2 | crossfire | 282.3 | 1 |
-| chan/rt_mpmc4_b100 | hio-chan | 37.2 | kanal | 31.7 | 0.9 |
-| chan/rt_mpsc4_b100 | hio-chan | 32.8 | crossfire | 27 | 0.8 |
-| chan/rt_multiplex4 | hio-chan | 32.1 | tokio | 77.9 | 2.4 |
-| chan/rt_oneshot | hio-chan | 174.9 | tokio | 284 | 1.6 |
-| chan/rt_select4_rr | hio-chan | 67.5 | kanal | 77.3 | 1.1 |
-| chan/rt_spsc_b100 | hio-chan | 28.8 | crossfire | 23.2 | 0.8 |
-| chan/select4_bias | hio-chan | 91.5 | crossfire | 75.6 | 0.8 |
-| chan/select4_rand | hio-chan | 142.3 | crossfire | 34.3 | 0.2 |
-| chan/select4_rr | hio-chan | 155.2 | crossfire | 24.7 | 0.2 |
-| chan/spsc_b100 | hio-chan | 16.2 | crossbeam | 26.2 | 1.6 |
-| chan/spsc_one | hio-chan | 111.7 | kanal | 110.4 | 1 |
-| chan/spsc_unbounded | hio-chan | 15.2 | kanal | 20.5 | 1.4 |
-| chan/wg10k | hio-chan-inline | 52,400.2 | crossfire-inline | 55,482.8 | 1.1 |
+| chan/async_spsc_b100 | hio-chan | 55.2 | crossfire | 37.6 | 0.7 |
+| chan/mpmc16_b100 | hio-chan | 264.1 | crossfire | 273.6 | 1 |
+| chan/mpmc16_unbounded | hio-chan | 65.7 | crossbeam | 94.4 | 1.4 |
+| chan/mpmc2_b100 | hio-chan | 157.1 | crossbeam | 233.7 | 1.5 |
+| chan/mpmc2_unbounded | hio-chan | 106.7 | kanal | 32.3 | 0.3 |
+| chan/mpmc4_b100 | hio-chan | 251.3 | crossfire | 304.2 | 1.2 |
+| chan/mpmc4_unbounded | hio-chan | 86.7 | kanal | 32.3 | 0.4 |
+| chan/mpmc8_b100 | hio-chan | 270.9 | crossfire | 292.1 | 1.1 |
+| chan/mpmc8_unbounded | hio-chan | 68.2 | kanal | 39.7 | 0.6 |
+| chan/mpsc1_b100 | hio-chan | 280.1 | crossfire | 75.9 | 0.3 |
+| chan/mpsc1_unbounded | hio-chan | 55.9 | kanal | 32.9 | 0.6 |
+| chan/mpsc16_b100 | hio-chan | 348.1 | crossfire | 199.5 | 0.6 |
+| chan/mpsc16_unbounded | hio-chan | 17.3 | kanal | 33.6 | 1.9 |
+| chan/mpsc2_b100 | hio-chan | 305.3 | crossfire | 140 | 0.5 |
+| chan/mpsc2_unbounded | hio-chan | 12.8 | kanal | 33.3 | 2.6 |
+| chan/mpsc4_b100 | hio-chan | 287.1 | crossfire | 177.2 | 0.6 |
+| chan/mpsc4_unbounded | hio-chan | 13.1 | kanal | 33.5 | 2.6 |
+| chan/mpsc8_b100 | hio-chan | 326.9 | crossfire | 183 | 0.6 |
+| chan/mpsc8_unbounded | hio-chan | 14.9 | kanal | 36.3 | 2.4 |
+| chan/multiplex4 | hio-chan | 37.3 | crossfire | 53.1 | 1.4 |
+| chan/oneshot_rt | hio-chan | 373.3 | crossfire | 347.6 | 0.9 |
+| chan/rt_mpmc4_b100 | hio-chan | 60.9 | kanal | 51.5 | 0.8 |
+| chan/rt_mpsc4_b100 | hio-chan | 62.4 | kanal | 48.7 | 0.8 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 51.8 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 36.3 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 226.3 | kanal | 140.2 | 0.6 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 2,030.2 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 43.7 | kanal | 61.4 | 1.4 |
+| chan/rt_oneshot | hio-chan | 165.8 | tokio | 358.8 | 2.2 |
+| chan/rt_select4_rr | hio-chan | 118.3 | kanal | 61.6 | 0.5 |
+| chan/rt_select4_typed_rr | hio-chan | 114.9 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 53 | crossfire | 39.9 | 0.8 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 40.1 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 29.9 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 180.3 | kanal | 124.6 | 0.7 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 2,033.9 | - | - | - |
+| chan/select4_bias | hio-chan | 121.8 | crossfire | 84.5 | 0.7 |
+| chan/select4_rand | hio-chan | 168.9 | crossfire | 111.8 | 0.7 |
+| chan/select4_rr | hio-chan | 175.6 | crossfire | 93.3 | 0.5 |
+| chan/spsc_b100 | hio-chan | 34.7 | crossfire | 95 | 2.7 |
+| chan/spsc_one | hio-chan | 347.2 | crossbeam | 747.7 | 2.2 |
+| chan/spsc_unbounded | hio-chan | 13.1 | kanal | 33.3 | 2.5 |
+| chan/wg10k | hio-chan-inline | 94,000.2 | crossfire-inline | 135,719.9 | 1.4 |
 
 #### Linux x86_64 · 8 核
 
@@ -188,92 +188,51 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| chan/async_spsc_b100 | hio-chan | 32.6 | crossfire | 24.9 | 0.8 |
-| chan/mpmc16_b100 | hio-chan | 219.5 | crossfire | 167.3 | 0.8 |
-| chan/mpmc16_unbounded | hio-chan | 62.2 | kanal | 33.7 | 0.5 |
-| chan/mpmc2_b100 | hio-chan | 103.8 | crossfire | 75.6 | 0.7 |
-| chan/mpmc2_unbounded | hio-chan | 61.9 | kanal | 20.5 | 0.3 |
-| chan/mpmc4_b100 | hio-chan | 164.6 | crossfire | 144.6 | 0.9 |
-| chan/mpmc4_unbounded | hio-chan | 89.3 | kanal | 22.5 | 0.3 |
-| chan/mpmc8_b100 | hio-chan | 201.9 | crossfire | 201 | 1 |
-| chan/mpmc8_unbounded | hio-chan | 63.2 | kanal | 27 | 0.4 |
-| chan/mpsc1_b100 | hio-chan | 184.6 | crossbeam | 44.1 | 0.2 |
-| chan/mpsc1_unbounded | hio-chan | 30.2 | kanal | 19.1 | 0.6 |
-| chan/mpsc16_b100 | hio-chan | 207.9 | crossfire | 184.4 | 0.9 |
-| chan/mpsc16_unbounded | hio-chan | 65.5 | kanal | 23.9 | 0.4 |
-| chan/mpsc2_b100 | hio-chan | 216.9 | crossbeam | 63.3 | 0.3 |
-| chan/mpsc2_unbounded | hio-chan | 88.1 | kanal | 25.1 | 0.3 |
-| chan/mpsc4_b100 | hio-chan | 182.9 | crossbeam | 125.5 | 0.7 |
-| chan/mpsc4_unbounded | hio-chan | 81.8 | kanal | 19.8 | 0.2 |
-| chan/mpsc8_b100 | hio-chan | 164.7 | crossfire | 203.5 | 1.2 |
-| chan/mpsc8_unbounded | hio-chan | 69.8 | kanal | 22.8 | 0.3 |
-| chan/multiplex4 | hio-chan | 26.4 | crossfire | 24.2 | 0.9 |
-| chan/oneshot_rt | hio-chan | 254.6 | crossfire | 225.1 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 38.6 | kanal | 33.2 | 0.9 |
-| chan/rt_mpsc4_b100 | hio-chan | 35.7 | crossfire | 29.1 | 0.8 |
-| chan/rt_multiplex4 | hio-chan | 36.9 | kanal | 47.4 | 1.3 |
-| chan/rt_oneshot | hio-chan | 162.6 | tokio | 243 | 1.5 |
-| chan/rt_select4_rr | hio-chan | 82.8 | kanal | 46.5 | 0.6 |
-| chan/rt_spsc_b100 | hio-chan | 33.1 | crossfire | 26.4 | 0.8 |
-| chan/select4_bias | hio-chan | 76 | crossfire | 112 | 1.5 |
-| chan/select4_rand | hio-chan | 195.3 | crossfire | 144.7 | 0.7 |
-| chan/select4_rr | hio-chan | 185.7 | crossfire | 131.6 | 0.7 |
-| chan/spsc_b100 | hio-chan | 20.1 | crossbeam | 58.2 | 2.9 |
-| chan/spsc_one | hio-chan | 401.9 | crossbeam | 207.9 | 0.5 |
-| chan/spsc_unbounded | hio-chan | 18.6 | kanal | 22 | 1.2 |
-| chan/wg10k | hio-chan-inline | 55,089.7 | crossfire-inline | 57,446.2 | 1 |
+| chan/async_spsc_b100 | hio-chan | 26 | crossfire | 23.5 | 0.9 |
+| chan/mpmc16_b100 | hio-chan | 223.1 | kanal | 184.4 | 0.8 |
+| chan/mpmc16_unbounded | hio-chan | 20.9 | crossfire | 34.3 | 1.6 |
+| chan/mpmc2_b100 | hio-chan | 135.5 | crossfire | 74.7 | 0.6 |
+| chan/mpmc2_unbounded | hio-chan | 72.9 | kanal | 23 | 0.3 |
+| chan/mpmc4_b100 | hio-chan | 185.2 | crossfire | 152.5 | 0.8 |
+| chan/mpmc4_unbounded | hio-chan | 40.9 | kanal | 27.9 | 0.7 |
+| chan/mpmc8_b100 | hio-chan | 214.7 | kanal | 190.7 | 0.9 |
+| chan/mpmc8_unbounded | hio-chan | 22 | kanal | 28 | 1.3 |
+| chan/mpsc1_b100 | hio-chan | 90.6 | crossbeam | 35.7 | 0.4 |
+| chan/mpsc1_unbounded | hio-chan | 25.4 | kanal | 21.1 | 0.8 |
+| chan/mpsc16_b100 | hio-chan | 113 | crossfire | 175.7 | 1.6 |
+| chan/mpsc16_unbounded | hio-chan | 9.1 | crossfire | 24.6 | 2.7 |
+| chan/mpsc2_b100 | hio-chan | 92.8 | crossbeam | 69.9 | 0.8 |
+| chan/mpsc2_unbounded | hio-chan | 9.7 | kanal | 23.1 | 2.4 |
+| chan/mpsc4_b100 | hio-chan | 83.4 | crossbeam | 154.5 | 1.9 |
+| chan/mpsc4_unbounded | hio-chan | 8.8 | crossfire | 22.3 | 2.5 |
+| chan/mpsc8_b100 | hio-chan | 87.5 | crossbeam | 201.5 | 2.3 |
+| chan/mpsc8_unbounded | hio-chan | 8.1 | kanal | 24.3 | 3 |
+| chan/multiplex4 | hio-chan | 20.1 | crossfire | 22.4 | 1.1 |
+| chan/oneshot_rt | hio-chan | 227.7 | crossfire | 224.1 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 32.5 | kanal | 30.4 | 0.9 |
+| chan/rt_mpsc4_b100 | hio-chan | 25.2 | crossfire | 28.6 | 1.1 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 25.3 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 18.1 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 161.9 | kanal | 81.8 | 0.5 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 678 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 25.1 | kanal | 48 | 1.9 |
+| chan/rt_oneshot | hio-chan | 115.3 | tokio | 231.1 | 2 |
+| chan/rt_select4_rr | hio-chan | 57 | kanal | 49.5 | 0.9 |
+| chan/rt_select4_typed_rr | hio-chan | 58.3 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 19.2 | crossfire | 23.5 | 1.2 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 19.1 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 13.3 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 122 | kanal | 65.4 | 0.5 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 605.5 | - | - | - |
+| chan/select4_bias | hio-chan | 65.6 | crossfire | 87.8 | 1.3 |
+| chan/select4_rand | hio-chan | 152.4 | crossfire | 144.1 | 0.9 |
+| chan/select4_rr | hio-chan | 118.4 | crossfire | 144.4 | 1.2 |
+| chan/spsc_b100 | hio-chan | 32 | crossbeam | 42.5 | 1.3 |
+| chan/spsc_one | hio-chan | 437.3 | crossbeam | 256.1 | 0.6 |
+| chan/spsc_unbounded | hio-chan | 16.4 | kanal | 20.5 | 1.3 |
+| chan/wg10k | hio-chan-inline | 55,120.3 | crossfire-inline | 57,581.2 | 1 |
 
 ### Linux aarch64
-
-#### Linux aarch64 · 6 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| chan/async_spsc_b100 | hio-chan | 86.6 | crossfire | 34.1 | 0.4 |
-| chan/mpmc16_b100 | hio-chan | 360.1 | crossbeam | 114.8 | 0.3 |
-| chan/mpmc16_unbounded | hio-chan | 43.2 | crossbeam | 35.5 | 0.8 |
-| chan/mpmc2_b100 | hio-chan | 98.5 | crossfire | 128.9 | 1.3 |
-| chan/mpmc2_unbounded | hio-chan | 48.7 | crossbeam | 38.9 | 0.8 |
-| chan/mpmc4_b100 | hio-chan | 125 | crossbeam | 128 | 1 |
-| chan/mpmc4_unbounded | hio-chan | 58.1 | crossbeam | 35.9 | 0.6 |
-| chan/mpmc8_b100 | hio-chan | 249.2 | crossfire | 129 | 0.5 |
-| chan/mpmc8_unbounded | hio-chan | 43.4 | crossbeam | 38.6 | 0.9 |
-| chan/mpsc1_b100 | hio-chan | 277.2 | crossfire | 253 | 0.9 |
-| chan/mpsc1_unbounded | hio-chan | 32.9 | crossfire | 49.5 | 1.5 |
-| chan/mpsc16_b100 | hio-chan | 608.6 | crossbeam | 211.7 | 0.3 |
-| chan/mpsc16_unbounded | hio-chan | 14.4 | crossfire | 39.7 | 2.8 |
-| chan/mpsc2_b100 | hio-chan | 330.4 | crossbeam | 143.7 | 0.4 |
-| chan/mpsc2_unbounded | hio-chan | 17 | crossfire | 37.9 | 2.2 |
-| chan/mpsc4_b100 | hio-chan | 334 | crossbeam | 204.9 | 0.6 |
-| chan/mpsc4_unbounded | hio-chan | 12.1 | crossfire | 35.1 | 2.9 |
-| chan/mpsc8_b100 | hio-chan | 355.3 | crossbeam | 210.9 | 0.6 |
-| chan/mpsc8_unbounded | hio-chan | 17.1 | crossfire | 39 | 2.3 |
-| chan/multiplex4 | hio-chan | 59.5 | crossfire | 35.2 | 0.6 |
-| chan/oneshot_rt | hio-chan | 382 | crossfire | 333.1 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 102.2 | kanal | 52.7 | 0.5 |
-| chan/rt_mpsc4_b100 | hio-chan | 89.7 | crossfire | 50.4 | 0.6 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 57.4 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 44.3 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 284.4 | kanal | 142.5 | 0.5 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 1,848.8 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 58.3 | kanal | 75.4 | 1.3 |
-| chan/rt_oneshot | hio-chan | 193.5 | tokio | 369.5 | 1.9 |
-| chan/rt_select4_rr | hio-chan | 118.6 | kanal | 71.8 | 0.6 |
-| chan/rt_select4_typed_rr | hio-chan | 149.1 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 77.9 | crossfire | 34.6 | 0.4 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 46.5 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 39.1 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 226.2 | kanal | 128.8 | 0.6 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 1,661.1 | - | - | - |
-| chan/select4_bias | hio-chan | 155.1 | crossfire | 182.1 | 1.2 |
-| chan/select4_rand | hio-chan | 92.9 | crossfire | 111.7 | 1.2 |
-| chan/select4_rr | hio-chan | 109.7 | crossfire | 133.9 | 1.2 |
-| chan/spsc_b100 | hio-chan | 487.6 | crossbeam | 181.6 | 0.4 |
-| chan/spsc_one | hio-chan | 1,566.7 | kanal | 2,427.1 | 1.5 |
-| chan/spsc_unbounded | hio-chan | 38.8 | crossfire | 49.7 | 1.3 |
-| chan/wg10k | hio-chan-inline | 80,195.3 | crossfire-inline | 100,849.6 | 1.3 |
 
 #### Linux aarch64 · 1 核
 
@@ -324,6 +283,56 @@
 | chan/spsc_one | hio-chan | 15,547.1 | kanal | 4,690.5 | 0.3 |
 | chan/spsc_unbounded | hio-chan | 119.1 | kanal | 156.5 | 1.3 |
 | chan/wg10k | hio-chan-inline | 232,197.5 | crossfire-inline | 296,100.4 | 1.3 |
+
+#### Linux aarch64 · 6 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| chan/async_spsc_b100 | hio-chan | 86.6 | crossfire | 34.1 | 0.4 |
+| chan/mpmc16_b100 | hio-chan | 360.1 | crossbeam | 114.8 | 0.3 |
+| chan/mpmc16_unbounded | hio-chan | 43.2 | crossbeam | 35.5 | 0.8 |
+| chan/mpmc2_b100 | hio-chan | 98.5 | crossfire | 128.9 | 1.3 |
+| chan/mpmc2_unbounded | hio-chan | 48.7 | crossbeam | 38.9 | 0.8 |
+| chan/mpmc4_b100 | hio-chan | 125 | crossbeam | 128 | 1 |
+| chan/mpmc4_unbounded | hio-chan | 58.1 | crossbeam | 35.9 | 0.6 |
+| chan/mpmc8_b100 | hio-chan | 249.2 | crossfire | 129 | 0.5 |
+| chan/mpmc8_unbounded | hio-chan | 43.4 | crossbeam | 38.6 | 0.9 |
+| chan/mpsc1_b100 | hio-chan | 277.2 | crossfire | 253 | 0.9 |
+| chan/mpsc1_unbounded | hio-chan | 32.9 | crossfire | 49.5 | 1.5 |
+| chan/mpsc16_b100 | hio-chan | 608.6 | crossbeam | 211.7 | 0.3 |
+| chan/mpsc16_unbounded | hio-chan | 14.4 | crossfire | 39.7 | 2.8 |
+| chan/mpsc2_b100 | hio-chan | 330.4 | crossbeam | 143.7 | 0.4 |
+| chan/mpsc2_unbounded | hio-chan | 17 | crossfire | 37.9 | 2.2 |
+| chan/mpsc4_b100 | hio-chan | 334 | crossbeam | 204.9 | 0.6 |
+| chan/mpsc4_unbounded | hio-chan | 12.1 | crossfire | 35.1 | 2.9 |
+| chan/mpsc8_b100 | hio-chan | 355.3 | crossbeam | 210.9 | 0.6 |
+| chan/mpsc8_unbounded | hio-chan | 17.1 | crossfire | 39 | 2.3 |
+| chan/multiplex4 | hio-chan | 59.5 | crossfire | 35.2 | 0.6 |
+| chan/oneshot_rt | hio-chan | 382 | crossfire | 333.1 | 0.9 |
+| chan/rt_mpmc4_b100 | hio-chan | 102.2 | kanal | 52.7 | 0.5 |
+| chan/rt_mpsc4_b100 | hio-chan | 89.7 | crossfire | 50.4 | 0.6 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 57.4 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 44.3 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 284.4 | kanal | 142.5 | 0.5 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 1,848.8 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 58.3 | kanal | 75.4 | 1.3 |
+| chan/rt_oneshot | hio-chan | 193.5 | tokio | 369.5 | 1.9 |
+| chan/rt_select4_rr | hio-chan | 118.6 | kanal | 71.8 | 0.6 |
+| chan/rt_select4_typed_rr | hio-chan | 149.1 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 77.9 | crossfire | 34.6 | 0.4 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 46.5 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 39.1 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 226.2 | kanal | 128.8 | 0.6 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 1,661.1 | - | - | - |
+| chan/select4_bias | hio-chan | 155.1 | crossfire | 182.1 | 1.2 |
+| chan/select4_rand | hio-chan | 92.9 | crossfire | 111.7 | 1.2 |
+| chan/select4_rr | hio-chan | 109.7 | crossfire | 133.9 | 1.2 |
+| chan/spsc_b100 | hio-chan | 487.6 | crossbeam | 181.6 | 0.4 |
+| chan/spsc_one | hio-chan | 1,566.7 | kanal | 2,427.1 | 1.5 |
+| chan/spsc_unbounded | hio-chan | 38.8 | crossfire | 49.7 | 1.3 |
+| chan/wg10k | hio-chan-inline | 80,195.3 | crossfire-inline | 100,849.6 | 1.3 |
 
 ### macOS aarch64
 

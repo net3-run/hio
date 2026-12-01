@@ -178,18 +178,17 @@ impl TlsCore {
   /// Leases the ciphertext block and empties the window.
   ///
   /// Returns the block, the offset its live span starts at and the offset the
-  /// transport writes new ciphertext at. Live bytes compact to the front only
-  /// when the block is full; with free tail room the fill reads straight after
-  /// them, which saves the per-record memmove of a steady large-record stream.
-  /// `None` means the machine no longer runs in userspace and therefore owns
-  /// no window.
+  /// transport writes new ciphertext at. Live bytes compact to the front when
+  /// the block is full or less than 25% tail room remains, keeping full reads
+  /// available without moving bytes on every small record. `None` means the
+  /// machine no longer runs in userspace and therefore owns no window.
   pub(super) fn take_window(&mut self) -> Result<Option<RxWindow>> {
     let Some(TlsState::User(user)) = self.state.as_mut() else {
       return Ok(None);
     };
     if user.rx_pos > 0
       && let Some(buf) = user.rx_buf.as_mut()
-      && user.rx_len == buf.cap()
+      && buf.cap() - user.rx_len < buf.cap() / 4
     {
       let len = buf.len();
       buf.as_mut_slice().copy_within(user.rx_pos..len, 0);
@@ -629,8 +628,6 @@ pub(super) enum Step {
   /// Encrypted application records ready to transmit, with the plaintext count
   /// they consumed.
   Record(PooledBuf, usize),
-  /// Two ciphertext blocks holding consecutive records, transmitted together.
-  RecordPair(PooledBuf, PooledBuf, usize),
   /// The machine advanced; run another step.
   Again,
   /// Decrypted bytes were copied to the caller's destination.

@@ -1,16 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 90,421.4 | tokio-rustls | 88,476.3 | 1 |
-| tls/handshake_full | hio | 798,198.7 | tokio-rustls | 757,245.5 | 0.9 |
-| tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
-| tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
-
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -21,17 +10,6 @@
 | tls/handshake_full | hio | 588,575.8 | tokio-rustls | 525,741.3 | 0.9 |
 | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
 | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 576,524.6 | tokio-rustls | 603,778.6 | 1 |
-| tls/handshake_full | hio | 4,718,163.8 | tokio-rustls | 3,497,134.2 | 0.7 |
-| tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
-| tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
 #### Linux x86_64 · 4 核
 
@@ -50,23 +28,34 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 62,333.4 | tokio-rustls | 77,234 | 1.2 |
-| tls/handshake_full | hio | 575,420.9 | tokio-rustls | 552,670.1 | 1 |
-| tls/handshake_resume | hio | 586,453.2 | tokio-rustls | 547,423.8 | 0.9 |
-| tls/pipe_64k | hio | 14,445,579 | tokio-rustls | 220,429,330 | 15.3 |
+| tls/echo_4k | hio | 576,524.6 | tokio-rustls | 603,778.6 | 1 |
+| tls/handshake_full | hio | 4,718,163.8 | tokio-rustls | 3,497,134.2 | 0.7 |
+| tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
+| tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 219,129.6 | tokio-rustls | 203,016.5 | 0.9 |
-| tls/handshake_full | hio | 1,849,388.8 | tokio-rustls | 2,113,923.7 | 1.1 |
-| tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
-| tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
+| tls/echo_4k | hio | 90,421.4 | tokio-rustls | 88,476.3 | 1 |
+| tls/handshake_full | hio | 798,198.7 | tokio-rustls | 757,245.5 | 0.9 |
+| tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
+| tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| tls/echo_4k | hio | 59,605.5 | tokio-rustls | 59,101 | 1 |
+| tls/handshake_full | hio | 589,267.1 | tokio-rustls | 534,098.5 | 0.9 |
+| tls/handshake_resume | hio | 637,705.1 | tokio-rustls | 540,674.1 | 0.8 |
+| tls/pipe_64k | hio | 19,758,819 | tokio-rustls | 14,441,143 | 0.7 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -78,6 +67,17 @@
 | tls/handshake_full | hio | 3,085,408 | tokio-rustls | 2,808,626.3 | 0.9 |
 | tls/handshake_resume | hio | 3,146,612.8 | tokio-rustls | 2,862,447.9 | 0.9 |
 | tls/pipe_64k | hio | 142,944,167 | tokio-rustls | 110,987,031 | 0.8 |
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| tls/echo_4k | hio | 219,129.6 | tokio-rustls | 203,016.5 | 0.9 |
+| tls/handshake_full | hio | 1,849,388.8 | tokio-rustls | 2,113,923.7 | 1.1 |
+| tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
+| tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
 
 ### macOS aarch64
 

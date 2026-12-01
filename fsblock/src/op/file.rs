@@ -15,6 +15,7 @@ use hio_posix::{
   },
   guard::{check_raw_fd, set_cloexec},
 };
+use hio_slab::{BufRawGuard, VecMutRawGuard, VecRawGuard};
 use hio_trait::{
   Advise, BufResult, FileStat, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw,
   IoVecBuf, IoVecBufMut, OpenOpt, PathView, SyncMode,
@@ -25,7 +26,6 @@ use libc::{F_RDLCK, F_UNLCK, F_WRLCK, c_int, c_short, fstat, ftruncate, off_t};
 use super::host::{FsBlockHost, IOV_CAP, TXT_OPEN_NO_FD, file_target, run_fd_blocking};
 use crate::{
   file::BlockFile,
-  guard::{BufGuard, VecGuard, VecMutGuard},
   pool::{FsOp, FsOutcome, INLINE_IOV_CAP},
 };
 
@@ -129,14 +129,16 @@ where
     // offered only its representable prefix and the caller sees a short read.
     let len = cap.min(MAX_RW_LEN);
     let (raw, ptr, _cap) = buf.into_raw_mut();
-    let guard = BufGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_mut` call and is un-restored.
+    let guard = unsafe { BufRawGuard::<B>::new(raw) };
     // SAFETY: `guard` keeps the destination allocation alive and owns its only
     // token, `fd_rc` keeps the descriptor from being closed, and both travel as
     // the owner of the submitted job, so the worker writes `ptr..ptr + len`
     // without an alias until the completion is drained or the orphan drops.
     let op = unsafe { FsOp::read_at(fd_rc.as_raw_fd(), ptr, len, off) };
     let (outcome, (guard, _fd_rc)) = pool.submit(op, (guard, fd_rc)).await;
-    let mut buf = guard.restore();
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    let mut buf = unsafe { guard.into_buf() };
     match outcome.into_cnt() {
       Ok(n) => {
         // SAFETY: the kernel initialized `n` bytes of the offered capacity and
@@ -183,7 +185,8 @@ where
     };
     let len = len.min(MAX_RW_LEN);
     let (raw, ptr, _len) = buf.into_raw();
-    let guard = BufGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw` call and is un-restored.
+    let guard = unsafe { BufRawGuard::<B>::new(raw) };
     let raw_fd = fd_rc.as_raw_fd();
     // An appending handle must use `write`, because `pwrite` strips `O_APPEND`
     // on XNU and the offset would overwrite the file.
@@ -198,7 +201,8 @@ where
       unsafe { FsOp::write_at(raw_fd, ptr, len, off) }
     };
     let (outcome, (guard, _fd_rc)) = pool.submit(op, (guard, fd_rc)).await;
-    (outcome.into_cnt(), guard.restore())
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    (outcome.into_cnt(), unsafe { guard.into_buf() })
   }
 }
 
@@ -423,9 +427,11 @@ where
       &mut spill_li
     };
     let (raw, wrote) = buf.into_raw_mut_vec(&mut *slice_li);
-    let guard = VecMutGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_mut_vec` call and is un-restored.
+    let guard = unsafe { VecMutRawGuard::<B>::new(raw) };
     if wrote > IOV_CAP || c_int::try_from(wrote).is_err() {
-      return (Err(iov_limit_err()), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(iov_limit_err()), unsafe { guard.into_vec() });
     }
     let raw_fd = fd_rc.as_raw_fd();
     // SAFETY: `raw_fd` is pinned by `fd_rc`, and every segment of
@@ -434,7 +440,8 @@ where
     let op = unsafe { FsOp::readv_at_with_pool(Some(&**pool), raw_fd, &slice_li[..wrote], off) };
     let (outcome, (guard, _fd_rc)) = pool.submit(op, (guard, fd_rc)).await;
     let res = outcome.into_cnt();
-    let mut out_buf = guard.restore();
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    let mut out_buf = unsafe { guard.into_vec() };
     if let Ok(n) = res {
       // SAFETY: `preadv` initialized `n` bytes across `out_buf` slices.
       unsafe { out_buf.set_vec_len(n) };
@@ -486,9 +493,11 @@ where
       &mut spill_li
     };
     let (raw, wrote) = buf.into_raw_vec(&mut *slice_li);
-    let guard = VecGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_vec` call and is un-restored.
+    let guard = unsafe { VecRawGuard::<B>::new(raw) };
     if wrote > IOV_CAP || c_int::try_from(wrote).is_err() {
-      return (Err(iov_limit_err()), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(iov_limit_err()), unsafe { guard.into_vec() });
     }
     let raw_fd = fd_rc.as_raw_fd();
     // An appending handle must use `writev`, because `pwritev` strips
@@ -503,7 +512,8 @@ where
       unsafe { FsOp::writev_at_with_pool(Some(&**pool), raw_fd, &slice_li[..wrote], off) }
     };
     let (outcome, (guard, _fd_rc)) = pool.submit(op, (guard, fd_rc)).await;
-    (outcome.into_cnt(), guard.restore())
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    (outcome.into_cnt(), unsafe { guard.into_vec() })
   }
 }
 

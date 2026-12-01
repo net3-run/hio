@@ -42,15 +42,14 @@ fn single_wait_blocking_async_and_close_race() {
     thread: thread::current(),
   });
   let waker = Waker::from(Arc::clone(&wake_rec));
-  let node = pin!(WaitNode::new_async());
-  // SAFETY: `node` is stack-pinned throughout registration and cancel.
-  assert!(unsafe { reg.reg_async(&node, &waker) });
+  // SAFETY: unit node requires no heap or pin lifetime across registration and cancel.
+  assert!(unsafe { reg.reg_async(&(), &waker) });
   assert!(reg.has_waiter());
   reg.wake_one();
   assert_eq!(wake_rec.hit.load(Ordering::Acquire), 1);
   // Cancelled after wake should report woken (`true`) to allow baton-pass if needed.
   // SAFETY: matches prior `reg_async`.
-  assert!(unsafe { reg.cancel_async(&node) });
+  assert!(unsafe { reg.cancel_async(&()) });
 
   // Blocking register -> close wakes parked thread immediately.
   let reg_c = Arc::clone(&reg);
@@ -155,12 +154,11 @@ fn single_wait_woken_cancel_needs_no_lock_and_never_leaks_a_token() {
     thread: thread::current(),
   });
   let waker = Waker::from(Arc::clone(&rec));
-  let node = pin!(WaitNode::new_async());
 
   for round in 0..4 {
-    // SAFETY: `node` is stack-pinned across each register/wake/cancel triple.
+    // SAFETY: `SingleWait::AsyncNode = ()` stays valid across each triple.
     unsafe {
-      assert!(reg.reg_async(&node, &waker), "round {round}: register");
+      assert!(reg.reg_async(&(), &waker), "round {round}: register");
       assert!(reg.has_waiter(), "round {round}: registration is visible");
       reg.wake_one();
       assert_eq!(
@@ -174,7 +172,7 @@ fn single_wait_woken_cancel_needs_no_lock_and_never_leaks_a_token() {
       );
       // Woken cancel: must report the consumed wake so the caller can pass the
       // baton, and must leave the registration reusable.
-      assert!(reg.cancel_async(&node), "round {round}: woken cancel");
+      assert!(reg.cancel_async(&()), "round {round}: woken cancel");
       // Nothing is registered any more, so a further wake must not reach the
       // waker a second time: the wake path refuses on the empty kind bits, and
       // dropping that check is what this round catches.
@@ -188,8 +186,8 @@ fn single_wait_woken_cancel_needs_no_lock_and_never_leaks_a_token() {
       // A fresh registration that was *not* woken must report `false`. The
       // token is still set from the round above, so this asserts that the
       // kind-bits check, and not a cleared token, is what guards the fast path.
-      assert!(reg.reg_async(&node, &waker), "round {round}: re-register");
-      assert!(!reg.cancel_async(&node), "round {round}: un-woken cancel");
+      assert!(reg.reg_async(&(), &waker), "round {round}: re-register");
+      assert!(!reg.cancel_async(&()), "round {round}: un-woken cancel");
       assert!(!reg.has_waiter(), "round {round}: nothing stays registered");
     }
   }
@@ -197,10 +195,10 @@ fn single_wait_woken_cancel_needs_no_lock_and_never_leaks_a_token() {
   // A close-woken registration still reports `false`: `close` takes the waker
   // without publishing the consumed-wake token, and the channel reports the
   // closed error instead of a baton pass.
-  // SAFETY: `node` is stack-pinned across this triple.
+  // SAFETY: unit node stays valid across this triple.
   unsafe {
-    assert!(reg.reg_async(&node, &waker));
+    assert!(reg.reg_async(&(), &waker));
     reg.close();
-    assert!(!reg.cancel_async(&node), "close-woken cancel");
+    assert!(!reg.cancel_async(&()), "close-woken cancel");
   }
 }

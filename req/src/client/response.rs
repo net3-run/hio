@@ -30,8 +30,8 @@ pub(super) enum HeadView {
 pub(super) enum RespBody<D: ReqDriver> {
   /// HTTP/1.1 connection leased for the body.
   H1 {
-    /// Leased connection.
-    lease: Box<H1Lease<D>>,
+    /// Leased connection (inlined to avoid per-request boxing on pooled hits).
+    lease: H1Lease<D>,
     /// Whether the connection may carry another message.
     keep_alive: bool,
     /// Whether the body was drained.

@@ -638,3 +638,47 @@ impl Drop for LinuxSignal {
     self.close_inner();
   }
 }
+
+/// Implements [`hio_trait::SignalDriver`] for a Linux event loop driver.
+///
+/// Both the `io_uring` and `epoll` drivers store one shared [`LinuxSignalState`]
+/// handle and track an armed boolean to skip polling when idle, so the trait
+/// implementation is identical up to state lookup and armed-flag updates.
+#[macro_export]
+macro_rules! signal_driver_impl {
+  ($driver:ty, |$this:ident| $state:expr, |$armed_self:ident, $val:ident| $set_armed:expr) => {
+    impl ::hio_trait::SignalDriver for $driver {
+      type Signal = $crate::signal::LinuxSignal;
+
+      fn signal_open(&self, set: ::hio_trait::SignalSet) -> ::hio_trait::IoResult<Self::Signal> {
+        let $this = self;
+        let state = $state;
+        let sig = $crate::signal::LinuxSignal::open(&state, set)?;
+        let $armed_self = self;
+        let $val = true;
+        $set_armed;
+        Ok(sig)
+      }
+
+      async fn signal_next(
+        &self,
+        sig: &Self::Signal,
+      ) -> ::hio_trait::IoResult<::hio_trait::SignalKind> {
+        let $this = self;
+        let state = $state;
+        $crate::signal::LinuxSignal::next(&state, sig).await
+      }
+
+      fn signal_close(&self, sig: Self::Signal) -> ::hio_trait::IoResult<()> {
+        let $this = self;
+        let state = $state;
+        $crate::signal::LinuxSignal::close(&state, sig)?;
+        let armed = state.borrow().is_armed();
+        let $armed_self = self;
+        let $val = armed;
+        $set_armed;
+        Ok(())
+      }
+    }
+  };
+}

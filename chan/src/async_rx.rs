@@ -6,7 +6,7 @@ use core::{
   cell::Cell,
   future::Future,
   marker::{PhantomData, PhantomPinned},
-  mem::ManuallyDrop,
+  mem::{ManuallyDrop, MaybeUninit},
   pin::Pin,
   ptr,
   task::{Context, Poll},
@@ -21,7 +21,7 @@ use crate::{
   flavor::{Flavor, FlavorMc},
   shared::{ChanShared, async_spin_try},
   stream::recv_fut_with_timer,
-  wait::{WaitNode, WaitReg},
+  wait::WaitReg,
 };
 #[cfg(feature = "rt")]
 use crate::{
@@ -33,13 +33,14 @@ use crate::{
 #[must_use = "futures do nothing unless polled"]
 pub struct RecvFut<'a, F: Flavor> {
   shared: &'a ChanShared<F>,
-  node: WaitNode,
+  node: MaybeUninit<<F::RxReg as WaitReg>::AsyncNode>,
+  node_init: bool,
   registered: bool,
   completed: bool,
   _pin: PhantomPinned,
 }
 
-// SAFETY: `ChanShared<F>` is `Sync` and `&WaitNode` registration adheres to `WaitReg` invariants.
+// SAFETY: `ChanShared<F>` is `Sync` and `AsyncNode` registration adheres to `WaitReg` invariants.
 unsafe impl<F: Flavor> Send for RecvFut<'_, F> {}
 
 impl<'a, F: Flavor> RecvFut<'a, F> {
@@ -47,7 +48,8 @@ impl<'a, F: Flavor> RecvFut<'a, F> {
   pub(crate) fn new(shared: &'a ChanShared<F>) -> Self {
     Self {
       shared,
-      node: WaitNode::new_async(),
+      node: MaybeUninit::uninit(),
+      node_init: false,
       registered: false,
       completed: false,
       _pin: PhantomPinned,
@@ -60,8 +62,13 @@ impl<'a, F: Flavor> RecvFut<'a, F> {
   #[inline]
   fn deliver(&mut self, val: F::Item) -> Poll<Result<F::Item, RecvErr>> {
     if self.registered {
-      // SAFETY: `self.node` remains pinned while `RecvFut` is live.
-      let was_woken = unsafe { self.shared.rx_wait.cancel_async(&self.node) };
+      // SAFETY: `self.registered` implies `self.node_init` and `self.node` stays pinned.
+      let was_woken = unsafe {
+        self
+          .shared
+          .rx_wait
+          .cancel_async(self.node.assume_init_ref())
+      };
       self.registered = false;
       if F::RxReg::HAS_MULTI_WAITER && was_woken && !self.shared.inner.queue().is_empty() {
         // Forward the baton: a peer task was woken for a slot this receiver
@@ -75,68 +82,67 @@ impl<'a, F: Flavor> RecvFut<'a, F> {
     self.shared.on_recv();
     Poll::Ready(Ok(val))
   }
-}
 
-impl<F: Flavor> Future for RecvFut<'_, F> {
-  type Output = Result<F::Item, RecvErr>;
-
-  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-    // SAFETY: only `registered` and `completed` flags are mutated; `&this.node` stays pinned.
-    let this = unsafe { self.get_unchecked_mut() };
-
-    if let Some(val) = this.shared.inner.queue().try_pop() {
-      return this.deliver(val);
-    }
-
+  /// Cold fallback when the initial `try_pop` sees an empty queue.
+  #[cold]
+  #[inline(never)]
+  fn poll_slow(&mut self, cx: &mut Context<'_>) -> Poll<Result<F::Item, RecvErr>> {
     // Re-probe across an exponential spin ladder before paying for the
     // registry lock and `heavy_barrier`.
-    if let Ok(val) = async_spin_try((), this.shared.async_spin_step(), |()| {
-      this.shared.inner.queue().try_pop().ok_or(())
+    if let Ok(val) = async_spin_try((), self.shared.async_spin_step(), |()| {
+      self.shared.inner.queue().try_pop().ok_or(())
     }) {
-      return this.deliver(val);
+      return self.deliver(val);
     }
 
-    if this.shared.is_rx_closed() {
-      if this.registered {
-        // SAFETY: `this.node` stays pinned until unlinked.
-        let _ = unsafe { this.shared.rx_wait.cancel_async(&this.node) };
-        this.registered = false;
+    if self.shared.is_rx_closed() {
+      if self.registered {
+        // SAFETY: `self.registered` implies `self.node_init` and `self.node` stays pinned.
+        let _ = unsafe {
+          self
+            .shared
+            .rx_wait
+            .cancel_async(self.node.assume_init_ref())
+        };
+        self.registered = false;
       }
-      if let Some(val) = this.shared.inner.queue().try_pop() {
-        return this.deliver(val);
+      if let Some(val) = self.shared.inner.queue().try_pop() {
+        return self.deliver(val);
       }
-      this.completed = true;
+      self.completed = true;
       return Poll::Ready(Err(RecvErr));
     }
 
-    // SAFETY: `this.node` remains pinned until `cancel_async` in `Drop` or completion.
-    if !unsafe { this.shared.rx_wait.reg_async(&this.node, cx.waker()) } {
-      this.registered = false;
-      if let Some(val) = this.shared.inner.queue().try_pop() {
-        return this.deliver(val);
+    let node_ref = if self.node_init {
+      // SAFETY: `self.node_init` guarantees `self.node` was initialized earlier on this future.
+      unsafe { self.node.assume_init_ref() }
+    } else {
+      self.node_init = true;
+      self.node.write(F::RxReg::new_async_node())
+    };
+    // SAFETY: `node_ref` remains pinned until `cancel_async` in `Drop` or completion.
+    if !unsafe { self.shared.rx_wait.reg_async_edge(node_ref, cx.waker()) } {
+      self.registered = false;
+      if let Some(val) = self.shared.inner.queue().try_pop() {
+        return self.deliver(val);
       }
-      this.completed = true;
+      self.completed = true;
       return Poll::Ready(Err(RecvErr));
     }
-    this.registered = true;
-    // Close the registration edge: SC-mode channels pair with the producer's
-    // `sc_fence` (a few hardware-fence cycles), other channels pair with the
-    // fence-free producer probe through a process-wide flush, and local
-    // channels skip it. `reg_async` already armed any attached UI hook.
-    this.shared.rx_wait.park_edge();
+    self.registered = true;
 
-    if let Some(val) = this.shared.inner.queue().try_pop_final() {
-      return this.deliver(val);
+    if let Some(val) = self.shared.inner.queue().try_pop_final() {
+      return self.deliver(val);
     }
 
-    if this.shared.is_rx_closed() {
-      // SAFETY: `this.node` remains pinned.
-      let _ = unsafe { this.shared.rx_wait.cancel_async(&this.node) };
-      this.registered = false;
-      if let Some(val) = this.shared.inner.queue().try_pop() {
-        return this.deliver(val);
+    if self.shared.is_rx_closed() {
+      // SAFETY: `node_ref` remains pinned.
+      let _ = unsafe { self.shared.rx_wait.cancel_async(node_ref) };
+      self.registered = false;
+      if let Some(val) = self.shared.inner.queue().try_pop() {
+        return self.deliver(val);
       }
-      this.completed = true;
+      self.completed = true;
       return Poll::Ready(Err(RecvErr));
     }
 
@@ -144,15 +150,41 @@ impl<F: Flavor> Future for RecvFut<'_, F> {
   }
 }
 
+impl<F: Flavor> Future for RecvFut<'_, F> {
+  type Output = Result<F::Item, RecvErr>;
+
+  #[inline(always)]
+  fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+    // SAFETY: `node_init`, `registered`, and `completed` are unpinned metadata; initialized `node` stays pinned.
+    let this = unsafe { self.get_unchecked_mut() };
+
+    if let Some(val) = this.shared.inner.queue().try_pop() {
+      return this.deliver(val);
+    }
+
+    this.poll_slow(cx)
+  }
+}
+
 impl<F: Flavor> Drop for RecvFut<'_, F> {
   fn drop(&mut self) {
     if self.registered {
-      // SAFETY: `self.node` stays pinned throughout `Drop` until unlinked.
-      let was_woken = unsafe { self.shared.rx_wait.cancel_async(&self.node) };
+      // SAFETY: `self.registered` implies `self.node_init`, and `self.node` stays pinned until unlinked.
+      let was_woken = unsafe {
+        self
+          .shared
+          .rx_wait
+          .cancel_async(self.node.assume_init_ref())
+      };
       self.registered = false;
       if was_woken && !self.completed && !self.shared.is_empty() {
         self.shared.rx_wait.wake_one();
       }
+    }
+    if self.node_init {
+      self.node_init = false;
+      // SAFETY: `node_init` was true and any link in `rx_wait` was unlinked above.
+      unsafe { self.node.assume_init_drop() };
     }
   }
 }

@@ -11,7 +11,7 @@ pub(super) async fn handshake_via<D: Session>(mut session: D) -> Result<()> {
   loop {
     match session.step(Want::Park)? {
       Step::Control(buf) => session.transmit(buf).await?,
-      Step::Record(..) | Step::RecordPair(..) => {}
+      Step::Record(..) => {}
       Step::Again | Step::Read(_) => {}
       Step::Parked { left } => {
         // Application data inside the last handshake packet means the
@@ -47,7 +47,7 @@ pub(super) async fn flush_via<D: Session>(mut session: D) -> Result<()> {
   loop {
     match session.step(Want::Park)? {
       Step::Control(buf) => session.transmit(buf).await?,
-      Step::Record(..) | Step::RecordPair(..) => {}
+      Step::Record(..) => {}
       Step::Again | Step::Read(_) => {}
       Step::Parked { left } => {
         if left {
@@ -89,7 +89,7 @@ pub(super) async fn shutdown_via<D: Session>(mut session: D) -> Result<()> {
           break;
         }
       }
-      Step::Record(..) | Step::RecordPair(..) => {}
+      Step::Record(..) => {}
       // A pending peer close notification is consumed so the loop can still
       // reach the write direction and queue our own notification.
       Step::Again | Step::Read(_) | Step::PeerClosed => {}

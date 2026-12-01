@@ -156,7 +156,8 @@ impl<B: IoVecBufMut> UringOp for UdpRecvVecOp<B> {
       })
       .collect();
     let state = UdpRecvVecState {
-      guard: VecMutRawGuard::new(raw),
+      // SAFETY: `raw` is the token of the matching `into_raw_mut_vec` call and is un-restored.
+      guard: unsafe { VecMutRawGuard::new(raw) },
       iov_li,
       // SAFETY: `sockaddr_storage` and `msghdr` are plain C structures that are
       // valid when zeroed, and every field the kernel reads is assigned below.
@@ -275,7 +276,8 @@ impl<B: IoVecBuf> UringOp for UdpSendVecOp<B> {
       })
       .collect();
     let state = UdpSendVecState {
-      guard: VecRawGuard::new(raw),
+      // SAFETY: `raw` is the token of the matching `into_raw_vec` call and is un-restored.
+      guard: unsafe { VecRawGuard::new(raw) },
       iov_li,
       addr: SockAddrBuf::from_addr(addr),
       use_name,

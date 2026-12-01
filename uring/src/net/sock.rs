@@ -126,6 +126,18 @@ impl UringSock {
     self.borrowed_fd().map_or(-1, |fd| fd.as_raw_fd())
   }
 
+  /// Descriptor slot index, or [`NO_FD_SLOT`] once closed.
+  #[inline]
+  pub(crate) fn fd_slot(&self) -> u32 {
+    self.fd_slot
+  }
+
+  /// Cached raw descriptor without re-checking driver liveness.
+  #[inline]
+  pub(crate) fn fd_raw_unchecked(&self) -> RawFd {
+    self.fd_raw
+  }
+
   /// Detaches the descriptor, leaving this handle closed.
   ///
   /// The fixed slot is released first, so the index returns to the table

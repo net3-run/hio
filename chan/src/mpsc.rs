@@ -88,7 +88,7 @@ where
 /// Bounded blocking MPSC ring channel (`MTx`, `Rx`).
 #[inline]
 pub fn bounded_block<T: Send>(cap: usize) -> (MTx<Ring<T>>, Rx<Ring<T>>) {
-  build(Ring::new(cap))
+  build_sc(Ring::new(cap), false, true)
 }
 
 /// Bounded async MPSC ring channel (`MAsyncTx`, `AsyncRx`).

@@ -8,6 +8,7 @@ use hio_posix::{
   net::{SockAddrBuf, is_dont_frag, set_sock_opt_int, set_sock_ttl, sock_name},
   net_ext::{BATCH_MAX, batch_recv_cnt, batch_send_cnt, sock_peer},
 };
+use hio_slab::{BatchMutRawGuard, BatchRawGuard};
 #[cfg(target_os = "linux")]
 use hio_trait::net_ext::{GSO_MAX_PAYLOAD_V4, GSO_MAX_PAYLOAD_V6, max_gso_payload};
 use hio_trait::{
@@ -28,7 +29,6 @@ use super::{
   raw::{recv_from_raw, recv_meta_from_raw, send_connected_raw, send_gso_raw, send_to_raw},
 };
 use crate::{
-  guard::{BatchGuard, BatchMutGuard},
   host::ReactorHost,
   net::{Sock, sock_target},
   op::{Attempt, Side, ready_op},
@@ -314,14 +314,17 @@ pub fn udp_recv_batch<'a, H: ReactorHost + UdpBatchHost, B: UdpBatchMut>(
     let mut slice_li = [IoSliceMutRaw::EMPTY; BATCH_MAX];
     let mut meta_li = [META_ZERO; BATCH_MAX];
     let (raw, cnt) = batch.into_raw_mut_batch(&mut slice_li[..want]);
-    let guard = BatchMutGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_mut_batch` call and is un-restored.
+    let guard = unsafe { BatchMutRawGuard::<B>::new(raw) };
     if cnt == 0 {
-      return (Ok(0), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Ok(0), unsafe { guard.into_batch() });
     }
     // One empty slot would consume a datagram without delivering it, so the
     // whole batch is refused before the system call.
     if let Err(err) = check_udp_batch_cap(slice_li[..cnt].iter().map(|slot| slot.len)) {
-      return (Err(err), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Err(err), unsafe { guard.into_batch() });
     }
     // The optimistic adoption bit lets the first receive skip a wait; a
     // `WouldBlock` clears it and parks.
@@ -335,13 +338,15 @@ pub fn udp_recv_batch<'a, H: ReactorHost + UdpBatchHost, B: UdpBatchMut>(
     .await;
     match res {
       Ok(n) => {
-        let mut batch = guard.restore();
+        // SAFETY: `guard` owns the only token produced by the decomposition above.
+        let mut batch = unsafe { guard.into_batch() };
         // SAFETY: `n` datagrams were written into the first `n` slots, and
         // their reported lengths cannot exceed the capacities offered.
         unsafe { batch.set_batch_len(&meta_li[..n]) };
         (Ok(n), batch)
       }
-      Err(err) => (Err(err), guard.restore()),
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      Err(err) => (Err(err), unsafe { guard.into_batch() }),
     }
   }
 }
@@ -365,9 +370,11 @@ pub fn udp_send_batch<'a, H: ReactorHost + UdpBatchHost, B: UdpBatch>(
     let mut slice_li = [IoSliceRaw::EMPTY; BATCH_MAX];
     let mut addr_li = [META_ZERO.addr; BATCH_MAX];
     let (raw, cnt) = batch.into_raw_batch(&mut slice_li[..want], &mut addr_li[..want]);
-    let guard = BatchGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_batch` call and is un-restored.
+    let guard = unsafe { BatchRawGuard::<B>::new(raw) };
     if cnt == 0 {
-      return (Ok(0), guard.restore());
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      return (Ok(0), unsafe { guard.into_batch() });
     }
     // A fresh socket assumes write readiness, so the first batch reaches the
     // kernel directly; only a `WouldBlock` clears the bit and parks.
@@ -383,7 +390,8 @@ pub fn udp_send_batch<'a, H: ReactorHost + UdpBatchHost, B: UdpBatch>(
       ))
     })
     .await;
-    (res, guard.restore())
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    (res, unsafe { guard.into_batch() })
   }
 }
 

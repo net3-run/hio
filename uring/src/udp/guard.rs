@@ -15,77 +15,10 @@ use hio_posix::{
   net::SockAddrBuf,
   net_ext::{BATCH_MAX, CTRL_WORD_CNT},
 };
-use hio_slab::RawGuard;
-use hio_trait::{IoSliceMutRaw, IoSliceRaw, UdpBatch, UdpBatchMut, UdpPktMeta};
+use hio_trait::{IoSliceMutRaw, IoSliceRaw, UdpPktMeta};
 
 use super::*;
 use crate::cancel::BoxRawGuard;
-
-/// Owning guard that restores a decomposed send batch when it is orphaned.
-/// Restore callback of one un-restored send batch token.
-type BatchRestore<B> = fn(<B as UdpBatch>::Raw);
-
-pub(super) struct BatchRawGuard<B: UdpBatch>(RawGuard<<B as UdpBatch>::Raw, BatchRestore<B>>);
-
-impl<B: UdpBatch> BatchRawGuard<B> {
-  /// Wraps one un-restored token produced by `UdpBatch::into_raw_batch`.
-  #[inline]
-  pub(super) fn new(raw: B::Raw) -> Self {
-    Self(RawGuard::new(raw, drop_batch_raw::<B>))
-  }
-
-  /// Rebuilds the batch without running the drop guard.
-  ///
-  /// # Safety
-  ///
-  /// The inner token must come from one `into_raw_batch` call that has not been
-  /// restored yet.
-  #[inline]
-  pub(super) unsafe fn into_batch(self) -> B {
-    // SAFETY: forwarded from this method's contract.
-    unsafe { B::from_raw_batch(self.0.disarm()) }
-  }
-}
-
-/// Rebuilds and drops one un-restored send batch token.
-fn drop_batch_raw<B: UdpBatch>(raw: B::Raw) {
-  // SAFETY: the guard restores a token from one un-restored split call.
-  drop(unsafe { B::from_raw_batch(raw) });
-}
-
-/// Owning guard that restores a decomposed receive batch when it is orphaned.
-/// Restore callback of one un-restored receive batch token.
-type BatchMutRestore<B> = fn(<B as UdpBatchMut>::Raw);
-
-pub(super) struct BatchMutRawGuard<B: UdpBatchMut>(
-  RawGuard<<B as UdpBatchMut>::Raw, BatchMutRestore<B>>,
-);
-
-impl<B: UdpBatchMut> BatchMutRawGuard<B> {
-  /// Wraps one un-restored token produced by `UdpBatchMut::into_raw_mut_batch`.
-  #[inline]
-  pub(super) fn new(raw: B::Raw) -> Self {
-    Self(RawGuard::new(raw, drop_batch_mut_raw::<B>))
-  }
-
-  /// Rebuilds the batch without running the drop guard.
-  ///
-  /// # Safety
-  ///
-  /// The inner token must come from one `into_raw_mut_batch` call that has not
-  /// been restored yet.
-  #[inline]
-  pub(super) unsafe fn into_batch(self) -> B {
-    // SAFETY: forwarded from this method's contract.
-    unsafe { B::from_raw_mut_batch(self.0.disarm()) }
-  }
-}
-
-/// Rebuilds and drops one un-restored receive batch token.
-fn drop_batch_mut_raw<B: UdpBatchMut>(raw: B::Raw) {
-  // SAFETY: the guard restores a token from one un-restored split call.
-  drop(unsafe { B::from_raw_mut_batch(raw) });
-}
 
 /// Kernel-visible metadata of one in-flight datagram message.
 ///

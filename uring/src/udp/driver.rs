@@ -20,6 +20,7 @@ use hio_posix::{
     is_gso_err, put_seg_cmsg, same_sock_addr, sock_peer,
   },
 };
+use hio_slab::{BatchMutRawGuard, BatchRawGuard};
 use hio_trait::{
   BufResult, Domain, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw,
   NetDriver, UdpBatch, UdpBatchMut, UdpDriver, UdpPktMeta, check_udp_batch_cap, check_udp_cap,
@@ -34,7 +35,7 @@ use libc::c_int;
 
 use super::{
   batch::{RecvBatchFirstOp, SendBatchFirstOp, recv_batch_raw, send_batch_raw},
-  guard::{BatchMutRawGuard, BatchRawGuard, BatchRecvTable, BatchSendTable},
+  guard::{BatchRecvTable, BatchSendTable},
   op::{RecvMsgMetaOp, RecvMsgOp, SendMsgOp},
   *,
 };
@@ -169,9 +170,9 @@ impl UdpDriver for UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<(usize, SocketAddr), B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
@@ -179,7 +180,16 @@ impl UdpDriver for UringDriver {
       if buf.buf_cap() == 0 {
         return (Err(udp_empty_cap_err()), buf);
       }
-      OpFuture::new(&self.inner, RecvMsgOp { fd, fixed_idx, buf }).await
+      OpFuture::new(
+        &self.inner,
+        RecvMsgOp {
+          fd_slot,
+          raw_fd,
+          fixed_idx,
+          buf,
+        },
+      )
+      .await
     }
   }
 
@@ -188,9 +198,9 @@ impl UdpDriver for UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<UdpPktMeta, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
@@ -198,7 +208,16 @@ impl UdpDriver for UringDriver {
       if buf.buf_cap() == 0 {
         return (Err(udp_empty_cap_err()), buf);
       }
-      OpFuture::new(&self.inner, RecvMsgMetaOp { fd, fixed_idx, buf }).await
+      OpFuture::new(
+        &self.inner,
+        RecvMsgMetaOp {
+          fd_slot,
+          raw_fd,
+          fixed_idx,
+          buf,
+        },
+      )
+      .await
     }
   }
 
@@ -227,9 +246,9 @@ impl UdpDriver for UringDriver {
     buf: B,
     addr: SocketAddr,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
@@ -237,7 +256,8 @@ impl UdpDriver for UringDriver {
       OpFuture::new(
         &self.inner,
         SendMsgOp {
-          fd,
+          fd_slot,
+          raw_fd,
           fixed_idx,
           buf,
           addr: Some(addr),
@@ -255,14 +275,23 @@ impl UdpDriver for UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
       // Use direct `IORING_OP_SEND` so connected datagrams skip `MsgSlotGuard` TLS borrow and `msghdr` setup.
-      OpFuture::new(&self.inner, SendOp { fd, fixed_idx, buf }).await
+      OpFuture::new(
+        &self.inner,
+        SendOp {
+          fd_slot,
+          raw_fd,
+          fixed_idx,
+          buf,
+        },
+      )
+      .await
     }
   }
 
@@ -308,7 +337,8 @@ impl UdpDriver for UringDriver {
       // allocation; the guard returns them once the call is done.
       let mut table = BatchRecvTable::new(want);
       let (raw, cnt) = batch.into_raw_mut_batch(&mut table.slice_li);
-      let guard = BatchMutRawGuard::new(raw);
+      // SAFETY: `raw` is the token of the matching `into_raw_mut_batch` call and is un-restored.
+      let guard = unsafe { BatchMutRawGuard::new(raw) };
       if cnt == 0 {
         // SAFETY: `guard` owns the only token produced by the decomposition.
         let batch = unsafe { guard.into_batch() };
@@ -404,7 +434,8 @@ impl UdpDriver for UringDriver {
       // allocation; the guard returns them once the call is done.
       let mut table = BatchSendTable::new(want);
       let (raw, cnt) = batch.into_raw_batch(&mut table.slice_li, &mut table.addr_li);
-      let guard = BatchRawGuard::new(raw);
+      // SAFETY: `raw` is the token of the matching `into_raw_batch` call and is un-restored.
+      let guard = unsafe { BatchRawGuard::new(raw) };
       if cnt == 0 {
         // SAFETY: `guard` owns the only token produced by the decomposition.
         let batch = unsafe { guard.into_batch() };
@@ -464,9 +495,9 @@ impl UdpDriver for UringDriver {
     addr: SocketAddr,
     seg_size: u16,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(target) => target,
         Err(err) => return (Err(err), buf),
       };
@@ -481,7 +512,8 @@ impl UdpDriver for UringDriver {
         return OpFuture::new(
           &self.inner,
           SendMsgOp {
-            fd,
+            fd_slot,
+            raw_fd,
             fixed_idx,
             buf,
             addr: Some(addr),
@@ -507,7 +539,8 @@ impl UdpDriver for UringDriver {
         let chunk = (total_len - off).min(window).min(MAX_RW_LEN);
         let seg_opt = (gso_on && chunk > seg).then_some(seg_size);
         let op = SendMsgOp {
-          fd: fd.clone(),
+          fd_slot,
+          raw_fd,
           fixed_idx,
           buf: cur,
           addr: Some(addr),

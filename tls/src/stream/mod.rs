@@ -74,12 +74,11 @@ const RECORD_OVERHEAD_MAX: usize = 5 + 8 + 16;
 /// smaller than the maximum, and the 29 bytes per record cost about 0.2% of
 /// the payload.
 const RECORD_PLAIN_MAX: usize = 16 * 1024 - RECORD_OVERHEAD_MAX;
-/// Largest plaintext one write batches: four records, so one transport call.
+/// Largest plaintext one write batches: four records fit in one `K64` pooled block.
 ///
-/// Four capped records plus their wrappers fill the `K64` class exactly.
+/// Four capped records plus their wrappers fill the `K64` class (65,536 bytes)
+/// so the full write batch packs into a single block and transport call.
 const WRITE_BATCH_MAX: usize = 4 * RECORD_PLAIN_MAX;
-/// Largest plaintext that packs into one pooled block: three records.
-const SINGLE_BLOCK_PLAIN_MAX: usize = 3 * RECORD_PLAIN_MAX;
 /// Smallest block a ciphertext window starts from; it grows on demand.
 const RECORD_BLOCK: SizeClass = SizeClass::K4;
 /// Scratch block for a handshake record, grown only when a message is larger.

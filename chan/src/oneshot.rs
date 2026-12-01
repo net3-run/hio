@@ -12,7 +12,7 @@ use core::{
   future::Future,
   mem::{ManuallyDrop, MaybeUninit},
   pin::Pin,
-  ptr::NonNull,
+  ptr::{NonNull, drop_in_place},
   sync::atomic::{AtomicU32, Ordering},
   task::{Context, Poll},
   time::Duration,
@@ -163,7 +163,7 @@ impl<T: Send> Inner<T> {
   }
 
   /// Publishes the sender's exit with a single atomic `fetch_or` and returns
-  /// `(wake_bits, need_fin, rx_gone)`.
+  /// the prior protocol word.
   ///
   /// The transition goes through a raw pointer instead of a `&self` method: the
   /// receiver frees the kernel as soon as it observes this exit, and a protected
@@ -174,23 +174,43 @@ impl<T: Send> Inner<T> {
   ///
   /// `inner` points to the kernel of the calling sender, which has not exited yet.
   #[inline]
-  unsafe fn tx_exit(inner: NonNull<Inner<T>>, exist: bool) -> (u32, bool, bool) {
+  unsafe fn tx_exit(inner: NonNull<Inner<T>>, exist: bool) -> u32 {
     let flag_mask = OS_TX_EXIT | if exist { OS_EXIST } else { 0 };
     // SAFETY: the caller owns the sender side, so the kernel is alive here.
-    let prev = unsafe {
+    unsafe {
       (*inner.as_ptr())
         .state
         .fetch_or(flag_mask, Ordering::AcqRel)
-    };
-    (
-      prev & WAKE_MASK,
-      (prev & OS_ARMED) != 0,
-      (prev & OS_RX_EXIT) != 0,
-    )
+    }
   }
 
-  /// Wakes the receiver for `wake` bits returned by [`Self::tx_exit`], then
-  /// publishes `OS_TX_FIN` through a raw pointer.
+  /// Wakes an async waiter without taking `OS_LOCK`, then publishes `OS_TX_FIN`.
+  ///
+  /// # Safety
+  ///
+  /// `inner` holds a live kernel where `OS_TX_EXIT` was just published with
+  /// `OS_LOCK == 0 && OS_UI_HOOK == 0 && OS_FUTEX_WAIT == 0 && OS_ASYNC_WAIT != 0`.
+  #[inline]
+  unsafe fn wake_async_lockless(inner: NonNull<Inner<T>>) -> bool {
+    // SAFETY: `OS_TX_EXIT` and `OS_ARMED` are both set and `OS_TX_FIN` is clear,
+    // so neither `poll_wait` nor receiver teardown can touch `waker` or free `inner`.
+    let waker = unsafe { (*(*inner.as_ptr()).waker.get()).take() };
+    // Publish `OS_TX_FIN` before calling `waker.wake()` so fast receiver
+    // teardown can reclaim cleanly once notified.
+    // SAFETY: sender still owes `OS_TX_FIN`, so `inner` stays allocated.
+    let fin_prev = unsafe {
+      (*inner.as_ptr())
+        .state
+        .fetch_or(OS_TX_FIN, Ordering::AcqRel)
+    };
+    if let Some(waker) = waker {
+      waker.wake();
+    }
+    fin_prev & OS_RX_EXIT != 0
+  }
+
+  /// Slow wake path when futex, UI hook, or contended lock bits are present,
+  /// then publishes `OS_TX_FIN` through a raw pointer.
   ///
   /// # Safety
   ///
@@ -198,7 +218,7 @@ impl<T: Send> Inner<T> {
   /// and still owes `OS_TX_FIN`, so no free can race the accesses below.
   #[cold]
   #[inline(never)]
-  unsafe fn wake_rx(inner: NonNull<Inner<T>>, wake: u32) -> bool {
+  unsafe fn wake_rx_slow(inner: NonNull<Inner<T>>, wake: u32) -> bool {
     // SAFETY: `OS_TX_FIN` is still clear, so the receiver cannot free yet.
     let kernel = unsafe { inner.as_ref() };
     if wake & OS_FUTEX_WAIT != 0 {
@@ -402,17 +422,24 @@ impl<T: Send> OneshotTx<T> {
     // SAFETY: `self.inner` keeps the shared oneshot kernel alive until `tx_exit` releases it.
     let kernel = unsafe { inner.as_ref() };
     // SAFETY: `inner` still holds the sender side of the kernel here.
-    let (wake, need_fin, rx_gone) = unsafe { Inner::tx_exit(inner, true) };
-    if rx_gone {
+    let prev = unsafe { Inner::tx_exit(inner, true) };
+    if (prev & OS_RX_EXIT) != 0 {
       // SAFETY: the receiver exited before `OS_EXIST` was published, so it never took `val`.
       let val = unsafe { (*kernel.val.get()).assume_init_read() };
       kernel.taken.set(true);
       release_slow(inner);
       return Err(SendErr(val));
     }
-    // SAFETY: the sender still owes `OS_TX_FIN`, so the kernel cannot be freed yet.
-    if need_fin && unsafe { Inner::wake_rx(inner, wake) } {
-      release_slow(inner);
+    if (prev & (OS_LOCK | OS_UI_HOOK | OS_FUTEX_WAIT | OS_ASYNC_WAIT)) == OS_ASYNC_WAIT {
+      // SAFETY: `(prev & OS_ASYNC_WAIT) != 0` with `OS_LOCK/UI_HOOK/FUTEX_WAIT` clear.
+      if unsafe { Inner::wake_async_lockless(inner) } {
+        release_slow(inner);
+      }
+    } else if (prev & OS_ARMED) != 0 {
+      // SAFETY: the sender still owes `OS_TX_FIN`, so the kernel cannot be freed yet.
+      if unsafe { Inner::wake_rx_slow(inner, prev & WAKE_MASK) } {
+        release_slow(inner);
+      }
     }
     Ok(())
   }
@@ -433,10 +460,16 @@ impl<T: Send> Drop for OneshotTx<T> {
       return;
     };
     // SAFETY: `inner` still holds the sender side of the kernel here.
-    let (wake, need_fin, mut rx_gone) = unsafe { Inner::tx_exit(inner, false) };
-    // SAFETY: the sender still owes `OS_TX_FIN`, so the kernel cannot be freed yet.
-    if !rx_gone && need_fin && unsafe { Inner::wake_rx(inner, wake) } {
-      rx_gone = true;
+    let prev = unsafe { Inner::tx_exit(inner, false) };
+    let mut rx_gone = (prev & OS_RX_EXIT) != 0;
+    if !rx_gone {
+      if (prev & (OS_LOCK | OS_UI_HOOK | OS_FUTEX_WAIT | OS_ASYNC_WAIT)) == OS_ASYNC_WAIT {
+        // SAFETY: `(prev & OS_ASYNC_WAIT) != 0` with `OS_LOCK/UI_HOOK/FUTEX_WAIT` clear.
+        rx_gone = unsafe { Inner::wake_async_lockless(inner) };
+      } else if (prev & OS_ARMED) != 0 {
+        // SAFETY: the sender still owes `OS_TX_FIN`, so the kernel cannot be freed yet.
+        rx_gone = unsafe { Inner::wake_rx_slow(inner, prev & WAKE_MASK) };
+      }
     }
     if rx_gone {
       release_slow(inner);
@@ -502,10 +535,14 @@ impl<T: Send> OneshotRx<T> {
     let ptr = inner.as_ptr();
     // SAFETY: `OS_EXIST` was observed, and only this receiver reads `val`, at most once.
     let val = unsafe { (*(*ptr).val.get()).assume_init_read() };
-    if (s & (OS_TX_EXIT | OS_ARMED | OS_COLD)) == OS_TX_EXIT {
-      // SAFETY: `ptr` owns the `Box::leak` allocation; `val` is moved out, and `OS_ARMED`/`OS_COLD`
-      // being clear guarantees both `waker` and `cold` are `None`.
-      unsafe { dealloc(ptr.cast::<u8>(), Layout::new::<Inner<T>>()) };
+    if (s & OS_COLD) == 0 && can_rx_free(s) {
+      // SAFETY: `ptr` owns the `Box::leak` allocation; `val` is moved out,
+      // `OS_COLD == 0` guarantees `cold` is `None`, and `can_rx_free` guarantees
+      // the sender will never touch `ptr` again.
+      unsafe {
+        drop_in_place((*ptr).waker.get());
+        dealloc(ptr.cast::<u8>(), Layout::new::<Inner<T>>());
+      }
     } else {
       // SAFETY: `ptr` stays alive until `retire_taken_slow` publishes `OS_RX_EXIT` / releases it.
       unsafe { (*ptr).taken.set(true) };
@@ -678,9 +715,8 @@ impl<T: Send> OneshotRx<T> {
     }
     gate
   }
-  /// Slow wait registration path extracted so `Future::poll` stays an inline fast check.
-  #[cold]
-  #[inline(never)]
+  /// Async wait registration path extracted so `Future::poll` stays a compact `try_recv` probe.
+  #[inline]
   fn poll_wait(&mut self, cx: &mut Context<'_>) -> Poll<Result<T, RecvErr>> {
     // Reaching here means `try_recv` reported `Empty`, so the kernel is present.
     let Some(inner) = self.inner else {
@@ -694,9 +730,50 @@ impl<T: Send> OneshotRx<T> {
     if let Some(res) = self.resolve(inner, ready) {
       return Poll::Ready(res.map_err(|RxClosed| RecvErr));
     }
+    let mut wrote_speculative = false;
+    if (ready & (OS_LOCK | OS_ASYNC_WAIT | OS_FUTEX_WAIT | OS_UI_HOOK | OS_TX_EXIT | OS_EXIST)) == 0
+    {
+      // SAFETY: `OS_LOCK`, `OS_ASYNC_WAIT`, `OS_FUTEX_WAIT`, and `OS_UI_HOOK` are
+      // all clear and `&mut self` owns the unique receiver, so no concurrent access
+      // to `kernel.waker` can happen until `compare_exchange` publishes `OS_ASYNC_WAIT`.
+      let stale = unsafe { replace_wait_handle(&mut *kernel.waker.get(), cx.waker()) };
+      drop(stale);
+      wrote_speculative = true;
+      match kernel.state.compare_exchange(
+        ready,
+        ready | OS_ASYNC_WAIT | OS_ARMED,
+        Ordering::AcqRel,
+        Ordering::Acquire,
+      ) {
+        Ok(_) => return Poll::Pending,
+        Err(obs) if (obs & (OS_LOCK | OS_UI_HOOK)) == 0 && (obs & (OS_EXIST | OS_TX_EXIT)) != 0 => {
+          // `tx_exit` ran before `OS_ASYNC_WAIT` was published and never touched
+          // `waker`; clear our speculative waker before `resolve` frees `inner`.
+          // SAFETY: sole access to `waker` still holds because `OS_ASYNC_WAIT` was not published.
+          let orphan = unsafe { (*kernel.waker.get()).take() };
+          drop(orphan);
+          wrote_speculative = false;
+          if let Some(res) = self.resolve(inner, obs) {
+            return Poll::Ready(res.map_err(|RxClosed| RecvErr));
+          }
+        }
+        Err(_) => {}
+      }
+    }
     let prev = kernel.lock_state();
     if prev & (OS_EXIST | OS_TX_EXIT) != 0 {
+      // Clear a speculative waker only when `OS_ASYNC_WAIT` was not already
+      // armed before this poll; if it was already armed, `wake_async_lockless`
+      // may concurrently take `waker` without holding `OS_LOCK`.
+      let stale = if wrote_speculative {
+        // SAFETY: `OS_LOCK` is held and `OS_ASYNC_WAIT` was not set before this poll,
+        // so `wake_async_lockless` cannot access `kernel.waker` concurrently.
+        unsafe { (*kernel.waker.get()).take() }
+      } else {
+        None
+      };
       kernel.unlock_plain();
+      drop(stale);
       if let Some(res) = self.resolve(inner, prev) {
         return Poll::Ready(res.map_err(|RxClosed| RecvErr));
       }

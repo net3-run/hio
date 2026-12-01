@@ -49,7 +49,7 @@ async fn drive_read_via<D: Session>(session: &mut D, mut dst: ReadDst<'_>) -> Re
           return ReadOut::Failed(err);
         }
       }
-      Step::Record(..) | Step::RecordPair(..) => {}
+      Step::Record(..) => {}
       Step::Again | Step::Parked { .. } => {}
       Step::Read(cnt) => return ReadOut::Copied(cnt),
       Step::Open | Step::Input => return ReadOut::NeedInput,
@@ -95,12 +95,6 @@ async fn drive_write_via<D: Session>(session: &mut D, src: WriteSrc<'_>) -> Writ
       }
       Step::Record(buf, done) => {
         if let Err(err) = session.transmit(buf).await {
-          return WriteOut::Failed(err);
-        }
-        return WriteOut::Sent(done);
-      }
-      Step::RecordPair(first, second, done) => {
-        if let Err(err) = session.transmit_pair(first, second).await {
           return WriteOut::Failed(err);
         }
         return WriteOut::Sent(done);

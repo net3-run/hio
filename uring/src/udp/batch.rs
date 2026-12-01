@@ -16,12 +16,12 @@ use hio_posix::{
   net::SockAddrBuf,
   net_ext::{BATCH_MAX, CTRL_BYTE_CNT, CTRL_WORD_CNT, batch_recv_cnt, batch_send_cnt, decode_cmsg},
 };
-use hio_slab::SlotKey;
+use hio_slab::{BatchMutRawGuard, BatchRawGuard, SlotKey};
 use hio_trait::{IoError, IoResult, IoSliceMutRaw, IoSliceRaw, UdpBatch, UdpBatchMut, UdpPktMeta};
 use libc::c_uint;
 
 use super::{
-  guard::{BatchMutRawGuard, BatchRawGuard, MsgSlotGuard},
+  guard::MsgSlotGuard,
   op::{finish_recv_slot, prep_recv_slot},
   *,
 };

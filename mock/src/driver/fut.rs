@@ -6,7 +6,9 @@ use std::{
   task::{Context, Poll, Waker},
 };
 
-use hio_slab::{RawGuard, SlotKey};
+use hio_slab::{
+  BatchMutRawGuard, BatchRawGuard, BufRawGuard, SlotKey, VecMutRawGuard, VecRawGuard,
+};
 use hio_trait::{
   BufResult, IoBuf, IoBufMut, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut, UdpBatch,
   UdpBatchMut, UdpPktMeta, check_udp_batch_cap,
@@ -42,93 +44,6 @@ impl<'a> FutCore<'a> {
     }
     poll
   }
-}
-
-/// Owner token of a read buffer the device may still touch.
-///
-/// The shared guard restores the buffer and releases it exactly once when the
-/// orphan entry is dropped after the completion.
-type BufOrphan<B> = RawGuard<<B as IoBuf>::Raw, fn(<B as IoBuf>::Raw)>;
-
-/// Arms the shared guard around one un-restored read token.
-#[inline]
-fn buf_orphan<B: IoBuf>(raw: B::Raw) -> BufOrphan<B> {
-  /// Rebuilds and releases the buffer from its token.
-  fn restore<B: IoBuf>(raw: B::Raw) {
-    // SAFETY: the token came from one un-restored `into_raw` call.
-    drop(unsafe { B::from_raw(raw) });
-  }
-  RawGuard::new(raw, restore::<B> as fn(_))
-}
-
-/// Owner token of a writable buffer the device may still touch.
-type BufMutOrphan<B> = RawGuard<<B as IoBuf>::Raw, fn(<B as IoBuf>::Raw)>;
-
-/// Arms the shared guard around one un-restored writable token.
-#[inline]
-fn buf_mut_orphan<B: IoBufMut>(raw: B::Raw) -> BufMutOrphan<B> {
-  /// Rebuilds and releases the buffer from its token.
-  fn restore<B: IoBufMut>(raw: B::Raw) {
-    // SAFETY: the token came from one un-restored `into_raw_mut` call.
-    drop(unsafe { B::from_raw(raw) });
-  }
-  RawGuard::new(raw, restore::<B> as fn(_))
-}
-
-/// Owner token of a scatter/gather read the device may still touch.
-type VecOrphan<B> = RawGuard<<B as IoVecBuf>::Raw, fn(<B as IoVecBuf>::Raw)>;
-
-/// Arms the shared guard around one un-restored scatter/gather read token.
-#[inline]
-fn vec_orphan<B: IoVecBuf>(raw: B::Raw) -> VecOrphan<B> {
-  /// Rebuilds and releases the container from its token.
-  fn restore<B: IoVecBuf>(raw: B::Raw) {
-    // SAFETY: the token came from one un-restored `into_raw_vec` call.
-    drop(unsafe { B::from_raw(raw) });
-  }
-  RawGuard::new(raw, restore::<B> as fn(_))
-}
-
-/// Owner token of a scatter/gather write the device may still touch.
-type VecMutOrphan<B> = RawGuard<<B as IoVecBufMut>::Raw, fn(<B as IoVecBufMut>::Raw)>;
-
-/// Arms the shared guard around one un-restored scatter/gather write token.
-#[inline]
-fn vec_mut_orphan<B: IoVecBufMut>(raw: B::Raw) -> VecMutOrphan<B> {
-  /// Rebuilds and releases the container from its token.
-  fn restore<B: IoVecBufMut>(raw: B::Raw) {
-    // SAFETY: the token came from one un-restored `into_raw_mut_vec` call.
-    drop(unsafe { B::from_raw(raw) });
-  }
-  RawGuard::new(raw, restore::<B> as fn(_))
-}
-
-/// Owner token of a datagram batch the device may still touch.
-type BatchOrphan<B> = RawGuard<<B as UdpBatch>::Raw, fn(<B as UdpBatch>::Raw)>;
-
-/// Arms the shared guard around one un-restored datagram batch token.
-#[inline]
-fn batch_orphan<B: UdpBatch>(raw: B::Raw) -> BatchOrphan<B> {
-  /// Rebuilds and releases the batch from its token.
-  fn restore<B: UdpBatch>(raw: B::Raw) {
-    // SAFETY: the token came from one un-restored `into_raw_batch` call.
-    drop(unsafe { B::from_raw_batch(raw) });
-  }
-  RawGuard::new(raw, restore::<B> as fn(_))
-}
-
-/// Owner token of a writable datagram batch the device may still touch.
-type BatchMutOrphan<B> = RawGuard<<B as UdpBatchMut>::Raw, fn(<B as UdpBatchMut>::Raw)>;
-
-/// Arms the shared guard around one un-restored writable batch token.
-#[inline]
-fn batch_mut_orphan<B: UdpBatchMut>(raw: B::Raw) -> BatchMutOrphan<B> {
-  /// Rebuilds and releases the batch from its token.
-  fn restore<B: UdpBatchMut>(raw: B::Raw) {
-    // SAFETY: the token came from one un-restored `into_raw_mut_batch` call.
-    drop(unsafe { B::from_raw_mut_batch(raw) });
-  }
-  RawGuard::new(raw, restore::<B> as fn(_))
 }
 
 /// Future of an operation that owns no split buffer.
@@ -222,12 +137,14 @@ impl<B: IoBufMut> Drop for ReadFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the un-restored token owned by this dropped future.
+      let orphan = unsafe { BufRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, buf_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -277,12 +194,14 @@ impl<B: IoBuf> Drop for WriteFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the un-restored token owned by this dropped future.
+      let orphan = unsafe { BufRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, buf_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -337,12 +256,14 @@ impl<B: IoBufMut> Drop for RecvFromFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the un-restored token owned by this dropped future.
+      let orphan = unsafe { BufRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, buf_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -397,12 +318,14 @@ impl<B: IoVecBufMut> Drop for VecReadFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the token owned by this dropped scatter/gather read future.
+      let orphan = unsafe { VecMutRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, vec_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -452,12 +375,14 @@ impl<B: IoVecBuf> Drop for VecWriteFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the token owned by this dropped scatter/gather write future.
+      let orphan = unsafe { VecRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, vec_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -513,12 +438,14 @@ impl<B: UdpBatchMut> Drop for BatchReadFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the token owned by this dropped batch receive future.
+      let orphan = unsafe { BatchMutRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, batch_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -568,12 +495,14 @@ impl<B: UdpBatch> Drop for BatchWriteFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the token owned by this dropped batch write future.
+      let orphan = unsafe { BatchRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, batch_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -626,12 +555,14 @@ impl<B: IoVecBufMut> Drop for VecRecvFromFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the token owned by this dropped scatter/gather read future.
+      let orphan = unsafe { VecMutRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, vec_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -692,12 +623,14 @@ impl<B: IoBufMut> Drop for PassRecvFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the un-restored token owned by this dropped future.
+      let orphan = unsafe { BufRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, buf_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }
@@ -752,12 +685,14 @@ impl<B: IoBufMut> Drop for ManagedFuture<'_, B> {
       return;
     }
     if let Some(raw) = self.raw.take() {
+      // SAFETY: `raw` is the un-restored token owned by this dropped future.
+      let orphan = unsafe { BufRawGuard::<B>::new(raw) };
       let stale = self
         .core
         .driver
         .inner
         .borrow_mut()
-        .abandon(self.core.key, buf_mut_orphan::<B>(raw));
+        .abandon(self.core.key, orphan);
       drop(stale);
     }
   }

@@ -19,6 +19,7 @@ use hio_posix::{
     sock_name,
   },
 };
+use hio_slab::{VecMutRawGuard, VecRawGuard};
 use hio_trait::{
   BufResult, IoBuf, IoBufMut, IoError, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut,
   SetLen, Shutdown, SockType,
@@ -29,7 +30,6 @@ use libc::{
 };
 
 use crate::{
-  guard::{VecGuard, VecMutGuard},
   host::ReactorHost,
   net::{
     Sock, UnboundSock, finish_pending_connect, sock_target, stream_accept_fd, stream_listen,
@@ -243,7 +243,8 @@ pub fn tcp_recv_vec<'a, H: ReactorHost, B: IoVecBufMut>(
     let mut heap_li = Vec::new();
     let dst = iov_dst(seg_cnt, &mut stack, &mut heap_li);
     let (raw, written) = buf.into_raw_mut_vec(dst);
-    let guard = VecMutGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_mut_vec` call and is un-restored.
+    let guard = unsafe { VecMutRawGuard::<B>::new(raw) };
     let iov = if seg_cnt <= INLINE_IOV_CNT {
       stack.as_ptr()
     } else {
@@ -261,14 +262,16 @@ pub fn tcp_recv_vec<'a, H: ReactorHost, B: IoVecBufMut>(
     .await;
     match res {
       Ok(n) => {
-        let mut buf = guard.restore();
+        // SAFETY: `guard` owns the only token produced by the decomposition above.
+        let mut buf = unsafe { guard.into_vec() };
         // SAFETY: the kernel initialized `n` bytes across the offered entries,
         // which cannot exceed the vector capacity it was given.
         unsafe { buf.set_vec_len(n) };
         H::note_stream_read(sock.ready(), n, cap);
         (Ok(n), buf)
       }
-      Err(err) => (Err(err), guard.restore()),
+      // SAFETY: `guard` owns the only token produced by the decomposition above.
+      Err(err) => (Err(err), unsafe { guard.into_vec() }),
     }
   }
 }
@@ -316,7 +319,8 @@ pub fn tcp_send_vec<'a, H: ReactorHost + StreamVecHost, B: IoVecBuf>(
     let mut heap_li = Vec::new();
     let dst = iov_dst(seg_cnt, &mut stack, &mut heap_li);
     let (raw, written) = buf.into_raw_vec(dst);
-    let guard = VecGuard::<B>::new(raw);
+    // SAFETY: `raw` is the token of the matching `into_raw_vec` call and is un-restored.
+    let guard = unsafe { VecRawGuard::<B>::new(raw) };
     let iov: &[IoSliceRaw] = if seg_cnt <= INLINE_IOV_CNT {
       &stack[..written]
     } else {
@@ -325,7 +329,8 @@ pub fn tcp_send_vec<'a, H: ReactorHost + StreamVecHost, B: IoVecBuf>(
     // A fresh socket assumes write readiness, so the first send reaches the
     // kernel directly; only a `WouldBlock` clears the bit and parks.
     let res = ready_op(sock, Side::Write, || Attempt::raw(H::send_vec(fd, iov))).await;
-    (res, guard.restore())
+    // SAFETY: `guard` owns the only token produced by the decomposition above.
+    (res, unsafe { guard.into_vec() })
   }
 }
 

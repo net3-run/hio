@@ -1,23 +1,18 @@
 #!/usr/bin/env -S bun
-// One-command multi-host benchmark driver for hio_bench.
+// One-command multi-host and local benchmark driver for hio_bench.
 //
 // Usage:
-//   ./bench/bench.js                 # every BENCH host of ~/.config/action/bench.js
-//   ./bench/bench.js --local         # only the local host
-//   ./bench/bench.js --host n1       # one named host
-//   ./bench/bench.js --host n1,sea   # comma separated host list
-//   ./bench/bench.js --render        # re-render docs from cached data
-//   ./bench/bench.js --offline       # keep existing SVG links, skip upload
-//   ./bench/bench.js --timeout 1800  # per-host wall clock limit in seconds
-//
-// Every route reaches `benchRun` in one call, so the CPU barrier between a
-// shared builder and its run hosts and the serial queue of each run host both
-// take effect; a failure is reported after the successful hosts are rendered.
-// A host that exceeds its share of the wall clock budget ends up absent from
-// the report instead of passing stale data for a fresh one.
+//   ./bench/bench/bench.js                    # every BENCH host of ~/.config/action/bench.js
+//   ./bench/bench/bench.js --local [name]     # run natively on this host (default: local)
+//   ./bench/bench/bench.js --local --name c1  # run natively and write data/c1.json
+//   ./bench/bench/bench.js --host n1          # update one named host only
+//   ./bench/bench/bench.js --host n1,sea      # update comma-separated hosts only
+//   ./bench/bench/bench.js --render           # re-render docs from cached data
+//   ./bench/bench/bench.js --offline          # reuse existing SVG links, skip upload (all modes)
+//   ./bench/bench/bench.js --timeout 1800     # per-host wall clock limit in seconds
 
-import { mkdir, readdir, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 
 import { SCENE_BENCH, errThrow } from '@i18n.site/rs.action/const.js'
 import { confLoad } from '@i18n.site/rs.action/conf/load.js'
@@ -29,9 +24,15 @@ import { parityAssert } from '@i18n.site/rs.action/util/benchMd.js'
 import { crateGen, crateXmlLi } from './crateGen.js'
 import { mdGen, xmlDetail, xmlOverview } from './mdGen.js'
 
-const ROOT = import.meta.dirname + '/..',
+const ROOT = resolve(import.meta.dirname, '..'),
+  WS_ROOT = resolve(ROOT, '..'),
   DATA_DIR = join(ROOT, 'bench', 'data'),
   MD_DIR = join(ROOT, 'i18n', 'zh', 'bench'),
+  PKG_NAME = 'hio_bench',
+  EXAMPLE_NAME = 'bench',
+  PROFILE_NAME = 'bench',
+  BENCH_FEAT = 'bench',
+  LOCAL_DEFAULT = 'local',
   ERR_ARG = 1,
   ERR_PARITY = 2,
   ERR_HOST = 3,
@@ -41,111 +42,286 @@ const ROOT = import.meta.dirname + '/..',
   ERR_TIMEOUT = 4,
   MODE_ALL = 1,
   MODE_HOST = 2,
-  MODE_RENDER = 3
+  MODE_LOCAL = 3,
+  MODE_RENDER = 4,
+  MUSL_SUFFIX = '-unknown-linux-musl',
+  GNU_SUFFIX = '-unknown-linux-gnu'
 
-const cliParse = (arg_li) => {
-    const with_offline = arg_li.includes('--offline')
-    let rest_li = arg_li.filter((arg) => arg !== '--offline'),
-      timeout_sec = DEFAULT_TIMEOUT_SEC
-    const timeout_idx = rest_li.indexOf('--timeout')
-    if (timeout_idx !== -1) {
-      const raw = rest_li[timeout_idx + 1]
-      timeout_sec = Number(raw)
-      if (!Number.isInteger(timeout_sec) || timeout_sec <= 0) {
-        errThrow(ERR_ARG, `--timeout expects positive seconds, got ${raw}`)
+const nameValid = (raw) => {
+    const trimmed = typeof raw === 'string' ? raw.trim() : ''
+    if (
+      !trimmed ||
+      trimmed.includes('/') ||
+      trimmed.includes('\\') ||
+      trimmed.includes('..') ||
+      trimmed.startsWith('.') ||
+      trimmed.startsWith('-')
+    ) {
+      errThrow(ERR_ARG, 'invalid host result name: ' + raw)
+    }
+    return trimmed
+  },
+  flagTake = (arg_li, flag, parseFn) => {
+    const idx = arg_li.indexOf(flag)
+    if (idx === -1) return [undefined, arg_li]
+    const raw = arg_li[idx + 1]
+    if (raw === undefined) {
+      errThrow(ERR_ARG, flag + ' requires a value')
+    }
+    return [parseFn(raw), [...arg_li.slice(0, idx), ...arg_li.slice(idx + 2)]]
+  },
+  cliParse = (arg_li) => {
+    const offline = arg_li.includes('--offline')
+    let rest_li = arg_li.filter((arg) => arg !== '--offline')
+    const [timeout_raw, after_timeout] = flagTake(
+      rest_li,
+      '--timeout',
+      (raw) => {
+        const sec = Number(raw)
+        if (!Number.isInteger(sec) || sec <= 0) {
+          errThrow(ERR_ARG, '--timeout expects positive seconds, got ' + raw)
+        }
+        return sec
       }
-      rest_li = [
-        ...rest_li.slice(0, timeout_idx),
-        ...rest_li.slice(timeout_idx + 2)
-      ]
+    )
+    rest_li = after_timeout
+    const [name_arg, after_name] = flagTake(rest_li, '--name', nameValid)
+    rest_li = after_name
+    const timeout_sec = timeout_raw ?? DEFAULT_TIMEOUT_SEC
+    if (
+      name_arg === undefined &&
+      (!rest_li.length || (rest_li.length === 1 && rest_li[0] === '--all'))
+    ) {
+      return {
+        mode: MODE_ALL,
+        route_arg_li: [],
+        local_name: '',
+        offline,
+        timeout_sec
+      }
     }
-    if (with_offline && !rest_li.includes('--render')) {
-      errThrow(ERR_ARG, '--offline only applies to --render')
+    if (rest_li[0] === '--local') {
+      if (rest_li.length === 1) {
+        return {
+          mode: MODE_LOCAL,
+          route_arg_li: [],
+          local_name: name_arg ?? LOCAL_DEFAULT,
+          offline,
+          timeout_sec
+        }
+      }
+      if (rest_li.length === 2 && name_arg === undefined) {
+        return {
+          mode: MODE_LOCAL,
+          route_arg_li: [],
+          local_name: nameValid(rest_li[1]),
+          offline,
+          timeout_sec
+        }
+      }
     }
-    if (!rest_li.length || (rest_li.length === 1 && rest_li[0] === '--all')) {
-      return [MODE_ALL, [], with_offline, timeout_sec]
-    }
-    if (rest_li.length === 1 && rest_li[0] === '--local') {
-      return [MODE_HOST, ['local'], with_offline, timeout_sec]
+    if (name_arg !== undefined) {
+      errThrow(ERR_ARG, '--name only applies to --local')
     }
     if (rest_li.length === 1 && rest_li[0] === '--render') {
-      return [MODE_RENDER, [], with_offline, timeout_sec]
+      return {
+        mode: MODE_RENDER,
+        route_arg_li: [],
+        local_name: '',
+        offline,
+        timeout_sec
+      }
     }
     if (rest_li.length === 2 && rest_li[0] === '--host') {
-      return [MODE_HOST, rest_li[1].split(','), with_offline, timeout_sec]
+      const host_arg_li = rest_li[1]
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+      if (!host_arg_li.length) {
+        errThrow(
+          ERR_ARG,
+          '--host expects non-empty host list, got ' + rest_li[1]
+        )
+      }
+      return {
+        mode: MODE_HOST,
+        route_arg_li: host_arg_li,
+        local_name: '',
+        offline,
+        timeout_sec
+      }
     }
-    errThrow(ERR_ARG, `unknown bench arguments: ${rest_li.join(' ')}`)
+    errThrow(ERR_ARG, 'unknown bench arguments: ' + arg_li.join(' '))
+  },
+  // Disables musl on Linux targets so benchmarks always measure native glibc.
+  linuxNoMusl = (target, same_host) => {
+    if (!target || !target.endsWith(MUSL_SUFFIX)) return target ?? ''
+    if (same_host) return ''
+    return target.slice(0, -MUSL_SUFFIX.length) + GNU_SUFFIX
   },
   // A `run@build[:target]` route names its result file after the run host.
   hostName = (route) => route.split(/[@:]/)[0],
-  // Rebuilds the route text from a resolved route, so `benchRun` receives the
-  // exact set this driver resolved instead of resolving the registry again.
-  routeText = ({ run_host, build_host, target, same_host }) =>
-    run_host.name +
-    (same_host
-      ? target
-        ? ':' + target
-        : ''
-      : '@' + build_host.name + (target ? ':' + target : '')),
-  // One call for every route. `benchRun` already groups builds behind a CPU
-  // barrier and serializes runs on one host; a per-route call would bypass both.
-  runAll = async (route_spec_li, timeout_sec) => {
-    await Promise.all(
-      route_spec_li.map((spec) =>
-        rm(join(DATA_DIR, `${hostName(spec)}.json`), { force: true })
-      )
+  // Rebuilds route text after stripping musl Linux targets, keeping the exact
+  // resolved route set so `benchRun` shares build barriers and host queues.
+  routeText = ({ run_host, build_host, target, same_host }) => {
+    const clean_target = linuxNoMusl(target, same_host)
+    return (
+      run_host.name +
+      (same_host
+        ? clean_target
+          ? ':' + clean_target
+          : ''
+        : '@' + build_host.name + (clean_target ? ':' + clean_target : ''))
     )
-    // With one call, the per-host wall clock becomes a total budget: the run
-    // phase is serial per host, so the cap scales with the route count.
-    const budget_sec = timeout_sec * Math.max(1, route_spec_li.length)
+  },
+  // A wedged run must not hold the render hostage. Runs optional abort callback
+  // (e.g. `proc.kill()`) so timed-out local children terminate promptly.
+  withTimeout = (promise, timeout_sec, label, onTimeout) => {
+    let timer
+    const guard = new Promise((_, reject) => {
+      // setTimeout fires immediately for delays above 2^31-1 ms.
+      timer = setTimeout(
+        () => {
+          onTimeout?.()
+          reject([
+            ERR_TIMEOUT,
+            label + ' exceeded ' + timeout_sec + 's, dropped'
+          ])
+        },
+        Math.min(timeout_sec * 1000, 2 ** 31 - 1)
+      )
+    })
+    return Promise.race([promise, guard]).finally(() => clearTimeout(timer))
+  },
+  spawnRead = async (cmd_li, timeout_sec, label) => {
+    const proc = Bun.spawn(cmd_li, {
+      cwd: WS_ROOT,
+      stdout: 'pipe',
+      stderr: 'inherit'
+    })
+    return withTimeout(
+      Promise.all([new Response(proc.stdout).text(), proc.exited]),
+      timeout_sec,
+      label,
+      () => proc.kill()
+    )
+  },
+  localBuild = async (timeout_sec, label) => {
+    const [stdout_text, exit_code] = await spawnRead(
+      [
+        'cargo',
+        'build',
+        '--profile',
+        PROFILE_NAME,
+        '--message-format=json',
+        '-p',
+        PKG_NAME,
+        '--example',
+        EXAMPLE_NAME,
+        '--features',
+        BENCH_FEAT
+      ],
+      timeout_sec,
+      label
+    )
+    if (exit_code !== 0) {
+      errThrow(ERR_HOST, 'local cargo build exited with code ' + exit_code)
+    }
+    let exe_path = ''
+    for (const line of stdout_text.split('\n')) {
+      if (!line.startsWith('{')) continue
+      let msg
+      try {
+        msg = JSON.parse(line)
+      } catch {
+        continue
+      }
+      if (
+        msg.reason === 'compiler-artifact' &&
+        msg.target?.name === EXAMPLE_NAME &&
+        Array.isArray(msg.target?.kind) &&
+        msg.target.kind.includes('example') &&
+        msg.executable
+      ) {
+        exe_path = msg.executable
+      }
+    }
+    if (!exe_path) {
+      errThrow(
+        ERR_HOST,
+        'cargo build produced no ' + EXAMPLE_NAME + ' executable'
+      )
+    }
+    return exe_path
+  },
+  runLocal = async (local_name, timeout_sec) => {
+    try {
+      const exe_path = await localBuild(
+          timeout_sec,
+          'local build (' + local_name + ')'
+        ),
+        [stdout_text, exit_code] = await spawnRead(
+          [exe_path, '--json'],
+          timeout_sec,
+          'local bench (' + local_name + ')'
+        )
+      if (exit_code !== 0) {
+        errThrow(ERR_HOST, exe_path + ' --json exited with code ' + exit_code)
+      }
+      // Validate payload parses before overwriting cached host data.
+      JSON.parse(stdout_text)
+      const out_path = join(DATA_DIR, local_name + '.json'),
+        tmp_path = out_path + '.tmp'
+      await Bun.write(tmp_path, stdout_text)
+      await rename(tmp_path, out_path)
+      console.log('collected ' + local_name + ' -> ' + out_path)
+      return []
+    } catch (reason) {
+      return [[local_name, reason]]
+    }
+  },
+  // Stages collected host outputs in a temporary directory and atomically swaps
+  // only the hosts that succeeded, leaving untouched and prior caches intact.
+  runAll = async (route_spec_li, timeout_sec) => {
+    const stage_dir = await mkdtemp(join(DATA_DIR, '.run-')),
+      budget_sec = timeout_sec * Math.max(1, route_spec_li.length)
     try {
       const { result_li } = await withTimeout(
         benchRun({
           cwd: ROOT,
           host_li: route_spec_li,
-          pkg_name: 'hio_bench',
-          example_name: 'bench',
-          out_dir: DATA_DIR,
-          out_file_fn: (host) => `${host.name}.json`,
+          pkg_name: PKG_NAME,
+          example_name: EXAMPLE_NAME,
+          out_dir: stage_dir,
+          out_file_fn: (host) => host.name + '.json',
           capture_stdout: true,
           cmd_arg_li: ['--json']
         }),
         budget_sec,
         'bench run'
       )
-      for (const [host, out_path] of result_li) {
-        console.log(`collected ${host.name} -> ${out_path}`)
+      for (const [host, staged_path] of result_li) {
+        const dst_path = join(DATA_DIR, host.name + '.json')
+        await rename(staged_path, dst_path)
+        console.log('collected ' + host.name + ' -> ' + dst_path)
       }
       return []
     } catch (reason) {
       return [[route_spec_li.join(','), reason]]
+    } finally {
+      await rm(stage_dir, { recursive: true, force: true })
     }
-  },
-  // A wedged run must not hold the render hostage. `benchRun` keeps its ssh
-  // child alive after the race, so the remote run ends when this driver exits;
-  // the hosts are already reported as failed either way.
-  withTimeout = (promise, timeout_sec, label) => {
-    let timer
-    const guard = new Promise((_, reject) => {
-      // setTimeout fires immediately for delays above 2^31-1 ms.
-      timer = setTimeout(
-        () =>
-          reject([ERR_TIMEOUT, `${label} exceeded ${timeout_sec}s, dropped`]),
-        Math.min(timeout_sec * 1000, 2 ** 31 - 1)
-      )
-    })
-    return Promise.race([promise, guard]).finally(() => clearTimeout(timer))
   },
   // `benchRun` rejects with `[code, message]`; only the message is useful here.
   failText = ([route, reason]) =>
-    `${route}: ${Array.isArray(reason) ? reason.at(-1) : reason}`,
+    route + ': ' + (Array.isArray(reason) ? reason.at(-1) : reason),
   // Loads every cached host result. A result file with no host in the route is
   // kept and warned about: the route list can lag the data directory (a host
   // missing from one platform branch, a manual run), and dropping it would hide
   // a real measurement from the report.
   cacheLoad = async (host_li) => {
-    const name_li = (await readdir(DATA_DIR)).filter((name) =>
-        name.endsWith('.json')
+    const name_li = (await readdir(DATA_DIR)).filter(
+        (name) => name.endsWith('.json') && !name.startsWith('.')
       ),
       route_set = host_li === null ? null : new Set(host_li),
       warn_li =
@@ -154,7 +330,8 @@ const cliParse = (arg_li) => {
           : name_li.filter((name) => !route_set.has(name.slice(0, -5)))
     if (warn_li.length) {
       console.warn(
-        `warning: cached result has no host in the bench route, keeping it: ${warn_li.join(', ')}`
+        'warning: cached result has no host in the bench route, keeping it: ' +
+          warn_li.join(', ')
       )
     }
     const pair_li = await Promise.all(
@@ -164,7 +341,7 @@ const cliParse = (arg_li) => {
       ])
     )
     if (!pair_li.length) {
-      errThrow(ERR_PARITY, `no cached result under ${DATA_DIR}`)
+      errThrow(ERR_PARITY, 'no cached result under ' + DATA_DIR)
     }
     return pair_li
   },
@@ -183,23 +360,31 @@ const cliParse = (arg_li) => {
       parityAssert(
         group_li,
         (parity) => parity,
-        (host) => `${host} (${key})`,
+        (host) => host + ' (' + key + ')',
         ERR_PARITY
       )
     }
   },
-  // A render over inconsistent caches still produces the document, with a
-  // message naming the real problem. A collection run only trusts the hosts it
-  // just ran: an orphan cache file left by a removed host must not abort it.
-  parityGuard = (pair_li, render, route_host_li) => {
-    const check_li =
-      render || route_host_li === null
-        ? pair_li
-        : pair_li.filter(([host]) => route_host_li.includes(host))
-    try {
+  // Partial runs (`--local`, `--host`) and `--render` must tolerate older cached
+  // hosts whose parity hash differs while still strictly checking hosts that ran
+  // together in this invocation; `--all` checks every configured host strictly.
+  parityGuard = (pair_li, partial, run_name_li = null) => {
+    if (!partial) {
+      const check_li =
+        run_name_li === null
+          ? pair_li
+          : pair_li.filter(([host]) => run_name_li.includes(host))
       parityCheck(check_li)
+      return
+    }
+    if (Array.isArray(run_name_li) && run_name_li.length > 1) {
+      const ran_li = pair_li.filter(([host]) => run_name_li.includes(host))
+      if (ran_li.length > 1) parityCheck(ran_li)
+    }
+    try {
+      parityCheck(pair_li)
     } catch (err) {
-      if (!render || !Array.isArray(err) || err[0] !== ERR_PARITY) throw err
+      if (!Array.isArray(err) || err[0] !== ERR_PARITY) throw err
       console.warn(
         'warning: cached results disagree: ' +
           err[1] +
@@ -212,46 +397,62 @@ const cliParse = (arg_li) => {
     return Promise.all(xml_li.map((xml) => svg(xml)))
   },
   main = async () => {
-    const [mode, route_arg_li, offline, timeout_sec] = cliParse(
+    const { mode, route_arg_li, local_name, offline, timeout_sec } = cliParse(
       process.argv.slice(2)
     )
     if (mode !== MODE_RENDER) {
       await mkdir(DATA_DIR, { recursive: true })
     }
-    const [global_conf, project_conf] = await Promise.all([
-        confLoad(),
-        projectConfLoad(ROOT)
-      ]),
-      conf = confMerge(global_conf, project_conf),
-      // The configured routes define the report; routes named ad hoc join this
-      // run's scope. Without any route the render keeps every cached host.
-      conf_route_li = routeLiResolve(conf, SCENE_BENCH, [], project_conf),
-      run_arg_li = mode === MODE_HOST ? route_arg_li : [],
-      run_route_li = run_arg_li.length
-        ? routeLiResolve(conf, SCENE_BENCH, run_arg_li, project_conf)
-        : conf_route_li,
-      route_name_li = [
-        ...new Set(
-          [...conf_route_li, ...run_route_li].map(
-            ({ run_host }) => run_host.name
+    let fail_li = [],
+      route_host_li = null,
+      run_name_li = null
+    if (mode === MODE_LOCAL) {
+      fail_li = await runLocal(local_name, timeout_sec)
+      run_name_li = [local_name]
+    } else {
+      const [global_conf, project_conf] = await Promise.all([
+          confLoad(),
+          projectConfLoad(ROOT)
+        ]),
+        conf = confMerge(global_conf, project_conf),
+        conf_route_li = routeLiResolve(conf, SCENE_BENCH, [], project_conf),
+        run_arg_li = mode === MODE_HOST ? route_arg_li : [],
+        run_route_li = run_arg_li.length
+          ? routeLiResolve(conf, SCENE_BENCH, run_arg_li, project_conf)
+          : conf_route_li,
+        route_name_li = [
+          ...new Set(
+            [...conf_route_li, ...run_route_li].map(
+              ({ run_host }) => run_host.name
+            )
           )
-        )
-      ],
-      // No configured route at all keeps every cached host silently; a partial
-      // route warns about the files it does not name.
+        ]
       route_host_li = route_name_li.length ? route_name_li : null
-    let fail_li = []
-    if (mode !== MODE_RENDER) {
-      if (!run_route_li.length) {
-        errThrow(ERR_HOST, 'no bench route in ~/.config/action/bench.js')
+      run_name_li =
+        mode === MODE_HOST
+          ? run_route_li.map(({ run_host }) => run_host.name)
+          : route_host_li
+      if (mode !== MODE_RENDER) {
+        if (!run_route_li.length) {
+          errThrow(ERR_HOST, 'no bench route in ~/.config/action/bench.js')
+        }
+        fail_li = await runAll(
+          run_route_li.map((route) => routeText(route)),
+          timeout_sec
+        )
       }
-      fail_li = await runAll(
-        run_route_li.map((route) => routeText(route)),
-        timeout_sec
-      )
     }
-    const pair_li = await cacheLoad(route_host_li)
-    parityGuard(pair_li, mode === MODE_RENDER, route_host_li)
+    let pair_li
+    try {
+      pair_li = await cacheLoad(route_host_li)
+    } catch (err) {
+      if (fail_li.length) {
+        errThrow(ERR_HOST, fail_li.map(failText).join('\n\n'))
+      }
+      throw err
+    }
+    const partial = mode !== MODE_ALL
+    parityGuard(pair_li, partial, run_name_li)
     // Every SVG goes out in one batch: the two overview charts first, then one
     // per crate. The crate fragments are rendered after the upload so the
     // links can be written into them; offline renders reuse the previous links.
@@ -271,16 +472,32 @@ const cliParse = (arg_li) => {
       )
     await mdGen(MD_DIR, pair_li, url_li ? url_li.slice(0, 2) : null)
     await crateGen(
-      MD_DIR,
+      WS_ROOT,
       pair_li,
       offline ? null : (crate) => crate_url_map.get(crate.file) ?? ''
     )
     console.log(
-      `rendered ${MD_DIR}/{overview,detail}.md and <crate>/i18n/zh/bench.md`
+      'rendered ' +
+        MD_DIR +
+        '/{overview,detail}.md and <crate>/i18n/zh/bench.md'
     )
     if (fail_li.length) {
       errThrow(ERR_HOST, fail_li.map(failText).join('\n\n'))
     }
   }
 
-await main()
+export {
+  MODE_ALL,
+  MODE_HOST,
+  MODE_LOCAL,
+  MODE_RENDER,
+  cliParse,
+  hostName,
+  linuxNoMusl,
+  parityGuard,
+  routeText
+}
+
+if (import.meta.main) {
+  await main()
+}

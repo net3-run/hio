@@ -15,8 +15,6 @@
 #[cfg(any(not(unix), not(feature = "net")))]
 use hio_trait as _;
 
-#[cfg(all(unix, feature = "net"))]
-mod guard;
 #[cfg(unix)]
 pub mod host;
 #[cfg(all(unix, feature = "net"))]

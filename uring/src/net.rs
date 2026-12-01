@@ -28,6 +28,9 @@ use crate::uring::DriverInner;
 /// Shared descriptor and fixed-table index an asynchronous socket operation addresses.
 type SockTarget = (SharedFd, Option<u32>);
 
+/// Descriptor slot, cached raw descriptor, and fixed-table index resolved without borrowing the driver.
+type SockSlotTarget = (u32, RawFd, Option<u32>);
+
 /// Slot value of a handle that owns no descriptor.
 pub(crate) const NO_FD_SLOT: u32 = u32::MAX;
 
@@ -156,6 +159,7 @@ pub(crate) use pool::{PlainBufStore, UringBufPoolInner};
 pub use pool::{UringBufPool, UringManagedBuf};
 #[cfg(all(test, not(miri)))]
 pub(crate) use sock::FIXED_SLOT_PROMOTE;
+#[cfg(feature = "udp")]
 pub(crate) use sock::{GSO_OFF, GSO_OK};
 
 #[cfg(all(test, not(miri)))]

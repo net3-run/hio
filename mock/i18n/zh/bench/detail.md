@@ -1,15 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
-
-| 场景 | 实现 | 中位耗时 |
-| --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 7,903.4 |
-| mock/tcp_echo_4k | mock | 7,025.4 |
-| mock/wake_storm | mock | 20.6 |
-
 #### Linux x86_64 · 8 核
 
 耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
@@ -19,16 +9,6 @@
 | mock/chaos_echo_4k | mock | 6,562.8 |
 | mock/tcp_echo_4k | mock | 5,955.2 |
 | mock/wake_storm | mock | 12.3 |
-
-#### Linux x86_64 · 8 核
-
-耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
-
-| 场景 | 实现 | 中位耗时 |
-| --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 9,567.9 |
-| mock/tcp_echo_4k | mock | 7,589.2 |
-| mock/wake_storm | mock | 15 |
 
 #### Linux x86_64 · 4 核
 
@@ -46,21 +26,31 @@
 
 | 场景 | 实现 | 中位耗时 |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 6,627.3 |
-| mock/tcp_echo_4k | mock | 6,223.8 |
-| mock/wake_storm | mock | 12.2 |
+| mock/chaos_echo_4k | mock | 9,567.9 |
+| mock/tcp_echo_4k | mock | 7,589.2 |
+| mock/wake_storm | mock | 15 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
 
 | 场景 | 实现 | 中位耗时 |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 5,720.6 |
-| mock/tcp_echo_4k | mock | 4,369.3 |
-| mock/wake_storm | mock | 21.1 |
+| mock/chaos_echo_4k | mock | 7,903.4 |
+| mock/tcp_echo_4k | mock | 7,025.4 |
+| mock/wake_storm | mock | 20.6 |
+
+#### Linux x86_64 · 8 核
+
+耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
+
+| 场景 | 实现 | 中位耗时 |
+| --- | --- | ---: |
+| mock/chaos_echo_4k | mock | 6,361.9 |
+| mock/tcp_echo_4k | mock | 5,733.1 |
+| mock/wake_storm | mock | 12.2 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -71,6 +61,16 @@
 | mock/chaos_echo_4k | mock | 17,196 |
 | mock/tcp_echo_4k | mock | 14,444.6 |
 | mock/wake_storm | mock | 78.3 |
+
+#### Linux aarch64 · 6 核
+
+耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
+
+| 场景 | 实现 | 中位耗时 |
+| --- | --- | ---: |
+| mock/chaos_echo_4k | mock | 5,720.6 |
+| mock/tcp_echo_4k | mock | 4,369.3 |
+| mock/wake_storm | mock | 21.1 |
 
 ### macOS aarch64
 

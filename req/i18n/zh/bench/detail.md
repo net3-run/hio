@@ -1,16 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 140,950.8 | hyper-mt | 118,008.5 | 0.8 |
-| req/http_concurrent_16 | hio-req | 17,213.6 | hyper-mt | 14,223.7 | 0.8 |
-| req/http_keepalive | hio-req | 67,423.4 | hyper-mt | 64,613.7 | 1 |
-| req/https_keepalive | hio-req | 78,307.3 | hyper-mt | 75,539.5 | 1 |
-
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -21,17 +10,6 @@
 | req/http_concurrent_16 | hio-req | 12,303.6 | hyper-mt | 6,637 | 0.5 |
 | req/http_keepalive | hio-req | 49,426.2 | hyper-mt | 43,977.9 | 0.9 |
 | req/https_keepalive | hio-req | 63,664.5 | hyper-mt | 51,612.3 | 0.8 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 914,066.5 | hyper-mt | 864,742.8 | 0.9 |
-| req/http_concurrent_16 | hio-req | 42,009.8 | hyper-mt | 63,499.9 | 1.5 |
-| req/http_keepalive | hio-req | 813,007.5 | reqwest | 765,246 | 0.9 |
-| req/https_keepalive | hio-req | 627,213.2 | hyper-ct | 856,740.6 | 1.4 |
 
 #### Linux x86_64 · 4 核
 
@@ -50,23 +28,34 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 106,138.8 | hyper-mt | 72,640.6 | 0.7 |
-| req/http_concurrent_16 | hio-req | 13,506.8 | hyper-mt | 9,990.4 | 0.7 |
-| req/http_keepalive | hio-req | 58,917.1 | hyper-mt | 58,137.7 | 1 |
-| req/https_keepalive | hio-req | 73,603.1 | hyper-mt | 61,778.8 | 0.8 |
+| req/http_body_64k | hio-req | 914,066.5 | hyper-mt | 864,742.8 | 0.9 |
+| req/http_concurrent_16 | hio-req | 42,009.8 | hyper-mt | 63,499.9 | 1.5 |
+| req/http_keepalive | hio-req | 813,007.5 | reqwest | 765,246 | 0.9 |
+| req/https_keepalive | hio-req | 627,213.2 | hyper-ct | 856,740.6 | 1.4 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 352,617 | hyper-mt | 347,263 | 1 |
-| req/http_concurrent_16 | hio-req | 21,891.6 | hyper-mt | 33,860 | 1.5 |
-| req/http_keepalive | hio-req | 190,036.6 | hyper-ct | 215,139.5 | 1.1 |
-| req/https_keepalive | hio-req | 322,847.4 | hyper-mt | 201,296.6 | 0.6 |
+| req/http_body_64k | hio-req | 140,950.8 | hyper-mt | 118,008.5 | 0.8 |
+| req/http_concurrent_16 | hio-req | 17,213.6 | hyper-mt | 14,223.7 | 0.8 |
+| req/http_keepalive | hio-req | 67,423.4 | hyper-mt | 64,613.7 | 1 |
+| req/https_keepalive | hio-req | 78,307.3 | hyper-mt | 75,539.5 | 1 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| req/http_body_64k | hio-req | 83,944 | hyper-ct | 77,853.2 | 0.9 |
+| req/http_concurrent_16 | hio-req | 14,020 | hyper-mt | 7,625.1 | 0.5 |
+| req/http_keepalive | hio-req | 53,484.5 | hyper-ct | 51,508.4 | 1 |
+| req/https_keepalive | hio-req | 69,052.3 | hyper-mt | 60,811.9 | 0.9 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -78,6 +67,17 @@
 | req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
 | req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
 | req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| req/http_body_64k | hio-req | 352,617 | hyper-mt | 347,263 | 1 |
+| req/http_concurrent_16 | hio-req | 21,891.6 | hyper-mt | 33,860 | 1.5 |
+| req/http_keepalive | hio-req | 190,036.6 | hyper-ct | 215,139.5 | 1.1 |
+| req/https_keepalive | hio-req | 322,847.4 | hyper-mt | 201,296.6 | 0.6 |
 
 ### macOS aarch64
 

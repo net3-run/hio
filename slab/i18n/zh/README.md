@@ -38,7 +38,7 @@ ${ ./bench.md }
 - `src/paged.rs`：4KB 页、两级位图与页级回收。
 - `src/gen_slab.rs`：代际稠密槽表 `GenSlab<T>`。
 - `src/slab.rs`：`u32` 下标寻址的扁平槽表 `Slab<T>`。
-- `src/guard.rs`：析构还原守卫 `RawGuard` 与 `BufRawGuard`。
+- `src/guard.rs`：析构还原守卫 `RawGuard`、`BufRawGuard`、`VecRawGuard`、`VecMutRawGuard`、`BatchRawGuard` 与 `BatchMutRawGuard`。
 - `src/ready_key.rs`：`ReadyKey`、`GEN_MAX` 与 `READY_PER_SEG`。
 - `src/signal.rs`：信号订阅槽表 `SignalTable` 与轮询结果 `SignalPoll`。
 - `src/waker.rs`：单槽唤醒器 `WakerSlot`，以纯安全的 `Cell<Option<Waker>>` 供栈上等待节点在借用外替换与取回唤醒器。

@@ -16,8 +16,6 @@ use hio_trait as _;
 #[cfg(unix)]
 mod file;
 #[cfg(unix)]
-mod guard;
-#[cfg(unix)]
 pub mod op;
 #[cfg(unix)]
 mod pool;

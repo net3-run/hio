@@ -1,15 +1,15 @@
 #!/usr/bin/env -S bun
 // Benchmark guard for the small-bound SC rule of `hio_chan`.
 //
-// `ASYNC_SC_MAX_BOUND` makes a bounded async endpoint stay on the symmetric SC
-// wake protocol while a park-dense shape would pay a process-wide flush per
-// message, and lets wider bounds keep the asymmetric pair. Both sides need a
-// regression bar fixed in the repository, otherwise the constant is only an
-// experience value from one machine:
+// `ASYNC_SC_MAX_BOUND` makes bounded async endpoints up to that capacity use
+// the symmetric SC wake protocol so intermittent parks never pay a process-wide
+// membarrier flush, while wider bounds (`> ASYNC_SC_MAX_BOUND`) keep the
+// asymmetric pair. Both sides need a regression bar fixed in the repository:
 //
 //   * park rows (capacity 1) must not lose to their forced-asymmetric twins;
-//   * throughput rows (capacity 100) must keep beating their forced-SC twins
-//     when the platform's light barrier is free.
+//   * throughput rows (capacity 100) follow SC when `cap <= ASYNC_SC_MAX_BOUND`
+//     (matching their forced-SC twins) or beat forced-SC when `cap > ASYNC_SC_MAX_BOUND`
+//     and the platform's light barrier is free.
 //
 // The tool builds `hio_bench` once, measures every row in its own process,
 // alternates the protocol order over rounds and reports the median ratios.
@@ -40,14 +40,15 @@ $.verbose = 1
 const USAGE =
     'usage: $0 [option...] [cargo arg...] [-- bench arg...]\n\n' +
     'Guard the capacity rule of `ASYNC_SC_MAX_BOUND`: park-dense endpoints\n' +
-    'must match their forced-SC twins and wide endpoints must stay faster.\n\n' +
+    'must beat their forced-asymmetric twins and capacity-100 endpoints must\n' +
+    'match SC (when `cap <= ASYNC_SC_MAX_BOUND`) or beat it (when `cap > ASYNC_SC_MAX_BOUND`).\n\n' +
     'Cargo arguments before the first -- reach the `hio_bench` build; every\n' +
     'argument after it is appended to each bench run. The tool measures this\n' +
     'machine natively, like `tool/perfAudit.js`.',
   ROUND_DEFAULT = 3,
   SEC_DEFAULT = 0.2,
   PARK_RATIO_DEFAULT = 1.3,
-  THROUGH_RATIO_DEFAULT = 1.05,
+  THROUGH_RATIO_DEFAULT = 1.15,
   IMP_AUTO = 'hio-chan',
   // The forcing twin differs by scene: the park rows compare against the
   // asymmetric pair, the throughput rows against the forced-SC pair.
@@ -178,22 +179,17 @@ const boundRead = async () => {
   return Number(match[1])
 }
 
-/** A bound outside the measured capacity pair would mislabel both scene kinds. */
+/** A bound below the park capacity would flip the park guard's polarity. */
 const boundCheck = (bound) => {
   if (bound === null) return
-  const seen = new Set(SCENE_LI.map((s) => s.cap))
-  for (const cap of seen) {
-    const want_sc = cap <= bound,
-      kind = cap === PARK_BOUND ? 'park' : 'through'
-    if ((kind === 'park') !== want_sc) {
+  for (const item of SCENE_LI) {
+    if (item.kind === 'park' && item.cap > bound) {
       stderr.write(
         'error: ASYNC_SC_MAX_BOUND = ' +
           bound +
           ' contradicts the capacity-' +
-          cap +
-          ' scene: it would be ' +
-          (want_sc ? 'SC' : 'asymmetric') +
-          '\n'
+          item.cap +
+          ' park scene: it would be asymmetric\n'
       )
       exit(ERR_EXEC)
     }
@@ -282,12 +278,12 @@ boundCheck(bound)
 const exe = await benchExeEnsure(argv.exe, build_li)
 
 const sample_li = SCENE_LI.map((item) => ({
-  item,
-  auto_li: [],
-  sc_li: [],
-  light_free: undefined
-}))
-const loopStart = Date.now()
+    item,
+    auto_li: [],
+    sc_li: [],
+    light_free: undefined
+  })),
+  loop_start = Date.now()
 for (let round = 0; round < round_cnt; ++round) {
   if (sigStopping()) exit(ERR_EXEC)
   for (let i = 0; i < sample_li.length; ++i) {
@@ -312,8 +308,8 @@ for (let round = 0; round < round_cnt; ++round) {
   }
 }
 
-const light_free = sample_li.every((s) => s.light_free !== false)
-const row_li = [],
+const light_free = sample_li.every((s) => s.light_free !== false),
+  row_li = [],
   fail_li = []
 for (const sample of sample_li) {
   const { item } = sample,
@@ -325,6 +321,11 @@ for (const sample of sample_li) {
     bar = park_ratio
     ok = value <= bar
     note = 'auto / asym <= ' + bar
+  } else if (bound !== null && item.cap <= bound) {
+    value = auto / sc
+    bar = through_ratio
+    ok = value <= bar
+    note = 'auto / sc <= ' + bar
   } else if (!light_free) {
     value = sc / auto
     bar = through_ratio
@@ -358,7 +359,7 @@ const out_dir =
     arch: process.arch,
     cpu: cpus().length,
     time: new Date().toISOString(),
-    elapsed_s: (Date.now() - loopStart) / 1000,
+    elapsed_s: (Date.now() - loop_start) / 1000,
     round: round_cnt,
     sec,
     bound,

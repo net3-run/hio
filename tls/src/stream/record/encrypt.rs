@@ -9,18 +9,14 @@ use rustls::unbuffered::{EncodeError, EncodeTlsData, EncryptError, WriteTraffic}
 
 use crate::{
   error::{Result, TlsError},
-  stream::{
-    HANDSHAKE_BLOCK, RECORD_OVERHEAD_MAX, RECORD_PLAIN_MAX, SINGLE_BLOCK_PLAIN_MAX,
-    WRITE_BATCH_MAX, state::Step,
-  },
+  stream::{HANDSHAKE_BLOCK, RECORD_OVERHEAD_MAX, RECORD_PLAIN_MAX, WRITE_BATCH_MAX, state::Step},
 };
 
-/// Encrypts up to [`WRITE_BATCH_MAX`] bytes of `src` into one or two blocks.
+/// Encrypts up to [`WRITE_BATCH_MAX`] bytes of `src` into one pooled block.
 ///
-/// The record count follows the source length: one record up to
-/// [`RECORD_PLAIN_MAX`], three packed into one block up to
-/// [`SINGLE_BLOCK_PLAIN_MAX`], and a fourth record in a second block beyond
-/// that.
+/// One record up to [`RECORD_PLAIN_MAX`] seals directly into a tight block;
+/// longer spans up to [`WRITE_BATCH_MAX`] pack up to four records into one
+/// `K64` block.
 pub(super) fn encrypt<Data>(
   traffic: &mut WriteTraffic<'_, Data>,
   src: &[u8],
@@ -30,10 +26,7 @@ pub(super) fn encrypt<Data>(
   if src.len() <= RECORD_PLAIN_MAX {
     return encrypt_single(traffic, src, pool);
   }
-  if src.len() <= SINGLE_BLOCK_PLAIN_MAX {
-    return encrypt_block(traffic, src, pool);
-  }
-  encrypt_pair(traffic, src, pool, poison)
+  encrypt_block(traffic, src, pool, poison)
 }
 
 /// Outcome of sealing one plaintext chunk into a pooled block.
@@ -289,7 +282,7 @@ fn encrypt_single<Data>(
   Ok(Step::Record(buf, src.len()))
 }
 
-/// Packs up to three records from `src` into one pooled block.
+/// Packs up to four records from `src` into one pooled block.
 ///
 /// Returns the block, its sealed length and the plaintext bytes sealed into it.
 /// Once a record is encrypted rustls has advanced its send sequence number, so
@@ -299,9 +292,10 @@ fn pack_k64_record_li<Data>(
   traffic: &mut WriteTraffic<'_, Data>,
   src: &[u8],
   pool: &BufPool,
+  _poison: &mut bool,
 ) -> Result<(PooledBuf, usize, usize)> {
   // Size the block to the records it must hold, like `encrypt_vec` does, so a
-  // two-record pack does not rent the whole largest class for less.
+  // multi-record pack rents the exact class up to `K64` for up to 4 records.
   let record_cnt = src.len().div_ceil(RECORD_PLAIN_MAX);
   let need = src
     .len()
@@ -334,7 +328,9 @@ fn pack_k64_record_li<Data>(
         pos = end;
         buf = next;
       }
-      Err(_) if plain_done > 0 => return Ok((buf, cipher_pos, plain_done)),
+      Err(EncryptError::InsufficientSize(_) | EncryptError::EncryptExhausted) if plain_done > 0 => {
+        return Ok((buf, cipher_pos, plain_done));
+      }
       // Nothing was sealed, so the send sequence never advanced and the
       // stream stays reusable; no poison is needed.
       Err(err) => return Err(encrypt_err(err)),
@@ -343,56 +339,15 @@ fn pack_k64_record_li<Data>(
   Ok((buf, cipher_pos, plain_done))
 }
 
-/// Packs two or three records into one pooled block.
+/// Packs two to four records into one pooled block.
 fn encrypt_block<Data>(
-  traffic: &mut WriteTraffic<'_, Data>,
-  src: &[u8],
-  pool: &BufPool,
-) -> Result<Step> {
-  let (buf, cipher_pos, plain_done) = pack_k64_record_li(traffic, src, pool)?;
-  Ok(record(buf, cipher_pos, plain_done))
-}
-
-/// Packs the first three records into one block and the fourth into a compact
-/// one.
-fn encrypt_pair<Data>(
   traffic: &mut WriteTraffic<'_, Data>,
   src: &[u8],
   pool: &BufPool,
   poison: &mut bool,
 ) -> Result<Step> {
-  let (head, tail) = src.split_at(SINGLE_BLOCK_PLAIN_MAX);
-  let (first, cipher_pos, mut plain_done) = pack_k64_record_li(traffic, head, pool)?;
-  if plain_done < head.len() {
-    return Ok(record(first, cipher_pos, plain_done));
-  }
-  let need = tail.len() + RECORD_OVERHEAD_MAX;
-  let Some(mut second) = pool.alloc_for(need) else {
-    return Ok(record(first, cipher_pos, plain_done));
-  };
-  match traffic.encrypt(tail, open_out_at(&mut second, 0, need)) {
-    Ok(cnt) => {
-      plain_done += tail.len();
-      Ok(Step::RecordPair(
-        finish(first, cipher_pos),
-        finish(second, cnt),
-        plain_done,
-      ))
-    }
-    Err(EncryptError::InsufficientSize(_)) => {
-      // The fourth record never entered the wire; only the sealed prefix is
-      // reported, so the caller retries the tail on its next write.
-      drop(second);
-      Ok(record(first, cipher_pos, plain_done))
-    }
-    Err(EncryptError::EncryptExhausted) => {
-      // The tail is refused for a reason a retry cannot fix, so the sealed
-      // prefix is the last consistent output this stream produces.
-      *poison = true;
-      drop(second);
-      Ok(record(first, cipher_pos, plain_done))
-    }
-  }
+  let (buf, cipher_pos, plain_done) = pack_k64_record_li(traffic, src, pool, poison)?;
+  Ok(record(buf, cipher_pos, plain_done))
 }
 
 /// Re-seals `src` in a fresh block of the size rustls asked for.

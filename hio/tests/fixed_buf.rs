@@ -9,9 +9,9 @@
 
 use std::{
   env, fs as std_fs,
+  io::{self, Write},
   path::PathBuf,
   process::id,
-  sync::atomic::{AtomicU32, Ordering},
 };
 
 use hio::{
@@ -23,11 +23,8 @@ use hio::{
 /// Bytes read by the fixed transfer.
 const LEN: usize = 8192;
 
-static SEQ: AtomicU32 = AtomicU32::new(0);
-
 fn temp_path(tag: &str) -> PathBuf {
-  let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-  env::temp_dir().join(format!("hio_fixed_{tag}_{}_{seq}", id()))
+  env::temp_dir().join(format!("hio_fixed_{tag}_{}", id()))
 }
 
 #[test]
@@ -35,12 +32,15 @@ fn ordinary_read_uses_registered_buffer() {
   let rt = match Runtime::new() {
     Ok(rt) => rt,
     Err(err) => {
-      eprintln!("skip fixed buffer test: {err}");
+      let _ = writeln!(io::stderr(), "skip fixed buffer test: {err}");
       return;
     }
   };
   if !rt.block_on(async { fs::fixed_buf() }) {
-    eprintln!("skip fixed buffer test: backend does not pin buffers");
+    let _ = writeln!(
+      io::stderr(),
+      "skip fixed buffer test: backend does not pin buffers"
+    );
     return;
   }
   let path = temp_path("read");
@@ -78,12 +78,15 @@ fn ordinary_write_uses_registered_buffer() {
   let rt = match Runtime::new() {
     Ok(rt) => rt,
     Err(err) => {
-      eprintln!("skip fixed buffer test: {err}");
+      let _ = writeln!(io::stderr(), "skip fixed buffer test: {err}");
       return;
     }
   };
   if !rt.block_on(async { fs::fixed_buf() }) {
-    eprintln!("skip fixed buffer test: backend does not pin buffers");
+    let _ = writeln!(
+      io::stderr(),
+      "skip fixed buffer test: backend does not pin buffers"
+    );
     return;
   }
   let path = temp_path("write");

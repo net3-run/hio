@@ -14,12 +14,13 @@
 //! with the owner token, so cancellation never leaks it.
 
 use std::{
-  cell::Cell,
+  cell::{Cell, RefCell},
   future::Future,
   io,
   mem::MaybeUninit,
   net::SocketAddr,
   os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
+  rc::Rc,
 };
 
 use hio_posix::{
@@ -40,10 +41,10 @@ use crate::{
     res_ok,
   },
   net::{SharedFd, UringSock, UringUnboundSock},
-  scratch::{IovTable, PoolRef, PooledIov, PooledIovMut, stage_iov},
+  scratch::{IovTable, PooledIov, PooledIovMut, stage_iov},
   tcp_zc,
   uring::{
-    UringDriver,
+    DriverInner, UringDriver,
     abi::{
       IORING_FEAT_SUBMIT_STABLE, Sqe,
       op_code::{OP_ACCEPT, OP_CONNECT, OP_READV, OP_WRITEV},
@@ -208,8 +209,10 @@ impl UringOp for ConnectOp {
 
 /// Sends one scatter/gather vector.
 struct SendVecOp<B: IoVecBuf> {
-  /// Connected descriptor, shared with the handle.
-  fd: SharedFd,
+  /// Connected descriptor slot, retained inside `submit_in`.
+  fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   fixed_idx: Option<u32>,
   /// Source vector.
@@ -219,24 +222,22 @@ struct SendVecOp<B: IoVecBuf> {
   /// Whether the kernel copies submission-time pointers, which makes the slot
   /// context a valid place for the inline table.
   use_inline: bool,
-  /// Scratch pool lending the staged table.
-  pool: PoolRef,
 }
 
 impl<B: IoVecBuf> SendVecOp<B> {
   /// Captures the geometry the submission needs.
   #[inline]
-  fn new(fd: SharedFd, fixed_idx: Option<u32>, buf: B, use_inline: bool, pool: PoolRef) -> Self {
+  fn new(fd_slot: u32, raw_fd: RawFd, fixed_idx: Option<u32>, buf: B, use_inline: bool) -> Self {
     let seg_cnt = buf.vec_len();
     // The entry point rejects a vector beyond the kernel table, so the count
     // stages whole and never falls out of the kernel's per-request bound.
     Self {
-      fd,
+      fd_slot,
+      raw_fd,
       fixed_idx,
       buf,
       seg_cnt,
       use_inline,
-      pool,
     }
   }
 }
@@ -253,19 +254,24 @@ impl<B: IoVecBuf> UringOp for SendVecOp<B> {
     OP_WRITEV
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
     let Self {
-      fd,
+      fd_slot,
+      raw_fd,
       fixed_idx,
       buf,
       seg_cnt,
       use_inline,
-      pool,
     } = self;
+    inner.retain_fd(fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), fd_slot, raw_fd);
+    let pool = inner.scratch.clone();
     // The whole vector stages in one pass: inline in the slot context up to the
     // overlay, pooled through `IOV_BUF_LEN`, and one heap table beyond.
     let (guard, table, written) = stage_iov::<PooledIov, _>(
@@ -275,7 +281,8 @@ impl<B: IoVecBuf> UringOp for SendVecOp<B> {
       slot_ctx_ptr,
       |dst_li| {
         let (raw, written) = buf.into_raw_vec(dst_li);
-        (VecRawGuard::new(raw), written)
+        // SAFETY: `raw` is the token of the matching `into_raw_vec` call and is un-restored.
+        (unsafe { VecRawGuard::new(raw) }, written)
       },
     );
     let sqe = Sqe::prep_writev(
@@ -286,6 +293,11 @@ impl<B: IoVecBuf> UringOp for SendVecOp<B> {
     )
     .with_maybe_fixed(fixed_idx);
     (sqe, (guard, table, fd))
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.2.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
@@ -308,8 +320,10 @@ impl<B: IoVecBuf> UringOp for SendVecOp<B> {
 
 /// Receives into one scatter/gather vector.
 struct RecvVecOp<B: IoVecBufMut> {
-  /// Connected descriptor, shared with the handle.
-  fd: SharedFd,
+  /// Connected descriptor slot, retained inside `submit_in`.
+  fd_slot: u32,
+  /// Raw descriptor cached for `Sqe`.
+  raw_fd: RawFd,
   /// Fixed-table index of the socket, when it owns one.
   fixed_idx: Option<u32>,
   /// Destination vector.
@@ -318,24 +332,22 @@ struct RecvVecOp<B: IoVecBufMut> {
   seg_cnt: usize,
   /// Whether the kernel copies submission-time pointers.
   use_inline: bool,
-  /// Scratch pool lending the staged table.
-  pool: PoolRef,
 }
 
 impl<B: IoVecBufMut> RecvVecOp<B> {
   /// Captures the geometry the submission needs.
   #[inline]
-  fn new(fd: SharedFd, fixed_idx: Option<u32>, buf: B, use_inline: bool, pool: PoolRef) -> Self {
+  fn new(fd_slot: u32, raw_fd: RawFd, fixed_idx: Option<u32>, buf: B, use_inline: bool) -> Self {
     let seg_cnt = buf.vec_len();
     // The entry point rejects a vector beyond the kernel table, so the count
     // stages whole and never falls out of the kernel's per-request bound.
     Self {
-      fd,
+      fd_slot,
+      raw_fd,
       fixed_idx,
       buf,
       seg_cnt,
       use_inline,
-      pool,
     }
   }
 }
@@ -352,19 +364,24 @@ impl<B: IoVecBufMut> UringOp for RecvVecOp<B> {
     OP_READV
   }
 
-  fn submit(
+  fn submit_in(
     self,
+    driver: &Rc<RefCell<DriverInner>>,
+    inner: &mut DriverInner,
     key: SlotKey,
     slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
     let Self {
-      fd,
+      fd_slot,
+      raw_fd,
       fixed_idx,
       buf,
       seg_cnt,
       use_inline,
-      pool,
     } = self;
+    inner.retain_fd(fd_slot);
+    let fd = SharedFd::new_retained(Rc::downgrade(driver), fd_slot, raw_fd);
+    let pool = inner.scratch.clone();
     // The whole vector stages in one pass: inline in the slot context up to the
     // overlay, pooled through `IOV_BUF_LEN`, and one heap table beyond.
     let (guard, table, written) = stage_iov::<PooledIovMut, _>(
@@ -374,7 +391,8 @@ impl<B: IoVecBufMut> UringOp for RecvVecOp<B> {
       slot_ctx_ptr,
       |dst_li| {
         let (raw, written) = buf.into_raw_mut_vec(dst_li);
-        (VecMutRawGuard::new(raw), written)
+        // SAFETY: `raw` is the token of the matching `into_raw_mut_vec` call and is un-restored.
+        (unsafe { VecMutRawGuard::new(raw) }, written)
       },
     );
     let sqe = Sqe::prep_readv(
@@ -385,6 +403,11 @@ impl<B: IoVecBufMut> UringOp for RecvVecOp<B> {
     )
     .with_maybe_fixed(fixed_idx);
     (sqe, (guard, table, fd))
+  }
+
+  #[inline]
+  fn release_in(raw: &mut Self::Raw, inner: &mut DriverInner) -> Option<OwnedFd> {
+    raw.2.take_release_in(inner)
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
@@ -539,10 +562,10 @@ impl TcpDriver for UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     let use_inline = self.has_feat(IORING_FEAT_SUBMIT_STABLE);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(pair) => pair,
         Err(err) => return (Err(err), buf),
       };
@@ -553,10 +576,9 @@ impl TcpDriver for UringDriver {
       // vector travels as its first table and the whole vector returns: one
       // short read reports the accepted prefix instead of rejecting input the
       // caller can simply retry.
-      let pool = self.inner.borrow().scratch.clone();
       OpFuture::new(
         &self.inner,
-        RecvVecOp::new(fd, fixed_idx, buf, use_inline, pool),
+        RecvVecOp::new(fd_slot, raw_fd, fixed_idx, buf, use_inline),
       )
       .await
     }
@@ -583,10 +605,10 @@ impl TcpDriver for UringDriver {
     sock: &'a UringSock,
     buf: B,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, B> {
-    let target = self.sock_target_rc(sock);
+    let target = self.sock_target_slot(sock);
     let use_inline = self.has_feat(IORING_FEAT_SUBMIT_STABLE);
     async move {
-      let (fd, fixed_idx) = match target {
+      let (fd_slot, raw_fd, fixed_idx) = match target {
         Ok(pair) => pair,
         Err(err) => return (Err(err), buf),
       };
@@ -597,10 +619,9 @@ impl TcpDriver for UringDriver {
       // vector travels as its first table and the whole vector returns: one
       // short write reports the accepted prefix instead of rejecting input the
       // caller can simply retry.
-      let pool = self.inner.borrow().scratch.clone();
       OpFuture::new(
         &self.inner,
-        SendVecOp::new(fd, fixed_idx, buf, use_inline, pool),
+        SendVecOp::new(fd_slot, raw_fd, fixed_idx, buf, use_inline),
       )
       .await
     }

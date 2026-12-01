@@ -15,7 +15,7 @@
 //! per-message hardware fence; elsewhere [`light_barrier`] degrades to
 //! `fence(SeqCst)`.
 
-use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, fence};
+use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, compiler_fence, fence};
 
 #[cfg(all(feature = "std", target_os = "linux", not(miri)))]
 mod sys_impl {
@@ -172,6 +172,19 @@ pub fn park_fence() {
 /// instead of a process-wide `membarrier` / `FlushProcessWriteBuffers` IPI.
 #[inline]
 pub fn sc_fence() {
+  fence(Ordering::SeqCst);
+}
+
+/// Closes the Dekker edge right after a `SeqCst` read-modify-write on the waiter side.
+///
+/// On `x86` / `x86_64` the preceding `LOCK`-prefixed `SeqCst` RMW already drains
+/// the store buffer as a full hardware barrier, so a compiler fence suffices;
+/// elsewhere and under Miri this emits a full `SeqCst` fence.
+#[inline]
+pub fn sc_fence_after_rmw() {
+  #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), not(miri)))]
+  compiler_fence(Ordering::SeqCst);
+  #[cfg(not(all(any(target_arch = "x86", target_arch = "x86_64"), not(miri))))]
   fence(Ordering::SeqCst);
 }
 

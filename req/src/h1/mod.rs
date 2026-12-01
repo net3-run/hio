@@ -20,6 +20,7 @@ pub struct HeaderRef<'a> {
   pub val: &'a str,
 }
 
+pub(crate) use self::encode::HeadSpec;
 pub use self::{
   conn::H1Conn,
   encode::{encode_request, request_head, write_head, write_request},

@@ -44,22 +44,6 @@ pub(super) trait Session {
   /// have received part of a record the machine already considers sent.
   async fn write_cipher(&mut self, buf: PooledBuf) -> (IoResult<()>, PooledBuf);
 
-  /// Writes two ciphertext blocks in one vectored call.
-  ///
-  /// A failed or cancelled write poisons the connection for the same reason as
-  /// [`Self::write_cipher`]: the machine already advanced past both records.
-  async fn write_cipher_vec(&mut self, pair: [PooledBuf; 2]) -> (IoResult<()>, [PooledBuf; 2]);
-
-  /// Sends two encoded records in one vectored submission.
-  ///
-  /// Both blocks are dropped as soon as the transport returns them, so an idle
-  /// connection never keeps a pooled block alive.
-  async fn transmit_pair(&mut self, first: PooledBuf, second: PooledBuf) -> Result<()> {
-    let (res, back) = self.write_cipher_vec([first, second]).await;
-    drop(back);
-    res.map_err(TlsError::from)
-  }
-
   /// Pushes buffered bytes towards the transport.
   async fn flush_io(&mut self) -> IoResult<()>;
   /// Ends the output direction.
@@ -174,14 +158,6 @@ impl<S: TlsIo> Session for Whole<'_, S> {
     let Self { io, core } = self;
     let mut abort = AbortGuard::new(&mut core.broken);
     let res = write_guarded(&mut abort, io, buf).await;
-    drop(abort);
-    res
-  }
-
-  async fn write_cipher_vec(&mut self, pair: [PooledBuf; 2]) -> (IoResult<()>, [PooledBuf; 2]) {
-    let Self { io, core } = self;
-    let mut abort = AbortGuard::new(&mut core.broken);
-    let res = write_vec_guarded(&mut abort, io, pair).await;
     drop(abort);
     res
   }
@@ -322,22 +298,6 @@ impl<R: AsyncReadRent, W: AsyncWriteRent> Session for SplitIo<'_, R, W> {
     res
   }
 
-  async fn write_cipher_vec(&mut self, pair: [PooledBuf; 2]) -> (IoResult<()>, [PooledBuf; 2]) {
-    // Both records already advanced the machine, so even a writer cancelled
-    // while queued must poison the shared stream.
-    let mut abort = AbortGuard::new(self.shared);
-    let mut hold = self.shared.tx.lock().await;
-    // The sibling half may have aborted the shared machine while this write
-    // waited for the direction; fail before the transport is touched.
-    if let Err(err) = self.check_alive() {
-      return (Err(err.into()), pair);
-    }
-    let res = write_vec_guarded(&mut abort, &mut *hold, pair).await;
-    drop(abort);
-    drop(hold);
-    res
-  }
-
   async fn flush_io(&mut self) -> IoResult<()> {
     let mut hold = self.shared.tx.lock().await;
     hold.flush().await
@@ -389,24 +349,6 @@ where
   W: AsyncWriteRent,
 {
   let (res, back) = io.write_all(buf).await;
-  if res.is_ok() {
-    abort.defuse();
-  }
-  (res, back)
-}
-
-/// Runs one vectored ciphertext write through `io`, poisoning the session
-/// unless it completes.
-async fn write_vec_guarded<A, W>(
-  abort: &mut AbortGuard<A>,
-  io: &mut W,
-  pair: [PooledBuf; 2],
-) -> (IoResult<()>, [PooledBuf; 2])
-where
-  A: Abort,
-  W: AsyncWriteRent,
-{
-  let (res, _, back) = io.write_vec_all(pair).await;
   if res.is_ok() {
     abort.defuse();
   }

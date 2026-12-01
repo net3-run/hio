@@ -1,12 +1,12 @@
 //! Directory and path operations.
 
-use std::{future::Future, io};
+use std::future::Future;
 
 use hio_posix::{
   err::retry_eintr,
   fs::{
-    MODE_DIR, hard_link_path, path_to_cstring, read_dir_entry_li, read_link, set_time, stat_retry,
-    stat_to_file_stat, symlink_path, sync_dir,
+    MODE_DIR, MkdirHost, hard_link_path, mkdir_all_with, path_to_cstring, read_dir_entry_li,
+    read_link, set_time, stat_retry, stat_to_file_stat, symlink_path, sync_dir,
   },
 };
 use hio_trait::{DirEntry, FileStat, IoResult, PathOwned, PathView};
@@ -64,68 +64,28 @@ where
   }
 }
 
+/// Adapter bridging `FsBlockHost` to [`MkdirHost`].
+struct BlockMkdir<'a, H>(&'a H);
+
+impl<'c, H: FsBlockHost> MkdirHost for BlockMkdir<'c, H> {
+  fn dir_mkdir<'a, 'b>(
+    &'a self,
+    path: PathView<'b>,
+  ) -> impl Future<Output = IoResult<()>> + use<'c, 'a, 'b, H> {
+    fs_mkdir(self.0, path)
+  }
+
+  fn dir_stat<'a, 'b>(
+    &'a self,
+    path: PathView<'b>,
+  ) -> impl Future<Output = IoResult<FileStat>> + use<'c, 'a, 'b, H> {
+    fs_stat(self.0, path)
+  }
+}
+
 /// Creates a directory together with any missing parent.
 pub async fn fs_mkdir_all<H: FsBlockHost>(host: &H, path: PathView<'_>) -> IoResult<()> {
-  if path.is_empty() {
-    return Ok(());
-  }
-  match fs_mkdir(host, path).await {
-    Ok(()) => Ok(()),
-    // An existing entry is fine only when it is the directory the caller asked
-    // for; a file in its place is the original error.
-    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
-      if fs_stat(host, path).await?.is_dir {
-        Ok(())
-      } else {
-        Err(err)
-      }
-    }
-    // A missing parent is the only other recoverable outcome. Walking upwards
-    // collects the missing entries until an existing ancestor is reached, and
-    // only the collected entries are created, so nothing above the requested
-    // tree, such as `/` or a read-only mount, is touched.
-    Err(err) if err.kind() == io::ErrorKind::NotFound => {
-      let mut missing_li = vec![path.to_owned_path()];
-      let mut cur = path.to_owned_path();
-      loop {
-        let Some(parent) = cur.parent().map(PathOwned::from) else {
-          return Err(err);
-        };
-        // An empty parent means a lone relative component with nothing above
-        // it, so the original miss stands.
-        if parent.is_empty() {
-          return Err(err);
-        }
-        cur = parent;
-        match fs_mkdir(host, cur.as_view()).await {
-          Ok(()) => break,
-          Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            if fs_stat(host, cur.as_view()).await?.is_dir {
-              break;
-            }
-            return Err(e);
-          }
-          Err(e) if e.kind() == io::ErrorKind::NotFound => missing_li.push(cur.clone()),
-          Err(e) => return Err(e),
-        }
-      }
-      // The probe collected the missing entries deepest first; creating them in
-      // reverse order restores the parent-before-child sequence.
-      for dir in missing_li.into_iter().rev() {
-        match fs_mkdir(host, dir.as_view()).await {
-          Ok(()) => {}
-          Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-            if !fs_stat(host, dir.as_view()).await?.is_dir {
-              return Err(e);
-            }
-          }
-          Err(e) => return Err(e),
-        }
-      }
-      Ok(())
-    }
-    Err(err) => Err(err),
-  }
+  mkdir_all_with(&BlockMkdir(host), path).await
 }
 
 /// Removes one file.

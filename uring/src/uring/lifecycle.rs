@@ -269,15 +269,27 @@ impl IoDriver for UringDriver {
 
   fn reclaim_idle(&self) {
     let now_ns = mono_now_ns();
-    {
+    if self.waker_buf_dirty.get() {
       let buf = self.waker_buf_li.take();
-      if !buf.is_empty() || buf.capacity() <= SCRATCH_KEEP {
+      let dirty = if !buf.is_empty() || buf.capacity() <= SCRATCH_KEEP {
+        let dirty = buf.capacity() > SCRATCH_KEEP;
         self.waker_buf_li.set(buf);
-      }
+        dirty
+      } else {
+        false
+      };
+      self.waker_buf_dirty.set(dirty);
+    }
+    if self.release_raw_dirty.get() {
       let buf = self.release_raw_buf_li.take();
-      if !buf.is_empty() || buf.capacity() <= SCRATCH_KEEP {
+      let dirty = if !buf.is_empty() || buf.capacity() <= SCRATCH_KEEP {
+        let dirty = buf.capacity() > SCRATCH_KEEP;
         self.release_raw_buf_li.set(buf);
-      }
+        dirty
+      } else {
+        false
+      };
+      self.release_raw_dirty.set(dirty);
     }
     #[cfg(not(feature = "net"))]
     {
@@ -304,18 +316,8 @@ impl IoDriver for UringDriver {
   }
 
   fn has_dirty_reclaim(&self) -> bool {
-    let waker_dirty = {
-      let buf = self.waker_buf_li.take();
-      let dirty = buf.capacity() > SCRATCH_KEEP;
-      self.waker_buf_li.set(buf);
-      dirty
-    };
-    let raw_dirty = {
-      let buf = self.release_raw_buf_li.take();
-      let dirty = buf.capacity() > SCRATCH_KEEP;
-      self.release_raw_buf_li.set(buf);
-      dirty
-    };
+    let waker_dirty = self.waker_buf_dirty.get();
+    let raw_dirty = self.release_raw_dirty.get();
     let inner = self.inner.borrow();
     // A page is only reclaimable above the keep floor the live slots and the
     // configured minimum imply; an idle table whose pages are all kept reports

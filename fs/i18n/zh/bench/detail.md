@@ -1,20 +1,5 @@
 ### Linux x86_64
 
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 713,197.3 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 4,773,606.9 | - | - | - |
-| fs/direct_rand_write_4k | hio | 658,205.6 | - | - | - |
-| fs/open_close | hio | 2,686.6 | std | 2,463.8 | 0.9 |
-| fs/rand_read_4k | hio | 1,670.8 | std | 1,973.1 | 1.2 |
-| fs/seq_read_1m | hio | 12,429,523 | std | 10,497,401 | 0.8 |
-| fs/seq_write_1m | hio | 286,739,607 | std | 35,669,677 | 0.1 |
-| fs/writev_batch | hio | 59,285.2 | std | 4,864.7 | 0.1 |
-
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -29,21 +14,6 @@
 | fs/seq_read_1m | hio | 17,385,036 | compio | 17,445,999 | 1 |
 | fs/seq_write_1m | hio | 47,100,799 | std | 46,360,201 | 1 |
 | fs/writev_batch | hio | 7,293.1 | std | 7,601.5 | 1 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 93,538.8 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 273,520.2 | - | - | - |
-| fs/direct_rand_write_4k | hio | 1,059,363.8 | - | - | - |
-| fs/open_close | hio | 2,376 | std | 1,960 | 0.8 |
-| fs/rand_read_4k | hio | 1,698.6 | std | 1,689.2 | 1 |
-| fs/seq_read_1m | hio | 24,670,019 | std | 22,639,607 | 0.9 |
-| fs/seq_write_1m | hio | 68,428,900 | compio | 62,980,673 | 0.9 |
-| fs/writev_batch | hio | 13,808.4 | compio | 13,870.7 | 1 |
 
 #### Linux x86_64 · 4 核
 
@@ -66,31 +36,46 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 120,956.9 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 308,625.8 | - | - | - |
-| fs/direct_rand_write_4k | hio | 150,574.1 | - | - | - |
-| fs/open_close | hio | 2,540 | std | 1,312 | 0.5 |
-| fs/rand_read_4k | hio | 1,415.8 | std | 862.3 | 0.6 |
-| fs/seq_read_1m | hio | 16,285,641 | compio | 15,840,586 | 1 |
-| fs/seq_write_1m | hio | 48,832,679 | std | 45,250,167 | 0.9 |
-| fs/writev_batch | hio | 6,865 | compio | 7,390.8 | 1.1 |
+| fs/direct_rand_4k | hio | 93,538.8 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 273,520.2 | - | - | - |
+| fs/direct_rand_write_4k | hio | 1,059,363.8 | - | - | - |
+| fs/open_close | hio | 2,376 | std | 1,960 | 0.8 |
+| fs/rand_read_4k | hio | 1,698.6 | std | 1,689.2 | 1 |
+| fs/seq_read_1m | hio | 24,670,019 | std | 22,639,607 | 0.9 |
+| fs/seq_write_1m | hio | 68,428,900 | compio | 62,980,673 | 0.9 |
+| fs/writev_batch | hio | 13,808.4 | compio | 13,870.7 | 1 |
 
-### Linux aarch64
-
-#### Linux aarch64 · 6 核
+#### Linux x86_64 · 4 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 722,192.3 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 1,246,954 | - | - | - |
-| fs/direct_rand_write_4k | hio | 814,890.9 | - | - | - |
-| fs/open_close | hio | 2,558.2 | std | 1,962.4 | 0.8 |
-| fs/rand_read_4k | hio | 2,485.8 | std | 2,921.3 | 1.2 |
-| fs/seq_read_1m | hio | 18,617,890 | compio | 18,775,811 | 1 |
-| fs/seq_write_1m | hio | 153,482,611 | std | 148,371,198 | 1 |
-| fs/writev_batch | hio | 103,216.6 | std | 8,838.4 | 0.1 |
+| fs/direct_rand_4k | hio | 713,197.3 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 4,773,606.9 | - | - | - |
+| fs/direct_rand_write_4k | hio | 658,205.6 | - | - | - |
+| fs/open_close | hio | 2,686.6 | std | 2,463.8 | 0.9 |
+| fs/rand_read_4k | hio | 1,670.8 | std | 1,973.1 | 1.2 |
+| fs/seq_read_1m | hio | 12,429,523 | std | 10,497,401 | 0.8 |
+| fs/seq_write_1m | hio | 286,739,607 | std | 35,669,677 | 0.1 |
+| fs/writev_batch | hio | 59,285.2 | std | 4,864.7 | 0.1 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| fs/direct_rand_4k | hio | 58,674.3 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 217,723.4 | - | - | - |
+| fs/direct_rand_write_4k | hio | 161,991.4 | - | - | - |
+| fs/open_close | hio | 1,642.2 | std | 1,297.7 | 0.8 |
+| fs/rand_read_4k | hio | 848.6 | std | 850.8 | 1 |
+| fs/seq_read_1m | hio | 15,845,637 | std | 15,977,866 | 1 |
+| fs/seq_write_1m | hio | 46,885,570 | std | 42,708,736 | 0.9 |
+| fs/writev_batch | hio | 7,672.3 | std | 6,441.6 | 0.8 |
+
+### Linux aarch64
 
 #### Linux aarch64 · 1 核
 
@@ -106,6 +91,21 @@
 | fs/seq_read_1m | hio | 63,434,687 | std | 48,371,354 | 0.8 |
 | fs/seq_write_1m | hio | 103,423,541 | std | 99,988,907 | 1 |
 | fs/writev_batch | hio | 47,370.8 | std | 10,588.9 | 0.2 |
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| fs/direct_rand_4k | hio | 722,192.3 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 1,246,954 | - | - | - |
+| fs/direct_rand_write_4k | hio | 814,890.9 | - | - | - |
+| fs/open_close | hio | 2,558.2 | std | 1,962.4 | 0.8 |
+| fs/rand_read_4k | hio | 2,485.8 | std | 2,921.3 | 1.2 |
+| fs/seq_read_1m | hio | 18,617,890 | compio | 18,775,811 | 1 |
+| fs/seq_write_1m | hio | 153,482,611 | std | 148,371,198 | 1 |
+| fs/writev_batch | hio | 103,216.6 | std | 8,838.4 | 0.1 |
 
 ### macOS aarch64
 
