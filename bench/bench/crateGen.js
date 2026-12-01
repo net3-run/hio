@@ -173,6 +173,10 @@ ${tableMd(['场景', '实现', '中位耗时'], baselineRowLi(report, prefix_li)
   },
   // A fragment of a crate that races rivals: one summary sentence, the chart,
   // the rival table and the per-host detail.
+  // One crate fragment pair: the overview carries the lead, chart and rival
+  // table and sits next to the README introduction; the per-platform detail
+  // tables live in their own file so the crate README can include them at the
+  // end of the document instead of letting them bury the introduction.
   rivalMd = (crate, crate_pair_li, url) => {
     const detail_li = gainDetailLi(crate_pair_li),
       rival_li = rivalGainLi(detail_li),
@@ -195,38 +199,37 @@ ${tableMd(['场景', '实现', '中位耗时'], baselineRowLi(report, prefix_li)
               ]),
               [1, 2]
             ),
-            '> 大于 1 表示 hio 更快。明细如下。'
+            '> 大于 1 表示 hio 更快。'
           ]
         : [],
-      platform_part = platformGroup(crate_pair_li)
-        .map(
-          ([platform, group]) =>
-            `### ${platform}\n\n${group
-              .map(([host, report]) =>
-                hostDetail(host, report, crate.prefix_li)
-              )
-              .join('\n\n')}`
-        )
-        .join('\n\n')
-    return [lead, ...img_li, ...summary_li, platform_part].join('\n\n') + '\n'
+      overview = [lead, ...img_li, ...summary_li].join('\n\n') + '\n',
+      detail =
+        platformGroup(crate_pair_li)
+          .map(
+            ([platform, group]) =>
+              `### ${platform}\n\n${group
+                .map(([host, report]) =>
+                  hostDetail(host, report, crate.prefix_li)
+                )
+                .join('\n\n')}`
+          )
+          .join('\n\n') + '\n'
+    return [overview, detail]
   },
   baselineMd = (crate, crate_pair_li) => {
-    const platform_part = platformGroup(crate_pair_li)
-      .map(
-        ([platform, group]) =>
-          `### ${platform}\n\n${group
-            .map(([host, report]) =>
-              baselineDetail(host, report, crate.prefix_li)
-            )
-            .join('\n\n')}`
-      )
-      .join('\n\n')
-    return `${baselineLead(crate, crate_pair_li)}
-
-${platform_part}
-
-原始数据见 \`bench/bench/data/*.json\`。
-`
+    const overview = baselineLead(crate, crate_pair_li) + '\n',
+      detail =
+        platformGroup(crate_pair_li)
+          .map(
+            ([platform, group]) =>
+              `### ${platform}\n\n${group
+                .map(([host, report]) =>
+                  baselineDetail(host, report, crate.prefix_li)
+                )
+                .join('\n\n')}`
+          )
+          .join('\n\n') + '\n\n原始数据见 `bench/bench/data/*.json`。\n'
+    return [overview, detail]
   },
   crateMd = (crate, pair_li, url = '') => {
     const crate_pair_li = cratePairLi(pair_li, crate)
@@ -246,20 +249,26 @@ ${platform_part}
         return xml ? { crate, xml } : null
       })
       .filter(Boolean),
-  // Writes every fragment. Without `svgUrlFn` an offline render keeps the
-  // image link already in the previous fragment; an empty upload result falls
-  // back to that link as well, matching the overview chapters.
+  // Writes every fragment pair. Without `svgUrlFn` an offline render keeps
+  // the image link already in the previous overview; an empty upload result
+  // falls back to that link as well, matching the overview chapters.
   crateGen = async (md_dir, pair_li, svgUrlFn = null) => {
     await Promise.all(
       CRATE_LI.map(async (crate) => {
         const crate_dir = join(ROOT, crate.file, 'i18n', 'zh'),
-          md_path = join(crate_dir, 'bench.md')
-        await mkdir(crate_dir, { recursive: true })
+          overview_path = join(crate_dir, 'bench.md'),
+          detail_path = join(crate_dir, 'bench', 'detail.md')
+        await mkdir(join(crate_dir, 'bench'), { recursive: true })
         const url = crate.baseline
-          ? ''
-          : (svgUrlFn && (await svgUrlFn(crate))) ||
-            svgUrlExtract(await textReadQuiet(md_path), crateAlt(crate))
-        await Bun.write(md_path, crateMd(crate, pair_li, url))
+            ? ''
+            : (svgUrlFn && (await svgUrlFn(crate))) ||
+              svgUrlExtract(
+                await textReadQuiet(overview_path),
+                crateAlt(crate)
+              ),
+          [overview, detail] = crateMd(crate, pair_li, url)
+        await Bun.write(overview_path, overview)
+        await Bun.write(detail_path, detail)
       })
     )
   }

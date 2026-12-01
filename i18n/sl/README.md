@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Priročni vmesniki za omrežje in pušterje
+### Nov vmesnik
 
 Fasada `hio::tcp` je pridobila nove priročne funkcije, ki temeljijo na trenutnem jedru in s tem odpravijo ročno ustvarjanje `NetCore`:
 

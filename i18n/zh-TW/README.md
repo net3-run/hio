@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### 網路與緩衝便捷介面
+### 新增介面
 
 `hio::tcp` 門面新增基於當前核心的便捷函數，省去手工建立 `NetCore`：
 

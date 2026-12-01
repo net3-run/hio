@@ -183,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### 自由操作
 
 `read` 读入整个文件，`write` 覆盖整个文件，`metadata` 读路径元数据，`create_dir`、`create_dir_all`、`remove_file`、`remove_dir`、`rename`、`sync_dir` 与 `read_dir` 对应同名目录操作，`list_file_li` 只返回目录下常规文件的名字。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

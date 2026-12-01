@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Hálózati és puffer-kényelmi interfések
+### Új interfész
 
 `hio::tcp` facáda új kényelmi függvényeket kapott a jelenlegi magra építve, így feleslegessé vált a `NetCore` kézi létrehozása:
 

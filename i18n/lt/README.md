@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Patogios tinklo ir buferių sąsajos
+### Naujas interfeisas
 
 `hio::tcp` fasade pridėtos dabartiniu branduoliu paremtos patogios funkcijos, todėl `NetCore` kurti rankiniu būdu nebereikia:
 

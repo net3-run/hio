@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Interfaces cómodas de red y búfer
+### Nueva interfaz
 
 La fachada `hio::tcp` añade funciones cómodas basadas en el núcleo actual, eliminando la creación manual de `NetCore`:
 

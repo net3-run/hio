@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Comhéagoirpí éacha do líonraíocht agus do bhuafair
+### Eangach nua
 
 Chuir an t-eanga `hio::tcp` feidhmeanna éacha nua, bunaithe ar an gcroí reatha, chun cruthú láimhsiúil ar `NetCore` a sheachaint:
 

@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Antara Muka Senang Rangkaian dan Penimbal
+### Antaramuka baharu ditambah
 
 Fasad `hio::tcp` menambah fungsi senang berasaskan teras semasa, elak perlu cipta `NetCore` secara manual:
 

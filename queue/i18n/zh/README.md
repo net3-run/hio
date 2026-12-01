@@ -209,3 +209,7 @@ SPSC 环隔离生产者与消费者状态，适合每个工作进程 PID 使用�
 槽状态由 `TAG_FREE`、`TAG_WRITING`、`TAG_LIVE`、`TAG_RETIRED` 标记，代际达到 `GEN_MAX` 后永久退休。`ShmHandle` 打包页号、槽号与代际，提供 `new`、`page_idx`、`slot_idx`、`r#gen`、`to_u64` 与 `from_u64`。
 
 `ShmError` 包含 `BadMagic`、`VersionMismatch`、`KindMismatch`、`LayoutMismatch`、`Unaligned`、`BufferTooSmall`、`InvalidCap` 与 `SlabFull`。`ShmSlabHdr` 与 `ShmSlabSlot` 是导出的 slab 头与槽结构。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Interfețe utile pentru rețea și bufer
+### Interfață nouă
 
 Fațada `hio::tcp` include noi funcții utile bazate pe nucleul curent, eliminând necesitatea creării manuale a `NetCore`:
 

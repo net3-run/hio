@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Sareko eta buferrako interfaze errazak
+### Interfaze berria
 
 `hio::tcp` aurrealdeak nukleo uneko funtzio errazi berriak ematen ditu, `NetCore` eskuz sortzea saihestuz:
 

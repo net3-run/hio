@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Gemaklike interfaces vir netwerk en buffering
+### Nuwe koppelvlak
 
 Die `hio::tcp`-fasade voeg gemaklike funksies op die huidige kern toe, wat handmatige skepping van `NetCore` oorhoops:
 

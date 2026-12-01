@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Giao diện tiện ích mạng và bộ đệm
+### Thêm mới giao diện
 
 Facade `hio::tcp` thêm các hàm tiện ích dựa trên core hiện tại, không cần tạo thủ công `NetCore`:
 

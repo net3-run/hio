@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Praktična sučelja za mrežu i međuspor
+### Novo sučelje
 
 `hio::tcp` fasada dodaje praktične funkcije zasnovane na trenutnoj jezgri, čime se izbjegava ručno stvaranje `NetCore`:
 

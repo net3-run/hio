@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Praktiske grensesnitt for nettverk og buffering
+### Nytt grensesnitt
 
 Fasaden `hio::tcp` har fått praktiske funksjoner som bygger på gjeldende kjerne, slik at du slipper å opprette `NetCore` manuelt:
 

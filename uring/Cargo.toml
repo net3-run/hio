@@ -1,5 +1,5 @@
 [package]
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 name = "hio_uring"
 description = "Linux io_uring completion backend for hio: fixed descriptor table, TCP/kTLS zero-copy, UDP batch/GSO/GRO, UDS handle passing and async file operations"
@@ -39,14 +39,14 @@ watch = ["hio_linux_sys/watch", "dep:hio_posix"]
 workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-hio_trait = { version = "0.1.4", path = "../trait", features = ["std"] }
-hio_slab = { version = "0.1.3", path = "../slab" }
-hio_buf = { version = "0.1.4", path = "../buf" }
+hio_trait = { version = "0.1.5", path = "../trait", features = ["std"] }
+hio_slab = { version = "0.1.4", path = "../slab" }
+hio_buf = { version = "0.1.5", path = "../buf" }
 libc = "0.2.191"
-hio_fsblock = { version = "0.1.1", path = "../fsblock", optional = true }
-hio_linux_sys = { version = "0.1.1", path = "../linux_sys" }
-hio_posix = { version = "0.1.1", path = "../posix", optional = true }
-hio_queue = { version = "0.1.3", path = "../queue", default-features = false }
+hio_fsblock = { version = "0.1.2", path = "../fsblock", optional = true }
+hio_linux_sys = { version = "0.1.2", path = "../linux_sys" }
+hio_posix = { version = "0.1.2", path = "../posix", optional = true }
+hio_queue = { version = "0.1.4", path = "../queue", default-features = false }
 
 [package.metadata.docs.rs]
 all-features = true

@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Kätevät verkko- ja puskurirajapinnat
+### Uudet rajapinnat
 
 `hio::tcp`-fasadiin on lisätty nykyistä ydintä hyödyntäviä apufunktioita, joten `NetCore`-instanssia ei tarvitse luoda manuaalisesti:
 

@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Pohodlné rozhraní sítě a buffrů
+### Nové rozhraní
 
 Fasáda `hio::tcp` nově nabízí pohodlné funkce založené na aktuálním jádře, které eliminují ruční vytváření `NetCore`:
 

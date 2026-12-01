@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Şəbəkə və bufer üçün rahat interfeyslər
+### Yeni interfeys əlavəsi
 
 `hio::tcp` fasadına mövcud kernelə əsaslanan rahat funksiyalar əlavə edildi, beləliklə `NetCore`-nun əl ilə yaradılması zəruri olmur:
 

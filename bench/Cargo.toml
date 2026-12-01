@@ -56,23 +56,23 @@ hio = { package = "hio", version = "0.1.1", path = "../hio", features = [
   "sync",
   "mesh"
 ] }
-hio_buf = { version = "0.1.4", path = "../buf" }
+hio_buf = { version = "0.1.5", path = "../buf" }
 hio_chan = { version = "0.1.1", path = "../chan", optional = true, features = [
   "rt"
 ] }
-hio_dns = { version = "0.1.1", path = "../dns", optional = true }
+hio_dns = { version = "0.1.2", path = "../dns", optional = true }
 hio_exec = { version = "0.1.2", path = "../exec" }
-hio_fs = { version = "0.1.1", path = "../fs" }
-hio_mock = { version = "0.1.1", path = "../mock" }
-hio_net = { version = "0.1.1", path = "../net" }
-hio_queue = { version = "0.1.3", path = "../queue" }
-hio_slab = { version = "0.1.3", path = "../slab" }
-hio_sync = { version = "0.1.1", path = "../sync", optional = true }
-hio_tcp = { version = "0.1.1", path = "../tcp" }
-hio_tls = { version = "0.1.1", path = "../tls", optional = true }
-hio_trait = { version = "0.1.4", path = "../trait" }
-hio_udp = { version = "0.1.1", path = "../udp" }
-hio_uds = { version = "0.1.1", path = "../uds" }
+hio_fs = { version = "0.1.2", path = "../fs" }
+hio_mock = { version = "0.1.2", path = "../mock" }
+hio_net = { version = "0.1.2", path = "../net" }
+hio_queue = { version = "0.1.4", path = "../queue" }
+hio_slab = { version = "0.1.4", path = "../slab" }
+hio_sync = { version = "0.1.2", path = "../sync", optional = true }
+hio_tcp = { version = "0.1.2", path = "../tcp" }
+hio_tls = { version = "0.1.2", path = "../tls", optional = true }
+hio_trait = { version = "0.1.5", path = "../trait" }
+hio_udp = { version = "0.1.2", path = "../udp" }
+hio_uds = { version = "0.1.2", path = "../uds" }
 rcgen = { version = "0.14.10", default-features = false, features = ["ring"], optional = true }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"], optional = true }
 rtrb = { version = "0.4.1", optional = true }

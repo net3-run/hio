@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Eadar-aghaidhean goireasach airson lìonraidhean is bufaran
+### Eadar-aghaidh ùr
 
 Chaidh gnìomhan goireasach stèidhichte air a’ chridhe làithreach a chur ris an fhaçade `hio::tcp`, gun fheum tuilleadh air `NetCore` a chruthachadh le làimh:
 

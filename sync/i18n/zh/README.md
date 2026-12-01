@@ -269,3 +269,7 @@ fn main() {
 ### 错误
 
 `TryLockError::WouldBlock` 表示非阻塞加锁失败。`TryAcquireError` 区分 `Closed` 与 `NoPermit`，`ClosedError` 表示信号量已关闭。`TryRecvError` 区分 `Empty` 与 `Closed`，`RecvError` 表示单值通道已关闭。`SendError<T>` 与 `TrySendError<T>` 保留未能发送的值，后者区分 `Full` 与 `Closed`，并提供 `into_inner`。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

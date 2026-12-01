@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Konveniensgränssnitt för nätverk och buffring
+### Nytt gränssnitt
 
 Fasaden `hio::tcp` har nya konveniensfunktioner baserade på den aktuella kärnan, så att man slipper manuellt skapa `NetCore`:
 

@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Interfaces convenientes de rede e buffer
+### Novo Endpoint de API
 
 A fachada `hio::tcp` adiciona funções convenientes baseadas no núcleo atual, dispensando a criação manual de `NetCore`:
 

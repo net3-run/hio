@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Antarmuka Praktis untuk Jaringan dan Buffer
+### Endpoint Baru
 
 Fasade `hio::tcp` menambahkan fungsi praktis berbasis inti saat ini, sehingga tidak perlu membuat `NetCore` secara manual:
 

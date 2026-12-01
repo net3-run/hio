@@ -239,3 +239,7 @@ fn main() -> io::Result<()> {
 每个核上下文的收件箱以属主线程与上下文编号登记在分片注册表里，任务回流票据时才按编号取生产者句柄。收件箱关闭时才注销，迟到的票据由发送方就地释放。
 
 `ExecError` 区分任务取消、任务恐慌、缺少执行器与执行器已关闭；`std` 下转换为 `std::io::Error`，裸机下转换为 `hio_trait::IoError`，并把具体原因编码在原始系统码字段中，`JoinResultExt` 因此仍能区分取消与恐慌。`TaskWakeRef` 保持 8 字节零原子句柄，`TaskHdr` 保持 56 字节，两者由编译期 `assert_size!` 钉住。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

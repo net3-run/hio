@@ -34,7 +34,7 @@ tls = ["dep:hio_tls", "dep:rustls"]
 ihash = "0.2.3"
 itoa = "1"
 memchr = "2.8.3"
-hio_sync = { version = "0.1.1", path = "../sync" }
+hio_sync = { version = "0.1.2", path = "../sync" }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 smallvec = "1.16.6"
 sonic-rs = { version = "0.5.12", optional = true }
@@ -42,16 +42,16 @@ thiserror = "2.0.21"
 
 [dependencies.hio_fs]
 path = "../fs"
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.4"
+version = "0.1.5"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_exec]
 path = "../exec"
@@ -59,20 +59,20 @@ version = "0.1.2"
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_tcp]
 path = "../tcp"
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_dns]
 path = "../dns"
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_tls]
 path = "../tls"
 optional = true
-version = "0.1.1"
+version = "0.1.2"
 
 [lints]
 workspace = true

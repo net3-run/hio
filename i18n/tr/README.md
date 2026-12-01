@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Ağ ve tampon kolay arayüzleri
+### Yeni Arayüz
 
 `hio::tcp` cephesi, mevcut çekirdeğe dayalı kolay fonksiyonlar ekleyerek `NetCore`'u manuel oluşturma gereğini ortadan kaldırdı:
 

@@ -30,18 +30,18 @@ default = ["std"]
 std = ["hio_trait/std", "hio_slab/std", "hio_queue/std"]
 
 [dependencies.hio_queue]
-version = "0.1.3"
+version = "0.1.4"
 path = "../queue"
 default-features = false
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.4"
+version = "0.1.5"
 default-features = false
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.3"
+version = "0.1.4"
 default-features = false
 
 [lints]

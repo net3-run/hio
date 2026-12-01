@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### နာတဝေါက်နှင့် buffer အတွက် လိုက်လက်အသုံးပြုရန် interfaces
+### အသစ်ထည့်သွင်းလိုက်သော အပြန်အလှန်အပြည့်အစုံ
 
 `hio::tcp` facade တွင် current core ပေါ်မူတည်သော လိုက်လက် functions များ ထပ်မံထည့်သွင်းထားပြီး၊ `NetCore` ကို လက်ဖြင့် သဖန်သားရန် မလိုတော့ပါ:
 

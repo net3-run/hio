@@ -457,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` 与 `ExtChaosStat`：分别注入目录监听溢出（`watch_overflow_pct`）、乱序（`watch_reorder_pct`）、字节锁冲突（`lock_conflict_pct`）、UDS 句柄配额上限（`handle_quota_cap`）与控制报文截断（`cmsg_trunc_pct`）。
 - 覆盖契约：`WatchDriver`、`MountWatchDriver`、`FsExtDriver`（inode、硬链、软链、范围锁、时间戳与向量读写）、`FsBulkDirDriver`、`NetExtDriver`、`UdsHandlePassDriver`、`ShmDriver`、`ProcSpawnDriver` 与 `TtyDriver`，全部保持单核无系统调用并适配 Miri 严格检查。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

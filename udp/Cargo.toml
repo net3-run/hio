@@ -1,5 +1,5 @@
 [package]
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 name = "hio_udp"
 description = "UDP socket and batch datagram layer for hio: contiguous port pools, connected sockets, 64-datagram batches, GSO/GRO/ECN tuning and a non-blocking fast path"
@@ -26,16 +26,16 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.4"
+version = "0.1.5"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.1"
+version = "0.1.2"
 
 [lints]
 workspace = true

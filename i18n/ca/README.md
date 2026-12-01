@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Interfícies pràctiques de xarxa i bufers
+### Nova interfície
 
 Les façanes de `hio::tcp` inclouen noves funcions pràctiques basades en el nucli actual que eviten la creació manual de `NetCore`:
 

@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Konveniente Netz- und Puffer-Schnittstellen
+### Neue Schnittstelle
 
 Die `hio::tcp`-Fassade bietet neue Bequemlichkeitsfunktionen auf Basis des aktuellen Kernels, die das manuelle Erstellen von `NetCore` entfallen lassen:
 

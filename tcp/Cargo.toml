@@ -1,5 +1,5 @@
 [package]
-version = "0.1.1"
+version = "0.1.2"
 readme = "README.md"
 name = "hio_tcp"
 description = "TCP socket and stream layer for hio: reuse-bound listener and hole-punching socket builder, zero-atomic split halves, managed receive windows and adaptive zero-copy writes"
@@ -29,17 +29,17 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.4"
+version = "0.1.5"
 features = ["std"]
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.1"
+version = "0.1.2"
 
 [dependencies.hio_mesh]
 path = "../mesh"
 optional = true
-version = "0.1.1"
+version = "0.1.2"
 
 [dev-dependencies.hio_buf]
 path = "../buf"

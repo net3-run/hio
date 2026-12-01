@@ -228,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` 按给定间隔逐个启动连接尝试，首个成功结果返回后取消其余任务。
 
 `connect_happy` 在开启 `tcp` 特性时可用，把解析、地址交错与建连竞速合成一次调用，返回获胜的流与对端地址。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

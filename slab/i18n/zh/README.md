@@ -294,3 +294,7 @@ fn main() {
 - `READY_PER_SEG`：每段 64 个就绪槽，供后端自行分配槽数组时使用。
 
 `SignalTable` 保存信号订阅槽位，`open` / `release` 用代号守卫复用，`poll_next` 先交付缓存的信号，再交付错误，最后登记唤醒器并返回 `Pending`。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

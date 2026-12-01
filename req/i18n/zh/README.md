@@ -349,3 +349,7 @@ cargo nextest run -p hio_req --all-features
 ```
 
 `tests/miri_mem.rs` 的模拟部分在 Miri 的 Tree Borrows 与严格来源检查下运行；真实回环部分在 Linux 与 macOS 上建立一千条保活连接，打印 `ktls_cnt`、`user_tls_size`、`rss_delta_kb` 与 `kb_per_conn`，并校验描述符数量回到起点。Linux 启用 `ktls` 且内核已加载 `tls` 模块时，`ktls_cnt` 应为 1000、`user_tls_size` 应为 0；否则退回用户态 TLS，每连接占用低于 2 KB。
+
+## 性能评测明细
+
+${ ./bench/detail.md }

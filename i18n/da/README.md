@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Praktiske interfaces til netværk og buffere
+### Ny API-endepunkt
 
 Facaden i `hio::tcp` har fået nye bekvemmelighedsfunktioner baseret på den nuværende kerne, så du slipper for manuelt at oprette `NetCore`:
 

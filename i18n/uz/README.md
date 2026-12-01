@@ -59,7 +59,7 @@ async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
 }
 ```
 
-### Tarmoq va bufer qulay interfeyslari
+### Yangi interfeys
 
 `hio::tcp` fasadiga joriy yadro asosidagi qulay funksiyalar qo'shildi, shuning bilan `NetCore` ni qo'lda yaratish shart emas:
 

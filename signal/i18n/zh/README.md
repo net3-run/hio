@@ -182,3 +182,7 @@ fn main() -> io::Result<()> {
 ### 错误
 
 `SignalError` 区分四类状态：`Io` 透明转发底层系统错误，`EmptySet` 表示空信号集合，`Unsupported` 表示后端不支持请求信号，`NoRuntime` 表示当前线程未进入 `hio_exec` 执行上下文，并实现 `From<SignalError> for io::Error`。
+
+## 性能评测明细
+
+${ ./bench/detail.md }
