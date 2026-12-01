@@ -4,6 +4,10 @@ Cerrynt cynlawnrhaglen crich-singl hio. Mae gwifren gosod system yn rheola cric 
 
 Mae'n darparu tri pheth i'r haen uwch: creu a gwywo tasgau, gwywo tasgau yn ôl dyddiad cau, a throsglwyddo galwadau blocio i fyny i fyny hreadiau all-graidd. Mae digwyddiadau cwblhau yn cael eu mwyto gan gyrchwr y galwodd, felly gall y meichell unaf redeg ar gyrchwr platfform go iawn neu ar gefndir prawf penderfynol mewn cof ar ben ei ben.
 
+## Arholiad Perfformiad
+
+${ ./bench.md }
+
 ## Nodweddion craidd
 
 - Cyfrif nifer cyfeirio gwrthrychu: mae pen tasg 56 o bytiau yn defnyddio cyfrif arferol ar y thread perchen; dim ond gwyboddion a glofonir gwasg craidd sy'n mynd trwy gyfrif gwyfannol, ac mae gwywo lleol, clofonio a rhyddhau i gyd yn darlleniadau a chlyweidiau arferol.
@@ -235,3 +239,7 @@ Mae `WakeDrainQueue` yn blwch mewn tocynnau ar ochr y thread perchen, mae `set_r
 Mae blwch mewn pob cyd-destun craidd wedi'i gofnodi mewn cofrestrys llunau gyda rhif y thread perchen a chyf-destun; nid yw tocynnau tasg yn cael eu hanner ond trwy rhif. Mae'r blwch mewn yn cael ei ddaianfod dim ond wrth gau; tocynnau hwad yn cael eu rhyddhau ar y lle gan y gyrru.
 
 Mae `ExecError` yn gwahaniaethu canslo tasg, panig tasg, gwefr ardderch ac adnif gweithredydd; o dan `std` yn cael ei chyfieithu i `std::io::Error`, ar metel craidd i `hio_trait::IoError`, gyda'r rheswm penodol wedi'i godio mewn maes cod system craidd; felly mae `JoinResultExt` yn dal yn gallu gwahaniaethu canslo a phanig. Mae `TaskWakeRef` yn cadw 8 eiliw llais gorchymyn atomig sero, mae `TaskHdr` yn cadw 56 eiliw, y ddwy yn cael eu gadael gan `assert_size!` cyfnod cynnyn.
+
+## Manylion Arholiad Perfformiad
+
+${ ./bench/detail.md }

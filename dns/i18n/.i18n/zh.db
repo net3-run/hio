@@ -34172,3 +34172,1576 @@ nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,3
 ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
 6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
 v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/sq/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 bërtha
+OMP3tEmnILNY66xZLC219w Reaksioneri i ngjarjeve: io_uring. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 bërtha
+OMP3tEmnILNY66xZLC219w Reaksioneri i ngjarjeve: io_uring. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 bërtha
+OMP3tEmnILNY66xZLC219w Reaksioneri i ngjarjeve: io_uring. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 bërtha
+OMP3tEmnILNY66xZLC219w Reaksioneri i ngjarjeve: io_uring. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 bërtha
+OMP3tEmnILNY66xZLC219w Reaksioneri i ngjarjeve: io_uring. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 bërtha
+OMP3tEmnILNY66xZLC219w Reaksioneri i ngjarjeve: io_uring. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 bërthë
+8iAaoXoBuWXMaMLAJApYQQ Reaksioneri i ngjarjeve: epoll. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 bërtha
+7ULR5nYpxpRp3KdB8O2mDA Reaksioneri i ngjarjeve: kqueue. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 bërtha
+7ULR5nYpxpRp3KdB8O2mDA Reaksioneri i ngjarjeve: kqueue. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 bërtha
+QT1c7MkAFpE1Iv-psVTCXA Reaksioneri i ngjarjeve: iocp. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 bërtha
+QT1c7MkAFpE1Iv-psVTCXA Reaksioneri i ngjarjeve: iocp. Njësia e kohës: nanosekonda (ns); raporti i ngritjes = kohë mediane e konkurentit / kohë mediane e hio.
+1oRVPhkuwNoxCV2HHp4YjA | Skenar | Implementimi më i shpejtë i hio | Kohë mediane e hio | Konkurenti më i mirë | Kohë mediane e konkurentit | Raporti i ngritjes |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/mk/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 јадра
+OMP3tEmnILNY66xZLC219w Реактор за настани: io_uring. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 јадра
+OMP3tEmnILNY66xZLC219w Реактор за настани: io_uring. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 јадра
+OMP3tEmnILNY66xZLC219w Реактор за настани: io_uring. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 јадра
+OMP3tEmnILNY66xZLC219w Реактор за настани: io_uring. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 јадра
+OMP3tEmnILNY66xZLC219w Реактор за настани: io_uring. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 јадра
+OMP3tEmnILNY66xZLC219w Реактор за настани: io_uring. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 јадро
+8iAaoXoBuWXMaMLAJApYQQ Реактор за настани: epoll. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 јадра
+7ULR5nYpxpRp3KdB8O2mDA Реактор за настани: kqueue. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 јадра
+7ULR5nYpxpRp3KdB8O2mDA Реактор за настани: kqueue. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 јадра
+QT1c7MkAFpE1Iv-psVTCXA Реактор за настани: iocp. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 јадра
+QT1c7MkAFpE1Iv-psVTCXA Реактор за настани: iocp. Единица за време: наносекунди (ns); фактор на забрзување = медијанно време на конкурентот / медијанно време на hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарио | Најбрза имплементација на hio | Медијанно време на hio | Најдобар конкурент | Медијанно време на конкурентот | Фактор на забрзување |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/az/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 nüvə
+OMP3tEmnILNY66xZLC219w Hadisə reaktoru: io_uring. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 nüvə
+OMP3tEmnILNY66xZLC219w Hadisə reaktoru: io_uring. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 nüvə
+OMP3tEmnILNY66xZLC219w Hadisə reaktoru: io_uring. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 nüvə
+OMP3tEmnILNY66xZLC219w Hadisə reaktoru: io_uring. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 nüvə
+OMP3tEmnILNY66xZLC219w Hadisə reaktoru: io_uring. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 nüvə
+OMP3tEmnILNY66xZLC219w Hadisə reaktoru: io_uring. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 nüvə
+8iAaoXoBuWXMaMLAJApYQQ Hadisə reaktoru: epoll. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 nüvə
+7ULR5nYpxpRp3KdB8O2mDA Hadisə reaktoru: kqueue. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 nüvə
+7ULR5nYpxpRp3KdB8O2mDA Hadisə reaktoru: kqueue. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 nüvə
+QT1c7MkAFpE1Iv-psVTCXA Hadisə reaktoru: iocp. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 nüvə
+QT1c7MkAFpE1Iv-psVTCXA Hadisə reaktoru: iocp. İcra müddətinin vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqib məhsulun median icra müddəti / hio-nun median icra müddəti.
+1oRVPhkuwNoxCV2HHp4YjA | Ssenari | hio-nun ən sürətli reallaşdırması | hio-nun median icra müddəti | Ən yaxşı rəqib məhsul | Rəqib məhsulun median icra müddəti | Sürətlənmə əmsalı |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/hy/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 միջուկ
+OMP3tEmnILNY66xZLC219w Իվենտների ռեակտոր՝ io_uring։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 միջուկ
+OMP3tEmnILNY66xZLC219w Իվենտների ռեակտոր՝ io_uring։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 միջուկ
+OMP3tEmnILNY66xZLC219w Իվենտների ռեակտոր՝ io_uring։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 միջուկ
+OMP3tEmnILNY66xZLC219w Իվենտների ռեակտոր՝ io_uring։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 միջուկ
+OMP3tEmnILNY66xZLC219w Իվենտների ռեակտոր՝ io_uring։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 միջուկ
+OMP3tEmnILNY66xZLC219w Իվենտների ռեակտոր՝ io_uring։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 միջուկ
+8iAaoXoBuWXMaMLAJApYQQ Իվենտների ռեակտոր՝ epoll։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 միջուկ
+7ULR5nYpxpRp3KdB8O2mDA Իվենտների ռեակտոր՝ kqueue։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 միջուկ
+7ULR5nYpxpRp3KdB8O2mDA Իվենտների ռեակտոր՝ kqueue։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 միջուկ
+QT1c7MkAFpE1Iv-psVTCXA Իվենտների ռեակտոր՝ iocp։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 միջուկ
+QT1c7MkAFpE1Iv-psVTCXA Իվենտների ռեակտոր՝ iocp։ Ժամանակահատվածի միավոր՝ նանոցուտ (ns)։ Արագացման հարաբերակից = մրցակցի մեդիանային ժամանակահատված / hio-ի մեդիանային ժամանակահատված։
+1oRVPhkuwNoxCV2HHp4YjA | Սցենար | hio-ի ամենարագագործ իրականացում | hio-ի մեդիանային ժամանակահատված | Լավագույն մրցակից | Մրցակցի մեդիանային ժամանակահատված | Արագացման հարաբերակից |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/ky/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 ядро
+OMP3tEmnILNY66xZLC219w Окуя реактору: io_uring. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ядро
+OMP3tEmnILNY66xZLC219w Окуя реактору: io_uring. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ядро
+OMP3tEmnILNY66xZLC219w Окуя реактору: io_uring. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 ядро
+OMP3tEmnILNY66xZLC219w Окуя реактору: io_uring. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ядро
+OMP3tEmnILNY66xZLC219w Окуя реактору: io_uring. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 ядро
+OMP3tEmnILNY66xZLC219w Окуя реактору: io_uring. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 ядро
+8iAaoXoBuWXMaMLAJApYQQ Окуя реактору: epoll. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 ядро
+7ULR5nYpxpRp3KdB8O2mDA Окуя реактору: kqueue. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 ядро
+7ULR5nYpxpRp3KdB8O2mDA Окуя реактору: kqueue. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 ядро
+QT1c7MkAFpE1Iv-psVTCXA Окуя реактору: iocp. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 ядро
+QT1c7MkAFpE1Iv-psVTCXA Окуя реактору: iocp. Убакыт бирдиги: наносекунд (нс); ылдамдатуу катышы = конкуренттин медианалык убактысы / hio медианалык убактысы.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарий | hio эң тез иштетүүсү | hio медианалык убактысы | Эң мыкты конкурент | Конкуренттин медианалык убактысы | Ылдамдатуу катышы |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/tg/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 ядро
+OMP3tEmnILNY66xZLC219w Реактори ҳодисаҳо: io_uring. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ядро
+OMP3tEmnILNY66xZLC219w Реактори ҳодисаҳо: io_uring. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ядро
+OMP3tEmnILNY66xZLC219w Реактори ҳодисаҳо: io_uring. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 ядро
+OMP3tEmnILNY66xZLC219w Реактори ҳодисаҳо: io_uring. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ядро
+OMP3tEmnILNY66xZLC219w Реактори ҳодисаҳо: io_uring. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 ядро
+OMP3tEmnILNY66xZLC219w Реактори ҳодисаҳо: io_uring. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 ядро
+8iAaoXoBuWXMaMLAJApYQQ Реактори ҳодисаҳо: epoll. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 ядро
+7ULR5nYpxpRp3KdB8O2mDA Реактори ҳодисаҳо: kqueue. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 ядро
+7ULR5nYpxpRp3KdB8O2mDA Реактори ҳодисаҳо: kqueue. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 ядро
+QT1c7MkAFpE1Iv-psVTCXA Реактори ҳодисаҳо: iocp. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 ядро
+QT1c7MkAFpE1Iv-psVTCXA Реактори ҳодисаҳо: iocp. Воҳиди сарфи вақт: наносекунда (ns); нисбати суръат = миёнаи сарфи вақти рақобаткор / миёнаи сарфи вақти hio.
+1oRVPhkuwNoxCV2HHp4YjA | Сценарӣ | Суръаттарин амалишавии hio | Миёнаи сарфи вақти hio | Беҳтарин рақобаткор | Миёнаи сарфи вақти рақобаткор | Нисбати суръат |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/nn/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 kjarnar
+OMP3tEmnILNY66xZLC219w Hendingstasjon: io_uring. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 kjarnar
+OMP3tEmnILNY66xZLC219w Hendingstasjon: io_uring. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 kjarnar
+OMP3tEmnILNY66xZLC219w Hendingstasjon: io_uring. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 kjarnar
+OMP3tEmnILNY66xZLC219w Hendingstasjon: io_uring. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 kjarnar
+OMP3tEmnILNY66xZLC219w Hendingstasjon: io_uring. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 kjarnar
+OMP3tEmnILNY66xZLC219w Hendingstasjon: io_uring. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 kjarne
+8iAaoXoBuWXMaMLAJApYQQ Hendingstasjon: epoll. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 kjarnar
+7ULR5nYpxpRp3KdB8O2mDA Hendingstasjon: kqueue. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 kjarnar
+7ULR5nYpxpRp3KdB8O2mDA Hendingstasjon: kqueue. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 kjarnar
+QT1c7MkAFpE1Iv-psVTCXA Hendingstasjon: iocp. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 kjarnar
+QT1c7MkAFpE1Iv-psVTCXA Hendingstasjon: iocp. Tidsenheit: nanosekund (ns); forsterkningsfaktor = median tid for konkurrentar / median tid for hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | Hio sin rasaste implementasjon | Hio sin median tid | Beste konkurrent | Konkurrent sin median tid | Forsterkningsfaktor |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/ckb/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 کەر
+OMP3tEmnILNY66xZLC219w دوایەنی ڕووداوەکان: io_uring. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 کەر
+OMP3tEmnILNY66xZLC219w دوایەنی ڕووداوەکان: io_uring. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 کەر
+OMP3tEmnILNY66xZLC219w دوایەنی ڕووداوەکان: io_uring. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 کەر
+OMP3tEmnILNY66xZLC219w دوایەنی ڕووداوەکان: io_uring. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 کەر
+OMP3tEmnILNY66xZLC219w دوایەنی ڕووداوەکان: io_uring. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 کەر
+OMP3tEmnILNY66xZLC219w دوایەنی ڕووداوەکان: io_uring. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 کەر
+8iAaoXoBuWXMaMLAJApYQQ دوایەنی ڕووداوەکان: epoll. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 کەر
+7ULR5nYpxpRp3KdB8O2mDA دوایەنی ڕووداوەکان: kqueue. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 کەر
+7ULR5nYpxpRp3KdB8O2mDA دوایەنی ڕووداوەکان: kqueue. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 کەر
+QT1c7MkAFpE1Iv-psVTCXA دوایەنی ڕووداوەکان: iocp. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 کەر
+QT1c7MkAFpE1Iv-psVTCXA دوایەنی ڕووداوەکان: iocp. یەکەی کات: نانیۆ (ns); ڕێژەی خێراتن = کاتی ناوەندی رکابەر / کاتی ناوەندی hio.
+1oRVPhkuwNoxCV2HHp4YjA | سناریۆ | جێبەجێکردنی خێراترینی hio | کاتی ناوەندی hio | باشترین رکابەر | کاتی ناوەندی رکابەر | ڕێژەی خێراتن |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench/detail.md/eo/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 kernoj
+OMP3tEmnILNY66xZLC219w Eventa reaktoro: io_uring. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 kernoj
+OMP3tEmnILNY66xZLC219w Eventa reaktoro: io_uring. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 kernoj
+OMP3tEmnILNY66xZLC219w Eventa reaktoro: io_uring. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 kernoj
+OMP3tEmnILNY66xZLC219w Eventa reaktoro: io_uring. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 kernoj
+OMP3tEmnILNY66xZLC219w Eventa reaktoro: io_uring. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 kernoj
+OMP3tEmnILNY66xZLC219w Eventa reaktoro: io_uring. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 kerno
+8iAaoXoBuWXMaMLAJApYQQ Eventa reaktoro: epoll. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 kernoj
+7ULR5nYpxpRp3KdB8O2mDA Eventa reaktoro: kqueue. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 kernoj
+7ULR5nYpxpRp3KdB8O2mDA Eventa reaktoro: kqueue. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 kernoj
+QT1c7MkAFpE1Iv-psVTCXA Eventa reaktoro: iocp. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 kernoj
+QT1c7MkAFpE1Iv-psVTCXA Eventa reaktoro: iocp. Tempounuo: nanosekundoj (ns); akcelproporcio = meza tempokosto de konkuranto / meza tempokosto de hio.
+1oRVPhkuwNoxCV2HHp4YjA | Scenaro | Plej rapida implemento de hio | Meza tempokosto de hio | Plej bona konkuranto | Meza tempokosto de konkuranto | Akcelproporcio |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench.md/fr/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns couvre 5 scénarios comparables, avec un facteur d'accélération moyen géométrique de ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Facteur d'accélération moyen géométrique de hio_dns par rapport aux concurrents](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Nb de scénarios | Facteur d'accélération moyen géométrique |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA > 1 signifie que hio est plus rapide.
+@bench/detail.md/lo/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 ແກນ
+OMP3tEmnILNY66xZLC219w ຮູບແບບຕື່ນຕາ: io_uring. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ແກນ
+OMP3tEmnILNY66xZLC219w ຮູບແບບຕື່ນຕາ: io_uring. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ແກນ
+OMP3tEmnILNY66xZLC219w ຮູບແບບຕື່ນຕາ: io_uring. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 ແກນ
+OMP3tEmnILNY66xZLC219w ຮູບແບບຕື່ນຕາ: io_uring. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 ແກນ
+OMP3tEmnILNY66xZLC219w ຮູບແບບຕື່ນຕາ: io_uring. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 ແກນ
+OMP3tEmnILNY66xZLC219w ຮູບແບບຕື່ນຕາ: io_uring. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 ແກນ
+8iAaoXoBuWXMaMLAJApYQQ ຮູບແບບຕື່ນຕາ: epoll. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 ແກນ
+7ULR5nYpxpRp3KdB8O2mDA ຮູບແບບຕື່ນຕາ: kqueue. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 ແກນ
+7ULR5nYpxpRp3KdB8O2mDA ຮູບແບບຕື່ນຕາ: kqueue. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 ແກນ
+QT1c7MkAFpE1Iv-psVTCXA ຮູບແບບຕື່ນຕາ: iocp. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 ແກນ
+QT1c7MkAFpE1Iv-psVTCXA ຮູບແບບຕື່ນຕາ: iocp. ໜ່ວຍໄລຍະເວລາ: ໄນໂວຊ່ວນ (ns); ອັດຕາເພີ່ມຄວາມໄວ = ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ / ເວລາຕັ້ງສະເໝີຂອງ hio.
+1oRVPhkuwNoxCV2HHp4YjA | ສະຖານະການ | hio ແບບໄວທີ່ສຸດ | hio ເວລາຕັ້ງສະເໝີ | ຕົວແຝດດີທີ່ສຸດ | ເວລາຕັ້ງສະເໝີຂອງຕົວແຝດ | ອັດຕາເພີ່ມຄວາມໄວ |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench.md/es/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns cubre 5 escenarios comparables, con una aceleración media geométrica de ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Aceleración media geométrica de hio_dns frente a cada competidor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Competidor | N.º de escenarios | Aceleración media geométrica |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valor mayor que 1 indica que hio es más rápido.
+@bench.md/de/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns deckt 5 vergleichbare Szenarien ab, geometrischer Mittelbeschleunigungsfaktor ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrischer Mittelbeschleunigungsfaktor von hio_dns gegenüber den einzelnen Wettbewerbern](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Wettbewerber | Anzahl Szenarien | Geometrischer Mittelbeschleunigungsfaktor |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Größer als 1 bedeutet, dass hio schneller ist.
+@bench.md/ru/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns покрывает 5 сопоставимых сценариев, среднее геометрическое ускорение — ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Среднее геометрическое ускорение hio_dns по сравнению с каждым конкурентом](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Число сценариев | Среднее геометрическое ускорение |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Больше 1 означает, что hio быстрее.
+@bench.md/it/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns copre 5 scenari confrontabili, con un rapporto medio geometrico di accelerazione di ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Rapporto medio geometrico di accelerazione di hio_dns rispetto ai concorrenti](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | N° scenari | Rapporto medio geometrico di accelerazione |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valore maggiore di 1 indica che hio è più rapido.
+@bench.md/nl/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns dekt 5 vergelijkbare scenario's, met een geometrisch gemiddelde versnellingsfactor van ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrisch gemiddelde versnellingsfactor van hio_dns ten opzichte van de concurrenten](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Concurrentie | Aantal scenario's | Geometrisch gemiddelde versnellingsfactor |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Groter dan 1 betekent dat hio sneller is.
+@bench.md/tr/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns, 5 karşılaştırılabilir senaryoyu kapsıyor; geometrik ortalama hızlandırma oranı ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns'in rakiplere göre geometrik ortalama hızlandırma oranı](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Rakip | Senaryo sayısı | Geometrik ortalama hızlandırma oranı |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1'den büyük değerler, hio'nun daha hızlı olduğunu gösterir.
+@bench.md/zh-TW/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 涵蓋 5 個可對比場景，幾何平均加速比 ×4.4。
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns 相對於各競品的幾何平均加速比](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | 競品 | 場景數 | 幾何平均加速比 |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 大於 1 表示 hio 更快。
+@bench.md/hi/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 तुलनीय परिदृश्यों को कवर करता है, ज्यामितीय माध्य गति-वृद्धि अनुपात ×4.4।
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns के प्रत्येक प्रतियोगी के सापेक्ष ज्यामितीय माध्य गति-वृद्धि अनुपात](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | प्रतियोगी | परिदृश्य संख्या | ज्यामितीय माध्य गति-वृद्धि अनुपात |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 से अधिक का अर्थ है hio तेज़ है।
+@bench.md/id/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns mencakup 5 skenario yang dapat dibandingkan, dengan rasio percepatan rata-rata geometris ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Rasio percepatan rata-rata geometris hio_dns terhadap masing-masing kompetitor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Kompetitor | Jumlah skenario | Rasio percepatan rata-rata geometris |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Lebih besar dari 1 menunjukkan hio lebih cepat.
+@bench.md/pl/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns obejmuje 5 porównywalnych scenariuszy, przy geometrycznym średnim przyspieszeniu ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometryczne średnie przyspieszenie hio_dns względem poszczególnych konkurentów](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Liczba scenariuszy | Geometryczne średnie przyspieszenie |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Wartość większa niż 1 oznacza, że hio jest szybsze.
+@bench.md/ga/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA Cuartaíonn hio_dns 5 cás comparáideacha, agus is é ×4.4 an méadaíocht gheoiméadrach.
+Aet9A4v6zoacwcJUrgR_sg ![Méadaíocht gheoiméadrach hio_dns i gcomparáid le gach iomaitheoir](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Iomaitheoir | Líon na gcás | Méadaíocht gheoiméadrach |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Ciallaíonn níos mó ná 1 go bhfuil hio níos tapúla.
+@bench.md/ta/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ஒப்பீட்டு சூழல்களை உள்ளடக்கியது; காட்சி சராசரி வேக அதிகரிப்பு விகிதம் ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns இன் ஒவ்வொரு போட்டியாளருடைய காட்சி சராசரி வேக அதிகரிப்பு விகிதம்](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | போட்டியாளர் | சூழல் எண்ணிக்கை | காட்சி சராசரி வேக அதிகரிப்பு விகிதம் |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ஐ விட அதிகமானது hio வேகமானது என்பதைக் குறிக்கிறது.
+@bench.md/sv/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns täcker 5 jämförbara scenarier, med en geometrisk medelaccelerationsfaktor på ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrisk medelaccelerationsfaktor för hio_dns i jämförelse med olika konkurrenter](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometrisk medelaccelerationsfaktor |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Större än 1 betyder att hio är snabbare.
+@bench.md/bn/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5টি তুলনামূলক দৃশ্যের আওতাভুক্ত, জ্যামিতিক গড় গতিবৃদ্ধি ×4.4।
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns-এর প্রতিটি প্রতিযোগীর তুলনায় জ্যামিতিক গড় গতিবৃদ্ধি](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | প্রতিযোগী | দৃশ্য সংখ্যা | জ্যামিতিক গড় গতিবৃদ্ধি |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-এর বেশি মানে hio দ্রুততর।
+@bench.md/he/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns מכסה 5 תרחישים ניתנים להשוואה, יחס האצה הממוצע הגיאומטרי ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns יחס האצה הממוצע הגיאומטרי ביחס לכל המתחרים](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | מתחרים | מספר תרחישים | יחס האצה הממוצע הגיאומטרי |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA גדול מ־1 מעיד ש־hio מהיר יותר.
+@bench.md/mr/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 तुलनायोग्य परिस्थती आवृत करतो, ज्यामितीय मध्य गतीवृद्धी गुणोत्तर ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ची प्रत्येक स्पर्धकांशी तुलनेतील ज्यामितीय मध्य गतीवृद्धी गुणोत्तर](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | स्पर्धक | परिस्थतींची संख्या | ज्यामितीय मध्य गतीवृद्धी गुणोत्तर |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 पेक्षा जास्त म्हणजे hio अधिक जलद आहे.
+@bench.md/ro/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns acoperă 5 scenarii comparabile, cu o accelerare medie geometrică de ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Accelerarea medie geometrică a hio_dns față de fiecare concurent](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Concurent | Nr. scenarii | Accelerare medie geometrică |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA O valoare mai mare de 1 indică faptul că hio este mai rapid.
+@bench.md/fa/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 سناریوی قابل‌مقایسه را پوشش می‌دهد و میانگین هندسی نرخ تسریع ×4.4 است.
+Aet9A4v6zoacwcJUrgR_sg ![میانگین هندسی نرخ تسریع hio_dns در مقایسه با رقبا](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | رقیب | تعداد سناریو | میانگین هندسی نرخ تسریع |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA بزرگ‌تر از 1 یعنی hio سریع‌تر است.
+@bench.md/ms/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns merangkumi 5 senario yang boleh dibandingkan, nisbah peningkatan kelajuan purata geometri ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Nisbah peningkatan kelajuan purata geometri hio_dns berbanding setiap pesaing](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Pesaing | Bilangan senario | Nisbah peningkatan kelajuan purata geometri |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Nilai lebih besar daripada 1 bermakna hio lebih laju.
+@bench.md/te/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 పోటీ అవకాశాలను కవర్ చేస్తుంది, జ్యామితీయ సగటు వేగం ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns తో పోలిస్తే ప్రతి పోటీదారు యొక్క జ్యామితీయ సగటు వేగం](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | పోటీదారు | అవకాశాల సంఖ్య | జ్యామితీయ సగటు వేగం |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 కంటే ఎక్కువ అంటే hio వేగంగా ఉంటుంది.
+@bench.md/cs/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns pokrývá 5 srovnatelných scénářů, geometrický průměrný zrychlovací faktor ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrický průměrný zrychlovací faktor hio_dns vůči jednotlivým konkurentům](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scénářů | Geometrický průměrný zrychlovací faktor |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota větší než 1 znamená, že hio je rychlejší.
+@bench.md/pa/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ਤੁਲਨਾਯੋਗ ਸਿਨਾਰਿਓਆਂ ਨੂੰ ਕਵਰ ਕਰਦਾ ਹੈ, ਜਿਊਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ ×4.4।
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ਦੀ ਸਾਰੇ ਮੁਕਾਬਲੀ ਝੀਂ ਤੋਂ ਜਿਊਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ਮੁਕਾਬਲੀ ਝੀਂ | ਸਿਨਾਰਿਓਆਂ ਦੀ ਗਿਣਤੀ | ਜਿਊਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ਤੋਂ ਵੱਧ ਦਾ ਮਤਲਬ hio ਵੱਧ ਤੇਜ਼ ਹੈ।
+@bench.md/kn/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ಹೋಲಿಕೆ-ಸಾಧ್ಯ ದೃಶ್ಯಗಳನ್ನು ಒಳಗೊಂಡಿದೆ, ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಕರ್ಷ ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ಪ್ರತಿ ಸ್ಪರ್ಧಿಗೆ ಸಹಿತ ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಕರ್ಷ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ಸ್ಪರ್ಧಿ | ದೃಶ್ಯಗಳ ಸಂಖ್ಯೆ | ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಕರ್ಷ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಎಂದರೆ hio ವೇಗವಾಗಿದೆ.
+@bench.md/ca/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns cobreix 5 escenaris comparables, amb una acceleració mitjana geomètrica de ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Acceleració mitjana geomètrica de hio_dns respecte a cada competidor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Competidor | N. d'escenaris | Acceleració mitjana geomètrica |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio és més ràpid.
+@bench.md/gu/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 સરખામણી ઉપયોગ કરી શકાય તેવા સંદર્ભોને આવરી લે છે, જ્યામિતીય મધ્યમ ઝડપ ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ની દરેક સ્પર્ધકની સાથે જ્યામિતીય મધ્યમ ઝડપ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | સ્પર્ધક | સંદર્ભોની સંખ્યા | જ્યામિતીય મધ્યમ ઝડપ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 થી વધુ એટલે hio વધુ ઝડપી છે.
+@bench.md/el/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA Το hio_dns καλύπτει 5 συγκρίσιμα σενάρια, με γεωμετρικό μέσο πολλαπλού επιτάχυνσης ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Γεωμετρικό μέσο πολλαπλού επιτάχυνσης του hio_dns σε σχέση με τους ανταγωνιστές](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Ανταγωνιστής | Αριθμός σεναρίων | Γεωμετρικό μέσο πολλαπλού επιτάχυνσης |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Μεγαλύτερο από 1 σημαίνει ότι το hio είναι γρηγορότερο.
+@bench.md/gd/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns a' còmhdach 5 dreachdan coimeasach, luathachadh meadhanach geoimeatraitheach ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Luathachadh meadhanach geoimeatraitheach hio_dns an coimeas ri gach far-ghnìomhaiche](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Far-ghnìomhaiche | Àireamh dreachdan | Luathachadh meadhanach geoimeatraitheach |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Ma tha e nas motha na 1, tha hio nas luaithe.
+@bench.md/kk/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 салыстырмалы сценарийды қамтиды, геометриялық орташа жылдамдау коэффициенті ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns қарсыластарға қатысты геометриялық орташа жылдамдау коэффициенті](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Қарсыластар | Сценарий саны | Геометриялық орташа жылдамдау коэффициенті |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ден үлкен болса, hio жылдамырақ дегенді білдіреді.
+@bench.md/hu/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 összehasonlítható forgatókönyvet fed le, a geometriai átlagos sebességgyarapodás ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns geometriai átlagos sebességgyarapodása a versenytársakhoz képest](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Versenytárs | Forgatókönyvek száma | Geometriai átlagos sebességgyarapodás |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-nél nagyobb érték esetén a hio gyorsabb.
+@bench/detail.md/mn/ezlGEeGRnY-7-BB_wg-8Hw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 цөм
+OMP3tEmnILNY66xZLC219w Үйл явдлын реактор: io_uring. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+uWBkRX4buS5UfiAJYiGPlw | dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
+LPz_sibyAGEXjcl9V7pweg | dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
+hl9jDpV3pxV-ZznMJhGUvA | dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
+F1LUMsY0ZaaDdk04MqyL_A | dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
+ryimS-O9J9-wCr9kaMkCig | dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 цөм
+OMP3tEmnILNY66xZLC219w Үйл явдлын реактор: io_uring. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+bPLcv-jFS8HdoQo7cP1Y3A | dns/cache_hit | hio | 55.1 | tokio-table | 14.1 | 0.3 |
+0Ier7q9QaUqopLmNbv_8zA | dns/codec_decode_reply_a4 | hio | 137.9 | hickory | 837.2 | 6.1 |
+hjyZJklF70fud3Q_0kLTxg | dns/codec_encode_query | hio | 31.9 | hickory | 452.7 | 14.2 |
+ZQNpmrUWTMEBFSujxbaYlA | dns/local_udp_query | hio | 39,482.6 | tokio-udp | 48,031.4 | 1.2 |
+OH2KzF77rV4p4hj1qTUFtA | dns/singleflight_64 | hio | 87,411.2 | tokio-udp | 859,398 | 9.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 цөм
+OMP3tEmnILNY66xZLC219w Үйл явдлын реактор: io_uring. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+rKgtILlZIFrkXVV4_4gEYA | dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
+cWveAxs5U4JJZo9WFfuOyw | dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
+b0yDA9A6Bm3fVInvg63stQ | dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
+uklzWi5X0cBXbyM94pMc_g | dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
+wG0Zn_Tb9uOYbQP3e7mkTg | dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 цөм
+OMP3tEmnILNY66xZLC219w Үйл явдлын реактор: io_uring. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+pOTR0rxU8rBQW4aSme9r1A | dns/cache_hit | hio | 46.8 | tokio-table | 15.3 | 0.3 |
+iALT8YCOydJc2_0HL7_aBA | dns/codec_decode_reply_a4 | hio | 124.2 | hickory | 1,166.7 | 9.4 |
+my98xdD4C0-9b7gYaJ8jRw | dns/codec_encode_query | hio | 55 | hickory | 762 | 13.9 |
+oUpBJIvcj7K2DUBol1p34g | dns/local_udp_query | hio | 31,300.5 | tokio-udp | 36,116 | 1.2 |
+rObEvV2OHMOm0I1umkrUTA | dns/singleflight_64 | hio | 114,547.7 | tokio-udp | 803,587.3 | 7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 цөм
+OMP3tEmnILNY66xZLC219w Үйл явдлын реактор: io_uring. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+1r4VO9h9akJY02im8SkP2A | dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
+wFrZqtFzHOpsvJaMeJ38ew | dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
+mFCsCk39lxG909QzrT9Lrg | dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
+7raKdvyVMBJeZDAiYE6n4w | dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
+ySUtoxlvf0ajkkcwGRzoYw | dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 цөм
+OMP3tEmnILNY66xZLC219w Үйл явдлын реактор: io_uring. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+nqIGFho-Oz3yo9AUPV3Mig | dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
+I2xN7-rQQ-LXZf_hn5OoFQ | dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
+5Y_Mdjy3R-JHRLg7-3Pb2A | dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
+6rt1UJaY6UvnbSp5bYiZEg | dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
+91iSNxk8w6HCtuUcJBKUZA | dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 цөм
+8iAaoXoBuWXMaMLAJApYQQ Үйл явдлын реактор: epoll. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+Hk4IFVoH3tt9aMsP8YoBfQ | dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
+lZxJpekAoubxWRKKaMxulg | dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
+pt6kQBpX4uTx7_mBPn07Rg | dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
+wNljtLt4zi-HctYlDHA2Qg | dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
+-2inehfWh3GaPeWZULBEBA | dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 цөм
+7ULR5nYpxpRp3KdB8O2mDA Үйл явдлын реактор: kqueue. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+V0kdskTfF8j-4ZDlQP5QkA | dns/cache_hit | hio | 14.9 | tokio-table | 5.7 | 0.4 |
+R43clEQPuFw08IsLqpvPyw | dns/codec_decode_reply_a4 | hio | 89.7 | hickory | 414.9 | 4.6 |
+YkvLSrSeUeZf1ivgOVF5Ww | dns/codec_encode_query | hio | 23.1 | hickory | 263.3 | 11.4 |
+f-1Vv6tnJVtm_yTulQzWkA | dns/local_udp_query | hio | 34,104.4 | tokio-udp | 80,086.5 | 2.3 |
+TuHtji4zgK2poTAyAFrWjA | dns/singleflight_64 | hio | 48,808.2 | tokio-udp | 5,427,783.5 | 111.2 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 цөм
+7ULR5nYpxpRp3KdB8O2mDA Үйл явдлын реактор: kqueue. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+3UpiNsibj5dfr7qHDK07sA | dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
+vqwYAwxV7im7BVzBYaJOfg | dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
+FkbrqBLP8plPNWuOokGCUQ | dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
+Nxzix9EtHHoXuVJk5M04mQ | dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
+dEaRil1iM4ttP8qU4nAEvg | dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 цөм
+QT1c7MkAFpE1Iv-psVTCXA Үйл явдлын реактор: iocp. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+6kYQly4NufAmxzccgnx2JQ | dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
+6JrGWT9Yex83ThSjLBd6tw | dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
+DJb-ra8Sgtb7EcCGJaxINw | dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
+MYffTOQnULB3sY0uW3xGeg | dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
+n5xt6E_QtlXHphEE8x_68g | dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 цөм
+QT1c7MkAFpE1Iv-psVTCXA Үйл явдлын реактор: iocp. Зарцуулсан хугацааны нэгж: наносекунд (ns); Хурдатгалын харьцаа = өрсөлдөгчийн медиан хугацаа / hio-ийн медиан хугацаа.
+1oRVPhkuwNoxCV2HHp4YjA | Сценар | hio-ийн хамгийн хурдан хэрэгжилт | hio-ийн медиан хугацаа | Хамгийн сайн өрсөлдөгч | Өрсөлдөгчийн медиан хугацаа | Хурдатгалын харьцаа |
+HxEG2OJM62CEXSMYJXTKkA | dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
+nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
+ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
+6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
+v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+@bench.md/uk/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns охоплює 5 порівняльних сценаріїв, геометричне середнє прискорення ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Геометричне середнє прискорення hio_dns порівняно з конкурентами](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Кількість сценаріїв | Геометричне середнє прискорення |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Більше 1 означає, що hio швидший.
+@bench.md/uz/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ta taqqoslanadigan ssenariyani qamrab oladi, geometrik oʻrtacha tezlanish koeffitsienti ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ning har bir raqobatdoshga nisbatan geometrik oʻrtacha tezlanish koeffitsienti](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Raqobatdosh | Ssenariylar soni | Geometrik oʻrtacha tezlanish koeffitsienti |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 dan katta qiymat hio tezroq ekanligini bildiradi.
+@bench.md/ml/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 താരതമ്യം ചെയ്യാവുന്ന സിനാരിയോകളെ പൊതിക്കുന്നു; ജ്യാമിതീയ ശരാശരി വേഗതവർദ്ധനം ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ന്റെ വിവിധ പ്രതിയോഗികളുമായി ജ്യാമിതീയ ശരാശരി വേഗതവർദ്ധനം](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | പ്രതിയോഗി | സിനാരിയോകളുടെ എണ്ണം | ജ്യാമിതീയ ശരാശരി വേഗതവർദ്ധനം |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-നേക്കാൾ കൂടുതൽ എന്നാൽ hio കൂടുതൽ വേഗമെന്ന് സൂചിപ്പിക്കുന്നു.
+@bench.md/sk/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns pokrýva 5 porovnateľných scénarov, geometrický priemer zrýchlenia ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns – geometrický priemer zrýchlenia oproti jednotlivým konkurentom](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scénarov | Geometrický priemer zrýchlenia |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota väčšia ako 1 znamená, že hio je rýchlejšie.
+@bench.md/af/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns bedek 5 vergelykbare scenario's, met 'n geometrieske gemiddelde versnellingsverhouding van ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns se geometrieske gemiddelde versnellingsverhouding relatief teenoor al die mededingers](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Mededinger | Aantal scenario's | Geometrieske gemiddelde versnellingsverhouding |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Groter as 1 beteken hio is vinniger.
+@bench.md/bg/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns покрива 5 сравними сценарии; геометрична средна стойност на ускоряване ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Геометрична средна стойност на ускоряване на hio_dns в сравнение с конкурентите](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Брой сценарии | Геометрична средна стойност на ускоряване |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Стойност, по-голяма от 1, означава, че hio е по-бърз.
+@bench.md/pt/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA O hio_dns abrange 5 cenários comparáveis, com um speedup médio geométrico de ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Speedup médio geométrico do hio_dns em relação a cada concorrente](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | Número de cenários | Speedup médio geométrico |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Um valor maior que 1 indica que o hio é mais rápido.
+@bench.md/cy/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA Mae hio_dns yn cwmpasu 5 o senarioau cymharol, gyda chyflymiad cyfartaledd geometrig ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Cyflymiad cyfartaledd geometrig hio_dns o gymharu â phob gwrthgyrfer](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Gwrthgyrfer | Nifer y senarioau | Cyflymiad cyfartaledd geometrig |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Mae gwerth uwch na 1 yn dangos bod hio'n gynt.
+@bench.md/am/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns ለግምገማ የሚችሉ 5 ሁኔታዎችን ይገልጋል፣ ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ ×4.4።
+Aet9A4v6zoacwcJUrgR_sg ![የhio_dns ለእያንዳንዱ ውድኳር ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ውድኳር | የሁኔታ ቁጠር | ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ከ1 በለጠ ማለት hio የፈጠነ ነው።
+@bench.md/or/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5ଟି ତୁଳନାଯୋଗ୍ୟ ପରିଦୃଶ୍ୟ ଆବରଣ କରେ, ଜ୍ୟାମିତିକ ମଧ୍ୟମ ଗତିବୃଦ୍ଧି ଅନୁପାତ ×4.4।
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ର ପ୍ରତିସ୍ପର୍ଧୀଙ୍କ ସହ ତୁଳନାରେ ଜ୍ୟାମିତିକ ମଧ୍ୟମ ଗତିବୃଦ୍ଧି ଅନୁପାତ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ପ୍ରତିସ୍ପର୍ଧୀ | ପରିଦୃଶ୍ୟ ସଂଖ୍ୟା | ଜ୍ୟାମିତିକ ମଧ୍ୟମ ଗତିବୃଦ୍ଧି ଅନୁପାତ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ଠାରୁ ଅଧିକ ହଲେ hio ଅଧିକ ଦ୍ରୁତ ଅଟେ।
+@bench.md/eu/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 eszena konparagarri kubiltzen ditu, azelerazioaren eragingun geometrikoa ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns lehiakide bakoitzarekiko azelerazioaren eragingun geometrikoa](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Lehiakidea | Eszena kopurua | Azelerazioaren eragingun geometrikoa |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 baino handiagoak hio azkarragoa dela adierazten du.
+@bench.md/si/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns සංසන්ය ක්‍රියාවලි 5 ආවරණය කරයි, ජ්‍යාමිතික සාමාන්‍ය ඉක්මවීම ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns හි සෑම ප්‍රතිදන්දිකයෙකුටම සාපේක්ෂ ජ්‍යාමිතික සාමාන්‍ය ඉක්මවීම](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ප්‍රතිදන්දිකයා | ක්‍රියාවලි සංඛ්‍යාව | ජ්‍යාමිතික සාමාන්‍ය ඉක්මවීම |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ට වඩා විශාල නම් hio වඩා ඉක්මන් ය.
+@bench.md/lt/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns aptveria 5 lyginamąsias scenas, geometrinis vidutinis greitėjimas ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns geometrinis vidutinis greitėjimas palyginus su konkurentais](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurentas | Scenų skaičius | Geometrinis vidutinis greitėjimas |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Didesnė už 1 reikšmė reiškia, kad hio veikia greičiau.
+@bench.md/gl/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns cubre 5 escenarios comparables, cunha aceleración media xeométrica de ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Aceleración media xeométrica de hio_dns fronte a cada competidor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Número de escenarios | Aceleración media xeométrica |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio é máis rápido.
+@bench.md/be/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns пакрывае 5 параўнальных сцэнарыяў, геаметрычнае сярэдняе паскарэньне ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Геаметрычнае сярэдняе паскарэньне hio_dns адносна канкурэнтаў](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Канкурэнт | Колькасць сцэнарыяў | Геаметрычнае сярэдняе паскарэньне |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Значэнне больш за 1 азначае, што hio хутчэйшы.
+@bench.md/th/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns ครอบคลุม 5 สถานการณ์ที่เทียบได้ อัตราเร่งค่าเฉลี่ยเรขาคณิต ×4.4。
+Aet9A4v6zoacwcJUrgR_sg ![อัตราเร่งค่าเฉลี่ยเรขาคณิตของ hio_dns เทียบกับคู่แข่งแต่ละราย](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | คู่แข่ง | จำนวนสถานการณ์ | อัตราเร่งค่าเฉลี่ยเรขาคณิต |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA มากกว่า 1 หมายถึง hio เร็วกว่า。
+@bench.md/my/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns ၌ နှိုင်းယှဉ်နိုင်သော စင် ၅ ခုကို ဖုံးအုပ်ပြီး ဂျီသြမေတြီ ပျမ်းမျှ အရှိန်မြှင့်ချိုး ×4.4 ဖြစ်သည်။
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns က ယှဉ်ပြသူများနှင့် နှိုင်းယှဉ်သော ဂျီသြမေတြီ ပျမ်းမျှ အရှိန်မြှင့်ချိုး](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ယှဉ်ပြသူ | စင်အရေအတွက် | ဂျီသြမေတြီ ပျမ်းမျှ အရှိန်မြှင့်ချိုး |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ၁ ထက် ကြီးလျှင် hio ပိုမြန်သည်။
+@bench.md/sl/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns pokrije 5 primerljivih scenarijev, geometrijska povprečna hitrost je ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrijska povprečna hitrost hio_dns glede na posamezne tekmence](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Tekminec | Število scenarijev | Geometrijska povprečna hitrost |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vrednost večja od 1 pomeni, da je hio hitrejš.
+@bench.md/as/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns-এ ৫টা তুলনীয় ক্ষেত্ৰক আৱৰণ কৰে, জ্যামিতিক গড় স্পিডআপ ×4.4।
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns-ৰ প্ৰতিযোগীসমূহৰ তুলনাত জ্যামিতিক গড় স্পিডআপ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | প্ৰতিযোগী | ক্ষেত্ৰৰ সংখ্যা | জ্যামিতিক গড় স্পিডআপ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ১-তকৈ বেছি মানে hio অধিক দ্ৰুত।
+@bench.md/az/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 müqayisə edilə bilən ssenarini əhatə edir, həndəsi orta sürətlənmə ×4.4。
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns müxtəlif rəqiblərə nisbətən həndəsi orta sürətlənmə](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-dən böyük olarsa, hio daha sürətli deməkdir。
+@bench.md/ne/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns ले ५ तुलनायोग्य परिदृश्यहरू समेटेको छ, ज्यामितीय औसत त्वरण अनुपात ×4.4।
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns को विभिन्न प्रतिस्पर्धीहरूको तुलनामा ज्यामितीय औसत त्वरण अनुपात](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | प्रतिस्पर्धी | परिदृश्य संख्या | ज्यामितीय औसत त्वरण अनुपात |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA १ भन्दा बढीले hio बढी छिटो रहेको जनाउँछ।
+@bench.md/ku/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns di 5 senaryoyên berhevbarî de ye, rêjeya lezgînê navînî ya geometrîk ×4.4 e.
+Aet9A4v6zoacwcJUrgR_sg ![Rêjeya lezgînê navînî ya geometrîk a hio_dns li hember berxweran](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Berxwer | Hejmara senaryoyan | Rêjeya lezgînê navînî ya geometrîk |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Zêdetirî 1 nîşan dide ku hio bileztir e.
+@bench.md/da/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns dækker 5 sammenlignelige scenarier med et geometrisk gennemsnitligt speedup på ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrisk gennemsnitligt speedup for hio_dns i forhold til de enkelte konkurrenter](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometrisk gennemsnitligt speedup |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Værdier over 1 betyder, at hio er hurtigere.
+@bench.md/et/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns hõlmab 5 võrreldavat stsenaariumi, geomeetriline keskmene kiirendussuhe ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns geomeetriline keskmene kiirendussuhe võrreldes konkurentidega](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Stsenaariumide arv | Geomeetriline keskmene kiirendussuhe |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Suurem kui 1 tähendab, et hio on kiirem.
+@bench.md/tt/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 чагыштырылырга мөмкин булган сценарийны каплый, геометрик уртача тизләнеш коэффициенты ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns конкурентларга карата геометрик уртача тизләнеш коэффициенты](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Сценарийлар саны | Геометрик уртача тизләнеш коэффициенты |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 дән зуррак кыйммәт hio тизрәк икәнен аңлата.
+@bench.md/lv/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns aptver 5 salīdzināmus scenārijus, ģeometriskais vidējais paātrājuma koeficients ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ģeometriskais vidējais paātrājuma koeficients attiecībā pret konkurentiem](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurents | Scenāriju skaits | Ģeometriskais vidējais paātrājuma koeficients |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Lielāks par 1 nozīmē, ka hio ir ātrāks.
+@bench.md/km/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns គ្របដណ្តាលស្ថានភាពអាចប្រៀបធៀបបាន 5, អត្រាដ៏រហ័សមធ្យមធរណីមាត្រ ×4.4។
+Aet9A4v6zoacwcJUrgR_sg ![អត្រាដ៏រហ័សមធ្យមធរណីមាត្រ hio_dns ប្រៀបធៀបជាមួយប្រដៅម្នាក់ៗ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ប្រដៅ | ចំនួនស្ថានភាព | អត្រាដ៏រហ័សមធ្យមធរណីមាត្រ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ធំជាង 1 បង្ហាញថា hio រហ័សជាង។
+@bench.md/ka/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns მოიცავს 5 შედარებად სცენარს, გეომეტრიული საშუალო აჩქარების კოეფიციენტი ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns-ის კონკურენტების მიმართ გეომეტრიული საშუალო აჩქარების კოეფიციენტი](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | კონკურენტი | სცენარების რაოდენობა | გეომეტრიული საშუალო აჩქარების კოეფიციენტი |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ზე მეტი ნიშნავს, რომ hio უფრო სწრაფია.
+@bench.md/is/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns ræfir 5 samanberanleg skenarí, geometrískur meðaltalshraðavextur ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrískur meðaltalshraðavextur hio_dns miðað við keppendur](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Keppandi | Fjöldi skenaría | Geometrískur meðaltalshraðavextur |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Yfir 1 þýðir að hio er hraðari.
+@bench.md/mn/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns нь салбруулах боломжтой 5 сценарийг хамарч, геометр дундаж хурдслал ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns-ийн өрсөлдөгч бүртэй харьцуулсан геометр дундаж хурдслал](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Өрсөлдөгч | Сценарийн тоо | Геометр дундаж хурдслал |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ээс их утга нь hio илүү хурдан гэдгийг илтгэнэ.
+@bench.md/ja/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns は比較可能な 5 つのシナリオをカバーし、幾何平均高速化倍率は ×4.4。
+Aet9A4v6zoacwcJUrgR_sg ![各競合製品に対する hio_dns の幾何平均高速化倍率](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | 競合製品 | シナリオ数 | 幾何平均高速化倍率 |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 を超える値は、hio の方が高速であることを示します。
+@bench.md/ky/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 салыштырууга жарактуу сценарийди камтыйт, геометриялык орточо ылдамдатуу коэффициенти ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns ар кандай конкуренттерге салыштырмалуу геометриялык орточо ылдамдатуу коэффициенти](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Сценарийлер саны | Геометриялык орточо ылдамдатуу коэффициенти |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1ден чоң болсо, hio тезирээк дегенди билдирет.
+@bench.md/mk/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns покрива 5 споредливи сценарија, геометриско средно забрзување ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Геометриско средно забрзување на hio_dns во споредба со конкурентите](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Број на сценарија | Геометриско средно забрзување |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Поголемо од 1 значи дека hio е побрзо.
+@bench.md/eo/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns kovras 5 kompareblajn scenarojn, kun geometria meza akcelfakto ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometria meza akcelfakto de hio_dns kompare al la konkurantoj](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkuranto | Nombro de scenaroj | Geometria meza akcelfakto |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Pli granda ol 1 indikas, ke hio estas pli rapida.
+@bench.md/tg/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 сценарии муқоисашаванда фаро мегирад, тезшавии миёнаи геометрӣ ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Тезшавии миёнаи геометрии hio_dns нисбат ба рақибон](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Рақиб | Шумораи сценариҳо | Тезшавии миёнаи геометрӣ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Аз 1 калон будан маънои онро дорад, ки hio тезтар аст.
+@bench.md/ckb/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 سەناریۆی ڕەزامەند دەگرێتەوە، تێکڕای ئەلگۆریتمی خێرایی ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![تێکڕای ئەلگۆریتمی خێرایی hio_dns ڕەگەزبەندی بەرلێ ڕەقەبەکان](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ڕەقەبە | ژمارەی سەناریۆ | تێکڕای ئەلگۆریتمی خێرایی |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA گەورەتر لە 1 واتە hio خێراترە.
+@bench.md/nn/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns dekkjer 5 samanliknbare scenarier, med ein geometrisk gjennomsnittleg akselerasjon på ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrisk gjennomsnittleg akselerasjon for hio_dns i forhold til kvar konkurrent](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Talet på scenarier | Geometrisk gjennomsnittleg akselerasjon |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Over 1 tyder at hio er raskare.
+@bench.md/fi/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns kattaa 5 vertailtavaa skenaariota, geometrinen keskimääräinen nopeutustekijä ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns:n geometrinen keskimääräinen nopeutustekijä vertailtu kilpailijoihin](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Kilpailija | Skenaarioiden määrä | Geometrinen keskimääräinen nopeutustekijä |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Yli 1 tarkoittaa, että hio on nopeampi.
+@bench.md/ar/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns يغطي 5 سيناريوهات قابلة للمقارنة، بمتوسط هندسي للتسريع ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![متوسط هندسي للتسريع لـ hio_dns مقارنةً بالمنتجات المنافسة](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | المنافس | عدد السيناريوهات | متوسط هندسي للتسريع |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA أكبر من 1 يعني أن hio أسرع.
+@bench.md/ko/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns는 비교 가능한 5개 시나리오를 대상으로 하며, 기하 평균 속도 향상 배율은 ×4.4입니다.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns의 각 경쟁 제품 대비 기하 평균 속도 향상 배율](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | 경쟁 제품 | 시나리오 수 | 기하 평균 속도 향상 배율 |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1보다 크면 hio가 더 빠르다는 의미입니다.
+@bench.md/sq/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns mbulon 5 skenarë të krahasueshëm, me raport mesatar gjeometrik të përshpejtimit ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Raporti mesatar gjeometrik i përshpejtimit të hio_dns ndaj secilit produkt konkurrent](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Produkti konkurrent | Numri i skenarëve | Raporti mesatar gjeometrik i përshpejtimit |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vlera më e madhe se 1 tregon se hio është më i shpejtë.
+@bench.md/hr/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns pokriva 5 usporedivih scenarija, geometrijsko srednje ubrzanje ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrijsko srednje ubrzanje hio_dns u usporedbi s konkurentima](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Broj scenarija | Geometrijsko srednje ubrzanje |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vrijednost veća od 1 znači da je hio brži.
+@bench.md/ug/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns سېلىشتۇرغىلى بولىدىغان 5 مەنزىرەنى قاپلەيدۇ، گېئومېترىيىلىك ئوتتۇرىچە تېزلىتىش نىسبىتى ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![hio_dns نىڭ ھەرقايسى رىقابەتچى مەھسۇلاتلارغا نىسبەتەن گېئومېترىيىلىك ئوتتۇرىچە تېزلىتىش نىسبىتى](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | رىقابەتچى مەھسۇلات | مەنزىرە سانى | گېئومېترىيىلىك ئوتتۇرىچە تېزلىتىش نىسبىتى |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 دىن چوڭ بولۇشى hio نىڭ تېخىمۇ تېز ئىكەنلىكىنى بىلدۈرىدۇ.
+@bench.md/vi/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns bao phủ 5 kịch bản có thể so sánh, tỉ lệ tăng tốc trung bình nhân ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Tỉ lệ tăng tốc trung bình nhân của hio_dns so với các đối thủ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Đối thủ | Số kịch bản | Tỉ lệ tăng tốc trung bình nhân |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Lớn hơn 1 nghĩa là hio nhanh hơn.
+@bench.md/lo/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns ຄອບຄຸມ 5 ສະຖານະການທີ່ສາມາດປຽບທຽບໄດ້ ໂດຍມີອັດຕາການເລັ່ງຄ່າສະເລ່ຍເຊິງເລຂາຄະນິດ ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![ອັດຕາການເລັ່ງຄ່າສະເລ່ຍເຊິງເລຂາຄະນິດຂອງ hio_dns ເມື່ອທຽບກັບຄູ່ແຂ່ງແຕ່ລະລາຍ](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | ຄູ່ແຂ່ງ | ຈຳນວນສະຖານະການ | ອັດຕາການເລັ່ງຄ່າສະເລ່ຍເຊິງເລຂາຄະນິດ |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ຖ້າຫຼາຍກວ່າ 1 ໝາຍຄວາມວ່າ hio ໄວກວ່າ.
+@bench.md/no/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns dekker 5 sammenlignbare scenarier, geometrisk gjennomsnittlig fremskritt ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometrisk gjennomsnittlig fremskritt for hio_dns sammenlignet med konkurrentene](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antall scenarier | Geometrisk gjennomsnittlig fremskritt |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Over 1 betyr at hio er raskere.
+@bench.md/fr/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns couvre 5 scénarios comparables, avec un facteur d'accélération moyen géométrique de ×4,4.
+Aet9A4v6zoacwcJUrgR_sg ![Facteur d'accélération moyen géométrique de hio_dns par rapport aux concurrents](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Nb de scénarios | Facteur d'accélération moyen géométrique |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 signifie que hio est plus rapide.

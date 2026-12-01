@@ -4,6 +4,10 @@ Jednojádrové jádro plánování hio. Jedno vlákno operačního systému má 
 
 Nabízí vrchním vrstvám tři věci: vytvoření a probuzení úlohy, probuzení úlohy podle času splatnosti a předání blokujícího volání vláknům mimo jádro. Události dokončení předává ovladač volajícího, takže stejné jádro běží jak na ovladači reálné platformy, tak na čistě paměťovém deterministickém testovacím backendu.
 
+## Vyhodnocení výkonu
+
+${ ./bench.md }
+
 ## Klíčové vlastnosti
 
 - Přesazené počítání odkazů: 56bítová hlavička úlohy ve vláknu vlastníka používá běžné počítání; jen klonované budíky přes jádra používají vzdálené počítání; lokální probuzení, klonování i uvolnění jsou obyčejné čtení a zápis.
@@ -235,3 +239,7 @@ Blokující pool je celé pod funkcí `std`. `BlockingPool` vytvoří první pra
 Schránka každého jaderného kontextu je registrována v drcovém registru podle vlastnického vlákna a čísla kontextu; úloha při návratu lístku bere výrobce podle čísla. Odregistrování proběhne až při uzavření schránky; pozdní lístek odesílatel uvolní na místě.
 
 `ExecError` rozlišuje zrušení úlohy, paniku úlohy, chybějící executor a ukončený executor; pod `std` se konvertuje na `std::io::Error`, na platformách bez OS na `hio_trait::IoError`, s konkrétním důvodem zakódovaným v poli originálního systémového kódu – `JoinResultExt` tak i nadále umí rozlišit zrušení od paniky. `TaskWakeRef` zůstává 8bajtový bezatomický handle, `TaskHdr` zůstává 56 bajtů, obě se upevní kompilačním `assert_size!`.
+
+## Podrobnosti vyhodnocení výkonu
+
+${ ./bench/detail.md }

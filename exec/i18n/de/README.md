@@ -4,6 +4,10 @@ Das uniprocere Scheduling-Kernel von hio. Ein Betriebssystem-Thread besitzt exkl
 
 Er stellt der上层 drei Operationen bereit: Task erzeugen und wecken, Task per Deadline wecken und Blocking-Aufrufe an Off-Core-Threads delegieren. Kompletionsereignisse liefert der Driver des Aufrufenden; derselbe Kern läuft daher sowohl auf einem echten Plattformdriver als auch auf einem rein speicherbasierten deterministischen Test-Backend.
 
+## Leistungsbewertung
+
+${ ./bench.md }
+
 ## Kernmerkmale
 
 - Verzerrte Referenzzählung: Der 56-Byte-Task-Header verwendet im Owner-Thread eine gewöhnliche Zählung; erst über Kern-Grenzen klonter Waker greifen auf den fernen Zähler zu. Lokales Wecken, Klonen und Freigeben sind einfache Lese-/Schreibzugriffe.
@@ -235,3 +239,7 @@ Der gesamte Blockierungs-Pool liegt unter dem `std`-Feature. `BlockingPool` erze
 Der Eingang jedes Kernkontexts ist in der sharded Registry unter Owner-Thread und Kontext-ID registriert; erst beim Rückfluss eines Tickets wird der Producer-Handle per ID abgerufen. Die Registrierung wird erst beim Schließen des Eingangs storniert; verspätete Tickets gibt der Sender vor Ort frei.
 
 `ExecError` unterscheidet Task-Cancel, Task-Panic, fehlenden Executor und geschlossenen Executor. Unter `std` wird er in `std::io::Error` konvertiert, auf Bare-Metal in `hio_trait::IoError`; die genaue Ursache wird im Raw-System-Code-Feld kodiert, sodass `JoinResultExt` Cancel und Panic weiterhin unterscheiden kann. `TaskWakeRef` bleibt ein 8-Byte-atomar-freier Handle, `TaskHdr` bleibt 56 Byte; beide werden per Compile-Time-`assert_size!` fixiert.
+
+## Details zur Leistungsbewertung
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@
 
 ส่วนบนได้รับสามสิ่งจากเคอร์เนล: สร้างและปลุกงาน, ปลุกงานตาม deadline, ส่งการเรียกบล็อกให้เทรดนอกเคอร์เนล เหตุการณ์เสร็จสมบูรณ์ถูกป้อนโดย driver ของผู้เรียก จึงทำให้เคอร์เนลตัวเดียวกันทำงานได้ทั้งบน driver ของแพลตฟอร์มจริงและบน backend ทดสอบแบบ deterministic ในหน่วยความจำล้วน ๆ
 
+## การประเมินประสิทธิภาพ
+
+${ ./bench.md }
+
 ## จุดเด่นหลัก
 
 - การนับ reference แบบมี bias: หัวงานขนาด 56 ไบต์ใช้การนับธรรมดาในเทรดเจ้าของ มีเพียง waker ที่ clone ข้าม core เท่านั้นที่ใช้การนับแบบ remote การปลุกในเครื่อง การ clone และการปล่อยล้วนเป็นการอ่าน/เขียนธรรมดา
@@ -235,3 +239,7 @@ blocking pool ทั้งหมดอยู่ภายใต้ `std` feature;
 inbox ของ core context แต่ละตัวถูกบันทึกใน sharded registry ด้วยเทรดเจ้าของและ ID context เมื่อ ticket ของงานไหลกลับถึงจะค้นตาม ID เพื่อรับ handle ผู้ผลิต inbox ถอนบันทึกก็ต่อเมื่อปิด ticket ที่มาสายจะถูกปล่อยโดยผู้ส่งที่จุดนั้น
 
 `ExecError` แยก task cancel task panic executor ขาด และ executor ปิดแล้ว; `std` convert เป็น `std::io::Error`, bare-metal convert เป็น `hio_trait::IoError`, และ encode cause ใน raw syscode field; `JoinResultExt` จึงยังแยก cancel กับ panic ได้; `TaskWakeRef` คงที่ 8 ไบต์ zero-atomic handle, `TaskHdr` คงที่ 56 ไบต์, ทั้งสองถูก pin โดย compile-time `assert_size!`
+
+## รายละเอียดการประเมินประสิทธิภาพ
+
+${ ./bench/detail.md }

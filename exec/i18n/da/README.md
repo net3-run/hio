@@ -4,6 +4,10 @@ hio's enkerne-schedulerkernal. Et OS-tråd ejer eksklusivt en eksekveringskern; 
 
 Den tilbyder det øverste lag tre funktioner: at oprette og vække opgaver, at vække opgaver efter en udløbetid, og at delegere blokerende kald til tråde uden for kerne. Fuldbydelsesbegivenheder sendes ind af kaldendes driver, så samme kerne kan køre på både en reel platformdriver og en deterministisk testbagende i ren hukommelse.
 
+## Ydeevneudværing
+
+${ ./bench.md }
+
 ## Kerneegenskaber
 
 - Forudjusteret referencetælling: 56-bytes opgavehoved bruger en almindelig tæller i ejertråden; kun tværkerne-klonede våkkere bruger fjernt tælling. Lokal vækning, kloning og frigørelse er alle almindelige læs/skriv.
@@ -235,3 +239,7 @@ Blokeringspuljen befinder sig som helhed under `std`-feature. `BlockingPool` opr
 Hver kerne-konteksts indboks registreres i et skifte-registrat efter ejertråd og kontekstnummer; når en kupon vender tilbage til en opgave, hentes producenthåndtaget efter nummer. Indbakken registreres først ved lukning; for sent komne kuponer frigøres af afsenderen på stedet.
 
 `ExecError` skelner mellem opgave-afbestilling, opgave-panik, manglende eksekutør og lukket eksekutør; under `std` konverteres til `std::io::Error`, på bare-metal til `hio_trait::IoError`, med den konkrete årsag kodet i råsystemkod-feltet, så `JoinResultExt` stadig kan skelne afbestilling fra panik. `TaskWakeRef` forbliver en 8 bytes nul-atomær handle, og `TaskHdr` forbliver 56 bytes; begge fastlåst af kompileringstidens `assert_size!`.
+
+## Detaljer for ydeevneudværing
+
+${ ./bench/detail.md }

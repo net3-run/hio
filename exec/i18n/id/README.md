@@ -4,6 +4,10 @@ Inti penjadwalan single-core hio. Satu thread OS secara eksklusif memiliki satu 
 
 Menyediakan tiga hal ke lapisan atas: membuat dan membangunkan tugas, membangunkan tugas berdasarkan tenggat, dan menyerahkan panggilan blocking ke thread di luar core. Event penyelesaian dikirim oleh driver pemanggil, sehingga kernel yang sama dapat berjalan pada driver platform nyata maupun backend pengujian deterministik berbasis memori murni.
 
+## Evaluasi Performa
+
+${ ./bench.md }
+
 ## Ciri Inti
 
 - Referensi count bias: header tugas 56 byte menggunakan count biasa pada thread pemilik; hanya waker yang diklon antarkore yang memakai count remote. Bangun, klon lokal, dan pelepasan semuanya berupa baca/tulis biasa.
@@ -235,3 +239,7 @@ Kolam blok secara keseluruhan berada di bawah fitur `std`. `BlockingPool` hanya 
 Kotak masuk setiap konteks core terdaftar di registry sharding berdasarkan thread pemilik dan nomor konteks; handle produsen diambil berdasarkan nomor hanya saat tiket tugas kembali. Pendaftaran dihapus hanya saat kotak masuk ditutup; tiket terlambat dilepaskan di tempat oleh pengirim.
 
 `ExecError` membedakan pembatalan tugas, panik tugas, ketiadaan executor, dan executor sudah ditutup; di `std` dikonversi ke `std::io::Error`, di bare-metal ke `hio_trait::IoError`, dengan penyebab spesifik dikodekan dalam field kode sistem mentah; `JoinResultExt` karenanya masih dapat membedakan pembatalan dan panik. `TaskWakeRef` tetap handle 8 byte zero-atomik, `TaskHdr` tetap 56 byte, keduanya dipatok oleh `assert_size!` di compile-time.
+
+## Rincian Evaluasi Performa
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ Teres penjadwalan teras tunggal hio. Satu helai sistem operasi mendominasi satu 
 
 Ia menyediakan tiga perkara ke lapisan atas: mencipta dan mengaktifkan tugas, mengaktifkan tugas mengikut garis masa tamat, dan menyerahkan panggilan blok kepada thread di luar teras. Peristiwa siap dihantar oleh pemandu pihak pemanggil, justeru teras yang sama boleh dijalankan pada pemandu platform sebenar mahupun pada backend ujian penentuanan bermemori tulen.
 
+## Ujian Prestasi
+
+${ ./bench.md }
+
 ## Ciri-ciri Inti
 
 - Pengiraan rujukan berbias: Kepala tugas 56 bait menggunakan pengiraan biasa pada thread pemilikan; hanya pengaktif yang diklon silang-teras yang menggunakan pengiraan jauh. Pengaktifan tempatan, klon, dan pelepasan kesemuanya merupakan baca-tulis biasa.
@@ -235,3 +239,7 @@ Kolam blokir sepenuhnya di bawah ciri `std`。`BlockingPool` hanya mencipta hela
 Peti masuk setiap konteks teras didaftarkan dalam fail pendaftaran berkeping mengikut thread pemilikan dan nombor konteks; pemegang pengeluar hanya diambil mengikut nombor apabila tiket tugas mengalir semula. Pendaftaran dibatalkan hanya apabila peti masuk ditutup; tiket lewat dibebaskan oleh penghantar di lokasi.
 
 `ExecError` membezakan pembatalan tugas, panic tugas, tiada eksekutor dan eksekutor telah ditutup; di `std` ditukar kepada `std::io::Error`; di bare, ditukar kepada `hio_trait::IoError`, dengan sebab khusus dikodkan dalam medan kod sistem asal; `JoinResultExt` dengan itu masih dapat membezakan pembatalan dan panic。`TaskWakeRef` kekal 8 bait pemegang sifar atomik; `TaskHdr` kekal 56 bait; kedua-duanya ditambat oleh `assert_size!` masa kompil。
+
+## Perincian Ujian Prestasi
+
+${ ./bench/detail.md }

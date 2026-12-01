@@ -4,6 +4,10 @@ Crèadh sgèith aon-chridh hio. Tha aon treid oiseag-taighe a' gabhail aon chrì
 
 Bheir e trì rudan don t-sreath shuas: cruthachadh is dùsgadh ghnìomhan, dùsgadh ghnìomhan a rèir a' cheann-là, agus toirt ghairmean bacaidh do shnàithleanan taobh a-muigh a' chridhe. Thèid tachartasan crìochnachaidh a chur a-steach le draibhear an neach-gairm, mar sin faodaidh an aon kernel ruith air draibhear àrd-ùrlair fìor agus air cùl-taic deuchainn cinnteach cuimhne-a-mhàin.
 
+## Deuchainn Coileanaidh
+
+${ ./bench.md }
+
 ## Prìomh fheartan
 
 - Cunntadh iomraidh claonta: tha ceann gnìomha 56 beite a' cleachdadh cunntadh àbhaisteach air snàithlean an t-sealbhadair; chan eil ach dùisgeadair a chaidh a chlònadh thar-cheann a' gabhail a' chunntais chèin; tha dùsgadh, clònadh agus leigeil saor ionadail uile nan leughaidhean/scrìobhaidhean àbhaisteach.
@@ -25,16 +29,16 @@ Bheir e trì rudan don t-sreath shuas: cruthachadh is dùsgadh ghnìomhan, dùsg
 | Faidhle                 | Susbaint                                                                                              |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Geàrr-chunntas na pacaise agus às-mhalairt nan eadar-aghaidhean poblach.                              |
-| `src/task.rs`           | Ceann gnìomha, cunntadh iomraidh claonta, inneal-stàite agus làmh gnìomha amh.                        |
+| `src/task/`             | Ceann an tasg, cunntas iomraidh le leud, inneal staid is làmh an tasg tùsail. |
 | `src/slab.rs`           | Càchais slat-teircean clàran-meadhan gach cridh, gearradh pàig 16 KiB is cruinneachadh slabhraidh.  |
 | `src/tls.rs`            | Slat-aonaidh staid ionadail cridhe, TLS treid-ghais is croch-slat nò-gan-bhùth.   |
 | `src/cold_mutex.rs`     | Iom-dhualchàs slèas fuar: `Mutex` ghais no aon-dhiù-snùith aon-bheata nò-gan-bhùth.      |
 | `src/portable.rs`       | Cruinneachadh uasal, crìochnachadh òg-tharraing àireamh-athair is tilleadh fàg.             |
 | `src/waker.rs`          | Clàr dùisgidh dà-shligheach, dùisgeadair air iasad agus bogsa a-steach tiogaidean thar-cheann.        |
-| `src/queue.rs`          | Cearcall deiseil, liosta-cheangail thar-shruth, buidseat co-obrachail agus co-theacsa ceinn.          |
-| `src/timer.rs`          | Cuibhle-nì, bun-stuthan cadail is ùine-dheth, ùineachadh ràitheil agus dubhan ath-ghleidhe.           |
+| `src/queue/`            | Fàire deiseil, slabhraidh thar-thàthaidh, buidseit co-obrachaidh is còntext an nuicléis. |
+| `src/timer/`            | Cuibhle-ùine, prìomhanan codail is seachad-ùine, amas cearcallach is hacan ath-ghabhail. |
 | `src/blocking.rs`       | Lobhta treid-blocach cruthachadh-freumh, falbh saor (gu `std` a-mhàin).       |
-| `src/exec.rs`           | Lùb an neach-gnìomhachaidh, gleoc an t-siostaim agus òrdugh dùnaidh.                                  |
+| `src/exec/`             | Lùb a' ghnìomhaiche, uairear an t-siostaim is òrdugh dùnadh. |
 | `src/join.rs`           | Làmh ceangail gnìomha agus leudachadh toraidh.                                                        |
 | `src/comb.rs`           | `join`, `try_join`, `select` is `Either` gun roinn. |
 | `src/error.rs`          | Adhbharan fàillighe gnìomha.                                                                          |
@@ -235,3 +239,7 @@ Tha an lobhta-blocach gu lèir fon feart `std`. Chan eil `BlockingPool` a' cruth
 Tha bogsa a-steach gach co-theacsa ceinn air a chlàradh anns a' chlàr-chiùrr roinnte a rèir snàithlean an t-sealbhadair agus àireamh a' cho-theacsa; chan eilear a' lorg làmh an riochdaire a rèir na h-àireimh ach nuair a bheir gnìomh tiogaid air ais. Cha tèid am bogsa a-steach a chur às a' chlàr ach nuair a thèid a dhùnadh; bidh tiogaidean fadalach air an leigeil saor san àite leis an neach-cuir.
 
 Tha `ExecError` a' cur eadar-dhealachadh air sguir teircean, uasal teircean, uirmeair a dhìth, is uirmeair air a dhùnadh; fo `std` thionndaidhidh gu `std::io::Error`, fo nò-gan-bhùth gu `hio_trait::IoError`, le adhbhar sònraichte air a chodachadh ann an raon còd-siostam tùsail, gus am faigh `JoinResultExt` fhathast sguir is uasal a chur an eagar. Tha `TaskWakeRef` a' cumail làimhseach 8 bheata gun atom, is tha `TaskHdr` a' cumail 56 bheata, càraidean le `assert_size!` aig ùine-tomhais.
+
+## Mion-sgiobachadh an Deuchainn Coileanaidh
+
+${ ./bench/detail.md }

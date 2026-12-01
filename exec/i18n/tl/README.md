@@ -4,6 +4,10 @@ Kernel ng uniprosesor na pag-ayos para sa hio. Isang OS thread ay eksklusibo sa 
 
 Tatlong bagay ang ibinibigay nito sa upper layer: paglikha at pagpapagising ng task, pagpapagising ng task ayon sa deadline, at pagbibigay ng blocking call sa off-core thread. Ang completion event ay ipinagbibigay ng driver ng caller, kaya ang iisang kernel ay maaaring tumakbo sa real platform driver at sa pure-memory na deterministic test backend.
 
+## Pagsusuri sa Pagganap
+
+${ ./bench.md }
+
 ## Pangunahing Katangian
 
 - Biased reference counting: Ang 56-byte na task header ay gumagamit ng ordinaryong count sa owner thread; ang cross-core na cloned waker lamang ang gumagamit ng remote count; ang local wake, clone, at release ay lahat ay ordinaryong read/write.
@@ -235,3 +239,7 @@ Ang buong blocking pool ay nasa `std` feature. Ang `BlockingPool` ay lumilikha n
 Bawat core context na inbox ay narehistro sa sharded registry gamit ang owner thread at context ID; ang tasks ay tumutuklas ng producer handle lamang kapag bumabalik ang ticket. Ang inbox ay unregistered lamang sa pag-sara; ang mga late tickets ay inirerelase ng sender sa lugar.
 
 Ang `ExecError` ay nagsasaayos ng task cancel, task panic, walang executor, at closed executor; sa `std` ay naibububod sa `std::io::Error`, sa bare-metal ay naibububod sa `hio_trait::IoError`, at ang specific na sanhi ay naka-encode sa raw system code field; kaya ang `JoinResultExt` ay nakakapaghihiwalay pa rin ng cancel at panic. Ang `TaskWakeRef` ay 8-bayt na zero-atomic na handle, ang `TaskHdr` ay 56-bayt; parehong nakapirmi sa compile-time `assert_size!`.
+
+## Detalye ng Pagsusuri sa Pagganap
+
+${ ./bench/detail.md }

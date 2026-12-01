@@ -4,6 +4,10 @@ hio egy magos ütemezési magja. Egy operációs rendszerszál kizárólagosan b
 
 Felé három dolgot nyújt: feladat létrehozása és ébresztése, határidő szerinti feladat-ébredés, valamint a blokkolási hívások magon kívüli szálakra való delegálása. A befejeítési eseményeket a hívó drivere adja, így ugyanaz a mag fut valós platform-drivereken és tisztán memórialapú determinisztikus teszt backendeken is.
 
+## Teljesítmény-értékelés
+
+${ ./bench.md }
+
 ## Főbb jellemzők
 
 - Eltolott referenciaszámlálás: a 56 bájtosságú feladatfejl a tulajdonos szálban szokványos számlálót használ; csak a magok közti klónozott ébresztők távoli számlálót használnak. A helyi ébresztés, a klónozás és a felszabadítás mind megszokott olvasási-írási műveletek.
@@ -235,3 +239,7 @@ A `WakeDrainQueue` a tulajdonos szál oldalán lévő jegy-postafiók; a `set_re
 Minden magkontextus postafiókját a tulajdonos szál és a kontextusazonosító szerint rögzíti a tördelt vevőkönyv; a feladat csak a jegy visszakerülésekor, azonosítás alapján veszi át a producer-keznél. A postafiók lezárásakor törlődik; a késő jegyeket a küldő helyben szabadítja fel.
 
 Az `ExecError` feladatlemondást, feladatpanikot, hiányzó végrehajtót és lezárt végrehajtót különböztet meg; `std` alatt `std::io::Error`-ra, baremetal-en `hio_trait::IoError`-ra alakul, a konkrét okot a nyers rendszerkód mezőbe kódolva; így a `JoinResultExt` továbbra is megkülönbözteti a lemondást és a panikot. A `TaskWakeRef` 8 bájtos nulla-atomi kezet tart, a `TaskHdr` 56 bájtos marad; mindkettőt fordítási időbeli `assert_size!` rögzít.
+
+## Teljesítmény-értékelés részletei
+
+${ ./bench/detail.md }

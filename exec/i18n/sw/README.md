@@ -4,6 +4,10 @@ Hio ni kiini cha utelewaji wa kiini-mo. Thredi moja ya mfumo wa operesheni inash
 
 Inatoa vichungu vitatu kwa ngazi za juu: kutengeneza na kusema jukumu, kusema jukumu kwa kufuata muda wa mwisho, na kumpa thread za nje ya kiini vitendo vya ukandamizaji. Matukio ya kumaliza yanatuma na drivua ya kuita; hivyo kiini kimoja hiki kinaweza kuendesha juu ya drivua halisi ya jukumu pamoja na kizuizi cha ukarimu cha kumbukumbu.
 
+## Uchunguzi wa Utendaji
+
+${ ./bench.md }
+
 ## Sifa Kuu
 
 - Mchakato wa marejeo wenye upendeleo: kichwa cha jukumu cha baibaiti 56 kinatumia mchakato wa kawaida katika thread ya mwenendo; wale tu wanakopwa wakii wa kusema wanaendelea na kuingia na kufuata; kusema ndani, kukopwa na kutoa ni maandishi ya kawaida.
@@ -235,3 +239,7 @@ Puli ya kukangwa kote iko chini ya sifa ya `std`. `BlockingPool` inounda thredi 
 Sanduku ya kuleta ya kila muktadha wa kiini hurajisajili kwenye kumbukumbu ya vifungu kwa thread ya mwenendo na namba ya muktadha，jika jukumu linaporudi tikiti ndipo mfungo wa mhasiri unachukuliwa kwa namba。Sanduku hufutwa tu inapofungwa，tikiti zilizofika msingino zinatolewa na mpelekezi mahali pamoja。
 
 `ExecError` inatofautisha kughairiwa kwa kazi, panic ya kazi, kutokuwemo mtoaji na mtoaji amefungwa；chini ya `std` hubadilishwa kuwa `std::io::Error`，chini ya bare-metal hubadilishwa kuwa `hio_trait::IoError`，na sababu maalum hukodiwa kwenye ukingo wa msingi wa nambari ya mfumo，`JoinResultExt` hivyo bado inaweza kutofautisha kughairi na panic. `TaskWakeRef` hubaki kama kiashiria cha baiti 8 cha atomiki-sifuri，`TaskHdr` hubaki baiti 56，viwili vimekandamizwa na `assert_size!` wakati wa compilation.
+
+## Maelezo ya Uchunguzi wa Utendaji
+
+${ ./bench/detail.md }

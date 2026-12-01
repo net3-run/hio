@@ -4,6 +4,10 @@ Kjernen i hio sin enkelkjern-skedulering. En operativsystemtråd eier eksklusivt
 
 Den tilbyr tre ting til det øvre laget: å opprette og vekke oppgaver, vekke oppgaver ved frist, og overlevere blockerende kall til tråder utenfor kjernen. Fullføringshendelser sendes inn av kallerens driver, slik at samme kjerner kan kjøre både på en ekte plattformdriver og på en deterministisk i-minne testbackend.
 
+## Prestandavurdering
+
+${ ./bench.md }
+
 ## Kjerneegenskaper
 
 - Biasert referanseopptelling: 56-byte oppgavehode bruker vanlig telling i eiertråden; kun klonede vekkere over kjernebårn bruker fjern telling. Lokal vekking, kloning og frigjøring er vanlige lesekall/skrivekall.
@@ -235,3 +239,7 @@ Blokkeringspuljen som helhet ligger under `std`-funksjonen. `BlockingPool` oppre
 Hver kjernekonteksts inngang er registrert i et skåringsregister med eiertråd og kontekst-ID; oppgavebilletter slår opp produksjonshåndtak kun ved tilbakestrømning. Inngangen avregistreres først når den lukkes; senkommende billetter frigjøres lokalt av senderen.
 
 `ExecError` skiller mellom oppgave-avbokning, oppgave-panikk, mangle utfører og stengt utfører; under `std` konverteres den til `std::io::Error`, på baremetal til `hio_trait::IoError`, og koder den spesifikke årsak i det rå systemkodesfeltet. `JoinResultExt` kan dermed fortsatt skille avbokning fra panikk. `TaskWakeRef` forblir en 8-bytes null-atomar håndter; `TaskHdr` forblir 56 byte; begge er festet av en kompileringstid `assert_size!`.
+
+## Prestandavurdering – detaljer
+
+${ ./bench/detail.md }

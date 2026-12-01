@@ -4,6 +4,10 @@ Jadro jednordličkového rozpisovania v hio. Jedno vlákno operačného systému
 
 Horným vrstvám poskytuje tri veci: vytvorenie a prebudenie úlohy, prebudenie úlohy podľa konečného času a odovzdanie blokujúcich volaní vonkajšovému vláknu. Kompletačné udalosti dodáva ovládač volajúcej strany, takže rovnaké jadro beží nielen na skutočných platformových ovládačoch, ale aj na deterministickom testovacom zázere v čistej pamäti.
 
+## Vyhodnotenie výkonu
+
+${ ./bench.md }
+
 ## Kľúčové vlastnosti
 
 - Prímka referenčné počítanie: 56-bytová hlavička úlohy v držiacej vlákne používa obyčajné počítanie; iba klonované prebúdzacie prostriedky naprieč jadrá používajú diaľkové počítanie. Lokálne prebudenie, klonovanie a uvoľnenie sú obyčajné čítania a zápisy.
@@ -235,3 +239,7 @@ Blokovací pool ako celok žije pod vlastnosťou `std`. `BlockingPool` vytvorí 
 Doručovacia schránka každého jadrového kontextu je registrovaná v segmentovom registri podľa držiaceho vlákna a čísla kontextu; úloha získa výrobny úchop podľa čísla až po prúdení lístkov naspäť. Odhlásenie nastane až pri zavretí schránky; oneskorené lístky uvoľní odosielateľ na mieste.
 
 `ExecError` rozlišuje zrušenie úlohy, panic úlohy, chýbajúci spúšťač a uzavretý spúšťač; v `std` sa prevádza na `std::io::Error`, na baremetal na `hio_trait::IoError`, a konkrétnu príčinu kóduje v poliach pôvodného systémového kódu; `JoinResultExt` preto stále odlišuje zrušenie od panicu. `TaskWakeRef` zostáva 8 B nulový atómový handle, `TaskHdr` zostáva 56 B, obe sa udržiavajú kompilačnými `assert_size!`.
+
+## Vyhodnotenie výkonu – podrobnosti
+
+${ ./bench/detail.md }

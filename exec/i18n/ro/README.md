@@ -4,6 +4,10 @@ Nucleul de planificare monocentru al hio. Un fir de sistem operațional deține 
 
 Oferă straturilor superioare trei lucruri: crearea și trezirea taskurilor, trezirea taskurilor la termen limită și predarea apelurilor de blocare firelor din afara nucleului. Evenimentele de finalizare sunt furnizate de driverul apelantului, deci același nucleu poate rula atât pe drivere reale de platformă, cât și pe un backend de testare determinist, în memorie pură.
 
+## Evaluarea performanței
+
+${ ./bench.md }
+
 ## Caracteristici principale
 
 - Numărare de referințe cu bias: antetul de 56 de octeți al taskului folosește o numărătoare obișnuită pe firul proprietar; doar trezitoarele clonate inter-nuclear trec prin numărătoarea remote. Trezirea locală, clonarea și eliberarea sunt toate citiri/scrieri obișnuite.
@@ -235,3 +239,7 @@ Piscina de blocare este în totalitate sub trăsătura `std`. `BlockingPool` cre
 Lădița fiecărui context nuclear este înregistrată în registrul de slice după firul proprietar și numărul de context; taskurile iau handle-ul producătorului după număr abia când biletul revine. Lădița se deblochează doar la închidere; biletele întârziate sunt eliberate pe loc de expeditor.
 
 `ExecError` diferențiază anularea taskului, panica taskului, lipsa executorului și executorul închis; sub `std` se convertează în `std::io::Error`, pe bare-metal în `hio_trait::IoError`, cauza specifică fiind codificată în câmpul de cod de sistem brut, astfel încât `JoinResultExt` poate tot distinge anularea de panică. `TaskWakeRef` rămâne un handle de 8 octeți zero-atomic, `TaskHdr` rămâne 56 de octeți, ambele fixate prin `assert_size!` la compilare.
+
+## Detaliile evaluării performanței
+
+${ ./bench/detail.md }

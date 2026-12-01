@@ -4,6 +4,10 @@ O núcleo de agendamento mononúcleo do hio. Uma thread do sistema operacional d
 
 Oferece três coisas às camadas superiores: criar e despertar tarefas, despertar tarefas por prazo de expiração e delegar chamadas bloqueantes a threads fora do núcleo. Os eventos de conclusão são enviados pelo driver da parte chamadora, de modo que o mesmo núcleo pode rodar sobre drivers reais de plataforma ou sobre um backend de teste determinístico em memória pura.
 
+## Avaliação de desempenho
+
+${ ./bench.md }
+
 ## Características principais
 
 - Contagem de referências com viés: o cabeçalho de tarefa de 56 bytes usa contagem simples na thread proprietária; apenas os despertadores clonados entre núcleos recorrem à contagem remota. Despertações locais, clonagens e liberações são leituras e gravações normais.
@@ -235,3 +239,7 @@ O pool de bloqueio como um todo reside sob o recurso `std`. `BlockingPool` cria 
 A caixa de entrada de cada contexto de núcleo está registrada em um registro fragmentado pela thread proprietária e pelo número do contexto; o handle do produtor é obtido pelo número apenas quando o bilhete da tarefa retorna. A baixa ocorre somente no fechamento da caixa de entrada; bilhetes tardios são liberados na origem pelo remetente.
 
 `ExecError` distingue cancelamento de tarefa, pânico de tarefa, executor ausente e executor encerrado; sob `std` converte para `std::io::Error`; em bare-metal converte para `hio_trait::IoError`, codificando a causa específica no campo de código de sistema bruto; `JoinResultExt` assim ainda distingue cancelamento de pânico. `TaskWakeRef` mantém um manipulador de 8 bytes sem atômicas; `TaskHdr` mantém 56 bytes; ambos são fixados por `assert_size!` em tempo de compilação.
+
+## Detalhes da avaliação de desempenho
+
+${ ./bench/detail.md }

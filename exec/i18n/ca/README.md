@@ -4,6 +4,10 @@ El nucli de planificació mononuclear de hio. Un fil del sistema operatiu ocupa 
 
 Proporciona tres coses a les capes superiors: crear i despertar tasques, despertar tasques segons un límit de temps, i delegar crides bloquejants en fils fora del nucli. Els esdeveniments de completament els injecta el conductor de la banda de la crida, de manera que el mateix nucli pot executar-se tant en conductors de plataformes reals com en un backend de proves determinista de memòria pura.
 
+## Avaluació del rendiment
+
+${ ./bench.md }
+
 ## Característiques principals
 
 - Comptació de referències amb biaix: la capçalera de tasca de 56 bytes utilitza un comptador normal al fil propietari; només els despertadors clonats entre nuclis fan servir el comptador remot; el despertar local, el clonat i l'alliberament són lectures i escriptures normals.
@@ -235,3 +239,7 @@ El pis de bloqueig en conjunt es troba sota el caràcter `std`. `BlockingPool` n
 La bústia de cada context de nucli es registra a un registre fragmentat pel fil propietari i el número de context; el mànec del productor només es recupera pel número quan el tiquet de la tasca torna. La bústia es dona de baixa només en tancar-se; els tiquets tardans els allibera el remitent al lloc.
 
 `ExecError` diferencia la cancel·lació de tasca, el pànic de tasca, la manca d'executor i l'executor tancat; sota `std` es converteix a `std::io::Error`, i en bare metal a `hio_trait::IoError`, codificant la causa concreta en el camp de codi de sistema original; `JoinResultExt` per tant encara pot distingir entre cancel·lació i pànic. `TaskWakeRef` manté un mànec d'8 octets sense atòmica; `TaskHdr` manté 56 octets; tots dos queden fixats en temps de compilació mitjançant `assert_size!`.
+
+## Detall de l'avaluació del rendiment
+
+${ ./bench/detail.md }

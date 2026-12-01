@@ -4,6 +4,10 @@ Le noyau de planification mono-cœur de hio. Un thread du système d'exploitatio
 
 Il offre trois services aux couches supérieures : créer et réveiller des tâches, réveiller des tâches selon une échéance, et déléguer les appels bloquants à des threads hors-cœur. Les événements d'achèvement sont injectés par le pilote de l'appelant ; le même noyau peut ainsi tourner sous un pilote de plateforme réel comme sous un backend de test déterministe en mémoire pure.
 
+## Évaluation des performances
+
+${ ./bench.md }
+
 ## Caractéristiques principales
 
 - Comptage de référence biaisé : l'en-tête de tâche de 56 octets utilise un compteur simple dans le thread propriétaire ; seuls les réveilleurs clonés inter-cœurs passent par le comptage distant. Réveil local, clonage et libération sont de simples lectures/écritures.
@@ -235,3 +239,7 @@ Le pool de blocage est entièrement sous la fonctionnalité `std`. `BlockingPool
 La boîte de réception de chaque contexte de cœur est inscrite au registre fragmenté par thread propriétaire et identifiant de contexte ; la poignée de producteur n'est résolue par identifiant qu'au retour des tickets. L'inscription n'est retirée qu'à la fermeture de la boîte ; un ticket tardif est libré sur place par l'émetteur.
 
 `ExecError` distingue l'annulation de tâche, la panique de tâche, l'absence d'exécuteur et un exécuteur déjà fermé. Sous `std`, il se convertit en `std::io::Error` ; en bare-metal, en `hio_trait::IoError`, la cause précise étant encodée dans le champ de code système brut. `JoinResultExt` permet ainsi toujours de distinguer annulation et panique. `TaskWakeRef` reste un pointeur de 8 octets sans atomique, `TaskHdr` reste de 56 octets ; les deux sont verrouillés par `assert_size!` à la compilation.
+
+## Détails de l'évaluation des performances
+
+${ ./bench/detail.md }

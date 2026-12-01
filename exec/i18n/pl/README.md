@@ -4,6 +4,10 @@ Jądro harmonogramowania single-core w hio. Jeden wątek OS-owy monopolizuje jed
 
 Udostępnia warstwie wyższej trzy rzeczy: tworzenie i wzbudzanie zadań, wzbudzanie zadań w terminie, przekazywanie wywołań blokujących do wątków poza-rdzeniowych. Zdarzenia ukończenia są dostarczane przez sterownik strony wywołującej, więc to samo jądro działa zarówno na rzeczywistym sterowniku platformy, jak i na deterministycznym backendzie testowym opartym wyłącznie na pamięci.
 
+## Testy wydajności
+
+${ ./bench.md }
+
 ## Kluczowe cechy
 
 - Przesunięte zliczanie odwołań: 56-bajtowy nagłówek zadania używa zwykłego zliczenia w wątku właścicielskim; jedynie sklonowany między-rdzeniowo wzbudnik korzysta ze zdalnego zliczenia – lokalne wzbudzenie, klonowanie i zwalnianie to zwykłe odczyty i zapisy.
@@ -235,3 +239,7 @@ Pula blokująca jako całość jest pod cecha `std`. `BlockingPool` tworzy pierw
 Skrzynka odbiorcza każdego kontekstu rdzenia jest zarejestrowana w szlakowanym rejestrze pod kątem wątku właścicielskiego i numeru kontekstu; uchwyt producenta pobiera się po numerze dopiero przy powrocie biletu zadania. Odrejestracja następuje przy zamknięciu skrzynki; spóźnione bilety są zwalniane lokalnie przez nadawcę.
 
 `ExecError` rozróżnia anulowanie zadania, panic zadania, brak executora i zamknięty executor; pod `std` konwertowany do `std::io::Error`, bare-metal do `hio_trait::IoError`, z konkretnym powodem zakodowanym w raw system code field, dzięki czemu `JoinResultExt` nadal potrafi rozróżnić anulowanie i panic. `TaskWakeRef` pozostaje 8-byte zero-atomic handle, `TaskHdr` pozostaje 56 bajtów, oba są przypięte przez compile-time `assert_size!`.
+
+## Szczegóły testów wydajności
+
+${ ./bench/detail.md }

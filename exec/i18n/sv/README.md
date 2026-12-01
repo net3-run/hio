@@ -4,6 +4,10 @@ hio:s enkärnsschemaläggarkärna. En OS-tråd exkluderar en exekveringskärna; 
 
 Den erbjuder tre saker till överliggande skikt: skapa och vakna uppgifter, vakna uppgifter enligt tidsgräns, samt delegera blockerande anrop till tråder utanför kärnan. Slutevender levereras av anroparens drivrutin, så samma kärna kan köra både på drivrutiner för verkliga plattformar och på en ren minnesbaserad deterministisk testbackend.
 
+## Prestandaevaluering
+
+${ ./bench.md }
+
 ## Huvudegenskaper
 
 - Vinklad referensräkning: 56-bytes upgiftshuvud använder vanlig räkning hos ägartråden; endast klonade vaknare som sträcker sig mellan kärnor använder fjärrräkning. Lokal uppväckning, klonning och frigörning är alla vanliga läs-/skrivoperationer.
@@ -235,3 +239,7 @@ Blockerande poolen ligger helt under `std`-feature. `BlockingPool` skapar först
 Varje kärnkontexts inbox registreras i en shaptrad registry med ägartråd och kontext-id. Produktenthandtaget hämtas per id först när biljetten återflödat. Innboxen avregistreras först vid stängning; sena biljetter frigörs av sändaren på plats.
 
 `ExecError` skiljer mellan upgifts-avbokning, upgiftspunik, saknad exekverare och stängd exekverare; under `std` omvandlas till `std::io::Error`, bare-metal till `hio_trait::IoError`, och den specifika orsaken kodas i raw systemfelkodfältet, så `JoinResultExt` fortfarande kan skilja avbokning från panik. `TaskWakeRef` hålls som 8-byte atomfritt handle, `TaskHdr` hålls som 56 byte, båda nålas av compile-tid `assert_size!`.
+
+## Detaljerad prestandaevaluering
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ Carnál sceideal inearraigh amháin do hio. Inearraí amháin an Córais Oibriú
 
 Cuireann sé trí rud ar fáil do na sraitheanna uile: cruthú agus dlúithe tascanna, dlúithe tascanna de réir na teidime deiridh, agus seachadadh gcur isteach bacaithe chuig snáitheanna lasmuigh den chroí. Déantar imeachtaí críochnaithe a thabhairt isteach ag an tiomáint iarrthóra, ionas gur féidir leis an gcroílár céanna a bheith ag rith ar thiomáintí ardáin fíor nó ar chúlraí tástála deimhnitheacha atá i memori amháin.
 
+## Tomhas Feidhmíochta
+
+${ ./bench.md }
+
 ## Príomhgnéithe
 
 - Comhaireamh tagartha atá claonta: úsáideann ceann tasc 56 chlóimh comhaireamh cuinge de ghnáth ar an snáithe úinéireachta, agus ní hionann agus comhaireamh iargúlta ach do mhodhanna dlúithe a chlónaíonn idir croíláir; is léamh agus scríobh de ghnáth iad dlúithe, clónáil agus scaoileadh áitiúla.
@@ -235,3 +239,7 @@ Is bosca ionchuir ticéad ag an snáithe úinéireachta é `WakeDrainQueue`, agu
 Cláraítear bosca ionchuir gach comhthéacs croí i dtábla clárúcháin cinéil de réir an snáithe úinéireachta agus uimhir an chomhthéacs; ní fhaightear an lámhleabhar táirge ach de réir uimhreach nuair a fhreagraíonn an tasc na ticéid. Ní fhuascailtear é ach nuair a dhúntar an bosca ionchuir, agus scaoileann an t-asbheannach ticéad déanach in áit.
 
 Aithníonn `ExecError` cealú tasc, foighne tasc, easpa t-earnálaí agus an t-earnáil árasach. Aistrítear go `std::io::Error` faoi `std` agus go `hio_trait::IoError` ar an ghuth, agus cuirtear an chúis ar leith isteach ar an réimse cód córais amh, mar sin is féidir le `JoinResultExt` fós cealú agus foighne a aithint. Coinníonn `TaskWakeRef` 8 bhipéad gan aon ordur atomach, agus `TaskHdr` 56 bhipéad; pinnítear an dá cheann le `assert_size!` ar an am chomhpiú.
+
+## Mionsonraí Tomhais Feidhmíochta
+
+${ ./bench/detail.md }

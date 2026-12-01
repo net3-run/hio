@@ -4,6 +4,10 @@ hion yksiydinen ajoitussydän. Yksi käyttöjärjestelmälanka omistaa yksinomaa
 
 Se tarjoaa ylemmille tasolle kolmea asiaa: tehtävien luominen ja herättäminen, tehtävien herättäminen viimeisessä määräajassa ja estovajojen luovuttaminen ytimen ulkopuolelle oleville lenkeille. Valmiilähetetyt saapuvat kutsujan ajurin kautta, joten sama ydin toimii sekä todellisten alustan ajurien että puhtaasti muistipohjaisten determinististen testataustimien kanssa.
 
+## Suorituskykyarviointi
+
+${ ./bench.md }
+
 ## Ydintoiminnallisuudet
 
 - Poikkeuksellinen referenssilaskenta: 56 tavun tehtävän otsikkolehto käyttää omistavan langan tavallista laskuria, vain ydintenvälinen kloonaus herättelijän osalta käyttää etälaskurille; paikallinen herätys, kloonaus ja vapautus ovat tavallisia luku- ja kirjoitusoperaatioita.
@@ -235,3 +239,7 @@ Estopooli on kokonaan `std`-ominaisuuden alla. `BlockingPool` luo ensimmäisen t
 Jokaisen ydinkontekstin lippulaatikko on rekisteröity sivullisessa rekisterissä omistavan langan ja kontekstin tunnuksen mukaan; tehtävän paluava lippu hakee tuottajan käsitelijän tunnuksen mukaan vasta paluussa. Lippulaatikko poistetaan rekisteristä vasta sulkemisen yhteydessä; myöhässä tulleet liput lähettäjä vapauttaa paikallaan.
 
 `ExecError` erottaa tehtävän peruutuksen, tehtävän paniikin, suorittajan puutteen ja suorittajan sulkemisen; `std`-ympäristössä muunnetaan `std::io::Error`:ksi, ja paljaalla alustalla `hio_trait::IoError`:ksi, ja syy koodataan alkuperäisen järjestelmäkoodin kenttään, jolloin `JoinResultExt` voi edelleen erottaa peruutuksen paniikista. `TaskWakeRef` pysyy 8 tavun nollanomainen kädensija, ja `TaskHdr` pysyy 56 tavuna; molemmat lukittu käännösvaiheessa `assert_size!`:llä.
+
+## Suorituskykyarvioinnin erittely
+
+${ ./bench/detail.md }

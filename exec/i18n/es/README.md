@@ -4,6 +4,10 @@ Núcleo de planificación de un solo núcleo de hio. Un hilo del sistema operati
 
 Ofrece a los niveles superiores tres cosas: crear y despertar tareas, despertar tareas según fecha límite y delegar llamadas bloqueantes en hilos fuera del núcleo. Los eventos de finalización los empuja el driver del llamante, de modo que el mismo núcleo puede ejecutarse sobre drivers reales de plataforma o sobre un backend de pruebas determinista en memoria pura.
 
+## Pruebas de rendimiento
+
+${ ./bench.md }
+
 ## Características principales
 
 - Conteo de referencias con sesgo: la cabecera de tarea de 56 bytes utiliza un contador ordinario en el hilo propietario; solo los despertadores clonados entre núcleos usan el contador remoto. El despertar local, el clonado y la liberación son lecturas y escrituras ordinarias.
@@ -235,3 +239,7 @@ El pool de bloqueo en su conjunto vive bajo la función `std`. `BlockingPool` cr
 El buzón de cada contexto de núcleo se registra en el registro por fragmentos con el hilo propietario y el número de contexto; el manejador de productor solo se recupera por número cuando el ticket regresa. El registro se elimina únicamente al cerrar el buzón; los tickets tardíos los libera el remitente in situ.
 
 `ExecError` distingue entre cancelación de tarea, pánico de tarea, ausencia de executor y executor ya cerrado. Bajo `std` se convierte a `std::io::Error`; a desnudo, a `hio_trait::IoError`, codificando la causa concreta en el campo de código de sistema original. Por ello `JoinResultExt` sigue pudiendo distinguir cancelación de pánico. `TaskWakeRef` mantiene un manejador de 8 bytes sin atómicas; `TaskHdr` mantiene 56 bytes. Ambos quedan fijados en tiempo de compilación con `assert_size!`.
+
+## Detalle de las pruebas de rendimiento
+
+${ ./bench/detail.md }

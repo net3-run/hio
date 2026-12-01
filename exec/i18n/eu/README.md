@@ -4,6 +4,10 @@ hio-ren nukleozko zuzketa-nukleoa. OS-hileta batek nuklea bakarrik hartzen du; z
 
 Gailur-geruzari hiru gauza ematen dizkio: zereginak sortu eta piztea, muga-denborarekin zereginak piztea, eta blokeo deiak nukleo kanpoko hodeiari ematea. Betete-ekitaldiak deilearen gidariak bidaltzen ditu; beraz, nukleo berbera plataformaren gidari errealetan zein memorian soilik oinarritutako test-kate deterministikoetan funtziona dezake.
 
+## Prestazio-evaluazioa
+
+${ ./bench.md }
+
 ## Ezaugarri nagusiak
 
 - Kontagarri biesatua: 56 byteko zeregin-goiburua hodei jabeak kontagarri normala erabiltzen du; nukleo arteko kloka pizgarriak baino ez du kanpoko kontagarria erabiltzen; toki-pizteak, klokeak eta askatzeak irakurpen-idazketa normalak dira.
@@ -25,16 +29,16 @@ Gailur-geruzari hiru gauza ematen dizkio: zereginak sortu eta piztea, muga-denbo
 | Fitxategia              | Edukia                                                                                       |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Pakete-mailako gainbegirada eta interfeze publikoak esportatzea.                             |
-| `src/task.rs`           | Zeregin-goiburua, kontagarri biesatua, estatuma-makina eta zeregin manipulu jatorra.         |
+| `src/task/`             | Zeregin-burua, hitzpandutako erreferentzia-zenbaketa, egoera-makina eta zeregin-hasiera-ateketa.       |
 | `src/slab.rs`           | nukleoko tamaina-klaseko zeregina-txoko cachea, 16 KiB orrialdeak ebakitzea eta orrialde-leroko berriztea.  |
 | `src/tls.rs`            | nukleoko egoera unificado txoko-azarra, agintzaile hileta-lokalak eta zutoin txoko-deialdiak.   |
 | `src/cold_mutex.rs`     | Bide-hotzetako esklusioa: agintzaile `Mutex`a edo zutoin byte bakarreko biraketa-sukurra.      |
 | `src/portable.rs`       | Panika konbergentzia, erreferentzia-zenbaketa gainborda amaitzea eta utzketa-errenkada.             |
 | `src/waker.rs`          | Bikoiz bideko pizte-taula, mailegatu pizgarria eta nukleo arteko sartzailuko tikiak.         |
-| `src/queue.rs`          | Prestutasun erloa, gainditutako esteka katea, elkarlan aurrekontua eta nukleo mendekotasuna. |
-| `src/timer.rs`          | Denbora-errotua, lo eta gehiegibidea jatorrizkoak, ziklo orduak eta berreskuratu-hazkiak.    |
+| `src/queue/`            | Prestutasun-eremua, gainjario zerrenda lotua, elkarlana-errama eta nukleo-kontextua.             |
+| `src/timer/`            | Denbora-birraketa, lo-tegi eta denbora-irabazte primitiboak, periodiko denbora-egokitzera eta berrizkutatze-hooka.       |
 | `src/blocking.rs`       | Beharrez sortutako, hutsenean amaitutako blokeo hileta-pila (`std` bakarrik).       |
-| `src/exec.rs`           | Exekuzio zikloa, sistema erloia eta itxiera ordena.                                          |
+| `src/exec/`             | Exekutore zikloa, sistema-erloja eta itzultzeko ordena.                   |
 | `src/join.rs`           | Zeregin elkarreragintza manipuluak eta emaitza hedapenak.                                    |
 | `src/comb.rs`           | Zenbaki-zeroko banaketako `join`, `try_join`, `select` eta `Either`. |
 | `src/error.rs`          | Zeregin hutsa-arrastak.                                                                      |
@@ -235,3 +239,7 @@ Blokeo-pila guztiz `std` ezaugarriaren pean dago. `BlockingPool`-k lehen `spawn`
 Nukleo mendekotasun bakoitzeko sartzailua hodei jabe eta mendekotasun-zenbakiarekin zati erregistroan erregistratuta dago; zeregina tiki itzulera bidean zenbakiaren bidez ekoizle manipulua hartzen du. Sartzailua itxita dagoenean baino ez da ez-erregistroa egiten; beraz heldutako tikiak bidaltzaileak bertan askatzen ditu.
 
 `ExecError` zereginaren utzketa, zereginaren panika, exekutorea falta da eta exekutorea ixita bereizten ditu; `std`-pekan `std::io::Error` bihurtzen da, zutoin plataformaetan `hio_trait::IoError` bihurtzen da, eta zehazki adina sisteman kode-sistema eremuan kodetuta, `JoinResultExt`-k oraindik utzketa eta panika bereizten ditu. `TaskWakeRef`-k 8 byte zero-atomiko eskaintza mantentzen du, `TaskHdr`-k 56 byte mantentzen ditu, biak konpilazio-unean `assert_size!`-k finkatuta.
+
+## Prestazio-evaluazio xehetasunak
+
+${ ./bench/detail.md }

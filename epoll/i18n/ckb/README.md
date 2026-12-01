@@ -44,7 +44,7 @@
 ## ڕووکاری فایڵ
 
 - `src/lib.rs`: ڕێکخستنی مۆدوڵ، دەرگای تایبەتمەندی و بڵاوکردنەوەی فەرمیی ڕەشی کڕێت.
-- `src/epoll.rs`: `EpollPlatform`، `EpollDriver`، خولی ڕووداوەکانی `epoll`، دۆخی ئامادەییی هاوبەشی `ReactorInner` و بەتاڵکردنەوەی یارمەتیدەر.
+- `src/epoll/`：`EpollPlatform`، `EpollDriver`، دۆڕی ڕووداوانی `epoll`، دۆخی ئامادەیی هاوبەش `ReactorInner` و لادانی یارمەتیدەر.
 - `src/wake.rs`: `EpollWake` کە لە `eventfd` و `AwakeFlag` پێکدێت.
 - `src/net.rs`: `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، جیاوازی `ReactorHost`، فۆڕواردکردنی `NetDriver` / `NetStdDriver` بۆ ئەنجینی هاوبەش، و دەرگای بۆشکراوەی ئامادەیی ڕووی خوێندن (`note_stream_read`).
 - `src/tcp.rs`: فۆڕواردکردنی `TcpDriver` و ناردنی ڕەوت-بە-پارچەی `MSG_NOSIGNAL` ی `StreamVecHost`.

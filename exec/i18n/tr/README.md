@@ -4,6 +4,10 @@ hio'nun çekirdek başına tek çekirdek zamanlama çekirdeği. Bir işletim sis
 
 Üst katmana üç şey sağlar: görev oluşturma ve uyandırma, son kullanım tarihine göre görev uyandırma ve bloklayan çağrıları çekirdek dışı thread'lere devretme. Tamamlanma olayları çağıran tarafın sürücüsü tarafından iletilir; bu sayede aynı çekirdek hem gerçek platform sürücülerinde hem de saf bellek tabanlı deterministik test arka uçlarında çalışabilir.
 
+## Performans Değerlendirmesi
+
+${ ./bench.md }
+
 ## Çekirdek Özellikler
 
 - Önyargılı referans sayacı: 56 baytlık görev başlığı sahip thread tarafından sıradan sayaçla kullanılır; yalnızca çekirdekler arası klonlanmış uyandırıcılar uzak sayaca yönlendirilir. Yerel uyandırma, klonlama ve serbest bırakma sıradan okuma/yazma işlemleridir.
@@ -235,3 +239,7 @@ Engelleme havuzu tamamen `std` özelliği altındadır. `BlockingPool` ilk `spaw
 Her çekirdek bağlamının gelen kutusu, sahip thread ve bağlam numarasıyla dilim kayıt defterinde kaydedilir; görev, bilet geri döndüğünde numara ile üretici tutamacını alır. Gelen kutusu yalnızca kapatıldığında kayıttan düşer; geç gelen biletleri gönderen taraf yerinde serbest bırakır.
 
 `ExecError` görev iptali, görev paniği, yürütücü yok ve yürütücü kapatılmış durumlarını ayırt eder; `std` altında `std::io::Error`'a, çıplak metalde `hio_trait::IoError`'a dönüştürülür ve belirli neden ham sistem kodu alanında kodlanır, böylece `JoinResultExt` iptal ile panik ayrımını hâlâ korur. `TaskWakeRef` 8 baytlık sıfır atomik sap olarak kalır, `TaskHdr` 56 baytlık kalır, ikisi derleme zamanı `assert_size!` ile sabitlenir.
+
+## Performans Değerlendirmesi Ayrıntıları
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ hio yadroli yechilishkernel. Bir operatsion tizim treadi bajarish yadrosini eksk
 
 U yuqori qatlamga uchta narsani taqdim etadi: vazifalarni yaratish va uyg'otish, vazifalarni belgilangan muddat bo'yicha uyg'otish, bloklovchi chaqiruvlarni yadrodan tashqari iplarga topshirish. Tugash hodisalari chaqiruvchi tomonning drayveri orqali kiritiladi, shuning uchun bir xil yadro ham real platforma drayverlarida, ham butunlay xotiradagi deterministik test backendida ishlay oladi.
 
+## Samaradorlik baholash
+
+${ ./bench.md }
+
 ## Asosiy xususiyatlar
 
 - Biaslangan havola hisoblagichi: 56 baytli vazifa sarlavhasi ega ipda oddiy hisobdan foydalanadi, faqat yadrolararo klonlangan uyg'otgich masofaviy hisobga o'tadi; mahalliy uyg'otish, klonlash va bo'shatish oddiy o'qish/yozishdir.
@@ -235,3 +239,7 @@ Bloklovchi havuz butunlay `std` xususiyati ostida joylashgan. `BlockingPool` bir
 Har bir yadro kontekstining kiruvchi qutisi ega ip va kontekst raqami bo'yicha shardlangan reyestrda ro'yxatga olinadi, vazifa chiptani qaytargandagina raqam bo'yicha ishlab chiqaruvchi tutqichni oladi. Kiruvchi quti faqat yopilganda ro'yxatdan chiqariladi, kechikkan chiptalarni yuboruvchi o'z joyida bo'shatadi.
 
 `ExecError` vazifa bekor qilish, vazifa panikasi, haydovchi yoʻqligi va haydovchi yopilishini ajratadi; `std` ostida `std::io::Error` ga, yalqin mashinada `hio_trait::IoError` ga aylantiriladi va aniq sabab asl tizim kodi maydonida kodlanadi; shu sababdan `JoinResultExt` bekor qilish va panikani hali ham ajratib ishlaydi. `TaskWakeRef` 8 baytli nol atomariy ushlab turishni, `TaskHdr` 56 baytli doimiylikni saqlaydi; ikkalasi ham kompilyatsiya davri `assert_size!` bilan mahkamlangan.
+
+## Samaradorlik baholash tafsilotlari
+
+${ ./bench/detail.md }
