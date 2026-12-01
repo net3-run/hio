@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` позволяват на генеричния код да обработва еднакви краища унифицирано.
 
 Грешките се разграничават по операция: `TrySendErr` има `Full`, `Closed`; `SendErr` означава, че всички приемателни краища са затворени; `SendTimeoutErr` има `Timeout`, `Closed`; `TryRecvErr` има `Empty`, `Closed`; `RecvErr` означава, че всички изпращащи краища са затворени; `RecvTimeoutErr` има `Timeout`, `Closed`. Грешките при неуспешно изпращане могат да върнат съобщението чрез `into_inner`.
+
+## Детайли за оценката на производителността
+
+${ ./bench/detail.md }

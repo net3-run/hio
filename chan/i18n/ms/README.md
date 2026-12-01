@@ -271,3 +271,7 @@ Bahagian sebaris dicetak berasingan menggunakan `size_of`. Cerun berhad dan blok
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` membolehkan kod generic mengurus hujung sejenis secara seragam.
 
 Ralat dibezakan mengikut operasi: `TrySendErr` mempunyai `Full` dan `Closed`, `SendErr` menunjukkan semua hujung penerimaan telah ditutup, `SendTimeoutErr` mempunyai `Timeout` dan `Closed`, `TryRecvErr` mempunyai `Empty` dan `Closed`, `RecvErr` menunjukkan semua hujung penghantaran telah ditutup, `RecvTimeoutErr` mempunyai `Timeout` dan `Closed`. Ralat kegagalan penghantaran boleh mengambil semula mesej melalui `into_inner`.
+
+## Butiran Penilaian Prestasi
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Innskráður hluti prentaður fyrir sig með `size_of`. Takmarkaðir hringir og 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` gera almenna kóða hægt að meðhöndla sama gerð endapunkta sameiginlega.
 
 Villur skiptast eftir aðgerð: `TrySendErr` hefur `Full`, `Closed`; `SendErr` táknar að allir tekum-endar lokuðu; `SendTimeoutErr` hefur `Timeout`, `Closed`; `TryRecvErr` hefur `Empty`, `Closed`; `RecvErr` táknar að allir sendi-endar lokuðu; `RecvTimeoutErr` hefur `Timeout`, `Closed`. Skilaboð getur tekið út frá sendi villa með `into_inner`.
+
+## Smáatriði í framgengiskönnun
+
+${ ./bench/detail.md }

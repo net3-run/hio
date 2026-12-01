@@ -4,6 +4,10 @@ Biblioteca de canales de hio: el mismo núcleo de cola sin bloqueo proporciona s
 
 El tipo estático se determina al crear el canal; los endpoints pueden cambiar de dirección sin copia. Los nodos de espera para suspender y despertar se fijas en futuros o en el marco de pila del llamador; el envío y recepción convencionales no asignan memoria en el montículo.
 
+## Evaluación de rendimiento
+
+${ ./bench.md }
+
 ## Características principales
 
 - Nodos de espera fijos en pila: `SingleWait` está en línea en el núcleo del canal; `WaitNode` actúa directamente como campo de `RecvFut` y `SendFut`. La suspensión asíncrona y la suspensión bloqueante comparten la misma máquina de estados; la ruta de espera no realiza empaquetado (boxing).
@@ -267,3 +271,7 @@ La parte en línea se imprime aparte con `size_of`. Los anillos acotados y los b
 `BlockTx`, `BlockRx`, `AsyncTxOp` y `AsyncRxOp` permiten a código genérico tratar endpoints del mismo tipo de forma unificada.
 
 Los errores se distinguen por operación: `TrySendErr` tiene `Full` y `Closed`; `SendErr` indica que todos los receptores están cerrados; `SendTimeoutErr` tiene `Timeout` y `Closed`; `TryRecvErr` tiene `Empty` y `Closed`; `RecvErr` indica que todos los remitentes están cerrados; `RecvTimeoutErr` tiene `Timeout` y `Closed`. Todos los errores de fallo de envío permiten recuperar el mensaje mediante `into_inner`.
+
+## Detalle de la evaluación de rendimiento
+
+${ ./bench/detail.md }

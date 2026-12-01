@@ -4,6 +4,10 @@ hio DNS atrisināšanas slānis. Viencolu nesinhronajā izpildē tas veic domēn
 
 Izpētes ziņojums tiek rakstīts fiksētajā stosu buferī, atbildi izšifrē uz tā paša ziņojuma; izšifrēšanas rezultāti pēc TTL tiek kešoti kodolā, vienāda nosaukuma paralēlās izpētes nosūta tikai vienu tīkla ziņojumu. Dubultās kārtas domēni pēc RFC 8305 paralēli izpēta `A` un `AAAA`, pēc tam ar savītu adresu sarakstu sacenšas savienojuma izveidē.
 
+## Veiktspējas novērtējums
+
+${ ./bench.md }
+
 ## Galvenās īpašības
 
 - Kodēšana un dekodēšana bez kaudzes piešķiršanas: `encode_query` raksta vaicājumu 1232 baītu kārta masīvā un iekļauj EDNS0 OPT ierakstu ar 1232 baītu UDP ielādes deklarāciju; `decode_reply` lasa atbildi uz vietas un izlaiž OPT. Saspiestajiem rādītājiem ir atļauts tikai stingri atpakaļ pārlēkt; pārlēcienu skaitam, mērķa robežām un nosaukuma garumam ir augšējās robežas, ļaunprātīgi cikliski rādītāji dod `PointerLoop` vai `MalformedPkt`.
@@ -224,3 +228,7 @@ Tas atgriež `ResolveFuture`: vienas adreses saimnieku saraksta trāpiene izlai�
 `race_connect` ar dotu intervālu secīgi sāk savienojuma mēģinājumus, pēc pirmā veiksmīgā rezultāta atgriešanas atceļ pārējos uzdevumus.
 
 `connect_happy` ir pieejams, iekļaujot `tcp` funkciju, apvieno izpēti, adreses savijšanu un savienojuma izveides sacensību vienā izsaukumā, atgriež uzvarētās plūsmas un pretīnīga galam adreses.
+
+## Veiktspējas novērtējuma detaļas
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ Ang DNS resolution layer ng hio. Tinatapos nito ang domain name queries sa loob 
 
 Isinulat ang query packet sa fixed na stack buffer; ang response ay naipapares sa orihinal na packet. Ang resulta ng pag-parse ay naka-cache ayon sa TTL sa loob ng core, at ang mga concurrent query na magkaparehong pangalan ay isang beses lamang ang ipinadala na network packet. Ang dual-stack domain ay parallel na ipinapares ang `A` at `AAAA` ayon sa RFC 8305, at ginagaya ang connection gamit ang interleaved na listahan ng address.
 
+## Pagsusuri sa Pagganap
+
+${ ./bench.md }
+
 ## Mga Pangunahing Katangian
 
 - Heap-free na encode/decode: ang `encode_query` ay bumubuhos ng question sa 1232-byte stack array, kasama ang EDNS0 OPT record na nangungumusta ng 1232-byte UDP payload; ang `decode_reply` ay bumabasa sa lugar ang response at lumalaktaw sa OPT. Ang compressed pointers ay nagpapahintulot lamang ng strict backward jumps; may upper limit ang bilang ng jumps, ang target boundaries, at ang name length. Ang malisyong circular pointers ay magdudulot ng `PointerLoop` o `MalformedPkt`。
@@ -224,3 +228,7 @@ Ang `race_resolve` ay parallel na nagre-resolve ng parehong address family. Kapa
 Ang `race_connect` ay isang-isang naglalakad ng connection attempts sa given interval; pagkatapos ang unang successful result na ibinalik, na-cancel ang remaining tasks.
 
 Ang `connect_happy` ay available kapag naka-enable ang `tcp` feature—nagsasama ng resolution, address interleaving, at connection racing sa isang tawag, na ibinabalik ang winning stream at peer address.
+
+## Mga Detalye ng Pagsusuri sa Pagganap
+
+${ ./bench/detail.md }

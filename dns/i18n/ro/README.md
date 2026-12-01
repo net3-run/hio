@@ -4,6 +4,10 @@ Stratul de rezolvare DNS din hio. Efectuează interogări de nume de gazdă înt
 
 Mesajele de interogare sunt scrise într-un buffer de stivă fix, iar răspunsurile sunt analizate direct pe mesajul original; rezultatele de analiză sunt stocate în memoria cache internă a nucleului în funcție de TTL, iar interogările concurente cu același nume trimit doar un singur mesaj de rețea. Domeniile dual-stack sunt rezolvate în paralel pentru `A` și `AAAA` conform RFC 8305, iar conectarea se face prin cursă cu liste de adrese intercalate.
 
+## Evaluarea performanței
+
+${ ./bench.md }
+
 ## Puncte cheie
 
 - Codare/decodare fără alocare pe heap: `encode_query` scrie întrebarea într-un vector stivă de 1232 de octeți, cu o înregistrare EDNS0 OPT care declară o sarcină UDP de 1232 de octeți; `decode_reply` citește răspunsul pe loc și ocolește înregistrările OPT. Indicatorii de compresie permit doar salturi strict înapoi, iar numărul de salturi, limitele țintei și lungimea numelui au cote maxime; indicatorii de buclă malițioși vor primi `PointerLoop` sau `MalformedPkt`.
@@ -224,3 +228,7 @@ Returnează `ResolveFuture`: la o potrivire din lista de gazde cu o singură adr
 `race_connect` lansează încercările de conectare una câte una, la intervalele date; după ce primul rezultat reușit este returnat, se anulează restul task-urilor.
 
 `connect_happy` este disponibil când feature-ul `tcp` este activat; combină rezolvarea, intercalarea adreselor și cursa de conectare într-o singură apelare, returnând fluxul câștigător și adresa partenerului.
+
+## Detaliile evaluării performanței
+
+${ ./bench/detail.md }

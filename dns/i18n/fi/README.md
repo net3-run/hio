@@ -4,6 +4,10 @@ hio:n DNS-resoluutiotaso. Se suorittaa domain-kyselyt yksiydissä asynkronisessa
 
 Kyselyviestit kirjoitetaan kiinteään stack-muistiin, vastaukset parseerataan alkuperäisviestin päälle; tulokset cacheoitetaan TTL:n perusteella ydinmuistiin, ja saman nimen samanaikaisissa kyselyissä verkkoviesti lähetetään vain kerran. Dual-stack-domain-nimien `A`- ja `AAAA`-osoitteet parseerataan samanaikaisesti RFC 8305:n mukaisesti, ja yhteyden muodostus suoritetaan kilpailuna vaihtelullisella osoiteluettelolla.
 
+## Suorituskykytestaus
+
+${ ./bench.md }
+
 ## Keskeiset ominaisuudet
 
 - Koodaus ja merkitys ilman muistialueita: `encode_query` kirjoittaa kysymyksen 1232 tavun pinoon tauluun ja liittää EDNS0 OPT-tallenteen, joka ilmoittaa 1232 tavun UDP-kuormituksen; `decode_reply` lukee vastauksen samassa paikassa ja ohittaa OPT-tallenteen. Pakkauksen viittaukset sallitaan vain tiukasti taaksepäin, ja siirtojen määrä, kohdealueen rajat sekä nimen pituus ovat rajattuja; paha-aloitteen kierrosviittaukset tuottavat `PointerLoop`- tai `MalformedPkt`-virheen.
@@ -224,3 +228,7 @@ Se palauttaa `ResolveFuture`: yksittäisen osoitteen isäntätaulun osuma ohitta
 `race_connect` käynnistää yhteyden yrityksiä annetuilla välein yksi kerrallaan, ja ensimmäisen onnistuneen tuloksen palautuessa peruu loput tehtävät.
 
 `connect_happy` on käytettävissä, kun `tcp`-ominaisuus on käytössä, ja yhdistää kyselyn, osoitteiden vaihtelun ja yhteyden muodostuksen kilpailun yhdeksi kutsuksi, palauttaen voittajan virtauksen ja vastapuolen osoitteen.
+
+## Suorituskykytestauksen erittely
+
+${ ./bench/detail.md }

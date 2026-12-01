@@ -4,6 +4,10 @@ La DNS-rezolva nivelo de hio. Ĝi plenumas domajnomrezolvon en ununukla asinka e
 
 Pridemandaj mesaĝoj skribiĝas en fiksan stekan bufron; respondoj analiziĝas sur la originala mesaĝo; analitaj rezultoj kaŝiĝas laŭ TTL ene de la kerno, kaj samnomaj paralelaj pridemandoj sendas nur unu retnan mesaĝon. Duŝtalan domajnon oni laŭ RFC 8305 paralele analizu `A`-n kaj `AAAA`-n, poste per interkruciĝanta adreslisto konkurad-konektu.
 
+## Rendimeca pruvtesto
+
+${ ./bench.md }
+
 ## Esencaj trajtoj
 
 - Sen-amasmemora kod-malkodado: `encode_query` skribas la demandon en 1232-bajan stakan arayeon, kun EDNS0 OPT-registro deklara 1232-bajtan UDP-ŝargon; `decode_reply` legas la responcon surloke kaj preterpasas OPT. Kompresitaj montraĵoj permesas nur strikte malantaŭen saltadojn; saltquantumo, celolimoj kaj nomlonegoj ĉiuj havas suprojn; malica cirkla montraĵo donos `PointerLoop` aŭ `MalformedPkt`.
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` lanĉu konekt-provojn unu post unu per la donita intervalo; post reveno de la unua sukcesa rezulto, la ceteraj taskoj nuligiĝas.
 
 `connect_happy` estas uzebla kiam la `tcp`-eco estas ebligita; ĝi kombinas analizon, adresalan interkrucigon kaj konektan konkuradon en unu voko kaj revas la venkintan fluon kaj la kontraman adreson.。
+
+## Detaloj de la rendimeca pruvtesto
+
+${ ./bench/detail.md }

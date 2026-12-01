@@ -4,6 +4,10 @@ Capa de resolució DNS de hio. Completa les consultes de noms de domini en un ru
 
 Els missatges de consulta s'escriuen en un tampó de pila fix, i les respostes es desxifren sobre el missatge original; els resultats es guarden en memòria cau dins del nucli segons el TTL, i les consultes simultànies amb el mateix nom només generen un missatge de xarxa. Els dominis de doble pila es resolten en paral·lel per a `A` i `AAAA` segons el RFC 8305, i després es fa una cursa de connexió amb una llista d'adreces entrellaçada.
 
+## Avaluació del rendiment
+
+${ ./bench.md }
+
 ## Característiques principals
 
 - Codificació i descodificació sense apilament al munt: `encode_query` escriu les preguntes en una matriu de pila de 1232 bytes i inclou un registre EDNS0 OPT que declara una càrrega UDP de 1232 bytes; `decode_reply` llegeix la resposta in situ i salta l'OPT. Els punteros de compressió només permeten salts estrictament cap enrere; el nombre de salts, les fronteres de destí i la longitud dels noms tenen límits, i un puntero cíclic maliciós produirà `PointerLoop` o `MalformedPkt`.
@@ -224,3 +228,7 @@ Retorna `ResolveFuture`: un encert de la taula de hosts d'adreça única salta l
 `race_connect` inicia les proves de connexió una a una amb l'interval donat; un cop es retorna el primer resultat exitos, es cancel·len les tasques restants.
 
 `connect_happy` està disponible quan s'activa la característica `tcp`; combina resolució, entrellaçament d'adreces i cursa de connexió en una sola crida, i retorna el flux guanyador i l'adreça del extrem remot.
+
+## Detalls de l'avaluació del rendiment
+
+${ ./bench/detail.md }

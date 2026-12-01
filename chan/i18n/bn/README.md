@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` জেনেরিক কোডের একই-টাইপ এন্ডপয়েন্ট একসাথে হ্যান্ডল করার সুবিধা দেয়।
 
 এরর অপারেশন অনুযায়ী ভাগ করা: `TrySendErr`-এ `Full`, `Closed` আছে, `SendErr` রিসিভার সব বন্ধের ইঙ্গিত, `SendTimeoutErr`-এ `Timeout`, `Closed` আছে, `TryRecvErr`-এ `Empty`, `Closed` আছে, `RecvErr` সেন্ডার সব বন্ধের ইঙ্গিত, `RecvTimeoutErr`-এ `Timeout`, `Closed` আছে।সেন্ড ব্যর্থতার এরর থেকে `into_inner` দিয়ে মেসেজ ফেরত পাওয়া যায়।
+
+## পারফরম্যান্স মূল্যায়ন বিস্তারিত
+
+${ ./bench/detail.md }

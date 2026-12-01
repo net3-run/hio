@@ -4,6 +4,10 @@ Lo strato di risoluzione DNS di hio. Effettua le interrogazioni di dominio in un
 
 Le query vengono scritte in un buffer fisso sulla pila; le risposte vengono parseate in-place sul pacchetto originale. I risultati vengono memorizzati in cache in base al TTL nel contesto di core, e query concorrenti per lo stesso dominio generano un solo pacchetto di rete. I domini dual-stack vengono risolti in parallelo come `A` e `AAAA` in conformità a RFC 8305, poi si effettua una corsa per la connessione con un elenco di indirizzi intercalato.
 
+## Valutazione delle prestazioni
+
+${ ./bench.md }
+
 ## Caratteristiche principali
 
 - Codifica/decodifica senza allocazioni in heap: `encode_query` scrive la domanda in un array su stack da 1232 byte, con un record EDNS0 OPT che dichiara un payload UDP di 1232 byte; `decode_reply` legge la risposta in-place e salta il record OPT. I puntatori di compressione sono ammessi solo verso il basso; numero di salti, confini dell'obiettivo e lunghezza del nome hanno limiti espliciti; puntatori ciclici malevoli restituiscono `PointerLoop` o `MalformedPkt`.
@@ -224,3 +228,7 @@ Restituisce un `ResolveFuture`: un hit nella tabella host a indirizzo singolo sa
 `race_connect` avvia i tentativi di connessione uno per uno con l'intervallo dato; al ritorno del primo risultato di successo, tutte le attività rimanenti vengono annullate.
 
 `connect_happy` è disponibile quando la feature `tcp` è abilitata; unisce risoluzione, intercalazione degli indirizzi e corsa di connessione in una singola chiamata, restituendo lo stream vincente e l'indirizzo del peer.
+
+## Dettagli valutazione delle prestazioni
+
+${ ./bench/detail.md }

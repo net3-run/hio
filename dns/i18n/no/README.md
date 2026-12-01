@@ -4,6 +4,10 @@ DNS-parsingslaget i hio. Det fullfører domenenavnssøk i en enkjernet asynkron 
 
 Forspørselspakker skrives til en fast stakkpuffert, og responsen tolkes i originalpakken; resultater oppbevares i en kjerneintern caché etter TTL, og samtidige oppslag med samme navn sender kun én nettopakke. Dual-stack-domener løses parallelt for `A` og `AAAA` i henhold til RFC 8305, deretter konkurreres om tilkobling ved hjelp av en vekslevis addresseliste.
 
+## Ytelsesvurdering
+
+${ ./bench.md }
+
 ## Hovedfunksjoner
 
 - Stabel-fri kodning/avkodning: `encode_query` skriver spørsmålet inn i en stakkarray på 1232 byte og inkluderer en EDNS0 OPT-post som erklærer en UDP-pålastning på 1232 byte; `decode_reply` leser svaret på plass og spripter OPT. Komprimerte pekere tillater kun strengt bakoverhopp; antall hopp, målområde og navnelengde har alle øvre grenser. Malisiøse sirkulære pekere gir `PointerLoop` eller `MalformedPkt`.
@@ -224,3 +228,7 @@ Den returnerer `ResolveFuture`: treff i vertstabell med enkeltadresse spripper n
 `race_connect` starter tilkoblingsforsøk én for én med gitt intervall, og når det første vellykkede resultatet returneres, oppheves de gjenstående oppgavene.
 
 `connect_happy` er tilgjengelig når `tcp`-egenskapen er aktivert, kombinerer løsing, veksling av adresser og tilkoblingsløp i ett kall, og returnerer den vinnende strømmen og motpartens adresse.
+
+## Ytelsesvurdering – detaljer
+
+${ ./bench/detail.md }

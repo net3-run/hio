@@ -271,3 +271,7 @@ De inline onderdelen worden apart via `size_of` gepresenteerd. Begrensde rings e
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` maken het mogelijk dat generieke code uniforme behandeling van eindpunten van hetzelfde type toepast.
 
 Fouten worden per operatie onderscheiden: `TrySendErr` heeft `Full` en `Closed`, `SendErr` geeft aan dat alle ontvangstzijden zijn gesloten, `SendTimeoutErr` heeft `Timeout` en `Closed`, `TryRecvErr` heeft `Empty` en `Closed`, `RecvErr` geeft aan dat alle zendzijden zijn gesloten, `RecvTimeoutErr` heeft `Timeout` en `Closed`. Bij verzendfouten kan het bericht via `into_inner` worden teruggelichaamd.
+
+## Gedetailleerde prestatie-evaluatie
+
+${ ./bench/detail.md }

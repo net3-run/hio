@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` 讓泛型程式碼統一處理同類端點。
 
 錯誤按操作區分：`TrySendErr` 有 `Full`、`Closed`，`SendErr` 表示接收端全部關閉，`SendTimeoutErr` 有 `Timeout`、`Closed`，`TryRecvErr` 有 `Empty`、`Closed`，`RecvErr` 表示發送端全部關閉，`RecvTimeoutErr` 有 `Timeout`、`Closed`。發送失敗的錯誤均可通過 `into_inner` 取回訊息。
+
+## 效能評測明細
+
+${ ./bench/detail.md }

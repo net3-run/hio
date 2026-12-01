@@ -4,6 +4,10 @@ DNS vrstva pro vyhledávání v hio. V jedn Jadrovém asynchronním běhovém pr
 
 Dotazová zpráva se zapisuje do pevného zásobníkového pole, odpověď se parsová přímo na původní zprávě. Výsledky parsování se ukládají do cache podle TTL v jádru runtime; souběžné dotazy se stejným názvem odešlou jen jedinou síťovou zprávou. Dvoustavové domény se podle RFC 8305 řeší paralelně pro `A` i `AAAA`, poté se připojení spouští závodem se střídavým seznamem adres.
 
+## Benchmark výkonu
+
+${ ./bench.md }
+
 ## Hlavní vlastnosti
 
 - Kódování a dekódování bez spřahování na kóště: `encode_query` zapíše dotaz do 1232bajtového zásobníkového pole a přidá EDNS0 OPT záznam hlásící 1232bajtovou UDP zátěž; `decode_reply` na místě přečte odpověď a OPT přeskakuje. Kompresované ukazatele umožňují pouze striktně zpětné skoky – počet skoků, cílové hranice i délky názvů mají horní limity, záměrné cyklické ukazatele vrátí `PointerLoop` nebo `MalformedPkt`.
@@ -224,3 +228,7 @@ Vrací `ResolveFuture`: při shodu v tabulce hostů s jednou adresou se přesko�
 `race_connect` postupně spouští pokusy o připojení daným intervalem; po návratu prvního úspěšného výsledku se zruší zbývající úkoly.
 
 `connect_happy` je k dispozici při zapnuté vlastnosti `tcp`; spojuje resoluting, střídání adres a závod připojení v jednom volání a vrací vítězný stream a vzdálenou adresu.
+
+## Detaily benchmarku výkonu
+
+${ ./bench/detail.md }

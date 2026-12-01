@@ -271,3 +271,7 @@ Sisemiselt paigutatu osa trübitakse eraldi `size_of` abil. Piiratud ringid ja s
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` võimaldavad üldistatud koodi ühtselt töödelda sama tüübi lõppepunkte.
 
 Vead jagunevad operatsioonide järgi: `TrySendErr` on `Full`, `Closed`; `SendErr` tähendab, et kõik vastuvõtjapooled on suletud; `SendTimeoutErr` on `Timeout`, `Closed`; `TryRecvErr` on `Empty`, `Closed`; `RecvErr` tähendab, et kõik saatjapooled on suletud; `RecvTimeoutErr` on `Timeout`, `Closed`. Kõiki saatmise viga saab sõnumi taastada `into_inner` abil.
+
+## Jõudluse hindamise üksikasjad
+
+${ ./bench/detail.md }

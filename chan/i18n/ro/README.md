@@ -271,3 +271,7 @@ Părțile încorporate sunt tipărite separat cu `size_of`. Inelele cu limită �
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permit codului generic să trateze uniform punctele finale de același tip.
 
 Erorile sunt distincte pe operație: `TrySendErr` are `Full`, `Closed`; `SendErr` indică închiderea tuturor receptorilor; `SendTimeoutErr` are `Timeout`, `Closed`; `TryRecvErr` are `Empty`, `Closed`; `RecvErr` indică închiderea tuturor emițătorilor; `RecvTimeoutErr` are `Timeout`, `Closed`. Toate erorile de trimitere eșuată permit recuperarea mesajului prin `into_inner`.
+
+## Detalii evaluare de performanță
+
+${ ./bench/detail.md }

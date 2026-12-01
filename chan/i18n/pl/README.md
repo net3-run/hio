@@ -271,3 +271,7 @@ Części inline są wyprowadzane osobno za pomocą `size_of`. Ograniczony pierś
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` umożliwiają jednolite przetwarzanie końcówek tego samego typu w kodzie generycznym.
 
 Błędy są rozróżniane według operacji: `TrySendErr` ma `Full`, `Closed`; `SendErr` oznacza, że wszyscy odbiornicy zamknęli; `SendTimeoutErr` ma `Timeout`, `Closed`; `TryRecvErr` ma `Empty`, `Closed`; `RecvErr` oznacza, że wszyscy nadawcy zamknęli; `RecvTimeoutErr` ma `Timeout`, `Closed`. Każdą pomyłkę nadawania można odzyskać wiadomość za pomocą `into_inner`.
+
+## Szczegóły testów wydajności
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ La enliniitaj partoj eldonatas aparte per `size_of`. Finitaj ringoj kaj mesaĝab
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permesas al ĝeneralaj kodo unue trakti samajn pintojn.
 
 Eraroj distingiĝas laŭ operacio: `TrySendErr` havas `Full`, `Closed`; `SendErr` indikas ke ĉiuj ricevantoj fermiĝis; `SendTimeoutErr` havas `Timeout`, `Closed`; `TryRecvErr` havas `Empty`, `Closed`; `RecvErr` indikas ke ĉiuj sendantoj fermiĝis; `RecvTimeoutErr` havas `Timeout`, `Closed`. Ĉiuj malsukcesaj send-eraroj permesas preni la mesaĝon per `into_inner`.
+
+## Detaloj de rendimentaj pruvoj
+
+${ ./bench/detail.md }

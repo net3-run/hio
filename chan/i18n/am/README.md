@@ -271,3 +271,7 @@ Inline portions በ`size_of` በራሱ ይለቀቃሉ። Bounded rings ከmessa
 `BlockTx`፣ `BlockRx`፣ `AsyncTxOp`፣ `AsyncRxOp` generic code ለሆሎም endpoint types ተመሳሳይ handling ይፍቀዳሉ።
 
 Errors በoperation ይለያያሉ፡ `TrySendErr` `Full`፣ `Closed` አላቸው፣ `SendErr` ሁሉም receive endpoints ቋሚ መሆናቸውን ይገልጻል፣ `SendTimeoutErr` `Timeout`፣ `Closed` አላቸው፣ `TryRecvErr` `Empty`፣ `Closed` አላቸው፣ `RecvErr` ሁሉም send endpoints ቋሚ መሆናቸውን ይገልጻል፣ `RecvTimeoutErr` `Timeout`፣ `Closed` አላቸው። Send failures ሁሉም `into_inner` በመጠቀም messageን ይመልሳሉ።
+
+## የፍጥነት ግምገማ ዝርዝር
+
+${ ./bench/detail.md }

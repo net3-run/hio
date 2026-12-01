@@ -4,6 +4,10 @@ DNS sloj rješavanja za hio. U jednokernom asinkronom izvršnom okruženju dovr�
 
 Upitne poruke upisuju se u fiksni stogovni buffer, a odgovori se dekodiraju na istoj poruci; rezultati dekodiranja predmemoravaju se prema TTL-u unutar jezgre, paralelni upiti iste domene šalju samo jednu mrežnu poruku. Dvojni stog domeni dekodiraju se paralelno za `A` i `AAAA` prema RFC 8305, nakon čega se isprepletenim popisom adresa izvodi trka povezivanja.
 
+## Procjena performansi
+
+${ ./bench.md }
+
 ## Ključne značajke
 
 - Kodiranje i dekodiranje bez dodjele na zbiju: `encode_query` upisuje pitanje u 1232-bajtuni stackski niz i pritom prilaže EDNS0 OPT zapis koji deklarira 1232-bajtuno UDP opterećenje; `decode_reply` čita odgovor in loco i preskače OPT. Kompresijski pokazivači dopuštaju isključivo stroge skokove unazad, pri čemu broj skokova, granice cilja i duljina imena imaju gornja ograničenja; zlonamjerni ciklički pokazivači rezultirat će s `PointerLoop` ili `MalformedPkt`.
@@ -224,3 +228,7 @@ Vraća `ResolveFuture`: pogodak jednodomaćinske tablice preskače normalizaciju
 `race_connect` pokreće pokušaje povezivanja jedan po jedan na zadani interval; nakon povratka prvog uspješnog rezultata otkaže se ostali zadatci.
 
 `connect_happy` dostupan je kada je uključena značajka `tcp`; spaja dekodiranje, isprepletanje adresa i trku povezivanja u jedan poziv, vraćajući pobjednički stream i adresu protivnika.
+
+## Detalji procjene performansi
+
+${ ./bench/detail.md }

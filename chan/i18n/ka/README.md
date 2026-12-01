@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ჯენერიკულ კოდს ერთიანულად მართავს ანალოგიურ ბოლო წერტილებს.
 
 შეცდომები ოპერაციის მიხედვით განვავლობს: `TrySendErr`-ს აქვს `Full`, `Closed`; `SendErr` მიღების ყველა ბოლო წერტილის დახურვას ნიშნავს; `SendTimeoutErr`-ს აქვს `Timeout`, `Closed`; `TryRecvErr`-ს აქვს `Empty`, `Closed`; `RecvErr` მოგზავნის ყველა ბოლო წერტილის დახურვას ნიშნავს; `RecvTimeoutErr`-ს აქვს `Timeout`, `Closed`. გაგზავნის უგზოდო შეცდომები `into_inner`-ით შეტყობინებას დააბრუნებენ.
+
+## წარმადობის შეფასების დეტალები
+
+${ ./bench/detail.md }

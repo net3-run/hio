@@ -4,6 +4,10 @@ hio ၏ DNS ချဉ်ချွတ်လွှာ။ တစ်ဦးတည်�
 
 Query message များကို fixed stack buffer တွင် ရေးသားပြီး response များကို မူလ message ပေါ်တွင် ဖတ်ရှုသည်။ ဖြေရှင်းရလဒ်များကို TTL အရ core အတွင်း cache ပြုလုပ်ပြီး၊ အမည်တူ concurrent query များသည် network message ကို တစ်ကြိမ်သာ ပေးပို့သည်။ Dual-stack domain များကို RFC 8305 အရ `A` နှင့် `AAAA` ကို ပြိုင်ဆိုင်ဖြေရှင်းပြီး၊ interleaved address list ဖြင့် racing connection တွင် ဦးတည်သည်။
 
+## စွမ်းဆောင်ရည် စမ်းသပ်
+
+${ ./bench.md }
+
 ## အဓိက လက္ခဏာများ
 
 - Heap မလိုတော့ဘဲ encode/decode - `encode_query` သည် question ကို 1232 byte stack array ထဲ ရေးပြီး EDNS0 OPT record ဖြင့် 1232 byte UDP payload ကို ကြေညာသည်။ `decode_reply` သည် in-place တွင် response ကို ဖတ်ပြီး OPT ကို ချော်ဖြတ်သည်။ Compression pointer က နောက်သို့ jump လုပ်ရန်သာ ခွင့်ပြုပြီး၊ jump အရေအတွက်၊ target boundary နှင့် name length တို့၏ အထိန်းအလှည့်ရှိသည်။ ကျွန်တော့သူ loop pointer များအတွက် `PointerLoop` သို့မဟုတ် `MalformedPkt` ကို ရရှိမည်။
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` သည် ပေးထားသော interval ဖြင့် connection attempt များကို တစ်ခုချင်းစီ စတင်ပြီး၊ ပထမအောင်မြင်သော result ပြန်လာမှ ကျန် tasks များကို cancel ပြုလုပ်သည်။
 
 `connect_happy` သည် `tcp` feature ကို ဖွင့်ထားသောအခါ သုံးနိုင်ပြီး၊ resolution၊ address interleaving နှင့် connection racing ကို call တစ်ကြိမ်တွင် ပေါင်းစပ်ကာ winner flow နှင့် peer address ကို ပြန်သွင်းသည်။
+
+## စွမ်းဆောင်ရည် စမ်းသပ် အသေးစိတ်
+
+${ ./bench/detail.md }

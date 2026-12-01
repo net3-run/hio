@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`، `BlockRx`، `AsyncTxOp`، `AsyncRxOp` اجازه می‌دهند کد عمومی انتهای هم‌نوع را به‌صورت یکپارچه پردازش کند.
 
 خطاها بر اساس عملیات تمایز دارند: `TrySendErr` شامل `Full`، `Closed`، `SendErr` یعنی همه گیرنده‌ها بسته‌اند، `SendTimeoutErr` شامل `Timeout`، `Closed`، `TryRecvErr` شامل `Empty`، `Closed`، `RecvErr` یعنی همه فرستنده‌ها بسته‌اند، `RecvTimeoutErr` شامل `Timeout`، `Closed`. همه خطاهای ناکامی ارسال با `into_inner` پیام را بازیابی می‌کنند.
+
+## جزئیات ارزیابی عملکرد
+
+${ ./bench/detail.md }

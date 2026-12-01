@@ -271,3 +271,7 @@ Kirli qism qoʻshimcha ravishda `size_of` orqali alohida chop etiladi. Cheklanga
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` umumlashma kodning bir xil turdagi endpointlarni birlashtirib qayta ishlashini taʼminlaydi.
 
 Xatolar amallar boʻyicha farqlanadi: `TrySendErr` da `Full`, `Closed` bor, `SendErr` qabul qiluvchilar toʻliq yopilganini bildiradi, `SendTimeoutErr` da `Timeout`, `Closed` bor, `TryRecvErr` da `Empty`, `Closed` bor, `RecvErr` yuvoruvchilar toʻliq yopilganini bildiradi, `RecvTimeoutErr` da `Timeout`, `Closed` bor. Yuborishda muvaffaqiyatsizlik xatolari barchasi `into_inner` orqali xabarni qaytarib olish mumkin.
+
+## Samaradorlik baholash tafsilotlari
+
+${ ./bench/detail.md }

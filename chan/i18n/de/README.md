@@ -4,6 +4,10 @@ Das Kanalmodul von hio: Ein und derselbe lock-freie Warteschlagenkern stellt sow
 
 Die statische Art wird beim Kanalerstellen festgelegt; Endpunkte lassen sich ohne Datenkopieren umschalten. Wartenknoten für Aussetzung und Weckung sind in Futures oder im Stack-Frame des Aufrufers verankert; regulärer Datenversand und -empfang verursacht keine Heap-Alllokationen.
 
+## Performance-Benchmarks
+
+${ ./bench.md }
+
 ## Kernmerkmale
 
 - Stack-fixierte Wartenknoten: `SingleWait` ist im Kanal-Kern inline eingebettet, `WaitNode` dient direkt als Feld von `RecvFut` und `SendFut`; asynchrone und blockierende Aussetzung teilen denselben Zustandsautomaten, der Wartepfad verwendet kein Boxen.
@@ -267,3 +271,7 @@ Der inline-Anteil wird zusätzlich über `size_of` separat ausgegeben. Begrenzte
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ermöglichen generischem Code, Endpunkte gleicher Art einheitlich zu verarbeiten.
 
 Fehlerarten sind operationsspezifisch: `TrySendErr` mit `Full`, `Closed`; `SendErr` bedeutet alle Empfänger geschlossen; `SendTimeoutErr` mit `Timeout`, `Closed`; `TryRecvErr` mit `Empty`, `Closed`; `RecvErr` bedeutet alle Sender geschlossen; `RecvTimeoutErr` mit `Timeout`, `Closed`. Bei Sendefehler kann die Nachricht über `into_inner` zurückgeholt werden.
+
+## Details der Performance-Benchmarks
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`، `BlockRx`، `AsyncTxOp`، `AsyncRxOp` گېنېرەيلىك كودنىڭ ئوخشاش تۈر ئاخىرلىق نۇقتىلىرىنى بىرلىك بىر تەرەپ قىلىشىغا يول قويىدۇ.
 
 خاتالىقلار ئامىل بويىچە ئايرىلىدۇ: `TrySendErr` تە `Full`، `Closed`، `SendErr` ئالىدىغان تەرەپنىڭ ھەممىسى تاقالغانلىقىنى كۆرسىتىدۇ، `SendTimeoutErr` تە `Timeout`، `Closed`، `TryRecvErr` تە `Empty`، `Closed`، `RecvErr` يوللايدىغان تەرەپنىڭ ھەممىسى تاقالغانلىقىنى كۆرسىتىدۇ، `RecvTimeoutErr` تە `Timeout`، `Closed`. يوللاش مەغلۇپ بولغان خاتالىقلارنىڭ ھەممىسى `into_inner` ئارقىلىق ئۇچۇرنى قايتا ئالىدۇ.
+
+## ئىقتىدار باھالاش تەپسىلاتى
+
+${ ./bench/detail.md }

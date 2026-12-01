@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` дженерик кодны бер үк төрле учаларны бердәм эшкәртүгә ирештерә.
 
 Хаталар операция буенча аерыла: `TrySendErr`-да `Full`, `Closed` бар, `SendErr` кабул итүчеләрнең барысы да ябылганын аңлата, `SendTimeoutErr`-да `Timeout`, `Closed` бар, `TryRecvErr`-да `Empty`, `Closed` бар, `RecvErr` җитүчеләрнең барысы да ябылганын аңлата, `RecvTimeoutErr`-да `Timeout`, `Closed` бар. Җитү уңышсыз хаталарының барысы да `into_inner` аша хәбәрне кире ала ала.
+
+## Эшчәнлекне бәяләү тәфсилләре
+
+${ ./bench/detail.md }

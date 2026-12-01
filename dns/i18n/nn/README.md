@@ -4,6 +4,10 @@ DNS-løysingslaget i hio. Det fullfører domeneoppslag i eit enkeltkjerna asynkr
 
 Spørjepakken vert skriven til ein fast stakkbuffer, og svaret vert parsa i den opphavlege pakken; oppløysingsresultata vert hurtiglagra i kjernen etter TTL, og samtidige spørjingar om same namn sender berre éi nettverkspakke. Dobbeltstakk-domenenamn vert oppløyste parallelt for `A` og `AAAA` etter RFC 8305, og deretter vert det starta eit tilkoplingskappløp med ei fletta adresseliste.
 
+## Yttingstest
+
+${ ./bench.md }
+
 ## Kjerneeigenskapar
 
 - Heapfri kode- og dekode: `encode_query` skriv spørsmålet inn i ein 1232 bytes stack-array og vedlegg ei EDNS0 OPT-oppføring som erklærer 1232 byte UDP-payload; `decode_reply` les responsen på staden og hoppa over OPT. Komprimerte peikarar tillèt berre strengt bakover-hoppar; hoppetal, målgränsar og namnslengder har alle øvre grenser, og ondsakslege løypepeikarar gjev `PointerLoop` eller `MalformedPkt`.
@@ -224,3 +228,7 @@ Han returnerer `ResolveFuture`: treff i vertstabell for éin adresse hoppar over
 `race_connect` startar tilkoplingsforsøk eit etter eit med det oppgjevne mellomrommet, og når det fyrste vellukka resultatet er returnert, vert resten av oppgåvene kansellerte.
 
 `connect_happy` er tilgjengeleg når `tcp`-featuren er aktivert, og samlar oppløysing, adressefletting og tilkoplingskappløp i eitt kall. Han returnerer den vinnande straumen og motpartsadressa.
+
+## Yttingstest i detalj
+
+${ ./bench/detail.md }

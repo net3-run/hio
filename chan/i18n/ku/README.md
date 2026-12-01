@@ -271,3 +271,7 @@ Beşa navxweş jî bi `size_of` bi taybet tê çapkirin. Rêzên bi-sînor û bl
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` destûrê kodeyê jenerîk didin ku xalên heman-cure bi awayekî yekgirtî bibihêje.
 
 Xeletî li gorî operasyonê cuda dibin: `TrySendErr` `Full` û `Closed` heye; `SendErr` nîşan dide ku hemû xalên wergirtinê hatine girtin; `SendTimeoutErr` `Timeout` û `Closed` heye; `TryRecvErr` `Empty` û `Closed` heye; `RecvErr` nîşan dide ku hemû xalên şandinê hatine girtin; `RecvTimeoutErr` `Timeout` û `Closed` heye. Xeletiya şandina windakirî hemû dikarin bi `into_inner` peyamê vegerandin.
+
+## Hûrkariyên Nirxandina Performansa
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ Lớp phân giải DNS của hio. Nó thực hiện truy vấn tên miền trong
 
 Gói truy vấn được ghi vào bộ đệm ngăn xếp cố định, gói phản hồi được phân tích ngay trên gói tin gốc; kết quả phân tích được lưu đệm trong core theo TTL, các truy vấn đồng thời cùng tên chỉ gửi một gói mạng. Tên miền dual-stack được phân giải song song `A` và `AAAA` theo RFC 8305, rồi dùng danh sách địa chỉ xen kẽ để chạy đua thiết lập kết nối.
 
+## Đánh giá hiệu năng
+
+${ ./bench.md }
+
 ## Đặc điểm cốt lõi
 
 - Mã hóa/giải mã không ghép heap: `encode_query` ghi câu hỏi vào mảng stack 1232 byte, kèm bản ghi EDNS0 OPT tuyên bố tải UDP 1232 byte; `decode_reply` đọc phản hồi tại chỗ và bỏ qua OPT. Con trỏ nén chỉ cho phép nhảy ngược nghiêm ngặt, số lần nhảy, ranh giới đích và độ dài tên đều có giới hạn, con trỏ vòng lặp ác ý sẽ trả về `PointerLoop` hoặc `MalformedPkt`.
@@ -224,3 +228,7 @@ Nó trả về `ResolveFuture`: khi bảng máy chủ địa chỉ đơn hit, b�
 `race_connect` khởi động lần lượt các lần thử kết nối theo khoảng thởi gian đã cho, và hủy các tác vụ còn lại sau khi kết quả thành công đầu tiên được trả về.
 
 `connect_happy` khả dụng khi bật tính năng `tcp`, kết hợp phân giải, xen kẽ địa chỉ và chạy đua thiết lập kết nối trong một lờI gọi, trả về stream thắng cuộc và địa chỉ phía đối tác.
+
+## Chi tiết đánh giá hiệu năng
+
+${ ./bench/detail.md }

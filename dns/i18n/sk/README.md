@@ -4,6 +4,10 @@ DNS vrstva riešenia v hio. V jednom jadre asynchrónneho runtime vykonáva dota
 
 Dotazové pakety sa zapisujú do pevného zásobníkového buffera; odpoveď sa dešifruje na mieste v pôvodnom pakete. Výsledky riešenia sa kešuju s TTL; súbežné dotazy s rovnakým menom odosielajú len jeden sieťový paket. Dvojsťackové domény sa podľa RFC 8305 riešia paralelne pre typy `A` a `AAAA`, po čom sa striedaný zoznam adries používa pre súťažné ustanovenie spojení.
 
+## Hodnotenie výkonnosti
+
+${ ./bench.md }
+
 ## Kľúčové vlastnosti
 
 - Kódovanie a dekódovanie bez obsadzovania hromady: `encode_query` zapíše otázku do 1232-bajtového zásobníkového poľa a priloží záznam EDNS0 OPT deklarujúci UDP záťaž 1232 bajtov; `decode_reply` prečíta odpoveď na mieste a preskočí OPT. Kompresné ukazovatele povoľujú iba striktne spätné skoky; počet skokov, cieľové hranice a dĺžka mena majú obmedzenia – škodlivé cyklické ukazovatele skončia `PointerLoop` alebo `MalformedPkt`.
@@ -224,3 +228,7 @@ Vráti `ResolveFuture`: zásah v tabuľke hostov s jednou adresou preskočí nor
 `race_connect` spúšťa pokusy o spojenie po jednom v danom intervale; po vrátení prvého úspešného výsledku zruší zvyšné úlohy.
 
 `connect_happy` je dostupný pri povolenom feature `tcp`; zlúči riešenie, striedanie adries a súťažné ustanovenie spojení do jedného volania a vráti víťazný stream a adresu protistrany.
+
+## Podrobnosti hodnotenia výkonnosti
+
+${ ./bench/detail.md }

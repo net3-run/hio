@@ -4,6 +4,10 @@ A capa de resolución DNS de hio. Realiza a consulta de dominios nun tempo de ex
 
 A mensaxe de consulta escríbese nun búfer fixo na pila e a resposta analízase sobre a mensaxe orixinal; os resultados da análise gárdanse na caché do núcleo segundo o TTL e as consultas concurrentes do mesmo nome só envían unha mensaxe de rede. Nos dominios de dobre pila, resólvense `A` e `AAAA` en paralelo segundo a RFC 8305 e despois iníciase unha carreira de conexión cunha lista de enderezos intercalados。
 
+## Avaliación de rendemento
+
+${ ./bench.md }
+
 ## Características principais
 
 - Codificación e decodificación sen empalmes no montón: `encode_query` escribe a consulta nun array da pilha de 1232 bytes, incluíndo un rexistro EDNS0 OPT que declara unha carga UDP de 1232 bytes; `decode_reply` le a resposta in situ e omite o OPT. Os punteiros comprimidos só permiten saltos estritamente cara atrás; o número de saltos, os límites do obxectivo e a lonxitude do nome teñen topes, e un punteiro en bucle malicioso produce `PointerLoop` ou `MalformedPkt`.
@@ -224,3 +228,7 @@ Devolve un `ResolveFuture`: un hit na táboa de hóspedes dun só enderezo salta
 `race_connect` inicia intentos de conexión un a un co intervalo indicado; ao devolver o primeiro resultado con éxito, cancela as demais tarefas。
 
 `connect_happy` está dispoñible cando se activa a funcionalidade `tcp`; combina a resolución, a intercalación de enderezos e a carreira de conexión nunha soa chamada, e devolve o fluxo vencedor e o enderezo do par。
+
+## Detalles da avaliación de rendemento
+
+${ ./bench/detail.md }

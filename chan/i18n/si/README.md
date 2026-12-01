@@ -271,3 +271,7 @@ Inline portions separately `size_of` print කරයි. Bounded rings & message
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code same-type endpoints unified handle කරයි.
 
 Errors operation-based: `TrySendErr` has `Full`, `Closed`, `SendErr` receivers all closed indicate, `SendTimeoutErr` has `Timeout`, `Closed`, `TryRecvErr` has `Empty`, `Closed`, `RecvErr` senders all closed indicate, `RecvTimeoutErr` has `Timeout`, `Closed`. Send failure errors `into_inner` message retrieve කරයි.
+
+## කාර්යක්ෂමතාව පරීක්ෂණ විස්තර
+
+${ ./bench/detail.md }

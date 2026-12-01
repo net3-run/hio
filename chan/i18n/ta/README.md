@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ஜெனெரிக் குறியீடும் ஒத்த வகை முனைகளை தனித்திரியாக கையாள முன்வருகிறது.
 
 பிழைகள் செயல்முறையின்படி வேறுபடுகின்றன: `TrySendErr`-இல் `Full`, `Closed` உள்ளன, `SendErr` பெறும் முனைகள் அனைத்தும் முடிவடைந்ததை குறிக்கிறது, `SendTimeoutErr`-இல் `Timeout`, `Closed` உள்ளன, `TryRecvErr`-இல் `Empty`, `Closed` உள்ளன, `RecvErr` அனுப்பு முனைகள் அனைத்தும் முடிவடைந்ததை குறிக்கிறது, `RecvTimeoutErr`-இல் `Timeout`, `Closed` உள்ளன. அனுப்புதல் தோல்வியின் பிழைகள் அனைத்தும் `into_inner` மூலம் செய்தியை மீட்டெடுக்கலாம்.
+
+## செயல்திறன் மதிப்பீட்டு விவரங்கள்
+
+${ ./bench/detail.md }

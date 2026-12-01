@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ໃຫ້ແບບ generic ປະຕິບັດໄດ້ດ້ວຍກັນ ສຳລັບເທີບບໍລິເວນແບບດຽວກັນ.
 
 ຕົວປະເຊດແຍກຕາມການປະຕິບັດ: `TrySendErr` ມີ `Full`, `Closed`; `SendErr` ໝາຍຄວາມວ່າຕົວຮັບທັງໝົດປິດ; `SendTimeoutErr` ມີ `Timeout`, `Closed`; `TryRecvErr` ມີ `Empty`, `Closed`; `RecvErr` ໝາຍຄວາມວ່າຕົວສົ່ງທັງໝົດປິດ; `RecvTimeoutErr` ມີ `Timeout`, `Closed`. ຕົວປະເຊດທີ່ສົ່ງບໍ່ສຳເລັດ ແຕ່ລະແບບ ໃຊ້ `into_inner` ເພື່ອເອີດຂໍ້ມູນຄືນໄດ້.
+
+## ລາຍລະອຽດການປະເມີນປະສິດທິພາບ
+
+${ ./bench/detail.md }

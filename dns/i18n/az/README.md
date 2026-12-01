@@ -4,6 +4,10 @@ hio-nun DNS həll qatı. O, tək nüvəli async işləmə mühitində domain ad�
 
 Sorğu paketləri sabit stek buferinə yazılır, cavablar orijinal paket üzərində təhlil olunur; təhlil nəticələri TTL-ə görə nüvə daxili keşdə saxlanılır, eyni adlı paralel sorğular yalnız bir şəbəkə paketi göndərir. Çift protokol stekli domen adları RFC 8305-ə uyğun paralel şəkildə `A` və `AAAA` sorğuları həyata keçirilir, daha sonra növbəli ünvan siyahısı ilə yarışıqlı bağlantı qurulur.
 
+## Performans qiymətləndirməsi
+
+${ ./bench.md }
+
 ## Əsas xüsusiyyətlər
 
 - Heap-dən istifadə etməyən kodlaşdırma/dekodlaşdırma: `encode_query` sorğunu 1232 baytluq stek massivinə yazır və 1232 bayt UDP yüklüməsi elan edən EDNS0 OPT qeydini əlavə edir; `decode_reply` cavabı yerində oxuyur və OPT-ni keçir. Siqilışdırılmış göstəricilər yalnız ciddi geri istiqamətdə sıçrayışa icazə verir, sıçrayış sayı, hədəf sərhədi və ad uzunluğu üçün limitlər mövcuddur; zərərli dövr göstəriciləri `PointerLoop` və ya `MalformedPkt` qaytarar.
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` verilmiş aralıqla bağlantı cəhdlərini ardıcıl başlatır, ilk uğurlu nəticə qaytarıldıqdan sonra qalan tapşırıqlar ləğv olunur.
 
 `connect_happy` `tcp` xüsusiyyəti aktiv olduqda mövcuddur, həll, ünvan növbələməsi və bağlantı yarışı bir çağırışda birləşdirir, qalib axını və qarşı ünvanı qaytarır.
+
+## Performans qiymətləndirməsi detalları
+
+${ ./bench/detail.md }

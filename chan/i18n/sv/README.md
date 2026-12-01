@@ -271,3 +271,7 @@ Inlinade delar skrivs separat ut via `size_of`. Begränsade ringar och meddeland
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` möjliggör generisk kod att enhetligt hantera likartade ändpunkter.
 
 Fel skiljs per operation: `TrySendErr` har `Full` och `Closed`; `SendErr` indikerar att alla mottagare stängts; `SendTimeoutErr` har `Timeout` och `Closed`; `TryRecvErr` har `Empty` och `Closed`; `RecvErr` indikerar att alla sändare stängts; `RecvTimeoutErr` har `Timeout` och `Closed`. Sändningsfel kan alltid återhämta meddelandet via `into_inner`.
+
+## Detaljer för prestandaevaluering
+
+${ ./bench/detail.md }

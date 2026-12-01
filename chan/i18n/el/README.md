@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 Τα `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` επιτρέπουν στον γενικό κώδικα να επεξεργάζεται ομαλά άκρες του ίδιου τύπου.
 
 Τα σφάλματα διακρίνονται ανά ενέργεια: `TrySendErr` έχει `Full`, `Closed`. `SendErr` υποδηλώνει ότι όλοι οι δέκτες έχουν κλειστεί. `SendTimeoutErr` έχει `Timeout`, `Closed`. `TryRecvErr` έχει `Empty`, `Closed`. `RecvErr` υποδηλώνει ότι όλοι οι αποστολείς έχουν κλειστεί. `RecvTimeoutErr` έχει `Timeout`, `Closed`. Στα σφάλματα αποτυχίας αποστολής, το μήνυμα μπορεί να ανακτηθεί μέσω `into_inner`.
+
+## Λεπτομέρειες αξιολόγησης επιδόσεων
+
+${ ./bench/detail.md }

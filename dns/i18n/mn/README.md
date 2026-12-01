@@ -4,6 +4,10 @@ hio-ийн DNS тайlbrlgyin tvshin. En ni tsel ner tsodrotny asuulagui guitsug
 
 Асуулгын мессежийг тогтсон стак буферт бичиж, хариуг анхны мессежин дээр загсвардаг; загсварсан үр дүнг TTL-ээр цэгэн дотор кэшлэж, ижил нэрийн параллель асуулгууд зөвхөн нэг нэтийн мессеж илгээнэ. Давхар стак доменүүдийг RFC 8305-ээр `A` ба `AAAA`-г параллель загсварч, дараа нь холилдсон хаягийн жагсаалтаар хурдны уралдаанаар холболт үүсгэнэ.
 
+## Гүйцэтгэлийн үнэлгээ
+
+${ ./bench.md }
+
 ## Үндсэн онцлогүүд
 
 - Khailbargui niylburiyn kodchlol: `encode_query` asuulatygi 1232 oyiin stack array-d bichikh ba EDNS0 OPT bichigtei 1232 byte-iin UDP teegcheea medegdene; `decode_reply` hariug aguulakh bairndaa unshikh ba OPT-g alga bolgono. Kompresiin zaaagur zovkhon yag khoishoo chiglelde l zorilulgdana, chigleltilin too, zorilтын hila nerin urt bukh n khiazaaraal, muu ergeltilin zaaagur `PointerLoop` esvel `MalformedPkt` ogno.
@@ -224,3 +228,7 @@ Eni `ResolveFuture` butsana: gants khayagyn host table-d tsuukh uede nerin stand
 `race_connect` нь өгөгдсөн интервалд нэг нь нэгээр холболтын оролцоог эхлүүлж, анхны амжилттай үр дүн ирснээр бусад үүрэгтэйгүүдийг цуцална.
 
 `connect_happy` нь `tcp` онцлог ажиллагаатай үед ашиглагдана, загсварлалт, хаягийн холилдос ба холболтын хурдны уралдааныг нэг дуудлагад нэгдүүлж, ялагдсан урсгал ба эсрэг талын хаягийг буцаана.
+
+## Гүйцэтгэлийн үнэлгээний дэлгэрэнгүй
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ DNS-greiningarslag hio. Hún framkvæmir vettunarupprótun í einkjarna ósamstu
 
 Kvótakort eru ritað í fastan stakbúnað og svar er túlkuð á sama korti; leiðritunarútkoma er geymd í kjarna TLL-búnaði og samstíðir kvótar með sömu nöfnum senda einungis einn netkvóta. Tvísmíð dómennir eru leiðir samstíðir `A` og `AAAA` samkvæmt RFC 8305 og keppni um tengingu fer fram með skiptilegum vistburðalista.
 
+## Afkörmæling
+
+${ ./bench.md }
+
 ## Kjarna eiginleikar
 
 - Skráningar- og afskeyjun án staknings: `encode_query` skrifar spurninguna í 1232-býta rásarray og fylgir EDNS0 OPT skrá sem lýsir 1232-býta UDP hlaðni; `decode_reply` les svörið á staðnum og sleppir yfir OPT. Stýringarvísar leyfa aðeins strikt afturá, fjöldi skýringa, markmörkun viðmiðunar og nafnplöntu eru takmörkuð; vísar sem vísa á framhjá eða mynda hringi gefa `PointerLoop` eða `MalformedPkt`.
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` rækir tengingu tilraunir ein eftir annað með gefnu bili, fyrsta sigrandi niðurstaða sigrar öll hin verkin.
 
 `connect_happy` er aðgengileg þegar `tcp` eiginleiki er virkjaður, og sameinar leiðritun, vistburðaskipti og tengingu keppni í eina kalli og skilar sigrandi straumi og mótaðan vistburð.
+
+## Smáatriði um afkörmælingu
+
+${ ./bench/detail.md }

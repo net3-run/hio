@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx` `BlockRx` `AsyncTxOp` `AsyncRxOp` ឱ្យ generic code ដើរហ្នាស same-type endpoint ដូចគ្នា។
 
 Error បែងចែក តាម operation: `TrySendErr` មាន `Full` `Closed` `SendErr` មាន ថា receiver ទាំងអស់ closed `SendTimeoutErr` មាន `Timeout` `Closed` `TryRecvErr` មាន `Empty` `Closed` `RecvErr` មាន ថា sender ទាំងអស់ closed `RecvTimeoutErr` មាន `Timeout` `Closed`។ Error ដែល send មិនជោគជ័យ គ្រប់គេង អាច យក message ត្រឡប់វិញ ដោយ `into_inner`។
+
+## ព័ត៌មានលម្អិតនៃការវាយតម្លៃសមត្ថភាព
+
+${ ./bench/detail.md }

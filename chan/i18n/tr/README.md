@@ -271,3 +271,7 @@ Satır içi kısımlar ayrıca `size_of` ile ayrı yazdırılır. Sınırlı hal
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp`, generics kodun aynı tür uçları birleşik olarak işlemesini sağlar.
 
 Hatalar operasyona göre ayrılır: `TrySendErr`'de `Full`, `Closed`; `SendErr` alıcı tarafın tamamının kapandığını gösterir; `SendTimeoutErr`'de `Timeout`, `Closed`; `TryRecvErr`'de `Empty`, `Closed`; `RecvErr` gönderici tarafın tamamının kapandığını gösterir; `RecvTimeoutErr`'de `Timeout`, `Closed`. Gönderim hatası olan tüm hatalar `into_inner` ile mesajı geri alabilir.
+
+## Performans Değerlendirme Detayları
+
+${ ./bench/detail.md }

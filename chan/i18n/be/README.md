@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` дазваляюць агульнаму коду аб'яднана апрацоўваць канцы аднаго тыпу.
 
 Памылкі адрозніваюцца паводле аперацыі: `TrySendErr` мае `Full`, `Closed`; `SendErr` азначае, што ўсе прыёмныя канцы закрытыя; `SendTimeoutErr` мае `Timeout`, `Closed`; `TryRecvErr` мае `Empty`, `Closed`; `RecvErr` азначае, што ўсе адпраўныя канцы закрытыя; `RecvTimeoutErr` мае `Timeout`, `Closed`. Памылкі няўдавальненай адпраўкі дазваляюць вярнуць паведамленне праз `into_inner`.
+
+## Дэтальныя вынікі тэставання прадукцыйнасці
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ Sraith anailíse DNS i hio. Tosaíonn sé ceisteanna ainmneanna críche ar an gc
 
 Scríobhtar pacáid an cheiste isteach i mbufair sheasta ar an mbuilleog, agus parsáiltear an freagra ar an bpacáid bhunaidh; glactar toradh an pharsála de réir TTL laistigh den chró, agus ní sheoltar ach aon phacáid aonair ar an líonra do cheistí comhthreomhara ar an ainm céanna. Réitítear ainmneacha dhá-staca go comhthreomhar de réir RFC 8305 do `A` agus `AAAA`, agus ansin déantar faráil nasc trí liosta seoltaí eataraghlactha.
 
+## Meastóireacht Feidhmíochta
+
+${ ./bench.md }
+
 ## Príomhghnéithe
 
 - Cóidín gan stóraisceall: scríobhann `encode_query` an fhadh i bhfoinne stóraisceall 1232 byte, le taifead OPT EDNS0 a dhreag 1232 byte UDP leis; léann `decode_reply` an fhreagra go áitigh agus léimheann sé thar an OPT. Ní cheadaítear do chomharthaí comhdhábhaithe ach eisiúintí ar ais go ceartaimhritheach, agus tá teorainneacha ar líon na n-eisiúintí, ar theorainneacha sprioc, agus ar fhad na n-ainmneanna; gheobhaidh comharthaí buairte as an gcíclíocht `PointerLoop` nó `MalformedPkt`.
@@ -224,3 +228,7 @@ Déanann `race_resolve` anailíseoir comhthreomhar dhá ghineach seolta. Nuair a
 Tosaíonn `race_connect` iarrachtaí nasc amháin in am ag an eatramh a thugtar; tar éis don toradh rathúil ar dtús teacht ar ais, cuirtear na tascanna eile ar ceal.
 
 Tá `connect_happy` ar fáil nuair a bhíonn an gné `tcp` ar an gcoss; comhcheanglaíonn sé réiteach, eataraghlacth seoltaí agus faráil nasc i nglaos amháin, agus faightear an sreabhadh buaiteach agus seoladh an taic.
+
+## Mionsonraí Meastóireachta Feidhmíochta
+
+${ ./bench/detail.md }

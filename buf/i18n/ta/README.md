@@ -443,3 +443,7 @@ fn main() {
 ### தவறுகள்
 
 `BufError` இல் `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` மற்றும் `OffsetOverflow { off, delta }` என மூன்று மாறுபாடுகள் உள்ளன. `std` இயக்கப்படும்போது `io::Error`-இல் மாற்றம் ஒரேபொருளாக `InvalidInput`-இல் இணைக்கப்படுகிறது; எந்த அம்ச இணைப்பிலும் `hio_trait::IoError`-இல் மாற்ற முடியும்.
+
+## செயல்திறன் மதிப்பீட்டு விவரங்கள்
+
+${ ./bench/detail.md }

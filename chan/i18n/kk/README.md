@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` үлгілік кодта бірдей тігіндерді біріктіре отырып өңдеуге мүмкіндік береді.
 
 Қателер операция бойынша бөлінеді: `TrySendErr`-де `Full`, `Closed`, `SendErr` қабылдаушылардың бәрі жабылғанын білдіреді, `SendTimeoutErr`-де `Timeout`, `Closed`, `TryRecvErr`-де `Empty`, `Closed`, `RecvErr` жіберушілердің бәрі жабылғанын білдіреді, `RecvTimeoutErr`-де `Timeout`, `Closed`. Жіберу сәтсіздік қатесінің бәрі `into_inner` арқылы хабарламаны қайтарып алуға болады.
+
+## Өнімділік сынау толық мәліметтері
+
+${ ./bench/detail.md }

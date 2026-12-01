@@ -271,3 +271,7 @@ A parte enliñada imprímese separadamente mediante `size_of`. Os aneis limitado
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permiten ao código xenérico tratar uniformemente endapontos do mesmo tipo.
 
 Os erros distínguese por operación: `TrySendErr` ten `Full`, `Closed`; `SendErr` indica que todos os receptores pecharon; `SendTimeoutErr` ten `Timeout`, `Closed`; `TryRecvErr` ten `Empty`, `Closed`; `RecvErr` indica que todos os emisores pecharon; `RecvTimeoutErr` ten `Timeout`, `Closed`. Os erros de fallo de envío recuperan a mensaxe mediante `into_inner`.
+
+## Detalles da avaliación de rendemento
+
+${ ./bench/detail.md }

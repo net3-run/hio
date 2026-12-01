@@ -271,3 +271,7 @@ A parte inline é impressa separadamente via `size_of`. Anéis limitados e bloco
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permitem que código genérico trate endpoints da mesma categoria de forma unificada.
 
 Erros são diferenciados por operação: `TrySendErr` tem `Full`, `Closed`; `SendErr` indica que todos os receptores foram fechados; `SendTimeoutErr` tem `Timeout`, `Closed`; `TryRecvErr` tem `Empty`, `Closed`; `RecvErr` indica que todos os remetentes foram fechados; `RecvTimeoutErr` tem `Timeout`, `Closed`. Erros de falha de envio permitem recuperar a mensagem via `into_inner`.
+
+## Detalhes da Avaliação de Desempenho
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Iekļautās daļas atsevišķi attēlo ar `size_of`. Ierobežotais gredzens un z
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ļauj ģeneriskajam kodam vienoti apstrādāt tāda paša tipa galpunktus.
 
 Kļūdas ir sadalītas pēc operācijas: `TrySendErr` satur `Full`, `Closed`; `SendErr` norāda, ka visi saņēmēji ir aizvērti; `SendTimeoutErr` satur `Timeout`, `Closed`; `TryRecvErr` satur `Empty`, `Closed`; `RecvErr` norāda, ka visi sūtītāji ir aizvērti; `RecvTimeoutErr` satur `Timeout`, `Closed`. Neizdozušu sūtīšanas kļūdas var atgūt ziņu ar `into_inner`.
+
+## Veiktspējas novērtējuma detaļas
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ડ્રેનિક કોડને સમાન-પ્રકારનાં એન્ડપોઇન્ટ એકસાથે હેન્ડલ કરવા દે છે.
 
 એરર ઓપરેશન પ્રમાણે અલગ પડે છે: `TrySendErr` માં `Full`, `Closed` છે, `SendErr` એટલે બધા રિસિવર બંધ, `SendTimeoutErr` માં `Timeout`, `Closed` છે, `TryRecvErr` માં `Empty`, `Closed` છે, `RecvErr` એટલે બધા સેન્ડર બંધ, `RecvTimeoutErr` માં `Timeout`, `Closed` છે. સેન્ડ નિષ્ફળતાના એરર બધા `into_inner` દ્વારા મેસેજ પાછો મેળવી શકાય.
+
+## પ્રકારોપયોગિતા મૂલ્યાંકન વિગત
+
+${ ./bench/detail.md }

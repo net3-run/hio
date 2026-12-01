@@ -4,6 +4,10 @@ Couche de résolution DNS de hio. Elle effectue les requêtes de noms de domaine
 
 Les paquets de requête sont écrits dans un tampon pile fixe ; les réponses sont analysées in situ sur le même tampon. Les résultats d'analyse sont mis en cache par TTL au sein du noyau, et les requêtes concurrentes pour un même nom ne génèrent qu'un seul paquet réseau. Pour les hôtes bipiles, les types `A` et `AAAA` sont résolus en parallèle conformément à la RFC 8305, puis la liste d'adresses entrelacées est utilisée pour la course de connexion.
 
+## Évaluation des performances
+
+${ ./bench.md }
+
 ## Caractéristiques principales
 
 - Encodage/décodage sans allocation sur le tas : `encode_query` écrit la question dans un tableau de 1232 octets sur la pile et y joint un enregistrement EDNS0 OPT déclarant une charge utile UDP de 1232 octets ; `decode_reply` lit la réponse en place et saute l'enregistrement OPT. Les pointeurs de compression ne permettent que des sauts strictement rétrogrades, avec des bornes sur le nombre de sauts, les limites de destination et la longueur des noms ; un pointeur en boucle malveillant produira `PointerLoop` ou `MalformedPkt`.
@@ -224,3 +228,7 @@ Elle renvoie un `ResolveFuture` : une correspondance dans le tableau de hôtes �
 `race_connect` lance les tentatives de connexion une à une à l'intervalle indiqué ; dès que le premier résultat réussi est renvoyé, les autres tâches sont annulées.
 
 `connect_happy` est disponible lorsque la fonctionnalité `tcp` est activée ; il regroupe la résolution, l'entrelacement des adresses et la course de connexion en un seul appel, et renvoie le flux vainqueur ainsi que l'adresse de l'autre extrémité.
+
+## Détails de l'évaluation des performances
+
+${ ./bench/detail.md }

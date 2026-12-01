@@ -271,3 +271,7 @@ Zati inlinituak `size_of` bereizita inprimatzen dira. Eremu mugatua eta mezu blo
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` kode generikoa mutur mota bera kudeatzeko bateratzen dute.
 
 Erroreak eragiketak araberakoak: `TrySendErr` `Full`, `Closed` ditu, `SendErr` jasotzale guztiak itxita adierazten du, `SendTimeoutErr` `Timeout`, `Closed` ditu, `TryRecvErr` `Empty`, `Closed` ditu, `RecvErr` bidaltzale guztiak itxita adierazten du, `RecvTimeoutErr` `Timeout`, `Closed` ditu. Bidatze hutsaren erroreak guztiak `into_inner` bidez mezua berreskitzen dute.
+
+## Prestakuntza-ebaluaketaren xehetasunak
+
+${ ./bench/detail.md }

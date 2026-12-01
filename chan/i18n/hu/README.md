@@ -271,3 +271,7 @@ Az inline részeket külön `size_of`-val nyomtatja. A határolt gyűrűk és ü
 A `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` lehetővé teszi, hogy a generikus kód egyenletesen kezelje azonos típusú végpontokat.
 
 A hibák művelet szerint: `TrySendErr`: `Full`, `Closed`; `SendErr`: minden fogadó végpont lezárt; `SendTimeoutErr`: `Timeout`, `Closed`; `TryRecvErr`: `Empty`, `Closed`; `RecvErr`: minden küldő végpont lezárt; `RecvTimeoutErr`: `Timeout`, `Closed`. Minden sikertelen küldési hiba `into_inner`-rel visszaadja az üzenetet.
+
+## Teljesítménymérés – részletek
+
+${ ./bench/detail.md }

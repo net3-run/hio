@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ले जनेरिक कोडले सम-प्रकार एण्डपवाइट एकै ढंगले प्रक्रिया गर्न दिन्छ।
 
 त्रुटि सञ्चालन अनुसार छुट्टाउँछ: `TrySendErr` मा `Full`, `Closed` छ, `SendErr` ले रिसेभर सबै बन्द भयो भन्ने, `SendTimeoutErr` मा `Timeout`, `Closed` छ, `TryRecvErr` मा `Empty`, `Closed` छ, `RecvErr` ले सेन्डर सबै बन्द भयो भन्ने, `RecvTimeoutErr` मा `Timeout`, `Closed` छ। सेन्ड विफल त्रुटि सबै `into_inner` बाट सन्देश फिर्ता लिन सकिन्छ।
+
+## प्रदर्शन मूल्यांकन विवरण
+
+${ ./bench/detail.md }

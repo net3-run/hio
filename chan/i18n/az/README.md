@@ -4,6 +4,10 @@ hio kanal kitabxanası: eyni qüvsüz növbə nüvəsi həm bloklayıcı, həm d
 
 Kanal yaradıldıqda statik növ müəyyən olunur, uçlar sıfır kopyalama ilə istiqamətdə dəyişdirilə bilər. Dayanma və oyanma gözləmə növləri sabit gələcəkdə və ya çağırıcı stek çərçivəsində saxlanır, normal göndərmə/qəbul yaddaq (heap) bölməsi etmir.
 
+## Performans qiymətləndirməsi
+
+${ ./bench.md }
+
 ## Əsas xüsusiyyətlər
 
 - Stekdə sabit gözləmə növləri: `SingleWait` kanal nüvəsində daxili (inline) saxlanır, `WaitNode` birbaşa `RecvFut` və `SendFut` sahələri kimi işlədilir, asinxron dayanma və bloklayıcı dayanma eyni vəziyyət maşınından istifadə edir, gözləmə yolu qutuya qoymur.
@@ -267,3 +271,7 @@ Daxili (inline) hissələr ayrıca `size_of` ilə çap olunur. Məhdud halqalar 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ünsuri kodun eyni növ uçları vahid şəkildə emal etməsini təmin edir.
 
 Xətalər əməliyyata görə fərqlənir: `TrySendErr`-də `Full`, `Closed`, `SendErr` qəbul edən tərəfin tam bağlandığını bildirir, `SendTimeoutErr`-də `Timeout`, `Closed`, `TryRecvErr`-də `Empty`, `Closed`, `RecvErr` göndərən tərəfin tam bağlandığını bildirir, `RecvTimeoutErr`-də `Timeout`, `Closed`. Göndərmə uğursuzluq xətalərinin hamısı `into_inner` vasitəsilə mesajı qaytarır.
+
+## Performans qiymətləndirməsinin detalları
+
+${ ./bench/detail.md }

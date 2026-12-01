@@ -4,6 +4,10 @@ hio ၏ channel library: lock-free queue kernel တစ်ခုတည်းဖ�
 
 Channel အသစ် ဖန်တီးချိန်တွင် static kind ကို ဆုံးဖြတ်ပြီး endpoint များကို zero-copy ဖြင့် လမ်းကြောင်း ပြောင်းနိုင်သည်။ Suspension နှင့် wakeup ၏ wait node များကို future သို့မဟုတ် caller ၏ stack frame တွင် pin ချထားပြီး၊ ပုံမှန် send/recv တွင် heap memory မ allocate ပါ။
 
+## စွမ်းဆောင်ရည် သုံးသပ်ခြင်း
+
+${ ./bench.md }
+
 ## Core Features
 
 - Stack-pinned wait node: `SingleWait` ကို channel kernel အတွင်း inline ပါပြီး၊`WaitNode` ကို `RecvFut`၊`SendFut` ၏ field အဖြစ် တိုက်ရိုက်သုံးသည်။Async suspension နှင့် blocking suspension တို့သည် state machine တစ်ခုတည်းကို အတူသုံးပြီး၊wait path တွင် boxing မရှိ။
@@ -267,3 +271,7 @@ Inline portion များကို `size_of` ဖြင့် ခွဲထု�
 `BlockTx`၊`BlockRx`၊`AsyncTxOp`၊`AsyncRxOp` များသည် generic code ကို endpoint အမျိုးအစား တစ်မျိုးအတွက် unified handle လုပ်နိုင်စေသည်။
 
 Error များသည် operation အလိုက် သတ်မှတ်ထားသည်: `TrySendErr` တွင် `Full`၊`Closed` ရှိပြီး၊`SendErr` သည် receiver အားလုံး close ဖြစ်ကြောင်း ဖော်ပြသည်၊`SendTimeoutErr` တွင် `Timeout`၊`Closed` ရှိ၊`TryRecvErr` တွင် `Empty`၊`Closed` ရှိ၊`RecvErr` သည် sender အားလုံး close ဖြစ်ကြောင်း ဖော်ပြသည်၊`RecvTimeoutErr` တွင် `Timeout`၊`Closed` ရှိသည်။Send ဖြစ်မဝင်သည့် error များအားလုံးသည် `into_inner` ဖြင့် message ကို ပြန်ရယူနိုင်သည်။
+
+## စွမ်းဆောင်ရည် သုံးသပ်ခြင်း အသေးစိတ်
+
+${ ./bench/detail.md }

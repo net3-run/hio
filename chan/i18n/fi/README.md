@@ -271,3 +271,7 @@ Uloitukset tulostetaan erikseen `size_of`:lla. Rajatut renkaat ja viestiliitot o
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` mahdollistavat generiikkakoodin yhtenäisen käsittelyn samatyyppisten päätepisteiden.
 
 Virheet eristetään operaatiokohtaisesti: `TrySendErr` sisältää `Full`, `Closed`, `SendErr` ilmaisee, että
+
+## Suorituskyvyn arviointin yksityiskohdat
+
+${ ./bench/detail.md }

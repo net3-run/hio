@@ -271,3 +271,7 @@ Sehemu iliyowekwa ndani inatoa pia kwa `size_of` peke yake. Mzunguko wenye mipak
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` zinaruhusu mizunguko ya generics kutelema tamshi za aina moja kwa usawa.
 
 Makosa yanatofautishwa kwa vitendo: `TrySendErr` ina `Full`, `Closed`, `SendErr` inaonyesha mipokeaji yote imefungwa, `SendTimeoutErr` ina `Timeout`, `Closed`, `TryRecvErr` ina `Empty`, `Closed`, `RecvErr` inaonyesha mikutuma yote imefungwa, `RecvTimeoutErr` ina `Timeout`, `Closed`. Makosa ya kushindwa kwa kutuma yote yanaweza kurejesha ujumbe kupitia `into_inner`.
+
+## Maelezo ya Uchunguzi wa Ufanisi
+
+${ ./bench/detail.md }

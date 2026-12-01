@@ -4,6 +4,10 @@ Razreševalna plast DNS-ja za hio. V enojedrnu asinčnem okolju izvede poizvedbe
 
 Poizvedbeni paketi se zapišejo v fiksne kockovske pomnilnike, odzivi pa se razčlenijo v izvornem paketu; rezultati razčlenitve se po TTL predpomnijo v jedrnem kontekstu, sočasne poizvedbe z istim imenom pa po omrežju pošljejo le en paket. Dvojni-protokol domeni se po RFC 8305 vzporedno razrešita za `A` in `AAAA`, nato pa se prepleten seznami naslovov tekmovalno vzpostavlja povezavo.
 
+## Ocena zmogljivosti
+
+${ ./bench.md }
+
 ## Ključne lastnosti
 
 - Kodiranje in dekodiranje brez zbirniških razdelitev: `encode_query` zapiše vprašanje v 1232-bajtno mizo na steblu in doda EDNS0 OPT zapisnik, ki deklarira 1232-bajtno UDP obremenitev; `decode_reply` na licu prebere odgovor in preskoči OPT. Stisni kazalniki dovoljujejo le strogo nazaj skok; število skokov, ciljni mejniki in dolžina imen imajo zgornje meje, zlonamerni ciklijski kazalniki pa privedejo do `PointerLoop` ali `MalformedPkt`.
@@ -224,3 +228,7 @@ Vrne `ResolveFuture`: zadetek v seznamu gostov z enim naslovom preskoči normali
 `race_connect` s podanim presledkom posamezno zagnava poskuse povezave; po vrnitvi prvega uspešnega rezultata prekliče preostale naloge.
 
 `connect_happy` je na voljo, ko je omogočena funkcija `tcp`; razreševanje, prepletanje naslovov in tekmovanje vzpostavljanja povezave združi v en klic in vrne zmagovalni tok ter naslov nasprotnika.
+
+## Podrobnosti ocene zmogljivosti
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Inline-delen skrivast ut separat med `size_of`. Bundne ringar og meldingsblokkar
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` gjer at generisk kod kan handtere like endepunkt samla.
 
 Feil er delt etter operasjon: `TrySendErr` har `Full` og `Closed`, `SendErr` indikerer at alle mottakarar er lukka, `SendTimeoutErr` har `Timeout` og `Closed`, `TryRecvErr` har `Empty` og `Closed`, `RecvErr` indikerer at alle senderar er lukka, `RecvTimeoutErr` har `Timeout` og `Closed`. Alle feil ved mislykka sending kan hente melding med `into_inner`.
+
+## Detaljar om ytingsvurdering
+
+${ ./bench/detail.md }

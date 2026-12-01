@@ -4,6 +4,10 @@ A hio DNS-feldolgozó rétege. Egymagú aszinkron futtatókörnyezetben végzi e
 
 A lekérdezési csomagokat rögzített méretű pile-pufferekbe írjuk, a válaszokat az eredeti csomagon bontjuk le; az eredményeket TTL-alapú gyorsítótárban tároljuk a magon belül, így az azonos nevű párhuzamos lekérdezéseknél csak egyetlen hálózati csomag kerül kibocsátásra. Dual-stack nevek esetén az RFC 8305 szerint párhuzamosan keressük az `A` és `AAAA` címet, majd váltakozó cím-listával versenyző módon állítjuk fel a kapcsolatot.
 
+## Teljesítmény-értékelés
+
+${ ./bench.md }
+
 ## Főbb tulajdonságok
 
 - Halom nélküli kódozás/dekódolás: az `encode_query` a kérdést 1232 bájtos pillértömbbe írja, EDNS0 OPT rekorddal, amely 1232 bájtos UDP-terhelést jelez; a `decode_reply` a helyén olvassa ki a választ, kihagyva az OPT-ot. A tömörítési mutatók kizárólag szigorúan a korábbi részekre mutatnak; az ugrások száma, célsorhatár és névhossz mind korlátozott. A rosszindulatú ciklikus mutató `PointerLoop` vagy `MalformedPkt` hibát eredményez.
@@ -224,3 +228,7 @@ A `race_resolve` párhuzamosan fordítja le a két címcsaládot. Ha az `A` elő
 A `race_connect` megadott időközönként indít kapcsolatpróbákat; az első sikeres eredmény visszatérésekor megsemmisíti a többi feladatot.
 
 A `connect_happy` a `tcp` funkció engedélyezése esetén elérhető: egyetlen hívásba összefoglalja a bontást, a cím-váltakoztatást és a kapcsolatversenyt, és a nyerő streamet valamint a távoli címet adja vissza.
+
+## Teljesítmény-értékelés részletei
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` leidžia bendriniam kodui vienodai tvarkytis su to paties tipo baiginiais.
 
 Klaidos skirstomos pagal veiksmą: `TrySendErr` turi `Full`, `Closed`, `SendErr` reiškia, kad visi gavimo baiginiai uždaryti, `SendTimeoutErr` turi `Timeout`, `Closed`, `TryRecvErr` turi `Empty`, `Closed`, `RecvErr` reiškia, kad visi siuntimo baiginiai uždaryti, `RecvTimeoutErr` turi `Timeout`, `Closed`. Nesekmingo siuntimo klaidos visos gali per `into_inner` atgauti žinutę.
+
+## Našumo vertinimo detalizacija
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Ang inline portion ay hiwalay na nagsasalaysay gamit ang `size_of`. Ang bounded 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ay nagbibigay ng generic code na uniform na pagproseso ng same-type endpoints.
 
 Ang mga errors ay naihiwalay base sa operation: `TrySendErr` ay may `Full`, `Closed`, `SendErr` ay nagpapahiwatig na lahat ng receivers ay nakasara, `SendTimeoutErr` ay may `Timeout`, `Closed`, `TryRecvErr` ay may `Empty`, `Closed`, `RecvErr` ay nagpapahiwatig na lahat ng senders ay nakasara, `RecvTimeoutErr` ay may `Timeout`, `Closed`. Ang lahat ng send failure errors ay maaaring ma-recover ng message gamit ang `into_inner`.
+
+## Mga Detalye ng Pagtatasa ng Pagganap
+
+${ ./bench/detail.md }

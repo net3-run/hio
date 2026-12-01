@@ -4,6 +4,10 @@ hio se DNS-ontleedlaag. Dit voltooi domeinnaamopslae binne 'n enkerk-asinkrone s
 
 Navraagbekke word in 'n vaste stelselgrootte geskrif, en antwoorde word op die oorspronklike bepek ontleed; ontledingsresultate word volgens TTL in-kern gebu, en concurrente navrae met dieselfde naam stuur slegs een netwerkbepek. Dubbelstapel domeine word parallel as `A` en `AAAA` ontled volgens RFC 8305, waarna 'n afwisselende adreslys vir 'n verbindingwedloop gebruik word.
 
+## Prestasie-evaluasie
+
+${ ./bench.md }
+
 ## Kernkenmerke
 
 - Geen-geheue-alokasie kodering en ontkodering: `encode_query` skryf die vrae in 'n 1232-bait-stapelarray en sluit 'n EDNS0 OPT-opname in wat 'n 1232-bait UDP-aflewering verklaar; `decode_reply` lees die antwoord in plaas en slaan OPT op. Gekrompde wysers toelaat slegs streng agterwaartse spronge; sprongtal, teikenperke en naamlengte het alle 'n bo-perk. Kwade luswysers kry `PointerLoop` of `MalformedPkt`.
@@ -224,3 +228,7 @@ Dit gee `ResolveFuture` terug: 'n enkel-adres gaellys-tref slaan naamnormalisasi
 `race_connect` begin verbindingpogings een vir een met 'n gespesifiseerde interval; nadat die eerste suksesvolle resultaat terugkeer, word die res van die taken opgehef.
 
 `connect_happy` is beskikbaar wanneer die `tcp`-kenmerk geaktfiveer is; dit kombineer ontleding, adresafwisseling en verbindingwedloop in 'n enkele aanroep, en terug die wenner stroom en die ander kant se adres.
+
+## Prestasie-evaluasiedetaille
+
+${ ./bench/detail.md }

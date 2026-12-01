@@ -4,6 +4,10 @@ Shtresa e zgjidhjes së DNS-it për hio. E kryen kërkesat e emrave në një run
 
 Paketet e kërkesave shkruhen në një bufer fikse mbi shtrydheshëm, ndërsa përgjigjet interpretohet mbi paketën origjinale; rezultati i zgjidhjes ruhet me TTL brenda bërthorës, dhe kërkesat e njëkohshme me të njëjtin emër kryhen me vetëm një paketë në rrugë. Domenet me dy-stak zgjidhen në paralel sipas RFC 8305 për `A` dhe `AAAA`, pastaj ndërthurin listën e adresave për garën e lidhjes.
 
+## Vlerësimi i performancës
+
+${ ./bench.md }
+
 ## Veçori kryesore
 
 - Përpilim pa shtesë: `encode_query` shkruan pyetjen në një array 1232 bajte në stak, i cili përfshin një regjistër EDNS0 OPT që deklaron ngarkesë UDP prej 1232 bajte; `decode_reply` lexon përgjigjen në vend dhe e kalon OPT-in. Treguesit e ngjeshur lejojnë vetëm kërce strict pas, me kufime për numrin e kërcimeve, kufijtë e destinacionit dhe gjatësinë e emrit; tregues me cikël të keqdojë do të kthejnë `PointerLoop` ose `MalformedPkt`.
@@ -224,3 +228,7 @@ Kthen `ResolveFuture`: goditja në tabelë hostesh me një adresë kalo normaliz
 `race_connect` nis tentativat e lidhjes një nga një me intervalin e dhënë; pas kthimit të rezultati të parë suksesor, anulohen të gjitha detyrat e mbetura.
 
 `connect_happy` është i dësyshëm kur veçoria `tcp` është aktivizuar; bashkon zgjidhjen, ndërthurjen e adresave dhe garën e lidhjes në një thirrje të vetme dhe kthen rrudhën fituese dhe adresën e përballë.
+
+## Detajet e vlerësimit të performancës
+
+${ ./bench/detail.md }

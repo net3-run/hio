@@ -271,3 +271,7 @@ inline portion వేలగా `size_of` తో print అవుతుంది. 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code కు same-category endpoints ను unified గా handle చేయడానికి allow చేస్తాయి.
 
 errors operation ప్రకారం differentiated: `TrySendErr` లో `Full`, `Closed`; `SendErr` అన్ని receivers closed అని సూచిస్తుంది, `SendTimeoutErr` లో `Timeout`, `Closed`; `TryRecvErr` లో `Empty`, `Closed`; `RecvErr` అన్ని senders closed అని సూచిస్తుంది, `RecvTimeoutErr` లో `Timeout`, `Closed`. send failure errors లన్నీ `into_inner` ద్వారా message ని reclaim చేయవచ్చు.
+
+## పనితీరు అంచనా వివరాలు
+
+${ ./bench/detail.md }

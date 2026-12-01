@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` жарылмап коддун окшош учтарды бириктирип иштетүүнү мүмкүн кылат.
 
 Каталар операция боюнча бөлүнөт: `TrySendErr`тө `Full`, `Closed`, `SendErr` кабыл алуучулардын баары жабылганын билдирет, `SendTimeoutErr`тө `Timeout`, `Closed`, `TryRecvErr`тө `Empty`, `Closed`, `RecvErr` жөнөтүүчүлөрдүн баары жабылганын билдирет, `RecvTimeoutErr`тө `Timeout`, `Closed`. Жөнөтүү катасын каталары `into_inner` аркылуу билдирүүнү кайра алууга мүмкүн.
+
+## Аткарамалдык баалоо деталдары
+
+${ ./bench/detail.md }

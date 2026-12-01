@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ജെനറിക് കോഡ് ഒരേ-ക്ലാസ് എൻഡ്പോയിന്റുകൾ യൂണിഫൈഡ് ഹാൻഡിൽ ചെയ്യാൻ സഹായിക്കുന്നു.
 
 എററുകൾ ഓപ്പറേഷൻ അനുസരിച്ച് വേർതിരിക്കുന്നു: `TrySendErr`-ന് `Full`, `Closed`, `SendErr` എല്ലാ റീസീവർ എൻഡുകളും ക്ലോസ്ഡ് എന്ന് സൂചിപ്പിക്കുന്നു, `SendTimeoutErr`-ന് `Timeout`, `Closed`, `TryRecvErr`-ന് `Empty`, `Closed`, `RecvErr` എല്ലാ സെൻഡ് എൻഡുകളും ക്ലോസ്ഡ് എന്ന് സൂചിപ്പിക്കുന്നു, `RecvTimeoutErr`-ന് `Timeout`, `Closed`. സെൻഡ്-ഫെയിൽ എററുകളെല്ലാം `into_inner` വഴി മെസ്സേജ് തിരികെ എടുക്കാം.
+
+## പ്രകടന മൂല്യനിർണ്ണയത്തിന്റെ വിശദാംശങ്ങൾ
+
+${ ./bench/detail.md }

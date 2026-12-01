@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp`는 제네릭 코드가 동일 계열 엔드포인트를 통합 처리할 수 있게 합니다.
 
 오류는 연산별로 구분됩니다: `TrySendErr`에는 `Full`, `Closed`가 있고, `SendErr`는 수신 엔드 전체가 닫혔음을 의미하며, `SendTimeoutErr`에는 `Timeout`, `Closed`가 있고, `TryRecvErr`에는 `Empty`, `Closed`가 있으며, `RecvErr`는 송신 엔드 전체가 닫혔음을 의미하고, `RecvTimeoutErr`에는 `Timeout`, `Closed`가 있습니다. 송신 실패 오류는 모두 `into_inner`로 메시지를 되찾을 수 있습니다.
+
+## 성능 평가 상세
+
+${ ./bench/detail.md }

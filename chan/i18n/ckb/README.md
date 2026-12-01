@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`، `BlockRx`، `AsyncTxOp`، `AsyncRxOp` کۆدی جینەریک ڕاستەوخۆی ڕەندی هەمان جۆر ڕادەگرێت.
 
 هەڵەکان بە کردار جیا دەکرێنەوە: `TrySendErr` `Full`، `Closed` هەیە، `SendErr` واتە هەموو وەرگیرەوەکان داخراون، `SendTimeoutErr` `Timeout`، `Closed` هەیە، `TryRecvErr` `Empty`، `Closed` هەیە، `RecvErr` واتە هەموو خۆنکەرەکان داخراون، `RecvTimeoutErr` `Timeout`، `Closed` هەیە. هەڵەی شکستی خۆن هەموو بە `into_inner` پەیام دەکرێتەوە.
+
+## وردەکاری تاقیکردنەوەی کارکردن
+
+${ ./bench/detail.md }

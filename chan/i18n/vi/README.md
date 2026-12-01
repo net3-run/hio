@@ -271,3 +271,7 @@ Phần nội tuyến in riêng bằng `size_of`. Vòng chặn và khối tin ch�
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` cho phép mã generic xử lý thống nhất các điểm cuối cùng lớp.
 
 Lỗi phân biệt theo thao tác: `TrySendErr` có `Full`, `Closed`; `SendErr` nghĩa là tất cả bên nhận đã đóng; `SendTimeoutErr` có `Timeout`, `Closed`; `TryRecvErr` có `Empty`, `Closed`; `RecvErr` nghĩa là tất cả bên gửi đã đóng; `RecvTimeoutErr` có `Timeout`, `Closed`. Mọi lỗi gửi thất bại đều có thể lấy lại tin qua `into_inner`.
+
+## Chi tiết đánh giá hiệu năng
+
+${ ./bench/detail.md }

@@ -443,3 +443,7 @@ fn main() {
 ### Қателер
 
 `BufError`-де `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` және `OffsetOverflow { off, delta }` үш нұсқасы бар. `std` қосылған кезде `io::Error`-ге аудару біртұтас `InvalidInput`-ға сәйкестенеді; кез келген қасиет комбинациясында `hio_trait::IoError`-ге аудару мүмкін.
+
+## Өнімділік бағалау егжей-тегжейлі мәліметтері
+
+${ ./bench/detail.md }

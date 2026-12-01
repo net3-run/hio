@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` թույլ են տալիս գեներիկ կոդին միասնականացնել նույնատիպ ծայրակետերի մշակումը:
 
 Սխալները տարբերվում են ըստ գործողության: `TrySendErr` ունի `Full`, `Closed`, `SendErr`-ը նշանակում է ստացող ծայրակետերի բոլորի փակում, `SendTimeoutErr` ունի `Timeout`, `Closed`, `TryRecvErr` ունի `Empty`, `Closed`, `RecvErr`-ը նշանակում է ուղարկող ծայրակետերի բոլորի փակում, `RecvTimeoutErr` ունի `Timeout`, `Closed`: Ուղարկման անհաջողության սխալները բոլորը կարող են վերադարձնել զրկը `into_inner`-ով:
+
+## Կատարման արդյունավետության գնահատման մանրամասն տվյալներ
+
+${ ./bench/detail.md }

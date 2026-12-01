@@ -271,3 +271,7 @@ Bagian inline dicetak terpisah dengan `size_of`. Ring terbatas dan blok pesan di
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` memungkinkan kode generik memproses endpoint sejenis secara terpadu.
 
 Error diklasifikasikan per operasi: `TrySendErr` memiliki `Full`, `Closed`; `SendErr` menunjukkan semua ujung terima telah ditutup; `SendTimeoutErr` memiliki `Timeout`, `Closed`; `TryRecvErr` memiliki `Empty`, `Closed`; `RecvErr` menunjukkan semua ujung kirim telah ditutup; `RecvTimeoutErr` memiliki `Timeout`, `Closed`. Error kegagalan kirim semuanya dapat mengambil pesan kembali melalui `into_inner`.
+
+## Rincian Evaluasi Performa
+
+${ ./bench/detail.md }

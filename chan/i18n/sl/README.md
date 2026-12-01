@@ -4,6 +4,10 @@ Knjižnica kanalov hio: en sam jedro vrste brez zaklepanja hkrati ponuja blokira
 
 Vrsta kanala se določi ob nastajanju, konice pa lahko brez kopiranja zamenjajo smer. Vozli čakanja za zadržanje in zbuditev so pripeti na bodočnost ali okvir klicateljskega sklada; navadno pošiljanje in prejemanje ne dodeljuje spomnilnika na kopici.
 
+## Vrednotenje zmogljivosti
+
+${ ./bench.md }
+
 ## Glavne lastnosti
 
 - Vozli čakanja na skladi: `SingleWait` je vgrajen v jedro kanala, `WaitNode` pa neposredno kot polje `RecvFut` in `SendFut`; asinkrono in blokirajoče čakanje si delita isti samodejni stroj za stanja, pot čakanja pa ne uporablja škatle.
@@ -267,3 +271,7 @@ Vgrajeni del se ločeno izpiše s `size_of`. Omejeni krogi in sporočilni bloki 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` omogočajo splošni kodi enotno obravnavo konic iste vrste.
 
 Napake so razlikovane po operaciji: `TrySendErr` ima `Full` in `Closed`, `SendErr` pomeni, da so vse prejemne konice zaprte, `SendTimeoutErr` ima `Timeout` in `Closed`, `TryRecvErr` ima `Empty` in `Closed`, `RecvErr` pomeni, da so vse pošiljne konice zaprte, `RecvTimeoutErr` ima `Timeout` in `Closed`. Napake neuspešnega pošiljanja lahko s `into_inner` povrnemo sporočilo.
+
+## Podrobnosti vrednotenja zmogljivosti
+
+${ ./bench/detail.md }

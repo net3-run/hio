@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ทำให้โค้ด generic จัดการจุดต่อชนิดเดียวกันแบบรวม
 
 Error แยกตามการดำเนินงาน: `TrySendErr` มี `Full`, `Closed`; `SendErr` หมายความว่าฝั่งรับปิดหมด; `SendTimeoutErr` มี `Timeout`, `Closed`; `TryRecvErr` มี `Empty`, `Closed`; `RecvErr` หมายความว่าฝั่งส่งปิดหมด; `RecvTimeoutErr` มี `Timeout`, `Closed` error ที่ส่งล้มเหลวทั้งหมดเรียก `into_inner` เพื่อกู้ข้อความ
+
+## รายละเอียดการทดสอบประสิทธิภาพ
+
+${ ./bench/detail.md }

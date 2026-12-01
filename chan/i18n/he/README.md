@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` מאפשרים לקוד גנרי לטפל בקצוות מאותו סוג באופן אחיד.
 
 השגיאות מופרדות לפי פעולה: `TrySendErr` כולל `Full` ו-`Closed`; `SendErr` מציין שכל קצוות הקליטה נסגרו; `SendTimeoutErr` כולל `Timeout` ו-`Closed`; `TryRecvErr` כולל `Empty` ו-`Closed`; `RecvErr` מציין שכל קצוות השליחה נסגרו; `RecvTimeoutErr` כולל `Timeout` ו-`Closed`. בכל שגיאת כישלון שליחה אפשר לשלוף את ההודעה באמצעות `into_inner`.
+
+## פירוט הערכת הביצועים
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Vložená časť sa navyše samostatne vypisuje pomocou `size_of`. Pri ohraniče
 `BlockTx`, `BlockRx`, `AsyncTxOp` a `AsyncRxOp` umožňujú generickému kódu jednotne spracovávať koncové body rovnakého druhu.
 
 Chyby sa rozlišujú podľa operácie: `TrySendErr` má `Full` a `Closed`, `SendErr` znamená, že všetky prijímacie konce sú zatvorené, `SendTimeoutErr` má `Timeout` a `Closed`, `TryRecvErr` má `Empty` a `Closed`, `RecvErr` znamená, že všetky odosielacie konce sú zatvorené, a `RecvTimeoutErr` má `Timeout` a `Closed`. Všetky chyby neúspešného odoslania umožňujú získať správu späť pomocou `into_inner`.
+
+## Podrobné výsledky hodnotenia výkonu
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Le parti inline sono stampate separatamente tramite `size_of`. Anelli limitati e
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permettono al codice generico di trattare endpoint omogenei in modo unificato.
 
 Gli errori sono distinti per operazione: `TrySendErr` ha `Full`, `Closed`; `SendErr` indica tutti i riceventi chiusi; `SendTimeoutErr` ha `Timeout`, `Closed`; `TryRecvErr` ha `Empty`, `Closed`; `RecvErr` indica tutti i mittenti chiusi; `RecvTimeoutErr` ha `Timeout`, `Closed`. In caso di errore di invio fallito, il messaggio è recuperabile tramite `into_inner`.
+
+## Dettagli delle valutazioni delle prestazioni
+
+${ ./bench/detail.md }

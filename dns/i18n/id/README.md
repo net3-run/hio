@@ -4,6 +4,10 @@ Lapisan resolusi DNS dari hio. Menyelesaikan penelusuran nama domain di dalam ru
 
 Paket kueri ditulis ke buffer stack tetap, respons diparsing di tempat pada paket aslinya; hasil parsing di-cache menurut TTL di dalam core, kueri konkuren dengan nama yang sama hanya mengirim satu paket jaringan. Domain dual-stack diparsing paralel `A` dan `AAAA` sesuai RFC 8305, lalu daftar alamat yang di-interleave digunakan untuk racing koneksi.
 
+## Evaluasi Kinerja
+
+${ ./bench.md }
+
 ## Fitur Inti
 
 - Enkoding-dekoding tanpa heap: `encode_query` menulis pertanyaan ke array stack 1232 byte, disertai catatan EDNS0 OPT yang menyatakan payload UDP 1232 byte; `decode_reply` membaca respons secara in-place dan melewatkan OPT. Pointer kompresi hanya diizinkan melompat mundur secara ketat; jumlah lompatan, batas target, dan panjang nama semuanya dibatasi, pointer loop jahat akan menghasilkan `PointerLoop` atau `MalformedPkt`.
@@ -224,3 +228,7 @@ Mengembalikan `ResolveFuture`: hit tabel host satu alamat melewati normalisasi n
 `race_connect` memulai percobaan koneksi satu per satu dengan interval yang ditentukan, setelah hasil pertama yang berhasil dikembalikan, tugas-tugas lainnya dibatalkan.
 
 `connect_happy` tersedia ketika fitur `tcp` diaktifkan, menggabungkan resolusi, interleaving alamat, dan racing koneksi menjadi satu pemanggilan, mengembalikan stream pemenang dan alamat peer.
+
+## Rincian Evaluasi Kinerja
+
+${ ./bench/detail.md }

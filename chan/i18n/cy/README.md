@@ -271,3 +271,7 @@ Mae'r rhan fewnosodedig hefyd yn cael ei harchwilio'n annibynnol drwy `size_of`.
 Mae `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` yn caniatáu i god generic dealu â therfynau o'r un math yn gyson.
 
 Mae camganiadau wedi'u gwahaniaethu yn ôl gweithred: mae `TrySendErr` â `Full` a `Closed`; mae `SendErr` yn golybod bod pob terfyn derbyn wedi cau; mae `SendTimeoutErr` â `Timeout` a `Closed`; mae `TryRecvErr` â `Empty` a `Closed`; mae `RecvErr` yn golybod bod pob terfyn anfon wedi cau; mae `RecvTimeoutErr` â `Timeout` a `Closed`. Gellir adfer y neges o bob camganiad anfon methedig drwy `into_inner`.
+
+## Manylebion Asesu Perfformiad
+
+${ ./bench/detail.md }

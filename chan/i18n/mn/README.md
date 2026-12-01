@@ -271,3 +271,7 @@ Inline хэсэг нь `size_of`-аар тусдаа хандалгана. Bound
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` нь generic code-д нэг төрлийн endpoint-ыг нэгтгэн хяналтыг хангадаг.
 
 Error нь operation-аар ялгах: `TrySendErr` нь `Full`, `Closed` бүхий; `SendErr` нь бүх receiver хаагдсаныг илтгэх, `SendTimeoutErr` нь `Timeout`, `Closed` бүхий; `TryRecvErr` нь `Empty`, `Closed` бүхий; `RecvErr` нь бүх илгээгч хаагдсаныг илтгэх, `RecvTimeoutErr` нь `Timeout`, `Closed` бүхий. Илгээлтийн алдаа бүхэлд нь `into_inner`-ээр message-ийг буцааж авна.
+
+## Гүйцэтгэлийн үнэлгээний дэлгэрэнгүй мэдээлэл
+
+${ ./bench/detail.md }

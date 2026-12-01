@@ -4,6 +4,10 @@ Haen datrys DNS hio. Mae'n gwblhau ymgeisiodau enwog yn weithredyn angenhyfeiria
 
 Mae gwybodaeth holi yn cael ei ysgrifennu i ffiniau stac sefydlog, ac mae'r ateb yn cael ei ddeall ar y gwybodaeth wreiddiol; mae canlyniadau dad-ddeallu yn cael eu cachio yn ôl TTL o fewn y craidd, ac mae holi paralel yr un enw ond yn anfon un gwybodaeth rhwydwaith. Mae enwau meysydd ddwy stac yn cael eu dad-ddeallu'n gyfoethraidd yn ôl RFC 8305 ar gyfer `A` a `AAAA`, ac yna'n defnyddio rhestr cyfeiriadau gwrthgwrth mewn ras sefydlu cysylltiad.
 
+## Asesu Perfformiad
+
+${ ./bench.md }
+
 ## Nodweddau Craidd
 
 - Gofoddi/adaedu heb stac: mae `encode_query` yn ysgrifennu cwestiynau i arae stac o 1232 byth, gyda chofnod OPT EDNS0 yn datgansoddi argraff UDP o 1232 byth; mae `decode_reply` yn darllen yr ymateb ar y lle a gweithredu OPT. Mae pwyntwyr cywasgedig yn caniatáu dim ond troi i ol, gyda thawlfy i nifer troi, ffiniau nodweddig a hyd enwog — bydd cylch pwyntwyr gwrthrych yn rhoi `PointerLoop` neu `MalformedPkt`.
@@ -224,3 +228,7 @@ Mae `race_resolve` yn datrys dau groes o gyfeiriadau yn gyfoelyd. Pan fo `A` yn 
 `race_connect` yn dechrau ceisiadau cysylltu un wrth un ar y pellter a roddir, pan ddychwela'r canlyniad llwyddiannus cyntaf, canslio'r gweithiau eraill.
 
 `connect_happy` ar gael pan fo nodwedd `tcp` yn agored, yn cyfuno dad-ddeallu, gwrthgwrth cyfeiriadau a rasio cysylltu mewn un galwad, gan ddychwelyd y llif gwnaedol a chyfeiriant yr arall.
+
+## Manylebau Asesu Perfformiad
+
+${ ./bench/detail.md }

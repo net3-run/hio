@@ -271,3 +271,7 @@ Pjesa inline shtypet veçmas me `size_of`. Rrethet e kufizuara dhe bllokat e mes
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` lejojnë kodin gjeneral të trajtojë pikat e njëjta lloji në mënyrë të unifikuar.
 
 Gabimet dallohen sipas operacionit: `TrySendErr` ka `Full`, `Closed`; `SendErr` tregon se të gjitha anët e pranimit u mbyllën; `SendTimeoutErr` ka `Timeout`, `Closed`; `TryRecvErr` ka `Empty`, `Closed`; `RecvErr` tregon se të gjitha anët e dërgimit u mbyllën; `RecvTimeoutErr` ka `Timeout`, `Closed`. Gabimet e dërgimit të dështuar të gjitha i nxjerrin mesazhin përmes `into_inner`.
+
+## Detajet e Vlerësimit të Performancës
+
+${ ./bench/detail.md }

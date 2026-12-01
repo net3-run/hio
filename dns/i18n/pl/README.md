@@ -4,6 +4,10 @@ Warstwa rozwiązywania DNS w hio. Wykonuje zapytania o nazwy w asynchronicznym r
 
 Pakiet zapytania jest zapisywany do stałego bufora stosu, odpowiedź parsowana jest bezpośrednio na oryginalnym pakiecie; wyniki parsowania są buforowane w jądrze według TTL, a równoległe zapytania o tę samą nazwę wysyłają tylko jeden pakiet sieciowy. Domeny dual-stack są rozwiązywane równoległą metodą `A` i `AAAA` zgodnie z RFC 8305, a następnie nawiązywanie połączenia odbywa się wyścigiem z przemienną listą adresów.
 
+## Testy wydajności
+
+${ ./bench.md }
+
 ## Kluczowe cechy
 
 - Kodowanie i dekodowanie bez sterty: `encode_query` zapisuje pytanie do tablicy na stoku o rozmiarze 1232 bajty, z rekordem EDNS0 OPT deklarującym obciążenie UDP o 1232 bajty; `decode_reply` odczytuje odpowiedź in-place i pomija OPT. Wskaźniki kompresji dopuszczają wyłącznie skoki ściśle wstecz; liczba skoków, granice docelowe i długość nazwy mają limity; złośliwe pętle wskaźników skutkują `PointerLoop` lub `MalformedPkt`.
@@ -224,3 +228,7 @@ Zwraca `ResolveFuture`: trafienie w tabelę hostów dla pojedynczego adresu pomi
 `race_connect` uruchamia próby połączenia kolejno w zadanej interwacji, po otrzymaniu pierwszego udanego wyniku anuluje pozostałe zadania.
 
 `connect_happy` jest dostępny, gdy włączona jest cecha `tcp`, łączy rozwiązywanie, przestawianie adresów i wyścig nawiązywania połączenia w jedno wywołanie, zwracając zwycięski strumień i adres drugiej strony.
+
+## Szczegółowe wyniki testów wydajności
+
+${ ./bench/detail.md }

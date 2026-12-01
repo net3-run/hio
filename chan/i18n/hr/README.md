@@ -271,3 +271,7 @@ Inline dijelovi dodatno se ispisuju preko `size_of`. Ograničeni prstenovi i por
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` omogućavaju generičkom kodu ujedno postupanje s istovrsnim krajevima.
 
 Greške se razlikuju po operaciji: `TrySendErr` ima `Full` i `Closed`; `SendErr` označava da su svi primaćki krajevi zatvoreni; `SendTimeoutErr` ima `Timeout` i `Closed`; `TryRecvErr` ima `Empty` i `Closed`; `RecvErr` označava da su svi pošiljateljski krajevi zatvoreni; `RecvTimeoutErr` ima `Timeout` i `Closed`. Greške neuspjeha slanja sve omogućavaju oporavak poruke preko `into_inner`.
+
+## Detalji procjene performansi
+
+${ ./bench/detail.md }

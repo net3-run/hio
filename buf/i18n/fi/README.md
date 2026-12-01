@@ -443,3 +443,7 @@ Ilman `stdia`, `BufError` voidaan muuntaa edelleen `hio_trait::IoError`iksi, vai
 ### Virheet
 
 `BufErrorllä` on kolme varianttia: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ja `OffsetOverflow { off, delta }`. Kun `std` on päällä, `io::Error`-muunnos karttautetaan `InvalidInput`:lle; millä tahansa ominaisuusyhdistelmällä muunnetaan `hio_trait::IoError`iksi.
+
+## Suorituskykytestien erittely
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Die inlig-deel word ook afsonderlik met `size_of` gedruk. Begrenste ringe en boo
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` laat generiese kode gelyke eindes op 'n eenvormige manier hanteer.
 
 Foute word per operasie verskei: `TrySendErr` het `Full`, `Closed`; `SendErr` beteken alle ontvangeindes is gesluit; `SendTimeoutErr` het `Timeout`, `Closed`; `TryRecvErr` het `Empty`, `Closed`; `RecvErr` beteken alle stureindes is gesluit; `RecvTimeoutErr` het `Timeout`, `Closed`. Stuurmislukking-foute kan almal deur `into_inner` die boodskap terughaal.
+
+## Prestasie-evaluasiedetails
+
+${ ./bench/detail.md }

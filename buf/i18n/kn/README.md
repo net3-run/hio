@@ -443,3 +443,7 @@ fn main() {
 ### ತಪ್ಪುಗಳು
 
 `BufError` ಗೆ `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ಮತ್ತು `OffsetOverflow { off, delta }` ಎಂಬ ಮೂರು ವೇರಿಯೆಂಟ್‌ಗಳಿವೆ. `std` ಪ್ರಚಲಿತವಿದ್ದಾಗ `io::Error` ಪರಿವರ್ತನೆ ಏಕೀಯವಾಗಿ `InvalidInput` ಗೆ ಅನುರೂಪ; ಯಾವ ಲಕ್ಷಣ ಸಂಯೋಜನೆಯಲ್ಲಿಯೂ `hio_trait::IoError` ಗೆ ಪರಿವರ್ತನೆಯಾಗಬಹುದು.
+
+## ಪರ್ಫಾರ್ಮಾನ್ಸ್ ಪರೀಕ್ಷಾ ವಿವರಗಳು
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ба коди умумӣ имкон медиҳанд, ки нуқтаҳои якхеларо муттаҳиди идора кунанд.
 
 Хатогиҳо аз рӯи амал ҷудо карда мешаванд: `TrySendErr` `Full`, `Closed` дорад, `SendErr` нишон медиҳад, ки ҳамаи қабулкунандаҳо пӯшида шудаанд, `SendTimeoutErr` `Timeout`, `Closed` дорад, `TryRecvErr` `Empty`, `Closed` дорад, `RecvErr` нишон медиҳад, ки ҳамаи фиристодандаҳо пӯшида шудаанд, `RecvTimeoutErr` `Timeout`, `Closed` дорад. Ҳамаи хатогиҳои нокомии фиристодан бо `into_inner` паёмро баргардонӣ мекунанд.
+
+## Тафсилоти арзёбии корнокии
+
+${ ./bench/detail.md }

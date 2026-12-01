@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` ಜೆನರಿಕ್ ಕೋಡ್ ಏಕರೂಪವಾಗಿ ಏಕ-ಪ್ರಕಾರ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳನ್ನು ಸಂಚಾಲಿಸಲು ಅನುಮತಿಸುತ್ತವೆ.
 
 ಎರರ್‌ಗಳನ್ನು ಆಪರೇಷನ್ ಪ್ರಕಾರ ವಿಭಜಿಸಲಾಗಿದೆಃ `TrySendErr` ಗೆ `Full`, `Closed` ಇವೆ, `SendErr` ಎಲ್ಲಾ ರಿಸೀವರ್ ಮುಚ್ಚಿರುವುದನ್ನು ಸೂಚಿಸುತ್ತದೆ, `SendTimeoutErr` ಗೆ `Timeout`, `Closed` ಇವೆ, `TryRecvErr` ಗೆ `Empty`, `Closed` ಇವೆ, `RecvErr` ಎಲ್ಲಾ ಸೆಂಡರ್ ಮುಚ್ಚಿರುವುದನ್ನು ಸೂಚಿಸುತ್ತದೆ, `RecvTimeoutErr` ಗೆ `Timeout`, `Closed` ಇವೆ. ಕಳುಹಿಸುವಿಕೆ ವಿಫಲ ಎರರ್‌ಗಳಲ್ಲಿ ಸಂದೇಶವನ್ನು `into_inner` ಮೂಲಕ ಮರಳಿ ಪಡೆಯಬಹುದು.
+
+## ಪರ್ಫಾರ್ಮೆನ್ಸ್ ಮೌಲ್ಯಮಾಪನ ವಿವರಗಳು
+
+${ ./bench/detail.md }

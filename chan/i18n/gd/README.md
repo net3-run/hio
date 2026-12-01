@@ -271,3 +271,7 @@ Bidh a' phàirt a-steach air a prìnteadh gu sònraichte le `size_of`. Bidh cear
 Bidh `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` a' cur code ghineatach ann an comas ceannan dhen aon sheòrsa a làimhseachadh gu aon-ghnàthach.
 
 Tha mearachdan air an sgaradh a rèir obrach: tha `Full` is `Closed` aig `TrySendErr`, tha `SendErr` a' ciallachadh gu bheil gach ceann-ghabhail dùinte, tha `Timeout` is `Closed` aig `SendTimeoutErr`, tha `Empty` is `Closed` aig `TryRecvErr`, tha `RecvErr` a' ciallachadh gu bheil gach ceann-cuir dùinte, tha `Timeout` is `Closed` aig `RecvTimeoutErr`. Faodar an teachdar a tharraing air ais tro `into_inner` bho gach mearachd-cur a dh'fhaillich.
+
+## Mion-fhiosrachadh deuchainn coileannaidh
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ Tabaka la uchambuzi wa DNS la hio. Inakamilisha uchunguzi wa majina ya domain nd
 
 Arifa ya utafutaji huiandikwa kwenye buffer imara ya stack, na jibu linalitafsiriwa kwenye arifa asilia; matokeo ya uchambuzi huhifadhiwa kwa TTL ndani ya kiini, na utafutaji unaendelea kwa jina kilekile hutumia arifa moja tu ya mitandao. Majina ya domeni ya stack mbili huchambuliwa kwa pamoja kulingana na RFC 8305 `A` na `AAAA`, kisha orodha ya maelezo yaliyochanganyikiwa hutumiwa kwa shindani la kuunda muungano.
 
+## Tathmini ya Utendaji
+
+${ ./bench.md }
+
 ## Sifa muhimu
 
 - Encoding na decoding bila kutumia heap: `encode_query` inandika swali kwenye array ya stack ya baiti 1232, na kuweka rekodi ya EDNS0 OPT inayoangalisha mzigo wa UDP wa baiti 1232; `decode_reply` inasoma jibu mahali pake na kupitisha OPT. Pointi za kukompresa zinakaribishwa tu kuruka nyuma kwa makali, idadi ya kuruka, mipaka ya lengo na urefu wa jina zote zina vikwazo; pointi za mzunguko mbaya zitatoa `PointerLoop` au `MalformedPkt`.
@@ -224,3 +228,7 @@ Inarudi `ResolveFuture`: hit ya jedwali la anwani moja inakosea ukanusho wa jina
 `race_connect` huanzisha jaribio la muunganiko kimoja kimoja kwa nafasi yaliyotolewa, na kwanza matokeo yanayofanikiwa, ajira zingine zote zinaisha.
 
 `connect_happy` hupatikana sifa `tcp` ikiwa imewashwa, huliunganisha uchambuzi, kuchanganya maelezo na shindani la muunganiko kwenye wito mmoja, na huleta mtiririko mshindi na maelezo ya mpenzi.
+
+## Maelezo ya Tathmini ya Utendaji
+
+${ ./bench/detail.md }

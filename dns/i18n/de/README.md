@@ -4,6 +4,10 @@ Die DNS-Auflösungsschicht von hio. Sie führt Domänennamensabfragen in einer S
 
 Abfrage-Pakete werden in einen festen Stackpuffer geschrieben, die Antwort im selben Puffer geparst; Auflösungsergebnisse werden nach TTL im Kern gecacht – parallel abgefragte Domains mit identischem Namen senden nur ein Netzwerkpaket. Dual-Stack-Domains werden gemäß RFC 8305 parallel für `A` und `AAAA` aufgelöst, anschließend wird mit einer verschränkten Adressliste der Verbindungsaufbau per Race durchgeführt.
 
+## Leistungsanalyse
+
+${ ./bench.md }
+
 ## Kerneigenschaften
 
 - Heap-freies Encoding/Decoding: `encode_query` schreibt die Frage in ein 1232-Byte-Stack-Array und hängt eine EDNS0-OPT-Einrichtung an, die eine 1232-Byte-UDP-Last deklariert; `decode_reply` liest die Antwort an Ort und Stelle aus und überspringt die OPT-Einrichtung. Kompressionszeiger erlauben ausschließlich streng rückwärtsgerichtete Sprünge; Sprunganzahl, Zielgrenzen und Namenslänge sind begrenzt – bösartige Schleifenzeiger führen zu `PointerLoop` oder `MalformedPkt`.
@@ -224,3 +228,7 @@ Er liefert einen `ResolveFuture`: Bei einem Treffer in der Hosttabelle mit nur e
 `race_connect` startet Verbindungsversuche in dem gegebenen Intervall nacheinander; nach Rückkehr des ersten erfolgreichen Ergebnisses werden die übrigen Tasks abgebrochen.
 
 `connect_happy` ist bei aktivierter `tcp`-Feature verfügbar und fasst Auflösung, Adressen-Verschneidung und Verbindungs-Race in einem einzigen Aufruf zusammen; es liefert den gewinnenden Stream und die Gegenparty-Adresse zurück.
+
+## Details der Leistungsanalyse
+
+${ ./bench/detail.md }

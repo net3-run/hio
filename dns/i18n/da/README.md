@@ -4,6 +4,10 @@ hios DNS-resolutionslag. Det udfører domainnavnsforespørgsler i en single-core
 
 Spørgselsbeskeder skrives til en fast stakkobuffer, og svarene parse's på den oprindelige besked; de parsete resultater cache's efter TTL i kerne, og samtidige opslag med samme navn udsender kun én netværksbesked. Dual-stack-domæner løses parallel efter RFC 8305 for `A` og `AAAA`, hvorefter en skiftende adresseliste bruges til konkurrence ved opbygning af forbindelse.
 
+## Ydeevneevaluering
+
+${ ./bench.md }
+
 ## Kærnemæssige egenskaber
 
 - Kodning/dkodning uden heap: `encode_query` skriver spørgsmålet til et 1232-bytes stakarray og inkluderer en EDNS0 OPT-record, der erklærer 1232 bytes UDP-payload; `decode_reply` læser responsen in-place og springer OPT over. Kompressionspegepeger tillader kun strengt baglæns spring; springantal, målgrenser og navnelængde er alle begrænset, og onde cirkulære pegepeger giver `PointerLoop` eller `MalformedPkt`.
@@ -224,3 +228,7 @@ Den returnerer `ResolveFuture`: et single-addresse-hostmap-hit springer navne-no
 `race_connect` starter forbindelsesforsøg én ad gangen med givet interval; når det første vellykkede resultat returneres, afbrydes de øvrige opgaver.
 
 `connect_happy` er tilgængeligt med `tcp`-feature aktiveret; den samler opløsning, adresseskiftning og forbindelseskonkurrence i ét kald og returnerer den vindende stream samt modpartens adresse.
+
+## Detaljeret ydeevneevaluering
+
+${ ./bench/detail.md }

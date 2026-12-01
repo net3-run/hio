@@ -271,3 +271,7 @@ Taispeánann cuid inmheánach freisin le `size_of` go leor. Buaileann ciorcalla 
 Ligann `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` do chód ginearáilí ceithrephointí aonchineálacha a láimhseáil go comhghairid.
 
 Earráidí de réir oibríochta: tá `Full`, `Closed` ag `TrySendErr`, léiríonn `SendErr` go ndún gach íocaire, tá `Timeout`, `Closed` ag `SendTimeoutErr`, tá `Empty`, `Closed` ag `TryRecvErr`, léiríonn `RecvErr` go ndún gach seoltóir, tá `Timeout`, `Closed` ag `RecvTimeoutErr`. D'fhéadfá an t-airí a fháil ar ais trí `into_inner` ó gach earráid seolta teipthe.
+
+## Mionsonraí Tástála Performathe
+
+${ ./bench/detail.md }

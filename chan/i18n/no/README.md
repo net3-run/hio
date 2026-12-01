@@ -271,3 +271,7 @@ Innebygd del skrives separat via `size_of`. Avgrensde ring og meldingsblokker er
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` lar generisk kode håndtere samme type endepunkter enhetlig.
 
 Feil skiller seg per operasjon: `TrySendErr` har `Full`, `Closed`; `SendErr` indikerer alle mottakere lukket; `SendTimeoutErr` har `Timeout`, `Closed`; `TryRecvErr` har `Empty`, `Closed`; `RecvErr` indikerer alle sendere lukket; `RecvTimeoutErr` har `Timeout`, `Closed`. Feil ved mislyktes sending kan alle hente tilbake meldingen via `into_inner`.
+
+## Detaljer om ytelsesvurdering
+
+${ ./bench/detail.md }

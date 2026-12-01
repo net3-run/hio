@@ -271,3 +271,7 @@ La part en línia s'imprimeix separadament amb `size_of`. Els bucles delimitats 
 `BlockTx`, `BlockRx`, `AsyncTxOp` i `AsyncRxOp` permeten que el codi genèric tracti uniformament els extrems del mateix tipus.
 
 Els errors es distingeixen per operació: `TrySendErr` té `Full` i `Closed`; `SendErr` indica que tots els destinataris s'han tancat; `SendTimeoutErr` té `Timeout` i `Closed`; `TryRecvErr` té `Empty` i `Closed`; `RecvErr` indica que tots els emissors s'han tancat; `RecvTimeoutErr` té `Timeout` i `Closed`. Qualsevol error d'enviament fallit permet recuperar el missatge mitjançant `into_inner`.
+
+## Detall de l'avaluació de rendiment
+
+${ ./bench/detail.md }

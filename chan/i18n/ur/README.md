@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`，`BlockRx`،`AsyncTxOp`،`AsyncRxOp` جنیرک کوڈ کو اسی قسم کے اینڈ پوائنٹس کو یکجہت طریقے سے ہینڈل کرنے دیتے ہیں۔
 
 ایRRس آپریشن کے لحاظ سے الگ ہیں: `TrySendErr` میں `Full`،`Closed` ہیں،`SendErr` کا مطلب ہے تمام ریسیورز بند،`SendTimeoutErr` میں `Timeout`،`Closed` ہیں،`TryRecvErr` میں `Empty`،`Closed` ہیں،`RecvErr` کا مطلب ہے تمام سینڈرز بند،`RecvTimeoutErr` میں `Timeout`،`Closed` ہیں۔سینڈنگ ناکامی کے ایررز سب `into_inner` سے پیغام واپس لے سکتے ہیں۔
+
+## کارکردگی کی جانچ کی تفصیلات
+
+${ ./bench/detail.md }

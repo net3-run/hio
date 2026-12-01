@@ -4,6 +4,10 @@
 
 ພວກເຊັນ query ຖືກຂຽນລົງໃນ stack buffer ເກາະ, response ຖືກ parse ໃນພວກເຊັນເດີມ; ຜົນການແກ້ໄຂຖືກຖ້ວຍໄວ້ໃນ cache ຕາມ TTL ຢູ່ໃນ core, query ແບບ concurrent ທີ່ມີຊື່ດຽວກັນຈະສົ່ງພວກເຊັນເຄືອຂ່າຍພຽງຄັ້ງດຽວ. ໂດເມັນ dual-stack ຖືກ parse ແບບ parallel ຕາມ RFC 8305 ຕັ້ງ `A` ກັບ `AAAA`, ຈາກນັ້ນໃຊ້ລາຍການ address ແບບຂ້າມກັນເພື່ອແຂ່ງເສັມ connection.
 
+## ການທົດສອບປະສິດທິພາບ
+
+${ ./bench.md }
+
 ## ຂໍ້ເອກະລັກຫຼັກ
 
 - ເອກອັດສະໄໄຄັງບໍ່ໃຊ້ heap: `encode_query` ຂຽນ question ເຂົ້າ stack array 1232 ແບັດ, ນຳ EDNS0 OPT record ຕົວເລກ UDP payload 1232 ແບັດ; `decode_reply` ວິດຈາງ response ໃນບ່ອນຕົວແລະກຸ້ມ OPT. compression pointer ຮັບສະເພາະການກະໂດນຫຼັງ, ຈຳນວນການກະໂດນ, ຈຳກັດ target ແລະ ລະຍະນາມ ມີຂີດເໜືອ, pointer ລູບປັ່ນມະຫານຈະໄດ້ `PointerLoop` ຫຼື `MalformedPkt`.
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` ເລີ່ມ connection attempt ແຕ່ລະຕົວຕາມ interval ທີ່ກຳນົດ, ເມື່ອຜົນສຳເລັດທຳອິດກັບຄືນ, ຈະ cancel ທຸກໆຕົວທີ່ເຫຼືອ.
 
 `connect_happy` ໃຊ້ໄດ້ເມື່ອ active feature `tcp`, ສັງຄັບການແກ້ໄຂ, ລາຍການ address ແບບຂ້າມກັນ ແລະ ການແຂ່ງເສັມ connection ເປັນການເອີ້ນດຽວ, ກັບຄືນ stream ທີ່ຊະນຳ ແລະ address ຂອງ peer.
+
+## ລາຍລະອຽດການທົດສອບປະສິດທິພາບ
+
+${ ./bench/detail.md }

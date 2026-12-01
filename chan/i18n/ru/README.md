@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` позволяют обобщённому коду единообразно работать с однородными конечными точками.
 
 Ошибки различаются по операции: у `TrySendErr` варианты `Full`, `Closed`; `SendErr` означает полное закрытие всех приёмников; у `SendTimeoutErr` — `Timeout`, `Closed`; у `TryRecvErr` — `Empty`, `Closed`; `RecvErr` означает полное закрытие всех отправителей; у `RecvTimeoutErr` — `Timeout`, `Closed`. Все ошибки неудачной отправки позволяют извлечь сообщение через `into_inner`.
+
+## Подробные результаты тестирования производительности
+
+${ ./bench/detail.md }

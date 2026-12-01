@@ -4,6 +4,10 @@ hios DNS-resolverlager. Det sköter domännamnsupplösning i en enkärn-asynkron
 
 Förfrågningspaketen skrivs till en fast stackbuffert och svarierna tolkas på det ursprungliga paketet; tolkningsresultat cachas i kärnan enligt TTL och parallella förfrågningar med samma namn skickar endast ett nätverkspaket. Dubbla-stack-domäner slås parallellt enligt RFC 8305 för `A` och `AAAA`, varefter en växelvis adresslista används för kapplöpande anslutning.
 
+## Prestandautvärdering
+
+${ ./bench.md }
+
 ## Centrala egenskaper
 
 - Kodning/avkodning utan heap: `encode_query` skriver frågan i en 1232 bytes stor stackarray och bifogar en EDNS0 OPT-post som deklarerar 1232 bytes UDP-payload; `decode_reply` läser svaret på plats och hoppar över OPT-posten. Komprimerade pekare tillåter endast strikt baklängesjump; jumpantal, målgrens och namnlängd har alla övre gränser. En ondsint loop-pekare ger `PointerLoop` eller `MalformedPkt`.
@@ -224,3 +228,7 @@ Den returnerar `ResolveFuture`: en träff i enskild-adress värdtabell hoppar ö
 `race_connect` startar anslutningsförsök ett i taget med angivet mellanrum; när första lyckade resultatet returneras avbryts övriga uppgifter.
 
 `connect_happy` är tillgänglig med `tcp`-egenskapen, kombinerar läsning, adressväxling och anslutningskapplöpning i ett enda anrop och returnerar den vinnande strömmen samt motpartens adress.
+
+## Detaljer för prestandautvärdering
+
+${ ./bench/detail.md }

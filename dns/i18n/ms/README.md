@@ -4,6 +4,10 @@ Lapisan resolusi DNS untuk hio. Ia melengkapkan pertanyaan nama domain dalam mas
 
 Pakej pertanyaan ditulis ke dalam penyangga stak tetap, dan respons dianalisis pada pakej asal; hasil penguraian disimpan dalam cache mengikut TTL di dalam teras, dan pertanyaan serentak dengan nama yang sama hanya menghantar satu pakej rangkaian. Nama domain dwi-stak diurai secara selari mengikut RFC 8305 untuk `A` dan `AAAA`, kemudian senarai alamat berselang digunakan untuk lumba penubuhan sambungan.
 
+## Penilaian Prestasi
+
+${ ./bench.md }
+
 ## Ciri-ciri teras
 
 - Pengekodan/pemecodan tanpa timbun: `encode_query` menulis soalan ke dalam array tumpuan 1232 bait, disertai rekod EDNS0 OPT yang mengisytiharkan beban UDP 1232 bait; `decode_reply` membaca respons di tempat dan mengabaikan OPT. Pointer mampat hanya membenarkan lompatan ketat ke belakang, bilangan lompatan, sempadan sasaran, dan panjang nama mempunyai had; pointer gelung rosak akan menghasilkan `PointerLoop` atau `MalformedPkt`.
@@ -224,3 +228,7 @@ Ia mengembalikan `ResolveFuture`: padanan jadual host satu alamat melangkau norm
 `race_connect` memulakan percubaan sambungan satu demi satu mengikut selang yang diberi, setelah keputusan pertama berjaya dikembalikan, tugas yang lain dibatalkan.
 
 `connect_happy` boleh digunakan apabila ciri `tcp` diaktifkan, menyepadukan penguraian, penyelang-selangan alamat dan lumba penubuhan sambungan dalam satu panggilan, mengembalikan aliran pemenang dan alamat hujung lawan.
+
+## Perincian Penilaian Prestasi
+
+${ ./bench/detail.md }

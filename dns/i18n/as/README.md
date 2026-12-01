@@ -4,6 +4,10 @@ hio-ৰ DNS resolution স্তৰ। ই single-core async runtime-ত domain 
 
 সোধা প্ৰতিলিপি স্থিৰ স্টেক বুফাৰত লিখা হয়, প্ৰতিশ্ৰুতি সেই একেই প্ৰতিলিপিৰ ওপৰত প্ৰতিৰূপণ কৰা হয়; প্ৰতিৰূপণ ফলাফল TTL অনুসৰি কৰ-অন্তৰ্গত কেছত ৰখা হয়, একেই নামৰ সমান্তৰাল সোধাই একেদুৰা নেটৱৰ্ক প্ৰতিলিপি পাঠায়। দ্বৈত-ষ্টেক ডমেইন RFC 8305 অনুসৰি সমান্তৰাৱৈ `A` আৰু `AAAA` প্ৰতিৰূপণ কৰে, তাৰ পিছত পাৰ্থক্যপূৰ্ণ ঠিকানা তালিকাই জিৰীয়া সংযোগ স্থাপন কৰে।
 
+## কামক্ষমতা পৰীক্ষা
+
+${ ./bench.md }
+
 ## মূল বৈশিষ্ট্য
 
 - Heap-বিহীন codec: `encode_query`-এ question-ক 1232 byte stack array-ত লিখে, EDNS0 OPT record সৈতে 1232 byte UDP payload ঘোষণা কৰে; `decode_reply`-এ response-ক in-place পঢ়ে আৰু OPT skip কৰে। Compressed pointer-বোৰে strict backward jump-ই পাব পাৰে, jump count, target boundary আৰু name length-ৰ সকলোতে upper bound আছে, malicious loop pointer-বোৰে `PointerLoop` বা `MalformedPkt` পাব।
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect`-ই নিৰ্দিষ্ট মাজলৈ এটাই এটা সংযোগ প্ৰত্যাখ্যা আৰম্ভ কৰে, প্ৰথম সফল ফলাফল ঘূৰি আহিলে বাকী কামসমূহ বাতিল কৰা হয়।
 
 `connect_happy` `tcp` বৈশিষ্ট্য সক্রিয় কৰিলে ব্যৱহাৰ কৰিব পৰা যায়, প্ৰতিৰূপণ, ঠিকানা পাৰ্থক্যপূৰ্ণ আৰু সংযোগ জিৰীয়া এটাই এক কলত একতৰিত কৰি, বিজয়ী প্ৰবাহ আৰু বিপক্ষ ঠিকানা ঘূৰাই দিয়ে।
+
+## কামক্ষমতা পৰীক্ষা বিৱৰণ
+
+${ ./bench/detail.md }

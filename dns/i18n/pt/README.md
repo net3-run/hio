@@ -4,6 +4,10 @@ Camada de resolução DNS do hio. Executa consultas de domínio dentro de um run
 
 Os pacotes de consulta são escritos em um buffer de pilha fixo e as respostas são analisadas no próprio pacote; os resultados de resolução são armazenados em cache por TTL dentro do núcleo, e consultas concorrentes com o mesmo nome enviam apenas um pacote de rede. Domínios dual-stack resolvem `A` e `AAAA` em paralelo conforme a RFC 8305 e depois usam uma lista de endereços intercalados para a corrida de conexão.
 
+## Avaliação de Desempenho
+
+${ ./bench.md }
+
 ## Características principais
 
 - Codec sem alocação na heap: `encode_query` escreve a consulta em um array de pilha de 1232 bytes, incluindo um registro EDNS0 OPT que declara um payload UDP de 1232 bytes; `decode_reply` lê a resposta in place e pula o OPT. Ponteiros de compressão só permitem saltos estritamente para trás, com limites no número de saltos, nas fronteiras do destino e no comprimento dos nomes; ponteiros circulares maliciosos resultam em `PointerLoop` ou `MalformedPkt`.
@@ -224,3 +228,7 @@ Retorna `ResolveFuture`: em acerto na tabela de hosts de endereço único, o nom
 `race_connect` inicia tentativas de conexão uma a um com o intervalo dado; após o primeiro resultado bem-sucedido, as demais tarefas são canceladas.
 
 `connect_happy` está disponível com o recurso `tcp` habilitado; combina resolução, intercalamento de endereços e corrida de conexão em uma única chamada, retornando o stream vencedor e o endereço da contraparte.
+
+## Detalhes da Avaliação de Desempenho
+
+${ ./bench/detail.md }

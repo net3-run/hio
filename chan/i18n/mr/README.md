@@ -271,3 +271,7 @@ Inline portion वेगळा `size_of` ने print होते. Bounded ring
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` generic code ला same-type endpoints एकत्रितपणे handle करण्यास मदत करतात.
 
 Errors operation नुसार वेगळे: `TrySendErr` मध्ये `Full`, `Closed` variants; `SendErr` सर्व receivers closed असल्याचे दर्शवतो; `SendTimeoutErr` मध्ये `Timeout`, `Closed`; `TryRecvErr` मध्ये `Empty`, `Closed`; `RecvErr` सर्व senders closed असल्याचे दर्शवतो; `RecvTimeoutErr` मध्ये `Timeout`, `Closed`. Send failure errors `into_inner` वापरून message परत मिळवता येते.
+
+## कामगिरी मूल्यमापन तपशील
+
+${ ./bench/detail.md }

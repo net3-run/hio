@@ -4,6 +4,10 @@ hio DNS yechish qatlami. U domen so'rovlarni bir yadroli asinxron ish muhitida b
 
 So'rov paketlari o'zgarmas stak buferiga yoziladi, javoblar bir xil paket ustida joyida tahlil qilinadi; natijalar TTL asosida yadro ichida keshga saqlanadi, bir xil nomdagi parallel so'rovlar faqat bitta tarmoq paketi yuboradi. Ikki to'plamli domenlar RFC 8305 bo'yicha `A` va `AAAA` ni parallel tahlil qiladi, so'ng almashinuvchi manzil ro'yxati bilan ulanishni yarishda o'rnatadi.
 
+## Ishlash samaradorligi baholash
+
+${ ./bench.md }
+
 ## Asosiy xususiyatlar
 
 - Heap-siz yig'ish asosidagi kodlash-dekodlash: `encode_query` savolni 1232 baytli stek massiviga yozadi va EDNS0 OPT yozuvi orqali 1232 baytli UDP yuklamasini e'lon qiladi; `decode_reply` javobni joyida o'qiydi va OPT'ni o'tkazib yuboradi. Siqish ko'rsatkichlari faqat qat'iy orqaga qoplash mumkin; qoplashlar soni, maqsad chegaralari va nom uzunligi uchun cheklovlar mavjud. Salbiy aylanma ko'rsatkichlar `PointerLoop` yoki `MalformedPkt` qaytaradi.
@@ -224,3 +228,7 @@ U `ResolveFuture` qaytaradi: yagona manzil tizim ro'yxati mos kelganda nom norma
 `race_connect` berilgan oralik bilan ulanish urinmalarini navbat bilan boshlaydi, birinchi muvaffaqiyatli natija qaytgach qolgan vazifalarni bekor qiladi.
 
 `connect_happy` `tcp` xususiyati yoqilganda mavjud; tahlil, manzil almashinuvi va ulanish yarishini bitta chaqiruvga birlashtiradi, g'olib oqim va qarshi tomon manzilini qaytaradi.
+
+## Ishlash samaradorligi baholash tafsilotlari
+
+${ ./bench/detail.md }

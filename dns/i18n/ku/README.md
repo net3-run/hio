@@ -4,6 +4,10 @@ Qata çareserkirina DNS a hio. Li nav rewşa asînkron a tenê-karker pirsên na
 
 Peyama lêpirsînê di tampona stack a fixed de tê nivîsîn, bersiv li ser heman peyamê tê şîrovekirin; encamên şîrovekirinê li gorî TTL di navaqê de têne cachekirin û ji bo lêpirsînên hevpar ên heman navê tenê yek peyama torê tê şandin. Ji bo navdomanên dual-stack, `A` û `AAAA` li gorî RFC 8305 bi awayekî paralel têne çareserkirin û paşê bi lîsteya navnîşanên têkilhevkî re pêşbaziya avakirina girêdanê tê kirin。
 
+## Nirxandina Karûdengiyê
+
+${ ./bench.md }
+
 ## Taybetmendiyên bingehîn
 
 - Hemû-bûna bê-heap: `encode_query` pirs dikeve nav rêze-çaryeka stack a 1232 byte, bi tomarê EDNS0 OPT a ku barê UDP ya 1232 byte rave dike; `decode_reply` bersiva li cihê xwe dixwîne û OPT derbas dike. Nîşandeyên pêçandî tenê guherîna paşbera qatdar dihêlin, hejmara guherîn, sînorê armanc û dirêjahiya nav hemû sînor hene, nîşandeke dorhêl a dijmin `PointerLoop` an `MalformedPkt` dide.
@@ -224,3 +228,7 @@ Ew `ResolveFuture` vedigerîne: lêdana nexşeya xwedo ya yek-adres normalîzasy
 `race_connect` hewilên girêdanê bi navbera dayî yek bi yek dest pê dike û piştî vegere encama yekem a serketî, peywirên mayî betal dike。
 
 `connect_happy` dema ku taybetmendiya `tcp` vekirî be peyda ye; çareserkirinê, têkilhevkirina navnîşanan û pêşbaziya avakirina girêdanê di yek bangê de digihîne hev û herika serketî û navnîşana hevkar vedigere。
+
+## Hûrtayên Nirxandina Karûdengiyê
+
+${ ./bench/detail.md }

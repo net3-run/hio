@@ -4,6 +4,10 @@ hio-ren DNS ebazte-geruza da. Mononucleo asinkro exekutzaileran domeinu-izen kon
 
 Kontsulta-mesuak stack-eko atzizki finkoan idazten dira, eta erantzuna mesu berean aztertzen da; azterketa-emaitzak TTLren arabera nukleo barruan kaxean gordetzen dira, eta izen bereko kontsulta paraleloek sare-mezu bakarra bidaltzen dute. Bi-stack domeinuak RFC 8305 arren arabera `A` eta `AAAA` paraleloki aztertzen dira, eta gero, txertakailu helbide-zerrendarekin lasterketan konektatzen da.
 
+## Errendimendu-ebaluazioa
+
+${ ./bench.md }
+
 ## Ezaugarri nagusiak
 
 - Heapik gabeko kodeketa: `encode_query`-k galderak 1232 byteko pile-errenkadara idazten du, EDNS0 OPT erregistroarekin 1232 byteko UDP karga adieraziz; `decode_reply`-k in-situ irakurten du erantzuna eta OPT saltzatzen du. Presaturiko pointerek atzerako salta zorrotzak soilik baimentzen dituzte; salta kopurua, helburu-muga eta izen-luzera guztiek muga duten, eta ziklo pointer zikinak `PointerLoop` edo `MalformedPkt` jasoko du.
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect`-k emandako tartean, bat-bat konektu saioak abiarazten ditu; lehen emaitza arrakastatsua itzultzean, gainerako lanak bertan behera uzten ditu.
 
 `connect_happy`-k `tcp` ezaugarria gaituta erabilgarri dago; iresera, helbideen txertaketa eta konektu lasterketa deialdi bakarrean konbinatzen ditu, eta irabazlearen fluxua eta aurkako helbidea itzultzen ditu.
+
+## Errendimendu-ebaluazioaren xehetasunak
+
+${ ./bench/detail.md }

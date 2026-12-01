@@ -271,3 +271,7 @@ La partie inlinée est imprimée séparément via `size_of`. Les anneaux bornés
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` permettent au code générique de traiter uniformément les endpoints de même catégorie.
 
 Les erreurs sont distinctes par opération : `TrySendErr` a `Full` et `Closed` ; `SendErr` signifie que tous les récepteurs sont fermés ; `SendTimeoutErr` a `Timeout` et `Closed` ; `TryRecvErr` a `Empty` et `Closed` ; `RecvErr` signifie que tous les émetteurs sont fermés ; `RecvTimeoutErr` a `Timeout` et `Closed`. Toute erreur d'envoi échoué permet de récupérer le message via `into_inner`.
+
+## Détails de l'évaluation des performances
+
+${ ./bench/detail.md }

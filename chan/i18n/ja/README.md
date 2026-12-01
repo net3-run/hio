@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`、`BlockRx`、`AsyncTxOp`、`AsyncRxOp` がジェネリックコードで同種端点を統一処理する。
 
 エラーは操作別に区分：`TrySendErr` は `Full`、`Closed`、`SendErr` は全受信端クローズ、`SendTimeoutErr` は `Timeout`、`Closed`、`TryRecvErr` は `Empty`、`Closed`、`RecvErr` は全送信端クローズ、`RecvTimeoutErr` は `Timeout`、`Closed`。送信失敗エラーはすべて `into_inner` でメッセージを取り戻せる。
+
+## パフォーマンス評価明細
+
+${ ./bench/detail.md }

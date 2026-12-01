@@ -4,6 +4,10 @@ Sreath phàrsaidh DNS aig hio. Tha i a' crìochnachadh iarrtasan ainm-lìn taobh
 
 Sgrìobhadh pacaidean iarrtasa gu buffar stacadh seasmhach, agus thèid freagairtean a rèiteachadh air a' phacad tùsail; tha toraidhean rèidhaidh air an cùrach anns a' chearn a rèir TTL, agus chan eil ach aon phacad eangail air a chur airson iarrtasan concurrent den ainm aon. Thèid domhainnean dà-shtacad a rèiteachadh gu parallel airson `A` is `AAAA` a rèir RFC 8305, agus an uair sin ceanglaichean a dhèanamh farpais le liosta seòlaidhean air an eadar-leabhadh.
 
+## Measadh coileanaidh
+
+${ ./bench.md }
+
 ## Feartan bunasach
 
 - Eanchodach is dhi-chodach gun aonachadh air an stoc: sgrìobhas `encode_query` a' cheist ann an array cli de 1232 bhit, còmhla ri claon-sgrìobh EDNS0 OPT a' moladh cinn-udan UDP de 1232 bhit; luchdaicheas `decode_reply` an fhreagairt far a bheil i agus a' leum thar OPT. Chan eil leum cùil ri fhaighinn do phuingeadar coimeasgte ach gu ciallach; tha crìochan air àireamh nam leum, crìoch an sparraidh agus faod an ainm; gheibh puingeadar lùib droch-sheòl `PointerLoop` no `MalformedPkt`.
@@ -224,3 +228,7 @@ Nì `race_resolve` pàrs parallel air dà theaghlach àireachdan. Ma ghuaich `A`
 Tòisichidh `race_connect` feum mus ceangail aon air aon aig an eadar-ama sònaichte; às deidh a' chiad toradh soirbheachail tilleadh, cuiridh e dheth na gnìomhan eile.
 
 Faodaidh `connect_happy` a chleachdadh nuair a bhios am feart `tcp` fosgla; co-mheasgaich e rèidhe, eadar-mhalairt seòlaidhean is farpais ceangail ann an aon ghairm, agus thilleas e an sruth buannaich is seòladh an aghaidh.
+
+## Mion-fhiosrachadh air measadh coileanaidh
+
+${ ./bench/detail.md }

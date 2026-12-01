@@ -4,6 +4,10 @@ hio DNS lahutuskiht. Ühesüdame asünkroonnemajandises viib see domeenipäringu
 
 Päringupakett kirjutatakse fikseeritud paaklubasse, vastus dekodeeritakse originaalpakettis; dekodeerimistulemus salvestatakse TTL-puhvris tuues ja samaaegsed samanimelised päringud saadetakse ainult ühe võrgupakettina. Kahepaakne domeniin dekodeeritakse RFC 8305 järgi paralleelselt `A` ja `AAAA`-na ning seejärel luuakse ühendus vahelduva järjekorra aadressilistiga konkureerival teel.
 
+## Jõudluse hindamine
+
+${ ./bench.md }
+
 ## Põhitunnused
 
 - Pangivaba kodeerimine/dekodeerimine: `encode_query` kirjutab küsimuse 1232-baidtsesse stacki massiivi ja lisab EDNS0 OPT kirje, mis deklareerib 1232-baidtse UDP koormuse; `decode_reply` loeb vastuse kohapeal ja vaheleb OPT-i. Kompressioonilised viited lubavad ainult rangeid tagasilükeid – hüppe arv, sihtpiirangud ja nime pikkus on piiratud; pahatahtlikud tsüklilised viited annavad `PointerLoop` või `MalformedPkt`.
@@ -224,3 +228,7 @@ Tagastab `ResolveFuture`: üksik-aadressi hosti tabeli kohalolek jätab vahele n
 `race_connect` käivitab ühenduseproove määratud vahelite kaupa üksteise järel; esimese edukalt tagasitulemi järel tühistatakse ülejäänud ülesanded.
 
 `connect_happy` on kasutatav, kui `tcp`-omadus on lubatud; see ühendab dekodeerimise, aadresside vaheldumise ja ühenduse loomise konkureerimise üheks helunduseks, tagastades võitnud voo ja vastaspoolse aadressi.
+
+## Jõudluse hindamise üksikasjad
+
+${ ./bench/detail.md }

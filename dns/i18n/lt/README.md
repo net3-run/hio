@@ -4,6 +4,10 @@ hio DNS skaidymo sluoksnis. Vienbrandukio asinchroninėje vykdymo aplinkoje jis 
 
 Užklausų paketai rašomi į fiksuotą stack'e esantį buferį, atsakymas skaičiuojamas tame pačiame pakete; sprendimo rezultatai pagal TTL talpinami branduolio viduje, to paties pavadinimo lygiagretūs užklausos tinklo paketą siunčia tik vieną kartą. Dvigubo stiklo domenas pagal RFC 8305 išsprendžiamas `A` ir `AAAA` lygiagrečiai, toliau persipynusiu adresų sąrašo vykdomas varžybinis ryšio įkūrimas.
 
+## Našumo vertinimas
+
+${ ./bench.md }
+
 ## Pagrindinės savybės
 
 - Kodavimas ir dekodavimas be mainio sujungimo: `encode_query` klausimą įrašo į 1232 baitų stebelio masyvą, prideda EDNS0 OPT įrašą ir deklaruoja 1232 baitų UDP našmeną; `decode_reply` atsakymą skaito vietoje ir praleidžia OPT. Suspaustais rodikliais leidžiama tik griežtai nurodyti atgal; šuolių skaičius, tikslų ribos ir vardų ilgis yra suvaržyti – piktybiški cikliniai rodikliai grąžina `PointerLoop` arba `MalformedPkt`.
@@ -224,3 +228,7 @@ Ji grąžina `ResolveFuture`: vieno adreso hostų lentelės hitas praleidžia va
 `race_connect` pagal duotą intervalą vienas po kito paleidžia ryšio bandymus, pirmam sėkmingam rezultatui grąžintam atšaukiami kiti uždaviniai.
 
 `connect_happy` naudojamas įjungus `tcp` savybę, jungia sprendimą, adresų persipynimą ir ryšio varžybą į vieną kvietimą, grąžina laimėtojo srautą ir priešingos pusės adresą.
+
+## Našumo vertinimo detalės
+
+${ ./bench/detail.md }

@@ -271,3 +271,7 @@ Inlinovaná část se samostatně vypisuje přes `size_of`. Omezené prstence a 
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` umožňují generickému kódu jednotně zpracovávat stejné typy konců.
 
 Chyby se rozlišují podle operace: `TrySendErr` má `Full`, `Closed`; `SendErr` znamená, že všechny přijímací konce byly uzavřeny; `SendTimeoutErr` má `Timeout`, `Closed`; `TryRecvErr` má `Empty`, `Closed`; `RecvErr` znamená, že všechny odesílací konce byly uzavřeny; `RecvTimeoutErr` má `Timeout`, `Closed`. Zprávu lze ze všech chyb odeslání získat zpět přes `into_inner`.
+
+## Podrobnosti testu výkonu
+
+${ ./bench/detail.md }

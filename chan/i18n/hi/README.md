@@ -271,3 +271,7 @@ cargo run -p hio_chan --example mem_audit
 `BlockTx`, `BlockRx`, `AsyncTxOp`, `AsyncRxOp` जनरिक कोड को समान प्रकार के एंडपॉइंट एकसमान रूप से संभालने देते हैं।
 
 त्रुटियाँ ऑपरेशन के अनुसार विभाजित हैं: `TrySendErr` में `Full`, `Closed` होते हैं, `SendErr` रिसीवर एंड सभी बंद होने दर्शाता है, `SendTimeoutErr` में `Timeout`, `Closed` होते हैं, `TryRecvErr` में `Empty`, `Closed` होते हैं, `RecvErr` ट्रांसमिट एंड सभी बंद होने दर्शाता है, `RecvTimeoutErr` में `Timeout`, `Closed` होते हैं। भेज विफलता की त्रुटियाँ सभी `into_inner` द्वारा संदेश वापस प्राप्त की जा सकती हैं।
+
+## प्रदर्शन मूल्यांकन विवरण
+
+${ ./bench/detail.md }

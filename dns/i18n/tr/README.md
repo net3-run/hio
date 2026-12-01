@@ -4,6 +4,10 @@ hio'nun DNS çözümleme katmanı. Domain adı sorgularını tek çekirdekli ase
 
 Sorgu paketleri sabit bir yığın tamponuna yazılır; yanıtlar orijinal paket üzerinde ayrıştırılır. Ayrıştırma sonuçları çekirdek içinde TTL'ye göre önbelleğe alınır; aynı adlı eşzamanlı sorgular yalnızca bir kez ağ paketi gönderir. Çift yığın alan adları RFC 8305'e göre `A` ve `AAAA` paralel olarak çözülür, ardından iç içe geçmiş adres listeleriyle bağlantı kurma yarışması yapılır.
 
+## Performans Değerlendirmesi
+
+${ ./bench.md }
+
 ## Temel Özellikler
 
 - Öbek birleştirmesiz kodlama/çözme: `encode_query`, sorguyu 1232 baytlık yığın dizisine yazar ve 1232 baytlık UDP yükü bildiren bir EDNS0 OPT kaydını ekler; `decode_reply`, yanıtı yerinde okur ve OPT'yi atlar. Sıkıştırılmış işaretçiler yalnızca katı arka yönde sıçrama yapabilir; sıçrama sayısı, hedef sınırı ve ad uzunluğu sınırlara sahiptir. Kötü niyetli döngüsel işaretçiler `PointerLoop` veya `MalformedPkt` döner.
@@ -224,3 +228,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 `race_connect` verilen aralıkla bağlantı denemelerini tek tek başlatır; ilk başarılı sonuç döndükten sonra diğer görevleri iptal eder.
 
 `connect_happy` `tcp` özelliği etkinleştirildiğinde kullanılabilir; çözümleme, adres iç içeleştirme ve bağlantı kurma yarışmasını tek çağrıda birleştirir; kazanan akışı ve karşı taraf adresini döndürür.
+
+## Performans Değerlendirmesi Detayları
+
+${ ./bench/detail.md }

@@ -4,6 +4,10 @@ La capa de resolución DNS de hio. Realiza la consulta de nombres de dominio en 
 
 Los paquetes de consulta se escriben en un buffer fijo de pila y las respuestas se analizan in situ sobre el paquete original; los resultados se cachean por TTL dentro del núcleo, de modo que las consultas concurrentes del mismo nombre solo emiten un paquete de red. Los dominos dual-stack se resuelven en paralelo `A` y `AAAA` según RFC 8305, y luego se intercalan listas de direcciones para competir en el establecimiento de la conexión.
 
+## Evaluación de rendimiento
+
+${ ./bench.md }
+
 ## Características principales
 
 - Codificación y decodificación sin concatenación en el montón: `encode_query` escribe la pregunta en un arreglo de pila de 1232 bytes e incluye un registro OPT EDNS0 que declara una carga UDP de 1232 bytes; `decode_reply` lee la respuesta in situ y omite el OPT. Los punteros de compresión solo permiten saltos estrictamente hacia atrás; el número de saltos, los límites del destino y la longitud del nombre tienen tope, y los punteros circulares maliciosos producen `PointerLoop` o `MalformedPkt`.
@@ -224,3 +228,7 @@ Devuelve `ResolveFuture`: un acierto en la tabla de hosts de dirección única o
 `race_connect` arranca intentos de conexión uno a uno con el intervalo indicado; cuando se devuelve el primer resultado exitoso, se cancelan las demás tareas.
 
 `connect_happy` está disponible cuando el rasgo `tcp` está activado; compone resolución, intercalado de direcciones y carrera de conexión en una sola llamada y devuelve el flujo ganador junto con la dirección del extremo remoto.
+
+## Detalle de la evaluación de rendimiento
+
+${ ./bench/detail.md }

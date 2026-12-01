@@ -4,6 +4,10 @@ De DNS-resolutielayer van hio. Deze voert domeinnaamopvragingen uit in een singl
 
 Query-pakketten worden in een vaste stackbuffer geschreven; antwoorden worden in het oorspronkelijke pakket geparsed. Geparste resultaten worden per TTL in de kernel gecached; concurrente queries met dezelfde naam zorgen voor slechts één netwerkbericht. Dual-stack domeinen worden parallel opgelost als `A` en `AAAA` volgens RFC 8305, waarna de connectiewedstrijd met een geïntervallen adreslijst plaatsvindt.
 
+## Prestatie-evaluatie
+
+${ ./bench.md }
+
 ## Kernfuncties
 
 - Allocatievrije codering en decodering: `encode_query` schrijft de vraag in een 1232-byte stakarray en voegt een EDNS0 OPT-record toe dat een UDP-payload van 1232 byte declareert; `decode_reply` leest het antwoord op zijn plek en slaat OPT over. Compressiepointers mogen uitsluitend strikt naar achteren springen; het aantal sprongen, de doelgrenzen en de naamlengte zijn beperkt, kwaadaardige cirkelpointers resulteren in `PointerLoop` of `MalformedPkt`.
@@ -224,3 +228,7 @@ Het geeft een `ResolveFuture` terug: een hosttabelfit met één adres slaat name
 `race_connect` start connectiepogingen één voor één op het opgegeven interval; na het eerste succesvolle resultaat worden de resterende taken geannuleerd.
 
 `connect_happy` is beschikbaar met de `tcp`-feature en bundelt resolutie, adresintervallen en connectiewedstrijd in één aanroep; het geeft de winnende stream en het tegenpartijadres terug.
+
+## Details van de prestatie-evaluatie
+
+${ ./bench/detail.md }

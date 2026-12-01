@@ -4,6 +4,10 @@ DNS sloj za rešavanje u hio-u. Završava upite domenskih imena unutar jednojezg
 
 Пакет упита се уписује у фиксни стоп буфер, одговор се парсира на месту оригиналног пакета; резултати парсирања се кеширају по TTL-у унутар кернела, а конкурентни упити истог назива шаљу само један мрежни пакет. Домени са двостанком се паралелно резолују за `A` и `AAAA` у складу са RFC 8305, затим се везе успостављају трком по наизменичној листи адреси.
 
+## Procena performansi
+
+${ ./bench.md }
+
 ## Основне особине
 
 - Kodiranje i dekodiranje bez alokacije u prostoru: `encode_query` upisuje upit u stekovni niz od 1232 bajta, uz EDNS0 OPT zapis koji deklaratiše UDP opterećenje od 1232 bajta; `decode_reply` čita odgovor na licu mesta i preskače OPT. Kompresovani pokazivači dozvoljavaju isključivo strogo unazad skokove; broj skokova, granice odredišta i dužina imena su ograničeni; zlonamerni cirkularni pokazivači rezultiraju `PointerLoop` ili `MalformedPkt`.
@@ -224,3 +228,7 @@ Vraća `ResolveFuture`: hit u tablici domena sa jednom adresom preskače normali
 `race_connect` покреће покушаје везе појединачно на датом интервалу, након повpа првог успешног резултата поништава остале задатке.
 
 `connect_happy` је доступан када је `tcp` опција укључена, спаја резолуцију, наизменицу адреси и трку успостављања везе у један позив, враћа победнички ток и адресу партнера.
+
+## Detalji procene performansi
+
+${ ./bench/detail.md }
