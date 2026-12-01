@@ -4,6 +4,10 @@ hio kanalų biblioteka: tas pats besavarčių eilučių branduolys vienu metu te
 
 Kanalo kūrimo metu nustatoma statinė rūšis, baiginius galima persiorientuoti be kopijavimo. Stabdymo ir budinimo laukimo mazgai fiksuojami būsimajame arba kviečiančiojo steko rėme, įprastas siuntimas ir gavimas krūtinės atminties nepriskiria.
 
+## Našumo vertinimas
+
+${ ./bench.md }
+
 ## Pagrindinės savybės
 
 - Stekui fiksuoti laukimo mazgai: `SingleWait` įterpiama į kanalo branduolį, `WaitNode` tiesiogiai yra `RecvFut` ir `SendFut` laukas, asinchroninis ir blokuojamasis stabymas dalinasi ta pačia būsenų mašina, laukimo kelias nepakuojamas.

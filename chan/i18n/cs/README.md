@@ -4,6 +4,10 @@ Knižice kanálů hio: jednotné bezuzamínkové jádro fronty současně poskyt
 
 Statická varianta se určuje při vytvoření kanálu; koncové body lze vyměnit bez kopí dat. Uzel čekajícího stavu pro pozastavení i probuzení je zakotven buď ve future, buď na stackovém rámci volajícího; běžná operace odesílání a přijímání nealokuje haldovou paměť.
 
+## Test výkonu
+
+${ ./bench.md }
+
 ## Hlavní vlastnosti
 
 - Stackem zakotvené uzly čekání: `SingleWait` je inlinován do jádra kanálu, `WaitNode` slouží přímo jako pole `RecvFut` a `SendFut`; asynchronní i blokující pozastavení sdílejí stejný stavový automat a čekací cesta je bez krabicování.

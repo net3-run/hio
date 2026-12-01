@@ -1,21 +1,21 @@
-hio_buf pokriva 7 usporedivih scenarija, s geometrijski srednjim koeficijentom ubrzanja ×1,4.
+hio_buf pokriva 7 usporedivih scenarija; geometrijski srednji faktor ubrzanja ×1.4.
 
-![Geometrijska srednja vrijednost ubrzanja hio_buf-a u odnosu na svaki konkurent](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometrijski srednji faktor ubrzanja hio_buf u odnosu na svake konkurente](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Konkurent | Broj scenarija | Geometrijski srednji koeficijent ubrzanja |
+| Konkurent | Broj scenarija | Geometrijski srednji faktor ubrzanja |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Vrijednost veća od 1 znači da je hio brži. Detalji su sljedeći.
+> Vrijednosti veće od 1 označavaju da je hio brži. Detalji su navedeni u nastavku.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Linux x86_64 · 8 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Linux x86_64 · 8 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Linux x86_64 · 4 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Linux x86_64 · 8 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Linux aarch64 · 6 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Linux aarch64 · 1 jezgra
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### macOS aarch64 · 12 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### macOS aarch64 · 12 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Windows x86_64 · 8 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme ko
 
 #### Windows aarch64 · 8 jezgre
 
-Jedinica mjere vremena: nanosekunde (ns); omjer ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio-a.
+Jedinica vremena: nanosekunde (ns); faktor ubrzanja = medijansko vrijeme konkurenta / medijansko vrijeme hio.
 
-| Scenarij | hio najbrža implementacija | hio medijansko vrijeme | Najbolja konkurencija | Medijansko vrijeme konkurencije | Omjer ubrzanja |
+| Scenarij | Najbrža hio implementacija | hio medijansko vrijeme | Najbolji konkurent | Medijansko vrijeme konkurenta | Faktor ubrzanja |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

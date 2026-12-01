@@ -4,6 +4,10 @@ La bibliothèque de canaux hio : un même noyau de file sans verrouillage fourni
 
 Le type statique est fixé à la création du canal ; les endpoints peuvent être retournés sans copie. Les nœuds d'attente (suspension et réveil) sont épinglés sur le future ou sur la trame de pile de l'appelant ; les opérations d'envoi et de réception courantes n'allouent aucune mémoire sur le tas.
 
+## Évaluation des performances
+
+${ ./bench.md }
+
 ## Caractéristiques principales
 
 - Nœuds d'attente épinglés sur la pile : `SingleWait` est inliné dans le noyau du canal ; `WaitNode` est directement un champ de `RecvFut` et `SendFut` ; la suspension asynchrone et la suspension bloquante partagent le même automate d'états, et le chemin d'attente n'effectue aucun boîting.

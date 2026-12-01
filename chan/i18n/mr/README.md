@@ -4,6 +4,10 @@ hio ची चॅनल लायब्ररी: एकच lock-free रां�
 
 चॅनल तयार केल्यावर static प्रकार ठरवला जातो; endpoints zero-copyने दिशा बदलू शकतात. suspend व wake साठीच्या wait node चे future ला किंवा caller stack frame वर स्थिरपणे ठेवले जाते, सामान्य send/receive मध्ये heap memory allocation होत नाही.
 
+## कार्यक्षमता मूल्यमापन
+
+${ ./bench.md }
+
 ## मुख्य वैशिष्ट्ये
 
 - Stack-fixed wait node: `SingleWait` चॅनल कर्नालमध्ये inline केलेले असते, `WaitNode` थेट `RecvFut`, `SendFut` च्या field म्हणून असते, async suspend व blocking suspend एकाच state machine वापरतात, wait path मध्ये boxing होत नाही.

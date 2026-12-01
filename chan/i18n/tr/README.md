@@ -4,6 +4,10 @@ hio kanal kütüphanesi: Aynı kilit içermeyen kuyruk çekirdeği, hem blocking
 
 Kanal oluşturulduğunda statik tür belirlenir, uçlar sıfır kopya ile yönlendirme değiştirebilir. Askıya alma ve uyandırma için bekleme düğümleri bir future'a veya çağıran yığın çerçevesine sabitlenir, normal gönderme/almada yığın bellek ayırtılmaz.
 
+## Performans Değerlendirmesi
+
+${ ./bench.md }
+
 ## Temel Özellikler
 
 - Yığına sabitlenmiş bekleme düğümü: `SingleWait`, kanal çekirdeğinin satır içindedir; `WaitNode`, doğrudan `RecvFut` ve `SendFut`'un alanı olarak kullanılır. Asenkron askıya alma ile blocking askıya alma aynı durum makinesini paylaşır, bekleme yolu kutulama yapmaz.

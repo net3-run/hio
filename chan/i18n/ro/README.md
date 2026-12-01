@@ -4,6 +4,10 @@ Biblioteca de canale hio: același nucleu de cozi fără blocare oferă simultan
 
 Tipul static este determinat la crearea canalului, iar punctele finale pot comuta direcția fără copiere. Nodurile de așteptare pentru suspendare și activare sunt fixate în viitoare sau în cadrele de stivă ale apelantului; trimiterea și primirea obișnuite nu alocă memorie de heap.
 
+## Evaluarea performanței
+
+${ ./bench.md }
+
 ## Caracteristici esențiale
 
 - Nod de așteptare fixat pe stivă: `SingleWait` este încorporat în nucleul canalului; `WaitNode` apare direct ca câmp al `RecvFut` și `SendFut`; suspendarea asincronă și suspendarea blocantă împart aceeași mașină de stări, iar calea de așteptare nu empașetează.

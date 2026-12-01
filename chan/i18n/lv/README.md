@@ -4,6 +4,10 @@ hio kanālu bibliotēka: viens un tas pats bezslēdžu rindkopu kodols vienlaiku
 
 Kanāla izveides laikā tiek noteikts statiskais tips; galpunktus var pārslēgt virzienu bez datu kopēšanas. Apturēšanas un pamodināšanas gaidīšanas mezgli ir nostiprināti nākotnē vai izsauceša kaudzes rāmī; parastā sūtīšana un saņemšana nealokē kopa atmiņu.
 
+## Veiktspējas izvērtēšana
+
+${ ./bench.md }
+
 ## Galvenās īpašības
 
 - Kaudzē nostiprināti gaidīšanas mezgli: `SingleWait` ir iekļauts kanāla kodolā, `WaitNode` tieši kalpo par `RecvFut` un `SendFut` lauku; asinhronā un bloķējošā apturēšana lieto vienu un to pašu stāvokļa mašīnu, gaidīšanas ceļš neievieto kastē.

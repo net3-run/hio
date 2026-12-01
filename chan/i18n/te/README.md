@@ -4,6 +4,10 @@ hio యొక్క ఛానెల్ లైబ్రరీ: ఒకే lock-fre
 
 ఛానెల్ సృష్టించబడుతున్నప్పుడు static రకం నిర్దీకరించబడుతుంది, ఎండ్‌పాయింట్లు zero-copy తో దిశ మార్చుకోగలవు. suspend మరియు wakeup వేటింగ్ నోడ్‌లు భవిష్యత్తు లేదా caller stack frame పై fixed గా ఉంటాయి, సాధారణ send/recv లో heap memory అసైన్మెంట్ జరగదు.
 
+## పనితీరు మోలింపు
+
+${ ./bench.md }
+
 ## ప్రధాన లక్షణాలు
 
 - stack-fenced wait node: `SingleWait` ఛానెల్ కోర్ లోపలికి inline చేయబడింది, `WaitNode` నేరుగా `RecvFut`, `SendFut` యొక్క field గా ఉంటుంది, async suspend మరియు blocking suspend ఒకే state machine ను share చేస్తాయి, wait path లో boxing జరగదు.

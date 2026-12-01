@@ -4,6 +4,10 @@ Libreria di canali di hio: lo stesso nucleo di code senza lock offre simultaneam
 
 La classe statica è determinata alla creazione del canale; gli endpoint possono cambiare direzione con copia zero. I nodi di attesa per sospensione e risveglio sono fissati nel future o nel frame di stack del chiamante; la ricezione e l'invio ordinari non allocano memoria heap.
 
+## Valutazione delle prestazioni
+
+${ ./bench.md }
+
 ## Caratteristiche principali
 
 - Nodi di attesa fissati in stack: `SingleWait` è inline nel nucleo del canale; `WaitNode` è direttamente un campo di `RecvFut` e `SendFut`; sospensione asincrona e blocco condividono la stessa macchina a stati; il percorso di attesa non fa boxing.

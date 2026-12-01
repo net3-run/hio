@@ -4,6 +4,10 @@ hios kanalbibliotek: samma låslösa kökärna tillhandahåller både synkrona o
 
 Den statiska varianten bestäms vid kanalanskapning; ändpunkterna kan byta riktning utan minneskopiering. Väntenoderna för paus och uppväckning fästs i en future eller på anroparens stackram; vanlig sändning och mottagning allokera inget heapminne.
 
+## Prestanda utvärdering
+
+${ ./bench.md }
+
 ## Centrala egenskaper
 
 - Stackfastnätade väntenoder: `SingleWait` är inlinad i kanalkärnan; `WaitNode` fungerar direkt som fält i `RecvFut` och `SendFut`; asynkron paus och synkron paus delar samma tillståndsmaskin; väntpågen kräver ingen boxning.

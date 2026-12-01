@@ -1,21 +1,21 @@
-hio_buf mbulon 7 skenarë të krahasueshëm, me raport mesatar gjeometrik të ngritjes së shpejtësisë ×1.4.
+hio_buf mbulon 7 skenare të krahasueshme, me raport mesatar gjeometrik të shpejtësim ×1.4.
 
-![Raporti mesatar gjeometrik i ngritjes së hio_buf në krahasim me konkurrentët](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Raporti mesatar gjeometrik i shpejtësim i hio_buf në krahasim me konkurentët](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Konkurrenti | Numri i skenarëve | Raporti mesatar gjeometrik i ngritjes së shpejtësisë |
+| Konkurent | Numri i skenareve | Raporti mesatar gjeometrik i shpejtësim |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Mbi 1 do të thotë se hio është më e shpejtë. Detajet janë më poshtë.
+> Mbi 1 do të thotë se hio është më e shpejtë. Detajet më poshtë.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 bërthama
+#### Linux x86_64 · 4 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · 8 bërthama
+#### Linux x86_64 · 8 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · 8 bërthama
+#### Linux x86_64 · 8 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · 4 bërthama
+#### Linux x86_64 · 4 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · 8 bërthama
+#### Linux x86_64 · 8 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 bërthama
+#### Linux aarch64 · 6 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 bërthama
+#### Linux aarch64 · 1 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 bërthama
+#### macOS aarch64 · 12 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · 12 bërthama
+#### macOS aarch64 · 12 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 bërthama
+#### Windows x86_64 · 8 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 bërthama
+#### Windows aarch64 · 8 bërës
 
-Njësia kohë: nanosekonda (ns); Raporti i ngritjes = Koha mesjane e konkurentit / Koha mesjane e hio.
+Njësia e kohës: nanosekonda (ns); raporti i shpejtësim = mediana e kohës së konkurentit / mediana e kohës së hio.
 
-| Skenë | Implementimi më i shpejtë i hio | Koha mesjane e hio | Konkurenti më i mirë | Koha mesjane e konkurentit | Raporti i ngritjes |
+| Skenar | Implementimi më i shpejtë i hio | Koha mediane e hio | Konkurenti më i mirë | Koha mediane e konkurentit | Raporti i shpejtësim |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

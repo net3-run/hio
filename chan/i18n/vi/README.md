@@ -4,6 +4,10 @@ Thư viện kênh của hio: cùng một lõi hàng đợi không khóa đồng 
 
 Loại tĩnh được xác định khi tạo kênh; điểm cuối có thể chuyển hướng mà không sao chép. Nút chờ cho treo và đánh thức được cố định trên future hoặc khung ngăn xếp người gọi; gửi/nhận thường không phân bổ bộ nhớ đống.
 
+## Đánh giá hiệu năng
+
+${ ./bench.md }
+
 ## Đặc điểm cốt lõi
 
 - Nút chờ cố định trên ngăn xếp: `SingleWait` được nhúng nội tuyến trong lõi kênh, `WaitNode` trực tiếp là trường của `RecvFut`, `SendFut`; treo bất đồng bộ và treo chặn dùng chung cùng một máy trạng thái, đường chờ không đóng hộp.

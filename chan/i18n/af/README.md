@@ -4,6 +4,10 @@ hio se kanaalbiblioteek: dieselfde stel ongesperde kwouekerns verskaf tegelyk bl
 
 Statische soorte word by kanaalopbou vasgestel; eindes kan sonder kopiëer omrig word. Gesuspendeerde en wakker word wagknoppies vas in futures of roeperse stakraam vasgepen; normale stuur/ontvang het geen hoop-geheue-allokasie nie.
 
+## Prestasie-evaluering
+
+${ ./bench.md }
+
 ## Kernkenmerke
 
 - Stakraam-vas wagknoppies: `SingleWait` word in die kanaalkern ingeëntegreer; `WaitNode` is direk 'n veld van `RecvFut` en `SendFut`; asinchronie-suspendering en blokkeer-suspendering deel dieselfde stietmasien; wagpaaie word nie verpak nie.

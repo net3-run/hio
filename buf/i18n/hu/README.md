@@ -4,6 +4,10 @@ Az hio futtatórendszer puffer-alaprétege, amely az egy magos eseménykört ill
 
 A bejelelt olvasó-író hívásoknál, amíg a mag a pufert tartja, a felhasználói szint nem hagyhat exkluzív mutatókat; a visszatérés után a pufert eredeti állapotában vissza kell adni. Az `hio_buf` ezeket a kényszereket típusokban rögzíti: a cím az élettartam alatt stabil, a tulajdonjogot egyben átadják majd újraépítik, hiba vagy visszamozgatás esetén sem keletkezik szivárgó elhelyezés.
 
+## Teljesítményértékelés
+
+${ ./bench.md }
+
 ## Főbb jellemzők
 
 - Az átadás nem hagy álelnevet: a token a teljes blokk tulajdonjogát tartja, a kernel használata során nincs lebegő hivatkozás.

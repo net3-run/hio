@@ -4,6 +4,10 @@ Biblioteca de canals de hio: el mateix nucli de cua sense panderes proporciona s
 
 La família estàtica es determina en crear el canal; els extrems es poden canviar de direcció amb còpia zero. Els nodes d'espera per a suspendre i despertar queden fixats en el futur o en el marc de pila del cridador, i la transmissió i recepció normals no assignen memòria de munt.
 
+## Avaluació de rendiment
+
+${ ./bench.md }
+
 ## Característiques principals
 
 - Nodes d'espera fixats a la pila: `SingleWait` s'inlina al nucli del canal; `WaitNode` actua directament com a camp de `RecvFut` i `SendFut`; la suspensió asíncrona i la suspensió bloquejant comparteixen el mateix automa d'estats, i la via d'espera no fa embalatge.

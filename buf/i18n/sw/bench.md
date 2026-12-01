@@ -1,21 +1,21 @@
-hio_buf inashughulikia hali 7 zinazolinganishwa, ikiwa na wastani wa kijometri wa uwiano wa kuongeza kasi wa ×1.4.
+hio_buf inafunika mandhari 7 zinazoweza kulinganishwa, uwiano wa kasi wa wastani wa kijiometri ×1.4.
 
-![Wastani wa kijiometri wa ongezeko la kasi ya hio_buf ikiulinganishwa na wachangi](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Kasi ya wastani wa kijiometri ya hio_buf ikilinganishwa na wasiwa wote](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Bidhaa za washindani | Idadi ya hali | Wastani wa kijometri wa uwiano wa kuongeza kasi |
+| Wasiwa | Idadi ya mandhari | Kasi ya wastani wa kijiometri |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Thamani zilizo kubwa kuliko 1 zinaonyesha kuwa hio ni haraka zaidi. Maelezo ni kama yafuatavyo.
+> Zaidi ya 1 inamaanisha hio ina kasi zaidi. Maelezo yafuatayo.
 
 ### Linux x86_64
 
-#### Linux x86_64 · kiini 4
+#### Linux x86_64 · Viungo 4
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · kiini 8
+#### Linux x86_64 · Viungo 8
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · kiini 8
+#### Linux x86_64 · Viungo 8
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · kiini 4
+#### Linux x86_64 · Viungo 4
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · kiini 8
+#### Linux x86_64 · Viungo 8
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 
 ### Linux aarch64
 
-#### Linux aarch64 · kiini 6
+#### Linux aarch64 · Viungo 6
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · kiini 1
+#### Linux aarch64 · Kiungo 1
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 
 ### macOS aarch64
 
-#### macOS aarch64 · kiini 12
+#### macOS aarch64 · Viungo 12
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · kiini 12
+#### macOS aarch64 · Viungo 12
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 
 ### Windows x86_64
 
-#### Windows x86_64 · kiini 8
+#### Windows x86_64 · Viungo 8
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda
 
 ### Windows aarch64
 
-#### Windows aarch64 · kiini 8
+#### Windows aarch64 · Viungo 8
 
-Kipimo cha muda: nanosekundu (ns); uwiano wa mchapisho = wastani wa kati wa muda wa shindani / wastani wa kati wa muda wa hio.
+Kifungo cha muda: nanosekundi (ns); uwiano wa kasi = muda wa kati wa wasiwa / muda wa kati wa hio.
 
-| Hali | Uteji wa hio wa haraka zaidi | Wastani wa wakati wa hio | Shindani bora zaidi | Wastani wa wakati wa shindani | Uwiano wa kasi |
+| Mandhari | Utekelezeaji wa haraka zaidi wa hio | Muda wa kati wa hio | Wasiwa bora zaidi | Muda wa kati wa wasiwa | Uwiano wa kasi |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

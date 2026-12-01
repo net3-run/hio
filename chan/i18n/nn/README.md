@@ -4,6 +4,10 @@ Kanalbiblioteket til hio: same låselausa køkjerne gir både blokkerande og asy
 
 Statiske smakar fastsetjast ved oppretting av kanalar, og endepunkt kan vendsast med null-kopiering. Ventenodar for pausing og vekking er festesta på framtida eller på kallar-staksrammen, og vanleg sending og mottaking allokerer ikkje stakshuk.
 
+## Ytremåling
+
+${ ./bench.md }
+
 ## Kjerneegenskapar
 
 - Staksfeste ventenodar: `SingleWait` er inline i kanalkjernen, `WaitNode` er direkte eit felt i `RecvFut` og `SendFut`, asynkron pausing og blokkerande pausing delar same tilstandsautomat, ventestigar inneheld ingen boxing.

@@ -1,21 +1,21 @@
-hio_buf tekur til 7 samanburðartilfella, geometrískt meðaltal hraðavækingar ×1,4.
+hio_buf tekur um 7 sambærileg dæmi, geometrískt meðaltalshraðahlutfall ×1,4.
 
-![Geometrískt meðaltal hraðabætra hio_buf miðað við hvern keppanda](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometrískt meðaltalshraðahlutfall hio_buf miðað við hina keppendur](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Keppendur | Fjöldi tilfella | Geometrískt meðaltal hraðavækingar |
+| Keppendur | Fjöldi dæma | Geometrískt meðaltalshraðahlutfall |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Yfir 1 merkir að hio sé hraðvirkara. Nánari upplýsingar hér að neðan.
+> Stærri en 1 táknar að hio sé hraðari. Nánari upplýsingar hér að neðan.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Linux x86_64 · 8 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Linux x86_64 · 8 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Linux x86_64 · 4 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Linux x86_64 · 8 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Linux aarch64 · 6 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 karni
+#### Linux aarch64 · 1 kjarni
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### macOS aarch64 · 12 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### macOS aarch64 · 12 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Windows x86_64 · 8 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / mi�
 
 #### Windows aarch64 · 8 kjarnar
 
-Tímaeining: nánósekúndur (ns); hraðvöxtur = miðgildi samkeppistíma / miðgildi hio tíma.
+Tímaeining: nánómetra (ns); hraðahlutfall = miðgildistími keppenda / miðgildistími hio.
 
-| Atvik | Hraðasta hio-gerð | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðakvæmi |
+| Dæmi | Hraðasta útfærsla hio | Miðgildistími hio | Besti keppandi | Miðgildistími keppenda | Hraðahlutfall |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

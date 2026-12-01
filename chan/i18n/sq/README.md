@@ -4,6 +4,10 @@ Biblioteka e kanaleve hio: një bërthamë e vetme radhësh pa bllokim ofron nj�
 
 Lloji statik përcaktohet në krijimin e kanalit; pikat mund të ndryshojnë drejtim me zero-copy. Nyjet e pritjes për parkim dhe zgjim futen fiks te future ose te steka e thirrësit; dërgimi/pranimi i rregullt nuk shpërndan hapësirë në grumbull.
 
+## Vlerësimi i Përfaqësisë
+
+${ ./bench.md }
+
 ## Karakteristika kryesore
 
 - Nyje e pritjes e fiksuar në stekë: `SingleWait` vendoset inline në bërthamën e kanalit; `WaitNode` shfaqet direkt si fushë e `RecvFut` dhe `SendFut`; parkimi asinkron dhe parkimi bllokues përdorin të njëjtin automat gjendjesh; rruga e pritjes nuk paketon.

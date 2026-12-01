@@ -4,6 +4,10 @@ Leabharlann chanail hio: bidh an aon chridhe ciùba gun-ruis a' toirt seachad ce
 
 Tha an t-seòrsa staitigeach air a dhearbhadh nuair a chruthaichear canal; faodaidh ceanan ath-stiùradh le gluais niallach. Tha nòid fheithidh airson suidhe is àrach air an suidheachadh air aonad àmhadail no fràm-stac an glaochaidh; chan eil gabhail is cur àbhaisteach a' toirt seachad cuimhne-stair.
 
+## Measadh Coileanaidh
+
+${ ./bench.md }
+
 ## Prìomh fheartan
 
 - Nòid fheithidh suidhichte air an stac: tha `SingleWait` air a chur a-steach sa chridhe chanail, tha `WaitNode` a' gabhail pàirt gu dìreach mar fhhaidhle air `RecvFut` is `SendFut`; bidh suidhe asynch is suidhe bhadhach a' roinn an aon fhìor-chlàr staid, chan eil slighe fheithidh a' pacadh.

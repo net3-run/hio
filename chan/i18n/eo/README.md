@@ -4,6 +4,10 @@ La kanala biblioteko de hio: la sama senŝlosa vortuma kerno samtempe provizas b
 
 La statika speco de kanalo decidiĝas je kreado; pintoj povas ŝanĝi direkton sen kopaĵo. Atendantaj nodoj por suspendo kaj veko fiksiĝas aŭ en la estonteco aŭ en la stak-kadro de la vokanto; normala sendo-ricevo ne alocas hejmemoraron.
 
+## Rinda takso
+
+${ ./bench.md }
+
 ## Ĉefaj trajtoj
 
 - Stakfiksitaj atendaj nodoj: `SingleWait` estas enliniita en la kanala kerno; `WaitNode` estas rekta kampo de `RecvFut` kaj `SendFut`; asinkrona suspendo kaj blokanta suspendo kompartas la saman ŝtatemajon; la atendvojo ne skatoligas.

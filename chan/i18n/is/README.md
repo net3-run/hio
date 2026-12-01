@@ -4,6 +4,10 @@ Rásaleið hio: sá sami lóslausi raðakjarni veitir bæði spjaldandi og asynk
 
 Staðbundnar tegundir eru ákvarðaðar við rásasköpun; endapunktir geta verið umbreyttir án afritunar. Bíðhnútar fyrir gáfnun og vakning eru festir í framtíðum eða stackramma köllumanns; venjuleg sendi- og tekuaðgerð skapar enga hýpminni.
 
+## Kúðamát
+
+${ ./bench.md }
+
 ## Lykineigir
 
 - Stackfestir bíðhnútar: `SingleWait` er innskráð í rásakjarnanum; `WaitNode` beint sem reitur í `RecvFut` og `SendFut`; asynkron gáfnun og spjaldandi gáfnun deila sömu stórvél; bíðleið pakkar ekki.

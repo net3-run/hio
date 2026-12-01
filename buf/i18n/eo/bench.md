@@ -1,21 +1,21 @@
-hio_buf kovras 7 kompareblajn scenarojn, la geometria meza akcelproporcio estas ×1.4.
+hio_buf kovras 7 kompareblajn scenarojn, geometria meza akcelproporcio ×1.4.
 
-![Geometria averaĝa akcelproporcio de hio_buf rilate al la diversaj konkuraĵoj](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometria meza akcelproporcio de hio_buf rilate al ĉiu konkurenco](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Konkurenco | Nombro de scenaroj | Geometria meza akcelproporcio |
+| Konkurenco | N-ro de scenaroj | Geometria meza akcelproporcio |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Pligranda ol 1 indikas, ke hio estas pli rapida. Jen la detaloj.
+> Valoro super 1 indikas, ke hio estas pli rapida. Detaloj sube.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 nukleoj
+#### Linux x86_64 · 4 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · 8 nukleoj
+#### Linux x86_64 · 8 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · 8 nukleoj
+#### Linux x86_64 · 8 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · 4 nukleoj
+#### Linux x86_64 · 4 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · 8 nukleoj
+#### Linux x86_64 · 8 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 nukleoj
+#### Linux aarch64 · 6 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 nukleo
+#### Linux aarch64 · 1 kerno
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 nukleoj
+#### macOS aarch64 · 12 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · 12 nukleoj
+#### macOS aarch64 · 12 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 nukleoj
+#### Windows x86_64 · 8 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco /
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 nukleoj
+#### Windows aarch64 · 8 kernoj
 
-Daŭro-unuo: nanosekundo (ns); plirapidigo-faktoro = meza daŭro de konkurenco / meza daŭro de hio.
+Daŭro-unuo: nanosekundoj (ns); akcelproporcio = meza daŭro de konkurenco / meza daŭro de hio.
 
-| Scenaro | Plejrapida hio-realigo | hio meza daŭro | Plejbona konkuranto | Konkuranta meza daŭro | Akcelproporcio |
+| Scenaro | Plej rapida realigo de hio | Meza daŭro de hio | Plej bona konkurenco | Meza daŭro de konkurenco | Akcelproporcio |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

@@ -1,21 +1,21 @@
-hio_buf 7 ta solishtirish mumkin boʻlgan ssenariyni qamrab oladi, geometrik oʻrtacha tezlashish koeffitsienti ×1.4.
+hio_buf 7 ta solishtirish mumkin bo'lgan senariyni qamrab oladi, geometrik o'rtacha tezlashish nisbati ×1.4.
 
-![hio_buf har bir raqobatchiga nisbatan geometrik o'rtacha tezlash nisbati](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf har bir raqobatchiga nisbatan geometrik o'rtacha tezlashish nisbati](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Raqobatchi | Ssenariylar soni | Geometrik oʻrtacha tezlashish koeffitsienti |
+| Raqobatchi | Senariylar soni | Geometrik o'rtacha tezlashish nisbati |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Qiymat 1 dan katta boʻlsa, bu hio tezroq ekanligini anglatadi. Batafsil maʼlumotlar quyida keltirilgan.
+> 1 dan katta qiymat hio tezroq ekanini anglatadi. Batafsil ma'lumotlar quyida keltirilgan.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Linux x86_64 · 8 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Linux x86_64 · 8 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Linux x86_64 · 4 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Linux x86_64 · 8 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Linux aarch64 · 6 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Linux aarch64 · 1 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### macOS aarch64 · 12 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### macOS aarch64 · 12 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Windows x86_64 · 8 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / h
 
 #### Windows aarch64 · 8 yadro
 
-Vaqt oʻlchov birligi: nanosekund (ns); tezlashish = raqobatchi median vaqti / hio median vaqti.
+Sarflangan vaqt birligi: nanosekund (ns); tezlashish nisbati = raqobatchi median vaqti / hio median vaqti.
 
-| Stsenariy | hio ning eng tez implementatsiyasi | hio ning median vaqti | Eng yaxshi raqobatchi | Raqobatchining median vaqti | Tezlanish nisbati |
+| Senariy | hio eng tez amalga oshirish | hio median vaqti | Eng yaxshi raqobatchi | Raqobatchi median vaqti | Tezlashish nisbati |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

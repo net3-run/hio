@@ -4,6 +4,10 @@ hio චැනල් පුස්තකාලය: එකම lock-free රෝ kern
 
 චැනල් එක create කළ විට static flavor නිර්ණය වේ; endpoints zero-copy දිශා මාරු කළ හැක. suspend සහ wake wait nodes future හෝ caller stack frame මත fixed; සාමාන්‍ය send/recv heap memory allocation නොකරයි.
 
+## කාර්යක්ෂමතා ඇගයීම
+
+${ ./bench.md }
+
 ## මූලික ලක්ෂණ
 
 - Stack-fixed wait nodes: `SingleWait` චැනල් kernel එකේ inline, `WaitNode` `RecvFut`/`SendFut` හි direct field; async suspend සහ blocking suspend එකම state machine හරහා, wait path හි boxing නැත.

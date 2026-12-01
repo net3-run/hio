@@ -1,21 +1,21 @@
-hio_buf obejmuje 7 porównywalnych scenariuszy, geometryczna średnia przyspieszenia ×1,4.
+hio_buf obejmuje 7 porównywalnych scenariuszy; średnia geometryczna przyspieszenia ×1,4.
 
-![hio_buf – średnia geometryczna przyspieszenia względem poszczególnych konkurentów](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Średnia geometryczna przyspieszenia hio_buf w porównaniu z konkurencją](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Konkurent | Liczba scenariuszy | Geometryczna średnia przyspieszenia |
+| Konkurencja | Liczba scenariuszy | Średnia geometryczna przyspieszenia |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Wartość większa niż 1 oznacza, że hio jest szybsze. Szczegóły poniżej.
+> Wartość większa niż 1 oznacza, że hio działa szybciej. Szczegóły poniżej.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 rdzenie
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Linux x86_64 · 8 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Linux x86_64 · 8 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Linux x86_64 · 4 rdzenie
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Linux x86_64 · 8 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Linux aarch64 · 6 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Linux aarch64 · 1 rdzeń
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### macOS aarch64 · 12 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### macOS aarch64 · 12 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Windows x86_64 · 8 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu
 
 #### Windows aarch64 · 8 rdzeni
 
-Jednostka czasu: nanosekundy (ns); współczynnik przyspieszenia = mediana czasu konkurencji / mediana czasu hio.
+Jednostka czasu: nanosekundy (ns); przyspieszenie = mediana czasu konkurencji / mediana czasu hio.
 
-| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepszy konkurent | Mediana czasu konkurenta | Przyspieszenie |
+| Scenariusz | Najszybsza implementacja hio | Mediana czasu hio | Najlepsza konkurencja | Mediana czasu konkurencji | Przyspieszenie |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

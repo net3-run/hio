@@ -4,6 +4,10 @@ hio kanal-liburuketa: lokoa gabako ilara-nukle berean blokeante eta asinkrono mu
 
 Kanal sortzen denean estatu estatikoak finkatzen dira; muturrak zero-kopia aldatu ditzakete. Geldiarazte eta abiarazte itxaroten nodoak etorkizunean edo deialariaren stack-eremuan finkatzen dira; normalduko bidatzeak eta jasotzeak ez du pila memoriarik eskuratzen.
 
+## Errendimenduaren ebaluazioa
+
+${ ./bench.md }
+
 ## Ezaugarri nagusiak
 
 - Stack finko itxaroten nodoak: `SingleWait` kanal nuklean inlinituta dago, `WaitNode` zuzenean `RecvFut` eta `SendFut` eremu gisa; asinkrono geldiarazteak eta blokeante geldiarazteak estatu-makina bera partekatzen dute, itxaroten bideak ez du kaxaxirik.

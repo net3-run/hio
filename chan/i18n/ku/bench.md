@@ -1,8 +1,8 @@
-hio_chan 36 senaryoyên berhevkirbarî dihewîne, rêjeya leza navîna geometerîk ×0.8.
+hio_chan 36 senaryoyên berhevdarî digire, rêjeya bilevkirina navînîya geometryk ×0.8.
 
-![Rêjeya leza navîna geometerîka hio_chan li hember hemû rakirvan](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![Rêjeya bilevkirina navînîya geometryk a hio_chan li hember her berhevkarê](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
 
-| Rakirvan | Hejmara senaryo | Rêjeya leza navîna geometerîk |
+| Berhevkar | Hejmara senaryoyan | Rêjeya bilevkirina navînîya geometryk |
 | --- | ---: | ---: |
 | tokio | 4 | 1.3 |
 | std | 3 | 0.8 |
@@ -11,15 +11,15 @@ hio_chan 36 senaryoyên berhevkirbarî dihewîne, rêjeya leza navîna geometer�
 | crossbeam | 21 | 0.7 |
 | flume | 5 | 0.6 |
 
-> Ji 1 mezintir nîşan dide ku hio bileztir e. Detayên jêr wiha ne.
+> Ji 1 mezintir nîşan dide ku hio bilevtir e. Hûrgulên jêr.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 çekirêk
+#### Linux x86_64 · 4 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 55.2 | crossfire | 37.6 | 0.7 |
 | chan/mpmc16_b100 | hio-chan | 264.1 | crossfire | 273.6 | 1 |
@@ -65,11 +65,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 | chan/spsc_unbounded | hio-chan | 13.1 | kanal | 33.3 | 2.5 |
 | chan/wg10k | hio-chan-inline | 94,000.2 | crossfire-inline | 135,719.9 | 1.4 |
 
-#### Linux x86_64 · 8 çekirêk
+#### Linux x86_64 · 8 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 31.9 | crossfire | 25 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 230.3 | kanal | 178.1 | 0.8 |
@@ -106,11 +106,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 | chan/spsc_unbounded | hio-chan | 17.1 | kanal | 19.3 | 1.1 |
 | chan/wg10k | hio-chan-inline | 55,191 | crossfire-inline | 57,493.3 | 1 |
 
-#### Linux x86_64 · 8 çekirêk
+#### Linux x86_64 · 8 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 136.7 | crossfire | 30.3 | 0.2 |
 | chan/mpmc16_b100 | hio-chan | 1,037,804.2 | kanal | 129.6 | 0 |
@@ -156,11 +156,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 | chan/spsc_unbounded | hio-chan | 12.8 | kanal | 31.7 | 2.5 |
 | chan/wg10k | hio-chan-inline | 60,403.5 | crossfire-inline | 61,401.4 | 1 |
 
-#### Linux x86_64 · 4 çekirêk
+#### Linux x86_64 · 4 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 27.6 | crossfire | 22.7 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 53.2 | crossfire | 20.6 | 0.4 |
@@ -197,11 +197,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 | chan/spsc_unbounded | hio-chan | 15.2 | kanal | 20.5 | 1.4 |
 | chan/wg10k | hio-chan-inline | 52,400.2 | crossfire-inline | 55,482.8 | 1.1 |
 
-#### Linux x86_64 · 8 çekirêk
+#### Linux x86_64 · 8 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 32.6 | crossfire | 24.9 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 219.5 | crossfire | 167.3 | 0.8 |
@@ -240,11 +240,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 çekirêk
+#### Linux aarch64 · 6 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 86.6 | crossfire | 34.1 | 0.4 |
 | chan/mpmc16_b100 | hio-chan | 360.1 | crossbeam | 114.8 | 0.3 |
@@ -290,11 +290,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 | chan/spsc_unbounded | hio-chan | 38.8 | crossfire | 49.7 | 1.3 |
 | chan/wg10k | hio-chan-inline | 80,195.3 | crossfire-inline | 100,849.6 | 1.3 |
 
-#### Linux aarch64 · 1 çekirêk
+#### Linux aarch64 · 1 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 302.6 | crossfire | 191.7 | 0.6 |
 | chan/mpmc16_b100 | hio-chan | 4,072.8 | flume | 2,707.8 | 0.7 |
@@ -342,11 +342,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 çekirêk
+#### macOS aarch64 · 12 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 16.4 | crossfire | 14 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 72.9 | crossbeam | 41 | 0.6 |
@@ -383,11 +383,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 | chan/spsc_unbounded | hio-chan | 7.6 | crossbeam | 9.2 | 1.2 |
 | chan/wg10k | hio-chan-inline | 36,190.3 | crossfire-inline | 35,673.5 | 1 |
 
-#### macOS aarch64 · 12 çekirêk
+#### macOS aarch64 · 12 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 18.2 | crossfire | 14.1 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 69.8 | crossbeam | 44.7 | 0.6 |
@@ -435,11 +435,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 çekirêk
+#### Windows x86_64 · 8 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 35.6 | crossfire | 32.1 | 0.9 |
 | chan/mpmc16_b100 | hio-chan | 28.6 | crossfire | 35.4 | 1.2 |
@@ -487,11 +487,11 @@ Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya na
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 çekirêk
+#### Windows aarch64 · 8 çekere
 
-Yekeya dema barkêşê: nanosekond (ns); rêjeya lezgîn = dema barkêşê ya navîn a rakîb / dema barkêşê ya navîn a hio.
+Yekeya dema pêwîst: naneçirke (ns); rêjeya bilevkirinê = dema navendî ya berhevkar / dema navendî ya hio.
 
-| Senaryo | Berçavkirina herî lezgîn a hio | Dema barkêşê ya navîn a hio | Rakîba herî baş | Dema barkêşê ya navîn a rakîb | Rêjeya lezgîn |
+| Senaryo | Cûdahîkirina herî bilev a hio | Dema navendî ya hio | Berhevkarê herî baş | Dema navendî ya berhevkar | Rêjeya bilevkirinê |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 199.6 | crossfire | 136.2 | 0.7 |
 | chan/mpmc16_b100 | hio-chan | 77.1 | crossbeam | 99.1 | 1.3 |

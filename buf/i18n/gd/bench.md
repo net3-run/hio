@@ -1,21 +1,21 @@
-Tha hio_buf a' còmhdach 7 sealladh coimeasach, cuàire luathachaidh geoimeatrach ×1.4.
+Tha hio_buf a' còmhdach 7 sgeama coimeasail, luathachadh meadhanach gheoimeatrach ×1.4.
 
-![Meadhan geoimeatrach luathachaidh hio_buf an coimeas ri g coinneachadair](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Luathachadh meadhanach gheoimeatrach hio_buf an coimeas ri gach farpaisiche](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Farcas | Àireamh de sheallaidhean | Cuàire luathachaidh geoimeatrach |
+| Farpaisiche | Àireamh sgeama | Luathachadh meadhanach gheoimeatrach |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Ma tha e nas motha na 1, 's e sin gu bheil hio nas luaithe. Mion-fhiosrachadh mar a leanas.
+> Tha barrachd air 1 a' ciallachadh gu bheil hio nas luaithe. Seo na mion-fhiosrachadh a leanas.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 cridheachan
+#### Linux x86_64 · 4 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · 8 cridheachan
+#### Linux x86_64 · 8 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · 8 cridheachan
+#### Linux x86_64 · 8 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · 4 cridheachan
+#### Linux x86_64 · 4 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · 8 cridheachan
+#### Linux x86_64 · 8 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 cridheachan
+#### Linux aarch64 · 6 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 cridhe
+#### Linux aarch64 · 1 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 cridheachan
+#### macOS aarch64 · 12 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · 12 cridheachan
+#### macOS aarch64 · 12 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 cridheachan
+#### Windows x86_64 · 8 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpai
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 cridheachan
+#### Windows aarch64 · 8 chruaig
 
-Aonad ùine-ruith: nano-dhiogan (ns); co-luaths = meadhan-ùine-ruith nan farpaisich / meadhan-ùine-ruith hio.
+Aonad ùine: niolasan (ns); luathachadh = ùine meadhanach an farpaisich / ùine meadhanach hio.
 
-| Sginearaidh | An realachadh as luaithe de hio | Tìma mheadhainn hio | An farpais as fheàrr | Tìma mheadhainn na farpais | Co-mheas luathachaidh |
+| Sgeama | Implan as luaithe aig hio | Ùine meadhanach hio | Farpaisiche as fheàrr | Ùine meadhanach farpaisich | Luathachadh |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

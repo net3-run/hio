@@ -4,6 +4,10 @@ Libreriya ng channel ng hio: ang iisang lock-free queue kernel na parehong nagla
 
 Kinukumpirma ang static flavor noong paglikha ng channel; maaaring i-reorient ang mga endpoint nang walang copy. Nakapin sa future o sa caller's stack frame ang mga wait node para sa suspension at wakeup; walang heap allocation sa karaniwang send/recv.
 
+## Pagsusuri sa Pagganap
+
+${ ./bench.md }
+
 ## Mga Pangunahing Katangian
 
 - Stack-pinned wait node: ang `SingleWait` ay inline sa loob ng channel kernel, ang `WaitNode` ay direktang field ng `RecvFut` at `SendFut`, ang async suspension at blocking suspension ay nagbabahagi ng iisang state machine, walang boxing sa wait path.

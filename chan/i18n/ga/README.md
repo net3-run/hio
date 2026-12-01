@@ -4,6 +4,10 @@ Leabharlann ceantail hio: soláthraíonn an t-inniún cuirte gan chlúdaigh céa
 
 Sonraítear an cineál staiticiúil ag cruthú ceantail; is féidir ceithrephointí a threosúr gan aon chor. Cinnítear nóid fanachta ar shos agus asuiscíonn ar an todhchaí nó ar fhraimh staca an glaoithora; ní dhéanann seoladh/glacadh coitianta aonchor cuimhne grádáin.
 
+## Meabhrú Feidhmíochta
+
+${ ./bench.md }
+
 ## Príomhghnéithe
 
 - Nóid fanachta staca-pinn: cinnítear `SingleWait` san inniún ceantail, is minic `WaitNode` mar fhíléad díreach ar `RecvFut` agus `SendFut`; roinneann sos asinchrónach agus sos blocálach an t-áileán stáit céanna; ní chlúdaítear an cosán fanachta.

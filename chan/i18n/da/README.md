@@ -4,6 +4,10 @@ hios kanalbibliotek: Én og samme låsfrie kø-kern understøtter både blokære
 
 Kanalerne fastlægger statisk variant ved oprettelse; endepunkter kan skifte retning uden kopi. Ventenoder for suspendering og opvågning er fastgjort i en future eller kallerens stackramme; almindelig send/modtag-allokation allokere ingen heap-hukommelse.
 
+## Ydeevnemåling
+
+${ ./bench.md }
+
 ## Kerneegenskaber
 
 - Stack-fastnævede ventenoder: `SingleWait` er indlejret i kanal-kernen, `WaitNode` er direkte felt i `RecvFut` og `SendFut`; asynkron og blokærende suspendering deler samme tilstandsmaskine; ventestien allokere ingen boksning.

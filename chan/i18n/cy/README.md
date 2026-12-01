@@ -4,6 +4,10 @@ Llyfrgell sianeli hio: mae un set o gannu ciaw heb lwc yn darparu terfynau blocy
 
 Mae math statig y sianel yn cael ei bennu ar ei chreu; mae terfynau'n gallu newid cyfeiriad heb gopi. Mae nodi aros atal a deffro wedi'u seilio ar y dyfodol neu ar ffram stach y galwyydd; nid yw anfon a derbyn arferol yn dosbarthu cof tynnu.
 
+## Arholiad Perfformiad
+
+${ ./bench.md }
+
 ## Nodweddion craidd
 
 - Nodi aros sefydlog ar y stach: mae `SingleWait` wedi'i fewnosod yn gannu craidd y sianel; mae `WaitNode` yn cael ei ddefnyddio'n uniongyrchol fel maes ar `RecvFut` a `SendFut`; mae atal asyncron a blocyddol yn rhannu'r un peiriant cyflwr; nid yw llwybr aros yn pacio.

@@ -4,6 +4,10 @@ Knižnica kanálov hio: to isté jadro fronty bez zámkov poskytuje súčasne bl
 
 Statický variant kanála sa určuje pri jeho vytvorení a koncové body možno prepínať medzi režimami bez kopírovania. Čakacie uzly pre pozastavenie a prebudenie sú upevnené v objekte future alebo v zásobníkovom rámci volajúceho, takže bežné odosielanie a prijímanie nealokuje pamäť na halde.
 
+## Vyhodnotenie výkonu
+
+${ ./bench.md }
+
 ## Hlavné vlastnosti
 
 - Čakacie uzly fixované v zásobníku: `SingleWait` je vložený priamo do jadra kanála, `WaitNode` je priamo poľom štruktúr `RecvFut` a `SendFut`; asynchrónne a blokujúce pozastavenie zdieľajú ten istý stavový automat a cesta čakania nevyžaduje boxovanie.

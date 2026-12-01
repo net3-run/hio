@@ -4,6 +4,10 @@
 
 ቻናል ሲፈጠር static flavor ይገለጻል፣ endpoint zero-copy በመጠቀም አቅጣጤ መቀየር ይችላል። suspend እና wakeup የሚጠብቁ ነጥብ ነገሮች በfuture ወይም በcaller stack frame ላይ ይጣጠፋሉ፣ የተለመደ send/recv heap memory አያደስጥም።
 
+## የፍጥነት ፈተና
+
+${ ./bench.md }
+
 ## ግላባ ገለጽ ውጤቶች
 
 - Stack-fixed ጠብቅ ነጥብ፡ `SingleWait` በቻናል ኒከል ውስጥ inline ነው፣ `WaitNode` በቀጥታ `RecvFut`፣ `SendFut` fields እንደ ፊልድ ይገኛል፣ async suspend ከblocking suspend አንድ status machine ይጋራሉ፣ waiting path ዘወትር box አይጠቀምም።

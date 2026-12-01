@@ -4,6 +4,10 @@ Kanalska knjižnica hio: ista jezgra bez-zaključavanja reda istovremeno nudi bl
 
 Vrsta se statički određuje pri stvaranju kanala, a krajevi se mogu preusmjeriti bez kopiranja. Čvorovi čekanja za obustavu i buđenje fiksirani su u futureu ili okviru pozivnika, a uobičajena slanje i primanje ne alociraju ništa na heapu.
 
+## Procjena performansi
+
+${ ./bench.md }
+
 ## Ključne značajke
 
 - Čvorovi čekanja fiksirani na stacku: `SingleWait` inliniran je u jezgru kanala, `WaitNode` izravno je polje `RecvFut`a i `SendFut`a, asinkrona i blokirajuća obustava dijele isti automata stanja, a putanja čekanja ne koristi boxing.

@@ -1,21 +1,21 @@
-hio_buf mencakup 7 skenario yang dapat dibandingkan, dengan percepatan rata-rata geometrik sebesar ×1.4。
+hio_buf mencakup 7 skenario yang dapat dibandingkan, rasio percepatan rata-rata geometris ×1,4.
 
-![Rasio percepatan rata-rata geometris hio_buf terhadap masing-masing pesaing](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Rasio percepatan rata-rata geometris hio_buf relatif terhadap masing-masing kompetitor](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Produk pesaing | Jumlah skenario | Percepatan rata-rata geometrik |
+| Kompetitor | Jumlah skenario | Rasio percepatan rata-rata geometris |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Nilai lebih dari 1 menunjukkan bahwa hio lebih cepat. Rinciannya sebagai berikut.
+> Nilai lebih dari 1 berarti hio lebih cepat. Rincian sebagai berikut.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 core
+#### Linux x86_64 · 4 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · 8 core
+#### Linux x86_64 · 8 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · 8 core
+#### Linux x86_64 · 8 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · 4 core
+#### Linux x86_64 · 4 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · 8 core
+#### Linux x86_64 · 8 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 core
+#### Linux aarch64 · 6 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 core
+#### Linux aarch64 · 1 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 core
+#### macOS aarch64 · 12 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · 12 core
+#### macOS aarch64 · 12 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 core
+#### Windows x86_64 · 8 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu me
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 core
+#### Windows aarch64 · 8 inti
 
-Satuan waktu: nanosekon (ns); rasio akselerasi = waktu median pesaing / waktu median hio.
+Satuan waktu: nanodetik (ns); rasio percepatan = waktu median kompetitor / waktu median hio.
 
-| Skenario | Implementasi hio tercepat | Durasi median hio | Kompetitor terbaik | Durasi median kompetitor | Rasio percepatan |
+| Skenario | Implementasi tercepat hio | Waktu median hio | Kompetitor terbaik | Waktu median kompetitor | Rasio percepatan |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

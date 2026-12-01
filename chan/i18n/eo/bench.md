@@ -1,8 +1,8 @@
-hio_chan kovras 36 kompareblajn scenarojn; la geometria meza akcelratio estas ×0,8.
+hio_chan kovras 36 kompareblajn scenarojn; la geometria meza akzelerfaktoro estas ×0.8.
 
-![Geometria meza akcelratio de hio_chan rilate al ĉiu konkuranto](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![Geometria meza akzelerfaktoro de hio_chan rilate al la diversaj konkurencoj](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
 
-| Konkuranto | Nombro de scenaroj | Geometria meza akcelratio |
+| Konkurenco | Nombro da scenaroj | Geometria meza akzelerfaktoro |
 | --- | ---: | ---: |
 | tokio | 4 | 1.3 |
 | std | 3 | 0.8 |
@@ -11,15 +11,15 @@ hio_chan kovras 36 kompareblajn scenarojn; la geometria meza akcelratio estas ×
 | crossbeam | 21 | 0.7 |
 | flume | 5 | 0.6 |
 
-> Super 1 indikas, ke hio estas pli rapida. Detaloj jenaj:
+> Valoro super 1 indikas, ke hio estas pli rapida. Jen la detaloj.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 55.2 | crossfire | 37.6 | 0.7 |
 | chan/mpmc16_b100 | hio-chan | 264.1 | crossfire | 273.6 | 1 |
@@ -67,9 +67,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Linux x86_64 · 8 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 31.9 | crossfire | 25 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 230.3 | kanal | 178.1 | 0.8 |
@@ -108,9 +108,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Linux x86_64 · 8 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 136.7 | crossfire | 30.3 | 0.2 |
 | chan/mpmc16_b100 | hio-chan | 1,037,804.2 | kanal | 129.6 | 0 |
@@ -158,9 +158,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Linux x86_64 · 4 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 27.6 | crossfire | 22.7 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 53.2 | crossfire | 20.6 | 0.4 |
@@ -199,9 +199,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Linux x86_64 · 8 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 32.6 | crossfire | 24.9 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 219.5 | crossfire | 167.3 | 0.8 |
@@ -242,9 +242,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Linux aarch64 · 6 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 86.6 | crossfire | 34.1 | 0.4 |
 | chan/mpmc16_b100 | hio-chan | 360.1 | crossbeam | 114.8 | 0.3 |
@@ -292,9 +292,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Linux aarch64 · 1 kerno
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 302.6 | crossfire | 191.7 | 0.6 |
 | chan/mpmc16_b100 | hio-chan | 4,072.8 | flume | 2,707.8 | 0.7 |
@@ -344,9 +344,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### macOS aarch64 · 12 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 16.4 | crossfire | 14 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 72.9 | crossbeam | 41 | 0.6 |
@@ -385,9 +385,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### macOS aarch64 · 12 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 18.2 | crossfire | 14.1 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 69.8 | crossbeam | 44.7 | 0.6 |
@@ -437,9 +437,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Windows x86_64 · 8 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 35.6 | crossfire | 32.1 | 0.9 |
 | chan/mpmc16_b100 | hio-chan | 28.6 | crossfire | 35.4 | 1.2 |
@@ -489,9 +489,9 @@ Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo
 
 #### Windows aarch64 · 8 kernoj
 
-Tempounuo: nanosekundoj (ns); akcelratio = meza tempo de konkuranto / meza tempo de hio.
+Unuo de daŭro: nanosekundoj (ns); akzelerfaktoro = mediana daŭro de la konkurenco / mediana daŭro de hio.
 
-| Scenaro | Plej rapida hio-impligo | Meza tempo de hio | Plej bona konkuranto | Meza tempo de konkuranto | Akcelratio |
+| Scenaro | Plej rapida implemento de hio | Mediana daŭro de hio | Plej bona konkurenco | Mediana daŭro de la konkurenco | Akzelerfaktoro |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 199.6 | crossfire | 136.2 | 0.7 |
 | chan/mpmc16_b100 | hio-chan | 77.1 | crossbeam | 99.1 | 1.3 |

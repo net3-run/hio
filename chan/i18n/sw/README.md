@@ -4,6 +4,10 @@ Kituo cha mchanganyiko cha hio: kiini kimoja cha mfululizo usio na kufungwa kina
 
 Aina ya static inatathminiwa wakati mchanganyiko unatengenezwa; tamshi zinaweza kubadilisha mwelekeo bila ukopeshaji. Nodi za kusubiri za kukodishwa na kuwasishwa zimeshikiliwa kwenye future au frimu ya stack ya mkaraba; mzunguko wa kawaida wa kutuma na kupokea hujenga kumbukumbu ya heap.
 
+## Tathmini ya Uendeshaji
+
+${ ./bench.md }
+
 ## Sifa za msingi
 
 - Nodi za kusubiri zilizoshikiliwa kwenye stack: `SingleWait` inawekwa ndani ya kiini cha mchanganyiko, `WaitNode` inatumika moja kwa moja kama field ya `RecvFut` na `SendFut`, kukodishwa kwa asynkroni na kwa kublokeshwa zinashiriki mashine ya hali moja, njia ya kusubiri haitumii boxing.

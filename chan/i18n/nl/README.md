@@ -4,6 +4,10 @@ De channel-bibliotheek van hio: één enkele lock-free queue-kern die zowel blok
 
 Bij het aanmaken van een kanaal wordt het statische type vastgesteld; eindpunten kunnen met nul-kopie van richting wisselen. Wacht-nodes voor suspenderen en wakkeren zijn vastgelegd in een future of op de roepende stackframe, en normale verzendingen en ontvangsten alloceren geen heap-geheugen.
 
+## Prestatiemeting
+
+${ ./bench.md }
+
 ## Kenmerken
 
 - Stack-vaste wacht-nodes: `SingleWait` is inline in de kanaalkern ingebed, `WaitNode` fungeert direct als veld van `RecvFut` en `SendFut`, asynchrone en blokkerende suspensie delen dezelfde toestatemachine, de wachtpaad boxt niet.

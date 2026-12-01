@@ -4,6 +4,10 @@ hio kanallari kutubxonasi: bir xil yoki-eksiz navbat yadrosi bir vaqtda bloklash
 
 Kanal yaratilganda statik tur belgilanadi, endpointlar nol nusxalash bilan yoʻnalishini oʻzgartiradi. Turgʻuzish va uygʻotish uchun kutish tuzilishlari Future yoki chaqiruvchi stek framerida qatʼiy oʻrnatiladi, oddiy yuborish/qabul qilishda toʻrt xotira ajratilmaydi.
 
+## Ishlash samaradorligi baholash
+
+${ ./bench.md }
+
 ## Asosiy xususiyatlar
 
 - Stekda qatʼiy oʻrnatilgan kutish tuzilishlari: `SingleWait` kanal yadrosiga kirli joylashtirilgan, `WaitNode` toʻgʻridan-toʻgʻri `RecvFut` va `SendFut` maydonlari sifatida ishlatiladi, asinxron turgʻuzish va bloklashuvchi turgʻuzish bir xil holat mashinasini ulashadi, kutish yoʻli qutiqa qilinmaydi.

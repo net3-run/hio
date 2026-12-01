@@ -4,6 +4,10 @@ Tabaqa bingehîn a buffer a runtime-a hio; ji bo xulka bûyeran bi hîle-yek ve 
 
 Dema xwendin-şîrandina tam-bûyî de, kernel bufferê xwe de digire, rewşa bikarhênerî nikare nîşanek serxwebir bîhêle; piştî vegerê buffer divê bi awayekî ne-guherandî were xestekirin. `hio_buf` van sînorkirinan di cûreyî de sabît dike: adresa di demjî de aram dimîne, xwedîcarî bi tevahî tê dayîn û careke din tê avakirin; ne serkeftinê ne jî bê-karhatin alokirinê winda dike.
 
+## Nirxandina Performansê
+
+${ ./bench.md }
+
 ## Taybetmendiyên bingehîn
 
 - Danûstandin bê-alias: token xwedîyariya tevahî digire, dema kernek bikar tîne referansên lenger tune ne.

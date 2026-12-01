@@ -4,6 +4,10 @@
 
 คำสั่ง read/write แบบ completion ระหว่างที่ kernel ถือบัฟเฟอร์อยู่ ฝั่ง user-space ไม่สามารถทิ้ง exclusive pointer ไว้ได้ และเมื่อกลับคืนมาแล้วบัฟเฟอร์ต้องส่งคืนในสภาพเดิม `hio_buf` คอยน์ constraint เหล่านี้เป็น type: ที่อยู่ (address) เสถียรตลอด lifecycle, ownership ส่งมอบเป็นก้อนแล้ว reconstruct ใหม่, การ fail หรือ cancel ไม่ leak allocation
 
+## การประเมินประสิทธิภาพ
+
+${ ./bench.md }
+
 ## คุณสมบัติหลัก
 
 - การส่งมอบไม่เหลือ alias: token ถือ ownership ของ block ทั้งก้อน ระหว่างที่ kernel ใช้งานไม่มี dangling reference.

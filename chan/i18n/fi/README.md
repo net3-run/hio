@@ -4,6 +4,10 @@ hio-kanavakirjasto: sama lukollonvapaa jonoydin tarjoaa sekä estäviä että as
 
 Kanaavan luonnissa määritetään staattinen tyyppi, ja päätepisteet voidaan kääntää suuntaa nollakopioinnilla. Pysähdys- ja herätysodotuspisteet on kiinnitetty joko futureen tai kutsujan pinopariskeluun, ja tavallinen lähettys ja vastaanotto eivät varaa kerrosmuistia.
 
+## Suorituskykyarviointi
+
+${ ./bench.md }
+
 ## Keskeiset ominaisuudet
 
 - Pinokiinnitty odotuspisteet: `SingleWait` on upoitettu kanavaydymen sisään, `WaitNode` toimii suoraan `RecvFut`:n ja `SendFut`:n kenttänä, asynkroninen pysähdys ja estävä pysähdys käyttävät samaa tilakonetta, ja odotuspolku ei laadita.

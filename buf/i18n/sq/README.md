@@ -4,6 +4,10 @@ Shtresa bazë e buferit për kohëzgjatjen hio, ofron ruajtje të përputhur, pa
 
 Thirrjet e leximit/shkrimit në stil përfundues, gjatë kohës kur bërthama mban buferin, gjendja e përdoruesit nuk mund të lëjë tregues të ekskluziv, dhe pas kthimit buferi duhet të dorëzohet natyralisht. `hio_buf` i ngriton këto kufizime në lloje: adresa mbetet e qëndrueshme gjatë ciklit të jetës, prania dorëzohet e tërë dhe rindërritet, dështimet ose anulimet nuk lëshojnë ndarje.
 
+## Vlerësimi i performancës
+
+${ ./bench.md }
+
 ## Veçori thelbësore
 
 - Dorëzimi nuk lë alias: token-i mban pronësinë e tërë bllokit, gjatë përdorimit nga kerneli nuk ka referenca të varura (dangling).

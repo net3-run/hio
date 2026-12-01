@@ -4,6 +4,10 @@ Biblioteka kanałów hio: ten sam rdzeń bezzamkowej kolejki udostępnia jednocz
 
 Statyczny wariant jest ustalany w momencie tworzenia kanału; końcówki mogą zmieniać kierunek zero-copy. Węzły oczekujące na zawieszenie i wybudzenie są zamocowane w future lub na ramce stosu wołającego; zwykła transmisja nie alokuje pamięci dynamicznej.
 
+## Test wydajności
+
+${ ./bench.md }
+
 ## Kluczowe cechy
 
 - Węzły oczekujące zamocowane na stosie: `SingleWait` jest wstrzyknięte inline w rdzeń kanału, `WaitNode` stanowi bezpośrednio pole `RecvFut` i `SendFut`; zawieszenie asynchroniczne i blokowe współdzielą tę samą maszynę stanów, ścieżka oczekiwania nie wykonuje opakowania (boxing).

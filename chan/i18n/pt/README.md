@@ -4,6 +4,10 @@ Biblioteca de canais do hio: o mesmo núcleo de fila sem bloqueio fornece simult
 
 O tipo estático é determinado na criação do canal; os endpoints podem ser convertidos com cópia zero. Os nós de espera para suspensão e despertar ficam fixados no futuro ou no quadro de pilha do chamador; a transmissão e recepção regulares não alocam memória em heap.
 
+## Avaliação de Desempenho
+
+${ ./bench.md }
+
 ## Características principais
 
 - Nós de espera fixados na pilha: `SingleWait` é inlineado no núcleo do canal; `WaitNode` atua diretamente como campo de `RecvFut` e `SendFut`; a suspensão assíncrona e a suspensão bloqueante compartilham o mesmo conjunto de máquina de estados, e o caminho de espera não faz boxing.

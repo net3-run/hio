@@ -1,21 +1,21 @@
-hio_buf acoperă 7 scenarii comparabile, cu un factor mediu geometric de accelerare de ×1.4.
+hio_buf acoperă 7 scenarii comparabile, cu un factor mediu geometric de accelerare de ×1,4.
 
-![Media geometrică a factorului de accelerație al hio_buf comparativ cu produsele concurente](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Factorul mediu geometric de accelerare al hio_buf față de fiecare concurent](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Competitor | Număr de scenarii | Factor mediu geometric de accelerare |
+| Concurent | Nr. de scenarii | Factor mediu geometric de accelerare |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> O valoare mai mare decât 1 indică faptul că hio este mai rapid. Detaliile sunt prezentate mai jos.
+> Valori mai mari decât 1 indică o viteză superioară a lui hio. Detalii mai jos.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Linux x86_64 · 8 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Linux x86_64 · 8 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Linux x86_64 · 4 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Linux x86_64 · 8 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Linux aarch64 · 6 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Linux aarch64 · 1 nucleu
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### macOS aarch64 · 12 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### macOS aarch64 · 12 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Windows x86_64 · 8 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană 
 
 #### Windows aarch64 · 8 nuclee
 
-Unitatea de durată: nanosecunde (ns); factorul de accelerare = durata mediană a concurentului / durata mediană a hio.
+Unitatea de timp: nanosecunde (ns); factor de accelerare = timpul median al concurentului / timpul median al hio.
 
-| Scenariu | Cea mai rapidă implementare hio | Mediana duratei hio | Cel mai bun competitor | Mediana duratei competitor | Raport de accelerare |
+| Scenariu | Cea mai rapidă implementare hio | Timpul median al hio | Cel mai bun concurent | Timpul median al concurentului | Factor de accelerare |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

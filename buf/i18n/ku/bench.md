@@ -1,21 +1,21 @@
-hio_buf 7 senaryoyên berhevkirinê dihewîne, navînê geometrîkî yê lezbûnê ×1.4 e.
+hio_buf 7 senaryoyên berawirdkirinê vedigire, navîna geometîk a lezgînê ×1.4.
 
-![Rêjeya bilestkbûna navîna geometrîk a hio_buf li hember her yek ji pesnbazan](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Navîna geometîk a lezgîna hio_buf li hember her rakîbek](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Rekabetker | Hejmara senaryoyan | Navînê geometrîkî yê lezbûnê |
+| Rakîb | Hejmara senaryoyan | Navîna geometîk a lezgînê |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Ji 1 mezintir nîşan dide ku hio zûtir e. Hûrgelî jî wiha ne.
+> Mezintirî 1 tê wê wateyê ku hio zûtir e. Detay ev in.
 
 ### Linux x86_64
 
-#### Linux x86_64 · 4 nuk
+#### Linux x86_64 · 4 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -29,11 +29,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 | buf/pool_64k | hio-pool | 36.1 | - | - | - |
 | buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
 
-#### Linux x86_64 · 8 nuk
+#### Linux x86_64 · 8 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -47,11 +47,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
-#### Linux x86_64 · 8 nuk
+#### Linux x86_64 · 8 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -65,11 +65,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 | buf/pool_64k | hio-pool | 42.5 | - | - | - |
 | buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
 
-#### Linux x86_64 · 4 nuk
+#### Linux x86_64 · 4 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -83,11 +83,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 | buf/pool_64k | hio-pool | 32 | - | - | - |
 | buf/split_view | hio-local | 5 | bytes | 22 | 4.4 |
 
-#### Linux x86_64 · 8 nuk
+#### Linux x86_64 · 8 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -103,11 +103,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 
 ### Linux aarch64
 
-#### Linux aarch64 · 6 nuk
+#### Linux aarch64 · 6 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -121,11 +121,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 | buf/pool_64k | hio-pool | 41.8 | - | - | - |
 | buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
-#### Linux aarch64 · 1 nuk
+#### Linux aarch64 · 1 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -141,11 +141,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 
 ### macOS aarch64
 
-#### macOS aarch64 · 12 nuk
+#### macOS aarch64 · 12 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -159,11 +159,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 | buf/pool_64k | hio-pool | 10 | - | - | - |
 | buf/split_view | hio-local | 3.8 | bytes | 4.7 | 1.2 |
 
-#### macOS aarch64 · 12 nuk
+#### macOS aarch64 · 12 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -179,11 +179,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 
 ### Windows x86_64
 
-#### Windows x86_64 · 8 nuk
+#### Windows x86_64 · 8 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -199,11 +199,11 @@ Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana
 
 ### Windows aarch64
 
-#### Windows aarch64 · 8 nuk
+#### Windows aarch64 · 8 ker
 
-Yekeya demê: nansaniye (ns); rêjeya lez = dema medyana rekîber / dema medyana hio.
+Yekeya demê: nanosekonde (ns); rêjeya lezgînê = dema medyana rakîb / dema medyana hio.
 
-| Senaryo | Implementasyona herî zû ya hio | Dema nîvîn ya hio | Rîbikara herî baş | Dema nîvîn ya rîbikar | Rêjeya lezgirîn |
+| Senaryo | Çalakirina herî zû ya hio | Dema medyana hio | Rakîba herî baş | Dema medyana rakîb | Rêjeya lezgînê |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

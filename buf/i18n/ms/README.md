@@ -4,6 +4,10 @@ Lapisan asas penampan runtime hio, menyediakan storan selaras, papak padat, pemi
 
 Panggilan baca/tulis selesaan semasa teras memegang penampar, ruang pengguna tidak boleh meninggalkan penunjuk eksklusif; selepas dipulangkan, penampar harus dikembalikan seperti asal. `hio_buf` membekukan kekangan ini kepada jenis: alamat stabil sepanjang kitaran hidup, pemilikan diserahkan sepenuhnya kemudian dibina semula, kegagalan atau pembatalan tidak menyalahguna alokasi.
 
+## Penilaian Prestasi
+
+${ ./bench.md }
+
 ## Ciri teras
 
 - Serahan tidak meninggalkan alias: token memegang pemilikan keseluruhan blok, tiada rujukan tergantung semasa penggunaan teras.

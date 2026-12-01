@@ -1,21 +1,21 @@
-hio_buf dek 7 vergelykbare scenarios, met 'n geometriese gemelde spoedverhogenis van ×1,4.
+hio_buf dek 7 vergelykbare scenarios, meetalamgemiddelde versnelling ×1.4.
 
-![Geometriese gemiddelde versnelling van hio_buf teenoor mededingende produkte](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Meetalamgemiddelde versnelling van hio_buf in vergelyking met mededingers](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Mededinger | Aantal scenarios | Geometriese gemelde spoedverhogenis |
+| Mededinger | Aantal scenarios | Meetalamgemiddelde versnelling |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> Groter as 1 dui daarop dat hio vinniger is. besonderhede word hieronder opgelis.
+> Groter as 1 dui aan dat hio vinniger is. Die besonderhede is soos volg.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Linux x86_64 · 8 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Linux x86_64 · 8 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Linux x86_64 · 4 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Linux x86_64 · 8 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Linux aarch64 · 6 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Linux aarch64 · 1 kern
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### macOS aarch64 · 12 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### macOS aarch64 · 12 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Windows x86_64 · 8 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se medi
 
 #### Windows aarch64 · 8 kerne
 
-Tydsduureenheid: nanosekondes (ns); versnellingsverhouding = mededingers se mediaan-tydsduur / hio se mediaan-tydsduur.
+Loopduur-eenheid: nanosekondes (ns); versnellingverhouding = mededinger se mediaanloopduur / hio se mediaanloopduur.
 
-| Scenario | vinnigste hio-implementasie | hio mediane duur | beste kompetitor | kompetitor mediane duur | versnelling |
+| Scenario | hio se vinnigste implementasie | hio se mediaanloopduur | Beste mededinger | Mededinger se mediaanloopduur | Versnellingverhouding |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

@@ -2,7 +2,7 @@ hio_chan couvre 36 scénarios comparables, avec un facteur d'accélération moye
 
 ![Facteur d'accélération moyen géométrique de hio_chan par rapport aux concurrents](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
 
-| Concurrent | Nb de scénarios | Facteur d'accélération moyen géométrique |
+| Concurrent | Nombre de scénarios | Facteur d'accélération moyen géométrique |
 | --- | ---: | ---: |
 | tokio | 4 | 1.3 |
 | std | 3 | 0.8 |
@@ -11,15 +11,15 @@ hio_chan couvre 36 scénarios comparables, avec un facteur d'accélération moye
 | crossbeam | 21 | 0.7 |
 | flume | 5 | 0.6 |
 
-> Supérieur à 1 indique que hio est plus rapide. Détail ci-dessous.
+> Une valeur supérieure à 1 indique que hio est plus rapide. Détails ci-dessous.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 55.2 | crossfire | 37.6 | 0.7 |
 | chan/mpmc16_b100 | hio-chan | 264.1 | crossfire | 273.6 | 1 |
@@ -67,9 +67,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Linux x86_64 · 8 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 31.9 | crossfire | 25 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 230.3 | kanal | 178.1 | 0.8 |
@@ -108,9 +108,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Linux x86_64 · 8 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 136.7 | crossfire | 30.3 | 0.2 |
 | chan/mpmc16_b100 | hio-chan | 1,037,804.2 | kanal | 129.6 | 0 |
@@ -158,9 +158,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Linux x86_64 · 4 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 27.6 | crossfire | 22.7 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 53.2 | crossfire | 20.6 | 0.4 |
@@ -199,9 +199,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Linux x86_64 · 8 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 32.6 | crossfire | 24.9 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 219.5 | crossfire | 167.3 | 0.8 |
@@ -242,9 +242,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Linux aarch64 · 6 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 86.6 | crossfire | 34.1 | 0.4 |
 | chan/mpmc16_b100 | hio-chan | 360.1 | crossbeam | 114.8 | 0.3 |
@@ -292,9 +292,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Linux aarch64 · 1 cœur
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 302.6 | crossfire | 191.7 | 0.6 |
 | chan/mpmc16_b100 | hio-chan | 4,072.8 | flume | 2,707.8 | 0.7 |
@@ -344,9 +344,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### macOS aarch64 · 12 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 16.4 | crossfire | 14 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 72.9 | crossbeam | 41 | 0.6 |
@@ -385,9 +385,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### macOS aarch64 · 12 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 18.2 | crossfire | 14.1 | 0.8 |
 | chan/mpmc16_b100 | hio-chan | 69.8 | crossbeam | 44.7 | 0.6 |
@@ -437,9 +437,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Windows x86_64 · 8 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 35.6 | crossfire | 32.1 | 0.9 |
 | chan/mpmc16_b100 | hio-chan | 28.6 | crossfire | 35.4 | 1.2 |
@@ -489,9 +489,9 @@ Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du
 
 #### Windows aarch64 · 8 cœurs
 
-Unité de temps : nanoseconde (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
+Unité de durée : nanosecondes (ns) ; facteur d'accélération = temps médian du concurrent / temps médian de hio.
 
-| Scénario | Meilleure implémentation hio | Temps médian hio | Meilleur concurrent | Temps médian concurrent | Ratio de vitesse |
+| Scénario | Meilleure implémentation de hio | Temps médian de hio | Meilleur concurrent | Temps médian du concurrent | Facteur d'accélération |
 | --- | --- | ---: | --- | ---: | ---: |
 | chan/async_spsc_b100 | hio-chan | 199.6 | crossfire | 136.2 | 0.7 |
 | chan/mpmc16_b100 | hio-chan | 77.1 | crossbeam | 99.1 | 1.3 |

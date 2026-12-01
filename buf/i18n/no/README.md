@@ -4,6 +4,10 @@ hio-kjernets buffergrunnlagslag – gir enkeltkjernetetløkken justert lagring, 
 
 Ved fullføringsbaserte lese-/skrivekall kan ikke brukerrummet beholde en eksklusiv peker mens kjernen holder bufferen; etter retur skal bufferen leveres tilbake som den var. `hio_buf` koder disse begrensningene fast i typene: adressen er stabil gjennom levetiden, eierskapet overleveres som helhet og gjenopprettes, verken feil eller avbryting lekker allokeringer.
 
+## Ytelsesevaluering
+
+${ ./bench.md }
+
 ## Kjerneegenskaper
 
 - Overlevering uten alijasing: tokenet holder eierskap til hele blokken, og det finnes ingen hengende referanser mens kjernen bruker den.

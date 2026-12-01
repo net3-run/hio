@@ -4,6 +4,10 @@ Pustaka saluran hio: satu set teras antrean tanpa kunci menyediakan hujung bersa
 
 Jenis statik ditentukan semasa penciptaan saluran; hujung boleh ditukar arah tanpa salinan. Nod menunggu untuk penggantungan dan pengaktifan ditetapkan dalam future atau bingkai tumpuan pemanggil; penghantaran dan penerimaan biasa tidak mengagihkan memori timbulan.
 
+## Pengujian Prestasi
+
+${ ./bench.md }
+
 ## Ciri teras
 
 - Nod menunggu berketat tumpuan: `SingleWait` diselaraskan sebaris dalam teras saluran, `WaitNode` secara langsung menjadi medan `RecvFut` dan `SendFut`; penggantungan asinkron dan penggantungan bersangkut menggunakan set mesin keadaan yang sama, laluan menunggu tidak dibungkus kotak.

@@ -1,21 +1,21 @@
-Az hio_buf 7 összehasonlítható scenáriumot fed le, a geometriai átlagos sebességnövekedési arány ×1,4.
+A hio_buf 7 összehasonlítható szcenáriót fed le, geometriai átlagú gyorsítási arány ×1,4.
 
-![hio_buf a versenytársakhoz viszonyított geometriai átlagos gyorsítási aránya](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![A hio_buf versenytársakkal szembeni geometriai átlagú gyorsítási aránya](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Versenytárs | Scenáriumok száma | Geometriai átlagos sebességnövekedési arány |
+| Versenytárs | Szcenáriók száma | Geometriai átlagú gyorsítási arány |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> 1-nél nagyobb érték esetén az hio gyorsabb. Részletek az alábbiakban.
+> 1 feletti érték esetén a hio gyorsabb. Részletek az alábbiakban.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Linux x86_64 · 8 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Linux x86_64 · 8 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Linux x86_64 · 4 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Linux x86_64 · 8 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Linux aarch64 · 6 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Linux aarch64 · 1 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### macOS aarch64 · 12 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### macOS aarch64 · 12 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Windows x86_64 · 8 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak mediá
 
 #### Windows aarch64 · 8 mag
 
-Időegység: nanomásodperc (ns); gyorsítási tényező = versenytársak medián futási ideje / hio medián futási ideje.
+Időigény mértékegysége: nanosekund (ns); Gyorsítási arány = versenytárs medián időigény / hio medián időigény.
 
-| Forgatókönyv | hio leggyorsabb implementáció | hio medián időzítés | Legjobb versenytárs | Versenytárs medián időzítés | Gyorsítási arány |
+| Szcenárió | hio leggyorsabb megvalósítása | hio medián időigény | Legjobb versenytárs | Versenytárs medián időigény | Gyorsítási arány |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

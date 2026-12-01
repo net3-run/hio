@@ -4,6 +4,10 @@ hio sin kanal-bibliotek: den samme låsfrie kø-kjernen tilbyr både blokkerende
 
 Statisk variant fastsettes ved kanalleng; endepunkter kan skifte retning uten kopiering. Venteroder for suspensjon og vekking forankres i en fremtid eller i kallerens stakkramme; vanlig send/mottak allokerer ikke høymemori.
 
+## Ytelsesvurdering
+
+${ ./bench.md }
+
 ## Kjerneegenskaper
 
 - Stakkforankrete ventenoder: `SingleWait` er innebygd i kanalkjernen, `WaitNode` fungerer direkte som felt i `RecvFut` og `SendFut`; asynkron suspensjon og blokkerende suspensjon deler samme statisk maskin, og ventestien inneholder ingen boxing.

@@ -4,6 +4,10 @@ Kütahkha kanalên hio: Navoka yekgira rêza bê-qûfiyê di heman demê de xal�
 
 Dema kanal hatiye çêkirin, cûreya statîk tê diyarkirin; xal dikare bi sifir-kenkopiyan berpel bibe. Xalên çavdêriyê yên rawestandîn û pîvandînê li ser dembê (future) an çarçeya stacka bixwenderê sabît têne girtin; şandin û wergirtina asayî bîra heapê nadihn.
 
+## Vekolîna Rêbûnê
+
+${ ./bench.md }
+
 ## Taybetmendiyên sereke
 
 - Xalên çavdêriyê yên sabît li ser stackê: `SingleWait` di nav navoka kanala de hate navxweşkirin; `WaitNode` wek qada rasterast a `RecvFut` û `SendFut` tevdigere; rawestandina asînkron û rawestandina astengkirinê heman pergalê makîneya rewşê bi hev re bikar tînin; rêha çavdêriyê qutiyan nade.

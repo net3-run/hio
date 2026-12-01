@@ -4,6 +4,10 @@ A hio csatornakönyvtára: egy egységes zárlatmentes sorolómag egyszerre blok
 
 A csatorna létrehozásakor statikus fajták rögzülnek; a végpontok nullamásolású irányváltást engedélyeznek. A felfüggesztés és ébresztés várócsomópontjai a future-ba vagy a hívó stackkeretébe ágyazhatók; a szokásos küldés-fogadás nem foglal heapmemóriát.
 
+## Teljesítményértékelés
+
+${ ./bench.md }
+
 ## Főbb jellemzők
 
 - Stackba rögzített várócsomópont: a `SingleWait` a csatornamagban van beágyazva, a `WaitNode` közvetlenül a `RecvFut`, `SendFut` mezője; az aszinkron és a blokkoló felfüggesztés ugyanazt az állaggépet használja, a várakozási útvonal nem dobozolja be.

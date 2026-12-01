@@ -4,6 +4,10 @@ hio kanalite raamatukogu: sama lukuvaba järjekordade tuum pakub korraga nii blo
 
 Kanali loomisel määratakse staatne liik; lõppepunkte saab nullkopiiga ümber suunata. Peatamise ja ärkamise ootelnode on fikseeritud future'sse või kutseja stagi raamidesse; tavaline saatmine ja vastuvõtmine ei eralda heapmälu.
 
+## Jõudluse hindamine
+
+${ ./bench.md }
+
 ## Põhiomadused
 
 - Stagi fikseeritud ootelnode: `SingleWait` on sisetatult kanali tuumas, `WaitNode` on otse `RecvFut` ja `SendFut` väli; asünkroonne ja blokeeriv peatamine jagavad sama olekumasinat, ooteteedel ei mähita paki.

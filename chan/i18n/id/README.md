@@ -4,6 +4,10 @@ Perpustakaan kanal hio: satu set inti antrean bebas-unci yang sama menyediakan e
 
 Jenis statis ditetapkan saat pembuatan kanal; endpoint dapat diubah arah secara zero-copy. Node tunggu untuk suspend dan wake terikat pada future atau frame stack pemanggil; operasi kirim-terima rutin tidak mengalokasikan memori heap.
 
+## Evaluasi Kinerja
+
+${ ./bench.md }
+
 ## Karakteristik Inti
 
 - Node tunggu terikat-stack: `SingleWait` ter-inline di inti kanal, `WaitNode` langsung menjadi field dari `RecvFut` dan `SendFut`; suspend asinkron dan suspend pemblokir berbagi satu set mesin keadaan yang sama; jalur tunggu tidak melakukan boxing.

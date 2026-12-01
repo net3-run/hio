@@ -4,6 +4,10 @@
 
 បងបំពូងកំណត់ flavor static នៅពេលបង្កើត ព្រមទាំង endpoint អាច flip ទិសដៅដោយ zero-copy។ 节点រង់ចាំសម្រាប់ suspend និង wakeup ត្រូវបាន pin នៅ future ឬ stack frame របស់ caller ការ send/recv ធម្មតាមិន alloc heap memory។
 
+## ការវាយតម្លៃប្រសិទ្ធភាព
+
+${ ./bench.md }
+
 ## លក្ខណៈសកម្ម
 
 - 节点រង់ចាំ pin នៅ stack: `SingleWait` ត្រូវបាន inline នៅក្នុងស្នូរបងបំពូង `WaitNode` ដើរតួជា field នៃ `RecvFut` និង `SendFut` ផ្ទាល់ suspend async និង suspend blocking ប្រើ state machine តែមួយ ផ្លូវរង់ចាំមិន boxed។

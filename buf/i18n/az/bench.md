@@ -1,21 +1,21 @@
-hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala sürət artımı ×1.4.
+hio_buf 7 müqayisə olunan ssenariyə əhatə edir, həndəsi orta sürətlənmə əmsalı ×1.4.
 
-![hio_buf-un müxtəlif rəqiblərə nisbətən həndəsi orta sürətlənməsi](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf-ın rəqiblərə nisbətən həndəsi orta sürətlənmə əmsalı](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
 
-| Rəqib | Ssenariya sayı | Həndəsi ortala sürət artımı |
+| Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə əmsalı |
 | --- | ---: | ---: |
 | bytes | 7 | 1.4 |
 | vec | 5 | 1 |
 
-> 1-dən böyük olduqda hio daha sürətlidir. Ətraflı məlumatlar aşağıda qeyd olunub.
+> 1-dən böyük olduqda hio daha sürətlidir. Ətraflı məlumatlar aşağıda.
 
 ### Linux x86_64
 
 #### Linux x86_64 · 4 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
 | buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
@@ -31,9 +31,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Linux x86_64 · 8 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 31.6 | vec | 36.3 | 1.1 |
 | buf/alloc_free_4k | hio-local | 39.1 | vec | 40.4 | 1 |
@@ -49,9 +49,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Linux x86_64 · 8 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
 | buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
@@ -67,9 +67,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Linux x86_64 · 4 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 5,345.2 | bytes | 5,049.7 | 0.9 |
 | buf/alloc_free_4k | hio-local | 48.4 | vec | 48.7 | 1 |
@@ -85,9 +85,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Linux x86_64 · 8 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
 | buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
@@ -105,9 +105,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Linux aarch64 · 6 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
 | buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
@@ -123,9 +123,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Linux aarch64 · 1 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
 | buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
@@ -143,9 +143,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### macOS aarch64 · 12 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 97.1 | vec | 95.1 | 1 |
 | buf/alloc_free_4k | hio-local | 15 | vec | 14.8 | 1 |
@@ -161,9 +161,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### macOS aarch64 · 12 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
 | buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
@@ -181,9 +181,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Windows x86_64 · 8 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
 | buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
@@ -201,9 +201,9 @@ hio_buf 7 müqayisə oluna bilən ssenariyanı əhatə edir, həndəsi ortala s�
 
 #### Windows aarch64 · 8 nüvə
 
-Çəkiliş vaxtı vahidi: nanosekund (ns); sürət artımı = rəqib median çəkiliş vaxtı / hio median çəkiliş vaxtı.
+Vaxt vahidi: nanosaniyə (ns); sürətlənmə əmsalı = rəqibin median vaxtı / hio median vaxtı.
 
-| Səhnə | hio ən sürətli həll | hio median çatışma vaxtı | Ən yaxşı rəqib | Rəqibin median çatışma vaxtı | Sürətlənmə əmsalı |
+| Ssenari | hio ən sürətli implementasiya | hio median vaxtı | Ən yaxşı rəqib | Rəqib median vaxtı | Sürətlənmə əmsalı |
 | --- | --- | ---: | --- | ---: | ---: |
 | buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
 | buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |

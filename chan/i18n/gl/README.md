@@ -4,6 +4,10 @@ Biblioteca de canles de hio: o mesmo núcleo de colas sen bloqueos ofrece simult
 
 A especie estática determínase na creación da canle; os endapontos poden reorientarse sen copia. Os nós de espera de suspensión e activación fíxanse en futuros ou en marcos de pila do chamador; o envío e a recepción habituais non asignan memoria do apilón.
 
+## Probas de rendemento
+
+${ ./bench.md }
+
 ## Características principais
 
 - Nós de espera fixos na pila: `SingleWait` inlínanse no núcleo da canle, `WaitNode` actúa directamente como campo de `RecvFut` e `SendFut`, a suspensión asíncrona e a suspensión bloqueante comparten o mesmo conxunto de máquinas de estados, e o camiño de espera non empaxela.
