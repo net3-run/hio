@@ -14,7 +14,10 @@ use std::{
   io,
   mem::{align_of, offset_of, size_of},
   ptr, slice,
-  sync::OnceLock,
+  sync::{
+    OnceLock,
+    atomic::{AtomicBool, Ordering},
+  },
 };
 
 use hio_trait::{Clock, CoreKind, CpuInfo, IoError, IoResult, NumaId, Topology};
@@ -180,9 +183,8 @@ pub fn eco_qos_enabled() -> bool {
 
 /// Enables EcoQoS execution-speed throttling on the calling thread.
 ///
-/// Blocking and file workers call this once when they start, so the scheduler
-/// keeps them off the performance cores the event loop uses. A kernel or an
-/// energy policy that rejects the request leaves the thread unchanged.
+/// A kernel or an energy policy that rejects the request leaves the thread
+/// unchanged.
 pub fn set_eco_qos() -> bool {
   let state = throttle_state(true);
   // SAFETY: `state` is a fully initialized record of the exact class the call
@@ -195,6 +197,37 @@ pub fn set_eco_qos() -> bool {
       size_of::<THREAD_POWER_THROTTLING_STATE>() as u32,
     ) != 0
   }
+}
+
+/// Process-wide request that workers run under EcoQoS.
+///
+/// The default is off: a balanced, latency or throughput loop keeps its
+/// workers on the same core class as the event loop, because a throttled
+/// worker would push every blocking call it serves onto an efficiency core.
+/// A caller that tunes for background or low-power operation opts in once.
+static WORKER_ECO_QOS: AtomicBool = AtomicBool::new(false);
+
+/// Opts every later worker of this process into or out of EcoQoS.
+pub fn request_worker_eco_qos(enable: bool) {
+  WORKER_ECO_QOS.store(enable, Ordering::Relaxed);
+}
+
+/// Whether a worker of this process should run under EcoQoS.
+///
+/// The explicit request wins, and a machine that asks applications to trade
+/// throughput for power (battery saver, or running on battery) counts as the
+/// same request.
+pub fn worker_eco_qos() -> bool {
+  WORKER_ECO_QOS.load(Ordering::Relaxed) || low_power()
+}
+
+/// Applies the worker power policy to the calling thread.
+///
+/// A balanced loop leaves the thread as it is; only a low-power process trades
+/// execution speed for power. The return value reports whether EcoQoS is now in
+/// force on the calling thread.
+pub fn apply_worker_qos() -> bool {
+  worker_eco_qos() && set_eco_qos()
 }
 
 /// Restores the normal priority class on the calling thread.

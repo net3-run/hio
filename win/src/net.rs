@@ -33,6 +33,7 @@ mod addr;
 mod buf;
 mod driver;
 mod err;
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 mod ext;
 mod opt;
 mod ov;

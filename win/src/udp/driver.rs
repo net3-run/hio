@@ -15,13 +15,14 @@ use hio_trait::{
 };
 use windows_sys::Win32::Networking::WinSock::{
   IP_DONTFRAGMENT, IP_TOS, IP_TTL, IPPROTO_IP, IPPROTO_IPV6, IPPROTO_UDP, IPV6_DONTFRAG,
-  IPV6_TCLASS, IPV6_UNICAST_HOPS, IPV6_V6ONLY, UDP_RECV_MAX_COALESCED_SIZE, UDP_SEND_MSG_SIZE,
-  WSABUF, WSAMSG, bind, connect, getsockname,
+  IPV6_TCLASS, IPV6_UNICAST_HOPS, IPV6_V6ONLY, SOCKET, UDP_RECV_MAX_COALESCED_SIZE,
+  UDP_SEND_MSG_SIZE, WSABUF, WSAMSG, bind, connect, getsockname,
 };
 
 use super::{
   batch::{
-    BATCH_MAX, META_ZERO, recv_batch_raw, recv_from_raw, send_batch_raw, send_to_raw, try_call,
+    BATCH_MAX, GSO_MAX_SEG_CNT, META_ZERO, recv_batch_raw, recv_from_raw, send_batch_raw,
+    send_to_raw, try_call,
   },
   cmsg::{CTRL_WORD_CNT, put_u32_cmsg},
   offload::{get_sock_opt_u32, ignore_opt_unsupported, is_gso_err, uso_supported},
@@ -33,19 +34,55 @@ use super::{
 use crate::{
   iocp::WinDriver,
   net::{
-    SockAddrBuf, WinSock, normalize_sock_err, set_sock_opt_int, sock_name, sock_target,
-    wsa_last_error,
+    SockAddrBuf, WinSock, WsaRecvMsgFn, WsaSendMsgFn, normalize_sock_err, set_sock_opt_int,
+    sock_name, sock_target, wsa_last_error,
   },
   raw_guard::{IoBufOwner, guard_new, guard_restore},
 };
 
-/// Largest number of segments one coalesced send may carry.
-///
-/// Windows accepts at most 512 segments in one `WSASendMsg`, so this bounds a
-/// send window rather than the payload size of one segment.
-const GSO_MAX_SEG_CNT: usize = 512;
+/// Whether `sock` accepts a send-side segment size, probing once per socket.
+fn uso_ok(sock: &WinSock, raw: SOCKET) -> bool {
+  match sock.cached_uso() {
+    Some(ok) => ok,
+    None => {
+      let ok = uso_supported(raw);
+      sock.set_cached_uso(ok);
+      ok
+    }
+  }
+}
 
 impl WinDriver {
+  /// Message form of the receive path, when this socket must deliver metadata.
+  ///
+  /// A socket whose owner never asked for ECN bits or the coalescing segment
+  /// size keeps the plain receive, which saves the control buffer and its walk
+  /// on every datagram of a batch.
+  fn recv_msg_fn(&self, sock: &WinSock, raw: SOCKET) -> Option<WsaRecvMsgFn> {
+    if !sock.wants_dgram_meta() {
+      return None;
+    }
+    self
+      .inner()
+      .borrow_mut()
+      .wsa_ext
+      .wsa_recv_msg(raw, sock.domain())
+      .ok()
+  }
+
+  /// Send-side segmentation-offload entry point, when the socket has one.
+  fn send_msg_fn(&self, sock: &WinSock, raw: SOCKET) -> Option<WsaSendMsgFn> {
+    if !uso_ok(sock, raw) {
+      return None;
+    }
+    self
+      .inner()
+      .borrow_mut()
+      .wsa_ext
+      .wsa_send_msg(raw, sock.domain())
+      .ok()
+  }
+
   /// Sends `seg_li` as separate datagrams after segmentation offload failed.
   ///
   /// The kernel's accepted datagram count is converted back to the payload byte
@@ -97,6 +134,11 @@ impl UdpDriver for WinDriver {
 
   fn set_gro(&self, sock: &WinSock, enabled: bool) -> IoResult<()> {
     let raw = sock_target(self, sock)?;
+    if enabled {
+      // A coalesced datagram only reports its segment size through ancillary
+      // metadata, so every later receive of this socket keeps the message form.
+      sock.mark_dgram_meta();
+    }
     let val = if enabled { i32::from(u16::MAX) } else { 0 };
     ignore_opt_unsupported(set_sock_opt_int(
       raw,
@@ -112,7 +154,7 @@ impl UdpDriver for WinDriver {
     };
     // Reading the option back succeeds exactly when the provider implements
     // send-side segmentation offload.
-    if !uso_supported(raw) {
+    if !uso_ok(sock, raw) {
       return 1;
     }
     // The contract reports the payload bytes of one segment, not a segment
@@ -225,12 +267,10 @@ impl UdpDriver for WinDriver {
       let cap = buf.buf_cap();
       let (raw_buf, ptr, _cap) = buf.into_raw_mut();
       let guard = guard_new::<IoBufOwner<B>>(raw_buf);
-      let fun = self
-        .inner()
-        .borrow_mut()
-        .wsa_ext
-        .wsa_recv_msg(raw, sock.domain())
-        .ok();
+      // Only the metadata form can report ECN bits and the coalescing segment
+      // size, so asking for it retires the plain receive of this socket.
+      sock.mark_dgram_meta();
+      let fun = self.recv_msg_fn(sock, raw);
       let (res, owner) = recv_overlapped(self, sock, raw, (ptr, cap), fun, guard).await;
       let mut buf = guard_restore::<IoBufOwner<B>>(owner);
       match res {
@@ -330,12 +370,7 @@ impl UdpDriver for WinDriver {
         // SAFETY: `guard` owns the only token produced by the decomposition.
         return (Err(err), unsafe { guard.into_batch() });
       }
-      let fun = self
-        .inner()
-        .borrow_mut()
-        .wsa_ext
-        .wsa_recv_msg(raw, sock.domain())
-        .ok();
+      let fun = self.recv_msg_fn(sock, raw);
       // The burst is often already queued, so one non-blocking pass avoids a
       // trip through the completion port entirely.
       if let Some(res) = recv_batch_raw(raw, fun, &slice_li[..cnt], &mut meta_li[..cnt]) {
@@ -416,7 +451,8 @@ impl UdpDriver for WinDriver {
         // SAFETY: `guard` owns the only token produced by the decomposition.
         return (Ok(0), unsafe { guard.into_batch() });
       }
-      if let Some(res) = send_batch_raw(raw, &slice_li[..cnt], &addr_li[..cnt]) {
+      let uso = self.send_msg_fn(sock, raw);
+      if let Some(res) = send_batch_raw(raw, uso, &slice_li[..cnt], &addr_li[..cnt]) {
         // SAFETY: `guard` owns the only token produced by the decomposition.
         let batch = unsafe { guard.into_batch() };
         return (res, batch);
@@ -436,7 +472,7 @@ impl UdpDriver for WinDriver {
             // datagram already counted as accepted. The drain runs before the
             // batch reclaims unique ownership, so no raw packet pointer is read
             // once `from_raw_batch` rebuilt the payloads.
-            if let Some(Ok(extra)) = send_batch_raw(raw, &slice_li[1..cnt], &addr_li[1..cnt]) {
+            if let Some(Ok(extra)) = send_batch_raw(raw, uso, &slice_li[1..cnt], &addr_li[1..cnt]) {
               total += extra;
             }
           }
@@ -488,13 +524,8 @@ impl UdpDriver for WinDriver {
         )
         .await;
       }
-      let fun = self
-        .inner()
-        .borrow_mut()
-        .wsa_ext
-        .wsa_send_msg(raw, sock.domain())
-        .ok();
-      let mut gso_on = fun.is_some() && uso_supported(raw);
+      let fun = self.send_msg_fn(sock, raw);
+      let mut gso_on = fun.is_some();
       let max_payload = max_gso_payload(addr);
       let mut cur = buf;
       let mut off = 0usize;
@@ -574,12 +605,7 @@ impl UdpDriver for WinDriver {
     if let Err(err) = check_udp_batch_cap(buf_li.iter().take(cnt).map(|buf| buf.len())) {
       return Some(Err(err));
     }
-    let fun = self
-      .inner()
-      .borrow_mut()
-      .wsa_ext
-      .wsa_recv_msg(raw, sock.domain())
-      .ok();
+    let fun = self.recv_msg_fn(sock, raw);
     let mut slice_li = [IoSliceMutRaw::EMPTY; BATCH_MAX];
     for (slot, buf) in slice_li.iter_mut().zip(buf_li.iter_mut()).take(cnt) {
       *slot = IoSliceMutRaw {
@@ -617,7 +643,7 @@ impl UdpDriver for WinDriver {
         len: pkt.len(),
       };
     }
-    send_batch_raw(raw, &slice_li[..cnt], addr_li)
+    send_batch_raw(raw, self.send_msg_fn(sock, raw), &slice_li[..cnt], addr_li)
   }
 
   fn try_send_gso(
@@ -638,13 +664,7 @@ impl UdpDriver for WinDriver {
       return Some(Err(IoError::invalid_input(TXT_SEG_ZERO)));
     }
     let max_cnt = seg_li.len().min(BATCH_MAX);
-    let fun = self
-      .inner()
-      .borrow_mut()
-      .wsa_ext
-      .wsa_send_msg(raw, sock.domain())
-      .ok()
-      .filter(|_| uso_supported(raw));
+    let fun = self.send_msg_fn(sock, raw);
     let Some(fun) = fun else {
       return self.gso_batch_fallback(sock, &seg_li[..max_cnt], addr);
     };

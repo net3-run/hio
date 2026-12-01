@@ -7,16 +7,26 @@ use std::{
   ptr,
 };
 
-use hio_trait::{IoResult, IoSliceMutRaw, IoSliceRaw, UdpPktMeta};
+use hio_trait::{IoResult, IoSliceMutRaw, IoSliceRaw, UdpPktMeta, net_ext::max_gso_payload};
 use windows_sys::Win32::Networking::WinSock::{
-  MSG_TRUNC, SOCKADDR_STORAGE, SOCKET, WSABUF, WSAEWOULDBLOCK, WSAMSG, recvfrom, sendto,
+  IPPROTO_UDP, MSG_TRUNC, SOCKADDR_STORAGE, SOCKET, UDP_SEND_MSG_SIZE, WSABUF, WSAEWOULDBLOCK,
+  WSAMSG, WSARecvFrom, sendto,
 };
 
-use super::cmsg::{CTRL_BYTE_CNT, CTRL_WORD_CNT, decode_ctrl};
-use crate::net::{SockAddrBuf, WsaRecvMsgFn, wsa_last_error};
+use super::{
+  cmsg::{CTRL_BYTE_CNT, CTRL_WORD_CNT, decode_ctrl, put_u32_cmsg},
+  offload::is_gso_err,
+};
+use crate::net::{SockAddrBuf, WsaRecvMsgFn, WsaSendMsgFn, wsa_last_error};
 
 /// Datagrams moved by one batched system call.
 pub(super) const BATCH_MAX: usize = 64;
+
+/// Largest number of segments one coalesced send may carry.
+///
+/// Windows accepts at most 512 segments in one `WSASendMsg`, so this bounds a
+/// send window rather than the payload size of one segment.
+pub(super) const GSO_MAX_SEG_CNT: usize = 512;
 
 /// Metadata of a batch slot the kernel did not fill.
 pub(super) const META_ZERO: UdpPktMeta = UdpPktMeta {
@@ -51,31 +61,55 @@ pub(super) fn recv_from_raw(
   ptr: *mut u8,
   cap: usize,
 ) -> Option<IoResult<(usize, SocketAddr)>> {
-  let len = cap.min(i32::MAX as usize) as i32;
-  try_call(|| {
-    let mut sa = SockAddrBuf::empty();
-    // SAFETY: `ptr` names `len` writable bytes owned by the caller, and `sa`
-    // owns one address buffer that reports its capacity, so the kernel writes
-    // at most one address into it.
-    let res = unsafe { recvfrom(raw, ptr, len, 0, sa.as_mut_ptr(), sa.len_mut()) };
-    if res < 0 {
-      return Err(wsa_last_error());
-    }
-    Ok((res as usize, sa.to_addr()?))
-  })
+  recv_plain_raw(raw, ptr, cap).map(|res| res.map(|(len, meta)| (len, meta.addr)))
 }
 
-/// Receives one datagram together with its ancillary metadata.
+/// Issues one non-blocking `WSARecvFrom` and reports the datagram layout.
 ///
-/// `ptr` must name `cap` writable bytes owned by the caller. `None` is returned
-/// strictly when the socket is empty.
-fn recv_msg_raw(
-  fun: WsaRecvMsgFn,
-  raw: SOCKET,
-  ptr: *mut u8,
-  cap: usize,
-) -> Option<IoResult<(usize, UdpPktMeta)>> {
-  try_call(|| recv_msg_once(fun, raw, ptr, cap))
+/// The address-only form never pays for a control buffer, which is what the
+/// batch drain uses when the caller does not ask for ancillary metadata. The
+/// reported flags carry `MSG_TRUNC`, so a datagram the buffer could not hold is
+/// still marked as truncated.
+fn recv_plain_raw(raw: SOCKET, ptr: *mut u8, cap: usize) -> Option<IoResult<(usize, UdpPktMeta)>> {
+  try_call(|| {
+    let mut name = SockAddrBuf::empty();
+    let iov = WSABUF {
+      len: cap.min(u32::MAX as usize) as u32,
+      buf: ptr,
+    };
+    let mut got = 0u32;
+    let mut flags = 0u32;
+    // SAFETY: `iov` names `cap` writable bytes owned by the caller, `name` owns
+    // one address buffer that reports its capacity, both out-parameters are
+    // writable, and a null overlapped pointer asks for the synchronous form.
+    let res = unsafe {
+      WSARecvFrom(
+        raw,
+        &raw const iov,
+        1,
+        &raw mut got,
+        &raw mut flags,
+        name.as_mut_ptr(),
+        name.len_mut(),
+        ptr::null_mut(),
+        None,
+      )
+    };
+    if res != 0 {
+      return Err(wsa_last_error());
+    }
+    let len = (got as usize).min(cap);
+    Ok((
+      len,
+      UdpPktMeta {
+        addr: name.to_addr()?,
+        len,
+        gso_seg: 0,
+        ecn: 0,
+        truncated: flags & MSG_TRUNC != 0,
+      },
+    ))
+  })
 }
 
 /// Issues one non-blocking `WSARecvMsg` and decodes its metadata.
@@ -132,28 +166,18 @@ fn recv_slot_raw(
   cap: usize,
 ) -> Option<IoResult<(usize, UdpPktMeta)>> {
   match fun {
-    Some(fun) => recv_msg_raw(fun, raw, ptr, cap),
-    None => recv_from_raw(raw, ptr, cap).map(|res| {
-      res.map(|(len, addr)| {
-        (
-          len,
-          UdpPktMeta {
-            addr,
-            len,
-            gso_seg: 0,
-            ecn: 0,
-            truncated: false,
-          },
-        )
-      })
-    }),
+    Some(fun) => try_call(|| recv_msg_once(fun, raw, ptr, cap)),
+    None => recv_plain_raw(raw, ptr, cap),
   }
 }
 
 /// Receives up to [`BATCH_MAX`] datagrams without waiting.
 ///
 /// The drain stops at the first empty slot or real error; datagrams already
-/// received before that stay counted, mirroring one `recvmmsg` call.
+/// received before that stay counted, mirroring one `recvmmsg` call. `fun`
+/// selects the message form: `Some` delivers the ancillary metadata with every
+/// datagram, while `None` drains through the plain form and reports zero
+/// metadata, which is what a caller that ignores ECN and coalescing pays.
 pub(super) fn recv_batch_raw(
   raw: SOCKET,
   fun: Option<WsaRecvMsgFn>,
@@ -205,13 +229,73 @@ pub(super) fn send_to_raw(
   })
 }
 
+/// Sends equal-length datagrams to one destination through one USO message.
+///
+/// The kernel divides the whole payload into `seg`-byte datagrams, so the call
+/// replaces one system call per datagram with a single one. `None` reports that
+/// the provider does not implement the offload; the caller then keeps its plain
+/// loop. A full send buffer also yields `None`, exactly like a plain send would.
+fn send_uso_raw(
+  fun: WsaSendMsgFn,
+  raw: SOCKET,
+  pkt_li: &[IoSliceRaw],
+  sa: &SockAddrBuf,
+  seg: usize,
+) -> Option<IoResult<usize>> {
+  let mut iov_li = [WSABUF::default(); BATCH_MAX];
+  for (iov, pkt) in iov_li.iter_mut().zip(pkt_li) {
+    iov.len = pkt.len.min(u32::MAX as usize) as u32;
+    iov.buf = pkt.ptr.cast_mut();
+  }
+  let mut ctrl = [0u64; CTRL_WORD_CNT];
+  let ctrl_len = put_u32_cmsg(
+    &mut ctrl,
+    IPPROTO_UDP,
+    UDP_SEND_MSG_SIZE,
+    seg.min(u32::MAX as usize) as u32,
+  );
+  let msg = WSAMSG {
+    name: sa.as_ptr().cast_mut(),
+    namelen: sa.len(),
+    lpBuffers: iov_li.as_mut_ptr(),
+    dwBufferCount: pkt_li.len() as u32,
+    Control: WSABUF {
+      len: ctrl_len as u32,
+      buf: ctrl.as_mut_ptr().cast(),
+    },
+    dwFlags: 0,
+  };
+  let outcome = try_call(|| {
+    let mut sent = 0u32;
+    // SAFETY: the header names every packet of `pkt_li`, one live control
+    // buffer and one live destination for the duration of this call, and a null
+    // overlapped pointer asks for the synchronous form.
+    let res = unsafe { fun(raw, &raw const msg, 0, &raw mut sent, ptr::null_mut(), None) };
+    if res == 0 {
+      Ok(sent as usize)
+    } else {
+      Err(wsa_last_error())
+    }
+  });
+  match outcome {
+    // The provider advertises the offload but refuses this message, so the
+    // caller sends the batch one datagram at a time in this same call instead
+    // of reporting a full send buffer it would wait on forever.
+    Some(Err(err)) if is_gso_err(&err) => Some(Ok(0)),
+    other => other,
+  }
+}
+
 /// Sends up to [`BATCH_MAX`] datagrams without waiting.
 ///
 /// A single destination address broadcasts every packet to it; otherwise the
-/// addresses pair one to one with the packets. The count reports accepted
-/// datagrams, not bytes.
+/// addresses pair one to one with the packets. Equal-length packets that all
+/// share one destination travel as a single coalesced message when the provider
+/// implements segmentation offload, and every other shape keeps one system call
+/// per datagram. The count reports accepted datagrams, not bytes.
 pub(super) fn send_batch_raw(
   raw: SOCKET,
+  uso: Option<WsaSendMsgFn>,
   pkt_li: &[IoSliceRaw],
   addr_li: &[SocketAddr],
 ) -> Option<IoResult<usize>> {
@@ -227,7 +311,31 @@ pub(super) fn send_batch_raw(
   }
   let first = SockAddrBuf::from_addr(addr_li[0]);
   let mut sent = 0usize;
-  for (slot, pkt) in pkt_li.iter().take(cnt).enumerate() {
+  if let Some(fun) = uso
+    && cnt > 1
+  {
+    let seg = pkt_li[0].len;
+    let same_addr = broadcast || addr_li[..cnt].iter().all(|addr| *addr == addr_li[0]);
+    // One coalesced message may not carry more segments the IP/UDP payload
+    // budget allows, so the whole batch is only coalesced when it fits.
+    let seg_cap = (max_gso_payload(addr_li[0]) / seg.max(1)).clamp(1, GSO_MAX_SEG_CNT);
+    if seg != 0 && same_addr && cnt <= seg_cap && pkt_li[1..cnt].iter().all(|pkt| pkt.len == seg) {
+      match send_uso_raw(fun, raw, &pkt_li[..cnt], &first, seg) {
+        // Segmentation offload accepts whole datagrams, so the byte count is a
+        // multiple of the segment size.
+        Some(Ok(byte_cnt)) => sent = (byte_cnt / seg).min(cnt),
+        Some(Err(err)) => return Some(Err(err)),
+        // A provider that rejects the offload and a full send buffer both mean
+        // nothing was sent, so the plain loop below reports the outcome exactly
+        // like one plain send and `None` stays reserved for a would-block.
+        None => {}
+      }
+    }
+  }
+  if sent == cnt {
+    return Some(Ok(cnt));
+  }
+  for (slot, pkt) in pkt_li.iter().enumerate().take(cnt).skip(sent) {
     let owned;
     let sa = if broadcast {
       &first

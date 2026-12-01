@@ -35,6 +35,7 @@ use std::{
   path::Path,
   ptr,
   rc::{Rc, Weak},
+  time::Duration,
 };
 
 use hio_trait::{
@@ -116,6 +117,19 @@ pub(crate) const KIND_FS_RW: u8 = 0x40;
 
 /// Slot kind of a ring flush.
 const KIND_FS_FLUSH: u8 = 0x41;
+
+/// Longest inline open that still counts as a local lookup.
+///
+/// A local `CreateFileW` answers well below this bound, while a path that waits
+/// on a redirector or a disconnected volume takes orders of magnitude longer.
+pub(crate) const INLINE_OPEN_SLOW: Duration = Duration::from_micros(500);
+
+/// Consecutive slow inline opens that retire the inline path of a loop.
+///
+/// One slow lookup may be a cold start; two in a row mean the loop is looking
+/// at a path it must not wait on, so every later open of that loop uses the
+/// offload worker.
+pub(crate) const SLOW_OPEN_STREAK: u32 = 2;
 
 /// Builder flag value of a ring operation.
 const RING_FLAG_NONE: u32 = 0;

@@ -14,6 +14,8 @@
 //! The loop is reference counted because it must stay on its core thread;
 //! only clones of [`WinWake`] cross a thread boundary.
 
+#[cfg(feature = "fs")]
+use std::cell::Cell;
 use std::{
   any::Any,
   cell::RefCell,
@@ -68,7 +70,7 @@ use crate::key::IORING_KEY;
 use crate::key::{MOUNT_NOTIFY_KEY, WAIT_PACKET_KEY};
 #[cfg(feature = "watch")]
 use crate::mount::MountState;
-#[cfg(feature = "net")]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use crate::net::WsaExtCache;
 #[cfg(feature = "signal")]
 use crate::signal::{SignalState, WIN_SUPPORTED};
@@ -76,7 +78,7 @@ use crate::signal::{SignalState, WIN_SUPPORTED};
 use crate::watch::{WaitPacketTable, drain_defer_wait};
 use crate::{
   key::{SLOT_COMPLETION_KEY, WAKE_KEY},
-  topo::{WinTopo, low_power, mono_now_ns, set_eco_qos, set_normal_priority},
+  topo::{WinTopo, apply_worker_qos, low_power, mono_now_ns, set_normal_priority},
   wake::WinWake,
 };
 
@@ -430,6 +432,21 @@ pub(crate) struct DriverInner {
   pub(crate) signal: SignalState,
   /// Ring geometry chosen when the loop was created.
   pub(crate) cfg: DriverCfg,
+  /// Whether the machine asked this process to trade throughput for power.
+  ///
+  /// The value is sampled once, when the loop is created, and decides whether
+  /// the file worker it starts runs under EcoQoS.
+  #[cfg(feature = "fs")]
+  pub(crate) low_power: bool,
+  /// Whether a file open runs on the loop thread instead of the offload worker.
+  ///
+  /// The inline path is retired for the rest of the loop's life once a few
+  /// consecutive opens stay slow, which is what a network share looks like.
+  #[cfg(feature = "fs")]
+  pub(crate) open_inline_off: Cell<bool>,
+  /// Consecutive slow inline opens seen by this loop.
+  #[cfg(feature = "fs")]
+  pub(crate) open_slow_streak: Cell<u32>,
   /// In-flight slots, each addressable by the kernel through its own overlay.
   pub(crate) slab: PagedSlab,
   /// Abandoned futures waiting for the completion that releases them.
@@ -451,7 +468,7 @@ pub(crate) struct DriverInner {
   /// Scratch orphan payload queue kept between harvests to avoid allocations.
   dropped_buf: Vec<Box<dyn Any>>,
   /// Cached Winsock extension function pointers.
-  #[cfg(feature = "net")]
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   pub(crate) wsa_ext: WsaExtCache,
 }
 
@@ -468,12 +485,12 @@ pub struct WinDriver {
 /// fall back to interrupt waits with NAPI off. Battery or battery-saver mode
 /// also forces interrupt waits, and the queue hints are clamped to the limits
 /// the installed kernel reports for its `IoRing`.
-fn effective_cfg(cfg: &DriverCfg) -> DriverCfg {
+fn effective_cfg(cfg: &DriverCfg, low_power: bool) -> DriverCfg {
   let mut eff = *cfg;
   if matches!(eff.poll_mode, PollMode::SqPoll { .. } | PollMode::IoPoll) {
     eff.poll_mode = PollMode::Interrupt;
   }
-  if low_power() {
+  if low_power {
     eff.poll_mode = PollMode::Interrupt;
   }
   eff.napi = false;
@@ -499,7 +516,10 @@ impl WinDriver {
     // The loop keeps the normal priority class so it never outranks a worker
     // the system already throttled; a denied change leaves the inherited class.
     let _ = set_normal_priority();
-    let cfg = effective_cfg(cfg);
+    // One power probe decides both the wait policy and the worker policy, so a
+    // loop never consults the power status twice for two different answers.
+    let low_power = low_power();
+    let cfg = effective_cfg(cfg, low_power);
     // SAFETY: `INVALID_HANDLE_VALUE` asks for a fresh, unassociated port, and
     // the returned handle is a new kernel object this function then owns.
     let port = unsafe { CreateIoCompletionPort(INVALID_HANDLE_VALUE, ptr::null_mut(), 0, 1) };
@@ -527,6 +547,12 @@ impl WinDriver {
       #[cfg(feature = "signal")]
       signal: SignalState::new(wake.clone()),
       cfg,
+      #[cfg(feature = "fs")]
+      low_power,
+      #[cfg(feature = "fs")]
+      open_inline_off: Cell::new(false),
+      #[cfg(feature = "fs")]
+      open_slow_streak: Cell::new(0),
       slab: PagedSlab::with_min_keep_page(0),
       orphan: OrphanTable::new(),
       page_addr_li: Vec::new(),
@@ -537,7 +563,7 @@ impl WinDriver {
       reclaim_hook: WeakHookList::new(),
       waker_buf: Vec::new(),
       dropped_buf: Vec::new(),
-      #[cfg(feature = "net")]
+      #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
       wsa_ext: WsaExtCache::default(),
     };
     let driver = Rc::new(Self {
@@ -556,12 +582,16 @@ impl WinDriver {
     self.inner.borrow().cfg
   }
 
-  /// Initializes the calling thread as a blocking or file worker of a loop.
+  /// Initializes the calling thread as a blocking worker of this process.
   ///
-  /// The worker receives EcoQoS so it yields performance cores to the event
-  /// loop; a policy that rejects the request leaves the thread as it was.
+  /// A balanced, latency or throughput loop keeps its blocking workers on the
+  /// same core class as the event loop, so this only installs the thread's
+  /// normal priority there. A low-power process opts the worker into EcoQoS,
+  /// which is what keeps background work off the performance cores; a policy
+  /// that rejects the request leaves the thread as it was.
   pub fn init_blocking_thread() {
-    let _ = set_eco_qos();
+    let _ = set_normal_priority();
+    let _ = apply_worker_qos();
   }
 
   /// Raw completion port handle this loop harvests.
@@ -583,7 +613,7 @@ impl WinDriver {
   }
 
   /// Winsock extension queries this loop has made.
-  #[cfg(feature = "net")]
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   #[inline]
   pub fn wsa_ext_query_cnt(&self) -> u64 {
     self.inner.borrow().wsa_ext.query_cnt()

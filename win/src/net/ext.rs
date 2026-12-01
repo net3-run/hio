@@ -1,26 +1,49 @@
-//! Per-loop cache of the Winsock extension entry points.
+//! Process-wide cache of the Winsock extension entry points.
+//!
+//! Every lookup costs one synchronous ioctl on a live socket, so each
+//! `(family, extension)` pair is resolved at most once per process behind a
+//! [`OnceLock`]. A loop keeps a plain memo of the entries it already asked for,
+//! which means a loop pays the ioctl only for an entry no other loop resolved
+//! first and a steady state costs neither an ioctl nor an atomic.
 
 use std::{
   ffi::c_void,
   io,
   mem::{MaybeUninit, size_of},
   ptr,
+  sync::OnceLock,
 };
 
-use hio_trait::{Domain, IoError, IoResult};
+#[cfg(any(feature = "tcp", feature = "udp"))]
+use hio_trait::Domain;
+use hio_trait::{IoError, IoResult};
+#[cfg(feature = "tcp")]
+use windows_sys::Win32::Networking::WinSock::{
+  LPFN_GETACCEPTEXSOCKADDRS, WSAID_GETACCEPTEXSOCKADDRS,
+};
+#[cfg(feature = "udp")]
+use windows_sys::Win32::Networking::WinSock::{
+  LPFN_WSARECVMSG, LPFN_WSASENDMSG, LPWSAOVERLAPPED_COMPLETION_ROUTINE, WSAID_WSARECVMSG,
+  WSAID_WSASENDMSG, WSAMSG,
+};
+#[cfg(all(feature = "fs", feature = "tcp"))]
+use windows_sys::Win32::{
+  Foundation::HANDLE,
+  Networking::WinSock::{LPFN_TRANSMITFILE, TRANSMIT_FILE_BUFFERS, WSAID_TRANSMITFILE},
+};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use windows_sys::{
+  Win32::Networking::WinSock::{
+    LPFN_ACCEPTEX, LPFN_CONNECTEX, SOCKADDR, WSAID_ACCEPTEX, WSAID_CONNECTEX,
+  },
+  core::BOOL,
+};
 use windows_sys::{
   Win32::{
-    Foundation::HANDLE,
-    Networking::WinSock::{
-      LPFN_ACCEPTEX, LPFN_CONNECTEX, LPFN_GETACCEPTEXSOCKADDRS, LPFN_TRANSMITFILE, LPFN_WSARECVMSG,
-      LPFN_WSASENDMSG, LPWSAOVERLAPPED_COMPLETION_ROUTINE, SIO_GET_EXTENSION_FUNCTION_POINTER,
-      SOCKADDR, SOCKET, TRANSMIT_FILE_BUFFERS, WSAEINVAL, WSAID_ACCEPTEX, WSAID_CONNECTEX,
-      WSAID_GETACCEPTEXSOCKADDRS, WSAID_TRANSMITFILE, WSAID_WSARECVMSG, WSAID_WSASENDMSG, WSAIoctl,
-      WSAMSG,
-    },
+    Networking::WinSock::{SIO_GET_EXTENSION_FUNCTION_POINTER, SOCKET, WSAEINVAL, WSAIoctl},
     System::IO::OVERLAPPED,
   },
-  core::{BOOL, GUID},
+  core::GUID,
 };
 
 use super::err::wsa_last_error;
@@ -96,11 +119,68 @@ pub(crate) type TransmitFileFn = unsafe extern "system" fn(
   u32,
 ) -> BOOL;
 
-/// Entry points cached for one address family.
+/// Entry points every loop of this process shares for one address family.
 ///
-/// Every field keeps the raw nullable pointer Winsock returned, so a provider
+/// Each field keeps the raw nullable pointer Winsock returned, so a provider
 /// that resolves an extension to null is remembered as absent instead of being
 /// queried again.
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+struct WsaExtShared {
+  /// `AcceptEx` entry point.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  accept_ex: OnceLock<LPFN_ACCEPTEX>,
+  /// `GetAcceptExSockaddrs` entry point.
+  #[cfg(feature = "tcp")]
+  get_addr_fn: OnceLock<LPFN_GETACCEPTEXSOCKADDRS>,
+  /// `ConnectEx` entry point.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  connect_ex: OnceLock<LPFN_CONNECTEX>,
+  /// `TransmitFile` entry point.
+  #[cfg(all(feature = "fs", feature = "tcp"))]
+  transmit_file: OnceLock<LPFN_TRANSMITFILE>,
+  /// `WSARecvMsg` entry point.
+  #[cfg(feature = "udp")]
+  wsa_recv_msg: OnceLock<LPFN_WSARECVMSG>,
+  /// `WSASendMsg` entry point.
+  #[cfg(feature = "udp")]
+  wsa_send_msg: OnceLock<LPFN_WSASENDMSG>,
+}
+
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+impl WsaExtShared {
+  /// An unresolved table.
+  const fn new() -> Self {
+    Self {
+      #[cfg(any(feature = "tcp", feature = "uds"))]
+      accept_ex: OnceLock::new(),
+      #[cfg(feature = "tcp")]
+      get_addr_fn: OnceLock::new(),
+      #[cfg(any(feature = "tcp", feature = "uds"))]
+      connect_ex: OnceLock::new(),
+      #[cfg(all(feature = "fs", feature = "tcp"))]
+      transmit_file: OnceLock::new(),
+      #[cfg(feature = "udp")]
+      wsa_recv_msg: OnceLock::new(),
+      #[cfg(feature = "udp")]
+      wsa_send_msg: OnceLock::new(),
+    }
+  }
+}
+
+/// Entry points of the IPv4 sockets of this process.
+#[cfg(any(feature = "tcp", feature = "udp"))]
+static EXT_V4: WsaExtShared = WsaExtShared::new();
+/// Entry points of the IPv6 sockets of this process.
+#[cfg(any(feature = "tcp", feature = "udp"))]
+static EXT_V6: WsaExtShared = WsaExtShared::new();
+/// Entry points of the local stream sockets of this process.
+#[cfg(feature = "uds")]
+static EXT_UNIX: WsaExtShared = WsaExtShared::new();
+
+/// Entry points one loop already asked for.
+///
+/// A field holds the outcome of the lookup, including a failure, so a provider
+/// that cannot offer an extension never sees the request again from this loop.
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 #[derive(Default)]
 struct WsaExtSlot {
@@ -124,13 +204,12 @@ struct WsaExtSlot {
   wsa_send_msg: Option<Result<LPFN_WSASENDMSG, i32>>,
 }
 
-/// Per-loop cache of the Winsock extension entry points.
+/// Per-loop memo of the process-wide Winsock extension table.
 ///
 /// A lookup costs one synchronous ioctl, so each one is performed lazily, once
-/// per `(family, extension)`, and a failure is cached as well: a provider that
-/// cannot offer an extension never sees the request again. [`Self::query_cnt`]
-/// exposes how many ioctls actually ran, which lets a test prove that a busy
-/// loop performs no redundant lookup.
+/// per `(family, extension)` pair in the whole process, and a failure is cached
+/// as well. [`Self::query_cnt`] exposes how many entry points this loop resolved,
+/// which lets a test prove that a busy loop performs no redundant lookup.
 pub(crate) struct WsaExtCache {
   /// Entry points of IPv4 sockets.
   #[cfg(any(feature = "tcp", feature = "udp"))]
@@ -141,7 +220,7 @@ pub(crate) struct WsaExtCache {
   /// Entry points of local stream sockets.
   #[cfg(feature = "uds")]
   slot_unix: WsaExtSlot,
-  /// ioctls that actually reached the kernel.
+  /// Entry points this loop resolved.
   query_cnt: u64,
 }
 
@@ -166,26 +245,26 @@ impl WsaExtCache {
     }
   }
 
-  /// ioctls that actually reached the kernel.
+  /// Entry points this loop resolved.
   #[inline]
   pub(crate) fn query_cnt(&self) -> u64 {
     self.query_cnt
   }
 
-  /// Entry slot and ioctl counter of `domain`.
+  /// Per-loop memo, process-wide table and counter of `domain`.
   #[cfg(any(feature = "tcp", feature = "udp"))]
-  fn slot_for(&mut self, domain: Domain) -> (&mut WsaExtSlot, &mut u64) {
-    let slot = match domain {
-      Domain::V4 => &mut self.slot_v4,
-      Domain::V6 => &mut self.slot_v6,
+  fn parts(&mut self, domain: Domain) -> (&mut WsaExtSlot, &'static WsaExtShared, &mut u64) {
+    let (slot, shared) = match domain {
+      Domain::V4 => (&mut self.slot_v4, &EXT_V4),
+      Domain::V6 => (&mut self.slot_v6, &EXT_V6),
     };
-    (slot, &mut self.query_cnt)
+    (slot, shared, &mut self.query_cnt)
   }
 
-  /// Entry slot and ioctl counter shared by every local stream socket.
+  /// Per-loop memo, process-wide table and counter shared by local streams.
   #[cfg(feature = "uds")]
-  fn unix_slot(&mut self) -> (&mut WsaExtSlot, &mut u64) {
-    (&mut self.slot_unix, &mut self.query_cnt)
+  fn unix_parts(&mut self) -> (&mut WsaExtSlot, &'static WsaExtShared, &mut u64) {
+    (&mut self.slot_unix, &EXT_UNIX, &mut self.query_cnt)
   }
 
   /// Entry points shared by the accept path of `domain`.
@@ -195,11 +274,18 @@ impl WsaExtCache {
     sock: SOCKET,
     domain: Domain,
   ) -> IoResult<(AcceptExFn, GetAcceptExSockaddrsFn)> {
-    let (slot, query_cnt) = self.slot_for(domain);
-    let accept = query_ext(&mut slot.accept_ex, sock, &WSAID_ACCEPTEX, query_cnt)?
-      .ok_or_else(extension_missing)?;
+    let (slot, shared, query_cnt) = self.parts(domain);
+    let accept = query_ext(
+      &mut slot.accept_ex,
+      &shared.accept_ex,
+      sock,
+      &WSAID_ACCEPTEX,
+      query_cnt,
+    )?
+    .ok_or_else(extension_missing)?;
     let get_addr_fn = query_ext(
       &mut slot.get_addr_fn,
+      &shared.get_addr_fn,
       sock,
       &WSAID_GETACCEPTEXSOCKADDRS,
       query_cnt,
@@ -211,17 +297,24 @@ impl WsaExtCache {
   /// `ConnectEx` entry point of `domain`.
   #[cfg(feature = "tcp")]
   pub(crate) fn connect_ex(&mut self, sock: SOCKET, domain: Domain) -> IoResult<ConnectExFn> {
-    let (slot, query_cnt) = self.slot_for(domain);
-    query_ext(&mut slot.connect_ex, sock, &WSAID_CONNECTEX, query_cnt)?
-      .ok_or_else(extension_missing)
+    let (slot, shared, query_cnt) = self.parts(domain);
+    query_ext(
+      &mut slot.connect_ex,
+      &shared.connect_ex,
+      sock,
+      &WSAID_CONNECTEX,
+      query_cnt,
+    )?
+    .ok_or_else(extension_missing)
   }
 
   /// `TransmitFile` entry point of `domain`.
   #[cfg(all(feature = "fs", feature = "tcp"))]
   pub(crate) fn transmit_file(&mut self, sock: SOCKET, domain: Domain) -> IoResult<TransmitFileFn> {
-    let (slot, query_cnt) = self.slot_for(domain);
+    let (slot, shared, query_cnt) = self.parts(domain);
     query_ext(
       &mut slot.transmit_file,
+      &shared.transmit_file,
       sock,
       &WSAID_TRANSMITFILE,
       query_cnt,
@@ -232,52 +325,95 @@ impl WsaExtCache {
   /// `AcceptEx` entry point shared by the local stream accept path.
   #[cfg(feature = "uds")]
   pub(crate) fn accept_ex_unix(&mut self, sock: SOCKET) -> IoResult<AcceptExFn> {
-    let (slot, query_cnt) = self.unix_slot();
-    query_ext(&mut slot.accept_ex, sock, &WSAID_ACCEPTEX, query_cnt)?.ok_or_else(extension_missing)
+    let (slot, shared, query_cnt) = self.unix_parts();
+    query_ext(
+      &mut slot.accept_ex,
+      &shared.accept_ex,
+      sock,
+      &WSAID_ACCEPTEX,
+      query_cnt,
+    )?
+    .ok_or_else(extension_missing)
   }
 
   /// `ConnectEx` entry point shared by the local stream connect path.
   #[cfg(feature = "uds")]
   pub(crate) fn connect_ex_unix(&mut self, sock: SOCKET) -> IoResult<ConnectExFn> {
-    let (slot, query_cnt) = self.unix_slot();
-    query_ext(&mut slot.connect_ex, sock, &WSAID_CONNECTEX, query_cnt)?
-      .ok_or_else(extension_missing)
+    let (slot, shared, query_cnt) = self.unix_parts();
+    query_ext(
+      &mut slot.connect_ex,
+      &shared.connect_ex,
+      sock,
+      &WSAID_CONNECTEX,
+      query_cnt,
+    )?
+    .ok_or_else(extension_missing)
   }
 
   /// `WSARecvMsg` entry point of `domain`.
   #[cfg(feature = "udp")]
   pub(crate) fn wsa_recv_msg(&mut self, sock: SOCKET, domain: Domain) -> IoResult<WsaRecvMsgFn> {
-    let (slot, query_cnt) = self.slot_for(domain);
-    query_ext(&mut slot.wsa_recv_msg, sock, &WSAID_WSARECVMSG, query_cnt)?
-      .ok_or_else(extension_missing)
+    let (slot, shared, query_cnt) = self.parts(domain);
+    query_ext(
+      &mut slot.wsa_recv_msg,
+      &shared.wsa_recv_msg,
+      sock,
+      &WSAID_WSARECVMSG,
+      query_cnt,
+    )?
+    .ok_or_else(extension_missing)
   }
 
   /// `WSASendMsg` entry point of `domain`.
   #[cfg(feature = "udp")]
   pub(crate) fn wsa_send_msg(&mut self, sock: SOCKET, domain: Domain) -> IoResult<WsaSendMsgFn> {
-    let (slot, query_cnt) = self.slot_for(domain);
-    query_ext(&mut slot.wsa_send_msg, sock, &WSAID_WSASENDMSG, query_cnt)?
-      .ok_or_else(extension_missing)
+    let (slot, shared, query_cnt) = self.parts(domain);
+    query_ext(
+      &mut slot.wsa_send_msg,
+      &shared.wsa_send_msg,
+      sock,
+      &WSAID_WSASENDMSG,
+      query_cnt,
+    )?
+    .ok_or_else(extension_missing)
   }
 }
 
-/// Resolves one extension entry point, performing the ioctl at most once.
+/// Resolves one extension entry point through the process-wide table.
 ///
-/// `entry` holds the cached outcome of the lookup; a missing entry runs the
-/// ioctl and increments `query_cnt`, a present one returns the remembered
-/// result without touching the kernel. The raw nullable pointer comes back
-/// unchanged so the caller decides what a null entry means.
+/// `entry` holds the memo of this loop: a missing one asks the shared table,
+/// which runs the ioctl only when no loop of this process resolved the pair
+/// yet, and increments `query_cnt` once. Only a successful resolution reaches
+/// the shared table, so one bad socket cannot disable an extension for every
+/// later loop. The raw nullable pointer comes back unchanged so the caller
+/// decides what a null entry means.
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 fn query_ext<T: Copy>(
   entry: &mut Option<Result<T, i32>>,
+  shared: &'static OnceLock<T>,
   sock: SOCKET,
   guid: &GUID,
   query_cnt: &mut u64,
 ) -> IoResult<T> {
   if let Some(cached) = *entry {
-    return cached.map_err(|code| IoError::from(io::Error::from_raw_os_error(code)));
+    return cached.map_err(ext_code_err);
   }
   *query_cnt += 1;
+  let resolved = match shared.get() {
+    Some(fun) => Ok(*fun),
+    None => query_one::<T>(sock, guid).map(|fun| {
+      let _ = shared.set(fun);
+      fun
+    }),
+  };
+  let cached = resolved.map_err(|err| err.raw_os_error().unwrap_or(WSAEINVAL));
+  *entry = Some(cached);
+  cached.map_err(ext_code_err)
+}
+
+/// Asks the provider of `sock` for one extension entry point.
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+fn query_one<T: Copy>(sock: SOCKET, guid: &GUID) -> IoResult<T> {
   let mut fun = MaybeUninit::<T>::uninit();
   let mut got = 0u32;
   // SAFETY: `guid` names one readable `GUID`, `fun` holds one writable
@@ -295,18 +431,19 @@ fn query_ext<T: Copy>(
       None,
     )
   };
-  let outcome = if res == 0 && got as usize == size_of::<T>() {
+  if res == 0 && got as usize == size_of::<T>() {
     // SAFETY: a successful ioctl wrote exactly one entry point of `T` into the
     // buffer it was given.
-    Ok(unsafe { fun.assume_init() })
-  } else {
-    Err(wsa_last_error())
-  };
-  match &outcome {
-    Ok(fun) => *entry = Some(Ok(*fun)),
-    Err(err) => *entry = Some(Err(err.raw_os_error().unwrap_or(WSAEINVAL))),
+    return Ok(unsafe { fun.assume_init() });
   }
-  outcome
+  Err(wsa_last_error())
+}
+
+/// Rebuilds the error a cached Winsock code names.
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+#[inline]
+fn ext_code_err(code: i32) -> IoError {
+  IoError::from(io::Error::from_raw_os_error(code))
 }
 
 /// Error reported when a provider resolves an extension to a null pointer.

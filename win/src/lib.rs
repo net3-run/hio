@@ -103,8 +103,8 @@ pub use signal::WinSignal;
 pub use signal::simulate_ctrl_event;
 #[cfg(target_os = "windows")]
 pub use topo::{
-  WinClock, WinTopo, eco_qos_enabled, low_power, mono_now_ns, set_eco_qos, set_normal_priority,
-  set_preferred_node,
+  WinClock, WinTopo, apply_worker_qos, eco_qos_enabled, low_power, mono_now_ns,
+  request_worker_eco_qos, set_eco_qos, set_normal_priority, set_preferred_node, worker_eco_qos,
 };
 #[cfg(all(target_os = "windows", feature = "tty"))]
 pub use tty::WinRawGuard;

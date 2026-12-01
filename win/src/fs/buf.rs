@@ -86,6 +86,13 @@ pub(crate) struct FileOv {
 /// skip-mode handle posts no record for an inline success, so that path frees
 /// the slot here and reads the count from the overlay instead of losing it.
 /// `payload` keeps every kernel-visible allocation alive across a cancellation.
+///
+/// The slot cannot be replaced with an overlay on this frame: a buffered handle
+/// answers inline most of the time, but nothing tells the caller which case it
+/// will be *before* the request, and a request the kernel parks keeps a pointer
+/// to the overlay it was given. Only the slab owns an address that is stable
+/// across an `ERROR_IO_PENDING` and survives the future, so every submission
+/// reserves a slot first and an inline completion releases it again right here.
 pub(crate) async fn submit_file_ov<P: 'static>(
   driver: &WinDriver,
   req: FileOv,

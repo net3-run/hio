@@ -4,6 +4,7 @@ use std::{
   io,
   os::windows::io::{AsRawHandle, OwnedHandle},
   rc::{Rc, Weak},
+  time::{Duration, Instant},
 };
 
 #[cfg(feature = "tcp")]
@@ -272,10 +273,36 @@ impl WinDriver {
       return Ok(offload);
     }
     let wake = self.local_wake();
-    let offload = FsOffload::start(wake)?;
+    let low_power = self.inner().borrow().low_power;
+    let offload = FsOffload::new(wake, low_power);
     self.register_aux_drain(Rc::downgrade(&offload) as Weak<dyn AuxDrain>);
     self.inner().borrow_mut().fs_offload = Some(offload.clone());
     Ok(offload)
+  }
+
+  /// Whether a file open runs on the loop thread.
+  #[inline]
+  fn open_inline_now(&self) -> bool {
+    let inner = self.inner().borrow();
+    inner.cfg.inline_open && !inner.open_inline_off.get()
+  }
+
+  /// Records how long one inline open took.
+  ///
+  /// A fast open clears the streak; [`SLOW_OPEN_STREAK`] consecutive slow ones
+  /// retire the inline path of this loop, because the lookup then waits on
+  /// something the loop must not wait on itself.
+  fn note_open_slow(&self, elapsed: Duration) {
+    let inner = self.inner().borrow();
+    if elapsed <= INLINE_OPEN_SLOW {
+      inner.open_slow_streak.set(0);
+      return;
+    }
+    let streak = inner.open_slow_streak.get().saturating_add(1);
+    inner.open_slow_streak.set(streak);
+    if streak >= SLOW_OPEN_STREAK {
+      inner.open_inline_off.set(true);
+    }
   }
 
   /// Whether the probed ring can read files.
@@ -371,9 +398,22 @@ impl FsDriver for WinDriver {
       let param = param?;
       let wide = wide?;
       let offload = self.offload()?;
-      let owned = offload
-        .run_blocking(move || open_handle(&wide, param.access, param.disposition, param.file_attr))
-        .await?;
+      let owned = if self.open_inline_now() {
+        // A local lookup answers in a few microseconds, so running it on this
+        // thread saves the whole worker hand-off. The outcome still travels
+        // through the offload drain, so a caller that drops the future has its
+        // handle closed by the loop exactly like a job that ran on the worker.
+        let started = Instant::now();
+        let opened = open_handle(&wide, param.access, param.disposition, param.file_attr);
+        self.note_open_slow(started.elapsed());
+        offload.complete_inline(opened).await?
+      } else {
+        offload
+          .run_blocking(move || {
+            open_handle(&wide, param.access, param.disposition, param.file_attr)
+          })
+          .await?
+      };
       let handle = owned.as_raw_handle();
       self.associate_handle(handle, SLOT_COMPLETION_KEY)?;
       // SAFETY: the handle is live, associated with this loop's port, and not

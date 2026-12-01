@@ -108,10 +108,12 @@ impl RecvState {
       self.name.len()
     };
     let addr = SockAddrBuf::decode_raw(self.name.as_ptr(), name_len)?;
-    let (gso_seg, ecn) = if self.with_ctrl {
-      decode_ctrl(&self.msg)
+    let (gso_seg, ecn, flags) = if self.with_ctrl {
+      let (gso_seg, ecn) = decode_ctrl(&self.msg);
+      (gso_seg, ecn, self.msg.dwFlags)
     } else {
-      (0, 0)
+      // `WSARecvFrom` reports its flags in the caller word, not in a header.
+      (0, 0, self.flag)
     };
     Ok((
       len,
@@ -120,9 +122,8 @@ impl RecvState {
         len,
         gso_seg,
         ecn,
-        // `WSARecvMsg` reports a datagram the buffer could not hold with
-        // `MSG_TRUNC` in the message flags.
-        truncated: self.msg.dwFlags & MSG_TRUNC != 0,
+        // A datagram the buffer could not hold is reported with `MSG_TRUNC`.
+        truncated: flags & MSG_TRUNC != 0,
       },
     ))
   }
