@@ -35,7 +35,7 @@ workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ihash = { version = "0.2.3", optional = true }
-hio_slab = { version = "0.1.4", path = "../slab", optional = true }
+hio_slab = { version = "0.1.5", path = "../slab", optional = true }
 hio_trait = { version = "0.1.5", path = "../trait", features = ["std"] }
 libc = "0.2.191"
 parking_lot = "0.12.5"

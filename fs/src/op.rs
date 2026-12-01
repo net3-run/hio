@@ -174,26 +174,32 @@ unsafe impl IoBufMut for SpareWindow {
   }
 }
 
-/// Reads the whole file at `path` into a fresh byte vector.
+/// Reads from `off` to the end of `file` into a fresh byte vector.
 ///
-/// The recorded size is only a capacity hint. A pseudo file such as `/proc`
-/// reports zero yet still yields bytes, and a regular file may grow while it is
-/// read, so the loop keeps issuing positional reads until the driver reports
-/// EOF instead of trusting the metadata length.
+/// The recorded size is only a capacity hint, bounded by `prealloc_max`: a file
+/// reporting a huge or unreliable size never reserves that much before the first
+/// read, and growth past the bound follows the chunked reservation of the loop.
+/// A pseudo file such as `/proc` reports zero yet still yields bytes, and a
+/// regular file may grow while it is read, so the loop keeps issuing positional
+/// reads until the driver reports EOF instead of trusting the metadata length.
 ///
 /// # Errors
 ///
-/// Returns the open, metadata or read failure unchanged, and
-/// `ErrorKind::InvalidData` when the file does not fit the address space.
-pub async fn read<D: FsDriver>(driver: &Rc<D>, path: impl PathArg) -> IoResult<Vec<u8>> {
-  let file = File::open(Rc::clone(driver), path).await?;
+/// Returns the metadata or read failure unchanged, and `ErrorKind::InvalidData`
+/// when the size hint does not fit the address space.
+pub(crate) async fn read_to_end<D: FsDriver>(
+  file: &File<D>,
+  off: u64,
+  prealloc_max: u64,
+) -> IoResult<Vec<u8>> {
   let size = file.stat().await?.size;
-  let hint = usize::try_from(size).map_err(|_| IoError::new(ErrorKind::InvalidData))?;
+  let hint = usize::try_from(size.saturating_sub(off).min(prealloc_max))
+    .map_err(|_| IoError::new(ErrorKind::InvalidData))?;
   // The recorded size plus one window: every read below finds spare capacity to
   // land in, so the file is filled in place instead of being copied twice.
   let mut out = Vec::with_capacity(hint.saturating_add(READ_CHUNK));
-  let mut off = 0u64;
-  let res = loop {
+  let mut off = off;
+  loop {
     if out.len() == out.capacity() {
       out.reserve(READ_CHUNK);
     }
@@ -209,17 +215,37 @@ pub async fn read<D: FsDriver>(driver: &Rc<D>, path: impl PathArg) -> IoResult<V
     .await;
     out = back.into_vec();
     match step {
-      Ok(0) => break Ok(()),
+      Ok(0) => return Ok(out),
       Ok(cnt) => off = off.saturating_add(cnt as u64),
-      Err(err) => break Err(err),
+      Err(err) => return Err(err),
     }
-  };
+  }
+}
+
+/// Reads the whole file at `path` into a fresh byte vector.
+///
+/// The recorded size is only a capacity hint. A pseudo file such as `/proc`
+/// reports zero yet still yields bytes, and a regular file may grow while it is
+/// read, so the loop keeps issuing positional reads until the driver reports
+/// EOF instead of trusting the metadata length.
+///
+/// # Errors
+///
+/// Returns the open, metadata or read failure unchanged, and
+/// `ErrorKind::InvalidData` when the file does not fit the address space.
+pub async fn read<D: FsDriver>(driver: &Rc<D>, path: impl PathArg) -> IoResult<Vec<u8>> {
+  let file = File::open(Rc::clone(driver), path).await?;
+  let out = read_to_end(&file, 0, u64::MAX).await;
   // Close before reporting the read outcome, so a failed close cannot hide why
   // the file could not be read.
   let closed = file.close().await;
-  res?;
-  closed?;
-  Ok(out)
+  match (out, closed) {
+    (Ok(out), closed) => {
+      closed?;
+      Ok(out)
+    }
+    (Err(err), _) => Err(err),
+  }
 }
 
 /// Replaces the whole file at `path` with `data`.

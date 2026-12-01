@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_queue"
 description = "Cross-process lock-free shared-memory queues, seqlock slabs and SharedPark for hio"

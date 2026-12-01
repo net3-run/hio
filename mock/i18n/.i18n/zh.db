@@ -5534,7 +5534,7 @@ MSlKMi8VBBNzA49x_TJ1XQ Το `UdsDriver` καλύπτει `uds_bind`, `uds_listen
 uKdQb2QIuoP2BQA0O8XUxw # Έκτατη προσομοίωση χάους
 0oqbXC7BJAihxkLfI3vuyQ `ExtChaosCfg` και `ExtChaosStat`: εισάγουν ξεχωριστά υπέρχειμα ακρόβιωσης καταλόγου (`watch_overflow_pct`), αταξία (`watch_reorder_pct`), σύγκρουση byte lock (`lock_conflict_pct`), όριο ποσότητας handles UDS (`handle_quota_cap`) και αποκοπή ελεγκτικών μηνυμάτων (`cmsg_trunc_pct`).
 B0Qi64higHp-_6M3G9INtQ Κάλυψη συμβολαίων: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, σκληροί σύνδεσμοι, μαλακοί σύνδεσμοι, κλειδώματα εύρους, χρονόσημοι και διανυσματικές αναγνώσεις/εγγραφές), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` και `TtyDriver`· όλα σε single-core χωρίς συστηματικές κλήσεις και συμβατά με αυστηρούς ελέγχους Miri.
-$cQoUUUIFQyqn-x7weF65cQ
+$bS5nhjCWCCDBwc64vu4R0w
 NE-K5cY8Bb2KdtiW1XXeLQ # hio_mock
 2SecUtSlP8tmY04xNCzc-g hio 的确定性混沌后端，为单核事件循环提供可复现的故障注入、纯内存文件系统与网络，以及手动推进的时钟。它把完成型操作的提交、完成、取消与回收放在同一条测试循环里，让零拷贝、缓冲租借和页回收这些路径可以在没有真实内核的情况下反复验证。
 hSPAURM6WzjoR7hZLeSyMA # 性能评测
@@ -5881,7 +5881,9 @@ MSlKMi8VBBNzA49x_TJ1XQ `UdsDriver` 覆盖 `uds_bind`、`uds_listen`、`uds_accep
 uKdQb2QIuoP2BQA0O8XUxw # 扩展混沌模拟
 0oqbXC7BJAihxkLfI3vuyQ `ExtChaosCfg` 与 `ExtChaosStat`：分别注入目录监听溢出（`watch_overflow_pct`）、乱序（`watch_reorder_pct`）、字节锁冲突（`lock_conflict_pct`）、UDS 句柄配额上限（`handle_quota_cap`）与控制报文截断（`cmsg_trunc_pct`）。
 B0Qi64higHp-_6M3G9INtQ 覆盖契约：`WatchDriver`、`MountWatchDriver`、`FsExtDriver`（inode、硬链、软链、范围锁、时间戳与向量读写）、`FsBulkDirDriver`、`NetExtDriver`、`UdsHandlePassDriver`、`ShmDriver`、`ProcSpawnDriver` 与 `TtyDriver`，全部保持单核无系统调用并适配 Miri 严格检查。
-@README.md/en/cQoUUUIFQyqn-x7weF65cQ
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/bS5nhjCWCCDBwc64vu4R0w
 NE-K5cY8Bb2KdtiW1XXeLQ # hio_mock
 2SecUtSlP8tmY04xNCzc-g hio's deterministic chaos backend provides reproducible fault injection, an in-memory filesystem and network, and a manually advanced clock for a single-core event loop. It places submission, completion, cancellation, and reclamation of completion-based operations in the same test loop, allowing zero-copy, buffer leasing, and page reclamation paths to be repeatedly verified without a real kernel.
 hSPAURM6WzjoR7hZLeSyMA # Performance Benchmark
@@ -6228,6 +6230,8 @@ MSlKMi8VBBNzA49x_TJ1XQ `UdsDriver` covers `uds_bind`, `uds_listen`, `uds_accept_
 uKdQb2QIuoP2BQA0O8XUxw # Extended Chaos Simulation
 0oqbXC7BJAihxkLfI3vuyQ `ExtChaosCfg` and `ExtChaosStat`: inject directory-watch overflow (`watch_overflow_pct`), reordering (`watch_reorder_pct`), byte-lock conflicts (`lock_conflict_pct`), UDS handle quota limits (`handle_quota_cap`), and control-message truncation (`cmsg_trunc_pct`), respectively.
 B0Qi64higHp-_6M3G9INtQ Coverage contract: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, hard link, soft link, range lock, timestamps, and vector I/O), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver`, and `TtyDriver` — all single-core, syscall-free, and Miri strict-check compatible.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/OeU2cZ6zdpJ-dLT9bmHPVQ
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 RuF0TGzp_Qn0jb-96_gicA # hio_mock
@@ -29406,8 +29410,11 @@ MSlKMi8VBBNzA49x_TJ1XQ `UdsDriver` 涵蓋 `uds_bind`、`uds_listen`、`uds_accep
 uKdQb2QIuoP2BQA0O8XUxw # 擴展混沌模擬
 0oqbXC7BJAihxkLfI3vuyQ `ExtChaosCfg` 與 `ExtChaosStat`：分別注入目錄監聽溢出（`watch_overflow_pct`）、亂序（`watch_reorder_pct`）、位元組鎖衝突（`lock_conflict_pct`）、UDS 句柄配額上限（`handle_quota_cap`）與控制報文截斷（`cmsg_trunc_pct`）。
 B0Qi64higHp-_6M3G9INtQ 覆蓋契約：`WatchDriver`、`MountWatchDriver`、`FsExtDriver`（inode、硬鏈、軟鏈、範圍鎖、時間戳與向量讀寫）、`FsBulkDirDriver`、`NetExtDriver`、`UdsHandlePassDriver`、`ShmDriver`、`ProcSpawnDriver` 與 `TtyDriver`，全部保持單核無系統呼叫並適配 Miri 嚴格檢查。
-$oIEXT2SnfY7wnZKhuBB_kA
+$i31jcu60YCUiuqVdm_Zo6g
 ITJwniuu_f7zeO_BRRYtSg hio_mock 的 3 个场景由 hio 自身的确定性模拟实现参与，没有外部竞品，可作回归基线；下表列出 11 台主机上最快实现的中位耗时。
+@bench.md/en/i31jcu60YCUiuqVdm_Zo6g
+ITJwniuu_f7zeO_BRRYtSg The 3 scenarios of hio_mock are covered by hio's own deterministic simulation with no external competitors, making it suitable as a regression baseline; the table below lists the median latency of the fastest implementation across 11 hosts.
+$QSUY9GEXD3NQB00E5QPW_A
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 lP2MXeYjyznQ9nsiaaYFmg 耗时单位为纳秒（ns），仅作回归基线，不与竞品比较。
@@ -29480,77 +29487,76 @@ zyiAk1T7Oq8p5Ev0_6MtOA | mock/chaos_echo_4k | mock | 19,365.9 |
 _nHU8Qu3Vn_W4K_zmi4mZA | mock/tcp_echo_4k | mock | 15,536.2 |
 jzYPcFb6Gl-U3JGITKz3DA | mock/wake_storm | mock | 79.4 |
 oAh4I06uJ9kIfM-0ekWlBQ 原始数据见 `bench/bench/data/*.json`。
-@bench.md/en/oIEXT2SnfY7wnZKhuBB_kA
-ITJwniuu_f7zeO_BRRYtSg The 3 scenarios of hio_mock are covered by hio's own deterministic simulation with no external competitors, making it suitable as a regression baseline; the table below lists the median latency of the fastest implementation across 11 hosts.
+@bench/detail.md/en/QSUY9GEXD3NQB00E5QPW_A
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 Z3murW3vqu0nxhU0XXk4Gg | mock/chaos_echo_4k | mock | 7,903.4 |
 BTaeZpaG8pRCXmg_t_-P4g | mock/tcp_echo_4k | mock | 7,025.4 |
 E-lQXUl0rlV6euz8ho3dHg | mock/wake_storm | mock | 20.6 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 CIvpERpdl9CaoyjJFzOSTg | mock/chaos_echo_4k | mock | 6,562.8 |
 cSuKkCT7I_Nm0kVkGESvCg | mock/tcp_echo_4k | mock | 5,955.2 |
 ZMl3lD5fnPKqd-520JV0kA | mock/wake_storm | mock | 12.3 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 56l3f8DW-uuGb7H3DDoatg | mock/chaos_echo_4k | mock | 9,567.9 |
 5cDtgaorlx0zFlzgBw5qzA | mock/tcp_echo_4k | mock | 7,589.2 |
 gwpLMa-l_vy2_zWq7JssRA | mock/wake_storm | mock | 15 |
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 Me4erNW8akmh24ncELo78g | mock/chaos_echo_4k | mock | 5,800.6 |
 a86hom2MSjp9gENJz5fXfg | mock/tcp_echo_4k | mock | 5,080.6 |
 9AJI4096j3CQqIst3xQxzA | mock/wake_storm | mock | 11.6 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 orX-Tf5WW19mACOozGClIA | mock/chaos_echo_4k | mock | 6,627.3 |
 paJPWgCiVeineQQnLBoo6A | mock/tcp_echo_4k | mock | 6,223.8 |
 6MR9rB4d4Lspy7_vX36F5A | mock/wake_storm | mock | 12.2 |
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 1zHpD6cAAC5Lzt02dQ5eag | mock/chaos_echo_4k | mock | 5,720.6 |
 I1fFmDpLqWdKkg59UGUzBQ | mock/tcp_echo_4k | mock | 4,369.3 |
 YkLAs3FmQUwHr0RaYuTJYw | mock/wake_storm | mock | 21.1 |
 CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 x0LKDnwdSJ5QvagOVf4rRQ | mock/chaos_echo_4k | mock | 17,196 |
 PF5frbVt9KR5IowspuQFkQ | mock/tcp_echo_4k | mock | 14,444.6 |
 W06uZWSi5Vj2J7PIZabu-g | mock/wake_storm | mock | 78.3 |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 3hhVbz6MJxLeplqoD6PLCg | mock/chaos_echo_4k | mock | 2,375 |
 KsS5TCjVysoE2ei8qLHm4A | mock/tcp_echo_4k | mock | 2,099.9 |
 g2-iX1uM5TXHdR8obIUO-A | mock/wake_storm | mock | 4.4 |
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 yGRF22VJ7EzK8kmH7QEhpA | mock/chaos_echo_4k | mock | 2,413.4 |
 -i9KRtRMdAZj2IvvpjmWSQ | mock/tcp_echo_4k | mock | 2,121.2 |
 1Ky_ptMe27qaV0lBWU-ECg | mock/wake_storm | mock | 4.5 |
 FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
 3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 WoOV7D7fArjRxoK5cgEgMw | mock/chaos_echo_4k | mock | 8,466.8 |
 135eksarLC-ohYAwhitZ9w | mock/tcp_echo_4k | mock | 8,221.3 |
 b4o3dO_jpnO4lF38onnWlA | mock/wake_storm | mock | 15.7 |
 u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
-lP2MXeYjyznQ9nsiaaYFmg Latency is in nanoseconds (ns); regression baseline only, no competitor comparison.
-bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Latency |
+lP2MXeYjyznQ9nsiaaYFmg Times are in nanoseconds (ns), used solely as a regression baseline with no competitive comparison.
+bqSXlyqZw5qJNeWzrt4R2g | Scenario | Implementation | Median Time |
 zyiAk1T7Oq8p5Ev0_6MtOA | mock/chaos_echo_4k | mock | 19,365.9 |
 _nHU8Qu3Vn_W4K_zmi4mZA | mock/tcp_echo_4k | mock | 15,536.2 |
 jzYPcFb6Gl-U3JGITKz3DA | mock/wake_storm | mock | 79.4 |
-oAh4I06uJ9kIfM-0ekWlBQ Raw data in `bench/bench/data/*.json`.
+oAh4I06uJ9kIfM-0ekWlBQ Raw data is available in `bench/bench/data/*.json`.

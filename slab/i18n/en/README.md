@@ -294,3 +294,7 @@ Slots whose generation reaches `GEN_MAX` retire after release and are never reus
 - `READY_PER_SEG`: 64 ready slots per segment, for backends that allocate their own slot arrays.
 
 `SignalTable` stores signal-subscription slots; `open` / `release` reuse slots via generation guards; `poll_next` first delivers cached signals, then errors, and finally registers the waker and returns `Pending`.
+
+## Performance Evaluation Details
+
+${ ./bench/detail.md }

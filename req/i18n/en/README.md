@@ -349,3 +349,7 @@ cargo nextest run -p hio_req --all-features
 ```
 
 The simulated portion of `tests/miri_mem.rs` runs under Miri with Tree Borrows and strict provenance checks; the real loopback portion establishes one thousand keep-alive connections on Linux and macOS, prints `ktls_cnt`, `user_tls_size`, `rss_delta_kb`, and `kb_per_conn`, and verifies that descriptor count returns to the starting point. When Linux has `ktls` enabled and the kernel `tls` module is loaded, `ktls_cnt` should be 1000 and `user_tls_size` should be 0; otherwise it falls back to userspace TLS with per-connection overhead under 2 KB.
+
+## Performance Benchmark Details
+
+${ ./bench/detail.md }

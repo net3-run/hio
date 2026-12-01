@@ -2888,7 +2888,7 @@ cVlQc4wUcFaLRwWj9sVdTQ # Διαπεραστική αφύπνιση και σφά
 lk0cdBQFLRsUhuxnz1Xymw Η `WakeDrainQueue` είναι το θυρωρείο δελτίων στη πλευρά του νίματος ιδιοκτήτη· `set_remote_wake`: εγκατάσταση πηγής κυκλικής αφύπνισης· `WakeReturn`: handle παραγωγέα που παραδίδεται σε απομακρυσμένο νίαμα· `WakerRef`: δανεισμένος αφυπνιστής χωρίς αύξηση μετρητή.
 P9vxm70TqxYM2qVPYYYStg Το θυρωρείο κάθε συνόλου πυρήνα καταγράφεται σε καταχωρητικό τμημάτων με το νίαμα ιδιοκτήτη και τον αριθμό συνόλου· η εργασία ανακτά το handle παραγωγέα κατά αριθμό μόνο όταν το δελτίο επιστρέφει. Η αφαίρεση γίνεται μόνο κατά το κλείσιμο του θυρωρείου· καθυστερημένα δελτία απελευθερώνονται από τον αποστολέα στο σημείο.
 88dXGbst2FG3AXaY_uSwrg `ExecError` διαχωρίζει task cancellation, task panic, λείπον executor και closed executor. Υπό `std` μετατρέπεται σε `std::io::Error`. Bare-metal: `hio_trait::IoError`, με την αιτία κωδικοποιημένη στο raw system code field. `JoinResultExt` παραμένει ικανή να διαχωρίζει cancellation από panic. `TaskWakeRef` 8-byte zero-atomic handle. `TaskHdr` 56 bytes. Και τα δύο nailed μέσω compile-time `assert_size!`.
-$7mrNCMRDPAqnWWaOPMIsAg
+$9MtIBt5gMqoB7Z92X9iOjQ
 4EkU7xf-xEnHCnScBFjf1g # hio_exec
 eRl_D9msH_27SuIMn-UrYQ hio 的单核调度内核。一个操作系统线程独占一个执行核心，任务、就绪队列、时间轮和阻塞池都归该线程所有，调度热路径不加锁，也不发原子指令。
 yF_ZSDyQdV7vf9gAOs8UBA 它向上层提供三件事：创建并唤醒任务、按截止时间唤醒任务、把阻塞调用交给核外线程。完成事件由调用方的驱动送入，因此同一内核既能跑在真实平台驱动上，也能跑在纯内存的确定性测试后端上。
@@ -3060,7 +3060,9 @@ cVlQc4wUcFaLRwWj9sVdTQ # 跨核唤醒与错误
 lk0cdBQFLRsUhuxnz1Xymw `WakeDrainQueue` 是属主线程侧的票据收件箱，`set_remote_wake` 安装循环唤醒源；`WakeReturn` 是交给远端线程的生产者句柄；`WakerRef` 是借用且不增加计数的唤醒器。
 P9vxm70TqxYM2qVPYYYStg 每个核上下文的收件箱以属主线程与上下文编号登记在分片注册表里，任务回流票据时才按编号取生产者句柄。收件箱关闭时才注销，迟到的票据由发送方就地释放。
 88dXGbst2FG3AXaY_uSwrg `ExecError` 区分任务取消、任务恐慌、缺少执行器与执行器已关闭；`std` 下转换为 `std::io::Error`，裸机下转换为 `hio_trait::IoError`，并把具体原因编码在原始系统码字段中，`JoinResultExt` 因此仍能区分取消与恐慌。`TaskWakeRef` 保持 8 字节零原子句柄，`TaskHdr` 保持 56 字节，两者由编译期 `assert_size!` 钉住。
-@README.md/en/7mrNCMRDPAqnWWaOPMIsAg
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/9MtIBt5gMqoB7Z92X9iOjQ
 4EkU7xf-xEnHCnScBFjf1g # hio_exec
 eRl_D9msH_27SuIMn-UrYQ hio's single-core scheduling kernel. One OS thread owns an execution core exclusively; tasks, the ready queue, the timer wheel, and the blocking pool all belong to that thread. The scheduling hot path takes no locks and issues no atomic instructions.
 yF_ZSDyQdV7vf9gAOs8UBA It exposes three things to the upper layers: create and wake tasks, wake tasks by deadline, and hand blocking calls off to off-core threads. Completion events are fed in by the caller's driver, so the same kernel can run on a real platform driver or on a pure in-memory deterministic test backend.
@@ -3232,6 +3234,8 @@ cVlQc4wUcFaLRwWj9sVdTQ # Cross-core Waking and Errors
 lk0cdBQFLRsUhuxnz1Xymw `WakeDrainQueue` is the owner-thread-side ticket inbox; `set_remote_wake` installs a loop wake source. `WakeReturn` is the producer handle handed to the remote thread. `WakerRef` is a borrowed waker that does not bump the count.
 P9vxm70TqxYM2qVPYYYStg Each core context's inbox is registered in a sharded registry keyed by owner thread and context ID. A task retrieves the producer handle by ID only when a ticket flows back. The inbox is deregistered only on close; late tickets are freed in place by the sender.
 88dXGbst2FG3AXaY_uSwrg `ExecError` distinguishes task cancellation, task panic, missing executor, and closed executor. Under `std` it converts to `std::io::Error`; on bare metal to `hio_trait::IoError`, with the specific cause encoded in the raw system-code field, so `JoinResultExt` can still distinguish cancellation from panic. `TaskWakeRef` remains an 8-byte zero-atomic handle and `TaskHdr` remains 56 bytes; both are pinned by compile-time `assert_size!`.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/mS5h7uYt_lOncIbjsC_CRQ
 4EkU7xf-xEnHCnScBFjf1g # hio_exec
 eRl_D9msH_27SuIMn-UrYQ La unukerna skedule nukleo de hio. Unu opersistemo-nito ekskluzive okupas unu ekzekan kernon; taskoj, preta vico, horlora rondo kaj bloka poŝo ĉiuj apartenas al tiu nito; la skedule varmvojo ne ŝlosas kaj ne elsendas atomajn instrukciojn.
@@ -14452,7 +14456,7 @@ cVlQc4wUcFaLRwWj9sVdTQ # 跨核心喚醒與錯誤
 lk0cdBQFLRsUhuxnz1Xymw `WakeDrainQueue` 是屬主執行緒側的票據收件箱，`set_remote_wake` 安裝循環喚醒源；`WakeReturn` 是交給遠端執行緒的生產者句柄；`WakerRef` 是借用且不增加計數的喚醒器。
 P9vxm70TqxYM2qVPYYYStg 每個核心上下文的收件箱以屬主執行緒與上下文編號登記在分片註冊表裡，任務回流票據時才依編號取生產者句柄。收件箱關閉時才註銷，遲到的票據由發送方就地釋放。
 88dXGbst2FG3AXaY_uSwrg `ExecError` 區分任務取消、任務恐慌、缺少執行器與執行器已關閉；`std` 下轉換為 `std::io::Error`，裸機下轉換為 `hio_trait::IoError`，並把具體原因編碼在原始系統碼欄位中，`JoinResultExt` 因此仍能區分取消與恐慌。`TaskWakeRef` 保持 8 位元零原子句柄，`TaskHdr` 保持 56 位元，兩者由編譯期 `assert_size!` 釘住。
-$uJbxJ4VkIWrBkMi4e8sTEQ
+$3a1IjI5_yKfTPzbQG-stfw
 05aDS2oqWisHg55WXos8ow hio_exec 覆盖 8 个可对比场景，几何平均加速比 ×2.9。
 7mhmvdoPP-eSisFo9KIbiA ![hio_exec 相对各竞品的几何平均加速比](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
@@ -14460,7 +14464,17 @@ HZlqcqD_7wuVf8yvWiJ7pQ | tokio | 5 | 3.2 |
 R_4xNvpDc654iRGo6qe8rw | smol | 4 | 2.8 |
 mlPFxODRhySN5mobROdl4w | monoio | 2 | 2.7 |
 EykA3TXnaGmRUNBGjJdhtg | compio | 5 | 2.3 |
-C8_FC27YTxvt4nFX1UzWKw 大于 1 表示 hio 更快。明细如下。
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/3a1IjI5_yKfTPzbQG-stfw
+05aDS2oqWisHg55WXos8ow hio_exec covers 8 comparable scenarios with a geometric mean speedup of ×2.9.
+7mhmvdoPP-eSisFo9KIbiA ![Geometric mean speedup of hio_exec vs. each competitor](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
+HZlqcqD_7wuVf8yvWiJ7pQ | tokio | 5 | 3.2 |
+R_4xNvpDc654iRGo6qe8rw | smol | 4 | 2.8 |
+mlPFxODRhySN5mobROdl4w | monoio | 2 | 2.7 |
+EykA3TXnaGmRUNBGjJdhtg | compio | 5 | 2.3 |
+5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.
+$U62HJJT5poEf5G3eYOPlVQ
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -14609,19 +14623,11 @@ s_2wdEFFuvFwdT21tSp7gw | timer/arm_cancel | hio | 154.7 | compio | 427.9 | 2.8 |
 C_qf3tPWD2clKytcG5V4tA | timer/fire_batch | - | - | compio | 101,258 | - |
 fl6YEG1psJ6c_F6aIbwivw | timer/fire_batch_virtual | hio | 202,589.2 | tokio-ct | 2,901,081.3 | 14.3 |
 LwH0o1S8z8GmU8hiT2qjpg | timer/timeout_ready | hio | 13.3 | compio | 18.4 | 1.4 |
-@bench.md/en/uJbxJ4VkIWrBkMi4e8sTEQ
-05aDS2oqWisHg55WXos8ow hio_exec covers 8 comparable scenarios with a geometric mean speedup of ×2.9.
-7mhmvdoPP-eSisFo9KIbiA ![Geometric mean speedup of hio_exec vs. each competitor](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
-HZlqcqD_7wuVf8yvWiJ7pQ | tokio | 5 | 3.2 |
-R_4xNvpDc654iRGo6qe8rw | smol | 4 | 2.8 |
-mlPFxODRhySN5mobROdl4w | monoio | 2 | 2.7 |
-EykA3TXnaGmRUNBGjJdhtg | compio | 5 | 2.3 |
-C8_FC27YTxvt4nFX1UzWKw Values greater than 1 indicate hio is faster. Details below.
+@bench/detail.md/en/U62HJJT5poEf5G3eYOPlVQ
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 PKi_lXouS979BIpta5dFEg | spawn/blocking_batch64 | hio | 311,458.5 | tokio | 979,943.7 | 3.1 |
 TdlVLivlN8AWCEy7qniibg | spawn/blocking_round | hio | 16,111.1 | tokio | 42,022.1 | 2.6 |
 YWVWbV0m57KzyFDcL9eZkg | spawn/done | hio | 62 | tokio-ct | 317.2 | 5.1 |
@@ -14634,7 +14640,7 @@ cwY_jhs_XC36zW5NMZOjcg | timer/fire_batch | - | - | compio | 72,644.8 | - |
 baSJ_ov_3LLrQFyjBjhVcw | timer/timeout_ready | hio | 5 | compio | 5.3 | 1.1 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 WC0VT9DBBeF1cEoVY6O04A | spawn/blocking_batch64 | hio | 156,571.3 | tokio | 412,115.1 | 2.6 |
 cQIvVuQUdtQvz1TPQ5sHTg | spawn/blocking_round | hio | 20,384.5 | tokio | 31,123.5 | 1.5 |
 UN89OsLAhGt7B2CI69V7MQ | spawn/done | hio | 85.2 | monoio | 145.1 | 1.7 |
@@ -14647,7 +14653,7 @@ JwSse55mKQczMlq53YGsCQ | timer/fire_batch | - | - | smol | 77,943 | - |
 jsk4PtKVnZmZjhiQQRuabA | timer/timeout_ready | hio | 11.3 | compio | 5.8 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 V-pUBFF0Gyf9XJ5vNYr64w | spawn/blocking_batch64 | hio | 3,087,382.7 | tokio | 1,023,256.1 | 0.3 |
 aH3Z280QaQzTRKwS6lhaFg | spawn/blocking_round | hio | 179,443.4 | tokio | 462,146.2 | 2.6 |
 5t6zAYrBElsfY3tztGuRsw | spawn/done | hio | 90.2 | monoio | 191.9 | 2.1 |
@@ -14660,7 +14666,7 @@ dt813-5xKFNhxG_8cXoUzQ | timer/fire_batch | - | - | compio | 316,373.5 | - |
 uB6qcy_8RNbpzjeEsvCB8A | timer/timeout_ready | hio | 6.3 | compio | 7.1 | 1.1 |
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 yQf3Qj0x9_Wj9_oT1sPZyA | spawn/blocking_batch64 | hio | 97,194.6 | tokio | 507,787.1 | 5.2 |
 YsXZ9fo8IS8zJB0e9JjKSw | spawn/blocking_round | hio | 21,113 | tokio | 26,168.1 | 1.2 |
 jvAu-vG7-blyMGWDHD0QPA | spawn/done | hio | 73.8 | monoio | 165.1 | 2.2 |
@@ -14673,7 +14679,7 @@ iooCHQh5Ii6AeCk7ax_ptw | timer/fire_batch_virtual | hio | 94,095.5 | tokio-ct | 
 7hTKmfVU4YZS2KGextCAIQ | timer/timeout_ready | hio | 10.1 | compio | 5.2 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 6BwP0tNPlsQaZsTY_nyglQ | spawn/blocking_batch64 | hio | 124,655.8 | tokio | 401,165.9 | 3.2 |
 F8LhwR8lcS7Chw8C9DgqZw | spawn/blocking_round | hio | 21,929.4 | tokio | 35,870.3 | 1.6 |
 e8TEAuZb7Ar0-IABQVhGcg | spawn/done | hio | 81.3 | monoio | 148.4 | 1.8 |
@@ -14687,7 +14693,7 @@ ssdLPD4ot3mBxh7pzsu6ZQ | timer/timeout_ready | hio | 11.6 | compio | 6 | 0.5 |
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 Zu3CqVCEwc6B_AdTUh-8xA | spawn/blocking_batch64 | hio | 158,813.3 | tokio | 1,154,853.7 | 7.3 |
 xrdkuqYlxsiTPtQpR7xFdQ | spawn/blocking_round | hio | 36,491.3 | tokio | 108,557.5 | 3 |
 dsxa9hUn1T2E6GWP4OBnJg | spawn/done | hio | 67.2 | tokio-ct | 292.5 | 4.4 |
@@ -14700,7 +14706,7 @@ mf7UFmCVILiiizeTw1sTWw | timer/fire_batch_virtual | hio | 47,166.1 | tokio-ct | 
 WildQ4vIk5ZO-N7mtmQ9Rw | timer/timeout_ready | hio | 5.3 | compio | 5.7 | 1.1 |
 CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
 8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 A-KcM0OYmGX9OU3fidpLAQ | spawn/blocking_batch64 | hio | 5,223,632.8 | tokio | 4,865,107.1 | 0.9 |
 ZyeixhB3UPILhukCleQSBw | spawn/blocking_round | hio | 80,246.2 | tokio | 70,007 | 0.9 |
 dSwUohHqckN1ezbt8ZAdvQ | spawn/done | hio | 551.4 | tokio-ct | 2,097.7 | 3.8 |
@@ -14714,7 +14720,7 @@ u6ZdVS9KrfaGGV9NyfiHaQ | timer/fire_batch_virtual | hio | 440,711.8 | tokio-ct |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 F79zLFyXLt3CgiCVgswQ9A | spawn/blocking_batch64 | hio | 131,650.6 | tokio | 475,593 | 3.6 |
 pVop56Koh1ZUky6XXy405w | spawn/blocking_round | hio | 3,449 | tokio | 7,075.5 | 2.1 |
 XxxLhrz8ZxfYXrAHJ7l0xw | spawn/done | hio | 42.7 | tokio-ct | 559.6 | 13.1 |
@@ -14727,7 +14733,7 @@ QmctCaqC0VN0aIEueLKbJA | timer/fire_batch_virtual | hio | 30,483.2 | tokio-ct | 
 EiBi4mvtDbpT5s7WUfxXFw | timer/timeout_ready | hio | 4.4 | compio | 1.9 | 0.4 |
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 uaLKJnZLsSc-W8mCxd0Ohw | spawn/blocking_batch64 | hio | 126,345.9 | tokio | 485,792.4 | 3.8 |
 IyPXUv9IHtZDMBVOszp9kg | spawn/blocking_round | hio | 4,308.7 | tokio | 6,214.9 | 1.4 |
 HkJIQMUblJ4nyL7521iE2g | spawn/done | hio | 36 | smol | 235.3 | 6.5 |
@@ -14740,8 +14746,8 @@ lc2e1saLRxwNGcbon5zMVg | timer/fire_batch_virtual | hio | 17,601.1 | tokio-ct | 
 KDLYeOpUdZ4e9N4Qe-ssjw | timer/timeout_ready | hio | 2 | compio | 2 | 1 |
 FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
 3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
-QT1c7MkAFpE1Iv-psVTCXA Event reactor: IOCP. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 J1SM4MBiRhNCI1O1xXl7mw | spawn/blocking_batch64 | hio | 284,146.9 | tokio | 1,854,167.2 | 6.5 |
 svCI8fG63aAmpuFRfyxd0Q | spawn/blocking_round | hio | 11,704.6 | tokio | 22,126.2 | 1.9 |
 Bp-4ifuyffi45U5CLhz52Q | spawn/done | hio | 69.8 | compio | 183.9 | 2.6 |
@@ -14754,8 +14760,8 @@ UczFossnwKXnSZzo3oqwJQ | timer/fire_batch | - | - | compio | 61,692.2 | - |
 gR-KcZDv2FFOK9HijIJ8Pg | timer/timeout_ready | hio | 3.8 | compio | 4.9 | 1.3 |
 u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
-QT1c7MkAFpE1Iv-psVTCXA Event reactor: IOCP. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Impl. | hio Median Latency | Best Competitor | Competitor Median Latency | Speedup |
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 QU-THboJfK9rsGyG6Lj0gw | spawn/blocking_batch64 | hio | 38,242 | tokio | 16,759,154.5 | 438.2 |
 9HA5SlO0USOvg0qQFEM7mw | spawn/blocking_round | hio | 11,779.2 | tokio | 45,491.2 | 3.9 |
 tgwile2wmQuj3hCH8MyovQ | spawn/done | hio | 347.5 | compio | 1,106.1 | 3.2 |

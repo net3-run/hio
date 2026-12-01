@@ -13,6 +13,16 @@ At the contract level, reload and shutdown are two mutually exclusive signal set
 Calling `watch_with`, `ShutdownFlag::watch`, or `ReloadFlag::watch` synchronously completes OS signal-handler registration before returning. If a signal arrives immediately after the call returns, the backend enqueues it into the handle queue so it will not be lost in the window before the async task is first scheduled.
 
 - [Performance Evaluation](#performance-evaluation)
+- [Key Features](#key-features)
+- [File Layout](#file-layout)
+- [Usage and Interface](#usage-and-interface)
+- [API](#api)
+  - [Persistent Signal Stream](#persistent-signal-stream)
+  - [One-Shot Async Wait](#one-shot-async-wait)
+  - [Unified Service Control Flow](#unified-service-control-flow)
+  - [Cross-Thread Shutdown and Reload Flags](#cross-thread-shutdown-and-reload-flags)
+  - [Errors](#errors)
+- [Performance Benchmark Details](#performance-benchmark-details)
   - [Linux x86_64](#linux-x86_64)
     - [Linux x86_64 · 4 cores](#linux-x86_64-4-cores)
     - [Linux x86_64 · 8 cores](#linux-x86_64-8-cores)
@@ -25,15 +35,6 @@ Calling `watch_with`, `ShutdownFlag::watch`, or `ReloadFlag::watch` synchronousl
   - [macOS aarch64](#macos-aarch64)
     - [macOS aarch64 · 12 cores](#macos-aarch64-12-cores)
     - [macOS aarch64 · 12 cores](#macos-aarch64-12-cores)
-- [Key Features](#key-features)
-- [File Layout](#file-layout)
-- [Usage and Interface](#usage-and-interface)
-- [API](#api)
-  - [Persistent Signal Stream](#persistent-signal-stream)
-  - [One-Shot Async Wait](#one-shot-async-wait)
-  - [Unified Service Control Flow](#unified-service-control-flow)
-  - [Cross-Thread Shutdown and Reload Flags](#cross-thread-shutdown-and-reload-flags)
-  - [Errors](#errors)
 
 ## Performance Evaluation
 
@@ -43,85 +44,7 @@ hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.
 | --- | ---: | ---: |
 | tokio | 1 | 3 |
 
-> A value greater than 1 indicates hio is faster. Details below.
-
-### Linux x86_64
-
-#### Linux x86_64 · 4 cores
-
-Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 3,933.7 | tokio | 8,552.3 | 2.2 |
-
-#### Linux x86_64 · 8 cores
-
-Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 1,663.6 | tokio | 4,054.4 | 2.4 |
-
-#### Linux x86_64 · 8 cores
-
-Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 2,280.9 | tokio | 5,934.8 | 2.6 |
-
-#### Linux x86_64 · 4 cores
-
-Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 1,475.8 | tokio | 3,583.6 | 2.4 |
-
-#### Linux x86_64 · 8 cores
-
-Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 1,713.3 | tokio | 4,406 | 2.6 |
-
-### Linux aarch64
-
-#### Linux aarch64 · 6 cores
-
-Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 2,958.5 | tokio | 7,584.6 | 2.6 |
-
-#### Linux aarch64 · 1 core
-
-Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
-
-### macOS aarch64
-
-#### macOS aarch64 · 12 cores
-
-Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 693.9 | tokio | 3,676.9 | 5.3 |
-
-#### macOS aarch64 · 12 cores
-
-Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
-
-| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
-| --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 654.7 | tokio | 3,550.2 | 5.4 |
+> A value greater than 1 indicates that hio is faster.
 
 
 ## Key Features
@@ -294,4 +217,85 @@ The demo runs on a deterministic simulated backend and produces output like `wat
 ### Errors
 
 `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
+
+## Performance Benchmark Details
+
+### Linux x86_64
+
+#### Linux x86_64 · 4 cores
+
+Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 3,933.7 | tokio | 8,552.3 | 2.2 |
+
+#### Linux x86_64 · 8 cores
+
+Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 1,663.6 | tokio | 4,054.4 | 2.4 |
+
+#### Linux x86_64 · 8 cores
+
+Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 2,280.9 | tokio | 5,934.8 | 2.6 |
+
+#### Linux x86_64 · 4 cores
+
+Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 1,475.8 | tokio | 3,583.6 | 2.4 |
+
+#### Linux x86_64 · 8 cores
+
+Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 1,713.3 | tokio | 4,406 | 2.6 |
+
+### Linux aarch64
+
+#### Linux aarch64 · 6 cores
+
+Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 2,958.5 | tokio | 7,584.6 | 2.6 |
+
+#### Linux aarch64 · 1 core
+
+Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
+
+### macOS aarch64
+
+#### macOS aarch64 · 12 cores
+
+Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 693.9 | tokio | 3,676.9 | 5.3 |
+
+#### macOS aarch64 · 12 cores
+
+Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+
+| Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+| --- | --- | ---: | --- | ---: | ---: |
+| signal/recv_one | hio | 654.7 | tokio | 3,550.2 | 5.4 |
+
 

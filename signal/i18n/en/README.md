@@ -182,3 +182,7 @@ The demo runs on a deterministic simulated backend and produces output like `wat
 ### Errors
 
 `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
+
+## Performance Benchmark Details
+
+${ ./bench/detail.md }

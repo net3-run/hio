@@ -1,6 +1,6 @@
 //! Open file handle with positional transfers and durability.
 
-use alloc::rc::Rc;
+use alloc::{rc::Rc, vec::Vec};
 use core::{
   fmt::{Debug, Formatter, Result as FmtResult},
   mem::ManuallyDrop,
@@ -15,7 +15,10 @@ use hio_trait::{
   FsExtDriver, IoBuf, IoBufMut, IoResult, IoVecBuf, IoVecBufMut, SyncMode,
 };
 
-use crate::{op::PathArg, opt::OpenOpt};
+use crate::{
+  op::{PathArg, read_to_end},
+  opt::OpenOpt,
+};
 
 /// One open file owned by a driver.
 ///
@@ -113,6 +116,24 @@ impl<D: FsDriver> File<D> {
   /// driver failure beside the buffer.
   pub async fn write_all_at<B: IoBuf>(&self, buf: B, off: u64) -> BufResult<(), B> {
     WriteAtRentExt::write_all_at(self, buf, off).await
+  }
+
+  /// Reads from `off` to the end of the file into a fresh byte vector.
+  ///
+  /// The recorded size is only a capacity hint, bounded by `prealloc_max`: a
+  /// file reporting a huge or unreliable size never reserves that much before
+  /// the first read. A pseudo file such as `/proc` reports zero yet still
+  /// yields bytes, and a regular file may grow while it is read, so positional
+  /// reads are issued until the driver reports EOF instead of trusting the
+  /// metadata length. Every read lands directly in the spare capacity of the
+  /// vector, so the bytes are never copied a second time.
+  ///
+  /// # Errors
+  ///
+  /// Returns the metadata or read failure unchanged, and
+  /// `ErrorKind::InvalidData` when the size hint does not fit the address space.
+  pub async fn read_to_end(&self, off: u64, prealloc_max: u64) -> IoResult<Vec<u8>> {
+    read_to_end(self, off, prealloc_max).await
   }
 
   /// Flushes file content without promising that metadata reached the device.

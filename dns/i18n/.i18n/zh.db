@@ -2622,7 +2622,7 @@ J3zI6yRh8IlhpOFz0PK5wQ Το `interleave_addr_li` παράγει εναλλακτ
 6pCsEiQ0lETkr7SQeFKPuA Το `race_resolve` αναλύει και τις δύο οικογένειες διευθύνσεων παράλληλα. Όταν το `A` φτάνει πρώτο, το `AAAA` λαμβάνει παράθυρο εναρμόνισης 50 ms· όταν το `AAAA` φτάνει πρώτο, το `A` συνεχίζει να εκτελείται, διατηρώντας τη λίστα αποδραπέτευματος IPv4.
 NN1wFPcKbFpea7v2izb6bA Το `race_connect` ξεκινά διαδοχικά προσπάθειες σύνδεσης με τη δεδομένη διακοπή και ακυρώνει τα υπόλοιπα tasks μετά την επιστροφή του πρώτου επιτυχούς αποτελέσματος.
 DjiH9eecCnlT3rDSLR2mTw Το `connect_happy` είναι διαθέσιμο όταν το χαρακτηριστικό `tcp` είναι ενεργοποιημένο, συνδυάζοντας ανάλυση, διασταύρωση διευθύνσεων και αγώνα δημιουργίας σύνδεσης σε μία κλήση, επιστρέφοντας τη νικητή ροή και τη διεύθυνση αντίπαλου μέλους.
-$qPCcdNLyYR2yqizlYPwOnA
+$k1KWiAotxns3eIBJLI31Bw
 _WLqmQ57ClR0RKkevYTvcQ # hio_dns
 UYipxaKSwL3xqYmgX9Bulw hio 的 DNS 解析层。它在单核异步运行时里完成域名查询，不再把 `getaddrinfo` 这种同步阻塞调用丢进线程池。套接字来自 [hio_net](https://docs.rs/hio_net)，收发驱动契约来自 [hio_trait](https://docs.rs/hio_trait)。
 AKhH8TFIpmNO7eYGHvsHWw 查询报文写入固定的栈缓冲，响应在原报文上解析；解析结果按 TTL 缓存在核内，同名并发查询只发一次网络报文。双栈域名按 RFC 8305 并行解析 `A` 与 `AAAA`，再以交错的地址列表竞速建连。
@@ -2788,7 +2788,9 @@ J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` 按 IPv6、IPv4 交替生成目标�
 6pCsEiQ0lETkr7SQeFKPuA `race_resolve` 并行解析两族地址。`A` 先到时 `AAAA` 获得 50 毫秒追赶时间；`AAAA` 先到时 `A` 继续运行，保留 IPv4 回退列表。
 NN1wFPcKbFpea7v2izb6bA `race_connect` 按给定间隔逐个启动连接尝试，首个成功结果返回后取消其余任务。
 DjiH9eecCnlT3rDSLR2mTw `connect_happy` 在开启 `tcp` 特性时可用，把解析、地址交错与建连竞速合成一次调用，返回获胜的流与对端地址。
-@README.md/en/qPCcdNLyYR2yqizlYPwOnA
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/k1KWiAotxns3eIBJLI31Bw
 _WLqmQ57ClR0RKkevYTvcQ # hio_dns
 UYipxaKSwL3xqYmgX9Bulw hio's DNS resolution layer. It performs domain name queries in a single-core async runtime, no longer offloading synchronous blocking calls like `getaddrinfo` to a thread pool. Sockets come from [hio_net](https://docs.rs/hio_net), and the send/receive driver contract comes from [hio_trait](https://docs.rs/hio_trait).
 AKhH8TFIpmNO7eYGHvsHWw Query packets are written into a fixed stack buffer; responses are parsed in place on the same packet. Results are cached in-core by TTL, so concurrent queries for the same name emit only one network packet. Dual-stack domains resolve `A` and `AAAA` in parallel per RFC 8305, then race connections using an interleaved address list.
@@ -2954,6 +2956,8 @@ J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` generates a target address list by a
 6pCsEiQ0lETkr7SQeFKPuA `race_resolve` resolves addresses of both families in parallel. When `A` arrives first, `AAAA` gets a 50 ms catch-up window; when `AAAA` arrives first, `A` continues running, preserving the IPv4 fallback list.
 NN1wFPcKbFpea7v2izb6bA `race_connect` initiates connection attempts one at a time at the given interval; the first successful result cancels the remaining tasks.
 DjiH9eecCnlT3rDSLR2mTw `connect_happy` is available when the `tcp` feature is enabled; it combines resolution, address interleaving, and connection racing into a single call, returning the winning stream and peer address.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/NYMyFm1PNfp74A8eIsqi-Q
 _WLqmQ57ClR0RKkevYTvcQ # hio_dns
 UYipxaKSwL3xqYmgX9Bulw La DNS-rezolva nivelo de hio. Ĝi plenumas domajnomrezolvon en ununukla asinka ekzeka medio, ne plu ĵetante sinkronajn blokan vokojn kiel `getaddrinfo` en fadpulin. Sosejtoj venas el [hio_net](https://docs.rs/hio_net), sendi-recevi-ŝofraj kontraktoj venas el [hio_trait](https://docs.rs/hio_trait).
@@ -13778,13 +13782,21 @@ J3zI6yRh8IlhpOFz0PK5wQ `interleave_addr_li` 依 IPv6、IPv4 交錯產生目標�
 6pCsEiQ0lETkr7SQeFKPuA `race_resolve` 並行解析兩族位址。`A` 先到達時 `AAAA` 獲得 50 毫秒追趕時間；`AAAA` 先到達時 `A` 繼續運行，保留 IPv4 回退清單。
 NN1wFPcKbFpea7v2izb6bA `race_connect` 依指定間隔逐個啟動連線嘗試，首個成功結果回傳後取消其餘任務。
 DjiH9eecCnlT3rDSLR2mTw `connect_happy` 在開啟 `tcp` 特性時可用，將解析、地址交錯與建連競速合成一次呼叫，回傳獲勝的串流與對端地址。
-$CbLnfVf0zpwFfjHn4lzxdw
+$IBhNYroLf8rbZJK226XmNg
 gHTOigYnlbIxyBetV7QRHA hio_dns 覆盖 5 个可对比场景，几何平均加速比 ×4.4。
 Aet9A4v6zoacwcJUrgR_sg ![hio_dns 相对各竞品的几何平均加速比](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
 lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
 71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
-C8_FC27YTxvt4nFX1UzWKw 大于 1 表示 hio 更快。明细如下。
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/IBhNYroLf8rbZJK226XmNg
+gHTOigYnlbIxyBetV7QRHA hio_dns covers 5 comparable scenarios, with a geometric-mean speedup of ×4.4.
+Aet9A4v6zoacwcJUrgR_sg ![Geometric-mean speedup of hio_dns versus each competitor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric-mean speedup |
+lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.
+$ezlGEeGRnY-7-BB_wg-8Hw
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -13878,13 +13890,7 @@ nbOiiXKmJwA8hWkTVP59EQ | dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,3
 ubzeAjtWvSDhtiEiIIjXOg | dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
 6doG-GfH-FvUSEvHKX4NMw | dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
 v9nm0wZtVXF4kyjbvWzdRg | dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
-@bench.md/en/CbLnfVf0zpwFfjHn4lzxdw
-gHTOigYnlbIxyBetV7QRHA hio_dns covers 5 comparable scenarios, with a geometric-mean speedup of ×4.4.
-Aet9A4v6zoacwcJUrgR_sg ![Geometric-mean speedup of hio_dns versus each competitor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric-mean speedup |
-lWJtmLFcj6aazzdmPFegKQ | hickory | 2 | 9.4 |
-71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
-C8_FC27YTxvt4nFX1UzWKw A value greater than 1 indicates hio is faster. Details are as follows.
+@bench/detail.md/en/ezlGEeGRnY-7-BB_wg-8Hw
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.

@@ -33,8 +33,8 @@ workspace = true
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 hio_posix = { version = "0.1.2", path = "../posix", features = ["fs"] }
-hio_queue = { version = "0.1.4", path = "../queue", default-features = false, features = ["std"] }
-hio_slab = { version = "0.1.4", path = "../slab" }
+hio_queue = { version = "0.1.5", path = "../queue", default-features = false, features = ["std"] }
+hio_slab = { version = "0.1.5", path = "../slab" }
 
 [package.metadata.docs.rs]
 all-features = true

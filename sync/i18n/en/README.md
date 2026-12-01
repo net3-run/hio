@@ -269,3 +269,7 @@ The demo runs on a deterministic single core and prints `sync: mutex 4, read sum
 ### Errors
 
 `TryLockError::WouldBlock` indicates a non-blocking lock failure. `TryAcquireError` distinguishes `Closed` from `NoPermit`; `ClosedError` indicates the semaphore is closed. `TryRecvError` distinguishes `Empty` from `Closed`; `RecvError` indicates the single-value channel is closed. `SendError<T>` and `TrySendError<T>` preserve the unsent value; the latter distinguishes `Full` from `Closed` and provides `into_inner`.
+
+## Performance Benchmark Details
+
+${ ./bench/detail.md }

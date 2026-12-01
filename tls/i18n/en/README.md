@@ -189,3 +189,7 @@ fn main() -> Result<(), Box<dyn Error>> {
   Ok(())
 }
 ```
+
+## Performance Benchmark Details
+
+${ ./bench/detail.md }

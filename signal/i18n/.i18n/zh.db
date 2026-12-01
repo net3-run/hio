@@ -2030,7 +2030,7 @@ Gf7Nf2Sn6uewLk37Do1Omg Το `ReloadFlag` είναι μονότονος μετρ�
 gQEdSsyjRx07tH9N51UULg Τα `watch_with`, `watch_ctrl_c_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with` και `watch_control_with` επιστρέφουν `SignalWatch`. Το `watch_control_with` καλεί callback ανά `ControlEvent`, ισοδύναμο με συγχρονισμένη εκκίνηση `Control` και διαδοχική προώθηση συμβάντων. Κατά την αποδόμηση το `SignalWatch` αποσπά το καθήκον διατηρώντας την ακρόαση ενεργή. Μπορεί επίσης να κληθούν `cancel`, `abort` ή `is_finished` για ενεργό άρση οπλισμού και ερωτηματική κατάστασης.
 poKragILYLYgze79K3O9rw # Σφάλματα
 35iWxpPV_CwvAyjSV_DXkA Το `SignalError` διακρίνει τέσσερις καταστάσεις: `Io` για διαφανή προώθηση σφαλμάτων συστήματος, `EmptySet` για κενό σύνολο σημάτων, `Unsupported` για σήματα που το backend δεν υποστηρίζει, και `NoRuntime` όταν το τρέχον νήμα δεν βρίσκεται σε περιβάλλον εκτέλεσης `hio_exec`. Εφαρμόζει `From<SignalError> for io::Error`.
-$x7ZUxV81Zh2BGaIfd2A1Fw
+$i_8t5lmJFd0EnAn746RRCA
 giWGjLvy3fK3HLHNq2xFGg # hio_signal
 t9KKAfnL7YBfeOT1NrC1Sw hio 的跨平台进程信号监听、热重载与优雅停机库。
 S2Aj-tQmDgaOgIAxWjGTOA 底层不同操作系统通过 `hio_trait::SignalDriver` 对外提供统一信号契约。在此之上，`hio_signal` 屏蔽平台差异，提供持久多信号流、一次性异步等待、统一服务控制流 `Control`、跨线程无锁的重载与停机标志，以及同步武装的回调监听。
@@ -2158,7 +2158,9 @@ Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` 是单调代际计数器，提供 `new`、`e
 RStSFVsFXuCEAtkxS4tpfQ `watch_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 与 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回调，等价于同步打开 `Control` 再逐事件转发。`SignalWatch` 析构时分离任务并保持监听有效，也可调用 `cancel`、`abort` 或 `is_finished` 主动撤防与查询状态。
 poKragILYLYgze79K3O9rw # 错误
 gM6KZmYuhza4sP58c8UXPA `SignalError` 区分四类状态：`Io` 透明转发底层系统错误，`EmptySet` 表示空信号集合，`Unsupported` 表示后端不支持请求信号，`NoRuntime` 表示当前线程未进入 `hio_exec` 执行上下文，并实现 `From<SignalError> for io::Error`。
-@README.md/en/x7ZUxV81Zh2BGaIfd2A1Fw
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/i_8t5lmJFd0EnAn746RRCA
 giWGjLvy3fK3HLHNq2xFGg # hio_signal
 t9KKAfnL7YBfeOT1NrC1Sw A cross-platform library for hio that provides process signal listening, hot reload, and graceful shutdown.
 S2Aj-tQmDgaOgIAxWjGTOA Underneath, different operating systems expose a unified signal contract via `hio_trait::SignalDriver`. On top of that, `hio_signal` abstracts away platform differences and provides persistent multi-signal streams, one-shot async waits, a unified service control flow `Control`, lock-free cross-thread reload and shutdown flags, and synchronously armed callback listeners.
@@ -2286,6 +2288,8 @@ Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` is a monotonic epoch counter providing `new`
 RStSFVsFXuCEAtkxS4tpfQ `watch_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with`, and `watch_control_with` return `SignalWatch`. `watch_control_with` invokes `ControlEvent`-based callbacks, equivalent to synchronously opening a `Control` handle and forwarding events sequentially. On drop, `SignalWatch` detaches the task while keeping the listener active; you can also call `cancel`, `abort`, or `is_finished` to actively disarm and query the status.
 poKragILYLYgze79K3O9rw # Errors
 gM6KZmYuhza4sP58c8UXPA `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
+GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/8QP6N4Hx_L3TB6wid_3HEA
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 5N_v24HwXXVmqebIxZiprA # hio_signal
@@ -10668,11 +10672,17 @@ Gf7Nf2Sn6uewLk37Do1Omg `ReloadFlag` 是單調世代計數器，提供 `new`、`e
 gQEdSsyjRx07tH9N51UULg `watch_with`、`watch_ctrl_c_with`、`watch_shutdown_with`、`watch_shutdown_all_with`、`watch_reload_with` 與 `watch_control_with` 返回 `SignalWatch`。`watch_control_with` 按 `ControlEvent` 回調，等同於同步開啟 `Control` 再逐事件轉發。`SignalWatch` 析構時分離任務並保持監聽有效，也可呼叫 `cancel`、`abort` 或 `is_finished` 主動撤防與查詢狀態。
 poKragILYLYgze79K3O9rw # 錯誤
 35iWxpPV_CwvAyjSV_DXkA `SignalError` 區分四類狀態：`Io` 透明轉發底層系統錯誤，`EmptySet` 表示空信号集合，`Unsupported` 表示後端不支援請求信号，`NoRuntime` 表示當前線程未進入 `hio_exec` 執行上下文，並實現 `From<SignalError> for io::Error`。
-$ID63Gxv5fpWGyexvipI2Sw
+$tU3YdGDNl8z8QlhAmdFlPQ
 PbDMvz20DJlsWPPv2Opx8Q hio_signal 覆盖 1 个可对比场景，几何平均加速比 ×3。
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
 x-HhyNfzKv4V1BRg5Lappw | tokio | 1 | 3 |
-C8_FC27YTxvt4nFX1UzWKw 大于 1 表示 hio 更快。明细如下。
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/tU3YdGDNl8z8QlhAmdFlPQ
+PbDMvz20DJlsWPPv2Opx8Q hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+x-HhyNfzKv4V1BRg5Lappw | tokio | 1 | 3 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
+$9jNax_gU0t8ufVx-m-miHw
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -10712,11 +10722,7 @@ wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
 7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 QwCnUckDOOOdcpePvDC9LA | signal/recv_one | hio | 654.7 | tokio | 3,550.2 | 5.4 |
-@bench.md/en/ID63Gxv5fpWGyexvipI2Sw
-PbDMvz20DJlsWPPv2Opx8Q hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
-x-HhyNfzKv4V1BRg5Lappw | tokio | 1 | 3 |
-C8_FC27YTxvt4nFX1UzWKw A value greater than 1 indicates hio is faster. Details below.
+@bench/detail.md/en/9jNax_gU0t8ufVx-m-miHw
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.

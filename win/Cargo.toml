@@ -73,18 +73,18 @@ features = ["std"]
 
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.5"
+version = "0.1.6"
 
 [lints]
 workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 ihash = "0.2.3"
-hio_queue = { version = "0.1.4", path = "../queue", default-features = false, features = ["std"] }
+hio_queue = { version = "0.1.5", path = "../queue", default-features = false, features = ["std"] }
 
 [target.'cfg(target_os = "windows")'.dependencies.windows-sys]
 version = "0.61.2"

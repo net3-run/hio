@@ -3470,7 +3470,7 @@ mMq5F0w22yusevFXB_AQ1w `reclaim_idle`: απελευθερώνει πλήρως �
 PGd4jXIKBPSy1r-Db118KA `get_ptr_checked` / `live_cnt` / `live_seg_cnt` / `alloc_byte_cnt` / `gen_floor`: ακατέργαστος δείκτης και στατιστικά ενεργών στοιχείων.
 Rs1xN_NCLq1W18nZaW0KMA Το `ReadyMask` είναι κλειστό σύνολο 4 bits (αποθηκεύεται ως `u8`), με σταθερά bits `EMPTY`, `READ`, `WRITE`, `EOF` και `ERR`· το `from_raw` απορρίπτει άγνωστα bits, ενώ τα `raw`, `is_empty`, `has`, `has_any`, `union` και `without` παρέχουν πράξεις bit και υλοποιούν επιπλέον τα `BitOr`, `BitOrAssign` και `BitAnd`.
 j1PRevORRRngE-OJFfPd5g Το `ReadyKey` αποτελείται από `idx` και `r#gen`, ενώ τα `encode` / `decode` μετατρέπουν μεταξύ λέξης 64 bit και κλειδιού. Η γενεά δεν υπερβαίνει το `GEN_MAX` (2³¹ − 1)· θυρίδες που φτάνουν στο όριο αποσύρονται και δεν παραδίδονται πλέον. Το `ReadySlot` παρέχει `new`, `r#gen`, `rd_hint` και `ready_mask`.
-$AKCcI5KD-gDngaa1lSzvEg
+$XNBqlhgN0D-nczgvKFh4bg
 OgcGjadzXXED3YSYfzEDXg # hio_slab
 csnc08_jJN4vpi6gXXlJXg hio 运行时的低内存基础层，为单核事件循环提供侵入式等待链、分页管理的在途槽、边沿后端共享的就绪键，以及信号订阅槽表。
 xCPhYdWG8uny_YQ9LI_Auw 完成型系统调用在返回前一直持有缓冲区与平台结构，任务却可能先被取消；调度器还要按先进先出顺序排空唤醒器，并把内核只报告一次的边沿事件留在用户侧。这些结构都只属于一个核心，不跨线程共享。
@@ -3686,7 +3686,9 @@ p2CfNvDrlRxcKVwfW9Y_4w `encode` / `decode`：在 `u64` 与键之间转换，代�
 bFgWQrzMGQDlQrr5RhlguA `GEN_MAX`：代号上限（2³¹ − 1）；到顶的槽位退役后不再交付。
 8RONOt2oUgXH8s4ynL-xhA `READY_PER_SEG`：每段 64 个就绪槽，供后端自行分配槽数组时使用。
 PIDVW_D7T4B0PxqVOnyvGQ `SignalTable` 保存信号订阅槽位，`open` / `release` 用代号守卫复用，`poll_next` 先交付缓存的信号，再交付错误，最后登记唤醒器并返回 `Pending`。
-@README.md/en/AKCcI5KD-gDngaa1lSzvEg
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/XNBqlhgN0D-nczgvKFh4bg
 OgcGjadzXXED3YSYfzEDXg # hio_slab
 csnc08_jJN4vpi6gXXlJXg The low-memory foundation layer of the hio runtime, providing an intrusive wait chain, paged in-flight slots, ready keys shared by edge backends, and a signal-subscription slot table for the single-core event loop.
 xCPhYdWG8uny_YQ9LI_Auw Completion-style syscalls hold their buffers and platform structures until they return, yet the task may be cancelled first; the scheduler must also drain wakers in FIFO order and keep the kernel's once-only edge events on the user side. All of these structures belong to a single core and are never shared across threads.
@@ -3902,6 +3904,8 @@ p2CfNvDrlRxcKVwfW9Y_4w `encode` / `decode`: converts between `u64` and the key; 
 bFgWQrzMGQDlQrr5RhlguA `GEN_MAX`: generation cap (2³¹ − 1); slots that reach the cap retire and are no longer delivered.
 8RONOt2oUgXH8s4ynL-xhA `READY_PER_SEG`: 64 ready slots per segment, for backends that allocate their own slot arrays.
 PIDVW_D7T4B0PxqVOnyvGQ `SignalTable` stores signal-subscription slots; `open` / `release` reuse slots via generation guards; `poll_next` first delivers cached signals, then errors, and finally registers the waker and returns `Pending`.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/Xv5VfEWXSF9uDR1MM17qZA
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 qqdTr2tUKSaRNbRDUzgSwA # hio_slab
@@ -18224,13 +18228,21 @@ mMq5F0w22yusevFXB_AQ1w `reclaim_idle`：釋放全空段並返回段數，含退�
 PGd4jXIKBPSy1r-Db118KA `get_ptr_checked` / `live_cnt` / `live_seg_cnt` / `alloc_byte_cnt` / `gen_floor`：原始指標與活躍統計。
 Rs1xN_NCLq1W18nZaW0KMA `ReadyMask` 是封閉的 4 位集合（以 `u8` 儲存），`EMPTY`、`READ`、`WRITE`、`EOF` 與 `ERR` 為固定位；`from_raw` 丟棄未知位，`raw`、`is_empty`、`has`、`has_any`、`union` 與 `without` 提供位元運算，另實現 `BitOr`、`BitOrAssign` 與 `BitAnd`。
 j1PRevORRRngE-OJFfPd5g `ReadyKey` 由 `idx` 與 `r#gen` 組成，`encode` / `decode` 在 64 位字與鍵之間轉換。代號不超過 `GEN_MAX`（2³¹ − 1），到頂的槽位退役後不再交付。`ReadySlot` 提供 `new`、`r#gen`、`rd_hint` 與 `ready_mask`。
-$tX4P9YsO5SC-2_1BsS2jlA
+$b0jmBLMSciAmSsb17oTFFA
 DuNeGT8w2vNtYpfrvaxd4A hio_slab 覆盖 6 个可对比场景，几何平均加速比 ×0.6。
 2OiIAV1CBuW6WYTA-rKYpA ![hio_slab 相对各竞品的几何平均加速比](https://x-0.kdns.fr/pOijldevIMlPlnKKUTVcfx90ncLT3R068hnmqR6WjcU)
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
 v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
 TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
-C8_FC27YTxvt4nFX1UzWKw 大于 1 表示 hio 更快。明细如下。
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/b0jmBLMSciAmSsb17oTFFA
+DuNeGT8w2vNtYpfrvaxd4A hio_slab covers 6 comparable scenarios with a geometric mean speedup of ×0.6.
+2OiIAV1CBuW6WYTA-rKYpA ![hio_slab geometric mean speedup vs. each competitor](https://x-0.kdns.fr/pOijldevIMlPlnKKUTVcfx90ncLT3R068hnmqR6WjcU)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
+v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
+TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
+$JU85EVkNqPMRkyzh-SzV0w
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -18335,17 +18347,11 @@ dqLUicdh7NzwYDEIx0bIAQ | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 
 iSeyR5haVWKHFmYEkB5Ljg | slab/gen_lookup_hot | hio-gen | 9.3 | slab | 6.4 | 0.7 |
 EC2cpl1wU2M_uY3jpnCU1w | slab/insert_remove | hio-slab | 35.8 | slab | 9.2 | 0.3 |
 j-zibmQwdTBLbUD19uNElQ | slab/lookup_hot | hio-slab | 14.6 | slab | 6.4 | 0.4 |
-@bench.md/en/tX4P9YsO5SC-2_1BsS2jlA
-DuNeGT8w2vNtYpfrvaxd4A hio_slab covers 6 comparable scenarios with a geometric mean speedup of ×0.6.
-2OiIAV1CBuW6WYTA-rKYpA ![hio_slab geometric mean speedup vs. each competitor](https://x-0.kdns.fr/pOijldevIMlPlnKKUTVcfx90ncLT3R068hnmqR6WjcU)
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
-v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
-TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
-C8_FC27YTxvt4nFX1UzWKw A value greater than 1 means hio is faster. Details are as follows.
+@bench/detail.md/en/JU85EVkNqPMRkyzh-SzV0w
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 l0kj_GwBBA_decCcL4MwPQ | slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.2 | 1 |
 tRBkVCxwpltGxokFUYskRw | slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.6 | 1.1 |
 tCIjo4sXbAyGYxYwfuxv4g | slab/gen_insert_remove | hio-gen | 4.5 | slotmap | 3.1 | 0.7 |
@@ -18354,7 +18360,7 @@ wpgTBMEAz1qCjaFXKnk_WA | slab/insert_remove | hio-slab | 13.1 | slab | 3.5 | 0.3
 lSe5KexEvAwf2XxRMJ49KQ | slab/lookup_hot | hio-slab | 2.8 | slotmap | 1.4 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 TLScQUCPaZXIztNQJgq43g | slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
 a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
 H4w26TDOGDN-ZlYw-If77A | slab/gen_insert_remove | hio-gen | 6.9 | slab | 2.7 | 0.4 |
@@ -18363,7 +18369,7 @@ mxd_S_Y7aQZ_mGOGyAL3lA | slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 
 w0n1-TopPQksrmzkdTYw0w | slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.2 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 YbQvj_XYHEc9aK69awgICw | slab/dense_insert_remove | hio-dense | 3.9 | slab | 3.8 | 1 |
 tBxR-TMqPsVMEarnU7nhtA | slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.7 | 1.1 |
 BdoCwTpIS9LOgQXn50Ai_Q | slab/gen_insert_remove | hio-gen | 5.2 | slab | 3.4 | 0.7 |
@@ -18372,7 +18378,7 @@ PafJCgwFGD-N6ExZnMVRMg | slab/insert_remove | hio-slab | 12.4 | slab | 3.6 | 0.3
 K9vK61-4uRWk_dD9RQioeg | slab/lookup_hot | hio-slab | 3 | slab | 1.6 | 0.5 |
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 9XO_nzUR1lmoAtlBXj_5cQ | slab/dense_insert_remove | hio-dense | 3.4 | slab | 2.5 | 0.7 |
 603APkjUQwk2BDgLD-ONsA | slab/dense_lookup_hot | hio-dense | 1.1 | slab | 1.1 | 1 |
 kUk_anp8Ge_KgL8xvvRm3Q | slab/gen_insert_remove | hio-gen | 5.9 | slab | 2.5 | 0.4 |
@@ -18381,7 +18387,7 @@ Yh-7_yPjDM0pQyH9GdDjvg | slab/insert_remove | hio-slab | 8.2 | slab | 2.5 | 0.3 
 RQ3BUfiE-VYtWKK5Jw5pVg | slab/lookup_hot | hio-slab | 2 | slotmap | 1 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 TLScQUCPaZXIztNQJgq43g | slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
 a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
 IFJ_OA5lTkfFX7q2WvNVVw | slab/gen_insert_remove | hio-gen | 6.7 | slab | 2.8 | 0.4 |
@@ -18391,7 +18397,7 @@ FE8-QPWnBtIEkjLZunI1xw | slab/lookup_hot | hio-slab | 2.3 | slotmap | 1.1 | 0.5 
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 EY_fVWIf9XNZBxzEAZpY9A | slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.8 | 1.2 |
 H5Dyio2kin0gJM26e1-Y-g | slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.4 | 0.9 |
 tkiR41zQuginzi-nML4PVw | slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 | 0.7 |
@@ -18400,7 +18406,7 @@ tkiR41zQuginzi-nML4PVw | slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 
 Zk2n9vRe6U9nEzLI1-zFPg | slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
 CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 JZu2XkVA06TwzYjYJEU_0A | slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
 T4Irk8lI4kGf388TqnojZg | slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
 ke6qmP5QJnOG-AT6yo2gng | slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
@@ -18410,7 +18416,7 @@ XQ57ZBoSvPQxCmmNOCAjNg | slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 oC6Lyq-4kFwAWet-7mzVJA | slab/dense_insert_remove | hio-dense | 4 | slab | 1.5 | 0.4 |
 EE92JqBGvcd9SzNqccxkyg | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
 yjfxmOPjsc-WXnYgrItdlw | slab/gen_insert_remove | hio-gen | 3.9 | slab | 1.5 | 0.4 |
@@ -18419,7 +18425,7 @@ D-sfuq9q53lga0SCzY1XWg | slab/insert_remove | hio-slab | 6.1 | slab | 1.5 | 0.3 
 Zo23R48ncLZ7TblaNHgMrw | slab/lookup_hot | hio-slab | 1.1 | slab | 0.6 | 0.5 |
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 d-blk15EryDMZoxWWHKZWQ | slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.7 | 1 |
 EE92JqBGvcd9SzNqccxkyg | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
 rLxXc4slPQCIwriLSKdwsg | slab/gen_insert_remove | hio-gen | 2.5 | slab | 1.7 | 0.7 |
@@ -18429,7 +18435,7 @@ YxoFA6suK2-esO5bgxj8qw | slab/lookup_hot | hio-slab | 1.2 | slab | 0.6 | 0.5 |
 FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
 3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 P0ATOb_URLliX3DXyr8uDA | slab/dense_insert_remove | hio-dense | 2.4 | slab | 2.5 | 1 |
 6HElInXSPfqc-QQSDKm0yQ | slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.8 | 1.2 |
 TybXYYlv_AgIfbTmi_SSyA | slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 2.3 | 0.6 |
@@ -18439,7 +18445,7 @@ wFU7jtNB9c6o_72nUarZHg | slab/lookup_hot | hio-slab | 2.6 | slab | 1.7 | 0.7 |
 u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio Fastest Implementation | hio Median Time | Best Competitor | Competitor Median Time | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 bgwQaqIwlZaVtNzwpYH5dQ | slab/dense_insert_remove | hio-dense | 9.8 | slab | 9.2 | 0.9 |
 dqLUicdh7NzwYDEIx0bIAQ | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
 5Azp2P8omI49tZyQyHl3Wg | slab/gen_insert_remove | hio-gen | 16.1 | slab | 9.2 | 0.6 |

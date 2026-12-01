@@ -183,3 +183,7 @@ Pair unbuffered files with `DirectBufWriter`: a pooled writer may commit a lengt
 ### Free Functions
 
 `read` reads an entire file; `write` overwrites an entire file; `metadata` reads path metadata; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir`, and `read_dir` are the corresponding directory operations; `list_file_li` returns only the names of regular files under a directory.
+
+## Performance Benchmark Details
+
+${ ./bench/detail.md }

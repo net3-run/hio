@@ -367,6 +367,29 @@ fn free_op_covers_the_directory_lifecycle() {
 }
 
 #[test]
+fn read_to_end_honours_offset_and_prealloc_bound() {
+  let (driver, _wake) = new_driver();
+  let path = Path::new("/w/tail.bin");
+  block_on(&driver, write(&driver, path, b"0123456789")).expect("write the file");
+
+  let file = block_on(&driver, File::open(Rc::clone(&driver), path)).expect("open the file");
+  assert_eq!(
+    block_on(&driver, file.read_to_end(0, u64::MAX)).expect("read the whole file"),
+    b"0123456789"
+  );
+  // A bound below the recorded size only caps the upfront reservation; the
+  // read still reaches EOF.
+  let tail = block_on(&driver, file.read_to_end(4, 2)).expect("read the tail");
+  assert_eq!(tail, b"456789");
+  assert!(
+    block_on(&driver, file.read_to_end(10, u64::MAX))
+      .expect("read past the end")
+      .is_empty()
+  );
+  block_on(&driver, file.close()).expect("release the handle");
+}
+
+#[test]
 fn fs_error_maps_to_an_io_kind() {
   let sector: IoError = FsError::InvalidSectorSize(3).into();
   assert_eq!(sector.kind(), ErrorKind::InvalidInput);

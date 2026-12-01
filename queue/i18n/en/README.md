@@ -209,3 +209,7 @@ SPSC rings isolate producer and consumer state, making it suitable to use one ri
 Slot states are tagged with `TAG_FREE`, `TAG_WRITING`, `TAG_LIVE`, and `TAG_RETIRED`; when the generation reaches `GEN_MAX` the slot is permanently retired. `ShmHandle` packs page index, slot index, and generation, providing `new`, `page_idx`, `slot_idx`, `r#gen`, `to_u64`, and `from_u64`.
 
 `ShmError` includes `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap`, and `SlabFull`. `ShmSlabHdr` and `ShmSlabSlot` are the exported slab header and slot structures.
+
+## Performance Benchmark Details
+
+${ ./bench/detail.md }

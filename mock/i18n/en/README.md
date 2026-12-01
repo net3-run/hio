@@ -457,3 +457,7 @@ The associated type `File` of `FsDriver` is `MockFile`; its methods include `fil
 
 - `ExtChaosCfg` and `ExtChaosStat`: inject directory-watch overflow (`watch_overflow_pct`), reordering (`watch_reorder_pct`), byte-lock conflicts (`lock_conflict_pct`), UDS handle quota limits (`handle_quota_cap`), and control-message truncation (`cmsg_trunc_pct`), respectively.
 - Coverage contract: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, hard link, soft link, range lock, timestamps, and vector I/O), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver`, and `TtyDriver` — all single-core, syscall-free, and Miri strict-check compatible.
+
+## Performance Evaluation Details
+
+${ ./bench/detail.md }

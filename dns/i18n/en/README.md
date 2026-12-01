@@ -228,3 +228,7 @@ It returns `ResolveFuture`: a single-address host-table hit skips name normaliza
 `race_connect` initiates connection attempts one at a time at the given interval; the first successful result cancels the remaining tasks.
 
 `connect_happy` is available when the `tcp` feature is enabled; it combines resolution, address interleaving, and connection racing into a single call, returning the winning stream and peer address.
+
+## Performance Evaluation Details
+
+${ ./bench/detail.md }

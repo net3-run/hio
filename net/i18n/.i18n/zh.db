@@ -1598,7 +1598,7 @@ svzwVg6vLvGDiLN7vFbHkQ Η `ToSocketAddrs` του standard library περνάει
 1oLPVa1MQxKek2PEVXUONQ Η επιλογή της δεξαμενής buffer εξαρτάται από το αν οι συνδέσεις χρησιμοποιούν πραγματικά managed receive. Προγράμματα που στέλνουν/δέχονται μόνο plain sockets δεν χρειάζονται driver pool, και προγράμματα με λίγο protocol parsing δεν χρειάζονται μεγάλα arena. Τα δύο `OnceCell` καθυστερούν τη δημιουργία στη πρώτη borrowing· το `NetBufPool::new` δεν παράγει heap allocation, το `NetCore::new` allocate μόνο ένα `Rc` για το shared handle· τα failure results του `driver_pool` δεν γράφονται στη θέση, αποτρέποντας transient error να κάνει το pool μόνιμα μη διαθέσιμο. Το driver pool alloκατάται από το backend με σταθερό αριθμό blocks, το τοπικό pool maps arena ανά size class· διαφορετική χρήση, άρα δεν trigger ο ένας τον άλλο.
 IXuxBfiAkf5jYrm6LKJIFg Το arena επεκτείνεται σε burst traffic· μετά το burst, τα idle blocks συνεχίζουν να κρατούν mapped pages. Κάθε πυρήνας έχει ήδη reclaim tick του executor· το pool απλώς καταχωρείται ως `ReclaimHook`, χωρίς να χρειάζεται δικό του timer ή background thread· granularity ενός δευτερολέπτου αρκεί να ανακτήσει idle memory, χωρίς να γίνει ο reclaim ο ίδιος overhead. Ο reclaim είναι στον executor και όχι στο pool: η idle detection έχει ενιαία πηγή ρολογιού, το pool δεν χρειάζεται να κρατά timer, ούτε να υποθέτει ότι βρίσκεται σε κάποιο running loop.
 sC3H_8mwgHkyljKip5DppQ Ο socket descriptor μπορεί να καταχωρηθεί μόνο μία φορά· το `Unbound` γράφει αυτόν τον περιορισμό στο type system μέσω consumable `adopt`: το handle μεταδίδεται by value, μετά την υιοθέτηση η αρχική τιμή δεν υπάρχει πια. Η κατάσταση του pool ανήκει σε έναν πυρήνα· το `!Send + !Sync` του `NetBufPool` κάνει την between-thread sharing compile error· between cores μετακινείται μόνο το `Unbound`, το raw handle που κρατά είναι `Send`. Έτσι δεν χρειάζεται atomic counter ή locks· η correctness εγγυάται από ownership και όχι από synchronization primitives.
-$vfTeygHXpGeCTBy4A3rD9w
+$yxtFn0ersrguf1tJrS7r6g
 WPhyqwAq1KgfJOvpAdt6yQ # hio_net
 fKPtBlTt8ETu3eyCExSQ4g hio 网络栈的公共基座。它把各传输后端共用的部分放在同一层：地址字面量的就地解析、按核惰性创建的缓冲区池、套接字选项构建器，以及尚未被任何核接管的线性套接字句柄。
 ynpf3oZ-0h9QZy3jDliqfQ 接口围绕单核事件循环设计。`NetCore<D>` 持有一个驱动与一个缓冲区池，`Unbound<D>` 表示已配置但未注册的套接字，`ToSockAddr` 只解析数字地址，不做域名查询。
@@ -1698,7 +1698,9 @@ BTc6jBWRQfWHLRPPja6MmA # 设计背景
 1oLPVa1MQxKek2PEVXUONQ 缓冲区池的选择取决于连接是否真的使用托管接收。只收发普通套接字的程序不需要驱动池，只做少量协议解析的程序也不需要大块 arena。两个 `OnceCell` 把创建时机推迟到第一次借用，`NetBufPool::new` 本身不产生堆分配，`NetCore::new` 只为共享句柄分配一个 `Rc`；`driver_pool` 的失败结果不写入槽位，避免一次瞬时错误让池永久不可用。驱动池由后端按固定块数分配，本地池按大小类映射 arena，两者用途不同，因此互不触发。
 IXuxBfiAkf5jYrm6LKJIFg arena 在流量突发时扩张，突发结束后空闲块仍占着映射页。每个核已有执行器的回收 tick，池只需注册为 `ReclaimHook`，不必自带计时器或后台线程；一秒的粒度足以回收空闲内存，又不会让回收本身成为负担。回收挂在执行器而不是池上：空闲判定有统一的时钟来源，池本身不必持有计时器，也不必假设自己处于某个运行中的循环里。
 sC3H_8mwgHkyljKip5DppQ 套接字描述符只能注册一次，`Unbound` 用消费式 `adopt` 把这条约束写进类型系统：句柄按值传递，接管后原值不再存在。池状态属于单核，`NetBufPool` 的 `!Send + !Sync` 把跨线程共享变成编译错误；跨核只移动 `Unbound`，它持有的原始句柄是 `Send`。这样无需原子计数或锁，正确性由所有权而不是同步原语保证。
-@README.md/en/vfTeygHXpGeCTBy4A3rD9w
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/yxtFn0ersrguf1tJrS7r6g
 WPhyqwAq1KgfJOvpAdt6yQ # hio_net
 fKPtBlTt8ETu3eyCExSQ4g The common foundation of the hio network stack. It places the parts shared across all transport backends at the same layer: in-place parsing of address literals, per-core lazily created buffer pools, socket option builders, and linear socket handles not yet adopted by any core.
 ynpf3oZ-0h9QZy3jDliqfQ The interfaces are designed around a single-core event loop. `NetCore<D>` holds a driver and a buffer pool; `Unbound<D>` represents a configured but unregistered socket; `ToSockAddr` parses numeric addresses only without performing DNS lookups.
@@ -1798,6 +1800,8 @@ BTc6jBWRQfWHLRPPja6MmA # Design Rationale
 1oLPVa1MQxKek2PEVXUONQ Whether a buffer pool is needed depends on whether a connection actually uses managed receiving. Programs that only send and receive over plain sockets need no driver pool; programs doing a little protocol parsing need no large arena either. The two `OnceCell`s defer creation to the first borrow: `NetBufPool::new` itself performs no heap allocation, and `NetCore::new` allocates only one `Rc` for the shared handle. A failed `driver_pool` result is not written into the slot, so a transient error cannot render the pool permanently unavailable. The driver pool is allocated by the backend as a fixed number of blocks; the local pool maps arenas by size class. Their purposes differ, so one never triggers the other.
 IXuxBfiAkf5jYrm6LKJIFg Arenas grow during traffic bursts but the idle blocks still hold their mapped pages after the burst ends. Each core already has the executor's reclaim tick, so the pool only needs to register as a `ReclaimHook` — no built-in timer or background thread required. A one-second granularity is enough to reclaim idle memory without reclaim becoming a burden in itself. Reclaim is attached to the executor rather than the pool: idle detection has a unified clock source, the pool does not need to hold a timer, and it does not need to assume it sits inside a running loop.
 sC3H_8mwgHkyljKip5DppQ A socket descriptor can only be registered once; `Unbound` encodes this constraint into the type system through its consuming `adopt`: the handle is passed by value and ceases to exist after adoption. Pool state belongs to a single core, so `NetBufPool`'s `!Send + !Sync` turns cross-thread sharing into a compile-time error; across cores only `Unbound` is moved, and the raw handle it carries is `Send`. No atomic counters or locks are needed — correctness is guaranteed by ownership rather than synchronization primitives.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
 @README.md/eo/B9nLz0ZcPgQV6k2I4pvzTA
 Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
 WM-X35n1LXbc1iNaWfx-lQ # hio_net
@@ -8398,7 +8402,7 @@ svzwVg6vLvGDiLN7vFbHkQ 標準函式庫的 `ToSocketAddrs` 把文字交給網域�
 1oLPVa1MQxKek2PEVXUONQ 緩衝區池的選擇取決於連線是否真的使用託管接收。只收發一般套接字的程式不需要驅動池，只做少量協定解析的程式也不需要大塊 arena。兩個 `OnceCell` 把建立時機推遲到第一次借用，`NetBufPool::new` 本身不產生堆分配，`NetCore::new` 只為共享句柄分配一個 `Rc`；`driver_pool` 的失敗結果不寫入槽位，避免一次瞬時錯誤讓池永久不可用。驅動池由後端按固定區塊數分配，本機池按大小類映射 arena，兩者用途不同，因此互不觸發。
 IXuxBfiAkf5jYrm6LKJIFg arena 在流量突增時擴張，突增結束後閒置區塊仍佔用映射頁面。每個核已有執行器的回收 tick，池只需註冊為 `ReclaimHook`，不必自帶計時器或背景執行緒；一秒的粒度足以回收閒置記憶體，又不會讓回收本身成為負擔。回收掛在執行器而非池上：閒置判定有統一的時鐘來源，池本身不必持有計時器，也不必假設自己處於某個執行中的迴圈裡。
 sC3H_8mwgHkyljKip5DppQ 套接字描述元只能註冊一次，`Unbound` 用消費式 `adopt` 把這條約束寫進型別系統：句柄按值傳遞，接管後原值不再存在。池狀態屬於單核，`NetBufPool` 的 `!Send + !Sync` 把跨執行緒共享變成編譯錯誤；跨核只移動 `Unbound`，它所持有的原始句柄是 `Send`。這樣無需原子計數或鎖，正確性由所有權而非同步原語保證。
-$-j54VNFOQPWuxYl6LMUEbw
+$kt26B1G54Tp_E-9blwK1Fg
 CjwX0XU5x-OuNbzEhf510Q hio_net 覆盖 8 个可对比场景，几何平均加速比 ×0.9。
 szeT0BO2hIScbu0VN58DlA ![hio_net 相对各竞品的几何平均加速比](https://x-0.kdns.fr/oxk98axKxuUEKQtndvef0ftSGCzHVlLZY2ixPNww3fg)
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
@@ -8406,7 +8410,17 @@ UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
 Xbi5pRLulNS-pglm-zO9Ew | smol | 5 | 0.8 |
 XPGVAvPHIozLVIHjYvV0Gg | monoio | 5 | 0.8 |
 kibSm4VLZQNDf9NE35aJQQ | compio | 5 | 0.7 |
-C8_FC27YTxvt4nFX1UzWKw 大于 1 表示 hio 更快。明细如下。
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/kt26B1G54Tp_E-9blwK1Fg
+CjwX0XU5x-OuNbzEhf510Q hio_net covers 8 comparable scenarios with a geometric mean speedup of ×0.9.
+szeT0BO2hIScbu0VN58DlA ![Geometric mean speedup of hio_net vs. each competitor](https://x-0.kdns.fr/oxk98axKxuUEKQtndvef0ftSGCzHVlLZY2ixPNww3fg)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+-R5YsMnSovipogFIDs9Mrg | tokio | 8 | 0.9 |
+Xbi5pRLulNS-pglm-zO9Ew | smol | 5 | 0.8 |
+XPGVAvPHIozLVIHjYvV0Gg | monoio | 5 | 0.8 |
+kibSm4VLZQNDf9NE35aJQQ | compio | 5 | 0.7 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
+$Roj9DVKX9WdEoOFdUQy-nw
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -8553,19 +8567,11 @@ ocxpju4J6gP1UfoGJxUGVQ | net/tcp_proxy_4k | hio | 266,761.1 | std | 125,947.7 | 
 ljWluH2ZtaW7wtfFlMvgEw | net/udp_batch_64 | hio | 5,161,550 | std | 2,380,155.9 | 0.5 |
 DRUJzCIPU6Tb54EolsPuKQ | net/udp_managed_64 | hio-classic | 1,488,301.7 | - | - | - |
 T7C1KidFobthFLfmEZWfZQ | net/udp_pingpong | hio | 139,184.3 | std | 115,132.1 | 0.8 |
-@bench.md/en/-j54VNFOQPWuxYl6LMUEbw
-CjwX0XU5x-OuNbzEhf510Q hio_net covers 8 comparable scenarios with a geometric mean speedup of ×0.9.
-szeT0BO2hIScbu0VN58DlA ![Geometric mean speedup of hio_net vs. each competitor](https://x-0.kdns.fr/oxk98axKxuUEKQtndvef0ftSGCzHVlLZY2ixPNww3fg)
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
--R5YsMnSovipogFIDs9Mrg | tokio | 8 | 0.9 |
-Xbi5pRLulNS-pglm-zO9Ew | smol | 5 | 0.8 |
-XPGVAvPHIozLVIHjYvV0Gg | monoio | 5 | 0.8 |
-kibSm4VLZQNDf9NE35aJQQ | compio | 5 | 0.7 |
-C8_FC27YTxvt4nFX1UzWKw A value greater than 1 indicates hio is faster. Details below.
+@bench/detail.md/en/Roj9DVKX9WdEoOFdUQy-nw
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 mtgrUg6Y6g0-Dw16dC4GYg | net/tcp_conn_rate | hio | 79,462.3 | compio | 77,606 | 1 |
 7uKANkXfW23wbmHnEAa74Q | net/tcp_echo_64b | hio-throughput | 13,790.2 | monoio | 13,165.3 | 1 |
 RiGMoj2Va5pxYokMXWoM3w | net/tcp_echo_mesh | hio | 47,233 | - | - | - |
@@ -8578,7 +8584,7 @@ hLm1nLlGi8biNbXc75nbpg | net/udp_pingpong | hio | 12,178.5 | monoio | 11,847 | 1
 EpKWjs5cz9s8t7aS7j_53g | net/uds_echo_64k | hio | 16,408,104 | monoio | 13,048,922 | 0.8 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 KwV9yHquscOMxYWgRBGjoQ | net/tcp_conn_rate | hio | 105,181.8 | tokio | 68,126.3 | 0.6 |
 uTtIsfbt1t9RGgrm2B9S8Q | net/tcp_echo_64b | hio-lowmem | 45,212 | tokio | 9,857.6 | 0.2 |
 xEMD56UAP1sKx0yYIm6pAg | net/tcp_echo_mesh | hio | 77,975.2 | - | - | - |
@@ -8591,7 +8597,7 @@ nqiSw6V4sXF8mMCFxOv64w | net/udp_managed_64 | hio-managed | 248,751 | - | - | - 
 EAJGiiD_ohBn4CvNBjV1tA | net/uds_echo_64k | hio | 13,893,724 | monoio | 11,440,362 | 0.8 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 fk56BbTfn76xsCLKZZtuPw | net/tcp_conn_rate | hio | 118,255.1 | compio | 115,758.9 | 1 |
 5rAI7lQzwS0Sj5z5f8Z8_Q | net/tcp_echo_64b | hio | 17,298.2 | monoio | 15,420.7 | 0.9 |
 XMMGa2-96-vo6O1uJ1zYCg | net/tcp_echo_mesh | hio | 25,644,012 | - | - | - |
@@ -8604,7 +8610,7 @@ bUVeCD0TKaJ-NeoGfwtcmQ | net/udp_pingpong | hio | 17,249.3 | monoio | 13,679.3 |
 WhMhGUIWNK59QvmaF62CeQ | net/uds_echo_64k | hio | 17,658,890 | monoio | 18,602,638 | 1.1 |
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 rwFPl10Yf_sPnZbAEjeIrQ | net/tcp_conn_rate | hio | 86,331.3 | std | 59,504.4 | 0.7 |
 nRf2V-E4GaRfH9Zi0APc5Q | net/tcp_echo_64b | hio-latency | 33,382.3 | tokio | 8,657.6 | 0.3 |
 2IyntuKvrMLj2IdbCDcnqw | net/tcp_echo_mesh | hio | 23,925.8 | - | - | - |
@@ -8617,7 +8623,7 @@ afUfRveo6g58g2P5QgVNSA | net/udp_pingpong | hio | 31,842.9 | tokio | 7,828 | 0.2
 nh_BqUzU4NRZ8D1lhim-Sw | net/uds_echo_64k | hio | 10,016,570 | smol | 16,087,021 | 1.6 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 MQ32uBss603dD4thI7D8aA | net/tcp_conn_rate | hio | 122,492.3 | compio | 63,775.4 | 0.5 |
 Jc5gmGtSegpPqylKDqafMA | net/tcp_echo_64b | hio-napi | 47,908 | tokio | 9,741.6 | 0.2 |
 ECyRhvnYmfrEeMe_DD0pWA | net/tcp_echo_mesh | hio | 87,435.8 | - | - | - |
@@ -8631,7 +8637,7 @@ yCdKEgRzGhP7A3bM_x8WoQ | net/uds_echo_64k | hio | 13,216,063 | monoio | 12,681,7
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
 OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 lSrdl4wDmnC7jPhI35gkmw | net/tcp_conn_rate | hio | 135,296.5 | compio | 137,247 | 1 |
 Le0lNQeOC1pCpvdFtXBoow | net/tcp_echo_64b | hio-throughput | 22,864.7 | tokio | 22,728 | 1 |
 NhT42g4CW1SU7yzj918SmQ | net/tcp_echo_mesh | hio | 427,365.7 | - | - | - |
@@ -8644,7 +8650,7 @@ HrMU4t6FloVnI7Pbg-xkZA | net/udp_pingpong | hio | 15,458.8 | monoio | 15,582 | 1
 zfUAVifI3UtXiydLI5QS8g | net/uds_echo_64k | hio | 13,917,198 | monoio | 13,782,037 | 1 |
 CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
 8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 C_gQaZ7376LOwhvVcq9OMw | net/tcp_conn_rate | hio | 947,861.8 | std | 739,777.3 | 0.8 |
 HuuxgHPF01s40XMn5XJl8A | net/tcp_echo_64b | hio-throughput | 174,406.6 | tokio | 184,783.4 | 1.1 |
 G0mPKXyCS3BDVKZ8m9MGAA | net/tcp_echo_mesh | hio | 242,802 | - | - | - |
@@ -8658,7 +8664,7 @@ NvpTwBSugSO7MDBvsBht0A | net/udp_pingpong | hio | 159,699.7 | std | 162,675 | 1 
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 QFCsI6F9xJNsnWiehlPoTQ | net/tcp_conn_rate | hio | 76,738.2 | std | 66,834.2 | 0.9 |
 oot9xA5mQ5BhNFQyhSjHCw | net/tcp_echo_64b | hio-lowmem | 21,394.2 | std | 20,306.3 | 0.9 |
 bEhxo4HampRRiBHiWVZYsg | net/tcp_echo_mesh | hio | 51,635.5 | - | - | - |
@@ -8671,7 +8677,7 @@ XsAy6Rh2rMMJofRmEYSzYg | net/udp_pingpong | hio | 27,757 | std | 23,530.3 | 0.8 
 KGeIwA2Ad1JB8jz-1GCN8g | net/uds_echo_64k | hio | 18,310,834 | tokio | 15,689,791 | 0.9 |
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 shZd0v4CKzGFZTDgOsBTzg | net/tcp_conn_rate | hio | 84,666.6 | std | 70,345.1 | 0.8 |
 lMFZYMRnB5EjzOTip-eJzg | net/tcp_echo_64b | hio-lowmem | 21,774 | std | 20,260.5 | 0.9 |
 m7SBzJWdDCMzby0Jy0y0Iw | net/tcp_echo_mesh | hio | 55,482.8 | - | - | - |
@@ -8685,7 +8691,7 @@ VdrL-O7gcvd94wzvE9ZDlw | net/uds_echo_64k | hio | 18,550,959 | tokio | 15,808,25
 FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
 3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
 QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 9LS3YQfy2_98Kt15ULUBkQ | net/tcp_conn_rate | hio | 704,428.2 | std | 529,932.8 | 0.8 |
 h3k2Gea_yA2NNjBk16cn_g | net/tcp_echo_64b | hio-latency | 44,472.9 | compio | 50,728.5 | 1.1 |
 ZPZgGN4lu8el_5n85d2nOA | net/tcp_echo_mesh | hio | 121,424.8 | - | - | - |
@@ -8698,7 +8704,7 @@ wN1RwmatL3NPvddxQ7Z7Bw | net/udp_pingpong | hio | 31,742.8 | smol | 29,703.3 | 0
 u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
 QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | Fastest hio implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 GObbABrLEeXM9NEFvmTZ2g | net/tcp_conn_rate | hio | 1,067,181.3 | std | 589,869.4 | 0.6 |
 Iw809uf1pQ6QReYQOMc7xg | net/tcp_echo_64b | hio-throughput | 118,635.6 | std | 82,348.2 | 0.7 |
 Q9FGpYXhaME4bX3va0zX0w | net/tcp_echo_mesh | hio | 51,705.8 | - | - | - |

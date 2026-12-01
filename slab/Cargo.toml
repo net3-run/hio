@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_slab"
 description = "Low-memory slot, intrusive node and readiness key base for hio"

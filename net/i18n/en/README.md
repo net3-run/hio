@@ -130,3 +130,7 @@ Whether a buffer pool is needed depends on whether a connection actually uses ma
 Arenas grow during traffic bursts but the idle blocks still hold their mapped pages after the burst ends. Each core already has the executor's reclaim tick, so the pool only needs to register as a `ReclaimHook` — no built-in timer or background thread required. A one-second granularity is enough to reclaim idle memory without reclaim becoming a burden in itself. Reclaim is attached to the executor rather than the pool: idle detection has a unified clock source, the pool does not need to hold a timer, and it does not need to assume it sits inside a running loop.
 
 A socket descriptor can only be registered once; `Unbound` encodes this constraint into the type system through its consuming `adopt`: the handle is passed by value and ceases to exist after adoption. Pool state belongs to a single core, so `NetBufPool`'s `!Send + !Sync` turns cross-thread sharing into a compile-time error; across cores only `Unbound` is moved, and the raw handle it carries is `Send`. No atomic counters or locks are needed — correctness is guaranteed by ownership rather than synchronization primitives.
+
+## Performance Evaluation Details
+
+${ ./bench/detail.md }

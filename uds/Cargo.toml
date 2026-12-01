@@ -35,7 +35,7 @@ features = ["std"]
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.2"
+version = "0.1.3"
 
 [dev-dependencies.hio_buf]
 path = "../buf"

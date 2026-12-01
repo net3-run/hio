@@ -239,3 +239,7 @@ The blocking pool is entirely under the `std` feature. `BlockingPool` creates it
 Each core context's inbox is registered in a sharded registry keyed by owner thread and context ID. A task retrieves the producer handle by ID only when a ticket flows back. The inbox is deregistered only on close; late tickets are freed in place by the sender.
 
 `ExecError` distinguishes task cancellation, task panic, missing executor, and closed executor. Under `std` it converts to `std::io::Error`; on bare metal to `hio_trait::IoError`, with the specific cause encoded in the raw system-code field, so `JoinResultExt` can still distinguish cancellation from panic. `TaskWakeRef` remains an 8-byte zero-atomic handle and `TaskHdr` remains 56 bytes; both are pinned by compile-time `assert_size!`.
+
+## Performance Evaluation Details
+
+${ ./bench/detail.md }

@@ -98,12 +98,12 @@ full = [
 ]
 
 [dependencies.hio_signal]
-version = "0.1.2"
+version = "0.1.3"
 path = "../signal"
 optional = true
 
 [dependencies.hio_mock]
-version = "0.1.2"
+version = "0.1.3"
 path = "../mock"
 optional = true
 
@@ -115,7 +115,7 @@ version = "0.1.2"
 [dependencies.hio_sync]
 path = "../sync"
 optional = true
-version = "0.1.2"
+version = "0.1.3"
 features = ["hio_exec"]
 
 [dependencies.hio_mesh]
@@ -126,7 +126,7 @@ version = "0.1.2"
 [dependencies.hio_chan]
 path = "../chan"
 optional = true
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_tcp]
 path = "../tcp"
@@ -146,17 +146,17 @@ version = "0.1.2"
 [dependencies.hio_dns]
 path = "../dns"
 optional = true
-version = "0.1.2"
+version = "0.1.3"
 
 [dependencies.hio_tls]
 path = "../tls"
 optional = true
-version = "0.1.2"
+version = "0.1.3"
 
 [dependencies.hio_req]
 path = "../req"
 optional = true
-version = "0.1.2"
+version = "0.1.3"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux]
 path = "../linux"
@@ -184,35 +184,35 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_slab]
 path = "../slab"
-version = "0.1.4"
+version = "0.1.5"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_buf]
 path = "../buf"
-version = "0.1.5"
+version = "0.1.6"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_exec]
 path = "../exec"
-version = "0.1.2"
+version = "0.1.3"
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_queue]
 path = "../queue"
-version = "0.1.4"
+version = "0.1.5"
 optional = true
 default-features = false
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_net]
 path = "../net"
-version = "0.1.2"
+version = "0.1.3"
 optional = true
 features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.2"
+version = "0.1.3"
 optional = true
 features = ["std"]
 
@@ -229,34 +229,34 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_slab]
 path = "../slab"
-version = "0.1.4"
+version = "0.1.5"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_buf]
 path = "../buf"
-version = "0.1.5"
+version = "0.1.6"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_exec]
 path = "../exec"
-version = "0.1.2"
+version = "0.1.3"
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_queue]
 path = "../queue"
-version = "0.1.4"
+version = "0.1.5"
 optional = true
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_net]
 path = "../net"
-version = "0.1.2"
+version = "0.1.3"
 optional = true
 default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_fs]
 path = "../fs"
-version = "0.1.2"
+version = "0.1.3"
 optional = true
 default-features = false
 
