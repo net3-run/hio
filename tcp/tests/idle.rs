@@ -15,6 +15,7 @@ use std::{
   time::Duration,
 };
 
+use hio_exec::{Executor, spawn_local, yield_now};
 use hio_mock::MockDriver;
 use hio_net::{NetCore, SockOpt, Unbound};
 use hio_tcp::{TcpStream, idle_set};
@@ -87,6 +88,54 @@ fn socket_options_carry_the_new_tuning_fields() {
   let keepalive = SockKeepAlive::default().with_probe_cnt(Some(4));
   assert_eq!(keepalive.probe_cnt, Some(4));
   assert_eq!(SockKeepAlive::default().probe_cnt, None);
+}
+
+#[test]
+fn mock_idle_wait_wakes_under_the_executor() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+  let (mut client, server) = open_pair(&driver);
+  let core = NetCore::new(Rc::clone(&driver));
+  let mut set = idle_set(core).expect("idle set");
+  let _idle = set
+    .park(server, 31)
+    .map_err(|(_, err)| err)
+    .expect("park server");
+
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  let (cnt, event) = exec.block_on(async move {
+    let waiter = spawn_local(async move {
+      let mut out = [IdleEvent {
+        token: 0,
+        hup: false,
+      }; 4];
+      let cnt = set.wait_ready(&mut out).await.expect("wait ready");
+      (cnt, out[0])
+    });
+    // Let the waiter park before the peer writes, so the wake has to come from
+    // the driver and not from the first poll finding queued bytes.
+    yield_now().await;
+    let (res, _back) = client.write(b"x".to_vec()).await;
+    res.expect("client write");
+    waiter.await.expect("waiter joins")
+  });
+  assert_eq!(cnt, 1);
+  assert_eq!(event.token, 31);
+  assert!(!event.hup);
+}
+
+#[test]
+fn mock_readable_wakes_under_the_executor() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+  let (mut client, server) = open_pair(&driver);
+
+  let exec = Executor::with_driver_clock(Rc::clone(&driver));
+  exec.block_on(async move {
+    let waiter = spawn_local(async move { server.readable().await });
+    yield_now().await;
+    let (res, _back) = client.write(b"x".to_vec()).await;
+    res.expect("client write");
+    waiter.await.expect("waiter joins").expect("readable");
+  });
 }
 
 #[test]
@@ -234,7 +283,7 @@ fn mock_thousand_idle_connections_report_ready() {
 
 #[cfg(target_os = "linux")]
 mod linux {
-  use std::net::{TcpListener as StdListener, TcpStream as StdStream};
+  use std::net::{Ipv6Addr, TcpListener as StdListener, TcpStream as StdStream};
 
   use hio_linux::{LinuxBackend, LinuxDriver};
   use hio_trait::IoDriver;
@@ -311,9 +360,64 @@ mod linux {
     set.close(idle);
   }
 
+  /// Parks and unparks one IPv6 loopback connection on `backend`.
+  fn ipv6_round_trip(backend: LinuxBackend) {
+    let Ok((driver, _wake)) = LinuxDriver::with_backend(&DriverCfg::new(), backend) else {
+      return;
+    };
+    let Ok(listener) = StdListener::bind((Ipv6Addr::LOCALHOST, 0)) else {
+      // A host without an IPv6 loopback skips this arm.
+      return;
+    };
+    let core = NetCore::new(Rc::clone(&driver));
+    let addr = listener.local_addr().expect("listener address");
+    let mut client = StdStream::connect(addr).expect("connect std client");
+    let (server_std, _peer) = listener.accept().expect("accept std server");
+
+    let server = TcpStream::from_std(core.clone(), server_std).expect("adopt server");
+    assert!(
+      server.local_addr().expect("local address").is_ipv6(),
+      "the adopted handle keeps its family"
+    );
+    let mut set = idle_set(core).expect("idle set");
+    client.write_all(b"6").expect("write payload");
+    let idle = set
+      .park(server, 12)
+      .map_err(|(_, err)| err)
+      .expect("park server");
+
+    let mut out = [IdleEvent {
+      token: 0,
+      hup: false,
+    }; 4];
+    let cnt = block_on_linux(&driver, set.wait_ready(&mut out)).expect("wait ready");
+    assert_eq!(cnt, 1);
+    assert_eq!(out[0].token, 12);
+
+    let mut server = set.unpark(idle).expect("unpark server");
+    assert!(
+      server.local_addr().expect("local address").is_ipv6(),
+      "unpark restores the stored family without a syscall"
+    );
+    let (res, buf) = block_on_linux(&driver, server.read(vec![0u8; 4]));
+    let read = res.expect("read payload");
+    assert_eq!(read, 1);
+    assert_eq!(&buf[..read], b"6");
+  }
+
   #[test]
   fn io_uring_idle_round_trip() {
     round_trip(LinuxBackend::IoUring);
+  }
+
+  #[test]
+  fn ipv6_loopback_round_trip_on_io_uring() {
+    ipv6_round_trip(LinuxBackend::IoUring);
+  }
+
+  #[test]
+  fn ipv6_loopback_round_trip_on_epoll() {
+    ipv6_round_trip(LinuxBackend::Epoll);
   }
 
   #[test]

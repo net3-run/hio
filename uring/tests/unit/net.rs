@@ -3,7 +3,7 @@ use std::{
   rc::Rc,
 };
 
-use hio_trait::{Domain, DriverCfg, SockType};
+use hio_trait::{Domain, DriverCfg, ErrorKind, SockType};
 
 use super::*;
 use crate::UringDriver;
@@ -228,7 +228,7 @@ fn a_busy_handle_survives_a_rejected_idle_park() {
   let Err((sock, err)) = driver.idle_park(&mut set, sock, 1) else {
     panic!("an in-flight reference must reject the detach");
   };
-  assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
+  assert_eq!(err.kind(), ErrorKind::WouldBlock);
   assert_eq!(sock.raw_fd(), raw, "the handle keeps its descriptor");
   assert_eq!(
     driver.inner.borrow().fd_slab.len(),

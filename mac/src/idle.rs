@@ -21,9 +21,8 @@ use hio_reactor::{
 use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
   EINTR, EV_ADD, EV_DELETE, EV_EOF, EV_ERROR, EV_ONESHOT, EVFILT_READ, EVFILT_WRITE, F_SETFD,
-  FD_CLOEXEC,
-  KEVENT_FLAG_ERROR_EVENTS, KEVENT_FLAG_IMMEDIATE, c_int, fcntl, kevent64, kevent64_s, kqueue,
-  timespec,
+  FD_CLOEXEC, KEVENT_FLAG_ERROR_EVENTS, KEVENT_FLAG_IMMEDIATE, c_int, fcntl, kevent64, kevent64_s,
+  kqueue, timespec,
 };
 
 use crate::{kqueue::MacDriver, net::MacSock};
