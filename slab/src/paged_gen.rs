@@ -107,6 +107,8 @@ pub struct PagedGenSlab<T> {
   avail_li: Vec<usize>,
   /// Values currently bound to a slot.
   live_cnt: usize,
+  /// Live pages currently allocated in `page_li`.
+  page_cnt: usize,
   /// Generation every newly opened page starts from.
   gen_floor: u32,
 }
@@ -119,6 +121,7 @@ impl<T> PagedGenSlab<T> {
       page_li: Vec::new(),
       avail_li: Vec::new(),
       live_cnt: 0,
+      page_cnt: 0,
       gen_floor: 1,
     }
   }
