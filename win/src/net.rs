@@ -45,9 +45,9 @@ pub(crate) use addr::SockAddrBuf;
 pub(crate) use buf::class_for_hint;
 pub use buf::{WinBufPool, WinManagedBuf};
 #[cfg(any(feature = "tcp", feature = "udp"))]
-pub(crate) use err::sock_name;
-#[cfg(any(feature = "tcp", feature = "udp"))]
 pub(crate) use err::normalize_sock_err;
+#[cfg(any(feature = "tcp", feature = "udp"))]
+pub(crate) use err::sock_name;
 pub(crate) use err::{sock_target, wsa_last_error};
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 pub(crate) use ext::WsaExtCache;
@@ -61,14 +61,14 @@ pub(crate) use ov::{
   KIND_ACCEPT, KIND_CONNECT, stream_listen, stream_recv, stream_send, stream_shutdown,
   update_accept_context, update_connect_context,
 };
+pub(crate) use ov::{KIND_RECV, await_sock_ov, submit_sock_state};
 #[cfg(feature = "tcp")]
 pub(crate) use ov::{KIND_SEND, recv_flag_ptr};
-pub(crate) use ov::{KIND_RECV, await_sock_ov, submit_sock_state};
 pub use sock::{UnboundSock, WinSock};
-#[cfg(feature = "uds")]
-pub(crate) use wsa::is_ifs_unix;
 #[cfg(feature = "tcp")]
 pub(crate) use wsa::family_of;
+#[cfg(feature = "uds")]
+pub(crate) use wsa::is_ifs_unix;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) use wsa::open_raw_socket;
 

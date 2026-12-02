@@ -140,6 +140,9 @@ mod wire {
   /// Server name the self-signed certificate carries.
   const SERVER_NAME: &str = "localhost";
 
+  /// One TLS stream over the mock TCP transport.
+  type MockTls = TlsStream<TcpStream<MockDriver>>;
+
   /// Builds one client and one server configuration trusting a fresh
   /// self-signed certificate.
   #[expect(
@@ -929,5 +932,51 @@ mod wire {
       .err()
       .expect("invalid name is refused");
     assert!(matches!(err, HioTlsTlsError::InvalidDnsName));
+  }
+
+  /// Runs one handshake pair and hands back the two TLS streams.
+  fn handshake_pair(driver: &Rc<MockDriver>) -> (MockTls, MockTls) {
+    let (client_cfg, server_cfg) = pair_cfg();
+    let connector = TlsConnector::new(client_cfg);
+    let acceptor = TlsAcceptor::new(server_cfg);
+    let (client, server) = open_pair(driver);
+    handshake(driver, &connector, &acceptor, client, server)
+  }
+
+  #[test]
+  fn state_parts_round_trip_keeps_the_stream_usable() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let (mut client, server) = handshake_pair(&driver);
+
+    let (io, state) = server.into_parts();
+    assert!(!state.is_ktls_offloaded(), "the mock never offloads");
+    assert!(state.user_tls_size() > 0, "userspace machine is alive");
+    assert!(!state.has_buffered_read(), "nothing is parked yet");
+
+    let mut server = TlsStream::from_parts(io, state);
+    block_on(&driver, send(&mut client, b"ping")).expect("send plaintext");
+    let (res, buf) = block_on(&driver, server.read(vec![0u8; 4]));
+    let read = res.expect("read plaintext");
+    assert_eq!(read, 4);
+    assert_eq!(&buf[..read], b"ping");
+  }
+
+  #[test]
+  fn readable_answers_once_the_peer_sent_plaintext() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let (mut client, server) = handshake_pair(&driver);
+
+    block_on(&driver, send(&mut client, b"x")).expect("send plaintext");
+    assert!(block_on(&driver, server.readable()).is_ok());
+  }
+
+  #[test]
+  fn into_inner_ktls_refuses_a_userspace_stream() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let (_client, server) = handshake_pair(&driver);
+    assert!(
+      server.into_inner_ktls().is_err(),
+      "a userspace stream keeps its state machine"
+    );
   }
 }

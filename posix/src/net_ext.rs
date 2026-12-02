@@ -19,8 +19,6 @@ use hio_trait::{
 };
 #[cfg(target_os = "macos")]
 use libc::TCP_KEEPALIVE as TCP_IDLE_OPT;
-#[cfg(not(target_os = "macos"))]
-use libc::TCP_KEEPIDLE as TCP_IDLE_OPT;
 #[cfg(any(
   target_os = "linux",
   target_os = "android",
@@ -31,6 +29,8 @@ use libc::TCP_KEEPIDLE as TCP_IDLE_OPT;
   target_os = "openbsd"
 ))]
 use libc::TCP_KEEPCNT;
+#[cfg(not(target_os = "macos"))]
+use libc::TCP_KEEPIDLE as TCP_IDLE_OPT;
 use libc::{
   CMSG_DATA, CMSG_FIRSTHDR, CMSG_LEN, CMSG_NXTHDR, ENOPROTOOPT, ENOTCONN, ENOTSUP, EOPNOTSUPP,
   FIONREAD, IP_ADD_MEMBERSHIP, IP_DROP_MEMBERSHIP, IP_RECVTOS, IP_TOS, IP_TTL, IPPROTO_IP,

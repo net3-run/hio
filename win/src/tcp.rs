@@ -43,6 +43,8 @@ use hio_trait::{
   BufResult, IoBuf, IoBufMut, IoResult, IoSliceMutRaw, IoSliceRaw, IoVecBuf, IoVecBufMut, SetLen,
   Shutdown, SockType, TcpDriver,
 };
+#[cfg(any(feature = "net", feature = "fs"))]
+use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Networking::WinSock::{
   FIONREAD, INVALID_SOCKET, IPPROTO_TCP, SOCK_STREAM, SOCKADDR, SOCKADDR_STORAGE, SOCKET,
   TCP_NODELAY, WSABUF, WSAEWOULDBLOCK, WSARecv, WSASend, bind, getpeername, getsockname,
@@ -54,8 +56,6 @@ use windows_sys::Win32::{
   Storage::FileSystem::GetFileSizeEx,
   System::IO::GetOverlappedResult,
 };
-#[cfg(any(feature = "net", feature = "fs"))]
-use windows_sys::Win32::Foundation::HANDLE;
 
 #[cfg(feature = "fs")]
 use crate::iocp::OvState;

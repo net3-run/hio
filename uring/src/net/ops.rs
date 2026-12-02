@@ -11,15 +11,15 @@ use hio_slab::SlotKey;
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 use hio_trait::BufResult;
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use hio_trait::Shutdown;
-#[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::IoBufMut;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::IoResult;
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use hio_trait::Shutdown;
 use hio_trait::{IoBuf, IoError};
+use libc::MSG_NOSIGNAL;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use libc::c_int;
-use libc::MSG_NOSIGNAL;
 
 use super::*;
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]

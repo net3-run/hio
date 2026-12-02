@@ -89,7 +89,7 @@ fn sock_options_keepalive_linger_broadcast_ttl_fionread_and_peek() {
           enabled: true,
           idle_sec: 15,
           interval_sec: 3,
-      probe_cnt: None,
+          probe_cnt: None,
         },
       )
       .expect("set keepalive");

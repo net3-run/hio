@@ -716,7 +716,10 @@ impl UringOp for ReadableOp {
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
     let mask = (libc::POLLIN | libc::POLLRDHUP) as u32;
-    (Sqe::prep_poll_add(self.fd.as_raw_fd(), mask, key.encode()), self.fd)
+    (
+      Sqe::prep_poll_add(self.fd.as_raw_fd(), mask, key.encode()),
+      self.fd,
+    )
   }
 
   unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {

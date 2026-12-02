@@ -1,3 +1,5 @@
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+use std::mem::replace;
 use std::{
   cell::RefCell,
   mem::forget,
@@ -11,8 +13,6 @@ use hio_slab::Slab;
 
 #[cfg(feature = "net")]
 use super::*;
-#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
-use std::mem::replace;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::uring::inner::{FdEntry, release_fd_slot};
 use crate::{fixedfd::NO_FIXED_IDX, uring::DriverInner};

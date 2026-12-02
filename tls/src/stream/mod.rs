@@ -24,12 +24,7 @@
 //! kernel hand-off.
 
 use core::mem::size_of;
-use std::{
-  cell::RefCell,
-  rc::Rc,
-  result::Result as StdResult,
-  sync,
-};
+use std::{cell::RefCell, rc::Rc, result::Result as StdResult, sync};
 
 use hio_buf::{BufPool, SizeClass};
 use hio_sync::Mutex;
@@ -53,12 +48,12 @@ mod split;
 mod state;
 
 pub use connector::{TlsAcceptor, TlsConnector};
-pub use state::TlsState;
 #[cfg(test)]
 use drive::{Session, SplitIo};
 use drive::{SplitShared, Whole};
 use handshake::{flush_via, handshake_via, shutdown_via};
 pub use split::{TlsReadHalf, TlsSplit, TlsWriteHalf};
+pub use state::TlsState;
 #[cfg(test)]
 use state::{PlainBuf, Step, TlsMode, Want};
 use state::{TlsCore, UserTlsState};
@@ -305,7 +300,10 @@ impl<S: TlsIo> TlsStream<S> {
   /// Rebuilds a stream from a transport and a previously detached state.
   #[inline]
   pub fn from_parts(io: S, state: TlsState) -> Self {
-    Self { io, core: state.core }
+    Self {
+      io,
+      core: state.core,
+    }
   }
 
   /// Borrows the wrapped transport.

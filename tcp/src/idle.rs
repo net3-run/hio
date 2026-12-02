@@ -6,7 +6,9 @@
 //! managed receive window, so no buffered payload is ever lost.
 
 use hio_net::NetCore;
-use hio_trait::{ErrorKind, IdleEvent, IdlePollDriver, IoError, IoResult, TcpDriver};
+use hio_trait::{
+  ErrorKind, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, TcpDriver,
+};
 
 use crate::TcpStream;
 
@@ -48,7 +50,7 @@ impl<D: TcpDriver + IdlePollDriver> IdleTcpSet<D> {
     &mut self,
     stream: TcpStream<D>,
     token: u64,
-  ) -> Result<IdleTcp<D>, (TcpStream<D>, IoError)> {
+  ) -> IdleParkResult<TcpStream<D>, IdleTcp<D>> {
     if stream.has_buffered_read() {
       return Err((stream, IoError::new(ErrorKind::WouldBlock)));
     }

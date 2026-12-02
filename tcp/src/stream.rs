@@ -27,7 +27,7 @@ use hio_net::{NetCore, NetError, OwnedSock, SockDropGuard, SockOpt, ToSockAddr, 
 use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteRent,
   BufResult, Domain, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, KtlsKey,
-  NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
+  NetDriver, NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
 };
 
 use crate::split::{OwnedReadHalf, OwnedWriteHalf, ReadHalf, WriteHalf};
@@ -99,6 +99,9 @@ pub(crate) async fn fill_window<'a, D: TcpDriver>(
 /// A stream keeps this slot empty until a managed receive parks bytes, so an
 /// idle connection owns no window block at all.
 pub(crate) type RxSlot<D> = Option<Box<RxWindow<D>>>;
+
+/// Core, registered handle and pending window taken out of a stream.
+pub(crate) type StreamParts<D> = (NetCore<D>, <D as NetDriver>::Sock, RxSlot<D>);
 
 /// Whether `slot` still holds bytes a later read must deliver first.
 #[inline]
@@ -481,7 +484,7 @@ impl<D: TcpDriver> TcpStream<D> {
   /// The idle batch watch uses this to move a handle out of the stream without
   /// losing a managed receive that still holds bytes.
   #[inline]
-  pub(crate) fn into_parts_sock(self) -> (NetCore<D>, D::Sock, RxSlot<D>) {
+  pub(crate) fn into_parts_sock(self) -> StreamParts<D> {
     let Self { rx, sock } = self;
     let (core, sock) = sock.into_parts();
     (core, sock, rx)

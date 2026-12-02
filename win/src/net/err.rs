@@ -3,6 +3,8 @@
 use std::{io, net::SocketAddr};
 
 use hio_trait::{Domain, IoError, IoResult, text::TXT_FOREIGN_SOCK};
+#[cfg(any(feature = "tcp", feature = "udp"))]
+use windows_sys::Win32::Networking::WinSock::SOCKADDR;
 use windows_sys::Win32::{
   Foundation::{
     ERROR_CONNECTION_ABORTED, ERROR_CONNECTION_COUNT_LIMIT, ERROR_CONNECTION_REFUSED,
@@ -10,12 +12,10 @@ use windows_sys::Win32::{
     ERROR_NETWORK_UNREACHABLE, ERROR_PORT_UNREACHABLE, ERROR_SEM_TIMEOUT,
   },
   Networking::WinSock::{
-    AF_INET, AF_INET6, INVALID_SOCKET, SOCKET, WSAECONNABORTED, WSAECONNREFUSED,
-    WSAECONNRESET, WSAEHOSTUNREACH, WSAENETUNREACH, WSAETIMEDOUT, WSAGetLastError, getsockname,
+    AF_INET, AF_INET6, INVALID_SOCKET, SOCKET, WSAECONNABORTED, WSAECONNREFUSED, WSAECONNRESET,
+    WSAEHOSTUNREACH, WSAENETUNREACH, WSAETIMEDOUT, WSAGetLastError, getsockname,
   },
 };
-#[cfg(any(feature = "tcp", feature = "udp"))]
-use windows_sys::Win32::Networking::WinSock::SOCKADDR;
 
 use super::{addr::SockAddrBuf, sock::WinSock, wsa::protocol_info};
 use crate::iocp::{WinDriver, cancelled_status};

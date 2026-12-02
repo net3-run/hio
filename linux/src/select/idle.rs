@@ -4,16 +4,15 @@
 //! `IdleTcpSet` whichever loop serves the process. A handle of the other loop
 //! is rejected instead of reaching a descriptor the owning loop never registered.
 
-use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
 #[cfg(feature = "poll")]
 use hio_epoll::EpollDriver;
+use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoResult};
 #[cfg(feature = "uring")]
 use hio_uring::UringDriver;
 
-use super::LinuxDriver;
 #[cfg(all(feature = "uring", feature = "poll"))]
 use super::foreign_handle;
-use super::LinuxSock;
+use super::{LinuxDriver, LinuxSock};
 
 /// Batch watch state of the backend that owns the driver.
 pub enum LinuxIdleSet {
@@ -70,16 +69,12 @@ impl IdlePollDriver for LinuxDriver {
     }
   }
 
-  fn idle_unpark(
-    &self,
-    set: &mut Self::IdleSet,
-    idle: Self::IdleSock,
-  ) -> IoResult<Self::Sock> {
+  fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
     match (self, set, idle) {
       #[cfg(feature = "uring")]
-      (Self::Uring(driver), LinuxIdleSet::Uring(set), LinuxIdleSock::Uring(idle)) => driver
-        .idle_unpark(set, idle)
-        .map(LinuxSock::Uring),
+      (Self::Uring(driver), LinuxIdleSet::Uring(set), LinuxIdleSock::Uring(idle)) => {
+        driver.idle_unpark(set, idle).map(LinuxSock::Uring)
+      }
       #[cfg(feature = "poll")]
       (Self::Poll(driver), LinuxIdleSet::Poll(set), LinuxIdleSock::Poll(idle)) => {
         driver.idle_unpark(set, idle).map(LinuxSock::Poll)

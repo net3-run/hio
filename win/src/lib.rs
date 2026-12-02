@@ -37,12 +37,12 @@ mod fs;
 mod fs_bulk;
 #[cfg(all(target_os = "windows", feature = "fs"))]
 mod fs_ext;
+#[cfg(all(target_os = "windows", feature = "net"))]
+mod idle;
 #[cfg(all(target_os = "windows", feature = "fs"))]
 mod ioring;
 #[cfg(all(target_os = "windows", feature = "watch"))]
 mod mount;
-#[cfg(all(target_os = "windows", feature = "net"))]
-mod idle;
 #[cfg(all(target_os = "windows", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "windows", feature = "net"))]

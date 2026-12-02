@@ -1,3 +1,5 @@
+#[cfg(feature = "tcp")]
+use std::rc::Weak;
 use std::{
   cell::{Cell, RefCell},
   io,
@@ -14,8 +16,6 @@ use hio_trait::{IoBuf, IoBufMut, IoError, IoResult, ReclaimHook, SetLen, text::T
 use super::*;
 #[cfg(feature = "tcp")]
 use crate::bufring::PbufRing;
-#[cfg(feature = "tcp")]
-use std::rc::Weak;
 #[cfg(feature = "tcp")]
 use crate::uring::DriverInner;
 

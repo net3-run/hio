@@ -4,9 +4,9 @@
 use std::{mem::size_of, ptr};
 
 use hio_slab::SlotKey;
+use hio_trait::{BufResult, IoResult};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::{IoBuf, IoBufMut, Shutdown};
-use hio_trait::{BufResult, IoResult};
 use windows_sys::Win32::Foundation::HANDLE;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use windows_sys::Win32::{
@@ -17,11 +17,11 @@ use windows_sys::Win32::{
   System::IO::OVERLAPPED,
 };
 
-#[cfg(any(feature = "tcp", feature = "uds"))]
-use super::sock::WinSock;
 use super::err::normalize_sock_err;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use super::err::{sock_target, wsa_last_error};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use super::sock::WinSock;
 use crate::iocp::{CancelTarget, OvState, OverlappedFuture, WinDriver, submit_ov_state};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::raw_guard::{IoBufOwner, guard_new, guard_restore};

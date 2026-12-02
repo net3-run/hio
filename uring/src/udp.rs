@@ -23,23 +23,27 @@
 //! receive then runs the single-shot `recvmsg` entry instead. That managed
 //! shape lives in a focused submodule beside this file.
 
+#[cfg(all(feature = "udp", feature = "tcp"))]
+use std::{
+  cell::RefCell,
+  collections::VecDeque,
+  io,
+  mem::{size_of, zeroed},
+  ptr::{copy_nonoverlapping, null_mut},
+  rc::Rc,
+  task::Waker,
+};
 use std::{
   mem::{MaybeUninit, align_of},
   net::{Ipv4Addr, SocketAddr, SocketAddrV4},
   slice::from_raw_parts_mut,
 };
-#[cfg(all(feature = "udp", feature = "tcp"))]
-use std::{
-  cell::RefCell, collections::VecDeque, io, mem::{size_of, zeroed}, ptr::{copy_nonoverlapping, null_mut},
-  rc::Rc, task::Waker,
-};
-#[cfg(feature = "tcp")]
-use hio_posix::{net::SockAddrBuf, net_ext::{CTRL_BYTE_CNT, decode_cmsg}};
+
 use hio_posix::net_ext::{BATCH_MAX, CTRL_WORD_CNT};
 #[cfg(feature = "tcp")]
-use crate::{
-  net::{SharedFd, UringBufPool, UringManagedBuf, UringSock},
-  uring::{UringDriver, abi::Sqe},
+use hio_posix::{
+  net::SockAddrBuf,
+  net_ext::{CTRL_BYTE_CNT, decode_cmsg},
 };
 #[cfg(all(feature = "udp", feature = "tcp"))]
 use hio_slab::{GenSlab, ReadyKey, Slab};
@@ -60,6 +64,11 @@ use crate::{
     abi::{Cqe, IoUringRecvmsgOut},
   },
   waiter::{MultiWaker, defer_parked_recvmsg_drop, release_parked},
+};
+#[cfg(feature = "tcp")]
+use crate::{
+  net::{SharedFd, UringBufPool, UringManagedBuf, UringSock},
+  uring::{UringDriver, abi::Sqe},
 };
 
 #[cfg(feature = "tcp")]

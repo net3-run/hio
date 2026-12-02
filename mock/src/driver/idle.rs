@@ -84,7 +84,7 @@ impl IdlePollDriver for MockDriver {
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
     let _ = set.take(idle.token);
-    let owner = set.owner.upgrade().ok_or_else(|| IoError::closed())?;
+    let owner = set.owner.upgrade().ok_or_else(IoError::closed)?;
     Ok(MockSock::new(idle.ep_id, owner))
   }
 

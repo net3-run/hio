@@ -158,9 +158,7 @@ impl<T> PagedGenSlab<T> {
       page_idx <= u32::MAX as usize / PAGE_SLOT_CNT,
       "page index overflows the slot key"
     );
-    self
-      .page_li
-      .push(Some(Box::new(Page::new(self.gen_floor))));
+    self.page_li.push(Some(Box::new(Page::new(self.gen_floor))));
     (page_idx, 0)
   }
 
@@ -168,9 +166,7 @@ impl<T> PagedGenSlab<T> {
   fn page_for_insert(&mut self, page_idx: usize) -> &mut Page<T> {
     match &mut self.page_li[page_idx] {
       Some(page) => page.as_mut(),
-      slot => slot
-        .insert(Box::new(Page::new(self.gen_floor)))
-        .as_mut(),
+      slot => slot.insert(Box::new(Page::new(self.gen_floor))).as_mut(),
     }
   }
 
@@ -231,9 +227,7 @@ impl<T> PagedGenSlab<T> {
       return None;
     }
     let was_full = page.free_mask() == 0;
-    let Some(val) = page.val_li[local_idx].take() else {
-      return None;
-    };
+    let val = page.val_li[local_idx].take()?;
     page.occ &= !(1u64 << local_idx);
     if page.gen_li[local_idx] == u32::MAX {
       // The generation cannot advance without aliasing an old key, so the slot
@@ -318,9 +312,7 @@ impl<T> PagedGenSlab<T> {
       .page_li
       .iter()
       .enumerate()
-      .filter_map(move |(page_idx, slot)| {
-        slot.as_ref().map(|page| (page_idx, page.as_ref()))
-      })
+      .filter_map(move |(page_idx, slot)| slot.as_ref().map(|page| (page_idx, page.as_ref())))
       .flat_map(|(page_idx, page)| {
         (0..PAGE_SLOT_CNT)
           .filter(move |&local_idx| page.occ & (1u64 << local_idx) != 0)
@@ -338,9 +330,7 @@ impl<T> PagedGenSlab<T> {
       .page_li
       .iter_mut()
       .enumerate()
-      .filter_map(|(page_idx, slot)| {
-        slot.as_mut().map(|page| (page_idx, page.as_mut()))
-      })
+      .filter_map(|(page_idx, slot)| slot.as_mut().map(|page| (page_idx, page.as_mut())))
       .flat_map(|(page_idx, page)| {
         let gen_li = page.gen_li;
         let occ = page.occ;

@@ -14,10 +14,7 @@ use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
 
 #[cfg(feature = "tcp")]
 use crate::net::sock_target;
-use crate::{
-  iocp::WinDriver,
-  net::WinSock,
-};
+use crate::{iocp::WinDriver, net::WinSock};
 
 /// One parked handle and its caller token.
 struct ParkedSock {
@@ -66,7 +63,7 @@ impl IdlePollDriver for WinDriver {
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
-    take(&mut set.parked, idle.token).ok_or_else(|| IoError::closed())
+    take(&mut set.parked, idle.token).ok_or_else(IoError::closed)
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
@@ -86,7 +83,7 @@ impl IdlePollDriver for WinDriver {
     // usual.
     #[cfg(not(feature = "tcp"))]
     {
-      return Ok(0);
+      Ok(0)
     }
     #[cfg(feature = "tcp")]
     {

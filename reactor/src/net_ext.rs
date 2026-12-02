@@ -18,8 +18,8 @@ use hio_posix::{
   net::{INLINE_IOV_CNT, SockAddrBuf, iov_dst},
   net_ext::{
     MAX_IOV_CNT, same_sock_addr, set_broadcast, set_ip_ttl, set_keepalive, set_linger,
-    sock_broadcast, sock_fionread, sock_ip_ttl, sock_join_multicast_v4, sock_keepalive,
-    sock_leave_multicast_v4, sock_linger, sock_peer,
+    set_tcp_user_timeout, sock_broadcast, sock_fionread, sock_ip_ttl, sock_join_multicast_v4,
+    sock_keepalive, sock_leave_multicast_v4, sock_linger, sock_peer,
   },
 };
 use hio_slab::{VecMutRawGuard, VecRawGuard};
@@ -145,7 +145,7 @@ pub fn set_user_timeout_of<H: ReactorHost>(
   dur: Duration,
 ) -> IoResult<()> {
   let fd = sock_target(driver, sock)?;
-  hio_posix::net_ext::set_tcp_user_timeout(fd, dur)
+  set_tcp_user_timeout(fd, dur)
 }
 
 /// Returns readable byte count queued in the receive buffer (`FIONREAD`).

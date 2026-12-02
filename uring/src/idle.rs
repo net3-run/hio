@@ -16,15 +16,17 @@ use std::{
 };
 
 use hio_posix::net::sock_domain;
-use hio_trait::{
-  Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType,
-};
+use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
-  EPOLLERR, EPOLLHUP, EPOLLIN, EPOLLONESHOT, EPOLLRDHUP, EPOLL_CLOEXEC, EPOLL_CTL_ADD,
-  EPOLL_CTL_DEL, EPOLL_CTL_MOD, EINTR, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
+  EINTR, EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, EPOLLERR, EPOLLHUP, EPOLLIN,
+  EPOLLONESHOT, EPOLLRDHUP, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
 };
 
-use crate::{cancel::PollInOp, cancel::OpFuture, net::UringSock, uring::UringDriver};
+use crate::{
+  cancel::{OpFuture, PollInOp},
+  net::UringSock,
+  uring::UringDriver,
+};
 
 /// Largest batch one nested `epoll_wait` harvests.
 const EVENT_BATCH_MAX: usize = 1024;
