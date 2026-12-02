@@ -4,7 +4,7 @@
 //! `IdleTcpSet` whichever loop serves the process. A handle of the other loop
 //! is rejected instead of reaching a descriptor the owning loop never registered.
 
-use hio_trait::{IdleEvent, IdlePollDriver, IoError, IoResult};
+use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
 #[cfg(feature = "poll")]
 use hio_epoll::EpollDriver;
 #[cfg(feature = "uring")]
@@ -53,7 +53,7 @@ impl IdlePollDriver for LinuxDriver {
     set: &mut Self::IdleSet,
     sock: Self::Sock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     match (self, set, sock) {
       #[cfg(feature = "uring")]
       (Self::Uring(driver), LinuxIdleSet::Uring(set), LinuxSock::Uring(sock)) => driver

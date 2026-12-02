@@ -12,7 +12,7 @@ use std::{
   task::Poll,
 };
 
-use hio_trait::{IdleEvent, IdlePollDriver, IoError, IoResult};
+use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
 
 use super::{MockDriver, MockInner, MockSock};
 
@@ -76,7 +76,7 @@ impl IdlePollDriver for MockDriver {
     set: &mut Self::IdleSet,
     sock: Self::Sock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     let ep_id = sock.into_parked();
     set.parked.push(ParkedEp { ep_id, token });
     Ok(MockIdleSock { ep_id, token })

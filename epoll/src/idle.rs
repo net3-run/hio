@@ -21,7 +21,9 @@ use hio_reactor::{
   READ_KERNEL_MASK, READ_MASK,
   net::{UnboundSock as ReactorUnbound, sock_adopt, wait_read},
 };
-use hio_trait::{Domain, IdleEvent, IdlePollDriver, IoError, IoResult, SockType};
+use hio_trait::{
+  Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType,
+};
 use libc::{
   EINTR, EPOLLERR, EPOLLHUP, EPOLLIN, EPOLLONESHOT, EPOLLRDHUP, EPOLL_CLOEXEC, EPOLL_CTL_ADD,
   EPOLL_CTL_DEL, EPOLL_CTL_MOD, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
@@ -122,7 +124,7 @@ impl IdlePollDriver for EpollDriver {
     set: &mut Self::IdleSet,
     sock: Self::Sock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     let fd = sock.raw_fd();
     if fd < 0 {
       return Err((sock, IoError::closed()));

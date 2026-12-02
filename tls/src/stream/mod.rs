@@ -24,7 +24,12 @@
 //! kernel hand-off.
 
 use core::mem::size_of;
-use std::{cell::RefCell, rc::Rc, sync};
+use std::{
+  cell::RefCell,
+  rc::Rc,
+  result::Result as StdResult,
+  sync,
+};
 
 use hio_buf::{BufPool, SizeClass};
 use hio_sync::Mutex;
@@ -283,7 +288,7 @@ impl<S: TlsIo> TlsStream<S> {
   /// # Errors
   ///
   /// Returns `self` when the stream is not kernel-offloaded.
-  pub fn into_inner_ktls(self) -> Result<S, Self> {
+  pub fn into_inner_ktls(self) -> StdResult<S, Self> {
     if !self.is_ktls_offloaded() {
       return Err(self);
     }

@@ -17,7 +17,7 @@ use std::{
 
 use hio_posix::net::sock_domain;
 use hio_trait::{
-  Domain, IdleEvent, IdlePollDriver, IoError, IoResult, SockType,
+  Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType,
 };
 use libc::{
   EPOLLERR, EPOLLHUP, EPOLLIN, EPOLLONESHOT, EPOLLRDHUP, EPOLL_CLOEXEC, EPOLL_CTL_ADD,
@@ -114,7 +114,7 @@ impl IdlePollDriver for UringDriver {
     set: &mut Self::IdleSet,
     mut sock: UringSock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     let fd = sock.raw_fd();
     if fd < 0 {
       return Err((sock, IoError::closed()));

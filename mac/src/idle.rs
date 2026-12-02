@@ -19,7 +19,7 @@ use hio_reactor::{
   READ_KERNEL_MASK, READ_MASK,
   net::{UnboundSock as ReactorUnbound, sock_adopt, wait_read},
 };
-use hio_trait::{Domain, IdleEvent, IdlePollDriver, IoError, IoResult, SockType};
+use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
   EINTR, EV_ADD, EV_DELETE, EV_EOF, EV_ERROR, EV_ONESHOT, EVFILT_READ, FD_CLOEXEC, F_SETFD,
   KEVENT_FLAG_ERROR_EVENTS, KEVENT_FLAG_IMMEDIATE, c_int, fcntl, kevent64, kevent64_s, kqueue,
@@ -189,7 +189,7 @@ impl IdlePollDriver for MacDriver {
     set: &mut Self::IdleSet,
     sock: Self::Sock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     let fd = sock.raw_fd();
     if fd < 0 {
       return Err((sock, IoError::closed()));

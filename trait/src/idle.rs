@@ -26,6 +26,12 @@ pub struct IdleEvent {
   pub hup: bool,
 }
 
+/// Outcome of parking a socket into an idle set.
+///
+/// A failure hands the unchanged socket back beside the error, so a caller never
+/// loses a live connection to a rejected registration.
+pub type IdleParkResult<S, I> = Result<I, (S, IoError)>;
+
 /// Parking of idle sockets on top of a network driver.
 ///
 /// The associated handles own their platform state, so a caller never names a
@@ -51,7 +57,7 @@ pub trait IdlePollDriver: NetDriver {
     set: &mut Self::IdleSet,
     sock: Self::Sock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)>;
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock>;
 
   /// Takes `idle` back out of `set` and re-registers it on the loop.
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock>;

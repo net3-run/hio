@@ -13,7 +13,7 @@ use core::{
 };
 
 use hio_trait::{
-  Domain, ErrorKind, IdleEvent, IdlePollDriver, IoError, IoResult, NetDriver, SockCfg, SockType,
+  Domain, ErrorKind, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, NetDriver, SockCfg, SockType,
 };
 
 use crate::{
@@ -183,7 +183,7 @@ impl IdlePollDriver for BareDriver {
     _set: &mut Self::IdleSet,
     sock: Self::Sock,
     _token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     Err((sock, idle_unsupported()))
   }
 

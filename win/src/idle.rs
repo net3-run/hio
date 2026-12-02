@@ -10,7 +10,7 @@
 
 use std::vec::Vec;
 
-use hio_trait::{IdleEvent, IdlePollDriver, IoError, IoResult};
+use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
 
 #[cfg(feature = "tcp")]
 use crate::net::sock_target;
@@ -60,7 +60,7 @@ impl IdlePollDriver for WinDriver {
     set: &mut Self::IdleSet,
     sock: Self::Sock,
     token: u64,
-  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
     set.parked.push(ParkedSock { sock, token });
     Ok(WinIdleSock { token })
   }
