@@ -41,7 +41,7 @@ Ar nodedd nad yw'n Linux, nid yw ond modul gwall a `LinuxSysError` yn cael eu co
 - `src/fs_bulk.rs`: gwehidi mas `getdents64` a metadat `statx` (nodwedd `fs`).
 - `src/proc.rs`: deilliad heb wrthdaro `fork`/`execve`, rhestr wen disgrifion a chynullu signalau (nodwedd `proc`).
 - `src/shm.rs`: dosbarthu, mewnforio a mapio stôr gyffredinol siglawd `memfd` (nodwedd `shm`).
-- `src/watch.rs`: golygu directorïau `inotify`, arosiad allgofnodi proses `pidfd` ac gorchudd cwestiwn disgrifion craidd (nodwedd `watch`).
+- `src/watch.rs`: monitro cyfeiriadur `inotify`, aros am derfyniad proses `pidfd` a masg polio disgrifydd crai (nodwedd `watch`); mae `drive_dir_watch`, `wait_proc_exit` a `wait_raw_fd` yn crynhoi'r gwahaniaethau olaf sydd ar ôl yn y llif aros rhwng y ddau gefn Linux.
 - `src/mount.rs`: llun `/proc/self/mountinfo`, gwahaniaeth trefnedig a golygu gosod (nodwedd `watch`).
 
 ## Defnydd a rhyngwyneb

@@ -41,7 +41,7 @@ Linux-ээс гаднах зорилтууд зөвхөн алдааны мод�
 - `src/fs_bulk.rs`: `getdents64` олон хэсэгт скан болон `statx` metadata (`fs` feature).
 - `src/proc.rs`: эрэлцэхгүй `fork`/`execve` ялгах, дүүргийн цуврал болон сигналын илгээлт (`proc` feature).
 - `src/shm.rs`: `memfd` хаалттай хуваасан санын хуваарилалт, импортын болон тольлол (`shm` feature).
-- `src/watch.rs`: `inotify` каталогийн хяналт, `pidfd` процессын галаа хүлээх болон анхны дүүргийн poll mask (`watch` feature).
+- `src/watch.rs`: `inotify`-аар директор хянх, `pidfd`-аар процесс дуусахыг хүлээх ба түүхий дескрипторын поллингийн маск (`watch` онцлог); `drive_dir_watch`, `wait_proc_exit`, `wait_raw_fd` нь хоёр Linux бэкэндийн хүлээлтийн урсгалд үлдсэн цорын ганц ялгааг нэгтгэнэ。
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, эрэмбэлсэн ялгаа болон mount хяналт (`watch` feature).
 
 ## Хэрэглээ болон интерфейс

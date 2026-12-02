@@ -41,7 +41,7 @@ Für Nicht-Linux-Ziele werden nur das Fehlermodul und `LinuxSysError` kompiliert
 - `src/fs_bulk.rs`: `getdents64`-Batch-Scan und `statx`-Metadaten (`fs`-Feature).
 - `src/proc.rs`: race-freie `fork`/`execve`-Ableitung, Descriptor-Whitelist und Signal-Zustellung (`proc`-Feature).
 - `src/shm.rs`: Zuweisung, Import und Mapping von `memfd`-versiegeltem Shared Memory (`shm`-Feature).
-- `src/watch.rs`: `inotify`-Verzeichnis-Beobachtung, `pidfd`-Prozess-Exit-Wartung und roher Descriptor-Poll-Mask (`watch`-Feature).
+- `src/watch.rs`: `inotify`-Verzeichnisüberwachung, `pidfd`-Warten auf Prozessbeendigung und Poll-Maske für rohe Dateideskriptoren (Feature `watch`); `drive_dir_watch`, `wait_proc_exit` und `wait_raw_fd` bündeln die letzten verbleibenden Unterschiede im Warteablauf der beiden Linux-Backends.
 - `src/mount.rs`: `/proc/self/mountinfo`-Snapshot, sortierter Diff und Mount-Beobachtung (`watch`-Feature).
 
 ## Verwendung und Schnittstellen

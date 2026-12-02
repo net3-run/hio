@@ -41,7 +41,7 @@ Lengo la kutosi Linux huzaisha moduli ya hitilafu na `LinuxSysError` tu, moduli 
 - `src/fs_bulk.rs`: uscani wa kikundi wa `getdents64` na metadata ya `statx` (sifa ya `fs`).
 - `src/proc.rs`: kuzalisha bila ushindani cha `fork`/`execve`, orodha ya maelezo ya kuridhimiwa na kuleta alama (sifa ya `proc`).
 - `src/shm.rs`: mgawanyo, ukaguzi na ramani ya kumbukumbu pamoja iliyo fungwa ya `memfd` (sifa ya `shm`).
-- `src/watch.rs`: usikivu wa direktori wa `inotify`, kusubiri kumalizika kwa prosesi cha `pidfd` na maski ya picha ya maelezo (sifa ya `watch`).
+- `src/watch.rs`: ufuatiliaji wa saraka wa `inotify`, kungojea mchakato kumalizika kwa `pidfd` na maski ya upollaji wa kielezo ghafi (kipengele cha `watch`); `drive_dir_watch`, `wait_proc_exit` na `wait_raw_fd` huunganisha tofauti zilizobaki za mtiririko wa kungojea kati ya backend mbili za Linux
 - `src/mount.rs`: picha ya `/proc/self/mountinfo`, tofauti iliyopangwa na usikivu wa kuunganisha (sifa ya `watch`).
 
 ## Matumizi na vichujio

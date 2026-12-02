@@ -2,6 +2,10 @@
 
 El backend de caos determinista de hio, orientado al bucle de eventos mononúcleo, ofrece inyección de fallos reproducible, sistema de archivos y red en memoria pura, y un reloj de avance manual. Coloca el envío, la completación, la cancelación y la recuperación de operaciones de tipo completación en el mismo bucle de pruebas, de modo que las rutas de copia cero, préstamo de búferes y recuperación de páginas puedan verificarse repetidamente sin un kernel real.
 
+## Evaluación de rendimiento
+
+${ ./bench.md }
+
 ## Características principales
 
 - Inyección de fallos de un solo núcleo: todas las operaciones se encolan en el driver de un mismo hilo; según la semilla se inyectan finalizaciones desordenadas, transferencias cortas, agotamiento de buffers gestionados y finalizaciones tardías.
@@ -25,7 +29,7 @@ El backend de caos determinista de hio, orientado al bucle de eventos mononúcle
 | `src/topo.rs`            | `MockTopo` y el fijo layout de 12 procesadores.                                                                             |
 | `src/fs.rs`              | Árbol de directorios en memoria pura de `MockFs` y manejadores de `MockFile`.                                               |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` y `MockUnboundSock`.                                                 |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, colas de operaciones y tareas asíncronas de diversas clases.                                  |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, cola de operaciones y diversas tareas asíncronas.                        |
 | `examples/mock_chaos.rs` | Demostración completa: topología, cero copias, cancelación, archivos, préstamo de buffers, recuperación de páginas y reloj. |
 
 ## Uso e interfaces
@@ -453,3 +457,7 @@ Los métodos de `NetDriver` son `sock_open`, `sock_adopt`, `sock_from_std_tcp`, 
 
 - `ExtChaosCfg` y `ExtChaosStat`: inyectan respectivamente desbordamiento de observación de directorios (`watch_overflow_pct`), desorden (`watch_reorder_pct`), conflictos de bloqueo por bytes (`lock_conflict_pct`), límite de cuota de manejadores UDS (`handle_quota_cap`) y truncamiento de mensajes de control (`cmsg_trunc_pct`).
 - Contrato de cobertura: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, enlaces duros, enlaces blandos, bloqueos por rango, marcas de tiempo y lecturas/escrituras vectoriales), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` y `TtyDriver`, todos en un solo núcleo, sin llamadas al sistema y adaptados a las comprobaciones estrictas de Miri.
+
+## Detalles de la evaluación de rendimiento
+
+${ ./bench/detail.md }

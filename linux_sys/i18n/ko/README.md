@@ -41,7 +41,7 @@ hio 런타임의 Linux 전용 시스템 원시 기반으로, `io_uring` 완료�
 - `src/fs_bulk.rs`: `getdents64` 일괄 스캔 및 `statx` 메타데이터(`fs` 특성).
 - `src/proc.rs`: 레이스 없는 `fork`/`execve` 파생, 디스크립터 화이트리스트 및 시그널 전달(`proc` 특성).
 - `src/shm.rs`: `memfd` 봉인 공유 메모리의 할당, 가져오기 및 매핑(`shm` 특성).
-- `src/watch.rs`: `inotify` 디렉터리 모니터링, `pidfd` 프로세스 종료 대기 및 원시 디스크립터 폴링 마스크(`watch` 특성).
+- `src/watch.rs`: `inotify` 디렉터리 감시, `pidfd` 프로세스 종료 대기 및 raw 디스크립터 폴링 마스크(`watch` 기능); `drive_dir_watch`, `wait_proc_exit`, `wait_raw_fd`는 두 Linux 백엔드에 유일하게 남은 대기 흐름 차이를 한데 모읍니다.
 - `src/mount.rs`: `/proc/self/mountinfo` 스냅샷, 정렬 차분 및 마운트 모니터링(`watch` 특성).
 
 ## 사용과 인터페이스

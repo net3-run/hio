@@ -14,6 +14,10 @@ Vebijêrkên vekirinê girêdayî driver in û raster `File` vedigerînin. `File
 
 Hemû parametreyên rêyê xwedî jiyana serxwey in. Rêyên navxweyî yên jiyana kurt dikarin raster ji her karîgeriyek ve bên dayîn, bêyî ku bijîya driverê dirêj bikin.
 
+## Nirxandina performansê
+
+${ ./bench.md }
+
 ## Taybetmendiya bingehîn
 
 - Driver wekî kontekt e: `OpenOpt::new(driver)` driverê bîranî, `open` raster `File` vedigerîne; `File` her carê `AsyncReadAtRent`, `AsyncWriteAtRent` û `AsDriverFile` dimeşîne, xwendina bi offsetê kurserê naguherîne, carinan xwendekar dikarin heman driver bi hev re bi kar bînin.
@@ -179,3 +183,7 @@ Li ser dosyayên nabûfer `DirectBufWriter` bikar bînin: nivîskarê keşê di 
 ### Karîgeriyên azad
 
 `read` dosyaya temam dixwîne, `write` dosyaya temam vediqere, `metadata` metadata ya rêyê dixwîne; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` û `read_dir` li carî directory-yên heman navê in; `list_file_li` tena navê dosyayên asayî yên di directory de vedigerîne.
+
+## Hûrguliyên nirxandina performansê
+
+${ ./bench/detail.md }

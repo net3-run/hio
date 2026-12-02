@@ -6,17 +6,17 @@ Setiap teras pelaksanaan menjalankan gelung peristiwa dan kolam memori peribadi 
 
 ## Penilaian Prestasi
 
-Dikompilkan secara asli pada 11 mesin sebenar dan dibandingkan pada mesin yang sama dengan `tokio`, `smol`, `compio`, `monoio` serta pelbagai pustaka saluran, baris gilir dan penimbal bait, merangkumi Linux (x86_64, aarch64), macOS dan Windows, dengan sejumlah 103 senario yang boleh dibandingkan. Purata geometri nisbah pecutan bagi semua senario ialah ×1.3 (nilai melebihi 1 bermakna hio lebih pantas):
+Kompilan natif pada 11 mesin sebenar, diperbandingkan dengan `tokio`, `smol`, `compio`, `monoio` serta pelbagai pustaka saluran, barisan, dan penimbal byte pada mesin yang sama, merangkumi Linux (x86_64, aarch64), macOS dan Windows, dengan jumlah 103 senario yang boleh diperbandingkan. Nispet pecutan purata geometri semua senario ialah ×1.4 (nilai melebihi 1 bermakna hio lebih laju):
 
 | Platform | Bilangan hos | Purata geometri nisbah pecutan |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Primitif penyegerakan (×6.6), penyelesaian nama domain (×4.4), pemasa (×3.5), isyarat (×3) dan pelancaran tugas (×2.7) mendahului; saluran (×0.8), serta gema paket kecil rangkaian dan jadual slot (×0.6) masih ketinggalan, dengan item penambahbaikan direkodkan dalam [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Ringkasan mengikut kategori, perbandingan setiap senario dan perincian mengikut mesin boleh dilihat dalam [Laporan penanda aras](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Primitif penyegerakan (×6.6), penyelesaian nama domain (×4.5), pemasa (×3.7), isyarat (×3.1) dan penghasilan tugasan (×2.8) teraju; saluran (×0.9), rangkaian (×0.9), klien permintaan (×0.8) dan jadual slot (×0.6) masih ketinggalan. Item penambahbaikan direkodkan dalam [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Ringkasan mengikut kategori, perbandingan bagi setiap senario, dan butiran bagi setiap mesin boleh dilihat dalam [Laporan Penilaian](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Ciri Teras
 

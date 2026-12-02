@@ -48,7 +48,7 @@ NAPI 預設關閉，顯式檔位也只作用於對照行；預設 `RuntimeBuilde
   - 阻塞矩陣：容量 1、有界 100、無界，覆蓋 `spsc`、`mpsc`（1/2/4/8/16 生產者）與 `mpmc`（2/4/8/16 對稱扇出），另有 `select`（輪詢/隨機/偏置）、加權多工復用（`multiplex`）、等待群組與非同步 `oneshot`。
   - 競品：`std`、`crossbeam-channel`、`flume`、`crossfire`、`kanal`、`async-channel`；`hio_chan` 全部接入。阻塞批次的生產者/消費者常駐行程級工作池，批次內只投遞任務。
   - 非同步矩陣 `chan/rt_*`：`rt_spsc_b100`、`rt_mpsc4_b100`、`rt_mpmc4_b100`、`rt_select4_rr`、`rt_select4_typed_rr`、`rt_multiplex4`、`rt_oneshot`、`rt_spsc_local_b100`、`rt_mpsc4_local_b100`，以及容量 1 的停駐行 `rt_spsc_park`、`rt_mpsc4_park` 與強制非對稱的對照行 `rt_spsc_park_asym`、`rt_mpsc4_park_asym`（實作名 `hio-chan-asym`），吞吐量行的強制 SC 對照 `rt_spsc_b100_sc`、`rt_mpsc4_b100_sc`（實作名 `hio-chan-sc`）。
-  - 選邊規則：容量 1 時 `bounded_async` 預設走對稱 SC，停駐行的 `_asym` 對照強制另一側；`./tool/benchGuard.js` 用兩組中位比值設回歸門檻。`rt_select4_typed_rr` 與 `rt_select4_rr` 同協議同參數，只把選擇器換成 `TypedSelect`（`Select` 的同型類型殼），用來確認類型殼不引入額外開銷；`rt_*_local_b100` 用 `!Send` 本地端點，只註冊在單執行緒 `HioCore` 上。
+  - 選邊規則：容量 `<= 256` 時 `bounded_async` 預設走對稱 SC，停駐行的 `_asym` 對照強制另一側；`./tool/benchGuard.js` 用兩組中位比值設回歸門檻。`rt_select4_typed_rr` 與 `rt_select4_rr` 同協議同參數，只把選擇器換成 `TypedSelect`（`Select` 的同型類型殼），用來確認類型殼不引入額外開銷；`rt_*_local_b100` 用 `!Send` 本地端點，只註冊在單執行緒 `HioCore` 上。
   - 競品口徑：`hio_chan` 非同步端點跑在 `hio_exec` 上，`select` 用 `SelectMode::Rr`，`multiplex` 用四條獨立 ring 的 `Multiplex`，`oneshot` 用原生實作；`tokio` 的 spsc/mpsc 用 `tokio::sync::mpsc`，`rt_select4_rr` 與 `rt_multiplex4` 都是四條獨立 channel 上輪換起點的 `tokio::select!`（取消安全，不丟訊息），`rt_oneshot` 用 `tokio::sync::oneshot`，`rt_mpmc4_b100` 因 mpsc 接收端不可複製而跳過；`async-channel`、`kanal` 與 `crossfire` 沒有原生四路非同步 select/multiplex，其對應行用真正掛起的公平 `select`，`rt_oneshot` 由獨立傳送任務驅動接收端掛起，`async-channel`/`kanal` 的 oneshot 用 `bounded(1)` 模擬單次交接。
 - `net`：回環 TCP、UDP 與 Unix 域場景。
   - 場景：64B 回聲、64 連線並發回聲、4KiB 四層代理、64KiB 管線流、連線建立速率、UDP 乒乓、64 包 UDP 批次、`net/udp_managed_64`（同一回環伺服器端上託管池化收包與經典呼叫方緩衝收包對比）、Unix 域回聲與四核心回聲網格。
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `--out` 指定的報告檔案在每完成一個測試案例後重寫一次，單個測試案例卡死時已完成的測試案例仍保留在檔案裡，可與按類別重跑的結果合併；只有正常結束才代表整輪完整，採集器仍以結束碼和註冊表指紋判定結果是否可用。
 
-一鍵評測與文件渲染（主機清單在 `~/.config/action/bench.js` 的匯出陣列）：
+一鍵評測與文件渲染（主機清單在 `~/.config/action/bench.js` 的匯出陣列；單跑 `--local` 時無需該設定）：
 
 ```sh
-./bench/bench/bench.js                 # 全部主機
-./bench/bench/bench.js --local         # 僅本機
-./bench/bench/bench.js --host n1,sea   # 指定主機
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # 全部主機
+./bench/bench/bench.js --local                # 僅更新本機（預設取 hostname）
+./bench/bench/bench.js --local c1             # 僅更新名為 c1 的本機快取（或 --local --name c1）
+./bench/bench/bench.js --host n1,sea          # 僅重跑指定主機並合併其餘主機已有快取
+./bench/bench/bench.js --local c1 --offline   # --offline 可搭配任意模式，跳過 S3 上傳並保留現有 SVG 連結
+./bench/bench/bench.js --render --offline     # 僅基於快取重渲染圖表與文件
 ```
 
-各主機獨立運行：某台失敗不影響其餘主機，失敗的主機不會拿舊結果出現在報告裡；腳本在渲染完成後列出失敗原因並以非零碼退出。
+各主機獨立運行：某台失敗不影響其餘主機，失敗的主機不會拿舊結果覆蓋當前報告；局部更新（`--local` / `--host`）預設保留其餘主機的已有快取並在渲染完成後合併匯總。Linux 主機預設使用原生 `glibc`（`unknown-linux-gnu`）編譯運行評測，避免 `musl` 配置器影響吞吐量資料。若存在失敗主機，腳本在渲染完成後列出失敗原因並以非零碼退出。
 
 ## 程序級證據
 

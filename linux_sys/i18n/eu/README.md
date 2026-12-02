@@ -41,7 +41,7 @@ Linux ez den helburuetan akats-modulua eta `LinuxSysError` soilik konpilatzen di
 - `src/fs_bulk.rs`: `getdents64` eskaneatze masiboa eta `statx` metadatuak (`fs` ezaugarria).
 - `src/proc.rs`: konkurentziarik gabeko `fork`/`execve` sortzea, deskribatzaileen zuri-zerrenda eta seinale-entregak (`proc` ezaugarria).
 - `src/shm.rs`: `memfd` memorio partekatuekin finkatutako esleipena, sarrera eta mapaketa (`shm` ezaugarria).
-- `src/watch.rs`: `inotify` direktorio-azpik begiratzea, `pidfd` prozesu-amaieraren zain egotea eta deskribatzaile zorrotzenen polling-lagina (`watch` ezaugarria).
+- `src/watch.rs`：`inotify` bidezko direktorioen jarraipena、`pidfd` bidezko prozesuen irteeraren itxaronaldia eta deskriptore gordinen inkesta-maskara（`watch` ezaugarria）；`drive_dir_watch`、`wait_proc_exit` eta `wait_raw_fd` funtzioek bi Linux backend-en artean geratzen diren itxaronaldi-fluxuen desberdintasunak biltzen dituzte.
 - `src/mount.rs`: `/proc/self/mountinfo` argazkia, ordenatutako diferentzia eta munta-azpik begiratzea (`watch` ezaugarria).
 
 ## Erabilera eta interfazeak

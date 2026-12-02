@@ -41,7 +41,7 @@ Els objectius no Linux només compilen el mòdul d'errors i `LinuxSysError`; tot
 - `src/fs_bulk.rs`: escaneig massiu amb `getdents64` i metadades `statx` (característica `fs`).
 - `src/proc.rs`: derivació `fork`/`execve` sense condicions de carrera, llista blanca de descriptors i lliurament de senyals (característica `proc`).
 - `src/shm.rs`: assignació, importació i mapeig de memòria compartida sel·lada amb `memfd` (característica `shm`).
-- `src/watch.rs`: vigilància de directoris amb `inotify`, espera de sortida de processos amb `pidfd` i màscara de sondeig de descriptors cruss (característica `watch`).
+- `src/watch.rs`: monitorització de directoris amb `inotify`, espera de sortida de procés amb `pidfd` i màscara de sondeig de descriptors raw (tret `watch`); `drive_dir_watch`, `wait_proc_exit` i `wait_raw_fd` unifiquen les diferències restants en el flux d'espera dels dos backends de Linux.
 - `src/mount.rs`: instantània de `/proc/self/mountinfo`, diferenciació ordenada i vigilància de muntatges (característica `watch`).
 
 ## Ús i interfície

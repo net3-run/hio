@@ -48,7 +48,7 @@ NAPI ist standardmäßig deaktiviert; auch eine explizite Stufe wirkt nur auf Ko
   - Blocking-Matrix: Kapazität 1, begrenzt 100 und unbegrenzt; abgedeckt sind `spsc`, `mpsc` (1/2/4/8/16 Produzenten) und `mpmc` (symmetrisches Fan-out 2/4/8/16) sowie `select` (Round-Robin/zufällig/biased), gewichtetes Multiplexing (`multiplex`), Wait-Group und asynchrones `oneshot`.
   - Wettbewerber: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` ist überall eingebunden. Produzenten/Konsumenten der Blocking-Batches laufen dauerhaft in einem prozessweiten Arbeits-Pool; innerhalb eines Batches werden nur Aufgaben eingereicht.
   - Async-Matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100` sowie die Park-Zeilen mit Kapazität 1 `rt_spsc_park` und `rt_mpsc4_park` und die asymmetrische Ausführung erzwingenden Kontrollzeilen `rt_spsc_park_asym` und `rt_mpsc4_park_asym` (Implementierungsname `hio-chan-asym`) sowie die SC-Kontrollzeilen der Durchsatzzeilen `rt_spsc_b100_sc` und `rt_mpsc4_b100_sc` (Implementierungsname `hio-chan-sc`).
-  - Seitenwahlregel: Bei Kapazität 1 läuft `bounded_async` standardmäßig über symmetrisches SC, die `_asym`-Kontrollzeile erzwingt die Gegenseite; `./tool/benchGuard.js` legt anhand des Medianverhältnisses zweier Gruppen den Regressions-Schwellenwert. `rt_select4_typed_rr` und `rt_select4_rr` teilen sich Protokoll und Parameter, lediglich der Selektor wird zu `TypedSelect` (der isomorphen Typ-Hülle von `Select`) ausgetauscht, um zu verifizieren, dass die Typ-Hülle keinen zusätzlichen Overhead einführt; `rt_*_local_b100` verwendet `!Send`-Lokale Endpunkte, die nur auf dem einschichtigen `HioCore` registriert sind.
+  - Seitenwahlregel: Bei einer Kapazität von `<= 256` verwendet `bounded_async` standardmäßig den symmetrischen SC; die `_asym`-Kontrolle in der Stalling-Zeile erzwingt die Gegenseite. `./tool/benchGuard.js` bestimmt über das Medianverhältnis zweier Gruppen eine Regressionsgrenze. `rt_select4_typed_rr` und `rt_select4_rr` verwenden dasselbe Protokoll und dieselben Parameter; lediglich der Selektor wird durch `TypedSelect` (die typgleiche Typenhülle von `Select`) ersetzt, um zu bestätigen, dass die Typenhülle keinen zusätzlichen Overhead verursacht. `rt_*_local_b100` verwendet `!Send`-Lokale Endpunkte und wird ausschließlich in der single-threaded `HioCore` registriert.
   - Wettbewerber-Setup: Asynchrone `hio_chan`-Endpunkte laufen auf `hio_exec`, `select` verwendet `SelectMode::Rr`, `multiplex` verwendet `Multiplex` mit vier unabhängigen Ringen, `oneshot` nutzt die native Implementierung; bei `tokio` verwenden spsc/mpsc `tokio::sync::mpsc`, `rt_select4_rr` und `rt_multiplex4` sind `tokio::select!` mit rotierendem Startpunkt über vier unabhängigen Channels (abbruchsicher, ohne Nachrichtenverlust), `rt_oneshot` verwendet `tokio::sync::oneshot`, und `rt_mpmc4_b100` wird übersprungen, weil der mpsc-Empfänger nicht klonbar ist; `async-channel`, `kanal` und `crossfire` haben kein natives vierfaches asynchrones select/multiplex, ihre entsprechenden Zeilen verwenden ein wirklich suspendierendes faires `select`, `rt_oneshot` wird durch eine unabhängige Sendeaufgabe angetrieben, während die Empfangsseite suspendiert, und die oneshot-Fälle von `async-channel`/`kanal` simulieren eine einmalige Übergabe mit `bounded(1)`.
 - `net`: Loopback-TCP-, UDP- und Unix-Domain-Szenarien.
   - Szenarien: 64-B-Echo, 64 gleichzeitige Verbindungen beim Echo, 4-KiB-Layer-4-Proxy, 64-KiB-Pipe-Stream, Verbindungsaufbaurate, UDP-Ping-Pong, UDP-Batch mit 64 Paketen, `net/udp_managed_64` (Vergleich von verwaltetem gepooltem Paketempfang und klassischem Empfang mit Aufrufer-Puffer auf demselben Loopback-Server), Unix-Domain-Echo und Echo-Mesh über vier Kerne.
@@ -85,16 +85,18 @@ Das Benchmark-Binary wird mit dem `bench`-Kompilierungsprofil gebaut: Cargo erzw
 
 Die über `--out` angegebene Berichtsdatei wird nach Abschluss jedes Falls neu geschrieben; bleibt ein einzelner Fall hängen, bleiben die bereits abgeschlossenen Fälle in der Datei erhalten und können mit den Ergebnissen eines kategorieweisen erneuten Laufs zusammengeführt werden. Nur ein normaler Exit steht für einen vollständigen Gesamtlauf; der Collector entscheidet weiterhin anhand von Exit-Code und Registry-Fingerprint, ob ein Ergebnis verwendbar ist.
 
-Ein-Kommando-Benchmark und Dokumentationsrendering (Host-Liste im exportierten Array von `~/.config/action/bench.js`):
+Ein-Klick-Benchmark und Dokumenten-Rendering (die Host-Liste befindet sich im exportierten Array von `~/.config/action/bench.js`; bei isoliertem `--local`-Lauf ist diese Konfiguration nicht erforderlich):
 
 ```sh
-./bench/bench/bench.js                 # alle Hosts
-./bench/bench/bench.js --local         # nur lokale Maschine
-./bench/bench/bench.js --host n1,sea   # angegebene Hosts
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # alle Hosts
+./bench/bench/bench.js --local                # nur lokalen Host aktualisieren (Standard: Hostname)
+./bench/bench/bench.js --local c1             # nur den lokalen Cache für c1 aktualisieren (oder --local --name c1)
+./bench/bench/bench.js --host n1,sea          # nur die angegebenen Hosts neu ausführen und vorhandene Caches der übrigen Hosts zusammenführen
+./bench/bench/bench.js --local c1 --offline   # --offline lässt sich mit jedem Modus kombinieren, überspringt den S3-Upload und erhält bestehende SVG-Links
+./bench/bench/bench.js --render --offline     # nur basierend auf dem Cache Charts und Dokumente neu rendern
 ```
 
-Jeder Host läuft unabhängig: Ein Fehlschlag auf einem Host betrifft die übrigen nicht; ein fehlgeschlagener Host erscheint nicht mit veralteten Ergebnissen im Bericht. Das Skript listet nach dem Rendering die Fehlers und beendet sich mit einem nicht-Null-Code.
+Jeder Host wird unabhängig ausgeführt: Ein Fehler auf einem Host hat keine Auswirkungen auf die übrigen Hosts; ein fehlgeschlagener Host überdeckt den aktuellen Bericht nicht mit alten Ergebnissen. Teilaktualisierungen (`--local` / `--host`) bewahren standardmäßig die vorhandenen Caches der übrigen Hosts und führen sie nach dem Rendering zusammen. Linux-Hosts verwenden standardmäßig die native `glibc` (`unknown-linux-gnu`) für die Kompilierung und Ausführung der Benchmarks, um sicherzustellen, dass der `musl`-Allocator die Durchsatzdaten nicht beeinflusst. Bei fehlgeschlagenen Hosts listet das Skript nach dem Rendering die Fehlerursachen auf und beendet sich mit einem nicht-null Exit-Code.
 
 ## Prozess-Level-Nachweise
 

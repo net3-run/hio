@@ -8714,3 +8714,315 @@ ocxpju4J6gP1UfoGJxUGVQ | net/tcp_proxy_4k | hio | 266,761.1 | std | 125,947.7 | 
 ljWluH2ZtaW7wtfFlMvgEw | net/udp_batch_64 | hio | 5,161,550 | std | 2,380,155.9 | 0.5 |
 DRUJzCIPU6Tb54EolsPuKQ | net/udp_managed_64 | hio-classic | 1,488,301.7 | - | - | - |
 T7C1KidFobthFLfmEZWfZQ | net/udp_pingpong | hio | 139,184.3 | std | 115,132.1 | 0.8 |
+$2_s-My_tMwO_KEexwz24Xw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+SvEQwWJVLojsFJZxFymimA | net/tcp_conn_rate | hio | 80,490.6 | compio | 84,798.1 | 1.1 |
+yAD6gjFTReJds3XpQ2WlKw | net/tcp_echo_64b | hio-napi | 14,060 | compio | 15,521.8 | 1.1 |
+tPUjhRRTUWSMAmdJ7BoVUQ | net/tcp_echo_mesh | hio | 57,197.9 | - | - | - |
+BGNKX2VAKiAqTQcug1WqfA | net/tcp_echo_multi_64 | hio | 897,914.6 | std | 600,197.2 | 0.7 |
+oAVLsb6vaaKPkUtA3ZOUyg | net/tcp_pipe_64k | hio | 20,149,761 | compio | 22,738,563 | 1.1 |
+iXGXPJ1yrsQlphQECNpgwg | net/tcp_proxy_4k | hio | 36,055.3 | monoio | 32,391.5 | 0.9 |
+DcEPR0vlvW9N8y5SLs6-Tg | net/udp_batch_64 | hio | 458,734.3 | std | 616,885.3 | 1.3 |
+Tdadc5osO0zCdMog_wRoMQ | net/udp_managed_64 | hio-managed | 459,783.7 | - | - | - |
+O7eHEKt_dWBYRKAem788Uw | net/udp_pingpong | hio | 11,684.8 | monoio | 13,448.6 | 1.2 |
+58wrw65qTR7QhXVG6KpvlA | net/uds_echo_64k | hio | 13,119,346 | monoio | 12,407,409 | 0.9 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+KwV9yHquscOMxYWgRBGjoQ | net/tcp_conn_rate | hio | 105,181.8 | tokio | 68,126.3 | 0.6 |
+uTtIsfbt1t9RGgrm2B9S8Q | net/tcp_echo_64b | hio-lowmem | 45,212 | tokio | 9,857.6 | 0.2 |
+xEMD56UAP1sKx0yYIm6pAg | net/tcp_echo_mesh | hio | 77,975.2 | - | - | - |
+yv4PMAlJ0UzJQp_aNAANFA | net/tcp_echo_multi_64 | hio | 419,697.4 | std | 183,974.2 | 0.4 |
+pXjlu23IcWiG0ltyyYbkFQ | net/tcp_pipe_64k | hio | 22,314,731 | std | 23,667,186 | 1.1 |
+pcjbUCMWJE9SXGUQpUUxbA | net/tcp_proxy_4k | hio | 102,224.1 | tokio | 23,116.5 | 0.2 |
+xVQAJusy1sjzinhC3dweQg | net/udp_batch_64 | hio | 507,193.3 | std | 350,403.7 | 0.7 |
+nqiSw6V4sXF8mMCFxOv64w | net/udp_managed_64 | hio-managed | 248,751 | - | - | - |
+99QjSxE5Osu_dQvDin0PRQ | net/udp_pingpong | hio | 41,265.3 | monoio | 9,111 | 0.2 |
+EAJGiiD_ohBn4CvNBjV1tA | net/uds_echo_64k | hio | 13,893,724 | monoio | 11,440,362 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+KwG47GwQzMyn5tNi7iiVtw | net/tcp_conn_rate | hio | 125,454.4 | compio | 103,944.2 | 0.8 |
+tJPc6aaq5ixXH5kMS05Uuw | net/tcp_echo_64b | hio | 16,669.2 | tokio | 15,695.8 | 0.9 |
+Z0T7KdOL7XAtIVT9H3Ac-g | net/tcp_echo_mesh | hio | 982,633.3 | - | - | - |
+kR3Z99VDu07y9ZyAdyHDvg | net/tcp_echo_multi_64 | hio | 1,071,154.5 | tokio | 1,043,439.8 | 1 |
+f5sdH6Gvi9lUzD3rwP-c5g | net/tcp_pipe_64k | hio | 45,178,321 | monoio | 35,559,187 | 0.8 |
+E7-chO74InGh-Z6SkVb79w | net/tcp_proxy_4k | hio | 43,535.6 | monoio | 34,155.5 | 0.8 |
+stBkRgVg3R9Y533Bu6VLOQ | net/udp_batch_64 | hio | 681,083.2 | tokio | 678,803.8 | 1 |
+CR6KsLFMaSLJdPxed1-VQA | net/udp_managed_64 | hio-managed | 1,602,295 | - | - | - |
+ifz9i59Y6-efVwRrXgUq4Q | net/udp_pingpong | hio | 14,025.6 | tokio | 14,995.8 | 1.1 |
+HwV8_gnHAIoDA66Fw64SLA | net/uds_echo_64k | hio | 13,892,514 | monoio | 16,832,138 | 1.2 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+rwFPl10Yf_sPnZbAEjeIrQ | net/tcp_conn_rate | hio | 86,331.3 | std | 59,504.4 | 0.7 |
+nRf2V-E4GaRfH9Zi0APc5Q | net/tcp_echo_64b | hio-latency | 33,382.3 | tokio | 8,657.6 | 0.3 |
+2IyntuKvrMLj2IdbCDcnqw | net/tcp_echo_mesh | hio | 23,925.8 | - | - | - |
+QV_Ve07DrUYRDrUQl__sfQ | net/tcp_echo_multi_64 | hio | 303,484.4 | std | 224,529.6 | 0.7 |
+Wztldsz-N0lN36BOkwAC6Q | net/tcp_pipe_64k | hio | 22,498,488 | std | 20,083,757 | 0.9 |
+wFkG1ipx6w45LobK4Ks4nA | net/tcp_proxy_4k | hio | 84,911.1 | tokio | 20,416.4 | 0.2 |
+isS6wuxrZ0Za4U40IODOUQ | net/udp_batch_64 | hio | 512,592 | std | 257,597.6 | 0.5 |
+5XP9Gr_6uNiADM2et8033g | net/udp_managed_64 | hio-managed | 190,629.1 | - | - | - |
+afUfRveo6g58g2P5QgVNSA | net/udp_pingpong | hio | 31,842.9 | tokio | 7,828 | 0.2 |
+nh_BqUzU4NRZ8D1lhim-Sw | net/uds_echo_64k | hio | 10,016,570 | smol | 16,087,021 | 1.6 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+MCrMJ_T7Fd4G9qZuF2MTwA | net/tcp_conn_rate | hio | 72,470.7 | monoio | 64,889.9 | 0.9 |
+4U5rzu_tFUApaDB8uHJ9tQ | net/tcp_echo_64b | hio-napi | 9,935.4 | compio | 10,150.4 | 1 |
+nOVQ8S1hMhM5cTzyud9n8g | net/tcp_echo_mesh | hio | 77,586.1 | - | - | - |
+SzDdd24r8nmgJsQQIbcdgw | net/tcp_echo_multi_64 | hio | 543,347 | std | 196,866.4 | 0.4 |
+OjHw4nVePt0-DVJw-ZSGyg | net/tcp_pipe_64k | hio | 22,544,938 | monoio | 21,490,542 | 1 |
+1VO6iHU89gf_48317Pz--A | net/tcp_proxy_4k | hio | 25,774.1 | monoio | 23,576.7 | 0.9 |
+sqYRhD4zWd71tOvnNP9ahA | net/udp_batch_64 | hio | 396,871.2 | tokio | 423,357.2 | 1.1 |
+lphIXg4YKwasPnCy1jp5Kg | net/udp_managed_64 | hio-managed | 251,180.8 | - | - | - |
+cZH0mV16j5ud0_fZJSpjrA | net/udp_pingpong | hio | 9,494 | monoio | 8,913.4 | 0.9 |
+ux3jfkfVQFpqxI-X9Y3eRQ | net/uds_echo_64k | hio | 12,747,989 | monoio | 11,125,644 | 0.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+_pIRJMuhV4EfrY6YCyDthg | net/tcp_conn_rate | hio | 120,329.5 | monoio | 115,988.4 | 1 |
+YJ7YbYCNqA_RrKddrgh_og | net/tcp_echo_64b | hio-lowmem | 23,409.2 | monoio | 19,051.9 | 0.8 |
+-onFQOAf9ErRyIfKJtFNiQ | net/tcp_echo_mesh | hio | 189,783 | - | - | - |
+embRThzbwGhzLyC7FyvuZA | net/tcp_echo_multi_64 | hio | 582,342.9 | monoio | 1,517,961.2 | 2.6 |
+veYJQ7WUwWvt3ZHwWW0iEw | net/tcp_pipe_64k | hio | 25,456,867 | monoio | 25,221,467 | 1 |
+VX-TCc4abSnHl-OYfRT0yA | net/tcp_proxy_4k | hio | 69,809.8 | monoio | 50,769.2 | 0.7 |
+eB4pZad0TZGXvi744R5K7A | net/udp_batch_64 | hio | 511,972.2 | std | 627,918.1 | 1.2 |
+VRZFDcVpL9deCwpCcdtmLQ | net/udp_managed_64 | hio-managed | 382,371.5 | - | - | - |
+cnio1YNXs0s8tN2uHAWjUw | net/udp_pingpong | hio | 14,980.1 | monoio | 13,899.6 | 0.9 |
+bJ78ugi1e4mRT-ZnZlVPEA | net/uds_echo_64k | hio | 14,815,999 | monoio | 13,507,195 | 0.9 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
+8iAaoXoBuWXMaMLAJApYQQ 事件反应器：epoll。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+C_gQaZ7376LOwhvVcq9OMw | net/tcp_conn_rate | hio | 947,861.8 | std | 739,777.3 | 0.8 |
+HuuxgHPF01s40XMn5XJl8A | net/tcp_echo_64b | hio-throughput | 174,406.6 | tokio | 184,783.4 | 1.1 |
+G0mPKXyCS3BDVKZ8m9MGAA | net/tcp_echo_mesh | hio | 242,802 | - | - | - |
+dDrNuL5YaRhfnujFmq9ufA | net/tcp_echo_multi_64 | hio | 15,535,416.5 | tokio | 59,711,042 | 3.8 |
+g_xSdnjTYvitviK4OfLNdg | net/tcp_pipe_64k | hio | 214,891,979 | std | 156,152,708 | 0.7 |
+Xe2e0E0HzzZ_JgRfzc_tpA | net/tcp_proxy_4k | hio | 412,662.1 | std | 405,389.6 | 1 |
+1NYDZnuqkgCgLnhJxVgIFg | net/udp_batch_64 | hio | 7,526,584.9 | smol | 8,343,468.7 | 1.1 |
+ZbnCzqpfGXm6_m9VNbYvjw | net/udp_managed_64 | hio-classic | 4,098,288.6 | - | - | - |
+NvpTwBSugSO7MDBvsBht0A | net/udp_pingpong | hio | 159,699.7 | std | 162,675 | 1 |
+-e9LPETYB5fB04DEbob7Vg | net/uds_echo_64k | hio | 78,909,323 | tokio | 79,470,417 | 1 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+QFCsI6F9xJNsnWiehlPoTQ | net/tcp_conn_rate | hio | 76,738.2 | std | 66,834.2 | 0.9 |
+oot9xA5mQ5BhNFQyhSjHCw | net/tcp_echo_64b | hio-lowmem | 21,394.2 | std | 20,306.3 | 0.9 |
+bEhxo4HampRRiBHiWVZYsg | net/tcp_echo_mesh | hio | 51,635.5 | - | - | - |
+QVm-pQKktMma-lsZMf8gJg | net/tcp_echo_multi_64 | hio | 312,557.8 | tokio | 477,669 | 1.5 |
+PahJJS_8OPjR-RMelMsSgA | net/tcp_pipe_64k | hio | 8,833,250 | std | 8,707,917 | 1 |
+2N7NIuXDAxO-6QSbDayMjA | net/tcp_proxy_4k | hio | 49,050.1 | std | 42,393.7 | 0.9 |
+wUVmsm_Nlm7mB-vouin7hg | net/udp_batch_64 | hio | 581,533 | std | 492,040.8 | 0.8 |
+qwG2yEagN_z8pHyyU1_xAw | net/udp_managed_64 | hio-classic | 267,877.1 | - | - | - |
+XsAy6Rh2rMMJofRmEYSzYg | net/udp_pingpong | hio | 27,757 | std | 23,530.3 | 0.8 |
+KGeIwA2Ad1JB8jz-1GCN8g | net/uds_echo_64k | hio | 18,310,834 | tokio | 15,689,791 | 0.9 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+J7dvUSrgfB5f8KiCnV_XRg | net/tcp_conn_rate | hio | 75,165.1 | std | 60,448.8 | 0.8 |
+LH0qtQbwgtT5Nw1_I9OAvg | net/tcp_echo_64b | hio-throughput | 19,547.2 | std | 15,877.9 | 0.8 |
+WKRPULfifOw_18tP36l2xQ | net/tcp_echo_mesh | hio | 41,943.9 | - | - | - |
+x7csTshPi_8Fh2u1dz6vIg | net/tcp_echo_multi_64 | hio | 408,093 | tokio | 444,309.2 | 1.1 |
+u3RbzBLqGzQWaRa9fboz5g | net/tcp_pipe_64k | hio | 7,462,959 | std | 6,730,500 | 0.9 |
+zTR7Mqt54dRi9464ICAO-A | net/tcp_proxy_4k | hio | 40,198.2 | std | 33,216.5 | 0.8 |
+ruDPwPytFBdJWmWZAPO1Eg | net/udp_batch_64 | hio | 592,126.8 | std | 609,719.2 | 1 |
+s-H-muH7m5wEQ_cz3Jxqfg | net/udp_managed_64 | hio-classic | 287,980.6 | - | - | - |
+T99tqHIQAqXQhMkD8pb7lw | net/udp_pingpong | hio | 21,106.7 | std | 19,409.1 | 0.9 |
+wlLhk9aOuS-TBPdCwqojlg | net/uds_echo_64k | hio | 5,173,792 | tokio | 16,187,708 | 3.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
+QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+Fl_r_2G5GW_jKm3l2RMI8w | net/tcp_conn_rate | hio | 580,069.3 | std | 520,119.4 | 0.9 |
+-7TBmcfVSXGFSQk7G-K0Gw | net/tcp_echo_64b | hio-latency | 42,888.9 | smol | 51,426.1 | 1.2 |
+DbSLBFQVBIX17ExrmFTcTA | net/tcp_echo_mesh | hio | 122,834 | - | - | - |
+Nb8Ulo8vLvOcKoehu5I_4A | net/tcp_echo_multi_64 | hio | 1,981,589.6 | std | 5,426,400 | 2.7 |
+f5pubraNpTk7NDyZSatHQw | net/tcp_pipe_64k | hio | 34,831,800 | smol | 36,283,900 | 1 |
+Q9g8Zu_dXcpvEK96WWu8PQ | net/tcp_proxy_4k | hio | 110,974.1 | compio | 128,553.6 | 1.2 |
+75ImictZs9ZFYwKdwzISkA | net/udp_batch_64 | hio | 861,120 | compio | 1,294,409.4 | 1.5 |
+xcDzCSyhxfI2IVBhorv6RA | net/udp_managed_64 | hio-managed | 517,050.5 | - | - | - |
+Emk2A95EbDweL8zv-dU_5A | net/udp_pingpong | hio | 31,171.6 | smol | 28,340.1 | 0.9 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
+QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+GObbABrLEeXM9NEFvmTZ2g | net/tcp_conn_rate | hio | 1,067,181.3 | std | 589,869.4 | 0.6 |
+Iw809uf1pQ6QReYQOMc7xg | net/tcp_echo_64b | hio-throughput | 118,635.6 | std | 82,348.2 | 0.7 |
+Q9FGpYXhaME4bX3va0zX0w | net/tcp_echo_mesh | hio | 51,705.8 | - | - | - |
+A0JB4zQnUSzMlzdDehErkA | net/tcp_echo_multi_64 | hio | 4,003,286.4 | std | 1,234,329.7 | 0.3 |
+I7HUt5VFI3cjb_IC0uB_ig | net/tcp_pipe_64k | hio | 201,120,300 | std | 117,281,200 | 0.6 |
+ocxpju4J6gP1UfoGJxUGVQ | net/tcp_proxy_4k | hio | 266,761.1 | std | 125,947.7 | 0.5 |
+ljWluH2ZtaW7wtfFlMvgEw | net/udp_batch_64 | hio | 5,161,550 | std | 2,380,155.9 | 0.5 |
+DRUJzCIPU6Tb54EolsPuKQ | net/udp_managed_64 | hio-classic | 1,488,301.7 | - | - | - |
+T7C1KidFobthFLfmEZWfZQ | net/udp_pingpong | hio | 139,184.3 | std | 115,132.1 | 0.8 |
+@bench/detail.md/en/2_s-My_tMwO_KEexwz24Xw
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+SvEQwWJVLojsFJZxFymimA | net/tcp_conn_rate | hio | 80,490.6 | compio | 84,798.1 | 1.1 |
+yAD6gjFTReJds3XpQ2WlKw | net/tcp_echo_64b | hio-napi | 14,060 | compio | 15,521.8 | 1.1 |
+tPUjhRRTUWSMAmdJ7BoVUQ | net/tcp_echo_mesh | hio | 57,197.9 | - | - | - |
+BGNKX2VAKiAqTQcug1WqfA | net/tcp_echo_multi_64 | hio | 897,914.6 | std | 600,197.2 | 0.7 |
+oAVLsb6vaaKPkUtA3ZOUyg | net/tcp_pipe_64k | hio | 20,149,761 | compio | 22,738,563 | 1.1 |
+iXGXPJ1yrsQlphQECNpgwg | net/tcp_proxy_4k | hio | 36,055.3 | monoio | 32,391.5 | 0.9 |
+DcEPR0vlvW9N8y5SLs6-Tg | net/udp_batch_64 | hio | 458,734.3 | std | 616,885.3 | 1.3 |
+Tdadc5osO0zCdMog_wRoMQ | net/udp_managed_64 | hio-managed | 459,783.7 | - | - | - |
+O7eHEKt_dWBYRKAem788Uw | net/udp_pingpong | hio | 11,684.8 | monoio | 13,448.6 | 1.2 |
+58wrw65qTR7QhXVG6KpvlA | net/uds_echo_64k | hio | 13,119,346 | monoio | 12,407,409 | 0.9 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+KwV9yHquscOMxYWgRBGjoQ | net/tcp_conn_rate | hio | 105,181.8 | tokio | 68,126.3 | 0.6 |
+uTtIsfbt1t9RGgrm2B9S8Q | net/tcp_echo_64b | hio-lowmem | 45,212 | tokio | 9,857.6 | 0.2 |
+xEMD56UAP1sKx0yYIm6pAg | net/tcp_echo_mesh | hio | 77,975.2 | - | - | - |
+yv4PMAlJ0UzJQp_aNAANFA | net/tcp_echo_multi_64 | hio | 419,697.4 | std | 183,974.2 | 0.4 |
+pXjlu23IcWiG0ltyyYbkFQ | net/tcp_pipe_64k | hio | 22,314,731 | std | 23,667,186 | 1.1 |
+pcjbUCMWJE9SXGUQpUUxbA | net/tcp_proxy_4k | hio | 102,224.1 | tokio | 23,116.5 | 0.2 |
+xVQAJusy1sjzinhC3dweQg | net/udp_batch_64 | hio | 507,193.3 | std | 350,403.7 | 0.7 |
+nqiSw6V4sXF8mMCFxOv64w | net/udp_managed_64 | hio-managed | 248,751 | - | - | - |
+99QjSxE5Osu_dQvDin0PRQ | net/udp_pingpong | hio | 41,265.3 | monoio | 9,111 | 0.2 |
+EAJGiiD_ohBn4CvNBjV1tA | net/uds_echo_64k | hio | 13,893,724 | monoio | 11,440,362 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+KwG47GwQzMyn5tNi7iiVtw | net/tcp_conn_rate | hio | 125,454.4 | compio | 103,944.2 | 0.8 |
+tJPc6aaq5ixXH5kMS05Uuw | net/tcp_echo_64b | hio | 16,669.2 | tokio | 15,695.8 | 0.9 |
+Z0T7KdOL7XAtIVT9H3Ac-g | net/tcp_echo_mesh | hio | 982,633.3 | - | - | - |
+kR3Z99VDu07y9ZyAdyHDvg | net/tcp_echo_multi_64 | hio | 1,071,154.5 | tokio | 1,043,439.8 | 1 |
+f5sdH6Gvi9lUzD3rwP-c5g | net/tcp_pipe_64k | hio | 45,178,321 | monoio | 35,559,187 | 0.8 |
+E7-chO74InGh-Z6SkVb79w | net/tcp_proxy_4k | hio | 43,535.6 | monoio | 34,155.5 | 0.8 |
+stBkRgVg3R9Y533Bu6VLOQ | net/udp_batch_64 | hio | 681,083.2 | tokio | 678,803.8 | 1 |
+CR6KsLFMaSLJdPxed1-VQA | net/udp_managed_64 | hio-managed | 1,602,295 | - | - | - |
+ifz9i59Y6-efVwRrXgUq4Q | net/udp_pingpong | hio | 14,025.6 | tokio | 14,995.8 | 1.1 |
+HwV8_gnHAIoDA66Fw64SLA | net/uds_echo_64k | hio | 13,892,514 | monoio | 16,832,138 | 1.2 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+rwFPl10Yf_sPnZbAEjeIrQ | net/tcp_conn_rate | hio | 86,331.3 | std | 59,504.4 | 0.7 |
+nRf2V-E4GaRfH9Zi0APc5Q | net/tcp_echo_64b | hio-latency | 33,382.3 | tokio | 8,657.6 | 0.3 |
+2IyntuKvrMLj2IdbCDcnqw | net/tcp_echo_mesh | hio | 23,925.8 | - | - | - |
+QV_Ve07DrUYRDrUQl__sfQ | net/tcp_echo_multi_64 | hio | 303,484.4 | std | 224,529.6 | 0.7 |
+Wztldsz-N0lN36BOkwAC6Q | net/tcp_pipe_64k | hio | 22,498,488 | std | 20,083,757 | 0.9 |
+wFkG1ipx6w45LobK4Ks4nA | net/tcp_proxy_4k | hio | 84,911.1 | tokio | 20,416.4 | 0.2 |
+isS6wuxrZ0Za4U40IODOUQ | net/udp_batch_64 | hio | 512,592 | std | 257,597.6 | 0.5 |
+5XP9Gr_6uNiADM2et8033g | net/udp_managed_64 | hio-managed | 190,629.1 | - | - | - |
+afUfRveo6g58g2P5QgVNSA | net/udp_pingpong | hio | 31,842.9 | tokio | 7,828 | 0.2 |
+nh_BqUzU4NRZ8D1lhim-Sw | net/uds_echo_64k | hio | 10,016,570 | smol | 16,087,021 | 1.6 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+MCrMJ_T7Fd4G9qZuF2MTwA | net/tcp_conn_rate | hio | 72,470.7 | monoio | 64,889.9 | 0.9 |
+4U5rzu_tFUApaDB8uHJ9tQ | net/tcp_echo_64b | hio-napi | 9,935.4 | compio | 10,150.4 | 1 |
+nOVQ8S1hMhM5cTzyud9n8g | net/tcp_echo_mesh | hio | 77,586.1 | - | - | - |
+SzDdd24r8nmgJsQQIbcdgw | net/tcp_echo_multi_64 | hio | 543,347 | std | 196,866.4 | 0.4 |
+OjHw4nVePt0-DVJw-ZSGyg | net/tcp_pipe_64k | hio | 22,544,938 | monoio | 21,490,542 | 1 |
+1VO6iHU89gf_48317Pz--A | net/tcp_proxy_4k | hio | 25,774.1 | monoio | 23,576.7 | 0.9 |
+sqYRhD4zWd71tOvnNP9ahA | net/udp_batch_64 | hio | 396,871.2 | tokio | 423,357.2 | 1.1 |
+lphIXg4YKwasPnCy1jp5Kg | net/udp_managed_64 | hio-managed | 251,180.8 | - | - | - |
+cZH0mV16j5ud0_fZJSpjrA | net/udp_pingpong | hio | 9,494 | monoio | 8,913.4 | 0.9 |
+ux3jfkfVQFpqxI-X9Y3eRQ | net/uds_echo_64k | hio | 12,747,989 | monoio | 11,125,644 | 0.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+_pIRJMuhV4EfrY6YCyDthg | net/tcp_conn_rate | hio | 120,329.5 | monoio | 115,988.4 | 1 |
+YJ7YbYCNqA_RrKddrgh_og | net/tcp_echo_64b | hio-lowmem | 23,409.2 | monoio | 19,051.9 | 0.8 |
+-onFQOAf9ErRyIfKJtFNiQ | net/tcp_echo_mesh | hio | 189,783 | - | - | - |
+embRThzbwGhzLyC7FyvuZA | net/tcp_echo_multi_64 | hio | 582,342.9 | monoio | 1,517,961.2 | 2.6 |
+veYJQ7WUwWvt3ZHwWW0iEw | net/tcp_pipe_64k | hio | 25,456,867 | monoio | 25,221,467 | 1 |
+VX-TCc4abSnHl-OYfRT0yA | net/tcp_proxy_4k | hio | 69,809.8 | monoio | 50,769.2 | 0.7 |
+eB4pZad0TZGXvi744R5K7A | net/udp_batch_64 | hio | 511,972.2 | std | 627,918.1 | 1.2 |
+VRZFDcVpL9deCwpCcdtmLQ | net/udp_managed_64 | hio-managed | 382,371.5 | - | - | - |
+cnio1YNXs0s8tN2uHAWjUw | net/udp_pingpong | hio | 14,980.1 | monoio | 13,899.6 | 0.9 |
+bJ78ugi1e4mRT-ZnZlVPEA | net/uds_echo_64k | hio | 14,815,999 | monoio | 13,507,195 | 0.9 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
+8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+C_gQaZ7376LOwhvVcq9OMw | net/tcp_conn_rate | hio | 947,861.8 | std | 739,777.3 | 0.8 |
+HuuxgHPF01s40XMn5XJl8A | net/tcp_echo_64b | hio-throughput | 174,406.6 | tokio | 184,783.4 | 1.1 |
+G0mPKXyCS3BDVKZ8m9MGAA | net/tcp_echo_mesh | hio | 242,802 | - | - | - |
+dDrNuL5YaRhfnujFmq9ufA | net/tcp_echo_multi_64 | hio | 15,535,416.5 | tokio | 59,711,042 | 3.8 |
+g_xSdnjTYvitviK4OfLNdg | net/tcp_pipe_64k | hio | 214,891,979 | std | 156,152,708 | 0.7 |
+Xe2e0E0HzzZ_JgRfzc_tpA | net/tcp_proxy_4k | hio | 412,662.1 | std | 405,389.6 | 1 |
+1NYDZnuqkgCgLnhJxVgIFg | net/udp_batch_64 | hio | 7,526,584.9 | smol | 8,343,468.7 | 1.1 |
+ZbnCzqpfGXm6_m9VNbYvjw | net/udp_managed_64 | hio-classic | 4,098,288.6 | - | - | - |
+NvpTwBSugSO7MDBvsBht0A | net/udp_pingpong | hio | 159,699.7 | std | 162,675 | 1 |
+-e9LPETYB5fB04DEbob7Vg | net/uds_echo_64k | hio | 78,909,323 | tokio | 79,470,417 | 1 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+QFCsI6F9xJNsnWiehlPoTQ | net/tcp_conn_rate | hio | 76,738.2 | std | 66,834.2 | 0.9 |
+oot9xA5mQ5BhNFQyhSjHCw | net/tcp_echo_64b | hio-lowmem | 21,394.2 | std | 20,306.3 | 0.9 |
+bEhxo4HampRRiBHiWVZYsg | net/tcp_echo_mesh | hio | 51,635.5 | - | - | - |
+QVm-pQKktMma-lsZMf8gJg | net/tcp_echo_multi_64 | hio | 312,557.8 | tokio | 477,669 | 1.5 |
+PahJJS_8OPjR-RMelMsSgA | net/tcp_pipe_64k | hio | 8,833,250 | std | 8,707,917 | 1 |
+2N7NIuXDAxO-6QSbDayMjA | net/tcp_proxy_4k | hio | 49,050.1 | std | 42,393.7 | 0.9 |
+wUVmsm_Nlm7mB-vouin7hg | net/udp_batch_64 | hio | 581,533 | std | 492,040.8 | 0.8 |
+qwG2yEagN_z8pHyyU1_xAw | net/udp_managed_64 | hio-classic | 267,877.1 | - | - | - |
+XsAy6Rh2rMMJofRmEYSzYg | net/udp_pingpong | hio | 27,757 | std | 23,530.3 | 0.8 |
+KGeIwA2Ad1JB8jz-1GCN8g | net/uds_echo_64k | hio | 18,310,834 | tokio | 15,689,791 | 0.9 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+J7dvUSrgfB5f8KiCnV_XRg | net/tcp_conn_rate | hio | 75,165.1 | std | 60,448.8 | 0.8 |
+LH0qtQbwgtT5Nw1_I9OAvg | net/tcp_echo_64b | hio-throughput | 19,547.2 | std | 15,877.9 | 0.8 |
+WKRPULfifOw_18tP36l2xQ | net/tcp_echo_mesh | hio | 41,943.9 | - | - | - |
+x7csTshPi_8Fh2u1dz6vIg | net/tcp_echo_multi_64 | hio | 408,093 | tokio | 444,309.2 | 1.1 |
+u3RbzBLqGzQWaRa9fboz5g | net/tcp_pipe_64k | hio | 7,462,959 | std | 6,730,500 | 0.9 |
+zTR7Mqt54dRi9464ICAO-A | net/tcp_proxy_4k | hio | 40,198.2 | std | 33,216.5 | 0.8 |
+ruDPwPytFBdJWmWZAPO1Eg | net/udp_batch_64 | hio | 592,126.8 | std | 609,719.2 | 1 |
+s-H-muH7m5wEQ_cz3Jxqfg | net/udp_managed_64 | hio-classic | 287,980.6 | - | - | - |
+T99tqHIQAqXQhMkD8pb7lw | net/udp_pingpong | hio | 21,106.7 | std | 19,409.1 | 0.9 |
+wlLhk9aOuS-TBPdCwqojlg | net/uds_echo_64k | hio | 5,173,792 | tokio | 16,187,708 | 3.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+Fl_r_2G5GW_jKm3l2RMI8w | net/tcp_conn_rate | hio | 580,069.3 | std | 520,119.4 | 0.9 |
+-7TBmcfVSXGFSQk7G-K0Gw | net/tcp_echo_64b | hio-latency | 42,888.9 | smol | 51,426.1 | 1.2 |
+DbSLBFQVBIX17ExrmFTcTA | net/tcp_echo_mesh | hio | 122,834 | - | - | - |
+Nb8Ulo8vLvOcKoehu5I_4A | net/tcp_echo_multi_64 | hio | 1,981,589.6 | std | 5,426,400 | 2.7 |
+f5pubraNpTk7NDyZSatHQw | net/tcp_pipe_64k | hio | 34,831,800 | smol | 36,283,900 | 1 |
+Q9g8Zu_dXcpvEK96WWu8PQ | net/tcp_proxy_4k | hio | 110,974.1 | compio | 128,553.6 | 1.2 |
+75ImictZs9ZFYwKdwzISkA | net/udp_batch_64 | hio | 861,120 | compio | 1,294,409.4 | 1.5 |
+xcDzCSyhxfI2IVBhorv6RA | net/udp_managed_64 | hio-managed | 517,050.5 | - | - | - |
+Emk2A95EbDweL8zv-dU_5A | net/udp_pingpong | hio | 31,171.6 | smol | 28,340.1 | 0.9 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+GObbABrLEeXM9NEFvmTZ2g | net/tcp_conn_rate | hio | 1,067,181.3 | std | 589,869.4 | 0.6 |
+Iw809uf1pQ6QReYQOMc7xg | net/tcp_echo_64b | hio-throughput | 118,635.6 | std | 82,348.2 | 0.7 |
+Q9FGpYXhaME4bX3va0zX0w | net/tcp_echo_mesh | hio | 51,705.8 | - | - | - |
+A0JB4zQnUSzMlzdDehErkA | net/tcp_echo_multi_64 | hio | 4,003,286.4 | std | 1,234,329.7 | 0.3 |
+I7HUt5VFI3cjb_IC0uB_ig | net/tcp_pipe_64k | hio | 201,120,300 | std | 117,281,200 | 0.6 |
+ocxpju4J6gP1UfoGJxUGVQ | net/tcp_proxy_4k | hio | 266,761.1 | std | 125,947.7 | 0.5 |
+ljWluH2ZtaW7wtfFlMvgEw | net/udp_batch_64 | hio | 5,161,550 | std | 2,380,155.9 | 0.5 |
+DRUJzCIPU6Tb54EolsPuKQ | net/udp_managed_64 | hio-classic | 1,488,301.7 | - | - | - |
+T7C1KidFobthFLfmEZWfZQ | net/udp_pingpong | hio | 139,184.3 | std | 115,132.1 | 0.8 |
+$P6uGL6u6avUPeSHjxK_1yg
+kvvGO0PYnv53cRJsIXW3BQ hio_net 覆盖 8 个可对比场景，几何平均加速比 ×1。
+T6JqUlIvrgISjsERBxJo9w ![hio_net 相对各竞品的几何平均加速比](https://x-0.kdns.fr/hCutsC14aDTqD4up7qV9v1ySvRe33-7dImt2GMIH8aY)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+7acuGpJgY3Df2Ofa5M7Mbw | tokio | 8 | 1 |
+InpWRelNMj2U_QlhSaMIjg | smol | 5 | 0.9 |
+ihQtWM3-bcwz77wzjhfo_g | monoio | 7 | 0.9 |
+kxRl19soN6QM6Me0UzqqOQ | compio | 6 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/P6uGL6u6avUPeSHjxK_1yg
+kvvGO0PYnv53cRJsIXW3BQ hio_net covers 8 comparable scenarios, with a geometric mean speedup of ×1.
+T6JqUlIvrgISjsERBxJo9w ![Geometric mean speedup of hio_net relative to each competitor](https://x-0.kdns.fr/hCutsC14aDTqD4up7qV9v1ySvRe33-7dImt2GMIH8aY)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+7acuGpJgY3Df2Ofa5M7Mbw | tokio | 8 | 1 |
+InpWRelNMj2U_QlhSaMIjg | smol | 5 | 0.9 |
+ihQtWM3-bcwz77wzjhfo_g | monoio | 7 | 0.9 |
+kxRl19soN6QM6Me0UzqqOQ | compio | 6 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.

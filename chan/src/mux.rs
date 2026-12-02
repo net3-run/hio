@@ -99,7 +99,7 @@ impl<F: FlavorSelect> Multiplex<F> {
     let flavor = F::new(cap);
     let sc = async_sc_cap(flavor.queue().cap());
     self.sc_all &= sc;
-    let shared = ChanShared::new_sc(flavor, sc, false);
+    let shared = ChanShared::new_sc(flavor, sc, sc);
     let handle = SelHandle::new(Arc::clone(&self.state), slot_idx);
     shared.rx_wait.add_sel(handle);
     self.chan_li.push(MuxChan {
@@ -111,14 +111,18 @@ impl<F: FlavorSelect> Multiplex<F> {
     MTx::from_shared(shared)
   }
 
+  /// Probes `chan_li[idx]` without touching producer-owned counts on a miss.
+  ///
+  /// Probing sender counts or queue lengths pulls producer cache lines across
+  /// cores during sweeps, so a miss only inspects the slot head.
   #[inline(always)]
-  fn pop_cached_slot(chan_li: &[MuxChan<F>], idx: usize) -> Option<F::Item> {
+  fn pop_slot(chan_li: &[MuxChan<F>], idx: usize) -> Option<F::Item> {
     // SAFETY: callers validate `idx < chan_li.len()`.
     let ch = unsafe { chan_li.get_unchecked(idx) };
     if ch.closed {
       return None;
     }
-    if let Some(val) = ch.shared.inner.queue().try_pop_cached() {
+    if let Some(val) = ch.shared.inner.queue().try_pop() {
       ch.shared.on_recv();
       return Some(val);
     }
@@ -135,35 +139,12 @@ impl<F: FlavorSelect> Multiplex<F> {
     // Clear the readiness bit *before* probing: a sender that pushes afterwards
     // sets the bit again, so its edge is never wiped by this clear.
     state.clear_bit(idx);
-    if let Some(val) = ch.shared.inner.queue().try_pop_cached() {
-      ch.shared.on_recv();
-      return Some(val);
-    }
     if let Some(val) = ch.shared.inner.queue().try_pop() {
       ch.shared.on_recv();
       return Some(val);
     }
     if ch.shared.is_rx_closed() && ch.shared.inner.queue().is_empty() {
       ch.closed = true;
-    }
-    None
-  }
-
-  /// One linear-sweep probe: a single pop attempt that touches no producer-owned line.
-  ///
-  /// A miss reads only the head slot: probing the sender count or the queue
-  /// length would pull the line the producer writes on every push, which
-  /// stalls the sweep on multi-cluster chips.
-  #[inline]
-  fn pop_scan_slot(chan_li: &[MuxChan<F>], idx: usize) -> Option<F::Item> {
-    // SAFETY: callers validate `idx < chan_li.len()`.
-    let ch = unsafe { chan_li.get_unchecked(idx) };
-    if ch.closed {
-      return None;
-    }
-    if let Some(val) = ch.shared.inner.queue().try_pop() {
-      ch.shared.on_recv();
-      return Some(val);
     }
     None
   }
@@ -184,27 +165,30 @@ impl<F: FlavorSelect> Multiplex<F> {
     self.open_cnt != 0
   }
 
-  /// Scans set bitmap words once without barriers, full close sweep, or `Arc` clones.
-  ///
-  /// Senders mark the bitmap only while this multiplexer is armed, so a
-  /// polling (unarmed) consumer falls through to a linear sweep from the
-  /// stream after the last one drained.
-  #[inline]
-  fn try_recv_fast(&mut self) -> Option<F::Item> {
-    let n = self.chan_li.len();
-    let mut scan_cnt = n;
-    if self.cur_quota > 0 && self.cur_idx < n {
-      if let Some(val) = Self::pop_cached_slot(&self.chan_li, self.cur_idx) {
+  /// Pops directly from the active hot stream while its burst quota remains.
+  #[inline(always)]
+  fn pop_hot_inline(&mut self) -> Option<F::Item> {
+    if self.cur_quota > 0 && self.cur_idx < self.chan_li.len() {
+      if let Some(val) = Self::pop_slot(&self.chan_li, self.cur_idx) {
         self.cur_quota -= 1;
         return Some(val);
       }
       self.cur_quota = 0;
-      scan_cnt = n - 1;
     }
+    None
+  }
 
+  /// Scans ready bitmap bits and peers from `(cur_idx + 1) % n`.
+  ///
+  /// When `skip_cur` is true, [`Self::pop_hot_inline`] just probed `cur_idx`, so
+  /// the linear sweep skips it.
+  #[inline]
+  fn scan_fast(&mut self, skip_cur: bool) -> Option<F::Item> {
+    let n = self.chan_li.len();
     if n == 0 {
       return None;
     }
+    let scan_cnt = if skip_cur { n - 1 } else { n };
     let next = self.cur_idx + 1;
     let start_idx = if next >= n { 0 } else { next };
     if self.armed {
@@ -232,13 +216,23 @@ impl<F: FlavorSelect> Multiplex<F> {
       // `start_idx + off` stays below `2 * n`, so a compare wraps it.
       let idx = start_idx + off;
       let idx = if idx >= n { idx - n } else { idx };
-      if let Some(val) = Self::pop_scan_slot(&self.chan_li, idx) {
+      if let Some(val) = Self::pop_slot(&self.chan_li, idx) {
         self.cur_idx = idx;
         self.cur_quota = self.chan_li[idx].weight.saturating_sub(1);
         return Some(val);
       }
     }
     None
+  }
+
+  /// Scans the active stream and then set bitmap words once without barriers.
+  #[inline]
+  fn try_recv_fast(&mut self) -> Option<F::Item> {
+    let had_hot = self.cur_quota > 0 && self.cur_idx < self.chan_li.len();
+    if let Some(val) = self.pop_hot_inline() {
+      return Some(val);
+    }
+    self.scan_fast(had_hot)
   }
 
   /// Checks after a park fence whether any non-closed stream has buffered data or closed.
@@ -264,21 +258,36 @@ impl<F: FlavorSelect> Multiplex<F> {
     if self.open_cnt == 0 {
       return Err(TryRecvErr::Closed);
     }
+    let had_hot = self.cur_quota > 0 && self.cur_idx < self.chan_li.len();
+    if let Some(val) = self.pop_hot_inline() {
+      return Ok(val);
+    }
     // Only a full miss settles which streams closed: a hit stays off the
     // sender counts and queue lengths.
-    match self.try_recv_fast() {
+    match self.scan_fast(had_hot) {
       Some(val) => Ok(val),
       None if self.settle_closed() => Err(TryRecvErr::Empty),
       None => Err(TryRecvErr::Closed),
     }
   }
 
-  /// Blocks until an item arrives from any stream or all streams close.
-  pub fn recv(&mut self) -> Result<F::Item, RecvErr> {
+  /// Cold fallback for [`Self::recv`] once the hot active stream drained empty.
+  #[cold]
+  #[inline(never)]
+  fn recv_slow(&mut self) -> Result<F::Item, RecvErr> {
     match self.block_deadline(None) {
       Ok(val) => Ok(val),
       Err(RecvTimeoutErr::Closed | RecvTimeoutErr::Timeout) => Err(RecvErr),
     }
+  }
+
+  /// Blocks until an item arrives from any stream or all streams close.
+  #[inline]
+  pub fn recv(&mut self) -> Result<F::Item, RecvErr> {
+    if let Some(val) = self.pop_hot_inline() {
+      return Ok(val);
+    }
+    self.recv_slow()
   }
 
   /// Blocks for at most `dur` until an item arrives or all streams close.

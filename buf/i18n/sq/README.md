@@ -396,6 +396,7 @@ Pas zbërthimit të buferit të parë, guardi mban fillimisht token-in; kur zbë
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: gjatësia e dukshme, madhësia e bllokut, klasa dhe rregullim gjatësie.
 - `as_slice` / `as_mut_slice` / `set_len`: bajt të dukshëm dhe rregullim i gjatësisë `unsafe`.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: pamje e pamëbushur e tërë bllokit dhe adresa e bajtës së parë, pa prerje nga `len`; thirrësit që ruanin headroom/tailroom mund të adresojnë çdo ofset direkt kur `len` është zero, pa duhur të keshëzojnë vetë adresën bazë.
+- `open_mut`: zgjeron sipas nevojës gjatësinë e dukshme në `offset + need` dhe kthen një slice të shkruajtshëm, duke anashkaluar zerozimin e përsëritur të blloqeve që janë inicializuar tashmë si blloqe të plota; vetëm kur semantika e bllokut të plotë është prishur më parë përmes një pamjeje të painicializuar, plotëson sipas nevojës me zero zonën e pashkruar në fund.
 - `freeze`: ngec bajtat e dukshëm në `LocalBuf`, koka zëvendësohet me kokë blloku me callback lirimi të personalizuar; edhe kur të gjitha handle-t e bazës lirohen, destruktimi i pamjes së fundit ende e kthen bllokin te arena e saktë e faqeve bllokesh, vlera bosh kthehet direkt.
 - Implementon `IoBuf`, `IoBufMut` dhe `SetLen`; token-i `PooledRaw` mban tërë bllokin.
 

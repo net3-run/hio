@@ -2,6 +2,10 @@
 
 hio の決定論的カオスバックエンド。単一コアイベントループに、再現可能な障害注入、純インメモリファイルシステムとネットワーク、手動進める時計を提供する。将来完了型操作の提出・完了・キャンセル・回収を同一のテストループに集約し、ゼロコピー、バッファ貸出、ページ回収といったパスを実際のカーネルなしで反復検証可能にする。
 
+## パフォーマンス評価
+
+${ ./bench.md }
+
 ## コア特徴
 
 - 単一コアのフォールトインジェクション：全操作が同一スレッドのドライブ上でキューイングされ、シードに基づき乱序完了、短縮転送、管理バッファ枯渇、遅延完了を注入する。
@@ -25,7 +29,7 @@ hio の決定論的カオスバックエンド。単一コアイベントルー�
 | `src/topo.rs`            | `MockTopo` と固定の 12 プロセッサレイアウト。                                                |
 | `src/fs.rs`              | `MockFs` の純メモリディレクトリツリーと `MockFile` ハンドル。                                |
 | `src/net.rs`             | `MockNet`、`MockBufPool`、`MockManagedBuf`、`MockSock` と `MockUnboundSock`。                |
-| `src/driver.rs`          | `MockDriver`、`MockPlatform`、操作キューと各種非同期タスク。                                 |
+| `src/driver/`            | `MockDriver`、`MockPlatform`、操作キューと各種非同期タスク。                        |
 | `examples/mock_chaos.rs` | 完全デモ：トポロジー、ゼロコピー、キャンセル、ファイル、借用バッファ、ページ回収とクロック。 |
 
 ## 使用とインターフェース
@@ -453,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` と `ExtChaosStat`：ディレクトリ監視オーバーフロー（`watch_overflow_pct`）、リオーダー（`watch_reorder_pct`）、バイトロック競合（`lock_conflict_pct`）、UDS ハンドルクォータ上限（`handle_quota_cap`）、制御メッセージ切り詰め（`cmsg_trunc_pct`）をそれぞれ注入。
 - カバレッジ契約：`WatchDriver`、`MountWatchDriver`、`FsExtDriver`（inode、ハードリンク、ソフトリンク、範囲ロック、タイムスタンプおよびベクトル読み書き）、`FsBulkDirDriver`、`NetExtDriver`、`UdsHandlePassDriver`、`ShmDriver`、`ProcSpawnDriver`、`TtyDriver` すべてがシングルコア・システムコール不要を維持し、Miri の厳格チェックに適合。
+
+## パフォーマンス評価の詳細
+
+${ ./bench/detail.md }

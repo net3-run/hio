@@ -4,6 +4,10 @@
 
 ມັນສະໜອງສາມສິ່ງໃຫ້ຊັ້ນເທິງ: ສ້າງແລະປຸກວຽກ ປຸກວຽກຕາມເສັ້ນຕາຍ ແລະ ມອບການໂທທີ່ບລັອກໃຫ້ເທຣດນອກແກນ ເຫດການສຳເລັດຖືກສົ່ງເຂົ້າໂດຍໄດຣເວີຂອງຜູ້ໂທ ດັ່ງນັ້ນເຄີເນັນດຽວກັນຈຶ່ງສາມາດເຮັດວຽກໄດ້ທັ້ງກັບໄດຣເວີແພລດຟອມຈິງ ແລະ ແບັກເອັນການທົດສອບແບບກຳນົດໄດ້ທີ່ຢູ່ໃນຫນ່ວຍຄວາມຈຳລ້ວນ。
 
+## ການປະເມີນປະສິດທິພາບ
+
+${ ./bench.md }
+
 ## ຄຸນສົມບັດຫຼັກ
 
 - ການນັບອ້າງອີງແບບລໍ້ຽງ: ຫົວວຽກຂະໜາດ 56 ໄບຕ໌ໃຊ້ຕົວນັບປົກກະຕິໃນເທຣດເຈົ້າຂອງ ມີພຽງໂຕປຸກທີ່ສຳເນົາຂ້າມແກນເທົ່ານັ້ນທີ່ໃຊ້ການນັບຝັ່ງໄກ ການປຸກ ການສຳເນົາ ແລະ ການປ່ອຍພາຍໃນລ້ວນເປັນການອ່ານແລະຂຽນປົກກະຕິ。
@@ -25,16 +29,16 @@
 | ໄຟລ໌                    | ເນື້ອໃນ                                                                                    |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | ພາບລວມລະດັບ crate ແລະ ການສົ່ງອອກ API ສາທາລະນະ。                                            |
-| `src/task.rs`           | ຫົວວຽກ ການນັບອ້າງອີງແບບລໍ້ຽງ ເຄື່ອງສະຖານະ ແລະ handle ວຽກດິບ。                              |
+| `src/task/`             | ຫົວທຳການ, ການນັບອ້າງອີງແບບມື້ບຽວ, ເຄື່ອງຈັກສະຖານະ ແລະ ຫມູນທຳການດິບ.       |
 | `src/slab.rs`           | Per-core size class task slot cache, 16 KiB paging slicing ແລະ page-level reclaim.  |
 | `src/tls.rs`            | Per-core state unified slot, host thread-local ແລະ bare-metal slot callback.   |
 | `src/cold_mutex.rs`     | Cold path mutex: host `Mutex` ຫຼື bare-metal single-byte spinlock.      |
 | `src/portable.rs`       | Panic convergence, ref count overflow termination ແລະ yield fallback.             |
 | `src/waker.rs`          | ຕາຕະລາງການປຸກສອງເສັ້ນທາງ ໂຕປຸກແບບຢືມ ແລະ ກ່ອງຈົດໝາຍເຂົ້າ ticket ຂ້າມແກນ。                  |
-| `src/queue.rs`          | ວົງແຫວນພ້ອມເຮັດວຽກ ລາຍການເຊື່ອມໂຍງສ່ວນລົ້ນ ງົບປະມານຮ່ວມມື ແລະ ບໍລິບົດແກນ。                 |
-| `src/timer.rs`          | ວົງລໍ້ເວລາ primitive ສຳລັບ sleep ແລະ timeout ການຈັດເວລາເປັນໄລຍະ ແລະ hook ກູ້ຄືນ。          |
+| `src/queue/`            | ວົງຈອນພ້ອມ, ລາຍຊື່ແປດເກີນ, ງົບປະມານການເຮັດວຽກຮ່ວມ ແລະ ເວົ້ວເບື້ອງແກນ.             |
+| `src/timer/`            | ວັງຈອນເວລາ, ສາມັດພັກຜ່ອນ ແລະ ເວລາຜ່ານ, ການຕັ້ງເວລາຮອບດ່ອນ ແລະ ແຖບກຳຈັດ.       |
 | `src/blocking.rs`       | On-demand create, idle-exit blocking thread pool (`std` ອັນດັ້ງດຽວ).       |
-| `src/exec.rs`           | ລູບ Executor ໂມງລະບົບ ແລະ ລຳດັບການປິດ。                                                    |
+| `src/exec/`             | ວົງຈອນເຄື່ອງຕັ້ງ, ໂມງລະບົບ ແລະ ຕຳລະການປິດລົງ.                   |
 | `src/join.rs`           | handle ສຳລັບ join ວຽກ ແລະ ສ່ວນຂະຫຍາຍຜົນລັບ。                                               |
 | `src/comb.rs`           | Zero-allocation `join`, `try_join`, `select` ແລະ `Either`. |
 | `src/error.rs`          | ສາເຫດທີ່ວຽກລົ້ມເຫຼວ。                                                                      |
@@ -235,3 +239,7 @@ fn main() -> io::Result<()> {
 ກ່ອງຈົດໝາຍເຂົ້າຂອງແຕ່ລະບໍລິບົດແກນຖືກລົງທະບຽນໃນ registry ແບບແບ່ງ shard ດ້ວຍເທຣດເຈົ້າຂອງແລະເລກໝາຍບໍລິບົດ ວຽກຈະດຶງ handle ຝັ່ງຜູ້ຜະລິດຕາມເລກໝາຍກໍຕໍ່ເມື່ອ ticket ຖືກສົ່ງກັບຄືນ ກ່ອງຈົດໝາຍເຂົ້າຈະຖືກຍົກເລີກການລົງທະບຽນກໍຕໍ່ເມື່ອປິດ ticket ທີ່ມາຊ້າຈະຖືກປ່ອຍຢູ່ບ່ອນນັ້ນໂດຍຝັ່ງຜູ້ສົ່ງ。
 
 `ExecError` ແຍກ task cancel, task panic, ຕາດ missing executor ແລະ executor ຖືກປິດ; ຢູ່ `std` ຈະ convert ເປັນ `std::io::Error`, ຢູ່ bare-metal ຈະ convert ເປັນ `hio_trait::IoError`, ແລະ ຂຶ້ນ reason ຕັ້ງໄວ້ໃນ raw system code field, `JoinResultExt` ຈຶ່ງຍັງສາມາດແຍກ cancel ກັບ panic ໄດ້. `TaskWakeRef` ຄົງເປັນ zero-atomic handle ຄວາມຍາວ 8 ບາຍ, `TaskHdr` ຄົງ 56 ບາຍ, ທັງສອງຖືກ pin ໂດຍ `assert_size!` ໃນ compile time.
+
+## ລາຍລະອຽດການປະເມີນປະສິດທິພາບ
+
+${ ./bench/detail.md }

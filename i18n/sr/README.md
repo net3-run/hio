@@ -6,17 +6,17 @@ Svako izvršno jezgro nezavisno pokreće privatnu petlju događaja i memorijski 
 
 ## Бенчмарк перформанси
 
-11 pravih strojeva nativno kompajlirano, poredjenje sa `tokio`, `smol`, `compio`, `monoio` i raznim kanalima, redovima i bajtnim bafer bibliotekama na istim strojevima, pokriveni su Linux (x86_64, aarch64), macOS i Windows, ukupno 103 porediva scenarija. Geometrijska sredina ubrzanja za sve scenarije iznosi ×1.3 (veće od 1 znači da je hio brže):
+Nativno kompajliranje na 11 pravim mašinama; upoređenje na istoj mašini sa `tokio`, `smol`, `compio`, `monoio` i raznim bibliotekama za kanale, redove i baferove bajtova. Pokriveno Linuxom (x86_64, aarch64), macOS i Windowsom, ukupno 103 uporediva scenarija. Geometrijska srednja vrednost ubrzanja za sve scenarije iznosi ×1.4 (veće od 1 znači da je hio brži):
 
 | Platforma | Broj hostova | Geometrijska sredina ubrzanja |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinhronizacione primarne (×6.6), rešavanje domena (×4.4), tajmeri (×3.5), signali (×3) i spavanje zadataka (×2.7) su u prednosti; kanali (×0.8), echo mrežnih malih paketa i tabela slotova (×0.6) i dalje zaostaju, stavke za poboljšanje su zabeležene u [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategorizovani pregled, poređenje po scenariju i detalji po mašini vidi se u [izveštaju o proceni](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinhronizacione prvine (×6.6), rešavanje domena (×4.5), tajmeri (×3.7), signali (×3.1) i izvođenje zadataka (×2.8) vode; kanali (×0.9), mreža (×0.9), klijent za zahteve (×0.8) i tabela slotova (×0.6) i dalje zaostaju — stavke za poboljšanje zabeležene su u [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Sažetak po kategorijama, upoređenje po scenariju i detalji po mašinama dostupni su u [izveštaj o proceni](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Ključne karakteristike
 

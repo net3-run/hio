@@ -2,15 +2,15 @@
 //!
 //! Each end keeps its shared atomic cursor (`tail` for producer, `head` for
 //! consumer) and its local cursor + peer cache (`head_cached` / `tail_cached`)
-//! on separate L1 cache lines inside one 128B-padded half.
+//! on its own cache line.
 //! A hot publish is a single `Release` store (the release edge for the payload
 //! writes) and a hot probe is an `Acquire` load. The wake Dekker edge is closed
 //! asymmetrically instead of per message: a producer runs `light_barrier()`
 //! before it probes the wait state, while a waiter publishes its registration,
-//! runs `heavy_barrier()` and only then rechecks this queue. On Linux/Windows
-//! with the expedited membarrier registered, a steady-state message therefore
-//! carries no hardware StoreLoad fence; elsewhere `light_barrier` degrades to
-//! `fence(SeqCst)` and the hot probe keeps that hardware fence.
+//! runs `heavy_barrier()` and only then rechecks this queue. On targets with a
+//! free light half (membarrier, or ARMv8 RCsc ordering) a steady-state message
+//! therefore carries no hardware StoreLoad fence; elsewhere `light_barrier`
+//! degrades to `fence(SeqCst)` and the hot probe keeps that hardware fence.
 
 use alloc::{boxed::Box, vec::Vec};
 use core::{
@@ -30,47 +30,29 @@ struct SpscSlot<T> {
   val: UnsafeCell<MaybeUninit<T>>,
 }
 
-/// Thread-private cursor pair kept on its own 64-byte hardware line inside
-/// [`CursorHalf`].
+/// Thread-private cursor pair.
 ///
 /// The producer tracks `own = tail` and `peer = head_cached`; the consumer tracks
-/// `own = head` and `peer = tail_cached`. Placing a 56-byte gap before the
-/// published atomic word puts `local` and `shared` in different 64-byte L1
-/// lines inside a single 128-byte [`CachePad`], keeping `SpscRing` compact
-/// while preventing cross-core invalidation of the private cursors.
+/// `own = head` and `peer = tail_cached`. Only the owning side ever touches its
+/// pair, so it gets a cache line of its own ([`SpscRing`] wraps it in
+/// [`CachePad`]).
 #[derive(Clone, Copy)]
 struct LocalCursor {
   own: u32,
   peer: u32,
 }
 
-#[repr(C)]
-struct CursorHalf {
-  local: UnsafeCell<LocalCursor>,
-  _pad: [u8; 56],
-  shared: AtomicU32,
-}
-
-impl CursorHalf {
-  #[inline]
-  const fn new() -> Self {
-    Self {
-      local: UnsafeCell::new(LocalCursor { own: 0, peer: 0 }),
-      _pad: [0; 56],
-      shared: AtomicU32::new(0),
-    }
-  }
-}
-
 /// Bounded wait-free SPSC ring in index order with exact capacity.
 ///
-/// Slots hold no atomics at all: the producer owns `prod` (its private
-/// `{ tail, head_cached }` plus the published `tail`) and the consumer owns
-/// `cons` (its private `{ head, tail_cached }` plus the published `head`).
-/// Separating the private cursors and the published cursor onto disjoint
-/// 64-byte hardware lines inside each 128-byte [`CachePad`] keeps the hot path
-/// off the remote shared word. Tickets skip the unused tail of the slot array
-/// (`LapSkip`).
+/// Slots hold no atomics at all: the producer owns `prod_local` (its private
+/// `{ tail, head_cached }`) and publishes `prod_shared`, while the consumer owns
+/// `cons_local` (its private `{ head, tail_cached }`) and publishes
+/// `cons_shared`. Each of those four words sits on its own [`CachePad`] line:
+/// Apple silicon shares one 128-byte line between two 64-byte-aligned words, and
+/// the x86 spatial prefetcher pulls the sibling line of any line it touches, so
+/// a published cursor next to a private one would otherwise invalidate the
+/// owner's private line on every peer probe. Tickets skip the unused tail of the
+/// slot array (`LapSkip`).
 ///
 /// # Concurrency contract
 ///
@@ -83,14 +65,19 @@ pub struct SpscRing<T> {
   slot_li: Box<[SpscSlot<T>]>,
   /// Exact capacity and the ticket arithmetic of the slot array.
   lap: LapSkip,
-  /// Producer-owned cursor half (`local` on first 64B line, published `tail` on second).
-  prod: CachePad<CursorHalf>,
-  /// Consumer-owned cursor half (`local` on first 64B line, published `head` on second).
-  cons: CachePad<CursorHalf>,
+  /// Producer-private cursors, never read or written by the consumer.
+  prod_local: CachePad<UnsafeCell<LocalCursor>>,
+  /// Published producer tail, read by the consumer's probes.
+  prod_shared: CachePad<AtomicU32>,
+  /// Consumer-private cursors, never read or written by the producer.
+  cons_local: CachePad<UnsafeCell<LocalCursor>>,
+  /// Published consumer head, read by the producer's free-space probes.
+  cons_shared: CachePad<AtomicU32>,
 }
 
-// SAFETY: only one producer touches `prod` and unconsumed slots while only one
-// consumer touches `cons` and ready slots; `T: Send` transfers cleanly.
+// SAFETY: only one producer touches `prod_local` / `prod_shared` and unconsumed
+// slots while only one consumer touches `cons_local` / `cons_shared` and ready
+// slots; `T: Send` transfers cleanly.
 unsafe impl<T: Send> Send for SpscRing<T> {}
 // SAFETY: `Sync` holds only under the single-producer/single-consumer contract
 // documented on the type; `T: Send` then transfers ownership cleanly.
@@ -115,8 +102,10 @@ impl<T> SpscRing<T> {
     Self {
       slot_li: slot_li.into_boxed_slice(),
       lap,
-      prod: CachePad::new(CursorHalf::new()),
-      cons: CachePad::new(CursorHalf::new()),
+      prod_local: CachePad::new(UnsafeCell::new(LocalCursor { own: 0, peer: 0 })),
+      prod_shared: CachePad::new(AtomicU32::new(0)),
+      cons_local: CachePad::new(UnsafeCell::new(LocalCursor { own: 0, peer: 0 })),
+      cons_shared: CachePad::new(AtomicU32::new(0)),
     }
   }
 
@@ -152,8 +141,8 @@ impl<T> SpscRing<T> {
     if want == 0 {
       return 0;
     }
-    // SAFETY: SPSC contract gives the single producer exclusive access to `prod.local`.
-    let cur = unsafe { *self.prod.local.get() };
+    // SAFETY: SPSC contract gives the single producer exclusive access to `prod_local`.
+    let cur = unsafe { *self.prod_local.get() };
     let tail = cur.own;
     let cap = self.lap.cap() as usize;
     // Only the consumer frees slots, so a free run counted here can only grow
@@ -162,13 +151,13 @@ impl<T> SpscRing<T> {
     let mut free = cap.saturating_sub(self.occupancy(head, tail));
     if free < want {
       // `Acquire`: pairs with the consumer's `Release` free-space publish.
-      head = self.cons.shared.load(Ordering::Acquire);
+      head = self.cons_shared.load(Ordering::Acquire);
       free = cap.saturating_sub(self.occupancy(head, tail));
     }
     let to_push = free.min(want);
     if to_push == 0 {
-      // SAFETY: single producer owns `prod.local`.
-      unsafe { (*self.prod.local.get()).peer = head };
+      // SAFETY: single producer owns `prod_local`.
+      unsafe { (*self.prod_local.get()).peer = head };
       return 0;
     }
     let mut ticket = tail;
@@ -177,16 +166,16 @@ impl<T> SpscRing<T> {
       unsafe { (*self.slot(ticket).val.get()).as_mut_ptr().write(item) };
       ticket = self.next(ticket);
     }
-    // SAFETY: single producer owns `prod.local` (never held across `src_li.drain`).
+    // SAFETY: single producer owns `prod_local` (never held across `src_li.drain`).
     unsafe {
-      *self.prod.local.get() = LocalCursor {
+      *self.prod_local.get() = LocalCursor {
         own: ticket,
         peer: head,
       };
     }
     // `Release`: publishes both the payload writes and the new tail ticket; the
     // caller's `light_barrier` closes the wake edge before its wait-state probe.
-    self.prod.shared.store(ticket, Ordering::Release);
+    self.prod_shared.store(ticket, Ordering::Release);
     to_push
   }
 
@@ -211,13 +200,13 @@ impl<T> SpscRing<T> {
     if max_cnt == 0 {
       return 0;
     }
-    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons.local`.
-    let cur = unsafe { *self.cons.local.get() };
+    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons_local`.
+    let cur = unsafe { *self.cons_local.get() };
     let head = cur.own;
     let mut tail_cached = cur.peer;
     if tail_cached == head {
       // The cached view says empty: refresh it once from the producer.
-      let tail = self.prod.shared.load(Ordering::Acquire);
+      let tail = self.prod_shared.load(Ordering::Acquire);
       if tail == head {
         return 0;
       }
@@ -237,15 +226,15 @@ impl<T> SpscRing<T> {
       out_li.push(map(val));
       ticket = self.next(ticket);
     }
-    // SAFETY: single consumer owns `cons.local` (never held across `out_li.reserve` or `map`).
+    // SAFETY: single consumer owns `cons_local` (never held across `out_li.reserve` or `map`).
     unsafe {
-      *self.cons.local.get() = LocalCursor {
+      *self.cons_local.get() = LocalCursor {
         own: ticket,
         peer: tail_cached,
       };
     }
     // `Release`: publishes the reads above as free space to the producer.
-    self.cons.shared.store(ticket, Ordering::Release);
+    self.cons_shared.store(ticket, Ordering::Release);
     pop_cnt
   }
 }
@@ -256,8 +245,8 @@ impl<T> RawQueue for SpscRing<T> {
 
   #[inline]
   unsafe fn try_push_ptr(&self, src: *const T) -> bool {
-    // SAFETY: SPSC contract gives the single producer exclusive access to `prod.local`.
-    let cur = unsafe { *self.prod.local.get() };
+    // SAFETY: SPSC contract gives the single producer exclusive access to `prod_local`.
+    let cur = unsafe { *self.prod_local.get() };
     let tail = cur.own;
     let mut head = cur.peer;
     let span = self.lap.lap_span() as u32;
@@ -265,7 +254,7 @@ impl<T> RawQueue for SpscRing<T> {
       // The cached head may trail the consumer: refresh it once before refusing.
       // `Acquire` pairs with the consumer's `Release` free-space publish; the
       // sender-side wake edge is closed by the caller's `light_barrier`.
-      head = self.cons.shared.load(Ordering::Acquire);
+      head = self.cons_shared.load(Ordering::Acquire);
       if head.wrapping_add(span) == tail {
         return false;
       }
@@ -276,28 +265,28 @@ impl<T> RawQueue for SpscRing<T> {
       ptr::copy_nonoverlapping(src, (*self.slot(tail).val.get()).as_mut_ptr(), 1);
     }
     let next = self.next(tail);
-    // SAFETY: single producer owns `prod.local`.
+    // SAFETY: single producer owns `prod_local`.
     unsafe {
-      *self.prod.local.get() = LocalCursor {
+      *self.prod_local.get() = LocalCursor {
         own: next,
         peer: head,
       };
     }
     // `Release`: publishes the payload write above; the caller's
     // `light_barrier` closes the wake edge before its wait-state probe.
-    self.prod.shared.store(next, Ordering::Release);
+    self.prod_shared.store(next, Ordering::Release);
     true
   }
 
   #[inline]
   fn try_pop(&self) -> Option<T> {
-    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons.local`.
-    let cur = unsafe { *self.cons.local.get() };
+    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons_local`.
+    let cur = unsafe { *self.cons_local.get() };
     let head = cur.own;
     let mut tail_cached = cur.peer;
     if tail_cached == head {
       // The cached view says empty: refresh it once from the producer.
-      let tail = self.prod.shared.load(Ordering::Acquire);
+      let tail = self.prod_shared.load(Ordering::Acquire);
       if tail == head {
         return None;
       }
@@ -307,23 +296,23 @@ impl<T> RawQueue for SpscRing<T> {
     // this single consumer reads it exactly once.
     let val = unsafe { (*self.slot(head).val.get()).assume_init_read() };
     let next = self.next(head);
-    // SAFETY: single consumer owns `cons.local`.
+    // SAFETY: single consumer owns `cons_local`.
     unsafe {
-      *self.cons.local.get() = LocalCursor {
+      *self.cons_local.get() = LocalCursor {
         own: next,
         peer: tail_cached,
       };
     }
     // `Release`: publishes the read above as free space to the producer.
-    self.cons.shared.store(next, Ordering::Release);
+    self.cons_shared.store(next, Ordering::Release);
     Some(val)
   }
 
   #[inline]
   fn try_pop_cached(&self) -> Option<T> {
     // A cached-empty view returns without reading the producer-owned line.
-    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons.local`.
-    let cur = unsafe { *self.cons.local.get() };
+    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons_local`.
+    let cur = unsafe { *self.cons_local.get() };
     let head = cur.own;
     let tail_cached = cur.peer;
     if tail_cached == head {
@@ -333,14 +322,14 @@ impl<T> RawQueue for SpscRing<T> {
     // this single consumer reads it exactly once.
     let val = unsafe { (*self.slot(head).val.get()).assume_init_read() };
     let next = self.next(head);
-    // SAFETY: single consumer owns `cons.local`.
+    // SAFETY: single consumer owns `cons_local`.
     unsafe {
-      *self.cons.local.get() = LocalCursor {
+      *self.cons_local.get() = LocalCursor {
         own: next,
         peer: tail_cached,
       };
     }
-    self.cons.shared.store(next, Ordering::Release);
+    self.cons_shared.store(next, Ordering::Release);
     Some(val)
   }
 
@@ -350,9 +339,9 @@ impl<T> RawQueue for SpscRing<T> {
   /// `heavy_barrier()`, so a publish that raced the registration is visible.
   #[inline]
   fn try_pop_final(&self) -> Option<T> {
-    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons.local`.
-    let head = unsafe { (*self.cons.local.get()).own };
-    let tail = self.prod.shared.load(Ordering::Acquire);
+    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons_local`.
+    let head = unsafe { (*self.cons_local.get()).own };
+    let tail = self.prod_shared.load(Ordering::Acquire);
     if tail == head {
       return None;
     }
@@ -360,21 +349,21 @@ impl<T> RawQueue for SpscRing<T> {
     // this single consumer reads it exactly once.
     let val = unsafe { (*self.slot(head).val.get()).assume_init_read() };
     let next = self.next(head);
-    // SAFETY: single consumer owns `cons.local`.
+    // SAFETY: single consumer owns `cons_local`.
     unsafe {
-      *self.cons.local.get() = LocalCursor {
+      *self.cons_local.get() = LocalCursor {
         own: next,
         peer: tail,
       };
     }
-    self.cons.shared.store(next, Ordering::Release);
+    self.cons_shared.store(next, Ordering::Release);
     Some(val)
   }
 
   #[inline]
   fn len(&self) -> usize {
-    let head = self.cons.shared.load(Ordering::Acquire);
-    let tail = self.prod.shared.load(Ordering::Acquire);
+    let head = self.cons_shared.load(Ordering::Acquire);
+    let tail = self.prod_shared.load(Ordering::Acquire);
     self.occupancy(head, tail)
   }
 
@@ -387,7 +376,7 @@ impl<T> RawQueue for SpscRing<T> {
   /// and `heavy_barrier`; the `Acquire` loads then observe any racing publish.
   #[inline]
   fn is_empty(&self) -> bool {
-    self.cons.shared.load(Ordering::Acquire) == self.prod.shared.load(Ordering::Acquire)
+    self.cons_shared.load(Ordering::Acquire) == self.prod_shared.load(Ordering::Acquire)
   }
 
   /// Cold fullness probe a parked sender runs after its wait registration and
@@ -395,8 +384,8 @@ impl<T> RawQueue for SpscRing<T> {
   /// publish.
   #[inline]
   fn is_full(&self) -> bool {
-    let head = self.cons.shared.load(Ordering::Acquire);
-    let tail = self.prod.shared.load(Ordering::Acquire);
+    let head = self.cons_shared.load(Ordering::Acquire);
+    let tail = self.prod_shared.load(Ordering::Acquire);
     self.occupancy(head, tail) >= self.lap.cap() as usize
   }
 }
@@ -408,17 +397,17 @@ impl<T> RawSelectQueue for SpscRing<T> {
   /// Claims the head without consuming it, which a selector confirms before reading.
   #[inline]
   fn try_select(&self) -> Option<Self::Token> {
-    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons.local`.
-    let cur = unsafe { *self.cons.local.get() };
+    // SAFETY: SPSC contract gives the single consumer exclusive access to `cons_local`.
+    let cur = unsafe { *self.cons_local.get() };
     let head = cur.own;
     if cur.peer == head {
       // The cached view says empty: refresh it once from the producer.
-      let tail = self.prod.shared.load(Ordering::Acquire);
+      let tail = self.prod_shared.load(Ordering::Acquire);
       if tail == head {
         return None;
       }
-      // SAFETY: single consumer owns `cons.local`.
-      unsafe { (*self.cons.local.get()).peer = tail };
+      // SAFETY: single consumer owns `cons_local`.
+      unsafe { (*self.cons_local.get()).peer = tail };
     }
     Some(u64::from(head))
   }
@@ -426,28 +415,28 @@ impl<T> RawSelectQueue for SpscRing<T> {
   #[inline]
   unsafe fn read_token(&self, token: Self::Token) -> T {
     let head = token as u32;
-    // SAFETY: `try_select` updated `cons.local.peer` and only this consumer owns `cons.local`.
-    let tail_cached = unsafe { (*self.cons.local.get()).peer };
+    // SAFETY: `try_select` updated `cons.local.peer` and only this consumer owns `cons_local`.
+    let tail_cached = unsafe { (*self.cons_local.get()).peer };
     // SAFETY: caller guarantees `token` was won via `try_select` and consumed once.
     let val = unsafe { (*self.slot(head).val.get()).assume_init_read() };
     let next = self.next(head);
-    // SAFETY: single consumer owns `cons.local`.
+    // SAFETY: single consumer owns `cons_local`.
     unsafe {
-      *self.cons.local.get() = LocalCursor {
+      *self.cons_local.get() = LocalCursor {
         own: next,
         peer: tail_cached,
       };
     }
     // `Release`: publishes the read above as free space to the producer.
-    self.cons.shared.store(next, Ordering::Release);
+    self.cons_shared.store(next, Ordering::Release);
     val
   }
 }
 
 impl<T> Drop for SpscRing<T> {
   fn drop(&mut self) {
-    let tail = *self.prod.shared.get_mut();
-    let mut ticket = *self.cons.shared.get_mut();
+    let tail = *self.prod_shared.get_mut();
+    let mut ticket = *self.cons_shared.get_mut();
     // Every ticket in `[head, tail)` was published, so all of them hold live items.
     while ticket != tail {
       // SAFETY: `ticket` walks live tickets below `tail`, so its index stays in bounds.

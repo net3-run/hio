@@ -13,7 +13,7 @@ use std::{
   time::Instant,
 };
 
-use hio_queue::{Backoff, RawQueue};
+use hio_queue::{Backoff, BackoffCfg, RawQueue};
 
 #[cfg(feature = "rt")]
 use crate::rt::{TrimSpare, register_shared_reclaim};
@@ -77,6 +77,16 @@ pub(crate) fn send_shared<F: Flavor>(
     }
     Err(v) => item = v,
   }
+  send_slow(shared, item, deadline)
+}
+
+#[cold]
+#[inline(never)]
+fn send_slow<F: Flavor>(
+  shared: &ChanShared<F>,
+  mut item: F::Item,
+  deadline: Option<Instant>,
+) -> Result<(), SendTimeoutErr<F::Item>> {
   if shared.is_tx_closed() {
     return Err(SendTimeoutErr::Closed(item));
   }
@@ -86,10 +96,30 @@ pub(crate) fn send_shared<F: Flavor>(
     return Err(SendTimeoutErr::Timeout(item));
   }
 
+  /// Minimum bounded ring capacity that switches slow blocking senders to pure
+  /// yields instead of pausing locally, keeping multiplex producers out of
+  /// kernel futex sleep between consumer bursts.
+  const WIDE_ROTATE_MIN_CAP: usize = 20;
+  /// Extra yield steps added when slow senders bypass local pause spins.
+  const WIDE_ROTATE_YIELD_EXTRA: u32 = 50;
+
   let node = BlockNode::new();
   // Capture the channel's construction-time config once: the wake rounds below
   // must not re-read the process-wide configuration word each time.
-  let mut backoff = Backoff::with_cfg(shared.backoff_cfg());
+  let base_cfg = shared.backoff_cfg();
+  let cfg = if F::Queue::IS_BOUNDED
+    && base_cfg.spin_limit > 0
+    && shared.cap().is_some_and(|c| c > WIDE_ROTATE_MIN_CAP)
+  {
+    let yield_cnt = base_cfg
+      .yield_limit
+      .saturating_sub(base_cfg.spin_limit)
+      .saturating_add(WIDE_ROTATE_YIELD_EXTRA);
+    BackoffCfg::new(0, yield_cnt)
+  } else {
+    base_cfg
+  };
+  let mut backoff = Backoff::with_cfg(cfg);
   loop {
     // Every round spins first, also after a wake that lost the freed slot to
     // a spinning peer, so a lost race costs a few pauses instead of a re-park.
@@ -98,6 +128,11 @@ pub(crate) fn send_shared<F: Flavor>(
       backoff.snooze();
       if shared.is_tx_closed() {
         return Err(SendTimeoutErr::Closed(item));
+      }
+      if let Some(dl) = deadline
+        && Instant::now() >= dl
+      {
+        return Err(SendTimeoutErr::Timeout(item));
       }
       match shared.inner.queue().try_push(item) {
         Ok(()) => {

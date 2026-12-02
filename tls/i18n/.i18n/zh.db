@@ -11616,3 +11616,169 @@ e500XZunaFYPJOKacpxlLg | tls/echo_4k | hio | 123,056.8 | tokio-rustls | 125,258.
 I9b7VRc1znQLKwk6ebUF7A | tls/handshake_full | hio | 1,401,972.7 | tokio-rustls | 1,386,366.7 | 1 |
 rfaRuS4K02cd6HRiUEa36g | tls/handshake_resume | hio | 1,402,572 | tokio-rustls | 1,399,730.3 | 1 |
 O68ZY1Q5heuGD-LCvRFKGQ | tls/pipe_64k | hio | 82,230,700 | tokio-rustls | 71,520,300 | 0.9 |
+$mRoSyag40giUideH_npi1Q
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+2G3OMuw5oWMsatljdVYQXw | tls/echo_4k | hio | 90,228.1 | tokio-rustls | 108,440.9 | 1.2 |
+bSmbIBMr_ZdVi91ElrZO-w | tls/handshake_full | hio | 798,471.1 | tokio-rustls | 778,372.7 | 1 |
+tFcMeC-LHEhARjFWoti7eA | tls/handshake_resume | hio | 806,593.6 | tokio-rustls | 809,573 | 1 |
+UVOp7HueHEwtArNCaKVv0A | tls/pipe_64k | hio | 20,406,139 | tokio-rustls | 23,808,540 | 1.2 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+eEhSQNEE4gDzM5ulmASLug | tls/echo_4k | hio | 59,367.9 | tokio-rustls | 53,666.4 | 0.9 |
+8dKPjl0VSV3IPk11mjVD4w | tls/handshake_full | hio | 588,575.8 | tokio-rustls | 525,741.3 | 0.9 |
+-rRdcyIIyrZjMizT2TT38g | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
+LYbYE53qSB9QLe-8etYHYQ | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+_DFz61tiOVzr5VDb4F6V1w | tls/echo_4k | hio | 749,202.7 | tokio-rustls | 656,781.1 | 0.9 |
+xss2HgIsWJNuBrHVuyyiSw | tls/handshake_full | hio | 3,957,177.1 | tokio-rustls | 1,748,752.6 | 0.4 |
+D_sGQBSUJorondVQ8x8sHw | tls/handshake_resume | hio | 3,187,223 | tokio-rustls | 3,995,842.6 | 1.3 |
+gQ2h_XPIU0ZEw28-HpNtrw | tls/pipe_64k | hio | 35,154,373 | tokio-rustls | 24,160,238 | 0.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+66tm25cISuZlMHoE-3z_0Q | tls/echo_4k | hio | 44,200.6 | tokio-rustls | 50,293.2 | 1.1 |
+9T4GRBoR6dDd4QBtjpWJ-A | tls/handshake_full | hio | 528,252.4 | tokio-rustls | 517,639.5 | 1 |
+pkgy2ByCULwR504WP6FhRA | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
+nMSqd3UfRjf7j2cfKi_Mbw | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+uawfK1alehRuh1EGdZSRJg | tls/echo_4k | hio | 62,845.3 | tokio-rustls | 56,736.7 | 0.9 |
+moSXMY0aOhF4-LxQLq4BqQ | tls/handshake_full | hio | 557,864.3 | tokio-rustls | 540,023.2 | 1 |
+kemhMYJyBXAf7IUDaA16xw | tls/handshake_resume | hio | 604,240.3 | tokio-rustls | 519,854.8 | 0.9 |
+K1jFItP4qMTNit9RruFYnQ | tls/pipe_64k | hio | 13,587,944 | tokio-rustls | 13,588,937 | 1 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+ZZUKgjobAS2CC6Scj45PFg | tls/echo_4k | hio | 170,851.3 | tokio-rustls | 150,833.4 | 0.9 |
+4GEe0NioaZATldfyivPpoQ | tls/handshake_full | hio | 1,598,950.2 | tokio-rustls | 1,716,777.4 | 1.1 |
+LUF2Ml3ng1LOKZueVRBKiA | tls/handshake_resume | hio | 1,711,472.1 | tokio-rustls | 1,717,824.6 | 1 |
+WixyYcillCXnWLRGOG9QuQ | tls/pipe_64k | hio | 39,441,104 | tokio-rustls | 18,702,289 | 0.5 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
+8iAaoXoBuWXMaMLAJApYQQ 事件反应器：epoll。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+cKJa4ZMtznFGzYF_Ta6RIw | tls/echo_4k | hio | 197,887.1 | tokio-rustls | 205,992.5 | 1 |
+g4RpDof9xydOKLqNYJAkCw | tls/handshake_full | hio | 3,085,408 | tokio-rustls | 2,808,626.3 | 0.9 |
+oDLtGmxZEzBYdzgp23-CmQ | tls/handshake_resume | hio | 3,146,612.8 | tokio-rustls | 2,862,447.9 | 0.9 |
+NvU5H1fawogmoZVvkxEWbA | tls/pipe_64k | hio | 142,944,167 | tokio-rustls | 110,987,031 | 0.8 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+VZk7sJKJfn6IsV_aOdvU6g | tls/echo_4k | hio | 29,089.8 | tokio-rustls | 30,232.1 | 1 |
+LDXO1ku3gcgP3N8X7ESUeQ | tls/handshake_full | hio | 334,417.3 | tokio-rustls | 304,089.9 | 0.9 |
+i9pkTQ8CGqz2qvMpsHUH7A | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
+Din8Pxr0VnlOhvP86SjJvw | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+kKHg5r91KOjJ92yJOt4akQ | tls/echo_4k | hio | 24,412.7 | tokio-rustls | 25,502.3 | 1 |
+M3PZ5-BTz-etdXvU41VvUw | tls/handshake_full | hio | 326,980.6 | - | - | - |
+20UeXeqpd1vLV-mB-jHtuQ | tls/handshake_resume | hio | 336,729.7 | tokio-rustls | 300,772.7 | 0.9 |
+9MpyurVJcJnOQc7vN6cw3Q | tls/pipe_64k | hio | 6,222,500 | tokio-rustls | 6,852,667 | 1.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
+QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+xFH_j0xSofMEaLDB0pVdxQ | tls/echo_4k | hio | 56,765.1 | tokio-rustls | 88,028.2 | 1.6 |
+8syyXewl4n6Oj7BgMQYfUQ | tls/handshake_full | hio | 1,147,248.9 | tokio-rustls | 7,379,685.2 | 6.4 |
+gp1xl7cDAkFUlLIpwyn4bQ | tls/handshake_resume | hio | 759,556.3 | tokio-rustls | 6,644,015.8 | 8.7 |
+DLOSbsREdbMHwkqTbZH-yA | tls/pipe_64k | hio | 23,806,800 | tokio-rustls | 16,812,100 | 0.7 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
+QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+e500XZunaFYPJOKacpxlLg | tls/echo_4k | hio | 123,056.8 | tokio-rustls | 125,258.2 | 1 |
+I9b7VRc1znQLKwk6ebUF7A | tls/handshake_full | hio | 1,401,972.7 | tokio-rustls | 1,386,366.7 | 1 |
+rfaRuS4K02cd6HRiUEa36g | tls/handshake_resume | hio | 1,402,572 | tokio-rustls | 1,399,730.3 | 1 |
+O68ZY1Q5heuGD-LCvRFKGQ | tls/pipe_64k | hio | 82,230,700 | tokio-rustls | 71,520,300 | 0.9 |
+@bench/detail.md/en/mRoSyag40giUideH_npi1Q
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+2G3OMuw5oWMsatljdVYQXw | tls/echo_4k | hio | 90,228.1 | tokio-rustls | 108,440.9 | 1.2 |
+bSmbIBMr_ZdVi91ElrZO-w | tls/handshake_full | hio | 798,471.1 | tokio-rustls | 778,372.7 | 1 |
+tFcMeC-LHEhARjFWoti7eA | tls/handshake_resume | hio | 806,593.6 | tokio-rustls | 809,573 | 1 |
+UVOp7HueHEwtArNCaKVv0A | tls/pipe_64k | hio | 20,406,139 | tokio-rustls | 23,808,540 | 1.2 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+eEhSQNEE4gDzM5ulmASLug | tls/echo_4k | hio | 59,367.9 | tokio-rustls | 53,666.4 | 0.9 |
+8dKPjl0VSV3IPk11mjVD4w | tls/handshake_full | hio | 588,575.8 | tokio-rustls | 525,741.3 | 0.9 |
+-rRdcyIIyrZjMizT2TT38g | tls/handshake_resume | hio | 552,346.1 | tokio-rustls | 518,828.4 | 0.9 |
+LYbYE53qSB9QLe-8etYHYQ | tls/pipe_64k | hio | 14,137,817 | tokio-rustls | 12,550,747 | 0.9 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+_DFz61tiOVzr5VDb4F6V1w | tls/echo_4k | hio | 749,202.7 | tokio-rustls | 656,781.1 | 0.9 |
+xss2HgIsWJNuBrHVuyyiSw | tls/handshake_full | hio | 3,957,177.1 | tokio-rustls | 1,748,752.6 | 0.4 |
+D_sGQBSUJorondVQ8x8sHw | tls/handshake_resume | hio | 3,187,223 | tokio-rustls | 3,995,842.6 | 1.3 |
+gQ2h_XPIU0ZEw28-HpNtrw | tls/pipe_64k | hio | 35,154,373 | tokio-rustls | 24,160,238 | 0.7 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+66tm25cISuZlMHoE-3z_0Q | tls/echo_4k | hio | 44,200.6 | tokio-rustls | 50,293.2 | 1.1 |
+9T4GRBoR6dDd4QBtjpWJ-A | tls/handshake_full | hio | 528,252.4 | tokio-rustls | 517,639.5 | 1 |
+pkgy2ByCULwR504WP6FhRA | tls/handshake_resume | hio | 529,629.6 | tokio-rustls | 543,826 | 1 |
+nMSqd3UfRjf7j2cfKi_Mbw | tls/pipe_64k | hio | 16,205,816 | tokio-rustls | 221,284,843 | 13.7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+uawfK1alehRuh1EGdZSRJg | tls/echo_4k | hio | 62,845.3 | tokio-rustls | 56,736.7 | 0.9 |
+moSXMY0aOhF4-LxQLq4BqQ | tls/handshake_full | hio | 557,864.3 | tokio-rustls | 540,023.2 | 1 |
+kemhMYJyBXAf7IUDaA16xw | tls/handshake_resume | hio | 604,240.3 | tokio-rustls | 519,854.8 | 0.9 |
+K1jFItP4qMTNit9RruFYnQ | tls/pipe_64k | hio | 13,587,944 | tokio-rustls | 13,588,937 | 1 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+ZZUKgjobAS2CC6Scj45PFg | tls/echo_4k | hio | 170,851.3 | tokio-rustls | 150,833.4 | 0.9 |
+4GEe0NioaZATldfyivPpoQ | tls/handshake_full | hio | 1,598,950.2 | tokio-rustls | 1,716,777.4 | 1.1 |
+LUF2Ml3ng1LOKZueVRBKiA | tls/handshake_resume | hio | 1,711,472.1 | tokio-rustls | 1,717,824.6 | 1 |
+WixyYcillCXnWLRGOG9QuQ | tls/pipe_64k | hio | 39,441,104 | tokio-rustls | 18,702,289 | 0.5 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
+8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+cKJa4ZMtznFGzYF_Ta6RIw | tls/echo_4k | hio | 197,887.1 | tokio-rustls | 205,992.5 | 1 |
+g4RpDof9xydOKLqNYJAkCw | tls/handshake_full | hio | 3,085,408 | tokio-rustls | 2,808,626.3 | 0.9 |
+oDLtGmxZEzBYdzgp23-CmQ | tls/handshake_resume | hio | 3,146,612.8 | tokio-rustls | 2,862,447.9 | 0.9 |
+NvU5H1fawogmoZVvkxEWbA | tls/pipe_64k | hio | 142,944,167 | tokio-rustls | 110,987,031 | 0.8 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+VZk7sJKJfn6IsV_aOdvU6g | tls/echo_4k | hio | 29,089.8 | tokio-rustls | 30,232.1 | 1 |
+LDXO1ku3gcgP3N8X7ESUeQ | tls/handshake_full | hio | 334,417.3 | tokio-rustls | 304,089.9 | 0.9 |
+i9pkTQ8CGqz2qvMpsHUH7A | tls/handshake_resume | hio | 326,777.5 | tokio-rustls | 296,811.4 | 0.9 |
+Din8Pxr0VnlOhvP86SjJvw | tls/pipe_64k | hio | 6,866,000 | tokio-rustls | 6,257,417 | 0.9 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+kKHg5r91KOjJ92yJOt4akQ | tls/echo_4k | hio | 24,412.7 | tokio-rustls | 25,502.3 | 1 |
+M3PZ5-BTz-etdXvU41VvUw | tls/handshake_full | hio | 326,980.6 | - | - | - |
+20UeXeqpd1vLV-mB-jHtuQ | tls/handshake_resume | hio | 336,729.7 | tokio-rustls | 300,772.7 | 0.9 |
+9MpyurVJcJnOQc7vN6cw3Q | tls/pipe_64k | hio | 6,222,500 | tokio-rustls | 6,852,667 | 1.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+xFH_j0xSofMEaLDB0pVdxQ | tls/echo_4k | hio | 56,765.1 | tokio-rustls | 88,028.2 | 1.6 |
+8syyXewl4n6Oj7BgMQYfUQ | tls/handshake_full | hio | 1,147,248.9 | tokio-rustls | 7,379,685.2 | 6.4 |
+gp1xl7cDAkFUlLIpwyn4bQ | tls/handshake_resume | hio | 759,556.3 | tokio-rustls | 6,644,015.8 | 8.7 |
+DLOSbsREdbMHwkqTbZH-yA | tls/pipe_64k | hio | 23,806,800 | tokio-rustls | 16,812,100 | 0.7 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
+e500XZunaFYPJOKacpxlLg | tls/echo_4k | hio | 123,056.8 | tokio-rustls | 125,258.2 | 1 |
+I9b7VRc1znQLKwk6ebUF7A | tls/handshake_full | hio | 1,401,972.7 | tokio-rustls | 1,386,366.7 | 1 |
+rfaRuS4K02cd6HRiUEa36g | tls/handshake_resume | hio | 1,402,572 | tokio-rustls | 1,399,730.3 | 1 |
+O68ZY1Q5heuGD-LCvRFKGQ | tls/pipe_64k | hio | 82,230,700 | tokio-rustls | 71,520,300 | 0.9 |

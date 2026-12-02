@@ -14,6 +14,10 @@ O `send_file` só inicia transferência no kernel quando ficheiro e soquete pert
 
 Todos os parâmetros de caminho possuem ciclo de vida independente. Caminhos locais de vida curta podem ser entregues diretamente a qualquer operação, sem necessidade de prolongar o empréstimo do driver.
 
+## Avaliação de desempenho
+
+${ ./bench.md }
+
 ## Funcionalidades principais
 
 - Driver como contexto: `OpenOpt::new(driver)` retém o driver, e `open` devolve diretamente um `File`; o `File` implementa simultaneamente `AsyncReadAtRent`, `AsyncWriteAtRent` e `AsDriverFile` — a leitura por deslocamento não avança o cursor, e vários leitores podem partilhar o mesmo manipulo.
@@ -179,3 +183,7 @@ Para ficheiros sem cache, use `DirectBufWriter`: um escritor via pool pode, na `
 ### Operações livres
 
 `read` lê o ficheiro inteiro; `write` sobrepõe o ficheiro inteiro; `metadata` lê os metadados do caminho; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` e `read_dir` correspondem a operações de diretório com o mesmo nome; `list_file_li` devolve apenas os nomes de ficheiros regulares no diretório.
+
+## Detalhes da avaliação de desempenho
+
+${ ./bench/detail.md }

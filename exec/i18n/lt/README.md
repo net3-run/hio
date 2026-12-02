@@ -4,6 +4,10 @@ hio vieno branduolio planavimo branduolys. Viena operacinės sistemos gyva užsi
 
 Aukštesniajam sluoksniui jis teikia tris galimybes: kurti ir pažadinti užduotis, pažadinti užduotis pagal terminus ir perduoti blokuojančius iškvietimus už branduolio esančioms gijoms. Užbaigimo įvykius pateikia iškvietėjo tvarkyklė, todėl tas pats branduolys gali veikti tiek su realios platformos tvarkykle, tiek su deterministiniu testavimo posistemiu, veikiančiu tik atmintyje.
 
+## Našumo vertinimas
+
+${ ./bench.md }
+
 ## Pagrindinės ypatybės
 
 - Šališkas nuorodų skaičiavimas: 56 baitų užduoties antraštėje savininko gijoje naudojamas įprastas skaitliukas, o nuotolinis skaičiavimas taikomas tik tarp branduolių klonuotiems pažadintuvams; vietiniai pažadinimai, klonavimas ir atlaisvinimas atliekami įprastais skaitymais ir rašymais.
@@ -25,16 +29,16 @@ Aukštesniajam sluoksniui jis teikia tris galimybes: kurti ir pažadinti užduot
 | Failas                  | Turinys                                                                                                   |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Paketo apžvalga ir viešos sąsajos eksportai.                                                              |
-| `src/task.rs`           | Užduoties antraštė, šališkas nuorodų skaičiavimas, būsenų automatas ir neapdorota užduoties rankenėlė.    |
+| `src/task/`             | Užduočių antraštės, poslinkio nuorodų skaičiavimas, būsenų mašina ir pirminiai užduočių rankenėliai.       |
 | `src/slab.rs`           | Kiekvieno branduolio dydžio lygių užduočių laido kašas, 16 KiB puslapio segmentai ir puslapio lygio surinkimas.  |
 | `src/tls.rs`            | Branduolio vietinės būsenos bendra laidojimo vieta, šeimininko gyvos vietinis ir švarios platformos laidojimo atšaukimas.   |
 | `src/cold_mutex.rs`     | Šalto keliu užraktas: šeimininko `Mutex` arba švari platforma vieno bito sukinio užraktas.      |
 | `src/portable.rs`       | Panikos surinkimas, reference skaičiaus perkrovos nutraukimas ir praleidimo atgal.             |
 | `src/waker.rs`          | Dviejų kelių pažadinimo lentelė, pasiskolintas pažadintuvas ir tarpbranduolinių kvitų gautųjų dėžutė.     |
-| `src/queue.rs`          | Pasiruošusiųjų žiedas, perpildymo sąrašas, kooperatyvinis biudžetas ir branduolio kontekstas.             |
-| `src/timer.rs`          | Laiko ratas, miego ir skirtojo laiko primityvai, periodinis laikmatis ir atgavimo kabliukas.              |
+| `src/queue/`            | Pasirengimo žiedas, perpildymo susietas sąrašas, bendradarbiavimo biudžas ir branduolio kontekstas.             |
+| `src/timer/`            | Laiko ratas, miego ir laiko trūkumo pirminiai vienetai, periodinis laikinimas ir atgavimo kabliukai.       |
 | `src/blocking.rs`       | Pagal poreikį sukuriamas, laisvo laiko išeinantys blokavimo gyvų baseinas (tik `std`).       |
-| `src/exec.rs`           | Vykdytojo ciklas, sistemos laikrodis ir išjungimo seka.                                                   |
+| `src/exec/`             | Vykdytojo ciklas, sistemos laikrodis ir išjungimo seka.                   |
 | `src/join.rs`           | Užduoties sujungimo rankenėlė ir rezultato plėtiniai.                                                     |
 | `src/comb.rs`           | Nuli priskirties `join`, `try_join`, `select` ir `Either`. |
 | `src/error.rs`          | Užduoties nesėkmės priežastys.                                                                            |
@@ -235,3 +239,7 @@ Blokavimo baseinas bendruoju yra „std" savybės po. „BlockingPool" pirmą da
 Kiekvieno branduolio konteksto gautųjų dėžutė registruojama segmentuotame registre pagal savininko giją ir konteksto numerį, o gamintojo rankenėlė pagal numerį paimama tik tada, kai užduotis grąžina kvitą. Išregistruojama tik uždarius gautųjų dėžutę, o pavėluotus kvitus siuntėjas atlaisvina vietoje.
 
 „ExecError" atskiria užduoties anulavimą, užduoties paniką, vykdytojo trūkumą ir uždarą vykdytoją; „std" aplinkoje konvertuojama į „std::io::Error", švariame platformoje – į „hio_trait::IoError", konkreti priežastis kodinama pirmtakinio sistemos kodo lauke, „JoinResultExt" todėl vis tiek gali atskirti anulavimą nuo panikos. „TaskWakeRef" išlaiko 8 baitų nulio atominių rankenėlę, „TaskHdr" išlaiko 56 baitus, abi kompiliavimo metu „assert_size!" įtvirtintos.
+
+## Našumo vertinimo detalės
+
+${ ./bench/detail.md }

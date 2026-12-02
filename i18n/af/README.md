@@ -6,17 +6,17 @@ Elke uitvoerkern loop onafhanklik 'n privaat gebeurtenisloop en geheuepoel; die 
 
 ## Prestasie-evaluering
 
-11 regte masjiene met inheems koppel, met `tokio`, `smol`, `compio`, `monoio` en verskeie kanale-, stak- en teevoerpufkistes op dieselfde masjien vergelyk, dek Linux (x86_64, aarch64), macOS en Windows, met 'n totaal van 103 vergelykbare scene. Die geometriese gemiddelde versnelling oor alle scene is ×1.3 (groter as 1 beteken hio is vinniger):
+11 regte toestelle, inheems gekompilleer, en op dieselfde masjien teen `tokio`, `smol`, `compio`, `monoio` en verskeie kanale-, kolm- en baitsbuffer-biblioteke vergeleke, wat Linux (x86_64, aarch64), macOS en Windows dek; in totaal 103 vergelykbare scenario's. Die meetkundige gemiddelde versnellingsverhouding oor alle scenario's bedra ×1.4 (groter as 1 dui aan dat hio vinniger is):
 
 | Platform | Aantal masjiene | Geometriese gem. versnelling |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinkrone primate (×6.6), domeinoplossing (×4.4), timers (×3.5), signale (×3) en taakopwekking (×2.7) lei; kanale (×0.8), netwerk-kleinpakket-echo en slotetabelle (×0.6) bly agter; verbeterings is opgeteken in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriesamevattings, per-sceen-vergelykings en per-masjien-ontploffings verskyn in die [toetsrapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinkronisasieprimitiewe (×6.6), domeinnaam-oplossing (×4.5), timers (×3.7), signale (×3.1) en taakspawning (×2.8) lei; kanale (×0.9), netwerk (×0.9), versoek-kliënt (×0.8) en slot-tabel (×0.6) bly agter; verbeterings word nagespor in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriewyse opsommings, per-scenario-vergelykings en per-toestel-ontledings verskyn in die [toetse-rapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kernkenmerke
 

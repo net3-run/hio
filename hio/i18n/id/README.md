@@ -1,6 +1,8 @@
 # hio
 
-Fasade runtime asinkron per thread per core. Aplikasi hanya bergantung pada satu crate ini; backend platform ditentukan secara statis pada saat kompilasi: Linux menggunakan io_uring atau epoll, macOS menggunakan kqueue, Windows menggunakan IOCP, bare-metal menggunakan completion ring yang disediakan oleh papan.
+Fasad runtime asinkron dengan satu thread per inti. Aplikasi hanya bergantung pada satu crate ini, dan backend platform dipilih secara statis saat kompilasi: Linux menggunakan io_uring atau epoll, macOS menggunakan kqueue, Windows menggunakan IOCP, dan bare metal menggunakan ring penyelesaian yang disediakan papan.
+
+Nama paket dan nama pustaka sama-sama `hio`. Simbol penghubung seperti grup penjadwalan, label jenis kanal, dan konversi kTLS ditandai `#[doc(hidden)]`; kontrak backend seperti `DriverCfg` dan `PollMode` kini diekspos melalui `hio::r#trait`, sedangkan permukaan publik mengacu pada modul-modul berikut.
 
 Setiap layer diaktifkan sesuai kebutuhan: jaringan (TCP/UDP/UDS), file, DNS, TLS, klien HTTP, sinyal, timer, penjadwalan lintas-core, dan channel. Tidak ada work stealing global, dan tidak ada state yang dibagikan lintas-core; setiap core memiliki driver, buffer pool, dan antrean task miliknya sendiri, dan kolaborasi lintas-core hanya melalui pesan dan wake-up.
 
@@ -8,7 +10,7 @@ Setiap layer diaktifkan sesuai kebutuhan: jaringan (TCP/UDP/UDS), file, DNS, TLS
 
 - Ketergantungan tunggal: aplikasi hanya menulis `use hio::...`, backend dan paket domain dirakit secara statis oleh fitur, pemilihan platform tidak turun ke setiap panggilan.
 - Eksklusif per-core: satu `Runtime` menggerakkan satu core, task tidak memerlukan `Send`, driver, buffer pool, dan antrean tidak melintasi thread.
-- Alias platform statis: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` diikat ke sistem target pada saat kompilasi; kode bisnis dimonomorfkan sesuai tersebut.
+- Alias platform statis: `PlatPlatform`, `PlatDriver`, dan `PlatTopo` terikat pada sistem target saat kompilasi, dan kode bisnis dimonomorfisasi berdasarkan alias tersebut; `PlatWake` adalah handle wake-up yang dikembalikan oleh `local_wake`.
 - Tingkat perangkat keras: `RuntimeBuilder` menurunkan kedalaman ring, mode tunggu, dan batas pool blocking berdasarkan preset dan deteksi perangkat keras; `Runtime::profile` melaporkan nilai yang benar-benar berlaku.
 - Entri dua mode: `Runtime::block_on` digerakkan secara manual, `#[hio::main]` dan `#[hio::test]` merakit entri single-core atau simetris multi-core pada waktu kompilasi.
 - Fitur ortogonal: jaringan, file, DNS, TLS, HTTP, sinyal, channel, dan mesh lintas-core masing-masing di-gate; layer yang tidak diaktifkan tidak masuk ke dalam graf dependensi.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` menyediakan:
 
 - `block_on`: menggerakkan satu future di thread saat ini, menginstal konteks driver aktif selama masuk.
-- `spawn` / `spawn_in`: mengantrekan task `!Send` ke grup penjadwalan core ini, mengembalikan `JoinHandle` yang dapat ditunggu.
+- `spawn` / `spawn_in`: mengantrekan tugas `!Send` ke grup penjadwalan inti ini dan mengembalikan `JoinHandle` yang dapat di-await; grup penjadwalan dan parameter penyetelan kuota tersedia di `hio::rt::tuning`.
 - `spawn_blocking`: menyerahkan closure blocking ke pool thread worker yang dimulai secara lazy di core ini.
 - `set_group_share` / `group_share`: menyesuaikan pangsa adil grup penjadwalan.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: membaca driver, kemampuan, tingkat, dan handle wake-up di core ini.
 - `current_driver` / `try_current_driver`: mengambil kembali driver core saat ini di dalam runtime.
+
+### Buffer tetap
+
+`hio::fs` mengekspos operasi baca/tulis buffer terdaftar yang telah diimplementasikan backend, sehingga pemanggil tidak perlu menyebutkan tipe `io_uring`:
+
+- `fixed_buf`: apakah driver saat ini mendukung buffer terdaftar tetap; `epoll`, `kqueue`, dan IOCP mengembalikan `false`, sedangkan bare metal tidak menyediakan kumpulan fasad ini.
+- `register_buf_li` / `unregister_buf_li`: mendaftarkan suatu wilayah memori yang berkesinambungan sebagai buffer tetap; selama terdaftar, wilayah memori ini tidak boleh dibebaskan atau direalokasi.
+
+Setelah pendaftaran, `read_at` / `write_at` biasa akan otomatis beralih ke `READ_FIXED` / `WRITE_FIXED` ketika seluruh buffer berada dalam suatu slot terdaftar, sedangkan buffer yang berada di luar slot tetap menggunakan jalur biasa. Transfer tetap tetap membawa kepemilikan buffer, dan ketika future dibatalkan, driver menyimpan buffer tersebut hingga operasi selesai, sehingga tidak diperlukan antarmuka pointer mentah tambahan. Penyebab umum kegagalan pendaftaran adalah batas memori terkunci kernel; dalam hal ini `fixed_buf` tetap `true`, dan pemanggil harus menentukan apakah pendaftaran akan dilanjutkan berdasarkan nilai kembalian `register_buf_li`. `unregister_buf_li` bersifat `unsafe`: semua transfer tetap harus selesai sebelum pembatalan pendaftaran.
 
 ### Multi-Core dan Entri Makro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ekspor Ulang Modul
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, dan `hio::tty` mengekspos tipe crate yang sesuai berdasarkan fitur. `hio::time` menyediakan `sleep`, `timeout`, dan `interval`; `hio::topo` menyediakan deteksi topologi, daftar core yang tersedia, dan pengikatan core.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, dan `hio::tty` mengekspos tipe dari crate terkait sesuai fitur yang diaktifkan. `hio::rt` menyediakan `Runtime`, `CoreCtx`, `run_each`, dan alias platform statis; submodule `tuning`-nya mengekspos penyetelan grup penjadwalan, preemption, dan status inti; `hio::r#trait` menyediakan kontrak backend seperti `DriverCfg`, `PollMode`, dan `SetupTier`. `hio::time` menyediakan `sleep`, `timeout`, dan `interval`; `hio::topo` menyediakan deteksi topologi, daftar inti yang tersedia, dan pengikatan ke inti.
 
 ## Gate Fitur
 

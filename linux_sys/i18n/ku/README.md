@@ -41,7 +41,7 @@ Armanca ne-Linux tenê modûla xeletiyê û `LinuxSysError` dibêje, hemû modû
 - `src/fs_bulk.rs`: lêzkirina `getdents64` ya bi karanîna pir û metadata ya `statx` (taybetmendiya `fs`).
 - `src/proc.rs`: çêkirina `fork`/`execve` ya bê-şer, lîsteya spakirina deskriptoran û radestkirina sînyalan (taybetmendiya `proc`).
 - `src/shm.rs`: danîn, kişandin û xêzkirina bîrxaniya hevbeş a mûhrkirî ya `memfd` (taybetmendiya `shm`).
-- `src/watch.rs`: guhdarîkirina pergalan bi `inotify`, hêdîna çûna pêvajo bi `pidfd` û maska lêzkirina deskriptora xav (taybetmendiya `watch`).
+- `src/watch.rs`: guhdarîkirina rêgezê ya `inotify`, li benda derketina pêvajoyê ya `pidfd` û maskeya pollkirinê ya deskrîptora xav (taybetmendiya `watch`); `drive_dir_watch`, `wait_proc_exit` û `wait_raw_fd` cudahiyên pêvajoya bendewariyê yên ku tenê di her du paşperdeyên Linux de mane kom dikin.
 - `src/mount.rs`: mûşekira `/proc/self/mountinfo`, cudahîkirina rêzkirî û guhdarîkirina barkirinê (taybetmendiya `watch`).
 
 ## Bikaranîn û Navber

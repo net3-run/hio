@@ -4,6 +4,10 @@ Navoka ajandeyî ya tena-kerne ya hio. Xêla pergala xebatan tena kerneya birîn
 
 Ji qereba serî ve sê tiştan pêşkêş dike: çêkirin û vexwendina kar, vexwendina kar li gorî dema dawî, û dayîna bîrînên girtî bo hilên derveyî kernek. Rûdawanên temamkirinê ji aliyê drîvera bi kar tîner ve têne birîn, lewma heman kernel hem li ser drîvera platforma rastîn kar dike, hem jî li ser paşxaneya ceribana diyarkirî ya tena bîran.
 
+## Nirxandina Performansê
+
+${ ./bench.md }
+
 ## Taybetmendiyên sereke
 
 - Hejmartina referansê ya şaşxwestî: Sereka karekî ya 56 bayê di hila bi kar tînerê de hejmarbûna asayî bikar tîne; tena vexwînerên klonkirî yên navberkern li ser hejmarbûna dûr diçin. Vexwandin, klonkirin û berdanîna cihê tena xwendin û nivîsandina asayî ne.
@@ -25,16 +29,16 @@ Ji qereba serî ve sê tiştan pêşkêş dike: çêkirin û vexwendina kar, vex
 | Pel                     | Naver                                                                                           |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Pêşkira serekeya pakêtê û derxistina rêjên giştî.                                               |
-| `src/task.rs`           | Sereka karekî, hejmartina referansê ya şaşxwestî, makîneya rewş û desteka karekî ya xwîl.       |
+| `src/task/`             | Serekên gotinê, hejmartina referansê ya şaşt, makîneya rewşê û destê gotinê xav.       |
 | `src/slab.rs`           | Hêdîya slotên karê bi kategoriya mezinahiyê ya her kerneyê, parçeyên rûpêjî yên 16 KiB û vegerandina asta rûpêjê.  |
 | `src/tls.rs`            | Navberekî yekgira ya şûnên rewşa navxweyî ya kerneyê, navxweyî xêla mêvan û vegerandina şûnên nakev.   |
 | `src/cold_mutex.rs`     | Rêya sar a lihevhatinê: `Mutex` a mêvan an qûlkê spînê yek-bayta nakev.      |
 | `src/portable.rs`       | Hevkirinê panîkê, qelsbûna zêdebûna hejmarandina referansê û vegerandina dûrxistina.             |
 | `src/waker.rs`          | Tabloya vexwandinê ya du-rêyî, vexwînerê bi berhevî û sandoka şîretên navberkern.               |
-| `src/queue.rs`          | Xeleka amadebûyî, rêzeke derve, budçeya hevkarî û navxeyna kernek.                              |
-| `src/timer.rs`          | Çerxa demjimêrê, bingehên xew û demdirêjî, demjimêra perîyodîk û çavkaniya vegertandinê.        |
+| `src/queue/`            | Qeraxa amadebûyî, zincîra berdebûnê, budceta hevgirtî û konteksta kernekê.             |
+| `src/timer/`            | Çerxa demê, prîmên wexşînê û derbasbûna demê, saetgîriya periodîk û guncikên geriyanê.       |
 | `src/blocking.rs`       | Mefrûka xêlên astengkirinê ya li gorî hewlê çêkirinê, derketina valakirî (tena `std`).       |
-| `src/exec.rs`           | Çerxa çalakkerê, demjimêra pergalê û rêza girtinê.                                              |
+| `src/exec/`             | Xelekê çalakkerê, saeta sîstemê û dordşa girtinê.                   |
 | `src/join.rs`           | Desteka girêdana karekî û firehkirina encamê.                                                   |
 | `src/comb.rs`           | `join`, `try_join`, `select` û `Either` yên bê belavandinê. |
 | `src/error.rs`          | Sedemên şikestina karekî.                                                                       |
@@ -235,3 +239,7 @@ Mefrûka astengkirinê bi tevahî li jêr taybetmendiya `std` e. `BlockingPool` 
 Sandoka her navxeyna kernekê bi hejmara hila bi kar tînerê û navxeynê li navtabloya parçeyî tê toliya kirin; karekî dema şîret vedigere, li gorî hejmarê desteka hilberînerê digire. Sandok tena dema girtinê tê beranîn; şîretên dereng ji aliyê bişîner ve li cihê xwe tên berdan.
 
 `ExecError` lûstikandina kar, panîka kar, nîne drişker û drişker hate girtin cuda dike; li jêr `std` dike `std::io::Error`, li ser nakev dike `hio_trait::IoError`, û sedema taybet di polê koda sîstemê ya orjînal de kode dike, `JoinResultExt` ji ber vê yekê hîn jî lûstikandin û panîk ji hev cuda dike. `TaskWakeRef` 8 baytê nîşana bê-atomî diparêze, `TaskHdr` 56 baytê diparêze, her du jî bi `assert_size!` ya dema guhertinê têne danîn.
+
+## Detayên Nirxandina Performansê
+
+${ ./bench/detail.md }

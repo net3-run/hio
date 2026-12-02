@@ -14,6 +14,10 @@ Možnosti odpiranja so vezane na določeno gonilo in neposredno vrnejo `File`. `
 
 Vsak parameter poti ima svojo neodvisno življenjsko dobo. Lokalno pot s kratko življenjsko dobo lahko neposredno posredujemo kateri koli operaciji, brez podaljševanja rabe gonila.
 
+## Ocenjevanje zmogljivosti
+
+${ ./bench.md }
+
 ## Osnovne lastnosti
 
 - Gonilo je kontekst: `OpenOpt::new(driver)` si zapomni gonilo, `open` pa neposredno vrne `File`; `File` hkrati implementira `AsyncReadAtRent`, `AsyncWriteAtRent` in `AsDriverFile` — branje po odmiku ne premakne kazalca, zato lahko isti ročaj delijo več bralcev.
@@ -179,3 +183,7 @@ Za nepuščene datoteke uporabite `DirectBufWriter`: bazenski pisalec ob `flush`
 ### Proste operacije
 
 `read` prebere celotno datoteko, `write` prepisuje celotno datoteko, `metadata` prebere metapodatke poti; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` in `read_dir` ustrezajo imenikovim operacijam s podobnimi imeni, `list_file_li` pa vrne le imena navadnih datotek v imeniku.
+
+## Podrobnosti ocenjevanja zmogljivosti
+
+${ ./bench/detail.md }

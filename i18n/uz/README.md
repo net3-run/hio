@@ -6,17 +6,17 @@ Har bir ishlash yadrosi xususiy voqea siklini va xotira havuzini mustaqil ishlat
 
 ## Samaradorlik baholash
 
-11 ta real qurilmada native kompilyatsiya; `tokio`, `smol`, `compio`, `monoio` hamda turli kanal, navbat va bit bufer kutubxonalari bilan bir xil qurilmalarda taqqoslash o'tkazildi, Linux (x86_64, aarch64), macOS va Windows qamrab olindi, jami 103 ta taqqoslanadigan ssenariy. Barcha ssenariylar bo'yicha geometrik o'rtacha tezlashish ko'rsatkichi ×1.3 (1'dan katta qiymat hio tezkorligini anglatadi):
+11 ta fizik mashinada nativ kompilyatsiya qilinib, `tokio`, `smol`, `compio`, `monoio` hamda turli kanal, navbat va bayt buferi kutubxonalari bilan bir mashinada solishtirildi; Linux (x86_64, aarch64), macOS va Windows platformalari qamrab olindi, jami 103 ta solishtiriladigan stsenariy. Barcha stsenariylar bo‘yicha geometrik o‘rtacha tezlanish nisbati ×1.4 (1 dan katta qiymat hio tezroq ekanini bildiradi):
 
 | Platforma | Uskunalar soni | Geometrik o'rtacha tezlashish ko'rsatkichi |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinxronizatsiya primitivlari (×6.6), domen nomlarini tahlil qilish (×4.4), taymerlar (×3.5), signallar (×3) va vazifa yaratish (×2.7) yetakchi o'rinda; kanallar (×0.8), tarmoq kichik paketlari echosi va slotlar jadvali (×0.6) hali orqada qolmoqda, takomillashtirish bandlari [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) da yozib qo'yilgan. Kategoriyalar bo'yicha jamlanish, ssenariylar bo'yicha taqqoslash va uskunalar bo'yicha batafsil ma'lumotlarni [baholash hisoboti](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) da toping.
+Sinxronizatsiya primitivlari (×6.6), domen nomlarini aniqlash (×4.5), taymerlar (×3.7), signallar (×3.1) va vazifalarni yaratish (×2.8) bo‘yicha oldinda; kanallar (×0.9), tarmoq (×0.9), so‘rov klienti (×0.8) va slot jadvali (×0.6) bo‘yicha hali ham orqada, yaxshilanishlar [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)da qayd etilgan. Toifalar bo‘yicha umumiy natijalar, har bir stsenariy bo‘yicha solishtirish va mashinalar kesimidagi batafsil ma’lumotlarni [baholash hisoboti](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)dan ko‘ring.
 
 ## Asosiy xususiyatlar
 

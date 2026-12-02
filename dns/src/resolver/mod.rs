@@ -179,10 +179,15 @@ struct ResolverInner<D: UdpDriver, C: Clock + 'static> {
   seq: Cell<u16>,
   /// Idle bound datagram sockets of every name server.
   udp_idle: UdpIdlePool<D>,
-  /// Whether the host table is non-empty and every key is already a normalized
-  /// non-literal name, so an exact probe may answer a single-address entry
-  /// without normalizing.
-  host_map_fast: bool,
+  /// Single-address host entries keyed by name.
+  ///
+  /// Filled only when every table key is already the normalized non-literal
+  /// form, so an exact probe of the caller's name is equivalent to the
+  /// normalizing path. The entry holds the address alone, which keeps the hot
+  /// probe free of the answer list and its family scan; a multi-address entry,
+  /// another family or an empty table leaves this map empty and the caller
+  /// falls back to the full path.
+  host_one: HashMap<Rc<str>, IpAddr>,
 }
 
 /// DNS resolver bound to one core.
@@ -214,11 +219,23 @@ impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
     // the full-name scan only when every key already is the normalized form used
     // by the normalizing path and no key is an IP literal, which takes precedence
     // over the table. Any other table falls back to that path.
-    let host_map_fast = !cfg.host_map.is_empty()
+    let host_normalized = !cfg.host_map.is_empty()
       && cfg.host_map.keys().all(|key| {
         normalize_name_into(key).is_some_and(|norm| norm.name.as_ref() == key.as_str())
           && key.parse::<IpAddr>().is_err()
       });
+    let host_one = if host_normalized {
+      cfg
+        .host_map
+        .iter()
+        .filter_map(|(host, addr_li)| match addr_li.as_slice() {
+          [addr] => Some((Rc::from(host.as_str()), *addr)),
+          _ => None,
+        })
+        .collect()
+    } else {
+      HashMap::new()
+    };
     // The cache clock is monotonic and works under Miri isolation, unlike the
     // wall clock, so it seeds the transaction identifiers without an unsupported
     // system call.
@@ -231,7 +248,7 @@ impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
         rng: RefCell::new(Rng::with_seed(seed)),
         seq: Cell::new(0),
         udp_idle: RefCell::new(HashMap::new()),
-        host_map_fast,
+        host_one,
       }),
     }
   }
@@ -296,7 +313,7 @@ impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
   ///
   /// A table entry with several addresses, or with an address of another
   /// family, also returns `None` so the caller sees the full answer.
-  #[inline]
+  #[inline(always)]
   pub fn resolve_one(&self, host: &str, qtype: QType) -> Option<IpAddr> {
     self.host_map_one(host, qtype)
   }
@@ -318,22 +335,15 @@ impl<D: UdpDriver, C: Clock + 'static> Resolver<D, C> {
 
   /// Answers a single-address host-table entry without normalizing the name.
   ///
-  /// Only usable when every table key is already a normalized non-literal name,
-  /// so an exact probe is equivalent to a normalized one. An entry of another
-  /// family returns `None` and leaves the answer to the normalizing path, which
-  /// is also where the cache reclaim hook is registered.
-  #[inline]
+  /// The probe map only holds entries of a normalized non-literal table whose
+  /// answer is one address, so an exact lookup is equivalent to a normalized
+  /// one. An address of another family returns `None` and leaves the answer to
+  /// the normalizing path, which is also where the cache reclaim hook is
+  /// registered.
+  #[inline(always)]
   fn host_map_one(&self, host: &str, qtype: QType) -> Option<IpAddr> {
-    if !self.inner.host_map_fast {
-      return None;
-    }
-    let addr_li = self.inner.cfg.host_map.get(host)?;
-    if let [addr] = addr_li.as_slice()
-      && qtype.matches(*addr)
-    {
-      return Some(*addr);
-    }
-    None
+    let addr = *self.inner.host_one.get(host)?;
+    qtype.matches(addr).then_some(addr)
   }
 
   /// Runs the reclaim hook, name normalization, host table and cache lookup.

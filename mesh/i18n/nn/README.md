@@ -1,36 +1,36 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mesh
 
-Interkjernekommikasjonslag for hio-runtime, retta mot delt-minne-fleirkjerner og trådbundne runtime. For kvart kjernepar vedlikeheldt det ei riktig einprodusent-einforbrukar-kanal, for kvar kjerne ei innboks som eksterne produsentar kan skrive koncurrent i, og koordinerar vekking mellom kjernar med tredelte sovekantar.
+Kommunikasjonslaget på tvers av kjernar i hio-køyretida, retta mot fleirkjerna system med delt minne og trådbundne køyretider. Det held éin retta kanal med éin produsent og éin konsument for kvart kjernepar, ein innboks for kvar kjerne som eksterne produsentar kan skrive til samstundes, og det samordnar vekking på tvers av kjernar med ein søvnkant.
 
-To delsystem yttast over kanalar og innbokser: `SockDispatcher` fordeler ubundne sokkar mottatte på lyttesida ut til kjernene etter last; `SpawnHub` etablerer innbokser per kjerne og deler dei i worker og client, der `SpawnClient::spawn_on` leverer `!Send`-futurar til ei spesifikk kjerne for utføring. Begge vegane ber berre eigedomsrett og deler ikkje oppgåvesituasjon.
+Oppå kanalane og innboksane finst tre delsystem: `SockDispatcher` fordeler ubundne soklar som lyttesida har motteke, etter last til dei ulike kjernane; `SpawnHub` opprettar ein innboks per kjerne og deler han i worker og client, der `SpawnClient::spawn_on` leverer ein `!Send`-future til ei gitt kjerne for køyring; `Sharded<T>` held éi `!Send`-tenesteinstans per kjerne på ein eigen tråd og tilbyr eit inngangspunkt for kall på tvers av kjernar. Alle desse vegane overfører berre eigarskap og deler ikkje oppgåvetilstand.
 
 ## Kjernetrekk
 
 - Riktig SPSC-matrise med latent allokering: `MeshSpscMatrix::new(core_cnt, ring_cap)` allokerer berre `core_cnt²` `CachePad<LazySpscRing<T>>`-hovud, medan posisjonsarrayen vert allokerert ved første skrive. Ubrukte riktige par og ubrukte diagonalar tek ikkje posisjonsminne. `CachePad` er 128-byte justert på x86_64 og aarch64, slik at nabopar ikkje konkurrerer om kasselinjer. Matrisa er `!Sync`, `split` deler ut einskilte `CoreEndpoint` per kjerne; endepunktet er `Send` men `!Sync`, noko som sikrar at kvar ring har berre eitt produsenttråd og eitt forbrukartråd.
-- Intrusiv MPSC-innboks: `MpscInbox<T>` allokerer ein `#[repr(C)]`-konvolutt for kvar verdi, lenkeliggjet ligg i felt null, slik at kvar innføring krev berre éin pakningsallokering og éin låsfri `swap`. Innføring aukar først ventande teljar før den publiserer lenkjen, slik at omgjevinga av sovekanten ikkje mistar element i lenking. Forbrukars `try_pop` bruker backoff ved `PopRes::Busy`, ikkje tomloop. Produsent skriv via `MpscPush<'_, T>`, innboksa i seg sjølv er `!Sync`, ein-forbrukar-kravet held.
-- Tredelt sovekant-vekking: `CoreWakeGate<R>` koordinerer begge sidene med dei tre tilstandane `CORE_RUNNING`, `CORE_SLEEPING` og `CORE_NOTIFIED`. Produsent publiserar først meldinga, utfører `light_barrier` og les deretter tilstanden; berre den smale `CORE_SLEEPING -> CORE_NOTIFIED`-kanten kallar `RemoteWake` inn i kjernen. Forbrukar går først i sovetalstand i `prepare_sleep`, utfører `heavy_barrier`, og sjekkar køa om, berre dersom det ikkje er noko å gjere hengje; etter hengjereturtur kallar ein `finish_sleep`. `WakeMatrix<R>` lagrar eitt einskildt kasselinjejustert port per kjerne, kan byggjast uavhengig med `new` eller dele utførarar `CoreState` med `new_with_state`.
-- Fjernutføring av `!Send`-futurar: Restriksjonen til `SpawnClient::spawn_on` er `F: AsyncFnOnce() -> T + Send + 'static` og `T: Send + 'static`, lukkemiljø og utgang må over trådar, futuren konstruert i målkjernen kan vere `!Send` og halde `Rc`, `Cell`, `RefCell`. Målkjernen utfører lukkaen etter at tråden har gått inn i `CoreContext`, og planlegg futuren med `try_spawn_local`; panikk fangast og konverterast til `MeshError::TaskPanicked`. Resultatet returnerast via `RemoteJoinHandle<T>`, handtaket er basert på ei einsverdig atomar posisjon og kan ventast på i opphavskjernen, ein tredje kjerne eller ein ekster utførar; å kaste handtaket sløyter berre ventinga, ikkje oppgaven.
-- Sokkfordeling: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` fastleggjer kjernetal, ringkapasitet, vekkingmatrise og valstrategi; `split` gir eitt `SockCorePort` per kjerne, delt `Arc<CoreLoadTable>` og `Arc<WakeMatrix<R>>`. `CoreLoadTable` har eitt kasselinjejustert `AtomicU32` per kjerne; `SelectPolicy::PowerOfTwo` gjer berre to slappe lesingar og vel målet i konstant tid, `RoundRobin` brukar eitt privat peiker per port, `LeastLoaded` skannar lineært. Kvar fordeling startar med at `OwnedConnGuard::acquire` opnar målet sin lasteposisjon; ved full ring, avbrott eller stengje, tilbakefører konvolutt-deskonstruksjonen automatisk. Målkjernen mottar `AdoptedSock<S>` via `try_recv_from` eller `drain_inbox`; lasteteljaren blir halden medan sokken lever, vaktordet minkar denne kjernene med eitt etter frigjeving, og nullstiller når det ikkje er andre tilkoblingar.
+- Segmentert bokslaust MPSC-innboks: `MpscInbox<T>` lagrar verdiane direkte som `hio_queue::MpscSeg<T>`, tildeler ikkje noko før første innsetting, brukar 64-sporsblokker på nytt ved stabil trafikk og held to reserveblokker, og gjer ikkje kvar melding om til ein boks lenger. Ved innsetting blir `pending_cnt.fetch_add(1, Release)` køyrt først og deretter verdien skriven; ein ny kontroll på søvnkanten vil ikkje misse element som er i ferd med å bli publiserte. Etter at `try_pop` har henta ut, køyrer `fetch_sub(1, AcqRel)`; når ein treffer eit element som har fått plass men enno ikkje er publisert, trekkjer han seg tilbake i staden for å spinne, og `trim_spare` kan levere tilbake reserveblokker. Produsentar skriv gjennom `MpscPush<'_, T>`, medan innboksen sjølv held seg `!Sync`, slik at éin-konsument-vilkåret held.
+- Søvnkantvekking: `CoreWakeGate<R>` samordnar dei to sidene gjennom fire tilstandar: `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING` og `CORE_NOTIFIED`; tilstandsmaskinen brukar `hio_queue::SleepGate` på nytt og utgjer saman med utføraren og andre hio-komponentar den same Dekker-kanten. Produsenten publiserer meldinga først, køyrer `light_barrier` og les deretter statusen; berre den smale kanten `CORE_SLEEPING -> CORE_PENDING` kallar `RemoteWake` inn i kjernen, og først etter at bakenden godtek, blir `CORE_NOTIFIED` sett. Produsentar som treffer eit krav under veg mot `CORE_PENDING`, ventar på at dette kravet skal falle på plass, og handsamar ikkje eit krav som er sett fram men aldri levert, som varsla; dersom vekkinga feilar, blir kanten ført tilbake til `CORE_SLEEPING`, og neste produsent (eller eit nytt forsøk frå kallaren) startar vekkinga på nytt. Konsumenten `prepare_sleep` går først inn i søvntilstanden (operasjonen tek med seg tømming av skrivebufferen for heile prosessen), kontrollerer deretter køen på nytt og får berre suspendere når det verkeleg ikkje finst arbeid; når suspenderinga kjem tilbake, blir `finish_sleep` kalla. `WakeMatrix<R>` held éin eigen cachelinjejustert port per kjerne; han kan opprettast med eigen tilstand via `new`, eller dela utførarens `CoreState` via `new_with_state`.
+- Fjernkøyring av `!Send`-future-ar: `SpawnClient::spawn_on` har vilkåra `F: AsyncFnOnce() -> T + Send + 'static` og `T: Send + 'static`; lukkingsmiljøet og utdata må kunne kryssa trådgrenser, medan future-en som lukkinga byggjer inne i målkjernen, kan vere `!Send` og halde `Rc`, `Cell` eller `RefCell`. Målkjernen køyrer lukkinga etter at tråden har gått inn i `CoreContext`, og planlegg future-en med `try_spawn_local`; panic blir fanga og gjort om til `MeshError::TaskPanicked`. Resultatet kjem tilbake gjennom `RemoteJoinHandle<T>`, eit handtak som byggjer på den låsefrie éinverdi-kanalen `hio_queue::Oneshot`; målkjernen publiserer resultatet utan låsing, og det kan ventast på i opphavskjernen, i ein tredje kjerne eller i ein ekstern utførar; å kaste handtaket opphevar berre ventinga og avbryt ikkje oppgåva.
+- Symmetrisk shard-container: `Sharded<T>` byggjer éin `!Send`-tenesteinstans per kjerne på ein eigen tråd; `invoke_on` / `invoke_on_all` / `map_reduce` kallar på tvers av kjernar og samlar resultata, medan `stop` tømmer oppgåvene først og hentar deretter inn kvar og éin. `invoke_on` sender berre éi vekking: etter at oppgåva er sett i kø, markerer den eigen rotvekkjar til sharden mål-future-en og vekkjer løkka samstundes; shard-løkka og stoppsignalet deler same låsefrie vekkjespor, og når ein gammal vekkjar blir bytt ut, blir berre den gamle boksen hengd på pensjonslista og frigjord når sporet blir destruert. `start_with_arg` tek imot argument per kjerne; `start_with_enter` installerer, etter at drivaren er bygd, ei inngangsvakt som varer så lenge arbeidstråden lever, fram til avslutning, og dekkjer `init` og alle kall; `start_with_enter_tick` lèt shard-utføraren bruke tidsmåleaksen til kallaren sin køyretid.
+- Sokkelfordeling: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` fastset talet på kjernar, ringkapasiteten, vekkematrisa og valstrategien; `split` gjev éin `SockCorePort` per kjerne, ein delt `Arc<CoreLoadTable>` og ein delt `Arc<WakeMatrix<R>>`. `CoreLoadTable` har éin cachelinjejustert `AtomicU32` per kjerne; `SelectPolicy::PowerOfTwo` gjer berre to relaxerte lesingar og vel mål i konstant tid, `RoundRobin` brukar ein portsprivat peikar, og `LeastLoaded` skannar lineært; tilfeldskjelda er `fastrand::Rng` med frø gitt av kallaren. Kvar fordeling byrjar med at `OwnedConnGuard::acquire` legg beslag på lastsporet til målet; ved full ring, avbryting eller lukking blir det automatisk rulla tilbake saman med konvolutten når han blir destruert. Målkjernen får `AdoptedSock<S>` gjennom `try_recv_from` eller `drain_inbox`; lastteljinga held seg medan sokkelen lever, og når vakt blir sleppt, blir teljinga for denne kjernen redusert med éin og går til null når det ikkje finst andre tilkoplingar.
 
-## Modullag
+## Filoppsett
 
 - `src/lib.rs`: Modullag, crate-rot-omeksporteringar, crate-nivå dokumentasjon og globale lint-restriksjonar.
 - `src/error.rs`: Dei ulike feilgrenene til `MeshError` og `Result<T>`-aliaset.
 - `src/spsc.rs`: `MeshSpscMatrix` og kjerneendepunkt `CoreEndpoint`.
 - `src/mpsc.rs`: `MpscInbox` og produsenthandtak `MpscPush`.
-- `src/wake.rs`: `CoreWakeGate` med tredelt kant og `WakeMatrix`.
-- `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker`, `RemoteJoinHandle` og einsverdig returposisjon.
+- `src/wake.rs`: Firetilstandskanten `CoreWakeGate` og `WakeMatrix`.
+- `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker` og `RemoteJoinHandle` bygd på `hio_queue::Oneshot`.
+- `src/sharded.rs`: `Sharded<T>`, symmetrisk shard-container, tofaseoppstart og livssyklusen til inngangsvakta.
 - `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector` og `SelectPolicy`.
 - `examples/spawn_dispatch.rs`: Full demonstrasjon av fjernutføring av `!Send`-futurar og per-kjerne sokkfordeling.
 
-## Bruksdøme
+## Bruk og grensesnitt
 
 Følgjande fullt køyrbare døme samsvarar med `examples/spawn_dispatch.rs`:
 
 ```rust
-//! Run a `!Send` future on a worker core and dispatch sockets across mesh cores.
+//! Køyrer `!Send`-future-ar på arbeidskjernar og fordeler soklar mellom kjernane i mesh.
 
 use std::{
   cell::Cell,
@@ -53,50 +53,50 @@ use hio_exec::CoreContext;
 use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
 use hio_trait::RemoteWake;
 
-/// Worker core that receives the remote spawn.
+/// Arbeidskjernen som tek imot fjernoppstarta arbeid.
 const SPAWN_CORE: usize = 0;
 
-/// Sockets handed to the dispatcher.
+/// Talet på soklar som blir overletne til fordelaren.
 const CONN_CNT: usize = 16;
 
-/// Cores covered by the dispatcher.
+/// Talet på kjernar som fordelaren dekkjer.
 const CORE_CNT: usize = 3;
 
-/// Ring capacity: every dispatched socket fits without a queue-full rollback.
+/// Ringkapasitet: kvar distribuert sokkel får plass, og det blir ikkje rulla tilbake ved full kø.
 const RING_CAP: usize = CONN_CNT;
 
-/// Jobs and tasks drained per worker turn.
+/// Budsjett for jobbar og oppgåver som arbeidstråden handsamar per runde.
 const BUDGET: usize = 32;
 
-/// Mock linear socket: not `Copy`, so dispatch moves it like a real descriptor.
+/// Simulert lineær sokkel: ikkje `Copy`, og blir difor flytta som ein verkeleg deskriptor ved fordeling.
 struct MockUnboundSock {
-  /// Unique identifier standing in for a file descriptor.
+  /// Unik identifikator som står i staden for ein fildeskriptor.
   fd_id: usize,
 }
 
-/// Deterministic peer address derived from the socket identifier.
+/// Deterministisk motpartadresse utleidd frå sokkelidentifikatoren.
 fn addr_for(fd_id: usize) -> SocketAddr {
   SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
 }
 
-/// Wake handle backed by an unbounded channel.
+/// Vekkjehandtak som er støtta av ein kanal utan grense.
 ///
-/// A wake sent between the sleep recheck and the park stays queued, so the
-/// worker never blocks on a notification that already happened.
+/// Vekkingar som blir sende mellom søvngjenkontroll og suspendering, blir liggande i køen, slik at
+/// arbeidstråden ikkje blokkerer på varslingar som allereie har skjedd.
 #[derive(Clone)]
 struct ParkWake {
-  /// Signals the parked worker.
+  /// Vekkjer ein arbeidstråd som er suspendert.
   tx: Sender<()>,
 }
 
 impl ParkWake {
-  /// Creates a handle together with the receiver owned by the worker.
+  /// Opprettar mottakarsida og det tilhøyrande handtaket som arbeidstråden held.
   fn new() -> (Self, Receiver<()>) {
     let (tx, rx) = channel();
     (Self { tx }, rx)
   }
 
-  /// Creates a handle for a core that never parks.
+  /// Opprettar eit handtak for kjernar som aldri blir suspenderte.
   fn detached() -> Self {
     Self::new().0
   }
@@ -109,9 +109,9 @@ impl RemoteWake for ParkWake {
   }
 }
 
-/// Local task waker that unparks the awaiting thread.
+/// Lokal oppgåvevekkjar som løyser opp ei ventande tråd frå suspendering.
 struct ThreadWake {
-  /// Thread blocked in `block_on`.
+  /// Tråd som er blokkert i `block_on`.
   thread: thread::Thread,
 }
 
@@ -125,7 +125,7 @@ impl Wake for ThreadWake {
   }
 }
 
-/// Drives `fut` on the calling thread until it completes.
+/// Driv `fut` på kallartråden til han er ferdig.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let waker = Waker::from(Arc::new(ThreadWake {
     thread: thread::current(),
@@ -140,13 +140,13 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Drains spawn jobs and local tasks for one core until `stop` is set.
+/// Tømmer oppstarta jobbar og lokale oppgåver for éin kjerne, til `stop` blir sett.
 fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
   let ctx = CoreContext::new();
   let _enter = ctx.enter();
   while !stop.load(Ordering::Acquire) {
-    // `run_step` runs queued jobs, then rechecks the inbox and local queue
-    // under the sleep gate's full barrier before arming the park.
+    // `run_step` køyrer først jobbar i kø, deretter under full barriere i søvnporten
+    // kontrollerer han innboksen og den lokale køen på nytt, og først då kan han suspenderast.
     let may_park = worker
       .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
       .expect("run step");
@@ -160,7 +160,7 @@ fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<Atom
   }
 }
 
-/// Runs a `!Send` future on `SPAWN_CORE` and awaits its result.
+/// Køyrer ein `!Send`-future på `SPAWN_CORE` og ventar på resultatet.
 fn spawn_demo() -> Result<(), Box<dyn Error>> {
   let (park, park_rx) = ParkWake::new();
   let wake = WakeMatrix::new(vec![park.clone()])?;
@@ -172,8 +172,8 @@ fn spawn_demo() -> Result<(), Box<dyn Error>> {
 
   let caller = thread::current().id();
   let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
-    // The two `Rc<Cell>` locals make the future `!Send`; both are created and
-    // used on the worker core, never on the calling thread.
+    // To lokale `Rc<Cell>`-variablar gjer denne future-en `!Send`; begge blir berre
+    // oppretta og bruka på arbeidskjernen, aldri på kallartråden.
     let base = Rc::new(Cell::new(1u32));
     let step = Rc::new(Cell::new(41u32));
     assert_ne!(thread::current().id(), caller);
@@ -182,14 +182,14 @@ fn spawn_demo() -> Result<(), Box<dyn Error>> {
   })?;
   assert_eq!(block_on(handle), Ok(42));
 
-  // Releasing the parked worker lets its loop observe the stop flag.
+  // Frigjer den suspenderte arbeidstråden slik at løkka hans kan sjå stoppflagget.
   stop.store(true, Ordering::Release);
   park.wake()?;
   join.join().expect("worker thread");
   Ok(())
 }
 
-/// Dispatches mock sockets with power-of-two choices and checks load release.
+/// Fordeler simulerte soklar med kvadratisk tilfeldig val og kontrollerer at lasta blir frigjord.
 fn dispatch_demo() -> Result<(), Box<dyn Error>> {
   let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
   let wake = WakeMatrix::new(remote_li)?;
@@ -201,15 +201,15 @@ fn dispatch_demo() -> Result<(), Box<dyn Error>> {
   )?;
   let (mut port_li, load_table, _wake) = dispatcher.split();
 
-  // Core 0 plays the acceptor: every socket is placed by the power-of-two
-  // policy and moved through the directed ring of its target core.
+  // Kjerne 0 er mottakaren: kvar sokkel blir vald med kvadratisk tilfeldig
+  // strategi og flytt gjennom den retta ringen til målkjernen.
   let acceptor = port_li.first_mut().expect("core 0");
   for fd_id in 0..CONN_CNT {
     let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
     assert!(target < CORE_CNT, "target {target} outside the mesh");
   }
 
-  // Every port drains the sockets addressed to its own core.
+  // Kvar port tømmer soklar som er sende til eigen kjerne.
   let mut held_li = Vec::with_capacity(CONN_CNT);
   for port in &mut port_li {
     let core = port.core_id();
@@ -223,7 +223,7 @@ fn dispatch_demo() -> Result<(), Box<dyn Error>> {
   assert_eq!(held_li.len(), CONN_CNT);
   assert_eq!(load_table.total(), CONN_CNT as u64);
 
-  // Dropping the adopted sockets releases every guard and zeroes the table.
+  // Å kaste dei mottekne soklane frigjer alle vakter og nullstiller lasttabellen.
   drop(held_li);
   assert_eq!(load_table.total(), 0);
   Ok(())
@@ -238,8 +238,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Bakgrunn i designet
 
-To vanlege tilnærmingar til interkjernekommikasjon: dele eitt globalt kø, eller etablere einskilde kanalar for kvart kjernepar. Delt kø krev global samordning, fleir kjernar gjev meir konkurranse; einskilde kanalar avgrensar konkurransen til eit kjernepar, men posisjonsminnet for `core_cnt²` ringer kan vera langt over faktisk kommunikasjon. `hio_mesh` held låsfrie eigenskapane ved einskilde kanalar, samtidig som posisjonsallokering blir utsen til første skrive: faste kostnad er berre `core_cnt²` ringhovud og `core_cnt` vekkingport, faktisk kostnad aukar med aktive riktige par. Inaktive kjernepar allokerer ikkje posisjonar og skaper ikkje kasselinjekonkurranse.
+Kommunikasjon på tvers av kjernar kan gjerast på to vanlege måtar: dele ein global kø, eller opprette ein eigen kanal for kvart kjernepar. Ein delt kø krev global synkronisering, og jo fleire kjernar ein har, jo hardare blir konkurransen; eigne kanalar avgrensar konkurransen til eitt kjernepar, men minnet til spora i `core_cnt²` ringar kan bli langt større enn den faktiske kommunikasjonsmengda. `hio_mesh` bevarar den låsefrie eigenskapen til eigne kanalar, men utset tildelinga av spor til første skriving: den faste kostnaden er berre `core_cnt²` ringhovud og `core_cnt` vekkjeportar, medan den faktiske kostnaden veks med talet på aktive retta par. Ledige kjernepar blir ikkje tildelte spor og skaper ingen konkurranse på cachelinjer.
 
-Sovekant-designet adresserer asymmetriske kostnader på dei to sidene. Produsent gjer berre éin `light_barrier` og éin tilståndslesing per melding; køyrande eller allereie varslede mål gjev ikkje systemkall. Forbrukar gjer berre éin `heavy_barrier` per hengje, og omgjevinga av køa etter innføring i sovetalstand lukkar vindauget for mista vekking. Berre meldingar som faktisk kryssar `CORE_SLEEPING -> CORE_NOTIFIED`-kanten kallar backend-vekking, slik at høg-throughput-vegen held seg i brukarrom medan tomvegen påfører kernekostnad. Portane fyller einskilde kasselinjer per kjerne, eitt produsentvarsel gjer ikkje nabokjernen sin sovetalstand ugyldig.
+Utforminga av søvnkanten tek omsyn til at kostnadene på dei to sidene er asymmetriske. Produsenten utfører berre éin `light_barrier` og éin statuslesing per melding; mål som er `CORE_RUNNING` eller `CORE_NOTIFIED`, utløyser ingen systemkall. Konsumenten utfører berre éin `heavy_barrier` kvar gong han blir suspendert, og tettar vindauga for tapte vekkingar med ein ny køkontroll etter at han har gått inn i søvntilstanden. Berre produsentar som krev overgangen frå `CORE_SLEEPING` til `CORE_PENDING`, kallar bakendens vekking; først når bakenden godtek, blir `CORE_NOTIFIED` publisert. Ved feil går ein tilbake til `CORE_SLEEPING`, og varsel frå seinare produsentar startar denne vekkinga på nytt. Produsentar som treffer eit krav under veg mot `CORE_PENDING`, ventar til kravet er avgjort før dei avgjer, og difor kan ein ikkje få ein kant der «kravt, men aldri levert» blir handsama som varsla. Portane er kvar for seg fylte ut til cachelinjelengd per kjerne, slik at eit varsel frå ein produsent ikkje gjer søvntilstanden til ein nabokjerne ugyldig.
 
 Sokkplasering brukar kvadratisk tilfeldig val: kvar gong les ein berre to kjernar sine slappe tal og vel den letteste; ingen global lås, ingen atomar snapshots over alle kjernar. `CoreLoadTable` si teller er kvar for seg, valresultatet er berre ein plasseringshint, ikkje ein samordningspunkt; eigentleg korrektheit sikrast av `OwnedConnGuard`, full ring, avbrott og stengje tilbakefører nøyaktig éin opning ved konvolutt-deskonstruksjon. Selektor-tilstanden heldst i kjernen med porten, `PowerOfTwo` og `RoundRobin` er konstant tid, `LeastLoaded` er lineær skanning.

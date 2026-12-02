@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio deterministlik kaosbackend pakub ühetuumalisele sündmustetsüklile reprodutseeritavat rikkeinjektsiooni, puhtalt mälupõhist failisüsteemi ja võrku ning käsitsi edasiliigutatavat kella. See koondab lõpetamispõhiste operatsioonide esitamise, lõpetamise, tühistamise ja taaskasutamise samasse testitsüklisse, võimaldades nullkopeerimise, puhverdite laenutamise ja lehtede taaskasutamise teid korduvalt valideerida ilma tõelise kernelita.
+hio deterministlik kaos-tagaplaat pakub ühtlefilise sündmustsüklile korduvate rikete sissetoomist, puhtalt mälus olevat failisüsteemi ja võrgu ning käsitsi edasi lükatavat kella. See koondab lõputüüpi operatsioonide esitamise, lõpetamise, tühistamise ja tagasusaamise ühte testimisringi, võimaldades nullkoopia, puusturi laenu ja lehe tagasusaamise teid korduvalt valideerida ilma reaalse tuumaeta.
+
+## Jõudluse hindamine
+
+${ ./bench.md }
 
 ## Põhijooned
 
 - Ühetuumaline rikkeinjektsioon: kõik operatsioonid järjestatakse sama lõime draiveris; seemne järgi injekteeritakse vales järjekorras lõpetamisi, lühiedastusi, hallatavate puhvrite ammendumist ja hilinenud lõpetamisi.
 - Leheküljestatud pesatabel: `PagedSlab` mahutab 4 KB lehele 64 töös olevat pesa; täiesti tühjad lehed vabastatakse perioodilisel või käsitsi toimival taaskasutamisel eksponentsiaalse libiseva keskmise veetaseme järgi; taaskasutamine tõstab `gen_floor` väärtust ja hilinenud lõpetamised ei taba taaskasutatud pesa.
-- Kaheetapiline nullkopeerimine: `tcp_send_zc` saab esmalt `MORE`-ga lõpetamise, puhver on endiselt kerneli valduses, alles seejärel äratab `NOTIF` ülesande ja annab tagasi sama ploki; kui ülesanne jäetakse kõrvale, jätab `ManuallyDrop` token omanikuõiguse pessa ja vabastab selle alles teatise saabumisel.
-- Puhtalt mälupõhine backend: `MockFs` hoiab kataloogipuud ja failisisu, `MockNet` ühendab voo otspunktid baitide ringiga; datagrammid toetavad partiilist saatmist ja vastuvõttu, segmentimise mahalaadimist ning eksplitsiitset ummikuteate bitti.
+- Kahetappiline nullkoopia: `tcp_send_zc` saab esmalt `MORE`-lõpetuse, puuster on endiselt tuuma käes, seejärel `NOTIF` ärkab üles ja tagastab sama plokk; kui ülesanne heidetakse, jätab `hio_slab::RawGuard` lipu omavõime pesasse, vabastus toimub alles teate saabumisel.
+- Võimekonna sobitamine: `cap()` deklareerib ainult tegeliku implementatsiooni võimed; mäluvõrgul puudub tuuma TLS-deskriptor, mistõttu `ktls` on väär.
+- Puhtalt mälus olev tagaplaat: `MockFs` säilitab kaustapuude ja failide sisu, `MockNet` ühendab vooglõpp-punkte baitsiringidega; andmepakid toetavad bulk-saatmist ja -vastuvõttu, segmentide offloadingut, ühendatud saatmist (`udp_send_connected`/`try_send_connected`), TTL-i ja ekspliitsese rahvaatundluse teavitamise bit.
 - Mälupõhine signaalide süstimine: `SignalState` haldab `MockSignal` kuulajaid pesade vabaloendi abil, `inject_signal` ja `inject_signal_err` salvestavad signaalide bitikaardi alusel edastused ja tõrked riividesse, järjestikuste `await`-de vahel ei lähe ühtki sündmust kaotsi ning süsteemikõnesid ega aatomilisi käske pole vaja.
 - Käsitsi kell: `MockClock` ei loe operatsioonisüsteemi aega; testitsükkel liigutab seda sammhaaval ja draiver liigub igal sammul kindlalt ühe millisekundi edasi.
 - Seemne reprodutseeritavus: sama `ChaosCfg` seeme tekitab sama rikkejada; loendureid ja pesalehtede muutusi saab samm-sammult võrrelda.
@@ -19,23 +22,22 @@ hio deterministlik kaosbackend pakub ühetuumalisele sündmustetsüklile reprodu
 | Fail                     | Sisu                                                                                                              |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Moodulite eksport; avalikud liidesed imporditakse kõik paketi juurest.                                            |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ja juhuslik voog.                                       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` ja juhuslik voog.                              |
 | `src/clock.rs`           | `MockClock` ja nanosekundite konstant millisekundi kohta.                                                         |
 | `src/wake.rs`            | `MockWake`, lõimekohalik äratuste register ja draiveri number.                                                    |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ja signaalipesade vabaloend.                                |
 | `src/topo.rs`            | `MockTopo` ja fikseeritud 12 protsessori paigutus.                                                                |
 | `src/fs.rs`              | `MockFs` puhtalt mälupõhine kataloogipuu ja `MockFile` käepide.                                                   |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ja `MockUnboundSock`.                                      |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, operatsioonijärjekord ja mitmesugused asünkroonsed ülesanded.                       |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operatsioonide järjekord ja eri liigi asünkroonsete ülesannete.                        |
 | `examples/mock_chaos.rs` | Täielik demo: topoloogia, nullkopeerimine, tühistamine, failid, laenatud puhvrid, lehtede taaskasutamine ja kell. |
 
 ## Kasutamine ja liidesed
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Ühel lõngal deterministlikku kaos-tagaplaati käitamine: simuleeritud topoloogia avastamine, kahetappilise nullkoopia saatmine,
+//! future tühistamine, kuni tuum hoiab puusturit, simuleeritud faili vooluviimis simuleeritud sokkile,
+//! haldatava vastuvõtupuusturi laenamine ja 4KB pesalehtede kokkutõmbamine.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Korduva rikete voogu seemne.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Nullkoopia demole koormus.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Simuleeritud faili kirjutamise koormus.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Haldatava vastuvõtu saatmise koormus.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Ühe simuleeritud millisekundi nanosekundid.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Lehtede kokkutõmbamise demole esitatud pesade arv, üle kahe 4KB lehe.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Polli `fut` sammu vahel ringi lõpetamiseni.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Prindi 12 protsessori ja kahe sõlmega topoloogia ning üks tuuma paigutus.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Teo kahetappilist nullkoopia saatmist ja tagasta sama puuster plokk.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Esimene faas: tuum edastab `MORE` ja hoiab puusturit.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Teine faas: `NOTIF` ärkab future ja tagastab sama puuster plokk.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Kõrvale lüka nullkoopia future, kuni tuum hoiab puusturit.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future on kadunud, kuid pesa hoiab endiselt puusturit.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Kirjuta simuleeritud faili, kinnita ruumi ja voolu seda simuleeritud sokkile.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Laena haldatavat vastuvõtupuusturit ja talita sisetoodud puudumist.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Täida mitu pesalehte, seejäli tagasta vabad lehed allocatorile.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Oota tagasivõetud lehe hilinenud lõpetust ja heita see kõrvale.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Loes kaks kella ja lükka käsitsi draiveri aega edasi.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Prindi kaose mootori kogutud loeturid.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Täielik jooksutatav demo asub failis [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Täielikult töötav demo leiab [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Liidesed
 
@@ -368,10 +370,10 @@ Täielik jooksutatav demo asub failis [examples/mock_chaos.rs](../../examples/mo
 - `chaos_stat`: hangib loendurite hetktõmmise.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: töös olevate pesade arv, 4 KB lehtede arv, generatsiooni algus ja taaskasutatud lehtede koguarv.
 - `tcp_pair` / `uds_pair`: loob paari ühendatud voo otspunkte.
-- `set_direct_supported`: valib, kas aktsepteerida puhvrita avamist.
+- `set_direct_io`: valib, kas aktsepteerida puustuteta avamine.
 - `take_wake_cnt` / `take_wake_record`: loeb ja nullib kohaliku äratustekirje; viimane tagastab ühtlasi viimase omanikulõimes `wake_from_core` kaudu registreeritud allikatuuma.
 - Rakendab `Clock`: `now_ns` edastatakse simuleeritud kellale.
-- Rakendab `IoDriver`: `flush_submit` teisaldab staging-järjekorra, `submit_wait` teeb ühe sammu edasi, `reclaim_idle` taaskasutab kohe vabad lehed, `local_wake` tagastab sellele tsüklile osutava äratuse käepideme.
+- Implement `IoDriver`: `flush_submit` liigutab ajutise järjekorda, `submit_wait` lükatab ainult ühe virtuaalse sammu edasi ja eirab `timeout`i, `reclaim_idle` tagastab kohe vabad lehed, `local_wake` tagastab ärkumise käepiiru, mis viitab sellele sündmustsüklile. Mock ei parginda reaalseid lõngi: võrgu ja failide olek kuulub omaniku lõnga, kahe sammu vahel puudub välisallikas, mis saaks operatsiooni lõpetada; kaugärkumine teeb ainult `unpark` omaniku lõngale, ja vaid reaalse parkimise korral on see vaadeldav. Reaalne blokeerumine rikaks determinismi ja muudab Miri kontrollimise võimatuks, seetõttu ootuse semantika nõuab, et kutsuja polli lõpetust ja lükkaks uuesti edasi, mitte ei saa mõista tuuma `submit_wait` blokeerimissemantikat.
 - Rakendab ühtlasi `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ja `FsDriver`, paigutades faili- ja soklipäringud samasse töös olevasse loendisse.
 
 ### Kaoskonfiguratsioon ja loendurid
@@ -390,9 +392,9 @@ Täielik jooksutatav demo asub failis [examples/mock_chaos.rs](../../examples/mo
 - `stress`: kõrge intensiivsusega konfiguratsioon, vales järjekorras 40%, lühiedastus 35%, lühiedastuse ülemmäär 64 baiti, ammendumine 15%, teatise viivitus 3 takti, hilinenud 30%, taaskasutus iga 16 takti järel.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: kirjutavad ükshaaval üle vastavad väljad.
 
-`ChaosStat` hoiab loendureid: `submit_cnt` esituste arv, `complete_cnt` lõpetamiste arv, `reorder_cnt` vales järjekorras lõpetamiste arv, `short_io_cnt` lühiülekannete arv, `enobufs_cnt` ammendumiste arv (arvestatakse nii pooli ammendumist kui ka injekteeritud ammendumist), `zc_more_cnt` `MORE`-ga esimeste lõpetamiste arv, `zc_notif_cnt` teavitusega lõpetamiste arv, `cancel_cnt` kõrvalejäetud töös olevate ülesannete arv, `orphan_drop_cnt` vabastatud orbu-pesade arv (arvestatakse nii lõpetamisel vabastatud orbu-pesi kui ka hävitamisel vabastatud adopteerimata otspunkte), `stale_cqe_injected_cnt` süstitud hilinenud lõpetamiste arv, `stale_cqe_ignored_cnt` kõrvalejäetud hilinenud lõpetamiste arv, `reclaim_page_cnt` taaskasutatud lehtede arv.
+`ChaosStat` hoiab loureid: `submit_cnt` esitamiste arv, `complete_cnt` lõpetuste arv, `reorder_cnt` ristsortimiste arv, `short_io_cnt` lühikeste edastuste arv, `enobufs_cnt` puudumiste arv (nii pooli puudumine kui sisetoodud puudumine), `zc_more_cnt` esialgsete lõpetuste arv `MORE`-ga, `zc_notif_cnt` teatiste lõpetuste arv, `cancel_cnt` lennuküsimuses olevate ülesannete heitmine, `orphan_drop_cnt` vabastatud lapsekaotanud pesade arv (lapsekaotanud pesade vabastamised lõpetamisel ja kasutusele võtmata lõpp-punktide vabastamised mis tahes lõngal), `stale_cqe_injected_cnt` sisetoodud hilinenud lõpetuste arv, `stale_cqe_ignored_cnt` kõrvale heidetud hilinenud lõpetuste arv, `reclaim_page_cnt` tagasivõetud lehtede arv.
 
-`MOCK_ENOBUFS_MSG` on veateade, mis kaasneb injekteeritud ammendumisega; `is_enobufs` määrab, kas tegu on selle injektsiooniga, kusjuures tingimus on `OutOfMemory` ja teade sisaldab `ENOBUFS`.
+`is_enobufs` määrab, kas viga on sisetoodud puudumine: klassifitseeritakse kui `OutOfMemory` ja süsteemi kood võrdub sisetoomise märgiga `105`. Vigaväärtus on null-eraldus, nii pooli puudumine kui sisetoodud puudumine tagastavad sama vea.
 
 ### Topoloogia
 
@@ -429,7 +431,7 @@ Täielik jooksutatav demo asub failis [examples/mock_chaos.rs](../../examples/mo
 - Kataloogioperaatorid hõlmavad loomist, rekursiivset loomist, faili kustutamist, tühja kataloogi kustutamist, ümbernimetamist, kataloogi sünkroonimist ja loetlemist; juurkataloogi ei saa kustutada ega ümber nimetada ning ümbernimetamisega ei tohi kataloogi viia selle enda alampuusse.
 - Juhtumeid, nagu tee ei ole kehtiv UTF-8, vahemik ületab aadressiruumi või kataloog ei ole tühi, vastendatakse vastavate `io::ErrorKind` väärtustega.
 
-`FsDriver`i seotud tüüp `File` on `MockFile`; meetodid hõlmavad järgmisi: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, samuti `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver` assotsieeritud tüüp `File` on `MockFile`, meetodid hõlmavad `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` ning `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver`i `send_file_raw` loeb simuleeritud failist määratud vahemiku ja kirjutab selle voo otspunkti, tagastades tegeliku baitide arvu.
 
@@ -438,16 +440,16 @@ Täielik jooksutatav demo asub failis [examples/mock_chaos.rs](../../examples/mo
 `MockBufPool` luuakse `NetDriver::buf_pool_new` abil ja hoiab fikseeritud arvu nulliga initsialiseeritud puhvritükke.
 
 - `total_cap` / `buf_len` / `free_cnt`: tükkide koguarv, tüki suurus baitides ja praegune vabade arv.
-- Tüki hankimise ebaõnnestumine annab `ENOBUFS`; ka injekteeritud ammendumine jõuab sama veani.
+- Bloki kättesaamise ebaõnnestumine teeb vea `ENOBUFS`, sisetoodud puudumine jõuab samale veale; `buf_acquire` ja kõik haldatavad vastuvõtu teed jagavad sama sisetoomise louret, seetõttu UDP haldatava andmepaki pooli puudumine on mockus samuti nähtav.
 - `MockManagedBuf` on välja laenatud tükk: `as_slice` annab initsialiseeritud eesliite, `cap` annab kogu tüki mahu; rakendab `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ja `SetLen`; hävitamisel tagastatakse tükk pooli.
 
-`MockSock` on draiveris registreeritud soklikäepide. `MockUnboundSock` on draiveri avatud, kuid sündmustetsüklile veel üle andmata käepide; `sock_adopt` kontrollib draiverit ja omanikulõime, kõrvaline käepide tagastab `Unsupported`; vastu võetud, kuid adopteerimata käepidemed registreeritakse omanikulõimes hävitamisel ja draiver vabastab otspunktid järgmisel sammul.
+`MockSock` on draiveril registreeritud sokikäepiir. `MockUnboundSock` on draiveri poolt avatud, kuid sündmustsüklile veel edasi antud käepiir; `sock_adopt` kontrollib draiverit ja omaniku lõnga, võõras käepiir teeb vea `Unsupported`; vastu võetud, kuid kasutusele võtmata käepiir kirjutab lõpp-punkti numbri draiveri jagatud vabastamise järjekorda, sõltumata sellest, kas see toimuks käesoleval või teisel lõngal, draiver vabastab järgmisel sammul, vastavalt `UnboundSock` `Send` ja lineaarse omavõime leppele.
 
 `NetDriver`i meetodid on `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ja `sock_close`; kaks standardteegi soklist ülevõtmise meetodit tagastavad `Unsupported`.
 
 `TcpDriver` hõlmab järgmisi: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ja `tcp_shutdown`; `tcp_connect_with` ühendab esmalt ja seejärel saadab puhvri.
 
-`UdpDriver` hõlmab järgmisi: `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ja `udp_send_gso`, lisaks mitteblokeerivad `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ja `try_send_gso`. Vaikimisi segmendi kasulik koormus on 1472 baiti; datagrammide efemeersed pordid eraldatakse alates 50000-st.
+`UdpDriver` hõlmab `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ja `udp_send_gso`, lisaks mitteblokeerivad `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ja `try_send_gso`. `udp_recv_meta_from` ja bulk-tee teatavad sama metaandmetega: `len` ei ületa vastuvõtupuusturi mahutavust, `truncated` märgib, et andmepakki lükkati ära, segmenti suurus ja ECN-bit jäävad muutumatuks; vaikimisi `udp_recv_managed_from` kasutab `buf_acquire`i bloki saamiseks, jagades teiste haldatavate blokkidega puudumise sisetoomist. Vaikimisi segmenti koormus on 1472 baiti, andmepakete ajutine port jaotatakse alates 50000-st.
 
 `UdsDriver` hõlmab järgmisi: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ja `uds_shutdown`; teede kuulamistabel tagab, et sama teed saab siduda ainult üks kord; kohalikku aadressi tähistab määramata aadress.
 
@@ -455,3 +457,7 @@ Täielik jooksutatav demo asub failis [examples/mock_chaos.rs](../../examples/mo
 
 - `ExtChaosCfg` ja `ExtChaosStat`: süstivad vastavalt kataloogi jälgimise ülevoolu (`watch_overflow_pct`), sündmuste ümberjärjestamist (`watch_reorder_pct`), baidilukkude konflikte (`lock_conflict_pct`), UDS-i pidemete kvoodi ülempiiri (`handle_quota_cap`) ja juhtsõnumite kärpimist (`cmsg_trunc_pct`).
 - Hõlmatud lepingud: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode’id, kõvad lingid, sümboolsed lingid, vahemikulukud, ajatemplid ning vektorlugemine ja -kirjutamine), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ja `TtyDriver`; kõik säilitavad ühetuumalise töö ilma süsteemikõnedeta ning on kohandatud Miri rangetele kontrollidele.
+
+## Jõudluse hindamise üksikasjad
+
+${ ./bench/detail.md }

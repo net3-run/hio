@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Backend kaotik i determinizuar i hio-s, që furnizon ciklin e ngjarjeve me bërthamë të vetme me injektim ripërsëritshëm të dështimeve, sisteme skedarish të pura në memorie dhe rrjete, si edhe orë të avancuar manualisht. Vendos dërgimin, përfundimin, anulimin dhe rimëkthimin e operacioneve me përfundim në të njëjtin cikël testi, duke e bërë të mundur që rrugët e kopjimit të zer, qirasimit të buferit dhe rimëkthimit të faqeve të verifikohen përsëritshëm pa bërthamë reale.
+Backend-i i përcaktueshëm haotik i hio, i cili për buçikën e ngjarjeve me bërthelë të vetme ofron injektim të riprodhueshëm të dështimeve, një sistem skedarësh dhe rrjetë me memorim të pastër, si dhe një orë të shtyuar manualisht. Ai vendos dërgimin, përfundimin, anulimin dhe rikuperimin e operacioneve të tipit përfundimor në të njëjtin çark testimi, duke u lejuar që rrugët e kopjes së zerit, lëshimit të buferëve dhe rikuperimit të faqeve të verifikohen përsëri-përsëri pa një brend real.
+
+## Vlerësim i performancës
+
+${ ./bench.md }
 
 ## Karakteristika kryesore
 
 - Injektim dështimesh me bërthamë të vetme: të gjitha operacionet renditen në drivernë e të njëjtit skedar dhe, sipas farës, injektohen përfundime jashtë rendit, transferime të shkurtra, konsumim i plotë i buferit të menaxhuar dhe përfundime të vonuara.
 - Tabelë slotesh me faqe: `PagedSlab` mbant 64 slotet e në lëvizje në faqe me 4KB; faqet e plota bosh çlirohen te rimëkthimi periodik ose manual, sipas nivelit të mesatares me lëvizje eksponenciale; rimëkthimi ngre `gen_floor` dhe përfundimet e vonuara nuk godasin slotet e ripërdorura.
-- Kopjim i zer në dy faza: `tcp_send_zc` fillimisht merr një përfundim me `MORE`, buferi ende mbahet nga bërthama, pastaj `NOTIF` e zgjon detyrën dhe i kthen të njëjtin; kur detyra hiqet, token-i `ManuallyDrop` mban pronësinë në slot dhe çlirimi ndodh vetëm kur mbërrin njoftimi.
-- Backend i pur në memorie: `MockFs` ruan pemën e drejtories dhe përmbajtjen e skedarëve, `MockNet` lidh përfundimet e rrjedhës me një unazë bajtesh; datagramet mbështesin dërgim/marrje me vëllim, ngarkim segmentesh dhe bitin e njoftimit eksplicit të konxhestionit.
+- Kopja e zerit në dy faza: `tcp_send_zc` fillon të marrë përfundimin me `MORE`, buferi ende mbanet nga brendi, pastaj `NOTIF` e zgjon detyrën dhe e kthen të njëjtën bllok; kur detyra hiqet, tokeni `hio_slab::RawGuard` lë pronësinë në vend, dhe ai lëshohet vetëm kur mbërrin njoftimi.
+- Përputhja e kapaciteteve: `cap()` shpall vetëm aftësitë e implementimit real, rrjeti me memorim nuk ka përshkrues TLS të brendit, prandaj `ktls` është i rreme.
+- Backend me memorim të pastër: `MockFs` ruan druarin e katalogjeve dhe përmbajtjen e skedarëve, `MockNet` lidh skenat e rrjedhjes me unazë byte, dërgatat mbështesin dërgim/marrje në grupe, shkarkim të segmentuar, dërgim të lidhur (`udp_send_connected`/`try_send_connected`), TTL dhe bitet e njoftimit të eksplisit të ngarkesës.
 - Injeksion i sinjalëve në memorie: `SignalState` përdor një listë të lirë slotash për mirëmbajtjen e vëzhgimit të `MockSignal`, `inject_signal` dhe `inject_signal_err` lëvishin dorëzimin dhe dështimet sipas bitmaps të sinjalëve, pa humbje eventesh ndërmjet `await` të vazhdueshëm, pa nevojë për thirrje sisteme dhe urdhër atomike.
 - Orë manuale: `MockClock` nuk lexon kohën e sistemit operativ; cikli testi e avancon hap pas hapi, dhe drivi i çdo hapi përparon fiks një milisekondë.
 - Riprodhueshmëri me farë: e njëjta farë e `ChaosCfg` gjeneron të njëjtën sekuencë dështimesh; numëruesit dhe ndryshimet e slot-faqeve mund të krahasohen hap pas hapi.
@@ -19,23 +22,22 @@ Backend kaotik i determinizuar i hio-s, që furnizon ciklin e ngjarjeve me bërt
 | Skedar                   | Përmbajtje                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Eksportimi i moduleve; të gjitha interfaced publike importohen nga rrënja e paketës.                        |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` dhe rrjedhja e rastësishme.                       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` dhe rrjedha e rastësishme.                              |
 | `src/clock.rs`           | `MockClock` dhe konstantat e nanosekondave për milisekondë.                                                 |
 | `src/wake.rs`            | `MockWake`, regjistrimi i zgjimit i lokal në skedar dhe numërimi i drivereve.                               |
 | `src/signal.rs`          | `SignalState`, `MockSignal` dhe lista e lirë e slotave të sinjalëve.                                |
 | `src/topo.rs`            | `MockTopo` dhe radhitja e fiksuar me 12 procesorë.                                                          |
 | `src/fs.rs`              | `MockFs` me pemë të pur në memorie dhe dorë `MockFile`.                                                     |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` dhe `MockUnboundSock`.                               |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, radha e operacioneve dhe llojet e detyrave asinkrone.                         |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, radha e operacioneve dhe llojet e ndryshme të detyrave asinkrone.                        |
 | `examples/mock_chaos.rs` | Demonstrim i plotë: topologji, kopjim i zer, anulim, skedarë, buferë të qirasuar, rimëkthim faqesh dhe orë. |
 
 ## Përdorimi dhe interfaced
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Drejton backend-in e përcaktueshëm haotik në një fije të vetme: zbulon topologjinë e simuluar, dërgon me kopje të zerit në dy faza,
+//! anulon future-n ndërsa brendi ende mban buferin, rrjedh skedarin e simuluar në soketin e simuluar,
+//! lëshon buferë pranimes të menaxhuara dhe zvogëlon faqet e vendeve të 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Llaja e rrjedhjes së dështimeve të riprodhueshme.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Ngarkesa e demonstrimit të kopjes së zerit.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Ngarkesa për shkruarjen në skedarin e simuluar.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Ngarkesa që dërgohet te pranimi i menaxhuar.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Numri i nanosekondave për një milisekondë të simuluar.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Numri i vendeve të paraqitura në demonstrimin e zvogëlimit të faqeve, më shumë se dy faqe 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Pollon `fut` midis hapave të ciklit, deri sa të përfundojë.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Shfaq topologjinë me 12 CPU, dy nyje dhe një vendosje bërtheje.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Ekzekuton dërgimin me kopje të zerit në dy faza dhe kthen të njëjtën bllok buferi.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Faza e parë: brendi dorëzon `MORE` dhe mban buferin.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Faza e dytë: `NOTIF` e zgjon future-n dhe kthen të njëjtën bllok buferi.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Hedh future-n e kopjes së zerit ndërsa brendi ende mban buferin.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future-ja është zhdukur, por vendi ende mban buferin.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Shkruan në skedarin e simuluar, rezervon hapësirë dhe e rrjedh atë në soketin e simuluar.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Lëshon buferë pranimes të menaxhuara dhe toleron dërmanimin e injektuar.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Mbush disa faqe vende, pastaj i kthen faqet e lira allocator-it.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Pres që përfundimi i vonuar i faqes së rikuperuar të mbërrihet dhe të hiqet.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Lexon dy orët dhe shtyn manualisht kohën e drejtuesit.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Shfaq numëruesit e mbledhur nga motori haotik.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Demonstrim i plotë i ekzekutueshëm: shiko [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Demonstrim i plotë i ekzekutueshëm shihni [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interfaced
 
@@ -368,10 +370,10 @@ Demonstrim i plotë i ekzekutueshëm: shiko [examples/mock_chaos.rs](../../examp
 - `chaos_stat`: merr pamjen e numëruesve.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: numri i sloteshve në lëvizje, numri i faqeve 4KB, fillimi i brezit dhe numri kumulativ i faqeve të rimëkthyera.
 - `tcp_pair` / `uds_pair`: krijon një çift përfundimesh të lidhura të rrjedhës.
-- `set_direct_supported`: zgjedh të pranohet hapja pa bufer.
+- `set_direct_io`: zgjedh a pranohet hapja pa bufer.
 - `take_wake_cnt` / `take_wake_record`: lexon dhe zeriston regjistrin e zgjimit lokal; e dyta kthen gjithashtu bërthamën burimore më të fundit të regjistruar përmes `wake_from_core` në skedarin pronar.
 - Implementon `Clock`: `now_ns` transferohet te ora e simuluar.
-- Implementon `IoDriver`: `flush_submit` zhvendos radhën e fazuar, `submit_wait` përparon një hap, `reclaim_idle` rimëkthen menjëherë faqet inaktive, `local_wake` kthen dorën e zgjimit që tregon te ky cikël.
+- Implementon `IoDriver`: `flush_submit` lëviz radhën e paraqitjes, `submit_wait` shton vetëm një hap virtual dhe e injoron `timeout`, `reclaim_idle` rikuperton menjëherë faqet e lira, `local_wake` kthen dorën e zgjimave që tregon buçikën e këtij cikli. Mock-u nuk parkon fije reale: gjendja e rrjetit dhe skedarëve i përket fijosë pronuese, nuk ka burim të jashtëm që të përfundojë një operacion mes dy hapave; zgjimi nga larg vetëm e `unpark`-on fijen pronuese, parkim real nevojitet për ta vërejtur. Bllokimi real do të priste përcaktueshmërinë dhe do ta bënte Miri të paaftë ta kontrollojë, prandaj semantika e pranisë kërkon që thirrësi të poll-ohet përfundimi dhe ta shtyjë përsëri, dhe nuk mund të kuptohet si semantika bllokuese e `submit_wait` të brendit.
 - Implementon gjithashtu `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` dhe `FsDriver`, duke i renditur kërkesat e skedarëve dhe soketeve në të njëjtën listë të në lëvizje.
 
 ### Konfigurim kaotik dhe numërues
@@ -390,9 +392,9 @@ Demonstrim i plotë i ekzekutueshëm: shiko [examples/mock_chaos.rs](../../examp
 - `stress`: konfigurim me stres të lartë, 40% rrifillim, 35% transferim i shkurtër, kufi 64 bajte, konsumim i plotë 15%, vonesë njoftimi 3 hape, përfundime të vonuara 30%, rimëkthim çdo 16 hape.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: mbërzotim fushë për fushë.
 
-`ChaosStat` mban numëruesit: `submit_cnt` numri i dërgimeve, `complete_cnt` numri i përfundimeve, `reorder_cnt` numri i rrifillimeve, `short_io_cnt` numri i transferimeve të shkurtra, `enobufs_cnt` numri i konsumimeve të plotë (duke përfshirë si konsumimin e pushtetit ashtu edhe atë të injektuar), `zc_more_cnt` numri i përfundimeve të para me `MORE`, `zc_notif_cnt` numri i përfundimeve të njoftimit, `cancel_cnt` numri i detyrave të anuluar në lëvizje, `orphan_drop_cnt` numri i slotesh të braktisura të çliruar (duke përfshirë si slotet e braktisura të çliruar te përfundimi, ashtu edhe përfundimet e paadoptuara të çliruar te anihilimi), `stale_cqe_injected_cnt` numri i përfundimeve të vonuara të injektuara, `stale_cqe_ignored_cnt` numri i përfundimeve të vonuara të hequra, `reclaim_page_cnt` numri i faqeve të rimëkthyera.
+`ChaosStat` ruan numëruesit: `submit_cnt` numri i paraqitjeve, `complete_cnt` numri i përfundimeve, `reorder_cnt` numri i të përshkuarve, `short_io_cnt` numri i transferimeve të shkurtra, `enobufs_cnt` numri i dërmanimeve (dërmanimi i rezervës dhe dërmanimi i injektuar llogariten së bashku), `zc_more_cnt` numri i përfundimeve të para me `MORE`, `zc_notif_cnt` numri i përfundimeve me njoftim, `cancel_cnt` numri i detyrave në transit të hequra, `orphan_drop_cnt` numri i vendeve eprban të lëshuara (vendet eprban të lëshuara në përfundim dhe skenat e palidhura të lëshuara gjatë zhdukjes në çdo fije llogariten së bashku), `stale_cqe_injected_cnt` numri i përfundimeve të vonuara të injetuara, `stale_cqe_ignored_cnt` numri i përfundimeve të vonuara të hequra, `reclaim_page_cnt` numri i faqeve të rikuperuara.
 
-`MOCK_ENOBUFS_MSG` është mesazhi i gabimit i mbajtur te injektimi i konsumimit; `is_enobufs` vlerëson nëse gabimi është ky injektim, me kusht se është `OutOfMemory` dhe mesazhi përmban `ENOBUFS`.
+`is_enobufs` përcakt nëse gabimi është dërmanim i injektuar: klasifikohet si `OutOfMemory` dhe kodi i sistemit është i barabartë me shenjin e injektuar `105`. Vlera e gabimit pa qasje, dërmanimi i rezervës dhe dërmanimi i injektuar kthejnë të njëjtin gabim.
 
 ### Topologjia
 
@@ -429,7 +431,7 @@ Demonstrim i plotë i ekzekutueshëm: shiko [examples/mock_chaos.rs](../../examp
 - Operacionet e drejtories përfshijnë krijim, krijim rekursiv, fshirje skedari, fshirje drejtorieje bosh, ndërrim emri, sinkronizim drejtorieje dhe listim; drejtoria rrënjë nuk mund të fshihet ose të ndërrohet emri, ndërrimi i emrit nuk mund të zhendë drejtoren nën pemën e vet.
 - Rrugat e paligjshme UTF-8, intervali që depashton hapësirën e adresave, drejtoria jo-bosh dhe raste të tjera iu mprehin `io::ErrorKind` përkatës.
 
-Tipi i asociuar `File` i `FsDriver` është `MockFile`; metodat përfshijnë `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, si dhe `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Lloji i asosuar `File` i `FsDriver` është `MockFile`, metodat përfshijnë `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, si dhe `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` i `SendFileDriver` lexon intervalin e dhënë nga skedari i simuluar dhe e shkruan te përfundimi i rrjedhës, kthen numrin real të bajteve.
 
@@ -438,16 +440,16 @@ Tipi i asociuar `File` i `FsDriver` është `MockFile`; metodat përfshijnë `di
 `MockBufPool` krijohet nga `NetDriver::buf_pool_new`, mban numër fiks copësh inicializuar me zer.
 
 - `total_cap` / `buf_len` / `free_cnt`: numri total i copëve, numri i bajteve për copë dhe numri aktual i lira.
-- Dështimi për t'iu marrë copë raporton `ENOBUFS`; injektimi i konsumimit të plotë ndjek të njëjtin gabim.
+- Dështimi i marrjes së bllokut raportohet si `ENOBUFS`, dërmanimi i injektuar shkon te i njëjti gabim; `buf_acquire` dhe çdo rrugë pranimes e menaxhuar përdorin të njëjtin numërues injektimi, prandaj dërmanimi i rezervës për marrjen e dërgatave UDP të menaxhuara duket po ashtu në mock.
 - `MockManagedBuf` është copë e qirasuar: `as_slice` jep prefiksin e inicializuar, `cap` jep kapacitetin e copës, implementon `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` dhe `SetLen`; te anihilimi copën i kthen pushtetit.
 
-`MockSock` është dorë soketi e regjistruar te drivi. `MockUnboundSock` është dorë e hapur nga drivi por ende e palidhur me ciklin e ngjarjeve; `sock_adopt` verifikon drivernë dhe skedarin pronar, dorë e huaj raporton `Unsupported`; dorët e pranuar por paadoptuara regjistrohen te anihilimi në skedarin pronar, drivi i çliron përfundimin në hapin e mëvonshëm.
+`MockSock` është dorëzë soketi e regjistruar te drejtuesi. `MockUnboundSock` është dorëzë që drejtuesi e hap por ende nuk ia ka dhënë buçikës së ngjarjeve; `sock_adopt` kontrollon drejtuesin dhe fijen pronuese, dorëzat e huaja raportohen si `Unsupported`; dorëzat e pranuar por të palidhura, a në këtë fije a në një tjetër, gjatë zhdukjes shkruajnë numrin e skenit në radhën e përbashkët të lëshimit të drejtuesit, dhe drejtuesi i lëshon në hapin tjetër, në përputhje me kontratën `Send` dhe pronësinë lineare të `UnboundSock`.
 
 Metodat e `NetDriver` janë `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` dhe `sock_close`; dy metodat që marrin mbarëveshje nga soketet e bibliotekës standarde kthejnë `Unsupported`.
 
 `TcpDriver` mbulon `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` dhe `tcp_shutdown`; `tcp_connect_with` fillimisht lidh, pastaj dërgon buferin.
 
-`UdpDriver` mbulon `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` dhe `udp_send_gso`, si dhe jo-blokuar `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` dhe `try_send_gso`. Ngarkesa e parazgjedhjes së segmenteve është 1472 bajte; portet e përkohshme të datagramave alokohen duke filluar nga 50000.
+`UdpDriver` mbulon `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` dhe `udp_send_gso`, si dhe jo-blokues `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` dhe `try_send_gso`. `udp_recv_meta_from` dhe rrugët e grupeve raportojnë të njëjtin metadata: `len` nuk kalon kapacitetin e buferit të pranimit, `truncated` shënon dërgata të pruar, madhësia e segmentit dhe biti ECN ruhen siç janë; rruga e parazgjedhur `udp_recv_managed_from` merr bllok përmes `buf_acquire` dhe ndan dërmanimin e injektuar me marrjet e tjera të menaxhuara. Ngarkesa e segmentuar parazgjedhur është 1472 byte, porta e përkohshme e dërgatave ndahet nga 50000.
 
 `UdsDriver` mbulon `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` dhe `uds_shutdown`; tabela e prapë-përmbylljes së rrugëve garanton që e njëjta rrugë mund të lidhet vetëm njëherë, adresa lokale shprehet me adresë të pacaktuar.
 
@@ -455,3 +457,7 @@ Metodat e `NetDriver` janë `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `soc
 
 - `ExtChaosCfg` dhe `ExtChaosStat`: injektojnë përkatësisht mbarëngjitjen e vëzhgimit të katalogjeve (`watch_overflow_pct`), rrjedhjen e çrregullt (`watch_reorder_pct`), konfliktet e bllokimeve të byte-ve (`lock_conflict_pct`), kufirin e kotës për dorezat UDS (`handle_quota_cap`) dhe prerjen e mesazheve të kontrollit (`cmsg_trunc_pct`).
 - Kontraktet e mbulesës: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, lidhje të ngurta, lidhje të buta, bllokim i gamës, tregues kohor dhe lexim-shkrim vektorial), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` dhe `TtyDriver`, të gjitha ruajnë një bërës të vetëm pa thirrje sisteme dhe janë të përshtatura për kontrolle të rrepta Miri.
+
+## Detaje të vlerësimit të performancës
+
+${ ./bench/detail.md }

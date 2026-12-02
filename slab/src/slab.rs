@@ -12,7 +12,7 @@
 //! allocation and the entries stay cache dense.
 
 use alloc::vec::Vec;
-use core::mem::replace;
+use core::{hint::unreachable_unchecked, ptr};
 
 /// Link of the last vacant entry, and an empty free-list head.
 ///
@@ -75,12 +75,19 @@ impl<T> Slab<T> {
     } else {
       // SAFETY: `free_head` is only ever populated from valid indices pushed into `slot_li`.
       let slot = unsafe { self.slot_li.get_unchecked_mut(head as usize) };
-      // The vacant entry carries the link to the next hole, so the value can
-      // replace it in place without a separate free stack.
-      let next = match replace(slot, SlotEntry::Occupied(val)) {
-        SlotEntry::Vacant(next) => next,
-        SlotEntry::Occupied(_) => unreachable!("a free slot is empty"),
+      // The vacant entry carries the link to the next hole. Read the link in
+      // place and overwrite the entry with one store: `replace` would copy the
+      // whole entry out, and that wide read spans the narrow tag and value
+      // stores of the previous release, so it cannot be forwarded.
+      let next = match &*slot {
+        SlotEntry::Vacant(next) => *next,
+        // SAFETY: `free_head` only ever names an entry that `remove` left
+        // vacant, so the occupied arm is unreachable.
+        SlotEntry::Occupied(_) => unsafe { unreachable_unchecked() },
       };
+      // SAFETY: `slot` is a live entry of this table and its link was just
+      // read, so overwriting it releases no value.
+      unsafe { ptr::write(slot, SlotEntry::Occupied(val)) };
       self.free_head = next;
       head
     };
@@ -113,12 +120,17 @@ impl<T> Slab<T> {
   pub fn remove(&mut self, idx: u32) -> Option<T> {
     let head = self.free_head;
     let entry = self.slot_li.get_mut(idx as usize)?;
-    if matches!(entry, SlotEntry::Vacant(_)) {
+    // One read moves the value out and one store leaves the vacant link in its
+    // place, so a single tag branch covers both the stale-index reject and the
+    // occupied release instead of checking the tag twice.
+    // SAFETY: `entry` is a live slot; reading a vacant entry copies only its
+    // link, which owns nothing.
+    let SlotEntry::Occupied(val) = (unsafe { ptr::read(entry) }) else {
       return None;
-    }
-    let SlotEntry::Occupied(val) = replace(entry, SlotEntry::Vacant(head)) else {
-      unreachable!("the entry was just checked as occupied");
     };
+    // SAFETY: the value was moved out above, so the vacant link overwrites an
+    // entry that holds none.
+    unsafe { ptr::write(entry, SlotEntry::Vacant(head)) };
     self.free_head = idx;
     self.live_cnt -= 1;
     Some(val)

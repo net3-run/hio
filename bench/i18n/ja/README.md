@@ -48,7 +48,7 @@ NAPI は既定で無効であり、明示的なプロファイルも対照行に
   - ブロッキングマトリクス: 容量 1、有界 100、無界を対象とし、`spsc`、`mpsc`（1/2/4/8/16 プロデューサ）、`mpmc`（2/4/8/16 の対称ファンアウト）をカバーする。さらに `select`（ラウンドロビン/ランダム/バイアス）、重み付き多重化（`multiplex`）、待機グループ、非同期 `oneshot` がある。
   - 競合実装: `std`、`crossbeam-channel`、`flume`、`crossfire`、`kanal`、`async-channel`；`hio_chan` はすべて接続済み。ブロッキングバッチのプロデューサ/コンシューマはプロセス常駐のワーカープールに置かれ、バッチ内ではタスクを投函するだけである。
   - 非同期マトリクス `chan/rt_*`: `rt_spsc_b100`、`rt_mpsc4_b100`、`rt_mpmc4_b100`、`rt_select4_rr`、`rt_select4_typed_rr`、`rt_multiplex4`、`rt_oneshot`、`rt_spsc_local_b100`、`rt_mpsc4_local_b100`、容量 1 のパーク行 `rt_spsc_park`、`rt_mpsc4_park`、および強制的に非対称にする対照行 `rt_spsc_park_asym`、`rt_mpsc4_park_asym`（実装名 `hio-chan-asym`）、スループット行の強制 SC 対照 `rt_spsc_b100_sc`、`rt_mpsc4_b100_sc`（実装名 `hio-chan-sc`）。
-  - 選辺ルール：容量が 1 のとき `bounded_async` はデフォルトで対称 SC を経由し、停駐行の `_asym` 対照は反対側を強制する；`./tool/benchGuard.js` は二組の中央値比値で回帰閾値を設定する。`rt_select4_typed_rr` と `rt_select4_rr` は同一プロトコル・同一パラメータで、セレクタを `TypedSelect`（`Select` の同型ラッパー）に置き換えるのみであり、型ラッパーが追加オーバーヘッドを伴わないことを確認する用途；`rt_*_local_b100` は `!Send` ローカルエンドポイントを使用し、単一スレッドの `HioCore` にのみ登録される。
+  - 辺選択ルール：容量 `<= 256` のとき `bounded_async` はデフォルトで対称 SC を通る。停駐行の `_asym` 対照で反対側を強制；`./tool/benchGuard.js` は 2 組の中央値比で回帰閾値を設定。`rt_select4_typed_rr` と `rt_select4_rr` はプロトコル・パラメータともに同一で、セレクタを `TypedSelect`（`Select` の同型タイプラッパー）に差し替えるのみ。タイプラッパーが追加オーバーヘッドをもたらさないことを確認するため；`rt_*_local_b100` は `!Send` のローカルエンドポイントを使用し、単一スレッドの `HioCore` にのみ登録される。
   - 競合実装の扱い: `hio_chan` の非同期端点は `hio_exec` 上で動作し、`select` は `SelectMode::Rr`、`multiplex` は 4 本の独立 ring を使う `Multiplex`、`oneshot` はネイティブ実装を使用する；`tokio` の spsc/mpsc は `tokio::sync::mpsc` を使用し、`rt_select4_rr` と `rt_multiplex4` はいずれも 4 本の独立 channel 上で開始点をラウンドロビンで切り替える `tokio::select!`（キャンセル安全、メッセージ損失なし）、`rt_oneshot` は `tokio::sync::oneshot` を使用する。`rt_mpmc4_b100` は mpsc の受信端がクローン不可のためスキップする；`async-channel`、`kanal`、`crossfire` にはネイティブの 4 路非同期 select/multiplex がないため、対応行では実際にサスペンドする公平な `select` を使用し、`rt_oneshot` は独立した送信タスクが受信端をサスペンド状態へ駆動し、`async-channel`/`kanal` の oneshot は `bounded(1)` で単一ハンドオフを模擬する。
 - `net`: ループバック TCP、UDP、Unix ドメインのシナリオ。
   - シナリオ: 64B エコー、64 接続の並行エコー、4KiB レイヤ 4 プロキシ、64KiB パイプストリーム、接続確立レート、UDP ピンポン、64 パケット UDP バッチ、`net/udp_managed_64`（同一ループバックサーバ上で管理されたプール型受信と従来の呼び出し側バッファ受信を比較）、Unix ドメインエコー、4 コアエコーメッシュ。
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `--out` で指定したレポートファイルは、各ケースの完了ごとに 1 回書き換える。単一ケースがハングしても完了済みのケースはファイルに残り、カテゴリ別に再実行した結果とマージできる；正常終了のみが全ラウンドの完全性を表すが、コレクタは引き続き終了コードとレジストリのフィンガープリントで結果の可用性を判定する。
 
-ワンクリックベンチマークとドキュメントレンダリング（ホスト一覧は `~/.config/action/bench.js` のエクスポート配列にある）:
+ワンクリック評価とドキュメントレンダリング（ホスト一覧は `~/.config/action/bench.js` のエクスポート配列；単体実行 `--local` の場合はこの設定不要）：
 
 ```sh
-./bench/bench/bench.js                 # 全ホスト
-./bench/bench/bench.js --local         # ローカルホストのみ
-./bench/bench/bench.js --host n1,sea   # ホスト指定
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # 全ホスト
+./bench/bench/bench.js --local                # 本体のみ更新（デフォルトで hostname を取得）
+./bench/bench/bench.js --local c1             # 名前が c1 の本体キャッシュのみ更新（または --local --name c1）
+./bench/bench/bench.js --host n1,sea          # 指定ホストのみ再実行し、残りのホストの既存キャッシュをマージ
+./bench/bench/bench.js --local c1 --offline   # --offline は任意モードと併用可能。S3 アップロードをスキップし、既存の SVG リンクを保持
+./bench/bench/bench.js --render --offline     # キャッシュのみでチャートとドキュメントを再レンダリング
 ```
 
-各ホストは独立して実行：1台の失敗は他のホストに影響せず、失敗したホストは古い結果でレポートに表示されない；スクリプトはレンダリング完了後に失敗原因を列挙し、非ゼロの終了コードで終了する。
+各ホストは独立して実行される：1 台の失敗は他のホストに影響せず、失敗したホストは古い結果で現在のレポートを上書きしない；部分的更新（`--local` / `--host`）はデフォルトで残りのホストの既存キャッシュを保持し、レンダリング完了後に集計をマージする。Linux ホストはデフォルトでネイティブ `glibc`（`unknown-linux-gnu`）でビルド・実行して評価を行い、`musl` アロケータがスループットデータに影響を与えることを避ける。失敗したホストが存在する場合、スクリプトはレンダリング完了後に失敗理由を列挙し、非ゼロの終了コードで終了する。
 
 ## プロセスレベル証拠
 

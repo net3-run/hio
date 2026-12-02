@@ -41,7 +41,7 @@ Lokunarvirkni tveggja Linux-hálfa er ólík, en kerfisgögnin undir eru nær ei
 - `src/fs_bulk.rs`: `getdents64` mælski skoðun og `statx` lýsigögn (`fs` eiginleiki).
 - `src/proc.rs`: Kamplaus `fork`/`execve` fæðing, skilingsátta hvíttlær og merkipóst (`proc` eiginleiki).
 - `src/shm.rs`: `memfd` innlokuð samdeilt minni: skref, innflutning og varpa (`shm` eiginleiki).
-- `src/watch.rs`: `inotify` rýmisvarðskipti, `pidfd` ferlilokabíð og hrá skilingsátta pollmaska (`watch` eiginleiki).
+- `src/watch.rs`: `inotify` möppuvöktun, `pidfd` bið eftir að ferli hætti og pollunarmaska fyrir hráa skráarlykla (`watch` eiginleiki); `drive_dir_watch`, `wait_proc_exit` og `wait_raw_fd` sameina þann mismun sem eftir er á biðflæði tveggja Linux bakenda.
 - `src/mount.rs`: `/proc/self/mountinfo` festmynd, raðað munur og festvarðskipti (`watch` eiginleiki).
 
 ## Notkun og skynslóð

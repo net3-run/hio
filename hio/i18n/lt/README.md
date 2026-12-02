@@ -1,6 +1,8 @@
 # hio
 
-Per-kuolio asinchroninio runtime fasadas – vienas gimelis vienam branduoliui. Programos priklauso tik nuo šio vieno crate, platformos backendas statinai parenkamas kompiliavimo etape: Linux – io_uring arba epoll, macOS – kqueue, Windows – IOCP, nuogienis – lentalės teikiamas užbaigimo žiedas.
+Vieno siūlo kiekvienam branduoliui asinchroninės vykdymo aplinkos fasadas. Programa priklauso tik nuo šio crate, platformos back-end parenkamas statiškai kompiliavimo metu: Linux naudoja io_uring arba epoll, macOS – kqueue, Windows – IOCP, bare-metal – plokštės teikiamą užbaigimų žiedą.
+
+Paketo ir bibliotekos pavadinimai yra `hio`. Planavimo grupių, kanalų tipo žymių ir kTLS konvertavimo bei kiti sujungimo simboliai pažymėti `#[doc(hidden)]`; `DriverCfg`, `PollMode` ir kitos back-end sutartys dabar atskleidžiamos per `hio::r#trait`, o viešąjį paviršių nustato toliau nurodyti moduliai.
 
 Sluoksnių įjungimas pagal poreikį: tinklas (TCP/UDP/UDS), failai, DNS, TLS, HTTP klientas, signalai, laisvuokliai, tarpkuolinė apskaita ir kanalai. Nėra globalaus darbo varymo, nėra tarpkuolinės bendros būsenos; kiekvienas branduolys turi savo variklį, buferių baseklį ir užduočių eilę – tarpkuoliai bendradarbiauja tik per žinutes ir pabudinimą.
 
@@ -8,7 +10,7 @@ Sluoksnių įjungimas pagal poreikį: tinklas (TCP/UDP/UDS), failai, DNS, TLS, H
 
 - Vienas priklausomumas: aplikacija rašo tik `use hio::...`, backendai ir srities paketai statiniškai surengti pagal savybes, platformos pasirinkimas netaikomas kiekvieno kvietimo metu.
 - Vieno branduolio išskirtis: vienas `Runtime` valdo vieną branduolį, užduotims nereikalingas `Send`, variklis, buferių baseklas ir eilės neperžengia gimių.
-- Statiniai platformos aliasai: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompiliavimo etape prisiūjami tikslinei sistemai, verslo kodas pagal tai monomorfizuojamas.
+- Statiniai platformos aliasai: `PlatPlatform`, `PlatDriver` ir `PlatTopo` kompiliavimo metu susiejami su tiksląja sistema, verslo kodas pagal tai monomorfizuojamas; `PlatWake` yra `local_wake` grąžinama pažadinimo ranenka.
 - Aparatūros profilis: `RuntimeBuilder` pagal iš anksto nustatytus ir aparatūros aptikimą išveda žiedo gylį, laukimo būdą ir blokuojančio baseklio limitą, `Runtime::profile` praneša iš tikrųjų galiojančias reikšmes.
 - Dvimodis įėjimas: `Runtime::block_on` – rankinis valdymas, `#[hio::main]` ir `#[hio::test]` kompiliacijos metu surengia vienbranduvinį arba simetrinį daugiabranduolinį įėjimą.
 - Statmena savybė: tinklas, failai, DNS, TLS, HTTP, signalai, kanalai, tarpkuolinė tinklelis – kiekviena atskirai vartuojama, neįjungti sluoksniai nepatenka priklausomumo grafiko.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` teikia:
 
 - `block_on`: dabartiniame gimelyje varomas vienas future, įėjimo metu įrengiamas aktyvus variklio kontekstas.
-- `spawn` / `spawn_in`: `!Send` užduotys įdėliojamos į šio branduolio apskaitos grupę, grąžinamas laukiamas `JoinHandle`.
+- `spawn` / `spawn_in`: įtraukia `!Send` užduotį į šio branduolio planavimo grupę ir grąžina laukiamą `JoinHandle`; planavimo grupės ir kvotos derinimo priemonės imamos iš `hio::rt::tuning`.
 - `spawn_blocking`: blokuojančios funkcijos perdaviamos šio branduolio laiko paleidžiamam darbo gimių basekliui.
 - `set_group_share` / `group_share`: apskaitos grupės sąsaja dalis koreguojama.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: skaitymas šio branduolio variklio, gebėjimo, profilio ir pabudinimo rakto reikšmių.
 - `current_driver` / `try_current_driver`: runtime viduje atgaunamas dabartinio branduolio variklis.
+
+### Fiksuoti buferiai
+
+`hio::fs` atskleidžia back-ende jau įgyvendintus registruotų buferių skaitymus ir rašymus; iškvietėjui nereikia įvardyti `io_uring` tipo:
+
+- `fixed_buf`: ar dabartinė tvarkyklė naudoja fiksuotai registruotus buferius; `epoll`, `kqueue` ir IOCP grąžina `false`, bare-metal neteikia šio fasadų rinkinio.
+- `register_buf_li` / `unregister_buf_li`: užregistruoja ištisinę atminties sritį kaip fiksuotą buferį; registravimo laikotarpiu ši atmintis negali būti atlaisvinta ar perpaskirstyta.
+
+Po užregistravimo įprasti `read_at` / `write_at`, kai buferis visas patenka į kurį nors registruotą lizdą, automatiškai perjungiami į `READ_FIXED` / `WRITE_FIXED`, o nepatenkantys buferiai toliau eina įprastu keliu. Fiksuoti perdavimai vis dar turi buferio nuosavybę; atšaukus future, tvarkyklė pasilieka buferį iki užbaigimo, todėl papildomos neapdorotų rodyklių sąsajos nereikia. Dažna registravimo nesėkmės priežastis yra branduolio locked-memory riba; tokiu atveju `fixed_buf` vis tiek lieka `true`, o iškvietėjas pagal `register_buf_li` grąžinamą reikšmę turi nuspręsti, ar tęsti registravimą. `unregister_buf_li` yra `unsafe`: išregistruoti galima tik palaukus, kol bus užbaigti visi fiksuoti perdavimai.
 
 ### Daugiau nei vienas branduolis ir makro įėjimas
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modulių eksportavimas
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ir `hio::tty` pagal savybes eksportuoja atitinkamų crate tipus. `hio::time` teikia `sleep`, `timeout` ir `interval`; `hio::topo` teikia topologijos aptikimą, prieinamų branduolių sąrašą ir branduolių priskyrimą.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ir `hio::tty` pagal features atskleidžia atitinkamo crate tipus. `hio::rt` pateikia `Runtime`, `CoreCtx`, `run_each` ir statinius platformos aliasus; jo `tuning` submodulis atskleidžia planavimo grupių, išankstinio perėmimo ir branduolių būsenos derinimą; `hio::r#trait` pateikia `DriverCfg`, `PollMode`, `SetupTier` ir kitas back-end sutartis. `hio::time` pateikia `sleep`, `timeout` ir `interval`; `hio::topo` pateikia topologijos aptikimą, galimų branduolių sąrašą ir prisirišimą prie branduolio.
 
 ## Savybių vartai
 

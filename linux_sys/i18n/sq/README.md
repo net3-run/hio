@@ -41,7 +41,7 @@ Objektet jo-Linux kompilojnë vetëm modulin e gabimeve dhe `LinuxSysError`, mod
 - `src/fs_bulk.rs`: skanim me tërësi `getdents64` dhe metadatat `statx` (veçoria `fs`).
 - `src/proc.rs`: shpërbje pa konflikt `fork`/`execve`, lista e bardhë e deskriptorëve dhe dorëzimi i sinjaleve (veçoria `proc`).
 - `src/shm.rs`: ndarja, importimi dhe mapimi i kujtesës së përbashkët të sigeluar `memfd` (veçoria `shm`).
-- `src/watch.rs`: monitorimi i direktorive me `inotify`, presja e daljes së proceseve me `pidfd` dhe maska e pyetjes së deskriptorit origjinal (veçoria `watch`).
+- `src/watch.rs`: vëzhgim direktorie me `inotify`, pritje për daljen e procesit me `pidfd` dhe maskë polling-u për deskriptorë të papërpunuar (tipari `watch`); `drive_dir_watch`, `wait_proc_exit` dhe `wait_raw_fd` konsolidojnë dallimet e vetme të mbetura në rrjedhat e pritjes midis dy backend-eve Linux.
 - `src/mount.rs`: snapshot i `/proc/self/mountinfo`, dallimi i renditur dhe monitorimi i montimeve (veçoria `watch`).
 
 ## Përdorimi dhe ndërfaqja

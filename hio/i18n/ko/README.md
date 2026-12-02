@@ -1,6 +1,8 @@
 # hio
 
-스레드당 코어별 비동기 런타임 페사드. 애플리케이션은 이 단일 crate에만 의존하며, 플랫폼 백엔드는 컴파일 타임에 정적으로 선택된다: Linux는 io_uring 또는 epoll, macOS는 kqueue, Windows는 IOCP, 베어메탈은 보드가 제공하는 완료 링을 사용한다.
+코어당 단일 스레드로 동작하는 비동기 런타임 파사드. 애플리케이션은 이 crate 하나에만 의존하며, 플랫폼 백엔드는 컴파일 시점에 정적으로 선택됩니다: Linux는 io_uring 또는 epoll, macOS는 kqueue, Windows는 IOCP, 베어메탈은 보드가 제공하는 완료 링을 사용합니다.
+
+패키지명과 라이브러리명은 모두 `hio`입니다. 스케줄링 그룹, 채널 종류 태그, kTLS 변환 등 배선 심볼은 `#[doc(hidden)]`으로 표시됩니다; `DriverCfg`, `PollMode` 등 백엔드 계약은 `hio::r#trait`를 통해 노출되도록 변경되었으며, 공개 표면은 아래 모듈을 기준으로 합니다.
 
 각 레이어는按需 활성화된다: 네트워킹(TCP/UDP/UDS), 파일, DNS, TLS, HTTP 클라이언트, 시그널, 타이머, 크로스코어 스케줄링 및 채널. 전역 워크스테얼링도, 크로스코어 공유 상태도 없다. 각 코어는 자체 드라이버, 버퍼 풀, 태스크 큐를 소유하며, 크로스코어 협력은 메시지 및 웨이크업으로만 이루어진다.
 
@@ -8,7 +10,7 @@
 
 - 단일 의존성: 앱은 `use hio::...`만 작성하면 되고, 백엔드와 도메인 패키지는 feature에 의해 정적으로 조립되며, 플랫폼 선택은 매 호출에 의존하지 않습니다.
 - 코어당 독점: 하나의 `Runtime`이 하나의 코어를 구동하며, 태스크에 `Send`가 요구되지 않고, 드라이버·버퍼 풀·큐 모두 스레드를 넘지 않는다.
-- 정적 플랫폼 별칭: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake`가 컴파일 타임에 대상 시스템에 바인딩되고, 비즈니스 코드는 이 기준으로 모노모र्फ화된다.
+- 정적 플랫폼 별칭: `PlatPlatform`, `PlatDriver` 및 `PlatTopo`는 컴파일 시점에 대상 시스템에 바인딩되며, 비즈니스 코드는 이를 기준으로 단형화됩니다; `PlatWake`는 `local_wake`가 반환하는 웨이크 핸들입니다.
 - 하드웨어 등급: `RuntimeBuilder`가 프리셋과 하드웨어 탐지를 기반으로 링 깊이, 대기 방식, 블로킹 풀 상한을 추론하며, `Runtime::profile`이 실제로 적용된 값을 보고한다.
 - 듀얼 모드 엔트리: `Runtime::block_on`은 수동 구동이며, `#[hio::main]`과 `#[hio::test]`는 컴파일 타임에 단일 코어 또는 대칭 멀티코어(SMP) 엔트리를 조립합니다.
 - 직교적 기능: 네트워킹, 파일, DNS, TLS, HTTP, 시그널, 채널, 크로스코어 메시가 각자 게이트되며, 활성화되지 않은 레이어는 의존성 그래프에 포함되지 않는다.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime`이 제공하는 것:
 
 - `block_on`: 현재 스레드에서 future를 구동하며, 진입 동안 활성 드라이버 컨텍스트를 설치한다.
-- `spawn` / `spawn_in`: `!Send` 태스크를 현재 코어 스케줄링 그룹에 배치하고, 대기 가능한 `JoinHandle`을 반환한다.
+- `spawn` / `spawn_in`: `!Send` 태스크를 로컬 코어의 스케줄링 그룹에 넣고, 대기 가능한 `JoinHandle`을 반환합니다; 스케줄링 그룹과 몫 튜닝 요소는 `hio::rt::tuning`에서 가져와 사용합니다.
 - `spawn_blocking`: 블로킹 클로저를 현재 코어의 지연 시작 워커 스레드 풀에 위임한다.
 - `set_group_share` / `group_share`: 스케줄링 그룹의 공정 배분을 조정한다.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: 현재 코어의 드라이버, 기능, 등급, 웨이크 핸들을 읽는다.
 - `current_driver` / `try_current_driver`: 런타임 내부에서 현재 코어 드라이버를 가져온다.
+
+### 고정 버퍼
+
+`hio::fs`는 백엔드에서 이미 구현된 등록 버퍼 읽기/쓰기를 노출하며, 호출자는 `io_uring` 타입을 명시할 필요가 없습니다:
+
+- `fixed_buf`: 현재 드라이버가 등록 버퍼를 고정하는지 여부; `epoll`, `kqueue`, IOCP는 `false`를 반환하며, 베어메탈은 이 파사드 집합을 제공하지 않습니다.
+- `register_buf_li` / `unregister_buf_li`: 연속된 메모리 영역을 고정 버퍼로 등록하며, 등록 기간 동안 이 메모리 영역을 해제하거나 재할당해서는 안 됩니다.
+
+등록 후에는 일반 `read_at` / `write_at`이 버퍼 전체가 특정 등록 슬롯 안에 들어올 때 자동으로 `READ_FIXED` / `WRITE_FIXED`로 전환되며, 슬롯 밖에 있는 버퍼는 계속 일반 경로를 사용합니다. 고정 전송은 여전히 버퍼 소유권을 동반하므로, future가 취소되면 드라이버는 완료될 때까지 버퍼를 보유하고, 따라서 별도의 원시 포인터 인터페이스가 필요하지 않습니다. 등록 실패의 흔한 원인은 커널의 locked-memory 한도이며, 이때 `fixed_buf`는 여전히 `true`이므로 호출자는 `register_buf_li`의 반환값에 따라 계속 등록할지 여부를 결정해야 합니다. `unregister_buf_li`는 `unsafe`입니다: 모든 고정 전송이 완료된 후에만 등록을 해제해야 합니다.
 
 ### 멀티코어 및 매크로 엔트리
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### 모듈 재수출
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` 및 `hio::tty`는 feature에 따라 해당 crate의 타입을 노출합니다. `hio::time`은 `sleep`, `timeout`, `interval`을 제공하며; `hio::topo`는 토폴로지 탐지, 사용 가능한 코어 목록 및 코어 바인딩을 제공합니다.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, `hio::tty`는 기능(feature)에 따라 해당 crate의 타입을 노출합니다. `hio::rt`는 `Runtime`, `CoreCtx`, `run_each` 및 정적 플랫폼 별칭을 제공하며, 그 `tuning` 하위 모듈은 스케줄링 그룹, 선점, 코어 상태 튜닝을 노출합니다; `hio::r#trait`는 `DriverCfg`, `PollMode`, `SetupTier` 등 백엔드 계약을 제공합니다. `hio::time`은 `sleep`, `timeout`, `interval`을 제공합니다; `hio::topo`는 토폴로지 탐지, 사용 가능한 코어 목록, 코어 고정을 제공합니다.
 
 ## 기능 게이트
 

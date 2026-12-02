@@ -6,17 +6,17 @@ Katrs izpildes kodols neatkarīgi darbojas ar sava notikumu cikla un atmiņas kr
 
 ## Veiktspējas novērtējums
 
-11 reālas ierīces ar natīvo kompilāciju, salīdzinājums ar `tokio`, `smol`, `compio`, `monoio` un dažādiem kanālu, rindu un baitu buferu bibliotekām vienā un tajā pašā mašīnā, aptverot Linux (x86_64, aarch64), macOS un Windows, kopā 103 salīdzināmie scenāriji. Visu scenāriju ģeometriskais vidējais paātrinājums ir ×1.3 (lielāks par 1 nozīmē, ka hio ir ātrāks):
+Natīvi kompilēts 11 reālās ierīcēs, salīdzinot ar `tokio`, `smol`, `compio`, `monoio` un dažādu kanālu, rindu un bajtu bufera bibliotēku uz tā paša ierīces, aptverot Linux (x86_64, aarch64), macOS un Windows, kopā 103 salīdzināmajos scenārijos. Ģeometriskais vidējais paātrinājums visos scenārijos ir ×1.4 (lielāks par 1 nozīmē, ka hio ir ātrāks):
 
 | Platforma | Mašīnu skaits | Ģeometriskais vidējais paātrinājums |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinhronizācijas primitīvas (×6.6), domēnu nosaukumu izšķiršana (×4.4), temporizatori (×3.5), signāli (×3) un uzdevumu izveide (×2.7) ir vadībā; kanāli (×0.8), tīkla mazā pakašu atkriešana un slotu tabulas (×0.6) joprojām atpalīk, uzlabojumi reģistrēti [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriju kopsavilkums, scenāriju salīdzinājums un atsevišķu mašīnu detalizācija pieejami [izvērtēšanas atskaite](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinhronizācijas primitīvas (×6.6), domēnu vārdu rezolvēšana (×4.5), timeri (×3.7), signāli (×3.1) un uzdevumu izveide (×2.8) ir labāki; kanāli (×0.9), tīkla darbība (×0.9), pieprasījumu klients (×0.8) un slotu tabulas (×0.6) joprojām atpaliek, uzlabojumi reģistrēti [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriju kopsavilkums, scenāriju salīdzinājumi un atsevišķu ierīču detalizācija — skatīt [izvērtēšanas pārskatu](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Galvenās īpašības
 

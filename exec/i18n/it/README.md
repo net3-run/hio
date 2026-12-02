@@ -4,6 +4,10 @@ Kernel di scheduling a core singolo di hio. Un thread del sistema operativo occu
 
 Offre tre funzionalità al livello superiore: creare e risvegliare task, risvegliare task in base a una scadenza e affidare le chiamate bloccanti a thread esterni al core. Gli eventi di completamento vengono inseriti dal driver del chiamante, quindi lo stesso kernel può funzionare sia su driver di piattaforme reali sia su un backend di test deterministico puramente in memoria.
 
+## Valutazione delle prestazioni
+
+${ ./bench.md }
+
 ## Caratteristiche principali
 
 - Conteggio dei riferimenti con bias: nell’intestazione del task da 56 byte il thread proprietario usa conteggi ordinari; solo i waker clonati tra core usano il conteggio remoto, mentre risveglio, clonazione e rilascio locali sono semplici letture e scritture.
@@ -235,3 +239,7 @@ L'intero pool di blocco risiede sotto la feature `std`. `BlockingPool` crea il p
 L’inbox di ogni contesto del core è registrata in un registro suddiviso in shard in base al thread proprietario e al numero del contesto; l’handle del produttore viene recuperato in base al numero solo quando un task restituisce un ticket. La registrazione viene rimossa solo alla chiusura dell’inbox e i ticket tardivi vengono rilasciati sul posto dal mittente.
 
 `ExecError` distingue cancellazione del task, panico del task, assenza di esecutore ed esecutore chiuso; in regime `std` viene convertito in `std::io::Error`, in bare-metal in `hio_trait::IoError`, codificando la causa specifica nel campo di codice di sistema originale; `JoinResultExt` può quindi ancora distinguere cancellazione da panico. `TaskWakeRef` mantiene un handle di 8 byte a zero atomiche, `TaskHdr` mantiene 56 byte; entrambi sono fissati a compile time da `assert_size!`.
+
+## Dettaglio della valutazione delle prestazioni
+
+${ ./bench/detail.md }

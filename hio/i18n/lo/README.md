@@ -1,6 +1,8 @@
 # hio
 
-ໜ້າສຳຜັດ runtime ແອຊິງຄລວີ ຕໍ່ແຕ່ລະ core. ແອັບລິເຄຊັນຂຶ້ນກັບ crate ນີ່ດຽວ, ດ້ານຫຼັງແພລັດຟອມຖືກຕັ້ງແບບ static ໃນໄລຍະ compile: Linux ໃຊ້ io_uring ຫຼື epoll, macOS ໃຊ້ kqueue, Windows ໃຊ້ IOCP, bare-metal ໃຊ້ completion ring ທີ່ board ເອີ່ມໃຫ້.
+facade ຂອງ async runtime ແບບ single-thread ຕໍ່ໜຶ່ງແກນ. ແອັບພລິເຄຊັນອາໄສພຽງແຕ່ crate ດຽວນີ້ເທົ່ານັ້ນ, backend ຂອງແພລດຟອມຖືກເລືອກແບບ static ໃນເວລາ compile: Linux ໃຊ້ io_uring ຫຼື epoll, macOS ໃຊ້ kqueue, Windows ໃຊ້ IOCP, bare metal ໃຊ້ completion ring ທີ່ສະໜອງໂດຍ board.
+
+ຊື່ package ແລະ ຊື່ library ລ້ວນແຕ່ແມ່ນ `hio`. ສັນຍາລັກ wiring ເຊັ່ນ ກຸ່ມການຈັດຕາຕະລາງ, ປ້າຍປະເພດ channel ແລະ ການແປງ kTLS ຖືກໝາຍເປັນ `#[doc(hidden)]`; backend contract ເຊັ່ນ `DriverCfg`, `PollMode` ຖືກເປີດເຜີຍໂດຍ `hio::r#trait` ແທນ, ໃຫ້ອີງຕາມໂມດູນລຸ່ມນີ້ສຳລັບ public surface.
 
 ແຕ່ລະຊັ້ງເປີດໃຊ້ຕາມຄວາມຈຳເປັນ: ເຄືອຂ່າຍ (TCP/UDP/UDS), ແຟລ, DNS, TLS, HTTP ຄລາຍແຄ້ນ, ສັນຍາລັກ, timer, ການແຈກງານຂ້າມ core ແລະ channel. ບໍ່ມີການກະຈັກງານລະດັບທັງໝົດ, ບໍ່ມີສະຖານະຮ່ວມຂ້າມ core; ແຕ່ລະ core ມີ driver, pool ແບຟເບີ ແລະ ໂຊກວາງານຂອງຕົນເອງ, ການສຳປະທານຂ້າມ core ແມ່ນຜ່ານຂໍ້ຄວາມ ແລະ wake ເທົ່ານັ້ນ.
 
@@ -8,7 +10,7 @@
 
 - ຄຸມມາດດຽວ: ອັບພລິເຄຊັນຂຽນສະເພາະ `use hio::...`, ແບັກເອັນດ ແລະ ແປກດ້ານຖືກຕັ້ງແຕ່ງແບບສະຖາບິດໂດຍຄຸນສົມບັດ, ການເລືອກພລະຕະຟອມບໍ່ຕົກລົງກັບແຕ່ລະຄາ.
 - ແຕ່ລະ core ຊ່ວງແຍກ: `Runtime` 1 ດັນ 1 core, ວາງານບໍ່ຕ້ອງການ `Send`, driver, pool ແບຟເບີ ແລະ ໂຊກບໍ່ຂ້າມ thread.
-- ອາລິຍະແພລັດຟອມ static: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ຖືກຈັງກັບ system target ໃນໄລຍະ compile, ແຄ້ນທຸລະກິດມ່ນຕາມນັ້ນ.
+- alias ຂອງແພລດຟອມແບບ static: `PlatPlatform`, `PlatDriver` ແລະ `PlatTopo` ຖືກຜູກກັບລະບົບເປົ້າໝາຍໃນເວລາ compile, ໂຄ້ດທຸລະກິດຈະ monomorphize ຕາມສິ່ງນີ້; `PlatWake` ແມ່ນ wake handle ທີ່ `local_wake` ສົ່ງຄືນ.
 - ລະດັບ hardware: `RuntimeBuilder` ແກ້ ring depth, ໂໝດລໍຖ້າ ແລະ ຕົ້ນໄປສູງສຸດຂອງ blocking pool ຕາມ preset ແລະ ການກວດ hardware, `Runtime::profile` ລາຍງານຄ່າທີ່ມີຜົນຈິງ.
 - ເຂົ້າສູ່ສອງແບບ: `Runtime::block_on` ດຶງດອກດ້ວຍມື, `#[hio::main]` ແລະ `#[hio::test]` ຕັ້ງແຕ່ງເຂົ້າສູ່ດຽວຫຼືຫຼາຍເດີລະສຳມາດໃນໄລຍະຄອມໄພລ.
 - Feature ຕັ້ງສາກ: ເຄືອຂ່າຍ, ແຟລ, DNS, TLS, HTTP, ສັນຍາລັກ, channel, ເຄືອຂ່າຍຂ້າມ core ແຕ່ລະຢ່າງມີ gate ຂອງຕົນເອງ, ຊັ້ງທີ່ບໍ່ໄດ້ເປີດບໍ່ເຂົ້າ dependency graph.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` ໃຫ້:
 
 - `block_on`: ດັນ future ໃນ thread ນີ້, ວາດທີ່ເຂົ້າໄປຈະຕັ້ງ active driver context.
-- `spawn` / `spawn_in`: ຕັ້ງ `!Send` ວາງານເຂື່ອງ scheduling group ຂອງ core ນີ້, ຄືນ `JoinHandle` ທີ່ສາມາດລໍຖ້າໄດ້.
+- `spawn` / `spawn_in`: ຈັດໃສ່ task `!Send` ເຂົ້າກຸ່ມການຈັດຕາຕະລາງຂອງແກນນີ້, ສົ່ງຄືນ `JoinHandle` ທີ່ສາມາດ await ໄດ້; ກຸ່ມການຈັດຕາຕະລາງ ແລະ ຕົວປັບແຕ່ງສ່ວນແບ່ງ ເອົາມາໃຊ້ຈາກ `hio::rt::tuning`.
 - `spawn_blocking`: ສົ່ງ blocking closure ໃຫ້ lazy worker thread pool ຂອງ core ນີ້.
 - `set_group_share` / `group_share`: ປັບ fairness share ຂອງ scheduling group.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: ອ່ານ driver, capability, ລະດັບ ແລະ wake handle ຂອງ core ນີ້.
 - `current_driver` / `try_current_driver`: ດຶງ driver ຂອງ core ນີ້ພາຍໃນ runtime.
+
+### buffer ແບບຄົງທີ່
+
+`hio::fs` ເປີດເຜີຍການອ່ານ/ຂຽນ buffer ທີ່ລົງທະບຽນແລ້ວ ຊຶ່ງ backend ຈັດຕັ້ງປະຕິບັດແລ້ວ, ຜູ້ເອີ້ນບໍ່ຕ້ອງຕັ້ງຊື່ type `io_uring`:
+
+- `fixed_buf`: driver ປັດຈຸບັນມີການລົງທະບຽນ buffer ແບບຄົງທີ່ ຫຼື ບໍ່; `epoll`, `kqueue` ແລະ IOCP ສົ່ງຄືນ `false`, bare metal ບໍ່ສະໜອງ facade ຊຸດນີ້.
+- `register_buf_li` / `unregister_buf_li`: ລົງທະບຽນ memory ຕໍ່ເນື່ອງໜຶ່ງຕອນເປັນ buffer ແບບຄົງທີ່, ໃນໄລຍະການລົງທະບຽນ ຫ້າມປ່ອຍ ຫຼື reallocate memory ຕອນນີ້.
+
+ຫຼັງຈາກລົງທະບຽນແລ້ວ, `read_at` / `write_at` ປົກກະຕິ ຈະປ່ຽນໄປໃຊ້ `READ_FIXED` / `WRITE_FIXED` ໂດຍອັດຕະໂນມັດ ເມື່ອ buffer ທັງໜ່ວຍຢູ່ພາຍໃນ slot ທີ່ລົງທະບຽນໃດໜຶ່ງ, ສ່ວນ buffer ທີ່ຢູ່ນອກ ຈະສືບຕໍ່ໄປຕາມເສັ້ນທາງປົກກະຕິ. ການຖ່າຍໂອນແບບຄົງທີ່ ຍັງຄົງຖືຄວາມເປັນເຈົ້າຂອງ buffer ໄປນຳ, ເມື່ອ future ຖືກຍົກເລີກ driver ຈະເກັບຮັກສາ buffer ໄວ້ຈົນສຳເລັດ, ດັ່ງນັ້ນຈຶ່ງບໍ່ຈຳເປັນຕ້ອງມີ interface raw pointer ເພີ່ມເຕີມ. ສາເຫດທົ່ວໄປຂອງການລົງທະບຽນລົ້ມເຫຼວ ແມ່ນຂີດຈຳກັດ locked-memory ຂອງ kernel, ໃນເວລານີ້ `fixed_buf` ຍັງເປັນ `true`, ຜູ້ເອີ້ນຄວນຕັດສິນໃຈວ່າຈະສືບຕໍ່ລົງທະບຽນ ຫຼື ບໍ່ ໂດຍອີງໃສ່ຄ່າທີ່ `register_buf_li` ສົ່ງຄືນ. `unregister_buf_li` ແມ່ນ `unsafe`: ຕ້ອງລໍຖ້າໃຫ້ການຖ່າຍໂອນແບບຄົງທີ່ທັງໝົດສຳເລັດກ່ອນ ຈຶ່ງສາມາດຍົກເລີກການລົງທະບຽນໄດ້.
 
 ### ຫຼາຍ core ແລະ ແຫຼ່ງເຂົ້າ macro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### re-export ໂມດຽວນ
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` ແລະ `hio::tty` ບາຍອອກແບບຂອງ crate ທີ່ກົງກັນໄປເມື່ອຄຸນສົມບັດ. `hio::time` ໃຫ້ `sleep`、`timeout` ແລະ `interval`; `hio::topo` ໃຫ້ ກວດຈັບໂທໂປໂລຊີ, ລາຍການແຜ່ນເດີລະທີ່ໃຊ້ໄດ້ ແລະ ຕິດແຍງເດີລະ.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ແລະ `hio::tty` ເປີດເຜີຍ type ຂອງ crate ທີ່ກົງກັນ ຕາມ feature. `hio::rt` ສະໜອງ `Runtime`, `CoreCtx`, `run_each` ແລະ alias ແພລດຟອມແບບ static, ໂມດູນຍ່ອຍ `tuning` ຂອງມັນ ເປີດເຜີຍ ກຸ່ມການຈັດຕາຕະລາງ, ການ preempt ແລະ ການປັບແຕ່ງສະຖານະແກນ; `hio::r#trait` ສະໜອງ backend contract ເຊັ່ນ `DriverCfg`, `PollMode` ແລະ `SetupTier`. `hio::time` ສະໜອງ `sleep`, `timeout` ແລະ `interval`; `hio::topo` ສະໜອງ ການກວດຫາ topology, ລາຍການແກນທີ່ໃຊ້ໄດ້ ແລະ ການຜູກແກນ.
 
 ## Feature gate
 

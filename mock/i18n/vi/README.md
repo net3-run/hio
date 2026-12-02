@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Hậu trường hỗn độn xác định của hio, cung cấp cho vòng lặp sự kiện đơn nhân khả năng tiêm lỗi tái lập được, hệ thống tệp và mạng thuần bộ nhớ, cùng đồng hồ đẩy tay. Nó đưa các thao tác dạng hoàn thành—gửi, hoàn thành, hủy và thu hồi—vào cùng một vòng lặp thử nghiệm, cho phép các đường dẫn như không sao chép, thuê buffer và thu hồi trang được xác minh lặp lại mà không cần kernel thực.
+Backend hỗn loạn tất định của hio cung cấp cho vòng lặp sự kiện đơn nhân khả năng tiêm lỗi có thể tái hiện, hệ thống tệp và mạng hoàn toàn trong bộ nhớ, cùng đồng hồ được đẩy tiến thủ công. Nó đặt việc gửi, hoàn tất, hủy và thu hồi các thao tác dựa trên cơ chế hoàn tất trong cùng một vòng lặp kiểm thử, nhờ đó các đường đi như zero-copy, thuê bộ đệm và thu hồi trang có thể được kiểm chứng lặp đi lặp lại mà không cần kernel thật.
+
+## Đánh giá hiệu năng
+
+${ ./bench.md }
 
 ## Tính năng lõi
 
 - Tiêm lỗi đơn nhân: tất cả thao tác được xếp hàng trên driver cùng một thread, tiêm theo seed: hoàn thành lộn xộn, truyền ngắn, cạn buffer quản lý và hoàn thành muộn.
 - Bảng slot phân trang: `PagedSlab` dùng trang 4KB chứa 64 slot đang xử lý; trang trống hoàn toàn được giải phóng theo mức trung bình di chuyển mũ khi thu hồi định kỳ hoặc thủ công; thu hồi nâng `gen_floor`, hoàn thành muộn sẽ không chạm slot tái sử dụng.
-- Không sao chép hai giai đoạn: `tcp_send_zc` trước tiên nhận hoàn thành mang `MORE`, buffer vẫn do kernel giữ; sau đó `NOTIF` mới đánh thức task và trả lại cùng khối đó; khi task bị hủy, token `ManuallyDrop` giữ quyền sở hữu trong slot, chỉ giải phóng khi thông báo đến.
-- Hậu trường thuần bộ nhớ: `MockFs` lưu cây thư mục và nội dung tệp, `MockNet` nối các endpoint stream bằng vòng byte, datagram hỗ trợ gửi/nhận hàng loạt, offload phân đoạn và bit thông báo tắc nghẽn tường minh.
+- Zero-copy hai giai đoạn: `tcp_send_zc` trước tiên nhận một lần hoàn tất kèm `MORE`, bộ đệm vẫn do kernel giữ, sau đó `NOTIF` mới đánh thức tác vụ và trả lại cùng một khối; khi tác vụ bị drop, token `hio_slab::RawGuard` giữ quyền sở hữu trong slot và chỉ giải phóng khi thông báo đến.
+- Đối chiếu năng lực: `cap()` chỉ khai báo những khả năng được triển khai thực sự; mạng trong bộ nhớ không có bộ mô tả TLS của kernel, nên `ktls` là false.
+- Backend hoàn toàn trong bộ nhớ: `MockFs` lưu cây thư mục và nội dung tệp, `MockNet` dùng vòng byte để kết nối các endpoint luồng; datagram hỗ trợ gửi/nhận theo lô, offload phân đoạn, gửi qua kết nối đã thiết lập (`udp_send_connected`/`try_send_connected`), TTL và bit thông báo tắc nghẽn tường minh.
 - Chèn tín hiệu ở trạng thái bộ nhớ: `SignalState` dùng danh sách tự do slot để duy trì theo dõi `MockSignal`, `inject_signal` và `inject_signal_err` cố định gửi và sự cố theo bitmap tín hiệu, không mất sự kiện giữa các lệnh `await` liên tiếp, không cần gọi hệ thống và lệnh nguyên tử.
 - Đồng hồ thủ công: `MockClock` không đọc thời gian hệ điều hành, được vòng lặp thử nghiệm đẩy theo bước, driver cố định tiến một mili-giây mỗi bước.
 - Seed tái lập: cùng một seed `ChaosCfg` tạo cùng một chuỗi lỗi, bộ đếm và thay đổi trang slot có thể so khớp từng lần.
@@ -19,23 +22,22 @@ Hậu trường hỗn độn xác định của hio, cung cấp cho vòng lặp 
 | Tệp                      | Nội dung                                                                                |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Xuất module, toàn bộ API công khai đều import từ gốc package.                           |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` và luồng ngẫu nhiên.          |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` và luồng ngẫu nhiên.                              |
 | `src/clock.rs`           | `MockClock` và hằng nano-giây cho mỗi mili-giây.                                        |
 | `src/wake.rs`            | `MockWake`, đăng ký đánh thức thread-local và số driver.                                |
 | `src/signal.rs`          | `SignalState`, `MockSignal` và danh sách tự do slot tín hiệu.                                |
 | `src/topo.rs`            | `MockTopo` và bố cục 12 bộ xử lý cố định.                                               |
 | `src/fs.rs`              | `MockFs` cây thư mục thuần bộ nhớ và handle `MockFile`.                                 |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` và `MockUnboundSock`.            |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, hàng đợi thao tác và các task bất đồng bộ.                |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, hàng đợi thao tác và các loại tác vụ bất đồng bộ.                        |
 | `examples/mock_chaos.rs` | Demo đầy đủ: topology, không sao chép, hủy, tệp, thuê buffer, thu hồi trang và đồng hồ. |
 
 ## Sử dụng và API
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Điều khiển backend hỗn loạn tất định trên một luồng: thăm dò topo mô phỏng, gửi bằng zero-copy hai giai đoạn,
+//! hủy future khi kernel vẫn đang giữ bộ đệm, truyền luồng tệp mô phỏng vào socket mô phỏng,
+//! thuê bộ đệm nhận có quản lý và thu nhỏ các trang slot 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Hạt giống cho luồng lỗi có thể tái hiện.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Payload của bản demo zero-copy.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Payload ghi vào tệp mô phỏng.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Payload đưa vào quá trình nhận có quản lý.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Số nano giây trong một mili giây mô phỏng.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Số slot được gửi trong bản demo thu nhỏ trang, vượt quá hai trang 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Poll `fut` giữa các bước chạy vòng lặp cho đến khi hoàn tất.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// In topo gồm 12 CPU, hai node và một lần gán lõi.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Thực hiện gửi zero-copy hai giai đoạn và trả lại cùng một bộ đệm.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Giai đoạn một: kernel gửi `MORE` và giữ lại bộ đệm.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Giai đoạn hai: `NOTIF` đánh thức future và trả lại cùng một bộ đệm.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Drop future zero-copy khi kernel vẫn đang giữ bộ đệm.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future đã biến mất, nhưng slot vẫn giữ bộ đệm.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Ghi vào tệp mô phỏng, dành trước không gian và truyền luồng tệp đó vào socket mô phỏng.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Thuê bộ đệm nhận có quản lý và chấp nhận tình trạng cạn kiệt được tiêm.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Lấp đầy một số trang slot, rồi trả các trang trống về bộ cấp phát.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Chờ các lần hoàn tất muộn của trang đã thu hồi đến và bị loại bỏ.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Đọc hai đồng hồ và đẩy tiến thủ công thởi gian của driver.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// In các bộ đếm do engine hỗn loạn thu thập.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Demo chạy được đầy đủ xem tại [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Xem bản demo chạy được đầy đủ tại [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## API
 
@@ -368,10 +370,10 @@ Demo chạy được đầy đủ xem tại [examples/mock_chaos.rs](../../examp
 - `chaos_stat`: lấy snapshot bộ đếm.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: số slot đang xử lý, số trang 4KB, mốc hệ số thế hệ và tổng số trang đã thu hồi.
 - `tcp_pair` / `uds_pair`: tạo một cặp endpoint stream đã kết nối.
-- `set_direct_supported`: chọn có chấp nhận mở không buffer hay không.
+- `set_direct_io`: chọn có chấp nhận thao tác mở không dùng bộ đệm hay không.
 - `take_wake_cnt` / `take_wake_record`: đọc và đặt về không bản ghi đánh thức cục bộ; phương thức sau đồng thời trả về lõi nguồn gần nhất được đăng ký trên thread sở hữu qua `wake_from_core`.
 - Implement `Clock`: `now_ns` chuyển tiếp tới đồng hồ mô phỏng.
-- Implement `IoDriver`: `flush_submit` di chuyển hàng đợi tạm, `submit_wait` đẩy một bước, `reclaim_idle` thu hồi trang nhàn ngay lập tức, `local_wake` trả về handle đánh thức trỏ tới vòng lặp hiện tại.
+- Triển khai `IoDriver`: `flush_submit` dời hàng đợi tạm, `submit_wait` chỉ đẩy tiến một bước ảo và bỏ qua `timeout`, `reclaim_idle` thu hồi ngay các trang trống, `local_wake` trả về handle đánh thức trỏ tới vòng lặp này. mock không park luồng thật: trạng thái mạng và tệp đều thuộc luồng sở hữu, giữa hai bước không có nguồn bên ngoài nào có thể hoàn tất thao tác; việc đánh thức từ xa chỉ `unpark` luồng sở hữu và chỉ có thể quan sát khi thực sự park. Chặn thật còn phá vỡ tính tất định và khiến Miri không thể kiểm tra, vì vậy ngữ nghĩa chờ yêu cầu phía gọi poll việc hoàn tất rồi đẩy tiến lại, không thể hiểu theo ngữ nghĩa chặn của `submit_wait` trong kernel.
 - Cùng lúc implement `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` và `FsDriver`, đưa yêu cầu tệp và socket vào cùng một danh sách đang xử lý.
 
 ### Cấu hình hỗn độn và bộ đếm
@@ -390,9 +392,9 @@ Demo chạy được đầy đủ xem tại [examples/mock_chaos.rs](../../examp
 - `stress`: cấu hình cường độ cao, lộn xộn 40%, truyền ngắn 35%, giới hạn truyền ngắn 64 byte, cạn 15%, trễ thông báo 3 beat, muộn 30%, thu hồi mỗi 16 beat.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ghi đè từng trường tương ứng.
 
-`ChaosStat` giữ bộ đếm: `submit_cnt` số gửi, `complete_cnt` số hoàn thành, `reorder_cnt` số lộn xộn, `short_io_cnt` số truyền ngắn, `enobufs_cnt` số cạn (cả cạn pool lẫn tiêm cạn đều tính), `zc_more_cnt` số hoàn thành đầu tiên mang `MORE`, `zc_notif_cnt` số hoàn thành thông báo, `cancel_cnt` số task đang xử lý bị hủy, `orphan_drop_cnt` số slot mồ côi được giải phóng (cả slot mồ côi giải phóng khi hoàn thành lẫn endpoint chưa nhận nuôi giải phóng khi hủy đều tính), `stale_cqe_injected_cnt` số hoàn thành muộn đã tiêm, `stale_cqe_ignored_cnt` số hoàn thành muộn bị bỏ, `reclaim_page_cnt` số trang đã thu hồi.
+`ChaosStat` lưu các bộ đếm: `submit_cnt` số lần gửi, `complete_cnt` số lần hoàn tất, `reorder_cnt` số lần đảo thứ tự, `short_io_cnt` số lượt truyền ngắn, `enobufs_cnt` số lần cạn kiệt (tính cả cạn pool và cạn kiệt được tiêm), `zc_more_cnt` số lần hoàn tất đầu tiên kèm `MORE`, `zc_notif_cnt` số lần hoàn tất thông báo, `cancel_cnt` số tác vụ đang xử lý bị drop, `orphan_drop_cnt` số slot mồ côi được giải phóng (tính cả slot mồ côi được giải phóng khi hoàn tất và endpoint chưa được adopt được giải phóng khi hủy trên luồng bất kỳ), `stale_cqe_injected_cnt` số lần hoàn tất muộn được tiêm, `stale_cqe_ignored_cnt` số lần hoàn tất muộn bị loại bỏ, `reclaim_page_cnt` số trang được thu hồi.
 
-`MOCK_ENOBUFS_MSG` là thông báo lỗi đi kèm khi tiêm cạn; `is_enobufs` kiểm tra lỗi có phải do tiêm này hay không, điều kiện là `OutOfMemory` và thông báo chứa `ENOBUFS`.
+`is_enobufs` kiểm tra lỗi có phải là tình trạng cạn kiệt được tiêm hay không: được phân loại là `OutOfMemory` và mã hệ thống bằng mã đánh dấu tiêm `105`. Giá trị lỗi không cần cấp phát; cạn pool và cạn kiệt được tiêm trả về cùng một lỗi.
 
 ### Topology
 
@@ -429,7 +431,7 @@ Demo chạy được đầy đủ xem tại [examples/mock_chaos.rs](../../examp
 - Thao tác thư mục bao gồm tạo, tạo đệ quy, xóa tệp, xóa thư mục rỗng, đổi tên, đồng bộ thư mục và liệt kê; thư mục gốc không thể xóa hay đổi tên, đổi tên không được di chuyển thư mục vào chính cây con của nó.
 - Đường dẫn không phải UTF-8 hợp lệ, khoảng vượt không gian địa chỉ, thư mục không rỗng v.v. được ánh xạ sang `io::ErrorKind` tương ứng.
 
-Kiểu liên kết `File` của `FsDriver` là `MockFile`, các phương thức gồm `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, cùng `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Kiểu liên kết `File` của `FsDriver` là `MockFile`; các phương thức gồm `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, cùng `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` của `SendFileDriver` đọc khoảng chỉ định từ tệp mô phỏng và ghi vào endpoint stream, trả về số byte thực tế.
 
@@ -438,16 +440,16 @@ Kiểu liên kết `File` của `FsDriver` là `MockFile`, các phương thức 
 `MockBufPool` do `NetDriver::buf_pool_new` tạo ra, giữ một số lượng cố định các khối khởi tạo bằng không.
 
 - `total_cap` / `buf_len` / `free_cnt`: tổng số khối, số byte mỗi khối và số khối trống hiện tại.
-- Lấy khối thất bại báo `ENOBUFS`, tiêm cạn cũng đi tới cùng lỗi đó.
+- Việc lấy khối thất bại báo `ENOBUFS`, tình trạng cạn kiệt được tiêm cũng dẫn đến cùng lỗi này; `buf_acquire` và các đường nhận có quản lý dùng chung một bộ đếm tiêm, vì vậy tình trạng cạn pool khi nhận gói UDP có quản lý cũng có thể quan sát trong mock.
 - `MockManagedBuf` là khối đã cho thuê: `as_slice` cho phần đầu đã khởi tạo, `cap` cho dung lượng toàn khối, implement `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` và `SetLen`; khi hủy trả khối về pool.
 
-`MockSock` là handle socket đã đăng ký trên driver. `MockUnboundSock` là handle driver mở nhưng chưa giao cho vòng lặp sự kiện; `sock_adopt` đối chiếu driver và thread sở hữu, handle lạ báo `Unsupported`; handle đã accept nhưng chưa nhận nuôi được đăng ký khi thread sở hữu bị hủy, bước tiếp theo driver giải phóng endpoint.
+`MockSock` là handle socket được đăng ký với driver. `MockUnboundSock` là handle do driver mở nhưng chưa bàn giao cho vòng lặp sự kiện; `sock_adopt` kiểm tra driver và luồng sở hữu, handle từ bên ngoài báo `Unsupported`; dù bị hủy trên luồng này hay luồng khác, handle đã được chấp nhận nhưng chưa được adopt đều ghi số hiệu endpoint vào hàng đợi giải phóng dùng chung của driver, để driver giải phóng ở bước tiếp theo, phù hợp với hợp đồng `Send` và quyền sở hữu tuyến tính của `UnboundSock`.
 
 Các phương thức của `NetDriver` gồm `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` và `sock_close`, hai phương thức tiếp quản từ socket chuẩn thư viện trả về `Unsupported`.
 
 `TcpDriver` bao phủ `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` và `tcp_shutdown`; `tcp_connect_with` kết nối trước rồi gửi buffer.
 
-`UdpDriver` bao phủ `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` và `udp_send_gso`, cùng `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` và `try_send_gso` không block. Tải phân đoạn mặc định 1472 byte, cổng tạm datagram phân phát từ 50000.
+`UdpDriver` bao gồm `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` và `udp_send_gso`, ngoài ra còn có các phương thức không chặn `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` và `try_send_gso`. `udp_recv_meta_from` và các đường theo lô báo cáo cùng một bộ metadata: `len` không vượt quá dung lượng bộ đệm nhận, `truncated` đánh dấu datagram bị cắt bớt, kích thước đoạn và các bit ECN được giữ nguyên; `udp_recv_managed_from` mặc định lấy khối qua `buf_acquire`, chia sẻ cơ chế tiêm cạn kiệt với các thao tác lấy khối có quản lý khác. Payload phân đoạn mặc định là 1472 byte, cổng tạm của datagram được cấp phát từ 50000.
 
 `UdsDriver` bao phủ `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` và `uds_shutdown`; bảng listen đường bảo đảm cùng đường chỉ bind một lần, địa chỉ cục bộ dùng địa chỉ chưa chỉ định.
 
@@ -455,3 +457,7 @@ Các phương thức của `NetDriver` gồm `sock_open`, `sock_adopt`, `sock_fr
 
 - `ExtChaosCfg` và `ExtChaosStat`: lần lượt chèn tràn theo dõi thư mục (`watch_overflow_pct`), xáo trộn thứ tự (`watch_reorder_pct`), xung đột khóa byte (`lock_conflict_pct`), giới hạn định mức handle UDS (`handle_quota_cap`) và cắt ngắn tin nhắn điều khiển (`cmsg_trunc_pct`).
 - Hợp đồng che phủ: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, liên kết cứng, liên kết mềm, khóa phạm vi, dấu thời gian và đọc/ghi vector), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` và `TtyDriver`, tất cả duy trì đơn nhân không gọi hệ thống và thích ứng kiểm tra nghiêm ngặt Miri.
+
+## Chi tiết đánh giá hiệu năng
+
+${ ./bench/detail.md }

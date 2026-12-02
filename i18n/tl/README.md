@@ -6,17 +6,17 @@ Bawat execution core ay nagpapatakbo ng sariling private event loop at memory po
 
 ## Pagsusuri ng Pagganap
 
-Natively na naka-compile sa 11 na physical na makina, na ika-iba sa `tokio`, `smol`, `compio`, `monoio` at iba't ibang channel, queue, at byte buffer library sa iisang makina, na sumasaklaw sa Linux (x86_64, aarch64), macOS at Windows, na may kabuuang 103 na mababanghahating senaryo. Ang geometric mean speedup ng lahat ng senaryo ay ×1.3 (kung mas malaki sa 1, mas mabilis ang hio):
+11 na real na makina, native-compile, at ipinahambing sa parehong makina ang `tokio`, `smol`, `compio`, `monoio`, at iba pang mga channel, queue, at byte buffer library; saklaw ay Linux (x86_64, aarch64), macOS, at Windows, may 103 na maaaring ihambing na scenario. Ang geometric mean speedup ng lahat ng scenario ay ×1.4 (kung mas malaki kaysa sa 1, mas mabilis ang hio):
 
 | Platform | Bilang ng makina | Geometric mean speedup |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Ang synchronous primitive (×6.6), domain name resolution (×4.4), timer (×3.5), signal (×3) at task spawning (×2.7) ang nangunguna; ang channel (×0.8), network small-packet echo at slot table (×0.6) ay nasa likod pa—nakalista ang mga improvement item sa [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Ang kategoryang pangkat, senaryo-by-senaryong paghahambing at detalye ng bawat makina ay nakikita sa [bench report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Ang mga synchronization primitive (×6.6), DNS resolution (×4.5), timer (×3.7), signal (×3.1), at task spawning (×2.8) ang nangunguna; ang mga channel (×0.9), network (×0.9), request client (×0.8), at slot table (×0.6) ay nasa dulo pa rin, ang mga improvement ay nakalagay sa [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Ang categorical summary, per-scenario comparison, at per-machine breakdown ay makita sa [benchmark report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Pangunahing Katangian
 

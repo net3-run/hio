@@ -41,7 +41,7 @@ Ikkje-Linux-mål kompilar berre feilmodulen og `LinuxSysError`; alle andre modul
 - `src/fs_bulk.rs`: `getdents64`-massskanning og `statx`-metadata (`fs`-eigenskap).
 - `src/proc.rs`: Konfliktfrå `fork`/`execve`-avledning, skrivarvitskapsliste og signallevering (`proc`-eigenskap).
 - `src/shm.rs`: `memfd`-innsperre delt minne – allokering, import og kartlegging (`shm`-eigenskap).
-- `src/watch.rs`: `inotify`-mappeovervaking, `pidfd`-prosessavsluttinvaking og rå beskrivarpollingmaske (`watch`-eigenskap).
+- `src/watch.rs`: `inotify` katalogovervaking, `pidfd` venting på prosessavslutning og pollingsmaske for råe deskriptorar (`watch`-funksjonen); `drive_dir_watch`, `wait_proc_exit` og `wait_raw_fd` samlar dei einaste attverande skilnadene i venteflyten mellom dei to Linux-bakendane.
 - `src/mount.rs`: `/proc/self/mountinfo`-snapshot, sortert differanse og monteringsovervaking (`watch`-eigenskap).
 
 ## Bruk og grensesnitt

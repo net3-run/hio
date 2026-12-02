@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio نىڭ ئېنىق مۆلچەرلىك خەتەرلىك ئارقا قېپى، يەككە يادرو ۋەقە داۋرىغا قايتا ھاسىل قىلغۇدەك ئىنازات كىرگۈزۈش، سۇپىك خاتىرىت سىستېمىسى بىلەن تور، شۇنداقلا قول بىلەن سۈرۈلۈپ ئىلگىرىلىتىلىدىغان ۋاقىت مېخانىزمىنى تەمىنلەيدۇ. ئۇ تاماملانغان ھەرىكلەرنىڭ يوللانمىسى، تاماملىنىشى، بىكار قىلىنىشى ۋە قايتا ئىشلىتىلىشىنى ئوخشاش بىر تېست ھەل قىلىش داۋرىدا بىرلەشتۈرۈپ، نۆل كوپىيە، بۇفر ئىجاراتى ۋە بېك كېتىلۈش قاتارلىق يوللارنى ھەقىقىي يادرو يوق ھالدا قايتا-قايتا دەلىللەشكە بولىدۇ.
+hio نىڭ بېكىت تەسسىر خاوس كەينى، يەككە يادرولىق ۋاقىئەت ھالقاتى ئۈچۈن قايتا ياراتقىلىق خاتالىق كىرگۈزۈش، پۇرۇق يادرو فايل سىستېمىسى ۋە توردىن، شۇنداقلا قول بىلەن ئىلگىرلىتىلىدىغان سائەتنى تەمىنلەيدۇ. ئۇ تاماملىنىش تىپىدىكى ھەرىكەتلەرنىڭ يوللانما، تاماملىنىش، بىكار قىلىش ۋە قايتۇرۇلۇش مۇھىملىرىنى بىر خىل تەستى ھالقاتىدا ئىجرا قىلىدۇ، بۇ بىلەن نۆل كاپىيە، بۇففېر يىرتىلما ۋە بېنا قايتۇرۇلۇش يوللىرى ھەقىقىي كەرنى يوق دەلىلدە تەكرارلاپ تەكشۈرۈلۈشى مۇمكىن بولىدۇ.
+
+## ئېففاكتىپلىق باھالاش
+
+${ ./bench.md }
 
 ## ئاساسىي ئالاھىدىلىكلەر
 
 - يەككە يادرو ئىنازات كىرگۈزۈش: بارلىق ھەرىكلەر بىر خىل ئېلېمېنتنىڭ ھەرىكلەتكۈچىدە نوپۇزغا قويۇلۇپ، كۆزى بويىچە تارتىشقىچە تاماملىنىش، قىسقا يەتكۈزۈش، باشقۇرۇلغان بۇفر تۈگەش ۋە كېچىككەن تاماملىنىش كىرگۈزۈلىدۇ.
 - بېك ۋەزىمىسى: `PagedSlab` 4KB بېك ئارقىلىق 64 داۋاملىق ۋەزىمىسىنى ساقلايدۇ، پۈتۈنلىك قۇر بېكلار ئۇسسىپلېنتس ھەرىكەت ئوتتۇرىچە سەۋىيىسىگە ئاساسەن پېرىئودىك كېتىلۈشتە ياكى قول بىلەن كېتىلۈشتە ئازاد قىلىنىدۇ؛ كېتىلۈش `gen_floor` نى كۆتۈرۈپ، كېچىككەن تاماملىنىش قايتا ئىشلىتىلگەن ۋەزىمىسىگە تەسىر كۆرسەتمەيدۇ.
-- ئىككى باسقۇچلۇق نۆل كوپىيە: `tcp_send_zc` ئالدى بىلەن `MORE` ئالامىتى بار تاماملىنىشنى قوبۇل قىلىدۇ، بۇفر يەنىلا يادرو تەرىپىدىن تۇتۇلۇپ تۇرىدۇ، ئاندىن `NOTIF` ۋەزىپىنى ئويغىتىپ ئوخشاش بۆلەكنى قايتۇرىدۇ؛ ۋەزىپە تاشلانسا، `ManuallyDrop` بەلگىسى مەلەكەت ھوقۇقىنى ۋەزىمىسىدە ساقلاپ قالىدۇ، بىلدۈرۈش يېتىپ كەلگەندەلا ئازاد قىلىنىدۇ.
-- سۇپىك خاتىرىت ئارقا قېپى: `MockFs` مۇنبىر ئاگاچچىسى بىلەن ھۆججەت مەزمۇنىنى ساقلايدۇ، `MockNet` بېيت ھالقى ئارقىلىق ئاقىم ئۇچلىرىنى بېسىدۇ، سانلىق مەلۇمات پاتچىسى توپلام يوللاش/قوبۇل قىلىش، پارتا بوشىتىش ۋە ئېنىق قىسنەش ئۇقتۇرۇش رەڭىنى قوللايدۇ.
+- ئىككى باسقۇچلۇق نۆل كاپىيە: `tcp_send_zc` ئالدى بىلەن `MORE` بار تاماملىنىشنى ئالىدۇ، بۇففېر يەنىلا كەرنى قولىدا، ئاندىن `NOTIF` ۋەزىپىنى ئاۋازلاپ يەنە شۇ بىر بىلەكنى قايتۇرىدۇ؛ ۋەزىپە تاشلانغاندا، `hio_slab::RawGuard` ئېتىكا مۇلكىيەتنى سىپىمدا قالدىرىدۇ، ئۇقتۇرۇش كەلگەندەلا قويىدۇ.
+- ئىمكىنىيەت ماسلىشىش: `cap()` پەقەت ھەقىقىي ئىجرا كۆزەتتىكى ئىمكىنىيەتلەرنى داۋاللايدۇ، يادرو تورىدا كەرنى TLS تەسۋىرى يوق، شۇڭا `ktls` يالغان.
+- پۇرۇق يادرو كەينى: `MockFs` مۇنبىر دېرېۋىسى ۋە فايل مەزمۇنىنى ساقلايدۇ، `MockNet` بېت ھالقاتى بىلەن ئاقار ئۇچلىرىنى باغلايدۇ، پاكېتلار پارتىلاپ يوللىش ۋە قوبۇل قىلىشنى، پارچە يۈكلىمە يەتكۈزۈشنى، باغلانغان يوللىشنى (`udp_send_connected`/`try_send_connected`)، TTL ۋە ئېنىق قىستىلىش ئۇقتۇرۇش بىتىنى قوللايدۇ.
 - ھافىزا ھالىتىدىكى سىگنال كىرگۈزۈش: `SignalState` ساقلاش ئورۇنلىرىنىڭ ئەركىن تىزىملىكى ئارقىلىق `MockSignal` كۆزىتىشىنى ساقلايدۇ، `inject_signal` ۋە `inject_signal_err` سىگنال بىت رەسىمى بويىچە لاچەك يەتكۈزۈش ۋە خاتالىق كىرگۈزۈشنى ئېلىپ بېرىدۇ، ئۇدا `await` لار ئارىسىدا ۋاقىيا يوقىمايدۇ، سىستېما قارغۇشى ۋە ئاتوملۇق بۇيرۇق كېرەك ئەمەس.
 - قول بىلەن سۈرۈلۈپ ئىلگىرىلىتىلىدىغان ۋاقىت: `MockClock` ئوپېراتسىيە سىستېمىسى ۋاقىتىنى ئوقۇمايدۇ، تېست ھەل قىلىش داۋرى قەدەم-قەدەم ئىلگىرىلىتىدۇ، ھەرىكلەتكۈچى ھەر قەدەمدە بىر مىللىسېكۇنت بېكىتلىك ئىلگىرىلىشىدۇ.
 - كۆز قايتا ھاسىل قىلغۇدەك: ئوخشاش `ChaosCfg` كۆزى ئوخشاش بىر ئىنازات زەنجىرىنى ھاسىل قىلىدۇ، سانلىق ۋە ۋەزىمى بېك ئۆزگىرىشلىرى بىر-بىرىمەن سېلىشتۇرۇلۇشى مۇمكىن.
@@ -19,23 +22,22 @@ hio نىڭ ئېنىق مۆلچەرلىك خەتەرلىك ئارقا قېپى، 
 | ھۆججەت                   | مەزمۇن                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | مودۇل ئېلان قىلىش، ئوچۇق ئارائاللىقلىق ھەممىسى پاكېت يىلتىزىدىن كىرىملىنىدۇ.                    |
-| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `MOCK_ENOBUFS_MSG`، `is_enobufs` ۋە تاسادىپىي ئاقىم.                   |
+| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `is_enobufs` ۋە خالىقان ئاقار.                              |
 | `src/clock.rs`           | `MockClock` ۋە ھەر مىللىسېكۇنتنىڭ نانوسېكۇنت تۇراقلىق قىممىتى.                                  |
 | `src/wake.rs`            | `MockWake`، ئېلېمېنت يەرلىك ئويغىتىش تىزىملىتىشى ۋە ھەرىكلەتكۈچى نومۇرى.                        |
 | `src/signal.rs`          | `SignalState`، `MockSignal` ۋە سىگنال ساقلاش ئورۇنلىرىنىڭ ئەركىن تىزىملىكى.                                |
 | `src/topo.rs`            | `MockTopo` ۋە بېكىتلىك 12 پروتسېسسور تەقسىماتى.                                                 |
 | `src/fs.rs`              | `MockFs` سۇپىك خاتىرىت مۇنبىر ئاگاچچىسى ۋە `MockFile` ۋەزىپىسى.                                 |
 | `src/net.rs`             | `MockNet`، `MockBufPool`، `MockManagedBuf`، `MockSock` ۋە `MockUnboundSock`.                    |
-| `src/driver.rs`          | `MockDriver`، `MockPlatform`، ھەرىكەت نوپۇزى ۋە ئوخشىمىغان خىل ئەسەپسىز ۋەزىپىلەر.              |
+| `src/driver/`            | `MockDriver`، `MockPlatform`، ھەرىكەت ھالقاتى ۋە مۇختەلىي ئاسىنخرون ۋەزىپىلەر.                        |
 | `examples/mock_chaos.rs` | تولۇق كۆرسىتىش: توپولوگىيە، نۆل كوپىيە، بىكار قىلىش، ھۆججەت، ئىجارە بۇفر، بېك كېتىلۈش ۋە ۋاقىت. |
 
 ## ئىشلىتىش ۋە ئارائاللىقلىق
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! يەككە تىرېددا بېكىت تەسسىر خاوس كەينىنى ھەرىكلەندۈرۈش: سىمۇلياتسىيە بوشلۇقىنى تەكشۈرۈش، ئىككى باسقۇچلۇق نۆل كاپىيە بىلەن يوللاش،
+//! كەرنى يەنىلا بۇففېرنى قولىدا تۇتقاندا future نى بىكار قىلىش، سىمۇلياتسىيە فايلنى ئاقار شەكىلدە سىمۇلياتسىيە سوكېتقا يوللاش،
+//! قوغدىلانغان قوبۇل بۇففېرىنى يىرتىپ 4KB سىپىم بېنىنى تارقاتىش.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// قايتا ياراتقىلىق خاتالىق ئاقارىنىڭ دۇچىسى.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// نۆل كاپىيە كۆرسىتىش ئۈچۈن يۈك.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// سىمۇلياتسىيە فايلغا يېزىلىدىغان يۈك.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// قوغدىلانغان قوبۇلغا يوللىنىدىغان يۈك.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// بىر سىمۇلياتسىيە مىللىسېكۇنتىنىڭ نانوئېھىسى.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// بېنا تارقاتىش كۆرسىتىشىدە يوللانغان سىپىم سانى، ئىككى 4KB بېنىدىن ئاشىدۇ.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// ھالقات قەدىملىرى ئارا `fut` نى سوراپ، تاماملىنىغۇنچە داۋاملاشتۇرىدۇ.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 يادرولۇق، ئىككى تۈركۈملىك بوشلۇقنى ۋە بىر يادرۇ پىلاسلەشنى باسما.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ئىككى باسقۇچلۇق نۆل كاپىيە يوللاشنى ئىجرا قىلىپ يەنە شۇ بىر بۇففېرنى قايتۇرىدۇ.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // بىرىنچى باسقۇچ: كەرنى `MORE` نى يېتىپ بۇففېرنى قولىدا ساقلايدۇ.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // ئىككىنچى باسقۇچ: `NOTIF` future نى ئاۋازلاپ يەنە شۇ بۇففېرنى قايتۇرىدۇ.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// كەرنى يەنىلا بۇففېرنى قولىدا تۇتقاندا نۆل كاپىيە future نى تاشلاش.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future يوق بولدى، ئەمما سىپىم يەنىلا بۇففېرنى قولىدا.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// سىمۇلياتسىيە فايلغا يېزىش، بوشلۇق رېزېرۋ قىلىش ۋە ئۇنى سىمۇلياتسىيە سوكېتقا ئاقار شەكىلدە يوللاش.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// قوغدىلانغان قوبۇل بۇففېرىنى يىرتىپ كىرگۈزۈلگەن تۈگەشنى سىتاقلاش.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// بىر نەچچە بېنا سىپىمىنى تولدۇرۇپ، بوش بېنالارنى تەقسىملىگۈچكە قايتۇرۇش.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // قايتۇرۇلغان بېنىڭ كېچىككەن تاماملىنىشى كەلگەندە تاشلىنىشىنى كۈتۈش.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// ئىككى سائەتنى ئوقۇپ، ھەرىكلەندۈرگۈچ ۋاقىتنى قول بىلەن ئىلگىرلىتىش.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// خاوس مۇھرىكى يىغقان سانلىق مەلۇماتلارنى باسما.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-تولۇق ئىجرا قىلغۇدەك كۆرسىتىش [examples/mock_chaos.rs](../../examples/mock_chaos.rs) نى كۆرۈڭ.
+تولۇق ئىجرا قىلغىلى بولىدىغان كۆرسىتىش [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) دا كۆرۈڭ.
 
 ## ئارائاللىقلىق
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: سانلىق ئۈنۈمىنىڭ تۈرمۈكچە كۆپىنى ئېلىش.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: داۋاملىق ۋەزىمى سانى، 4KB بېك سانى، بۇلۇق باشلىنىش نۇقتىسى ۋە جەمئىي كېتىلگەن بېك سانى.
 - `tcp_pair` / `uds_pair`: جۇپتلاشقان ئىككى ئاقىم ئۇچىنى يارىتىش.
-- `set_direct_supported`: بۇفرسىز ئېچىشنى قوبۇل قىلىش-قىلماستىن تاللاش.
+- `set_direct_io` بۇففېرسىز ئېچىلۇشنى قوبۇل قىلىشمىغانىنى تاللايدۇ.
 - `take_wake_cnt` / `take_wake_record`: يەرلىك ئويغىتىش تىزىملىتىشىنى ئوقۇپ نۆلگە قايتۇرىدۇ؛ ئىككىنچىسى يەنە ئەڭ يېقىنقى ھوقۇق ئىگى ئېلېمېنتتا `wake_from_core` ئارقىلىق تىزىملىتىلگەن مەنبە يادروسىنى قايتۇرىدۇ.
 - `Clock` نى ئەمەلگە ئاسرايدۇ: `now_ns` سىمۇللياتسىيە ۋاقىتقا يۆنىلىدۇ.
-- `IoDriver` نى ئەمەلگە ئاسرايدۇ: `flush_submit` ئۈنۈم نوپۇزىنى يۆتكەيدۇ، `submit_wait` بىر قەدەم ئىلگىرىلىتىدۇ، `reclaim_idle` دەلىك بېكلارنى دەرھال كېتىدۇ، `local_wake` بۇ ھەل قىلىش داۋرىغا كۆرسىتىدىغان ئويغىتىش ۋەزىپىسىنى قايتۇرىدۇ.
+- `IoDriver` نى ئىجرا قىلىش: `flush_submit` ۋاقىتلىق ھالقاتنى يۆتكەيدۇ، `submit_wait` پەقەت بىر ۋىرتۇئال قەدەمنى ئىلگىرلىتىپ `timeout` نى يادىسىدىن چىقىرىدۇ، `reclaim_idle` بوش بېنالارنى دەرھال قايتۇرىدۇ، `local_wake` بۇ ھالقاتقا كۆرسىتىدىغان ئاۋازلىق قولتا تەمىنلەيدۇ. mock ھەقىقىي تىرېدنى توختاتمايدۇ: تور ۋە فايل ھالىتى مۇلكىيەتچى تىرېدگە تەۋە، ئىككى قەدەم ئارا ھەرىكەتنى تاماملايدىغان تاشقى مەنبە يوق؛ يىراق ئاۋازلاش پەقەت مۇلكىيەتچى تىرېدنى `unpark` قىلىدۇ، ھەقىقىي كۆزەتۈش ئۈچۈن ھەقىقىي park قىلىش كېرەك. ھەقىقىي توختاش بېكىت تەسسىرلىكنى بۇزۇپ Miri تەكشۈرۈشنى مۇمكىن ئەمەل قىلىدۇ، شۇڭا كۈتۈش ئۇقۇمى قوشۇن تەرەپنىڭ تاماملىنىشنى سوراپ يەنە ئىلگىرلىتىشى كېرەك، كەرنى `submit_wait` نىڭ توختاش ئۇقۇمى بويىچە چۈشىنىش بولمايدۇ.
 - بىرلا ۋاقىتتا `NetDriver`، `TcpDriver`، `UdpDriver`، `UdsDriver`، `SendFileDriver` ۋە `FsDriver` نىمۇ ئەمەلگە ئاسرايدۇ، ھۆججەت ۋە سوكتى تەلىپلىرىنى ئوخشاش داۋاملىق تىزىملىككە نوپۇزغا قويىدۇ.
 
 ### خەتەرلىك تەنپىلىك ۋە سانلىق
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: يۇقىرى كۈچلۈك تەنپىلىك، تارتىشقىچە 40%، قىسقا يەتكۈزۈش 35%، قىسقا يەتكۈزۈش چەكلىمىسى 64 بېيت، تۈگەش 15%، ئۇقتۇرۇش كېچىكىش 3 سەن-سەن، كېچىكىش 30%، ھەر 16 سەن-سەندە كېتىدۇ.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ھەر بىرى ماس تەرەپلىكنى يەرلىك ئۆزگەرتىدۇ.
 
-`ChaosStat` سانلىق قۇرۇلمىسىنى ساقلايدۇ: `submit_cnt` يوللانما سانى، `complete_cnt` تاماملىنىش سانى، `reorder_cnt` تارتىشقىچە سانى، `short_io_cnt` قىسقا يەتكۈزۈش سانى، `enobufs_cnt` تۈگەش قېتىملىرى (ئامبار تۈگەش ۋە كىرگۈزۈلگەن تۈگەش ھەر ئىككىسى سېلىنىدۇ)، `zc_more_cnt` `MORE` ئالامىتى بار بىرىنچى تاماملىنىش سانى، `zc_notif_cnt` ئۇقتۇرۇش تاماملىنىش سانى، `cancel_cnt` داۋاملىق ۋەزىپىلەردە تاشلانغان سانى، `orphan_drop_cnt` ئازاد قىلىنغان يەتەكسىز ۋەزىمى سانى (تاماملىنىشتا ئازاد قىلىنغان يەتەكسىز ۋەزىمىلەر ۋە تۈگىتىشتە ئازاد قىلىنغان ئىگىسىز ئۇچلار ھەر ئىككىسى سېلىنىدۇ)، `stale_cqe_injected_cnt` كىرگۈزۈلگەن كېچىككەن تاماملىنىش سانى، `stale_cqe_ignored_cnt` تاشلانغان كېچىككەن تاماملىنىش سانى، `reclaim_page_cnt` كېتىلگەن بېك سانى.
+`ChaosStat` سانلىق مەلۇمات ساقچىسى ساقلايدۇ: `submit_cnt` يوللانما سانى،`complete_cnt` تاماملىنىش سانى،`reorder_cnt` تەرتىپسىز تاماملىنىش سانى،`short_io_cnt` قىسقا يەتكۈزۈش سانى،`enobufs_cnt` تۈگەش قېتىملىرى (ھەۋز تۈگەش بىلەن كىرگۈزۈلگەن تۈگەش ھەممىسى سىپىملىنىدۇ)،`zc_more_cnt` `MORE` بار بىرىنچى تاماملىنىش سانى،`zc_notif_cnt` ئۇقتۇرۇش تاماملىنىش سانى،`cancel_cnt` يولىدىكى ۋەزىپىلەرنىڭ تاشلىنىش سانى，`orphan_drop_cnt` قويۇپ بېرىلگەن يەتەرلىك سىپىم سانى (تاماملىنىشتا قويۇپ بېرىلگەن يەتەرلىك سىپىملەر ۋە ھەر قانداق تىرېدتا يېيىلىشتا قويۇپ بېرىلگەن ئەللىنمىگەن ئۇچلار ھەممىسى سىپىملىنىدۇ)，`stale_cqe_injected_cnt` كىرگۈزۈلگەن كېچىككەن تاماملىنىش سانى，`stale_cqe_ignored_cnt` تاشلانغان كېچىككەن تاماملىنىش سانى،`reclaim_page_cnt` قايتۇرۇلغان بېنا سانى.
 
-`MOCK_ENOBUFS_MSG` كىرگۈزۈلگەن تۈگەشتە يۆلەنگەن خاتالىق خەۋىرى؛ `is_enobufs` خاتالىقنىڭ بۇ كىرگۈزۈش ئەمەسلىكىنى ئانلايدۇ، شەرتى `OutOfMemory` بولۇپ ۋە خەۋەردە `ENOBUFS` بارلىقى.
+`is_enobufs` خاتالىق كىرگۈزۈلگەن تۈگەشمۇ يوق دەپ جۇۋاپلىيدۇ: `OutOfMemory` دەپ تۈرلىنىدۇ، ۋە سىستېما كودى كىرگۈزۈلگەن بەلگە `105` غە تەڭ. خاتالىق قىممىتى نۆل يادرو ئېرىشىدۇ، ھەۋز تۈگەش بىلەن كىرگۈزۈلگەن تۈگەش بىر خىل خاتالىقنى قايتۇرىدۇ.
 
 ### توپولوگىيە
 
@@ -429,7 +431,7 @@ fn main() {
 - مۇنبىر ھەرىكلەرى يارىتىش، رېكرېسىۋ يارىتىش، ھۆججەت ئۆچۈرۈش، قۇر مۇنبىر ئۆچۈرۈش، قايتا ئاتالاش، مۇنبىر ماسلىشىش ۋە تىزىملىنىشنى كۆپلىىدۇ؛ يىلتىز مۇنبىر ئۆچۈرۈشمۇ ياكى قايتا ئاتالاشمۇ بولمايدۇ، قايتا ئاتالاش مۇنبىرنى ئۆزىنىڭ ئاستى تۈگىنىگە يۆتكەيمەس.
 - يول رەسمىي UTF-8 ئەمەسلىكى، دائىرە ئادرېس بوشلۇقىدىن ئېشىپ كېتىش، مۇنبىر قۇر بولماسلىقى قاتارلىق ئەھۋاللار ماس `io::ErrorKind` غا ئايلاندۇرۇلىدۇ.
 
-`FsDriver` نىڭ مۇناسىۋەتلىك تىپى `File` بولۇپ `MockFile` بولىدۇ، ئۇسۇللىرى: `direct_supported`، `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، شۇنداقلا `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+`FsDriver` نىڭ ئالاقىدار تىپى `File` بولۇپ `MockFile`، ئۇسۇللىرى ئارىسىدا `file_open`،`file_read_at`،`file_write_at`،`file_sync`，`file_set_len`،`file_alloc`،`file_advise`،`file_stat`，`file_close`،شۇنداقلا `fs_stat`،`fs_mkdir`，`fs_mkdir_all`،`fs_unlink`，`fs_rmdir`，`fs_rename`،`fs_sync_dir`，`fs_read_dir` بار.
 
 `SendFileDriver` نىڭ `send_file_raw` سىمۇللياتسىيە ھۆججىتىدىن بەلگىلەنگەن ئارىلىقنى ئوقۇپ ئاقىم ئۇچىغا يېزىدۇ، ھەقىقىي بېيت سانىنى قايتۇرىدۇ.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` تەرىپىدىن يارىتىلىدۇ، بېكىتلىك ساندىكى نۆل تۇنجى قېتىملىق بۆلەكلەرنى ساقلايدۇ.
 
 - `total_cap` / `buf_len` / `free_cnt`: بۆلەك جەمئىي سانى، ھەر بۆلەكنىڭ بېيت سانى ۋە ھازىرقى بوش سانى.
-- بۆلەك ئېلىش مەغلۇب بولسا `ENOBUFS` خاتالىق بېرىلىدۇ، كىرگۈزۈلگەن تۈگەشمۇ ئوخشاش خاتالىققا يېتىدۇ.
+- بىلەك ئېلىش مەغلۇپ بولسا `ENOBUFS` خاتالىقى بېرىلىدۇ، كىرگۈزۈلگەن تۈگەشمۇ بىر خىل خاتالىققا يېتىدۇ؛`buf_acquire` ۋە ھەر قىسىم قوغدىلانغان قوبۇل يوللىرى بىر خىل كىرگۈزۈلگەن تۈگەش سانلىق مەلۇماتىنى ئورتاق ئىشلىتىدۇ، شۇڭا UDP قوغدىلانغان قوبۇل پاكېتىنىڭ ھەۋز تۈگەشى mock دا مۇ ئىشەنچىلىك كۆرۈنىدۇ.
 - `MockManagedBuf` ئىجارە بېرىلگەن بۆلەك: `as_slice` تەييارلانغان ئالدى قىسمىنى بېرىدۇ، `cap` پۈتۈن بۆلەكنىڭ سىغىمىنى بېرىدۇ، `Deref`، `AsRef`، `Debug`، `IoBuf`، `IoBufMut` ۋە `SetLen` نى ئەمەلگە ئاسرايدۇ؛ تۈگىتىلگەندە بۆلەكنى ئامبارغا قايتۇرىدۇ.
 
-`MockSock` ھەرىكلەتكۈچىدە تىزىملىتىلغان سوكتى ۋەزىپىسى. `MockUnboundSock` ھەرىكلەتكۈچى ئېچقان لېكىن يەنە ۋەقە داۋرىغا تەپلەنمىگەن ۋەزىپە؛ `sock_adopt` ھەرىكلەتكۈچى ۋە ھوقۇق ئىگى ئېلېمېنتنى تەكشۈرىدۇ، باشقىدىن كەلگەن ۋەزىپىگە `Unsupported` قايتۇرىدۇ؛ قوبۇل قىلىنغان لېكىن قوبۇل قىلىنمىغان ۋەزىپىلەر ھوقۇق ئىگى ئېلېمېنت تۈگىتىلگەندە تىزىملىتىلىدۇ، ھەرىكلەتكۈچى كېيىنكى قەدەمدە ئۇچنى ئازاد قىلىدۇ.
+`MockSock` ھەرىكلەندۈرگۈچكە تىزىلغان سوكېت قولتا. `MockUnboundSock` ھەرىكلەندۈرگۈچ ئاچقان ئەمما ۋاقىئەت ھالقاتىغا تاپشۇرۇلمىغان قولتا؛`sock_adopt` ھەرىكلەندۈرگۈچ بىلەن مۇلكىيەتچى تىرېدنى تەكشۈرىدۇ، تاشقى قولتا `Unsupported` خاتالىقى بېرىدۇ؛ قوبۇل قىلىنغان ئەمما ئالماپ بولمىغان قولتا مۇلكىيەتچى تىرېددا ياكى باشقا تىرېدتا يېيىلىشتا، ئۇچ نومۇرى ھەرىكلەندۈرگۈچنىڭ ئورتاق قويۇپ بېرىش ھالقاتىغا يېزىلىدۇ، ھەرىكلەندۈرگۈچ كېيىنكى قەدەمدە قويۇپ بېرىدۇ، بۇ `UnboundSock` نىڭ `Send` ۋە سىزىقلىق مۇلكىيەت كېلىشىمىگە ماس كېلىدۇ.
 
 `NetDriver` نىڭ ئۇسۇللىرى: `sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new` ۋە `sock_close`، ستاندارد كۇتۇپخانا سوكتىدىن ئالماشتۇرۇش ئۇسۇللىرى ھەر ئىككىسى `Unsupported` قايتۇرىدۇ.
 
 `TcpDriver` تۆۋەندىكىلەرنى كۆپلىىدۇ: `tcp_bind`، `tcp_listen`، `tcp_local_addr`، `tcp_peer_addr`، `tcp_set_nodelay`، `tcp_accept_unbound`، `tcp_connect`، `tcp_connect_with`، `tcp_recv`، `tcp_recv_managed`، `tcp_recv_vec`، `tcp_send`، `tcp_send_zc`، `tcp_send_vec` ۋە `tcp_shutdown`؛ `tcp_connect_with` ئالدى بىلەن ئۇلىنىدۇ ئاندىن بۇفر يوللايدۇ.
 
-`UdpDriver` تۆۋەندىكىلەرنى كۆپلىىدۇ: `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch` ۋە `udp_send_gso`، شۇنداقلا توسالما يوق `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch` ۋە `try_send_gso`. ئۆتۈنچە پارتا يۈكى 1472 بېيت، سانلىق مەلۇمات پاتچىسى ئۈنۈم پورتى 50000 دىن باشلاپ تەقسىملىنىدۇ.
+`UdpDriver` `udp_bind`،`udp_connect`،`udp_local_addr`،`set_gro`，`gso_max_seg`،`set_tos_ecn`،`set_ttl`，`udp_recv_from`，`udp_recv_meta_from`，`udp_recv_batch`،`udp_send_to`،`udp_send_connected`،`udp_send_batch` ۋە `udp_send_gso` نى قاپلايدۇ، باشقا بىلەن توقتاتمايدىغان `try_recv_from`،`try_send_to`，`try_send_connected`，`try_recv_batch`，`try_send_batch` ۋە `try_send_gso` بار. `udp_recv_meta_from` ۋە پارتى يوللىرى بىر خىل مېتا مەلۇماتنى خەۋەرلىرىدۇ: `len` قوبۇل بۇففېرى سىغىمىدىن ئېشىپ كەتمەيدۇ،`truncated` پاكېت قىسقارغانلىقىنى بەلگىلەيدۇ،پارچە چوڭلۇقى ۋە ECN بىتى ئەسلىدىكىدەك ساقلىنىدۇ؛ بىر تەرەپلىك `udp_recv_managed_from` `buf_acquire` بىلەن بىلەك ئالىدۇ، باشقا قوغدىلانغان بىلەك ئېلىشلار بىلەن تۈگەش كىرگۈزۈشنى ئورتاق ئىشلىتىدۇ. بىر تەرەپلىك پارچە يۈكى 1472 بېت، پاكېت ۋاقىتلىق پورتى 50000 دىن باشلىنىدۇ.
 
 `UdsDriver` تۆۋەندىكىلەرنى كۆپلىىدۇ: `uds_bind`، `uds_listen`، `uds_accept_unbound`، `uds_connect`، `uds_recv`، `uds_send` ۋە `uds_shutdown`؛ يول كۈزۈتمە تىزىملىكى ئوخشاش يول بىر قېتىملا باغلانالايدىغانلىقىنى كاپالەتلەندۈرىدۇ، يەرلىك ئادرېس بېكىتىلمىگەن ئادرېس بىلەن ئىپادىلىنىدۇ.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` ۋە `ExtChaosStat`: مۇنبىر كۆزىتىشى ئېشىپ چىقىش (`watch_overflow_pct`)، تەرتىپ بۇزۇلۇش (`watch_reorder_pct`)، بېيت قۇلۇپ زىددىيىتى (`lock_conflict_pct`)، UDS قولدەك چەكلىمە يوقۇمى (`handle_quota_cap`) ۋە كونترول خەت-خات بۇلغىمى (`cmsg_trunc_pct`) كىرگۈزۈلۈيدۇ.
 - قاپلاش كېلىشىملىرى: `WatchDriver`، `MountWatchDriver`، `FsExtDriver` (inode، قاتتىق كۆزىلىش، يۇمشاق كۆزىلىش، دائىرە قۇلۇپى، ۋاقىت بەلگىسى ۋە ۋېكتور ئوقۇش-يېزىش)، `FsBulkDirDriver`، `NetExtDriver`، `UdsHandlePassDriver`، `ShmDriver`، `ProcSpawnDriver` ۋە `TtyDriver`، ھەممىسى بىر يادرو سىستېما قارغۇسىز ھالەتتە بولۇپ Miri قاتتىق تەكشۈرۈشىگە ماسلاشتۇرۇلغان.
+
+## ئېففاكتىپلىق باھالاش تەپسىلاتى
+
+${ ./bench/detail.md }

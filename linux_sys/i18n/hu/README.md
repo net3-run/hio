@@ -41,7 +41,7 @@ A Linuxon kívüli célokon csupán a hibamodul és a `LinuxSysError` fordítva;
 - `src/fs_bulk.rs`: `getdents64` kötetes scan és `statx` metaadat (a `fs` feature).
 - `src/proc.rs`: versenyfeltétel-mentes `fork`/`execve` folyamatteremtés, leíró-fehőlista és jelzési szállítás (a `proc` feature).
 - `src/shm.rs`: `memfd` tömített közös memória juttatás, importálás és leképezés (a `shm` feature).
-- `src/watch.rs`: `inotify` könyvtár-figyelés, `pidfd` folyamatakilépés-várakozás és nyers leíró poll-maszk (a `watch` feature).
+- `src/watch.rs`: `inotify` könyvtárfigyelés, `pidfd` folyamatkilépésre való várakozás és nyers leíró poll maszk (`watch` funkció); a `drive_dir_watch`, a `wait_proc_exit` és a `wait_raw_fd` vonja össze a két Linux-háttér várakozási folyamataiban már csak fennmaradó különbségeket.
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, rendezett diff és mount-figyelés (a `watch` feature).
 
 ## Használat és interfész

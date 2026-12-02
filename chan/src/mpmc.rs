@@ -86,7 +86,8 @@ where
 /// Bounded blocking MPMC ring channel (`MTx`, `MRx`).
 #[inline]
 pub fn bounded_block<T: Send>(cap: usize) -> (MTx<Ring<T>>, MRx<Ring<T>>) {
-  build(Ring::new(cap))
+  let sc = async_sc_bounded(cap);
+  build_sc(Ring::new(cap), sc, sc)
 }
 
 /// Bounded async MPMC ring channel (`MAsyncTx`, `MAsyncRx`).
@@ -111,7 +112,8 @@ pub fn bounded_async_block<T: Send>(cap: usize) -> (MAsyncTx<Ring<T>>, MRx<Ring<
 /// Capacity-1 blocking MPMC channel (`MTx`, `MRx`).
 #[inline]
 pub fn one_block<T: Send>() -> (MTx<One<T>>, MRx<One<T>>) {
-  build(One::new(1))
+  let sc = async_sc_bounded(1);
+  build_sc(One::new(1), sc, sc)
 }
 
 /// Capacity-1 async MPMC channel (`MAsyncTx`, `MAsyncRx`).

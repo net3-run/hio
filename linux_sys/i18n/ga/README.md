@@ -41,7 +41,7 @@ Ar spriocphointí neamh-Linux, comhdaítear an mód earráide agus `LinuxSysErro
 - `src/fs_bulk.rs`: sganáil mhaisch `getdents64` agus meiteashonraí `statx`（gné `fs`）.
 - `src/proc.rs`: díorthú `fork`/`execve` gan comhthuairc, liosta bháin léarscáilíní agus seachadadh comhartha（gné `proc`）.
 - `src/shm.rs`: aicseáil, allmhaíocht agus mapáil chomhchúis roinnte shiolta `memfd`（gné `shm`）.
-- `src/watch.rs`: breathnú comhadlann `inotify`, feachtas `pidfd` do shocrú amach próiseas agus masc polla amh léarscáilín（gné `watch`）.
+- `src/watch.rs`: monatóireacht ar eolaire le `inotify`, fanacht le scor próisis trí `pidfd` agus masc vótaíochta tuairisceora amh (gné `watch`); cruinníonn `drive_dir_watch`, `wait_proc_exit` agus `wait_raw_fd` na difríochtaí atá fágtha sa sreabhadh feithimh idir an dá chúlaobh Linux.
 - `src/mount.rs`: scannán `/proc/self/mountinfo`, difríocht shórtaithe agus breathnú cónaithe（gné `watch`）.
 
 ## Úsáid agus comhéagán

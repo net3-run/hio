@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio യുടെ നിർണ്ണായക ചോസ് ബാക്കൻഡ്; ഫിംഗിൾ ഇവൻ്റ് ലുപ്പിന് പ്രതിവർത്തനക്ഷമമായ തെറ്റ് ഇൻജെക്ഷൻ, പ്യൂർ മെമ്മറി ഫയൽ സിസ്റ്റവും നെറ്റ്വോർക്കും, കൂടാതെ മാനുവൽ പ്രൊഗ്രസ് ക്ലോക് നൽകുന്നു. ഇത് കംപ്ലീഷൻ-ബേസ്ഡ് ഓപറേഷനുകൾറെ സബ്മിറ്റ്, കംപ്ലീറ്റ്, കാൻസൽ, റികോവറി എന്നിവ ഒരേ ടെസ്റ്റിംഗ് ലുപ്പിൽ സമർപ്പിക്കുന്നു, പൂറോ കോപ്പി, ബഫർ ലീസ്, പേജ് റികോവറി തുടങ്ങിയ പാത്തുകൾ റയൽ കൺമിയലിന് ഇല്ലാതെ ആവർത്തന പരിശോധന ചെയ്യാൻ സാധ്യമാക്കുന്നു.
+hio-യുടെ നിശ്ചിത ചോസ് ബാക്കെൻഡ്, ഏക-കോർ ഇവന്റ് ലൂപ്പിന് പുനർനിർമ്മിക്കാവുന്ന തവർ ഇൻജക്ഷൻ, ശുദ്ധ ഓർമ്മയിലുള്ള ഫയൽ സിസ്റ്റവും നെറ്റ്വർക്കും, കൈകൊണ്ട് മുന്നോട്ട് നയിക്കുന്ന ക്ലോക്ക് നൽകുന്നു. ഇത് തീർച്ചതല പ്രവർത്തനങ്ങളുടെ സമർപ്പണം, തീർച്ച, റദ്ദാക്കൽ, തിരിച്ചുപിടിക്കൽ എന്നിവ ഒരേ ടെസ്റ്റ് ലൂപ്പിൽ ചേർക്കുന്നു, അതിലൂടെ സിസ്റോപ്പി, ബഫർ ലോൺ, പേജ് തിരിച്ചുപിടിക്കൽ തുടങ്ങിയ പാതകൾ യഥാർത്ഥ കേർണൽ ഇല്ലാതെ ആവൃത്തികൊണ്ട് പരിശോധിക്കാൻ കഴിയുന്നു.
+
+## പ്രകടന നിരീക്ഷണം
+
+${ ./bench.md }
 
 ## കോർ ഫീച്ചറുകൾ
 
 - ഫിംഗിൾ ഫെയിൽഓവർ ഇൻജെക്ഷൻ: എല്ലാ ഓപറേഷനുകളും ഒരേ ത്രെഡിലെ ഡ്രൈവറിൽ ക്യൂവ് ചെയ്യുന്നു, സീഡ പ്രകാരം റീഓർഡർഡ് കംപ്ലീഷൻ, ഷോർട്ട് ട്രാൻസ്മിഷൻ, മാനേജഡ് ബഫർ എക്സോസ്റ്റൻ, റെടാർഡഡ് കംപ്ലീഷൻ എന്നിവ ഇൻജെക്റ്റു ചെയ്യുന്നു.
 - പേജഡ് സ്ലോട്ട് ടേബിൾ: `PagedSlab` 4KB പേജിൽ 64 ഇൻ-ഫ്ലൈറ്റ് സ്ലോട്ടുകൾ കരുത്തുന്നു, പൂർണ്ണമായും ശൂന്യമായ പേജുകൾ എക്സ്പോണൻഷ്യൽ മൂവിംഗ് ആവറേജ് വാട്ടർമാർക്ക് പ്രകാരം പെരിവഡിക് റികോവറി അല്ലെങ്കിൽ മാനുവൽ റികോവറി സമയത്ത് പുറംകാഴ്ച ചെയ്യുന്നു; റികോവറി `gen_floor` ഉയർത്തുന്നു, റെടാർഡഡ് കംപ്ലീഷൻ റീയൂസ്ഡ് സ്ലോട്ടിനെ ഹിറ്റ് ചെയ്യില്ല.
-- ടൂ-ഫേസ് പൂറോ കോപ്പി: `tcp_send_zc` ആദ്യം `MORE` വഹിച്ച കംപ്ലീഷൻ ലഭിക്കുന്നു, ബഫർ ഇപ്പോഴും കൺമീൽ ഉൾപ്പെടുത്തിയിരിക്കുന്നു, തുടർന്ന് `NOTIF` ടാസ്ക് വേക്കപ്പ് ചെയ്ത് അതേ ബ്ലോക്ക് തിരികെ നൽകുന്നു; ടാസ്ക് ഡ്രോപ്പ് ചെയ്്യപ്പെടുമ്പോൾ, `ManuallyDrop` ടോക്കൺ ഉടമസ്തവം സ്ലോട്ടിൽ നിലനിർത്തുന്നു, നോട്ടിഫിക്കേഷൻ എത്തുമ്പോൾ മാത്രം റിലീസ് ചെയ്യുന്നു.
-- പൂർണ്ണ മെമ്മറി ബാക്കൻഡ്: `MockFs` ഡയറക്ടറി ട്രിയും ഫയൽ കണ്ടൻ്റും സംരക്ഷിക്കുന്നു, `MockNet` ബൈറ്റ് റിംഗ് ഉപയോഗിച്ച് സ്റ്റ്രീം എൻഡ്പോയിന്റുകൾ കണക്റ്റ് ചെയ്യുന്നു, ഡാറ്റാഗ്രാം ബാച്ച് റിസീവ്/സെൻഡ്, സെഗ്മെൻ്റ് ഓഫ്ലോഡ്, എക്സ്പ്ലിസിറ്റ് കൺഗസ്റ്റൻ നോട്ടിഫിക്കേഷൻ ബിറ്റ് എന്നിവ പിന്തുണയ്ക്കുന്നു.
+- രണ്ട് ഘട്ട സിസ്റോപ്പി: `tcp_send_zc` ആദ്യം `MORE` ഉള്ള തീർച്ച നേടുന്നു, ബഫർ ഇനിയും കേർണൽ നൽകുന്നു, തുടർന്ന് `NOTIF` ടാസ്ക് ഉണർത്തുന്നു ഒരേ ബ്ലോക്ക് തിരിച്ചുപിടിക്കുന്നു; ടാസ്ക് ഉപേക്ഷിക്കപ്പെടുമ്പോൾ, `hio_slab::RawGuard` ടോക്കൺ അവകാശം സ്ലോട്ടിൽ വിടുന്നു, അറിയിപ്പ് എത്തുമ്പോൾ മാത്രം വിടുന്നു.
+- കഴിവ് ക്രമീകരണം: `cap()` യഥാർത്ഥ നടപ്പിലെ കഴിവുകൾ മാത്രം പ്രഖ്യാപിക്കുന്നു, ഓർമ്മ നെറ്റ്വർക്കിൽ കേർണൽ TLS ഡിസ്ക്രിപ്റ്റർ ഇല്ല, അതിനാൽ `ktls` തെറ്റ്.
+- ശുദ്ധ ഓർമ്മ ബാക്കെൻഡ്: `MockFs` ഡയറക്ടറി ട്രീയും ഫയൽ ഉള്ളടക്കവും സൂക്ഷിക്കുന്നു, `MockNet` ബൈറ്റ് വലയം ഉപയോഗിച്ച് സ്ട്രീം എൻഡ്‌പോയിന്റുകൾ ബന്ധിപ്പിക്കുന്നു, ഡാറ്റാഗ്രാം ബാച്ചിംഗ് അയക്കലും വായനയും, സെഗ്മെന്റേഷൻ ഓഫ്ലോഡ്, കണക്ട ചെയ്ത അയക്കൽ (`udp_send_connected`/`try_send_connected`), TTL, എക്സ്പ്ലിസിറ്റ് കോൺജസ്റ്റൻ നോട്ടീഫിക്കേഷൻ ബിറ്റ് എന്നിവയ്ക്ക് പിന്തുണ നൽകുന്നു.
 - മെമ്മറി-സ്റ്റേറ്റ് സിഗ്നൽ ഇൻജക്ഷൻ: `SignalState` സോട്ട് ഫ്രീ ലിസ്റ്റ് ഉപയോഗിച്ച് `MockSignal` നിരീക്ഷണം നിലനിർത്തുന്നു; `inject_signal` ഉം `inject_signal_err`-ഉം സിഗ്നൽ ബിറ്റ്മേപ്പ് പ്രകാരം ലാച്ച് ഡെലിവറിയും ഫോൾട്ടും നടത്തുന്നു; തുടർച്ചയായ `await`-കൾക്കിടയിൽ ഇവന്റുകൾ നഷ്ടപ്പെടുന്നില്ല; സിസ്റ്റം കോളുകളും ആറ്റോമിക് ഇൻസ്റ്റർക്ഷനുകളും ആവശ്യമില്ല.
 - മാനുവൽ ക്ലോക്ക്: `MockClock` ഓപ്പറേറ്റിംഗ് സിസ്റ്റം സമയം വായിക്കുന്നില്ല, ടെസ്റ്റിംഗ് ലുപ്പ് സ്പെഷ് പ്രകാരം പ്രൊഗ്രസ് ചെയ്യുന്നു, ഡ്രൈവർ ഓരോ സ്പെഷിലെ ഫിക്സ്ഡ് ഒരു മില്ലിസെക്കൻഡ് മുന്നോട്ട് പോകുന്നു.
 - സീഡ് പ്രതിവർത്തനക്ഷമ: ഒരേ `ChaosCfg` സീഡ് ഒരേ ഫെയിൽഓവർ സീക്വൻസ് സൃഷ്ടിക്കുന്നു, കൗണ്ടറുകളും സ്ലോട്ട് പേജ് മാറ്റങ്ങളും ഓരോ തവണയും താരതമ്യം ചെയ്യാം.
@@ -19,23 +22,22 @@ hio യുടെ നിർണ്ണായക ചോസ് ബാക്കൻഡ�
 | ഫയൽ                      | കണ്ടൻ്റ്                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | മോഡ്യൂൾ എക്സ്പോർട്ടുകൾ, പബ്ലിക് ഇന്റർഫേസ് എല്ലാം പാക്ക് റൂട്ടിൽ നിന്ന് ഇംപോർട്ട് ചെയ്യുന്നു. |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ഉം റാൻഡം സ്ട്രീമും.                |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` എന്നിവയും റേൻഡം സ്ട്രീവും.                              |
 | `src/clock.rs`           | `MockClock` ഉം ഓരോ മില്ലിസെക്കൻഡിനും നാനോസെക്കൻഡ് കോൺസ്റ്റന്റും.                             |
 | `src/wake.rs`            | `MockWake`, ത്രെഡ് ലോക്കൽ വേക്കിംഗ് റജിസ്ട്രേഷനും ഡ്രൈവർ നമ്പറും.                            |
 | `src/signal.rs`          | `SignalState`, `MockSignal` എന്നിവയും സിഗ്നൽ സോട്ട് ഫ്രീ ലിസ്റ്റും.                                |
 | `src/topo.rs`            | `MockTopo` ഉം ഫിക്സ്ഡ് 12 പ്രൊസസർ ലേഔട്ടും.                                                  |
 | `src/fs.rs`              | `MockFs` പൂർണ്ണ മെമ്മറി ഡയറക്ടറി ട്രിയും `MockFile` ഹാൻഡിലും.                                |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ഉം `MockUnboundSock` ഉം.              |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, ഓപറേഷൻ ക്യൂവും വിവിധ അസിൻക്രണസ് ടാസ്ക്കുകളും.                  |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, പ്രവർത്തന ക്യൂയും വിവിധ അസിങ്ക് ടാസ്കുകളും.                        |
 | `examples/mock_chaos.rs` | പൂർണ്ണ ഡെമോ: ടോപോളജി, പൂർണ്ണ കോപ്പി, കാൻസൽ, ഫയൽ, ലീസ്ഡ് ബഫർ, പേജ് റികോവറി, ക്ലോക്ക്.         |
 
 ## ഉപയോഗവും ഇന്റർഫേസും
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! ഏക-ത്രുട് പാതയിൽ നിശ്ചിത ചോസ് ബാക്കെൻഡ് പ്രവർത്തനം നടത്തുന്നു: സിമുലേറ്റഡ് ടോപ്പോളജി പരിശോധിക്കുന്നു, രണ്ട് ഘട്ട സിസ്റോപ്പി അയക്കൽ,
+//! കേർണൽ ബഫർ ഇനിയും നൽകുമ്പോൾ ഫ്യൂച്ചർ റദ്ദാക്കുന്നു, സിമുലേറ്റഡ് ഫയൽ സിമുലേറ്റഡ് സോക്കറ്റിലേക്ക് സ്ട്രീം ചെയ്യുന്നു,
+//! മാനേജ്ഡ് റിസീവ് ബഫർ ലോൺ ചെയ്ത് 4KB സെറ്റ് പേജുകൾ ചുരുക്കുന്നു.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// പുനർനിർമ്മിക്കാവുന്ന തവർ സ്ട്രീമിന്റെ സീഡ്.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// സിസ്റോപ്പി ഡെമോയ്ക്കുള്ള പേലോഡ്.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// സിമുലേറ്റഡ് ഫയലിലേക്ക് എഴുതാനുള്ള പേലോഡ്.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// മാനേജ്ഡ് റിസീവിലേക്ക് നൽകാനുള്ള പേലോഡ്.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ഒരു സിമുലേറ്റഡ് മില്ലിസെക്കൻഡിലെ നാനോസെക്കൻഡ് എണ്ണം.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// പേജ് ചുരുക്കൽ ഡെമോയിൽ സമർപ്പിച്ച സെറ്റ് എണ്ണം, രണ്ട് 4KB പേജുകളെ മറികടക്കുന്നു.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// ലൂപ്പ് ഷേഡുകൾ തമ്മിൽ `fut` പോൾ ചെയ്യുന്നു, തീർച്ചയാകൂസ്വരെ.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU, രണ്ട് നോഡുകൾ ഉള്ള ടോപ്പോളജിയും ഒരു കോർ പ്ലേസ്മെന്റും പ്രിന്റ് ചെയ്യുന്നു.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// രണ്ട് ഘട്ട സിസ്റോപ്പി അയക്കൽ നടത്തി ഒരേ ബഫർ ബ്ലോക്ക് തിരിച്ചുനൽകുന്നു.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // ആദ്യ ഘട്ടം: കേർണൽ `MORE` നൽകി ബഫർ നിലനിർത്തുന്നു.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // രണ്ടാം ഘട്ടം: `NOTIF` ഫ്യൂച്ചർ ഉണർത്തി ഒരേ ബഫർ ബ്ലോക്ക് തിരിച്ചുനൽകുന്നു.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// കേർണൽ ബഫർ ഇനിയും നൽകുമ്പോൾ സിസ്റോപ്പി ഫ്യൂച്ചർ ഉപേക്ഷിക്കുന്നു.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // ഫ്യൂച്ചർ ഇല്ലാതെ പോയി, പക്ഷേ സെറ്റ് ഇനിയും ബഫർ നൽകുന്നു.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// സിമുലേറ്റഡ് ഫയലിൽ എഴുതി, സ്ഥലം നിക്ഷേപിച്ച്, അത് സിമുലേറ്റഡ് സോക്കറ്റിലേക്ക് സ്ട്രീം ചെയ്യുന്നു.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// മാനേജ്ഡ് റിസീവ് ബഫർ ലോൺ ചെയ്ത് ഇൻജക്റ്റ് ചെയ്ത നില താങ്ങുന്നു.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// അനേകം സെറ്റ് പേജുകൾ നിറച്ചിട്ട്, ഖാലി പേജുകൾ അലോക്കേറ്ററിന് തിരിച്ചുനൽകുന്നു.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // തിരിച്ചുപിടിച്ച പേജിന്റെ വൈകിയ തീർച്ച എത്തി ഉപേക്ഷിക്കപ്പെടുന്നത് കാത്തിരിക്കുന്നു.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// രണ്ട് ക്ലോക്കുകൾ വായിച്ച് ഡ്രൈവർ സമയം കൈകൊണ്ട് മുന്നോട്ട് നയിക്കുന്നു.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// ചോസ് എഞ്ചിൻ ശേഖരിച്ച കൗണ്ടറുകൾ പ്രിന്റ് ചെയ്യുന്നു.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-പൂർണ്ണമായ റൺണബിൾ ഡെമോ [examples/mock_chaos.rs](../../examples/mock_chaos.rs) കാണുക.
+പൂർണ്ണമായ റണ്ണബിൾ ഡെമോ [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) എന്നതിൽ കാണാം.
 
 ## ഇന്റർഫേസ്
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: കൗണ്ടർ സ്നാപ്പ്ഷോട്ട് റീട്രീവ് ചെയ്യുക.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: ഇൻ-ഫ്ലൈറ്റ് സ്ലോട്ട് എണ്ണം, 4KB പേജ് എണ്ണം, ജനറേഷൻ ഫ്ലോർ, കണിക്കുലേറ്റീവ് റികോവർഡ് പേജ് എണ്ണം.
 - `tcp_pair` / `uds_pair`: ഒരു കണക്റ്റഡ് സ്റ്റ്രീം എൻഡ്പോയിന്റ് പെയർ ജനറേറ്റ് ചെയ്യുക.
-- `set_direct_supported`: ബഫർലെസ് ഓപ്പൻ ഏകേളാൻ ഏറ്റുകൾ.
+- `set_direct_io`: ബഫർ ഇല്ലാത്ത ഓപ്പൻ സ്വീകരിക്കുകയോ അല്ലെങ്കിൽ അല്ലേയോ തിരഞ്ഞെടുക്കുന്നു.
 - `take_wake_cnt` / `take_wake_record`: ലോക്കൽ വേക്കിംഗ് റെക്കോർഡ് വായിച്ച് സിരോ ചെയ്യുക; തുടർനടപ്പ് ഓണർ ത്രെഡിൽ `wake_from_core` വഴി റജിസ്റ്റർ ചെയ്ത അവസാന സോഴ്സ് കോർ തിരികെ നൽകുന്നു.
 - `Clock` ഇംപ്ലിമെൻ്റ്: `now_ns` സിമുലേറ്റഡ് ക്ലോക്കിലേക്ക് ഫോർവേഡ് ചെയ്യുന്നു.
-- `IoDriver` ഇംപ്ലിമെൻ്റ്: `flush_submit` സ്റ്റേജഡ് ക്യൂ മാറ്റുന്നു, `submit_wait` ഒരു ഫിസിക്സ് ചെയ്യുന്നു, `reclaim_idle` ഐഡിൾ പേജുകൾ ഉടൻ റികോവർ ചെയ്യുന്നു, `local_wake` ഈ ലുപ്പിലേക്ക് ചൂണ്ടുന്ന വേക്കിംഗ് ഹാൻഡിൾ തിരികെ നൽകുന്നു.
+- `IoDriver` നടപ്പ്: `flush_submit` സ്റ്റേജ് ചെയ്ത ക്യൂ നീക്കുന്നു, `submit_wait` ഒരു വാർച്ചാലിക ഷേഡ് മാത്രം മുന്നോട്ട് നയിച്ച് `timeout` അവഗണിക്കുന്നു, `reclaim_idle` ഖാലി പേജുകൾ ഉടൻ തിരിച്ചുപിടിക്കുന്നു, `local_wake` ഏത് ലൂപ്പിലേക്കുള്ള വേക്ക് ഹാൻഡിൾ നൽകുന്നു. mock യഥാർത്ഥ ത്രെഡുകൾ park ചെയ്യുന്നില്ല: നെറ്റ്വർക്കും ഫയൽ സ്ഥിതികളും ഉടമ ത്രെഡിന് ഉള്ളവയാണ്, രണ്ട് ഷേഡുകൾ തമ്മിൽ പ്രവർത്തനം തീർച്ചയാക്കുന്ന ബാഹ്യ സ്രോതസ്സ് ഒന്നുമില്ല; റീമോറ്റ് വേക്ക് ഉടമ ത്രെഡിന് `unpark` മാത്രം ചെയ്യുന്നു, യഥാർത്ഥ park ചെയ്താൽ മാത്രം നിരീക്ഷിക്കാൻ കഴിയും. യഥാർത്ഥ ബ്ലോക്കിംഗ് നിശ്ചിതതകെ തകരാറിലാക്കി Miri പരിശോധനയും അസാധ്യമാക്കും, അതിനാൽ കാത്തിരിപ്പ് സെമന്റിക്സ് വിളിച്ചയാളൻ പൂർത്തീകരണം പോൾ ചെയ്ത് വീണ്ടും മുന്നോട്ട് നയിക്കേണ്ടതുണ്ട്, കേർണൽ `submit_wait`-ന്റെ ബ്ലോക്കിംഗ് സെമന്റിക്സായി വ്യാഖ്യാനിക്കരുത്.
 - ഒരേസമയം `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver`, `FsDriver` ഇംപ്ലിമെൻ്റ് ചെയ്യുന്നു, ഫയലുകളും സോക്കറ്റുകളും ഒരേ ഇൻ-ഫ്ലൈറ്റ് ലിസ്റ്റിൽ ക്യൂവ് ചെയ്യുന്നു.
 
 ### ചോസ് കോൺഫിഗും കൗണ്ടറുകളും
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: ഉയർന്ന ഇന്റൻസിറ്റി കോൺഫിഗ്, റീഓർഡർ 40%, ഷോർട്ട് ട്രാൻസ്മിഷൻ 35%, ഷോർട്ട് ട്രാൻസ്മിഷൻ ലിമിറ്റ് 64 ബൈറ്റ്, എക്സോസ്റ്റൻ 15%, നോട്ടിഫിക്കേഷൻ ഡെലേ 3 ടിക്കുകൾ, റെടാർഡഡ് 30%, ഓരോ 16 ടിക്കുകളിലും റികോവർ.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ഓരോ ഫീൽഡുകളും ഓവർറൈഡ് ചെയ്യുക.
 
-`ChaosStat` കൗണ്ടറുകൾ സംരക്ഷിക്കുന്നു: `submit_cnt` സബ്മിറ്റ് എണ്ണം, `complete_cnt` കംപ്ലീറ്റ് എണ്ണം, `reorder_cnt` റീഓർഡർ എണ്ണം, `short_io_cnt` ഷോർട്ട് ട്രാൻസ്മിഷൻ എണ്ണം, `enobufs_cnt` എക്സോസ്റ്റൻ എണ്ണം (പൂൾ എക്സോസ്റ്റൻ, ഇൻജെക്റ്റഡ് എക്സോസ്റ്റൻ രണ്ടും ഉൾപ്പെടുന്നു), `zc_more_cnt` `MORE` വഹിച്ച ആദ്യ കംപ്ലീഷൻ എണ്ണം, `zc_notif_cnt` നോട്ടിഫിക്കേഷൻ കംപ്ലീഷൻ എണ്ണം, `cancel_cnt` ഇൻ-ഫ്ലൈറ്റ് ടാസ്കുകൾ ഡ്രോപ്പ് ചെയ്ത എണ്ണം, `orphan_drop_cnt` റിലീസ് ചെയ്ത ഓർഫൻ സ്ലോട്ട് എണ്ണം (കംപ്ലീഷൻ സമയത്ത് റിലീസ് ചെയ്ത് പ്രതിപദ്ത ഓർഫൻ സ്ലോട്ടുകളും ഡിസ്റ്റെക്ട് സമയത്ത് റിലീസ് ചെയ്ത അനാപ്റ്റ്ഡ് എൻഡ്പോയിന്റുകളും ഉൾപ്പെടുന്നു), `stale_cqe_injected_cnt` ഇൻജെക്റ്റഡ് റെടാർഡഡ് കംപ്ലീഷൻ എണ്ണം, `stale_cqe_ignored_cnt` ഡ്രോപ്പ് ചെയ്ത റെടാർഡഡ് കംപ്ലീഷൻ എണ്ണം, `reclaim_page_cnt` റികോവർഡ് പേജ് എണ്ണം.
+`ChaosStat` കൗണ്ടറുകൾ സൂക്ഷിക്കുന്നു: `submit_cnt` സമർപ്പണം എണ്ണം, `complete_cnt` തീർച്ച എണ്ണം, `reorder_cnt` ക്രമക്കേടി എണ്ണം, `short_io_cnt` കുറച്ച അയവ് എണ്ണം, `enobufs_cnt` നില എണ്ണം (പൂൾ നിലയും ഇൻജക്റ്റ് ചെയ്ത നിലയും ഇരുവശവും കണക്കിലെടുക്കുന്നു), `zc_more_cnt` `MORE` ഉള്ള ആദ്യ തീർച്ച എണ്ണം, `zc_notif_cnt` അറിയിപ്പ് തീർച്ച എണ്ണം, `cancel_cnt` പ്രവർത്തനത്തിലുള്ള ടാസ്കുകൾ ഉപേക്ഷിച്ച എണ്ണം, `orphan_drop_cnt` വിട്ട ഓർഫൻ സെറ്റ് എണ്ണം (തീർച്ചയ്ക്ക് വിട്ട ഓർഫൻ സെറ്റുകളും ഏത് ത്രെഡിലെ വിഘടനത്തിലും വിട്ട സ്വീകരിക്കപ്പെടാത്ത എൻഡ്‌പോയിന്റുകളും കണക്കിലെടുക്കുന്നു), `stale_cqe_injected_cnt` ഇൻജക്റ്റ് ചെയ്ത വൈകിയ തീർച്ച എണ്ണം, `stale_cqe_ignored_cnt` ഉപേക്ഷിച്ച വൈകിയ തീർച്ച എണ്ണം, `reclaim_page_cnt` തിരിച്ചുപിടിച്ച പേജ് എണ്ണം.
 
-`MOCK_ENOBUFS_MSG` ഇൻജെക്റ്റഡ് എക്സോസ്റ്റൻ സമയത്ത് വഹിക്കുന്ന എറർ മെസ്സേജ് ആണ്; `is_enobufs` എറർ അതോളം ഇൻജെക്റ്റഡ് ആണോ എന്ന് പരിശോധിക്കുന്നു, നിബന്ധന `OutOfMemory` ഉം മെസ്സേജിൽ `ENOBUFS` ഉൾപ്പെടുന്നത് ഉം.
+`is_enobufs` പിശക് ഇൻജക്റ്റ് ചെയ്ത നിലയാണോ എന്ന് പരിശോധിക്കുന്നു: `OutOfMemory` എന്നിങ്ങനെ തരംതിരിച്ചിരിക്കുന്നു, സിസ്റ്റം കോഡ് ഇൻജക്ഷൻ റൂപം `105`-ന് തുല്യം. പിശക് വാല്യൂ സിസ്റോ അലോക്കേഷൻ, പൂൾ നിലയും ഇൻജക്റ്റ് ചെയ്ത നിലയും ഒരേ പിശക് തിരികെ നൽകുന്നു.
 
 ### ടോപോളജി
 
@@ -429,7 +431,7 @@ fn main() {
 - ഡയറക്ടറി ഓപറേഷനുകൾ: സ്രഷ്ടി, റക്രീവീവ് സ്രഷ്ടി, ഫയൽ ഡിലീറ്റ്, ഐഡിൾ ഡയറക്ടറി ഡിലീറ്റ്, റീനെയിം, ഡയറക്ടറി സിംക്, ലിസ്റ്റ് ചെയ്യുകൾ; റൂട്ട് ഡയറക്ടറി ഡിലീറ്റ് അല്ലെങ്കിൽ റീനെയിം ചെയ്യാൻ പറ്റില്ല, റീനെയിം ഡയറക്ടറിക്ക് സ്വന്തം സബ്ട്രിയിലേക്ക് മോവ് ചെയ്യാൻ പറ്റില്ല.
 - പാത്ത് വാലിഡ് UTF-8 അല്ലാതെ, റേഞ്ച് ഏഡ്രസ് സ്പേസ് ഓവർഫ്ലോ, ഡയറക്ടറി നോൺ-എംപ്റി എന്നിവ അനുബന്ധ `io::ErrorKind`-ലേക്ക് മപ്പ് ചെയ്യുന്നു.
 
-`FsDriver`-ന്റെ അസോഷിയേറ്റഡ് ടൈപ്പ് `File` `MockFile` ആണ്, മെത്തോഡുകൾ: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, കൂടാതെ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver`-ന്റെ ബന്ധിത ടൈപ്പ് `File` `MockFile` ആണ്, മെソഡുകൾ: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, കൂടാതെ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver`-ന്റെ `send_file_raw` സിമുലേറ്റഡ് ഫയൽ നിന്ന് നൽകിയ റേഞ്ച് റിഡ് ചെയ്ത് സ്റ്റ്രീം എൻഡ്പോയിന്റിലേക്ക് വൈറ്റ് ചെയ്യുന്നു, ആക്ചുവൽ ബൈറ്റ് എണ്ണം തിരികെ നൽകുന്നു.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` വഴി സൃഷ്ടിക്കുന്നു, ഫിക്സ്ഡ് എണ്ണം സീറോ-ഇൻഷിലൈസഡ് ബ്ലോക്കുകൾ സംരക്ഷിക്കുന്നു.
 
 - `total_cap` / `buf_len` / `free_cnt`: ആകെ ബ്ലോക് എണ്ണം, ഓരോ ബ്ലോക്കിന്റെയും ബൈറ്റ് എണ്ണം, നിലവിലെ ഫ്രീ എണ്ണം.
-- ബ്ലോക്ക് റിക്കവറി ഫേൽ `ENOBUFS` എറർ നൽകുന്നു, ഇൻജെക്റ്റഡ് എക്സോസ്റ്റൻ അതേ എററിൽ എത്തുന്നു.
+- ബ്ലോക്ക് നേടൽ പരാജയപ്പെടുക `ENOBUFS` റിപ്പോർട്ട് ചെയ്യുന്നു, ഇൻജക്റ്റ് ചെയ്ത നിലയും ഒരേ പിശകിലേക്കെത്തുന്നു; `buf_acquire` എല്ലാ മാനേജ്ഡ് റിസീവ് പാതകളും ഒരേ ഇൻജക്ഷൻ കൗണ്ടർ പങ്കിടുന്നു, അതിനാൽ UDP മാനേജ്ഡ് റിസീവ് പൂൾ നില mock-ൽ തുല്യമായി കാണാം.
 - `MockManagedBuf` ലീസ് ചെയ്ത ബ്ലോക്ക് ആണ്: `as_slice` ഇൻഷിലൈസഡ് പ്രിഫിക്സ് നൽകുന്നു, `cap` പൂർണ്ണ ബ്ലോക്ക് കപ്പാസിറ്റി നൽകുന്നു, `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut`, `SetLen` ഇംപ്ലിമെൻ്റ് ചെയ്യുന്നു; ഡിസ്റ്റെക്ട് സമയത്ത് ബ്ലോക്ക് പൂലിന് തിരികെ നൽകുന്നു.
 
-`MockSock` ഡ്രൈവറിൽ റജിസ്റ്റർ ചെയ്ത സോക്കറ്റ് ഹാൻഡിൾ ആണ്. `MockUnboundSock` ഡ്രൈവർ ഓപ്പൻ ചെയ്ത് ഇവൻ്റ് ലുപ്പിന് അതിലേകിട്ടില്ലാത്ത ഹാൻഡിൾ ആണ്; `sock_adopt` ഡ്രൈവറും ഓണർ ത്രെഡും വെരിഫൈ ചെയ്യുന്നു, അജെയ്ൻ ഹാൻഡിളിന് `Unsupported` എറർ; അക്കെപ്റ്റ് ചെയ്ത് അലാപ്റ്റ് ചെയ്യാത്ത ഹാൻഡിളുകൾ ഓണർ ത്രെഡിൽ ഡിസ്റ്റെക്ട് സമയത്ത് റജിസ്റ്റർ ചെയ്യുന്നു, ഡ്രൈവർ അടുത്ത ടിക്കിൽ എൻഡ്പോയിണ്ട് റിലീസ് ചെയ്യുന്നു.
+`MockSock` ഡ്രൈവറിൽ രജിസ്റ്റർ ചെയ്ത സോക്കറ്റ് ഹാൻഡിളാണ്. `MockUnboundSock` ഡ്രൈവർ ഓപ്പൺ ചെയ്ത പക്ഷേ ഇവന്റ് ലൂപ്പിനേൽ ഇനിയും നൽകിയിട്ടില്ലാത്ത ഹാൻഡിളാണ്; `sock_adopt` ഡ്രൈവറും ഉടമ ത്രെഡും പരിശോധിക്കുന്നു, അന്യ ഹാൻഡിൾ `Unsupported` റിപ്പോർട്ട് ചെയ്യുന്നു; സ്വീകരിച്ച പക്ഷേ സ്വീകരിക്കപ്പെടാത്ത ഹാൻഡിളുകൾ, ഈ ത്രെഡിലാണോ മറ്റു ത്രെഡിലാണോ വിഘടനം, എൻഡ്‌പോയിന്റ് നമ്പർ ഡ്രൈവറിന്റെ പങ്കിട് റിലീസ് ക്യൂവിൽ എഴുതി, ഡ്രൈവർ അടുത്ത ഷേഡിൽ വിടുന്നു, `UnboundSock`-ന്റെ `Send` ലീനിയർ അവകാശ വാഗ്ദാനവുമായി അനുസരിച്ചാണ്.
 
 `NetDriver`-ന്റെ മെത്തോഡുകൾ: `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, `sock_close`; സ്റ്റാൻഡാർഡ് ലിബ്രറി സോക്കറ്റുകളിൽ നിന്ന് അഡോപ്റ്റ് ചെയ്യുന്ന രണ്ട് മെത്തോഡുകളും `Unsupported` തിരികെ നൽകുന്നു.
 
 `TcpDriver` `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec`, `tcp_shutdown` എന്നിവ ഓവർറൈഡ് ചെയ്യുന്നു; `tcp_connect_with` ആദ്യം കണക്റ്റ് ചെയ്ത് ബഫർ സെൻഡ് ചെയ്യുന്നു.
 
-`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso` എന്നിവ ഓവർറൈഡ് ചെയ്യുന്നു, കൂടാതെ നോൺ-ബ്ലോക്കിംഗ് `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso` ഉം. ഡിഫോൾട്ട് സെഗ്മെൻ്റ് പേലോഡ് 1472 ബൈറ്റ്, ഡാറ്റാഗ്രാം ടെംപോററി പോർട്ട് 50000-ൽ നിന്ന് ഏലോക്കേറ്റ് ചെയ്യുന്നു.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` `udp_send_gso` എന്നിവ ഉൾപ്പെടുന്നു, കൂടാതെ നോൺ-ബ്ലോക്കിംഗ് `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` `try_send_gso`. `udp_recv_meta_from` ബാച്ചിംഗ് പാതകൾ ഒരേ മെറ്റാഡാറ്റ റിപ്പോർട്ട് ചെയ്യുന്നു: `len` റിസീവ് ബഫർ കപ്പാസിറ്റി കവിയില്ല, `truncated` ഡാറ്റാഗ്രാം കട്ട് ചെയ്തതായി അടയാളപ്പെടുത്തുന്നു, സെഗ്മെന്റ് സൈസ് ECN ബിറ്റ് മാറ്റമില്ലാതെ നിലനിർത്തുന്നു; ഡിഫോൾട്ട് `udp_recv_managed_from` `buf_acquire` വഴി ബ്ലോക്ക് നേടുന്നു, മറ്റു മാനേജ്ഡ് അക്വിസിഷനുകളുമായി നില ഇൻജക്ഷൻ പങ്കിടുന്നു. ഡിഫോൾട്ട് സെഗ്മെന്റ് പേലോഡ് 1472 ബൈറ്റ്, ഡാറ്റാഗ്രാം താൽക്കാലിക പോർട്ട് 50000 മുതൽ അലോക്കേഷൻ.
 
 `UdsDriver` `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send`, `uds_shutdown` എന്നിവ ഓവർറൈഡ് ചെയ്യുന്നു; പാത്ത് ലിസ്റ്റൻ ടേബിൾ ഒരേ പാത്ത് ഒരിക്കൽ മാത്രം ബൈൻഡ് ചെയ്യാനാകുമെന്ന് ഉറപ്പുവരുത്തുന്നു, ലോക്കൽ ഏഡ്രസ് അൺസ്പെസിഫൈഡ് ഏഡ്രസ് ഉപയോഗിക്കുന്നു.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` ഉം `ExtChaosStat`-ഉം: ഡയറക്ടറി വാച്ച് ഓവർഫ്ലോ (`watch_overflow_pct`), റീഓർഡറിംഗ് (`watch_reorder_pct`), ബൈറ്റ് ലോക്ക് കോൺഫ്ലിക്കറ്റ് (`lock_conflict_pct`), UDS ഹാൻഡിൽ ക്വാട്ട ഉപരിമിതി (`handle_quota_cap`), കൺട്രോൾ മെസ്സേജ് ട്രംക്കേഷൻ (`cmsg_trunc_pct`) എന്നിവ വേർതിരിച്ച് ഇൻജക്ട് ചെയ്യുന്നു.
 - കവറേജ് കൺട്രാക്റ്റ്: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, ഹാർഡ് ലിങ്ക്, സിംബോളിക് ലിങ്ക്, റേഞ്ച് ലോക്ക്, ടൈംസ്റ്റാമ്പ്, വെക്ടർ റെഡ്/റൈറ്റ്), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver`, `TtyDriver` എന്നിവെല്ലാം സിംഗിൾ-കോർ സിസ്റ്റം കോൾ-മുക്തമായി നിലനിർത്തി, Miri കർശന പരിശോധനയ്ക്ക് അനുയോജ്യമാക്കുന്നു.
+
+## പ്രകടന നിരീക്ഷണ വിശദാംശങ്ങൾ
+
+${ ./bench/detail.md }

@@ -66,7 +66,8 @@ where
 /// Bounded blocking SPSC ring channel (`Tx`, `Rx`).
 #[inline]
 pub fn bounded_block<T: Send>(cap: usize) -> (Tx<Ring<T>>, Rx<Ring<T>>) {
-  build(Ring::new(cap))
+  let sc = async_sc_bounded(cap);
+  build_sc(Ring::new(cap), sc, sc)
 }
 
 /// Bounded async SPSC ring channel (`AsyncTx`, `AsyncRx`).
@@ -101,7 +102,8 @@ pub fn bounded_local_async<T: Send>(cap: usize) -> (LocalTx<Ring<T>>, LocalRx<Ri
 /// Capacity-1 blocking SPSC channel (`Tx`, `Rx`) with zero branching overhead.
 #[inline]
 pub fn one_block<T: Send>() -> (Tx<One<T>>, Rx<One<T>>) {
-  build(One::new(1))
+  let sc = async_sc_bounded(1);
+  build_sc(One::new(1), sc, sc)
 }
 
 /// Capacity-1 async SPSC channel (`AsyncTx`, `AsyncRx`).

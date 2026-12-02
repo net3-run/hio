@@ -14,6 +14,10 @@ La malfermo-opsioj estas ligitaj al certa kondukilo kaj revas `File`n rekte. `Fi
 
 Ĉiu voja argumento havas sian propran sendependan vivodaŭron. Lokaj vojoj kun mallonga vivodaŭro povas rekte transdoniĝi al iu ajn operacio, sen devigo etendi la prenaron de la kondukilo.
 
+## Rendimeco-pruvo
+
+${ ./bench.md }
+
 ## Kernaj trajtoj
 
 - La kondukilo estas la kunteksto: `OpenOpt::new(driver)` memoras la kondukilon, `open` revas `File`n rekte; `File` samtempe plenumas `AsyncReadAtRent`, `AsyncWriteAtRent` kaj `AsDriverFile`; legado laŭ ŝoveto ne antaŭenigas la kursoron, kaj pluraj legantoj povas dividi saman premon.
@@ -179,3 +183,7 @@ Por senbuferaj dosieroj, uzu `DirectBufWriter`: la pultaj skribantoj dum `flush`
 ### Liberaj operacioj
 
 `read` legas la tutan dosieron; `write` kovras la tutan dosieron; `metadata` legas la vojan metadatumojn; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` kaj `read_dir` respondas al samnomaj direktorio-operacioj; `list_file_li` revas nur la nomojn de normalaj dosieroj sub la direktorio.
+
+## Detaloj de rendimeco-pruvoj
+
+${ ./bench/detail.md }

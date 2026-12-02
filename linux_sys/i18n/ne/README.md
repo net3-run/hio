@@ -41,7 +41,7 @@ Non-Linux target ले error module र `LinuxSysError` मात्र compile
 - `src/fs_bulk.rs`: `getdents64` bulk scan र `statx` metadata (`fs` feature)।
 - `src/proc.rs`: race-free `fork`/`execve` spawn, descriptor whitelist र signal delivery (`proc` feature)।
 - `src/shm.rs`: `memfd` sealed shared memory को allocation, import र mapping (`shm` feature)।
-- `src/watch.rs`: `inotify` directory monitoring, `pidfd` process exit wait र raw descriptor poll mask (`watch` feature)।
+- `src/watch.rs`: `inotify` डाइरेक्टरी निगरानी, `pidfd` प्रोसेस एक्जिट प्रतीक्षा र कच्चा डिस्क्रिप्टर पोलिङ मास्क (`watch` फिचर); `drive_dir_watch`, `wait_proc_exit` र `wait_raw_fd` ले दुई Linux ब्याकएन्डका बाँकी प्रतीक्षा प्रवाह भिन्नताहरूलाई एकत्र गर्छन्।
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, sorted diff र mount monitoring (`watch` feature)।
 
 ## Usage र Interface

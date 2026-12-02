@@ -182,7 +182,9 @@ pub async fn tcp_recv_managed<H: ReactorHost>(
     // A backend that delivers a byte count with its event (kqueue) still picks
     // the smallest block that covers it; epoll delivers none, so the adaptive
     // class of this socket decides.
-    let hint = ready.take_rd_hint();
+    // Peek without clearing here so `H::note_stream_read` can still inspect the
+    // announced `ev.data` byte count once the read completes.
+    let hint = ready.peek_rd_hint();
     let class = if hint == 0 {
       ready.rd_size_class()
     } else {
@@ -215,8 +217,10 @@ pub async fn tcp_recv_managed<H: ReactorHost>(
         // holds the size class: the socket said nothing about the next read.
         drop(buf);
         ready.clear(H::CLEAR_READ_KERNEL);
+        let _ = ready.take_rd_hint();
         break;
       }
+      let _ = ready.take_rd_hint();
       return Err(err);
     }
   }

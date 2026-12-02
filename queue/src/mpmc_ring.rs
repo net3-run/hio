@@ -111,7 +111,7 @@ impl<T> MpmcRing<T> {
   /// Same contract as [`Self::push`].
   #[cold]
   #[inline(never)]
-  unsafe fn push_slow(&self, src: *const T, single_probe: bool) -> bool {
+  unsafe fn push_slow(&self, src: *const T) -> bool {
     let mut backoff = Backoff::new();
     let mut tail = self.tail.load(Ordering::Relaxed);
     let mut inflight_spin = 0u32;
@@ -134,9 +134,6 @@ impl<T> MpmcRing<T> {
             return true;
           }
           Err(cur) => {
-            if single_probe {
-              return false;
-            }
             // A fresh claim target retires the previous ticket's grace period.
             inflight_spin = 0;
             tail = cur;
@@ -188,8 +185,11 @@ impl<T> MpmcRing<T> {
       unsafe { self.commit(tail, src) };
       return true;
     }
+    if single_probe {
+      return false;
+    }
     // SAFETY: same contract; the caller owns a readable, initialized `*src`.
-    unsafe { self.push_slow(src, single_probe) }
+    unsafe { self.push_slow(src) }
   }
 
   /// Contention path of [`Self::try_claim_head`], entered once the first probe missed.

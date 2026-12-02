@@ -41,7 +41,7 @@ Pour les cibles non Linux, seul le module d'erreur et `LinuxSysError` sont compi
 - `src/fs_bulk.rs` : balayage par lots via `getdents64` et métadonnées `statx` (fonctionnalité `fs`).
 - `src/proc.rs` : dérivation `fork`/`execve` sans condition de course, liste blanche de descripteurs et livraison de signaux (fonctionnalité `proc`).
 - `src/shm.rs` : allocation, importation et mapping de mémoire partagée scellée via `memfd` (fonctionnalité `shm`).
-- `src/watch.rs` : surveillance de répertoires via `inotify`, attente de fin de processus via `pidfd` et masque de sondage de descripteurs bruts (fonctionnalité `watch`).
+- `src/watch.rs` : surveillance de répertoires avec `inotify`, attente de fin de processus avec `pidfd` et masque de scrutation des descripteurs bruts (fonctionnalité `watch`) ; `drive_dir_watch`, `wait_proc_exit` et `wait_raw_fd` regroupent les seules différences restantes de flux d’attente entre les deux backends Linux.
 - `src/mount.rs` : instantané de `/proc/self/mountinfo`, différentiel trié et surveillance des montages (fonctionnalité `watch`).
 
 ## Utilisation et interface

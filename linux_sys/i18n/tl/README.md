@@ -41,7 +41,7 @@ Ang hindi-Linux na target ay nililikha lamang ng error module at `LinuxSysError`
 - `src/fs_bulk.rs`: `getdents64` bulk scanning at `statx` metadata (`fs` feature).
 - `src/proc.rs`: race-free `fork`/`execve` spawning, descriptor whitelist at signal delivery (`proc` feature).
 - `src/shm.rs`: `memfd` sealed shared memory allocation, import at mapping (`shm` feature).
-- `src/watch.rs`: `inotify` directory watching, `pidfd` process exit waiting at raw descriptor poll mask (`watch` feature).
+- `src/watch.rs`: pagsubaybay sa direktoryo ng `inotify`, paghihintay sa pagtatapos ng proseso ng `pidfd`, at mask ng pag-poll ng raw descriptor (`watch` na feature); pinagsasama-sama ng `drive_dir_watch`, `wait_proc_exit`, at `wait_raw_fd` ang natitirang pagkakaiba sa daloy ng paghihintay ng dalawang Linux backend.
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, sorted diff at mount watching (`watch` feature).
 
 ## Paggamit at Interface

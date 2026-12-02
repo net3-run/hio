@@ -4,6 +4,10 @@ O núcleo de planificación de un só núcleo de hio. Un fío do sistema operati
 
 Prové tres cousas ás capas superiores: crear e espertar tarefas, espertar tarefas segundo un límite de tempo e entregar chamadas de bloqueo a fíos fora do núcleo. Os eventos de remate entran polo controlador do chamante, polo que o mesmo núcleo pode funcionar sobre controladores de plataforma reais e tamén sobre un backend de probas determinista en memoria pura.
 
+## Avaliación de rendemento
+
+${ ./bench.md }
+
 ## Características principais
 
 - Conteo de referencia con sesgo: a cabeceira de tarefa de 56 bytes usa un contaxe ordinario no fío propietario; só os espertadores clonados entre núcleos recorren o contaxe remoto, mentres que a espertada local, o clonado e a liberación son lecturas e escrituras comúns.
@@ -25,16 +29,16 @@ Prové tres cousas ás capas superiores: crear e espertar tarefas, espertar tare
 | Ficheiro                | Contido                                                                                                 |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Visión xeral do paquete e exportacións da interface pública.                                            |
-| `src/task.rs`           | Cabeceira de tarefa, conteo de referencia con sesgo, máquina de estados e manxa da tarefa nai.          |
+| `src/task/`             | Cabezas de tarefa, contadores de referencia con sesgo, máquina de estados e manexos de tarefas orixinais.       |
 | `src/slab.rs`           | Caché de ranuras de tarefas por clase de tamaño e núcleo, partición en páxinas de 16 KiB e recuperación a nivel de páxina.  |
 | `src/tls.rs`            | Ranuras unificadas de estado local por núcleo, localidade de fío do hóspede e chamadas de retorno de ranuras bare-metal.   |
 | `src/cold_mutex.rs`     | Mutuo na ruta fría: `Mutex` do hóspede ou bloque de xiro dun byte en bare-metal.      |
 | `src/portable.rs`       | Conxerencia do pánico, finalización por desbordamento da contaxe de referencias e recae ao ceder.             |
 | `src/waker.rs`          | Táboa de espertada de dobre vía, espertadores en préstamo e caixa de entrada de billetes entre núcleos. |
-| `src/queue.rs`          | Aro de listamento, lista de desbordamento, presuposto de colaboración e contexto do núcleo.             |
-| `src/timer.rs`          | Roda de tempo, primitivas de sonso e tempo esgotado, temporización periódica e ganchos de recollida.    |
+| `src/queue/`            | Aro de tarefas listas, lista ligada de desbordo, presuposto de colaboración e contexto de núcleo.             |
+| `src/timer/`            | Roda de tempo, primitivas de sono e tempo de espera, temporización periódica e ganchos de recollida.       |
 | `src/blocking.rs`       | Piscina de fíos bloqueantes creada sob demanda e con saída en ocio (só `std`).       |
-| `src/exec.rs`           | Bucle do executor, relo do sistema e orde de apagado.                                                   |
+| `src/exec/`             | Bucle do executor, relóxio do sistema e orden de peche.                   |
 | `src/join.rs`           | Manxa de conexión de tarefas e extensión de resultado.                                                  |
 | `src/comb.rs`           | `join`, `try_join`, `select` e `Either` sen aloacións. |
 | `src/error.rs`          | Causas de fallo das tarefas.                                                                            |
@@ -235,3 +239,7 @@ A piscina de bloqueo sitúase na súa totalidade baixo a funcionalidade `std`. `
 A caixa de entrada de cada contexto de núcleo rexístrase nun rexistro por fíos co fío propietario e o número de contexto; as tarefas só obteñen a manxa do produtor cando o billete retorna. A caixa de entrada só se baixa ao pechar; os billetes tardíos son liberados polo emisor no seu propio lugar.
 
 `ExecError` distingue entre cancelación de tarefa, pánico de tarefa, ausencia de executor e executor pechado; baixo `std` convértese en `std::io::Error`, e en bare-metal en `hio_trait::IoError`, codificando a causa concreta no campo de código de sistema orixinal; `JoinResultExt` pode así seguir distinguindo cancelación de pánico. `TaskWakeRef` mantén unha manixa sen atómicas de 8 bytes e `TaskHdr` mantén 56 bytes; ambos estáns fixados por `assert_size!` en tempo de compilación.
+
+## Detalle da avaliación de rendemento
+
+${ ./bench/detail.md }

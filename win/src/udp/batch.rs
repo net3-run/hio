@@ -17,7 +17,7 @@ use super::{
   cmsg::{CTRL_BYTE_CNT, CTRL_WORD_CNT, decode_ctrl, put_u32_cmsg},
   offload::is_gso_err,
 };
-use crate::net::{SockAddrBuf, WsaRecvMsgFn, WsaSendMsgFn, wsa_last_error};
+use crate::net::{SockAddrBuf, WinSock, WsaRecvMsgFn, WsaSendMsgFn, wsa_last_error};
 
 /// Datagrams moved by one batched system call.
 pub(super) const BATCH_MAX: usize = 64;
@@ -236,6 +236,7 @@ pub(super) fn send_to_raw(
 /// the provider does not implement the offload; the caller then keeps its plain
 /// loop. A full send buffer also yields `None`, exactly like a plain send would.
 fn send_uso_raw(
+  sock: &WinSock,
   fun: WsaSendMsgFn,
   raw: SOCKET,
   pkt_li: &[IoSliceRaw],
@@ -282,7 +283,12 @@ fn send_uso_raw(
     // was sent: reporting zero inside this call lets the caller fall back to one
     // plain datagram per packet, where a `None` would leave the batch unsent and
     // look like a full send buffer it would wait on.
-    Some(Err(err)) if is_gso_err(&err) => Some(Ok(0)),
+    Some(Err(err)) if is_gso_err(&err) => {
+      // Cache the unsupported offload on `sock` so later batches skip building
+      // control headers and calling `WSASendMsg`.
+      sock.set_cached_uso(false);
+      Some(Ok(0))
+    }
     other => other,
   }
 }
@@ -295,6 +301,7 @@ fn send_uso_raw(
 /// implements segmentation offload, and every other shape keeps one system call
 /// per datagram. The count reports accepted datagrams, not bytes.
 pub(super) fn send_batch_raw(
+  sock: &WinSock,
   raw: SOCKET,
   uso: Option<WsaSendMsgFn>,
   pkt_li: &[IoSliceRaw],
@@ -321,7 +328,7 @@ pub(super) fn send_batch_raw(
     // budget allows, so the whole batch is only coalesced when it fits.
     let seg_cap = (max_gso_payload(addr_li[0]) / seg.max(1)).clamp(1, GSO_MAX_SEG_CNT);
     if seg != 0 && same_addr && cnt <= seg_cap && pkt_li[1..cnt].iter().all(|pkt| pkt.len == seg) {
-      match send_uso_raw(fun, raw, &pkt_li[..cnt], &first, seg) {
+      match send_uso_raw(sock, fun, raw, &pkt_li[..cnt], &first, seg) {
         // Segmentation offload accepts whole datagrams, so the byte count is a
         // multiple of the segment size.
         Some(Ok(byte_cnt)) => sent = (byte_cnt / seg).min(cnt),

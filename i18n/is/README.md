@@ -6,17 +6,17 @@ Hver keyrskjarni keyrir sjálfstæðan eigin atburðahring og minnipóll. Á hei
 
 ## Framleiðslutest
 
-Náttúruleg þýðing á 11 raunvélum, með samanburði á sömu vél við `tokio`, `smol`, `compio`, `monoio` og ýmis söfn fyrir rásir, biðraðir og bætabiðminni, sem spannar Linux (x86_64, aarch64), macOS og Windows og alls 103 samanburðarhæf atvik. Geómetríska meðalhraðamargfeldið yfir öll atvik er ×1.3 (gildi stærra en 1 þýðir að hio er hraðari):
+Smíðað innfætt á 11 raunverulegum tækjum og borið saman við `tokio`, `smol`, `compio`, `monoio` og ýmsar rása-, biðröð- og bætabúferbiblíótök á sömu tækjum; nær yfir Linux (x86_64, aarch64), macOS og Windows, samtals 103 samanburðarsvið. Geometrískt meðaltal hraðvöxtar yfir öll sviðin er ×1.4 (stærri en 1 þýðir að hio er hraðvirkari):
 
 | Vettvangur | Fjöldi hýsivéla | Geómetrískt meðalhraðamargfeldi |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Samstillingarfrumeiningar (×6.6), lénsheitisuppleit (×4.4), tímasetjarar (×3.5), merki (×3) og ræsing verkefna (×2.7) eru í forystu; rásir (×0.8), echo með litlum netpökum og reitatafla (×0.6) eru enn á eftir og bætiverkefnin eru skráð í [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Flokkaða samantekt, samanburð fyrir hvert atvik og sundurliðun eftir vélum má finna í [afkastamatsskýrslunni](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Samstillivalitökur (×6.6), heitislausan (×4.5), tímarammar (×3.7), merki (×3.1) og verkefnasköpun (×2.8) liggja framan; rásir (×0.9), net (×0.9), beiðnuklúpur (×0.8) og slóðtafla (×0.6) liggja enn aftan. Bætingar eru skráðar í [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Samantekt eftir flokk, samanburður svið fyrir svið og upplýsingar eftir tæki sjáast í [matsskýrslu](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kerneiginleikar
 

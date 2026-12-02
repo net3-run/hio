@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio se deterministiese chaos-agterkant, wat 'n enkeldraade-gebeurtenissiklus herhaalbare foutinskasie, 'n suiwer geheubasede lêerstelsel en netwerk, asook 'n handmatig gevorderde horlosie verskaf. Dit plaas die inskrywing, voltooi, kansellasie en herwinning van voltooi-tipe operasies binne dieselfde toetslus, sodat paaie soos nul-kopie, bufferhuur en bladsyherwinning herhaaldelik geverifieer kan word sonder 'n werklike kern.
+hio se deterministiese chaos-ontwerp, wat vir 'n enkelpool-gebeurtenislus herproduceerbare foutinginspuiting, 'n suiwer geheue-bestandstelsel en -netwerk, en 'n handmatig gevorderde klok verskaf. Dit plaas die indiening, voltooiing, kansellasie en herwinning van voltooi-tipe operasies in dieselfde toetslus, sodat paaie soos nul-kopie, buffergering en bladsyherwinning herhaaldelik geverifieer kan word sonder 'n werklike kern.
+
+## Prestasie-evaluasie
+
+${ ./bench.md }
 
 ## Kernkenmerke
 
 - Enkeldraade foutinskasie: Alle operasies word in die ry gestel op dieselfde draad se bestuurder, en volgens 'n saad word ongeordende voltooie, kort-oordragte, beheerde buffertekort en vertraagde voltooie ingekas.
 - Geblaasde slot-tabel: `PagedSlab` gebruik 4KB bladsye wat 64 in-verblyf slots huisves; volledig leë bladsye word vrygestel tydens periodieke of handmatige herwinning, volgens 'n eksponensiële bewegende gemiddelde vlak; herwinning verhoog `gen_floor`, sodat vertraagde voltooie nie hergebruikte slots tref nie.
-- Twee-stap nul-kopie: `tcp_send_zc` ontvang eers 'n voltooi met `MORE`; die buffer word nog deur die kern gehou, en `NOTIF` wakker daarna die taak en gee dieselfde blok terug. Wanneer 'n taak gewerp word, laat die `ManuallyDrop`-token die eienaarskap in die slot; die vrygawe geskied slegs wanneer die kennisgewing aankom.
-- Suiwer geheubasede agterkant: `MockFs` stoor die gidsboom en lêerinhoud; `MockNet` verbind stroom-eindpunte met tekenringe; datagrams ondersteun batch-verstuur en -ontvang, segment-aflossing en die eksplisie beringskennisgewing-bit.
+- Twee-fase nul-kopie: `tcp_send_zc` ontvang eers 'n voltooiing met `MORE`; die buffer word steeds deur die kern gehou; daarna wek `NOTIF` die taak wakker en gee dieselfde blok terug; wanneer die taak verwerp word, bly die `hio_slab::RawGuard`-teiken se eienaarskap in die gegat, en vrystelling kom slegs wanneer die kennisgewing aankom.
+- Vermoë-uitlyn: `cap()` verklaar slegs die vermoëns van werklike implementasies; die geheuinetwerk het geen kern-TLS-beskrywers nie, dus is `ktls` vals.
+- Suiwer geheue-ontwerp: `MockFs` stoor die gidsboom en lêerinhoud; `MockNet` verbind stroom-eindpunte met tekenringte; datapeilings ondersteun massaaan- en -afsend, segmentonlaaiing, verbind-stuur (`udp_send_connected`/`try_send_connected`), TTL en die ekspliciete kongestienotifikasietee.
 - In-geheue-sinaalinjasie: `SignalState` handhaaf `MockSignal`-bewaking met 'n vryelyste van slotte; `inject_signal` en `inject_signal_err` klem oorlewering en foute vas volgens die siniaal-bitkaart. Geen gebeurtenisse word verlore tussen aaneenlopende `await`-aanroepe nie, sonder stelselaanroepe of atomaire opdragte.
 - Handmatige horlosie: `MockClock` lees nie stelseltyd nie; die toetslus vorder dit stap-vir-stap, en die bestuurder beweeg vir elke stap 'n fikse millisekonde vorentoe.
 - Saad-herhaalbaarheid: Dieselfde `ChaosCfg`-saad produseer dieselfde foutreeks, en tellers en slot-bladsyveranderinge kan stap-vir-stap vergelyk word.
@@ -19,23 +22,22 @@ hio se deterministiese chaos-agterkant, wat 'n enkeldraade-gebeurtenissiklus her
 | Lêer                     | Inhoud                                                                                                    |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Modulus-eksporte; alle openbare interfasies word vanaf die pakketswortel geïmport.                        |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` en die ewekansige stroom.                       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` en toevallige strome.                              |
 | `src/clock.rs`           | `MockClock` en die nanosekonde-konstante per millisekonde.                                                |
 | `src/wake.rs`            | `MockWake`, draadlokale opwekregistrasie en bestuurder-nummer.                                            |
 | `src/signal.rs`          | `SignalState`, `MockSignal` en die vryelyste van signaalslotte.                                |
 | `src/topo.rs`            | `MockTopo` en die vaste 12-verwerker-onderskrywing.                                                       |
 | `src/fs.rs`              | `MockFs` se suiwer geheubasede gidsboom en `MockFile`-handvatsels.                                        |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` en `MockUnboundSock`.                              |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, operasie-rye en verskeie asinkrone take.                                    |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operasiekogte en verskeie asinkrone take.                        |
 | `examples/mock_chaos.rs` | Volledige demo: topologie, nul-kopie, kansellasie, lêers, gehuurde buffers, bladsyherwinning en horlosie. |
 
 ## Gebruik en interfasie
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Dui die deterministiese chaos-ontwerp aan op 'n enkele draad: verken die gesimuleerde topologie, stuur met twee-fase nul-kopie,
+//! kanselleer 'n future terwyl die kern steeds die buffer hou, stuur 'n gesimuleerde lêer stroomend na 'n gesimuleerde sokkel,
+//! huur 'n bestuurde ontvangbuffer en krimp 4KB gegatbladsye.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Saad van die herproduceerbare foutingstroom.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Die las van die nul-kopie-demonstrasie.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Die las wat na die gesimuleerde lêer geskryf word.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Die las wat na die bestuurde ontvang geplaas word.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Nanosekondes vir 'n gesimuleerde millisekonde.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Aantal gegats wat in die bladsykrimping-demonstrasie ingedien word, oor twee 4KB bladsye.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Polg `fut` tussen lus-stappe totdat dit voltooi is.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Wys 'n topologie met 12 CPU's en twee knoepe, plus een kernplassering.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Voer 'n twee-fase nul-kopie-uitsending uit en gee dieselfde buffer terug.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Eerste fase: kern lewer `MORE` af en behou die buffer.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Tweede fase: `NOTIF` wek die future wakker en gee dieselfde buffer terug.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Werp die nul-kopie future weg terwyl die kern steeds die buffer hou.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Die future is weg, maar die gegat hou steeds die buffer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Skryf na 'n gesimuleerde lêer, reserveer ruimte en stuur dit stroomend na 'n gesimuleerde sokkel.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Huur 'n bestuurde ontvangbuffer en tolereer ingesputte uitsputting.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Vul verskeie gegatbladsye vol en gee dan vrye bladsye terug aan die toewyser.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Wag tot die verlate voltooiing van herwonne bladsye aankom en verwerp word.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Lees twee horlosies en vorder die bestuurder-tyd handmatig.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Wys die tellers wat die chaos-enjin versamel.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Die volledige uitvoerbare demo is te vind by [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+'n Volledige uitvoerbare demonstrasie by [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interfasie
 
@@ -368,10 +370,10 @@ Die volledige uitvoerbare demo is te vind by [examples/mock_chaos.rs](../../exam
 - `chaos_stat`: haal 'n skootfoto van die tellers op.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: in-verblyf slots, 4KB bladsygetal, generasievloer en kumulatiewe herwonne bladsye.
 - `tcp_pair` / `uds_pair`: skep 'n paar geslote stroom-eindpunte.
-- `set_direct_supported`: kies of ongebufferde openinge aanvaar word of nie.
+- `set_direct_io`: kies of bufferlose oopmaak aanvaar word.
 - `take_wake_cnt` / `take_wake_record`: lees en nul die plaaslike opwekrekord; die laasgenoemde retourneer ook die mees onlangse bronkern wat op die eierdraad via `wake_from_core` geregistreer is.
 - Implementeer `Clock`: `now_ns` stuur deur na die gesimuleerde horlosie.
-- Implementeer `IoDriver`: `flush_submit` skuif die voorlopige ry, `submit_wait` vorder een stap, `reclaim_idle` herwin onmiddellik idle bladsye, `local_wake` retourneer 'n opwek-handvatsel wat na hierdie lus wys.
+- Implementeer `IoDriver`: `flush_submit` skuif die voorlopige kogte oor, `submit_wait` vorder slegs een virtuele stap en negeer `timeout`, `reclaim_idle` herwin vrye bladsye onmiddellik, `local_wake` gee 'n wekhandel terug wat na hierdie lus wys. Mock park nie werklike draade nie: netwerk- en lêerstata is aan die eienaardraad geheg, en tussen twee stappe is daar geen eksterne bron wat 'n operasie kan voltooi nie; 'n verre weking slegs `unpark` die eienaardraad, en werklike park is nodig om dit te waarnem. Werklike blokkering sou ook determinisme breek en Miri van inspeksie weerhou, dus vereis die wag-semantiek dat die aanroeper voltooiing polg en weer vorder; dit kan nie as die kern se `submit_wait`-blokkerende semantiek verstaan word nie.
 - Implementeer ook `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` en `FsDriver`, en plaas lêer- en sokket-aansoeke in dieselfde in-verblyf-lis.
 
 ### Chaos-instelling en tellers
@@ -390,9 +392,9 @@ Die volledige uitvoerbare demo is te vind by [examples/mock_chaos.rs](../../exam
 - `stress`: hoë-intensiteit instelling, ongeordendheid 40%, kort oordragte 35%, kort-oordrag-pek 64 teken, uitskakeling 15%, kennisgewing-vertraging 3 tikke, vertraagdheid 30%, herwinning elke 16 tikke.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: oor skryf die ooreenstemmende veld vir elkeen.
 
-`ChaosStat` bewaar tellers: `submit_cnt` inskrywings, `complete_cnt` voltooie, `reorder_cnt` ongeordende, `short_io_cnt` kort oordragte, `enobufs_cnt` uitskakelings (pool-uitskakeling én ingekasde uitskakeling word tel), `zc_more_cnt` eerste voltooie met `MORE`, `zc_notif_cnt` kennisgewing-voltooie, `cancel_cnt` in-verblyf take wat gewerp is, `orphan_drop_cnt` vrygestelde wees-slots (wees-slots wat by voltooiing vrygestel word én ongeadopteer eindpunte wat by afloop vrygestel word word tel), `stale_cqe_injected_cnt` ingekasde vertraagde voltooie, `stale_cqe_ignored_cnt` verworpe vertraagde voltooie, `reclaim_page_cnt` herwonne bladsye.
+`ChaosStat` stoor tellers: `submit_cnt` aantal indienings, `complete_cnt` aantal voltooings, `reorder_cnt` aantal oordrang, `short_io_cnt` aantal kort oordragte, `enobufs_cnt` aantal uitsputtings (pool-uitsputting en ingesputte uitsputting word albei getel), `zc_more_cnt` aantal eerste voltooings met `MORE`, `zc_notif_cnt` aantal kennisgewingsvoltooings, `cancel_cnt` aantal verwerpte uitstaande take, `orphan_drop_cnt` aantal vrygestelde wees-gegate (wees-gegate wat by voltooiing vrygestel word en ongegagde eindpunte wat by enige draad se dekonstruksie vrygestel word word albei getel), `stale_cqe_injected_cnt` aantal ingesputte verlate voltooings, `stale_cqe_ignored_cnt` aantal verwerpte verlate voltooings, `reclaim_page_cnt` aantal herwonne bladsye.
 
-`MOCK_ENOBUFS_MSG` is die foutboodskap wat saam met ingekasde uitskakeling gedra word; `is_enobufs` bepaal of 'n fout 'n sulke inskasie is, met die voorwaarde dat dit `OutOfMemory` is en die boodskap `ENOBUFS` bevat.
+`is_enobufs` bepaal of 'n fouting 'n ingesputte uitsputting is: geklassifiseer as `OutOfMemory`, en die sisteeskoele is gelyk aan die inspuitingsteken `105`. Foutingwaardes is nul-toewysing; pool-uitsputting en ingesputte uitsputting gee dieselfde fout terug.
 
 ### Topologie
 
@@ -429,7 +431,7 @@ Die volledige uitvoerbare demo is te vind by [examples/mock_chaos.rs](../../exam
 - Gidsoperasies sluit in skep, rekursiewe skep, lêer-verwyder, leë gids-verwyder, hernoem, gids-sinchroniseer en oplys; die wortelgids kan nie verwyder of hernoem word nie, en 'n gids kan nie in sy eie onderboom geskuif word nie.
 - Paaie wat nie geldige UTF-8 is, bereik wat die adresruimte oorloop, nie-leë gidse en derglike gevalle word na die ooreenstemmende `io::ErrorKind` gekaarte.
 
-`FsDriver` se geassosieerde tipe `File` is `MockFile`; metodes sluit in `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, asook `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` en `fs_read_dir`.
+Die geassosieerde tipe `File` van `FsDriver` is `MockFile`; metodes sluit in `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, as `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver` se `send_file_raw` lees 'n opgegewe bereik uit die gesimuleerde lêer en skryf dit na die stroom-eindpunt, en retourneer die werklike tekengetal.
 
@@ -438,16 +440,16 @@ Die volledige uitvoerbare demo is te vind by [examples/mock_chaos.rs](../../exam
 `MockBufPool` word deur `NetDriver::buf_pool_new` geskep en bewaar 'n vaste aantal nul-inisialisere blokke.
 
 - `total_cap` / `buf_len` / `free_cnt`: totale blokke, tekengetal per blok en huidige beskikbare getal.
-- Blok-ontvangmislukking rappeer `ENOBUFS`; ingekasde uitskakeling lei na dieselfde fout.
+- 'n Mislukte blok-opeis rapporteer `ENOBUFS`; ingesputte uitsputting lei ook na dieselfde fout; `buf_acquire` en alle bestuurde-ontpaaie deel dieselfde inspuitingteller, dus is pool-uitsputting van UDP-bestuurde ontvang ook in mock sigbaar.
 - `MockManagedBuf` is 'n uitgelente blok: `as_slice` gee die geïnisiëerde voorvoegsel, `cap` gee die volledige blok-kapasiteit; `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` en `SetLen` word geïmplementeer. By afloop word die blok aan die pool teruggegee.
 
-`MockSock` is 'n sokket-handvatsel wat by die bestuurder geregistreer is. `MockUnboundSock` is 'n handvatsel wat die bestuurder oopgemaak het maar nog nie aan die gebeurtenissiklus oorgedra het nie; `sock_adopt` verifieer die bestuurder en eierdraad, en buitelandse handvatsels rappeer `Unsupported`; aanvaar maar nie aangevatte handvatsels word by die eierdraad se afloop geregistreer, en die bestuurder vry die eindpunt by die volgende stap.
+`MockSock` is 'n sokkelhandel wat by die bestuurder geregistreer is. `MockUnboundSock` is 'n handel wat die bestuurder oopgemaak het maar nog nie aan die gebeurtenislus oorhandig het nie; `sock_adopt` bemark die bestuurder en eienaardraad, en 'n buitenlandse handel rapporteer `Unsupported`; 'n aanvaarde maar nie-gegagde handel skryf, ongeag of dit in hierdie draad of in 'n ander draad dekonstrueer word, die eindpunt-nommer in die bestuurder se gedeelde vrygafkogte, wat die bestuurder in die volgende stap vrystel, in ooreenstemming met `UnboundSock` se `Send` en lineêre-eienaarskap-ooreenkoms.
 
 `NetDriver` se metodes sluit `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` en `sock_close` in; die twee metodes wat standaardlibsoskette oorneem, retourneer `Unsupported`.
 
 `TcpDriver` bedek `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` en `tcp_shutdown`; `tcp_connect_with` verbind eers en stuur dan die buffer.
 
-`UdpDriver` bedek `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` en `udp_send_gso`, met nie-blokkerende `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` en `try_send_gso`. Die versteksegment-laai is 1472 teken; datagram-tydelike porte word vanaf 50000 toegeken.
+`UdpDriver` dek `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` en `udp_send_gso`, met nie-blokkerende `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` en `try_send_gso`. `udp_recv_meta_from` en die massa-pad rapporteer dieselfde metadata: `len` oorskry nie die ontvangbuffer se kapasiteit nie, `truncated` merk dat die datapeiling gekort word, segmentgrootte en ECN-tees word ongewysig behou; die verstek `udp_recv_managed_from` kry blokke via `buf_acquire` en deel uitsputting-inspuiting met ander bestuurde blok-opeisings. Die verstek segmentlas is 1472 bytes; datapeiling-tydelike porte word vanaf 50000 toegeken.
 
 `UdsDriver` bedek `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` en `uds_shutdown`; die pad-luistertabel verseker dat 'n pad slegs een keer verbind kan word, en die plaaslike adres word as die ongemaakkte adres voorgestel.
 
@@ -455,3 +457,7 @@ Die volledige uitvoerbare demo is te vind by [examples/mock_chaos.rs](../../exam
 
 - `ExtChaosCfg` en `ExtChaosStat`: injekteer respektiewelik gelysener-bewaking-oorvloeien (`watch_overflow_pct`), out-van-volgorde (`watch_reorder_pct`), byteslot-konflikte (`lock_conflict_pct`), UDS-handeling-kwota-bo-grens (`handle_quota_cap`) en beheelberig-afkap (`cmsg_trunc_pct`).
 - Dekkingskontrakte: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, harde skakels, sagte skakels, bereikslote, tydstempels en vektor-lees/skryf), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` en `TtyDriver`, almal behou enkelkern sonder stelselaanroepe en is kompatibel met Miri se streng kontroles.
+
+## Prestasie-evaluasie besonderhede
+
+${ ./bench/detail.md }

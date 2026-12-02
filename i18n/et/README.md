@@ -6,17 +6,17 @@ Iga teostustuma töötab iseseisvalt oma sündmustsükli ja mälupulgiga; kuumad
 
 ## Jõudluse hindamine
 
-11 reaalseadme natiiivikompilatsioon; samal masinal toimuv võrdlus `tokio`, `smol`, `compio`, `monoio` ning mitmete kanalite, järjekordade ja bafratite raamatukogudega. Kattevaldkonnas on Linux (x86_64, aarch64), macOS ja Windows; kokku 103 võrreldavat stsenaariumi. Kõikide stsenaariumide geomeetriline keskmine kiirenemustegur on ×1,3 (1 väärtusest suurem tähendab, et hio on kiirem):
+11 füüsilist seadet, natiivne kompileerimine; võrdlus samal masinal `tokio`, `smol`, `compio`, `monoio` ja erinevate kanalite, järjekordade ning baasbufferi teekondadega. Katte ulatus hõlmab Linuxit (x86_64, aarch64), macOS-i ja Windowsit, kokku 103 võrreldavat stsenaariumi. Kõigi stsenaariumite geomeetriline keskmine kiirendustegur on ×1.4 (suurem kui 1 tähendab, et hio on kiirem):
 
 | Platvorm | Masinate arv | Geomeetriline keskmine kiirenemustegur |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sünkrooniprimitiivid (×6,6), domeeninimede lahutamine (×4,4), taimerid (×3,5), signaalid (×3) ja ülesannete tuletamine (×2,7) on ees; kanalid (×0,8), võrgu väikepakete echo ja paigutabelid (×0,6) jäävad maha. Paranduskaardid on registreeritud siin: [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Liigikokkuvõte, stsenaarium ka stsenaarium võrdlus ja masinaspetsiifiline üksikasjast leiate [hinnanguraamatust](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sünkrooniprimitiivid (×6.6), domeeninihete lahutus (×4.5), ajasturid (×3.7), signaalid (×3.1) ja ülesannete tuletamine (×2.8) on juhil; kanalid (×0.9), võrk (×0.9), päringu kliendid (×0.8) ja slohite tabelid (×0.6) jäävad endiselt maha. Parandused on kirjas [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Liigitatud kokkuvõte, stsenaarium ka stsenaarium võrdlus ning seade ka seade üksikasjad leiate [testirapordist](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Peaomadused
 

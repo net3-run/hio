@@ -4,6 +4,10 @@ Lõi điều độ đơn nhân của hio. Một luồng hệ điều hành chi�
 
 Nó cung cấp cho tầng trên ba khả năng: tạo và đánh thức tác vụ, đánh thức tác vụ theo thời hạn, và chuyển lời gọi chặn cho luồng ngoài lõi. Sự kiện hoàn thành được trình điều khiển của phía gọi đưa vào, nên cùng một nhân có thể chạy trên trình điều khiển nền tảng thực lẫn backend kiểm thử xác định thuần bộ nhớ.
 
+## Đánh giá hiệu năng
+
+${ ./bench.md }
+
 ## Các đặc điểm cốt lõi
 
 - Đếm tham chiếu thiên lệch: tiêu đề tác vụ 56 byte dùng bộ đếm thông thường trên luồng sở hữu; chỉ bộ đánh thức được nhân bản liên lõi mới dùng bộ đếm từ xa, còn đánh thức, nhân bản và giải phóng cục bộ đều là thao tác đọc/ghi thông thường.
@@ -235,3 +239,7 @@ Pool chặn nằm toàn bộ dưới tính năng `std`. `BlockingPool` chỉ t�
 Hộp thư đến của mỗi ngữ cảnh lõi được ghi vào bảng đăng ký phân mảnh theo luồng sở hữu và số hiệu ngữ cảnh; chỉ khi tác vụ chuyển phiếu quay về mới lấy handle phía sản xuất theo số hiệu. Hộp thư đến chỉ được hủy đăng ký khi đóng; phiếu đến muộn do bên gửi giải phóng ngay tại chỗ.
 
 `ExecError` phân biệt hủy tác vụ, panic tác vụ, thiếu executor và executor đã đóng; trong `std` chuyển thành `std::io::Error`, bare-metal chuyển thành `hio_trait::IoError`, và mã hóa lý do cụ thể trong trường mã hệ thống gốc, `JoinResultExt` do đó vẫn phân biệt được hủy và panic. `TaskWakeRef` giữ handle 8 byte không nguyên tử, `TaskHdr` giữ 56 byte, cả hai được ghim bằng `assert_size!` biên dịch.
+
+## Chi tiết đánh giá hiệu năng
+
+${ ./bench/detail.md }

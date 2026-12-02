@@ -6,17 +6,17 @@ Kiekviena vykdymo šerdis nepriklausomai paleidžia savo privačius įvykių cik
 
 ## Darbo charakteristikų vertinimas
 
-11 realių įrenginių natyvinis kompiliavimas, palygintas tame pačiame įrenginyje su `tokio`, `smol`, `compio`, `monoio` bei įvairiomis kanalo, eilės ir baitų buferio bibliotekomis, apima Linux (x86_64, aarch64), macOS ir Windows – iš viso 103 palyginamų scenarijų. Visų scenarijų geometrinis vidutinis pagreitimas – ×1.3 (virš 1 reiškia, kad hio greitesnė):
+Natyvus kompiliavimas 11 realių įrenginių, palyginti tomis pačiomis mašinomis su `tokio`, `smol`, `compio`, `monoio` bei įvairiomis kanalo, eilės ir baitų buferio bibliotekomis, apimant Linux (x86_64, aarch64), macOS ir Windows – iš viso 103 palyginami scenarėjai. Geometrinis vidutinis greitėjimo koeficientas visuose scenarijuose – ×1.4 (didesnė už 1 reiškia, kad hio yra greičiau):
 
 | Platforma | Įrenginių sk. | Geometrinis vid. pagreitimas |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinhronizavimo pirmininkai (×6.6), domeno vardų išskaidymas (×4.4), laikmačiai (×3.5), signalai (×3) ir užduočių paleidimas (×2.7) lyderiauja; kanalai (×0.8), tinklo mažių paketų ešas ir pozicijų lentelė (×0.6) vis tiek atsilieka – tobulinimo punktai įrašyti [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategorijų santrauka, atskirų scenarijų palyginimai ir atskirų įrenginių detalės – [vertinimo ataskaitoje](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinchronizavimo pirminiai operatoriai (×6.6), domenų vardų iššakojimas (×4.5), laiko matuokliai (×3.7), signalai (×3.1) ir užduočių ataskaita (×2.8) lyderiuoja; kanalai (×0.9), tinklas (×0.9), prašymų klientas (×0.8) ir vietų lentelė (×0.6) vis dar atsilieka – tobulinimo elementai užfiksuoti [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategorizuota suvestinė, kiekvieno scenarijaus palyginimas ir atskiros įrangos detalės pateikiamos [vertinimo ataskaitoje](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Pagrindinės savybės
 

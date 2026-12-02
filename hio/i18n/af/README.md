@@ -1,6 +1,8 @@
 # hio
 
-Per-kern draad-basis asinsinkron runtime-facade. Die toepassing staat slegs op hierdie een crate, die platform-agterblad word staties by kompiltieding gekies: Linux gebruik io_uring of epoll, macOS gebruik kqueue, Windows gebruik IOCP, en naakware gebruik die voltooiingring wat die bord verskaf.
+Asinchroniese runtime-fasade met een draad per kern. Die toepassing is slegs van hierdie een crate afhanklik; die platform-backends word tydens kompileertyd staties gekies: Linux gebruik io_uring of epoll, macOS gebruik kqueue, Windows gebruik IOCP, en bare metal gebruik die voltooiingsring wat deur die bord verskaf word.
+
+Die pakketnaam en biblioteeknaam is albei `hio`. Bedrading-simbole soos die skeduleringsgroep, kanaaltipe-etikette en kTLS-omskakeling word as `#[doc(hidden)]` gemerk; backend-kontrakte soos `DriverCfg` en `PollMode` word nou deur `hio::r#trait` blootgelê, en die publieke oppervlak word deur die volgende modules bepaal.
 
 Lae word na behoefte geaktiveer: netwerk (TCP/UDP/UDS), lêers, DNS, TLS, HTTP-kliënt, signale, timer, kerkernede skedulerings en kanale. Daar is geen globale werkstyf nie en geen kerkernede gedeelde toestand nie; elke kern het sy eie drywer, bufferpool en opdragstroet, en kerkernede samewerking skied net via boodskappe en waakop.
 
@@ -8,7 +10,7 @@ Lae word na behoefte geaktiveer: netwerk (TCP/UDP/UDS), lêers, DNS, TLS, HTTP-k
 
 - Enkele afhanklikheid: programme skryf slegs `use hio::...`, agterblaaie en domeinpakkies word staties saargestel deur eienskappe, en platformkeuse val nie op elke aanroep nie.
 - Per-kern eksklusief: een `Runtime` dryf een kern, opdragte vereis nie `Send` nie; drywer, bufferpool en stroete oorskry nie tussen draade nie.
-- Statiese platformalias: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` word by kompiltieding aan die teikensisteem gekoppel; bedrywskode monomorfiseer hierdieop.
+- Statiese platform-aliase: `PlatPlatform`, `PlatDriver` en `PlatTopo` word tydens kompileertyd aan die teikestelsel gebind, en toepassingskode monomorfiseer daarvolgens; `PlatWake` is die opwekhandvatsel wat deur `local_wake` teruggegee word.
 - Hardeware-vleuel: `RuntimeBuilder` lei ringdiepte, wagmetode en blokkerende-pool maksimum af uit voorafstelp en hardeware-ontdekking; `Runtime::profile` verslaan die werklik doeltreffende waardes.
 - Twee-modus-ingang: `Runtime::block_on` word handmatig gedryf, `#[hio::main]` en `#[hio::test]` stel 'n enkelkern- of simmetriese multikern-ingang tydens kompilering saam.
 - Ortogonal eienskappe: netwerk, lêers, DNS, TLS, HTTP, signale, kanale en kerkernede rooster word elk afsonderlik gehekked; onaktiveerde lae betree nie die afhanklikheidsgrafiek nie.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` verskaf:
 
 - `block_on`: dryf 'n future in die huidige draad; installeer 'n aktiewe drywerkonteks tydens die inngang.
-- `spawn` / `spawn_in`: skeduleer `!Send` opdragte in die lokale kern se skeduleringsgroep; keer 'n wagbare `JoinHandle` terug.
+- `spawn` / `spawn_in`: plaas `!Send`-take in hierdie kern se skeduleringsgroep en gee 'n `JoinHandle` terug wat gewag kan word; die skeduleringsgroep en deel-afstemmingsitems word uit `hio::rt::tuning` verkry.
 - `spawn_blocking`: oorhandig blokkerende sluitings aan die lokale kern se lui-aangelaaide werkdraadpool.
 - `set_group_share` / `group_share`: pas die billike aandeel van die skeduleringsgroep aan.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: lees die lokale kern se drywer, vermoëns, vleuel en waakop-handvatsels.
 - `current_driver` / `try_current_driver`: herwin die huidige kern se drywer binne-in die runtime.
+
+### Vaste buffers
+
+`hio::fs` stel die lees/skryf van geregistreerde buffers bloot wat die backend reeds geïmplementeer het; die oproeper hoef nie `io_uring`-tipes te benoem nie:
+
+- `fixed_buf`: of die huidige drywer vaste geregistreerde buffers het; `epoll`, `kqueue` en IOCP gee `false` terug, en bare metal bied nie hierdie stel fasades nie.
+- `register_buf_li` / `unregister_buf_li`: registreer 'n aaneenlopende stuk geheue as 'n vaste buffer; tydens registrasie mag hierdie geheue nie vrygestel of hertoegewys word nie.
+
+Na registrasie sal gewone `read_at` / `write_at` outomaties na `READ_FIXED` / `WRITE_FIXED` oorskakel wanneer die buffer in sy geheel in een van die geregistreerde slots val; buffers wat buite val, volg steeds die gewone pad. Vaste oordragte dra steeds buffer-eienaarskap; wanneer 'n future gekanselleer word, behou die drywer die buffer tot voltooiing, daarom is daar nie 'n bykomende rou-aanwyser-koppelvlak nodig nie. Die algemeenste oorsaak van registrasiefaling is die kern se locked-memory-limiet; in hierdie geval is `fixed_buf` steeds `true`, en die oproeper moet volgens die terugkeerwaarde van `register_buf_li` besluit of om met registrasie voort te gaan. `unregister_buf_li` is `unsafe`: daar moet gewag word totdat alle vaste oordragte voltooi is voordat dit gederegistreer kan word.
 
 ### Meerkern en makro-ingang
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduleherpoort
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` stel per eigenskap die ooreenkommende crate-tipes bloot. `hio::time` bied `sleep`, `timeout` en `interval`; `hio::topo` bied topologiese deteksie, 'n beskikbare kernlys en kernbinding.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` en `hio::tty` stel die tipes van die ooreenstemmende crate volgens kenmerk bloot. `hio::rt` bied `Runtime`, `CoreCtx`, `run_each` en statiese platform-aliase; sy `tuning`-submodule stel skeduleringsgroep-, preëmpsie- en kernstatus-afstemming bloot; `hio::r#trait` bied backend-kontrakte soos `DriverCfg`, `PollMode` en `SetupTier`. `hio::time` bied `sleep`, `timeout` en `interval`; `hio::topo` bied topologie-verkenning, 'n lys van beskikbare kerne en kernbinding.
 
 ## Eenskaphekkering
 

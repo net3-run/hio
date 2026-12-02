@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-بک‌اند آشوب قطعی hio، تزریق خطای قابل بازتولید، سیستم فایل و شبکهٔ تماماً در حافظه، و ساعتی که به‌صورت دستی پیش می‌رود را برای حلقهٔ رویداد تک‌مرکزی فراهم می‌کند. این بک‌اند ارسال، تکمیل، لغو و بازیابی عملیات‌های مبتنی بر تکمیل را در همان یک حلقهٔ آزمون جای می‌دهد تا مسیرهای کپی صفر، قرض‌دهی بافر و بازیابی صفحه بتوانند بدون وجود هستهٔ واقعی بارها و بارها راستی‌آزمایی شوند.
+پشتیبان قطعی (deterministic) chaos در hio که برای حلقه رویداد تک‌هسته‌ای، تزریق خرابی قابل بازتولید، فایل‌سیستم و شبکه کاملاً درون‌حافظه‌ای و ساعت دستی‌جوشده ارائه می‌کند. ثبت، تکمیل، لغو و بازیابی عملیات تکمیل‌نهاد را در یک حلقه آزمایشی واحد جای می‌دهد تا مسیرهای کپی صفر، اجاره بافر و بازیابی صفحه بدون نیاز به kernel واقعی به‌تکرار تأیید شوند.
+
+## ارزیابی عملکرد
+
+${ ./bench.md }
 
 ## ویژگی‌های اصلی
 
 - تزریق خطای تک‌مرکزی: تمام عملیات روی درایور همان یک ریسه صف می‌شوند و بر اساس دانه، تکمیل خارج از ترتیب، انتقال کوتاه، تخلیهٔ بافر مدیریت‌شده و تکمیل دیرهنگام تزریق می‌شود.
 - جدول اسلات صفحه‌ای: `PagedSlab` با صفحه‌های 4KB، ۶۴ اسلات در حال اجرا را نگه می‌دارد؛ صفحه‌های کاملاً خالی بر اساس آستانهٔ میانگین متحرک نمایی، در بازیابی دوره‌ای یا دستی آزاد می‌شوند؛ بازیابی `gen_floor` را بالا می‌برد تا تکمیل‌های دیرهنگام به اسلات‌های بازاستفاده‌شده برخورد نکنند.
-- کپی صفر دو مرحله‌ای: `tcp_send_zc` نخست تکمیل همراه با `MORE` را دریافت می‌کند، بافر هنوز در اختیار هسته است، سپس `NOTIF斑` وظیفه را بیدار می‌کند و همان قطعه را پس می‌آورد؛ هنگامی که وظیفه رها می‌شود، توکن `ManuallyDrop` مالکیت را در اسلات نگه می‌دارد و تنها با رسیدن اعلان آزاد می‌شود.
-- بک‌اند تماماً در حافظه: `MockFs` درخت پوشه‌ها و محتوای فایل‌ها را نگه می‌دارد، `MockNet` نقاط پایانی جریان را با حلقهٔ بایتی به هم وصل می‌کند، و دیتاگرام‌ها از دریافت و ارسال دسته‌ای، بارگذاری تقسیم‌بندی و بیت اعلان ازدحام صریح پشتیبانی می‌کنند.
+- کپی صفر دو مرحله‌ای: `tcp_send_zc` ابتدا تکمیلی با `MORE` دریافت می‌کند در حالی که بافر هنوز در اختیار kernel است؛ سپس `NOTIF` وظیفه را بیدار و همان بلاک را برمی‌گرداند. هنگام حذف وظیفه، توکن `hio_slab::RawGuard` مالکیت را در اسلات نگه می‌دارد و فقط با رسیدن اعلان آزاد می‌شود.
+- هم‌راستایی قابلیت‌ها: `cap()` فقط قابلیت‌های پیاده‌سازی واقعی را اعلام می‌کند؛ شبکه درون‌حافظه‌ای هیچ توصیف‌کننده TLS درون‌هسته‌ای ندارد، لذا `ktls` نادرست (false) است.
+- پشتیبان کاملاً درون‌حافظه‌ای: `MockFs` درخت دایرکتوری و محتوای فایل‌ها را نگه می‌دارد؛ `MockNet` با حلقه بایتی نقاط انتهایی جریان را به هم وصل می‌کند؛ دیتاگرام از ارسال/دریافت توده‌ای، آفلود بخش‌بندی، ارسال متصل (`udp_send_connected`/`try_send_connected`)، TTL و بیت اعلان ازدحام صریح (ECN) پشتیبانی می‌کند.
 - تزریق سیگنال در حافظه: `SignalState` با فهرستِ آزادِ اسلات‌ها، پایشِ `MockSignal` را مدیریت می‌کند؛ `inject_signal` و `inject_signal_err` بر اساس نقشه‌ی بیتیِ سیگنال، تحویل و خطا را لاتچ‌گذاری و ارسال می‌کنند؛ در فاصله‌ی `await`های متوالی رویدادی گم نمی‌شود و نیازی به فراخوانِ سیستمی یا دستورِ اتمیک نیست.
 - ساعت دستی: `MockClock` زمان سیستم‌عامل را نمی‌خواند؛ حلقهٔ آزمون آن را گام‌به‌گام پیش می‌برد و درایور در هر گام دقیقاً یک میلی‌ثانیه جلو می‌رود.
 - دانه قابل بازتولید: همان دانهٔ `ChaosCfg` همان دنبالهٔ خطا را تولید می‌کند؛ تغییرات شمارنده‌ها و اسلات‌ها/صفحه‌ها را می‌توان گام‌به‌گام مقایسه کرد.
@@ -19,23 +22,22 @@
 | فایل                     | محتوا                                                                        |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | صادرات ماژول؛ رابط‌های عمومی همگی از ریشهٔ بسته وارد می‌شوند.                |
-| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `MOCK_ENOBUFS_MSG`، `is_enobufs` و جریان تصادفی.    |
+| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `is_enobufs` و جریان تصادفی.                              |
 | `src/clock.rs`           | `MockClock` و ثابت نانوثانیه در هر میلی‌ثانیه.                               |
 | `src/wake.rs`            | `MockWake`، ثبت بیدارسازی محلی ریسه و شمارهٔ درایور.                         |
 | `src/signal.rs`          | `SignalState`، `MockSignal` و فهرستِ آزادِ اسلات‌های سیگنال.                                |
 | `src/topo.rs`            | `MockTopo` و چیدمان ثابت ۱۲ پردازنده.                                        |
 | `src/fs.rs`              | `MockFs` درخت پوشهٔ تماماً در حافظه و دستگیرهٔ `MockFile`.                   |
 | `src/net.rs`             | `MockNet`، `MockBufPool`، `MockManagedBuf`، `MockSock` و `MockUnboundSock`.  |
-| `src/driver.rs`          | `MockDriver`، `MockPlatform`، صف عملیات و انواع وظایف ناهمگام.               |
+| `src/driver/`            | `MockDriver`، `MockPlatform`، صف عملیات و انواع وظایف ناهمگام.                        |
 | `examples/mock_chaos.rs` | نمایش کامل: توپولوژی، کپی صفر، لغو، فایل‌ها، بافر قرضی، بازیابی صفحه و ساعت. |
 
 ## استفاده و رابط
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! رانندگی پشتیبان chaos قطعی در یک thread واحد: شناسایی توپولوژی شبیه‌سازی‌شده، ارسال کپی صفر دو مرحله‌ای،
+//! لغو future در حالی که kernel هنوز بافر را نگه داشته، هدایت پهن‌بندی‌ای فایل شبیه‌سازی‌شده به سوکت شبیه‌سازی‌شده،
+//! اجاره بافر دریافت تحت‌مدیریت و انقباض صفحه اسلات 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// بذر جریان خرابی قابل بازتولید.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// بار نمایش کپی صفر.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// بار نوشتن در فایل شبیه‌سازی‌شده.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// بار هدایت‌شده به دریافت تحت‌مدیریت.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// تعداد نانو‌ثانیه معادل یک میلی‌ثانیه شبیه‌سازی‌شده.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// تعداد اسلات‌های ثبت‌شده در نمایش انقباض صفحه، بیش از دو صفحه 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// نظارت (polling) بر `fut` در میان گام‌های حلقه تا تکمیل.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// نمایش توپولوژی 12 CPU و دو گره و یک بارگذاری هسته.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// اجرای ارسال کپی صفر دو مرحله‌ای و بازگرداندن همان بلاک بافر.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // مرحله اول: kernel `MORE` را تحویل می‌دهد و بافر را نگه می‌دارد.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // مرحله دوم: `NOTIF` future را بیدار و همان بلاک بافر را برمی‌گرداند.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// حذف future کپی صفر در حالی که kernel هنوز بافر را نگه داشته.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future از بین رفته، اما اسلات هنوز بافر را در اختیار دارد.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// نوشتن در فایل شبیه‌سازی‌شده، رزرو فضا و هدایت پهن‌بندی‌ای آن به سوکت شبیه‌سازی‌شده.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// اجاره بافر دریافت تحت‌مدیریت و تحمل تخلیه تزریق‌شده.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// پر کردن چندین صفحه اسلات و بازگرداندن صفحات آزاد به تخصیص‌دهنده.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // انتظار برای رسیدن تکمیل تأخیری صفحات بازیابی‌شده و حذف آن.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// خواندن دو ساعت و جلو بردن دستی زمان درایور.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// نمایش شمارنده‌های جمع‌آوری‌شده توسط موتور chaos.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-برای نمایش کامل قابل اجرا [examples/mock_chaos.rs](../../examples/mock_chaos.rs) را ببینید.
+نمایش کامل و قابل اجرا را در [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) ببینید.
 
 ## رابط
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: گرفتن عکس فوری از شمارنده‌ها.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: تعداد اسلات‌های در حال اجرا، تعداد صفحه‌های 4KB، نقطهٔ شروع نسل و تعداد تجمعی صفحه‌های بازیابی‌شده.
 - `tcp_pair` / `uds_pair`: ایجاد یک جفت نقطهٔ پایانی جریان متصل.
-- `set_direct_supported`: انتخاب اینکه بازکردن بدون بافر پذیرفته شود یا خیر.
+- `set_direct_io`: انتخاب پذیرفتن باز کردن بدون بافر.
 - `take_wake_cnt` / `take_wake_record`: خواندن و صفر کردن ثبت بیدارسازی محلی؛ دومی همچنین هستهٔ مبدأ را برمی‌گرداند که آخرین بار در ریسهٔ مالک از طریق `wake_from_core` ثبت شده است.
 - پیاده‌سازی `Clock`: `now_ns` به ساعت شبیه‌سازی‌شده ارجاع داده می‌شود.
-- پیاده‌سازی `IoDriver`: `flush_submit` صف موقت را منتقل می‌کند، `submit_wait` یک گام پیش می‌رود، `reclaim_idle` فوراً صفحه‌های بی‌کار را بازیابی می‌کند، و `local_wake` دستگیرهٔ بیدارسازی اشاره‌گر به این حلقه را برمی‌گرداند.
+- پیاده‌سازی `IoDriver`: `flush_submit` صف موقت را جابه‌جا می‌کند، `submit_wait` فقط یک گام مجازی را جلو می‌برد و `timeout` را نادیده می‌گیرد، `reclaim_idle` بلافاصله صفحات آلوگد را بازیابی می‌کند و `local_wake` دستگیره بیدارکننده‌ای اشاره‌کننده به همین حلقه را برمی‌گرداند. mock از thread واقعی park نمی‌کند: وضعیت شبکه و فایل هر دو متعلق به thread مالک است و میان دو گام هیچ منبع خارجی برای تکمیل عملیات وجود ندارد؛ بیدار شدن دور فقط thread مالک را `unpark` می‌کند و برای مشاهده باید park واقعی انجام شود. مسدودسازی واقعی همچنین قطعی‌سازی را خراب کرده و Miri را از بررسی محروم می‌کند؛ بنابراین معنای انتظار باید توسط فراخوان با نظارت بر تکمیل و دوباره جلو بردن انجام شود، نه به‌شکلی که معنای مسدودکننده `submit_wait` kernel باشد.
 - همزمان `NetDriver`، `TcpDriver`، `UdpDriver`، `UdsDriver`، `SendFileDriver` و `FsDriver` را پیاده‌سازی می‌کند و درخواست‌های فایل و سوکت را در همان لیست در حال اجرا صف می‌کند.
 
 ### پیکربندی آشوب و شمارش
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: پیکربندی فشار بالا، خارج از ترتیب ۴۰٪، انتقال کوتاه ۳۵٪، حداکثر طول انتقال کوتاه ۶۴ بایت، تخلیه ۱۵٪، تأخیر اعلان ۳ تیک، دیرهنگام ۳۰٪، بازیابی هر ۱۶ تیک.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: بازنویسی آیتم‌به‌آیتم فیلدهای متناظر.
 
-`ChaosStat` شمارنده‌ها را نگه می‌دارد: `submit_cnt` تعداد ارسال، `complete_cnt` تعداد تکمیل، `reorder_cnt` تعداد خارج از ترتیب، `short_io_cnt` تعداد انتقال کوتاه، `enobufs_cnt` تعداد تخلیه (تخلیهٔ استخر و تخلیهٔ تزریقی هر دو به حساب می‌آیند)، `zc_more_cnt` تعداد تکمیل‌های نخستی که `MORE` دارند، `zc_notif_cnt` تعداد تکمیل‌های اعلانی، `cancel_cnt` تعداد وظایف در حال اجرا که لغو شده‌اند، `orphan_drop_cnt` تعداد اسلات‌های یتیم آزادشده (اسلات‌های یتیمی که هنگام تکمیل آزاد می‌شوند و نقاط پایانی پذیرفته‌نشده‌ای که هنگام تخریب آزاد می‌شوند هر دو به شمار می‌آیند)، `stale_cqe_injected_cnt` تعداد تکمیل‌های دیرهنگام تزریق‌شده، `stale_cqe_ignored_cnt` تعداد تکمیل‌های دیرهنگام نادیده‌گرفته‌شده، `reclaim_page_cnt` تعداد صفحه‌های بازیابی‌شده.
+`ChaosStat` شمارنده‌ها را ذخیره می‌کند: `submit_cnt` تعداد ثبت، `complete_cnt` تعداد تکمیل، `reorder_cnt` تعداد بی‌نظمی، `short_io_cnt` تعداد انتقال کوتاه، `enobufs_cnt` تعداد تخلیه (هم تخلیه استخر و هم تخلیه تزریق‌شده محاسبه می‌شود)، `zc_more_cnt` تعداد تکمیل اولیه با `MORE`، `zc_notif_cnt` تعداد تکمیل اعلان، `cancel_cnt` تعداد وظایف در حال اجرا که حذف شده‌اند، `orphan_drop_cnt` تعداد اسلات‌های یتیم آزادشده (هم اسلات‌های یتیم آزادشده هنگام تکمیل و هم نقاط انتهایی فرزندگیری‌نشده آزادشده هنگام destructor هر thread محاسبه می‌شود)، `stale_cqe_injected_cnt` تعداد تکمیل‌های تأخیری تزریق‌شده، `stale_cqe_ignored_cnt` تعداد تکمیل‌های تأخیری حذف‌شده، `reclaim_page_cnt` تعداد صفحات بازیابی‌شده.
 
-`MOCK_ENOBUFS_MSG` پیام خطایی است که هنگام تزریق تخلیه همراه می‌شود؛ `is_enobufs` تشخیص می‌دهد که آیا خطا همان تزریق است، با این شرط که `OutOfMemory` باشد و پیام شامل `ENOBUFS` باشد.
+`is_enobufs` تعیین می‌کند آیا خطا یک تخلیه تزریق‌شده است: طبقه‌بندی `OutOfMemory` و کد سیستم برابر با علامت تزریق `105`. مقدار خطا بدون تخصیص صفر است؛ تخلیه استخر و تخلیه تزریق‌شده هر دو همان خطا را برمی‌گردانند.
 
 ### توپولوژی
 
@@ -429,7 +431,7 @@ fn main() {
 - عملیات پوشه شامل ایجاد، ایجاد بازگشتی، حذف فایل، حذف پوشهٔ خالی، تغییر نام، همگام‌سازی پوشه و فهرست‌کردن است؛ پوشهٔ ریشه را نمی‌توان حذف یا تغییر نام داد، و تغییر نام نمی‌تواند پوشه‌ای را به زیردرخت خودش منتقل کند.
 - مواردی مانند نامعتبر بودن مسیر به‌عنوان UTF-8، سرریز بازه از فضای آدرس، و خالی نبودن پوشه به `io::ErrorKind` متناظر نگاشت می‌شوند.
 
-نوع وابستهٔ `File` در `FsDriver` برابر `MockFile` است و متدها شامل `direct_supported`، `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، و همچنین `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir` و `fs_read_dir` هستند.
+نوع مرتبط `File` در `FsDriver`، `MockFile` است؛ روش‌ها شامل `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close` و همچنین `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir` هستند.
 
 `send_file_raw` در `SendFileDriver` بازهٔ مشخصی را از فایل شبیه‌سازی‌شده می‌خواند و در نقطهٔ پایانی جریان می‌نویسد و تعداد بایت‌های واقعی را برمی‌گرداند.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` توسط `NetDriver::buf_pool_new` ساخته می‌شود و تعداد ثابتی بلوک صفرمقدار اولیه را نگه می‌دارد.
 
 - `total_cap` / `buf_len` / `free_cnt`: تعداد کل بلوک‌ها، تعداد بایت هر بلوک و تعداد آزاد جاری.
-- گرفتن بلوک با شکست `ENOBUFS` می‌دهد؛ تخلیهٔ تزریقی نیز به همان خطا می‌انجامد.
+- شکست در دریافت بلاک، `ENOBUFS` گزارش می‌کند و تخلیه تزریق‌شده نیز به همان خطا منجر می‌شود؛ `buf_acquire` و تمام مسیرهای دریافت تحت‌مدیریت از یک شمارنده تزریق مشترک بهره می‌برند، لذا تخلیه استخر در دریافت تحت‌مدیریت UDP در mock نیز قابل مشاهده است.
 - `MockManagedBuf` بلوکی قرض‌داده‌شده است: `as_slice` پیشوند مقدار اولیه‌شده را می‌دهد، `cap` ظرفیت کل بلوک را می‌دهد، و `Deref`، `AsRef`، `Debug`، `IoBuf`، `IoBufMut` و `SetLen` را پیاده‌سازی می‌کند؛ هنگام تخریب بلوک را به استخر برمی‌گرداند.
 
-`MockSock` دستگیرهٔ سوکتی است که روی درایور ثبت شده است. `MockUnboundSock` دستگیره‌ای است که درایور باز کرده اما هنوز به حلقهٔ رویداد تحویل نداده است؛ `sock_adopt` درایور و ریسهٔ مالک را بررسی می‌کند و دستگیره‌های بیگانه `Unsupported` را گزارش می‌دهند؛ دستگیره‌های پذیرفته‌شده اما به مالکیت درنیامده هنگام تخریب در ریسهٔ مالک ثبت می‌شوند و درایور در گام بعد نقطهٔ پایانی را آزاد می‌کند.
+`MockSock` دستگیره سوکتی است که در درایور ثبت شده. `MockUnboundSock` دستگیره‌ای است که درایور آن را باز کرده اما هنوز به حلقه رویداد ندهانده؛ `sock_adopt` درایور و thread مالک را هم‌سنجی می‌کند و دستگیره بیگانه `Unsupported` گزارش می‌دهد؛ دستگیره‌ای که پذیرفته شده اما فرزندگیری (adopt) نشده، چه در thread فعلی و چه در thread دیگر destructor شود، شماره نقطه انتهایی را در صف آزادسازی مشترک درایور می‌نویسد و درایور در گام بعدی آن را آزاد می‌کند، مطابق با قرارداد `Send` و مالکیت خطی `UnboundSock`.
 
 متدهای `NetDriver` عبارت‌اند از `sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new` و `sock_close`؛ دو متدی که سوکت را از کتابخانهٔ استاندارد تحویل می‌گیرند `Unsupported` برمی‌گردانند.
 
 `TcpDriver` موارد `tcp_bind`، `tcp_listen`، `tcp_local_addr`، `tcp_peer_addr`، `tcp_set_nodelay`، `tcp_accept_unbound`، `tcp_connect`، `tcp_connect_with`، `tcp_recv`، `tcp_recv_managed`، `tcp_recv_vec`، `tcp_send`، `tcp_send_zc`، `tcp_send_vec` و `tcp_shutdown` را پوشش می‌دهد؛ `tcp_connect_with` نخست متصل می‌شود سپس بافر را می‌فرستد.
 
-`UdpDriver` موارد `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch` و `udp_send_gso` را پوشش می‌دهد، و همچنین نسخه‌های غیرمسدودکنندهٔ `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch` و `try_send_gso` را. بار مفید تقسیم‌بندی پیش‌فرض ۱۴۷۲ بایت است و پورت‌های موقت دیتاگرام از ۵۰۰۰۰ شروع به تخصیص می‌شوند.
+`UdpDriver` شامل `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `udp_recv_from`، `udp_recv_meta_from`، `udp_recv_batch`، `udp_send_to`، `udp_send_connected`، `udp_send_batch` و `udp_send_gso` است، به‌علاوه روش‌های غیرمسدودکننده `try_recv_from`، `try_send_to`، `try_send_connected`، `try_recv_batch`، `try_send_batch` و `try_send_gso`. مسیر `udp_recv_meta_from` و مسیرهای توده‌ای همان متادیتا را گزارش می‌کنند: `len` از ظرفیت بافر دریافت بیشتر نمی‌شود، `truncated` نشان‌دهنده بریده‌شدن دیتاگرام است و اندازه بخش و بیت‌های ECN بدون تغییر باقی می‌مانند؛ `udp_recv_managed_from` پیش‌فرض از طریق `buf_acquire` بلاک دریافت می‌کند و با سایر مسیرهای دریافت تحت‌مدیریت از یک تزریق تخلیه مشترک بهره می‌برد. بار پیش‌فرض بخش‌بندی 1472 بایت است و پورت‌های موقت دیتاگرام از 50000 تخصیص داده می‌شوند.
 
 `UdsDriver` موارد `uds_bind`، `uds_listen`، `uds_accept_unbound`، `uds_connect`، `uds_recv`، `uds_send` و `uds_shutdown` را پوشش می‌دهد؛ جدول شنود مسیر تضمین می‌کند که یک مسیر تنها یک بار bind شود، و آدرس محلی با آدرس تعیین‌نشده نشان داده می‌شود.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` و `ExtChaosStat`: به‌ترتیب سرریزِ پایش دایرکتوری (`watch_overflow_pct`)، بی‌نظمیِ ترتیب (`watch_reorder_pct`)، تعارضِ قفلِ بایت (`lock_conflict_pct`)، سقفِ سهمِ دسترس UDS (`handle_quota_cap`) و قطعِ پیامِ کنترل (`cmsg_trunc_pct`) را تزریق می‌کنند.
 - پوششِ قراردادها: `WatchDriver`، `MountWatchDriver`، `FsExtDriver` (inode، لینکِ سخت، لینکِ نرم، قفلِ بازه، نشانِ زمان و خواندن/نوشتنِ برداری)، `FsBulkDirDriver`، `NetExtDriver`، `UdsHandlePassDriver`، `ShmDriver`، `ProcSpawnDriver` و `TtyDriver`؛ همگی در حالتِ تک‌هسته و بدون فراخوانِ سیستمی، سازگار با بررسی‌های سختگیرانه‌ی Miri.
+
+## جزئیات ارزیابی عملکرد
+
+${ ./bench/detail.md }

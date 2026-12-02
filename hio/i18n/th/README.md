@@ -1,6 +1,8 @@
 # hio
 
-façade ของ runtime แบบ asynchronize ต่อ core แต่ละตัว แอปขึ้นกับ crate ตัวเดียวนี้เท่านั้น เบ็กเอนด์แพลตฟอร์มถูกเลือกแบบ static ตอน compile: Linux ใช้ io_uring หรือ epoll, macOS ใช้ kqueue, Windows ใช้ IOCP, bare-metal ใช้ completion ring ที่ board ให้มา
+ส่วนหน้า (facade) ของรันไทม์แบบอะซิงโครนัสที่ใช้หนึ่งเธรดต่อหนึ่งคอร์. แอปพลิเคชันพึ่งพาเพียง crate นี้ตัวเดียว, แบ็กเอนด์ของแพลตฟอร์มถูกเลือกแบบสแตติก ณ เวลาคอมไพล์: Linux ใช้ io_uring หรือ epoll, macOS ใช้ kqueue, Windows ใช้ IOCP, และ bare-metal ใช้ completion ring ที่บอร์ดจัดหาให้.
+
+ชื่อแพ็กเกจและชื่อไลบรารีเป็น `hio` ทั้งคู่. สัญลักษณ์การเชื่อมต่อ เช่น กลุ่มการจัดกำหนดการ, ป้ายกำกับชนิดช่องทาง และการแปลง kTLS ถูกทำเครื่องหมายเป็น `#[doc(hidden)]`; สัญญาแบ็กเอนด์ เช่น `DriverCfg`, `PollMode` ถูกเปิดเผยผ่าน `hio::r#trait` แทน, โดยพื้นผิวสาธารณะยึดตามโมดูลด้านล่างนี้.
 
 เปิดใช้แต่ละ layer ตามความต้องการ: เน트워크 (TCP/UDP/UDS), ไฟล์, DNS, TLS, HTTP client, สัญญาณ, ตัวจับเวลา, การจัดตารางข้าม core และ channel ไม่มี global work stealing และไม่มี shared state ข้าม core แต่ละ core มี driver, buffer pool และ task queue เป็นของตัวเอง การทำงานข้าม core ทำได้แค่ผ่าน message และ wake เท่านั้น
 
@@ -8,7 +10,7 @@ façade ของ runtime แบบ asynchronize ต่อ core แต่ละ�
 
 - ตัวเดียวเท่านั้น: แอปเขียนแค่ `use hio::...` ส่วนแบ็กเอนด์และแพ็กเกจโดเมนถูกประกอบแบบสถิตผ่าน features การเลือกแพลตฟอร์มจะไม่ตกถึงทุกการเรียก
 - เอกสารต่อ core: `Runtime` หนึ่งตัวขับเคลื่อน core หนึ่งตัว task ไม่ต้อง implement `Send` driver, buffer pool และ queue ไม่ข้าม thread
-- alias แพลตฟอร์มแบบ static: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ถูก bind กับระบบเป้าหมายตอน compile โค้ดธุรกิจจึงถูก monomorphize ตามนั้น
+- ชื่อแทนแพลตฟอร์มแบบสแตติก: `PlatPlatform`, `PlatDriver` และ `PlatTopo` ถูกผูกกับระบบเป้าหมาย ณ เวลาคอมไพล์, โค้ดธุรกิจจะทำ monomorphization ตามค่าเหล่านี้; `PlatWake` คือแฮนเดิลการปลุกที่ส่งคืนจาก `local_wake`.
 - ขั้นฮาร์ดแวร์: `RuntimeBuilder` คำนวณ ring depth, รูปแบบการรอ และ ceiling ของ blocking pool จาก preset และ hardware probe `Runtime::profile` รายงานค่าที่生效จริง
 - จุดเข้าสองโหมด: `Runtime::block_on` ขับด้วยตนเอง, `#[hio::main]` และ `#[hio::test]` จะประกอบจุดเข้าแบบคอร์เดียวหรือ SMP ที่ขั้นตอนคอมไพล์
 - feature แบบ orthogonal: เน트워크, ไฟล์, DNS, TLS, HTTP, สัญญาณ, channel, cross-core mesh ถูก gate แยกกัน layer ที่ไม่ได้เปิดจะไม่เข้า dependency graph
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` ให้:
 
 - `block_on`: ขับ future หนึ่งตัวบน thread ปัจจุบัน ระหว่างเข้าจะติดตั้ง active driver context
-- `spawn` / `spawn_in`: ใส่ task แบบ `!Send` เข้า scheduling group ของ core นี้ คืน `JoinHandle` ที่ await ได้
+- `spawn` / `spawn_in`: จัดงาน `!Send` เข้ากลุ่มการจัดกำหนดการของคอร์นี้ และคืนค่า `JoinHandle` ที่สามารถ await ได้; กลุ่มการจัดกำหนดการและตัวปรับแต่งส่วนแบ่งสามารถใช้งานได้จาก `hio::rt::tuning`.
 - `spawn_blocking`: ส่ง closure แบบ blocking ให้ worker thread pool ที่ lazy-start บน core นี้
 - `set_group_share` / `group_share`: ปรับ fair share ของ scheduling group
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: อ่าน driver, capability, ขั้น และ wake handle ของ core นี้
 - `current_driver` / `try_current_driver`: ดึง driver ของ core ปัจจุบันจากภายใน runtime
+
+### บัฟเฟอร์แบบคงที่
+
+`hio::fs` เปิดเผยการอ่าน/เขียนบัฟเฟอร์ที่ลงทะเบียนซึ่งแบ็กเอนด์ใช้งานได้แล้ว โดยผู้เรียกไม่จำเป็นต้องระบุชื่อชนิด `io_uring`:
+
+- `fixed_buf`: ระบุว่าไดรเวอร์ปัจจุบันมีบัฟเฟอร์ที่ลงทะเบียนแบบคงที่หรือไม่; `epoll`, `kqueue` และ IOCP คืนค่า `false`, bare-metal ไม่มี facade ชุดนี้.
+- `register_buf_li` / `unregister_buf_li`: ลงทะเบียนหน่วยความจำที่ต่อเนื่องกันช่วงหนึ่งเป็นบัฟเฟอร์แบบคงที่, หน่วยความจำช่วงนี้ต้องไม่ถูกปล่อยหรือจัดสรรใหม่ในระหว่างการลงทะเบียน.
+
+หลังการลงทะเบียน การเรียก `read_at` / `write_at` แบบปกติจะสลับไปใช้ `READ_FIXED` / `WRITE_FIXED` โดยอัตโนมัติเมื่อบัฟเฟอร์ทั้งก้อนอยู่ในสล็อตที่ลงทะเบียนไว้สล็อตใดสล็อตหนึ่ง, บัฟเฟอร์ที่อยู่นอกสล็อตดังกล่าวจะยังใช้เส้นทางปกติต่อไป. การถ่ายโอนแบบคงที่ยังคงถือความเป็นเจ้าของบัฟเฟอร์ เมื่อ future ถูกยกเลิก ไดรเวอร์จะคงบัฟเฟอร์ไว้จนกว่าจะเสร็จสิ้น ดังนั้นจึงไม่จำเป็นต้องมีอินเทอร์เฟซพอยน์เตอร์ดิบเพิ่มเติม. สาเหตุทั่วไปที่การลงทะเบียนล้มเหลวคือขีดจำกัด locked-memory ของเคอร์เนล ในกรณีนี้ `fixed_buf` ยังคงเป็น `true` ผู้เรียกควรตัดสินใจว่าจะลงทะเบียนต่อหรือไม่ตามค่าที่ส่งคืนจาก `register_buf_li`. `unregister_buf_li` เป็น `unsafe`: ต้องรอให้การถ่ายโอนแบบคงที่ทั้งหมดเสร็จสิ้นก่อนจึงจะยกเลิกการลงทะเบียนได้.
 
 ### Multi-core และ macro entry
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Re-export ของ module
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` และ `hio::tty` จะเปิดเผย type ของ crate ที่สอดคล้องผ่าน features ตามลำดับ `hio::time` ให้ `sleep`, `timeout` และ `interval`; `hio::topo` ให้การตรวจจับ topology, รายการคอร์ที่พร้อมใช้ และการ bind คอร์
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` และ `hio::tty` เปิดเผยชนิดของ crate ที่สอดคล้องกันตามฟีเจอร์. `hio::rt` มี `Runtime`, `CoreCtx`, `run_each` และชื่อแทนแพลตฟอร์มแบบสแตติก โดยโมดูลย่อย `tuning` เปิดเผยการปรับแต่งกลุ่มการจัดกำหนดการ, preemption และสถานะคอร์; `hio::r#trait` มีสัญญาแบ็กเอนด์ เช่น `DriverCfg`, `PollMode` และ `SetupTier`. `hio::time` มี `sleep`, `timeout` และ `interval`; `hio::topo` มีการตรวจโทโพโลยี, รายการคอร์ที่ใช้งานได้ และการผูกคอร์.
 
 ## Feature gate
 

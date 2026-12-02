@@ -14,6 +14,10 @@ Otevřené možnosti jsou vázány na konkrétní ovladač a vrací přímo `Fil
 
 Všechny parametry cesty mají vlastní nezávislý životní cyklus. Lokální cesty s krátkým životním cyklem lze předat libovolné operaci bez nutnosti prodlužovat půjčení ovladače.
 
+## Hodnocení výkonu
+
+${ ./bench.md }
+
 ## Klíčové vlastnosti
 
 - Ovladač je kontext: `OpenOpt::new(driver)` zapamatuje ovladač, `open` vrací přímo `File`; `File` zároveň implementuje `AsyncReadAtRent`, `AsyncWriteAtRent` a `AsDriverFile`, čtení podle offsetu neposouvá kurzor a více čtenářů může sdílet stejný handle.
@@ -179,3 +183,7 @@ Pro soubory bez bufferu použijte `DirectBufWriter`: poolovaný zápisovatel mů
 ### Volné operace
 
 `read` načte celý soubor, `write` přepíše celý soubor, `metadata` načte metadata cesty, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` a `read_dir` odpovídají katalogovým operacím se stejným názvem, `list_file_li` vrací pouze názvy běžných souborů v katalogu.
+
+## Podrobnosti hodnocení výkonu
+
+${ ./bench/detail.md }

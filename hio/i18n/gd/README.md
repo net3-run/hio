@@ -1,6 +1,8 @@
 # hio
 
-Aghaidh runtime asincroneach gach cruth-ualach. Chan eil an tagraidh a' gabhail ach a' chrate a-mhàin, agus thèid an cùlaibh-làrach a thaghadh gu stàtach aig ùine chompilidh: air Linux, io_uring no epoll; air macOS, kqueue; air Windows, IOCP; air gèas-bhòrd, cearcall crìochnachaidh a sholaras a' bhòrd.
+Aodann runtime async aon-snàithe gach niùclas. Chan eil an t-aplacaid an eisimeil ach air aon crate seo; thèid an cùl-àrd-ùrlar a thaghadh gu statach aig àm a' cho-chruinneachaidh: Linux le io_uring no epoll, macOS le kqueue, Windows le IOCP, agus am meatailt lom le fàinne coileanaidh a bheir a' bhòrd.
+
+Tha an t-ainm pacaid agus an t-ainm leabharlainn le chèile `hio`. Tha samhlaichean uèiridh leithid buidhnean clàraidh, tagaichean seòrsa seanail agus tionndaidhean kTLS air an comharrachadh `#[doc(hidden)]`; thèid cùmhnantan cùl-àrd-ùrlair leithid `DriverCfg` agus `PollMode` a nochdadh tro `hio::r#trait` a-nis, agus tha an aghaidh phoblach a rèir nam modalan gu h-ìosal.
 
 Gach sreath fosgailear a rèir feum: lìonra (TCP/UDP/UDS), faidhlichean, DNS, TLS, cliaidh HTTP, comharran, timeran, seachdadh eadar-chruth-ualach is slighean. Chan eil gasgadh obrach thasg thasg, chan eil staid cho-roinnte eadar cruth-ualach; tha gach cruth-ualach a' cumail a dhraibhear, stòras bhuabhair is sreath deuchainnean e fhèin, agus chan eil eadar-obrach eadar-chruth-ualach ach tro theachdaireachdan is cìseachd.
 
@@ -8,7 +10,7 @@ Gach sreath fosgailear a rèir feum: lìonra (TCP/UDP/UDS), faidhlichean, DNS, T
 
 - Aon dhìomhail: bidh an aplacad a' sgrìobhadh dìreach `use hio::...`, bidh an cùl-fhaclair is na pacaid raon air an cruachadh gu staitigeach le feartan, chan eil taghadh phlataifh a' bualadh gach gairm.
 - Neoni gach cruth-ualach: bidh aon `Runtime` a' draibheadh aon chruth-ualach, chan eil feum air `Send` do dheuchainnean, agus chan eil draibhear, stòras bhuabhair no sreath a' dol tro chruth-ualachan.
-- Ailiasan-làrach stàiteach: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ceangailte ris an t-siostam targaid aig ùine chompilidh; monomorphaichidh còd gnothaich oirre.
+- Ainmean-tuise cùl-àrd-ùrlair statach: tha `PlatPlatform`, `PlatDriver` agus `PlatTopo` air an ceangal ris an t-siostam targaid aig àm a' cho-chruinneachaidh, agus bidh an còd gnìomha a' dèanamh monomorphachadh a rèir sin; is e `PlatWake` an làmh-dùisgidh a thilleas `local_wake`.
 - Sgèile eadhraichean: bho `RuntimeBuilder` thèid domhainn cearcaill, dòigh feitheamh is tasg àrd-ìomhaigh phool bhadh a mhìneachadh a rèir ro-sheachd is sgrùdadh eadhraichean; thugaidh `Runtime::profile` aithisg air na luachan a tha dha-rìribh ann.
 - Tuairt a-steach dà-mhòid: bidh `Runtime::block_on` a' dràibheadh le làimh, bidh `#[hio::main]` is `#[hio::test]` a' cruachadh tuairt a-steach niucar aonair no ioma-niucar simetrice aig ùine togail.
 - Feartan cheart-cheàrnach: tha lìonra, faidhlichean, DNS, TLS, HTTP, comharran, slighean, grìd eadar-chruth-ualach gach tè fo gheata; chan eil sreath gun ghnìomhachadh a' dol a-steach don ghraf dleastanasan.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 Bidh `Runtime` a' toirt:
 
 - `block_on`: draibh future air a' chruth-ualach làithreach, agus stàlaich cunntext draibhear gnìomhach fhad 's a tha e a' dol.
-- `spawn` / `spawn_in`: cuir deuchainn `!Send` a-steach do bhuidheann seachdadh an cruth-ualach seo, agus till `JoinHandle` fa-leth.
+- `spawn` / `spawn_in`: cuiridh iad gnìomhan `!Send` a-steach do bhuidheann clàraidh an niùclais seo, agus tillidh iad `JoinHandle` a ghabhas feitheamh; gheibhear buidheann clàraidh agus pìosan gleusaidh chuibhreannan bho `hio::rt::tuning`.
 - `spawn_blocking`: thoir clois bhadh don phool cruth-ualach obrach a thòisicheas gu slaodach air a' chruth-ualach seo.
 - `set_group_share` / `group_share`: atharraich còrr cothromach na buidhinn seachdadh.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: leugh draibhear, comas, sgèil is làmh-aill cìseachd an cruth-ualach seo.
 - `current_driver` / `try_current_driver`: thilb air ais an draibhear cruth-ualach làithreach bho taobh a-staigh an runtime.
+
+### Bufair stèidhichte
+
+Tha `hio::fs` a' nochdadh leughadh is sgrìobhadh bufair chlàraichte a tha an cùl-àrd-ùrlar air a chur an gnìomh mar-thà; chan fheum an luchd-ghairm seòrsaichean `io_uring` ainmeachadh:
+
+- `fixed_buf`: a bheil an draibhear làithreach a' stèidheachadh bufair chlàraichte; tillidh `epoll`, `kqueue` agus IOCP `false`, agus chan eil am meatailt lom a' solar an t-seata aodann seo.
+- `register_buf_li` / `unregister_buf_li`: clàraich pìos leantainneach de chuimhne mar bhufair stèidhichte; rè a' chlàraidh chan fhaodar a' chuimhne seo a shaoradh no a h-ath-roinneadh.
+
+An dèidh clàraidh, bidh `read_at` / `write_at` àbhaisteach a' cleachdadh `READ_FIXED` / `WRITE_FIXED` gu fèin-obrachail nuair a thuiteas am bufair gu lèir am broinn sliot clàraidh; leanaidh bufair a thuit a-muigh air an t-slighe àbhaisteach. Bidh gluasad stèidhichte fhathast a' giùlan seilbh a' bhufair, agus nuair a thèid future a chur an-obair, cumaidh an draibhear am bufair gus an tèid a choileanadh; mar sin chan fheum eadar-aghaidh a bharrachd de phuingear lom. Is e adhbhar cumanta fàilligeadh a' chlàraidh a' chrìoch cuimhne ghlaiste a' cheirnel; aig an àm seo bidh `fixed_buf` fhathast `true`, agus bu chòir don luchd-ghairm co-dhùnadh a bheil iad a' leantainn leis a' chlàradh a rèir luach-tillidh `register_buf_li`. Tha `unregister_buf_li` na `unsafe`: feumar feitheamh gus am bi a h-uile gluasad stèidhichte deiseil mus tèid a dhì-chlàradh.
 
 ### Iomadh cruth-ualach is beulaibh macra
 
@@ -84,7 +95,7 @@ Tha aig `ProfilePreset` `Balanced`, `Latency`, `Throughput` is `LowMemory`. Thil
 
 ### Ath-mhodh modulan
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` is `hio::tty` a' foillseachadh seòrsan an craite a fhreagras fo bhuail feart. Tha `hio::time` a' toirt `sleep`, `timeout` is `interval`; tha `hio::topo` a' toirt sgrùdadh tophais, liosta niucaran ruigsinneach is ceangal niucar.
+Tha `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` a' nochdadh seòrsaichean crate iomchaidh a rèir feart. Tha `hio::rt` a' solarachadh `Runtime`, `CoreCtx`, `run_each` agus ainmean-tuise cùl-àrd-ùrlair statach; tha am fo-mhodal `tuning` aige a' nochdadh buidhnean clàraidh, ro-ghabhail agus gleusadh staid nan niùclas. Tha `hio::r#trait` a' solarachadh cùmhnantan cùl-àrd-ùrlair leithid `DriverCfg`, `PollMode` agus `SetupTier`. Tha `hio::time` a' solarachadh `sleep`, `timeout` agus `interval`; tha `hio::topo` a' solarachadh lorg toipeolais, liosta de niùclasan a tha rim faighinn agus ceangal niùclas.
 
 ## Geatachadh fheartan
 

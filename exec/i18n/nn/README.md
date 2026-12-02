@@ -4,6 +4,10 @@ Schedulingkjerne for enkjerner i hio. Ein operativsystemtråd eiger eksklussivt 
 
 Det gjev øvringa tre ting: opprette og vekje oppgåver, vekje oppgåver ved utsetjingstid, og overlate blokkeringskall til trådar utanfor kjernen. Fullføringshendingar sendast frå drivaren til kalleren, slik at den same kjernen kan køyre både på ekte platformdrivarar og på ein deterministisk test-backend i rein minne.
 
+## Prestasjonstesting
+
+${ ./bench.md }
+
 ## Hovudpremiar
 
 - Biasert referanseteljing: 56-bytes oppgåvehovud brukar vanleg teljing i eigartråden; berre tverrkjernen klonde vekjarar går via fjernteljing. Lokal vekking, kloning og frigjering er alle vanlege les- og skriveoperasjonar.
@@ -25,16 +29,16 @@ Det gjev øvringa tre ting: opprette og vekje oppgåver, vekje oppgåver ved uts
 | Fil                     | Innhald                                                                                |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Pakkeoversikt og eksport av offentleg grenseflate.                                     |
-| `src/task.rs`           | Oppgåvehovud, biasert referanseteljing, statmaskin og rå oppgåvehande.                 |
+| `src/task/`             | Oppgåvehode, skjev referanseteljing, tilstandsautomat og rå oppgåvehandle.       |
 | `src/slab.rs`           | Kjernebasert storleiksklasse-oppåveslot-kache, 16 KiB paginering og side-nivå innsamling.  |
 | `src/tls.rs`            | Samla slot-gränseflate for skjern-lokale tilstandar, vertstråd-lokale og nakedplattform-slot-kaltilbake.   |
 | `src/cold_mutex.rs`     | Kalde stiar utelukkingsmekanisme: vert `Mutex` eller nakedplattform-en-byte spinnlås.      |
 | `src/portable.rs`       | Panikk-konvergens, referanseantall-overflow-avslutting og yield-fallback.             |
 | `src/waker.rs`          | Doppelvegs vekjartabell, lånte vekjarar og tverrkjernelappmottaksbokser.               |
-| `src/queue.rs`          | Klare-ring, overskotkjede, samvisningsbudsjett og kjernekontekst.                      |
-| `src/timer.rs`          | Tidsrom, søvn- og tidsutgangs-prisar, periodisk tidssett og tilbakehallingshakke.      |
+| `src/queue/`            | Klar-ring, overflow-kjede, samarbeidsbudsjett og kjarnekontekst.             |
+| `src/timer/`            | Tidshjul, soving- og tidsutgangsprimitivar, periodisk tidssetting og ryddinghook.       |
 | `src/blocking.rs`       | Blokkeringstrådpool som opprettast etter behov og slår av seg sjølv ved inaktivitet (berre `std`).       |
-| `src/exec.rs`           | Eksekverarsyklus, systemklokke og avsluttingsrekkjefølgje.                             |
+| `src/exec/`             | Eksekveringssyklus, systemklokka og stengjerekkefølgje.                   |
 | `src/join.rs`           | Oppgåvekoplingshande og resultatutvidingar.                                            |
 | `src/comb.rs`           | Null-allokerande `join`, `try_join`, `select` og `Either`. |
 | `src/error.rs`          | Oppgåvesvikårsaker.                                                                    |
@@ -235,3 +239,7 @@ Blokkeringspoolen ligg heilt under `std`-trekket. `BlockingPool` opprettar den f
 Kvar kjernekontekst si mottaksboks vert registrert i skive-registry med eigartråd og kontekstnummer; oppgåver henta produsenthandlet på nummer først når lappen kome tilbake. Mottaksboks avregistrerer berre ved stenging; seint kommande lappar vert frigjatte av senderen på staden.
 
 `ExecError` skil mellom oppgåveopphald, oppgåvepanikk, manglande køyrar og stengd køyrar. Under `std` konverterast til `std::io::Error`, under naked til `hio_trait::IoError`, med den konkrete årsaka koda i råsystemkods-feltet. `JoinResultExt` kan difor framleis skilje opphald frå panikk. `TaskWakeRef` held på ein 8-byte null-atomar handle, og `TaskHdr` held på 56 byte. Begge blir festa med kjerneverdi `assert_size!`.
+
+## Prestasjonstesting i detalj
+
+${ ./bench/detail.md }

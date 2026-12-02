@@ -6,17 +6,17 @@ Cada nucli d’execució executa de manera independent el seu propi bucle d’es
 
 ## Avaluació del rendiment
 
-Compilació nativa en 11 màquines reals, comparada a la mateixa màquina amb `tokio`, `smol`, `compio`, `monoio` i diverses biblioteques de canals, cues i búfers de bytes, cobrint Linux (x86_64, aarch64), macOS i Windows, amb un total de 103 escenaris comparables. La mitjana geomètrica de l'acceleració en tots els escenaris és de ×1,3 (un valor superior a 1 indica que hio és més ràpid):
+Compilació natiu en 11 equips reals, comparació en el mateix equip amb `tokio`, `smol`, `compio`, `monoio` i diverses biblioteques de canals, cues i buffers de bytes, cobrint Linux (x86_64, aarch64), macOS i Windows, per un total de 103 escenaris comparables. La mitjana geomètrica de l'acceleració en tots els escenaris és ×1,4 (un valor superior a 1 indica que hio és més ràpid):
 
 | Plataforma | Nombre de màquines | Mitjana geomètrica de l'acceleració |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Els primitius de sincronització (×6,6), la resolució de noms de domini (×4,4), els temporitzadors (×3,5), els senyals (×3) i el naixement de tasques (×2,7) van liderar; els canals (×0,8), l'eco de petits paquets de xarxa i la taula de llocs (×0,6) encara van per darrere, i les millores s'han registrat a [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). L'agrupació per categoria, la comparació escenari per escenari i el detall per màquina es poden consultar a l'[informe de benchmark](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Primitius de sincronització (×6,6), resolució de noms de domini (×4,5), temporitzadors (×3,7), senyals (×3,1) i derivació de tasques (×2,8) van liderar; canals (×0,9), xarxa (×0,9), client de peticions (×0,8) i taula de llocs (×0,6) encara van per darrere. Els items de millora es registren a [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). El resum per categoria, la comparació escenari per escenari i el detall per equip es troben a l'[informe d'avaluació](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Característiques principals
 

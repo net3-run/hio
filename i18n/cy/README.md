@@ -6,17 +6,17 @@ Mae pob craidd gweithredu yn rhedeg cylch digwyddiadau a phwmp amres preifat yn 
 
 ## Adnabod Perfformiad
 
-Crynhowyd yn frodorol ar 11 o beiriannau go iawn, a chymharwyd ar yr un peiriannau â `tokio`, `smol`, `compio`, `monoio` a llyfrgelloedd amrywiol ar gyfer sianelau, ciwiau a byffrau beitiau, gan gwmpasu Linux (x86_64, aarch64), macOS a Windows, gyda 103 o senarios cymaradwy i gyd. Roedd cymedr geometrig y gymhareb cyflymu ar draws yr holl senarios yn ×1.3 (mae gwerth sy'n fwy na 1 yn golygu bod hio yn gyflymach):
+11 dyfais go wedi'u codi'n brodorol, wedi'u cymhariaf ar yr un ddynais gyda `tokio`, `smol`, `compio`, `monoio` a llyfrgelloedd sianelau, cerddedion a bwyfferi bythyn amrywiol, gan gynnwys Linux (x86_64, aarch64), macOS a Windows, gydag 103 senario gymharadwy i gyd. Mae cyfartaledd geofedrig cyflymiad ar draws yr holl senarios yn ×1.4 (mae gwerth uwch na 1 yn golygu bod hio yn gyflymach):
 
 | Platfform | Nifer y peiriannau | Cymedr geometrig y gymhareb cyflymu |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Mae primitifau cydamseru (×6.6), datrys enwau parth (×4.4), amseryddion (×3.5), signalau (×3) a deor tasgau (×2.7) yn arwain; mae sianelau (×0.8), adlais pecynnau bach dros y rhwydwaith a thabl slotiau (×0.6) yn dal i fod ar ôl, a chofnodir y gwelliannau i'w gwneud yn [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Gweler [adroddiad meincnodi](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) am grynodebau fesul categori, cymariaethau fesul senario a manylion fesul peiriant.
+Mae rhwystrau cydweithrediad (×6.6), datrys enwau parth (×4.5), timeri (×3.7), signalau (×3.1) a chynhyrchu tasgau (×2.8) ar y blaen; mae sianelau (×0.9), rhwydwaith (×0.9), cleint cyhesteiniad (×0.8) a dabl slot (×0.6) yn dal i fod yn ôl, a nodir y manylebau gwella yn [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Gweler [adystyniad](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) ar gyfer crynhoi dosbarthiol, cymhariaeth scenario-wrth-scenario a manylebau pob ddyfais.
 
 ## Nodweddion craidd
 

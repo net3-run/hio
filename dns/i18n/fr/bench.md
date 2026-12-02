@@ -7,4 +7,4 @@ hio_dns couvre 5 scénarios comparables, avec un facteur d'accélération moyen 
 | hickory | 2 | 9.4 |
 | tokio | 3 | 2.7 |
 
-> > 1 signifie que hio est plus rapide.
+> 1 signifie que hio est plus rapide.

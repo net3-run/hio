@@ -14,6 +14,10 @@ Opsi buka terikat ke driver tertentu dan langsung mengembalikan `File`. `File` m
 
 Semua parameter path memiliki siklus hidup independen. Path lokal berumur pendek dapat langsung diserahkan ke operasi apa pun tanpa perlu memperpanjang peminjaman driver.
 
+## Evaluasi Performa
+
+${ ./bench.md }
+
 ## Fitur inti
 
 - Driver sebagai konteks: `OpenOpt::new(driver)` mengingat driver, `open` langsung mengembalikan `File`; `File` mengimplementasikan `AsyncReadAtRent`, `AsyncWriteAtRent`, dan `AsDriverFile` secara bersamaan—baca berdasarkan offset tidak menggeser kursor, sehingga banyak pembaca dapat berbagi handle yang sama.
@@ -179,3 +183,7 @@ Untuk file non-buffered gunakan `DirectBufWriter`: penulis berbasis pool saat `f
 ### Operasi bebas
 
 `read` membaca seluruh file, `write` menimpa seluruh file, `metadata` membaca metadata path, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir`, dan `read_dir` sesuai operasi direktori yang bersesuaian, `list_file_li` hanya mengembalikan nama file biasa di bawah direktori.
+
+## Rincian Evaluasi Performa
+
+${ ./bench/detail.md }

@@ -1,6 +1,8 @@
 # hio
 
-Façadë e runtime-it asinkrone me thel çdo bërës. Aplikacioni varet vetëm nga ky crate; sfondi i platformës përzgjidhet statikisht në kohën e kompilimit: Linux përdor io_uring ose epoll, macOS përdor kqueue, Windows përdor IOCP, baremetal përdor unazën e përfundimit që ofron pllaka.
+Fasadë e runtime-it asinkron një-thread për çdo bërthamë. Aplikacioni varet vetëm nga ky crate; backend-i i platformës zgjidhet statikisht në kohën e përpilimit: Linux përdor io_uring ose epoll, macOS përdor kqueue, Windows përdor IOCP, ndërsa bare metal përdor unazën e përfundimit të ofruar nga pllaka.
+
+Emri i paketës dhe emri i bibliotekës janë të dy `hio`. Grupet e planifikimit, etiketat e llojit të kanalit dhe simbolet e lidhjes si transformimet kTLS shënohen si `#[doc(hidden)]`; kontratat e backend-it si `DriverCfg` dhe `PollMode` ekspozohen tani nga `hio::r#trait`, dhe sipërfaqja publike përcaktohet nga modulet e mëposhtme.
 
 Çdo shtesë aktivizohet sipas nevojës: rrjeti (TCP/UDP/UDS), skedarët, DNS, TLS, klienti HTTP, sinjalet, timerët, planifikimi ndër-bërës dhe kanale. Nuk ka vjedhje globale pune, as gjendje të përbashkët ndër-bërës; çdo bërës ka drejtuesit, rezervat e buferëve dhe kuartet e detyrave të vetë, ndërkohë që bashkëpunimi ndër-bërës ndodh vetëm përmes mesazheve dhe zgjeghjeve.
 
@@ -8,7 +10,7 @@ Façadë e runtime-it asinkrone me thel çdo bërës. Aplikacioni varet vetëm n
 
 - Varësi e vetme: aplikimet shkruajnë vetëm `use hio::...`, backend-et dhe paketat e fushës montohen statikisht përmes veçorive, zgjedhja e platformës nuk bie në çdo thirrje.
 - Ekzclusive çdo bërës: Një `Runtime` drejton një bërës, detyrat nuk kërkojnë `Send`, drejtuesit, rezervat e buferëve dhe kuartet nuk kërcejnë thel.
-- Aliket statike të platformës: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` lidhen me sistemin e synuar në kohën e kompilimit; kodi i biznesit monomorfizohet në bazë të tyre.
+- Aliaset statike të platformës: `PlatPlatform`, `PlatDriver` dhe `PlatTopo` lidhen me sistemin e synuar në kohën e përpilimit dhe kodi i biznesit monomorfizohet sipas tyre; `PlatWake` është doreza e zgjimit e kthyer nga `local_wake`.
 - Shkallë hardware: `RuntimeBuilder` përllogarit thellësinë e unazës, mënyrën e pritjes dhe kufirin e rezervës së bllokimit sipas paraprakeve dhe zbulimit të harduerit; `Runtime::profile` raporton vlerat efektive reale.
 - Hyrje me dy modalitete: `Runtime::block_on` drejtuar manualisht, `#[hio::main]` dhe `#[hio::test]` montohen në kohën e kompilimit për hyrje me bërthamë të vetme ose bërthama simetrike të shumëfishta.
 - Veçori ortogonale: rrjeti, skedarët, DNS, TLS, HTTP, sinjalet, kanale dhe rrjetë ndër-bërës janë çdo i portëzuar veç e veç; shtresat e papërdorura nuk hyjnë në grafikun e varësive.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` ofron:
 
 - `block_on`: drejton një future në thelin aktual; gjatë hyrjes vendos kontekstin aktiv të drejtuesit.
-- `spawn` / `spawn_in`: vendos detyra `!Send` në grupin e planifikimit të këtij bërësi; kthen `JoinHandle` të pritshëm.
+- `spawn` / `spawn_in`: vendosin detyra `!Send` në radhë në grupin e planifikimit të bërthamës aktuale dhe kthejnë një `JoinHandle` që mund të pritet; grupet e planifikimit dhe mjetet e rregullimit të kuotave merren nga `hio::rt::tuning`.
 - `spawn_blocking`: dorëzon klopën bllokuese te rezervja e thelleve të punës me nisje vonë të këtij bërësi.
 - `set_group_share` / `group_share`: rregullon pjesën e drejtë të grupit të planifikimit.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: lexon drejtuesin, aftësitë, shkallën dhe dorën e zgjeghjes të këtij bërësi.
 - `current_driver` / `try_current_driver`: brenda runtime-it merr drejtuesin e bërësit aktual.
+
+### Buferë të fiksuar
+
+`hio::fs` ekspozon lexim/shkrim me bufer të regjistruar që backend-i ka zbatuar tashmë; thirrësi nuk ka nevojë të emërojë llojin `io_uring`:
+
+- `fixed_buf`: nëse drejtuesi aktual përdor buferë të regjistruar të fiksuar; `epoll`, `kqueue` dhe IOCP kthejnë `false`, ndërsa bare metal nuk ofron këtë grup fasadash.
+- `register_buf_li` / `unregister_buf_li`: regjistrojnë një segment memorieje të vazhdueshme si bufer të fiksuar; gjatë regjistrimit ky segment memorieje nuk duhet të lirohet ose të rishpërndahet.
+
+Pas regjistrimit, `read_at` / `write_at` normalisht kalojnë automatikisht në `READ_FIXED` / `WRITE_FIXED` kur buferi bie plotësisht brenda një sloti regjistrimi të caktuar; buferët që bien jashtë vazhdojnë të përdorin rrugën normale. Transferimet e fiksuara ende mbajnë pronësinë e buferit; kur future anulohet, drejtuesi e mban buferin deri në përfundim, prandaj nuk nevojitet një ndërfaqe shtesë me tregues të papërpunuar. Shkaku i zakonshëm i dështimit të regjistrimit është kufiri i memories së bllokuar (locked-memory) i kernelit; në këtë rast `fixed_buf` mbetet `true`, dhe thirrësi duhet të vendosë në bazë të vlerës së kthyer nga `register_buf_li` nëse do të vazhdojë regjistrimin. `unregister_buf_li` është `unsafe`: çregjistrimi duhet të bëhet vetëm pasi të përfundojnë të gjitha transferimet e fiksuara.
 
 ### Shumë bërës dhe hyrjet makro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Riejeksporti i moduleve
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` ekspozojnë tipet e korresponduara nga crate-et përmes veçorive. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulim të topologjisë, listë bërthamashtesh të disponueshme dhe lidhje me bërthamë.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dhe `hio::tty` ekspozojnë llojet e crate-it përkatës sipas veçorive. `hio::rt` ofron `Runtime`, `CoreCtx`, `run_each` dhe aliaset statike të platformës, ndërsa nënmoduli i tij `tuning` ekspozon rregullimin e grupeve të planifikimit, preemption-in dhe rregullimin e gjendjes së bërthamave; `hio::r#trait` ofron kontratat e backend-it si `DriverCfg`, `PollMode` dhe `SetupTier`. `hio::time` ofron `sleep`, `timeout` dhe `interval`; `hio::topo` ofron zbulimin e topologjisë, listën e bërthamave të disponueshme dhe pinimin e bërthamave.
 
 ## Portëzimi i veçorive
 

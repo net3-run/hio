@@ -76,13 +76,7 @@ impl LocalBufMut {
       return Ok(Self::new());
     }
     let (ptr, raw_cap) = alloc_headless(cap)?;
-    Ok(Self {
-      ptr,
-      len: 0,
-      cap: raw_cap,
-      backing: Backing::Headless,
-      _not_send: PhantomData,
-    })
+    Ok(Self::headless(ptr, raw_cap))
   }
 
   /// Allocates `cap` writable bytes and leaves the visible length at zero.
@@ -91,7 +85,23 @@ impl LocalBufMut {
   /// Panics when the capacity cannot be represented in the address space.
   #[inline]
   pub fn with_cap(cap: usize) -> Self {
-    Self::try_with_cap(cap).expect("buffer capacity overflows")
+    if cap == 0 {
+      return Self::new();
+    }
+    let (ptr, raw_cap) = alloc_headless_or_panic(cap);
+    Self::headless(ptr, raw_cap)
+  }
+
+  /// Wraps one bare block that this value alone owns.
+  #[inline]
+  const fn headless(ptr: NonNull<u8>, cap: usize) -> Self {
+    Self {
+      ptr,
+      len: 0,
+      cap,
+      backing: Backing::Headless,
+      _not_send: PhantomData,
+    }
   }
 
   /// Allocates a header and payload in one block and leaves the length at zero.
@@ -170,9 +180,21 @@ impl LocalBufMut {
   #[inline]
   pub fn clear(&mut self) {
     self.len = 0;
-    if let Backing::Shared(shared) = self.backing
-      && let Some((base, total_cap, _detached)) = unique_block(shared)
-    {
+    // A bare block always starts at its own base, so only a shared header can
+    // hide front bytes behind `ptr`; the common headless clear ends here.
+    if let Backing::Shared(shared) = self.backing {
+      self.reclaim_shared(shared);
+    }
+  }
+
+  /// Reclaims the front bytes of a solely owned shared block for [`Self::clear`].
+  ///
+  /// Out of line: a plain clear of a bare block must not carry the header probe
+  /// and the pointer rewrite in its instruction stream.
+  #[cold]
+  #[inline(never)]
+  fn reclaim_shared(&mut self, shared: NonNull<RcShared>) {
+    if let Some((base, total_cap, _detached)) = unique_block(shared) {
       self.ptr = base;
       self.cap = total_cap;
     }
@@ -252,7 +274,7 @@ impl LocalBufMut {
     let new_cap = want
       .max(GROW_MIN)
       .max(self.cap.saturating_mul(2).min(u32::MAX as usize));
-    let (new_base, new_cap) = alloc_headless(new_cap).expect("buffer capacity overflows");
+    let (new_base, new_cap) = alloc_headless_or_panic(new_cap);
     if self.len > 0 {
       // SAFETY: the fresh block holds `self.len` writable bytes at `new_base`,
       // and the old prefix is initialized.
@@ -268,11 +290,10 @@ impl LocalBufMut {
   #[inline]
   pub fn put_slice(&mut self, src: &[u8]) {
     self.reserve(src.len());
-    if !src.is_empty() {
-      // SAFETY: `reserve` left at least `src.len()` writable bytes after the
-      // visible prefix.
-      unsafe { copy_nonoverlapping(src.as_ptr(), self.ptr.as_ptr().add(self.len), src.len()) };
-    }
+    // SAFETY: `reserve` left at least `src.len()` writable bytes after the
+    // visible prefix, and a zero length reads and writes no byte, so an empty
+    // source needs no separate branch.
+    unsafe { copy_nonoverlapping(src.as_ptr(), self.ptr.as_ptr().add(self.len), src.len()) };
     self.len += src.len();
   }
 

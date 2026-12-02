@@ -1,6 +1,8 @@
 # hio
 
-Facilitat d'execució asíncrona per nucli de fil. L'aplicació només depèn d'aquest únic crate; el backend de plataforma s'escull estàticament en temps de compilació: Linux amb io_uring o epoll, macOS amb kqueue, Windows amb IOCP i baremetal amb el bucle de complecions que proveeix la placa.
+Una façana de runtime asíncron d'un sol fil per nucli. L'aplicació només depèn d'aquest crate; el backend de plataforma es selecciona estàticament en temps de compilació: Linux amb io_uring o epoll, macOS amb kqueue, Windows amb IOCP, i el bare metal amb l'anell de completació proporcionat per la placa.
+
+El nom del paquet i el de la biblioteca són tots dos `hio`. Els símbols de cablejat com ara els grups de planificació, les etiquetes dels tipus de canal i les conversions de kTLS estan marcats com a `#[doc(hidden)]`; els contractes de backend com `DriverCfg`, `PollMode` ara s'exposen mitjançant `hio::r#trait`, i la superfície pública és la que determinen els mòduls següents.
 
 Cada cap s'activa sota demanda: xarxa (TCP/UDP/UDS), fitxers, DNS, TLS, client HTTP, senyals, temporitzadors, planificació entre nuclis i canals. No hi ha robatori de feina global ni estat compartit entre nuclis; cada nucli disposa del seu propi conductor, pool d'amortidors i cua de tasques, i la col·laboració entre nuclis es fa només per missatges i desperts.
 
@@ -8,7 +10,7 @@ Cada cap s'activa sota demanda: xarxa (TCP/UDP/UDS), fitxers, DNS, TLS, client H
 
 - Dependència única: l'aplicació només escriu `use hio::...`; els backends i els paquets de domini s'assemblen estàticament mitjançant features, i la selecció de plataforma no recau en cada crida.
 - Exclusivitat per nucli: un `Runtime` mana un nucli, les tasques no requereixen `Send`, i ni el conductor, ni el pool d'amortidors ni la cua travessen fils.
-- Àlies de plataforma estàtics: `PlatPlatform`, `PlatDriver`, `PlatTopo` i `PlatWake` s'acoblen al sistema objectiu en temps de compilació; el codi de negoci se monomorfitza en conseqüència.
+- Àlies de plataforma estàtics: `PlatPlatform`, `PlatDriver` i `PlatTopo` s'enllacen al sistema objectiu en temps de compilació, i el codi de negoci es monomorfitza a partir d'això; `PlatWake` és el handle de despertament retornat per `local_wake`.
 - Perfils de maquinari: `RuntimeBuilder` dedueix la profunditat del bucle, el mode d'espera i el límit del pool de bloqueig a partir de predefinicions i detecció de maquinari; `Runtime::profile` informa dels valors efectivament en vigor.
 - Entrada bimodal: `Runtime::block_on` per a conducció manual; `#[hio::main]` i `#[hio::test]` munta en temps de compilació una entrada d'un sol nucli o d'un multiprocessador simètric.
 - Característiques ortogonals: xarxa, fitxers, DNS, TLS, HTTP, senyals, canals i malla entre nuclis tenen control de portada individual; els caps no activats no entren al gràfic de dependències.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 El `Runtime` ofereix:
 
 - `block_on`: condueix un future al fil actual; durant l'entrada s'instal·la el context de conductor actiu.
-- `spawn` / `spawn_in`: classifica tasques `!Send` al grup de planificació d'aquest nucli i retorna un `JoinHandle` esperable.
+- `spawn` / `spawn_in`: encua una tasca `!Send` al grup de planificació d'aquest nucli i retorna un `JoinHandle` esperable; el grup de planificació i les peces d'ajust de quota es prenen de `hio::rt::tuning`.
 - `spawn_blocking`: entrega el tancament de bloqueig al pool de fils de treball d'inici diferit d'aquest nucli.
 - `set_group_share` / `group_share`: ajusta la quota justa del grup de planificació.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: llegeixen el conductor, les capacitats, el perfil i el manillar de despert d'aquest nucli.
 - `current_driver` / `try_current_driver`: recupera el conductor del nucli actual dins de l'execució.
+
+### Buffers fixos
+
+`hio::fs` exposa les operacions de lectura i escriptura de buffers registrats que el backend ja implementa; el cridador no necessita nomenar els tipus `io_uring`:
+
+- `fixed_buf`: indica si el controlador actual fixa buffers registrats; `epoll`, `kqueue` i IOCP retornen `false`, i el bare metal no ofereix aquest conjunt de façanes.
+- `register_buf_li` / `unregister_buf_li`: registra una regió contigua de memòria com a buffer fix; durant el registre, aquesta memòria no es pot alliberar ni reassignar.
+
+Després del registre, les operacions `read_at` / `write_at` normals passen automàticament a `READ_FIXED` / `WRITE_FIXED` quan el buffer sencer cau dins d'una ranura de registre; els buffers que queden fora continuen pel camí normal. Les transferències fixes encara porten la propietat del buffer; si es cancel·la el future, el controlador conserva el buffer fins que es completa, de manera que no cal cap interfície addicional de punters en brut. La causa habitual d'un registre fallit és el límit de locked-memory del nucli; en aquest cas `fixed_buf` continua sent `true`, i el cridador ha de decidir si continua registrant segons el valor de retorn de `register_buf_li`. `unregister_buf_li` és `unsafe`: cal esperar que totes les transferències fixes s'hagin completat abans de desregistrar.
 
 ### Multinucli i entrades de macros
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Reexportació de mòduls
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` exposen els tipus del crate corresponent segons la feature. `hio::time` ofereix `sleep`, `timeout` i `interval`; `hio::topo` ofereix detecció de topologia, llista de nuclis disponibles i vinculació a nucli.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` exposen, segons la feature, els tipus del crate corresponent. `hio::rt` proporciona `Runtime`, `CoreCtx`, `run_each` i els àlies de plataforma estàtics; el seu submòdul `tuning` exposa l'ajust dels grups de planificació, la preempció i l'estat dels nuclis; `hio::r#trait` proporciona contractes de backend com `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` proporciona `sleep`, `timeout` i `interval`; `hio::topo` proporciona sondeig de topologia, llista de nuclis disponibles i fixació de nucli.
 
 ## Control de portada de característiques
 

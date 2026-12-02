@@ -1,6 +1,8 @@
 # hio
 
-Fațadă de runtime asincron pe-nucleu, per fir. Aplicația depinde exclusiv de acest crate; backend-ul de platformă este selectat static la compilare: pe Linux se folosește io_uring sau epoll, pe macOS kqueue, pe Windows IOCP, iar pe bare-metal inelul de completări furnizat de placă.
+Fațadă de runtime asincron cu un singur fir de execuție per nucleu. Aplicația depinde doar de acest crate, iar backendul de platformă este ales static la compilare: Linux folosește io_uring sau epoll, macOS folosește kqueue, Windows folosește IOCP, iar bare-metal folosește inelul de completare furnizat de placă.
+
+Numele pachetului și numele bibliotecii sunt ambele `hio`. Simbolurile de legătură, cum ar fi grupurile de schedulare, etichetele tipurilor de canal și conversia kTLS, sunt marcate ca `#[doc(hidden)]`; contractele de backend precum `DriverCfg` și `PollMode` sunt expuse acum prin `hio::r#trait`, iar suprafața publică este cea a modulelor de mai jos.
 
 Straturile se activează la cerere: rețea (TCP/UDP/UDS), fișiere, DNS, TLS, client HTTP, semnale, timere, programare inter-nucleară și canale. Nu există furt global de lucrări, nici stări partajate inter-nucleare; fiecare nucleu își deține propriul driver, pool de bufferi și coadă de sarcini, colaborarea inter-nucleară fiind realizată exclusiv prin mesaje și treziri.
 
@@ -8,7 +10,7 @@ Straturile se activează la cerere: rețea (TCP/UDP/UDS), fișiere, DNS, TLS, cl
 
 - Dependență unică: aplicația scrie doar `use hio::...`; pachetele de back-end și de domeniu sunt asamblate static prin features, iar selecția platformei nu se reduce la fiecare apel.
 - Exclusivitate pe nucleu: un `Runtime` conduce un nucleu, sarcinile nu necesită `Send`; driverul, pool-ul de bufferi și cozile nu traversează firele.
-- Aliasuri de platformă statice: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` sunt legate de sistemul țintă la compilare, iar codul de afaceri se monomorfizează în consecință.
+- Aliasuri statice de platformă: `PlatPlatform`, `PlatDriver` și `PlatTopo` sunt legate de sistemul țintă la momentul compilării, iar codul aplicației se monomorfizează pe baza lor; `PlatWake` este handle-ul de trezire returnat de `local_wake`.
 - Profiluri hardware: `RuntimeBuilder` deduce adâncimea inelului, modul de așteptare și plafonul pool-ului blocant pe baza presetelor și detectării hardware; `Runtime::profile` raportează valorile efectiv în vigoare.
 - Intrare bimodală: `Runtime::block_on` este condus manual, iar `#[hio::main]` și `#[hio::test]` asamblează la compilare intrări pentru un nucleu sau pentru multi-nucler simetric.
 - Trăsături ortogonale: rețea, fișiere, DNS, TLS, HTTP, semnale, canale, grilă inter-nucleară – fiecare are propria poartă; straturile neactivate nu intră în graficul de dependențe.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` oferă:
 
 - `block_on`: conduce un future pe firul curent; pe parcursul intrării se instalează contextul activ de driver.
-- `spawn` / `spawn_in`: inseră sarcini `!Send` în grupul de programare al nucleului curent, returnând un `JoinHandle` așteptabil.
+- `spawn` / `spawn_in`: programează sarcini `!Send` în grupul de schedulare al nucleului local și returnează un `JoinHandle` care poate fi așteptat; elementele de reglare a grupurilor de schedulare și a cotelor se iau din `hio::rt::tuning`.
 - `spawn_blocking`: încredințează închisorile blocante pool-ului de fire de lucru cu pornire în întârziere al nucleului curent.
 - `set_group_share` / `group_share`: ajustează cota de echitate a grupului de programare.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: citește driverul, capacitățile, profilul și mânerele de trezire ale nucleului curent.
 - `current_driver` / `try_current_driver`: recuperează driverul nucleului curent din interiorul runtime-ului.
+
+### Buffere fixe
+
+`hio::fs` expune citirea și scrierea pe buffere înregistrate deja implementate de backend, iar apelantul nu trebuie să numească tipuri `io_uring`:
+
+- `fixed_buf`: dacă driverul curent folosește buffere înregistrate fixe; `epoll`, `kqueue` și IOCP returnează `false`, iar bare-metal nu oferă această suită de fațade.
+- `register_buf_li` / `unregister_buf_li`: înregistrează o zonă contiguă de memorie ca buffer fix; în timpul înregistrării, această zonă de memorie nu trebuie eliberată sau realocată.
+
+După înregistrare, `read_at` / `write_at` obișnuite vor folosi automat `READ_FIXED` / `WRITE_FIXED` atunci când bufferul se află în întregime într-un slot de înregistrare, iar bufferele aflate în afara acestuia continuă pe calea obișnuită. Transferurile fixe păstrează în continuare proprietatea asupra bufferului; dacă future-ul este anulat, driverul păstrează bufferul până la finalizare, așa că nu este nevoie de o interfață suplimentară cu pointeri bruți. O cauză comună a eșecului înregistrării este limita de locked-memory a kernelului; în acest caz `fixed_buf` rămâne `true`, iar apelantul ar trebui să decidă dacă mai continuă înregistrarea pe baza valorii returnate de `register_buf_li`. `unregister_buf_li` este `unsafe`: trebuie să se aștepte finalizarea tuturor transferurilor fixe înainte de dezînregistrare.
 
 ### Multicrore și intrări prin macro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Reexportarea modulelor
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` și `hio::tty` expun tipurile crate-ului corespunzător, conform feature-urilor. `hio::time` oferă `sleep`, `timeout` și `interval`; `hio::topo` oferă detectarea topologiei, lista nucleelor disponibile și fixarea pe nucleu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` și `hio::tty` expun, în funcție de feature-uri, tipurile crate-ului corespunzător. `hio::rt` oferă `Runtime`, `CoreCtx`, `run_each` și aliasuri statice de platformă, iar submodulul său `tuning` expune reglarea grupurilor de schedulare, a preempțiunii și a stării nucleului; `hio::r#trait` oferă contracte de backend precum `DriverCfg`, `PollMode` și `SetupTier`. `hio::time` oferă `sleep`, `timeout` și `interval`; `hio::topo` oferă detectarea topologiei, lista nucleelor disponibile și fixarea pe nuclee.
 
 ## Portare pe trăsături
 

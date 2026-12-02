@@ -6,17 +6,17 @@ Varje exekveringskärna kör ett eget privat evenemangscykelsked och minnespool,
 
 ## Prestandaevaluerings
 
-På 11 fysiska datorer kompilerades hio nativt och jämfördes på samma dator med `tokio`, `smol`, `compio`, `monoio` samt olika bibliotek för kanaler, köer och bytebuffertar. Jämförelserna omfattar Linux (x86_64, aarch64), macOS och Windows, totalt 103 jämförbara scenarier. Det geometriska medelvärdet av speedup för samtliga scenarier är ×1.3 (värden över 1 innebär att hio är snabbare):
+Natív kompilerat på 11 fysiska enheter och jämfört med `tokio`, `smol`, `compio`, `monoio` samt olika kanal-, kö- och bytebuffertbibliotek på samma maskin, med täckning av Linux (x86_64, aarch64), macOS och Windows – totalt 103 jämförbara scenarion. Fartfaktorns geometriska snitt över alla scenarion är ×1,4 (större än 1 anger att hio är snabbare):
 
 | Plattform | Antal värddatorer | Geometriskt medelvärde av speedup |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Hio ligger i täten för synkroniseringsprimitiver (×6.6), domännamnsupplösning (×4.4), timers (×3.5), signaler (×3) och start av uppgifter (×2.7); för kanaler (×0.8) samt nätverkseko med små paket och platstabeller (×0.6) ligger hio fortfarande efter. Förbättringspunkterna dokumenteras i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Sammanfattningar per kategori, jämförelser för varje scenario och detaljer per dator finns i [benchmarkrapporten](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synchroniseringsprimitiver (×6,6), DNS-uppslagning (×4,5), timrar (×3,7), signaler (×3,1) och uppgiftskapning (×2,8) ligger i ledningen; kanaler (×0,9), nätverk (×0,9), begärandeklienter (×0,8) och slottabeller (×0,6) ligger fortfarande efter. Förbättringar är dokumenterade i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriserad sammanställning, scenarionspecifik jämförelse och detaljer per enhet finns i [benchmarksrapporten](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kernfunktioner
 

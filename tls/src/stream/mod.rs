@@ -80,6 +80,10 @@ const RECORD_PLAIN_MAX: usize = 16 * 1024 - RECORD_OVERHEAD_MAX;
 /// so the full write batch packs into a single block and transport call.
 const WRITE_BATCH_MAX: usize = 4 * RECORD_PLAIN_MAX;
 /// Smallest block a ciphertext window starts from; it grows on demand.
+///
+/// A filled read raises the class, so a bulk stream soon leases the `K64` class
+/// and reads four records per transport call, while an interactive stream keeps
+/// a small block.
 const RECORD_BLOCK: SizeClass = SizeClass::K4;
 /// Scratch block for a handshake record, grown only when a message is larger.
 const HANDSHAKE_BLOCK: SizeClass = SizeClass::K16;

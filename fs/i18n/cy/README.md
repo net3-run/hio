@@ -14,6 +14,10 @@ Mae `send_file` dim ond yn dechrau trosglwyddiad y kernel pan fo ffeil a socket 
 
 Mae gan bob paramedd llwybr ei gylch oes annibynnol. Gellir pasio llwybrau leol o gylch oes byr uniongyrchol i unrhyw weithred, heb ei angen hirhau boriad y gychwr.
 
+## Gwerthuso Perfformiad
+
+${ ./bench.md }
+
 ## Nodweddion craidd
 
 - Y gychwr yw'r cyd-destun: mae `OpenOpt::new(driver)` yn cofio'r gychwr, ac mae `open` yn dychwelyd `File` yn uniongyrchol; mae `File` yn rhoi arfer `AsyncReadAtRent`, `AsyncWriteAtRent` a `AsDriverFile` at yr un tro, mae darllen yn ôl goshodiad heb symud y gysgod, ac mae llawer o ddarllenwyr yn gallu rhannu'r un llawes.
@@ -179,3 +183,7 @@ Mae `send_file_fallback` ar gyfer trosglwyddiadau sydd dim ond â `AsyncWriteRen
 ### Gweithrediadau rhydd
 
 Mae `read` yn darllen y ffeil gyfan, mae `write` yn trosi'r ffeil gyfan, mae `metadata` yn darllen metadata llwybr, mae `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` a `read_dir` yn cyfateb i weithrediadau cyfeirnod o'r enw un, ac mae `list_file_li` yn dychwelyd enwau ffeiliau arferol o dan gyfeirnod dim ond.
+
+## Manylion Gwerthuso Perfformiad
+
+${ ./bench/detail.md }

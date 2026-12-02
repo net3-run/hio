@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Cefndrol caos gweiradd hio — yn darparu mewnsod gwall ailgyfatebydd, system ffeil atgof pur a rhwydwaith atgof pur, a chloc simud-llaw ar gyfer lwpyn digwyddiadau craidd-sengl. Mae'n rhoi cynodiad, cwblhau, canslo ac ailgallu gweithrediadau cwblhau mewn un cylch prawf, gan roi'r llwybrau copi-gwall, anghofr byffer a ailgallu tudalen i'w profi dro ar ôl tro heb grefi go iawn.
+Cefndir caotig dewisol hio, sy'n darparu mewnosod methiant adnabyddadwy, system ffeiliau a rhwydwaith mewn gofod pur, a chloc sydd yn cael ei symud yn llaw, ar gyfer cylch digwyddiadau un-cerrynt. Mae'n trefnu cyflwyno, gorffenedig, canslo a chymeryd gweithrediadau gorffenedig mewn un cylch prawf unigol, gan roi llwybrau heb gopi, gorchymwysu buffer a chymeryd tudalen i gael eu dilysuo'n brawf heb gronfyn go iawn.
+
+## Mesuriad Perfformiad
+
+${ ./bench.md }
 
 ## Nodweddau craidd
 
 - Mewnsod gwall craidd-sengl: Mae pob gweithred ar y gweithlín un yn cael ei chwedlanu ar y gyrrwr; yn ôl y grib, mae cwblhau anraddol, trosglwyddiadau byr, methu byffer gweddi a chwblhau argeiddig yn cael eu mewnosod.
 - Tafle slot tudalennog: Mae `PagedSlab` yn dal 64 slot ar gael mewn tudalennau 4KB; mae tudalennau yn hollol wag yn cael eu rhyddhau ar lefel cyfartaledd symudol esbonyddol ar ailgallu cyfnodol neu ddwlesol; mae ailgallu'n codi `gen_floor`, nid yw cwblhau argeiddig yn taro slot ailgymeredig.
-- Copi-gwall ddwy-ysblyg: Mae `tcp_send_zc` yn dderbyn cwblhau gyda `MORE` yn gyntaf, mae'r byffer yn parhau i gael ei dal gan y craidd; yna mae `NOTIF` yn gwthio'r tasg ac yn dychwelyd yr un bloc; pan gaiff y tasg ei daisgleiddio, mae tocyn `ManuallyDrop` yn gadw eiddo yn y slot, ac nid yw'n cael ei rhyddhau tan y mae'r hysbyseb yn cyrraedd.
-- Cefndrol atgof pur: Mae `MockFs` yn cadw coes cyfeirnod a chynnwys ffeiliau; mae `MockNet` yn defnyddio cylchfodau octied i gysylltu pwyntiau terfyn llif; mae datgwyddiadau yn cefnogi anfon a derbyn trwy gronfa, dargyffrediad segmentau ac anrheoli rhwygweiddio'n glir.
+- Dau gyfnod heb gopi: mae `tcp_send_zc` yn derbyn gorffenedig gyda `MORE` yn gyntaf, mae'r buffer yn parhau i gael ei gadw gan y cronfyn, yna mae `NOTIF` yn deffro'r tasg ac yn dychwelyd yr un bloc; pan gaiff y tasg ei chael i ffwrdd, mae tocyn `hio_slab::RawGuard` yn gadael perchnogaeth yn y slot, a chaiff ei rhyddhau pan fydd y hysbysiad yn cyrraedd.
+- Cydbwyso gallu: dim ond gallu gweithredol y mae `cap()` yn datgan, nid oes disgrifiwr TLS cronfyn mewn rhwydwaith mewn gofod, felly mae `ktls` yn ffug.
+- Cefndir mewn gofod pur: mae `MockFs` yn cadw coeden cyfeiriadau a chynnwys ffeiliau, mae `MockNet` yn cysylltu penodau llif trwy gylchoedd beit; mae datgryniadau cefnogi derbyn a chanwyso troed, gwahanu dymchwel, anfon cysylltiedig (`udp_send_connected`/`try_send_connected`), TTL a phit hysbysu trin arweddau.
 - Injeccio signalau mewnol: mae `SignalState` yn cadw monitor `MockSignal` drwy rhestr rhydd slotiau, ac mae `inject_signal` a `inject_signal_err` yn llythio gwythiadau a gwallau yn ôl map gwybodaeth signal; nid yw digwyddiadau yn cael eu colli rhwng `await` cynllunol, dim galwydd system na chyfeiriadau atomig yn rhaid.
 - Cloc llaw: Nid yw `MockClock` yn darllen amser y gweithrediad; mae'n cael ei simud gam wrth gam gan y cylch prawf, a mae'r gyrrwr yn symud un milieiliad ymlaen bob gam.
 - Ailgyfatebydd grib: Mae grib `ChaosCfg` yr un fath yn cynhyrchu'r un drefn o wallau, ac mae newidiadau cyfrifwyr a chodi tudalennau slots yn cael eu cymharu gam wrth gam.
@@ -19,23 +22,22 @@ Cefndrol caos gweiradd hio — yn darparu mewnsod gwall ailgyfatebydd, system ff
 | Ffeil                    | Cynnwys                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Allwadau meudraidd; mae pob rhyngwyneb cyhoeddus yn cael ei fewnforio o wreidd y pac.            |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` a nwyddiant ar hap.                    |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` a llif ar hap.                              |
 | `src/clock.rs`           | `MockClock` a chysonyn nionilltrefi fesul milieiliad.                                            |
 | `src/wake.rs`            | `MockWake`, cofrestru gwaith gweithlín-leol a rhif y gyrrwr.                                     |
 | `src/signal.rs`          | `SignalState`, `MockSignal` a rhestr rhydd slotiau signal.                                |
 | `src/topo.rs`            | `MockTopo` a chyfluniad 12 proseswr sefydlog.                                                    |
 | `src/fs.rs`              | Coes cyfeirnod atgof pur `MockFs` a llaw `MockFile`.                                             |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` a `MockUnboundSock`.                      |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, rhestr weithrediad a thasgau anghydolyn amrywiol.                  |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, ciw gweithrediadau a thasgau asyncron o wahan rhywogaethau.                        |
 | `examples/mock_chaos.rs` | Arddangos llawn: topleg, copi-gwall, canslo, ffeiliau, anghofr byffer, ailgallu tudalen a chloc. |
 
 ## Defnydd a rhyngwynebau
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Ar ymddiriedolaeth un-wif ar y cefndir caotig dewisol: dadansoddi topoleg simwleiddiedig, defnyddio anfon dau gyfnod heb gopi,
+//! canslo'r dyfodol tra bod y cronfyn yn dal y buffer, llifo ffeil simwleiddiedig i sgit simwleiddiedig,
+//! gorchymwysu buffer derbyn gweithredig a lleihau tudalen slot 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Hefen llif methiant adnabyddadwy.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Cais ar gyfer dangos heb gopi.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Cais ar gyfer ysgrifennu i ffeil simwleiddiedig.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Cais ar gyfer derbyn gweithredig.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Nifer nanosecondau mewn milieiliad simwleiddiedig.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Nifer slotiau a gyflwynwyd yn y dangos lleihau tudalen, dros ddau dudalen 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Poll `fut` rhwng camau'r cylch, hyd nes iddo orffen.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Argraffu topoleg 12 CPU, dau nod, a chyflwyno craidd unwaith.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Gweithredu anfon dau gyfnod heb gopi a dychwelyd yr un buffer.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Cam cyntaf: mae'r cronfyn yn cyflwyno `MORE` ac yn cadw'r buffer.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Cam ail: mae `NOTIF` yn deffro'r dyfodol ac yn dychwelyd yr un buffer.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Caewch y dyfodol heb gopi tra bod y cronfyn yn dal y buffer.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Mae'r dyfodol wedi diflannu, ond mae'r slot yn dal y buffer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Ysgrifennu i ffeil simwleiddiedig, arallu gofod, ac llifo i sgit simwleiddiedig.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Gorchymwysu buffer derbyn gweithredig a gwrthsefyll methiant a mewnosodwyd.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Llenu sawl tudalen slot, yna dychwelyd tudalennau gwag i'r dosbarthwr.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Aros am gorffenedig diweddar cymeryd tudalen i gyrraedd a'i chael i ffwrdd.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Darllenau ddau gloc a symud amser y gyrrwr yn llaw.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Argraffu cyfrifwyr a gasglwyd gan y peiriant caotig.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Gweld [examples/mock_chaos.rs](../../examples/mock_chaos.rs) am ddangosllaw gweithredol llawn.
+Gweld dangos llawn-rhediad yma: [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Rhyngwynebau
 
@@ -368,10 +370,10 @@ Mae `MockDriver` yn dal cyflwr y cylch prawf cyfan, ac yn cael ei ddefnyddio ar 
 - `chaos_stat`: Casglu llun o'r cyfrifwyr.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: Nifer slots ar gael, nifer tudalennau 4KB, llawr cod a chyfanswm tudalennau wedi'u hailgallu.
 - `tcp_pair` / `uds_pair`: Creu pâr o bwyntiau terfyn llif a gysylltodd.
-- `set_direct_supported`: Dewis a dderbynnir agor heb byffer.
+- `set_direct_io`: dewis a dderbynnir agor heb buffer.
 - `take_wake_cnt` / `take_wake_record`: Darllen a phwythio'r cofnod gwaith lleol; mae'r olaf yn dychwelyd hefyd y craidd ffynhonnell diweddaaf a gofrestrwyd gan `wake_from_core` ar y gweithlín berchen.
 - Gweithredu `Clock`: Mae `now_ns` yn cyflwyno i'r cloc amrywiol.
-- Gweithredu `IoDriver`: Mae `flush_submit` yn symud y rhestr atgoflogi, `submit_wait` yn simud un gam, `reclaim_idle` yn ailgallu tudalennau anghael ar unwaith, `local_wake` yn dychwelyd llaw gwaith sy'n pwyntio at y cylch hwn.
+- Gweithredu `IoDriver`: mae `flush_submit` yn symud y ciw storio dros dro, mae `submit_wait` yn symud cam rhithinol unigol ac yn anwybydd `timeout`, mae `reclaim_idle` yn cymeryd tudalennau gwag yn syth, mae `local_wake` yn dychwelyd llais deffro sy'n pwyntio at y cylch presennol. Nid yw'r simwleiddiad yn parcio gweithlenni go iawn: mae cyflwr rhwydwaith a ffeiliau'n perthyn i'r gweithlen enilltiraeth, nid oes ffynhonnell allanol rhwng dau gam gallwn orffen gweithrediad; mae deffro pell yn `unpark` y gweithlen enilltiraeth yn unig, ac mae'n rhaid parcio go iawn i'w ganfod. Bydd blocio go iawn hefyd yn torri dewisolrwydd ac yn rhwystro i Miri archwilio, felly mae semeg y gofod yn rhaid i'r cyfweldwr bolen gorffenedig a symud eto, ac ni ellir ei ddeall fel semeg blocio `submit_wait` y cronfyn.
 - Gweithredu `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` a `FsDriver` hefyd, gan roi caeadau ffeil a sbotcyn mewn yr un rhestr ar gael.
 
 ### Lluniadau caos a chyfrifwyr
@@ -390,9 +392,9 @@ Mae `ChaosCfg` yn disgrifio cyfradd wallau; mae meudrau canrannol yn cael eu tor
 - `stress`: Lluniad eithaf uchel — anraddol 40%, trosglwyddiad byr 35%, uchafbod byr 64 octied, gwall byffer 15%, oedi hysbyseb 3 tiwt, argeiddig 30%, ailgallu bob 16 tiwt.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: Cynnyddu meudrau cyfatebol un wrth un.
 
-Mae `ChaosStat` yn cadw cyfrifwyr: `submit_cnt` nifer cyflwyniadau, `complete_cnt` nifer cwblhau, `reorder_cnt` nifer anraddol, `short_io_cnt` nifer drosglwyddiadau byr, `enobufs_cnt` nifer methiannau byffer (mewngofnodi poel a mewngofnodi mewnsod yn cael eu cyfrif), `zc_more_cnt` nifer cyntaf cwblhau gyda `MORE`, `zc_notif_cnt` nifer cwblhau hysbyseb, `cancel_cnt` nifer tasgau ar gael a daisglwyddwyd, `orphan_drop_cnt` nifer slots gŵydd a rhyddhawyd (slots gŵydd a rhyddhawyd ar gwblhau a phwyntiau terfyn heb eu cymryd a rhyddhawyd ar ddadlwytho yn cael eu cyfrif), `stale_cqe_injected_cnt` nifer cwblhau argeiddig a mewnsodwyd, `stale_cqe_ignored_cnt` nifer cwblhau argeiddig a ddaisglwyddwyd, `reclaim_page_cnt` nifer tudalennau wedi'u hailgallu.
+Mae `ChaosStat` yn cadw cyfrifwyr: `submit_cnt` nifer cyflwyno, `complete_cnt` nifer gorffenedig, `reorder_cnt` nifer anhrefn, `short_io_cnt` nifer trosglwyddo byr, `enobufs_cnt` nifer methiant (methiant poel a methiant a mewnosodwyd, y ddau'n gyfrif), `zc_more_cnt` nifer cyntaf gorffenedig gyda `MORE`, `zc_notif_cnt` nifer gorffenedig hysbysu, `cancel_cnt` nifer tasgau ar y ffordd a gael eu cael i ffwrdd, `orphan_drop_cnt` nifer slotiau gwynion a gael eu rhyddhau (slotiau gwynion a gael eu rhyddhau ar orffen a phennau heb eu hynfydd a gael eu rhyddhau ar ddileu unrhyw weithlen, y ddau'n gyfrif), `stale_cqe_injected_cnt` nifer gorffenedig diweddar a mewnosodwyd, `stale_cqe_ignored_cnt` nifer gorffenedig diweddar a gael eu cael i ffwrdd, `reclaim_page_cnt` nifer tudalennau cymeryd.
 
-Mae `MOCK_ENOBUFS_MSG` yn neges gwall a gariwyd ar wwall byffer gweddi; mae `is_enobufs` yn penderfynu a yw'r gwall yn y mewnsod hwnnw, yn dibynnu ar `OutOfMemory` a bod y neges yn cynnwys `ENOBUFS`.
+Mae `is_enobufs` yn penderfynu a yw gwall mewn methiant a mewnosodwyd: dosbarthu fel `OutOfMemory`, a chod system yn hafal i arnod mewnosod `105`. Nid yw gwerth y gwall yn rhwyddhau, mae methiant poel a methiant a mewnosodwyd yn dychwelyd yr un gwall.
 
 ### Topleg
 
@@ -429,7 +431,7 @@ Mae `MockFs` yn weithrediad atgof pur y tu ôl i `FsDriver`: mae'r gwreidd yn `/
 - Mae gweithrediadau cyfeiriad yn cwmpasu creu, creu rhifrol, dileu ffeil, dileu cyfeiriad gwag, enwi'n newid, sync cyfeiriad a rhestru; ni ellir dileu neu enwi'n newid y gwreidd, ac ni ellir symud cyfeiriad i mewn i'w dail gyda'i hun.
 - Llwybr heb fod yn UTF-8 dilys, ymestyn gorauw gofod cyfeiriadau, cyfeiriad heb fod yn wag, ac achosion eraill yn cael eu mapio i'r `io::ErrorKind` cyfatebol.
 
-Mae math cysylltiedig `File` `FsDriver` yn `MockFile`; mae dulliau yn cynnwys `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, yn ogystal â `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Mae math cysylltedig `File` `FsDriver` yn `MockFile`, mae'r moddau yn cynnwys `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, yn ogystal â `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 Mae `send_file_raw` `SendFileDriver` yn darllen rhiant penodol o ffeil amrywiol ac yn ysgrifennu i bwynt terfyn llif, yn dychwelyd nifer octied go iawn.
 
@@ -438,16 +440,16 @@ Mae `send_file_raw` `SendFileDriver` yn darllen rhiant penodol o ffeil amrywiol 
 Mae `MockBufPool` yn cael ei greu gan `NetDriver::buf_pool_new`, yn cadw nifer sefydlog o ddalennau sero.
 
 - `total_cap` / `buf_len` / `free_cnt`: Cyfanswm nifer y dalennau, nifer octied fesul dalen a nifer yr anghael cyfredol.
-- Mae methu cael dalen yn adrodd `ENOBUFS`; mae gwall byffer gweddi hefyd yn rhedeg i'r un gwall.
+- Mae methiant cymeryd bloc yn adrodd `ENOBUFS`, mae mewnosod methiant hefyd yn mynd i'r un gwall; mae `buf_acquire` a phob llwybr derbyn gweithredig yn rhannu'r un cyfrif mewnosod, felly mae methiant poel derbyn gweithredig UDP yn weladwy yn yr un modd yn y simwleiddiad.
 - Mae `MockManagedBuf` yn dalen wedi'i anghofr: mae `as_slice` yn rhoi'r blaenrhan wedi'i ddechrau, mae `cap` yn rhoi cynhwysedd y dalen gyfan, gweithredu `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` a `SetLen`; wrth ddadlwytho, mae'n dychwelyd y dalen i'r poel.
 
-Mae `MockSock` yn llaw sbotcyn a gofrestrwyd ar y gyrrwr. Mae `MockUnboundSock` yn llaw a agorwyd gan y gyrrwr ond nad yw wedi ei roi i'r lwpyn digwyddiadau; mae `sock_adopt` yn gwirio'r gyrrwr a'r gweithlín berchen, mae llaw amgylchynol yn adrodd `Unsupported`; mae llaw a dderbynnwyd ond heb ei chymryd yn cael ei chofrestru wrth ddadlwytho ar y gweithlín berchen, a mae'r gyrrwr yn rhyddhau'r pwynt terfyn ar gam nesaf.
+Mae `MockSock` yn handl sgit wedi'i gofrestru ar y gyrrwr. Mae `MockUnboundSock` yn handl a agorwyd gan y gyrrwr ond heb ei roddi eto i'r cylch digwyddiadau; mae `sock_adopt` yn gwirio'r gyrrwr a'r gweithlen enilltiraeth, mae handl allanol yn adrodd `Unsupported`; handl derbynion heb eu hynfydd, p'un a ddilêir yn y gweithlen bresennol neu yn weithlen arall, yn ysgrifennu rhif y pen i gylch rhyddhau cyffredin y gyrrwr, gan i'r gyrrwr eu rhyddhau yn y cam nesaf, yn cyfateb i gontractau `Send` a pherchnogaeth linellol `UnboundSock`.
 
 Dulliau `NetDriver` yn cynnwys `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` a `sock_close`; mae'r ddau ddull sy'n gychwyn o sbotcyn y gweithrediad yn dychwelyd `Unsupported`.
 
 Mae `TcpDriver` yn cwmpasu `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` a `tcp_shutdown`; mae `tcp_connect_with` yn cysylltu ac yn anfon byffer yn gyntaf.
 
-Mae `UdpDriver` yn cwmpasu `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` a `udp_send_gso`, yn ogystal â `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` a `try_send_gso` heb atal. Mae segment cyfoethyn rhagosodol yn 1472 octied; mae porthau tymor datgwyddiad yn cael eu rhagorodlo o 50000.
+Mae `UdpDriver` yn cwmpasu `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` a `udp_send_gso`, yn ogystal â `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` a `try_send_gso` heb flocio. Mae `udp_recv_meta_from` a llwybrau troed yn adrodd yr un metad-data: nid yw `len` yn esblygu o bŵer derbyn y buffer, mae `truncated` yn arnod datgryniad wedi'i gwrthdarfod, maint segment a phit ECN yn cael eu cadw fel y maen nhw; mae `udp_recv_managed_from` rhagosodedig yn cymryd bloc trwy `buf_acquire`, yn rhannu mewnosod methiant â chymryd gweithredig eraill. Mae defnydd segment rhagosodedig 1472 beit, mae pŵer dros dro datgryniadau'n cael eu cynnig o 50000.
 
 Mae `UdsDriver` yn cwmpasu `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` a `uds_shutdown`; mae rhestr porth ffordd yn sicrhau bod un llwybr yn cael ei bori yn unig unwaith; mae'r cyfeiriad lleol yn defnyddio cyfeiriad heb ei bennu.
 
@@ -455,3 +457,7 @@ Mae `UdsDriver` yn cwmpasu `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_
 
 - `ExtChaosCfg` a `ExtChaosStat`: yn injeccio gorymdaith monitor catelog (`watch_overflow_pct`), triglos trefn (`watch_reorder_pct`), gwrthdrau bloc bythyn (`lock_conflict_pct`), ceifn uchaf gweinydd UDS (`handle_quota_cap`) a thoriad negeseun reoli (`cmsg_trunc_pct`).
 - Amgylchedd contract: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, rhwymau caled, rhwymau meddal, blociau ystod, tsonnau amser a darllen/cofio gweiddiors), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` a `TtyDriver`, i gyd yn cadw un-cryn dim galwydd system ac yn addasu i brofion llym Miri.
+
+## Manylebau Mesuriad Perfformiad
+
+${ ./bench/detail.md }

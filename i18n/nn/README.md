@@ -6,17 +6,17 @@ Kvar køyrkjerne køyrer eigen hendingssyklus og minnepulje uavhengig av dei and
 
 ## Ytningsovn
 
-11 fysiske maskinar, lokalt kompilerade, samanlikna med `tokio`, `smol`, `compio`, `monoio` og ulike kanal-, kø- og bytebufferbibliotek på same maskin, dekkjer Linux (x86_64, aarch64), macOS og Windows, totalt 103 samanliknbare scenarioar. Den geometriske gjennomsnittlege akselerasjonen over alle scenarioar er ×1.3 (storre enn 1 tyder at hio er raskare):
+11 sanne maskinar, natively kompilerast, samanlikna på same maskin med `tokio`, `smol`, `compio`, `monoio` og ulike kanalar, køar og bytebuffer-bibliotek, dekkjer Linux (x86_64, aarch64), macOS og Windows, med i alt 103 samanliknbare scenarier. Det geometriske gjennomsnittet for alle scenarier er ×1.4 (større enn 1 tyder at hio er raskare):
 
 | Plattform | Antal maskinar | Geometrisk gjennomsnittleg akselerasjon |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synkrone primitive (×6,6), domenenamnslausing (×4,4), timestiller (×3,5), signal (×3) og oppgåvetilskriv (×2,7) ligg forspring; kanalar (×0,8), nettverksminipakkeekko og slotsjålar (×0,6) ligg framleis etter. Forbetringar er dokumenterte i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriinndelt oppsummering, scenario-for-scenario-samanlikning og detaljar per maskin finst i [testrapporten](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synkronprimarar (×6.6), DNS-oppslag (×4.5), tidarar (×3.7), signal (×3.1) og oppgåveoppretting (×2.8) ligg i føringa; kanalar (×0.9), nettverk (×0.9), forespurnadsklientar (×0.8) og slot-tabellar (×0.6) ligg framleis i baklag. Forbetringar er noterte i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Oppsummering etter kategori, detaljert samanlikning per scenarie og detaljar per maskin finst i [testrapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kjerneegenskapar
 

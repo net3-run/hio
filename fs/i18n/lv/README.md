@@ -14,6 +14,10 @@ Atvēršanas opcijas ir saistītas ar konkrētu vadītāju un tieši atgriež `F
 
 Visi ceļa parametri ir neatkarīgi no savas dzīves. Īslaicīga vietēja ceļa var tieši nodot jebkurai operācijai, nav jāpagarina vadītāja aizņēmums.
 
+## Veiktspējas novērtējums
+
+${ ./bench.md }
+
 ## Galvenās īpašības
 
 - Vadītājs ir konteksts: `OpenOpt::new(driver)` atceras vadītāju, `open` tieši atgriež `File`; `File` vienlaikus īsteno `AsyncReadAtRent`, `AsyncWriteAtRent` un `AsDriverFile`, lasīšana pēc nobīdes nepārvirza kursoru, un vairāki lasītāji var lietot to pašu rokas.
@@ -179,3 +183,7 @@ Faili bez buferizācijas izmantojiet `DirectBufWriter`: buferu rakstītājs `flu
 ### Brīvas operācijas
 
 `read` lasa visu failu, `write` pārslāp visu failu, `metadata` lasa ceļa metadatus, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` un `read_dir` atbilstoši nosaukumiem attiecas uz direktoriju operācijām, `list_file_li` atgriež tikai direktorijā esošo parasto failu nosaukumus.
+
+## Veiktspējas novērtējuma detaļas
+
+${ ./bench/detail.md }

@@ -41,7 +41,7 @@ Le target non Linux compilano solo il modulo di errore e `LinuxSysError`; tutti 
 - `src/fs_bulk.rs`: scansione batch con `getdents64` e metadati `statx` (feature `fs`).
 - `src/proc.rs`: fork/execve senza race, whitelist dei descrittori e consegna di segnali (feature `proc`).
 - `src/shm.rs`: alloc, import e mapping di memoria condivisa sigillata con `memfd` (feature `shm`).
-- `src/watch.rs`: watch di directory con `inotify`, attesa di terminazione processo con `pidfd` e polling mask su descrittore grezzo (feature `watch`).
+- `src/watch.rs`: monitoraggio delle directory tramite `inotify`, attesa della terminazione del processo tramite `pidfd` e maschera di polling del descrittore grezzo (feature `watch`); `drive_dir_watch`, `wait_proc_exit` e `wait_raw_fd` raccolgono le sole differenze rimaste nei flussi di attesa tra i due backend Linux.
 - `src/mount.rs`: snapshot di `/proc/self/mountinfo`, diff ordinato e watch di mount (feature `watch`).
 
 ## Utilizzo e interfaccia

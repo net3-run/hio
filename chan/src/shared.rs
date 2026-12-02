@@ -10,6 +10,10 @@ use std::{
   time::{Duration, Instant},
 };
 
+use hio_queue::{BackoffCfg, CachePad, RawQueue, backoff::active_cfg, barrier};
+
+use crate::{flavor::Flavor, wait::WaitReg};
+
 /// Deadline `dur` after `now`, clamped to the representable far future.
 ///
 /// `Instant` has no saturating arithmetic on stable, and a `Duration::MAX`
@@ -23,11 +27,8 @@ pub(crate) fn deadline_after(now: Instant, dur: Duration) -> Instant {
   })
 }
 
-use hio_queue::{BackoffCfg, CachePad, RawQueue, backoff::active_cfg, barrier};
-
-use crate::{flavor::Flavor, wait::WaitReg};
-
-/// Wake protocol a freshly built async endpoint starts on.
+/// Wake protocol a freshly built endpoint starts on when its bound does not
+/// force the SC protocol.
 ///
 /// The asymmetric pair (`light_barrier` on the hot probe, process-wide
 /// `heavy_barrier` on the parking waiter) costs nothing per message where
@@ -35,6 +36,9 @@ use crate::{flavor::Flavor, wait::WaitReg};
 /// Where it does not hold, the light half is already a `fence(SeqCst)`, so the
 /// asymmetric pair would cost the same per message as the SC protocol and add a
 /// second fence to the cold path: those targets keep both ends on SC.
+///
+/// This is the default for every endpoint, blocking or async, because both park
+/// on a full or empty queue and both prefer a free hot path over a free park.
 #[inline]
 pub(crate) fn async_sc() -> bool {
   !barrier::light_barrier_free()
@@ -43,7 +47,7 @@ pub(crate) fn async_sc() -> bool {
 /// Largest bound that still defaults to the SC wake protocol.
 ///
 /// Cross-host measurements on Linux (`x86_64`, `aarch64`), macOS, and Windows
-/// show symmetric SC (`sc_fence` + zero-extra-fence `sc_fence_after_rmw` on x86)
+/// show symmetric SC (`sc_edge` + zero-extra-fence `sc_fence_after_rmw` on x86)
 /// beating asymmetric `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`,
 /// ~1.5-2.5 us per park) even at `cap = 100`. Keeping `ASYNC_SC_MAX_BOUND = 256`
 /// keeps bounded async channels up to 256 slots on fast SC while leaving
@@ -172,18 +176,11 @@ pub struct ChanShared<F: Flavor> {
 
 impl<F: Flavor> ChanShared<F> {
   /// Creates a shared kernel initialized with `tx_cnt = 1` and `rx_cnt = 1`.
+  ///
+  /// Both ends start on the platform default wake protocol ([`async_sc`]).
   pub fn new(inner: F) -> Arc<Self> {
-    Arc::new(Self {
-      inner,
-      tx_wait: F::TxReg::default(),
-      rx_wait: F::RxReg::default(),
-      end_cnt: CachePad::new(EndCnt {
-        tx: AtomicUsize::new(1),
-        rx: AtomicUsize::new(1),
-        same_core: AtomicBool::new(false),
-        cfg: active_cfg(),
-      }),
-    })
+    let sc = async_sc();
+    Self::new_sc(inner, sc, sc)
   }
 
   /// Creates a shared kernel with explicit per-end SC wake-protocol modes.
@@ -194,7 +191,17 @@ impl<F: Flavor> ChanShared<F> {
   /// converted later via `into_async` / `into_blocking` keep the mode built
   /// here and stay on the asymmetric protocol when this returns `false`.
   pub fn new_sc(inner: F, rx_sc: bool, tx_sc: bool) -> Arc<Self> {
-    let mut shared = Self::new(inner);
+    let mut shared = Arc::new(Self {
+      inner,
+      tx_wait: F::TxReg::default(),
+      rx_wait: F::RxReg::default(),
+      end_cnt: CachePad::new(EndCnt {
+        tx: AtomicUsize::new(1),
+        rx: AtomicUsize::new(1),
+        same_core: AtomicBool::new(false),
+        cfg: active_cfg(),
+      }),
+    });
     // SAFETY-free: `Arc::get_mut` succeeds because the fresh channel has one owner.
     let core = Arc::get_mut(&mut shared).expect("fresh channel is uniquely owned");
     core.rx_wait.set_sc(rx_sc);
@@ -395,10 +402,7 @@ impl<F: Flavor> ChanShared<F> {
   #[inline]
   pub(crate) fn on_send_n(&self, cnt: usize) {
     if cnt > 0 && F::RxReg::TRACK_WAITER {
-      self.rx_wait.wake_fence();
-      if self.rx_wait.has_waiter() {
-        self.rx_wait.wake_many(cnt);
-      }
+      self.rx_wait.try_wake_many(cnt);
     }
   }
 
@@ -406,10 +410,7 @@ impl<F: Flavor> ChanShared<F> {
   #[inline]
   pub(crate) fn on_recv_n(&self, cnt: usize) {
     if cnt > 0 && F::TxReg::TRACK_WAITER {
-      self.tx_wait.wake_fence();
-      if self.tx_wait.has_waiter() {
-        self.tx_wait.wake_many(cnt);
-      }
+      self.tx_wait.try_wake_many(cnt);
     }
   }
 

@@ -286,6 +286,13 @@ impl WinDriver {
     inner.cfg.inline_open && inner.open_inline_armed.get() && !inner.open_inline_off.get()
   }
 
+  /// Whether offload opens still need timing samples to arm or monitor inline open.
+  #[inline]
+  fn open_time_needed(&self) -> bool {
+    let inner = self.inner().borrow();
+    inner.cfg.inline_open && !inner.open_inline_off.get()
+  }
+
   /// Records how long one file open took.
   ///
   /// A fast open through the worker arms the inline path, because a lookup that
@@ -415,17 +422,25 @@ impl FsDriver for WinDriver {
         let opened = open_handle(&wide, param.access, param.disposition, param.file_attr);
         self.note_open_time(started.elapsed());
         offload.complete_inline(opened).await?
+      } else if self.open_time_needed() {
+        // Time only `open_handle` inside the worker closure so cold worker
+        // thread startup cannot mask a fast local path and prevent arming.
+        let (opened, elapsed) = offload
+          .run_blocking(move || {
+            let started = Instant::now();
+            let opened = open_handle(&wide, param.access, param.disposition, param.file_attr);
+            Ok((opened, started.elapsed()))
+          })
+          .await?;
+        let owned = opened?;
+        self.note_open_time(elapsed);
+        owned
       } else {
-        // The worker owns the blocking call, so the timing below spans the
-        // hand-off as well; a local open still answers far inside the bound.
-        let started = Instant::now();
-        let opened = offload
+        offload
           .run_blocking(move || {
             open_handle(&wide, param.access, param.disposition, param.file_attr)
           })
-          .await?;
-        self.note_open_time(started.elapsed());
-        opened
+          .await?
       };
       let handle = owned.as_raw_handle();
       self.associate_handle(handle, SLOT_COMPLETION_KEY)?;

@@ -17,7 +17,7 @@ use crate::{
   sel_state::{SelHandle, SelState},
   wait::{
     BlockNode, LinkList, NODE_CLOSED, NODE_WAIT, NODE_WOKEN, WaitHandle, WaitNode, WaitReg,
-    current_tid, node_waker, replace_wait_handle,
+    current_tid, node_waker, probe_wait_u8, replace_wait_handle,
   },
 };
 
@@ -133,8 +133,8 @@ impl MultiWait {
 
   /// Publishes a registration state a waker must observe before it rechecks.
   ///
-  /// `Release`, paired with the waiter-side closing edge: `sc_fence` on SC-mode
-  /// channels (where the producer runs the matching `sc_fence`) or `heavy_barrier`
+  /// `Release`, paired with the waiter-side closing edge: `sc_edge` on SC-mode
+  /// channels (where the producer runs the matching `sc_edge`) or `heavy_barrier`
   /// under the asymmetric membarrier protocol with the producer's `light_barrier`.
   #[inline]
   fn publish_state(&self, val: u8) {
@@ -211,7 +211,7 @@ impl MultiWait {
         let mut spill_li: Vec<SelHandle> = Vec::new();
         let mut inline_cnt = 0;
         for s in &guard.sel_li {
-          if s.is_waiting() {
+          if s.is_waiting_sc(sc) {
             let handle = s.clone();
             if inline_cnt < inline_li.len() {
               inline_li[inline_cnt] = Some(handle);
@@ -410,7 +410,7 @@ impl WaitReg for MultiWait {
   #[inline]
   fn has_waiter(&self) -> bool {
     // Light half of the asymmetric Dekker pair: skipped on SC and local ends
-    // because SC runs `sc_fence` in `wake_fence` and local ends stay on one core.
+    // because SC runs `sc_edge` in `wake_fence` and local ends stay on one core.
     if !self.state.local && !self.state.sc {
       barrier::light_barrier();
     }
@@ -428,18 +428,19 @@ impl WaitReg for MultiWait {
 
   #[inline]
   fn try_wake_one(&self) -> Option<bool> {
-    if !self.state.local {
-      if self.state.sc {
-        barrier::sc_fence();
-      } else {
-        barrier::light_barrier();
-      }
-    }
-    let fast = self.state.st.load(Ordering::Acquire);
+    let fast = probe_wait_u8(self.state.local, self.state.sc, &self.state.st);
     if (fast & (MW_WAIT_BIT | MW_SEL_BIT | MW_UI_BIT)) == 0 {
       return None;
     }
     self.wake_one_with(fast)
+  }
+
+  #[inline]
+  fn try_wake_many(&self, cnt: usize) {
+    let fast = probe_wait_u8(self.state.local, self.state.sc, &self.state.st);
+    if (fast & (MW_WAIT_BIT | MW_SEL_BIT | MW_UI_BIT)) != 0 {
+      self.wake_many(cnt);
+    }
   }
 
   fn add_sel(&self, sel: SelHandle) {

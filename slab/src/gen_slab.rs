@@ -59,6 +59,16 @@ impl<T> GenEntry<T> {
   fn is_occupied(&self) -> bool {
     self.state & VACANT_BIT == 0
   }
+
+  /// Whether this slot is live and matches `key`'s generation.
+  ///
+  /// A live entry stores `state == key.r#gen` with `VACANT_BIT` clear, so a
+  /// key carrying `VACANT_BIT` cannot alias a vacant slot and this check stays
+  /// two independent compares.
+  #[inline]
+  fn matches_key(&self, key: ReadyKey) -> bool {
+    key.r#gen & VACANT_BIT == 0 && self.state == key.r#gen
+  }
 }
 
 /// Dense slot table that hands out generation-guarded [`ReadyKey`] handles.
@@ -161,12 +171,10 @@ impl<T> GenSlab<T> {
   #[inline]
   pub fn get(&self, key: ReadyKey) -> Option<&T> {
     let entry = self.entry_li.get(key.idx as usize)?;
-    // Every live entry stores `1 <= r#gen <= GEN_MAX` with `VACANT_BIT == 0`,
-    // so zero mismatch rejects wrong generation, zero/overflow keys, and vacant slots.
-    if ((entry.state ^ key.r#gen) | (entry.state & VACANT_BIT)) != 0 {
+    if !entry.matches_key(key) {
       return None;
     }
-    // SAFETY: the state guard proved `entry` holds a live value.
+    // SAFETY: the guard proved `entry` holds a live value.
     Some(unsafe { &entry.val.payload })
   }
 
@@ -174,10 +182,10 @@ impl<T> GenSlab<T> {
   #[inline]
   pub fn get_mut(&mut self, key: ReadyKey) -> Option<&mut T> {
     let entry = self.entry_li.get_mut(key.idx as usize)?;
-    if ((entry.state ^ key.r#gen) | (entry.state & VACANT_BIT)) != 0 {
+    if !entry.matches_key(key) {
       return None;
     }
-    // SAFETY: the state guard proved `entry` holds a live value, and
+    // SAFETY: the guard proved `entry` holds a live value, and
     // `&mut self` excludes every other borrow.
     Some(unsafe { &mut entry.val.payload })
   }
@@ -190,7 +198,7 @@ impl<T> GenSlab<T> {
   pub fn remove(&mut self, key: ReadyKey) -> Option<T> {
     let head = self.free_head;
     let entry = self.entry_li.get_mut(key.idx as usize)?;
-    if ((entry.state ^ key.r#gen) | (entry.state & VACANT_BIT)) != 0 {
+    if !entry.matches_key(key) {
       return None;
     }
     self.live_cnt -= 1;

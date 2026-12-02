@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio کا حتمیاتی کوس بیک اینڈ، جو سنگل کوئر ایونٹ لوپ کے قابلِِ
+hio کا حتمی بے ترتیبی بیک اینڈ، جو سنگل کور ایونٹ لوپ کے لیے قابلِ دہرائی ناکامی انجیکشن، خالص میموری فائل سسٹم اور نیٹ ورک، اور دستی طور پر آگے بڑھائی جانے والی گھڑی فراہم کرتا ہے۔ یہ کمپلیشن ٹائپ آپریشنز کی جمع، تکمیل، منسوخی اور بحالی کو ایک ہی ٹیسٹ لوپ میں رکھتا ہے، تاکہ زیرو کاپی، بفر لیز اور پیج بحالی کے راستے بغیر حقیقی کیرنل کے بار بار تصدیق کیے جا سکیں۔
+
+## کارکردگی کا جائزہ
+
+${ ./bench.md }
 
 ## بنیادی خصوصیات
 
 - سنگل کوئر فیلز انجیکشن: تمام آپریٹیشنز ایک ہی تھریڈ کے ڈرائیو پر قطار میں لگتی ہیں، بیج کے ذریعے آؤٹ آف آرڈر کمپلیشنز، شارٹ ٹرانسفرز، منیجڈ بفر ایکسوزیشن اور تاخیری کمپلیشنز انجیکٹ کی جاتی ہیں۔
 - پیجزڈ سلاٹ ٹیبل: `PagedSlab` 4KB پیج میں 64 ان-فلائٹ سلاٹ رکھتا ہے، مکمل خالی پیجز ایکسپوننشل مومنگ اویرج واٹر لیول کے مطابق پیریڈک یا مانیوئل ریکلیم پر خارج ہو جاتے ہیں؛ ریکلیم `gen_floor` کو اوپر لے جاتا ہے، تاخیری کمپلیشنز ری یوزڈ سلاٹس پر نہیں لگیں گی۔
-- دو مرحلے زیرو کاپی: `tcp_send_zc` پہلے `MORE` والی کمپلیشن موصول کرتا ہے، بفر ابھی کینل کے پاس ہے، پھر `NOTIF` ٹاسک کو جگاتا ہے اور وہی بفر واپس دیتا ہے؛ جب ٹاسک ٹھوکر دیا جائے، `ManuallyDrop` ٹوکن ملکیت کو سلاٹ میں چھوڑ دیتا ہے، نوٹیفیکیشن آنے پر آزاد کیا جاتا ہے۔
-- خالص میموری بیک اینڈ: `MockFs` ڈائری ٹری اور فائل کا مواد محفوظ رکھتا ہے، `MockNet` بائٹ رِنگز کے ذریعے سٹریم اینڈپوائنٹس کو جوڑتا ہے، ڈیٹاگرام بیچ بھیجنے/پڑھنے، سیگمنٹ آف لوڈ اور ایکسپلٹسٹ کونسٹیشن نوٹیفیکیشن بٹس سپورٹ کرتے ہیں۔
+- دو مرحلے کی زیرو کاپی: `tcp_send_zc` پہلے `MORE` کے ساتھ مکملی موصول کرتا ہے، بفر ابھی کیرنل کے پاس ہے، پھر `NOTIF` ٹاسک کو جگاتا ہے اور وہی بلاک واپس دیتا ہے؛ جب ٹاسک خارج کیا جاتا ہے، `hio_slab::RawGuard` ٹوکن مالکانہ حق سلاٹ میں رکھتا ہے، اور ناتیفکیشن پہنچنے پر ہی خارج ہوتا ہے۔
+- صلاحیتوں کی ہم آہنگی: `cap()` صرف حقیقی عملداری کی صلاحیتیں اعلان کرتا ہے، میموری نیٹ ورک میں کیرنل TLS دستاویزات نہیں ہیں، اس لیے `ktls` جھوٹا ہے۔
+- خالص میموری بیک اینڈ: `MockFs` فائلڈ درخت اور فائل مواد محفوظ کرتا ہے، `MockNet` بایت رِنگ کے ذریعے اسٹریم اینڈ پوائنٹس کو جوڑتا ہے، ڈیٹاگرام باچل بھیجنا/موصول کرنا، سیکمنٹ آف لوڈ، کنیکٹڈ سینڈ (`udp_send_connected`/`try_send_connected`)، TTL اور واضح کنگسٹن نٹی فیکیشن بٹ سپورٹ کرتا ہے۔
 - درامیاتی سگنل انجیکشن: `SignalState` اسلاٹ فری لِسٹ کے ذریعے `MockSignal` کی مانیٹرنگ برقرار رکھتا ہے، `inject_signal` اور `inject_signal_err` سگنل بیٹ مَپ کے مطابق لچنگ ڈیلیوری اور فریجز انجام دیتے ہیں، مسلسل `await` کے درمیان کوئی ایونٹ ضائع نہیں ہوتا، اور کوئی سسٹم کال یا ایٹومک ہدایت درکار نہیں۔
 - مانیوئل کلاک: `MockClock` آس اے ٹائیم نہیں پڑھتا، ٹیسٹ لوپ اسے اسٹیپس میں آگے بڑھاتا ہے، ڈرائیو ہر اسٹیپ میں مقررہ ایک ملی سیکنڈ آگے جاتا ہے۔
 - بیج قابلِِِ: اسی `ChaosCfg` بیج ایک ہی فیلز سیکوئنس پیدا کرتا ہے، کائونٹرز اور سلاٹ پیج تبدیلیاں قدم بہ قدم موازنہ کی جا سکتی ہیں۔
@@ -19,23 +22,22 @@ hio کا حتمیاتی کوس بیک اینڈ، جو سنگل کوئر ایون
 | فائل                     | مواد                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | ماڈول ایکسپورٹس، سارے عوامی انٹرفیسز پیکنگ روٹ سے اِمبرٹڈ ہیں۔                |
-| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `MOCK_ENOBUFS_MSG`، `is_enobufs` اور رینڈم اسٹریم۔   |
+| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `is_enobufs` اور بے ترتیب اسٹریم۔                              |
 | `src/clock.rs`           | `MockClock` اور فی ملی سیکنڈ کا نینو سیکنڈ کانسٹنٹ۔                           |
 | `src/wake.rs`            | `MockWake`، تھریڈ لوکل ویک رجسٹریشن اور ڈرائیو نمبر۔                          |
 | `src/signal.rs`          | `SignalState`، `MockSignal` اور سگنل اسلاٹ فری لِسٹ۔                                |
 | `src/topo.rs`            | `MockTopo` اور فکسڈ 12 پروسیسر لی آؤٹ۔                                        |
 | `src/fs.rs`              | `MockFs` خالص میموری ڈائری ٹری اور `MockFile` ہینڈل۔                          |
 | `src/net.rs`             | `MockNet`، `MockBufPool`، `MockManagedBuf`، `MockSock` اور `MockUnboundSock`۔ |
-| `src/driver.rs`          | `MockDriver`، `MockPlatform`، آپریٹیشن کوآ اور مختلف اِنکریٹیک ٹاسکس۔         |
+| `src/driver/`            | `MockDriver`، `MockPlatform`، آپریشن قطار اور مختلف اسیَنک ٹاسک۔                        |
 | `examples/mock_chaos.rs` | مکمل ڈیمو: ٹوپولوجی، زیرو کاپی، کینسل، فائلز، لیجڈ بفر، پیج ریکلیم اور کلاک۔  |
 
 ## استعمال اور انٹرفیس
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! سنگل ٹھریڈ پر مقررہ بے ترتیبی بیک اینڈ کو چلاتا ہے: امولی ٹوپالوگی کا اکتشاف، دو مرحلے کی زیرو کاپی سینڈ،
+//! کیرنل بفر اپنے پاس رکھتے ہوئے فیوچر منسوخ کریں، امولی فائل کو امولی سوکٹ میں اسٹریم کریں،
+//! منیجڈ ریسیو بفر لیز کریں اور 4KB سلاٹ پیج کو سکڑائیں۔
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// قابلِ دہرائی ناکامی اسٹریم کا بیج۔
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// زیرو کاپی مظاہرے کی لوڈ۔
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// امولی فائل میں لکھی جانے والی لوڈ۔
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// منیجڈ ریسیو میں بھیجی جانے والی لوڈ۔
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ایک امولی ملی سیکنڈ کے نینو سیکنڈز۔
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// پیج سکڑائے کے مظاہرے میں جمع کردہ سلاٹس کی تعداد، دو 4KB پیجز سے زیادہ۔
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// لوپ اسٹیپز کے درمیان `fut` کو پول کریں جب تک مکمل نہ ہو۔
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU، دو نُوڈز کی ٹوپالوگی اور ایک کور پلیسمنٹ پرنٹ کریں۔
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// دو مرحلے کی زیرو کاپی سینڈ چلائیں اور وہی بفر واپس دیں۔
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // پہلا مرحلہ: کیرنل `MORE` ٹوکار کرے اور بفر رکھے۔
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // دوسرا مرحلہ: `NOTIF` فیوچر کو جگائے اور وہی بفر واپس دے۔
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// کیرنل بفر اپنے پاس رکھتے ہوئے زیرو کاپی فیوچر خارج کریں۔
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // فیوچر غائب ہو چکا، مگر سلاٹ ابھی بفر رکھتا ہے۔
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// امولی فائل میں لکھیں، جگہ مخصوص کریں اور اسے امولی سوکٹ میں اسٹریم کریں۔
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// منیجڈ ریسیو بفر لیز کریں اور انجیکٹڈ ڈھلائی برداشت کریں۔
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// کچھ سلاٹ پیجز بھریں، پھر خالی پیجز کو ایلوکٹر کو واپس دیں۔
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  /// بحالی پیج کی تاخیر پذیر مکملی کی آمد اور اس کی منسوخی کا انتظار کریں۔
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// دو گھڑیاں پڑھیں اور ڈرائیور وقت کو دستی طور پر آگے بڑھائیں۔
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// بے ترتیبی انجن کے جمع کردہ کاؤنٹرز پرنٹ کریں۔
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-مکمل چلتا ڈیمو دیکھیں [examples/mock_chaos.rs](../../examples/mock_chaos.rs)۔
+مکمل چلنے والا مظاہرہ دیکھیں [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs)۔
 
 ## انٹرفیس
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: کائونٹر اسنپ شاٹ واپس لیں۔
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: ان-فلائٹ سلاٹس کی تعداد، 4KB پیجز کی تعداد، جنریشن فلور اور کل ریکلیم شدہ پیجز کی تعداد۔
 - `tcp_pair` / `uds_pair`: جوڑے میں کنیکٹ شدہ سٹریم اینڈپوائنٹس بنائیں۔
-- `set_direct_supported`: فیصلہ کریں کہ بغیر بفر کھلنے کو قبول کیا جائے یا نہیں۔
+- `set_direct_io`: بے بفر اوپن قبول کرنے کا انتخاب۔
 - `take_wake_cnt` / `take_wake_record`: لوکل ویک ریکارڈ پڑھیں اور صفر کریں؛ دوسرا حالیہ بار کی `wake_from_core` کے ذریعے مالک تھریڈ پر رجسٹر شدہ سورس کور بھی واپس کرتا ہے۔
 - `Clock` اِئمپلیمنٹ کرتا ہے: `now_ns` سمولیشن کلاک کو فارورڈ کرتا ہے۔
-- `IoDriver` اِئمپلیمنٹ کرتا ہے: `flush_submit` اسٹیجڈ کوآٹے کو منتقل کرتا ہے، `submit_wait` ایک اسٹیپ آگے بڑھاتا ہے، `reclaim_idle` فوری طور پر آئیڈل پیجز ریکلیم کرتا ہے، `local_wake` اس لوپ کی طرف اشارہ کرنے والا ویک ہینڈل واپس کرتا ہے۔
+- `IoDriver` کی عملداری: `flush_submit` اسٹیجڈ قطار کو منتقل کرتا ہے، `submit_wait` صرف ایک مجازی اسٹیپ آگے بڑھاتا ہے اور `timeout` کو نظرانداز کرتا ہے، `reclaim_idle` فوری طور پر غیر فعال پیجز بحال کرتا ہے، `local_wake` اس لوپ کی طرف اشارہ کرنے والا ویک ہینڈل واپس دیتا ہے۔ موک حقیقی ٹھریڈز کو پارک نہیں کرتا: نیٹ ورک اور فائل حالت مالک ٹھریڈ کی ملکیت ہے، دو اسٹیپز کے درمیان کوئی خارجي ذریعہ آپریشن مکمل نہیں کر سکتا؛ دور ویک صرف مالک ٹھریڈ کو `unpark` کرتا ہے، حقیقی پارک کے بغیر مشاہدہ ممکن نہیں۔ حقیقی بلاکنگ حتمیاتی ٹوڑے گا اور Miri کی جانچ روکے گا، اس لیے انتظار کا مطلب کالر کو مکملی پول کرنا اور دوبارہ آگے بڑھانا ہوگا، کیرنل `submit_wait` کے بلاکنگ مطلب کے طور پر سمجھا نہیں جا سکتا۔
 - ساتھ ہی `NetDriver`، `TcpDriver`، `UdpDriver`، `UdsDriver`، `SendFileDriver` اور `FsDriver` اِئمپلیمنٹ کرتا ہے، فائل اور سوکیٹ درخواستوں کو اسی ان-فلائٹ لسٹ میں قطار میں لگاتا ہے۔
 
 ### کوس کانفیگ اور کائونٹرز
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: ہائی انٹینسیٹی کانفیگ، ری آرڈرنگ 40%، شارٹ ٹرانسفر 35%، شارٹ ٹرانسفر لیمٹ 64 بائٹس، ایکسوزیشن 15%، نوٹیفیکیشن ڈلی 3 ٹکس، تاخیری 30%، ہر 16 ٹکس پر ریکلیم۔
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ایک ایک کر کے متعلقہ فیلڈ کو اوور رائیڈ کریں۔
 
-`ChaosStat` کائونٹرز محفوظ رکھتا ہے: `submit_cnt` سبمٹس کی تعداد، `complete_cnt` کمپلیشنز کی تعداد، `reorder_cnt` ری آرڈرز کی تعداد، `short_io_cnt` شارٹ ٹرانسفرز کی تعداد، `enobufs_cnt` ایکسوزیشن کی بارگاہ (پول ایکسوزیشن اور انجیکٹڈ ایکسوزیشن دونوں گنے جاتے ہیں)، `zc_more_cnt` `MORE` والی پہلی کمپلیشنز کی تعداد، `zc_notif_cnt` نوٹیفیکیشن کمپلیشنز کی تعداد، `cancel_cnt` ان-فلائٹ ٹاسکس کو ٹھوکر دینے کی تعداد، `orphan_drop_cnt` آزاد کیے گئے اوریفن سلاٹس کی تعداد (کمپلیشن پر آزاد کیے گئے اوریفن سلاٹس اور ڈیسٹرکشن پر آزاد کیے گئے غیر اپنایے گئے اینڈپوائنٹس دونوں گنے جاتے ہیں)، `stale_cqe_injected_cnt` انجیکٹڈ تاخیری کمپلیشنز کی تعداد، `stale_cqe_ignored_cnt` ٹھوکر دئیے گئے تاخیری کمپلیشنز کی تعداد، `reclaim_page_cnt` ریکلیم شدہ پیجز کی تعداد۔
+`ChaosStat` کاؤنٹرز محفوظ کرتا ہے: `submit_cnt` جمع شدگان، `complete_cnt` مکمل شدگان، `reorder_cnt` بے ترتیب شدگان، `short_io_cnt` مختصر ٹرانسفر، `enobufs_cnt` ڈھلائی شمار (پول ڈھلائی اور انجیکٹڈ ڈھلائی دونوں گنتی میں آتے ہیں)، `zc_more_cnt` `MORE` کے ساتھ ابتدائی مکملیاں، `zc_notif_cnt` ناتیفکیشن مکملیاں، `cancel_cnt` درمیان میں خارج کردہ ٹاسک، `orphan_drop_cnt` خارج کردہ یتیم سلاٹس (مکملی پر خارج یتیم سلاٹس اور کسی بھی ٹھریڈ کی تحلیل پر خارج غیر اپناے اینڈ پوائنٹس دونوں گنتی میں آتے ہیں)، `stale_cqe_injected_cnt` انجیکٹڈ تاخیر پذیر مکملیاں، `stale_cqe_ignored_cnt` خارج کردہ تاخیر پذیر مکملیاں، `reclaim_page_cnt` بحال کردہ پیجز۔
 
-`MOCK_ENOBUFS_MSG` انجیکٹڈ ایکسوزیشن پر لگائی جانے والی ایرر میسیج ہے؛ `is_enobufs` اس بات کا فیصلہ کرتا ہے کہ ایرر یہ انجیکشن ہے یا نہیں، شرط `OutOfMemory` ہو اور میسیج میں `ENOBUFS` شامل ہو۔
+`is_enobufs` فیصلہ کرتا ہے کہ خرابی انجیکٹڈ ڈھلائی ہے یا نہیں: `OutOfMemory` کے طور پر درجہ بند، اور سسٹم کوڈ انجیکشن مارکر `105` کے برابر۔ خرابی ویلیو میں زیرو ایلوکیشن، پول ڈھلائی اور انجیکٹڈ ڈھلائی ایک ہی خرابی واپس کرتی ہیں۔
 
 ### ٹوپولوجی
 
@@ -429,7 +431,7 @@ fn main() {
 - ڈائری آپریٹیشنز تخلیق، ریکروسیو تخلیق، فائل ڈیلیشن، خالی ڈائری ڈیلیشن، رینیم، ڈائری سینک اور لسٹنگ کو کور کرتی ہیں؛ رٹ ڈائری کو ڈیلیٹ یا رینیم نہیں کیا جا سکتا، رینیمنگ ڈائری کو اپنی ہی سبسٹری میں نہیں ڈال سکتا۔
 - راستہ درست UTF-8 نہیں، رینج ایڈریس اسپیس سے باہر، ڈائری غیر خالی وغیرہ کی صورتوں کو متعلقہ `io::ErrorKind` پر ایمپ کی جاتی ہیں۔
 
-`FsDriver` کا ایسوشی ایٹڈ ٹائپ `File` `MockFile` ہے، میٹھڈز میں `direct_supported`، `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close` اور `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir` شامل ہیں۔
+`FsDriver` کا متعلقہ ٹائپ `File` ہے `MockFile`، طریقے شامل ہیں `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، اور `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`۔
 
 `SendFileDriver` کا `send_file_raw` سمولیشن فائل سے مقررہ رینج پڑھ کر سٹریم اینڈپوائنٹ پر لکھتا ہے، حقیقی بائٹس کی تعداد واپس کرتا ہے۔
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` کے ذریعے بنایا جاتا ہے، مقررہ تعداد میں زیرو اِنیشنلائزڈ چانکس محفوظ رکھتا ہے۔
 
 - `total_cap` / `buf_len` / `free_cnt`: کل چانکس، فی چانک بائٹس اور موجودہ فری تعداد۔
-- چانک لینے کی ناکامی `ENOBUFS` رپورٹ کرتی ہے، انجیکٹڈ ایکسوزیشن بھی اسی ایرر پر جاتی ہے۔
+- بلاک حاصل کرنے کی ناکامی `ENOBUFS` رپورٹ کرتی ہے، انجیکٹڈ ڈھلائی بھی اسی خرابی تک پہنچتی ہے؛ `buf_acquire` اور ہر منیجڈ ریسیو راستہ ایک ہی انجیکشن کاؤنٹر شیئر کرتے ہیں، اس لیے UDP منیجڈ ریسیو کا پول ڈھلائی موک میں بھی قابلِ مشاہدہ ہے۔
 - `MockManagedBuf` کرایے پر دیا گیا چانک ہے: `as_slice` اِنیشنلائزڈ پری فکس دیتا ہے، `cap` پوری چانک کیپاکیٹی دیتا ہے، `Deref`، `AsRef`، `Debug`، `IoBuf`، `IoBufMut` اور `SetLen` اِئمپلیمنٹ کرتا ہے؛ ڈیسٹرکشن پر چانک کو پول کو واپس دیتا ہے۔
 
-`MockSock` ڈرائیو پر رجسٹرڈ سوکیٹ ہینڈل ہے۔ `MockUnboundSock` ڈرائیو کے کھلا ہوا لیکن ایونٹ لوپ کو ابھی نہیں دیا گیا ہینڈل ہے؛ `sock_adopt` ڈرائیو اور مالک تھریڈ کی تصدیق کرتا ہے، بیرونی ہینڈل `Unsupported` رپورٹ کرتا ہے؛ قبول شدہ لیکن اپنایا نہیں گیا ہینڈل مالک تھریڈ ڈیسٹرکشن پر رجسٹرڈ ہوتا ہے، اگلے اسٹیپ میں ڈرائیو اینڈپوائنٹ آزاد کرتا ہے۔
+`MockSock` ڈرائیپر پر رجسٹرڈ سوکٹ ہینڈل ہے۔ `MockUnboundSock` ڈرائیپر کھولتا ہے مگر ایونٹ لوپ کو ابھی نہیں دیا ہوا ہینڈل ہے؛ `sock_adopt` ڈرائیپر اور مالک ٹھریڈ کی تصدیق کرتا ہے، بیرونی ہینڈل کے لیے `Unsupported` رپورٹ ہوتا ہے؛ قبول کیے گئے مگر اپناے گئے ہینڈلز خواہ اس ٹھریڈ ہو یا کسی اور ٹھریڈ میں تحلیل، اینڈ پوائنٹ نمبر کو ڈرائیپر کی شیئرڈ ریلیز قطار میں لکھتے ہیں، ڈرائیپر اگلے اسٹیپ میں خارج کرتا ہے، جو `UnboundSock` کے `Send` اور لائنر مالکانہ عقدے کے مطابق ہے۔
 
 `NetDriver` کے میٹھڈز `sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new` اور `sock_close` ہیں، دونوں اسٹانڈرڈ لائبریری سوکیٹس سے تحویل کے میٹھڈز `Unsupported` واپس کرتے ہیں۔
 
 `TcpDriver` میں `tcp_bind`، `tcp_listen`، `tcp_local_addr`، `tcp_peer_addr`، `tcp_set_nodelay`، `tcp_accept_unbound`، `tcp_connect`، `tcp_connect_with`، `tcp_recv`، `tcp_recv_managed`، `tcp_recv_vec`، `tcp_send`، `tcp_send_zc`، `tcp_send_vec` اور `tcp_shutdown` شامل ہیں؛ `tcp_connect_with` پہلے کنیکٹ کرتا ہے پھر بفر بھیجتا ہے۔
 
-`UdpDriver` میں `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch` اور `udp_send_gso` شامل ہیں، ساتھ ہی نان-بلکنگ `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch` اور `try_send_gso` ہیں۔ ڈیفالٹ سیگمنٹ لوڈ 1472 بائٹس ہے، ڈیٹاگرام ٹیمپوری پورٹس 50000 سے تقسیم ہوتے ہیں۔
+`UdpDriver` `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `udp_recv_from`، `udp_recv_meta_from`، `udp_recv_batch`، `udp_send_to`، `udp_send_connected`، `udp_send_batch` اور `udp_send_gso` کو کور کرتا ہے، نیز غیر بلاکنگ `try_recv_from`، `try_send_to`، `try_send_connected`، `try_recv_batch`، `try_send_batch` اور `try_send_gso`۔ `udp_recv_meta_from` اور باچل راستے ایک ہی میٹا ڈیٹا رپورٹ کرتے ہیں: `len` ریسیو بفر گنجائش سے تجاوز نہیں کرتا، `truncated` ڈیٹاگرام کاٹے جانے کا نشان ہے، سیکمنٹ سائز اور ECN بٹس برقرار رہتے ہیں؛ ڈیفالٹ `udp_recv_managed_from` `buf_acquire` سے بلاک لیتا ہے، دیگر منیجڈ بلاک حصول کے ساتھ ڈھلائی انجیکشن شیئر کرتا ہے۔ ڈیفالٹ سیکمنٹ لوڈ 1472 بائٹس، ڈیٹاگرام ٹیمپیوری پورٹ 50000 سے شروع۔
 
 `UdsDriver` میں `uds_bind`، `uds_listen`، `uds_accept_unbound`، `uds_connect`، `uds_recv`، `uds_send` اور `uds_shutdown` شامل ہیں؛ پاتھ لسٹننگ ٹیبل یقینی بناتا ہے کہ اسی پاتھ کو صرف ایک بار بائنڈ کیا جا سکتا ہے، لوکل ایڈریس نان-سپیفائیڈ ایڈریس سے ظاہر ہوتا ہے۔
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` اور `ExtChaosStat`: بالترتیب ڈائریکٹری وچ مانیٹرنگ اوورفلو (`watch_overflow_pct`)، ترتیب کے برخلاف (`watch_reorder_pct`)، بائٹ لوک کانفلکٹ (`lock_conflict_pct`)، UDS ہینڈل کوٹا کی حد (`handle_quota_cap`) اور کنٹرول میسج ٹرنکیشن (`cmsg_trunc_pct`) انجیکٹ کرتے ہیں۔
 - کوریج کنٹریکٹ: `WatchDriver`، `MountWatchDriver`، `FsExtDriver` (اینوڈ، ہارڈ لنک، سافٹ لنک، رینج لوک، ٹائم اسٹیمپ اور ویکٹر ریڈ/رائیٹ)، `FsBulkDirDriver`، `NetExtDriver`، `UdsHandlePassDriver`، `ShmDriver`، `ProcSpawnDriver` اور `TtyDriver`، سب ہی سنگل کور بغیر سسٹم کال کے برقرار رکھتے ہیں اور Miri کی سخت جانچ کے مطابق ڈھالے گئے ہیں۔
+
+## کارکردگی کا جائزہ تفصیل
+
+${ ./bench/detail.md }

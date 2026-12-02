@@ -6,7 +6,7 @@
 
 ## 性能评测
 
-11 台真机原生编译，与 `tokio`、`smol`、`compio`、`monoio` 及各类通道、队列、字节缓冲库同机对比，覆盖 Linux（x86_64、aarch64）、macOS 与 Windows，共 103 个可对比场景。全部场景的几何平均加速比为 ×1.3（大于 1 表示 hio 更快）：
+11 台真机原生编译，与 `tokio`、`smol`、`compio`、`monoio` 及各类通道、队列、字节缓冲库同机对比，覆盖 Linux（x86_64、aarch64）、macOS 与 Windows，共 103 个可对比场景。全部场景的几何平均加速比为 ×1.4（大于 1 表示 hio 更快）：
 
 | 平台 | 主机数 | 几何平均加速比 |
 |---|---:|---:|
@@ -16,7 +16,7 @@
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-同步原语（×6.5）、域名解析（×4.5）、定时器（×3.7）、信号（×3）与任务派生（×2.7）领先；通道（×0.9）、网络小包回声（×0.9）与槽位表（×0.6）仍落后，改进项记录在 [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)。分类汇总、逐场景对比与分机明细见 [评测报告](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)。
+同步原语（×6.6）、域名解析（×4.5）、定时器（×3.7）、信号（×3.1）与任务派生（×2.8）领先；通道（×0.9）、网络（×0.9）、请求客户端（×0.8）与槽位表（×0.6）仍落后，改进项记录在 [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)。分类汇总、逐场景对比与分机明细见 [评测报告](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)。
 
 ## 核心特点
 

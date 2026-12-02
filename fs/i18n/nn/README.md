@@ -14,6 +14,10 @@ Opnealternativ knyttast til ein drivar og retnar direkte `File`. `File` implemen
 
 Alle sti-argument har kvar for seg eigen livetid. Lokale stiar med kort livetid kan leverast direkte til kva som helst operasjon utan å forlengje lånet til drivaren.
 
+## Ytingsevaluering
+
+${ ./bench.md }
+
 ## Kjernetrekka
 
 - Drivar som kontekst: `OpenOpt::new(driver)` lagrar drivaren, `open` retnar direkte `File`; `File` implementerer både `AsyncReadAtRent`, `AsyncWriteAtRent` og `AsDriverFile`, lesing med forskyving flyttar ikkje posisjonen, og fleire lesarar kan dele same hanter.
@@ -179,3 +183,7 @@ For ubufraert fil, bruk `DirectBufWriter`: poolskrivar kan ved `flush` berre sen
 ### Frie operasjonar
 
 `read` les heile fila, `write` skriv over heile fila, `metadata` les metadata for stien, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` og `read_dir` svarer til katalogoperasjonar med same namn, `list_file_li` listar berre namn på vanlege filar i katalogen.
+
+## Detaljar om ytingsevaluering
+
+${ ./bench/detail.md }

@@ -41,7 +41,7 @@ Linux bo'lmagan maqsadlar uchun faqat xato moduli va `LinuxSysError` kompilyatsi
 - `src/fs_bulk.rs`: `getdents64` massaviy skanerlash va `statx` metadateni (`fs` xususiyati).
 - `src/proc.rs`: poygali emas `fork`/`execve` yuritish, deskriptor oq ro'yxati va signal yetkazish (`proc` xususiyati).
 - `src/shm.rs`: `memfd` muhrlangan umumiy xotirani ajratish, import qilish va xaritalash (`shm` xususiyati).
-- `src/watch.rs`: `inotify` katalog kuzatuvi, `pidfd` jarayon chiqishini kutish va xom deskriptor poling maskasi (`watch` xususiyati).
+- `src/watch.rs`: `inotify` katalogini kuzatish, `pidfd` jarayonining chiqishini kutish va raw deskriptorlarni polling qilish maskasi (`watch` xususiyati); `drive_dir_watch`, `wait_proc_exit` va `wait_raw_fd` ikkita Linux backendida qolgan kutish jarayonidagi yagona farqlarni jamlaydi.
 - `src/mount.rs`: `/proc/self/mountinfo` snapshoti, saralangan farqlar va montaj kuzatuvi (`watch` xususiyati).
 
 ## Ishlatish va interfeys

@@ -41,7 +41,7 @@ Target non-Linux hanya mengompilasi modul error dan `LinuxSysError`; seluruh mod
 - `src/fs_bulk.rs`: pemindaian massal `getdents64` dan metadata `statx` (fitur `fs`).
 - `src/proc.rs`: turunan `fork`/`execve` tanpa race, whitelist deskriptor, dan pengiriman sinyal (fitur `proc`).
 - `src/shm.rs`: alokasi, impor, dan pemetaan memori bersama tersegel `memfd` (fitur `shm`).
-- `src/watch.rs`: pemantauan direktori `inotify`, pengujian pengakhiran proses `pidfd`, dan maska polling deskriptor mentah (fitur `watch`).
+- `src/watch.rs`: pemantauan direktori `inotify`, penantian keluar proses `pidfd`, dan mask polling deskriptor mentah (fitur `watch`); `drive_dir_watch`, `wait_proc_exit`, dan `wait_raw_fd` menyatukan perbedaan alur penantian yang tersisa di antara dua backend Linux.
 - `src/mount.rs`: snapshot `/proc/self/mountinfo`, diff terurut, dan pemantauan mount (fitur `watch`).
 
 ## Penggunaan dan Antarmuka

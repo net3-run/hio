@@ -14,6 +14,10 @@ Les opcions d'obertura s'associen a un controlador i retornen directament `File`
 
 Tots els paràmetres de camí tenen cicles de vida independents. Els camins locals de vida curta es poden passar directament a qualsevol operació, sense alargar el préstec del controlador.
 
+## Avaluació del rendiment
+
+${ ./bench.md }
+
 ## Característiques principals
 
 - El controlador és el context: `OpenOpt::new(driver)` recorda el controlador i `open` retorna directament `File`; `File` implementa simultàniament `AsyncReadAtRent`, `AsyncWriteAtRent` i `AsDriverFile`; la lectura per desplaçament no avança el cursor, i diversos lectors poden compartir el mateix mà.
@@ -179,3 +183,7 @@ Per a fitxers sense memòria intermèdia, utilitzeu `DirectBufWriter`: l'escript
 ### Operacions lliures
 
 `read` llegeix el fitxer sencer, `write` substitueix el fitxer sencer, `metadata` llegeix les metadades del camí; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` i `read_dir` corresponen a les operacions de directori del mateix nom, i `list_file_li` retorna només els noms dels fitxers regulars del directori.
+
+## Detall de l'avaluació del rendiment
+
+${ ./bench/detail.md }

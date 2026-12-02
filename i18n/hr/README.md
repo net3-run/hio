@@ -6,17 +6,17 @@ Svaka izvršna jezgra samostalno pokreće privatni event loop i bazen memorije, 
 
 ## Procjena performansi
 
-Kompilirano nativno na 11 stvarnih strojeva, uspoređeno na istom stroju s `tokio`, `smol`, `compio`, `monoio` te različitim bibliotekama za kanale, redove i baferove bajtova, pokrivajući Linux (x86_64, aarch64), macOS i Windows, ukupno 103 usporediva scenarija. Geometrijska sredina omjera ubrzanja za sve scenarije iznosi ×1,3 (veće od 1 znači da je hio brži):
+Nativno kompilirano na 11 stvarnih uređaja; usporedba na istom stroju s `tokio`, `smol`, `compio`, `monoio` te raznim kanalima, redama i knjižnicama bajtnih bafera. Obuhvaća Linux (x86_64, aarch64), macOS i Windows, ukupno 103 usporediva scenarija. Geometrijska srednja brzina ubrzanja za sve scenarije iznosi ×1.4 (veće od 1 znači da je hio brži):
 
 | Platforma | Broj domaćina | Geometrijska sredina omjera ubrzanja |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinkronizacijski primitivi (×6,6), rezolviranje domenskih imena (×4,4), tajmere (×3,5), signale (×3) i spawning zadataka (×2,7) vode; kanali (×0,8), mrežni eho malih paketa i tablice slotova (×0,6) i dalje zaostaju, stavke za poboljšanje dokumentirane su u [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Pregled po kategorijama, usporedba po scenariju i detalji po stroju nalaze se u [izvještaju o testiranju](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinkronizacijski primitivi (×6.6), rezolucija domena (×4.5), vremenski mjerači (×3.7), signali (×3.1) i kreiranje zadataka (×2.8) u prednosti su; kanali (×0.9), mrežni prometi (×0.9), klijent zahtjeva (×0.8) i tablica slotova (×0.6) i dalje zaostaju. Poboljšanja su zabilježena u [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategorizirani sažeci, usporedba po scenariju i detalji po uređaju dostupni su u [izvještaju o testiranju](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Ključne značajke
 

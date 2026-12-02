@@ -396,6 +396,7 @@ Po rozklade prvého bufferu najprv strážca drží token; ak druhý rozklad spa
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: viditeľná dĺžka, veľkosť bloku, trieda a úprava dĺžky.
 - `as_slice` / `as_mut_slice` / `set_len`: viditeľné bajty a `unsafe` úprava dĺžky.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neinitializované zobrazenia celého bloku a adresa prvého bajtu, netriedene `len`; volajúci, ktorí si držia headroom/tailroom, môžu pri `len` rovnajom nule adresovať ľubovoľný offset bez nutnosti si sami cacheovať základnú adresu.
+- `open_mut`: Na požiadanie rozšíri viditeľnú dĺžku do `offset + need` a vráti zapíšteľný rez, pričom preskočí opakované nulovanie plne inicializovaných blokov; nulové doplnenie nezapisaného koncového úseku sa vykoná na požiadanie len vtedy, keď sémantika celých blokov bola predtým narušená zápisom cez neinitializovaný pohľad.
 - `freeze`: zamrznú viditeľné bajty do `LocalBuf`, hlavička sa nahradí hlavičkou bloku s vlastnou spätnou väzbou uvoľnenia; aj keď sa uvoľnia všetky úchytky poolu, deštrukcia posledného pohľadu vráti blok do správnej stránkovej oblasti, prázdna hodnota sa odovzdá priamo.
 - Implementuje `IoBuf`, `IoBufMut` a `SetLen`; token `PooledRaw` drží celý blok.
 

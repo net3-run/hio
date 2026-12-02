@@ -6,17 +6,17 @@ Chaque cœur d'exécution gère de manière indépendante sa boucle d'événemen
 
 ## Évaluation des performances
 
-Compilation native sur 11 machines réelles, comparaison sur la même machine avec `tokio`, `smol`, `compio`, `monoio` et diverses bibliothèques de canaux, files et tampons de bytes, couvrant Linux (x86_64, aarch64), macOS et Windows, soit 103 scénarios comparables au total. Le facteur d'accélération moyen géométrique sur l'ensemble des scénarios est de ×1.3 (> 1 indique que hio est plus rapide) :
+Compilation native sur 11 machines réelles, comparaison à la même machine contre `tokio`, `smol`, `compio`, `monoio` et diverses bibliothèques de canaux, de files d'attente et de tampons d'octets, couvrant Linux (x86_64, aarch64), macOS et Windows, soit 103 scénarios comparables au total. Le facteur d'accélération moyen géométrique sur l'ensemble des scénarios est de ×1,4 (une valeur supérieure à 1 indique que hio est plus rapide) :
 
 | Plateforme | Nombre de machines | Facteur d'accélération moyen géométrique |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Les primitives de synchronisation (×6.6), la résolution de noms de domaine (×4.4), les minuteries (×3.5), les signaux (×3) et la génération de tâches (×2.7) sont en tête ; les canaux (×0.8), l'écho réseau en petits paquets et la table de slots (×0.6) restent en retrait. Les améliorations à venir sont consignées dans [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Pour le résumé par catégorie, la comparaison scénario par scénario et le détail par machine, voir le [rapport de benchmarks](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Les primitives de synchronisation (×6,6), la résolution de noms de domaine (×4,5), les minuteries (×3,7), les signaux (×3,1) et la création de tâches (×2,8) sont en tête ; les canaux (×0,9), le réseau (×0,9), le client de requêtes (×0,8) et la table de slots (×0,6) restent en retrait — les points d'amélioration sont consignés dans [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Le récapitulatif par catégorie, la comparaison scénario par scénario et les détails par machine figurent dans le [rapport d'évaluation](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Caractéristiques clés
 

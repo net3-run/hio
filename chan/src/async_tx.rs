@@ -168,7 +168,10 @@ impl<'a, F: Flavor> SendFut<'a, F> {
       return Poll::Ready(Err(SendErr(v)));
     }
 
-    match try_push_one(self.shared, v) {
+    // Post-registration Dekker recheck must retry CAS contention via `try_push`
+    // rather than single-probe `try_push_one`, otherwise a lost CAS race while
+    // slots remain would park without a wake.
+    match self.shared.inner.queue().try_push(v) {
       Ok(()) => {
         // SAFETY: unlinks `node_ref` cleanly while pinned.
         let _ = unsafe { cancel_send(self.shared, node_ref) };

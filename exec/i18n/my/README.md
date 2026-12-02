@@ -4,6 +4,10 @@ hio single-core scheduling kernel။ OS thread တစ်လမ်းက executio
 
 ထို kernel သည် upper layer မှာ အရာ ၃ မျိုး ပေးသည် — task ကို ဖန်တီး၍ wake လုပ်ခြင်း၊ deadline အလိုက် task ကို wake လုပ်ခြင်း၊ blocking call ကို core-အပြင် thread မှာ handoff လုပ်ခြင်း။ Completion event များသည် caller ၏ driver မှ ဖြေရှင်းပေးသောကြောင့် ထို kernel တစ်ခုတည်းသည် real platform driver ပေါ်တွင် ရှိ၍ pure-memory deterministic test backend ပေါ်တွင်လည်း လည်ပတ်နိုင်သည်။
 
+## စွမ်းဆောင်ရည် အကဲဖြတ်ခြင်း
+
+${ ./bench.md }
+
 ## အဓိက လက္ခဏာများ
 
 - Biased reference counting — 56-byte task header သည် owner thread တွင် plain counting သုံးပြီး cross-core clone လုပ်ထားသော waker များသာ remote counting မှတစ်ဆင့် ဖြတ်သွားသည်။ Local wake၊ clone နှင့် release တွင် ပုံမှန် read/write ပဲ ဖြစ်သည်။
@@ -25,16 +29,16 @@ hio single-core scheduling kernel။ OS thread တစ်လမ်းက executio
 | File                    | Content                                                                   |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Package-level overview နှင့် public interface export များ။                |
-| `src/task.rs`           | Task header၊ biased refcount၊ state machine နှင့် raw task handle။        |
+| `src/task/`             | Task header၊ biased reference count၊ state machine နှင့် raw task handle။       |
 | `src/slab.rs`           | Per-core size-class task slab cache，16 KiB page carving နှင့် page-level reclaim။  |
 | `src/tls.rs`            | Core-local state unified slot，host thread-local နှင့် bare-metal slot callback။   |
 | `src/cold_mutex.rs`     | Cold-path mutex: host `Mutex` သို့မဟုတ် bare-metal single-byte spinlock။      |
 | `src/portable.rs`       | Panic convergence，refcount overflow termination နှင့် yield fallback။             |
 | `src/waker.rs`          | Dual-path wake table၊ borrowed waker နှင့် cross-core ticket inbox။       |
-| `src/queue.rs`          | Ready ring၊ overflow list၊ cooperative budget နှင့် core context။         |
-| `src/timer.rs`          | Timer wheel၊ sleep/timeout primitives၊ periodic timer နှင့် reclaim hook။ |
+| `src/queue/`            | Ready ring၊ overflow linked list၊ cooperative budget နှင့် core context။             |
+| `src/timer/`            | Timing wheel၊ sleep နှင့် timeout primitives၊ periodic timers နှင့် reclamation hooks။       |
 | `src/blocking.rs`       | On-demand ဖန်တီး，idle exit သည့် blocking thread pool（`std` သက်သက်）。       |
-| `src/exec.rs`           | Executor loop၊ system clock နှင့် shutdown sequence။                      |
+| `src/exec/`             | Executor loop၊ system clock နှင့် shutdown sequence။                   |
 | `src/join.rs`           | Task join handle နှင့် result extension။                                  |
 | `src/comb.rs`           | Zero-allocation `join`၊ `try_join`၊ `select` နှင့် `Either`。 |
 | `src/error.rs`          | Task failure reason များ။                                                 |
@@ -235,3 +239,7 @@ Blocking pool သည် အားလုံး `std` feature အောက်တ�
 Core context တစ်ခုချင်း၏ inbox သည် owner thread နှင့် context ID ဖြင့် sharded registry တွင် register လုပ်ထားသည်။ Task ticket ပြန်လည်ရောက်မှ ID ဖြင့် producer handle ကို retrieve လုပ်သည်။ Inbox close လိုက်မှ deregister လုပ်ပြီး late-coming ticket များသည် sender side တွင် release လုပ်သည်။
 
 `ExecError` သည် task cancel၊task panic၊executor မရှိ၊executor close တို့ကို ခွဲ，`std` အောက်တွင် `std::io::Error` သို့ convert，bare-metal အောက်တွင် `hio_trait::IoError` သို့ convert၊specific reason ကို raw syscall code field တွင် encode،`JoinResultExt` သည် cancellation နှင့် panic ကို ခွဲခြားနိုင်ဆက်။`TaskWakeRef` သည် 8-byte zero-atomic handle ကို မှီ，`TaskHdr` သည် 56 byte ကို မှီ，နှစ်ခုလုံးကို compile-time `assert_size!` ဖြင့် fix။
+
+## စွမ်းဆောင်ရည် အကဲဖြတ်ခြင်း အသေးစိတ်
+
+${ ./bench/detail.md }

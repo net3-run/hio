@@ -48,7 +48,7 @@ NAPI is disabled by default; an explicit profile only applies to comparison rows
   - Blocking matrix: capacity 1, bounded 100, and unbounded, covering `spsc`, `mpsc` (1/2/4/8/16 producers), and `mpmc` (2/4/8/16 symmetric fan-out), plus `select` (round-robin/random/biased), weighted multiplexing (`multiplex`), wait group, and asynchronous `oneshot`.
   - Competitors: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, and `async-channel`; `hio_chan` is integrated for all. For blocking batches, producers/consumers are resident in process-level worker pools and only submit tasks within a batch.
   - Asynchronous matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, and `rt_mpsc4_local_b100`, as well as the capacity-1 parking rows `rt_spsc_park` and `rt_mpsc4_park`, and the forced-asymmetric comparison rows `rt_spsc_park_asym` and `rt_mpsc4_park_asym` (implementation name `hio-chan-asym`), plus the forced-SC comparison rows for throughput `rt_spsc_b100_sc` and `rt_mpsc4_b100_sc` (implementation name `hio-chan-sc`).
-  - Side-selection rules: at capacity 1, `bounded_async` defaults to symmetric SC; the `_asym` control in parked rows forces the opposite side. `./tool/benchGuard.js` sets regression gates from the median ratio of two groups. `rt_select4_typed_rr` and `rt_select4_rr` share the same protocol and parameters, differing only in swapping the selector to `TypedSelect` (a same-type shell of `Select`) to confirm the type shell adds no extra overhead. `rt_*_local_b100` uses `!Send` local endpoints and registers only on a single-threaded `HioCore`.
+  - Edge-selection rules: when capacity `<= 256`, `bounded_async` defaults to symmetric SC; the `_asym` counterpart on the stall row forces the opposite side. `./tool/benchGuard.js` sets a regression gate using the median ratio of two groups. `rt_select4_typed_rr` and `rt_select4_rr` share the same protocol and parameters, differing only in that the selector is swapped for `TypedSelect` (a same-shape type shell of `Select`) to confirm the type shell introduces no extra overhead; `rt_*_local_b100` uses `!Send` local endpoints, registered only on a single-threaded `HioCore`.
   - Competitor conventions: `hio_chan` async endpoints run on `hio_exec`, `select` uses `SelectMode::Rr`, `multiplex` uses `Multiplex` over four independent rings, and `oneshot` uses the native implementation; for `tokio`, spsc/mpsc use `tokio::sync::mpsc`, `rt_select4_rr` and `rt_multiplex4` are `tokio::select!` over four independent channels with rotating starting points (cancel-safe.? and no message loss), `rt_oneshot` uses `tokio::sync::oneshot`, and `rt_mpmc4_b100` is skipped because the mpsc receiver is not cloneable; `async-channel`, `kanal`, and `crossfire` have no native four-way asynchronous select/multiplex, so their corresponding rows use a fair `select` that genuinely parks, `rt_oneshot` uses a separate send task to drive the receiver into a parked state, and the oneshot for `async-channel`/`kanal` uses `bounded(1)` to emulate a single handoff.
 - `net`: loopback TCP, UDP, and Unix-domain scenarios.
   - Scenarios: 64B echo, 64-connection concurrent echo, 4KiB L4 proxy, 64KiB pipe stream, connection establishment rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (comparison of managed pooled receive versus classic caller-buffered receive on the same loopback server), Unix-domain echo, and four-core echo mesh.
@@ -85,16 +85,18 @@ The benchmark binary uses the `bench` compilation profile: Cargo forces `panic =
 
 The report file specified by `--out` is rewritten after each completed case; if a single case hangs, completed cases remain in the file and can be merged with results from category-specific reruns; only a normal exit means the full round is complete, and the collector still determines whether results are usable based on the exit code and registry fingerprint.
 
-One-click benchmarking and documentation rendering (the host list is the exported array in `~/.config/action/bench.js`):
+One-click benchmarking and document rendering (the host list lives in the exported array in `~/.config/action/bench.js`; a single `--local` run does not require this config):
 
 ```sh
-./bench/bench/bench.js                 # all hosts
-./bench/bench/bench.js --local         # local only
-./bench/bench/bench.js --host n1,sea   # specified hosts
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # All hosts
+./bench/bench/bench.js --local                # Update local host only (defaults to hostname)
+./bench/bench/bench.js --local c1             # Update only the local cache named c1 (or --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Rerun only the specified hosts and merge existing caches from others
+./bench/bench/bench.js --local c1 --offline   # --offline works with any mode; skips S3 upload and keeps existing SVG links
+./bench/bench/bench.js --render --offline     # Re-render charts and docs from cache only
 ```
 
-Each host runs independently: a failure on one host does not affect the others, and failed hosts will not appear in the report with stale results; the script lists the failure reasons after rendering completes and exits with a non-zero code.
+Each host runs independently: a failure on one host does not affect the others, and a failed host will not overwrite the current report with stale results. Partial updates (`--local` / `--host`) preserve existing caches for other hosts by default and merge them into the summary after rendering completes. Linux hosts use the native `glibc` (`unknown-linux-gnu`) toolchain for building and running benchmarks by default, to avoid the `musl` allocator affecting throughput data. If any host fails, the script lists the failure reasons after rendering and exits with a non-zero code.
 
 ## Process-level Evidence
 

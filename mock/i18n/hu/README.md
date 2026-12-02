@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-A hio determinisztikus káosz háttényezője megrendezhető hibabefolyást, teljesen memóriában futó fájlrendszert és hálózatot, valamint kézzel előreújítható időegységet biztosít a magennyel végződő eseményhurok számára. Az időzített műveletek felajánlását, befejezését, megszüntetését és visszavonását ugyanabban a teszthurónban kezeli, így olyan útvonalakat, mint a nullás másolás, a gőzsír bérlése és a lap visszavonása, meg lehet itélni és újra ellenőrizni a valós kernelt nélkül.
+Az hio determinisztikus kaosz-hátvégét egyetlen magos eseményköri ciklusnak ismétlődő hibalétrehozást, tisztán memóriás fájlrendszert és hálózati réteget, valamint kézi haladású órást biztosít. A befejezést alapú műveletek beküldését, teljesítését, megszakítását és visszaszerzését egyetlen tesztciklusba tömöríti, így a másolásmentes adatátvitel, a pufferbérlet és az oldal-visszaszerzés útvonalait is valós mag nélkül, ismétlődően ellenőrizhetővé teszi.
+
+## Teljesítményértékelés
+
+${ ./bench.md }
 
 ## Fő jellemzők
 
 - Magennyel hibabefolyás: minden művelet azon a szálon vezérelt sorban áll, az átadott számok alapján rendezetlen befejezést, rövid átvitelt, gondozott gőzsír kiégést és későbbi befejezést hoz létre.
 - Lapszakasz-táblázat: a `PagedSlab` 4 KB-os lapokat használva 64 útközbeni szlotot tart, a teljesen üres lapokat az exponenciális mozgóátlagos szint alapján a ciklikus vagy kézi visszavonás során szabadítja fel; a visszavonás emelkedik a `gen_floor`, a későbbi befejezések nem találnak visszahasznált szlotot.
-- Kétlépcsős nullás másolás: a `tcp_send_zc` először `MORE` megjelöléssel kap befejezést, a gőzsír még a kern által tartott, majd csak a `NOTIF` ébreszti fel a feladatot és adja vissza az ugyanazt a blokkot; a feladat eldobásakor a `ManuallyDrop` jegy a tulajdonjogot a szlotban hagyja, csak az értesítés érkezése után szabadítja fel.
-- Teljesen memóriában futó háttényező: a `MockFs` a könyvtárfa és a fájltartalmat megtartja, a `MockNet` bájtkörkör üzenetküldéssel köti össze a folyamatos végpontok, a dátumgrámma támogat tömeges beküldést és felvételt, szakaszos lehordást és explicit zsebelt értesítés bitjét.
+- Kétlépcsős másolásmentes adatátvitel: a `tcp_send_zc` először `MORE` jelzésű befejezést kap, ekkor a puffert a mag tartja, majd a `NOTIF` ébreszti a feladatot és ugyanazt a blokkot adja vissza; ha a feladatot eldobják, az `hio_slab::RawGuard` jeton a tulajdont a foglalatban hagyja, és csak értesítéskor szabadít fel.
+- Képesség-aligazítás: a `cap()` csak a valós megvalósítás képességeit nyilatkoztatja ki; a memóriahálózatnak nincs mag-szintű TLS-leírója, ezért a `ktls` hamis.
+- Tisztán memóriás hátsó réteg: a `MockFs` a könyvtárszerkezetet és a fájltartalmat tárolja, a `MockNet` bájtgyűrűvel kapcsolja a folyam végpontjait; a datagramok támogatják a tömeges küldést-átvételt, a szegmentálási offloadot, a csatlakozott küldést (`udp_send_connected`/`try_send_connected`), a TTL-t és az explicit forgalmi torlódási értesítési bitet.
 - Memóriahelyzetbeli szignálbeágyazás: a `SignalState` csatorna-szabadlistát használ a `MockSignal` figyelés fenntartásához; az `inject_signal` és az `inject_signal_err` a szignálbitmaska alapján rögzíti a szállításokat és a hibákat. Az egymást követő `await`-ek között nem marad esemény ki, nincs szükség sem rendszerhívásra, sem atomi utasításra.
 - Kézi időegység: a `MockClock` nem olvassa az operációs rendszer időjét, a teszthurón lépésről lépésre halad előre, a vezérlő minden lépésben stabilan 1 milliszekundumot halad előre.
 - Megrendezhető szám: az ugyanaz `ChaosCfg` szám ugyanazt a hibasorozatot hoz létre, a számlálók és a szlot-lapok változásai sorban meg lehet összehasonlítani.
@@ -19,23 +22,22 @@ A hio determinisztikus káosz háttényezője megrendezhető hibabefolyást, tel
 | Fájl                     | Tartalom                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Csoportexport, a nyilvános interfészek mind a csomaggyökérből importáltak.                               |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` és véletlenszerű folyam.                       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` és véletlen sorok.                    |
 | `src/clock.rs`           | `MockClock` és a milliszekundumnak megfelelő nanoszekundum-konstans.                                     |
 | `src/wake.rs`            | `MockWake`, a szál lokális ébresztés-regisztráció és a vezérlő száma.                                    |
 | `src/signal.rs`          | `SignalState`, `MockSignal` és a szignálcsatorna-szabadlista.                                |
 | `src/topo.rs`            | `MockTopo` és a rögzített 12 processzoros felábra.                                                       |
 | `src/fs.rs`              | `MockFs` teljesen memóriában futó könyvtárfa és `MockFile` kezelője.                                     |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` és `MockUnboundSock`.                             |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, műveleti sor és különböző aszinkron feladatok.                             |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, műveleti sor és különféle aszinkron feladatok. |
 | `examples/mock_chaos.rs` | Teljes bemutató: felábra, nullás másolás, megszüntetés, fájl, gőzsírbérlés, lapvisszavonás és időegység. |
 
 ## Használat és interfész
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Determinisztikus kaosz-hátvég hajtása egyetlen szálban: szimulált topológia felderítése, kétlépcsős másolásmentes küldés,
+//! future megszakítása, amíg a puffert a mag tartja, szimulált fájl áramoltatása szimulált szocketbe,
+//! kezelt fogadó puffer bérlet és 4 KB-os foglalat-oldalak zsugorítása.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Ismétlődő hibasor magja.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Másolásmentes demonstráció terhelése.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Szimulált fájlba írandó terhelés.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Kezelt fogadóba küldendő terhelés.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Egy szimulált milliszekundum nanoszekundumban mért értéke.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Az oldalzsugorítás demonstrációjában beküldött foglalatok száma, több mint két 4 KB-os oldal.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// A cikluslépések között `fut` pollolása, amíg le nem fejeződik.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU-s, két csomppontos topológia és egy magelhelyezés kiírása.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Kétlépcsős másolásmentes küldés végrehajtása és ugyanaz a puffer visszatérése.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Első fázis: a mag `MORE`-t ad ki és a puffert megtartja.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Második fázis: a `NOTIF` ébreszti a future-t és visszaadja ugyanazt a puffert.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Másolásmentes future eldobása, amíg a puffert a mag tartja.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // A future eltűnt, de a foglalat a puffert még tartja.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Szimulált fájlba írás, terület foglalása és a tartalom áramoltatása szimulált szocketbe.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Kezelt fogadó puffer bérlete beöltött kimerültség megengedéssel.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Néhány foglalat-oldal feltöltése, majd az inaktív oldalak visszaadása a memóriaosztónak.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Várás a visszaszerzett oldal késő befejezésének megérkeztéséig, majd eldobja.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Két óra elolvasása és a meghajtó idő kézi előrehaladtatása.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// A kaosz-motor által gyűjtött számlálók kiírása.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-A teljesen futó bemutató megtekinthető [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Teljes futtatható demó itt tekinthető meg: [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interfész
 
@@ -368,10 +370,10 @@ A `MockDriver` a teljes teszthurón állapotát tartja, csak azon a szálon hasz
 - `chaos_stat`: a számláló gyorskép visszaszerzése.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: útközbeni szlotok száma, 4 KB-os lapok száma, generációs alapot és halmozottan visszavont lapok száma.
 - `tcp_pair` / `uds_pair`: csatlakozott folyamatos végpontok párjának létrehozása.
-- `set_direct_supported`: választja ki, hogy a gőzsír nélküli nyitás elfogadja-e.
+- `set_direct_io`: választás, hogy a puffertelen megnyitást elfogadjuk-e.
 - `take_wake_cnt` / `take_wake_record`: a lokális ébresztési regisztráció leolvasása és nullázása; az utóbbi ugyanis azt is visszaadja, hogy a tulajdonosszálon legutóbb mely forrásmagot regisztrált a `wake_from_core` által.
 - Megvalósítja a `Clock`: a `now_ns` a szimulált időegységre irányít.
-- Megvalósítja az `IoDriver`: a `flush_submit` az átállási sorból átmozgat, a `submit_wait` egy lépést halad előre, a `reclaim_idle` a szabad lapokat azonnal visszavon, a `local_wake` a jelen huronra mutató ébresztési kezelőt ad vissza.
+- Az `IoDriver` megvalósítása: a `flush_submit` áthelyezi az átmeneti műveleti sorban álló elemeket, a `submit_wait` csak egy virtuális lépést haladít előre és a `timeout`-ot figyelmen kívül hagyja, a `reclaim_idle` azonnal visszaszerzi az inaktív oldalakat, a `local_wake` a jelenlegi ciklusra mutató ébresztési kezelőt ad vissza. A mock nem parkol valódi szálakat: a hálózati és fájli állapot mind a tulajdonos szálhoz tartozik, két lépés között nincs külső forrás, amely műveleteket fejezhetne be; a távoli ébresztés csak `unpark`-ot hajt végre a tulajdonos szálra – valódi parkolás nélkül nem figyelhető meg. A valódi blokkolás a determinisztikus jelleg romlása mellett a Miri statikus ellenőrzését is lehetetlenné tenné, ezért a várakozási szemantika a hívó pollolását és ismételt előrehaladtatását követeli, nem a mag `submit_wait` blokkolási szemantikáját követi.
 - Ugyanakkor megvalósítja a `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` és `FsDriver`-t, a fájl- és csatlókéréseket a jelen útközbeni listába helyezi.
 
 ### Káoszkonfiguráció és számolás
@@ -390,9 +392,9 @@ A `ChaosCfg` a hibaáratelet meghatározza, a százalékos mezők beállítása 
 - `stress`: magas intenzitású konfiguráció, rendezetlen 40%, rövid átvitel 35%, rövid átvitel 64 bájt, kiégés 15%, értesítési késleltetés 3 lépés, későbbi 30%, minden 16 lépésben visszavonás.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: tétel szerint lefedi a megfelelő mezőket.
 
-A `ChaosStat` számlálókat tárol: `submit_cnt` felajánlások száma, `complete_cnt` befejezések száma, `reorder_cnt` rendezetlen száma, `short_io_cnt` rövid átvitek száma, `enobufs_cnt` kiégések száma (a gőzsírtábla kiégése és a befolyások kiégése is számít), `zc_more_cnt` a `MORE` megjelöléssel rendelkező első befejezések száma, `zc_notif_cnt` értesítő befejezések száma, `cancel_cnt` útközbeni feladatok eldobásának száma, `orphan_drop_cnt` felszabadított árva szlotok száma (a befejezéskor felszabadított árva szlotok és a felbontáskor felszabadított örökbe nem fogott végpontok is számítanak), `stale_cqe_injected_cnt` befolyások által hozott későbbi befejezések száma, `stale_cqe_ignored_cnt` eldobott későbbi befejezések száma, `reclaim_page_cnt` visszavont lapok száma.
+A `ChaosStat` számlálókat tárol: `submit_cnt` beküldési szám, `complete_cnt` teljesítési szám, `reorder_cnt` sorrendeltváltozási szám, `short_io_cnt` rövid adatátviteli szám, `enobufs_cnt` kimerülési szám (a medence kimerülése és a beöltött kimerültség egyaránt beszámít), `zc_more_cnt` `MORE`-rel ellátott első befejezési szám, `zc_notif_cnt` értesítési befejezési szám, `cancel_cnt` úton lévő eldobott feladatok száma, `orphan_drop_cnt` felszabadított szülőtlen foglalatok száma (a teljesítéskor felszabadított szülőtlen foglalatok és bármely szál szétesésekor felszabadított nem átvett végpontok egyaránt beszámítanak), `stale_cqe_injected_cnt` beöltött késő befejezések száma, `stale_cqe_ignored_cnt` eldobott késő befejezések száma, `reclaim_page_cnt` visszaszerzett oldalak száma.
 
-A `MOCK_ENOBUFS_MSG` a befolyásos kiégés során kívül töltődő hibaüzenet; a `is_enobufs` megállapítja, hogy a hiba egé a befolyásból ered, a feltétel az, hogy `OutOfMemory` és az üzenet tartalmazza a `ENOBUFS`-t.
+Az `is_enobufs` azt vizsgálja, hogy a hiba beöltött kimerültség-e: az `OutOfMemory` osztályba tartozik, és a rendszerkód a `105` beöltött jelzéssel megegyezik. A hibaérték nulla-allokációs, a medence kimerülése és a beöltött kimerültség ugyanazt a hibát adja vissza.
 
 ### Felábra
 
@@ -429,7 +431,7 @@ A `MockFs` a `FsDriver` mögött teljesen memóriában megvalósít: a gyökérk
 - A könyvtári műveletek lefedik a létrehozást, a rekurzív létrehozást, a fájl törlését, az üres könyvtár törlését, az átnevezést, a könyvtár összehangolását és a felsorolást; a gyökérkönyvtár nem törölhető és nem átnevezhető, az átnevezés nem helyezheti a könyvtárt a saját alszerkőjébe.
 - Az útvonal nem megfelelő UTF-8, a tartomány az címtér kiszárítása, a nem üres könyvtár stb. a megfelelő `io::ErrorKind`-re átmappolodik.
 
-A `FsDriver` kapcsolódó típusa `File` a `MockFile`, a metódusok között szerepel a `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, valamint a `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Az `FsDriver` `File` asszociált típusa a `MockFile`, módszerei: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, valamint `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 A `SendFileDriver` `send_file_raw` metódusa a megadott tartományt olvassa a szimulált fájlból és írja a folyamatos végpontra, visszaadja az valós bájtszámot.
 
@@ -438,16 +440,16 @@ A `SendFileDriver` `send_file_raw` metódusa a megadott tartományt olvassa a sz
 A `MockBufPool` a `NetDriver::buf_pool_new` által hoz létre, rögzített számú nullázott blokkot tart.
 
 - `total_cap` / `buf_len` / `free_cnt`: a blokkok teljes száma, minden blokk bájtszáma és a jelenlegi szabad száma.
-- A blokk kivétele sikere a `ENOBUFS`-t jelenti, a befolyásos kiégés is ugyanazt a hibát eredményezi.
+- A blokkfoglalás sikertelensége `ENOBUFS` hibát ad; a beöltött kimerültség is ugyanerre a hibára vezet. A `buf_acquire` és az összes kezelt fogadási útvonal közös beöltött hibaszámlálót használ, ezért a UDP kezelt fogadás medencekimerülése a mock-ban egyaránt látható.
 - A `MockManagedBuf` bérelt blokk: a `as_slice` a kezdeményezett előtagot adja meg, a `cap` a teljes blokk kapacitását adja meg, megvalósítja a `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` és `SetLen`; a felbontáskor visszaadja a blokkot a tálcához.
 
-A `MockSock` a vezérlőn regisztrált csatlókezelő. A `MockUnboundSock` a vezérlő által nyitott, de még nem átadott az eseményhuron kezelő; a `sock_adopt` ellenőrzi a vezérlőt és a tulajdonosszált, külső kezelők a `Unsupported`-ot adják vissza; a megfogott, de még nem örökbe fogott kezelőket a tulajdonosszál felbontásakor regisztrálják, a vezérlő a következő lépésben szabadítja fel a végpontokat.
+A `MockSock` a meghajtóra regisztrált szocket-kezelő. A `MockUnboundSock` a meghajtó által megnyitott, de még nem átadott eseményköri ciklusnak való kezelő; a `sock_adopt` a meghajtót és a tulajdonos szálát ellenőrzi, idegen kezelőnél `Unsupported` hibát jelez. Az elfogadott, de nem átvett kezelő szétesése – legyen a jelenlegi vagy bármely más szál – a végpont azonosítóját a meghajtó közös felszabadítási sorába írja, és a meghajtó következő lépése szabadítja fel, ami megfelel az `UnboundSock` `Send` és lineáris tulajdonjogi szerződésének.
 
 A `NetDriver` metódusai között szerepel a `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` és `sock_close`, a két standard könyvtári csatlóból átvételező metódus visszaadja a `Unsupported`.
 
 A `TcpDriver` lefedi a `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` és `tcp_shutdown`; a `tcp_connect_with` először csatlakozik, majd elküldi a gőzsírt.
 
-A `UdpDriver` lefedi a `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` és `udp_send_gso`, továbbá a nem blokkoló `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` és `try_send_gso`. A szokásos szakaszos teher 1472 bájt, a dátumgrámma ideiglenes portja 50000-ről kerül megosztásra.
+Az `UdpDriver` az alábbiakat fedezi: `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` és `udp_send_gso`, valamint nem blokkoló `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` és `try_send_gso`. Az `udp_recv_meta_from` és a tömeges útvonal ugyanazt a metaadatot jelent: `len` nem haladja meg a fogadó puffer kapacitását, `truncated` jelzi, ha a datagramot levágják, a szegmensenek és az ECN bitek változatlanok; az alapértelmezett `udp_recv_managed_from` a `buf_acquire`-on keresztül foglal blokkot, és a többi kezelt foglalással közös kimerültségi beöltést használ. Az alapértelmezett szegmentálási terhelés 1472 bájt, a datagram ideiglenes portjai 50000-től indulnak.
 
 A `UdsDriver` lefedi a `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` és `uds_shutdown`; az útvonal-figyelési táblázat biztosítja, hogy az ugyanaz útvonal csak egyszer köthető, a lokális címet a megadhatatlan cím jelenti.
 
@@ -455,3 +457,7 @@ A `UdsDriver` lefedi a `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_conn
 
 - `ExtChaosCfg` és `ExtChaosStat`: külön-külön beágyaznak könyvtárfigyelő túlfolyást (`watch_overflow_pct`), sorrendzavart (`watch_reorder_pct`), bájt-zárolási konfliktust (`lock_conflict_pct`), UDS-kezelő-kvótahatárt (`handle_quota_cap`) és vezérlőüzenet-truncálást (`cmsg_trunc_pct`).
 - Lefedettségi szerződések: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, keménylinke, szoftlinke, tartományi zárolás, időbélyeg és vektoros olvasás-írás), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` és `TtyDriver`, mindegyik egymagos, rendszerhívás nélkül, és Miri szigorú ellenőrzéshez igazítva.
+
+## Teljesítményértékelés részletei
+
+${ ./bench/detail.md }

@@ -41,7 +41,7 @@ Qeyri-Linux hədəfləri yalnız xəta modulu və `LinuxSysError` derləyir, qal
 - `src/fs_bulk.rs`: `getdents64` toplu skanlaması və `statx` meta məlumatı (`fs` xüsusiyyəti).
 - `src/proc.rs`: yarışmasız `fork`/`execve` törəməsi, deskriptor ağ siyahısı və siqnal çatdırılması (`proc` xüsusiyyəti).
 - `src/shm.rs`: `memfd` möhürlənmiş ortaq yaddaşın ayrılması, idxalı və xəritələnməsi (`shm` xüsusiyyəti).
-- `src/watch.rs`: `inotify` kataloq monitorinqi, `pidfd` proses çıxış gözləməsi və xam deskriptor sorğu maskası (`watch` xüsusiyyəti).
+- `src/watch.rs`: `inotify` kataloq izləməsi, `pidfd` proses çıxışının gözlənilməsi və xam deskriptor sorğu maskası (`watch` xüsusiyyəti); `drive_dir_watch`, `wait_proc_exit` və `wait_raw_fd` iki Linux backend-inin yalnız qalan gözləmə axını fərqlərini birləşdirir.
 - `src/mount.rs`: `/proc/self/mountinfo` snapşotu, sıralanmış diferensial və montaj monitorinqi (`watch` xüsusiyyəti).
 
 ## İstifadə və interfeys

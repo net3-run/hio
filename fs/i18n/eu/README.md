@@ -14,6 +14,10 @@ Ireketa-aukerak gidatzaile bati lotzen zaizkio, eta zuzenean `File` itzultzen du
 
 Bide-argumentu guztiek bizitzaldi-berezia dute. Bizitzaldi-lurako bide lokalak edozein eragitzeari zuzenean eman zaiezkioke, gidatzailearen mailegua luzatu gabe.
 
+## Errendimenduaren ebaluazioa
+
+${ ./bench.md }
+
 ## Ezaugarri nuklearrak
 
 - Gidatzailea da testuingurua: `OpenOpt::new(driver)` gidatzailea gogoratzen du, eta `open`-ek zuzenean `File` itzultzen du. `File`-k `AsyncReadAtRent`, `AsyncWriteAtRent` eta `AsDriverFile` inplementatzen ditu oraino; desplazamenduan irakurketa egiteak ez du kursorea aurrera eramaten, irakule anitzek esku-leiho bera partekatu dezakete.
@@ -179,3 +183,7 @@ Buferik gabeko fitxategientzat `DirectBufWriter` erabili: piletako idazleak `flu
 ### Aske-eragitzearak
 
 `read`-k fitxategi osoa sartzen du, `write`-k fitxategi osoa ordezten du, `metadata`-k bidearen metadatuak irakurtzen ditu, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` eta `read_dir` izen bereko direktorio-eragitzearak dira, eta `list_file_li`-k direktorio azpiko fitxategi arruntak soilik zerrendatzen ditu.
+
+## Errendimenduaren ebaluazioaren xehetasunak
+
+${ ./bench/detail.md }

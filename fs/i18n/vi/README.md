@@ -14,6 +14,10 @@ Tuỳ chọn mở được ràng buộc với một driver cụ thể và trực
 
 Mọi tham số đường dẫn đều có vòng đời độc lập. Đường dẫn cục bộ vòng đời ngắn có thể truyền thẳng vào bất kỳ thao tác nào, không cần kéo dài thời gian mượn driver.
 
+## Đánh giá hiệu năng
+
+${ ./bench.md }
+
 ## Đặc điểm cốt lõi
 
 - Driver chính là ngữ cảnh: `OpenOpt::new(driver)` ghi nhớ driver, `open` trực tiếp trả về `File`; `File` đồng thời thực hiện `AsyncReadAtRent`, `AsyncWriteAtRent` và `AsDriverFile`; đọc theo offset không đẩy con trỏ, nhiều reader có thể dùng chung một handle.
@@ -179,3 +183,7 @@ Tệp không bộ đệm nên dùng kèm `DirectBufWriter`: writer dạng pool k
 ### Thao tác tự do
 
 `read` đọc toàn bộ tệp, `write` ghi đè toàn bộ tệp, `metadata` đọc metadata của đường dẫn, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` và `read_dir` tương ứng các thao tác thư mục cùng tên, `list_file_li` chỉ trả về tên các tệp thường trong thư mục.
+
+## Chi tiết đánh giá hiệu năng
+
+${ ./bench/detail.md }

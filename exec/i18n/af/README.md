@@ -4,6 +4,10 @@ hio se enkelkern-skeduleringskern. Een bedryfstelseldraad besit 'n uitvoerikern 
 
 Dit bied boontoe drie dinge: skep en wek 'n taak, wek 'n taak teen 'n uiterste deadline, en oorhandig blokkerende oproepe aan buitekern-drades. Voltooi-gebeurtenisse word deur die aanroeper se drywer ingevoer, sodat dieselfde kern op 'n werklike platformdrywer kan hardloop as op 'n suiwer-geheue deterministiese toets-terugkant.
 
+## Prestasietoetsing
+
+${ ./bench.md }
+
 ## Kernkenmerke
 
 - Gebaasde verwysingstelling: die 56-baie taakkop gebruik 'n gewone teller in die eienaar-draad; slegs die oor-kern geklone wekker volg die verre teller; plaaslike wekking, kloning en vrylating is gewone lees-skrif-bewerkinge.
@@ -235,3 +239,7 @@ Die blokkeerput is geheel onder die `std`-eienskap. `BlockingPool` skep by die e
 Elke kernkonteks se inkas is geregistreer in 'n skof-regsiter per eienaar-draad en konteksnommer; die produkter-handvatsel word slegs per nommer opgehaal wanneer 'n biljet terugvloei. Die inkas word slegs by ontsluiting afgemeld; late biljette word deur die sender op die plek vrygemaak.
 
 `ExecError` onderskei taak-afkanceling, taak-paniek, ontbrekende uitvoerder en uitvoerder-afgesluit; onder `std` omskakel na `std::io::Error`, onder baas-masing na `hio_trait::IoError`, met die spesifieke rede gekodeer in die ruwe stelselkodeveld, sodat `JoinResultExt` nogsteeds afkanceling en paniek kan onderskei. `TaskWakeRef` behou 'n 8-byte nul-atomiese handvatsel, `TaskHdr` behou 56 bytes; beide word deur kompiltyd `assert_size!` vasgepyn.
+
+## Prestasietoetsing-besonderhede
+
+${ ./bench/detail.md }

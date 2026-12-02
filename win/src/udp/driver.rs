@@ -442,7 +442,7 @@ impl UdpDriver for WinDriver {
         return (Ok(0), unsafe { guard.into_batch() });
       }
       let uso = self.send_msg_fn(sock, raw);
-      if let Some(res) = send_batch_raw(raw, uso, &slice_li[..cnt], &addr_li[..cnt]) {
+      if let Some(res) = send_batch_raw(sock, raw, uso, &slice_li[..cnt], &addr_li[..cnt]) {
         // SAFETY: `guard` owns the only token produced by the decomposition.
         let batch = unsafe { guard.into_batch() };
         return (res, batch);
@@ -462,7 +462,14 @@ impl UdpDriver for WinDriver {
             // datagram already counted as accepted. The drain runs before the
             // batch reclaims unique ownership, so no raw packet pointer is read
             // once `from_raw_batch` rebuilt the payloads.
-            if let Some(Ok(extra)) = send_batch_raw(raw, uso, &slice_li[1..cnt], &addr_li[1..cnt]) {
+            let uso_drain = if sock.cached_uso() == Some(false) {
+              None
+            } else {
+              uso
+            };
+            if let Some(Ok(extra)) =
+              send_batch_raw(sock, raw, uso_drain, &slice_li[1..cnt], &addr_li[1..cnt])
+            {
               total += extra;
             }
           }
@@ -633,7 +640,13 @@ impl UdpDriver for WinDriver {
         len: pkt.len(),
       };
     }
-    send_batch_raw(raw, self.send_msg_fn(sock, raw), &slice_li[..cnt], addr_li)
+    send_batch_raw(
+      sock,
+      raw,
+      self.send_msg_fn(sock, raw),
+      &slice_li[..cnt],
+      addr_li,
+    )
   }
 
   fn try_send_gso(
@@ -703,7 +716,10 @@ impl UdpDriver for WinDriver {
       }
     });
     match outcome {
-      Some(Err(err)) if is_gso_err(&err) => self.gso_batch_fallback(sock, &seg_li[..max_cnt], addr),
+      Some(Err(err)) if is_gso_err(&err) => {
+        sock.set_cached_uso(false);
+        self.gso_batch_fallback(sock, &seg_li[..max_cnt], addr)
+      }
       other => other,
     }
   }

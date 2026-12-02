@@ -14,6 +14,10 @@ Opcije otvaranja vezuju se za određeni drajver i direktno vraćaju `File`. `Fil
 
 Svaki parametar puta ima nezavisni životni vek. Lokalni putovi kratkog životnog veka mogu se direktno predati bilo kojoj operaciji, bez produžavanja pozajmice drajvera.
 
+## Evaluacija performansi
+
+${ ./bench.md }
+
 ## Ključne karakteristike
 
 - Drajver jeste kontekst: `OpenOpt::new(driver)` zapamti drajver, `open` direktno vraća `File`; `File` istovremeno implementira `AsyncReadAtRent`, `AsyncWriteAtRent` i `AsDriverFile` — čitanje po pomenu ne pomeri kursor, a više čitalaca može deliti istu ručicu.
@@ -179,3 +183,7 @@ Za nekeširane fajlove uparite `DirectBufWriter`: fondovani pivač pri `flush` m
 ### Slobodne operacije
 
 `read` čita ceo fajl, `write` prepiše ceo fajl, `metadata` čita metapodatke puta; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` i `read_dir` odgovaraju istim direktorijskim operacijama; `list_file_li` vraća samo imena redovnih fajlova u direktorijumu.
+
+## Detalji evaluacije performansi
+
+${ ./bench/detail.md }

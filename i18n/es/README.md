@@ -6,17 +6,17 @@ Cada núcleo de ejecución opera de forma independiente con un bucle de eventos 
 
 ## Evaluación de rendimiento
 
-Compilación nativa en 11 equipos reales, comparados en el mismo equipo con `tokio`, `smol`, `compio`, `monoio` y diversas librerías de canales, colas y búferes de bytes, cubriendo Linux (x86_64, aarch64), macOS y Windows, con un total de 103 escenarios comparables. El factor de aceleración media geométrica de todos los escenarios es ×1.3 (un valor mayor que 1 indica que hio es más rápido):
+Compilación nativa en 11 máquinas reales, comparada en la misma máquina con `tokio`, `smol`, `compio`, `monoio` y diversas bibliotecas de canales, colas y buffers de bytes; cubre Linux (x86_64, aarch64), macOS y Windows, con un total de 103 escenarios comparables. La ratio de aceleración media geométrica de todos los escenarios es ×1.4 (un valor mayor que 1 indica que hio es más rápido):
 
 | Plataforma | Nº de equipos | Aceleración media geométrica |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Las primitivas de sincronización (×6.6), la resolución de nombres de dominio (×4.4), los temporizadores (×3.5), las señales (×3) y el despigue de tareas (×2.7) van a la cabeza; los canales (×0.8), el eco de pequeños paquetes de red y las tablas de slots (×0.6) aún se rezagan. Las mejoras pendientes están registradas en [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). El resumen por categoría, la comparación por escenario y el detalle por equipo figuran en el [informe de evaluación](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Las primitivas de sincronización (×6.6), la resolución de nombres de dominio (×4.5), los temporizadores (×3.7), las señales (×3.1) y la generación de tareas (×2.8) van por delante; los canales (×0.9), la red (×0.9), el cliente de solicitudes (×0.8) y la tabla de ranuras (×0.6) siguen rezagados. Los elementos de mejora se han registrado en [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). El resumen por categoría, la comparación escenario a escenario y el detalle por máquina se encuentran en el [informe de pruebas](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Características principales
 

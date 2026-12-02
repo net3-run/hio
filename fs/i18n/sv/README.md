@@ -14,6 +14,10 @@ Hela gränssnittet innehåller ingen OS-specifik konditional kompilering; samma 
 
 Alla sparparametrar har var för sig självständiga livscykler. Lokala spår med kort livslängd kan lämnas direkt till valfri operation utan att drivrutinens lån behöver förlängas.
 
+## Prestandautvärdering
+
+${ ./bench.md }
+
 ## Centrala egenskaper
 
 - Drivrutin är kontext: `OpenOpt::new(driver)` minns drivrutinen, `open` returnerar direkt `File`; `File` implementerar samtidigt `AsyncReadAtRent`, `AsyncWriteAtRent` och `AsDriverFile` – läsning med offset flyttar inte pekar utan flera läsare kan dela samma handtag.
@@ -179,3 +183,7 @@ Använd `DirectBufWriter` för obuffrade filer: en buffertankskrivare kan vid `f
 ### Frioperationer
 
 `read` läser in hela filen, `write` skriver över hela filen, `metadata` läser spårets metadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` och `read_dir` motsvarar katalogoperationer med samma namn, `list_file_li` returnerar endast namnen på vanliga filer i katalogen.
+
+## Prestandautvärderingsdetaljer
+
+${ ./bench/detail.md }

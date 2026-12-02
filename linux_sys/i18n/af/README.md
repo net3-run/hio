@@ -41,7 +41,7 @@ Nie-Linux-doelwitte kompileer slegs die foutmoduul en `LinuxSysError`; alle ande
 - `src/fs_bulk.rs`: `getdents64`-massaskandering en `statx`-metadata (`fs`-fiksie).
 - `src/proc.rs`: Vry-van-ras `fork`/`execve`-aanmaai, deskriptor-wyslys en sein-lewering (`proc`-fiksie).
 - `src/shm.rs`: `memfd`-verseëlde gedeelde geheue toewysing, invoer en uitwerking (`shm`-fiksie).
-- `src/watch.rs`: `inotify`-gidsaandag, `pidfd`-proses-afsluitingswag en ruwe deskriptor-poll-maske (`watch`-fiksie).
+- `src/watch.rs`: `inotify`-gidsmonitering, `pidfd`-prosesbeëindigingwag en rou-beskrywer-peilingmasker (`watch`-kenmerk); `drive_dir_watch`, `wait_proc_exit` en `wait_raw_fd` versamel die oorblywende verskille in die wagvloei tussen twee Linux-agterkante.
 - `src/mount.rs`: `/proc/self/mountinfo`-snapskoot, gesorteerde verskille en bergingsaandag (`watch`-fiksie).
 
 ## Gebruik en koppelvlak

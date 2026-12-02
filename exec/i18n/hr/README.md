@@ -4,6 +4,10 @@ Jednojezgreni kernel za raspoređivanje hio-a. Nit operativnog sustava isključi
 
 Gornjim slojevima pruža tri stvari: stvaranje i buđenje zadataka, buđenje zadataka prema roku te delegiranje blokirajućih poziva niti izvan jezgre. Događaje završetka šalje upravljač pozivatelja, pa ista jezgra može raditi na stvarnim upravljačima platforme i na determinističkom testnom pozadinskom sloju u čistoj memoriji.
 
+## Procjena performansi
+
+${ ./bench.md }
+
 ## Ključne značajke
 
 - Pomaknuto brojanje referenci: 56-byte zaglavlje zadatka u vlasničkoj niti koristi obično brojanje; samo međuprocesorski klonirane budilice koriste udaljeni brojač. Lokalno buđenje, kloniranje i oslobađanje su obična čitanja i pisanja.
@@ -235,3 +239,7 @@ Blokirajući bazen u cijelosti se nalazi pod `std` featureom. `BlockingPool` stv
 Svaki kontekst jezgre registrira svoju kutiju kartica u registr po segmentima pomoću vlasničke niti i broja konteksta; upravljač proizvođača uzima se po broju tek pri povratku kartice. Kutija se deregistrira tek pri zatvaranju; kašnje kartice oslobađa pošiljatelj na mjestu.
 
 `ExecError` razlikuje poništavanje zadatka, paniku zadatka, nedostatak izvršitelja i zatvoren izvršitelj; pod `std` se prevodi u `std::io::Error`, na bare-metalu u `hio_trait::IoError`, a specifičan razlog kodira se u polje raw system code, pa `JoinResultExt` i dalje može razlikovati poništavanje od panike. `TaskWakeRef` ostaje 8-bajt zero-atomic handle, `TaskHdr` ostaje 56 bajtova, oba fiksira compile-time `assert_size!`.
+
+## Detalji procjene performansi
+
+${ ./bench/detail.md }

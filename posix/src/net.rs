@@ -23,10 +23,9 @@ use hio_trait::{
 #[cfg(not(target_os = "linux"))]
 use libc::getsockname;
 use libc::{
-  AF_INET, AF_INET6, F_GETFL, F_SETFL, IPPROTO_IP, IPPROTO_IPV6, IPPROTO_TCP, IPV6_V6ONLY,
-  O_NONBLOCK, SO_RCVBUF, SO_REUSEADDR, SO_REUSEPORT, SO_SNDBUF, TCP_NODELAY, c_int, c_void, fcntl,
-  getsockopt, in_addr, in6_addr, sa_family_t, setsockopt, sockaddr, sockaddr_in, sockaddr_in6,
-  sockaddr_storage, socklen_t,
+  AF_INET, AF_INET6, FIONBIO, IPPROTO_IP, IPPROTO_IPV6, IPPROTO_TCP, IPV6_V6ONLY, SO_RCVBUF,
+  SO_REUSEADDR, SO_REUSEPORT, SO_SNDBUF, TCP_NODELAY, c_int, c_void, getsockopt, in_addr, in6_addr,
+  ioctl, sa_family_t, setsockopt, sockaddr, sockaddr_in, sockaddr_in6, sockaddr_storage, socklen_t,
 };
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use libc::{EALREADY, EINPROGRESS, EWOULDBLOCK, SO_ERROR};
@@ -317,15 +316,11 @@ pub fn configure_fd(fd: RawFd) -> IoResult<()> {
 /// Applies close-on-exec and non-blocking mode to a live descriptor.
 fn set_cloexec_nonblock(fd: RawFd) -> IoResult<()> {
   set_cloexec(fd)?;
-  // SAFETY: `fd` is a live descriptor, and `F_GETFL` only reads its status
-  // flag word without writing anything.
-  let flag = unsafe { fcntl(fd, F_GETFL) };
-  if flag < 0 {
-    return Err(last_os_err());
-  }
-  // SAFETY: `fd` is live and the new word only adds `O_NONBLOCK` to the value
-  // just read, so every other status flag keeps its value.
-  let res = unsafe { fcntl(fd, F_SETFL, flag | O_NONBLOCK) };
+  let mut nonblock: c_int = 1;
+  // SAFETY: `fd` is a live descriptor and `nonblock` is a writable `c_int` that
+  // `FIONBIO` reads in place, setting `O_NONBLOCK` in a single syscall without
+  // the `F_GETFL` round trip.
+  let res = unsafe { ioctl(fd, FIONBIO as _, &raw mut nonblock) };
   if res < 0 {
     return Err(last_os_err());
   }

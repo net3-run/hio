@@ -41,7 +41,7 @@ Mục tiêu không Linux chỉ biên dịch module lỗi và `LinuxSysError`, t�
 - `src/fs_bulk.rs`: Quét hàng loạt `getdents64` và siêu dữ liệu `statx` (tính năng `fs`).
 - `src/proc.rs`: Phái sinh `fork`/`execve` không xung đột, danh sách trắng mô tả và giao tín hiệu (tính năng `proc`).
 - `src/shm.rs`: Cấp phát, nhập và ánh xạ bộ nhớ chia sẻ niêm phong `memfd` (tính năng `shm`).
-- `src/watch.rs`: Giám sát thư mục `inotify`, chờ tiến trình thoát `pidfd` và mask dò vòng mô tả gốc (tính năng `watch`).
+- `src/watch.rs`: giám sát thư mục bằng `inotify`, chờ tiến trình thoát bằng `pidfd` và mặt nạ thăm dò bộ mô tả thô (tính năng `watch`); `drive_dir_watch`, `wait_proc_exit` và `wait_raw_fd` thu gom những khác biệt còn sót lại trong quy trình chờ giữa hai backend Linux。
 - `src/mount.rs`: Ảnh chụp `/proc/self/mountinfo`, chênh lệch sắp xếp và giám sát lắp đặt (tính năng `watch`).
 
 ## Sử dụng và giao diện

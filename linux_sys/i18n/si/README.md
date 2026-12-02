@@ -41,7 +41,7 @@ Linux නොවන target වල සදහා error module සහ `LinuxSysError
 - `src/fs_bulk.rs`: `getdents64` bulk scanning සහ `statx` metadata (`fs` feature).
 - `src/proc.rs`: race-free `fork`/`execve` spawning, descriptor allowlist සහ signal delivery (`proc` feature).
 - `src/shm.rs`: `memfd` sealed shared memory allocation, import සහ mapping (`shm` feature).
-- `src/watch.rs`: `inotify` directory watch, `pidfd` process exit wait සහ raw descriptor poll mask (`watch` feature).
+- `src/watch.rs`: `inotify` ඩිරෙක්ටරි නිරීක්ෂණය, `pidfd` ක්රියාවලි අවසන් වීම රැඳී සිටීම සහ අමු විස්තරකාරක විමසුම් ආවරණය (`watch` විශේෂාංගය); `drive_dir_watch`, `wait_proc_exit` සහ `wait_raw_fd` මගින් Linux පසුතල දෙක අතර ඉතිරිව ඇති රැඳී සිටීමේ ක්රියාවලි වෙනස්කම් ඒකාබද්ධ කරයි.
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, sorted diff සහ mount monitoring (`watch` feature).
 
 ## භාවිතය සහ interface

@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio ເປັນບັກເອນກະດາສແບບແນ່ນອນ, ຕັ້ງໃຫ້ວົງຈອນເຫດການແບບແກະນໜຶ່ງໄດ້ຮັບການຖ່າຍໂອນຂໍ້ຜິດພາດທີ່ເຮັດຊ້າງໄດ້, ລະບົບໄຟລ໌ ແລະ ໂຊແລນແບບເນີ້ນເຊີແຕ່, ລວມທັງໂມງທີ່ເດີນຕາມມື. ມັນນຳການສົ່ງ, ສຳເລັດ, ຍົກເລີກ ແລະ ການຮັບກັບຂອງປະຕິບັດການແບບສຳເລັດໄປໄວ້ໃນວົງຈອນທົດສອບດຶງດູດດຶນ, ເຮັດໃຫ້ເສັ້ນທາງ zero-copy, ການໃຊ້ຄອງບັບເບີ ແລະ ການຮັບກັບເຊີສາມາດທົດສອບຊ້າງໄດ້ໂດຍບໍ່ຕ້ອງໃຊ້ kernel ສິນ.
+ຕົວຫຼັງ chaos ທີ່ກຳນົດໄດ້ແບບຄົບຖ້ວນຂອງ hio ເປັນ loop ວົງເຫດການແບບແຖບດຽວ ທີ່ໃຫ້ການອີ່ມຂໍ້ເສຍທີ່ເກີດຊຶ່ງກັນໄດ້, ໄຟລ໌ສີສະເທັດ ແລະ ເຊື່ອມຕໍ່ແບບເມມໍຣີຈິງ, ແລະ ເວລາທີ່ຂັບຍ້າຍດ້ວຍມື. ມັນນຳການ submit, complete, cancel ແລະ reclaim ຂອງການປະຕິບັດແບບຄັ້ງສຳເລັດ ໃສ່ໃນ loop ທົດສອບດຽວກັນ ເຮັດໃຫ້ເສັ້ນທາງ zero-copy, ແຕ່ງ buffer ແລະ ດຶງຟ້ອງ page ສາມາດກວດສອບຊຶ່ງກັນໄດ້ໂດຍບໍ່ມີ kernel ຈິງ.
+
+## ການວັດແທກປະສິດທິພາບ
+
+${ ./bench.md }
 
 ## ຄຸນສົມບັດຫຼັກ
 
 - ການຖ່າຍໂອນຂໍ້ຜິດພາດແບບແກະນໜຶ່ງ: ປະຕິບັດການທັງໝົດຖືກຈັດຖານໃນ driver ຂອງເທິດດຶງດູດດຶນ, ຖ່າຍໂອນຂໍ້ຜິດພາດຕາມ seed: ສຳເລັດບໍ່ຕາມລຳດັບ, ສົ່ງຂໍ້ມູນສັ້ນ, ບັບເບີທີ່ຈັດການຈົບ, ແລະ ສຳເລັດຊ້າ.
 - ຕາຕະລາງ slot ແບບ page: `PagedSlab` ລວມ slot ໃນການປະມູນ 64 ໃນ page ໂຕ້ນ 4KB; page ທີ່ຫວ່າງໂຕ້ນຈະຖືກປ່ຽນຫຼັກຕາມລະດັບນ້ຳແບບ EMA ໃນການປ່ຽນຫຼັກຕາມກຳລັງ ຫຼື ດ້ວຍມື; ການປ່ຽນຫຼັກຈະຍຶດ `gen_floor` ຂຶ້ນ, ສຳເລັດຊ້າຈະບໍ່ຕົກໃສ່ slot ທີ່ໃຊ້ຊ້າງ.
-- ສອງຂັ້ນ zero-copy: `tcp_send_zc` ຮັບການສຳເລັດທີ່ມີ `MORE` ກ່ອນ, ບັບເບຍຍັງຖືກຮັບຟ້າງໂດຍ kernel, ຈາກນັ້ນ `NOTIF` ຈະຕື່ນ task ແລະ ຍ້ອງຫຼັກບັບເບຍດຶງດູດດຶນ; ເມື່ອ task ຖືກຍ້ອງ, ໂທກັນ `ManuallyDrop` ຈະໄວ້ຄຸນສົມບັດໃນ slot, ເມື່ອການແຈ້ງເຕືອນຮອດຈຶ່ງປ່ຽນຫຼັກ.
-- ບັກເອນແບບເນີ້ນເຊີແຕ່: `MockFs` ບັນທຶກໂຄງໄນໄຟລ໌ ແລະ ເນື້ອໄນໄຟ, `MockNet` ໃຊ້ byte ring ຕໍ່ stream endpoints; datagram ຮອງຮັບການສົ່ງ/ຮັບແບບກຸ່ມ, ການແຍກສ່ວນ (GSO) ແລະ ເງື່ອນໄຂ ECN ທີ່ຊັດເຈນ.
+- Zero-copy ແບບສອງຂັ້ນ: `tcp_send_zc` ຈະຮັບ complete ທີ່ມີ `MORE` ກ່ອນ, buffer ຍັງຖືໂດຍ kernel, ຈາກນັ້ນ `NOTIF` ຈຶ່ງມາເຕືອນ task ແລະ ຍອມກັບ buffer ເສັ້ນດຽວກັນ; ເມື່ອ task ຖືກຕັດອອກ, ໂທກັນ `hio_slab::RawGuard` ຈະຖອຍ ownership ໃສ່ໃນ slot, ເວລາ notification ຮອດຊຶ່ງປ່ອຍ.
+- ຄວາມສາມາດຕັ້ງໄວ້ເທົ່າກັນ: `cap()` ສະແດງແຕ່ຄວາມສາມາດທີ່ມີຈິງ, ເມມໍຣີ-ເຊື່ອມຕໍ່ບໍ່ມີ kernel TLS descriptor, ດັ່ງນັ້ນ `ktls` ແມ່ນບໍ່ແມ່ນຈິງ.
+- ຕົວຫຼັງເມມໍຣີຈິງ: `MockFs` ຫຼັກໄວ້ directory tree ແລະ ເນື້ອ file, `MockNet` ນຳ byte ring ຕໍ່ stream endpoint, datagram ໃຫ້ batch send/recv, segmentation offload, connected send (`udp_send_connected`/`try_send_connected`), TTL ແລະ explicit congestion notification bit.
 - ການຮອດສັນຍານໃນສະຖານະເນື້ອຄວາມ: `SignalState` ຄຸ້ມຄອງການຟັງ `MockSignal` ດ້ວຍ free list ຂອງ slot, `inject_signal` ແລະ `inject_signal_err` ຈັບການໂຈດ ແລະ ຄວາມຜິດພາດຕາມ bitmap ສັນຍານ, ບໍ່ສູນເສຍເຫດລະຫວ່າງ `await` ຕໍ່ເນື່ອງກັນ, ບໍ່ຕ້ອງການການເອີ້ດລະບົບ ແລະ ຄຳສັ່ງ atomic.
 - ໂມງແບບເດີນຕາມມື: `MockClock` ບໍ່ອ່ານເວລາຂອງລະບົບປະຕິບັດການ, ຖືກເດີນໂດຍວົງຈອນທົດສອບຕາມຂັ້ນ, driver ແຕ່ລະຂັ້ນໄປຂາງຟິກສ໌ 1 ມິນລິເວດ.
 - seed ເຮັດຊ້າງໄດ້: seed ດຶງດູດດຶງຂອງ `ChaosCfg` ຈະສ້າງລຳລັດຂໍ້ຜິດພາດດຶງດູດດຶງ, ຕົວເລກຄຳນວນ ແລະ ການປ່ຽນແປງຂອງ slot/page ສາມາດປຽບທຽບໄດ້ແຕ່ລະຄັ້ງ.
@@ -19,23 +22,22 @@ hio ເປັນບັກເອນກະດາສແບບແນ່ນອນ, �
 | ໄຟ                       | ພາບ                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | ການສະແດງ module, ຮາດເທດທັງໝົດນຳຈາກຂວາ package.                                           |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ແລະ ລຳລັບສຸກ.                  |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` ແລະ ໂຕ້ຫຼວງສຸ່ມ.                              |
 | `src/clock.rs`           | `MockClock` ແລະ ຄ່າຄົງທີ່ນາໆວິວິນາທີຕໍ່ມິນລິເວດ.                                         |
 | `src/wake.rs`            | `MockWake`, ການລົງທະບຽນການຕື່ນແບບເທິດ local ແລະ ໂຕເລກ driver.                            |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ແລະ ລາຍການສະຖານທີ່ປິ່ນປົວສັນຍານ.                                |
 | `src/topo.rs`            | `MockTopo` ແລະ ໂຄງສ້າງ 12 ໂປຣເຊສເຊີທີ່ແນ່ນອນ.                                            |
 | `src/fs.rs`              | `MockFs` ເປັນໂຄງໄນໄຟລ໌ແບບເນີ້ນເຊີແຕ່ ແລະ handle ຂອງ `MockFile`.                          |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ແລະ `MockUnboundSock`.            |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, ວົງຈອນປະຕິບັດການ ແລະ ເມືອງ async ແຕ່ລະຊະນິດ.               |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, ເວລາ queue ແລະ ການປະຕິບັດ async ທຸກປະເພດ.                        |
 | `examples/mock_chaos.rs` | ວຽກສະແດງທັງໝົດ: topology, zero-copy, ຍົກເລີກ, ໄຟ, ບັບເບຍທີ່ໃຊ້ຄອງ, ການຮັບກັບເຊີ ແລະ ໂມງ. |
 
 ## ການໃຊ້ ແລະ ຮາດເທດ
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! ຂັບຕົວຫຼັງ chaos ທີ່ກຳນົດໄດ້ແບບຄົບຖ້ວນໃນແຖບດຽວ: ຖ່າຍເບົ່ງ topology, ນຳ two-phase zero-copy send,
+//! ບັກລະ future ເມື່ອ kernel ຍັງຖື buffer, ຍອມ mock file stream ໄປສູ່ mock socket,
+//! ແຕ່ງ managed receive buffer ແລະ ຫຼຸດ 4KB slot page.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Seed ຂອງເສັ້ນຂໍ້ເສຍທີ່ກຳນົດໄດ້.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Payload ຂອງ zero-copy demo.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Payload ຂອງຂຽນ mock file.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Payload ຂອງຍອມ managed receive.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ເມືອນຊຶ່ງເປັນ nanosecond.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// ຈຳນວນ slot ທີ່ submit ໃນ page shrink demo, ຫຼາຍກວ່າ 4KB page ສອງ.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// ວັດ `fut` ວນ່ງ loop step ຈົນກວ່າ complete.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// ຜຸງ topology 12 CPU, ວົງສອງ ແລະ core placement ເທື່ອໜຶ່ງ.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ເຮັດ two-phase zero-copy send ແລະ ຍອມກັບ buffer ເສັ້ນດຽວ.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // ຂັ້ນໜຶ່ງ: kernel submit `MORE` ແລະ ຖື buffer ໄວ້.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // ຂັ້ນສອງ: `NOTIF` ເຕືອນ future ແລະ ຍອມກັບ buffer ເສັ້ນດຽວ.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// ຕັດ zero-copy future ອອກເມື່ອ kernel ຍັງຖື buffer.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future ໄວມີແລ້ວ, ແຕ່ slot ຍັງຖື buffer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// ຂຽນ mock file, reserve space ແລະ ຍອມ stream ໄປສູ່ mock socket.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// ແຕ່ງ managed receive buffer ແລະ ຖື injection exhaustion ໄວ້.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// ຖອມ slot page ຫຼາຍ, ແລ້ວຍອມ idle page ກັບ allocator.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // ລໍ late complete ທີ່ດຶງຟ້ອງ page ຮອດ ແລະ ຖືກຕັດອອກ.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// ອ່ານ clock ສອງ ແລະ ຂັບຍ້າຍ driver time ດ້ວຍມື.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// ຜຸງ counter ທີ່ chaos engine ສະໝ່ຽກ.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-ວຽກສະແດງທີ່ເຮັດໄດ້ທັງໝົດ ເບິ່ງໄດ້ໃນ [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+ຕົວຢ່າງທີ່ດັ້ງຂຶ້ນໄດ້ໂດຍສົມບູນ ເຫັນ [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## ຮາດເທດ
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: ຍ້ອງຫຼັກ snapshot ຂອງຕົວເລກຄຳນວນ.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: ຈຳນວນ slot ໃນການປະມູນ, ຈຳນວນ page 4KB, ຈຸດເລີ່ມຕົ້ນ generation ແລະ ຈຳນວນ page ທີ່ຮັບກັບແລ້ວ.
 - `tcp_pair` / `uds_pair`: ສ້າງຄູ່ stream endpoints ທີ່ເຊື່ອມຕໍ່ແລ້ວ.
-- `set_direct_supported`: ເລືອກວ່າຈະຮັບການເປີດແບບບໍ່ມີບັບເບີ ຫຼື ບໍ່.
+- `set_direct_io`: ເລືອກວ່າຈະຮັບ open ແບບບໍ່ມີ buffer ຫຼືບໍ່.
 - `take_wake_cnt` / `take_wake_record`: ອ່ານ ແລະ ຕັ້ງສູນລາຍການຕື່ນທີ່ເທິດແບບ local; ສ່ວນຫຼັງຍ້ອງຫຼັກແຮກທີ່ມາສຸດທ້າຍທີ່ຕົກລົງຜ່ານ `wake_from_core` ໃນເທິດເຈົ້າຂອງ.
 - ເຮັດ `Clock`: `now_ns` ເຊື່ອມຕໍ່ໄປຫາໂມງແບບ simulation.
-- ເຮັດ `IoDriver`: `flush_submit` ເລື່ນວົງຈອນທີ່ຈັດຖານ, `submit_wait` ເດີນຂັ້ນໜຶ່ງ, `reclaim_idle` ຮັບກັບ page ທີ່ຫວ່າງລະຫັດ, `local_wake` ຍ້ອງຫຼັກ handle ຕື່ນທີ່ຊີ້ສູນວົງຈອນນີ້.
+- ປະຕິບັດ `IoDriver`: `flush_submit` ຍ້າຍ staging queue, `submit_wait` ຂັບຍ້າຍ virtual step ໜຶ່ງ ແລະ ເປົ່າ `timeout`, `reclaim_idle` ດຶງຟ້ອງ idle page ລ້າ, `local_wake` ຍອມ wake handle ທີ່ຊີ້ loop ນີ້. mock ບໍ່ park ແຖບຈິງ: ເຊື່ອມຕໍ່ ແລະ ໄຟລ໌ສະຖານແມ່ນຂອງ owner thread, ລະຫວ່າງສອງ step ບໍ່ມີແຫຼ່ງນອກທີ່ຈະເຮັດ complete; ຫ່າງ wake ທີ່ມາຈາກຂ້າງນອກ ເຮັດ `unpark` ແຖບ owner ບໍ່ໄດ້, ຕ້ອງ park ຈິງ ຈຶ່ງສັງເກດໄດ້. blocking ຈິງຍັງຈະທຳປ່ວນ determinism ແລະ ເຮັດໃຫ້ Miri ບໍ່ສາມາດກວດສອບໄດ້, ດັ່ງນັ້ນ wait semantics ຕ້ອງໃຫ້ caller ວັດ complete ແລະ ຂັບຍ້າຍອີກຄັ້ງ, ບໍ່ສາມາດເຂົ້າໃຈຕາມ blocking semantics ຂອງ kernel `submit_wait`.
 - ຍັງເຮັດ `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ແລະ `FsDriver`, ນຳຄວາມຕ້ອງການໄຟ ແລະ socket ໄປຈັດຖານໃນລາຍການໃນການປະມູນດຶງດູດດຶນ.
 
 ### ການຕັ້ງຄ່າ chaos ແລະ ຕົວເລກຄຳນວນ
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: ການຕັ້ງຄ່າແບບແຮງ, ສຳເລັດບໍ່ຕາມລຳດັບ 40%, ສົ່ງສັ້ນ 35%, ຊ້ອນສົ່ງສັ້ນ 64 byte, ຈົບ 15%, ຄວາມຊ້າແຈ້ງເຕືອນ 3 ທ້ຽມ, ຊ້າ 30%, ຮັບກັບທຸກ 16 ທ້ຽມ.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ຕັດແທນແຕ່ລະເກນຕາມລຳດັບ.
 
-`ChaosStat` ບັນທຶກຕົວເລກຄຳນວນ: `submit_cnt` ຈຳນວນສົ່ງ, `complete_cnt` ຈຳນວນສຳເລັດ, `reorder_cnt` ຈຳນວນບໍ່ຕາມລຳດັບ, `short_io_cnt` ຈຳນວນສົ່ງສັ້ນ, `enobufs_cnt` ຈຳນວນຈົບ (ທັງ pool ຈົບ ແລະ ຖ່າຍໂອນຈົບລວມເຂົ້າ), `zc_more_cnt` ຈຳນວນສຳເລັດຄັ້ງທຳອິດທີ່ມີ `MORE`, `zc_notif_cnt` ຈຳນວນສຳເລັດແຈ້ງເຕືອນ, `cancel_cnt` ຈຳນວນເມືອງໃນການປະມູນທີ່ຖືກຍ້ອງ, `orphan_drop_cnt` ຈຳນວນ slot ອະທິຍານທີ່ຖືກປ່ຽນຫຼັກ (ທັງ slot ອະທິຍານທີ່ປ່ຽນຫຼັກເມື່ອສຳເລັດ ແລະ endpoint ທີ່ບໍ່ໄດ້ຮັບການຮັບຮອງເມື່ອ drop ລວມເຂົ້າ), `stale_cqe_injected_cnt` ຈຳນວນສຳເລັດຊ້າທີ່ຖ່າຍໂອນ, `stale_cqe_ignored_cnt` ຈຳນວນສຳເລັດຊ້າທີ່ຖືກຍ້ອງ, `reclaim_page_cnt` ຈຳນວນ page ທີ່ຮັບກັບ.
+`ChaosStat` ຫຼັກໄວ້ counter: `submit_cnt` ຈຳນວນ submit, `complete_cnt` ຈຳນວນ complete, `reorder_cnt` ຈຳນວນ ສັບສຸນ, `short_io_cnt` ຈຳນວນ short transfer, `enobufs_cnt` ຈຳນວນ exhaust (pool exhaust ແລະ injection exhaust ຕ້ອງນັບ), `zc_more_cnt` ຈຳນວນ first complete ທີ່ມີ `MORE`, `zc_notif_cnt` ຈຳນວນ notification complete, `cancel_cnt` ຈຳນວນ in-flight task ທີ່ຖືກຕັດອອກ, `orphan_drop_cnt` ຈຳນວນ orphan slot ທີ່ຖືກປ່ອຍ (orphan slot ທີ່ປ່ອຍເວລາ complete ແລະ unowned endpoint ທີ່ປ່ອຍເວລາ drop ໃນ thread ໃດກໍ່ໄດ້ ຕ້ອງນັບ), `stale_cqe_injected_cnt` ຈຳນວນ late complete ທີ່ inject, `stale_cqe_ignored_cnt` ຈຳນວນ late complete ທີ່ຖືກຕັດອອກ, `reclaim_page_cnt` ຈຳນວນ page ທີ່ດຶງຟ້ອງ.
 
-`MOCK_ENOBUFS_MSG` ແມ່ນຂໍ້ຄວາມຄວາມຜິດພາດທີ່ຕິດມາເມື່ອຊ້ອນບໍ່ພຽງພໍ; `is_enobufs` ປຶກສາວ່າຄວາມຜິດພາດແມ່ນຈາກການຊ້ອນນີ້ຫຼືບໍ່, ເງື່ອນໄຂແມ່ນ `OutOfMemory` ແລະ ຂໍ້ຄວາມມີ `ENOBUFS`.
+`is_enobufs` ກວດວ່າ error ແມ່ນ injection exhaust ຫຼືບໍ່: ສຳປະເຟນ `OutOfMemory` ແລະ system code ເທົ່າກັບ injection marker `105`. Error value ຜອນ zero allocation, pool exhaust ແລະ injection exhaust ຍອມ error ເທົ່າກັນ.
 
 ### ຕັ້ງແບບ
 
@@ -429,7 +431,7 @@ fn main() {
 - ປະຕິບັດການບ້ານຄຸມການສ້າງ, ສ້າງແບບ recursive, ລຶບໄຟ, ລຶບບ້ານຫວ່າງ, ປ່ຽນຊື່, sync ບ້ານ ແລະ ເວົ້າເບິ່ງ; ບ້ານຫຼັກບໍ່ສາມາດລຶບ ຫຼື ປ່ຽນຊື່, ປ່ຽນຊື່ບໍ່ສາມາດຍ້າງບ້ານເຂົ້າ subtree ຂອງຕົນເອງ.
 - ເສັ້ນທາງບໍ່ແມ່ນ UTF-8 ທີ່ຖືກຕ້ອງ, ອຸດທາງ overflow address space, ບ້ານບໍ່ຫວ່າງ ແລະ ສະຖານະການອື່ນໆ ສະທ້ອນເປັນ `io::ErrorKind` ທີ່ກົງກັນ.
 
-ຕົວປະສານສຳເກີດ `File` ຂອງ `FsDriver` ເປັນ `MockFile`, ເມທັດລວມມີ `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ແລະ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+ແປະເພດກໍ່ຕໍ່ຂອງ `FsDriver` `File` ແມ່ນ `MockFile`, ວິທີມີ `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ແລະ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` ຂອງ `SendFileDriver` ອ່ານຈາກໄຟ simulation ເຂດທີ່ກຳນົດ ແລ້ວຂຽນເຂົ້າ stream endpoint, ຍ້ອງຫຼັກຈຳນວນ byte ທີ່ຈິງ.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` ຖືກສ້າງໂດຍ `NetDriver::buf_pool_new`, ບັນທຶກ slab ແບບ zero-initialized ຈຳນວນແນ່ນອນ.
 
 - `total_cap` / `buf_len` / `free_cnt`: ຈຳນວນ slab ທັງໝົດ, ຈຳນວນ byte ຕໍ່ slab ແລະ ຈຳນວນຫວ່າງປັດຈຸບັນ.
-- ເອົາ slab ລົ້ມເຫລວ ສະແດງ `ENOBUFS`, ການຊ້ອນບໍ່ພຽງພໍກໍ່ໄປຂອງຄວາມຜິດພາດດຶນຕໍ່.
+- ເກັບ block ແລ້ງລົງ ຜຸງ `ENOBUFS`, injection exhaust ກໍ່ຜຸງ error ເທົ່າກັນ; `buf_acquire` ແລະ managed receive paths ເບຣ່ນ inject counter ເຮັດກັນ, ດັ່ງນັ້ນ UDP managed receive pool exhaust ຈິງໃນ mock ກໍ່ສັງເກດໄດ້.
 - `MockManagedBuf` ແມ່ນ slab ທີ່ໃຊ້ຄອງ: `as_slice` ຍ້ອງຫຼັກ prefix ທີ່ initialize ແລ້ວ, `cap` ຍ້ອງຫຼັກຂະໜາດ slab ທັງໝົດ, ເຮັດ `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ແລະ `SetLen`; ເມື່ອ drop ຈະຄຸ້ມ slab ກັບ pool.
 
-`MockSock` ແມ່ນ handle socket ທີ່ລົງທະບຽນຢູ່ driver. `MockUnboundSock` ແມ່ນ handle ທີ່ driver ເປີດ ແຕ່ຍັງບໍ່ຍ້ອງຫຼັກໃຫ້ວົງຈອນເຫດການ; `sock_adopt` ກວດ driver ແລະ ເທິດເຈົ້າຂອງ, handle ຈາກນອກ ສະແດງ `Unsupported`; handle ທີ່ accept ແລ້ວ ແຕ່ບໍ່ໄດ້ຮັບການຮັບຮອງ ຈະລົງທະບຽນເມື່ອເທິດເຈົ້າຂອງ drop, driver ຂັ້ນຕໍ່ໄປຈະປ່ຽນຫຼັກ endpoint.
+`MockSock` ແມ່ນ socket handle ທີ່ດັງຂຶ້ນໃນ driver. `MockUnboundSock` ແມ່ນ handle ທີ່ driver open ແຕ່ຍັງບໍ່ຍອມ event loop; `sock_adopt` ກວດ driver ແລະ owner thread, ຕາຍ handle ຜຸງ `Unsupported`; ຕາຍ handle ທີ່ accept ແລ້ວແຕ່ບໍ່ adopt ບໍ່ວ່າໃນ thread ນີ້ ຫຼື thread ອື່ນ drop, ຈະຂຽນ endpoint number ໃສ່ shared release queue ຂອງ driver, ໃຫ້ driver ຄັ້ງນຳປ່ອຍ, ເປີດປະຕິບັດຕາມ `UnboundSock` ເຮັດ `Send` ແລະ linear ownership contract.
 
 ເມທັດຂອງ `NetDriver` ມີ `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ແລະ `sock_close`, ເມທັດສອງທີ່ຮັບເອົາ socket ຈາກ std library ຍ້ອງຫຼັກ `Unsupported`.
 
 `TcpDriver` ປຸກປາມ `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ແລະ `tcp_shutdown`; `tcp_connect_with` ເຊື່ອມຕໍ່ກ່ອນ ແລ້ວຈຶ່ງສົ່ງບັບເບຍ.
 
-`UdpDriver` ປຸກປາມ `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ແລະ `udp_send_gso`, ຍັງມີ non-blocking `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ແລະ `try_send_gso`. payload ແຍກສ່ວນເດີມເປັນ 1472 byte, port ບໍ່ຄົງທີ່ຂອງ datagram ແບ່ງຈາກ 50000.
+`UdpDriver` ໃຫ້ `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ແລະ `udp_send_gso`, ອີກທັງ non-blocking `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ແລະ `try_send_gso`. `udp_recv_meta_from` ແລະ batch path ຮີບ metadata ເຮັດກັນ: `len` ບໍ່ຜ່ານ receive buffer capacity, `truncated` ສັນຍານວ່າ datagram ຖືກຕັດ, segment size ແລະ ECN bit ຫຼັກໄວ້ເດີມ; default `udp_recv_managed_from` ຜ່ານ `buf_acquire` ເກັບ block, ເບຣ່ນ managed block injection exhaust ເຮັດກັນ. Default segment payload ເປັນ 1472 bytes, datagram temp port ຕັ້ງຈາກ 50000.
 
 `UdsDriver` ປຸກປາມ `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ແລະ `uds_shutdown`; ຕາຕະລາງ listen ທາງເສັ້ນທາງພັນແນ່ວ່າເສັ້ນທາງດຶນ bind ໄດ້ຄັ້ງດຶນ, ລະບຸທີ່ປັດຈຸບັນໃຊ້ unaddressed address ສະທ້ອນ.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` ແລະ `ExtChaosStat`: ເຊື່ອມຕໍ່ການເຫມາະຂອງການຟັງດິເຣັກຕໍຣີ (`watch_overflow_pct`), ການຈັດຮຽນງາມຂັ້ນຕອນ (`watch_reorder_pct`), ການຊື່ນຂອງລອກບາຍັດ (`lock_conflict_pct`), ຂີດເນື້ອທີ່ quota ຂອງ UDS handle (`handle_quota_cap`) ແລະ ການຕັດສັນຍານຄວບຄຸມ (`cmsg_trunc_pct`).
 - ອະດີຕະພາບ: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, ລິ້ນຖືມ່າຍ, ລິ້ນຫຼາ, ລອກຂະໜາດ, ເວລາສະແດງ ແລະ ການອ່ານຂຽນ vector), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ແລະ `TtyDriver`, ທັງໝົດຮັກສາ single-core ບໍ່ມີການເອີ້ດລະບົບ ແລະ ປັບໃຫ້ເໝາະກັບ Miri ການກວດສອບເຂັ້ມງວດ.
+
+## ລາຍລະອຽດການວັດແທກປະສິດທິພາບ
+
+${ ./bench/detail.md }

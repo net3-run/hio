@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Deterministická chaosová backend hio, která pro jednojádrovou eventovou smyčku poskytuje reprodukovatelnou injektaci závad, čistě paměťový souborový systém i síť a ručně posouvatelné hodiny. Odesílání, dokončení, zrušení i uvolnění dokončovacích operací umísťuje do jediné testovací smyčky, takže cesty zero-copy, půjčení bufferů a uvolnění stránek lze opakovaně ověřovat bez skutečného jádra.
+Deterministický chaos backend hio pro událostní smyčku jednoho jádra poskytuje reprodukovatelné vpravování poruch, čistě paměťový souborový systém a síť a ručně posouvané hodiny. Podání, dokončení, zrušení a zotavení dokončovacích operací se odehrává ve stejné testovací smyčce, což umožňuje opakovaně ověřovat cesty zero-copy, zapůjčování bufferů a zotavení stránek bez skutečného jádra.
+
+## Hodnocení výkonu
+
+${ ./bench.md }
 
 ## Hlavní vlastnosti
 
 - Injekce závad na jediném jádru: všechny operace se frontují v ovladači na jednom vlákně; podle seedu se injektují dokončení v nepořadí, zkrácené přenosy, vyčerpání spravovaných bufferů a opožděná dokončení.
 - Paggovaná tabulka slotů: `PagedSlab` ve 4 KB stránkách hostí 64 in-flight slotů; zcela prázdné stránky se uvolňují podle hladiny exponenciálně posunuté střední při pravidelném či ručním uvolňování; uvolnění posunuje `gen_floor`, takže opožděné dokončení nenasadí recyklovaný slot.
-- Dvfázové zero-copy: `tcp_send_zc` nejprve přijme dokončení s příznakem `MORE`, buffer je stále držen jádrem; až následně `NOTIF` probudí úlohu a vrátí tentýž blok. Při zahození úlohy token `ManuallyDrop` ponechá vlastnictví ve slotu, uvolnění nastane až po doručení oznámení.
-- Čistě paměťový backend: `MockFs` ukládá strom katalogů a obsah souborů, `MockNet` propojuje streamové konce přes bytový prstenec; datagramy podporují dávkové odesílání i přijímání, segmentační offload a bit explicitní kongestní notifikace.
+- Dvoufázové zero-copy: `tcp_send_zc` nejprve přijme dokončení s `MORE`, buffer je stále držán jádrem, teprve `NOTIF` probudí úlohu a vrátí stejný block; když je úloha zahodena, token `hio_slab::RawGuard` nechá vlastnictví ve slotu, uvolnění nastane až po příjmu oznámení.
+- Srovnání funkcí: `cap()` deklaruje pouze schopnosti skutečné implementace, paměťová síť nemá jádrový TLS deskriptor, proto je `ktls` nepravdivé.
+- Čistě paměťový backend: `MockFs` ukládá strom adresářů a obsah souborů, `MockNet` propojuje tokové koncové body bajtovým kroužkem, datagramy podporují hromadné odesílání a příjem, offload segmentace, odesílání s navázaným spojením (`udp_send_connected`/`try_send_connected`), TTL a bit ECN.
 - Signálová injekce v paměti: `SignalState` pomocí volného seznamu slotů udržuje naslouchání `MockSignal`, `inject_signal` a `inject_signal_err` podle signálové bitmapy zapamatují doručení i poruchy, mezi po sobě jdoucím `await` se neztrácejí žádné události, není potřeba systémových volání ani atomárních instrukcí.
 - Ruční hodiny: `MockClock` nečte systémový čas; posouvá se krok za krokem testovací smyčkou, ovladač posune pevně o jeden milisekundu na každý krok.
 - Reprodukovatelnost podle seedu: stejný seed `ChaosCfg` generuje tutéž posloupnost závad; počítadla i změny slotových stránek lze porovnávat krok za krokem.
@@ -19,23 +22,22 @@ Deterministická chaosová backend hio, která pro jednojádrovou eventovou smy�
 | Soubor                   | Obsah                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Exporty modulů; veřejné rozhraní se importuje z kořene balíčku.                                       |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` a náhodný proud.                            |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` a náhodné proudy.                              |
 | `src/clock.rs`           | `MockClock` a konstanta nanosekund na milisekundu.                                                    |
 | `src/wake.rs`            | `MockWake`, vláknomístní registrace probuzení a číslo ovladače.                                       |
 | `src/signal.rs`          | `SignalState`, `MockSignal` a volný seznam signálových slotů.                                |
 | `src/topo.rs`            | `MockTopo` a pevné uspořádání 12 procesorů.                                                           |
 | `src/fs.rs`              | `MockFs` čistě paměťový strom katalogů a `MockFile` popisovače.                                       |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` a `MockUnboundSock`.                           |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, fronty operací a různé asynchronní úlohy.                               |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, fronty operací a různé asynchronní úlohy.                        |
 | `examples/mock_chaos.rs` | Kompletní ukázka: topologie, zero-copy, zrušení, soubory, půjčené buffery, uvolnění stránek a hodiny. |
 
 ## Použití a rozhraní
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Řízení deterministického chaos backendu na jediném vláknu: průzkum simulační topologie, dvoufázové zero-copy odesílání,
+//! zrušení future, zatímco jádro stále drží buffer, proudové posílání simulačního souboru do simulačního socketu,
+//! zapůjčení spravovaného přijímacího bufferu a změnění 4KB slotových stránek.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Semeno pro reprodukovatelný proud poruch.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Zátěž pro ukázku zero-copy.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Zátěž pro zápis do simulačního souboru.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Zátěž pro vložení do spravovaného příjmu.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Počet nanosekund jednoho simulačního milisekundy.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Počet odeslaných slotů v ukázce změnění stránek, přesahuje dvě 4KB stránky.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Překlikává `fut` mezi kroky smyčky, dokud nedojde ke dokončení.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Vypíše topologii 12 CPU a dvou uzlů a jedno umístění jádra.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Provede dvoufázové zero-copy odeslání a vrátí stejný buffer.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // První fáze: jádro dodá `MORE` a buffer ponechá.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Druhá fáze: `NOTIF` probudí future a vrátí stejný buffer.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Zahodí zero-copy future, zatímco jádro stále drží buffer.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future již neexistuje, ale slot stále drží buffer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Zapis do simulačního souboru, rezervace prostoru a proudové poslaní do simulačního socketu.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Zapůjčí spravovaný přijímací buffer a toleruje vpravené vyčerpání.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Zaplní několik slotových stránek a vrátí volné stránky alokátoru.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Čeká na pozdní dokončení zotavených stránek, které bude zahodeno.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Načte dvě hodiny a ručně posune čas řidiče.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Vypíše počítadla shromážděná chaos engine.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Kompletní spustitelnou ukázku najdete v [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Úplnou spustitelnou ukázku viz [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Rozhraní
 
@@ -368,10 +370,10 @@ Kompletní spustitelnou ukázku najdete v [examples/mock_chaos.rs](../../example
 - `chaos_stat`: získá snímek počítadel.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: počet in-flight slotů, počet 4 KB stránek, dolní hranice generace a kumulativní počet uvolněných stránek.
 - `tcp_pair` / `uds_pair`: vytvoří pár připojených streamových konců.
-- `set_direct_supported`: určuje, zda se přijímá přímé (nebufferované) otevírání.
+- `set_direct_io`: určuje, zda se přijímá otevření bez bufferu.
 - `take_wake_cnt` / `take_wake_record`: přečte a vynuluje místní záznam probuzení; druhý vrací i poslední zdrojové jádro zaregistrované v majitelském vlákně přes `wake_from_core`.
 - Implementuje `Clock`: `now_ns` předává simulovaným hodinám.
-- Implementuje `IoDriver`: `flush_submit` přesune dočasné fronty, `submit_wait` posune o krok, `reclaim_idle` okamžitě uvolní volné stránky, `local_wake` vrátí úchyt probuzení směřující do této smyčky.
+- Implementace `IoDriver`: `flush_submit` přesouvá dočasnou frontu, `submit_wait` posune jen jeden virtuální krok a ignoruje `timeout`, `reclaim_idle` ihned zotaví volné stránky, `local_wake` vrátí úchyt wake směřující k této smyčce. Mock neparkuje skutečná vlákna: síťový i souborový stav patří vláknu vlastníka, mezi dvěma kroky není externí zdroj, který by operaci dokončil; vzdálené wake jen `unpark` vlákno vlastníka, k observaci je nutné skutečné parkování. Skutečné zablokování by navíc rozbili determinismus a znemožnily Miri inspekci, proto sémantika čekání vyžaduje od volajícího překlikávání dokončení a další posouvání, nelze ji chápat jako blokovací sémantiku jádrového `submit_wait`.
 - Zároveň implementuje `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` a `FsDriver`; požadavky na soubory i sokety se frontují do stejného in-flight seznamu.
 
 ### Chaosová konfigurace a počítadla
@@ -390,9 +392,9 @@ Kompletní spustitelnou ukázku najdete v [examples/mock_chaos.rs](../../example
 - `stress`: intenzivní konfigurace – nepořadí 40 %, zkrácené přenosy 35 %, limit zkrácených 64 B, vyčerpání 15 %, opoždění oznámení 3 údery, opožděná dokončení 30 %, uvolnění každých 16 úderů.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: průchodné přepsání příslušných polí.
 
-`ChaosStat` uchovává počítadla: `submit_cnt` počet odeslání, `complete_cnt` počet dokončení, `reorder_cnt` počet dokončení v nepořadí, `short_io_cnt` počet zkrácených přenosů, `enobufs_cnt` počet vyčerpání (zahrnuje vyčerpání poolu i injectované vyčerpání), `zc_more_cnt` počet prvních dokončení s `MORE`, `zc_notif_cnt` počet dokončení oznámení, `cancel_cnt` počet zahozených in-flight úloh, `orphan_drop_cnt` počet uvolněných sirotčích slotů (zahrnuje sirotčí sloty uvolněné při dokončení i neosvojené konce uvolněné při destrucci), `stale_cqe_injected_cnt` počet injectovaných opožděných dokončení, `stale_cqe_ignored_cnt` počet zahozených opožděných dokončení, `reclaim_page_cnt` počet uvolněných stránek.
+`ChaosStat` ukládá počítadla: `submit_cnt` počet odeslání, `complete_cnt` počet dokončení, `reorder_cnt` počet přestavování, `short_io_cnt` počet krátkých přenosů, `enobufs_cnt` počet vyčerpání (připočítá se vyčerpání poolu i injektované vyčerpání), `zc_more_cnt` počet prvních dokončení s `MORE`, `zc_notif_cnt` počet oznámených dokončení, `cancel_cnt` počet zahoditých úloh v letu, `orphan_drop_cnt` počet uvolněných sirotčích slotů (připočítají se sirotčí sloty uvolněné při dokončení i neosvojené koncové body uvolněné při destrukci v libovolném vláknu), `stale_cqe_injected_cnt` počet injektovaných pozdních dokončení, `stale_cqe_ignored_cnt` počet zahoditých pozdních dokončení, `reclaim_page_cnt` počet zotavených stránek.
 
-`MOCK_ENOBUFS_MSG` je chybová zpráva přenášená při injectovaném vyčerpání; `is_enobufs` určí, zda chyba pochází z této injekce – podmínka je `OutOfMemory` a zpráva obsahuje `ENOBUFS`.
+`is_enobufs` určuje, zda je chyba injektované vyčerpání: klasifikována jako `OutOfMemory` a systémový kód se rovná injektované značce `105`. Hodnota chyby je nulové alokace, vyčerpání poolu i injektované vyčerpání vrací stejnou chybu.
 
 ### Topologie
 
@@ -429,7 +431,7 @@ Kompletní spustitelnou ukázku najdete v [examples/mock_chaos.rs](../../example
 - Adresářové operace pokrývají vytvoření, rekurzivní vytvoření, smazání souboru, smazání prázdného adresáře, přejmenování, synchronizaci adresáře a výpis; kořenový adresář nelze smazat ani přejmenovat, přejmenováním nelze přesunout adresář do vlastní podstromu.
 - Neplatný UTF-8 v cestě, překročení adresového prostoru, neprázdný adresář atd. se mapují na odpovídající `io::ErrorKind`.
 
-Asociační typ `File` u `FsDriver` je `MockFile`; metody zahrnují `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` a `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Asociační typ `File` u `FsDriver` je `MockFile`, metody zahrnují `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` a `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` v `SendFileDriver` přečte zadaný rozsah z mock souboru a zapíše ho do streamového konce; vrací skutečný počet přenesených bytů.
 
@@ -438,16 +440,16 @@ Asociační typ `File` u `FsDriver` je `MockFile`; metody zahrnují `direct_supp
 `MockBufPool` vytvoří `NetDriver::buf_pool_new`, uchovává pevný počet nulově inicializovaných bloků.
 
 - `total_cap` / `buf_len` / `free_cnt`: celkový počet bloků, počet bytů na blok a aktuální počet volných.
-- Neúspěšné vyzdění bloku hlásí `ENOBUFS`; injectované vyčerpání vede ke stejné chybě.
+- Neúspěšné získání bloku hlásí `ENOBUFS`, injektované vyčerpání končí stejnou chybou; `buf_acquire` a jednotlivé spravované příjmové cesty sdílejí stejný injektovaný počítadlový, proto vyčerpání poolu u spravovaného UDP příjmu je v mocku stejně viditelné.
 - `MockManagedBuf` je půjčený blok: `as_slice` vrací inicializovanou předponu, `cap` celkovou kapacitu bloku; implementuje `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` a `SetLen`; při destrucci vrátí blok do poolu.
 
-`MockSock` je soketový popisovač registrovaný v ovladači. `MockUnboundSock` je popisovač otevřený ovladačem, ale ještě neodevzdán eventové smyčce; `sock_adopt` ověří ovladač a majitelské vlákno, cizí popisovač hlásí `Unsupported`; přijatý, ale neosvojený popisovač se registruje při destrucci majitelského vlákna, ovladač pak v dalším kroku konec uvolní.
+`MockSock` je socket úchyt registrovaný u řidiče. `MockUnboundSock` je úchyt otevřený řidičem, ale ještě nepředaný událostní smyčce; `sock_adopt` ověří řidiče a vlákno vlastníka, cizí úchyt hlásí `Unsupported`; přijaté, ale neosvojené úchyty jsou při destrukci ať už v tomto či jiném vláknu zapíšou číslo koncového bodu do sdílené uvolňovací fronty řidiče, který ho uvolní při dalším kroku, v souladu se smlouvou `Send` a lineárního vlastnictví `UnboundSock`.
 
 Metody `NetDriver` zahrnují `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` a `sock_close`; dvě metody pro přejímání soketů ze standardní knihovny vrací `Unsupported`.
 
 `TcpDriver` pokrývá `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` a `tcp_shutdown`; `tcp_connect_with` nejprve připojí a následně odešle buffer.
 
-`UdpDriver` pokrývá `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` a `udp_send_gso`, navíc neblokující `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` a `try_send_gso`. Výchozí segmentační payload je 1472 B, dočasné porty datagramů se přidělují od 50000.
+`UdpDriver` pokrývá `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` a `udp_send_gso`, dále neblokující `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` a `try_send_gso`. `udp_recv_meta_from` a hromadné cesty hlásí stejná metadata: `len` nepřesahuje kapacitu přijímacího bufferu, `truncated` označí střižený datagram, velikost segmentu a ECN bit zůstanou zachovány; výchozí `udp_recv_managed_from` získá blok přes `buf_acquire` a sdílí injektaci vyčerpání s ostatními spravovanými získáními bloků. Výchozí segmentovaná zátěž je 1472 bajtů, dočasné datagramové porty se přidělují od 50000.
 
 `UdsDriver` pokrývá `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` a `uds_shutdown`; tabulka posluchačů cest zajišťuje, že stejná cesta se váže pouze jednou; lokální adresa se vyjadřuje nezadanou adresou.
 
@@ -455,3 +457,7 @@ Metody `NetDriver` zahrnují `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `so
 
 - `ExtChaosCfg` a `ExtChaosStat`: příslušně injektují přeplnění naslouchání adresářů (`watch_overflow_pct`), zaměšení pořadí (`watch_reorder_pct`), kolize bytových zámků (`lock_conflict_pct`), strop kvóty UDS úchytů (`handle_quota_cap`) a truncaci řídicích zpráv (`cmsg_trunc_pct`).
 - Smlouvy o pokrytí: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, tvrdé odkazy, symbolické odkazy, rozsahové zámky, časová razítka a vektorové čtení/zápis), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` a `TtyDriver`, vše zůstává jednojádrové bez systémových volání a je kompatibilní s přísnými kontrolami Miri.
+
+## Detail hodnocení výkonu
+
+${ ./bench/detail.md }

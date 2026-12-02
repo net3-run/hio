@@ -14,6 +14,10 @@
 
 לכל פרמטר מסלול יש סביב־חיים עצמאי. מסלול מקומי בעל סביב־חיים קצר ניתן להעברה ישירה לכל פעולה, ללא הארכת ההשאלה מה־driver.
 
+## בדיקת ביצועים
+
+${ ./bench.md }
+
 ## מאפיינים מרכזיים
 
 - ה־driver הוא ההקשר: `OpenOpt::new(driver)` זוכר את ה־driver ו־`open` מחזיר ישירות `File`; `File` מִיֵּשׂם גם את `AsyncReadAtRent`, `AsyncWriteAtRent` וגם את `AsDriverFile`; קריאה לפי הסטה אינה מזזית את הסמן, וקוראים רבים יכולים לשתף ידית אחת.
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### פעולות חופשיות
 
 `read` קורא את הקובץ כולו, `write` כותב מחדש את הקובץ כולו, `metadata` קורא מטא־נתונים של המסלול; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` ו־`read_dir` תואמים לפעולות תיקיות באותו שם; `list_file_li` רומז רק את שמות הקבצים הרגילים תחת התיקיה.
+
+## פירוט בדיקת הביצועים
+
+${ ./bench/detail.md }

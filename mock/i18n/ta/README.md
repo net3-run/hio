@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio இன் தீர்மானமான விலகல் பின்னணி; ஒற்றை-கருவி நிகழ்வு வளையத்திற்கு மீள்வோக்கக்கூடிய பிழை-செலுத்துதல், தூய நினைவடிவில் கோப்பு-அமைப்பு மற்றும் வலைப்பின்னல், மேலும் கைமுறையாக நகர்த்தப்படும் கடிகாரம் ஆகியவற்றை வழங்குகிறது. முடிவூட்டுதல்-வகை செயல்களின் சமர்ப்பிப்பு, முடிவு, ரத்துசெய்தல், மீட்பு ஆகியவற்றை ஒரே சோதனை-வளையத்தில் வைக்க, சுழி-நகர்வு, குவிப்பு வாடகை, பக்க மீட்பு போன்ற பாதைகளை உண்மையான கருவியின்றி மீள்வோக்கமாக சோதிக்க இடமளிக்கிறது.
+hio-வின் தீர்மானிக்கக்கூடிய chaos பின்முனை, ஒற்றை-கோர் event loop-க்கு மீள்செயல்படுத்தக்கூடிய fault injection, தூய in-memory filesystem மற்றும் network, மேலும் manual-ஆக நகர்த்தப்படும் clock ஆகியவற்றை வழங்குகிறது. இது completion-type operations-இன் submit, complete, cancel, reclaim ஆகியவற்றை ஒரே test loop-ல் இணைக்கிறது; zero-copy, buffer rental, page reclaim ஆகிய பாதைகளை உண்மையான kernel இல்லாமல் மீண்டும் மீண்டும் verify செய்ய இது அனுமதிக்கிறது.
+
+## செயல்திறன் மதிப்பீடு
+
+${ ./bench.md }
 
 ## முக்கியமான சிறப்புகள்
 
 - ஒற்றை-கருவி பிழை செலுத்துதல்: அனைத்து செயல்களும் ஒரே கர்ணத்தின் இயக்கியில் வரிசைபடுத்தப்படுகின்றன; விதை அடிப்படையில் ஒழுங்கு-செய்யாத முடிவுகள், குறுகிய பரிமாற்றங்கள், மேலாளர்-குவிப்பு நிரப்பமின்மை, தாமதமான முடிவுகள் செலுத்தப்படுகின்றன.
 - பக்க-பிரிவு பள்ள அட்டவணை: `PagedSlab` 4KB பக்கத்தில் 64 இயங்கு-பள்ளங்களை உள்ளடக்கி; முழுமையாக காலியான பக்கங்கள் அடுக்குத்தொகை-சராசரி-கண்ணி (EWMA) அடிப்படையில் சுழி-மீட்பு அல்லது கைமுறை மீட்பு நிகழும்போது விடுவிக்கப்படுகின்றன; மீட்பு `gen_floor` ஐ உயர்த்தி, தாமதமான முடிவுகள் மீள்பயன்படுத்தப்பட்ட பள்ளத்தை எட்டாது.
-- இரண்டு-படி சுழி-நகர்வு: `tcp_send_zc` முதலில் `MORE` உடைய முடிவைப் பெறுகிறது, குவிப்பு என்னும்போது கருவியால் கைப்படுத்தப்பட்டிருக்கிறது; பிறகு `NOTIF` முழுத்தொடர்பை எழுப்பி அதே குவிப்பை மீட்டெடுத்துத் தருகிறது; முழுத்தொடர்பு கைவிடப்படும்போது, `ManuallyDrop` அங்கீகாரம் சொந்தத்தைப் பள்ளத்தில் வைத்துவிடுகிறது, அறிவிப்பு வந்தால் மட்டுமே விடுவிக்கப்படுகிறது.
-- தூய நினைவடிவில் பின்னணி: `MockFs` கோப்புறை-மரம் மற்றும் கோப்பு உள்ளடக்கத்தைச் சேமிக்கிறது, `MockNet` புள்ளி-வளையத்தால் புள்ளி-முனைகளை இணைக்கிறது; புள்ளி-அட்டவணைகள் கூட்டுப் பெற-அனுப்பல், பிரிவு-தள்ளல், தெளிவான குறுக்கல்-அறிவிப்பு நிலைக்கு ஆதரவு தருகிறது.
+- இரு-நிலை zero-copy: `tcp_send_zc` முதலில் `MORE` கொண்ட completion-ஐ பெறுகிறது, buffer இன்னும் kernel-இல் உள்ளது; பின்னர் `NOTIF` தான் task-ஐ wake செய்து அதே block-ஐ திருப்பித் தருகிறது. task தள்ளுபடி செய்யப்படும்போது, `hio_slab::RawGuard` token ownership-ஐ slot-இல் வைத்திருக்கிறது; notification வந்தால் மட்டுமே release செய்யப்படுகிறது.
+- Capability alignment: `cap()` உண்மையான implementation-இன் capabilities மட்டுமே அறிவிக்கிறது; in-memory network-இல் kernel TLS descriptor இல்லை, எனவே `ktls` false.
+- தூய in-memory பின்முனை: `MockFs` directory tree மற்றும் file content-ஐ சேமிக்கிறது; `MockNet` byte ring மூலம் stream endpoints-ஐ இணைக்கிறது; datagram batch send/recv, segmentation offload, connected send (`udp_send_connected`/`try_send_connected`), TTL மற்றும் explicit congestion notification bit ஆகியவற்றை ஆதரிக்கிறது.
 - நினைவு-நிலை சிக்னல் செலுத்தல்: `SignalState` ஸ்லாட் இலவசப் பட்டியல் மூலம் `MockSignal` கண்காணிப்பை பராமரிக்கிறது; `inject_signal` மற்றும் `inject_signal_err` சிக்னல் பிட்மேப் அடிப்படையில் லாட்ச் செய்தல் மற்றும் தவறுகளைச் செயல்படுத்துகின்றன; தொடர் `await` களுக்கிடையே நிகழ்வு இழப்பு இல்லை; அமைப்பு அழைப்புகளும் அணு நேரடியுமே தேவையில்லை.
 - கைமுறை கடிகாரம்: `MockClock` இயக்க-அமைப்பு நேரத்தைப் படிக்காது, சோதனை வளையம் படிவாரி நகர்த்துகிறது; இயக்கி ஒவ்வொரு படியும் நிலையான ஒரு மில்லிவினாடி நகர்கிறது.
 - விதை மீள்வோக்கம்: ஒரே `ChaosCfg` விதை ஒரே பிழை-வரிசையை உருவாக்கும்; எண்ணிக்கைகள் மற்றும் பள்ள-பக்க மாற்றங்கள் முன்னோக்கியாக ஒப்பிட முடியும்.
@@ -19,23 +22,22 @@ hio இன் தீர்மானமான விலகல் பின்ன�
 | கோப்பு                   | உள்ளடக்கம்                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | தொகுதி ஏற்றுமதி, பொதுமை இடைமுகங்கள் அனைத்தும் தொகுதி வேருடைய உள்ளீடுகள்.                       |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` மற்றும் விரும்பி-வளையம்.             |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` மற்றும் random stream.                              |
 | `src/clock.rs`           | `MockClock` மற்றும் ஒவ்வொரு மில்லிவினாடிக்கு நானோ வினாடி மாறிலி.                               |
 | `src/wake.rs`            | `MockWake`, கர்ண-உள்ளூர் எழுப்புதல் பதிவு மற்றும் இயக்க எண்.                                   |
 | `src/signal.rs`          | `SignalState`, `MockSignal` மற்றும் சிக்னல் ஸ்லாட் இலவசப் பட்டியல்.                                |
 | `src/topo.rs`            | `MockTopo` மற்றும் நிலையான 12 கருவி அமைப்பு.                                                   |
 | `src/fs.rs`              | `MockFs` தூய நினைவடிவில் கோப்புறை-மரம் மற்றும் `MockFile` கைப்பிடி.                            |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` மற்றும் `MockUnboundSock`.              |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, செயல்-வரிசை மற்றும் பல்வகை இயங்குதல்-செயல்கள்.                   |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operation queue மற்றும் பல்வேறு async tasks.                        |
 | `examples/mock_chaos.rs` | முழுமையான விளக்கம்: வடிவம், சுழி-நகர்வு, ரத்து, கோப்பு, வாடகை-குவிப்பு, பக்க மீட்பு, கடிகாரம். |
 
 ## பயன்பாடு மற்றும் இடைமுகம்
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! single-thread-இல் deterministic chaos பின்முனையை drive செய்கிறது: mock topology-ஐ probe செய்கிறது, two-phase zero-copy send பயன்படுத்துகிறது,
+//! kernel இன்னும் buffer-ஐ hold செய்து கொண்டிருக்கும்போது future-ஐ cancel செய்கிறது, mock file-ஐ mock socket-க்கு stream செய்கிறது,
+//! managed receive buffer-ஐ lease செய்து 4KB slot page-ஐ shrink செய்கிறது.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Reproducible fault stream-இன் seed.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Zero-copy demo-இன் payload.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Mock file-க்கு write செய்யப்படும் payload.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Managed receive-க்கு send செய்யப்படும் payload.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ஒரு mock millisecond-இன் nanoseconds.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Page shrink demo-இல் commit செய்யப்படும் slot count, இரண்டு 4KB pages-ஐ விட அதிகம்.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// loop step-இன் இடையே `fut`-ஐ poll செய்கிறது, முடிவரை.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU, 2 nodes topology மற்றும் ஒரு core placement-ஐ print செய்கிறது.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Two-phase zero-copy send-ஐ execute செய்து அதே buffer block-ஐ திருப்பித் தருகிறது.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Phase 1: kernel `MORE`-ஐ submit செய்து buffer-ஐ hold செய்கிறது.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Phase 2: `NOTIF` future-ஐ wake செய்து அதே buffer block-ஐ திருப்பித் தருகிறது.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Kernel இன்னும் buffer-ஐ hold செய்து கொண்டிருக்கும்போது zero-copy future-ஐ drop செய்கிறது.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future இல்லை, ஆனால் slot இன்னும் buffer-ஐ hold செய்கிறது.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Mock file-க்கு write, space reserve, அதை mock socket-க்கு stream செய்கிறது.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Managed receive buffer-ஐ lease செய்து injected exhaustion-ஐ tolerate செய்கிறது.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// சில slot pages-ஐ fill செய்து, idle page-ஐ allocator-க்கு திருப்பித் தருகிறது.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Reclaim page-இன் late completion வந்து drop செய்யப்படும் வரை காத்திருக்கிறது.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// இரண்டு clock-களை read செய்து driver time-ஐ manually advance செய்கிறது.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Chaos engine குவிக்கின்ற counters-ஐ print செய்கிறது.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-முழுமையான இயக்கக்கூடிய விளக்கம் [examples/mock_chaos.rs](../../examples/mock_chaos.rs) இல் காண்க.
+முழுமையான runnable demo [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs)-ஐ காண்க.
 
 ## இடைமுகம்
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: எண்ணிக்கைகள் நகல்களைப் பெற.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: இயங்கு பள்ள எண்ணிக்கை, 4KB பக்க எண்ணிக்கை, ஊர்வளக் கீழ்க்கோடு, பரிமாண மீட்ட பக்க எண்ணிக்கை.
 - `tcp_pair` / `uds_pair`: இணைக்கப்பட்ட புள்ளி-முனை இரட்டையை உருவாக்க.
-- `set_direct_supported`: குவிப்பு-இல்லா திறப்பை ஏற்க இரண்டு விருப்பங்களில் ஒன்றைத் தேர்ந்தெடு.
+- `set_direct_io`: buffered-இல்லாத open-ஐ ஏற்க வேண்டுமா என்பதை தேர்வு செய்கிறது.
 - `take_wake_cnt` / `take_wake_record`: உள்ளூர் எழுப்புதல் பதிவுகளைப் படித்துப் பூஜ்ஜியம்; பின்னி மீதமுள்ள சமீபகால சொந்த-கர்ணத்தில் `wake_from_core` வழியாக பதிவு செய்த வரும் கருவியையும் திருப்பித் தரும்.
 - `Clock` ஐ செயல்படுத்துகிறது: `now_ns` மாதிரி கடிகாரத்திற்கு முன்னோக்கிச் செலுத்துகிறது.
-- `IoDriver` ஐ செயல்படுத்துகிறது: `flush_submit` இடைநிறுத்தப்பட்ட வரிசையை நகர்த்துகிறது, `submit_wait` ஒரு படியை நகர்த்துகிறது, `reclaim_idle` உடனுக்குடன் மூடப்பட்ட பக்கங்களை மீட்கிறது, `local_wake` இந்த வளையத்தைச் சுட்டும் எழுப்புதல் கைப்படியைத் திருப்பித் தரும்.
+- `IoDriver` implement செய்கிறது: `flush_submit` staged queue-ஐ move செய்கிறது, `submit_wait` ஒரு virtual step மட்டுமே advance செய்து `timeout`-ஐ ignore செய்கிறது, `reclaim_idle` idle pages-ஐ உடனடியாக reclaim செய்கிறது, `local_wake` இந்த loop-ஐக் குறிக்கும் wake handle-ஐ return செய்கிறது. mock உண்மையான thread-ஐ park செய்வதில்லை: network மற்றும் file state-கள் owner thread-உடையவை; இரண்டு steps இடையே operations-ஐ complete செய்யக்கூடிய external source இல்லை; remote wake owner thread-ஐ `unpark` செய்வதோடே முடிகிறது, observe செய்ய உண்மையாக park செய்தால்தான் முடியும். உண்மையான blocking determinism-ஐ சிதைத்து Miri check செய்ய முடியாமல் வைத்திருக்கும்; எனவே wait semantics caller poll செய்து மீண்டும் advance செய்ய வேண்டும், kernel `submit_wait`-இன் blocking semantics-ஆக கருதக்கூடாது.
 - அதே சமயம் `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` மற்றும் `FsDriver` ஐ செயல்படுத்துகிறது, கோப்பு மற்றும் சாக்கெட் கோரிக்கைகளை ஒரே இயங்கு-பட்டியலில் வரிசைப்படுத்துகிறது.
 
 ### விலகல் அமைப்பு மற்றும் எண்ணிக்கைகள்
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: உயர்-மறுதாக்கம் அமைப்பு, ஒழுங்கு-செய்யாமை 40%, குறுகிய பரிமாற்றம் 35%, குறுகிய-பரிமாற்ற வரம்பு 64 துண்மி, நிரப்பமின்மை 15%, அறிவிப்பு தாமதம் 3 படிகள், தாமதம் 30%, 16 படிகளில் ஒரு முறை மீட்பு.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ஒவ்வொரு புலத்தையும் தனித்தனியாக மேலும் எழுத.
 
-`ChaosStat` எண்ணிக்கைகளைச் சேமிக்கிறது: `submit_cnt` சமர்ப்பிப்பு எண், `complete_cnt` முடிவு எண், `reorder_cnt` ஒழுங்கு-செய்யாமை எண், `short_io_cnt` குறுகிய-பரிமாற்ற எண், `enobufs_cnt` நிரப்பமின்மை எண்ணிக்கை (குவிப்பு-கோப்பு நிரப்பமின்மையும் செலுத்தப்பட்ட நிரப்பமின்மையும் சேர்க்கப்படுகின்றன), `zc_more_cnt` `MORE` உடைய முதல் முடிவு எண், `zc_notif_cnt` அறிவிப்பு முடிவு எண், `cancel_cnt` இயங்கு-செயல் கைவிடப்படும் எண், `orphan_drop_cnt` மீட்கப்பட்ட தாயற்ற பள்ள எண்ணிக்கை (முடிவில் மீட்கப்படும் தாயற்ற பள்ளமும் வெறும்பொருளாக்கத்தில் மீட்கப்படும் அடையப்படாத முனைகளும் சேர்க்கப்படுகின்றன), `stale_cqe_injected_cnt` செலுத்தப்பட்ட தாமத-முடிவு எண், `stale_cqe_ignored_cnt` கைவிடப்பட்ட தாமத-முடிவு எண், `reclaim_page_cnt` மீட்ட பக்க எண்ணிக்கை.
+`ChaosStat` counters-ஐ சேமிக்கிறது: `submit_cnt` submit count, `complete_cnt` complete count, `reorder_cnt` out-of-order count, `short_io_cnt` short transfer count, `enobufs_cnt` exhaustion count (pool exhaustion மற்றும் injected exhaustion இரண்டும் include), `zc_more_cnt` `MORE` கொண்ட initial completion count, `zc_notif_cnt` notification completion count, `cancel_cnt` in-flight tasks drop count, `orphan_drop_cnt` freed orphan slot count (completion-இல் freed orphan slots மற்றும் எந்த thread destructor-இலும் freed unadopted endpoints இரண்டும் include), `stale_cqe_injected_cnt` injected late completion count, `stale_cqe_ignored_cnt` dropped late completion count, `reclaim_page_cnt` reclaimed page count.
 
-`MOCK_ENOBUFS_MSG` நிரப்பமின்மை செலுத்தப்படும்போது கொண்டிருக்கும் பிழை செய்தி; `is_enobufs` பிழை அந்தச் செலுத்தப்பட்டதா என்பதைச் சோதிக்கிறது, நிபந்தனை `OutOfMemory` மற்றும் செய்தியில் `ENOBUFS` அடங்கியிருப்பது.
+`is_enobufs` injected exhaustion ஆகையா என்பதை ஆராய்கிறது: `OutOfMemory` ஆக classify செய்யப்பட்டு, system code injected marker `105`-க்கு சமம். Error value zero-allocation; pool exhaustion மற்றும் injected exhaustion ஒரே error-ஐ return செய்கிறது.
 
 ### வடிவம்
 
@@ -429,7 +431,7 @@ fn main() {
 - கோப்புறை செயல்கள் உருவாக்குதல், மடக்கை-உருவாக்குதல், கோப்பு அழிதல், காலி-கோப்புறை அழிதல், பெயர் மாற்றுதல், கோப்புறை ஒத்திசைதல், பட்டியலிடுதல் ஆகியவற்றை உள்ளடக்குகின்றன; வேர்க் கோப்புறை அழிக்கவோ பெயர் மாற்றவோ முடியாது, பெயர் மாற்று ஒரு கோப்புறையை அதன் சொந்த மரத்திற்குள் நகர்த்த முடியாது.
 - பாதை சரியான UTF-8 அல்ல, வீச்சு முகவரி-வெளியைக் கடக்கிறது, கோப்புறை காலியல்ல, போன்ற நிலைகள் தகுந்த `io::ErrorKind` க்கு வரைபடப்படுகின்றன.
 
-`FsDriver` இன் தொடர்புடைய வகை `File` `MockFile` ஆகும்; முறைகள் `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, மற்றும் `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver`-இன் associated type `File` `MockFile`; methods: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, மேலும் `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver` இன் `send_file_raw` மாதிரி கோப்பிலிருந்து தரப்பட்ட தலைவீச்சைப் படித்து புள்ளி-முனையில் எழுதுகிறது, உண்மையான துண்மி எண்ணிக்கையைத் திருப்பித் தரும்.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` மூலம் உருவாக்கப்படுகிறது, நிலையான எண்ணிக்கையான சுழி-தொடக்கப் பிளோக்குகளைச் சேமிக்கிறது.
 
 - `total_cap` / `buf_len` / `free_cnt`: மொத்த பிளோக்கு எண், ஒவ்வொரு பிளோக்கின் துண்மி எண்ணிக்கை மற்றும் தற்போதைய காலி எண்.
-- பிளோக்கு பெறத் தோல்வி `ENOBUFS` பிழையை அறிவிக்கும்; செலுத்தப்பட்ட நிரப்பமின்மை அந்தே பிழையைச் செலுத்தும்.
+- Block fetch failure `ENOBUFS` அறிவிக்கிறது; injected exhaustion ஒரே error-க்கு போகிறது. `buf_acquire` மற்றும் managed receive paths-கள் ஒரே injection count-ஐ share செய்கின்றன; எனவே UDP managed receive-இன் pool exhaustion mock-இலும் காணக்கூடியது.
 - `MockManagedBuf` வாடகை-கொடுத்த பிளோக்கு: `as_slice` தொடக்ககுறியீட்டை அளிக்கிறது, `cap` முழு பிளோக்கு அளவை அளிக்கிறது; `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` மற்றும் `SetLen` ஐ செயல்படுத்துகிறது; அழிப்பில் பிளோக்கைக் குவிப்பு-கோப்பிற்கு மீட்டெடுக்கிறது.
 
-`MockSock` இயக்கியில் பதிவு செய்த சாக்கெட் கைப்பிடி. `MockUnboundSock` இயக்கி திறந்தபின் நிகழ்வு-வளையத்திற்கு வழங்காத கைப்பிடி; `sock_adopt` இயக்கி மற்றும் சொந்த கர்ணத்தைச் சரிபார்க்கிறது, வெளியே-வந்த கைப்பிடி `Unsupported` பிழையை அறிவிக்கும்; ஏற்றுக்கொண்டபின் அடையப்படாத கைப்பிடி சொந்த கர்ணத்தில் அழிக்கப்படும்போது பதிவு, இயக்கி அடுத்த படியில் முனையை விடுவிக்கிறது.
+`MockSock` driver-இல் registered socket handle. `MockUnboundSock` driver ஆன open செய்து event loop-க்கு handover செய்யாத handle; `sock_adopt` driver மற்றும் owner thread-ஐ verify செய்கிறது, external handle `Unsupported` அறிவிக்கிறது; accepted ஆனால் unadopted handle, owner thread-இலும் அல்லது வேறு thread-இலும் drop செய்யப்பட்டால், endpoint number-ஐ driver-இன் shared release queue-க்கு write செய்கிறது, driver மீண்டும் ஒரு step-இல் release செய்யும்; இது `UnboundSock`-இன் `Send` மற்றும் linear ownership contract-களுக்கு தகுதியானது.
 
 `NetDriver` இன் முறைகள் `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` மற்றும் `sock_close`; இரண்டு நேர்மறை-சூத்திர சாக்கெட் மீட்பு முறைகள் `Unsupported` திருப்பித் தரும்.
 
 `TcpDriver` `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` மற்றும் `tcp_shutdown` ஐ உள்ளடக்குகிறது; `tcp_connect_with` முதலில் இணைந்து பிறகு குவிப்பை அனுப்புகிறது.
 
-`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` மற்றும் `udp_send_gso` ஐ உள்ளடக்குகிறது; மேலும் இயக்கமற்ற `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` மற்றும் `try_send_gso`. இயல்புப் பிரிவு-மாதிரி 1472 துண்மி, புள்ளி-அட்டவணை தற்காலிகத் தூரங்கள் 50000 லிருந்து ஒதுக்கப்படுகின்றன.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch`, `udp_send_gso`-ஐ cover செய்கிறது; மேலும் non-blocking `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch`, `try_send_gso`-உள்ளது. `udp_recv_meta_from` மற்றும் batch paths-கள் ஒரே metadata-ஐ report செய்கின்றன: `len` receive buffer capacity-ஐ விட அதிகம் அல்ல, `truncated` datagram clipping-ஐ mark செய்கிறது, segment size மற்றும் ECN bit as-is திருப்பித் தருகிறது; default `udp_recv_managed_from` `buf_acquire` மூலம் block fetch செய்கிறது, மற்ற managed block fetch-கள் exhaustion injection-ஐ share செய்கின்றன. Default segment payload 1472 bytes; datagram ephemeral port 50000 இருந்து allocate.
 
 `UdsDriver` `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` மற்றும் `uds_shutdown` ஐ உள்ளடக்குகிறது; பாதை-காத்திருப்பு அட்டவணை ஒரே பாதையை ஒரு முறை மட்டுமே இணைக்கக் கட்டுப்படுத்துகிறது, உள்ளூர் முகவரி குறிக்கப்படாத முகவரியால் விவரிக்கப்படுகிறது.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` மற்றும் `ExtChaosStat`: தனித்தனியாக டைரக்டரி கண்காணிப்பு மிகவெள்ளல் (`watch_overflow_pct`), குறுக்குத்தொடர் மாற்றம் (`watch_reorder_pct`), பைட் லாக் முரண்பாடு (`lock_conflict_pct`), UDS ஹேண்டில் குவோட்டா மேல்வரம்பு (`handle_quota_cap`), கட்டுப்பாட்டு செய்தி துண்டிப்பு (`cmsg_trunc_pct`) ஆகியவற்றைச் செலுத்துகிறது.
 - கவர்ப்பு உடன்படிமை: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, கடின இணைப்பு, மென் இணைப்பு, வரம்பு லாக், நேரமுத்திரை மற்றும் திசையன் படி-எழுது), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` மற்றும் `TtyDriver` — எல்லாம் தனி-கோர், அமைப்பு-அழைப்பு இல்லாத நிலையைக் கையாள்கிறது; Miri கண்டிப்பான சோதனைகளுக்கும் ஏற்றதாக உள்ளது.
+
+## செயல்திறன் மதிப்பீடு விவரங்கள்
+
+${ ./bench/detail.md }

@@ -253,7 +253,7 @@ impl WsaExtCache {
 
   /// Per-loop memo, process-wide table and counter of `domain`.
   #[cfg(any(feature = "tcp", feature = "udp"))]
-  fn parts(&mut self, domain: Domain) -> (&mut WsaExtSlot, &'static WsaExtShared, &mut u64) {
+  fn part(&mut self, domain: Domain) -> (&mut WsaExtSlot, &'static WsaExtShared, &mut u64) {
     let (slot, shared) = match domain {
       Domain::V4 => (&mut self.slot_v4, &EXT_V4),
       Domain::V6 => (&mut self.slot_v6, &EXT_V6),
@@ -263,7 +263,7 @@ impl WsaExtCache {
 
   /// Per-loop memo, process-wide table and counter shared by local streams.
   #[cfg(feature = "uds")]
-  fn unix_parts(&mut self) -> (&mut WsaExtSlot, &'static WsaExtShared, &mut u64) {
+  fn unix_part(&mut self) -> (&mut WsaExtSlot, &'static WsaExtShared, &mut u64) {
     (&mut self.slot_unix, &EXT_UNIX, &mut self.query_cnt)
   }
 
@@ -274,7 +274,7 @@ impl WsaExtCache {
     sock: SOCKET,
     domain: Domain,
   ) -> IoResult<(AcceptExFn, GetAcceptExSockaddrsFn)> {
-    let (slot, shared, query_cnt) = self.parts(domain);
+    let (slot, shared, query_cnt) = self.part(domain);
     let accept = query_ext(
       &mut slot.accept_ex,
       &shared.accept_ex,
@@ -297,7 +297,7 @@ impl WsaExtCache {
   /// `ConnectEx` entry point of `domain`.
   #[cfg(feature = "tcp")]
   pub(crate) fn connect_ex(&mut self, sock: SOCKET, domain: Domain) -> IoResult<ConnectExFn> {
-    let (slot, shared, query_cnt) = self.parts(domain);
+    let (slot, shared, query_cnt) = self.part(domain);
     query_ext(
       &mut slot.connect_ex,
       &shared.connect_ex,
@@ -311,7 +311,7 @@ impl WsaExtCache {
   /// `TransmitFile` entry point of `domain`.
   #[cfg(all(feature = "fs", feature = "tcp"))]
   pub(crate) fn transmit_file(&mut self, sock: SOCKET, domain: Domain) -> IoResult<TransmitFileFn> {
-    let (slot, shared, query_cnt) = self.parts(domain);
+    let (slot, shared, query_cnt) = self.part(domain);
     query_ext(
       &mut slot.transmit_file,
       &shared.transmit_file,
@@ -325,7 +325,7 @@ impl WsaExtCache {
   /// `AcceptEx` entry point shared by the local stream accept path.
   #[cfg(feature = "uds")]
   pub(crate) fn accept_ex_unix(&mut self, sock: SOCKET) -> IoResult<AcceptExFn> {
-    let (slot, shared, query_cnt) = self.unix_parts();
+    let (slot, shared, query_cnt) = self.unix_part();
     query_ext(
       &mut slot.accept_ex,
       &shared.accept_ex,
@@ -339,7 +339,7 @@ impl WsaExtCache {
   /// `ConnectEx` entry point shared by the local stream connect path.
   #[cfg(feature = "uds")]
   pub(crate) fn connect_ex_unix(&mut self, sock: SOCKET) -> IoResult<ConnectExFn> {
-    let (slot, shared, query_cnt) = self.unix_parts();
+    let (slot, shared, query_cnt) = self.unix_part();
     query_ext(
       &mut slot.connect_ex,
       &shared.connect_ex,
@@ -353,7 +353,7 @@ impl WsaExtCache {
   /// `WSARecvMsg` entry point of `domain`.
   #[cfg(feature = "udp")]
   pub(crate) fn wsa_recv_msg(&mut self, sock: SOCKET, domain: Domain) -> IoResult<WsaRecvMsgFn> {
-    let (slot, shared, query_cnt) = self.parts(domain);
+    let (slot, shared, query_cnt) = self.part(domain);
     query_ext(
       &mut slot.wsa_recv_msg,
       &shared.wsa_recv_msg,
@@ -367,7 +367,7 @@ impl WsaExtCache {
   /// `WSASendMsg` entry point of `domain`.
   #[cfg(feature = "udp")]
   pub(crate) fn wsa_send_msg(&mut self, sock: SOCKET, domain: Domain) -> IoResult<WsaSendMsgFn> {
-    let (slot, shared, query_cnt) = self.parts(domain);
+    let (slot, shared, query_cnt) = self.part(domain);
     query_ext(
       &mut slot.wsa_send_msg,
       &shared.wsa_send_msg,

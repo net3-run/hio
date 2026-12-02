@@ -14,6 +14,10 @@
 
 ທຸກປາຣາເມເຕີ path ມີ lifecycle ຂອງຕົນເອງ. Path ເຂດທີ່ມີຊີວິດສັ້ນສາມາດໃຫ້ໂທມໃນການດຳເນີນໄດ້ໂດຍກົງ ໂດຍບໍ່ຈຳເປັນຕ້ອງຍາດ borrow ຂອງ driver.
 
+## ການປະເມີນປະສິດທິພາບ
+
+${ ./bench.md }
+
 ## ຈຸດເດັ່ນຫຼັກ
 
 - Driver ຄື context: `OpenOpt::new(driver)` ສຳເນີນ driver ໄວ້, `open` ຄືນ `File` ໂດຍກົງ; `File` ຕັ້ງໄວ້ `AsyncReadAtRent`, `AsyncWriteAtRent` ແລະ `AsDriverFile` ກຳກັນ, ອ່ານຕາມ offset ບໍ່ຍຶດ cursor ໄປໜ້າ, ຫຼາຍຜູ້ອ່ານສາມາດໃຊ້ handle ດຽວກັນໄດ້.
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### ການດຳເນີນການອິດເລຍ
 
 `read` ອ່ານ file ທັງໆ, `write` overwrite file ທັງໆ, `metadata` ອ່ານ metadata ຂອງ path, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` ແລະ `read_dir` ຕໍ່ຄູ່ກັບ directory operations ດຽວກັນ, `list_file_li` ຄືນພຽງ names ຂອງ regular files ໃນ directory.
+
+## ລາຍລະອຽດການປະເມີນປະສິດທິພາບ
+
+${ ./bench/detail.md }

@@ -41,7 +41,7 @@ Ne-Linux mērķos tiek kompilēti tikai kļūdu modulis un `LinuxSysError`, pār
 - `src/fs_bulk.rs`: `getdents64` kopēja skenēšana un `statx` metadati (`fs` īpašums).
 - `src/proc.rs`: bez sacensībām `fork`/`execve` atvasināšana, deskriptoru baltā saraksta un signālu piegāde (`proc` īpašums).
 - `src/shm.rs`: `memfd` aizslēgtas koplietotās atmiņas piešķiršana, importēšana un kartēšana (`shm` īpašums).
-- `src/watch.rs`: `inotify` kataloga novērošana, `pidfd` procesa beigu gaidīšana un izaugšu deskriptora pārbaudes maskas (`watch` īpašums).
+- `src/watch.rs`: `inotify` direktoriju novērošana, `pidfd` procesa iziešanas gaidīšana un neapstrādātu deskriptoru aptaujas maska (`watch` iespēja); `drive_dir_watch`, `wait_proc_exit` un `wait_raw_fd` apkopo vienīgās atlikušās gaidīšanas plūsmas atšķirības starp divām Linux aizmugurēm.
 - `src/mount.rs`: `/proc/self/mountinfo` momentuzņēmums, kārtošanas atšķirības un pievienošanas novērošana (`watch` īpašums).
 
 ## Lietošana un saskarne

@@ -8,6 +8,19 @@ pub(super) const INLINE_CAP: usize = 23;
 /// Smallest block a grow allocates, so a short append does not allocate twice.
 pub(super) const GROW_MIN: usize = 64;
 
+/// Alignment of every bare block.
+///
+/// The value matches the widest alignment the system allocator guarantees on
+/// the platform, so a `memcpy` into a fresh block runs the aligned fast path
+/// instead of the byte-wise one, and the allocation still takes the plain
+/// `malloc` route rather than an over-aligned one.
+#[cfg(target_pointer_width = "64")]
+const HEADLESS_ALIGN: usize = 16;
+/// Alignment of every bare block on a target whose allocator only promises
+/// eight bytes.
+#[cfg(not(target_pointer_width = "64"))]
+const HEADLESS_ALIGN: usize = 8;
+
 /// Capacity that marks a detached header in its [`RcShared`] field.
 ///
 /// A plain block reports its real payload capacity and a pooled block reports
@@ -67,6 +80,9 @@ struct DetachedShared {
   base: NonNull<u8>,
   /// Bytes of that allocation.
   raw_cap: usize,
+  /// Alignment the allocation was requested with, so the release reproduces
+  /// the layout even for a block this crate did not allocate.
+  align: usize,
 }
 
 const _: () = assert!(offset_of!(DetachedShared, head) == 0);
@@ -137,15 +153,54 @@ pub(super) fn alloc_headless(cap: usize) -> Result<(NonNull<u8>, usize), BufErro
   if cap > u32::MAX as usize {
     return Err(BufError::CapOverflow { cap });
   }
-  let Ok(layout) = Layout::from_size_align(cap, 1) else {
-    return Err(BufError::CapOverflow { cap });
+  Ok(alloc_headless_or_panic(cap))
+}
+
+/// Alignment of a bare block of `cap` bytes.
+///
+/// Matches [`HEADLESS_ALIGN`] for `cap >= HEADLESS_ALIGN`, and narrows to a
+/// power-of-two alignment at most `cap` below that so small allocations stay on
+/// plain `malloc` instead of invoking `posix_memalign`.
+#[inline]
+const fn headless_align(cap: usize) -> usize {
+  if cap >= HEADLESS_ALIGN {
+    HEADLESS_ALIGN
+  } else {
+    // `cap > 0` holds for every headless block, so `ilog2` fits and
+    // `1 << cap.ilog2()` is a power of two in `1..HEADLESS_ALIGN` with `<= cap`.
+    1usize << cap.ilog2()
+  }
+}
+
+/// Allocates one bare block of `cap` bytes, aborting the process on overflow.
+///
+/// The hot constructors and the grow path already know the capacity fits
+/// `u32`, so they take this panic-free form and keep no `Result` in the
+/// allocation path.
+#[inline]
+pub(super) fn alloc_headless_or_panic(cap: usize) -> (NonNull<u8>, usize) {
+  debug_assert!(cap > 0, "a headless block requires a positive capacity");
+  if cap > u32::MAX as usize {
+    cap_overflow();
+  }
+  let Ok(layout) = Layout::from_size_align(cap, headless_align(cap)) else {
+    cap_overflow();
   };
   // SAFETY: `layout` has a non-zero size because `cap > 0`.
   let raw = unsafe { alloc(layout) };
   let Some(ptr) = NonNull::new(raw) else {
     handle_alloc_error(layout);
   };
-  Ok((ptr, cap))
+  (ptr, cap)
+}
+
+/// Reports a capacity that no bare block can represent.
+///
+/// Kept out of line so the allocation path carries only the range check.
+#[cold]
+#[inline(never)]
+fn cap_overflow() -> ! {
+  panic!("buffer capacity overflows")
 }
 
 /// Releases one bare block from [`alloc_headless`].
@@ -156,8 +211,20 @@ pub(super) fn alloc_headless(cap: usize) -> Result<(NonNull<u8>, usize), BufErro
 /// and no owner may reach it afterwards.
 #[inline]
 pub(super) unsafe fn free_headless(base: NonNull<u8>, raw_cap: usize) {
+  // SAFETY: the block came from `alloc_headless`, which used `headless_align(raw_cap)`.
+  unsafe { free_block(base, raw_cap, headless_align(raw_cap)) };
+}
+
+/// Releases one bare block whose allocation used `align`.
+///
+/// # Safety
+///
+/// `base` must come from one allocation of `raw_cap` bytes with `align`, and no
+/// owner may reach it afterwards.
+#[inline]
+unsafe fn free_block(base: NonNull<u8>, raw_cap: usize, align: usize) {
   // SAFETY: the caller owns one allocation of exactly this layout.
-  let layout = unsafe { Layout::from_size_align_unchecked(raw_cap, 1) };
+  let layout = unsafe { Layout::from_size_align_unchecked(raw_cap, align) };
   // SAFETY: the layout matches the allocation and the last owner is gone.
   unsafe { dealloc(base.as_ptr(), layout) };
 }
@@ -168,6 +235,19 @@ pub(super) unsafe fn free_headless(base: NonNull<u8>, raw_cap: usize) {
 /// value that first views the block.
 #[inline]
 pub(super) fn detached_shared(base: NonNull<u8>, raw_cap: usize) -> NonNull<RcShared> {
+  detached_shared_aligned(base, raw_cap, headless_align(raw_cap))
+}
+
+/// Boxes a detached header for a block allocated with `align`.
+///
+/// The returned header starts with one owner, which the caller hands to the
+/// value that first views the block.
+#[inline]
+pub(super) fn detached_shared_aligned(
+  base: NonNull<u8>,
+  raw_cap: usize,
+  align: usize,
+) -> NonNull<RcShared> {
   debug_assert!(raw_cap > 0, "a detached block holds a payload");
   let boxed = Box::new(DetachedShared {
     // The capacity field tags the header type, because no size class reports
@@ -175,6 +255,7 @@ pub(super) fn detached_shared(base: NonNull<u8>, raw_cap: usize) -> NonNull<RcSh
     head: RcShared::new_custom(DETACHED_CAP, drop_detached),
     base,
     raw_cap,
+    align,
   });
   let raw = Box::into_raw(boxed);
   // SAFETY: `Box::into_raw` never returns null and `head` sits at offset zero.
@@ -190,10 +271,10 @@ unsafe fn drop_detached(shared: NonNull<RcShared>) {
   // SAFETY: the header is the first field of the box `detached_shared` leaked,
   // and this is its last owner.
   let boxed = unsafe { Box::from_raw(shared.cast::<DetachedShared>().as_ptr()) };
-  let (base, raw_cap) = (boxed.base, boxed.raw_cap);
+  let (base, raw_cap, align) = (boxed.base, boxed.raw_cap, boxed.align);
   drop(boxed);
   // SAFETY: the box owned one exact-size block at `base`, and its owner is gone.
-  unsafe { free_headless(base, raw_cap) };
+  unsafe { free_block(base, raw_cap, align) };
 }
 
 /// Base, whole capacity and detachment of a block this value alone owns.

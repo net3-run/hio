@@ -14,6 +14,10 @@
 
 ប៉ារ៉ាម៉ែត្រ path គ្រប់យ៉ាងមានវដ្តជីវិតដាច់ដោយឡែកពីគ្នា។ Path ដែលមានវដ្តជីវិតខ្លីអាចប្រគូនទៅការប្រើប្រាស់ណាមួយបានផ្ទាល់ ដោយមិនចាំបាច់ពន្យារការវិញយក driver ទេ។
 
+## ការវាយតម្លៃសមត្ថភាព
+
+${ ./bench.md }
+
 ## លក្ខណៈសំខាន់
 
 - Driver ជា context៖ `OpenOpt::new(driver)` ចងចាំ driver, `open` ត្រឡាប់វិញ `File` ផ្ទាល់។ `File` អនុវត្ត `AsyncReadAtRent`, `AsyncWriteAtRent` និង `AsDriverFile` អានតាម offset មិនជំរុញ cursor, អ្នកអានច្រើនអាចប្រើប្រាស់ handle ដូចគ្នាបាន។
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### ការប្រើប្រាស់សេរី
 
 `read` អាន file ទាំងមូល, `write` ជ្រលប file ទាំងមូល, `metadata` អាន path metadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` និង `read_dir` ត្រូវនឹងការប្រើប្រាស់ថតដែលមានឈ្មោះដូចគ្នា, `list_file_li` ត្រឡាប់វិញត្រឹមតែឈ្មោះ regular files ក្នុងថតនោះ។
+
+## ព័ត៌មានលម្អិតនៃការវាយតម្លៃសមត្ថភាព
+
+${ ./bench/detail.md }

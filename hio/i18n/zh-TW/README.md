@@ -1,6 +1,8 @@
 # hio
 
-每核心執行緒的非同步執行時介面。應用只依賴這一個 crate，平台後端在編譯期靜態選定：Linux 用 io_uring 或 epoll，macOS 用 kqueue，Windows 用 IOCP，裸機用板卡提供的完成環。
+每核單執行緒的非同步執行時期門面。應用只依賴這一個 crate，平台後端在編譯期靜態選定：Linux 用 io_uring 或 epoll，macOS 用 kqueue，Windows 用 IOCP，裸機用板卡提供的完成環。
+
+包名與庫名均為 `hio`。排程組、通道種類標籤與 kTLS 轉換等接線符號標為 `#[doc(hidden)]`；`DriverCfg`、`PollMode` 等後端契約改由 `hio::r#trait` 暴露，公開面以下述模組為準。
 
 各層按需啟用：網路（TCP/UDP/UDS）、檔案、DNS、TLS、HTTP 客戶端、訊號、計時器、跨核心排程與通道。沒有全域工作窃取，也沒有跨核心共享狀態；每個核心擁有自己的驅動、緩衝池與任務佇列，跨核心只透過訊息與喚醒協作。
 
@@ -8,7 +10,7 @@
 
 - 單依賴：應用只寫 `use hio::...`，後端與領域包由特性靜態裝配，平台選擇不落於每次調用。
 - 每核心獨佔：一個 `Runtime` 驅動一個核心，任務不要求 `Send`，驅動、緩衝池與佇列都不跨執行緒。
-- 靜態平台別名：`PlatPlatform`、`PlatDriver`、`PlatTopo`、`PlatWake` 在編譯期綁定目標系統，業務程式碼據此單態化。
+- 靜態平台別名：`PlatPlatform`、`PlatDriver` 與 `PlatTopo` 在編譯期綁定目標系統，業務程式碼據此單態化；`PlatWake` 是 `local_wake` 回傳的喚起句柄。
 - 硬體檔位：`RuntimeBuilder` 依預設與硬體偵測推導環深、等待方式與阻塞池上限，`Runtime::profile` 回報實際生效值。
 - 雙模入口：`Runtime::block_on` 手動驅動，`#[hio::main]` 與 `#[hio::test]` 在編譯期裝配單核或對稱多核入口。
 - 正交特性：網路、檔案、DNS、TLS、HTTP、訊號、通道、跨核心網格各自門控，未啟用的層不進入依賴圖。
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` 提供：
 
 - `block_on`：在目前執行緒驅動一個 future，進入期間安裝活動驅動上下文。
-- `spawn` / `spawn_in`：把 `!Send` 任務排入本核心排程組，回傳可等待的 `JoinHandle`。
+- `spawn` / `spawn_in`：把 `!Send` 工作排入本核排程組，回傳可等待的 `JoinHandle`；排程組與份額調優件從 `hio::rt::tuning` 取用。
 - `spawn_blocking`：把阻塞閉包交給本核心延遲啟動的工作執行緒池。
 - `set_group_share` / `group_share`：調整排程組的公平份額。
 - `driver`、`cap`、`profile`、`backend`、`pinned_cpu`、`local_wake`、`core_state`：讀取本核心的驅動、能力、檔位與喚醒句柄。
 - `current_driver` / `try_current_driver`：在執行時內部取回目前核心驅動。
+
+### 固定緩衝區
+
+`hio::fs` 暴露後端已實作的註冊緩衝區讀寫，呼叫方不需要指名 `io_uring` 型別：
+
+- `fixed_buf`：目前驅動是否固定註冊緩衝區；`epoll`、`kqueue` 與 IOCP 回傳 `false`，裸機不提供這組門面。
+- `register_buf_li` / `unregister_buf_li`：把一段連續記憶體註冊為固定緩衝區，註冊期間這段記憶體不得釋放或重新分配。
+
+註冊之後，普通的 `read_at` / `write_at` 會在緩衝區整體落在某個註冊槽內時自動改用 `READ_FIXED` / `WRITE_FIXED`，落在外面的緩衝區繼續走普通路徑。固定傳輸仍然攜帶緩衝區所有權，future 被取消時驅動把緩衝區保留到完成，因此不需要額外的裸指標介面。註冊失敗的常見原因是內核的 locked-memory 限額，此時 `fixed_buf` 仍為 `true`，呼叫方應依 `register_buf_li` 的回傳值決定是否繼續註冊。`unregister_buf_li` 是 `unsafe`：必須等所有固定傳輸完成後才能解除註冊。
 
 ### 多核心與巨集入口
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### 模組重新匯出
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 與 `hio::tty` 按特性暴露對應 crate 的類型。`hio::time` 提供 `sleep`、`timeout` 與 `interval`；`hio::topo` 提供拓撲探測、可用核列表與綁核。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 與 `hio::tty` 按特性暴露對應 crate 的型別。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 與靜態平台別名，其 `tuning` 子模組暴露排程組、搶占與核狀態調優；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 與 `SetupTier` 等後端契約。`hio::time` 提供 `sleep`、`timeout` 與 `interval`；`hio::topo` 提供拓撲探測、可用核列表與綁核。
 
 ## 特性門控
 

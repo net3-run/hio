@@ -41,7 +41,7 @@ Non-Linux target များတွင် error module နှင့် `LinuxSys
 - `src/fs_bulk.rs` - `getdents64` bulk scan နှင့် `statx` metadata (`fs` feature)။
 - `src/proc.rs` - Race-free `fork`/`execve` spawning၊ descriptor whitelist နှင့် signal delivery (`proc` feature)။
 - `src/shm.rs` - `memfd` sealed shared memory allocation၊ import နှင့် mapping (`shm` feature)။
-- `src/watch.rs` - `inotify` directory watch၊ `pidfd` process exit waiting နှင့် raw descriptor poll mask (`watch` feature)။
+- `src/watch.rs`：`inotify` ဒါရိုက်ထရီ စောင့်ကြည့်ခြင်း၊ `pidfd` ပရိုဆက်စ် ထွက်ခွာမှုကို စောင့်ဆိုင်းခြင်း နှင့် raw descriptor polling mask (`watch` အင်္ဂါရပ်) တို့ ပါဝင်သည်။ `drive_dir_watch`၊ `wait_proc_exit` နှင့် `wait_raw_fd` တို့သည် Linux backend နှစ်ခုတွင် ကျန်ရှိတော့သော စောင့်ဆိုင်းမှု လုပ်ငန်းစဉ် ကွဲပြားချက်များကို စုစည်းထားသည်။
 - `src/mount.rs` - `/proc/self/mountinfo` snapshot၊ sorted diff နှင့် mount watching (`watch` feature)။
 
 ## Usage and Interface

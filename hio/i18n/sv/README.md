@@ -1,6 +1,8 @@
 # hio
 
-Per-core threaded async runtime façade. The application depends on this single crate; the platform backend is statically selected at compile time: Linux uses io_uring or epoll, macOS uses kqueue, Windows uses IOCP, and bare-metal uses the completion ring provided by the board.
+En fasad för en asynkron runtime med en tråd per kärna. Applikationer är endast beroende av denna crate, och plattformsbackenden väljs statiskt vid kompilering: på Linux används io_uring eller epoll, på macOS kqueue, på Windows IOCP och på bare metal den completion ring som kortet tillhandahåller.
+
+Både paketnamnet och biblioteksnamnet är `hio`. Kopplingssymboler som schemaläggningsgrupper, etiketter för kanaltyper och kTLS-konverteringar är markerade med `#[doc(hidden)]`; backend-kontrakt som `DriverCfg` och `PollMode` exponeras i stället via `hio::r#trait`, och den publika ytan definieras av modulerna nedan.
 
 Each layer is enabled on demand: networking (TCP/UDP/UDS), files, DNS, TLS, HTTP client, signals, timers, cross-core scheduling and channels. There is no global work stealing and no cross-core shared state; each core owns its own driver, buffer pool, and task queue, and cross-core coordination happens only through messages and wake-ups.
 
@@ -8,7 +10,7 @@ Each layer is enabled on demand: networking (TCP/UDP/UDS), files, DNS, TLS, HTTP
 
 - Endast ett beroende: Applikationen skriver enbart `use hio::...`, bakändar och domänpaket assemblas statiskt via features, plattformsval görs inte per anrop.
 - Per-core exclusivity: one `Runtime` drives one core; tasks are not required to be `Send`; the driver, buffer pool, and queue never cross threads.
-- Static platform aliases: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` are bound to the target system at compile time; application code is monomorphized accordingly.
+- Statiska plattformsalias: `PlatPlatform`, `PlatDriver` och `PlatTopo` binds till målsystemet vid kompilering, och affärskoden monomorfiseras utifrån detta; `PlatWake` är väckarhandtaget som returneras av `local_wake`.
 - Hardware presets: `RuntimeBuilder` derives ring depth, wait strategy, and blocking pool ceiling from the preset and hardware probing; `Runtime::profile` reports the values actually in effect.
 - Inngång i två lägen: `Runtime::block_on` drivs manuellt, `#[hio::main]` och `#[hio::test]` assemblerar en singelkärnig eller symmetrisk flerkärnig inngång vid kompilering.
 - Orthogonal features: networking, files, DNS, TLS, HTTP, signals, channels, and cross-core mesh are each gated independently; disabled layers do not enter the dependency graph.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` provides:
 
 - `block_on`: drives a future on the current thread, installing an active driver context for its duration.
-- `spawn` / `spawn_in`: enqueues a `!Send` task into this core's scheduling group, returning an awaitable `JoinHandle`.
+- `spawn` / `spawn_in`: lägger `!Send`-uppgifter i kö i den aktuella kärnans schemaläggningsgrupp och returnerar en `JoinHandle` som kan avvaktas; schemaläggningsgrupper och reglage för justering av andelar hämtas från `hio::rt::tuning`.
 - `spawn_blocking`: hands a blocking closure to this core's lazily started worker thread pool.
 - `set_group_share` / `group_share`: adjust the fair share of the scheduling group.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: read this core's driver, capabilities, preset, and wake handle.
 - `current_driver` / `try_current_driver`: retrieve the current core's driver from within the runtime.
+
+### Fasta buffertar
+
+`hio::fs` exponerar läsning och skrivning med registrerade buffertar som redan implementerats av backenden, så anroparen behöver inte referera till några `io_uring`-typer:
+
+- `fixed_buf`: anger om den aktuella drivrutinen använder fasta registrerade buffertar; `epoll`, `kqueue` och IOCP returnerar `false`, och för bare metal tillhandahålls inte denna uppsättning fasad-API:er.
+- `register_buf_li` / `unregister_buf_li`: registrerar ett sammanhängande minnesområde som fast buffert; minnesområdet får inte frigöras eller omallokeras medan det är registrerat.
+
+Efter registreringen växlar vanliga anrop till `read_at` / `write_at` automatiskt till `READ_FIXED` / `WRITE_FIXED` när hela bufferten ligger inom en registrerad plats, medan buffertar som ligger utanför fortsätter att använda den vanliga vägen. Fasta överföringar innebär fortfarande att ägarskapet av bufferten följer med, och om en future avbryts behåller drivrutinen bufferten tills överföringen har slutförts. Därför behövs inget ytterligare gränssnitt med råa pekare. En vanlig orsak till att registreringen misslyckas är kärnans gräns för låst minne; `fixed_buf` är då fortfarande `true`, och anroparen bör utifrån returvärdet från `register_buf_li` avgöra om registreringen ska fortsätta. `unregister_buf_li` är `unsafe`: avregistrering får först ske när alla fasta överföringar har slutförts.
 
 ### Multi-core and macro entry
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Module re-exports
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` och `hio::tty` exponerar respektive crate:s typer baserat på funktion. `hio::time` tillhandahåller `sleep`, `timeout` och `interval`; `hio::topo` tillhandahåller topologiupptäckt, lista över tillgängliga kärnor och kärnbindning.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` och `hio::tty` exponerar typer från respektive crate beroende på aktiverade features. `hio::rt` tillhandahåller `Runtime`, `CoreCtx`, `run_each` och statiska plattformsalias, och dess undermodul `tuning` exponerar finjustering av schemaläggningsgrupper, preemption och kärntillstånd; `hio::r#trait` tillhandahåller backend-kontrakt som `DriverCfg`, `PollMode` och `SetupTier`. `hio::time` tillhandahåller `sleep`, `timeout` och `interval`; `hio::topo` tillhandahåller topoligisondering, en lista över tillgängliga kärnor och kärnbindning.
 
 ## Feature gating
 

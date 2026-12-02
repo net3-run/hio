@@ -1,9 +1,9 @@
-//! Compact bounded MPSC ring whose tickets skip unused positions inside a lap.
+//! Bounded MPSC ring whose tickets skip unused tail positions inside a power-of-two lap.
 //!
-//! Both ends cache the peer cursor in one packed word: the producer keeps
-//! `(head_cached | tail)` and the consumer `(tail_cached | head)`. A pop reads the
-//! producer's stamp and writes only the consumer word, so it never dirties a slot
-//! the producer owns, and an empty cached view costs no remote read.
+//! Each slot carries its own monotonic `turn` stamp (`LapSkip`), matching the
+//! MPMC ring's ticket protocol while keeping the consumer half lock-free: only
+//! one consumer reads `head` and pops contiguous committed slots without a CAS,
+//! and fast-path `try_pop` never reads the producer-owned `tail` line.
 //!
 //! Hot stamps and cursors use `Release`/`Acquire`; the wake Dekker edge is closed
 //! asymmetrically by the caller: a producer runs `light_barrier()` before it
@@ -20,328 +20,234 @@ use core::{
 };
 
 #[cfg(feature = "spin-stats")]
-use crate::spin_stats::{
-  record_read_final_probe, record_read_inflight, record_read_start, record_read_start_empty,
-  record_read_start_empty_confirmed, record_read_start_refill,
-};
+use crate::spin_stats::{record_read_final_probe, record_read_inflight};
 use crate::{
   backoff::Backoff,
-  lap::occupancy_of,
+  lap::LapSkip,
   pad::CachePad,
   raw::{RawQueue, RawSelectQueue},
 };
 
-/// Pauses a re-probe of a slot whose ticket a peer has claimed but not published.
-///
-/// A full ring also waits here before its caller escalates to the heavier
-/// backoff ladder, so the value bounds how long a producer keeps re-reading the
-/// consumer word. It stays in the pause-only range: a genuine full ring with a
-/// parked consumer still escalates within a few hundred nanoseconds.
-const INFLIGHT_SPIN_BUDGET: u32 = 64;
+/// Grace pauses while waiting for a racing peer to finish an in-flight publish
+/// or slot release during post-park or full-ring slow probes.
+const INFLIGHT_SPIN_BUDGET: u32 = 8;
 
 /// Full-ring grace budget for same-thread channels: one probe re-check, since
 /// the peer only progresses while this task yields.
 const SAME_CORE_FULL_SPIN: u32 = 1;
 
 struct MpscSlot<T> {
-  /// Ticket of the item in this slot plus one, or `u64::MAX` while the slot holds
-  /// no published item; written by the producer only.
-  ///
-  /// A ticket is a `u32`, so its published stamp is at most `u32::MAX + 1` and can
-  /// never equal [`u64::MAX`]. Seeding every slot with that sentinel keeps a
-  /// claimed-but-uncommitted ticket from ever matching its expected stamp,
-  /// whichever slot the ticket maps to.
-  stamp: AtomicU64,
+  /// Ticket turn stamp: `ticket` when free to write, `ticket + 1` when committed
+  /// to read, and `ticket + lap_span` once released back to producers.
+  turn: AtomicU64,
   val: UnsafeCell<MaybeUninit<T>>,
 }
 
-/// Ticket arithmetic of a ring with exact capacity `cap` and `one_lap`-wide laps.
-#[derive(Debug, Clone, Copy)]
-struct Lap {
-  cap: u32,
-  one_lap: u32,
-}
-
-impl Lap {
-  #[inline]
-  fn new(cap: usize) -> Self {
-    assert!(cap > 0, "capacity must be non-zero");
-    assert!(cap < (1 << 31), "capacity too large for packed u32 tickets");
-    let cap = cap as u32;
-    // One lap is the smallest power of two strictly greater than `cap`, so every
-    // lap has `cap` live positions followed by unused ones.
-    Self {
-      cap,
-      one_lap: (cap + 1).next_power_of_two(),
-    }
-  }
-
-  /// Slot index of `ticket`, always below `cap`.
-  #[inline]
-  fn index(&self, ticket: u32) -> usize {
-    (ticket & (self.one_lap - 1)) as usize
-  }
-
-  /// The ticket following `ticket`, skipping the unused tail of a lap.
-  #[inline]
-  fn next(&self, ticket: u32) -> u32 {
-    let index = ticket & (self.one_lap - 1);
-    if index + 1 < self.cap {
-      ticket.wrapping_add(1)
-    } else {
-      let lap = ticket & !(self.one_lap - 1);
-      lap.wrapping_add(self.one_lap)
-    }
-  }
-}
-
-/// Bounded lock-free MPSC ring in index order with exact capacity.
+/// Bounded lock-free MPSC ring with exact capacity and cache-line-isolated ends.
 ///
-/// Tickets skip the unused tail of the slot array, so the producer never reads
-/// the consumer's cursor on the fast path and the consumer never writes a slot;
-/// only a full-ring refresh re-reads the consumer word. Consecutive tickets map
-/// to adjacent slots, so for a small payload one cache-line transfer carries a
-/// group of them.
+/// Multiple producers coordinate on `tail` via `LapSkip` tickets, while the
+/// single consumer advances `head` and slot turns without a consumer-side CAS.
 pub struct MpscRing<T> {
   slot_li: Box<[MpscSlot<T>]>,
-  /// Exact capacity and the ticket arithmetic of the slot array.
-  lap: Lap,
-  /// High bits: cached consumer head. Low bits: next push ticket.
-  prod: CachePad<AtomicU64>,
-  /// High bits: cached producer tail. Low bits: next pop ticket.
-  cons: CachePad<AtomicU64>,
-  /// Full-ring grace spin budget, collapsed when wakes stay on one thread.
+  lap: LapSkip,
+  tail: CachePad<AtomicU64>,
+  head: CachePad<AtomicU64>,
+  /// Grace spin budget, collapsed when wakes stay on one thread.
   full_spin: AtomicU32,
 }
 
 // SAFETY: disjoint slots and the acquire/release stamp handoff move `T: Send` cleanly.
 unsafe impl<T: Send> Send for MpscRing<T> {}
-// SAFETY: producers coordinate on `prod`; the single consumer owns `cons`.
+// SAFETY: producers coordinate via `tail` CAS and slot turns; single consumer owns `head`.
 unsafe impl<T: Send> Sync for MpscRing<T> {}
 
 impl<T> MpscRing<T> {
   /// Creates a bounded MPSC ring with exact logical capacity `cap.max(1)`.
-  ///
-  /// # Panics
-  ///
-  /// Panics if `cap >= 2^31`: the packed cursor words carry tickets in `u32`
-  /// halves, so a larger capacity cannot be addressed.
   pub fn new(cap: usize) -> Self {
-    let lap = Lap::new(cap.max(1));
-    let mut slot_li = Vec::with_capacity(lap.cap as usize);
-    for _ in 0..lap.cap {
+    let lap = LapSkip::new(cap);
+    let span = lap.lap_span() as usize;
+    let mut slot_li = Vec::with_capacity(span);
+    for ticket in 0..span as u64 {
       slot_li.push(MpscSlot {
-        // Unpublished sentinel: no valid stamp can collide with it.
-        stamp: AtomicU64::new(u64::MAX),
+        turn: AtomicU64::new(ticket),
         val: UnsafeCell::new(MaybeUninit::uninit()),
       });
     }
     Self {
       slot_li: slot_li.into_boxed_slice(),
       lap,
-      prod: CachePad::new(AtomicU64::new(0)),
-      cons: CachePad::new(AtomicU64::new(0)),
+      tail: CachePad::new(AtomicU64::new(0)),
+      head: CachePad::new(AtomicU64::new(0)),
       full_spin: AtomicU32::new(INFLIGHT_SPIN_BUDGET),
     }
   }
 
-  /// Physical slot of `ticket`.
-  ///
-  /// Consecutive tickets land on adjacent slots and share a cache line: the
-  /// neighboring producers contend on that line, but each transfer then carries
-  /// several tickets instead of one, which measured faster than rotating
-  /// adjacent tickets onto separate lines.
+  /// Physical slot index of `ticket`.
   #[inline]
-  fn slot_pos(&self, ticket: u32) -> usize {
-    self.lap.index(ticket)
+  fn slot_pos(&self, ticket: u64) -> usize {
+    self.lap.idx(ticket)
   }
 
-  /// Publishes the value of claimed ticket `tail` for the consumer's stamp probe.
-  ///
-  /// The stamp store is `Release`: it orders the payload write before the stamp.
-  /// The producer's following `light_barrier()` plus the waiter's
-  /// `heavy_barrier()` close the wake edge, so the hot store needs no locked
-  /// `SeqCst` store or `mfence`.
+  #[inline]
+  fn slot(&self, ticket: u64) -> &MpscSlot<T> {
+    // SAFETY: `LapSkip::idx` stays inside the power-of-two slot array.
+    unsafe { self.slot_li.get_unchecked(self.slot_pos(ticket)) }
+  }
+
+  /// Writes `*src` into claimed ticket `pos` and publishes `pos + 1`.
   ///
   /// # Safety
   ///
-  /// `tail` was claimed through `prod`, granting exclusive ownership of its slot.
+  /// `pos` must have been claimed via `self.tail` CAS, granting exclusive write access.
   #[inline]
-  unsafe fn commit(&self, tail: u32, src: *const T) {
-    // SAFETY: `Lap::next` guarantees `slot_pos(tail) < self.lap.cap == self.slot_li.len()`.
-    let slot = unsafe { self.slot_li.get_unchecked(self.slot_pos(tail)) };
-    // SAFETY: exclusive ownership of the slot until the stamp is published.
+  unsafe fn commit(&self, pos: u64, src: *const T) {
+    let slot = self.slot(pos);
+    // SAFETY: exclusive slot ownership until `slot.turn` advances to `pos + 1`.
     unsafe { ptr::copy_nonoverlapping(src, (*slot.val.get()).as_mut_ptr(), 1) };
-    slot
-      .stamp
-      .store(tail.wrapping_add(1) as u64, Ordering::Release);
+    // `Release`: publishes the payload before waking or releasing to the consumer.
+    slot.turn.store(pos.wrapping_add(1), Ordering::Release);
   }
 
-  /// Enqueues `*src`, retrying under contention unless `single_probe` limits it to one try.
+  /// Reads initialized ticket `head` and advances `head` before recycling its slot turn.
   ///
-  /// The retry stays inline: a lost `compare_exchange_weak` race costs one
-  /// pause rather than a cold call, while a genuinely full ring returns
-  /// `false` at once so the caller owns its wait and backoff policy.
+  /// # Safety
+  ///
+  /// Caller must be the sole consumer and must have observed `slot(head).turn == head + 1`.
+  #[inline]
+  unsafe fn consume_slot(&self, head: u64) -> T {
+    let slot = self.slot(head);
+    // SAFETY: `turn == head + 1` with `Acquire` guarantees `*slot.val` is initialized.
+    let val = unsafe { (*slot.val.get()).assume_init_read() };
+    // `Release`: advance `head` before exposing the free turn so `tail` never
+    // overtakes `head + lap_span`, keeping `len() <= cap()` and avoiding false
+    // full-ring grace spins in `push_slow`.
+    self.head.store(self.lap.next(head), Ordering::Release);
+    slot
+      .turn
+      .store(head.wrapping_add(self.lap.lap_span()), Ordering::Release);
+    val
+  }
+
+  /// Contention and full-ring path of [`Self::push`], kept off the fast inline path.
+  ///
+  /// # Safety
+  ///
+  /// Same contract as [`Self::push`].
+  #[cold]
+  #[inline(never)]
+  unsafe fn push_slow(&self, src: *const T) -> bool {
+    let mut backoff = Backoff::new();
+    let mut tail = self.tail.load(Ordering::Relaxed);
+    let mut inflight_spin = 0u32;
+    let spin_budget = self.full_spin.load(Ordering::Relaxed);
+    loop {
+      // `Acquire`: pairs with the consumer's `Release` free-slot turn store.
+      let turn = self.slot(tail).turn.load(Ordering::Acquire);
+      let diff = (turn as i64).wrapping_sub(tail as i64);
+      if diff == 0 {
+        // `AcqRel`: ticket claim orders full-ring visibility for `len` / `is_empty`.
+        match self.tail.compare_exchange_weak(
+          tail,
+          self.lap.next(tail),
+          Ordering::AcqRel,
+          Ordering::Relaxed,
+        ) {
+          Ok(_) => {
+            // SAFETY: `tail` was just claimed through the ticket CAS.
+            unsafe { self.commit(tail, src) };
+            return true;
+          }
+          Err(cur) => {
+            inflight_spin = 0;
+            tail = cur;
+            backoff.spin();
+          }
+        }
+      } else if diff < 0 {
+        // Only pause if the consumer just moved past `tail - lap_span` in the
+        // narrow window after our `turn` load above; an untouched `head` means full.
+        let head = self.head.load(Ordering::Acquire);
+        if head.wrapping_add(self.lap.lap_span()) != tail && inflight_spin < spin_budget {
+          inflight_spin += 1;
+          spin_loop();
+          continue;
+        }
+        return false;
+      } else {
+        inflight_spin = 0;
+        tail = self.tail.load(Ordering::Relaxed);
+        backoff.spin();
+      }
+    }
+  }
+
+  /// Enqueues `*src`, retrying under producer contention unless `single_probe` forbids it.
   ///
   /// # Safety
   ///
   /// `src` must point to an initialized `T` that moves into the ring on `true`.
   #[inline]
   unsafe fn push(&self, src: *const T, single_probe: bool) -> bool {
-    let mut backoff: Option<Backoff> = None;
-    // `Acquire`: the packed head may come from a peer producer's refresh, so
-    // an acquire read orders this claim after the consumer's prior slot read.
-    let mut prod = self.prod.load(Ordering::Acquire);
-    loop {
-      let tail = prod as u32;
-      let mut head_cached = (prod >> 32) as u32;
-      if head_cached.wrapping_add(self.lap.one_lap) == tail {
-        // The cached head says full: refresh it from the consumer word.
-        // `Acquire` pairs with the consumer's `Release` store in `advance`,
-        // and any value != `head_cached` proves free space exists.
-        let head = self.cons.load(Ordering::Acquire) as u32;
-        if head == head_cached {
-          return false;
-        }
-        head_cached = head;
-      }
-      let new_tail = self.lap.next(tail);
-      let new_prod = ((head_cached as u64) << 32) | (new_tail as u64);
-      // `Release` success: the claim only publishes the ticket handout for the
-      // consumer's `Acquire` probe of `prod`; payload visibility rides the
-      // `Release` stamp store, and slots are disjoint, so no Acquire half is
-      // needed on the claim itself.
-      match self
-        .prod
-        .compare_exchange_weak(prod, new_prod, Ordering::Release, Ordering::Acquire)
-      {
-        Ok(_) => {
-          // SAFETY: the CAS granted ticket `tail`.
-          unsafe { self.commit(tail, src) };
-          return true;
-        }
-        Err(cur) => {
-          if single_probe {
-            return false;
-          }
-          prod = cur;
-          backoff.get_or_insert_with(Backoff::new).spin();
-        }
-      }
+    let tail = self.tail.load(Ordering::Relaxed);
+    if self.slot(tail).turn.load(Ordering::Acquire) == tail
+      && self
+        .tail
+        .compare_exchange(
+          tail,
+          self.lap.next(tail),
+          Ordering::AcqRel,
+          Ordering::Relaxed,
+        )
+        .is_ok()
+    {
+      // SAFETY: `tail` was just claimed through the ticket CAS.
+      unsafe { self.commit(tail, src) };
+      return true;
     }
+    if single_probe {
+      return false;
+    }
+    // SAFETY: same contract as `push`.
+    unsafe { self.push_slow(src) }
   }
 
-  /// Reaches the consumer cursor, refreshing the cached producer tail when empty.
-  ///
-  /// The producer tail is read with `Acquire` when the cached copy may answer
-  /// "empty": that load pairs with the producer's `Release` claim, and the
-  /// caller's `heavy_barrier` covers a claim that raced its registration.
-  #[inline]
-  fn start_read(&self) -> Option<(u32, u32)> {
-    #[cfg(feature = "spin-stats")]
-    record_read_start();
-    let cons = self.cons.load(Ordering::Relaxed);
-    let head = cons as u32;
-    let mut tail_cached = (cons >> 32) as u32;
-    if tail_cached == head {
-      #[cfg(feature = "spin-stats")]
-      record_read_start_empty();
-      // `Acquire` on the empty refresh: this is also the post-park recheck
-      // path, which runs after the caller's `heavy_barrier`.
-      let tail = self.prod.load(Ordering::Acquire) as u32;
-      if tail == head {
-        #[cfg(feature = "spin-stats")]
-        record_read_start_empty_confirmed();
-        return None;
-      }
-      #[cfg(feature = "spin-stats")]
-      record_read_start_refill(tail.wrapping_sub(head));
-      tail_cached = tail;
+  /// Cold post-park wait for a producer that already claimed `head` but has not
+  /// yet published its slot stamp.
+  #[cold]
+  #[inline(never)]
+  fn pop_final_slow(&self, head: u64) -> Option<T> {
+    let tail = self.tail.load(Ordering::Acquire);
+    if tail == head {
+      return None;
     }
-    Some((head, tail_cached))
-  }
-
-  /// Reads ticket `head` once its producer already published it.
-  ///
-  /// A claimed ticket whose stamp is still in flight is re-probed a bounded
-  /// number of times, so the consumer does not report an empty ring while a
-  /// producer is mid-publish; the caller's wake edge covers a preempted producer.
-  ///
-  /// # Safety
-  ///
-  /// The single consumer owns ticket `head`.
-  #[inline]
-  unsafe fn read_slot(&self, head: u32, tail_cached: u32) -> Option<(T, u64)> {
-    // SAFETY: `Lap::next` guarantees `slot_pos(head) < self.lap.cap == self.slot_li.len()`.
-    let slot = unsafe { self.slot_li.get_unchecked(self.slot_pos(head)) };
-    let expected = head.wrapping_add(1) as u64;
-    // Uses the ring's `full_spin` budget: a same-thread channel collapses
-    // it to one re-check, because the peer only progresses while this task
-    // yields, so extra pauses on the only thread just delay it.
+    let slot = self.slot(head);
+    let expected = head.wrapping_add(1);
     let spin_budget = self.full_spin.load(Ordering::Relaxed);
-    let mut spin_cnt = 0u32;
-    // `Acquire`: pairs with the producer's `Release` stamp publish.
-    while slot.stamp.load(Ordering::Acquire) != expected {
-      if spin_cnt == spin_budget {
-        // The producer claimed the ticket but has not published the value yet.
-        #[cfg(feature = "spin-stats")]
-        record_read_inflight(spin_cnt, true);
-        return None;
-      }
-      spin_cnt += 1;
+    for _pause in 1..=spin_budget {
       spin_loop();
+      if slot.turn.load(Ordering::Acquire) == expected {
+        #[cfg(feature = "spin-stats")]
+        record_read_inflight(_pause, false);
+        // SAFETY: `turn == expected` with `Acquire` proved initialization.
+        return Some(unsafe { self.consume_slot(head) });
+      }
     }
     #[cfg(feature = "spin-stats")]
-    if spin_cnt > 0 {
-      record_read_inflight(spin_cnt, false);
-    }
-    // SAFETY: the stamp proves the payload is initialized, and this single
-    // consumer reads it exactly once.
-    let val = unsafe { (*slot.val.get()).assume_init_read() };
-    let new_head = self.lap.next(head);
-    Some((val, ((tail_cached as u64) << 32) | (new_head as u64)))
+    record_read_inflight(spin_budget, true);
+    None
   }
 
-  /// Publishes the consumer's new cursor.
-  #[inline]
-  fn advance(&self, packed: u64) {
-    // `Release`: the payload read this publish makes room for reaches a
-    // refreshing producer through the `Acquire` cursor load in `push`, which is
-    // the only order that has to hold.
-    //
-    // A refresh that returns an older head is conservative, not unsafe: the
-    // free space only grows in time, so a lagging value makes the producer see
-    // the ring as fuller than it is, refuse the claim, and re-read. A `SeqCst`
-    // publish bought fresher refreshes at the price of a locked store on every
-    // pop on x86-64, which measured slower than the extra refreshes it avoids.
-    self.cons.store(packed, Ordering::Release);
-  }
-
-  /// Pops up to `max_cnt` contiguous ready elements with one cursor store.
+  /// Pops up to `max_cnt` contiguous ready elements with one consumer cursor store.
   pub fn pop_batch(&self, out_li: &mut Vec<T>, max_cnt: usize) -> usize {
     if max_cnt == 0 {
       return 0;
     }
-    let cons = self.cons.load(Ordering::Relaxed);
-    let head = cons as u32;
-    let mut tail_cached = (cons >> 32) as u32;
-    // Count the contiguous ready run first, so `out_li` can reserve every slot
-    // before any payload moves out of the ring: a reallocation panic between
-    // extraction and the cursor store would leave `cons` stale and double-drop.
+    let head = self.head.load(Ordering::Relaxed);
     let mut probe = head;
     let mut ready_cnt = 0usize;
     while ready_cnt < max_cnt {
-      if tail_cached == probe {
-        let tail = self.prod.load(Ordering::Acquire) as u32;
-        if tail == probe {
-          break;
-        }
-        tail_cached = tail;
-      }
-      // SAFETY: `Lap::next` guarantees `slot_pos(probe) < self.lap.cap == self.slot_li.len()`.
-      let slot = unsafe { self.slot_li.get_unchecked(self.slot_pos(probe)) };
-      // `Acquire`: pairs with the producer's `Release` stamp publish.
-      if slot.stamp.load(Ordering::Acquire) != probe.wrapping_add(1) as u64 {
+      // `Acquire`: pairs with the producer's `Release` item stamp publish.
+      if self.slot(probe).turn.load(Ordering::Acquire) != probe.wrapping_add(1) {
         break;
       }
       probe = self.lap.next(probe);
@@ -353,27 +259,26 @@ impl<T> MpscRing<T> {
     out_li.reserve(ready_cnt);
     let mut ticket = head;
     for _ in 0..ready_cnt {
-      // SAFETY: `Lap::next` guarantees `slot_pos(ticket) < self.lap.cap == self.slot_li.len()`.
-      let slot = unsafe { self.slot_li.get_unchecked(self.slot_pos(ticket)) };
-      // SAFETY: the probe above observed this ticket's stamp, the producer never
-      // revokes a publish, and this single consumer reads each payload once.
+      let slot = self.slot(ticket);
+      // SAFETY: the stamp check above proved initialization, and only this
+      // consumer drains committed slots.
       let val = unsafe { (*slot.val.get()).assume_init_read() };
       out_li.push(val);
       ticket = self.lap.next(ticket);
     }
-    self.advance(((tail_cached as u64) << 32) | (ticket as u64));
+    // `Release`: advance `head` before exposing free turns so `tail` never
+    // overtakes `head + lap_span` and `len()` stays bounded by `cap()`.
+    self.head.store(ticket, Ordering::Release);
+    let span = self.lap.lap_span();
+    let mut release_ticket = head;
+    for _ in 0..ready_cnt {
+      self
+        .slot(release_ticket)
+        .turn
+        .store(release_ticket.wrapping_add(span), Ordering::Release);
+      release_ticket = self.lap.next(release_ticket);
+    }
     ready_cnt
-  }
-
-  /// Exact number of queued elements from both cursors.
-  #[inline]
-  fn occupancy(&self, head: u32, tail: u32) -> usize {
-    occupancy_of(
-      u64::from(head),
-      u64::from(tail),
-      u64::from(self.lap.cap),
-      u64::from(self.lap.one_lap) - 1,
-    )
   }
 }
 
@@ -402,7 +307,7 @@ impl<T> RawQueue for MpscRing<T> {
   #[inline]
   fn try_push_one(&self, item: T) -> Result<(), T> {
     let slot = ManuallyDrop::new(item);
-    // SAFETY: `*slot` moves into the ring only when `push` returns `true`.
+    // SAFETY: `*slot` transfers only when `push` returns `true`.
     if unsafe { self.push(&raw const *slot, true) } {
       Ok(())
     } else {
@@ -412,123 +317,80 @@ impl<T> RawQueue for MpscRing<T> {
 
   #[inline]
   fn try_pop(&self) -> Option<T> {
-    let (head, tail_cached) = self.start_read()?;
-    // SAFETY: the single consumer owns ticket `head`.
-    let (val, packed) = unsafe { self.read_slot(head, tail_cached) }?;
-    self.advance(packed);
-    Some(val)
-  }
-
-  #[inline]
-  fn try_pop_cached(&self) -> Option<T> {
-    // A cached-empty view returns without reading the producer-owned line.
-    let cons = self.cons.load(Ordering::Relaxed);
-    let head = cons as u32;
-    let tail_cached = (cons >> 32) as u32;
-    if tail_cached == head {
-      return None;
+    let head = self.head.load(Ordering::Relaxed);
+    if self.slot(head).turn.load(Ordering::Acquire) == head.wrapping_add(1) {
+      // SAFETY: single consumer owns `head`, and `turn == head + 1` proved initialization.
+      return Some(unsafe { self.consume_slot(head) });
     }
-    // SAFETY: the single consumer owns ticket `head`.
-    let (val, packed) = unsafe { self.read_slot(head, tail_cached) }?;
-    self.advance(packed);
-    Some(val)
+    None
   }
 
-  /// Cold post-park probe: reloads the producer word with `Acquire` even when
-  /// the cached view still looks empty; the caller already ran `heavy_barrier`
-  /// after its registration, so a racing claim is observed.
   #[inline]
   fn try_pop_final(&self) -> Option<T> {
     #[cfg(feature = "spin-stats")]
     record_read_final_probe();
-    let cons = self.cons.load(Ordering::Relaxed);
-    let head = cons as u32;
-    let tail = self.prod.load(Ordering::Acquire) as u32;
-    if tail == head {
-      return None;
+    let head = self.head.load(Ordering::Relaxed);
+    if self.slot(head).turn.load(Ordering::Acquire) == head.wrapping_add(1) {
+      // SAFETY: single consumer owns `head`, and `turn == head + 1` proved initialization.
+      return Some(unsafe { self.consume_slot(head) });
     }
-    // SAFETY: the single consumer owns ticket `head`.
-    let (val, packed) = unsafe { self.read_slot(head, tail) }?;
-    self.advance(packed);
-    Some(val)
+    self.pop_final_slow(head)
   }
 
   #[inline]
   fn len(&self) -> usize {
     // `Acquire`: a selector's post-park emptiness fallback reads these counters
-    // after `heavy_barrier`, pairing with the producer's `Release` claim.
-    let head = self.cons.load(Ordering::Acquire) as u32;
-    let tail = self.prod.load(Ordering::Acquire) as u32;
-    self.occupancy(head, tail)
+    // after `heavy_barrier`, pairing with the producer's `AcqRel` claim.
+    let head = self.head.load(Ordering::Acquire);
+    let tail = self.tail.load(Ordering::Acquire);
+    self.lap.len(head, tail)
   }
 
   #[inline]
   fn cap(&self) -> Option<usize> {
-    Some(self.lap.cap as usize)
+    Some(self.lap.cap() as usize)
   }
 
-  /// Cold emptiness probe a parked consumer runs after registering and
-  /// `heavy_barrier`; the `Acquire` loads then observe any racing claim.
+  /// Cold emptiness probe a parked consumer runs after registering and `heavy_barrier`.
   #[inline]
   fn is_empty(&self) -> bool {
-    let head = self.cons.load(Ordering::Acquire) as u32;
-    let tail = self.prod.load(Ordering::Acquire) as u32;
-    tail == head
+    self.head.load(Ordering::Acquire) == self.tail.load(Ordering::Acquire)
   }
 
-  /// Cold fullness probe a parked sender runs after registering and
-  /// `heavy_barrier`; the `Acquire` loads then observe any racing free-space
-  /// publish.
+  /// Cold fullness probe a parked producer runs after registering and `heavy_barrier`.
   #[inline]
   fn is_full(&self) -> bool {
-    let head = self.cons.load(Ordering::Acquire) as u32;
-    let tail = self.prod.load(Ordering::Acquire) as u32;
-    self.occupancy(head, tail) >= self.lap.cap as usize
+    self.len() >= self.lap.cap() as usize
   }
 }
 
 impl<T> RawSelectQueue for MpscRing<T> {
   type Token = u64;
 
-  /// Claims the head without consuming it, which a selector confirms before reading.
-  ///
-  /// The token carries the refreshed producer tail so `read_token` need not
-  /// reload `cons` and lose the cache update.
   #[inline]
   fn try_select(&self) -> Option<Self::Token> {
-    let (head, tail_cached) = self.start_read()?;
-    // SAFETY: `Lap::next` guarantees `slot_pos(head) < self.lap.cap == self.slot_li.len()`.
-    let slot = unsafe { self.slot_li.get_unchecked(self.slot_pos(head)) };
-    // `Acquire`: the readiness probe paired with the producer's release publish.
-    if slot.stamp.load(Ordering::Acquire) != head.wrapping_add(1) as u64 {
-      // The producer claimed the ticket but has not published it yet.
-      return None;
+    let head = self.head.load(Ordering::Relaxed);
+    if self.slot(head).turn.load(Ordering::Acquire) == head.wrapping_add(1) {
+      Some(head)
+    } else {
+      None
     }
-    Some(((tail_cached as u64) << 32) | (head as u64))
   }
 
   #[inline]
   unsafe fn read_token(&self, token: Self::Token) -> T {
-    let head = token as u32;
-    let tail_cached = (token >> 32) as u32;
-    // SAFETY: `Lap::next` guarantees `slot_pos(head) < self.lap.cap == self.slot_li.len()`.
-    let slot = unsafe { self.slot_li.get_unchecked(self.slot_pos(head)) };
-    // SAFETY: `try_select` validated this ticket's stamp and the caller
-    // consumes the token exactly once, so the payload is initialized.
-    let val = unsafe { (*slot.val.get()).assume_init_read() };
-    let new_head = self.lap.next(head);
-    self.advance(((tail_cached as u64) << 32) | (new_head as u64));
-    val
+    // SAFETY: `try_select` validated `token == head` and single consumer reads once.
+    unsafe { self.consume_slot(token) }
   }
 }
 
 impl<T> Drop for MpscRing<T> {
   fn drop(&mut self) {
-    let tail = *self.prod.get_mut() as u32;
-    let mut head = *self.cons.get_mut() as u32;
+    let tail = *self.tail.get_mut();
+    let mut head = *self.head.get_mut();
     while head != tail {
       let slot = &mut self.slot_li[self.slot_pos(head)];
-      if *slot.stamp.get_mut() == head.wrapping_add(1) as u64 {
+      if *slot.turn.get_mut() == head.wrapping_add(1) {
         // SAFETY: exclusive `&mut self` drop of unconsumed committed items.
         unsafe { (*slot.val.get_mut()).assume_init_drop() };
       }

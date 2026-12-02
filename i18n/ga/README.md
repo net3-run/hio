@@ -6,17 +6,17 @@ Gníomhaíonn gach núicéal rith go neamhspleách a lúib ghéartha phríobhái
 
 ## Measúnú feidhmíochta
 
-Compíl ghintíneach ar 11 inneal fíor, i gcomparáid ar an mbréagán céanna le `tokio`, `smol`, `compio`, `monoio` agus éagsúlacha leabharlanna cáine, ciúin, agus buafair bíte, ag líonadh Linux (x86_64, aarch64), macOS agus Windows, ar fad 103 cénás in-éirí a bheith i gcomparáid. Is é ×1.3 meán géimeadaireach na luasuithe d'fháinne na gcénás (níos mó ná 1 a chiallaíonn go bhfuil hio níos tapúla):
+Tiomsaíodh go dúchais ar 11 meaisín fisiceach é, agus rinneadh é a chur i gcomparáid ar na meaisíní céanna le `tokio`, `smol`, `compio`, `monoio` agus le leabharlanna éagsúla do chainéil, do scuaine agus do mhaoláin beart, ag clúdach Linux (x86_64, aarch64), macOS agus Windows, le 103 cás inchomparáide san iomlán. Is é ×1.4 meán geoiméadrach an chéatacháin luasghéaraithe thar na cásanna uile (ciallaíonn luach níos mó ná 1 go bhfuil hio níos tapúla):
 
 | Pláta | Líon na mbréagán | Meán géimeadaireach na luasuithe |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Tá bunphríomhphróisis shioncronaithe (×6.6), réiteach ainmneacha céimne (×4.4), innéall am (×3.5), comharthaí (×3) agus díorthú tasc (×2.7) ar an mbua; tá cáine (×0.8), gáinne paicéid bheaga ar an eangl agus cláir sleataí (×0.6) fós ar an n-ábhar. Tá na hoibrithe feabhsaithe ar thaifead i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Féach ar an [tuairisc mheasta](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) le haghaidh suim catagóire, comparáid cénás ar chénas agus mionsonraí ar gach inneal.
+Tá sé chun cinn i bpríomhóidí sioncronaithe (×6.6), i réiteach ainmneacha fearainn (×4.5), in amadóirí (×3.7), i gcomharthaí (×3.1) agus i seoladh tascanna (×2.8); tá cainéil (×0.9), líonrú (×0.9), cliaint iarratas (×0.8) agus táblaí sliotán (×0.6) fós chun deiridh, agus tá na mírí feabhsúcháin taifeadta sa [tsaincheist](https://atomgit.com/net3/hio/tree/main/issue/todo). Tá achoimrí de réir catagóire, comparáidí in aghaidh an cháis agus mionsonraí in aghaidh an mheaisín sa [tuairisc mheasúnaithe](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Príomhghnéithe
 

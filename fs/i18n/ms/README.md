@@ -14,6 +14,10 @@ Opsyen pembuka terikat kepada pemandu tertentu dan terus mengembalikan `File`. `
 
 Semua parameter laluan mempunyai kitaran hayat masing-masing. Laluan setempat berkitaran hayat pendek boleh terus diserahkan kepada mana-mana operasi tanpa perlu memanjangkan peminjaman pemandu.
 
+## Penilaian Prestasi
+
+${ ./bench.md }
+
 ## Ciri Teras
 
 - Pemandu sebagai konteks: `OpenOpt::new(driver)` mengingati pemandu, `open` terus mengembalikan `File`; `File` serentak melaksanakan `AsyncReadAtRent`, `AsyncWriteAtRent`, dan `AsDriverFile`, baca mengikut anjakan tidak menggerakkan kursor, beberapa pembaca boleh berkongsi handle yang sama.
@@ -179,3 +183,7 @@ Untuk fail tidak ditampon, gunakan `DirectBufWriter`: penulis berkolam semasa `f
 ### Operasi Bebas
 
 `read` baca keseluruhan fail, `write` timpa keseluruhan fail, `metadata` baca metadata laluan, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir`, dan `read_dir` sepadan dengan operasi direktori sejadinya, `list_file_li` hanya mengembalikan nama fail biasa di bawah direktori.
+
+## Penilaian Prestasi Terperinci
+
+${ ./bench/detail.md }

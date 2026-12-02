@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio ಗೆ ಸಂಬಂಧಿಸಿದ ದೃಢತೆ-ಆಧಾರಿತ ಕಾಸ್ ಆಸ್ backend, ಏಕ-ಕರ್ಣ event loop ಗೆ ಪುನರ್-ಫಲಿತವಾಗಬಹುದಾದ fault injection, pure in-memory filesystem ಮತ್ತು network, ಹಾಗೂ manual-advance clock ಒದಗಿಸುತ್ತದೆ. ಇದು completion-type operations ಗಳ commit, complete, cancel ಮತ್ತು reclaim ಅನ್ನು ಒಂದೇ test loop ನಲ್ಲಿ ಹೊಂದಿಸಿ, zero-copy, buffer leasing ಮತ್ತು page reclaim ಪರಿಕಲ್ಪನೆಗಳನ್ನು real kernel ಇಲ್ಲದೆ ಪುನರಾಯ್ಪಾದಿಸಬಹುದಾಗಿದೆ.
+hio ನ ನಿರ್ಣಯಾತ್ಮಕ ಕೆಯಾಸ್ ಬ್ಯಾಕ್‌ಎಂಡ್, ಏಕ-ಕೋರ್ ಈವೆಂಟ್ ಲೂಪ್‌ಗೆ ಮರುಉತ್ಪಾದಿಸಬಹುದಾದ ಫಾಲ್ಟ್ ಇಂಜೆಕ್ಷನ್, ಸಂಪೂರ್ಣ ಮೆಮೊರಿ-ಆಧಾರಿತ ಫೈಲ್‌ಸಿಸ್ಟಮ್ ಮತ್ತು ನೆಟ್‌ವರ್ಕ್, ಹಾಗೂ ಕೈಯಾರೆ ಮುಂದುವರಿಸಬಹುದಾದ ಗಡಿಯಾರವನ್ನು ಒದಗಿಸುತ್ತದೆ. ಇದು completion-ಆಧಾರಿತ ಕಾರ್ಯಾಚರಣೆಗಳ submission, completion, cancellation ಮತ್ತು reclamation ಅನ್ನು ಒಂದೇ ಟೆಸ್ಟ್ ಲೂಪ್‌ನಲ್ಲಿ ಇರಿಸುತ್ತದೆ; ಹೀಗೆ ನಿಜವಾದ ಕರ್ಣೆಲ್ ಇಲ್ಲದಿದ್ದರೂ ಶೂನ್ಯ-ನಕಲು, ಬಫರ್ ಲೀಸಿಂಗ್ ಮತ್ತು ಪುಟ ಮರುಸಂಗ್ರಹಣೆಯ ಮಾರ್ಗಗಳನ್ನು ಪದೇ ಪದೇ ಪರಿಶೀಲಿಸಬಹುದು.
+
+## ಕಾರ್ಯಕ್ಷಮತೆ ಮೌಲ್ಯಮಾಪನ
+
+${ ./bench.md }
 
 ## ಪ್ರಮುಖ ಲಕ್ಷಣಗಳು
 
 - ಏಕ-ಕರ್ಣ fault injection: ಎಲ್ಲಾ operations ಒಂದೇ thread ನ driver ನಲ್ಲಿ queue ಆಗಿ, seed ಪ್ರಕಾರ out-of-order completion, short transfer, managed buffer exhaustion ಮತ್ತು late completion ಇನ್‌ಜೆಕ್ಟ್ ಮಾಡಲಾಗುತ್ತದೆ.
 - Paged slot table: `PagedSlab` 4KB pages ನಲ್ಲಿ 64 in-flight slots ಅನ್ನು ಹೊಂದಿರುತ್ತದೆ, ಸಂಪೂರ್ಣ ಖಾಲಿ pages exponential moving average water mark ಪ್ರಕಾರ periodic reclaim ಅಥವಾ manual reclaim ಸಮಯದಲ್ಲಿ release ಆಗುತ್ತವೆ; reclaim ಮಾಡುವಾಗ `gen_floor` ಏರುತ್ತದೆ, late completion ಗಳು reused slots ಗಳನ್ನು hit ಮಾಡುವುದಿಲ್ಲ.
-- Two-phase zero-copy: `tcp_send_zc` ಮೊದಲು `MORE` ಹೊಂದಿರುವ completion ಪಡೆಯುತ್ತದೆ, buffer ಆದರೂ kernel ನಿಂದ ಹಿಡಿದಿಡಲ್ಪಟ್ಟಿದೆ, ನಂತರ `NOTIF` task ಅನ್ನು wake ಮಾಡಿ ಅದೇ block ಅನ್ನು ವಾಪಸ್ ಮಾಡುತ್ತದೆ; task discard ಆದಾಗ, `ManuallyDrop` token ownership ಅನ್ನು slot ನಲ್ಲಿ ಬಿಡುತ್ತದೆ, notification ಬಂದಾಗ ಮಾತ್ರ release ಆಗುತ್ತದೆ.
-- Pure in-memory backend: `MockFs` directory tree ಮತ್ತು file contents ಅನ್ನು store ಮಾಡುತ್ತದೆ, `MockNet` byte ring ಬಳಸಿ stream endpoints ಅನ್ನು connect ಮಾಡುತ್ತದೆ, datagram ಗಳಿಗೆ batch send/receive, segmentation offload ಮತ್ತು explicit congestion notification bit ಬೆಂಬಲಿಸಲಾಗಿದೆ.
+- ಎರಡು-ಹಂತದ ಶೂನ್ಯ-ನಕಲು: `tcp_send_zc` ಮೊದಲು `MORE` ಹೊಂದಿರುವ completion ಅನ್ನು ಸ್ವೀಕರಿಸುತ್ತದೆ; ಬಫರ್ ಇನ್ನೂ ಕರ್ಣೆಲ್‌ನ ವಶದಲ್ಲಿರುತ್ತದೆ. ನಂತರ `NOTIF` ಕಾರ್ಯವನ್ನು ಎಬ್ಬಿಸಿ ಅದೇ ಬಫರ್ ಅನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತದೆ. ಕಾರ್ಯವನ್ನು ಕೈಬಿಟ್ಟಾಗ, `hio_slab::RawGuard` ಟೋಕನ್ ಮಾಲೀಕತ್ವವನ್ನು ಸ್ಲಾಟ್‌ನಲ್ಲೇ ಉಳಿಸುತ್ತದೆ ಮತ್ತು ಅಧಿಸೂಚನೆ ಬಂದಾಗ ಮಾತ್ರ ಅದನ್ನು ಬಿಡುಗಡೆ ಮಾಡುತ್ತದೆ.
+- ಸಾಮರ್ಥ್ಯದ ಹೊಂದಾಣಿಕೆ: `cap()` ನಿಜವಾಗಿ ಅನುಷ್ಠಾನಗೊಂಡಿರುವ ಸಾಮರ್ಥ್ಯಗಳನ್ನು ಮಾತ್ರ ಘೋಷಿಸುತ್ತದೆ. ಮೆಮೊರಿ ನೆಟ್‌ವರ್ಕ್‌ನಲ್ಲಿ ಕರ್ಣೆಲ್ TLS ಡಿಸ್ಕ್ರಿಪ್ಟರ್‌ಗಳಿಲ್ಲ, ಆದ್ದರಿಂದ `ktls` false ಆಗಿರುತ್ತದೆ.
+- ಸಂಪೂರ್ಣ ಮೆಮೊರಿ ಬ್ಯಾಕ್‌ಎಂಡ್: `MockFs` ಡೈರೆಕ್ಟರಿ ವೃಕ್ಷ ಮತ್ತು ಫೈಲ್ ವಿಷಯಗಳನ್ನು ಉಳಿಸುತ್ತದೆ. `MockNet` ಬೈಟ್ ರಿಂಗ್‌ಗಳ ಮೂಲಕ ಸ್ಟ್ರೀಮ್ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳನ್ನು ಸಂಪರ್ಕಿಸುತ್ತದೆ. ಡೇಟಾಗ್ರಾಮ್‌ಗಳು ಬ್ಯಾಚ್ ಕಳುಹಿಸುವಿಕೆ/ಸ್ವೀಕರಣ, ಸೆಗ್ಮೆಂಟೇಶನ್ ಆಫ್‌ಲೋಡ್, connected send (`udp_send_connected`/`try_send_connected`), TTL ಮತ್ತು explicit congestion notification ಬಿಟ್ ಅನ್ನು ಬೆಂಬಲಿಸುತ್ತವೆ.
 - ಆವರಣ ಸ್ಥಿತಿ ಸಿಗ್ನಲ್ ಮುಳಿಗೊಳಕೆ: `SignalState` ಸ್ಲಾಟ್ ಫ್ರೀ ಲಿಸ್ಟ್ ಬಳಸಿ `MockSignal` ವೀಕ್ಷಕಗಳನ್ನು ನಿರ್ವಹಿಸುತ್ತದೆ, `inject_signal` ಮತ್ತು `inject_signal_err` ಸಿಗ್ನಲ್ ಬಿಟ್‌ಮ್ಯಾಪ್ ಪ್ರಕಾರ ಲ್ಯಾಚ್ ಮಾಡಿದ ಪ್ರದಾನ ಮತ್ತು ದೋಷಗಳನ್ನು ಒದಗಿಸುತ್ತವೆ, ಅನುಕ್ರಮ `await` ಗಳ ನಡುವೆ ಘಟನೆ ನಷ್ಟವಿಲ್ಲ, ವ್ಯವಸ್ಥೆ ಕರನಗಳೂ ಪರಮಾಣು ಸೂಚನೆಗಳೂ ಅಗತ್ಯವಿಲ್ಲ.
 - Manual clock: `MockClock` OS time ಓದು ಮಾಡುವುದಿಲ್ಲ, test loop ಪ್ರತೀ step ನಲ್ಲಿ forward ಮಾಡುತ್ತದೆ, driver ಪ್ರತೀ step ನಲ್ಲಿ fixed 1 millisecond forward ಆಗುತ್ತದೆ.
 - Seed-reproducible: ಒಂದೇ `ChaosCfg` seed ಒಂದೇ fault sequence ಉತ್ಪಾದಿಸುತ್ತದೆ, counters ಮತ್ತು slot page changes ಪ್ರತಿ iteration ನಲ್ಲಿ compare ಮಾಡಬಹುದು.
@@ -19,23 +22,22 @@ hio ಗೆ ಸಂಬಂಧಿಸಿದ ದೃಢತೆ-ಆಧಾರಿತ ಕಾ
 | file                     | content                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | module exports, ಎಲ್ಲಾ public interfaces package root ನಿಂದ import ಆಗುತ್ತವೆ.                   |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ಮತ್ತು random stream.               |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` ಮತ್ತು ಯಾದೃಚ್ಛಿಕ ಸ್ಟ್ರೀಮ್.                              |
 | `src/clock.rs`           | `MockClock` ಮತ್ತು millisecond-ನಿಂದ nano constant.                                            |
 | `src/wake.rs`            | `MockWake`, thread-local wake registration ಮತ್ತು driver number.                              |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ಮತ್ತು ಸಿಗ್ನಲ್ ಸ್ಲಾಟ್ ಫ್ರೀ ಲಿಸ್ಟ್.                                |
 | `src/topo.rs`            | `MockTopo` ಮತ್ತು fixed 12-processor layout.                                                  |
 | `src/fs.rs`              | `MockFs` pure in-memory directory tree ಮತ್ತು `MockFile` handle.                              |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ಮತ್ತು `MockUnboundSock`.              |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, operation queues ಮತ್ತು diverse async tasks.                    |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, ಕಾರ್ಯಾಚರಣೆಯ ಕ್ಯೂಗಳು ಮತ್ತು ವಿವಿಧ ಅಸಿಂಕ್ ಕಾರ್ಯಗಳು.                        |
 | `examples/mock_chaos.rs` | complete demo: topology, zero-copy, cancel, files, leased buffers, page reclaim ಮತ್ತು clock. |
 
 ## usage ಮತ್ತು interface
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! ಏಕ ಥ್ರೆಡ್‌ನಲ್ಲಿ ನಿರ್ಣಯಾತ್ಮಕ ಕೆಯಾಸ್ ಬ್ಯಾಕ್‌ಎಂಡ್ ಅನ್ನು ಚಲಾಯಿಸುತ್ತದೆ: ಅನುಕರಿತ ಟೊಪೊಲೊಜಿಯನ್ನು ಪರಿಶೀಲಿಸಿ, ಎರಡು-ಹಂತದ ಶೂನ್ಯ-ನಕಲಿನಿಂದ ಕಳುಹಿಸಿ,
+//! ಕರ್ಣೆಲ್ ಇನ್ನೂ ಬಫರ್ ಅನ್ನು ಹಿಡಿದಿರುವಾಗ future ಅನ್ನು ರದ್ದುಗೊಳಿಸಿ, ಅನುಕರಿತ ಫೈಲ್ ಅನ್ನು ಅನುಕರಿತ ಸಾಕೆಟ್‌ಗೆ ಸ್ಟ್ರೀಮ್ ಮಾಡಿ,
+//! ನಿರ್ವಹಿತ ಸ್ವೀಕರಣದ ಬಫರ್‌ಗಳನ್ನು ಲೀಸ್ ಮಾಡಿ 4KB ಸ್ಲಾಟ್ ಪುಟಗಳನ್ನು ಕುಗ್ಗಿಸುತ್ತದೆ.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// ಮರುಉತ್ಪಾದಿಸಬಹುದಾದ ಫಾಲ್ಟ್ ಸ್ಟ್ರೀಮ್‌ಗಾಗಿ ಸೀಡ್.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// ಶೂನ್ಯ-ನಕಲು ಡೆಮೊದ ಪೇಲೋಡ್.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// ಅನುಕರಿತ ಫೈಲ್‌ಗೆ ಬರೆಯುವ ಪೇಲೋಡ್.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// ನಿರ್ವಹಿತ ಸ್ವೀಕರಣಕ್ಕೆ ನೀಡುವ ಪೇಲೋಡ್.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ಒಂದು ಅನುಕರಿತ ಮಿಲಿಸೆಕೆಂಡ್‌ನಲ್ಲಿರುವ ನ್ಯಾನೋಸೆಕೆಂಡ್‌ಗಳ ಸಂಖ್ಯೆ.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// ಪುಟ-ಕುಗ್ಗಿಸುವ ಡೆಮೊದಲ್ಲಿ ಸಲ್ಲಿಸುವ ಸ್ಲಾಟ್‌ಗಳ ಸಂಖ್ಯೆ; ಎರಡು 4KB ಪುಟಗಳಿಗಿಂತ ಹೆಚ್ಚು.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// ಪೂರ್ಣಗೊಳ್ಳುವವರೆಗೆ ಲೂಪ್ ಹೆಜ್ಜೆಗಳ ನಡುವೆ `fut` ಅನ್ನು ಪೋಲ್ ಮಾಡುತ್ತದೆ.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPUಗಳು, ಎರಡು ನೋಡ್‌ಗಳ ಟೊಪೊಲೊಜಿ ಮತ್ತು ಒಂದು ಕೋರ್ ಪ್ಲೇಸ್‌ಮೆಂಟ್ ಅನ್ನು ಮುದ್ರಿಸುತ್ತದೆ.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ಎರಡು-ಹಂತದ ಶೂನ್ಯ-ನಕಲು ಕಳುಹಿಸುವಿಕೆಯನ್ನು ನಿರ್ವಹಿಸಿ ಅದೇ ಬಫರ್ ಅನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತದೆ.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // ಮೊದಲ ಹಂತ: ಕರ್ಣೆಲ್ `MORE` ಅನ್ನು ತಲುಪಿಸುತ್ತದೆ ಮತ್ತು ಬಫರ್ ಅನ್ನು ತನ್ನ ಬಳಿಯೇ ಉಳಿಸುತ್ತದೆ.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // ಎರಡನೆಯ ಹಂತ: `NOTIF` future ಅನ್ನು ಎಬ್ಬಿಸುತ್ತದೆ ಮತ್ತು ಅದೇ ಬಫರ್ ಅನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತದೆ.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// ಕರ್ಣೆಲ್ ಇನ್ನೂ ಬಫರ್ ಅನ್ನು ಹಿಡಿದಿರುವಾಗ ಶೂನ್ಯ-ನಕಲು future ಅನ್ನು ಕೈಬಿಡುತ್ತದೆ.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future ಈಗ ಕಣ್ಮರೆಯಾಗಿದೆ, ಆದರೆ ಸ್ಲಾಟ್ ಇನ್ನೂ ಬಫರ್ ಅನ್ನು ಹಿಡಿದಿದೆ.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// ಅನುಕರಿತ ಫೈಲ್‌ಗೆ ಬರೆಯುತ್ತದೆ, ಜಾಗವನ್ನು ಮುಂಗಡ ಕಾಯ್ದಿರಿಸುತ್ತದೆ ಮತ್ತು ಅದನ್ನು ಅನುಕರಿತ ಸಾಕೆಟ್‌ಗೆ ಸ್ಟ್ರೀಮ್ ಮಾಡುತ್ತದೆ.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// ನಿರ್ವಹಿತ ಸ್ವೀಕರಣದ ಬಫರ್ ಅನ್ನು ಲೀಸ್ ಮಾಡುತ್ತದೆ ಮತ್ತು ಇಂಜೆಕ್ಟ್ ಮಾಡಿದ ಸಂಪನ್ಮೂಲ-ಶೋಷಣೆಯನ್ನು ಸಹಿಸುತ್ತದೆ.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// ಹಲವು ಸ್ಲಾಟ್ ಪುಟಗಳನ್ನು ತುಂಬಿಸುತ್ತದೆ, ನಂತರ ಖಾಲಿ ಪುಟಗಳನ್ನು ಅಲೊಕೇಟರ್‌ಗೆ ಹಿಂತಿರುಗಿಸುತ್ತದೆ.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // ಮರುಸಂಗ್ರಹಿಸಿದ ಪುಟಗಳ ತಡವಾದ completionಗಳು ಬಂದು ತ್ಯಜಿಸಲ್ಪಡುವವರೆಗೆ ಕಾಯುತ್ತದೆ.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// ಎರಡು ಗಡಿಯಾರಗಳನ್ನು ಓದುತ್ತದೆ ಮತ್ತು ಡ್ರೈವರ್ ಸಮಯವನ್ನು ಕೈಯಾರೆ ಮುಂದುವರಿಸುತ್ತದೆ.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// ಕೆಯಾಸ್ ಎಂಜಿನ್ ಸಂಗ್ರಹಿಸಿದ ಕೌಂಟರ್‌ಗಳನ್ನು ಮುದ್ರಿಸುತ್ತದೆ.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-complete runnable demo [examples/mock_chaos.rs](../../examples/mock_chaos.rs) ನಲ್ಲಿ ನೋಡಿ.
+ಸಂಪೂರ್ಣವಾಗಿ ಚಲಾಯಿಸಬಹುದಾದ ಡೆಮೊಗಾಗಿ [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) ನೋಡಿ.
 
 ## interface
 
@@ -368,10 +370,10 @@ complete runnable demo [examples/mock_chaos.rs](../../examples/mock_chaos.rs) �
 - `chaos_stat`: counters snapshot ಪಡೆಯಿರಿ.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: in-flight slot count, 4KB page count, generation floor ಮತ್ತು cumulative reclaimed page count.
 - `tcp_pair` / `uds_pair`: connected stream endpoints pair ಸೃಷ್ಟಿ.
-- `set_direct_supported`: bufferless open ಅನ್ನು accept ಮಾಡುವುದನ್ನು select.
+- `set_direct_io`: ಬಫರ್‌ರಹಿತ ಓಪನ್‌ಗಳನ್ನು ಸ್ವೀಕರಿಸಬೇಕೋ ಬೇಡವೋ ಎಂಬುದನ್ನು ಆಯ್ಕೆ ಮಾಡುತ್ತದೆ.
 - `take_wake_cnt` / `take_wake_record`: local wake records ಓದು ಮಾಡಿ zero ಮಾಡಿ; ಹಿಂದಿನ one ಇದ್ದರೂ owner thread ಮೂಲಕ `wake_from_core` ನಲ್ಲಿ register ಆದ ಕೊನೆಯ source core return ಮಾಡುತ್ತದೆ.
 - `Clock` implement: `now_ns` simulated clock ಗೆ forward ಮಾಡುತ್ತದೆ.
-- `IoDriver` implement: `flush_submit` pending queue ಮಾರ್ಪಡಿಸುತ್ತದೆ, `submit_wait` ಒಂದು step forward ಮಾಡುತ್ತದೆ, `reclaim_idle` immediate idle page reclaim ಮಾಡುತ್ತದೆ, `local_wake` ಈ loop ಗೆ ಸಂಬಂಧಿಸಿದ wake handle return ಮಾಡುತ್ತದೆ.
+- `IoDriver` ಅನುಷ್ಠಾನ: `flush_submit` ಸ್ಟೇಜಿಂಗ್ ಕ್ಯೂವನ್ನು ವರ್ಗಾಯಿಸುತ್ತದೆ, `submit_wait` ಒಂದು ವರ್ಚುವಲ್ ಹೆಜ್ಜೆಯನ್ನು ಮಾತ್ರ ಮುಂದುವರಿಸುತ್ತದೆ ಮತ್ತು `timeout` ಅನ್ನು ನಿರ್ಲಕ್ಷಿಸುತ್ತದೆ, `reclaim_idle` ಖಾಲಿ ಪುಟಗಳನ್ನು ತಕ್ಷಣ ಮರುಸಂಗ್ರಹಿಸುತ್ತದೆ, `local_wake` ಈ ಲೂಪ್‌ಗೆ ಸೂಚಿಸುವ ವೇಕ್ ಹ್ಯಾಂಡಲ್ ಅನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತದೆ. mock ನಿಜವಾದ ಥ್ರೆಡ್ ಅನ್ನು park ಮಾಡುವುದಿಲ್ಲ: ನೆಟ್‌ವರ್ಕ್ ಮತ್ತು ಫೈಲ್ ಸ್ಥಿತಿಗಳೆರಡೂ ಮಾಲೀಕ ಥ್ರೆಡ್‌ಗೆ ಸೇರಿವೆ; ಎರಡು ಹೆಜ್ಜೆಗಳ ನಡುವೆ ಕಾರ್ಯಾಚರಣೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಬಹುದಾದ ಬಾಹ್ಯ ಮೂಲವಿರುವುದಿಲ್ಲ. ದೂರಸ್ಥ ವೇಕ್ ಮಾಲೀಕ ಥ್ರೆಡ್ ಅನ್ನು ಕೇವಲ `unpark` ಮಾಡುತ್ತದೆ; ಅದನ್ನು ಗಮನಿಸಲು ನಿಜವಾಗಿ park ಮಾಡಿರಬೇಕು. ನಿಜವಾದ ಬ್ಲಾಕಿಂಗ್ ನಿರ್ಣಯಾತ್ಮಕತೆಯನ್ನೂ ಹಾಳುಮಾಡುತ್ತದೆ ಮತ್ತು Miri ಪರಿಶೀಲಿಸಲೂ ಸಾಧ್ಯವಾಗದಂತೆ ಮಾಡುತ್ತದೆ. ಆದ್ದರಿಂದ ಕಾಯುವ ಸೆಮ್ಯಾಂಟಿಕ್ಸ್ ಕರೆದಾತನು completion ಅನ್ನು ಪೋಲ್ ಮಾಡಿ ಮತ್ತೆ ಮುಂದುವರಿಸುವುದನ್ನು ಬೇಡುತ್ತದೆ; ಅದನ್ನು ಕರ್ಣೆಲ್ `submit_wait` ನ ಬ್ಲಾಕಿಂಗ್ ಸೆಮ್ಯಾಂಟಿಕ್ಸ್ ಎಂದು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಬಾರದು.
 - `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ಮತ್ತು `FsDriver` ಅನ್ನು implement ಮಾಡಿ, file ಮತ್ತು socket requests ಅನ್ನು ಒಂದೇ in-flight list ನಲ್ಲಿ queue ಮಾಡುತ್ತದೆ.
 
 ### chaos config ಮತ್ತು counters
@@ -390,9 +392,9 @@ complete runnable demo [examples/mock_chaos.rs](../../examples/mock_chaos.rs) �
 - `stress`: high-intensity config, reorder 40%, short transfer 35%, short transfer limit 64 bytes, exhaustion 15%, notification delay 3 ticks, late 30%, ಪ್ರತಿ 16 ticks reclaim.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: individual fields ಅನ್ನು override.
 
-`ChaosStat` counters ಅನ್ನು store ಮಾಡುತ್ತದೆ: `submit_cnt` submit count, `complete_cnt` complete count, `reorder_cnt` reorder count, `short_io_cnt` short transfer count, `enobufs_cnt` exhaustion count (pool exhaustion ಮತ್ತು injected exhaustion ಎರಡೂ count ಆಗುತ್ತವೆ), `zc_more_cnt` `MORE` ಹೊಂದಿರುವ initial completion count, `zc_notif_cnt` notification completion count, `cancel_cnt` in-flight task discard count, `orphan_drop_cnt` release ಆದ orphan slot count (completion ಸಮಯ release ಆದ orphan slots ಮತ್ತು destructor ಸಮಯ release ಆದ unadopted endpoints ಎರಡೂ count ಆಗುತ್ತವೆ), `stale_cqe_injected_cnt` injected late completion count, `stale_cqe_ignored_cnt` discarded late completion count, `reclaim_page_cnt` reclaimed page count.
+`ChaosStat` ಈ ಕೌಂಟರ್‌ಗಳನ್ನು ಉಳಿಸುತ್ತದೆ: `submit_cnt` ಸಲ್ಲಿಸಲಾದವುಗಳ ಸಂಖ್ಯೆ, `complete_cnt` ಪೂರ್ಣಗೊಂಡವುಗಳ ಸಂಖ್ಯೆ, `reorder_cnt` ಕ್ರಮಬದಲಾಯನೆಗಳ ಸಂಖ್ಯೆ, `short_io_cnt` ಅಲ್ಪ ವರ್ಗಾವಣೆಗಳ ಸಂಖ್ಯೆ, `enobufs_cnt` ಸಂಪನ್ಮೂಲ-ಶೋಷಣೆಯ ಸಂಖ್ಯೆ (ಪೂಲ್ ಶೋಷಣೆ ಮತ್ತು ಇಂಜೆಕ್ಟ್ ಮಾಡಿದ ಶೋಷಣೆ ಎರಡನ್ನೂ ಲೆಕ್ಕಿಸುತ್ತದೆ), `zc_more_cnt` `MORE` ಹೊಂದಿರುವ ಮೊದಲ completionಗಳ ಸಂಖ್ಯೆ, `zc_notif_cnt` ಅಧಿಸೂಚನೆ completionಗಳ ಸಂಖ್ಯೆ, `cancel_cnt` ಪ್ರಗತಿಯಲ್ಲಿರುವಾಗ ಕೈಬಿಡಲಾದ ಕಾರ್ಯಗಳ ಸಂಖ್ಯೆ, `orphan_drop_cnt` ಬಿಡುಗಡೆಯಾದ ಅನಾಥ ಸ್ಲಾಟ್‌ಗಳ ಸಂಖ್ಯೆ (completion ಸಮಯದಲ್ಲಿ ಬಿಡುಗಡೆಯಾದ ಅನಾಥ ಸ್ಲಾಟ್‌ಗಳು ಮತ್ತು ಯಾವುದೇ ಥ್ರೆಡ್‌ನಲ್ಲಿ ನಾಶಗೊಂಡಾಗ ಬಿಡುಗಡೆಯಾದ, ಅಡಾಪ್ಟ್ ಆಗದ ಎಂಡ್‌ಪಾಯಿಂಟ್‌ಗಳೆರಡನ್ನೂ ಲೆಕ್ಕಿಸುತ್ತದೆ), `stale_cqe_injected_cnt` ಇಂಜೆಕ್ಟ್ ಮಾಡಿದ ತಡವಾದ completionಗಳ ಸಂಖ್ಯೆ, `stale_cqe_ignored_cnt` ತ್ಯಜಿಸಲಾದ ತಡವಾದ completionಗಳ ಸಂಖ್ಯೆ, `reclaim_page_cnt` ಮರುಸಂಗ್ರಹಿಸಿದ ಪುಟಗಳ ಸಂಖ್ಯೆ.
 
-`MOCK_ENOBUFS_MSG` injected exhaustion ಸಮಯ carry ಮಾಡುವ error message; `is_enobufs` error ಆ injection ಆಗಿದೆಯೇ ಎಂದು check ಮಾಡುತ್ತದೆ, ಅರ್ಥ `OutOfMemory` ಮತ್ತು message ನಲ್ಲಿ `ENOBUFS` ಒಳಗಿರಬೇಕು.
+`is_enobufs` ದೋಷವು ಇಂಜೆಕ್ಟ್ ಮಾಡಿದ ಸಂಪನ್ಮೂಲ-ಶೋಷಣೆಯೇ ಎಂಬುದನ್ನು ನಿರ್ಣಯಿಸುತ್ತದೆ: ಅದರ ವರ್ಗೀಕರಣ `OutOfMemory` ಆಗಿರಬೇಕು ಮತ್ತು ಸಿಸ್ಟಮ್ ಕೋಡ್ ಇಂಜೆಕ್ಷನ್ ಗುರುತು `105` ಗೆ ಸಮಾನವಾಗಿರಬೇಕು. ದೋಷ ಮೌಲ್ಯವು ಶೂನ್ಯ-ಅಲೊಕೇಶನ್ ಆಗಿದೆ; ಪೂಲ್ ಶೋಷಣೆ ಮತ್ತು ಇಂಜೆಕ್ಟ್ ಮಾಡಿದ ಶೋಷಣೆ ಎರಡೂ ಒಂದೇ ದೋಷವನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತವೆ.
 
 ### topology
 
@@ -429,7 +431,7 @@ complete runnable demo [examples/mock_chaos.rs](../../examples/mock_chaos.rs) �
 - directory operations: create, recursive create, file delete, empty dir delete, rename, dir sync ಮತ್ತು listing; root directory delete ಅಥವಾ rename ಮಾಡುವುದು ಸಾಧ್ಯವಿಲ್ಲ, rename directory ಅನ್ನು ಅದರ ಸ್ವಯಂ subtree ಗೆ move ಮಾಡುವುದು ಸಾಧ್ಯವಿಲ್ಲ.
 - path valid UTF-8 ಅಲ್ಲದ, range overflow address space, directory non-empty ಮೊದಲಿನ conditions corresponding `io::ErrorKind` ಗೆ map.
 
-`FsDriver` ಗೆ associated type `File` `MockFile`, methods: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ಮತ್ತು `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver` ನ ಸಂಬಂಧಿತ ಪ್ರಕಾರ `File` `MockFile` ಆಗಿದೆ. ಅದರ ವಿಧಾನಗಳು: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ಹಾಗೂ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver` ನ `send_file_raw` simulated file ನಿಂದ given range ಓದು ಮಾಡಿ stream endpoint ಗೆ write ಮಾಡಿ, actual bytes count return ಮಾಡುತ್ತದೆ.
 
@@ -438,16 +440,16 @@ complete runnable demo [examples/mock_chaos.rs](../../examples/mock_chaos.rs) �
 `MockBufPool` `NetDriver::buf_pool_new` ನಿಂದ create, fixed count zero-initialized chunks ಅನ್ನು store.
 
 - `total_cap` / `buf_len` / `free_cnt`: total chunk count, per-chunk bytes ಮತ್ತು current free count.
-- chunk get failure `ENOBUFS` report, injected exhaustion ಅದೇ error ಗೆ ಅದೇ.
+- ಬಫರ್ ಪಡೆಯುವಿಕೆ ವಿಫಲವಾದರೆ `ENOBUFS` ದೋಷವನ್ನು ನೀಡುತ್ತದೆ; ಇಂಜೆಕ್ಟ್ ಮಾಡಿದ ಸಂಪನ್ಮೂಲ-ಶೋಷಣೆಯೂ ಅದೇ ದೋಷಕ್ಕೆ ಬರುತ್ತದೆ. `buf_acquire` ಮತ್ತು ಎಲ್ಲಾ ನಿರ್ವಹಿತ ಸ್ವೀಕರಣದ ಮಾರ್ಗಗಳು ಒಂದೇ ಇಂಜೆಕ್ಷನ್ ಎಣಿಕೆಯನ್ನು ಹಂಚಿಕೊಳ್ಳುತ್ತವೆ; ಆದ್ದರಿಂದ UDP ನಿರ್ವಹಿತ ಪ್ಯಾಕೆಟ್ ಸ್ವೀಕರಣದ ಪೂಲ್ ಶೋಷಣೆಯೂ mock ನಲ್ಲಿ ಗೋಚರಿಸುತ್ತದೆ.
 - `MockManagedBuf` leased chunk: `as_slice` initialized prefix, `cap` entire chunk capacity, `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ಮತ್ತು `SetLen` implement; destructor chunk ಅನ್ನು pool ಗೆ ವಾಪಸ್ ಮಾಡುತ್ತದೆ.
 
-`MockSock` driver ನಲ್ಲಿ registered socket handle. `MockUnboundSock` driver open ಆದ ಆದರೆ event loop ಗೆ hand over ಆದದ್ದು; `sock_adopt` driver ಮತ್ತು owner thread verify, foreign handle `Unsupported` report; accepted ಆದ ಅಥವಾ adopted ಆದ handle owner thread destructor ನಲ್ಲಿ register, driver next step endpoint release.
+`MockSock` ಡ್ರೈವರ್‌ನಲ್ಲಿ ನೋಂದಾಯಿಸಲಾದ ಸಾಕೆಟ್ ಹ್ಯಾಂಡಲ್ ಆಗಿದೆ. `MockUnboundSock` ಡ್ರೈವರ್ ತೆರೆದಿದ್ದರೂ ಇನ್ನೂ ಈವೆಂಟ್ ಲೂಪ್‌ಗೆ ನೀಡದ ಹ್ಯಾಂಡಲ್ ಆಗಿದೆ. `sock_adopt` ಡ್ರೈವರ್ ಮತ್ತು ಮಾಲೀಕ ಥ್ರೆಡ್ ಅನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ; ಬಾಹ್ಯ ಹ್ಯಾಂಡಲ್‌ಗಳಿಗೆ `Unsupported` ದೋಷವನ್ನು ನೀಡುತ್ತದೆ. ಸ್ವೀಕರಿಸಲಾದ ಆದರೆ ಅಡಾಪ್ಟ್ ಆಗದ ಹ್ಯಾಂಡಲ್ ಈ ಥ್ರೆಡ್‌ನಲ್ಲೋ ಅಥವಾ ಬೇರೆ ಥ್ರೆಡ್‌ನಲ್ಲೋ ನಾಶಗೊಂಡರೂ, ಎಂಡ್‌ಪಾಯಿಂಟ್ ಸಂಖ್ಯೆಯನ್ನು ಡ್ರೈವರ್‌ನ ಹಂಚಿಕೊಂಡ ಬಿಡುಗಡೆ ಕ್ಯೂವಿಗೆ ಬರೆಯುತ್ತದೆ; ಡ್ರೈವರ್ ಅದನ್ನು ಮುಂದಿನ ಹೆಜ್ಜೆಯಲ್ಲಿ ಬಿಡುಗಡೆ ಮಾಡುತ್ತದೆ. ಇದು `UnboundSock` ನ `Send` ಮತ್ತು ರೇಖೀಯ ಮಾಲೀಕತ್ವದ ಒಪ್ಪಂದಗಳನ್ನು ಪಾಲಿಸುತ್ತದೆ.
 
 `NetDriver` methods: `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ಮತ್ತು `sock_close`, std library socket ನಿಂದ adopt ಮಾಡುವ ಎರಡು methods `Unsupported` return.
 
 `TcpDriver` covers: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ಮತ್ತು `tcp_shutdown`; `tcp_connect_with` ಮೊದಲು connect ಮಾಡಿ ನಂತರ buffer send.
 
-`UdpDriver` covers: `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ಮತ್ತು `udp_send_gso`, plus non-blocking `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ಮತ್ತು `try_send_gso`. default segment payload 1472 bytes, datagram temp port 50000 ಹಿಂದೆ assign.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ಮತ್ತು `udp_send_gso` ಅನ್ನು ಒಳಗೊಂಡಿದೆ. ಜೊತೆಗೆ ನಾನ್‌ಬ್ಲಾಕಿಂಗ್ `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ಮತ್ತು `try_send_gso` ಸಹ ಇವೆ. `udp_recv_meta_from` ಮತ್ತು ಬ್ಯಾಚ್ ಮಾರ್ಗಗಳು ಒಂದೇ ಮೆಟಾಡೇಟಾವನ್ನು ವರದಿ ಮಾಡುತ್ತವೆ: `len` ಸ್ವೀಕರಣದ ಬಫರ್ ಸಾಮರ್ಥ್ಯವನ್ನು ಮೀರುವುದಿಲ್ಲ, `truncated` ಡೇಟಾಗ್ರಾಮ್ ಕತ್ತರಿಸಲ್ಪಟ್ಟಿದೆ ಎಂಬುದನ್ನು ಸೂಚಿಸುತ್ತದೆ, ಸೆಗ್ಮೆಂಟ್ ಗಾತ್ರ ಮತ್ತು ECN ಬಿಟ್‌ಗಳನ್ನು ಹೀಗಿರುವಂತೆಯೇ ಉಳಿಸಲಾಗುತ್ತದೆ. ಡೀಫಾಲ್ಟ್ `udp_recv_managed_from` `buf_acquire` ಮೂಲಕ ಬಫರ್ ಪಡೆಯುತ್ತದೆ ಮತ್ತು ಇತರ ನಿರ್ವಹಿತ ಬಫರ್ ಸ್ವೀಕರಣಗಳೊಂದಿಗೆ ಶೋಷಣೆ-ಇಂಜೆಕ್ಷನ್ ಅನ್ನು ಹಂಚಿಕೊಳ್ಳುತ್ತದೆ. ಡೀಫಾಲ್ಟ್ ವಿಭಜಿತ ಪೇಲೋಡ್ 1472 ಬೈಟ್‌ಗಳು; ಡೇಟಾಗ್ರಾಮ್ ಎಫೆಮರಲ್ ಪೋರ್ಟ್‌ಗಳನ್ನು 50000 ರಿಂದ ಪ್ರಾರಂಭಿಸಿ ನಿಯೋಜಿಸಲಾಗುತ್ತದೆ.
 
 `UdsDriver` covers: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ಮತ್ತು `uds_shutdown`; path listening table same path one time ಮಾತ್ರ bind ಮಾಡಬಹುದು, local address unspecified address ನಿಂದ represent.
 
@@ -455,3 +457,7 @@ complete runnable demo [examples/mock_chaos.rs](../../examples/mock_chaos.rs) �
 
 - `ExtChaosCfg` ಮತ್ತು `ExtChaosStat`: ಕ್ರಮವಾಗಿ ಡೈರೆಕ್ಟರಿ ವೀಕ್ಷಣೆ ಓವರ್‌ಫ್ಲೋ (`watch_overflow_pct`), ಅಸ್ಥಿರ ಕ್ರಮ (`watch_reorder_pct`), ಬೈಟ್ ಲಾಕ್ ಘರ್ಷಣೆ (`lock_conflict_pct`), UDS ಹ್ಯಾಂಡಲ್ ಕ್ವಾಟಾ ಮಿತಿ (`handle_quota_cap`) ಮತ್ತು ನಿಯಂತ್ರಣ ಸಂದೇಶ ಕುರಚ್ಛೇದನ (`cmsg_trunc_pct`) ಮುಳಿಗೊಳಿಸುತ್ತವೆ.
 - ಆವರಣ ವಿನಿಮೋಚನೆ: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, ಕಠೀರ್ಮ ಲಿಂಕ್, ಸೋಫ್ಟ್ ಲಿಂಕ್, ಸೂಚಿ ಲಾಕ್, ಸಮಯ ಮುದ್ರೆ ಮತ್ತು ವೆಕ್ಟರ್ ಓದು/ಬರಹ), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ಮತ್ತು `TtyDriver` — ಎಲ್ಲವೂ ಏಕ-ಕೋರ್, ವ್ಯವಸ್ಥೆ ಕರನಗಳಿಲ್ಲದೆ Miri ಕಠಿಣ ಪರಿಶೀಲನೆಗೆ ಹೊಂದಿಕೆಯಾಗುತ್ತವೆ.
+
+## ಕಾರ್ಯಕ್ಷಮತೆ ಮೌಲ್ಯಮಾಪನದ ವಿವರಗಳು
+
+${ ./bench/detail.md }

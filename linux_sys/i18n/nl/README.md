@@ -41,7 +41,7 @@ Op niet-Linux targets worden alleen de foutmodule en `LinuxSysError` gecompileer
 - `src/fs_bulk.rs`: `getdents64`-bulkscans en `statx`-metadata (feature `fs`).
 - `src/proc.rs`: race-vrije `fork`/`execve`-afleiding, descriptor-whitelist en signaalbezorging (feature `proc`).
 - `src/shm.rs`: allocatie, import en mapping van gesealde `memfd`-gedeelde geheugens (feature `shm`).
-- `src/watch.rs`: `inotify`-mapbewaking, `pidfd`-wachten op proceseinde en ruwe descriptor-pollmaskers (feature `watch`).
+- `src/watch.rs`: `inotify`-directorybewaking, wachten op procesbeëindiging via `pidfd` en pollmasker voor ruwe descriptoren (de `watch`-feature); `drive_dir_watch`, `wait_proc_exit` en `wait_raw_fd` bundelen de enige overgebleven verschillen in wachtprocedures tussen de twee Linux-backends.
 - `src/mount.rs`: `/proc/self/mountinfo`-snapshots, gesorteerde diff en mountbewaking (feature `watch`).
 
 ## Gebruik en interface

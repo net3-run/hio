@@ -14,6 +14,10 @@ Açma parametrləri müəyyən sürücüyə bağlanır və birbaşa `File` qayta
 
 Bütün yol parametrləri müstəqil ömür dövrünə malikdir. Qısa ömürlü lokal yollar istənilən əməliyyata birbaşa verilir, sürücünün icarəsini uzatmağa ehtiyac yoxdur.
 
+## Performans qiymətləndirməsi
+
+${ ./bench.md }
+
 ## Əsas xüsusiyyətlər
 
 - Sürücü kontekstdir: `OpenOpt::new(driver)` sürücünü yadda saxlayır, `open` birbaşa `File` qaytarır; `File` həm `AsyncReadAtRent`, həm `AsyncWriteAtRent`, həm də `AsDriverFile`-i həyata keçirir, mövqeyə görə oxuma imleçni irəli aparmır, bir neçə oxuyucu eyni işarəçini ortaq istifadə edə bilər.
@@ -179,3 +183,7 @@ Keşsiz fayllar üçün `DirectBufWriter`-dan istifadə edin: havuzlaşdırılm�
 ### Sərbəst əməliyyatlar
 
 `read` bütün faylını oxuyur, `write` bütün faylı üzərinə yazır, `metadata` yolun metadata-nı oxuyur, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` və `read_dir` eyni adlı kataloq əməliyyatlarına uyğun gəlir, `list_file_li` isə yalnız kataloq altındakı adət faylların adlarını qaytarır.
+
+## Performans qiymətləndirməsinin təfərrüatları
+
+${ ./bench/detail.md }

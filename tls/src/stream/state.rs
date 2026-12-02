@@ -180,14 +180,17 @@ impl TlsCore {
   /// Returns the block, the offset its live span starts at and the offset the
   /// transport writes new ciphertext at. Live bytes compact to the front when
   /// the block is full or less than 25% tail room remains, keeping full reads
-  /// available without moving bytes on every small record. `None` means the
-  /// machine no longer runs in userspace and therefore owns no window.
+  /// available without moving bytes on every small record. A block that is full,
+  /// or smaller than the class the traffic asks for, moves its live span into a
+  /// larger block and restarts it at offset zero. `None` means the machine no
+  /// longer runs in userspace and therefore owns no window.
   pub(super) fn take_window(&mut self) -> Result<Option<RxWindow>> {
     let Some(TlsState::User(user)) = self.state.as_mut() else {
       return Ok(None);
     };
     if user.rx_pos > 0
       && let Some(buf) = user.rx_buf.as_mut()
+      && buf.cap() >= user.rx_class.block_size()
       && buf.cap() - user.rx_len < buf.cap() / 4
     {
       let len = buf.len();
@@ -198,26 +201,29 @@ impl TlsCore {
       user.rx_len -= user.rx_pos;
       user.rx_pos = 0;
     }
-    let pos = user.rx_pos;
     let mut buf = match user.rx_buf.take() {
       Some(buf) => buf,
       None => user.pool.alloc(user.rx_class),
     };
-    if user.rx_len == buf.cap() {
-      let Some(mut next) = user.pool.alloc_for(user.rx_len + 1) else {
+    // A full window has to grow, and a window below the class the traffic asks
+    // for widens so a bulk stream reads a whole block per transport call. Both
+    // moves keep the live span and restart it at offset zero.
+    if user.rx_len >= buf.cap() || buf.cap() < user.rx_class.block_size() {
+      let need = user
+        .rx_len
+        .saturating_add(1)
+        .max(user.rx_class.block_size());
+      let Some(next) = user.pool.alloc_for(need) else {
+        // Only a window that already spans the largest class asks for more.
         user.rx_buf = Some(buf);
         return Err(TlsError::RecordOverflow);
       };
-      let head = next.as_mut_ptr();
-      // SAFETY: the live span fits the previous block and the next block is
-      // strictly larger, so the copy stays inside both allocations.
-      unsafe { copy_nonoverlapping(buf.as_slice().as_ptr(), head, user.rx_len) };
-      // SAFETY: the copy initialized exactly the moved prefix.
-      unsafe { next.set_len(user.rx_len) };
-      user.rx_class = next.class();
-      drop(buf);
-      buf = next;
+      buf = widen(buf, user.rx_pos, user.rx_len, next);
+      user.rx_class = buf.class();
+      user.rx_len -= user.rx_pos;
+      user.rx_pos = 0;
     }
+    let pos = user.rx_pos;
     let prev = user.rx_len;
     user.rx_len = 0;
     user.rx_pos = 0;
@@ -227,6 +233,9 @@ impl TlsCore {
   /// Commits the bytes one read produced after `prev` live ones at `pos`.
   pub(super) fn commit_window(&mut self, mut buf: PooledBuf, pos: usize, prev: usize, cnt: usize) {
     let end = prev + cnt;
+    // A read that filled every offered byte means the transport still has
+    // ciphertext queued, so the next lease asks for the next block class.
+    let filled = cnt > 0 && cnt == buf.cap().saturating_sub(prev);
     // SAFETY: the transport initialized `cnt` bytes past a prefix that was
     // already initialized.
     unsafe { buf.set_len(end) };
@@ -235,6 +244,9 @@ impl TlsCore {
     };
     if end == 0 {
       return;
+    }
+    if filled {
+      user.rx_class = larger_block(user.rx_class);
     }
     user.rx_buf = Some(buf);
     user.rx_len = end;
@@ -261,6 +273,39 @@ impl TlsCore {
 /// Ciphertext buffer plus `(start, end)` offsets of its live window.
 pub(super) type RxWindow = (PooledBuf, usize, usize);
 
+/// Moves the live span `pos..len` of `buf` into `next` and drops `buf`.
+///
+/// `next` must be strictly larger than the live span. The returned block holds
+/// the span at offset zero, which is where a widened window restarts.
+fn widen(buf: PooledBuf, pos: usize, len: usize, mut next: PooledBuf) -> PooledBuf {
+  debug_assert!(
+    pos <= len && len <= buf.cap() && next.cap() > len - pos,
+    "the widened block must hold the live span"
+  );
+  let live = &buf.as_slice()[pos..len];
+  let head = next.as_mut_ptr();
+  // SAFETY: the live span stays inside `buf` and `next` reserves that many
+  // writable bytes at its base; the two blocks do not overlap.
+  unsafe { copy_nonoverlapping(live.as_ptr(), head, live.len()) };
+  // SAFETY: the copy initialized exactly the moved prefix.
+  unsafe { next.set_len(live.len()) };
+  drop(buf);
+  next
+}
+
+/// Next block class a bulk read window asks for.
+///
+/// `K16` holds one whole capped record and `K64` holds the four records of one
+/// bulk batch, so two filled reads carry a window from `K4` to the largest
+/// class.
+const fn larger_block(class: SizeClass) -> SizeClass {
+  match class {
+    SizeClass::K1 | SizeClass::K2 | SizeClass::K4 => SizeClass::K16,
+    SizeClass::K16 => SizeClass::K64,
+    SizeClass::K64 => SizeClass::K64,
+  }
+}
+
 /// TLS state of one stream.
 pub(super) enum TlsState {
   /// Userspace rustls machine.
@@ -282,6 +327,9 @@ pub(super) struct UserTlsState {
   /// Ciphertext read from the transport but not yet consumed.
   rx_buf: Option<PooledBuf>,
   /// Size class the next ciphertext window starts from.
+  ///
+  /// A filled read raises it one class, and only the hint survives a drained
+  /// window: the block itself returns to the pool.
   rx_class: SizeClass,
   /// First live byte of `rx_buf`.
   rx_pos: usize,

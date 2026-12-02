@@ -14,6 +14,10 @@ Ang `send_file` ay naglilipat lamang ng kernel transfer kapag ang file at socket
 
 Bawat path parameter ay may sariling lifecycle. Ang maikis na buhay na local path ay maaaring i-pass sa anumang operasyon nang walang pagpapalawak ng driver borrow.
 
+## Pagtatasa ng Pagganap
+
+${ ./bench.md }
+
 ## Pangunahing Mga Katangian
 
 - Ang driver ay ang context: ang `OpenOpt::new(driver)` ay nalalangan ang driver, at ang `open` ay direktang nagbabalik ng `File`; ang `File` ay kaparehong nagpapatupad ng `AsyncReadAtRent`, `AsyncWriteAtRent`, at `AsDriverFile`, ang pagbasa base sa offset ay hindi nagpapagalaw ng cursor, at maraming mambabasa ang maaaring magbahagi ng iisang handle.
@@ -179,3 +183,7 @@ Ang `send_file_fallback` ay para sa mga transfer na `AsyncWriteRent` lang: 64KB 
 ### Malayang Operasyon
 
 Ang `read` ay nagbabasa ng buong file, ang `write` ay nagpapatubos ng buong file, ang `metadata` ay nagbabasa ng path metadata, ang `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir`, at `read_dir` ay kumakatawan sa iisang pangalan na directory operations, ang `list_file_li` ay kumukuha lamang ng pangalan ng mga regular file sa directory.
+
+## Mga Detalye ng Pagtatasa ng Pagganap
+
+${ ./bench/detail.md }

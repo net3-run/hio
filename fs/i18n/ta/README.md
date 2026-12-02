@@ -14,6 +14,10 @@ Open options-ஐ ஒரு particular driver-க்கு bind செய்த�
 
 அனைத்து path parameters-மும் தனி lifecycle-உடையவை. Short-lived local path-ஐ எந்த operation-க்கும் நேரடியாக pass செய்யலாம்; driver borrow-ஐ extend செய்ய வேண்டாம்.
 
+## செயல்திறன் மதிப்பீடு
+
+${ ./bench.md }
+
 ## முக்கிய அம்சங்கள்
 
 - Driver-யே context: `OpenOpt::new(driver)` driver-ஐ store செய்து, `open` நேரடியாக `File`-ஐ return செய்கிறது; `File` `AsyncReadAtRent`, `AsyncWriteAtRent` மற்றும் `AsDriverFile`-ஐ implement செய்கிறது; OFFSET அடிப்படையிலான read cursor-ஐ advance செய்யாது, பல readers ஒரே handle-ஐ share செய்யலாம்.
@@ -179,3 +183,7 @@ Unbuffered file-களுக்கு `DirectBufWriter`-ஐ use செய்ய�
 ### free operations
 
 `read` முழு file-ஐ read, `write` முழு file-ஐ overwrite, `metadata` path metadata-ஐ read, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` மற்றும் `read_dir` ஒரே name-இன் directory operations-க்கு correspond, `list_file_li` directory-இல் உள்ள regular files இன் names மட்டுமே return.
+
+## செயல்திறன் மதிப்பீட்டு விவரங்கள்
+
+${ ./bench/detail.md }

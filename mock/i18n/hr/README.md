@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Deterministički kaotični backend paketa hio, koji jednojezgrenoj petlji događaja pruža ponovljivu simulaciju kvarova, sustav datoteka isključivo u memoriji i mrežu, te sat s ručnim napredovanjem. Postavljanje, dovršavanje, poništavanje i povrat operacija tipa dovršak odvijaju se u istom testnom ciklusu, čime se staze nultokopiranja, posuđivanja rezervara i oporavka stranica mogu više puta provjeravati bez stvarne jezgre.
+hio deterministični kaosni pozadinski modul, za jednonuklearnu petlju događaja osigurava ponovljiv ubrizg kvarova, čisti memorijski datotečni sustav i mrežu, te ručno napredovani sat. Postavljanje, dovršavanje, otkaživanje i oporavak operacija s dovrškom provode se u istom testnom krugu, što omogućuje ponovljeno provjeravanje putanja zero-copy, posudbe bufera i oporavka stranica bez stvarnog jezgre.
+
+## Procjena performansi
+
+${ ./bench.md }
 
 ## Ključne značajke
 
 - Simulacija kvarova na jednoj jezgri: sve operacije redovno se upisuju u pokretaču istog navoja, a prema sjemenu ubacuju se neredovni dovršeci, kratki prijenosi, iscrpljivanje upravljenih rezervara i kašnjeni dovršeci.
 - Tablica stranica s slotovima: `PagedSlab` u stranicama od 4 KB smješta 64 slotova u tranzitu; potpuno prazne stranice oslobađaju se pri periodičnom ili ručnom oporavku prema razini eksponencijalne pokretne prosječne vrijednosti; oporavak podiže `gen_floor`, a kašnjeni dovršci ne pogoduju ponovno iskorištene slotove.
-- Dvofazno nultokopiranje: `tcp_send_zc` prvo prima dovršak s oznakom `MORE`, pri čemu rezervar još drža jezgra, tek zatim `NOTIF` budi zadatak i vraća isti segment; kad se zadatak odbaci, `ManuallyDrop` žeton zadržava vlasništvo u slotu, a oslobađanje dolazi tek kad stigne obavijest.
-- Backend isključivo u memoriji: `MockFs` pohranjuje hijerarhiju direktorija i sadržaj datoteka, `MockNet` povezuje točke toka putem prstenova bajtova; datograme podržavaju batch slanje i primanje, offload segmentacije i bit eksplicitne notifikacije o kongestiji.
+- Dvofazni zero-copy: `tcp_send_zc` prvo prima dovršak s `MORE`, bufer još drži jezero, zatim `NOTIF` probudi zadatak i vrati istu bloku; kad se zadatak odbaci, token `hio_slab::RawGuard` zadrži vlasništvo u slotu, a oslobađanje se dogodi tek kad stigne obavijest.
+- Poravnanje sposobnosti: `cap()` proglašava samo sposobnosti stvarne implementacije, memorijska mreža nema TLS deskriptore jezgre, zato je `ktls` lažno.
+- Čisti memorijski pozadinski modul: `MockFs` pohranjuje hijerarhiju direktorija i sadržaj datoteka, `MockNet` spaja točkove struje prstenom bajtova, paketi podržavaju grupno slanje i primitak, offload segmentacije, slanje povezano (`udp_send_connected`/`try_send_connected`), TTL i bit eksplicitne obavijesti o gužvi.
 - Injiciranje signala u memoriji: `SignalState` održava praćenje `MockSignal` pomoću slobodne liste slotova, `inject_signal` i `inject_signal_err` fiksiraju isporuku i kvarove prema bitmapi signala, bez gubitka događaja između uzastopnih `await`-ova, bez sustavnih poziva i atomskih uputa.
 - Ručni sat: `MockClock` ne čita vrijeme operativnog sustava; testni ciklus ga napreduje po koracima, a pokretač na svakom koraku napreduje fiksno jedan milisekundu.
 - Ponovljivost prema sjemenu: isto sjeme `ChaosCfg` generira istu sekvencu kvarova, a promjene brojača i stranica s slotovima mogu se poređati po koracima.
@@ -19,23 +22,22 @@ Deterministički kaotični backend paketa hio, koji jednojezgrenoj petlji događ
 | Datoteka                 | Sadržaj                                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Izvoz modula; sva javna sučelja uvoze se iz korijena paketa.                                                            |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` i nasumična struja.                                           |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` i nasumički tok.                              |
 | `src/clock.rs`           | `MockClock` i konstanta nanosekundi po milisekundi.                                                                     |
 | `src/wake.rs`            | `MockWake`, navojno lokalna registracija buđenja i oznaka pokretača.                                                    |
 | `src/signal.rs`          | `SignalState`, `MockSignal` i slobodna lista signalkih slotova.                                |
 | `src/topo.rs`            | `MockTopo` i fiksni raspored 12 procesora.                                                                              |
 | `src/fs.rs`              | `MockFs` – čista hijerarhija direktorija u memoriji i ručka `MockFile`.                                                 |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` i `MockUnboundSock`.                                             |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, redovni popis operacija i razni asinkroni zadaci.                                         |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, red operacija i razni asinkroni zadaci.                        |
 | `examples/mock_chaos.rs` | Potpuna demonstracija: topologija, nultokopiranje, poništavanje, datoteke, posuđeni rezervari, oporavak stranica i sat. |
 
 ## Korištenje i sučelja
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Vođenje determinističkog kaosnog pozadinskog modula na jednoj niti: otkrivanje simulirane topologije, dvofazni zero-copy slanje,
+//! otkaživanje futurea dok jezero još drži bufer, strujno slanje simulirane datoteke u simulirani socket,
+//! posudba upravljanog primaćkog bufera i skupljanje 4KB slot stranice.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Sjeme ponovljivog toka kvarova.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Teret demonstracije zero-copya.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Teret pisanja u simuliranu datoteku.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Teret slanja u upravljanu primanje.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Broj nanosekundi jedne simulirane milisekunde.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Broj poslatih slotova u demonstraciji skupljanja stranica, više od dvije 4KB stranice.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Poliranje `fut` između koraka petlje, dok se ne dovrši.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Prikaz topologije s 12 CPU-jeva i dva čvora te jedna dodjela jezgre.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Izvršavanje dvofaznog zero-copy slanja i povrat istog bloka bufera.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Prva faza: jezero isporuči `MORE` i zadrži bufer.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Druga faza: `NOTIF` probudi future i vrati isti blok bufera.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Odbaciti zero-copy future dok jezero još drži bufer.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future je nestao, ali slot još drži bufer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Pisanje u simuliranu datoteku, rezervacija prostora i strujno slanje u simulirani socket.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Posudba upravljanog primaćkog bufera i toleriranje ubrizganskog iscrpljenja.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Punjenje nekoliko slot stranica, zatim vraćanje slobodnih stranica alokatoru.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Čekanje da kasni dovršak oporavka stranice stigne i bude odbijen.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Čitanje dva sata i ručno napredovanje vremena drajvera.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Prikaz brojača koje je kaosni motor prikupio.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Kompletan pokretan primjer nalazi se u [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Potpuna pokretljiva demonstracija vidi se u [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Sučelja
 
@@ -368,10 +370,10 @@ Kompletan pokretan primjer nalazi se u [examples/mock_chaos.rs](../../examples/m
 - `chaos_stat`: preuzimanje trenutka brojača.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: broj slotova u tranzitu, broj stranica od 4 KB, donja granica generacije i kumulativni broj oporavljenih stranica.
 - `tcp_pair` / `uds_pair`: stvaranje para povezanih toki za streaming.
-- `set_direct_supported`: odabire prihvaća li se otvaranje bez rezervara.
+- `set_direct_io`: odabir prihvaća li otvaranje bez bufera.
 - `take_wake_cnt` / `take_wake_record`: čita i poništava lokalni zapis o buđenju; drugi također vraća zadnju jezgru izvora registriranu u vlasničkom navoju putem `wake_from_core`.
 - Implementacija `Clock`: `now_ns` prosljeđuje na simulirani sat.
-- Implementacija `IoDriver`: `flush_submit` premješta privremeni redovni popis, `submit_wait` napreduje jedan korak, `reclaim_idle` odmah oporavlja neaktivne stranice, `local_wake` vraća ručku za buđenje koja upućuje na ovaj ciklus.
+- Implementacija `IoDriver`: `flush_submit` premješta privremeni red, `submit_wait` napreduje samo jedan virtualni korak i zanemaruje `timeout`, `reclaim_idle` odmah oporavi slobodne stranice, `local_wake` vraća ručku buđenja koja pokazuje na ovu petlju. Mock ne parkuje stvarne niti: stanje mreže i datoteka pripada vlasničkoj niti, između dva koraka ne postoji vanjski izvor koji bi dovršio operaciju; daljinsko buđenje samo pozove `unpark` na vlasničkoj niti, stvarno parkiranje je potrebno da bi se promatralo. Stvarno blokiranje bi također razbilo determinizam i onemogućilo Miri provjeru, zato semantika čekanja zahtijeva da pozivatelj polira dovršak i ponovno napreduje, a ne može se tumačiti po blokante semantici `submit_wait` jezgre.
 - Istovremeno implementira `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` i `FsDriver`; zahtjevi datoteka i soketa upisuju se u isti popis operacija u tranzitu.
 
 ### Konfiguracija kaosa i brojači
@@ -390,9 +392,9 @@ Kompletan pokretan primjer nalazi se u [examples/mock_chaos.rs](../../examples/m
 - `stress`: konfiguracija visokog intenziteta – nered 40 %, kratki prijenos 35 %, gornja granica kratkog prijenosa 64 bajta, iscrpljivanje 15 %, kašnjenje obavijesti 3 otkucaja, kašnjeni 30 %, oporavak svaki 16. otkucaj.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: pojedinačno prekrivanje odgovarajućih polja.
 
-`ChaosStat` pohranjuje brojače: `submit_cnt` broj slanja, `complete_cnt` broj dovršavanja, `reorder_cnt` broj neredovnih, `short_io_cnt` broj kratkih prijenosa, `enobufs_cnt` broj iscrpljivanja (obuhvaća i iscrpljivanje rezervara i ubaceno iscrpljivanje), `zc_more_cnt` broj prvih dovršaka s `MORE`, `zc_notif_cnt` broj dovršaka obavijesti, `cancel_cnt` broj odbačenih zadataka u tranzitu, `orphan_drop_cnt` broj oslobodjenih samostalnih slotova (osloobljeni samostalni slotovi pri dovršavanju i oslobodjene neusvojene krajnje točke pri ugašavanju), `stale_cqe_injected_cnt` broj ubacenih kašnjenih dovršaka, `stale_cqe_ignored_cnt` broj odbačenih kašnjenih dovršaka, `reclaim_page_cnt` broj oporavljenih stranica.
+`ChaosStat` pohranjuje brojače: `submit_cnt` broj poslanja, `complete_cnt` broj dovršaka, `reorder_cnt` broj preuredbe, `short_io_cnt` broj kratkih prijenosa, `enobufs_cnt` broj iscrpljenja (i iscrpljenje poola i ubrizgano iscrpljenje se uračunavaju), `zc_more_cnt` broj prvih dovršaka s `MORE`, `zc_notif_cnt` broj obavijesnih dovršaka, `cancel_cnt` broj odbacenih zadataka u tijeku, `orphan_drop_cnt` broj osloobljenih siročih slotova (siroči slotovi osloobljeni pri dovršetku i neusvojeni krajnje točke osloobljene pri uništavanju bilo koje niti se uračunavaju), `stale_cqe_injected_cnt` broj ubrizganih kasnih dovršaka, `stale_cqe_ignored_cnt` broj odbacenih kasnih dovršaka, `reclaim_page_cnt` broj oporavljenih stranica.
 
-`MOCK_ENOBUFS_MSG` je poruka o grešci prilikom ubacivanja iscrpljivanja; `is_enobufs` provjerava je li greška to ubaceno, uvjet je `OutOfMemory` i poruka sadrži `ENOBUFS`.
+`is_enobufs` određuje je li greška ubrizgano iscrpljenje: klasificirano kao `OutOfMemory` i sustavni kod jednak je oznaci ubriza `105`. Vrijednost greške ima nula alociranja, iscrpljenje poola i ubrizgano iscrpljenje vraćaju istu grešku.
 
 ### Topologija
 
@@ -429,7 +431,7 @@ Kompletan pokretan primjer nalazi se u [examples/mock_chaos.rs](../../examples/m
 - Operacije na direktorijima obuhvaćaju stvaranje, rekurzivno stvaranje, brisanje datoteke, brisanje praznog direktorija, preimenovanje, sinkronizaciju direktorija i učitavanje popisa; korijenski direktorij ne može se izbrisati niti preimenovati, preimenovanje ne smije premjestiti direktorij u vlastitu potpodhijerarhiju.
 - Putanja nije ispravan UTF-8, raspon je van adresnog prostora, direktorij nije prazan – sve se to mapira na odgovarajuće `io::ErrorKind`.
 
-Pridruženi tip `File` za `FsDriver` je `MockFile`; metode uključuju `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, te `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Asocirani tip `File` drajvera `FsDriver` je `MockFile`, metode uključuju `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, te `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` u `SendFileDriver`u čita zadani raspon iz simulirane datoteke i upisuje ga u točku toka, vraća stvarni broj bajtova.
 
@@ -438,16 +440,16 @@ Pridruženi tip `File` za `FsDriver` je `MockFile`; metode uključuju `direct_su
 `MockBufPool` stvara se putem `NetDriver::buf_pool_new`, pohranjuje fiksni broj nul-initializiranih segmenata.
 
 - `total_cap` / `buf_len` / `free_cnt`: ukupan broj segmenata, broj bajtova po segmentu i trenutni broj slobodnih.
-- Neuspješan uzimanje segmenata javlja `ENOBUFS`, ubaceno iscrpljivanje također vodi u istu grešku.
+- Neuspjelo uzimanje bloka javlja `ENOBUFS`, ubrizgano iscrpljenje također vodi do iste greške; `buf_acquire` i sve upravljan putanje primanja dijele isti ubrizgani brojač, zato je iscrpljenje poola za upravljan primanje UDP paketa u mocku također vidljivo.
 - `MockManagedBuf` je posuđeni segment: `as_slice` daje inicijalizirani prefiks, `cap` daje ukupni kapacitet segmenta, implementira `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` i `SetLen`; pri ugašanju vraća segment u rezervuar.
 
-`MockSock` je ručka soketa registrirana u pokretaču. `MockUnboundSock` je ručka koju je pokretač otvorio, ali još nije predao petlji događaja; `sock_adopt` provjerava pokretač i vlasnički navoj, strana ručka javlja `Unsupported`; usvojene, ali neusvojene ručke registriraju se pri ugašanju u vlasničkom navoju, a pokretač oslobađa krajnju točku u sljedećem koraku.
+`MockSock` je ručka socketa registrirana na drajveru. `MockUnboundSock` je ručka koju drajver otvori, ali još nije predao petlji događaja; `sock_adopt` provjerava drajver i vlasničku nit, strana ručka javlja `Unsupported`; prihvaćena, ali neusvojena ručka, bez obzira uništava li se na ovoj ili drugoj niti, upisuje broj krajnje točke u zajednički red oslobađanja drajvera, koji ga oslobodi sljedećim korakom, u skladu s ugovorom `Send` i linearnog vlasništva `UnboundSock`.
 
 `NetDriver` ima metode `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` i `sock_close`; dvije metode koje preuzimaju soket iz standardne knjižnice vraćaju `Unsupported`.
 
 `TcpDriver` pokriva `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` i `tcp_shutdown`; `tcp_connect_with` prvo poveže, pa šalje rezervar.
 
-`UdpDriver` pokriva `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` i `udp_send_gso`, te neblokirajuće `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` i `try_send_gso`. Zadani teret segmenta je 1472 bajta, privremene datogramne porte dodjeljuju se od 50000.
+`UdpDriver` pokriva `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` i `udp_send_gso`, uz neblokante `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` i `try_send_gso`. `udp_recv_meta_from` i putanje grupnih operacija javljaju iste metapodatke: `len` ne premašuje kapacitet primačkog bufera, `truncated` označava da je paket presječen, veličina segmenta i ECN bitovi zadržani su nepromijenjeno; zadano `udp_recv_managed_from` uzima blok putem `buf_acquire`, dijeći ubrizgano iscrpljenje s drugim upravljanim uzimanjima blokova. Zadani segmentni teret je 1472 bajta, privremeni porte paketa daju se počevši od 50000.
 
 `UdsDriver` pokriva `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` i `uds_shutdown`; tablica putanja slušanja jamči da ista putanja može biti vezana samo jednom, lokalna adresa se izražava nedefiniranom adresom.
 
@@ -455,3 +457,7 @@ Pridruženi tip `File` za `FsDriver` je `MockFile`; metode uključuju `direct_su
 
 - `ExtChaosCfg` i `ExtChaosStat`: injiciraju prelijev poslušanja direktorija (`watch_overflow_pct`), nered (`watch_reorder_pct`), sukob bajtnih zaključanja (`lock_conflict_pct`), gornju granicu kvote UDS ručki (`handle_quota_cap`) i presijecanje kontrolnih poruka (`cmsg_trunc_pct`).
 - Pokrivenost ugovora: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, tvrde veze, meke veze, rasponi zaključanja, vremenske oznake i vektorsko čitanje/pisanje), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` i `TtyDriver`, svi održavaju jednonukleusni režim bez sustavnih poziva i prilagođeni su strogoj Miri provjeri.
+
+## Detalji procjene performansi
+
+${ ./bench/detail.md }

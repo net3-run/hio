@@ -14,6 +14,10 @@ Opcje otwarcia są przypięte do danego sterownika i zwracają bezpośrednio `Fi
 
 Wszystkie argumenty ścieżek mają niezależne od siebie czas życia. Krótkożyjące ścieżki lokalne można bezpośrednio przekazać dowolnej operacji, bez wydłużania wypożyczenia sterownika.
 
+## Ocena wydajności
+
+${ ./bench.md }
+
 ## Główne cechy
 
 - Sterownik jako kontekst: `OpenOpt::new(driver)` pamięta sterownik, `open` zwraca bezpośrednio `File`; `File` implementuje jednocześnie `AsyncReadAtRent`, `AsyncWriteAtRent` i `AsDriverFile` – odczyt wg przesunięcia nie przesuwa kursora, a wielu czytelników może współdzielić ten sam uchwyt.
@@ -179,3 +183,7 @@ Do plików niebuforowanych należy stosować `DirectBufWriter`: pisarz oparty na
 ### Operacje swobodne
 
 `read` wczytuje cały plik, `write` nadpisuje cały plik, `metadata` odczytuje metadane ścieżki; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` i `read_dir` odpowiadają operacjom katalogów o tej samej nazwie, a `list_file_li` zwraca wyłącznie nazwy zwykłych plików w katalogu.
+
+## Szczegóły oceny wydajności
+
+${ ./bench/detail.md }

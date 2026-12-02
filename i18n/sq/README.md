@@ -6,17 +6,17 @@ Runtime asinkrone krye-platformë, një fshajë për bërthorë, me kujtesë të
 
 ## Vlerësimi i performancës
 
-11 makina vërtetë me kompilim nativ, krahasim në të njëjtat makina me `tokio`, `smol`, `compio`, `monoio` dhe diversë librari kanalesh, radhësh dhe buferësh bajtesh, duke përfshirë Linux (x86_64, aarch64), macOS dhe Windows, me gjithsej 103 skena të krahasueshme. Mesatarja gjeometrike e ngritjes për të gjitha skenat është ×1.3 (më e madhe se 1 do të thotë se hio është më i shpejtë):
+Kompilim nativ në 11 pajisje reale, i krahasuar në të njëjtën makinë me `tokio`, `smol`, `compio`, `monoio` dhe të gjitha llojet e kanaleve, radhave dhe librarisë së buftimeve të byte-ve; mbulon Linux (x86_64, aarch64), macOS dhe Windows, me gjithsej 103 skena të krahasueshme. Përqilja gjeometrike mesatare e nxitimit për të gjitha skenat është ×1.4 (më e madhe se 1 do të thotë se hio është më e shpejtë):
 
 | Platforma | Numri i makinave | Mesatarja gjeometrike e ngritjes |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Primitive sinkrone (×6.6), rezolutimi i emrave të domainave (×4.4), timerat (×3.5), sinjalet (×3) dhe gjenerimi i detyrave (×2.7) dominojnë; kanalet (×0.8), echo i paketimeve të vogla të rrjetit dhe tabela e sloteve (×0.6) mbeten prapa; përmirësimet janë të dokumentuara në [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Përmbledhja sipas kategorive, krahasimi skenë për skenë dhe detajet sipas makinës shihen në [raporti i vlerësimit](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Primitivat e sinkronizimit (×6.6), shqyrtimi i emrave të domain-it (×4.5), timer-at (×3.7), sinjalet (×3.1) dhe krijimi i detyrave (×2.8) dominojnë; kanalet (×0.9), rrjetet (×0.9), klienti i kërkesave (×0.8) dhe tabelat e slllopave (×0.6) janë ende në mbrap. Përmirësimet e paralajmëruara janë të regjistruara në [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Përmbledhja sipas kategorive, krahasimi skenë për skenë dhe detajet sipas makinës mund të shihen në [raporti i vlerësimit](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Karakteristika kryesore
 

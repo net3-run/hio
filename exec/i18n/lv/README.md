@@ -4,6 +4,10 @@ hio vienkodola laukšanas kodols. Viena operētājsistēmas pavediena ekskluzīv
 
 Augšslāņiem tas sniedz trīs lietas: izveidot un pamodīt uzdevumu, pamodīt uzdevumu atbilstoši galvenajam laikam un pārsniegt bloķējošos izsaukumus pavedieniem ārpus kodola. Pabeigšanas notikumi tiek piegādāti no izsauceša vadītāja, tāpēc tas pats kodols strādā gan reālos platformas vadītājos, gan tīri atmiņā balstītos deterministiskos testu backendos.
 
+## Veiktspējas izvērtēšana
+
+${ ./bench.md }
+
 ## Galvenās īpašības
 
 - Nobīdīta atsauces skaitīšana: 56 baitu uzdevuma galva īpašnieka pavedienā izmanto parasto skaitītāju; tikai starpkodolu klonētie pamodinātāji izmanto attālās skaitīšanas ceļu; lokālā pamodināšana, klonēšana un atbrīvošana ir parastas lasīšanas-rakstīšanas operācijas.
@@ -25,16 +29,16 @@ Augšslāņiem tas sniedz trīs lietas: izveidot un pamodīt uzdevumu, pamodīt 
 | Fails                   | Saturs                                                                                                |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Pakas līmeņa apkopojums un publisko saskarņu eksports.                                                |
-| `src/task.rs`           | Uzdevuma galva, nobīdītā atsauces skaitīšana, stāvokļu mašīna un izejas uzdevuma roka.                |
+| `src/task/`             | Uzdevuma galva, nobīdītā atsauču skaitīšana, stāvokļu mašīna un neapstrādātas uzdevuma rokturi.       |
 | `src/slab.rs`           | Katram kodolam izmēra klases uzdevumu spragu kešatmiņa, 16 KiB lapu sadalīšana blokos un lapu līmeņa atgriešana.  |
 | `src/tls.rs`            | Kodola vietējā stāvokļa vienuificētā spraga, saimnieka pavediena lokālās un kailmašīnas spragu atpakaļsaukums.   |
 | `src/cold_mutex.rs`     | Aukstā ceļa savstāvīgums: saimnieka `Mutex` vai kailmašīnas vienbaita spina slēga.      |
 | `src/portable.rs`       | Panikas konverģence, atsauces skaitītāja pārpildes beigas un piešķiršanas atpakaļizvēršana.             |
 | `src/waker.rs`          | Dubultceļa pamodināšanas tabula, aizgūtais pamodinātājs un starpkodolu biļešu ienākošā pasta kaste.   |
-| `src/queue.rs`          | Gatavības gredzens, pārpilnības saistītais saraksts, sadarbības budžets un kodola konteksts.          |
-| `src/timer.rs`          | Laika ripa, gulēšanas un laika beigu primitīvi, periodiskā sinhronizācija un atgriešanas āķi.         |
+| `src/queue/`            | Gatavības gredzens, pārpūles savītais saraksts, sadarbības budžets un kodola konteksts.             |
+| `src/timer/`            | Laika ritenis, miega un laika limitēšanas primitīvi, periodiskā laikošana un atbrīvošanas izsaucēji.       |
 | `src/blocking.rs`       | Nepieciešamības radīts, brīvā laika beidzem iziet bloķējošo pavedienu baseinu (tikai `std`).       |
-| `src/exec.rs`           | Izpildītāja cilpa, sistēmas pulkstenis un slēgšanas secība.                                           |
+| `src/exec/`             | Izpildītāja cikls, sistēmas pulkstenis un izslēgšanas secība.                   |
 | `src/join.rs`           | Uzdevuma savienojuma roka un rezultāta paplašinājumi.                                                 |
 | `src/comb.rs`           | Nulle atmiņas `join`, `try_join`, `select` un `Either`. |
 | `src/error.rs`          | Uzdevuma kļūdu iemesli.                                                                               |
@@ -235,3 +239,7 @@ Bloķējošais baseins pilnībā atrodas `std` īpašībā. `BlockingPool` izvei
 Katras kodola konteksta ienākošā pasta kaste ir reģistrēta šķērto reģistrā pēc īpašnieka pavediena un konteksta numura; ražotāja roka tiek ņemta pēc numura tikai tad, kad biļetes plūst atpakaļ. Ienākošā pasta kaste tiek dzēsta tikai slēgšanas laikā; aizkavētas biļetes nosūtītājs atbrīvo uz vietas.
 
 `ExecError` atšķir uzdevuma atcelšanu, uzdevuma paniku, izpildītāja trūkumu un izpildītāja aizvēršanu; `std` kontekstā pārvērš `std::io::Error`, kailmašā `hio_trait::IoError`, un konkrētais iemesls tiek kodēts sākotnējā sistēmas koda laukā; `JoinResultExt` tāpēc var atšķirt atcelšanu un paniku. `TaskWakeRef` saglabā 8 baitu nulle atomāru rokasspragu, `TaskHdr` saglabā 56 baitus; abi tiek fiksēti kompilācijas laikā ar `assert_size!`.
+
+## Veiktspējas izmērinājumu sīki
+
+${ ./bench/detail.md }

@@ -396,6 +396,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: viditelná délka, velikost bloku, úroveň a úprava délky.
 - `as_slice` / `as_mut_slice` / `set_len`: viditelné bajty a `unsafe` úprava délky.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neiniciovaný pohled na celý blok a adresa prvního bajtu, nelimítované `len`em; volající držící headroom/tailroom může i při nulovém `len` přímo adresovat libovolný offset bez nutnosti vlastní cache základní adresy.
+- `open_mut`: Na požadavek rozšíří viditelnou délku na `offset + need` a vrátí zapsatelný rez, přeskakuje přitom opakové nulování plně inicializovaných bloků; koncovou nezapsanou oblast doplní nulou na požadavek pouze tehdy, pokud byla celobloková sémantika narušena zápisem přes neinicializovaný pohled.
 - `freeze`: zamrazí viditelné bajty do `LocalBuf`, záhlaví se nahradí blokovým záhlavím s vlastním voláním uvolnění; i když se uvolní všechny úchyty poolu, destrukce posledního pohledu stále vrátí blok do správné arény, prázdná hodnota se vrací přímo.
 - Implementuje `IoBuf`, `IoBufMut` a `SetLen`; token `PooledRaw` drží celý blok.
 

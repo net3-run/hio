@@ -41,7 +41,7 @@ Linux dışı hedeflerde yalnızca hata modülü ve `LinuxSysError` derlenir, di
 - `src/fs_bulk.rs`: `getdents64` toplu taraması ve `statx` meta verisi (`fs` özelliği).
 - `src/proc.rs`: Yarışsız `fork`/`execve` türetme, betik beyaz listesi ve sinyal teslimi (`proc` özelliği).
 - `src/shm.rs`: `memfd` mühürlü paylaşımlı belleğin ayrılması, ithalatı ve eşlemesi (`shm` özelliği).
-- `src/watch.rs`: `inotify` dizin dinleyicisi, `pidfd` süreç çıkış bekleme ve ham betik anketleme maskesi (`watch` özelliği).
+- `src/watch.rs`: `inotify` dizin izleme, `pidfd` süreç çıkışı bekleme ve ham tanımlayıcı yoklama maskesi (`watch` özelliği); `drive_dir_watch`, `wait_proc_exit` ve `wait_raw_fd`, iki Linux arka ucu arasında kalan bekleme akışı farklılıklarını bir araya toplar.
 - `src/mount.rs`: `/proc/self/mountinfo` görüntüsü, sıralı fark ve bağlama dinleyicisi (`watch` özelliği).
 
 ## Kullanım ve Arayüz

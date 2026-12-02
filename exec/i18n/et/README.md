@@ -4,6 +4,10 @@ hio ühetuumaline skeeldumiskernel. Üks operatsioonisüsteemi lõim hõivab üh
 
 Ülemistele kihtidele pakub kolme asja: ülesande loomine ja äratus, ülesande äratus tähtajaga ja blokeeritud kõude edastamine tuumavälisele lõigile. Lõpustused saadab kutsumise draiver, seega sama tuum töötab nii tõelise platvormi draiveriga kui ka puhtalt mälu põhise deterministliku testimise tagaküliga.
 
+## Sooritusvõime hindamine
+
+${ ./bench.md }
+
 ## Tuumajõud
 
 - Ebasümmeetriline viidete lugur: 56-baайtes ülesandepäi kasutab omaniku lõik tavapärast lugurit; ainult tuumadevahelise klooniga ärataja käib kaugluguri kaudu, kohalik äratus, kloonimine ja vabastamine on tavalised lugemiskirjutamised.
@@ -25,16 +29,16 @@ hio ühetuumaline skeeldumiskernel. Üks operatsioonisüsteemi lõim hõivab üh
 | Fail                    | Sisaldus                                                                                                  |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Paka üldine kirjeldus ja avaliku liidese väljaviimine.                                                    |
-| `src/task.rs`           | Ülesandepäi, ebasümmeetriline viidete lugur, olekumasin ja toore ülesande käsi.                           |
+| `src/task/`             | Ülesande päis, nihutatud viidearvuti, olekumasin ja toore ülesande käepide.       |
 | `src/slab.rs`           | Kärbes järgi suuruseklassi ülesandekastepuhver, 16 KiB lehtlukud ja lehttasandi taastamine.  |
 | `src/tls.rs`            | Kärbelokale oleku unified slot, peremeeslõimi TLS ja palja masina sloti tagasiside.   |
 | `src/cold_mutex.rs`     | Haldes teel välistus: peremees `Mutex` või palja masina ühebaadiline keerulukk.      |
 | `src/portable.rs`       | Paniku koondamine, viitekalku ülevoolu lõpetamine ja üleandmise tagasilangus.             |
 | `src/waker.rs`          | Kahe teega äratustabel, laenatud ärataja ja tuumadevaheliste märkide postkast.                            |
-| `src/queue.rs`          | Valmisolekurõngas, ülevoolulaulkett, koostöö eelarve ja tuumakontekst.                                    |
-| `src/timer.rs`          | Ajakeres, uni ja ajaväljajäämuse primitiivid, tsükliline ajastus ja taastamishaak.                        |
+| `src/queue/`            | Valmisrõngas, ülevooguliste lõualiste, koostöö eelarve ja tuuma kontekst.             |
+| `src/timer/`            | Ajaratas, unne ja aja lõppu primaane, tsükliline ajaarvuti ja vabastamishaakid.       |
 | `src/blocking.rs`       | Vajadusel loodud, hinde lõpetav blokeerimispaak (ainult `std`).       |
-| `src/exec.rs`           | Teostaja tsükkel, süsteemikell ja sulgemise järjekord.                                                    |
+| `src/exec/`             | Täitja tsükkel, süsteemikell ja sulgemise järjekord.                   |
 | `src/join.rs`           | Ülesande ühendamise käsi ja tulemuse laiendus.                                                            |
 | `src/comb.rs`           | Nulljagaminega `join`, `try_join`, `select` ja `Either`. |
 | `src/error.rs`          | Ülesande edu käitluse põhjused.                                                                           |
@@ -235,3 +239,7 @@ Blokeerimispaak asub tervikuna `std` omaduse all. `BlockingPool` loob esimese t�
 Iga tuumakonteksti postkast on registreeritud jagatud registris omaniku lõigu ja kontekstikoode alusel; ülesanded võtavad märkide toodja käsi numbre järgi alles tagasijõudmisel. Postkast tühistatakse alles sulgemisel; hilinenud märgid vabastab saatja kohapeal.
 
 `ExecError` eristab ülesande tühistust, ülesande panikut, teostaja puudumist ja teostaja sulgemist; `std` korral teisendatakse `std::io::Error`-iks, paljas masinal `hio_trait::IoError`-iks, konkreetne põhjus kodeeritakse toore süsteemikoodi väljas; `JoinResultExt` suudab seetõttu ikka tühistust ja panikut eristada. `TaskWakeRef` jääb 8-baidiline null-atomne käepide, `TaskHdr` jääb 56 baiti, mõlemad on koodiaegse `assert_size!` järgi fikseeritud.
+
+## Sõbralik soorituse hindamise üksikasjad
+
+${ ./bench/detail.md }

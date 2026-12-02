@@ -41,7 +41,7 @@ Os obxectivos non Linux só compilan o módulo de erros e `LinuxSysError`; o res
 - `src/fs_bulk.rs`: escaneo por lotes con `getdents64` e metadatos de `statx` (característica `fs`).
 - `src/proc.rs`: derivación sen condicións de carreira mediante `fork`/`execve`, lista branca de descriptores e entrega de sinais (característica `proc`).
 - `src/shm.rs`: aloctación, importación e mapeo da memoria compartida sellada con `memfd` (característica `shm`).
-- `src/watch.rs`: monitorización de directorios con `inotify`, espera de saída de procesos con `pidfd` e máscaras de sondeo de descriptores brutos (característica `watch`).
+- `src/watch.rs`: vixilancia de directorios con `inotify`, agardo pola saída do proceso con `pidfd` e máscara de sondeo de descriptor en bruto (característica `watch`); `drive_dir_watch`, `wait_proc_exit` e `wait_raw_fd` unifican as únicas diferenzas restantes nos fluxos de agardo entre os dous backends de Linux.
 - `src/mount.rs`: instante de `/proc/self/mountinfo`, diferencial ordenado e monitorización de montaxes (característica `watch`).
 
 ## Uso e interface

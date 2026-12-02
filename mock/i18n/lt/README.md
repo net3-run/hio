@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio – deterministinis chaos galinė sistema, vieno branduolio įvykių ciklui siūlanti pakartojamą gedimų injekciją, grynamečio failų sistemą ir tinklą bei rankiniu būdu varomą laikrodį. Ji užbaigimo tipo operacijų pateikimą, užbaigimą, atšaukimą ir atkūrimą išdėsto tame pačiame testo cikle, kad nulinio kopijavimo, buferių paskolų ir puslapių atkūrimo takai galėtų būti pakartotinai patikrinti be tikrojo branduolio.
+hio deterministinis chaoso backendas, viengrūdžio įvykių ciklo aplinkai suteikiantis atkartojamą klaidų injekciją, gryną atminties failų sistemą ir tinklą bei rankiniu būdu varomą laikrodį. Jis užbaigimo tipo operacijų pateikimą, užbaigimą, atšaukimą ir atgaivinimą sutelkia viename testavimo cikle, lemdamas, kad nulinio kopijavimo, buferių išdavimo ir puslapių atgaivinimo keliai galėtų būti kartotinai patikrinti be realaus branduolio.
+
+## Atlikimo vertinimas
+
+${ ./bench.md }
 
 ## Pagrindinės savybės
 
 - Vieno branduolio gedimų injekcija: visos operacijos toje pačioje gijoje variklyje tvarkomos eilėje, pagal sėją injekuojamas sutrikdytos tvarkos užbaigimas, trumpi perdavimai, pavaldžių buferių išnaudojimas ir vėluojantys užbaigimai.
 - Puslapiuojama slotelių lentelė: `PagedSlab` 4 KB puslapyje talpina 64 veikiamuosius slotelius; pilnai tuščius puslapius, pasiekus eksponentinio slenkamojo vidurkio vandens lygį, išleidžiama cikliame arba rankiniame atkūrimo metu; atkūrimas pakelia `gen_floor`, vėluojantys užbaigimai nepateikia į persinaudotus slotelius.
-- Dviejų etapų nulinis kopijavimas: `tcp_send_zc` pirmiausia gauna su `MORE` pažymėtą užbaigimą, buferis vis dar laikomas branduolio, tada `NOTIF` pažadina užduotį ir grąžina tą patį bloką; kai užduotis paleidžiama, `ManuallyDrop` žetonas savininką palieka slotelyje, ir jis paleidžiamas tik gavus pranešimą.
-- Grynamečio galinė sistema: `MockFs` saugo katalogų medį ir failų turinį, `MockNet` srautinius galus sujungia bajtų žiedais; datagramos palaiko grupinį siuntimą ir gavimą, segmentavimo išlaikymą bei eksplizityvaus sutankinimo pranešimo bitus.
+- Dviem etapais vykdomas nulinis kopijavimas: `tcp_send_zc` pirmiausia gauna `MORE` žymeną turintį užbaigimą, buferį vis dar laikantį branduolį, o vėliau `NOTIF` budina užduotį ir grąžina tą pačią sritį; kai užduotis atmetama, `hio_slab::RawGuard` žetonas nuosavybę palieka lizde, o atleidimas įvyksta tik pasiekus pranešimui.
+- Gebėjimų derinimas: `cap()` deklaruoja tik tikrojo įgyvendinimo gebėjimus, atminties tinklas neturi branduolio TLS deskriptorių, todėl `ktls` yra `false`.
+- Gryna atminties galinė: `MockFs` saugo katalogų medį ir failų turinį, `MockNet` sujungia srautinius galus su baitų žiedais, datagramos palaiko grupinį siuntimą ir gavimą, segmentų ofloką, sujungto siuntimo režimą (`udp_send_connected`/`try_send_connected`), TTL bei eksplizitinį perkrovos pranešimo bitą.
 - Atmintinio lygio signalo injektavimas: `SignalState` su laisvų slotų sąrašu palaiko `MockSignal` stebėjimą, o `inject_signal` ir `inject_signal_err` pagal signalo bitų paveikslėlį laikina siuntimą ir klaidas; tarp nuolatinių `await` įvykiai neprarandami, todėl sistemos kvietimų ir atominių instrukcij nereikia.
 - Rankinis laikrodis: `MockClock` neskaito operacinės sistemos laiko, jį varo testo ciklas žingsniais, kiekvienas žingsnis prideda fiksuotą milisekundę.
 - Pakartojama sėja: ta pati `ChaosCfg` sėja sukuria tą pačią gedimų sekvenciją, skaitiklių ir slotelių puslapių pokyčius galima palyginti žingsnis po žingsnio.
@@ -19,23 +22,22 @@ hio – deterministinis chaos galinė sistema, vieno branduolio įvykių ciklui 
 | Failas                   | Turinys                                                                                                                                    |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Modulių eksportas, viešos sąsajos importuojamos iš pakuotės šaknies.                                                                       |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ir atsitiktinė srovė.                                                            |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` ir atsitiktiniai srautai.                              |
 | `src/clock.rs`           | `MockClock` ir milisekundes išreiškta nanosekundžių konstanta.                                                                             |
 | `src/wake.rs`            | `MockWake`, gijos lokalias žadėjimo registras ir variklio numeris.                                                                         |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ir signalo slotų laisvas sąrašas.                                |
 | `src/topo.rs`            | `MockTopo` ir fiksuota 12 procesorių išdėstymo topologija.                                                                                 |
 | `src/fs.rs`              | `MockFs` grynamečio katalogų medis ir `MockFile` rankenėlės.                                                                               |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ir `MockUnboundSock`.                                                               |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, operacijų eilė ir įvairios asinchroninės užduotys.                                                           |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operacijų eilė ir įvairios asinchroninės užduotys.                        |
 | `examples/mock_chaos.rs` | Pilnas demonstracinis pavyzdys: topologija, nulinis kopijavimas, atšaukimas, failai, paskolinti buferiai, puslapių atkūrimas ir laikrodis. |
 
 ## Naudojimas ir sąsaja
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Viengrade vežiantis deterministinio chaoso backendą: aptinka simuliuotą topologiją, siunčia dviem etapais nulinio kopijavimo siuntimą,
+//! atšaukia future, kol branduolys vis dar laiko buferį, simuliuoto failo srautą siunčia į simuliuotą socket,
+//! išduoda valdomą gavimo buferį ir susiaurina 4KB puslapio sritį.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Atkartojamo klaidų srauto sėkla.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Nulinio kopijavimo demonstracijos krūvis.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Įrašymo į simuliuotą failą krūvis.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Į valdomą gavimą siunčiamas krūvis.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Nanosekundžių skaičius simuliuojamai milisekundei.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Puslapio susiaurėjimo demonstracijoje pateiktas sričių skaičius, viršijantis du 4KB puslapius.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Tarp ciklo žingsnių užklausia `fut`, kol jis baigiamas.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Išspausdina 12 CPU, dviejų mazgų topologiją ir vieną branduolio įvedimą.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Įgyvendina dviem etapais nulinio kopijavimo siuntimą ir grąžina tą pačią buferio sritį.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Pirmasis etapas: branduolys pristato `MORE` ir išlaiko buferį.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Antrasis etapas: `NOTIF` budina future ir grąžina tą pačią buferio sritį.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Metamas nulinio kopijavimo future, kol branduolys vis dar laiko buferį.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future jau panaikintas, bet lizdas vis dar laiko buferį.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Įrašo į simuliuotą failą, rezervuoja vietą ir srautiniu būdu siunčia į simuliuotą socket.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Išduoda valdomą gavimo buferį ir toleruoja injektuotą išeikvojimą.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Užpildo keletą puslapio sričių, tada laisvus puslapius atiduoda skirstikliui.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Laukia, kol atgaivinto puslapio vėluojantis užbaigimas pasiekia ir yra atmetamas.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Skaito du laikus ir rankiniu būdu judina variklio laiką.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Išspausdina chaoso variklio surinktus skaitiklius.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Pilną paleidžiamą demonstraciją žr. [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Pilnas paleidžiamas demonstracinis pavyzdys: [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Sąsaja
 
@@ -368,10 +370,10 @@ Pilną paleidžiamą demonstraciją žr. [examples/mock_chaos.rs](../../examples
 - `chaos_stat`: gauti skaitiklių snapą.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: veikiamųjų slotelių skaičius, 4 KB puslapių skaičius, kartos pradžia ir kumuliatyvus atkurtų puslapių skaičius.
 - `tcp_pair` / `uds_pair`: sukurti porą sujungtų srautinių galų.
-- `set_direct_supported`: pasirinkti, ar priimti buferiu neturinčią atvėrimą.
+- `set_direct_io`: parenka, ar priimti nebuferizuotą atidarymą.
 - `take_wake_cnt` / `take_wake_record`: perskaityti ir nulinti vietinį žadėjimo registrą; antrasis taip pat grąžina paskutinį savininko gijoje per `wake_from_core` registruotą šaltinio branduolį.
 - Įgyvendina `Clock`: `now_ns` nukreipia į simuliacijos laikrodį.
-- Įgyvendina `IoDriver`: `flush_submit` perkeldžia laikinąją eilę, `submit_wait` sužengia vienu žingsniu, `reclaim_idle` iškart atkūrimo laisvus puslapius, `local_wake` grąžina šiam ciklo žadėjimo rankenėlę.
+- `IoDriver` įgyvendinimas: `flush_submit` perslenkia persidengiančiąją eilę, `submit_wait` tik vienu virtualiu žingsniu ir ignoruoja `timeout`, `reclaim_idle` iškart atgaivina laisvus puslapius, `local_wake` grąžina įvykymo rankenėlę, rodančią į šį ciklą. mock neįsitraukia realių gijų: tinklo ir failų būsena priklauso savininko gijai, tarp dviejų žingsnių nėra išorinio šaltinio, galinčio užbaigti operacijas; nuotolinis budinimas tik `unpark`-ina savininko giją, stebėti galima tik realiai įsitraukus. Tikslus blokas taip pat sulaužytų determiniškumą ir nelemtų Miri tikrinimui, todėl laukimo semantika reikalauja, kad kviečiantis patikrintų užbaigimą ir vėl judintų, o ne suprantama pagal branduolio `submit_wait` blokuosios semantiką.
 - Taip pat įgyvendina `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ir `FsDriver`, failų ir lizdų prašymus įdeda į tą patį veikiamųjų sąrašą.
 
 ### Chaos konfigūracija ir skaitikliai
@@ -390,9 +392,9 @@ Pilną paleidžiamą demonstraciją žr. [examples/mock_chaos.rs](../../examples
 - `stress`: didelio intensyvo konfigūracija – 40 % sutrikdyta tvarka, 35 % trumpi perdavimai, 64 bajtų trumpo perdavimo viršijimas, 15 % išnaudojimas, 3 žingsnių pranešimo užlaikymas, 30 % vėluojantys, atkūrimas kas 16 žingsnių.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: atskirai persvarsto atitinkamus laukus.
 
-`ChaosStat` saugo skaitiklius: `submit_cnt` pateikimų skaičius, `complete_cnt` užbaigimų skaičius, `reorder_cnt` sutrikdytos tvarkos skaičius, `short_io_cnt` trumpų perdavimų skaičius, `enobufs_cnt` išnaudojimų skaičius (ir baseino, ir injekuoto išnaudojimo įskaičiuota), `zc_more_cnt` su `MORE` pažymėtų pirmųjų užbaigimų skaičius, `zc_notif_cnt` pranešimo užbaigimų skaičius, `cancel_cnt` veikiamų užduočių paleidimų skaičius, `orphan_drop_cnt` išleistų našta slotelių skaičius (užbaigimo metu išleistų našta slotelių ir dekonstravimo metu išleistų nepriimtų galų įskaičiuota), `stale_cqe_injected_cnt` injekuotų vėluojančių užbaigimų skaičius, `stale_cqe_ignored_cnt` paleistų vėluojančių užbaigimų skaičius, `reclaim_page_cnt` atkurtų puslapių skaičius.
+`ChaosStat` saugo skaitiklius: `submit_cnt` pateikimų skaičius, `complete_cnt` užbaigimų skaičius, `reorder_cnt` neeilinio tvarka skaičius, `short_io_cnt` trumpų perdavimų skaičius, `enobufs_cnt` išeikvojimo skaičius (skaičiuojamas tiek base išeikvojimas, tiek injektuotas išeikvojimas), `zc_more_cnt` pirmųjų `MORE` užbaigimų skaičius, `zc_notif_cnt` pranešimų užbaigimų skaičius, `cancel_cnt` takančiųjų užduočių atmetimo skaičius, `orphan_drop_cnt` atmetų sirovių lizdų skaičius (sirovi lizdai, atmetami užbaigus, ir neįsiėmto galų, atmetami bet kurios gijai išgaivinant, skaičiuojami), `stale_cqe_injected_cnt` injektuotų vėluojančių užbaigimų skaičius, `stale_cqe_ignored_cnt` atmetų vėluojančių užbaigimų skaičius, `reclaim_page_cnt` atgaivintų puslapių skaičius.
 
-`MOCK_ENOBUFS_MSG` yra injekuoto išnaudojimo klydimo žinutė; `is_enobufs` patikrina, ar klydis yra šis injektas, sąlyga – `OutOfMemory` ir žinutėje yra `ENOBUFS`.
+`is_enobufs` nustato, ar klaida yra injektuotas išeikvojimas: klasifikuojama kaip `OutOfMemory`, o sistemos kodas lygus injekcijos ženkliui `105`. Klaidos reikšmė priskiriama be išsklaidymo; base ir injektuoto išeikvojimo atveju grąžinama ta pati klaida.
 
 ### Topologija
 
@@ -429,7 +431,7 @@ Pilną paleidžiamą demonstraciją žr. [examples/mock_chaos.rs](../../examples
 - Katalogų operacijos apima sukūrimą, rekursyvų sukūrimą, failo šalinimą, tuščio katalogo šalinimą, pavadinimo keitimą, katalogo sinchronizavimą ir sąrašo gavimą; šaknies katalogo šalinti ar pervadinti negalima, pavadinimo keitimas negali perkelti katalogo į savo pačios pa medį.
 - Jei kelias nėra legalus UTF-8, diapazonas peržengia adresų erdvę, katalogas netuščias – atitinkamai atvaizduojami `io::ErrorKind`.
 
-`FsDriver` susietas tipas `File` yra `MockFile`, metodai: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, bei `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver` susijusios rūšies `File` yra `MockFile`, metodai apima `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` bei `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver` `send_file_raw` iš simuliuoto failo perskaito nurodytą diapazoną ir įrašo į srautinį galą, grąžina faktinį bajtų skaičių.
 
@@ -438,16 +440,16 @@ Pilną paleidžiamą demonstraciją žr. [examples/mock_chaos.rs](../../examples
 `MockBufPool` sukuriamas per `NetDriver::buf_pool_new`, saugo fiksuotą skaičių nulinio iniciavimo blokų.
 
 - `total_cap` / `buf_len` / `free_cnt`: blokų bendras skaičius, blokų bajtų skaičius ir dabartinių laisvųjų skaičius.
-- Blokų ėmimo nepaklusimas praneša `ENOBUFS`, injektuotas išnaudojimas taip pat veda į tą patį klydį.
+- Blokų priskyrimo klaida praneša `ENOBUFS`, injektuotas išeikvojimas taip pat veda į tą pačią klaidą; `buf_acquire` ir kiekviena valdomo gavimo kelias dalijasi ta pačia injekcijos skaitikliais, todėl UDP valdomo gavimo base išeikvojimas mock'e taip pat matomas.
 - `MockManagedBuf` yra paskolintas blokas: `as_slice` pateikia inicializuotą priešakį, `cap` pateikia viso bloko talpą, įgyvendina `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ir `SetLen`; dekonstruodama grąžina bloką į baseiną.
 
-`MockSock` yra variklyje registruota lizdo rankenėlė. `MockUnboundSock` yra variklio atidaryta, bet dar neperduota įvykių ciklo rankenėlė; `sock_adopt` patikrina variklį ir savininko giją, svetimą rankenėlę praneša `Unsupported`; priimta, bet nepriimta rankenėlė savininko gijoje dekonstruojama registruojama, kitame variklio žingsnyje galas paleidžiama.
+`MockSock` – į variklį registruota socket rankenėlė. `MockUnboundSock` – variklio atidaryta, bet dar įvykių ciklui neatiduota rankenėlė; `sock_adopt` tikrina variklį ir savininko giją, svetimų rankenėlių atveju pranešama apie `Unsupported`; priimtos, bet neįsiestos rankenėlės, nesvarbu ar išgaivintos šioje ar kitoje gijoje, galų numerį įrašo į variklio bendrą atidavimų eilę, o variklis atleidžia jį kitame žingsnyje, atitinkamai `UnboundSock` `Send` ir linijinės nuosavybės kontraktui.
 
 `NetDriver` metodai: `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ir `sock_close`; du iš standartinės bibliotekos lizdų perėmimo metodai grąžina `Unsupported`.
 
 `TcpDriver` apima `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ir `tcp_shutdown`; `tcp_connect_with` pirmiausia jungiasi, tada siunčia buferį.
 
-`UdpDriver` apima `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ir `udp_send_gso`, taip pat neblokuojamus `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ir `try_send_gso`. Numatytas segmentų naulinis yra 1472 bajtai, datagramos laikinosios prievados priskiriamos nuo 50000.
+`UdpDriver` apima `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ir `udp_send_gso`, be to neblokuojančius `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ir `try_send_gso`. `udp_recv_meta_from` ir grupiniai keliai praneša tą pačią metaduomenis: `len` neviršija gavimo buferio talpos, `truncated` žymi, kad datagrama supjūta, segmento dydis ir ECN bitai išlaikomi nepakitę; numatytasis `udp_recv_managed_from` blokus įgyja per `buf_acquire`, dalijantis išeikvojimo injekciją su kitais valdomais priskyrimais. Numatytasis segmento krūvis – 1472 baitai, datagramų laikinosi portas priskiriami pradedant nuo 50000.
 
 `UdsDriver` apima `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ir `uds_shutdown`; kelio priėmimo lentelė užtikrina, kad tas pats kelias gali būti prijungtas tik kartą, vietinis adresas naudojamas nepriekštas adresas.
 
@@ -455,3 +457,7 @@ Pilną paleidžiamą demonstraciją žr. [examples/mock_chaos.rs](../../examples
 
 - `ExtChaosCfg` ir `ExtChaosStat`: atskirai injekuoja katalogo stebėjimo perteklį (`watch_overflow_pct`), tvarkos sutrikdymą (`watch_reorder_pct`), bytų blokavimo konfliktą (`lock_conflict_pct`), UDS įrankio kvotos maximumą (`handle_quota_cap`) ir valdymo žinuties přerovny (`cmsg_trunc_pct`).
 - Koveruojantys kontraktai: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, kietų jungčių, minkštų jungčių, rėmų blokavimo, laiko žymės ir vektorų skaitymo bei rašymo), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ir `TtyDriver`, visi išlaiko vieno branduolio būklę be sistemos kvietimų ir yra pritaikyti griežtoms Miri patikroms.
+
+## Vertinimo detalos
+
+${ ./bench/detail.md }

@@ -1,6 +1,8 @@
 # hio
 
-Asynkron kjørstidsfasade per kjerne. Applikasjoner avhenger kun av denne ene crate-en; plattformbakenden velges statisk ved kompilingstid: Linux bruker io_uring eller epoll, macOS bruker kqueue, Windows bruker IOCP, og bare metall bruker fullføringsringen levert av kortet.
+Asynkron kjøretidsfasade med én tråd per kjerne. Applikasjonen avhenger bare av denne ene crate-en, og plattformbackend-en velges statisk ved kompilering: Linux bruker io_uring eller epoll, macOS bruker kqueue, Windows bruker IOCP, og bare metal bruker fullføringsringen som kortet tilbyr.
+
+Pakkenavnet og biblioteknavnet er begge `hio`. Koblingssymboler som schedulergrupper, kanaltypeetiketter og kTLS-konverteringer merkes som `#[doc(hidden)]`; backendkontrakter som `DriverCfg`, `PollMode` osv. eksponeres i stedet fra `hio::r#trait`, og den offentlige overflaten består av modulene nedenfor.
 
 Hvert lag aktiveres etter behov: nettverk (TCP/UDP/UDS), filer, DNS, TLS, HTTP-klient, signaler, tidsinnstillinger, tverrkjernescheduling og kanaler. Ingen global work-stealing og ingen delt tilstand tverrs kjerner; hver kjerne eier sin egen driver, buffertank og oppgavkkø, og tverrkjernesamarbeid skje kun via meldinger og vekking.
 
@@ -8,7 +10,7 @@ Hvert lag aktiveres etter behov: nettverk (TCP/UDP/UDS), filer, DNS, TLS, HTTP-k
 
 - Enkel avhengighet: Applikasjonen skriver bare `use hio::...`, backends og domenepakker monteres statisk via egenskaper; plattformvalg utføres ikke ved hvert kall.
 - Eksklusiv per kjerne: én `Runtime` driver én kjerne; oppgaver krever ikke `Send`, og driver, buffertank og kø deler ikke tråder.
-- Statiske plattformaliaser: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` binder seg til målplattformen ved kompilingstid; forretningskoden monatiseres deretter.
+- Statiske plattformaliaser: `PlatPlatform`, `PlatDriver` og `PlatTopo` bindes til målsystemet ved kompileringstid; applikasjonskoden monomorfiseres basert på dette; `PlatWake` er vekkehåndtaket som returneres av `local_wake`.
 - Maskinvareprofil: `RuntimeBuilder` utleder ringdybde, ventemodus og blokkerende pool-overskyt ut fra forhåndssetninger og maskinvareoppdagelse; `Runtime::profile` rapporterer gjeldende verdier.
 - Dobbelmodus-inngang: `Runtime::block_on` driveres manuelt; `#[hio::main]` og `#[hio::test]` setter sammen en-kjerne- eller symmetrisk flerkjerne-inngang ved kompileringstid.
 - Ortogonale trekk: nettverk, filer, DNS, TLS, HTTP, signaler, kanaler, tverrkjernetoppologi er hver for seg portaltstilt; inaktive lag forlater avhengighetsskjema.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` tilbyr:
 
 - `block_on`: driver en future på gjeldende tråd og installerer aktiv driverkontekst underveis.
-- `spawn` / `spawn_in`: legger `!Send`-oppgaver i kjernens scheduling-gruppe og returnerer ventbar `JoinHandle`.
+- `spawn` / `spawn_in`: setter `!Send`-oppgaver i schedulergruppen for denne kjernen og returnerer en ventbar `JoinHandle`; schedulergrupper og andelsjusteringsenheter hentes fra `hio::rt::tuning`.
 - `spawn_blocking`: overlever blokkerende closure til kjernens latslått arbeidstrådspool.
 - `set_group_share` / `group_share`: justerer rettferdig andel for scheduling-gruppen.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: leser kjernens driver, evner, profil og vekkehendel.
 - `current_driver` / `try_current_driver`: henter kjernens driver innenfor kjørstiden.
+
+### Faste buffere
+
+`hio::fs` eksponerer lesing og skriving mot registrerte buffere som backenden allerede har implementert; kallende kode trenger ikke navngi `io_uring`-typer:
+
+- `fixed_buf`: om den gjeldende driveren har faste registrerte buffere; `epoll`, `kqueue` og IOCP returnerer `false`, og bare metal tilbyr ikke denne gruppen med fasader.
+- `register_buf_li` / `unregister_buf_li`: registrerer et sammenhengende minneområde som en fast buffer; i registreringsperioden må dette minneområdet ikke frigis eller reallokeres.
+
+Etter registrering vil vanlige `read_at` / `write_at` automatisk gå over til `READ_FIXED` / `WRITE_FIXED` når bufferen som helhet ligger innenfor et registrert spor; buffere som ligger utenfor, fortsetter på den vanlige veien. Faste overføringer bærer fortsatt bufferens eierskap, og når en future avbrytes, beholder driveren bufferen til fullføring; derfor trengs ikke et ekstra grensesnitt med råpekere. En vanlig årsak til at registrering mislykkes, er kjernens locked-memory-grense; i så fall er `fixed_buf` fortsatt `true`, og kalleren bør ut fra returverdien til `register_buf_li` avgjøre om registreringen skal fortsette. `unregister_buf_li` er `unsafe`: avregistrering kan først skje etter at alle faste overføringer er fullført.
 
 ### Flerkjerner og makro-innganger
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modulgjenutsending
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer de tilsvarende crate-typer via egenskaper. `hio::time` tilbyr `sleep`, `timeout` og `interval`; `hio::topo` tilbyr topologioppdagelse, liste over tilgjengelige kjerner og kjernebinding.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` eksponerer typene til den tilhørende crate-en per feature. `hio::rt` tilbyr `Runtime`, `CoreCtx`, `run_each` og statiske plattformaliaser, og undermodulen `tuning` eksponerer justering av schedulergrupper, preemption og kjernetilstand; `hio::r#trait` tilbyr backendkontrakter som `DriverCfg`, `PollMode` og `SetupTier`. `hio::time` tilbyr `sleep`, `timeout` og `interval`; `hio::topo` tilbyr topologideteksjon, liste over tilgjengelige kjerner og kjernepinning.
 
 ## Trekkportaler
 

@@ -1,6 +1,8 @@
 # hio
 
-Fasada asynchronicznego runtime'u na wątek per rdzeń. Aplikacja zależy tylko od tego jednego crate'u; backend platformowy jest statycznie wybierany w czasie kompilacji: na Linuxie io_uring lub epoll, na macOS kqueue, na Windowsie IOCP, na baremetal pierścień kompletacji dostarczony przez płytę.
+Jednowątkowa dla każdego rdzenia fasada asynchronicznego runtime'u. Aplikacje zależą tylko od tego crate'a, a backend platformy jest wybierany statycznie w czasie kompilacji: Linux korzysta z io_uring lub epoll, macOS z kqueue, Windows z IOCP, a bare metal z pierścienia zakończeń udostępnianego przez płytkę.
+
+Nazwa pakietu i biblioteki to `hio`. Symbole połączeń, takie jak grupy harmonogramowania, etykiety rodzajów kanałów i konwersje kTLS, są oznaczone jako `#[doc(hidden)]`; kontrakty backendu, takie jak `DriverCfg`, `PollMode`, są teraz eksponowane przez `hio::r#trait`, a publiczny interfejs określają poniższe moduły.
 
 Warstwy włączane na żądanie: sieci (TCP/UDP/UDS), pliki, DNS, TLS, klient HTTP, sygnały, timery, harmonizacja międzyrdzeniowa i kanały. Brak globalnego kradzieży pracy, brak stanu współdzielonego między rdzeniami; każdy rdzeń posiada własny sterownik, pulę buforów i kolejkę zadań; współpraca między rdzeniami odbywa się wyłącznie za pomocą komunikatów i wybudzeń.
 
@@ -8,7 +10,7 @@ Warstwy włączane na żądanie: sieci (TCP/UDP/UDS), pliki, DNS, TLS, klient HT
 
 - Jedna zależność: aplikacja pisze wyłącznie `use hio::...`, a backend i pakiety domenowe są statycznie konfigurowane przez cechy — wybór platformy nie jest dokonywany przy każdym wywołaniu.
 - Wyłączność per rdzeń: jeden `Runtime` obsługuje jeden rdzeń; zadania nie wymagają `Send`, a sterownik, pula buforów i kolejki nie przekraczają wątków.
-- Statyczne aliasy platformowe: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` wiążą system docelowy w czasie kompilacji; kod biznesowy jest na ich podstawie monomorfizowany.
+- Statyczne aliasy platform: `PlatPlatform`, `PlatDriver` i `PlatTopo` są wiązane z systemem docelowym w czasie kompilacji, a kod biznesowy ulega na tej podstawie monomorfizacji; `PlatWake` to uchwyt budzenia zwracany przez `local_wake`.
 - Poziomy sprzętowe: `RuntimeBuilder` na podstawie presetów i wykrywania sprzętu wyznacza głębokość pierścienia, sposób oczekiwania i limit puli blokującej; `Runtime::profile` raportuje faktycznie obwiązujące wartości.
 - Podwójny punkt wejścia: `Runtime::block_on` — sterowanie ręczne; `#[hio::main]` oraz `#[hio::test]` w fazie kompilacji zestawiają wejście jednowądrowe lub symetrycznie wielowądrowe (SMP).
 - Ortogonalne funkcje: sieci, pliki, DNS, TLS, HTTP, sygnały, kanały i mesh międzyrdzeniowy są bramkowane niezależnie; niewłączone warstwy nie wchodzą do grafu zależności.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` oferuje:
 
 - `block_on`: napędza future na bieżącym wątku; na czas wejścia instaluje aktywny kontekst sterownika.
-- `spawn` / `spawn_in`: umieszcza zadanie `!Send` w grupie harmonogramu bieżącego rdzenia; zwraca czekalny `JoinHandle`.
+- `spawn` / `spawn_in`: umieszczają zadania `!Send` w grupie harmonogramowania bieżącego rdzenia i zwracają awaitowalny `JoinHandle`; grupę harmonogramowania oraz elementy dostrajania udziałów pobiera się z `hio::rt::tuning`.
 - `spawn_blocking`: przekazuje blokującą zamknięcie leniwie uruchamianej puli wątków roboczych bieżącego rdzenia.
 - `set_group_share` / `group_share`: regulowanie sprawiedliwego udziału grupy harmonogramu.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: odczyt sterownika, możliwości, poziomu i uchwytu wybudzenia bieżącego rdzenia.
 - `current_driver` / `try_current_driver`: pobranie sterownika bieżącego rdzenia wewnątrz runtime'u.
+
+### Bufor stały
+
+`hio::fs` udostępnia zaimplementowane już przez backend operacje odczytu i zapisu z zarejestrowanego bufora; wywołujący nie muszą nazywać typów `io_uring`:
+
+- `fixed_buf`: czy bieżący sterownik obsługuje stałe zarejestrowane bufory; `epoll`, `kqueue` i IOCP zwracają `false`, a bare metal nie udostępnia tej grupy fasad.
+- `register_buf_li` / `unregister_buf_li`: rejestrują ciągły obszar pamięci jako stały bufor; w czasie rejestracji nie wolno zwalniać ani realokować tej pamięci.
+
+Po rejestracji zwykłe `read_at` / `write_at` automatycznie przełączą się na `READ_FIXED` / `WRITE_FIXED`, gdy cały bufor znajdzie się w zarejestrowanym slocie; bufory poza nim nadal będą korzystać ze zwykłej ścieżki. Stałe transfery nadal przenoszą własność bufora, a w razie anulowania future sterownik zachowuje bufor aż do zakończenia, dlatego nie jest potrzebny dodatkowy interfejs surowych wskaźników. Częstą przyczyną niepowodzenia rejestracji jest limit pamięci zablokowanej (locked-memory) jądra; wtedy `fixed_buf` nadal ma wartość `true`, a wywołujący powinien na podstawie wartości zwracanej przez `register_buf_li` zdecydować, czy kontynuować rejestrację. `unregister_buf_li` jest `unsafe`: wyrejestrowanie jest możliwe dopiero po zakończeniu wszystkich stałych transferów.
 
 ### Wielordzień i makro wejścia
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ponowny eksport modułów
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` oraz `hio::tty` w ramach poszczególnych cech ujawniają typy odpowiednich krytałów. `hio::time` dostarcza `sleep`, `timeout` oraz `interval`; `hio::topo` oferuje wykrywanie topologii, listę dostępnych rdzeni i przypisywanie do rdzeni.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` w zależności od feature'ów udostępniają typy odpowiednich crate'ów. `hio::rt` udostępnia `Runtime`, `CoreCtx`, `run_each` oraz statyczne aliasy platform; jego podmoduł `tuning` udostępnia dostrajanie grup harmonogramowania, wywłaszczania i stanu rdzenia; `hio::r#trait` udostępnia kontrakty backendu, takie jak `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` udostępnia `sleep`, `timeout` i `interval`; `hio::topo` udostępnia wykrywanie topologii, listę dostępnych rdzeni i przypinanie do rdzeni.
 
 ## Bramkowanie funkcji
 

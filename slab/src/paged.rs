@@ -286,19 +286,19 @@ impl PagedSlab {
   /// free.
   ///
   /// The walk mirrors [`Self::get_ptr_checked`] inline instead of calling it,
-  /// so the directory entry stays in one borrow across the free and the free
-  /// bit is written through the already loaded mask.
+  /// so the slot address comes from one bounds check and the returned bit is
+  /// merged through [`Self::return_slot`].
   #[inline]
   pub fn free(&mut self, key: SlotKey) -> bool {
     let idx = key.idx as usize;
     let page_idx = idx / SLOT_PER_PAGE;
     let local_idx = idx % SLOT_PER_PAGE;
-    let Some(dir) = self.page_dir_li.get_mut(page_idx) else {
+    // A reclaimed entry holds no page and an occupied slot keeps its bit
+    // clear, so both rejects prove nothing else touched the entry. The entry
+    // borrow ends at the copy, so the return below can take the table again.
+    let Some(page_ptr) = self.page_dir_li.get(page_idx).map(|dir| dir.page_ptr) else {
       return false;
     };
-    // A reclaimed entry holds no page and an occupied slot keeps its bit
-    // clear, so both rejects prove nothing else touched the entry.
-    let page_ptr = dir.page_ptr;
     if page_ptr.is_null() {
       return false;
     }
@@ -319,20 +319,32 @@ impl PagedSlab {
     let reusable = unsafe { slot_nn.as_mut() }.reset_free();
     self.live_slot_cnt -= 1;
     if reusable {
-      let free_mask = dir.free_mask;
-      let bit = 1u64 << local_idx;
-      let new_mask = free_mask | bit;
-      dir.free_mask = new_mask;
-      // The `avail` bit already holds while the page had another free slot, so
-      // only a page leaving the full state needs the write.
-      if free_mask == 0 {
-        self.avail.set(page_idx);
-      }
-      // The returned bit was clear, so reaching the full mask is a transition
-      // into a page the idle pass may release.
-      self.idle_page_cnt += usize::from(new_mask == u64::MAX);
+      self.return_slot(page_idx, local_idx);
     }
     true
+  }
+
+  /// Returns the bit of a released slot to its page and refreshes the page
+  /// bookkeeping.
+  ///
+  /// A page keeps its `avail` bit and idle-page membership while another slot
+  /// stays free, so only a page leaving the full state needs those updates.
+  #[inline]
+  fn return_slot(&mut self, page_idx: usize, local_idx: usize) {
+    // SAFETY: the caller reached the slot through this live directory entry, so
+    // the index stays inside `page_dir_li`.
+    let dir = unsafe { self.page_dir_li.get_unchecked_mut(page_idx) };
+    let free_mask = dir.free_mask;
+    let new_mask = free_mask | (1u64 << local_idx);
+    dir.free_mask = new_mask;
+    // The `avail` bit already holds while the page had another free slot, so
+    // only a page leaving the full state needs the write.
+    if free_mask == 0 {
+      self.avail.set(page_idx);
+    }
+    // The returned bit was clear, so reaching the full mask is a transition
+    // into a page the idle pass may release.
+    self.idle_page_cnt += usize::from(new_mask == u64::MAX);
   }
 
   /// Harvests the completion result and frees the slot in one lookup when `Completed`.
@@ -344,8 +356,8 @@ impl PagedSlab {
     let idx = key.idx as usize;
     let page_idx = idx / SLOT_PER_PAGE;
     let local_idx = idx % SLOT_PER_PAGE;
-    let dir = self.page_dir_li.get_mut(page_idx)?;
-    let page_ptr = dir.page_ptr;
+    // A reclaimed entry holds no page; the entry borrow ends at this copy.
+    let page_ptr = self.page_dir_li.get(page_idx).map(|dir| dir.page_ptr)?;
     if page_ptr.is_null() {
       return None;
     }
@@ -365,14 +377,7 @@ impl PagedSlab {
     let reusable = slot.reset_free();
     self.live_slot_cnt -= 1;
     if reusable {
-      let free_mask = dir.free_mask;
-      let bit = 1u64 << local_idx;
-      let new_mask = free_mask | bit;
-      dir.free_mask = new_mask;
-      if free_mask == 0 {
-        self.avail.set(page_idx);
-      }
-      self.idle_page_cnt += usize::from(new_mask == u64::MAX);
+      self.return_slot(page_idx, local_idx);
     }
     out
   }

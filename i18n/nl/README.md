@@ -6,17 +6,17 @@ Elke uitvoeringscore draait een eigen eventloop en geheugenpool, zonder atomisch
 
 ## Prestatie-evaluatie
 
-Natively gecompileerd op 11 fysieke machines en vergeleken op dezelfde hosts met `tokio`, `smol`, `compio`, `monoio` en diverse kanalen-, wachtrij- en bytesbufferbibliotheken, met dekking van Linux (x86_64, aarch64), macOS en Windows; in totaal 103 vergelijkbare scenario's. De geometrische gemiddelde versnelling over alle scenario's bedraagt ×1,3 (grooter dan 1 betekent dat hio sneller is):
+Native compilatie op 11 fysieke machines, op dezelfde machine vergeleken met `tokio`, `smol`, `compio`, `monoio` en diverse bibliotheken voor kanalen, wachtrijen en bytebuffers, onder Linux (x86_64, aarch64), macOS en Windows, met in totaal 103 vergelijkbare scenario's. De geometrisch gemiddelde versnelling over alle scenario's bedraagt ×1.4 (een waarde groter dan 1 betekent dat hio sneller is):
 
 | Platform | Aantal hosts | Geometrische gemiddelde versnelling |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synchronisatieprimitieven (×6,6), domeinnaamresolutie (×4,4), timers (×3,5), signalen (×3) en taakafleiding (×2,7) zijn toonaangevend; kanalen (×0,8), netwerkpakket-echo met kleine packets en slottabellen (×0,6) zijn nog achter, met verbeteringen bijgehouden in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Categoriegewijze samenvattingen, scenario-voor-scenario-vergelijkingen en per-host details staan in het [evalueringsrapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+hio loopt voor op synchronisatieprimitieven (×6.6), domeinnaamresolutie (×4.5), timers (×3.7), signalen (×3.1) en het spawnen van taken (×2.8); bij kanalen (×0.9), netwerk (×0.9), requestclients (×0.8) en slottabellen (×0.6) loopt hio nog achter. Verbeterpunten zijn vastgelegd in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Zie het [benchmarkrapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) voor een samenvatting per categorie, vergelijkingen per scenario en een uitsplitsing per machine.
 
 ## Belangrijkste kenmerken
 

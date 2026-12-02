@@ -14,6 +14,10 @@ Oopmaakopsies word aan 'n drywer gekoppel en gee direk 'n `File` terug. `File` i
 
 Elke pad-parameter het 'n onafhanklike lewensduur. Kort-lewende plaaslike paaie kan direk aan enige operasie oorhandig word, sonder om die drywer se onlening te verleng.
 
+## Prestasie-evaluering
+
+${ ./bench.md }
+
 ## Kernkenmerke
 
 - Drywer as konteks: `OpenOpt::new(driver)` onthou die drywer, `open` gee direk 'n `File` terug; `File` implementeer gelyktydig `AsyncReadAtRent`, `AsyncWriteAtRent` en `AsDriverFile` — lees by verskuiwing skuif die wyser nie, en verskeie leesers kan dieselfde handel deel.
@@ -179,3 +183,7 @@ Gebruik `DirectBufWriter` vir nie-gebufferde lêers: 'n gevulde skrywer kan by `
 ### Vrye operasies
 
 `read` lees die hele lêer, `write` oorskryf die hele lêer, `metadata` lees padmindata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` en `read_dir` stem ooreen met gelykenamige gidsoperasies, en `list_file_li` gee slegs die name van gewone lêers in die gids terug.
+
+## Prestasie-evalueringsbesonderhede
+
+${ ./bench/detail.md }

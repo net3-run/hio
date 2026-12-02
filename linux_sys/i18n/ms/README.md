@@ -41,7 +41,7 @@ Sasaran bukan Linux hanya mengompilasi modul ralat dan `LinuxSysError`, semua mo
 - `src/fs_bulk.rs`: Imbasan bersekala `getdents64` dan metadata `statx` (ciri `fs`).
 - `src/proc.rs`: Penjadian `fork`/`execve` tanpa persaingan, senarai putih penerangan dan penghantaran isyarat (ciri `proc`).
 - `src/shm.rs`: Peruntukan, import dan pemetaan memori berkongsi disegel `memfd` (ciri `shm`).
-- `src/watch.rs`: Pemantauan direktori `inotify`, pengendalian tamat proses `pidfd` dan topeng penulenan penerangan mentah (ciri `watch`).
+- `src/watch.rs`: pemantauan direktori `inotify`, menunggu proses keluar `pidfd` dan topeng tinjauan deskriptor mentah (ciri `watch`); `drive_dir_watch`, `wait_proc_exit` dan `wait_raw_fd` menghimpunkan satu-satunya perbezaan aliran menunggu yang masih tinggal antara dua backend Linux.
 - `src/mount.rs`: Captor `/proc/self/mountinfo`, beza tersusun dan pemantauan mount (ciri `watch`).
 
 ## Penggunaan dan antaramuka

@@ -14,6 +14,10 @@ Ní thionscnaíonn `send_file` aistriú eithne ach amháin nuair a bhaineann an 
 
 Tá saolré neamhspleách ag gach paraiméadar conaire. Is féidir conairí áitiúla gearrshaolré a thabhairt go díreach d’aon oibríocht, gan iasacht an tiománaí a leathnú amach.
 
+## Measúnú feidhmíochta
+
+${ ./bench.md }
+
 ## Príomhghnéithe
 
 - An tiománaí mar chomhthéacs: coinníonn `OpenOpt::new(driver)` an tiománaí, agus filleann `open` `File` go díreach; cuireann `File` `AsyncReadAtRent`, `AsyncWriteAtRent` agus `AsDriverFile` i bhfeidhm araon. Ní bhogann léamh de réir fritháirimh an cúrsóir ar aghaidh, agus is féidir le roinnt léitheoirí an láimhseáil chéanna a chomhroinnt.
@@ -179,3 +183,7 @@ Tá `send_file_fallback` dírithe ar aistrithe nach bhfuil ach `AsyncWriteRent` 
 ### Oibríochtaí saora
 
 Léann `read` an comhad iomlán, forscríobhann `write` an comhad iomlán, agus léann `metadata` meiteashonraí na conaire. Comhfhreagraíonn `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` agus `read_dir` d’oibríochtaí den ainm céanna ar chomhaid agus ar chomhadlanna, agus ní fhilleann `list_file_li` ach ainmneacha na gcomhad rialta faoi chomhadlann.
+
+## Sonraí measúnaithe feidhmíochta
+
+${ ./bench/detail.md }

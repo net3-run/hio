@@ -348,11 +348,25 @@ impl SockReady {
       .is_some_and(|(_, side)| side & ERR_SIDE_RD != 0)
   }
 
-  /// Takes the readable byte count of the last event, leaving zero behind.
-  #[cfg(feature = "tcp")]
+  /// Returns the readable byte count of the last event without clearing it.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
   #[inline]
-  pub(crate) fn take_rd_hint(&self) -> u32 {
+  pub fn peek_rd_hint(&self) -> u32 {
+    self.rd_hint.get()
+  }
+
+  /// Takes the readable byte count of the last event, leaving zero behind.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  #[inline]
+  pub fn take_rd_hint(&self) -> u32 {
     self.rd_hint.replace(0)
+  }
+
+  /// Stores a remaining readable byte estimate after a partial stream read.
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  #[inline]
+  pub fn set_rd_hint(&self, hint: u32) {
+    self.rd_hint.set(hint);
   }
 
   /// Applies one readiness report and moves every woken waiter into `out`.

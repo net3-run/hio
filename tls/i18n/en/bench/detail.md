@@ -6,10 +6,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 90,421.4 | tokio-rustls | 88,476.3 | 1 |
-| tls/handshake_full | hio | 798,198.7 | tokio-rustls | 757,245.5 | 0.9 |
-| tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
-| tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
+| tls/echo_4k | hio | 90,228.1 | tokio-rustls | 108,440.9 | 1.2 |
+| tls/handshake_full | hio | 798,471.1 | tokio-rustls | 778,372.7 | 1 |
+| tls/handshake_resume | hio | 806,593.6 | tokio-rustls | 809,573 | 1 |
+| tls/pipe_64k | hio | 20,406,139 | tokio-rustls | 23,808,540 | 1.2 |
 
 #### Linux x86_64 · 8 cores
 
@@ -28,10 +28,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 576,524.6 | tokio-rustls | 603,778.6 | 1 |
-| tls/handshake_full | hio | 4,718,163.8 | tokio-rustls | 3,497,134.2 | 0.7 |
-| tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
-| tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
+| tls/echo_4k | hio | 749,202.7 | tokio-rustls | 656,781.1 | 0.9 |
+| tls/handshake_full | hio | 3,957,177.1 | tokio-rustls | 1,748,752.6 | 0.4 |
+| tls/handshake_resume | hio | 3,187,223 | tokio-rustls | 3,995,842.6 | 1.3 |
+| tls/pipe_64k | hio | 35,154,373 | tokio-rustls | 24,160,238 | 0.7 |
 
 #### Linux x86_64 · 4 cores
 
@@ -50,10 +50,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 62,333.4 | tokio-rustls | 77,234 | 1.2 |
-| tls/handshake_full | hio | 575,420.9 | tokio-rustls | 552,670.1 | 1 |
-| tls/handshake_resume | hio | 586,453.2 | tokio-rustls | 547,423.8 | 0.9 |
-| tls/pipe_64k | hio | 14,445,579 | tokio-rustls | 220,429,330 | 15.3 |
+| tls/echo_4k | hio | 62,845.3 | tokio-rustls | 56,736.7 | 0.9 |
+| tls/handshake_full | hio | 557,864.3 | tokio-rustls | 540,023.2 | 1 |
+| tls/handshake_resume | hio | 604,240.3 | tokio-rustls | 519,854.8 | 0.9 |
+| tls/pipe_64k | hio | 13,587,944 | tokio-rustls | 13,588,937 | 1 |
 
 ### Linux aarch64
 
@@ -63,10 +63,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 219,129.6 | tokio-rustls | 203,016.5 | 0.9 |
-| tls/handshake_full | hio | 1,849,388.8 | tokio-rustls | 2,113,923.7 | 1.1 |
-| tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
-| tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
+| tls/echo_4k | hio | 170,851.3 | tokio-rustls | 150,833.4 | 0.9 |
+| tls/handshake_full | hio | 1,598,950.2 | tokio-rustls | 1,716,777.4 | 1.1 |
+| tls/handshake_resume | hio | 1,711,472.1 | tokio-rustls | 1,717,824.6 | 1 |
+| tls/pipe_64k | hio | 39,441,104 | tokio-rustls | 18,702,289 | 0.5 |
 
 #### Linux aarch64 · 1 core
 
@@ -98,10 +98,10 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor medi
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 27,657.8 | tokio-rustls | 30,801.9 | 1.1 |
-| tls/handshake_full | hio | 334,739.6 | tokio-rustls | 323,079.9 | 1 |
-| tls/handshake_resume | hio | 339,571.7 | tokio-rustls | 314,965.1 | 0.9 |
-| tls/pipe_64k | hio | 7,406,959 | tokio-rustls | 6,581,375 | 0.9 |
+| tls/echo_4k | hio | 24,412.7 | tokio-rustls | 25,502.3 | 1 |
+| tls/handshake_full | hio | 326,980.6 | - | - | - |
+| tls/handshake_resume | hio | 336,729.7 | tokio-rustls | 300,772.7 | 0.9 |
+| tls/pipe_64k | hio | 6,222,500 | tokio-rustls | 6,852,667 | 1.1 |
 
 ### Windows x86_64
 
@@ -111,10 +111,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest impl. | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 53,993 | tokio-rustls | 92,218.2 | 1.7 |
-| tls/handshake_full | hio | 1,128,989 | tokio-rustls | 7,408,560 | 6.6 |
-| tls/handshake_resume | hio | 786,651.2 | tokio-rustls | 7,251,570.9 | 9.2 |
-| tls/pipe_64k | hio | 23,611,700 | tokio-rustls | 16,713,300 | 0.7 |
+| tls/echo_4k | hio | 56,765.1 | tokio-rustls | 88,028.2 | 1.6 |
+| tls/handshake_full | hio | 1,147,248.9 | tokio-rustls | 7,379,685.2 | 6.4 |
+| tls/handshake_resume | hio | 759,556.3 | tokio-rustls | 6,644,015.8 | 8.7 |
+| tls/pipe_64k | hio | 23,806,800 | tokio-rustls | 16,812,100 | 0.7 |
 
 ### Windows aarch64
 

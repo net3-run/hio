@@ -41,7 +41,7 @@ Ciljevi osim Linuxa kompiliraju samo modul za greške i `LinuxSysError`; svi ost
 - `src/fs_bulk.rs`: `getdents64` batch skeniranje i `statx` metapodaci (`fs` značajka).
 - `src/proc.rs`: izvedba `fork`/`execve` bez utrke, bijela lista deskriptora i dostava signala (`proc` značajka).
 - `src/shm.rs`: alokacija, uvoz i mapiranje `memfd` zapečaćene zajedničke memorije (`shm` značajka).
-- `src/watch.rs`: `inotify` praćenje direktorija, `pidfd` čekanje završetka procesa i sirova poll maska deskriptora (`watch` značajka).
+- `src/watch.rs`: `inotify` nadzor direktorija, `pidfd` čekanje na izlaz procesa i maska za anketiranje sirovih deskriptora (značajka `watch`); `drive_dir_watch`, `wait_proc_exit` i `wait_raw_fd` objedinjuju preostale razlike u tijeku čekanja između dvaju Linux pozadinskih sustava.
 - `src/mount.rs`: snapshot `/proc/self/mountinfo`, sortiran diff i praćenje montaže (`watch` značajka).
 
 ## Korištenje i sučelje

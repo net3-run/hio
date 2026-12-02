@@ -42,8 +42,8 @@ pub(crate) const fn event_loop_qos() -> u32 {
 
 /// Quality-of-service class a blocking or file worker requests.
 ///
-/// Utility work yields to the interactive loop on a contended performance core
-/// and lets the scheduler keep it on an efficiency core when one is free.
+/// Utility class keeps background worker activity below the loop's interactive
+/// priority and matches [`crate::topo::apply_background_qos`].
 #[cfg(target_os = "macos")]
 #[inline]
 pub(crate) const fn background_qos() -> u32 {

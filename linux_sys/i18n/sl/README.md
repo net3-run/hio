@@ -41,7 +41,7 @@ Ne-Linux cilji prevajajo samo modul napak in `LinuxSysError`, preostali moduli s
 - `src/fs_bulk.rs`: množično raziskovanje z `getdents64` in kovarni podatki `statx` (vrzela `fs`).
 - `src/proc.rs`: izpeljavanje z `fork`/`execve` brez tekmovanja, bel seznam deskriptorjev in oddaja signalov (vrzela `proc`).
 - `src/shm.rs`: dodelitev, uvoz in mapiranje zapretega skupnega pomnilnika `memfd` (vrzela `shm`).
-- `src/watch.rs`: opazovanje imenikov s `inotify`, čakanje na izhod procesa s `pidfd` in surova maska polnjenja deskriptorja (vrzela `watch`).
+- `src/watch.rs`: spremljanje imenika z `inotify`, čakanje na izhod procesa s `pidfd` in maska za anketiranje surovih deskriptorjev (funkcionalnost `watch`); `drive_dir_watch`, `wait_proc_exit` in `wait_raw_fd` združujejo preostale razlike v čakalnih tokovih med obema Linux zaledjema.
 - `src/mount.rs`: posnetek `/proc/self/mountinfo`, razvrščena diferenca in opazovanje namestitve (vrzela `watch`).
 
 ## Uporaba in vmesnik

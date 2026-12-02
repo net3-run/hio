@@ -14,6 +14,10 @@ Açma seçenekleri belirli bir sürücüye bağlanır ve doğrudan `File` dönd�
 
 Tüm yol parametreleri kendi bağımsız yaşam döngülerine sahiptir. Kısa ömürlü yerel yollar doğrudan herhangi bir işleme verilebilir; sürücünün ödünç alımı uzatılmak zorunda değildir.
 
+## Performans Değerlendirmesi
+
+${ ./bench.md }
+
 ## Temel Özellikler
 
 - Sürücü bağlamdır: `OpenOpt::new(driver)` sürücüyü hafızada tutar, `open` doğrudan `File` döndürür; `File` aynı anda `AsyncReadAtRent`, `AsyncWriteAtRent` ve `AsDriverFile` özelliklerini uygular, ofsete göre okuma imleci ilerletmez ve birden çok okuyucu aynı tutucuyu paylaşabilir.
@@ -179,3 +183,7 @@ Tamponsuz dosyalar için `DirectBufWriter` kullanın: havuzlu yazar `flush` sır
 ### Serbest Operasyonlar
 
 `read` tüm dosyayı okur, `write` tüm dosyayı yazar, `metadata` yolun meta verilerini okur; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` ve `read_dir` aynı adlı dizin işlemlerine karşılık gelir; `list_file_li` yalnızca dizin altındaki normal dosyaların adlarını döndürür.
+
+## Performans Değerlendirmesi Ayrıntıları
+
+${ ./bench/detail.md }

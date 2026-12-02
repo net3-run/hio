@@ -14,6 +14,10 @@ Chaguo za kufungua huamuliwa kwa drivari fulani na kurudisha `File` moja kwa moj
 
 Vipengele vya njia vyote vina utu wa maisha huru. Njia za ndani zenye utu mfupi zinaweza kuwaletewa vitendo vyoyote moja kwa moja, bila ya kuongeza muda wa kutumia drivari.
 
+## Tathmini ya Utendaji
+
+${ ./bench.md }
+
 ## Sifa kuu
 
 - Drivari ni muktamo: `OpenOpt::new(driver)` huhifadhi drivari, `open` hurudisha `File` moja kwa moja; `File` inaendeleza `AsyncReadAtRent`, `AsyncWriteAtRent` na `AsDriverFile` pamoja; kusoma kwa ofseti haiendelezi kikokoto, wasomaji wengi wanaweza kushiriki mfunguo mmoja.
@@ -179,3 +183,7 @@ Faili isiyo na kumbukumbu iweke `DirectBufWriter`: muandika wa puli wakati wa `f
 ### Vitendo huru
 
 `read` husoma faili nzima; `write` hupiga kati faili nzima; `metadata` husoma meta-data ya njia; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` na `read_dir` zinalingana na vitendo vya saraka vya jina hilo; `list_file_li` hurudisha majina ya faili za kawaida zilizomo chini ya saraka tu.
+
+## Maelezo ya Tathmini ya Utendaji
+
+${ ./bench/detail.md }

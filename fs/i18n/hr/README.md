@@ -14,6 +14,10 @@ Opcije otvaranja vezane su na driver i izravno vraćaju `File`. `File` implement
 
 Svi parametri putanja imaju neovisna trajanja. Lokalne putanje kratkog trajanja mogu se izravno predati bilo kojoj operaciji bez produljivanja pozajmice drivera.
 
+## Evaluacija performansi
+
+${ ./bench.md }
+
 ## Ključne značajke
 
 - Driver kao kontekst: `OpenOpt::new(driver)` zapamti driver, `open` izravno vraća `File`; `File` istovremeno implementira `AsyncReadAtRent`, `AsyncWriteAtRent` i `AsDriverFile`; čitanje po pomaku ne pomiče kursor, više čitača može dijeliti istu ručku.
@@ -179,3 +183,7 @@ Za nekeširane datoteke upotrijebite `DirectBufWriter`: pisač sa skupin može p
 ### Slobodne operacije
 
 `read` pročitava cijelu datoteku, `write` prepiše cijelu datoteku, `metadata` pročitava metapodatke putanje, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` i `read_dir` odgovaraju imenim operacijama na direktorijima; `list_file_li` vraća samo imena redovnih datoteka u direktoriju.
+
+## Detalji evaluacije performansi
+
+${ ./bench/detail.md }

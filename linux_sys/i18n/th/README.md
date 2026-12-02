@@ -41,7 +41,7 @@ Target ที่ไม่ใช่ Linux จะ compile แค่ error module �
 - `src/fs_bulk.rs`: batch scan ด้วย `getdents64` และ metadata แบบ `statx`（feature `fs`）
 - `src/proc.rs`: spawn `fork`/`execve` แบบ race-free, descriptor whitelist และ signal delivery（feature `proc`）
 - `src/shm.rs`: การจัดสรร, import และ mapping shared memory แบบ `memfd` ที่ seal（feature `shm`）
-- `src/watch.rs`: directory watch ด้วย `inotify`, รอ process terminate ด้วย `pidfd` และ raw descriptor poll mask（feature `watch`）
+- `src/watch.rs`: การเฝ้าดูไดเรกทอรีด้วย `inotify`, การรอให้โปรเซสสิ้นสุดด้วย `pidfd` และมาสก์การ poll ของ raw descriptor (ฟีเจอร์ `watch`); `drive_dir_watch`, `wait_proc_exit` และ `wait_raw_fd` รวบรวมความแตกต่างของโฟลว์การรอที่ยังเหลืออยู่เพียงอย่างเดียวระหว่างแบ็กเอนด์ Linux ทั้งสอง
 - `src/mount.rs`: snapshot `/proc/self/mountinfo`, sorted diff และ mount watch（feature `watch`）
 
 ## การใช้งานและ interface

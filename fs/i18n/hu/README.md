@@ -14,6 +14,10 @@ A `send_file` csak akkor indít el kernel-szintű átvitelt, ha a fájl és a so
 
 Minden útvonal-parameter saját, független élettartammal rendelkezik. A rövid élettartamú lokális útvonalak közvetlenül átadhatók bármelyik műveletnek anélkül, hogy a driver kölcsönzését meghosszabbítani kellene.
 
+## Teljesítményértékelés
+
+${ ./bench.md }
+
 ## Fő jellemzők
 
 - A driver maga a kontextus: az `OpenOpt::new(driver)` megjegyzi a drivert, az `open` pedig közvetlenül `File`-t ad vissza; a `File` egyszerre megvalósítja az `AsyncReadAtRent`-et, az `AsyncWriteAtRent`-et és az `AsDriverFile`-t is — az eltolás szerinti olvasás nem tolja előre a kurzort, így több olvasó is megoszthatja ugyanazt a handlert.
@@ -179,3 +183,7 @@ A `send_file_fallback` olyan átvitelekhez szól, ahol csak `AsyncWriteRent` ér
 ### Szabad műveletek
 
 A `read` az egész fájlt beolvassa, a `write` az egész fájlt felülírja, a `metadata` az útvonal metaadatait olvassa; a `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` és `read_dir` a nevük szerint működő könyvtárműveletek, a `list_file_li` pedig kizárólag a könyvtárban lévő szabályos fájlok neveit adja vissza.
+
+## Teljesítményértékelés részletei
+
+${ ./bench/detail.md }

@@ -1,6 +1,8 @@
 # hio
 
-Çəkirək üçün xət (thread) arxasınca icra zamanı (runtime) fasadı. Tətbiq yalnız bu bir crate-ə əsaslanır; platforma backendi kompilyasiya zamanı statik seçilir: Linux-da io_uring və ya epoll, macOS-da kqueue, Windows-da IOCP, bare-metal-da isə lövhə tərəfindən təmin olunan tamamlanma halqası.
+Nüvə başına tək-şəbəkəli asinxron işləmə zamanı fasadı. Tətbiq yalnız bu bir crate-ə bağlıdır; platforma backend-i kompilasiya mərhələsində statik seçilir: Linux üçün io_uring və ya epoll, macOS üçün kqueue, Windows üçün IOCP, çıplak maşın üçün lövhənin təmin etdiyi tamamlandırma halqası.
+
+Paket adı və kitabxana adı hər ikisi `hio`-dur. Planlaşdırma qrupları, kanal növü etiketləri və kTLS çevirmələri kimi qoşulma simvolları `#[doc(hidden)]` işarəsi ilə vurulur; `DriverCfg`, `PollMode` kimi backend kontraktları indi `hio::r#trait` tərəfindən açıqlanır, ictimai API aşağıdakı modullara əsaslanır.
 
 Hər qat tələbə görə aktivləşdirilir: şəbəkə (TCP/UDP/UDS), fayllar, DNS, TLS, HTTP müştərisi, siqnallar, zamanlayıcılar, çəkirəklərarası tənzimləmə və kanallar. Qlobal iş oğurlaması yoxdur, çəkirəklərarası paylaşılan vəziyyət yoxdur; hər çekirəyin öz sürücüsü, bufer havuzu və tapşırıq növbəsi var; çekirəklərarası əməkdaşlıq yalnız mesaj və oyanma vasitəsilə həyata keçirilir.
 
@@ -8,7 +10,7 @@ Hər qat tələbə görə aktivləşdirilir: şəbəkə (TCP/UDP/UDS), fayllar, 
 
 - Tək asılılıq: tətbiq yalnız `use hio::...` yazır, backend və domen paketləri xüsusiyyətlərlə statik şəkildə quraşdırılır, platform seçimi hər çağırmaya endirilmir.
 - Çekirəyə məxsus: bir `Runtime` bir çekirəyi idarə edir; tapşırıqlar `Send` tələb etmir, sürücü, bufer havuzu və növbə xət arası keçmir.
-- Statik platforma təxəllüsləri: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompilyasiya zamanı hədəf sistemə bəndlənir; biznes koduna görə monomorfizasiya edilir.
+- Statik platforma mübadilləri: `PlatPlatform`, `PlatDriver` və `PlatTopo` kompilasiya mərhələsində hədəf sistemə bağlanır, biznes kod buna görə monomorfizasiya olunur; `PlatWake` `local_wake`-in qaytardığı oyatma tutacağıdır.
 - Aparat profili: `RuntimeBuilder` əvvəlcədən təyin edilmiş qiymətlərə və aparat kəşfinə əsasən halqa dərinliyini, gözləmə üsulunu və bloklayıcı havuzunun sərhədini təyin edir; `Runtime::profile` faktik tətbiq olunan qiymətləri qeyd edir.
 - İki modlu giriş: `Runtime::block_on` əl ilə idarə olunur, `#[hio::main]` və `#[hio::test]` kompilasiya mərhələsində tək nüvəli və ya simmetrik çoxnüvəli giriş qurur.
 - Ortogonal xüsusiyyətlər: şəbəkə, fayllar, DNS, TLS, HTTP, siqnallar, kanallar və çekirəklərarası şəbəkə (mesh) müstəqil qapı altındadır; deaktiv qatlar asılılıq qrafikasına daxil edilmir.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` aşağıdakıları təklif edir:
 
 - `block_on`: cari xətdə bir gələcəkləni (future) idarə etmək; daxil olma zamanı aktiv sürücü kontekstini quraşdırmaq.
-- `spawn` / `spawn_in`: `!Send` tapşırığını bu çekirəyin tənzimləmə qrupuna qoymaq, gözlənilən `JoinHandle` qaytarmaq.
+- `spawn` / `spawn_in`: `!Send` tapşırıqlarını bu nüvənin planlaşdırma qrupuna sıraya qoyur, gözlənə bilən `JoinHandle` qaytarır; planlaşdırma qrupları və pay tənzimləmə komponentləri `hio::rt::tuning`-dən götürülür.
 - `spawn_blocking`: bloklayan bağlanmış funksiyanı (closure) bu çekirəyin tənbehlə işə salınan işçi xətlər havuzuna vermək.
 - `set_group_share` / `group_share`: tənzimləmə qrupunun ədalətli hissəsini tənzimləmək.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: bu çekirəyin sürücüsünü, qabiliyyətlərini, profilini və oyanma mənbəyini oxumaq.
 - `current_driver` / `try_current_driver`: icra zamanının daxilində cari çekirəyin sürücüsünü əldə etmək.
+
+### Sabit bufer
+
+`hio::fs` backend tərəfindən artıq reallaşdırılmış qeydiyyat buferlərinin oxuma-yazma əməliyyatlarını açıqlayır; çağıran tərəf `io_uring` tiplərini adlandırmaq məcburiyyətində deyil:
+
+- `fixed_buf`: cari sürücüdə sabit qeydiyyat buferləri varmı; `epoll`, `kqueue` və IOCP `false` qaytarır, çıplak maşın bu fasad qrupunu təmin etmir.
+- `register_buf_li` / `unregister_buf_li`: kətan yaddaş blokunu sabit bufer kimi qeydiyyatdan keçirir; qeydiyyat müddətində bu yaddaş azad edilə və ya yenidən təyin oluna bilməz.
+
+Qeydiyyatdan sonra adi `read_at` / `write_at`, buferin tamamilə bir qeydiyyat yuvası daxilinə düşdüyü halda, avtomatik olaraq `READ_FIXED` / `WRITE_FIXED`-ə keçir; yuvanın xaricində qalan buferlər adi marşrutla davam edir. Sabit ötürmələr hələ də buferin mülkiyyətini daşıyır; gələcəklər (futures) ləğv olunduqda sürücü buferi tamamlanana qədər saxlayır, buna görə əlavə xam imlec interfeysi tələb olunmur. Qeydiyyatın uğursuz olmasının ümumi səbəbi kernelin kilidlənmiş-yaddaş limitidir; bu zaman `fixed_buf` hələ də `true` qalır, çağıran tərəf qeydiyyatı davam etdirmək qərarını `register_buf_li`-in qaytarılan dəyərinə əsas verməlidir. `unregister_buf_li` `unsafe`-dir: qeydiyyatın ləğv edilməsi üçün bütün sabit ötürmələrin bitməsi gözlənməlidir.
 
 ### Çox çekirəkli və makro girişi
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modulların yenidən xaric edilməsi
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` və `hio::tty` xüsusiyyətlərə uyğun olaraq müvafiq crate tiplərini aşkar edir. `hio::time` `sleep`, `timeout` və `interval` təmin edir; `hio::topo` topologiya aşkarlanması, mövcud nüvə siyahısı və nüvəyə bağlanma təmin edir.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` və `hio::tty` xüsusiyyət bayraqlarına uyğun müvafiq crate tiplərini açıqlayır. `hio::rt` `Runtime`, `CoreCtx`, `run_each` və statik platforma mübadillərini təmin edir; onun `tuning` altmodulu planlaşdırma qrupları, öncəlik və nüvə vəziyyəti tənzimləmələrini açıqlayır. `hio::r#trait` `DriverCfg`, `PollMode` və `SetupTier` kimi backend kontraktlarını təmin edir. `hio::time` `sleep`, `timeout` və `interval` təmin edir; `hio::topo` topologiya kəşfi, əlçatan nüvə siyahısı və nüvəyə bağlanma təmin edir.
 
 ## Xüsusiyyət qapıları
 

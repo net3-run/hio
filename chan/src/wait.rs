@@ -2,9 +2,11 @@
 
 use core::{
   cell::Cell,
-  sync::atomic::{AtomicU64, Ordering},
+  sync::atomic::{AtomicU8, AtomicU64, Ordering},
 };
 use std::thread_local;
+
+use hio_queue::barrier;
 
 pub use crate::wait_multi::MultiWait;
 
@@ -25,6 +27,18 @@ pub(crate) const NODE_INIT: u8 = 0;
 pub(crate) const NODE_WAIT: u8 = 1;
 pub(crate) const NODE_WOKEN: u8 = 2;
 pub(crate) const NODE_CLOSED: u8 = 3;
+
+/// Probes a waiter-state byte using the endpoint's Dekker ordering mode.
+#[inline]
+pub(crate) fn probe_wait_u8(local: bool, sc: bool, st: &AtomicU8) -> u8 {
+  if local {
+    st.load(Ordering::Acquire)
+  } else if sc {
+    barrier::sc_probe_u8(st)
+  } else {
+    barrier::light_probe_u8(st)
+  }
+}
 
 /// Process-unique non-zero thread identifier cached in TLS for same-core wake detection.
 #[inline]

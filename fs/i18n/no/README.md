@@ -14,6 +14,10 @@ Hele grensesnittet inneholder ingen operativsystem-betinget kompilering. Det sam
 
 Alle stisparametere har hver sin uavhengige levetid. Lokale stier med kort levetid kan leveres direkte til enhver operasjon uten å forlenge driverens leie.
 
+## Ytelsesvurdering
+
+${ ./bench.md }
+
 ## Kjernefunksjoner
 
 - Driver som kontekst: `OpenOpt::new(driver)` husker driveren, og `open` returnerer direkte `File`; `File` implementerer både `AsyncReadAtRent`, `AsyncWriteAtRent` og `AsDriverFile`, slik at lesing etter forskyvning ikke fremskyter markøren, og flere lesere kan dele samme håndtering.
@@ -179,3 +183,7 @@ Bruk `DirectBufWriter` for ubufferte filer: poolbaserte skribere kan ved `flush`
 ### Frie operasjoner
 
 `read` leser hele fila, `write` overskriver hele fila, `metadata` leser stismetadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` og `read_dir` tilsvarer respektive mappoperasjoner, og `list_file_li` returnerer kun navnene på vanlige filer i mappen.
+
+## Detaljer for ytelsesvurdering
+
+${ ./bench/detail.md }

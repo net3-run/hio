@@ -4,6 +4,10 @@ hio-nun tək çəkrəli planlayıcı nüvəsi. Bir əməliyyat sistemi xətti bi
 
 O yuxarı qata üç xidmət təqdim edir: vəzifə yaratmaq və oyatmaq, məhdudiyyət vaxtına görə vəzifəni oyatmaq, bloklanmış çağırışları nüvə xarici iş parçacığına ötmək. Tamamlanma hadisələri çağıran tərəfin sürücüsü tərəfindən göndərilir, ona görə də eyni kernel həm həqiqi platforma sürücüləri üzərində, həm də saf yaddaşda deterministik test arx planında işləyə bilər.
 
+## Performans qiymətləndirməsi
+
+${ ./bench.md }
+
 ## Əsas xüsusiyyətlər
 
 - Yerdəllənmiş istinad sayğacı: 56 bayt vəzifə başlığı malik iş parçacığında adi sayğacdan istifadə edir; yalnız nüvələr arası klonlanmış oyatıcılar uzaq sayğacdan keçir, lokal oyatma, klonlama və azad etmə adi oxuma-yazmadır.
@@ -25,16 +29,16 @@ O yuxarı qata üç xidmət təqdim edir: vəzifə yaratmaq və oyatmaq, məhdud
 | Fayl                    | Məzmun                                                                                   |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Paket səviyyəsində xülasə və ictimai interfeys ixracı.                                   |
-| `src/task.rs`           | Vəzifə başlığı, yerdəllənmiş istinad sayğacı, vəziyyət maşını və xam vəzifə sapı.        |
+| `src/task/`             | Vəzifə başlığı, əyrilikli referans sayacı, vəziyyət makinası və xam vəzifə sapası. |
 | `src/slab.rs`           | Hər çəkrə üçün ölçü sinfi tapşırıq yuvası keşi, 16 KiB səhifəli parçalama və səhifə səviyyəsində geri qaytarma.  |
 | `src/tls.rs`            | Çəkrə lokal vəziyyət bənzər yuvası, evsahibi xətt lokalı və səkkiz yuva geri çağırışı.   |
 | `src/cold_mutex.rs`     | Soyuq yol qarşılıqlı istisna: evsahibi `Mutex` və ya səkkiz tək bayt fırlanma qofusu.      |
 | `src/portable.rs`       | Panikanı toplama, istinad sayacı daşması bitirmə və imtina geriyə dönüşü.             |
 | `src/waker.rs`          | Cəng yollu oyatma cədvəli, ödənişli oyatıcı və nüvələr arası bilet poçt qutusu.          |
-| `src/queue.rs`          | Hazırlıq halqası, taşma zənciri, əməkdaşlıq büdcəsi və nüvə konteksti.                   |
-| `src/timer.rs`          | Zaman təkəri, yuxu və vaxt keçmə primitivləri, dövrü zamanlama və geri qaytarma qancığı. |
+| `src/queue/`            | Hazır halıq, daşma zəncir siyahısı, əməkdaşlıq büdcəsi və nüvə konteksti. |
+| `src/timer/`            | Vaxt təkəri, yuxu və zaman aşması pirminlləri, dövrü planlaşdırma və geri qaytarma qançonları. |
 | `src/blocking.rs`       | Ehtiyac əsasında yaradılan, boşda çıxan bloklanma xətt havuzu (yalnız `std`).       |
-| `src/exec.rs`           | İcraçı dövrü, sistem saatı və bağlanma ardıcıllığı.                                      |
+| `src/exec/`             | İcraçı dövrü, sistem saatı və bağlanma ardıcıllığı. |
 | `src/join.rs`           | Vəzifə birləşmə sapı və nəticə genişlənməsi.                                             |
 | `src/comb.rs`           | Sıfır təyinatlı `join`, `try_join`, `select` və `Either`. |
 | `src/error.rs`          | Vəzifə uğursuzluğu səbəbləri.                                                            |
@@ -235,3 +239,7 @@ Bloklanma havuzu tamamilə `std` xüsusiyyəti altındadır. `BlockingPool` ilk 
 Hər nüvə kontekstinin poçt qutusu malik iş parçacığı və kontekst nömrəsi ilə parçalı qeydiyyatda qeydə alınır; vəzifə biletini qaytaranda nömrəyə görə istehsalçı sapı alınır. Poçt qutusu bağlandıqda qeydiyyatdan çıxarılır; gecikmiş biletləri göndərən tərəf yerində azad edir.
 
 `ExecError` tapşırıq ləğvi, tapşırıq paniki, icracı çatışmazlığı və icracı bağlanmasını ayırır; `std` altında `std::io::Error`-a, səkkizdə `hio_trait::IoError`-a çevrilir və konkret səbəb xam sistem kodu sahəsində kodlanır; `JoinResultExt` buna görə ləğv və panikanı hələ də fərqləndirə bilir. `TaskWakeRef` 8 baytlıq sıfır atomik məhdəni saxlayır, `TaskHdr` 56 baytı saxlayır; ikisi də kompilyasiya vaxtı `assert_size!` ilə sabitləşdirilib.
+
+## Performans qiymətləndirməsi detalları
+
+${ ./bench/detail.md }

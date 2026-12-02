@@ -21,10 +21,20 @@ use hio_trait::{IoError, IoResult};
 use libc::{
   AF_UNIX, ECONNREFUSED, SOCK_DGRAM, c_int, sa_family_t, sockaddr, sockaddr_un, socklen_t,
 };
+#[cfg(target_os = "macos")]
+use libc::{SO_RCVBUF, SO_SNDBUF, SOCK_STREAM, SOL_SOCKET};
 
 use crate::err::invalid_input;
 #[cfg(target_os = "macos")]
-use crate::net::configure_fd;
+use crate::net::{configure_fd, set_sock_opt_int};
+
+/// Send and receive buffer size applied to macOS Unix-domain stream sockets.
+///
+/// XNU defaults local stream buffers to 8 KiB, forcing eight round trips per
+/// 64 KiB block; raising both best-effort avoids fragmented syscalls without
+/// touching internet sockets.
+#[cfg(target_os = "macos")]
+const MAC_UDS_BUF_BYTE: c_int = 128 * 1024;
 
 /// Message returned for a path with no bytes at all.
 const TXT_PATH_EMPTY: &str = "unix socket path is empty";
@@ -132,6 +142,13 @@ impl SockAddrUn {
   }
 }
 
+/// Raises send and receive buffers on macOS Unix-domain stream descriptors.
+#[cfg(target_os = "macos")]
+pub fn tune_stream_buf(fd: RawFd) {
+  let _ = set_sock_opt_int(fd, SOL_SOCKET, SO_SNDBUF, MAC_UDS_BUF_BYTE);
+  let _ = set_sock_opt_int(fd, SOL_SOCKET, SO_RCVBUF, MAC_UDS_BUF_BYTE);
+}
+
 /// Opens one non-blocking, close-on-exec Unix-domain socket.
 pub fn open_unix(sock_type: c_int) -> IoResult<OwnedFd> {
   #[cfg(target_os = "macos")]
@@ -145,6 +162,9 @@ pub fn open_unix(sock_type: c_int) -> IoResult<OwnedFd> {
     // SAFETY: `raw` is fresh and this value is its only owner.
     let fd = unsafe { OwnedFd::from_raw_fd(raw) };
     configure_fd(fd.as_raw_fd())?;
+    if sock_type == SOCK_STREAM {
+      tune_stream_buf(fd.as_raw_fd());
+    }
     Ok(fd)
   }
   #[cfg(not(target_os = "macos"))]

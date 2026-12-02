@@ -1,6 +1,8 @@
 # hio
 
-Çekirdek başına iş bazlı asenkron çalışma zamanı cephesi. Uygulama yalnızca bu tek crate'e bağımlıdır; platform arka ucu derleme zamanında statik olarak seçilir: Linux'ta io_uring veya epoll, macOS'ta kqueue, Windows'ta IOCP, çıplak makinede kartın sağladığı tamamlama halkası.
+Çekirdek başına tek iş parçacıklı asenkron çalışma zamanı cephesi. Uygulamalar yalnızca bu crate'e bağımlıdır; platform arka ucu derleme sırasında statik olarak seçilir: Linux'ta io_uring veya epoll, macOS'te kqueue, Windows'ta IOCP, çıplak donanımda ise kartın sağladığı tamamlama halkası kullanılır.
+
+Paket adı da kitaplık adı da `hio` şeklindedir. Zamanlama grupları, kanal türü etiketleri ve kTLS dönüşümleri gibi bağlantı sembolleri `#[doc(hidden)]` olarak işaretlenir; `DriverCfg`, `PollMode` gibi arka uç sözleşmeleri artık `hio::r#trait` üzerinden sunulur ve genel API yüzeyinde aşağıdaki modüller esas alınır.
 
 Katmanlar ihtiyaca göre etkinleştirilir: ağ (TCP/UDP/UDS), dosya, DNS, TLS, HTTP istemcisi, sinyal, zamanlayıcı, çekirdekler arası zamanlama ve kanal. Küresel iş hırsızlığı yok, çekirdekler arası paylaşılan durum da yok; her çekirdeğin kendi sürücüsü, tampon havuzu ve görev kuyruğu vardır, çekirdekler arası koordinasyon yalnızca mesaj ve uyandırma üzerinden sağlanır.
 
@@ -8,7 +10,7 @@ Katmanlar ihtiyaca göre etkinleştirilir: ağ (TCP/UDP/UDS), dosya, DNS, TLS, H
 
 - Tek bağımlılık: Uygulama yalnızca `use hio::...` yazar; arka uç ve alan paketleri özelliklerle statik olarak toplanır, platform seçimi çağrı başına düşmez.
 - Çekirdek başına tekil: Bir `Runtime` bir çekirdeği sürer; görevler `Send` gerektirmez; sürücü, tampon havuzu ve kuyrukların hiçbiri işler arası geçmez.
-- Statik platform takma adları: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` derleme zamanında hedef sisteme bağlanır; iş kodu buna göre monomorfize edilir.
+- Statik platform takma adları: `PlatPlatform`, `PlatDriver` ve `PlatTopo` derleme sırasında hedef sisteme bağlanır ve iş mantığı kodu buna göre monomorfize edilir; `PlatWake`, `local_wake` tarafından döndürülen uyandırma tanıtıcısıdır.
 - Donanım profili: `RuntimeBuilder` önceden ayarlanmış profiller ve donanım algılamaya göre halka derinliği, bekleme yöntemi ve bloklu havuz sınırını türetir; `Runtime::profile` fiilen geçerli değerleri raporlar.
 - Çift mod giriş noktası: `Runtime::block_on` elle sürülür; `#[hio::main]` ve `#[hio::test]` derleme zamanında tek çekirdekli veya simetrik çok çekirdekli giriş noktasını oluşturur.
 - Ortogonal özellikler: Ağ, dosya, DNS, TLS, HTTP, sinyal, kanal ve çekirdekler arası ızgara birbirinden bağımsız olarak kapılıdır; etkinleştirilmemiş katmanlar bağımlılık grafiğine girmez.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` şunları sağlar:
 
 - `block_on`: Mevcut işte bir future'ü sürer; giriş sırasında etkin sürücü bağlamını kurar.
-- `spawn` / `spawn_in`: `!Send` görevleri bu çekirdeğin zamanlama grubuna ekler; beklenilebilir bir `JoinHandle` döner.
+- `spawn` / `spawn_in`: `!Send` görevlerini geçerli çekirdeğin zamanlama grubuna kuyruklar ve beklenebilen bir `JoinHandle` döndürür; zamanlama grupları ile pay ayarlama öğeleri `hio::rt::tuning` üzerinden alınır.
 - `spawn_blocking`: Bloklayıcı kapatma fonksiyonlarını bu çekirdeğin gecikmeli başlatmalı işçi havuzuna devreder.
 - `set_group_share` / `group_share`: Zamanlama grubunun adil payını ayarlar.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: Bu çekirdeğin sürücüsünü, yeteneklerini, profilini ve uyandırma sapasını okur.
 - `current_driver` / `try_current_driver`: Çalışma zamanı içinde mevcut çekirdek sürücüsünü geri alır.
+
+### Sabit arabellekler
+
+`hio::fs`, arka ucun hâlihazırda uyguladığı kayıtlı arabellek okuma/yazma işlemlerini sunar; çağıranın `io_uring` türlerini adlandırması gerekmez:
+
+- `fixed_buf`: Geçerli sürücünün sabit kayıtlı arabellekleri destekleyip desteklemediğini belirtir; `epoll`, `kqueue` ve IOCP `false` döndürür, çıplak donanımda ise bu arayüz grubu sağlanmaz.
+- `register_buf_li` / `unregister_buf_li`: Bitişik bir bellek bölgesini sabit arabellek olarak kaydeder; kayıtlı olduğu süre boyunca bu bellek serbest bırakılamaz veya yeniden tahsis edilemez.
+
+Kayıttan sonra, sıradan `read_at` / `write_at` çağrıları, arabelleğin tamamı kayıtlı yuvalardan birinin içine denk geldiğinde otomatik olarak `READ_FIXED` / `WRITE_FIXED` kullanmaya geçer; yuvaların dışında kalan arabellekler normal yolu izlemeye devam eder. Sabit aktarımlar arabellek sahipliğini yine de beraberinde taşır; future iptal edildiğinde sürücü arabelleği tamamlanana kadar tutar, bu nedenle ek bir ham işaretçi arayüzüne gerek yoktur. Kaydın başarısız olmasının yaygın nedeni çekirdeğin kilitli bellek kotasıdır; bu durumda `fixed_buf` hâlâ `true` olur ve çağıran, kayda devam edip etmeyeceğine `register_buf_li` dönüş değerine göre karar vermelidir. `unregister_buf_li` `unsafe` bir işlevdir: kaydı kaldırmadan önce tüm sabit aktarımların tamamlanması beklenmelidir.
 
 ### Çok Çekirdek ve Makro Girişleri
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modül Yeniden Dışa Aktarma
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ve `hio::tty`, ilgili crate türlerini özelliklere göre dışa açar. `hio::time` `sleep`, `timeout` ve `interval` sağlar; `hio::topo` topoloji keşfi, kullanılabilir çekirdek listesi ve çekirdek bağlaması sağlar.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ve `hio::tty`, özelliklere bağlı olarak ilgili crate'lerin türlerini sunar. `hio::rt`; `Runtime`, `CoreCtx`, `run_each` ve statik platform takma adlarını sağlar, `tuning` alt modülü ise zamanlama grupları, kesintiye uğratma ve çekirdek durumu için ayar öğeleri sunar; `hio::r#trait`, `DriverCfg`, `PollMode` ve `SetupTier` gibi arka uç sözleşmelerini sağlar. `hio::time`, `sleep`, `timeout` ve `interval` sağlar; `hio::topo` ise topoloji algılama, kullanılabilir çekirdek listesi ve çekirdeğe sabitleme sağlar.
 
 ## Özellik Kapıları
 

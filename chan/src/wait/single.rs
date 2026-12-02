@@ -155,8 +155,8 @@ impl SingleWait {
 
   /// Drops the lock and publishes a registration a waker must see before it rechecks.
   ///
-  /// `Release`, paired with the waiter-side closing edge: `sc_fence` on SC-mode
-  /// channels (where the producer runs the matching `sc_fence`) or `heavy_barrier`
+  /// `Release`, paired with the waiter-side closing edge: `sc_edge` on SC-mode
+  /// channels (where the producer runs the matching `sc_edge`) or `heavy_barrier`
   /// under the asymmetric membarrier protocol with the producer's `light_barrier`.
   #[inline]
   fn publish_state(&self, val: u8) {
@@ -214,7 +214,7 @@ impl SingleWait {
     if (prev & SW_SEL_BIT) != 0 {
       // SAFETY: `SW_LOCK_BIT` held exclusively; the bit implies a stored handle.
       if let Some(s) = unsafe { (*self.inner.wake.sel.get()).as_ref() } {
-        if s.is_waiting() {
+        if s.is_waiting_sc(sc) {
           notify_sel = Some(s.clone());
         }
         // Keep the armed bit while the selector is explicitly armed. `arm_all(true)`
@@ -450,7 +450,7 @@ impl WaitReg for SingleWait {
   #[inline]
   fn has_waiter(&self) -> bool {
     // Light half of the asymmetric Dekker pair: skipped on SC and local ends
-    // because SC runs `sc_fence` in `wake_fence` and local ends stay on one core.
+    // because SC runs `sc_edge` in `wake_fence` and local ends stay on one core.
     if !self.inner.state.local && !self.inner.state.sc {
       barrier::light_barrier();
     }
@@ -469,18 +469,27 @@ impl WaitReg for SingleWait {
 
   #[inline]
   fn try_wake_one(&self) -> Option<bool> {
-    if !self.inner.state.local {
-      if self.inner.state.sc {
-        barrier::sc_fence();
-      } else {
-        barrier::light_barrier();
-      }
-    }
-    let fast = self.inner.state.st.load(Ordering::Acquire);
+    let fast = super::probe_wait_u8(
+      self.inner.state.local,
+      self.inner.state.sc,
+      &self.inner.state.st,
+    );
     if (fast & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) == 0 {
       return None;
     }
     self.wake_one_with(fast)
+  }
+
+  #[inline]
+  fn try_wake_many(&self, _cnt: usize) {
+    let fast = super::probe_wait_u8(
+      self.inner.state.local,
+      self.inner.state.sc,
+      &self.inner.state.st,
+    );
+    if (fast & (SW_KIND_MASK | SW_SEL_BIT | SW_UI_BIT)) != 0 {
+      let _ = self.wake_one_with(fast);
+    }
   }
 
   /// A single-waiter registry needs one wake whatever the batch size.

@@ -14,8 +14,32 @@
 //! On Linux/Windows with the expedited membarrier registered that costs no
 //! per-message hardware fence; elsewhere [`light_barrier`] degrades to
 //! `fence(SeqCst)`.
+//!
+//! Both protocols need one property from the target: a release store must be
+//! ordered before a later acquire load ([`rcsc_ordered`]). ARMv8 gives that for
+//! free, so every edge there collapses to a compiler fence; x86-64 does not, so
+//! its symmetric protocol keeps `mfence`.
 
-use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering, fence};
+use core::sync::atomic::{AtomicU8, AtomicU32, AtomicUsize, Ordering, compiler_fence, fence};
+
+/// True when the target orders a release store before a later acquire load.
+///
+/// ARMv8 (`aarch64`, `arm64ec`) provides RCsc ordering for `STLR`/`LDAR`, which
+/// is exactly the Dekker property every wake edge here needs: a `Release` store
+/// followed by an `Acquire` load cannot be observed out of order. The compiler
+/// may still reorder the pair, so the edge costs a `compiler_fence(SeqCst)` and
+/// no hardware fence at all. x86-64 is TSO and allows that reordering, and
+/// Miri models the abstract C++ ordering without the RCsc rule, and `+rcpc`
+/// (`aarch64` v8.3+ / Apple Silicon) lowers `Ordering::Acquire` to `LDAPR`
+/// (RCpc), which can reorder behind `STLR`, so both keep a real `fence(SeqCst)`.
+#[inline]
+pub const fn rcsc_ordered() -> bool {
+  cfg!(all(
+    any(target_arch = "aarch64", target_arch = "arm64ec"),
+    not(target_feature = "rcpc"),
+    not(miri)
+  ))
+}
 
 #[cfg(all(feature = "std", target_os = "linux", not(miri)))]
 mod sys_impl {
@@ -23,6 +47,8 @@ mod sys_impl {
   use std::sync::OnceLock;
 
   use libc::{SYS_membarrier, c_int, syscall};
+
+  use super::rcsc_ordered;
 
   const MEMBARRIER_CMD_PRIVATE_EXPEDITED: c_int = 8;
   const MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED: c_int = 16;
@@ -53,7 +79,7 @@ mod sys_impl {
 
   #[inline]
   pub(super) fn light_barrier() {
-    if is_registered() {
+    if is_registered() || rcsc_ordered() {
       compiler_fence(Ordering::SeqCst);
     } else {
       fence(Ordering::SeqCst);
@@ -62,7 +88,7 @@ mod sys_impl {
 
   #[inline]
   pub(super) fn light_free() -> bool {
-    is_registered()
+    is_registered() || rcsc_ordered()
   }
 }
 
@@ -99,7 +125,9 @@ mod sys_impl {
   all(feature = "std", not(target_os = "linux"), not(target_os = "windows"))
 ))]
 mod sys_impl {
-  use core::sync::atomic::{Ordering, fence};
+  use core::sync::atomic::{Ordering, compiler_fence, fence};
+
+  use super::rcsc_ordered;
 
   #[inline]
   pub(super) fn heavy_barrier() {
@@ -108,12 +136,16 @@ mod sys_impl {
 
   #[inline]
   pub(super) fn light_barrier() {
-    fence(Ordering::SeqCst);
+    if rcsc_ordered() {
+      compiler_fence(Ordering::SeqCst);
+    } else {
+      fence(Ordering::SeqCst);
+    }
   }
 
   #[inline]
   pub(super) fn light_free() -> bool {
-    false
+    rcsc_ordered()
   }
 }
 
@@ -175,18 +207,86 @@ pub fn sc_fence() {
   fence(Ordering::SeqCst);
 }
 
+/// Wake-edge fence of the symmetric SC protocol.
+///
+/// Sound wherever every publish on the edge is a `Release` store or RMW and
+/// every probe an `Acquire` load, which is what the queues and wait registries
+/// do. [`rcsc_ordered`] targets then only need to stop the compiler from moving
+/// the probe before the publish, so this is a `compiler_fence(SeqCst)` with no
+/// hardware fence; TSO and abstract-machine targets keep [`sc_fence`].
+#[inline]
+pub fn sc_edge() {
+  if rcsc_ordered() {
+    compiler_fence(Ordering::SeqCst);
+  } else {
+    sc_fence();
+  }
+}
+
 /// Closes the Dekker edge right after a `SeqCst` read-modify-write on the waiter side.
 ///
 /// On `x86` / `x86_64` the preceding `LOCK`-prefixed `SeqCst` RMW already drains
 /// the store buffer as a full hardware barrier, so a compiler fence suffices;
-/// elsewhere and under Miri this emits a full `SeqCst` fence.
+/// [`rcsc_ordered`] targets order the RMW before the following load for free, so
+/// they need one too. Miri and targets without either property emit a full
+/// `SeqCst` fence.
 #[inline]
 pub fn sc_fence_after_rmw() {
-  #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), not(miri)))]
-  compiler_fence(Ordering::SeqCst);
-  #[cfg(not(all(any(target_arch = "x86", target_arch = "x86_64"), not(miri))))]
-  fence(Ordering::SeqCst);
+  if rcsc_ordered() {
+    compiler_fence(Ordering::SeqCst);
+  } else {
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), not(miri)))]
+    compiler_fence(Ordering::SeqCst);
+    #[cfg(not(all(any(target_arch = "x86", target_arch = "x86_64"), not(miri))))]
+    fence(Ordering::SeqCst);
+  }
 }
+
+/// Generates asymmetric-light and symmetric-SC Dekker probe loads that pair with a prior `Release`
+/// store or RMW. On AArch64/ARM64EC (`not(miri)`), when no free asymmetric barrier is active, an
+/// `Ordering::SeqCst` load (`LDAR`) stays RCsc-ordered behind `STLR` even under `+rcpc`, avoiding a
+/// standalone `dmb ish` hardware fence.
+macro_rules! def_probe_fn {
+  ($light_name:ident, $sc_name:ident, $atom_ty:ty, $val_ty:ty) => {
+    /// Closes the asymmetric light edge after a `Release` publish and loads `atom`.
+    #[inline]
+    pub fn $light_name(atom: &$atom_ty) -> $val_ty {
+      if sys_impl::light_free() {
+        #[cfg(not(miri))]
+        compiler_fence(Ordering::SeqCst);
+        return atom.load(Ordering::Acquire);
+      }
+      #[cfg(all(any(target_arch = "aarch64", target_arch = "arm64ec"), not(miri)))]
+      {
+        compiler_fence(Ordering::SeqCst);
+        atom.load(Ordering::SeqCst)
+      }
+      #[cfg(not(all(any(target_arch = "aarch64", target_arch = "arm64ec"), not(miri))))]
+      {
+        fence(Ordering::SeqCst);
+        atom.load(Ordering::Acquire)
+      }
+    }
+
+    /// Closes the symmetric SC edge after a `Release` publish and loads `atom`.
+    #[inline]
+    pub fn $sc_name(atom: &$atom_ty) -> $val_ty {
+      #[cfg(all(any(target_arch = "aarch64", target_arch = "arm64ec"), not(miri)))]
+      {
+        compiler_fence(Ordering::SeqCst);
+        atom.load(Ordering::SeqCst)
+      }
+      #[cfg(not(all(any(target_arch = "aarch64", target_arch = "arm64ec"), not(miri))))]
+      {
+        sc_edge();
+        atom.load(Ordering::Acquire)
+      }
+    }
+  };
+}
+
+def_probe_fn!(light_probe_u8, sc_probe_u8, AtomicU8, u8);
+def_probe_fn!(light_probe_u32, sc_probe_u32, AtomicU32, u32);
 
 /// Atomically publishes `val` to `pub_atom` and loads `check_atom` with SC-RCsc visibility.
 ///

@@ -41,7 +41,7 @@ Ne-Linuxové ciele kompilujú len chybový modul a `LinuxSysError`, ostatné mod
 - `src/fs_bulk.rs`: hromadné skenovanie `getdents64` a metadáta `statx` (feature `fs`).
 - `src/proc.rs`: odvodenie `fork`/`execve` bez pretekania, biela lista deskriptorov a doručovanie signálov (feature `proc`).
 - `src/shm.rs`: alokácia, import a mapovanie utesnenej zdieľanej pamäte `memfd` (feature `shm`).
-- `src/watch.rs`: monitorovanie adresárov cez `inotify`, čakanie na ukončenie procesu cez `pidfd` a raw deskriptorový poll mask (feature `watch`).
+- `src/watch.rs`: sledovanie adresárov pomocou `inotify`, čakanie na ukončenie procesu pomocou `pidfd` a maska dopytovania surového deskriptora (funkcia `watch`); `drive_dir_watch`, `wait_proc_exit` a `wait_raw_fd` zhromažďujú jediné zostávajúce rozdiely v priebehu čakania medzi dvoma Linux backendmi.
 - `src/mount.rs`: snapshot `/proc/self/mountinfo`, zoradený diff a monitorovanie montáže (feature `watch`).
 
 ## Použitie a rozhranie

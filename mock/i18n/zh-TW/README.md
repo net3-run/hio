@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio 的確定性混沌後端，為單核事件循環提供可再現的故障注入、純記憶體檔案系統與網路，以及手動推進的時鐘。它把完成型操作的提交、完成、取消與回收放在同一條測試循環裡，讓零拷貝、緩衝租借和頁回收這些路徑可以在沒有真實核心的情況下反覆驗證。
+hio 的確定性混沌後端，為單核心事件迴圈提供可重現的故障注入、純記憶體檔案系統與網路，以及手動推進的時鐘。它把完成型操作的提交、完成、取消與回收放在同一條測試迴圈裡，讓零複製、緩衝區租借與頁面回收這些路徑可以在沒有真實核心的情況下反覆驗證。
+
+## 效能評測
+
+${ ./bench.md }
 
 ## 核心特點
 
 - 單核故障注入：全部操作在同一條執行緒的驅動上排隊，依種子注入亂序完成、短傳輸、託管緩衝耗盡與遲到完成。
 - 分頁槽表：`PagedSlab` 以 4KB 頁容納 64 個在途槽，全空頁依指數移動平均水位在週期回收或手動回收時釋放；回收抬升 `gen_floor`，遲到的完成不會命中復用槽。
-- 兩段式零拷貝：`tcp_send_zc` 先收到帶 `MORE` 的完成，緩衝區仍由核心持有，隨後 `NOTIF` 才喚醒任務並交回同一塊；任務被丟棄時，`ManuallyDrop` 代幣把所有權留在槽裡，通知到達才釋放。
-- 純記憶體後端：`MockFs` 儲存目錄樹與檔案內容，`MockNet` 用位元組環連接串流端點，資料報支援批次收發、分段卸載與顯式擁塞通知位。
+- 兩段式零複製：`tcp_send_zc` 先收到帶 `MORE` 的完成，緩衝區仍由核心持有，隨後 `NOTIF` 才喚醒任務並交回同一塊；任務被捨棄時，`hio_slab::RawGuard` 權杖將所有權留在槽位中，通知抵達後才釋放。
+- 能力對齊：`cap()` 只宣告真實實作的能力，記憶體網路沒有核心 TLS 描述子，因此 `ktls` 為假。
+- 純記憶體後端：`MockFs` 保存目錄樹與檔案內容，`MockNet` 以位元組環連接串流端點，資料報支援批次收發、分段卸載、已連線傳送（`udp_send_connected`/`try_send_connected`）、TTL 與明確壅塞通知位元。
 - 記憶體態信號注入：`SignalState` 用槽位自由列表維護 `MockSignal` 監聽，`inject_signal` 與 `inject_signal_err` 按信號位圖鎖存投递和故障，連續 `await` 之間不丟事件，無須系統呼叫與原子指令。
 - 手動時鐘：`MockClock` 不讀取作業系統時間，由測試循環按步推進，驅動每步固定前進一毫秒。
 - 種子可再現：同一 `ChaosCfg` 種子產生同一條故障序列，計數器與槽頁變化可逐次比對。
@@ -19,23 +22,22 @@ hio 的確定性混沌後端，為單核事件循環提供可再現的故障注�
 | 檔案                     | 內容                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | 模組匯出，公開介面皆從套件根匯入。                                            |
-| `src/chaos.rs`           | `ChaosCfg`、`ChaosStat`、`MOCK_ENOBUFS_MSG`、`is_enobufs` 與隨機流。          |
+| `src/chaos.rs`           | `ChaosCfg`、`ChaosStat`、`is_enobufs` 與隨機串流。                              |
 | `src/clock.rs`           | `MockClock` 與每毫秒的奈秒常數。                                              |
 | `src/wake.rs`            | `MockWake`、執行緒本地喚醒登記與驅動編號。                                    |
 | `src/signal.rs`          | `SignalState`、`MockSignal` 與信號槽自由列表。                                |
 | `src/topo.rs`            | `MockTopo` 與固定的 12 處理器佈局。                                           |
 | `src/fs.rs`              | `MockFs` 純記憶體目錄樹與 `MockFile` 句柄。                                   |
 | `src/net.rs`             | `MockNet`、`MockBufPool`、`MockManagedBuf`、`MockSock` 與 `MockUnboundSock`。 |
-| `src/driver.rs`          | `MockDriver`、`MockPlatform`、操作佇列與各類非同步任務。                      |
+| `src/driver/`            | `MockDriver`、`MockPlatform`、操作佇列與各類非同步任務。                        |
 | `examples/mock_chaos.rs` | 完整示範：拓撲、零拷貝、取消、檔案、租借緩衝、頁回收與時鐘。                  |
 
 ## 使用與介面
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! 在單執行緒上驅動確定性混沌後端：探測模擬拓撲，以兩段式零複製傳送，
+//! 在核心仍持有緩衝區時取消 future，將模擬檔案串流送入模擬通訊端，
+//! 租用託管接收緩衝區並收縮 4KB 槽頁。
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// 可重現故障串流的種子。
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// 零複製示範的酬載。
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// 寫入模擬檔案的酬載。
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// 送入託管接收的酬載。
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// 一個模擬毫秒的奈秒數。
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// 頁面收縮示範中提交的槽位數，超過兩個 4KB 頁面。
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// 在迴圈步進之間輪詢 `fut`，直到完成。
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 列印 12 個 CPU、兩個節點的拓撲與一次核心放置。
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// 執行兩段式零複製傳送並交回同一塊緩衝區。
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // 第一階段：核心投遞 `MORE` 並保留緩衝區。
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // 第二階段：`NOTIF` 喚醒 future 並交回同一塊緩衝區。
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// 在核心仍持有緩衝區時捨棄零複製 future。
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future 已消失，但槽位仍持有緩衝區。
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// 寫入模擬檔案、預留空間並將它串流送入模擬通訊端。
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// 租用託管接收緩衝區並容忍注入的耗盡。
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// 填滿若干槽頁，再將空閒頁面歸還配置器。
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // 等待回收頁面的遲到完成抵達並被捨棄。
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// 讀取兩個時鐘並手動推進驅動程式的時間。
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// 列印混沌引擎收集的計數器。
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-完整可執行示範見 [examples/mock_chaos.rs](../../examples/mock_chaos.rs)。
+完整可執行示範請見 [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs)。
 
 ## 介面
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`：取回計數器快照。
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`：在途槽數、4KB 頁數、世代起點與累計回收頁數。
 - `tcp_pair` / `uds_pair`：建立一組已連線的串流端點。
-- `set_direct_supported`：選擇是否接受無緩衝開啟。
+- `set_direct_io`：選擇是否接受無緩衝開啟。
 - `take_wake_cnt` / `take_wake_record`：讀取並清零本地喚醒記錄；後者同時回傳最近一次在屬主執行緒經 `wake_from_core` 登記的來源核心。
 - 實作 `Clock`：`now_ns` 轉發至模擬時鐘。
-- 實作 `IoDriver`：`flush_submit` 搬移暫存佇列，`submit_wait` 推進一步，`reclaim_idle` 立即回收閒置頁，`local_wake` 回傳指向本循環的喚醒句柄。
+- 實作 `IoDriver`：`flush_submit` 搬移暫存佇列，`submit_wait` 只推進一個虛擬步並忽略 `timeout`，`reclaim_idle` 立即回收空閒頁面，`local_wake` 回傳指向本迴圈的喚醒控制代碼。mock 不 park 真實執行緒：網路與檔案狀態都屬於擁有者執行緒，兩步之間沒有能完成操作的外部來源；遠端喚醒只 `unpark` 擁有者執行緒，必須真正 park 才能觀察。真實阻塞還會破壞確定性並讓 Miri 無法檢查，因此等待語義需要呼叫方輪詢完成並再次推進，不能依照核心 `submit_wait` 的阻塞語義理解。
 - 同時實作 `NetDriver`、`TcpDriver`、`UdpDriver`、`UdsDriver`、`SendFileDriver` 與 `FsDriver`，把檔案與通訊端請求排入同一在途清單。
 
 ### 混沌配置與計數
@@ -390,9 +392,9 @@ fn main() {
 - `stress`：高強度配置，亂序 40%、短傳輸 35%、短傳輸上限 64 位元組、耗盡 15%、通知延遲 3 拍、遲到 30%、每 16 拍回收。
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`：逐項覆蓋對應欄位。
 
-`ChaosStat` 儲存計數器：`submit_cnt` 提交數，`complete_cnt` 完成數，`reorder_cnt` 亂序數，`short_io_cnt` 短傳輸數，`enobufs_cnt` 耗盡次數（池耗盡與注入耗盡皆計入），`zc_more_cnt` 帶 `MORE` 的首次完成數，`zc_notif_cnt` 通知完成數，`cancel_cnt` 在途任務被丟棄數，`orphan_drop_cnt` 被釋放的孤兒槽數（完成時釋放的孤兒槽與析構時釋放的未領養端點皆計入），`stale_cqe_injected_cnt` 注入的遲到完成數，`stale_cqe_ignored_cnt` 被丟棄的遲到完成數，`reclaim_page_cnt` 回收頁數。
+`ChaosStat` 保存計數器：`submit_cnt` 提交數，`complete_cnt` 完成數，`reorder_cnt` 亂序數，`short_io_cnt` 短傳輸數，`enobufs_cnt` 耗盡次數（池耗盡與注入耗盡都計入），`zc_more_cnt` 帶 `MORE` 的首次完成數，`zc_notif_cnt` 通知完成數，`cancel_cnt` 在途任務被捨棄數，`orphan_drop_cnt` 被釋放的孤兒槽數（完成時釋放的孤兒槽與任意執行緒解構時釋放的未領養端點都計入），`stale_cqe_injected_cnt` 注入的遲到完成數，`stale_cqe_ignored_cnt` 被捨棄的遲到完成數，`reclaim_page_cnt` 回收頁面數。
 
-`MOCK_ENOBUFS_MSG` 是注入耗盡時攜帶的錯誤訊息；`is_enobufs` 判斷錯誤是否為該注入，條件為 `OutOfMemory` 且訊息包含 `ENOBUFS`。
+`is_enobufs` 判斷錯誤是否為注入的耗盡：分類為 `OutOfMemory`，且系統碼等於注入標記 `105`。錯誤值零配置，池耗盡與注入耗盡回傳同一個錯誤。
 
 ### 拓撲
 
@@ -429,7 +431,7 @@ fn main() {
 - 目錄操作涵蓋建立、遞迴建立、刪除檔案、刪除空目錄、重新命名、目錄同步與列舉；根目錄不能刪除或重新命名，重新命名不能把目錄移入自身子樹。
 - 路徑非合法 UTF-8、範圍溢出位址空間、目錄非空等情況映射為對應的 `io::ErrorKind`。
 
-`FsDriver` 的關聯型別 `File` 為 `MockFile`，方法包括 `direct_supported`、`file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`，以及 `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
+`FsDriver` 的關聯型別 `File` 為 `MockFile`，方法包括 `file_open`、`file_read_at`、`file_write_at`、`file_sync`、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`，以及 `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
 
 `SendFileDriver` 的 `send_file_raw` 從模擬檔案讀取指定區間並寫入串流端點，回傳實際位元組數。
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` 由 `NetDriver::buf_pool_new` 建立，儲存固定數量的零初始化分塊。
 
 - `total_cap` / `buf_len` / `free_cnt`：分塊總數、每塊位元組數與目前閒置數。
-- 取塊失敗報 `ENOBUFS`，注入耗盡也走到同一錯誤。
+- 取得區塊失敗回報 `ENOBUFS`，注入耗盡也會導向同一錯誤；`buf_acquire` 與各條託管接收路徑共享同一注入計數，因此 UDP 託管接收封包的池耗盡在 mock 中同樣可見。
 - `MockManagedBuf` 是租出的分塊：`as_slice` 給出已初始化前綴，`cap` 給出整塊容量，實作 `Deref`、`AsRef`、`Debug`、`IoBuf`、`IoBufMut` 與 `SetLen`；析構時把分塊還給池。
 
-`MockSock` 是登記在驅動上的通訊端句柄。`MockUnboundSock` 是驅動開啟但尚未交給事件循環的句柄；`sock_adopt` 核對驅動與屬主執行緒，外來句柄報 `Unsupported`；已接受但未領養的句柄在屬主執行緒析構時登記，驅動下一步釋放端點。
+`MockSock` 是登記在驅動程式上的通訊端控制代碼。`MockUnboundSock` 是驅動程式開啟但尚未交給事件迴圈的控制代碼；`sock_adopt` 核對驅動程式與擁有者執行緒，外來控制代碼回報 `Unsupported`；已接受但未領養的控制代碼無論在本執行緒還是其他執行緒解構，都將端點編號寫入驅動程式的共享釋放佇列，由驅動程式下一步釋放，符合 `UnboundSock` 的 `Send` 與線性所有權契約。
 
 `NetDriver` 的方法有 `sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new` 與 `sock_close`，兩個從標準庫通訊端接管的方法回傳 `Unsupported`。
 
 `TcpDriver` 涵蓋 `tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with`、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec` 與 `tcp_shutdown`；`tcp_connect_with` 先連線再傳送緩衝區。
 
-`UdpDriver` 涵蓋 `udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch` 與 `udp_send_gso`，另有非阻塞的 `try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch` 與 `try_send_gso`。預設分段負載為 1472 位元組，資料報暫用埠號從 50000 起分配。
+`UdpDriver` 涵蓋 `udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`、`set_ttl`、`udp_recv_from`、`udp_recv_meta_from`、`udp_recv_batch`、`udp_send_to`、`udp_send_connected`、`udp_send_batch` 與 `udp_send_gso`，另有非阻塞的 `try_recv_from`、`try_send_to`、`try_send_connected`、`try_recv_batch`、`try_send_batch` 與 `try_send_gso`。`udp_recv_meta_from` 與批次路徑回報同一份中繼資料：`len` 不超過接收緩衝區容量，`truncated` 標記資料報被裁剪，區段大小與 ECN 位元原樣保留；預設的 `udp_recv_managed_from` 經 `buf_acquire` 取得區塊，與其他託管取塊共享耗盡注入。預設分段酬載為 1472 位元組，資料報暫時連接埠從 50000 起分配。
 
 `UdsDriver` 涵蓋 `uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send` 與 `uds_shutdown`；路徑監聽表保證同一路徑只能綁定一次，本機位址用未指定位址表示。
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` 與 `ExtChaosStat`：分別注入目錄監聽溢出（`watch_overflow_pct`）、亂序（`watch_reorder_pct`）、位元組鎖衝突（`lock_conflict_pct`）、UDS 句柄配額上限（`handle_quota_cap`）與控制報文截斷（`cmsg_trunc_pct`）。
 - 覆蓋契約：`WatchDriver`、`MountWatchDriver`、`FsExtDriver`（inode、硬鏈、軟鏈、範圍鎖、時間戳與向量讀寫）、`FsBulkDirDriver`、`NetExtDriver`、`UdsHandlePassDriver`、`ShmDriver`、`ProcSpawnDriver` 與 `TtyDriver`，全部保持單核無系統呼叫並適配 Miri 嚴格檢查。
+
+## 效能評測明細
+
+${ ./bench/detail.md }

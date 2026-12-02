@@ -88,7 +88,8 @@ where
 /// Bounded blocking MPSC ring channel (`MTx`, `Rx`).
 #[inline]
 pub fn bounded_block<T: Send>(cap: usize) -> (MTx<Ring<T>>, Rx<Ring<T>>) {
-  build_sc(Ring::new(cap), false, true)
+  let sc = async_sc_bounded(cap);
+  build_sc(Ring::new(cap), sc, sc)
 }
 
 /// Bounded async MPSC ring channel (`MAsyncTx`, `AsyncRx`).
@@ -125,7 +126,8 @@ pub fn bounded_local_async<T: Send>(cap: usize) -> (LocalTx<Ring<T>>, LocalRx<Ri
 /// Capacity-1 blocking MPSC channel (`MTx`, `Rx`).
 #[inline]
 pub fn one_block<T: Send>() -> (MTx<One<T>>, Rx<One<T>>) {
-  build(One::new(1))
+  let sc = async_sc_bounded(1);
+  build_sc(One::new(1), sc, sc)
 }
 
 /// Capacity-1 async MPSC channel (`MAsyncTx`, `AsyncRx`).

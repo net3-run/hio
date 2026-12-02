@@ -1,6 +1,8 @@
 # hio
 
-Asinhroni runtime po jedru. Aplikacija je odvisna le od tega ene cratea; platformska ozadja se statično izberejo ob prevajanju: Linux uporablja io_uring ali epoll, macOS kqueue, Windows IOCP, gol sistem pa obroč dokončanja, ki ga zagotavlja ploščica.
+Fasada asinhronega izvajalnega okolja z eno nitjo na jedro. Aplikacija je odvisna samo od tega cratea, platformno zaledje pa je statično izbrano v času prevajanja: Linux uporablja io_uring ali epoll, macOS kqueue, Windows IOCP, goli stroj pa obroč dokončanj, ki ga ponuja plošča.
+
+Ime paketa in ime knjižnice sta oba `hio`. Povezovalni simboli, kot so skupine za razporejanje, oznake vrst kanalov in pretvorbe kTLS, so označeni z `#[doc(hidden)]`; pogodbe zaledja, kot sta `DriverCfg` in `PollMode`, so zdaj izpostavljene prek `hio::r#trait`, javna površina pa obsega spodnje module.
 
 Vsaka plast se omogoči po potrebi: omrežje (TCP/UDP/UDS), datoteke, DNS, TLS, HTTP klijent, signali, časovniki, medjedrsko zakazovanje in kanali. Ni globalnega krdenja dela niti medjedrskega skupnega stanja; vsako jedro ima svoj gončnik, pomnilniško skupino in vrsto nalog, med jedri pa sodelujejo le prek sporočil in zbujanja.
 
@@ -8,7 +10,7 @@ Vsaka plast se omogoči po potrebi: omrežje (TCP/UDP/UDS), datoteke, DNS, TLS, 
 
 - Enojna odvisnost: aplikacija piše samo `use hio::...`, backend in domenske pakete statično sestavijo funkcionalnosti, izbira platforme se ne izvaja pri vsakem klicu.
 - Izklučnost po jedru: en `Runtime` poganja eno jedro, naloge ne zahtevajo `Send`, gončnik, pomnilniška skupina in vrste ne presegajo posameznega potoka.
-- Statični platniški vzdomki: `PlatPlatform`, `PlatDriver`, `PlatTopo` in `PlatWake` se ob prevajanju vežejo na ciljni sistem, poslovna koda pa se na podlagi tega monomorfizira.
+- Statični vzdevki platforme: `PlatPlatform`, `PlatDriver` in `PlatTopo` so v času prevajanja vezani na ciljni sistem, poslovna koda pa se na podlagi tega monomorfizira; `PlatWake` je ročaj za zbujanje, ki ga vrne `local_wake`.
 - Strojarni razred: `RuntimeBuilder` izhaja globino obroča, način čakanja in zgornjo mejo blokirajoče skupine glede na prednastavitve in ugotovitve o strojnari, `Runtime::profile` pa poroča o dejansko veljavnih vrednostih.
 - Dvojni vhod: `Runtime::block_on` ročno poganja, `#[hio::main]` in `#[hio::test]` ob prevajanju sestavita vhod za enojedro ali simetrično večjedro.
 - Pravokotne lastnosti: omrežje, datoteke, DNS, TLS, HTTP, signali, kanali in medjedrska mreža so vsake zaklenjene s svojo lastnostjo; neomogočene plasti ne vstopajo v graf odvisnosti.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` ponuja:
 
 - `block_on`: poganja eno prihodnost (future) v trenutnem potoku, med vstopom pa namesti kontekst dejavnega gončnika.
-- `spawn` / `spawn_in`: vrsti `!Send` nalog v zakazovalno skupino tega jedra, vrne čakljiv `JoinHandle`.
+- `spawn` / `spawn_in`: naloge `!Send` uvrstita v skupino za razporejanje tega jedra in vrneta `JoinHandle`, na katerega je mogoče čakati; skupine za razporejanje in elemente za uravnavanje deležev pridobite iz `hio::rt::tuning`.
 - `spawn_blocking`: blokirajočo zaprto funkcijo odda v leno zagnano skupino delovnih potokov tega jedra.
 - `set_group_share` / `group_share`: prilagodi pošten delež zakazovalne skupine.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: prebere gončnik, zmogljivosti, razred in ročaj zbujanja tega jedra.
 - `current_driver` / `try_current_driver`: vzame gončnik trenutnega jedra znotraj vrtnje.
+
+### Fiksni medpomnilniki
+
+`hio::fs` izpostavlja branje in pisanje v registrirane medpomnilnike, ki jih zaledje že podpira; klicateljem ni treba poimenovati tipov `io_uring`:
+
+- `fixed_buf`: ali trenutni gonilnik uporablja fiksno registrirane medpomnilnike; `epoll`, `kqueue` in IOCP vrnejo `false`, goli stroj pa ne ponuja te skupine fasad.
+- `register_buf_li` / `unregister_buf_li`: neprekinjeno območje pomnilnika registrirajta kot fiksni medpomnilnik; med registracijo se ta pomnilnik ne sme sprostiti ali ponovno dodeliti.
+
+Po registraciji se navadna `read_at` / `write_at` samodejno preusmerita na `READ_FIXED` / `WRITE_FIXED`, kadar medpomnilnik v celoti pade v registrirano režo; medpomnilniki zunaj nje še naprej uporabljajo navadno pot. Fiksni prenosi še vedno nosijo lastništvo medpomnilnika; ko se future prekliče, gonilnik medpomnilnik obdrži do dokončanja, zato dodaten vmesnik surovih kazalcev ni potreben. Pogost razlog za neuspešno registracijo je omejitev locked-memory v jedru; takrat je `fixed_buf` še vedno `true`, klicatelj pa naj se glede na vrnjeno vrednost `register_buf_li` odloči, ali bo z registracijo nadaljeval. `unregister_buf_li` je `unsafe`: odregistrirati ga je mogoče šele po dokončanju vseh fiksnih prenosov.
 
 ### Večjedrje in makro vhod
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ponovni izvoz moduli
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` in `hio::tty` po funkcionalnostih razkrijejo tipe ustreznih paketov. `hio::time` ponuja `sleep`, `timeout` in `interval`; `hio::topo` ponuja zaznavanje topologije, seznam razpoložljivih jedrov in vezanje na jedro.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` in `hio::tty` glede na značilnosti izpostavljajo tipe ustreznega crate. `hio::rt` ponuja `Runtime`, `CoreCtx`, `run_each` in statične vzdevke platforme, njegov podmodul `tuning` pa izpostavlja skupine za razporejanje, preempcijo in uravnavanje stanja jeder; `hio::r#trait` ponuja pogodbe zaledja, kot so `DriverCfg`, `PollMode` in `SetupTier`. `hio::time` ponuja `sleep`, `timeout` in `interval`; `hio::topo` ponuja zaznavanje topologije, seznam razpoložljivih jeder in pripenjanje jeder.
 
 ## Krmiljenje lastnosti
 

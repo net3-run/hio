@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-המנוע הדטרמיניסטי-כאוטי של hio מספק הזרקת תקלות חוזרת, מערכת קבצים ורשת בלעדיות לזיכרון, ושעון שמוזז ידנית, עבור לולאת אירועים ליבה-יחידה. הוא מקרין את המסירה, השלמה, הביטול והאיסוף של פעולות השלמה באותה לולאת בדיקה, ומאפשר לבחון שוב ושוב את מסלולי העתקה-אפס, שכירת מטליונים ואיסוף עמודות ללא ליבה אמיתית.
+באקאנד הכאוס הדטרמיניסטי של hio מספק עבור לולאת אירועים חד־ליבתית הזרקת תקלות הניתנת לשחזור, מערכת קבצים ורשת הפועלות אך ורק בזיכרון, ושעון המקודם ידנית. הוא ממקם את ההגשה, ההשלמה, הביטול והמחזור של פעולות מבוססות־השלמה באותה לולאת בדיקה, כך שניתן לאמת שוב ושוב נתיבים של העברה ללא העתקה, השכרת מאגרים ומחזור עמודים, ללא ליבת מערכת אמיתית.
+
+## הערכת ביצועים
+
+${ ./bench.md }
 
 ## תכונות מרכזיות
 
 - הזרקת תקלות ליבה-יחידה: כל הפעולות מתיישבות בתור על ה-driver של thread אחד; על פי seed מזריקות השלמות באי-סדר, העברות קצרות, חוסר מטליונים מנוהלים והשלמות מאוחרות.
 - טבלת slots מדורגת: `PagedSlab` מכיל 64 slots פעילים בעמודת 4KB; עמודות ריקות לחלוטין משוחררות לפי מד עמידה בממוצע מעריכי-מוביל במהלך איסוף מחזורי או ידני; האיכוף מרים את `gen_floor`, והשלמה מאוחרת לא תפגע ב-slot שחוזר לשימוש.
-- העתקה-אפס דו-שלבי: `tcp_send_zc` מקבל קודם השלמה עם `MORE`, ה-buffer עדיין נשמר על ידי הליבה, ואז `NOTIF` מעיר את המשימה ומחזיר את אותו chunk; כאשר המשימה מוושית, טוקן `ManuallyDrop` משאיר את הבעלות ב-slot, והשחרור מתבצע רק עם קבלת ההתראה.
-- מנוע בלעדיות-לזיכרון: `MockFs` שומר על עץ תיקיות ותוכן קבצים, `MockNet` מחבר את קצוות הזרם ב-ring של בתים, ותקשורת datagram תומכת בקליטה ושיגור סופת, offload חלוקה-ל-גודלים ו-bit התראת עומס גלוי.
+- העברה ללא העתקה דו־שלבית: `tcp_send_zc` מקבל תחילה השלמה עם `MORE`, בעוד המאגר עדיין בידי הליבה, ורק לאחר מכן `NOTIF` מעיר את המשימה ומחזיר את אותו מאגר; כאשר המשימה משוחררת, אסימון `hio_slab::RawGuard` משאיר את הבעלות בחריץ, והשחרור מתבצע רק עם הגעת ההתראה.
+- יישור יכולות: `cap()` מצהיר רק על יכולות המיושמות בפועל. לרשת הזיכרון אין מתארי TLS של הליבה, ולכן `ktls` הוא שקר.
+- באקאנד הפועל אך ורק בזיכרון: `MockFs` שומר את עץ הספריות ואת תוכן הקבצים, ו־`MockNet` מחבר נקודות קצה של זרמים באמצעות טבעת בתים. הדטגרמות תומכות בשליחה וקבלה באצווה, פריקת פילוח, שליחה מחוברת (`udp_send_connected`/`try_send_connected`), TTL וסיבית הודעת עומס מפורשת.
 - הזרקת איתות במצב זיכרון: `SignalState` מנהל ניטור `MockSignal` באמצעות רשימה חופשית של סלוטים, `inject_signal` ו-`inject_signal_err` נעולים ומשדרים ערכים וכשלים לפי מפת סיביות של האיתות, ללא אובדן אירועים בין `await` רצופים, ללא צורך בהזמנות מערכת או פקודות אטומיות.
 - שעון ידני: `MockClock` לא קורא את הזמן של מערכת ההפעלה; לולאת הבדיקה מזיזה אותו שלב-שלב, וה-driver מתקדם בדיוק מילי-שנייה בכל שלב.
 - seed חוזר: אותו seed של `ChaosCfg` מייצר את אותו רצף תקלות; צ'יינרים ושינויי slots ועמודות ניתנים להשוואה צעד-בצעד.
@@ -19,23 +22,22 @@
 | קובץ                     | תוכן                                                                                |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | יבוא modules; כל הממשקים הציבוריים נמסרים מן השורש של החבילה.                       |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` וזרם אקראי.               |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` וזרמים אקראיים.                              |
 | `src/clock.rs`           | `MockClock` וקבוע ננו-שניות למילי-שנייה.                                            |
 | `src/wake.rs`            | `MockWake`, הרשמת עירון thread-local ומספר ה-driver.                                |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ורשימה חופשית של סלוטי איתות.                                |
 | `src/topo.rs`            | `MockTopo` ופריסת 12 מעבדים קבועה.                                                  |
 | `src/fs.rs`              | `MockFs` עץ תיקיות בלעדיות-לזיכרון ומגפת `MockFile`.                                |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ו-`MockUnboundSock`.         |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, תור פעולות ומטלות async מסוגות שונים.                 |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, תורי פעולות ומגוון משימות אסינכרוניות.                        |
 | `examples/mock_chaos.rs` | הדגמה מלאה: טופולוגיה, העתקה-אפס, ביטול, קבצים, שכירת מטליונים, איסוף עמודות ושעון. |
 
 ## שימוש וממשקים
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! הפעלת באקאנד הכאוס הדטרמיניסטי בשרשור יחיד: בדיקת הטופולוגיה המדומה, שליחה ללא העתקה דו־שלבית,
+//! ביטול future בעוד הליבה עדיין מחזיקה במאגר, הזרמת קובץ מדומה לתוך שקע מדומה,
+//! השכרת מאגרי קבלה מנוהלים וכיווץ עמודי חריצים של 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// זרע לזרם תקלות הניתן לשחזור.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// המטען להדגמת ההעברה ללא העתקה.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// המטען הנכתב לקובץ המדומה.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// המטען המוזן לקבלה המנוהלת.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// מספר הננו־שניות במילי־שנייה מדומה אחת.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// מספר החריצים המוגשים בהדגמת כיווץ העמודים, יותר משני עמודי 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// תשאול של `fut` בין צעדי הלולאה, עד להשלמה.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// הדפסת הטופולוגיה של 12 מעבדים בשני צמתים ושל שיבוץ ליבה אחד.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ביצוע שליחה ללא העתקה דו־שלבית והחזרת אותו מאגר.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // השלב הראשון: הליבה מספקת את `MORE` ושומרת את המאגר.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // השלב השני: `NOTIF` מעיר את ה־future ומחזיר את אותו מאגר.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// שחרור future של העברה ללא העתקה בעוד הליבה עדיין מחזיקה במאגר.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // ה־future כבר נעלם, אך החריץ עדיין מחזיק במאגר.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// כתיבה לקובץ מדומה, הקצאת שטח מראש והזרמתו לתוך שקע מדומה.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// השכרת מאגר קבלה מנוהל והתמודדות עם מיצוי משאבים מוזרק.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// מילוי כמה עמודי חריצים ולאחר מכן החזרת העמודים הפנויים למקצה.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // המתנה להגעתה ולשחרורה של השלמה מאוחרת של עמוד שעבר מחזור.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// קריאת שני שעונים וקידום ידני של זמן מנהל ההתקן.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// הדפסת המונים שנאספו על ידי מנוע הכאוס.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-לדוגמה פעילה מלאה ראו [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+להדגמה מלאה הניתנת להרצה, ראו [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## ממשקים
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: קבלת snapshot של הצ'יינרים.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: מספר slots פעילים, מספר עמודות 4KB, נקודת פתיחת דור והצבור של עמודות שנועדו.
 - `tcp_pair` / `uds_pair`: יצירת זוג קצוות זרם מחוברים.
-- `set_direct_supported`: בחירה אם לקבל open ללא buffer.
+- `set_direct_io`: בחירה אם לקבל פתיחת קבצים ללא חציצה.
 - `take_wake_cnt` / `take_wake_record`: קריאה ואיפוס של רישום העירון המקומי; השני מחזיר גם את ה-core המקור האחרון שהורשם ב-thread הבעלים דרך `wake_from_core`.
 - מיישם `Clock`: `now_ns` מעביר לשעון המדומה.
-- מיישם `IoDriver`: `flush_submit` מעביר את התור המזומן, `submit_wait` מקדם שלב, `reclaim_idle` מאסף מיד עמודות פנויות, `local_wake` מחזיר מגפת עירון המצביעה על הלולאה הנוכחית.
+- מימוש `IoDriver`: `flush_submit` מעביר את תור ההכנה, `submit_wait` מקדם רק צעד וירטואלי אחד ומתעלם מ־`timeout`, `reclaim_idle` ממחזר מיד עמודים פנויים, ו־`local_wake` מחזיר ידית השכמה המצביעה על לולאה זו. ה־mock אינו משהה שרשורים אמיתיים: מצב הרשת והקבצים שייך לשרשור הבעלים, ובין שני צעדים אין מקור חיצוני שיכול להשלים פעולות; התעוררות מרוחקת רק מבצעת `unpark` לשרשור הבעלים, וכדי לצפות בה יש לבצע השהיה אמיתית. חסימה אמיתית תהרוס גם את הדטרמיניזם וגם תמנע מ־Miri לבצע בדיקה, ולכן סמנטיקת ההמתנה מחייבת את המתקשר לתשאל את ההשלמה ולקדם שוב, ואין להבינה כסמנטיקת החסימה של `submit_wait` בליבה.
 - מיישם גם `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ו-`FsDriver`, משימים בקשות קבצים ו-sockets באותה רשימת slots פעילים.
 
 ### תצורת כאוס דטרמיניסטי וצ'יינרים
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: תצורה אינטנסיבית - אי-סדר 40%, העברות קצרות 35%, תקרה 64 בתים, חוסר 15%, עיכוב התראה 3 ticks, השלמות מאוחרות 30%, איסוף כל 16 ticks.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: החלפה שדה-אחרי-שדה.
 
-`ChaosStat` שומר על צ'יינרים: `submit_cnt` מספר מסירות, `complete_cnt` מספר השלמות, `reorder_cnt` מספר אי-סדרים, `short_io_cnt` מספר העברות קצרות, `enobufs_cnt` מספר חוסרי מטליונים (כולל חוסר pool והזרקה), `zc_more_cnt` מספר השלמות הראשונות עם `MORE`, `zc_notif_cnt` מספר השלמות ע"י התראה, `cancel_cnt` מספר משימות פעילות שהושמטו, `orphan_drop_cnt` מספר slots יתומים שנמחקו (כולל slots יתומים שהשלימו וקצוות בלתי-נאספים שניתנו ב-drop), `stale_cqe_injected_cnt` מספר השלמות המאוחרות שהוזרקו, `stale_cqe_ignored_cnt` מספר השלמות המאוחרות שהושמטו, `reclaim_page_cnt` מספר עמודות שנאספו.
+`ChaosStat` שומר מונים: `submit_cnt` — מספר ההגשות, `complete_cnt` — מספר ההשלמות, `reorder_cnt` — מספר שינויי הסדר, `short_io_cnt` — מספר ההעברות הקצרות, `enobufs_cnt` — מספר מקרי מיצוי המשאבים (נספרים גם מיצוי המאגר וגם מיצוי מוזרק), `zc_more_cnt` — מספר ההשלמות הראשונות עם `MORE`, `zc_notif_cnt` — מספר השלמות ההתראה, `cancel_cnt` — מספר המשימות בדרך ששוחררו, `orphan_drop_cnt` — מספר החריצים היתומים ששוחררו (נספרים גם חריצים יתומים ששוחררו בעת ההשלמה וגם נקודות קצה שלא אומצו ושוחררו בעת השמדתן בשרשור כלשהו), `stale_cqe_injected_cnt` — מספר ההשלמות המאוחרות שהוזרקו, `stale_cqe_ignored_cnt` — מספר ההשלמות המאוחרות שנזרקו, ו־`reclaim_page_cnt` — מספר העמודים שמוחזרו.
 
-`MOCK_ENOBUFS_MSG` היא הודעת שגיאה שנשאת בעת הזרקת חוסר; `is_enobufs` בודק אם השגיאה היא הזרקה זו - בתנאי שהסוג הוא `OutOfMemory` וההודעה כוללת `ENOBUFS`.
+`is_enobufs` קובע אם השגיאה היא מיצוי משאבים מוזרק: היא מסווגת כ־`OutOfMemory`, וקוד המערכת שלה שווה לסמן ההזרקה `105`. ערך השגיאה אינו מקצה זיכרון, ומיצוי המאגר ומיצוי מוזרק מחזירים את אותה שגיאה.
 
 ### טופולוגיה
 
@@ -429,7 +431,7 @@ fn main() {
 - פעולות תיקיות כוללות: יצירה, יצירה רקורסיבית, מחיקת קובץ, מחיקת תיקייה ריקה, שינוי שם, sync תיקייה וצפייה; השורש אינו ניתן למחיקה או שינוי שם; אי-אפשר להעביר תיקייה לתוך עצמה.
 - נתיב לא-UTF-8 חוקי, overflow של טווח חלל הכתובות, תיקייה לא-ריקה וכו' - כולם מיוצגים כ-`io::ErrorKind` מתאים.
 
-ה-sug הקשור `File` של `FsDriver` הוא `MockFile`; השיטות כוללות `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, וכן `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+הסוג המשויך `File` של `FsDriver` הוא `MockFile`, והמתודות כוללות את `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, וכן את `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` של `SendFileDriver` קורא טווח נתון מהקובץ המדומה וכותב לקצה הזרם; מחזיר את מספר הבתים האמיתי.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` נוצר דרך `NetDriver::buf_pool_new` ושומר על כמות קבועה של chunks מאופסות.
 
 - `total_cap` / `buf_len` / `free_cnt`: סך ה-chunks, בתים לכל chunk ומספר החופשיים נכון לעכשיו.
-- כשלון באיסוף chunk מעלה `ENOBUFS`; הזרקת חוסר מגיעה לאותה שגיאה.
+- כשל בהשגת בלוק מדווח `ENOBUFS`, וגם מיצוי מוזרק מוביל לאותה שגיאה; `buf_acquire` וכל נתיבי הקבלה המנוהלים חולקים את אותו מונה הזרקה, ולכן מיצוי המאגר של קבלת מנות UDP מנוהלת נראה גם ב־mock.
 - `MockManagedBuf` הוא chunk בסכירות: `as_slice` מחזיר את הקידומת המתוקננת, `cap` מחזיר את השטח המלא; מיישם `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ו-`SetLen`; ב-drop החוזר את ה-chunk לבריכה.
 
-`MockSock` הוא מגפת socket הרשומה ב-driver. `MockUnboundSock` היא מגפה שה-driver פתח אך טרם נמסרה ללולאת האירועים; `sock_adopt` בודק את ה-driver ואת thread הבעלים, מגפה חיצונית מעלה `Unsupported`; מגפה שנקלטה אך לא נרשמה - תרשם ב-drop ב-thread הבעלים, וה-driver ישחרר את הקצה בשלב הבא.
+`MockSock` הוא ידית שקע הרשומה במנהל ההתקן. `MockUnboundSock` הוא ידית שנפתחה על ידי מנהל ההתקן אך טרם הועברה ללולאת האירועים; `sock_adopt` בודק את מנהל ההתקן ואת שרשור הבעלים, וידית חיצונית מדווחת `Unsupported`; ידיות שהתקבלו אך לא אומצו, בין אם הושמדו בשרשור זה ובין אם בשרשור אחר, כותבות את מספר נקודת הקצה לתור השחרור המשותף של מנהל ההתקן, ומנהל ההתקן משחרר אותן בצעד הבא, בהתאם לחוזה `Send` והבעלות הליניארית של `UnboundSock`.
 
 שיטות `NetDriver` כוללות `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ו-`sock_close`; שתי השיטות שנוטלות את סוקט ממערכת היחידה מחזירות `Unsupported`.
 
 `TcpDriver` מכסה `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ו-`tcp_shutdown`; `tcp_connect_with` מחבר קודם ואז שולח את ה-buffer.
 
-`UdpDriver` מכסה `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ו-`udp_send_gso`; בנוסף `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ו-`try_send_gso` בלוקיים. גודל segment ברירת-המחדל 1472 בתים; פורט datagram זמני מתחיל מ-50000.
+`UdpDriver` מכסה את `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ו־`udp_send_gso`, ובנוסף את המתודות נטולות החסימה `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ו־`try_send_gso`. `udp_recv_meta_from` ונתיבי האצווה מדווחים על אותם מטא־נתונים: `len` אינו חורג מקיבולת מאגר הקבלה, `truncated` מסמן שהדטגרמה נחתכה, וגודל המקטע וסיביות ה־ECN נשמרים כמות שהם; ברירת המחדל `udp_recv_managed_from` משיגה בלוק באמצעות `buf_acquire` וחולקת את הזרקת המיצוי עם שאר פעולות ההשגה המנוהלות. מטען הפילוח כברירת מחדל הוא 1472 בתים, ופורטים ארעיים לדטגרמות מוקצים החל מ־50000.
 
 `UdsDriver` מכסה `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ו-`uds_shutdown`; טבלת listening של נתיבים מבטיחה קישור יחיד; כתובת מקומית מסומנת ב-unspecified.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` ו-`ExtChaosStat`: מזריקים באופן נפרד יבשת ניטור דירקטוריות (`watch_overflow_pct`), חוסר סדר (`watch_reorder_pct`), סתירות לייטות בתים (`lock_conflict_pct`), גבילת תעריף מחדלי UDS (`handle_quota_cap`) וקיצוץ חבילות בקרה (`cmsg_trunc_pct`).
 - חוזה כיסוי: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, קישורים קשיחים, קישורים רכים, נעילות טווח, חותמות זמן וקריאה/כתבה וקטורית), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ו-`TtyDriver` – כולם נשמרים על ליבה יחידה ללא הזמנות מערכת ומותאמים לבדיקות Miri מחמירות.
+
+## פירוט הערכת הביצועים
+
+${ ./bench/detail.md }

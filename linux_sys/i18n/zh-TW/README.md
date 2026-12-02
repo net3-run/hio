@@ -41,7 +41,7 @@ hio 執行時的 Linux 專屬系統原語底座，由 `io_uring` 完成型後端
 - `src/fs_bulk.rs`：`getdents64` 批次掃描與 `statx` 中繼資料（`fs` 特性）。
 - `src/proc.rs`：無競態 `fork`/`execve` 派生、描述子白名單與訊號遞送（`proc` 特性）。
 - `src/shm.rs`：`memfd` 密封共享記憶體的分配、匯入與映射（`shm` 特性）。
-- `src/watch.rs`：`inotify` 目錄監聽、`pidfd` 程序退出等待與原始描述子輪詢掩碼（`watch` 特性）。
+- `src/watch.rs`：`inotify` 目錄監聽、`pidfd` 行程退出等待與原始描述符輪詢遮罩（`watch` 特性）；`drive_dir_watch`、`wait_proc_exit` 與 `wait_raw_fd` 收攏兩個 Linux 後端僅剩的等待流程差異。
 - `src/mount.rs`：`/proc/self/mountinfo` 快照、排序差分與掛載監聽（`watch` 特性）。
 
 ## 使用與介面

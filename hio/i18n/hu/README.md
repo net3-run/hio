@@ -1,6 +1,8 @@
 # hio
 
-Magonkénti, szálhoz kötött aszinkron futtatóközeg-burkolat. Az alkalmazás egyetlen crate-re támaszkodik; a platform-meghajtót fordításkor statikusan választják ki: Linuxon io_uring vagy epoll, macOS-on kqueue, Windowson IOCP, bare-metal esetén a lapkakészlet által biztosított teljesítési gyűrű.
+Per-magos, egyszálas aszinkron runtime-facade. Az alkalmazás kizárólag erre az egy crate-re támaszkodik; a platform-háttér fordítási időben statikusan választódik ki: Linux esetén io_uring vagy epoll, macOS esetén kqueue, Windows esetén IOCP, bare-metal esetén pedig a kártya által biztosított completion ring.
+
+A csomag és a könyvtár neve egyaránt `hio`. A scheduler group, a channel kind label, a kTLS conversion és más wiring szimbólumok `#[doc(hidden)]` jelölést kapnak; a `DriverCfg`, `PollMode` és hasonló backend szerződések mostantól a `hio::r#trait` révén kerülnek exportálásra, a nyilvános felületet az alábbi modulok határozzák meg.
 
 A rétegek igény szerint aktiválhatók: hálózat (TCP/UDP/UDS), fájl, DNS, TLS, HTTP-kliens, jelzések, időzítők, magok közti ütemezés és csatornák. Nincs globális munkalopás, nincs magok közti megosztott állapot; minden mag saját meghajtót, puffertárcsát és feladat-sorokat birtokol, a magok közti kommunikáció csak üzenetekkel és ébresztésekkel történik.
 
@@ -8,7 +10,7 @@ A rétegek igény szerint aktiválhatók: hálózat (TCP/UDP/UDS), fájl, DNS, T
 
 - Egyetlen függőség: az alkalmazás csak `use hio::...`-t ír, a backendek és a tartomanyi csomagok a feature-eken keresztül statikusan összeszerelődnek, a platformválasztás nem történik meg minden egyes híváskor.
 - Magonkénti kizárólag: egy `Runtime` egy magot hajt, a feladatok nem igényelnek `Send`-et, a meghajtó, a puffertárcsa és a sorok nem lépnek át szálhatárokon.
-- Statikus platform-aliasok: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` fordításkor rögzítik a célrendszert, az üzemi kód ezek alapján monomorfizálódik.
+- Statikus platform aliasok: a `PlatPlatform`, `PlatDriver` és `PlatTopo` fordítási időben a célrendszerhez vannak kötve, az üzleti kód ennek megfelelően monomorfizálódik; a `PlatWake` a `local_wake` által visszaadott ébresztési handle.
 - Hardverprofil: a `RuntimeBuilder` előre definiált elrekeszek és hardverdetektálás alapján levezti a gyűrűmélységet, a várakozási módot és a blokkoló-pool felső korlátját; a `Runtime::profile` az élesben hatályos értékeket jelenti.
 - Kétmódusú belépési pont: `Runtime::block_on` manuális meghajtású, `#[hio::main]` és `#[hio::test]` fordítási időben összeszereli az egymagos vagy szimmetrikus többmagos belépési pontot.
 - Ortogonális feature-ok: hálózat, fájl, DNS, TLS, HTTP, jelzések, csatornák, magok közti háló mindegyik saját feature-kappal rendelkezik; a nem aktivált rétegek nem jelennek meg a függőséggráfban.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 A `Runtime` a következőket biztosítja:
 
 - `block_on`: egy future-t hajt a jelenlegi szálon; a belépés során aktív meghajtói kontextust állít be.
-- `spawn` / `spawn_in`: `!Send` feladatot rendel a jelenlegi mag ütemezési csoportjába, várható `JoinHandle`-t ad vissza.
+- `spawn` / `spawn_in`: a `!Send` taskokat az adott maghoz tartozó scheduler groupba sorolja, és egy awaitelhető `JoinHandle`-t ad vissza; a scheduler group és a share tuning elemek a `hio::rt::tuning`-ból érhetők el.
 - `spawn_blocking`: a blokkoló bezárófüggvényt a jelenlegi mag késleltetett indítási munkaszál-pooljához adja.
 - `set_group_share` / `group_share`: az ütemezési csoport méltányos részarányának beállítása.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: a jelenlegi mag meghajtójának, képességeinek, profiljának és ébresztési fogantjának elolvasása.
 - `current_driver` / `try_current_driver`: a futtatóközeg belső logikájában a jelenlegi mag meghajtójának visszakeresése.
+
+### Rögzített puffer
+
+A `hio::fs` a backend által már megvalósított regisztrált puffer olvasás/írást teszi elérhetővé; a hívónak nem kell megneveznie az `io_uring` típusokat:
+
+- `fixed_buf`: hogy az aktuális driver rögzíti-e a regisztrált puffereket; az `epoll`, a `kqueue` és az IOCP `false`-t ad vissza, bare-metal esetén pedig ez a facade-csoport nem áll rendelkezésre.
+- `register_buf_li` / `unregister_buf_li`: egy összefüggő memóriaterületet rögzített pufferként regisztrál; a regisztráció ideje alatt ezt a memóriaterületet tilos felszabadítani vagy újraallokálni.
+
+Regisztráció után a szokásos `read_at` / `write_at` automatikusan `READ_FIXED` / `WRITE_FIXED`-re vált, amikor a puffer teljes egészében egy regisztrációs slotba esik; a sloton kívül eső pufferek továbbra is a normál útvonalon haladnak. A fixed átvitel továbbra is magában hordozza a puffer ownershipjét; ha a future megszakításra kerül, a driver a puffert a befejezésig visszatartja, ezért nincs szükség külön nyers pointer interfészre. A regisztráció sikertelenségének gyakori oka a kernel locked-memory korlátja; ilyenkor a `fixed_buf` továbbra is `true`, és a hívónak a `register_buf_li` visszatérési értéke alapján kell eldöntenie, hogy folytassa-e a regisztrációt. Az `unregister_buf_li` `unsafe`: csak akkor lehet deregisztrálni, ha minden fixed átvitel befejeződött.
 
 ### Többmagos és makro belépési pontok
 
@@ -84,7 +95,7 @@ Elérhető `ProfilePreset`-ek: `Balanced`, `Latency`, `Throughput` és `LowMemor
 
 ### Modul-újraexportálás
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` és `hio::tty` a feature-eken keresztül a megfelelő crate típusait teszik elérhetővé. `hio::time` biztosít `sleep`, `timeout` és `interval`-t; `hio::topo` biztosít topológia-felderítést, elérhető magok listáját és magkötést.
+A `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` és `hio::tty` a feature-öknek megfelelően a megfelelő crate-ek típusait teszik elérhetővé. A `hio::rt` a `Runtime`, `CoreCtx`, `run_each` elemeket és a statikus platform aliasokat biztosítja; `tuning` almodulja a scheduler group, a preemption és a core state hangolását teszi elérhetővé; a `hio::r#trait` a `DriverCfg`, `PollMode`, `SetupTier` és hasonló backend szerződéseket biztosítja. A `hio::time` a `sleep`, `timeout` és `interval` elemeket biztosítja; a `hio::topo` a topológiafelderítést, az elérhető magok listáját és a mag-affinitást biztosítja.
 
 ## Feature-kapu
 

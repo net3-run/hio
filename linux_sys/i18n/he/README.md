@@ -41,7 +41,7 @@
 - `src/fs_bulk.rs`: סריקת `getdents64` בהיקף ומטא־נתוני `statx` (תכונת `fs`).
 - `src/proc.rs`: הפעלת `fork`/`execve` ללא מרוץ, רשימת תיאורים מותרים והזנת אותות (תכונת `proc`).
 - `src/shm.rs`: הקצה, יבוא ומיפוי של זיכרון משותף `memfd` אטום (תכונת `shm`).
-- `src/watch.rs`: ניטור תיקיות ב־`inotify`, הימנה לסיום תהליך ב־`pidfd` ומסכת poll גולמית של תיאור (תכונת `watch`).
+- `src/watch.rs`: ניטור ספרייה באמצעות `inotify`, המתנה ליציאת תהליך באמצעות `pidfd` ומסכת polling של מתארים גולמיים (תכונת `watch`); `drive_dir_watch`, `wait_proc_exit` ו-`wait_raw_fd` מרכזים את ההבדלים היחידים שנותרו בזרימות ההמתנה בין שני ה-backends של Linux.
 - `src/mount.rs`: צילום `/proc/self/mountinfo`, הבדל מיון וניטור רכיבים (תכונת `watch`).
 
 ## שימוש וממשק

@@ -4,6 +4,10 @@ La unukerna skedule nukleo de hio. Unu opersistemo-nito ekskluzive okupas unu ek
 
 Ĝi al la supraj tavoloj ofertas tri aĵojn: krei kaj veki taskon, veki taskon laŭ finlimo, kaj doni blokegojn al filoj ekster la kerno. Finaĵojn transdonas la pilotilo de la vokanto, do la sama kerno povas functioni super realeca platforma pilotilo aŭ super nur-memora determinisma testa malantaŭaĵo.
 
+## Rendimeco-avaluo
+
+${ ./bench.md }
+
 ## Ecaj trajtoj
 
 - Devigita referenc-nombro: la 56-bajta taska kapo uzas normalan nombron en la posedanta filo; nur la transkernaj klonitaj vekiloj iras per la malproksima nombro, kaj lokaj vekoj, klonoj kaj elmetoj estas ordinaraj legoj kaj skriboj.
@@ -25,16 +29,16 @@ La unukerna skedule nukleo de hio. Unu opersistemo-nito ekskluzive okupas unu ek
 | Dosiero                 | Enhavo                                                                            |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Paknivelaj priskribo kaj publikaj interfacoj eksportitaj.                         |
-| `src/task.rs`           | Taska kapo, devigita referenc-nombro, stato maŝino kaj matura taska manipulo.     |
+| `src/task/`             | Taska kapo, debia referencnombrado, statmaŝino kaj bruta taska pozo.       |
 | `src/slab.rs`           | Po-kera dimensia-klas taska slaba kaŝmemoro, 16 KiB paĝita blokado kaj paĝ-nivela rekupero.  |
 | `src/tls.rs`            | Kera loka stato unuigita slaba, gastuma nita loka kaj nuda-maŝina slaba rekron.   |
 | `src/cold_mutex.rs`     | Malvarma-voja ekzcluso: gastuma `Mutex` aŭ nuda-maŝina unubajta spina ŝlosilo.      |
 | `src/portable.rs`       | Paniko-konverĝo, referenca-nombra superfluo-ceso kaj cedi-falgo.             |
 | `src/waker.rs`          | Du-voja vek-tabelo, prunta vekilo kaj transkerna bileta enirkestio.               |
-| `src/queue.rs`          | Preta ringo, superflua ligita listo, kunlabora buĝeto kaj kerna konteksto.        |
-| `src/timer.rs`          | Tempo-rado, dormo kaj temoperda primgatoj, perioda horado kaj rekvira hakilo.     |
+| `src/queue/`            | Preta ringo, transbordiga ligita listo, kunlabora buĵeto kaj nukse kuntekso.             |
+| `src/timer/`            | Tempa rado, dormo kaj translimaj primentoj, perioda horumado kaj kolektaj hokoj.       |
 | `src/blocking.rs`       | Blokaj nitan poŝo laŭ bezono kreiĝas, libera eliro (nur `std`).       |
-| `src/exec.rs`           | Ekzeka cirklo, sistemo horloĝo kaj fermada ordo.                                  |
+| `src/exec/`             | Ekzeka ciklo, sistempa horloĝo kaj fermorda.                   |
 | `src/join.rs`           | Taska kuneiga manipulo kaj rezult-ekstendo.                                       |
 | `src/comb.rs`           | Nul-alogeta `join`, `try_join`, `select` kaj `Either`. |
 | `src/error.rs`          | Taska fiasko-kaŭzo.                                                               |
@@ -235,3 +239,7 @@ La bloka poŝo tute situas sub la `std`-trajto. `BlockingPool` kreas la unuan la
 La enirkestio de ĉiu kerna konteksto estas registrita en la ŝarĝa registraro per la poseda filo kaj la konteksa numero; la produktada manipulo estas prenata laŭ numero nur kiam biletoj revenas. La enirkestio estas nulregistrita nur ĉe sia fermito; malfrua bileto estas liberigata de la sendanto surloke.
 
 `ExecError` distingas taskan anulacon, taskan panikon, mankantantan ekzekulon kaj fermitan ekzekulon; sub `std` ĝi konvertiĝas al `std::io::Error`, sur nuda maŝino al `hio_trait::IoError`, kaj la specifan kaŭzon enkodas en la kruda sistemkoda kampo; `JoinResultExt` do kapable restas distingi anulaĵon de paniko. `TaskWakeRef` konservas 8-bajtajn nula-atomajn mandrojn, `TaskHdr` konservas 56 bajtojn; ambaŭ estas fiksataj per `assert_size!` kompiltempa.
+
+## Rendimetaj Avaluadaj Detaloj
+
+${ ./bench/detail.md }

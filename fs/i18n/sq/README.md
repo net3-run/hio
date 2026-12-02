@@ -14,6 +14,10 @@ Opsionet e hapjesit lidhen me një driver dhe kthejnë drejtëpërdrejt `File`. 
 
 Të gjitha argumentet e shtegut kanë cikël të jetës të pavarur. Shtegat lokalë me jetëzgjatje të shkurter mund t'u dorëzohen çdo veprimi pa e zgjatuar huazimin e driverit.
 
+## Vlerësimi i performancës
+
+${ ./bench.md }
+
 ## Karakteristika kryesore
 
 - Driveri është konteksti: `OpenOpt::new(driver)` kujton driverin, `open` kthen drejtëpërdrejt `File`; `File` zbaton njëkohësisht `AsyncReadAtRent`, `AsyncWriteAtRent` dhe `AsDriverFile`; leximi sipas ofsetit nuk shtyn kursorin, dhe lexuesit e shumtë mund të ndajnë të njëjtën dorezë.
@@ -179,3 +183,7 @@ Për skedarë pa bufer, përdorni `DirectBufWriter`: shkruesit e puçizuar gjat�
 ### Veprime të lira
 
 `read` lexon tërë skedarin, `write` e mbulon tërë skedarin, `metadata` lexon metadatenë e shtegut, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` dhe `read_dir` përkat veprimet me të njëjtin emër të direktorësve, `list_file_li` kthen vetëm emrat e skedarëve të rregullt nën një direktorë.
+
+## Detajet e vlerësimit të performancës
+
+${ ./bench/detail.md }

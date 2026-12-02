@@ -18,8 +18,8 @@ use std::{
 
 use hio_buf::{ManagedBuf, ManagedBufPool};
 use hio_reactor::{
-  RD_EOF, RD_ERR, READ_KERNEL_MASK, READ_MASK, ReactorHost, ReadyEvent, Sock as ReactorSock,
-  SockReady, UnboundSock as ReactorUnbound, WR_READY,
+  RD_ASSUMED, RD_EOF, RD_ERR, RD_READY, READ_KERNEL_MASK, READ_MASK, ReactorHost, ReadyEvent,
+  Sock as ReactorSock, SockReady, UnboundSock as ReactorUnbound, WR_READY,
 };
 use hio_slab::ReadyKey;
 use hio_trait::{IoResult, ReclaimHook};
@@ -30,6 +30,13 @@ use crate::kqueue::{DriverInner, MacDriver, PendingReg, defer_release};
 /// Largest size a socket handle may occupy, asserted to stay at or under
 /// 24 bytes so a stream keeps its slab footprint small.
 const SOCK_BYTE_MAX: usize = 24;
+
+/// Cached read bits consumed by a completed short stream read.
+///
+/// Clearing `RD_ASSUMED` alongside `RD_READY` prevents the next read from
+/// issuing a speculative `recv` after a short read already drained the buffer.
+#[cfg(any(feature = "tcp", feature = "uds"))]
+const READ_SPEC: u8 = RD_READY | RD_ASSUMED;
 
 /// Configured socket that no loop owns yet.
 ///
@@ -158,6 +165,28 @@ impl ReactorHost for MacDriver {
   const CLEAR_WRITE: u8 = WR_READY | RD_EOF | RD_ERR;
   const SEND_FLAG: c_int = 0;
   const RECV_FLAG: c_int = 0;
+
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  #[inline]
+  fn note_stream_read(ready: &SockReady, read: usize, cap: usize) {
+    if read == 0 {
+      return;
+    }
+    let hint = ready.take_rd_hint() as usize;
+    if read < cap {
+      ready.clear(READ_SPEC);
+      return;
+    }
+    // `EVFILT_READ` carries the kernel's buffered byte count in `ev.data`.
+    // When a full-buffer read consumes all announced bytes, clearing `READ_SPEC`
+    // avoids a doomed follow-up `recv() -> EAGAIN` round trip; if bytes remain,
+    // carry the residual estimate forward.
+    if hint > read {
+      ready.set_rd_hint((hint - read).min(u32::MAX as usize) as u32);
+    } else if hint != 0 {
+      ready.clear(READ_SPEC);
+    }
+  }
 }
 
 #[cfg(test)]

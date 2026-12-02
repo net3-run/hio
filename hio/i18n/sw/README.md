@@ -1,6 +1,8 @@
 # hio
 
-Umboni wa runtime ya asynkoni kwa kila kiini. Programu inategemea crate hii moja pekee tu; mfumo wa chini unakubaliwa kwa thabiti wakati wa kuandika: Linux hutumia io_uring au epoll, macOS hutumia kqueue, Windows hutumia IOCP, na bare metal hutumia mzunguko wa ukamilisho uliofanywa na kadi.
+Uso wa async runtime ya nyuzi moja kwa kila kiini. Programu hutegemea crate hii moja tu; backend ya jukwaa huchaguliwa tuli wakati wa uandishi: Linux hutumia io_uring au epoll, macOS hutumia kqueue, Windows hutumia IOCP, na chuma tupu hutumia pete ya kukamilisha inayotolewa na bodi.
+
+Jina la pakiti na jina la maktaba zote ni `hio`. Vikundi vya uratibu, lebo za aina za njia na alama za kuunganisha kama ubadilishaji wa kTLS zimewekewa alama `#[doc(hidden)]`; mikataba ya backend kama `DriverCfg`, `PollMode` sasa inafichuliwa na `hio::r#trait`, na uso wa umma unafuata moduli zilizotajwa hapa chini.
 
 Tahadhiti zote zinawezeshwa kwa mahitaji: mtandao (TCP/UDP/UDS), faili, DNS, TLS, mteja wa HTTP, ishara, matai, muamukuzi wa kiini nyingi na mabafu. Hakuna kumshambulia kazi ya global, wala hali ya pamoja kati ya viini; kila kiini kina driver yake, mazinga ya buffer na mstari wa majukumu, muamukuzi wa kiini nyingi ni kupitia ujumbe na kuwaka tu.
 
@@ -8,7 +10,7 @@ Tahadhiti zote zinawezeshwa kwa mahitaji: mtandao (TCP/UDP/UDS), faili, DNS, TLS
 
 - Kitegemezi kimoja: programu huandika tu `use hio::...`, mifumo ya nyuma na vekiti za uwanja huundwa kwa utendakazi kwa utaratibu, uchaguzi wa jukwaa haithibitishwi kila wa kutumia.
 - Utumishi wa kiini kimoja: `Runtime` moja inasukuma kiini kimoja, majukumu hautaki `Send`, driver, mazinga ya buffer na mistari hayipiti miguza.
-- Aliasi za thabiti za mfumo: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` hushikiliwa kwenye mfumo wa dhaabu wakati wa kuandika, programu ya biashara inategemea hii kupunguzwa hadi mtindo mmoja.
+- Majina mbadala ya jukwaa tuli: `PlatPlatform`, `PlatDriver` na `PlatTopo` hufungwa na mfumo lengwa wakati wa uandishi, msimbo wa biashara hufanywa monomofisishaji kwa kuzingatia hilo; `PlatWake` ni kishikio cha kuamsha kinachorejeshwa na `local_wake`.
 - Daraja la hardware: `RuntimeBuilder` inasudia kina la mzunguko, njia ya kusubiri na mpaka wa mazinga ya kuzungusha kutokana na mipangilio na utambuzi wa hardware, `Runtime::profile` inaripoti thamani zilizofanikiwa.
 - Mwelekeo mbili wa kuingia: `Runtime::block_on` inazalishwa kwa mkono, `#[hio::main]` na `#[hio::test]` huunda kuingia cha kiini moja au kiini nyingi za usawa wakati wa usakinishaji.
 - Vipimo vya orthogonal: mtandao, faili, DNS, TLS, HTTP, ishara, mabafu, gridi ya kiini nyingi kila moja inadhibiwa peke yake, tahadhiti zisizowezeshwa hazingii kwenye chati ya matatuzo.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` hutoa:
 
 - `block_on`: susuma future kwenye mguza wa sasa, wakati wa kuingia huingiza context ya driver ya shughuli.
-- `spawn` / `spawn_in`: weka majukumu ya `!Send` kwenye kundi la muamukuzi wa kiini hiki, rudi `JoinHandle` inayoweza kuzindwa.
+- `spawn` / `spawn_in`: huweka kazi za `!Send` kwenye foleni ya kikundi cha uratibu cha kiini hiki na kurejesha `JoinHandle` inayoweza kusubiriwa; kikundi cha uratibu na vifaa vya urekebishaji wa mgao hupatikana kutoka `hio::rt::tuning`.
 - `spawn_blocking`: pata closure ya kuzungusha kwenye mazinga ya miguza ya kazi ya kiini hiki inayozindishwa polepole.
 - `set_group_share` / `group_share`: rekebisha hisa ya usawa ya kundi la muamukuzi.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: soma driver, uwezo, daraja na handle ya kuumiza ya kiini hiki.
 - `current_driver` / `try_current_driver`: chini ya runtime, chukua driver ya kiini cha sasa.
+
+### Bafa isiyobadilika
+
+`hio::fs` hufichua usomaji na uandishi wa bafa zilizosajiliwa ambao backend tayari imeutekeleza; mwitaji hahitaji kutaja aina za `io_uring`:
+
+- `fixed_buf`: kama kiendeshi cha sasa kinasajili bafa isiyobadilika; `epoll`, `kqueue` na IOCP hurudisha `false`, chuma tupu hakitoi kikundi hiki cha uso.
+- `register_buf_li` / `unregister_buf_li`: kusajili kipande cha kumbukumbu mfululizo kama bafa isiyobadilika; wakati wa usajili kumbukumbu hii haipaswi kuachiliwa au kugawiwa upya.
+
+Baada ya usajili, `read_at` / `write_at` za kawaida zitabadilika kiotomatiki kutumia `READ_FIXED` / `WRITE_FIXED` wakati bafa yote ipo ndani ya nafasi fulani ya usajili; bafa zilizo nje huendelea kwa njia ya kawaida. Uhamishaji uliowekwa bado unabeba umiliki wa bafa; future inapoghairiwa, kiendeshi huhifadhi bafa hadi kukamilika, kwa hivyo hakuna haja ya kiolesura cha ziada cha kielekezi tupu. Sababu ya kawaida ya kushindwa kwa usajili ni kikomo cha locked-memory cha kiini; wakati huo `fixed_buf` bado ni `true`, na mwitaji anapaswa kuamua kama ataendelea kusajili kulingana na thamani inayorejeshwa na `register_buf_li`. `unregister_buf_li` ni `unsafe`: ni lazima kusubiri uhamishaji wote uliowekwa ukamilike kabla ya kuondoa usajili.
 
 ### Kiini Nyingi na Milango ya Macro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Kutolewa tena ya Moduli
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` na `hio::tty` huonyesha aina za vekiti zinazolingana kwa utendakazi. `hio::time` hutoa `sleep`, `timeout` na `interval`; `hio::topo` hutoa ugunduzi wa topolojia, orodha ya viini vinavyotumika na uunganisho wa kiini.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` na `hio::tty` hufichua aina za crate husika kulingana na vipengele. `hio::rt` hutoa `Runtime`, `CoreCtx`, `run_each` na majina mbadala ya jukwaa tuli, na moduli ndogo yake ya `tuning` hufichua urekebishaji wa vikundi vya uratibu, kuchukua mapema na hali ya kiini; `hio::r#trait` hutoa mikataba ya backend kama `DriverCfg`, `PollMode` na `SetupTier`. `hio::time` hutoa `sleep`, `timeout` na `interval`; `hio::topo` hutoa uchunguzi wa topolojia, orodha ya viini vinavyopatikana na kufunga kiini.
 
 ## Kudhibiti kwa Vipimo
 

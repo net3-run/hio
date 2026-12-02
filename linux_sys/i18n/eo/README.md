@@ -41,7 +41,7 @@ Ne-Linux-celoj kompilas nur eraraĵomodulojn kaj `LinuxSysError`; ĉiuj aliaj mo
 - `src/fs_bulk.rs`: `getdents64`-grupskanado kaj `statx`-metadatumoj (`fs`-trajto).
 - `src/proc.rs`: senkonkurenca `fork`/`execve`-forigo, deskriptora blanklisto kaj signala livero (`proc`-trajto).
 - `src/shm.rs`: `memfd`-sigilita komuna memora aloko, importo kaj mapado (`shm`-trajto).
-- `src/watch.rs`: `inotify`-dosieruma viglilado, `pidfd`-proceza eliro-attendo kaj kruda deskriptora polumskan-masko (`watch`-trajto).
+- `src/watch.rs`: `inotify`-observado de dosierujoj, `pidfd`-atendo por proceza eliro kaj krudpriskribila enketmasko (trajto `watch`); `drive_dir_watch`, `wait_proc_exit` kaj `wait_raw_fd` kunigas la solajn restantajn diferencojn de la atendfluo inter la du Linuxaj malantaŭaĵoj.
 - `src/mount.rs`: `/proc/self/mountinfo`-snapŝuto, ordenita diferenco kaj montigado-viglilado (`watch`-trajto).
 
 ## Uzado kaj interfaco

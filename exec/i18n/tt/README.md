@@ -4,6 +4,10 @@ hio ber yadrolı sälätätü yadrosı. Ber OS potog ber bäyetämä tämgenä t
 
 Ул югары катламга өч нәрсә бирә: бурыч ясап уяту, соңгы вакыт буенча бурыч уяту, туктау чакыруларын төптән тышкы потокларга тапшыру. Тамамланган вакыйгалар чакыручының драйверы аша китерелә, шуңа күрә бер үк ядро җанлы платформа драйверларында да, чиста хәтерле детерминизм тикшерү аңлатмасында да эшли ала.
 
+## Перформанс бәяләү
+
+${ ./bench.md }
+
 ## Төп үзенчәлекләр
 
 - Бейсленгән шайлау санаучысы: 56 бай бурыч башы иялек иткән потоқта гади санак белән эшли, бары тик төп аша копияләнгән уятычы гына ерак санакка күчә; җирле уяту, копияләү һәм бүлү — барысы да гади укый-язу.
@@ -25,16 +29,16 @@ hio ber yadrolı sälätätü yadrosı. Ber OS potog ber bäyetämä tämgenä t
 | Файл                    | Эчтәлеге                                                                               |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Пакет дәрәҗәсендәге гомуми тасвирлама һәм ачык интерфейс чыгару.                       |
-| `src/task.rs`           | Бурыч башы, бейсленгән шайлау санаучысы, хәл җайланмасы һәм чыгу бурыч колланылмасы.   |
+| `src/task/`             | Задача башы, биаслы референция исәбе, халәт автоматы һәм чиста задача куелмасы.       |
 | `src/slab.rs`           | Här bäyetämä üläm klam täşläk slot käge, 16 KiB bet kisp-alu häm bet däräçäsen çağarış.  |
 | `src/tls.rs`            | Bäyetämä şırlı xälät ber dästäslängän slotı, xost eşçe şırlısı häm çirek-metal slot callback'ları.   |
 | `src/cold_mutex.rs`     | Sarı yul mutex: xost `Mutex` yäki çirek-metal ber baytlı spin-lock.      |
 | `src/portable.rs`       | Panik çığarış, referensia sanı aşıp-toru tuqtañ häm qire qaytu.             |
 | `src/waker.rs`          | Ике юллы уяту таблицасы, әйтелгән уятычы һәм төп аша билет килгәнләр сандыгы.          |
-| `src/queue.rs`          | Әзерлек әйләнә, артыкка чыгу зинҗиры, җәмәгать бюджеты һәм төп контексты.              |
-| `src/timer.rs`          | Вакыт тәгәрмәче, уйку һәм чикләүчәнлек асыллары, периодик таймер һәм кире алу хәкләре. |
+| `src/queue/`            | Әзер халка, агып чыгу сызыклы исәбе, кооператив бюджет һәм ядро контексты.             |
+| `src/timer/`            | Вакыт халкасы, укы һәм вакыт чыгу примитивлары, периодик таймер һәм кире алу хуклары.       |
 | `src/blocking.rs`       | Kerek bulğanda tözlä, buş bulğanda çığa torğan blok eşçe pool'ı (barı tik `std`).       |
-| `src/exec.rs`           | Башкару циклы, системаның сәгате һәм ябу тәртибе.                                      |
+| `src/exec/`             | Үтәүчеләп әйләнеше, система сәгате һәм ябу тәртибе.                   |
 | `src/join.rs`           | Бурыч бәйләнеш колланылмасы һәм нәтиҗә киңәюе.                                         |
 | `src/comb.rs`           | Nöl bölep-aluğana `join`, `try_join`, `select` häm `Either`. |
 | `src/error.rs`          | Бурыч бәхетсезлек сәбәпләре.                                                           |
@@ -235,3 +239,7 @@ Blok pool tuğlısıñan `std` feature astında. `BlockingPool` berençe `spawn`
 Һәр төп контекстының килгәнләр сандыгы иялек иткән потоң һәм контекст номеры белән бүленгән теркәлмә таблицага теркәлә, бурыч билетлары кире агынганда гына номер буенча җитештерүче колланылмасы алына. Килгәнләр сандыгы ябылганда гына теркәлмәдән алына, соң килгән билетлар җибәрүче урынында бүленә.
 
 `ExecError` täşläk qımçartıw, täşläk panik, igläç iä yuq häm igläç iä yağılğän ayrım itä; `std` astında `std::io::Error` itep, çirek-metalda `hio_trait::IoError` itep aylana, häm konkret säbebe başlanğıci sistem kod feldä kodlanә, şuna `JoinResultExt` tağın qımçartıw häm paniknı ayrap tota. `TaskWakeRef` 8 bayt nöl atomik qulnı saqlıy, `TaskHdr` 56 baytnı saqlıy, ikeñe compile-time `assert_size!` belän totaştpıla.
+
+## Перформанс бәяләве җентекле мәгълүматлары
+
+${ ./bench/detail.md }

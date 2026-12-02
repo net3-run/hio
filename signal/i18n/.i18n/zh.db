@@ -10762,3 +10762,83 @@ wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 QwCnUckDOOOdcpePvDC9LA | signal/recv_one | hio | 654.7 | tokio | 3,550.2 | 5.4 |
+$39r4a8K2hnxzTz8mTrGqyg
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+ArjDqZyKMlkkBdAe2p24ng | signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+3hwL-57Bx_CZKfSJrXD9oA | signal/recv_one | hio | 1,663.6 | tokio | 4,054.4 | 2.4 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+PO36XORcbpNbHziNNZ4Hsg | signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+XFpcAYIE2DDPfXpcNb6ZrQ | signal/recv_one | hio | 1,475.8 | tokio | 3,583.6 | 2.4 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+cjCOm70hAaqAZfYgseSY_g | signal/recv_one | hio | 1,637.8 | tokio | 3,968.7 | 2.4 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+z2ehdsZfOYYaWHqWdDuMxA | signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
+8iAaoXoBuWXMaMLAJApYQQ 事件反应器：epoll。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+yAKs8IKS8PnPaYcdbpsyuw | signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+2wgRfO-gVigG9JXI7Qg0bA | signal/recv_one | hio | 693.9 | tokio | 3,676.9 | 5.3 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+7dxyfvJgyyZR8DYlzOsCFw | signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |
+@bench/detail.md/en/39r4a8K2hnxzTz8mTrGqyg
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+ArjDqZyKMlkkBdAe2p24ng | signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+3hwL-57Bx_CZKfSJrXD9oA | signal/recv_one | hio | 1,663.6 | tokio | 4,054.4 | 2.4 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+PO36XORcbpNbHziNNZ4Hsg | signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+XFpcAYIE2DDPfXpcNb6ZrQ | signal/recv_one | hio | 1,475.8 | tokio | 3,583.6 | 2.4 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+cjCOm70hAaqAZfYgseSY_g | signal/recv_one | hio | 1,637.8 | tokio | 3,968.7 | 2.4 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+z2ehdsZfOYYaWHqWdDuMxA | signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
+8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+yAKs8IKS8PnPaYcdbpsyuw | signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+2wgRfO-gVigG9JXI7Qg0bA | signal/recv_one | hio | 693.9 | tokio | 3,676.9 | 5.3 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
+7dxyfvJgyyZR8DYlzOsCFw | signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |

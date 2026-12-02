@@ -396,6 +396,7 @@ Esimese puhvri kokku panekust peab esmalt kaitsja hoidma sümbooli, kui teise ko
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: nähtav pikkus, bloki suurus, tase ja pikkuse reguleerimine.
 - `as_slice` / `as_mut_slice` / `set_len`: nähtavad baidid ja `unsafe` pikkuse reguleerimine.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: täisbloki initializeerimata vaated ja esimese biti aadress, `len` lõiketa; headroom/tailroom säilitavad kutsumist, kui `len` on null, suudavad endiselt aindrida suvalist nihet ilma baasaadressi iseseisvalt vahemällu salvestamata.
+- `open_mut`: vajadusel nähtava pikkuse laiendamine `offset + need`-ini ja kirjutatava viilu tagastamine; täielikult inicialiseeritud blokkide korduva nullimise vältimine; kirjutamata lõppala vajadusel nullimine ainult siis, kui varem on mittainicialiseeritud vaate kaudu kirjutamine rikkunud kogu bloki semantiikat.
 - `freeze`: külmundab nähtavad baidid `LocalBuf`-iks, otsa asendatakse kohandatud vabastuskallbacki blokki pea; isegi kui kõik püüdi käepidemed vabastatakse, viimase vaate hävitamisel tagastatakse blokk õige leheküljeblokki püüdi, tühiväärtus antakse otse tagasi.
 - Implementeerib `IoBuf`, `IoBufMut` ja `SetLen`; sümbol `PooledRaw` hoiab kogu blokki.
 

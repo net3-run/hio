@@ -6,17 +6,17 @@ Hər icra çekirəyi müstəqil olaraq öz şəxsi hadisə dövrünü və yadda�
 
 ## Performans qiymətləndirməsi
 
-11 real cihaz native kompilyasiya olundu, `tokio`, `smol`, `compio`, `monoio` və müxtəlif kanal, növbə, bayt bufer kitabxanaları ilə eyni cihazda müqayisə olundu; Linux (x86_64, aarch64), macOS və Windows platformaları əhatə olunur, cəmi 103 müqayisəli ssenari mövcuddur. Bütün ssenarilər üçün həndəsi orta sürətlənmə əmsalı ×1.3-dür (1-dən böyük dəyər hio-nun daha sürətli olduğunu göstərir):
+11 fiziki maşında nativ kompilyasiya aparılıb, `tokio`, `smol`, `compio`, `monoio` və müxtəlif kanal, növbə, bayt buferi kitabxanaları ilə eyni maşında müqayisə olunub. Linux (x86_64, aarch64), macOS və Windows əhatə olunub, ümumilikdə 103 müqayisə oluna bilən ssenari mövcuddur. Bütün ssenarilər üzrə sürətlənmə əmsalının həndəsi ortası ×1.4-dir (1-dən böyük olması hio-nun daha sürətli olduğunu bildirir):
 
 | Platform | Cihaz sayı | Həndəsi orta sürətlənmə əmsalı |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinxron primitivlər (×6.6), domen adının həlli (×4.4), zamanlayıcılar (×3.5), siqnal (×3) və tapşırıq törədilməsi (×2.7) liderlik edir; kanallar (×0.8), şəbəkə kiçik paket ekosu və slot cədvəli (×0.6) hələ geri qalır. İyhamiyyələr [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)-da qeyd olunub. Kateqoriyaya görə ümumiyyət, ssenariyə görə müqayisə və cihaz üzrə detallar [test hesabatında](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) təqdim olunub.
+Sinxronizasiya primitivləri (×6.6), domen adlarının həlli (×4.5), taymerlər (×3.7), siqnallar (×3.1) və tapşırıqların yaradılması (×2.8) üzrə öndədir; kanallar (×0.9), şəbəkə (×0.9), sorğu klienti (×0.8) və slot cədvəli (×0.6) üzrə isə hələ də geridə qalır. Təkmilləşdiriləcək məqamlar [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) siyahısında qeyd olunub. Kateqoriyalar üzrə yekunlar, hər ssenari üzrə müqayisələr və ayrı-ayrı maşınlar üzrə təfərrüatlar [qiymətləndirmə hesabatında](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) verilib.
 
 ## Əsas xüsusiyyətlər
 

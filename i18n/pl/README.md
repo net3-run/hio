@@ -6,17 +6,17 @@ Każde jądro wykonawcze niezależnie uruchamia prywatną pętlę zdarzeń i pul
 
 ## Ocena wydajności
 
-11 maszyn fizycznych, kompilacja natywna; porównania na tej samej maszynie z `tokio`, `smol`, `compio`, `monoio` oraz różnymi bibliotekami kanałów, kolejków i buforów bajtów, obejmujące Linux (x86_64, aarch64), macOS i Windows — łącznie 103 scenariusze porównawcze. Geometryczna średnia przyspieszenia dla wszystkich scenariuszy wynosi ×1,3 (wartość większa niż 1 oznacza, że hio jest szybsze):
+Na 11 rzeczywistych maszynach wykonano kompilację natywną i porównano na tej samej maszynie wyniki z `tokio`, `smol`, `compio`, `monoio` oraz różnymi bibliotekami kanałów, kolejków i buforów bajtów. Zakres obejmuje Linux (x86_64, aarch64), macOS i Windows – łącznie 103 porównywalnych scenariuszy. Średnia geometryczna wskaźnika przyspieszenia dla wszystkich scenariuszy wynosi ×1.4 (wartość > 1 oznacza, że hio jest szybsze):
 
 | Platforma | Liczba hostów | Geometryczna średnia przyspieszenia |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Prymitywy synchronizacji (×6,6), rozwiązywanie nazw domen (×4,4), timery (×3,5), sygnały (×3) i rozdział zadań (×2,7) prowadzą; kanały (×0,8), echa małych pakietów sieciowych i tabele slotów (×0,6) wciąż są w tyle — pozycje do poprawy odnotowano w [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Podsumowanie kategoryczne, porównania scenariusz po scenariuszu i szczegóły per maszynę znajdują się w [raporcie z testów](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Prymitywy synchronizacji (×6.6), rozwiązywanie nazw domen (×4.5), zegary (×3.7), sygnały (×3.1) i tworzenie zadań (×2.8) prowadzą; kanały (×0.9), sieci (×0.9), klient żądań (×0.8) i tabele slotów (×0.6) nadal zalegają – ulepszenia odnotowano w [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Podsumowanie wg kategorii, porównanie scenariusz po scenariuszu oraz szczegółowe dane dla każdej maszyny: [raport z testów](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kluczowe cechy
 

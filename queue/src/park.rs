@@ -185,11 +185,10 @@ impl Doorbell {
   /// producer pays no StoreLoad fence on this hot path.
   #[inline]
   pub fn ring(&self) {
-    // Hot path: a running worker needs no syscall, and the relaxed load plus the
-    // light barrier make the sleep check cost a load instead of an unconditional
-    // `AcqRel` swap. The barrier pairs with the heavy barrier in [`Self::arm`].
-    barrier::light_barrier();
-    if self.0.0.load(Ordering::Relaxed) != BELL_SLEEPING {
+    // Hot path: a running worker needs no syscall, and `light_probe_u32` pairs
+    // with `STLR`/`heavy_barrier` in [`Self::arm`] (using `LDAR` on `+rcpc` ARM64
+    // behind the queue's `Release` publish to skip `dmb ish`).
+    if barrier::light_probe_u32(&self.0.0) != BELL_SLEEPING {
       return;
     }
     if self.0.0.swap(BELL_AWAKE, Ordering::AcqRel) == BELL_SLEEPING {

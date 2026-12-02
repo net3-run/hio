@@ -4,6 +4,10 @@ Jedro jedrnega razporejanja v hio. En operacijski sistemski nit izključno zased
 
 Zgornji plasti ponuja tri stvari: ustvarjanje in budenje nalog, budenje nalog po roku in posredovanje blokirajočih klicev nitim zunaj jedra. Dogodki dokončanja vstopijo iz gonila kličočega, zato isto jedro teče tako na gonilih pravih platform kot na backendih za deterministična testiranja v spominu.
 
+## Ocena zmogljivosti
+
+${ ./bench.md }
+
 ## Glavne lastnosti
 
 - Pristransko referenčno štetje: glava naloge velikosti 56 B na lastniški niti uporablja navaden števec; le razmnoženi buditelji, ki prečkajo jedra, uporabljajo oddaljeni števec; lokalno budenje, razmnoževanje in sproščanje so navadni branji in pisanji.
@@ -25,16 +29,16 @@ Zgornji plasti ponuja tri stvari: ustvarjanje in budenje nalog, budenje nalog po
 | Datoteka                | Vsebina                                                                                                          |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Pregled nivoja paketa in izvoz javnih vmesnikov.                                                                 |
-| `src/task.rs`           | Glava naloge, pristransko referenčno štetje, stanjski avtomat in surov ročaj naloge.                             |
+| `src/task/`             | Glave nalog, pristransko referenčno števljanje, končni avtomat in surovi ročki nalog.       |
 | `src/slab.rs`           | Predpomnjenje velikostnih razredov nalog v slotih po jedrih, 16-KiB stranicirano rezanje v bloke in povrnitev na ravni strani.  |
 | `src/tls.rs`            | Enoten jedrni lokalni slot za stanje, lokalni nit gostitelja in povratni klici za slot na goli plošci.   |
 | `src/cold_mutex.rs`     | Ključavnica hladne poti: gostiteljski `Mutex` ali enobytna vrteča ključavnica na goli plošci.      |
 | `src/portable.rs`       | Konvergenca panike, končanje ob prelomu štetja referenc in umik s predajo.             |
 | `src/waker.rs`          | Dvostranski mizi budenja, posojeni buditelj in prekjedrski listkovni prejemni predal.                            |
-| `src/queue.rs`          | Pripravljalni prstan, prelivna veriga, sodelovalni proračun in jedrski kontekst.                                 |
-| `src/timer.rs`          | Časovno kolo, primitive za spanje in časovno omejitev, periodično časovno merjenje in kljuka za ponovno uporabo. |
+| `src/queue/`            | Kolobar pripravljenosti, veržen seznam pretoka, kooperativni proračun in jedrni kontekst.             |
+| `src/timer/`            | Kolo časovalca, primitivi za spanje in časovne omejitve, periodični časovniki in kljuki za prevzem.       |
 | `src/blocking.rs`       | Blokirajoči povrtinec nitij po potrebi, samodejno odstopanje ob praznem čakanju (samo `std`).       |
-| `src/exec.rs`           | Klicna zanka izvajalca, sistemski časovnik in vrstni red zapiranja.                                              |
+| `src/exec/`             | Zanka izvajalca, sistemski časovnik in zaporedje izklopa.                   |
 | `src/join.rs`           | Ročaj za združevanje nalog in razširitve rezultata.                                                              |
 | `src/comb.rs`           | `join`, `try_join`, `select` in `Either` brez dodeljevanja. |
 | `src/error.rs`          | Razlogi za neuspeh nalog.                                                                                        |
@@ -235,3 +239,7 @@ Blokirajoči povrtinec v celoti leži pod lastnostjo `std`. `BlockingPool` prvi 
 Prejemni predal vsakega jedrskega konteksta se v registerku fragmentov prijavi po lastniški niti in številki konteksta; nalog po številki najde proizvajalski ročaj šele, ko se listek vrne. Prejemni predal se odjavi šele ob zapiranju; zamudni listki pošiljatelj sprosti na mestu.
 
 `ExecError` loči preklic naloge, paniko naloge, manjkajoč izvajalec in zaprt izvajalec; pod `std` se pretvori v `std::io::Error`, na goli plošci pa v `hio_trait::IoError`, s konkretnim vzrokom, kodiranim v polju izvirnega sistema kode; `JoinResultExt` zato še vedno loči preklic od panike. `TaskWakeRef` ostane 8-bytna ročaj brez atomskih ukazov, `TaskHdr` ostane 56-bytna; oboje pritrdi `assert_size!` v času prevajanja.
+
+## Podrobnosti o oceni zmogljivosti
+
+${ ./bench/detail.md }

@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-باکئەندی کایۆسی دیاریکراوی hio، بۆ خولگەی ڕووداوی یەکناوک تێخستنی هەڵەی دووبارە بەرهەمهێنراو، سیستەمی فایل و تۆڕی تەواو لە بیرگە، و کاتژمێرێکی بە دەستی پێشکەوتوو دابین دەکات. ئەو پێشکەشکردن، تەواوبوون، هەڵوەشاندنەوە و کۆکردنەوەی کردارە تەواوبووەکان لە هەمان خولی تاقیکردنەوەدا دادەنێت، بۆ ئەوەی ڕێگاکانی کۆپی سفر، بەکرێدانی بەفەر و کۆکردنەوەی لاپەڕە بەبێ ناوکێکی ڕاستەقینە چەندین جار بپشکنرێن.
+پشتیوانی ڕەوتی دیتەرمینیستی هەیۆ، کە بۆ لووپ ڕووداوی تەنیشتێکی تاکە خزمەتگوزاری تێخستنی خراپی دووبارە-دەکرێوە، سیستەمی فایل و تۆڕی بەیاری-تەنها، و کاتژمێری بەدەست خستنەڕێدراو دابمەنێت. ئەمە پەسەندکردن، تەواوبوون، هەڵوەشاندنەوە و گەڕاندنەوەی کردارەکانی جۆری-تەواوبوون لە لووپ تاقیکردنەوەیەکدا یەکدەخاتەوە، کە ڕێڕەوەکانی سەفەر-بێ-کۆپی، قەرزی بفر و گەڕاندنەوەی پەنجا بێ کێرانی ڕاستەقینە ڕووکار بکرێن.
+
+## ڕاپۆرتی کارایی
+
+${ ./bench.md }
 
 ## تایبەتمەندییە سەرەکییەکان
 
 - تێخستنی هەڵە بۆ یەک ناوک: هەموو کردارەکان لەسەر شۆفێری هەمان تێم ڕیز دەکرێن، بەپێی تۆو تێخستنی تەواوبوونی ناڕێز، گواستنەوەی کورت، پڕبوونەوەی بەفەری بەڕێوەبردراو و تەواوبوونی درەنگ دەکات.
 - خشتەی سلۆتی لاپەڕەدار: `PagedSlab` بە لاپەڕەی 4KB 64 سلۆتی لەکاردا دەگرێت؛ لاپەڕە تەواو بەتاڵەکان بەپێی ئاستی ئاوڕێژی جووڵەی نموودەری خشتەکە لە کۆکردنەوەی خولی یان کۆکردنەوەی بە دەستدا ئازاد دەکرێن؛ کۆکردنەوە `gen_floor` بەرز دەکاتەوە، تەواوبوونی درەنگ بە سلۆتی دووبارە بەکارهاتوو ناگات.
-- کۆپی سفری دووقۆناغی: `tcp_send_zc` سەرەتا تەواوبوونێک بە `MORE` وەردەگرێت، بەفەرەکە هێشتا لەلای ناوکەوە دەگیرێت، پاشان `NOTIF` تەنها ئەرکەکە لە خەو هەڵدەدەسێنێت و هەمان پارچە دەگەڕێنێتەوە؛ کاتێک ئەرکەکە فڕێ دەدرێت، تۆکنی `ManuallyDrop` خاوەندارێتی لە سلۆتەکەدا جێدەهێڵێت و تەنها کاتێک ئاگادارکردنەوە دەگات ئازاد دەکرێت.
-- باکئەندی تەواو لە بیرگە: `MockFs` درەختەڕێ و ناوەڕۆکی فایلەکان هەڵدەگرێت، `MockNet` بە ئەڵقەی بایت خاڵەکانی کۆتایی ستریم بەیەک دەبەستێتەوە؛ داتاگرامەکان پشتیگیری ناردن/وەرگرتنی کۆمەڵە، ئۆفلۆدکردنی بەشەکان و بیتی ئاگادارکردنەوەی ڕوونی خرتەبوون دەکەن.
+- سەفەر-بێ-کۆپی دوو قۆناغی: `tcp_send_zc` سەرەتا تەواوبوونێکی لەگەڵ `MORE` وەردەگرێت، ناوچەی بفر هێشتا لەلایەن کێرانەوە هەڵگیراوە، پاشان `NOTIF` کاردەگرێتەوە و هەمان بۆشایی دەگەڕێنێتەوە؛ کاتێک کار فەقەندرا بێت، تووکنی `hio_slab::RawGuard` سەردەمی مەلکەیی بەدەم ڕاودا دێت، و تەنیا کاتێک ئاگاداری گەیشت دەرهەڵدەردرێت.
+- هاوبەشیی تێچوون: `cap()` تەنیا توانای جێبەجێکردنی ڕاستەقینەی ڕادەگێڕێت، تۆڕی بەیاری دێسکریپتۆری TLSی کێران نییە، بۆیە `ktls` هەڵەیە.
+- پشتیوانی بەیاری-تەنها: `MockFs` دارە ڕاکاوەکان و ناوەڕۆکی فایلەکان هەڵدەگرێت، `MockNet` بە خولگەنی بەیت سەرەتای ڕووبار دەبەستێتەوە، پاکێجی داتامەسەرگوزار پشتگیری ناردن/وەرگرتنی کۆمەڵەیی، بارگەڕانی بەشەیی، ناردنی پەیوەست ( `udp_send_connected`/`try_send_connected`), TTL و بیتی ئاگاداری تێکڕای ڕەوایی ڕادەکەوێت.
 - ئینجیکشنی سیگناڵی دۆخی تێکیاری: `SignalState` بە لیستی ئازادی سلاتەکان گەڕانی `MockSignal` بەڕێوەدەبات، `inject_signal` و `inject_signal_err` بەپێی بەیت مەیپی سیگناڵ گەیاندن و هەڵەکان لۆکە دەکەن، لە نێو `await` ی پێشکەوتوودا هیچ ڕووداوەک لەدەست ناچێت، بەبێ پێویستی بە هەڵوێستی سیستەم و ڕێنووسە ڕەسەنەکان.
 - کاتژمێری بە دەست: `MockClock` کاتی سیستەمی کارپێکەر ناخوێنێتەوە، لە لایەن خولی تاقیکردنەوە بە هەنگاوەوە پێش دەخرێت، و شۆفێرەکە هەر هەنگاوێک بە جێگیری یەک میلیچرکە پێش دەچێت.
 - تۆوی دووبارە بەرهەمهێنراو: هەمان تۆوی `ChaosCfg` هەمان زنجیرەی هەڵە بەرهەم دەهێنێت؛ گۆڕانکارییەکانی ژمێرەر و لاپەڕەکانی سلۆت دەتوانرێن هەنگاو بە هەنگاو بەراورد بکرێن.
@@ -19,23 +22,22 @@
 | فایل                     | ناوەڕۆک                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | هەناردەی مۆدیولەکان؛ هەموو ڕووکارە گشتییەکان لە ڕەگی پاکێجەوە هاوردە دەکرێن.                            |
-| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `MOCK_ENOBUFS_MSG`، `is_enobufs` و ستریمی هەڕەمەکی.                            |
+| `src/chaos.rs`           | `ChaosCfg`، `ChaosStat`، `is_enobufs` و ڕەوتی هەڵبژاردە.                              |
 | `src/clock.rs`           | `MockClock` و ژمارەی جێگیری نانۆچرکە بۆ هەر میلیچرکەیەک.                                                |
 | `src/wake.rs`            | `MockWake`، تۆمارکردنی هەڵبەزاندنی ناوخۆیی تێم و ژمارەی شۆفێر.                                          |
 | `src/signal.rs`          | `SignalState`، `MockSignal` و لیستی ئازادی سلاتی سیگناڵ.                                |
 | `src/topo.rs`            | `MockTopo` و ڕێکخستنی جێگیری 12 پرۆسێسەر.                                                               |
 | `src/fs.rs`              | `MockFs` درەختەڕێی تەواو لە بیرگە و دەسکێشی `MockFile`.                                                 |
 | `src/net.rs`             | `MockNet`، `MockBufPool`، `MockManagedBuf`، `MockSock` و `MockUnboundSock`.                             |
-| `src/driver.rs`          | `MockDriver`، `MockPlatform`، ڕیزەکەی کردارەکان و ئەرکە ئاسینکرۆنییە جیاوازەکان.                        |
+| `src/driver/`            | `MockDriver`، `MockPlatform`، ڕیزبەندی کردار و کارەکانی نا-هەمیشەیی.                        |
 | `examples/mock_chaos.rs` | نمایشێکی تەواو: تۆپۆلۆژی، کۆپی سفر، هەڵوەشاندنەوە، فایل، بەفەری بەکرێدراو، کۆکردنەوەی لاپەڕە و کاتژمێر. |
 
 ## بەکارهێنان و ڕووکار
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! خستنەڕێی پشتیوانی ڕەوتی دیتەرمینیستی لەسەر تەنیشتێکی تاکە: گەڕان بەدوای توپۆلۆژیای مۆک، ناردنی سەفەر-بێ-کۆپی دوو قۆناغی،
+//! هەڵوەشاندنەوەی future کاتێک کێران هێشتا بفری هەڵگرتووە، گەڕاندنەوەی فایلی مۆک بە شێوەی ڕووبار بۆ سوکێتی مۆک،
+//! قەرزی بفری وەرگیرانی ڕێکخراو و بچووککردنەوەی پەنجای ڕاوی 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// سەرچاوەی ڕەوتی خراپی دووبارە-دەکرێوە.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// بارخەری نمایشی سەفەر-بێ-کۆپی.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// بارخەری نووسین بۆ فایلی مۆک.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// بارخەری گەیاندن بۆ وەرگیرانی ڕێکخراو.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ژمارەی نەینۆچرەکی میلیچرەکی مۆک.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// ژمارەی ڕاوە پەسەندکراوەکان لە نمایشی بچووککردنەوەی پەنجای، زۆرتر لە دوو پەنجای 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// ڕێوکاری `fut` لە نێوان هەنگاوەکانی لووپەوە، تا تەواوبوون.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// هەڵگرتنی توپۆلۆژیای 12 CPU، دوو گەڕ، و یەک دانانی تەنیشت.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// جێبەجێکردنی ناردنی سەفەر-بێ-کۆپی دوو قۆناغی و گەڕاندنەوەی هەمان بفر.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // قۆناغی یەکەم: کێران `MORE` ناردە و بفر دەپارێزێت.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // قۆناغی دووەم: `NOTIF` future ڕادەگرێتەوە و هەمان بفر دەگەڕێنێتەوە.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// فەقاندنی futureی سەفەر-بێ-کۆپی کاتێک کێران هێشتا بفری هەڵگرتووە.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future لاوا بووە، بەڵام ڕاو هێشتا بفری هەڵگرتووە.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// نووسینی فایلی مۆک، پاشەوێنکردنی بۆشایی و گەیاندنی بە شێوەی ڕووبار بۆ سوکێتی مۆک.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// قەرزی بفری وەرگیرانی ڕێکخراو و ڕەزامەندیی بە تەنەناوکی تێخراو.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// پڕکردنەوەی هەندێک پەنجای ڕاو، و دواتر گەڕاندنەوەی پەنجای بەتاڵ بۆ دابەشکەر.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // چاوەڕوانی گەیشتنی تەواوبوونی دواکەوتووی پەنجای گەڕاو و فەقاندنی.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// خوێندنەوەی دوو کاتژمێر و بەدەست خستنەڕێی کاتی ڕەوانە.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// هەڵگرتنی ژمارەگرەکانی کۆکراوەکانی ئەنجینی ڕەوت.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-بروانەمەی تەواوی بەکارهێنراو لە [examples/mock_chaos.rs](../../examples/mock_chaos.rs) ببینە.
+نمایشی تەواو و جێبەجێکراو لە [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) دەبینرێت.
 
 ## ڕووکار
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: سنەپشۆتی ژمێرەرەکان دەگەڕێنێتەوە.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: ژمارەی سلۆتەکانی لەکاردا، ژمارەی لاپەڕەکانی 4KB، خاڵی دەستپێکی نەوە و ژمارەی کۆی لاپەڕە کۆکراوەکان.
 - `tcp_pair` / `uds_pair`: جووتێک خاڵی کۆتایی ستریمی پەیوەندیکراویان دروست دەکات.
-- `set_direct_supported`: هەڵدەبژێرێت کە ئایا کردنەوەی بێ بەفەر پەسەند بکات.
+- `set_direct_io`: هەڵبژاردنی قەرزی بۆکردنێکی بێ-بفر.
 - `take_wake_cnt` / `take_wake_record`: تۆمارەکانی هەڵبەزاندنی ناوخۆیی دەخوێننەوە و سفر دەکەنەوە؛ دووەمیان هەروەها ئەو ناوکە سەرچاوەیە دەگەڕێنێتەوە کە دوایین جار لەسەر تێمی خاوەن لە ڕێگەی `wake_from_core` تۆمار کراوە.
 - `Clock` جێبەجێ دەکات: `now_ns` بۆ کاتژمێری هاوشێوەکراو دەگوازرێتەوە.
-- `IoDriver` جێبەجێ دەکات: `flush_submit` ڕیزەکی کۆگاکرا دەگوازێتەوە، `submit_wait` هەنگاوێک پێش دەخات، `reclaim_idle` دەستبەجێ لاپەڕە ئیجلەکان کۆدەکاتەوە، `local_wake` دەسکێشی هەڵبەزاندنێک دەگەڕێنێتەوە کە ئاماژە بۆ ئەم خولەیە دەکات.
+- جێبەجێکردنی `IoDriver`: `flush_submit` ڕیزبەندیی ناوەڕاستی دەکاڵێتەوە، `submit_wait` تەنیا هەنگایەکی ڕەسمی دەپشێرنەوە و `timeout` دەهێڵێتەوە، `reclaim_idle` سەعاتیانە پەنجای بەتاڵ دەگەڕێنێتەوە، `local_wake` دەستەی ڕادەگرتنی لووپی ئەمە دەگەڕێنێتەوە. مۆک تەنیشتی ڕاستەقینە نەپارک دەکات: دۆخی تۆڕ و فایل هەموو لە تەنیشتی خاوەنەوەیە، نێوان دوو هەنگا سەرچاوەی دەرەکی نییە کە کار تەواو بکات؛ ڕادەگرتنی دوور تەنیا `unpark`ی تەنیشتی خاوەن دەکات، پارکی ڕاستەقینە پێویستە بۆ بینین. ڕاوەستاندنی ڕاستەقینە هەروەها دیتەرمینیستی تێدەشکێنێت و Miri ناتوانێت بپشکێنێت، بۆیە مانای چاوەڕوانی پێویستە کە ناوازەر تەواوبوون ڕێوکار بکات و دووبارە بپشێڕێتەوە، و ناکرێت بە مانای ڕاوەستاندنی `submit_wait`ی کێران بیگەڕێنیتەوە.
 - هەروەها `NetDriver`، `TcpDriver`، `UdpDriver`، `UdsDriver`، `SendFileDriver` و `FsDriver` جێبەجێ دەکات، و داواکارییەکانی فایل و سۆکێت لە هەمان لیستی لەکاردا ڕیز دەکات.
 
 ### ڕێکخستنی کایۆس و ژمارتن
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: ڕێکخستنی زۆر بەهێز، ناڕێزی 40%، گواستنەوەی کورت 35%، سنووری گواستنەوەی کورت 64 بایت، پڕبوونەوە 15%، دواکەوتنی ئاگادارکردنەوە 3 تاک، درەنگ 30%، کۆکردنەوە هەر 16 تاکێک.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: هەر یەکێک بە یەکەوە خانەی هاوتای خۆی دەگۆڕێت.
 
-`ChaosStat` ژمێرەرەکان هەڵدەگرێت: `submit_cnt` ژمارەی پێشکەشکردن، `complete_cnt` ژمارەی تەواوبوون، `reorder_cnt` ژمارەی ناڕێزی، `short_io_cnt` ژمارەی گواستنەوەی کورت، `enobufs_cnt` ژمارەی پڕبوونەوە (پڕبوونەوەی کۆگە و پڕبوونەوەی تێخستە هەردووکیان دەگرێتەوە)، `zc_more_cnt` ژمارەی یەکەم تەواوبوونەکان کە `MORE` لەگەڵە، `zc_notif_cnt` ژمارەی تەواوبوونی ئاگادارکردنەوە، `cancel_cnt` ژمارەی ئەرکە لەکارەکانی فڕێدراو، `orphan_drop_cnt` ژمارەی سلۆتە هەتیوەکانی ئازادکراو (سلۆتە هەتیوەکانی ئازادکراو لە کاتی تەواوبوون و خاڵە کۆتاییە نەگیراوەکانی ئازادکراو لە کاتی لەناوچوون هەردووکیان دەگرێتەوە)، `stale_cqe_injected_cnt` ژمارەی تەواوبوونی درەنگی تێخراو، `stale_cqe_ignored_cnt` ژمارەی تەواوبوونی درەنگی فڕێدراو، `reclaim_page_cnt` ژمارەی لاپەڕە کۆکراوەکان.
+`ChaosStat` ژمارەگرەکان هەڵدەگرێت: `submit_cnt` ژمارەی پەسەندکردن، `complete_cnt` ژمارەی تەواوبوون، `reorder_cnt` ژمارەی نەڕیزبەندی، `short_io_cnt` ژمارەی گواستنەوەی کورت، `enobufs_cnt` ژمارەی تەنەناوی (تەنەناوی پۆڵ و تەنەناوی تێخراو هەردووکیان دەکرێتە ژوور)، `zc_more_cnt` ژمارەی یەکەم تەواوبوونی لەگەڵ `MORE`، `zc_notif_cnt` ژمارەی تەواوبوونی ئاگاداری، `cancel_cnt` ژمارەی کارەکانی هەڵوەشێنراوە لەسەر ڕێ، `orphan_drop_cnt` ژمارەی ڕاوی ئام-دایکەی هەڵوەشێنراو (ڕاوی ئام-دایکەی تەواوبووندا هەڵوەشێنراو و سەرەتای نە-ڕەسمیکراوی هەڵوەشێنراو لە هەر تەنیشتێک هەردووکیان دەکرێتە ژوور)، `stale_cqe_injected_cnt` ژمارەی تەواوبوونی دواکەوتووی تێخراو، `stale_cqe_ignored_cnt` ژمارەی تەواوبوونی دواکەوتووی فەقەندراو، `reclaim_page_cnt` ژمارەی پەنجای گەڕاو.
 
-`MOCK_ENOBUFS_MSG` ئەو نامەی هەڵەیە کە لە کاتی تێخستنی پڕبوونەوە هەڵدەگیرێت؛ `is_enobufs` بڕیار دەدات کە ئایا هەڵەکە ئەو تێخستەیە، مەرجەکە `OutOfMemory`ە و نامەکە `ENOBUFS` لەخۆدەگرێت.
+`is_enobufs` دەمێنێتەوە کە هەڵە تەنەناوی تێخراوە یان نە: جۆری `OutOfMemory`، و کۆدی سیستەم تەواو یەکسان لە نیشانەی تێخستنی `105`. ژمارەی هەڵە دابەشی سەرۆکی نییە، تەنەناوی پۆڵ و تەنەناوی تێخراو هەمان هەڵە دەگەڕێننەوە.
 
 ### تۆپۆلۆژی
 
@@ -429,7 +431,7 @@ fn main() {
 - کارەکانی پەرگە دروستکردن، دروستکردنی دووبارە، سڕینەوەی فایل، سڕینەوەی پەرگەی بەتاڵ، ناوگۆڕین، هاوکاتکردنی پەرگە و لیستکردن دەگرێتەوە؛ پەرگەی ڕەگ ناتوانرێت بسڕدرێتەوە یان ناوەکەی بگۆڕدرێت، ناوگۆڕین ناتوانێت پەرگەیەک بخاتە ناو ژێرپەرگەی خۆیەوە.
 - حاڵەتەکانی وەک ڕێچکە نەبێت UTF-8ی دروست، مەودایەک بەستەری ناونیشان تێپەڕ بکات، پەرگە بەتاڵ نەبێت و هتد، بۆ `io::ErrorKind`ی هاوتای خۆی کێشرێنرێت.
 
-جۆری پەیوەندیداری `File`ی `FsDriver` بریتییە لە `MockFile`؛ میتۆدەکان بریتین لە `direct_supported`، `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، و هەروەها `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+ژۆری پەیوەست `File`ی `FsDriver` بۆ `MockFile`ە، مەترۆدەکان دەکەوێن `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، و هەروەها `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
 
 `send_file_raw`ی `SendFileDriver` ناوچەی دیاریکراو لە فایلێکی هاوشێوەکراو دەخوێنێتەوە و دەینووسێتە خاڵی کۆتایی ستریم، ژمارەی بایتی ڕاستەقینە دەگەڕێنێتەوە.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` لە لایەن `NetDriver::buf_pool_new` دروست دەکرێت و ژمارەیەکی جێگیری پارچەی سفر-ئەزاکردوو هەڵدەگرێت.
 
 - `total_cap` / `buf_len` / `free_cnt`: کۆی پارچەکان، ژمارەی بایت بۆ هەر پارچەیەک و ژمارەی ئێستای پارچە ئازادەکان.
-- وەرگرتنی پارچە شکست دەهێنێت `ENOBUFS` ڕادەگەیەنێت؛ تێخستنی پڕبوونەوەیش بۆ هەمان هەڵە دەڕوات.
+- ناکامی وەرگرتنی بۆشایی `ENOBUFS` ڕادەگەێنێت، تەنەناوی تێخراو هەمان هەڵە دەگات؛ `buf_acquire` و ڕێڕەوی وەرگیرانی ڕێکخراوی هەموو ژمارەی تێخستنی یەکەم بەشدارن، بۆیە تەنەناوی پۆڵی وەرگرتنی UDPی ڕێکخراو لە مۆکدا هەروەها دیارە.
 - `MockManagedBuf` پارچەیەکی بەکرێدراوە: `as_slice` پێشگری ئەزاکراو دەدات، `cap` توانای هەموو پارچەکە دەدات؛ `Deref`، `AsRef`، `Debug`، `IoBuf`، `IoBufMut` و `SetLen` جێبەجێ دەکات؛ لە کاتی لەناوچوون پارچەەکە دەگەڕێنێتەوە بۆ کۆگە.
 
-`MockSock` دەسکێشی سۆکێتێکە کە لەسەر شۆفێر تۆمار کراوە. `MockUnboundSock` دەسکێشی سۆکێتێکە کە شۆفێر کردوویەتیەوە بەڵام هێشتا بە خولی ڕووداوەکان نەدراوە؛ `sock_adopt` شۆفێر و تێمی خاوەن پشکنین دەکات، دەسکێشی نامۆ `Unsupported` ڕادەگەیەنێت؛ دەسکێشە پەسەندکراوە بەڵام نەگیراوەکان لە کاتی لەناوچوون لەسەر تێمی خاوەن تۆمار دەکرێن و شۆفێر لە هەنگاوی داهاتوودا خاڵی کۆتایی ئازاد دەکات.
+`MockSock` دەستی سوکێتی تۆمارکراو لەسەر ڕەوانەیە. `MockUnboundSock` دەستێکە کە ڕەوانە کراوەتەوە بەڵام هێشتا نەدراوەتە لووپ ڕووداو؛ `sock_adopt` ڕەوانە و تەنیشتی خاوەن دەپشکێنێت، دەستی بیانی `Unsupported` ڕادەگەێنێت؛ دەستی قبوڵکراو بەڵام ڕەسمیکرنەکراو هەر لەم تەنیشتە یان تەنیشتێکی تر لە کاتی شیکردنەوەدا، ژمارەی سەرەتای لە ڕیزبەندیی هاوبەشی هەڵوەشاندنی ڕەوانە دەنووسێت، کە ڕەوانەی هەنگای داهاتووی هەڵدەشکێنێت، لەگەڵ ڕێککەوتنی `Send` و سەردەمی مەلکەیی هێڵیی `UnboundSock` یەکدەکەوێت.
 
 `NetDriver` میتۆدەکانی `sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new` و `sock_close`ی هەیە؛ دوو میتۆدی وەرگرتنی سۆکێت لە کتێبخانەی ستاندارد `Unsupported` دەگەڕێننەوە.
 
 `TcpDriver` ڕووپۆشی `tcp_bind`، `tcp_listen`، `tcp_local_addr`، `tcp_peer_addr`، `tcp_set_nodelay`، `tcp_accept_unbound`، `tcp_connect`، `tcp_connect_with`، `tcp_recv`، `tcp_recv_managed`، `tcp_recv_vec`، `tcp_send`، `tcp_send_zc`، `tcp_send_vec` و `tcp_shutdown` دەکات؛ `tcp_connect_with` سەرەتا پەیوەندی دەکات و پاشان بەفەرەکە دەنێرێت.
 
-`UdpDriver` ڕووپۆشی `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch` و `udp_send_gso` دەکات، هەروەها `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch` و `try_send_gso`ی نا-بلۆککەر هەیە. بارێکی بەشی بنەڕەتی 1472 بایتە؛ پۆرتە کاتییەکانی داتاگرام لە 50000ەوە دابەش دەکرێن.
+`UdpDriver` لەسەر `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `udp_recv_from`، `udp_recv_meta_from`، `udp_recv_batch`، `udp_send_to`، `udp_send_connected`، `udp_send_batch` و `udp_send_gso` دەکاتەوە، هەروەها `try_recv_from`، `try_send_to`، `try_send_connected`، `try_recv_batch`، `try_send_batch` و `try_send_gso` کە ڕاوەستاندنی نییە. `udp_recv_meta_from` و ڕێڕەوی کۆمەڵەیی هەمان ئەدای ڕەسەن ڕادەگەێنن: `len` لەگەڵ ڕێژەی بفری وەرگرتن نایەتە ئاما، `truncated` نیشانەی گرتنی پاکێجە، قەبارەی بەش و بیتی ECN بە شێوەی ڕەسەن پارێزراو؛ `udp_recv_managed_from`ی دیمەسکڕی بە `buf_acquire` بۆشایی دەگرێت، و تەنەناوی تێخستنی هەمان ئەوەی دیکەی وەرگیرانی ڕێکخراو دەشکێنێت. بارخەری بەشەیی دیمەسکڕی 1472 بەیتە، پۆرتی پەسەندی پاکێج لە 50000 دەستپێدەکات.
 
 `UdsDriver` ڕووپۆشی `uds_bind`، `uds_listen`، `uds_accept_unbound`، `uds_connect`، `uds_recv`، `uds_send` و `uds_shutdown` دەکات؛ خشتەی گوێگرتنی ڕێچکە دڵنیای دەداتەوە کە هەمان ڕێچکە تەنها جارێک بەستراوە؛ ناونیشانی خۆجێی بە ناونیشانی دیاری نەکراو نیشان دەدرێت.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` و `ExtChaosStat`: بە جیا جیا ئینجیکشنی تێپەرینی گەڕانی دەرە (`watch_overflow_pct`)، شێری (`watch_reorder_pct`)، تێکەڵاوی قۆناغی بەیت (`lock_conflict_pct`)، سەماوی قەبارەی هاندڵی UDS (`handle_quota_cap`) و قوتی کردن لەسەر پەیامی کۆنترۆڵ (`cmsg_trunc_pct`).
 - پەیوەندی ڕووماوە: `WatchDriver`، `MountWatchDriver`، `FsExtDriver` (inode، هێرلینک، سۆفتلینک، قۆناغی مەودا، پەڕەکات و خوێندنەوە/نووسینی ڤێکتۆر)، `FsBulkDirDriver`، `NetExtDriver`، `UdsHandlePassDriver`، `ShmDriver`، `ProcSpawnDriver` و `TtyDriver`، هەموو بە یەک کۆر بەبێ هەڵوێستی سیستەم بەڕێوەدەن و لەگەڵ پشکنینی هەڵبژاردەی Miri ڕێکەوتن.
+
+## وردەکاریی ڕاپۆرتی کارایی
+
+${ ./bench/detail.md }

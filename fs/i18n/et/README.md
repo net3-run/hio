@@ -14,6 +14,10 @@ Avamiste valikud seotakse kindla draiveriga ja tagastavad otse `File`. `File` te
 
 Kõikide teeparade omavad sõltumatut eluaega. Lühikese eluajaga kohalik tee saab anda mis tahes operatsioonile, ilma et draiveri laenu tuleks pikendada.
 
+## Jõudluse hindamine
+
+${ ./bench.md }
+
 ## Põhijoomed
 
 - Draiver on kontekst: `OpenOpt::new(driver)` mäletab draiveri, `open` tagastab otse `File`. `File` teostab samal ajal `AsyncReadAtRent`, `AsyncWriteAtRent` ja `AsDriverFile`; nihekauguse järgi lugemine ei liiguta kursorit, mitu lugijat võib jagada sama käsuaja.
@@ -179,3 +183,7 @@ Mittepuhverdatud failide puhul kasutage `DirectBufWriter`it: pangutatud kirjutaj
 ### Vabad operatsioonid
 
 `read` loeb kogu faili, `write` asendab kogu faili, `metadata` loeb tee metandmed, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` ja `read_dir` vastavad samanimelised kataloogide operatsioonid, `list_file_li` tagastab ainult kataloogi all asuvate tavaliste failide nimed.
+
+## Jõudluse hindamise üksikasjad
+
+${ ./bench/detail.md }

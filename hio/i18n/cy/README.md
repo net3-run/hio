@@ -1,6 +1,8 @@
 # hio
 
-Faswyd amynegol rhedegyn amser bob trwch-craidd. Mae aplicationau'n dibynnu dim ond ar y crate hwn; dewisir cefndir platfform yn statig ar gompilau: mae Linux yn defnyddio io_uring neu epoll, mae macOS yn defnyddio kqueue, mae Windows yn defnyddio IOCP, a mae metel eang yn defnyddio cylch gorffeniadau a ddarperir gan y bledr.
+Ffasâd rhedwr amserol asyncron un-ffolen ar gyfer pob craidd. Mae cymhwysiadau'n dibynnu ar y crae hon yn unig; mae pen cefn y platfform yn cael ei dewis yn statig amser cyflawni: mae Linux yn defnyddio io_uring neu epoll, mae macOS yn defnyddio kqueue, mae Windows yn defnyddio IOCP, mae metel noeth yn defnyddio cylch cwblhau a ddarparir gan y clwch.
+
+Mae enw'r pecen a enw'r llyfrgell yn `hio` iawn. Mae arwyddion teiled fel grwpiau rhedfydd, labeli math o gannoell a thrwslynniadau kTLS wedi'u marcio â `#[doc(hidden)]`; mae cydnodiadau pen cefn fel `DriverCfg`, `PollMode` yn cael eu datgelu trwy `hio::r#trait` bellach, ac mae'r wyneb cyhoeddus yn dilyn y modiwlau a elwir isod.
 
 Mae pob haen yn cael ei chael yn ôl y galw: rhwyd (TCP/UDP/UDS), ffeiliau, DNS, TLS, cleient HTTP, signalau, timeri, olyniant rhwng-choel ac ebylon. Nid oes drysaw gweithio cyffredinol, na statws cydweithredol rhwng-choel; mae pob craidd yn berchen ar ei gyrru ei hun, ei bwn bwffor a'i chwestiwn tasgau, ac nid drwy negeseuon a rhybu y cydweithredu rhwng-choel.
 
@@ -8,7 +10,7 @@ Mae pob haen yn cael ei chael yn ôl y galw: rhwyd (TCP/UDP/UDS), ffeiliau, DNS,
 
 - Dibyniant sengl: mae'r cymwysydd ond yn ysgrifennu `use hio::...`, mae cefannau a phacynnau meini'n cael eu casglu'n statig gan nodweddion, nid yw dewis platfform yn cael ei wneud ar bob galw.
 - Craidd unig: mae `Runtime` un yn gyrru craidd un, nid oes angen `Send` ar dasgau, a nid yw cyrru, pwn bwffor na chwestiwn yn crossio trwch.
-- Enwau alies platfform statig: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` yn rhwymo'r system darged ar gompilau, mae cod busnes yn cael ei monotaiddio yn ôl hyn.
+- Aliasau statig y platfform: mae `PlatPlatform`, `PlatDriver` a `PlatTopo` yn cael eu cysylltu â'r system targed amser cyflawni, ac mae cod busnes yn cael ei fonomorffasu yn ôl; mae `PlatWake` yn dolen waker a ddychwelir gan `local_wake`.
 - Lefelau cydrannau caled: mae `RuntimeBuilder` yn deillio dyfnder cylch, dull aros a thaffarn pwmp gwrthgloi yn ôl rhagosodiad a darganfod cydrannau caled, mae `Runtime::profile` yn adrodd y gwerthoedd effeithiol gofannol.
 - Mewnbwn ddeuod: mae `Runtime::block_on` yn gyhoedlog â llaw, mae `#[hio::main]` a `#[hio::test]` yn casglu mewnbwn un-neuclus neu fewnbwn aml-neuclus cymesymegol yn amser cyflwyno.
 - Nodweddion perpendicolr: rhwyd, ffeiliau, DNS, TLS, HTTP, signalau, ebylon a rhwyll rhwng-choel, pob un wedi'i gatoi'n annibynnol; nid yw haenau anweithredol yn mynd i ffin dibyniaeth.
@@ -47,11 +49,20 @@ Mae `Runtime::new` yn adeiladu gyda chonfigiur dyleu; wrth benderfynu cefndir, l
 Mae `Runtime` yn darparu:
 
 - `block_on`: cyrru dyfodol ar y trwch cyfredol, gosod cyd-destun gyrru gweithredol wrth fewnigo.
-- `spawn` / `spawn_in`: gosod tasg `!Send` i grŵp olynol y craidd lleol, yn dychwelyd `JoinHandle` a ellir aros amdano.
+- `spawn` / `spawn_in`: trefnu tasgau `!Send` i mewn i grŵp rhedfydd y craidd presennol, yn dychwelyd `JoinHandle` a ellir ei ddisynhau; tynir grwpiau rhedfydd a manillau cywiro cymrader o `hio::rt::tuning`.
 - `spawn_blocking`: rhoi cau gwrthgloi i bwmp trwyddo gweithio y mae'r craidd lleol yn ei deilino'n araf.
 - `set_group_share` / `group_share`: addasu rhannu tegr y grŵp olynol.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: darllen cyrru, gallu, lefel a llawr rhybu y craidd lleol.
 - `current_driver` / `try_current_driver`: tynnu cyrru'r craidd cyfredol o fewn y rhedegyn.
+
+### Bufor sefydlog
+
+Mae `hio::fs` yn datgelu darllen/dysgu buforau cofrestredig sydd eisoes wedi'u gweithredu gan y pen cefn; nid oes angen ar galwyr enwi mathau `io_uring`:
+
+- `fixed_buf`: a yw'r gyrrwr presennol â bforau cofrestredig sefydlog; mae `epoll`, `kqueue` ac IOCP yn dychwelyd `false`, nid yw metel noeth yn darparu'r set fasâdau hon.
+- `register_buf_li` / `unregister_buf_li`: cofrestru bloc storiad parhaus fel bufor sefydlog; nid yw'r storiad hwn yn cael ei ryddhau na'i hail-arnodi tra'n cofrestredig.
+
+Ar ôl cofrestru, bydd darllen/dysgu `read_at` / `write_at` arferol yn awtomatig newid i `READ_FIXED` / `WRITE_FIXED` pan fydd y bfor yn cyd-fynd yn gyflwyrth ag un llefan cofrestredig; bydd bforau sydd allan yn parhau ar y llwybr arferol. Mae cludo sefydlog yn dal i gario prieddwynedd y bfor; pan gansloir dyfodolyn, mae'r gyrrwr yn cadw'r bfor tan gael ei gwblhau, felly nid oes angen rhyngwyneb pointer crae ychwanegol. Rheswm cyffredin am fal ar gofrestru yw cyfyngiad storiad locked-memory y krenell; mewn achos hwn mae `fixed_buf` yn dal i fod yn `true`, a dylai galwyr benderfynu ar ddal i gofrestru yn ôl gwerth dychwelyd `register_buf_li`. Mae `unregister_buf_li` yn `unsafe`: rhaid aros hyd nes bod pob cludo sefydlog wedi gorffen cyn datgofrestru.
 
 ### Aml-choel a mewnsafellau macro
 
@@ -84,7 +95,7 @@ Mae gan `ProfilePreset` `Balanced`, `Latency`, `Throughput` a `LowMemory`. Mae `
 
 ### Ail-allforiad modylebau
 
-Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` yn datgelu mathau crau cyfatebol yn ôl nodweddion. Mae `hio::time` yn darparu `sleep`, `timeout` a `interval`; mae `hio::topo` yn darparu archwilio topoleg, rhestr o neucleus sydd ar gael a chysylltu neuclws.
+Mae `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` yn datgelu mathau'r crae cyfatebol yn ôl nodwedd. Mae `hio::rt` yn darparu `Runtime`, `CoreCtx`, `run_each` a aliasau statig y platfform; mae'i danfodmodiwl `tuning` yn datgelu grwpiau rhedfydd, ymmyg a chywiro cyflwr craidd; mae `hio::r#trait` yn darparu cydnodiadau pen cefn fel `DriverCfg`, `PollMode` a `SetupTier`. Mae `hio::time` yn darparu `sleep`, `timeout` ac `interval`; mae `hio::topo` yn darparu canfod topoleg, rhestr craidd ar gael a phinnio craidd.
 
 ## Gatoi nodweddion
 

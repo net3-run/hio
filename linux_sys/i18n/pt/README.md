@@ -41,7 +41,7 @@ Alvos não-Linux compilam apenas o módulo de erro e `LinuxSysError`; os restant
 - `src/fs_bulk.rs`: varredura em lote `getdents64` e metadados `statx` (característica `fs`).
 - `src/proc.rs`: derivação `fork`/`execve` sem corrida, lista de descritores e entrega de sinais (característica `proc`).
 - `src/shm.rs`: alocação, importação e mapeamento de memória partilhada `memfd` selada (característica `shm`).
-- `src/watch.rs`: monitorização de diretório `inotify`, espera de saída de processo `pidfd` e máscara de inquérito de descritor bruto (característica `watch`).
+- `src/watch.rs`: monitoramento de diretórios com `inotify`, espera pelo encerramento de processos com `pidfd` e máscaras de polling de descritores brutos (recurso `watch`); `drive_dir_watch`, `wait_proc_exit` e `wait_raw_fd` consolidam as únicas diferenças remanescentes nos fluxos de espera entre os dois back-ends do Linux.
 - `src/mount.rs`: instantâneo de `/proc/self/mountinfo`, diferença ordenada e monitorização de montagens (característica `watch`).
 
 ## Utilização e interface

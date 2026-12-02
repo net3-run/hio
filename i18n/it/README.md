@@ -6,17 +6,17 @@ Ogni core di esecuzione fa girare in modo indipendente un proprio event loop e u
 
 ## Benchmark delle prestazioni
 
-Compilazione nativa su 11 macchine reali, confrontata sullo stesso hardware con `tokio`, `smol`, `compio`, `monoio` e varie librerie di canali, code e buffer di byte, su Linux (x86_64, aarch64), macOS e Windows, per un totale di 103 scenari comparabili. Il rapporto di accelerazione media geometrica su tutti gli scenari è ×1.3 (valori superiori a 1 indicano che hio è più veloce):
+Compilazione nativa su 11 macchine reali, confronto sulla stessa macchina con `tokio`, `smol`, `compio`, `monoio` e diverse librerie di canali, code e buffer di byte, con copertura di Linux (x86_64, aarch64), macOS e Windows, per un totale di 103 scenari confrontabili. Il fattore di accelerazione medio geometrico su tutti gli scenari è ×1.4 (valori > 1 indicano che hio è più veloce):
 
 | Piattaforma | Numero di host | Rapporto di accelerazione media geometrica |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Le primitive di sincronizzazione (×6.6), la risoluzione dei nomi a dominio (×4.4), i timer (×3.5), i segnali (×3) e lo spawning di task (×2.7) sono in vantaggio; i canali (×0.8), l'echo di piccoli pacchetti di rete e la tabella delle slot (×0.6) restano in ritardo. Le voci di miglioramento sono documentate in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Il riepilogo per categoria, il confronto scenario per scenario e i dettagli per singolo host sono riportati nel [report di benchmark](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Le primitive di sincronizzazione (×6.6), la risoluzione dei nomi (×4.5), i timer (×3.7), i segnali (×3.1) e la derivazione delle task (×2.8) sono in vantaggio; i canali (×0.9), la rete (×0.9), il client di richiesta (×0.8) e le tabelle a slot (×0.6) risultano ancora in ritardo. Le voci di miglioramento sono documentate in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Riepilogo per categoria, confronto scenario per scenario e dettagli per macchina sono disponibili nel [rapporto di benchmarking](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Caratteristiche principali
 

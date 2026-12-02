@@ -41,7 +41,7 @@ Non-Linux targets compile μόνο το module σφαλμάτων και το `L
 - `src/fs_bulk.rs`: bulk scanning με `getdents64` και metadata `statx` (特性 `fs`).
 - `src/proc.rs`: race-free `fork`/`execve` spawning, whitelist file descriptor και signal delivery (特性 `proc`).
 - `src/shm.rs`: allocaция, import και mapping σφραγισμένης shared memory μέσω `memfd` (特性 `shm`).
-- `src/watch.rs`: directory watching μέσω `inotify`, awaiting process termination μέσω `pidfd` και raw poll mask file descriptor (特性 `watch`).
+- `src/watch.rs`: παρακολούθηση καταλόγου με `inotify`, αναμονή τερματισμού διεργασίας με `pidfd` και μάσκα polling ακατέργαστων περιγραφέων (χαρακτηριστικό `watch`)· τα `drive_dir_watch`, `wait_proc_exit` και `wait_raw_fd` συγκεντρώνουν τις μόνες εναπομένουσες διαφορές στη ροή αναμονής μεταξύ των δύο Linux backends.
 - `src/mount.rs`: snapshot `/proc/self/mountinfo`, sorted diff και mount watching (特性 `watch`).
 
 ## Χρήση και interface

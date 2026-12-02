@@ -1,36 +1,36 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mesh
 
-hio-ის რაუნტტაიმის კერნოებს შორის კომუნიკაციის ფენა, ორიენტირებულია გაზიარებული მემორიის მულტიკერნულ და ტრედიზე მიბმულ რაუნტტაიმზე. ის თითოეული კერნოს წყვილისთვის მართავს მიმართულ SPSC არხს, თითოეული კერნოსთვის მართავს ინბოქსს, სადაც გარე პროდუცენტებს შეუძლიათ პარალელურად წერდნენ, და სამი მდგომარეობის ძინის edge-ით კოორდინირებს კერნოებს შორის დაღვიძებებს.
+hio-ის runtime-ის ბირთვებსშორისი კომუნიკაციის ფენა, განკუთვნილი საერთო მეხსიერების მრავალბირთვიანი და ნაკადზე მიბმული runtime-ებისთვის. ის ყოველი წყვილი ბირთვისთვის ინახავს მიმართულ ერთმწარმოებლიან-ერთმომხმარებლიან არხს, ყოველი ბირთვისთვის — შემომავალ ყუთს, რომელშიც გარე მწარმოებლებს შეუძლიათ კონკურენტულად ჩაწერონ, და ძილის კიდის მეშვეობით ახდენს ბირთვებსშორისი გაღვიძების კოორდინაციას.
 
-არხისა და ინბოქსის ფენაზე ორი სუბსისტემას სთავაზობს: `SockDispatcher` მიმსმენის მხრიდან მიღებულ, კერნოს მიუბმელ სოკეტებს დატვირთვის მიხედვით განაწილებს კერნოებზე; `SpawnHub` კერნოების მიხედვით ქმნის ინბოქსებს და იყოფა `worker`-ებად და `client`-ებად, `SpawnClient::spawn_on` `!Send` future-ს მითითებულ კერნოზე გადასცემს შესრულებისთვის. ორივე გზა მხოლოდ ownership-ს გადასცემს, ამოცანის მდგომარეობას არ გაზიარებს.
+არხსა და შემომავალ ყუთებზე დაშენებულია სამი ქვესისტემა: `SockDispatcher` მოსმენის მხარეს მიღებულ, ჯერ დაუკავშირებელ სოკეტებს დატვირთვის მიხედვით ანაწილებს ბირთვებზე; `SpawnHub` ბირთვების მიხედვით ქმნის შემომავალ ყუთებს და ჰყოფს worker-ად და client-ად, `SpawnClient::spawn_on` კი `!Send` future-ს გადასცემს მითითებულ ბირთვს შესასრულებლად; `Sharded<T>` ყოველი ბირთვისთვის მიძღვნილ ნაკადზე ინახავს `!Send` სერვისის ეგზემპლარს და აწვდის ბირთვებსშორისი გამოძახების შესასვლელს. ეს გზები მხოლოდ მფლობელობას გადასცემს და არ იზიარებს დავალების მდგომარეობას.
 
 ## ძირითადი თავისებურებები
 
 - ლაზი განაწილების მიმართული SPSC მატრიცა: `MeshSpscMatrix::new(core_cnt, ring_cap)` მხოლოდ `core_cnt²` `CachePad<LazySpscRing<T>>` სათაურს ანაწილებს, სლოტების მასივი პირველი წერისას იანაწილება. ნაკომუნიკირებ მიმართულ წყლებთან და გამოუყენებ დიაგონალებთან სლოტების მემორია არ იკავება. `CachePad` x86_64-ზე და aarch64-ზე 128 ბაიტზეა გასწორებული, მომდრახველი მიმართული წყლები ერთმანეთს კეშ-ლაინებისთვის არ ებრძოლებიან. მატრიცა `!Sync`-ია, `split` კერნოების მიხედვით ამოკვეთს ერთადერთ `CoreEndpoint`-ს; endpoint-ი `Send`-ია, მაგრამ `!Sync`, რაც უზრუნველყოფს, რომ თითოეულ რინგს მხოლოდ ერთი პროდუცენტის ტრედი და ერთი კონსუმენტის ტრედი აქვს.
-- ინტრუზიული MPSC ინბოქსი: `MpscInbox<T>` თითოეული მნიშვნელობისთვის ანაწილებს `#[repr(C)]` envelope-ს, link-node მდებარეობს field-0-ზე, ამიტომ ერთი enqueue მხოლოდ ერთი boxing allocation-ს და ერთი lock-free `swap`-ს მოიცავს. Enqueue ჯერ ზრდის pending count-ს, შემდეგ აქვეყნებს link-ს; ძინის edge-ის recheck კავშირში მყოფ ელემენტს არ გაუვარდება; კონსუმენტის `try_pop`, როცა ხვდება `PopRes::Busy`-ს, backoff-ს იყენებს, არა busy-spin-ს. პროდუცენტები წერენ `MpscPush<'_, T>`-ით, ინბოქსი თავად `!Sync` რჩება, ერთი კონსუმენტის შეზღუდვა მოქმედია.
-- სამი მდგომარეობის ძინის edge დაღვიძება: `CoreWakeGate<R>` `CORE_RUNNING`, `CORE_SLEEPING` და `CORE_NOTIFIED` სამი მდგომარეობით აკოორდინებს ორივე მხარეს. პროდუცენტი ჯერ აქვეყნებს შეტყობინებას, `light_barrier`-ის შემდეგ წასვამს მდგომარეობას; მხოლოდ `CORE_SLEEPING -> CORE_NOTIFIED` narrow edge წარმოქმნის `RemoteWake`-ს ბირთვში შესვლისთვის. კონსუმენტის `prepare_sleep` ჯერ იღებს ძინის მდგომარეობას, აკეთებს `heavy_barrier`-ს, შემდეგ რაუნგს ხელახლა შეურწმუნებს, მხოლოდ რეალურად მუშაობის არარსებობისას იღებს suspend-ის უფლებას; suspend-დან დაბრუნების შემდეგ გამოიძახება `finish_sleep`. `WakeMatrix<R>` თითოეული კერნოსთვის ინახავს დამოუკიდებელ, კეშ-ლაინზე გასწორებულ gate-ს, შეიძლება `new`-ით დამოუკიდებელი მდგომარეობის შექმნა ან `new_with_state`-ით executor-ის `CoreState`-ის გაზიარება.
-- REMOTE შესრულების `!Send` future: `SpawnClient::spawn_on` შეზღუდვებია `F: AsyncFnOnce() -> T + Send + 'static` და `T: Send + 'static`; closure-ის გარემო და output უნდა გადავიდეს thread-ებს შორის, target core-ში closure-ის მიერ შექმნილი future შეიძლება იყოს `!Send` და შეიცავდეს `Rc`, `Cell`, `RefCell`. target core closure-ს იშვრულებს, როცა thread `CoreContext`-ში შეაღწევს, და future-ს `try_spawn_local`-ით დააგეგმავს; panic იჭერება და გარდაიქმნება `MeshError::TaskPanicked`-ად. შედეგი `RemoteJoinHandle<T>`-ით დაბრუნდება, ეს handle ერთი მნიშვნელობის atomic slot-ზეა დაფუძნებული და შეიძლება ი-await-დეს საწყის კერნოში, მესამე კერნოში ან გარე executor-ში; handle-ის drop მხოლოდ await-ს აშლავს, ამოცანას არ აუქმებს.
-- სოკეტების dispatch: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` ფიქსირებს კერნოების რაოდენობას, რინგის capacity-ს, wake matrix-ს და selection policy-ს, `split` თითოეული კერნოსთვის აძლევს `SockCorePort`-ს, გაზიარებულ `Arc<CoreLoadTable>`-ს და `Arc<WakeMatrix<R>>`-ს. `CoreLoadTable` თითო კერნოსთვის არის ერთი კეშ-ლაინზე გასწორებული `AtomicU32`; `SelectPolicy::PowerOfTwo` მხოლოდ ორ relaxed read-ს აკეთებს და მუდმივ დროში ირჩევს target-ს, `RoundRobin` იყენებს port-ის private cursor-ს, `LeastLoaded` ხარისხული სკანის. თითოეული dispatch-ისას ჯერ `OwnedConnGuard::acquire` იკავებს target-ის load slot-ს, ring full, cancel ან close-ის შემთხვევაში envelope-ის destruct-ისას ავტომატურად rollback-დება. target core `try_recv_from`-ით ან `drain_inbox`-ით იღებს `AdoptedSock<S>`-ს, სოკეტის ცოცხლობის განმავლობაში load count-ი ინახავს, guard-ის drop-ის შემდეგ ამ კერნოს count-ი ერთით მცირდება, სხვა კავშირების არარსებობისას ნულდება.
+- სეგმენტირებული უყუთო MPSC შემომავალი ყუთი: `MpscInbox<T>` მნიშვნელობებს უშუალოდ `hio_queue::MpscSeg<T>`-ში ინახავს, პირველ ჩასმამდე მეხსიერებას არ ანაწილებს, სტაბილური ნაკადისას 64-სლოტიან ბლოკებს ხელახლა იყენებს და ორ სარეზერვო ბლოკს ინახავს, და ყოველი შეტყობინებისთვის ყუთში აღარ ათავსებს. რიგში ჩასმისას ჯერ `pending_cnt.fetch_add(1, Release)` სრულდება, შემდეგ იწერება მნიშვნელობა; ძილის კიდეზე ხელახალი შემოწმება ვერ გამოტოვებს გამოქვეყნების პროცესში მყოფ ელემენტებს; `try_pop` ამოღების შემდეგ ასრულებს `fetch_sub(1, AcqRel)`, და როცა ხვდება დაკავებულ, მაგრამ ჯერ გამოუქვეყნებელ ელემენტს, უკან იხევს და ცარიელზე არ ტრიალებს; `trim_spare` შეუძლია სარეზერვო ბლოკების დაბრუნება. მწარმოებლები წერენ `MpscPush<'_, T>`-ის მეშვეობით, თავად შემომავალი ყუთი რჩება `!Sync`-ად, ერთმომხმარებლიანი შეზღუდვა დაცულია.
+- ძილის კიდის გაღვიძება: `CoreWakeGate<R>` ორ მხარეს ათანხმებს ოთხი მდგომარეობით — `CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, `CORE_NOTIFIED`; მდგომარეობათა მანქანა იმეორებს `hio_queue::SleepGate`-ს და executor-სა და hio-ს სხვა კომპონენტებთან ერთად ხურავს ერთსა და იმავე Dekker-ის კიდეს. მწარმოებელი ჯერ აქვეყნებს შეტყობინებას, ასრულებს `light_barrier`-ს და შემდეგ კითხულობს მდგომარეობას; მხოლოდ ამ ვიწრო კიდეზე — `CORE_SLEEPING -> CORE_PENDING` — იწოდება `RemoteWake` ბირთვში შესვლისთვის, და მხოლოდ backend-ის მიღების შემდეგ ინიშნება `CORE_NOTIFIED`. `CORE_PENDING`-ზე მოხვედრილი მწარმოებელი დაელოდება ამ მოთხოვნის დასრულებას და მიუწოდებელ მოთხოვნას არ ჩათვლის უკვე შეტყობინებულად; გაღვიძების წარუმატებლობისას კიდე უბრუნდება `CORE_SLEEPING`-ს, და შემდეგი მწარმოებელი (ან გამომძახებლის ხელახალი ცდა) ხელახლა იწყებს გაღვიძებას. მომხმარებელი `prepare_sleep`-ით ჯერ გადადის ძილის მდგომარეობაში (ეს ოპერაცია თან ახლავს მთელი პროცესის ჩაწერის ბუფერის გადატენას), შემდეგ ხელახლა ამოწმებს რიგს, და მხოლოდ მაშინ, როცა ნამდვილად არ არის სამუშაო, უშვებს შეჩერებას; შეჩერებიდან დაბრუნების შემდეგ იძახებს `finish_sleep`-ს. `WakeMatrix<R>` ყოველი ბირთვისთვის ინახავს დამოუკიდებელ, ქეშის ხაზზე გასწორებულ კარიბჭეს; მისი დამოუკიდებელი მდგომარეობის შექმნა შესაძლებელია `new`-ით, ხოლო executor-ის `CoreState`-ის გაზიარებით — `new_with_state`-ით.
+- `!Send` future-ის დისტანციური შესრულება: `SpawnClient::spawn_on`-ის შეზღუდვებია `F: AsyncFnOnce() -> T + Send + 'static` და `T: Send + 'static`; closure-ის გარემოსა და შედეგს ნაკადებს შორის გადატანა სჭირდება, ხოლო სამიზნე ბირთვში closure-ის მიერ აგებული future შეიძლება იყოს `!Send` და ინახავდეს `Rc`-ს, `Cell`-ს, `RefCell`-ს. სამიზნე ბირთვი closure-ს ასრულებს მას შემდეგ, რაც ნაკადი შევა `CoreContext`-ში, და future-ს გეგმავს `try_spawn_local`-ით; panic-ი დაიჭერდება და გარდაიქმნება `MeshError::TaskPanicked`-ად. შედეგი ბრუნდება `RemoteJoinHandle<T>`-ის მეშვეობით; ეს handle დაფუძნებულია `hio_queue::Oneshot`-ის უსაკეტო ერთმნიშვნელოვან არხზე, სამიზნე ბირთვი შედეგის გამოქვეყნებისას lock-ს არ იყენებს, და მისი ლოდინი შესაძლებელია თავდაპირველ ბირთვზე, მესამე ბირთვზე ან გარე executor-ში; handle-ის გაუქმება მხოლოდ ლოდინს წყვეტს და არ აუქმებს დავალებას.
+- სიმეტრიული შარდირებული კონტეინერი: `Sharded<T>` ყოველი ბირთვისთვის მიძღვნილ ნაკადზე ქმნის `!Send` სერვისის ეგზემპლარს; `invoke_on` / `invoke_on_all` / `map_reduce` ბირთვებსშორისი გამოძახებისას აგროვებს შედეგებს, ხოლო `stop` ჯერ აცლის დავალებების რიგს და შემდეგ სათითაოდ ათავისუფლებს რესურსებს. `invoke_on` მხოლოდ ერთ გაღვიძებას აგზავნის: დავალების რიგში ჩასმის შემდეგ shard-ის საკუთარი root waker ერთდროულად აღნიშნავს სამიზნე Future-ს და აღვიძებს ციკლს; shard-ის ციკლი და გაჩერების სიგნალი იზიარებენ ერთსა და იმავე უსაკეტო გაღვიძების უჯრას, ძველი waker-ის შეცვლისას მხოლოდ ძველი ყუთი ეკიდება საპენსიო სიას, და ის გათავისუფლდება მხოლოდ უჯრის განადგურებისას. `start_with_arg` იღებს თითო ბირთვის პარამეტრებს; `start_with_enter` მძღოლის აგების შემდეგ აყენებს შესვლის გუშაგს, რომელიც სამუშაო ნაკადთან ერთად ცოცხლობს გასვლამდე და ფარავს `init`-სა და ყველა გამოძახებას; `start_with_enter_tick` shard-ის executor-ს აძლევს საშუალებას, გააგრძელოს გამომძახებელი runtime-ის ტაიმერის ტიკის გამოყენება.
+- სოკეტების განაწილება: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` აფიქსირებს ბირთვების რაოდენობას, რგოლის ტევადობას, გაღვიძების მატრიცასა და არჩევის პოლიტიკას; `split` იძლევა თითო ბირთვზე ერთ `SockCorePort`-ს, საერთო `Arc<CoreLoadTable>`-ს და `Arc<WakeMatrix<R>>`-ს. `CoreLoadTable`-ში თითო ბირთვისთვის არის ქეშის ხაზზე გასწორებული `AtomicU32`; `SelectPolicy::PowerOfTwo` მხოლოდ ორჯერ აკეთებს relaxed წაკითხვას და მუდმივ დროში ირჩევს სამიზნეს, `RoundRobin` იყენებს პორტის ლოკალურ კურსორს, `LeastLoaded` — წრფივ სკანირებას; შემთხვევითობის წყაროა `fastrand::Rng`, seed-ს კი გამომძახებელი აძლევს. ყოველი განაწილებისას ჯერ `OwnedConnGuard::acquire` იკავებს სამიზნე დატვირთვის სლოტს; რგოლის სავსეობის, გაუქმების ან დახურვისას კონვერტის განადგურებასთან ერთად ავტომატურად ხდება უკან დაბრუნება. სამიზნე ბირთვი `try_recv_from`-ით ან `drain_inbox`-ით იღებს `AdoptedSock<S>`-ს; სოკეტის ცხოვრების განმავლობაში დატვირთვის მრიცხველი შენარჩუნებულია, გუშაგის გათავისუფლების შემდეგ ამ ბირთვის მრიცხველი მცირდება ერთით და ნულდება, თუ სხვა კავშირები არ არის.
 
-## მოდულების სტრუქტურა
+## ფაილების განლაგება
 
 - `src/lib.rs`: მოდულების დეკლარაციები, crate root-ის რე-ექსპორტი, crate-ის დონის დოკუმენტაცია და გლობალური lint შეზღუდვები.
 - `src/error.rs`: `MeshError`-ის შეცდომის ვარიანტები და `Result<T>` alias.
 - `src/spsc.rs`: `MeshSpscMatrix` და per-core endpoint `CoreEndpoint`.
 - `src/mpsc.rs`: `MpscInbox` და producer handle `MpscPush`.
-- `src/wake.rs`: `CoreWakeGate` სამი მდგომარეობის edge და `WakeMatrix`.
-- `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker`, `RemoteJoinHandle` და ერთი მნიშვნელობის return slot.
+- `src/wake.rs`: `CoreWakeGate`-ის ოთხმდგომარეობიანი კიდე და `WakeMatrix`.
+- `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker` და `hio_queue::Oneshot`-ზე დაფუძნებული `RemoteJoinHandle`.
+- `src/sharded.rs`: `Sharded<T>` სიმეტრიული შარდირებული კონტეინერი, ორფაზიანი გაშვება და შესვლის გუშაგის სიცოცხლის ციკლი.
 - `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector` და `SelectPolicy`.
 - `examples/spawn_dispatch.rs`: `!Send` future-ის REMOTE შესრულებისა და per-core სოკეტების dispatch-ის სრული დემონსტრაცია.
 
-## გამოყენების მაგალითები
+## გამოყენება და ინტერფეისი
 
 ქვემოთ სრულად შესრულებადი მაგალითი შეესაბამება `examples/spawn_dispatch.rs`-ს:
 
 ```rust
-//! Run a `!Send` future on a worker core and dispatch sockets across mesh cores.
+//! სამუშაო ბირთვზე ვუშვებთ `!Send` future-ს და ვანაწილებთ სოკეტებს mesh-ის ბირთვებს შორის.
 
 use std::{
   cell::Cell,
@@ -53,50 +53,50 @@ use hio_exec::CoreContext;
 use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
 use hio_trait::RemoteWake;
 
-/// Worker core that receives the remote spawn.
+/// დისტანციურად წარმოქმნილი სამუშაო ბირთვის მიმღები.
 const SPAWN_CORE: usize = 0;
 
-/// Sockets handed to the dispatcher.
+/// გამანაწილებლისთვის გადაცემული სოკეტების რაოდენობა.
 const CONN_CNT: usize = 16;
 
-/// Cores covered by the dispatcher.
+/// გამანაწილებლის მიერ დაფარული ბირთვების რაოდენობა.
 const CORE_CNT: usize = 3;
 
-/// Ring capacity: every dispatched socket fits without a queue-full rollback.
+/// რგოლის ტევადობა: ყოველი განაწილებული სოკეტი ეტევა, და რიგის სავსეობის გამო უკან დაბრუნება არ მოხდება.
 const RING_CAP: usize = CONN_CNT;
 
-/// Jobs and tasks drained per worker turn.
+/// თითოეულ რაუნდში სამუშაო ნაკადის მიერ დამუშავებული სამუშაოებისა და დავალებების ბიუჯეტი.
 const BUDGET: usize = 32;
 
-/// Mock linear socket: not `Copy`, so dispatch moves it like a real descriptor.
+/// ხაზოვანი სოკეტის სიმულაცია: არ არის `Copy`, ამიტომ განაწილებისას რეალური descriptor-ივით გადაადგილდება.
 struct MockUnboundSock {
-  /// Unique identifier standing in for a file descriptor.
+  /// ფაილის descriptor-ის შემცვლელი უნიკალური იდენტიფიკატორი.
   fd_id: usize,
 }
 
-/// Deterministic peer address derived from the socket identifier.
+/// სოკეტის იდენტიფიკატორიდან წარმოებული დეტერმინისტული თანამოსაუბრის მისამართი.
 fn addr_for(fd_id: usize) -> SocketAddr {
   SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
 }
 
-/// Wake handle backed by an unbounded channel.
+/// უსაზღვრო არხით მხარდაჭერილი გაღვიძების handle.
 ///
-/// A wake sent between the sleep recheck and the park stays queued, so the
-/// worker never blocks on a notification that already happened.
+/// ძილის ხელახალ შემოწმებასა და შეჩერებას შორის გაგზავნილი გაღვიძება რჩება რიგში, ამიტომ
+/// სამუშაო ნაკადი არ დაიბლოკება უკვე მომხდარ შეტყობინებაზე.
 #[derive(Clone)]
 struct ParkWake {
-  /// Signals the parked worker.
+  /// აღვიძებს უკვე შეჩერებულ სამუშაო ნაკადს.
   tx: Sender<()>,
 }
 
 impl ParkWake {
-  /// Creates a handle together with the receiver owned by the worker.
+  /// ქმნის სამუშაო ნაკადისთვის კუთვნილ მიმღებ ბოლოსა და შესაბამის handle-ს.
   fn new() -> (Self, Receiver<()>) {
     let (tx, rx) = channel();
     (Self { tx }, rx)
   }
 
-  /// Creates a handle for a core that never parks.
+  /// ქმნის handle-ს ბირთვისთვის, რომელიც არასდროს იჩერებს თავს.
   fn detached() -> Self {
     Self::new().0
   }
@@ -109,9 +109,9 @@ impl RemoteWake for ParkWake {
   }
 }
 
-/// Local task waker that unparks the awaiting thread.
+/// ლოკალური დავალების waker, რომელიც ხსნის მოსაცდელი ნაკადის შეჩერებას.
 struct ThreadWake {
-  /// Thread blocked in `block_on`.
+  /// ნაკადი, რომელიც დაბლოკილია `block_on`-ში.
   thread: thread::Thread,
 }
 
@@ -125,7 +125,7 @@ impl Wake for ThreadWake {
   }
 }
 
-/// Drives `fut` on the calling thread until it completes.
+/// გამომძახებელ ნაკადზე `fut`-ს ამუშავებს დასრულებამდე.
 fn block_on<F: Future>(fut: F) -> F::Output {
   let waker = Waker::from(Arc::new(ThreadWake {
     thread: thread::current(),
@@ -140,13 +140,13 @@ fn block_on<F: Future>(fut: F) -> F::Output {
   }
 }
 
-/// Drains spawn jobs and local tasks for one core until `stop` is set.
+/// ერთი ბირთვისთვის აცლის წარმოქმნილ სამუშაოებსა და ლოკალურ დავალებებს, სანამ `stop` დაყენდება.
 fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
   let ctx = CoreContext::new();
   let _enter = ctx.enter();
   while !stop.load(Ordering::Acquire) {
-    // `run_step` runs queued jobs, then rechecks the inbox and local queue
-    // under the sleep gate's full barrier before arming the park.
+    // `run_step` ჯერ რიგში მდგომ სამუშაოებს ასრულებს, შემდეგ კი ძილის კარიბჭის სრული ბარიერის ქვეშ
+    // ხელახლა ამოწმებს შემომავალ ყუთსა და ლოკალურ რიგს, და მხოლოდ ამის შემდეგ უშვებს შეჩერებას.
     let may_park = worker
       .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
       .expect("run step");
@@ -160,7 +160,7 @@ fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<Atom
   }
 }
 
-/// Runs a `!Send` future on `SPAWN_CORE` and awaits its result.
+/// `SPAWN_CORE`-ზე უშვებს `!Send` future-ს და ელოდება შედეგს.
 fn spawn_demo() -> Result<(), Box<dyn Error>> {
   let (park, park_rx) = ParkWake::new();
   let wake = WakeMatrix::new(vec![park.clone()])?;
@@ -172,8 +172,8 @@ fn spawn_demo() -> Result<(), Box<dyn Error>> {
 
   let caller = thread::current().id();
   let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
-    // The two `Rc<Cell>` locals make the future `!Send`; both are created and
-    // used on the worker core, never on the calling thread.
+    // ორი ლოკალური ცვლადი `Rc<Cell>` ამ future-ს ხდის `!Send`; ორივე მხოლოდ
+    // სამუშაო ბირთვზე იქმნება და გამოიყენება, არასდროს — გამომძახებელ ნაკადზე.
     let base = Rc::new(Cell::new(1u32));
     let step = Rc::new(Cell::new(41u32));
     assert_ne!(thread::current().id(), caller);
@@ -182,14 +182,14 @@ fn spawn_demo() -> Result<(), Box<dyn Error>> {
   })?;
   assert_eq!(block_on(handle), Ok(42));
 
-  // Releasing the parked worker lets its loop observe the stop flag.
+  // ათავისუფლებს შეჩერებულ სამუშაო ნაკადს, რათა მისმა ციკლმა დაინახოს გაჩერების დროშა.
   stop.store(true, Ordering::Release);
   park.wake()?;
   join.join().expect("worker thread");
   Ok(())
 }
 
-/// Dispatches mock sockets with power-of-two choices and checks load release.
+/// ორმაგი შემთხვევითი არჩევანის სტრატეგიით ანაწილებს სიმულირებულ სოკეტებს და ამოწმებს დატვირთვის გათავისუფლებას.
 fn dispatch_demo() -> Result<(), Box<dyn Error>> {
   let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
   let wake = WakeMatrix::new(remote_li)?;
@@ -201,15 +201,15 @@ fn dispatch_demo() -> Result<(), Box<dyn Error>> {
   )?;
   let (mut port_li, load_table, _wake) = dispatcher.split();
 
-  // Core 0 plays the acceptor: every socket is placed by the power-of-two
-  // policy and moved through the directed ring of its target core.
+  // ბირთვი 0 მოქმედებს როგორც მიმღები: ყოველი სოკეტი ორმაგი შემთხვევითი
+  // სტრატეგიით შეირჩევა და მოძრაობს სამიზნე ბირთვის მიმართულ რგოლში.
   let acceptor = port_li.first_mut().expect("core 0");
   for fd_id in 0..CONN_CNT {
     let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
     assert!(target < CORE_CNT, "target {target} outside the mesh");
   }
 
-  // Every port drains the sockets addressed to its own core.
+  // ყოველი პორტი აცლის თავისი ბირთვისთვის გამიზნულ სოკეტებს.
   let mut held_li = Vec::with_capacity(CONN_CNT);
   for port in &mut port_li {
     let core = port.core_id();
@@ -223,7 +223,7 @@ fn dispatch_demo() -> Result<(), Box<dyn Error>> {
   assert_eq!(held_li.len(), CONN_CNT);
   assert_eq!(load_table.total(), CONN_CNT as u64);
 
-  // Dropping the adopted sockets releases every guard and zeroes the table.
+  // მიღებული სოკეტების გაუქმება ათავისუფლებს ყველა გუშაგს და დატვირთვის ცხრილს ნულამდე აყვანს.
   drop(held_li);
   assert_eq!(load_table.total(), 0);
   Ok(())
@@ -238,8 +238,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## დიზაინის კონტექსტი
 
-კერნოებს შორის კომუნიკაცია ორი ხშირი მიდგომა აქვს: ერთი გლობალური რაუნგის გაზიარება ან თითოეული კერნოს წყვილისთვის დამოუკიდებელი არხის შექმნა. გაზიარებული რაუნგი გლობალური სინქრონიზაციას საჭიროებს, რაც კერნოების რაოდენობის ზრდასთან ერთად კონტენციას გაზრდის; დამოუკიდებელი არხები კონტენციას ორ კერნოს წყვილზე ართმევს, მაგრამ `core_cnt²` რინგის სლოტების მემორია შეიძლება რეალური კომუნიკაციის მოცულობას დიდხანს აჯობებდეს. `hio_mesh` დამოუკიდებული არხის lock-free თვისებას ინარჩუნებს, ამავდროულად სლოტების განაწილებას ადოულებს პირველ წერამდე: ფიქსირებული ღირებულება მხოლოდ `core_cnt²` რინგის სათაურები და `core_cnt` wake gate-ებია, რეალური ღირებულება აქტიური მიმართული წყლების ზრდასთან ერთად იზრდება. idle კერნოს წყლები არც სლოტებს ანაწილებენ და არც კეშ-ლაინის კონტენციას ქმნიან.
+ბირთვებსშორისი კომუნიკაციის ორი გავრცელებული მიდგომა არსებობს: საერთო გლობალური რიგის გაზიარება ან ყოველი წყვილი ბირთვისთვის ცალკე არხის შექმნა. გაზიარებული რიგი მოითხოვს გლობალურ სინქრონიზაციას და რაც მეტია ბირთვი, მით უფრო იზრდება კონკურენცია; ცალკე არხები კონკურენციას ერთ წყვილ ბირთვამდე ზღუდავს, მაგრამ `core_cnt²` რგოლის სლოტების მეხსიერება შეიძლება ბევრად აღემატებოდეს ფაქტობრივ კომუნიკაციის მოცულობას. `hio_mesh` ინარჩუნებს ცალკე არხების უსაკეტო თვისებებს და ამავდროულად სლოტების გამოყოფას პირველ ჩაწერამდე გადებს: ფიქსირებული ღირებულებაა მხოლოდ `core_cnt²` რგოლის თავი და `core_cnt` გაღვიძების კარიბჭე, ხოლო ფაქტობრივი ღირებულება იზრდება აქტიურ მიმართულ წყვილებთან ერთად. უსაქმური ბირთვების წყვილები არც სლოტებს გამოყოფენ და არც ქეშის ხაზის კონკურენციას წარმოქმნიან.
 
-ძინის edge-ის დიზაინი ორივე მხარის ღირებულების ასიმეტრიას სცემს. პროდუცენტი თითოეულ შეტყობინებაზე მხოლოდ ერთ `light_barrier`-ს და ერთი მდგომარეობის read-ს აკეთებს, running ან უკვე notified target-ი system call-ს არ იწვევს; კონსუმენტი თითოეულ suspend-ზე მხოლოდ ერთ `heavy_barrier`-ს აკეთებს და ძინის მდგომარეობაში შესვლის შემდეგ რაუნგის recheck-ით ახურებს lost wakeup-ის ფანჯარას. მხოლოდ `CORE_SLEEPING -> CORE_NOTIFIED`-ს რეალურად გადაკვეთა backend-ის wakeup-ს იწვევს, ამიტომ high-throughput გზა user-space-ში რჩება, idle გზა kernel-ის ღირებულებას ახდის. gate-ები კერნოების მიხედვით დამოუკიდებლად ივსება კეშ-ლაინებით, ერთი პროდუცენტის notification მეზობელი კერნოს ძინის მდგომარეობას არ ინვალიდებს.
+ძილის კიდის დიზაინი გამომდინარეობს ორი მხარის ასიმეტრიული ხარჯებიდან. მწარმოებელი ყოველ შეტყობინებაზე მხოლოდ ერთხელ ასრულებს `light_barrier`-ს და ერთხელ კითხულობს მდგომარეობას; `CORE_RUNNING` ან `CORE_NOTIFIED` სამიზნე სისტემურ გამოძახებას არ იწვევს; მომხმარებელი ყოველი შეჩერებისას მხოლოდ ერთხელ ასრულებს `heavy_barrier`-ს და ძილის მდგომარეობაში შესვლის შემდეგ რიგის ხელახალი შემოწმებით ფარავს გამოტოვებული გაღვიძების ფანჯარას. მხოლოდ ის მწარმოებელი იძახებს backend-ის გაღვიძებას, რომელიც `CORE_SLEEPING`-იდან `CORE_PENDING`-მდე აცხადებს მოთხოვნას, და backend-ის მიღების შემდეგ მხოლოდ მაშინ ქვეყნდება `CORE_NOTIFIED`; წარუმატებლობისას უბრუნდება `CORE_SLEEPING`, და შემდგომი მწარმოებლის შეტყობინება ხელახლა იწყებს ამ გაღვიძებას. მწარმოებელი, რომელიც მოხვდება `CORE_PENDING`-ში მიმდინარე მოთხოვნაზე, დაელოდება მის დასრულებას და მერე გადაწყვეტს, ამიტომ არ არსებობს „მოთხოვნილი, მაგრამ არასოდეს მიწოდებული“ კიდე, რომელიც უკვე შეტყობინებულად ჩაითვლება. კარიბჭე თითო ბირთვისთვის დამოუკიდებლად ივსება ქეშის ხაზის ზომამდე, და ერთი მწარმოებლის შეტყობინება არ აუქმებს მეზობელი ბირთვის ძილის მდგომარეობას.
 
 სოკეტების განთავსება two-choice random selection-ს იყენებს: ყოველ საშუალოდ ორი კერნოს relaxed count-ის read-ს აკეთებს და უფრო მსუბუქს ირჩევს, გლობალური lock არ არის საჭირო, არც ყველა კერნოს atomic snapshot-ი. `CoreLoadTable`-ის counters ერთმანეთისგან დამოუკიდებია, არჩევის შედეგი მხოლოდ placement hint-ია და არა sync point; რეალური სისწორე `OwnedConnGuard` უზრუნველყოფს, ring full, cancel და close envelope-ის destruct-ისას ზუსტად ერთი occupation-ის rollback-ს აკეთებს. selector-ის state port-თან ერთად საკუთარ კერნოზე რჩება, `PowerOfTwo` და `RoundRobin` constant time-ია, `LeastLoaded` ხარისხული სკანისაა.

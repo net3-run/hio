@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio को निर्धारक काओस ब्याकइन्डले एकल-कोर इभेन्ट लूपका लागि पुनरुत्पादनयोग्य विफलता इन्जेक्सन, शुद्ध इन-मेमोरी फाइलसिस्टम र नेटवर्क, र म्यानुअल रूपमा अगाडि बढाइने घडी प्रदान गर्छ। यसले कम्प्लिसन-आधारित अपरेसनको सबमिट, कम्प्लिट, क्यान्सिल र रिक्लेम एउटै परीक्षण लूपभित्र राख्छ, जसले जीरो-कपी, बफर उधार र पेज रिक्लेमजस्ता मार्गहरूलाई वास्तविक कर्नेल बिना पटक-पटक प्रमाणित गर्न सकिने बनाउँछ।
+hio को निर्धारित अराजकता बैकएन्ड, एकल-कर्नल इभेन्ट लूपका लागि पुनर्निर्माणीयोग्य दोष संक्रमण, शुद्ध स्मामेम फाइलसिस्टम र नेटवर्क, र हातेको घडी प्रदान गर्छ। यसले पूर्ण-प्रकारका सञ्चालनहरूको सौपुड, पूर्ण, रद्द र पुनःप्राप्ति एउटै परीक्षण लूपमा राख्छ, जसले शून्य-कपी, बफर लोन र पेज पुनःप्राप्ति यस्ता बाटोहरू बिना प्रत्यक्ष कर्नेल नै बारम्बार प्रमाणित गर्न सक्छ।
+
+## प्रदर्शन मूल्याङ्कन
+
+${ ./bench.md }
 
 ## मुख्य विशेषताहरू
 
 - एकल-कोर विफलता इन्जेक्सन: सबै अपरेसन एउटै थ्रेडको ड्राइभरमा लाइनमा बस्छन्; बीउ (seed) अनुसार क्रम नमिलेका कम्प्लिसन, छोटो ट्रान्सफर, म्यानेज्ड बफरको कमी र ढिलो कम्प्लिसन इन्जेक्ट गरिन्छ।
 - पेज-आधारित स्लट तालिका: `PagedSlab` ले 4KB पेजमा 64 वटा इन-फ्लाइट स्लट राख्छ; पूरै खाली पेजहरू एक्सपोनेन्सियल मुभिङ एभरेज वाटरलाइनका आधारमा आवधिक वा म्यानुअल रिक्लेमका बेला मुक्त गरिन्छन्; रिक्लेमले `gen_floor` बढाउँछ, त्यसैले ढिलो कम्प्लिसनले पुनःप्रयोग गरिएको स्लटमा हिट गर्दैन।
-- दुई-चरणीय जीरो-कपी: `tcp_send_zc` ले पहिले `MORE` सहितको कम्प्लिसन प्राप्त गर्छ, बफर अझै कर्नेलको स्वामित्वमा रहन्छ, त्यसपछि `NOTIF` ले मात्र कार्यलाई उठाउँछ र त्यही ब्लक फर्काउँछ; कार्य हटाइँदा, `ManuallyDrop` टोकनले स्वामित्व स्लटमै राख्छ, र अधिसूचना आएपछि मात्र मुक्त गरिन्छ।
-- शुद्ध इन-मेमोरी ब्याकइन्ड: `MockFs` ले डाइरेक्टरी ट्री र फाइल सामग्री राख्छ, `MockNet` ले बाइट रिङद्वारा स्ट्रिम इन्डपोइन्टहरू जोड्छ, र डेटाग्रामले ब्याच रिसिभ/सेन्ड, सेगमेन्टेसन अफलोड र स्पष्ट कन्जेसन नोटिफिकेसन बिट समर्थन गर्छ।
+- दुई-चरण शून्य-कपी: `tcp_send_zc` ले पहिले `MORE` भएको पूर्ण प्राप्त गर्छ, बफर अझै कर्नेलले हातमा राख्छ, त्यसपछि `NOTIF` ले टास्क सचेतन गराएर एउटै ब्लक फर्काउँछ; टास्क फालिँदा, `hio_slab::RawGuard` टोकनले स्वामित्व स्लटमा राख्छ, सूचना पुग्दा मात्र छाड्छ।
+- क्षमता मेल: `cap()` ले वास्तविक कार्यान्वयनका क्षमताहरू मात्र घोषणा गर्छ, स्मामेम नेटवर्कमा कर्नेल TLS विवरण छैन, त्यसैले `ktls` भल्स छ।
+- शुद्ध स्मामेम बैकएन्ड: `MockFs` ले डाइरेक्ट्री ट्री र फाइल सामग्री राख्छ, `MockNet` ले बाइट रिङले स्ट्रिम एन्डप्योइन्टहरू जोड्छ, डेटाग्राम ब्याच भेन्/रिसीभ, सेगमेन्ट अफलोड, कनेक्टेड सन्ड (`udp_send_connected`/`try_send_connected`), TTL र स्पष्टीकरण एकाग्रता सूचना बिट समर्थन गर्छ।
 - इन-मेमोरी सिग्नल इन्जेक्सन: `SignalState` ले स्लट फ्री-लिस्टमार्फत `MockSignal` लिसनरहरू व्यवस्थापन गर्छ, `inject_signal` र `inject_signal_err` ले सिग्नल बिटम्यापअनुसार डेलिभरी तथा फल्ट ल्याच गर्छन्, लगातार `await` हरूबीच कुनै घटना गुम्दैन, र सिस्टम कल वा एटोमिक निर्देशन चाहिँदैन।
 - म्यानुअल घडी: `MockClock` ले अपरेटिङ सिस्टमको समय पढ्दैन; परीक्षण लूपले यसलाई चरणअनुसार अगाडि बढाउछ, र ड्राइभर हरेक चरणमा निश्चित रूपमा एक मिलिसेकेन्ड अगाडि बढ्छ।
 - बीउ पुनरुत्पादनयोग्य: एउटै `ChaosCfg` बीउले एउटै विफलता अनुक्रम उत्पन्न गर्छ, र काउन्टर तथा स्लट पेजका परिवर्तनहरू प्रत्येक पटक तुलना गर्न सकिन्छ।
@@ -19,23 +22,22 @@ hio को निर्धारक काओस ब्याकइन्डल�
 | फाइल                     | सामग्री                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | मोड्युल निर्यात, सार्वजनिक इन्टरफेसहरू सबै क्रेट रूटबाट आयात गरिन्छन्।            |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` र र्यान्डम स्ट्रिम।     |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` र अनियमित प्रवाह।                              |
 | `src/clock.rs`           | `MockClock` र प्रत्येक मिलिसेकेन्डको नानोसेकेन्ड स्थिरांक।                        |
 | `src/wake.rs`            | `MockWake`, थ्रेड-स्थानीय वेक अभिलेख र ड्राइभर नम्बर।                             |
 | `src/signal.rs`          | `SignalState`, `MockSignal` र सिग्नल स्लट फ्री-लिस्ट।                                |
 | `src/topo.rs`            | `MockTopo` र निश्चित 12 प्रोसेसर लेआउट।                                           |
 | `src/fs.rs`              | `MockFs` शुद्ध इन-मेमोरी डाइरेक्टरी ट्री र `MockFile` ह्यान्डल।                   |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` र `MockUnboundSock`।       |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, अपरेसन क्यु र विभिन्न अतुल्यकालिक (async) कार्यहरू। |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, सञ्चालन कतार र विभिन्न असिङ्क टास्कहरू।                        |
 | `examples/mock_chaos.rs` | पूर्ण डेमो: टोपोलोजी, जीरो-कपी, क्यान्सिल, फाइल, उधार बफर, पेज रिक्लेम र घडी।     |
 
 ## प्रयोग र इन्टरफेस
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! एउटै-थ्रेडमा निर्धारित अराजकता बैकएन्ड चलाइन्छ: नक्कली टोपोलोजी पत्ता लगाउने, दुई-चरण शून्य-कपी सन्ड,
+//! कर्नेल अझै बफर हातमा राख्दा future रद्द गर्ने, नक्कली फाइललाई नक्कली सकेटमा स्ट्रिमिङ,
+//! हस्तगृहीत प्राप्त बफर लोन र 4KB स्लट पेज सुक्नु।
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// पुनर्निर्माणीयोग्य दोष प्रवाहको बीउ।
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// शून्य-कपी प्रदर्शनको भार।
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// नक्कली फाइलमा लेखन गर्ने भार।
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// हस्तगृहीत प्राप्तमा पठाइने भार।
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// एउटा नक्कली मिलिसेकन्डको नानोसेकन्ड संख्या।
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// पेज संकुचन प्रदर्शनमा सौपुड स्लट संख्या, दुई 4KB पेजभन्दा बढी।
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// लूप कदमहरूबीच `fut` पोल गर्ने, पूर्ण हुनसम्म।
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU, दुई नोडको टोपोलोजी र एउटै कर्नल प्लेसमेन्ट प्रिन्ट गर्ने।
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// दुई-चरण शून्य-कपी सन्ड चलाएर एउटै ब्लक बफर फर्काउने।
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // पहिलो चरण: कर्नेलले `MORE` पुर्‍याउने र बफर राख्ने।
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // दोस्रो चरण: `NOTIF` ले future सचेतन गराएर एउटै ब्लक बफर फर्काउने।
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// कर्नेल अझै बफर हातमा राख्दा शून्य-कपी future फालिने।
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future सकिँ, तर स्लट अझै बफर राख्छ।
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// नक्कली फाइलमा लेखन, स्थान सुरक्षण र नक्कली सकेटमा स्ट्रिमिङ गर्ने।
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// हस्तगृहीत प्राप्त बफर लोन र संक्रमित परिमितता सहन गर्ने।
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// केही स्लट पेज भरिने, पछि सुनिएको पेजलाई अलाकनेटरमा फर्काउने।
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  /// पुनःप्राप्त पेजको ढिला पूर्ण पुग्ने र फालिने प्रतीक्षा गर्ने।
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// दुई घडी पढेर चालक समय हातेसँग अगाडि बढाउने।
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// अराजकता इन्जिनले संकलन गरेको काउन्टर प्रिन्ट गर्ने।
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-पूर्ण रूपमा चल्न सक्ने डेमो [examples/mock_chaos.rs](../../examples/mock_chaos.rs) मा हेर्नुहोस्।
+पूर्ण चलनयोग्य प्रदर्शन [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) हेर्नुहोस्।
 
 ## इन्टरफेस
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: काउन्टरहरूको स्न्यापसट रिट्रिभ गर्छ।
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: इन-फ्लाइट स्लटको संख्या, 4KB पेजको संख्या, जेनेरेसन फ्लोरको सुरुवात बिन्दु र कुल रिक्लेम गरिएका पेजको संख्या।
 - `tcp_pair` / `uds_pair`: जोडिएका स्ट्रिम इन्डपोइन्टको एक जोडी सिर्जना गर्छ।
-- `set_direct_supported`: बिना बफर खोल्ने कार्य स्वीकार गर्ने वा नगर्ने छनोट गर्छ।
+- `set_direct_io`: बिना-बफर खुला स्वीकार गर्ने वा नगर्ने छनोट गर्ने।
 - `take_wake_cnt` / `take_wake_record`: स्थानीय वेक अभिलेख पढ्छ र शून्य गर्छ; पछिल्लोले मालिक थ्रेडमा `wake_from_core` मार्फत दर्ता गरिएको पछिल्लो पटकको स्रोत कोर पनि फर्काउँछ।
 - `Clock` कार्यान्वयन गर्छ: `now_ns` सिमुलेटेड घडीमा फर्वार्ड गरिन्छ।
-- `IoDriver` कार्यान्वयन गर्छ: `flush_submit` ले अस्थायी क्यु सार्छ, `submit_wait` ले एक चरण अगाडि बढाउँछ, `reclaim_idle` ले तत्काल खाली पेजहरू रिक्लेम गर्छ, `local_wake` ले यही लूपतर्फ संकेत गर्ने वेक ह्यान्डल फर्काउँछ।
+- `IoDriver` कार्यान्वयन: `flush_submit` ले तृम्प कतार सार्छ, `submit_wait` ले एउटा मात्र आभासिक कदम अगाडि बढाउने र `timeout` बेवास्ता गर्ने, `reclaim_idle` ले तुरुन्तै सुनिएको पेज पुनःप्राप्त गर्ने, `local_wake` ले यो लूपतिरिक्का सचेतन हुने ह्यान्डल फर्काउने। mock ले वास्तविक थ्रेड park गर्दैन: नेटवर्क र फाइल अवस्थाहरू सबै स्वामी थ्रेडका हुन्छन्, दुई चरणबीचमा सञ्चालन पूरा गर्न सक्ने बाहिरी स्रोत छैन; दुरावस्थित सचेतनले स्वामी थ्रेडलाई मात्र `unpark` गर्छ, वास्तविक park गरे मात्र अवलोकन गर्न सकिन्छ। वास्तविक ब्लकिङले निर्धारितता भँगाउने र Miri जाँच गर्न नसक्ने ग¥या गर्छ, त्यसैले पर्खन सञ्चालनले कलकर्ताले पूर्ण पोल गरेर फेरि अगाडि बढाउनुपर्छ, कर्नेल `submit_wait` को ब्लकिङ सञ्चालन जसरी बुझ्न मिल्दैन।
 - साथै `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` र `FsDriver` कार्यान्वयन गर्छ, र फाइल तथा सकेट अनुरोधहरूलाई एउटै इन-फ्लाइट सूचीमा राख्छ।
 
 ### काओस कन्फिगरेसन र काउन्टर
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: उच्च तीव्रताको कन्फिगरेसन — क्रम नमिलाउने 40%, छोटो ट्रान्सफर 35%, छोटो ट्रान्सफरको अधिकतम 64 बाइट, बफर कमी 15%, अधिसूचना ढिलाइ 3 टिक, ढिलो कम्प्लिसन 30%, र प्रत्येक 16 टिकमा रिक्लेम।
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: सम्बन्धित फिल्डहरूलाई एक-एक गरी ओभरराइड गर्छ।
 
-`ChaosStat` ले काउन्टरहरू राख्छ: `submit_cnt` सबमिट संख्या, `complete_cnt` कम्प्लिट संख्या, `reorder_cnt` क्रम नमिलेको संख्या, `short_io_cnt` छोटो ट्रान्सफर संख्या, `enobufs_cnt` कमी हुने पटक (पूल कमी र इन्जेक्ट गरिएको कमी दुवै गणना हुन्छन्), `zc_more_cnt` `MORE` सहितको पहिलो कम्प्लिसन संख्या, `zc_notif_cnt` अधिसूचना कम्प्लिसन संख्या, `cancel_cnt` इन-फ्लाइट कार्य हटाइएको संख्या, `orphan_drop_cnt` मुक्त गरिएको अनाथ स्लट संख्या (कम्प्लिट हुँदा मुक्त गरिएका अनाथ स्लट र विनाश हुँदा मुक्त गरिएका ग्रहण नगरिएका इन्डपोइन्ट दुवै गणना हुन्छन्), `stale_cqe_injected_cnt` इन्जेक्ट गरिएको ढिलो कम्प्लिसन संख्या, `stale_cqe_ignored_cnt` हटाइएको ढिलो कम्प्लिसन संख्या, `reclaim_page_cnt` रिक्लेम गरिएका पेज संख्या।
+`ChaosStat` ले काउन्टरहरू राख्छ: `submit_cnt` सौपुड संख्या, `complete_cnt` पूर्ण संख्या, `reorder_cnt` गैर-क्रम संख्या, `short_io_cnt` छोटो सञ्चार संख्या, `enobufs_cnt` परिमितता संख्या (पूल परिमितता र संक्रमित परिमितता दुवै गिनिन्छन्), `zc_more_cnt` `MORE` भएको पहिलो पूर्ण संख्या, `zc_notif_cnt` सूचना पूर्ण संख्या, `cancel_cnt` प्रगतिमा टास्क फालिएको संख्या, `orphan_drop_cnt` छाडिएको अनाथ स्लट संख्या (पूर्ण भएको बेला छाडिएका अनाथ स्लट र कुनैपनि थ्रेड खारेज हुँदा छाडिएका न-लिनिएका एन्डप्योइन्ट दुवै गिनिन्छन्), `stale_cqe_injected_cnt` संक्रमित ढिला पूर्ण संख्या, `stale_cqe_ignored_cnt` फालिएका ढिला पूर्ण संख्या, `reclaim_page_cnt` पुनःप्राप्त पेज संख्या।
 
-`MOCK_ENOBUFS_MSG` इन्जेक्ट गरिएको बफर कमी हुँदा सँगै ल्याइने त्रुटि सन्देश हो; `is_enobufs` ले त्रुटि त्यही इन्जेक्सन हो कि होइन जाँच्छ, सर्त `OutOfMemory` हुनु र सन्देशमा `ENOBUFS` समावेश हुनु हो।
+`is_enobufs` ले त्रुटि संक्रमित परिमितता हो कि भन्ने पत्ता लगाउँछ: वर्गीकरण `OutOfMemory`, र प्रणाली कोड संक्रमित चिन्ह `105` बराबर। त्रुटि मान शून्य अलाकेशन, पूल परिमितता र संक्रमित परिमितता एउटै त्रुटि फर्काउँछ।
 
 ### टोपोलोजी
 
@@ -429,7 +431,7 @@ fn main() {
 - डाइरेक्टरी अपरेसनहरूले सिर्जना, पुनरावर्ती सिर्जना, फाइल मेटाउने, खाली डाइरेक्टरी मेटाउने, पुनर्नामकरण, डाइरेक्टरी सिंक र सूचीकरण समेट्छन्; मूल डाइरेक्टरी मेटाउन वा पुनर्नामकरण गर्न सकिँदैन, र पुनर्नामकरणले डाइरेक्टरीलाई आफ्नै उप-वृक्षभित्र सार्न सक्दैन।
 - पथ मान्य UTF-8 नहुनु, दायरा ठेगाना-स्थानबाट बाहिर जानु, डाइरेक्टरी खाली नहुनु जस्ता अवस्थाहरू सम्बन्धित `io::ErrorKind` मा म्याप गरिन्छन्।
 
-`FsDriver` को सम्बन्धित प्रकार `File` `MockFile` हो; यसका विधिहरूमा `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, तथा `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` समावेश छन्।
+`FsDriver` को सहसंबद्ध प्रकार `File` `MockFile` हो, विधिहरूमा `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, र `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` हुन्।
 
 `SendFileDriver` को `send_file_raw` ले सिमुलेटेड फाइलबाट तोकिएको दायरा पढ्छ र स्ट्रिम इन्डपोइन्टमा लेख्छ, र वास्तविक बाइट संख्या फर्काउँछ।
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` द्वारा सिर्जना गरिन्छ, र निश्चित संख्याका शून्य-इनिशियलाइज्ड ब्लकहरू राख्छ।
 
 - `total_cap` / `buf_len` / `free_cnt`: कुल ब्लक संख्या, प्रत्येक ब्लकको बाइट संख्या, र हालको खाली संख्या।
-- ब्लक लिन असफल हुँदा `ENOBUFS` रिपोर्ट हुन्छ, र इन्जेक्ट गरिएको बफर कमी पनि त्यही त्रुटिमा पुग्छ।
+- ब्लक लिने असफल `ENOBUFS` प्रतिवेदन गर्छ, संक्रमित परिमितता पनि एउटै त्रुटित पुग्छ; `buf_acquire` र हरेक हस्तगृहीत प्राप्त बाटोले एउटै संक्रमण काउन्टर बाँड्छन्, त्यसैले UDP हस्तगृहीत प्राप्तको पूल परिमितता mock मा पनि देखिन्छ।
 - `MockManagedBuf` उधारोमा लिइएको ब्लक हो: `as_slice` ले इनिशियलाइज भइसकेको प्रिफिक्स दिन्छ, `cap` ले पूरा ब्लकको क्षमता दिन्छ, र यसले `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` र `SetLen` कार्यान्वयन गर्छ; विनाश (drop) हुँदा ब्लक पूलमा फर्काइन्छ।
 
-`MockSock` ड्राइभरमा दर्ता गरिएको सकेट ह्यान्डल हो। `MockUnboundSock` ड्राइभरले खोलेको तर इभेन्ट लूपलाई अझै नसुम्पिएको ह्यान्डल हो; `sock_adopt` ले ड्राइभर र मालिक थ्रेड जाँच्छ, बाहिरी ह्यान्डलले `Unsupported` रिपोर्ट गर्छ; स्वीकार गरिएको तर ग्रहण नगरिएको ह्यान्डल मालिक थ्रेडमा विनाश हुँदा दर्ता हुन्छ, र ड्राइभरले अर्को चरणमा इन्डपोइन्ट मुक्त गर्छ।
+`MockSock` ड्राइभरमा दर्ता भएको सकेट ह्यान्डल हो। `MockUnboundSock` ड्राइभरले खुलेको तर अझ इभेन्ट लूपमा दिइएको ह्यान्डल हो; `sock_adopt` ले ड्राइभर र स्वामी थ्रेड जाँछ, बाहिरको ह्यान्डल `Unsupported` प्रतिवेदन गर्छ; स्वीकृत तर न-लिनिएका ह्यान्डलहरू यो थ्रेडमा वा अर्को थ्रेडमा खारेज भए, एन्डप्योइन्ट नम्बर ड्राइभरको साझा छाडा कतारमा लेखिन्छ, ड्राइभरले अर्को चरणमा छाड्छ, `UnboundSock` को `Send` र रेखीय स्वामित्व कार्यान्वयन अनुसार।
 
 `NetDriver` का विधिहरूमा `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` र `sock_close` छन्; मानक लाइब्रेरीका सकेटबाट लिने दुई विधिले `Unsupported` फर्काउँछन्।
 
 `TcpDriver` ले `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` र `tcp_shutdown` समेट्छ; `tcp_connect_with` ले पहिले जडान गर्छ, त्यसपछि बफर पठाउँछ।
 
-`UdpDriver` ले `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` र `udp_send_gso` समेट्छ, साथै नन-ब्लकिङ `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` र `try_send_gso` पनि। पूर्वनिर्धारित सेगमेन्ट पेलोड 1472 बाइट हुन्छ, र डेटाग्रामका अस्थायी पोर्ट 50000 बाट सुरु हुन्छन्।
+`UdpDriver` ले `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` र `udp_send_gso` समेट्छ, अझै गैर-ब्लोकिङ `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` र `try_send_gso` छ। `udp_recv_meta_from` र ब्याच बाटोले एउटै मेटाडाटा प्रतिवेदन गर्छ: `len` प्राप्त बफर क्षमताभन्दा बढी छैन, `truncated` ले डेटाग्राम कटिने जनाउँछ, सेगमेन्ट आकार र ECN बिटहरू मूल रूपमा राखिन्छन्; मानका `udp_recv_managed_from` ले `buf_acquire` बाट ब्लक लिन्छ, अन्य हस्तगृहीत ब्लक लिनेसँग परिमितता संक्रमण बाँड्छ। मानका सेगमेन्ट भार 1472 बाइट हो, डेटाग्राम अस्थायी पोर्ट 50000 बाट बाँडिन्छ।
 
 `UdsDriver` ले `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` र `uds_shutdown` समेट्छ; पथ-लिसन तालिकाले एउटै पथमा एक पटक मात्र बाइन्ड गर्न सकिने सुनिश्चित गर्छ, र स्थानीय ठेगानालाई अनिर्दिष्ट ठेगानाद्वारा प्रतिनिधित्व गरिन्छ।
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` र `ExtChaosStat`: क्रमशः डाइरेक्टरी वाच ओभरफ्लो (`watch_overflow_pct`), वाच पुनःक्रमण (`watch_reorder_pct`), बाइट-लक द्वन्द्व (`lock_conflict_pct`), UDS ह्यान्डल कोटाको माथिल्लो सीमा (`handle_quota_cap`) र कन्ट्रोल मेसेज ट्रंकेशन (`cmsg_trunc_pct`) इन्जेक्ट गर्छन्।
 - कभरेज सम्झौता: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, हार्ड लिङ्क, सिम्बोलिक लिङ्क, रेञ्ज लक, टाइमस्ट्याम्प र भेक्टर पढाइ-लेखाइ), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` र `TtyDriver`, सबैलाई एकल-कोर र सिस्टम कलरहित राखिएको छ तथा Miri को कडा जाँचसँग अनुकूल बनाइएको छ।
+
+## प्रदर्शन मूल्याङ्कन विवरण
+
+${ ./bench/detail.md }

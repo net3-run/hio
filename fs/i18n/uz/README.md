@@ -14,6 +14,10 @@ Ochish parametrlari maʼlum bir drayverga bogʻlanadi va toʻgʻridan-toʻgʻri 
 
 Barcha yoʻl parametrlari mustaqil hayot davriga ega. Qisqa umrli mahalliy yoʻlni istalgan amalga toʻgʻridan-toʻgʻri berish mumkin, drayver ijarasini uzaytirish shart emas.
 
+## Samaradorlikni baholash
+
+${ ./bench.md }
+
 ## Asosiy xususiyatlar
 
 - Drayver — kontekst: `OpenOpt::new(driver)` drayverni eslab qoladi, `open` toʻgʻridan-toʻgʻri `File` qaytaradi; `File` bir vaqtda `AsyncReadAtRent`, `AsyncWriteAtRent` va `AsDriverFile` ni amalda; ofset boʻyicha oʻqish kursorini ilgari silkitmaydi, bir necha oʻquvchi bitta dastakni ulashishi mumkin.
@@ -179,3 +183,7 @@ Bufersiz fayllar uchun `DirectBufWriter` ni ishlatish tavsiya etiladi: kolleksiy
 ### Erkin amallar
 
 `read` butun faylni oʻqiydi, `write` butun faylni yopib yozadi, `metadata` yoʻl metamaʼlumotini oʻqiydi; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` va `read_dir` bir nomli katalog amallariga mos; `list_file_li` katalog ostidagi oddiy fayllar nomlarini qaytaradi.
+
+## Samaradorlikni baholash tafsilotlari
+
+${ ./bench/detail.md }

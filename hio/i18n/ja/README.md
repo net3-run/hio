@@ -1,6 +1,8 @@
 # hio
 
-スレッド・コア毎の非同期ランタイムファサード。アプリケーションはこれ単一の crate だけを依存とし、プラットフォーム別バックエンドはコンパイル時に静的に選択される：Linux は io_uring または epoll、macOS は kqueue、Windows は IOCP、bare-metal はボードが提供する完了リングを使用。
+コアごとにシングルスレッドの非同期ランタイムファサード。アプリケーションはこの crate だけに依存し、プラットフォームバックエンドはコンパイル時に静的に選択される：Linux では io_uring または epoll、macOS では kqueue、Windows では IOCP、ベアメタルではボードが提供するコンプリーションリングを使用する。
+
+パッケージ名とライブラリ名はともに `hio`。スケジューリンググループ、チャネル種別タグ、kTLS 変換などの配線用シンボルは `#[doc(hidden)]` とマークする；`DriverCfg`、`PollMode` などのバックエンド契約は `hio::r#trait` から公開するように変更し、公開面は以下に示すモジュールを基準とする。
 
 各レイヤーは必要に応じて有効化される：ネットワーク（TCP/UDP/UDS）、ファイル、DNS、TLS、HTTP クライアント、シグナル、タイマー、コア間スケジューリング、チャネル。グローバルなワークスチーリングもコア間共有状態も存在せず、各コアは自身のドライバー、バッファプール、タスクキューを所有し、コア間ではメッセージとウェイクアップのみで協調する。
 
@@ -8,7 +10,7 @@
 
 - 単一依存：アプリ側では `use hio::...` と書くのみで、バックエンドとドメインパッケージはフィーチャーによって静的に組み立てられ、プラットフォームの選択が毎回の呼び出しに反映されることはない。
 - コア毎専有：`Runtime` が 1 つコア 1 個を駆動し、タスクに `Send` は要求されない。ドライバー、バッファプール、キューはいずれもスレッドを越えない。
-- 静的プラットフォーム別名：`PlatPlatform`、`PlatDriver`、`PlatTopo`、`PlatWake` はコンパイル時にターゲット OS にバインドされ、ビジネスコードはこれに基づき単態化される。
+- 静的プラットフォームエイリアス：`PlatPlatform`、`PlatDriver`、`PlatTopo` はコンパイル時にターゲットシステムへバインドされ、業務コードはこれに基づいて単相化される；`PlatWake` は `local_wake` が返すウェイクハンドルである。
 - ハードウェアプロファイル：`RuntimeBuilder` はプリセットとハードウェア検出に基づいてリング深度、待ち方式、ブロッキングプールの上限を導出し、`Runtime::profile` が実際に適用された値を報告する。
 - デュアルモードエントリ：`Runtime::block_on` は手動で駆動し、`#[hio::main]` と `#[hio::test]` はコンパイル時にシングルコアまたはSMPエントリを組み立てる。
 - 直交フィーチャ：ネットワーク、ファイル、DNS、TLS、HTTP、シグナル、チャネル、コア間メッシュがそれぞれ独立にゲートされ、有効化されていないレイヤーは依存グラフに含まれない。
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` が提供するもの：
 
 - `block_on`：現在のスレッドで future を駆動し、実行中はアクティブなドライバーコンテキストをインストールする。
-- `spawn` / `spawn_in`：`!Send` タスクをコア内スケジューリンググループに投入し、待機可能な `JoinHandle` を返す。
+- `spawn` / `spawn_in`：`!Send` タスクをカレントコアのスケジューリンググループに投入し、await 可能な `JoinHandle` を返す；スケジューリンググループとシェア調整項目は `hio::rt::tuning` から取得する。
 - `spawn_blocking`：ブロッキングクロージャをコア内の遅延起動ワーカースレッドプールに渡す。
 - `set_group_share` / `group_share`：スケジューリンググループの公平な割り当て比率を調整する。
 - `driver`、`cap`、`profile`、`backend`、`pinned_cpu`、`local_wake`、`core_state`：コアのドライバー、能力、プロファイル、ウェイクアップハンドルを読み取る。
 - `current_driver` / `try_current_driver`：ランタイム内部で現在のコアのドライバーを取得する。
+
+### 固定バッファ
+
+`hio::fs` はバックエンドで実装済みの登録バッファの読み書きを公開し、呼び出し側は `io_uring` 型を名指しする必要はない：
+
+- `fixed_buf`：現在のドライバが固定登録バッファを使用するかどうか；`epoll`、`kqueue`、IOCP は `false` を返し、ベアメタルではこのファサード群を提供しない。
+- `register_buf_li` / `unregister_buf_li`：連続したメモリ領域を固定バッファとして登録する。登録期間中、このメモリ領域を解放または再割り当てしてはならない。
+
+登録後、通常の `read_at` / `write_at` は、バッファ全体が登録スロットのいずれかに収まる場合に自動で `READ_FIXED` / `WRITE_FIXED` に切り替わり、登録スロットに収まらないバッファは通常のパスを引き続き通る。固定転送は引き続きバッファの所有権を伴い、future がキャンセルされた場合はドライバが完了までバッファを保持するため、追加の生ポインタインターフェースは不要である。登録失敗のよくある原因はカーネルの locked-memory 制限であり、この場合でも `fixed_buf` は `true` のままである。呼び出し側は `register_buf_li` の戻り値に従って登録を続けるかどうかを決めるべきである。`unregister_buf_li` は `unsafe`：すべての固定転送が完了した後でなければ登録解除してはならない。
 
 ### マルチコアとマクロエントリ
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### モジュールの再エクスポート
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` と `hio::tty` はフィーチャーごとに対応するクレートの型を公開する。`hio::time` は `sleep`、`timeout`、`interval` を提供；`hio::topo` はトポロジー検出、使用可能なコア一覧、コアバインドを提供する。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` と `hio::tty` は、フィーチャに応じて対応する crate の型を公開する。`hio::rt` は `Runtime`、`CoreCtx`、`run_each` と静的プラットフォームエイリアスを提供し、その `tuning` サブモジュールはスケジューリンググループ、プリエンプション、コア状態チューニングを公開する；`hio::r#trait` は `DriverCfg`、`PollMode`、`SetupTier` などのバックエンド契約を提供する。`hio::time` は `sleep`、`timeout`、`interval` を提供する；`hio::topo` はトポロジ検出、利用可能なコア一覧、コアピニングを提供する。
 
 ## フィーチャゲート
 

@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Το καθοριστικό χαοτικό back-end του hio, παρέχει αναπαραγώσιμη ενέσιμη αποτυχία, σύστημα αρχείων και δικτυακό επίπεδο εξ ολοκλήρου σε μνήμη, καθώς και χειροκίνητα προωθούμενο ρολόι για μονοπύρηνο βρόχο γεγονότων. Τοποθετεί την υποβολή, ολοκλήρωση, ακύρωση και ανακύκλωση των εργασιών τύπου ολοκλήρωσης στον ίδιο δοκιμαστικό βρόχο, ώστε οι δρόμοι μη-αντιγραφής, ενοικίασης buffer και ανακύκλωσης σελίδων να επαληθεύονται επανειλημμένα χωρίς πραγματικό kernel.
+Το ντετερμινιστικό backend χάους του hio παρέχει, για έναν βρόχο συμβάντων μονού πυρήνα, αναπαραγώγιμη έγχυση σφαλμάτων, σύστημα αρχείων και δίκτυο αποκλειστικά στη μνήμη, καθώς και ρολόι που προωθείται χειροκίνητα. Τοποθετεί την υποβολή, την ολοκλήρωση, την ακύρωση και την ανάκτηση λειτουργιών βάσει ολοκλήρωσης στον ίδιο βρόχο δοκιμής, επιτρέποντας την επαναλαμβανόμενη επαλήθευση διαδρομών όπως η μηδενική αντιγραφή, η μίσθωση buffer και η ανάκτηση σελίδων, χωρίς πραγματικό πυρήνα.
+
+## Αξιολόγηση επιδόσεων
+
+${ ./bench.md }
 
 ## Βασικά χαρακτηριστικά
 
 - Ενέσιμη αποτυχία μονοπύρηνου: Όλες οι ενέργειες αναγράφονται στην ουρά του οδηγού του ίδιου νήματος, εισάγοντας αταξία ολοκλήρωσης, σύντομες μεταφορές, εξάντλωση διαχειριζόμενων buffer και καθυστερημένες ολοκληρώσεις κατά σπόρο.
 - Σελιδοποιημένος πίνακας θέσεων: Το `PagedSlab` φιλοξενεί 64 θέσεις σε-μεταφορά σε σελίδες 4KB, οι εντελώς κενές σελίδες απελευθερώνονται με βάση το επίπεδο εκθετικού κινούμενου μέσου όρου κατά την περιοδική ή χειροκίνητη ανακύκλωση· η ανακύκλωση ανυψώνει το `gen_floor`, οι καθυστερημένες ολοκληρώσεις δεν πλήττουν ξαναχρησιμοποιημένες θέσεις.
-- Διφασική μη-αντιγραφή: Το `tcp_send_zc` πρώτα λαμβάνει ολοκλήρωση με `MORE`, το buffer κρατάται ακόμα από το kernel, στη συνέχεια το `NOTIF` αφυπνίζει την εργασία και επιστρέφει το ίδιο τμήμα· όταν η εργασία απορρίπτεται, το σήμα `ManuallyDrop` αφήνει την ιδιοκτησία στη θέση, η άφιξη της ενημέρωσης τότε το απελευθερώνει.
-- Back-end εξ ολοκλήρου σε μνήμη: Το `MockFs` αποθηκεύει το δέντρο καταλόγων και το περιεχόμενο αρχείων, το `MockNet` συνδέει τελείωματα ροής με δακτύλια bytes, τα datagrams υποστηρίζουν μαζική αποστολή/λήψη, εκφόρτωση διαμερισμάτων (segmentation offload) και bits ECN.
+- Μηδενική αντιγραφή δύο σταδίων: το `tcp_send_zc` λαμβάνει πρώτα μια ολοκλήρωση με `MORE`, ενώ το buffer εξακολουθεί να ανήκει στον πυρήνα, και στη συνέχεια το `NOTIF` ξυπνά την εργασία και επιστρέφει το ίδιο buffer. Όταν η εργασία απορριφθεί, το διακριτικό `hio_slab::RawGuard` αφήνει την κυριότητα στη θέση και το buffer απελευθερώνεται μόλις φτάσει η ειδοποίηση.
+- Ευθυγράμμιση δυνατοτήτων: η `cap()` δηλώνει μόνο τις δυνατότητες που έχουν πράγματι υλοποιηθεί· το δίκτυο στη μνήμη δεν διαθέτει περιγραφείς TLS πυρήνα, επομένως το `ktls` είναι ψευδές.
+- Backend αποκλειστικά στη μνήμη: το `MockFs` αποθηκεύει το δέντρο καταλόγων και τα περιεχόμενα των αρχείων, το `MockNet` συνδέει ακραία σημεία ροής με δακτύλιο byte, ενώ τα αυτογράμματα υποστηρίζουν μαζική αποστολή και λήψη, εκφόρτωση τμηματοποίησης, αποστολή σε συνδεδεμένο socket (`udp_send_connected`/`try_send_connected`), TTL και bit ρητής ειδοποίησης συμφόρησης.
 - Είσοδος σήματος σε επίπεδο μνήμης: το `SignalState` διατηρεί ακρόβιωση `MockSignal` μέσω ελεύθερης λίστας θέσεων, ενώ τα `inject_signal` και `inject_signal_err` επικλειδώνουν παραδόσεις και βλάβες βάσει χάρτη σήματος· μεταξύ συνεχών `await` δεν χάνονται γεγονότα, χωρίς συστηματικές κλήσεις ούτε ατομικές εντολές.
 - Χειροκίνητο ρολόι: Το `MockClock` δεν διαβάζει τον χρόνο του λειτουργικού, προωθείται από τον βρόχο δοκιμών βήμα-βήμα, κάθε βήμα προχωρά σταθερά ένα millisecond.
 - Αναπαραγωγή κατά σπόρο: Ο ίδιος σπόρος `ChaosCfg` παράγει την ίδια σειρά αποτυχιών, οι μετρητές και οι αλλαγές σελίδας-θέσεων συγκρίνονται βήμα-βήμα.
@@ -19,23 +22,22 @@
 | Αρχείο                   | Περιεχόμενο                                                                                               |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Εξαγωγές μονάδων, τα δημόσια interfaces εισάγονται όλα από τη ρίζα του πακέτου.                           |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` και ροή τυχαίων.                                |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` και τυχαία ροή.                              |
 | `src/clock.rs`           | `MockClock` και σταθερά nanoseconds ανά millisecond.                                                      |
 | `src/wake.rs`            | `MockWake`, καταχώριση αφύπνισης νήματος-τοπικού και αριθμός οδηγού.                                      |
 | `src/signal.rs`          | `SignalState`, `MockSignal` και ελεύθερη λίστα θέσεων σήματος.                                |
 | `src/topo.rs`            | `MockTopo` και σταθερή διάταξη 12 επεξεργαστών.                                                           |
 | `src/fs.rs`              | `MockFs` δέντρο καταλόγων σε μνήμη και handle `MockFile`.                                                 |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` και `MockUnboundSock`.                             |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, ουρές εργασιών και διάφορα ασύγχρονα jobs.                                  |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, ουρές λειτουργιών και διάφοροι τύποι ασύγχρονων εργασιών.                        |
 | `examples/mock_chaos.rs` | Πλήρης demo: topology, μη-αντιγραφή, ακύρωση, αρχεία, ενοικιαζόμενα buffer, ανακύκλωση σελίδων και ρολόι. |
 
 ## Χρήση και interfaces
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Οδηγεί το ντετερμινιστικό backend χάους σε ένα μόνο νήμα: διερευνά την προσομοιωμένη τοπολογία, στέλνει με μηδενική αντιγραφή δύο σταδίων,
+//! ακυρώνει το future ενώ ο πυρήνας εξακολουθεί να κατέχει το buffer, μεταδίδει με ροή το προσομοιωμένο αρχείο σε προσομοιωμένο socket,
+//! μισθώνει διαχειριζόμενα buffer λήψης και συρρικνώνει σελίδες θέσεων 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Σπόρος για την αναπαραγώγιμη ροή σφαλμάτων.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Το ωφέλιμο φορτίο της επίδειξης μηδενικής αντιγραφής.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Το ωφέλιμο φορτίο που εγγράφεται στο προσομοιωμένο αρχείο.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Το ωφέλιμο φορτίο που τροφοδοτείται στη διαχειριζόμενη λήψη.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Αριθμός νανοδευτερολέπτων σε ένα προσομοιωμένο χιλιοστό του δευτερολέπτου.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Ο αριθμός θέσεων που υποβάλλονται στην επίδειξη συρρίκνωσης σελίδων, ο οποίος υπερβαίνει δύο σελίδες 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Καλεί επαναληπτικά το poll του `fut` μεταξύ των βημάτων του βρόχου, μέχρι να ολοκληρωθεί.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Εκτυπώνει την τοπολογία 12 CPU και δύο κόμβων, καθώς και μία τοποθέτηση σε πυρήνα.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Εκτελεί αποστολή μηδενικής αντιγραφής δύο σταδίων και επιστρέφει το ίδιο buffer.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Πρώτο στάδιο: ο πυρήνας παραδίδει `MORE` και διατηρεί το buffer.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Δεύτερο στάδιο: το `NOTIF` ξυπνά το future και επιστρέφει το ίδιο buffer.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Απορρίπτει το future μηδενικής αντιγραφής ενώ ο πυρήνας εξακολουθεί να κατέχει το buffer.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Το future έχει εξαφανιστεί, αλλά η θέση εξακολουθεί να κατέχει το buffer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Εγγράφει ένα προσομοιωμένο αρχείο, δεσμεύει χώρο και το μεταδίδει με ροή σε ένα προσομοιωμένο socket.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Μισθώνει διαχειριζόμενα buffer λήψης και ανέχεται την εισαγόμενη εξάντληση.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Γεμίζει αρκετές σελίδες θέσεων και στη συνέχεια επιστρέφει τις κενές σελίδες στον κατανομέα.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Περιμένει να φτάσει και να απορριφθεί η καθυστερημένη ολοκλήρωση της ανακτημένης σελίδας.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Διαβάζει δύο ρολόγια και προωθεί χειροκίνητα τον χρόνο του driver.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Εκτυπώνει τους μετρητές που συλλέγει η μηχανή χάους.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Πλήρες εκτελέσιμο demo στο [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Για μια πλήρη εκτελέσιμη επίδειξη, δείτε το [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interfaces
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: Ανάκτηση snapshot μετρητών.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: Αριθμός ενεργών θέσεων σε-μεταφορά, σελίδων 4KB, σημείο εκκίνησης γενιάς και συνολικά ανακυκλωμένες σελίδες.
 - `tcp_pair` / `uds_pair`: Δημιουργία ζεύγους συνδεδεμένων τελιωμάτων ροής.
-- `set_direct_supported`: Επιλογή κατάληψης άνοιγματος χωρίς buffer.
+- `set_direct_io`: επιλέγει αν θα γίνονται αποδεκτά ανοίγματα χωρίς προσωρινή αποθήκευση.
 - `take_wake_cnt` / `take_wake_record`: Ανάγνωση και μηδενισμός τοπικής καταχώρισης αφύπνισης· το δεύτερο επιστρέφει επίσης τον τελευταίο πυρήνα προέλευσης που καταχωρίστηκε μέσω `wake_from_core` στο νήμα-κατοχή.
 - Υλοποίηση `Clock`: το `now_ns` προβάλλεται στο προσομοιωμένο ρολόι.
-- Υλοποίηση `IoDriver`: το `flush_submit` μετακινεί την προσωρινή ουρά, το `submit_wait` προωθεί ένα βήμα, το `reclaim_idle` ανακυκλώνει αμέσως ελεύθερες σελίδες, το `local_wake` επιστρέφει handle αφύπνισης που δείχνει στον τρέχοντα βρόχο.
+- Υλοποίηση του `IoDriver`: η `flush_submit` μετακινεί την ουρά προσωρινής συγκέντρωσης, η `submit_wait` προωθεί μόνο ένα εικονικό βήμα και αγνοεί το `timeout`, η `reclaim_idle` ανακτά αμέσως τις κενές σελίδες και η `local_wake` επιστρέφει ένα handle αφύπνισης που δείχνει σε αυτόν τον βρόχο. Το mock δεν κάνει park πραγματικά νήματα: η κατάσταση του δικτύου και των αρχείων ανήκει στο νήμα ιδιοκτήτη και, ανάμεσα σε δύο βήματα, δεν υπάρχει εξωτερική πηγή που να μπορεί να ολοκληρώσει λειτουργίες. Το απομακρυσμένο ξύπνημα κάνει μόνο `unpark` στο νήμα ιδιοκτήτη, το οποίο πρέπει να έχει τεθεί πραγματικά σε park για να παρατηρηθεί. Το πραγματικό μπλοκάρισμα θα κατέστρεφε επίσης τον ντετερμινισμό και θα καθιστούσε αδύνατο τον έλεγχο από το Miri, επομένως η σημασιολογία αναμονής απαιτεί από τον καλούντα να καλεί επαναληπτικά poll για την ολοκλήρωση και να προωθεί ξανά τον driver, και δεν πρέπει να ερμηνεύεται σύμφωνα με τη σημασιολογία μπλοκαρίσματος της `submit_wait` του πυρήνα.
 - Υλοποιεί επίσης `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` και `FsDriver`, τοποθετώντας αιτήματα αρχείων και socket στην ίδια ουρά σε-μεταφορά.
 
 ### Χαοτική διαμόρφωση και μετρητές
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: Έντονη διαμόρφωση, αταξία 40%, σύντομες μεταφορές 35%, όριο σύντομης μεταφοράς 64 bytes, εξάντλωση 15%, καθυστέρηση ενημέρωσης 3 ticks, καθυστερημένες 30%, ανακύκλωση κάθε 16 ticks.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: Μεμονωμένη υπέρβαση του αντίστοιχου πεδίου.
 
-Το `ChaosStat` διατηρεί μετρητές: `submit_cnt` αριθμός υποβολών, `complete_cnt` αριθμός ολοκληρώσεων, `reorder_cnt` αριθμός αταξιών, `short_io_cnt` αριθμός σύντομων μεταφορών, `enobufs_cnt` αριθμός εξαντλήσεων (συμπεριλαμβάνει και εξάντληση pool και ενέσιμη εξάντλωση), `zc_more_cnt` αριθμός πρώτων ολοκληρώσεων με `MORE`, `zc_notif_cnt` αριθμός ολοκληρώσεων ενημέρωσης, `cancel_cnt` αριθμός απορριφθεισών σε-μεταφορά εργασιών, `orphan_drop_cnt` αριθμός απελευθερωμένων ορφανών θέσεων (συμπεριλαμβάνει απελευθερωμένες ορφανές θέσεις κατά την ολοκλήρωση και απελευθερωμένα ανεκμισθωμένα τελείωματα κατά την αφομοίωση), `stale_cqe_injected_cnt` αριθμός ενεχυρωμένων καθυστερημένων ολοκληρώσεων, `stale_cqe_ignored_cnt` αριθμός απορριφθεισών καθυστερημένων ολοκληρώσεων, `reclaim_page_cnt` αριθμός ανακυκλωμένων σελίδων.
+Το `ChaosStat` αποθηκεύει μετρητές: `submit_cnt` αριθμός υποβολών, `complete_cnt` αριθμός ολοκληρώσεων, `reorder_cnt` αριθμός αναδιατάξεων, `short_io_cnt` αριθμός σύντομων μεταφορών, `enobufs_cnt` αριθμός εξαντλήσεων (συνυπολογίζονται τόσο η εξάντληση της δεξαμενής όσο και η εισαγόμενη εξάντληση), `zc_more_cnt` αριθμός πρώτων ολοκληρώσεων με `MORE`, `zc_notif_cnt` αριθμός ολοκληρώσεων ειδοποίησης, `cancel_cnt` αριθμός εργασιών σε εξέλιξη που απορρίφθηκαν, `orphan_drop_cnt` αριθμός ορφανών θέσεων που απελευθερώθηκαν (συνυπολογίζονται οι ορφανές θέσεις που απελευθερώνονται κατά την ολοκλήρωση και τα μη υιοθετημένα ακραία σημεία που απελευθερώνονται κατά την καταστροφή από οποιοδήποτε νήμα), `stale_cqe_injected_cnt` αριθμός εισαγόμενων καθυστερημένων ολοκληρώσεων, `stale_cqe_ignored_cnt` αριθμός καθυστερημένων ολοκληρώσεων που απορρίφθηκαν, `reclaim_page_cnt` αριθμός ανακτημένων σελίδων.
 
-Το `MOCK_ENOBUFS_MSG` είναι το μήνυμα σφάλματος που συνοδεύει την ενέσιμη εξάντλωση· το `is_enobufs` ελέγχει αν το σφάλμα είναι συγκεκριμένα αυτή η ενέσιμη, με προϋπόθεση `OutOfMemory` και μήνυμα που περιέχει `ENOBUFS`.
+Η `is_enobufs` ελέγχει αν ένα σφάλμα οφείλεται σε εισαγόμενη εξάντληση: ταξινομείται ως `OutOfMemory` και ο κωδικός συστήματος ισούται με τον δείκτη έγχυσης `105`. Η τιμή του σφάλματος δεν δεσμεύει μνήμη· η εξάντληση της δεξαμενής και η εισαγόμενη εξάντληση επιστρέφουν το ίδιο σφάλμα.
 
 ### Topology
 
@@ -429,7 +431,7 @@ fn main() {
 - Οι κατάλογοι καλύπτουν δημιουργία, αναкурсική δημιουργία, διαγραφή αρχείου, διαγραφή κενού καταλόγου, μετονομασία, συγχρονισμό καταλόγου και ενοποίηση· η ρίζα δεν μπορεί να διαγραφεί ή να μετονομαστεί, η μετονομασία δεν επιτρέπει μετακίνηση καταλόγου στο υποδέντρο του.
 - Μονοπάτι μη-εγκυρούμενο UTF-8, υπέρβαση εύρους address space, μη-κενός κατάλογος κ.λπ. μαπώνονται στο αντίστοιχο `io::ErrorKind`.
 
-Οι σχετιζόμενοι τύποι `File` του `FsDriver` είναι `MockFile`, οι μέθοδοι περιλαμβάνουν `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, καθώς και `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Ο συσχετισμένος τύπος `File` του `FsDriver` είναι `MockFile`· οι μέθοδοι περιλαμβάνουν `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, καθώς και `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 Το `SendFileDriver` `send_file_raw` διαβάζει συγκεκριμένο εύρος από προσομοιωμένο αρχείο και γράφει σε τελειωματικό ροής, επιστρέφοντας πραγματικό πλήθος bytes.
 
@@ -438,16 +440,16 @@ fn main() {
 Το `MockBufPool` δημιουργείται από `NetDriver::buf_pool_new`, αποθηκεύει σταθερό αριθμό μηδενικών τμημάτων.
 
 - `total_cap` / `buf_len` / `free_cnt`: Συνολικό πλήθος τμημάτων, bytes ανά τμήμα και τρέχοντες ελεύθεροι.
-- Αποτυχία λήψης τμήματος αναφέρει `ENOBUFS`, η ενέσιμη εξάντλωση καταλήγει στο ίδιο σφάλμα.
+- Η αποτυχία απόκτησης μπλοκ αναφέρει `ENOBUFS`, και η εισαγόμενη εξάντληση οδηγεί στο ίδιο σφάλμα· το `buf_acquire` και όλες οι διαδρομές διαχειριζόμενης λήψης μοιράζονται τον ίδιο μετρητή εγχύσεων, επομένως η εξάντληση της δεξαμενής στη διαχειριζόμενη λήψη πακέτων UDP είναι επίσης ορατή στο mock.
 - Το `MockManagedBuf` είναι εκμισθωμένο τμήμα: το `as_slice` δίνει πρωταρχικό prefix, το `cap` δίνει πλήρη χωρητικότητα τμήματος, υλοποιεί `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` και `SetLen`· κατά την αφομοίωση επιστρέφει το τμήμα στο pool.
 
-Το `MockSock` είναι handle socket καταχωρημένο στον οδηγό. Το `MockUnboundSock` είναι handle που ο οδηγός άνοιξε αλλά δεν έχει δοθεί στον βρόχο γεγονότων· το `sock_adopt` επιβεβαιώνει οδηγό και νήμα-κατοχή, ξένα handle αναφέρουν `Unsupported`· αποδεκτά αλλά ανεκμισθωμένα handle καταχωρούνται κατά αφομοίωση στο νήμα-κατοχή, ο οδηγός απελευθερώνει το τελειαμα στο επόμενο βήμα.
+Το `MockSock` είναι ένα handle socket εγγεγραμμένο στον driver. Το `MockUnboundSock` είναι ένα handle που άνοιξε ο driver αλλά δεν έχει παραδοθεί ακόμη στον βρόχο συμβάντων· η `sock_adopt` ελέγχει τον driver και το νήμα ιδιοκτήτη, ενώ για ξένο handle αναφέρει `Unsupported`. Τα handles που έχουν γίνει αποδεκτά αλλά δεν έχουν υιοθετηθεί, είτε καταστραφούν στο τρέχον νήμα είτε σε άλλο, εγγράφουν τον αριθμό του ακραίου σημείου στην κοινόχρηστη ουρά απελευθέρωσης του driver, και ο driver τα απελευθερώνει στο επόμενο βήμα του, σύμφωνα με το συμβόλαιο `Send` και γραμμικής κυριότητας του `UnboundSock`.
 
 Οι μέθοδοι του `NetDriver` είναι `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` και `sock_close`, οι δύο μέθοδοι λήψης από standard library socket επιστρέφουν `Unsupported`.
 
 Το `TcpDriver` καλύπτει `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` και `tcp_shutdown`· το `tcp_connect_with` πρώτα συνδέει και στη συνέχεια στέλνει buffer.
 
-Το `UdpDriver` καλύπτει `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` και `udp_send_gso`, επιπλέον non-blocking `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` και `try_send_gso`. Προεπιλεγμένο διαμερίσματος payload είναι 1472 bytes, ephemeral port datagram ξεκινά από 50000.
+Το `UdpDriver` καλύπτει `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` και `udp_send_gso`, καθώς και τα `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` και `try_send_gso` χωρίς μπλοκάρισμα. Το `udp_recv_meta_from` και οι διαδρομές μαζικής λειτουργίας αναφέρουν τα ίδια μεταδεδομένα: το `len` δεν υπερβαίνει τη χωρητικότητα του buffer λήψης, το `truncated` σηματοδοτεί ότι το αυτογράμμα περικόπηκε, ενώ το μέγεθος τμήματος και τα bit ECN διατηρούνται αμετάβλητα. Το προεπιλεγμένο `udp_recv_managed_from` αποκτά μπλοκ μέσω `buf_acquire`, μοιραζόμενο την έγχυση εξάντλησης με τις άλλες διαχειριζόμενες αποκτήσεις μπλοκ. Το προεπιλεγμένο ωφέλιμο φορτίο τμήματος είναι 1472 byte και οι εφήμερες θύρες αυτογραμμάτων εκχωρούνται ξεκινώντας από τη 50000.
 
 Το `UdsDriver` καλύπτει `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` και `uds_shutdown`· πίνακα λίστας listening διασφαλίζει ότι το ίδιο μονοπάτι δεσμεύεται μόνο μια φορά, τοπικές διεύθυνσεις αναπαρίστανται με μη-καθορισμένη διεύθυνση.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` και `ExtChaosStat`: εισάγουν ξεχωριστά υπέρχειμα ακρόβιωσης καταλόγου (`watch_overflow_pct`), αταξία (`watch_reorder_pct`), σύγκρουση byte lock (`lock_conflict_pct`), όριο ποσότητας handles UDS (`handle_quota_cap`) και αποκοπή ελεγκτικών μηνυμάτων (`cmsg_trunc_pct`).
 - Κάλυψη συμβολαίων: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, σκληροί σύνδεσμοι, μαλακοί σύνδεσμοι, κλειδώματα εύρους, χρονόσημοι και διανυσματικές αναγνώσεις/εγγραφές), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` και `TtyDriver`· όλα σε single-core χωρίς συστηματικές κλήσεις και συμβατά με αυστηρούς ελέγχους Miri.
+
+## Λεπτομέρειες αξιολόγησης επιδόσεων
+
+${ ./bench/detail.md }

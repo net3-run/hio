@@ -1,6 +1,8 @@
 # hio
 
-Giao diện runtime không đồng bộ, mỗi lõi một luồng. Ứng dụng chỉ phụ thuộc vào crate duy nhất này, backend nền tảng được chọn tĩnh ở thời điểm biên dịch: Linux dùng io_uring hoặc epoll, macOS dùng kqueue, Windows dùng IOCP, bare-metal dùng vòng hoàn tác do bo mạch cung cấp.
+Facade runtime bất đồng bộ đơn luồng trên mỗi nhân. Ứng dụng chỉ phụ thuộc vào một crate duy nhất này; backend nền tảng được chọn tĩnh tại thời điểm biên dịch: Linux dùng io_uring hoặc epoll, macOS dùng kqueue, Windows dùng IOCP, bare metal dùng vòng hoàn tất do bo mạch cung cấp.
+
+Tên gói và tên thư viện đều là `hio`. Các ký hiệu kết nối như nhóm lập lịch, nhãn loại kênh và chuyển đổi kTLS được đánh dấu `#[doc(hidden)]`; các hợp đồng backend như `DriverCfg`, `PollMode` nay được bộc lộ qua `hio::r#trait`, bề mặt công khai được xác định theo các mô-đun sau đây.
 
 Các tầng được kích hoạt theo nhu cầu: mạng (TCP/UDP/UDS), tệp tin, DNS, TLS, client HTTP, tín hiệu, hẹn giờ, điều phối liên lõi và kênh truyền. Không có đánh cắp tác vụ toàn cục, cũng không có trạng thái chia sẻ liên lõi; mỗi lõi sở hữu bộ điều khiển, pool đệm và hàng đợi tác vụ riêng, liên lõi chỉ phối hợp qua tin nhắn và đánh thức.
 
@@ -8,7 +10,7 @@ Các tầng được kích hoạt theo nhu cầu: mạng (TCP/UDP/UDS), tệp ti
 
 - Phụ thuộc đơn: ứng dụng chỉ viết `use hio::...`, backend và gói domain được lắp ráp tĩnh bằng feature, việc chọn nền tảng không gắn với mỗi lần gọi.
 - Độc quyền mỗi lõi: một `Runtime` điều khiển một lõi, tác vụ không yêu cầu `Send`, bộ điều khiển, pool đệm và hàng đợi đều không vượt tuyến trình.
-- Biệt danh nền tảng tĩnh: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` được gắn kết với hệ thống đích ở thời điểm biên dịch, mã nghiệp vụ được đơn hình hóa theo đó.
+- Các bí danh nền tảng tĩnh: `PlatPlatform`, `PlatDriver` và `PlatTopo` được ràng buộc với hệ thống đích tại thời điểm biên dịch, mã nghiệp vụ dựa vào đó để đơn hình hóa; `PlatWake` là handle đánh thức do `local_wake` trả về.
 - Hồ sơ phần cứng: `RuntimeBuilder` suy luận độ sâu vòng, chế độ chờ và giới hạn pool chặn theo cấu hình sẵn có và khám phá phần cứng, `Runtime::profile` báo cáo giá trị hiệu lực thực tế.
 - Lệnh nhập kép: `Runtime::block_on` vận hành thủ công, `#[hio::main]` và `#[hio::test]` lắp ráp lệnh nhập đơn lõi hoặc đa lõi đối xứng ở thời điểm biên dịch.
 - Đặc tính trực giao: mạng, tệp tin, DNS, TLS, HTTP, tín hiệu, kênh truyền, lưới liên lõi được điều khiển cổng riêng biệt, tầng chưa kích hoạt không đi vào đồ thị phụ thuộc.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` cung cấp:
 
 - `block_on`: điều khiển một future trên tuyến trình hiện tại, trong thời gian thực thi cài đặt ngữ cảnh bộ điều khiển hoạt động.
-- `spawn` / `spawn_in`: xếp tác vụ `!Send` vào nhóm điều phối của lõi hiện tại, trả về `JoinHandle` có thể chờ.
+- `spawn` / `spawn_in`: đưa các tác vụ `!Send` vào nhóm lập lịch của nhân hiện tại, trả về `JoinHandle` có thể chờ được; nhóm lập lịch và các núm tinh chỉnh hạn mức được lấy từ `hio::rt::tuning`.
 - `spawn_blocking`: giao closure chặn cho pool tuyến trình làm việc khởi tạo trễ của lõi hiện tại.
 - `set_group_share` / `group_share`: điều chỉnh phần công bằng của nhóm điều phối.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: đọc bộ điều khiển, năng lực, hồ sơ và tay nắm đánh thức của lõi hiện tại.
 - `current_driver` / `try_current_driver`: lấy lại bộ điều khiển của lõi hiện tại bên trong runtime.
+
+### Bộ đệm cố định
+
+`hio::fs` bộc lộ đọc/ghi bộ đệm đã đăng ký mà backend đã triển khai, bên gọi không cần đặt tên kiểu `io_uring`:
+
+- `fixed_buf`: liệu driver hiện tại có bộ đệm đã đăng ký cố định hay không; `epoll`, `kqueue` và IOCP trả về `false`, bare metal không cung cấp nhóm facade này.
+- `register_buf_li` / `unregister_buf_li`: đăng ký một vùng bộ nhớ liên tục làm bộ đệm cố định; trong thời gian đăng ký, vùng bộ nhớ này không được giải phóng hoặc cấp phát lại.
+
+Sau khi đăng ký, các lệnh `read_at` / `write_at` thông thường sẽ tự động chuyển sang `READ_FIXED` / `WRITE_FIXED` khi toàn bộ bộ đệm nằm trong một slot đăng ký nào đó; bộ đệm nằm ngoài vẫn tiếp tục đi theo đường thông thường. Truyền cố định vẫn mang quyền sở hữu bộ đệm, khi future bị hủy driver giữ bộ đệm lại cho đến khi hoàn tất, do đó không cần giao diện con trỏ thô bổ sung. Nguyên nhân phổ biến khiến đăng ký thất bại là giới hạn locked-memory của kernel; lúc này `fixed_buf` vẫn là `true`, bên gọi nên dựa vào giá trị trả về của `register_buf_li` để quyết định có tiếp tục đăng ký hay không. `unregister_buf_li` là `unsafe`: phải đợi tất cả truyền cố định hoàn tất mới có thể hủy đăng ký.
 
 ### Đa lõi và lối vào macro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Xuất lại module
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` và `hio::tty` bắt lộ loại của các crate tương ứng theo feature. `hio::time` cung cấp `sleep`, `timeout` và `interval`; `hio::topo` cung cấp khám phá topology, danh sách lõi khả dụng và gán lõi.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` và `hio::tty` bộc lộ các kiểu của crate tương ứng theo tính năng. `hio::rt` cung cấp `Runtime`, `CoreCtx`, `run_each` và bí danh nền tảng tĩnh; mô-đun con `tuning` của nó bộc lộ các tùy chỉnh cho nhóm lập lịch, preemption và trạng thái nhân; `hio::r#trait` cung cấp các hợp đồng backend như `DriverCfg`, `PollMode` và `SetupTier`. `hio::time` cung cấp `sleep`, `timeout` và `interval`; `hio::topo` cung cấp dò topology, danh sách nhân khả dụng và ghim nhân.
 
 ## Điều khiển cổng đặc tính
 

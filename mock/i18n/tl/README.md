@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Ang deterministic chaos backend ng hio, para sa single-core event loop, ay nagbibigay ng reproducible fault injection, pure in-memory filesystem at network, at manually advanced na clock. Inilalagay nito ang submission, completion, cancellation, at reclaim ng completion-based operations sa iisang test loop, kaya ang mga path na zero-copy, buffer leasing, at page reclamation ay paulit-ulit na mabe-verify nang walang tunay na kernel.
+Ang deterministikong kaos-backend ng hio, na nagbibigay ng makapagtikim na fault injection, purong-inaang filesystem at network, at manual na clock para sa single-core event loop. Tinutulak nito ang pagsusumite, pagkumpleto, pagkansela, at pagbuhol ng mga operasyong nagtatapos sa iisang test loop, upang ang mga daanan ng zero-copy, pag-utang ng buffer, at pagbuhol ng pahina ay maaaring paulit-ulit na ma-verify nang walang totoo na kernel.
+
+## Pagsusuri ng Pagganap
+
+${ ./bench.md }
 
 ## Pangunahing mga Tampok
 
 - Single-core fault injection: lahat ng operasyon ay naka-queue sa driver ng iisang thread, at ayon sa seed ay nag-i-inject ng out-of-order completions, short transfers, managed buffer exhaustion, at late completions.
 - Paged slot table: ang `PagedSlab` ay naglalaman ng 64 na in-flight slot sa 4KB page; ang ganap na walang laman na page ay pinapakawalan sa periodic o manual reclamation ayon sa exponential moving average waterline; ang reclamation ay nagtataas ng `gen_floor`, kaya ang mga late completion ay hindi tumatama sa mga na-reuse na slot.
-- Two-phase zero-copy: ang `tcp_send_zc` ay tumatanggap muna ng completion na may `MORE`, hawak pa rin ng kernel ang buffer, at pagkatapos ay ang `NOTIF` lang ang gumigising sa task at ibinabalik ang parehong block; kapag ang task ay itinapon, ang `ManuallyDrop` token ay iniiwan ang ownership sa slot, at pinapakawalan lamang ito kapag dumating ang notification.
-- Pure in-memory backend: ang `MockFs` ay nag-iimbak ng directory tree at nilalaman ng file; ang `MockNet` ay nag-uugnay ng stream endpoints gamit ang byte ring; ang datagram ay sumusuporta sa batch send/recv, segmentation offload, at explicit congestion notification bit.
+- Dalawang-yahang zero-copy: tinatanggap muna ng `tcp_send_zc` ang pagkumpleto na may `MORE`, at ang buffer ay hinarap pa rin ng kernel; katapos, ang `NOTIF` ang nakakaigsi sa task at bumabawi ng iisang blok; kapag tinapon ang task, ang `hio_slab::RawGuard` token ay nilalagay ang ownership sa slot, at kapag dumarating ang abiso, nililabas.
+- Pagganap na nakasundo: ang `cap()` ay nagdedeklar lamang ng kakayahan ng totoong implementation; walang kernel TLS descriptor ang in-memory network, kaya't `false` ang `ktls`.
+- Purong-inaang backend: inaalok ng `MockFs` ang directory tree at nilalaman ng file; ginagamit ng `MockNet` ang byte ring upang i-ugnay ang stream endpoint; ang datagram ay sumusuporta sa batch na pagpadala at pagtanggap, segment offload, connected na pagpadala (`udp_send_connected`/`try_send_connected`), TTL, at explicit congestion notification bit.
 - Pag-inject ng signal sa memorya: ginagamit ng `SignalState` ang slot free list upang pangangasiwanan ang pag-monitor ng `MockSignal`, at ang `inject_signal` at `inject_signal_err` ay latched ang delivery at fault ayon sa signal bitmap; walang nawawastong event sa pagitan ng magkaugnay na `await`, at hindi kailangan ng system call at atomic instruction.
 - Manual clock: ang `MockClock` ay hindi nagbabasa ng oras ng operating system; ito ay pinapausad ng test loop nang hakbang-hakbang, at ang driver ay umuusad nang eksaktong isang millisecond bawat hakbang.
 - Reproducible ang seed: ang magkaparehong seed ng `ChaosCfg` ay gumagawa ng magkaparehong fault sequence; ang mga pagbabago sa counter at slot page ay maihahambing bawat hakbang.
@@ -19,23 +22,22 @@ Ang deterministic chaos backend ng hio, para sa single-core event loop, ay nagbi
 | File                     | Nilalaman                                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Mga module export; ang lahat ng public interface ay ini-import mula sa package root.                  |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs`, at random stream.                          |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` at random stream.                              |
 | `src/clock.rs`           | `MockClock` at ang nanosecond constant bawat millisecond.                                             |
 | `src/wake.rs`            | `MockWake`, thread-local wake registration, at driver ID.                                             |
 | `src/signal.rs`          | `SignalState`, `MockSignal`, at slot free list ng signal.                                |
 | `src/topo.rs`            | `MockTopo` at ang fixed na 12-processor layout.                                                       |
 | `src/fs.rs`              | `MockFs` pure in-memory directory tree at `MockFile` handles.                                         |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock`, at `MockUnboundSock`.                         |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, operation queue, at iba't ibang async task.                             |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operation queue at iba't ibang asynchronous task.                        |
 | `examples/mock_chaos.rs` | Kumpletong demo: topology, zero-copy, cancellation, file, buffer leasing, page reclamation, at clock. |
 
 ## Paggamit at Interface
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Ikinikilos ang deterministikong kaos-backend sa isang thread: pumipili ng simulated topology, gumagamit ng dalawang-yahang zero-copy send,
+//! nakakakansela ng future habang hinarap pa ng kernel ang buffer, inuusad ang simulated file patai sa simulated socket,
+//! nag-utang ng managed receive buffer at inuubos ang 4KB slot page.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Seed ng makapagtikim na fault stream.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Payload ng zero-copy demo.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Payload na isusulat sa simulated file.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Payload na ipapasok sa managed receive.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Bilang ng nanosecond para sa isang simulated millisecond.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Bilang ng slot na na-submit sa page shrink demo, lalampas sa dalawang 4KB page.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Pinupulag ang `fut` sa pagitan ng bawat loop step hanggang kumpleto.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Ipinapakita ang topology ng 12 CPU, 2 node, at isang core placement.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Ginagawang dalawang-yahang zero-copy send at bumabawi ng iisang buffer.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Unang yain: ini-deliver ng kernel ang `MORE` at pinapanatili ang buffer.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Ikalawang yain: iniiwan ng `NOTIF` ang future at bumabawi ng iisang buffer.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Tinatapon ang zero-copy future habang hinarap pa ng kernel ang buffer.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Walang future na, pero hinarap pa rin ng slot ang buffer.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Isinusulat sa simulated file, pinapalit ang space, at inuusad patai sa simulated socket.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Nag-utang ng managed receive buffer at tumatanggap ng injected exhaustion.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Pinupuno ang ilang slot page, tapos ibinalik ang idle page sa allocator.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Hinaharap ang na-arrival na late completion ng reclaimed page na tinatapon.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Binabasa ang dalawang clock at manu-manong inilakad ang driver time.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Ipinapakita ang mga counter na na-kolektahin ng chaos engine.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Tingnan ang [examples/mock_chaos.rs](../../examples/mock_chaos.rs) para sa kumpletong runnable demo.
+Buong makakagawing demo ay matatagpuan sa [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interface
 
@@ -368,10 +370,10 @@ Ang `MockDriver` ang may hawak ng state ng buong test loop; magagamit lamang ito
 - `chaos_stat`: kukunin ang snapshot ng mga counter.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: bilang ng in-flight slot, bilang ng 4KB page, generation floor, at cumulative reclaimed page count.
 - `tcp_pair` / `uds_pair`: gumagawa ng pares ng konektadong stream endpoint.
-- `set_direct_supported`: pinipili kung tatanggapin ang pagbubukas na walang buffer.
+- `set_direct_io`: pumili kung tinatanggap ang unbuffered open.
 - `take_wake_cnt` / `take_wake_record`: binabasa at ini-reset sa zero ang local wake record; ibinabalik din ng huli ang pinakahuling source core na nairehistro sa owner thread gamit ang `wake_from_core`.
 - Nag-implement ng `Clock`: ang `now_ns` ay ipinapasa sa simulated clock.
-- Nag-implement ng `IoDriver`: inililipat ng `flush_submit` ang staged queue, sumusulong ng isang hakbang ang `submit_wait`, agad na nire-reclaim ng `reclaim_idle` ang idle page, at ibinabalik ng `local_wake` ang wake handle na tumuturo sa loop na ito.
+- Implementation ng `IoDriver`: inilalipat ng `flush_submit` ang staging queue, ang `submit_wait` ay pinag-aangat ng isang virtual step at pinag-aabangan ang `timeout`, inuubos agad ng `reclaim_idle` ang mga idle page, ibinalik ng `local_wake` ang wake handle na nakatutukoy sa loop na ito. Huwag ng mock mag-park ng totoo na thread: ang network at file states ay kabilang sa owner thread, sa pagitan ng dalawang step walang panlabas na pinagmumulan na makakamumpletuhin ang operasyon; ang remote wake ay `unpark` lamang ang owner thread, kailangan ng totoo na park upang mabuhay. Ang totoo na blocking ay susabayan din ang determinism at lalagayan ang Miri na hindi ma-check, kaya ang wait semantics ay kailangan ng tawag ng caller na mag-poll ng completion at mag-advance ulit, hindi maunawaan gamit ang blocking semantics ng kernel `submit_wait`.
 - Sabay ding nag-implement ng `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver`, at `FsDriver`, at inilalagay ang file at socket request sa iisang in-flight list.
 
 ### Chaos Configuration at mga Counter
@@ -390,9 +392,9 @@ Ang `ChaosCfg` ay naglalarawan ng fault rates; ang mga percent field ay naka-cla
 - `stress`: high-intensity configuration; 40% out-of-order, 35% short transfer, 64-byte na short transfer limit, 15% exhaustion, 3-tick notification delay, 30% late, at reclamation tuwing 16 tick.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ine-override nang isa-isa ang kaukulang field.
 
-Ang `ChaosStat` ay nag-iimbak ng mga counter: `submit_cnt` bilang ng submission, `complete_cnt` bilang ng completion, `reorder_cnt` bilang ng out-of-order, `short_io_cnt` bilang ng short transfer, `enobufs_cnt` bilang ng beses na naubos (kasama ang pool exhaustion at injected exhaustion), `zc_more_cnt` bilang ng unang completion na may `MORE`, `zc_notif_cnt` bilang ng notification completion, `cancel_cnt` bilang ng in-flight task na itinapon, `orphan_drop_cnt` bilang ng orphan slot na pinakawalan (kasama ang orphan slot na pinakawalan kapag completion at ang unadopted endpoint na pinakawalan kapag destruction), `stale_cqe_injected_cnt` bilang ng injected stale completion, `stale_cqe_ignored_cnt` bilang ng discarded stale completion, `reclaim_page_cnt` bilang ng reclaimed page.
+`ChaosStat` ay nagpapatag ng mga counter: `submit_cnt` bilang ng submit, `complete_cnt` bilang ng complete, `reorder_cnt` bilang ng reorder, `short_io_cnt` bilang ng maikling transfer, `enobufs_cnt` bilang ng exhaustion (sowang pool exhaustion at injected exhaustion ay binibilang), `zc_more_cnt` bilang ng unang completion na may `MORE`, `zc_notif_cnt` bilang ng notification completion, `cancel_cnt` bilang ng in-flight task na tinapon, `orphan_drop_cnt` bilang ng orphan slot na nilabas (sowang orphan slot na inilabas sa completion at unadopted endpoint na inilabas sa destructor ng anumang thread ay binibilang), `stale_cqe_injected_cnt` bilang ng injected late completion, `stale_cqe_ignored_cnt` bilang ng tinapon na late completion, `reclaim_page_cnt` bilang ng reclaimed page.
 
-Ang `MOCK_ENOBUFS_MSG` ang error message na dala kapag nag-inject ng exhaustion; tinutukoy ng `is_enobufs` kung ang error ay mula sa naturang injection, kung ito ay `OutOfMemory` at naglalaman ng `ENOBUFS` ang mensahe.
+`is_enobufs` ay humuhusga kung ang error ay injected exhaustion: inaklasipiko bilang `OutOfMemory`, at ang system code ay pantay sa injected marker `105`. Zero allocation ang error value; ang pool exhaustion at injected exhaustion ay bumubalik ng iisang error.
 
 ### Topology
 
@@ -429,7 +431,7 @@ Ang `MockFs` ay pure in-memory implementation sa likod ng `FsDriver`: ang root d
 - Saklaw ng directory operations ang paggawa, recursive na paggawa, pagtanggal ng file, pagtanggal ng walang lamang directory, pag-rename, directory sync, at pag-list; hindi matatanggal o mare-rename ang root directory; hindi maisasalin ng rename ang isang directory papunta sa sarili nitong subtree.
 - Ang mga kaso tulad ng path na hindi valid na UTF-8, overflow ng range sa address space, at hindi walang laman na directory ay napa-map sa kaukulang `io::ErrorKind`.
 
-Ang associated type na `File` ng `FsDriver` ay `MockFile`; kasama sa mga method ang `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, at `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Ang associated type `File` ng `FsDriver` ay `MockFile`; mga method ay kasama ang `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, at `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 Ang `send_file_raw` ng `SendFileDriver` ay nagbabasa ng tinukoy na range mula sa simulated file at nagsusulat sa stream endpoint, at ibinabalik ang aktwal na bilang ng byte.
 
@@ -438,16 +440,16 @@ Ang `send_file_raw` ng `SendFileDriver` ay nagbabasa ng tinukoy na range mula sa
 Ang `MockBufPool` ay ginagawa ng `NetDriver::buf_pool_new` at nag-iimbak ng fixed na bilang ng zero-initialized na block.
 
 - `total_cap` / `buf_len` / `free_cnt`: kabuuang bilang ng block, bytes bawat block, at kasalukuyang bilang ng libre.
-- Kapag nabigo ang pagkuha ng block, nag-uulat ito ng `ENOBUFS`; ang injected exhaustion ay papunta rin sa parehong error.
+- Ang block fetch failure ay nag-uulat ng `ENOBUFS`; ang injected exhaustion ay dumadaloy sa iisang error; ang `buf_acquire` at bawat managed receive path ay may kasamang injection count, kaya ang UDP managed receive pool exhaustion sa mock ay makikita rin.
 - Ang `MockManagedBuf` ay isang leased block: ibinibigay ng `as_slice` ang na-initialize na prefix, ibinibigay ng `cap` ang buong block capacity, at nag-implement ito ng `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut`, at `SetLen`; kapag na-destruct, ibinabalik ang block sa pool.
 
-Ang `MockSock` ay socket handle na nakarehistro sa driver. Ang `MockUnboundSock` ay handle na binuksan ng driver ngunit hindi pa naipapasa sa event loop; sinisuri ng `sock_adopt` ang driver at owner thread, at ang foreign handle ay nag-uulat ng `Unsupported`; ang accepted pero hindi pa adopted na handle ay nirerehistro kapag na-destruct sa owner thread, at pinapakawalan ng driver ang endpoint sa susunod na hakbang.
+Ang `MockSock` ay isang socket handle na naka-register sa driver. Ang `MockUnboundSock` ay handle na binuksan ng driver pero hindi pa isinaup sa event loop; pinipili ng `sock_adopt` ang driver at owner thread, ang panlabas na handle ay nag-uulat ng `Unsupported`; ang tinanggap pero hindi pa inadopt na handle, anuman ang thread sa destructor, isinusulat ang endpoint number sa shared free queue ng driver, ibinubuga ng next step ng driver, sumusunod sa `Send` at linear ownership contract ng `UnboundSock`.
 
 Kasama sa mga method ng `NetDriver` ang `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, at `sock_close`; ang dalawang method na nag-a-adopt mula sa standard library socket ay nagbabalik ng `Unsupported`.
 
 Saklaw ng `TcpDriver` ang `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec`, at `tcp_shutdown`; ang `tcp_connect_with` ay kumokonekta muna bago ipadala ang buffer.
 
-Saklaw ng `UdpDriver` ang `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, at `udp_send_gso`; mayroon ding non-blocking na `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, at `try_send_gso`. Ang default na segmentation payload ay 1472 bytes; ang datagram ephemeral port ay nagsisimula sa 50000.
+Ang `UdpDriver` ay sumasakop sa `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch`, at `udp_send_gso`; at may non-blocking na `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch`, at `try_send_gso`. Ang `udp_recv_meta_from` at batch path ay nag-uulat ng iisang metadata: `len` ay hindi lalampas sa receive buffer capacity, `truncated` ay nagmamarkahang na-trim ang datagram, ang segment size at ECN bit ay natatanggal na; ang default na `udp_recv_managed_from` ay nag-aalam ng block gamit ang `buf_acquire`, may kasamang exhaustion injection sa ibang managed allocation. Ang default na segment payload ay 1472 bytes, ang datagram temporary port ay mula 50000.
 
 Saklaw ng `UdsDriver` ang `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send`, at `uds_shutdown`; sinisiguro ng path listen table na ang isang path ay maaaring i-bind nang isang beses lamang; ang local address ay kinakatawan ng unspecified address.
 
@@ -455,3 +457,7 @@ Saklaw ng `UdsDriver` ang `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_c
 
 - `ExtChaosCfg` at `ExtChaosStat`: inihuhukay ang directory watch overflow (`watch_overflow_pct`), out-of-order (`watch_reorder_pct`), byte lock conflict (`lock_conflict_pct`), UDS handle quota cap (`handle_quota_cap`), at control message truncation (`cmsg_trunc_pct`).
 - Coverage contract: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, hard link, soft link, range lock, timestamp at vector read/write), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` at `TtyDriver` — lahat ay nasa single-core, walang system call, at naaangkop sa strict check ng Miri.
+
+## Detalye ng Pagsusuri ng Pagganap
+
+${ ./bench/detail.md }

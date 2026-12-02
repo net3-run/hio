@@ -1,6 +1,8 @@
 # hio
 
-Hari bat nukleo bakoitzeko duen exekuzio-ingurune asinkronoaren fatxada. Aplikazioak crate bakarra du mendekotasun gisa; plataformaren backend-a konpilazio-unean hautatzen da modu estatikoan: Linux-en io_uring edo epoll, macOS-en kqueue, Windows-en IOCP, eta bare-metal-en plakak ematen duen osaketa-eraztuna.
+Nukleo bakoitzeko harizpi bakarreko runtime asinkronoaren fatxada. Aplikazioaren mendekotasun bakarra crate hau da; plataformako backend-a konpilazio-denboran hautatzen da statikoki: Linuxen io_uring edo epoll; macOSen kqueue; Windowsen IOCP; metal biluzian, txartelak emandako completion ring-a.
+
+Paketearen izena eta liburutegiaren izena `hio` dira. Planifikatzaile-taldeak, kanal moten etiketak eta kTLS bihurketak bezalako kableatze-sinboloak `#[doc(hidden)]` gisa markatzen dira; `DriverCfg`, `PollMode` eta antzeko backend-kontratuak `hio::r#trait`-ek erakusten ditu orain, eta azalera publikoa honako moduluek zehazten dute.
 
 Geruzak behar denean gaitzen dira: sareak (TCP/UDP/UDS), fitxategiak, DNS, TLS, HTTP bezeroa, seinaleak, tenporizadoreak, nukleo arteko planifikazioa eta kanalak. Ez dago lan-lapurketa globalik, ezta nukleo arteko egoera partekaturik ere; nukleo bakoitzak bere gidaria, buffer-poola eta zeregin-ilara ditu, eta nukleoek mezu eta esnatzeen bidez soilik lankidetzatzen dute.
 
@@ -8,7 +10,7 @@ Geruzak behar denean gaitzen dira: sareak (TCP/UDP/UDS), fitxategiak, DNS, TLS, 
 
 - Menpekatasun bakarra: aplikazioak `use hio::...` bakarrik idazten du; atzealdea eta arlo-paketeak ezaugarrien bidez modu estatikoan antolatzen dira, eta plataforma-aukera ez da deitu bakoitzean egiten.
 - Nukleo bakoitzeko esklusibitatea: `Runtime` batek nukleo bat gidatzen du; zereginek ez dute `Send` behar; gidaria, buffer-poola eta ilarak ez dira harien artean lekuz aldatzen.
-- Plataforma-alias estatikoak: `PlatPlatform`, `PlatDriver`, `PlatTopo` eta `PlatWake` xede-sistemari lotzen zaizkio konpilazio-unean; negozio-kodeak horien arabera monomorfizatzen dira.
+- Plataforma-alias estatikoak: `PlatPlatform`, `PlatDriver` eta `PlatTopo` konpilazio-denboran lotzen zaizkio helburuko sistemari, eta negozio-kodeak horien arabera monomorfizatzen dira; `PlatWake` `local_wake`-k itzultzen duen esnatzeko heldulekua da.
 - Hardware-profila: `RuntimeBuilder`-ek aurrezarpen eta hardware-probaketaren arabera deduzitzen ditu eraztunaren sakonera, itxarote-modua eta blokeo-poolaren muga; `Runtime::profile`-k benetan indarrean dauden balioak ematen ditu.
 - Bikoitz-moduko sarrera-puntua: `Runtime::block_on` eskuz abiarazten da; `#[hio::main]` eta `#[hio::test]` konpilazio unean nukleu bakarreko edo multinukleo simetrikoen sarrera-puntua antolatzen dute.
 - Ezaugarri ortogonalak: sareak, fitxategiak, DNS, TLS, HTTP, seinaleak, kanalak eta nukleo arteko mesh-a; horietako bakoitza modu independentean gaitzen da, eta gaituta ez dauden geruzak ez dira mendekotasun-grafikora sartzen.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime`-ek hauek eskaintzen ditu:
 
 - `block_on`: future bat uneko harian gidatzen du, eta sartzean gidari aktiboaren testuingurua instalatzen du.
-- `spawn` / `spawn_in`: `!Send` zereginak nukleo honetako planifikazio-taldean kokatzen ditu, eta itxaron daitekeen `JoinHandle` bat itzultzen du.
+- `spawn` / `spawn_in`: `!Send` zereginak nukleo honetako planifikatzaile-taldean sartzen ditu eta itxaron daitekeen `JoinHandle` bat itzultzen du; planifikatzaile-taldea eta kuota-doikuntzako piezak `hio::rt::tuning`-etik hartzen dira.
 - `spawn_blocking`: blokeatzen duten itxiturak nukleo honetako modu alferrean abiarazten den langile-harietako poolari pasatzen dizkio.
 - `set_group_share` / `group_share`: planifikazio-taldearen kuota justua doitzen du.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: nukleo honetako gidaria, gaitasunak, profila eta esnatze-heldulekua irakurtzen dituzte.
 - `current_driver` / `try_current_driver`: exekuzio-ingurunearen barnean uneko nukleoaren gidaria berreskuratzen dute.
+
+### Buffer finkoak
+
+`hio::fs`-ek backend-ak dagoeneko inplementatutako buffer erregistratuen irakurketa/idazketa eskaintzen ditu; dei egileak ez du `io_uring` mota izendatu behar:
+
+- `fixed_buf`: uneko driver-ak buffer erregistratuak finkatzen ote dituen; `epoll`, `kqueue` eta IOCP-ek `false` itzultzen dute, metal biluziak ez du fatxada-multzo hau eskaintzen.
+- `register_buf_li` / `unregister_buf_li`: memoria jarraitu zati bat buffer finko gisa erregistratzen du / deserregistratzen du; erregistratuta dagoen bitartean, memoria-zati hori ezin da askatu edo berriz esleitu.
+
+Erregistratu ondoren, ohiko `read_at` / `write_at`-ek automatikoki `READ_FIXED` / `WRITE_FIXED` erabiliko dituzte bufferra osorik erregistratutako zirrikituren batean kokatzen denean; kanpoan geratzen den bufferrak ohiko bidea jarraituko du. Transferentzia finkoek oraindik bufferraren jabetza daramate; future-a bertan behera uzten bada, driver-ak bufferra amaitu arte gordetzen du, eta beraz ez da erakusle biluzien interfaze gehigarririk behar. Erregistroak huts egiteko arrazoi ohikoa kernelaren locked-memory muga da; orduan `fixed_buf` oraindik `true` da, eta dei egileak `register_buf_li`-ren itzulera-balioaren arabera erabaki behar du erregistratzen jarraitu behar duen ala ez. `unregister_buf_li` `unsafe` da: deserregistratzeko, transferentzia finko guztiak amaitu arte itxaron behar da.
 
 ### Nukleo anitzak eta makro-sarrerak
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduluen berriz esportazioa
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` ezaugarri bakoitzak dagokion crate-aren motak erakusten ditu. `hio::time`-k `sleep`, `timeout` eta `interval` eskaintzen ditu; `hio::topo`-k topologia-detekzioa, erabilgai dauden nukleuen zerrenda eta nukleu-lotura eskaintzen ditu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` eta `hio::tty` moduluek ezaugarrien arabera erakusten dituzte dagozkien crate-en motak. `hio::rt`-k `Runtime`, `CoreCtx`, `run_each` eta plataforma-alias estatikoak eskaintzen ditu; bere `tuning` azpimoduluak planifikatzaile-taldea, aurrehartzea eta nukleo-egoeraren doikuntza erakusten ditu; `hio::r#trait`-ek `DriverCfg`, `PollMode` eta `SetupTier` bezalako backend-kontratuak eskaintzen ditu. `hio::time`-k `sleep`, `timeout` eta `interval` eskaintzen ditu; `hio::topo`-k topologia-detekzioa, erabilgarri dauden nukleoen zerrenda eta nukleora lotzea eskaintzen ditu.
 
 ## Ezaugarrien gaitzea
 

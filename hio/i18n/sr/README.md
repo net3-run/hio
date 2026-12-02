@@ -1,6 +1,8 @@
 # hio
 
-Facada asinhronog runtime-a po jezgru. Aplikacija zavisi isključivo o ovom crate-u, a platformski backend se statički odabire u vreme kompajliranja: na Linuxu io_uring ili epoll, na macOS-u kqueue, na Windows-u IOCP, a za bare-metal prsten završavanja koji obezbeđuje ploča.
+Fasada asinhronog runtime-a koja je jednonitna po jezgru. Aplikacija zavisi samo od ovog crate-a, a platformski backend se statički bira u vreme kompilacije: Linux koristi io_uring ili epoll, macOS kqueue, Windows IOCP, dok bare metal koristi completion ring koji obezbeđuje ploča.
+
+Ime paketa i ime biblioteke su `hio`. Simboli povezivanja, kao što su grupe raspoređivanja, oznake vrsta kanala i kTLS konverzije, označeni su sa `#[doc(hidden)]`; ugovori backend-a kao što su `DriverCfg` i `PollMode` sada se izlažu preko `hio::r#trait`, a javni API je određen sledećim modulima.
 
 Slojevi se omogućavaju po potrebi: mreža (TCP/UDP/UDS), fajlovi, DNS, TLS, HTTP klijent, signali, tajmari, međujezgro skeduliranje i kanali. Nema globalnog kradenja posla, niti međujezgro deljenog stanja; svako jezgro poseduje sopstveni drajver, buffer pool i red zadataka, a međujezgro saradnja se vrši isključivo putem poruka i buđenja.
 
@@ -8,7 +10,7 @@ Slojevi se omogućavaju po potrebi: mreža (TCP/UDP/UDS), fajlovi, DNS, TLS, HTT
 
 - Једна зависност: апликација пише само `use hio::...`; бекенд и доменске пакете статички састављају могућности, избор платформи не утиче на сваки позив.
 - Isključenje po jezgru: jedan `Runtime` pokreće jedno jezgro, zadaci ne zahtevaju `Send`; drajver, buffer pool i redovi ostaju unutar sopstvenog thread-a.
-- Statičke platforme alijase: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` se vezuju za ciljni sistem u vreme kompajliranja; poslovan kod se na osnovu toga monomorfizuje.
+- Statički alias-i platforme: `PlatPlatform`, `PlatDriver` i `PlatTopo` vezuju se za ciljni sistem u vreme kompilacije, a poslovni kod se na osnovu njih monomorfizuje; `PlatWake` je handle za buđenje koji vraća `local_wake`.
 - Hardverski profili: `RuntimeBuilder` na osnovu preset-a i hardverskog otkrivanja izračunava dubinu prstena, način čekanja i gornju granicu blokirajućeg pool-a; `Runtime::profile` izveštava o vrednostima koje su stvarno na snazi.
 - Двоструки улаз: `Runtime::block_on` се ручно покреће, `#[hio::main]` и `#[hio::test]` на нивоу компилације састављају улаз за једно језгро или симетрично више језги.
 - Orogonalne feature-ovi: mreža, fajlovi, DNS, TLS, HTTP, signali, kanali, međujezgro mreža – svaki se kontroliše zasebno; neaktivni slojevi ne ulaze u graf zavisnosti.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` obezbeđuje:
 
 - `block_on`: pokreće jedan future u trenutnom thread-u, tokom ulaska instalira aktivan drajver kontekst.
-- `spawn` / `spawn_in`: stavlja `!Send` zadatak u skedul grupu ovog jezgra, vraća čekljiv `JoinHandle`.
+- `spawn` / `spawn_in`: stavljaju `!Send` zadatke u grupu raspoređivanja ovog jezgra i vraćaju `JoinHandle` na koji se može čekati; grupa raspoređivanja i kontrole za podešavanje kvota uzimaju se iz `hio::rt::tuning`.
 - `spawn_blocking`: predaje blokirajući closure lazily pokrenutom pool-u radnih thread-ova za ovo jezgro.
 - `set_group_share` / `group_share`: podesava fer udeo skedul grupe.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: čitaju drajver, kapacitete, profil i wake handle ovog jezgra.
 - `current_driver` / `try_current_driver`: unutar runtime-a vraća drajver trenutnog jezgra.
+
+### Fiksni bafer
+
+`hio::fs` izlaže čitanje i pisanje preko registrovanih bafera koje backend već podržava; pozivalac ne mora da imenuje `io_uring` tipove:
+
+- `fixed_buf`: da li trenutni drajver koristi fiksno registrovane bafera; `epoll`, `kqueue` i IOCP vraćaju `false`, a bare metal ne nudi ovaj skup fasada.
+- `register_buf_li` / `unregister_buf_li`: registruju jedan neprekidan memorijski opseg kao fiksni bafer; tokom registracije taj opseg ne sme da se oslobodi ili ponovo alocira.
+
+Nakon registracije, obični `read_at` / `write_at` automatski prelaze na `READ_FIXED` / `WRITE_FIXED` kada bafer u celini padne u neki registracioni slot, dok baferi koji se nađu izvan njega nastavljaju uobičajenim putem. Fiksni prenosi i dalje nose vlasništvo nad baferom; kada se future otkaže, drajver zadržava bafer do završetka, tako da nije potreban dodatni interfejs sa sirovim pokazivačima. Čest uzrok neuspele registracije je ograničenje zaključane memorije (locked-memory limit) kernela; u tom slučaju `fixed_buf` je i dalje `true`, a pozivalac treba da na osnovu povratne vrednosti `register_buf_li` odluči da li da nastavi registraciju. `unregister_buf_li` je `unsafe`: odregistracija je moguća tek pošto se svi fiksni prenosi završe.
 
 ### Višejezgro i makro ulazi
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Re-eksportovanje modula
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` и `hio::tty` излагају типове одговарајућих крејта према могућностима. `hio::time` пружа `sleep`, `timeout` и `interval`; `hio::topo` пружа откривање топологије, листу доступних језги и везивање за језгро.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` izlažu tipove odgovarajućih crate-ova u zavisnosti od feature-a. `hio::rt` pruža `Runtime`, `CoreCtx`, `run_each` i statičke alias-e platforme, a njegov podmodul `tuning` izlaže podešavanje grupa raspoređivanja, preuzimanja (preemption) i stanja jezgra; `hio::r#trait` pruža ugovore backend-a kao što su `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` pruža `sleep`, `timeout` i `interval`; `hio::topo` pruža detekciju topologije, listu dostupnih jezgara i vezivanje za jezgra.
 
 ## Feature gating
 

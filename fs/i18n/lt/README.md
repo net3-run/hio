@@ -14,6 +14,10 @@ Atidarymo parinktys siejamos su konkrečiu valdytuvu ir tiesiogiai grąžina `Fi
 
 Kiekvienas kelio parametro gyvumo ciklas yra nepriklausomas. Trumpo gyvumo vietiniai keliai gali būti perduodami bet kuriai operacijai, nepratęsinant valdytuvo paskolinimo.
 
+## Našumo vertinimas
+
+${ ./bench.md }
+
 ## Pagrindinės savybės
 
 - Valdytuvas kaip kontekstas: `OpenOpt::new(driver)` prisimena valdytuvą, `open` tiesiogiai grąžina `File`; `File` kartu įgyvendina `AsyncReadAtRent`, `AsyncWriteAtRent` ir `AsDriverFile`, poslinkinis skaitymas nemaudina žymeklio, keli skaitytojai gali dalintis ta pačia rankenėle.
@@ -179,3 +183,7 @@ Bebuferiui failui naudokite `DirectBufWriter`: rezervuaro rašytojas `flush` met
 ### Laisvosios operacijos
 
 `read` perskaityti visą failą, `write` perrašo visą failą, `metadata` perskaityti kelio metaduomenis, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` ir `read_dir` atitinka to paties pavadinimo katalogo operacijas, `list_file_li` grąžina tik įprastų failų pavadinimus kataloge.
+
+## Našumo vertinimo detalės
+
+${ ./bench/detail.md }

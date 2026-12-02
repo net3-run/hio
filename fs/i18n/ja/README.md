@@ -14,6 +14,10 @@ hio の非同期ファイルシステムレイヤー。
 
 全パス引数はそれぞれ独立したライフタイムを持つ。短いライフタイムのローカルパスをどの操作にでも直接渡すことができ、ドライバの借用を延長する必要はない。
 
+## 性能評価
+
+${ ./bench.md }
+
 ## 主な特徴
 
 - ドライバがコンテキスト：`OpenOpt::new(driver)` がドライバを記憶し、`open` が直接 `File` を返す。`File` は `AsyncReadAtRent`、`AsyncWriteAtRent`、`AsDriverFile` を同時に実装し、オフセット指定読み取りはカーソルを進行させず、複数のリーダーが同じハンドルを共有できる。
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### 自由関数
 
 `read` でファイル全体を読み込み、`write` でファイル全体を書き換え、`metadata` でパスのメタデータを読み取る。`create_dir`、`create_dir_all`、`remove_file`、`remove_dir`、`rename`、`sync_dir`、`read_dir` が同名のディレクトリ操作に対応し、`list_file_li` はディレクトリ配下の通常ファイル名のみを返す。
+
+## 性能評価明細
+
+${ ./bench/detail.md }

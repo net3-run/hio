@@ -6,17 +6,17 @@ Mỗi nhân thực thi chạy độc lập vòng lặp sự kiện riêng tư v�
 
 ## Đánh giá hiệu năng
 
-Biên dịch native trên 11 máy thật, so sánh trên cùng máy với `tokio`, `smol`, `compio`, `monoio` cùng các thư viện kênh, hàng đợi và bộ đệm byte, bao phủ Linux (x86_64, aarch64), macOS và Windows, với tổng cộng 103 kịch bản có thể so sánh. Hệ số tăng tốc trung bình hình học của toàn bộ kịch bản là ×1.3 (lớn hơn 1 nghĩa là hio nhanh hơn):
+Biên dịch native trên 11 máy thật, so sánh đồng máy với `tokio`, `smol`, `compio`, `monoio` cùng các thư viện kênh, hàng đợi, bộ đệm byte, phủ Linux (x86_64, aarch64), macOS và Windows, tổng cộng 103 kịch bản có thể so sánh. Hệ số gia tốc trung bình hình học của toàn bộ kịch bản là ×1.4 (lớn hơn 1 nghĩa là hio nhanh hơn):
 
 | Nền tảng | Số máy chủ | Hệ số tăng tốc trung bình hình học |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Dẫn đầu về nguyên hàm đồng bộ (×6.6), phân giải tên miền (×4.4), bộ hẹn giờ (×3.5), tín hiệu (×3) và tạo tác vụ (×2.7); kênh (×0.8), echo gói mạng nhỏ và bảng slot (×0.6) vẫn còn tụt hậu, các hạng mục cải tiến được ghi lại trong [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Xem tổng hợp theo danh mục, so sánh từng kịch bản và chi tiết theo từng máy trong [báo cáo đánh giá](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Nguyên thủ đồng bộ (×6.6), phân giải tên miền (×4.5), bộ định thời (×3.7), tín hiệu (×3.1) và sinh task (×2.8) đang dẫn đầu; kênh (×0.9), mạng (×0.9), client yêu cầu (×0.8) và bảng slot (×0.6) vẫn còn thua kém. Các mục cải thiện được ghi nhận tại [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Tổng hợp theo danh mục, so sánh từng kịch bản và chi tiết theo từng máy xem tại [báo cáo đánh giá](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Đặc điểm cốt lõi
 

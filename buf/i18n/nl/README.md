@@ -396,6 +396,7 @@ Nadat de eerste buffer is ontbonden, wordt de token eerst door de guard vastgeho
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: zichtbare lengte, blokformaat, klasse en aanpassing van de lengte.
 - `as_slice` / `as_mut_slice` / `set_len`: zichtbare bytes en `unsafe`-lengteaanpassing.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: ongeïnitialiseerde weergaven van het volledige blok en het adres van het eerste byte, niet afgesneden door `len`; callers die headroom/tailroom behouden kunnen bij `len` nul ook willekeurige offsetten direct adresseren, zonder zelf een basisadres te hoeven cachen.
+- `open_mut`：Indien nodig de zichtbare lengte uitbreiden naar `offset + need` en een schrijfbaar slice retourneren, waarbij het herhaald op nul zetten van volledig geïnitialiseerde blokken wordt overgeslagen; de nog onbeschreven eindregio wordt slechts aanvullend op nul gezet indien de semantiek van het volledige blok eerder via een niet-geïnitialiseerde weergave is verstoord.
 - `freeze`: bevriest de zichtbare bytes tot een `LocalBuf` en vervangt de kop door een blok-kop met een aangepaste vrijgavecallback; zelfs als alle pool-handles vrijkomen, geeft de destructie van de laatste weergave het blok aan de juiste arena; een lege waarde wordt direct teruggave.
 - Implementeert `IoBuf`, `IoBufMut` en `SetLen`; de token `PooledRaw` bezit het volledige blok.
 

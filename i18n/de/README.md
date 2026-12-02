@@ -6,17 +6,17 @@ Each execution core runs a private event loop and memory pool independently; the
 
 ## Leistungstests
 
-Nativ kompiliert auf 11 physischen Rechnern und jeweils auf demselben Rechner verglichen mit `tokio`, `smol`, `compio`, `monoio` sowie verschiedenen Bibliotheken für Kanäle, Warteschlangen und Bytepuffer; abgedeckt werden Linux (x86_64, aarch64), macOS und Windows, insgesamt 103 vergleichbare Szenarien. Der geometrisch gemittelte Speedup über alle Szenarien beträgt ×1,3 (ein Wert über 1 bedeutet, dass hio schneller ist):
+Nativ kompiliert auf 11 physischen Maschinen und auf denselben Maschinen mit `tokio`, `smol`, `compio`, `monoio` sowie verschiedenen Bibliotheken für Kanäle, Warteschlangen und Bytepuffer verglichen; abgedeckt sind Linux (x86_64, aarch64), macOS und Windows, insgesamt 103 vergleichbare Szenarien. Der geometrisch gemittelte Speedup über alle Szenarien beträgt ×1.4 (Werte größer als 1 bedeuten, dass hio schneller ist):
 
 | Plattform | Anzahl der Hosts | Geometrisch gemittelter Speedup |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Bei Synchronisationsprimitiven (×6,6), Namensauflösung (×4,4), Timern (×3,5), Signalen (×3) und Task-Spawning (×2,7) liegt hio vorn; bei Kanälen (×0,8), Netzwerk-Echo mit kleinen Paketen und Slot-Tabellen (×0,6) liegt es weiterhin zurück. Die Verbesserungspunkte sind unter [Issues](https://atomgit.com/net3/hio/tree/main/issue/todo) erfasst. Eine Zusammenfassung nach Kategorien, Vergleiche der einzelnen Szenarien und rechnerbezogene Details finden sich im [Benchmark-Bericht](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Bei Synchronisationsprimitiven (×6.6), Namensauflösung (×4.5), Timern (×3.7), Signalen (×3.1) und Task-Spawning (×2.8) liegt hio vorn; bei Kanälen (×0.9), Netzwerk (×0.9), Request-Clients (×0.8) und Slot-Tabellen (×0.6) weiterhin zurück. Die Verbesserungspunkte sind unter [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) erfasst. Eine Zusammenfassung nach Kategorien, Vergleiche der einzelnen Szenarien und eine Aufschlüsselung nach Maschinen finden sich im [Benchmark-Bericht](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kernmerkmale
 

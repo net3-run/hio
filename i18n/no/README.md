@@ -6,17 +6,17 @@ Hver utførelseskjerne kjører uavhengig sin egen private hendelsesløkke og min
 
 ## Ytelsesvurdering
 
-Nativ kompileringskjøring på 11 fysiske maskiner, med sammenligning på samme maskin mot `tokio`, `smol`, `compio`, `monoio` samt diverse kanaler, køer og bytebuffer-biblioteker. Dekker Linux (x86_64, aarch64), macOS og Windows – til sammen 103 sammenlignbare scenarier. Den geometriske gjennomsnittshastighetsfaktoren for alle scenarier er ×1,3 (verdi over 1 betyr at hio er raskere):
+Nativ kompilerings på 11 fysiske maskiner, sammenlignet med `tokio`, `smol`, `compio`, `monoio` og ulike kanaler, køer og bytebuffer-biblioteker på samme maskin. Dekker Linux (x86_64, aarch64), macOS og Windows, med i alt 103 sammenlignbare scenerier. Den geometriske gjennomsnittsakselerasjonen for alle scenerier er ×1,4 (verdi over 1 betyr at hio er raskere):
 
 | Plattform | Antall maskiner | Geometrisk gjennomsnittshastighetsfaktor |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synkroniseringsprimitiver (×6,6), domenenavnsløsning (×4,4), tidsur (×3,5), signaler (×3) og oppstart av oppgaver (×2,7) ligger foran; kanaler (×0,8), nettverks småpakke-echo og slottstabeller (×0,6) ligger fortsatt bak. Forbedringspunkter er registrert i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Oppsummering per kategori, sammenligning per scenario og detaljer per maskin – se [testrapport](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synkrone primitive (×6,6), DOM-oppløsning (×4,5), timer (×3,7), signaler (×3,1) og oppgaveutledning (×2,8) ligger foran; kanaler (×0,9), nettverk (×0,9), forespørselsklienter (×0,8) og slottabeller (×0,6) ligger fortsatt bak. Forbedringspunkter er registrert i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriserte oppsummeringer, scenefor scene-sammenligninger og maskinspesifikke detaljer finnes i [evalueringsrapporten](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kjernefunksjoner
 

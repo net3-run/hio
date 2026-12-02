@@ -14,6 +14,10 @@ hio 的非同步檔案系統層。
 
 所有路徑參數各自擁有獨立生命週期。短生命週期的局部路徑可以直接交給任一操作，不必延長驅動的借用。
 
+## 效能評測
+
+${ ./bench.md }
+
 ## 核心特點
 
 - 驅動即上下文：`OpenOpt::new(driver)` 記住驅動，`open` 直接回傳 `File`；`File` 同時實現 `AsyncReadAtRent`、`AsyncWriteAtRent` 與 `AsDriverFile`，按偏移讀不推進游標，多個讀取者可以共用同一句柄。
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### 自由操作
 
 `read` 讀入整個檔案，`write` 覆蓋整個檔案，`metadata` 讀路徑中繼資料，`create_dir`、`create_dir_all`、`remove_file`、`remove_dir`、`rename`、`sync_dir` 與 `read_dir` 對應同名目錄操作，`list_file_li` 只回傳目錄下常規檔案的名稱。
+
+## 效能評測明細
+
+${ ./bench/detail.md }

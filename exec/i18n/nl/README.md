@@ -4,6 +4,10 @@ De enkernal-schikkingskern van hio. Een besturingssysteemthread bezit exclusief 
 
 Het biedt aan de bovenliggende laag drie mogelijkheden: een taak aanmaken en wakker maken, een taak op deadline wakker maken, en blokkerende oproepen uitbesteden aan draden buiten de kern. Completiemodificaties worden door de driver van de aanroeper geleverd, zodat dezelfde kernel zowel op een echte platformdriver als op een zuiver in-memory deterministische testbackend kan draaien.
 
+## Prestatietest
+
+${ ./bench.md }
+
 ## Kernkenmerken
 
 - Geforceerde referentiecounting: de 56-byte taakheader gebruikt in de eigenaardraad een gewone teller; alleen de over de kern geklonde wakers gaan via de externe teller. Lokaal wakker maken, klonen en vrijgeven zijn gewone lees/schrijfbewerkingen.
@@ -235,3 +239,7 @@ De blokkerende pool staat volledig onder het `std`-feature. `BlockingPool` creë
 De inbox van elke kerncontext staat geregistreerd in de gefragmenteerde registratie op eigenaardraad en contextnummer; de producer-handle wordt pas op nummer opgezocht wanneer een ticket terugkeert. De inbox wordt pas gederegistreerd bij afsluiting; late tickets worden door de zender op de plaats vrijgegeven.
 
 `ExecError` distingueert taak-annulering, taak-paniek, afwezigheid van executor en gesloten executor; onder `std` wordt omgezet naar `std::io::Error`, op bare-metal naar `hio_trait::IoError`, met de specifieke oorzaak gecodeerd in het raw system-code veld; `JoinResultExt` kan daardoor annulering en paniek nog steeds apart afhandelen. `TaskWakeRef` blijft een 8-byte zero-atomic handle, `TaskHdr` blijft 56 byte; beiden zijn compile-time vastgespeld via `assert_size!`.
+
+## Details van de prestatietest
+
+${ ./bench/detail.md }

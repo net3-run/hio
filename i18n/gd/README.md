@@ -6,17 +6,17 @@ Bidh gach niùclais chur-ruith a' cur lùb-tachartain is puil cuimhne prìobhaid
 
 ## Mion-sgrùdadh leasachaidh
 
-11 inneal fìor le fìor-choimearthaichte, air an dèanamh coimeas air an aon inneal ri `tokio`, `smol`, `compio`, `monoio` is leabharan cainéal, cuirp is buafair bhyte eadar-dhealaichte, a' còmhdach Linux (x86_64, aarch64), macOS is Windows, gu h-àrd 103 seata faicil coimeis. Is e ×1.3 an luathachadh mheadhanach geoimeatrach air a h-uile seata (nas motha na 1 a' ciallachadh gu bheil hio nas luaithe):
+Compàdadh tùsail air 11 inneal fìor, a' dèanamh coimeas air an aon inneal ri `tokio`, `smol`, `compio`, `monoio` agus canalan, cuairtearan, agus leabharlannan bhuinn-bhityo de gach seòrsa; a' còmhdach Linux (x86_64, aarch64), macOS agus Windows, le 103 sgeulachd coimeas. Is e ×1.4 am meadhan gheo-matamataigeach air an astar-àrdachadh airson gach sgeulachd (nas àirde na 1 a' ciallachadh gu bheil hio nas luaithe):
 
 | Plataform | Àireamh òsan | Luathachadh mheadhanach geoimeatrach |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Prìomh-atharrachaidhean sioncaichte (×6.6), pàrseadh ainm-làrach (×4.4), tidsearan (×3.5), comharran (×3) is leas-thùsan (×2.7) air an toiseach; cainéil (×0.8), eaco pacaidean-beaga lìon is clàran suidhe (×0.6) fhathast air ais, tha na leasachaidhean air an clàradh ann an [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Faic a' chuartachadh roinneil, coimeas seata air seata is mion-fiosrachadh gach inneal ann an [taic-làimhe deuchainnean](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Tha prìomh-bheachdan co-òrdanachaidh (×6.6), maighdean ainmean-lochdan (×4.5), tìmaran (×3.7), comharran (×3.1) agus gineadh tasgaidhean (×2.8) air an roinn; tha canalan (×0.9), lìonra (×0.9), càstaire-faigh (×0.8) agus taobhlaidh-slabhraidhean (×0.6) fhathast air an dreach; tha leasachaidhean air an clàradh ann an [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Gheibhear suimheachd roinneil, coimeas sgeulachd le sgeulachd, agus mion-sgrùdadh inneal le inneal ann an [taigh-tuairisgeil](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Prìomh fheartan
 

@@ -11,6 +11,8 @@
 
 use std::{future::Future, io, os::fd::AsRawFd, ptr};
 
+#[cfg(target_os = "macos")]
+use hio_posix::uds::tune_stream_buf;
 use hio_posix::{
   err::interrupted,
   net::connect_in_progress,
@@ -67,6 +69,8 @@ pub async fn uds_accept_unbound<H: ReactorHost>(
     (res, ())
   })
   .await?;
+  #[cfg(target_os = "macos")]
+  tune_stream_buf(client_fd.as_raw_fd());
   Ok(UnboundSock::from_raw(
     client_fd,
     Domain::V4,

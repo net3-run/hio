@@ -65,6 +65,15 @@ use windows_sys::Win32::{
 
 use crate::iocp::DriverInner;
 
+mod buf;
+mod driver;
+mod offload;
+mod ov;
+
+pub(crate) use buf::{FileOv, submit_file_ov};
+pub(crate) use offload::FsOffload;
+pub use ov::FixedIoRef;
+
 /// Message returned for a path carrying an interior NUL unit.
 const TXT_PATH_NUL: &str = "path contains an interior NUL unit";
 
@@ -740,14 +749,6 @@ pub(crate) struct OffloadHandle(HANDLE);
 // completes or its orphan drops.
 unsafe impl Send for OffloadHandle {}
 
-mod buf;
-mod driver;
-mod offload;
-mod ov;
-
-pub(crate) use buf::{FileOv, submit_file_ov};
-pub(crate) use offload::FsOffload;
-pub use ov::FixedIoRef;
 #[cfg(test)]
 #[path = "../tests/unit/fs.rs"]
 mod test;

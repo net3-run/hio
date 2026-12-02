@@ -14,6 +14,10 @@
 
 ሁሉም የመንገድ-ፓራሜትሮች የራሳቸውን ዕድገት-ልፋት አላቸው። አጭር-ህይወት ንግግር-መንገዶች ግራፊቨሩን የቁርጥራጭ-ጊዜ ያለመጨመር ለማንኛውም ዓመላፍት በቀጥታ ሊሰጡ ይችላሉ።
 
+## የአፈጻጸም ግምገማ
+
+${ ./bench.md }
+
 ## ዋና ዋና ባህሪያት
 
 - ግራፊቨር ማጣቀሻ፦ `OpenOpt::new(driver)` ግራፊቨሩን ያስታወሻል፣ `open` በቀጥታ `File` ይመልሳል፤ `File` በአንድ ጊዜ `AsyncReadAtRent`፣ `AsyncWriteAtRent` እና `AsDriverFile` ያከፍላል፤ በቅርፁ ማንብብ ኩርሰርን አይጨምርም፣ ብዙ ጸያፊዎች ተመሳሳይ ሳለታን ሊጋሩ ይችላሉ።
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### ነፃ ዓመላፍቶች
 
 `read` ሙሉውን ፋይል ይጺናል፣ `write` ሙሉውን ፋይል ይሸፍታል፣ `metadata` የመንገድ ሜታ-ዳታ ይገኛል፣ `create_dir`፣ `create_dir_all`፣ `remove_file`፣ `remove_dir`፣ `rename`፣ `sync_dir` እና `read_dir` ተመሳሳይ-ስም የመሳጥ ዓመላፍቶችን ይገልጻሉ፣ `list_file_li` በመሳጥ ውስጥ ካሉ ዋና-ፋይሎች ስሞችን ብቻ ይመልሳል።
+
+## የአፈጻጸም ግምገማ ዝርዝር
+
+${ ./bench/detail.md }

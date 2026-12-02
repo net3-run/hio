@@ -41,7 +41,7 @@ hio ランタイムにおける Linux 固有のシステム原語基盤。`io_ur
 - `src/fs_bulk.rs`：`getdents64` 一括スキャンと `statx` メタデータ（`fs` フィーチャ）。
 - `src/proc.rs`：レースフリーな `fork`/`execve` 派生、記述子ホワイトリストとシグナルデリバリ（`proc` フィーチャ）。
 - `src/shm.rs`：`memfd` シール済み共有メモリの確保、インポートとマッピング（`shm` フィーチャ）。
-- `src/watch.rs`：`inotify` ディレクトリ監視、`pidfd` プロセス終了待ちと生記述子ポーリングマスク（`watch` フィーチャ）。
+- `src/watch.rs`：`inotify` によるディレクトリ監視、`pidfd` によるプロセス終了待ち、および生のディスクリプタのポーリングマスク（`watch` フィーチャー）；`drive_dir_watch`、`wait_proc_exit`、`wait_raw_fd` は、2つの Linux バックエンドに残る待機フローの差異を吸収する。
 - `src/mount.rs`：`/proc/self/mountinfo` スナップショット、ソート差分とマウント監視（`watch` フィーチャ）。
 
 ## 使用とインターフェース

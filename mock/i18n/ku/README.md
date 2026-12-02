@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Backendî kaos a diyarkirî ya hio, ji bo loopa bûyerê ya kernekî yekane veguhastina texmînê ya vegerandî, sîstema pelan û tora bi bîrê tenê, û saeta ji dest pêşvebirî peyda dike. Ew peşkeftina, temamkirina, betalkirina û vebervekirina karûbarên bûyera-dawî di heman test-loopê de dihêle, da ku rêyên zero-copy, kirîna buffer û vebervekirina rûpelan bêyî kernala rastîn carina karî bin.
+Piştgira kaosê ya diyarker a hio ji bo xeleka bûyerên yek-daxl veqebirkina faîlê ya dubarebar, pergala pergalê û tora tena-bîrê, û saeta bi dest pêşxistinekî peyda dike. Ew kirîna, temamkirina, betalkirina û vegerandina karûbarên temamker di heman xeleka testê de dihêle, da ku rêyên bê-kopî, kirîna buferê û vegerandina rûpelê bêyî kerna rastî carina weşahandin.
+
+## Nirxandina lezûnê
+
+${ ./bench.md }
 
 ## Taybetmendiyên Sereke
 
 - Veguhastina texmînê ya kernekî yekane: hemû karûbar li ser rêza hilberînê ya heman xêzê rêzdî dibin, li gorî tohmê dawîbûna derbasî, veguhastina kurt, qelsîbûna buffer-a birêdar û dawîbûna dereng têne veguhandin.
 - Tabloya slotên parçe: `PagedSlab` bi rûpelên 4KB 64 slotên kar-derbasî li xwe digire; rûpelên tevahî vala li gorî astên moving average-ê yê eksponensiyel dema vebervekirina perîodîk an ji dest serber didin; vebervekirin `gen_floor` bilind dike, dawîbûna dereng li ser slotê dubare bikaranînê nayê lûtikandin.
-- Zero-copy a du-pêşve: `tcp_send_zc` pêşî dawîbûna bi `MORE` werdigire, buffer hîn jî ji alî kernalê ve tê birêvebirin, paşê `NOTIF` karê vekirandinê dixwebe û heman blokê vedidê; dema kar bê betalkirin, tokena `ManuallyDrop` xwedîtiyê di slotê de dihêle, tenê dema agahînameyê digihêje serber e.
-- Backendî bi bîrê tenê: `MockFs` darê peldank û naverê pelan dihêle, `MockNet` bi byte-ring xalên torê girêdide; datagramî piştgiriya wergirtina û şandina batch, barê parçeyî û bitên agahînameya gihandina rasterast dide.
+- Bê-kopîya du-qonaxî: `tcp_send_zc` pêşî temamkirineke bi `MORE` werdigire, bufer hîn jî ji hêla kerna ve tê dayîn, paşê `NOTIF` karê biser dibire û heman blokekî dide veger. Dema kar tê avêtin, tîma `hio_slab::RawGuard` xwedîtiyê di slotê de dihêle, agahdarî tê û dide berdan.
+- Hemanbûna karîgeriyê: `cap()` tenê karîgeriyên rastî yên pêkanînê rave dike, tora bîrê ne xaneya kerna TLS heye, lewma `ktls` nepênî ye.
+- Piştgira tena-bîrê: `MockFs` darbeya berhevokan û naverê pelan diparêze, `MockNet` bi çerxa pîtyan xalên rêyê girêdide, datagram ewlehiya şandin û werandina kumpelî, barkirina beşan, şandina girêdayî (`udp_send_connected`/`try_send_connected`), TTL û rêza agahdariya qutbûnê ya berçav dihewîne.
 - Înjeksiyona sînyalan di rewşa bîrê de: `SignalState` bi lîsteya azad a slotan guhêdana `MockSignal` dihundirîne, `inject_signal` û `inject_signal_err` li gorî nîqaşa sînyalan ragihandin û astengiyan digirin, di navbera `await`ên li dû hev de bûyer windahî nabin, bêyî bîjeya sîstem û fermûyên atomîk.
 - Saeta ji dest: `MockClock` dema sîstema karûbaran naxwîne, ji alî test-loopê ve gav bi gav pêşve diherike, her gava hilberînê bi rêkûpêk mîlîsaniyekê pêşve diherike.
 - Vegerandina bi tohmê: heman tohmê `ChaosCfg` heman rêza texmînê çêdike, guherînên hejmarer û rûpelê slotan dikarin gav bi gav bên berhevkirin.
@@ -19,23 +22,22 @@ Backendî kaos a diyarkirî ya hio, ji bo loopa bûyerê ya kernekî yekane vegu
 | Dosya                    | Naver                                                                                                |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Bexşandina modulan, hemû navbera hawar ji kokê pakeyê têne bexşandin.                                |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` û herika rasthatinî.                       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` û rahiya rastîn.                              |
 | `src/clock.rs`           | `MockClock` û negatîfê nanosecondê her mîlîsanîye.                                                   |
 | `src/wake.rs`            | `MockWake`, tomarkirina vekirandinê ya xêza-cihê û hejmarê hilberînê.                                |
 | `src/signal.rs`          | `SignalState`, `MockSignal` û lîsteya azad a slotên sînyalê.                                |
 | `src/topo.rs`            | `MockTopo` û rêzkirina 12 prosesorên sabit.                                                          |
 | `src/fs.rs`              | `MockFs` darê peldank a bi bîrê tenê û destê `MockFile`.                                             |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` û `MockUnboundSock`.                          |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, rêza karûbaran û carina karên asenkrone.                               |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, rêza karûbaran û karûbarên asînkron ên her cûreyî.                        |
 | `examples/mock_chaos.rs` | Nîşandanê tevahî: topology, zero-copy, betalkirin, pel, buffer-a kirî, vebervekirina rûpelan û saet. |
 
 ## Bikaranîn û Navber
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Xebata piştgira kaosê ya diyarker li ser hêla yek-xeletîn: topolojiya mîmûnî kontrol bike, bi bê-kopîya du-qonaxî şandin,
+//! dema kerna hîn buferê di dest de be future betal bike, pelê mîmûnî bi rêyê bîşkîne nav soketa mîmûnî,
+//! buferê werandina bûyî kirî bike û rûpelên slotê 4KB biçûk bike.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Tohma rahiya faîlê ya dubarebar.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Bihêrzariya demostasyona bê-kopî.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Bihêrzariya nivîsînê nav pelê mîmûnî.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Bihêrzariya şandinê bo werandina bûyî.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Hejara nêyerosan ji bo mileyroyekî mîmûnî.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Hejara slotan di demostasyona biçûkkirina rûpelan de, ji du rûpelên 4KB zêdetir.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Di navbeynaviya pêşveketina xelekê de `fut` pirsîn bike heta temamkirinê.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Topolojiya 12 CPU, du xal û carekî danîna daxlê çap bike.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Bê-kopîya du-qonaxî ya şandinê biceribîne û heman buferê dide veger.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Qonaxa yekem: kerna `MORE` dide û buferê diparêze.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Qonaxa duyem: `NOTIF` future biser dibire û heman buferê dide veger.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Dema kerna hîn buferê di dest de be futureya bê-kopî bike qet.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future qet bûye, lê slot hîn buferê di dest de ye.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Nav pelê mîmûnî binivîse, cihê bigire û bi rêyê bîşkîne nav soketa mîmûnî.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Buferê werandina bûyî kirî bike û qutbûna veqebirkî qebûl bike.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Çend rûpelên slotê bi tije bike, paşê rûpelên vala bide veger dabeşker.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Temamkirina derêketî ya vegerandina rûpelan bike û qet bibe.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Du saetan bixwîne û dema driverê bi dest pêşde bike.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Hejmarokên ku motorê kaosê kom kirine çap bike.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Nîşandanê tevahî ya çalakbarkirinê di [examples/mock_chaos.rs](../../examples/mock_chaos.rs) de ye.
+Demostasyona temam a karkirinê li [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) heye.
 
 ## Navber
 
@@ -368,10 +370,10 @@ Nîşandanê tevahî ya çalakbarkirinê di [examples/mock_chaos.rs](../../examp
 - `chaos_stat`: mîna hejmareran vedigerîne.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: hejmara slotên kar-derbasî, hejmara rûpelên 4KB, destpêka nifşê û hejmara kumulatîf a rûpelên vebervekirî.
 - `tcp_pair` / `uds_pair`: cûteyek xalên torê yên girêdayî çêdike.
-- `set_direct_supported`: hilbijêrî ka vebûna bê-buffer bê qebûlkirin yan na.
+- `set_direct_io`: hilbijêrin ka vekirina bê-bufer tê qebûlkirin an na.
 - `take_wake_cnt` / `take_wake_record`: tomarkirina vekirandinê ya xêza-cihê dixwîne û sifir dike; ya duyemîn hûn çavkaniya dawî ya hilberînê ya li ser xêza xwedî ji `wake_from_core` tomarkirî jî vedigerîne.
 - `Clock` dihêle: `now_ns` ber bi saeta simulasyonê ve derbas dike.
-- `IoDriver` dihêle: `flush_submit` rêza parastî vediguherîne, `submit_wait` gava yekê pêşve diherîne, `reclaim_idle` rûpelên bêkar rastî vebervekişîne, `local_wake` destê vekirandinê ku nîşaneya vê loopê dide vedigerîne.
+- Pêkanîna `IoDriver`: `flush_submit` rêza destpêkê diguherîne, `submit_wait` tenê yek gava mîmûnî pêşde dike û `timeout`ê bi qet dike, `reclaim_idle` rûpelên bêkar bi awayekî rast veger dide, `local_wake` mijoya biserbûnê ya xeleka wê vedide. Mock hêla rastîn napark: rewşa tor û pergalê ji xwedî-hêlê ye, di navbeynavî du gav de çavkaniya derve tune ye ku karûbarê temam bike; biserbûna dûr tenê `unpark` li xwedî-hêlê dike, divê parkkirina rastîn ji bo dîtinê hebe. Girtina rastîn jî diyarkerîyê ditirîne û Miri ji bo kontrolê nekar be, lewma semantiya çavdêrî divê bangkar temamkirinê bipirse û dîsa pêşde bide, ne bi semantiya girtinê ya `submit_wait` kerna tê fêmkirin.
 - Dema heman demê `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` û `FsDriver` dihêlin, daxwaza pelan û soketan di heman lîsteya kar-derbasî de rêzdî dike.
 
 ### Mîna Kaos û Hejmarer
@@ -390,9 +392,9 @@ Nîşandanê tevahî ya çalakbarkirinê di [examples/mock_chaos.rs](../../examp
 - `stress`: mîna hêzdar, derbasbûn 40%, veguhastina kurt 35%, sînorê veguhastina kurt 64 byte, qelsîbûn 15%, derengîya agahînameyê 3 gav, dereng 30%, her 16 gavan vebervekirin.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: bi yekî yekî qada têkildar dagirtin.
 
-`ChaosStat` hejmareran dihêle: `submit_cnt` hejmara peşkeftinan, `complete_cnt` hejmara dawîbûnan, `reorder_cnt` hejmara derbasbûnan, `short_io_cnt` hejmara veguhastinên kurt, `enobufs_cnt` hejmara qelsîbûnan (qelsîbûna kûp û qelsîbûna veguhandî her du tên hejmartin), `zc_more_cnt` hejmara dawîbûna destpêkê bi `MORE`, `zc_notif_cnt` hejmara dawîbûna agahînameyê, `cancel_cnt` hejmara karên kar-derbasî yên betalkirî, `orphan_drop_cnt` hejmara slotên bêserûberiyê serberdanî (slotên bêserûberiyê yên dema dawîbûnê serberdayî û xalên ne-lêwestî yên dema hilweşînê serberdayî her du tên hejmartin), `stale_cqe_injected_cnt` hejmara dawîbûnên dereng veguhandî, `stale_cqe_ignored_cnt` hejmara dawîbûnên dereng betalkirî, `reclaim_page_cnt` hejmara rûpelên vebervekirî.
+`ChaosStat` hejmarokan diparêze: `submit_cnt` hejara kirînan, `complete_cnt` hejara temamkirinan, `reorder_cnt` hejara bê-dînamê, `short_io_cnt` hejara veguhastinên kurt, `enobufs_cnt` hejara qutbûnan (qutbûna kumpelê û qutbûna veqebirkî her du têne hesibandin), `zc_more_cnt` hejara temamkirinên pêşîn bi `MORE`, `zc_notif_cnt` hejara temamkirinên agahdarîyê, `cancel_cnt` hejara karûbarên di nav de ku qet kirine, `orphan_drop_cnt` hejara slotên bê-xwedî yên berdayî (slotên bê-xwedî yên di temamkirinê de berdayî û xalên bê-xwedî yên di her hêlê de di dema analîzê de berdayî her du têne hesibandin), `stale_cqe_injected_cnt` hejara temamkirinên derêketî yên veqebirkî, `stale_cqe_ignored_cnt` hejara temamkirinên derêketî yên qetkirî, `reclaim_page_cnt` hejara rûpelên vegerdayî.
 
-`MOCK_ENOBUFS_MSG` agahînameya xebe ya dema qelsîbûna veguhandî ye; `is_enobufs` kontrol dike ka xebe ev veguhandin e yan na, şert ew e ku `OutOfMemory` be û agahîname `ENOBUFS` bigire.
+`is_enobufs` dîtin bike ka faîl qutbûna veqebirkî ye an na: wek `OutOfMemory` hate dabeşkirin, û kodê sîstemê wek nîşana veqebirkî `105` ye. Nirxa faîlê bê-allokasyonê ye, qutbûna kumpelê û qutbûna veqebirkî heman faîlê vedigerîne.
 
 ### Topology
 
@@ -429,7 +431,7 @@ Nîşandanê tevahî ya çalakbarkirinê di [examples/mock_chaos.rs](../../examp
 - Karûbarên peldank çêkirin, çêkirina recursive, jêbirina pelan, jêbirina peldank vala, navandin, synchronîzekirina peldank û lîsteyê vedigire; kokê peldank nayê jêbirin an navandin, navandin nayê ku peldank di bin-darê xwe de bike.
 - Rêza ne-UTF-8-a serkeftî, derbaza navbera bîrê, peldank ne-vala û rewşên din wekî `io::ErrorKind`-a têkildar tên veguhertin.
 
-Cureyê girêdayî `File` yê `FsDriver` `MockFile` ye; rêbaz hûn `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, û `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Tîpa girêdayî `File` ya `FsDriver` wek `MockFile` e, rêyên wê `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, û `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` dihewînin.
 
 `send_file_raw` ya `SendFileDriver` navbera destpêkê ya dayî ji pella simulasyonê dixwîne û dike ser xala torê, hejmara rastîn a byteyan vedigerîne.
 
@@ -438,16 +440,16 @@ Cureyê girêdayî `File` yê `FsDriver` `MockFile` ye; rêbaz hûn `direct_supp
 `MockBufPool` ji alî `NetDriver::buf_pool_new` ve tê çêkirin, hejmarek sabît a blokên sifirkirî dihêle.
 
 - `total_cap` / `buf_len` / `free_cnt`: hejmara blokên tevahî, hejmara byteyan a her blok û hejmara niha ya bêkar.
-- Şerpeyîya girtina blok `ENOBUFS` nîşan dide; qelsîbûna veguhandî jî ber heman xebeyê diherike.
+- Qebûnkirina blokekê faîla `ENOBUFS` nîşan dide, qutbûna veqebirkî jî heman faîlê dike; `buf_acquire` û rêyên werandina bûyî heman hejmara veqebirkî parve dikin, lewma qutbûna kumpelê ya werandina UDP ya bûyî di mock de jî tê dîtin.
 - `MockManagedBuf` bloka kirî ye: `as_slice` pêşîya sereke ya sêwirandî dide, `cap` qabiliyeta tevahî ya blokê dide; `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` û `SetLen` dihêlin; dema hilweşînê bloka kûpa vedidê.
 
-`MockSock` destê soketa li ser hilberînê tomarkirî ye. `MockUnboundSock` destek e ku hilberîn vebûye lê hîn ji bo loopa bûyerê nehatiye dabestkirin; `sock_adopt` hilberîn û xêza xwedî kontrol dike, destên ji derve `Unsupported` nîşan didin; destên qebûlkirî lê nehiştî dema li ser xêza xwedî hilweşînê tên tomarkirin, gava pêşîn a hilberînê xalê serber dike.
+`MockSock` mijoka soketa li ser driverê qeydkirî ye. `MockUnboundSock` mijoyek e ku driverê vekirîye lê hîn nê xeleka bûyeran daye; `sock_adopt` driver û xwedî-hêlê kontrol dike, mijoyên derve `Unsupported` nîşan didin; mijoyên qebûlkirî lê bê-xwedî, di heman hêlê de an hêla din de di dema analîzê de, hejmara xalê li ser rêza berdana parve ya driverê dinivîsin, driver di gava xwe ya piştre berê dide, li gorî `Send` û serkeftina xwedîtiya xêzikî ya `UnboundSock`.
 
 Rêbazên `NetDriver` hûn `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` û `sock_close`; rêbazên du yên ji soketa stdlibê girtin `Unsupported` vedigerîne.
 
 `TcpDriver` hûn `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` û `tcp_shutdown` vedigire; `tcp_connect_with` pêşî girêdide paşê bufferê dişîne.
 
-`UdpDriver` hûn `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` û `udp_send_gso` vedigire; hûn ne-blokker `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` û `try_send_gso` jî hene. Barê parçeyî bingehîn 1472 byte ye, portên demkuj ên datagramê ji 50000 dest pê dike.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` û `udp_send_gso` vedigire, û rêyên bê-girtinê jî `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` û `try_send_gso` hene. `udp_recv_meta_from` û rêyên kumpelî heman metayê nîşan didin: `len` ji kumeliya buferê zêde nabe, `truncated` nîşana datagramê ya qutkirî ye, mezinahiya beşan û rêza ECN wek e tê parastin; `udp_recv_managed_from` ya xwêtir bi `buf_acquire` blokek digire û bi rêyên din ên bûyî qutbûna veqebirkî parve dike. Bihêzarîya beşan ya xwêtir 1472 pît e, pirta demkî ya datagram ji 50000 destpê dike.
 
 `UdsDriver` hûn `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` û `uds_shutdown` vedigire; tabloya guhdarîkirina rêzikê piştrast dike ku heman rêzik tenê carek tê guhdarîkirin, navbêna cihî bi navbêna ne-destnîşankirî tê nîşandan.
 
@@ -455,3 +457,7 @@ Rêbazên `NetDriver` hûn `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock
 
 - `ExtChaosCfg` û `ExtChaosStat`: bi awayekî cuda qirêjiya guhêdana gotaran (`watch_overflow_pct`), nerêzkirî (`watch_reorder_pct`), têkiliya kilîdê baytî (`lock_conflict_pct`), sînorê kouta handleyên UDS (`handle_quota_cap`) û qutkirina peyama kontrolê (`cmsg_trunc_pct`) di nav de injekt dikin.
 - Mîmardariya girtinê: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, girêdana hişk, girêdana nerm, kilîda rêyê, nîşana demê û xwendin û nivîsandina vektorî), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` û `TtyDriver`, hemû li ser hêza yekane bê bîjeya sîstem in û li gorî lêkolînên hişyar a Miri hevseng in.
+
+## Fîrîka nirxandina lezûnê
+
+${ ./bench/detail.md }

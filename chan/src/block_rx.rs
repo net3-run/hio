@@ -56,6 +56,15 @@ pub(crate) fn recv_shared<F: Flavor>(
     shared.on_recv();
     return Ok(val);
   }
+  recv_slow(shared, deadline)
+}
+
+#[cold]
+#[inline(never)]
+fn recv_slow<F: Flavor>(
+  shared: &ChanShared<F>,
+  deadline: Option<Instant>,
+) -> Result<F::Item, RecvTimeoutErr> {
   if shared.is_rx_closed() {
     return pop_after_close(shared).map_err(|_| RecvTimeoutErr::Closed);
   }

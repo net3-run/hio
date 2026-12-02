@@ -41,7 +41,7 @@ Linux-বিহীন target-ত কেৱল error ম'ডুল আৰু `Lin
 - `src/fs_bulk.rs`: `getdents64` বালক কান আৰু `statx` মেটাডাটা (`fs` ফীচাৰ)।
 - `src/proc.rs`: race-বিহীন `fork`/`execve` স্প'নিং, descriptor whitelist আৰু ছিগনাল dispatch (`proc` ফীচাৰ)।
 - `src/shm.rs`: `memfd` মোহা শেৰড মেমেৰিৰ বণ্টন, import আৰু mapping (`shm` ফীচাৰ)।
-- `src/watch.rs`: `inotify` ডিৰেক্টৰি ৱাচিং, `pidfd` প্ৰ'ছেছ exit অপেক্ষা আৰু raw descriptor poll mask (`watch` ফীচাৰ)।
+- `src/watch.rs`: `inotify` ডাইৰেক্টৰী মনিটৰিং, `pidfd` প্ৰচেছ এক্সিটৰ বাবে অপেক্ষা আৰু কাঁচা ডেস্ক্ৰিপ্টৰ পলিং মাস্ক (`watch` বৈশিষ্ট্য); `drive_dir_watch`, `wait_proc_exit` আৰু `wait_raw_fd`-এ দুটা Linux বেকএণ্ডৰ মাজত বাকী থকা প্ৰতীক্ষা প্ৰবাহৰ পাৰ্থক্যবোৰ একত্ৰিত কৰে।
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, sorted diff আৰু mount ৱাচিং (`watch` ফীচাৰ)।
 
 ## ব্যৱহাৰ আৰু ইণ্টাৰফেছ

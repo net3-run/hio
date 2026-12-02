@@ -283,13 +283,25 @@ impl SelState {
     self.notify_sc(slot_idx, false);
   }
 
+  /// Loads `wait_kind` using SC or light pairing matching the waiter's arm fence.
+  #[inline]
+  fn probe_wait_kind(&self, sc: bool) -> u8 {
+    if sc {
+      barrier::sc_probe_u8(&self.wait_kind)
+    } else {
+      barrier::light_probe_u8(&self.wait_kind)
+    }
+  }
+
   /// [`Self::notify`] for a bound channel, closing the bitmap-to-probe edge.
   ///
   /// The bitmap publish is an `AcqRel` read-modify-write: on x86 it is the same
   /// locked `or`, and on AArch64 `ldaddal` costs the same as `ldadda`, but it
   /// orders the bit before the `wait_kind` probe in [`Self::wake_waiter`]. That
   /// replaces the former per-notify `sc_fence`; `sc` only matters if the bitmap
-  /// word is missing, where the fence is kept as a fallback.
+  /// word is missing, where the fence is kept as a fallback. When `sc` is true
+  /// on an all-SC selector, [`Self::wake_waiter`] pairs `sc_probe_u8` (`LDAR`)
+  /// with `arm_async`/`wait_blocking`'s `sc_edge`.
   #[inline]
   pub fn notify_sc(&self, slot_idx: usize, sc: bool) {
     #[cfg(feature = "spin-stats")]
@@ -302,9 +314,9 @@ impl SelState {
       // `wait_kind` probe after it.
       word.fetch_or(bit, Ordering::AcqRel);
     } else if sc {
-      barrier::sc_fence();
+      barrier::sc_edge();
     }
-    self.wake_waiter();
+    self.wake_waiter(sc);
   }
 
   /// Clears readiness bit for `slot_idx` (call only when slot confirmed empty).
@@ -329,14 +341,14 @@ impl SelState {
     false
   }
 
-  /// Returns `true` while a waiter is registered (`WAIT_FUTEX` or `WAIT_ASYNC`).
+  /// Returns `true` while a waiter is registered (`WAIT_FUTEX` or `WAIT_ASYNC`),
+  /// selecting the SC probe when `sc` holds.
   #[inline]
-  pub fn is_waiting(&self) -> bool {
-    // Light half of the Dekker pair: the caller has just published an item, and
-    // the selector's `wait_blocking` / `arm_async` cold edges run
-    // `heavy_barrier` after publishing `WAIT_FUTEX` / `WAIT_ASYNC`.
-    barrier::light_barrier();
-    self.wait_kind.load(Ordering::Acquire) != WAIT_IDLE
+  pub fn is_waiting_sc(&self, sc: bool) -> bool {
+    // Pairs with `wait_blocking`/`arm_async`: an all-SC selector skips
+    // `heavy_barrier` in favor of `sc_edge`, so `+rcpc` ARM64 needs `sc_probe_u8`
+    // (`LDAR`) instead of `light_probe_u8` (`LDAPR`).
+    self.probe_wait_kind(sc) != WAIT_IDLE
   }
 
   /// Returns `true` when the current wait was armed by the calling thread.
@@ -373,13 +385,13 @@ impl SelState {
   }
 
   #[inline]
-  fn wake_waiter(&self) {
+  fn wake_waiter(&self, sc: bool) {
     #[cfg(feature = "spin-stats")]
     record_sel_wake();
-    // Light half of the Dekker pair: order the caller's readiness publish before
-    // this `Acquire` probe; the selector's cold edge runs the heavy half.
-    barrier::light_barrier();
-    match self.wait_kind.load(Ordering::Acquire) {
+    // Order the caller's readiness publish before this `wait_kind` probe, using
+    // `sc_probe_u8` when the channel belongs to an SC end and `light_probe_u8`
+    // otherwise so neither all-SC `+rcpc` nor asymmetric paths lose wakes.
+    match self.probe_wait_kind(sc) {
       WAIT_IDLE => {}
       WAIT_FUTEX => {
         self.futex.store(1, Ordering::Release);
@@ -434,7 +446,7 @@ impl SelState {
     self.wait_tid.store(current_tid(), Ordering::Relaxed);
     self.wait_kind.swap(WAIT_FUTEX, Ordering::AcqRel);
     if all_sc {
-      barrier::sc_fence();
+      barrier::sc_edge();
     } else {
       barrier::heavy_barrier();
     }
@@ -483,7 +495,7 @@ impl SelState {
       hook.arm();
     }
     if all_sc {
-      barrier::sc_fence();
+      barrier::sc_edge();
     } else {
       barrier::heavy_barrier();
     }
@@ -736,10 +748,11 @@ impl SelHandle {
     self.state.waiter_is_local()
   }
 
-  /// Returns `true` while the bound selector is parked or armed with a waker.
+  /// Returns `true` while the bound selector is parked or armed with a waker,
+  /// using SC probing when `sc` holds.
   #[inline]
-  pub fn is_waiting(&self) -> bool {
-    self.state.is_waiting()
+  pub fn is_waiting_sc(&self, sc: bool) -> bool {
+    self.state.is_waiting_sc(sc)
   }
 
   /// Returns `true` between the arming of the bound selector and its disarm.

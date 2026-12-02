@@ -41,7 +41,7 @@ Ikke-Linux-mål kompilerer kun fejlmoduler og `LinuxSysError`, øvrige moduler u
 - `src/fs_bulk.rs`: `getdents64`-bulkscanning og `statx`-metadata (`fs`-egenskab).
 - `src/proc.rs`: konkurrencefri `fork`/`execve`-frembringelse, beskrivelseswhitelist og signaludlevering (`proc`-egenskab).
 - `src/shm.rs`: `memfd`-forseglet delt hukommelse — allokering, import og mapping (`shm`-egenskab).
-- `src/watch.rs`: `inotify`-mappeovervågning, `pidfd`-procesafslutningssventen og rå beskrivelsespolling-masker (`watch`-egenskab).
+- `src/watch.rs`: `inotify`-mappeovervågning, `pidfd`-ventetid på procesafslutning og polling-maske for rå deskriptorer (`watch`-feature); `drive_dir_watch`, `wait_proc_exit` og `wait_raw_fd` samler de eneste tilbageværende forskelle i venteprocessen mellem de to Linux-backends.
 - `src/mount.rs`: `/proc/self/mountinfo`-snapshot, sorteret differential og monteringsovervågning (`watch`-egenskab).
 
 ## Brug og grænseflade

@@ -6,17 +6,17 @@ Exekuzio-nukleo bakoitzak berezko gertaera-zikloa eta memoria-pila modu independ
 
 ## Prestazio-ebaluazioa
 
-11 makinatan konpilazio natiboa egin da, makina berean `tokio`, `smol`, `compio`, `monoio` eta kanal, ilara, byte-buferra liburutegi guztiekin konparatuta; Linux (x86_64, aarch64), macOS eta Windows estaltzen ditu, guztira 103 konparagarri eszena. Eszena guztien azelerazio geroiko batura ×1.3 da (1 baino handiagoa bada, hio azkarragoa da):
+11 tresna errealen gainean konpilazio natiboa, `tokio`, `smol`, `compio`, `monoio` eta kanal, ilara, byte-buffer liburu desberdinak makinaren parean konparatuta, Linux (x86_64, aarch64), macOS eta Windows estaltzen dituen 103 konparagarriko eszena. Eszena guztien erdibide geometrikoaren azelerazio-koefizientea ×1.4 da (1 baino handiagoak hio azkarragoa dela adierazten du):
 
 | Platafoma | Makina-kopurua | Azelerazio geroiko batura |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinkronizazio primitiboak (×6.6), domeinu-izen ebazketa (×4.4), tzmendegileak (×3.5), seinaldiak (×3) eta zeregin-deribatzea (×2.7) aurreratuta daude; kanalak (×0.8), sareko pakete txikien ekoitza eta slot-mihiseak (×0.6) oraindik atzerian daude, hobekuntza-eremua [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) dokumentatuta dago. Sailkapen laburpena, eszenaka konparazioa eta makina bakoitzaren xehetasunak [balorazio-erreportea](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) ikus daitezke.
+Sinkronizazio primitiboak (×6.6), domeinu-izenen analisia (×4.5), denbora-erlojuak (×3.7), seinaloak (×3.1) eta zereginen deribazioa (×2.8) aurreratuta; kanalak (×0.9), sareak (×0.9), eskaera-klientea (×0.8) eta postu-taulak (×0.6) oraindik atzerian, hobekuntza-berrikuntzak [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) artxibokatuta daude. Kategoriazko laburpena, eszena bakoitzeko konparaketa eta makina bakoitzeko xehetasunak [balorazio-erreporta](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) txostenean ageri dira.
 
 ## Ezaugarri nagusiak
 

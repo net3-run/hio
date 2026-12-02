@@ -1,6 +1,8 @@
 # hio
 
-Asynkronisen ajonaikan fasadi, jossa on yksi säie ydintä kohti. Sovellus riippuu vain tästä yhdestä cratesta; alustan backend valitaan staattisesti käännösajankohtana: Linuxissa io_uring tai epoll, macOS:ssä kqueue, Windowsissa IOCP ja bare metal -ympäristössä laudan tarjoama valmiusrink.
+Ydinkohtaisesti yksisäikeinen asynkronisen ajoympäristön fasadi. Sovellus riippuu vain tästä yhdestä cratesta, ja alustan backend valitaan staattisesti käännösaikana: Linuxissa io_uring tai epoll, macOS:ssa kqueue, Windowsissa IOCP ja bare metal -ympäristössä laitekortin tarjoama completion ring.
+
+Paketin nimi ja kirjaston nimi ovat molemmat `hio`. Kytkentäsymbolit, kuten ajastusryhmät, kanavatyypin tunnisteet ja kTLS-muunnokset, on merkitty `#[doc(hidden)]`-attribuutilla; backend-sopimukset kuten `DriverCfg` ja `PollMode` altistetaan jatkossa `hio::r#trait`-moduulin kautta, ja julkinen pinta määräytyy alla olevien moduulien mukaan.
 
 Kerrokset otetaan käyttöön tarpeen mukaan: verkko (TCP/UDP/UDS), tiedostot, DNS, TLS, HTTP-asiakas, signaalit, ajastimet, ydinten välinen aikataulutus ja kanavat. Ei globaalia varkaustyyliä työsarkojen jaosta, eikä ydinten välistä jaettua tilaa; jokaisella ytimellä on oma ajurinsa, puferipoolinsa ja tehtäväjononsa, ja ydinten välinen yhteistyö tapahtuu ainoastaan viestien ja herätysten kautta.
 
@@ -8,7 +10,7 @@ Kerrokset otetaan käyttöön tarpeen mukaan: verkko (TCP/UDP/UDS), tiedostot, D
 
 - Yksittäinen riippuvuus: sovelluksessa kirjoitetaan vain `use hio::...`; backendit ja alueduhot asennetaan staattisesti ominaisuuksilla, ja alustavalinta ei määritellä kutsukohtaisesti.
 - Ydintä kohti yksinomaan: yksi `Runtime` ohjaa yhtä ydintä, tehtävät eivät vaadi `Send`ia, eikä ajurit, puferipoolit tai jonot ylitä säikeiden rajoja.
-- Staattiset alustan aliasit: `PlatPlatform`, `PlatDriver`, `PlatTopo` ja `PlatWake` sidotaan käännösajalla kohteena olevaan järjestelmään, ja liiketoimintakoodi erikoistetaan niiden perusteella.
+- Staattiset alustan aliakset: `PlatPlatform`, `PlatDriver` ja `PlatTopo` sidotaan kohdejärjestelmään käännösaikana, ja sovelluskoodi monomorfisoidaan niiden perusteella; `PlatWake` on `local_wake`-funktion palauttama herätyskahva.
 - Laitteistoprofiilit: `RuntimeBuilder` johtaa renkan syvyyden, odotustavan ja estävän poolin ylärajat esiasetuksista ja laitteiston tunnistuksesta; `Runtime::profile` raportoi todelliset voimassa olevat arvot.
 - Kaksimoodinen sisäänpääsy: `Runtime::block_on` ajetaan manuaalisesti; `#[hio::main]` ja `#[hio::test]` asettavat käännösajankohtana yksiydellisen tai symmetrisen moniydellisen sisäänpääsypisteen.
 - Ortogonaaliset ominaisuudet: verkko, tiedostot, DNS, TLS, HTTP, signaalit, kanavat ja ydinten välinen mesh ovat kukin ovitettuina; käyttämättömät kerrokset eivät kuulu riippuvuuskaavioon.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` tarjoaa:
 
 - `block_on`: ajaa future:n nykyisellä säikeellä; suorituksen aikana asennetaan aktiivinen ajurikonteksti.
-- `spawn` / `spawn_in`: lisää `!Send`-tehtävän tämän ytimen aikataulutusryhmään, palauttaa odotettavan `JoinHandle`:n.
+- `spawn` / `spawn_in`: sijoittaa `!Send`-tehtävät tämän ytimen ajastusryhmään ja palauttaa odotettavan `JoinHandle`-kahvan; ajastusryhmä ja osuuden virityskomponentit haetaan `hio::rt::tuning`-moduulista.
 - `spawn_blocking`: siirtää estävän sulkeuman tämän ytimen laiskasti käynnistyvilleen työ säikeiden poolille.
 - `set_group_share` / `group_share`: säätää aikataulutusryhmän reilua osuutta.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: lukee tämän ytimen ajurin, kyvyt, profiilin ja herätyskahvan.
 - `current_driver` / `try_current_driver`: hankkii nykyisen ytimen ajurin ajonaikan sisäpuolelta.
+
+### Kiinteä puskuri
+
+`hio::fs` paljastaa backendin jo toteuttamat rekisteröidyn puskurin luku- ja kirjoitusoperaatiot, eikä kutsujan tarvitse nimetä `io_uring`-tyyppejä:
+
+- `fixed_buf`: kertoo, käyttääkö nykyinen ajuri kiinteästi rekisteröityjä puskureita; `epoll`, `kqueue` ja IOCP palauttavat `false`, eikä bare metal tarjoa tätä fasadiryhmää.
+- `register_buf_li` / `unregister_buf_li`: rekisteröi yhtenäisen muistialueen kiinteäksi puskuriksi; rekisteröinnin aikana tätä muistialuetta ei saa vapauttaa tai uudelleenallokoida.
+
+Rekisteröinnin jälkeen tavalliset `read_at` / `write_at` siirtyvät automaattisesti `READ_FIXED` / `WRITE_FIXED`-toimintoihin, kun puskuri kokonaisuudessaan osuu johonkin rekisteröityyn slottiin; muut puskurit jatkavat tavallista polkua. Kiinteät siirrot kantavat edelleen puskurin omistajuuden, ja kun future peruutetaan, ajuri pitää puskurin valmistumiseen asti, joten erillistä raakapointterirajapintaa ei tarvita. Rekisteröinnin epäonnistumisen yleinen syy on ytimen locked-memory-raja; tällöin `fixed_buf` on edelleen `true`, ja kutsujan on päätettävä `register_buf_li`-funktion paluuarvon perusteella, jatkaako rekisteröintiä. `unregister_buf_li` on `unsafe`: rekisteröinti voidaan purkaa vasta, kun kaikki kiinteät siirrot ovat valmistuneet.
 
 ### Moniydin ja makrosisäänot
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduulien uudelleeneksportointi
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` paljastavat vastaavien crateiden tyypit ominaisuuksilla. `hio::time` tarjoaa `sleep`, `timeout` ja `interval`; `hio::topo` tarjoaa topologian havaitsemisen, käytettävissä olevien ydinten listan ja ydinsidonnat.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` ja `hio::tty` paljastavat ominaisuuksien perusteella vastaavan craten tyypit. `hio::rt` tarjoaa `Runtime`-, `CoreCtx`- ja `run_each`-rajapinnat sekä staattiset alustan aliakset; sen `tuning`-alimoduuli paljastaa ajastusryhmien, preemption ja ydintilojen virityksen; `hio::r#trait` tarjoaa backend-sopimukset, kuten `DriverCfg`, `PollMode` ja `SetupTier`. `hio::time` tarjoaa `sleep`-, `timeout`- ja `interval`-toiminnot; `hio::topo` tarjoaa topologian tunnistuksen, käytettävissä olevien ytimien luettelon ja ydinsidonnan.
 
 ## Ominaisuuksien ovitus
 

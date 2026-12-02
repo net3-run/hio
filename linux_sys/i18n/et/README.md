@@ -41,7 +41,7 @@ Mittekak Linuxi sihtidele kompileeritakse ainult veamoodul ja `LinuxSysError`, �
 - `src/fs_bulk.rs`: `getdents64` massskaneerimine ja `statx` metaandmed (funktsioon `fs`).
 - `src/proc.rs`: konfliktivaba `fork`/`execve` tuletamine, kirjeldajate valgenimekiri ja signaalide esitamine (funktsioon `proc`).
 - `src/shm.rs`: `memfd`-ga pitseeritud jagatud m채lupunkti jagamine, import ja kaardistamine (funktsioon `shm`).
-- `src/watch.rs`: `inotify` kaustuuring, `pidfd` protsessi l천petamise ootus ja toore kirjeldaja pollimismask (funktsioon `watch`).
+- `src/watch.rs`: `inotify` kataloogi j채lgimine, `pidfd` protsessi v채ljumise ootamine ja toore failideskriptori k체sitlusmask (`watch` funktsioon); `drive_dir_watch`, `wait_proc_exit` ja `wait_raw_fd` koondavad kahe Linuxi backendi ainsad allesj채채nud ootamisvoo erinevused.
 - `src/mount.rs`: `/proc/self/mountinfo` snapshoot, sorteeritud diferentsiaalne anal체체s ja kinnitusteuring (funktsioon `watch`).
 
 ## Kasutus ja liides

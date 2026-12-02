@@ -6,17 +6,17 @@ Cada núcleo de execução mantém seu próprio laço de eventos e pool de memó
 
 ## Avaliação de desempenho
 
-Compilação nativa em 11 máquinas reais, com comparações na mesma máquina contra `tokio`, `smol`, `compio`, `monoio` e diversas bibliotecas de canais, filas e buffers de bytes, abrangendo Linux (x86_64, aarch64), macOS e Windows, em um total de 103 cenários comparáveis. O speedup médio geométrico de todos os cenários é de ×1,3 (valores acima de 1 indicam que o hio é mais rápido):
+Compilação nativa em 11 máquinas físicas, com comparação na mesma máquina contra `tokio`, `smol`, `compio`, `monoio` e diversas bibliotecas de canais, filas e buffers de bytes, abrangendo Linux (x86_64, aarch64), macOS e Windows, em um total de 103 cenários comparáveis. A média geométrica da aceleração em todos os cenários é de ×1,4 (valores acima de 1 indicam que o hio é mais rápido):
 
 | Plataforma | Nº de hosts | Speedup médio geométrico |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-O hio está à frente em primitivas de sincronização (×6,6), resolução de nomes de domínio (×4,4), temporizadores (×3,5), sinais (×3) e criação de tarefas (×2,7); ainda está atrás em canais (×0,8), eco de pacotes pequenos em rede e tabelas de slots (×0,6), com os itens de melhoria registrados em [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). O resumo por categoria, a comparação cenário a cenário e os detalhes por máquina constam no [relatório de benchmarks](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+As primitivas de sincronização (×6,6), a resolução de nomes de domínio (×4,5), os temporizadores (×3,7), os sinais (×3,1) e a criação de tarefas (×2,8) estão à frente; os canais (×0,9), a rede (×0,9), o cliente de requisições (×0,8) e a tabela de slots (×0,6) ainda estão atrás, com os itens de melhoria registrados em [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). O resumo por categoria, a comparação cenário a cenário e os detalhes por máquina estão no [relatório de avaliação](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Recursos principais
 

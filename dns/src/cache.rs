@@ -223,10 +223,12 @@ impl CacheInner {
   /// Looks `(host, qtype)` up, drops a stale answer and refreshes the LRU order.
   ///
   /// Borrowing the host as a `&str` keeps the cache-hit path free of the key
-  /// allocation, and an entry that is already at the head needs no relink.
-  fn get_str(&mut self, host: &str, qtype: QType, now_ns: u64) -> Option<AddrList> {
+  /// allocation, an entry that is already at the head needs no relink, and the
+  /// clock is only read once a live entry is known to exist.
+  #[inline]
+  fn get_str<C: Clock>(&mut self, host: &str, qtype: QType, clock: &C) -> Option<AddrList> {
     self
-      .get_rc_str(host, qtype, now_ns)
+      .get_rc_str(host, qtype, clock)
       .map(|addr_li| addr_li.as_ref().clone())
   }
 
@@ -235,27 +237,32 @@ impl CacheInner {
   /// The entry already owns the answer behind an `Rc`, so a resolver hit can
   /// hand that handle to its caller and copy the list only when the caller
   /// really needs an owned [`AddrList`].
-  fn get_rc_str(&mut self, host: &str, qtype: QType, now_ns: u64) -> Option<Rc<AddrList>> {
+  #[inline]
+  fn get_rc_str<C: Clock>(&mut self, host: &str, qtype: QType, clock: &C) -> Option<Rc<AddrList>> {
     let idx = self.key_map.get(host)?[qtype_idx(qtype)];
     if idx == NIL {
       return None;
     }
-    let expired = self.node(idx).is_none_or(|node| node.expire_ns <= now_ns);
+    // The key lookup comes first, so a miss never reads the clock at all.
+    let expired = self
+      .node(idx)
+      .is_none_or(|node| node.expire_ns <= clock.now_ns());
     if expired {
       self.remove_slot(idx);
       return None;
     }
+    let addr_li = Rc::clone(&self.node(idx)?.addr_li);
     if self.head != idx {
       self.detach(idx);
       self.push_front(idx);
     }
-    self.node(idx).map(|node| Rc::clone(&node.addr_li))
+    Some(addr_li)
   }
 
   /// Looks `key` up, drops a stale answer and refreshes the LRU order.
   #[inline]
-  fn get(&mut self, key: &QueryKey, now_ns: u64) -> Option<AddrList> {
-    self.get_str(key.host(), key.qtype(), now_ns)
+  fn get<C: Clock>(&mut self, key: &QueryKey, clock: &C) -> Option<AddrList> {
+    self.get_str(key.host(), key.qtype(), clock)
   }
 
   /// Inserts or refreshes `key` and evicts the least recently used entries.
@@ -508,14 +515,15 @@ impl<C: Clock + 'static> DnsCache<C> {
   /// caller hold the same `Rc`, and only a caller that needs an owned
   /// [`AddrList`] clones it.
   pub(crate) fn get_rc_str(&self, host: &str, qtype: QType) -> Option<Rc<AddrList>> {
-    let now_ns = self.now_ns();
-    self.inner.borrow_mut().get_rc_str(host, qtype, now_ns)
+    self
+      .inner
+      .borrow_mut()
+      .get_rc_str(host, qtype, &*self.clock)
   }
 
   /// Reads `key`, refreshing its LRU position.
   pub fn get(&self, key: &QueryKey) -> Option<AddrList> {
-    let now_ns = self.now_ns();
-    self.inner.borrow_mut().get(key, now_ns)
+    self.inner.borrow_mut().get(key, &*self.clock)
   }
 
   /// Drops every expired entry and reports how many left.

@@ -1,6 +1,8 @@
 # hio
 
-Katra koda asinhronā runtime saskarne. Lietojums paļaujas tikai uz šo vienu crate; platformas aizmugurē daļa statiski noteikta kompilācijas laikā: Linux — io_uring vai epoll, macOS — kqueue, Windows — IOCP, kaila aparatūra — plates nodrošinātais pabeigšanas apļa.
+Asinhronā izpildlaika fasāde ar vienu pavedienu uz kodolu. Lietotne ir atkarīga tikai no šī crate, un platformas backend tiek statiski izvēlēts kompilācijas laikā: Linux izmanto io_uring vai epoll, macOS — kqueue, Windows — IOCP, bet bare metal — plates nodrošināto pabeigšanas gredzenu.
+
+Pakotnes nosaukums un bibliotēkas nosaukums ir `hio`. Tādi savienojuma simboli kā plānošanas grupas, kanālu veidu atzīmes un kTLS konversija ir atzīmēti ar `#[doc(hidden)]`; backend līgumi, piemēram, `DriverCfg` un `PollMode`, tagad tiek eksponēti caur `hio::r#trait`, un publisko virsmu nosaka šādi moduļi.
 
 Katrs slānis aktivizēts pēc nepieciešamības: tīkls (TCP/UDP/UDS), faili, DNS, TLS, HTTP klients, signāli, taimeri, starpkodu plānošana un kanāli. Nav globālas darba pārvilšanas, nav starpkodu kopīgā stāvokļa; katram kodolam ir sava vadītājs, bufera pulks un uzdevumu rinda, starpkodu sadarbība notiek tikai ar ziņām un noamudināšanu.
 
@@ -8,7 +10,7 @@ Katrs slānis aktivizēts pēc nepieciešamības: tīkls (TCP/UDP/UDS), faili, D
 
 - Viena atkarība: lietojumprogrammā raksta tikai `use hio::...`, aimugures un domēna pakotnes statiski saliek funkcijas, platformas izvēle nenonāk katrā izsaukumā.
 - Katra koda izslēgums: viens `Runtime` vadina vienu kodolu, uzdevumiem nav vajadzīga `Send`, vadītājs, bufera pulks un rindas netiek pārstiegti starp šķiedrām.
-- Statiski platformas pseidonīki: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` kompilācijas laikā saistīti ar mērķa sistēmu, biznesa kods tā dēļ monomorfizējas.
+- Statiskie platformas aliasi: `PlatPlatform`, `PlatDriver` un `PlatTopo` kompilācijas laikā tiek piesaistīti mērķa sistēmai, un lietotnes kods uz to pamata tiek monomorfizēts; `PlatWake` ir `local_wake` atgrieztais modināšanas rokturis.
 - Aparatūras profils: `RuntimeBuilder` pēc iestatījuma un aparatūras detektēšanas izved apļa dziļumu, gaidīšanas veidu un bloķējošā pulka maksimumu, `Runtime::profile` ziņo faktiski derīgo vērtību.
 - Dubultrežima ieeja: `Runtime::block_on` – manuāla vadīšana, `#[hio::main]` un `#[hio::test]` kompilācijas laikā saliek viena kodola vai simetrisko daudzkodolu ieeju.
 - Perpendikulāras īpašības: tīkls, faili, DNS, TLS, HTTP, signāli, kanāli, starpkodu tīkli — katrs atsevišķi slēdzams, neaktivizētie slāņi nenonāk atkarību grafā.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` nodrošina:
 
 - `block_on`: pašlaika šķiedrā vadina vienu nākotni, ienākot uzinstalē aktīvo vadītāja kontekstu.
-- `spawn` / `spawn_in`: ierindo `!Send` uzdevumu šī koda plānošanas grupā, atgriež gaidāmu `JoinHandle`.
+- `spawn` / `spawn_in`: ievieto `!Send` uzdevumu šī kodola plānošanas grupā un atgriež gaidāmu `JoinHandle`; plānošanas grupas un daļu regulēšanas elementi ir pieejami no `hio::rt::tuning`.
 - `spawn_blocking`: nodod bloķējošo apvalku šī koda slīpi sāktajam darba šķiedru pulkam.
 - `set_group_share` / `group_share`: pielāgo plānošanas grupas godīgās daļas.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: izlasa šī koda vadītāju, spējas, profilu un noamudināšanas rokturi.
 - `current_driver` / `try_current_driver`: runtime iekšpusē atgriež pašlaika koda vadītāju.
+
+### Fiksētie buferi
+
+`hio::fs` eksponē jau backendā realizēto reģistrēto buferu lasīšanu/rakstīšanu; izsaucējam nav jānosauc `io_uring` tipi:
+
+- `fixed_buf`: vai pašreizējais draivers fiksē reģistrētos buferus; `epoll`, `kqueue` un IOCP atgriež `false`, bare metal nesniedz šo fasāžu kopu.
+- `register_buf_li` / `unregister_buf_li`: reģistrē nepārtrauktu atmiņas apgabalu kā fiksētu buferi; reģistrācijas laikā šo atmiņu nedrīkst atbrīvot vai realocēt.
+
+Pēc reģistrācijas parastie `read_at` / `write_at` automātiski pārslēgsies uz `READ_FIXED` / `WRITE_FIXED`, kad buferis pilnībā atradīsies kādā reģistrētā slotā; buferi, kas atrodas ārpus tā, turpinās iet parasto ceļu. Fiksētās pārsūtīšanas joprojām pārnes bufera īpašumtiesības, un, kad future tiek atcelta, draivers patur buferi līdz pabeigšanai, tāpēc nav nepieciešama papildu neapstrādātu rādītāju saskarne. Biežs reģistrācijas neveiksmes iemesls ir kodola locked-memory ierobežojums; šajā gadījumā `fixed_buf` joprojām ir `true`, un izsaucējam pēc `register_buf_li` atgrieztās vērtības jāizlemj, vai turpināt reģistrāciju. `unregister_buf_li` ir `unsafe`: reģistrāciju drīkst atcelt tikai pēc tam, kad visas fiksētās pārsūtīšanas ir pabeigtas.
 
 ### Daudzkods un makro ieeja
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Moduļu pāreksportēšana
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` un `hio::tty` atbilstoši funkcijām atklāj atbilstošu krāšu tipus. `hio::time` nodrošina `sleep`, `timeout` un `interval`; `hio::topo` nodrošina topoloģijas noteikšanu, pieejamo kodolu sarakstu un kodola piesaisti.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` un `hio::tty` atkarībā no funkcijas eksponē attiecīgā crate tipus. `hio::rt` nodrošina `Runtime`, `CoreCtx`, `run_each` un statiskos platformas aliasus; tā apakšmodulis `tuning` eksponē plānošanas grupu, preempcijas un kodola stāvokļa regulēšanu; `hio::r#trait` nodrošina backend līgumus, piemēram, `DriverCfg`, `PollMode` un `SetupTier`. `hio::time` nodrošina `sleep`, `timeout` un `interval`; `hio::topo` nodrošina topoloģijas noteikšanu, pieejamo kodolu sarakstu un piesiešanu pie kodoliem.
 
 ## Īpašību slēdzene
 

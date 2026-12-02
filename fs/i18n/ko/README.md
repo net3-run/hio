@@ -14,6 +14,10 @@ hio의 비동기 파일 시스템 레이어입니다.
 
 모든 경로 파라미터는 각자 독립적인 생명주기를 갖습니다. 짧은 생명주기의 로컬 경로는 어떤 운영에도 바로 전달할 수 있으며, 드라이버의 빌로우를 연장할 필요가 없습니다.
 
+## 성능 평가
+
+${ ./bench.md }
+
 ## 핵심 특징
 
 - 드라이버가 곧 컨텍스트: `OpenOpt::new(driver)`가 드라이버를 기억하고, `open`이 `File`을 직접 반환합니다. `File`은 `AsyncReadAtRent`, `AsyncWriteAtRent`, `AsDriverFile`을 모두 구현하여, 오프셋 기반 읽기는 커서를 이동시키지 않으며, 여러 리더가 동일한 핸들을 공유할 수 있습니다.
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### 자유 오퍼레이션
 
 `read`는 파일 전체를 읽고, `write`는 파일 전체를 덮어쓰며, `metadata`는 경로 메타데이터를 읽습니다. `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir`, `read_dir`은 동일한 이름의 디렉터리 작업을 수행하고, `list_file_li`는 디렉터리 내 일반 파일 이름만 반환합니다.
+
+## 성능 평가 상세
+
+${ ./bench/detail.md }

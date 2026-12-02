@@ -391,7 +391,12 @@ impl AuxDrain for FsPool {
         }
       }
       let pushed = pump_staging(state, &self.shared);
-      (drained, pushed, take(&mut state.waker_buf))
+      let waker_buf = if state.waker_buf.is_empty() {
+        Vec::new()
+      } else {
+        take(&mut state.waker_buf)
+      };
+      (drained, pushed, waker_buf)
     };
     if pushed {
       self.shared.doorbell.ring();

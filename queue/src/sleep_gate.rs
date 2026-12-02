@@ -53,10 +53,9 @@ impl SleepGate {
   /// Reads the current state with the light half of the Dekker pair.
   #[inline]
   pub fn state(&self) -> u8 {
-    // The producer published its work with a `Release` store, so a compiler
-    // fence plus the consumer's `heavy_barrier` in `arm` is enough.
-    barrier::light_barrier();
-    self.0.load(Ordering::Acquire)
+    // The producer published its work with a `Release` store, so `light_probe_u8`
+    // pairs with `heavy_barrier` in `arm` without `dmb ish` on ARM64.
+    barrier::light_probe_u8(&self.0)
   }
 
   /// Publishes `STATE_ARMED` and flushes every process thread's store buffer.

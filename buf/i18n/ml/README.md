@@ -396,6 +396,7 @@ Empty value `ALIGN_4K` address-ലുള്ള dangling pointer ഉപയോഗ�
 - `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: visible length, block size, tier, length adjust.
 - `as_slice` / `as_mut_slice` / `set_len`: visible bytes & `unsafe` length adjust.
 - `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: പൂർണ്ണ ബ്ലോക്കിന്റെ ഇനിഷ്യലൈസ്ഡ്-അല്ലാത്ത വ്യൂകളും ഫസ്റ്റ് ബൈറ്റ് അഡ്രസ്സും, `len` ട്രക്കേറ്റിൽ നിന്ന് സ്വാതന്ത്രം; headroom/tailroom സംരക്ഷിക്കുന്ന കോളർ `len` പൂജ്യം ആകെങ്കിലും ഏത് ഓഫ്സെറ്റിലേയും നേരിട്ട് അഡ്രസ്സ് ചെയ്യാം, സ്വയം ബേസ് അഡ്രസ്സ് കാഷ് ചെയ്യാൻ പറ്റില്ല.
+- `open_mut`: ആവശ്യമുള്ളപ്പോൾ ദൃശ്യ നീളം `offset + need` വരെ വർദ്ധിപ്പിച്ച് എഴുത്തു സ്ലൈസ് തിരിച്ചു നൽകുന്നു; പൂർണ്ണമായി ബ്ലോക്ക്-ഘടനേതരമാക്കപ്പെട്ട ബ്ലോക്കുകളുടെ വീണ്ടും പൂജ്യമാക്കൽ ഒഴിവാക്കുന്നു; അപാരംഭിച്ച വ്യുഹത്തിലൂടെ എഴുതിയതിൽ മുഴുവൻ ബ്ലോക്ക് സെമന്തിക്സ് തകരാററ്റാക്കപ്പെട്ടിട്ടുണ്ടെങ്കിൽ മാത്രം, അവസാനത്തിലെ എഴുതാത്ത പ്രദേശം ആവശ്യമുള്ളപ്പോൾ പൂജ്യമാക്കുന്നു.
 - `freeze`: visible bytes `LocalBuf`-യിൽ freeze; header-ൽ custom deallocate callback ഉള്ള block header-ലേക്ക് replace; pool handles എല്ലാം release ചെയ്താലും, last view drop ചെയ്യുമ്പോൾ block correct page block arena-യിൽ തിരികെ നൽകുന്നു; empty value direct return.
 - `IoBuf`, `IoBufMut`, `SetLen` implement; token `PooledRaw` മുഴുവൻ block hold.
 

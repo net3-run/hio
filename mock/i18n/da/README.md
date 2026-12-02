@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hios deterministiske chaos-bagende, der for single-core-hændelsesløkken stiller reproducerbar fejlindsprøjtning, rene in-memory-filsystemer og netværk samt et manuelt fremadvendt ur til rådighed. Det samler indsendelse, fuldendelse, annullering og rekvirering af fuldfølsesbaserede operationer i én testløkke, så stier som zero-copy, bufferudlån og sidegenindvinding kan verificeres gentagne gange uden et reelt kernelsystem.
+hios deterministiske chaos-bagende, der giver reproducerbar fejlinjektion, i-hukorts-filsystem og -netværk samt et manuelt fremdrivet ur til en enkernet hændelsessløjfe. Det placerer aflevering, færdiggørelse, aflysning og genindsamling af afslutningsbaserede operationer i samme testsøjle, så stier som nul-kopi, bufferlejning og sidens genindsamling kan verificeres gentagne gange uden en reel kerne.
+
+## Ydeevne-evaluering
+
+${ ./bench.md }
 
 ## Kernesegenskaber
 
 - Single-core-fejlindsprøjtning: Alle operationer køes på driveren i samme tråd, hvor ud fra frøen indsprøjtes uordenlige fuldendelser, korte overføringer, udtømte forvaltede buffere og forsinkede fuldendelser.
 - Sideslot-tabel: `PagedSlab` rummer 64 i gang-vejende slots i 4KB-sider; fuldt tomme sider frigives ved periodisk eller manuel rekvirering baseret på eksponentiel glidende gennemsnit-vandstand; rekvirering hæver `gen_floor`, så forsinkede fuldendelser ikke rammer genbrugte slots.
-- To-fasets zero-copy: `tcp_send_zc` modtager først en fuldendelse med `MORE`, bufferen holdes stadig af kernen, derefter vågner `NOTIF` opgaaven og overdrager den samme blok tilbage; når opgaven smides ud, lader `ManuallyDrop`-tokenet ejendomsretten ligge i slotet, og bufferen frigives først, når notifikationen ankommer.
-- Rent in-memory-bagende: `MockFs` gemmer katalogtræer og filindhold, `MockNet` forbinder strømpunkter med bytekredse, datagrammer understøtter batchsend- og -modtag, segmentoffload samt eksplisite拥塞notifikationsbit.
+- To-fases nul-kopi: `tcp_send_zc` modtager først en færdiggørelse med `MORE`, bufferen holdes stadig af kernen, derefter vækker `NOTIF` opgaven og returnerer samme blok; når opgaven smides, lader `hio_slab::RawGuard`-tokenet ejerskabet blive i sloten, og frigørelsen sker først ved notifikation.
+- Kapacitetsalignment: `cap()` deklarerer kun de evner som den faktiske implementering besidder; i-hukorts-netværket har ingen kerne-TLS-deskriptorer, så `ktls` er falsk.
+- Ren i-hukorts-bagende: `MockFs` gemmer katalogtræer og filindhold; `MockNet` forbinder stream-endepunkter med byte-ringe; datagrammer understøtter batch-indsending og -udsendelse, segmentoffload, tilsluttede sender (`udp_send_connected`/`try_send_connected`), TTL og ECN-bits.
 - Signalinjektion i hukommelse: `SignalState` vedligeholder `MockSignal`-overvågning via en fri slotliste, `inject_signal` og `inject_signal_err` låser og leverer signaler samt fejl efter signalmasken, ingen hændelser tabes mellem på hinanden følgende `await`, uden systemskald eller atomære instruktioner.
 - Manuelt ur: `MockClock` læser ikke operativsystemets tid, men avanceres trinvis af testløkken; driveren fremadvendes fast én millisekond pr. skridt.
 - Reproducerbart frø: Samme `ChaosCfg`-frø producerer samme fejlsekvens, så tæller- og slot-sidesvariationer kan sammenlignes skridt for skridt.
@@ -19,23 +22,22 @@ hios deterministiske chaos-bagende, der for single-core-hændelsesløkken stille
 | Fil                      | Indhold                                                                                                |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Modul-eksport; alle offentlige grænseflader importeres fra pakkeroden.                                 |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` og tilfældig strøm.                          |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` og tilfældige strømme.                              |
 | `src/clock.rs`           | `MockClock` og nanosekondkonstanten pr. millisekond.                                                   |
 | `src/wake.rs`            | `MockWake`, trådspecifik wake-registrering og driver-nummer.                                           |
 | `src/signal.rs`          | `SignalState`, `MockSignal` og fri signall-slotliste.                                |
 | `src/topo.rs`            | `MockTopo` og den faste 12-processtor-lægge.                                                           |
 | `src/fs.rs`              | `MockFs` rene in-memory-katalogtræ og `MockFile`-håndtagsbeskrivelse.                                  |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` og `MockUnboundSock`.                           |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, operationskøer og diverse asynkrone opgaver.                             |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operationskø og diverse asynkrone opgaver.                        |
 | `examples/mock_chaos.rs` | Fuld demonstration: topologi, zero-copy, annullering, filer, udlånte buffere, sidegenindvinding og ur. |
 
 ## Brug og grænseflader
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Driver den deterministiske chaos-bagende på en enkelttråd: sondrer den simulerede topologi, sender med to-fases nul-kopi,
+//! aflyser future mens kernen stadig holder bufferen, strømmer den simulerede fil til den simulerede sokkel,
+//! lejer administrerede modtagelsesbuffere og trækker 4KB slotsider ind.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Frø til reproducerbar fejlstrøm.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Belastning til nul-kopi-demo.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Belastning til skrivning i den simulerede fil.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Belastning der sendes til administrerede modtagelser.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Antal nanosekunder pr. simuleret millisekund.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Antal slots der afleveres i sideindtrækningsdemoen, mere end to 4KB sider.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Poller `fut` mellem sløjfetruks, indtil den er færdig.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Udskriver topologien med 12 CPU'er og to noder samt en kerneplacering.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Udfører to-fases nul-kopi-sending og returnerer samme bufferblok.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Fase 1: Kernen afleverer `MORE` og bevarer bufferen.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Fase 2: `NOTIF` vækker future og returnerer samme bufferblok.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Smider nul-kopi-future når kernen stadig holder bufferen.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future er forsvundet, men sloten holder stadig bufferen.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Skriver til den simulerede fil, reserverer plads og strømmer den til den simulerede sokkel.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Lejer administrerede modtagelsesbuffere og tolererer injiceret udtømning.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Fylder en række slotsider og afleverer derefter inaktive sider tilbage til allocator.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Venter på at forsinkede færdiggørelser fra rekvirerede sider ankommer og smides.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Læser to ure og driver drivertiden manuelt fremad.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Udskriver de countere chaos-motoren har samlet.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Se den fulde kørbare demonstration i [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+En fuldt kørbær demonstration findes i [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Grænseflader
 
@@ -368,10 +370,10 @@ Se den fulde kørbare demonstration i [examples/mock_chaos.rs](../../examples/mo
 - `chaos_stat`: Henter et øjebliksbillede af tællerne.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: Antal i gang-vejende slots, antal 4KB-sider, generationsgulv og kumulativt antal rekvirerede sider.
 - `tcp_pair` / `uds_pair`: Opretter et par forbundne strømpunkter.
-- `set_direct_supported`: Vælger, om ubuffrede åbninger accepteres.
+- `set_direct_io`: Vælger om ubufferede åbninger accepteres.
 - `take_wake_cnt` / `take_wake_record`: Læser og nulstiller det lokale wake-registrering; den sidstnævnte returnerer også sidst pågældende kildekern fra `wake_from_core` i ejertråden.
 - Implementerer `Clock`: `now_ns` videresendes til det simulerede ur.
-- Implementerer `IoDriver`: `flush_submit` flytter den afventende kø, `submit_wait` advancerer ét skridt, `reclaim_idle` rekvirerer ledige sider øjeblikkeligt, `local_wake` returnerer et wake-håndtagsbeskrivelse rettet mod denne løkke.
+- Implementerer `IoDriver`: `flush_submit` flytter den bufferede kø, `submit_wait` driver kun et virtuelt trin frem og ignorerer `timeout`, `reclaim_idle` rekvirer inaktive sider med det samme, `local_wake` returnerer et vågningshåndtag der peger på denne sløjfe. Mock parkerer ikke reelle tråde: netværks- og filtilstand tilhører ejerkernen, der er ingen ekstern kilde mellem to trin der kan færdiggøre en operation; fjernvågning `unpark`'er kun ejerkernen, man skal virkelig parkere for at det kan observeres. Reel blokering vil også bryde determinismen og gøre det umuligt for Miri at tjekke, så ventningssemantik kræver at kaldenden poller færdiggørelse og driver videre; den kan ikke forstås som kernens `submit_wait` blokerende semantik.
 - Implementerer desuden `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` og `FsDriver`, så fil- og sokleforespørgsler køes i den samme i gang-liste.
 
 ### Chaos-konfiguration og tællere
@@ -390,9 +392,9 @@ Se den fulde kørbare demonstration i [examples/mock_chaos.rs](../../examples/mo
 - `stress`: Højintensiv konfiguration, forstyrret rækkefølge 40 %, korte overføringer 35 %, kort-øvre grænse 64 bytes, udtømning 15 %, notifikationssædvanligvis 3 taktslag, forsinkelse 30 %, rekvirering hvert 16. taktslag.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: Overstyrer de respektive felter enkeltvis.
 
-`ChaosStat` gemmer tællere: `submit_cnt` antal indsendelser, `complete_cnt` antal fuldendelser, `reorder_cnt` antal forstyrrelser, `short_io_cnt` antal korte overføringer, `enobufs_cnt` antal udtømninger (både puljeudtømning og indsprøjtet udtømning tæller med), `zc_more_cnt` antal første fuldendelser med `MORE`, `zc_notif_cnt` antal notifikationsfuldendelser, `cancel_cnt` antal i gang-vejende opgaver smidt ud, `orphan_drop_cnt` antal frigivne forældreløse slots (både forældreløse slots frigivet ved fuldendelse og ubehandlede endepunkter frigivet ved destruktør tæller med), `stale_cqe_injected_cnt` antal indsprøjtede forsinkede fuldendelser, `stale_cqe_ignored_cnt` antal smidte forsinkede fuldendelser, `reclaim_page_cnt` antal rekvirerede sider.
+`ChaosStat` gemmer countere: `submit_cnt` afleveringer, `complete_cnt` færdiggørelser, `reorder_cnt` rækkefølksbrud, `short_io_cnt` korte overførsler, `enobufs_cnt` udtømninger (både pool- og injiceret udtømning tæller), `zc_more_cnt` første færdiggørelser med `MORE`, `zc_notif_cnt` notifikationsfærdiggørelser, `cancel_cnt` smidte in-flight opgaver, `orphan_drop_cnt` frigjorte forældreløse slots (både forældreløse slots frigjort ved færdiggørelse og uadopterede endepunkter frigjort ved destruktions i enhver tråd tæller), `stale_cqe_injected_cnt` injicerede forsinkede færdiggørelser, `stale_cqe_ignored_cnt` smidte forsinkede færdiggørelser, `reclaim_page_cnt` rekvirer sider.
 
-`MOCK_ENOBUFS_MSG` er fejlbeskeden ved indsprøjet udtømning; `is_enobufs` afgør, om fejlen er denne indsprøjtning, betingelsen er `OutOfMemory` og beskeden indeholder `ENOBUFS`.
+`is_enobufs` afgør om en fejl er injiceret udtømning: klassificeret som `OutOfMemory` og systemkode lig med injektionsmarkøret `105`. Fejlværdien allokere nul; pool- og injiceret udtømning returnerer samme fejl.
 
 ### Topologi
 
@@ -429,7 +431,7 @@ Se den fulde kørbare demonstration i [examples/mock_chaos.rs](../../examples/mo
 - Katalogoperationer dækker opretning, rekursiv opretning, slet fil, slet tomt katalog, omdøb, katalogsync og liste; rodet kan ikke slettes eller omdøbes, omdøbning kan ikke flytte et katalog ind i dets eget undertræ.
 - Ikke-valideret UTF-8 i stier, intervals overflow af addresserum, ikke-tomme katalig m.fl. kortlægges til tilsvarende `io::ErrorKind`.
 
-`FsDriver`s tilknyttede type `File` er `MockFile`; metoder omfatter `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` samt `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver`'s associerede type `File` er `MockFile`; metoderne inkluderer `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` samt `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver`s `send_file_raw` læser et givent interval fra den simulerede fil og skriver det til strømpunktet; returnerer det faktiske antal bytes.
 
@@ -438,16 +440,16 @@ Se den fulde kørbare demonstration i [examples/mock_chaos.rs](../../examples/mo
 `MockBufPool` oprettes af `NetDriver::buf_pool_new`, gemmer et fast antal nul-initialiserede blokke.
 
 - `total_cap` / `buf_len` / `free_cnt`: Samlet antal blokke, byteantal pr. blok og aktuelt antal ledige.
-- Mislykket henting af blok rapporterer `ENOBUFS`; indsprøjet udtømning rammer samme fejl.
+- Mislykket bufferhentning giver `ENOBUFS`; injiceret udtømning ender i samme fejl. `buf_acquire` deler samme injektionscount med alle administrerede modtagelsessstier, så UDP-administrerede modtagelsers pooludtømning er ligeledes synlig i mock.
 - `MockManagedBuf` er en udlejet blok: `as_slice` returnerer den initialiserede prefix, `cap` angiver blokens fulde kapacitet; implementerer `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` og `SetLen`; ved destruktør returneres blokken til puljen.
 
-`MockSock` er et soklehåndtagsbeskrivelse registreret på driveren. `MockUnboundSock` er et håndtagsbeskrivelse åbnet af driveren, men endnu ikke overdraget til hændelsesløkken; `sock_adopt` verificerer driver og ejertråd, fremmede håndtagsbeskrivelse rapporteres som `Unsupported`; accepterede men ikke adopterede håndtagsbeskrivelse registreres ved ejertrådens destruktør, og driveren frigiver endepunktet næste skridt.
+`MockSock` er et sokkelhåndtag registreret på driveren. `MockUnboundSock` er et håndtag driveren har åbnet men endnu ikke har overgivet til hændelsessløjfen; `sock_adopt` verificerer driver og ejerkern, fremmede håndtag giver `Unsupported`; accepterede men uadopterede håndtag skriver endepunkt-nummeret i driverens delte frigørelskø uanset om destruktions sker i denne eller en anden tråd, og driveren frigør ved næste trin, i overensstemmelse med `UnboundSock`'s `Send` og lineær ejerskabs-pagt.
 
 `NetDriver`s metoder er `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` og `sock_close`; de to metoder der overtager fra standardbibliotekssokler returnerer `Unsupported`.
 
 `TcpDriver` dækker `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` og `tcp_shutdown`; `tcp_connect_with` forbinde først og sender derefter bufferen.
 
-`UdpDriver` dækker `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` og `udp_send_gso`, desuden ikke-blokerende `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` og `try_send_gso`. Standard segmentload er 1472 bytes; datagrammidlertidige porte forddeles fra 50000.
+`UdpDriver` dækker `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` og `udp_send_gso`, samt ikke-blokerende `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` og `try_send_gso`. `udp_recv_meta_from` og batch-stierne rapporterer samme metadata: `len` overskrider ikke modtagelsesbufferens kapacitet, `truncated` markerer at datagrammet er beskåret, segmentstørrelse og ECN-bits bevares som de er; standard `udp_recv_managed_from` henter buffer via `buf_acquire` og deler udtømningsinjektion med andre administrerede hentninger. Standard segmentbelastning er 1472 byte, datagrammers midlertidige porte allokere fra 50000.
 
 `UdsDriver` dækker `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` og `uds_shutdown`; sti-lytningstabelen sikrer, at samme sti kun kan bindes én gang; lokaladresse repræsenteres med en uspecificeret adresse.
 
@@ -455,3 +457,7 @@ Se den fulde kørbare demonstration i [examples/mock_chaos.rs](../../examples/mo
 
 - `ExtChaosCfg` og `ExtChaosStat`: injicerer henholdsvis katalogovervågning-overflow (`watch_overflow_pct`), uordnet rækkefølge (`watch_reorder_pct`), byte-låsekonflikter (`lock_conflict_pct`), UDS-håndtagskvotagørning (`handle_quota_cap`) og truncering af kontrolbeskeder (`cmsg_trunc_pct`).
 - Dækningskontrakt: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, hårde links, bløde links, område-låse, tidsstempler og vektor-læs/skriv), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` og `TtyDriver`, alle single-core uden systemskald og tilpasset Miris strikte inspektion.
+
+## Ydeevne-evaluering detaljer
+
+${ ./bench/detail.md }

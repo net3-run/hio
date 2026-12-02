@@ -6,17 +6,17 @@ Fiecare nucleu de execuție rulează independent propriul buclă de evenimente �
 
 ## Evaluare a performanței
 
-Compilat nativ pe 11 mașini reale, comparat pe aceeași mașină cu `tokio`, `smol`, `compio`, `monoio` și diverse biblioteci de canale, cozi și bufferi de octeți, acoperind Linux (x86_64, aarch64), macOS și Windows, cu un total de 103 scenarii comparabile. Media geometrică a accelerării pentru toate scenariile este ×1.3 (valoarea peste 1 indică hio mai rapid):
+Compilare nativă pe 11 mașini reale, comparat pe aceeași mașină cu `tokio`, `smol`, `compio`, `monoio` și diverse biblioteci de canale, cozi și buffer de octeți, acoperind Linux (x86_64, aarch64), macOS și Windows, cu un total de 103 scenarii comparabile. Factorul mediu geometric de accelerare pentru toate scenariile este ×1,4 (valori mai mari de 1 indică că hio este mai rapid):
 
 | Platformă | Nr. gazde | Media geometrică a accelerării |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Primitivele de sincronizare (×6.6), rezolvarea numelor de domeniu (×4.4), temporizatoarele (×3.5), semnalele (×3) și derivarea taskurilor (×2.7) sunt în avantaj; canalele (×0.8), ecoul pachetelor mici de rețea și tabelele de sloturi (×0.6) rămân în dezavantaj, iar elementele de îmbunătățire sunt documentate în [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Agregarea pe categorii, compararea scenariu cu scenariu și detaliile pe fiecare mașină sunt prezentate în [raportul de evaluare](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Primitivele de sincronizare (×6,6), rezolvarea numelui de domeniu (×4,5), timerele (×3,7), semnalele (×3,1) și derivarea sarcinilor (×2,8) conduc; canalele (×0,9), rețeaua (×0,9), clientul de cereri (×0,8) și tabelul de sloturi (×0,6) rămân în urmă, iar elementele de îmbunătățire sunt înregistrate în [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Agregarea pe categorii, comparația pe scenariu și detaliile pe mașină se găsesc în [raportul de evaluare](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)。
 
 ## Caracteristici principale
 

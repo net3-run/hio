@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-ระบบเบื้องหลัง chaos แบบ deterministic ของ hio ซึ่งให้บริการฉีดความล้มเหลวที่เรียกผลซ้ำได้ (reproducible fault injection) ระบบไฟล์และเครือข่ายในหน่วยความจำล้วน ๆ และนาฬิกาแบบผลักด้วยตนเอง สำหรับลูปเหตุการณ์แบบคอร์เดียว โดยรวมการ submit, complete, cancel และ reclaim ของการดำเนินการแบบ completion ไว้ในลูปทดสอบเดียว ทำให้ path ของ zero-copy, การยืมบัฟเฟอร์ และการ reclaim หน้าเพจ ทดสอบซ้ำได้โดยไม่ต้องใช้เคอร์เนลจริง
+แบ็กเอนด์เคอสแบบกำหนดผลลัพธ์ได้แน่นอนของ hio สำหรับ event loop แบบคอร์เดียว ให้การฉีดข้อขัดข้องที่ทำซ้ำได้ ระบบไฟล์และเครือข่ายในหน่วยความจำล้วน และนาฬิกาที่เลื่อนด้วยตนเอง โดยนำการส่ง การเสร็จสิ้น การยกเลิก และการคืนทรัพยากรของ operation แบบ completion มาไว้ในลูปทดสอบเดียวกัน ทำให้สามารถตรวจสอบเส้นทาง zero-copy การยืมบัฟเฟอร์ และการคืนหน้าหน่วยความจำซ้ำได้โดยไม่ต้องใช้เคอร์เนลจริง.
+
+## การประเมินประสิทธิภาพ
+
+${ ./bench.md }
 
 ## จุดเด่นหลัก
 
 - การฉีดความล้มเหลวแบบคอร์เดียว: การดำเนินการทั้งหมดเข้าคิวในไดรเวอร์บนเธรดเดียวกัน ใช้ seed ฉีดความผิดปกติในเชิงลำดับของการ complete การโอนสั้น (short transfer) การหมด managed buffer และการ complete ล่าช้า
 - ตารางสล็อตแบบแบ่งหน้า: `PagedSlab` ใช้หน้าขนาด 4KB รองรับสล็อตที่กำลังดำเนินการ 64 สล็อต; หน้าว่างทั้งหมดจะถูกปล่อยเมื่อระดับน้ำแบบ EMA (exponential moving average) ถึงเกณฑ์ ทั้งในการ reclaim ตามรอบหรือ reclaim ด้วยตนเอง; การ reclaim จะยก `gen_floor` ขึ้น การ complete ล่าช้าจึงไม่ชนสล็อตที่ถูกใช้ใหม่
-- Zero-copy สองขั้น: `tcp_send_zc` รับ completion พร้อม `MORE` ก่อน บัฟเฟอร์ยังถูกเคอร์เนลถืออยู่ จากนั้น `NOTIF` จึงปลุก task และส่งคืนพื้นที่เดิม; เมื่อ task ถูกทิ้ง token `ManuallyDrop` จะคง ownership ไว้ที่สล็อต จะปล่อยเมื่อ notification มาถึง
-- ระบบเบื้องหลังในหน่วยความจำล้วน: `MockFs` อนุรักษ์ directory tree และเนื้อไฟล์ `MockNet` เชื่อม endpoint แบบ stream ด้วย byte ring; datagram รองรับส่ง/รับแบบ batch, segment offload และ bit ECN (Explicit Congestion Notification)
+- zero-copy แบบสองขั้น: `tcp_send_zc` ได้รับ completion ที่มี `MORE` ก่อน โดยบัฟเฟอร์ยังคงอยู่ในการครอบครองของเคอร์เนล จากนั้น `NOTIF` จึงปลุก task และคืนบัฟเฟอร์ก้อนเดิม เมื่อ task ถูกทิ้ง โทเคน `hio_slab::RawGuard` จะคงความเป็นเจ้าของไว้ในสล็อต และจะปล่อยเมื่อ notification มาถึงเท่านั้น.
+- การประกาศความสามารถให้ตรงกับการ implement จริง: `cap()` ประกาศเฉพาะความสามารถที่ implement จริงเท่านั้น เครือข่ายในหน่วยความจำไม่มี descriptor ของ TLS ในเคอร์เนล ดังนั้น `ktls` จึงเป็นเท็จ.
+- แบ็กเอนด์ในหน่วยความจำล้วน: `MockFs` เก็บทรีไดเรกทอรีและเนื้อหาไฟล์ ส่วน `MockNet` เชื่อม endpoint แบบสตรีมด้วยวงแหวนไบต์ โดยดาแทกรัมรองรับการรับส่งเป็นชุด segmentation offload การส่งแบบเชื่อมต่อแล้ว (`udp_send_connected`/`try_send_connected`) TTL และบิตการแจ้งการคับคั่งอย่างชัดเจน.
 - การ inject สัญญาณใน memory state: `SignalState` ใช้ free-list ของสล็อตในการจัดการการ listen ของ `MockSignal` โดย `inject_signal` และ `inject_signal_err` จะ latch การส่งและข้อผิดพลาดตาม signal bitmap ไม่สูญเสียเหตุการณ์ระหว่าง `await` ที่ติดกัน โดยไม่จำเป็นต้องใช้ system call หรือคำสั่ง atomic。
 - นาฬิกาแบบผลักด้วยตนเอง: `MockClock` ไม่อ่านเวลาของระบบปฏิบัติการ ลูปทดสอบผลักทีละขั้น แต่ละขั้นของไดรเวอร์ขยับไป 1 มิลลิวินาทีคงที่
 - Seed เรียกผลซ้ำได้: `ChaosCfg` seed เดียวกันสร้างลำดับความผิดปกติชุดเดียวกัน ตัวนับและการเปลี่ยนแปลงของสล็อต/หน้าเทียบได้ทีละครั้ง
@@ -19,23 +22,22 @@
 | ไฟล์                     | เนื้อหา                                                                                        |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Module exports; อินเทอร์เฟซสาธารณะทั้งหมด import จากรากของ package                             |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` และ random stream                    |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` และสตรีมสุ่ม                              |
 | `src/clock.rs`           | `MockClock` และค่าคงที่นาโนวิวิิทีต่อมิลลิวินาที                                               |
 | `src/wake.rs`            | `MockWake`, การลงทะเบียน wake แบบ thread-local และ driver ID                                   |
 | `src/signal.rs`          | `SignalState`, `MockSignal` และ free-list ของสล็อตสัญญาณ。                                |
 | `src/topo.rs`            | `MockTopo` และโครงสร้าง 12 processor แบบคงที่                                                  |
 | `src/fs.rs`              | `MockFs` directory tree ในหน่วยความจำล้วน และ `MockFile` handle                                |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` และ `MockUnboundSock`                   |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, คิวด์การดำเนินการ และ task แบบ async ต่าง ๆ                      |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, คิว operation และ task แอซิงโครนัสประเภทต่าง ๆ                        |
 | `examples/mock_chaos.rs` | การสาธิตครบถ้วน: topology, zero-copy, cancel, file, buffer leasing, page reclamation และนาฬิกา |
 
 ## การใช้งานและอินเทอร์เฟซ
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! ขับแบ็กเอนด์เคอสแบบกำหนดผลลัพธ์ได้แน่นอนบนเธรดเดียว: สำรวจโทโพโลยีจำลอง ส่งแบบ zero-copy สองขั้น
+//! ยกเลิก future ขณะที่เคอร์เนลยังถือบัฟเฟอร์อยู่ สตรีมไฟล์จำลองเข้าสู่ซ็อกเก็ตจำลอง
+//! เช่าบัฟเฟอร์รับแบบ managed และหดหน้าสล็อตขนาด 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// ซีดสำหรับสตรีมข้อขัดข้องที่ทำซ้ำได้.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// เพย์โหลดสำหรับการสาธิต zero-copy.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// เพย์โหลดสำหรับเขียนลงไฟล์จำลอง.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// เพย์โหลดสำหรับส่งเข้าสู่การรับแบบ managed.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// จำนวนนาโนวินาทีในหนึ่งมิลลิวินาทีจำลอง.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// จำนวนสล็อตที่ส่งในการสาธิตการหดหน้า ซึ่งเกินสองหน้าขนาด 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// โพล `fut` ระหว่างการก้าวลูปจนเสร็จสิ้น.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// พิมพ์โทโพโลยีของ CPU 12 ตัว สองโหนด และการวางบนคอร์หนึ่งครั้ง.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ส่งแบบ zero-copy สองขั้นและคืนบัฟเฟอร์ก้อนเดิม.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // ขั้นแรก: เคอร์เนลส่ง `MORE` และเก็บบัฟเฟอร์ไว้.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // ขั้นที่สอง: `NOTIF` ปลุก future และคืนบัฟเฟอร์ก้อนเดิม.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// ทิ้ง future แบบ zero-copy ขณะที่เคอร์เนลยังถือบัฟเฟอร์อยู่.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future หายไปแล้ว แต่สล็อตยังถือบัฟเฟอร์อยู่.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// เขียนไฟล์จำลอง จองพื้นที่ล่วงหน้า และสตรีมไฟล์นั้นเข้าสู่ซ็อกเก็ตจำลอง.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// เช่าบัฟเฟอร์รับแบบ managed และรองรับการฉีดสภาวะทรัพยากรหมด.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// เติมหน้าสล็อตหลายหน้าให้เต็ม แล้วคืนหน้าว่างให้ตัวจัดสรร.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // รอให้ completion ที่มาช้าของหน้าที่ถูกคืนมาถึงและถูกทิ้ง.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// อ่านนาฬิกาสองตัวและเลื่อนเวลาของไดรเวอร์ด้วยตนเอง.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// พิมพ์ตัวนับที่เอนจินเคอสรวบรวมไว้.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-การสาธิตแบบรันได้สมบูรณ์ ดูที่ [examples/mock_chaos.rs](../../examples/mock_chaos.rs)
+ดูการสาธิตแบบสมบูรณ์ที่รันได้ที่ [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## อินเทอร์เฟซ
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: รับ snapshot ของตัวนับ
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: จำนวนสล็อตใน途, จำนวนหน้า 4KB, ค่า gen floor และจำนวนหน้าที่ reclaim สะสม
 - `tcp_pair` / `uds_pair`: สร้างคู่ endpoint แบบ stream ที่เชื่อมต่อแล้ว
-- `set_direct_supported`: ระบุว่าจะรับ open แบบ bufferless หรือไม่
+- `set_direct_io`: เลือกว่าจะยอมรับการเปิดแบบไม่ใช้บัฟเฟอร์หรือไม่.
 - `take_wake_cnt` / `take_wake_record`: อ่านและล้าง wake record แบบ local; ตัวหลังคืน source core ที่ลงทะเบียนล่าสุดผ่าน `wake_from_core` บน owner thread ด้วย
 - implement `Clock`: `now_ns` ฟอร์เวิร์ดไปนาฬิกาจำลอง
-- implement `IoDriver`: `flush_submit` ย้าย staging queue, `submit_wait` ผลักไปหนึ่งขั้น, `reclaim_idle` reclaim หน้าว่างทันที, `local_wake` คืน wake handle ที่ชี้ถึงลูปนี้
+- การ implement `IoDriver`: `flush_submit` ย้ายคิวพักชั่วคราว `submit_wait` เลื่อนไปเพียงหนึ่งก้าวเสมือนและละเว้น `timeout` `reclaim_idle` คืนหน้าว่างทันที และ `local_wake` คืน wake handle ที่ชี้ไปยังลูปนี้. mock ไม่ park เธรดจริง: สถานะเครือข่ายและไฟล์เป็นของเธรดเจ้าของ และไม่มีแหล่งภายนอกที่ทำให้ operation เสร็จได้ระหว่างสองก้าว การปลุกจากระยะไกลจะ `unpark` เฉพาะเธรดเจ้าของ จึงต้อง park จริงจึงจะสังเกตได้. การบล็อกจริงยังทำลายความเป็น deterministic และทำให้ Miri ตรวจสอบไม่ได้ ดังนั้น semantics ของการรอจึงกำหนดให้ผู้เรียกโพล completion แล้วเลื่อนต่ออีกครั้ง ไม่ควรตีความตาม semantics แบบบล็อกของ `submit_wait` ในเคอร์เนล.
 - implement `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` และ `FsDriver` พร้อมกัน จัดคำขอไฟล์และ socket เข้ารายการใน途เดียวกัน
 
 ### Chaos Config และตัวนับ
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: การตั้งค่าแบบแรง — reorder 40%, short transfer 35%, short_max_len 64 ไบต์, exhaustion 15%, notification delay 3 tick, stale 30%, reclaim ทุก 16 tick
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: override ฟิลด์ที่เกี่ยวทีละรายการ
 
-`ChaosStat` อนุรักษ์ตัวนับ: `submit_cnt` จำนวน submit, `complete_cnt` จำนวน complete, `reorder_cnt` จำนวน reorder, `short_io_cnt` จำนวน short transfer, `enobufs_cnt` จำนวน exhaustion (นับทั้ง pool exhaustion และ injected exhaustion), `zc_more_cnt` จำนวน completion แรกพร้อม `MORE`, `zc_notif_cnt` จำนวน notification completion, `cancel_cnt` จำนวน task ใน途ที่ถูกทิ้ง, `orphan_drop_cnt` จำนวนสล็อตกำพร้าที่ถูกปล่อย (นับทั้งสล็อตกำพร้าที่ปล่อยตอน complete และ endpoint ที่ยังไม่ได้ adopt ที่ปล่อยตอน drop), `stale_cqe_injected_cnt` จำนวน stale CQE ที่ inject, `stale_cqe_ignored_cnt` จำนวน stale CQE ที่ถูกทิ้ง, `reclaim_page_cnt` จำนวนหน้าที่ reclaim
+`ChaosStat` เก็บตัวนับ: `submit_cnt` จำนวนการส่ง `complete_cnt` จำนวน completion `reorder_cnt` จำนวนการเรียงลำดับใหม่ `short_io_cnt` จำนวนการถ่ายโอนที่สั้นกว่าปกติ `enobufs_cnt` จำนวนครั้งที่ทรัพยากรหมด (นับทั้งพูลหมดและการฉีดสภาวะหมด) `zc_more_cnt` จำนวน completion ครั้งแรกที่มี `MORE` `zc_notif_cnt` จำนวน completion แบบ notification `cancel_cnt` จำนวน task ที่อยู่ระหว่างดำเนินการและถูกทิ้ง `orphan_drop_cnt` จำนวนสล็อตกำพร้าที่ถูกปล่อย (นับทั้งสล็อตกำพร้าที่ปล่อยเมื่อเสร็จสิ้น และ endpoint ที่ยังไม่ได้ adopt ซึ่งปล่อยเมื่อทำลายบนเธรดใดก็ได้) `stale_cqe_injected_cnt` จำนวน completion ที่มาช้าซึ่งถูกฉีด `stale_cqe_ignored_cnt` จำนวน completion ที่มาช้าซึ่งถูกทิ้ง และ `reclaim_page_cnt` จำนวนหน้าที่คืนแล้ว.
 
-`MOCK_ENOBUFS_MSG` คือ error message ที่แนบตอน inject exhaustion; `is_enobufs` ตรวจสอบว่า error เป็นการ inject ประเภทนี้หรือไม่ เงื่อนไขคือ `OutOfMemory` และข้อความต้อง contain `ENOBUFS`
+`is_enobufs` ตรวจสอบว่าข้อผิดพลาดเป็นสภาวะทรัพยากรหมดจากการฉีดหรือไม่: จัดประเภทเป็น `OutOfMemory` และรหัสระบบเท่ากับเครื่องหมายการฉีด `105`. ค่าข้อผิดพลาดไม่มีการจัดสรรหน่วยความจำ และทั้งพูลหมดกับการฉีดสภาวะหมดจะคืนข้อผิดพลาดเดียวกัน.
 
 ### Topology
 
@@ -429,7 +431,7 @@ fn main() {
 - การดำเนินงาน directory ครอบคลุม create, recursive create, delete file, delete empty directory, rename, directory sync และ list; root directory ไม่สามารถ delete หรือ rename ได้ rename ไม่สามารถย้าย directory เข้าไปใน subtree ของตัวเองได้
 - กรณี path ไม่ใช่ UTF-8 ที่ถูกต้อง, range ข้าม address space, directory ไม่ว่าง ฯลฯ mapping ไป `io::ErrorKind` ที่เหมาะสม
 
-Associated type `File` ของ `FsDriver` คือ `MockFile`; methods ได้แก่ `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` และ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`
+associated type `File` ของ `FsDriver` คือ `MockFile` โดยมีเมธอด `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close` รวมถึง `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` ของ `SendFileDriver` อ่านช่วงที่ระบุจากไฟล์จำลองแล้วเขียนเข้า stream endpoint คืนจำนวนไบต์จริง
 
@@ -438,16 +440,16 @@ Associated type `File` ของ `FsDriver` คือ `MockFile`; methods ได
 `MockBufPool` สร้างโดย `NetDriver::buf_pool_new` อนุรักษ์ chunk ที่ zero-initialize จำนวนคงที่
 
 - `total_cap` / `buf_len` / `free_cnt`: จำนวน chunk ทั้งหมด, จำนวนไบต์ต่อ chunk และจำนวนว่างปัจจุบัน
-- การรับ chunk ล้มเหลวส่ง `ENOBUFS`; injected exhaustion ก็ใช้ error เดียวกัน
+- หากขอบล็อกไม่สำเร็จจะรายงาน `ENOBUFS` และการฉีดสภาวะทรัพยากรหมดก็นำไปสู่ข้อผิดพลาดเดียวกัน `buf_acquire` และเส้นทางการรับแบบ managed ทุกเส้นใช้ตัวนับการฉีดร่วมกัน ดังนั้นสภาวะพูลหมดของการรับแพ็กเก็ต UDP แบบ managed จึงมองเห็นได้ใน mock เช่นกัน.
 - `MockManagedBuf` คือ chunk ที่ถูกยืม: `as_slice` ให้ initialized prefix, `cap` ให้ capacity ทั้งหมด, implement `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` และ `SetLen`; ตอน drop คืน chunk ให้ pool
 
-`MockSock` คือ socket handle ที่ลงทะเบียนกับไดรเวอร์; `MockUnboundSock` คือ handle ที่ไดรเวอร์ open แต่ยังไม่ได้ส่งให้ event loop; `sock_adopt` ตรวจว่า driver และ owner thread ตรงกัน; foreign handle ส่ง `Unsupported`; handle ที่ accept แล้วแต่ยังไม่ได้ adopt จะลงทะเบียนตอน drop บน owner thread และไดรเวอร์จะปล่อย endpoint ในขั้นถัดไป
+`MockSock` คือซ็อกเก็ตแฮนดิลที่ลงทะเบียนไว้กับไดรเวอร์. `MockUnboundSock` คือแฮนดิลที่ไดรเวอร์เปิดไว้แต่ยังไม่ได้ส่งให้ event loop `sock_adopt` ตรวจสอบไดรเวอร์และเธรดเจ้าของ โดยแฮนดิลจากภายนอกจะรายงาน `Unsupported` ไม่ว่าแฮนดิลที่รับแล้วแต่ยังไม่ได้ adopt จะถูกทำลายบนเธรดนี้หรือเธรดอื่น ก็จะเขียนหมายเลข endpoint ลงในคิวปล่อยที่ใช้ร่วมกันของไดรเวอร์ เพื่อให้ไดรเวอร์ปล่อยในก้าวถัดไป ซึ่งสอดคล้องกับสัญญา `Send` และความเป็นเจ้าของเชิงเส้นของ `UnboundSock`.
 
 Methods ของ `NetDriver` ได้แก่ `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` และ `sock_close`; methods สองที่รับจาก std socket คืน `Unsupported`
 
 `TcpDriver` ครอบคลุม `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` และ `tcp_shutdown`; `tcp_connect_with` connect ก่อนแล้วจึงส่ง buffer
 
-`UdpDriver` ครอบคลุม `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` และ `udp_send_gso` นอกจากนี้มี non-blocking `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` และ `try_send_gso`; payload ของ segment โดย default 1472 ไบต์; ephemeral port ของ datagram เริ่มจาก 50000
+`UdpDriver` ครอบคลุม `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` และ `udp_send_gso` พร้อมด้วย `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` และ `try_send_gso` แบบไม่บล็อก. `udp_recv_meta_from` และเส้นทางแบบชุดรายงานเมทาดาทาชุดเดียวกัน: `len` ไม่เกินความจุบัฟเฟอร์รับ `truncated` ระบุว่าดาแทกรัมถูกตัดทอน ขนาดเซกเมนต์และบิต ECN คงค่าเดิมไว้ `udp_recv_managed_from` เริ่มต้นขอบล็อกผ่าน `buf_acquire` และใช้การฉีดสภาวะหมดร่วมกับการขอบล็อกแบบ managed อื่น ๆ. ค่าเริ่มต้นของเพย์โหลดแบ่งเซกเมนต์คือ 1472 ไบต์ และพอร์ตชั่วคราวของดาแทกรัมจะจัดสรรเริ่มจาก 50000.
 
 `UdsDriver` ครอบคลุม `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` และ `uds_shutdown`; path listen table รับรองว่า path เดียว bind ได้ครั้งเดียว; local address ใช้ unspecified address
 
@@ -455,3 +457,7 @@ Methods ของ `NetDriver` ได้แก่ `sock_open`, `sock_adopt`, `soc
 
 - `ExtChaosCfg` และ `ExtChaosStat`: inject การ overflow ของ directory watch (`watch_overflow_pct`), การสลับลำดับ (`watch_reorder_pct`), ความขัดแย้งของ byte lock (`lock_conflict_pct`), ขีดจำกัด quota ของ UDS handle (`handle_quota_cap`) และการตัดข้อความควบคุม (`cmsg_trunc_pct`)。
 - สัญญาการครอบคลุม: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, hard link, soft link, range lock, timestamp และการอ่าน/เขียนแบบ vector), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` และ `TtyDriver` ทั้งหมดคงไว้เป็น single-core โดยไม่มี system call และรองรับการตรวจสอบเข้มงวดของ Miri。
+
+## รายละเอียดการประเมินประสิทธิภาพ
+
+${ ./bench/detail.md }

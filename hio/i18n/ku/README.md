@@ -1,6 +1,8 @@
 # hio
 
-Rûpêla runtime-a asînkron a per-xêl û per-çekirkekî. Sepan tenê li ser vê yek crate`ê texmîn e, paşnavê platformê di dema kombînasyonê de bi statîk tê diyarkirin: Linux bi io_uring an epoll bikar tîne, macOS bi kqueue, Windows bi IOCP, û bare-metal bi xêla temamkirinê ya nîv-çîp.
+Rûyê runtimeyê async ê yek-thread ji bo her coreyê. Sepan tenê bi vî crateyê yekê ve girêdayî ye; backendê platformê di dema compileyê de bi awayekî statîk tê hilbijartin: Linux io_uring an epoll bikar tîne, macOS kqueue, Windows IOCP, û bare-metal jî completion ringa ku board peyda dike bikar tîne.
+
+Navê pakêtê û pirtûkxaneyê her du `hio` ne. Sembolên wiring ên wek komên schedulekirinê, tagên cureyên kanalan û veguherînên kTLS bi `#[doc(hidden)]` têne nîşankirin; peymanên backendê yên wek `DriverCfg` û `PollMode` niha ji hêla `hio::r#trait` ve têne eşkerekirin, û rûyê giştî li gor modulên jêrîn e.
 
 Her qat li gorî hewazê tê vekirin: tor (TCP/UDP/UDS), dosya, DNS, TLS, HTTP client, sînyal, timer, rêvejandina navber-çekirkekî û kanal. Ne xwezdîtiya kar a global heye, ne jî rewşa parvekirî ya navber-çekirkekî; her çekirkek drîver, torba buffer û rêzika karê xwe dimale, navber-çekirkekî tenê bi peyv û vekirinê li hev dike.
 
@@ -8,7 +10,7 @@ Her qat li gorî hewazê tê vekirin: tor (TCP/UDP/UDS), dosya, DNS, TLS, HTTP c
 
 - Girêdayî yekane: Sepik tenê `use hio::...` dinivîsin; aliyê paşê û paketa qadê bi taybetmendiyan statîk tê cemandin, hilbijartina platformê nakeve ser her bixebûnê.
 - Per-çekirkekî tenê: yek `Runtime` yek çekirkek dikişîne, kar `Send` nexwaze, drîver, torba buffer û rêzik navber-xêl nadin.
-- Navên statîk ên platformê: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` di dema kombînasyonê de ji bo sîstema armancê tên girêdan, koda karê li gorî wan monomorpîze dibe.
+- Aliasên platformê yên statîk: `PlatPlatform`, `PlatDriver` û `PlatTopo` di dema compileyê de bi pergalê hedef ve têne girêdan; koda karsaziyê li gor wan tê monomorfîzekirin; `PlatWake` handleya hişyarkirinê ye ku `local_wake` vedigerîne.
 - Asta hardware: `RuntimeBuilder` li gorî destpêk û şopandina hardwareê kûrahiya xêl, awayê çavêkirinê û sînorê havzeya astengkirinê derdixîne, `Runtime::profile` nirxên rastîn ên çalak nîşan dide.
 - Navçûyên du-şêwe: `Runtime::block_on` bi dest ve tê birrîn, `#[hio::main]` û `#[hio::test]` di dema kompîlasyonê de navçûyên ser-tekane an pir-ser-hevseng cem din.
 - Feature-yên orthogonal: tor, dosya, DNS, TLS, HTTP, sînyal, kanal, tora navber-çekirkekî her yek bi xwe derveçîne, qatên ne-vekirî nakevin şûbe texmînê.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` vê dide:
 
 - `block_on`: li ser xêla niha yek future dikişîne, di nav de konteksta drîverê çalak saz dike.
-- `spawn` / `spawn_in`: karekî `!Send` dixe koma rêvejandina vê çekirkekî, `JoinHandle`-ya çavêkirinbar vedigerîne.
+- `spawn` / `spawn_in`: karên `!Send` di nav koma schedulekirinê ya vê coreyê de têne rêzkirin, û `JoinHandle`ekî ku dikare bê await kirin vedigerînin; komên schedulekirinê û amûrên tuning ên parçeyan ji `hio::rt::tuning` têne standin.
 - `spawn_blocking`: girtina astengkirinê dide havzeya xêlên kar ên vê çekirkekî ku hêlî dest pê kirin.
 - `set_group_share` / `group_share`: sîsa weqên koma rêvejandinê rasterast dike.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: drîver, hêz, ast û desteka vekirinê ya vê çekirkekî dixwîne.
 - `current_driver` / `try_current_driver`: navxweyî runtime drîverê çekirkeka niha vedigere.
+
+### Bufferên fixed
+
+`hio::fs` xwendin û nivîsandina bufferên tomar kirî yên ku backend ji berê ve pêk anîne eşkere dike, û bangker ne pêwîst e cureyên `io_uring` bi nav bike:
+
+- `fixed_buf`: gelo driverê heyî bufferên tomar kirî yên fixed piştgirî dike; `epoll`, `kqueue` û IOCP `false` vedigerînin, û bare-metal vî kome rûyê peyda nake.
+- `register_buf_li` / `unregister_buf_li`: perçeyek bîra berdewam wek bufferê fixed tomar dikin; di dema tomarê de ev perçeya bîrê ne divê bê serbestkirin an dîsa veqetandin.
+
+Piştî tomarê, `read_at` / `write_at` yên asayî, dema ku buffer bi tevahî di nav slota tomar kirîyekê de bikeve, bi awayekî otomatîkî diguherin bo `READ_FIXED` / `WRITE_FIXED`; bufferên ku li derve dimînin rêya asayî didomînin. Veguhestina fixed hîn jî xwedîtiya bufferê bi xwe re digire, û dema ku future bê betalkirin driver bufferê heta temambûnê digire, ji ber vê yekê interfaceya raw pointer a zêde ne pêwîst e. Sedema gelemperî ya têkbûna tomarê sînora locked-memory ya kernelê ye; di vê rewşê de `fixed_buf` hîn jî `true` ye, û bangker divê li gor nirxa vegerê ya `register_buf_li` biryar bide ka tomarê bidomîne an na. `unregister_buf_li` `unsafe` ye: beriya unregisterkirinê divê hemî veguhestinên fixed biqedin.
 
 ### Çekirkeka pir û deroşandina macro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Derxistina nû ya modulên
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` bi taybetmendiyan tiştên cratea têrê vedidin. `hio::time` `sleep`, `timeout` û `interval` peyda dike; `hio::topo` gerbûna topolociyê, lîsteya serên bi destê ve û girêdana serê peyda dike.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` û `hio::tty` li gor featureyan cureyên crateyên têkildar eşkere dikin. `hio::rt` `Runtime`, `CoreCtx`, `run_each` û aliasên platformê yên statîk peyda dike; binmodula wê ya `tuning` tuninga komên schedulekirinê, preemption û rewşa coreyê eşkere dike; `hio::r#trait` peymanên backendê yên wek `DriverCfg`, `PollMode` û `SetupTier` peyda dike. `hio::time` `sleep`, `timeout` û `interval` peyda dike; `hio::topo` keşfa topolojiyê, lîsteya coreyên berdest û core-pinning peyda dike.
 
 ## Derveçandina bi feature
 

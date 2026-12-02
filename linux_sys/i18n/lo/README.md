@@ -41,7 +41,7 @@
 - `src/fs_bulk.rs`: `getdents64` bulk scan ແລະ `statx` metadata (feature `fs`)
 - `src/proc.rs`: race-free `fork`/`execve` spawning, descriptor whitelist ແລະ signal delivery (feature `proc`)
 - `src/shm.rs`: `memfd` sealed shared memory allocation, import ແລະ mapping (feature `shm`)
-- `src/watch.rs`: `inotify` directory watching, `pidfd` process exit waiting ແລະ raw descriptor poll mask (feature `watch`)
+- `src/watch.rs`: ການຕິດຕາມໄດເຣັກຕອຣີດ້ວຍ `inotify`, ການລໍຖ້າການອອກຂອງໂປຣເຊສດ້ວຍ `pidfd` ແລະ ມາສກ໌ການໂພລລິງຕົວລະບຸດິບ (ຄຸນສົມບັດ `watch`); `drive_dir_watch`, `wait_proc_exit` ແລະ `wait_raw_fd` ລວບລວມຄວາມແຕກຕ່າງຂອງຂະບວນການລໍຖ້າທີ່ຍັງເຫຼືອພຽງແຕ່ໃນສອງແບັກເອັນຂອງ Linux.
 - `src/mount.rs`: `/proc/self/mountinfo` snapshot, sorted diffing ແລະ mount watching (feature `watch`)
 
 ## ການໃຊ້ ແລະ ການຕີຕາ interface

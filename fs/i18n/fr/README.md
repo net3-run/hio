@@ -14,6 +14,10 @@ Les options d'ouverture sont liées à un pilote donné et renvoient directement
 
 Chaque paramètre de chemin possède sa propre durée de vie. Un chemin local à courte durée de vie peut être transmis directement à n'importe quelle opération, sans avoir à prolonger l'emprunt du pilote.
 
+## Évaluation des performances
+
+${ ./bench.md }
+
 ## Caractéristiques principales
 
 - Le pilote comme contexte : `OpenOpt::new(driver)` mémorise le pilote, et `open` renvoie directement un `File` ; `File` implémente simultanément `AsyncReadAtRent`, `AsyncWriteAtRent` et `AsDriverFile`. Une lecture par décalage n'avance pas le curseur, et plusieurs lecteurs peuvent partager le même gestionnaire.
@@ -179,3 +183,7 @@ Pour un fichier non tamponné, utilisez `DirectBufWriter` : l'écrivain par pool
 ### Opérations libres
 
 `read` lit l'ensemble du fichier, `write` remplace l'ensemble du fichier, `metadata` lit les métadonnées du chemin ; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` et `read_dir` correspondent aux opérations de répertoire du même nom, et `list_file_li` ne renvoie que les noms des fichiers ordinaires du répertoire.
+
+## Détails de l'évaluation des performances
+
+${ ./bench/detail.md }

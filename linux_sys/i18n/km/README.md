@@ -41,7 +41,7 @@
 - `src/fs_bulk.rs`៖ `getdents64` ក្រើនសម្គាល់ជាច្រើន និង `statx` metadata (feature `fs`)។
 - `src/proc.rs`៖ ការបង្កើត `fork`/`execve` គ្មាន race វិសោធិសញ្ញា whitelist និង signal ការបញ្ជាផ្តល់ (feature `proc`)។
 - `src/shm.rs`៖ `memfd` ការសោ shared memory ការ allocate ការ import និង mapping (feature `shm`)។
-- `src/watch.rs`៖ `inotify` directory តាមដាន `pidfd` process termination រង់ចាំ និង raw descriptor poll mask (feature `watch`)។
+- `src/watch.rs`៖ ការតាមដានថតឯកសារដោយ `inotify`、ការរង់ចាំការចាកចេញរបស់ដំណើរការដោយ `pidfd` និងរបាំងស្ទង់មតិឧបករណ៍ពិពណ៌នាដើម (លក្ខណៈពិសេស `watch`); `drive_dir_watch`、`wait_proc_exit` និង `wait_raw_fd` បង្រួមភាពខុសគ្នានៃលំហូររង់ចាំដែលនៅសល់តែមួយគត់រវាងផ្នែកខាងក្រោយ Linux ទាំងពីរ។
 - `src/mount.rs`៖ `/proc/self/mountinfo` snapshot sorted diff និង mount តាមដាន (feature `watch`)។
 
 ## ការប្រើ និង interface

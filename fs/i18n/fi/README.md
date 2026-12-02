@@ -14,6 +14,10 @@ Avausvaihtoehdot sitoutuvat johonkin kuljettajaan ja palauttavat suoraan `File`:
 
 Kaikilla polkuparametreilla on omat itsenäiset elinkaarensa. Lyhytelinikäiset paikalliset polut voi luovuttaa suoraan mihin tahansa toimintoon ilman kuljettajan lainan pidentämistä.
 
+## Suorituskyvyn arviointi
+
+${ ./bench.md }
+
 ## Keskeiset piirteet
 
 - Kuljettaja on konteksti: `OpenOpt::new(driver)` muistaa kuljettajan ja `open` palauttaa suoraan `File`:n; `File` toteuttaa sekä `AsyncReadAtRentin`, `AsyncWriteAtRentin` että `AsDriverFile`:n – osoitteen mukainen luku ei siirrä osoitinta, ja useat lukijat voivat jakaa saman käsitteen.
@@ -179,3 +183,7 @@ Välimuistittomia tiedostoja varten käytä `DirectBufWriter`:iä: pölöity kir
 ### Vapaatoiminnot
 
 `read` lukee koko tiedoston, `write` ylikirjoittaa koko tiedoston, `metadata` lukee polun metatiedot; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` ja `read_dir` vastaavat samannimisiä hakemistoimintoja; `list_file_li` palauttaa vain hakemossa olevien tavallisten tiedostojen nimet.
+
+## Suorituskyvyn arvioinnin erittely
+
+${ ./bench/detail.md }

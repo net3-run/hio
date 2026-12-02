@@ -14,6 +14,10 @@ As opcións de apertura están ligadas a un conductor concreto e devolven direct
 
 Todos os parámetros de camiño teñen un ciclo de vida independente. Un camiño local de curta duración pódese pasar directamente a calquera operación sen ter que prolongar o préstamo do conductor.
 
+## Avaliación do rendemento
+
+${ ./bench.md }
+
 ## Características centrais
 
 - O conductor é o contexto: `OpenOpt::new(driver)` memoriza o conductor e `open` devolve directamente un `File`; `File` implementa simultaneamente `AsyncReadAtRent`, `AsyncWriteAtRent` e `AsDriverFile`; a lectura por desprazamento non avanza o cursor, polo que varios lectores poden compartir o mesmo manexo.
@@ -179,3 +183,7 @@ Para ficheiros sen buffer, emprega `DirectBufWriter`: o escritor con pozo pode p
 ### Operacións libres
 
 `read` le o ficheiro completo; `write` sobrepón o ficheiro completo; `metadata` le os metadatos do camiño; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` e `read_dir` corresponden ás operacións de directorio homónimas; `list_file_li` devolve só os nomes dos ficheiros regulares no directorio.
+
+## Detalles da avaliación do rendemento
+
+${ ./bench/detail.md }

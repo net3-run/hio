@@ -1,6 +1,8 @@
 # hio
 
-Aghaidh ar an am-rnála asinchrónach (aon-snáithe do gach néas). Ní bhraitheonn an t-aipliceáil ach ar an gciste seo amháin; roghnaítear an cúil platfóir go statach ag an leibhéal comhriachtaithe: úsáidtear io_uring nó epoll ar Linux, kqueue ar macOS, IOCP ar Windows, agus fáinne críochnaithe a sholáthraíonn an cárta ar chruaille amh.
+Aghaidh an rith-ama neamhshioncronaigh aon-snáithe in aghaidh an chroí. Ní bhíonn an feidhmchlár ag brath ach ar an gcrate amháin seo; roghnaítear cúlthaca an ardáin go staiticiúil ag am tiomsaithe: úsáideann Linux io_uring nó epoll, úsáideann macOS kqueue, úsáideann Windows IOCP, agus úsáideann bare metal an fáinne comhlánaithe a sholáthraíonn an bord.
+
+Is é `hio` an t-ainm pacáiste agus ainm na leabharlainne araon. Marcáiltear comharthaí sreangaithe amhail grúpaí sceidealaithe, lipéid chineáil chainéil agus tiontaithe kTLS mar `#[doc(hidden)]`; nochtar conarthaí cúltaca amhail `DriverCfg` agus `PollMode` trí `hio::r#trait`, agus is iad na módúil seo a leanas an t-aghaidh phoiblí.
 
 Cuirtear gach céim ar siúl de réir riachtanais: líonra (TCP/UDP/UDS), comhaid, DNS, TLS, éirí HTTP, comharthaí, taimnéirí, sceidealú idir-néas agus canainéil. Níl glacadh oibre uilíriúil ann, agus níl staid chomhroinnte idir-néas ann; bíonn aon tiomóir, aon phool bhuaiste agus aon chiuine tasc ag gach néas, agus ní thagann comhoibriú idir-néas ach trí theachtaireachtaí agus arnaigh.
 
@@ -8,7 +10,7 @@ Cuirtear gach céim ar siúl de réir riachtanais: líonra (TCP/UDP/UDS), comhai
 
 - Aon oibleamh: scríobhann an clár `use hio::...` amháin; cuimsítear an cúl-thaca agus na baicinn réimsí go staitiúil trí ghnéithe; ní luíonn roghnú an platfóim ar gach glaoigh.
 - Eisclusach gach néas: tiúnaíonn `Runtime` amháin aon néas amháin, ní gá `Send` do thascanna, agus ní thrasnaíonn an tiomóir, an pool bhuaiste ná an ciuine na snáithíní.
-- Ailiarní statacha platfóir: ceanglaítear `PlatPlatform`, `PlatDriver`, `PlatTopo` agus `PlatWake` leis an gcóras sprioc ag an leibhéal comhriachtaithe, agus déanann an gcód gnó monótú de réir acu.
+- Ailiasaí staiticiúla ardáin: ceanglaítear `PlatPlatform`, `PlatDriver` agus `PlatTopo` le córas na sprice ag am tiomsaithe, agus déanann an cód gnó monamorfú dá réir; is é `PlatWake` an láimhseáil mhúscailte a fhilleann `local_wake`.
 - Céimeanna cruaille: asraíonn `RuntimeBuilder` doimhneacht fháinne, modh cnaipe agus tairseach pool bhlocála de réir réamhshocruithe agus amlánú cruaille; táineann `Runtime::profile` na luachanna a bhfuil éifeacht acu go díreach.
 - Iontráil dhá mhóide: tairgtear `Runtime::block_on` de láimh; ag am an chompáilte, chomhcheanglaíonn `#[hio::main]` agus `#[hio::test]` iontrál aonrothach nó ilchrothach siméadrach.
 - Ghnéití ingearacha: gáitaíonn gach cuid ar leith—líonra, comhaid, DNS, TLS, HTTP, comharthaí, canainéil, gréid idir-néas—agus ní théann céimeanna neamhchinchte sa léarscáil spleáchais.
@@ -47,11 +49,20 @@ Cruthaítear `Runtime::new` leis an gcumraíocht bhreis; nuair a theastaíonn c�
 Soláthraíonn `Runtime`:
 
 - `block_on`: tiúnaíonn an snáithín reatha saibhre, agus suiteáiltear comhthéacs tiomóra gníomhaí faoi.
-- `spawn` / `spawn_in`: cuireann tascanna `!Send` isteach i ngrúpa sceidealaithe an néis seo, agus iníonn `JoinHandle` fuaimnithe.
+- `spawn` / `spawn_in`: cuirtear tascanna `!Send` isteach i ngrúpa sceidealaithe an chroí seo, agus filleann sé `JoinHandle` ar féidir fanacht air; faightear grúpaí sceidealaithe agus comhpháirteanna tiúnaithe sciartha ó `hio::rt::tuning`.
 - `spawn_blocking`: ghabhann pool snáithíní oibre an néis seo (lúntaigh-tosaithe) an gclos blocála.
 - `set_group_share` / `group_share`: cothaíonn an cuid chothrom an ghrúpa sceidealaithe.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: léigh tiomóir, cumas, céim agus lámh arnaigh an néis seo.
 - `current_driver` / `try_current_driver`: faighear tiomóir an néis reatha ón taobh istigh den am-rnála.
+
+### Maolán seasta
+
+Nochtann `hio::fs` léamh agus scríobh ar mhaoláin chláraithe atá curtha i bhfeidhm cheana féin ag an gcúltaca; ní gá don ghlaoiteoir cineál `io_uring` a ainmniú:
+
+- `fixed_buf`: an bhfuil maoláin chláraithe sheasta ag an tiománaí reatha; filleann `epoll`, `kqueue` agus IOCP `false`, agus ní chuireann bare metal an tsraith aghaidheanna seo ar fáil.
+- `register_buf_li` / `unregister_buf_li`: cláraíonn siad mír chuimhne leanúnach mar mhaolán seasta; ní cheadaítear an chuimhne sin a scaoileadh ná a athdháileadh le linn an chláraithe.
+
+Tar éis an chláraithe, athraíonn `read_at` / `write_at` ginearálta go huathoibríoch go `READ_FIXED` / `WRITE_FIXED` nuair a thagann an maolán go hiomlán laistigh de shlit chláraithe; leanann maoláin atá lasmuigh den slit sin an cosán ginearálta. Iompraíonn aistrithe seasta úinéireacht an mhaoláin fós, agus nuair a chealaítear future coinníonn an tiománaí an maolán go dtí go gcríochnaítear é, mar sin ní gá aon chomhéadan breise amhphointeora. Is é teorainn locked-memory an eithne an chúis choiteann le teip ar chlárú; sa chás seo tá `fixed_buf` fós `true`, agus ba cheart don ghlaoiteoir a chinneadh an leanfaidh sé ar aghaidh ag clárú de réir an luacha a fhilleann `register_buf_li`. Tá `unregister_buf_li` `unsafe`: ní mór fanacht go gcríochnófar gach aistriú seasta sular féidir an maolán a dhíchlárú.
 
 ### Iol-néas agus ionchaisc mheacra
 
@@ -84,7 +95,7 @@ Tá `Balanced`, `Latency`, `Throughput` agus `LowMemory` ag `ProfilePreset`. In�
 
 ### Ath-éilí modúlacha
 
-Leagann `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` na cineálacha atá ag gach crate comhfhreagairt faoi ghné. Soláthraíonn `hio::time` `sleep`, `timeout` agus `interval`; soláthraíonn `hio::topo` díobhaidh toipilíochta, liosta crothanna inúsáidte agus ceangal crothanna.
+Nochtann `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` agus `hio::tty` cineálacha an chrate chomhfhreagraigh de réir na ngnéithe. Soláthraíonn `hio::rt` `Runtime`, `CoreCtx`, `run_each` agus ailiasaí staiticiúla ardáin; nochtann a fhomhódúl `tuning` grúpaí sceidealaithe, réamhghabháil agus tiúnú stád an chroí; soláthraíonn `hio::r#trait` conarthaí cúltaca amhail `DriverCfg`, `PollMode` agus `SetupTier`. Soláthraíonn `hio::time` `sleep`, `timeout` agus `interval`; soláthraíonn `hio::topo` probeáil topaileolaíochta, liosta de na croíthe atá ar fáil agus ceangal croí.
 
 ## Gáitiú gnéití
 

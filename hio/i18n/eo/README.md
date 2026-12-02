@@ -1,6 +1,8 @@
 # hio
 
-Façado de la asinka funkcistemo po trado kaj po nukleo. La apliko dependas nur pri tiu ĉi crate; la platforma bazo estas statike elektata en la kompilado: Linux uzas io_uring aŭ epoll, macOS uzas kqueue, Windows uzas IOCP, nura maĉinaraĵo uzas la kompletigan ringon provitan de la tabulo.
+Po-kerna unufadena fasado de la nesinkrona runtimo. La aplikaĵo dependas nur de ĉi tiu sola crate; la platformaj malantaŭoj estas statike elektitaj dum kompilado: Linux uzas io_uring aŭ epoll, macOS uzas kqueue, Windows uzas IOCP, kaj nudaparataro uzas la kompletigan ringon provizitan de la tabulo.
+
+La pakaĵnomo kaj la biblioteknomo ambaŭ estas `hio`. La kunigaj simboloj kiel planadgrupoj, kanal-speclaj etikedoj kaj kTLS-transformoj estas markitaj kiel `#[doc(hidden)]`; la malantaŭaj kontraktoj kiel `DriverCfg` kaj `PollMode` estas nun eksponitaj per `hio::r#trait`, kaj la publika surfaco baziĝas sur la jenaj moduloj.
 
 Ĉiu nivo estas aktivata laŭ bezono: reto (TCP/UDP/UDS), dosieroj, DNS, TLS, HTTP-kliento, signaloj, tempigiloj, inter-nuklea agendaro kaj kanaloj. Ne ekzistas tutgloba laborŝtelado, ne ankaŭ inter-nuklea komuna stato; ĉiu nukleo havas propran drivon, bufra poolon kaj taskoviston, inter-nuklea kunlaborado okazas nur per mesaĝoj kaj vekoj.
 
@@ -8,7 +10,7 @@ Façado de la asinka funkcistemo po trado kaj po nukleo. La apliko dependas nur 
 
 - Unuopa dependeco: la apliko skribas nur `use hio::...`, la malantaon kaj domajnajn pakaĵojn statike kunmetas trajtoj, la platforma elekto ne estas farata ĉi-voke.
 - Po-nuklea ekskluziveco: unu `Runtime` pilotas unu nukleon; taskoj ne postulas `Send`; drivoj, bufra poolo kaj vistoroj ne transiras tradojn.
-- Statikaj platformaj alnomoj: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` estas ligitaj al la celsistemo en la kompilado; la negoca kodo monomorfiĝas laŭ tio.
+- Statikaj platformaj aliasoj: `PlatPlatform`, `PlatDriver` kaj `PlatTopo` estas ligitaj al la cela sistemo dum kompilado, kaj la aplika kodo monomorfiiĝas laŭ tio; `PlatWake` estas la vektenilo redonita de `local_wake`.
 - Hartvara rando: `RuntimeBuilder` dedukas la ring-profondecon, atendmanieron kaj blokecan pool-limon laŭ antaŭfiksitaĵoj kaj hartvara detektado; `Runtime::profile` raportas la fakte efektivitajn valorojn.
 - Dumoda enira punkto: `Runtime::block_on` por mana kondukado, `#[hio::main]` kaj `#[hio::test]` ĉe kompilado kunmetas unukernan aŭ simetran plukernan enirejon.
 - Ĉiujortaj trajtoj: reto, dosieroj, DNS, TLS, HTTP, signaloj, kanaloj, inter-nuklea krado – ĉiu estas propre pordigita; neaktivigitaj nivoj ne eniras la dependecan grafon.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` provizas:
 
 - `block_on`: piloti estontecon sur la nuna trado; dum eniro instali la aktivan drivan kontekston.
-- `spawn` / `spawn_in`: enmeti `!Send`-taskojn en la loknuklean agendaran grupon, revenigi atendeman `JoinHandle`.
+- `spawn` / `spawn_in`: Vicigas `!Send`-taskon en la planadgrupon de la propra kerno kaj redonas atendeblan `JoinHandle`; la planadgrupoj kaj la kvotaj agordiloj estas akiritaj el `hio::rt::tuning`.
 - `spawn_blocking`: transdoni blokecan fermitan funkcion al la loknuklea maldiligente komencata labortrada poolo.
 - `set_group_share` / `group_share`: agordi la justan parton de la agendarana grupo.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: legi la loknuklean drivon, kapablecon, randon kaj vek-trakan.
 - `current_driver` / `try_current_driver`: interne de la funkcistemo preni la nunan nuklean drivon.
+
+### Fiksaj bufroj
+
+`hio::fs` eksponas la legadon kaj skribadon de registritaj bufroj jam efektivigitajn de la malantaŭo; la alvokanto ne bezonas nomi la tipojn de `io_uring`:
+
+- `fixed_buf`: Ĉu la nuna pelilo havas fiksajn registritajn bufrojn; `epoll`, `kqueue` kaj IOCP redonas `false`, kaj nudaparataro ne provizas ĉi tiun aron da fasadoj.
+- `register_buf_li` / `unregister_buf_li`: Registras kontinuan memorregionon kiel fiksan bufron; dum la registrado tiu memoro ne rajtas esti liberigita aŭ reatribuita.
+
+Post la registrado, ordinaraj `read_at` / `write_at` aŭtomate transiras al `READ_FIXED` / `WRITE_FIXED` kiam la tuta bufro falas en iun registran fendon; eksteraj bufroj daŭre sekvas la ordinaran vojon. Fiksaj transigoj ankoraŭ portas la posedrajton de la bufro; kiam `future` estas nuligita, la pelilo retenas la bufron ĝis ĝia kompletigo, do ne bezonas ekstran krudmontrilan interfacon. Ofta kaŭzo de registra fiasko estas la limo de `locked-memory` de la kerno; en tiu okazo `fixed_buf` restas `true`, kaj la alvokanto devas decidi ĉu daŭrigi la registradon laŭ la revena valoro de `register_buf_li`. `unregister_buf_li` estas `unsafe`: oni devas atendi ĝis ĉiuj fiksaj transigoj finiĝos antaŭ ol malregistri.
 
 ### Plurnukleco kaj makra enirejo
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Modula reeksporto
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` kaj `hio::tty` laŭ trajtoj eksponas la tipojn de la koncerna crate. `hio::time` provizas `sleep`, `timeout` kaj `interval`; `hio::topo` provizas topologian detektadon, liston de disponeblaj kernoj kaj kernoligon.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` kaj `hio::tty` eksponas la tipojn de la respondaj crate'oj laŭ funkcioj. `hio::rt` provizas `Runtime`, `CoreCtx`, `run_each` kaj la statikajn platformajn aliasojn; ĝia submodulo `tuning` eksponas planadgrupojn, antaŭaĉeton kaj kernstatan agordon; `hio::r#trait` provizas malantaŭajn kontraktojn kiel `DriverCfg`, `PollMode` kaj `SetupTier`. `hio::time` provizas `sleep`, `timeout` kaj `interval`; `hio::topo` provizas topologian sondadon, liston de haveblaj kernoj kaj kernligadon.
 
 ## Trajta pordigo
 

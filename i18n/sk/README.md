@@ -6,17 +6,17 @@ Každé výkonné jadro samostatne prevádzkuje vlastnú slučku udalostí a poo
 
 ## Testovanie výkonu
 
-Natívna kompilácia na 11 reálnych strojoch, porovnanie na rovnakom stroji s `tokio`, `smol`, `compio`, `monoio` a rôznymi knižnicami kanálov, front a bajtových bufferov, pokrývajúc Linux (x86_64, aarch64), macOS a Windows – celkom 103 porovnatelných scenárov. Geometrický priemer zrýchlenia vo všetkých scenároch je ×1,3 (hodnota väčšia ako 1 znamená, že hio je rýchlejšie):
+Natívny preklad na 11 fyzických strojoch, porovnanie na tých istých strojoch s `tokio`, `smol`, `compio`, `monoio` a rôznymi knižnicami kanálov, front a byteových buffrov. Pokrytie: Linux (x86_64, aarch64), macOS a Windows, spolu 103 porovnateľných scenárov. Geometrický priemer akcelerácie pre všetky scenáre je ×1,4 (hodnota väčšia ako 1 znamená, že hio je rýchlejšia):
 
 | Platforma | Počet hostov | Geometrický priemer zrýchlenia |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synchronizačné primitíva (×6,6), riešenie DNS (×4,4), časovače (×3,5), signály (×3) a spúšťanie úloh (×2,7) vedú; kanály (×0,8), echo sieťových malých paketov a tabuľka slotov (×0,6) zaostávajú – zlepšenia sú zaznamenané v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Zhrnutie podľa kategórií, porovnanie jednotlivých scenárov a podrobnosti podľa jednotlivých strojov nájdete v [benchmarkovom reporte](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synchronizačné primitívy (×6,6), riešenie doménových mien (×4,5), časovače (×3,7), signály (×3,1) a vytváranie úloh (×2,8) vedú; kanály (×0,9), sieť (×0,9), klient požiadaviek (×0,8) a tabuľka slotov (×0,6) zaostávajú. Vylepšovacie položky sú zaznamenané v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Súhrn podľa kategórií, porovnanie po jednotlivých scenároch a podrobnosti podľa jednotlivých strojov nájdete v [testovacej správe](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Hlavné vlastnosti
 

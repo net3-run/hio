@@ -14,6 +14,10 @@ Le opzioni di apertura sono vincolate a un driver specifico e restituiscono dire
 
 Tutti i parametri di percorso hanno un ciclo di vita indipendente. Un percorso locale a ciclo di vita breve può essere passato direttamente a qualsiasi operazione, senza dover estendere il prestito del driver.
 
+## Valutazione delle prestazioni
+
+${ ./bench.md }
+
 ## Caratteristiche principali
 
 - Il driver è il contesto: `OpenOpt::new(driver)` memorizza il driver, `open` restituisce direttamente un `File`; `File` implementa contemporaneamente `AsyncReadAtRent`, `AsyncWriteAtRent` e `AsDriverFile`: la lettura per offset non avanza il cursore e più lettori possono condividere lo stesso handle.
@@ -179,3 +183,7 @@ Per file non bufferizzati si consiglia `DirectBufWriter`: lo scrittore bufferizz
 ### Operazioni libere
 
 `read` legge l'intero file, `write` sovrascrive l'intero file, `metadata` legge i metadati del percorso; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` e `read_dir` corrispondono alle operazioni omonime sulle directory; `list_file_li` restituisce solo i nomi dei file regolari nella directory.
+
+## Dettagli della valutazione delle prestazioni
+
+${ ./bench/detail.md }

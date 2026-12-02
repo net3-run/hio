@@ -14,6 +14,10 @@ Opuunarvalkostir bindast ákveðnu drifkerfi og skila `File` beint. `File` útf�
 
 Allar leiðargögn eiga sjálfstæðan líftíma. Skammlífs staðbundnar leiðir geta verið beint sendar í hvaða aðgerð sem er án þess að línast drifkerf láningu.
 
+## Frammistöðumat
+
+${ ./bench.md }
+
 ## Kjarnaeiginleikar
 
 - Drifkerfi er samhengi: `OpenOpt::new(driver)` minnst drifkerfið, `open` skilar `File` beint; `File` útfærir samtímis `AsyncReadAtRent`, `AsyncWriteAtRent` og `AsDriverFile`; lestur eftir afli flykkir ekki vísiborð, fleiri lesarar geta deilt sama handfangi.
@@ -179,3 +183,7 @@ Fyrir óbúfrafraðir notaðu `DirectBufWriter`: pólkaður ritari gæti skilið
 ### Frjálsoðir
 
 `read` les heildarskrá, `write` skynja heildarskrá, `metadata` les leiðar-gjaldskrá, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` og `read_dir` samsvara sönnau mappaaðgerðir, `list_file_li` skila aðeins nöfnum venjulegra skrám í mappanum.
+
+## Nánari upplýsingar um frammistöðumat
+
+${ ./bench/detail.md }

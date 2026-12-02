@@ -41,7 +41,7 @@ Pentru țintele non-Linux se compilează doar modulul de erori și `LinuxSysErro
 - `src/fs_bulk.rs`: scanare în masă cu `getdents64` și metadate `statx` (funcția `fs`).
 - `src/proc.rs`: derivare fără condiții de cursă prin `fork`/`execve`, lista albă a descriptorilor și livrarea semnalului (funcția `proc`).
 - `src/shm.rs`: alocarea, importul și maparea memoriei partajate sigilate cu `memfd` (funcția `shm`).
-- `src/watch.rs`: monitorizarea directorului cu `inotify`, așteptarea ieșirii procesului prin `pidfd` și mascara de interogare a descriptorului brut (funcția `watch`).
+- `src/watch.rs`: monitorizarea directorului cu `inotify`, așteptarea ieșirii procesului cu `pidfd` și masca de polling a descriptorului brut (caracteristica `watch`); `drive_dir_watch`, `wait_proc_exit` și `wait_raw_fd` reunesc singurele diferențe rămase în fluxul de așteptare dintre cele două backend-uri Linux.
 - `src/mount.rs`: instantanee `/proc/self/mountinfo`, diferențiere prin sortare și monitorizarea montărilor (funcția `watch`).
 
 ## Utilizare și interfață

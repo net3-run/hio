@@ -14,6 +14,10 @@ Opțiunile de deschidere se leagă de un anumit driver și returnează direct `F
 
 Toate parametrile de cale au vieți independentе. O cale locală cu viață scurtă poate fi trecută direct în orice operație, fără a fi necesară prelungirea împrumutului driverului.
 
+## Evaluarea performanței
+
+${ ./bench.md }
+
 ## Caracteristici esențiale
 
 - Driverul este context: `OpenOpt::new(driver)` reține driverul, iar `open` returnează direct `File`; `File` implementează simultan `AsyncReadAtRent`, `AsyncWriteAtRent` și `AsDriverFile` — citirea la offset nu avansează cursorul, iar mai mulți cititori pot împărți același maneger.
@@ -179,3 +183,7 @@ Pentru fișiere nepufizate, folosiți `DirectBufWriter`: scriitorul din piscină
 ### Operații libere
 
 `read` citește întreg fișierul, `write` suprascrie întreg fișierul, `metadata` citește metadatele căii; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` și `read_dir` corespund operațiilor de director cu același nume, iar `list_file_li` returnează doar numele fișierelor obișnuite din director.
+
+## Detalii privind evaluarea performanței
+
+${ ./bench/detail.md }

@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio билгеле хаос аркачасы – бер чәклә вакыйгалар циклы өчен кабатланучы хата кертү, чиста хәзерлек файл системасы һәм челтәр, шулай ук кул белән җигелә торган сәгать бирә. Ул тәмамлану тибындагы операцияләрнең тапшыруын, тәмамлануын, баш тартуын һәм кире алуын бер үк тест циклына җыя, шуңа нуль-копия, буфер ирәк алу һәм бит кире алу юлларын чын эчтәк булмыйка кабат-кабат тикшерү мөмкин.
+hio нең детерминантлы хаос бэкенды, бер ядролы вакыйгалар циклы өчен кабатланучы авария кертү, тулысынча хәтердәге файл системасы һәм челтәр, шулай ук кул белән алга сөйрәлгән сәгать бирә. Ул тамамлану төре операцияләрне тапшыру, тамамлау, туктату һәм кире алуны бер үк тест циклына урнаштыра, нуль копияләү, буфер ияләргә алу һәм бит кире алу юлларын чын ядросыз кабат-кабат тикшерергә мөмкинлек бирә.
+
+## Эшкәртү тикшерүе
+
+${ ./bench.md }
 
 ## Төп үзенчәлекләр
 
 - Бер чәклә хата кертү: барлык операцияләр бер үк потның драйверында тәртипкә кертелә, зурт буенча тәртипсез тәмамлау, кыска тапшыру, идарә ителгән буфер ташу һәм соңгырау тәмамлау кертелә.
 - Битләнгән урын таблицасы: `PagedSlab` 4KB битләр аша 64 юлда урын тота, тулысыннан буш битләр экспоненциаль хәрәкәтле уртача савыт буенча цикл кире алу яки кул белән кире алу вакытында иреккә чыгара; кире алу `gen_floor` билгесен күтәрә, соңгырау тәмамлау кабатланган урынга тигәнми.
-- Ике баскычлы нуль-копия: `tcp_send_zc` иртәрәк `MORE` белән тәмамланып ала, буфер әле эчтәктә тотыла, аннары `NOTIF` гына вазифаны яндырып шул ук блокны кире тапшыра; вазифа ташланганда `ManuallyDrop` билгесе иялекне урында калдыра, хәбәр илгә җиткәндә генә иреккә чыгара.
-- Чиста хәзерлек аркача: `MockFs` каталог агачын һәм файл эчтәген саклый, `MockNet` байт түгәрәге аша агым чыгармаларын тоташтыра, датаграмма пакетлар белән җибәрү-алу, сегмент кире илгә җибәрү һәм ачык тыңсыту хәбәр итү билгесен әйли.
+- Ике этаплы нуль копияләү: `tcp_send_zc` башта `MORE` белән тамамлану ала, буфер ядрода кала, аннан соң `NOTIF` эшне уята һәм шул ук блокны кире бирә; эш ташланганда, `hio_slab::RawGuard` билгесе үзлекне слотта калдыра, бәяү килгәч генә азат ителә.
+- Сәләтләр туры килү: `cap()` чын реализация сәләтләрен генә белдерә, хәтер челтәрендә ядро TLS тасвирламасы юк, шуңа `ktls` ялгыш.
+- Тулысынча хәтер бэкенды: `MockFs` катлам агачын һәм файл эчтәлеген саклый, `MockNet` агым очларын байт түгәрәге аша тоташтыра, датаграмнарга партияле җибәрү-алу, өлешләнгән юкландыру, тоташып җибәрү (`udp_send_connected`/`try_send_connected`), TTL һәм ачык эзлеклелек бәяү битләре тәэмин ителә.
 - Хәтердәге сигнал кирдереү: `SignalState` слот ирекле исемлеге аша `MockSignal` тыңлаучыларын саклый, `inject_signal` һәм `inject_signal_err` сигнал битмакасы буенча тапшыру һәм хата билгеләүне latch итә, бер-береннән соңгы `await` лар арасында вакыйгалар югалмый, система чакырулары һәм атомар командалар кирәкми.
 - Кул белән җигелә торган сәгать: `MockClock` операцион система вакытын укыймый, тест циклы адымнар белән җигә, һәр адымда тулысыннан бер миллисекунд алга этерә.
 - Зурт кабатлана ала: бер үк `ChaosCfg` зурты бер үк хата тәртибен тудыра, саналар һәм урын-бит үзгәрешләр адым-адым чагыштырыла ала.
@@ -19,23 +22,22 @@ hio билгеле хаос аркачасы – бер чәклә вакыйг�
 | Файл                     | Эчтәк                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Модуль чыгару, ачык интерфейс пакет тамырыннан кертелә.                                                    |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` һәм ocas бәйләнеш.                               |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` һәм очраклы агым.                              |
 | `src/clock.rs`           | `MockClock` һәм һәр миллисекундка нано-секунд даимие.                                                      |
 | `src/wake.rs`            | `MockWake`, пот янындагы яндыру юлгаруы һәм драйвер номеры.                                                |
 | `src/signal.rs`          | `SignalState`, `MockSignal` һәм сигнал слоты ирекле исемлеге.                                |
 | `src/topo.rs`            | `MockTopo` һәм бәяле 12 процессор урнашуы.                                                                 |
 | `src/fs.rs`              | `MockFs` чиста хәзерлек каталог агачы һәм `MockFile` куллану ысулы.                                        |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` һәм `MockUnboundSock`.                              |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, операцияләр тәртибе һәм төрле асинхрон вазифалар.                            |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, операцияләр түгәрәге һәм төрле асинхрон эшләр.                        |
 | `examples/mock_chaos.rs` | Тулы демонстрация: топология, нуль-копия, баш тарту, файллар, ирәк алынган буфер, бит кире алу һәм сәгать. |
 
 ## Куллану һәм интерфейс
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Бер үткелдә детерминантлы хаос бэкенды эшләтә: симуляция тупологыйясен ачыклый, ике этаплы нуль копияләү белән җибәрә,
+//! ядро буфер тотканда futureне туктата, симуляция файлын симуляция сокетка агым итеп җибәрә,
+//! идарә ителгән кабул буферын ияләп ала һәм 4KB слот битләрен кечерәйт.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Кабатланучы авария агымының башы.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Нуль копияләү күрсәтмәсенең йөкләмәсе.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Симуляция файлга язу йөкләмәсе.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Идарә ителгән кабулга җибәрелгән йөкләмә.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Бер симуляция миллисекунды өчен наноисә.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Бит кечеретү күрсәтмәсендә тапшырылган слотлар саны, ике 4KB биттән артык.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Цикл адымнары арасында `fut`ны урына белән тикшерә, тамамланганчы.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU, ике тикәр тупологыйясен һәм бер ядро урнаштыруын чыгарып күрсәтә.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Ике этаплы нуль копияләү җибәрүн башкара һәм шул ук буферны кире бирә.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Беренче этап: ядро `MORE` куйдыра һәм буферне тотып тора.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Икенче этап: `NOTIF` futureне уята һәм шул ук буферне кире бирә.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Ядро буфер тотканда нуль копияләү futureн ташлый.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future юк ителгән, ләкин слотта буфер кала.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Симуляция файлга яза, урын яки һәм аны симуляция сокетка агым итеп җибәрә.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Идарә ителгән кабул буферын ияләп ала һәм керткән тартылуны түзлә.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Берничә слот битен тутыра, аннан соң буш битләрне бүлүгечкә кире бирә.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Кире алынган битнең соңга килгән тамамлануы килеп, ташланганчы көтә.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Ике сәгать укый һәм чын вакытны кул белән алга сөйрә.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Хаос моделе туплаучы санагычларын чыгарып күрсәтә.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Тулы эшли ала торган демонстрация [examples/mock_chaos.rs](../../examples/mock_chaos.rs) кыскасында күрү мөмкин.
+Тулы эшләүче күрсәтмә [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) кара.
 
 ## Интерфейс
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: саналар фотосын ала.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: юлда урыннар саны, 4KB битләр саны, код башлангыч һәм җыелмалы кире алынган битләр саны.
 - `tcp_pair` / `uds_pair`: бер үзәклә тоташкан агым чыгармалар парын тудыра.
-- `set_direct_supported`: буферсыз ачучы кабул итү яки итмәүне сайлый.
+- `set_direct_io`: бүферсез ачуны кабул итәрлек икәнен сайлый.
 - `take_wake_cnt` / `take_wake_record`: яңы яндыруны укып нульгә китерә; соңгысы ия потта `wake_from_core` аша юлгарылган иң соңгы чыгу чәген дә кире кайтара.
 - `Clock` ны тормышка ашыра: `now_ns` симуляция сәгатькә юнәлтелә.
-- `IoDriver` ны тормышка ашыра: `flush_submit` вакытлы тәртипне күчерә, `submit_wait` бер адым алга этерә, `reclaim_idle` башлап ирек битләрне юнәлтеп кире ала, `local_wake` бу циклга күрсәтүче яндыру куллану ысулын кире кайтара.
+- `IoDriver`не гомуми итә: `flush_submit` вакытлы түгәрәкне йөртә, `submit_wait` бер виртуаль адымны генә алга сөйрә һәм `timeout`ны исәпкә алмый, `reclaim_idle` буш битләрне шунда ук кире ала, `local_wake` шушы циклгә күрсәткән уяту билгесен кайтара. mock чын агымны park итми: челтәр һәм файл халәте ия агымына тиешле, ике адым арасында операцияне тамамлар тышкы чыганак юк; ерактан уяту ия агымны генә `unpark` итә, чын park иткәндә генә күзәтә ала. Чын блокация детерминантлыкны боза һәм Miri тикшерә алмый, шуңа көтү мәгънәсе чакыручы тамамлауны урына белән тикшерү һәм тагын алга сөйрәргә кирәк, ядродагы `submit_wait` блокация мәгънәсе буенча аңларга ярамый.
 - Шул ук вакытта `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` һәм `FsDriver` ны тормышка ашыра, файл һәм сокет соравларны бер үк юлда исемлегә тәртипкә кертә.
 
 ### Хаос көйләве һәм саналар
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: югары көч көйләве, тәртипсезлек 40%, кыска тапшыру 35%, кыска тапшыру чиге 64 байт, ташу 15%, хәбәр соңгырау 3 такт, соңгырау 30%, һәр 16 тактта кире алу.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: кырны рәвеш рәвеш белән яңадан яза.
 
-`ChaosStat` саналарны саклый: `submit_cnt` тапшыру саны, `complete_cnt` тәмамлау саны, `reorder_cnt` тәртипсезлек саны, `short_io_cnt` кыска тапшыру саны, `enobufs_cnt` ташу саны (күлмәк ташуы һәм кертелгән ташу бергә исәпләнә), `zc_more_cnt` `MORE` белән беренче тәмамлаулар саны, `zc_notif_cnt` хәбәр тәмамлаулары саны, `cancel_cnt` юлда вазифалар ташлануы саны, `orphan_drop_cnt` иреккә чыгарылган ятим урыннар саны (тәмамланганда иреккә чыгарылган ятим урыннар һәм иреккә чыгарылганда ияләнгән түгел чыгармалар бергә исәпләнә), `stale_cqe_injected_cnt` кертелгән соңгырау тәмамлаулар саны, `stale_cqe_ignored_cnt` ташланган соңгырау тәмамлаулар саны, `reclaim_page_cnt` кире алынган битләр саны.
+`ChaosStat` санагычларны саклый: `submit_cnt` тапшырулар саны, `complete_cnt` тамамланулар саны, `reorder_cnt` тәртипсезлек саны, `short_io_cnt` кыска тапшырулар саны, `enobufs_cnt` тартылулар саны (түгәрәк тартылуы һәм керткән тартылу икесе дә исәпләнә), `zc_more_cnt` `MORE` белән беренче тамамланулар саны, `zc_notif_cnt` бәяү тамамланулар саны, `cancel_cnt` юлда ташланган эшләр саны, `orphan_drop_cnt` азат ителгән ыланган слотлар саны (тамамлану азат ителгән ыланган слотлар һәм теләсә кайсы агымда аерым ителгән кабул ителмәгән очлар исәпләнә), `stale_cqe_injected_cnt` керткән соңга килгән тамамланулар саны, `stale_cqe_ignored_cnt` ташланган соңга килгән тамамланулар саны, `reclaim_page_cnt` кире алынган битләр саны.
 
-`MOCK_ENOBUFS_MSG` – кертелгән ташу вакытында алып барылган хата хәбәре; `is_enobufs` хатаның шул кертелгән булуын тикшерә, шарт `OutOfMemory` һәм хәбәрдә `ENOBUFS` барлуы.
+`is_enobufs` катлау керткән тартылу икәнен тикшерә: `OutOfMemory` төрендә, система коды керткән билге `105`кә тигез. Катлау зирәге бүленмәс, түгәрәк тартылуы һәм керткән тартылу бер үк катлауны кайтара.
 
 ### Топология
 
@@ -429,7 +431,7 @@ fn main() {
 - Каталог гамәлләре тудыру, рекурсив тудыру, файлны ташлау, буш каталогны ташлау, исем үзгәртү, каталог синхронлау һәм исемлек чыгаруны каплый; тамыр каталогны ташлауга яки исмен үзгәртүгә ярамый, исмен үзгәртү каталогны үзенең агачы эченә күчерергә ярамый.
 - Юл уңышлы UTF-8 булмау, аралык адрес киңлегеннән арып чыгу, каталог буш булмау кебек хәлләр тиешле `io::ErrorKind` кә салына.
 
-`FsDriver` ның бәйләнгән типы `File` – `MockFile`, ысуллар арасында `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, шулай ук `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` бар.
+`FsDriver`нең бәйле `File` төре `MockFile`, ысуллары арасында `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, шулай ук `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver` ның `send_file_raw` симуляция файлыннан билгеләнгән аралыкны укый һәм агым чыгармасына яза, чын байт санын кире кайтара.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` аша тудырыла, бәяле сан нуль белән башланган блокларны саклый.
 
 - `total_cap` / `buf_len` / `free_cnt`: блокләр гомуми саны, һәрблокка байт саны һәм безнең ирек саны.
-- Блок алу уңышсыз булса `ENOBUFS` хәбәр ителә, кертелгән ташу да шул ук хатага юли.
+- Блок алу уңышсыз булса `ENOBUFS` катлау килә, керткән тартылу да шул ук катлауга юла; `buf_acquire` һәм һәр идарә ителгән кабул юлы бер үк керткән санагыны уртак куллана, шуңа UDP идарә ителгән кабулның түгәрәк тартылуы mockта да күренә.
 - `MockManagedBuf` – ирәк бирелгән блок: `as_slice` башланган алгы өлешне бирә, `cap` бөтен блок сыйдырышлыгын бирә, `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` һәм `SetLen` ны тормышка ашыра; иреккә чыгарылганда блок күлмәккә кире тапшырыла.
 
-`MockSock` – драйверда юлгарылган сокет куллану ысулы. `MockUnboundSock` – драйвер ачкан, ләкин вакыйгалар циклына тапшырылмаган куллану ысулы; `sock_adopt` драйвер һәм ия потны тикшерә, чаралы куллану ысулы `Unsupported` хәбәр итә; кабул ителгән, ләкин ияләнгән түгел куллану ысулы ия потта иреккә чыгарылганда юлгарыла, драйвер киләсе адымда чыгарманы иреккә чыгара.
+`MockSock` - драйверга теркелгән сокет билгесе. `MockUnboundSock` - драйвер ачу, ләкин вакыйгалар циклына бирелмәгән билге; `sock_adopt` драйвер һәм ия агымны тикшерә, тышкы билгегә `Unsupported` килә; кабул ителгән ләкин кабул ителмәгән билгеләр шушы агымда да, башка агымда да аерым ителгәндә, очлар номерын драйвернең уртак азат итү түгәренә яза, драйвер икенче адымында азат ителә, `UnboundSock`нең `Send` һәм сызык үзлек контрактына туры килә.
 
 `NetDriver` ның ысуллары арасында `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` һәм `sock_close` бар, стандарт китапханә сокетларын кулына алучы ике ысул `Unsupported` кире кайтара.
 
 `TcpDriver` `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` һәм `tcp_shutdown` ны каплый; `tcp_connect_with` башта тоташып, аннары буферне җибәрә.
 
-`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` һәм `udp_send_gso` ны каплый, шулай ук торкармаучы `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` һәм `try_send_gso` бар. Башлангыч сегмент йөле 1472 байт, датаграмма вакытлы портлары 50000 дән бүлеп бирелә.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` һәм `udp_send_gso`ны каплый, шулай ук блоксыз `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` һәм `try_send_gso`. `udp_recv_meta_from` һәм партияле юллар бер үк мета мәгълүматны хәбәр итә: `len` кабул буферы сәләтеннән артык түгел, `truncated` датаграмма кискәнлекне билгели, өлеш зурлыгы һәм ECN битләре әйләп килә; төп `udp_recv_managed_from` `buf_acquire` аша блок ала, башка идарә ителгән блок алулар белән тартылу кертүен уртак куллана. Төп өлеш йөкләмәсе 1472 байт, датаграмма вакытлы порт 50000нән башлана.
 
 `UdsDriver` `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` һәм `uds_shutdown` ны каплый; юл тыңлау таблицасы бер үк юлның бер тапкыр гына бәяленүен тәэмин итә, яңы адрес мәгълүматсез адрес белән күрсәтелә.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` һәм `ExtChaosStat`: директория тыңлау таштуы (`watch_overflow_pct`), тәртипсезлек (`watch_reorder_pct`), байт блокировкасы конфликты (`lock_conflict_pct`), UDS өлгечү квота чиге (`handle_quota_cap`) һәм контроль пакеты кисешүе (`cmsg_trunc_pct`) буенча аерым кирдереү.
 - Тоткарлау шартлары: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, каты бәйләнеш, йомшак бәйләнеш, аралык блокировкасы, вакыт тамгалары һәм вектор уку-язу), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` һәм `TtyDriver`, барысы да бер ядрода системалар чакыруысыз һәм Miri катгый тикшерүләренә яраклы.
+
+## Эшкәртү тикшерүе белгәрмәләр
+
+${ ./bench/detail.md }

@@ -14,6 +14,10 @@ Las opciones de apertura se asocian a un driver y devuelven directamente un `Fil
 
 Todos los parámetros de ruta tienen un ciclo de vida independiente. Una ruta local de ciclo de vida corto puede pasarse directamente a cualquier operación sin necesidad de extender el préstamo del driver.
 
+## Evaluación de rendimiento
+
+${ ./bench.md }
+
 ## Características principales
 
 - Driver como contexto: `OpenOpt::new(driver)` retiene el driver y `open` devuelve directamente un `File`; `File` implementa simultáneamente `AsyncReadAtRent`, `AsyncWriteAtRent` y `AsDriverFile`. La lectura por desplazamiento no avanza el cursor, y varios lectores pueden compartir el mismo handle.
@@ -179,3 +183,7 @@ Para archivos no bufereados, use `DirectBufWriter`: un escritor por piscina pued
 ### Operaciones libres
 
 `read` lee el archivo completo, `write` sobrescribe el archivo completo, `metadata` lee los metadatos de la ruta; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` y `read_dir` corresponden a operaciones de directorio del mismo nombre, y `list_file_li` devuelve solo los nombres de los archivos regulares bajo el directorio.
+
+## Detalle de la evaluación de rendimiento
+
+${ ./bench/detail.md }

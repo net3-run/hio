@@ -22022,3 +22022,169 @@ qTC8RHwH5Idlu95q21Euvw | req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 16
 F0CHDXplIp9cNEFAMPQivg | req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
 TP48V7u4I-vyfluS0PGu3w | req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
 317jF0_JODiTnB9S5w3b5Q | req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
+$4LdpzqxlRqgsQEl2ePbwxg
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+Ycq-rl5dBXPZKlF0M19wEg | req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
+QoS3CQmPVqakI2yGb1jkAA | req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
+DARI0p3Wc2350qcNaVz87Q | req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
+2ojr9oCEk7TScLxEn7ai8w | req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+arel8E4yl8kMsoU7V2i74Q | req/http_body_64k | hio-req | 108,134.8 | hyper-mt | 71,360.5 | 0.7 |
+XFIVYXKRCd2YvBCowhL6ow | req/http_concurrent_16 | hio-req | 12,303.6 | hyper-mt | 6,637 | 0.5 |
+TW5JtnR9btR0dVmv6BVrEA | req/http_keepalive | hio-req | 49,426.2 | hyper-mt | 43,977.9 | 0.9 |
+KkR6CvHJx-9dtQrCn6NLoA | req/https_keepalive | hio-req | 63,664.5 | hyper-mt | 51,612.3 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+d4HBDsE7m0Mb1VzIK_mNYw | req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
+_1ZVCRo6Nu-zukNBbXkAhQ | req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
+mZ0Iq_2bfAsluVuc_jxTGg | req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
+WCLX9uHTNxlok7mIsraOsg | req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+4w3RDWjOLU5y08ew9dt_AA | req/http_body_64k | hio-req | 176,664 | hyper-mt | 100,149.2 | 0.6 |
+9jWOjm9sR7Qo5FD1G7TsfA | req/http_concurrent_16 | hio-req | 11,834.9 | hyper-mt | 8,622.1 | 0.7 |
+RMtO2p6Qttwn-d89t4STWQ | req/http_keepalive | hio-req | 52,927.9 | hyper-ct | 35,006.8 | 0.7 |
+a3-Ww76J2ZhPjz23fUdQZw | req/https_keepalive | hio-req | 57,342.7 | hyper-mt | 40,266.2 | 0.7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+HzYkZmpsEdVJ7J1f7j32FA | req/http_body_64k | hio-req | 90,030.6 | hyper-mt | 73,811 | 0.8 |
+mQ5pFC1axuaewMqn8pKfSg | req/http_concurrent_16 | hio-req | 13,263 | hyper-mt | 9,369.7 | 0.7 |
+x34S3S81jcEM3s-9t1_lGg | req/http_keepalive | hio-req | 55,565.7 | hyper-ct | 52,108.2 | 0.9 |
+h5D4ePCYK84ldA0pqwE4VQ | req/https_keepalive | hio-req | 66,428.2 | hyper-ct | 59,277 | 0.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
+OMP3tEmnILNY66xZLC219w 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+5_hqCYnM8Ap7td4_fETynA | req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
+1BzMdemSghzqAy7ispX4FQ | req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
+_BL-T0N-Si8GaMGMsXAIrA | req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
+NLSo3gEdTFj7XKY9W3T5JQ | req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
+8iAaoXoBuWXMaMLAJApYQQ 事件反应器：epoll。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+mgiQxgcgKmH4YqiUN7lW4Q | req/http_body_64k | hio-req | 701,675.8 | hyper-ct | 425,121 | 0.6 |
+iTTtGqwSM3ToESKZ2wUvCg | req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
+VEywkxvXWCmVQ48PC0orpQ | req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
+QgRZ2OW5QYf6FQQB_eA5yQ | req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+04SU7N_wxQuP9nWHU0L-Qg | req/http_body_64k | hio-req | 47,726.4 | hyper-mt | 39,549.5 | 0.8 |
+O69Y6uJS1RZgLyWeXvwf1Q | req/http_concurrent_16 | hio-req | 12,389.5 | hyper-ct | 10,826 | 0.9 |
+Bgv27ZNkr7Jp5kA6r7ix4Q | req/http_keepalive | hio-req | 25,139.2 | hyper-ct | 25,250.1 | 1 |
+VgYLaElK7ovVPSXE5XLjXw | req/https_keepalive | hio-req | 26,190 | hyper-ct | 24,744.9 | 0.9 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+7ULR5nYpxpRp3KdB8O2mDA 事件反应器：kqueue。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+6d-sGUO81-l0Cdg5St6xxg | req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
+4BvSIKvUWwWw28f-b_DzNA | req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
+aam2bt-3JCczpWKnAgvliw | req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
+Y9GZ1sn0ulUxaC1lAKfUUw | req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
+QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+2Sl4UQ5D6f2IY18NXvvSmQ | req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
+waOO64uQt5UDBwFpohWCMw | req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
+0hWivg1jaefhE3UeTMvwcw | req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
+cNl-Mm7DkjO8H7UMr3mBYQ | req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
+QT1c7MkAFpE1Iv-psVTCXA 事件反应器：iocp。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+qTC8RHwH5Idlu95q21Euvw | req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 169,273.6 | 0.9 |
+F0CHDXplIp9cNEFAMPQivg | req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
+TP48V7u4I-vyfluS0PGu3w | req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
+317jF0_JODiTnB9S5w3b5Q | req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
+@bench/detail.md/en/4LdpzqxlRqgsQEl2ePbwxg
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+Ycq-rl5dBXPZKlF0M19wEg | req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
+QoS3CQmPVqakI2yGb1jkAA | req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
+DARI0p3Wc2350qcNaVz87Q | req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
+2ojr9oCEk7TScLxEn7ai8w | req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+arel8E4yl8kMsoU7V2i74Q | req/http_body_64k | hio-req | 108,134.8 | hyper-mt | 71,360.5 | 0.7 |
+XFIVYXKRCd2YvBCowhL6ow | req/http_concurrent_16 | hio-req | 12,303.6 | hyper-mt | 6,637 | 0.5 |
+TW5JtnR9btR0dVmv6BVrEA | req/http_keepalive | hio-req | 49,426.2 | hyper-mt | 43,977.9 | 0.9 |
+KkR6CvHJx-9dtQrCn6NLoA | req/https_keepalive | hio-req | 63,664.5 | hyper-mt | 51,612.3 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+d4HBDsE7m0Mb1VzIK_mNYw | req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
+_1ZVCRo6Nu-zukNBbXkAhQ | req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
+mZ0Iq_2bfAsluVuc_jxTGg | req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
+WCLX9uHTNxlok7mIsraOsg | req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+4w3RDWjOLU5y08ew9dt_AA | req/http_body_64k | hio-req | 176,664 | hyper-mt | 100,149.2 | 0.6 |
+9jWOjm9sR7Qo5FD1G7TsfA | req/http_concurrent_16 | hio-req | 11,834.9 | hyper-mt | 8,622.1 | 0.7 |
+RMtO2p6Qttwn-d89t4STWQ | req/http_keepalive | hio-req | 52,927.9 | hyper-ct | 35,006.8 | 0.7 |
+a3-Ww76J2ZhPjz23fUdQZw | req/https_keepalive | hio-req | 57,342.7 | hyper-mt | 40,266.2 | 0.7 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+HzYkZmpsEdVJ7J1f7j32FA | req/http_body_64k | hio-req | 90,030.6 | hyper-mt | 73,811 | 0.8 |
+mQ5pFC1axuaewMqn8pKfSg | req/http_concurrent_16 | hio-req | 13,263 | hyper-mt | 9,369.7 | 0.7 |
+x34S3S81jcEM3s-9t1_lGg | req/http_keepalive | hio-req | 55,565.7 | hyper-ct | 52,108.2 | 0.9 |
+h5D4ePCYK84ldA0pqwE4VQ | req/https_keepalive | hio-req | 66,428.2 | hyper-ct | 59,277 | 0.9 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
+OMP3tEmnILNY66xZLC219w Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+5_hqCYnM8Ap7td4_fETynA | req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
+1BzMdemSghzqAy7ispX4FQ | req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
+_BL-T0N-Si8GaMGMsXAIrA | req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
+NLSo3gEdTFj7XKY9W3T5JQ | req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
+8iAaoXoBuWXMaMLAJApYQQ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+mgiQxgcgKmH4YqiUN7lW4Q | req/http_body_64k | hio-req | 701,675.8 | hyper-ct | 425,121 | 0.6 |
+iTTtGqwSM3ToESKZ2wUvCg | req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
+VEywkxvXWCmVQ48PC0orpQ | req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
+QgRZ2OW5QYf6FQQB_eA5yQ | req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+04SU7N_wxQuP9nWHU0L-Qg | req/http_body_64k | hio-req | 47,726.4 | hyper-mt | 39,549.5 | 0.8 |
+O69Y6uJS1RZgLyWeXvwf1Q | req/http_concurrent_16 | hio-req | 12,389.5 | hyper-ct | 10,826 | 0.9 |
+Bgv27ZNkr7Jp5kA6r7ix4Q | req/http_keepalive | hio-req | 25,139.2 | hyper-ct | 25,250.1 | 1 |
+VgYLaElK7ovVPSXE5XLjXw | req/https_keepalive | hio-req | 26,190 | hyper-ct | 24,744.9 | 0.9 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+7ULR5nYpxpRp3KdB8O2mDA Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+6d-sGUO81-l0Cdg5St6xxg | req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
+4BvSIKvUWwWw28f-b_DzNA | req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
+aam2bt-3JCczpWKnAgvliw | req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
+Y9GZ1sn0ulUxaC1lAKfUUw | req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+2Sl4UQ5D6f2IY18NXvvSmQ | req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
+waOO64uQt5UDBwFpohWCMw | req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
+0hWivg1jaefhE3UeTMvwcw | req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
+cNl-Mm7DkjO8H7UMr3mBYQ | req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
+QT1c7MkAFpE1Iv-psVTCXA Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product median latency / hio median latency.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
+qTC8RHwH5Idlu95q21Euvw | req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 169,273.6 | 0.9 |
+F0CHDXplIp9cNEFAMPQivg | req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
+TP48V7u4I-vyfluS0PGu3w | req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
+317jF0_JODiTnB9S5w3b5Q | req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |

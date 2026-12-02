@@ -6,17 +6,17 @@ Kila kiufundi cha utelezi kinazungusha mzunguko wa matukio na poo ya kumbukumbu 
 
 ## Kipimo cha Mwangaliko
 
-Mifumo 11 halisi ikikusanywa kwa asili, ikilinganishwa na `tokio`, `smol`, `compio`, `monoio` na maktaba ya njia, vipangilio, na hifadhi ya baiti kwenye mifumo ile ile, ikifunika Linux (x86_64, aarch64), macOS na Windows, jumla ya majukumu 103 ya kulinganisha. Wastani wa jiometri wa uwiano wa kasi kwa majukumu yote ni ×1.3 (kuzidi 1 kunasema hio inapatana haraka):
+Kompyuta 11 halisi zilizokusanywa kwa asili, zikiwili na `tokio`, `smol`, `compio`, `monoio` na mabiblia mbalimbali ya njia, vitenzi na bufaya za baiti kwenye kompyuta ileile, zikitumia Linux (x86_64, aarch64), macOS na Windows, kwa jumla hali 103 za kulinganisho. Uwiano wa wastani wa kijiometri wa kasi kwa hali zote ni ×1.4 (zaidi ya 1 inamaanisha hio ni ya haraka zaidi):
 
 | Jukwaa | Idadi ya mifumo | Wastani wa jiometri wa uwiano wa kasi |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Vyanzo vya ushirikiano (×6.6), utafatishaji wa majina ya eneo (×4.4), saa za muda (×3.5), ishara (×3) na utoaji wa majukumu (×2.7) wako mbele; njia (×0.8), maelezo ya kipande kidogo cha mtandao na jedwali la nafasi (×0.6) bado yako nyuma, maadili ya kuboresha yameandikwa kwenye [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Muhtasari wa kundi, ulinganisho wa kila jukumu, na maelezo ya kila mfumo yanaonekana kwenye [ripoti ya uchunguzi](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Kanuni za ushirikiano (×6.6), kutambua majina ya wimbi (×4.5), taima (×3.7), ishara (×3.1) na kuzalisha kazi (×2.8) ziko mbele; njia (×0.9), mtandao (×0.9), mteja wa ombi (×0.8) na jata la nafasi (×0.6) bado ziko nyuma, maruhusu yamekumbushwa kwenye [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Muhtasari wa kinafasi, kulinganisha kila hali na maelezo ya kila kompyuta yapatikana kwenye [taarifa ya uchambuzi](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Sifa za Kuu
 

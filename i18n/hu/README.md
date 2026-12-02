@@ -6,17 +6,17 @@ Minden futtatómag saját, privát eseménykört és memóriatartályt üzemelte
 
 ## Teljesítmény-elemzés
 
-11 fizikai gépen natív fordítással, azonos gépeken `tokio`, `smol`, `compio`, `monoio` és különböző csatorna-, sor- és bájtbuffer-könyvtárakkal végzett összehasonlítás; lefedett rendszerek: Linux (x86_64, aarch64), macOS és Windows, összesen 103 összehasonlítható scenárió. Az összes scenárióra számított geometriai átlagos gyorsulási tényező ×1,3 (1-nél nagyobb érték azt jelenti, hogy az hio gyorsabb):
+11 valódi eszközön natív fordítás, azonos gépen történő összehasonlítás `tokio`, `smol`, `compio`, `monoio` valamint különféle csatorna-, sor- és byte-pufferkönyvtárakkal, Linux (x86_64, aarch64), macOS és Windows fedezete alatt, összesen 103 összehasonlítható szcénára. Az összes szcénára számított geometriai átlaggyorsulás ×1,4 (1-nél nagyobb érték azt jelenti, hogy az hio gyorsabb):
 
 | Platform | Gép száma | Geometriai átlagos gyorsulási tényező |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Szinkronizációs primitívek (×6,6), DNS-feloldás (×4,4), időzítők (×3,5), jelek (×3) és feladatindítás (×2,7) vezet; csatornák (×0,8), hálózati kis-csomag-echo és slot-táblázatok (×0,6) még mindig elmaradnak. A fejlesztési elemek a [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) oldalon vannak rögzítve. Kategóriánkénti összesítés, scenáriónkénti összehasonlítás és gépenkénti részletes adatok a [teszti jelentésben](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) tekinthetők.
+Szinkronprimitívek (×6,6), névfeloldás (×4,5), időzítők (×3,7), jelek (×3,1) és feladatleválasztás (×2,8) vezet; csatornák (×0,9), hálózat (×0,9), kérés-ügyfelek (×0,8) és slot-táblázatok (×0,6) továbbra is lemaradnak, a fejlesztési tervtárgyakat a [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) tartalmazza. Kategóriánkénti összefoglaló, szcénánkénti összehasonlítás és gépenkénti részletek a [mérési jelentésben](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) találhatóak.
 
 ## Főbb jellemzők
 

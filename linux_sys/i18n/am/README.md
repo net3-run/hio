@@ -41,7 +41,7 @@
 - `src/fs_bulk.rs`፡ `getdents64` ትኩስ ምርመራ እና `statx` ሜታዳታ (የ`fs` ፊቸር)።
 - `src/proc.rs`፡ ያልተፋለመ `fork`/`execve` ፊላ፣ የዲስክሪፕቶር ገርማ-ዝርዝር እና የሲግናል ማስገብያ (የ`proc` ፊቸር)።
 - `src/shm.rs`፡ የ`memfd` የተከፋ ጋራ መሸጫ ንግግር፣ ግባ እና ማስተካከል (የ`shm` ፊቸር)።
-- `src/watch.rs`፡ `inotify` የዶቲሪ ማቆይያ፣ `pidfd` የፕሮሰስ መውጫ ጠባብ እና ዋና ዲስክሪፕቶር የፖል ማስክ (የ`watch` ፊቸር)።
+- `src/watch.rs`፡ `inotify` ማውጫ ክትትል፣ `pidfd` የሂደት መውጣት ጥበቃ እና የጥሬ መግለጫ ፖሊንግ ማስክ (`watch` ባህሪ)፤ `drive_dir_watch`፣ `wait_proc_exit` እና `wait_raw_fd` በሁለቱ የሊኑክስ ጀርባዎች መካከል የቀሩትን የመጠበቅ ሂደት ልዩነቶች ብቻ ያሰባስባሉ።
 - `src/mount.rs`፡ `/proc/self/mountinfo` ስነት፣ ምዝነት ልዩነት እና የማጠብሳት ማቆይያ (የ`watch` ፊቸር)።
 
 ## ጥቅም እና መረጃ

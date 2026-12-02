@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio-ren kaos deterministako back-endak akats-injekzio errepikagarriak, memoria hutseko fitxategi-sistema eta sareak, eta eskuz aurreratzen den erlojua eskaintzen dizkio nukleo bakarreko gertaera-begiztari. Osatzean oinarritutako eragiketen bidalketa, osatzea, ezeztatzea eta berreskuratzea proba-begizta berean jartzen ditu, eta zero-kopia, buffer-mailegua eta orrien berreskuratzea bide hauek benetako nukleorik gabe behin eta berriz egiaztatu daitezen uzten du.
+hio-ren kaos-atzealde deterministak nukleo bakarreko gertaera-begiztarako akats-injekzio errepikagarria, memoria-hutseko fitxategi-sistema eta sarea, eta eskuz aurreratzen den erlojua eskaintzen ditu. Buruketa-oinarriko eragiketen bidalketa, buruketa, ezeztapena eta berreskurapena proba-begizta berean jartzen ditu, zero-kopiaren, buffer-maileguaren eta orri-berreskurapenaren bideak benetako kernelik gabe behin eta berriz egiaztatu daitezen.
+
+## Errendimenduaren ebaluazioa
+
+${ ./bench.md }
 
 ## Ezaugarri nagusiak
 
 - Nukleo bakarreko akats-injekzioa: eragiketa guztiak hari bereko driverrean ilaran jartzen dira, eta hazia(n) arabera ordena-nahasteko osatzeak, transferentzia laburrak, kudeatutako bufferren agortzeak eta berandutako osatzeak injektatzen dira.
 - Orrialde-slot taula: `PagedSlab`-ek 4 KB-ko orrialdetan bidean dauden 64 slot hartzen ditu; guztiz hutsik dauden orrialdeak batezbesteko mugikor esponentzialeko ur-mailaren arabera askatzen dira berreskurapen periodikoan edo eskuzkoan; berreskurapenak `gen_floor` igotzen du, eta berandutako osatzeek ez dute berrerabilitako slotik jotzen.
-- Bi faseko zero-kopia: `tcp_send_zc`-k lehenik `MORE` daraman osatzea jasotzen du, bufferra oraindik nukleoak daukalarik; gero `NOTIF`-ek zeregina esnatzen du eta bloke bera itzultzen dio. Zeregina baztertzen bada, `ManuallyDrop` tokenak jabetza slotan uzten du, eta jakinarazpena iristean soilik askatzen da.
-- Memoria hutseko back-endak: `MockFs`-ek direktorio-zuhaitza eta fitxategien edukia gordetzen ditu; `MockNet`-ek byte-eraztunak erabiliz konektatzen ditu jario-endpointak; datagramek batch bidalketa/harrera, segmentazio-offload eta kongestioaren jakinarazpen esplizituaren (ECN) bitak onartzen dituzte.
+- Bi urratseko zero-kopia: `tcp_send_zc`-k `MORE` duen buruketa jasotzen du lehenik, eta kernelak bufferra oraindik du; gero, `NOTIF`-ek zeregina esnatzen du eta buffer bera itzultzen du. Zeregina baztertzen denean, `hio_slab::RawGuard` tokenak jabetza slot-ean uzten du, eta jakinarazpena iristean bakarrik askatzen du.
+- Gaitasunen lerrokatzea: `cap()`-ek benetan inplementatutako gaitasunak bakarrik deklaratzen ditu; memoria-sareak ez ditu kernel TLS deskriptorerik, eta, beraz, `ktls` faltsua da.
+- Memoria-hutseko atzealdea: `MockFs`-k direktorio-zuhaitza eta fitxategien edukiak gordetzen ditu; `MockNet`-ek korronte-mutuurrak byte-eraztun batez konektatzen ditu, eta datagramek multzoko bidalketa eta jasoketa, segmentazio-deskarga, konektatutako bidalketa (`udp_send_connected`/`try_send_connected`), TTLa eta kongestio-jakinarazpen esplizituaren bita onartzen dute.
 - Memori-egoerako seinale-injekzioa: `SignalState`-k sloten libre-zerrenda baten bidez mantentzen du `MockSignal`-en entzulea; `inject_signal` eta `inject_signal_err` seinale-biogramaren arabera lasterkatzen dute entregaketa eta akatsak, `await` jarraituen artean ez da gertakirik galtzen, eta ez dira sistema-deirik ezta instrukzio atomikorik behar.
 - Eskuzko erlojua: `MockClock`-ek ez du sistema eragilearen denbora irakurtzen; proba-begiztak pausoz pauso aurreratzen du, eta driverrak pauso bakoitzean milisegundo bat aurreratzen du finko.
 - Hazia errepikagarria: `ChaosCfg` hazia bera erabiliz gero, akats-sekuentzia bera sortzen da; kontagailuen eta slot/orrialdeen aldaketak urratsz urrats aldera daitezke.
@@ -19,23 +22,22 @@ hio-ren kaos deterministako back-endak akats-injekzio errepikagarriak, memoria h
 | Fitxategia               | Edukia                                                                                                         |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Modulu-esportazioak; interfaze publikoak paketearen errorik inportatzen dira.                                  |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` eta ausazko korrontea.                               |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` eta ausazko korrontea.                              |
 | `src/clock.rs`           | `MockClock` eta milisegundo bakoitzeko nanosegundo konstantea.                                                 |
 | `src/wake.rs`            | `MockWake`, hari-lokaleko esnatze-erregistroa eta driver-zenbakia.                                             |
 | `src/signal.rs`          | `SignalState`, `MockSignal` eta seinale-sloten libre-zerrenda.                                |
 | `src/topo.rs`            | `MockTopo` eta 12 prozesadoreko diseinu finkoa.                                                                |
 | `src/fs.rs`              | `MockFs` memoria hutseko direktorio-zuhaitza eta `MockFile` heldulekua.                                        |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` eta `MockUnboundSock`.                                  |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, eragiketa-ilarak eta hainbat zeregin asinkrono.                                  |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, eragiketa-ilarak eta hainbat zeregin asinkrono.                        |
 | `examples/mock_chaos.rs` | Demo osoa: topologia, zero-kopia, ezeztatzea, fitxategiak, buffer-mailegua, orrien berreskurapena eta erlojua. |
 
 ## Erabilera eta interfazea
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Exekutatu kaos-atzealde determinista hari bakarrean: antzeman simulatutako topologia, bidali bi urratseko zero-kopiarekin,
+//! ezeztatu future-a kernelak bufferra oraindik duen bitartean, bidali simulatutako fitxategia korronte gisa simulatutako socket-era,
+//! hartu maileguan kudeatutako jasotze-buffer bat eta txikitu 4KB-ko slot-orriak.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Akats-korronte errepikagarriaren hazia.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Zero-kopiaren demostrazioaren karga.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Simulatutako fitxategian idazten den karga.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Kudeatutako jasotzera bidaltzen den karga.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Simulatutako milisegundo batek dituen nanosegundoak.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Orri-txiketaren demostrazioan bidalitako slot kopurua, bi 4KB-ko orri baino gehiago.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Inkestau `fut` begiztaren urratsen artean, burkitu arte.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Inprimatu 12 CPU eta bi nodoko topologia eta nukleo batean kokapen bat.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Exekutatu bi urratseko zero-kopia bidalketa eta itzuli buffer bera.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Lehen fasea: kernelak `MORE` entregatzen du eta bufferra mantentzen du.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Bigarren fasea: `NOTIF`-ek future-a esnatzen du eta buffer bera itzultzen du.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Baztertu zero-kopiako future-a kernelak bufferra oraindik duen bitartean.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future-a desagertu da, baina slot-ak bufferra oraindik du.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Idatzi simulatutako fitxategia, erreserbatu lekua eta bidali korronte gisa simulatutako socket-era.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Hartu maileguan kudeatutako jasotze-buffer bat eta toleratu injektatutako agortzea.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Bete hainbat slot-orri eta itzuli orri libreak memoria-esleitzaileari.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Itxaron berreskuratutako orrien beranduko buruketak iritsi eta baztertu arte.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Irakurri bi erloju eta aurreratu eskuz gidariaren denbora.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Inprimatu kaos-motorrak bildutako kontagailuak.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Demo oso exekutagarria hemen ikus daiteke: [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Demo oso eta exekutagarria hemen dago: [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interfazea
 
@@ -368,10 +370,10 @@ Demo oso exekutagarria hemen ikus daiteke: [examples/mock_chaos.rs](../../exampl
 - `chaos_stat`: kontagailuen argazkia jasotzen du.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: bidean dauden slot kopurua, 4 KB-ko orrialde kopurua, belaunaldiaren oinarria eta berreskuratutako orrialde kopuru metatua.
 - `tcp_pair` / `uds_pair`: konektatutako jario-endpoint pare bat sortzen dute.
-- `set_direct_supported`: bufferrik gabeko irekierak onartzen diren ala ez aukeratzen du.
+- `set_direct_io`: aukeratu bufferrarik gabeko irekierak onartzen diren ala ez.
 - `take_wake_cnt` / `take_wake_record`: tokiko esnatze-erregistroak irakurri eta zeroiztatzen dituzte; bigarrenak, gainera, jabe-harian `wake_from_core` bidez erregistratu zen azken iturburu-nukleoa itzultzen du.
 - `Clock` inplementatzen du: `now_ns` erloju simulatura birbidaltzen da.
-- `IoDriver` inplementatzen du: `flush_submit`-ek prestaketa-ilara mugitzen du, `submit_wait`-ek pauso bat aurreratzen du, `reclaim_idle`-k orrialde hutsak berehala berreskuratzen ditu, eta `local_wake`-k begizta honetara seinalatzen duen esnatze-heldulekua itzultzen du.
+- `IoDriver` inplementatzea: `flush_submit`-ek behin-behineko ilara mugitzen du, `submit_wait`-ek urrats birtual bat bakarrik aurreratzen du eta `timeout` ez du kontuan hartzen, `reclaim_idle`-ek orri inaktiboak berehala berreskuratzen ditu, eta `local_wake`-ek begizta honetara seinalatzen duen esnatze-heldulekua itzultzen du. Mock-ak ez du benetako haririk parkatzen: sarearen eta fitxategien egoera jabe-hariarena dira, eta bi urratsen artean ez dago eragiketak burkitu ditzakeen kanpoko iturririk; urrutiko esnatzeak jabe-haria `unpark` egiten du bakarrik, eta behatu ahal izateko benetan parkatu behar da. Benetako blokeoak determinismoa apurtuko luke, gainera, eta Miri-k ezin izango luke egiaztatu; horregatik, itxaronpen-semantikak deitzaileak buruketa inkestau eta berriro aurrera egitea eskatzen dute, eta ez da kernelaren `submit_wait`-en blokeo-semantika gisa ulertu behar.
 - Aldi berean `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` eta `FsDriver` inplementatzen ditu, eta fitxategi zein socket eskaerak bidean dauden zerrenda berean jartzen ditu.
 
 ### Kaos-konfigurazioa eta kontagailuak
@@ -390,9 +392,9 @@ Demo oso exekutagarria hemen ikus daiteke: [examples/mock_chaos.rs](../../exampl
 - `stress`: karga handiko konfigurazioa: ordena-nahasketa %40, transferentzia laburrak %35, transferentzia laburren muga 64 byte, agortzea %15, jakinarazpen-atzerapena 3 tick, berandutako osatzeak %30, eta 16 tickero berreskurapena.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: dagokion eremua banan-banan gainidazten dute.
 
-`ChaosStat`-ek kontagailuak gordetzen ditu: `submit_cnt` bidalketa kopurua, `complete_cnt` osatze kopurua, `reorder_cnt` ordena-nahasketa kopurua, `short_io_cnt` transferentzia labur kopurua, `enobufs_cnt` agortze kopurua (biltegiko agortzea eta injektatutako agortzea ere zenbatzen dira), `zc_more_cnt` `MORE` daraman lehen osatze kopurua, `zc_notif_cnt` jakinarazpen bidezko osatze kopurua, `cancel_cnt` bidean zeuden eta baztertutako zeregin kopurua, `orphan_drop_cnt` askatutako umezurtz slot kopurua (osatzean askatutako umezurtz slotak eta suntsitzean askatutako adoptatu gabeko endpointak ere zenbatzen dira), `stale_cqe_injected_cnt` injektatutako berandutako osatze kopurua, `stale_cqe_ignored_cnt` baztertutako berandutako osatze kopurua, `reclaim_page_cnt` berreskuratutako orrialde kopurua.
+`ChaosStat`-ek kontagailuak gordetzen ditu: `submit_cnt` bidalketa-kopurua, `complete_cnt` buruketa-kopurua, `reorder_cnt` desordena-kopurua, `short_io_cnt` transferentzia laburren kopurua, `enobufs_cnt` agortze-kopurua (pool-agortzea eta injektatutako agortzea barne), `zc_more_cnt` `MORE` duten lehen buruketak, `zc_notif_cnt` jakinarazpen-buruketak, `cancel_cnt` abian zeuden eta baztertu ziren zereginak, `orphan_drop_cnt` askatutako slot umezurtzak (buruketan askatutako slot umezurtzak eta edozein haritan suntsitzean askatutako adoptatu gabeko mutuurrak barne), `stale_cqe_injected_cnt` injektatutako beranduko buruketak, `stale_cqe_ignored_cnt` baztertutako beranduko buruketak, `reclaim_page_cnt` berreskuratutako orriak.
 
-`MOCK_ENOBUFS_MSG` injektatutako agortzeak dakarren errore-mezua da; `is_enobufs`-ek errorea injekzio hori den erabakitzen du, `OutOfMemory` eta mezuan `ENOBUFS` badago.
+`is_enobufs`-ek errorea injektatutako agortzea den ala ez zehazten du: `OutOfMemory` gisa sailkatuta dago eta sistema-kodea `105` injekzio-markaren berdina da. Errore-balioak ez du memoria-esleipenik egiten; pool-agortzeak eta injektatutako agortzeak errore bera itzultzen dute.
 
 ### Topologia
 
@@ -429,7 +431,7 @@ Demo oso exekutagarria hemen ikus daiteke: [examples/mock_chaos.rs](../../exampl
 - Direktorio-eragiketek sorrera, sorrera errekurtsiboa, fitxategia ezabatu, direktorio hutsa ezabatu, berrizendatze, direktorioa sinkronizatu eta zerrendatzea estaltzen dituzte; erro-direktorioa ezin da ezabatu edo berrizendatu; berrizendatzeak ezin du direktorio bat bere azpizuhaitzean sartu.
 - Bidea UTF-8 baliozkoa ez bada, barrutiak helbide-espazioa gainezkatzen badu, direktorioa ez bada hutsik eta antzeko egoerak dagokien `io::ErrorKind`-era mapatzen dira.
 
-`FsDriver`-en `File` lotutako mota `MockFile` da, eta metodo hauek biltzen ditu: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, eta `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver`-ren `File` mota elkartua `MockFile` da, eta metodoen artean daude `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, baita `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` ere.
 
 `SendFileDriver`-en `send_file_raw`-ek tarte jakin bat irakurtzen du simulatutako fitxategitik eta jario-endpointera idazten du, eta benetako byte kopurua itzultzen du.
 
@@ -438,16 +440,16 @@ Demo oso exekutagarria hemen ikus daiteke: [examples/mock_chaos.rs](../../exampl
 `MockBufPool` `NetDriver::buf_pool_new`-ek sortzen du, eta kopuru finkoko zeroz hasieratutako blokeak gordetzen ditu.
 
 - `total_cap` / `buf_len` / `free_cnt`: bloke kopuru totala, bloke bakoitzeko byte kopurua eta uneko bloke libreen kopurua.
-- Blokea lortzeak huts egiten badu `ENOBUFS` ematen du; injektatutako agortzeak errore berera eramaten du.
+- Blokea eskuratzeak huts egiten badu, `ENOBUFS` errorea ematen du; injektatutako agortzeak errore berera eramaten du; `buf_acquire`-k eta kudeatutako jasotze-bide guztiek injekzio-kontagailu bera partekatzen dute eta, beraz, UDP-k kudeatutako pakete-jasotzean pool-a agortzea mock-ean ere ikusgai dago.
 - `MockManagedBuf` mailegatutako blokea da: `as_slice`-k hasieratutako aurrizkia ematen du, `cap`-ek bloke osoaren edukiera ematen du, eta `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` eta `SetLen` inplementatzen ditu; suntsitzean blokea poolari itzultzen dio.
 
-`MockSock` driverrean erregistratutako socket-heldulekua da. `MockUnboundSock` driverrak irekitako baina oraindik gertaera-begiztari eman gabeko heldulekua da; `sock_adopt`-ek driverra eta jabe-haria egiaztatzen ditu, kanpoko heldulekuek `Unsupported` ematen dute; onartu baina adoptatu gabeko heldulekuak jabe-harian suntsitzean erregistratzen dira, eta driverrak hurrengo pausoan endpointa askatzen du.
+`MockSock` gidarian erregistratutako socket-heldulekua da. `MockUnboundSock` gidariak irekita duen baina oraindik gertaera-begiztari entregatu ez zaion heldulekua da; `sock_adopt`-ek gidaria eta jabe-haria egiaztatzen ditu, eta kanpoko heldulekuek `Unsupported` ematen dute; onartutako baina adoptatu gabeko heldulekuek, hari honetan zein beste hari batean suntsitu, muturraren zenbakia gidariaren askatze-ilara partekatuan idazten dute, eta gidariak hurrengo urratsean askatzen ditu, `UnboundSock`-en `Send` eta jabetza linealaren kontratua betez.
 
 `NetDriver`-en metodoak hauek dira: `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` eta `sock_close`; liburutegi estandarreko socketetatik hartzen dituzten bi metodoek `Unsupported` itzultzen dute.
 
 `TcpDriver`-ek `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` eta `tcp_shutdown` estaltzen ditu; `tcp_connect_with`-ek lehenik konektatzen du eta gero bufferra bidaltzen du.
 
-`UdpDriver`-ek `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` eta `udp_send_gso` estaltzen ditu, eta gainera `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` eta `try_send_gso` metodo ez-blokeatzaileak ditu. Segmentu-karga lehenetsia 1472 byte da; datagramen aldi baterako portuak 50000etik hasita esleitzen dira.
+`UdpDriver`-k `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` eta `udp_send_gso` estaltzen ditu, eta bestalde, blokeorik gabeko `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` eta `try_send_gso` ditu. `udp_recv_meta_from`-ek eta multzoko bideek metadatu berak ematen dituzte: `len` ez da jasotze-bufferraren edukiera baino handiagoa, `truncated`-ek datagrama moztu dela adierazten du, eta segmentu-tamaina eta ECN bitak aldatu gabe mantentzen dira; lehenetsitako `udp_recv_managed_from`-ek `buf_acquire` bidez hartzen du blokea, eta kudeatutako beste bloke-hartzeekin partekatzen du agortzearen injekzioa. Segmentu-karga lehenetsia 1472 bytekoa da, eta datagramen aldi baterako atakak 50000-tik aurrera esleitzen dira.
 
 `UdsDriver`-ek `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` eta `uds_shutdown` estaltzen ditu; bideen entzute-taulak bermatzen du bide berber bat behin soilik lotu daitekeela; tokiko helbidea zehaztu gabeko helbide gisa adierazten da.
 
@@ -455,3 +457,7 @@ Demo oso exekutagarria hemen ikus daiteke: [examples/mock_chaos.rs](../../exampl
 
 - `ExtChaosCfg` eta `ExtChaosStat`: zehazki injektatzen dituzte zuzenean-begiratze gela-gehiegia (`watch_overflow_pct`), desordenamendua (`watch_reorder_pct`), byte-blokeo konflaktuak (`lock_conflict_pct`), UDS manea-kota muga (`handle_quota_cap`) eta kontrol-mesaien ebakitzea (`cmsg_trunc_pct`).
 - Estaldura-hituak: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, gogeko esteka, leuneko esteka, tarteko blokeoak, ordu-markak eta bektore-irakurketa/idazketa), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` eta `TtyDriver`; guztiak nukleo bakarrean, sistema-deiak gabe, eta Miri azterketa zorrotza egokitu.
+
+## Errendimenduaren ebaluazioaren xehetasunak
+
+${ ./bench/detail.md }

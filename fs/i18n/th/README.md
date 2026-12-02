@@ -14,6 +14,10 @@
 
 ทุก path parameter มี lifecycle เป็นของตัวเอง path ในท้องถิ่นที่อายุสั้นสามารถส่งให้งานใดก็ได้โดยตรง โดยไม่ต้องยืดการ borrow ของ driver
 
+## การประเมินประสิทธิภาพ
+
+${ ./bench.md }
+
 ## จุดเด่นหลัก
 
 - Driver คือ context: `OpenOpt::new(driver)` จะจำ driver ไว้, `open` คืนค่า `File` โดยตรง; `File` implement ทั้ง `AsyncReadAtRent`, `AsyncWriteAtRent` และ `AsDriverFile` การอ่านตาม offset ไม่ advance cursor ผู้อ่านหลายคนใช้ handle เดียวกันได้
@@ -179,3 +183,7 @@ let file = OpenOpt::new(driver)
 ### Free operations
 
 `read` อ่านทั้งไฟล์, `write` ครอบทั้งไฟล์, `metadata` อ่าน path metadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` และ `read_dir` ตรงกับ directory operations ที่ชื่อเดียวกัน, `list_file_li` คืนเฉพาะชื่อ regular files ใน directory
+
+## รายละเอียดการประเมินประสิทธิภาพ
+
+${ ./bench/detail.md }

@@ -2,6 +2,10 @@
 
 Le backend de chaos déterministe de hio offre à la boucle d'événements monocœur une injection de pannes reproductible, un système de fichiers et un réseau en mémoire pure, ainsi qu'une horloge à avancement manuel. Il regroupe la soumission, l'achèvement, l'annulation et la récupération des opérations de type « completion » dans une même boucle de test, permettant de vérifier de manière itérative les chemins de zéro copie, de prêt de tampon et de récupération de page, sans noyau réel.
 
+## Évaluation des performances
+
+${ ./bench.md }
+
 ## Caractéristiques principales
 
 - Injection de pannes mono-cœur : toutes les opérations sont mis en file d'attente sur le driver d'un seul et même thread ; le chaos injecte, en fonction de la graine, des complétions désordonnées, des transferts tronqués, des épuisements de tampons gérés et des complétions en retard.
@@ -25,7 +29,7 @@ Le backend de chaos déterministe de hio offre à la boucle d'événements monoc
 | `src/topo.rs`            | `MockTopo` et la disposition fixe de 12 processeurs.                                                                   |
 | `src/fs.rs`              | Arborescence de répertoires purement en mémoire de `MockFs` et poignée `MockFile`.                                     |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` et `MockUnboundSock`.                                           |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, file d'attente des opérations et diverses tâches asynchrones.                            |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, file d'opérations et diverses tâches asynchrones.                        |
 | `examples/mock_chaos.rs` | Démonstration complète : topologie, zéro copie, annulation, fichiers, tampons locés, récupération de pages et horloge. |
 
 ## Utilisation et interface
@@ -453,3 +457,7 @@ Les méthodes de `NetDriver` sont `sock_open`, `sock_adopt`, `sock_from_std_tcp`
 
 - `ExtChaosCfg` et `ExtChaosStat` : injectent respectivement le dépassement de surveillance de répertoires (`watch_overflow_pct`), le réordonnancement (`watch_reorder_pct`), les conflits de verrous de plage (`lock_conflict_pct`), le plafond de quota de descripteurs UDS (`handle_quota_cap`) et la troncature des messages de contrôle (`cmsg_trunc_pct`).
 - Contrats de couverture : `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, liens physiques, liens symboliques, verrous de plage, horodatage et E/S vectorielle), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` et `TtyDriver`, le tout restant mono-cœur, sans appel système, et compatible avec les vérifications strictes de Miri.
+
+## Détail de l'évaluation des performances
+
+${ ./bench/detail.md }

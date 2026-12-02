@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Backend de caos determinista de hio que proporciona injecció de falles reproducible, sistema de fitxers i xarxa purament de memòria i rellotge avançat manualment per al bucle d'esdeveniments de nucli únic. Col·loca la submissió, el completament, la cancel·lació i la recuperació de les operacions de tipus completament dins del mateix bucle de proves, de manera que les passes de còpia zero, lloguer de búfers i recuperació de pàgines es puguin verificar repetidament sense un nucli real.
+El backend de caos determinístic de hio proporciona injecció de falles reprodudible, un sistema d'arxius i una xarxa purament en memòria, i un rellotge d'avançament manual per al bucle d'esdeveniments d'un sol nucli. Posa la presentació, la completació, la cancel·lació i la recollida de les operacions de completació dins del mateix bucle de proves, de manera que els camins de còpies zero, prèstec de bufors i recollida de pàgines es puguin verificar repetidament sense un nucli real.
+
+## Avaluació de rendiment
+
+${ ./bench.md }
 
 ## Característiques principals
 
 - Injecció de falles de nucli únic: totes les operacions es cerquen al conductor del mateix fil i, segons la llavor, s'injecten completaments en desordre, transferències curtes, esgotament del búfer gestionat i completaments tardans.
 - Taula de ranures paginades: `PagedSlab` allotja 64 ranures en trànsit en pàgines de 4 KB; les pàgines completament buides es lliberen en la recuperació periòdica o manual segons el nivell de mitjana mòbil exponencial; la recuperació fa pujar `gen_floor` i els completaments tardans no acerteixen ranures reutilitzades.
-- Còpia zero en dues fases: `tcp_send_zc` primer rep un completament amb `MORE`, el búfer segueix sota retenció del nucli i després `NOTIF` desperta la tasca i retorna el mateix bloc; quan la tasca es descarta, el testimoni `ManuallyDrop` deixa la propietat a la ranura i només es llibera quan arriba la notificació.
-- Backend purament de memòria: `MockFs` emmagatzema l'arbre de directoris i el contingut dels fitxers; `MockNet` connecta els endpoints de flux amb anells de bytes; els datagrames admeten enviament i recepció en lot, descàrrega de segmentació i bit de notificació explícita de congestió.
+- Còpies zero en dos etapes: `tcp_send_zc` rep primer una completació amb `MORE`, el bufó continua sent retent pel nucli, i a continuació `NOTIF` desperta la tasca i li retorna el mateix bloc; quan la tasca es descarta, el testimoni `hio_slab::RawGuard` manté la propietat a la ranura i només es libera quan arriba la notificació.
+- Alineació de capacitats: `cap()` només declara les capacitats de la implementació real; la xarxa en memòria no té descriptors TLS de nucli, per tant `ktls` és fals.
+- Backend purament en memòria: `MockFs` desa l'arbre de directoris i el contingut dels fitxers, `MockNet` connecta els punts finals de flux amb anells de bytes, i els datagrames admeten enviament i rebuda per lots, descàrrega de segmentació, enviament connectat (`udp_send_connected`/`try_send_connected`), TTL i el bit de notificació explícita de congestió.
 - Injecció de senyals en memòria: `SignalState` manté les subscripcions de `MockSignal` mitjançant una llista lliure de llocs, i `inject_signal` i `inject_signal_err` llastrellen la entrega i les falles segons el mapa de bits del senyal, sense perdre esdeveniments entre `await` consecutius, i sense crides al sistema ni instruccions atòmiques.
 - Rellotge manual: `MockClock` no llegeix l'hora del sistema operatiu; el bucle de proves el fa avançar pas a pas i el conductor avança un mil·lisegon fix per pas.
 - Reproducible amb llavor: la mateixa llavor de `ChaosCfg` genera la mateixa seqüència de falles; els comptadors i els canvis de pàgines de ranures es poden comparar pas a pas.
@@ -19,23 +22,22 @@ Backend de caos determinista de hio que proporciona injecció de falles reproduc
 | Fitxer                   | Contingut                                                                                                               |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Exportació de mòduls; les interfícies públiques s'importen des de l'arrel del paquet.                                   |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` i flux aleatori.                                              |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` i fluxos aleatoris.                    |
 | `src/clock.rs`           | `MockClock` i la constant de nanosegons per mil·lisegon.                                                                |
 | `src/wake.rs`            | `MockWake`, registre local de fil de desperts i número de conductor.                                                    |
 | `src/signal.rs`          | `SignalState`, `MockSignal` i la llista lliure de llocs de senyal.                                |
 | `src/topo.rs`            | `MockTopo` i disposició fixa de 12 processadors.                                                                        |
 | `src/fs.rs`              | Arbre de directoris purament de memòria de `MockFs` i mànecs de `MockFile`.                                             |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` i `MockUnboundSock`.                                             |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, cua d'operacions i tasques asíncrones variades.                                           |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, cua d'operacions i tasques asíncrones diverses. |
 | `examples/mock_chaos.rs` | Demonstració completa: topologia, còpia zero, cancel·lació, fitxers, búfers llogats, recuperació de pàgines i rellotge. |
 
 ## Ús i interfícies
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Impulsa el backend de caos determinístic en un sol fil: sondeja la topologia simulada, envia amb còpies zero en dos etapes,
+//! cancel·la el futur mentre el nucli encara reté el bufó, envia el fitxer simulat en flux al socat simulat,
+//! lloga un bufó de rebuda gestionada i redueix les pàgines de ranures de 4 KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Seu del flux de falles reprodudible.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Cargament per a la demostració de còpies zero.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Cargament per a l'escriptura al fitxer simulat.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Cargament per a la rebuda gestionada.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Nombre de nanosegons per a un mil·lisegon simulat.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Nombre de ranures presentades a la demostració de reducció de pàgines, superant dues pàgines de 4 KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Polla `fut` entre passos del bucle, fins a la completació.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Imprimeix la topologia de 12 CPU i dos nodes, juntament amb una col·locació de nucli.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Executa un enviament de còpies zero en dos etapes i retorna el mateix bloc de bufó.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Primera fase: el nucli lliura `MORE` i reté el bufó.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Segona fase: `NOTIF` desperta el futur i retorna el mateix bloc de bufó.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Descarta el futur de còpies zero mentre el nucli encara reté el bufó.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // El futur ja ha desaparegut, però la ranura encara reté el bufó.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Escriu al fitxer simulat, reserva espai i l'envia en flux al socat simulat.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Lloga un bufó de rebuda gestionada i tolera l'esgotament injectat.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Omple diverses pàgines de ranures i a continuació retorna les pàgines lliures a l'assignador.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Espera que la completació tardana de la pàgina recuperada arribi i sigui descartada.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Llegeix dos rellotges i avança manualment el temps del controlador.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Imprimeix els comptadors recollits pel motor de caos.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Es pot trobar una demostració completa i executable a [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Vegeu una demostració completa i executable a [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Interfícies
 
@@ -368,10 +370,10 @@ Es pot trobar una demostració completa i executable a [examples/mock_chaos.rs](
 - `chaos_stat`: obté una instantània dels comptadors.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: nombre de ranures en trànsit, pàgines de 4 KB, fons de generació i pàgines recuperades acumulades.
 - `tcp_pair` / `uds_pair`: crea un parell d'endpoints de flux ja connectats.
-- `set_direct_supported`: selecciona si s'admet l'obertura sense búfer.
+- `set_direct_io`: tria si s'admet l'obertura sense bufó.
 - `take_wake_cnt` / `take_wake_record`: llegeix i posa a zero el registre local de desperts; el segon retorna també el nucli d'origen de l'últim registre al fil propietari mitjançant `wake_from_core`.
 - Implementa `Clock`: `now_ns` redirigeix al rellotge simulat.
-- Implementa `IoDriver`: `flush_submit` mou la cua temporal, `submit_wait` avança un pas, `reclaim_idle` recupera immediatament les pàgines lliures i `local_wake` retorna el mànec de despert que apunta a aquest bucle.
+- Implementa `IoDriver`: `flush_submit` trasllada la cua temporal, `submit_wait` només avança un pas virtual i ignora `timeout`, `reclaim_idle` recull immediatament les pàgines inactives, i `local_wake` retorna un mànec de despertament que apunta a aquest bucle. El mock no pàrqua fils reals: l'estat de xarxa i fitxers pertany al fil propietari, i entre dos passos no hi ha cap font externa que pugui completar operacions; el despertament remot només fa `unpark` al fil propietari, cal un park real per poder-ho observar. Un bloqueig real també trencaria la determinació i impedeix que Miri pugui verificar-ho, per tant la semàntica d'espera requereix que el cridant faci polling de la completació i torni a avançar, i no s'ha d'interpretar com la semàntica bloquejant de `submit_wait` del nucli.
 - També implementa `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` i `FsDriver`, i insereix les peticions de fitxers i connectors a la mateixa llista en trànsit.
 
 ### Configuració de caos i comptadors
@@ -390,9 +392,9 @@ Es pot trobar una demostració completa i executable a [examples/mock_chaos.rs](
 - `stress`: configuració d'alta intensitat: 40 % de desordre, 35 % de transferències curtes, límit de transferència curta de 64 bytes, 15 % d'esgotament, retard de notificació de 3 pas, 30 % de tardanes i recuperació cada 16 pas.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: solapeja cada camp corresponent.
 
-`ChaosStat` emmagatzema els comptadors: `submit_cnt` nombre de submissos, `complete_cnt` nombre de completaments, `reorder_cnt` nombre de desordres, `short_io_cnt` nombre de transferències curtes, `enobufs_cnt` nombre d'esgotaments (s'hi inclouen tant l'esgotament del pou com l'injecció d'esgotament), `zc_more_cnt` nombre de primers completaments amb `MORE`, `zc_notif_cnt` nombre de completaments per notificació, `cancel_cnt` nombre de tasques en trànsit descartades, `orphan_drop_cnt` nombre de ranures òrfes lliberades (s'hi inclouen tant les ranures òrfes lliberades en el completament com els endpoints no adoptats lliberats en la destrucció), `stale_cqe_injected_cnt` nombre de completaments tardans injectats, `stale_cqe_ignored_cnt` nombre de completaments tardans descartats i `reclaim_page_cnt` nombre de pàgines recuperades.
+`ChaosStat` desa comptadors: `submit_cnt` nombre de presentacions, `complete_cnt` nombre de completacions, `reorder_cnt` nombre de desordres, `short_io_cnt` nombre de transferències curtes, `enobufs_cnt` nombre d'esgotaments (compta tant l'esgotament del pool com l'injectat), `zc_more_cnt` nombre de primeres completacions amb `MORE`, `zc_notif_cnt` nombre de completacions de notificació, `cancel_cnt` nombre de tasques en curs descartades, `orphan_drop_cnt` nombre de ranures orfes alliberades (compta tant les ranures orfes alliberades en completar com els punts finals no adoptats alliberats en la desestructuració de qualsevol fil), `stale_cqe_injected_cnt` nombre de completacions tardanes injectades, `stale_cqe_ignored_cnt` nombre de completacions tardanes descartades, `reclaim_page_cnt` nombre de pàgines recuperades.
 
-`MOCK_ENOBUFS_MSG` és el missatge d'error que s'adhereix en injectar esgotament; `is_enobufs` verifica si l'error és aquesta injecció, amb la condició que sigui `OutOfMemory` i que el missatge contingui `ENOBUFS`.
+`is_enobufs` determina si l'error és un esgotament injectat: classificat com a `OutOfMemory` i amb codi de sistema igual a la marca d'injecció `105`. L'valor d'error té zero assignacions; l'esgotament del pool i l'esgotament injectat retornen el mateix error.
 
 ### Topologia
 
@@ -429,7 +431,7 @@ Es pot trobar una demostració completa i executable a [examples/mock_chaos.rs](
 - Les operacions de directoris cobreixen creació, creació recursiva, eliminació de fitxers, eliminació de directoris buids, canvi de nom, sincronització de directori i llistat; l'arrel no es pot eliminar ni canviar de nom, i el canvi de nom no pot moure un directori dins del seu propi arbre.
 - Rutes no UTF-8 vàlides, desbordaments de rang a l'espai d'adreces, directoris no buids, etc., es mapegen al corresponent `io::ErrorKind`.
 
-El tipus associat `File` de `FsDriver` és `MockFile`; els mètodes inclouen `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat` i `file_close`, així com `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` i `fs_read_dir`.
+El tipus associat `File` de `FsDriver` és `MockFile`, i els mètodes inclouen `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, així com `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` i `fs_read_dir`.
 
 `send_file_raw` de `SendFileDriver` llegeix un interval del fitxer simulat i l'escriu a l'endpoint de flux, retornant el nombre real de bytes.
 
@@ -438,16 +440,16 @@ El tipus associat `File` de `FsDriver` és `MockFile`; els mètodes inclouen `di
 `MockBufPool` es crea amb `NetDriver::buf_pool_new` i emmagatzema un nombre fix de blocs inicialitzats a zero.
 
 - `total_cap` / `buf_len` / `free_cnt`: nombre total de blocs, bytes per bloc i nombre actual de buits.
-- L'error d'obtenir un bloc emet `ENOBUFS`, i l'esgotament injectat també condueix al mateix error.
+- L'obtenció fallida d'un bloc informa `ENOBUFS`, i l'esgotament injectat també conduix al mateix error; `buf_acquire` comparteix el mateix comptador d'injecció amb tots els camins de rebuda gestionada, per tant l'esgotament del pool de rebuda UDP gestionada és visible també al mock.
 - `MockManagedBuf` és un bloc llogat: `as_slice` dona el prefix inicialitzat, `cap` dona la capacitat total del bloc, i implementa `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` i `SetLen`; en destruir-se, el bloc es retorna al pou.
 
-`MockSock` és un mànec de connector registrat al conductor. `MockUnboundSock` és un mànec obert pel conductor però encara no lliurat al bucle d'esdeveniments; `sock_adopt` comprova el conductor i el fil propietari, i un mànec extern emet `Unsupported`; un mànec acceptat però no adoptat es registra en destruir-se al fil propietari, i el conductor allibera l'endpoint al pas següent.
+`MockSock` és el mànec de socat registrat al controlador. `MockUnboundSock` és el mànec obert pel controlador però encara no entregat al bucle d'esdeveniments; `sock_adopt` verifica el controlador i el fil propietari, un mànec alien informa `Unsupported`; un mànec acceptat però no adoptat, tant si es desestructura en aquest fil com en un altre, escriu el número del punt final a la cua compartida d'alliberament del controlador, que el controlador allibera al pas següent, en conformitat amb el contracte `Send` i de propietat lineal de `UnboundSock`.
 
 Els mètodes de `NetDriver` són `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` i `sock_close`; els dos mètodes que assumeixen connectors de la biblioteca estàndard retornen `Unsupported`.
 
 `TcpDriver` cobreix `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` i `tcp_shutdown`; `tcp_connect_with` primer connecta i després envia el búfer.
 
-`UdpDriver` cobreix `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` i `udp_send_gso`, a més dels no bloquejants `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` i `try_send_gso`. La càrrega de segmentació per defecte és de 1472 bytes i els ports temporals de datagrama s'assignen a partir de 50000.
+`UdpDriver` cobreix `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` i `udp_send_gso`, a més dels no bloquejants `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` i `try_send_gso`. `udp_recv_meta_from` i els camins per lots informen de les mateixes metadades: `len` no supera la capacitat del bufó de rebuda, `truncated` marca el datagrama retallat, la mida de segment i el bit ECN es conserven tal com són; el `udp_recv_managed_from` per defecte obté el bloc via `buf_acquire` i comparteix l'injecció d'esgotament amb altres obtencions gestionades. El cargament de segmentació per defecte és de 1472 bytes, i els ports temporals de datagrama s'assignen a partir de 50000.
 
 `UdsDriver` cobreix `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` i `uds_shutdown`; la taula d'espera de rutes garanteix que una mateixa ruta només es pugui enllaçar un cop, i la direcció local es representa amb la direcció no especificada.
 
@@ -455,3 +457,7 @@ Els mètodes de `NetDriver` són `sock_open`, `sock_adopt`, `sock_from_std_tcp`,
 
 - `ExtChaosCfg` i `ExtChaosStat`: injecten respectivament desbordament de subscripcions de directoris (`watch_overflow_pct`), desordre (`watch_reorder_pct`), conflictes de pels per bytes (`lock_conflict_pct`), límit de quota de mànecs UDS (`handle_quota_cap`) i truncament de missatges de control (`cmsg_trunc_pct`).
 - Contracte de coberta: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inodes, enllaços durs, enllaços tous, pels de rang, marques de temps i lectura/escriptura vectorial), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` i `TtyDriver`, tots ells en un nucli únic, sense crides al sistema i compatibles amb les comprovacions estrictes de Miri.
+
+## Detall de l'avaluació de rendiment
+
+${ ./bench/detail.md }

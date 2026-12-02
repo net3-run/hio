@@ -240,20 +240,17 @@ impl IoDriver for MacDriver {
       drain_watch_close(self);
     }
     let mut done = self.drain_aux();
+    // The timeout rounding, the change list, the descriptor and the scratch
+    // waker list are read or taken under one cell borrow before the syscall, so
+    // no borrow is held across it. Call callbacks run during the submission and
+    // re-enter the driver, so the list must leave the cell first. Its consumed
+    // prefix stays at the front; only the tail from `head` is staged.
+    let mut inner = self.inner.borrow_mut();
     // With a profile tick installed, a shorter request would only wake before
     // its wheel advanced and pay another syscall; a zero tick keeps the exact
     // duration the caller asked for.
-    let timeout = {
-      let inner = self.inner.borrow();
-      timeout.map(|dur| wait_timeout(dur, inner.timer_tick_ns))
-    };
+    let timeout = timeout.map(|dur| wait_timeout(dur, inner.timer_tick_ns));
     let zero_timeout = timeout.is_some_and(|dur| dur.is_zero());
-    // The change list, the descriptor and the scratch waker list are taken under
-    // one cell borrow, before the syscall, so no borrow is held across it. Call
-    // callbacks run during the submission and re-enter the driver, so the list
-    // must leave the cell first. Its consumed prefix stays at the front; only
-    // the tail from `head` is staged.
-    let mut inner = self.inner.borrow_mut();
     #[cfg(feature = "net")]
     inner.compact_dead_change();
     let change_li = take(&mut inner.change_li);

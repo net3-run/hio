@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Ákvarðanlegt ringulreiðabakendi fyrir hio sem veitir einskjarna atburðarlykkju endurteknanlega bilunarinndælingu, skráakerfi og net sem eru eingöngu í minni, auk handvirkt stýrðrar klukku. Það sameinar innsendingu, fullgildingu, afturköllun og endurheimt aðgerða sem byggja á fullgildingu í sömu prófunarlykkju, svo hægt sé að sannreyna núllafritun, útlán biðminna og endurheimt síðna ítrekað án raunverulegs kjarna.
+Afturburður ákvæmds kaos hio veitir einkernu atburðahlýri endurtekna skemmdauppsetningu, hreint minnisskrákerfi og netkerfi, auk handvirkrar tímarammar. Hún setur framlag, ljúktun, hliðráðning og endurnýtingu ljúktunar aðgerða í sömu prófhlýr, svo leiðir eins og núl-afrit, búffuleiga og síðugrip séu endurprufanlegar endurlagið án raunverulegrar kjarna.
+
+## Afkostaprófun
+
+${ ./bench.md }
 
 ## Helstu eiginleikar
 
 - Einskjarna bilunarinndæling: öllum aðgerðum er raðað á biðröð hjá rekill sama þráðs og samkvæmt sáðgildi er dælt inn fullgildingum í ruglaðri röð, stuttum flutningum, þurrkun stýrðra biðminna og fullgildingum sem koma of seint.
 - Síðubundin raufatafla: `PagedSlab` rúmar 64 raufir í gangi á 4KB síðum og síður sem eru alveg auðar eru sleppt við reglubundna eða handvirka endurheimt samkvæmt vatnshæð sem byggir á veldisvægu hreyfimeðaltali. Endurheimt hækkar `gen_floor` svo fullgildingar sem koma of seint nái ekki í endurnýttar raufir.
-- Tveggja þrepa núllafritun: `tcp_send_zc` fær fyrst fullgildingu með `MORE` og biðminnið er enn í eigu kjarnans, en síðan vekur `NOTIF` verkefnið og skilar sama biðminni. Þegar verkefni er eytt heldur `ManuallyDrop`-tákn eignarhaldinu í raufinni og því er ekki sleppt fyrr en tilkynningin kemur.
-- Bakendi eingöngu í minni: `MockFs` geymir mappurtré og skráainnihald, `MockNet` tengir straumsendapunkta með bætahring og gagnapakkar styðja móttöku og sendingu í köglum, affermi á bútun og sérstakan þrengslutilkynningarbita.
+- Tvílfasa núl-afrit: `tcp_send_zc` fær fyrst ljúktun með `MORE`, búffan er enn í höndum kjarna, svo vaknar hlutverk við `NOTIF` og sömu búffan er endurgreidd; þegar hlutverkið er fælt, heldur `hio_slab::RawGuard` merki eignarrétti í slóðinni og frágreið á sér aðeins þegar tilkynning kemur.
+- Samræmi getna: `cap()` lýsir eingöngu eigum raunverulegrar framkvæmdar; minnis netkerfi hefur enginn kjarna TLS lýsara, þar af leiðir að `ktls` er falskt.
+- Bakkerfi eingöngu í minni: `MockFs` geymir möppustrúktur og innihald skráa, `MockNet` tengir straumendapunkta með bætahring; gagnasendingar styðja sendingu og móttöku í köflum, aflögn bútaskiptingar, tengdar sendingar (`udp_send_connected`/`try_send_connected`), TTL og ECN-bita fyrir skýra þrengslutilkynningu.
 - Minnisstaða-skynjainnsprytning: `SignalState` notar slóttfrjálslista til að viðhalda vöktun á `MockSignal`, `inject_signal` og `inject_signal_err` fastgripa sendi og göll samkvæmt skynjabítamynstri, enginn atburður tapast milli samfelldra `await`, enginn kerfiskall né atómskipun nauðsynleg.
 - Handvirk klukka: `MockClock` les ekki stýrikerfatímann heldur færir prófunarlykkjan hana áfram skref fyrir skref og rekillinn færir hana alltaf um eina millisekúndu í hverju skrefi.
 - Endurtekning með sáðgildi: sama `ChaosCfg`-sáðgildi framleiðir sömu bilunarrunu og hægt er að bera saman breytingar á teljurum og raufasíðum í hverri keyrslu.
@@ -19,23 +22,22 @@
 | Skrá                     | Innihald                                                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Einingaútflutningar; öll opinber viðmót eru flutt inn úr rót pakkans.                                    |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` og handahófsstraumur.                          |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` og tilviljunarstraumur.                              |
 | `src/clock.rs`           | `MockClock` og nánósekúndufasti fyrir hverja millisekúndu.                                               |
 | `src/wake.rs`            | `MockWake`, þráðabundin vakningarskráning og númer rekils.                                               |
 | `src/signal.rs`          | `SignalState`, `MockSignal` og skynjaskýta-frjálslista.                                |
 | `src/topo.rs`            | `MockTopo` og föst skipan með 12 örgjörvum.                                                              |
 | `src/fs.rs`              | Mappurtré `MockFs` eingöngu í minni og `MockFile`-handle.                                                |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` og `MockUnboundSock`.                             |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, aðgerðabiðraðir og ýmis ósamstillt verkefni.                               |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, aðgerðaröð og ýmsar skemmtar hlutverk.                        |
 | `examples/mock_chaos.rs` | Heil kynning: nettopologíu, núllafritun, afturköllun, skrár, leigð biðminni, endurheimt síðna og klukka. |
 
 ## Notkun og viðmót
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Keyra ákveðinn kaos afturburður á einþráðum: skoða hermaða topólógíu, senda með tvílfasa núl-afrit,
+//! hliðræða framtíð þegar kjarni heldur enn búffu, streyma hermað skjal í hermaða hylki,
+//! leiga stofnaða móttakabúffu og minnka 4KB slóðarsíður.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Sæð fyrir endurtekanlegri skemmdastraum.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Aðhögur fyrir núl-afrit sýni.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Aðhögur fyrir hermaða skjala skrifa.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Aðhögur fyrir stofnaða móttöku.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Nánósíunum í einni hermaðri millisekúndu.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Fjöldi slóða sem framlagðir eru í síðuminnkunar sýni, yfir tveimur 4KB síðum.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Skoða `fut` milli skrefa í hlýr, þar til ljúktun.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Prenta topólógíu með 12 CPU og tveimur hnútum ásamt einni kjarna staðsetningu.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Keyra tvílfasa núl-afrit sendingu og skila sömu búffu.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Fyrsti fasinn: kjarni sendir `MORE` og heldur búffu.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Annar fasinn: `NOTIF` vaknar framtíð og skilar sömu búffu.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Fæla núl-afrit framtíð þegar kjarni heldur enn búffu.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Framtíð er horfin, en slóðin heldur enn búffu.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Skrífa í hermað skjal, tryggja rými og streyma það í hermaða hylki.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Leiga stofnaða móttakabúffu og þola innsetta uppþeningu.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Fylla nokkrar slóðarsíður og endurgreiða lausar síður til skráningaraðila.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Bíða eftir seinni ljúktun við endurnýttar síður og fæla hana.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Lesa tveggja tímaramma og handvirkt kveikja forritartíma.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Prenta talur sem kaos vélin safnaði.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Sjá heilan, keyranlegan kynningarkóða í [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Fullkominn keyranlegur sýning sé í [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Viðmót
 
@@ -368,10 +370,10 @@ Sjá heilan, keyranlegan kynningarkóða í [examples/mock_chaos.rs](../../examp
 - `chaos_stat`: sækir skyndimynd af teljurunum.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: fjöldi raufa í gangi, fjöldi 4KB síðna, neðri mörk kynslóðarnúmera og heildarfjöldi endurheimttra síðna.
 - `tcp_pair` / `uds_pair`: búa til par af tengdum straumsendapunktum.
-- `set_direct_supported`: velur hvort opnun án biðminnis sé samþykkt.
+- `set_direct_io`: velur hvort óskriftar opnun séu samþykktar.
 - `take_wake_cnt` / `take_wake_record`: lesa og núllstilla staðbundna vakningarskráningu. Síðarnefnda aðferðin skilar einnig upprunakjarna síðustu skráningar sem átti sér stað á eigandabráðnum með `wake_from_core`.
 - Útfærir `Clock`: `now_ns` vísa áfram til hermdrar klukku.
-- Útfærir `IoDriver`: `flush_submit` færir undirbúningsbiðröðina, `submit_wait` færir keyrsluna um eitt skref, `reclaim_idle` endurheimtir strax auðar síður og `local_wake` skilar vakningarhandle sem vísar á þessa lykkju.
+- Keyra `IoDriver`: `flush_submit` flytur biðlistann, `submit_wait` keyra einn skuggskref og hunsa `timeout`, `reclaim_idle` endurnýtur lausar síður strax, `local_wake` skilar vakningarmarka sem vísa í þessa hlýr. Hermaður parkar ekki raunverulega þráða: net- og skjalastarfa tilheyra eigandathráð og þar er engin ytri heimild sem getur klárað aðgerðir milli tveggja skrefa; fjarlæg vakning `unpark` eigandathráð bara, raunveruleg park er nauðsynleg til að sjá. Raunveruleg bið eyðileggur einnig ákvæmð og gerir Miri ófær um skoðun, svo bíðstærð krefst afkallara sem skoðar ljúktun og keyrir aftur, ekki í samræmi við kjarna `submit_wait` bíðstærð.
 - Útfærir einnig `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` og `FsDriver` og raðar skráa- og sokkulbeiðnum á sama lista yfir aðgerðir í gangi.
 
 ### Ringulreiðastillingar og talningar
@@ -390,9 +392,9 @@ Sjá heilan, keyranlegan kynningarkóða í [examples/mock_chaos.rs](../../examp
 - `stress`: öflug álagsstilling með 40% rugli í röð, 35% stuttum flutningum, 64 bæta hámarki fyrir stutta flutninga, 15% þurrkun, 3 tikka seinkun tilkynninga, 30% fullgildingum sem koma of seint og endurheimt á 16 tikka fresti.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: yfirskrifa sinn reit hver.
 
-`ChaosStat` geymir teljara: `submit_cnt` er fjöldi innsendinga, `complete_cnt` fjöldi fullgildinga, `reorder_cnt` fjöldi þeirra sem berast úr röð, `short_io_cnt` fjöldi stuttra flutninga, `enobufs_cnt` fjöldi þurrkana (bæði þurrkun safns og inndæld þurrkun teljast), `zc_more_cnt` fjöldi fyrstu fullgildinga með `MORE`, `zc_notif_cnt` fjöldi fullgildinga fyrir tilkynningar, `cancel_cnt` fjöldi verkefna í gangi sem hefur verið eytt, `orphan_drop_cnt` fjöldi sleppttra munaðarlausra raufa (bæði munaðarlausar raufir sem sleppt er við fullgildingu og endapunktar sem ekki hafa verið ættleiddir og sleppt er við eyðingu teljast), `stale_cqe_injected_cnt` fjöldi inndældra fullgildinga sem koma of seint, `stale_cqe_ignored_cnt` fjöldi slíkra fullgildinga sem hent er og `reclaim_page_cnt` fjöldi endurheimttra síðna.
+`ChaosStat` geymir teljara: `submit_cnt` er fjöldi framlagninga, `complete_cnt` fjöldi lokaðra aðgerða, `reorder_cnt` fjöldi umröðana, `short_io_cnt` fjöldi stuttra flutninga, `enobufs_cnt` fjöldi uppþornana (bæði uppþornun minnislaugar og innsett uppþornun teljast með), `zc_more_cnt` fjöldi fyrstu loka með `MORE`, `zc_notif_cnt` fjöldi loka vegna tilkynninga, `cancel_cnt` fjöldi fargaðra verkefna á leiðinni, `orphan_drop_cnt` fjöldi frelsaðra munaðarlausra sæta (bæði munaðarlaus sæti sem frelsuð eru við lok og óættleiddir endapunktar sem frelsast þegar þeim er eytt í hvaða þræði sem er, teljast með), `stale_cqe_injected_cnt` fjöldi innsettra seinkaðra loka, `stale_cqe_ignored_cnt` fjöldi fargaðra seinkaðra loka, `reclaim_page_cnt` fjöldi endurheimttra síðna.
 
-`MOCK_ENOBUFS_MSG` eru villuskilaboðin sem fylgja inndældri þurrkun. `is_enobufs` ákvarðar hvort villa sé slík inndæling, sem krefst þess að hún sé `OutOfMemory` og skilaboðin innihaldi `ENOBUFS`.
+`is_enobufs` ákvarðar hvort villun sé innsett uppþening: flokkuð sem `OutOfMemory`, og kerfiskóða jafnt og `105` merki. Villun verður án skráningar, pool- og innsett uppþeninga skila sömu villu.
 
 ### Topologíu
 
@@ -429,7 +431,7 @@ Sjá heilan, keyranlegan kynningarkóða í [examples/mock_chaos.rs](../../examp
 - Mappuaðgerðir ná yfir sköpun, endurkvæma sköpun, eyðingu skráa, eyðingu auðra mappa, endurnefningu, samstillingu mappa og upptalningu. Ekki er hægt að eyða né endurnefna rótarmöppuna og endurnefning getur ekki fært möppu inn í sitt eigið undirtré.
 - Slóðir sem eru ekki gilt UTF-8, bil sem flæða yfir vistfangsrýmið, mappur sem eru ekki auðar og aðrar slíkar aðstæður varpast í samsvarandi `io::ErrorKind`.
 
-Tengda gerð `FsDriver`, `File`, er `MockFile`. Aðferðirnar eru meðal annars `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, auk `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` og `fs_read_dir`.
+Samtengjandi gerð `File` í `FsDriver` er `MockFile`; aðgerðir eru `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, og `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` hjá `SendFileDriver` les tilgreint bil úr hermdri skrá og skrifar það á straumsendapunkt og skilar raunverulegum bætafjölda.
 
@@ -438,16 +440,16 @@ Tengda gerð `FsDriver`, `File`, er `MockFile`. Aðferðirnar eru meðal annars 
 `MockBufPool` er búið til með `NetDriver::buf_pool_new` og geymir fastan fjölda núllfrumstilltra búta.
 
 - `total_cap` / `buf_len` / `free_cnt`: heildarfjöldi búta, bætafjöldi í hverjum bút og núverandi fjöldi lausra búta.
-- Misheppnuð úthlutun búts gefur `ENOBUFS` og inndæld þurrkun leiðir til sömu villu.
+- Gat skilað `ENOBUFS` í misheppnaðri búffuuppsögn, innsett uppþening tekur sömu villu; `buf_acquire` og hver stofnuð móttöku leið deila sömu innsetningartalningu, þannig að UDP stofnuð móttöku pool-uppþening er einnig sýnileg í hermaðum.
 - `MockManagedBuf` er leigður bútur: `as_slice` gefur frumstilltan fyrri hluta, `cap` gefur getu heilags búts og búturinn útfærir `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` og `SetLen`. Við eyðingu er búturinn skilað safninu.
 
-`MockSock` er sokkulhandle sem skráður er hjá rekillnum. `MockUnboundSock` er handle sem rekillinn hefur opnað en hefur ekki enn verið afhentur atburðarlykkjunni. `sock_adopt` athugar rekill og eigandabráð og handle frá öðrum skila `Unsupported`. Handle sem við hefur verið tekið en sem ekki hefur verið ættleiddur skráir sig þegar honum er eytt á eigandabráðnum og rekillinn sleppir endapunktinum í næsta skrefi.
+`MockSock` er sökkulhandfang sem skráð er hjá reklinum. `MockUnboundSock` er handfang sem rekllinn hefur opnað en hefur ekki enn verið afhent atburðarlykkjunni; `sock_adopt` athugar reklinn og eigandaþráðinn og fyrir handföng annars staðar að er skilað `Unsupported`; samþykkt en óættleidd handföng, hvort sem þeim er eytt í þessum þræði eða öðrum, skrifa númer endapunktsins í sameiginlegu frelsunarbiðröð rekilsins, sem frelsar þau í næsta skrefi, í samræmi við samning `UnboundSock` um `Send` og línulegt eignarhald.
 
 Aðferðir `NetDriver` eru `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` og `sock_close`. Aðferðirnar tvær sem taka við sokkum staðalsafnsins skila `Unsupported`.
 
 `TcpDriver` nær yfir `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` og `tcp_shutdown`. `tcp_connect_with` tengist fyrst og sendir síðan biðminnið.
 
-`UdpDriver` nær yfir `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` og `udp_send_gso`, auk ekki blokkandi `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` og `try_send_gso`. Sjálfgefin gagnafarmur búts er 1472 bæti og tímabundnum gáttum gagnapakka er úthlutað frá 50000.
+`UdpDriver` tekur um `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` og `udp_send_gso`, auk óstöðugra `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` og `try_send_gso`. `udp_recv_meta_from` og bulkaleiðir tilkynna sömu vismáls: `len` er ekki ofur móttakabúffu rými, `truncated` merkir að dagbrot var klippað, liðstærð og ECN bitar varðveittir óskaðir; sjálfvirkt `udp_recv_managed_from` notar `buf_acquire` til að taka búffu og deilir uppþeninguinnsetning við aðrar stofnaðar búffuuppsagnir. Sjálfvirk liðunargjald er 1472 bítar, dagbrot tímabundnar gáta skipt frá 50000.
 
 `UdsDriver` nær yfir `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` og `uds_shutdown`. Hlustunartafla slóða tryggir að sömu slóð megi aðeins binda einu sinni og staðbundin vistföng eru táknuð með ótilgreindu vistfangi.
 
@@ -455,3 +457,7 @@ Aðferðir `NetDriver` eru `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock
 
 - `ExtChaosCfg` og `ExtChaosStat`: innsprýta aðskildri geymsluvöktunaryfirfellingu (`watch_overflow_pct`), röðbrotum (`watch_reorder_pct`), bítalássdeilingum (`lock_conflict_pct`), UDS-vistmörkum (`handle_quota_cap`) og stýrismeðskiptakorti (`cmsg_trunc_pct`).
 - Samningsþekkt: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, harðsamhengi, mjúksamhengi, svæðislás, tímafrámerking og vektaraskrift/-las), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` og `TtyDriver`, allir viðhalda einum kjarna án kerfiskalla og uppfylla stranga Miri-skrýtingu.
+
+## Nánari afkostaprófun
+
+${ ./bench/detail.md }

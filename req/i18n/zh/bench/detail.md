@@ -1,5 +1,16 @@
 ### Linux x86_64
 
+#### Linux x86_64 · 4 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
+| req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
+| req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
+
 #### Linux x86_64 · 8 核
 
 事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -10,6 +21,17 @@
 | req/http_concurrent_16 | hio-req | 12,303.6 | hyper-mt | 6,637 | 0.5 |
 | req/http_keepalive | hio-req | 49,426.2 | hyper-mt | 43,977.9 | 0.9 |
 | req/https_keepalive | hio-req | 63,664.5 | hyper-mt | 51,612.3 | 0.8 |
+
+#### Linux x86_64 · 8 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
+| req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
+| req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
+| req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
 
 #### Linux x86_64 · 4 核
 
@@ -28,34 +50,23 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 914,066.5 | hyper-mt | 864,742.8 | 0.9 |
-| req/http_concurrent_16 | hio-req | 42,009.8 | hyper-mt | 63,499.9 | 1.5 |
-| req/http_keepalive | hio-req | 813,007.5 | reqwest | 765,246 | 0.9 |
-| req/https_keepalive | hio-req | 627,213.2 | hyper-ct | 856,740.6 | 1.4 |
-
-#### Linux x86_64 · 4 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 140,950.8 | hyper-mt | 118,008.5 | 0.8 |
-| req/http_concurrent_16 | hio-req | 17,213.6 | hyper-mt | 14,223.7 | 0.8 |
-| req/http_keepalive | hio-req | 67,423.4 | hyper-mt | 64,613.7 | 1 |
-| req/https_keepalive | hio-req | 78,307.3 | hyper-mt | 75,539.5 | 1 |
-
-#### Linux x86_64 · 8 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 83,944 | hyper-ct | 77,853.2 | 0.9 |
-| req/http_concurrent_16 | hio-req | 14,020 | hyper-mt | 7,625.1 | 0.5 |
-| req/http_keepalive | hio-req | 53,484.5 | hyper-ct | 51,508.4 | 1 |
-| req/https_keepalive | hio-req | 69,052.3 | hyper-mt | 60,811.9 | 0.9 |
+| req/http_body_64k | hio-req | 90,030.6 | hyper-mt | 73,811 | 0.8 |
+| req/http_concurrent_16 | hio-req | 13,263 | hyper-mt | 9,369.7 | 0.7 |
+| req/http_keepalive | hio-req | 55,565.7 | hyper-ct | 52,108.2 | 0.9 |
+| req/https_keepalive | hio-req | 66,428.2 | hyper-ct | 59,277 | 0.9 |
 
 ### Linux aarch64
+
+#### Linux aarch64 · 6 核
+
+事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
+| req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
+| req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
+| req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
 
 #### Linux aarch64 · 1 核
 
@@ -67,17 +78,6 @@
 | req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
 | req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
 | req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
-
-#### Linux aarch64 · 6 核
-
-事件反应器：io_uring。耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 352,617 | hyper-mt | 347,263 | 1 |
-| req/http_concurrent_16 | hio-req | 21,891.6 | hyper-mt | 33,860 | 1.5 |
-| req/http_keepalive | hio-req | 190,036.6 | hyper-ct | 215,139.5 | 1.1 |
-| req/https_keepalive | hio-req | 322,847.4 | hyper-mt | 201,296.6 | 0.6 |
 
 ### macOS aarch64
 
@@ -98,10 +98,10 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 47,460.6 | hyper-ct | 40,033.9 | 0.8 |
-| req/http_concurrent_16 | hio-req | 11,884.9 | hyper-mt | 10,088.9 | 0.8 |
-| req/http_keepalive | hio-req | 23,965.3 | hyper-ct | 23,503.1 | 1 |
-| req/https_keepalive | hio-req | 25,722.1 | hyper-mt | 24,508 | 1 |
+| req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
+| req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
+| req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
+| req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
 
 ### Windows x86_64
 
@@ -111,10 +111,10 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 92,297.3 | hyper-ct | 120,488.2 | 1.3 |
-| req/http_concurrent_16 | hio-req | 60,861.8 | hyper-mt | 37,940.8 | 0.6 |
-| req/http_keepalive | hio-req | 76,440.2 | hyper-mt | 66,413.3 | 0.9 |
-| req/https_keepalive | hio-req | 84,858.7 | hyper-ct | 88,053.2 | 1 |
+| req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
+| req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
+| req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
+| req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
 
 ### Windows aarch64
 

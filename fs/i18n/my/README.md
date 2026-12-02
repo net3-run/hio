@@ -14,6 +14,10 @@ open options များသည် driver တစ်ခုနှင့် ချ�
 
 path parameter များအားလုံးသည် သီးသန့် lifetime ကို ပိုင်ဆိုင်သည်။ short-lived local path များကို operation များထဲ တိုက်ရိုက်ပေးနိုင်ပြီး driver ၏ borrow ကို ချဲ့ထွင်စရာ မလိုတော့ပါ။
 
+## စွမ်းဆောင်ရည် အကဲဖြတ်ခြင်း
+
+${ ./bench.md }
+
 ## အဓိက လက္ခဏာများ
 
 - Driver သည် context—`OpenOpt::new(driver)` သည် driver ကို မှတ်သားပြီး၊ `open` သည် တိုက်ရိုက် `File` ပြန်ဆော့သည်။`File` သည် `AsyncReadAtRent`, `AsyncWriteAtRent` နှင့် `AsDriverFile` တို့ကို တစ်ပြိုင်နက် implement ပြီး၊ offset ဖြင့်ဖတ်ခြင်းသည် cursor ကို မရှေ့ဆောင်စေပါ—reader များ များစွာက handle တစ်ခုတည်းကို မျှဝေနိုင်သည်။
@@ -179,3 +183,7 @@ unbuffered file များအတွက် `DirectBufWriter` သုံးပါ
 ### free operations
 
 `read` သည် file အတိုင်းအတာလုံး ဖတ်၊ `write` သည် file အတိုင်းအတာလုံး overwrite၊ `metadata` သည် path metadata ဖတ်၊ `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` နှင့် `read_dir` သည် တူညီသော directory operations များကို ကိုက်ညီပြီး၊ `list_file_li` သည် directory အောက်တွင် regular file များ၏ နာမည်များသာ ပြန်ဆော့သည်။
+
+## စွမ်းဆောင်ရည် အကဲဖြတ်ခြင်း အသေးစိတ်
+
+${ ./bench/detail.md }

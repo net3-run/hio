@@ -14,6 +14,10 @@ Die Öffnungsoptionen werden an einen bestimmten Driver gebunden und liefern dir
 
 Alle Pfadparameter besitzen jeweils ein eigenes, unabhängiges Lifecycle. Kurzlebige lokale Pfade können direkt an jede Operation übergeben werden, ohne dass die Driver-Leihe verlängert werden muss.
 
+## Leistungsbewertung
+
+${ ./bench.md }
+
 ## Kernmerkmale
 
 - Driver als Kontext: `OpenOpt::new(driver)` merkt sich den Driver, `open` liefert direkt eine `File` zurück; `File` implementiert gleichzeitig `AsyncReadAtRent`, `AsyncWriteAtRent` und `AsDriverFile` – das geoffsetete Lesen verschiebt den Cursor nicht, und mehrere Leser können denselben Handle nutzen.
@@ -179,3 +183,7 @@ Gepufferte Dateien bitte mit `DirectBufWriter` verwenden: Ein gepoolter Schreibe
 ### Freie Operationen
 
 `read` liest die gesamte Datei ein, `write` überschreibt die gesamte Datei, `metadata` liest die Pfade-Metadaten; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` und `read_dir` entsprechen den gleichnamigen Verzeichnisoperationen, `list_file_li` liefert nur die Namen der regulären Dateien im Verzeichnis.
+
+## Details zur Leistungsbewertung
+
+${ ./bench/detail.md }

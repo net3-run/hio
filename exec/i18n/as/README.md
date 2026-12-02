@@ -4,6 +4,10 @@ hio-ৰ এক-কোৰ চিডুলিঙ-ৰ কোৰ্নেল। এ�
 
 ই ওপৰৰ স্তৰলৈ তিনিটা জিনিস প্ৰদান কৰে: টাছক সৃষ্টি কৰি জাগোৱা, ডেডলাইন অনুসৰি টাছক জাগোৱা, আৰু ব্লকিং কলবোৰ কোৰ-বাহিৰ থ্ৰেডক বুজায়। সম্পূৰ্ণ ইভেণ্টসমূহ কলকাৰীৰ ড্ৰাইভৰে পঠিয়ায়, সেয়ে একে কোৰ্নেলটোৱে বাস্তৱ প্ল্যাটফৰ্ম ড্ৰাইভৰত আৰু চুৰা মেমৰীৰ নিৰ্দিষ্টকৰী পৰীক্ষা ব্যাকএণ্ডত দুয়োটা পৰিৱেশত চলাব পাৰে।
 
+## প্ৰাৱণতা মূল্যায়ন
+
+${ ./bench.md }
+
 ## মূল বৈশিষ্ট্য
 
 - বাইয়াছড ৰেফাৰেন্স কাউণ্টিং: ৫৬ বাইটৰ টাছক হেডে অনাৰ থ্ৰেডত সাধাৰণ কাউণ্ট ব্যৱহাৰ কৰে, কেৱল ক্ৰছ-কোৰ ক্ল'ণ হোৱা ৱেকাৰবোৰেই ৰিম'ট কাউণ্ট লয়; স্থানীয় জাগোৱা, ক্ল'নিং আৰু মুক্তকৰণ — সকলো সাধাৰণ পঢ়া-লিখা।
@@ -25,16 +29,16 @@ hio-ৰ এক-কোৰ চিডুলিঙ-ৰ কোৰ্নেল। এ�
 | ফাইল                    | বিষয়                                                                     |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | পেকেজ-স্তৰৰ সংক্ষেপ আৰু পাব্লিক ইণ্টাৰফেচ নিৰ্গত।                         |
-| `src/task.rs`           | টাছক হেড, বাইয়াছড ৰেফাৰেন্স কাউণ্টিং, ষ্টেট মেশিন আৰু ৰে' টাছক হেণ্ডল।   |
+| `src/task/`             | টাছক হেডাৰ, বি
 | `src/slab.rs`           | per-core size-class task slot cache, 16 KiB paging আৰু page-level reclaim।  |
 | `src/tls.rs`            | core-local state unified slot, host thread-local আৰু bare-metal slot callback।   |
 | `src/cold_mutex.rs`     | cold-path mutex: host `Mutex` বা bare-metal single-byte spinlock।      |
 | `src/portable.rs`       | panic collection, ref-count overflow termination আৰু yield fallback।             |
 | `src/waker.rs`          | দু-পথ ৱেকিং টেবল, ৰেফাৰেণ্ট ৱেকাৰ আৰু ক্ৰছ-কোৰ টিকেট ইনবক্স।              |
-| `src/queue.rs`          | ৰেডি ৰিঙ, 'ফাৰ লিষ্ট, ক'অ'পাৰেটিভ বাজেট আৰু কোৰ কনটেক্স্ট।                |
-| `src/timer.rs`          | টাইম হুইল, সুপ আৰু টাইম-আউট প্ৰিমিটিভ, চক্ৰিক টাইমাৰ আৰু পুনৰুদ্ধাৰ হুক'। |
+| `src/queue/`            | ৰেডি-ৰিং, ওভাৰফ্ল'ৱ লিংক লিষ্ট, সহকাৰী বাজেট আৰু কোৰ কঠক।             |
+| `src/timer/`            | টাইমাৰ ৱিল, সুপ্তি আৰু টাইম-আউট প্ৰিমাৰি, চক্ৰধৰ্মী টাইমাৰ আৰু পুনৰুদ্ধাৰ হুক।       |
 | `src/blocking.rs`       | on-demand creation, idle-exit blocking thread pool (`std`-ৰ মাত্ৰ)।       |
-| `src/exec.rs`           | এক্সেকিউচাৰ লু'প, ছিষ্টেম ঘড়ী আৰু সন্ধা ক্ৰম।                            |
+| `src/exec/`             | এক্সিকুটাৰ লুপ, ছিষ্টেম ক্লক আৰু বন্ধ ক্ৰম।                   |
 | `src/join.rs`           | টাছক জয়েন হেণ্ডল আৰু ফলাফল প্ৰসাৰণ।                                      |
 | `src/comb.rs`           | zero-allocation `join`, `try_join`, `select` আৰু `Either`। |
 | `src/error.rs`          | টাছক বিফলতাৰ কাৰণ।                                                        |
@@ -235,3 +239,7 @@ blocking pool `std` feature-ৰ ভিতৰত। `BlockingPool`-ই first `spa
 প্ৰতিটো কোৰ কনটেক্স্টৰ ইনবক্স অনাৰ থ্ৰেড আৰু কনটেক্স্ট নম্বৰৰে চিপ-ৰেজিষ্টাৰত নথিভুক্ত; টাছকে টিকেট ফ্ল' আৰি লগ্নি কৰিলেহে নম্বৰৰে প্ৰোড'ছাৰ হেণ্ডল পাই লয়। ইনবক্স বন্ধ নোৱাৰলৈ নিবন্ধন নকৰা হয়, পিছত অহা টিকেট প্ৰেচাই-কাৰীয়েই স্থানত মুক্ত কৰে।
 
 `ExecError` — task cancellation, task panic, executor missing, executor closed — প্ৰকৃতি পৃথক কৰে; `std`-ত `std::io::Error`-লৈ convert, bare-metal-ত `hio_trait::IoError`-লৈ, concrete cause raw system code field-ত encodes, `JoinResultExt`-ই cancellation আৰু panic — দুটা পৃথক কৰি handle কৰিব পাৰে। `TaskWakeRef` — 8-বাইট zero-atomic handle, `TaskHdr` — 56-বাইট; দুটোই compile-time `assert_size!`-ত pin কৰা।
+
+## প্ৰাৱণতা মূল্যায়ন বিতং
+
+${ ./bench/detail.md }

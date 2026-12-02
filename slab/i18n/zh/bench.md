@@ -1,5 +1,7 @@
 hio_slab 覆盖 6 个可对比场景，几何平均加速比 ×0.6。
 
+![hio_slab 相对各竞品的几何平均加速比](https://x-0.kdns.fr/Hfqix9--fFle6hVwFkjYGvldF1RLDJ3DnD1nJn5YZMI)
+
 | 竞品 | 场景数 | 几何平均加速比 |
 | --- | ---: | ---: |
 | slab | 6 | 0.6 |

@@ -1,6 +1,8 @@
 # hio
 
-Asincronong runtime facade na naka-bind sa bawat core. Ang application ay may depende lamang sa iisang crate na ito; ang platform backend ay statis na napipili sa compile time: Linux ay io_uring o epoll, macOS ay kqueue, Windows ay IOCP, bare-metal ay ang completion ring na ibinigay ng board.
+Ang single-threaded per-core na async runtime facade. Ang aplikasyon ay umaasa lamang sa isang crate na ito, ang platform backend ay statically na napipili sa compile time: Linux ay gumagamit ng io_uring o epoll, macOS ay kqueue, Windows ay IOCP, ang bare metal ay gumagamit ng completion ring na ibinibigay ng board.
+
+Ang package name at library name ay parehong `hio`. Ang mga wiring symbol tulad ng scheduling group, channel kind labels, at kTLS conversion ay minarkahan bilang `#[doc(hidden)]`; ang mga backend contract tulad ng `DriverCfg`, `PollMode` ay inilalantad na ng `hio::r#trait`, ang public surface ay batay sa mga sumusunod na module.
 
 Bawat layer ay pinapaanda ayon sa pangangailangan: network (TCP/UDP/UDS), file, DNS, TLS, HTTP client, signal, timer, cross-core scheduling, at channel. Walang global na work stealing, walang cross-core na shared state; bawat core ay may sariling driver, buffer pool, at task queue; ang cross-core na pakikipagtulungan ay sa pamamagitan lamang ng message at wake-up.
 
@@ -8,7 +10,7 @@ Bawat layer ay pinapaanda ayon sa pangangailangan: network (TCP/UDP/UDS), file, 
 
 - Isang depensya: Ang app ay pagsusulat lang ng `use hio::...`; ang mga backend at domain crate ay ipinagkakasama nang estadiko sa pamamagitan ng mga feature, kaya't hindi pumapatuloy ang pagpili ng platform sa bawat tawag.
 - Exclusive per-core: isang `Runtime` ang nagpapaandar ng isang core; ang mga task ay hindi nangangailangan ng `Send`; ang driver, buffer pool, at queue ay hindi lumalabag sa ibang thread.
-- Static na alias ng platform: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ay naka-bind sa target system sa compile time; ang business code ay naka-monomorphize ayon dito.
+- Static platform aliases: ang `PlatPlatform`, `PlatDriver` at `PlatTopo` ay naka-bind sa target system sa compile time, ang business code ay nag-monomorphize batay dito; ang `PlatWake` ay ang wake handle na ibinabalik ng `local_wake`.
 - Hardware na profile: ang `RuntimeBuilder` ay nag-a-derive ng ring depth, wait mode, at blocking pool limit batay sa preset at hardware probe; ang `Runtime::profile` ay umuulit ng aktwal na naka-apply na halaga.
 - Dual-mode na pinto: Ang `Runtime::block_on` ay manu-manong pinagbabago; ang `#[hio::main]` at `#[hio::test]` ay nagpipila ng single-core o symmetric multi-core na pinto sa oras ng pag-compile.
 - Orthogonal na features: network, file, DNS, TLS, HTTP, signal, channel, cross-core mesh ay bawat isa ay naka-gate; ang mga layer na hindi pinapaanda ay hindi pumapasok sa dependency graph.
@@ -47,11 +49,20 @@ Ang `Runtime::new` ay nabubuo gamit ang default na configuration; kung kailangan
 Tinatanggi ng `Runtime`:
 
 - `block_on`: nagpapaandar ng isang future sa kasalukuyang thread, naka-install ang active na driver context habang nasa loob.
-- `spawn` / `spawn_in`: inilalagay ang `!Send` task sa scheduling group ng core na ito, bumababalik ng awaitable na `JoinHandle`.
+- `spawn` / `spawn_in`: inilalagay ang `!Send` na task sa local-core scheduling group, nagbabalik ng awaitable na `JoinHandle`; ang scheduling group at share tuning components ay kinukuha mula sa `hio::rt::tuning`.
 - `spawn_blocking`: ibinibigay ang blocking closure sa lazy-start na working thread pool ng core na ito.
 - `set_group_share` / `group_share`: ayusin ang fair share ng scheduling group.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: bumasa ng driver, capability, profile, at wake handle ng core na ito.
 - `current_driver` / `try_current_driver`: kunin ang driver ng kasalukuyang core sa loob ng runtime.
+
+### Fixed buffer
+
+Ang `hio::fs` ay naglalantad ng registered buffer read/write na naipatupad na ng backend, hindi kailangan ng caller na pangalanan ang `io_uring` type:
+
+- `fixed_buf`: kung ang kasalukuyang driver ay may fixed registered buffer; ang `epoll`, `kqueue` at IOCP ay nagbabalik ng `false`, ang bare metal ay hindi nagbibigay ng set ng facade na ito.
+- `register_buf_li` / `unregister_buf_li`: ini-register ang isang contiguous memory block bilang fixed buffer, hindi dapat i-release o i-reallocate ang memory na ito habang nakarehistro.
+
+Pagkatapos ng registration, ang ordinaryong `read_at` / `write_at` ay awtomatikong gagamit ng `READ_FIXED` / `WRITE_FIXED` kapag ang buong buffer ay nasa loob ng isang registered slot, ang buffer na nasa labas ay magpapatuloy sa normal na path. Ang fixed transfer ay may dala pa ring buffer ownership, kapag na-cancel ang future ay pinapanatili ng driver ang buffer hanggang matapos, kaya hindi kailangan ng extra na raw pointer interface. Ang karaniwang dahilan ng registration failure ay ang locked-memory limit ng kernel, sa pagkakataong ito ang `fixed_buf` ay `true` pa rin, dapat magpasya ang caller batay sa return value ng `register_buf_li` kung patuloy na mag-register. Ang `unregister_buf_li` ay `unsafe`: kailangan munang matapos ang lahat ng fixed transfer bago mag-unregister.
 
 ### Multi-core at Macro Entry
 
@@ -84,7 +95,7 @@ Ang `ProfilePreset` ay may `Balanced`, `Latency`, `Throughput`, at `LowMemory`. 
 
 ### Re-export ng Modyul
 
-Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, at `hio::tty` ay ipinapakita ang mga katumbas na type ng crate ayon sa feature. Ang `hio::time` ay nagbibigay ng `sleep`, `timeout`, at `interval`; ang `hio::topo` ay nagbibigay ng topology detection, available core list, at core binding.
+Ang `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` at `hio::tty` ay naglalantad ng kaukulang crate types batay sa feature. Ang `hio::rt` ay nagbibigay ng `Runtime`, `CoreCtx`, `run_each` at static platform aliases, ang `tuning` submodule nito ay naglalantad ng scheduling group, preemption at core state tuning; ang `hio::r#trait` ay nagbibigay ng `DriverCfg`, `PollMode` at `SetupTier` at iba pang backend contracts. Ang `hio::time` ay nagbibigay ng `sleep`, `timeout` at `interval`; ang `hio::topo` ay nagbibigay ng topology detection, available core list at core binding.
 
 ## Feature Gating
 

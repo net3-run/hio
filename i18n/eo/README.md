@@ -6,17 +6,17 @@ Transplatforma, po-nukla, unufadena, malmemoria asinkrona rulmedio, specife dese
 
 ## Performancaj komparoj
 
-Nativa kompilo sur 11 realaj maŝinoj; komparado sur la samaj maŝinoj kun `tokio`, `smol`, `compio`, `monoio` kaj diversaj kanaloj, vicoj kaj bajt-bufraj bibliotekoj, kovrante Linux (x86_64, aarch64), macOS kaj Windows; entute 103 kompareblaj scenaroj. La geometria meza plirapigfaktoro de ĉiuj scenaroj estas ×1.3 (pli granda ol 1 indikas, ke hio estas pli rapida):
+11 realaj maŝinoj, nacie kompilitaj, kompare kun `tokio`, `smol`, `compio`, `monoio` kaj diversaj kanaloj, vicoj kaj bajtarboj sur la samaj maŝinoj; kovrante Linux (x86_64, aarch64), macOS kaj Windows, kun entute 103 kompareblaj scenaroj. La geaŭria mezana akcelerfaktoro por ĉiuj scenaroj estas ×1.4 (pli granda ol 1 indikas, ke hio estas pli rapida):
 
 | Platformo | N-ro de maŝinoj | Geometria meza plirapigfaktoro |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinkronigaj primitivoj (×6.6), domajnnom-solvado (×4.4), tajmiloj (×3.5), signaloj (×3) kaj taska produktado (×2.7) gajnas; kanaloj (×0.8), malgrandpaĉeta reta eko kaj slot-tabeloj (×0.6) restas malantaŭ; plibonigaj eroj registritaj en [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriaj resumaĵoj, scenaraj komparoj kaj per-maŝinaj detaloj videblaj en [pruhtesto-raporto](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinkronigaj primumoj (×6.6), domanorezolvo (×4.5), tempigiloj (×3.7), signaloj (×3.1) kaj taskodevoj (×2.8) gvidas; kanaloj (×0.9), retoj (×0.9), petaj klientoj (×0.8) kaj slotaj tabeloj (×0.6) estas ankoraŭ malantaŭaj. Plibonigaj eroj estas registrataj en [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Klasifika sumaro, scenara komparo kaj maŝinaj detaloj videblas en [pruvtesta raporto](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kernaj trajtoj
 

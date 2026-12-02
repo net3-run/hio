@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio ၏ အတိအကျသော chaos backend ဖြစ်ပြီး၊ single-core event loop အတွက် ပြန်လည်ထုတ်ယူနိုင်သော fault injection၊ in-memory filesystem နှင့် network၊ အလက်တိုက်ရွှေ့သည့်နာရီ။ ၎င်းသည် completion-based operation များ၏ submit၊ complete၊ cancel နှင့် reclaim ကို တစ်လမ်းတည်းသော test loop ထဲတွင် ထည့်သွင်းထားပြီး၊ zero-copy၊ buffer leasing နှင့် page reclaim လုပ်ငန်းလမ်းကြောင်းများကို လက်တွေ့ kernel မရှိဘဲ ပြန်လည်စမ်းသပ်နိုင်စေသည်။
+hio ၏ deterministic chaos backend - single-core event loop အတွက် reproducible fault injection, pure in-memory file system နှင့် network, manual advance clock ကိုပေးစွမ်းသည်။ completion-based operations ၏ submit, complete, cancel နှင့် reclaim ကို test loop တစ်ခုတည်းထဲတွင် ထားရှိစေပြီး zero-copy, buffer lease နှင့် page reclaim path များကို actual kernel မရှိဘဲ နောက်ထပ်စစ်ဆေးနိုင်သည်။
+
+## Performance benchmark
+
+${ ./bench.md }
 
 ## အဓိကအင်္ဂါရပ်များ
 
 - single-core fault injection: operation အားလုံးသည် တစ် thread တည်း၏ driver တွင် queue ချထားပြီး၊ seed အရ out-of-order completion၊ short transfer၊ managed buffer exhaustion နှင့် late completion များကို ထည့်သွင်းသည်။
 - paged slot table: `PagedSlab` သည် 4KB page တစ်ခုဖြင့် in-flight slot ၆၄ ကို သိမ်းဆည်းနိုင်ပြီး၊ လွတ်နေသော page များကို exponential moving average watermark အရ period-wise reclaim သို့မဟုတ် manual reclaim ပေါ်တွင် release လုပ်သည်။ reclaim တက်လာသောအခါ `gen_floor` တက်ပြီး၊ late completion များသည် reused slot မှိုမထိမည်။
-- နှစ်အဆင့် zero-copy: `tcp_send_zc` သည် `MORE` ပါသော completion ကို အရင်လက်ခံပြီး၊ buffer ၏နောက် kernel က ထိန်းထားသေးကာ၊ `NOTIF` က task ကို ချိန်သတ်ပြီး အတူတူ buffer ကို ပြန်လွှတ်သည်။ task ကို drop လုပ်သည့်အခါ၊ `ManuallyDrop` token သည် ownership ကို slot ထဲတွင် တင်ထားပြီး၊ notification တက်မှ release လုပ်သည်။
-- in-memory backend: `MockFs` သည် directory tree နှင့် file content များကို သိမ်းဆည်းပြီး၊ `MockNet` သည် byte ring ဖြင့် stream endpoint များကို ဆက်သွယ်သည်။ Datagram သည် batch send/recv၊ segmentation offload နှင့် explicit congestion notification bit ကို အသိပေးနိုင်သည်။
+- Two-phase zero-copy - `tcp_send_zc` သည် `MORE` ပါသော completion ပထမဆုံးရရှိသည်၊ buffer သည် kernel ကတွင်ရှိနေဆဲ၊ ထို့နောက် `NOTIF` သည် task ကို wakeup လုပ်ပြီး block တစ်ခုတည်းကို ပြန်လည်အပ်နှံသည်။ task ကို drop ဖြစ်သောအခါ၊ `hio_slab::RawGuard` token သည် ownership ကို slot တွင်ထားရှိပြီး၊ notification ရောက်မှ release လုပ်သည်။
+- Capability alignment - `cap()` သည် actually implemented capabilities တို့ကိုသာ declare လုပ်သည်၊ in-memory network တွင် kernel TLS descriptor မရှိသဖြင့် `ktls` သည် false ဖြစ်သည်။
+- Pure in-memory backend - `MockFs` သည် directory tree နှင့် file content များကိုသိမ်းသွားသည်၊ `MockNet` သည် byte ring ဖြင့် stream endpoints များကို connect လုပ်သည်၊ datagram သည် batch send/receive, segmentation offload, connected send (`udp_send_connected`/`try_send_connected`), TTL နှင့် explicit congestion notification bit များကို support လုပ်သည်။
 - မီမိုရီအခြေခံ ဆီဂနယ်ဖြည့်တင်းခြင်း: `SignalState` သည် slot free list ဖြင့် `MockSignal` စောင့်ကြပ်ခြင်းကို ထိန်းသိမ်းပြီး၊ `inject_signal` နှင့် `inject_signal_err` မှာ ဆီဂနယ်ဘစ်မေးပုံအရ latch လက်ခံခြင်းနှင့် fault ကို ပေးပြီး၊ ဆက်တိုက် `await` အကြားတွင် event မပျောက်ဘဲ၊ syscall နှင့် atomic instruction မလိုအပ်ပါ။
 - အလက်တိုက်နာရီ: `MockClock` သည် OS နာရီကို မဖတ်ဘဲ၊ test loop အရ step တိုင်းအလိုက် တက်သွားပြီး၊ step တစ်ခုချင်းစီ ၁ millisecond တိုးသည်။
 - seed ပြန်လည်ထုတ်ယူနိုင်: တူသော `ChaosCfg` seed မှ တူသော fault sequence ကို ထုတ်ယူပြီး၊ counter နှင့် slot page change များကို step-by-step compare လုပ်နိုင်သည်။
@@ -19,23 +22,22 @@ hio ၏ အတိအကျသော chaos backend ဖြစ်ပြီး၊ si
 | ဖိုင်                    | အကြောင်းအရာ                                                                             |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | module export၊ ဖွင့်ထားသော interface များအားလုံး package root ထဲမှ import လုပ်သည်။      |
-| `src/chaos.rs`           | `ChaosCfg`၊ `ChaosStat`၊ `MOCK_ENOBUFS_MSG`၊ `is_enobufs` နှင့် random stream။          |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` နှင့် random flow။                              |
 | `src/clock.rs`           | `MockClock` နှင့် millisecond တစ်ခုချင်း၏ nanosecond constant။                          |
 | `src/wake.rs`            | `MockWake`၊ thread-local wake registration နှင့် driver number။                         |
 | `src/signal.rs`          | `SignalState`၊ `MockSignal` နှင့် ဆီဂနယ် slot free list။                                |
 | `src/topo.rs`            | `MockTopo` နှင့် fixed 12-processor layout။                                             |
 | `src/fs.rs`              | `MockFs` in-memory directory tree နှင့် `MockFile` handle။                              |
 | `src/net.rs`             | `MockNet`၊ `MockBufPool`၊ `MockManagedBuf`၊ `MockSock` နှင့် `MockUnboundSock`။         |
-| `src/driver.rs`          | `MockDriver`၊ `MockPlatform`၊ operation queue နှင့် diverse async task များ။            |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, operation queue နှင့် diverse async tasks။                        |
 | `examples/mock_chaos.rs` | full demo: topology၊ zero-copy၊ cancel၊ file၊ buffer leasing၊ page reclaim နှင့် clock။ |
 
 ## အသုံးပြုမှုနှင့် interface
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Single-threaded မှ deterministic chaos backend ကို drive လုပ်သည်။ Mock topology ကို probe လုပ်ပြီး two-phase zero-copy send ဖြင့်၊
+//! kernel က buffer ကို holding ဖြစ်နေချိန်တွင် future ကို cancel လုပ်ပြီး mock file ကို mock socket သို့ stream ပို့မည်၊
+//! managed receive buffer ကို lease လုပ်ပြီး 4KB slot page ကို shrink လုပ်မည်။
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Reproducible fault flow ၏ seed။
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Zero-copy demo ၏ payload။
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Mock file သို့ write လုပ်မည့် payload။
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Managed receive သို့ ပို့မည့် payload။
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Simulated millisecond တစ်ခုတွင် nanoseconds။
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Page shrink demo တွင် submit လုပ်မည့် slot count - 4KB page (၂) ကျော်သည်။
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Loop steps အကြားတွင် `fut` ကို poll လုပ်ပြီး complete ဖြစ်သည်ထိ။
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// CPU (၁၂), node (၂) topology နှင့် core placement တစ်ကြိမ်ကို print လုပ်မည်။
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Two-phase zero-copy send ကို execute လုပ်ပြီး buffer တစ်ခုတည်းကို ပြန်လည်အပ်နှံမည်။
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Phase 1 - kernel သည် `MORE` ကို deliver လုပ်ပြီး buffer ကို retain လုပ်သည်။
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Phase 2 - `NOTIF` သည် future ကို wakeup လုပ်ပြီး buffer တစ်ခုတည်းကို ပြန်လည်အပ်နှံသည်။
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Kernel က buffer ကို holding ဖြစ်နေချိန်တွင် zero-copy future ကို drop လုပ်မည်။
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future သည် ပျောက်ကုန်သော်လည်း slot သည် buffer ကို retain ဖြစ်နေဆဲ။
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Mock file သို့ write လုပ်ပြီး space ကို reserve လုပ်ကာ mock socket သို့ stream ပို့မည်။
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Managed receive buffer ကို lease လုပ်ပြီး injected exhaustion ကို tolerate လုပ်မည်။
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Slot pages တစုံကို fill လုပ်ပြီး free page များကို allocator သို့ ပြန်လည်အပ်နှံမည်။
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  /// Reclaimed page ၏ late completion ကို arrive ဖြစ်ပြီး drop ခဲ့သည်ထိ wait လုပ်မည်။
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Clock (၂) ကို read လုပ်ပြီး driver time ကို manual advance လုပ်မည်။
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Chaos engine ကို collect လုပ်ထားသော counters များကို print လုပ်မည်။
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-ရunnable full demo သည် [examples/mock_chaos.rs](../../examples/mock_chaos.rs) တွင် ပြသထားသည်။
+Full runnable demo သည် [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) တွင် ရှိသည်။
 
 ## Interface
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: counter snapshot ကို ရယူသည်။
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: in-flight slot count၊ 4KB page count၊ generation floor နှင့် cumulative reclaimed page count။
 - `tcp_pair` / `uds_pair`: connected stream endpoint pair တစ်ခုကို create လုပ်သည်။
-- `set_direct_supported`: bufferless open ကို accept သမည်ကို ရွေးချယ်သည်။
+- `set_direct_io` - unbuffered open ကို accept လုပ်မည်/မလုပ်မည်ကို choose လုပ်သည်။
 - `take_wake_cnt` / `take_wake_record`: local wake record ကို ဖတ်ပြီး ချေလိုက်သည်။ နောက်စာသည် နောက်ဆုံး owner thread မှ `wake_from_core` ဖြင့် register ချထားသော source core ကိုလည်း ပြန်အမ်းသည်။
 - `Clock` ကို implement လုပ်သည်: `now_ns` သည် mock clock သို့ ဖေ့စ်ပို့သည်။
-- `IoDriver` ကို implement လုပ်သည်: `flush_submit` သည် pending queue ကို move လုပ်ပြီး၊ `submit_wait` သည် တစ် step ရွှေ့သည်၊ `reclaim_idle` သည် idle page များကို 즉시 reclaim လုပ်ပြီး၊ `local_wake` သည် loop ဤ loop ကို pointing သော wake handle ကို ပြန်အမ်းသည်။
+- `IoDriver` ကို implement လုပ်သည် - `flush_submit` သည် staging queue ကို move လုပ်သည်၊ `submit_wait` သည် virtual step တစ်ခုကိုသာ advance လုပ်ပြီး `timeout` ကို ignore လုပ်သည်၊ `reclaim_idle` သည် idle page များကို immediate reclaim လုပ်သည်၊ `local_wake` သည် current loop သို့ point လုပ်ထားသော wake handle ကို return လုပ်သည်။ mock သည် real thread ကို park မလုပ် - network နှင့် file state များသည် owner thread ကိုပါဝင်ပြီး၊ two steps အကြားတွင် operations ကို complete လုပ်နိုင်သော external source မရှိ။ Remote wakeup သည် owner thread ကို `unpark` လုပ်ရုံဖြစ်ပြီး၊ observe လုပ်ရန် actual park လုပ်ရမည်။ Real blocking သည် determinism ကိုပျက်စေပြီး Miri ကို check မရစေသောကြောင့်၊ waiting semantics သည် caller က complete လုပ်ပြီး advance လုပ်ရန် poll လုပ်ရမည် - kernel `submit_wait` ၏ blocking semantics အတိုင်း မကွယ်ချက်ဖြင့် နားလည်ရ။
 - `NetDriver`၊ `TcpDriver`၊ `UdpDriver`၊ `UdsDriver`၊ `SendFileDriver` နှင့် `FsDriver` ကိုလည်း implement လုပ်ပြီး၊ file နှင့် socket request များကို တူသော in-flight list ထဲတွင် queue ချသည်။
 
 ### Chaos config နှင့် counters
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: high-intensity config၊ reorder 40%၊ short transfer 35%၊ short transfer cap 64 byte၊ exhaustion 15%၊ notification delay 3 tick၊ late 30%၊ 16 tick တိုင်း reclaim။
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: field တစ်ခုချင်းစီကို overwrite လုပ်သည်။
 
-`ChaosStat` သည် counters များကို သိမ်းဆည်းသည်: `submit_cnt` submit count၊ `complete_cnt` complete count၊ `reorder_cnt` reorder count၊ `short_io_cnt` short transfer count၊ `enobufs_cnt` exhaustion count (pool exhaustion နှင့် injected exhaustion များလုံး ပါဝင်)၊ `zc_more_cnt` `MORE` ပါသော first completion count၊ `zc_notif_cnt` notification completion count၊ `cancel_cnt` in-flight task drop count၊ `orphan_drop_cnt` released orphan slot count (completion တွင် released orphan slot များ နှင့် destructor တွင် unreclaimed endpoint များလုံး ပါဝင်)၊ `stale_cqe_injected_cnt` injected late completion count၊ `stale_cqe_ignored_cnt` dropped late completion count၊ `reclaim_page_cnt` reclaimed page count။
+`ChaosStat` သည် counters များကို store လုပ်သည် - `submit_cnt` submit count၊ `complete_cnt` complete count၊ `reorder_cnt` out-of-order count၊ `short_io_cnt` short transfer count၊ `enobufs_cnt` exhaustion count (pool exhaustion နှင့် injected exhaustion နှစ်ခုလုံး include)，`zc_more_cnt` `MORE` ပါသော initial completion count၊ `zc_notif_cnt` notification completion count၊ `cancel_cnt` in-flight task များ drop ခဲ့သည့် count၊ `orphan_drop_cnt` released orphan slot count (completion တွင် release လုပ်သော orphan slot နှင့် arbitrary thread ဖြစ်သော destructor တွင် release လုပ်သော unadopted endpoints များ include)，`stale_cqe_injected_cnt` injected late completion count၊ `stale_cqe_ignored_cnt` dropped late completion count၊ `reclaim_page_cnt` reclaimed page count။
 
-`MOCK_ENOBUFS_MSG` သည် injected exhaustion တွင် ပါဝင်သော error message ဖြစ်ပြီး၊ `is_enobufs` သည် error သည် injection ပါဝင်ကြောင်း ဆုံးဖြတ်သည်၊ condition သည် `OutOfMemory` ဖြစ်ပြီး message တွင် `ENOBUFS` ပါဝင်သောအခါ။
+`is_enobufs` သည် error ကို injected exhaustion ဖြစ်/မဖြစ်ကို determine လုပ်သည် - classification သည် `OutOfMemory` ဖြစ်ပြီး system code သည် injected marker `105` နှင့် match လုပ်သည်။ Error value သည် zero allocation ဖြစ်ပြီး pool exhaustion နှင့် injected exhaustion တို့က error တစ်ခုတည်းကို return လုပ်သည်။
 
 ### Topology
 
@@ -429,7 +431,7 @@ fn main() {
 - Directory operations cover create၊ recursive create၊ file delete၊ empty directory delete၊ rename၊ directory sync နှင့် listing။ root directory ကို delete သို့ rename မလုပ်နိုင်၊ rename တွင် directory ကို ကိုယ်ပိုင် subtree ထဲသို့ move မလုပ်နိုင်။
 - Path သည် valid UTF-8 မဟုတ်ခြင်း၊ address space overflow၊ directory non-empty စသည့် cases များသည် corresponding `io::ErrorKind` သို့ map လုပ်သည်။
 
-`FsDriver` ၏ associated type `File` သည် `MockFile` ဖြစ်ပြီး၊ methods များတွင် `direct_supported`၊ `file_open`၊ `file_read_at`၊ `file_write_at`၊ `file_sync`၊ `file_set_len`၊ `file_alloc`၊ `file_advise`၊ `file_stat`၊ `file_close`၊ `fs_stat`၊ `fs_mkdir`၊ `fs_mkdir_all`၊ `fs_unlink`၊ `fs_rmdir`၊ `fs_rename`၊ `fs_sync_dir` နှင့် `fs_read_dir` ပါဝင်သည်။
+`FsDriver` ၏ associated type `File` သည် `MockFile` ဖြစ်ပြီး၊ methods များတွင် `file_open`，`file_read_at`，`file_write_at`，`file_sync`，`file_set_len`，`file_alloc`，`file_advise`，`file_stat`၊ `file_close` နှင့် `fs_stat`，`fs_mkdir`，`fs_mkdir_all`，`fs_unlink`၊ `fs_rmdir`၊ `fs_rename`၊ `fs_sync_dir`၊ `fs_read_dir` များ ပါဝင်သည်။
 
 `SendFileDriver` ၏ `send_file_raw` သည် mock file မှ specified range ကို read လုပ်ပြီး stream endpoint သို့ write လုပ်ကာ၊ actual byte count ကို ပြန်အမ်းသည်။
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` သည် `NetDriver::buf_pool_new` ဖြင့် create လုပ်ပြီး၊ fixed count ၏ zero-initialized chunk များကို သိမ်းဆည်းသည်။
 
 - `total_cap` / `buf_len` / `free_cnt`: chunk total count၊ chunk တစ်ခု၏ byte count နှင့် current free count။
-- Chunk acquisition failure သည် `ENOBUFS` ကို report လုပ်ပြီး၊ injected exhaustion လည်း same error သို့ ရောက်သည်။
+- Block allocation fail ဖြစ်ပါက `ENOBUFS` ဖြစ်ပြီး၊ injected exhaustion တို့သည် error တစ်ခုတည်းသို့ ရောက်သည်။ `buf_acquire` နှင့် managed receive path များအားလုံးသည် injected counter တစ်ခုတည်းကို share လုပ်သောကြောင့် UDP managed receive ၏ pool exhaustion သည် mock တွင်လည်း visible ဖြစ်သည်။
 - `MockManagedBuf` သည် leased chunk ဖြစ်သည်: `as_slice` သည် initialized prefix ကို ပေးပြီး၊ `cap` သည် chunk full capacity ကို ပေးကာ၊ `Deref`၊ `AsRef`၊ `Debug`၊ `IoBuf`၊ `IoBufMut` နှင့် `SetLen` ကို implement လုပ်သည်။ destructor တွင် chunk ကို pool သို့ ပြန်လွှတ်သည်။
 
-`MockSock` သည် driver တွင် register ချထားသော socket handle ဖြစ်သည်။ `MockUnboundSock` သည် driver မှ open လုပ်ထားသော်လည်း event loop သို့ မပေးသေးသော handle ဖြစ်သည်။ `sock_adopt` သည် driver နှင့် owner thread ကို verify လုပ်ပြီး၊ foreign handle သည် `Unsupported` ကို report လုပ်သည်။ Accepted သော်လည်း unadopted handle များသည် owner thread destructor တွင် register ချပြီး၊ driver next step တွင် endpoint ကို release လုပ်သည်။
+`MockSock` သည် driver တွင် registered ဖြစ်နေသော socket handle ဖြစ်သည်။ `MockUnboundSock` သည် driver ကို open လုပ်ပြီး event loop သို့ handover မလုပ်သေးသော handle ဖြစ်သည်။ `sock_adopt` သည် driver နှင့် owner thread ကို verify လုပ်ပြီး၊ foreign handle သည် `Unsupported` ဖြစ်သည်။ Accepted သို့သော် unadopted handle သည် current thread ဖြစ်ဖြစ်၊ other thread ဖြစ်ဖြစ် destructor တွင် release ခဲ့လျှင် endpoint ID ကို driver ၏ shared release queue သို့ write လုပ်ပြီး driver ၏ next step တွင် release လုပ်သည် - `UnboundSock` ၏ `Send` နှင့် linear ownership contract နှင့် match လုပ်သည်။
 
 `NetDriver` ၏ methods များတွင် `sock_open`၊ `sock_adopt`၊ `sock_from_std_tcp`၊ `sock_from_std_udp`၊ `buf_pool_new` နှင့် `sock_close` ပါဝင်ပြီး၊ standard library socket မှ adopt လုပ်သော method နှစ်ခုလုံး `Unsupported` ကို ပြန်အမ်းသည်။
 
 `TcpDriver` သည် `tcp_bind`၊ `tcp_listen`၊ `tcp_local_addr`၊ `tcp_peer_addr`၊ `tcp_set_nodelay`၊ `tcp_accept_unbound`၊ `tcp_connect`၊ `tcp_connect_with`၊ `tcp_recv`၊ `tcp_recv_managed`၊ `tcp_recv_vec`၊ `tcp_send`၊ `tcp_send_zc`၊ `tcp_send_vec` နှင့် `tcp_shutdown` ကို cover လုပ်သည်။ `tcp_connect_with` သည် connect ပြီး buffer send လုပ်သည်။
 
-`UdpDriver` သည် `udp_bind`၊ `udp_connect`၊ `udp_local_addr`၊ `set_gro`၊ `gso_max_seg`၊ `set_tos_ecn`၊ `udp_recv_from`၊ `udp_send_to`၊ `udp_recv_batch`၊ `udp_send_batch` နှင့် `udp_send_gso` ကို cover လုပ်ပြီး၊ non-blocking `try_recv_from`၊ `try_send_to`၊ `try_recv_batch`၊ `try_send_batch` နှင့် `try_send_gso` လည်းရှိသည်။ default segmentation payload သည် 1472 byte ဖြစ်ပြီး၊ datagram ephemeral port များသည် 50000 မှ အစဖြစ်သည်။
+`UdpDriver` သည် `udp_bind`，`udp_connect`，`udp_local_addr`，`set_gro`，`gso_max_seg`，`set_tos_ecn`，`set_ttl`，`udp_recv_from`，`udp_recv_meta_from`，`udp_recv_batch`，`udp_send_to`，`udp_send_connected`，`udp_send_batch` နှင့် `udp_send_gso` ကို override လုပ်ပြီး၊ non-blocking `try_recv_from`，`try_send_to`，`try_send_connected`၊ `try_recv_batch`，`try_send_batch` နှင့် `try_send_gso` တို့လည်း ပါဝင်သည်။ `udp_recv_meta_from` နှင့် batch paths သည် metadata တစ်ခုတည်းကို report လုပ်သည် - `len` သည် receive buffer capacity ကို မကျော်ဘဲ၊ `truncated` သည် datagram ကို truncation ခဲ့ကြောင်း mark လုပ်ပြီး၊ segment size နှင့် ECN bit များကို as-is retain လုပ်သည်။ Default `udp_recv_managed_from` သည် `buf_acquire` ဖြင့် block ကို allocate လုပ်ပြီး၊ other managed allocation တို့နှင့် exhaustion injection ကို share လုပ်သည်။ Default segment payload သည် 1472 bytes ဖြစ်ပြီး၊ datagram temporary port များသည် 50000 ကစာ၍ assign လုပ်သည်။
 
 `UdsDriver` သည် `uds_bind`၊ `uds_listen`၊ `uds_accept_unbound`၊ `uds_connect`၊ `uds_recv`၊ `uds_send` နှင့် `uds_shutdown` ကို cover လုပ်သည်။ path listening table သည် same path ကို တစ်ကြိမ်သာ bind လုပ်နိုင်စေပြီး၊ local address သည် unspecified address ဖြင့် ပြမည်။
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` နှင့် `ExtChaosStat`: အသီးအသီး directory watch overflow (`watch_overflow_pct`)၊ ပုံစန်မမှန်စီဆက်ခြင်း (`watch_reorder_pct`)၊ byte lock conflict (`lock_conflict_pct`)၊ UDS handle quota cap (`handle_quota_cap`) နှင့် control message truncation (`cmsg_trunc_pct`) ကို ဖြည့်တင်းသည်။
 - ချုံ့ခတ် coverage: `WatchDriver`၊ `MountWatchDriver`၊ `FsExtDriver` (inode၊ hard link၊ soft link၊ range lock၊ timestamp နှင့် vector read/write)၊ `FsBulkDirDriver`၊ `NetExtDriver`၊ `UdsHandlePassDriver`၊ `ShmDriver`၊ `ProcSpawnDriver` နှင့် `TtyDriver`၊ အားလုံး single-core syscall မရှိသောနှင့် Miri strict check နှင့် လိုက်လျောပါ။
+
+## Performance benchmark details
+
+${ ./bench/detail.md }

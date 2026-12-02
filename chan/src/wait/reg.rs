@@ -84,14 +84,15 @@ pub trait WaitReg: Send + Sync + Default {
 
   /// Whether this end uses the SC wake protocol (fixed at channel construction).
   ///
-  /// SC mode pairs `hio_queue::barrier::sc_fence` on both sides: the hot producer
+  /// SC mode pairs `hio_queue::barrier::sc_edge` on both sides: the hot producer
   /// fences between publishing the item and probing this registry, and the cold
   /// async waiter fences between publishing its registration and rechecking the
   /// queue. This costs a few hardware-fence cycles per message instead of the
   /// asymmetric protocol's process-wide `membarrier` / `FlushProcessWriteBuffers`
-  /// flush on the waiter side, which every async park would otherwise pay.
-  /// Blocking endpoints keep the asymmetric protocol. `set_sc` runs only on a
-  /// fresh channel before any handle is shared.
+  /// flush on the waiter side, which every async park would otherwise pay, and
+  /// it costs nothing at all on targets that order a release store before a
+  /// later acquire load. Blocking endpoints keep the asymmetric protocol.
+  /// `set_sc` runs only on a fresh channel before any handle is shared.
   fn sc(&self) -> bool;
 
   /// Selects the wake protocol of a fresh, uniquely owned registry.
@@ -116,7 +117,7 @@ pub trait WaitReg: Send + Sync + Default {
   #[inline]
   fn wake_fence(&self) {
     if self.sc() && !self.local() {
-      barrier::sc_fence();
+      barrier::sc_edge();
     }
   }
 
@@ -132,7 +133,7 @@ pub trait WaitReg: Send + Sync + Default {
       return;
     }
     if self.sc() {
-      barrier::sc_fence();
+      barrier::sc_edge();
     } else {
       barrier::heavy_barrier();
     }
@@ -159,6 +160,15 @@ pub trait WaitReg: Send + Sync + Default {
       self.wake_one()
     } else {
       None
+    }
+  }
+
+  /// Runs the wake fence, checks for waiters once, and wakes up to `cnt` if present.
+  #[inline]
+  fn try_wake_many(&self, cnt: usize) {
+    self.wake_fence();
+    if self.has_waiter() {
+      self.wake_many(cnt);
     }
   }
 

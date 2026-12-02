@@ -1,6 +1,8 @@
 # hio
 
-Asynchronní runtime s jedním threadem na jádro – fasádová vrstva. Aplikace závisí pouze na tomto jednom crate, backend platformy je staticky vybrán v čase kompilace: Linux používá io_uring nebo epoll, macOS používá kqueue, Windows používá IOCP, bare-metal používá completion ring poskytovaný deskou.
+Fasáda asynchronního runtime s jedním vláknem na jádro. Aplikace závisí pouze na tomto jediném crate, platformní backend se staticky volí při kompilaci: Linux používá io_uring nebo epoll, macOS kqueue, Windows IOCP, holý kov používá completion ring poskytnutý deskou.
+
+Název balíčku i knihovny je `hio`. Propojovací symboly, jako skupiny plánování, značky druhů kanálů a konverze kTLS, jsou označeny jako `#[doc(hidden)]`; backendové kontrakty jako `DriverCfg`, `PollMode` se nyní vystavují prostřednictvím `hio::r#trait`, veřejné rozhraní se řídí následujícími moduly.
 
 Vrstvy se povolují podle potřeby: síť (TCP/UDP/UDS), soubory, DNS, TLS, HTTP klient, signály, časovače, napříč jádry plánování a kanály. Neexistuje globální work stealing ani sdílený stav napříč jádry; každé jádro vlastní svůj ovladač, pool bufferů a frontu úloh, spolupráce napříč jádry probíhá pouze prostřednictvím zpráv a probuzení.
 
@@ -8,7 +10,7 @@ Vrstvy se povolují podle potřeby: síť (TCP/UDP/UDS), soubory, DNS, TLS, HTTP
 
 - Jedna závislost: aplikace píše pouze `use hio::...`, backend a doménové balíčky se staticky sestavují pomocí feature, volba platformy se neprovádí při každém volání.
 - Exkluzivita per-core: jeden `Runtime` řídí jedno jádro, úlohy nevyžadují `Send`, ovladač, pool bufferů a fronty nepřekračují hranici threadů.
-- Statické platformní aliasy: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` se v čase kompilace vážou na cílový systém, business kód se podle toho monomorfizuje.
+- Statické platformní aliasy: `PlatPlatform`, `PlatDriver` a `PlatTopo` se vážou k cílovému systému v době kompilace, aplikační kód se na jejich základě monomorfizuje; `PlatWake` je handle probuzení vrácený funkcí `local_wake`.
 - Hrdwarové profily: `RuntimeBuilder` podle preset a hardwarové detekce odvozuje hloubku ring, způsob čekání a horní limit blokovacího poolu, `Runtime::profile` hlásí skutečně platné hodnoty.
 - Dvojí vstup: `Runtime::block_on` pro ruční ovládání, `#[hio::main]` a `#[hio::test]` sestaví v době kompilace vstup pro single-core nebo symetrický multicore.
 - Ortogonální features: síť, soubory, DNS, TLS, HTTP, signály, kanály, napříč jádry mesh – každá vrstva je samostatně gateována, nepovolené vrstvy se nedostanou do grafu závislostí.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` poskytuje:
 
 - `block_on`: řídí jeden future na aktuálním threadu, během vstupu nainstaluje aktivní ovladačový kontext.
-- `spawn` / `spawn_in`: zařadí `!Send` úlohu do plánovací skupiny tohoto jádra a vrátí čekací `JoinHandle`.
+- `spawn` / `spawn_in`: zařadí úlohy `!Send` do skupiny plánování tohoto jádra a vrátí čekatelný `JoinHandle`; skupiny plánování a tuningové prvky podílů se odebírají z `hio::rt::tuning`.
 - `spawn_blocking`: předá blokovací closure lazy-start worker thread poolu tohoto jádra.
 - `set_group_share` / `group_share`: úprava férového podílu plánovací skupiny.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: čtení ovladače, schopností, profilu a wake handle tohoto jádra.
 - `current_driver` / `try_current_driver`: vnitřní retrieval ovladače aktuálního jádra v runtime.
+
+### Pevné buffery
+
+`hio::fs` vystavuje čtení a zápis registrovaných bufferů, které backend již implementuje; volající nemusí pojmenovávat typy `io_uring`:
+
+- `fixed_buf`: zda aktuální ovladač používá pevně registrované buffery; `epoll`, `kqueue` a IOCP vracejí `false`, holý kov tuto skupinu fasád neposkytuje.
+- `register_buf_li` / `unregister_buf_li`: zaregistruje souvislou oblast paměti jako pevný buffer; po dobu registrace se tato paměť nesmí uvolnit ani realokovat.
+
+Po registraci se běžné `read_at` / `write_at` automaticky přepnou na `READ_FIXED` / `WRITE_FIXED`, pokud buffer jako celek spadá do některého registrovaného slotu; buffery, které do něj nespadají, pokračují běžnou cestou. Pevné přenosy stále nesou vlastnictví bufferu; při zrušení future ovladač buffer podrží až do dokončení, proto není potřeba další rozhraní s holými ukazateli. Častou příčinou selhání registrace je limit uzamčené paměti jádra; v tomto případě je `fixed_buf` stále `true` a volající má podle návratové hodnoty `register_buf_li` rozhodnout, zda pokračovat v registraci. `unregister_buf_li` je `unsafe`: odregistrovat lze teprve po dokončení všech pevných přenosů.
 
 ### Multi-core a makrové vstupy
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Reexporty modulů
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` exponují typy odpovídajících crate podle feature. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje detekci topologie, seznam dostupných jader a vazbu na jádro.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` a `hio::tty` vystavují podle feature typy odpovídajícího crate. `hio::rt` poskytuje `Runtime`, `CoreCtx`, `run_each` a statické platformní aliasy, jeho podmodul `tuning` vystavuje ladění skupin plánování, preempce a stavu jádra; `hio::r#trait` poskytuje backendové kontrakty jako `DriverCfg`, `PollMode` a `SetupTier`. `hio::time` poskytuje `sleep`, `timeout` a `interval`; `hio::topo` poskytuje průzkum topologie, seznam dostupných jader a pinování jader.
 
 ## Gateování features
 

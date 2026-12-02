@@ -14,6 +14,10 @@ Možnosti otvorenia sú viazané na konkrétny driver a vracajú priamo `File`. 
 
 Každý parameter cesty má vlastný životný cyklus. Lokálne cesty s krátkym životným cyklom možno priamo predať ktorejkoľvek operácii bez nutnosti predĺžovať požičanie drivera.
 
+## Hodnotenie výkonu
+
+${ ./bench.md }
+
 ## Kľúčové vlastnosti
 
 - Driver je kontext: `OpenOpt::new(driver)` si driver zapamätá, `open` vracia priamo `File`; `File` súčasne implementuje `AsyncReadAtRent`, `AsyncWriteAtRent` aj `AsDriverFile` – čítanie podľa offsetu neposúva kurzor, viac čitateľov môže zdieľať ten istý úchyt.
@@ -179,3 +183,7 @@ Pre nebufrové súbory používajte `DirectBufWriter`: poolovaný zapisovateľ p
 ### Voľné operácie
 
 `read` načíta celý súbor, `write` prepíše celý súbor, `metadata` prečíta metadáta cesty; `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` a `read_dir` zodpovedajú adresárovým operáciám s rovnakým menom; `list_file_li` vráti len názvy bežných súborov v adresári.
+
+## Podrobnosti hodnotenia výkonu
+
+${ ./bench/detail.md }

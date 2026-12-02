@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Платформаи хаоси муайянкорандаи hio, ки барои даври воқеаҳои яккерона ҷорӣ кардани такроршавандаи хатогиҳо, системаи файлҳои хоми хотира ва шабака, ҳамчунин соати дастӣ пешраванда пешниҳод мекунад. Он тақдим, анҷом, бекоркунӣ ва эҳёи амалиётҳои анҷомёбандаро дар як даври озмоиш ҷамъ меорад, то роҳҳои бидуни нусхабардорӣ, иҷораи баферҳо ва эҳёи саҳифаҳоро бидуни ядрои воқеӣ бориҳо санҷида шавад.
+Қисми пуштии хаоси мушаххаси hio, ки барои ҳалқаи ҳодисаҳои ядрояк воридкунии хатогиҳои такроршаванда, системаи хомотилолии файлҳо ва шабака, ҳамчунин соати пешбурди дастӣ пеш мекунад. Он супоридан, анҷом, бекор кардан ва баргардонидани амалҳои анҷомёбшударо дар як ҳалқаи санҷиш ҷамъ меорад, то роҳҳои нул-копӣ, боздоштани буфер ва баргардонидани саҳифаҳо бе ядрои воқеӣ бориҳо санҷида шаванд.
+
+## Арзёбии хусусиятҳо
+
+${ ./bench.md }
 
 ## Хусусиятҳои асосӣ
 
 - Парокандаи хатогиҳои яккерона: ҳамаи амалиётҳо дар хоби якгона навбат мегиранд, бо сид парокандашавии натиҷаҳо бо тартиби тағйирёфта, интиқоли кӯтоҳ, пойдокунии бафери идораишуда ва анҷоми деррасида.
 - Ҷадвали слотҳои пағаҳӣ: `PagedSlab` дар ҳар саҳифаи 4KB то 64 слоти дарроҳро нигоҳ медорад; саҳифаҳои пурра холӣ бо миёнаи экспонентии ҳаракаткунанда дар ҳангоми эҳёи давриӣ ё дастӣ озод мешаванд; эҳё `gen_floor`-ро баланд мекунад ва анҷоми деррасида ба слотҳои такрорӣ афтода нахоҳад.
-- Нул-нусхабардории ду марҳила: `tcp_send_zc` аввал натиҷа бо `MORE` мегирад, бафер ҳанӯҳ аз ҷониби ядро нигоҳ дошта мешавад, баъд `NOTIF` вазифаро убуд мекунад ва ҳамон қуттро бармегардонад; вақте вазифа пароканда мешавад, токени `ManuallyDrop` ҳуқуқи дороиро дар слот нигоҳ медорад ва танҳо ҳангоми расидани иттилоъ озод мешавад.
-- Платформаи хоми хотира: `MockFs` дарахти директорияҳо ва мундариҷаи файлҳоро нигоҳ медорад, `MockNet` нуқтаҳои ҷараёнро бо ҳалқаи байтӣ пайваст мекунад, пакидаҳо дархости бастаи хондан/навиштан, боркашӣ бо қисмҳо ва битҳои иттилооти пуршавиро дастгирӣ мекунанд.
+- Нул-копии ду марҳилавӣ: `tcp_send_zc` аввал анҷом бо `MORE` мегирад, буфер ҳанӯз аз ҷониби ядро дорӣ мешавад, сипас `NOTIF` вазифаро боноқилид мекунад ва ҳамон қаторро бармегардонад; вақте вазифа партофта шавад, токени `hio_slab::RawGuard` дороӣро дар ҷойгошӣ нигоҳ медорад ва танҳо бо расидани огомӣ озод мешавад.
+- Мувофиқати қобилиятҳо: `cap()` танҳо қобилиятҳои амалии воқеиро эълон мекунад; шабакаи хомотилолӣ тавифи TLS-и ядро надорад, бинобар ин `ktls` солост.
+- Қисми пуштии хомотилолӣ: `MockFs` дарахти маҷмӯаҳо ва муҳтавои файлҳоро нигоҳ медорад, `MockNet` ноқилҳои ҷорӣро бо ҳалқаи байт пайваст мекунад; бақалҳо қабул ва фиристониши ҷамъбастшударо, борбардории тақсимшударо, фиристониши пайвастишударо (`udp_send_connected`/`try_send_connected`), TTL ва бити огоҳии дастрасии мушаххасро дастгирӣ мекунанд.
 - Инҷоракунии сигналҳо дар хотира: `SignalState` бо рӯйхати озоди слотҳо назорати `MockSignal`-ро нигоҳ медорад, `inject_signal` ва `inject_signal_err` мувофиқи нақши сигналӣ интиқоли қатъӣ ва хатогиҳоро иҷро мекунанд; байни `await`-ҳои пайдарпай ҳодисаҳо аз даст намеравад, бидуни даъои системавӣ ва фармонҳои атомӣ.
 - Соати дастӣ: `MockClock` вақти операциониро хонда намекунад, аз ҷониби даври озмоиш қадам-қадам пеш мерасад, ҳар қадам 1 миллисонияи мунтазам меафтад.
 - Такроршавандагии сид: сиди якхелаи `ChaosCfg` ҳамон зери парокандагиро мебарорад, ҳисобкунандаҳо ва тағйироти слотҳои пағаҳӣ метавонанд рақам ба рақам муқояса шаванд.
@@ -19,23 +22,22 @@
 | Файл                     | Мундариҷа                                                                                        |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Экспорти модулҳо, ҳамаи сатҳи ошкори ҷамъ аз решаи пайкаст ворид мешавад.                        |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ва зери тасодуфӣ.                      |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` ва ҷараёни тасодуфӣ.                              |
 | `src/clock.rs`           | `MockClock` ва доимии наносекунди ҳар миллисония.                                                |
 | `src/wake.rs`            | `MockWake`, сабти убудонии маҳалли-хобӣ ва рақами ҳаракатдиҳанда.                                |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ва рӯйхати озоди слотҳои сигналӣ.                                |
 | `src/topo.rs`            | `MockTopo` ва сохтори 12 коркарди мустаҳкам.                                                     |
 | `src/fs.rs`              | `MockFs` дарахти хоми хотира ва мӯҳри `MockFile`.                                                |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ва `MockUnboundSock`.                     |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, наворҳои амалиёт ва гунаҳои вазифаҳои асинхронӣ.                   |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, қуттии амалҳо ва гунаҳои вазифаҳои ғайриҳамкор.                        |
 | `examples/mock_chaos.rs` | Намоиши пурра: тополотӣ, нул-нусхабардорӣ, бекоркунӣ, файлҳо, иҷораи бафер, эҳёи саҳифа ва соат. |
 
 ## Истифода ва сатҳи ҷамъ
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Қисми пуштии хаоси мушаххасро дар як рӯйдод пеш мебарад: ошкор кардани топологияи моҳоятӣ, фиристониши нул-копии ду марҳилавӣ,
+//! бекор кардани future ҳангоми дорӣ доштани буфер аз ҷониби ядро, фиристониши ҷории файлҳои моҳоятӣ ба сӯкти моҳоятӣ,
+//! боздоштани буфери қабули идорамешаванда ва фишкастани саҳифаҳои 4KB-и ҷойгошӣ.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// ғилодаи ҷараёни хатогиҳои такроршаванда.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Бораки намоиши нул-копӣ.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Бораки навиштани ба файли моҳоятӣ.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Бораки фиристодан ба қабули идорамешаванда.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Миқдори наносекунда дар як миллисекундаи моҳоятӣ.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Шумораи ҷойгошҳои супоридашуда дар намоиши фишкастани саҳифа, зиёд аз ду саҳифаи 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Дар байни қадамҳои ҳалқа `fut`-ро пингонӣ мекунед, то анҷом ёбад.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Чопи топология бо 12 CPU, ду ноқил ва як ҷойгиркунии ядро.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Иҷрои фиристониши нул-копии ду марҳилавӣ ва баргардонидани ҳамон қатор.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Марҳилаи аввал: ядро `MORE`-ро тақдим мекунад ва буферро нигоҳ медорад.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Марҳилаи дуюм: `NOTIF` future-ро боноқилид мекунад ва ҳамон қаторро бармегардонад.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Партофтани future-и нул-копӣ ҳангоми дорӣ доштани буфер аз ҷониби ядро.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future нест шудааст, вале ҷойгош ҳанӯз буферро дорӣ аст.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Навиштани ба файли моҳоятӣ, ҷойгозошидани ҳаҷм ва фиристониши ҷории он ба сӯкти моҳоятӣ.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Боздоштани буфери қабули идорамешаванда ва қабул кардани ғамхӯрии воридшуда.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Пур кардани чанд саҳифаи ҷойгош, сипас баргардонидани саҳифаҳои холӣ ба тақсимкунанда.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Интизори расидани анҷомҳои деромадаи баргардониди саҳифа ва партофтани онҳо.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Хондани ду соат ва пеш бурдани дастии вақти равонакунанда.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Чопи ҳисобкунандаҳое, ки муҳаррики хаос ҷамъ овардааст.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Намоиши пурраи иҷрошаванда дар [examples/mock_chaos.rs](../../examples/mock_chaos.rs) мавҷуд аст.
+Намоиши пурраи иҷрошаванда дар [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) дида мешавад.
 
 ## Сатҳи ҷамъ
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: нусхаи ҳисобкунандаҳоро бармегирад.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: шумораи слотҳои дарроҳ, шумораи саҳифаҳои 4KB, асоси насл ва шумораи ҷамъии саҳифаҳои эҳёшуда.
 - `tcp_pair` / `uds_pair`: ҷуфти нуқтаҳои ҷараёни пайвастшударо эҷод мекунад.
-- `set_direct_supported`: интихоб кардан, ки оё кушодани бидуни бафер қабул карда шавад.
+- `set_direct_io`: интихоби қабул кардани кушодашуда бе буфер ё не.
 - `take_wake_cnt` / `take_wake_record`: хондан ва ба сифр овардани сабти убудонии маҳаллӣ; дуюмӣ ҳамчунин маркази сарчашмаи охиринро, ки дар хоби соҳиб тавассути `wake_from_core` сабт шудааст, бармегардонад.
 - Иҷро кардани `Clock`: `now_ns` ба соати имитатсионӣ мутаваллит мешавад.
-- Иҷро кардани `IoDriver`: `flush_submit` навори муваққатиро интиқол медиҳад, `submit_wait` як қадам пеш меравад, `reclaim_idle` саҳифаҳои холӣро фавран эҳё мекунад, `local_wake` мӯҳри убудонии ба ин давр нигаронидашударо бармегардонад.
+- Иҷрои `IoDriver`: `flush_submit` қуттии ҳозиршударо интиқол медиҳад, `submit_wait` танҳо як қадами маҷозиро пеш мебарад ва `timeout`-ро бешумур мекунад, `reclaim_idle` фавран саҳифаҳои холӣро бармегардонад, `local_wake` дари боноқилидро ба ин ҳалқа бармегардонад. mock рӯйдоди воқеиро park намекунад: ҳолати шабака ва файлҳо ҳама ба рӯйдоди соҳиб тааллуқ доранд, байни ду қадам манбаи берунае нест, ки амалро анҷом диҳад; боноқилиди дуртане танҳо `unpark`-и рӯйдоди соҳиб аст, барои мушоҳида park-и воқеӣ зарур аст. Блокинги воқеӣ ҳамоин мушаххасӣро вайрон мекунад ва Miri-ро аз санҷиш маҳрум месозад, бинобар ин маънои интизорӣ ба даъвокон пингонӣ ва бори дигар пеш бурданоқиб аст, на бо маънои блокинги `submit_wait`-и ядро.
 - Ҳамзамон `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ва `FsDriver`-ро иҷро мекунад, дархостҳои файл ва сокетҳоро ба як рӯйхати дарроҳ ҷойгир мекунад.
 
 ### Танзимоти хаос ва ҳисобкунандаҳо
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: танзими баландшадид: тартиби тағйирёфта 40%, интиқоли кӯтоҳ 35%, сарҳди интиқоли кӯтоҳ 64 байт, пойдокунӣ 15%, таъхири иттилоъ 3 зарба, деррасида 30%, ҳар 16 зарба эҳё.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: майдонҳои мутобиқро алоҳида иваз мекунад.
 
-`ChaosStat` ҳисобкунандаҳоро нигоҳ медорад: `submit_cnt` шумораи тақдимшуда, `complete_cnt` шумораи анҷомёфта, `reorder_cnt` шумораи тартиби тағйирёфта, `short_io_cnt` шумораи интиқоли кӯтоҳ, `enobufs_cnt` шумораи пойдокунӣ (ҳам ғароҳии пул ва ҳам парокандаи ҷорӣшуда ҳисоб мешавад), `zc_more_cnt` шумораи анҷоми аввалин бо `MORE`, `zc_notif_cnt` шумораи анҷоми иттилоотӣ, `cancel_cnt` шумораи вазифаҳои дарроҳе, ки пароканда шудаанд, `orphan_drop_cnt` шумораи слотҳои ғайриқабулшуда, ки озод шудаанд (слотҳои ғайриқабулшуда ҳангоми анҷом ва нуқтаҳои қабулнакарда ҳангоми иҳлол ҳарду ҳисоб мешаванд), `stale_cqe_injected_cnt` шумораи анҷоми деррасидаи ҷорӣшуда, `stale_cqe_ignored_cnt` шумораи анҷоми деррасидаи парокандашуда, `reclaim_page_cnt` шумораи саҳифаҳои эҳёшуда.
+`ChaosStat` ҳисобкунандаҳоро нигоҳ медорад: `submit_cnt` шумораи супориданҳо, `complete_cnt` шумораи анҷомҳо, `reorder_cnt` шумораи ғайри ترتیبӣ, `short_io_cnt` шумораи интиқолҳои кӯтоҳ, `enobufs_cnt` шумораи ғамхӯриҳо (ҳам ғамхӯрии ҳавз ва ҳам ғамхӯрии воридшуда ҳисоб мешавад), `zc_more_cnt` шумораи анҷомҳои аввалин бо `MORE`, `zc_notif_cnt` шумораи анҷомҳои оғомӣ, `cancel_cnt` шумораи вазифаҳои дар сӯрав партофташуда, `orphan_drop_cnt` шумораи ҷойгошҳои ҷудои партофташуда (ҷойгошҳои ҷудои партофташуда дар вақти анҷом ва ноқилҳои қабул нашудаи партофташуда ҳангоми анҳоиршудани рӯйдоди ҳар ягон ҳисоб мешаванд), `stale_cqe_injected_cnt` шумораи анҷомҳои деромадаи воридшуда, `stale_cqe_ignored_cnt` шумораи анҷомҳои деромадаи партофташуда, `reclaim_page_cnt` шумораи саҳифаҳои баргардондашуда.
 
-`MOCK_ENOBUFS_MSG` паёми хатоест, ки ҳангоми парокандаи пойдокунӣ интиқол дода мешавад; `is_enobufs` санҷида мекунад, ки оё хато ин пароканда аст, шарт: `OutOfMemory` ва паёми ичтимои `ENOBUFS` дошта бошад.
+`is_enobufs` муайян мекунад, ки охато ғамхӯрии воридшуда аст ё не: ба гурӯҳи `OutOfMemory` тааллуқ дорад ва коди система ба нишонаи воридшуда `105` баробар аст. Қимати хато ғайридодакунанда аст, ғамхӯрии ҳавз ва ғамхӯрии воридшуда як хатои яксоз бармегардонанд.
 
 ### Тополотӣ
 
@@ -429,7 +431,7 @@ fn main() {
 - Амалҳои директория эҷод, эҷоди рекурсивӣ, несткунии файл, несткунии директорияи холӣ, исмубадилол, синхронкунии директория ва рӯйхатгириро фаро мегиранд; директорияи решаро нест кардан ё исмубадилол кардан мумкин нест, исмубадилол директорияро ба зирдарахти худ ворид наметавонад.
 - Ҳолате, ки роҳ UTF-8-и дуруст нест, соҳа аз фазои суратпарто мадор аст, директория холӣ нест, ба мувофиқати `io::ErrorKind` нигаронида мешавад.
 
-Гунаи алоқаманди `FsDriver` `File` — `MockFile` аст, усулҳо: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, инчунин `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Навъи мутталиқи `FsDriver` `File` барои `MockFile` аст, усулҳо дороӣ: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, инчунин `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver`-и `send_file_raw` қисми муайяниро аз файли имитатсионӣ хонда ба нуқтаи ҷараён менависад, шумораи воқеии байтҳоро бармегардонад.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` тавассути `NetDriver::buf_pool_new` эҷод мешавад, шумораи мусбатии қисмҳои ибтидои сифрӣро нигоҳ медорад.
 
 - `total_cap` / `buf_len` / `free_cnt`: шумораи умумии қисмҳо, байтҳои ҳар қисм ва шумораи ҷории холӣ.
-- Нокомии гирифтани қисм `ENOBUFS`-ро меоряд, парокандаи пойдокунӣ ҳам ба ҳамон хато мерасад.
+- Номафлики гирифтани қатор `ENOBUFS`-ро мегирад, ғамхӯрии воридшуда ҳам ба ҳамон хато мерасад; `buf_acquire` ва ҳама роҳҳои қабули идорамешаванда як ҳисобкунандаи ғамхӯрии воридшударо истифода мебаранд, бинобар ин ғамхӯрии ҳавзи қабули идорамешавандаи UDP дар mock низ дида мешавад.
 - `MockManagedBuf` қисми иҷорашуда аст: `as_slice` пешсафи ибтидошударо медиҳад, `cap` ҳаҷми пурраи қисмро медиҳад, `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ва `SetLen`-ро иҷро мекунад; ҳангоми иҳлол қисмро ба пул бармегардонад.
 
-`MockSock` мӯҳри сокетест, ки дар ҳаракатдиҳанда сабт шудааст. `MockUnboundSock` мӯҳре аст, ки ҳаракатдиҳанда кушодааст, аммо ҳанӯҳ ба даври воқеаҳо супорда нашудааст; `sock_adopt` ҳаракатдиҳанда ва хоби соҳибро санҷиш мекунад, мӯҳри бегона `Unsupported`-ро меоряд; мӯҳри қабулшуда, вале қабулнакардашуда ҳангоми иҳлоли хоби соҳиб сабт мешавад, ҳаракатдиҳанда дар қадами оянда нуқтаро озод мекунад.
+`MockSock` сӯкти дар равонакунанда бақайдшуда аст. `MockUnboundSock` сӯкти кушодаи равонакунанда вале ҳанӯз ба ҳалқаи ҳодисаҳо супурда нашуда аст; `sock_adopt` равонакунанда ва рӯйдоди соҳибро санҷидан аст, сӯкти бегона `Unsupported`-ро мегирад; сӯктҳои қабулшуда вале қабул нашуда, хоҳ дар ин рӯйдод хоҳ дар рӯйдоди дигар анҳоир шаванд, рақами ноқилро ба қуттии озодии баумуми равонакунанда менависанд, ки дар қадами дигари равонакунанда озод мешавад, мувофиқи шартномаи `Send` ва дороии хаттии `UnboundSock` аст.
 
 Усулҳои `NetDriver`: `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ва `sock_close`, ду усули гузидани сокетҳои китобхонаи стандартӣ `Unsupported`-ро бармегардонанд.
 
 `TcpDriver` `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ва `tcp_shutdown`-ро фаро мегирад; `tcp_connect_with` аввал пайваст шуда, баъд баферро мефиристад.
 
-`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ва `udp_send_gso`-ро фаро мегирад, инчунин ғайриҳамроҳи `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ва `try_send_gso`. Бори пешфарзии қисм 1472 байт аст, портҳои вақтии пакидаҳо аз 50000 ибтидо ҷудо мешаванд.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ва `udp_send_gso`-ро фаро мегирад, инчунин ғайриблокинги `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ва `try_send_gso`. `udp_recv_meta_from` ва роҳҳои ҷамъбастшуда як маълумоти метаеро ҳисоб мекунанд: `len` аз ҳаҷми буфери қабул зиёд нест, `truncated` нишонадиҳандаи буридани бақал аст, андозаи қисм ва бити ECN бе тағйир нигоҳ дошта мешаванд; `udp_recv_managed_from`-и популӣ тавассути `buf_acquire` қатор мегирад, бо дигар роҳҳои боздошти идорамешаванда ғамхӯрии воридшударо мутабиқ дорад. Бораки популии тақсимшуда 1472 байт аст, портҳои муваққати бақалҳо аз 50000 оғоз мекунад.
 
 `UdsDriver` `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ва `uds_shutdown`-ро фаро мегирад; ҷадвали пайгирии роҳ таъмин мекунад, ки як роҳ танҳо як бор пайваст карда шавад, сурати маҳаллӣ бо сурати муайяннашуда ифода мешавад.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` ва `ExtChaosStat`: дар алоҳида ғарқшудагии назорати директорияҳо (`watch_overflow_pct`), тағйирёбии тартиб (`watch_reorder_pct`), тараддуди қуфли байтӣ (`lock_conflict_pct`), ҳадди квотаи дастони UDS (`handle_quota_cap`) ва қатъияти паёми идорӣ (`cmsg_trunc_pct`) -ро инҷор мекунанд.
 - Шартҳои фарогири: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, пайванди сахт, пайванди рамзӣ, қуфли диапазонавӣ, муҳрри вақт ва хондан/навиштани векторӣ), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ва `TtyDriver` — ҳамааш дар ядрояк, бидуни даъои системавӣ, мутобиқ ба санҷиши қатъии Miri.
+
+## Тафсилоти арзёбии хусусиятҳо
+
+${ ./bench/detail.md }

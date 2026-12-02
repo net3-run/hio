@@ -29,6 +29,25 @@ const TXT_LEN_CHANGED: &str = "stream did not publish the bytes it read";
 const TXT_READ_WINDOW: &str = "read window exceeds the addressable slice range";
 /// Text of a new head requested before the previous body was drained.
 const TXT_BODY_NOT_DRAINED: &str = "previous body was not drained";
+/// Largest fixed-length body collected into the connection read window.
+///
+/// Collecting into the window returns a zero-copy split of the block the
+/// connection already owns, and the next response on the same keep-alive
+/// connection reuses that block instead of allocating one of its own. A body
+/// above this cap streams into an owned buffer, so an idle connection never
+/// pins a read window larger than this.
+const BODY_WINDOW_MAX: usize = 256 * 1024;
+/// Largest owned block the streaming body fallback pre-allocates.
+///
+/// A body above [`BODY_WINDOW_MAX`] fills one buffer straight from the
+/// transport; capping the initial block keeps a hostile `Content-Length` from
+/// reserving the whole address space up front.
+const BODY_ALLOC_MAX: usize = 16 * 1024 * 1024;
+/// Smallest refill the owned-body fallback requests from the transport.
+///
+/// A body above [`BODY_WINDOW_MAX`] grows its owned buffer in steps of at least
+/// this many bytes, so a small `read_chunk` does not turn it into many syscalls.
+const BODY_READ_MIN: usize = 64 * 1024;
 
 /// Read window that keeps consumed bytes out of the way without copying them.
 ///
@@ -93,8 +112,8 @@ impl Recv {
   /// the stream reached its end.
   async fn fill<S: AsyncReadRent>(&mut self, io: &mut S, min_free: usize) -> Result<usize> {
     // Reclaim consumed prefix capacity left after `split_to_frozen` once no
-    // response head slice still shares this backing block.
-    if self.buf.is_empty() && self.buf.cap() > 0 {
+    // response head slice still shares this backing block, even if `cap() == 0`.
+    if self.buf.is_empty() {
       self.buf.clear();
       self.pos = 0;
     }
@@ -360,10 +379,12 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
   /// Collects a fixed-length or empty body directly into one owned buffer.
   ///
   /// When the pre-read window already holds every remaining byte, the slice is
-  /// split zero-copy; otherwise the exact remaining length (capped at 16 MiB)
-  /// is pre-allocated and filled straight from the transport without copying
-  /// through the staging window. Returns `Ok(None)` for chunked or EOF-framed
-  /// bodies so the caller falls back to streaming collection.
+  /// split zero-copy. A body up to [`BODY_WINDOW_MAX`] otherwise fills the same
+  /// window, which keeps the returned split zero-copy and lets the next response
+  /// reuse the block. A larger body pre-allocates the exact remaining length
+  /// (capped at [`BODY_ALLOC_MAX`]) and fills it straight from the transport. Returns
+  /// `Ok(None)` for chunked or EOF-framed bodies so the caller falls back to
+  /// streaming collection.
   pub(crate) async fn try_take_body_buf(&mut self) -> Result<Option<LocalBuf>> {
     match self.mode {
       BodyMode::Empty => Ok(Some(LocalBuf::new())),
@@ -372,17 +393,17 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
           self.mode = BodyMode::Empty;
           return Ok(Some(LocalBuf::new()));
         }
-        if let Ok(rem) = usize::try_from(self.rem)
-          && self.recv.avail() >= rem
-        {
+        let rem = usize::try_from(self.rem).unwrap_or(usize::MAX);
+        if self.recv.avail() < rem && rem <= BODY_WINDOW_MAX {
+          self.fill_body_window(rem).await?;
+        }
+        if self.recv.avail() >= rem {
           let frozen = self.recv.take_head(rem);
           self.rem = 0;
           self.mode = BodyMode::Empty;
           return Ok(Some(frozen));
         }
-        let init_cap = usize::try_from(self.rem)
-          .unwrap_or(usize::MAX)
-          .min(16 * 1024 * 1024);
+        let init_cap = rem.min(BODY_ALLOC_MAX);
         let mut out = LocalBufMut::with_shared_cap(init_cap);
         let avail = self.recv.avail();
         if avail > 0 {
@@ -394,7 +415,7 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
           if out.remaining_mut() == 0 {
             let need = usize::try_from(self.rem)
               .unwrap_or(usize::MAX)
-              .min(self.cfg.read_chunk().max(64 * 1024));
+              .min(self.cfg.read_chunk().max(BODY_READ_MIN));
             out.reserve(need);
           }
           let start = out.len();
@@ -432,6 +453,22 @@ impl<S: AsyncReadRent + AsyncWriteRent> H1Conn<S> {
       }
       BodyMode::Chunked | BodyMode::Eof => Ok(None),
     }
+  }
+
+  /// Grows the read window until it holds `rem` body bytes.
+  ///
+  /// The window is reused across keep-alive messages, so a body of the same
+  /// size as the previous one costs no allocation at all. The head split leaves
+  /// `pos` at zero, so the retired prefix never needs compacting here.
+  async fn fill_body_window(&mut self, rem: usize) -> Result<()> {
+    while self.recv.avail() < rem {
+      let need = rem - self.recv.avail();
+      if self.recv.fill(&mut self.io, need).await? == 0 {
+        self.eof = true;
+        return Err(ReqError::UnexpectedEof);
+      }
+    }
+    Ok(())
   }
 
   /// Encodes one request head directly into the reusable scratch buffer, sends

@@ -4,6 +4,10 @@ Bërthela ndarjeje monobërtheshme e hio. Një fije sistemi operativ zotëron ek
 
 Ajo ofron lartë tre gjëra: krijim dhe zgjim detyrash, zgjim detyrash sipas afatit të fundit, dhe dorëzim thirrjesh bllokuese tek genët jashtë bërthelës. Ngjarjet e përfundimit hyjnë përmes drejtuesit të thirrësit, prandaj e njëjta bërthelë mund të punojë mbi një drejtues të vërtetë platforme ose mbi një backend testi deterministik me vetëm kujtesë.
 
+## Vlerësimi i performancës
+
+${ ./bench.md }
+
 ## Karakteristika kryesore
 
 - Numërim i referencave anas: koka 56-bajtëshe e detyrës përdor numërim të thjeshtë tek gjeni mësues, vetëm zgjuaritët e klonuar ndërmjet bërthelave shkojnë në numërim të larguar; zgjimi lokal, klonimi dhe çlibërimi janë lexime-shkrime të thjeshta.
@@ -25,16 +29,16 @@ Ajo ofron lartë tre gjëra: krijim dhe zgjim detyrash, zgjim detyrash sipas afa
 | Skedë                   | Përmbajtje                                                                                    |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Përmbledhje e paketës dhe eksport i interfaseve publike.                                      |
-| `src/task.rs`           | Koka e detyrës, numërim referencash anas, makinë gjendjesh dhe dorëzues i detyrave të pastra. |
+| `src/task/`             | Kokë e detyrës, numërim referencash me pas, makinë e gjendjes dhe dora origjinale e detyrës.       |
 | `src/slab.rs`           | Keshi i slotesh detyrash me klasa madhëshire për bërthelë, prerje me fagim 16 KiB dhe rikthim në nivel faqeje.  |
 | `src/tls.rs`            | Ndërfaqe e unifikuar e vendeve për gjendjen lokale të bërthelës, lokale të filës pritëse dhe thirrje kthimore e vendeve në platformë të thjeshtë.   |
 | `src/cold_mutex.rs`     | Mbyllje e rrugës së ftohtë: `Mutex` i filës pritëse ose bllozues me rrotullim një bajt i platformës së thjeshtë.      |
 | `src/portable.rs`       | Konvergjencë e panikut, ndalim me teprim numërimi referencash dhe kthim me lëshim.             |
 | `src/waker.rs`          | Tabela e dyfishtë e zgjimit, zgjuaritë i huaj dhe kutia e kuponave ndërbërthelës.             |
-| `src/queue.rs`          | Unaza e gatishmërisë, vargu derdhjës, buxhet bashkëpunimi dhe konteksti i bërthelës.          |
-| `src/timer.rs`          | Rrua e kohës, primitive për gjumë dhe skadim, kohëzgjatje periodike dhe koka rimëkimi.        |
+| `src/queue/`            | Unaza e gatishmërisë, lista e derhdhjes, buxheti i bashkëpunimit dhe konteksti i bërëses.             |
+| `src/timer/`            | Rota e kohës, primitivët e gjumit dhe kufirit kohor, programimi periodik dhe kanca të ripërdorimit.       |
 | `src/blocking.rs`       | Pus i fijeve bllokuese me krijim sipas kërkesës, dalje me pritje të lirë (vetëm `std`).       |
-| `src/exec.rs`           | Cikli i ekzekutuesit, orari i sistemit dhe rendi i mbylljes.                                  |
+| `src/exec/`             | Cikli i ekzekutorit, orari i sistemit dhe rendi i mbylljes.                   |
 | `src/join.rs`           | Dorëzues lidhjeje të detyrës dhe zgjerim rezultati.                                           |
 | `src/comb.rs`           | `join`, `try_join`, `select` dhe `Either` me alokim zero. |
 | `src/error.rs`          | Shkaqet e dështimit të detyrave.                                                              |
@@ -235,3 +239,7 @@ Pusi i blloqimit i tërë gjendet nën vetinë `std`. `BlockingPool` krijon fije
 Kutia e mirëprimit i çdo kontekst bërthelë regjistrohet në regjistrin e shqituar sipas gjenit mësues dhe numrit të kontekstit; kuponet kthejnë dorëzuesin prodhues vetëm kur kthehen sipas numrit. Kutia shlyhet vetëm kur mbyllet; kuponet e vonuara çlibërohen nga ana e dërguesit aty ku gjenden.
 
 `ExecError` dallon anulimin e detyrës, panikin e detyrës, mungesën e ekzekutorit dhe ekzekutorin e mbyllur; nën `std` kthehet te `std::io::Error`, në platformën e thjeshtë kthehet te `hio_trait::IoError`, me shkakun specifik të koduar në fushën e kodit origjinal sistemi, `JoinResultExt` prandaj vazhdon të ndajë anulimin nga paniku. `TaskWakeRef` mban të dëmtën 8 bajta zero-atomike, `TaskHdr` mban 56 bajta, të dyja ngjiten me `assert_size!` në kohë kompilimi.
+
+## Detajet e vlerësimit të performancës
+
+${ ./bench/detail.md }

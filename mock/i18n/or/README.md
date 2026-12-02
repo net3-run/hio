@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio ର ନିର୍ଣ୍ଣାୟକ କାଓସ୍ ବ୍ୟାକଏଣ୍ଡ, ଏକକ-କୋର ଇଭେଣ୍ଟ ଲୁପ ପାଇଁ ପୁନଃଉତ୍ପାଦନଯୋଗ୍ୟ ଫଲ୍ଟ ଇଞ୍ଜେକ୍ସନ, ପ୍ୟୁର୍ ଇନ୍-ମେମୋରୀ ଫାଇଲସିଷ୍ଟମ ଓ ନେଟୱର୍କ, ଏବଂ ମାନୁଆଲ ଆଡଭାନ୍ସ କରାଯାଉଥିବା କ୍ଲକ ପ୍ରଦାନ କରେ। ଏହା completion-based operationsର submit, complete, cancel ଓ reclaimକୁ ସମାନ ଟେଷ୍ଟ ଲୁପରେ ରଖେ, ଯାହାଫଳରେ zero-copy, buffer leasing ଓ page reclaim ଭଳି ପାଥଗୁଡ଼ିକ ପ୍ରକୃତ kernel ବିନା ବାରମ୍ବାର ଯାଞ୍ଚ କରାଯାଇପାରେ।
+hioର ନିର୍ଦ୍ଧାରକ କାଓସ୍ ବ୍ୟାକଏଣ୍ଡ ଏକକ-କୋର ଇଭେଣ୍ଟ ଲୁପ୍ ପାଇଁ ପୁନରୁତ୍ପାଦନଯୋଗ୍ୟ ଫଲ୍ଟ ଇନଜେକସନ୍, ସମ୍ପୂର୍ଣ୍ଣ ମେମୋରୀ-ଆଧାରିତ ଫାଇଲ୍ ସିଷ୍ଟମ୍ ଓ ନେଟୱର୍କ ଏବଂ ହସ୍ତଚାଳିତ ଭାବେ ଅଗ୍ରସର କରାଯାଉଥିବା ଘଣ୍ଟା ପ୍ରଦାନ କରେ। ଏହା ସମାପ୍ତି-ଆଧାରିତ ଅପରେସନଗୁଡ଼ିକର ସବମିସନ୍, ସମାପ୍ତି, ବାତିଲ ଓ ପୁନରୁଦ୍ଧାରକୁ ଗୋଟିଏ ପରୀକ୍ଷଣ ଲୁପ୍‌ରେ ରଖେ, ଯାହାଫଳରେ ପ୍ରକୃତ କର୍ଣ୍ଣେଲ ବିନା ଜିରୋ-କପି, ବଫର୍ ଲିଜିଂ ଏବଂ ପେଜ୍ ପୁନରୁଦ୍ଧାର ପଥଗୁଡ଼ିକୁ ବାରମ୍ବାର ଯାଞ୍ଚ କରାଯାଇପାରେ।
+
+## ପ୍ରଭାବ ଦରଜ ମୂଲ୍ୟାଙ୍କନ
+
+${ ./bench.md }
 
 ## ମୁଖ୍ୟ ବୈଶିଷ୍ଟ୍ୟ
 
 - ଏକକ-କୋର ଫଲ୍ଟ ଇଞ୍ଜେକ୍ସନ: ସମସ୍ତ ଅପରେସନ ଏକ ହିଁ ଥ୍ରେଡର ଡ୍ରାଇଭର ଉପରେ କ୍ୟୁ ହୁଏ, ବୀଜ ଅନୁସାରେ ଅଣକ୍ରମିତ କମ୍ପ୍ଲିସନ, ଛୋଟ ଟ୍ରାନ୍ସଫର, ମ୍ୟାନେଜଡ ବଫର ଅଭାବ ଓ ବିଳମ୍ବିତ କମ୍ପ୍ଲିସନ ଇଞ୍ଜେକ୍ଟ କରାଯାଏ।
 - ପେଜଡ ସ୍ଲଟ୍ ଟେବୁଲ: `PagedSlab` 4KB ପୃଷ୍ଠାରେ 64 ଟି ଇନ୍-ଫ୍ଲାଇଟ୍ ସ୍ଲଟ ଧରେ; ସମ୍ପୂର୍ଣ୍ଣ ଖାଲି ପୃଷ୍ଠାଗୁଡ଼ିକ ଏକ୍ସପୋନେନ୍ସିଆଲ ମୁଭିଂ ଆଭରେଜ ଉଟରମାର୍କ ଅନୁସାରେ ଆବର୍ତ୍ତୀୟ କିମ୍ବା ମାନୁଆଲ ରିକ୍ଲେମ ସମୟରେ ମୁକ୍ତ କରାଯାଏ; ରିକ୍ଲେମ `gen_floor` ବଢ଼ାଏ, ବିଳମ୍ବିତ କମ୍ପ୍ଲିସନ ପୁନଃବ୍ୟବହୃତ ସ୍ଲଟକୁ ହିଟ୍ କରିବ ନାହିଁ।
-- ଦୁଇ-ପର୍ଯ୍ୟାୟ zero-copy: `tcp_send_zc` ପ୍ରଥମେ `MORE` ସହିତ କମ୍ପ୍ଲିସନ ପାଏ, ବଫର ତଥାପି କର୍ଣ୍ଣେଲ ଦ୍ୱାରା ଧାରିତ ଥାଏ, ପରେ `NOTIF` ଟାସ୍କକୁ ଉଠାଏ ଏବଂ ସେହି ସମାନ ବ୍ଲକ ଫେରାଏ; ଟାସ୍କ ବାଦ ଦିଆଗଲେ, `ManuallyDrop` ଟୋକନ ସ୍ଲଟରେ ମାଲିକାନା ରଖେ, ନୋଟିଫିକେସନ ଆସିବା ପରେ ହିଁ ମୁକ୍ତ ହୁଏ।
-- ପ୍ୟୁର୍ ଇନ୍-ମେମୋରୀ ବ୍ୟାକଏଣ୍ଡ: `MockFs` ଡିରେକ୍ଟରୀ ଟ୍ରି ଓ ଫାଇଲ ବିଷୟବସ୍ତୁ ସଞ୍ଚୟ କରେ, `MockNet` ବାଇଟ୍ ରିଙ୍ଗ ସହିତ ଷ୍ଟ୍ରିମ୍ ଏଣ୍ଡପଏଣ୍ଟ ସଂଯୋଗ କରେ, ଡାଟାଗ୍ରାମ ବ୍ୟାଚ୍ ପଠା-ଗ୍ରହଣ, ସେଗମେଣ୍ଟେସନ ଅଫଲୋଡ ଓ ଏକ୍ସପ୍ଲିସିଟ କନଜେଷ୍ଟନ ନୋଟିଫିକେସନ ବିଟ୍ ସମର୍ଥନ କରେ।
+- ଦ୍ୱି-ପର୍ଯ୍ୟାୟ ଜିରୋ-କୋପି: `tcp_send_zc` ପ୍ରଥମେ `MORE` ସହିତ ସମ୍ପୂରଣ ପ୍ରାପ୍ତ କରେ, ବାଫରକୁ କର୍ନେଲ୍‌ ଦ୍ୱାରା ଧାରଣ କରାଯାଏ, ତା'ପରେ `NOTIF` ହିଁ ଟାସ୍କକୁ ଜାଗ୍ରତ କରେ ଓ ସେହି ସମାନ ବ୍ଲକ୍ ହାତରେ ଫେରାଇ ଦିଏ; ଟାସ୍କ ବାତିଲ୍ ହେଲେ, `hio_slab::RawGuard` ଟୋକେନ୍ ମାଲିକୀୟତାକୁ ସ୍ଲଟ୍‌ରେ ରଖିଦିଏ, ସୂଚନା ପହଞ୍ଚିଲେ ଟିଏ ହିଁ ମୁକ୍ତ ହୁଏ।
+- କ୍ଷମତା ସମାନ୍ୱୟ: `cap()` କେବଳ ସତ୍ୟ ଅବକାରଣର କ୍ଷମତା ଘୋଷଣା କରେ, ସ୍ମରଣ-ନେଟୱର୍କରେ କର୍ନେଲ୍ TLS ବର୍ଣ୍ଣନାକୃତି ନାହିଁ, ତେଣୁ `ktls` ମିଥ୍ୟା।
+- ଶୁଦ୍ଧ ସ୍ମରଣ backend: `MockFs` ଡାଇରେକ୍ଟରୀ ଗାତ୍ରୀ ଓ ଫାଇଲ୍ ବିଷୟବସ୍ତୁ ସଂରକ୍ଷଣ କରେ, `MockNet` ବାଇଟ୍ ରିଙ୍ଗ ଦ୍ୱାରା ଶ୍ରୋତା ଇମ୍ପେଣ୍ଟ ସଂଯୁକ୍ତ କରେ, ଡାଟାଗ୍ରାମ ବ୍ୟାଚ୍ ଦ୍ୱିତୀୟ ପ୍ରାପ୍ତି/ପରିବହନ, ସେଗ୍ମେଣ୍ଟ ଅଫଲୋଡ୍, ସଂଯୁକ୍ତ ପ୍ରତିଦାନ (`udp_send_connected`/`try_send_connected`), TTL ଓ ସ୍ପଷ୍ଟ congestion notification bit ସମର୍ଥନ କରେ।
 - ମେମୋରି-ସ୍ଥାୟୀ ସିଗ୍ନାଲ୍ ଇଞ୍ଜେକ୍ସନ୍: `SignalState` ସ୍ଲଟ୍ ଫ୍ରି-ଲିଷ୍ଟ ଦ୍ୱାରା `MockSignal` ଲିଷ୍ଟେନିଂ ରକ୍ଷା କରେ, `inject_signal` ଓ `inject_signal_err` ସିଗ୍ନାଲ୍ ବିଟମ୍ୟାପ ଅନୁସାରେ ଲାଚ୍ ଡିଲିଭେରି ଓ ତୃଟ୍ଟି ପ୍ରଦାନ କରେ, କ୍ରମିକ୍ `await` ମଧ୍ୟରେ ଇଭେଣ୍ଟ ହରାଯାଏ ନାହିଁ, ସିଷ୍ଟମ୍ କଲ୍ ଓ ଆଟୋମିକ୍ ଇନଷ୍ଟ୍ରକ୍ସନ ଆବଶ୍ୟକ ନାହିଁ।
 - ମାନୁଆଲ କ୍ଲକ: `MockClock` ଅପରେଟିଂ ସିଷ୍ଟମ ସମୟ ପଢ଼େ ନାହିଁ, ଟେଷ୍ଟ ଲୁପ୍ ଦ୍ୱାରା ଷ୍ଟେପ ଅନୁସାରେ ଆଗେଇ ନିଆଯାଏ, ଏବଂ ଡ୍ରାଇଭର ପ୍ରତ୍ୟେକ ଷ୍ଟେପରେ ସ୍ଥିର ଭାବରେ ଏକ ମିଲିସେକେଣ୍ଡ ଆଗେଇ ଥାଏ।
 - ବୀଜ ପୁନଃଉତ୍ପାଦନଯୋଗ୍ୟ: ସମାନ `ChaosCfg` ବୀଜ ଏକ ହିଁ ଫଲ୍ଟ ସିକ୍ୱେନ୍ସ ଉତ୍ପାଦନ କରେ, କାଉଣ୍ଟର ଓ ସ୍ଲଟ ପୃଷ୍ଠା ପରିବର୍ତ୍ତନଗୁଡ଼ିକୁ ପ୍ରତ୍ୟେକ ଥର ତୁଳନା କରାଯାଇପାରେ।
@@ -19,23 +22,22 @@ hio ର ନିର୍ଣ୍ଣାୟକ କାଓସ୍ ବ୍ୟାକଏଣ୍�
 | ଫାଇଲ                     | ବିଷୟବସ୍ତୁ                                                                           |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | ମଡ୍ୟୁଲ ଏକ୍ସପୋର୍ଟ, ସମସ୍ତ ସାର୍ବଜନୀନ ଇଣ୍ଟରଫେସ ପ୍ୟାକେଜ ମୂଳରୁ ଇମ୍ପୋର୍ଟ କରାଯାଏ।           |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` ଏବଂ ରାଣ୍ଡମ ଷ୍ଟ୍ରିମ।       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` ଓ ସମ୍ଭାବ୍ୟ ଶ୍ରୋତ।                              |
 | `src/clock.rs`           | `MockClock` ଏବଂ ପ୍ରତି ମିଲିସେକେଣ୍ଡ ପାଇଁ ନାନୋସେକେଣ୍ଡ ସ୍ଥିରାଙ୍କ।                       |
 | `src/wake.rs`            | `MockWake`, ଥ୍ରେଡ୍-ଲୋକାଲ ୱେକ୍ ରେଜିଷ୍ଟ୍ରେସନ ଓ ଡ୍ରାଇଭର ଆଇଡି।                          |
 | `src/signal.rs`          | `SignalState`, `MockSignal` ଓ ସିଗ୍ନାଲ୍ ସ୍ଲଟ୍ ଫ୍ରି-ଲିଷ୍ଟ।                                |
 | `src/topo.rs`            | `MockTopo` ଏବଂ ସ୍ଥିର 12-ପ୍ରୋସେସର ଲେଆଉଟ।                                             |
 | `src/fs.rs`              | `MockFs` ପ୍ୟୁର୍ ଇନ୍-ମେମୋରୀ ଡିରେକ୍ଟରୀ ଟ୍ରି ଓ `MockFile` ହ୍ୟାଣ୍ଡେଲ।                   |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` ଓ `MockUnboundSock`।         |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, ଅପରେସନ କ୍ୟୁ ଓ ବିଭିନ୍ନ ପ୍ରକାରର ଆସିନ୍କ ଟାସ୍କ।           |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, ଅପରେସନ କୂ ଓ ବିଭିନ୍ନ async ଟାସ୍କ।                        |
 | `examples/mock_chaos.rs` | ସମ୍ପୂର୍ଣ୍ଣ ଡେମୋ: ଟୋପୋଲୋଜି, zero-copy, କ୍ୟାନସେଲ, ଫାଇଲ, ଲିଜ୍ ବଫର, ପେଜ ରିକ୍ଲେମ ଓ କ୍ଲକ। |
 
 ## ବ୍ୟବହାର ଓ ଇଣ୍ଟରଫେସ
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! single-thread ଉପରେ ନିର୍ଦ୍ଦିଷ୍ଟ chaos backend ଚାଳନା: ମୂଲ୍ୟକରି topology ଅନ୍ବେଷଣ, ଦ୍ୱି-ପର୍ଯ୍ୟାୟ ଜିରୋ-କୋପି ପ୍ରତିଦାନ,
+//! କର୍ନେଲ୍ ବାଫର ଧାରଣ କରୁଥିବା ସମୟରେ future ବାତିଲ୍, ମୂଲ୍ୟକରି ଫାଇଲ୍‌କୁ stream କରି ମୂଲ୍ୟକରି socket ରେ ପଠେଇବା,
+//! hosted receive buffer ଧାରଣ ଓ 4KB slot page ସଂକୋଚନ।
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// ପୁନରୁତ୍ପାଦନଯୋଗ୍ୟ ତ୍ରୁଟି ଶ୍ରୋତର ସୀନ୍ତ୍ର।
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// ଜିରୋ-କୋପି ଦର୍ଶନର payload।
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// ମୂଲ୍ୟକରି ଫାଇଲ୍‌ରେ ଲେଖିବା ପାଇଁ payload।
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// hosted receive ରେ ପଠାଉଥିବା payload।
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// ଏକ ମୂଲ୍ୟକରି ମିଲିସେକେଣ୍ଡର ନାନୋସେକେଣ୍ଡ ସଂଖ୍ୟା।
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// ପେଜ୍ ସଂକୋଚନ ଦର୍ଶନରେ ଦାୟିତ୍ୱ ସୁପରିଦାନ slot ସଂଖ୍ୟା, ଦୁଇଟି 4KB ପେଜ୍ ଅତୀତ।
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// ଲୁପ୍ step ମଝିରେ `fut` poll କରି, ସମ୍ପୂରଣ ପର୍ଯ୍ୟନ୍ତ।
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 ଟି CPU, ଦୁଇ node topology ଓ ଏକ core placement ଉଦ୍ଗାତନ କରେ।
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ଦ୍ୱି-ପର୍ଯ୍ୟାୟ ଜିରୋ-କୋପି ପ୍ରତିଦାନ ସଂପାଦନ କରେ ଓ ସେହି ସମାନ buffer ହାତରେ ଫେରାଇ।
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // ପ୍ରଥମ ପର୍ଯ୍ୟାୟ: କର୍ନେଲ୍ `MORE` ଦ୍ରୋପ କରେ ଓ buffer ଧାରଣ କରେ।
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // ଦ୍ୱିତୀୟ ପର୍ଯ୍ୟାୟ: `NOTIF` future ଜାଗ୍ରତ କରେ ଓ ସେହି ସମାନ buffer ହାତରେ ଫେରାଇ।
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// କର୍ନେଲ୍ buffer ଧାରଣ କରୁଥିବା ସମୟରେ ଜିରୋ-କୋପି future ବାତିଲ୍।
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // future ଅଲ୍ପ, କିନ୍ତୁ slot ଆର buffer ଧାରଣ କରେ।
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// ମୂଲ୍ୟକରି ଫାଇଲ୍‌ରେ ଲେଖି, space ସଂରକ୍ଷଣ କରି, stream କରି ମୂଲ୍ୟକରି socket ରେ ପଠାଏ।
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// hosted receive buffer ଧାରଣ କରେ ଓ inject exhaust ସହିତ ସହିଷ୍ଣୁ।
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// କିଛି slot page ଭରି, ତା'ପରେ free page allocator କୁ ଫେରାଏ।
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  /// reclaim page ର ବିଳମ୍ବିତ ସମ୍ପୂରଣ ପହଞ୍ଚି ବାତିଲ୍ ହେବା ପର୍ଯ୍ୟନ୍ତ ଉପରାନ୍ତ।
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// ଦୁଇ clock ପଢ଼େଇ, driver time ହାତରେ ଅଗ୍ରସାର କରେ।
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// chaos engine ସଂଗୃହୀତ counter ଉଦ୍ଗାତନ କରେ।
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-ସମ୍ପୂର୍ଣ୍ଣ ଚାଲୁଥିବା ଡେମୋ ଦେଖନ୍ତୁ [examples/mock_chaos.rs](../../examples/mock_chaos.rs)।
+ସମ୍ପୂର୍ଣ୍ଣ ଚାଲିବାର ଦର୍ଶନ ଦେଖନ୍ତୁ [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs)।
 
 ## ଇଣ୍ଟରଫେସ
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: କାଉଣ୍ଟର ସ୍ନାପସଟ୍ ଫେରାଏ।
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: ଇନ୍-ଫ୍ଲାଇଟ୍ ସ୍ଲଟ ସଂଖ୍ୟା, 4KB ପୃଷ୍ଠା ସଂଖ୍ୟା, ଜେନେରେସନ ଆରମ୍ଭ ଓ ମୋଟ ରିକ୍ଲେମ ହୋଇଥିବା ପୃଷ୍ଠା ସଂଖ୍ୟା।
 - `tcp_pair` / `uds_pair`: ଏକ ଯୋଡ଼ି ସଂଯୁକ୍ତ ଷ୍ଟ୍ରିମ୍ ଏଣ୍ଡପଏଣ୍ଟ ସୃଷ୍ଟି କରେ।
-- `set_direct_supported`: ବଫର ବିନା ଖୋଲିବା ଗ୍ରହଣ କରାଯିବ କି ନାହିଁ ଚୟନ କରେ।
+- `set_direct_io`: unbuffered open ଗ୍ରହଣ କରିବା ନା ନକରି ଚୟନ କରେ।
 - `take_wake_cnt` / `take_wake_record`: ସ୍ଥାନୀୟ ୱେକ୍ ରେକର୍ଡ ପଢ଼େ ଓ ଶୂନ୍ୟ କରେ; ଶେଷଟି ସହିତ ମାଲିକ ଥ୍ରେଡରେ `wake_from_core` ମାଧ୍ୟମରେ ସର୍ବଶେଷ ପଞ୍ଜୀକୃତ ଉତ୍ସ କୋର ମଧ୍ୟ ଫେରାଏ।
 - `Clock` ଇମ୍ପ୍ଲିମେଣ୍ଟ କରେ: `now_ns` ସିମୁଲେଟେଡ କ୍ଲକକୁ ଫରୱାର୍ଡ କରେ।
-- `IoDriver` ଇମ୍ପ୍ଲିମେଣ୍ଟ କରେ: `flush_submit` ସ୍ଟେଜିଂ କ୍ୟୁ ସ୍ଥାନାନ୍ତର କରେ, `submit_wait` ଏକ ଷ୍ଟେପ ଆଗେଇ ନେଏ, `reclaim_idle` ତୁରନ୍ତ ଖାଲି ପୃଷ୍ଠା ରିକ୍ଲେମ କରେ, `local_wake` ଏହି ଲୁପକୁ ଦର୍ଶାଉଥିବା ୱେକ୍ ହ୍ୟାଣ୍ଡେଲ ଫେରାଏ।
+- `IoDriver` ଅବକାରଣ: `flush_submit` ସ୍ଥାୟୀ କୂ ସ୍ଥାନାନ୍ତରଣ କରେ, `submit_wait` କେବଳ ଏକ virtual step ଅଗ୍ରସାର କରେ ଓ `timeout` ନାବାଦ କରେ, `reclaim_idle` ତୁରଂତ୍ free page ପୁନଃପ୍ରାପ୍ତି କରେ, `local_wake` ନିଜ loop ର wake handle ପ୍ରାପ୍ତ କରେ। mock ସତ୍ୟ ଥ୍ରେଡ୍ park କରେ ନାହିଁ: ନେଟୱର୍କ ଓ ଫାଇଲ୍ ଅବସ୍ଥା ଓନର ଥ୍ରେଡ୍‌ର ଅନ୍ତର୍ଭୁକ୍ତ, ଦୁଇ step ମଝିରେ ଅପରେସନ ସମ୍ପୂରଣ କରିବାର ବାହ୍ୟ ଉତ୍ସ ନାହିଁ; remote wakeup କେବଳ ଓନର ଥ୍ରେଡ୍‌କୁ `unpark` କରେ, ଦେଖିବା ପାଇଁ ସତ୍ୟ park ଆବଶ୍ୟକ। ସତ୍ୟ block ନିର୍ଦ୍ଦିଷ୍ଟତା ଭାଙ୍ଗେ ଓ Miri ଯାଞ୍ଚ କରିପାରେ ନାହିଁ, ତେଣୁ wait ଅର୍ଥ ଆମୋଦକ ପୁଲ୍ ସମ୍ପୂରଣ ଓ ପୁଣି ଅଗ୍ରସାର କରିବା ଆବଶ୍ୟକ, କର୍ନେଲ୍ `submit_wait` ର block ଅର୍ଥ ପରି ନୁହେଁ।
 - ସେହି ସମୟରେ `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` ଓ `FsDriver` ଇମ୍ପ୍ଲିମେଣ୍ଟ କରେ, ଏବଂ ଫାଇଲ୍ ଓ ସକେଟ୍ ଅନୁରୋଧଗୁଡ଼ିକୁ ସମାନ ଇନ୍-ଫ୍ଲାଇଟ୍ ଲିଷ୍ଟରେ ରଖେ।
 
 ### କାଓସ୍ କନଫିଗ ଓ କାଉଣ୍ଟିଂ
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: ଉଚ୍ଚ ତୀବ୍ରତା କନଫିଗ, ରିଅର୍ଡର 40%, ଛୋଟ ଟ୍ରାନ୍ସଫର 35%, ଛୋଟ ଟ୍ରାନ୍ସଫର ସୀମା 64 ବାଇଟ, ଏକ୍ସହସ୍ଟ 15%, ନୋଟିଫିକେସନ ବିଳମ୍ବ 3 ଟିକ୍, ଷ୍ଟେଲ 30%, ପ୍ରତି 16 ଟିକ୍ରେ ରିକ୍ଲେମ।
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: ପ୍ରତ୍ୟେକଟି ସମ୍ବନ୍ଧିତ ଫିଲ୍ଡକୁ ଅଲଗା ଭାବରେ ଓଭରରାଇଡ୍ କରେ।
 
-`ChaosStat` କାଉଣ୍ଟରଗୁଡ଼ିକ ସଞ୍ଚୟ କରେ: `submit_cnt` ସବମିଟ ସଂଖ୍ୟା, `complete_cnt` କମ୍ପ୍ଲିଟ ସଂଖ୍ୟା, `reorder_cnt` ଅଣକ୍ରମିତ ସଂଖ୍ୟା, `short_io_cnt` ଛୋଟ ଟ୍ରାନ୍ସଫର ସଂଖ୍ୟା, `enobufs_cnt` ଏକ୍ସହସ୍ଟ ସଂଖ୍ୟା (ପୁଲ ଏକ୍ସହସ୍ଟ ଓ ଇଞ୍ଜେକ୍ଟ ଏକ୍ସହସ୍ଟ ଉଭୟ ଗଣନା ହୁଏ), `zc_more_cnt` `MORE` ସହିତ ପ୍ରଥମ କମ୍ପ୍ଲିଟ ସଂଖ୍ୟା, `zc_notif_cnt` ନୋଟିଫିକେସନ କମ୍ପ୍ଲିଟ ସଂଖ୍ୟା, `cancel_cnt` ଇନ୍-ଫ୍ଲାଇଟ୍ ଟାସ୍କ ବାଦ ଦିଆଯାଇଥିବା ସଂଖ୍ୟା, `orphan_drop_cnt` ମୁକ୍ତ ହୋଇଥିବା ଅନାଥ ସ୍ଲଟ ସଂଖ୍ୟା (କମ୍ପ୍ଲିଟ ସମୟରେ ମୁକ୍ତ ଅନାଥ ସ୍ଲଟ ଓ ଡ୍ରପ୍ ସମୟରେ ମୁକ୍ତ ଅଣ-ଦତ୍ତା ଏଣ୍ଡପଏଣ୍ଟ ଉଭୟ ଗଣନା ହୁଏ), `stale_cqe_injected_cnt` ଇଞ୍ଜେକ୍ଟ ହୋଇଥିବା ବିଳମ୍ବିତ କମ୍ପ୍ଲିଟ ସଂଖ୍ୟା, `stale_cqe_ignored_cnt` ବାଦ ଦିଆଯାଇଥିବା ବିଳମ୍ବିତ କମ୍ପ୍ଲିଟ ସଂଖ୍ୟା, `reclaim_page_cnt` ରିକ୍ଲେମ ହୋଇଥିବା ପୃଷ୍ଠା ସଂଖ୍ୟା।
+`ChaosStat` counter ସଂରକ୍ଷଣ କରେ: `submit_cnt` ସୁପରିଦାନ ସଂଖ୍ୟା, `complete_cnt` ସମ୍ପୂରଣ ସଂଖ୍ୟା, `reorder_cnt` ଅସଙ୍ଗତିକ ସଂଖ୍ୟା, `short_io_cnt` ସଂକ୍ଷିପ୍ତ ପରିବହନ ସଂଖ୍ୟା, `enobufs_cnt` exhaust ସଂଖ୍ୟା (pool exhaust ଓ inject exhaust ଉଭୟ ଗଣନା), `zc_more_cnt` `MORE` ସହିତ ପ୍ରଥମ ସମ୍ପୂରଣ ସଂଖ୍ୟା, `zc_notif_cnt` ସୂଚନା ସମ୍ପୂରଣ ସଂଖ୍ୟା, `cancel_cnt` in-flight ଟାସ୍କ ବାତିଲ୍ ସଂଖ୍ୟା, `orphan_drop_cnt` ମୁକ୍ତ orphan slot ସଂଖ୍ୟା (ସମ୍ପୂରଣ ସମୟରେ ମୁକ୍ତ orphan slot ଓ ବିଭିନ୍ନ ଥ୍ରେଡ୍ destruction ରେ ମୁକ୍ତ unadopted endpoint ଉଭୟ ଗଣନା), `stale_cqe_injected_cnt` inject କରାଯାଇଥିବା ବିଳମ୍ବିତ ସମ୍ପୂରଣ ସଂଖ୍ୟା, `stale_cqe_ignored_cnt` ବାତିଲ୍ ବିଳମ୍ବିତ ସମ୍ପୂରଣ ସଂଖ୍ୟା, `reclaim_page_cnt` ପୁନଃପ୍ରାପ୍ତ page ସଂଖ୍ୟା।
 
-`MOCK_ENOBUFS_MSG` ହେଉଛି ଇଞ୍ଜେକ୍ଟେଡ ଏକ୍ସହସ୍ଟ ସମୟରେ ବହନ କରାଯାଉଥିବା ତ୍ରୁଟି ସନ୍ଦେଶ; `is_enobufs` ନିର୍ଣ୍ଣୟ କରେ କି ତ୍ରୁଟିଟି ସେହି ଇଞ୍ଜେକ୍ସନ କି ନାହିଁ, ସର୍ତ୍ତ ହେଉଛି `OutOfMemory` ଏବଂ ସନ୍ଦେଶରେ `ENOBUFS` ଅଛି।
+`is_enobufs` ତ୍ରୁଟି inject exhaust କି ନା ନୁହେଁ ତାହା ଚିହ୍ନିବା: category `OutOfMemory`, ଏବଂ system code inject marker `105` ସହିତ ସମାନ। ତ୍ରୁଟି ମୂଲ୍ୟ zero-allocation, pool exhaust ଓ inject exhaust ସମାନ ତ୍ରୁଟି ପ୍ରାପ୍ତ କରେ।
 
 ### ଟୋପୋଲୋଜି
 
@@ -429,7 +431,7 @@ fn main() {
 - ଡିରେକ୍ଟରୀ ଅପରେସନରେ ସୃଷ୍ଟି, ପୁନରାବୃତ୍ତି ସୃଷ୍ଟି, ଫାଇଲ ଡିଲିଟ, ଖାଲି ଡିରେକ୍ଟରୀ ଡିଲିଟ, ରିନେମ, ଡିରେକ୍ଟରୀ ସିଙ୍କ ଓ ତାଲିକାଭୁକ୍ତକରଣ ଅନ୍ତର୍ଭୁକ୍ତ; ରୁଟ୍ ଡିରେକ୍ଟରୀକୁ ଡିଲିଟ କିମ୍ବା ରିନେମ କରାଯାଇପାରିବ ନାହିଁ, ରିନେମ ସମୟରେ ଡିରେକ୍ଟରୀକୁ ତାହାର ନିଜ ସବଟ୍ରିକୁ ସ୍ଥାନାନ୍ତର କରାଯାଇପାରିବ ନାହିଁ।
 - ପାଥ ବୈଧ UTF-8 ନ ହେବା, ରେଞ୍ଜ ଠିକଣା ସ୍ପେସରୁ ଓଭରଫ୍ଲୋ ହେବା, ଡିରେକ୍ଟରୀ ଖାଲି ନ ଥିବା ଆଦି ଅବସ୍ଥା ସମ୍ବନ୍ଧିତ `io::ErrorKind` କୁ ମ୍ୟାପ୍ କରାଯାଏ।
 
-`FsDriver` ର ସଂଯୁକ୍ତ ଟାଇପ୍ `File` ହେଉଛି `MockFile`, ଏଥିରେ ଥିବା ମେଥଡଗୁଡ଼ିକ ମଧ୍ୟରେ `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ଏବଂ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir` ଅନ୍ତର୍ଭୁକ୍ତ।
+`FsDriver` ର ସମ୍ବନ୍ଧୀୟ ପ୍ରକାର `File` ହେଉଛି `MockFile`, ଉପାୟଗୁଡ଼ିକରେ ଅନ୍ତର୍ଭୁକ୍ତ `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, ଏବଂ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`।
 
 `SendFileDriver` ର `send_file_raw` ସିମୁଲେଟେଡ ଫାଇଲରୁ ନିର୍ଦ୍ଦିଷ୍ଟ ରେଞ୍ଜ ପଢ଼େ ଏବଂ ଷ୍ଟ୍ରିମ୍ ଏଣ୍ଡପଏଣ୍ଟରେ ଲେଖେ, ଏବଂ ପ୍ରକୃତ ବାଇଟ ସଂଖ୍ୟା ଫେରାଏ।
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` ଦ୍ୱାରା ସୃଷ୍ଟି ହୁଏ, ଏବଂ ନିର୍ଦ୍ଦିଷ୍ଟ ସଂଖ୍ୟକ ଶୂନ-ଇନିସିଆଲାଇଜଡ ବ୍ଲକ ସଞ୍ଚୟ କରେ।
 
 - `total_cap` / `buf_len` / `free_cnt`: ମୋଟ ବ୍ଲକ ସଂଖ୍ୟା, ପ୍ରତ୍ୟେକ ବ୍ଲକର ବାଇଟ ସଂଖ୍ୟା ଓ ସାମ୍ପ୍ରତିକ ମୁକ୍ତ ସଂଖ୍ୟା।
-- ବ୍ଲକ ନେବାରେ ବିଫଳ ହେଲେ `ENOBUFS` ରିପୋର୍ଟ ହୁଏ, ଇଞ୍ଜେକ୍ଟ କରାଯାଇଥିବା ଏକ୍ସହସ୍ଟ ମଧ୍ୟ ସେହି ସମାନ ତ୍ରୁଟିକୁ ନେଇଯାଏ।
+- block ପ୍ରାପ୍ତି ବିଫଳ `ENOBUFS` ରିପୋର୍ଟ କରେ, inject exhaust ମଧ୍ୟ ସମାନ ତ୍ରୁଟି ପାଥ୍ରେ ଯାଏ; `buf_acquire` ଓ ସମସ୍ତ managed receive ପାଥ୍ ସମାନ inject counter ସେୟାର କରେ, ତେଣୁ UDP managed receive ର pool exhaust mock ରେ ମଧ୍ୟ ଦେଖାଯାଏ।
 - `MockManagedBuf` ହେଉଛି ଭାଡ଼ାରେ ନିଆଯାଇଥିବା ବ୍ଲକ: `as_slice` ଇନିସିଆଲାଇଜଡ ପ୍ରିଫିକ୍ସ ଦିଏ, `cap` ସମ୍ପୂର୍ଣ୍ଣ ବ୍ଲକ କ୍ଷମତା ଦିଏ, ଏବଂ `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` ଓ `SetLen` ଇମ୍ପ୍ଲିମେଣ୍ଟ କରେ; ଡ୍ରପ୍ ସମୟରେ ବ୍ଲକକୁ ପୁଲକୁ ଫେରାଇଦିଏ।
 
-`MockSock` ହେଉଛି ଡ୍ରାଇଭରରେ ପଞ୍ଜୀକୃତ ସକେଟ୍ ହ୍ୟାଣ୍ଡେଲ। `MockUnboundSock` ହେଉଛି ଡ୍ରାଇଭର ଖୋଲିଥିବା କିନ୍ତୁ ଏପର୍ଯ୍ୟନ୍ତ ଇଭେଣ୍ଟ ଲୁପକୁ ଦିଆଯାଇନଥିବା ହ୍ୟାଣ୍ଡେଲ; `sock_adopt` ଡ୍ରାଇଭର ଓ ମାଲିକ ଥ୍ରେଡ ଯାଞ୍ଚ କରେ, ବାହ୍ୟ ହ୍ୟାଣ୍ଡେଲ `Unsupported` ରିପୋର୍ଟ କରେ; ଗ୍ରହଣ ହୋଇଛି କିନ୍ତୁ ଅପନା ହୋଇନଥିବା ହ୍ୟାଣ୍ଡେଲ ମାଲିକ ଥ୍ରେଡରେ ଡ୍ରପ୍ ସମୟରେ ପଞ୍ଜୀକୃତ ହୁଏ, ଡ୍ରାଇଭର ପରବର୍ତ୍ତୀ ଷ୍ଟେପରେ ଏଣ୍ଡପଏଣ୍ଟ ମୁକ୍ତ କରେ।
+`MockSock` driver ରେ ଚିହ୍ନଟ socket handle। `MockUnboundSock` driver ଦ୍ୱାରା ଖୋଲା କିନ୍ତୁ event loop କୁ ହାତରେ ଦିଆଯାଇନଥିବା handle; `sock_adopt` driver ଓ ଓନର ଥ୍ରେଡ୍ ଯାଞ୍ଚ କରେ, foreign handle `Unsupported` ରିପୋର୍ଟ କରେ; accept କରାଯାଇଥିବା କିନ୍ତୁ adopt ନହୋଇ handle ଯେ ନିଜ ଥ୍ରେଡ୍ ନୁହେଁ, endpoint number driver ର shared release queue ରେ ଲେଖାଯାଏ, driver next step ରେ ମୁକ୍ତ କରେ, `UnboundSock` ର `Send` ଓ linear ownership contract ସହ ମେଳ ଖାଏ।
 
 `NetDriver` ର ମେଥଡଗୁଡ଼ିକ ହେଉଛି `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` ଓ `sock_close`; ଷ୍ଟାଣ୍ଡାର୍ଡ ଲାଇବ୍ରେରୀ ସକେଟରୁ ନେଇଥିବା ଦୁଇଟି ମେଥଡ `Unsupported` ଫେରାଏ।
 
 `TcpDriver` ରେ `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ଓ `tcp_shutdown` ଅନ୍ତର୍ଭୁକ୍ତ; `tcp_connect_with` ପ୍ରଥମେ ସଂଯୋଗ କରେ ତାପରେ ବଫର ପଠାଏ।
 
-`UdpDriver` ରେ `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` ଓ `udp_send_gso` ଅନ୍ତର୍ଭୁକ୍ତ, ଏଥିସହ ଅବରୋଧକାରୀ (non-blocking) `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` ଓ `try_send_gso` ଅଛି। ଡିଫଲ୍ଟ ସେଗମେଣ୍ଟେଡ ପେଲୋଡ 1472 ବାଇଟ, ଏବଂ ଡାଟାଗ୍ରାମ ଇଫେମେରାଲ ପୋର୍ଟ 50000 ରୁ ଆରମ୍ଭ କରି ଆବଣ୍ଟନ ହୁଏ।
+`UdpDriver` ଅବମୁଖ୍ୟ: `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` ଓ `udp_send_gso`, ଅତିରିକ୍ତ non-blocking `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` ଓ `try_send_gso`। `udp_recv_meta_from` ଓ batch ପାଥ୍ ସମାନ metadata ରିପୋର୍ଟ କରେ: `len` receive buffer capacity ଚ୍ୟାଡ଼ାଏ ନାହିଁ, `truncated` ଡାଟାଗ୍ରାମ trim ହୋଇଛି ସୂଚାଏ, segment size ଓ ECN bit ଯଥାକାମ୍ ରହେ; default `udp_recv_managed_from` `buf_acquire` ଦ୍ୱାରା block ପ୍ରାପ୍ତି କରେ, ଅନ୍ୟ managed block ପ୍ରାପ୍ତି ସହିତ exhaust inject ସେୟାର କରେ। default segment payload 1472 ବାଇଟ୍, ଡାଟାଗ୍ରାମ ଅସ୍ଥାୟୀ port 50000 ଠାରୁ ଅଲୋଟ୍ ହୁଏ।
 
 `UdsDriver` ରେ `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ଓ `uds_shutdown` ଅନ୍ତର୍ଭୁକ୍ତ; ପାଥ ଲିଷ୍ଟେନିଂ ଟେବୁଲ ସୁନିଶ୍ଚିତ କରେ ଯେ ସମାନ ପାଥ କେବଳ ଥରେ ବାଇଣ୍ଡ ହୋଇପାରେ, ଏବଂ ସ୍ଥାନୀୟ ଠିକଣା ଅନିର୍ଦ୍ଦିଷ୍ଟ ଠିକଣା ଦ୍ୱାରା ଦର୍ଶାଯାଏ।
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` ଓ `ExtChaosStat`: ଅଲଗା ଭାବେ ଅଭିମୁଖୀ ଦିଗ ନିରୀକ୍ଷଣ ଅତିରିକ୍ତିତା (`watch_overflow_pct`), ବିହନୀୟ କ୍ରମ (`watch_reorder_pct`), ବାଇଟ୍ ଲକ୍ ସଂଘର୍ଷ (`lock_conflict_pct`), UDS ହ୍ୟାଣ୍ଡଲ୍ କ୍ୱୋଟା ସୀମା (`handle_quota_cap`), ଓ ନିୟନ୍ତ୍ରଣ ବାର୍ତ୍ତା କଟକ୍ରମଣ (`cmsg_trunc_pct`) ଅନ୍ତର୍ଭୁକ୍ତ କରେ।
 - କଭରେଜ୍ କବଚା: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, ହାର୍ଡ ଲିଙ୍କ, ସଫ୍ଟ ଲିଙ୍କ, ରେଞ୍ଜ ଲକ୍, ସମୟ-ମୁହୂର୍ତ୍ତ ଓ ଭେକ୍ଟର ପଢ଼ା-ଲେଖା), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` ଓ `TtyDriver`, ସମସ୍ତେ ସିଙ୍ଗଲ୍-କର୍ଣ୍ଣ ନିବ୍ହେ ସିସ୍ଟମ୍ କଲ୍ ରଖି Miri କଠୋର ପରୀକ୍ଷା ପାଇଁ ଅନୁକୂଳ।
+
+## ପ୍ରଭାବ ଦରଜ ମୂଲ୍ୟାଙ୍କନ ବିବରଣୀ
+
+${ ./bench/detail.md }

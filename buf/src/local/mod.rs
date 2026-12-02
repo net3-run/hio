@@ -38,7 +38,8 @@ mod shared;
 mod write;
 
 use shared::{
-  INLINE_CAP, alloc_shared, dec_ref, detached_shared, inc_ref, span_resolve, unique_block,
+  INLINE_CAP, alloc_shared, dec_ref, detached_shared, detached_shared_aligned, inc_ref,
+  span_resolve, unique_block,
 };
 pub(crate) use shared::{RcShared, from_custom_shared};
 use write::Backing;
@@ -139,7 +140,10 @@ impl LocalBuf {
     forget(src);
     // SAFETY: a vector with a positive capacity never holds a null pointer.
     let base = unsafe { NonNull::new_unchecked(base) };
-    Self::detached(base, len, base, cap)
+    // The adopted block keeps the vector's align-one layout, so its release
+    // reproduces the exact layout the allocator handed out.
+    let shared = detached_shared_aligned(base, cap, align_of::<u8>());
+    Self::shared(base, len, shared)
   }
 
   /// Builds a shared block from `src`, which must be non-empty.

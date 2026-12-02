@@ -1,5 +1,23 @@
 ### Linux x86_64
 
+#### Linux x86_64 · 4 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| buf/alloc_free_1m | hio-local | 65.6 | bytes | 61.4 | 0.9 |
+| buf/alloc_free_4k | hio-local | 76.4 | bytes | 72.8 | 1 |
+| buf/alloc_free_64b | hio-local | 10.3 | vec | 10.1 | 1 |
+| buf/alloc_free_64k | hio-local | 64.2 | bytes | 58.8 | 0.9 |
+| buf/clone_handle | hio-local | 4.7 | bytes | 26.6 | 5.6 |
+| buf/fill | hio-local | 43.8 | vec | 37.4 | 0.9 |
+| buf/pool_1m | hio-pool | 2.4 | - | - | - |
+| buf/pool_4k | hio-pool | 37 | - | - | - |
+| buf/pool_64b | hio-pool | 36.1 | - | - | - |
+| buf/pool_64k | hio-pool | 37.8 | - | - | - |
+| buf/split_view | hio-local | 4.2 | bytes | 33.1 | 8 |
+
 #### Linux x86_64 · 8 核
 
 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -17,6 +35,24 @@
 | buf/pool_64b | hio-pool | 31.6 | - | - | - |
 | buf/pool_64k | hio-pool | 33.2 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
+
+#### Linux x86_64 · 8 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| buf/alloc_free_1m | hio-local | 48.1 | vec | 45.5 | 0.9 |
+| buf/alloc_free_4k | hio-local | 72.5 | vec | 59.7 | 0.8 |
+| buf/alloc_free_64b | hio-local | 15.8 | vec | 14.8 | 0.9 |
+| buf/alloc_free_64k | hio-local | 64.8 | vec | 58 | 0.9 |
+| buf/clone_handle | hio-local | 5.8 | bytes | 28.3 | 4.9 |
+| buf/fill | hio-local | 58.9 | vec | 56.8 | 1 |
+| buf/pool_1m | hio-pool | 4.5 | - | - | - |
+| buf/pool_4k | hio-pool | 41 | - | - | - |
+| buf/pool_64b | hio-pool | 35 | - | - | - |
+| buf/pool_64k | hio-pool | 38.8 | - | - | - |
+| buf/split_view | hio-local | 5.7 | bytes | 24.2 | 4.2 |
 
 #### Linux x86_64 · 4 核
 
@@ -42,55 +78,37 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
-| buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
-| buf/alloc_free_64b | hio-local | 13.3 | vec | 12.3 | 0.9 |
-| buf/alloc_free_64k | hio-local | 69.6 | vec | 69.8 | 1 |
-| buf/clone_handle | hio-local | 6.1 | bytes | 22.6 | 3.7 |
-| buf/fill | hio-local | 71.7 | vec | 61.8 | 0.9 |
-| buf/pool_1m | hio-pool | 3.5 | - | - | - |
-| buf/pool_4k | hio-pool | 41.6 | - | - | - |
-| buf/pool_64b | hio-pool | 39.9 | - | - | - |
-| buf/pool_64k | hio-pool | 42.5 | - | - | - |
-| buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
-
-#### Linux x86_64 · 4 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
-| buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
-| buf/alloc_free_64b | hio-local | 9.4 | vec | 10.3 | 1.1 |
-| buf/alloc_free_64k | hio-local | 63 | bytes | 62.4 | 1 |
-| buf/clone_handle | hio-local | 5.1 | bytes | 28.5 | 5.5 |
-| buf/fill | hio-local | 44.9 | vec | 41.6 | 0.9 |
-| buf/pool_1m | hio-pool | 2.9 | - | - | - |
-| buf/pool_4k | hio-pool | 35.6 | - | - | - |
-| buf/pool_64b | hio-pool | 35.8 | - | - | - |
-| buf/pool_64k | hio-pool | 36.1 | - | - | - |
-| buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
-
-#### Linux x86_64 · 8 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 30.3 | vec | 31 | 1 |
-| buf/alloc_free_4k | hio-local | 48.9 | vec | 37.6 | 0.8 |
-| buf/alloc_free_64b | hio-local | 8.9 | vec | 9.3 | 1.1 |
-| buf/alloc_free_64k | hio-local | 30.7 | vec | 32.3 | 1.1 |
-| buf/clone_handle | hio-local | 5.5 | bytes | 20.5 | 3.7 |
-| buf/fill | hio-local | 45.9 | vec | 44.5 | 1 |
-| buf/pool_1m | hio-pool | 2.8 | - | - | - |
-| buf/pool_4k | hio-pool | 37.4 | - | - | - |
-| buf/pool_64b | hio-pool | 34.9 | - | - | - |
-| buf/pool_64k | hio-pool | 38.1 | - | - | - |
+| buf/alloc_free_1m | hio-local | 29 | vec | 29.4 | 1 |
+| buf/alloc_free_4k | hio-local | 37.4 | vec | 37.7 | 1 |
+| buf/alloc_free_64b | hio-local | 8.4 | vec | 10.5 | 1.3 |
+| buf/alloc_free_64k | hio-local | 30.6 | vec | 31.1 | 1 |
+| buf/clone_handle | hio-local | 5.5 | bytes | 23.6 | 4.3 |
+| buf/fill | hio-local | 46.8 | vec | 43.2 | 0.9 |
+| buf/pool_1m | hio-pool | 2.2 | - | - | - |
+| buf/pool_4k | hio-pool | 33.5 | - | - | - |
+| buf/pool_64b | hio-pool | 30.9 | - | - | - |
+| buf/pool_64k | hio-pool | 33.7 | - | - | - |
 | buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
 
 ### Linux aarch64
+
+#### Linux aarch64 · 6 核
+
+耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+
+| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+| --- | --- | ---: | --- | ---: | ---: |
+| buf/alloc_free_1m | hio-local | 61.4 | vec | 57.2 | 0.9 |
+| buf/alloc_free_4k | hio-local | 76.5 | vec | 75 | 1 |
+| buf/alloc_free_64b | hio-local | 21.6 | vec | 19.1 | 0.9 |
+| buf/alloc_free_64k | hio-local | 82.6 | vec | 79.3 | 1 |
+| buf/clone_handle | hio-local | 4.8 | bytes | 23 | 4.8 |
+| buf/fill | hio-local | 102.5 | bytes | 106.1 | 1 |
+| buf/pool_1m | hio-pool | 3.8 | - | - | - |
+| buf/pool_4k | hio-pool | 42.7 | - | - | - |
+| buf/pool_64b | hio-pool | 39.7 | - | - | - |
+| buf/pool_64k | hio-pool | 43.6 | - | - | - |
+| buf/split_view | hio-local | 5.1 | bytes | 23.3 | 4.6 |
 
 #### Linux aarch64 · 1 核
 
@@ -109,24 +127,6 @@
 | buf/pool_64b | hio-pool | 136 | - | - | - |
 | buf/pool_64k | hio-pool | 139 | - | - | - |
 | buf/split_view | hio-local | 16.7 | bytes | 89.6 | 5.4 |
-
-#### Linux aarch64 · 6 核
-
-耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-
-| 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-| --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
-| buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
-| buf/alloc_free_64b | hio-local | 20.1 | vec | 19.4 | 1 |
-| buf/alloc_free_64k | hio-local | 79.6 | vec | 79.7 | 1 |
-| buf/clone_handle | hio-local | 5.1 | bytes | 19.7 | 3.9 |
-| buf/fill | hio-local | 102.7 | bytes | 102.2 | 1 |
-| buf/pool_1m | hio-pool | 3.8 | - | - | - |
-| buf/pool_4k | hio-pool | 39.3 | - | - | - |
-| buf/pool_64b | hio-pool | 41.4 | - | - | - |
-| buf/pool_64k | hio-pool | 41.8 | - | - | - |
-| buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
 
 ### macOS aarch64
 
@@ -154,17 +154,17 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
-| buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
-| buf/alloc_free_64b | hio-local | 16.6 | bytes | 17.6 | 1.1 |
-| buf/alloc_free_64k | hio-local | 97.8 | bytes | 98.4 | 1 |
-| buf/clone_handle | hio-local | 4 | bytes | 4 | 1 |
-| buf/fill | hio-local | 40.3 | bytes | 39.6 | 1 |
+| buf/alloc_free_1m | hio-local | 73.8 | bytes | 71.1 | 1 |
+| buf/alloc_free_4k | hio-local | 16 | vec | 15.3 | 1 |
+| buf/alloc_free_64b | hio-local | 10.6 | vec | 10.3 | 1 |
+| buf/alloc_free_64k | hio-aligned | 97.8 | vec | 100.3 | 1 |
+| buf/clone_handle | hio-local | 3.8 | bytes | 4 | 1 |
+| buf/fill | hio-local | 39.8 | bytes | 38.9 | 1 |
 | buf/pool_1m | hio-pool | 1.8 | - | - | - |
-| buf/pool_4k | hio-pool | 10.7 | - | - | - |
-| buf/pool_64b | hio-pool | 10.8 | - | - | - |
-| buf/pool_64k | hio-pool | 11 | - | - | - |
-| buf/split_view | hio-local | 4.1 | bytes | 6.3 | 1.6 |
+| buf/pool_4k | hio-pool | 10.9 | - | - | - |
+| buf/pool_64b | hio-pool | 10.5 | - | - | - |
+| buf/pool_64k | hio-pool | 11.1 | - | - | - |
+| buf/split_view | hio-local | 3.7 | bytes | 5.5 | 1.5 |
 
 ### Windows x86_64
 
@@ -174,17 +174,17 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
-| buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
-| buf/alloc_free_64b | hio-aligned | 48.7 | bytes | 58.4 | 1.2 |
-| buf/alloc_free_64k | hio-aligned | 233.2 | vec | 232.2 | 1 |
-| buf/clone_handle | hio-local | 3.8 | bytes | 21.7 | 5.8 |
-| buf/fill | hio-local | 74.5 | bytes | 46.2 | 0.6 |
-| buf/pool_1m | hio-pool | 2.5 | - | - | - |
-| buf/pool_4k | hio-pool | 31.6 | - | - | - |
-| buf/pool_64b | hio-pool | 30 | - | - | - |
-| buf/pool_64k | hio-pool | 32.4 | - | - | - |
-| buf/split_view | hio-local | 3.1 | bytes | 23.5 | 7.5 |
+| buf/alloc_free_1m | hio-local | 9,037.8 | bytes | 9,059.9 | 1 |
+| buf/alloc_free_4k | hio-local | 50.1 | vec | 48.4 | 1 |
+| buf/alloc_free_64b | hio-aligned | 52.8 | bytes | 53.5 | 1 |
+| buf/alloc_free_64k | hio-local | 203.3 | bytes | 204.3 | 1 |
+| buf/clone_handle | hio-local | 3.7 | bytes | 21.7 | 5.9 |
+| buf/fill | hio-local | 74.2 | bytes | 51 | 0.7 |
+| buf/pool_1m | hio-pool | 2.7 | - | - | - |
+| buf/pool_4k | hio-pool | 29.9 | - | - | - |
+| buf/pool_64b | hio-pool | 30.2 | - | - | - |
+| buf/pool_64k | hio-pool | 30.1 | - | - | - |
+| buf/split_view | hio-local | 3.1 | bytes | 21.4 | 7 |
 
 ### Windows aarch64
 

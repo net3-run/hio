@@ -4,6 +4,10 @@ hio को single-core शिड्युलिङ कर्नेल। एउ�
 
 यसले माथिल्लो स्तरलाई तीन कुरा दिन्छ: टास्क सिर्जना गरेर जागाउने, डेडलाइन अनुसार टास्क जागाउने, र ब्लकिङ कललाई कोर-बाहिर थ्रेडमा हनदिने। कम्प्लिशन इभेन्ट कलकर्ताको ड्राइभरले पठाउँछ, त्यसैले एउटै कर्नल वास्तविक प्लेटफर्म ड्राइभरमा पनि चल्छ र शुद्ध मेमोरी-आधारित निर्धारित परीक्षण ब्याकएन्डमा पनि।
 
+## प्रदर्शन मूल्यांकन
+
+${ ./bench.md }
+
 ## मूल विशेषताहरू
 
 - बाइएज रिफरेन्स काउन्टिङ: ५६ बाइट टास्क हेडर मालिक थ्रेडमा साधारण काउन्टर प्रयोग गर्छ; केवल क्रस-कोर क्लोन हुने वेकरहरू मात्र रिमोट काउन्टरको मार्ग लिन्छन्। स्थानीय जागर्‍ने, क्लोनिङ र रिलीज सबै साधारण राइट/रीड हुन्।
@@ -25,16 +29,16 @@ hio को single-core शिड्युलिङ कर्नेल। एउ�
 | फाइल                    | सामग्री                                                                  |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | प्याकेज-स्तरीय सारांश र पब्लिक इन्टरफेस एक्सपोर्ट।                       |
-| `src/task.rs`           | टास्क हेडर, बाइएज रिफरेन्स काउन्टिङ, स्टेट मेशिन र क्राउ टास्क ह्यान्डल। |
+| `src/task/`             | कार्य हेडर, बायस्ड रेफरेन्स काउन्ट, अवस्था मेशिन र मूल कार्य हैंडल।       |
 | `src/slab.rs`           | per-core size-class task slot cache, 16 KiB page बाट खण्डन र page-level reclamation।  |
 | `src/tls.rs`            | core-local state unified slot, host thread-local र bare-metal slot callback।   |
 | `src/cold_mutex.rs`     | cold-path mutex: host `Mutex` वा bare-metal single-byte spinlock।      |
 | `src/portable.rs`       | panic convergence, reference count overflow termination र yield fallback।             |
 | `src/waker.rs`          | दुई-मार्ग वेक तालिका, लोन वेकर र क्रस-कोर टिकेट इनबक्स।                  |
-| `src/queue.rs`          | रेडी रिंग, ओभरफ्लो लिस्ट, कोपरेटिभ बजेट र कोर कन्टेक्स्ट।                |
-| `src/timer.rs`          | टाइम वुल, स्लीप र टाइमआउट प्यरिमिटिभ, पिरियडिक टाइमर र रिक्लेम हुक।      |
+| `src/queue/`            | तयार रिंग, ओभरफ्लो लिंकड लिस्ट, सहकारी बजेट र कोर संदर्भ।             |
+| `src/timer/`            | समय चक्र, निद्रा र समयसीमा प्रिमिटिभ, आवधिक टाइमर र पुनर्प्राप्ति हुक।       |
 | `src/blocking.rs`       | on-demand create, idle-exit blocking thread pool (केवल `std`)।       |
-| `src/exec.rs`           | एक्जेक्युटर लुप, सिस्टम क्लक र शटडाउन क्रम।                              |
+| `src/exec/`             | निष्पादक लुप, प्रणाली घडी र बन्द क्रम।                   |
 | `src/join.rs`           | टास्क जोइन ह्यान्डल र रिजल्ट एक्सटन्सन।                                  |
 | `src/comb.rs`           | zero-allocation `join`, `try_join`, `select` र `Either`। |
 | `src/error.rs`          | टास्क फेलियर कारण।                                                       |
@@ -235,3 +239,7 @@ blocking pool entirely `std` feature मा छ। `BlockingPool` ले first `
 प्रत्येक कोर कन्टेक्स्टको इनबक्स मालिक थ्रेड र कन्टेक्स्ट नम्बरमा शार्ड-रेजिस्ट्रीमा दर्ज हुन्छ; टास्क टिकेट फर्काउँदा नम्बरबाट प्रोड्युसर ह्यान्डल लिन्छ। इनबक्स बन्द हुँदा मात्र डरिजिस्टर हुन्छ; ढिलो आउने टिकेटहरू पठाउने पक्षले स्थानीय रूपमा रिलीज गर्छ।
 
 `ExecError` ले task cancellation, task panic, missing executor र executor closed distinction गर्छ; `std` मा `std::io::Error` मा convert हुन्छ, bare-metal मा `hio_trait::IoError` मा convert हुन्छ, र specific reason raw system code field मा encode हुन्छ, `JoinResultExt` ले अझै cancellation र panic distinguish गर्न सक्छ। `TaskWakeRef` 8-byte zero-atomic handle राख्छ, `TaskHdr` 56-byte राख्छ, दुवै compile-time `assert_size!` ले pin गरिएको छ।
+
+## प्रदर्शन मूल्यांकन विवरण
+
+${ ./bench/detail.md }

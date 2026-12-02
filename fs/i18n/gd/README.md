@@ -14,6 +14,10 @@ Cha do `send_file` toiseachadh air gluasad cruinn ach nuair a tha am faidhle is 
 
 Tha beatha-innse sgarraichte aig gach paramadair slighe. Faodaidh slighean ionadail le beatha ghoiridh a bhi air an cur gu dìreach don t-seirbheis sam bith, gun mhochar a bhith a' leudachadh iasad an draibhichir.
 
+## Measadh Coileanaidh
+
+${ ./bench.md }
+
 ## Prìomh shonraichean
 
 - Draibhear mar thùs: cuimnichidh `OpenOpt::new(driver)` an draibhear, agus thilleidh `open` `File` gu dìreach; tha `File` a' cur an gnìomh `AsyncReadAtRent`, `AsyncWriteAtRent` is `AsDriverFile` aig an aon àm, chan eil leughadh a-rèir sgaoileadh a' ghluasad chùrsa, is faodaidh leughadairean iomlan an aon làmh-dèanta a roinn.
@@ -179,3 +183,7 @@ Tha `send_file_fallback` airson glusadan le `AsyncWriteRent` a-mhàin: a' iasada
 ### Obraichean saora
 
 Tha `read` a' leughadh a' fhaidhliche gu lèir, tha `write` a' còmhdach a' fhaidhliche gu lèir, tha `metadata` a' leughadh meata-dàta slighe, tha `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` is `read_dir` co-ionann ri obair caibideil den aon ainm, tha `list_file_li` dìreach a' tilleadh ainmean faidhlichean àbhaisteach fon chiùb.
+
+## Mion-fhiosrachadh Measachaidh Coileanaidh
+
+${ ./bench/detail.md }

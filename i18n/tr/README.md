@@ -6,17 +6,17 @@ Her yürütme çekirdeği, kendine özel olay döngüsünü ve bellek havuzunu b
 
 ## Performans Değerlendirmesi
 
-11 gerçek cihazda yerel derleme; `tokio`, `smol`, `compio`, `monoio` ile çeşitli kanal, kuyruk ve bayt tampon kütüphanelerinin aynı makinede karşılaştırılması. Linux (x86_64, aarch64), macOS ve Windows'u kapsar; toplam 103 karşılaştırılabilir senaryo içerir. Tüm senaryoların geometrik ortalama hızlanma oranı ×1.3'tür (1'den büyük olması hio'nun daha hızlı olduğunu gösterir):
+11 gerçek cihazda yerel derleme; `tokio`, `smol`, `compio`, `monoio` ve çeşitli kanal, kuyruk, baytam tamponu kütüphaneleriyle aynı makinede karşılaştırma; Linux (x86_64, aarch64), macOS ve Windows'u kapsayan toplam 103 karşılaştırılabilir senaryo. Tüm senaryoların geometrik ortalama hızlanma çarpanı ×1.4 (1'den büyük olması hio'nun daha hızlı olduğunu gösterir):
 
 | Platform | Ana bilgisayar sayısı | Geometrik ortalama hızlanma oranı |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Senkron primitifler (×6.6), alan adı çözümleme (×4.4), zamanlayıcılar (×3.5), sinyaller (×3) ve görev türetme (×2.7) önde; kanallar (×0.8), ağ küçük paket yankısı ve slot tablosu (×0.6) hâlâ geride. İyileştirme maddeleri [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) sayfasında kayıtlıdır. Kategori özeti, senaryo bazlı karşılaştırma ve makine bazlı ayrıntılar [değerlendirme raporu](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) adresinde görülebilir.
+Senkron primitifler (×6.6), alan adı çözümleme (×4.5), zamanlayıcılar (×3.7), sinyaller (×3.1) ve görev türetme (×2.8) önde; kanallar (×0.9), ağ (×0.9), istek istemcisi (×0.8) ve slovt tablosu (×0.6) hâlâ geride. İyileştirme kalemleri [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) adresinde kayıtlıdır. Kategori bazlı özet, senaryo bazlı karşılaştırma ve cihaz bazlı ayrıntılar için [değerlendirme raporu](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) adresine bakınız.
 
 ## Temel özellikler
 

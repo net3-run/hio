@@ -14,6 +14,10 @@ De openopties zijn gekoppeld aan een driver en leveren direct `File` op. `File` 
 
 Elke padparameter heeft een eigen onafhankelijke levenscyclus. Een lokaal pad met korte levensduur kan rechtstreeks aan elke operatie worden doorgegeven zonder de huurperiode van de driver te verlengen.
 
+## Prestatiemeting
+
+${ ./bench.md }
+
 ## Kernkenmerken
 
 - Driver als context: `OpenOpt::new(driver)` onthoudt de driver, `open` levert direct `File` op; `File` implementeert gelijktijdig `AsyncReadAtRent`, `AsyncWriteAtRent` en `AsDriverFile`, waarbij lezen op offset de cursor niet verplaatst en meerdere lezers dezelfde handle kunnen delen.
@@ -179,3 +183,7 @@ Voor ongebufferde bestanden: gebruik `DirectBufWriter`; de gepoolde schrijver ka
 ### Vrije operaties
 
 `read` leest het gehele bestand, `write` overschrijft het gehele bestand, `metadata` leest de padmetadata, `create_dir`, `create_dir_all`, `remove_file`, `remove_dir`, `rename`, `sync_dir` en `read_dir` corresponderen met de gelijknamige mapoperaties, en `list_file_li` retourneert alleen de namen van reguliere bestanden in de map.
+
+## Details prestatiemeting
+
+${ ./bench/detail.md }

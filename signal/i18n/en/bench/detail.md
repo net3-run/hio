@@ -6,7 +6,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 3,933.7 | tokio | 8,552.3 | 2.2 |
+| signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
 
 #### Linux x86_64 · 8 cores
 
@@ -22,7 +22,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 2,280.9 | tokio | 5,934.8 | 2.6 |
+| signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
 
 #### Linux x86_64 · 4 cores
 
@@ -38,7 +38,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 1,713.3 | tokio | 4,406 | 2.6 |
+| signal/recv_one | hio | 1,637.8 | tokio | 3,968.7 | 2.4 |
 
 ### Linux aarch64
 
@@ -48,7 +48,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 2,958.5 | tokio | 7,584.6 | 2.6 |
+| signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
 
 #### Linux aarch64 · 1 core
 
@@ -74,4 +74,4 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor medi
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 654.7 | tokio | 3,550.2 | 5.4 |
+| signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |

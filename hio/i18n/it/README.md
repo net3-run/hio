@@ -1,6 +1,8 @@
 # hio
 
-Facade per runtime asincrono a thread per core. L'applicazione dipende da questo unico crate; il backend di piattaforma è selezionato staticamente in fase di compilazione: Linux usa io_uring o epoll, macOS usa kqueue, Windows usa IOCP, bare-metal usa l'anello di completion fornito dalla scheda.
+Facciata del runtime asincrono a singolo thread per core. L'applicazione dipende solo da questo crate; il backend della piattaforma viene selezionato staticamente in fase di compilazione: Linux usa io_uring o epoll, macOS usa kqueue, Windows usa IOCP, il bare metal usa il completion ring fornito dalla scheda.
+
+Il nome del pacchetto e il nome della libreria sono entrambi `hio`. I simboli di cablaggio come i gruppi di scheduling, le etichette del tipo di canale e la conversione kTLS sono contrassegnati con `#[doc(hidden)]`; i contratti di backend come `DriverCfg` e `PollMode` sono esposti da `hio::r#trait`, e la superficie pubblica è definita dai moduli seguenti.
 
 Ciascuno strato è abilitato on demand: rete (TCP/UDP/UDS), file, DNS, TLS, client HTTP, segnali, timer, scheduling inter-core e canali. Non c'è work-stealing globale né stato condiviso inter-core; ogni core possiede il proprio driver, pool di buffer e coda di task, e la collaborazione inter-core avviene solo tramite messaggi e wakeup.
 
@@ -8,7 +10,7 @@ Ciascuno strato è abilitato on demand: rete (TCP/UDP/UDS), file, DNS, TLS, clie
 
 - Dipendenza unica: l'applicazione scrive solo `use hio::...`, i backend e i crate di dominio sono assemblati staticamente tramite feature; la selezione della piattaforma non è rimandata a ogni chiamata.
 - Esclusiva per core: un `Runtime` pilota un core; i task non richiedono `Send`, e driver, pool di buffer e code non attraversano i thread.
-- Alias di piattaforma statici: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` vengono legati al sistema target in fase di compilazione; il codice di business viene monomorfizzato di conseguenza.
+- Alias di piattaforma statici: `PlatPlatform`, `PlatDriver` e `PlatTopo` sono associati al sistema target in fase di compilazione; il codice applicativo viene monomorfizzato di conseguenza; `PlatWake` è l'handle di wake-up restituito da `local_wake`.
 - Profili hardware: `RuntimeBuilder` deriva la profondità dell'anello, il metodo di attesa e il limite della pool di blocco in base a preset e rilevazione hardware; `Runtime::profile` riporta i valori effettivamente in vigore.
 - Entrata bimodale: `Runtime::block_on` per il controllo manuale, `#[hio::main]` e `#[hio::test]` assemblano in fase di compilazione un'entrata single-core o a processori simmetrici multi-nucleo.
 - Feature ortogonali: rete, file, DNS, TLS, HTTP, segnali, canali e griglia inter-core sono ciascuna gated; gli strati non abilitati non entrano nel grafo delle dipendenze.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` fornisce:
 
 - `block_on`: pilota un future sul thread corrente, installando il contesto del driver attivo durante l'attesa.
-- `spawn` / `spawn_in`: inserisce task `!Send` nel gruppo di scheduling del core locale, restituendo un `JoinHandle` attendibile.
+- `spawn` / `spawn_in`: accodano un task `!Send` nel gruppo di scheduling del core corrente e restituiscono un `JoinHandle` awaitable; gli strumenti di tuning per i gruppi di scheduling e per le quote si ottengono da `hio::rt::tuning`.
 - `spawn_blocking`: affida il blocco a una pool di thread di lavoro con avvio pigro sul core locale.
 - `set_group_share` / `group_share`: regola la quota di equità del gruppo di scheduling.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: leggono il driver, le capacità, il profilo e i handle di wakeup del core locale.
 - `current_driver` / `try_current_driver`: recuperano il driver del core corrente all'interno del runtime.
+
+### Buffer fissi
+
+`hio::fs` espone le operazioni di lettura/scrittura su buffer registrati già implementate dal backend; il chiamante non ha bisogno di nominare i tipi `io_uring`:
+
+- `fixed_buf`: indica se il driver corrente utilizza buffer registrati fissi; `epoll`, `kqueue` e IOCP restituiscono `false`; il bare metal non fornisce questa serie di facciate.
+- `register_buf_li` / `unregister_buf_li`: registrano una porzione di memoria contigua come buffer fisso; durante la registrazione questa memoria non deve essere liberata né riallocata.
+
+Dopo la registrazione, le normali `read_at` / `write_at` passano automaticamente a `READ_FIXED` / `WRITE_FIXED` quando il buffer rientra interamente in uno slot registrato; i buffer che restano fuori continuano a seguire il percorso normale. I trasferimenti fissi conservano comunque la proprietà del buffer; quando il future viene cancellato, il driver mantiene il buffer fino al completamento, quindi non è necessaria un'interfaccia aggiuntiva con puntatori raw. La causa comune del fallimento della registrazione è il limite di locked-memory del kernel; in questo caso `fixed_buf` rimane `true` e il chiamante deve decidere se continuare la registrazione in base al valore restituito da `register_buf_li`. `unregister_buf_li` è `unsafe`: è necessario attendere il completamento di tutti i trasferimenti fissi prima di poter annullare la registrazione.
 
 ### Multicore e macro di ingresso
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Ri-esportazione dei moduli
 
-I moduli `hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` e `hio::tty` espongono i tipi del crate corrispondente in base alla feature. `hio::time` fornisce `sleep`, `timeout` e `interval`; `hio::topo` fornisce rilevamento della topologia, elenco dei nuclei disponibili e binding dei nuclei.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` e `hio::tty` espongono, in base alle feature, i tipi del crate corrispondente. `hio::rt` fornisce `Runtime`, `CoreCtx`, `run_each` e gli alias di piattaforma statici; il suo sottomodulo `tuning` espone i gruppi di scheduling, la preemption e il tuning dello stato dei core; `hio::r#trait` fornisce contratti di backend come `DriverCfg`, `PollMode` e `SetupTier`. `hio::time` fornisce `sleep`, `timeout` e `interval`; `hio::topo` fornisce il rilevamento della topologia, l'elenco dei core disponibili e il pinning ai core.
 
 ## Gate delle feature
 

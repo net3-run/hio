@@ -6,17 +6,17 @@ Každé výkonné jádro běží s vlastním privátním cyklem událostí a pam
 
 ## Vyhodnocení výkonu
 
-Na 11 reálných strojích nativně kompilováno; srovnání na stejném hardwaru s `tokio`, `smol`, `compio`, `monoio` a s řadou knihoven pro kanály, fronty a byte buffer, pokrytí Linuxu (x86_64, aarch64), macOS a Windows, celkem 103 srovatelných scénářů. Geometrický průměr zrychlení napříč všemi scénáři je ×1,3 (hodnota větší než 1 znamená, že hio je rychlejší):
+Nativní kompilace na 11 fyzických strojích, srovnání na stejném stroji s `tokio`, `smol`, `compio`, `monoio` a s různými knihovnami kanálů, front a bajtových buforů; testování zahrnuje Linux (x86_64, aarch64), macOS i Windows, celkem 103 srovnatelných scénářů. Geometrický průměrný poměr zrychlení všech scénářů je ×1,4 (hodnota vyšší než 1 znamená, že hio je rychlejší):
 
 | Platforma | Počet strojů | Geometrický průměr zrychlení |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synchronní primitiva (×6,6), rozlučování doménových jmen (×4,4), časovače (×3,5), signály (×3) a generování úloh (×2,7) vedou; kanály (×0,8), echo malých sítových pakětů a tabulky slotů (×0,6) zatím zaostávají. Zápisy o vylepšení najdete v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Souhrny podle kategorií, srovnání po jednotlivých scénářích a podrobnosti rozdělené podle strojů viz [zkušební zpráva](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synchronizační prymityvy (×6,6), resoluce doménových jmen (×4,5), časovače (×3,7), signály (×3,1) a spouštění úloh (×2,8) vedou; kanály (×0,9), síť (×0,9), klient požadavků (×0,8) a tabulka slotů (×0,6) stále zaostávají. Položky ke zlepšení jsou zaznamenány v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Tříděný souhrn, srovnání po jednotlivých scénářích a detaily podle stroje naleznete v [testovací zprávě](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Klíčové vlastnosti
 

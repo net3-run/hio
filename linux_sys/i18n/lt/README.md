@@ -41,7 +41,7 @@ Kai tikslas nėra Linux, kompiliuojamas tik klaidų modulis ir `LinuxSysError`, 
 - `src/fs_bulk.rs`: `getdents64` paketinis nuskaitymas ir `statx` metaduomenys (`fs` požymis).
 - `src/proc.rs`: `fork`/`execve` paleidimas be lenktynių, deskriptorių baltasis sąrašas ir signalų pristatymas (`proc` požymis).
 - `src/shm.rs`: `memfd` užsandarintos bendrosios atminties paskirstymas, importavimas ir atvaizdavimas (`shm` požymis).
-- `src/watch.rs`: `inotify` katalogo stebėjimas, antrinio proceso išėjimo laukimas naudojant `pidfd` ir neapdoroto deskriptoriaus apklausos kaukė (`watch` požymis).
+- `src/watch.rs`: `inotify` katalogų stebėjimas, `pidfd` proceso pabaigos laukimas ir neapdorotų deskriptorių apklausos maskė (`watch` funkcija); `drive_dir_watch`, `wait_proc_exit` ir `wait_raw_fd` sutelkia vienintelius likusius dviejų Linux back-endų laukimo eigos skirtumus.
 - `src/mount.rs`: `/proc/self/mountinfo` momentinės kopijos, rūšiuotų įrašų skirtumų nustatymas ir prijungimų stebėjimas (`watch` požymis).
 
 ## Naudojimas ir sąsajos

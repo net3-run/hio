@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio-ның анықталған хаос бекінісі, біртұтас ядролы оқиғалық циклге қайталанатын қателікті енгізу, таза жадыдағы файл жүйесі мен желі, сондай-ақ қолмен алға жылжитын сағатты қамтамасыз етеді. Ол аяқталу-түрлі операциялардың жіберуін, аяқтауын, болдырмауын және қайта өңдеуді бірдей тесттік циклге салады, бұл нөл көшіру, буфер жалғау және бет қайта өңдеу сияқты жолдарды нақты ядро болмай-ақ қайта-қайта тексеруге мүмкіндік береді.
+hio-ның анықталған хаос бекендісі бір ядролы оқиға цикліне қайталанатын ақау енгізуін, таза жадыдағы файлдық жүйесі мен желіні, сондай-ақ қолмен ілгерілететін сағатты ұсынады. Ол аяқталу негізделген операциялардың жіберілуін, аяқталуын, болдырмалуын және жиналуын бір тест цикліне орналастырады, бұл нөл копиялау, буфер жалғау және бет жинау жолдарын нақты ядросыз қайталап тексеруге мүмкіндік береді.
+
+## Өнімділік бағалау
+
+${ ./bench.md }
 
 ## Негізгі ерекшеліктер
 
 - Біртұтас ядролы қателікті енгізу: барлық операциялар бір тізбедегі драйверде кезекке тұрады, тиек бойынша ретсіз аяқталу, қысқа трансмиссия, басқарылатын буфердің толуы және кеш аяқталу енгізіледі.
 - Беттік слот кестесі: `PagedSlab` 4KB беттерде 64 кезектегі слотты сыйдырады, толық бос беттер экспоненциальды көшпелі орташа деңгей бойынша циклдік немесе қолмен қайта өңдеу кезінде босатылады; қайта өңдеу `gen_floor`-ды көтереді, кеш аяқталу қайта пайдаланылған слотқа тие бермейді.
-- Екі кезеңді нөл көшіру: `tcp_send_zc` алдымен `MORE` белгісі бар аяқталуды қабылдайды, буфер әлі ядро тарапында ұстаалады, содан кейін `NOTIF` тапсырманы оятып, сол бөлімді қайтадан қайтарады; тапсырма тасталғанда, `ManuallyDrop` токен иеленуді слотта қалдырады, хабарлама келгенде ғана босатылады.
-- Таза жадыдағы бекініс: `MockFs` қаталар ағашын және файл мазмұнын сақтайды, `MockNet` ағынды ұштарды байт сақша арқылы қосады, датаграммалар жиынтық қабылдау-жіберуді, бөлу разгрузкасын және нақтылы тығыздану хабарлама биттерін қолдайды.
+- Екі кезеңді нөл копиялау: `tcp_send_zc` алдымен `MORE` белгісі бар аяқталуды қабылдайды, буферді әлі ядро ұстайды, содан кейін `NOTIF` тапсырманы оятады және сол бөлікті қайтарады; тапсырма тасталғанда, `hio_slab::RawGuard` токен иелікті қуыста сақтайды, хабарлама жеткенде ғана босатады.
+- Қабілет сәйкестігі: `cap()` тек нақты іске асырылған қабілеттерді жариялайды, жады-желісінің ядролық TLS сипаттамасы жоқ, сондықтан `ktls` жалған.
+- Таза жадыдағы бекенді: `MockFs` қаталар ағашы мен файлдар мазмұнын сақтайды, `MockNet` ағын тұлғаарналарын байт сақиналары арқылы байлайды, датаграммалар топтық жіберу/қабылдауды, сегментация оффлоадін, қосылған жіберуді (`udp_send_connected`/`try_send_connected`), TTL және анық тұысыну хабарлау битін қолдайды.
 - Жадтағы сигнал енгізу: `SignalState` слоттар бос тізбегі арқылы `MockSignal` тыңдауын ұстайды, `inject_signal` мен `inject_signal_err` сигнал биттік картасы бойынша лач арқылы жеткізу мен ақауды орындайды, қатарғы `await` арасында оқиғалар жоғалмайды, жүйелік шақыру мен атомдық команда қажет емес.
 - Қолмен сағат: `MockClock` операциялық жүйе уақытын оқимайды, тесттік цикл қадаммен алға жылжытады, драйвер әр қадамда нақты бір миллисекунд алға жылжиды.
 - Тиек қайталануы: бірдей `ChaosCfg` тиегі бірдей қателік тізбегін береді, санағыштар мен слот-бет өзгерістері рет-ретімен салыстырылуы мүмкін.
@@ -19,23 +22,22 @@ hio-ның анықталған хаос бекінісі, біртұтас яд
 | Файл                     | Мазмұны                                                                                              |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Модульді экспорттау, ашық интерфейстердің бәрі пакет тамырынан импортталады.                         |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` және кездейсоқ ағын.                       |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` және кездейсоқ ағын.                              |
 | `src/clock.rs`           | `MockClock` және әр миллисекундтың наносекунд тұрақтысы.                                             |
 | `src/wake.rs`            | `MockWake`, тізбелік ояну тіркелеуі және драйвер нөмірі.                                             |
 | `src/signal.rs`          | `SignalState`, `MockSignal` және сигнал слот бос тізбегі.                    |
 | `src/topo.rs`            | `MockTopo` және бекітілген 12 процессор жайымы.                                                      |
 | `src/fs.rs`              | `MockFs` таза жадыдағы қаталар ағашы және `MockFile` сақтайыны.                                      |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` және `MockUnboundSock`.                       |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, операциялар кезегі және әртүрлі асинхронды тапсырмалар.                |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, операциялар кезегі және әр түрлі асинхронды тапсырмалар.                        |
 | `examples/mock_chaos.rs` | Толық демо: топология, нөл көшіру, болдырмау, файлдар, жалғау буферлері, бет қайта өңдеу және сағат. |
 
 ## Пайдалану және интерфейс
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Бір тредте анықталған хаос бекендісін қоздыру: симуляция топологиясын анықтау, екі кезеңді нөл копиялаумен жіберу,
+//! ядро буферді ұстап тұрған кезде future-ті болдырмау, симуляциялық файлды симуляциялық сокетке ағын ретінде жіберу,
+//! басқарылатын қабылдау буферін жалғау және 4KB қуыс бетін тарқату.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Қайталанатын ақау ағынының тұқымдасы.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Нөл копиялау демоныңының жүктемесі.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Симуляциялық файлға жазатын жүктеме.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Басқарылатын қабылдауға жіберілетін жүктеме.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Бір симуляциялық миллисекундтың наносекунд саны.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Бет тарқату демосында жіберілген қуыс саны, екі 4KB беттен артық.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Цикл қадамы аралығында `fut`-ті аяқталғанша сұрау.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU, 2 түйін топологиясын және бір ядро орналасуын басып шығару.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Екі кезеңді нөл копиялау жіберілісін орындап, сол буферді қайтару.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Бірінші кезең: ядро `MORE` жеткізеді және буферді ұстайды.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Екінші кезең: `NOTIF` future-ті оятады және сол буферді қайтарады.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Ядро буферді ұстап тұрған кезде нөл копиялау future-ті тастау.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future жоқ болды, бірақ қуыс әлі буферді ұстайды.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Симуляциялық файлға жазу, орын босату және оны симуляциялық сокетке ағын ретінде жіберу.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Басқарылатын қабылдау буферін жалғау және енгізілген тапшылыққа төзу.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Бірнеше қуыс бетін толтыру, содан бос беттерді бөлгішке қайтару.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Жиналған беттің кешіктірілген аяқталуы келіп, тасталғанша күту.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Екі сағатты оқу және драйвер уақытын қолмен ілгерілету.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Хаос қозғалтқышы жинаған санағыштарды басып шығару.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Толық іске қосылатын демо [examples/mock_chaos.rs](../../examples/mock_chaos.rs) құжатында.
+Толық іске қосылатын демо [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) файлында.
 
 ## Интерфейс
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`: санағыштар сәтін алу.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: кезектегі слоттар саны, 4KB беттер саны, код бастамасы және жиынтық қайта өңделген беттер саны.
 - `tcp_pair` / `uds_pair`: қосылған ағынды ұштар жұбын құру.
-- `set_direct_supported`: буферсіз ашуды қабылдау таңдауы.
+- `set_direct_io`: буферсіз ашу қабылдауды таңдау.
 - `take_wake_cnt` / `take_wake_record`: жергілікті ояну жазбаларын оқу және нөлдеу; екіншісі соңғы жазба кезінде иеленуші тізбе арқылы `wake_from_core` жолымен тіркелген көз ядросын қайтарады.
 - `Clock`-ты іске асыру: `now_ns` модельдік сағатқа жіберіледі.
-- `IoDriver`-ды іске асыру: `flush_submit` уақытша кезекті жылжытады, `submit_wait` бір қадам алға жылжытады, `reclaim_idle` бос беттерді бірден қайта өңдейді, `local_wake` осы циклге сілтемесін ояну сақтайынысын қайтарады.
+- `IoDriver` іске асыру: `flush_submit` уақытша кезекті көшіреді, `submit_wait` тек бір виртуалды қадамды ілгерілетеді және `timeout`-ті елемейді, `reclaim_idle` бос беттерді бірден жинайды, `local_wake` осы циклге сүйемеленетін ояту сөйлеуін қайтарады. Мок нақты тредтерді park етпейді: желі мен файл күйі иелік тредке тиесілі, екі қадам арасында операцияны аяқтайтын сыртқы дереккөз жоқ; алыс ояту тек иелік тредті `unpark` етеді, бақылау үшін нақты park қажет. Нақты блоктау анықталғандықты бұзады және Miri тексеруін тоқтатады, сондықтан күту сөздігі шақырушы жақта аяқталуды сұрап, қайта ілгерілетуі керек, ядролық `submit_wait` блоктау сөздігі ретін түсінбеу керек.
 - Бір мезетте `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` және `FsDriver`-ды іске асырып, файлдар мен сокет сұраныстарын бірдей кезектегі тізімге салады.
 
 ### Хаос конфигурациясы және санағыштар
@@ -390,9 +392,9 @@ fn main() {
 - `stress`: жоғары қарқындылық конфигурациясы, ретсіз 40%, қысқа трансмиссия 35%, қысқа трансмиссия лимиті 64 байт, толу 15%, хабарлама кідірісі 3 қадам, кеш 30%, әр 16 қадам сайын қайта өңдеу.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: сәйкес өрістерді жекелеп бастыру.
 
-`ChaosStat` санағыштарды сақтайды: `submit_cnt` жіберу саны, `complete_cnt` аяқтау саны, `reorder_cnt` ретсіз саны, `short_io_cnt` қысқа трансмиссия саны, `enobufs_cnt` толу саны (пішін толуы мен енгізілген толу екеуі де есептеледі), `zc_more_cnt` `MORE` белгісі бар бірінші аяқталу саны, `zc_notif_cnt` хабарлама аяқталу саны, `cancel_cnt` кезектегі тапсырманың тасталған саны, `orphan_drop_cnt` босатылған жетім слоттар саны (аяқталу кезінде босатылған жетім слоттар мен талдану кезінде босатылған қолма-қол алынбаған ұштар екеуі де есептеледі), `stale_cqe_injected_cnt` енгізілген кеш аяқталулар саны, `stale_cqe_ignored_cnt` тасталған кеш аяқталулар саны, `reclaim_page_cnt` қайта өңделген беттер саны.
+`ChaosStat` санағыштарды сақтайды: `submit_cnt` жіберу саны, `complete_cnt` аяқтау саны, `reorder_cnt` тәртіпсіз саны, `short_io_cnt` қысқа тасымал саны, `enobufs_cnt` тапшылық саны (жинақтау тапшылығы мен енгізілген тапшылық екеуі де саналады), `zc_more_cnt` `MORE` бар алғашқы аяқтау саны, `zc_notif_cnt` хабарлама аяқтау саны, `cancel_cnt` жолдағы тапсырмалар тасталу саны, `orphan_drop_cnt` босатылған жетім қуыс саны (аяқталғанда босатылған жетім қуыстар мен кез келген тредте ыдырағанда босатылған қабылданбаған тұлғаарналар саналады), `stale_cqe_injected_cnt` енгізілген кешіктірілген аяқтау саны, `stale_cqe_ignored_cnt` тасталған кешіктірілген аяқтау саны, `reclaim_page_cnt` жиналған бет саны.
 
-`MOCK_ENOBUFS_MSG` – енгізілген толу кезіндегі қате хабарламасы; `is_enobufs` қатенің осы енгізу болғанын анықтайды, шарты `OutOfMemory` және хабарламада `ENOBUFS` бар.
+`is_enobufs` қатенің енгізілген тапшылық екенін анықтайды: санат `OutOfMemory`, және жүйе коды енгізу белгісі `105`-ке тең. Қате мәні нөл бөлу, жинақтау тапшылығы мен енгізілген тапшылық бір қатені қайтарады.
 
 ### Топология
 
@@ -429,7 +431,7 @@ fn main() {
 - Қата операциялары құруды, рекурсивті құруды, файл өшуді, бос қата өшуді, ата алмастыруды, қата синхронизациясын және тізімдеуді қамтиды; тамыр қатаны өшіру немесе ата алмастыруға болмайды, ата алмастыру қатаны өз астындағы ағашқа жылжыта алмайды.
 - Жол заңды UTF-8 болмаған, диапазон адрес кеңістігін асып кеткен, қата бос емес сияқты жағдайлар сәйкес `io::ErrorKind`-ке сәйкестендіріледі.
 
-`FsDriver`-дың байланыстырылған түрі `File` – `MockFile`, әдістер: `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, сондай-ақ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+`FsDriver`-дың байланыстырылған `File` түрі `MockFile`, әдістер: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, сондай-ақ `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `SendFileDriver`-дың `send_file_raw` модельдік файлдан белгіленген аралықты оқып, ағынды ұшқа жазады, нақты байт санын қайтарады.
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` `NetDriver::buf_pool_new` арқылы құрылады, белгілі санынан нөлмен басталған блоктерді сақтайды.
 
 - `total_cap` / `buf_len` / `free_cnt`: блоктар жалпы саны, әр блоктың байт саны және ағымдағы бос саны.
-- Блок алу қатесі `ENOBUFS` ретінде хабарланады, енгізілген толу да осы қатеке жүреді.
+- Бөлік алу сәтсіз болса `ENOBUFS` хабарланады, енгізілген тапшылық та сол қатеден өтеді; `buf_acquire` және барлық басқарылатын қабылдау жолдары бір енгізу санағышын бөліседі, сондықтан UDP басқарылатын қабылдаудағы жинақтау тапшылығы мокта да көрінеді.
 - `MockManagedBuf` – жалғанған блок: `as_slice` бастапқы бөлініп орындалған бөлігін береді, `cap` бүкіл блок сыйымдылығын береді, `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` және `SetLen`-ді іске асырады; талдану кезінде блокты пішінге қайтарады.
 
-`MockSock` – драйверде тіркелген сокет сақтайынысы. `MockUnboundSock` – драйвер ашқан, бірақ оқиғалық циклге тапсырылмаған сақтайын; `sock_adopt` драйвер мен иеленуші тізбені тексереді, бөтен сақтайын `Unsupported` қайтарады; қабылданған, бірақ алынбаған сақтайын иеленуші тізбеде талданғанда тіркеледі, драйвер келесі қадамда ұшты босатады.
+`MockSock` драйверде тіркелген сокет сөйлеуі. `MockUnboundSock` драйвер ашқан, бірақ оқиға цикліне әлі берілмеген сөйлеу; `sock_adopt` драйвер мен иелік тредті сараптайды, бөтен сөйлеу `Unsupported` ретінде хабарланады; қабылданған, бірақ қабылданбаған сөйлеу осы тредте болсын, басқа тредте болсын ыдырағанда, тұлғаарна нөмірін драйвердің ортақ босату кезегіне жазады, драйвер келесі қадамда босатады, бұл `UnboundSock`-тің `Send` және сызықтық иелік шартына сәйкес келеді.
 
 `NetDriver` әдістері: `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` және `sock_close`, стандартты кітапхана сокеттерден қолдау екі әдісі `Unsupported` қайтарады.
 
 `TcpDriver` `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` және `tcp_shutdown`-ды қамтиды; `tcp_connect_with` алдымен қосылып, содан кейін буфер жібереді.
 
-`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` және `udp_send_gso`-ды қамтиды, қосымша блокерсіз `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` және `try_send_gso`. Әдістелген бөлу жүгі 1472 байт, датаграммалық уақытша порт 50000-ден басталады.
+`UdpDriver` `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` және `udp_send_gso`-ті қамтиды, сондай-ақ блоктайтын емес `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` және `try_send_gso` бар. `udp_recv_meta_from` және топтық жолдар бір метамағлұматты хабарлайды: `len` қабылдау буфері сыйымдылығынан аспайды, `truncated` датаграмма кесілгенін белгілейді, сегмент өлшемі мен ECN біті өзгеріссіз сақталады; әрқашанғы `udp_recv_managed_from` `buf_acquire` арқылы бөлік алады, басқа басқарылатын бөлік алулармен тапшылық енгізілген бөліседі. Әрқашанғы сегмент жүктемесі 1472 байт, датаграмма уақытша порттары 50000-нан басталады.
 
 `UdsDriver` `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` және `uds_shutdown`-ды қамтиды; жол мониторинг кестесі бір жолға бір ғана байлауға рұқсат береді, жергілікті адрес анықталмаған адреспен білдіріледі.
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` және `ExtChaosStat`: сәйкесінше каталог тыңдауының артық өлшемі (`watch_overflow_pct`), ретсіздік (`watch_reorder_pct`), байттық құлып қақтығысы (`lock_conflict_pct`), UDS десекел квотасының жоғарғы шегі (`handle_quota_cap`) және басқару пакетінің кесілуі (`cmsg_trunc_pct`) енгізіледі.
 - Қамту келісімі: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, қатаң сілтеме, жұмсақ сілтеме, аралық құлып, уақыт белгісі және векторлық оқу/жазу), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` және `TtyDriver` — барлығы бір ядролық, жүйелік шақырусыз және Miri қатты тексеруіне бейімделеді.
+
+## Өнімділік бағалау мәліметтері
+
+${ ./bench/detail.md }

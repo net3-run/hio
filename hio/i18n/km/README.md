@@ -1,6 +1,8 @@
 # hio
 
-មេហ្វាសុីន runtime អាស៊ីនគី មួយក្នុងមួយស្ទើរ។ កម្មវិធីសម្រេចពឹងប៉ាន់គេទើប crate នេះមួយប៉ុណាស់ ខាងក្រោយ platform ត្រូវបានជ្រើសរើស statik ពេល compile៖ Linux ប្រើ io_uring ឬ epoll, macOS ប្រើ kqueue, Windows ប្រើ IOCP, bare-metal ប្រើ completion ring ដែល board ផ្ដល់។
+ផ្នែកខាងមុខនៃ async runtime មួយ thread ក្នុងមួយ core។ Application ពឹងផ្អែកតែលើ crate មួយនេះប៉ុណ្ណោះ ហើយ platform backend ត្រូវបានជ្រើសរើសជា static នៅពេល compile៖ Linux ប្រើ io_uring ឬ epoll, macOS ប្រើ kqueue, Windows ប្រើ IOCP, ចំណែក bare metal ប្រើ completion ring ដែលផ្តល់ដោយ board។
+
+Package name និង library name សុទ្ធតែជា `hio`។ និមិត្តសញ្ញាភ្ជាប់ដូចជា scheduling group, channel kind tag និង kTLS conversion ត្រូវបានសម្គាល់ថាជា `#[doc(hidden)]`; backend contract ដូចជា `DriverCfg`, `PollMode` ត្រូវបានបង្ហាញឡើងវិញតាមរយៈ `hio::r#trait` ហើយផ្ទៃសាធារណៈយកតាម module ខាងក្រោមនេះជាគោល។
 
 តួស្ទីត foreach ត្រូវបានបើកតាមតម្រូវការ៖ បណ្ដាញ (TCP/UDP/UDS), ឯកសារ, DNS, TLS, HTTP ក្នុងភ្នែកអតិថិបរិបទ, ឈុច, កាលវេលា, ការគ្រប់គ្រងឆ្លងស្ទើរ និង channel។ គ្មាន global work stealing ក៏គ្មាន cross-core shared state ទេ៖ ស្ទើរ foreach មាន driver, buffer pool និង task queue របស់ខ្លួន ការធ្វើការរួមឆ្លងស្ទើរត្រឹមតែតាមរយៈ message និង wake-up ប៉ុណា។
 
@@ -8,7 +10,7 @@
 
 - ពឹងផ្អែកតែមួយ៖ កម្មវិធីសរសេរតែ `use hio::...` ប៉ុណ្ណោះ ក្រោមផ្ទាំង និងកញ្ចប់ផ្នែកត្រូវបានរៀបចំជាស្តាទិកតាមលក្ខណៈ ការជ្រើសរើសផ្លាតមិនធ្វើនៅរៀងរាល់ការហៅ។
 - ស្ទើរ foreach ឯកជន៖ `Runtime` មួយ ដំណើរការស្ទើរមួយ, task មិនតម្រូវ `Send`, driver, buffer pool និង queue មិនឆ្លង thread ទេ។
-- platform alias statik៖ `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` ត្រូវបានចាប់ភ្ជាប់ statik ទៅ target system ពេល compile, business code monomorphize តាមនោះ។
+- Alias របស់ static platform៖ `PlatPlatform`, `PlatDriver` និង `PlatTopo` ត្រូវបានភ្ជាប់ជាមួយប្រព័ន្ធគោលដៅនៅពេល compile ហើយ business code ធ្វើ monomorphization ដោយផ្អែកលើនេះ; `PlatWake` គឺជា wake handle ដែល `local_wake` ត្រឡប់មកវិញ។
 - កម្រិត hardware៖ `RuntimeBuilder` ឈានដល់ ring depth, wait mode និង blocking pool ceiling តាម preset និង hardware probing, `Runtime::profile` រាយការណ៍តម្លៃដែលមានប្រសិទ្ធភាពជាក់ស្ដែង។
 - ចំណុចចូលពីររបៀប៖ `Runtime::block_on` ដំណើរការដោយដៃ `#[hio::main]` និង `#[hio::test]` រៀបចំចំណុចចូលមួយគុណឬច្រើនគុណស៊ីមេទ្រីនៅពេលបង្កើត។
 - feature orthogonals៖ បណ្ដាញ, ឯកសារ, DNS, TLS, HTTP, ឈុច, channel, cross-core mesh foreach មាន gate ផ្នែកខ្លួន, តួស្ទីតដែលមិនបានបើកមិនចូល dependency graph ទេ។
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` ផ្ដល់៖
 
 - `block_on`៖ ដំណើរការ future មួយលើ thread បច្បប្បបន្ន, អំឡុងពេលនោះ ដំឡើង active driver context។
-- `spawn` / `spawn_in`៖ ដាក់ task `!Send` ចូល scheduling group របស់ស្ទើរបច្បប្បបន្ន, ត្រឡប់ `JoinHandle` ដែលអាច await បាន។
+- `spawn` / `spawn_in`៖ ដាក់ task `!Send` ចូលក្នុង scheduling group នៃ core នេះ ហើយត្រឡប់ `JoinHandle` ដែលអាច await បាន; scheduling group និង share tuning component ត្រូវយកពី `hio::rt::tuning`។
 - `spawn_blocking`៖ ប្រគាម blocking closure ទៅ worker thread pool ដែល lazy-start របស់ស្ទើរបច្បប្បបន្ន។
 - `set_group_share` / `group_share`៖ កែសម្រួល fairness share របស់ scheduling group។
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`៖ អាន driver, capability, profile និង wake handle របស់ស្ទើរបច្បប្បបន្ន។
 - `current_driver` / `try_current_driver`៖ ទាញយក driver របស់ស្ទើរបច្បប្បបន្ននៅក្នុង runtime។
+
+### Buffer ថេរ
+
+`hio::fs` បង្ហាញការអាន/សរសេរ buffer ដែលបានចុះឈ្មោះ ដែល backend បានអនុវត្តរួចហើយ ដោយអ្នកហៅមិនចាំបាច់ដាក់ឈ្មោះប្រភេទ `io_uring` ទេ៖
+
+- `fixed_buf`៖ តើ driver បច្ចុប្បន្នចុះឈ្មោះ buffer ជាប់ជាប្រចាំឬទេ; `epoll`, `kqueue` និង IOCP ត្រឡប់ `false` ហើយ bare metal មិនផ្តល់ក្រុម facade នេះទេ។
+- `register_buf_li` / `unregister_buf_li`៖ ចុះឈ្មោះអង្គចងចាំបន្តបន្ទាប់មួយកំណាត់ជា buffer ថេរ ហើយក្នុងអំឡុងពេលចុះឈ្មោះ អង្គចងចាំនេះមិនត្រូវបានបញ្ចេញ ឬបែងចែកឡើងវិញទេ។
+
+បន្ទាប់ពីចុះឈ្មោះរួច `read_at` / `write_at` ធម្មតានឹងប្តូរទៅប្រើ `READ_FIXED` / `WRITE_FIXED` ដោយស្វ័យប្រវត្តិ នៅពេល buffer ទាំងមូលស្ថិតនៅក្នុង slot ចុះឈ្មោះណាមួយ ចំណែក buffer ដែលស្ថិតនៅខាងក្រៅបន្តប្រើផ្លូវធម្មតា។ ការផ្ទេរបែបថេរនៅតែផ្ទុកកម្មសិទ្ធិលើ buffer ហើយនៅពេល future ត្រូវបានលុបចោល driver រក្សា buffer ទុករហូតដល់បញ្ចប់ ដូច្នេះមិនចាំបាច់មាន interface ទ្រនិច raw បន្ថែមទេ។ មូលហេតុធម្មតានៃការចុះឈ្មោះបរាជ័យគឺដែនកំណត់ locked-memory របស់ kernel ហើយនៅពេលនេះ `fixed_buf` នៅតែជា `true` ដូច្នេះអ្នកហៅគួរសម្រេចថាតើបន្តចុះឈ្មោះឬអត់ ដោយយោងតាមតម្លៃត្រឡប់របស់ `register_buf_li`។ `unregister_buf_li` គឺ `unsafe`៖ ត្រូវរង់ចាំឱ្យការផ្ទេរបែបថេរទាំងអស់បញ្ចប់សិន ទើបអាចដោះចុះឈ្មោះបាន។
 
 ### ច្រើនស្ទើរ និង macro ច្រឺមចូល
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Module re-export
 
-`hio::buf` `hio::slab` `hio::sync` `hio::mesh` `hio::chan` `hio::signal` `hio::net` `hio::tcp` `hio::udp` `hio::uds` `hio::fs` `hio::dns` `hio::tls` `hio::req` `hio::time` `hio::topo` `hio::watch` `hio::shm` `hio::proc` និង `hio::tty` ប្រកាសប្រភេទ crate ដែលត្រូវគ្នាតាមលក្ខណៈ។ `hio::time` ផ្តល់ `sleep` `timeout` និង `interval` ចំណែក `hio::topo` ផ្តល់ការរករចនាសម្ព័ន្ធ បញ្ជីគុណដែលអាចប្រើ និងការភ្ជាប់គុណ។
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` និង `hio::tty` បង្ហាញប្រភេទរបស់ crate ដែលត្រូវគ្នាតាម feature។ `hio::rt` ផ្តល់ `Runtime`, `CoreCtx`, `run_each` និង static platform alias ដោយ submodule `tuning` របស់វាបង្ហាញការលៃតម្រូវ scheduling group, preemption និង core state; `hio::r#trait` ផ្តល់ backend contract ដូចជា `DriverCfg`, `PollMode` និង `SetupTier`។ `hio::time` ផ្តល់ `sleep`, `timeout` និង `interval`; `hio::topo` ផ្តល់ topology detection, available core list និង core pinning។
 
 ## Feature gate
 

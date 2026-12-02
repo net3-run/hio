@@ -41,7 +41,7 @@ Cele inne niż Linux kompilują jedynie moduł błędów i `LinuxSysError`; pozo
 - `src/fs_bulk.rs`: zbiorcze skanowanie `getdents64` i metadane `statx` (funkcja `fs`).
 - `src/proc.rs`: odpisywanie `fork`/`execve` bez wyścigów, biała lista deskryptorów i dostarczanie sygnałów (funkcja `proc`).
 - `src/shm.rs`: alokacja, importowanie i mapowanie zapieczętowanej pamięci współdzielonej `memfd` (funkcja `shm`).
-- `src/watch.rs`: monitorowanie katalogów przez `inotify`, oczekiwanie na zakończenie procesu przez `pidfd` i maska opyłu surowych deskryptorów (funkcja `watch`).
+- `src/watch.rs`: monitorowanie katalogów przez `inotify`, oczekiwanie na zakończenie procesu przez `pidfd` oraz maska odpytywania surowych deskryptorów (cecha `watch`); `drive_dir_watch`, `wait_proc_exit` i `wait_raw_fd` skupiają jedyne pozostałe różnice w przepływie oczekiwania między dwoma backendami linuksowymi.
 - `src/mount.rs`: migawka `/proc/self/mountinfo`, różnicowanie posortowane i monitorowanie montowań (funkcja `watch`).
 
 ## Zastosowanie i interfejs

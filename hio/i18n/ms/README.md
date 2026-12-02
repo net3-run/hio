@@ -1,6 +1,8 @@
 # hio
 
-Fasad runtime asinkron berasaskan treng bagi setiap teras. Aplikasi hanya bergantung pada satu crate ini; backend platform dipilih secara statik pada masa terbit: Linux menggunakan io_uring atau epoll, macOS menggunakan kqueue, Windows menggunakan IOCP, dan mesin telanjang menggunakan cincin penyelesaian yang disediakan oleh papan.
+Fasad runtime tak segerak satu-bebenang bagi setiap teras. Aplikasi hanya bergantung pada crate ini, backend platform dipilih secara statik pada masa kompilasi: Linux menggunakan io_uring atau epoll, macOS menggunakan kqueue, Windows menggunakan IOCP, bare metal menggunakan gelang penyelesaian yang disediakan oleh papan.
+
+Nama pakej dan nama pustaka kedua-duanya ialah `hio`. Simbol pendawaian seperti kumpulan penjadualan, label jenis saluran dan penukaran kTLS ditandakan sebagai `#[doc(hidden)]`; kontrak backend seperti `DriverCfg`, `PollMode` kini didedahkan melalui `hio::r#trait`, permukaan awam ditentukan oleh modul berikut.
 
 Tingkat-tingkat diaktifkan mengikut keperluan: rangkaian (TCP/UDP/UDS), fail, DNS, TLS, klien HTTP, isyarat, pemasa, jadualan rentas-teras dan saluran. Tiada pencurian kerja global dan tiada keadaan perkongsian rentas-teras; setiap teras mempunyai pemacu, kolam bufer dan barisan tugasan sendiri, dan kerjasama rentas-teras hanya melalui mesej dan pangsahan.
 
@@ -8,7 +10,7 @@ Tingkat-tingkat diaktifkan mengikut keperluan: rangkaian (TCP/UDP/UDS), fail, DN
 
 - Satu kebergantungan: aplikasi hanya menulis `use hio::...`, backend dan pakej domain dipasang secara statik oleh ciri, pilihan platform tidak jatuh ke setiap panggilan.
 - Ekklusif setiap teras: satu `Runtime` memacu satu teras, tugasan tidak memerlukan `Send`, pemacu, kolam bufer dan barisan tidak merentangi treng.
-- Alias platform statik: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` diikat ke sistem sasaran pada masa terbit, kod perniagaan disempitkan secara monomorfik mengikutnya.
+- Alias platform statik: `PlatPlatform`, `PlatDriver` dan `PlatTopo` terikat kepada sistem sasaran pada masa kompilasi, kod perniagaan dimonohomorfkan berdasarkan ini; `PlatWake` ialah pemegang bangun yang dikembalikan oleh `local_wake`.
 - Aras perkakasan: `RuntimeBuilder` menurunkan kedalaman cincin, kaedah menunggu dan had kolam pembuncuan berdasarkan prapetetapkan dan pendesanan perkakasan; `Runtime::profile` melaporkan nilai yang benar-benar berkuat kuasa.
 - Pemasukan dwi-mod: `Runtime::block_on` didorong secara manual, `#[hio::main]` dan `#[hio::test]` memasang pemasukan teras tunggal atau multi-teras simetri pada masa kompil.
 - Ciri orthogonal: rangkaian, fail, DNS, TLS, HTTP, isyarat, saluran, grid rentas-teras masing-masing dikawal melalui pintu, tingkat yang tidak diaktifkan tidak memasuki graf kebergantungan.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` menyediakan:
 
 - `block_on`: memacu satu future pada treng semasa, memasang konteks pemacu aktif semasa berada di dalamnya.
-- `spawn` / `spawn_in`: masukkan tugasan `!Send` ke kumpulan jadual teras ini, mengembalikan `JoinHandle` yang boleh menunggu.
+- `spawn` / `spawn_in`: memasukkan tugas `!Send` ke dalam kumpulan penjadualan teras ini, mengembalikan `JoinHandle` yang boleh ditunggu; kumpulan penjadualan dan item penalaan bahagian diambil daripada `hio::rt::tuning`.
 - `spawn_blocking`: serahkan penutup pembuncuan kepada kolam treng kerja yang dimulakan secara malas pada teras ini.
 - `set_group_share` / `group_share`: laraskan perkongsian adil kumpulan jadual.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: baca pemacu, keupayaan, aras dan pemegang pangsahan bagi teras ini.
 - `current_driver` / `try_current_driver`: ambil semula pemacu teras semasa dalam runtime.
+
+### Penimbal tetap
+
+`hio::fs` mendedahkan baca/tulis penimbal berdaftar yang telah dilaksanakan oleh backend, pemanggil tidak perlu menamakan jenis `io_uring`:
+
+- `fixed_buf`: sama ada pemandu semasa menggunakan penimbal berdaftar tetap; `epoll`, `kqueue` dan IOCP mengembalikan `false`, bare metal tidak menyediakan set fasad ini.
+- `register_buf_li` / `unregister_buf_li`: mendaftarkan sekeping memori bersambung sebagai penimbal tetap; semasa pendaftaran, memori ini tidak boleh dilepaskan atau diperuntukkan semula.
+
+Selepas pendaftaran, `read_at` / `write_at` biasa akan bertukar secara automatik kepada `READ_FIXED` / `WRITE_FIXED` apabila keseluruhan penimbal terletak dalam sesuatu slot berdaftar; penimbal di luar slot tersebut terus mengikut laluan biasa. Pemindahan tetap masih membawa pemilikan penimbal; apabila future dibatalkan, pemandu mengekalkan penimbal sehingga selesai, jadi antara muka penuding mentah tambahan tidak diperlukan. Punca biasa kegagalan pendaftaran ialah had memori terkunci kernel; dalam keadaan ini `fixed_buf` masih `true`, dan pemanggil harus memutuskan sama ada untuk meneruskan pendaftaran berdasarkan nilai pulangan `register_buf_li`. `unregister_buf_li` ialah `unsafe`: pendaftaran hanya boleh dibatalkan selepas semua pemindahan tetap selesai.
 
 ### Multi-Teras dan Entri Makro
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Eksport Semula Modul
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dan `hio::tty` mendedahkan jenis crate yang sepadan mengikut ciri. `hio::time` menyediakan `sleep`, `timeout` dan `interval`; `hio::topo` menyediakan pengesanan topologi, senarai teras yang tersedia dan pengikatan teras.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` dan `hio::tty` mendedahkan jenis crate yang sepadan mengikut ciri. `hio::rt` menyediakan `Runtime`, `CoreCtx`, `run_each` dan alias platform statik, submodul `tuning`-nya mendedahkan kumpulan penjadualan, pengambilalihan dan penalaan keadaan teras; `hio::r#trait` menyediakan kontrak backend seperti `DriverCfg`, `PollMode` dan `SetupTier`. `hio::time` menyediakan `sleep`, `timeout` dan `interval`; `hio::topo` menyediakan pengesanan topologi, senarai teras tersedia dan pengikatan teras.
 
 ## Kawalan Pintu Ciri
 

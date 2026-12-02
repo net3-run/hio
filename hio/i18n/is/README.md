@@ -1,6 +1,8 @@
 # hio
 
-Asynkron keyratími-framhliða, ein þráður á hvern kjarna. Forrit berst aðeins eftir þessari einu crate; vettvangsbakendi er valinn statískt við samsetningu: Linux notar io_uring eða epoll, macOS notar kqueue, Windows notar IOCP og baremetal notar fullnæringarreit sem borðan veitir.
+Async runtime-framendi með einum þræði á hvern kjarna. Forritið treystir aðeins á þetta eina crate; bakendur vettvangs eru fastvaldir í þýðingartíma: Linux notar io_uring eða epoll, macOS notar kqueue, Windows notar IOCP, bert járn notar completion ring sem borðið býður upp á.
+
+Pakkninganafn og bókasafnsnafn eru bæði `hio`. Strengingartákn eins og röðunarhópar, rásategundamerki og kTLS umbreytingar eru merkt `#[doc(hidden)]`; bakendasamningar eins og `DriverCfg` og `PollMode` eru nú afhjúpaðir af `hio::r#trait`, og hið opinbera yfirborð miðast við eftirfarandi einingar.
 
 Hvert lag er virkjað eftir þörf: net (TCP/UDP/UDS), skrár, DNS, TLS, HTTP-vélti, boð, tímaætlun, skipulag milli kjarna og leiðir. Engin almenngild vinnuþjófnaðir og engin sameiginleg staða milli kjarna; hver kjarni eigner sér sinn eigin stjórn, búfæri og öskju, og samskipti milli kjarna fer eingöngu í gegnum boð og vakningar.
 
@@ -8,7 +10,7 @@ Hvert lag er virkjað eftir þörf: net (TCP/UDP/UDS), skrár, DNS, TLS, HTTP-v�
 
 - Eitt tengil: Notendur skrifa aðeins `use hio::...`, bakendar og sviðspakar eru stöðugt samþættaðir með eiginleikum, og vökvaval er ekki tekið við hverja hringköllun.
 - Eign kjarnans: einn `Runtime` hreyfði einn kjarna; verkefni þurfa ekki `Send`; stjórn, búfæri og öskja eru ekki milli þráða.
-- Statískir vettvangsnefni: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` eru tengd við markkerfið samsetningartíma; forritskódi er einlægður miðað við þetta.
+- Kyrrstæð vettvangsefnisheiti: `PlatPlatform`, `PlatDriver` og `PlatTopo` bindast markkerfinu í þýðingartíma, og viðskiptakóði sérhæfist í samræmi við það; `PlatWake` er vekhandfang sem `local_wake` skilar.
 - Hagnýt stig: `RuntimeBuilder` leiðir út fullnæringargraða, bíðhamur og hámarksstærð blokköndum pól miðað við forföstud og hagnýtt greiningu; `Runtime::profile` ber fram raunveruleg gildi.
 - Tveggja stiga inngangspunktur: `Runtime::block_on` handvirkað, `#[hio::main]` og `#[hio::test]` samþætta ein-karna eða samhverfa fjölkersna-innanga í tölvutíma.
 - Lóðréttir eiginleikar: net, skrár, DNS, TLS, HTTP, boð, leiðir og fjöl-kjarnamynd eru hver um sig lakaðir; óvirkjöld lög komist ekki í háðamynstur.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` veitir:
 
 - `block_on`: hreyfir einn future í núverandi þráð; í ábúna er virkur stjórn-samhengi settur.
-- `spawn` / `spawn_in`: setur `!Send` verkefni í uppfærsluhóp þess kjarna; skilar bíðanlegum `JoinHandle`.
+- `spawn` / `spawn_in`: setja `!Send` verkefni í röð í röðunarhóp þessa kjarna og skila `JoinHandle` sem hægt er að bíða eftir; röðunarhópar og kvótastillingarhlutir eru sóttir úr `hio::rt::tuning`.
 - `spawn_blocking`: gefur blokkandi fall á seigandi starfþráðapól þess kjarna.
 - `set_group_share` / `group_share`: stillið réttláta hlutdeild uppfærsluhóps.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: lestur stjórn, hæfni, stig og vakningsvottorð fyrir þann kjarna.
 - `current_driver` / `try_current_driver`: náðir við stjórn núverandi kjarna innan keyratíma.
+
+### Föst biðminni
+
+`hio::fs` afhjúpar les og skrif á skráðum biðminnum sem bakendinn hefur þegar útfært; kallandinn þarf ekki að nefna `io_uring`-gerðir:
+
+- `fixed_buf`: hvort núverandi rekill festir skráð biðminni; `epoll`, `kqueue` og IOCP skila `false`, bert járn býður ekki upp á þennan framendaflokk.
+- `register_buf_li` / `unregister_buf_li`: skrá samfellt minnissvæði sem fast biðminni; á meðan skráning stendur má ekki frelsa eða endurúthluta þessu minnissvæði.
+
+Eftir skráningu munu venjulegar `read_at` / `write_at` sjálfkrafa skipta yfir í `READ_FIXED` / `WRITE_FIXED` þegar biðminnið liggur að öllu leyti innan skráðrar raufar; biðminni sem lenda utan halda áfram á venjulegri leið. Fastir flutningar bera enn eignarrétt biðminnisins, og ef future er hætt við geymir rekillinn biðminnið þar til því lýkur, þannig að engin viðbótar viðmót fyrir hráa bendla eru nauðsynleg. Algeng orsök mistaka við skráningu er takmörk kjarnans á læstu minni; í því tilviki er `fixed_buf` enn `true`, og kallandinn ætti að ákveða út frá skilagildi `register_buf_li` hvort halda eigi skráningu áfram. `unregister_buf_li` er `unsafe`: afskráningu má aðeins framkvæma eftir að allir fastir flutningar hafa lokist.
 
 ### Fjöl-kjarnar og mörk-inngangur
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Endurútgáfa mótta
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` birta típúlaga frá samsvarandi pakkum eftir eiginleikum. `hio::time` veitir `sleep`, `timeout` og `interval`; `hio::topo` veitir greiningu á topölofíu, lista yfir tiltæk karni og karnabindingu.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` og `hio::tty` afhjúpa gerðir samsvarandi crate-a eftir eiginleikum. `hio::rt` býður `Runtime`, `CoreCtx`, `run_each` og kyrrstæð vettvangsefnisheiti; undireiningin `tuning` hans afhjúpar röðunarhópa, forkeypi og stillingar kjarnastöðu; `hio::r#trait` býður bakendasamninga eins og `DriverCfg`, `PollMode` og `SetupTier`. `hio::time` býður `sleep`, `timeout` og `interval`; `hio::topo` býður könnun á staðfræði, lista yfir tiltæka kjarna og kjarnafestingu.
 
 ## Eiginleikalokun
 

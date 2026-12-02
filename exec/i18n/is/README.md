@@ -4,6 +4,10 @@ Ein-kjarna skilgreiðiskerfi hio. Eitt OS-þráð eigur sér framkvæmdarkjarna 
 
 Það veitir þremur hlutum upp úr: fæða og vekja verkefni, vekja verkefni samkvæmt frestsíma, og senda stöðvandi kall yfir kjarnahlutaþráði. Ljúsnarburðir eru sendar inn af stýranda kallarans, svo sá sami kjarni getur keyrt bæði á raunsamstæðum stýrum og á hreinni minni áreiðanlegu prófunarbakenda.
 
+## Úrreikningsprófun
+
+${ ./bench.md }
+
 ## Kjarnaeiginleikar
 
 - Hliðvönduð vísunartala: 56 byggja verkefnahaus notar venjulega tölu í eigandahlutaþráð; aðeins yfir-kjarna klónaðir vekjarar nota fjarlægja tölu; staðbundin vöknun, klónun og úthöld eru venjulegar les- og skrifagerðir.
@@ -25,16 +29,16 @@ Ein-kjarna skilgreiðiskerfi hio. Eitt OS-þráð eigur sér framkvæmdarkjarna 
 | Skrá                    | Innihald                                                                              |
 | ----------------------- | -------------------------------------------------- |
 | `src/lib.rs`            | Yfirlit við efnishóp og opinn mörk útfærsla.                                          |
-| `src/task.rs`           | Verkefnahaus, hliðvönduð vísunartala, stöðumaskína og hrátt verkefnatölv.             |
+| `src/task/`             | Liðskauti, vígslu-vísunartala, ástandavél og hráð liðartaka.       |
 | `src/slab.rs`           | Hleipur stærðarhlutar verkefnasláðabúur fyrir hvern kjarna, 16 KiB síðaklippan og síðastig uppgögnun.  |
 | `src/tls.rs`            | Samstillt slóða-gátt fyrir kjarna-staðbundin ástand, höfuðþráðar staðbundin og berjaplatformur slóðar afvöfnun.   |
 | `src/cold_mutex.rs`     | Köld vegur ósamstillt: höfuð `Mutex` eða berjaplatformur einn bita snúningslæsing.      |
 | `src/portable.rs`       | Ógnarsamanrunni, ofgögnun atvísunartölu slöð og áfræming.             |
 | `src/waker.rs`          | Tvíleiðar vöknunartöfla, lánuð vekjari og yfir-kjarna reiðsögn pósthólf.              |
-| `src/queue.rs`          | Reiðubúnahringur, ofurröð, samstarfsfjöldi og kjarnasamhengi.                         |
-| `src/timer.rs`          | Tímafljót, svefn- og tímamarkaðir hnitstærðir, tímabundin skilaboð og uppgjörðahooki. |
+| `src/queue/`            | Klárhringur, yfirfallslengja, samvinnuorlof og kjarnasamhengi.             |
+| `src/timer/`            | Tímahjólp, sofn- og tímalínuprímstærðir, lotutímasetning og úrgangshrafnir.       |
 | `src/blocking.rs`       | Blokk-þráðapals stofnað eftir þörf, lausri útskrá (aðeins `std`).       |
-| `src/exec.rs`           | Keyrill hlið, kerfiþýtti og lokaða raðað.                                             |
+| `src/exec/`             | Sjóðuhringur, keraklauti og lokunarrekklörun.                   |
 | `src/join.rs`           | Verkefni sameiningartölv og niðurstöðutillfæra.                                       |
 | `src/comb.rs`           | Engar uppsetningar: `join`, `try_join`, `select` og `Either`. |
 | `src/error.rs`          | Ástæða verkefnsóhelds.                                                                |
@@ -235,3 +239,7 @@ Blokk-pals er heill staðsettur undir `std` eiginleika. `BlockingPool` stofnar f
 Pósthólf fyrir hvern kjarnasamhengi er skráð í hnita skrá með eigandahlutaþráð og samhengjanúmeri; verkefni finnur framleiðandann aðeins eftir númeri þegar reiðsögn kemur aftur. Pósthólf er óskráð þegar það er lokað; seint komið reiðsögn er hreinsuð á staðnum af sendandanum.
 
 `ExecError` greinir milli verkefnafrelsunar, verkefna-ógnar, vanskilda framkvæmdara og loka framkvæmdara; undir `std` er breytt í `std::io::Error`, á berja plátforma í `hio_trait::IoError`, með skýrðum orsökum kóðaðum í upphaflegri kerfisvísisreiti; `JoinResultExt` getur því samt greint frelsun frá ógn. `TaskWakeRef` heldur 8 bæra atómílausar vistun, `TaskHdr` heldur 56 bæra, bæði fastsett með kóðatíma `assert_size!`.
+
+## Úrreikningsprófun – smáatriði
+
+${ ./bench/detail.md }

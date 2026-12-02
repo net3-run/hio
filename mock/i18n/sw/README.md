@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-Gaba ya nyuma ya chaos ya uthibiti ya hio, inayotoa uingizaji wa majanga unaojipakana, mfumo wa faili wa kumbukumbu tu na mtandao, pamoja na saa inayosukuliwa kwa mkono, kwa mzunguko wa viktisha wa kiini kimoja. Inaweka kutuma, ukamilisho, ukaguzi na urejeshaji wa vitendo vya ukamilisho ndani ya mzunguko mmoja wa jaribio, ikiruhusu njia kama kufyonza sifuri, ukopaji wa buffer na urejeshaji wa kurasa kuthibitishwa mara kwa mara bila kernel halisi.
+Kiti cha msongamano wa uamuzi cha hio, kikiweka kuingiza hitilafu inayorudishika, mfumo wa faili wa kumbukumbu tu na mtandao, pamoja na saa inayopandishwa kwa mkono kwa mzunguko wa tukio la kiini kimoja cha CPU. Hupaka kuwasilishwa, kukamilishwa, kutakishwa na kurejeshwa kwa vitendo vya kukamilisha katika mzunguko mmoja wa kupima, ili njia kama zero-copy, kukodisha bufaa na urejeshaji wa kurasa ziwezi kuthibitishwa tena tena bila kiini halisi cha mfumo.
+
+## Uthibitisho wa Ufanisi
+
+${ ./bench.md }
 
 ## Sifa za Kimsingi
 
 - Uingizaji wa majanga ya kiini kimoja: vitendo vyote vinajaribidiwa kwenye driver ya thread moja, vikiingizwa kwa mpangilio usio sahihi, usafirishaji mfupi, uhabifu wa buffer ya usimamizi na ukamilisho usio wakati wake kulingana na tochi.
 - Jedwali la vipumu vya kurasa: `PagedSlab` inashikilia vipumu 64 vya msafiri kwenye kurasa za 4KB; kurasa tupu kwa mtiririko wa wastani wa kigeo cha msoguo hurejeshwa wakati wa urejeshaji wa mzunguko au urejeshaji wa mkono; urejeshaji huongeza `gen_floor`, hivyo ukamilisho usio wakati wake hautagusa kipumu kilichorejeshwa tena.
-- Kufyonza sifuri ya awamu mbili: `tcp_send_zc` kwanza hupokea ukamilisho wenye `MORE`, buffer bado inashikiliwa na kernel, kisha `NOTIF` huwasha kazi na kurejesha sehemu ileile; kazi ikifutwa, kiashiria cha `ManuallyDrop` kinaachia umiliki kwenye kipumu, na ukwimu hurejeshwa wakati ujumbe unafika.
-- Gaba ya nyuma ya kumbukumbu tu: `MockFs` huhifadhi mti wa maktaba na maudhui ya faili, `MockNet` inatumia mzingo wa bayeti kuunganisha ncha za mtiririko, na datagramu husaidia kutuma na kupokea kwa wingi, kutenga sehemu na kilele cha taarifa ya msongamano wa wazi.
+- Zero-copy ya awamu mbili: `tcp_send_zc` hurasimu kamilisho lenye `MORE` kwa kwanza, bufaa bado linashikiliwa na kiini cha mfumo, kisha `NOTIF` ndiyo huleta kazi na kurudisha kiunga chochote; wakati kazi inapovunwa, tokeni ya `hio_slab::RawGuard` huhifadhi uwananchi kwenye sakafu, taarifa inapofika ndipo inapotolewa.
+- Ulinganishaji wa uwezo: `cap()` hudai uwezo wa utezaji halisi tu, mtandao wa kumbukumbu haina taswira ya TLS ya kiini cha mfumo, hivyo `ktls` ni ucheche.
+- Mtandao wa kumbukumbu tu: `MockFs` hihifadhi mti wa folda na maudhui ya faili, `MockNet` hutumia mzunguko wa baiti kuunganisha mipaka ya mtiririko, datagramu vinavyowezesha kutuma na kupokea kwa wingi, usakinishaji wa sehemu, kutuma kwa uunganisho (`udp_send_connected`/`try_send_connected`), TTL na alama za taarifa ya mgongano wazi.
 - Uingizaji wa ishara katika kumbukumbu: `SignalState` hudumia wasikilizaji wa `MockSignal` kwa kutumia orodha huru ya nafasi, `inject_signal` na `inject_signal_err` huhifadhi uwasilishaji na hitilafu zinazosubiri kulingana na ramani ya biti za ishara, matukio hayapotezi kati ya `await` zinazofuatana, bila kuhitaji simu za mfumo wala maagizo ya atomiki.
 - Saa ya mkono: `MockClock` haijui saa ya mfumo wa uendeshaji, bali mzunguko wa jaribio unaikosukua kwa hatua, driver kila hatua inakosa milisecondi moja.
 - Tochi inayojipakana: tochi ileile ya `ChaosCfg` hutengeneza mfuatano mmoja wa majanga, na mabadiliko ya hesabu na vipumu vya kurasa yanaweza kulinganishwa hatua kwa hatua.
@@ -19,23 +22,22 @@ Gaba ya nyuma ya chaos ya uthibiti ya hio, inayotoa uingizaji wa majanga unaojip
 | Faili                    | Maudhui                                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | Ununuzi wa moduli, vifaa vya njia zote vinavyotumika hutolewa kutoka kaskani ya pakeji.                     |
-| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `MOCK_ENOBUFS_MSG`, `is_enobufs` na mtiririko wa nasibu.                           |
+| `src/chaos.rs`           | `ChaosCfg`, `ChaosStat`, `is_enobufs` na mtiririko wa nasibu.                              |
 | `src/clock.rs`           | `MockClock` na kiwango thabiti cha nanosекundi kwa kila milisecondi.                                        |
 | `src/wake.rs`            | `MockWake`, usajili wa uwasilishaji wa ndani ya thread na namba ya driver.                                  |
 | `src/signal.rs`          | `SignalState`, `MockSignal` na orodha huru ya nafasi za ishara.                                |
 | `src/topo.rs`            | `MockTopo` na mpangilio thabiti wa vichungu 12.                                                             |
 | `src/fs.rs`              | `MockFs` mti wa maktaba wa kumbukumbu tu na kizima cha `MockFile`.                                          |
 | `src/net.rs`             | `MockNet`, `MockBufPool`, `MockManagedBuf`, `MockSock` na `MockUnboundSock`.                                |
-| `src/driver.rs`          | `MockDriver`, `MockPlatform`, mfululizo wa vitendo na majukumu mbalimbali ya asynchrone.                    |
+| `src/driver/`            | `MockDriver`, `MockPlatform`, mstari wa vitendo na kazi mbalimbasi za async.                        |
 | `examples/mock_chaos.rs` | Onyesho kamili: topolojia, kufyonza sifuri, ukaguzi, faili, ukopaji wa buffer, urejeshaji wa kurasa na saa. |
 
 ## Matumizi na Vifaa
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! Kutendaza kitu cha msongamano wa uamuzi kwenye kiini kimoja: kugundua topolojia ya kigeuzi, kutuma kwa zero-copy ya awamu mbili,
+//! kutakisha future wakati kiini cha mfumo bado linashikilia bufaa, kutuma faili ya kigeuzi kwenye socket ya kigeuzi kwa mtiririko,
+//! kukodisha bufaa ya kupokea ilishushwa na kupunguza kurasa ya sakafu ya 4KB.
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// Ziwa la mtiririko wa hitilafu inayorudishika.
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// Mzigo wa maonyesho ya zero-copy.
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// Mzigo wa kuandika faili ya kigeuzi.
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// Mzigo wa kutuma kupokea ilishushwa.
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// Idadi ya nanosekunde kwa millisekunde moja ya kigeuzi.
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// Idadi ya sakafu zilizomwasilishwa katika maonyesho ya kupunguza kurasa, zikienda zaidi ya kurasa mbili za 4KB.
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// Kupimba `fut` kati ya hatua za mzunguko, mpaka ikamilike.
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// Kuonyesha topolojia ya vichwa 12 na nodi mbili pamoja na uwekaji wa kiini mara moja.
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// Kufanya kutuma kwa zero-copy ya awamu mbili na kurudisha bufaa ile ile.
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // Awamu ya kwanza: kiini cha mfumo linatumia `MORE` na linahifadhi bufaa.
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // Awamu ya pili: `NOTIF` huleta future na kurudisha bufaa ile ile.
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// Kunukuta future ya zero-copy wakati kiini cha mfumo bado linashikilia bufaa.
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // Future imepatikana, lakini sakafu bado inashikilia bufaa.
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// Kuandika faili ya kigeuzi, kuhifadhi nafasi na kuituma kwenye socket ya kigeuzi kwa mtiririko.
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// Kukodisha bufaa ya kupokea ilishushwa na kupata utulivu wa ukwisho ulioingizwa.
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// Kununua sakafu kadhaa, kisha kurudisha kurasa tupu kwa mkusanyiko.
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // Kusubiri kamilisho lihalifu la kurasa iliyorejeshwa lifike na lunukute.
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// Kusoma saa mbili na kupandisha muda wa drive kwa mkono.
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// Kuonyesha hesabu zilizokusanywa na injini ya msongamano.
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-Onyesho kamili linalotumika taarifa [examples/mock_chaos.rs](../../examples/mock_chaos.rs).
+Maonyesho kamili yanayoweza kutumika yako [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs).
 
 ## Vifaa
 
@@ -368,10 +370,10 @@ Onyesho kamili linalotumika taarifa [examples/mock_chaos.rs](../../examples/mock
 - `chaos_stat`: kupata picha ya hesabu.
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`: idadi ya vipumu vya msafiri, idadi ya kurasa za 4KB, mwanzo wa mnyingere na jumla ya kurasa zilizorejeshwa.
 - `tcp_pair` / `uds_pair`: kuunda jozi ya ncha za mtiririko zilizounganiwa.
-- `set_direct_supported`: kuchagua ikiwa kupunua bila buffer kunakubalika.
+- `set_direct_io`: kuchagua kama kutegemea kufungua bila bufaa.
 - `take_wake_cnt` / `take_wake_record`: kusoma na kufuta rekodi ya uwasilishaji wa ndani; ile ya baadhi hurujisha pia kiini cha asili ambacho kilisajiliwa mara ya mwisho kwenye thread ya mwenyeji kupitia `wake_from_core`.
 - Kutekeleza `Clock`: `now_ns` inatuma kwenye saa ya uchanganuzi.
-- Kutekeleza `IoDriver`: `flush_submit` husukuma mfululizo uliosindikiza, `submit_wait` hukuendeleza hatua moja, `reclaim_idle` hurejesha kurasa zilizonisishwa mara moja, `local_wake` hurujisha kizima cha uwasilishaji kinachoelekeza kwenye mzunguko huu.
+- Utezaji wa `IoDriver`: `flush_submit` husogea mstari wa kupaza, `submit_wait` husonga hatua moja ya utaratibu tu na kuangalisha `timeout`, `reclaim_idle` hurejesha kurasa tupu mara moja, `local_wake` hurudisha mkono wa kuleta unaoelekea mzunguko huu. Mock haipaki kiini halisi: hali ya mtandao na faili zote ziko mwenyeji kiini chenye uwananchi, kati ya hatua mbili hakuna chanzo cha nje kinachoweza kukamilisha vitendo; kuleta kutoka mbali kinatuma tu `unpark` kiini chenye uwananchi, lazima paki halisi ili kuangalia. Kukata halilinganishwa huangua uamuzi na kuzuia Miri kuthibiti, hivyo sema ya kusubiri inahitaji mwatumiaji kupimba kamilisho na kupandisha tena, si kufahamu kama sema ya `submit_wait` ya kiini cha mfumo.
 - Pia inatekeleza `NetDriver`, `TcpDriver`, `UdpDriver`, `UdsDriver`, `SendFileDriver` na `FsDriver`, kuingiza maombi ya faili na socketi kwenye orodha ileile ya msafiri.
 
 ### Mpangilio wa Chaos na Hesabu
@@ -390,9 +392,9 @@ Onyesho kamili linalotumika taarifa [examples/mock_chaos.rs](../../examples/mock
 - `stress`: mpangilio wa nguvu kali, mpangilio usio sahihi 40%, usafirishaji mfupi 35%, kikomo cha usafirishaji mfupi bayeti 64, uhabifu 15%, uongeshelezi wa taarifa pigo 3, ukiusho 30%, urejeshaji kila pigo 16.
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`: kufuta sehemu inayolingana moja kwa moja.
 
-`ChaosStat` huhifadhi hesabu: `submit_cnt` idadi ya vitendo vilivyotumwa, `complete_cnt` idadi ya vilivyokamilika, `reorder_cnt` idadi ya vipimo vilivioshwa, `short_io_cnt` idadi ya usafirishaji mfupi, `enobufs_cnt` idadi ya uhabifu (uhabifu wa tanki na uhabifu ulioingizwa wote wanahesabiwa), `zc_more_cnt` idadi ya ukamilisho wa kwanza wenye `MORE`, `zc_notif_cnt` idadi ya ukamilisho wa taarifa, `cancel_cnt` idadi ya majukumu ya msafiri yaliyofutwa, `orphan_drop_cnt` idadi ya vipumu vilivyotowanwa vilivyonusishwa (vipumu vilivyotowanwa vilivyonusishwa wakati wa ukamilisho na ncha zisizo na mwenyeji zilizofungwa wakati wa uondoa wote wanahesabiwa), `stale_cqe_injected_cnt` idadi ya ukamilisho usio wakati wake ulioingizwa, `stale_cqe_ignored_cnt` idadi ya ukamilisho usio wakati wake ulioangamishwa, `reclaim_page_cnt` idadi ya kurasa zilizorejeshwa.
+`ChaosStat` huhifadhi hesabu: `submit_cnt` idadi ya kuwasilisha, `complete_cnt` idadi ya kukamilisha, `reorder_cnt` idadi ya mpangilio, `short_io_cnt` idadi ya usafirishaji mfupi, `enobufs_cnt` idadi ya ukwisho (ukwisho wa pozi na ukwisho ulioingizwa wote hujumuishwa), `zc_more_cnt` idadi ya kamilisho la kwanza lenye `MORE`, `zc_notif_cnt` idadi ya kamilisho la taarifa, `cancel_cnt` idadi ya kazi za njiani zilizonukuliwa, `orphan_drop_cnt` idadi ya sakafu za kinyume zilizotolewa (sakafu za kinyume zilizotolewa wakati wa kamilisho na vipindi visivyomshughulikia vilivyoondolewa wakati ya kuondoa mstari wowote zote hujumuishwa), `stale_cqe_injected_cnt` idadi ya kamilisho lihalifu linaloingizwa, `stale_cqe_ignored_cnt` idadi ya kamilisho lihalifu linaloangaliwa, `reclaim_page_cnt` idadi ya kurasa zilizorejeshwa.
 
-`MOCK_ENOBUFS_MSG` ni ujumbe wa kosa unaobebwa wakati uhabifu unapoingizwa; `is_enobufs` inatafuta ikiwa kosa ni kile kilichoingizwa, sharti likiwa `OutOfMemory` na ujumbe ukiwa na `ENOBUFS`.
+`is_enobufs` hatafutua hitilafu ni ukwisho ulioingizwa: hulinganishwa kama `OutOfMemory`, na namba ya mfumo ni sawa na alama ya kuingiza `105`. Thamani ya hitilafu haiheshi kumbukumbu, ukwisho wa pozi na ukwisho ulioingizwa hurudisha hitilafu ile ile.
 
 ### Topolojia
 
@@ -429,7 +431,7 @@ Onyesho kamili linalotumika taarifa [examples/mock_chaos.rs](../../examples/mock
 - Vitendo vya maktaba vinafanya uundaji, uundaji wa urefu, kufuta faili, kufuta kitabu tupu, kubadilisha jina, ushirikiano wa kitabu na orodha; kaski chini hakiwezi kufutwa wala kubadilishwa jina, kubadilisha jina hakiwezi kufuta kitabu kwenye mti wake mwenyewe.
 - Njia si UTF-8 thibiti, ukinosho wa eneo la eneo, kitabu si tupu, na hali nyingine zinazingatiwa kwenye `io::ErrorKind` inayolingana.
 
-Aintu zilizounganishwa za `FsDriver` `File` ni `MockFile`, njia ni `direct_supported`, `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, na pia `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+Aina ya mguzo ya `FsDriver` `File` ni `MockFile`, mifumo ni pamoja na `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, pamoja na `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
 
 `send_file_raw` ya `SendFileDriver` husoma eneo lilotajwa kutoka kwenye faili ya uchanganuzi na kuandika kwenye ncha ya mtiririko, hurujisha namba halisi ya bayeti.
 
@@ -438,16 +440,16 @@ Aintu zilizounganishwa za `FsDriver` `File` ni `MockFile`, njia ni `direct_suppo
 `MockBufPool` huundwa na `NetDriver::buf_pool_new`, huhifadhi idadi thabiti ya vitu vilivyowekwa sifuri.
 
 - `total_cap` / `buf_len` / `free_cnt`: jumla ya vitu, bayeti kwa kila kigae na idadi ya hapo sasa isiyo na utumizi.
-- Kushindwa kupata kigae hurujisha `ENOBUFS`, uhabifu ulioingizwa pia unakutana na kosa ileile.
+- Kushindwa kupata kundi huonyesha `ENOBUFS`, ukwisho ulioingizwa unapita kwenye hitilafu ile ile; `buf_acquire` na njia zote za kupokea ilishushwa zinashiriki hesabu ile ile ya kuingiza, hivyo ukwisho wa pozi ya kupokea kwa UDP kwa kushusha unaweza kuangaliwa pia katika mock.
 - `MockManagedBuf` ni kigae kilichokopiwa: `as_slice` hutoa maeneo ya kwanza yaliyoandaliwa, `cap` hutoa uwezo wa kigae kikamilifu, kinatekeleza `Deref`, `AsRef`, `Debug`, `IoBuf`, `IoBufMut` na `SetLen`; wakati wa kufungwa hurejesha kigae kwenye tanki.
 
-`MockSock` ni kizima cha socketi kilichosajiliwa kwenye driver. `MockUnboundSock` ni kizima ambacho driver hufungua bado halijawekwa kwenye mzunguko wa viktisha; `sock_adopt` huchunguza driver na thread ya mwenyeji, kizima chenyakini hurujisha `Unsupported`; kizima kilichokubaliwa bado hakijachukuliwa husajiliwa wakati thread ya mwenyeji inafungwa, driver hatua inayofuata hufuta ncha.
+`MockSock` ni mkono wa socket uliosajiliwa kwenye drive. `MockUnboundSock` ni mkono uliofunguliwa na drive bado haujapewa mzunguko wa tukio; `sock_adopt` hulinganisha drive na kiini chenye uwananchi, mkono wa nje huonyesha `Unsupported`; mipaka iliyowasilishwa bado haijulikani, chini ya kiini chenye uwananchi au kiini kingine chochote cha kuondoa, idadi ya kipindi huandikwa kwenye mstari wa pamoja wa kutolea wa drive, drive haitolea katika hatua ifuatayo, kufuata `UnboundSock` ya `Send` na mkataba wa uwananchi wa mstari.
 
 Njia za `NetDriver` ni `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new` na `sock_close`, njia mbili za kuchukua socketi kutoka kwenye maktaba ya kawaida hurujisha `Unsupported`.
 
 `TcpDriver` inasoma `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` na `tcp_shutdown`; `tcp_connect_with` kwanza huunganya kisha hutuma buffer.
 
-`UdpDriver` inasoma `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch` na `udp_send_gso`, pamoja na `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch` na `try_send_gso` zisizosubiri. Ukaribu wa sehemu wa chaguo-msingi ni bayeti 1472, namba ya muda ya datagramu inakusanyika kutoka 50000.
+`UdpDriver` hufunika `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `udp_recv_from`, `udp_recv_meta_from`, `udp_recv_batch`, `udp_send_to`, `udp_send_connected`, `udp_send_batch` na `udp_send_gso`, pamoja na isiyo-`blocking` ya `try_recv_from`, `try_send_to`, `try_send_connected`, `try_recv_batch`, `try_send_batch` na `try_send_gso`. `udp_recv_meta_from` na njia za wingi huripoti taarifa ile ile: `len` haiendi zaidi ya uwezo wa bufaa ya kupokea, `truncated` huonyesha datagramu imekata, ukubwa wa sehemu na alama za ECN huruhusiwa kama ziko; default `udp_recv_managed_from` hutumia `buf_acquire` kupata kundi, kinashiriki ukwisho wa kuingiza na kukodisha vingine. Mzigo wa default wa sehemu ni baiti 1472, namba za port za datagramu za wakati hutoa kutoka 50000.
 
 `UdsDriver` inasoma `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` na `uds_shutdown`; jedwali la kusikiliza la njia huhakikisha njia ileile inaweza kuuwa tu mara moja, eneo la ndani linakubaliwa kwa eneo lisilotajwa.
 
@@ -455,3 +457,7 @@ Njia za `NetDriver` ni `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_fro
 
 - `ExtChaosCfg` na `ExtChaosStat`: hutumika kuingiza kufurika kwa ufuatiliaji wa saraka (`watch_overflow_pct`), kubadilishwa kwa mpangilio (`watch_reorder_pct`), migogoro ya kufuli za baiti (`lock_conflict_pct`), kikomo cha juu cha mgawanyo wa vishikio vya UDS (`handle_quota_cap`) na kukatwa kwa ujumbe wa udhibiti (`cmsg_trunc_pct`).
 - Mkataba wa chanjo: `WatchDriver`, `MountWatchDriver`, `FsExtDriver` (inode, viungo ngumu, viungo laini, kufuli za masafa, alama za muda na usomaji na uandishi wa vekta), `FsBulkDirDriver`, `NetExtDriver`, `UdsHandlePassDriver`, `ShmDriver`, `ProcSpawnDriver` na `TtyDriver`; zote zinaendeshwa kwenye kiini kimoja bila simu za mfumo na zimerekebishwa kuzingatia ukaguzi mkali wa Miri.
+
+## Uthibitisho wa Ufanisi kwa Undani
+
+${ ./bench/detail.md }

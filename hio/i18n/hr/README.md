@@ -1,6 +1,8 @@
 # hio
 
-Asinhronska pokretna fasada po jezgru za niti. Aplikacija ovisi samo o ovom crateu; platformski backend statički se odabire u kompilacijskom razdoblju: Linux koristi io_uring ili epoll, macOS koristi kqueue, Windows koristi IOCP, a gol metal koristi prsten dovršetaka koji osigurava ploča.
+Fasada asinkronog runtimea s jednom dretvom po jezgri. Aplikacija ovisi samo o ovom jednom crateu, a backend platforme statički se odabire u vrijeme kompilacije: Linux koristi io_uring ili epoll, macOS kqueue, Windows IOCP, a goli metal dovršni prsten koji pruža ploča.
+
+Naziv paketa i naziv biblioteke su `hio`. Simboli ožičenja kao što su grupe raspoređivanja, oznake vrste kanala i kTLS pretvorbe označeni su s `#[doc(hidden)]`; backend ugovori poput `DriverCfg` i `PollMode` sada se izlažu kroz `hio::r#trait`, a javna površina je određena sljedećim modulima.
 
 Slojevi se uključuju po potrebi: mreža (TCP/UDP/UDS), datoteke, DNS, TLS, HTTP klijent, signali, tajmere, međujezgransko raspoređivanje i kanali. Nema globalne krađe rada niti međujezgranskog dijeljenog stanja; svaka jezgra ima vlastiti upravljač, bazen međusporova i red zadataka, a međujezgranska suradnja odvija se isključivo kroz poruke i buđenja.
 
@@ -8,7 +10,7 @@ Slojevi se uključuju po potrebi: mreža (TCP/UDP/UDS), datoteke, DNS, TLS, HTTP
 
 - Jedinovisna ovisnost: aplikacija piše samo `use hio::...`; pozadinski sloj i domenske crate statički se montiraju preko značajki, pa odabir platforme ne pada na svaki poziv.
 - Ekskluzivno po jezgru: jedna `Runtime` pokreće jednu jezgru, zadaci ne zahtijevaju `Send`, a upravljač, bazen međusporova i redovi ne prelaze granice niti.
-- Statičke platformske aliasi: `PlatPlatform`, `PlatDriver`, `PlatTopo`, `PlatWake` vežu se na ciljni sustav u kompilacijskom razdoblju; poslovni kod se na temelju toga monomorfizira.
+- Aliasi statičke platforme: `PlatPlatform`, `PlatDriver` i `PlatTopo` vežu se na ciljni sustav u vrijeme kompilacije, a aplikacijski kod se na temelju toga monomorfizira; `PlatWake` je ručka za buđenje koju vraća `local_wake`.
 - Hardverska razina: `RuntimeBuilder` na temelju unaprijed postavljenog i otkrivanja hardvera izvod dubinu prstena, način čekanja i gornju granicu blokirajućeg bazena; `Runtime::profile` izvještava stvarno vrijednosti.
 - Ulaz s dva moda: `Runtime::block_on` se ručno vozi; `#[hio::main]` i `#[hio::test]` u vrijeme kompilacije sastavljaju jednojezgreni ili simetrično višijezereni ulaz.
 - Orthogonalne značajke: mreža, datoteke, DNS, TLS, HTTP, signali, kanali i međujezgranska mreža imaju zasebna vrata; neaktivni slojevi ne ulaze u graf ovisnosti.
@@ -47,11 +49,20 @@ fn main() -> io::Result<()> {
 `Runtime` pruža:
 
 - `block_on`: na trenutnoj niti pokreće jedno buduće vrijednost; tijekom ulaska instalira aktivni kontekst upravljača.
-- `spawn` / `spawn_in`: stavlja `!Send` zadatak u raspoređivačku skupinu ove jezgre; vraća čekajući `JoinHandle`.
+- `spawn` / `spawn_in`: stavlja `!Send` zadatke u grupu raspoređivanja vlastite jezgre i vraća `JoinHandle` koji se može čekati; komponente za podešavanje grupa raspoređivanja i udjela uzimaju se iz `hio::rt::tuning`.
 - `spawn_blocking`: blokirajući closure predaje se lenji pokretani radni niti bazen ove jezgre.
 - `set_group_share` / `group_share`: podesite feru udjelu raspoređivačke skupine.
 - `driver`, `cap`, `profile`, `backend`, `pinned_cpu`, `local_wake`, `core_state`: čitajte upravljač, sposobnost, razina i buđenje ručka ove jezgre.
 - `current_driver` / `try_current_driver`: u unutrašnjosti runtime-a preuzmite trenutni upravljač jezgre.
+
+### Fiksni međuspremnik
+
+`hio::fs` izlaže čitanje i pisanje iz registriranih međuspremnika koje je backend već implementirao; pozivatelj ne mora imenovati `io_uring` tipove:
+
+- `fixed_buf`: označava fiksira li trenutačni driver registrirane međuspremnike; `epoll`, `kqueue` i IOCP vraćaju `false`, a goli metal ne pruža ovaj skup fasada.
+- `register_buf_li` / `unregister_buf_li`: registrira dio kontinuirane memorije kao fiksni međuspremnik; tijekom registracije ta se memorija ne smije osloboditi niti ponovno alocirati.
+
+Nakon registracije, obični `read_at` / `write_at` automatski prelaze na `READ_FIXED` / `WRITE_FIXED` kada cijeli međuspremnik padne unutar nekog registriranog slota, dok međuspremnici izvan njih nastavljaju normalnim putem. Fiksni prijenosi i dalje nose vlasništvo nad međuspremnikom; kada se future otkaže, driver zadržava međuspremnik do dovršetka, pa dodatno sučelje s golim pokazivačima nije potrebno. Čest razlog neuspjele registracije je ograničenje locked-memory kernela; u tom slučaju `fixed_buf` i dalje ostaje `true`, a pozivatelj treba prema povratnoj vrijednosti `register_buf_li` odlučiti hoće li nastaviti s registracijom. `unregister_buf_li` je `unsafe`: odregistriranje je moguće tek nakon što se dovrše svi fiksni prijenosi.
 
 ### Multijezgrano i makro ulaz
 
@@ -84,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Re-eksportiranje modula
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::tty` po značajkama izlažu odgovarajuće vrste iz crate-ova. `hio::time` pruža `sleep`, `timeout` i `interval`; `hio::topo` pruža otkrivanje topologije, popis dostupnih jezgri i vezanje na jezgre.
+`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc` i `hio::ttyedi` izlažu tipove odgovarajućih crateova ovisno o značajkama. `hio::rt` pruža `Runtime`, `CoreCtx`, `run_each` i aliase statičke platforme, a njegov podmodul `tuning` izlaže podešavanje grupa raspoređivanja, preempcije i stanja jezgri; `hio::r#trait` pruža backend ugovore poput `DriverCfg`, `PollMode` i `SetupTier`. `hio::time` pruža `sleep`, `timeout` i `interval`; `hio::topo` pruža topološku detekciju, popis dostupnih jezgri i pripinjanje jezgri.
 
 ## Značajke vrata
 

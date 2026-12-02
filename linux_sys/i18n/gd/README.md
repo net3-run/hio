@@ -41,7 +41,7 @@ Airson targaid nach eil Linux, chan eil ach modull earraidh is `LinuxSysError` a
 - `src/fs_bulk.rs`: sganadh sgioba `getdents64` is meata-dhata `statx` (feart `fs`).
 - `src/proc.rs`: ginealach `fork`/`execve` gun aoidion, liosta-geal fiosairean is lìonadh comharran (feart `proc`).
 - `src/shm.rs`: sgrìobhadh, tòimhseachadh is maip fhaighinn air cuimhne cho-roinna siubhlach `memfd` (feart `shm`).
-- `src/watch.rs`: sealladh `inotify` air dhàireachd, feitheamh `pidfd` air falbh pròiseisean is masg pollaidh ùir fiosairean (feart `watch`).
+- `src/watch.rs`: sùil air pasgan `inotify`, feitheamh air fàgail pròiseas `pidfd` agus masg ceisteachaidh tuairisgeul amh (feart `watch`); cruinnichidh `drive_dir_watch`, `wait_proc_exit` agus `wait_raw_fd` na h-eadar-dhealachaidhean a tha air fhàgail ann an sruth fettheamh an dà backend Linux.
 - `src/mount.rs`: sgrìn-mhaidheant `/proc/self/mountinfo`, diofar òrdhach is sealladh maidhneant (feart `watch`).
 
 ## Cleachdadh is eagrachadh

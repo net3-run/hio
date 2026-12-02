@@ -6,17 +6,17 @@ Hver eksekveringskerne kører uafhængigt en privat begivenhedsløkke og mindepu
 
 ## Ydelsestest
 
-Nativ kompileret på 11 fysiske maskiner og sammenlignet med `tokio`, `smol`, `compio`, `monoio` samt diverse kanal-, kø- og bytebuffer-biblioteker på samme maskiner. Dækker Linux (x86_64, aarch64), macOS og Windows med i alt 103 sammenlignelige scenarier. Den geometriske gennemsnitsacceleration over alle scenarier er ×1,3 (større end 1 angiver, at hio er hurtigere):
+Nativt kompileret på 11 rigtige maskiner, sammenlignet med `tokio`, `smol`, `compio`, `monoio` samt diverse kanal-, kø- og bytebuffer-biblioteker på samme maskin, med dækning af Linux (x86_64, aarch64), macOS og Windows – i alt 103 sammenlignelige scenarier. Den geometriske gennemsnitlige fremskytningsfaktor over alle scenarier er ×1.4 (større end 1 betyder at hio er hurtigere):
 
 | Platform | Antal maskiner | Geometrisk gennemsnitsacceleration |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synkrone primitive (×6,6), domæneopslag (×4,4), timer (×3,5), signaler (×3) og opgaveafledning (×2,7) ligger foran; kanaler (×0,8), netværks-pakke-echo og slotstabeller (×0,6) er stadig bagud. Forbedringsposter er dokumenteret i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriseret opsummering, scenarie-for-scenarie-sammenligning og pr-masker detaljer findes i [evalueringsrapporten](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synchroniseringsprimitiver (×6.6), DNS-opslagning (×4.5), timers (×3.7), signaler (×3.1) og opgaveudledning (×2.8) ligger foran; kanaler (×0.9), netværk (×0.9), forespørgselsklienter (×0.8) og slot-tabel (×0.6) er stadig bagud. Forbedringspunkter er noteret i [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Kategoriopgørelse, scenarie-for-scenarie-sammenligning og detaljer pr. maskin findes i [benchmark-rapporten](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Kerneegenskaber
 

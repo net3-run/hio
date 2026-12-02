@@ -41,7 +41,7 @@ Linuxia muita alustoja varten käännetään vain virheosasto ja `LinuxSysError`
 - `src/fs_bulk.rs`: `getdents64`-massaskeenaus ja `statx`-metatiedot (`fs`-ominaisuus).
 - `src/proc.rs`: kilpailuvapaa `fork`/`execve`-perustaminen, deskriptorin valkoluettelo ja signaalitoimitus (`proc`-ominaisuus).
 - `src/shm.rs`: `memfd`-tiivisteiden varaaminen, tuonti ja kartoitus (`shm`-ominaisuus).
-- `src/watch.rs`: `inotify`-hakemistoseuranta, `pidfd`-prosessin päättymisen odotus ja raw-deskriptorin valvontamaski (`watch`-ominaisuus).
+- `src/watch.rs`: `inotify`-hakemistovalvonta, `pidfd`-prosessin lopetuksen odotus ja raa'an tiedostokuvauksen poll-maski (`watch`-ominaisuus); `drive_dir_watch`, `wait_proc_exit` ja `wait_raw_fd` kokoavat yhteen kahden Linux-taustatoteutuksen ainoat jäljellä olevat odotusprosessin erot.
 - `src/mount.rs`: `/proc/self/mountinfo`-näkymän otanta, jäsennellinen erokohtaistus ja kiinnitysseuranta (`watch`-ominaisuus).
 
 ## Käyttö ja rajapinta

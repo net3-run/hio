@@ -1,15 +1,18 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_mock
 
-hio የሚወሰን የካዎስ ባክኤንድ ነው፤ ለነጠላ-ኮር የክስተት ዑደት ሊደገም የሚችል የብልሽት መርፌ፣ ንጹህ በማህደረ ትውስታ የተመሰረተ የፋይል ሲስተም እና ኔትወርክ፣ እንዲሁም በእጅ የሚንቀሳቀስ ሰዓት ያቀርባል። የማጠናቀቂያ አይነት ኦፕሬሽኖችን ማስገባት፣ ማጠናቀቅ፣ መሰረዝ እና መመለስ በአንድ የሙከራ ዑደት ውስጥ ያስቀምጣል፤ ይህም ዜሮ-ቅዳጅ፣ ቋት ግልባጭ እና ገጽ መመለስ መንገዶች ያለ እውነተኛ ከርነል ተደጋግሞ እንዲረጋገጡ ያስችላል።
+hio ወጥ ጭረት ታክፊያ፣ ለአንድ-ነጠብጣብ ክፍል ሞገድ ውጤታማ ተገኝነት ያለው የጉዳት ጥቅል፣ ፀጥ ታንያት ምስጠራ ሥርዓት ከአካባቢ ማጣቀሻ፣ እንዲሁም በእጅ ሙሉታት ሰዓት ይሰጣል። የጨረሻ-ሆኖት ተግባሮችን አቅርቦት፣ ጨረሻ፣ ማቋረጥ እና ማግኔታት በአንድ የሙከራ ስርክ ውስጥ ያሳስባቸዋል፣ ዜሮ-ኮፒ፣ ቅቤት ማስተላለፊያ እና ገጽ ማግኔታት እነዚህን መንገዶች ከታዋቂ ክፍል ያለ በድግሙ ማረጋገጫ ያስችላል።
+
+## ፍጥነት ማስተጋገጫ
+
+${ ./bench.md }
 
 ## ዋና ባህሪያት
 
 - የነጠላ-ኮር ብልሽት መርፌ፡ ሁሉም ኦፕሬሽኖች በአንድ ክር ድራይቨር ላይ ይሰለፋሉ፤ እንደ ዘሩ የተዘበራረቀ ማጠናቀቅ፣ አጭር ማስተላለፍ፣ የተያዘ ቋት ማሟጠጥ እና የዘገየ ማጠናቀቅ ይወጋሉ።
 - የገጽ-ክፍፍል ስሎት ሠንጠረዥ፡ `PagedSlab` በ4KB ገጽ 64 በበረራ ላይ ያሉ ስሎቶችን ይይዛል፤ ሙሉ ባዶ ገጾች በኤክስፖኔንሻል ሚውቪንግ አቭሬጅ የውሃ መጠን መሰረት በየጊዜው ወይም በእጅ በሚመለሱበት ጊዜ ይለቀቃሉ፤ መመለሱ `gen_floor`ን ያነሳል፣ የዘገዩ ማጠናቀቂያዎች እንደገና ጥቅም ላይ የዋለን ስሎት አይመቱም።
-- ባለሁለት ደረጃ ዜሮ-ቅዳጅ፡ `tcp_send_zc` መጀመሪያ `MORE` የያዘ ማጠናቀቅ ይቀበላል፣ ቋቱ አሁንም በከርነል ይዞ ይቆያል፣ ከዚያ `NOTIF` ብቻ ተግባሩን ቀስቅሶ ተመሳሳዩን ብሎክ ይመልሳል፤ ተግባሩ ሲጣል፣ `ManuallyDrop` ቶከን ባለቤትነቱን በስሎቱ ውስጥ ይተዋል፣ ማሳወቂያው ሲደርስ ብቻ ይለቀቃል።
-- ንጹህ በማህደረ ትውስታ የተመሰረተ የኋላ ክፍል፡ `MockFs` የዳይሬክተሪ ዛፍን እና የፋይል ይዘትን ያስቀምጣል፣ `MockNet` የጅረት መጨረሻ ነጥቦችን በባይት ቀለበት ያገናኛል፤ ዳታግራሞች ባች መላክ/መቀበል፣ ክፍልፋይ ማራገፍ እና ግልጽ የመጨናነቅ ማሳወቂያ ቢት ይደግፋሉ።
+- ሁለት-ደረጃ ዜሮ-ኮፒ፡ `tcp_send_zc` ቀድሞ `MORE` ያላቀቀ ጨረሻ ይረከባል፣ ቅቤቱ አሁንም ከክፍል በጊዜ ይቆያል፣ ከዚያም `NOTIF` ጉዳዮቹን በማፈነያ ስርጭት ተመሳሳይ ቦታ ይመልሳል፤ ጉዳዮቹ ሲፈረግ፣ `hio_slab::RawGuard` ትኬስ ባለቤትነት በአሰሪያ ውስጥ ይቆያል፣ ማዋቀሪያ ሲደርስ ብቻ ይረጋጋ።
+- ተስማሚነት፡ `cap()` ዋናው አካል ያሳያው ብቻ ይገልጻል፣ ታንያት አካባቢ ክፍል TLS ማብራሪያ የለውም፣ ስለዚህ `ktls` ፈጸማ ነው።
+- ፀጥ ታንያት ታክፊያ፡ `MockFs` የቀጥታ ማዕቀፍ እና የፋይል መጠን ይይዛል፣ `MockNet` በታንያት ማቀዳገብ ሜካኒዝም ስርጭት ነጥቦችን ይገናኛል፣ ዳታ-ገባሽ ጥቅል፣ ክፍል ማስተላለፊያ፣ የተገናኘ ስርጭት (`udp_send_connected`/`try_send_connected`)፣ TTL እና ግልጽ ቅብሎት ማዋቀሪያ ቅርጻት ያጎጃል።
 - የቤተ-ሙቆ-ስቴት ሰገራ-ማስገባት፦ `SignalState` የስጋ-ፍሪ-ሊስትን በመጠቀም `MockSignal` ግንኙነትን ያስጠብቃል፣ `inject_signal` እና `inject_signal_err` በሰገራ-ቢት-ማፕ መሰረት ማስገባትንና ችግሮችን ያጠብቃሉ፣ ተከታታይ `await`ዎች መካከል ክስተቶች አይቆጠቡም፣ የስርወታ-ማዘዣ ወይም የኤቶም-ትእዛዞች አያስፈልጉም።
 - በእጅ የሚቆጣጠር ሰዓት፡ `MockClock` የአሠራሽ ስርዓት ሰዓትን አያነብም፣ በሙከራ ዑደት በደረጃ ይንቀሳቀሳል፣ ድራይቨሩ በየደረጃው በቋሚነት አንድ ሚሊሰከንድ ይራመዳል።
 - ዘር መደጋገም ይቻላል፡ ተመሳሳይ `ChaosCfg` ዘር አንድ አይነት የብልሽት ቅደም ተከተል ይፈጥራል፣ ቆጣሪዎች እና የስሎት ገጽ ለውጦች በየጊዜው ሊነጻጸሩ ይችላሉ።
@@ -19,23 +22,22 @@ hio የሚወሰን የካዎስ ባክኤንድ ነው፤ ለነጠላ-ኮር �
 | ፋይል                      | ይዘት                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/lib.rs`             | የሞዱል ወደ ውጭ መላክ፣ ሁሉም ይፋዊ በይነገጾች ከጥቅል ስር ይገባሉ።                                 |
-| `src/chaos.rs`           | `ChaosCfg`、`ChaosStat`、`MOCK_ENOBUFS_MSG`、`is_enobufs` እና የዘፈቀደ ፍሰት።      |
+| `src/chaos.rs`           | `ChaosCfg`፣ `ChaosStat`፣ `is_enobufs` እና ጭረት ስርጭት።                              |
 | `src/clock.rs`           | `MockClock` እና በየሚሊሰከንዱ ያለው የናኖሰከንድ ቋሚ።                                      |
 | `src/wake.rs`            | `MockWake`፣ በክር አካባቢ ያለ የመቀስቀስ ምዝገባ እና የድራይቨር ቁጥር።                           |
 | `src/signal.rs`          | `SignalState`፣ `MockSignal` እና የሰገራ-ስጋ ፍሪ-ሊስት።                                |
 | `src/topo.rs`            | `MockTopo` እና ቋሚው የ12 ፕሮሰሰሮች አቀማመጥ።                                          |
 | `src/fs.rs`              | `MockFs` ንጹህ በማህደረ ትውስታ የተመሰረተ የዳይሬክተሪ ዛፍ እና `MockFile` ሃንድል።                |
 | `src/net.rs`             | `MockNet`、`MockBufPool`、`MockManagedBuf`、`MockSock` እና `MockUnboundSock`። |
-| `src/driver.rs`          | `MockDriver`、`MockPlatform`、የኦፕሬሽን ወረፋ እና የተለያዩ አሲንክሮን ተግባራት።              |
+| `src/driver/`            | `MockDriver`፣ `MockPlatform`፣ የተግባር መንገድ እና የተለያዩ አሲንክሮናስ ጉዳዮች።                        |
 | `examples/mock_chaos.rs` | ሙሉ ማሳያ፡ ቶፖሎጂ፣ ዜሮ-ቅዳጅ፣ መሰረዝ፣ ፋይል፣ የተበደረ ቋት፣ ገጽ መመለስ እና ሰዓት።                   |
 
 ## አጠቃቀም እና በይነገጽ
 
 ```rust
-//! Drives the deterministic chaos backend on one thread: probes the simulated
-//! topology, sends with the two-stage zero-copy path, cancels a future while
-//! the kernel still owns its buffer, streams a mock file onto a mock socket,
-//! rents managed receive buffers and shrinks the 4KB slot pages.
+//! በአንድ-ነጠብጣብ ላይ ወጥ ጭረት ታክፊያን ማንቃት፡ ሞክ ቅርጽ መለየት፣ በሁለት-ደረጃ ዜሮ-ኮፒ ስርጭት፣
+//! ክፍል ቅቤት ሲያዝ ሆከር ማቋረጥ፣ ሞክ ፋይልን በስርጭት ወደ ሞክ ሶኬት ማስተላለፊያ፣
+//! የተመላለሰ ተቀባይ ቅቤት ማግኘት እና 4KB አሰሪያ ገጾችን መተኛ።
 
 use std::{
   future::Future,
@@ -51,20 +53,20 @@ use hio_trait::{
   SendFileDriver, TcpDriver, Topology,
 };
 
-/// Seed of the reproducible fault stream.
+/// ተገኝነት ያለው የጉዳት ስርጭት መነሻ።
 const SEED: u64 = 0x5eed_cafe;
-/// Payload of the zero-copy demonstration.
+/// ዜሮ-ኮፒ ማሳያ ማስገባሽ።
 const ZC_TEXT: &[u8] = b"zero-copy payload";
-/// Payload written to the mock file.
+/// ወደ ሞክ ፋይል መጻጠፊያ ማስገባሽ።
 const FILE_TEXT: &[u8] = b"streamed from the mock file system";
-/// Payload sent to the managed receive.
+/// ወደ የተመላለሰ ተቀባይ ማስገባሽ።
 const MANAGED_TEXT: &[u8] = b"managed receive";
-/// Nanoseconds in one simulated millisecond.
+/// አንድ ሞክ ሚሊ-ሰከንድ የናኖ-ሰከንድ ብዛት።
 const NS_PER_MS: u64 = 1_000_000;
-/// Slots submitted in the page-shrink demonstration, above two 4KB pages.
+/// በገጽ መተኛ ማሳያ ውስጥ የተገቡ የአሰሪያ ብዛት፣ ከሁለት 4KB ገጾች ይበልጣል።
 const BURST_CNT: usize = 130;
 
-/// Polls `fut` between loop steps until it completes.
+/// በስርክ ስርጭት መካከል `fut`ን እስከ ጨረሻ ድረስ መፈትሻ።
 fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   let mut fut = pin!(fut);
   let mut cx = Context::from_waker(Waker::noop());
@@ -76,7 +78,7 @@ fn block_on<F: Future>(driver: &MockDriver, fut: F) -> F::Output {
   }
 }
 
-/// Prints the 12-CPU, two-node topology and one core placement.
+/// 12 CPU፣ ሁለት ነጥቦች ቅርጽ እና አንድ ፊርማ ሰጥታ ማተም።
 fn show_topo() {
   let topo = MockPlatform::probe_topo().expect("probe mock topology");
   let cpu_li = topo.allowed_cpu_li();
@@ -109,7 +111,7 @@ fn show_topo() {
   println!("placement: {id_li:?}, pinned to CPU {}", head.id);
 }
 
-/// Runs the two-stage zero-copy send and returns the same buffer.
+/// ሁለት-ደረጃ ዜሮ-ኮፒ ስርጭት ማካሄድ እና ተመሳሳይ ቅቤት መመለስ።
 fn show_zero_copy(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("zero-copy pair");
   let payload = ZC_TEXT.to_vec();
@@ -120,12 +122,12 @@ fn show_zero_copy(driver: &MockDriver) {
   let mut cx = Context::from_waker(Waker::noop());
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // First stage: the kernel posts `MORE` and keeps the buffer.
+  // የመጀመሪያ ደረጃ፡ ክፍል `MORE` ሲላክ ቅቤቱን ያቆያል።
   let _ = driver.tick();
   assert_eq!(driver.chaos_stat().zc_more_cnt, more_before + 1);
   assert!(fut.as_mut().poll(&mut cx).is_pending());
 
-  // Second stage: `NOTIF` wakes the future and hands the same buffer back.
+  // ሁለተኛ ደረጃ፡ `NOTIF` ሆከርን በማፈነያ ስርጭት ተመሳሳይ ቅቤትን ይመልሳል።
   let mut spin = 0;
   let (res, back) = loop {
     if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
@@ -147,7 +149,7 @@ fn show_zero_copy(driver: &MockDriver) {
   println!("zero-copy: MORE then NOTIF, sent len {sent}, received len {got_len}");
 }
 
-/// Drops a zero-copy future while the kernel still owns its buffer.
+/// ክፍል ቅቤት ሲያዝ ዜሮ-ኮፒ ሆከርን ማስፈራገት።
 fn show_cancel(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("cancel pair");
   let more_before = driver.chaos_stat().zc_more_cnt;
@@ -161,7 +163,7 @@ fn show_cancel(driver: &MockDriver) {
     assert_eq!(driver.live_slot_cnt(), 1);
   }
 
-  // The future is gone, yet the slot still owns the buffer.
+  // ሆከሩ ሥርዝ ነው፣ ግን አሰሪያው ቅቤቱን ይይዛል።
   assert_eq!(driver.chaos_stat().cancel_cnt, cancel_before + 1);
   assert_eq!(driver.live_slot_cnt(), 1);
 
@@ -179,7 +181,7 @@ fn show_cancel(driver: &MockDriver) {
   println!("cancel: the orphaned buffer is released only after NOTIF");
 }
 
-/// Writes a mock file, reserves space and streams it onto a mock socket.
+/// ወደ ሞክ ፋይል መጻጠፍ፣ ቦታ መስጠት እና በስርጭት ወደ ሞክ ሶኬት ማስተላለፊያ።
 fn show_file(driver: &MockDriver) {
   let opt = OpenOpt::new()
     .with_read(true)
@@ -209,7 +211,7 @@ fn show_file(driver: &MockDriver) {
   );
 }
 
-/// Rents managed receive buffers and tolerates the injected exhaustion.
+/// የተመላለሰ ተቀባይ ቅቤት ማግኘት እና የተገባ ቅብሎትን ማፍታት።
 fn show_managed(driver: &MockDriver) {
   let (tx, rx) = driver.tcp_pair().expect("managed pair");
   let pool = driver.buf_pool_new(2, 64).expect("managed pool");
@@ -243,7 +245,7 @@ fn show_managed(driver: &MockDriver) {
   }
 }
 
-/// Fills several slot pages, then returns the idle pages to the allocator.
+/// አንዳንድ አሰሪያ ገጾችን ሙሉ በሙሉ ማሟላት፣ ከዚያ ባዶ ገጾችን ወደ ሳጥን ተመጣጣኝ መመለስ።
 fn show_slab(driver: &MockDriver) {
   let (tx, _rx) = driver.tcp_pair().expect("slab pair");
   let mut fut_li = Vec::new();
@@ -266,7 +268,7 @@ fn show_slab(driver: &MockDriver) {
   for _ in 0..4 {
     driver.reclaim_idle();
   }
-  // Let the late completions of the recycled pages arrive and be discarded.
+  // የተሸጋገረ ጨረሻ ወደ ገጽ ማግኔታት ሲደርስና ሲፈረግ ጠብቅ።
   for _ in 0..4 {
     let _ = driver.tick();
   }
@@ -286,7 +288,7 @@ fn show_slab(driver: &MockDriver) {
   assert!(driver.live_page_cnt() < page_before);
 }
 
-/// Reads both clocks and advances the driver time by hand.
+/// ሁለት ሰዓቶችን በማነብባ እና በእጅ የገንታን ጊዜ ማዳመጥ።
 fn show_clock(driver: &MockDriver) {
   let mut clock = MockClock::new();
   clock.advance(Duration::from_millis(1));
@@ -305,7 +307,7 @@ fn show_clock(driver: &MockDriver) {
   );
 }
 
-/// Prints the counters collected by the chaos engine.
+/// የጭረት ኢንጂን የሰብስበው ቁጥሮችን ማተም።
 fn print_summary(driver: &MockDriver) {
   let stat = driver.chaos_stat();
   println!(
@@ -352,7 +354,7 @@ fn main() {
 }
 ```
 
-ሙሉ የሚሮጥ ማሳያ በ [examples/mock_chaos.rs](../../examples/mock_chaos.rs) ይመልከቱ።
+ሙሉ የሚሰራ ማሳያ [examples/mock_chaos.rs](https://atomgit.com/net3/hio/blob/main/mock/examples/mock_chaos.rs) ይመልከቱ።
 
 ## በይነገጽ
 
@@ -368,10 +370,10 @@ fn main() {
 - `chaos_stat`፡ የቆጣሪውን ቅጽበታዊ ምስል ይመልሳል።
 - `live_slot_cnt` / `live_page_cnt` / `slab_gen_floor` / `reclaim_idle_cnt`፡ በበረራ ላይ ያሉ ስሎቶች ብዛት፣ የ4KB ገጾች ብዛት፣ የትውልድ መነሻ እና በአጠቃላይ የተመለሱ ገጾች።
 - `tcp_pair` / `uds_pair`፡ አንድ ጥንድ የተገናኙ የጅረት መጨረሻ ነጥቦችን ይፈጥራል።
-- `set_direct_supported`፡ የቀጥታ መክፈት ድጋፍን መቀበል አለመቀበልን ይምረጡ።
+- `set_direct_io`፡ ብዙ ጊዜ ያለ ቅቤት ክፈት ተቀባይነት ይምረጣል።
 - `take_wake_cnt` / `take_wake_record`፡ የአካባቢውን የመቀስቀስ መዝገቦች ያንብቡ እና ወደ ዜሮ ያስተካክሉ፤ ሁለተኛው ደግሞ በባለቤት ክር ላይ በ`wake_from_core` የተመዘገበውን የመጨረሻ የመነሻ ኮር ይመልሳል።
 - `Clock`ን ይተገብራል፡ `now_ns` ወደ ሲሙሌትድ ሰዓት ይተላለፋል።
-- `IoDriver`ን ይተገብራል፡ `flush_submit` መጠባበቂያ ወረፋውን ያንቀሳቅሳል፣ `submit_wait` አንድ ደረጃ ያራምዳል፣ `reclaim_idle` ባዶ ገጾችን ወዲያውኑ ይመልሳል፣ `local_wake` ወደዚህ ዑደት የሚጠቁም የመቀስቀሻ ሃንድል ይመልሳል።
+- `IoDriver` ሲጀምር፡ `flush_submit` ታንያት መንገድ ያንቀሳቅሳል፣ `submit_wait` አንድ ታንያት ስርጭት ብቻ ያሳድጋል እና `timeout`ን ይጠፋል፣ `reclaim_idle` ባዶ ገጾችን ቅን በአቅም ይመልሳል፣ `local_wake` ወደ ይህ ስርክ የሚያመለክት ማፈነያ ስርጭት ይመልሳል። mock ታዋቂ ነጠብጣብ ጭረት አይሰጥም፡ አካባቢ እና ፋይል ሁኔታ የጊዜ ባለቤት ነጠብጣብ ነው፣ ከሁለት ስርጭቶች መካከል ተግባሮችን ማጠናቅቅ የሚችል ውጫዊ ምንጭ የለም፤ ነጠብጣብ ማፈነያ `unpark` ጊዜ ባለቤት ነጠብጣብ ብቻ ያካሂዳል፣ ታዋቂ ማስተዋወቂያ ለማድረግ ታዋቂ ጭረት ያስፈልጋል። ታዋቂ መቆየት ወጥን ይሰነብናል እና Miri ማረጋገጫ ይከሸጣል፣ ስለዚህ ጠብቅ ትርጉም ጠቀሚያ ተግባራትን በመፈትሻ መጨረስ እና እንደገና ማስፈልጋት ያስፈልጋል፣ ከክፍል `submit_wait` መቆየት ትርጉም ጋር በጣም አይመሳሰልም።
 - በተመሳሳይም `NetDriver`፣ `TcpDriver`፣ `UdpDriver`፣ `UdsDriver`፣ `SendFileDriver` እና `FsDriver`ን ይተገብራል፣ የፋይል እና የሶኬት ጥያቄዎችን ወደ አንድ በበረራ ላይ ዝርዝር ይሰልፋል።
 
 ### የካዎስ ውቅር እና ቆጠራ
@@ -390,9 +392,9 @@ fn main() {
 - `stress`፡ ከፍተኛ ጥንካሬ ውቅር፣ መዘበራረቅ 40%፣ አጭር ማስተላለፍ 35%፣ የአጭር ማስተላለፍ ጣሪያ 64 ባይት፣ ማሟጠጥ 15%፣ የማሳወቂያ መዘግየት 3 ቲክ፣ የዘገየ 30%፣ በየ16 ቲክ መመለስ።
 - `with_reorder_pct` / `with_short_io_pct` / `with_short_max_len` / `with_enobufs_pct` / `with_zc_notif_delay_max` / `with_stale_cqe_pct` / `with_reclaim_every_tick`፡ ተዛማጁን መስክ አንድ በአንድ ይሽራሉ።
 
-`ChaosStat` ቆጣሪዎችን ያስቀምጣል፡ `submit_cnt` የማስገቢያ ብዛት፣ `complete_cnt` የማጠናቀቂያ ብዛት፣ `reorder_cnt` የመዘበራረቅ ብዛት፣ `short_io_cnt` የአጭር ማስተላለፍ ብዛት፣ `enobufs_cnt` የማሟጠጥ ብዛት (የገንዳ ማሟጠጥም የመርፌ ማሟጠጥም ይቆጠራሉ)፣ `zc_more_cnt` `MORE` የያዙ የመጀመሪያ ማጠናቀቂያዎች ብዛት፣ `zc_notif_cnt` የማሳወቂያ ማጠናቀቂያዎች ብዛት፣ `cancel_cnt` በበረራ ላይ ያሉ ተግባራት የተጣሉበት ብዛት፣ `orphan_drop_cnt` የተለቀቁ ወላጅ-አልባ ስሎቶች ብዛት (በማጠናቀቅ ጊዜ የተለቀቁ ወላጅ-አልባ ስሎቶች እና በመጥፋት ጊዜ የተለቀቁ ያልተወሰዱ መጨረሻ ነጥቦች ይቆጠራሉ)፣ `stale_cqe_injected_cnt` የተወጉ የዘገዩ ማጠናቀቂያዎች ብዛት፣ `stale_cqe_ignored_cnt` የተጣሉ የዘገዩ ማጠናቀቂያዎች ብዛት፣ `reclaim_page_cnt` የተመለሱ ገጾች ብዛት።
+`ChaosStat` ቁጥሮችን ይይዛል፡ `submit_cnt` የአቅርቦት ብዛት፣ `complete_cnt` የጨረሻ ብዛት፣ `reorder_cnt` የጥገና ብዛት፣ `short_io_cnt` የአጭር ማስተላለፊያ ብዛት፣ `enobufs_cnt` የቅብሎት ብዛት (የሳጥን ቅብሎት እና የተገባ ቅብሎት ሁለቱም ይቆጠራሉ)፣ `zc_more_cnt` `MORE` ያላቀቀ የመጀመሪያ ጨረሻ ብዛት፣ `zc_notif_cnt` የማዋቀሪያ ጨረሻ ብዛት፣ `cancel_cnt` በመንገድ ላይ ያሉ ጉዳዮች የፈረጉ ብዛት፣ `orphan_drop_cnt` የተፈረጉ የባዶ አሰሪያ ብዛት (በጨረሻ ጊዜ የተፈረጉ የባዶ አሰሪያዎች እና በማንኛውም ነጠብጣብ ማፈላ ጊዜ የተፈረጉ ያልተመላለሱ ስርጭት ነጥቦች ሁሉም ይቆጠራሉ)፣ `stale_cqe_injected_cnt` የተገቡ የተሸጋገሩ ጨረሻ ብዛት፣ `stale_cqe_ignored_cnt` የተፈረጉ የተሸጋገሩ ጨረሻ ብዛት፣ `reclaim_page_cnt` የተመለሰ ገጽ ብዛት።
 
-`MOCK_ENOBUFS_MSG` በመርፌ ማሟጠጥ ጊዜ የሚሸከመው የስህተት መልእክት ነው፤ `is_enobufs` ስህተቱ የዚያ መርፌ መሆኑን ይወስናል፣ ሁኔታው `OutOfMemory` እና መልእክቱ `ENOBUFS` ማካተት ነው።
+`is_enobufs` ገጢያው የተገባ ቅብሎት መሆኑን ይወስናል፡ በ `OutOfMemory` ይፍለግል፣ እና የሥርዓት ኮዱ ከተገባ ምልክታ `105` ጋር ይሳመናል። የገጢያ ዋጋ ዜሮ ማስገባሽ ነው፣ የሳጥን ቅብሎት እና የተገባ ቅብሎት ተመሳሳይ ገጢያ ይመልሳሉ።
 
 ### ቶፖሎጂ
 
@@ -429,7 +431,7 @@ fn main() {
 - የዳይሬክተሪ ሥራዎች መፍጠር፣ በሪከርሲቭ መፍጠር፣ ፋይል መሰረዝ፣ ባዶ ዳይሬክተሪ መሰረዝ፣ መልሶ መሰየም፣ ዳይሬክተሪ ማመሳሰል እና መዘርዘርን ይሸፍናሉ፤ ስር ዳይሬክተሪው ሊሰረዝ ወይም ሊሰየም አይችልም፣ መልሶ መሰየም ዳይሬክተሪን ወደ ራሱ ንዑስ ዛፍ ውስጥ ማንቀሳቀስ አይችልም።
 - መንገዱ ትክክለኛ UTF-8 ካልሆነ፣ ክልሉ የአድራሻ ቦታውን ካለጠፋ፣ ዳይሬክተሪው ባዶ ካልሆነ እና ሌሎች ሁኔታዎች ወደሚዛመዱት `io::ErrorKind` ይቀየራሉ።
 
-`FsDriver` ተያያዥ ዓይነት `File` ለ`MockFile` ነው፤ ዘዴዎቹ `direct_supported`፣ `file_open`፣ `file_read_at`፣ `file_write_at`፣ `file_sync`፣ `file_set_len`፣ `file_alloc`፣ `file_advise`፣ `file_stat`፣ `file_close`፣ እንዲሁም `fs_stat`፣ `fs_mkdir`፣ `fs_mkdir_all`፣ `fs_unlink`፣ `fs_rmdir`፣ `fs_rename`፣ `fs_sync_dir` እና `fs_read_dir` ያካትታሉ።
+`FsDriver` አባል አይነት `File` `MockFile` ነው፣ ዘዴዎች `file_open`፣ `file_read_at`፣ `file_write_at`፣ `file_sync`፣ `file_set_len`፣ `file_alloc`፣ `file_advise`፣ `file_stat`፣ `file_close`፣ እንዲሁም `fs_stat`፣ `fs_mkdir`፣ `fs_mkdir_all`፣ `fs_unlink`፣ `fs_rmdir`፣ `fs_rename`፣ `fs_sync_dir`፣ `fs_read_dir` ያጠቃል።
 
 `SendFileDriver` የ`send_file_raw` ዘዴ ከሲሙሌትድ ፋይል የተሰጠውን ክልል አንብቦ ወደ ጅረት መጨረሻ ነጥብ ይጽፋል፣ ትክክለኛውን የባይት ብዛት ይመልሳል።
 
@@ -438,16 +440,16 @@ fn main() {
 `MockBufPool` በ`NetDriver::buf_pool_new` ይፈጠራል፣ ቋሚ ብዛት ያላቸውን በዜሮ የተጀመሩ ብሎኮች ያስቀምጣል።
 
 - `total_cap` / `buf_len` / `free_cnt`፡ አጠቃላይ የብሎክ ብዛት፣ የእያንዳንዱ ብሎክ ባይት ብዛት እና አሁን ያለው ነፃ ብዛት።
-- ብሎክ መውሰድ ካልቻለ `ENOBUFS` ይመልሳል፤ የተወጣው ማሟጠጥም ወደ ተመሳሳዩ ስህተት ይደርሳል።
+- የቅቤት መቅረጽ `ENOBUFS` ይገልጻል፣ የተገባ ቅብሎትም ተመሳሳይ ገጢያ ይደርሳል፤ `buf_acquire` እና ሁሉም የተመላለሰ ተቀባይ መንገዶች ተመሳሳይ የተገባ ቁጥር ይያዛሉ፣ ስለዚህ UDP የተመላለሰ ተቀባይ የሳጥን ቅብሎት በmock ውስጥ እንዲገኝ ስለሚችል ተመሳሳይ ነው።
 - `MockManagedBuf` የተከራየ ብሎክ ነው፡ `as_slice` የተጀመረውን ቅድመ ክፍል ይሰጣል፣ `cap` የሙሉ ብሎኩን አቅም ይሰጣል፣ `Deref`፣ `AsRef`፣ `Debug`፣ `IoBuf`፣ `IoBufMut` እና `SetLen`ን ይተገብራል፤ በመጥፋት ጊዜ ብሎኩን ወደ ገንዳው ይመልሳል።
 
-`MockSock` በድራይቨሩ ላይ የተመዘገበ የሶኬት ሃንድል ነው። `MockUnboundSock` በድራይቨሩ የተከፈተ ነገር ግን ገና ለክስተት ዑደት ያልተሰጠ ሃንድል ነው፤ `sock_adopt` ድራይቨሩን እና ባለቤት ክሩን ያረጋግጣል፣ የውጭ ሃንድል `Unsupported` ይመልሳል፤ የተቀበለው ገና ያልተወሰደ ሃንድል በባለቤት ክር ላይ ሲጠፋ ይመዘገባል፣ ድራይቨሩ በሚቀጥለው ደረጃ መጨረሻ ነጥቡን ይለቃል።
+`MockSock` በገንታ ላይ የተመዝገበ ሶኬት ስርጭት ነው። `MockUnboundSock` ገንታው ይክፈታል ግን እስከ አሁን ድረስ ወደ ክፍል ሞገድ ውጤታማ አልተሰጠም ስርጭት ነው፤ `sock_adopt` ገንታውን ከጊዜ ባለቤት ነጠብጣብ ጋር ይፃፃላል፣ ውጫዊ ስርጭት `Unsupported` ይገልጻል፤ ተቀባይነት አለው ግን ያልተመላለሰ ስርጭት በዚህ ነጠብጣብ ወይም በሌላ ነጠብጣብ ሲፈራግ፣ የስርጭት ነጥብ ቁጥር ወደ ገንታው ተጋላጭ ማስተላለፊያ መንገድ ይጻፍ፣ ገንታው በቀጣዩ ስርጭት ይፈራግ፣ ከ `UnboundSock` `Send` እና ርዝማኔ ባለቤትነት ውርርድ ጋር ይስማማል።
 
 `NetDriver` ዘዴዎቹ `sock_open`፣ `sock_adopt`፣ `sock_from_std_tcp`፣ `sock_from_std_udp`፣ `buf_pool_new` እና `sock_close` ናቸው፤ ከስታንዳርድ ላይብረሪ ሶኬቶች የሚረከቡት ሁለቱ ዘዴዎች `Unsupported` ይመልሳሉ።
 
 `TcpDriver` `tcp_bind`፣ `tcp_listen`፣ `tcp_local_addr`፣ `tcp_peer_addr`፣ `tcp_set_nodelay`፣ `tcp_accept_unbound`፣ `tcp_connect`፣ `tcp_connect_with`፣ `tcp_recv`፣ `tcp_recv_managed`፣ `tcp_recv_vec`፣ `tcp_send`፣ `tcp_send_zc`፣ `tcp_send_vec` እና `tcp_shutdown`ን ይሸፍናል፤ `tcp_connect_with` መጀመሪያ ይገናኛል ከዚያ ቋቱን ይልካል።
 
-`UdpDriver` `udp_bind`፣ `udp_connect`፣ `udp_local_addr`፣ `set_gro`፣ `gso_max_seg`፣ `set_tos_ecn`፣ `udp_recv_from`፣ `udp_send_to`፣ `udp_recv_batch`፣ `udp_send_batch` እና `udp_send_gso`ን ይሸፍናል፣ በተጨማሪም ብሎክ የማያደርጉ `try_recv_from`፣ `try_send_to`፣ `try_recv_batch`፣ `try_send_batch` እና `try_send_gso` አሉ። ነባሪው የክፍልፋይ ጭነት 1472 ባይት ነው፣ የዳታግራም ጊዜያዊ ወደቦች ከ50000 ጀምሮ ይመደባሉ።
+`UdpDriver` `udp_bind`፣ `udp_connect`፣ `udp_local_addr`፣ `set_gro`፣ `gso_max_seg`፣ `set_tos_ecn`፣ `set_ttl`፣ `udp_recv_from`፣ `udp_recv_meta_from`፣ `udp_recv_batch`፣ `udp_send_to`፣ `udp_send_connected`፣ `udp_send_batch` እና `udp_send_gso` ያጠቃል፣ ሌላኛው መቋረጥ-ያልቻሉ `try_recv_from`፣ `try_send_to`፣ `try_send_connected`፣ `try_recv_batch`፣ `try_send_batch` እና `try_send_gso`። `udp_recv_meta_from` እና የባዛት መንገድ ተመሳሳይ ማቅረቢያ ይገልጻሉ፡ `len` ከተቀባይ ቅቤት አቅም አይበልጥም፣ `truncated` ዳታ-ገባሹ ቆሮ መሆኑን ይያውቃል፣ ክፍል መጠን እና ECN ቅርጻት ሲኖሩ ይቆያሉ፤ ጥቅል `udp_recv_managed_from` በ `buf_acquire` ይወሰዳል፣ ከሌሎች የተመላለሱ የቅቤት ማግኛዎች ጋር የቅብሎት ጥቅል ይያዛል። ጥቅል ክፍል ማስገባሽ 1472 ባይት ነው፣ ዳታ-ገባሽ ማሳጋኪ ፖርት ከ 50000 ጀምሮ ይመዘገባል።
 
 `UdsDriver` `uds_bind`፣ `uds_listen`፣ `uds_accept_unbound`፣ `uds_connect`፣ `uds_recv`፣ `uds_send` እና `uds_shutdown`ን ይሸፍናል፤ የመንገድ ማዳመጫ ሠንጠረዡ አንድ ዓይነት መንገድ አንድ ጊዜ ብቻ እንዲታሰር ያረጋግጣል፣ የአካባቢ አድራሻ ያልተወሰነ አድራሻ ሆኖ ይወከላል።
 
@@ -455,3 +457,7 @@ fn main() {
 
 - `ExtChaosCfg` እና `ExtChaosStat`፦ በቀጥላ የመጋገሪያ-ግንኙነት-ጭማሪ (`watch_overflow_pct`)፣ ቅጥር-ተቃጣቢነት (`watch_reorder_pct`)፣ የባት-ቆጣሪ ተቃጣቢነት (`lock_conflict_pct`)፣ የUDS ግንኙነት-ክፍሊያ ሻፋ (`handle_quota_cap`) እና የመቆጣጠሪያ መልዕክት ምብር (`cmsg_trunc_pct`)ን ያስገባሉ።
 - የሚሸፍን ንግግር፦ `WatchDriver`፣ `MountWatchDriver`፣ `FsExtDriver` (inode፣ የቋሚ-ገጽ፣ የመለወጥ-ገጽ፣ ክልል-ቆጣሪ፣ ጊዜ-ድረ-ቅጽ እና ቬክተር-ነጥብ-ማጣቀስ)፣ `FsBulkDirDriver`፣ `NetExtDriver`፣ `UdsHandlePassDriver`፣ `ShmDriver`፣ `ProcSpawnDriver` እና `TtyDriver`፣ ሁሉም ነጻ-ወጣ-ነጻ-ማዘዣ-ዘግይነት ጠብቆ Miri ጠቃቹ ፈተናን ይስማማሉ።
+
+## ፍጥነት ማስተጋገጫ ዝርዝር
+
+${ ./bench/detail.md }
