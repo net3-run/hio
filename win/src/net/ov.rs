@@ -7,15 +7,12 @@ use hio_slab::SlotKey;
 use hio_trait::{BufResult, IoResult};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_trait::{IoBuf, IoBufMut, Shutdown};
-use windows_sys::Win32::Foundation::HANDLE;
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use windows_sys::Win32::{
-  Networking::WinSock::{
-    SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOCKET,
-    SOL_SOCKET, WSABUF, WSARecv, WSASend, listen, setsockopt, shutdown,
-  },
-  System::IO::OVERLAPPED,
+use windows_sys::Win32::Networking::WinSock::{
+  SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOCKET,
+  SOL_SOCKET, WSABUF, WSARecv, WSASend, listen, setsockopt, shutdown,
 };
+use windows_sys::Win32::{Foundation::HANDLE, System::IO::OVERLAPPED};
 
 use super::err::normalize_sock_err;
 #[cfg(any(feature = "tcp", feature = "uds"))]
@@ -68,6 +65,8 @@ pub(crate) const KIND_RECV: u8 = 3;
 /// Slot kind of a pending send.
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) const KIND_SEND: u8 = 4;
+/// Slot kind of a zero-byte idle-watch receive.
+pub(crate) const KIND_IDLE_RECV: u8 = 9;
 
 /// Starts listening on `sock` with `backlog` queued connections.
 #[cfg(any(feature = "tcp", feature = "uds"))]
@@ -107,7 +106,6 @@ pub(crate) fn stream_shutdown(driver: &WinDriver, sock: &WinSock, how: Shutdown)
 /// socket bound to the completion port never uses the `hEvent` field of its
 /// overlay, so the word lives inside the in-flight slot and no per-receive
 /// storage is allocated.
-#[cfg(any(feature = "tcp", feature = "uds"))]
 #[inline]
 pub(crate) fn recv_flag_ptr(ov: *mut OVERLAPPED) -> *mut u32 {
   // SAFETY: `ov` addresses the live inline overlay of a slot allocated for this

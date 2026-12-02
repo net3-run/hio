@@ -277,22 +277,6 @@ impl WinDriver {
   /// rejected with `WSAEFAULT`, while a single zero-length entry is accepted
   /// and pins no non-paged page.
   async fn wait_readable(&self, sock: &WinSock, raw: SOCKET) -> IoResult<()> {
-    self
-      .wait_readable_raw(sock.raw_handle(), sock.skip_iocp_on_success(), raw)
-      .await
-  }
-
-  /// Submits one zero-byte `WSARecv` on `raw` without borrowing the handle.
-  ///
-  /// The idle batch watch keeps the socket in its own set, so it cannot hold a
-  /// borrow of it across the await; the handle and the skip flag are the only
-  /// inputs the submission needs.
-  pub(crate) async fn wait_readable_raw(
-    &self,
-    handle: HANDLE,
-    skip: bool,
-    raw: SOCKET,
-  ) -> IoResult<()> {
     let (key, ov) = self.alloc_slot(KIND_RECV, 0);
     let wsabuf = WSABUF {
       len: 0,
@@ -318,8 +302,8 @@ impl WinDriver {
     } else {
       Err(wsa_last_error())
     };
-    let state = submit_sock_state(self, key, outcome, skip);
-    let (res, ()) = await_sock_ov(self, handle, state, ()).await;
+    let state = submit_sock_state(self, key, outcome, sock.skip_iocp_on_success());
+    let (res, ()) = await_sock_ov(self, sock.raw_handle(), state, ()).await;
     res.map(|_| ())
   }
 }

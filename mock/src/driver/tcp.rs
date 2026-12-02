@@ -6,7 +6,10 @@ use std::{
   task::Poll,
 };
 
-use hio_trait::{BufResult, IoBuf, IoBufMut, IoResult, IoVecBuf, IoVecBufMut, Shutdown, TcpDriver};
+use hio_trait::{
+  BufResult, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, Shutdown, TcpDriver,
+  text::TXT_FOREIGN_SOCK,
+};
 
 use super::*;
 
@@ -159,10 +162,17 @@ impl TcpDriver for MockDriver {
     &'a self,
     sock: &'a Self::Sock,
   ) -> impl Future<Output = IoResult<()>> + use<'a> {
+    let foreign = !sock.belongs_to(&self.inner);
     let ep_id = sock.ep_id;
     async move {
+      if foreign {
+        return Err(IoError::invalid_input(TXT_FOREIGN_SOCK));
+      }
       poll_fn(|cx| {
         let mut inner = self.inner.borrow_mut();
+        if inner.net.idle_state(ep_id).is_none() {
+          return Poll::Ready(Err(IoError::closed()));
+        }
         if inner.net.read_ready(ep_id) {
           Poll::Ready(Ok(()))
         } else {

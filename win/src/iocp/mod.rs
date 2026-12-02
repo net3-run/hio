@@ -86,7 +86,7 @@ mod future;
 mod harvest;
 mod pump;
 mod slot;
-#[cfg(feature = "tcp")]
+#[cfg(feature = "net")]
 pub(crate) use slot::orphan_slot;
 mod table;
 
@@ -473,6 +473,9 @@ pub(crate) struct DriverInner {
   /// Cached Winsock extension function pointers.
   #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   pub(crate) wsa_ext: WsaExtCache,
+  /// Pending zero-byte idle-watch slots indexed by their completion slot key.
+  #[cfg(feature = "net")]
+  pub(crate) idle_map: HashMap<SlotKey, crate::idle::IdleSlotEntry>,
 }
 
 /// Event loop driver backed by a private completion port.
@@ -567,6 +570,8 @@ impl WinDriver {
       dropped_buf: Vec::new(),
       #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
       wsa_ext: WsaExtCache::default(),
+      #[cfg(feature = "net")]
+      idle_map: HashMap::new(),
     };
     let driver = Rc::new(Self {
       inner: Rc::new(RefCell::new(inner)),

@@ -425,7 +425,7 @@ impl<S: TlsIo> AsyncWriteRent for TlsStream<S> {
 impl<S: TlsIo + AsyncReadable> AsyncReadable for TlsStream<S> {
   #[inline]
   fn has_buffered_read(&self) -> bool {
-    TlsStream::has_buffered_read(self)
+    TlsStream::has_buffered_read(self) || self.io.has_buffered_read()
   }
 
   async fn readable(&self) -> IoResult<()> {

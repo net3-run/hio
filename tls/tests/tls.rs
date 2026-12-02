@@ -104,8 +104,8 @@ mod wire {
   use hio_tcp::TcpStream;
   use hio_tls::{SecretExtract, TlsAcceptor, TlsConnector, TlsError as HioTlsTlsError, TlsStream};
   use hio_trait::{
-    AsDriverSock, AsyncReadRent, AsyncWriteRent, Domain, DriverCfg, IoError, IoResult, NetDriver,
-    SockCfg, SockType, TcpDriver,
+    AsDriverSock, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteRent, Domain,
+    DriverCfg, IoError, IoResult, NetDriver, SockCfg, SockType, TcpDriver,
   };
   use rcgen::{CertifiedKey, generate_simple_self_signed};
   use rustls::{
@@ -1002,5 +1002,28 @@ mod wire {
       server.into_inner_ktls().is_err(),
       "a userspace stream keeps its state machine"
     );
+  }
+
+  #[test]
+  fn async_readable_reports_buffered_bytes_on_the_transport() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let (mut client, server) = handshake_pair(&driver);
+
+    let (mut io, state) = server.into_parts();
+    block_on(&driver, send(&mut client, b"hello")).expect("send record");
+    {
+      let pending = block_on(&driver, io.fill_buf()).expect("fill transport window");
+      assert!(
+        !pending.is_empty(),
+        "the underlying TCP window holds ciphertext"
+      );
+    }
+
+    let server = TlsStream::from_parts(io, state);
+    assert!(
+      <MockTls as AsyncReadable>::has_buffered_read(&server),
+      "AsyncReadable must observe bytes buffered in the inner transport"
+    );
+    assert!(block_on(&driver, <MockTls as AsyncReadable>::readable(&server)).is_ok());
   }
 }

@@ -2,7 +2,9 @@
 
 use std::{
   collections::VecDeque,
-  io, slice,
+  io,
+  mem::take,
+  slice,
   task::{Poll, Waker},
 };
 
@@ -18,6 +20,12 @@ impl MockInner {
     if !self.read_waker_li.iter().any(|held| held.will_wake(waker)) {
       self.read_waker_li.push(waker.clone());
     }
+  }
+
+  /// Takes every parked readiness waiter so the caller can wake them outside
+  /// the driver borrow.
+  pub(crate) fn take_read_waker_li(&mut self) -> Vec<Waker> {
+    take(&mut self.read_waker_li)
   }
 
   /// Releases one endpoint and keeps the extended telemetry exact.

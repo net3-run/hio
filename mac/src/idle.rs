@@ -9,16 +9,19 @@
 
 use std::{
   io,
-  mem::size_of,
+  mem::{MaybeUninit, size_of},
   os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
   ptr,
 };
 
 use hio_reactor::{
-  READ_KERNEL_MASK, READ_MASK,
+  READ_KERNEL_MASK, READ_MASK, ReactorHost,
   net::{UnboundSock as ReactorUnbound, sock_adopt, wait_read},
 };
-use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
+use hio_trait::{
+  Domain, ErrorKind, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType,
+  text::TXT_FOREIGN_SOCK,
+};
 use libc::{
   EINTR, EV_ADD, EV_DELETE, EV_EOF, EV_ERROR, EV_ONESHOT, EVFILT_READ, EVFILT_WRITE, F_SETFD,
   FD_CLOEXEC, KEVENT_FLAG_ERROR_EVENTS, KEVENT_FLAG_IMMEDIATE, c_int, fcntl, kevent64, kevent64_s,
@@ -31,7 +34,7 @@ use crate::{
 };
 
 /// Largest batch one nested `kevent64` harvests.
-const EVENT_BATCH_MAX: usize = 1024;
+const EVENT_BATCH_MAX: usize = 256;
 
 /// One parked connection and the family it was adopted with.
 pub struct MacIdleSock(OwnedFd, Domain);
@@ -155,29 +158,22 @@ fn drain(kq_fd: RawFd, out: &mut [IdleEvent]) -> IoResult<usize> {
   if out.is_empty() {
     return Ok(0);
   }
-  let cap = out.len().min(EVENT_BATCH_MAX);
-  let mut ev_li = [kevent64_s {
-    ident: 0,
-    filter: 0,
-    flags: 0,
-    fflags: 0,
-    data: 0,
-    udata: 0,
-    ext: [0, 0],
-  }; EVENT_BATCH_MAX];
+  let mut ev_li = [const { MaybeUninit::<kevent64_s>::uninit() }; EVENT_BATCH_MAX];
   let ts = timespec {
     tv_sec: 0,
     tv_nsec: 0,
   };
-  loop {
-    // SAFETY: `kq_fd` is a live kqueue, no changes are submitted, `ev_li` names
-    // `cap` writable event slots, and `ts` names a zero timeout.
+  let mut total = 0usize;
+  while total < out.len() {
+    let cap = (out.len() - total).min(EVENT_BATCH_MAX);
+    // SAFETY: `kq_fd` is a live kqueue, no changes are submitted, `ev_li` holds
+    // `EVENT_BATCH_MAX >= cap` writable slots, and `ts` names a zero timeout.
     let rc = unsafe {
       kevent64(
         kq_fd,
         ptr::null(),
         0,
-        ev_li.as_mut_ptr(),
+        ev_li.as_mut_ptr().cast::<kevent64_s>(),
         cap as c_int,
         KEVENT_FLAG_IMMEDIATE,
         &raw const ts,
@@ -188,17 +184,26 @@ fn drain(kq_fd: RawFd, out: &mut [IdleEvent]) -> IoResult<usize> {
       if err.raw_os_error() == Some(EINTR) {
         continue;
       }
+      if total > 0 {
+        return Ok(total);
+      }
       return Err(err);
     }
     let cnt = rc as usize;
-    for (slot, ev) in out.iter_mut().zip(ev_li.iter()).take(cnt) {
+    for (slot, ev) in out[total..].iter_mut().zip(&ev_li[..cnt]) {
+      // SAFETY: the kernel initialized `ev_li[..cnt]` with `cnt <= cap`.
+      let ev = unsafe { ev.assume_init_ref() };
       *slot = IdleEvent {
         token: ev.udata,
         hup: ev.flags & (EV_EOF | EV_ERROR) != 0,
       };
     }
-    return Ok(cnt);
+    total += cnt;
+    if cnt < cap {
+      break;
+    }
   }
+  Ok(total)
 }
 
 impl IdlePollDriver for MacDriver {
@@ -231,8 +236,15 @@ impl IdlePollDriver for MacDriver {
     sock: Self::Sock,
     token: u64,
   ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
+    if !sock.0.belongs_to(self.inner_rc()) || !set.poll.0.belongs_to(self.inner_rc()) {
+      return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
+    }
+    if self.inner_rc().try_borrow_mut().is_err() {
+      return Err((sock, IoError::new(ErrorKind::WouldBlock)));
+    }
+    let kq_fd = set.poll.raw_fd();
     let fd = sock.raw_fd();
-    if fd < 0 {
+    if kq_fd < 0 || fd < 0 {
       return Err((sock, IoError::closed()));
     }
     let domain = sock.domain();
@@ -249,16 +261,25 @@ impl IdlePollDriver for MacDriver {
     // untouched handle back. The main filters are then deleted immediately once
     // the detach succeeds, before this call returns and before the loop can
     // wait, so the descriptor never wakes its previous loop.
-    if let Err(err) = submit(set.poll.raw_fd(), &change) {
+    if let Err(err) = submit(kq_fd, &change) {
       return Err((sock, err));
     }
     match sock.0.detach_fd() {
-      Ok(fd) => {
-        delete(self.kq_fd(), fd.as_raw_fd());
-        Ok(MacIdleSock(fd, domain))
+      Ok(detached) => {
+        if detached.as_raw_fd() == fd {
+          delete(self.kq_fd(), fd);
+        } else {
+          delete(kq_fd, fd);
+          let dup_change = kevent64_s {
+            ident: detached.as_raw_fd() as u64,
+            ..change
+          };
+          let _ = submit(kq_fd, &dup_change);
+        }
+        Ok(MacIdleSock(detached, domain))
       }
       Err(back) => {
-        delete(set.poll.raw_fd(), fd);
+        delete(kq_fd, fd);
         Err((MacSock(back), IoError::closed()))
       }
     }

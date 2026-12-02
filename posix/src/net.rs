@@ -469,10 +469,10 @@ fn apply_sock_cfg_with(
       best_effort,
     )?;
   }
-  // `TCP_DEFER_ACCEPT` only exists on Linux; a listener there waits for the
-  // first payload before it reports the connection, so an idle connection does
-  // not wake the loop on its own SYN.
-  #[cfg(target_os = "linux")]
+  // `TCP_DEFER_ACCEPT` only exists on Linux and Android; a listener there
+  // waits for the first payload before it reports the connection, so an idle
+  // connection does not wake the loop on its own SYN.
+  #[cfg(any(target_os = "linux", target_os = "android"))]
   if let Some(sec) = cfg.tcp_defer_accept
     && ty == SockType::Stream
   {

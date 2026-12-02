@@ -92,3 +92,38 @@ fn iter_visits_exactly_a_live_value() {
   }
   assert_eq!(slab.get(keep), Some(&101));
 }
+
+#[test]
+fn sparse_iter_and_page_cnt_track_holes_across_pages() {
+  let mut slab = PagedGenSlab::new();
+  let mut key_li = Vec::new();
+  for idx in 0..(PAGE_SLOT_CNT * 3 + 5) {
+    key_li.push(slab.insert(idx));
+  }
+  assert_eq!(slab.page_cnt(), 4);
+
+  // Empty page #1 completely while keeping pages #0, #2 and #3 occupied.
+  for key in key_li.drain(PAGE_SLOT_CNT..(PAGE_SLOT_CNT * 2)) {
+    assert!(slab.remove(key).is_some());
+  }
+  assert_eq!(slab.reclaim_idle(), 1);
+  assert_eq!(slab.page_cnt(), 3);
+  assert_eq!(slab.capacity(), PAGE_SLOT_CNT * 4);
+
+  let mut sum = 0usize;
+  for (_, val) in slab.iter_mut() {
+    *val += 1;
+    sum += *val;
+  }
+  let live_cnt = slab.iter().count();
+  assert_eq!(live_cnt, slab.len());
+  assert!(sum > 0);
+
+  // Draining everything shrinks both the live pages and the directory.
+  for key in key_li {
+    assert!(slab.remove(key).is_some());
+  }
+  assert_eq!(slab.reclaim_idle(), 3);
+  assert_eq!(slab.page_cnt(), 0);
+  assert_eq!(slab.capacity(), 0);
+}

@@ -2,7 +2,7 @@
 
 #[cfg(unix)]
 use std::{fs::remove_file, path::Path};
-use std::{future::Future, net::SocketAddr};
+use std::{future::Future, hint::black_box, mem::take, net::SocketAddr};
 
 #[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
@@ -178,6 +178,12 @@ pub fn reg(reg: &mut Registry) {
     vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
     EchoMulti64::new,
   );
+  reg.sync(
+    "net/idle_wake",
+    Work::Op,
+    vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
+    IdleWake64::new,
+  );
   // The scene binds its listeners with the native `tokio` API, so the
   // std-listener conversion that used to hang after the first iteration on
   // Windows (issue 197) is no longer on this path.
@@ -207,4 +213,66 @@ pub fn reg(reg: &mut Registry) {
     Vec::new(),
     "multi-core mesh row is implemented for hio only",
   );
+}
+
+/// Sixty-four idle connections each watched by a persistent `tokio` local task.
+struct IdleWake64 {
+  rt: TokioCt,
+  client_li: Vec<TcpStream>,
+}
+
+impl IdleWake64 {
+  fn new() -> Self {
+    Self {
+      rt: TokioCt::real(),
+      client_li: Vec::new(),
+    }
+  }
+}
+
+impl SyncCase for IdleWake64 {
+  const NAME: &'static str = "tokio";
+
+  fn prep(&mut self) {
+    if !self.client_li.is_empty() {
+      return;
+    }
+    self.client_li = Drive::drive(&mut self.rt, async {
+      let listener = TcpListener::bind(LOOPBACK).await.expect("bind tokio idle");
+      let addr = listener.local_addr().expect("tokio idle addr");
+      let mut client_li = Vec::with_capacity(MULTI_CONN);
+      for _ in 0..MULTI_CONN {
+        let client = TcpStream::connect(addr).await.expect("connect tokio idle");
+        client.set_nodelay(true).expect("client nodelay");
+        let (mut srv, _) = listener.accept().await.expect("accept tokio idle");
+        srv.set_nodelay(true).expect("srv nodelay");
+        spawn_local(async move {
+          let mut buf = vec![0_u8; MSG];
+          while srv.read_exact(&mut buf).await.is_ok() {
+            if srv.write_all(&buf).await.is_err() {
+              break;
+            }
+          }
+        });
+        client_li.push(client);
+      }
+      client_li
+    });
+  }
+
+  fn run(&mut self, iter: u64) -> u64 {
+    let mut client_li = take(&mut self.client_li);
+    let (client_li, cbuf) = Drive::drive(&mut self.rt, async move {
+      let mut cbuf = vec![0x42_u8; MSG];
+      for step in 0..iter {
+        let sock = &mut client_li[(step as usize) % MULTI_CONN];
+        sock.write_all(&cbuf).await.expect("tokio idle write");
+        sock.read_exact(&mut cbuf).await.expect("tokio idle read");
+      }
+      (client_li, cbuf)
+    });
+    black_box(&cbuf);
+    self.client_li = client_li;
+    iter
+  }
 }

@@ -4,8 +4,8 @@ use super::{
   table::{sync_page_addr, trim_scratch},
   *,
 };
-#[cfg(feature = "tcp")]
-use crate::idle::drain_defer_abandon;
+#[cfg(feature = "net")]
+use crate::idle::{cancel_all_idle, drain_defer_abandon};
 
 impl Drop for WinDriver {
   fn drop(&mut self) {
@@ -16,8 +16,12 @@ impl Drop for WinDriver {
     drain_defer_wait(self);
     // Deferred idle probes are orphaned while the port is still open, so their
     // cancellations can report before the tear-down drain below.
-    #[cfg(feature = "tcp")]
+    #[cfg(feature = "net")]
     drain_defer_abandon(self);
+    // Active idle probes still held by surviving idle sets are cancelled here
+    // so every zero-byte overlapped receive settles before teardown finishes.
+    #[cfg(feature = "net")]
+    cancel_all_idle(&self.inner);
     // Wake handles may outlive the loop; a later wake must not touch the port
     // once this loop is gone.
     self.inner.borrow().wake.close();
@@ -177,7 +181,7 @@ impl IoDriver for WinDriver {
     drain_defer_wait(self);
     // An idle set dropped while the cell was borrowed deferred its pending
     // probes together with their sockets; settle them before the next turn.
-    #[cfg(feature = "tcp")]
+    #[cfg(feature = "net")]
     drain_defer_abandon(self);
     // Every overlapped submission of this backend posts its own record, so a
     // flush only gives the auxiliary pools, the signal registry and the ring
@@ -202,7 +206,7 @@ impl IoDriver for WinDriver {
     // Settle the wait futures dropped while a previous turn held the cell.
     #[cfg(feature = "watch")]
     drain_defer_wait(self);
-    #[cfg(feature = "tcp")]
+    #[cfg(feature = "net")]
     drain_defer_abandon(self);
     let zero_timeout = timeout.is_some_and(|dur| dur.is_zero());
     let mut done = self.drain_aux();

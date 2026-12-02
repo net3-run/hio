@@ -8,7 +8,7 @@
 
 use std::hint::black_box;
 
-use hio_slab::{GenSlab, PagedSlab, ReadyKey, Slab, SlotKey};
+use hio_slab::{GenSlab, PagedGenSlab, PagedSlab, ReadyKey, Slab, SlabKey, SlotKey};
 
 use crate::{
   Registry, RowMeta,
@@ -207,6 +207,39 @@ impl SyncCase for GenLookup {
   }
 }
 
+/// `hio_slab::PagedGenSlab` reclaimable generation-guarded insert and remove.
+struct PagedGenInsertRemove(PagedGenSlab<u64>);
+
+impl SyncCase for PagedGenInsertRemove {
+  const NAME: &'static str = "hio-paged-gen";
+  fn run(&mut self, iter: u64) -> u64 {
+    for i in 0..iter {
+      let key = self.0.insert(i);
+      black_box(self.0.remove(key));
+    }
+    iter
+  }
+}
+
+/// `hio_slab::PagedGenSlab` hot lookup over pre-inserted guarded keys.
+struct PagedGenLookup(PagedGenSlab<u64>, Vec<SlabKey>);
+
+impl SyncCase for PagedGenLookup {
+  const NAME: &'static str = "hio-paged-gen";
+  fn prep(&mut self) {
+    if self.1.is_empty() {
+      self.1 = (0..KEY_CNT).map(|_| self.0.insert(7)).collect();
+    }
+  }
+  fn run(&mut self, iter: u64) -> u64 {
+    for i in 0..iter {
+      let key = self.1[(i % KEY_CNT as u64) as usize];
+      black_box(self.0.get(key));
+    }
+    iter
+  }
+}
+
 /// Registers the slot table scenes.
 pub fn reg(reg: &mut Registry) {
   #[cfg(feature = "bench-slab")]
@@ -318,6 +351,55 @@ pub fn reg(reg: &mut Registry) {
     Work::Op,
     vec![("key_cnt", KEY_CNT as u64)],
     || GenLookup(GenSlab::new(), Vec::new()),
+  );
+
+  // Reclaimable paged generation-guarded table: compares page-level reclaimable
+  // storage with `slotmap` and `slab::Slab`.
+  #[cfg(feature = "bench-slab")]
+  {
+    reg.set_meta(META_SLAB);
+    reg.sync("slab/paged_gen_insert_remove", Work::Op, Vec::new(), || {
+      SlabInsertRemove(slab::Slab::new())
+    });
+  }
+  #[cfg(feature = "bench-slotmap")]
+  {
+    reg.set_meta(META_SLOTMAP);
+    reg.sync("slab/paged_gen_insert_remove", Work::Op, Vec::new(), || {
+      SlotMapInsertRemove(slotmap::SlotMap::new())
+    });
+  }
+  reg.set_meta(META_HIO_SLAB);
+  reg.sync("slab/paged_gen_insert_remove", Work::Op, Vec::new(), || {
+    PagedGenInsertRemove(PagedGenSlab::new())
+  });
+
+  #[cfg(feature = "bench-slab")]
+  {
+    reg.set_meta(META_SLAB);
+    reg.sync(
+      "slab/paged_gen_lookup_hot",
+      Work::Op,
+      vec![("key_cnt", KEY_CNT as u64)],
+      || SlabLookup(slab::Slab::new(), Vec::new()),
+    );
+  }
+  #[cfg(feature = "bench-slotmap")]
+  {
+    reg.set_meta(META_SLOTMAP);
+    reg.sync(
+      "slab/paged_gen_lookup_hot",
+      Work::Op,
+      vec![("key_cnt", KEY_CNT as u64)],
+      || SlotMapLookup(slotmap::SlotMap::new(), Vec::new()),
+    );
+  }
+  reg.set_meta(META_HIO_SLAB);
+  reg.sync(
+    "slab/paged_gen_lookup_hot",
+    Work::Op,
+    vec![("key_cnt", KEY_CNT as u64)],
+    || PagedGenLookup(PagedGenSlab::new(), Vec::new()),
   );
   reg.set_meta(RowMeta::default());
 }

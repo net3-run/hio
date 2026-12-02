@@ -49,6 +49,7 @@ use crate::{
 };
 
 mod echo;
+mod idle;
 mod mesh;
 mod multi;
 mod pipe;
@@ -57,6 +58,7 @@ mod udp;
 mod uds;
 
 use echo::*;
+use idle::*;
 use mesh::*;
 use multi::*;
 use pipe::*;
@@ -76,6 +78,8 @@ fn hio_meta(thread: u64) -> RowMeta {
 const SCENE_ECHO: &str = "net/tcp_echo_64b";
 /// Scene of the 64-connection echo.
 const SCENE_MULTI: &str = "net/tcp_echo_multi_64";
+/// Scene of the 64-connection idle batch wake.
+const SCENE_IDLE_WAKE: &str = "net/idle_wake";
 /// Scene of the 4 KiB L4 proxy.
 const SCENE_PROXY: &str = "net/tcp_proxy_4k";
 /// Scene of the 64-datagram UDP batch.
@@ -232,6 +236,14 @@ pub fn reg(reg: &mut Registry) {
     Work::Op,
     vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
     EchoMulti64::new,
+  );
+  // The 64-connection idle wake drives both ends on the single case thread.
+  reg.set_meta(hio_meta(1));
+  reg.sync(
+    SCENE_IDLE_WAKE,
+    Work::Op,
+    vec![("msg_b", MSG as u64), ("conn", MULTI_CONN as u64)],
+    IdleWake64::new,
   );
   // The proxy drives all three ends on the case runtime.
   reg.set_meta(hio_meta(1));

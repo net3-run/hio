@@ -26,8 +26,8 @@ use hio_trait::{
 use windows_sys::Win32::Networking::WinSock::{
   FIONREAD, IN_ADDR, IN_ADDR_0, IP_ADD_MEMBERSHIP, IP_DROP_MEMBERSHIP, IP_MREQ, IP_TTL, IPPROTO_IP,
   IPPROTO_TCP, LINGER, MSG_PEEK, SO_BROADCAST, SO_KEEPALIVE, SO_LINGER, SOCKADDR_STORAGE, SOCKET,
-  SOL_SOCKET, TCP_KEEPIDLE, TCP_KEEPINTVL, WSABUF, WSAEINVAL, WSAENOPROTOOPT, WSAEOPNOTSUPP,
-  WSARecv, WSARecvFrom, WSASendTo, getsockopt, ioctlsocket, setsockopt,
+  SOL_SOCKET, TCP_KEEPCNT, TCP_KEEPIDLE, TCP_KEEPINTVL, WSABUF, WSAEINVAL, WSAENOPROTOOPT,
+  WSAEOPNOTSUPP, WSARecv, WSARecvFrom, WSASendTo, getsockopt, ioctlsocket, setsockopt,
 };
 
 use crate::{
@@ -188,24 +188,41 @@ impl NetExtDriver for WinDriver {
       Err(err) if is_opt_unsupported(&err) => 0,
       Err(err) => return Err(err),
     };
+    let probe_cnt = match get_sock_opt_int(raw, IPPROTO_TCP, TCP_KEEPCNT) {
+      Ok(cnt) if cnt > 0 => Some(cnt as u32),
+      Ok(_) => None,
+      Err(err) if is_opt_unsupported(&err) => None,
+      Err(err) => return Err(err),
+    };
     Ok(SockKeepAlive {
       enabled,
       idle_sec,
       interval_sec,
-      probe_cnt: None,
+      probe_cnt,
     })
   }
 
   fn set_keepalive(&self, sock: &Self::Sock, cfg: SockKeepAlive) -> IoResult<()> {
     let raw = sock_target(self, sock)?;
+    let idle = (cfg.idle_sec > 0)
+      .then(|| i32::try_from(cfg.idle_sec).map_err(|_| opt_range_error()))
+      .transpose()?;
+    let interval = (cfg.interval_sec > 0)
+      .then(|| i32::try_from(cfg.interval_sec).map_err(|_| opt_range_error()))
+      .transpose()?;
+    let probe_cnt = cfg
+      .probe_cnt
+      .map(|cnt| i32::try_from(cnt).map_err(|_| opt_range_error()))
+      .transpose()?;
     set_sock_opt_int(raw, SOL_SOCKET, SO_KEEPALIVE, i32::from(cfg.enabled))?;
-    if cfg.idle_sec > 0 {
-      let idle = i32::try_from(cfg.idle_sec).map_err(|_| opt_range_error())?;
+    if let Some(idle) = idle {
       set_sock_opt_int(raw, IPPROTO_TCP, TCP_KEEPIDLE, idle)?;
     }
-    if cfg.interval_sec > 0 {
-      let interval = i32::try_from(cfg.interval_sec).map_err(|_| opt_range_error())?;
+    if let Some(interval) = interval {
       set_sock_opt_int(raw, IPPROTO_TCP, TCP_KEEPINTVL, interval)?;
+    }
+    if let Some(cnt) = probe_cnt {
+      set_sock_opt_int(raw, IPPROTO_TCP, TCP_KEEPCNT, cnt)?;
     }
     Ok(())
   }

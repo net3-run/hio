@@ -1,46 +1,58 @@
-#![cfg(all(target_os = "windows", feature = "tcp"))]
+#![cfg(all(target_os = "windows", feature = "net"))]
 
 //! Batch watch of idle connections on the Windows completion loop.
 //!
-//! Every parked socket carries its own zero-byte overlapped `WSARecv` probe, so
-//! the completion port reports readiness for the whole batch. A wait harvests
-//! the probes that fired, maps a disconnect or a zero-byte end of stream to a
-//! hang-up event, and leaves the remaining probes armed. Unparking or closing a
-//! socket cancels its probe through `CancelIoEx` before the handle leaves.
+//! Each parked socket keeps one zero-byte overlapped `WSARecv` probe armed on
+//! the shared completion port. The harvest loop routes completed idle slots in
+//! O(1) directly into this set's ready queue and wakes the single parked waiter,
+//! so `idle_wait` never re-polls parked sockets in O(N) and handles arbitrarily
+//! many connections in one set.
 
 use std::{
   cell::RefCell,
+  collections::VecDeque,
   future::poll_fn,
+  mem::size_of,
   ptr,
   rc::{Rc, Weak},
-  task::Poll,
+  task::{Poll, Waker},
   vec::Vec,
 };
 
-use hio_slab::{DeferQueue, SlotKey};
-use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
+use hio_slab::{DeferQueue, PAGE_SLOT_CNT, PagedGenSlab, SlabKey, SlotKey};
+use hio_trait::{
+  IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, text::TXT_FOREIGN_SOCK,
+};
 use windows_sys::Win32::{
-  Networking::WinSock::{FIONREAD, SOCKET, WSABUF, WSARecv, ioctlsocket},
+  Foundation::HANDLE,
+  Networking::WinSock::{
+    FIONREAD, SOCKET, WSABUF, WSAECONNABORTED, WSAECONNRESET, WSAENETRESET, WSAESHUTDOWN, WSARecv,
+    ioctlsocket,
+  },
   System::IO::CancelIoEx,
 };
 
 use crate::{
   iocp::{CancelTarget, DriverInner, OvState, WinDriver, orphan_slot},
-  net::{KIND_RECV, WinSock, recv_flag_ptr, sock_target, submit_sock_state, wsa_last_error},
+  net::{KIND_IDLE_RECV, WinSock, recv_flag_ptr, sock_target, submit_sock_state, wsa_last_error},
 };
 
-/// Message reported when a parked socket cannot be resolved again.
+/// Message reported when a parked handle cannot be resolved again.
 const TXT_NO_PARKED: &str = "the socket is not parked in this idle set";
 
-/// State of the readiness probe of one parked socket.
-#[derive(Clone, Copy)]
-enum ProbeState {
-  /// No probe is armed.
-  Idle,
-  /// The kernel still owns one zero-byte receive.
-  Pending(SlotKey),
-  /// The probe finished and the outcome waits for a caller.
-  Done(IoResult<usize>),
+/// Reclaim cadence for partially drained idle sets.
+const RECLAIM_REMOVAL_MASK: usize = 63;
+
+/// Registration entry stored in `DriverInner::idle_map` for a pending probe.
+pub(crate) struct IdleSlotEntry {
+  /// Idle set that owns the parked socket.
+  set: Weak<RefCell<WinIdleInner>>,
+  /// Key of the parked socket inside `WinIdleInner::sock_slab`.
+  sock_key: SlabKey,
+  /// Caller token reported when the probe completes.
+  token: u64,
+  /// Kernel socket handle cancelled on driver teardown.
+  handle: HANDLE,
 }
 
 /// One probe whose idle set was dropped while its loop was borrowed.
@@ -68,6 +80,7 @@ fn abandon_probe(owner: &Rc<RefCell<DriverInner>>, key: SlotKey, sock: WinSock) 
     });
     return;
   };
+  let _ = inner.idle_map.remove(&key);
   let ov_ptr = orphan_slot(&mut inner, key, ());
   drop(inner);
   if let Some(ov_ptr) = ov_ptr {
@@ -78,6 +91,31 @@ fn abandon_probe(owner: &Rc<RefCell<DriverInner>>, key: SlotKey, sock: WinSock) 
   // The handle drops after the cancellation was issued, so the kernel never
   // writes through a closed handle.
   drop(sock);
+}
+
+/// Cancels every active idle probe when `WinDriver` tears down before its sets.
+pub(crate) fn cancel_all_idle(owner: &Rc<RefCell<DriverInner>>) {
+  let mut inner = owner.borrow_mut();
+  if inner.idle_map.is_empty() {
+    return;
+  }
+  let entry_li: Vec<(SlotKey, HANDLE)> = inner
+    .idle_map
+    .drain()
+    .map(|(key, entry)| (key, entry.handle))
+    .collect();
+  let mut cancel_li = Vec::with_capacity(entry_li.len());
+  for (key, handle) in entry_li {
+    if let Some(ov_ptr) = orphan_slot(&mut inner, key, ()) {
+      cancel_li.push((handle, ov_ptr));
+    }
+  }
+  drop(inner);
+  for (handle, ov_ptr) in cancel_li {
+    // SAFETY: `handle` belongs to a parked socket in a still-live `WinIdleSet`,
+    // and `ov_ptr` stays valid in the orphaned slot until cancellation settles.
+    unsafe { CancelIoEx(handle, ov_ptr) };
+  }
 }
 
 /// Settles the probes dropped while `driver` held the cell.
@@ -118,30 +156,81 @@ pub(crate) fn drain_defer_abandon(driver: &WinDriver) {
   }
 }
 
-/// One parked handle, its token and its probe state.
+/// One parked handle, its token and its pending completion slot.
 struct ParkedSock {
   /// Handle owned by the set until it is unparked or closed.
   sock: WinSock,
   /// Caller token reported with the readiness event.
   token: u64,
-  /// Readiness probe of this handle.
-  probe: ProbeState,
+  /// Pending `KIND_IDLE_RECV` slot while armed on the completion port.
+  armed_slot: Option<SlotKey>,
+}
+
+/// Shared inner state updated by IOCP harvest completions and `idle_wait`.
+pub(crate) struct WinIdleInner {
+  /// Generation-guarded table of currently parked handles.
+  sock_slab: PagedGenSlab<ParkedSock>,
+  /// Ready events produced by completed probes, paired with their socket keys.
+  ready_li: VecDeque<(SlabKey, IdleEvent)>,
+  /// Task currently waiting inside `idle_wait`.
+  waiter: Option<Waker>,
+  /// Removal counter used to periodically reclaim empty pages.
+  remove_cnt: usize,
+}
+
+impl WinIdleInner {
+  /// Creates an empty idle state.
+  fn new() -> Self {
+    Self {
+      sock_slab: PagedGenSlab::new(),
+      ready_li: VecDeque::new(),
+      waiter: None,
+      remove_cnt: 0,
+    }
+  }
+
+  /// Appends a ready event and takes any parked waiter to wake outside borrows.
+  fn push_ready(&mut self, sock_key: SlabKey, event: IdleEvent) -> Option<Waker> {
+    self.ready_li.push_back((sock_key, event));
+    self.waiter.take()
+  }
+
+  /// Removes a parked socket and reclaims empty pages when appropriate.
+  fn remove_parked(&mut self, key: SlabKey) -> Option<ParkedSock> {
+    let parked = self.sock_slab.remove(key)?;
+    self.remove_cnt = self.remove_cnt.wrapping_add(1);
+    if self.sock_slab.is_empty() {
+      self.ready_li.clear();
+      self.sock_slab.reclaim_idle();
+    } else if (self.remove_cnt & RECLAIM_REMOVAL_MASK) == 0
+      && self.sock_slab.page_cnt() > 1
+      && self.sock_slab.len().saturating_mul(2) <= self.sock_slab.capacity()
+    {
+      self.sock_slab.reclaim_idle();
+    }
+    if self.ready_li.is_empty() && self.ready_li.capacity() > PAGE_SLOT_CNT {
+      self.ready_li.shrink_to_fit();
+    }
+    Some(parked)
+  }
 }
 
 /// Handle naming one parked connection.
 ///
-/// The socket itself stays in the set, so the token is all the caller holds.
+/// The socket stays in the set's paged table, so only its 8-byte key leaves.
 pub struct WinIdleSock {
-  /// Caller token the connection was parked under.
-  token: u64,
+  /// Generation-guarded key inside [`WinIdleInner::sock_slab`].
+  key: SlabKey,
 }
+
+const _: () = assert!(size_of::<WinIdleSock>() <= 8);
 
 /// Batch watch state of one loop.
 pub struct WinIdleSet {
   /// Loop that owns every parked probe.
   owner: Weak<RefCell<DriverInner>>,
-  /// Parked handles in arrival order.
-  parked: Vec<ParkedSock>,
+  /// Shared table and ready queue updated by IOCP completions.
+  inner: Rc<RefCell<WinIdleInner>>,
 }
 
 impl Drop for WinIdleSet {
@@ -149,35 +238,178 @@ impl Drop for WinIdleSet {
     let Some(owner) = self.owner.upgrade() else {
       return;
     };
-    // A probe the kernel still owns must be orphaned before its socket closes,
-    // so the completion finds a live slot instead of leaking it at teardown.
-    // A re-entrant cell borrow defers the orphan together with the socket.
-    for parked in self.parked.drain(..) {
-      if let ProbeState::Pending(key) = parked.probe {
-        abandon_probe(&owner, key, parked.sock);
+    let mut idle_inner = self.inner.borrow_mut();
+    idle_inner.waiter = None;
+    idle_inner.ready_li.clear();
+    if idle_inner.sock_slab.is_empty() {
+      return;
+    }
+    // Cancel every pending probe while its socket is still live so no handle
+    // closes under an active kernel overlay.
+    match owner.try_borrow_mut() {
+      Ok(mut drv_inner) => {
+        let mut cancel_li = Vec::new();
+        for (_, parked) in idle_inner.sock_slab.iter_mut() {
+          if let Some(slot_key) = parked.armed_slot.take() {
+            let _ = drv_inner.idle_map.remove(&slot_key);
+            if let Some(ov_ptr) = orphan_slot(&mut drv_inner, slot_key, ()) {
+              cancel_li.push((parked.sock.raw_handle(), ov_ptr));
+            }
+          }
+        }
+        drop(drv_inner);
+        for (handle, ov_ptr) in cancel_li {
+          // SAFETY: `handle` is still owned by `idle_inner.sock_slab` until
+          // `idle_inner` drops below, and `ov_ptr` is orphaned.
+          unsafe { CancelIoEx(handle, ov_ptr) };
+        }
+      }
+      Err(_) => {
+        // Re-entrant drop while the driver cell is borrowed: move each armed
+        // socket to `DEFER_ABANDON` so `CancelIoEx` runs before its socket drops.
+        let key_li: Vec<SlabKey> = idle_inner.sock_slab.iter().map(|(key, _)| key).collect();
+        for key in key_li {
+          if let Some(parked) = idle_inner.sock_slab.remove(key)
+            && let Some(slot_key) = parked.armed_slot
+          {
+            DEFER_ABANDON.with(|queue| {
+              queue.push(
+                Rc::downgrade(&owner),
+                DeferAbandon {
+                  key: slot_key,
+                  sock: parked.sock,
+                },
+              );
+            });
+          }
+        }
       }
     }
   }
 }
 
+/// Applies one completed `KIND_IDLE_RECV` slot to its idle set.
+pub(crate) fn on_idle_complete(
+  entry: IdleSlotEntry,
+  slot_key: SlotKey,
+  err_code: i32,
+  waker_li: &mut Vec<Waker>,
+) {
+  let Some(set_rc) = entry.set.upgrade() else {
+    return;
+  };
+  let mut inner = set_rc.borrow_mut();
+  let Some(parked) = inner.sock_slab.get_mut(entry.sock_key) else {
+    return;
+  };
+  if parked.armed_slot != Some(slot_key) {
+    return;
+  }
+  parked.armed_slot = None;
+  let hup = if err_code != 0 {
+    true
+  } else {
+    queued_byte_cnt_raw(parked.sock.raw_socket()) == 0
+  };
+  if let Some(waker) = inner.push_ready(
+    entry.sock_key,
+    IdleEvent {
+      token: entry.token,
+      hup,
+    },
+  ) {
+    waker_li.push(waker);
+  }
+}
+
+/// Readable byte count `raw` currently holds in its socket receive buffer.
+fn queued_byte_cnt_raw(raw: SOCKET) -> usize {
+  let mut avail = 0u32;
+  // SAFETY: `avail` is one writable `u32` and `raw` is a live socket.
+  let res = unsafe { ioctlsocket(raw, FIONREAD, &raw mut avail) };
+  if res == 0 { avail as usize } else { 0 }
+}
+
+/// Whether a synchronous `WSARecv` failure reports a peer disconnect rather than
+/// an invalid or unconnected handle.
+fn is_disconnect_err(err: &IoError) -> bool {
+  matches!(
+    err.raw_os_error(),
+    Some(code)
+      if code == WSAECONNRESET
+        || code == WSAECONNABORTED
+        || code == WSAENETRESET
+        || code == WSAESHUTDOWN
+  )
+}
+
 impl WinDriver {
-  /// Arms one zero-byte overlapped receive on `raw`.
-  ///
-  /// A null buffer with a buffer count of one is deliberate: `dwBufferCount = 0`
-  /// is rejected with `WSAEFAULT`, while a single zero-length entry is accepted
-  /// and pins no non-paged page. The slot overlay carries the completion.
-  fn arm_probe(&self, sock: &WinSock, raw: SOCKET) -> ProbeState {
-    let (key, ov) = self.alloc_slot(KIND_RECV, 0);
+  /// Disarms a pending probe before its handle leaves the set.
+  fn disarm_probe(&self, parked: &mut ParkedSock) {
+    if let Some(slot_key) = parked.armed_slot.take() {
+      let _ = self.inner().borrow_mut().idle_map.remove(&slot_key);
+      self.abandon_slot(
+        slot_key,
+        CancelTarget::Overlapped(parked.sock.raw_handle()),
+        (),
+      );
+    }
+  }
+}
+
+impl WinIdleSet {
+  /// Parks `sock` as immediately ready and wakes any waiting `idle_wait`.
+  fn park_ready(&self, sock: WinSock, token: u64, hup: bool) -> WinIdleSock {
+    let (sock_key, waker) = {
+      let mut inner = self.inner.borrow_mut();
+      let sock_key = inner.sock_slab.insert(ParkedSock {
+        sock,
+        token,
+        armed_slot: None,
+      });
+      let waker = inner.push_ready(sock_key, IdleEvent { token, hup });
+      (sock_key, waker)
+    };
+    if let Some(waker) = waker {
+      waker.wake();
+    }
+    WinIdleSock { key: sock_key }
+  }
+}
+
+impl IdlePollDriver for WinDriver {
+  type IdleSet = WinIdleSet;
+  type IdleSock = WinIdleSock;
+
+  fn idle_set_new(&self) -> IoResult<Self::IdleSet> {
+    Ok(WinIdleSet {
+      owner: Rc::downgrade(self.inner()),
+      inner: Rc::new(RefCell::new(WinIdleInner::new())),
+    })
+  }
+
+  fn idle_park(
+    &self,
+    set: &mut Self::IdleSet,
+    sock: Self::Sock,
+    token: u64,
+  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
+    if !set.owner.ptr_eq(&Rc::downgrade(self.inner())) {
+      return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
+    }
+    let raw = match sock_target(self, &sock) {
+      Ok(raw) => raw,
+      Err(err) => return Err((sock, err)),
+    };
+    let (slot_key, ov) = self.alloc_slot(KIND_IDLE_RECV, 0);
     let wsabuf = WSABUF {
       len: 0,
       buf: ptr::null_mut(),
     };
     let mut got = 0u32;
-    // SAFETY: `raw` is a live Winsock handle owned by the `WinSock` that
-    // `idle_park` validated through `sock_target` and that this set keeps until
-    // the probe ends. The call reads one zero-length `WSABUF`, so it never
-    // dereferences the null address, `ov` is the inline overlay of the slot just
-    // allocated, and the reported flags land in that slot.
+    // SAFETY: `raw` is a live Winsock handle validated above, `wsabuf` has
+    // length zero so the null pointer is never dereferenced, `ov` is the inline
+    // overlay of the slot just allocated, and the flags land in that slot.
     let res = unsafe {
       WSARecv(
         raw,
@@ -194,94 +426,59 @@ impl WinDriver {
     } else {
       Err(wsa_last_error())
     };
-    match submit_sock_state(self, key, outcome, sock.skip_iocp_on_success()) {
-      OvState::Pending(key) => ProbeState::Pending(key),
-      OvState::Ready(res) => ProbeState::Done(res),
+    match submit_sock_state(self, slot_key, outcome, sock.skip_iocp_on_success()) {
+      OvState::Pending(slot_key) => {
+        let handle = sock.raw_handle();
+        let sock_key = set.inner.borrow_mut().sock_slab.insert(ParkedSock {
+          sock,
+          token,
+          armed_slot: Some(slot_key),
+        });
+        self.inner().borrow_mut().idle_map.insert(
+          slot_key,
+          IdleSlotEntry {
+            set: Rc::downgrade(&set.inner),
+            sock_key,
+            token,
+            handle,
+          },
+        );
+        Ok(WinIdleSock { key: sock_key })
+      }
+      OvState::Ready(Ok(_)) => {
+        let hup = queued_byte_cnt_raw(raw) == 0;
+        Ok(set.park_ready(sock, token, hup))
+      }
+      OvState::Ready(Err(err)) => {
+        if is_disconnect_err(&err) {
+          Ok(set.park_ready(sock, token, true))
+        } else {
+          Err((sock, err))
+        }
+      }
     }
-  }
-
-  /// Cancels a pending probe so the socket can leave the set.
-  fn disarm_probe(&self, parked: &mut ParkedSock) {
-    if let ProbeState::Pending(key) = parked.probe {
-      self.abandon_slot(key, CancelTarget::Overlapped(parked.sock.raw_handle()), ());
-      parked.probe = ProbeState::Idle;
-    }
-  }
-
-  /// Readable byte count the socket currently queues.
-  fn queued_byte_cnt(&self, sock: &WinSock) -> usize {
-    let Ok(raw) = sock_target(self, sock) else {
-      return 0;
-    };
-    let mut avail = 0u32;
-    // SAFETY: `avail` is one writable `u32` and `raw` is a live socket.
-    let res = unsafe { ioctlsocket(raw, FIONREAD, &raw mut avail) };
-    if res == 0 { avail as usize } else { 0 }
-  }
-
-  /// Maps one probe outcome to the event a caller observes.
-  ///
-  /// A zero-byte completion with nothing queued is end of stream, and any
-  /// probe error (a reset, an abort or a lost handle) closes the connection
-  /// instead of failing the whole batch wait.
-  fn idle_event(&self, parked: &ParkedSock, res: IoResult<usize>) -> IdleEvent {
-    let hup = match res {
-      Ok(_) => self.queued_byte_cnt(&parked.sock) == 0,
-      Err(_) => true,
-    };
-    IdleEvent {
-      token: parked.token,
-      hup,
-    }
-  }
-}
-
-impl IdlePollDriver for WinDriver {
-  type IdleSet = WinIdleSet;
-  type IdleSock = WinIdleSock;
-
-  fn idle_set_new(&self) -> IoResult<Self::IdleSet> {
-    Ok(WinIdleSet {
-      owner: Rc::downgrade(self.inner()),
-      parked: Vec::new(),
-    })
-  }
-
-  fn idle_park(
-    &self,
-    set: &mut Self::IdleSet,
-    sock: Self::Sock,
-    token: u64,
-  ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
-    let raw = match sock_target(self, &sock) {
-      Ok(raw) => raw,
-      Err(err) => return Err((sock, err)),
-    };
-    let probe = self.arm_probe(&sock, raw);
-    set.parked.push(ParkedSock { sock, token, probe });
-    Ok(WinIdleSock { token })
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
-    let pos = set
-      .parked
-      .iter()
-      .position(|parked| parked.token == idle.token)
+    if !set.owner.ptr_eq(&Rc::downgrade(self.inner())) {
+      return Err(IoError::invalid_input(TXT_FOREIGN_SOCK));
+    }
+    let mut parked = set
+      .inner
+      .borrow_mut()
+      .remove_parked(idle.key)
       .ok_or_else(|| IoError::invalid_input(TXT_NO_PARKED))?;
-    let mut parked = set.parked.swap_remove(pos);
     self.disarm_probe(&mut parked);
     Ok(parked.sock)
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
-    let Some(pos) = set
-      .parked
-      .iter()
-      .position(|parked| parked.token == idle.token)
-    else {
+    if !set.owner.ptr_eq(&Rc::downgrade(self.inner())) {
+      return;
+    }
+    let Some(mut parked) = set.inner.borrow_mut().remove_parked(idle.key) else {
       return;
     };
-    let mut parked = set.parked.swap_remove(pos);
     self.disarm_probe(&mut parked);
   }
 
@@ -290,36 +487,34 @@ impl IdlePollDriver for WinDriver {
     set: &'a mut Self::IdleSet,
     out: &'a mut [IdleEvent],
   ) -> IoResult<usize> {
-    if out.is_empty() || set.parked.is_empty() {
+    if out.is_empty() {
       return Ok(0);
     }
     poll_fn(|cx| {
-      // Re-polls every pending probe so one completion wakes the task for the
-      // whole batch, not only for the first parked socket.
-      for parked in &mut set.parked {
-        if let ProbeState::Pending(key) = parked.probe
-          && let Poll::Ready(res) = self.poll_slot(key, cx)
-        {
-          parked.probe = ProbeState::Done(res);
-        }
-      }
+      let mut inner = set.inner.borrow_mut();
       let mut cnt = 0usize;
-      for parked in &mut set.parked {
-        let ProbeState::Done(res) = parked.probe else {
-          continue;
-        };
-        if cnt >= out.len() {
+      while cnt < out.len() {
+        let Some((sock_key, ev)) = inner.ready_li.pop_front() else {
           break;
+        };
+        if inner.sock_slab.get(sock_key).is_none() {
+          continue;
         }
-        parked.probe = ProbeState::Idle;
-        out[cnt] = self.idle_event(parked, res);
+        out[cnt] = ev;
         cnt += 1;
       }
       if cnt > 0 {
-        Poll::Ready(Ok(cnt))
-      } else {
-        Poll::Pending
+        return Poll::Ready(Ok(cnt));
       }
+      let next = cx.waker();
+      if !inner
+        .waiter
+        .as_ref()
+        .is_some_and(|held| held.will_wake(next))
+      {
+        inner.waiter = Some(next.clone());
+      }
+      Poll::Pending
     })
     .await
   }

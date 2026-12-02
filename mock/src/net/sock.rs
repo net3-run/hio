@@ -12,7 +12,7 @@ use std::{
 use hio_queue::{MpscSeg, RawQueue};
 use hio_trait::{AsKtlsFd, Domain, SockCfg, SockType};
 
-use crate::driver::MockInner;
+use crate::driver::{MockInner, wake_all};
 
 /// Endpoints released by unbound handles dropped on any thread.
 ///
@@ -149,6 +149,12 @@ impl MockSock {
     }
   }
 
+  /// Whether this handle was created by `inner`.
+  #[inline]
+  pub(crate) fn belongs_to(&self, inner: &Rc<RefCell<MockInner>>) -> bool {
+    Rc::ptr_eq(&self.owner, inner)
+  }
+
   /// Hands the endpoint id to an idle batch watch without closing it.
   ///
   /// The handle's driver reference is released as usual, but the endpoint stays
@@ -165,7 +171,12 @@ impl Drop for MockSock {
     if self.parked {
       return;
     }
-    self.owner.borrow_mut().close_ep(self.ep_id);
+    let waker_li = {
+      let mut inner = self.owner.borrow_mut();
+      inner.close_ep(self.ep_id);
+      inner.take_read_waker_li()
+    };
+    wake_all(waker_li);
   }
 }
 
