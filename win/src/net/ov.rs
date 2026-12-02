@@ -16,7 +16,9 @@ use windows_sys::Win32::Networking::WinSock::{
 };
 #[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
 use windows_sys::Win32::Networking::WinSock::{SOCKET, WSABUF, WSARecv};
-use windows_sys::Win32::{Foundation::HANDLE, System::IO::OVERLAPPED};
+#[cfg(any(feature = "tcp", feature = "idle-poll"))]
+use windows_sys::Win32::System::IO::OVERLAPPED;
+use windows_sys::Win32::Foundation::HANDLE;
 
 use super::err::normalize_sock_err;
 #[cfg(any(feature = "tcp", feature = "uds"))]
@@ -65,7 +67,6 @@ pub(crate) const KIND_ACCEPT: u8 = 1;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) const KIND_CONNECT: u8 = 2;
 /// Slot kind of a pending receive.
-#[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) const KIND_RECV: u8 = 3;
 /// Slot kind of a pending send.
 #[cfg(any(feature = "tcp", feature = "uds"))]
@@ -112,7 +113,7 @@ pub(crate) fn stream_shutdown(driver: &WinDriver, sock: &WinSock, how: Shutdown)
 /// socket bound to the completion port never uses the `hEvent` field of its
 /// overlay, so the word lives inside the in-flight slot and no per-receive
 /// storage is allocated.
-#[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
+#[cfg(any(feature = "tcp", feature = "idle-poll"))]
 #[inline]
 pub(crate) fn recv_flag_ptr(ov: *mut OVERLAPPED) -> *mut u32 {
   // SAFETY: `ov` addresses the live inline overlay of a slot allocated for this
