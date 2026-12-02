@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_reactor"
 description = "Shared Unix readiness engine for hio: socket handles, generation-checked readiness, managed buffers, stream, datagram and Unix-domain operations over an epoll or kqueue loop"
@@ -35,7 +35,7 @@ udp = ["net", "hio_posix/udp"]
 uds = ["net", "hio_posix/uds"]
 
 [dependencies]
-hio_trait = { version = "0.1.5", path = "../trait", features = ["std"] }
+hio_trait = { version = "0.1.6", path = "../trait", features = ["std"] }
 
 [lints]
 workspace = true

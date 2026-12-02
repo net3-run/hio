@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_net"
 description = "Network socket base for hio: zero-allocation socket address parsing, core-local buffer pools created on first use with a 1 Hz reclaim hook, socket option builders and a linear unbound socket handle"
@@ -36,17 +36,17 @@ thiserror = { version = "2.0.21", default-features = false }
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.5"
+version = "0.1.6"
 default-features = false
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.7"
+version = "0.1.8"
 default-features = false
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.4"
+version = "0.1.5"
 default-features = false
 
 [dev-dependencies.hio_mock]

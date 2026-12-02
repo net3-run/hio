@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_epoll"
 description = "Linux epoll backend for hio: readiness-driven TCP/UDP/UDS, async file pool, signal and sendfile with eventfd wake"

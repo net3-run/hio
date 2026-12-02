@@ -28,16 +28,16 @@ workspace = true
 thiserror = "2.0.21"
 
 [dependencies.hio_chan]
-version = "0.1.6"
+version = "0.1.7"
 path = "../chan"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.1.4"
+version = "0.1.5"
 path = "../exec"
 
 [dependencies.hio_trait]
-version = "0.1.5"
+version = "0.1.6"
 path = "../trait"
 
 [dev-dependencies.hio_mock]

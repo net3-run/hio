@@ -1,5 +1,5 @@
 [package]
-version = "0.1.2"
+version = "0.1.3"
 readme = "README.md"
 name = "hio_bare"
 description = "no_std bare-metal and unikernel driver for hio with pluggable DMA completion rings"
@@ -41,13 +41,13 @@ signal = ["dep:hio_slab"]
 # graph.
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.6"
+version = "0.1.7"
 default-features = false
 optional = true
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.5"
+version = "0.1.6"
 default-features = false
 
 [lints]
