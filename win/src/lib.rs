@@ -37,7 +37,7 @@ mod fs;
 mod fs_bulk;
 #[cfg(all(target_os = "windows", feature = "fs"))]
 mod fs_ext;
-#[cfg(all(target_os = "windows", feature = "net"))]
+#[cfg(all(target_os = "windows", feature = "tcp"))]
 mod idle;
 #[cfg(all(target_os = "windows", feature = "fs"))]
 mod ioring;

@@ -8,8 +8,14 @@
 //! hang-up event, and leaves the remaining probes armed. Unparking or closing a
 //! socket cancels its probe through `CancelIoEx` before the handle leaves.
 
-use std::{ptr, vec::Vec};
+use std::{
+  future::poll_fn,
+  ptr,
+  task::Poll,
+  vec::Vec,
+};
 
+use hio_slab::SlotKey;
 use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
 use windows_sys::Win32::Networking::WinSock::{FIONREAD, SOCKET, WSABUF, WSARecv, ioctlsocket};
 
@@ -29,7 +35,7 @@ enum ProbeState {
   /// No probe is armed.
   Idle,
   /// The kernel still owns one zero-byte receive.
-  Pending(crate::iocp::SlotKey),
+  Pending(SlotKey),
   /// The probe finished and the outcome waits for a caller.
   Done(IoResult<usize>),
 }
@@ -186,7 +192,7 @@ impl IdlePollDriver for WinDriver {
     if out.is_empty() || set.parked.is_empty() {
       return Ok(0);
     }
-    std::future::poll_fn(|cx| {
+    poll_fn(|cx| {
       // Re-polls every pending probe so one completion wakes the task for the
       // whole batch, not only for the first parked socket.
       for parked in &mut set.parked {
