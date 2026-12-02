@@ -365,6 +365,21 @@ impl DriverInner {
   pub(crate) fn release_fd(&mut self, slot: u32) -> Option<OwnedFd> {
     release_fd_slot(&mut self.fd_slab, slot)
   }
+
+  /// Takes the descriptor when the handle is its only live reference.
+  ///
+  /// An in-flight request or an armed multishot entry keeps a reference of its
+  /// own, so the handle cannot yield the descriptor while either is live. The
+  /// check and the removal happen under one borrow, which lets a caller reject
+  /// the detach before touching any handle field.
+  #[inline]
+  pub(crate) fn take_detachable_fd(&mut self, slot: u32) -> Option<OwnedFd> {
+    let entry = self.fd_slab.get(slot)?;
+    if entry.ref_cnt != 1 {
+      return None;
+    }
+    self.fd_slab.remove(slot).map(|entry| entry.fd)
+  }
 }
 
 /// Adds one reference to `slot` in `fd_slab`.

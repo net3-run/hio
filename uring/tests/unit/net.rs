@@ -207,3 +207,55 @@ fn a_socket_promotes_its_fixed_slot_after_the_threshold() {
   assert!(read_eof(read.as_raw_fd()));
   assert_eq!(driver.fixed_fd_live_cnt(), 0);
 }
+
+/// A rejected idle park leaves the handle and its descriptor fully usable.
+///
+/// The in-flight reference blocks the unique detach, so the park must report
+/// `WouldBlock` without clearing the slot, the fixed index or the descriptor.
+#[test]
+fn a_busy_handle_survives_a_rejected_idle_park() {
+  use hio_trait::IdlePollDriver;
+
+  let Some(driver) = test_driver() else {
+    return;
+  };
+  let (read, write) = probe_pipe();
+  let mut sock = driver.adopt_owned(write, Domain::V4, SockType::Stream);
+  let raw = sock.raw_fd();
+  let shared = sock.cloned_fd().expect("the socket owns a descriptor");
+  let mut set = driver.idle_set_new().expect("idle set");
+
+  let Err((mut sock, err)) = driver.idle_park(&mut set, sock, 1) else {
+    panic!("an in-flight reference must reject the detach");
+  };
+  assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
+  assert_eq!(sock.raw_fd(), raw, "the handle keeps its descriptor");
+  assert_eq!(
+    driver.inner.borrow().fd_slab.len(),
+    1,
+    "the slot is still live"
+  );
+
+  // The pipe still carries bytes through the rejected handle.
+  let byte = [7u8];
+  // SAFETY: `raw` is the live write end owned by `sock`, and `byte` is a
+  // one-byte readable slot.
+  let wrote = unsafe { libc::write(raw, byte.as_ptr().cast(), 1) };
+  assert_eq!(wrote, 1);
+  let mut got = [0u8; 1];
+  // SAFETY: `got` is a one-byte writable slot and `read` is the other end of
+  // the same pipe.
+  let read_cnt = unsafe { libc::read(read.as_raw_fd(), got.as_mut_ptr().cast(), 1) };
+  assert_eq!(read_cnt, 1);
+  assert_eq!(got[0], 7);
+
+  drop(shared);
+  let idle = driver
+    .idle_park(&mut set, sock, 1)
+    .map_err(|(_, err)| err)
+    .expect("the unique handle parks");
+  let sock = driver.idle_unpark(&mut set, idle).expect("unpark");
+  assert_eq!(sock.raw_fd(), raw);
+  drop(sock);
+  assert!(read_eof(read.as_raw_fd()), "the descriptor closes once");
+}

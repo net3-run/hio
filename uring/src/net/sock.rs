@@ -1,5 +1,6 @@
 use std::{
   cell::RefCell,
+  io,
   mem::{replace, size_of},
   os::fd::{AsRawFd, BorrowedFd, OwnedFd, RawFd},
   ptr,
@@ -38,6 +39,9 @@ pub(super) const FIXED_SLOT_READY: u8 = u8::MAX;
 
 /// Largest size the handle may occupy, so one stream stays under 128 bytes.
 const SOCK_BYTE_MAX: usize = 32;
+
+/// Message reported when a handle still has an in-flight reference.
+const TXT_FD_BUSY: &str = "socket has an in-flight reference";
 
 const _: () = assert!(size_of::<UringSock>() <= SOCK_BYTE_MAX);
 
@@ -139,6 +143,44 @@ impl UringSock {
     // is the unique detach: it yields the descriptor only when no in-flight
     // request shares it, and the borrow ends before the value is returned.
     self.detach_fd_shared()?.into_inner()
+  }
+
+  /// Detaches the descriptor only when no request shares it.
+  ///
+  /// Unlike [`Self::detach_fd`], a handle that cannot yield the descriptor
+  /// right now stays completely intact: nothing is cleared, no fixed slot is
+  /// released and no multishot entry is dropped. A busy driver borrow or an
+  /// in-flight reference reports [`io::ErrorKind::WouldBlock`] instead, so a
+  /// caller can hand the unchanged handle back and retry later.
+  pub(crate) fn try_detach_fd(&mut self) -> Result<OwnedFd, IoError> {
+    let slot = self.fd_slot;
+    if slot == NO_FD_SLOT {
+      return Err(closed_input());
+    }
+    let Some(rc) = self.driver.upgrade() else {
+      return Err(closed_input());
+    };
+    let Ok(mut inner) = rc.try_borrow_mut() else {
+      return Err(IoError::from(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        TXT_FD_BUSY,
+      )));
+    };
+    let Some(fd) = inner.take_detachable_fd(slot) else {
+      return Err(IoError::from(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        TXT_FD_BUSY,
+      )));
+    };
+    // The descriptor is already owned by this call, so every remaining step is
+    // infallible: the fixed slot returns and the handle fields clear in place.
+    let fixed_idx = replace(&mut self.fixed_idx, NO_FIXED_IDX);
+    if fixed_idx != NO_FIXED_IDX {
+      inner.release_or_defer_fixed_slot(fixed_idx);
+    }
+    self.fd_slot = NO_FD_SLOT;
+    self.fd_raw = -1;
+    Ok(fd)
   }
 
   /// Detaches the descriptor and transfers this handle's reference into it.

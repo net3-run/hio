@@ -15,11 +15,10 @@ use std::{
   ptr,
 };
 
-use hio_posix::net::sock_domain;
 use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
-  EINTR, EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, EPOLLERR, EPOLLHUP, EPOLLIN,
-  EPOLLONESHOT, EPOLLRDHUP, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
+  EEXIST, EINTR, EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, EPOLLERR, EPOLLHUP,
+  EPOLLIN, EPOLLONESHOT, EPOLLRDHUP, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
 };
 
 use crate::{
@@ -37,8 +36,16 @@ const IDLE_INTEREST: u32 = (EPOLLIN | EPOLLRDHUP | EPOLLONESHOT) as u32;
 /// Bits that mark a peer hang-up or error in one event.
 const HUP_MASK: u32 = (EPOLLHUP | EPOLLRDHUP | EPOLLERR) as u32;
 
-/// One parked connection.
-pub struct UringIdleSock(OwnedFd);
+/// One parked connection and the family it was adopted with.
+pub struct UringIdleSock(OwnedFd, Domain);
+
+impl UringIdleSock {
+  /// Takes the descriptor and the family back.
+  #[inline]
+  fn into_parts(self) -> (OwnedFd, Domain) {
+    (self.0, self.1)
+  }
+}
 
 /// Batch watch state of one loop.
 pub struct UringIdleSet {
@@ -121,38 +128,39 @@ impl IdlePollDriver for UringDriver {
     if fd < 0 {
       return Err((sock, IoError::closed()));
     }
+    let domain = sock.domain();
     let mut ev = epoll_event {
       events: IDLE_INTEREST,
       u64: token,
     };
-    if ctl(set.ep_fd.as_raw_fd(), EPOLL_CTL_ADD, fd, &mut ev).is_err() {
-      // A descriptor the kernel already watches in this nested set is replaced
-      // instead of being reported twice.
-      if let Err(mod_err) = ctl(set.ep_fd.as_raw_fd(), EPOLL_CTL_MOD, fd, &mut ev) {
-        return Err((sock, mod_err));
+    match ctl(set.ep_fd.as_raw_fd(), EPOLL_CTL_ADD, fd, &mut ev) {
+      Ok(()) => {}
+      // Only an interest the kernel already holds is replaced, so an unrelated
+      // failure such as `ENOMEM`, `ENOSPC` or `EBADF` reaches the caller.
+      Err(err) if err.raw_os_error() == Some(EEXIST) => {
+        if let Err(mod_err) = ctl(set.ep_fd.as_raw_fd(), EPOLL_CTL_MOD, fd, &mut ev) {
+          return Err((sock, mod_err));
+        }
       }
+      Err(err) => return Err((sock, err)),
     }
-    match sock.detach_fd() {
+    match sock.try_detach_fd() {
       // The ring slot and fixed-table index are released, and the descriptor
       // moves into the parked handle without being closed.
-      Some(fd) => Ok(UringIdleSock(fd)),
-      // A descriptor still shared with an in-flight request cannot be detached;
-      // the nested entry is undone and the (now closed) handle returns.
-      None => {
+      Ok(fd) => Ok(UringIdleSock(fd, domain)),
+      // A descriptor still shared with an in-flight request cannot be detached,
+      // so the nested entry is undone and the intact handle returns.
+      Err(err) => {
         del(set.ep_fd.as_raw_fd(), fd);
-        Err((sock, IoError::closed()))
+        Err((sock, err))
       }
     }
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
-    let raw = idle.0.as_raw_fd();
-    del(set.ep_fd.as_raw_fd(), raw);
-    let domain = match sock_domain(raw) {
-      Ok(domain) => domain,
-      Err(_) => Domain::V4,
-    };
-    Ok(self.adopt_owned(idle.0, domain, SockType::Stream))
+    let (fd, domain) = idle.into_parts();
+    del(set.ep_fd.as_raw_fd(), fd.as_raw_fd());
+    Ok(self.adopt_owned(fd, domain, SockType::Stream))
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
@@ -178,3 +186,4 @@ impl IdlePollDriver for UringDriver {
 }
 
 const _: () = assert!(size_of::<UringIdleSock>() <= 8);
+const _: () = assert!(size_of::<(OwnedFd, Domain)>() <= 8);
