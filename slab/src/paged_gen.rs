@@ -123,11 +123,18 @@ impl<T> PagedGenSlab<T> {
     }
   }
 
-  /// Takes one free slot from an available page, or opens a new page.
+  /// Takes one free slot from an available page, or opens a page.
+  ///
+  /// A page released by [`PagedGenSlab::reclaim_idle`] leaves a hole in the
+  /// directory; the hole is re-opened before the directory grows, so a table
+  /// whose population shrank and grew again reuses the same page indices.
   #[inline]
   fn alloc_slot(&mut self) -> (usize, usize) {
-    match self.pop_free_slot() {
-      Some(pair) => pair,
+    if let Some(pair) = self.pop_free_slot() {
+      return pair;
+    }
+    match self.page_li.iter().position(Option::is_none) {
+      Some(page_idx) => (page_idx, 0),
       None => self.open_page(),
     }
   }
