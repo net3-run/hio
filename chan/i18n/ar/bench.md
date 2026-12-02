@@ -1,14 +1,14 @@
-تغطي hio_chan 36 مشهدًا قابلًا للمقارنة، بمتوسط هندسي لنسبة التسريع ×0.8.
+تغطي hio_chan 36 سيناريو قابلًا للمقارنة، بمتوسط تسريع هندسي ×1.
 
-![المتوسط الهندسي لنسبة تسريع hio_chan مقارنةً بكل منافس](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![متوسط تسريع hio_chan الهندسي مقارنةً بالمُنافسين](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | المنافس | عدد المشاهد | المتوسط الهندسي لنسبة التسريع |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > القيمة الأكبر من 1 تعني أن hio أسرع.

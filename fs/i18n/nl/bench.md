@@ -1,11 +1,11 @@
-hio_fs dekt 5 vergelijkbare scenario's, geometrisch gemiddelde versnelling ×1.
+hio_fs dekt 5 vergelijkbare scenario's, met een geometrisch gemiddelde versnelingsfactor van ×1,1.
 
-![Geometrisch gemiddelde versnelling van hio_fs ten opzichte van de concurrenten](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Geometrisch gemiddelde versnelingsfactor van hio_fs ten opzichte van concurrenten](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Concurrent | Aantal scenario's | Geometrisch gemiddelde versnelling |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Groter dan 1 betekent dat hio sneller is.

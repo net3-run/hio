@@ -1,6 +1,6 @@
 hio_buf 7 పోలికీయ సన్నివేశాలను కవర్ చేస్తుంది, జ్యామితీయ సగటు వేగం ×1.4.
 
-![hio_buf పోటీ సాధనాలతో పోలిస్తే జ్యామితీయ సగటు వేగం](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf ప్రతి పోటీదారుతో పోలిస్తే జ్యామితీయ సరాసరి వేగోత్తరణ నిష్పత్తి](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | పోటీ సాధనం | సన్నివేశాల సంఖ్య | జ్యామితీయ సగటు వేగం |
 | --- | ---: | ---: |

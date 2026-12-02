@@ -48,7 +48,7 @@ NAPI està desactivat per defecte, i un perfil explícit només afecta les líni
   - Matriu de bloqueig: capacitat 1, limitada a 100 i il·limitada, que cobreix `spsc`, `mpsc` (1/2/4/8/16 productors) i `mpmc` (fan-out simètric de 2/4/8/16), a més de `select` (round-robin/aleatori/amb biaix), multiplexació ponderada (`multiplex`), grups d'espera i `oneshot` asíncron.
   - Competidors: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal` i `async-channel`; tots estan integrats amb `hio_chan`. Els productors/consumidors dels lots bloquejants resideixen permanentment en un pool de treball a nivell de procés, i dins del lot només es publiquen tasques.
   - Matriu asíncrona `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, i les línies d'aparcament de capacitat 1 `rt_spsc_park`, `rt_mpsc4_park` i les línies de control forçades asimètriques `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (nom d'implementació `hio-chan-asym`), i els controls forçats SC de les línies de rendiment `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (nom d'implementació `hio-chan-sc`).
-  - Regles de selecció de costat: quan la capacitat és 1, `bounded_async` segueix per defecte l'SC simètric; el contrast `_asym` de la línia estacionada força l'altre costat; `./tool/benchGuard.js` estableix el llindar de regressió amb els dos grups de ratios de la mediana. `rt_select4_typed_rr` i `rt_select4_rr` fan servir el mateix protocol i els mateixos paràmetres; només canvia el selector per `TypedSelect` (una càscara de tipus isomòrfica de `Select`), per confirmar que la càscara de tipus no introdueix cap sobrecost addicional; `rt_*_local_b100` utilitza punts finals locals `!Send`, registrats només en `HioCore` d'un sol fil.
+  - Regles de selecció d'aresta: quan la capacitat és `<= 256`, `bounded_async` segueix per defecte un SC simètric; la línia estacionada, mitjançant el seu control `_asym`, força el costat oposat; `./tool/benchGuard.js` estableix el llindar de regressió amb el ratio mediat de dos grups. `rt_select4_typed_rr` i `rt_select4_rr` comparteixen protocol i paràmetres; només canvia el selector per `TypedSelect` (l'envoltori tipus homomòrfic de `Select`) per confirmar que l'envoltori tipus no afegeix sobrecost; `rt_*_local_b100` utilitza extrems locals `!Send`, registrats només en un sol fil de `HioCore`.
   - Criteris dels competidors: els punts finals asíncrons de `hio_chan` s'executen sobre `hio_exec`; `select` utilitza `SelectMode::Rr`, `multiplex` utilitza `Multiplex` amb quatre rings independents i `oneshot` utilitza la implementació nativa. L'spsc/mpsc de `tokio` utilitza `tokio::sync::mpsc`; `rt_select4_rr` i `rt_multiplex4` són `tokio::select!` amb inici rotatiu sobre quatre channels independents (segur per a cancel·lació, sense perdre missatges); `rt_oneshot` utilitza `tokio::sync::oneshot`; `rt_mpmc4_b100` s'omet perquè l'extrem receptor de mpsc no es pot clonar. `async-channel`, `kanal` i `crossfire` no tenen select/multiplex asíncron natiu de quatre vies, i les seves línies corresponents utilitzen un `select` just i que realment suspèn; `rt_oneshot` fa que el receptor se suspengui impulsat per una tasca d'enviament independent, i els oneshot d'`async-channel`/`kanal` simulen un únic lliurament amb `bounded(1)`.
 - `net`: escenaris de loopback TCP, UDP i domini Unix.
   - Escenaris: eco de 64 B, eco concurrent de 64 connexions, proxy L4 de 4 KiB, flux per canonada de 64 KiB, taxa d'establiment de connexions, ping-pong UDP, lots UDP de 64 paquets, `net/udp_managed_64` (comparació, al mateix servidor de loopback, entre la recepció amb pool gestionat i la recepció amb memòria intermèdia clàssica del client), eco de domini Unix i malla d'eco de quatre nuclis.
@@ -85,16 +85,18 @@ El binari d'avaluació utilitza el perfil de compilació `bench`: Cargo força `
 
 El fitxer d'informe indicat per `--out` es reescriu després de completar cada cas; si un cas es penja, els casos ja completats continuen al fitxer i es poden fusionar amb resultats de reexecucions per categoria. Només una sortida normal indica que la ronda sencera és completa; el recol·lector continua decidint si els resultats són utilitzables segons el codi de sortida i l'empremta del registre.
 
-Avaluació i renderització de la documentació amb una sola ordre (la llista de màquines és a l'array exportat de `~/.config/action/bench.js`):
+Avaluació i renderització de documentació en un sol clic (la llista de hosts es troba a l'array exportat de `~/.config/action/bench.js`; no cal aquesta configuració quan s'executa només amb `--local`):
 
 ```sh
-./bench/bench/bench.js                 # totes les màquines
-./bench/bench/bench.js --local         # només la local
-./bench/bench/bench.js --host n1,sea   # màquines específiques
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # tots els hosts
+./bench/bench/bench.js --local                # només actualitza aquest host (per defecte agafa el hostname)
+./bench/bench/bench.js --local c1             # només actualitza la memòria cau local anomenada c1 (o --local --name c1)
+./bench/bench/bench.js --host n1,sea          # només reexecuta els hosts especificats i fusiona les memòries cau existents dels altres
+./bench/bench/bench.js --local c1 --offline   # --offline és compatible amb qualsevol mode; omés la pujada a S3 i conserva els enllaços SVG existents
+./bench/bench/bench.js --render --offline     # només re-renderitza gràfics i documentació a partir de la memòria cau
 ```
 
-Cada host s'executa de manera independent: si un falla no afecta els altres hosts, i els hosts que han fallat no apareixen al informe amb resultats antics; el script, després de completar la renderització, llista les causes de fracàs i surt amb un codi no nul.
+Cada host s'executa de forma independent: si un falla, no afecta els altres, i un host en fallada no sobreescriu l'informe actual amb resultats antics; les actualitzacions parcials (`--local` / `--host`) conserven per defecte les memòries cau existents dels altres hosts i les fusionen en el resum un cop finalitzada la renderització. Els hosts Linux utilitzen per defecte `glibc` nativa (`unknown-linux-gnu`) per compilar i executar les avaluacions, evitant que l'assignador de `musl` afecti les dades de rendiment. Si hi ha hosts en fallada, el script llista les causes de fallada després de la renderització i surt amb un codi de sortida diferent de zero.
 
 ## Evidència a nivell de procés
 

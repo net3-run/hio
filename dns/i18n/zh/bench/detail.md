@@ -54,11 +54,11 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 14.6 | tokio-table | 14 | 1 |
-| dns/codec_decode_reply_a4 | hio | 136.7 | hickory | 822.4 | 6 |
-| dns/codec_encode_query | hio | 36.4 | hickory | 456.4 | 12.5 |
-| dns/local_udp_query | hio | 46,211.9 | tokio-udp | 49,873 | 1.1 |
-| dns/singleflight_64 | hio | 85,681.2 | tokio-udp | 911,673 | 10.6 |
+| dns/cache_hit | hio | 14.5 | tokio-table | 13.9 | 1 |
+| dns/codec_decode_reply_a4 | hio | 137 | hickory | 808.3 | 5.9 |
+| dns/codec_encode_query | hio | 28 | hickory | 480.3 | 17.1 |
+| dns/local_udp_query | hio | 41,126.9 | tokio-udp | 56,215.6 | 1.4 |
+| dns/singleflight_64 | hio | 84,247.7 | tokio-udp | 912,184.6 | 10.8 |
 
 ### Linux aarch64
 
@@ -134,8 +134,8 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
-| dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
-| dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
-| dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+| dns/cache_hit | hio | 98.6 | tokio-table | 94.2 | 1 |
+| dns/codec_decode_reply_a4 | hio | 643.1 | hickory | 4,261.7 | 6.6 |
+| dns/codec_encode_query | hio | 159.4 | hickory | 5,756.1 | 36.1 |
+| dns/local_udp_query | hio | 147,322 | tokio-udp | 319,334.4 | 2.2 |
+| dns/singleflight_64 | hio | 871,471.1 | tokio-udp | 28,741,450 | 33 |

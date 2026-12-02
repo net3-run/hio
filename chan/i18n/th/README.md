@@ -197,7 +197,7 @@ drop(send_fut);
 - แบบอสมมาตร: hot path ผู้ผลิตทำแค่ `light_barrier` บน Linux ที่ลงทะเบียน `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (หรือ Windows) มันคือ `compiler_fence` คือ zero hardware fence ต่อข้อความ; ฝั่ง park จ่าย process-level `heavy_barrier` หนึ่งครั้ง (`SYS_membarrier` / `FlushProcessWriteBuffers`)
 - แบบสมมาตร SC: ทั้งสองฝั่งทำ `fence(SeqCst)` หนึ่งครั้งระหว่าง publish กับ probe ~7.5 ns ต่อข้อความ แต่ park ไม่ต้อง refresh ระดับ process
 
-แบบอสมมาตรประหยัด fence สองเส้นต่อข้อความ ค่าใช้จ่ายเกิดเฉพาะตอน park จริง park rate ต่ำจะเร็วขึ้น (scenari throughput −25% −44%) แต่ park หนาแน่นจะเสียเปรียบ 1.5–1.6 เท่า (รูปแบบ ping-pong cap 1) ค่าเดฟอลต์ของจุดต่อ bounded จึง: `cap <= ASYNC_SC_MAX_BOUND` (8) ใช้ SC, `cap > 8` และจุดต่อไม่จำกัดใช้โปรโตคอลอสมมาตรเดฟอลต์ของแพลตฟอร์ม; `Multiplex` แต่ละ stream เลือกฝั่งตาม cap ของตัวเอง scenari `chan/rt_*_park` มีแถวเทียบ `_asym`, `chan/rt_*_b100` มีแถวเทียบ `_sc`, `./tool/benchGuard.js` ใช้ median ratio ของพวกนี้รักษาขอบทั้งสองของกฎนี้
+สคิมมิ่งแบบไม่สมมาตรช่วยประหยัดเฟนซ์ได้ 2 ตัวต่อเมสซิจ ต้นทุนมีเฉพาะเมื่อหยุดพักจริงเท่านั้น เมื่ออัตราการหยุดพักต่ำ วิธีนี้จะเร็วขึ้น (สถานการณ์ throughput −25% −44%) แต่เมื่อการหยุดพักหนาแน่น กลับด้อยกว่า 1.5–1.6 เท่า (รูปแบบปิงปอง ความจุ 1) ดังนั้นค่าเริ่มต้นของ endpoint แบบมีขอบเขตคือ: `cap <= ASYNC_SC_MAX_BOUND` (256) ใช้ SC ส่วน `cap > 256` กับ endpoint แบบไม่มีขอบเขตใช้โพรโทคอลไม่สมมาตรค่าเริ่มต้นของแพลตฟอร์ม; `Multiplex` จะเลือกฝั่งแต่ละสตรีมตามความจุของตนเอง สถานะ `chan/rt_*_park` มีแถวเปรียบเทียบ `_asym` สถานะ `chan/rt_*_b100` มีแถวเปรียบเทียบ `_sc` และ `./tool/benchGuard.js` ใช้ค่ามัธยฐานของอัตราส่วนเพื่อกำกับทั้งสองด้านของกฎนี้
 
 ### Routing
 

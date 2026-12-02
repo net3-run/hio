@@ -48,7 +48,7 @@ NAPI secara default dimatikan, tingkat eksplisit pun hanya berlaku untuk baris k
   - Matriks blocking: kapasitas 1, bounded 100, unbounded, mencakup `spsc`, `mpsc` (1/2/4/8/16 produsen) dan `mpmc` (2/4/8/16 fan-out simetris), ditambah `select` (round-robin/acak/berbobot), multiplex berbobot (`multiplex`), wait group, dan `oneshot` async.
   - Pesaing: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; semuanya terhubung dengan `hio_chan`. Produsen/konsumen pada batch blocking menetap di worker pool tingkat proses; di dalam batch hanya dikirimkan tugas.
   - Matriks async `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, serta baris parkir berkapasitas 1 `rt_spsc_park`, `rt_mpsc4_park` dan baris kontrol yang dipaksa asimetris `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (nama implementasi `hio-chan-asym`), serta kontrol SC yang dipaksa pada baris throughput `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (nama implementasi `hio-chan-sc`).
-  - Aturan pemilihan sisi: saat kapasitas 1, `bounded_async` secara default menggunakan SC simetris; pembanding `_asym` pada baris yang diparkir memaksa sisi lainnya; `./tool/benchGuard.js` menetapkan ambang regresi menggunakan rasio median dari dua kelompok. `rt_select4_typed_rr` dan `rt_select4_rr` menggunakan protokol serta parameter yang sama, hanya mengganti selektor dengan `TypedSelect` (pembungkus tipe dengan bentuk yang sama seperti `Select`), untuk memastikan pembungkus tipe tidak menimbulkan overhead tambahan; `rt_*_local_b100` menggunakan endpoint lokal `!Send` dan hanya didaftarkan pada `HioCore` satu thread.
+  - Aturan pemilihan sisi: saat kapasitas `<= 256`, `bounded_async` secara default menggunakan SC simetris; baris `_asym` yang ditahan memaksa sisi lainnya; `./tool/benchGuard.js` menggunakan rasio median dua kelompok sebagai ambang regresi. `rt_select4_typed_rr` dan `rt_select4_rr` memiliki protokol dan parameter yang sama, hanya mengganti selesktor menjadi `TypedSelect` (shell tipe homolog dari `Select`), untuk memastikan shell tipe tidak menambah overhead; `rt_*_local_b100` menggunakan endpoint lokal `!Send`, hanya terdaftar di `HioCore` single-thread.
   - Standar pesaing: endpoint async `hio_chan` berjalan di atas `hio_exec`; `select` menggunakan `SelectMode::Rr`; `multiplex` menggunakan `Multiplex` dengan empat ring independen; `oneshot` menggunakan implementasi native. Pada `tokio`, spsc/mpsc menggunakan `tokio::sync::mpsc`; `rt_select4_rr` dan `rt_multiplex4` keduanya menggunakan `tokio::select!` dengan titik mulai bergilir pada empat channel independen (cancel-safe, tidak ada pesan yang hilang); `rt_oneshot` menggunakan `tokio::sync::oneshot`; `rt_mpmc4_b100` dilewati karena sisi penerima mpsc tidak dapat di-clone. `async-channel`, `kanal`, dan `crossfire` tidak memiliki select/multiplex async empat arah native, sehingga baris terkait menggunakan `selectadil` yang benar-benar menangguhkan; `rt_oneshot` menangguhkan sisi penerima yang didorong oleh tugas pengirim independen; oneshot pada `async-channel`/`kanal` disimulasikan dengan `bounded(1)` untuk sekali penyerahan.
 - `net`: skenario TCP loopback, UDP, dan Unix domain.
   - Skenario: echo 64B, echo konkuren 64 koneksi, proxy lapis-4 4KiB, aliran pipeline 64KiB, laju pembentukan koneksi, ping-pong UDP, batch 64 paket UDP, `net/udp_managed_64` (perbandingan penerimaan paket terkelola dengan pooling vs penerimaan buffer milik pemanggil klasik pada server loopback yang sama), echo Unix domain, dan grid echo empat-inti.
@@ -85,16 +85,18 @@ Binary benchmark menggunakan profil kompilasi `bench`: Cargo memaksa `panic = "u
 
 File laporan yang ditentukan oleh `--out` ditulis ulang setiap kali satu kasus uji selesai; jika satu kasus uji macet, kasus-kasus yang telah selesai tetap tersimpan di file dan dapat digabungkan dengan hasil pengujian ulang per kategori; hanya keluar secara normal yang menandakan seluruh putaran lengkap, dan kolektor tetap menentukan kelayakan hasil berdasarkan exit code dan sidik jari registri.
 
-Benchmark sekali klik dan rendering dokumentasi (daftar host berada pada array ekspor `~/.config/action/bench.js`):
+Evaluasi dan rendering dokumen one-click (daftar host di array ekspor dari `~/.config/action/bench.js`; tidak perlu konfigurasi ini saat menjalankan `--local` saja):
 
 ```sh
-./bench/bench/bench.js                 # semua host
-./bench/bench/bench.js --local         # hanya lokal
-./bench/bench/bench.js --host n1,sea   # host tertentu
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # semua host
+./bench/bench/bench.js --local                # hanya perbarui host lokal (default mengambil hostname)
+./bench/bench/bench.js --local c1             # hanya perbarui cache host lokal bernama c1 (atau --local --name c1)
+./bench/bench/bench.js --host n1,sea          # hanya jalankan ulang host yang ditentukan dan gabungkan cache host lainnya yang sudah ada
+./bench/bench/bench.js --local c1 --offline   # --offline dapat dipasangkan dengan mode apa pun, lewati unggah S3 dan pertahankan tautan SVG yang ada
+./bench/bench/bench.js --render --offline     # hanya render ulang grafik dan dokumen berdasarkan cache
 ```
 
-Setiap host berjalan secara independen: kegagalan di satu host tidak memengaruhi host lainnya, host yang gagal tidak akan muncul di laporan dengan hasil lama; skrip akan merinci penyebab kegagalan setelah rendering selesai dan keluar dengan kode non-zero.
+Setiap host berjalan independen: kegagalan satu host tidak memengaruhi host lainnya, host yang gagal tidak akan menimpa laporan saat ini dengan hasil lama; pembaruan parsial (`--local` / `--host`) secara default mempertahankan cache host lain yang sudah ada dan menggabungkan ringkasan setelah rendering selesai. Host Linux secara default menggunakan `glibc` native (`unknown-linux-gnu`) untuk kompilasi dan eksekusi evaluasi, untuk menghindari allocator `musl` memengaruhi data throughput. Jika ada host yang gagal, script akan mencantumkan penyebab kegagalan setelah rendering selesai dan keluar dengan kode non-nol.
 
 ## Bukti Level Proses
 

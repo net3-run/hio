@@ -48,7 +48,7 @@ NAPI இயல்பாகவே முடக்கப்பட்டுள்�
   - Blocking matrix: capacity 1, bounded 100, unbounded; `spsc`, `mpsc` (1/2/4/8/16 producers) மற்றும் `mpmc` (2/4/8/16 symmetric fan-out) ஆகியவற்றை உள்ளடக்குகிறது; கூடுதலாக `select` (round-robin/random/biased), weighted multiplexing (`multiplex`), wait group மற்றும் async `oneshot`.
   - போட்டியாளர்கள்: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` அனைத்திலும் இணைக்கப்பட்டுள்ளது. blocking batch-களின் producer/consumer அனைத்தும் process-அளவிலான நிரந்தர worker pool-இல் இருக்கும்; batch-க்குள் task மட்டுமே சமர்ப்பிக்கப்படும்.
   - Async matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, மேலும் capacity 1 park வரிகள் `rt_spsc_park`, `rt_mpsc4_park` மற்றும் கட்டாயமாக asymmetric ஆக்கப்பட்ட control வரிகள் `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementation பெயர் `hio-chan-asym`), throughput வரிகளுக்கான கட்டாய SC control `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementation பெயர் `hio-chan-sc`).
-  - பக்கத் தேர்வு விதிகள்: நேர்மறை 1-இல் `bounded_async` இயல்புப்படுத்தலில் சமச்சீர் SC வழியைத் தொடரும்; நிறுத்தப்பட்ட வரிசையின் `_asym` ஒப்பீடு முக்கால்வாசியைத் தொடும்; `./tool/benchGuard.js` இரண்டு குழுக்களின் நடுப்புள்ளி விகிதங்களைப் பயன்படுத்தி பின்சரிதனை எலும்பை அமைக்கும். `rt_select4_typed_rr` மற்றும் `rt_select4_rr` ஒரே ஒப்பந்தமும் ஒரே அளவுருக்களும் கொண்டுள்ளன, தேர்வுசாதனத்தை `TypedSelect`-ஆக (`Select`-ன் ஒரே வகை வடிவம்) மட்டுமே மாற்றுகின்றன, வடிவம் கூடுதல் செலவை ஏற்படுத்தாது என்பதை உறுதிப்படுத்துவதற்காக; `rt_*_local_b100` `!Send` உள்ளூர் முனையங்களைப் பயன்படுத்துகிறது, ஒற்றை நூலில் `HioCore`-இல் மட்டுமே பதிவுசெய்யப்படுகிறது.
+  - விளிம்புத் தேர்வு விதிகள்: திறன் `<= 256` ஆனபோது `bounded_async` இயல்பாக சமச்சீர் SC பாதையில் செல்கிறது; நிறுத்தப்பட்ட வரியில் `_asym` ஒப்பீடு மறுபக்கத்தை விதிக்கும்; `./tool/benchGuard.js` இரண்டு நடுவ விகிதங்களால் மீள்திரை வரம்பை நிர்ணயிக்கிறது. `rt_select4_typed_rr` மற்றும் `rt_select4_rr` ஒரே அறிமுகமும் ஒரே பார்மீட்டர்களும், தேர்வியை மட்டுமே `TypedSelect`-ஆக (`Select`-இன் ஒத்த வகை மேலடுக்கு) மாற்றுகிறது; வகை மேலடுக்கு கூடுதல் மிகைச் செலவை உருவாக்குவதில்லை என்பதை உறுதிப்படுத்த நோக்கம்; `rt_*_local_b100` `!Send` உள்ளூர் முனைகளைப் பயன்படுத்தி, ஒற்றை-நூல் `HioCore`-இல் மட்டுமே பதிவு செய்யப்படுகிறது.
   - போட்டியாளர் அணுகுமுறை: `hio_chan` async endpoint-கள் `hio_exec`-இல் இயங்குகின்றன; `select` ஆனது `SelectMode::Rr`-ஐப் பயன்படுத்துகிறது; `multiplex` ஆனது நான்கு தனித்தனி ring-களின் `Multiplex`-ஐப் பயன்படுத்துகிறது; `oneshot` native implementation-ஐப் பயன்படுத்துகிறது. `tokio`-இன் spsc/mpsc ஆனது `tokio::sync::mpsc`-ஐப் பயன்படுத்துகிறது; `rt_select4_rr` மற்றும் `rt_multiplex4` இரண்டும் நான்கு தனித்தனி channel-களில் சுழற்சி தொடக்கத்துடனான `tokio::select!` (cancel-safe, message இழக்காது); `rt_oneshot` ஆனது `tokio::sync::oneshot`-ஐப் பயன்படுத்துகிறது; `rt_mpmc4_b100` ஆனது mpsc receiver-ஐ clone செய்ய முடியாததால் தவிர்க்கப்படுகிறது. `async-channel`, `kanal`, `crossfire` ஆகியவற்றில் native நான்கு-வழி async select/multiplex இல்லை; அவற்றின் தொடர்புடைய வரிகள் உண்மையாக suspend செய்யும் நியாயமான `select`-ஐப் பயன்படுத்துகின்றன; `rt_oneshot`-இல் தனி send task receiver-ஐ suspend நிலையில் இயக்குகிறது; `async-channel`/`kanal`-இன் oneshot ஆனது `bounded(1)` மூலம் ஒற்றை handoff-ஐ simulate செய்கிறது.
 - `net`: loopback TCP, UDP மற்றும் Unix domain scenario-கள்.
   - Scenario-கள்: 64B echo, 64 connection concurrent echo, 4KiB L4 proxy, 64KiB pipe stream, connection establishment rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (ஒரே loopback server-இல் managed pooled receive மற்றும் classic caller-buffer receive ஒப்பீடு), Unix domain echo மற்றும் four-core echo mesh.
@@ -85,16 +85,18 @@ Benchmark binary `bench` compile profile-ஐப் பயன்படுத்�
 
 `--out` குறிப்பிடும் report file ஒவ்வொரு test case முடிந்த பிறகும் மீண்டும் எழுதப்படும்; ஒரு test case hang ஆனாலும் முடிந்த case-கள் கோப்பில் தக்கவைக்கப்படும்; அவற்றை வகை வாரியான மறுஇயக்க முடிவுகளுடன் இணைக்கலாம்; இயல்பாக வெளியேறினால் மட்டுமே முழுச் சுற்று முழுமையானது எனப் பொருள்; சேகரிப்பான் வெளியேறும் code மற்றும் registry fingerprint மூலம் முடிவுகள் பயன்படுத்தக்கூடியவையா எனத் தீர்மானிக்கும்.
 
-ஒரே கட்டளையில் benchmark மற்றும் ஆவண rendering (ஹோஸ்ட் பட்டியல் `~/.config/action/bench.js`-இன் export array-இல் உள்ளது):
+ஒரே-கிளிக் மதிப்பீடு மற்றும் ஆவணக் காட்சிப்படுத்தல் (ஹோஸ்ட் பட்டியல் `~/.config/action/bench.js`-இன் வெளியிடப்பட்ட அணியில் உள்ளது; `--local` மட்டுமே ஓட்டினால் அந்த அமைப்பு தேவையில்லை):
 
 ```sh
-./bench/bench/bench.js                 # அனைத்து இயந்திரங்களும்
-./bench/bench/bench.js --local         # உள்ளூர் இயந்திரம் மட்டுமே
-./bench/bench/bench.js --host n1,sea   # குறிப்பிட்ட இயந்திரங்கள்
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # அனைத்து ஹோஸ்ட்களும்
+./bench/bench/bench.js --local                # உள்ளூர் ஹோஸ்ட் மட்டும் புதுப்பி (இயல்பாக hostname-ஐப் பெறும்)
+./bench/bench/bench.js --local c1             # c1 எனப்படும் உள்ளூர் கேஷ் மட்டும் புதுப்பி (அல்லது --local --name c1)
+./bench/bench/bench.js --host n1,sea          # குறிப்பிட்ட ஹோஸ்ட்களை மட்டுமே மீண்டும் ஓட்டி மீதமுள்ள ஹோஸ்ட்களின் இருப்பு கேஷ்களை இணை
+./bench/bench/bench.js --local c1 --offline   # --offline எந்த முறைத்துறையுடனும் இணைகிறது; S3 பதிவேற்றத்தைத் தவிர்க்கவும் தற்போதைய SVG இணைப்புகளை வைத்திருக்கும்
+./bench/bench/bench.js --render --offline     # கேஷ் அடிப்படையில் மட்டுமே வரைவுகளையும் ஆவணங்களையும் மீண்டும் காட்சிப்படுத்த
 ```
 
-ஒவ்வொரு புரவலனும் சுயாதீனமாக இயங்குகிறது: ஒரு புரவலன் தோல்வியடைந்தாலும் மற்றவை பாதிக்கப்படுவதில்லை; தோல்வியடைந்த புரவலன் பழைய முடிவுகளுடன் அறிக்கையில் தோன்றாது. உருவாக்கம் முடிந்த பிறகு, ஸ்கிரிப்ட் தோல்விக் காரணங்களைப் பட்டியலிட்டு பூச்சியமற்ற வெளியேறுக் குறியீட்டுடன் முடிகிறது.
+ஒவ்வொரு ஹோஸ்டும் தனித்தனியாக இயங்குகிறது: ஒன்று தோல்வியடைந்தால் மற்ற ஹோஸ்ட்கள் பாதிக்கப்படாது; தோல்வியடைந்த ஹோஸ்ட் பழைய முடிவுகளால் தற்போதைய அறிக்கையை மூடியடிக்காது; உள்ளூர் புதுப்பிப்புகள் (`--local` / `--host`) மூலமாக மற்ற ஹோஸ்ட்களின் இருப்பு கேஷ்களை வைத்திருத்து, காட்சிப்படுத்தல் முடிந்த பிறகு இணைத்துத் தொகுக்கும். லினக்ஸ் ஹோஸ்ட்கள் இயல்பாக நேட்டிவ் `glibc` (`unknown-linux-gnu`) மூலம் மதிப்பீடுகளைக் கட்டி இயக்கும், `musl` ஒதுக்கி வழிப்பாத்து தரவுகளைப் பாதிக்கத் தடுக்க. தோல்வியடைந்த ஹோஸ்ட்கள் இருந்தால், ஸ்கிரிப்ட் காட்சிப்படுத்தல் முடிந்த பிறகு தோல்வி காரணங்களைப் பட்டியலிட்டு பூஜ்ஜியமல்லாத குறியீட்டில் வெளியேறும்.
 
 ## செயலிட்டு-நிலை ஆதாரங்கள்
 

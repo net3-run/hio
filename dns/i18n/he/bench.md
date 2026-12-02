@@ -1,10 +1,10 @@
 hio_dns מכסה 5 תרחישים ניתנים להשוואה, יחס האצה הממוצע הגיאומטרי ×4.4.
 
-![hio_dns יחס האצה הממוצע הגיאומטרי ביחס לכל המתחרים](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+![יחס האיצה הממוצע הגאומטרי של hio_dns ביחס לכל מתחר](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
 
 | מתחרים | מספר תרחישים | יחס האצה הממוצע הגיאומטרי |
 | --- | ---: | ---: |
-| hickory | 2 | 9.4 |
+| hickory | 2 | 9.3 |
 | tokio | 3 | 2.7 |
 
 > גדול מ־1 מעיד ש־hio מהיר יותר.

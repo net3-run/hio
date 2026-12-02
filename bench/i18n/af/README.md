@@ -48,7 +48,7 @@ NAPI is verstek af; eksplisiete profiëltekens beïnvloed slegs kontrole-reëls;
   - Blokkerende matriks: kapasiteit 1, begrensde 100, onbegrensde, dek `spsc`, `mpsc` (1/2/4/8/16 maakkers) en `mpmc` (2/4/8/16 simmetriese uitsprei), plus `select` (poling/sond/bias), geweegde multi-opleiding (`multiplex`), wag-groepe en asinkrone `oneshot`.
   - Mededingers: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` al ingebou. Blokkerende batch maakkers/verbruikers is bewoonde prosesis-vlak werkerpoele; batches stuur slegs take.
   - Asinkrone matriks `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, plus kapasiteit-1 parkeer-reëls `rt_spsc_park`, `rt_mpsc4_park` en geforseerde asimmetriese kontrole-reëls `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementasienaam `hio-chan-asym`), deursput-reël geforseerde SC-kontrole `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementasienaam `hio-chan-sc`).
-  - Seleksiereël: by kapasiteit 1 gebruik `bounded_async` standaard simmetriese SC; die `_asym`-vergelyking op die stilstandreg dwing die ander kant; `./tool/benchGuard.js` stel teruggangdrempels in met twee groepe mediaanverhoudings. `rt_select4_typed_rr` en `rt_select4_rr` deel dieselfde protokol en parameters; slegs die selekteur word vervang deur `TypedSelect` (die gelyksoortige tipeskulp van `Select`), om te bevestig dat die tipeskulp geen bykomende oorkoste inbring nie; `rt_*_local_b100` gebruik `!Send`-plaaslike eindpunte, slegs geregistreer op 'n enkel-draad `HioCore`.
+  - Reëls vir kantkeuse: By 'n kapasiteit `<= 256` staan `bounded_async` standaard vir simmetriese SC; die `_asym`-kontrole vir stilstand-rye dwing die ander kant; `./tool/benchGuard.js` stel 'n regressiegrens met twee groepe mediaan-verhoudings. `rt_select4_typed_rr` en `rt_select4_rr` gebruik dieselfde protokol en parameters, slegs die selekteur word vervang met `TypedSelect` (die gelyksoortige tipe-skel van `Select`), om te bevestig dat die tipe-skel nie bykomende last inbring nie; `rt_*_local_b100` gebruik `!Send`-plaaslike eindpunte en word slegs op 'n enkeltraad-`HioCore` geregistreer.
   - Mededinger-maatstaf: `hio_chan` asinkrone eindpunte dra op `hio_exec`; `select` gebruik `SelectMode::Rr`; `multiplex` gebruik vier onafhanklike rings se `Multiplex`; `oneshot` gebruik inheems implementasie; `tokio` se spsc/mpsc gebruik `tokio::sync::mpsc`; `rt_select4_rr` en `rt_multiplex4` is albei vier onafhanklike kanale met roteer-startpunt se `tokio::select!` (kanselleer-veilig, geen boodskapverlies nie); `rt_oneshot` gebruik `tokio::sync::oneshot`; `rt_mpmc4_b100` word oorgeslaan omdat mpsc-ontvanger nie kloonbaar is nie; `async-channel`, `kanal` en `crossfire` het geen inheems vierweg-asinkrone select/multiplex nie; hulle ooreenstemmende reëls gebruik werklik opgeskorte billike `select`; `rt_oneshot` word deur 'n onafhanklike sender-taak gedryf wat die ontvanger ophang; `async-channel`/`kanal` se oneshot word met `bounded(1)` gesimuleer vir enkel oordrag.
 - `net`: lus TCP, UDP en Unix-domein scenario's.
   - Scenario's: 64B echo, 64-verbinding konkurrente echo, 4KiB vierlaag proxy, 64KiB pypstroom, verbinding-opstellings tempo, UDP ping-pong, 64-pak UDP batch, `net/udp_managed_64` (beheerde gepooe ontvang teen klassieke ontvangerbuffer-ontvang vergelyking op dieselfde lusbediener), Unix-domein echo en vierkern echo-rooster.
@@ -85,16 +85,18 @@ Benchmark-binêre gebruik `bench`-kompilasielad: Cargo forceer `panic = "unwind"
 
 Die deur `--out` gespesifiseerde verslaglêer word na elke voltooide toetgeval herskryf; as 'n enkele geval vasloop, word voltooide gevalle steeds in die lêer bewaar en kan met per-kategorie herloop-resultate saamgesmelt word; slegs normale onttrekking verteenwoordig 'n volledige loop; die versamelaar bepaal steeds met uitkode en registre-vingerafdruk of resultate bruikbaar is.
 
-Een-klik benchmark en dokument-rendering (masienlys in `~/.config/action/bench.js` se geëksporteerde skikking):
+Eenkliek-evaluering en dokument-oplewering (die gasheerlys staan in die geëksporteerde array van `~/.config/action/bench.js`; vir 'n enkele `--local`-hardloop is hierdie konfigurasie nie nodig nie):
 
 ```sh
-./bench/bench/bench.js                 # alle masiene
-./bench/bench/bench.js --local         # slegs plaaslike masien
-./bench/bench/bench.js --host n1,sea   # aangewese masiene
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # alle gasheerkies
+./bench/bench/bench.js --local                # slegs plaaslike gasheerkie opdateer (standaard: hostname)
+./bench/bench/bench.js --local c1             # slegs die plaaslike kas met die naam c1 opdateer (of --local --name c1)
+./bench/bench/bench.js --host n1,sea          # slegs die aangeduide gasheerkies herloop en die bestaande kasse van ander gasheerkies saamvoeg
+./bench/bench/bench.js --local c1 --offline   # --offline kan met enige modus gebruik word, slaan S3-oplaai oor en behou bestaande SVG-skakels
+./bench/bench/bench.js --render --offline     # slegs grafieke en dokumente uit kas opnuut oplewer
 ```
 
-Elke gasheer word onafhanklik uitgevoer：as een misluk, beïnvloed dit nie die res nie; die mislukte gasheer verskyn nie met verouderde resultate in die verslag nie; die skrif lys die foute redes na die weergawe op en sluit met 'n nie-nulkode.
+Elke gasheerkie werk onafhanklik: 'n mislukking op een beïnvloed nie die ander nie; 'n mislukte gasheerkie sal nie outy resultate gebruik om die huidige verslag oor te skryf nie; gedeeltelike opdaterings (`--local` / `--host`) behou standaard die bestaande kasse van die ander gasheerkies en voeg 'n samevattiging na voltooiing van die oplewing. Linux-gasheerkies gebruik standaard inheemse `glibc` (`unknown-linux-gnu`) om die evaluering te compileer en uit te voer, om die `musl`-toewyser se uitwerking op deurvoering-data te vermy. As mislukte gasheerkies bestaan, lys die skrip die misluk-oorsake na voltooiing van die oplewing en sluit met 'n nie-nulkode af.
 
 ## Prosesvlak-bewys
 

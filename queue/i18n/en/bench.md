@@ -1,6 +1,6 @@
 hio_queue covers 9 comparable scenarios, with a geometric mean speedup of ×1.4.
 
-![Geometric mean speedup of hio_queue vs. each competitor](https://x-0.kdns.fr/QUZsFeCk0OLnJ7JQkkCIEIcTaAsEQIClcfRT8TMMRcg)
+![Geometric mean speedup of hio_queue relative to each competitor](https://x-0.kdns.fr/MIbPizcd8LLZx8uNssa3cffldZYD5ROX_Jb7lSbIano)
 
 | Competitor | Scenarios | Geometric mean speedup |
 | --- | ---: | ---: |

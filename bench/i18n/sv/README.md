@@ -48,7 +48,7 @@ NAPI är inaktiverat som standard; explicit profiler påverkar endast kontrollra
   - Blockerande matris: kapacitet 1, begränsad 100, obegränsad; täcker `spsc`, `mpsc` (1/2/4/8/16 producenter) och `mpmc` (2/4/8/16 symmetrisk fan-out), samt `select` (round-robin/slumpvis/biasad), viktad multiplex (`multiplex`), väntgrupp och asynkron `oneshot`.
   - Konkurrenter: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` är fullt anslutet. Blockerande batches producenter/konsumenter är permanenta i en processnivå-arbetspool; inom batchen skickas bara uppgifter.
   - Asynkron matris `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, samt parkerade rader med kapacitet 1 `rt_spsc_park`, `rt_mpsc4_park` och tvångs-asymmetrisk kontrollrad `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementeringsnamn `hio-chan-asym`), samt tvångs-SC-kontroll för genomsnitt `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementeringsnamn `hio-chan-sc`).
-  - Sidoväljningsregler: vid kapacitet 1 använder `bounded_async` symmetrisk SC som standard; parkerade raders `_asym`-jämförelse tvingar motsatt sida; `./tool/benchGuard.js` anger regressionsgräns med mediankvoterna för två grupper. `rt_select4_typed_rr` och `rt_select4_rr` har samma protokoll och parametrar och ersätter endast selektorn med `TypedSelect` (typskål av samma form som `Select`) för att bekräfta att typskalet inte introducerar extra overhead; `rt_*_local_b100` använder `!Send`-lokala endpointer och registreras endast på enentråds `HioCore`.
+  - Sidvaljningsregler: Vid kapacitet `<= 256` går `bounded_async` som standard via symmetrisk SC, medan den stoppade radens `_asym`-jämförelse tvingar den andra sidan; `./tool/benchGuard.js` sätter regressionsgränser baserat på två gruppmediansättningar. `rt_select4_typed_rr` och `rt_select4_rr` delar protokoll och parametrar, där endast selektorn byts ut mot `TypedSelect` (ett typskall av samma typ som `Select`) för att verifiera att typskallet inte introducerar extra kostnad; `rt_*_local_b100` använder `!Send`-lokala ändpunkter och registreras enbart i en-trådad `HioCore`.
   - Konkurrenternas referensram: `hio_chan` asynkrona ändar kör på `hio_exec`, `select` med `SelectMode::Rr`, `multiplex` med `Multiplex` över fyra oberoende ringar, `oneshot` med inbyggd implementering. `tokio` spsc/mpsc använder `tokio::sync::mpsc`; `rt_select4_rr` och `rt_multiplex4` är båda `tokio::select!` med roterade startpunkter över fyra oberoende kanaler (avbrottsäker, inga förlorade meddelanden); `rt_oneshot` använder `tokio::sync::oneshot`; `rt_mpmc4_b100` hoppas över eftersom mpsc-mottagaren inte kan klonas. `async-channel`, `kanal` och `crossfire` saknar inbyggd fyrvägs asynkron select/multiplex; deras motsvarande rader använder en genuinet hängande fair `select`, `rt_oneshot` drivs av en oberoende sänduppgift som håller mottagaren hängande, och `async-channel`/`kanal` oneshot simulerar en enskild överlämning via `bounded(1)`.
 - `net`: loopback TCP, UDP och Unix domain-scenarier.
   - Scenarier: 64 B eko, 64 samtidiga anslutningar eko, 4 KiB L4-proxy, 64 KiB pipesström, anslutningsupprättningstakt, UDP ping-pong, 64-packet UDP-storvolym, `net/udp_managed_64` (hanterad poolad inkommande mottagning vs. klassisk anroparsidebuffrad mottagning på samma loopback-server), Unix domain eko och fyrkärns ekogrid.
@@ -85,16 +85,18 @@ Benchbinaryt använder `bench`-kompilationsprofil: Cargo tvingar `panic = "unwin
 
 Rapportfilen angiven av `--out` skrivs om efter varje slutfört testfall; om ett enskilt testfall hänger kvar behålls de slutförda i filen och kan slås ihop med kategoribaserad omkörning. Endast normal exit indikerar att hela körningen är komplett; samlaren avgör fortfarande om resultatet är användbart baserat på exit-kod och registerfingeravtryck.
 
-Enklick-benchmark och dokumentrendering (maskinlistan i exporterad array i `~/.config/action/bench.js`):
+Enklickutvärdering och dokumentrendering (värdlistan finns i exportarrayen i `~/.config/action/bench.js`; vid enskild körning av `--local` krävs inte denna konfiguration):
 
 ```sh
-./bench/bench/bench.js                 # Alla värdmaskiner
-./bench/bench/bench.js --local         # Endast lokal maskin
-./bench/bench/bench.js --host n1,sea   # Angiven värdmaskin
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # alla värdar
+./bench/bench/bench.js --local                # enbart uppdatera lokal (hostname som standard)
+./bench/bench/bench.js --local c1             # enbart uppdatera lokal cache för värd med namnet c1 (eller --local --name c1)
+./bench/bench/bench.js --host n1,sea          # enbart omkör angivna värdar och slå ihop befintlig cache från övriga
+./bench/bench/bench.js --local c1 --offline   # --offline kan kombineras med vilket läge som helst, hoppar över S3-uppladdning och bevarar befintliga SVG-länkar
+./bench/bench/bench.js --render --offline     # enbart omrendera diagram och dokument utifrån cache
 ```
 
-Varje värd körs oberoende: ett fel på en påverkar inte de övriga, en felaktig värd visas inte i rapporten med gamla resultat; skriptet listar felorsakerna efter renderingen är klar och avslutar med en icke-noll exitkod.
+Varje värd körs oberoende: om en värd misslyckas påverkar det inte övriga, och misslyckade värdar skriver inte över den aktuella rapporten med gamla resultat; partiella uppdateringar (`--local` / `--host`) behåller som standard befintlig cache för övriga värdar och slår ihop sammanfattningen efter rendering. Linux-värdar kompileras och körs som standard med native `glibc` (`unknown-linux-gnu`) för att undvika att `musl`-allokatorn påverkar genomströmningsdata. Om det finns misslyckade värdar listar skriptet misslyckandeorsakerna efter rendering och avslutar med icke-noll exitkod.
 
 ## Processnivå bevis
 

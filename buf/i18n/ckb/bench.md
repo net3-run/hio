@@ -1,6 +1,6 @@
 hio_buf 7 دیمەی ڕاکێنراو تێدپارێزێت، ناوەندی ژمێری ڕێژەی خێرەیی ×1.4ـە.
 
-![ڕێژەی ناوەندی ژمێری خێرەیی hio_buf بەرانبەر ڕکابەران](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![ناوەندی جیۆمەتری ڕاسترازی خێربوونی hio_buf بەراورد بە ڕکێبەرەکان](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | ڕکابەر | ژمارەی دیمەکان | ڕێژەی ناوەندی ژمێری خێرەیی |
 | --- | ---: | ---: |

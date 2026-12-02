@@ -1,6 +1,6 @@
 يغطي hio_buf 7 سيناريوهات قابلة للمقارنة، بمتوسط تسريع هندسي ×1.4.
 
-![متوسط التسريع الهندسي لـ hio_buf مقارنةً بكل منافس](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![المتوسط الهندسي لنسبة تسريع hio_buf مقارنةً بالمنافسين](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | منافس | عدد السيناريوهات | متوسط التسريع الهندسي |
 | --- | ---: | ---: |

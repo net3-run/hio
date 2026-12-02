@@ -1,11 +1,11 @@
-hio_fs meliputi 5 senario yang boleh dibandingkan, nisbah pecutan min geometri ×1.
+hio_fs merangkumi 5 senario yang boleh dibandingkan, dengan nisbah pecutan min geometri ×1.1.
 
-![Nisbah pecutan min geometri hio_fs berbanding setiap pesaing](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Nisbah pecutan min geometri hio_fs berbanding setiap produk pesaing](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Pesaing | Bilangan senario | Nisbah pecutan min geometri |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Lebih besar daripada 1 bermaksud hio lebih pantas.

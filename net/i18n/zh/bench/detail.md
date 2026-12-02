@@ -74,16 +74,16 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 72,470.7 | monoio | 64,889.9 | 0.9 |
-| net/tcp_echo_64b | hio-napi | 9,935.4 | compio | 10,150.4 | 1 |
-| net/tcp_echo_mesh | hio | 77,586.1 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 543,347 | std | 196,866.4 | 0.4 |
-| net/tcp_pipe_64k | hio | 22,544,938 | monoio | 21,490,542 | 1 |
-| net/tcp_proxy_4k | hio | 25,774.1 | monoio | 23,576.7 | 0.9 |
-| net/udp_batch_64 | hio | 396,871.2 | tokio | 423,357.2 | 1.1 |
-| net/udp_managed_64 | hio-managed | 251,180.8 | - | - | - |
-| net/udp_pingpong | hio | 9,494 | monoio | 8,913.4 | 0.9 |
-| net/uds_echo_64k | hio | 12,747,989 | monoio | 11,125,644 | 0.9 |
+| net/tcp_conn_rate | hio | 67,652 | monoio | 67,050.9 | 1 |
+| net/tcp_echo_64b | hio-napi | 10,101.6 | monoio | 9,788.1 | 1 |
+| net/tcp_echo_mesh | hio | 76,601.7 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 586,094.7 | std | 169,399.3 | 0.3 |
+| net/tcp_pipe_64k | hio | 21,880,855 | monoio | 21,254,139 | 1 |
+| net/tcp_proxy_4k | hio | 24,907.6 | monoio | 23,710.2 | 1 |
+| net/udp_batch_64 | hio | 388,127.2 | std | 388,431.8 | 1 |
+| net/udp_managed_64 | hio-managed | 282,815.4 | - | - | - |
+| net/udp_pingpong | hio | 9,274.7 | monoio | 8,557.8 | 0.9 |
+| net/uds_echo_64k | hio | 11,448,812 | monoio | 11,071,594 | 1 |
 
 ### Linux aarch64
 
@@ -183,12 +183,12 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 1,067,181.3 | std | 589,869.4 | 0.6 |
-| net/tcp_echo_64b | hio-throughput | 118,635.6 | std | 82,348.2 | 0.7 |
-| net/tcp_echo_mesh | hio | 51,705.8 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 4,003,286.4 | std | 1,234,329.7 | 0.3 |
-| net/tcp_pipe_64k | hio | 201,120,300 | std | 117,281,200 | 0.6 |
-| net/tcp_proxy_4k | hio | 266,761.1 | std | 125,947.7 | 0.5 |
-| net/udp_batch_64 | hio | 5,161,550 | std | 2,380,155.9 | 0.5 |
-| net/udp_managed_64 | hio-classic | 1,488,301.7 | - | - | - |
-| net/udp_pingpong | hio | 139,184.3 | std | 115,132.1 | 0.8 |
+| net/tcp_conn_rate | hio | 1,104,831.3 | std | 568,194.6 | 0.5 |
+| net/tcp_echo_64b | hio-throughput | 123,968.3 | std | 89,555.8 | 0.7 |
+| net/tcp_echo_mesh | hio | 55,081 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 3,994,505 | std | 1,766,421.9 | 0.4 |
+| net/tcp_pipe_64k | hio | 210,916,800 | std | 119,664,000 | 0.6 |
+| net/tcp_proxy_4k | hio | 277,469.5 | std | 120,390.5 | 0.4 |
+| net/udp_batch_64 | hio | 2,228,875 | std | 2,464,631 | 1.1 |
+| net/udp_managed_64 | hio-classic | 1,573,412.7 | - | - | - |
+| net/udp_pingpong | hio | 148,333.2 | std | 117,354.9 | 0.8 |

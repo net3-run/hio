@@ -48,7 +48,7 @@ NAPI bị tắt theo mặc định và mức cấu hình được chỉ định 
   - Ma trận chặn: dung lượng 1, giới hạn 100 và không giới hạn, bao phủ `spsc`, `mpsc` (1/2/4/8/16 producer) và `mpmc` (fan-out đối xứng 2/4/8/16), ngoài ra còn có `select` (luân phiên/ngẫu nhiên/thiên lệch), ghép kênh có trọng số (`multiplex`), wait group và `oneshot` bất đồng bộ.
   - Các đối thủ: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; tất cả đều đã được tích hợp với `hio_chan`. Producer/consumer của các batch chặn nằm thường trực trong pool worker cấp tiến trình; trong mỗi batch chỉ gửi tác vụ vào pool.
   - Ma trận bất đồng bộ `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, cùng các dòng park có dung lượng 1 là `rt_spsc_park`, `rt_mpsc4_park` và các dòng đối chứng bắt buộc bất đối xứng `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (tên triển khai `hio-chan-asym`), cùng đối chứng SC bắt buộc cho các dòng throughput là `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (tên triển khai `hio-chan-sc`).
-  - Quy tắc chọn phía: khi dung lượng là 1, `bounded_async` mặc định dùng SC đối xứng, còn phép đối chiếu `_asym` của dòng lưu trú sẽ ép dùng phía còn lại; `./tool/benchGuard.js` dùng tỷ số trung vị của hai nhóm để đặt ngưỡng hồi quy. `rt_select4_typed_rr` và `rt_select4_rr` có cùng giao thức và tham số, chỉ thay bộ chọn bằng `TypedSelect` (lớp vỏ kiểu đồng hình của `Select`) nhằm xác nhận lớp vỏ kiểu không tạo thêm chi phí; `rt_*_local_b100` dùng đầu cuối cục bộ `!Send` và chỉ đăng ký trên `HioCore` đơn luồng.
+  - Quy tắc chọn cạnh: khi dung lượng `<= 256`, `bounded_async` mặc định dùng SC đối xứng; hàng dừng `_asym` đối chiếu buộc phía bên kia; `./tool/benchGuard.js` dùng tỷ số trung vị của hai nhóm để đặt ngưỡng hồi quy. `rt_select4_typed_rr` và `rt_select4_rr` cùng giao thức cùng tham số, chỉ thay selector bằng `TypedSelect` (vỏ kiểu đồng dạng của `Select`), để xác nhận vỏ kiểu không thêm chi phí; `rt_*_local_b100` dùng endpoint cục bộ `!Send`, chỉ đăng ký trên `HioCore` đơn luồng.
   - Quy cách đối chiếu với các đối thủ: endpoint bất đồng bộ của `hio_chan` chạy trên `hio_exec`, `select` dùng `SelectMode::Rr`, `multiplex` dùng `Multiplex` với bốn ring độc lập, `oneshot` dùng triển khai nguyên bản; spsc/mpsc của `tokio` dùng `tokio::sync::mpsc`, cả `rt_select4_rr` và `rt_multiplex4` đều dùng `tokio::select!` xoay vòng điểm bắt đầu trên bốn channel độc lập (an toàn khi hủy, không mất message), `rt_oneshot` dùng `tokio::sync::oneshot`, còn `rt_mpmc4_b100` bị bỏ qua vì đầu nhận mpsc không thể clone; `async-channel`, `kanal` và `crossfire` không có select/multiplex bất đồng bộ bốn đường nguyên bản nên các dòng tương ứng dùng `select` công bằng có khả năng thực sự tạm dừng, `rt_oneshot` được điều khiển bởi một tác vụ gửi độc lập để đầu nhận tạm dừng, còn oneshot của `async-channel`/`kanal` dùng `bounded(1)` để mô phỏng một lần bàn giao.
 - `net`: các kịch bản TCP loopback, UDP và Unix domain.
   - Các kịch bản: echo 64B, echo đồng thời trên 64 kết nối, proxy tầng 4 4KiB, luồng pipeline 64KiB, tốc độ thiết lập kết nối, UDP ping-pong, xử lý hàng loạt 64 gói UDP, `net/udp_managed_64` (so sánh nhận gói theo pool được quản lý với nhận gói kiểu kinh điển dùng bộ đệm của phía gọi trên cùng một server loopback), echo Unix domain và lưới echo bốn lõi.
@@ -85,16 +85,18 @@ Binary benchmark sử dụng profile biên dịch `bench`: Cargo sẽ bắt bu�
 
 File báo cáo do `--out` chỉ định được ghi lại sau mỗi khi hoàn thành một test case; nếu một test case bị treo, các test case đã hoàn thành vẫn được giữ trong file và có thể hợp nhất với kết quả chạy lại theo danh mục. Chỉ khi thoát bình thường mới được xem là đã hoàn thành toàn bộ lượt chạy; bộ thu thập vẫn dựa vào mã thoát và fingerprint của registry để quyết định kết quả có thể sử dụng hay không.
 
-Chạy benchmark bằng một lệnh và kết xuất tài liệu (danh sách máy chủ nằm trong mảng được export của `~/.config/action/bench.js`):
+Đánh giá một chạm và render tài liệu (danh sách máy chủ nằm trong mảng xuất của `~/.config/action/bench.js`; chạy riêng `--local` thì không cần cấu hình này):
 
 ```sh
-./bench/bench/bench.js                 # toàn bộ máy chủ
-./bench/bench/bench.js --local         # chỉ máy hiện tại
-./bench/bench/bench.js --host n1,sea   # máy chỉ định
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # tất cả máy chủ
+./bench/bench/bench.js --local                # chỉ cập nhật máy cục bộ (mặc định lấy hostname)
+./bench/bench/bench.js --local c1             # chỉ cập nhật cache máy cục bộ tên c1 (hoặc --local --name c1)
+./bench/bench/bench.js --host n1,sea          # chỉ chạy lại máy được chỉ định và gộp cache hiện có của các máy còn lại
+./bench/bench/bench.js --local c1 --offline   # --offline dùng được với bất kỳ chế độ nào, bỏ qua upload S3 và giữ liên kết SVG hiện có
+./bench/bench/bench.js --render --offline     # chỉ render lại biểu đồ và tài liệu từ cache
 ```
 
-Mỗi host chạy độc lập: một host thất bại không ảnh hưởng các host còn lại, host thất bại không đưa kết quả cũ vào báo cáo; script liệt kê nguyên nhân thất bại sau khi render xong và thoát với mã khác không.
+Mỗi máy chủ chạy độc lập: một máy lỗi không ảnh hưởng các máy còn lại, máy lỗi sẽ không dùng kết quả cũ đè lên báo cáo hiện tại; cập nhật cục bộ (`--local` / `--host`) mặc định giữ cache hiện có của các máy còn lại và gộp tổng hợp sau khi render xong. Máy chủ Linux mặc định dùng `glibc` native (`unknown-linux-gnu`) để biên dịch và chạy đánh giá, tránh allocator `musl` ảnh hưởng dữ liệu thông lượng. Nếu có máy lỗi, script sẽ liệt kê nguyên nhân sau khi render xong và thoát với mã khác 0.
 
 ## Bằng chứng cấp tiến trình
 

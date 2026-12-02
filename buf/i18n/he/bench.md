@@ -1,6 +1,6 @@
 hio_buf מכסה 7 תרחישים ניתנים להשוואה, האצה ממוצעת גיאומטרית ×1.4.
 
-![האצה ממוצעת גיאומטרית של hio_buf בהשוואה לכל המתחרים](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![יחס ההאצה הממוצע הגאומטרי של hio_buf ביחס לכל המתחרים](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | מתחרים | מספר תרחישים | האצה ממוצעת גיאומטרית |
 | --- | ---: | ---: |

@@ -48,7 +48,7 @@ NAPI è disabilitato di default; i profili espliciti agiscono solo sulle righe d
   - Matrice bloccante: capacità 1, bounded 100, unbounded, che copre `spsc`, `mpsc` (1/2/4/8/16 producer) e `mpmc` (fan-out simmetrico 2/4/8/16), più `select` (round-robin / casuale / biased), multiplex a pesi (`multiplex`), gruppi di attesa e `oneshot` asincrono.
   - Competitor: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` è integralmente integrato. I producer/consumer dei batch bloccanti risiedono in una worker pool a livello di processo; all'interno del batch si inviano solo task.
   - Matrice asincrona `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, più le righe park a capacità 1 `rt_spsc_park`, `rt_mpsc4_park` e le righe di controllo a asimmetria forzata `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (nome implementazione `hio-chan-asym`), e le righe di controllo SC forzata per throughput `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (nome implementazione `hio-chan-sc`).
-  - Regola di selezione del lato: con capacità 1, `bounded_async` adotta di default il percorso simmetrico SC; il contrapposto `_asym` della riga in stazionamento forza il lato opposto; `./tool/benchGuard.js` stabilisce una soglia di regressione tramite il rapporto mediano di due gruppi. `rt_select4_typed_rr` e `rt_select4_rr` condividono protocollo e parametri, sostituendo solo il selettore con `TypedSelect` (guscio tipizzato omologo di `Select`), per verificare che il guscio tipizzato non introduca overhead aggiuntivo; `rt_*_local_b100` impiega endpoint locali `!Send`, registrati esclusivamente sull'istanza a singolo thread di `HioCore`.
+  - Regole di selezione del lato: con capacità `<= 256`, `bounded_async` adotta per default la SC simmetrica; il riferimento `_asym` della riga di stallo forza il lato opposto. `./tool/benchGuard.js` imposta la soglia di regressione tramite il rapporto tra le mediane dei due gruppi. `rt_select4_typed_rr` e `rt_select4_rr` condividono protocollo e parametri; l'unica differenza è la sostituzione del selettore con `TypedSelect` (guscio di tipo isomorfo a `Select`), per verificare che il guscio non introduca overhead aggiuntivo. `rt_*_local_b100` usa endpoint locali `!Send` ed è registrato esclusivamente su `HioCore` single-thread.
   - Parametro competitivo: gli endpoint asincroni di `hio_chan` girano su `hio_exec`, `select` usa `SelectMode::Rr`, `multiplex` usa `Multiplex` con quattro ring indipendenti, `oneshot` usa l'implementazione nativa; per `tokio`, spsc/mpsc usa `tokio::sync::mpsc`; `rt_select4_rr` e `rt_multiplex4` sono entrambi `tokio::select!` con rotazione del punto di partenza su quattro channel indipendenti (sicuro al cancel, nessuna perdita di messaggi); `rt_oneshot` usa `tokio::sync::oneshot`; `rt_mpmc4_b100` viene saltato perché il ricevitore mpsc non è clonabile; `async-channel`, `kanal` e `crossfire` non hanno un nativo select/multiplex asincrono a quattro vie: le righe corrispondenti usano un `select` equo effettivamente sospeso, `rt_oneshot` è guidato da un task di invio indipendente che sospende il ricevente, e oneshot di `async-channel`/`kanal` simula il singolo handoff con `bounded(1)`.
 - `net`: scenari TCP loopback, UDP e Unix domain.
   - Scenari: echo 64B, echo concorrente a 64 connessioni, proxy a quattro livelli 4KiB, stream pipe 64KiB, velocità di stabilizzazione connessioni, ping-pong UDP, batch 64 pacchetti UDP, `net/udp_managed_64` (confronto su lo stesso server loopback tra ricezione pooling gestita e ricezione classica a buffer di chiama), echo Unix domain e griglia echo a quattro core.
@@ -85,16 +85,18 @@ L'eseguibile di benchmark usa il profile di compilazione `bench`: Cargo impone `
 
 Il file di report specificato con `--out` viene riscritto ad ogni completamento di un test case: se un singolo caso si blocca, i case già completati restano nel file e possono essere fusi con i risultati di un re-run per categoria; solo l'uscita pulita indica che il run è completo; il collector valuta comunque l'utilizzabilità dei risultati tramite exit code e impronta del registro.
 
-Benchmark one-shot e rendering della documentazione (l'elenco host è nell'array esportato di `~/.config/action/bench.js`):
+Esecuzione in un clic di benchmark e rendering della documentazione (l'elenco degli host è nell'array export di `~/.config/action/bench.js`; con `--local` non è necessaria questa configurazione):
 
 ```sh
-./bench/bench/bench.js                 # tutti gli host
-./bench/bench/bench.js --local         # solo locale
-./bench/bench/bench.js --host n1,sea   # host specificati
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # tutti gli host
+./bench/bench/bench.js --local                # aggiorna solo l'host locale (di default legge hostname)
+./bench/bench/bench.js --local c1             # aggiorna solo la cache locale con nome c1 (oppure --local --name c1)
+./bench/bench/bench.js --host n1,sea          # riesegue solo gli host specificati e fonde con le cache esistenti degli altri
+./bench/bench/bench.js --local c1 --offline   # --offline è compatibile con qualsiasi modalità, salta l'upload su S3 e preserva i link SVG esistenti
+./bench/bench/bench.js --render --offline     # rigenera solo grafici e documentazione dalla cache
 ```
 
-Ogni host gira in modo indipendente: un fallimento su uno non influisce sugli altri; gli host in errore non vengono inclusi nel report con risultati obsoleti; lo script elenca le cause di fallimento dopo il rendering ed esce con codice non zero.
+Ogni host viene eseguito in modo indipendente: un fallimento non compromette gli altri e l'host in errore non sovrascrive il report corrente con risultati obsoleti. Gli aggiornamenti parziali (`--local` / `--host`) conservano di default le cache esistenti degli altri host e le fondono nel riepilogo al termine del rendering. Gli host Linux compilano ed eseguono i benchmark con `glibc` nativa (`unknown-linux-gnu`) per evitare che l'allocator `musl` influenzi i dati di throughput. In presenza di host con esito negativo, lo script elenca le cause di errore dopo il rendering ed esce con codice non nullo.
 
 ## Evidenze a livello di processo
 

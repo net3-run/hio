@@ -1,12 +1,12 @@
-hio_exec 8 senaryoyên berhevbar digire û rêjeya zûtirbûna navîn a geometrîk ×2.9 e。
+hio_exec 8 senaryoyên berhevkirî dorpêş dike, rêjeya lezkirinê ya navînî geometrîk ×3.
 
-![Rêjeya zûtirbûna navîn a geometrîk ya hio_exec li hember reqîban](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![Rêjeya lezkirinê ya navînî geometrîk a hio_exec li hember rakêşbarên hemû](https://x-0.kdns.fr/dkT9MI-N21vKoNtmvxCsvjJFyYcADCQz4gMXrpiWfiw)
 
 | Reqîb | Hejmara senaryoyan | Rêjeya zûtirbûna navîn a geometrîk |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
 | smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > Ji 1 mezintir tê vê wateyê ku hio zûtir e。

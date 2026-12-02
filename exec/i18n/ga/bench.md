@@ -1,12 +1,12 @@
-Clúdaíonn hio_exec 8 gcás inchomparáide, agus is é ×2.9 meán geoiméadrach an luasghéaraithe.
+Cuimsíonn hio_exec 8 scéana comparáidíochta, le luasú meán-ghéiméadraigh ×3.
 
-![Meán geoiméadrach an luasghéaraithe ag hio_exec i gcomparáid leis na hiomaitheoirí](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![Luasú meán-ghéiméadraigh hio_exec i gcomparáid le gach cóir](https://x-0.kdns.fr/dkT9MI-N21vKoNtmvxCsvjJFyYcADCQz4gMXrpiWfiw)
 
 | Iomaitheoir | Líon na gcásanna | Meán geoiméadrach an luasghéaraithe |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
 | smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > Ciallaíonn luach níos mó ná 1 go bhfuil hio níos tapúla.

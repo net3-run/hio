@@ -1,6 +1,6 @@
 hio_buf mencakup 7 skenario yang dapat dibandingkan, rasio percepatan rata-rata geometris ×1,4.
 
-![Rasio percepatan rata-rata geometris hio_buf relatif terhadap masing-masing kompetitor](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Rasio percepatan rata-rata geometri hio_buf relatif terhadap masing-masing pesaing](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Kompetitor | Jumlah skenario | Rasio percepatan rata-rata geometris |
 | --- | ---: | ---: |

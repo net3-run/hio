@@ -6,17 +6,17 @@ execution core တစ်ခုစီသည် private event loop နှင့်
 
 ## စွမ်းဆောင်ရည် benchmark
 
-စစ်စစ် ကွန်ပျူတာ ၁၁ လုံးဖြင့် native compile လုပ်ပြီး `tokio`၊ `smol`၊ `compio`၊ `monoio` နှင့် channel, queue, byte buffer မြစ်ကြောင်းအမျိုးမျိုးများကို တစ်လုံးတည်းပေါ်တွင် နှိုင်းယှဉ်ထားပြီး Linux (x86_64, aarch64), macOS နှင့် Windows ကို လွှမ်းခြုံကာ နှိုင်းယှဉ်နိုင်သော စင် ၁၀၃ ခု ပါဝင်ပါသည်။ စင်အားလုံး၏ geometric mean speedup သည် ×1.3 ဖြစ်ပါသည် (၁ ထက်ကြီးလျှင် hio ပိုမြန်သည်)။
+Physical machine ၁၁ ခုအပေါ် native compile လုပ်ပြီး `tokio`၊ `smol`၊ `compio`၊ `monoio` နှင့် channel၊ queue၊ byte buffer library များနဲ့ တူညီသော machine ပေါ်မှာ compare လုပ်ထားပါတယ်။ Linux (x86_64၊ aarch64)၊ macOS နှင့် Windows ကို ဖြည့်အားထုတ်ပြီး စုစုပေါင်း compare လုပ်နိုင်တဲ့ scenario ၁၀၃ ခု ရှိပါတယ်။ Scenario အားလုံး၏ geometric mean speedup ratio မှာ ×1.4 (၁ ထက်ကြီးရင် hio ပိုမြန်တာ) ဖြစ်ပါတယ်။
 
 | Platform | Host အရေအတွက် | Geometric mean speedup |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synchronization primitives (×6.6), DNS resolution (×4.4), timers (×3.5), signals (×3) နှင့် task spawning (×2.7) တွင် ရှေ့ရောက်နေသည်။ Channels (×0.8), network small-packet echo နှင့် slot table (×0.6) တွင် နောက်လိုက်နေသေးပြီး၊ မြှင့်တင်ရမည့် အချက်များကို [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) တွင် ဖော်ပြထားပါသည်။ အမျိုးအစားအလိုက် စုစည်းချက်၊ စင်တစ်ခုချင်း နှိုင်းယှဉ်ချက်နှင့် ကွန်ပျူတာတစ်လုံးချင်း အသေးစိတ်ကို [benchmark report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) တွင် ကြည့်နိုင်ပါသည်။
+Synchronization primitive (×6.6)၊ domain resolution (×4.5)၊ timer (×3.7)၊ signal (×3.1) နှင့် task spawning (×2.8) က ပေါ်လွန်ပါတယ်။ Channel (×0.9)၊ network (×0.9)၊ request client (×0.8) နှင့် slot table (×0.6) ကတော့ နောက်မိနေဆဲဖြစ်ပြီး improvement items ကို [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) မှာ မှတ်တမ်းတင်ထားပါတယ်။ Category summary၊ scene-by-scene comparison နှင့် per-machine breakdown က [benchmark report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) မှာ ကြည့်နိုင်ပါတယ်။
 
 ## အဓိကအင်္ဂါရုများ
 

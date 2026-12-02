@@ -866,3 +866,17 @@ aaMedRJfQp9JAWtl-Cq4GQ | queue/spsc_round_b1024 | hio-spsc | 28.9 | rtrb | 34.6 
 d9OvgzBi9K4yUouq2fF0Vg | queue/spsc_seg_round | hio-spsc-seg | 35.5 | crossbeam-seg | 132.6 | 3.7 |
 bo1GmsN0lngZEqfmRD3SYw | queue/spsc_seg_xthread | hio-spsc-seg | 1,945,600 | crossbeam-seg | 5,009,600 | 2.6 |
 pGupYH0N6cZmoRDTKi2ENQ | queue/spsc_xthread_b1024 | hio-spsc | 4,589,400 | crossbeam | 3,215,100 | 0.7 |
+$CSp0XVc2gY41AKRn9Zo6BQ
+vELuN2kUs3WcwzOq7ec7ow hio_queue 覆盖 9 个可对比场景，几何平均加速比 ×1.4。
+XeGuUIe26p2Rjx8vmdvBUg ![hio_queue 相对各竞品的几何平均加速比](https://x-0.kdns.fr/MIbPizcd8LLZx8uNssa3cffldZYD5ROX_Jb7lSbIano)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+S6VfdcLWWAcpVOFCMpBy0Q | crossbeam | 8 | 1.5 |
+C46AVhUeBN0i_vuINOXE-g | rtrb | 2 | 0.8 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/CSp0XVc2gY41AKRn9Zo6BQ
+vELuN2kUs3WcwzOq7ec7ow hio_queue covers 9 comparable scenarios, with a geometric mean speedup of ×1.4.
+XeGuUIe26p2Rjx8vmdvBUg ![Geometric mean speedup of hio_queue relative to each competitor](https://x-0.kdns.fr/MIbPizcd8LLZx8uNssa3cffldZYD5ROX_Jb7lSbIano)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+S6VfdcLWWAcpVOFCMpBy0Q | crossbeam | 8 | 1.5 |
+C46AVhUeBN0i_vuINOXE-g | rtrb | 2 | 0.8 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.

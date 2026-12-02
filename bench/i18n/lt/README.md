@@ -48,7 +48,7 @@ NAPI pagal numatymą išjungtas, o aiški pakopa veikia tik kontrolinėse eilut�
   - Blokavimo matrica: talpa 1, ribota 100, neribota, apima `spsc`, `mpscitz` (1/2/4/8/16 gamintojų) ir `mpmc` (2/4/8/16 simetriškas išskirstymas), taip pat `select` (ciklinis/atsitiktinis/šališkas), svertinį multipleksavimą (`multiplex`), laukimo grupę ir asinchroninį `oneshot`.
   - Konkurentai: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` įtrauktas visur. Blokuojančiose partijose gamintojai/vartotojai yra nuolatiniai procesų lygio darbuotojų telkinio nariai; partijos viduje tik pateikiamos užduotys.
   - Asinchroninė matrica `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, taip pat talpos 1 sustojimo eilutės `rt_spsc_park`, `rt_mpsc4_park` ir priverstinai asimetrinės kontrolinės eilutės `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (įgyvendinimo pavadinimas `hio-chan-asym`), pralaidumo eilučių priverstinė SC kontrolė `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (įgyvendinimo pavadinimas `hio-chan-sc`).
-  - Pusės pasirinkimo taisyklės: kai talpa 1, `bounded_async` numatytai naudoja simetrinę SC; sulaikytoje eilutėje `_asym` palyginimas priverčia priešingą pusę; `./tool/benchGuard.js` dviem medianos santykio rinkiniams nustato regresijos slenkstį. `rt_select4_typed_rr` ir `rt_select4_rr` – tas pats protokolas ir tie patys parametrai, tik selektorius pakeistas į `TypedSelect` (`Select` to paties tipo apvalkalą), kad patvirtintume, jog tipo apvalkalas nekuria papildomos išlaidos; `rt_*_local_b100` naudoja `!Send` vietinius galus, registruojamus tik vienagrečiui `HioCore`.
+  - Kraštų pasirinkimo taisyklės: kai talpa `<= 256`, `bounded_async` pagal nutylėjimą naudoja simetrinį SC, sustojimo eilutės `_asym` palyginimas priverčia kitą pusę; `./tool/benchGuard.js` naudojant dviejų grupių medianų santykį nustato regresijos slenkstį. `rt_select4_typed_rr` ir `rt_select4_rr` turi tą patį protokolą ir tuos pačius parametrus, tik selektorius pakeistas `TypedSelect` (`Select` to paties tipo apvalkalas), siekiant patikrinti, kad tipo apvalkalas nesukeltų papildomo krūvio; `rt_*_local_b100` naudoja `!Send` lokalius galus, registruojamus tik vienkartėje `HioCore`.
   - Konkurentų konfigūracija: `hio_chan` asinchroniniai galiniai taškai veikia ant `hio_exec`, `select` naudoja `SelectMode::Rr`, `multiplex` naudoja `Multiplex` su keturiais nepriklausomais žiedais, `oneshot` naudoja natyvią įgyvendinimą; `tokio` spsc/mpsc naudoja `tokio::sync::mpsc`, `rt_select4_rr` ir `rt_multiplex4` abu yra `tokio::select!`, kuris keturiuose nepriklausomuose kanaluose kaitalioja pradžią (atšaukimui saugus, nepraranda pranešimų), `rt_oneshot` naudoja `tokio::sync::oneshot`, `rt_mpmc4_b100` praleidžiama, nes mpsc imtuvo negalima klonuoti; `async-channel`, `kanal` ir `crossfire` neturi natyvaus keturių krypčių asinchroninio select/multiplex, jų atitinkamose eilutėse naudojamas tikrai sustabdantis teisingas `select`, `rt_oneshot` varomas atskiros siuntimo užduoties, kuri sustabdo imtuvą, o `async-channel`/`kanal` oneshot imituojamas su `bounded(1)` vienkartiniam perdavimui.
 - `net`: loopback TCP, UDP ir Unix domeno scenarijai.
   - Scenarijai: 64B aidas, 64 lygiagrečių jungčių aidas, 4 KiB keturių sluoksnių proxy, 64 KiB vamzdžio srautas, jungčių užmezgimo sparta, UDP ping-pongas, 64 paketų UDP partinė siunta, `net/udp_managed_64` (tame pačiame loopback serveryje lyginamas valdomo telkinio paketų priėmimas su klasikiniu kviečiančiojo buferio paketų priėmimu), Unix domeno aidas ir keturių branduolių aido tinklelis.
@@ -85,16 +85,18 @@ Vertinimo dvejetainis failas naudoja `bench` kompiliavimo profilį: Cargo bench 
 
 `--out` nurodytas ataskaitos failas perrašomas po kiekvieno užbaigto testinio atvejo; jei vienas testinis atvejis užstringa, jau užbaigti atvejai lieka faile ir juos galima sujungti su rezultatais, gautais perleidus pagal kategoriją; tik normalus išėjimas reiškia, kad visas ciklas baigtas, o rinkėjas vis tiek sprendžia apie rezultatų tinkamumą pagal išėjimo kodą ir registro pirštų atspaudą.
 
-Vieno mygtuko vertinimas ir dokumentacijos atvaizdavimas (mašinų sąrašas yra `~/.config/action/bench.js` eksportuotame masyve):
+Vertinimas vienu paspaudimu ir dokumentų atvaizdavimas (mašinų sąrašas – eksportuojamas masyvas `~/.config/action/bench.js`; paleidus tik `--local` šios konfigūracijos nereikia):
 
 ```sh
-./bench/bench/bench.js                 # visos mašinos
-./bench/bench/bench.js --local         # tik ši mašina
-./bench/bench/bench.js --host n1,sea   # nurodytos mašinos
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # visos mašinos
+./bench/bench/bench.js --local                # atnaujinti tik vietinę mašiną (pagal nutylėjimą imamas hostname)
+./bench/bench/bench.js --local c1             # atnaujinti tik vietinį kešą pavadinimu c1 (arba --local --name c1)
+./bench/bench/bench.js --host n1,sea          # paleisti tik nurodytas mašinas ir sujungti kitų mašinų esamus kešus
+./bench/bench/bench.js --local c1 --offline   # --offline tinka su bet kuriuo režimu, praleidžia S3 įkėlimą ir išlaiko esamas SVG nuorodas
+./bench/bench/bench.js --render --offline     # tik iš kešo vėl atvaizduoti diagramas ir dokumentus
 ```
 
-Kiekvienas hostas veikia nepriklausomai: vieno hosto nesėkmė neveikia likusių hostų; nepavydę hostai neatrodo ataskaitoje su senais rezultatais; skriptas po atvaizdavimo išvardija nesėkmių priežastis ir baigia darbą ne nulišku baigties kodu.
+Kiekviena mašina veikia nepriklausomai: vienos mašinos nesėkmė nepaveikia kitų, nesėkminga mašina neperrašinėja dabartinės ataskaitos senais rezultatais; dalinis atnaujinimas (`--local` / `--host`) pagal nutylėjimą saugo kitų mašinų esamus kešus ir po atvaizdavimo pabaigos sujungia suvestinę. Linux mašinos pagal nutylėjimą naudoja natyvų `glibc` (`unknown-linux-gnu`) kompiliavimui ir vertinimo paleidimui, kad išvengtumėme `musl` paskirstytuvo poveikio pralaidumo duomenims. Jei yra nesėkmingų mašinų, skriptas po atvaizdavimo pabaigos išvardija nesėkmės priežastis ir baigiasi neneigiamu kodu.
 
 ## Procesų lygio įrodymai
 

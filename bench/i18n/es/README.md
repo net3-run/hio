@@ -48,7 +48,7 @@ NAPI está desactivado por defecto; las configuraciones explícitas solo afectan
   - Matriz bloqueante: capacidad 1, acotado 100, sin límite; cubre `spsc`, `mpsc` (1/2/4/8/16 productores) y `mpmc` (2/4/8/16 abanico simétrico), además de `select` (rotación/aleatorio/bias), multiplexación ponderada (`multiplex`), grupo de espera y `oneshot` asincrónico.
   - Competidores: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` está totalmente integrado. Los productores/consumidores de los lotes bloqueantes residen en un pool de trabajo a nivel de proceso; dentro del lote solo se envían tareas.
   - Matriz asincrónica `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, además de las filas de estacionamiento con capacidad 1 (`rt_spsc_park`, `rt_mpsc4_park`) y las filas de contraste con asimetría forzada (`rt_spsc_park_asym`, `rt_mpsc4_park_asym`, nombre de implementación `hio-chan-asym`), y las filas de contraste SC forzado para throughput (`rt_spsc_b100_sc`, `rt_mpsc4_b100_sc`, nombre de implementación `hio-chan-sc`).
-  - Reglas de selección de lado: con capacidad 1, `bounded_async` usa por defecto SC simétrico, y el control `_asym` de la fila en espera fuerza el lado opuesto; `./tool/benchGuard.js` establece el umbral de regresión mediante la razón entre las medianas de dos grupos. `rt_select4_typed_rr` y `rt_select4_rr` usan el mismo protocolo y los mismos parámetros; solo se sustituye el selector por `TypedSelect` (un envoltorio de tipos de igual forma que `Select`) para confirmar que dicho envoltorio no introduce sobrecarga adicional. `rt_*_local_b100` usa puntos de conexión locales `!Send` y solo se registra en un `HioCore` de un solo hilo.
+  - Reglas de selección de lado: cuando la capacidad es `<= 256`, `bounded_async` usa por defecto SC simétrico; el contraste `_asym` en la línea de parada fuerza el otro lado; `./tool/benchGuard.js` establece el umbral de regresión mediante el ratio mediano de dos grupos. `rt_select4_typed_rr` y `rt_select4_rr` comparten el mismo protocolo y parámetros, solo se sustituye el selector por `TypedSelect` (envoltorio de tipo homogéneo a `Select`), para confirmar que el envoltorio de tipo no introduce overhead adicional; `rt_*_local_b100` usa endpoints locales `!Send` y solo se registra en `HioCore` de un solo hilo.
   - Criterios de competidores: los endpoints asincrónicos de `hio_chan` corren sobre `hio_exec`; `select` usa `SelectMode::Rr`, `multiplex` usa `Multiplex` con cuatro anillos independientes y `oneshot` usa la implementación nativa. En `tokio`, spsc/mpsc usa `tokio::sync::mpsc`; `rt_select4_rr` y `rt_multiplex4` son `tokio::select!` sobre cuatro canales independientes con punto de inicio rotativo (seguro ante cancelación, sin pérdida de mensajes); `rt_oneshot` usa `tokio::sync::oneshot`; `rt_mpmc4_b100` se omite porque el receptor de mpsc no es clonable. `async-channel`, `kanal` y `crossfire` no tienen select/multiplex asincrónico nativo de cuatro vías; sus filas correspondientes usan un `select` justo con suspenso real; `rt_oneshot` tiene el receptor suspendido dirigido por una tarea de envío independiente; el oneshot de `async-channel`/`kanal` simula un solo traspaso con `bounded(1)`.
 - `net`: escenarios de TCP de bucle, UDP y dominio Unix.
   - Escenarios: eco de 64 B, eco concurrente con 64 conexiones, proxy de cuatro capas de 4 KiB, flujo de tubería de 64 KiB, tasa de establecimiento de conexiones, ping-pong UDP, lote UDP de 64 paquetes, `net/udp_managed_64` (comparación de recepción de paquetes con pool gestionado frente a recepción con buffer del llamador clásico, en el mismo servidor de bucle), eco en dominio Unix y malla de eco de cuatro núcleos.
@@ -85,16 +85,18 @@ El binario de benchmarking usa el perfil de compilación `bench`: Cargo fuerza `
 
 El archivo de informe especificado por `--out` se reescribe una vez completado cada caso; si un caso se congela, los casos ya completados se conservan en el archivo y pueden fusionarse con resultados de repeticiones por categoría; solo una terminación normal representa la completitud de toda la ronda; el recolector sigue determinando la utilizabilidad del resultado mediante el código de salida y la huella del registro.
 
-Evaluación de un solo clic y renderizado de documentación (la lista de hosts está en el arreglo exportado de `~/.config/action/bench.js`):
+Evaluación y renderizado de documentación en un solo comando (la lista de hosts está en el array exportado de `~/.config/action/bench.js`; al ejecutar solo `--local` no se necesita esa configuración):
 
 ```sh
-./bench/bench/bench.js                 # todos los hosts
-./bench/bench/bench.js --local         # solo local
-./bench/bench/bench.js --host n1,sea   # hosts especificados
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # todos los hosts
+./bench/bench/bench.js --local                # solo actualizar la máquina local (usa el hostname por defecto)
+./bench/bench/bench.js --local c1             # solo actualizar la caché local del host c1 (o --local --name c1)
+./bench/bench/bench.js --host n1,sea          # solo reejecutar los hosts especificados y fusionar la caché existente de los demás
+./bench/bench/bench.js --local c1 --offline   # --offline es compatible con cualquier modo; omite la subida a S3 y conserva los enlaces SVG existentes
+./bench/bench/bench.js --render --offline     # solo re-renderiza gráficos y documentación a partir de la caché
 ```
 
-Cada host se ejecuta de forma independiente: el fallo de uno no afecta a los demás, y los hosts fallidos no aparecerán en el informe con resultados obsoletos; el script enumera las causas de fallo tras la renderización y termina con código no cero.
+Cada host se ejecuta de forma independiente: el fallo de uno no afecta a los demás, y un host fallido no sobrescribe el informe actual con resultados antiguos; las actualizaciones parciales (`--local` / `--host`) conservan por defecto la caché existente de los demás hosts y fusionan los resúmenes al completarse el renderizado. Los hosts Linux compilan y ejecutan las evaluaciones con `glibc` nativo (`unknown-linux-gnu`) por defecto, para evitar que el asignador `musl` afecte los datos de throughput. Si hay hosts fallidos, el script enumera las causas de fallo al terminar el renderizado y finaliza con un código de salida no cero.
 
 ## Evidencia a nivel de proceso
 

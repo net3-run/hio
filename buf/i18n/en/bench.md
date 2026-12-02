@@ -1,6 +1,6 @@
 hio_buf covers 7 comparable scenarios with a geometric mean speedup of ×1.4.
 
-![Geometric mean speedup of hio_buf relative to each competitor](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometric mean speedup of hio_buf over each competitor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Competitor | # of Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |

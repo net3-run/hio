@@ -6,17 +6,17 @@ Tiap core eksekusi menjalankan event loop dan pool memori privat secara independ
 
 ## Evaluasi Kinerja
 
-Kompilasi native pada 11 mesin fisik, dibandingkan pada mesin yang sama dengan `tokio`, `smol`, `compio`, `monoio`, serta berbagai pustaka kanal, antrean, dan buffer byte, mencakup Linux (x86_64, aarch64), macOS, dan Windows, dengan total 103 skenario yang dapat dibandingkan. Rata-rata geometrik rasio percepatan seluruh skenario adalah ×1.3 (nilai lebih dari 1 berarti hio lebih cepat):
+11 perangkat fisik dikompilasi secara native, dibandingkan di perangkat yang sama dengan `tokio`, `smol`, `compio`, `monoio`, serta berbagai pustaka kanal, antrean, dan buffer byte, mencakup Linux (x86_64, aarch64), macOS, dan Windows, dengan total 103 skenario perbandingan. Rata-rata geometris rasio percepatan seluruh skenario adalah ×1.4 (lebih dari 1 berarti hio lebih cepat):
 
 | Platform | Jumlah host | Rata-rata geometrik rasio percepatan |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Primitif sinkronisasi (×6.6), resolusi nama domain (×4.4), timer (×3.5), sinyal (×3), dan peluncuran tugas (×2.7) unggul; kanal (×0.8), echo paket jaringan berukuran kecil, dan tabel slot (×0.6) masih tertinggal, dengan item perbaikan dicatat di [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Ringkasan per kategori, perbandingan per skenario, dan rincian per host tersedia dalam [laporan benchmark](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Primitif sinkronisasi (×6,6), resolusi domain (×4,5), timer (×3,7), sinyal (×3,1), dan penciptaan tugas (×2,8) unggul; kanal (×0,9), jaringan (×0,9), klien permintaan (×0,8), dan tabel slot (×0,6) masih tertinggal. Item perbaikan tercatat di [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Ringkasan per kategori, perbandingan per skenario, dan rincian per perangkat tersedia di [laporan evaluasi](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Ciri Utama
 

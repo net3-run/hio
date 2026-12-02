@@ -1,6 +1,6 @@
 hio_buf 7 ਤੁਲਨਯੋਗ ਸਿਨਰੀਓਆਂ ਨੂੰ ਕਵਰ ਕਰਦਾ ਹੈ, ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਸਪੀਡ-ਅੱਪ ×1.4।
 
-![hio_buf ਦਾ ਹਰੇਕ ਮੁਕਾਬਿਲਾਬਾਜ਼ ਨਾਲੋਂ ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਸਪੀਡ-ਅੱਪ](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf ਦਾ ਹਰੇਕ ਮੁਕਾਬਲੇਵਾਰ ਨਾਲ ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤੀ ਤੇਜ਼ੀ ਅਨੁਪਾਤ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | ਮੁਕਾਬਿਲਾਬਾਜ਼ | ਸਿਨਰੀਓਆਂ ਦੀ ਗਿਣਤੀ | ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਸਪੀਡ-ਅੱਪ |
 | --- | ---: | ---: |

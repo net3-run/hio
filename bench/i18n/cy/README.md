@@ -48,7 +48,7 @@ Mae NAPI wedi'i ddiffodd yn ddiofyn, ac nid yw graddfeydd penodedig ond yn effei
   - Y matrics blocio: capasiti 1, wedi'i ffinio i 100, a di-derfyn, yn cwmpasu `spsc`, `mpsc` (1/2/4/8/16 cynhyrchydd) ac `mpmc` (ffan-allan cymesur 2/4/8/16), yn ogystal â `select` (pwlio/ar hap/tueddol), amldrosglwyddo wedi'i bwysoli (`multiplex`), grwpiau aros a `oneshot` anghydamserol.
   - Cystadleuwyr: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal` ac `async-channel`; mae `hio_chan` wedi'i integreiddio'n llawn. Ar gyfer swpiau blocio, mae cynhyrchwyr a defnyddwyr yn preswyl mewn pwll gweithwyr ar lefel y broses, a dim ond tasgau sy'n cael eu cyflwyno o fewn y swp.
   - Y matrics anghydamserol `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100` a `rt_mpsc4_local_b100`, yn ogystal â rhesi parcio capasiti 1 `rt_spsc_park` a `rt_mpsc4_park`, rhesi cymhariaeth anghymesur gorfodol `rt_spsc_park_asym` a `rt_mpsc4_park_asym` (enw'r gweithrediad `hio-chan-asym`), a rhesi cymhariaeth SC gorfodol ar gyfer trwybost `rt_spsc_b100_sc` a `rt_mpsc4_b100_sc` (enw'r gweithrediad `hio-chan-sc`).
-  - Rheolau dewis ymyz: pan fo cynhwysedd o 1, mae `bounded_async` yn dilyn SC symudol yn ddiofyn; mae'r `_asym` ar y rhes seiglog yn gorfodi'r ochr arall; mae `./tool/benchGuard.js` yn defnyddio dwy set o gymharebau canolig i sefydlu threnis ymfud. Mae `rt_select4_typed_rr` a `rt_select4_rr` ar yr un protocol ac yr un parametrau, yn newid y dewisydd at `TypedSelect` (cysgod math unigol o `Select`) yn unig, i gadarnhau nad yw cysgod math yn cyflwyno arswyd ychwanegol; mae `rt_*_local_b100` yn defnyddio pwyntiau terfynol lleol `!Send`, wedi'u cofrestru dim ond ar `HioCore` un-heyfedd.
+  - Reolau dewis ochr: pan fydd y capasiti `<= 256`, mae `bounded_async` yn rhedeg ar SC cymesur yn rhagosodedig; mae'r gwrthynniad `_asym` ar y llinell oedi yn gorfodi'r ochr arall; mae `./tool/benchGuard.js` yn defnyddio cymharedd canolraddol dwy grŵp i osod thresno adferol. Mae `rt_select4_typed_rr` a `rt_select4_rr` ar yr un protocol a'r un paramedr, ond yn amnewid y dewisydd â `TypedSelect` (cais math o'r un siâp â `Select`), er cadw'n siŵr nad yw'r cais math yn cyflwyno cost ychwanegol; mae `rt_*_local_b100` yn defnyddio pwynti terfynol `!Send` lleol, cofrestredig ar `HioCore` un-ffwyddlon yn unig.
   - Trefn y cystadleuwyr: mae pwyntiau terfyn anghydamserol `hio_chan` yn rhedeg ar `hio_exec`, mae `select` yn defnyddio `SelectMode::Rr`, mae `multiplex` yn defnyddio `Multiplex` gyda phedair ring annibynnol, ac mae `oneshot` yn defnyddio'r gweithrediad brodorol; ar gyfer `tokio`, mae spsc/mpsc yn defnyddio `tokio::sync::mpsc`, mae `rt_select4_rr` a `rt_multiplex4` ill dau yn `tokio::select!` gyda man cychwyn cylchdro dros bedair sianel annibynnol (diogel o ran canslo, heb golli negeseuon), mae `rt_oneshot` yn defnyddio `tokio::sync::oneshot`, a chaiff `rt_mpmc4_b100` ei neidio oherwydd na ellir clonio derbynnydd mpsc. Nid oes gan `async-channel`, `kanal` na `crossfire` select/multiplex anghydamserol pedair ffordd brodorol, felly mae eu rhesi cyfatebol yn defnyddio `select` teg sy'n crog i mewn gwirionedd; mae `rt_oneshot` yn defnyddio tasg anfon annibynnol i wneud i'r derbynnydd grog i, ac mae oneshot `async-channel`/`kanal` yn defnyddio `bounded(1)` i efelychu un trosglwyddiad.
 - `net`: senarios TCP, UDP a pharth Unix ar ddolen ôl.
   - Senarios: atseinio 64B, atseinio ar y cyd ar 64 cysylltiad, dirprwy pedair haen 4KiB, llif pibell 64KiB, cyfradd sefydlu cysylltiadau, pingpong UDP, swp 64 pecyn UDP, `net/udp_managed_64` (cymhariaeth ar yr un gweinydd dolen ôl rhwng derbyn pecynnau wedi'u rheoli trwy bwll a derbyn pecynnau clasurol gyda byffer y galwr), atseinio parth Unix a grid atseinio pedwar craidd.
@@ -85,16 +85,18 @@ Mae `--filter` yn hidlo is-ddolen yn ôl enw scene, mae `--imp` yn hidlo is-ddol
 
 Caiff y ffeil adroddiad a bennir gan `--out` ei hailysgrifennu ar ôl cwblhau pob achos; os bydd un achos yn sownd, mae'r achosion sydd eisoes wedi'u cwblhau yn aros yn y ffeil, a gellir eu cyfuno â chanlyniadau ailrediadau yn ôl categori. Dim ond gadael yn normal sy'n golygu bod y rhediad cyfan wedi'i gwblhau, ac mae'r casglwr yn parhau i ddefnyddio'r cod gadael ac ôl bys y gofrestr i benderfynu a yw'r canlyniad yn ddefnyddiadwy.
 
-Meincnodi a rendro dogfennau gydag un clic (rhestr y gwesteiwyr yn yr arae a allforir yn `~/.config/action/bench.js`):
+Mesuriad a rheddiad dogfennau â chlic unig (rhestr gweinyddion yn arae allforol `~/.config/action/bench.js`; heb angen y gosodiad hwnnw wrth redeg `--local` yn unig):
 
 ```sh
-./bench/bench/bench.js                 # pob gweinydd
-./bench/bench/bench.js --local         # y peiriant lleol yn unig
-./bench/bench/bench.js --host n1,sea   # gweinyddion penodol
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # holl gweinyddion
+./bench/bench/bench.js --local                # diweddaruo'r gweinyddol lleol yn unig (yn cymryd enw'r hostname yn awtomatig)
+./bench/bench/bench.js --local c1             # diweddaruo storfa'r gweinyddol lleol a elwir c1 yn unig (neu --local --name c1)
+./bench/bench/bench.js --host n1,sea          # ail-redeg y gweinyddion a benodir a chyfuno storfaon presennol y gweinyddion eraill
+./bench/bench/bench.js --local c1 --offline   # gellir defnyddio --offline gyda unrhyw finedd, hepgor uwchlwytho S3 a chadw dolenni SVG presennol
+./bench/bench/bench.js --render --offline     # ail-rheddiad siartiau a dogfennau o storfa yn unig
 ```
 
-Mae pob gostwng yn rhedeg yn annibynnol: methodi un gostwng nid yw'n effeithio ar y lleill, ac nid yw gostwng methodol yn ymddangos yn yr adroddiad gydag canlyniadau hen; mae'r sgript yn rhestru rhesymau method ar ôl gorffen darlledio ac yn gorffo â chod anniferol.
+Mae pob gweinyddol yn rhedeg yn annibynnol: ni fydd methiant ar un yn effeithio ar y gweinyddion eraill, a ni fydd y gweinyddol methedig yn defnyddio canlyniadau hen i orchymyn yr adroddiad presennol; mae diweddaru rhanol (`--local` / `--host`) yn cadw storfaon presennol y gweinyddion eraill yn rhagosodedig ac yn cyfuno crynodeb ar ôl cwblhau'r rheddiad. Mae gweinyddion Linux yn defnyddio `glibc` gwreiddiol (`unknown-linux-gnu`) yn rhagosodedig i gyfieithu a rhedeg yr arholiad, i atal effeithiau gwerthwrdd `musl` ar ddata thrwylo. Os oes gweinyddion methedig, bydd y sgript yn rhestru rhesymau'r methiant ar ôl cwblhau'r rheddiad ac yn gorffen gyda chod na sero.
 
 ## Tystiolaeth Lefel Gweithdrefn
 

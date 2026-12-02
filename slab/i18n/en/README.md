@@ -38,7 +38,7 @@ ${ ./bench.md }
 - `src/paged.rs`: 4KB pages, two-level bitmap, and page-level reclamation.
 - `src/gen_slab.rs`: generational dense slot table `GenSlab<T>`.
 - `src/slab.rs`: flat slot table `Slab<T>` with `u32` index addressing.
-- `src/guard.rs`: Drop-recovery guards `RawGuard` and `BufRawGuard`.
+- `src/guard.rs`: restore-on-drop guards `RawGuard`, `BufRawGuard`, `VecRawGuard`, `VecMutRawGuard`, `BatchRawGuard`, and `BatchMutRawGuard`.
 - `src/ready_key.rs`: `ReadyKey`, `GEN_MAX`, and `READY_PER_SEG`.
 - `src/signal.rs`: signal-subscription slot table `SignalTable` and poll result `SignalPoll`.
 - `src/waker.rs`: single-slot waker `WakerSlot`, using a pure-safe `Cell<Option<Waker>>` so that stack-resident wait nodes can replace and retrieve the waker outside of a borrow.

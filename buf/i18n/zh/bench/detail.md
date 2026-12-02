@@ -78,17 +78,17 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 29 | vec | 29.4 | 1 |
-| buf/alloc_free_4k | hio-local | 37.4 | vec | 37.7 | 1 |
-| buf/alloc_free_64b | hio-local | 8.4 | vec | 10.5 | 1.3 |
-| buf/alloc_free_64k | hio-local | 30.6 | vec | 31.1 | 1 |
-| buf/clone_handle | hio-local | 5.5 | bytes | 23.6 | 4.3 |
-| buf/fill | hio-local | 46.8 | vec | 43.2 | 0.9 |
-| buf/pool_1m | hio-pool | 2.2 | - | - | - |
-| buf/pool_4k | hio-pool | 33.5 | - | - | - |
-| buf/pool_64b | hio-pool | 30.9 | - | - | - |
-| buf/pool_64k | hio-pool | 33.7 | - | - | - |
-| buf/split_view | hio-local | 5.3 | bytes | 23.1 | 4.4 |
+| buf/alloc_free_1m | hio-local | 31.8 | vec | 30.7 | 1 |
+| buf/alloc_free_4k | hio-local | 39.8 | vec | 37.2 | 0.9 |
+| buf/alloc_free_64b | hio-local | 12.3 | vec | 9.1 | 0.7 |
+| buf/alloc_free_64k | hio-local | 33.6 | vec | 32.1 | 1 |
+| buf/clone_handle | hio-local | 5.5 | bytes | 20.9 | 3.8 |
+| buf/fill | hio-local | 45.5 | vec | 47.1 | 1 |
+| buf/pool_1m | hio-pool | 2.8 | - | - | - |
+| buf/pool_4k | hio-pool | 36.2 | - | - | - |
+| buf/pool_64b | hio-pool | 33.2 | - | - | - |
+| buf/pool_64k | hio-pool | 37.7 | - | - | - |
+| buf/split_view | hio-local | 5.6 | bytes | 23.1 | 4.2 |
 
 ### Linux aarch64
 
@@ -194,14 +194,14 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
-| buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |
-| buf/alloc_free_64b | hio-local | 439.7 | vec | 435 | 1 |
-| buf/alloc_free_64k | hio-local | 2,947.9 | vec | 2,945.9 | 1 |
-| buf/clone_handle | hio-local | 12.7 | bytes | 49.7 | 3.9 |
-| buf/fill | hio-local | 203.9 | vec | 198.3 | 1 |
+| buf/alloc_free_1m | hio-local | 1,169.8 | vec | 1,161.8 | 1 |
+| buf/alloc_free_4k | hio-local | 559.5 | vec | 542.3 | 1 |
+| buf/alloc_free_64b | hio-local | 482.8 | vec | 463.1 | 1 |
+| buf/alloc_free_64k | hio-aligned | 2,908.4 | vec | 2,893.9 | 1 |
+| buf/clone_handle | hio-local | 12.7 | bytes | 49.4 | 3.9 |
+| buf/fill | hio-local | 203.1 | vec | 197.1 | 1 |
 | buf/pool_1m | hio-pool | 15 | - | - | - |
-| buf/pool_4k | hio-pool | 87.3 | - | - | - |
-| buf/pool_64b | hio-pool | 85.8 | - | - | - |
-| buf/pool_64k | hio-pool | 88.3 | - | - | - |
+| buf/pool_4k | hio-pool | 91.8 | - | - | - |
+| buf/pool_64b | hio-pool | 92.5 | - | - | - |
+| buf/pool_64k | hio-pool | 92.9 | - | - | - |
 | buf/split_view | hio-local | 11 | bytes | 55.9 | 5.1 |

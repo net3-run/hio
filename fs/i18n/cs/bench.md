@@ -1,11 +1,11 @@
-hio_fs pokrývá 5 srovatelných scénářů, geometrický průměrný zrychlovací faktor ×1.
+hio_fs pokrývá 5 srovnatelných scénářů, geometrický průměrný faktor zrychlení ×1,1.
 
-![Geometrický průměrný zrychlovací faktor hio_fs oproti jednotlivým konkurentům](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Geometrický průměrný faktor zrychlení hio_fs oproti jednotlivým konkurentům](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurent | Počet scénářů | Geometrický průměrný zrychlovací faktor |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Hodnota větší než 1 znamená, že hio je rychlejší.

@@ -1,6 +1,6 @@
 hio_buf acoperă 7 scenarii comparabile, cu un factor mediu geometric de accelerare de ×1,4.
 
-![Factorul mediu geometric de accelerare al hio_buf față de fiecare concurent](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Accelerarea medie geometrică a hio_buf față de fiecare concurent](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Concurent | Nr. de scenarii | Factor mediu geometric de accelerare |
 | --- | ---: | ---: |

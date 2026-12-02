@@ -48,7 +48,7 @@ NAPI ปิดโดย default และ tier ที่ระบุชัดก
   - Blocking matrix: ความจุ 1, bounded 100, unbounded, ครอบคลุม `spsc`, `mpsc` (1/2/4/8/16 producer) และ `mpmc` (2/4/8/16 symmetric fan-out) นอกจากนี้มี `select` (round-robin/random/biased), weighted multiplexing (`multiplex`), wait group และ async `oneshot`
   - คู่แข่ง: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` 接入ครบทุกตัว producer/consumer ของ blocking batch เป็นส่วนหนึ่งของ process-level worker pool ที่ resident ใน batch ส่งเฉพาะ task เท่านั้น
   - Async matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100` พร้อมแถว park สำหรับความจุ 1 คือ `rt_spsc_park`, `rt_mpsc4_park` และแถว对照แบบ forced asymmetric `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (ชื่อ implement `hio-chan-asym`), แถว throughput แบบ forced SC对照 `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (ชื่อ implement `hio-chan-sc`)
-  - กฎการเลือกฝั่ง: เมื่อความจุเป็น 1 `bounded_async` จะใช้ SC แบบสมมาตรโดยค่าเริ่มต้น ส่วนการทดลองเปรียบเทียบ `_asym` ของแถวที่ปักหมุดไว้จะบังคับให้ใช้อีกฝั่งหนึ่ง; `./tool/benchGuard.js` ใช้อัตราส่วนค่ามัธยฐานของสองกลุ่มเพื่อกำหนดเกณฑ์การถดถอย `rt_select4_typed_rr` กับ `rt_select4_rr` ใช้โปรโตคอลและพารามิเตอร์เดียวกัน โดยเปลี่ยนเฉพาะซีเล็กเตอร์เป็น `TypedSelect` (ตัวห่อชนิดแบบเดียวกันของ `Select`) เพื่อยืนยันว่าตัวห่อชนิดไม่เพิ่มโอเวอร์เฮด; `rt_*_local_b100` ใช้เอนด์พอยต์โลคัลแบบ `!Send` และลงทะเบียนเฉพาะบน `HioCore` แบบเธรดเดียว
+  - กฎการเลือกฝั่ง: เมื่อความจุ `<= 256` `bounded_async` จะใช้ SC แบบสมมาตรโดยค่าเริ่มต้น ส่วนการเปรียบเทียบ `_asym` ในบรรทัดที่ค้างอยู่จะบังคับอีกฝั่งหนึ่ง; `./tool/benchGuard.js` ใช้อัตราส่วนมัธยฐานสองกลุ่มเพื่อกำหนดเกณฑ์ถดถอย `rt_select4_typed_rr` กับ `rt_select4_rr` ใช้โปรโตคอลและพารามิเตอร์เดียวกัน เพียงเปลี่ยนตัวเลือกเป็น `TypedSelect` (shell ประเภทเดียวกันของ `Select`) เพื่อยืนยันว่า shell ประเภทไม่ทำให้เกิด overhead เพิ่ม; `rt_*_local_b100` ใช้ endpoint ฝั่ง local แบบ `!Send` และลงทะเบียนเฉพาะบน `HioCore` แบบ thread เดียว
   - เกณฑ์คู่แข่ง: async endpoint ของ `hio_chan` รันบน `hio_exec`, `select` ใช้ `SelectMode::Rr`, `multiplex` ใช้ `Multiplex` พร้อม 4 ring แยก, `oneshot` ใช้ implement เดิม; spsc/mpsc ของ `tokio` ใช้ `tokio::sync::mpsc`, `rt_select4_rr` กับ `rt_multiplex4` ใช้ `tokio::select!` บน 4 channel แยกโดยหมุนจุดเริ่มต้น (cancel-safe ไม่หล่น message), `rt_oneshot` ใช้ `tokio::sync::oneshot`, `rt_mpmc4_b100` skip เพราะ mpsc receiver ไม่ clone ได้; `async-channel`, `kanal` และ `crossfire` ไม่มี native 4-way async select/multiplex แถว correspond ใช้ `select` แบบจริงที่ suspend อย่าง fair, `rt_oneshot` ให้ sender task แยกไปกระตุ้น receiver ให้ suspend, oneshot ของ `async-channel`/`kanal` ใช้ `bounded(1)` จำลอง single handoff
 - `net`: สถานะ TCP loopback, UDP และ Unix domain
   - สถานะ: 64B echo, 64 concurrent connection echo, 4KiB L4 proxy, 64KiB pipe stream, connection establishment rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (เทียบ managed pooled receive กับ caller-buffered receive บน loopback server ตัวเดียวกัน), Unix domain echo และ 4-core echo grid
@@ -85,16 +85,18 @@ Binary ทดสอบใช้ compile profile `bench`: Cargo จะบัง�
 
 ไฟล์รายงานที่ `--out` ระบุจะถูก rewrite ทุกครั้งที่ test case หนึ่งจบ หาก case ใดค้าง case ที่จบแล้วยังคงอยู่ในไฟล์ สามารถ merge กับผลที่ re-run ตามหมวดได้; เฉพาะ exit ปกติเท่านั้นที่แสดงว่าทั้งรอบสมบูรณ์ ตัวเก็บข้อมูลยังตัดสินว่าผล usable หรือไม่จาก exit code และ registry fingerprint
 
-ทดสอบแบบ one-click และ render เอกสาร (รายการโฮสต์อยู่ใน export array ของ `~/.config/action/bench.js`):
+ประเมินผลและเรนเดอร์เอกสารแบบคลิกเดียว (รายการโฮสต์อยู่ใน array ที่ export ใน `~/.config/action/bench.js`; กรณีรัน `--local` เดี่ยวไม่จำเป็นต้องมี config นี้):
 
 ```sh
-./bench/bench/bench.js                 # ทุกเครื่อง
-./bench/bench/bench.js --local         # เฉพาะเครื่องนี้
-./bench/bench/bench.js --host n1,sea   # เครื่องที่ระบุ
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # ทุกโฮสต์
+./bench/bench/bench.js --local                # อัปเดตเฉพาะเครื่องนี้เท่านั้น (โดยค่าเริ่มต้นใช้ hostname)
+./bench/bench/bench.js --local c1             # อัปเดตเฉพาะ cache ของเครื่อง c1 (หรือ --local --name c1)
+./bench/bench/bench.js --host n1,sea          # รันใหม่เฉพาะโฮสต์ที่ระบุและรวม cache ที่มีอยู่ของโฮสต์อื่น
+./bench/bench/bench.js --local c1 --offline   # --offline ใช้ร่วมกับโหมดใดก็ได้ ข้ามการ upload ขึ้น S3 และคงลิงก์ SVG ที่มีอยู่
+./bench/bench/bench.js --render --offline     # รีเรนเดอร์กราฟและเอกสารจาก cache เท่านั้น
 ```
 
-แต่ละ host รันอิสระ: host ใดล้มเหลวไม่กระทบ host อื่น, host ที่ล้มเหลวจะไม่แสดงผลเก่าในรายงาน; สคริปต์จะไล่รายชื่อสาเหตุการล้มเหลวหลัง render เสร็จแล้ว exit ด้วย code ต่างจากศูนย์
+แต่ละโฮสต์ทำงานแยกกัน: หากโฮสต์ใดล้มเหลวจะไม่ส่งผลกระทบต่อโฮสต์อื่น และโฮสต์ที่ล้มเหลวจะไม่ใช้ผลลัพธ์เก่านำมา overwrite รายงานปัจจุบัน; การอัปเดตเฉพาะส่วน (`--local` / `--host`) จะคง cache ที่มีอยู่ของโฮสต์อื่นโดยค่าเริ่มต้นแล้วรวมผลสรุปหลังเรนเดอร์เสร็จ โฮสต์ Linux จะใช้ `glibc` แบบ native (`unknown-linux-gnu`) ในการ compile และ run การประเมินผลโดยค่าเริ่มต้น เพื่อหลีกเลี่ยงอิทธิพลของ allocator `musl` ต่อข้อมูล throughput หากมีโฮสต์ที่ล้มเหลว สคริปต์จะระบุสาเหตุการล้มเหลวหลังเรนเดอร์เสร็จแล้ว exit ด้วยโค้ดที่ไม่ใช่ศูนย์
 
 ## Process-level Evidence
 

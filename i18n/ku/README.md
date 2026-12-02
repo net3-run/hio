@@ -6,17 +6,17 @@ Her çekerek ji bo çalakiyê bi serê xwe çerxa bûyeran a xweş û koma bîna
 
 ## Nirxandina Lezgînî
 
-Li ser 11 amûrên rastîn bi kompîlasyona xwerû, li heman amûrê bi `tokio`, `smol`, `compio`, `monoio` û cûreyên kanal, rêz û kütûbxanên bufferên byteyî tên berhevkirin; Linux (x86_64, aarch64), macOS û Windows vedigire, bi tevahî 103 senaryoyên berhevkirinê. Rêjeya lezbûna navînê geometrîk ji bo hemû senaryoyan ×1.3 e (ji 1 mezintir wateya zûbûna hio ye):
+Bi 11 amûrên rast ên derxistina bingehîn, li heman pergalan wek `tokio`, `smol`, `compio`, `monoio` û pîgehanên kanal, rêz û bufferî bayan hatiye berhevkirin; li Linux (x86_64, aarch64), macOS û Windows ve e, bi tevahî 103 senaryoyên berhevdarî hene. Rêjeya bilezîna navînî geometîkî ya hemû senaryo ×1.4 e (ji 1 mezin tê wateya ku hio zûtir e):
 
 | Platform | Hejmarê amûran | Rêjeya lezbûna navînê geometrîk |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Prînsîbên sinxron (×6.6), çareserkirina navgiranên domenyê (×4.4), demjimêr (×3.5), sînyal (×3) û çêkirina kar (×2.7) li pêş in; kanalan (×0.8), echoya pakedên piçûk ên torê û tabloya şûnan (×0.6) hîn li paşin, gotarên baştirkirinê li [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) tên tomar kirin. Komkirina bi kategorî, berhevkirina senaryo-bi-senaryo û detayên amûr-bi-amûr di [rapora pîvanê](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) de ye.
+Hêmanên hevgirtinê (×6.6), çareserkirina navê derya (×4.5), demxner (×3.7), sînyal (×3.1) û damezrandina kar (×2.8) pêş de ne; kanal (×0.9), tor (×0.9), kiryara daxwazê (×0.8) û tabloya slot (×0.6) hîn di paş de ne, xalên baştirkirinê li [issue](https://atomgit.com/net3/hio/tree/main/issue/todo) hatine tomarkirin. Koma kategorî, berhevkirina senaryo bi senaryo û detayên li gorî her amûrê li [rapora pîvandinê](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) binêrin.
 
 ## Taybetmendiyên sereke
 

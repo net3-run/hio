@@ -1,11 +1,11 @@
-hio_fs obejmuje 5 porównywalnych scenariuszy; średni geometryczny współczynnik przyspieszenia ×1.
+hio_fs obejmuje 5 porównywalnych scenariuszy, a średnia geometryczna przyspieszenia wynosi ×1,1.
 
-![Średni geometryczny współczynnik przyspieszenia hio_fs względem poszczególnych konkurentów](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Średnia geometryczna przyspieszenia hio_fs względem poszczególnych konkurencyjnych rozwiązań](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurent | Liczba scenariuszy | Średni geometryczny współczynnik przyspieszenia |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Wartość większa niż 1 oznacza, że hio jest szybsze.

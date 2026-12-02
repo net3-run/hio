@@ -1,12 +1,12 @@
-hio_exec pokrývá 8 srovnatelných scénářů, geometrický průměr zrychlení ×2,9.
+hio_exec pokrývá 8 porovnatelných scénářů, geometrický průměr zrychlení ×3.
 
-![geometrický průměr zrychlení hio_exec vůči jednotlivým konkurentům](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![Geometrický průměr zrychlení hio_exec oproti jednotlivým konkurentům](https://x-0.kdns.fr/dkT9MI-N21vKoNtmvxCsvjJFyYcADCQz4gMXrpiWfiw)
 
 | konkurent | počet scénářů | geometrický průměr zrychlení |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
 | smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > Větší než 1 znamená, že hio je rychlejší.

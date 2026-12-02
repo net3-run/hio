@@ -1,11 +1,11 @@
-Clúdaíonn hio_fs 5 chás inchomparáide, le meán geoiméadrach luasghéaraithe ×1。
+Forraíonn hio_fs 5 chás comparáide, cóimheas luasaithe meánghéimeadraí ×1.1.
 
-![Meán geoiméadrach luasghéaraithe hio_fs i gcomparáid le gach táirge iomaíoch](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Cóimheas luasaithe meánghéimeadraí hio_fs i gcomparáid le gach comór](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Táirge iomaíoch | Líon na gcásanna | Meán geoiméadrach luasghéaraithe |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Ciallaíonn luach níos mó ná 1 go bhfuil hio níos tapúla。

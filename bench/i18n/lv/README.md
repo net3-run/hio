@@ -48,7 +48,7 @@ NAPI noklusējumā ir izslēgts, un eksplītais līmenis ietekmē tikai kontrolr
   - Bloķējošā matrica: kapacitāte 1, robežota 100, bezrobeža, ietver `spsc`, `mpsc` (1/2/4/8/16 produktēji) un `mpmc` (2/4/8/16 simetriska sadalīšanās), turklāt `select` (rotācija/nejauca/noklīne), svara daudzkārtīga multiplexing (`multiplex`), gaidīšanas grupas un asimhrānā `oneshot`.
   - Konkurenti: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` pilnībā savienots. Bloķējošo partiju produktu/patērētāji ir pastāvīgi procesa līmeņa darba baseina pavedieni, partijās tiek tikai piegādāti uzdevumi.
   - Asimhrānā matrica `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, kā arī kapacitātes 1 novietošanas rindas `rt_spsc_park`, `rt_mpsc4_park` un piespiedu asimetriskās kontrolrindas `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementācijas nosaukums `hio-chan-asym`), caurlaida rindu piespiedu SC kontroles `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementācijas nosaukums `hio-chan-sc`).
-  - Puses izlases noteikumi: pie ietilpības 1 `bounded_async` pēc noklusējuma izmanto simetrisko SC, apstāto rindu `_asym` kontrole piespiež pretējo pusi; `./tool/benchGuard.js` ar divu grupu mediānu attiecību nosaka regresijas slieksni. `rt_select4_typed_rr` un `rt_select4_rr` lieto to pašu protokolu un to pašus parametrus, tikai selektors nomainīts uz `TypedSelect` (`Select` tā paša tipa apvalks), lai apstiprinātu, ka tipa apvalks nerada papildu izmaksas; `rt_*_local_b100` izmanto `!Send` lokālos galapunktus, reģistrētus tikai viendala `HioCore`.
+  - Izvēles noteikumi: ja kapacitāte `<= 256`, `bounded_async` noklusējumā izmanto simetrisko SC, stāvošās rindas `_asym` atskaites punkts piespiež citu pusi; `./tool/benchGuard.js` nosaka regresijas slieksni, izmantojot divu grupu mediānu attiecību. `rt_select4_typed_rr` un `rt_select4_rr` izmanto identisku protokolu un parametrus, atšķirība tikai selektors ir aizstāts ar `TypedSelect` (`Select` tāda paša tipa apvalks), lai apstiprinātu, ka tipa apvalks nerada papildu izmaksas; `rt_*_local_b100` izmanto `!Send` lokālus galapunktus, kas reģistrēti tikai vienprocessa `HioCore`.
   - Konkurentu metrika: `hio_chan` asimhrānie galu punkti darbojas `hio_exec` uz, `select` lieto `SelectMode::Rr`, `multiplex` lieto četru atsevišķu gredzenu `Multiplex`, `oneshot` lieto natīvo implementāciju; `tokio` spsc/mpsc lieto `tokio::sync::mpsc`, `rt_select4_rr` un `rt_multiplex4` abi ir `tokio::select!` uz četriem atsevišķiem kanāliem ar rotējošu sākumpunktu (atcelšanas drošs, nezaudē ziņojumus), `rt_oneshot` lieto `tokio::sync::oneshot`, `rt_mpmc4_b100` tiek izlaists, jo mpsc saņēmējs nav klonējams; `async-channel`, `kanal` un `crossfire` nav natīva četrceļu asimhrānā select/multiplex, to atbilstošās rindas lieto faktiski novietotu godīgu `select`, `rt_oneshot` tiek vadīts ar atsevišķu sūtītāja uzdevumu, kas novieto saņēmēju, `async-channel`/`kanal` oneshot lieto `bounded(1)` vienreizīgas nodošanas simulācijai.
 - `net`: izloces TCP, UDP un Unix domēna scenāriji.
   - Scenāriji: 64B atgriezens, 64 savienotņu paralēlais atgriezens, 4KiB 4. slāņa pārstāvotājs, 64KiB caurplūdes straume, savienojuma izveides ātrums, UDP ping-pong, 64 paketu UDP partija, `net/udp_managed_64` (uz tā paša izloces servera uzturamā poolizētās saņemšanas un klasisks aicinātāja buferētas saņemšanas salīdzinājums), Unix domēna atgriezens un četrkodžu atgriezes tīklas.
@@ -85,16 +85,18 @@ Benchmark binārais lieto `bench` kompilēšanas režīmu: Cargo bench mērķim 
 
 `--out` norādītais ziņojuma fails tiek pārrakstīts pēc katras pabeigtās testa gadījuma; ja viens testa gadījums aizmigš, jau pabeigtie testa gadījumi saglabājas failā un var tikt apvienoti ar kategorijā atkārtojamo rezultātu; tikai normāla iziešana apzīmē, ka viss cikls ir pilns, vācējs joprojām novērtē rezultātu derīgumu pēc izejas koda un reģistra pirkstspragas.
 
-Vienklikšķa benchmark un dokumenta renderizācija (māīnu saraksts ir `~/.config/action/bench.js` eksportētajā masīvā):
+Viena klikšķa benchmarking un dokumentu renderēšana (hostu saraksts atrodams `~/.config/action/bench.js` eksportētajā masīvā; izpildot `--local` atsevišķi, šī konfigurācija nav nepieciešama):
 
 ```sh
-./bench/bench/bench.js                 # visas hostas
-./bench/bench/bench.js --local         # tikai šī mašīna
-./bench/bench/bench.js --host n1,sea   # norādītās hostas
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # visi hosti
+./bench/bench/bench.js --local                # tikai atjaunināt šo hosti (noklusējumā ņem hosta vārdu)
+./bench/bench/bench.js --local c1             # tikai atjaunināt lokālo kešu atmiņu ar nosaukumu c1 (vai `--local --name c1`)
+./bench/bench/bench.js --host n1,sea          # tikai pārraizīt norādītos hostus un apvienot pārējo hostu esošo kešu atmiņu
+./bench/bench/bench.js --local c1 --offline   # `--offline` der jebkurā režīmā, pāriet S3 augšupielādi un saglabā esošās SVG saites
+./bench/bench/bench.js --render --offline     # tikai no keša atmiņas pārradīt diagrammas un dokumentus
 ```
 
-Katra mašīna darbojas neatkarīgi: vienas neizdošanās neietekmē pārējās, neizdošušās mašīnas ar veciem rezultātiem neparādās ziņojumā; skripts pēc renderēšanas beigām uzskaita neizdošanās iemeslus un beidzas ar nenulles iznākšanas kodu.
+Katrs hosts darbojas neatkarīgi: kļūda vienā neietekmē pārējos hostus, un kļūdošais hosts neaizvietojošāsenāko ziņojumu ar veciem rezultātiem; daļēja atjaunināšana (`--local` / `--host`) noklusējumā saglabā pārējo hostu esošo kešu atmiņu un pēc renderēšanas pabeigšanas apvieno kopsavilkumu. Linux hosti noklusējumā izmanto natīvo `glibc` (`unknown-linux-gnu`) benchmarka kompilēšanai un izpildei, lai izvairītos no `musl` alokatora ietekmes uz caurlaides datiem. Ja ir kļūdoši hosti, skripts pēc renderēšanas pabeigšanas uzskaita kļūdu iemeslus un iziet ar nulles atšķirīgu iziešanas kodu.
 
 ## Procesa līmeņa pierādījumi
 

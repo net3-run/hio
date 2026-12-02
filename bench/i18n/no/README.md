@@ -48,7 +48,7 @@ NAPI er av som standard, og eksplisitte profiler påvirker kun kontrolllinjene; 
   - Blockerende matrise: kapasitet 1, begrenset 100, ubegrenset, dekkende `spsc`, `mpsc` (1/2/4/8/16 produsenter) og `mpmc` (2/4/8/16 symmetrisk fanout), i tillegg `select` (rondine/rådig/biasert), vektet multiplex (`multiplex`) og ventegruppe og async `oneshot`.
   - Konkurrenter: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` er fullt integrert. Produsenter/konsumenter i blockerende batcher bor i en prosessnivåets arbeidspool, og batchen leverer kun oppgaver.
   - Async-matrise `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, i tillegg park-linjer med kapasitet 1: `rt_spsc_park`, `rt_mpsc4_park` og tvungent asymmetriske kontrolllinjer `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementasjonsnavn `hio-chan-asym`), samt tvungent SC-kontroll for gjennomstrømningslinjene `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementasjonsnavn `hio-chan-sc`).
-  - Edge-seleksjonsregler: ved kapasitet 1 bruker `bounded_async` som standard symmetrisk SC; `_asym`-referansen på parkeringslinjen tvinger den andre siden. `./tool/benchGuard.js` bruker medianratio fra to grupper for å sette regresjonsterskel. `rt_select4_typed_rr` og `rt_select4_rr` deler samme protokoll og parametre, og bytter bare selektereren til `TypedSelect` (typehullet til `Select`), for å bekrefte at typehullet ikke medfører ekstra overhead. `rt_*_local_b100` bruker lokale `!Send`-endepunkter og registreres kun på enkelttrådet `HioCore`.
+  - Sidevalgeregler: Når kapasiteten er `<= 256`, bruker `bounded_async` som standard symmetrisk SC, mens standlinjens `_asym`-jfr. tvinger den motsatte siden. `./tool/benchGuard.js` bruker medianforholdet mellom to grupper som regresjonsterskel. `rt_select4_typed_rr` og `rt_select4_rr` bruker samme protokoll og parametre; eneste endring er at velgeren byttes ut med `TypedSelect` (en type-identisk typehylle for `Select`) for å bekrefte at typehyllen ikke medfører ekstra overhead. `rt_*_local_b100` bruker `!Send`-lokale endepunkter, registrert kun i singletråd `HioCore`.
   - Konkurrentkriterier: `hio_chan` async-endepunkter kjører på `hio_exec`, `select` bruker `SelectMode::Rr`, `multiplex` bruker `Multiplex` med fire uavhengige ringer, `oneshot` bruker den native implementasjonen; `tokio` spsc/mpsc bruker `tokio::sync::mpsc`, `rt_select4_rr` og `rt_multiplex4` er begge `tokio::select!` med roterende startpunkt over fire uavhengige kanaler (kanselleringssikkert, ingen tapte meldinger), `rt_oneshot` bruker `tokio::sync::oneshot`, `rt_mpmc4_b100` hoppes over fordi mpsc-mottaker ikke er klonbar; `async-channel`, `kanal` og `crossfire` mangler native 4-veis async select/multiplex, deres tilsvarende linjer bruker en ekte suspendert, rettferdig `select`, `rt_oneshot` drives av en uavhengig sendeoppgave som suspenderer mottakeren, `async-channel`/`kanal` oneshot simulerer enkeltlevering med `bounded(1)`.
 - `net`: loopback TCP, UDP og Unix-domain-scenarier.
   - Scenarier: 64B echo, 64 samtidige tilkoblinger echo, 4KiB firelags-proxy, 64KiB pipelinestrøm, tilkoblingshastighet, UDP ping-pong, 64 pakker UDP batch, `net/udp_managed_64` (sammenligning av administrert pool-basert mottak og klassisk kaller-buffert mottak på samme loopback-tjeneste), Unix-domain echo og firekjerners echo-mesh.
@@ -85,16 +85,18 @@ Benchmark-binæret bruker `bench`-byggprofil: Cargo tvinger `panic = "unwind"` f
 
 Rapportfilen spesifisert av `--out` skrives om etter hver fullført test; ved at en enkelt test henger bevares de fullførte testene i filen og kan merge med kategoribaserte gjenkjøring; kun normal avslutning representerer en full runde, samleren bruker fortsatt exit-kode og registerfingeravtrykk for å vurdere om resultatet er brukbart.
 
-Én-knapp benchmark og dokumentrendering (vertslisten i eksportert array i `~/.config/action/bench.js`):
+Én-klikk-benchmerking og dokumentrendering (vertlisten finnes i den eksporterte matrisen i `~/.config/action/bench.js`; ved å kjøre `--local` alene kreves ikke denne konfigurasjonen):
 
 ```sh
-./bench/bench/bench.js                 # alle vertsmaskiner
-./bench/bench/bench.js --local         # kun lokal maskin
-./bench/bench/bench.js --host n1,sea   # spesifiserte vertsmaskiner
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # Alle vertser
+./bench/bench/bench.js --local                # Oppdater kun lokal vert (standard er hostname)
+./bench/bench/bench.js --local c1             # Oppdater kun lokal cache for vert c1 (eller --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Kjør kun angitte vertser på nytt og slå sammen eksisterende cache for øvrige vertser
+./bench/bench/bench.js --local c1 --offline   # --offline kan kombineres med vilkårlig modus, hopper over S3-opplasting og beholder eksisterende SVG-lenker
+./bench/bench/bench.js --render --offline     # Gjenrender kun diagrammer og dokumenter basert på cache
 ```
 
-Hver vert kjører uavhengig: en feil på én vert påvirker ikke de øvrige, og en feilet vert vises ikke i rapporten med gamle resultater; skriptet lister feilårsaker etter at rendering er fullført og avslutter med en avsluttkode ulik null.
+Hver vert kjører uavhengig: en feil på en vert påvirker ikke de øvrige, og en feilet vert vil ikke overskrive den gjeldende rapporten med gamle resultater. Lokale oppdateringer (`--local` / `--host`) bevarer som standard eksisterende cache for de øvrige vertser og slår sammen til en samlet oversikt etter at renderingen er fullført. Linux-vertser bruker som standard native `glibc` (`unknown-linux-gnu`) for kompilering og kjøring av benchmark, for å unngå at `musl`-tildeleren påvirker gjennomputtdata. Hvis det finnes feilte vertser, lister skriptet feilårsakene etter at renderingen er fullført og avslutter med ikke-null-avslutningskode.
 
 ## Prosessnivå bevis
 

@@ -1,6 +1,6 @@
 A hio_buf 7 összehasonlítható szcenáriót fed le, geometriai átlagú gyorsítási arány ×1,4.
 
-![A hio_buf versenytársakkal szembeni geometriai átlagú gyorsítási aránya](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf geometriai átlagos sebességnövelési aránya a versenytársakhoz képest](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Versenytárs | Szcenáriók száma | Geometriai átlagú gyorsítási arány |
 | --- | ---: | ---: |

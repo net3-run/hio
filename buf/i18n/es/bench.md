@@ -1,6 +1,6 @@
 hio_buf cubre 7 escenarios comparables, con una aceleración media geométrica de ×1.4.
 
-![Aceleración media geométrica de hio_buf frente a cada competidor](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Aceleración media geométrica de hio_buf frente a cada competidor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Competidor | Nº de escenarios | Aceleración media geométrica |
 | --- | ---: | ---: |

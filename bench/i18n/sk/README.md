@@ -48,7 +48,7 @@ NAPI je predvolene vypnuté; explicitný profil pôsobí iba na porovnávací ri
   - Matica blokujúcich: kapacita 1, ohraničená 100, neohraničená, pokrýva `spsc`, `mpsc` (1/2/4/8/16 producentov) a `mpmc` (2/4/8/16 symetrický fan-out), navyše `select` (round-robin/náhodný/biased), vážený multiplex (`multiplex`), čakaciu skupinu a asynchrónny `oneshot`.
   - Konkurencia: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` je zapojený do všetkých. Producenti/konzumenti blokovacích dávok sú trvalé procesné pracovné fondy; v rámci dávky sa iba odovzdávajú úlohy.
   - Asynchrónna matica `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, ako aj parkovacie riadky s kapacitou 1 `rt_spsc_park`, `rt_mpsc4_park` a porovnávacie riadky vynucujúce asymetriu `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (názov implementácie `hio-chan-asym`), ďalej throughputové riadky s vynútenou SC kontrolou `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (názov implementácie `hio-chan-sc`).
-  - Pravidlá výberu strany: pri kapacite 1 prechádza `bounded_async` výchozí symetrickým SC; referenčný bod `_asym` v zastavenom riadku núti druhú stranu; `./tool/benchGuard.js` pomocou dvoch skupín mediánových pomerov stanoví regresnú hranicu. `rt_select4_typed_rr` a `rt_select4_rr` majú rovnaký protokol a rovnaké parametre, len selektor sa vymenia za `TypedSelect` (rovnotypová obálka `Select`), aby sa potvrdilo, že typová obálka nepripája dodatočnú záťaž; `rt_*_local_b100` používa lokálne koncové body `!Send`, zaregistrované výlučne na jednovláknovom `HioCore`.
+  - Pravidlá výberu hrany: pri kapacite `<= 256` `bounded_async` predvolene používa symetrické SC; odpovedajúca hodnota `_asym` na parkovacom riadku núti druhú stranu; `./tool/benchGuard.js` stanovuje regresnú hranicu na základe pomeru mediánov dvoch skupín. `rt_select4_typed_rr` a `rt_select4_rr` zdieľajú rovnaký protokol a parametre, jediný rozdiel je výmena selektora za `TypedSelect` (typový obal rovnakej štruktúry ako `Select`), na overenie, že typový obal neprináša dodatočné náklady; `rt_*_local_b100` používa lokálne body `!Send` registrované výlučne na jednovláknovom `HioCore`.
   - Metodika konkurenčných riešení: asynchrónny koncový bod `hio_chan` beží na `hio_exec`, `select` používa `SelectMode::Rr`, `multiplex` používa `Multiplex` štyroch nezávislých ringov a `oneshot` používa natívnu implementáciu; `tokio` pre spsc/mpsc používa `tokio::sync::mpsc`, `rt_select4_rr` a `rt_multiplex4` sú `tokio::select!` so striedavým východiskovým bodom na štyroch nezávislých kanáloch (cancellation-safe, nestráca správy), `rt_oneshot` používa `tokio::sync::oneshot` a `rt_mpmc4_b100` sa preskakuje, pretože prijímaciu stranu mpsc nemožno klonovať; `async-channel`, `kanal` a `crossfire` nemajú natívny štvorcestný asynchrónny select/multiplex, ich zodpovedajúce riadky používajú skutočne pozastavený spravodlivý `select`, `rt_oneshot` je riadený samostatnou odosielacou úlohou a prijímacia strana sa pozastaví, `oneshot` v `async-channel`/`kanal` simuluje jednorazové odovzdanie cez `bounded(1)`.
 - `net`: loopback scenáre TCP, UDP a Unix domény.
   - Scenáre: 64B echo, 64 súbežných echo spojení, 4KiB L4 proxy, 64KiB pipeline stream, rýchlosť nadväzovania spojení, UDP ping-pong, dávka 64 UDP paketov, `net/udp_managed_64` (na tom istom loopback serveri porovnanie spravovaného poolovaného prijímania paketov s klasickým prijímaním do volajúceho bufferu), Unix domain echo a echo mriežka so štyrmi jadrami.
@@ -85,16 +85,18 @@ Benchmarkový binárny súbor používa kompilačný profil `bench`: Cargo pre c
 
 Súbor správy určený `--out` sa prepíše po každom dokončenom testovacom prípade; ak jeden prípad zamrzne, dokončené prípady zostanú v súbore a možno ich zlúčiť s výsledkami opakovaného behu podľa kategórií; úplnosť celého kola znamená iba normálne ukončenie, zberač však stále podľa exit kódu a fingerprintu registra rozhoduje, či sú výsledky použiteľné.
 
-Jednoklikové benchmarky a vykresľovanie dokumentácie (zoznam hostiteľov je v exportovanom poli `~/.config/action/bench.js`):
+Vyhodnotenie a vykreslenie dokumentácie na jedno kliknutie (zoznam hostí je v exportovanom poli v `~/.config/action/bench.js`; pri samostatnom spustení s `--local` sa táto konfigurácia nepotrebuje):
 
 ```sh
-./bench/bench/bench.js                 # všetky hostiteľe
-./bench/bench/bench.js --local         # iba lokálne
-./bench/bench/bench.js --host n1,sea   # zadané hostiteľe
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # všetky hosty
+./bench/bench/bench.js --local                # iba aktualizácia lokálneho hosta (predvolene sa získa hostname)
+./bench/bench/bench.js --local c1             # iba aktualizácia cache lokálneho hosta s menom c1 (alebo --local --name c1)
+./bench/bench/bench.js --host n1,sea          # iba prebežnanie zadaných hostov a spájanie existujúcich cache ostatných hostov
+./bench/bench/bench.js --local c1 --offline   # --offline sa dá kombinovať s akýmkoľvek režimom, preskočí nahrávanie na S3 a ponechá existujúce odkazy na SVG
+./bench/bench/bench.js --render --offline     # iba prekreslenie grafov a dokumentácie na základe cache
 ```
 
-Každý hostiteľ beží nezávisle: zlyhanie jedného neovplyvňuje ostatné, zlyhaly hostiteľ sa v správe nezobrazí s zastaranými výsledkami; skripta po dokončení renderovania vypíše príčiny zlyhaní a skončí s nenulovým ukončeným kovom.
+Každý host beží nezávisle: zlyhanie jedného hosta neovplyvní ostatné; zlyhaný host neprepiše aktuálnu správu starými výsledkami. Lokálna aktualizácia (`--local` / `--host`) predvolene zachová existujúce cache ostatných hostov a po dokončení vykreslenia spojí a zosumarizuje výsledky. Linuxové hosty predvolene používajú natívne `glibc` (`unknown-linux-gnu`) na kompiláciu a spustenie vyhodnotenia, aby sa vyhnuli vplyvu alokovateľa `musl` na dáta o prietoku. Ak existujú zlyhané hosty, skript po vykreslení vypíše príčiny zlyhania a skončí s nenulovým ukončovacím kódom.
 
 ## Procesové dôkazy
 

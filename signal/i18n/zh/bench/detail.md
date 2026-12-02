@@ -38,7 +38,7 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 1,637.8 | tokio | 3,968.7 | 2.4 |
+| signal/recv_one | hio | 1,640.2 | tokio | 3,931.7 | 2.4 |
 
 ### Linux aarch64
 

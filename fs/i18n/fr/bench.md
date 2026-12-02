@@ -1,11 +1,11 @@
-hio_fs couvre 5 scénarios comparables, avec une accélération moyenne géométrique de ×1.
+hio_fs couvre 5 scénarios comparables, avec un facteur d'accélération géométrique moyen de ×1.1.
 
-![Accélération moyenne géométrique de hio_fs par rapport à chaque concurrent](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Facteur d'accélération géométrique moyen de hio_fs par rapport à chaque concurrent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Concurrent | Nombre de scénarios | Accélération moyenne géométrique |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Une valeur supérieure à 1 indique que hio est plus rapide.

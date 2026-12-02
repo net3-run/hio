@@ -48,7 +48,7 @@ NAPI default olaraq bağlıdır, açıq şəkildə göstərilən səviyyə də y
   - Bloklayıcı matris: tutum 1, məhdud 100, qeyri-məhdud; `spsc`, `mpsc` (1/2/4/8/16 istehsalçı) və `mpmc` (2/4/8/16 simmetrik fan-out) əhatə edir, əlavə olaraq `select` (round-robin/təsadüfi/meyilli), çəkili multipleksləmə (`multiplex`), gözləmə qrupu və asinxron `oneshot`.
   - Rəqiblər: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` hamısına qoşulub. Bloklayıcı partiyaların istehsalçı/istehlakçıları proses səviyyəli işçi hovuzunda daimi qalır, partiya daxilində yalnız tapşırıq göndərilir.
   - Asinxron matris `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, həmçinin tutumu 1 olan park sətirləri `rt_spsc_park`, `rt_mpsc4_park` və məcburi asimmetrik müqayisə sətirləri `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (tətbiq adı `hio-chan-asym`), ötürmə qabiliyyəti sətirlərinin məcburi SC müqayisəsi `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (tətbiq adı `hio-chan-sc`).
-  - Seçmə qaydaları: Kapasitet 1 olduqda `bounded_async` standart olaraq simmetrik SC-dən keçir, duraq sətirlərdəki `_asym` müqayisəsi əks tərəfi məcbur edir; `./tool/benchGuard.js` iki qrupun median nisbəti ilə reqressiya həddini təyin edir. `rt_select4_typed_rr` ilə `rt_select4_rr` eyni protokol, eyni parametrlərə malikdir, yalnız seçici `TypedSelect`-la əvəz olunur (`Select`-in eyni formalı tip qabığı), tip qabığının əlavə xərclər gətirmədiyini təsdiqləmək üçündür; `rt_*_local_b100` `!Send` lokal nöqtələri işlədir, yalnız tək iş parçacığı `HioCore`-da qeydiyyatdan keçir.
+  - Kənar seçmə qaydaları: tutum `<= 256` olduqda `bounded_async` varsayılan olaraq simmetrik SC-dən keçir; dayandırılmış sətirin `_asym` qarşılıq digər tərəfi məcburi edir; `./tool/benchGuard.js` iki qrupun median nisbətindən istifadə edərək reqressiya həddini təyin edir. `rt_select4_typed_rr` və `rt_select4_rr` eyni protokol və parametrlərə malikdir, yalnız seçicini `TypedSelect`-ə (`Select`-in eyni tip qabığı) dəyişir və tip qabığının əlavə xərclə gətirmədiyini təsdiqləmək üçün istifadə olunur; `rt_*_local_b100` `!Send` lokal endpoint-dən istifadə edir və yalnız tək-üzlü `HioCore`-də qeydiyyatdan keçir.
   - Rəqib qaydaları: `hio_chan` asinxron endpoint-ləri `hio_exec` üzərində işləyir, `select` üçün `SelectMode::Rr`, `multiplex` üçün dörd ayrı ringli `Multiplex`, `oneshot` üçün native tətbiq istifadə olunur; `tokio`-nun spsc/mpsc-si `tokio::sync::mpsc` istifadə edir, `rt_select4_rr` və `rt_multiplex4` hər ikisi dörd ayrı channel üzərində başlanğıc nöqtəsini dəyişən `tokio::select!`-dir (ləğvetmə təhlükəsizdir, mesaj itmir), `rt_oneshot` `tokio::sync::oneshot` istifadə edir, `rt_mpmc4_b100` mpsc qəbuledici tərəfinin klonlana bilmədiyi üçün atlanır; `async-channel`, `kanal` və `crossfire`-də native dörd yol asinxron select/multiplex yoxdur, onların uyğun sətirləri həqiqətən dayandırılan ədalətli `select` istifadə edir, `rt_oneshot` ayrıca göndərmə tapşırığı ilə qəbuledici tərəfi dayandırır, `async-channel`/`kanal` oneshot-u `bounded(1)` ilə tək ötürməni imitasiya edir.
 - `net`: loopback TCP, UDP və Unix domen ssenariləri.
   - Ssenarilər: 64B əks-səda, 64 bağlantı paralel əks-səda, 4KiB dördqat proxy, 64KiB boru axını, bağlantı qurulma sürəti, UDP pinq-ponq, 64 paketlik UDP topdəstəsi, `net/udp_managed_64` (eyni loopback server üzərində idarə olunan hovuzlaşdırılmış qəbul ilə klassik çağıran tərəfin buferləşdirilmiş qəbulunun müqayisəsi), Unix domen əks-sədası və dörd nüvəli əks-səda mesh-i.
@@ -85,16 +85,18 @@ Benchmark binarı `bench` kompilyasiya profilindən istifadə edir: Cargo bench 
 
 `--out` ilə göstərilən hesabat faylı hər test case bitdikdən sonra bir dəfə yenidən yazılır; tək bir test case donduqda artıq bitmiş test case-lər faylda qalır və kateqoriya üzrə yenidən işə salınan nəticələrlə birləşdirilə bilər; yalnız normal çıxış bütün turun tam olduğunu bildirir, toplayıcı hələ də çıxış kodu və qeydiyyat cədvəlinin barmaq izi ilə nəticənin yararlı olub-olmadığını müəyyən edir.
 
-Bir kliklə benchmark və sənəd renderi (host siyahısı `~/.config/action/bench.js`-in eksport massivindədir):
+Bir kliklə qiymətləndirmə və sənəd renderi (host siyahısı `~/.config/action/bench.js`-də ixrac edilmiş massivdədir; yalnız `--local` işləndikdə bu konfiqurasiya tələb olunmur):
 
 ```sh
-./bench/bench/bench.js                 # bütün hostlar
-./bench/bench/bench.js --local         # yalnız local host
-./bench/bench/bench.js --host n1,sea   # göstərilən hostlar
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # bütün hostlar
+./bench/bench/bench.js --local                # yalnız yerli maşının yenilənməsi (varsayılan olaraq hostname götürülür)
+./bench/bench/bench.js --local c1             # yalnız c1 adlı yerli keşin yenilənməsi (və ya --local --name c1)
+./bench/bench/bench.js --host n1,sea          # yalnız təyin olunan hostların yenidən işlənməsi və digər hostların mövcud keşlərinin birləşdirilməsi
+./bench/bench/bench.js --local c1 --offline   # --offline istənilən rejimlə bərabər işləyir, S3 yükləməsini keçirir və mövcud SVG bağlantılarını saxlayır
+./bench/bench/bench.js --render --offline     # yalnız keş əsasında qrafiklərin və sənədlərin yenidən renderlənməsi
 ```
 
-Hər host müstəqil işləyir: bəzinin uğursuz olması qalanları təsir etmir, uğursuz host köhnə nəticə ilə hesabatda görünmür; skript render tamamlandıqdan sonra uğursuzluq səbəblərini siyahılayır və sıfır olmayan kodla çıxış edir.
+Hər host müstəqil işləyir: birinin uğursuz olması digər hostları təsir etmir; uğursuz host köhnə nəticələrlə cari hesabatı əvəz etmir. Lokal yeniləmə (`--local` / `--host`) varsayılan olaraq digər hostların mövcud keşini saxlayır və renderləmə tamamlandıqda bütün nəticələri birləşdirib xülasəni yaradır. Linux hostları varsayılan olaraq yerli `glibc` (`unknown-linux-gnu`) ilə tərtib olunaraq qiymətləndirməyə işə salınır, beləliklə `musl` aloqaq keçiricilik məlumatlarına təsir etmir. Uğursuz host mövcud olduqda skript renderləmədən sonra uğursuzluq səbəblərini siyahıya alır və sıfirdən fərqli kodla çıxır.
 
 ## Proses-səviyyəli sübut
 

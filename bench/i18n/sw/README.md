@@ -48,7 +48,7 @@ NAPI imezimwa kwa chaguo-msingi, na viwango vilivyoainishwa wazi hufanya kazi tu
   - Matriki ya vizuizi: uwezo 1, wenye kikomo 100, usio na kikomo, ukijumuisha `spsc`, `mpsc` (wazalishaji 1/2/4/8/16) na `mpmc` (fan-out linganifu 2/4/8/16), pamoja na `select` (round-robin/nasibu/bias), multiplex yenye uzito (`multiplex`), kikundi cha kusubiri, na `oneshot` ya async.
   - Washindani: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` imeunganishwa kwa wote. Makundi ya vizuizi huwatumia wazalishaji/watumiaji kutoka bwawa la kazi la kiwango cha mchakato linalokaa kudumu; ndani ya kundi hupelekwa kazi tu.
   - Matriki ya async `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, pamoja na mistari ya kuegesha yenye uwezo 1 `rt_spsc_park`, `rt_mpsc4_park` na mistari ya ulinganisho inayolazimisha kutokuwa linganifu `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (jina la utekelezaji `hio-chan-asym`), na ulinganisho wa SC uliolazimishwa kwa mistari ya upitishaji `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (jina la utekelezaji `hio-chan-sc`).
-  - Kanuni za kuchagua upande: uwezo 1, `bounded_async` kwa sifa hutumia SC yenye ulinganifu; katika mistari iliosimama, mpingo wa `_asym` huongoza upande mwingine; `./tool/benchGuard.js` hutumia usawa wa kati wa kundi mbili kujenga kikomo cha mrejesho. `rt_select4_typed_rr` na `rt_select4_rr` zina protokoli na vigezo sawa, zinabadilisha kiu tu kwenda `TypedSelect` (ngazi ya aina sawa ya `Select`), ili kuhakiki kwamba ngazi ya aina haiingizi gharama ya ziada; `rt_*_local_b100` hutumia vipenyo vya ndani vya `!Send`, vinarejiswa tu kwenye `HioCore` ya uteni mmoja.
+  - Kanuni za kuchagua upande: uwezo `<= 256` wakati, `bounded_async` kwa utaratibu hufuata SC yenye ulinganifu, mlingano ya `_asym` ya mstari wa kusimama humpa upande mwingine nguvu; `./tool/benchGuard.js` hutumia uwiano wa wastani wa kati wa makundi mawili kuweka kikomo cha urejeshaji. `rt_select4_typed_rr` na `rt_select4_rr` zina protokoli na vigezo vyaile vile, zinaliongoa tu kichaguzi iwe `TypedSelect` (ngoa ya aina ya `Select`), ili kuthibitisha kuwa ngozi ya aina haiingizi gharama ya ziada; `rt_*_local_b100` hutumia enepo la ndani la `!Send`, linalorajisajili tu kwenye utangi mmoja wa `HioCore`.
   - Maelezo ya washindani: ncha za async za `hio_chan` huendeshwa juu ya `hio_exec`; `select` hutumia `SelectMode::Rr`; `multiplex` hutumia `Multiplex` ya mizunguko minne huru; `oneshot` hutumia utekelezaji asilia. Kwa `tokio`, spsc/mpsc hutumia `tokio::sync::mpsc`; `rt_select4_rr` na `rt_multiplex4` zote ni `tokio::select!` zinazozungusha mahali pa kuanzia kwenye chaneli nne huru (salama kwa kufuta, hazipotezi ujumbe); `rt_oneshot` hutumia `tokio::sync::oneshot`; `rt_mpmc4_b100` hurukwa kwa sababu upande wa kupokea wa mpsc hauwezi kunakiliwa. `async-channel`, `kanal`, na `crossfire` hazina select/multiplex asilia nne za async; mistari yao husika hutumia `select` ya haki inayosimamishwa kikweli; `rt_oneshot` huendeshwa na kazi huru ya kutuma inayosimamisha upande wa kupokea; oneshot ya `async-channel`/`kanal` huiga uhamisho wa mara moja kwa `bounded(1)`.
 - `net`: senario za loopback TCP, UDP, na Unix domain.
   - Senario: mwangwi wa 64B, mwangwi wa miunganisho 64 kwa wakati mmoja, proksi ya tabaka nne ya 4KiB, mtiririko wa bomba wa 64KiB, kiwango cha kuanzisha miunganisho, ping-pong ya UDP, jumla ya pakiti 64 za UDP, `net/udp_managed_64` (ulinganisho wa upokeaji wa pakiti kwa bwawa linalosimamiwa na upokeaji kwa bafa za mwito wa kawaida kwenye seva moja ya loopback), mwangwi wa Unix domain, na gridi ya mwangwi ya msingi nne.
@@ -85,16 +85,18 @@ Programu ya tathmini hutumia wasifu wa ujenzi wa `bench`: Cargo hulazimisha `pan
 
 Faili ya ripoti iliyobainishwa na `--out` huandikwa upya mara moja kila kesi inapokamilika; ikiwa kesi moja itakwama, kesi zilizokamilika tayari hubaki kwenye faili, na zinaweza kuunganishwa na matokeo ya kuendesha upya kwa kategoria; ni kujitoa kwa kawaida pekee kunakoashiria duru kamili, na mkusanyaji bado hutumia msimbo wa kujitoa na alama ya vidole ya rejista kuamua ikiwa matokeo yanakubalika.
 
-Tathmini kwa mbofyo mmoja na uchoraji wa hati (orodha ya wenyeji iko kwenye safu iliyohamishwa ya `~/.config/action/bench.js`):
+Kadirio na kuunda nyaraka kwa mvutano mmoja (orodhi ya mitambo iko kwenye kundi la kuachia la `~/.config/action/bench.js`; kuendesha `--local` peke yake hahitaji mpangilio huo):
 
 ```sh
-./bench/bench/bench.js                 # Wenyeji wote
-./bench/bench/bench.js --local         # Mashine hii pekee
-./bench/bench/bench.js --host n1,sea   # Wenyeji waliobainishwa
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # mitambo zote
+./bench/bench/bench.js --local                # sasisha mstahili wa ndani tu (kwa utaratibu hutumia hostname)
+./bench/bench/bench.js --local c1             # sasisha kumbukumbu ya ndani yenye jina c1 tu (au --local --name c1)
+./bench/bench/bench.js --host n1,sea          # rudia mitambo zilizowekwa tu na kuchora kumbukumbu zilizopo za mitambo nyingine
+./bench/bench/bench.js --local c1 --offline   # --offline inaweza kutumiwa na mtindo wowote, inapunguza upakishaji wa S3 na kuhifadhi viungo vya SVG vilivyopo
+./bench/bench/bench.js --render --offline     # kuunda upya chati na nyaraka kulingana na kumbukumbu tu
 ```
 
-Kila mzi hufanya kazi peke yake: kushindwa kwa mmoja halithiri minzi nyingine; mzi aliyeshindwa hatajapatikana katika ripoti kwa matokeo ya kale; skripti huleta orodha ya sababu za kushindwa baada ya kuunda ripoti na kutoka kwa namba isiyo sifuri.
+Kila mstahili hufanya kazi kwa kiyoyo: kushindwa kwa mmoja halipungwi mitambo nyingine, mstahili aliyeshindwa haitumishi matokeo ya zamani kufunika ripoti ya sasa; sasisho la sehemu (`--local` / `--host`) kwa utaratibu huhifadhi kumbukumbu zilizopo za mitambo nyingine na kuchora muhtasari baada ya muundo kukamilika. Mitambo ya Linux kwa utaratibu hutumia `glibc` ya asili (`unknown-linux-gnu`) kukusanya na kuteleza kadirio, kuepuka msambazaji wa `musl` kukosoleta data ya mtiririko. Ikiwa kuna mitambo iliyoshindwa, script baada ya muundo kukamilika hutoroa sababu za kushindwa na kutoka kwa msimbo usio sifuri.
 
 ## Ushahidi wa kiwango cha mchakato
 

@@ -48,7 +48,7 @@ NAPI default-ით გამორთვისა, ზუსტი დონე
   - Blocking მატრიცა: capacity 1, bounded 100, unbounded, `spsc`, `mpsc` (1/2/4/8/16 მწარმოებლები) და `mpmc` (2/4/8/16 სიმეტრიული fanout), გარდა ამისა `select` (round-robin/რანდომული/გადახრილი), სანეიტრო multiselect (`multiplex`), wait group-ები და async `oneshot`.
   - კონკურენტები: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` ყველა ჩართულია. blocking batch-ის მწარმოებელი/მომხმარებელი მუდმივ process-level work pool-ებია, batch-ში მხოლოდ ტაქსები ავლითება.
   - Async მატრიცა `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, და capacity 1-ის park სტრიქონები `rt_spsc_park`, `rt_mpsc4_park` და მისული ასიმეტრიული კონტროლის სტრიქონები `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (იმპლემენტაციის სახელი `hio-chan-asym`), throughput სტრიქონების მისული SC კონტროლი `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (იმპლემენტაციის სახელი `hio-chan-sc`).
-  - მხარის არჩევის წესი: მოცულობა 1-ის შემთხვევაში `bounded_async` ნორმად სიმეტრიულ SC-ს იყენებს, დატარებული სტრიქონის `_asym` კონტროლი მეორე მხარის გათვალისწინებას აიძულებს; `./tool/benchGuard.js` ორ ჯგუფს შორის მედიანური თანაფარდობით რეგრესიულ ზღვარს აწესებს. `rt_select4_typed_rr` და `rt_select4_rr` იგივე პროტოკოლსა და პარამეტრებს იყენებს, მხოლოდ სელექტორი `TypedSelect`-ზეა ჩანაცვლებული (`Select`-ის ტიპობრივი კარაპი), რაც ტიპობრივი კარაპის დამატებითი ხარჯის არარსებობას ადასტურებს; `rt_*_local_b100` `!Send` ლოკალურ ენდპოინტს იყენებს და მხოლოდ ერთკლდე `HioCore`-შია დარეგისტრირებული.
+  - მხარის არჩევის წესი: მოცულობა `<= 256`-ის დროს `bounded_async` ნაგულისხმევად სიმეტრულ SC-ს იყენებს, პარკირებული სტრიქონის `_asym` შედარებით სხვა მხარეს სავალდებულოდ აირჩევს; `./tool/benchGuard.js` ორი ჯგუფის მედიანის შეფარდებით რეგრესიის ზღვარს ყოფს. `rt_select4_typed_rr` და `rt_select4_rr` ერთი და იმავე პროტოკოლით და პარამეტრებით, მხოლოდ სელექტორი `TypedSelect`-ზეა შეცვლილი (`Select`-ის იმავე ტიპის ჩარჩო), რითაც ტიპის ჩარჩო დამატებით ხარჯს არ ქმნის; `rt_*_local_b100` `!Send` ლოკალურ დაბოკს იყენებს, მხოლოდ ერთგაქსიან `HioCore`-ზეა დარეგისტრირებული.
   - კონკურენტის კალიბრაცია: `hio_chan`-ის async endpoint-ები `hio_exec`-ზე მუშაობს, `select` `SelectMode::Rr`-ს იყენებს, `multiplex` ოთხი დამოუკიდებელი რინგის `Multiplex`-ს, `oneshot` native იმპლემენტაციას; `tokio`-ს spsc/mpsc `tokio::sync::mpsc`-ს იყენებს, `rt_select4_rr` და `rt_multiplex4` ორივე ოთხი დამოუკიდებელი channel-ის round-robin starting point-ის `tokio::select!`-ია (cancel-safe, არ ცოტავს), `rt_oneshot` `tokio::sync::oneshot`-ს იყენებს, `rt_mpmc4_b100` mpsc receiver-ის არ-კლონაბლობის გამო დაიტოვება; `async-channel`, `kanal` და `crossfire` native 4-way async select/multiplex-ს არ აქვთ, შესაბამისი სტრიქონები ნამდვილად დაკრული fair `select`-ს იყენებს, `rt_oneshot` დამოუკიდებელი send ტაქსით receiver suspend-ს, `async-channel`/`kanal`-ის oneshot `bounded(1)`-ით ერთი handoff-ის სიმულირება.
 - `net`: loopback TCP, UDP და Unix domain სცენარები.
   - სცენარები: 64B echo, 64 კონექციის კონკურენტული echo, 4KiB 4-layer proxy, 64KiB pipe stream, კონექციის დაყენების სიჩქარე, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (იმავე loopback server-ზე managed pooled receive-ის და classic caller-buffered receive-ის შედარება), Unix domain echo და 4-core echo mesh.
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `--out`-ით მითითებული report ფაილი ყოველი დასრულებული ტესტის შემდეგ ხელახლა იწერება; ერთი ტესტის hang-ის დროს უკვე დასრულებულები ფაილში რჩება და კატეგორიით რე-run შედეგებთან იერთება; მხოლოდ ნორმალური exit-ი სრული run-ს გვიხსნის, collector-ი exit code-ით და რეგისტრის ხელმოწერით ადგენს შედეგის მისაღბლობას.
 
-ერთი ღილაკით ბენჩმარკინგი და document rendering (მასპინძელთა სია `~/.config/action/bench.js`-ის export array-ში):
+ერთი ღილაკით შეფასება და დოკუმენტის დარენდერება (ჰოსტების სია `~/.config/action/bench.js`-ის ექსპორტულ მასივშია; `--local` მარტო გაშვებისას ეს კონფიგურაცია არ არის საჭირო):
 
 ```sh
-./bench/bench/bench.js                 # ყველა მასშინი
-./bench/bench/bench.js --local         # მხოლოდ ლოკალური მასშინი
-./bench/bench/bench.js --host n1,sea   # მითითებული მასშინები
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # ყველა ჰოსტი
+./bench/bench/bench.js --local                # მხოლოდ თაღის განახლება (ნაგულისხმევად იღებს hostname)
+./bench/bench/bench.js --local c1             # მხოლოდ c1 სახელის თაღის კეშის განახლება (ან --local --name c1)
+./bench/bench/bench.js --host n1,sea          # მხოლოდ მითითებული ჰოსტების ხელახლა გაშვება და დარჩენილი ჰოსტების არსებული კეშის გაერთიანება
+./bench/bench/bench.js --local c1 --offline   # --offline ნებისმიერ რეჟიმთან ერთად გამოიყენება, S3-ზე ატვირთვას ამოტირებს და არსებულ SVG ლინკებს ინარჩუნებს
+./bench/bench/bench.js --render --offline     # მხოლოდ კეშზე დაყრდნობით დიაგრამებისა და დოკუმენტების ხელახლა დარენდერება
 ```
 
-თითოეული ჰოსტი დამოუკიდებლად მუშაობს: ერთის ჩავარდნა დანარჩენებზე გავლენას არ ახდენს, ხოლო ჩავარდნილი ჰოსტი ანგარიშში ძველი შედეგებით არ გამოჩნდება; რენდერირების დასრულების შემდეგ სკრიპტი ჩავარდნის მიზეზებს ჩამოთვლის და არანულოვანი კოდით დასრულდება.
+თითოეული ჰოსტი დამოუკიდებლად მუშაობს: ერთ-ერთი ჰოსტის შეცდმა დარჩენილ ჰოსტებს არ აზარეობს, შეცდომიანი ჰოსტი ძველი შედეგებით დიმიხვამის რეგონს არ აჩენს; ლოკალური განახლება (`--local` / `--host`) ნაგულისხმევად დარჩენილი ჰოსტების არსებულ კეშს ინარჩუნებს და დარენდერების შემდეგ ჯამურ შეჯამებაში აერთიანებს. Linux ჰოსტები ნაგულისხმევად ნატიფ `glibc`-ს (`unknown-linux-gnu`) იყენებენ შეფასების კომპილაციისა და გაშვებისთვის, რათა `musl` ალოკატორმა throughput მონაცემებზე გავლენა არ მოახდინოს. შეცდომიან ჰოსტთა არსებობისას, სკრიპტი დარენდერების შემდეგ შეცდომის მიზეზებს ჩამოთვლის და არანულოვანი დასრულების კოდით დასრულდება.
 
 ## პროცესულ დონის მტკიცებულება
 

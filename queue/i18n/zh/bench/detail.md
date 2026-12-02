@@ -71,14 +71,14 @@
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
 | queue/mpmc_round_b1024 | hio-mpmc | 12 | crossbeam | 11.2 | 0.9 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 28.1 | crossbeam-seg | 32.6 | 1.2 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,841,693 | crossbeam-seg | 2,806,065 | 1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 8,026,561 | crossbeam | 3,010,268 | 0.4 |
-| queue/one_round | hio-one | 1.7 | crossbeam | 11.2 | 6.6 |
-| queue/spsc_round_b1024 | hio-spsc | 3.4 | rtrb | 4.1 | 1.2 |
-| queue/spsc_seg_round | hio-spsc-seg | 3.5 | crossbeam-seg | 32.5 | 9.2 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,156,791 | crossbeam-seg | 3,737,763 | 3.2 |
-| queue/spsc_xthread_b1024 | hio-spsc | 2,502,785 | crossbeam | 1,057,924 | 0.4 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 28 | crossbeam-seg | 32.3 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,412,346 | crossbeam-seg | 4,405,126 | 1.8 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 9,382,254 | crossbeam | 6,361,206 | 0.7 |
+| queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.3 |
+| queue/spsc_round_b1024 | hio-spsc | 3.3 | rtrb | 4.1 | 1.2 |
+| queue/spsc_seg_round | hio-spsc-seg | 3.5 | crossbeam-seg | 32.4 | 9.4 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,286,323 | crossbeam-seg | 3,590,456 | 2.8 |
+| queue/spsc_xthread_b1024 | hio-spsc | 2,429,078 | crossbeam | 1,018,871 | 0.4 |
 
 ### Linux aarch64
 
@@ -174,12 +174,12 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| queue/mpmc_round_b1024 | hio-mpmc | 62.4 | crossbeam | 63.5 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 110.4 | crossbeam-seg | 133.2 | 1.2 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,286,100 | crossbeam-seg | 5,208,600 | 1.2 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 3,706,500 | crossbeam | 3,080,800 | 0.8 |
-| queue/one_round | hio-one | 22.4 | crossbeam | 63.4 | 2.8 |
-| queue/spsc_round_b1024 | hio-spsc | 28.9 | rtrb | 34.6 | 1.2 |
-| queue/spsc_seg_round | hio-spsc-seg | 35.5 | crossbeam-seg | 132.6 | 3.7 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,945,600 | crossbeam-seg | 5,009,600 | 2.6 |
-| queue/spsc_xthread_b1024 | hio-spsc | 4,589,400 | crossbeam | 3,215,100 | 0.7 |
+| queue/mpmc_round_b1024 | hio-mpmc | 60.6 | crossbeam | 63.5 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 112.4 | crossbeam-seg | 133.9 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,572,100 | crossbeam-seg | 5,265,000 | 1.2 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 3,511,700 | crossbeam | 3,307,900 | 0.9 |
+| queue/one_round | hio-one | 22.4 | crossbeam | 63.2 | 2.8 |
+| queue/spsc_round_b1024 | hio-spsc | 26.5 | rtrb | 34 | 1.3 |
+| queue/spsc_seg_round | hio-spsc-seg | 35.4 | crossbeam-seg | 134.2 | 3.8 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 2,134,200 | crossbeam-seg | 5,005,000 | 2.3 |
+| queue/spsc_xthread_b1024 | hio-spsc | 1,805,500 | crossbeam | 3,413,900 | 1.9 |

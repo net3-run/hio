@@ -96894,3 +96894,584 @@ _ZloCeiQR3QwTeYEheJcwQ | buf/pool_4k | hio-pool | 87.3 | - | - | - |
 Jm0wcOAGlT_5pTFWzXIm0g | buf/pool_64b | hio-pool | 85.8 | - | - | - |
 wXqqLyAVRRoWDVdiylQU9w | buf/pool_64k | hio-pool | 88.3 | - | - | - |
 pEpBsI29WpZuWn7RoaSxDQ | buf/split_view | hio-local | 11 | bytes | 55.9 | 5.1 |
+$M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 覆盖 7 个可对比场景，几何平均加速比 ×1.4。
+nSXk1w7epstYNKe3aYyVyw ![hio_buf 相对各竞品的几何平均加速比](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf covers 7 comparable scenarios with a geometric mean speedup of ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Geometric mean speedup of hio_buf over each competitor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Competitor | # of Scenarios | Geometric Mean Speedup |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates that hio is faster.
+@bench.md/tg/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 сценариои муқоисапазирро фаро мегирад; ҳисси миёнаи геометрии шитоб ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Миёнаи геометрии тезшавии hio_buf нисбат ба ҳар як рақиб](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Рақиб | Шумораи сценариҳо | Ҳисси миёнаи геометрии шитоб |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Аз 1 калон маънои онро дорад, ки hio тезтар аст.
+@bench.md/lo/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf ປົກກຸ້ມ 7 ສະຖານະການທີ່ສາມາດປຽບທຽບໄດ້, ອັດສ່າງການເພີ່ມຄວາມໄວສະເລ່ຍເລຂາຄະນິດ ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ຄູ່ຄວາມໄວສ່ວນປານແກ້ມມິຕຽມທຽບກັບຜູ້ແຂ່ງຂັນແຕ່ລະຕົວ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | ຜູ້ແຂ່ງຂັນ | ຈຳນວນສະຖານະການ | ອັດສ່າງການເພີ່ມຄວາມໄວສະເລ່ຍເລຂາຄະນິດ |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA มากกว่า 1 แสดงว่า hio เร็วกว่า
+@bench.md/nn/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf dekkar 7 samanliknbare scenarioar, geometrisk gjennomsnittleg speed-up ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf: geometrisk gjennomsnittleg tilvekst samanlikna med konkurrentane](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Talet på scenarioar | Geometrisk gjennomsnittleg speed-up |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Større enn 1 tyder at hio er raskare.
+@bench.md/fr/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf couvre 7 scénarios comparables, avec un facteur de vitesse moyen géométrique de ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf — moyenne géométrique du ratio d'accélération par rapport aux concurrents](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Nombre de scénarios | Facteur de vitesse moyen géométrique |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Supérieur à 1 indique que hio est plus rapide.
+@bench.md/es/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf cubre 7 escenarios comparables, con una aceleración media geométrica de ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Aceleración media geométrica de hio_buf frente a cada competidor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Nº de escenarios | Aceleración media geométrica |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mayor que 1 indica que hio es más rápido.
+@bench.md/de/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf deckt 7 vergleichbare Szenarien ab, geometrischer Mittel-Beschleunigungsfaktor ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrisches Mittel des Speedups von hio_buf gegenüber den einzelnen Wettbewerbern](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Wettbewerber | Szenarioanzahl | Geometrischer Mittel-Beschleunigungsfaktor |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Größer als 1 bedeutet, dass hio schneller ist.
+@bench.md/ar/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ يغطي hio_buf 7 سيناريوهات قابلة للمقارنة، بمتوسط تسريع هندسي ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![المتوسط الهندسي لنسبة تسريع hio_buf مقارنةً بالمنافسين](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | منافس | عدد السيناريوهات | متوسط التسريع الهندسي |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA أكبر من 1 يعني أن hio أسرع.
+@bench.md/pt/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ O hio_buf cobre 7 cenários comparáveis, com aceleração média geométrica de ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf – fator de aceleração média geométrica em relação a cada concorrente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | Nº de cenários | Aceleração média geométrica |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Maior que 1 indica que o hio é mais rápido.
+@bench.md/ja/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf は 7 つの比較可能なシナリオをカバーし、幾何平均加速比は ×1.4 です。
+nSXk1w7epstYNKe3aYyVyw ![hio_bufの各競合製品に対する幾何平均加速比](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | 競合製品 | シナリオ数 | 幾何平均加速比 |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 より大きい場合、hio がより高速であることを示す。
+@bench.md/ru/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf покрывает 7 сопоставимых сценариев, среднее геометрическое ускорение ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Геоаметрическое среднее ускорение hio_buf по сравнению с конкурентами](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Число сценариев | Среднее геометрическое ускорение |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Значение, большее 1, означает, что hio быстрее.
+@bench.md/nl/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf dekt 7 vergelijkbare scenario's; geometrisch gemiddelde versnellingsfactor ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrische gemiddelde speed-up van hio_buf ten opzichte van de verschillende concurrenten](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Aantal scenario's | Geometrisch gemiddelde versnellingsfactor |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Groter dan 1 betekent dat hio sneller is.
+@bench.md/it/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf copre 7 scenari confrontabili, con un rapporto di accelerazione geometrico medio di ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Rapporto di accelerazione medio geometrico di hio_buf rispetto ai concorrenti](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | N. scenari | Rapporto di accelerazione geometrico medio |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Un valore superiore a 1 indica che hio è più veloce.
+@bench.md/tr/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf, 7 karşılaştırılabilir senaryoyu kapsar; geometrik ortalama hızlanma oranı ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf'un rakiplere kıyasla geometrik ortalama hızlandırma oranı](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Rakip | Senaryo Sayısı | Geometrik Ortalama Hızlanma Oranı |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1'den büyük olması, hio'nun daha hızlı olduğunu gösterir.
+@bench.md/id/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf mencakup 7 skenario yang dapat dibandingkan, rasio percepatan rata-rata geometris ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Rasio percepatan rata-rata geometri hio_buf relatif terhadap masing-masing pesaing](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Kompetitor | Jumlah skenario | Rasio percepatan rata-rata geometris |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Lebih dari 1 menunjukkan hio lebih cepat.
+@bench.md/ko/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf는 7개의 비교 가능한 시나리오를 커버하며, 기하평균 가속비는 ×1.4입니다.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf 경쟁 제품 대비 기하 평균 가속 비율](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | 경쟁사 | 시나리오 수 | 기하평균 가속비 |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1보다 크면 hio가 더 빠름을 의미합니다。
+@bench.md/hi/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 तुलनयोग्य दृश्यों को शामिल करता है, ज्यामितीय माध्य गतिवृद्धि ×1.4।
+nSXk1w7epstYNKe3aYyVyw ![विभिन्न प्रतिद्वंद्वियों के सापेक्ष hio_buf की ज्यामितीय माध्य स्पीडअप अनुपात](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | प्रतिद्वंद्वी | दृश्य संख्या | ज्यामितीय माध्य गतिवृद्धि |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 से अधिक का अर्थ है कि hio अधिक तेज़ है।
+@bench.md/zh-TW/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 涵蓋 7 個可對比場景，幾何平均加速比 ×1.4。
+nSXk1w7epstYNKe3aYyVyw ![hio_buf 相對各競品的幾何平均加速比](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | 競品 | 場景數 | 幾何平均加速比 |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 大於 1 表示 hio 更快。
+@bench.md/pl/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf obejmuje 7 porównywalnych scenariuszy; średnia geometryczna przyspieszenia ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Średnia geometryczna przyspieszenia hio_buf względem poszczególnych konkurencji](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurencja | Liczba scenariuszy | Średnia geometryczna przyspieszenia |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Wartość większa niż 1 oznacza, że hio jest szybsze.
+@bench.md/ta/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 ஒப்பிடக்கூடிய நிலைமைகளை உள்ளடக்கியது; வடிவியல் சராசரி வேகப்படுதல் விகிதம் ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ஒவ்வொரு போட்டியாளருக்கும் வடிவியல் சராசரி வேக அதிகரிப்பு விகிதம்](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | போட்டியாளர் | நிலைமைகளின் எண்ணிக்கை | வடிவியல் சராசரி வேகப்படுதல் விகிதம் |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ஐ விட அதிகமான மதிப்பு hio வேகமானது என்பதைக் குறிக்கிறது.
+@bench.md/sv/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf täcker 7 jämförbara scenarier, geometrisk medelaccelerationsfaktor ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf: geometrisk medelacceleration jämfört med konkurrenter](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometrisk medelaccelerationsfaktor |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Större än 1 indikerar att hio är snabbare.
+@bench.md/he/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf מכסה 7 תרחישים ניתנים להשוואה, האצה ממוצעת גיאומטרית ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![יחס ההאצה הממוצע הגאומטרי של hio_buf ביחס לכל המתחרים](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | מתחרים | מספר תרחישים | האצה ממוצעת גיאומטרית |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA גדול מ-1 מציין ש-hio מהיר יותר.
+@bench.md/bn/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7টি তুলনামূলক সিনারিও কভার করে, জ্যামিতিক গড় স্পিডআপ ×1.4।
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-এর প্রতিটি প্রতিযোগীর তুলনায় জ্যামিতিক গড় গতি বৃদ্ধির অনুপাত](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | প্রতিযোগী | সিনারিও সংখ্যা | জ্যামিতিক গড় স্পিডআপ |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ১-এর বেশি মানে hio দ্রুততর।
+@bench.md/th/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf ครอบคลุม 7 สถานการณ์ที่เปรียบเทียบได้ อัตราส่วนการเร่งความเร็วเฉลี่ยเรขาคณิต ×1.4。
+nSXk1w7epstYNKe3aYyVyw ![hio_buf อัตราส่วนความเร็วเฉลี่ยทางเรขาคณิตเทียบกับคู่แข่งแต่ละราย](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | คู่แข่ง | จำนวนสถานการณ์ | อัตราส่วนการเร่งความเร็วเฉลี่ยเรขาคณิต |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA มากกว่า 1 แสดงว่า hio เร็วกว่า。
+@bench.md/ga/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ Clúdaíonn hio_buf 7 cásanna in-achomparáid, meán geoiméadrach luasaithe ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Meán gheoiméadrach cóimheas treofóra hio_buf i gcomparáid le gach comórdaí](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Comhbharrthaí | Líon na gcásanna | Meán mhonatógeach luasaithe |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Léiríonn luach níos mó ná 1 go bhfuil hio níos tapúla.
+@bench.md/vi/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf bao phủ 7 kịch bản có thể so sánh, tỷ lệ tăng tốc trung bình hình học ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Tỷ lệ gia tốc trung bình hình học của hio_buf so với các đối thủ cạnh tranh](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Đối thủ | Số kịch bản | Tỷ lệ tăng tốc trung bình hình học |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Lớn hơn 1 cho thấy hio nhanh hơn.
+@bench.md/no/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf dekker 7 sammenlignbare scenerier, med et geometrisk gjennomsnittlig akselerasjonsforhold på ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrisk gjennomsnittlig hastighetsforbedring for hio_buf i forhold til hver konkurrent](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurrenter | Antall scenerier | Geometrisk gjennomsnittlig akselerasjonsforhold |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Større enn 1 indikerer at hio er raskere.
+@bench.md/mr/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf मध्ये 7 तुलनयोग्य परिदृश्ये समाविष्ट आहेत, ज्यामितीय मध्य वेगबहुल ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf चे प्रत्येक स्पर्धकाशी तुलनेत भूमितीय मध्य त्वरण गुणोत्तर](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | प्रतिद्वंद्वी | परिदृश्य संख्या | ज्यामितीय मध्य वेगबहुल |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 पेक्षा जास्त म्हणजे hio अधिक जलद आहे.
+@bench.md/ms/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf merangkumi 7 senario boleh dibandingkan, dengan nisbah peningkatan purata geometri ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Purata geometri nispec pecutan hio_buf berbanding setiap pesaing](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Pesaing | Bil. Senario | Nisbah peningkatan purata geometri |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Lebih besar daripada 1 menunjukkan hio lebih cepat.
+@bench.md/ur/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 قابلِ موازنہ منظرِ عمل پر محیط ہے، جیومیٹرک اوسط اسپیڈ اپ ×1.4۔
+nSXk1w7epstYNKe3aYyVyw ![hio_buf کا ہر مقابلے کے مقابلے میں جیومیٹریک اوسط سپیڈ اپ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | مقابلہ کار | منظرِ عمل کی تعداد | جیومیٹرک اوسط اسپیڈ اپ |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 سے زیادہ ہونا hio کے تیزتر ہونے کی نشانی ہے۔
+@bench.md/da/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf dækker 7 sammenlignelige scenarier med en geometrisk gennemsnitlig acceleration på ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Den geometrisk gennemsnitlige fremgangsfaktor for hio_buf i forhold til de enkelte konkurrenter](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometrisk gennemsnitlig acceleration |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Større end 1 viser, at hio er hurtigere.
+@bench.md/cs/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf pokrývá 7 srovnatelných scénářů, geometrický průměr zrychlení ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf geometrický průměr zrychlení oproti jednotlivým konkurentům](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scénářů | Geometrický průměr zrychlení |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Větší než 1 znamená, že hio je rychlejší.
+@bench.md/fa/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 صحنهٔ قابل‌مقایسه را پوشش می‌دهد، میانگین هندسی ضریب سرعت‌بخشی ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![میانگین هندسی شتاب‌افزایی hio_buf نسبت به هر یک از رقبا](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | رقیب | تعداد صحنه | میانگین هندسی ضریب سرعت‌بخشی |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA بزرگ‌تر از 1 نشان می‌دهد که hio سریع‌تر است.
+@bench.md/te/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 పోలికీయ సన్నివేశాలను కవర్ చేస్తుంది, జ్యామితీయ సగటు వేగం ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ప్రతి పోటీదారుతో పోలిస్తే జ్యామితీయ సరాసరి వేగోత్తరణ నిష్పత్తి](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | పోటీ సాధనం | సన్నివేశాల సంఖ్య | జ్యామితీయ సగటు వేగం |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 కంటే ఎక్కువ అంటే hio వేగవంతంగా ఉంటుంది.
+@bench.md/ro/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf acoperă 7 scenarii comparabile, cu un factor mediu geometric de accelerare de ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Accelerarea medie geometrică a hio_buf față de fiecare concurent](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Concurent | Nr. de scenarii | Factor mediu geometric de accelerare |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mai mare decât 1 înseamnă că hio este mai rapid.
+@bench.md/pa/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 ਤੁਲਨਯੋਗ ਸਿਨਰੀਓਆਂ ਨੂੰ ਕਵਰ ਕਰਦਾ ਹੈ, ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਸਪੀਡ-ਅੱਪ ×1.4।
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ਦਾ ਹਰੇਕ ਮੁਕਾਬਲੇਵਾਰ ਨਾਲ ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤੀ ਤੇਜ਼ੀ ਅਨੁਪਾਤ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | ਮੁਕਾਬਿਲਾਬਾਜ਼ | ਸਿਨਰੀਓਆਂ ਦੀ ਗਿਣਤੀ | ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤ ਸਪੀਡ-ਅੱਪ |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ਤੋਂ ਵੱਧ ਦਾ ਅਰਥ ਹੈ ਕਿ hio ਤੇਜ਼ ਹੈ।
+@bench.md/kn/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 ಹೋಲಿಸಬಹುದಾದ ಸಂದರ್ಭಗಳನ್ನು ಆವರಿಸುತ್ತದೆ, ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋದ್ಧ್‌ರಣ ಅನುಪಾತ ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ಪ್ರತಿಸ್ಪರ್ಧಿಗಳಿಗೆ ಹೋಲಿಸಿದ ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಕರ್ಣ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | ಪ್ರತಿಸ್ಪರ್ಧಿ | ಸಂದರ್ಭಗಳ ಸಂಖ್ಯೆ | ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋದ್ಧ್‌ರಣ ಅನುಪಾತ |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1ಕ್ಕಿಂತ ಹೆಚ್ಚು ಎಂದರೆ hio ವೇಗವಾಗಿದೆ.
+@bench.md/gu/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 સરખાવવાયેલી સ્થિતિઓને આવરી લે છે, ભૂમિતીય સરેરાશ ઝડપિતા ગુણોત્તર ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf નું વિવિધ પ્રતિસ્પ્રીઓની સાપેક્ષે જ્યામિતીય મધ્યક ઝડપવધારો](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | સ્પર્ધક | સ્થિતિઓની સંખ્યા | ભૂમિતીય સરેરાશ ઝડપિતા ગુણોત્તર |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 કરતાં વધુ મૂલ્ય સૂચવે છે કે hio વધુ ઝડપી છે.
+@bench.md/el/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf καλύπτει 7 συγκρίσιμα σενάρια, με γεωμετρικό μέσο λόγο επιτάχυνσης ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Ο γεωμετρικός μέσος λόγος επιτάχυνσης του hio_buf σε σχέση με τους ανταγωνιστές](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Ανταγωνιστής | Αριθμός σεναρίων | Γεωμετρικός μέσος λόγος επιτάχυνσης |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Μέγα από 1 σημαίνει ότι το hio είναι ταχύτερο.
+@bench.md/ug/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 سېلىشتۇرۇشقا بولىدىغان سېنارىيەنى قاپلايدۇ، گېئومېترىك ئوتتۇرىچە تېزلىنىش نىسبىتى ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf نىڭ ھەر بىر مۇسابىپكە قارىتا گېئومېترىك ئوتتۇرىچە تېزلىنىش نىسبىتى](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | رىقابەتچى | سېنارىيە سانى | گېئومېترىك ئوتتۇرىچە تېزلىنىش نىسبىتى |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 دىن چوڭ بولسا، hio تېخى تېز بولىدۇ.
+@bench.md/ca/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf cobreix 7 escenaris comparables, amb una ràtio mitjana geomètrica d'acceleració de ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Mitjana geomètrica de l'acceleració de hio_buf respecte de cada competidor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Nombre d'escenaris | Ràtio mitjana geomètrica d'acceleració |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Superior a 1 indica que hio és més ràpid.
+@bench.md/hu/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ A hio_buf 7 összehasonlítható szcenáriót fed le, geometriai átlagú gyorsítási arány ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf geometriai átlagos sebességnövelési aránya a versenytársakhoz képest](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Versenytárs | Szcenáriók száma | Geometriai átlagú gyorsítási arány |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-nél nagyobb érték azt jelenti, hogy a hio gyorsabb.
+@bench.md/kk/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 салыстырылғын сценарийді қамтиды, геометриялық орташа жылдамдату коэффициенті ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-тың әр бәсекелеске қатысты геометриялық орташа жылдамдық коэффициенті](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Қарсылас | Сценарий саны | Геометриялық орташа жылдамдату коэффициенті |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ден үлкен мәні hio жылдақ екенін білдіреді.
+@bench.md/uk/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf охоплює 7 порівнянних сценаріїв, геометричне середнє прискорення ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Геометричне середнє прискорення hio_buf відносно кожного конкурента](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Кількість сценаріїв | Геометричне середнє прискорення |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Wiще 1 означає, що hio швидший.
+@bench.md/tl/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ Ang hio_buf ay nakakasakop ng 7 kaharapang scenario, na may geometric mean speedup na ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Geometric mean speedup ratio ng hio_buf kumpara sa bawat kompetitor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Kalaban | Bilang ng Scenario | Geometric Mean Speedup |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mas malaki kaysa 1 nangangahulugang mas mabilis ang hio.
+@bench.md/uz/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 ta solishtirish mumkin bo'lgan senariyni qamrab oladi, geometrik o'rtacha tezlashish nisbati ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ning har bir raqibga nisbatan geometrik oʻrtacha tezlanish nisbati](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Raqobatchi | Senariylar soni | Geometrik o'rtacha tezlashish nisbati |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 dan katta qiymat hio tezroq ekanini ko'rsatadi.
+@bench.md/fi/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf kattaa 7 vertailtavaa skenaariota, geometrinen keskiarvo nopeutussuhteesta ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf:n nopeutustekijän geometrinen keskiarvo kilpailijoihin verrattuna](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Kilpailija | Skenaarioita | Geometrinen keskiarvo nopeutussuhteesta |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Suurempi kuin 1 tarkoittaa, että hio on nopeampaa.
+@bench.md/sw/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf inafunika mandhari 7 zinazoweza kulinganishwa, uwiano wa kasi wa wastani wa kijiometri ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Wastani wa jiometri wa uwiano wa kasi wa hio_buf ukilinganishwa na wadau wote](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Wasiwa | Idadi ya mandhari | Kasi ya wastani wa kijiometri |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Kubwa kuliko 1 inaonyesha kwamba hio ni haraka zaidi.
+@bench.md/ml/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 താരതമ്യനക്ഷമ സിനിനാരിയോകൾ ഉൾക്കൊള്ളുന്നു; ജ്യാമിതീയ ശരാശരി ത്വര അനുപാതം ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-ന്റെ വിവിധ സംരംധനങ്ങളെക്കാൾ ജ്യാമിതീയ ശരാശരി വേഗവർദ്ധനവ് അനുപാതം](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | മത്സരാത്രി | സെൻസോ എണ്ണം | ജ്യാമിതീയ ശരാശരി വേഗത അനുപാതം |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ൽ കൂടുതൽ എന്ന അർത്ഥം hio കൂടുതൽ വേഗതയുള്ളതാണ്
+@bench.md/gd/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ Tha hio_buf a' còmhdach 7 sgeama coimeasail, luathachadh meadhanach gheoimeatrach ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Cuimse geoimeatrach luathachaidh hio_buf an coimeas ri gach far-ghnìomhaiche](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Farpaisiche | Àireamh sgeama | Luathachadh meadhanach gheoimeatrach |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mòrr na 1 a' ciallachadh gu bheil hio nas luaithe.
+@bench.md/sk/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf pokrýva 7 porovnatelných scenárov, geometrické priemerové zrýchlenie ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrický priemerný faktor zrýchlenia hio_buf v porovnaní s jednotlivými konkurentmi](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurencia | Počet scenárov | Geometrické priemerové zrýchlenie |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota väčšia ako 1 znamená, že hio je rýchlejší.
+@bench.md/af/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf dek 7 vergelykbare scenarios, meetalamgemiddelde versnelling ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Geometriese gemiddelde versnelling van hio_buf in vergelyking met elke kompetitor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Mededinger | Aantal scenarios | Meetalamgemiddelde versnelling |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Groter as 1 dui op dat hio vinniger is.
+@bench.md/sr/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf pokriva 7 uporedivih scenarija, geometrijski prosek ubrzanja ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrijski prosek ubrzanja hio_buf u odnosu na konkurente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Takmač | Broj scenarija | Geometrijski prosek ubrzanja |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Vrednost veća od 1 znači da je hio brži.
+@bench.md/hr/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf pokriva 7 usporedivih scenarija; geometrijski srednji faktor ubrzanja ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrijski prosjek omjera ubrzanja hio_bufa u odnosu na pojedine konkurente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Broj scenarija | Geometrijski srednji faktor ubrzanja |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Veće od 1 znači da je hio brži.
+@bench.md/bg/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf покрива 7 сравними сценария с геометрично средно ускорение ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Геометрично средно ускорение на hio_buf спрямо конкурентите](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Брой сценарии | Геометрично средно ускорение |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA По-голямо от 1 означава, че hio е по-бързо.
+@bench.md/cy/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ Mae hio_buf yn cwmpasu 7 senario cyferbynnol, gyda chyfartaledd geometrig cyflymu ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Cyfernod cyflymiad cyfartalog geometrig hio_buf yn gyferbyniol â'r cystadlwyr](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Gwrthwynebol | Nifer senarios | Cyfartaledd geometrig cyflymu |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mae mwy na 1 yn golygu bod hio yn gyflymach.
+@bench.md/am/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 ተነጻጻሪ ሁኔታዎችን ይሸፋል፣ ጂኦሜትሪያዊ አማካይ ስፒድ አፕ ×1.4።
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ከእያንዳንዱ ተፎካካሪ ጋር ያለው ጂኦሜትሪክ አማካይ ፍጥነት ወረጋ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | ተዋናይ | የሁኔታ ቁጥር | ጂኦሜትሪያዊ አማካይ ስፒድ አፕ |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ከ1 የላይ hio ፈጣን መሆኑን ያሳያል።
+@bench.md/or/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7ଟି ତୁଳନାଯୋଗ୍ୟ ପରିଦ୍ର୍ଶ୍ୟକୁ ଆବୃତ୍ କରେ, ଜ୍ୟାମିତିକ ମାଧ୍ୟମ ବେଗୋନ୍ନତ୍ତି ×1.4।
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ର ପ୍ରତିଯୋଗୀ ପ୍ରୋଡକ୍ଟଗୁଡ଼ିକ ସହିତ ତୁଳନାରେ ଜ୍ୟାମିତୀୟ ମାଧ୍ୟମକ ଗତି ବୃଦ୍ଧି ଅନୁପାତ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | ପ୍ରତିସ୍ପର୍ଦ୍ଧୀ | ପରିଦ୍ର୍ଶ୍ୟ ସଂଖ୍ୟା | ଜ୍ୟାମିତିକ ମାଧ୍ୟମ ବେଗୋନ୍ନତ୍ତି |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ଠାରୁ ଅଧିକ ମାନେ hio ଅଧିକ ଦ୍ରୁତ।
+@bench.md/eu/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 eszena konparagarri estaltzen ditu, artem geometrikoaren abiadura-ehartasuna ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf lehiakide bakoitzarekiko batez besteko geometriko azelerazio-erlazioa](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Lehiakidea | Eszena kopurua | Artem geometrikoaren abiadura-ehartasuna |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 baino handiagoa hio azkarragoa dela adierazten du.
+@bench.md/si/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf සංසන්දනය කළ හැකි දර්ශන 7ක් ආවරණය කරයි; සමමිති මධ්‍යන්‍ය ත්වරණ අනුපාතය ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf සෑම තරඟකරුවෙකුටම සාපේක්ෂව ජ්‍යාමිතික මධ්‍යන්‍ය ප්‍රවේග අනුපාතය](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | තරගකාරී | දර්ශන ගණන | සමමිති මධ්‍යන්‍ය ත්වරණ අනුපාතය |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ට වඩා විශාල අගයක් hio වඩා වේගවත් බව පෙන්වයි.
+@bench.md/lt/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf apima 7 palyginamus scenarijus, geometrinis vidutinis pagreitis ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf geometrinis vidutinis pagreitėjimo santykis palyginti su konkurentais](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurentas | Scenarijų skaičius | Geometrinis vidutinis pagreitis |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Didesnė nei 1 reiškia, kad hio yra greitesnis.
+@bench.md/be/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf ахоплівае 7 супастаўных сцэнарыяў, геаметрычнае сярэдняе паскорэнне ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Геаметрычнае сярэдняе паскарэнне hio_buf адносна канкурэнтаў](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Канкурэнт | Колькасць сцэнарыяў | Геаметрычнае сярэдняе паскорэнне |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Значэнне больш за 1 азначае, што hio працуе хутчэй.
+@bench.md/gl/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf cubre 7 escenarios comparables, cun factor de aceleración xeométrica de ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Racio medio xeométrico de aceleración de hio_buf en relación con cada compitente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Nº de escenarios | Factor de aceleración xeométrica |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Ser superior a 1 indica que hio é máis rápido.
+@bench.md/sl/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf pokrije 7 primerljivih scenarijev, geometrijska povprečna pospešitev ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![Geometrijska povprečna pospešitev hio_buf v primerjavi s tekmeci](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Tekmovalci | Število scenarijev | Geometrijska povprečna pospešitev |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Več od 1 pomeni, da je hio hitrejši.
+@bench.md/my/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf သည် နှိုင်းယှဉ်နိုင်သော စီနရီ 7 ခုကို လွှမ်းမိုးသည်၊ ဂျီသွန်းပျမ်းမျှ အမြန်နှုန်း ×1.4။
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ၏ ပြိုင်ဘက်များနှင့် နှိုင်းယှဉ် ဂျီအိုမေထရီ ပျမ်းမျှ အမြန်နှုန်းတိုးစွမ်းချိုး](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | လက်ထီး | စီနရီ အရေအတွက် | ဂျီသွန်းပျမ်းမျှ အမြန်နှုန်း |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ၁ ထက်ကြီးလျှင် hio ပိုမိုမြန်ကြောင်း ဖော်ပြသည်။
+@bench.md/az/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 müqayisə olunan ssenariyə əhatə edir, həndəsi orta sürətlənmə əmsalı ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-un müxtəlif rəqiblərə nisbətən həndəsi orta sürətlənmə nisbəti](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə əmsalı |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-dən böyük hio-nun daha sürətli olduğunu göstərir.
+@bench.md/as/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf-এ 7 টি তুলনাযোগ্য দৃশ্য সামৰিছে, জ্যামিতিক গড় গতি গুণিতক ×1.4।
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ৰাৱে বিভিন্ন প্ৰতিযোগীসকলৰ তুলনাত জ্যামিতিক গড় গতি বৃদ্ধি](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | প্ৰতিদ্বন্দ্বী | দৃশ্যৰ সংখ্যা | জ্যামিতিক গড় গতি গুণিতক |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ১-তকৈ বেছি মানে hio বেছি দৰা।
+@bench.md/ne/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf ले 7 तुलनायोग्य परिदृश्यहरूलाई सन्धि गर्छ, ज्यामितीय औसत प्रवेग अनुपात ×1.4।
+nSXk1w7epstYNKe3aYyVyw ![hio_buf को प्रतिस्पर्धीहरूको तुलनामा ज्यामितीय औसत प्रवेग अनुपात](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | प्रतियोगी | परिदृश्य संख्या | ज्यामितीय औसत प्रवेग अनुपात |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 भन्दा ठूलो भनाइले hio बढी छिटो हुन्छ।
+@bench.md/ku/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 senaryoyên berawirdkirinê vedigire, navîna geometîk a lezgînê ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Navîna geometrîk a rêjeya lezdanê hio_buf li hember hemû pêşbaziyên din](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Rakîb | Hejmara senaryoyan | Navîna geometîk a lezgînê |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Ji 1 mezintir nîşan dide ku hio bileztir e.
+@bench.md/km/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf គ្របដណ្តប់ 7 ជម្រើសអាចប្រៀបធៀប មធ្យមភាពធរណីមាត្រសម្រួចរហ័ស ×1.4។
+nSXk1w7epstYNKe3aYyVyw ![hio_buf មធ្យមភាពធរណាត្ឍសពទ្ធមាតិកាល្បឿនធៀបនឹងផ្សះក្តីប្រកួតប្រជែងនីមួយៗ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | គូប្រៀបធៀប | ចំនួនជម្រើស | មធ្យមភាពធរណីមាត្រសម្រួចរហ័ស |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ធំជាង 1 មានន័យថា hio លឿនជាង។
+@bench.md/et/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf katavad 7 võrdluskõlbase stseenaariumi, geomeetriline keskmine kiirendustegur ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf geomeetriline keskmine kiirustus võrreldes konkurentidega](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurend | Stseenaariumide arv | Geomeetriline keskmine kiirendustegur |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Suurem kui 1 tähendab, et hio on kiirem.
+@bench.md/tt/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 чагыштырыла ала торган сценарийны каплый, геометрик уртача тизлек коэффициенты ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf көндәшләргә карата геометрик уртача тизләнү коэффициенты](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Бәйкелек | Сценарий саны | Геометрик уртача тизлек коэффициенты |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-дән зуррак булу hio тизрәк икәнен күрсәтә.
+@bench.md/lv/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf aptver 7 salīdzināmos scenārijos, ģeometriskais vidējais paātrinājums ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf ģeometriskais vidējais paātrinājuma koeficients salīdzinājumā ar konkurentiem](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurents | Scenāriju skaits | Ģeometriskais vidējais paātrinājums |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Vērtība, kas lielāka par 1, nozīmē, ka hio ir ātrāks.
+@bench.md/is/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf tekur um 7 sambærileg dæmi, geometrískt meðaltalshraðahlutfall ×1,4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf geomeðalt hraðavöxt miðað við keppendur](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Keppendur | Fjöldi dæma | Geometrískt meðaltalshraðahlutfall |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Stærra en 1 þýðir að hio er hraðari.
+@bench.md/sq/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf mbulon 7 skenare të krahasueshme, me raport mesatar gjeometrik të shpejtësim ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf nxitja mesatare gjeometrike në krahasim me konkurentët](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Numri i skenareve | Raporti mesatar gjeometrik i shpejtësim |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mbi 1 tregon se hio është më e shpejtë.
+@bench.md/ka/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf იცავს 7 შედარებად სცენარს, გეომეტრიული საშუალო აჩქარების კოეფიციენტი ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-ის გეომეტრიული საშუალო ჩქარობა ყველა კონკურენტთან შედარებით](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | კონკურენტი | სცენარების რაოდენობა | გეომეტრიული საშუალო აჩქარების კოეფიციენტი |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ზე მეტი მიუთითებს, რომ hio უფრო სწრაფია.
+@bench.md/hy/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf-ը ընդգրկում է 7 համեմատելի սցենար, երկրաչափական միջին արագացման գործակիցը՝ ×1.4։
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-ի գեոմետրիկ միջին արագացումը ըստ մրցակիցների](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Մրցակից | Սցենարների քանակ | Երկրաչափական միջին արագացման գործակից |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ից մեծը նշանակում է, որ hio-ն ավելի արագ է։
+@bench.md/mn/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf нь 7 харьцуулж болох сцен хамарч, геометрийн дундаж хурдны харьцаа ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf-ийн бүх өрсөлдөгчтэй харьцуулсан геометр дундаж хурдасгын харьцаа](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Өрсөлдөгч | Сценний тоо | Геометрийн дундаж хурдны харьцаа |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ээс их нь hio илүү хурдан гэдгийг илэрхийлнэ.
+@bench.md/mk/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf опфаќа 7 споредливи сценарија, геометриски просечен коефициент на забрзување ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![Геометриски просечен сооднос на забрзување на hio_buf во споредба со конкурентите](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Број сценарија | Геометриски просечен коефициент на забрзување |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Поголемо од 1 укажува дека hio е побрзо.
+@bench.md/ky/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 салыштырууга жарактуу сценарийни камтыйт, геометриялык орточко ылдамдатуу ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![hio_buf конкуренттерге салыштырмалуу геометриялык орточо ылдамдатуу катышы](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Сценарий саны | Геометриялык орточко ылдамдатуу |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1ден чоң маани hio тезирээк экенин билдирет.
+@bench.md/eo/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf kovras 7 kompareblajn scenarojn, geometria meza akcelproporcio ×1.4.
+nSXk1w7epstYNKe3aYyVyw ![la geometria meza plirapidiga kvoto de hio_buf kompare al la konkurantoj](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | Konkurenco | N-ro de scenaroj | Geometria meza akcelproporcio |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Pli granda ol 1 indikas, ke hio estas pli rapida.
+@bench.md/ckb/M1fkfmPcdkO0Qjtrn66hiQ
+RKtUzDNyELuGY0jx576nkQ hio_buf 7 دیمەی ڕاکێنراو تێدپارێزێت، ناوەندی ژمێری ڕێژەی خێرەیی ×1.4ـە.
+nSXk1w7epstYNKe3aYyVyw ![ناوەندی جیۆمەتری ڕاسترازی خێربوونی hio_buf بەراورد بە ڕکێبەرەکان](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
+UEwryT-uxAqeTz14rGVIcw | ڕکابەر | ژمارەی دیمەکان | ڕێژەی ناوەندی ژمێری خێرەیی |
+9f1ZGidIrGrIsUwGBd5O2g | bytes | 7 | 1.4 |
+2NHqOTfKcOHxe57SRKJ5tA | vec | 5 | 1 |
+5GLvxNU3BNYm7UD4al2bqA زیاتر لە 1 واتە hio خێراترە.

@@ -1,14 +1,14 @@
-hio_chan inashughulikia hali 36 zinazoweza kulinganishwa, na wastani wake wa kijiometri wa kiwango cha kuongeza kasi ni ×0.8。
+hio_chan inafunika mazingo 36 yanayoweza kulinganishwa, wastani wa kijiometri wa uwiano wa kasi ×1.
 
-![Wastani wa kijiometri wa kiwango cha kuongeza kasi cha hio_chan ikilinganishwa na kila bidhaa inayoshindana](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![hio_chan wastani wa kijiometri wa uwiano wa kasi dhidi ya washindani wote](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | Bidhaa inayoshindana | Idadi ya hali | Wastani wa kijiometri wa kiwango cha kuongeza kasi |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > Thamani kubwa kuliko 1 inamaanisha kuwa hio ni haraka zaidi。

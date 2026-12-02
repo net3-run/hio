@@ -6,17 +6,17 @@ Vsako izvajalno jedro neodvisno poganja zasebno zanko dogodkov in pomnilniški b
 
 ## Ocena zmogljivosti
 
-11 fizičnih strojev z nativnim prevojanjem, primerjani na istih strojih s `tokio`, `smol`, `compio`, `monoio` ter različnimi knjižnicami za kanale, vrste in bajtna blažina; obseg: Linux (x86_64, aarch64), macOS in Windows, skupaj 103 primerljivih scenarijev. Geometrično povprečno pospeševanje po vseh scenarijih znaša ×1,3 (večje od 1 pomeni, da je hio hitrejša):
+Nativno prevedeno na 11 pravih strojih, s primerjavo na istih strojih z `tokio`, `smol`, `compio`, `monoio` ter različnimi knjižnicami kanalov, vrst in bajtnih odbojnikov. Obseg: Linux (x86_64, aarch64), macOS in Windows, skupaj 103 primerljivih scenarijev. Geometrijska povprečna pospešitev vseh scenarijev znaša ×1,4 (vrednost > 1 pomeni, da je hio hitrejša):
 
 | Platforma | Število strojev | Geometrično povprečno pospeševanje |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Sinhronizacijske primitivi (×6,6), reševanje imen domen (×4,4), časovni sprožilci (×3,5), signali (×3) in izpeljava nalog (×2,7) vodijo; kanali (×0,8), mrežni eho za majhne pakete in tabele slotov (×0,6) so še vedno zaostali, izboljšave so zabeležene v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Povzetki po kategorijah, primerava po scenarijih in podrobnosti po strojih so v [merilnem poročilu](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Sinhronizacijske primitive (×6,6), reševanje domenskih imen (×4,5), odšteva (×3,7), signali (×3,1) in rojenje nalog (×2,8) vodijo; kanali (×0,9), omrežje (×0,9), klienti zahtev (×0,8) in tablice slotov (×0,6) še zaostajajo. Postavke za izboljšave so zabeležene v [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Pregled po kategorijah, primerava posameznih scenarijev in podrobnosti po strojih so v [poročilu o testiranju](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Ključne značilnosti
 

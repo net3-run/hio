@@ -197,7 +197,7 @@ Cross-thread endpoints closed Dekker edge routes 2, construct දී platform & 
 - Asymmetric: hot-path producers `light_barrier` only, Linux `MEMBARRIER_CMD_PRIVATE_EXPEDITED` registered (හෝ Windows) විට එය `compiler_fence`, එනම් per-message zero hardware fences; parked-side single process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`) pay කරයි.
 - Symmetric SC: දෙව්ස්ම publish & probe අතර individual `fence(SeqCst)` execute කරයි, per-message ~7.5 ns, නමුත් parked process-level refresh අවශ්‍ය නැත.
 
-Asymmetric scheme per-message fences 2 save, cost parked real-time පමණයි. Park rate අල්ප විට faster (throughput scenarios −25% −44%), නමුත් park-intensive විට 1.5–1.6x slower (capacity-1 ping-pong form). එබැවින් bounded endpoints default: `cap <= ASYNC_SC_MAX_BOUND` (8) SC, `cap > 8` සහ unbounded endpoints platform-default asymmetric protocol; `Multiplex` stream එකකම capacity මත side තෝරයි. `chan/rt_*_park` scenarios `_asym` comparison lines, `chan/rt_*_b100` scenarios `_sc` comparison lines, `./tool/benchGuard.js` ඔවුගේ median ratios මඟින් මෙම rule දෙපස guard කරයි.
+අසමමිතික ක්‍රමය සටහනකට බාධක දෙකක් ඉතිරි කරයි; වියදම සැබෑ විවේනිතව පනවන විට පමණක් පවතී. විවේනිත අනුපාතය අඩු විට එය වේගවත්ව (throughput අවස්ථා −25% −44%), නමුත් විවේනිත ඝනාකාරතාව වැඩි විට 1.5–1.6 ගුණයකින් පසුපට ගනු ලැබේ (ධාරිතාව 1 පින්ග්-පොං්ග ආකාරය). එබැවින් සීමිත අවසානවල අවම අගය: `cap <= ASYNC_SC_MAX_BOUND` (256) SC හරහා යයි; `cap > 256` සහ සීමාවක් නොමැති අවසානවලට ප්‍රතිපාදන අවම අසමමිතික ප්‍රතිපත්තිය යයි; `Multiplex` ප්‍රවාහයකට එහිම ධාරිතාව අනුව දාරය තෝරාගනී. `chan/rt_*_park` අවස්ථා `_asym` සංසන්දන පේළි, `chan/rt_*_b100` අවස්ථා `_sc` සංසන්දන පේළි දක්වයි; `./tool/benchGuard.js` ඒවාගේ මධ්‍යන්‍ය අනුපාතයෙන් මෙම නියමයේ දෙපැත්ත ආරක්ෂා කරයි.
 
 ### Select
 

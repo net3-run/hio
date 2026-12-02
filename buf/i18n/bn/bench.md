@@ -1,6 +1,6 @@
 hio_buf 7টি তুলনামূলক সিনারিও কভার করে, জ্যামিতিক গড় স্পিডআপ ×1.4।
 
-![hio_buf-এর প্রতিটি প্রতিযোগীর সাপেক্ষে জ্যামিতিক গড় স্পিডআপ](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf-এর প্রতিটি প্রতিযোগীর তুলনায় জ্যামিতিক গড় গতি বৃদ্ধির অনুপাত](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | প্রতিযোগী | সিনারিও সংখ্যা | জ্যামিতিক গড় স্পিডআপ |
 | --- | ---: | ---: |

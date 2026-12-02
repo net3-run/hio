@@ -1,14 +1,14 @@
-hio_chan merangkumi 36 senario boleh dibandingkan, nisip pecutan purata geometri ×0.8.
+hio_chan merangkumi 36 senario yang boleh dibandingkan, purata geometri nisip pecutan ×1.
 
-![Nisip pecutan purata geometri hio_chan berbanding setiap pesaing](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![Purata geometri nisip pecutan hio_chan berbanding setiap pesaing](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | Pesaing | Bilangan senario | Nisip pecutan purata geometri |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > Nilai lebih daripada 1 menunjukkan hio lebih pantas.

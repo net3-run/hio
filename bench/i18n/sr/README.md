@@ -48,7 +48,7 @@ NAPI je podrazumevano isključen, eksplicitni profili važe samo za kontrolne li
   - Blokirajuća matrica: kapacitet 1, ograničeno 100, neograničeno, pokriva `spsc`, `mpsc` (1/2/4/8/16 proizvodjača) i `mpmc` (2/4/8/16 simetrični fanout), plus `select` (round-robin/slučajno/prijašnjen), ponderisani multiplex (`multiplex`), wait-grupa i async `oneshot`.
   - Konkurencija: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` je kompletno povezano. Proizvodjač/potrošač blokirajućeg batcha su permanentni process-level worker pool-ovi, unutar batcha se samo šalju zadaci.
   - Async matrica `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, plus kapacitet-1 park linije `rt_spsc_park`, `rt_mpsc4_park` i forsirano asimetrične kontrolne linije `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementaciono ime `hio-chan-asym`); throughput linije sa forsiranim SC kontrolom `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementaciono ime `hio-chan-sc`).
-  - Правила одабирања стране: капацитета 1 `bounded_async` по основи прати симетрично SC; `_asym` контрола на паркираним редовима принудно одабира другу страну. `./tool/benchGuard.js` користи медијанске односе из две групе за постављање прага регресије. `rt_select4_typed_rr` и `rt_select4_rr` деле исти протокол и исте параметре, јединствена разлика је замена селектора са `TypedSelect` (типска шкољка истог типа као `Select`), ради потврде да шкољка не уноси додатно оптерећење; `rt_*_local_b100` користи `!Send` локалне крајњеве и региструје се само на једнопоточном `HioCore`.
+  - Правила бирања стране: за капацитет `<= 256` `bounded_async` подразумевано користи симетричан SC, контрола `_asym` стационарне линије присиљава супротну страну; `./tool/benchGuard.js` користи два сета медијанских односа за постављање прага регресије. `rt_select4_typed_rr` и `rt_select4_rr` деле исти протокол и исте параметре, јединствена разлика је замена селектора са `TypedSelect` (изоморфни типски омотач у односу на `Select`), што служи за потврду да типски омотач не уноси додатно оптерећење; `rt_*_local_b100` користи `!Send` локалне тачке, регистроване искључиво на једнитредној `HioCore`.
   - Konkurentna metodologija: `hio_chan` async endpoint-ovi rade na `hio_exec`, `select` koristi `SelectMode::Rr`, `multiplex` koristi četiri nezavisna prstena `Multiplex`, `oneshot` koristi nativnu implementaciju; `tokio` spsc/mpsc koristi `tokio::sync::mpsc`, `rt_select4_rr` i `rt_multiplex4` su četiri nezavisna kanala sa rotiranim početkom `tokio::select!` (cancellation-safe, bez gubitka poruka), `rt_oneshot` koristi `tokio::sync::oneshot`, `rt_mpmc4_b100` se skace jer mpsc primljivač nije klonabilan; `async-channel`, `kanal` i `crossfire` nemaju nativni četvoroputni async select/multiplex, njihove odgovarajuće linije koriste stvarno suspendovan fer `select`, `rt_oneshot` pokreće nezavisni send task dok receiver čeka suspendovan, `async-channel`/`kanal` oneshot koristi `bounded(1)` za simulaciju jednog ručnog.
 - `net`: loopback TCP, UDP i Unix domain scenariji.
   - Scenariji: 64B eho, 64-konekcije parallel eho, 4KiB četvoroslojni proxy, 64KiB pipe stream, connection establishment rate, UDP ping-pong, 64-paketni UDP batch, `net/udp_managed_64` (na istom loopback serviseru poredi managed pool receive i klasični caller-buffer receive), Unix domain eho i četvorogenerirni eho mreža.
@@ -85,16 +85,18 @@ Benchmark binarna koristi `bench` compile profil: Cargo forsira `panic = "unwind
 
 `--out` navedeni izveštajni fajl se prepiše nakon svakog završenog case-a; kada jedan case zavesi, završeni case-ovi ostaju u fajlu i mogu se spojiti sa kategorizovanim re-run-ovima; samo normalan izlaz označava kompletan run, kolektor i dalje odlučuje o ispravnosti rezultata na osnovu izlaznog koda i registarskog otiska.
 
-Jedno-klik benchmark i dokument render (lista mašina u `~/.config/action/bench.js` izvozna niza):
+Евалуација једним кликом и рендеровање документације (списак хостова у извезеном низу у `~/.config/action/bench.js`; при појединачном покретању `--local` та конфигурација није потребна):
 
 ```sh
-./bench/bench/bench.js                 # све машине
-./bench/bench/bench.js --local         # само локална
-./bench/bench/bench.js --host n1,sea   # наведене машине
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # сви хостови
+./bench/bench/bench.js --local                # освежавање само локалног хоста (подразумевано се узима hostname)
+./bench/bench/bench.js --local c1             # освежавање само локалног кеша са именом c1 (или --local --name c1)
+./bench/bench/bench.js --host n1,sea          # поново покретање само наведених хостова и спојање постојећих кешева осталих хостова
+./bench/bench/bench.js --local c1 --offline   # --offline се може комбиновати са било којим режимом, прескаче S3 отпремање и чува постојеће SVG везе
+./bench/bench/bench.js --render --offline     # рендеровање дијаграма и документације искључиво из кеша
 ```
 
-Svaki domaćin radi nezavisno: neuspeh jednog ne utiče na ostale, a domaćin koji nije uspeo ne pojavljuje se u izveštaju sa starijim rezultatima; skripta nakon završka iscrtavanja nabraja razloge neuspeha i izlazi sa nenultim kodom.
+Сваки хост ради независно: неуспех једног не утиче на остале хостове, а неуспешни хост не преписује тренутни извештај старим резултатима; локално освежавање (`--local` / `--host`) подразумевано чува постојеће кешеве осталих хостова и споја сажетак након завршетка рендеровања. Linux хостови подразумевано користе нативну `glibc` (`unknown-linux-gnu`) за компилацију и извођење евалуације, избегавајући утицај `musl` алокатора на податке о пропусности. Ако постоје неуспешни хостови, скрипта након завршетка рендеровања наводи разлоге неуспеха и излази са не-нулом кодом.
 
 ## Процесни докази
 

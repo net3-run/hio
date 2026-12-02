@@ -48,7 +48,7 @@ NAPI está desactivado por defecto, e os niveis explícitos só actúan sobre as
   - Matriz de bloqueo: capacidade 1, acotada 100, sen acotar, cubrindo `spsc`, `mpsc` (1/2/4/8/16 produtores) e `mpmc` (2/4/8/16 abanico simétrico), ademais `select` (sondeo/aleatorio/sesgado), multiplex ponderado (`multiplex`), grupos de espera e `oneshot` asíncrono.
   - Competidores: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` totalmente integrado. Os produtores/consumidores dos lotes de bloqueo están residentes en pools de traballo de nivel de proceso; dentro do lote só se asignan tarefas.
   - Matriz asíncrona `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, así como as liñas de estacionamiento con capacidade 1 `rt_spsc_park`, `rt_mpsc4_park` e as liñas de control forzada asimétrica `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (nome de implementación `hio-chan-asym`), as liñas de caudal con control forzado SC `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (nome de implementación `hio-chan-sc`).
-  - Regras de selección de lado: cando a capacidade é 1, `bounded_async` utiliza por defecto un SC simétrico e a comparación `_asym` da fila residente forza o lado contrario; `./tool/benchGuard.js` usa a razón entre as medianas dos dous grupos para fixar o limiar de regresión. `rt_select4_typed_rr` e `rt_select4_rr` usan o mesmo protocolo e os mesmos parámetros; só se substitúe o selector por `TypedSelect` (un envoltorio de tipos coa mesma forma que `Select`) para confirmar que o envoltorio de tipos non introduce sobrecusto adicional; `rt_*_local_b100` usa puntos finais locais `!Send`, que só se rexistran nun `HioCore` dun só fío.
+  - Regras de selección de lado: cando a capacidade é `<= 256`, `bounded_async` usa por defecto SC simétrico; a liña de detención en `_asym` forza o lado oposto como control; `./tool/benchGuard.js` establece un limiar de regresión mediante a razón mediana de dous conxuntos. `rt_select4_typed_rr` e `rt_select4_rr` comparten o mesmo protocolo e parámetros, só se cambia o selector por `TypedSelect` (unha cáscara de tipo isomorfa de `Select`), para confirmar que a cáscara de tipo non introduce sobrecarga adicional; `rt_*_local_b100` usa endpoints locais `!Send`, rexistrados só nun `HioCore` de un só fío.
   - Criterio de competidores: os puntos finais asíncronos de `hio_chan` execútase en `hio_exec`, `select` usa `SelectMode::Rr`, `multiplex` usa `Multiplex` con catro aneis independentes, `oneshot` usa a implementación nativa; os spsc/mpsc de `tokio` usan `tokio::sync::mpsc`, `rt_select4_rr` e `rt_multiplex4` son ambos `tokio::select!` sobre catro canais independentes con punto de saída rotativo (seguro contra cancelación, sen perder mensaxes), `rt_oneshot` usa `tokio::sync::oneshot`, `rt_mpmc4_b100` omítese porque o receptor de mpsc non é clonable; `async-channel`, `kanal` e `crossfire` non teñen select/multiplex asíncrono nativo de catro vías, as súas liñas correspondentes usan un `select` xusto realmente suspendido, `rt_oneshot` impúlsase por unha tarefa de envío independente co receptor suspendido, os oneshot de `async-channel`/`kanal` imítanse con `bounded(1)` para un traspaso único.
 - `net`: escenarios de bucle TCP, UDP e dominio Unix.
   - Escenarios: eco de 64B, eco concorrente de 64 conexións, proxy de capa catro de 4KiB, fluxo de conduta de 64KiB, taxa de establecemento de conexións, ping-pong UDP, lote de 64 paquetes UDP, `net/udp_managed_64` (recepción en pool xestionada fronte a recepción con búfer do chamante clásico no mesmo servidor de bucle), eco de dominio Unix e grade de eco de catro núcleos.
@@ -85,16 +85,18 @@ O binario de bancas usa o perfil de compilación `bench`: Cargo forza `panic = "
 
 O ficheiro de informe especificado por `--out` reescríbese tras completar cada caso de proba; cando un caso queda pendente, os casos xa completados consérvanse no ficheiro e poden combinarse cos resultados de recompilación por categoría; só a saída normal representa unha rolda completa, o colector segue a usar o código de saída e a pegada do rexistro para xulgar se o resultado é usable.
 
-Bancas cun só clic e renderizado do documento (a lista de hosts está no array exportado en `~/.config/action/bench.js`):
+Evaluación e renderización de documentación nun só paso (a lista de máquinas está no array exportado de `~/.config/action/bench.js`; ao executar só `--local` non se require dita configuración):
 
 ```sh
-./bench/bench/bench.js                 # todos os hosts
-./bench/bench/bench.js --local         # só este equipo
-./bench/bench/bench.js --host n1,sea   # hosts especificados
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # todas as máquinas
+./bench/bench/bench.js --local                # só actualiza a máquina local (por defecto toma o hostname)
+./bench/bench/bench.js --local c1             # só actualiza a caché local denominada c1 (ou --local --name c1)
+./bench/bench/bench.js --host n1,sea          # só reexecuta as máquinas especificadas e fusiona as cachés existentes das demais
+./bench/bench/bench.js --local c1 --offline   # --offline pódese combinar con calquera modo, salta a carga en S3 e conserva os enlaces SVG existentes
+./bench/bench/bench.js --render --offline     # só volve renderizar gráficos e documentación a partir da caché
 ```
 
-Cada host execútase de forma independente: a falla dun non afecta aos demais; os hosts que fallan non aparecen no informe con resultados obsoletos; o guión lista as causas da falla despois de renderizar e sae con código non nulo.
+Cada máquina execútase de forma independente: un fallo nunha non afecta ás demais, e a máquina fallida non sobrepón resultados obsoletos sobre o informe actual; as actualizacións parciais (`--local` / `--host`) conservan por defecto as cachés existentes das demais máquinas e as fusionan nun resumo tras completar a renderización. As máquinas Linux usan por defecto `glibc` nativa (`unknown-linux-gnu`) para compilar e executar as avaliacións, evitando que o asignador `musl` afecte aos datos de throughput. Se hai máquinas fallidas, o guion lista as razóns do fallo tras completar a renderización e finaliza con código non nulo.
 
 ## Evidencias a nivel de proceso
 

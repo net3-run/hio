@@ -48,7 +48,7 @@ NAPI standart boʻyicha oʻchirilgan, aniq koʻrsatilgan daraja ham faqat nazora
   - Bloklovchi matritsa: sigʻimi 1, chegaralangan 100, chegarasiz, `spsc`, `mpsc` (1/2/4/8/16 ishlab chiqaruvchi) va `mpmc` (2/4/8/16 simmetrik fan-out)ni qamrab oladi, yana `select` (aylanma/tasodifiy/tarafkash), vaznli multiplekslash (`multiplex`), kutish guruhi va asinxron `oneshot` mavjud.
   - Raqobatchilar: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` hammasiga ulangan. Bloklovchi partiyalarning ishlab chiqaruvchisi/isteʼmolchisi doimiy jarayon darajasidagi ishchi hovuzda boʻladi, partiya ichida faqat vazifalar yuboriladi.
   - Asinxron matritsa `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, shuningdek sigʻimi 1 boʻlgan park qatorlari `rt_spsc_park`, `rt_mpsc4_park` va majburiy asimmetrik nazorat qatorlari `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementatsiya nomi `hio-chan-asym`), throughput qatorlarining majburiy SC nazorati `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementatsiya nomi `hio-chan-sc`).
-  - Tomon tanlash qoidalari: sig'im 1 bo'lganda `bounded_async` standart holda simmetrik SC orqali ishlaydi, to'xtatilgan qatordagi `_asym` solishtirish ikkinchi tomonga majburan yo'naltiradi; `./tool/benchGuard.js` ikki to'plamning medianaviy nisbatlari orqali regressiya chegarasini belgilaydi. `rt_select4_typed_rr` va `rt_select4_rr` bir xil protokol va parametr bilan ishlashadi, faqat tanlovchini `TypedSelect`ga (`Select`ning bir turli turlik o'rami) almashtiriladi, turlik o'ram qo'shimcha xarajat kiritmasligini tasdiqlash uchun; `rt_*_local_b100` `!Send` mahalliy nuqtalardan foydalanadi va faqat bir xattali `HioCore`ga ro'yxatga olinadi.
+  - Yon tanlash qoidalari: sig'at `<= 256` bo'lganda `bounded_async` standart simmetrik SC rejimidan foydalanadi, to'xtash qatoridagi `_asym` solishtirish qarama-qarshi tomonga majburlaydi; `./tool/benchGuard.js` ikki guruh medianaviy nisbatlari orqali regressiya chegarasini belgilaydi. `rt_select4_typed_rr` va `rt_select4_rr` bir xil protokol va parametrlarga ega, faqat tanlovchi `TypedSelect`ga (`Select`ning xuddi shu tur qobiqi) almashtiriladi — bu tur qobiqining qo'shimcha sarf keltirmasligini tasdiqlash uchun; `rt_*_local_b100` `!Send` mahalliy nuqtasidan foydalanadi va faqat yagona potinli `HioCore`ga ro'yxatdan o'tadi.
   - Raqobatchi yechimlar taʼrifi: `hio_chan` asinxron endpointlari `hio_exec` ustida ishlaydi, `select` `SelectMode::Rr`dan foydalanadi, `multiplex` toʻrtta mustaqil ringdan iborat `Multiplex`dan foydalanadi, `oneshot` nativ implementatsiyadan foydalanadi; `tokio`ning spsc/mpsc qismlari `tokio::sync::mpsc`dan foydalanadi, `rt_select4_rr` va `rt_multiplex4` ikkalasi ham toʻrtta mustaqil channel ustida boshlanish nuqtasini navbat bilan almashtiruvchi `tokio::select!` (bekor qilish xavfsiz, xabar yoʻqolmaydi), `rt_oneshot` `tokio::sync::oneshot`dan foydalanadi, `rt_mpmc4_b100` mpsc qabul qiluvchi tomonni klonlab boʻlmagani uchun oʻtkazib yuboriladi; `async-channel`, `kanal` va `crossfire`da nativ toʻrt yoʻnalishli asinxron select/multiplex yoʻq, ularning mos qatorlari haqiqatda osilib turuvchi adolatli `select`dan foydalanadi, `rt_oneshot`da alohida yuborish vazifasi qabul qiluvchi tomonni osilib turishga majbur qiladi, `async-channel`/`kanal`ning oneshot qismi bir martalik handoffni taqlid qilish uchun `bounded(1)`dan foydalanadi.
 - `net`: loopback TCP, UDP va Unix domeni stsenariylari.
   - Stsenariylar: 64B aks-sado, 64 ulanish parallel aks-sadosi, 4KiB toʻrt qatlamli proksi, 64KiB quvur oqimi, ulanish oʻrnatish tezligi, UDP ping-pong, 64 paketli UDP ommaviy yuborish, `net/udp_managed_64` (bir xil loopback serverda boshqariladigan hovuzli paket qabul qilish bilan klassik chaqiruvchi buferli paket qabul qilishni taqqoslash), Unix domeni aks-sadosi va toʻrt yadroli aks-sado tarmogʻi.
@@ -85,16 +85,18 @@ Benchmark binari `bench` kompilyatsiya profilidan foydalanadi: Cargo bench nisho
 
 `--out` bilan koʻrsatilgan hisobot fayli har bir test tugagach qayta yoziladi, bitta test qotib qolsa, tugallangan testlar faylda saqlanib qoladi va ularni kategoriya boʻyicha qayta ishga tushirish natijalari bilan birlashtirish mumkin; faqat normal chiqish butun yugurish toʻliq ekanini bildiradi, yigʻuvchi baribir chiqish kodi va reyestr barmoq izi bilan natija yaroqliligini aniqlaydi.
 
-Bir tugma bilan benchmark va hujjatni render qilish (hostlar roʻyxati `~/.config/action/bench.js`ning eksport massivida):
+Bitta tugma bilan baholash va hujjat renderlash (serverlar ro'yxati `~/.config/action/bench.js` ichidagi eksportlangan massivda; `--local` rejimida yakkali ishlatilganda shu sozlamalar talab qilinmaydi):
 
 ```sh
-./bench/bench/bench.js                 # Barcha hostlar
-./bench/bench/bench.js --local         # Faqat lokal mashina
-./bench/bench/bench.js --host n1,sea   # Ko'rsatilgan hostlar
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # Barcha serverlar
+./bench/bench/bench.js --local                # Faqat hozirgi serverni yangilash (standart holatda hostname olinadi)
+./bench/bench/bench.js --local c1             # Faqat c1 nomli mahalliy server keshini yangilash (yoki --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Faqat ko'rsatilgan serverlarni qayta ishga tushirish va qolgan serverlarning mavjud keshini birlashtirish
+./bench/bench/bench.js --local c1 --offline   # --offline istalgan rejim bilan kombinatsiya qilish mumkin, S3 yuklashni o'tkazib yuboradi va mavjud SVG havolalarni saqlaydi
+./bench/bench/bench.js --render --offline     # Faqat kesh asosida diagrammalarni va hujjatlarni qayta renderlash
 ```
 
-Har bir tuzilma mustaqil ishlaydi: birorta tuzilma nosoz bo'lsa, qolganlarga ta'sir qilmaydi; nosoz tuzilma eski natijalar bilan hisobotda ko'rinmaydi; skript renderlaish tugashidan keyin nosozlik sabablarini ro'yxatga olib nollardan farqli kod bilan tugaydi.
+Har bir server mustaqil ishlaydi: bittasining xatoga uchragani qolgan serverlarga ta'sir qilmaydi, xato bo'lgan server eskirish natijalari bilan joriy hisobotni qoplamaydi; qismiy yangilash (`--local` / `--host`) standart holatda qolgan serverlarning mavjud keshini saqlaydi va render tugagach umumlashtiriladi. Linux serverlar standart holatda asl `glibc` (`unknown-linux-gnu`) bilan kompilyatsiya qilinib baholash ishga tushiriladi, bu `musl` allokatorning o'tkazish darajasiga ta'sir qilishining oldini oladi. Agar xatoga uchragan serverlar bo'lsa, skript render tugagach xato sabablarini ro'yxatlab nollardan farqli kod bilan tugaydi.
 
 ## Jarayon darajasidagi dalillar
 

@@ -22188,3 +22188,17 @@ qTC8RHwH5Idlu95q21Euvw | req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 16
 F0CHDXplIp9cNEFAMPQivg | req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
 TP48V7u4I-vyfluS0PGu3w | req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
 317jF0_JODiTnB9S5w3b5Q | req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
+$c4Z-dkaoQiJ5SSFY0ID8MA
+G5t-D9bCk8h6OmdpO20tlQ hio_req 覆盖 4 个可对比场景，几何平均加速比 ×1。
+gKFsEuuL8rNMfMdcdAJ5fw ![hio_req 相对各竞品的几何平均加速比](https://x-0.kdns.fr/-xm3LOmOPFBLM446ErEJNzeqycI8--KEjD-ON9Ydx8g)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+X0062D0K0S4aXvm1Db34tg | hyper | 4 | 1 |
+NtkP88jQkYimRw-J3qla3A | reqwest | 3 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/c4Z-dkaoQiJ5SSFY0ID8MA
+G5t-D9bCk8h6OmdpO20tlQ hio_req covers 4 comparable scenarios with a geometric mean speedup of ×1.
+gKFsEuuL8rNMfMdcdAJ5fw ![Geometric mean speedup of hio_req versus each competitor](https://x-0.kdns.fr/-xm3LOmOPFBLM446ErEJNzeqycI8--KEjD-ON9Ydx8g)
+UEwryT-uxAqeTz14rGVIcw | Competitor | # of Scenarios | Geometric Mean Speedup |
+X0062D0K0S4aXvm1Db34tg | hyper | 4 | 1 |
+NtkP88jQkYimRw-J3qla3A | reqwest | 3 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates that hio is faster.

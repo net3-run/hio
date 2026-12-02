@@ -48,7 +48,7 @@ NAPI estas defaŭlte malŝaltita, kaj eĉ eksplicita profilo efikas nur al la ko
   - Bloka matrico: kapacito 1, barita je 100, senglima, kovrante `spsc`, `mpsc` (1/2/4/8/16 produktantoj) kaj `mpmc` (2/4/8/16 simetria disvastigo), aldone `select` (balotado/hazardo/deklino), pezita multopleksado (`multiplex`), atenda grupo kaj nesinkrona `oneshot`.
   - Konkurencaj produktoj: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; ĉiuj aliĝis al `hio_chan`. La produktantoj/konsumantoj de blokaj aroj daŭre restas en proceznivela labora naĝejo, kaj ene de aro nur sendiĝas taskoj.
   - Nesinkrona matrico `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, kaj la kapacito-1aj parkumaj linioj `rt_spsc_park`, `rt_mpsc4_park` kun devigitaj nesimetriaj komparlinioj `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (efektiviga nomo `hio-chan-asym`), kaj la devigita SC-komparo por la trafikaj linioj `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (efektiviga nomo `hio-chan-sc`).
-  - Reguloj pri flanko: ĉe kapacito 1, `bounded_async` defaŭte sekvas simetriajn SC; la `_asym` komparo de parkitaj linioj postulas alian flankon; `./tool/benchGuard.js` uzas du grupojn de mezaj raportoj por fiksi regresialimojn. `rt_select4_typed_rr` kaj `rt_select4_rr` havas saman protokolon kaj samajn parametrojn, nur interŝanĝante la elektilon per `TypedSelect` (samtipa tipa ŝelo de `Select`), por konfirmi ke la tipa ŝelo ne aldonas pliajn kostojn; `rt_*_local_b100` uzas `!Send` lokajn pintojn, registritajn nur sur unufadena `HioCore`.
+  - Reguloj por flanko-elektado: Ĉe kapacito `<= 256`, `bounded_async` defaŭte sekvas simetrian SC; la `_asym` de la haltaj linioj kiel komparo forcas la alian flankon; `./tool/benchGuard.js` uzas la mezaĵajn proporciojn de du grupoj por defini regresan sojlon. `rt_select4_typed_rr` kaj `rt_select4_rr` havas saman protokolon kaj samajn parametrojn, nur la selektanto estas anstataŭigita per `TypedSelect` (samforma tipa ŝelo de `Select`), por konfirmi ke la tipa ŝelo ne alportas aldonan koston; `rt_*_local_b100` uzas `!Send` lokajn finpunktojn, nur registritaj sur unufadena `HioCore`.
   - La kondiĉoj de la konkurencaj produktoj: la nesinkronaj finpunktoj de `hio_chan` ruliĝas sur `hio_exec`, `select` uzas `SelectMode::Rr`, `multiplex` uzas `Multiplex` el kvar sendependaj ringoj, `oneshot` uzas la nativan efektivigon; la spsc/mpsc de `tokio` uzas `tokio::sync::mpsc`, `rt_select4_rr` kaj `rt_multiplex4` estas `tokio::select!`, kiuj rotacias komencpunktojn sur kvar sendependaj kanaloj (nuligsekuraj, ne perdantaj mesaĝojn), `rt_oneshot` uzas `tokio::sync::oneshot`, kaj `rt_mpmc4_b100` estas preterlasita ĉar la ricevflanko de mpsc ne estas klonebla; `async-channel`, `kanal` kaj `crossfire` ne havas nativan kvarvojan nesinkronan select/multiplex, iliaj respondaj linioj uzas vere pendantan justan `select`, `rt_oneshot` estas stirita de sendependa senda tasko por pendigi la ricevflankon, kaj la oneshot de `async-channel`/`kanal` uzas `bounded(1)` por simuli unuopan transdonon.
 - `net`: buklaj TCP, UDP kaj Unix-domajnaj scenaroj.
   - Scenaroj: 64B eĥo, 64-konekta samtempa eĥo, 4KiB kvarnivela prokuraĵo, 64KiB dukta fluo, konek-establa rapideco, UDP pingo-pongo, 64-paketa UDP aro, `net/udp_managed_64` (komparo inter administrita naĝeja pakaĵricevo kaj klasika alvokanta bufra pakaĵricevo sur la sama bukla servilo), Unix-domajna eĥo kaj kvarkerna eĥa maŝo.
@@ -85,16 +85,18 @@ La etalona binaraĵo uzas la kompilan profilon `bench`: Cargo devigas `panic = "
 
 La raporta dosiero specifita de `--out` reskribiĝas post ĉiu finita kazo; se unu kazo haltas, la jam finitaj kazoj restas en la dosiero kaj povas esti kunfanditaj kun rezultoj de relanĉo laŭ kategorioj; nur normala eliro signifas ke la tuta rondo estas kompleta, kaj la kolektanto ankoraŭ decidas la uzeblon de rezultoj per la elira kodo kaj la registra fingrospuro.
 
-Unu-klaka etalonado kaj dokumenta bildigo (la gastiganta listo estas en la eksporta tabelo de `~/.config/action/bench.js`):
+Per-klaka bend-testo kaj dokumenta renderado (la gastujo-listo estas en la eksportita masivo de `~/.config/action/bench.js`; ĉe sola `--local`-ekzekuto tiu agordo ne necesas):
 
 ```sh
-./bench/bench/bench.js                 # ĉiuj maŝinoj
-./bench/bench/bench.js --local         # nur la loka
-./bench/bench/bench.js --host n1,sea   # indikitaj maŝinoj
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # Ĉiuj gastujoj
+./bench/bench/bench.js --local                # Nur ĝisdatigu la lokan gastujon (defaŭte prenas hostname)
+./bench/bench/bench.js --local c1             # Nur ĝisdatigu la lokan kaĉon nomitan c1 (aŭ --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Nur rerulu la specifitajn gastujojn kaj kombinu la ekzistantajn kaĉojn de la aliaj gastujoj
+./bench/bench/bench.js --local c1 --offline   # --offline povas kombiniĝi kun ajna reĝimo; saltas S3-ŝarĝon kaj konservas la ekzistantajn SVG-ligilojn
+./bench/bench/bench.js --render --offline     # Nur rerenderu grafikojn kaj dokumentojn el kaĉo
 ```
 
-Ĉiu gastujo funkcias sendepende: malsukceso de unu ne influas la aliajn; malsukcesa gastujo ne aperos en la raporto kun malnovaj rezultoj; la skripto post renderado listos la kialojn de malsukceso kaj eliros kun ne-nula elirokodo.
+Ĉiu gastujo funkcias sendepende: fiasko de unu ne influas la aliajn gastujojn; malsukcesa gastujo ne kovras la aktualan raporton per malnovaj rezultoj; parta ĝisdatigo (`--local` / `--host`) defaŭte konservas la ekzistantajn kaĉojn de la aliaj gastujoj kaj post la renderado kombinas kaj rezumas. Linux-gastujoj defaŭte uzas la nativan `glibc` (`unknown-linux-gnu`) por kompili kaj ruli la bend-teston, evitante ke la `musl`-liganto influu la trafluajn datumojn. Se ekzistas malsukcesaj gastujoj, la skripto post la renderado listas la malsukces-kaŭzojn kaj eliras per ne-nula kodo.
 
 ## Procesa nivela pruvo
 

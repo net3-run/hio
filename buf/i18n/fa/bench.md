@@ -1,6 +1,6 @@
 hio_buf 7 صحنهٔ قابل‌مقایسه را پوشش می‌دهد، میانگین هندسی ضریب سرعت‌بخشی ×1.4.
 
-![میانگین هندسی ضریب سرعت‌بخشی hio_buf نسبت به رقبا](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![میانگین هندسی شتاب‌افزایی hio_buf نسبت به هر یک از رقبا](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | رقیب | تعداد صحنه | میانگین هندسی ضریب سرعت‌بخشی |
 | --- | ---: | ---: |

@@ -1,6 +1,6 @@
 Tha hio_buf a' còmhdach 7 sgeama coimeasail, luathachadh meadhanach gheoimeatrach ×1.4.
 
-![Luathachadh meadhanach gheoimeatrach hio_buf an coimeas ri gach farpaisiche](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Cuimse geoimeatrach luathachaidh hio_buf an coimeas ri gach far-ghnìomhaiche](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Farpaisiche | Àireamh sgeama | Luathachadh meadhanach gheoimeatrach |
 | --- | ---: | ---: |

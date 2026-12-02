@@ -48,7 +48,7 @@ NAPI သည် default အနေဖြင့် ပိတ်ထားပြီ�
   - Blocking matrix- capacity 1၊ bounded 100၊ unbounded ဖြစ်ပြီး `spsc`၊ `mpsc` (producer 1/2/4/8/16) နှင့် `mpmc` (2/4/8/16 symmetric fan-out) ကို ဖုံးလွှမ်းသည်၊ ထို့အပြင် `select` (poll/random/biased)၊ weighted multiplex (`multiplex`)၊ wait group နှင့် async `oneshot` ရှိသည်။
   - ပြိုင်ဘက်- `std`၊ `crossbeam-channel`၊ `flume`၊ `crossfire`၊ `kanal`၊ `async-channel`၊ `hio_chan` အားလုံး ချိတ်ဆက်ထားသည်။ Blocking batch ၏ producer/consumer များသည် process-level persistent worker pool ကို အသုံးပြုပြီး batch အတွင်း task များသာ ပို့သည်။
   - Async matrix `chan/rt_*`- `rt_spsc_b100`၊ `rt_mpsc4_b100`၊ `rt_mpmc4_b100`၊ `rt_select4_rr`၊ `rt_select4_typed_rr`၊ `rt_multiplex4`၊ `rt_oneshot`၊ `rt_spsc_local_b100`၊ `rt_mpsc4_local_b100`၊ နှင့် capacity 1 park အတန်းများ `rt_spsc_park`၊ `rt_mpsc4_park` နှင့် အတင်းအကြပ် asymmetric ဖြစ်သော control အတန်းများ `rt_spsc_park_asym`၊ `rt_mpsc4_park_asym` (implementation name `hio-chan-asym`)၊ throughput အတန်းများ၏ forced SC control `rt_spsc_b100_sc`၊ `rt_mpsc4_b100_sc` (implementation name `hio-chan-sc`)။
-  - ဘက်ရွေးချယ်စည်းမျှစည်း - capacity 1 မှာ `bounded_async` သည် default တွင် symmetric SC ကိုလိုက်နာပြီး၊ ရပ်တည် row ၏ `_asym` control က အခြားဘက်ကို forced ပေးသည်။ `./tool/benchGuard.js` သည် group နှစ်ခု၏ median ratio ဖြင့် regression threshold သတ်မှတ်သည်။ `rt_select4_typed_rr` နှင့် `rt_select4_rr` သည် protocol တူ parameter တူဖြစ်ပြီး၊ selector ကိုသာ `TypedSelect` (`Select` ၏ same-shape type shell) သို့ပြောင်းထားကာ type shell မှာ အပို overhead မပါဝင်ကြောင်း သေချာစေရန်ဖြစ်သည်။ `rt_*_local_b100` သည် `!Send` local endpoint ကိုသုံးပြီး single-threaded `HioCore` တွင်သာ register လုပ်သည်။
+  - ဘက်ရွေးချယ်မှု စည်းမျဉ်းများ: အပမာဏ `<= 256` ဖြစ်ပါက `bounded_async` သည် symmetric SC ကို default ဖြင့်အသုံးပြုပြီး၊ stall row ၏ `_asym` control သည် အခြားဘက်ကို compell လုပ်သည်; `./tool/benchGuard.js` သည် group နှစ်ခု၏ median ratio ကိုသုံး၍ regression threshold ချမှတ်သည်။ `rt_select4_typed_rr` နှင့် `rt_select4_rr` တို့သည် protocol အတူ parameter အတူဖြစ်ပြီး၊ selector ကို `TypedSelect` (`Select` ၏ same-type wrapper) အဖြစ်သာပြောင်းသုံးသည် — type wrapper များက extra overhead မဖက်စေကြောင်း confirm လုပ်ရန်; `rt_*_local_b100` သည် `!Send` local endpoint ကိုသုံးပြီး single-threaded `HioCore` တစ်ခုပေါ်တွင်သာ register လုပ်သည်။
   - ပြိုင်ဘက်သတ်မှတ်ချက်- `hio_chan` async endpoint များသည် `hio_exec` ပေါ်တွင် run သည်၊ `select` တွင် `SelectMode::Rr` ကို သုံးသည်၊ `multiplex` တွင် ring လေးခု သီးခြားစီပါသော `Multiplex` ကို သုံးသည်၊ `oneshot` တွင် native implementation ကို သုံးသည်၊ `tokio` ၏ spsc/mpsc တွင် `tokio::sync::mpsc` ကို သုံးသည်၊ `rt_select4_rr` နှင့် `rt_multiplex4` နှစ်ခုစလုံးသည် channel လေးခု သီးခြားစီပေါ်တွင် စတင်ရာနေရာ လှည့်ပတ်သော `tokio::select!` ဖြစ်သည် (cancel-safe၊ message မဆုံးရှုံး)၊ `rt_oneshot` တွင် `tokio::sync::oneshot` ကို သုံးသည်၊ `rt_mpmc4_b100` ကို mpsc receiver ကို clone မလုပ်နိုင်သောကြောင့် ကျော်သွားသည်၊ `async-channel`၊ `kanal` နှင့် `crossfire` တွင် native four-way async select/multiplex မရှိသောကြောင့် သက်ဆိုင်ရာအတန်းများတွင် အမှန်တကယ် pending ဖြစ်စေသော fair `select` ကို သုံးသည်၊ `rt_oneshot` တွင် သီးခြား send task က receiver ကို pending ဖြစ်စေရန် မောင်းနှင်သည်၊ `async-channel`/`kanal` ၏ oneshot ကို `bounded(1)` ဖြင့် တစ်ကြိမ် handoff ကို ပုံစံပြသည်။
 - `net`- loopback TCP၊ UDP နှင့် Unix domain scenario များ။
   - Scenario များ- 64B echo၊ 64 connection concurrent echo၊ 4KiB four-layer proxy၊ 64KiB pipe stream၊ connection establishment rate၊ UDP ping-pong၊ 64 packet UDP batch၊ `net/udp_managed_64` (တူညီသော loopback server ပေါ်တွင် managed pooled receive နှင့် classic caller-buffer receive ကို နှိုင်းယှဉ်)၊ Unix domain echo နှင့် four-core echo mesh။
@@ -85,16 +85,18 @@ Benchmark binary သည် `bench` compile profile ကို သုံးသည�
 
 `--out` ဖြင့် သတ်မှတ်ထားသော report file ကို case တစ်ခု ပြီးစီးတိုင်း ပြန်လည်ရေးသည်၊ case တစ်ခု hang ဖြစ်သွားပါက ပြီးစီးပြီးသော case များသည် file ထဲတွင် ဆက်ရှိနေပြီး အမျိုးအစားအလိုက် ပြန်လည် run သည့် ရလဒ်များနှင့် ပေါင်းစည်းနိုင်သည်၊ ပုံမှန်အတိုင်း exit ဖြစ်မှသာ တစ်ပတ်လုံး ပြည့်စုံသည်ဟု ဆိုလိုသည်၊ collector သည် exit code နှင့် registry fingerprint ဖြင့် ရလဒ်ကို အသုံးပြုနိုင်ခြင်း ရှိ/မရှိ ဆုံးဖြတ်နေဆဲဖြစ်သည်။
 
-One-click benchmark နှင့် document rendering (host စာရင်းသည် `~/.config/action/bench.js` ၏ export array ထဲတွင် ရှိသည်)-
+တစ်ခါတည်း benchmark နှင့် documentation render (host list သည် `~/.config/action/bench.js` ရှိ exported array တွင်ရှိသည်; `--local` တစ်ခုတည်းသုံးလျှင် ထို configuration မလို) :
 
 ```sh
-./bench/bench/bench.js                 # host အားလုံး
-./bench/bench/bench.js --local         # local သာ
-./bench/bench/bench.js --host n1,sea   # သတ်မှတ် host များ
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # host အားလုံး
+./bench/bench/bench.js --local                # local machine သာ update (default ဖြင့် hostname ကိုယူသည်)
+./bench/bench/bench.js --local c1             # c1 နာမည်ရှိသော local cache သာ update (သို့မဟုတ် --local --name c1)
+./bench/bench/bench.js --host n1,sea          # သတ်မှတ် host များသာ re-run လုပ်ပြီး ကျန် host များ၏ existing cache ကို merge
+./bench/bench/bench.js --local c1 --offline   # --offline သည် mode မည်သနည်းနှင့်အတူသုံးနိုင်သည်၊ S3 upload ကို skip လုပ်ပြီး existing SVG link များကိုသိမ်းဆည်း
+./bench/bench/bench.js --render --offline     # cache ပေါ်မူတည်၍ charts နှင့် documentation များကို re-render
 ```
 
-တစ် host တစ်ခုချင်းစီ သီးခြားတွင် ခြင်းသည် - တစ်ခု fail ဖြစ်လျှင် အခြား host များကို သက်ရောက်မှုမရှိ၊ fail ဖြစ်သည့် host များသည် stale result များနှင့် report တွင် ပါဝင်မည်မဟုတ်၊ script သည် render ပြီးနောက် fail သရုပ်ပုံများကို စာရင်းတင်ပြီး non-zero exit code ဖြင့် exit ပြုသည်။
+host အသီးသီးတစ်ပြေးချင်းလုပ်ဆောင်သည်: host တစ်ခုခု fail ဖြစ်လျှင် ကျန် host များအပေါ်သက်ရောက်မှုမရှိ၊ fail ဖြစ်သော host သည် old result ဖြင့် current report ကို overwrite မလုပ်ပါ; partial update (`--local` / `--host`) သည် default ဖြင့် ကျန် host များ၏ existing cache ကိုသိမ်းဆည်းပြီး render ပြီးဆုံးသည့်အခါ merge summary လုပ်သည်။ Linux host များသည် default ဖြင့် native `glibc` (`unknown-linux-gnu`) ဖြင့် compile & run လုပ်သည်၊ `musl` allocator က throughput data အပေါ်သက်ရောက်မှုကိုရှောင်သည်။ fail ဖြစ်သော host များရှိပါက script သည် render ပြီးဆုံးသည့်အခါ failure reason များကို list လုပ်ပြီး non-zero code ဖြင့် exit လုပ်သည်။
 
 ## Process-level evidence
 

@@ -43596,3 +43596,570 @@ UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric-mean speedup |
 6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
 71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
 5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.
+@bench.md/nl/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns dekt 5 vergelijkbare scenario's, met een geometrisch gemiddelde versnellingsfactor van ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Geometrisch gemiddelde versnelling van hio_dns ten opzichte van alle concurrenten](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Concurrentie | Aantal scenario's | Geometrisch gemiddelde versnellingsfactor |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Groter dan 1 betekent dat hio sneller is.
+@bench.md/ja/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns は比較可能な 5 つのシナリオをカバーし、幾何平均高速化倍率は ×4.4。
+xiXTsXwDFOMsrAuq-l78og ![hio_dns 各競合製品に対する幾何平均スピードアップ比](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | 競合製品 | シナリオ数 | 幾何平均高速化倍率 |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 を超える値は、hio の方が高速であることを示します。
+@bench.md/ar/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns يغطي 5 سيناريوهات قابلة للمقارنة، بمتوسط هندسي للتسريع ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![المتوسط الهندسي لعامل تسريع hio_dns مقارنةً بكل منافس](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | المنافس | عدد السيناريوهات | متوسط هندسي للتسريع |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA أكبر من 1 يعني أن hio أسرع.
+@bench.md/pt/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA O hio_dns abrange 5 cenários comparáveis, com um speedup médio geométrico de ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Aceleração média geométrica do hio_dns em relação às concorrentes](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | Número de cenários | Speedup médio geométrico |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Um valor maior que 1 indica que o hio é mais rápido.
+@bench.md/ru/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns покрывает 5 сопоставимых сценариев, среднее геометрическое ускорение — ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Геометрическое среднее ускорение hio_dns по сравнению с каждым конкурентом](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Число сценариев | Среднее геометрическое ускорение |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Больше 1 означает, что hio быстрее.
+@bench.md/tr/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns, 5 karşılaştırılabilir senaryoyu kapsıyor; geometrik ortalama hızlandırma oranı ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns'in rakiplere göre geometrik ortalama hızlanma oranı](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Rakip | Senaryo sayısı | Geometrik ortalama hızlandırma oranı |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1'den büyük değerler, hio'nun daha hızlı olduğunu gösterir.
+@bench.md/id/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns mencakup 5 skenario yang dapat dibandingkan, dengan rasio percepatan rata-rata geometris ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Rasio percepatan rata-rata geometris hio_dns terhadap berbagai pesaing](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Kompetitor | Jumlah skenario | Rasio percepatan rata-rata geometris |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Lebih besar dari 1 menunjukkan hio lebih cepat.
+@bench.md/zh-TW/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 涵蓋 5 個可對比場景，幾何平均加速比 ×4.4。
+xiXTsXwDFOMsrAuq-l78og ![hio_dns 相對各競品的幾何平均加速比](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | 競品 | 場景數 | 幾何平均加速比 |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 大於 1 表示 hio 更快。
+@bench.md/hi/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 तुलनीय परिदृश्यों को कवर करता है, ज्यामितीय माध्य गति-वृद्धि अनुपात ×4.4।
+xiXTsXwDFOMsrAuq-l78og ![विभिन्न प्रतिद्वन्द्वियों के तुलना में hio_dns का ज्यामितीय औसत गतिवृद्धि अनुपात](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | प्रतियोगी | परिदृश्य संख्या | ज्यामितीय माध्य गति-वृद्धि अनुपात |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 से अधिक का अर्थ है hio तेज़ है।
+@bench.md/pl/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns obejmuje 5 porównywalnych scenariuszy, przy geometrycznym średnim przyspieszeniu ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Geometryczna średnia przyspieszenia hio_dns względem poszczególnych konkurentów](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Liczba scenariuszy | Geometryczne średnie przyspieszenie |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Wartość większa niż 1 oznacza, że hio jest szybsze.
+@bench.md/ta/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ஒப்பீட்டு சூழல்களை உள்ளடக்கியது; காட்சி சராசரி வேக அதிகரிப்பு விகிதம் ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns இன் ஒவ்வொரு போட்டியாளருக்கும் ஒப்பிடுகையில் வடிவியல் சராசரி வேக மேம்பாடு](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | போட்டியாளர் | சூழல் எண்ணிக்கை | காட்சி சராசரி வேக அதிகரிப்பு விகிதம் |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ஐ விட அதிகமானது hio வேகமானது என்பதைக் குறிக்கிறது.
+@bench.md/ga/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA Cuartaíonn hio_dns 5 cás comparáideacha, agus is é ×4.4 an méadaíocht gheoiméadrach.
+xiXTsXwDFOMsrAuq-l78og ![Meán gheoiméadrach an chóimhearda luasaithe atá ag hio_dns i gcomparáid le gach iompróir](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Iomaitheoir | Líon na gcás | Méadaíocht gheoiméadrach |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Ciallaíonn níos mó ná 1 go bhfuil hio níos tapúla.
+@bench.md/sv/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns täcker 5 jämförbara scenarier, med en geometrisk medelaccelerationsfaktor på ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns: geometriskt medel för hastighetsförbättring jämfört med konkurrenterna](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometrisk medelaccelerationsfaktor |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Större än 1 betyder att hio är snabbare.
+@bench.md/bn/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5টি তুলনামূলক দৃশ্যের আওতাভুক্ত, জ্যামিতিক গড় গতিবৃদ্ধি ×4.4।
+xiXTsXwDFOMsrAuq-l78og ![hio_dns প্রতিটি প্রতিযোগীর তুলনায় জ্যামিতিক গড় স্পিড-আপ অনুপাত](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | প্রতিযোগী | দৃশ্য সংখ্যা | জ্যামিতিক গড় গতিবৃদ্ধি |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-এর বেশি মানে hio দ্রুততর।
+@bench.md/he/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns מכסה 5 תרחישים ניתנים להשוואה, יחס האצה הממוצע הגיאומטרי ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![יחס האיצה הממוצע הגאומטרי של hio_dns ביחס לכל מתחר](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | מתחרים | מספר תרחישים | יחס האצה הממוצע הגיאומטרי |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA גדול מ־1 מעיד ש־hio מהיר יותר.
+@bench.md/th/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns ครอบคลุม 5 สถานการณ์ที่เทียบได้ อัตราเร่งค่าเฉลี่ยเรขาคณิต ×4.4。
+xiXTsXwDFOMsrAuq-l78og ![อัตราความเร็วเฉลี่ยเรขาคณิตของ hio_dns เทียบกับคู่แข่งแต่ละราย](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | คู่แข่ง | จำนวนสถานการณ์ | อัตราเร่งค่าเฉลี่ยเรขาคณิต |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA มากกว่า 1 หมายถึง hio เร็วกว่า。
+@bench.md/no/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns dekker 5 sammenlignbare scenarier, geometrisk gjennomsnittlig fremskritt ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns' geometrisk gjennomsnittlig fartsfaktor i forhold til konkurrentene](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antall scenarier | Geometrisk gjennomsnittlig fremskritt |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Over 1 betyr at hio er raskere.
+@bench.md/vi/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns bao phủ 5 kịch bản có thể so sánh, tỉ lệ tăng tốc trung bình nhân ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Tỷ lệ tăng tốc trung bình hình học của hio_dns so với các đối thủ cạnh tranh](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Đối thủ | Số kịch bản | Tỉ lệ tăng tốc trung bình nhân |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Lớn hơn 1 nghĩa là hio nhanh hơn.
+@bench.md/fr/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns couvre 5 scénarios comparables, avec un facteur d'accélération moyen géométrique de ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Ratio d'accélération moyen géométrique de hio_dns par rapport aux concurrents](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Nb de scénarios | Facteur d'accélération moyen géométrique |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 signifie que hio est plus rapide.
+@bench.md/mr/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 तुलनायोग्य परिस्थती आवृत करतो, ज्यामितीय मध्य गतीवृद्धी गुणोत्तर ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ची विविध प्रतिस्पर्धी यांत्रिकांशी तुलनेत भूमितीय मध्य प्रवेगन](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | स्पर्धक | परिस्थतींची संख्या | ज्यामितीय मध्य गतीवृद्धी गुणोत्तर |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 पेक्षा जास्त म्हणजे hio अधिक जलद आहे.
+@bench.md/de/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns deckt 5 vergleichbare Szenarien ab, geometrischer Mittelbeschleunigungsfaktor ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Geometrischer Mittelwert des Speedups von hio_dns im Vergleich zu den jeweiligen Wettbewerbern](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Wettbewerber | Anzahl Szenarien | Geometrischer Mittelbeschleunigungsfaktor |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Größer als 1 bedeutet, dass hio schneller ist.
+@bench.md/ms/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns merangkumi 5 senario yang boleh dibandingkan, nisbah peningkatan kelajuan purata geometri ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Purata geometri nisbah pecutan hio_dns berbanding setiap pesaing](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Pesaing | Bilangan senario | Nisbah peningkatan kelajuan purata geometri |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Nilai lebih besar daripada 1 bermakna hio lebih laju.
+@bench.md/da/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns dækker 5 sammenlignelige scenarier med et geometrisk gennemsnitligt speedup på ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns' geometriske gennemsnitlige accelerationsforhold i forhold til hver konkurrent](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometrisk gennemsnitligt speedup |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Værdier over 1 betyder, at hio er hurtigere.
+@bench.md/ro/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns acoperă 5 scenarii comparabile, cu o accelerare medie geometrică de ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns - rata medie geometrică de accelerare comparativ cu fiecare concurent](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Concurent | Nr. scenarii | Accelerare medie geometrică |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA O valoare mai mare de 1 indică faptul că hio este mai rapid.
+@bench.md/ur/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns پانچ قابلِ موازنہ سیناریوز کو احاطہ کرتا ہے، جیومیٹریک اوسط اسپیڈ اپ ×4.4۔
+xiXTsXwDFOMsrAuq-l78og ![hio_dns کے مقابلے میں ہر مقابلہ کار کے لحاظ سے ہندسی اوسط تیز کاری کا تناسب](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | مقابلہ کرنے والا | سیناریوز کی تعداد | جیومیٹریک اوسط اسپیڈ اپ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 سے زیادہ کا مطلب ہے hio تیز ہے۔
+@bench.md/cs/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns pokrývá 5 srovnatelných scénářů, geometrický průměrný zrychlovací faktor ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Geometrický průměrný poměr zrychlení hio_dns oproti jednotlivým konkurentům](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scénářů | Geometrický průměrný zrychlovací faktor |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota větší než 1 znamená, že hio je rychlejší.
+@bench.md/fa/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 سناریوی قابل‌مقایسه را پوشش می‌دهد و میانگین هندسی نرخ تسریع ×4.4 است.
+xiXTsXwDFOMsrAuq-l78og ![میانگین هندسی نسبت تسریع hio_dns در مقایسه با رقبا](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | رقیب | تعداد سناریو | میانگین هندسی نرخ تسریع |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA بزرگ‌تر از 1 یعنی hio سریع‌تر است.
+@bench.md/te/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 పోటీ అవకాశాలను కవర్ చేస్తుంది, జ్యామితీయ సగటు వేగం ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ప్రతి పోటీదారుతో పోలిస్తే జ్యామితీయ సరాశరీ వేగ పెంపద రేటు](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | పోటీదారు | అవకాశాల సంఖ్య | జ్యామితీయ సగటు వేగం |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 కంటే ఎక్కువ అంటే hio వేగంగా ఉంటుంది.
+@bench.md/pa/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ਤੁਲਨਾਯੋਗ ਸਿਨਾਰਿਓਆਂ ਨੂੰ ਕਵਰ ਕਰਦਾ ਹੈ, ਜਿਊਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ ×4.4।
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ਦਾ ਹਰ ਸਮਾਨਕ ਦੇ ਮੁਕਾਬਲੇ ਭੁਜਾਮਿਤੀ ਔਸਤ ਤੇਜ਼ੀ ਦਰ](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ਮੁਕਾਬਲੀ ਝੀਂ | ਸਿਨਾਰਿਓਆਂ ਦੀ ਗਿਣਤੀ | ਜਿਊਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ਤੋਂ ਵੱਧ ਦਾ ਮਤਲਬ hio ਵੱਧ ਤੇਜ਼ ਹੈ।
+@bench.md/kn/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ಹೋಲಿಕೆ-ಸಾಧ್ಯ ದೃಶ್ಯಗಳನ್ನು ಒಳಗೊಂಡಿದೆ, ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಕರ್ಷ ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ಪ್ರತಿಯೊಂದು ಸ್ಪರ್ಧಿಗೆ ಸಾಪೇಕ್ಷವಾದ ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋದ್ಯಮನ ಅನುಪಾತ](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ಸ್ಪರ್ಧಿ | ದೃಶ್ಯಗಳ ಸಂಖ್ಯೆ | ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಕರ್ಷ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಎಂದರೆ hio ವೇಗವಾಗಿದೆ.
+@bench.md/el/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA Το hio_dns καλύπτει 5 συγκρίσιμα σενάρια, με γεωμετρικό μέσο πολλαπλού επιτάχυνσης ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Ο γεωμετρικός μέσος λόγος επιτάχυνσης του hio_dns σε σύγκριση με τους ανταγωνιστές](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Ανταγωνιστής | Αριθμός σεναρίων | Γεωμετρικό μέσο πολλαπλού επιτάχυνσης |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Μεγαλύτερο από 1 σημαίνει ότι το hio είναι γρηγορότερο.
+@bench.md/gu/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 સરખામણી ઉપયોગ કરી શકાય તેવા સંદર્ભોને આવરી લે છે, જ્યામિતીય મધ્યમ ઝડપ ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ના દરેક સ્પર્ધક સાપેક્ષે ગૈણિક મધ્યાંક વેગવધારો ગુણોત્તર](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | સ્પર્ધક | સંદર્ભોની સંખ્યા | જ્યામિતીય મધ્યમ ઝડપ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 થી વધુ એટલે hio વધુ ઝડપી છે.
+@bench.md/fi/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns kattaa 5 vertailtavaa skenaariota, geometrinen keskimääräinen nopeutustekijä ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns:n geometrinen keskiarvonopeutussuhde kilpailijoihin verrattuna](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Kilpailija | Skenaarioiden määrä | Geometrinen keskimääräinen nopeutustekijä |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Yli 1 tarkoittaa, että hio on nopeampi.
+@bench.md/it/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns copre 5 scenari confrontabili, con un rapporto medio geometrico di accelerazione di ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Speedup medio geometrico di hio_dns rispetto ai prodotti concorrenti](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | N° scenari | Rapporto medio geometrico di accelerazione |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valore maggiore di 1 indica che hio è più rapido.
+@bench.md/ca/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns cobreix 5 escenaris comparables, amb una acceleració mitjana geomètrica de ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Factor d'acceleració mitjana geomètrica de hio_dns respecte a cada competidor](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Competidor | N. d'escenaris | Acceleració mitjana geomètrica |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio és més ràpid.
+@bench.md/gd/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns a' còmhdach 5 dreachdan coimeasach, luathachadh meadhanach geoimeatraitheach ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Co-mheas luathachaidh mheadhain gheoimeadrach hio_dns an coimeas ri gach farraiche](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Far-ghnìomhaiche | Àireamh dreachdan | Luathachadh meadhanach geoimeatraitheach |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Ma tha e nas motha na 1, tha hio nas luaithe.
+@bench.md/ug/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns سېلىشتۇرغىلى بولىدىغان 5 مەنزىرەنى قاپلەيدۇ، گېئومېترىيىلىك ئوتتۇرىچە تېزلىتىش نىسبىتى ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns نىڭ ھەر بىر رىقابتچىغا نىسبەتەن گېئومېترىيەلىك ئوتتۇرىچە تېزلىنىش نىسبىتى](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | رىقابەتچى مەھسۇلات | مەنزىرە سانى | گېئومېترىيىلىك ئوتتۇرىچە تېزلىتىش نىسبىتى |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 دىن چوڭ بولۇشى hio نىڭ تېخىمۇ تېز ئىكەنلىكىنى بىلدۈرىدۇ.
+@bench.md/sw/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns inajumuisha mandhari 5 zinazowezekana kulinganishwa, uwiano wa wastani wa kijiometri wa kasi ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Uwiano wa wastani wa kijiometri wa kasi wa hio_dns ukiulinganishwa na washindani wengine](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Wadau | Idadi ya mandhari | Uwiano wa wastani wa kijiometri wa kasi |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Zaidi ya 1 inamaanisha kwamba hio ni haraka zaidi.
+@bench.md/tl/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA Kinaklaw ng hio_dns ang 5 na scenario na maaaring i-compare, na may geometric mean speedup na ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Heometrikong mean ng speedup ratio ng hio_dns kumpara sa bawat kalabang](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Kompetitor | Bilang ng scenario | Geometric mean speedup |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Ang higit sa 1 ay nangangahulugang mas mabilis ang hio.
+@bench.md/kk/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 салыстырмалы сценарийды қамтиды, геометриялық орташа жылдамдау коэффициенті ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns бәсекелестерге қатысты геометриялық орташа ылдамдау коэффициенті](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Қарсыластар | Сценарий саны | Геометриялық орташа жылдамдау коэффициенті |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ден үлкен болса, hio жылдамырақ дегенді білдіреді.
+@bench.md/hu/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 összehasonlítható forgatókönyvet fed le, a geometriai átlagos sebességgyarapodás ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns geometriai átlagos gyorsítási aránya a versenytársakhoz képest](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Versenytárs | Forgatókönyvek száma | Geometriai átlagos sebességgyarapodás |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-nél nagyobb érték esetén a hio gyorsabb.
+@bench.md/uz/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 ta taqqoslanadigan ssenariyani qamrab oladi, geometrik oʻrtacha tezlanish koeffitsienti ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ning har bir raqibga nisbatan geometrik o'rtacha tezlashtirish nisbatı](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Raqobatdosh | Ssenariylar soni | Geometrik oʻrtacha tezlanish koeffitsienti |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 dan katta qiymat hio tezroq ekanligini bildiradi.
+@bench.md/uk/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns охоплює 5 порівняльних сценаріїв, геометричне середнє прискорення ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns геометричне середнє прискорення відносно кожного конкурента](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Кількість сценаріїв | Геометричне середнє прискорення |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Більше 1 означає, що hio швидший.
+@bench.md/ml/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 താരതമ്യം ചെയ്യാവുന്ന സിനാരിയോകളെ പൊതിക്കുന്നു; ജ്യാമിതീയ ശരാശരി വേഗതവർദ്ധനം ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ഓരോ പ്രതിപ്രത്സാക്കെ അപേക്ഷിച്ച് ജ്യാമിതീയ ശരാശരി വേഗത വർദ്ധനവ് അനുപാതം](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | പ്രതിയോഗി | സിനാരിയോകളുടെ എണ്ണം | ജ്യാമിതീയ ശരാശരി വേഗതവർദ്ധനം |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-നേക്കാൾ കൂടുതൽ എന്നാൽ hio കൂടുതൽ വേഗമെന്ന് സൂചിപ്പിക്കുന്നു.
+@bench.md/hr/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns pokriva 5 usporedivih scenarija, geometrijsko srednje ubrzanje ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns u odnosu na natjecatelje – geometrijska srednja vrijednost ubrzanja](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Broj scenarija | Geometrijsko srednje ubrzanje |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vrijednost veća od 1 znači da je hio brži.
+@bench.md/sk/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns pokrýva 5 porovnateľných scénarov, geometrický priemer zrýchlenia ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns – geometrický priemer pomeru zrýchlenia voči jednotlivým konkurentom](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scénarov | Geometrický priemer zrýchlenia |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota väčšia ako 1 znamená, že hio je rýchlejšie.
+@bench.md/sr/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns pokriva 5 poredivih scenarija, a geometrijski prosečan odnos ubrzanja iznosi ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Геометријски просек убрзања hio_dns у односу на конкуренте](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Broj scenarija | Geometrijski prosečan odnos ubrzanja |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vrednosti veće od 1 znače da je hio brži.
+@bench.md/am/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns ለግምገማ የሚችሉ 5 ሁኔታዎችን ይገልጋል፣ ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ ×4.4።
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ከተወዳዳሪዎች ጋር ጂኦሜትሪክ አማካይ የፍጥነት ጥግ](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ውድኳር | የሁኔታ ቁጠር | ጂኦሜትሪክ አማካይ ፈጣነት ሬሾ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ከ1 በለጠ ማለት hio የፈጠነ ነው።
+@bench.md/af/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns bedek 5 vergelykbare scenario's, met 'n geometrieske gemiddelde versnellingsverhouding van ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns se geometriese gemiddelde versnelligingsverhouding relatief tot elke mededinger](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Mededinger | Aantal scenario's | Geometrieske gemiddelde versnellingsverhouding |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Groter as 1 beteken hio is vinniger.
+@bench.md/si/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns සංසන්ය ක්‍රියාවලි 5 ආවරණය කරයි, ජ්‍යාමිතික සාමාන්‍ය ඉක්මවීම ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns විවිධ තරඟකරුවන්ට සාපේක්ෂව ජ්‍යාමිතික සාමාන්‍ය ත්වරණ අනුපාතය](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ප්‍රතිදන්දිකයා | ක්‍රියාවලි සංඛ්‍යාව | ජ්‍යාමිතික සාමාන්‍ය ඉක්මවීම |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ට වඩා විශාල නම් hio වඩා ඉක්මන් ය.
+@bench.md/or/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5ଟି ତୁଳନାଯୋଗ୍ୟ ପରିଦୃଶ୍ୟ ଆବରଣ କରେ, ଜ୍ୟାମିତିକ ମଧ୍ୟମ ଗତିବୃଦ୍ଧି ଅନୁପାତ ×4.4।
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ବିଭିନ୍ନ ପ୍ରତିଯୋଗୀ ସାପେକ୍ଷରେ ଜ୍ୟାମିତିକ ହାର ବୃଦ୍ଧି ଅନୁପାତ](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ପ୍ରତିସ୍ପର୍ଧୀ | ପରିଦୃଶ୍ୟ ସଂଖ୍ୟା | ଜ୍ୟାମିତିକ ମଧ୍ୟମ ଗତିବୃଦ୍ଧି ଅନୁପାତ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 ଠାରୁ ଅଧିକ ହଲେ hio ଅଧିକ ଦ୍ରୁତ ଅଟେ।
+@bench.md/eu/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 eszena konparagarri kubiltzen ditu, azelerazioaren eragingun geometrikoa ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns lehiakide guztiekin alderatutako bizkortze-erlazioaren batez beste geometrikoa](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Lehiakidea | Eszena kopurua | Azelerazioaren eragingun geometrikoa |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 baino handiagoak hio azkarragoa dela adierazten du.
+@bench.md/bg/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns покрива 5 сравними сценарии; геометрична средна стойност на ускоряване ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Геометрично средно съотношение на ускоряване на hio_dns в сравнение с конкурентните продукти](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Брой сценарии | Геометрична средна стойност на ускоряване |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Стойност, по-голяма от 1, означава, че hio е по-бърз.
+@bench.md/cy/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA Mae hio_dns yn cwmpasu 5 o senarioau cymharol, gyda chyflymiad cyfartaledd geometrig ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Cyfradd gyflymiad cyfartaledd geometrig hio_dns o gymharu ag y gystadleiwyr](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Gwrthgyrfer | Nifer y senarioau | Cyflymiad cyfartaledd geometrig |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Mae gwerth uwch na 1 yn dangos bod hio'n gynt.
+@bench.md/gl/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns cubre 5 escenarios comparables, cunha aceleración media xeométrica de ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Media xeométrica do factor de aceleración de hio_dns respecto a cada competidor](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Número de escenarios | Aceleración media xeométrica |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio é máis rápido.
+@bench.md/lt/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns aptveria 5 lyginamąsias scenas, geometrinis vidutinis greitėjimas ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns geometrinis vidutinis paspartėjimo koeficientas palyginti su konkurentais](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurentas | Scenų skaičius | Geometrinis vidutinis greitėjimas |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Didesnė už 1 reikšmė reiškia, kad hio veikia greičiau.
+@bench.md/sl/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns pokrije 5 primerljivih scenarijev, geometrijska povprečna hitrost je ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Geometrijska povprečna pospešitev hio_dns v primerjavi s konkurenti](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Tekminec | Število scenarijev | Geometrijska povprečna hitrost |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vrednost večja od 1 pomeni, da je hio hitrejš.
+@bench.md/az/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 müqayisə edilə bilən ssenarini əhatə edir, həndəsi orta sürətlənmə ×4.4。
+xiXTsXwDFOMsrAuq-l78og ![hio_dns-in hər rəqibə nisbətən həndəsi orta sürətlənmə əmsalı](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-dən böyük olarsa, hio daha sürətli deməkdir。
+@bench.md/as/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns-এ ৫টা তুলনীয় ক্ষেত্ৰক আৱৰণ কৰে, জ্যামিতিক গড় স্পিডআপ ×4.4।
+xiXTsXwDFOMsrAuq-l78og ![hio_dns সকলো প্ৰতিযোগীৰ তুলনাত জ্যামিতিক গড় ত্বৰোক্তি অনুপাত](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | প্ৰতিযোগী | ক্ষেত্ৰৰ সংখ্যা | জ্যামিতিক গড় স্পিডআপ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ১-তকৈ বেছি মানে hio অধিক দ্ৰুত।
+@bench.md/my/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns ၌ နှိုင်းယှဉ်နိုင်သော စင် ၅ ခုကို ဖုံးအုပ်ပြီး ဂျီသြမေတြီ ပျမ်းမျှ အရှိန်မြှင့်ချိုး ×4.4 ဖြစ်သည်။
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ၏ ကင်ပိတီများနှင့် နှိုင်းယှဉ်သည့် ဂျီဗြေပျေခံအမြန်နှုန်း](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ယှဉ်ပြသူ | စင်အရေအတွက် | ဂျီသြမေတြီ ပျမ်းမျှ အရှိန်မြှင့်ချိုး |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ၁ ထက် ကြီးလျှင် hio ပိုမြန်သည်။
+@bench.md/ne/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns ले ५ तुलनायोग्य परिदृश्यहरू समेटेको छ, ज्यामितीय औसत त्वरण अनुपात ×4.4।
+xiXTsXwDFOMsrAuq-l78og ![hio_dns को सबै प्रतिस्पर्धीहरूको सापेक्ष ज्यामितीय मध्य गतिवृद्धि अनुपात](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | प्रतिस्पर्धी | परिदृश्य संख्या | ज्यामितीय औसत त्वरण अनुपात |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA १ भन्दा बढीले hio बढी छिटो रहेको जनाउँछ।
+@bench.md/ku/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns di 5 senaryoyên berhevbarî de ye, rêjeya lezgînê navînî ya geometrîk ×4.4 e.
+xiXTsXwDFOMsrAuq-l78og ![Rêjeya bilezandina navîna geometrîk a hio_dns li gorî her pêşbaziyekê](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Berxwer | Hejmara senaryoyan | Rêjeya lezgînê navînî ya geometrîk |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Zêdetirî 1 nîşan dide ku hio bileztir e.
+@bench.md/lv/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns aptver 5 salīdzināmus scenārijus, ģeometriskais vidējais paātrājuma koeficients ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ģeometriskais vidējais paātrinājuma koeficients salīdzinājumā ar katru konkurentu](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurents | Scenāriju skaits | Ģeometriskais vidējais paātrājuma koeficients |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Lielāks par 1 nozīmē, ka hio ir ātrāks.
+@bench.md/km/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns គ្របដណ្តាលស្ថានភាពអាចប្រៀបធៀបបាន 5, អត្រាដ៏រហ័សមធ្យមធរណីមាត្រ ×4.4។
+xiXTsXwDFOMsrAuq-l78og ![មធ្យមធរណីមាត្រផលធៀបល្បឿនឆាប់ hio_dns ធៀបនឹងផលិតផលប្រកួតប្រជែងនីមួយៗ](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ប្រដៅ | ចំនួនស្ថានភាព | អត្រាដ៏រហ័សមធ្យមធរណីមាត្រ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ធំជាង 1 បង្ហាញថា hio រហ័សជាង។
+@bench.md/et/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns hõlmab 5 võrreldavat stsenaariumi, geomeetriline keskmene kiirendussuhe ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns geomeetriline keskmine kiirendus võrreldes konkurentidega](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Stsenaariumide arv | Geomeetriline keskmene kiirendussuhe |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Suurem kui 1 tähendab, et hio on kiirem.
+@bench.md/tt/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 чагыштырылырга мөмкин булган сценарийны каплый, геометрик уртача тизләнеш коэффициенты ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns хәрбер конкурентка карата геометрик уртача тизләнү коэффициенты](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Сценарийлар саны | Геометрик уртача тизләнеш коэффициенты |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1 дән зуррак кыйммәт hio тизрәк икәнен аңлата.
+@bench.md/be/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns пакрывае 5 параўнальных сцэнарыяў, геаметрычнае сярэдняе паскарэньне ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Сярэдняе геаметрычнае паскарэнне hio_dns адносна канкурэнтаў](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Канкурэнт | Колькасць сцэнарыяў | Геаметрычнае сярэдняе паскарэньне |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Значэнне больш за 1 азначае, што hio хутчэйшы.
+@bench.md/is/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns ræfir 5 samanberanleg skenarí, geometrískur meðaltalshraðavextur ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Geometric meðaltalhraðun hio_dns miðað við samkeppendur](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Keppandi | Fjöldi skenaría | Geometrískur meðaltalshraðavextur |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Yfir 1 þýðir að hio er hraðari.
+@bench.md/hy/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns-ը ընդգրկում է 5 համեմատելի սցենար, երկրաչափական միջին արագացումը՝ ×4.4։
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ամեն մի մրցակցի նկատմամբ երիթմետրական միջին արագացման հարաբերակցություն](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Մրցորդ | Սցենարների քանակ | Երկրաչափական միջին արագացում |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ից մեծ արժեքը նշանակում է, որ hio-ն ավելի արագ է։
+@bench.md/ka/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns მოიცავს 5 შედარებად სცენარს, გეომეტრიული საშუალო აჩქარების კოეფიციენტი ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns-ის თითოეულ კონკურენტთან შედარებით გეომეტრიული საშუალო გაჩქარების კოეფიციენტი](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | კონკურენტი | სცენარების რაოდენობა | გეომეტრიული საშუალო აჩქარების კოეფიციენტი |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ზე მეტი ნიშნავს, რომ hio უფრო სწრაფია.
+@bench.md/mn/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns нь салбруулах боломжтой 5 сценарийг хамарч, геометр дундаж хурдслал ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns-ийн бүх өрсөлдөгчтэй харьцуулсан геометр дундаж хурдлах харьцаа](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Өрсөлдөгч | Сценарийн тоо | Геометр дундаж хурдслал |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1-ээс их утга нь hio илүү хурдан гэдгийг илтгэнэ.
+@bench.md/sq/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns mbulon 5 skenarë të krahasueshëm, me raport mesatar gjeometrik të përshpejtimit ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Mesatarja gjeometrike e përshpejtimit të hio_dns ndaj produkteve konkurrente](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Produkti konkurrent | Numri i skenarëve | Raporti mesatar gjeometrik i përshpejtimit |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Vlera më e madhe se 1 tregon se hio është më i shpejtë.
+@bench.md/ky/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 салыштырууга жарактуу сценарийди камтыйт, геометриялык орточо ылдамдатуу коэффициенти ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ар кайсы конкурентке салыштырмалуу геометриялык орточо ылдамдатуу коэффициенти](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Сценарийлер саны | Геометриялык орточо ылдамдатуу коэффициенти |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1ден чоң болсо, hio тезирээк дегенди билдирет.
+@bench.md/lo/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns ຄອບຄຸມ 5 ສະຖານະການທີ່ສາມາດປຽບທຽບໄດ້ ໂດຍມີອັດຕາການເລັ່ງຄ່າສະເລ່ຍເຊິງເລຂາຄະນິດ ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns ຄ່າປານກາງແບບຈຳນວນເພີ້ມຫຼັກຂອງອັດຕາການເພີ່ມຄວາມໄວ ເມື່ອທຽບກັບແຕ່ລະແຜນການແຂ່ງຂັນ](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ຄູ່ແຂ່ງ | ຈຳນວນສະຖານະການ | ອັດຕາການເລັ່ງຄ່າສະເລ່ຍເຊິງເລຂາຄະນິດ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA ຖ້າຫຼາຍກວ່າ 1 ໝາຍຄວາມວ່າ hio ໄວກວ່າ.
+@bench.md/tg/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 сценарии муқоисашаванда фаро мегирад, тезшавии миёнаи геометрӣ ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Miyoni geometrii nisbati tezku hio_dns nisbati ba har yaridoni](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Рақиб | Шумораи сценариҳо | Тезшавии миёнаи геометрӣ |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Аз 1 калон будан маънои онро дорад, ки hio тезтар аст.
+@bench.md/mk/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns покрива 5 споредливи сценарија, геометриско средно забрзување ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![Геометриска средна вредност на забрзувањето на hio_dns во однос на секој конкурент](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Број на сценарија | Геометриско средно забрзување |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Поголемо од 1 значи дека hio е побрзо.
+@bench.md/eo/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns kovras 5 kompareblajn scenarojn, kun geometria meza akcelfakto ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![La geometria meza akcel-raporto de hio_dns kompare kun la konkurrentoj](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkuranto | Nombro de scenaroj | Geometria meza akcelfakto |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Pli granda ol 1 indikas, ke hio estas pli rapida.
+@bench.md/nn/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns dekkjer 5 samanliknbare scenarier, med ein geometrisk gjennomsnittleg akselerasjon på ×4,4.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns sin geometrisk gjennomsnittlege raskheitsfaktor i forhold til kvar konkurrent](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Talet på scenarier | Geometrisk gjennomsnittleg akselerasjon |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Over 1 tyder at hio er raskare.
+@bench.md/ckb/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns 5 سەناریۆی ڕەزامەند دەگرێتەوە، تێکڕای ئەلگۆریتمی خێرایی ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![ڕێژەی خێرەمەندیی نێوەڕەوانەی گەومەتری hio_dns بەراورد بە ڕکابەرەکان](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | ڕەقەبە | ژمارەی سەناریۆ | تێکڕای ئەلگۆریتمی خێرایی |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA گەورەتر لە 1 واتە hio خێراترە.
+@bench.md/ko/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns는 비교 가능한 5개 시나리오를 대상으로 하며, 기하 평균 속도 향상 배율은 ×4.4입니다.
+xiXTsXwDFOMsrAuq-l78og ![hio_dns 경쟁 제품 대비 기하평균 가속비](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | 경쟁 제품 | 시나리오 수 | 기하 평균 속도 향상 배율 |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA 1보다 크면 hio가 더 빠르다는 의미입니다.
+@bench.md/es/9dFWyoGOOfdHFqCd5TrusQ
+gHTOigYnlbIxyBetV7QRHA hio_dns cubre 5 escenarios comparables, con una aceleración media geométrica de ×4.4.
+xiXTsXwDFOMsrAuq-l78og ![Aceleración media geométrica de hio_dns frente a cada competidor](https://x-0.kdns.fr/zP4NRje8tXJgrYpZcOO8X4UnTIo7c_L_iwWtl9i31_o)
+UEwryT-uxAqeTz14rGVIcw | Competidor | N.º de escenarios | Aceleración media geométrica |
+6pNn8lLnm56m4Ojgx-_hPA | hickory | 2 | 9.3 |
+71v8cYY9J3514zGQ4MmPUg | tokio | 3 | 2.7 |
+5GLvxNU3BNYm7UD4al2bqA Un valor mayor que 1 indica que hio es más rápido.

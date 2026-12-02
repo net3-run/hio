@@ -48,7 +48,7 @@ NAPI bi default girtî ye; profîla eşkere jî tenê bandorê li rêzên kontro
   - Matrixa blocking: kapasîte 1, bounded 100, unbounded; `spsc`, `mpsc` (1/2/4/8/16 producer) û `mpmc` (2/4/8/16 fan-out simetrîk) digire; her wiha `select` (round-robin/random/biased), multiplex a girankirî (`multiplex`), wait group û `oneshot` a async.
   - Hevrik: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` bi tevahî tê de ye. Producer/consumerên batchên blocking di poola kar a asta prosesê ya daîmî de ne; di hundirê batchê de tenê task têne şandin.
   - Matrixa async `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`; her wiha rêzên park ên kapasîte 1 `rt_spsc_park`, `rt_mpsc4_park` û rêzên kontrol ên bi zorê asîmetrîk `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (navê implementationê `hio-chan-asym`), û kontrolên SC yên mecburî yên rêzên throughput `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (navê implementationê `hio-chan-sc`).
-  - Qaîdeya hilbijartina aliyê: Dema kapasîte 1 be, `bounded_async` bi xwebûnê li ser SC-yê hevseng dimeşe, berhevkirina `_asym` ya rêzên rawestandî hêla din bi zorî dike; `./tool/benchGuard.js` bi rêjeya navînî ya du koman sînorê regresyonê diyar dike. `rt_select4_typed_rr` û `rt_select4_rr` protokol û parametreyên wekhev hene, tenê hilbijêr wekî `TypedSelect` (qabxa mîna `Select`-ê) tê veguherandin, ji bo piştrastkirinê ku qabxa mînan zexta zêde nîşan nade; `rt_*_local_b100` xalên dawî yên herêmî yên `!Send` bikar tîne, tenê li ser `HioCore` yê yek-xe tê tomemarkirin.
+  - Rêjeya hilbijartina alî: dema kapasîte `<= 256` be, `bounded_async` bi awayekî domandî li ser SC-ya simetrîk diçe; xeta rawestayî ya `_asym` aliyê dinê bi zorê diparêze; `./tool/benchGuard.js` bi du rêjeyên navîn ên koman sînorê vegerê diyar dike. `rt_select4_typed_rr` û `rt_select4_rr` bi heman protokol û parametreyan tevdigere, tena hilbijêr bi `TypedSelect` (qalika heman cureya `Select`) tê guhertin, da ku were piştrastkirin ku qalika cureyê lêketina zêde nîne; `rt_*_local_b100` xetên herêmî yên `!Send` bikar tîne, tena ser `HioCore` ya yek-xete tê qeydkirin.
   - Standarda hevrikan: endpointên async ên `hio_chan` li ser `hio_exec` dimeşin, `select` bi `SelectMode::Rr` tê bikaranîn, `multiplex` bi `Multiplex` a çar ringên serbixwe tê bikaranîn, `oneshot` bi implementationa native tê bikaranîn; di `tokio` de spsc/mpsc bi `tokio::sync::mpsc` têne bikaranîn; `rt_select4_rr` û `rt_multiplex4` her du jî `tokio::select!` in ku li ser çar channelên serbixwe destpêka xwe bi dor diguherînin (ji bo cancelê ewle ne, mesaj winda nakin); `rt_oneshot` bi `tokio::sync::oneshot` tê bikaranîn; `rt_mpmc4_b100` tê skip kirin ji ber ku aliyê wergirtinê yê mpsc nayê clone kirin; `async-channel`, `kanal` û `crossfire` select/multiplexa async a xwezayî ya çar-alî nîne, ji bo rêzên wan ên têkildar `select` a adil a bi rastî suspendkirî tê bikaranîn; `rt_oneshot` bi taska şandinê ya serbixwe tê meşandin û aliyê wergirtinê suspend dimîne; di `async-channel`/`kanal` de oneshot bi `bounded(1)` wek radestkirina yekcar tê simulasyon kirin.
 - `net`: senaryoyên TCP, UDP û Unix domain ên loopbackê.
   - Senaryo: echo 64B, echo concurrent a 64 girêdanan, proxyya L4 a 4KiB, streama pipe a 64KiB, rêjeya sazkirina girêdanan, ping-ponga UDP, batcha UDP a 64 pakêtan, `net/udp_managed_64` (li ser heman servera loopback berhevdana wergirtina pakêtan a pooled a managed û wergirtina pakêtan a buffer a bangvan ê klasîk), echo ya Unix domain û toruya echo ya çar-core.
@@ -85,16 +85,18 @@ Binarya nirxandinê profîla kompilasyonê `bench` bi kar tîne: Cargo ji bo tar
 
 Dosyeya raporê ya ku bi `--out` tê diyar kirin piştî qedandina her caseyekê carekê ji nû ve tê nivîsandin; heke caseyek bi awayekî bikeve tengê, caseyên qedandî hîn jî di dosyeyê de dimînin û dikarin bi encamên ji nû ve xebitandina li gorî kategoriyê re bêne merge kirin; tenê derketina normal tê wateya ku tevaya round temam e, lê collector hîn jî bi exit code û fingerprinta registryê biryar dide ka encam bikêr in.
 
-Nirxandina yek-bişkokî û renderkirina belgeyê (lîsteya hostan di arraya export a `~/.config/action/bench.js` de ye):
+Testkirina yek-laş û nîşandana belgayan (lîsteya makîneyan di arraya derxistina `~/.config/action/bench.js` de ye; dema ku tena `--local` tê meşandin, wê veavakirinê pêwîst nîne):
 
 ```sh
-./bench/bench/bench.js                 # hemû mezinpergal
-./bench/bench/bench.js --local         # tena xwe
-./bench/bench/bench.js --host n1,sea   # mezinpergalên destnîşankirî
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # hemû makîneyan
+./bench/bench/bench.js --local                # tena nûvekirina vê makîneyê (bi awayekî domandî hostname tê girtin)
+./bench/bench/bench.js --local c1             # tena cache ya makîneya bi navê c1 nûve dike (an jî --local --name c1)
+./bench/bench/bench.js --host n1,sea          # tena makîneyên diyarkirî dubare tevsar dike û cache ya mayî ya makîneyên din tê yekgirtin
+./bench/bench/bench.js --local c1 --offline   # --offline bi her awayê re dikeve, veguhestina S3 tê paşguhkirin û girêdanên SVG-ya niha tên parastin
+./bench/bench/bench.js --render --offline     # tena li ser bingeha cache, grafîk û belge bi nû ve tên nîşandan
 ```
 
-Her mîz serbixwe dixebitîne: têkçûna yekê bandorê li yên din nake; mîza têkçûyî bi encamên kevn di rapora de nabe; skript piştî çêbûna rapora sedemên têkçûnê lîsteyê dike û bi koda ne-sifir derdikeve.
+Her makîneyek bi awayekî serbixwe tevdigere: bêseriya yekê bandorê li ser mayî nîne, makîneya bêser bi encamên kevn rapora niha nake; nûvekirina herêmî (`--local` / `--host`) bi awayekî domandî cache ya mayî ya makîneyên din diparêze û piştî qewikîna nîşandana yekgirtina giştî dike. Makîneyên Linux bi awayekî domandî `glibc`-ya xwezayî (`unknown-linux-gnu`) bikar tîne da ku nirxandînê kompile û bimeşîne, ji bandora veqandinerê `musl` li ser daneyên derbasbûnê dûr dikeve. Heke makîneyeke bêser hebe, script piştî qewikîna nîşandana sedemên bêseriyê li lîsteyê derdixe û bi koda ne-sifrê diqete.
 
 ## Bexsa asta-pêvajoyê
 

@@ -48,7 +48,7 @@ NAPI default off, explicit tier only control row apply; default `RuntimeBuilder:
   - Blocking matrix: capacity 1, bounded 100, unbounded; `spsc`, `mpsc` (1/2/4/8/16 producers) සහ `mpmc` (2/4/8/16 symmetric fan-out) cover; additionally `select` (polling/random/biased), weighted multiplex (`multiplex`), wait group + async `oneshot`।
   - Competitors: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` all connected।Blocking batch producer/consumer resident process-level worker pool; batch within tasks only deliver।
   - Async matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`; capacity 1 park rows `rt_spsc_park`, `rt_mpsc4_park` + forced asymmetric control rows `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementation name `hio-chan-asym`); throughput rows forced SC control `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementation name `hio-chan-sc`)।
-  - පාර්ශ්වය තෝරා ගැනීමේ නීති: ධාරිතාව 1 වන විට `bounded_async` මූලික වශයෙන් සමමිතික SC පරිචලනය වේ; නතර වූ පේළිවල `_asym` සංසන්දනය අනෙක් පාර්ශ්වය අනිවාර්ය කරයි; `./tool/benchGuard.js` මධ්‍යස්ථ අනුපාත දෙකක් මගින් ප්‍රතිහාස සීමාවක් සකසයි. `rt_select4_typed_rr` සහ `rt_select4_rr` එකම ප්‍රෝටෝකෝලය සහ පරාමිතීන් සමඟ භාවිතා වේ, චෝදනාකරු පමණක් `TypedSelect` (`Select` හි එකම ප්‍රභේද ආවරණය) වෙත වෙනස් කරයි; ආවරණයක් අමතර වියදමක් නොමැති බව තහවුරු කිරීමට; `rt_*_local_b100` `!Send` ආරම්භක ප්‍රාන්තමයන් භාවිතා කරයි, එකම දාමයක `HioCore` හි පමණක් ලියාපදිංචි කරයි.
+  - පැත තෝරාගැනීමේ නීති: ධාරිතාව `<= 256` වන විට `bounded_async` පෙරනිමිව සමමිතික SC මගින් යයි; අල්ලා තබන පේළියේ `_asym` සංසන්දනය අනෙක් පැත සිහින කරයි; `./tool/benchGuard.js` දෙකේ මධ්‍යක අනුපාත වලින් ප්‍රතිචක්‍ර සීමාව සකසයි. `rt_select4_typed_rr` සහ `rt_select4_rr` එකම ප්‍රොටොකෝලය සහ එකම පරාමිති අනුගමනය කරයි, තෝරුම්කරු `TypedSelect` (`Select` හි සමාන-වර්ග ආකාරික කවචය) වෙත මාරු කිරීම පමණි, ආකාරික කවචය අමතර වියදමක් ගෙන නොමැති බව තහවුරු කිරීම සඳහා; `rt_*_local_b100` `!Send` ප්‍රාදේශීය අවසන්-ඉවුදු භාවිතා කරයි, එක-ඊතල `HioCore` මත පමණක් ලියාපදිංචි වේ.
   - Competitor scope: `hio_chan` async endpoints `hio_exec` on run; `select` `SelectMode::Rr`; `multiplex` four independent ring `Multiplex`; `oneshot` native implementation; `tokio` spsc/mpsc `tokio::sync::mpsc`; `rt_select4_rr` + `rt_multiplex4` all four independent channels rotation start point `tokio::select!` (cancel-safe, no message loss); `rt_oneshot` `tokio::sync::oneshot`; `rt_mpmc4_b100` mpsc receiver non-clone නිසා skip; `async-channel`, `kanal`, `crossfire` native four-way async select/multiplex no; corresponding rows real-suspend fair `select`; `rt_oneshot` independent send task drive receiver suspend; `async-channel`/`kanal` oneshot `bounded(1)` single transfer simulate।
 - `net`: loopback TCP, UDP + Unix domain scenarios।
   - Scenarios: 64B echo, 64-connection concurrent echo, 4KiB 4-layer proxy, 64KiB pipe stream, connection establishment rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (same loopback server managed pool receive vs classic caller buffer receive compare), Unix domain echo + 4-core echo grid।
@@ -85,16 +85,18 @@ Benchmark binary `bench` compilation tier: Cargo bench target `panic = "unwind"`
 
 `--out` designated report file each case complete මැද rewrite once; single case hang විට completed cases file retain; category re-run results merge; only normal exit full round complete; collector still exit code + registry fingerprint result usable verify।
 
-One-click benchmark + document rendering (host list `~/.config/action/bench.js` export array):
+එක-ක්ලික් මිනුම සහ දේවල් ලේඛන ප්‍රතිරූපණය (මාස්ටර ලැයිස්තුව `~/.config/action/bench.js` හි අපනයන වේචකයේ ඇත; `--local` පමණක් දියුණු කිරීමේදී එය අවශ්‍ය නොවේ):
 
 ```sh
-./bench/bench/bench.js                 # සියලු හමුපුදුම
-./bench/bench/bench.js --local         # ස්වාධීන යන්ත්‍රය පමණි
-./bench/bench/bench.js --host n1,sea   # නියමිත හමුපුදුම
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # සියලුම මාස්ටර
+./bench/bench/bench.js --local                # ක්ෂේම මාස්ටරට පමණි (මූලික hostname ලබා ගනී)
+./bench/bench/bench.js --local c1             # c1 නම් ක්ෂේම මාස්ටරේ කැශය පමණි (හෝ --local --name c1)
+./bench/bench/bench.js --host n1,sea          # සඟවා ඇති මාස්ටර පමණි නැවත දියුණු කර අනිත් මාස්ටරේ පවතින කැශ් එතු කරයි
+./bench/bench/bench.js --local c1 --offline   # --offline ඕනෑම මෝඩයක් සමඟ භාවිතා කළ හැක, S3 උඩුගත කිරීම අමතක කරයි සහ පවතින SVG සම්බන්ධක එහා ගනී
+./bench/bench/bench.js --render --offline     # කැශ් පමණින් නැවත ප්‍රස්තාර සහ දේවල් ලේඛන ප්‍රතිරූපණය කරයි
 ```
 
-Each host independently runs: එක host failure වෙනත් host impact නොවේ, failed host stale results report මත appear නොවේ; script rendering complete මුළු failure reasons list කර non-zero code exit කරයි.
+සෑම මාස්ටරක් ස්වාධීනව ක්‍රියා කරයි: එකක් අසාර්ථක වීම අනිත් මාස්ටරට බලපෑමක් නොකරයි, අසාර්ථක වූ මාස්ටර පැරණි ප්‍රතිඵල වලින් වර්තමාන වාර්තාව නොමිනුනේ; ක්ෂේම යාවත්කරණය (`--local` / `--host`) පෙරනිමිව අනිත් මාස්ටරේ පවතින කැශ් එතු කර ප්‍රතිරූපණය අවසන් වූ පසු එතු කිරීම සිදු කරයි. Linux මාස්ටර පෙරනිමිව නිවර්තන `glibc` (`unknown-linux-gnu`) සමඟ සංයෝජනය කර මිනුම දියුණු කරයි, `musl` ව්‍යාප්තිකර්තේ මාන දත්ත මත බලපෑම වළක්වා. අසාර්ථක මාස්ටර පවතින ප්‍රමාණයක් තිබේ නම්, ව්‍යාපෘතිය ප්‍රතිරූපණය අවසන් වූ පසු අසාර්ථක හේතු ලැයිස්තුගත කර අ-ශුන්‍ය නිව්තාරක කෝඩ් එකෙන් අවසන් වේ.
 
 ## ක්‍රියාවලි-ස්ථර ආධාර
 

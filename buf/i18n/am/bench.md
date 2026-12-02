@@ -1,6 +1,6 @@
 hio_buf 7 ተነጻጻሪ ሁኔታዎችን ይሸፋል፣ ጂኦሜትሪያዊ አማካይ ስፒድ አፕ ×1.4።
 
-![የhio_buf ለእያንዳንዱ ተዋናይ ጂኦሜትሪያዊ አማካይ ስፒድ አፕ](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf ከእያንዳንዱ ተፎካካሪ ጋር ያለው ጂኦሜትሪክ አማካይ ፍጥነት ወረጋ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | ተዋናይ | የሁኔታ ቁጥር | ጂኦሜትሪያዊ አማካይ ስፒድ አፕ |
 | --- | ---: | ---: |

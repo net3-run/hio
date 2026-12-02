@@ -1,6 +1,6 @@
 hio_buf покрива 7 сравними сценария с геометрично средно ускорение ×1.4.
 
-![Геометрично средно ускорение на hio_buf спрямо конкурентите](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Геометрично средно ускорение на hio_buf спрямо конкурентите](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Конкурент | Брой сценарии | Геометрично средно ускорение |
 | --- | ---: | ---: |

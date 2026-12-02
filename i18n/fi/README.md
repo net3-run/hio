@@ -6,17 +6,17 @@ Jokainen suoritusydin ajaa itsenäisesti omaa tapahtumasilmukkaansa ja käyttä�
 
 ## Suorituskyvyn arviointi
 
-11 fyysistä laitetta, natiivikompilaatio. Vertailu samalla laitteella `tokio`:n, `smol`:n, `compio`:n ja `monoio`:n sekä erilaisten kanavien, jonotusjärjestelmien ja tavuvien buffereiden kanssa. Peittää Linuxin (x86_64, aarch64), macOSin ja Windowsin, yhteensä 103 vertailtavaa skenaatiota. Kaikkien skenaatioiden geometrinen keskimääräinen kiihtyvyys on ×1.3 (arvo yli 1 tarkoittaa, että hio on nopeampi):
+11 todellisella laitteella tehty natiivikompilointi, vertailtu samalla laitteella `tokio`:n, `smol`:n, `compio`:n, `monoio`:n sekä erilaisten kanavakirjastojen, jonokirjastojen ja tavukuskenttakirjastojen kanssa, kattava Linuxin (x86_64, aarch64), macOSin ja Windowsin, yhteensä 103 vertailtavaa skenaariota. Kaikkien skenaarioiden geometrinen keskiarvo on ×1.4 (yli 1 tarkoittaa, että hio on nopeampi):
 
 | Alusta | Laitteiden määrä | Geometrinen keskimääräinen kiihtyvyys |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
+| Linux x86_64 | 5 | 1.2 |
 | Linux aarch64 | 2 | 1.3 |
 | macOS aarch64 | 2 | 1.6 |
 | Windows x86_64 | 1 | 1.6 |
 | Windows aarch64 | 1 | 1.5 |
 
-Synkronisointiprimitiivit (×6.6), domainin resoluutio (×4.4), ajastimet (×3.5), signaalit (×3) ja tehtävien spawlaus (×2.7) johdossa; kanavat (×0.8), pienet verkkopaketit (echo) ja slot-taulukot (×0.6) yhä perässä. Parannusehdotukset on kirjattu [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Luokiteltu yhteenveto, skenaatiokohtainen vertailu ja laitelainainen tiedot löytyvät [arvosantarkasta](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synkronisaatioprimitiivit (×6.6), domainin ratkaisu (×4.5), ajastimet (×3.7), signaalit (×3.1) ja tehtävien luonti (×2.8) ovat edellä; kanavat (×0.9), verkko (×0.9), pyyntöasiakas (×0.8) ja slotitaulut (×0.6) ovat edelleen takana, parannuskohteet on dokumentoitu [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Luokittain yhteenveto, skenaariokohtainen vertailu ja laitekohtaiset tiedot löytyvät [testiraportista](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
 
 ## Keskeiset ominaisuudet
 

@@ -50,10 +50,10 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 62,845.3 | tokio-rustls | 56,736.7 | 0.9 |
-| tls/handshake_full | hio | 557,864.3 | tokio-rustls | 540,023.2 | 1 |
-| tls/handshake_resume | hio | 604,240.3 | tokio-rustls | 519,854.8 | 0.9 |
-| tls/pipe_64k | hio | 13,587,944 | tokio-rustls | 13,588,937 | 1 |
+| tls/echo_4k | hio | 62,466.4 | tokio-rustls | 57,806.5 | 0.9 |
+| tls/handshake_full | hio | 575,757.4 | tokio-rustls | 554,717.5 | 1 |
+| tls/handshake_resume | hio | 543,162 | tokio-rustls | 525,593.1 | 1 |
+| tls/pipe_64k | hio | 13,566,224 | tokio-rustls | 18,188,376 | 1.3 |
 
 ### Linux aarch64
 
@@ -124,7 +124,7 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 123,056.8 | tokio-rustls | 125,258.2 | 1 |
-| tls/handshake_full | hio | 1,401,972.7 | tokio-rustls | 1,386,366.7 | 1 |
-| tls/handshake_resume | hio | 1,402,572 | tokio-rustls | 1,399,730.3 | 1 |
-| tls/pipe_64k | hio | 82,230,700 | tokio-rustls | 71,520,300 | 0.9 |
+| tls/echo_4k | hio | 134,511.8 | tokio-rustls | 144,165.2 | 1.1 |
+| tls/handshake_full | hio | 1,376,246.8 | tokio-rustls | 1,343,030.9 | 1 |
+| tls/handshake_resume | hio | 1,368,957.8 | tokio-rustls | 1,361,916.7 | 1 |
+| tls/pipe_64k | hio | 83,419,700 | tokio-rustls | 72,987,100 | 0.9 |

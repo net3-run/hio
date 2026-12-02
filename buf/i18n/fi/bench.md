@@ -1,6 +1,6 @@
 hio_buf kattaa 7 vertailtavaa skenaariota, geometrinen keskiarvo nopeutussuhteesta ×1,4.
 
-![hio_buf:n geometrinen keskiarvo nopeutussuhteesta verrattuna kilpailijoihin](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf:n nopeutustekijän geometrinen keskiarvo kilpailijoihin verrattuna](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Kilpailija | Skenaarioita | Geometrinen keskiarvo nopeutussuhteesta |
 | --- | ---: | ---: |

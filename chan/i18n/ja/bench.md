@@ -1,14 +1,14 @@
-hio_chan は比較可能な 36 シーンをカバーし、幾何平均加速比は ×0.8。
+hio_chan は 36 の比較可能なシナリオをカバーし、幾何平均加速比 ×1。
 
-![hio_chan の各競合に対する幾何平均加速比](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![hio_chan の各競合品に対する幾何平均加速比](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | 競合 | シーン数 | 幾何平均加速比 |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > 1 を超える場合は hio が速いことを示す。

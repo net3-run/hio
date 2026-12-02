@@ -48,7 +48,7 @@ Ang default ng NAPI ay off, at ang explicit tier ay umeepekto lamang sa control 
   - Blocking matrix: capacity 1, bounded 100, unbounded, sumasaklaw sa `spsc`, `mpsc` (1/2/4/8/16 producer) at `mpmc` (2/4/8/16 symmetric fan-out), may karagdagang `select` (round-robin/random/biased), weighted multiplex (`multiplex`), wait group at async `oneshot`.
   - Competitor: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; lahat ay naka-integrate ang `hio_chan`. Ang producer/consumer ng blocking batch ay resident sa process-level worker pool, at sa loob ng batch ay task lamang ang ipinapasa.
   - Async matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, at ang parking line na capacity 1 `rt_spsc_park`, `rt_mpsc4_park` at ang control line na pinipilit ang asymmetry `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementation name `hio-chan-asym`), ang forced SC control ng throughput line `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementation name `hio-chan-sc`).
-  - Patakaran sa pagpili ng gilid: Kapag ang capacity ay 1, ang `bounded_async` ay sa default ay gumagamit ng symmetric SC; ang linya na may `_asym` na nakatipid ay pumipilit sa kabilang gilid; ginagamit ng `./tool/benchGuard.js` ang dalawang median ratio bilang regression threshold. Ang `rt_select4_typed_rr` at `rt_select4_rr` ay magkaparehong protokol at parameter, binabago lang ang selector papunta sa `TypedSelect` (type shell ng `Select` na parehong tipo) upang mapatunayan na ang type shell ay hindi nagpapasok ng extra overhead; ang `rt_*_local_b100` ay gumagamit ng `!Send` na local endpoint, nakarehistro lamang sa single-threaded `HioCore`.
+  - Mga tuntunin sa pagpili ng panig: Kapag ang capacity ay `<= 256`, ang default ng `bounded_async` ay nagsusunod sa symmetric SC, at ang `_asym` na saligan sa linya ng pagtuntok ay pumapilit sa kabilang panig; gamit ang median ratio ng dalawang grupo ng `./tool/benchGuard.js` bilang regression threshold. Ang `rt_select4_typed_rr` at `rt_select4_rr` ay kaparehong protocol at parameters, iwanang pinagpalit lang ang selector sa `TypedSelect` (isang type shell ng `Select`), upang tiyak na ang type shell ay walang karagdagang overhead; ang `rt_*_local_b100` ay gumagamit ng `!Send` na local endpoint, at tinatawag lang sa single-thread na `HioCore`.
   - Competitor convention: ang `hio_chan` async endpoint ay tumatakbo sa `hio_exec`, ang `select` ay gumagamit ng `SelectMode::Rr`, ang `multiplex` ay gumagamit ng `Multiplex` na apat na independent ring, ang `oneshot` ay gumagamit ng native implementation; ang spsc/mpsc ng `tokio` ay gumagamit ng `tokio::sync::mpsc`, ang `rt_select4_rr` at `rt_multiplex4` ay parehong `tokio::select!` na nagpapalit-palit ng start point sa apat na independent channel (cancel-safe, walang nawawalang message), ang `rt_oneshot` ay gumagamit ng `tokio::sync::oneshot`, ang `rt_mpmc4_b100` ay sina-skip dahil hindi cloneable ang mpsc receiver; ang `async-channel`, `kanal` at `crossfire` ay walang native na four-way async select/multiplex, ang kanilang katumbas na line ay gumagamit ng tunay na nagpi-park na fair `select`, ang `rt_oneshot` ay hinihimok ng independent sending task habang nag-pa-park ang receiving end, ang oneshot ng `async-channel`/`kanal` ay ginagaya ang single handoff gamit ang `bounded(1)`.
 - `net`: loopback TCP, UDP at Unix domain scenario.
   - Scenario: 64B echo, 64-connection concurrent echo, 4KiB four-layer proxy, 64KiB pipe stream, connection setup rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (paghahambing ng hosted pooled receive at classic caller-buffer receive sa parehong loopback server), Unix domain echo at quad-core echo mesh.
@@ -85,16 +85,18 @@ Ang benchmark binary ay gumagamit ng `bench` compile tier: pini-pilit ng Cargo a
 
 Ang report file na itinakda ng `--out` ay nire-rewrite nang isang beses pagkatapos makumpleto ang bawat case; kapag ang isang case ay nag-hang, ang mga natapos na case ay pinapanatili pa rin sa file, at maaaring i-merge sa resulta ng rerun ayon sa category; normal na exit lamang ang nangangahulugang kumpleto ang buong round, at ang collector ay pa rin naghuhusga sa bisa ng resulta gamit ang exit code at registry fingerprint.
 
-One-click benchmark at document rendering (host list sa export array ng `~/.config/action/bench.js`):
+Isang-click na pagsusuri at pag-render ng dokumento (ang listahan ng mga host ay nasa export array sa `~/.config/action/bench.js`; kung nag-e-evaluate gamit ang `--local` lang, hindi na kailangan ang setup na iyan):
 
 ```sh
-./bench/bench/bench.js                 # lahat ng host
-./bench/bench/bench.js --local         # local host lamang
-./bench/bench/bench.js --host n1,sea   # tinukoy na host
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # lahat ng host
+./bench/bench/bench.js --local                # local lang (default ang hostname)
+./bench/bench/bench.js --local c1             # local lang na cache na may pangalang c1 (o --local --name c1)
+./bench/bench/bench.js --host n1,sea          # i-re-run lang ang tinukoy na host at ipagsama ang existing cache ng ibang host
+./bench/bench/bench.js --local c1 --offline   # ang --offline ay pumupayag sa anumang mode, lumalaktaw sa S3 upload at napanatili ang existing SVG link
+./bench/bench/bench.js --render --offline     # i-render lang ang charts at dokumento base sa cache
 ```
 
-Bawat host ay indibidwal na tumatakbo: ang pagkabigo ng isang host ay hindi naaapektuhan ang iba pang host, at ang nagbigo ay hindi lalabas sa report gamit ang lumang resulta; pagkatapos ng rendering, nililista ng script ang mga dahilan ng pagkabigo at nag-a-exit gamit ang non-zero code.
+Bawat host ay mag-iisang nag-e-evaluate: ang pagkabigo ng isang host ay hindi nakaapekto sa ibang host, at ang nagbigo ay hindi ginagamit ang lumang resulta upang sagutin ang kasalukuyang report; ang partial update (`--local` / `--host`) ay default na napanatili ang existing cache ng ibang host at ipagsasama ang summary pagkatapos ng pag-render. Ang mga Linux host ay default na gumagamit ng native `glibc` (`unknown-linux-gnu`) sa pag-compile at pag-e-run ng benchmark, upang maiwasan ang epekto ng `musl` allocator sa throughput data. Kung may nagbigo na host, ang script ay lalistan ang dahilan ng pagkabigo pagkatapos ng pag-render at lumalabas gamit ang non-zero exit code.
 
 ## Process-level Evidence
 

@@ -1,12 +1,12 @@
-Mae hio_exec yn cwmpasu 8 senario gymharadwy, gyda chyflymiad cymedrig geometrig ×2.9.
+Mae hio_exec yn ymdrin â 8 scenario cyferbyniadol, gyda chyfartalog geometrig cyflymiad ×3.
 
-![Cyflymiad cymedrig geometrig hio_exec o gymharu â phob cystadleuydd](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![Cyfartalog geometrig cyflymiad hio_exec yn gymharol â ph gystadlebydd](https://x-0.kdns.fr/dkT9MI-N21vKoNtmvxCsvjJFyYcADCQz4gMXrpiWfiw)
 
 | Cystadleuydd | Nifer y senarios | Cyflymiad cymedrig geometrig |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
 | smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > Mae mwy na 1 yn dynodi bod hio'n gyflymach.

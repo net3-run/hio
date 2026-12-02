@@ -1,6 +1,6 @@
 hio_buf 7 قابلِ موازنہ منظرِ عمل پر محیط ہے، جیومیٹرک اوسط اسپیڈ اپ ×1.4۔
 
-![hio_buf کے مقابلہ کاروں کے حوالے سے جیومیٹرک اوسط اسپیڈ اپ](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf کا ہر مقابلے کے مقابلے میں جیومیٹریک اوسط سپیڈ اپ](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | مقابلہ کار | منظرِ عمل کی تعداد | جیومیٹرک اوسط اسپیڈ اپ |
 | --- | ---: | ---: |

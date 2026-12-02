@@ -1,6 +1,6 @@
 hio_buf 涵蓋 7 個可對比場景，幾何平均加速比 ×1.4。
 
-![hio_buf 相對各競品的幾何平均加速比](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf 相對各競品的幾何平均加速比](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | 競品 | 場景數 | 幾何平均加速比 |
 | --- | ---: | ---: |

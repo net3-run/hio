@@ -48,7 +48,7 @@ NAPI er samkvæmt sjálfgefinu óvirkt, og berst sig bara á samanburðarlinnur;
   - Kvefjufylki: Þolun 1, takmarkað 100, ótakmarkað, með `spsc`, `mpsc` (1/2/4/8/16 framleiðendur) og `mpmc` (2/4/8/16 samhverf útbreiðsla), auk `select` (skrun/slembileg/skævarðaður), vægisvæddur margleiðumagn (`multiplex`), bíðuhópar og óbeint `oneshot`.
   - Keppendur: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` allir tengdir. Framleiðandi/neytandi í kvefjuhlaðum eru fastir í ferilslíðandi vinnuhóp, aðeini verkefni sendast innan hlaðar.
   - Óbeintgildandi fylki `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, auk þolun 1 stöðunarlinnur `rt_spsc_park`, `rt_mpsc4_park` og ósamhverf sjálfstákvaðnar samanburðarlinnur `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (framkvæmdarnafn `hio-chan-asym`), streymissamhliða SC samanburðarlinnur `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (framkvæmdarnafn `hio-chan-sc`).
-  - Hliðavalsregla: Við skilbæi 1 notar `bounded_async` sjálfgefið samhverfa SC, `_asym`-samtölun á stöðvóðri línu þvingar hina hliðina; `./tool/benchGuard.js` setur regresjónsmörk með miðgildishlutfalli tveggja hópa. `rt_select4_typed_rr` og `rt_select4_rr` hafa söma samskiptaaðferð og sömu stillingir, skipta aðeins útskiljara út fyrir `TypedSelect` (samsíða skel af `Select`), til að staðreyna að skel innleiði ekki aukinn kostnað; `rt_*_local_b100` notar `!Send` staðbundna enda, skráðir eingöngu á einþráðan `HioCore`.
+  - Valreglur: þegar geta `<= 256` fer `bounded_async` sjálfgefin í samhverfa SC, og `_asym` á stöðvunarlínum þvingar hinn megin; `./tool/benchGuard.js` setur regressíþröskuld með miðgildishlutfalli tveggja hópa. `rt_select4_typed_rr` og `rt_select4_rr` eiga sömu sáttmála og sömu stillingar, en skipta aðeins úr veldunni í `TypedSelect` (sömu gerðarskel og `Select`) til að staðfesta að gerðarskelin leiði ekki til viðbótarafli; `rt_*_local_b100` notar `!Send` staðbundna endapunkta og er skráð einungis í eintræðis `HioCore`.
   - Keppendur staðall: `hio_chan` óbeint endapunktar keyra á `hio_exec`, `select` með `SelectMode::Rr`, `multiplex` með fjórum sjálfstæðum hringjum `Multiplex`, `oneshot` með upprunalegri framkvæmd; spsc/mpsc í `tokio` með `tokio::sync::mpsc`, `rt_select4_rr` og `rt_multiplex4` eru aðeini `tokio::select!` á fjórum sjálfstæðum gáttum með skiptan upphafspunkt (afhelgunaröryggi, engin skilaboð tapa), `rt_oneshot` með `tokio::sync::oneshot`, `rt_mpmc4_b100` sleppt vegna þess að mpsc móttökuaðilinn er ekki hægt að klóna; `async-channel`, `kanal` og `crossfire` hafa ekki upprunalegan fjórfallan óbeint select/multiplex, samsvarandi línur nota raunverulega áhaldandi jafnræðis `select`, `rt_oneshot` aðferð með sjálfstæðu sendiverkefni sem skynjar móttökuaðilann að bíða, `async-channel`/`kanal` oneshot með `bounded(1)` til að hlyða eittskiptis handtökun.
 - `net`: Loopback TCP, UDP og Unix svæði atburðir.
   - Atburðir: 64B spegling, 64 tengingar samfelld spegling, 4KiB fjórða stigs forritun, 64KiB leiðstreymi, tengjasettunarhraði, UDP pongspeil, 64 pakka UDP heildsölur, `net/udp_managed_64` (stýrð safnmóttöka og klassísk móttaka með kallandabúferi á sama loopback þjónustunni), Unix svæði spegling og fjögurra kjarna speglingsnet.
@@ -85,16 +85,18 @@ Spársetningarforrit notar `bench` kompílun: Cargo leggur `panic = "unwind"` fy
 
 Skýrsluskrá sem `--out` tilgreinir er endurrituð eftir hvert lokið próf; ef eitt próf frekar er lokið próf í skránni, og hægt að sameina með áflokkum endurkeyrslu; aðeini venjuleg úttaka sýnir að allur hluti var kláruð, safnari metur hliðstæði með úttökakóða og skráningarfingraförst.
 
-Eittsmella spársetning og skjaleiðni (vélaskrá í `~/.config/action/bench.js` útlistaðri raðfærslu):
+Einklikkað eiginleikaprófun og skjalbirting (vélalistinn finnst í útgreindri fylgju í `~/.config/action/bench.js`; þegar keyrt er `--local` eitt sinn þarf ekki þessa skráningu):
 
 ```sh
-./bench/bench/bench.js                 # Allar vélar
-./bench/bench/bench.js --local         # Aðeini heimavél
-./bench/bench/bench.js --host n1,sea   # Tilgreindar vélar
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # allar vélar
+./bench/bench/bench.js --local                # uppfærir aðeins staðbundna véla (sjálfgefin hostname)
+./bench/bench/bench.js --local c1             # uppfærir aðeini staðbundna möppuna c1 (eða --local --name c1)
+./bench/bench/bench.js --host n1,sea          # keyrir aftur aðeins tilgreindar vélar og sameinar möppur annarra véla
+./bench/bench/bench.js --local c1 --offline   # --offline má nota með öllum hætti, sleppir S3 upphleðslu og geymir núverandi SVG tengla
+./bench/bench/bench.js --render --offline     # endurberir aðeins töflur og skjöl út frá möppum
 ```
 
-Hver hósti keyrir sjálfstæðis: miskyra á einum hefur ekki áhrif á hina, hóstarnir sem falla niður birtast ekki í skýrslunni með gömlum niðurstöðum; forritið listar ástæðurnar fyrir miskyrum eftir að skýrsla er útskrifuð og lokar með ónúllgildi.
+Hver véll keyrir sjálfstætt: ef ein mistekist hefur það engin áhrif á hinna véla, og vélin sem mistekist skrapar ekki núverandi skýrslu með gömlum niðurstöðum; staðbundnar uppfærslur (`--local` / `--host`) geyma sjálfgefin möppur annarra véla og sameina talsamtal eftir að birting er lokið. Linux vélar nota sjálfgefin upprunalega `glibc` (`unknown-linux-gnu`) til að koma í framkvæmd og keyra mælingar, til að forðast að `musl` höfuðsniðill hafi áhrif á dreifslunúmer. Ef einhver véll mistekist, listar skriptið ástæðurnar eftir birtingu og hættir með ójafnræðisgildi.
 
 ## Prógrammstigs sögn
 

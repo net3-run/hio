@@ -1,14 +1,14 @@
-Mae hio_chan yn cwmpasu 36 senario cymharadwy, gyfradd gyflymi cymedr geometrig ×0.8.
+hio_chan yn amgylchynnu 36 sceniwr cyfatebol, cymhareb cyflymiad cyfartaledd geometrig ×1.
 
-![Cyfradd gyflymi cymedr geometrig hio_chan o gymharu â'r rhwywneudion](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![cymhareb cyflymiad cyfartaledd geometrig hio_chan o gymharu â phob cystadleuydd](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | Rhydwneud | Nifer y senarios | Cyfradd gyflymi cymedr geometrig |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > Mae gwerth yn fwy na 1 yn golygu bod hio yn gynt.

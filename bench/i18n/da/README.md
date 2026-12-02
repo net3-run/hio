@@ -48,7 +48,7 @@ NAPI er slået fra som standard, og selv en eksplicit profil gælder kun for kon
   - Den blokerende matrix: kapacitet 1, begrænset til 100 og ubegrænset, med dækning af `spsc`, `mpsc` (1/2/4/8/16 producenter) og `mpmc` (2/4/8/16 symmetrisk fan-out) samt `select` (round-robin/tilfældig/bias), vægtet multiplexing (`multiplex`), afventningsgruppe og asynkron `oneshot`.
   - Konkurrenter: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal` og `async-channel`; `hio_chan` er fuldt integreret. Producenterne/forbrugerne i de blokerende batches ligger i processens permanente arbejdspulje, og der sendes kun opgaver inden for batchen.
   - Den asynkrone matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100` samt parkeringsrækkerne med kapacitet 1, `rt_spsc_park` og `rt_mpsc4_park`, de tvungne asymmetriske kontrolrækker `rt_spsc_park_asym` og `rt_mpsc4_park_asym` (implementeringsnavn `hio-chan-asym`) og de SC-tvungne kontrolrækker for gennemløbsrækkerne, `rt_spsc_b100_sc` og `rt_mpsc4_b100_sc` (implementeringsnavn `hio-chan-sc`).
-  - Sidevalgsregler: ved kapacitet 1 bruger `bounded_async` som standard symmetrisk SC; standstillrøkkens `_asym`-kontroll tvinger den anden side. `./tool/benchGuard.js` bruger medianforhold fra to grupper som regressionsgrænser. `rt_select4_typed_rr` og `rt_select4_rr` bruger samme protokoll og parametre og udskifter kun selektoren med `TypedSelect` (type-skallet for `Select`), for at bekræfte at type-skallet ikke introducerer ekstra overhead. `rt_*_local_b100` bruger `!Send`-lokale endpoints og registreres kun på single-threadet `HioCore`.
+  - Sidevalgsregler: Ved kapacitet `<= 256` bruger `bounded_async` som udgangspunkt symmetrisk SC, og `_asym`-sammenligningen på parkerede linjer tvinger den modsatte side; `./tool/benchGuard.js` bruger to gruppers medianforhold til at fastsætte regressionstærsklen. `rt_select4_typed_rr` og `rt_select4_rr` deler protokol og parametre og erstatter kun selektoren med `TypedSelect` (en typehülle af samme type som `Select`), for at bekræfte at typehüllen ikke medfører ekstra overhead; `rt_*_local_b100` bruger `!Send`-lokale endepunkter og registreres kun på singlethreadet `HioCore`.
   - Sammenligningsgrundlag for konkurrenterne: De asynkrone endepunkter i `hio_chan` kører på `hio_exec`, `select` bruger `SelectMode::Rr`, `multiplex` bruger `Multiplex` med fire uafhængige ringe, og `oneshot` bruger den native implementering. `tokio` bruger `tokio::sync::mpsc` til spsc/mpsc. Både `rt_select4_rr` og `rt_multiplex4` bruger `tokio::select!` på fire uafhængige channels med roterende startpunkt (annulleringssikkert og uden tab af meddelelser), `rt_oneshot` bruger `tokio::sync::oneshot`, og `rt_mpmc4_b100` springes over, fordi mpsc-modtagerenden ikke kan klones. `async-channel`, `kanal` og `crossfire` har ingen native firevejs asynkron select/multiplex, så de tilsvarende rækker bruger en fair `select`, der reelt suspenderer. I `rt_oneshot` får en selvstændig sendeopgave modtagerenden til at suspendere, og oneshot i `async-channel`/`kanal` bruger `bounded(1)` til at simulere en enkelt overdragelse.
 - `net`: scenarier med loopback-TCP, UDP og Unix-domæner.
   - Scenarier: 64B-ekko, samtidigt ekko over 64 forbindelser, 4KiB lag-4-proxy, 64KiB-pipeline-strøm, hastighed for forbindelsesoprettelse, UDP-pingpong, UDP-batch med 64 pakker, `net/udp_managed_64` (på samme loopback-server: sammenligning mellem administreret, poolbaseret pakke modtagelse og klassisk modtagelse med kalderens buffer), Unix-domæne-ekko og et ekko-mesh med fire kerner.
@@ -85,16 +85,18 @@ Benchmark-binærfilen bruger kompileringsprofilen `bench`: Cargo håndhæver `pa
 
 Rapportfilen angivet med `--out` skrives om efter hvert afsluttet testcase. Hvis et enkelt testcase går i stå, bevares de afsluttede testcases stadig i filen og kan sammenlægges med resultater fra genkørsler efter kategori. Kun en normal afslutning betyder, at hele runden er fuldført; indsamleren afgør stadig ud fra exitkoden og registrets fingeraftryk, om resultatet kan bruges.
 
-Evaluering og dokumentgengivelse med ét klik (værtslisten findes i det eksporterede array i `~/.config/action/bench.js`):
+Ét-klik-evaluering og dokumentgengivelse (værtelisten findes i den eksporterede array i `~/.config/action/bench.js`; ved enkeltkørsel med `--local` er konfigurationen ikke nødvendig):
 
 ```sh
-./bench/bench/bench.js                 # Alle værter
-./bench/bench/bench.js --local         # Kun lokal
-./bench/bench/bench.js --host n1,sea   # Angivne værter
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # alle værter
+./bench/bench/bench.js --local                # kun opdater lokal vært (henter hostname som udgangspunkt)
+./bench/bench/bench.js --local c1             # kun opdater lokal cache for c1 (eller --local --name c1)
+./bench/bench/bench.js --host n1,sea          # kun genkør angivne værter og slå de øvrige værteres eksisterende cache sammen
+./bench/bench/bench.js --local c1 --offline   # --offline kan kombineres med enhver tilstand, springer S3-upload over og bevarer eksisterende SVG-links
+./bench/bench/bench.js --render --offline     # gengiv kun grafik og dokumenter ud fra cache
 ```
 
-Værterne kører uafhængigt af hinanden: Hvis én fejler, påvirker det ikke de øvrige værter, og værter, der fejler, vises ikke i rapporten med gamle resultater. Når renderingen er afsluttet, viser scriptet fejlårsagerne og afslutter med en afslutningskode forskellig fra nul.
+Hver vært kører uafhængigt: Hvis en vært fejler, påvirkes de øvrige ikke, og en fejlet vært dækker ikke den aktuelle rapport med gamle resultater; delvis opdatering (`--local` / `--host`) bevarer som udgangspunkt de øvrige værteres eksisterende cache og slår dem sammen, når gengivelsen er færdig. Linux-værter bruger som udgangspunkt den native `glibc` (`unknown-linux-gnu`) til at kompilere og køre evalueringen, for at undgå at `musl`-allocatoren påvirker gennemsatsdata. Hvis der er fejlede værter, lister skriptet fejlårsagerne efter gengivelsen er færdig og afslutter med en ikke-nul exitkode.
 
 ## Procesniveau bevis
 

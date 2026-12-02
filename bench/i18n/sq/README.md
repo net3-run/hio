@@ -48,7 +48,7 @@ NAPI është e çaktivizuar si parazgjedhje, tregjet e eksplicita veprimsohen ve
   - Matrica bllokuese: kapacitet 1, e kufizuar 100, pa kufi, që mbulon `spsc`, `mpsc` (1/2/4/8/16 prodhues) dhe `mpmc` (2/4/8/16 shpërndarje simetrike), si dhe `select` (pyllim/rastësor/parapërqasjes), multiplexim me peshë (`multiplex`), grupe pritjeje dhe `oneshot` asinkrone.
   - Konkurrentët: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` të gjithë të lidhur. Prodhent/konsumues të shpartave bllokuese qëndrojnë në pool-in e punës në nivel procesi, brenda shpartave vetëm dorëzohen detyra.
   - Matrica asinkrone `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, si dhe rreshtat e stacionimit me kapacitet 1 `rt_spsc_park`, `rt_mpsc4_park` dhe rreshtat e kontrollit me asimetri të detyruar `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (emri i implementimit `hio-chan-asym`), kontrollet me SC të detyruar për rreshtat e fluksit `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (emri i implementimit `hio-chan-sc`).
-  - Rregulli i zgjedhjes së anës: me kapacitet 1, `bounded_async` përdor si parazgjedhje SC-në simetrike, ndërsa kontrolli `_asym` i rreshtit të fiksuar detyron anën tjetër; `./tool/benchGuard.js` përdor raportin e medianave të dy grupeve për të caktuar pragun e regresionit. `rt_select4_typed_rr` dhe `rt_select4_rr` kanë të njëjtin protokoll dhe të njëjtat parametra; ndryshon vetëm selektori, që zëvendësohet me `TypedSelect` (një mbështjellës tipi me të njëjtën strukturë si `Select`), për të konfirmuar se mbështjellësi i tipit nuk shkakton kosto shtesë; `rt_*_local_b100` përdor pika fundore lokale `!Send` dhe regjistrohet vetëm në `HioCore` me një rrjedhë.
+  - Rregullat e zgjedhjes së anës: kur kapaciteti është `<= 256`, `bounded_async` si parazgjedhje ndjek SC simetrike; rreshti i palodhur `_asym` detyron anën tjetër; `./tool/benchGuard.js` përdor raportin median të dy grupeve për të vendosur pragun e regresionit. `rt_select4_typed_rr` dhe `rt_select4_rr` kanë të njëjtën protokoll dhe parametra, vetëm se zëvendësojnë selektorin me `TypedSelect` (qarkun tipologjik të njëjtë me `Select`), për të konfirmuar se qarku tipologjik nuk sjell shpenzim shtesë; `rt_*_local_b100` përdor pika lokale `!Send`, të regjistruara vetëm në `HioCore` një-threads.
   - Kriteria e konkurrentëve: përfundimet asinkrone të `hio_chan` ekzekutohen mbi `hio_exec`, `select` përdor `SelectMode::Rr`, `multiplex` përdor `Multiplex` me katër uniza të pavarura, `oneshot` përdor implementim natyror; spsc/mpsc të `tokio` përdorin `tokio::sync::mpsc`, `rt_select4_rr` dhe `rt_multiplex4` janë të dyja `tokio::select!` me pikë fillimi rrotulluese mbi katër kanale të pavarura (të sigurta kundër anulimit, pa humbje mesazhesh), `rt_oneshot` përdor `tokio::sync::oneshot`, `rt_mpmc4_b100` anashkaton sepse pritari i mpsc nuk është i kopjueshëm; `async-channel`, `kanal` dhe `crossfire` s'kanë select/multiplex natyror katër-rrugë asinkron, rreshtat korresponduese përdorin `select` të drejtë me varje reale, `rt_oneshot` drejtohet nga një detyrë dërgimi e pavarur me pritar të varur, oneshot i `async-channel`/`kanal` simulohet me `bounded(1)` për dorëzim të vetëm.
 - `net`: skena me loopback TCP, UDP dhe domain Unix.
   - Skenat: eko 64B, eko paralel me 64 koneksione, proxy katër-shtresash 4KiB, rrjedhë pipe 64KiB, shpejtësia e krijimit të koneksione, ping-pong UDP, bllok 64 paketa UDP, `net/udp_managed_64` (krahasim mes marrjes së paketeve të menaxhuar me pooling dhe marrjes klasike me bufer të thirrësit, në të njëjtin server loopback), eko domain Unix dhe rrjet eko me katër thella.
@@ -85,16 +85,18 @@ Binari i vlerësimit përdor arkën e kompilimit `bench`: Cargo e detyron `panic
 
 Skeda e raportit e caktuar me `--out` rishkruhet çdo herë që plotësohet një rast, kur një rast i vetëm ngelet, rastet e kryera mbeten në skedë dhe mund të bashkohen me rezultatat e përsëritjes sipas kategorisë; vetëm dalja normale përfaqëson ciklin e plotë, mbledhësi vazhdon të vendosë nëse rezultatet janë të përdorshme me kodin e daljes dhe gjyshtën e registrat.
 
-Vlerësim me një klikim dhe renderim dokumenti (lista e pritësve është në matricën e eksportuar të `~/.config/action/bench.js`):
+Evaluim me një klikim dhe renderim i dokumenteve (lista e host-eve është në array-in e eksportuar në `~/.config/action/bench.js`; kur ekzekutohet vetëm `--local`, kjo konfigurim nuk kërkohet):
 
 ```sh
-./bench/bench/bench.js                 # të gjitha pritësit
-./bench/bench/bench.js --local         # vetëm në vend
-./bench/bench/bench.js --host n1,sea   # pritës i caktuar
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # të gjithë host-eve
+./bench/bench/bench.js --local                # përditëson vetëm host-in lokal (merr hostname-in si parazgjedhje)
+./bench/bench/bench.js --local c1             # përditëson vetëm keshin lokalin me emrin c1 (ose --local --name c1)
+./bench/bench/bench.js --host n1,sea          # riekzekton vetëm host-et e përcaktuara dhe bashkon keshin ekzistues të host-eve të tjerë
+./bench/bench/bench.js --local c1 --offline   # --offline mund të përdoret me çdo modalitet, kërcej ngjitjen në S3 dhe ruaj lidhjet ekzistuese SVG
+./bench/bench/bench.js --render --offline     # rishfaq grafikët dhe dokumentet bazuar vetëm te keshi
 ```
 
-Çdo pritës ekzekutohet pavarësisht: dështimi i njërit nuk ndikon pritësit e tjerë, pritësi i dështuar nuk shfaqet në raport me rezultate të vjetra; skripta liston arsyet e dështimit pas përfundimit të shfaqjes dhe del me kod të ndryshëm nga zero.
+Çdo host ekzekton pavarësisht: dështimi i njërit nuk ndikon host-et e tjerë, host-i i dështuar nuk i mbulon raportin aktual me rezultate të vjetra; përditësimi lokal (`--local` / `--host`) si parazgjedhje mban keshin ekzistues të host-eve të tjerë dhe i bashkon përmbledhjen pas përfundimit të renderimit. Host-et Linux si parazgjedhje përdorin `glibc` natyreshëm (`unknown-linux-gnu`) për kompilim dhe ekzekutim të evaluimeve, duke shmangur ndikimin e allocator-it `musl` te të dhënat e rrjedhjes. Nëse ekziston host i dështuar, skripti pas renderimit liston arsyet e dështimit dhe del me kod jo-zero.
 
 ## Prova proces-shkallë
 

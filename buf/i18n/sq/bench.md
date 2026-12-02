@@ -1,6 +1,6 @@
 hio_buf mbulon 7 skenare të krahasueshme, me raport mesatar gjeometrik të shpejtësim ×1.4.
 
-![Raporti mesatar gjeometrik i shpejtësim i hio_buf në krahasim me konkurentët](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf nxitja mesatare gjeometrike në krahasim me konkurentët](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Konkurent | Numri i skenareve | Raporti mesatar gjeometrik i shpejtësim |
 | --- | ---: | ---: |

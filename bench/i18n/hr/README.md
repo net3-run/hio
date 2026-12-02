@@ -48,7 +48,7 @@ NAPI je prema zadanim postavkama isključen, a eksplicitni profil djeluje samo n
   - Blokirajuća matrica: kapacitet 1, ograničen na 100 i neograničen, pokriva `spsc`, `mpsc` (1/2/4/8/16 proizvođača) i `mpmc` (2/4/8/16 simetrični fan-out), uz `select` (polling/slučajno/pristrano), ponderirani multipleks (`multiplex`), wait group i asinkroni `oneshot`.
   - Konkurentska rješenja: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; svi su povezani s `hio_chan`. Proizvođači/potrošači u blokirajućim serijama trajno borave u procesnom radnom poolu, a unutar serije samo predaju zadatke.
   - Asinkrona matrica `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, te parking retci s kapacitetom 1 `rt_spsc_park` i `rt_mpsc4_park` te kontrolni retci s prisilnom asimetrijom `rt_spsc_park_asym` i `rt_mpsc4_park_asym` (naziv implementacije `hio-chan-asym`), kao i kontrolni retci s prisilnim SC-om u throughput redcima `rt_spsc_b100_sc` i `rt_mpsc4_b100_sc` (naziv implementacije `hio-chan-sc`).
-  - Pravila odabira strane: kada je kapacitet 1, `bounded_async` zadano koristi simetrični SC; zadržana vrsta s `_asym` kontrolom prisilno prebacuje na drugu stranu; `./tool/benchGuard.js` koristi omjere medijana dviju skupina za postavljanje praga regresije. `rt_select4_typed_rr` i `rt_select4_rr` koriste isti protokol i iste parametre, s jedinom razlikom u zamjeni selektora s `TypedSelect` (omotač tipa istog oblika kao `Select`), radi potvrde da omotač tipa ne uvodi dodatni trošak; `rt_*_local_b100` koristi lokalne krajnje točke `!Send`, registrirane isključivo na jednoniti `HioCore`.
+  - Pravila odabira strane: pri kapacitetu `<= 256`, `bounded_async` zadano koristi simetrično SC; za stacionarne redove usporedba `_asym` primorava na drugu stranu; `./tool/benchGuard.js` postavlja prag regresije pomoću medijana dva skupa omjera. `rt_select4_typed_rr` i `rt_select4_rr` koriste isti protokol i iste parametre, jedina promjena je zamjena selektora s `TypedSelect`om (jednolična typeska ovojnica od `Select`a), radi potvrde da typeska ovojnica ne uvodi dodatni trošak; `rt_*_local_b100` koristi lokalne `!Send` krajnje točke, registrirane samo na jednoj niti `HioCore`.
   - Konkurentski pristup: `hio_chan` asinkroni endpointi rade na `hio_exec`; `select` koristi `SelectMode::Rr`; `multiplex` koristi `Multiplex` s četiri neovisna ringa; `oneshot` koristi izvornu implementaciju. `tokio` spsc/mpsc koristi `tokio::sync::mpsc`; `rt_select4_rr` i `rt_multiplex4` su `tokio::select!` s izmjenjujućom početnom točkom na četiri neovisna kanala (cancel-safe, bez gubljenja poruka); `rt_oneshot` koristi `tokio::sync::oneshot`; `rt_mpmc4_b100` se preskače jer se mpsc prijemna strana ne može klonirati. `async-channel`, `kanal` i `crossfire` nemaju izvorni četverosmjerni asinkroni select/multiplex, pa njihovi odgovarajući retci koriste stvarno suspendirajući pravični `select`; `rt_oneshot` pokreće zasebni zadatak pošiljatelja koji suspendira prijemnu stranu, a oneshot kod `async-channel`/`kanal` simulira se s `bounded(1)` za jedno predavanje.
 - `net`: loopback TCP, UDP i Unix domain scenariji.
   - Scenariji: 64B echo, 64 paralelne echo veze, 4KiB L4 proxy, 64KiB pipe stream, brzina uspostave veza, UDP ping-pong, UDP batch od 64 paketa, `net/udp_managed_64` (usporedba upravljanog pooliranog primanja i klasičnog primanja u buffer pozivatelja na istom loopback serveru), Unix domain echo i echo mreža na četiri jezgre.
@@ -85,16 +85,18 @@ Benchmark binary koristi `bench` build profil: Cargo za bench cilj prisilno post
 
 Datoteka izvještaja navedena s `--out` ponovno se piše nakon svakog dovršenog test slučaja; ako se jedan test slučaj zablokira, dovršeni slučajevi ostaju u datoteci i mogu se spojiti s rezultatima ponovnog pokretanja po kategorijama. Samo normalan izlaz znači da je cijeli ciklus potpun, a prikupljač i dalje na temelju exit kôda i fingerprinta registra određuje jesu li rezultati upotrebljivi.
 
-Benchmark i renderiranje dokumentacije jednim potezom (popis hosti nalazi se u izvezenom polju datoteke `~/.config/action/bench.js`):
+Jednim klikom – evaluacija i renderiranje dokumentacije (popis hostova u izvoženom polu u `~/.config/action/bench.js`; pri samostalnom pokretanju s `--local` ta konfiguracija nije potrebna):
 
 ```sh
-./bench/bench/bench.js                 # svi hostovi
-./bench/bench/bench.js --local         # samo lokalni
-./bench/bench/bench.js --host n1,sea   # specificirani hostovi
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # svi hostovi
+./bench/bench/bench.js --local                # samo ažuriranje lokalnog (zadano uzima hostname)
+./bench/bench/bench.js --local c1             # samo ažuriranje lokalne keš memorije s nazivom c1 (ili --local --name c1)
+./bench/bench/bench.js --host n1,sea          # samo ponovno pokretanje navedenih hostova i spajanje postojećih keš memorija ostalih hostova
+./bench/bench/bench.js --local c1 --offline   # --offline može se kombinirati s bilo kojim režimom, preskače S3 upload i zadržava postojeće SVG poveznice
+./bench/bench/bench.js --render --offline     # samo ponovno renderiranje grafikona i dokumentacije iz keš memorije
 ```
 
-Svaki host pokreće se neovisno: kvar na jednom ne utječe na ostale, a host s kvarom ne pojavljuje se s zastarjelim rezultatima u izvještaju. Skripta nakon završetka renderiranja izlistava razloge kvarova i izlazi s nenultim kodom.
+Svaki host radi neovisno: neuspjeh jednog ne utječe na ostale hostove, neuspješan host ne prekriva trenutni izvještaj starim rezultatima; lokalna ažuriranja (`--local` / `--host`) zadano zadržavaju postojeću keš memoriju ostalih hostova i nakon renderiranja spajaju sažetak. Hostovi s Linuxom zadano koriste nativni `glibc` (`unknown-linux-gnu`) za kompilaciju i pokretanje evaluacija, izbjegavajući utjecaj `musl` alokatora na podatke o propusnosti. Ako postoji neuspješan host, skripta nakon renderiranja izlistava razloge neuspjeha i izlazi s nenultim kodom.
 
 ## Procesna dokaza
 

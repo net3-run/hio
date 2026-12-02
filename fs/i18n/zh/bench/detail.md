@@ -66,14 +66,14 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 26,787.7 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 59,507.8 | - | - | - |
-| fs/direct_rand_write_4k | hio | 164,079.8 | - | - | - |
-| fs/open_close | hio | 1,549.5 | std | 1,430.7 | 0.9 |
-| fs/rand_read_4k | hio | 868.7 | std | 809.3 | 0.9 |
-| fs/seq_read_1m | hio | 16,443,856 | tokio | 16,133,900 | 1 |
-| fs/seq_write_1m | hio | 44,205,207 | std | 45,690,374 | 1 |
-| fs/writev_batch | hio | 6,489.7 | std | 6,007.2 | 0.9 |
+| fs/direct_rand_4k | hio | 65,549 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 231,586.9 | - | - | - |
+| fs/direct_rand_write_4k | hio | 181,167.2 | - | - | - |
+| fs/open_close | hio | 1,660.6 | std | 1,385.4 | 0.8 |
+| fs/rand_read_4k | hio | 827.1 | std | 893.2 | 1.1 |
+| fs/seq_read_1m | hio | 17,432,426 | std | 17,399,524 | 1 |
+| fs/seq_write_1m | hio | 52,523,834 | std | 44,808,188 | 0.9 |
+| fs/writev_batch | hio | 7,127.5 | std | 6,520.6 | 0.9 |
 
 ### Linux aarch64
 
@@ -164,11 +164,11 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 257,981.2 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 1,917,228.9 | - | - | - |
-| fs/direct_rand_write_4k | hio | 439,123.8 | - | - | - |
-| fs/open_close | hio | 231,199.6 | std | 139,012 | 0.6 |
-| fs/rand_read_4k | hio | 52,068.1 | std | 30,595.1 | 0.6 |
-| fs/seq_read_1m | hio | 52,874,200 | std | 42,793,600 | 0.8 |
-| fs/seq_write_1m | hio | 110,776,300 | smol | 94,230,000 | 0.9 |
-| fs/writev_batch | hio | 213,441.7 | std | 754,782.8 | 3.5 |
+| fs/direct_rand_4k | hio | 259,455 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 1,955,405.6 | - | - | - |
+| fs/direct_rand_write_4k | hio | 404,575.6 | - | - | - |
+| fs/open_close | hio | 170,574.8 | std | 142,481.8 | 0.8 |
+| fs/rand_read_4k | hio | 53,740.3 | std | 33,274.1 | 0.6 |
+| fs/seq_read_1m | hio | 48,492,900 | std | 46,384,000 | 1 |
+| fs/seq_write_1m | hio | 89,883,500 | compio | 88,527,400 | 1 |
+| fs/writev_batch | hio | 216,745.3 | std | 436,050.8 | 2 |

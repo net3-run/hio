@@ -1,6 +1,6 @@
 O hio_buf cobre 7 cenários comparáveis, com aceleração média geométrica de ×1,4.
 
-![Aceleração média geométrica do hio_buf em relação a cada concorrente](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf – fator de aceleração média geométrica em relação a cada concorrente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Concorrente | Nº de cenários | Aceleração média geométrica |
 | --- | ---: | ---: |

@@ -1,6 +1,6 @@
 Mae hio_buf yn cwmpasu 7 senario cyferbynnol, gyda chyfartaledd geometrig cyflymu ×1.4.
 
-![Cyfartaledd geometrig cyflymu hio_buf o gymharu â phob gwrthwynebol](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Cyfernod cyflymiad cyfartalog geometrig hio_buf yn gyferbyniol â'r cystadlwyr](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Gwrthwynebol | Nifer senarios | Cyfartaledd geometrig cyflymu |
 | --- | ---: | ---: |

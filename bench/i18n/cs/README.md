@@ -48,7 +48,7 @@ NAPI je výchozí vypnuté, explicitní úroveň působí pouze na kontrolní ř
   - Blocking matice: kapacita 1, omezená 100, neomezená, pokrývá `spsc`, `mpsc` (1/2/4/8/16 producerů) a `mpmc` (2/4/8/16 symetrický fan-out), dále `select` (round-robin / náhodný / bias), vážený multiplex (`multiplex`), čekací skupina a asynchronní `oneshot`.
   - Konkurence: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` je plně napojeno. Produceri a konsuméti blocking dávek běží v trvalém process-level pracovním poolu, uvnitř dávky se jen dosouvají úlohy.
   - Asynchronní matice `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, dále parkované řádky s kapacitou 1 `rt_spsc_park`, `rt_mpsc4_park` a kontrolní řádky s vynucenou asymetrií `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementační název `hio-chan-asym`), throughput řádky s vynuceným SC `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementační název `hio-chan-sc`).
-  - Pravidlo pro výběr strany: při kapacitě 1 jde `bounded_async` ve výchozím nastavení po symetrické SC; parkovaný řádek s `_asym` jako kontrast nuceně přepíná na druhou stranu; `./tool/benchGuard.js` používá poměr mediánů ze dvou skupin k nastavení prahu regresce. `rt_select4_typed_rr` a `rt_select4_rr` sdílejí stejný protokol i parametry, jediná změna je výměna selektoru za `TypedSelect` (typová obalovka `Select` stejného tvaru), sloužící k potvrzení, že typová obalovka neintrodukuje další přetížení; `rt_*_local_b100` používá lokální konektory `!Send`, registrované pouze na jednovlákenném `HioCore`.
+  - Pravidla výběru strany: při kapacitě `<= 256` používá `bounded_async` výchozí symetrické SC, `_asym` srovnání u zastavených řádků vynutí druhou stranu; `./tool/benchGuard.js` nastaví regresní práh podle mediánového poměru dvou skupin. `rt_select4_typed_rr` a `rt_select4_rr` mají stejný protokol a stejné parametry, jedinou změnou je výměna selektoru za `TypedSelect` (typová skořápka stejného tvaru jako `Select`), čímž se ověřuje, že typová skořápka nepřináší dodatečné náklady; `rt_*_local_b100` používá lokální koncové body `!Send` a jsou registrovány pouze v jednovlákňovém `HioCore`.
   - Konkurenční metodika: asynchronní endpointy `hio_chan` běží na `hio_exec`, `select` používá `SelectMode::Rr`, `multiplex` používá `Multiplex` se čtyřmi nezávislými ringy, `oneshot` používá nativní implementaci; spsc/mpsc `tokio` používá `tokio::sync::mpsc`, `rt_select4_rr` i `rt_multiplex4` jsou `tokio::select!` s rotujícím startem na čtyřech nezávislých kanálech (cancel-safe, bez ztráty zpráv), `rt_oneshot` používá `tokio::sync::oneshot`, `rt_mpmc4_b100` se vynechává, protože mpsc receiver nelze klonovat; `async-channel`, `kanal` a `crossfire` nemají nativní čtyřcestný asynchronní select/multiplex, odpovídající řádky používají skutečně čekající fair `select`, `rt_oneshot` řídí nezávislá odesílací úloha čekajícího receiveru, oneshot `async-channel`/`kanal` simuluje jednorázový handover pomocí `bounded(1)`.
 - `net`: loopback TCP, UDP a Unix domain scénáře.
   - Scénáře: 64B echo, 64-souvislostní souběžné echo, 4KiB Layer-4 proxy, 64KiB pipeline stream, rychlost navazování spojení, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (srovnání managed pool receiver a klasického caller-buffer receiver na stejném loopback serveru), Unix domain echo a čtyřjádrová echo mřížka.
@@ -85,16 +85,18 @@ Bencmarkovací binárka používá `bench` kompilační profil: Cargo pro bench 
 
 Soubor reportu zadaný `--out` se přepíše po každém dokončeném testovacím příkladu, při zamrznutí jednoho příkladu zůstanou dokončené v souboru a sloučí se s výsledky přeběhu dle kategorie; jen běžný exit signalizuje kompletnost celého kola, kolektor stále posuzuje použitelnost podle exit kódu a otisku registru.
 
-Jeden-klik bencmarking i renderování dokumentace (seznam hostů v exportovaném poli `~/.config/action/bench.js`):
+Benchmarkování a renderování dokumentace na jedno kliknutí (seznam hostitelů je v exportovaném poli v `~/.config/action/bench.js`; při samostatném spuštění `--local` se tato konfigurace nepoužívá):
 
 ```sh
-./bench/bench/bench.js                 # všechny hostitele
-./bench/bench/bench.js --local         # jen lokal
-./bench/bench/bench.js --host n1,sea   # určené hostitele
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # Všichni hostitelé
+./bench/bench/bench.js --local                # Pouze aktualizace lokálního hostitele (výchozí: hostname)
+./bench/bench/bench.js --local c1             # Pouze aktualizace lokální mezipaměti c1 (nebo --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Pouze přespustit zadané hostitele a sloučit existující mezipaměti ostatních
+./bench/bench/bench.js --local c1 --offline   # --offline lze kombinovat s libovolným režimem, přeskočí nahrání na S3 a zachová existující odkazy na SVG
+./bench/bench/bench.js --render --offline     # Pouze přegenerovat grafy a dokumentaci z mezipaměti
 ```
 
-Každý host běží nezávisle: selhání jednoho neovlivní ostatní, selhalý host se v zprávě nezobrazí se starými výsledky; skript po dokončení vykreslení vypsá důvody selhání a skončí nenulovým kódem.
+Každý hostitel běží nezávisle: selhání jednoho neovlivní ostatní, selhavý hostitel nepřepíše aktuální zprávu starými výsledky; částečná aktualizace (`--local` / `--host`) ve výchozím nastavení zachová existující mezipaměti ostatních hostitelů a po dokončení renderování sloučí souhrn. Hostitelé Linux používají výchozí nativní `glibc` (`unknown-linux-gnu`) pro kompilaci a spuštění benchmarků, aby se předešlo vlivu alokátoru `musl` na data o propustnosti. Pokud se vyskytnou selhávající hostitelé, skript po dokončení renderování vypíše příčiny selhání a ukončí se nenulovým kódem.
 
 ## Procesní důkazy
 

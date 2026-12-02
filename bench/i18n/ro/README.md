@@ -48,7 +48,7 @@ NAPI este dezactivat implicit, iar treptele explicite se aplică doar pe rândur
   - Matricea blocantă: capacitate 1, bounded 100, ne-mărginită, acoperind `spsc`, `mpsc` (1/2/4/8/16 producători) și `mpmc` (2/4/8/16 fan-out simetric), plus `select` (rotativ / aleatoriu / favorizat), multi-rezervare ponderată (`multiplex`), grupuri de așteptare și `oneshot` asincron.
   - Concurenți: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` este integral integrat. Producătorii/consumatorii loturilor blocante rulează pe pool-ul de lucru de nivel proces, iar în lot se trimit doar sarcini.
   - Matricea asincronă `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, plus rândurile de așteptare cu capacitate 1 – `rt_spsc_park`, `rt_mpsc4_park` – și rândurile de control cu forțare asimetrică `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (nume de implementare `hio-chan-asym`), iar rândurile de debit cu forțare SC – `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (nume de implementare `hio-chan-sc`).
-  - Reguli de selecție a laturii: la capacitatea 1, `bounded_async` folosește implicit SC simetric; comparația `_asym` pe liniile de așteptare forțează latura opusă; `./tool/benchGuard.js` stabilește praguri de regresie pe baza rapoartelor mediane ale celor două grupe. `rt_select4_typed_rr` și `rt_select4_rr` au același protocol și aceiași parametri, înlocuindu-se doar selectorul cu `TypedSelect` (coajă de tip omologă a lui `Select`), pentru a confirma că coaja de tip nu introduce costuri suplimentare; `rt_*_local_b100` folosește endpoint-uri locale `!Send`, înregistrate exclusiv pe un fir unic de `HioCore`.
+  - Regula de selectare a laturii: când capacitatea este `<= 256`, `bounded_async` folosește implicit SC simetric; varianta de contrast `_asym` de pe linia parcată forțează cealaltă latură; `./tool/benchGuard.js` stabilește pragul de regresie pe baza raportului median al a două grupuri. `rt_select4_typed_rr` și `rt_select4_rr` folosesc același protocol și aceiași parametri, doar selectorul este înlocuit cu `TypedSelect` (coajă de tip identică a lui `Select`), pentru a confirma că coaja de tip nu introduce overhead suplimentar; `rt_*_local_b100` folosește puncte finale locale `!Send`, înregistrate exclusiv pe `HioCore` single-thread.
   - Alinierea concurenților: endpoint-urile asincrone `hio_chan` rulează pe `hio_exec`; `select` folosește `SelectMode::Rr`, `multiplex` folosește `Multiplex` cu patru inele independente, `oneshot` folosește implementarea nativă. La `tokio`, spsc/mpsc folosesc `tokio::sync::mpsc`; `rt_select4_rr` și `rt_multiplex4` sunt ambele `tokio::select!` pe patru canale independente cu rotația punctului de start (sigur la anulare, fără pierderea mesajelor); `rt_oneshot` folosește `tokio::sync::oneshot`; `rt_mpmc4_b100` este omis deoarece receptorul mpsc nu este clonabil. `async-channel`, `kanal` și `crossfire` nu au select/multiplex asincron nativ pe patru căi; rândurile lor corespunzătoare folosesc un `select` echitabil cu adevărat suspendat, `rt_oneshot` este condus de un task de trimitere independent care suspendă receptorul, iar oneshot-ul `async-channel`/`kanal` simulează o transmitere unică cu `bounded(1)`.
 - `net`: scenarii TCP loopback, UDP și Unix domain.
   - Scenarii: echo 64B, echo concurent cu 64 de conexiuni, proxy pe patru straturi 4KiB, flux de conductă 64KiB, rata de stabilire a conexiunilor, ping-pong UDP, batch UDP cu 64 de pachete, `net/udp_managed_64` (comparație între recepția pool-ului gestionat și recepția cu buffer clasic de client pe același server loopback), echo Unix domain și grilă de echo pe patru nuclee.
@@ -85,16 +85,18 @@ Binarul de evaluare folosește profilul de compilare `bench`: Cargo impune `pani
 
 Fișierul de raport specificat cu `--out` este rescris după fiecare caz de testă finalizat; dacă un caz de testă se blochează, cazurile deja finalizate rămân în fișier și pot fi fuzionate cu rezultatele de re-rulare pe categorii; doar ieșirea normală înseamnă runda completă – colectorul validează totuși fiabilitatea rezultatului pe baza codului de ieșire și amprentei registrului.
 
-Evaluare la un singur clic și randare a documentației (lista de gazde este în matricea exportată din `~/.config/action/bench.js`):
+Evaluare și randare a documentației cu un singur click (lista de gazde se află în matricea exportată din `~/.config/action/bench.js`; rularea `--local` nu necesită această configurație):
 
 ```sh
-./bench/bench/bench.js                 # toate gazdele
-./bench/bench/bench.js --local         # doar gazda locală
-./bench/bench/bench.js --host n1,sea   # gazde specificate
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # toate gazdele
+./bench/bench/bench.js --local                # actualizează doar mașina locală (implicit ia hostname-ul)
+./bench/bench/bench.js --local c1             # actualizează doar cache-ul local numit c1 (sau --local --name c1)
+./bench/bench/bench.js --host n1,sea          # repetează doar gazdele specificate și integrează cache-urile existente ale celorlalte gazde
+./bench/bench/bench.js --local c1 --offline   # --offline se combină cu orice mod, sare peste încărcarea în S3 și păstrează linkurile SVG existente
+./bench/bench/bench.js --render --offline     # randează din nou graficele și documentația pe baza cache-ului
 ```
 
-Fiecare gazdă rulează independent: eșecul unei gazde nu afectează pe celelalte, gazdele eșuate nu apar în raport cu rezultate vechi; scriptul listează cauzele eșecurilor după finalizarea renderizării și iese cu cod nenul.
+Fiecare gazdă rulează independent: eșecul uneia nu afectează celelalte gazde, iar gazda eșuată nu suprascrie raportul curent cu rezultate vechi; actualizările parțiale (`--local` / `--host`) păstrează implicit cache-urile existente ale celorlalte gazde și le integrează în sumarul final după finalizarea randării. Gazdele Linux folosesc implicit compilarea și rularea evaluării cu `glibc` nativ (`unknown-linux-gnu`), pentru a evita impactul alocatorului `musl` asupra datelor de throughput. Dacă există gazde eșuate, scriptul listează motivele eșecului după finalizarea randării și iese cu un cod diferit de zero.
 
 ## Dovezi la nivel de proces
 

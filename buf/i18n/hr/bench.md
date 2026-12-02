@@ -1,6 +1,6 @@
 hio_buf pokriva 7 usporedivih scenarija; geometrijski srednji faktor ubrzanja ×1.4.
 
-![Geometrijski srednji faktor ubrzanja hio_buf u odnosu na svake konkurente](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometrijski prosjek omjera ubrzanja hio_bufa u odnosu na pojedine konkurente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Konkurent | Broj scenarija | Geometrijski srednji faktor ubrzanja |
 | --- | ---: | ---: |

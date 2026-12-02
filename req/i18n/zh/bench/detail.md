@@ -50,10 +50,10 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 90,030.6 | hyper-mt | 73,811 | 0.8 |
-| req/http_concurrent_16 | hio-req | 13,263 | hyper-mt | 9,369.7 | 0.7 |
-| req/http_keepalive | hio-req | 55,565.7 | hyper-ct | 52,108.2 | 0.9 |
-| req/https_keepalive | hio-req | 66,428.2 | hyper-ct | 59,277 | 0.9 |
+| req/http_body_64k | hio-req | 85,946.3 | hyper-mt | 74,748.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 13,901.3 | hyper-mt | 8,171.6 | 0.6 |
+| req/http_keepalive | hio-req | 54,837.8 | hyper-mt | 51,491.2 | 0.9 |
+| req/https_keepalive | hio-req | 67,190.5 | hyper-ct | 58,952.3 | 0.9 |
 
 ### Linux aarch64
 
@@ -124,7 +124,7 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 169,273.6 | 0.9 |
-| req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
-| req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
-| req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
+| req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
+| req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
+| req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
+| req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |

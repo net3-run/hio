@@ -48,7 +48,7 @@ NAPI varsayılan olarak kapalıdır, açık profil yalnızca kontrol satırları
   - Bloklayıcı matris: kapasite 1, sınırlı 100, sınırsız; `spsc`, `mpsc` (1/2/4/8/16 üretici) ve `mpmc` (2/4/8/16 simetrik yelpaze) kapsamı; ayrıca `select` (sorgulama/rastgele/yönlendirme), ağırlıklı çoklu demleme (`multiplex`), bekleme grubu ve asenkron `oneshot`.
   - Rakipler: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` tamamı bağlanmıştır. Bloklayıcı parti üretici/tüketici kalıcı süreç düzeyi iş havuzunda kalır, parti içinde yalnızca görev gönderilir.
   - Asemblik matris `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`; ayrıca kapasite 1 park satırı `rt_spsc_park`, `rt_mpsc4_park` ve zorlu asimetrik kontrol satırı `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementasyon adı `hio-chan-asym`), geçirim satırı zorlu SC kontrolü `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementasyon adı `hio-chan-sc`).
-  - Yan seçimi kuralı: Kapasite 1 iken `bounded_async` varsayılan olarak simetrik SC yolunu izler, duraklatılmış satırın `_asym` karşılaştırması diğer tarafı zorlar; `./tool/benchGuard.js` iki grup medyan oranıyla regresyon eşiği belirler. `rt_select4_typed_rr` ile `rt_select4_rr` aynı protokol ve parametrelere sahiptir, yalnızca seçiciyi `TypedSelect` (`Select`'in aynı tipteki tip kabuğu) olarak değiştirir; tip kabuğunun ek maliyet getirmedikini doğrulamak için kullanılır. `rt_*_local_b100`, `!Send` yerel uç noktalarını kullanır ve yalnızca tek iş parçacıklı `HioCore` üzerinde kaydedilir.
+  - Taraf seçimi kuralları: Kapasite `<= 256` olduğunda `bounded_async` varsayılan olarak simetrik SC kullanır; park edilmiş satırlardaki `_asym` karşılaştırması diğer tarafı zorlar. `./tool/benchGuard.js`, iki grubun medyan oranını kullanarak regresyon eşiği belirler. `rt_select4_typed_rr` ile `rt_select4_rr` aynı protokolü ve parametreleri kullanır; yalnızca seçici, `TypedSelect` (`Select`'in aynı tipte tür sarmalayıcısı) ile değiştirilir ve böylece tür sarmalayıcısının ek yük getirmediği doğrulanır. `rt_*_local_b100`, `!Send` yerel uç noktalarını kullanır ve yalnızca tek iş parçacıklı `HioCore` üzerine kaydedilir.
   - Rakip ölçütü: `hio_chan` asenkron uç noktalar `hio_exec` üzerinde çalışır; `select` `SelectMode::Rr` kullanır, `multiplex` dört bağımsız halka `Multiplex`, `oneshot` yerel implementasyon. `tokio` spsc/mpsc `tokio::sync::mpsc` kullanır; `rt_select4_rr` ve `rt_multiplex4` her ikisi de dört bağımsız kanalda dönüşümlü başlangıç noktası `tokio::select!` (iptal güvenli, mesaj kaybetmez); `rt_oneshot` `tokio::sync::oneshot`; `rt_mpmc4_b100` mpsc alıcı tarafı kopyalanamaz diye atlanır. `async-channel`, `kanal` ve `crossfire` yerel dört yol asenkron select/multiplex içermiyor; ilgili satırlar fiilen askıda kalan adil `select` kullanır, `rt_oneshot` bağımsız gönderen görev alıcı tarafı askıda tutar, `async-channel`/`kanal` oneshot `bounded(1)` ile tek el değişimi simüle edilir.
 - `net`: döngüsel TCP, UDP ve Unix domain senaryoları.
   - Senaryolar: 64B yankı, 64 bağlantı eşzamanlı yankı, 4KiB dört katman vekil, 64KiB boru akışı, bağlantı kurma hızı, UDP ping-pong, 64 paket UDP toplu işleme, `net/udp_managed_64` (aynı döngüsel sunucuda havuzlanmış paket alma ile klasik çağrı tarafı önbellek alma karşılaştırması), Unix domain yankı ve dört çekirdek yankı ızgarası.
@@ -85,16 +85,18 @@ Benchmark ikilisi `bench` derleme profiline sahip: Cargo, bench hedefi için zor
 
 `--out` ile belirtilen rapor dosyası her vaka tamamlandığında yeniden yazılır; tek bir vaka takılırsa tamamlanan vakalar dosyada korunur ve kategorilere göre yeniden çalıştırma sonuçlarıyla birleştirilebilir. Yalnızca normal çıkış tam turun bütünlüğünü temsil eder; toplayıcı hâlâ çıkış kodu ve kayıt tablosu parmak iziyle sonucu geçerli sayar.
 
-Tek tuş benchmark ve doküman render (makine listesi `~/.config/action/bench.js` dışa aktarma dizisinde):
+Tek tıkla değerlendirme ve belge işleme (ana bilgisayar listesi `~/.config/action/bench.js` dosyasındaki dışa aktarılan dizidedir; yalnızca `--local` çalıştırılırken bu yapılandırma gerekmez):
 
 ```sh
-./bench/bench/bench.js                 # tüm makineler
-./bench/bench/bench.js --local         # yalnızca yerel
-./bench/bench/bench.js --host n1,sea   # belirtilen makine
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # Tüm ana bilgisayarlar
+./bench/bench/bench.js --local                # Yalnızca yerel makineyi günceller (varsayılan olarak hostname kullanılır)
+./bench/bench/bench.js --local c1             # Yalnızca c1 adlı yerel makinenin önbelleğini günceller (veya --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Yalnızca belirtilen ana bilgisayarları yeniden çalıştırır ve diğer ana bilgisayarların mevcut önbelleklerini birleştirir
+./bench/bench/bench.js --local c1 --offline   # --offline herhangi bir modla birlikte kullanılabilir; S3 yüklemesini atlar ve mevcut SVG bağlantılarını korur
+./bench/bench/bench.js --render --offline     # Grafikleri ve belgeleri yalnızca önbellekten yeniden işler
 ```
 
-Her ana bilgisayar bağımsız çalışır: birinin başarısız olması diğerlerini etkilemez; başarısız olan ana bilgisayar, eski sonuçlarla raporda yer almaz; betik, işlenmesi tamamlandıktan sonra hata nedenlerini listeler ve sıfırdan farklı bir çıkış koduyla sonlanır.
+Her ana bilgisayar bağımsız çalışır: birinin başarısız olması diğerlerini etkilemez; başarısız olan ana bilgisayar, eski sonuçlarla geçerli raporun üzerine yazmaz. Kısmi güncelleme (`--local` / `--host`) varsayılan olarak diğer ana bilgisayarların mevcut önbelleklerini korur ve işleme tamamlandıktan sonra bunları birleştirerek özetler. Linux ana bilgisayarları, `musl` bellek ayırıcısının aktarım hızı verilerini etkilemesini önlemek için kıyaslamayı varsayılan olarak yerel `glibc` (`unknown-linux-gnu`) ile derleyip çalıştırır. Başarısız ana bilgisayar varsa betik, işleme tamamlandıktan sonra başarısızlık nedenlerini listeler ve sıfır olmayan bir kodla çıkar.
 
 ## Süreç Seviyesi Kanıtlar
 

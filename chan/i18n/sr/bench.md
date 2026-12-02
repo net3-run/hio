@@ -1,14 +1,14 @@
-hio_chan покрива 36 упоредивих сценарија, геометријско просечно убрзање ×0,8.
+hio_chan pokriva 36 uporedivih scenarija, geometrijska srednja vrednost ubrzanja ×1.
 
-![Геометријско просечно убрзање hio_chan у односу на све такмичаре](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![Geometrijska srednja vrednost ubrzanja hio_chana u odnosu na konkurente](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | Такмичар | Број сценарија | Геометријско просечно убрзање |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > Вредност већа од 1 означава да је hio бржи.

@@ -1,6 +1,6 @@
 hio_buf 7 сценариои муқоисапазирро фаро мегирад; ҳисси миёнаи геометрии шитоб ×1.4.
 
-![Ҳисси миёнаи геометрии шитоби hio_buf нисбати рақибот](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Миёнаи геометрии тезшавии hio_buf нисбат ба ҳар як рақиб](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Рақиб | Шумораи сценариҳо | Ҳисси миёнаи геометрии шитоб |
 | --- | ---: | ---: |

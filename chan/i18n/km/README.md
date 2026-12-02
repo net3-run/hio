@@ -197,7 +197,7 @@ Cross-thread endpoint មាន 2 ផ្លូវ បិទ Dekker edge build �
 - Asymmetric: hot path លើ producer ធ្វើតែ `light_barrier` ពេល Linux បាន register `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (ឬ Windows) វាជា `compiler_fence` គឺ zero hardware fence ក្នុង message; park side បង់ ម្តង process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`)។
 - Symmetric SC: 2 សងខាង រវាង publish និង probe ធ្វើ `fence(SeqCst)` រៀងៗម្តង ក្នុង message ប្រហែល 7.5 ns ប៉ុន្តែ park មិនត្រូវ process-level refresh។
 
-Asymmetric scheme សេង 2 fence ក្នុង message តម្លៃ តែពេល ពិត park។ Park rate ទាប វា លឿនជាង (throughput scenario −25% −44%) ប៉ុន្តែ park ខ្លាំង វា យឺត 1.5–1.6 ដង (capacity 1 ទម្រង់ ping-pong)។ ដូច្នេះ default របស់ bounded endpoint: `cap <= ASYNC_SC_MAX_BOUND` (8) រត់ SC `cap > 8` និង unbounded endpoint រត់ platform default asymmetric protocol; `Multiplex` គ្រប់ stream ជ្រើស តាម capacity ខ្លួន។ `chan/rt_*_park` scenario មាន `_asym` reference row `chan/rt_*_b100` scenario មាន `_sc` reference row `./tool/benchGuard.js` ប្រើ median ratio របស់ វា ការពារ rule នេះ ទាំង 2 ចុង។
+គំរូអស៊ីម៉េទ្រីកកាត់បន្ថយ fence បានពីរក្នុងរាល់សារមួយ ថ្លៃត្រឹមពេល park ពិតប្រាកដ។ ពេលអត្រា park ទាប វាលឿនជាង (សេនារីយ៉ូ throughput −25% −44%) ប៉ុន្តែពេល park ដាច់ខេណ្ឌ វាចាស់ជាង 1.5–1.6 ដង (រូបរង់ ping-pong capacity 1)។ ដូច្នេះ តម្លៃដេហ្វក់ស្តង់របស់ endpoint ដែលមានដែនកំណត់គឺ៖ `cap <= ASYNC_SC_MAX_BOUND` (256) ប្រើ SC ហើយ `cap > 256` ព្រមទាំង endpoint គ្មានដែនកំណត់ ប្រើប្រូតូកូលអស៊ីម៉េទ្រីកដេហ្វក់ស្តង់របស់ platform; `Multiplex` ជ្រើសខាងតាម capacity របស់ខ្លួនសម្រាប់រាល់ stream មួយ។ សេនារី `chan/rt_*_park` មានជួរប្រៀបធៀប `_asym` ហើយសេនារី `chan/rt_*_b100` មានជួរប្រៀបធៀប `_sc` ដែល `./tool/benchGuard.js` ប្រើ median ratio របស់ពួកវា ការពារចុងទាំងសងខាងនៃតម្លៃនេះ។
 
 ### Routing
 

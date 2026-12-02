@@ -1,6 +1,6 @@
 hio_buf täcker 7 jämförbara scenarier, geometrisk medelaccelerationsfaktor ×1,4.
 
-![Geometrisk medelaccelerationsfaktor för hio_buf jämfört med respektive konkurrent](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf: geometrisk medelacceleration jämfört med konkurrenter](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Konkurrent | Antal scenarier | Geometrisk medelaccelerationsfaktor |
 | --- | ---: | ---: |

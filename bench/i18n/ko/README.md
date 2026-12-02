@@ -48,7 +48,7 @@ NAPI는 기본적으로 꺼져 있으며, 명시적 등급도 비교 행에만 �
   - 블로킹 매트릭스: 용량 1, 바운디드 100, 언바운디드. `spsc`, `mpsc`(생산자 1/2/4/8/16), `mpmc`(2/4/8/16 대칭 팬아웃)를 포함하고, 추가로 `select`(폴링/랜덤/편향), 가중 멀티플렉싱(`multiplex`), 대기 그룹, 비동기 `oneshot`이 있습니다.
   - 경쟁 제품: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan`은 전부 연결되었습니다. 블로킹 배치의 생산자/소비자는 프로세스 수준 작업 풀에 상주하며, 배치 내에서는 작업만 제출합니다.
   - 비동기 매트릭스 `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, 그리고 용량 1의 파킹 행 `rt_spsc_park`, `rt_mpsc4_park`와 비대칭을 강제하는 대조 행 `rt_spsc_park_asym`, `rt_mpsc4_park_asym`(구현 이름 `hio-chan-asym`), 처리량 행의 강제 SC 대조 `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc`(구현 이름 `hio-chan-sc`)입니다.
-  - 엣지 선택 규칙: 용량이 1일 때 `bounded_async`는 기본적으로 대칭 SC를 사용하며, 정지된 행의 `_asym` 대조로 반대쪽을 강제한다. `./tool/benchGuard.js`는 두 그룹의 중앙값 비율로 회귀 임계값을 설정한다. `rt_select4_typed_rr`와 `rt_select4_rr`는 동일한 프로토콜과 매개변수를 사용하며, 선택기만 `TypedSelect`(`Select`의 동일 형식 타입 쉘)로 교체하여 타입 쉘이 추가 오버헤드를 발생시키지 않는지 확인한다. `rt_*_local_b100`은 `!Send` 로컬 엔드포인트를 사용하고 단일 스레드 `HioCore`에만 등록한다.
+  - 에지 선택 규칙: 용량 `<= 256` 일 때 `bounded_async` 는 기본으로 대칭 SC를 사용하며, 정지 라인의 `_asym` 대조로 반대쪽을 강제합니다. `./tool/benchGuard.js` 는 두 그룹의 중간값 비율로 회귀 임계값을 설정합니다. `rt_select4_typed_rr` 과 `rt_select4_rr` 는 동일한 프로토콜·매개변수를 사용하며, 선택기를 `TypedSelect`(`Select` 의 동일 형상 타입 쉘)로만 교체하여 타입 쉘이 추가 오버헤드를 유발하지 않는지 확인하는 용도입니다. `rt_*_local_b100` 은 `!Send` 로컬 엔드포인트를 사용하며 단일 스레드 `HioCore` 에만 등록됩니다.
   - 경쟁 제품 기준: `hio_chan` 비동기 엔드포인트는 `hio_exec` 위에서 실행되고, `select`는 `SelectMode::Rr`, `multiplex`는 네 개의 독립 ring을 쓰는 `Multiplex`, `oneshot`은 네이티브 구현을 사용합니다. `tokio`의 spsc/mpsc는 `tokio::sync::mpsc`를 사용하며, `rt_select4_rr`과 `rt_multiplex4`는 모두 네 개의 독립 channel 위에서 시작점을 돌아가며 선택하는 `tokio::select!`입니다(취소 안전, 메시지 손실 없음). `rt_oneshot`은 `tokio::sync::oneshot`을 사용하고, `rt_mpmc4_b100`은 mpsc 수신 측을 복제할 수 없어 건너뜁니다. `async-channel`, `kanal`, `crossfire`에는 네이티브 4방향 비동기 select/multiplex가 없으므로 해당 행은 실제로 대기 상태에 들어가는 공정한 `select`를 사용합니다. `rt_oneshot`은 독립 송신 작업이 수신 측을 대기 상태로 만들며, `async-channel`/`kanal`의 oneshot은 `bounded(1)`로 단일 핸드오프를 모사합니다.
 - `net`: 루프백 TCP, UDP 및 Unix 도메인 시나리오.
   - 시나리오: 64B 에코, 64 연결 동시 에코, 4KiB L4 프록시, 64KiB 파이프 스트림, 연결 수립 속도, UDP 핑퐁, 64 패킷 UDP 배치, `net/udp_managed_64`(동일 루프백 서버에서 관리형 풀 수신과 고전적 호출자 버퍼 수신 비교), Unix 도메인 에코 및 4코어 에코 그리드.
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `--out`으로 지정한 보고서 파일은 케이스가 하나 완료될 때마다 다시 작성되므로, 단일 케이스가 멈춰도 이미 완료된 케이스는 파일에 남아 있으며 카테고리별 재실행 결과와 병합할 수 있습니다. 정상 종료만이 전체 라운드가 완전했다는 것을 의미하며, 수집기는 여전히 종료 코드와 레지스트리 핑거프린트로 결과의 사용 가능 여부를 판정합니다.
 
-원클릭 벤치마크 및 문서 렌더링(호스트 목록은 `~/.config/action/bench.js`의 내보낸 배열):
+원클릭 평가 및 문서 렌더링(호스트 목록은 `~/.config/action/bench.js` 의 내보내기 배열에 있습니다. 단독 실행 시 `--local` 은 해당 구성이 불필요합니다):
 
 ```sh
-./bench/bench/bench.js                 # 전체 호스트
-./bench/bench/bench.js --local         # 로컬のみ
-./bench/bench/bench.js --host n1,sea   # 지정 호스트
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # 모든 호스트
+./bench/bench/bench.js --local                # 로컬만 업데이트(기본값: hostname)
+./bench/bench/bench.js --local c1             # 이름이 c1인 로컬 캐시만 업데이트(또는 --local --name c1)
+./bench/bench/bench.js --host n1,sea          # 지정 호스트만 재실행하고 나머지 호스트의 기존 캐시를 병합
+./bench/bench/bench.js --local c1 --offline   # --offline 은 모든 모드와 조합 가능, S3 업로드를 건너뛰고 기존 SVG 링크 유지
+./bench/bench/bench.js --render --offline     # 캐시 기반으로 차트·문서만 재렌더링
 ```
 
-각 호스트가 독립적으로 실행됩니다: 한 호스트의 실패가 다른 호스트에 영향을 주지 않으며, 실패한 호스트는 이전 결과로 리포트에 표시되지 않습니다. 스크립트는 렌더링 완료 후 실패 원인을 나열하고 0이 아닌 종료 코드로 종료합니다.
+각 호스트는 독립적으로 실행됩니다: 한 호스트의 실패는 다른 호스트에 영향을 주지 않으며, 실패한 호스트가 기존 결과로 현재 보고서를 덮어쓰지 않습니다. 로컬 업데이트(`--local` / `--host`)는 기본적으로 나머지 호스트의 기존 캐시를 유지하고 렌더링 완료 후 병합·요약을 생성합니다. Linux 호스트는 기본적으로 네이티브 `glibc`(`unknown-linux-gnu`)로 컴파일하여 평가를 실행하며, `musl` 할당기가 스루풋 데이터에 영향을 주지 않도록 합니다. 실패한 호스트가 존재하면 스크립트는 렌더링 완료 후 실패 원인을 나열하고 0이 아닌 종료 코드로 종료합니다.
 
 ## 프로세스 레벨 증거
 

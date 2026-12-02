@@ -1,12 +1,12 @@
-hio_exec, karşıla
+hio_exec, 8 karşılaştırılabilir senaryoyu kapsar; geometrik ortalama hızlanma oranı ×3'tür.
 
-![hio_exec'in rakiplerine göre geometrik ortalama hızlanma oranı] PubMed(https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![hio_exec'in rakiplere göre geometrik ortalama hızlanma oranı](https://x-0.kdns.fr/dkT9MI-N21vKoNtmvxCsvjJFyYcADCQz4gMXrpiWfiw)
 
 | Rakip | Senaryo sayısı | Geometrik ortalama hızlanma oranı |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
 | smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > 1'den büyük olması hio'nun daha hızlı olduğunu gösterir.

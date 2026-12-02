@@ -197,7 +197,7 @@ drop(send_fut);
 - 非對稱：熱路徑上生產者只做 `light_barrier`，Linux 註冊了 `MEMBARRIER_CMD_PRIVATE_EXPEDITED`（或 Windows）時它是 `compiler_fence`，即每訊息零硬體柵欄；停駐側付一次程序層級 `heavy_barrier`（`SYS_membarrier` / `FlushProcessWriteBuffers`）。
 - 對稱 SC：兩端在發布與探測之間各執行一次 `fence(SeqCst)`，每訊息約 7.5 ns，但停駐不需要程序層級刷新。
 
-非對稱方案每訊息省下兩條柵欄，代價只在真正停駐時。停駐率低時它更快（吞吐量場景 −25% −44%），但停駐密集時反輸 1.5–1.6 倍（容量 1 的乒乓形態）。因此有界端點的預設值是：`cap <= ASYNC_SC_MAX_BOUND`（8）走 SC，`cap > 8` 與無界端點走平台預設的非對稱協議；`Multiplex` 每條流按自己的容量選邊。`chan/rt_*_park` 場景帶 `_asym` 對照行，`chan/rt_*_b100` 場景帶 `_sc` 對照行，`./tool/benchGuard.js` 用它們的中位比值守住這條規則的兩端。
+非對稱方案每訊息省下兩道柵欄，代價只在真正停駐時。停駐率低時它更快（吞吐量場景 −25% −44%），但停駐密集時反輸 1.5–1.6 倍（容量 1 的乒乓形態）。因此有界端點的預設值是：`cap <= ASYNC_SC_MAX_BOUND`（256）走 SC，`cap > 256` 與無界端點走平台預設的非對稱協議；`Multiplex` 每條流按自己的容量選邊。`chan/rt_*_park` 場景帶 `_asym` 對照行，`chan/rt_*_b100` 場景帶 `_sc` 對照行，`./tool/benchGuard.js` 用它們的中位比值守住這條規則的兩端。
 
 ### 選路
 

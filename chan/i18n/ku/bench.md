@@ -1,14 +1,14 @@
-hio_chan 36 senaryoyên berhevdarî digire, rêjeya bilevkirina navînîya geometryk ×0.8.
+hio_chan 36 senaryoyên berawirdkirî vedibêje, rêjeya lezûnxistinê ya navînîya geometrîk ×1 e.
 
-![Rêjeya bilevkirina navînîya geometryk a hio_chan li hember her berhevkarê](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![Rêjeya lezûnxistinê ya navînîya geometrîk a hio_chan li hember her rakirîkê](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | Berhevkar | Hejmara senaryoyan | Rêjeya bilevkirina navînîya geometryk |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > Ji 1 mezintir nîşan dide ku hio bileztir e.

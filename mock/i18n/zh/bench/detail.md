@@ -46,9 +46,9 @@
 
 | 场景 | 实现 | 中位耗时 |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 6,447.2 |
-| mock/tcp_echo_4k | mock | 6,196.1 |
-| mock/wake_storm | mock | 12.3 |
+| mock/chaos_echo_4k | mock | 6,432.7 |
+| mock/tcp_echo_4k | mock | 5,762.7 |
+| mock/wake_storm | mock | 12.1 |
 
 ### Linux aarch64
 
@@ -114,8 +114,8 @@
 
 | 场景 | 实现 | 中位耗时 |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 19,365.9 |
-| mock/tcp_echo_4k | mock | 15,536.2 |
-| mock/wake_storm | mock | 79.4 |
+| mock/chaos_echo_4k | mock | 19,389.9 |
+| mock/tcp_echo_4k | mock | 15,634.3 |
+| mock/wake_storm | mock | 79.2 |
 
 原始数据见 `bench/bench/data/*.json`。

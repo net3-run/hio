@@ -1,11 +1,11 @@
-hio_fs acoperă 5 scenarii comparabile, rata de accelerare medie geometrică ×1.
+hio_fs acoperă 5 scenarii comparabile, cu un factor mediu geometric de accelerare de ×1,1.
 
-![Rata de accelerare medie geometrică a hio_fs față de fiecare concurent](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Factorul mediu geometric de accelerare al hio_fs în raport cu fiecare concurent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Concurent | Număr de scenarii | Rata de accelerare medie geometrică |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > O valoare mai mare decât 1 indică faptul că hio este mai rapid.

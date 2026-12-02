@@ -1,11 +1,11 @@
-hio_fs nær yfir 5 samanburðarhæf tilvik, rúmfræðilegt meðaltal hraðaaukningar ×1.
+hio_fs rætur yfir 5 samanburðarhæf dæmi, veldismeðaltalshraðavöxtur ×1.1.
 
-![rúmfræðilegt meðaltal hraðaaukningar hio_fs miðað við hvern keppinaut](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Veldismeðaltalshraðavöxtur hio_fs samanborið við hvert keppandi](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Keppinautur | Fjöldi tilvika | Rúmfræðilegt meðaltal hraðaaukningar |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Gildi yfir 1 þýðir að hio er hraðara.

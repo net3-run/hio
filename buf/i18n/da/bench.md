@@ -1,6 +1,6 @@
 hio_buf dækker 7 sammenlignelige scenarier med en geometrisk gennemsnitlig acceleration på ×1,4.
 
-![hio_bufs geometriske gennemsnitlige acceleration i forhold til konkurrenterne](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Den geometrisk gennemsnitlige fremgangsfaktor for hio_buf i forhold til de enkelte konkurrenter](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Konkurrent | Antal scenarier | Geometrisk gennemsnitlig acceleration |
 | --- | ---: | ---: |

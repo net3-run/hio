@@ -48,7 +48,7 @@ NAPI lalai dimatikan, dan tarif eksplisit hanya berkesan pada baris kawalan; lal
   - Matriks pemblokiran: kapasiti 1, berbatas 100, tanpa batas, meliputi `spsc`, `mpsc` (1/2/4/8/16 pengeluar) dan `mpmc` (2/4/8/16 corak bintari simetri), ditambah `select` (giliran/acak/berat), multiplex berberat (`multiplex`), kumpulan menunggu, dan `oneshot` asinkron.
   - Pesaing: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` diintegrasikan sepenuhnya. Pengeluar/pengguna kumpulan pemblokiran adalah tetap dalam kolam kerja peringkat proses, dan hanya menghantar tugas dalam kumpulan.
   - Matriks asinkron `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, serta baris pemarkiran pada kapasiti 1 `rt_spsc_park`, `rt_mpsc4_park` dan baris kawalan paksa bukan simetri `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (nama pelaksanaan `hio-chan-asym`), baris lewah paksa SC sebagai kawalan `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (nama pelaksanaan `hio-chan-sc`).
-  - Peraturan pemilihan sisi: apabila kapasiti 1, `bounded_async` secara lalai mengikuti SC simetri; varian kawalan `_asym` pada baris park memaksa sisi sebelah; `./tool/benchGuard.js` menetapkan ambang regresi menggunakan nisbah median dua kumpulan. `rt_select4_typed_rr` dan `rt_select4_rr` berkongsi protokol dan parameter yang sama, hanya menukar pemilih kepada `TypedSelect`（cengkerang jenis sebangsa `Select`）, untuk mengesahkan cengkerang jenis tidak membawa overhead tambahan; `rt_*_local_b100` menggunakan titik hujung lokal `!Send`, hanya didaftarkan pada `HioCore` berjalur tunggal.
+  - Aturan pemilihan tepi: apabila kapasiti `<= 256`, `bounded_async` secara lalai menggunakan SC simetri; baris pemberhentian `_asym` memaksa sisi bertentangan; `./tool/benchGuard.js` menggunakan nisbah median dua kumpulan untuk menetapkan ambang regresi. `rt_select4_typed_rr` dan `rt_select4_rr` menggunakan protokol dan parameter yang sama, hanya menukar pemilih kepada `TypedSelect` (cengkerang jenis setip bagi `Select`), untuk mengesahkan cengkerang jenis tidak memperkenalkan kos tambahan; `rt_*_local_b100` menggunakan titik akhir tempatan `!Send`, hanya didaftarkan pada `HioCore` berbenang tunggal.
   - Perspektif pesaing: Hujung asinkron `hio_chan` dijalankan di `hio_exec`, `select` menggunakan `SelectMode::Rr`, `multiplex` menggunakan `Multiplex` dengan empat cincin bebas, `oneshot` menggunakan pelaksanaan asli; spsc/mpsc `tokio` menggunakan `tokio::sync::mpsc`, `rt_select4_rr` dan `rt_multiplex4` kedua-duanya adalah `tokio::select!` pada empat salur bebas dengan giliran titik permulaan (selamat pembatalan, tiada kehilangan mesej), `rt_oneshot` menggunakan `tokio::sync::oneshot`, `rt_mpmc4_b100` diabaikan kerana penerima mpsc tidak boleh diduplikasi; `async-channel`, `kanal`, dan `crossfire` tidak mempunyai select/multiplex asinkron empat laluan asli, baris sepadan menggunakan `select` adil yang benar-benar digantung, `rt_oneshot` didorong oleh tugas penghantar bebas untuk menggantung penerima, oneshot `async-channel`/`kanal` menggunakan `bounded(1)` untuk mensimulasikan pertukaran tunggal.
 - `net`: Senario TCP gelung, UDP, dan domain Unix.
   - Senario: Gema 64B, gema serentak 64 sambungan, ejen lapisan empat 4KiB, aliran paip 64KiB, kadar pembinaan sambungan, ping-pong UDP, borong 64 pakej UDP, `net/udp_managed_64` (perbandingan penerimaan pakej berkolam terurus dengan penerimaan bufer pihak memanggil klasik pada pelayan gelung yang sama), gema domain Unix dan grid gema empat teras.
@@ -85,16 +85,18 @@ Binari penilaian menggunakan profil paimpilan `bench`: Cargo akan memaksa `panic
 
 Fail laporan yang ditetapkan oleh `--out` ditulis semula setiap kali satu kes uji selesai; apabila satu kes uji tersangkut, kes yang telah selesai tetap dikekalkan dalam fail, dan boleh digabungkan dengan hasil ulangan mengikut kategori; hanya penghentian normal mewakili pusingan penuh, pengumpul masih menggunakan kod penghentian dan sidap jari daftar untuk menentukan sama ada hasil boleh digunakan.
 
-Penilaian satu klik dan rakaman dokumen (senarai hos dalam array output `~/.config/action/bench.js`):
+Penilaian dan paparan dokumen dengan satu klik (senarai hos dalam array eksport `~/.config/action/bench.js`; tidak memerlukan konfigurasi tersebut apabila hanya menjalankan `--local`):
 
 ```sh
-./bench/bench/bench.js                 # Semua hos
-./bench/bench/bench.js --local         # Mesin ini sahaja
-./bench/bench/bench.js --host n1,sea   # Hos yang dinyatakan
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # semua hos
+./bench/bench/bench.js --local                # hanya kemas kini hos ini (lalai mengambil hostname)
+./bench/bench/bench.js --local c1             # hanya kemas kini cache hos ini bernama c1 (atau --local --name c1)
+./bench/bench/bench.js --host n1,sea          # hanya jalankan semula hos yang ditetapkan dan gabung cache sedia ada hos lain
+./bench/bench/bench.js --local c1 --offline   # --offline boleh digandingkan dengan mana-mana mod, langkau muat naik S3 dan simpan pautan SVG sedia ada
+./bench/bench/bench.js --render --offline     # hanya papar semula graf dan dokumen berdasarkan cache
 ```
 
-Setiap host dijalankan secara bebas：kegagalan satu host tidak menjejaskan host lain，host yang gagal tidak akan muncul dalam laporan dengan keputusan lama；skrip menyenaraikan sebab kegagalan selepas siap merender dan tamat dengan kod bukan sifar.
+Setiap hos berjalan secara bebas: kegagalan satu hos tidak mempengaruhi hos lain, dan hos yang gagal tidak akan menggunakan hasil lama untuk menimpa laporan semasa; kemas kini setempat (`--local` / `--host`) secara lalai mengekalkan cache sedia ada hos lain dan menggabungkan ringkasan keseluruhan selepas selesai dipapar. Hos Linux secara lalai menggunakan `glibc` asli (`unknown-linux-gnu`) untuk mengkompilasi dan menjalankan penilaian, supaya pemagaran `musl` tidak mempengaruhi data throughput. Sekiranya terdapat hos yang gagal, skrip akan menyenaraikan sebab kegagalan dan tamat dengan kod bukan sifar selepas selesai dipapar.
 
 ## Bukti Peringkat Proses
 

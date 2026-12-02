@@ -48,7 +48,7 @@ NAPI default បិទ explicit profile ក៏ affect តែ control rows ប៉
   - Blocking matrix៖ capacity 1、bounded 100、unbounded គ្របដណ្តប់ `spsc`、`mpsc` (1/2/4/8/16 producers) និង `mpmc` (2/4/8/16 symmetric fan-out) ក៏មាន `select` (round-robin/random/biased) ថ្លៃ weighted multiplex (`multiplex`) រួច wait groups និង async `oneshot` ផង។
   - Competitors៖ `std`、`crossbeam-channel`、`flume`、`crossfire`、`kanal`、`async-channel`៖ `hio_chan` បាន connect ទាំងអស់។ Blocking batch  producers/consumers resident នៅ process-level worker pool ក្នុង batch ផ្ញើ tasks តែមួយ។
   - Async matrix `chan/rt_*`៖ `rt_spsc_b100`、`rt_mpsc4_b100`、`rt_mpmc4_b100`、`rt_select4_rr`、`rt_select4_typed_rr`、`rt_multiplex4`、`rt_oneshot`、`rt_spsc_local_b100`、`rt_mpsc4_local_b100` ព្រមទាំង capacity 1 park rows `rt_spsc_park`、`rt_mpsc4_park` និង forced asymmetric control rows `rt_spsc_park_asym`、`rt_mpsc4_park_asym` (implementation name `hio-chan-asym`) throughput rows forced SC control `rt_spsc_b100_sc`、`rt_mpsc4_b100_sc` (implementation name `hio-chan-sc`)។
-  - កិច្ចការជ្រើសរើសទីតាំង៖ ពេលកម្រិត 1 `bounded_async` តាមលំនាំដើមប្រើ SC ស៊ីមេទ្រី ជួរឈប់ `_asym` ប្រៀបធៀបបង្ខំទិសម្ខាងទៀត។ `./tool/benchGuard.js` ប្រើផ្លាស់ធៀបមជ្ឈមពីរក្រុមកំណត់កម្រិត regression។ `rt_select4_typed_rr` និង `rt_select4_rr` ព្រមទាំងប៉ារ៉ាម៉ែត្រដូចគ្នា ប៉ុន្តែប្តូរតែ selector ទៅ `TypedSelect` (ក្របខ័ណ្ឌប្រភេទដូច `Select`) ដើម្បីបញ្ជាក់ថា type shell មិនបន្ថែម overhead។ `rt_*_local_b100` ប្រើ `!Send` ចុងក្បាលក្នុងមូលដ្ឋាន ចុះឈ្មោះតែលើ `HioCore` មូលឯក។
+  - ច្បាប់ជ្រើសរើសខាង៖ នៅពេលសមត្ថភាព `<= 256` លំនាំដើមរបស់ `bounded_async` ប្រើ SC ស៊ីមេទ្រី ជួរឈប់របស់ `_asym` បង្ខំខាងម្ខាង; `./tool/benchGuard.js` ប្រើមធ្យមភាពពីរក្រុមដើម្បីកំណត់កម្រិតវិវត្តន៍។ `rt_select4_typed_rr` និង `rt_select4_rr` មានពិធីសាស្ត្រ និងប៉ារ៉ាម៉ែត្រដូចគ្នា គ្រាន់តែប្តូរអ្នកជ្រើសរើសជា `TypedSelect` (សំណាញ់ប្រភេទដូចគ្នានឹង `Select`) ដើម្បីធានាថាសំណាញ់ប្រភេទមិននាំមកនូវការប្រើប្រាស់បន្ថែម; `rt_*_local_b100` ប្រើចំណុចប្រទាក់ក្នុងម៉ាស៊ីន `!Send` កត់ចត្តាតែមួយសរីរាង្គ `HioCore` ប៉ុណ្ណោះ។
   - Competitor methodology៖ `hio_chan` async endpoints ដំណើរការលើ `hio_exec` `select` ប្រើ `SelectMode::Rr` `multiplex` ប្រើ four independent rings នៃ `Multiplex` `oneshot` ប្រើ native implementation។ `tokio` spsc/mpsc ប្រើ `tokio::sync::mpsc` `rt_select4_rr` និង `rt_multiplex4` ទាំងពីរជា four independent channels ក្នុង `tokio::select!` មាន rotating start points (cancel-safe មិន drop messages) `rt_oneshot` ប្រើ `tokio::sync::oneshot` `rt_mpmc4_b100` skip ព្រោះ mpsc receiver មិន clone បាន។ `async-channel`、`kanal` និង `crossfire` មិនមាន native four-way async select/multiplex រាល់ rows ដែលខ្លាំងប្រើ true-suspended fair `select` `rt_oneshot` driven ដោយ separate sender task ដែល suspend receiver `async-channel`/`kanal` oneshot simulated ដោយ `bounded(1)` សម្រាប់ single hand-off។
 - `net`៖ loopback TCP、UDP និង Unix domain scenarios។
   - Scenarios៖ 64B echo、64-connection concurrent echo、4KiB L4 proxy、64KiB pipe stream、connection establishment rate、UDP ping-pong、64-packet UDP batch、`net/udp_managed_64` (same loopback server លើ managed pooled receive និង classic caller-buffered receive compare) Unix domain echo និង four-core echo mesh។
@@ -85,16 +85,18 @@ Benchmark binary ប្រើ `bench` build profile៖ Cargo បាន force `pa
 
 `--out` បាន specify របស់ report file នឹង rewrite រាល់ពេល មួយ test case បាន complete បើ មួយ test case hang រាល់ cases ដែលបាន complete នៅតែ retain នៅក្នុង file អាច merge ជាមួយ results ពី rerun តាម category។ តែ normal exit ជា full ឆ្នាំ complete ក្នុង collection still ប្រើ exit code រួច registry fingerprint ដើម្បី judge លទ្ធផល ជា valid ឬមិន។
 
-One-click benchmark និង documentation rendering (host list នៅ `~/.config/action/bench.js` ក្នុង exported array)៖
+ការវាយតម្លៃ និងការបង្ហាញឯកសារមួយការ៉ាប់ (បញ្ជីម៉ាស៊ីននៅក្នុងអារ៉េដែលបានបញ្ចេញរបស់ `~/.config/action/bench.js`; មិនចាំបាច់ការរក្សាទុកនោះនៅពេលរត់ `--local` តែមួយ)៖
 
 ```sh
-./bench/bench/bench.js                 # ម៉ាស៊ីនទាំងអស់
-./bench/bench/bench.js --local         # តែម៉ាស៊ីនបច្ចុប្បន្ន
-./bench/bench/bench.js --host n1,sea   # ប្រកាសម៉ាស៊ីន
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # ម៉ាស៊ីនទាំងអស់
+./bench/bench/bench.js --local                # ធ្វើបច្ចុប្បន្នភាពតែម៉ាស៊ីនបច្ចុប្បន្ន (លំនាំដើមយក hostname)
+./bench/bench/bench.js --local c1             # ធ្វើបច្ចុប្បន្នភាពតែការរក្សាទុកម៉ាស៊ីនបច្ចុប្បន្នឈ្មោះ c1 (ឬ --local --name c1)
+./bench/bench/bench.js --host n1,sea          # រត់ឡើងវិញតែម៉ាស៊ីនដែលបានកំណត់ និងបញ្ចូលការរក្សាទុកដែលមានរបស់ម៉ាស៊ីនផ្សេងៗ
+./bench/bench/bench.js --local c1 --offline   # --offline អាចប្រើជាមួយរបៀបណាក៏បាន រំលងផ្ទុក S3 និងរក្សាតំណ SVG ដែលមាន
+./bench/bench/bench.js --render --offline     # បង្ហាញឡើងវិញតាមការរក្សាទុក រូបតារាង និងឯកសារ
 ```
 
-ម៉ាស៊ីន រៀងៗខ្លួន ដំណើរការ ដាច់ដោយឡែក៖ ម៉ាស៊ីន មួយ ដួល មិន ប៉ះពាល់ ម៉ាស៊ីន ផ្សេង ម៉ាស៊ីន ដួល មិន ប្រើ លទ្ធផល ចាស់ រាប់ ក្នុង របាយការណ៍។ កម្មវិធី រាយឈ្មោះ មូលហេតុ ដួល រួច ចាកចេញ ជាមួយ non-zero exit code។
+ម៉ាស៊ីននីមួយៗដំណើរការឯករាជ្យ៖ ម៉ាស៊ីនណាមួយបរាជ័យមិនប៉ះពាល់ម៉ាស៊ីនផ្សេង ម៉ាស៊ីនដែលបរាជ័យមិនយកលទ្ធផលចាស់ជំនួសរាយការណ៍បច្ចុប្បន្ន; ការធ្វើបច្ចុប្បន្នភាពផ្នែក (`--local` / `--host`) លំនាំដើមរក្សាការរក្សាទុកដែលមានរបស់ម៉ាស៊ីនផ្សេង និងបញ្ចូលផ្តុំបន្ទាប់ពីបង្ហាញប្រកបដោយសុប្បនិហេតុ។ ម៉ាស៊ីន Linux លំនាំដើមប្រើ `glibc` ដើម (`unknown-linux-gnu`) ដើម្បីបង្កើត និងដំណើរការវាយតម្លៃ ជៀសវាងអាលូកេទ័រ `musl` ប៉ះពាល់ទិន្នន័យទម្រាប់។ បើមានម៉ាស៊ីនបរាជ័យ ស្គ្រីប បង្ហាញមូលហេតុបរាជ័យបន្ទាប់ពីបង្ហាញ និងចាកចេញដោយកូដមិនសូន្យ។
 
 ## ភស្តុតាងកម្រិត process
 

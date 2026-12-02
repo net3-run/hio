@@ -1,6 +1,6 @@
 Clúdaíonn hio_buf 7 cásanna in-achomparáid, meán geoiméadrach luasaithe ×1.4.
 
-![Meán mhonatógeach luasaithe hio_buf i gcomparáid le gach comhbharrthaí](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Meán gheoiméadrach cóimheas treofóra hio_buf i gcomparáid le gach comórdaí](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Comhbharrthaí | Líon na gcásanna | Meán mhonatógeach luasaithe |
 | --- | ---: | ---: |

@@ -48,7 +48,7 @@ NAPI on oletuksena pois päältä, ja myös eksplisiittinen profiili vaikuttaa v
   - Estävä matriisi: kapasiteetti 1, rajoitettu 100 ja rajoittamaton, kattaen `spsc`, `mpsc` (1/2/4/8/16 tuottajaa) ja `mpmc` (2/4/8/16 symmetrinen fan-out), lisäksi `select` (kierrätys/satunnaisuus/vinouma), painotettu multipleksointi (`multiplex`), odotusryhmä ja asynkroninen `oneshot`.
   - Kilpailijat: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` on liitetty kaikkiin. Estävien erien tuottajat/kuluttajat ovat pysyvästi prosessitason työpoolissa, ja erän sisällä vain lähetetään tehtäviä.
   - Asynkroninen matriisi `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100` sekä kapasiteetin 1 pysäytysrivit `rt_spsc_park`, `rt_mpsc4_park` ja pakotetut epäsymmetriset vertailurivit `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (toteutuksen nimi `hio-chan-asym`), sekä läpäisyrivien pakotetut SC-vertailurivit `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (toteutuksen nimi `hio-chan-sc`).
-  - Varsinavalintaperuste: kun kapasiteetti on 1, `bounded_async` käyttää oletuksena symmetristä SC:ää, ja pysähtyvän rivin `_asym`-vertailu pakottaa toisen puolen; `./tool/benchGuard.js` käyttää kahta mediansuhdetta regressiovastineen määrittämiseen. `rt_select4_typed_rr` ja `rt_select4_rr` käyttävät samaa protokollaa ja samoja parametreja, vaan valitsin vaihdetaan `TypedSelect`iksi (`Select`:n samanmuotoinen tyyppikuori), jotta varmistetaan, ettei tyyppikuori lisää ylimääräistä kuormaa; `rt_*_local_b100` käyttää `!Send`-paikallisia loppupisteitä, jotka rekisteröidään vain yksilankaiselle `HioCore`:lle.
+  - Puolen valintasääntö: kun kapasiteetti on `<= 256`, `bounded_async` käyttää oletuksena symmetristä SC:ää; pysähtymisrivin `_asym`-vertailu pakottaa toisen puolen; `./tool/benchGuard.js` määrittää regressiokynnyksen kahden ryhmän mediansuhteen perusteella. `rt_select4_typed_rr` ja `rt_select4_rr` käyttävät samaa protokollaa ja samoja parametreja, ainoa muutos on, että valitsija on vaihdettu `TypedSelect`:iin (`Select`:in saman tyyppinen kuori), jotta varmistetaan, ettei tyypin kuori lisää overheadia; `rt_*_local_b100` käyttää `!Send`-paikallispäätepisteitä, jotka rekisteröidään vain yksilankaiselle `HioCore`:lle.
   - Kilpailijoiden määritykset: `hio_chan`in asynkroniset päätepisteet ajetaan `hio_exec`-rakenteen päällä, `select` käyttää `SelectMode::Rr`-tilaa, `multiplex` käyttää neljän itsenäisen renkaan `Multiplex`-toteutusta ja `oneshot` käyttää natiivia toteutusta; `tokio`n spsc/mpsc käyttää `tokio::sync::mpsc`-toteutusta, `rt_select4_rr` ja `rt_multiplex4` ovat molemmat `tokio::select!` neljällä itsenäisellä kanavalla vuorotellen aloituskohtaa (peruutusturvallinen, ei hukkaa viestejä), `rt_oneshot` käyttää `tokio::sync::oneshot`-toteutusta, ja `rt_mpmc4_b100` ohitetaan, koska mpsc:n vastaanottopää ei ole kloonattavissa; `async-channel`-, `kanal`- ja `crossfire`-toteutuksilla ei ole natiivia nelikanavaista asynkronista select/multiplexia, joten niiden vastaavat rivit käyttävät aidosti suspendoituvaa reilua `select`-valintaa, `rt_oneshot` saa itsenäinen lähetystehtävä ajamaan vastaanottopään suspendoitumaan, ja `async-channel`/`kanal`-toteutusten oneshot simuloidaan `bounded(1)`-rakenteella yksittäistä luovutusta varten.
 - `net`: loopback-TCP-, UDP- ja Unix-domain-skenaariot.
   - Skenaariot: 64 B:n kaiku, 64 yhteyden samanaikainen kaiku, 4 KiB:n nelikerroksinen proxy, 64 KiB:n putkivirta, yhteyksien muodostusnopeus, UDP-pingpong, 64 paketin UDP-tukku, `net/udp_managed_64` (samalla loopback-palvelimella hallittu poolattu vastaanotto verrattuna klassiseen kutsujan puskuroimaan vastaanottoon), Unix-domain-kaiku ja neliytiminen kaikuruudukko.
@@ -85,16 +85,18 @@ Vertailubinaari käyttää `bench`-käännösprofiilia: Cargo pakottaa bench-koh
 
 `--out`-valitsimella määritetty raporttitiedosto kirjoitetaan uudelleen jokaisen testitapauksen jälkeen; jos yksittäinen testitapaus jumittuu, jo valmiit testitapaukset säilyvät tiedostossa ja ne voidaan yhdistää luokittain uudelleen ajettujen tulosten kanssa. Vasta normaali poistuminen tarkoittaa, että koko kierros on täydellinen, ja kerääjä päättää edelleen poistumiskoodin ja rekisterin sormenjäljen perusteella, ovatko tulokset käyttökelpoisia.
 
-Yhden komennon vertailuajo ja dokumenttien renderöinti (isäntäluettelo `~/.config/action/bench.js`-tiedoston viedyssä taulukossa):
+Yksinkertainen arviointi ja dokumenttien renderöinti (isäntälista on eksportoidussa taulossa tiedostossa `~/.config/action/bench.js`; yksittäisellä `--local`-ajolla tätä asetusta ei tarvita):
 
 ```sh
-./bench/bench/bench.js                 # kaikki isännät
-./bench/bench/bench.js --local         # vain tämä kone
-./bench/bench/bench.js --host n1,sea   # määritetyt isännät
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # kaikki isännät
+./bench/bench/bench.js --local                # päivitä vain paikallinen kone (oletuksena hostname)
+./bench/bench/bench.js --local c1             # päivitä vain c1-nimisen paikalliskon välimuisti (tai --local --name c1)
+./bench/bench/bench.js --host n1,sea          # aja vain annetut isännät uudelleen ja yhdistä muiden isäntien olemassa olevat välimuistit
+./bench/bench/bench.js --local c1 --offline   # --offline toimii yhdistettynä mihin tahansa tilaan, ohittaa S3-lähetyksen ja säilyttää olemassa olevat SVG-linkit
+./bench/bench/bench.js --render --offline     # renderöi vain välimuistin perusteella kaaviot ja dokumentit uudelleen
 ```
 
-Jokainen isäntä ajetaan itsenäisesti: yhden epäonnistuminen ei vaikuta muihin, ja epäonnistunut isäntä ei sisälly raporttiin vanhentuneilla tuloksilla; skripti luettelee epäonnistumissyyt renderöinnin jälkeen ja poistuu nollasta poikkeavalla poistokoodilla.
+Jokainen isäntä ajaa itsenäisesti: jonkin epäonnistuminen ei vaikuta muihin, ja epäonnistunut isäntä ei korvaa nykyistä raporttia vanhoilla tuloksilla; osallinen päivitys (`--local` / `--host`) säilyttää oletuksena muiden isäntien olemassa olevat välimuistit ja yhdistää yhteenveto renderöinnin jälkeen. Linux-isännät käyttävät oletuksena natiivia `glibc`:iä (`unknown-linux-gnu`) kääntämiseen ja arviointiajoon, jotta `musl`-allokaattori ei vaikuta läpimeno-dataan. Jos epäonnistuneita isäntiä on, skripti listaa epäonnistumissyyt renderöinnin jälkeen ja poistuu nollasta poikkeavalla tilakoodilla.
 
 ## Prosessitason todisteet
 

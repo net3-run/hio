@@ -1,11 +1,11 @@
-hio_fs aptver 5 salīdzināmus scenārijus, ģeometriski vidējā paātrinājuma attiecība ×1.
+hio_fs aptver 5 salīdzināmus scenārijus, ģeometriskais vidējais paātrinājuma koeficients ×1.1.
 
-![hio_fs ģeometriski vidējā paātrinājuma attiecība pret katru konkurentu](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![hio_fs ģeometriskais vidējais paātrinājuma koeficients salīdzinājumā ar konkurentiem](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurents | Scenāriju skaits | Ģeometriski vidējā paātrinājuma attiecība |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Lielāka par 1 nozīmē, ka hio ir ātrāks.

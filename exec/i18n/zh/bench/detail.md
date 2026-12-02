@@ -74,16 +74,16 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 175,793.1 | tokio | 405,116.5 | 2.3 |
-| spawn/blocking_round | hio | 23,612 | tokio | 26,652.9 | 1.1 |
-| spawn/done | hio | 69.3 | monoio | 136.2 | 2 |
-| spawn/many_batch | hio | 2,679.1 | monoio | 3,828.5 | 1.4 |
-| spawn/remote_wake | hio-mesh | 31,087.9 | - | - | - |
-| spawn/yield_rt | hio | 24.1 | tokio-mt | 33.4 | 1.4 |
-| timer/arm_cancel | hio | 28.5 | compio | 101.4 | 3.6 |
-| timer/fire_batch | - | - | compio | 70,378.7 | - |
-| timer/fire_batch_virtual | hio | 33,554.7 | tokio-ct | 354,257.8 | 10.6 |
-| timer/timeout_ready | hio | 5.3 | compio | 5.6 | 1 |
+| spawn/blocking_batch64 | hio | 152,159.5 | tokio | 546,116.2 | 3.6 |
+| spawn/blocking_round | hio | 23,228.3 | tokio | 28,905.5 | 1.2 |
+| spawn/done | hio | 62.1 | monoio | 147.8 | 2.4 |
+| spawn/many_batch | hio | 2,793.9 | monoio | 4,422.9 | 1.6 |
+| spawn/remote_wake | hio-mesh | 41,107.4 | - | - | - |
+| spawn/yield_rt | hio | 22.8 | tokio-mt | 34.6 | 1.5 |
+| timer/arm_cancel | hio | 26.9 | compio | 109.4 | 4.1 |
+| timer/fire_batch | - | - | compio | 73,867.9 | - |
+| timer/fire_batch_virtual | hio | 36,425.6 | tokio-ct | 356,562.4 | 9.8 |
+| timer/timeout_ready | hio | 5.4 | compio | 5.6 | 1 |
 
 ### Linux aarch64
 
@@ -184,13 +184,13 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 38,242 | tokio | 16,759,154.5 | 438.2 |
-| spawn/blocking_round | hio | 11,779.2 | tokio | 45,491.2 | 3.9 |
-| spawn/done | hio | 347.5 | compio | 1,106.1 | 3.2 |
-| spawn/many_batch | hio | 14,721.3 | compio | 50,818.1 | 3.5 |
-| spawn/remote_wake | hio-mesh | 35,161 | - | - | - |
-| spawn/yield_rt | hio | 139 | compio | 157.2 | 1.1 |
-| timer/arm_cancel | hio | 154.7 | compio | 427.9 | 2.8 |
-| timer/fire_batch | - | - | compio | 101,258 | - |
-| timer/fire_batch_virtual | hio | 202,589.2 | tokio-ct | 2,901,081.3 | 14.3 |
-| timer/timeout_ready | hio | 13.3 | compio | 18.4 | 1.4 |
+| spawn/blocking_batch64 | hio | 43,034.2 | tokio | 3,087,964.6 | 71.8 |
+| spawn/blocking_round | hio | 12,403.7 | tokio | 45,870.3 | 3.7 |
+| spawn/done | hio | 348.1 | compio | 1,087 | 3.1 |
+| spawn/many_batch | hio | 14,547 | compio | 51,179.9 | 3.5 |
+| spawn/remote_wake | hio-mesh | 36,221.7 | - | - | - |
+| spawn/yield_rt | hio | 138.9 | compio | 157.5 | 1.1 |
+| timer/arm_cancel | hio | 154.7 | compio | 435 | 2.8 |
+| timer/fire_batch | - | - | smol | 93,723.4 | - |
+| timer/fire_batch_virtual | hio | 203,535.2 | tokio-ct | 2,904,073.3 | 14.3 |
+| timer/timeout_ready | hio | 13.2 | compio | 18.5 | 1.4 |

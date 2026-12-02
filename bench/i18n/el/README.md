@@ -48,7 +48,7 @@ ${ ./bench/overview.md }
   - Blocking matrix: χωρητικότητα 1, bounded 100, unbounded, καλύπτοντας `spsc`, `mpsc` (1/2/4/8/16 producers) και `mpmc` (2/4/8/16 συμμετρικό fan-out), καθώς και `select` (round-robin/random/biased), weighted multiplexing (`multiplex`), wait group και async `oneshot`.
   - Ανταγωνιστές: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`· το `hio_chan` είναι πλήρως ενσωματωμένο. Οι producers/consumers των blocking batches μένουν μόνιμα σε process-level worker pool, και εντός του batch γίνεται μόνο ανάθεση tasks.
   - Async matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, καθώς και οι γραμμές park χωρητικότητας 1 `rt_spsc_park`, `rt_mpsc4_park` και οι γραμμές ελέγχου με εξαναγκασμένη ασυμμετρία `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (όνομα υλοποίησης `hio-chan-asym`), και οι γραμμές ελέγχου με εξαναγκασμένο SC για throughput `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (όνομα υλοποίησης `hio-chan-sc`).
-  - Κανόνας επιλογής πλευράς: όταν η ικανότητα είναι 1, το `bounded_async` ακολουθεί κατ' αρχήν συμμετρικό SC, ενώ η σύγκριση `_asym` της γραμμής στάθμευσης επιβάλλει τον αντίθετο κλάδο· το `./tool/benchGuard.js` ορίζει όρια παλινδρομής μέσω αναλογιών μεσών δύο σετ. Το `rt_select4_typed_rr` και το `rt_select4_rr` έχουν ίδιο πρωτόκολλο και παραμέτρους, διαφέρουν μόνο στο ότι ο επιλογέας αντικαθίσταται με `TypedSelect` (τυπική θήκη ισού τύπου του `Select`), ώστε να επιβεβαιωθεί ότι η θήκη τύπου δεν εισάγει επιπλέον κόστος· το `rt_*_local_b100` χρησιμοποιεί τοπικά σημεία συνδέσεως `!Send` και είναι εγγεγραμμένο μόνο σε μονονήμα `HioCore`.
+  - Κανόνες επιλογής πλευράς: όταν η χωρητικότητα `<= 256`, το `bounded_async` προεπιλέγει συμμετρικό SC· η αναφορά `_asym` στις σταθμευμένες γραμμές επιβάλλει την απέναντι πλευρά· το `./tool/benchGuard.js` ορίζει κατώτατα όρια παλινδρόμησης με βάση δύο συνόλα αναλογιών μεσού. Το `rt_select4_typed_rr` και το `rt_select4_rr` ακολουθούν ίδιο πρωτόκολλο και ίδια παράμετρα, με μόνη διαφορά την αντικατάσταση του επιλέκτη στο `TypedSelect` (ομοιότυπο περίβλημα τύπου του `Select`), ώστε να επιβεβαιωθεί ότι το περίβλημα τύπου δεν εισάγει επιπλέον κόστος· το `rt_*_local_b100` χρησιμοποιεί `!Send` τοπικά αποστάματα και καταχωρείται αποκλειστικά σε μονοσρηνίδο `HioCore`.
   - Ορισμοί ανταγωνιστών: το async endpoint του `hio_chan` τρέχει πάνω στο `hio_exec`, το `select` χρησιμοποιεί `SelectMode::Rr`, το `multiplex` χρησιμοποιεί `Multiplex` με τέσσερα ανεξάρτητα rings, και το `oneshot` χρησιμοποιεί native υλοποίηση· στο `tokio`, τα spsc/mpsc χρησιμοποιούν `tokio::sync::mpsc`, τα `rt_select4_rr` και `rt_multiplex4` είναι και τα δύο `tokio::select!` με εναλλασσόμενο σημείο εκκίνησης πάνω σε τέσσερα ανεξάρτητα channels (cancel-safe, χωρίς απώλεια μηνυμάτων), το `rt_oneshot` χρησιμοποιεί `tokio::sync::oneshot`, και το `rt_mpmc4_b100` γίνεται skip επειδή το receive end του mpsc δεν είναι cloneable· τα `async-channel`, `kanal` και `crossfire` δεν έχουν native τετραπλό async select/multiplex, οπότε οι αντίστοιχες γραμμές τους χρησιμοποιούν πραγματικά suspended fair `select`, το `rt_oneshot` οδηγείται από ξεχωριστό task αποστολής που κάνει suspend το receive end, και τα oneshot των `async-channel`/`kanal` προσομοιώνουν μία μόνο παράδοση με `bounded(1)`.
 - `net`: loopback TCP, UDP και Unix domain scenarios.
   - Scenarios: echo 64B, ταυτόχρονο echo 64 connections, layer-4 proxy 4KiB, pipe stream 64KiB, connection-establishment rate, UDP ping-pong, UDP batch 64 πακέτων, `net/udp_managed_64` (σύγκριση managed pooled receive με classic caller-buffer receive στον ίδιο loopback server), Unix domain echo και quad-core echo mesh.
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 Το report file που ορίζει το `--out` ξαναγράφεται μετά την ολοκλήρωση κάθε case· αν ένα case κολλήσει, τα cases που έχουν ήδη ολοκληρωθεί παραμένουν στο file και μπορούν να συγχωνευτούν με αποτελέσματα από επανεκτέλεση ανά κατηγορία· μόνο η κανονική έξοδος σημαίνει ότι ολόκληρο το run είναι πλήρες, και ο collector εξακολουθεί να κρίνει αν τα αποτελέσματα είναι χρησιμοποιήσιμα από το exit code και το registry fingerprint.
 
-Μονοβηματικό benchmark και rendering εγγράφου (η λίστα hosts βρίσκεται στο exported array του `~/.config/action/bench.js`):
+Αξιολόγηση και αποτύπωση τεκμηρίωσης με ένα κλικ (ο κατάλογος υπολογιστών βρίσκεται στο εξαγόμενο πίελο του `~/.config/action/bench.js`· κατά εκτέλεση μόνο `--local` δεν απαιτείται η ρύθμιση αυτή):
 
 ```sh
-./bench/bench/bench.js                 # όλοι οι hosts
-./bench/bench/bench.js --local         # μόνο τοπικά
-./bench/bench/bench.js --host n1,sea   # συγκεκριμένοι hosts
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # όλοι οι υπολογιστές
+./bench/bench/bench.js --local                # ενημέρωση μόνο τοπικού (προεπιλογή: hostname)
+./bench/bench/bench.js --local c1             # ενημέρωση μόνο τοπικού cache με όνομα c1 (ή --local --name c1)
+./bench/bench/bench.js --host n1,sea          # επανεκτέλεση μόνο στους καθορισμένους υπολογιστές και ενοποίηση των υπαρχουσών caches των υπόλοιπων
+./bench/bench/bench.js --local c1 --offline   # το --offline συνδυάζεται με οποιαδήποτε λειτουργία, παραλείπει το upload στο S3 και διατηρεί τους υπάρχοντες συνδέσμους SVG
+./bench/bench/bench.js --render --offline     # επανααποτύπωση γραφημάτων και τεκμηρίωσης μόνο βάσει cache
 ```
 
-Κάθε ξενιστής εκτελείται ανεξάρτητα· η αποτυχία ενός δεν επηρεάζει τους υπόλοιπους και οι αποτυχημένοι ξενιστές δεν εμφανίζονται στην αναφορά με παλιά αποτελέσματα. Το σενάριο παραθέτει τους λόγους αποτυχίας μετά την ολοκλήρωση της αποδόμησης και εξέρχεται με μη μηδενικό κώδικα.
+Κάθε υπολογιστής εκτελείται ανεξάρτητα: αποτυχία σε έναν δεν επηρεάζει τους υπόλοιπους, και οι αποτυχημένοι δεν αντικαθιστούν την τρέχουσα αναφορά με παλιά αποτελέσματα· οι τοπικές ενημερώσεις (`--local` / `--host`) διατηρούν ως εξ ορισμού τα υπάρχοντα caches των υπόλοιπων υπολογιστών και συγχωνεύουν τα αποτελέσματα μετά την ολοκλήρωση της αποτύπωσης. Οι υπολογιστές Linux χρησιμοποιούν ως εξ ορισμού το γνήσιο `glibc` (`unknown-linux-gnu`) για μεταγλώττιση και εκτέλεση των αξιολογήσεων, αποφεύγοντας την επίδραση του allocators `musl` στα δεδομένα απόδοσης. Αν υπάρχουν αποτυχημένοι υπολογιστές, το script παραθέτει τους λόγους αποτυχίας μετά την αποτύπωση και τερματίζει με μη μηδενικό κώδικα.
 
 ## Στοιχεία επιπέδου διεργασίας
 

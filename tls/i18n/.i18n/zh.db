@@ -11782,3 +11782,13 @@ e500XZunaFYPJOKacpxlLg | tls/echo_4k | hio | 123,056.8 | tokio-rustls | 125,258.
 I9b7VRc1znQLKwk6ebUF7A | tls/handshake_full | hio | 1,401,972.7 | tokio-rustls | 1,386,366.7 | 1 |
 rfaRuS4K02cd6HRiUEa36g | tls/handshake_resume | hio | 1,402,572 | tokio-rustls | 1,399,730.3 | 1 |
 O68ZY1Q5heuGD-LCvRFKGQ | tls/pipe_64k | hio | 82,230,700 | tokio-rustls | 71,520,300 | 0.9 |
+$51t5NEH7MDOh5LFrSqTrTQ
+Ghk4Nl1C7h7-AfZwF4j4hA hio_tls 覆盖 4 个可对比场景，几何平均加速比 ×1.1。
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+WtjKPwpW0zrU3A_atm73Eg | tokio | 4 | 1.1 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/51t5NEH7MDOh5LFrSqTrTQ
+Ghk4Nl1C7h7-AfZwF4j4hA hio_tls covers 4 comparable scenarios, with a geometric mean speedup of ×1.1.
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
+WtjKPwpW0zrU3A_atm73Eg | tokio | 4 | 1.1 |
+5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.

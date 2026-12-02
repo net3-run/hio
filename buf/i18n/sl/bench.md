@@ -1,6 +1,6 @@
 hio_buf pokrije 7 primerljivih scenarijev, geometrijska povprečna pospešitev ×1,4.
 
-![Geometrijska povprečna pospešitev hio_buf glede na posamezne tekmovalce](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometrijska povprečna pospešitev hio_buf v primerjavi s tekmeci](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Tekmovalci | Število scenarijev | Geometrijska povprečna pospešitev |
 | --- | ---: | ---: |

@@ -1,6 +1,6 @@
 hio_buf cubre 7 escenarios comparables, cun factor de aceleración xeométrica de ×1.4.
 
-![Factor de aceleración xeométrica de hio_buf respecto a cada competidor](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Racio medio xeométrico de aceleración de hio_buf en relación con cada compitente](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Competidor | Nº de escenarios | Factor de aceleración xeométrica |
 | --- | ---: | ---: |

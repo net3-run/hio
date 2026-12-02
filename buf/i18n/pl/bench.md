@@ -1,6 +1,6 @@
 hio_buf obejmuje 7 porównywalnych scenariuszy; średnia geometryczna przyspieszenia ×1,4.
 
-![Średnia geometryczna przyspieszenia hio_buf w porównaniu z konkurencją](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Średnia geometryczna przyspieszenia hio_buf względem poszczególnych konkurencji](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Konkurencja | Liczba scenariuszy | Średnia geometryczna przyspieszenia |
 | --- | ---: | ---: |

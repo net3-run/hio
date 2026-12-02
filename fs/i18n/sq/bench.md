@@ -1,11 +1,11 @@
-hio_fs mbulon 5 skenarë të krahasueshëm, me raportin mesatar gjeometrik të përshpejtimit ×1.
+hio_fs mbulon 5 skenarë të krahasueshëm, raporti mesatar gjeometrik i nxitjes ×1.1.
 
-![Raporti mesatar gjeometrik i përshpejtimit të hio_fs në krahasim me konkurrentët](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Raporti mesatar gjeometrik i nxitjes së hio_fs në krahasim me secilin konkurent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurrenti | Numri i skenarëve | Raporti mesatar gjeometrik i përshpejtimit |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Një vlerë më e madhe se 1 tregon se hio është më i shpejtë.

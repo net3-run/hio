@@ -1,6 +1,6 @@
 hio_buf dekt 7 vergelijkbare scenario's; geometrisch gemiddelde versnellingsfactor ×1,4.
 
-![Geometrisch gemiddelde versnellingsfactor van hio_buf ten opzichte van concurrenten](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometrische gemiddelde speed-up van hio_buf ten opzichte van de verschillende concurrenten](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Concurrent | Aantal scenario's | Geometrisch gemiddelde versnellingsfactor |
 | --- | ---: | ---: |

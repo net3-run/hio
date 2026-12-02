@@ -48,7 +48,7 @@ NAPI je privzeto izklopljen; tudi eksplicitni razred deluje samo na kontrolnih v
   - Matrika blokirajočih: kapaciteta 1, omejena 100, neomejena; pokriva `spsc`, `mpsc` (1/2/4/8/16 proizvajalcev) in `mpmc` (2/4/8/16 simetričnih razvejitev), dodatno `select` (kroženje/naključno/pristransko), uteženo multipleksiranje (`multiplex`), skupino za čakanje in asinhroni `oneshot`.
   - Konkurenčne rešitve: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` je vključen v vse. Proizvajalci/porabniki blokirajočih serij so stalno v delovnem naboru na ravni procesa, znotraj serije se samo oddajajo naloge.
   - Asinhrona matrika `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, ter parkirne vrstice s kapaciteto 1 `rt_spsc_park`, `rt_mpsc4_park` in kontrolne vrstice, prisiljene k asimetriji, `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (ime implementacije `hio-chan-asym`), ter kontrolne vrstice s prisiljenim SC za vrstice prepustnosti `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (ime implementacije `hio-chan-sc`).
-  - Pravila za izbiro strani: ob kapaciti 1 `bounded_async` privzeto uporabi simetrično SC, kjer primerjava `_asym` pri zaustavljenih vrsticah prisili drugo stran; `./tool/benchGuard.js` z razmerjem dveh medijanskih vrednosti določi prag za regresijo. `rt_select4_typed_rr` in `rt_select4_rr` uporabljata isti protokol in iste parametre, edina razlika pa je izmenjava izbirnika z `TypedSelect` (tipovska lupinica istega tipa kot `Select`), da se potrdi, da tipovska lupinica ne prinese dodatne obremenitve; `rt_*_local_b100` uporablja lokalne končne točke `!Send` in je registriran izključno v enojniti `HioCore`.
+  - Pravila za izbiro strani: ko je kapaciteta `<= 256`, `bounded_async` privzeto uporablja simetrični SC; parkirane vrstice z `_asym` za primerjavo prisilijo na nasprotno stran. `./tool/benchGuard.js` z dvema skupinama medianskih razmerij nastavi prag za regresijo. `rt_select4_typed_rr` in `rt_select4_rr` imata isti protokol in iste parametre; edina razlika je, da izbiralnik zamenjata z `TypedSelect` (tipovni ovoj za isti tip kot `Select`), da potrdimo, da tipovni ovoj ne prinaša dodatnih stroškov. `rt_*_local_b100` uporablja lokalno `!Send` končno točko in se registrira le na enoniti `HioCore`.
   - Merila konkurenčnih rešitev: asinhrone končne točke `hio_chan` tečejo na `hio_exec`, `select` uporablja `SelectMode::Rr`, `multiplex` uporablja `Multiplex` s štirimi neodvisnimi obroči, `oneshot` pa izvorno implementacijo; `tokio` za spsc/mpsc uporablja `tokio::sync::mpsc`, `rt_select4_rr` in `rt_multiplex4` uporabljata `tokio::select!` z izmenjujočim se začetkom na štirih neodvisnih kanalih (varen glede preklica, ne izgublja sporočil), `rt_oneshot` uporablja `tokio::sync::oneshot`, `rt_mpmc4_b100` se preskoči, ker sprejemnega konca mpsc ni mogoče klonirati; `async-channel`, `kanal` in `crossfire` nimajo izvornega štirismernega asinhronega select/multiplex, njihove ustrezne vrstice uporabljajo pravični `select`, ki dejansko čaka, `rt_oneshot` pa ima čakajoči sprejemni konec, ki ga poganja ločena naloga pošiljanja; oneshot pri `async-channel`/`kanal` simulira enkratno predajo z `bounded(1)`.
 - `net`: scenariji povratne zanke TCP, UDP in Unix domene.
   - Scenariji: odmev 64B, 64 sočasnih povezav z odmevom, proxy na četrtem sloju 4KiB, 64KiB cevni tok, hitrost vzpostavljanja povezav, UDP ping-pong, paketna serija 64 paketov UDP, `net/udp_managed_64` (primerjava upravljanega zbirnega sprejemanja paketov in klasičnega sprejemanja v medpomnilnik klicalca na istem loopback strežniku), odmev v Unix domeni in štirijedrna mreža odmevov.
@@ -85,16 +85,18 @@ Merilna binarna datoteka uporablja prevajalski profil `bench`: Cargo za cilj ben
 
 Datoteka poročila, ki jo določi `--out`, se po vsakem končanem testnem primeru enkrat prepiše; če se posamezen testni primer zatakne, končani primeri ostanejo v datoteki in jih je mogoče združiti z rezultati ponovnega izvajanja po kategorijah; samo normalna zapustitev pomeni, da je celoten krog popoln, zbiralnik pa še vedno glede na izhodno kodo in prstni odtis registra odloči, ali so rezultati uporabni.
 
-Enoklikna meritev in upodabljanje dokumentacije (seznam gostiteljev je v izvoženi matriki datoteke `~/.config/action/bench.js`):
+Ocenjevanje in izris dokumentacije z enim klikom (seznam gostiteljev je v izvoženem poljubnem seznamu v `~/.config/action/bench.js`; pri samostalnem zagonu `--local` ta konfiguracija ni potrebna):
 
 ```sh
-./bench/bench/bench.js                 # vse gostiteljice
-./bench/bench/bench.js --local         # samo ta gostiteljica
-./bench/bench/bench.js --host n1,sea   # določene gostiteljice
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # vsi gostitelji
+./bench/bench/bench.js --local                # posodobi le lokalni stroj (privzeto vzame hostname)
+./bench/bench/bench.js --local c1             # posodobi le lokalni keš z imenom c1 (ali --local --name c1)
+./bench/bench/bench.js --host n1,sea          # ponovno zaženi le določene gostitelje in združi obstoječe keše preostalih gostiteljev
+./bench/bench/bench.js --local c1 --offline   # --offline je združljiv s poljubnim načinom, preskoči nalaganje na S3 in ohrani obstoječe SVG povezave
+./bench/bench/bench.js --render --offline     # le znova izriši grafike in dokumentacijo iz keša
 ```
 
-Vsak gostitelj se samostojno izvaža: neuspeh enega ne vpliva na ostale, neuspešen gostitelj se v poročilu ne prikaže s starimi rezultati; skripta po končanem izrisu navede razloge za neuspeh in konča s kodo, različno od ničele.
+Vsak gostitelj deluje samostojno: neuspeh na enem ne vpliva na preostale; neuspešen gostitelj ne bo prekril tekočega poročila s starimi rezultati. Delna posodobitev (`--local` / `--host`) privzeto ohrani obstoječe keše preostalih gostiteljev in jih združi v povzetek po končanem izrisu. Gostitelji Linux privzeto uporabljajo izvirni `glibc` (`unknown-linux-gnu`) za kompilacijo in zagon ocenitev, da se izogne vplivu dodeljevalnika `musl` na podatke o pretočnosti. Če obstajajo neuspešni gostitelji, skripta po končanem izrisu navede razloge za napake in izstopi z nenulovnim kodom.
 
 ## Procesni dokazi
 

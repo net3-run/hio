@@ -1,14 +1,14 @@
-hio_chan pokrije 36 primerljivih scenarijev, geometrijska povprečna pospešitev ×0,8.
+hio_chan pokriva 36 primerljivih scenarijev, z geometrijskim povprečjem pospeška ×1.
 
-![Geometrijska povprečna pospešitev hio_chana glede na tekmovce](https://x-0.kdns.fr/58eRrBEAUr5oWiR33bA3FsS6Pu2IRBxNVPl1KH2Ks_A)
+![hio_chan – geometrijsko povprečje pospeška glede na posamezne tekmence](https://x-0.kdns.fr/fp0xyAKaI_KB2WB--MuqJwahpGTFc7VLTYUNBqdDYvM)
 
 | Tekmonec | Število scenarijev | Geometrijska povprečna pospešitev |
 | --- | ---: | ---: |
-| tokio | 4 | 1.3 |
-| std | 3 | 0.8 |
-| kanal | 27 | 0.8 |
-| crossfire | 30 | 0.8 |
-| crossbeam | 21 | 0.7 |
-| flume | 5 | 0.6 |
+| tokio | 4 | 1.5 |
+| kanal | 26 | 0.9 |
+| crossfire | 28 | 0.9 |
+| crossbeam | 21 | 0.9 |
+| flume | 5 | 0.9 |
+| std | 2 | 0.7 |
 
 > Večje od 1 pomeni, da je hio hitrejša.

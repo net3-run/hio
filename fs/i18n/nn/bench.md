@@ -1,11 +1,11 @@
-hio_fs dekkjer 5 samanliknbare scenario, geometrisk gjennomsnittleg snøggingsfaktor ×1.
+hio_fs dekkjer 5 samanliknbare scenarier, med geometrisk gjennommittleg akselerasjon ×1,1.
 
-![geometrisk gjennomsnittleg snøggingsfaktor for hio_fs samanlikna med konkurrentane](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![hio_fs sin geometrisk gjennommittleg akselerasjon i forhold til motstandarane](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurrent | Tal på scenario | Geometrisk gjennomsnittleg snøggingsfaktor |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Større enn 1 tyder på at hio er raskare.

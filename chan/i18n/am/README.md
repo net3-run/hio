@@ -197,7 +197,7 @@ Cross-thread endpoints Dekker edgeን ለመዝጋት በሁለት መስመሮ�
 - Asymmetric፡ hot-path ላይ producer `light_barrier` ብቻ ያካሂዳል፣ Linux ላይ `MEMBARRIER_CMD_PRIVATE_EXPEDITED` (ወይም Windows) ተመዝግቦ ሲሆን `compiler_fence` ነው፣ ይህም በመልዕክት ጊዜ zero hardware fence ማለት ነው፤ park-side አንድ process-level `heavy_barrier` (`SYS_membarrier` / `FlushProcessWriteBuffers`) ይከፍላል።
 - Symmetric SC፡ ሁለቱም endpoints publish ከprobe መካከል ሁለቱም አንድ `fence(SeqCst)` ያካሂዳሉ፣ በመልዕክት ጊዜ ~7.5 ns፣ ግን park process-level refresh አያስፈልግም።
 
-Asymmetric approach በመልዕክት ጊዜ ከሁለት fences ይቆጥባል፣ ዋጋው በእውነተኛ park ጊዜ ብቻ ነው። Park rate ዝቅተኛ ሲሆን ፈጣን ነው (throughput scenarios −25% −44%)፣ ግን park ከፍተኛ ሲሆን 1.5–1.6 ጊዜ ይጠፋል (capacity 1 ping-pong shape)። ስለዚህ bounded endpoints default፡ `cap <= ASYNC_SC_MAX_BOUND` (8) SC ይሄዳል፣ `cap > 8` ከunbounded endpoints ከplatform default asymmetric protocol ይሄዳሉ፤ `Multiplex` እያንዳንዱ stream በራሱ capacity ወገን ይምረጣል። `chan/rt
+ያልገደፈ ስሪት በእያንዳንዱ መልእክት ላይ ሁለት ፌንስ ያቅነስ፤ ዋጋው በእውነተኛ ማቆም ጊዜ ብቻ ይከሰታል። ማቆም መጠን ዝቅተኛ ሲሆን ፈጣን ነው (የፍሰት ሁኔታ −25% −44%)፣ ነገር ግን ማቆም ጠባብ ሲሆን 1.5–1.6 ጊዜ ያጠፋል (አቅም 1 ፒንግ-ፖንግ ቅርጽ)። ስለዚህ የተገደበ መዳረሻ አጠቃላይ፦ `cap <= ASYNC_SC_MAX_BOUND` (256) SC ይጠቀማል፣ `cap > 256` እና ያልተገደቡ መዳረሻዎች የድራር አጠቃላይ ያልገደፈ ፕሮቶኮል ይጠቀማሉ፤ `Multiplex` እያንዳንዱን ስትሪም በራሱ አቅም ሁከት ይምረጣል። `chan/rt_*_park` ሁኔታዎች `_asym` ማነጻጸር መስመር ያካትታሉ፣ `chan/rt_*_b100` ሁኔታዎች `_sc` ማነጻጸር መስመር ያካትታሉ፣ `./tool/benchGuard.js` የእነዚህን መካከለኛ ሬሾ በመጠቀም ይህን ሕግ በሁለት ጫፎች ይጠብቃል።
 
 ### Routing
 

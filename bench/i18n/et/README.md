@@ -48,7 +48,7 @@ NAPI on vaikimisi välja lülitatud, selgituslik taseme mõjutab ainult kontroll
   - Blokeeruv matriks: maht 1, piiratud 100, piiramatu; katteb `spsc`, `mpsc` (1/2/4/8/16 tootjat) ja `mpmc` (2/4/8/16 sümmeetriline väljalaske), lisaks `select` (pollimine/juhuslik/kaaluv), kaaluga mitmesuunaline mürdmine (`multiplex`), oote rühm ja asünkroonne `oneshot`.
   - Konkurendid: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` on täielikult ühendatud. Blokeerivate parteide tootjad/tarbijad püsivad protsessitasandi töötiigi sees, partiis suunatakse ainult ülesandeid.
   - Asünkroonne matriks `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, ning mahtu 1 peatumisridad `rt_spsc_park`, `rt_mpsc4_park` ja sundasümmeetrilised kontrollridad `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (teostuse nimi `hio-chan-asym`), läbitulemus ridade sunnitud SC kontrollridad `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (teostuse nimi `hio-chan-sc`).
-  - Poolte valikureeglid: mahtuvuse 1 korral `bounded_async` vaikimisi sümmeetrilise SC, peatumisriva `_asym` kontroll sunnib vastandpoolt; `./tool/benchGuard.js` määrab regressioonipiirmäära kahe rühma mediaansuhete alusel. `rt_select4_typed_rr` ja `rt_select4_rr` kasutavad sama protokoli ja samu parameetreid, ainuke muudatus on valiija asendamine `TypedSelect`-iga (`Select`-i sama tüüpi kate), et kinnitada, et tüüpikate ei too kaasa lisakulu; `rt_*_local_b100` kasutab `!Send` kohalikke lõppeid, registreeritud ainult ühelõigilisel `HioCore`-l.
+  - Ühiku valiku reeglid: kui mahtuvus on `<= 256`, kasutab `bounded_async` vaikimisi sümmeetrilist SC-d; seisvate ridade `_asym` võrdlus sunnib vastaspoolt; `./tool/benchGuard.js` kasutab kahe rühma mediaani suhet regressiooni küüse seadmiseks. `rt_select4_typed_rr` ja `rt_select4_rr` kasutavad sama protokollit ja samu parameetreid, ainus muudatus on selektori asetus `TypedSelect`-ga (`Select` isomorfne tüübikere), et kinnitada, et tüübikere ei too kaasa lisakulu; `rt_*_local_b100` kasutab `!Send` lokaalseid lõpppunkte, mis on registreeritud ainult ühe lõngaga `HioCore`-le.
   - Konkurentide meetod: `hio_chan` asünkrooned lõpp-punktid töötavad `hio_exec`-is, `select` kasutab `SelectMode::Rr`, `multiplex` kasutab nelja sõltumatut ringi `Multiplex`-i, `oneshot` kasutab natiiivi teostust; `tokio` spsc/mpsc kasutab `tokio::sync::mpsc`-i, `rt_select4_rr` ja `rt_multiplex4` on mõlemad nelja sõltumatu kanaliga vahelduva alguspunktiga `tokio::select!` (tühistamisel ohutu, ei kaota sõnumeid), `rt_oneshot` kasutab `tokio::sync::oneshot`-i, `rt_mpmc4_b100` jäetakse vahele, sest mpsc vastuvõtjat ei saa kloonida; `async-channel`, `kanal` ja `crossfire` ei oma natiiivi neljaliitelist asünkroonset select/multiplex-i, nende ridad kasutavad tegelikult peatumist teostavat ausat `select`-i, `rt_oneshot` on sõltumatu saatjaülesandega, mis hoiab vastuvõtjat peatatuna, `async-channel`/`kanal` oneshot kasutab `bounded(1)`-i ühekorra üleandmise simuleerimiseks.
 - `net`: loopback TCP, UDP ja Unix domeni stsenaariumid.
   - Stsenaariumid: 64B kaja, 64 ühenduse paralleelne kaja, 4KiB neljakihi proksi, 64KiB toruvool, ühenduse loomiskiirus, UDP pingpong, 64 paketi UDP partii, `net/udp_managed_64` (sama loopback serveril halduspooli poolitatud paketite vastuvõtt vs klassikaline kutseja puhverdatud vastuvõtt), Unix domeni kaja ja nelja tuuma kajavõrk.
@@ -85,16 +85,18 @@ Põhimõõtmise binari kasutab `bench` kompileerimise taset: Cargo sunnib bench 
 
 `--out` määratud raportifail kirjutatakse üle iga lõpetatud testijuhtumi järel; ühe testijuhtumi kleepumisel jäävad juba lõpetatud testijuhtumid faili säilu, neid saab ühendada kategooria järgi uuesti käituda tulemustega; ainult normaalne väljumine esindab kogu käigu täielikkust, koguja määrab tulemuse kasutuskõlblikkuse väljumiskoodi ja registri sõrmõjajälje põhjal.
 
-Ühe nupiga põhimõõtmine ja dokumendi renderdus (masinade nimekiri on `~/.config/action/bench.js` ekspordimassiivis):
+Üheklahviga läbitulemustestamine ja dokumendi renderdamine (masinate loetelu on `~/.config/action/bench.js` eksporditud massiivis; ainult `--local` käitamisel pole seda seadistust vaja):
 
 ```sh
-./bench/bench/bench.js                 # kõik masinad
-./bench/bench/bench.js --local         # ainult kohalik masin
-./bench/bench/bench.js --host n1,sea   # määratud masinad
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # kõik masinad
+./bench/bench/bench.js --local                # ainult kohaliku masina vahemälu uuendamine (vaikimisi kasutatakse hostnime)
+./bench/bench/bench.js --local c1             # ainult c1 nimega kohaliku masina vahemälu uuendamine (või --local --name c1)
+./bench/bench/bench.js --host n1,sea          # ainult määratud masinate uuesti käivitamine ja ülejäänud masinate olemasoleva vahemälu liitmine
+./bench/bench/bench.js --local c1 --offline   # --offline sobib koos suvalise režiimiga, jättes vahele S3 üleslaadimise ja säilitades olemasolevad SVG lingid
+./bench/bench/bench.js --render --offline     # ainult vahemälu põhjal diagrammide ja dokumentide uuesti renderdamine
 ```
 
-Iga host töötab sõltumatult: ühe hosti ebaõnnestumine ei mõjuta teisi hoste, ebaõnnestunud hostid ei ilmu aruandes vanade tulemustega; skript loetleb ebaõnnestumiste põhjused pärast renderdamise lõpetamist ja väljub nullist erineva koodiga.
+Iga masin töötab iseseisvalt: ühe masina ebaõnnestumine ei mõjuta ülejäänud masinaid, ebaõnnestunud masin ei kirjuta vanu tulemusid üle praeguse aruande; osaline uuendus (`--local` / `--host`) säilitab vaikimisi ülejäänud masinate olemasoleva vahemälu ja liidab kokkuvõtte pärast renderdamise lõppu. Linuxi masinad kasutavad vaikimisi natiivset `glibc`-i (`unknown-linux-gnu`) kompilamiseks ja läbitulemustestamise käitamiseks, vältimaks `musl` eraldaja mõju läbitulemusandmetele. Kui esineb ebaõnnestunud masinaid, loetleb skript renderdamise järel ebaõnnestumiste põhjused ja lõpetab mittenullise koodiga.
 
 ## Protsessitasandi tõendid
 

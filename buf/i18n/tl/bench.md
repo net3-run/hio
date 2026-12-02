@@ -1,6 +1,6 @@
 Ang hio_buf ay nakakasakop ng 7 kaharapang scenario, na may geometric mean speedup na ×1.4.
 
-![Geometric mean speedup ng hio_buf laban sa bawat kalaban](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometric mean speedup ratio ng hio_buf kumpara sa bawat kompetitor](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Kalaban | Bilang ng Scenario | Geometric Mean Speedup |
 | --- | ---: | ---: |

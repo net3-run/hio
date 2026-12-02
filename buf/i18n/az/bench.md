@@ -1,6 +1,6 @@
 hio_buf 7 müqayisə olunan ssenariyə əhatə edir, həndəsi orta sürətlənmə əmsalı ×1.4.
 
-![hio_buf-ın rəqiblərə nisbətən həndəsi orta sürətlənmə əmsalı](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf-un müxtəlif rəqiblərə nisbətən həndəsi orta sürətlənmə nisbəti](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə əmsalı |
 | --- | ---: | ---: |

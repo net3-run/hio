@@ -1,11 +1,11 @@
-Tha hio_fs a' còmhdach 5 suidheachaidhean a ghabhas coimeas, le luathachadh meadhan geoimeatrach de ×1。
+Tha hio_fs a' còmhdach 5 suidheachaidhean coimeasach, le co-mhaidh luathachaidh mheadhanach gaeomaideach ×1.1.
 
-![Luathachadh meadhan geoimeatrach hio_fs an coimeas ri gach co-fharpaiseach](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Co-mhaidh luathachaidh mheadhanach gaeomaideach hio_fs an coimeas ri gach far-daigh](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Co-fharpaiseach | Àireamh shuidheachaidhean | Luathachadh meadhan geoimeatrach |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Tha àireamh nas motha na 1 a' ciallachadh gu bheil hio nas luaithe。

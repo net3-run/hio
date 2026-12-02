@@ -1,6 +1,6 @@
 hio_buf, 7 karşılaştırılabilir senaryoyu kapsar; geometrik ortalama hızlanma oranı ×1.4.
 
-![hio_buf'un rakiplere göre geometrik ortalama hızlanma oranı](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf'un rakiplere kıyasla geometrik ortalama hızlandırma oranı](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Rakip | Senaryo Sayısı | Geometrik Ortalama Hızlanma Oranı |
 | --- | ---: | ---: |

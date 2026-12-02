@@ -1,6 +1,6 @@
 hio_buf dekkar 7 samanliknbare scenarioar, geometrisk gjennomsnittleg speed-up ×1,4.
 
-![Geometrisk gjennomsnittleg speed-up for hio_buf samanlikna med konkurrentane](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf: geometrisk gjennomsnittleg tilvekst samanlikna med konkurrentane](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Konkurrent | Talet på scenarioar | Geometrisk gjennomsnittleg speed-up |
 | --- | ---: | ---: |

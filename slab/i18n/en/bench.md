@@ -1,6 +1,6 @@
 hio_slab covers 6 comparable scenarios with a geometric mean speedup of ×0.6.
 
-![hio_slab geometric mean speedup vs. each competitor](https://x-0.kdns.fr/pOijldevIMlPlnKKUTVcfx90ncLT3R068hnmqR6WjcU)
+![Geometric mean speedup of hio_slab relative to each competitor](https://x-0.kdns.fr/Hfqix9--fFle6hVwFkjYGvldF1RLDJ3DnD1nJn5YZMI)
 
 | Competitor | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |

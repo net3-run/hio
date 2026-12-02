@@ -1,12 +1,12 @@
-hio_exec 8 ሊነጻጸሩ የሚችሉ ሁኔታዎችን ይሸፍናል፣ የጂኦሜትሪክ አማካይ የፍጥነት መጨመሪያ ጥምርታ ×2.9።
+hio_exec 8 ተመጣጣኝ ድህረ ሁኔታዎችን ይሸፍናል፣ ጀኦሜትሪያዊ አማካይ ፍጥነት ግምት ×3።
 
-![hio_exec ከእያንዳንዱ ተወዳዳሪ ምርት አንጻር ያለው የጂኦሜትሪክ አማካይ የፍጥነት መጨመሪያ ጥምርታ](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![hio_exec ከተፎካሪዎች ጋር ጀኦሜትሪያዊ አማካይ ፍጥነት ግምት](https://x-0.kdns.fr/dkT9MI-N21vKoNtmvxCsvjJFyYcADCQz4gMXrpiWfiw)
 
 | ተወዳዳሪ ምርት | የሁኔታዎች ብዛት | የጂኦሜትሪክ አማካይ የፍጥነት መጨመሪያ ጥምርታ |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
 | smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > ከ 1 በላይ መሆን hio የበለጠ ፈጣን መሆኑን ያመለክታል።

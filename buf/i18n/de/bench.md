@@ -1,6 +1,6 @@
 hio_buf deckt 7 vergleichbare Szenarien ab, geometrischer Mittel-Beschleunigungsfaktor ×1,4.
 
-![Geometrischer Mittel-Beschleunigungsfaktor von hio_buf gegenüber den jeweiligen Wettbewerbern](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Geometrisches Mittel des Speedups von hio_buf gegenüber den einzelnen Wettbewerbern](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Wettbewerber | Szenarioanzahl | Geometrischer Mittel-Beschleunigungsfaktor |
 | --- | ---: | ---: |

@@ -1,6 +1,6 @@
 hio_buf 7 senaryoyên berawirdkirinê vedigire, navîna geometîk a lezgînê ×1.4.
 
-![Navîna geometîk a lezgîna hio_buf li hember her rakîbek](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![Navîna geometrîk a rêjeya lezdanê hio_buf li hember hemû pêşbaziyên din](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Rakîb | Hejmara senaryoyan | Navîna geometîk a lezgînê |
 | --- | ---: | ---: |

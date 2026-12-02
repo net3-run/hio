@@ -48,7 +48,7 @@ NAPI ເປັນ disabled ໂດຍ default, explicit tier ກໍ່ act ຕໍ
   - Blocking matrix: capacity 1, bounded 100, unbounded, ປົກກຸ້ມ `spsc`, `mpsc` (1/2/4/8/16 producers) ແລະ `mpmc` (2/4/8/16 symmetric fan-out), ຈາກນັ້ນ `select` (round-robin/random/priority), weighted multiplexing (`multiplex`), wait groups ແລະ async `oneshot`.
   - ຄູ່ແຂ່ງ: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` ຖືກຕິດຕັ້ງທັງໝົດ. Producers/consumers ຂອງ blocking batch ຕົ້ນຕໍ່ຢູ່ໃນ process-level work pool, ໃນ batch ນຳຈັກ work ເທົ່ານັ້ນ.
   - Async matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, ລວມ park rows capacity 1 `rt_spsc_park`, `rt_mpsc4_park` ແລະ control rows ທີ່ບັງຄັບ asymmetric `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (ຊື່ການຈັດຕັ້ງ `hio-chan-asym`), throughput rows ທີ່ບັງຄັບ SC control `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (ຊື່ການຈັດຕັ້ງ `hio-chan-sc`).
-  - ກົດເກນເລືອກຂ້າງ: ເມື່ອຄວາມສາມາດແມ່ນ 1, `bounded_async` ໂດຍຕົວເລີ່ມຈະໃຊ້ SC ສະແມ່ງ, ລາຍການ `_asym` ສຳລັບແຖບທີ່ຢຸດພັກຈະບັງຄັບໃຊ້ຂ້າງກົງກັນຂ້າມ; `./tool/benchGuard.js` ໃຊ້ອັດຕາສ່ວນກາງຂອງ 2 ກຸ່ມເພື່ອກຳນົດແຖບຂີດກະແພນ (regression threshold). `rt_select4_typed_rr` ແລະ `rt_select4_rr` ໃຊ້ໂປຣຕອໂຄລ ແລະ ປາຣາມິເຕີຊະເໜືອດຽວກັນ, ກ່ອນຊຸດປ່ຽນ selector ເປັນ `TypedSelect` (ໂຄມຊະເໜືອຂອງ `Select`), ເພື່ອຢືນຢັນວ່າໂຄມຊະເໜືອບໍ່ເພີ່ມຄ່າໃຊ້ຈ່າຍເພີ່ມເຕີມ; `rt_*_local_b100` ໃຊ້ endpoint ເທັກສະ (local) `!Send`, ເລີ່ມດຽວທຽມລົງໃນ `HioCore` ສາມ່ເພດດຽວ.
+  - ກົດໜ່ວຍເລືອກຂ້າງ: ເມື່ອຄວາມສາມາດ `<= 256`, `bounded_async` ໂດຍຄັ້ງຈຳເລັດຈະໃຊ້ SC ຊຸດສົມ, ແຖບຢຸດຂອງ `_asym` ປຽບທຽບຈະບັງຄັບໃຊ້ຂ້າງອື່ນ; `./tool/benchGuard.js` ໃຊ້ອັດຕາສ່ວນກາງຂອງສອງກຸ່ມເພື່ອກຳນົດຂີດຈຳກັດການກັບຄືນ. `rt_select4_typed_rr` ແລະ `rt_select4_rr` ໃຊ້ໂພທອກອນດຽວກັນ ປ້ຳກົນດຽວກັນ, ທຸງແທນ selector ເປັນ `TypedSelect` (shell ປະເພດດຽວກັບ `Select`) ເພື່ອຢັ້ງຢືນວ່າ shell ປະເພດບໍ່ໄດ້ນຳເອົາຄ່າໃຊ້ຈ່າຍເພີ່ມເຕີມມາ; `rt_*_local_b100` ໃຊ້ endpoint ສ່ວນຕົວ `!Send`, ລົງທະບຽນສະເພາະໃນ `HioCore` ເສັ້ນດຽວ.
   - ຂໍ້ກຳນົດຂອງຄູ່ແຂ່ງ: `hio_chan` async endpoints ໄຫຼ່ໃນ `hio_exec`, `select` ໃຊ້ `SelectMode::Rr`, `multiplex` ໃຊ້ `Multiplex` ທີ່ມີ 4 rings ຕ່າງກັນ, `oneshot` ໃຊ້ native implementation; spsc/mpsc ຂອງ `tokio` ໃຊ້ `tokio::sync::mpsc`, `rt_select4_rr` ແລະ `rt_multiplex4` ທັງສອງໃຊ້ `tokio::select!` ທີ່ມີ 4 channels ຕ່າງກັນ ແລະ ປ່ຽນ rotation start (cancel-safe, ບໍ່ drop message), `rt_oneshot` ໃຊ້ `tokio::sync::oneshot`, `rt_mpmc4_b100` ຖືກ skip ເພາະ mpsc receiver ບໍ່ສາມາດ clone ໄດ້; `async-channel`, `kanal` ແລະ `crossfire` ບໍ່ມີ 4-way async select/multiplex ຕົ້ນສະບັບ, ແຖວສະແດງໃຊ້ truly-suspending fair `select`, `rt_oneshot` ໂດຍ independent sender task ນຳ receiver suspend, oneshot ຂອງ `async-channel`/`kanal` ໃຊ້ `bounded(1)` ສ້າງ single handoff.
 - `net`: loopback TCP, UDP ແລະ Unix domain scenes.
   - Scenes: 64B echo, 64-connection concurrent echo, 4KiB L4 proxy, 64KiB pipe flow, connection establishment rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (ປຽບທຽບ managed pooled receive ກັບ classic caller-buffered receive ທີ່ loopback server ດຽວກັນ), Unix domain echo ແລະ 4-core echo mesh.
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 `--out` ລະບຸ report file ຈະ rewrite ໜຶ່ງຄັ້ງຫຼັງຈາກ case ໜຶ່ງຢ່າງຮ້າໄລຍະສຸດ, ເມື່ອ case ໜຶ່ງ hang ເຖິງ case ທີ່ຮ້າໄລຍະສຸດແລ້ວຍັງຢູ່ໃນ file, ສາມາດ merge ກັບຜົນທີ່ rerun ຕາມ category ໄດ້; ພຽງ exit ຢ່າງປະກິດຈະໝາຍເຖິງ run ທັງໝົດຄົບຖ້ວນ, collector ຍັງໃຊ້ exit code ແລະ registry fingerprint ກຳນົດວ່າຜົນພຽງພໍບໍ່.
 
-One-click benchmark ແລະ doc rendering (host list ໃນ export array ຂອງ `~/.config/action/bench.js`):
+ການທົດສອບ ແລະ ການສ້າງເອກະສານດ້ວຍປຸດດຽວ (ລາຍການ host ຢູ່ໃນອາເຣເຢທີ່ນຳອອກຂອງ `~/.config/action/bench.js`; ເມື່ອຂັ້ນຕີ່ `--local` ຕົວດຽວ ບໍ່ຈຳເປັນຕ້ອງມີການຕັ້ງຄ່ານີ້):
 
 ```sh
-./bench/bench/bench.js                 # ທຸກເຮືອກວມ
-./bench/bench/bench.js --local         # ເຮືອກວມເຈົ້າເອງ
-./bench/bench/bench.js --host n1,sea   # ເຮືອກວມທີ່ກຳນົດ
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # ທຸກໆ host
+./bench/bench/bench.js --local                # ປັບປຸງສະເພາະ host ເຖິງ (ເອົາ hostname ໂດຍຄັ້ງຈຳເລັດ)
+./bench/bench/bench.js --local c1             # ປັບປຸງສະເພາະ cache ຂອງ host ເຖິງທີ່ມີຊື່ c1 (ຫຼື --local --name c1)
+./bench/bench/bench.js --host n1,sea          # ຂັ້ນຕີ່ໃໝ່ສະເພາະ host ທີ່ກຳນົດ ແລະ ລວມເຊື່ອມ cache ທີ່ມີຢູ່ຂອງ host ອື່ນໆ
+./bench/bench/bench.js --local c1 --offline   # --offline ສາມາດໃຊ້ພ້ອມກັບຮູບແບບໃດກໍ່ໄດ້, ຍັກ S3 ຂຶ້ນໂລດ ແລະ ຮັກສາ SVG link ທີ່ມີຢູ່
+./bench/bench/bench.js --render --offline     # ສ້າງຮູບແລະເອກະສານໃໝ່ຈາກ cache ເທົ່ານັ້ນ
 ```
 
-ແຕ່ລະຊຸມເຮັດວຽກແຍກກັນ: ການຜິດພາດໃນຊຸມໜຶ່ງບໍ່ກະທຳຕໍ່ຊຸມອື່ນ, ຊຸມທີ່ຜິດພາດຈະບໍ່ເກີດຂຶ້ນໃນລາຍງານຢູ່ເທິງຜົນບັງຄັບເກົ່າ; ສັບຊິ້ງລັດຈັດໄດ້ລາຍການປາດພ້າຍ ແລະ ຕັ້ງພະຍຸດຜິດເປັນຄ່າບໍ່ຫຼູ່ສູນ.
+ທຸກໆ host ດຳເນີນການດ້ວຍຕົນເອງ: ຖ້າ host ໃດລົ້ມເຫຼວ ບໍ່ຈະກະທົບຕໍ່ host ອື່ນໆ; host ທີ່ລົ້ມເຫຼວຈະບໍ່ໃຊ້ຜົນເກົ່າມາປ່ຽນແທນລາຍງານປັດຈຸບັນ; ການປັບປຸງສ່ວນ (`--local` / `--host`) ໂດຍຄັ້ງຈຳເລັດຈະຮັກສາ cache ທີ່ມີຢູ່ຂອງ host ອື່ນໆ ແລະ ລວມເຊື່ອມສະຫຼຸບເມື່ອສ້າງຮູບແລ້ວ. host Linux ໂດຍຄັ້ງຈຳເລັດຈະໃຊ້ `glibc` ເດີມ (`unknown-linux-gnu`) ເພື່ອປະກັດ ແລະ ດຳເນີນການທົດສອບ, ເພື່ອຫຼີກລ່ຽງການກະທົບຂອງ allocator `musl` ຕໍ່ຂໍ້ມູນ throughput. ຖ້າມີ host ທີ່ລົ້ມເຫຼວ, ສະກິດສະໜາມຈະລາຍການເຫດການລົ້ມເຫຼວ ແລະ ເລີກດ້ວຍ exit code ທີ່ບໍ່ແມ່ນສູນ.
 
 ## ພິສັດລະດັບ process
 

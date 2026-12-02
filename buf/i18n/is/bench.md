@@ -1,6 +1,6 @@
 hio_buf tekur um 7 sambærileg dæmi, geometrískt meðaltalshraðahlutfall ×1,4.
 
-![Geometrískt meðaltalshraðahlutfall hio_buf miðað við hina keppendur](https://x-0.kdns.fr/yHlJoxjz-rmAnUWDi4iAfqUo7dfdpqg_fV5YoWABoKg)
+![hio_buf geomeðalt hraðavöxt miðað við keppendur](https://x-0.kdns.fr/ePwWBk2cj-8WfjBAp9hxKeDNgmJCZckosw0BTTHnyGA)
 
 | Keppendur | Fjöldi dæma | Geometrískt meðaltalshraðahlutfall |
 | --- | ---: | ---: |

@@ -1,11 +1,11 @@
-hio_fs katab 5 võrreldavat stsenaariumi, geomeetriline keskmine kiirendus ×1.
+hio_fs katseb 5 võrreldavat stsenaariumi, geomeetriline keskmine kiirendustegur ×1,1.
 
-![hio_fs geomeetriline keskmine kiirendus konkurentide suhtes](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![hio_fs geomeetriline keskmine kiirendustegur võrreldes konkurentidega](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurent | Stsenaariumide arv | Geomeetriline keskmine kiirendus |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Suurem kui 1 tähendab, et hio on kiirem.

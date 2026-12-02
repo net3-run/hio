@@ -43196,3 +43196,643 @@ Fv9zs-i0v0X98gKlS1PTIw | fs/rand_read_4k | hio | 52,068.1 | std | 30,595.1 | 0.6
 fJAjn-fKllAf0kpLrrNE1w | fs/seq_read_1m | hio | 52,874,200 | std | 42,793,600 | 0.8 |
 ErQ7-hfrrHfGU_Re3H6Fhw | fs/seq_write_1m | hio | 110,776,300 | smol | 94,230,000 | 0.9 |
 kTbQmSB6fIgk0pNiOtmw8g | fs/writev_batch | hio | 213,441.7 | std | 754,782.8 | 3.5 |
+$clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 覆盖 5 个可对比场景，几何平均加速比 ×1.1。
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs 相对各竞品的几何平均加速比](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometric mean speedup of hio_fs versus each competitor](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Competitor | # Scenarios | Geometric Mean Speedup |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates hio is faster.
+@bench.md/zh-TW/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 涵蓋 5 個可對比場景，幾何平均加速比 ×1.1。
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs 相對各競品的幾何平均加速比](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | 競品 | 場景數 | 幾何平均加速比 |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 大於 1 表示 hio 更快。
+@bench.md/de/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs deckt 5 vergleichbare Szenarien ab, geometrisches mittleres Beschleunigungsverhältnis ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrisches mittleres Beschleunigungsverhältnis von hio_fs gegenüber den Wettbewerbern](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Wettbewerbsprodukt | Anzahl der Szenarien | Geometrisch gemittelte Beschleunigung |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Ein Wert größer als 1 bedeutet, dass hio schneller ist.
+@bench.md/bn/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 টি তুলনামূলক দৃশ্যকে কভার করে, জ্যামিতিক গড় স্পিডআপ অনুপাত ×1.1।
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs-এর প্রতিটি প্রতিদ্বন্দ্বীর তুলনায় জ্যামিতিক গড় স্পিডআপ অনুপাত](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | প্রতিযোগী পণ্য | পরিস্থিতির সংখ্যা | জ্যামিতিক গড় গতিবর্ধন অনুপাত |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ১-এর বেশি হলে বোঝায় hio দ্রুততর।
+@bench.md/no/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs dekker 5 sammenlignbare scenarier, geometrisk gjennomsnittlig hastighetsforbedringsfaktor ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrisk gjennomsnittlig hastighetsforbedringsfaktor for hio_fs i forhold til hver konkurrent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antall scenarier | Geometrisk gjennomsnittlig hastighetsøkning |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Større enn 1 betyr at hio er raskere.
+@bench.md/ga/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g Forraíonn hio_fs 5 chás comparáide, cóimheas luasaithe meánghéimeadraí ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Cóimheas luasaithe meánghéimeadraí hio_fs i gcomparáid le gach comór](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Táirge iomaíoch | Líon na gcásanna | Meán geoiméadrach luasghéaraithe |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Ciallaíonn luach níos mó ná 1 go bhfuil hio níos tapúla。
+@bench.md/ta/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs, 5 ஒப்பிடக்கூடிய சூழல்களை உள்ளடக்கியுள்ளது; காட்டமான சராசரி வேக மேற்பெறுதல் ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs – ஒவ்வொரு போட்டியாளருக்கும் காட்டமான சராசரி வேக மேற்பெறுதல்](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | போட்டியாளர் | சூழல்களின் எண்ணிக்கை | வடிவியல் சராசரி வேகமேற்ற விகிதம் |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ஐ விட அதிகமாக இருந்தால் hio வேகமானது என்பதைக் குறிக்கிறது.
+@bench.md/hi/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 तुलनीय परिदृश्यों को कवर करता है, ज्यामितीय माध्य वेग अनुपात ×1.1।
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs के विभिन्न प्रतिस्पर्धियों के सापेक्ष ज्यामितीय माध्य वेग अनुपात](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | प्रतिस्पर्धी | परिदृश्यों की संख्या | ज्यामितीय औसत गति-अनुपात |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 से अधिक का अर्थ है कि hio तेज़ है।
+@bench.md/fr/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs couvre 5 scénarios comparables, avec un facteur d'accélération géométrique moyen de ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Facteur d'accélération géométrique moyen de hio_fs par rapport à chaque concurrent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Nombre de scénarios | Accélération moyenne géométrique |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Une valeur supérieure à 1 indique que hio est plus rapide.
+@bench.md/es/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs cubre 5 escenarios comparables, con un factor de aceleración media geométrica de ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Factor de aceleración media geométrica de hio_fs frente a cada competidor](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Número de escenarios | Aceleración media geométrica |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio es más rápido.
+@bench.md/ja/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs は比較可能な 5 つのシナリオをカバーし、幾何平均加速比 ×1.1。
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs の各競合製品に対する幾何平均加速比](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | 競合製品 | シナリオ数 | 幾何平均加速比 |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 より大きい場合、hio がより高速であることを示します。
+@bench.md/pt/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs cobre 5 cenários comparáveis, com velocidade média geométrica de ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Velocidade média geométrica de hio_fs em relação aos concorrentes](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | Número de cenários | Aceleração média geométrica |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Maior que 1 indica que o hio é mais rápido.
+@bench.md/ar/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs يغطي 5 سيناريوهات قابلة للمقارنة، المتوسط الهندسي لمعامل التسريع ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![المتوسط الهندسي لمعامل التسريع لـ hio_fs مقارنةً بكل منافس](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | المنتج المنافس | عدد السيناريوهات | المتوسط الهندسي لمعامل التسريع |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA تعني القيمة الأكبر من 1 أن hio أسرع.
+@bench.md/ru/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs покрывает 5 сопоставимых сценариев, среднее геометрическое ускорение ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Среднее геометрическое ускорение hio_fs относительно каждого конкурента](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Число сценариев | Среднее геометрическое ускорения |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Значение больше 1 означает, что hio быстрее.
+@bench.md/it/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs copre 5 scenari confrontabili, con un rapporto di accelerazione medio geometrico di ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Rapporto di accelerazione medio geometrico di hio_fs rispetto ai singoli competitori](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Concorrente | Numero di scenari | Accelerazione media geometrica |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Un valore maggiore di 1 indica che hio è più veloce.
+@bench.md/nl/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs dekt 5 vergelijkbare scenario's, met een geometrisch gemiddelde versnelingsfactor van ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrisch gemiddelde versnelingsfactor van hio_fs ten opzichte van concurrenten](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Concurrent | Aantal scenario's | Geometrisch gemiddelde versnelling |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Groter dan 1 betekent dat hio sneller is.
+@bench.md/ko/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs는 5개의 비교 가능한 시나리오를 커버하며, 기하평균 가속비는 ×1.1입니다.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs의 각 경쟁 제품 대비 기하평균 가속비](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | 경쟁 제품 | 시나리오 수 | 기하 평균 가속비 |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1보다 크면 hio가 더 빠름을 나타냅니다.
+@bench.md/id/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs mencakup 5 skenario yang dapat dibandingkan, rasio percepatan rata-rata geometri ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Rasio percepatan rata-rata geometri hio_fs relatif terhadap masing-masing pesaing](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Produk pesaing | Jumlah skenario | Percepatan rata-rata geometris |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Nilai lebih besar dari 1 menunjukkan bahwa hio lebih cepat.
+@bench.md/tr/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs, 5 karşılaştırılabilir senaryoyu kapsar, geometrik ortalama hızlanma oranı ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs'in rakiplere göre geometrik ortalama hızlanma oranı](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Rakip ürün | Senaryo sayısı | Geometrik ortalama hızlanma oranı |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1'den büyük olması, hio'nun daha hızlı olduğunu gösterir.
+@bench.md/sv/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs täcker 5 jämförbara scenarier, med ett geometriskt snitt för accelerationsfaktorn ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometriskt snitt för accelerationsfaktorn för hio_fs jämfört med respektive konkurrent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Antal scenarier | Geometriskt medelvärde för speedup |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Värden större än 1 innebär att hio är snabbare.
+@bench.md/he/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs מכסה 5 תרחישים ניתנים להשוואה, יחס האצה הממוצע הגיאומטרי ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![יחס האצה הממוצע הגיאומטרי של hio_fs ביחס למתחרים](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | מתחרה | מספר תרחישים | יחס האצה גיאומטרי |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA יותר מ־1 מצביע שה- hio מהיר יותר.
+@bench.md/pl/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs obejmuje 5 porównywalnych scenariuszy, a średnia geometryczna przyspieszenia wynosi ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Średnia geometryczna przyspieszenia hio_fs względem poszczególnych konkurencyjnych rozwiązań](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Liczba scenariuszy | Średni geometryczny współczynnik przyspieszenia |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Wartość większa niż 1 oznacza, że hio jest szybsze.
+@bench.md/vi/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs bao phủ 5 kịch bản có thể so sánh, tỷ lệ tăng tốc trung bình hình học ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Tỷ lệ tăng tốc trung bình hình học của hio_fs so với các đối thủ cạnh tranh](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Đối thủ | Số kịch bản | Tỷ lệ tăng tốc trung bình hình học |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Lớn hơn 1 cho thấy hio nhanh hơn.
+@bench.md/th/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs ครอบคลุม 5 สถานการณ์ที่เทียบได้ อัตราส่วนการเร่งความเร็วเฉลี่ยเรขาคณิต ×1.1。
+8UM-2f3XnKE4m4-XLHro1w ![อัตราส่วนการเร่งความเร็วเฉลี่ยเรขาคณิตของ hio_fs เทียบกับคู่แข่งแต่ละราย](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | คู่แข่ง | จำนวนสถานการณ์ | อัตราเร่งเฉลี่ยเชิงเรขาคณิต |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ค่ามากกว่า 1 หมายความว่า hio เร็วกว่า。
+@bench.md/mr/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs हे ५ तुलनायोग्य परिस्थिती आवळते, ज्यामितीय मध्य वेगवाढ गुणोत्तर ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs चे प्रत्येक स्पर्धकांच्या तुलनेतल्या ज्यामितीय मध्य वेगवाढ गुणोत्तर](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | स्पर्धक | परिदृश्यांची संख्या | भौमितिक सरासरी गतीवाढ गुणोत्तर |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 पेक्षा मोठे मूल्य hio अधिक वेगवान असल्याचे दर्शवते.
+@bench.md/da/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs dækker 5 sammenlignelige scenarier med en geometrisk middelforskydningsfaktor på ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs geometrisk middelforskydningsfaktor i forhold til hver konkurrent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurrerende produkt | Antal scenarier | Geometrisk gennemsnitlig speedup |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Større end 1 betyder, at hio er hurtigere.
+@bench.md/ro/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs acoperă 5 scenarii comparabile, cu un factor mediu geometric de accelerare de ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Factorul mediu geometric de accelerare al hio_fs în raport cu fiecare concurent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Concurent | Număr de scenarii | Rata de accelerare medie geometrică |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA O valoare mai mare decât 1 indică faptul că hio este mai rapid.
+@bench.md/ur/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 قابلِ موازنہ منظرناموں پر محیط ہے، جیومیٹریک اوسط اسپڈاپ تناسب ×1.1۔
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs کی مختلف حریفان کے مقابل میں جیومیٹریک اوسط اسپڈاپ تناسب](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | حریف | منظرناموں کی تعداد | ہندسی اوسط اسپیڈ اپ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 سے زیادہ ہونے کا مطلب ہے کہ hio زیادہ تیز ہے۔
+@bench.md/fa/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs ۵ سناریوی قابل مقایسه را پوشش می‌دهد؛ میانگین هندسی نسبت شتاب‌دهی ×۱.۱.
+8UM-2f3XnKE4m4-XLHro1w ![میانگین هندسی نسبت شتاب‌دهی hio_fs در مقایسه با رقبا](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | رقیب | تعداد سناریوها | نسبت تسریع میانگین هندسی |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA بزرگ‌تر از 1 نشان می‌دهد که hio سریع‌تر است.
+@bench.md/cs/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs pokrývá 5 srovnatelných scénářů, geometrický průměrný faktor zrychlení ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrický průměrný faktor zrychlení hio_fs oproti jednotlivým konkurentům](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scénářů | Geometrický průměrný zrychlovací faktor |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota větší než 1 znamená, že hio je rychlejší.
+@bench.md/te/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 పోల్చదగిన సందర్భాలను కవర్ చేస్తుంది, జ్యామితీయ మధ్యమాన వేగ నిష్పత్తి ×1.1。
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ప్రతి పోటీదారుతో పోలిస్తే జ్యామితీయ మధ్యమాన వేగ నిష్పత్తి](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | పోటీదారు | దృశ్యాల సంఖ్య | జ్యామితీయ సగటు స్పీడ్‌అప్ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 కంటే ఎక్కువ అయితే hio వేగంగా ఉందని అర్థం.
+@bench.md/pa/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 ਤੁਲਨਯੋਗ ਸਿਨਾਰੀਓ ਨੂੰ ਕਵਰ ਕਰਦਾ ਹੈ, ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ ਅਨੁਪਾਤ ×1.1।
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ਦੇ ਹਰ ਮੁਕਾਬਲੇ ਨਾਲ ਜਿਓਮੈਟ੍ਰਿਕ ਔਸਤੀ ਸਪੀਡਅੱਪ ਅਨੁਪਾਤ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ਪ੍ਰਤਿਯੋਗੀ | ਪਰਿਦ੍ਰਿਸ਼ਾਂ ਦੀ ਗਿਣਤੀ | ਜਿਆਮਿਤੀ ਔਸਤ ਗਤੀ ਅਨੁਪਾਤ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ਤੋਂ ਵੱਡਾ ਮੁੱਲ ਦਰਸਾਉਂਦਾ ਹੈ ਕਿ hio ਵੱਧ ਤੇਜ਼ ਹੈ।
+@bench.md/kn/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 ಹೋಲಿಸಬಹುದಾದ ಸನ್ನಿವೇಶಗಳನ್ನು ಒಳಗೊಂಡಿದೆ, ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಸರ್ಗ ಅನುಪಾತ ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ಪ್ರತಿಸ್ಪರ್ಧಿಗಳಿಗೆ ಹೋಲಿಸಿದಾಗ ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗೋತ್ಸರ್ಗ ಅನುಪಾತ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ಪ್ರತಿಸ್ಪರ್ಧಿ | ಸಂದರ್ಭಗಳ ಸಂಖ್ಯೆ | ಜ್ಯಾಮಿತೀಯ ಸರಾಸರಿ ವೇಗವರ್ಧನ ಅನುಪಾತ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ಕ್ಕಿಂತ ಹೆಚ್ಚಿದ್ದರೆ hio ವೇಗವಾಗಿದೆ ಎಂದರ್ಥ.
+@bench.md/gu/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs એ 5 સરખાવણીય દ્રશ્યોને આવરી લે છે, જ્યામિતીય સરેરાશ ઝડપવધારો ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ના વિવિદ્ધ પ્રતિસ્પર્ધીઓ સાથે જ્યામિતીય સરેરાશ ઝડપવધારો](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | સ્પર્ધી | સ્થિતિઓની સંખ્યા | ભૂમિત્તીય મધ્યક ઝડપ ગુણોત્તર |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 કરતાં વધુ એટલે hio વધુ ઝડપી છે.
+@bench.md/ms/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs merangkumi 5 senario yang boleh dibandingkan, dengan nisbah pecutan min geometri ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Nisbah pecutan min geometri hio_fs berbanding setiap produk pesaing](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Pesaing | Bilangan senario | Nisbah pecutan min geometri |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Lebih besar daripada 1 bermaksud hio lebih pantas.
+@bench.md/el/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs καλύπτει 5 συγκρίσιμα σενάρια, με γεωμετρικό μέσο λόγο επιτάχυνσης ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Γεωμετρικός μέσος λόγος επιτάχυνσης του hio_fs έναντι κάθε ανταγωνιστή](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Ανταγωνιστής | Αριθμός σεναρίων | Γεωμετρικός μέσος όρος επιτάχυνσης |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Μια τιμή μεγαλύτερη από 1 σημαίνει ότι το hio είναι ταχύτερο。
+@bench.md/fi/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs kattaa 5 vertailukelpoista skenaariota, nopeutussuhteen geometrinen keskiarvo ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs:n kilpailijoihin verrattuna nopeutussuhteen geometrinen keskiarvo](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Kilpailija | Skenaarioiden määrä | Nopeutuskerroimen geometrinen keskiarvo |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Yli 1 tarkoittaa, että hio on nopeampi.
+@bench.md/gd/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g Tha hio_fs a' còmhdach 5 suidheachaidhean coimeasach, le co-mhaidh luathachaidh mheadhanach gaeomaideach ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Co-mhaidh luathachaidh mheadhanach gaeomaideach hio_fs an coimeas ri gach far-daigh](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Co-fharpaiseach | Àireamh shuidheachaidhean | Luathachadh meadhan geoimeatrach |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Tha àireamh nas motha na 1 a' ciallachadh gu bheil hio nas luaithe。
+@bench.md/ca/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs cobreix 5 escenaris comparables, amb una ràtio geomètrica mitjana d'acceleració de ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Ràtio geomètrica mitjana d'acceleració de hio_fs respecte a cada competidor](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Nombre d'escenaris | Mitjana geomètrica del factor d'acceleració |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio és més ràpid.
+@bench.md/kk/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 салыстырмалы сценарийді қамтиды, геометриялық орташа жылдамдану коэффициенті ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs-тің бәсекелестерге қатысты геометриялық орташа жылдамдану коэффициенті](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Бәсекелес өнім | Сценарий саны | Геометриялық орташа жеделдету коэффициенті |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ден үлкен мән hio-ның жылдамырақ екенін білдіреді.
+@bench.md/sw/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs inakati mandhari 5 zinazolingana, uwiano wa wastani wa kijiometri wa kasi ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Uwiano wa wastani wa kijiometri wa kasi ya hio_fs ukilinganishwa na washindani](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Mshindani | Idadi ya hali | Uwiano wa kasi wa wastani wa kijiometri |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Zaidi ya 1 inamaanisha hio ni ya haraka zaidi.
+@bench.md/hu/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g Az hio_fs 5 összehasonlítható forgatókönyvet fed le, geometriai átlag gyorsítási aránya ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Az hio_fs geometriai átlag gyorsítási aránya a versenytársakhoz képest](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Versenytárs | Esetek száma | Mértani átlagos gyorsulás |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Az 1-nél nagyobb érték azt jelzi, hogy a hio gyorsabb.
+@bench.md/uk/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs охоплює 5 порівнянних сценаріїв, геометричне середнє прискорення ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![геометричне середнє прискорення hio_fs відносно кожного конкурента](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Кількість сценаріїв | Середнє геометричне прискорення |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Значення, більше 1, означає, що hio швидший.
+@bench.md/ug/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 سېلىشتۇرغىلى بولىدىغان سەھنىنى قاپلايدۇ، گېئومېترىك ئوتتۇرىچە تېزلىتىش نىسبىتى ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs نىڭ ھەر بىر رېقىپقا قارىتا گېئومېترىك ئوتتۇرىچە تېزلىتىش نىسبىتى](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | رەقىب مەھسۇلات | سېنارىيە سانى | گېئومېترىك ئوتتۇرىچە تېزلىتىش نىسبىتى |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 دىن چوڭ بولۇشى hio نىڭ تېزرەك ئىكەنلىكىنى كۆرسىتىدۇ.
+@bench.md/uz/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 ta taqqoslanadigan ssenariyni qamrab oladi, geometrik o'rtacha tezlashtirish nisbati ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs raqobatchilarga nisbatan geometrik o'rtacha tezlashtirish nisbati](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Raqobatchi mahsulot | Stsenariylar soni | Geometrik oʻrtacha tezlashtirish nisbati |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 dan katta boʻlishi hio tezroq ekanligini bildiradi.
+@bench.md/sk/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs pokrýva 5 porovnatelných scenárov, geometrický priemer zrýchlenia ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrický priemer zrýchlenia hio_fs v porovnaní s konkurenciou](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Počet scenárov | Geometrický priemer zrýchlenia |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Hodnota väčšia ako 1 znamená, že hio je rýchlejší.
+@bench.md/ml/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 തുലനാത്മാകാവുന്ന സിനിന്റുകളെ പ്രതിനിധീകരിക്കുന്നു, ജ്യാമിതീയ ശരാശരി വേഗത മെച്ചപ്പെടുത്തൽ ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ന്റെ പ്രതിസാധകരിലുള്ള ജ്യാമിതീയ ശരാശരി വേഗത മെച്ചപ്പെടുത്തൽ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | മത്സര ഉൽപ്പന്നം | സാഹചര്യങ്ങളുടെ എണ്ണം | ജ്യാമിതീയ ശരാശരി വേഗവർധന അനുപാതം |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-നേക്കാൾ വലുതായാൽ hio കൂടുതൽ വേഗമേറിയതാണെന്ന് സൂചിപ്പിക്കുന്നു。
+@bench.md/sr/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs pokriva 5 uporedivih scenarija, geometrijski prosek ubrzanja ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrijski prosek ubrzanja hio_fs u poređenju sa konkurentima](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Broj scenarija | Geometrijska sredina faktora ubrzanja |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Vrednost veća od 1 znači da je hio brži.
+@bench.md/hr/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs pokriva 5 usporedivih scenarija, geometrijski prosječan omjer ubrzanja ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrijski prosječan omjer ubrzanja hio_fs u odnosu na konkurente](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Broj scenarija | Geometrijski prosjek ubrzanja |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Vrijednosti veće od 1 znače da je hio brži.
+@bench.md/af/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs dek 5 vergelykbare scenario's, met 'n geometriese gemiddelde versnellingsfaktor van ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometriese gemiddelde versnellingsfaktor van hio_fs in vergelyking met elke mededinger](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Mededinger | Aantal scenario's | Geometriese gemiddelde versnelling |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Groter as 1 beteken dat hio vinniger is.
+@bench.md/bg/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs покрива 5 сравними сценария, геометрична средна стойност на ускоряване ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Геометрична средна стойност на ускоряване на hio_fs в сравнение с конкурентите](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Конкурентен продукт | Брой сценарии | Средногеометрично ускорение |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Стойност над 1 означава, че hio е по-бърз.
+@bench.md/am/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs ከ5 ንባዝ ክራት ይሸፍናል፣ የጂኦሜትሪክ አማካይ ፍጥነት ምጭነት ×1.1።
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ከእያንዳንዱ ተጋጣሪ ጋር የጂኦሜትሪክ አማካይ ፍጥነት ምጭነት](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ተወዳዳሪ ምርት | የሁኔታዎች ብዛት | የጂኦሜትሪክ አማካይ የፍጥነት ማጉላት ሬሾ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ከ1 በላይ መሆን hio የበለጠ ፈጣን መሆኑን ያመለክታል።
+@bench.md/be/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs пакрывае 5 супастаўных сцэнаў, геаметрычнае сярэдняе паскарэнне ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Геаметрычнае сярэдняе паскарэнне hio_fs адносна кожнага канкурэнта](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Канкурэнт | Колькасць сцэнарыяў | Сярэдняе геаметрычнае паскарэнне |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Значэнне больш за 1 азначае, што hio працуе хутчэй.
+@bench.md/lt/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs apima 5 palyginamus scenarijus, geometrinis vidutinis paspartinimo koeficientas – ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs geometrinis vidutinis paspartinimo koeficientas, palyginti su konkurentais](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurentas | Scenarijų skaičius | Geometrinis vidutinis pagreičio koeficientas |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Didesnis nei 1 reiškia, kad hio yra greitesnis.
+@bench.md/eu/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 eszena konparagarri estaltzen ditu, geometriko batez besteko azelerazio-erlazioa ×1.1 da.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs-ko konpetitzaile bakoitzarekiko geometriko batez besteko azelerazio-erlazioa](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Lehiakidea | Eszenatoki-kopurua | Batez besteko geometrikoaren azelerazio-ratioa |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 baino handiagoak hio azkarragoa dela adierazten du.
+@bench.md/cy/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g Mae hio_fs yn cwmpasu 5 senario cymharadwy, gyda chyfradd gyflymachu cyfartaledd geometrig ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Cyfradd gyflymachu cyfartaledd geometrig hio_fs o gymharu â phob gwrthgyfrengyr](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Cystadleuydd | Nifer y senarios | Cymhareb cyflymu cymedrig geometrig |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Mae gwerth mwy na 1 yn golygu bod hio yn gyflymach.
+@bench.md/or/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5ଟି ତୁଳନୀୟ ପରିସ୍ଥିତି ଆବରଣ କରେ, ଜ୍ୟାମିତିକ ମାଧ୍ୟମଗତ ପ୍ରବେଗ ଅନୁପାତ ×1.1।
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ପ୍ରତ୍ୟେକ ପ୍ରତିଦୃଶ୍ଯ ସହିତ ତୁଳନାରେ ଜ୍ୟାମିତିକ ମାଧ୍ୟମଗତ ପ୍ରବେଗ ଅନୁପାତ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ପ୍ରତିଯୋଗୀ | ପରିସ୍ଥିତି ସଂଖ୍ୟା | ଜ୍ୟାମିତିକ ହାରାହାରି ବେଗବୃଦ୍ଧି ଅନୁପାତ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ରୁ ଅଧିକ ହେଲେ hio ଅଧିକ ଦ୍ରୁତ ବୋଲି ବୁଝାଏ।
+@bench.md/gl/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs cobre 5 escenarios comparables, cunha media xeométrica de aceleración ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Media xeométrica de aceleración de hio_fs respecto a cada competidor](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Competidor | Número de escenarios | Aceleración media xeométrica |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Un valor superior a 1 indica que hio é máis rápido.
+@bench.md/sl/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs pokriva 5 primerljivih scenarijev, geometrijsko povprečno pospešitev ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometrijska povprečna pospešitev hio_fs glede na posamezne konkurente](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurenčni izdelki | Število scenarijev | Geometrijska sredina pospešitve |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Več kot 1 pomeni, da je hio hitrejši.
+@bench.md/si/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs සංසන්දනය කළ හැකි අවස්ථා 5ක් ආවරණය කරන අතර, ජ්‍යාමිතික සාමාන්‍ය ඔවුන් ප්‍රවේගය ×1.1 ය.
+8UM-2f3XnKE4m4-XLHro1w ![තර්කාංශ සමඟ hio_fs හි ජ්‍යාමිතික සාමාන්‍ය ඔවුන් ප්‍රවේගය](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | තරඟකරු | අවස්ථා ගණන | ජ්‍යාමිතික මධ්‍ය වේගවත් කිරීමේ අනුපාතය |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ට වඩා වැඩි නම් hio වේගවත් බව පෙන්නුම් කරයි.
+@bench.md/my/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs သည် နှိုင်းယှဉ်နိုင်သော ဇာတ်ခုံ ၅ ခုကို ပါဝင်ပြုပြီး၊ ဂျီဗြေဂျစ် ပျမ်းမျှ အမြန်နှုန်း မြှင့်တင်ချိုး ×1.1 ဖြစ်သည်။
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ကို စီးပွားဖက်များနှင့် နှိုင်းယှဉ်သော ဂျီဗြေဂျစ် ပျမ်းမျှ အမြန်နှုန်း မြှင့်တင်ချိုး](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ပြိုင်ဘက် | အခြေအနေ အရေအတွက် | ဂျီဩမေတြီ ပျမ်းမျှ အရှိန်မြှင့်နှုန်း |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 ထက် ကြီးပါက hio သည် ပိုမိုမြန်ဆန်သည်ဟု ဆိုလိုသည်။
+@bench.md/az/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 müqayisəli ssenariyə əhatə edir, həndisi orta sürətlənmə nisbəti ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs müxtəlif rəqiblərə nisbətdə həndisi orta sürətlənmə nisbəti](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Rəqib | Ssenari sayı | Həndəsi orta sürətlənmə əmsalı |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-dən böyük hio-nun daha sürətli olduğunu göstərir.
+@bench.md/lv/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs aptver 5 salīdzināmus scenārijus, ģeometriskais vidējais paātrinājuma koeficients ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ģeometriskais vidējais paātrinājuma koeficients salīdzinājumā ar konkurentiem](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurents | Scenāriju skaits | Ģeometriski vidējā paātrinājuma attiecība |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Lielāka par 1 nozīmē, ka hio ir ātrāks.
+@bench.md/km/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs រងក្នុង 5 បរិបទដែលអាចប្រៀបធៀបបាន អនុបាតនៃការកើនល្បឿនជាមធ្យមធរណីមាត្រ ×1.1។
+8UM-2f3XnKE4m4-XLHro1w ![អនុបាតនៃការកើនល្បឿនជាមធ្យមធរណីមាត្ររបស់ hio_fs ធៀបនឹងផលិតផលប្រជែងនីមួយៗ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ដៃគូប្រកួត | ចំនួនសេណារីយ៉ូ | អត្រាបង្កើនល្បឿនមធ្យមធរណីមាត្រ |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ធំជាង 1 មានន័យថា hio លឿនជាង។
+@bench.md/ne/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs ले 5 तुलनायोग्य दृश्यहरू समेट्छ, ज्यामितीय औसत प्रवेग गुणांक ×1.1।
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs को प्रत्येक प्रतिद्वन्द्वीको तुलनामा ज्यामितीय औसत प्रवेग गुणांक](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | प्रतिस्पर्धी | परिदृश्य संख्या | ज्यामितीय औसत गति वृद्धि अनुपात |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 भन्दा बढी भएको अर्थ hio छिटो हुन्छ।
+@bench.md/ku/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 senaryoyên berawirdkirinê dihewîne, navîna geometrîk a rêjeya lezgînê ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![navîna geometrîk a rêjeya lezgînê ya hio_fs li hember pesnkeran](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Hevrik | Hejmara senaryoyan | Rêjeya lezkirinê ya navîna geometrîk |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Ji 1 mezintir nîşan dide ku hio zûtir e.
+@bench.md/tt/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 чагыштырылырлы сценарийны каплый, геометрик уртача тизләнү коэффициенты ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs конкурентларга карата геометрик уртача тизләнү коэффициенты](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Көндәш | Сценарийлар саны | Геометрик уртача тизләтү коэффициенты |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1 дән зуррак булу hio тизрәк икәнен күрсәтә.
+@bench.md/is/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs rætur yfir 5 samanburðarhæf dæmi, veldismeðaltalshraðavöxtur ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Veldismeðaltalshraðavöxtur hio_fs samanborið við hvert keppandi](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Keppinautur | Fjöldi tilvika | Rúmfræðilegt meðaltal hraðaaukningar |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Gildi yfir 1 þýðir að hio er hraðara.
+@bench.md/sq/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs mbulon 5 skenarë të krahasueshëm, raporti mesatar gjeometrik i nxitjes ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Raporti mesatar gjeometrik i nxitjes së hio_fs në krahasim me secilin konkurent](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurrenti | Numri i skenarëve | Raporti mesatar gjeometrik i përshpejtimit |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Një vlerë më e madhe se 1 tregon se hio është më i shpejtë.
+@bench.md/ka/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs ფარავს 5 შეადარებად სცენარს, გეომეტრიული საშუალო აჩქარების კოეფიციენტი ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs-ის გეომეტრიული საშუალო აჩქარების კოეფიციენტი კონკურენტების მიმართ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | კონკურენტი პროდუქტი | სცენარების რაოდენობა | გეომეტრიული საშუალო აჩქარების კოეფიციენტი |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ზე მეტი ნიშნავს, რომ hio უფრო სწრაფია.
+@bench.md/hy/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs պատվում է 5 համեմատելի սցենար, գեոմետրիկ միջին արագացումի գործակից ×1.1։
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs-ի գեոմետրիկ միջին արագացումի գործակիցը ամեն մրցակցի նկատմամբ](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Մրցակից | Սցենարների քանակ | Երիտմետական միջին արագացման գործակից |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ից մեծ արժեքը նշանակում է, որ hio-ն ավելի արագ է։
+@bench.md/mn/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs нь 5 харьцуулж болох сценарийг хамарч, геометр дундаж хурдны харьцаа ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs-ийн өрсөлдөгч тус бүртэй харьцуулсан геометр дундаж хурдны харьцаа](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Өрсөлдөгч | Нөхцөл байдлын тоо | Геометрийн дундаж хурдасгах харьцаа |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1-ээс их байх нь hio илүү хурдан гэдгийг илэрхийлнэ.
+@bench.md/et/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs katseb 5 võrreldavat stsenaariumi, geomeetriline keskmine kiirendustegur ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs geomeetriline keskmine kiirendustegur võrreldes konkurentidega](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurent | Stsenaariumide arv | Geomeetriline keskmine kiirendus |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Suurem kui 1 tähendab, et hio on kiirem.
+@bench.md/mk/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs покрива 5 споредливи сценарија, геометриски просечен фактор на забрзување ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![Геометриски просечен фактор на забрзување на hio_fs во споредба со конкурентите](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Број на сценарија | Геометриски просечен фактор на забрзување |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Вредност поголема од 1 значи дека hio е побрз.
+@bench.md/ky/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 салыштырмалуу сценарийди камтыйт, геометриялык орточо ылдамдашуу коэффициенти ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ар бир аташмага карата геометриялык орточо ылдамдашуу коэффициенти](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Атаандаш продукт | Сценарийлердин саны | Геометриялык орточо ылдамдатуу коэффициенти |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 1ден чоң маани hio тезирээк экенин билдирет.
+@bench.md/as/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs-এ ৫ টা তুলনাযোগ্য দৃশ্যৰ ওপৰত আৱৰণ কৰে, জ্যামিতিক গড় ত্বৰান্বিত অনুপাত ×1.1।
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs ৰ প্ৰতি প্ৰতিদ্বন্দ্বীৰ সাপেক্ষে জ্যামিতিক গড় ত্বৰান্বিত অনুপাত](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | প্ৰতিযোগী | পৰিস্থিতিৰ সংখ্যা | জ্যামিতিক গড় গতিবৰ্ধন অনুপাত |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA ১তকৈ বেছি মানে hio অধিক দ্ৰুত বুলি সূচায়।
+@bench.md/tl/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g Saklaw ng hio_fs ang 5 na maihahambing na senaryo, na may geometric mean na speedup na ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![Geometric mean na speedup ng hio_fs kumpara sa bawat produktong katunggali](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Katunggaling produkto | Bilang ng mga senaryo | Geometric mean na speedup |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Ang higit sa 1 ay nangangahulugang mas mabilis ang hio.
+@bench.md/nn/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs dekkjer 5 samanliknbare scenarier, med geometrisk gjennommittleg akselerasjon ×1,1.
+8UM-2f3XnKE4m4-XLHro1w ![hio_fs sin geometrisk gjennommittleg akselerasjon i forhold til motstandarane](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | Konkurrent | Tal på scenario | Geometrisk gjennomsnittleg snøggingsfaktor |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA Større enn 1 tyder på at hio er raskare.
+@bench.md/ckb/clUFtT9HT-PJ1JGoXgS4rw
+fmDLT_bNQ8noYU0sLMbZ-g hio_fs 5 دۆخی بەراوردکراو دەپۆشێت، تێکڕای هندەسیی ڕێژەی خێراکردن ×1.1.
+8UM-2f3XnKE4m4-XLHro1w ![تێکڕای هندەسیی ڕێژەی خێراکردنی hio_fs بەراورد بە ڕکابەرەکان](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
+UEwryT-uxAqeTz14rGVIcw | ڕکابەر | ژمارەی سیناریۆکان | ڕێژەی خێراکردنی تێکڕای ئەندازەیی |
+Z8XMwryGC-mqrsFYM10gEQ | compio | 5 | 1.1 |
+Pyt5yqtpWfDLS5yw6hCGuA | tokio | 4 | 1 |
+C-DM4BKLqaiNuOSBGSnExg | smol | 2 | 1 |
+5GLvxNU3BNYm7UD4al2bqA زیاتر لە 1 نیشان دەدات کە hio خێراترە.

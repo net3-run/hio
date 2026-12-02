@@ -48,7 +48,7 @@ NAPI staat standaard uit; een expliciet profiel geldt ook alleen voor de control
   - Blocking-matrix: capaciteit 1, begrensd 100 en onbegrensd, met `spsc`, `mpsc` (1/2/4/8/16 producenten) en `mpmc` (2/4/8/16 symmetrische fan-out), plus `select` (round-robin/willekeurig/biased), gewogen multiplexing (`multiplex`), wachtgroep en asynchrone `oneshot`.
   - Concurrenten: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; `hio_chan` is volledig aangesloten. Producenten/consumenten van blocking-batches draaien in een permanente workpool op procesniveau; binnen een batch worden alleen taken ingediend.
   - Async-matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, plus de parkeerregels met capaciteit 1 `rt_spsc_park`, `rt_mpsc4_park` en de controle regels met geforceerde asymmetrie `rt_spsc_park_asym`, `rt_mpsc4_park_asym` (implementatienaam `hio-chan-asym`), en de geforceerde SC-controle voor throughput-regels `rt_spsc_b100_sc`, `rt_mpsc4_b100_sc` (implementatienaam `hio-chan-sc`).
-  - Kantkeuzeregels: bij capaciteit 1 gebruikt `bounded_async` standaard symmetrische SC; de `_asym`-vergelijking op de stallingregel dwingt de andere zijde af. `./tool/benchGuard.js` stelt een regressiedrempel in via de mediaanverhoudingen van twee groepen. `rt_select4_typed_rr` en `rt_select4_rr` delen hetzelfde protocol en dezelfde parameters; slechts de selector is vervangen door `TypedSelect` (een typematchende typehuls van `Select`), om te verifiëren dat de typehuls geen extra overhead introduceert. `rt_*_local_b100` gebruikt `!Send`-lokale eindpunten en is enkel geregistreerd op een single-threaded `HioCore`.
+  - Kantkeuzeregels: bij capaciteit `<= 256` gebruikt `bounded_async` standaard symmetrische SC, en de `_asym`-vergelijking op de stagneringsregels dwingt de tegenkant af; `./tool/benchGuard.js` stelt een regressiedrempel in op basis van twee mediaanverhoudingen. `rt_select4_typed_rr` en `rt_select4_rr` delen hetzelfde protocol en dezelfde parameters, met alleen de selector vervangen door `TypedSelect` (een isomorf type-omhulsel van `Select`), om te verifiëren dat het type-omhulsel geen extra overhead introduceert; `rt_*_local_b100` gebruikt `!Send`-lokale endpoints en is uitsluitend geregistreerd op een single-threaded `HioCore`.
   - Concurrentopstelling: de async-endpoints van `hio_chan` draaien op `hio_exec`; `select` gebruikt `SelectMode::Rr`; `multiplex` gebruikt `Multiplex` met vier onafhankelijke rings; `oneshot` gebruikt de native implementatie; `tokio`'s spsc/mpsc gebruikt `tokio::sync::mpsc`; `rt_select4_rr` en `rt_multiplex4` zijn beide `tokio::select!` op vier onafhankelijke channels met roterend startpunt (annuleringsveilig, geen berichtverlies); `rt_oneshot` gebruikt `tokio::sync::oneshot`; `rt_mpmc4_b100` wordt overgeslagen omdat de mpsc-ontvanger niet kloonbaar is; `async-channel`, `kanal` en `crossfire` hebben geen native vierweg-async-select/multiplex, dus hun overeenkomstige regels gebruiken een echt suspenderende, eerlijke `select`; bij `rt_oneshot` wordt de ontvanger door een aparte verzendtaak in suspensie gebracht; de oneshot van `async-channel`/`kanal` simuleert een eenmalige overdracht met `bounded(1)`.
 - `net`: loopback TCP-, UDP- en Unix-domeinscenario's.
   - Scenario's: 64B-echo, gelijktijdige echo over 64 verbindingen, 4KiB layer-4-proxy, 64KiB-pijpstream, verbindingsopbouwsnelheid, UDP-pingpong, UDP-batch van 64 pakketten, `net/udp_managed_64` (vergelijking op dezelfde loopback-server tussen managed pooled receive en klassieke receive met aanroepersbuffer), Unix-domein-echo en vier-core-echo-mesh.
@@ -85,16 +85,18 @@ De benchmarkbinary gebruikt de `bench`-compilatieconfiguratie: Cargo forceert `p
 
 Het met `--out` opgegeven rapportbestand wordt na elke voltooide testcase opnieuw herschreven; als één testcase vastloopt, blijven de reeds voltooide testcases in het bestand bewaard en kunnen ze worden samengevoegd met resultaten van een heruitvoering per categorie; alleen een normale afsluiting betekent dat de hele run compleet is; de verzamelaar bepaalt nog steeds aan de hand van de exitcode en de registerfingerprint of een resultaat bruikbaar is.
 
-Benchmarks met één commando en documentrenderen (de hostlijst staat in de exportarray van `~/.config/action/bench.js`):
+Evaluatie met één klik en documentrendering (de hostlijst staat in de geëxporteerde array in `~/.config/action/bench.js`; bij een enkele `--local`-run is deze configuratie niet nodig):
 
 ```sh
-./bench/bench/bench.js                 # alle hosts
-./bench/bench/bench.js --local         # alleen deze machine
-./bench/bench/bench.js --host n1,sea   # opgegeven hosts
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # alle hosts
+./bench/bench/bench.js --local                # alleen de lokale machine bijwerken (standaard de hostname)
+./bench/bench/bench.js --local c1             # alleen de lokale cache c1 bijwerken (of --local --name c1)
+./bench/bench/bench.js --host n1,sea          # alleen de opgegeven hosts opnieuw draaien en bestaande caches van andere hosts mergen
+./bench/bench/bench.js --local c1 --offline   # --offline werkt met elke modus, slaat S3-upload over en behoudt bestaande SVG-links
+./bench/bench/bench.js --render --offline     # alleen grafieken en documenten opnieuw renderen op basis van de cache
 ```
 
-Elke host draait onafhankelijk: als één host mislukt, heeft dat geen invloed op de overige hosts en verschijnt die host niet met oude resultaten in het rapport; na het renderen vermeldt het script de oorzaken van de fouten en sluit het af met een exitcode ongelijk aan nul.
+Elke host draait onafhankelijk: een mislukte host beïnvloedt de overige niet, en een mislukte host overschrijft het huidige rapport niet met verouderde resultaten; gedeeltelijke updates (`--local` / `--host`) behouden standaard de bestaande caches van de overige hosts en mergen deze in de samenvatting na het renderen. Linux-hosts gebruiken standaard de native `glibc` (`unknown-linux-gnu`) voor het compileren en uitvoeren van de evaluatie, om invloeden van de `musl`-allocator op de doorvoerdata te vermijden. Als er mislukte hosts zijn, toont het script na het renderen de oorzaken van het falen en eindigt met een niet-nul exitcode.
 
 ## Procesniveau-bewijs
 

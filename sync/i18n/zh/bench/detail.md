@@ -66,14 +66,14 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| sync/gate_round | hio | 0.6 | - | - | - |
-| sync/mpsc_pair | hio | 17.9 | tokio-ct | 78.2 | 4.4 |
-| sync/mutex_lock | hio | 5.5 | tokio-ct | 40.4 | 7.4 |
-| sync/notify_pingpong | hio | 71.7 | tokio-ct | 193.5 | 2.7 |
-| sync/oneshot_rt | hio | 25.2 | tokio-ct | 43.4 | 1.7 |
-| sync/rwlock_read | hio | 6.2 | tokio-ct | 38 | 6.2 |
-| sync/rwlock_write | hio | 5.3 | tokio-ct | 39.9 | 7.5 |
-| sync/sem_round | hio | 7.5 | tokio-ct | 43 | 5.7 |
+| sync/gate_round | hio | 0.7 | - | - | - |
+| sync/mpsc_pair | hio | 21.4 | tokio-ct | 82.2 | 3.8 |
+| sync/mutex_lock | hio | 5.9 | tokio-ct | 42.6 | 7.2 |
+| sync/notify_pingpong | hio | 74.3 | tokio-ct | 204.8 | 2.8 |
+| sync/oneshot_rt | hio | 26.1 | tokio-ct | 44.1 | 1.7 |
+| sync/rwlock_read | hio | 6 | tokio-ct | 38.4 | 6.4 |
+| sync/rwlock_write | hio | 5.6 | tokio-ct | 39.8 | 7.1 |
+| sync/sem_round | hio | 8.5 | tokio-ct | 42.5 | 5 |
 
 ### Linux aarch64
 
@@ -165,10 +165,10 @@
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
 | sync/gate_round | hio | 1.7 | - | - | - |
-| sync/mpsc_pair | hio | 94 | tokio-ct | 433.1 | 4.6 |
-| sync/mutex_lock | hio | 25.9 | tokio-ct | 250.1 | 9.7 |
-| sync/notify_pingpong | hio | 385.9 | tokio-ct | 1,232 | 3.2 |
-| sync/oneshot_rt | hio | 524.3 | tokio-ct | 665.7 | 1.3 |
-| sync/rwlock_read | hio | 26.5 | tokio-ct | 241.7 | 9.1 |
-| sync/rwlock_write | hio | 24.2 | tokio-ct | 244.7 | 10.1 |
-| sync/sem_round | hio | 43.2 | tokio-ct | 244.9 | 5.7 |
+| sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
+| sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
+| sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
+| sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
+| sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
+| sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
+| sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |

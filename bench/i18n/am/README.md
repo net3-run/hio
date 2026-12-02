@@ -48,7 +48,7 @@ NAPI በድህረጋ ዝግ ነው፣ ከፍተኛ ደረጃም የመገናኛ 
   - ብሎኪንግ ማትሪክስ፡ አቅም 1፣ ውሱጥ 100፣ ውህደት፣ `spsc`፣ `mpsc` (1/2/4/8/16 ፕሮዳየር) እና `mpmc` (2/4/8/16 ተመጣጣኝ ፋን-ዳውት) ይጠቃል፣ ሌላ `select` (ፖሊንግ/ዘፈግፈግ/ቅድሚያ)፣ ክብደት-ባለው ብዙ-ማትሪክስ (`multiplex`)፣ ጠብቃ-ግድ እና ኤሲንክ `oneshot`።
   - ተቋቋሚዎች፡ `std`፣ `crossbeam-channel`፣ `flume`፣ `crossfire`፣ `kanal`፣ `async-channel`፤ `hio_chan` ሙሉ በሙሉ ተገብቷል። ብሎኪንግ ቤች ፕሮዳየር/ኮንሰምር በፕሮሰስ-ደረጃ የሥራ ገጽፈ ወርዲ ይኖራሉ፣ በቤች ውስጥ ተልእክቶች ብቻ ይተላለፋሉ።
   - ኤሲንክ ማትሪክስ `chan/rt_*`፡ `rt_spsc_b100`፣ `rt_mpsc4_b100`፣ `rt_mpmc4_b100`፣ `rt_select4_rr`፣ `rt_select4_typed_rr`፣ `rt_multiplex4`፣ `rt_oneshot`፣ `rt_spsc_local_b100`፣ `rt_mpsc4_local_b100`፣ እና አቅም 1 የቆሰል ጊዜዎች `rt_spsc_park`፣ `rt_mpsc4_park` እና ግድ-ተለይኛ ተገናኛ ጊዜዎች `rt_spsc_park_asym`፣ `rt_mpsc4_park_asym` (ስሪት ስም `hio-chan-asym`)፣ ትሉቅ ጊዜዎች ግድ SC ተገ
-  - የገደድ ህሊና፡ መስፋፋት 1 ሲሆን `bounded_async` በሥርዓተ SC ላይ ይሄዳል፤ የተገደበ ሥዕል `_asym` ንጽጽር ሌላኛውን ወገን ያስገድዳል፤ `./tool/benchGuard.js` በሁለት ዋና ተፈላጊነቶች የመወጣ ወረፋ ገደብ ያቀርባል። `rt_select4_typed_rr` እና `rt_select4_rr` በተመሳሳይ ፕሮቶኮል እና መለኪያዎች ይሄዳሉ፤ የተገላቢጦሽን ብቻ ወደ `TypedSelect` (`Select` ገደብ ስፋት) ሲቀይሩ ገደብ ስፋት ተጨማሪ ጫግማት አያስገባም ለማረጋገጥ ነው፤ `rt_*_local_b100` `!Send` የአካባቢ ነጥብ ይጠቀማል፤ በሥርዓተ ቅጥ ቁጥር `HioCore` ላይ ብቻ ይመዝገባል።
+  - ማጣቀሻ ደረጃ፡ አቅም `<= 256` ሲሆን `bounded_async` በባህላዊነት ተመጣጣኝ SC ይገኛል፣ የማቆያ መስመሩ `_asym` ንጽጽር ግን ሌላኛውን ወገን ያገዛል፤ `./tool/benchGuard.js` በሁለት ቡድኖች መካከለኛ ሬሾ በመጠቀም የመመለሻ ወረፋ ይቆጣጠራል። `rt_select4_typed_rr` እና `rt_select4_rr` ተመሳሳይ ፕሮቶኮል እና መለኪያ አላቸው፣ አማራጭ-አሳኪያውን ወደ `TypedSelect` (`Select` ተመሳሳይ-ዓይነት የጂንስ ሽፋን) ብቻ ይቀይራል፣ ይህም የጂንስ ሽፋኑ ተጨማሪ ጫናን ሳይመጣ ለማረጋገጥ ነው፤ `rt_*_local_b100` `!Send` ባለቤት-ጫፍን ሲጠቀም በአንድ-ስርጭት `HioCore` ላይ ብቻ ይመዝገባል።
   - የተቋቋሚ መለኪያ፡ `hio_chan` ኤሲንክ ወገኖች በ `hio_exec` ላይ ይሠራሉ፣ `select` `SelectMode::Rr` ይጠቀማል፣ `multiplex` አራት የተናገለ ሬን ያላቸው `Multiplex` ይጠቀማል፣ `oneshot` ተፈጥሯዊ ስሪት ይጠቀማል፤ `tokio` spsc/mpsc `tokio::sync::mpsc` ይጠቀማል፣ `rt_select4_rr` እና `rt_multiplex4` ሁለቱም አራት የተናገለ ሻነል ላይ የሚተላለፍ መነሻ ያላቸው `tokio::select!` ናቸው (ማቋቋሚያ-ጠባቂ፣ መልእክት አይቀረውም)፣ `rt_oneshot` `tokio::sync::oneshot` ይጠቀማል፣ `rt_mpmc4_b100` mpsc ተቀባይ ክፍት-ቅዳ ማድረግ አይቻልም ስለዚህ ይፈላል፤ `async-channel`፣ `kanal` እና `crossfire` ተፈጥሯዊ አራት-ቀን ኤሲንክ select/multiplex የላቸውም፣ ተመጣጣኛቸው ጊዜዎች በእውነተኛ የተጣበቀ ትክክል `select` ይጠቀማሉ፣ `rt_oneshot` በየጋጀ የላኪያ ተልእክት ተቀባዩን ያቆይጋል፣ `async-channel`/`kanal` oneshot `bounded(1)` ተጠቅሞ አንድ-ክፍል ማስተላለፊያ ያስቀላል።
 - `net`፡ ሎፕባክ TCP፣ UDP እና Unix ዶሚይን ስኬኖዎች።
   - ስኬኖዎች፡ 64B ኤቮ፣ 64 ግንኙነት ተዋጪ ኤቮ፣ 4KiB አራት-ቀን ፕሮክሲ፣ 64KiB ፓይፕ ፈሳሽ፣ ግንኙነት ግንባታ ፍጥነት፣ UDP ፒንግ-ፖንግ፣ 64 ፓኬት UDP ብብ፣ `net/udp_managed_64` (በተመሳሳይ ሎፕባክ ሰርቬር ላይ የተጫኖ ፖል-ፓኬት ተቀባይ እና ባህላዊ ተጠቃሚ-ቦሌን ተቀባይ ንፅጽጽ)፣ Unix ዶሚይን ኤቮ እና አራት-ኮር ኤቮ ግሬድ።
@@ -85,16 +85,18 @@ cargo run --profile bench -p hio_bench --example bench -- --list
 
 በ `--out` የተመደበው ገልጻ ፋይል ከእያንዳንዱ ጉዳይ ሲጨርስ እንደገና ይጻፋል፣ አንድ ጉዳይ ሲቆዝ ከተጠናቀቁት ጉዳዮች በፋይሉ ውስጥ ይቆያሉ፣ ከዓይነት-ዋጋ እንደገና የተሥሩ ውጤቶች ሊቀላቀሉ ይችላሉ፤ ትክክለኛ መውጣት ብቻ ሙሉ ምድረ-አቋራጭ እንደሆነ ይረጋግጣል፣ አጋኝ ግን በመውጣት ኮድ እና የመዝገብ ፍንጭ ውጤቱ ጠቋሚ እንደሆነ ይወስናል።
 
-አንድ-ጠብቃ ብዜንችማርክ እና ሰነድ ማሳየት (የመሳሪያ ማስቀመጫ በ `~/.config/action/bench.js` የተላካ ማሰለጠጢ ውስጥ)፡
+አንድ-ጠቅ ፈተና እና የጽሑፍ አቀራረብ (የሂሳብ ዝርዝር በ `~/.config/action/bench.js` ውስጥ የተላከ ንድፈ-ጽሑፍ ሲሆን፤ `--local` ብቻ ሲሰላ ይህ ቅጂ አይፈልግም)፦
 
 ```sh
-./bench/bench/bench.js                 # ሁሉም hosts
-./bench/bench/bench.js --local         # ራስ-ማሽን ብቻ
-./bench/bench/bench.js --host n1,sea   # ገና hosts
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # ሁሉም ሂሳቦች
+./bench/bench/bench.js --local                # ባለቤቱን ሂሳብ ብቻ ያሻሽላል (በባህላዊነት hostname ይይዛል)
+./bench/bench/bench.js --local c1             # c1 ተባላ የሚጠራ ባለቤት-ሂሳብ ካሽ ብቻ ያሻሽላል (ወይም --local --name c1)
+./bench/bench/bench.js --host n1,sea          # የተገለጹ ሂሳብ ብቻ ዳግም ይሰላል እና የቀሩ ሂሳቦችን መኖሪያ ካሽ ያጣምራል
+./bench/bench/bench.js --local c1 --offline   # --offline ከማንኛውም ንድፍ ጋር ሊጣመር ይችላል፣ ወደ S3 የማስተላለፍን ያለፋል እና ያለውን SVG አገናኝ ይጠብቃል
+./bench/bench/bench.js --render --offline     # ካሽ ብቻ ላይ ተመሰሮ የቻርት እና የጽሑፍ አቀራረብ ዳግም ያደራጃል
 ```
 
-እያንዳንዱ ሆስት በራስ-ሰብሎ ይሰራል፡ አንዱ ዘገተ ከሆነ ሌሎቹን አይጎዳም፣ ዘገተ ያደረገው ሆስት ተሳፋፋ ውጤት በገምገማ ውስጥ አይገባም፤ ስክሪፕቱ ከማብራሪያ ማጠናቀቅ በኋላ ዘገተ ምክንያቶችን ይደርስ እና በዜሮ ያልሆነ ኮድ ይወጣል።
+እያንዳንዱ ሂሳብ ገና-ገና ይሰራል፡ አንዱ ከጠበቀ በቀሩ ሂሳቦች ላይ ሳይጎዳ፣ ያልተሳካው ሂሳብ ያለ ውጤት ግዛትን በአሁኑ ገጸ-ጽሑፍ ላይ አይጸልፍም፤ አካላዊ ማሻሻያ (`--local` / `--host`) በባህላዊነት የቀሩ ሂሳቦችን መኖሪያ ካሽ ይጠብቃል እና ከአቀራረብ በኋላ ያቀራረባቸውን ያጣምራል። የLinux ሂሳቦች በባህላዊነት የመጀመሪያ-ጊዜ `glibc` (`unknown-linux-gnu`) ለመገንባት እና ለመሥራት ይጠቀማሉ፣ የ`musl` አክረዛ ለፍሰት ውሂብ ይገባ እንዳይሆን ለማስቀጠን። ያልተሳኩ ሂሳቦች ካሉ፣ ስክፕቱ ከአቀራረብ በኋላ የግድያ ምክንያቶችን ይጠቀሳል እና በልዕዝዥ ኮድ ይወጣል።
 
 ## Process-level evidence
 

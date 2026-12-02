@@ -1,11 +1,11 @@
-hio_fs pokriva 5 usporedivih scenarija, geometrijski prosjek ubrzanja ×1.
+hio_fs pokriva 5 usporedivih scenarija, geometrijski prosječan omjer ubrzanja ×1.1.
 
-![Geometrijski prosjek ubrzanja hio_fs u usporedbi s konkurentima](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Geometrijski prosječan omjer ubrzanja hio_fs u odnosu na konkurente](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkurent | Broj scenarija | Geometrijski prosjek ubrzanja |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Vrijednosti veće od 1 znače da je hio brži.

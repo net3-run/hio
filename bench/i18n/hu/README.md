@@ -48,7 +48,7 @@ A NAPI alapértelmezés szerint ki van kapcsolva, az explicit profil is csak a k
   - A blokkoló mátrix 1-es kapacitású, 100-as korlátos kapacitású és korlátlan módokat tartalmaz; lefedi az `spsc`-t, az `mpsc`-t (1/2/4/8/16 termelővel) és az `mpmc`-t (2/4/8/16-os szimmetrikus szétosztással), ezen felül `select`et (lekérdezéses/véletlen/torzított), súlyozott multiplexelést (`multiplex`), várakozási csoportot és aszinkron `oneshot`ot.
   - Versenytársak: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, `async-channel`; a `hio_chan` mindegyikben be van kötve. A blokkoló kötegek termelői és fogyasztói folyamatszintű, állandó munkakészleten futnak, a kötegen belül csak feladatokat adnak át.
   - Az aszinkron `chan/rt_*` mátrix: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, `rt_mpsc4_local_b100`, valamint az 1-es kapacitású parkoló sorok, a `rt_spsc_park` és a `rt_mpsc4_park`, az erőltetetten aszimmetrikus kontrollsorok, a `rt_spsc_park_asym` és a `rt_mpsc4_park_asym` (az implementáció neve `hio-chan-asym`), továbbá az átviteli sebességet mérő sorok erőltetett SC-kontrolljai, a `rt_spsc_b100_sc` és a `rt_mpsc4_b100_sc` (az implementáció neve `hio-chan-sc`).
-  - Széli-választási szabályok: 1-es kapacitás esetén a `bounded_async` alapértelmezetten szimmetrikus SC-vel működik, a megálló sorok `_asym` összehasonlítója a másik oldalt kényszeríti; a `./tool/benchGuard.js` két csoport közép-arányával állítja be a regressziós küszöböt. A `rt_select4_typed_rr` és a `rt_select4_rr` azonos protokollt és paramétereket használ, csak a választót `TypedSelect`-re cseréli (a `Select` azonos típusú burokka), hogy megerősítse: a típusburok nem okoz plusz terhet; a `rt_*_local_b100` `!Send` helyi végpontokat használ, és csak egyetlen szálas `HioCore`-en van regisztrálva.
+  - Kiválasztási szabályok: `<= 256` kapacitás esetén a `bounded_async` alapértelmezetten szimmetrikus SC-vel működik, a leállási sor `_asym` kontrollja kényszeríti a másik oldalt; a `./tool/benchGuard.js` két csoport medianszempárhányadosából határozza meg a visszaállási küszöböt. A `rt_select4_typed_rr` és a `rt_select4_rr` azonos protokollal és paraméterekkel működik, csak a szelektort cseréli `TypedSelect`-re (a `Select` azonos típusú burkolata), annak megerősítésére, hogy a típusburkolat nem vezet további overheadhez; a `rt_*_local_b100` `!Send` helyi végpontot használ, kizárólag egyszálszálú `HioCore`-en regisztrálva.
   - A versenytársakra vonatkozó konvenciók: a `hio_chan` aszinkron végpontjai `hio_exec`-en futnak, a `select` `SelectMode::Rr`-t, a `multiplex` négy független ringet használó `Multiplex`-et, a `oneshot` pedig natív implementációt használ; a `tokio` spsc/mpsc esetében `tokio::sync::mpsc`-t használ, a `rt_select4_rr` és a `rt_multiplex4` egyaránt négy független channelen, váltakozó kezdőponttal futó `tokio::select!` (megszakítás esetén is biztonságos, nem veszít üzenetet), a `rt_oneshot` `tokio::sync::oneshot`-ot használ, a `rt_mpmc4_b100` pedig azért marad ki, mert az mpsc fogadóoldala nem klónozható; az `async-channel`, a `kanal` és a `crossfire` nem rendelkezik natív négyutas aszinkron select/multiplex lehetőséggel, ezért a megfelelő soraik valóban felfüggesztő, tisztességes `select`et használnak, az `rt_oneshot`-ot egy független küldőfeladat vezérli úgy, hogy a fogadóoldal felfüggesztődjön, az `async-channel`/`kanal` oneshotja pedig `bounded(1)` segítségével szimulál egyetlen átadást.
 - `net`: loopback TCP-, UDP- és Unix-tartományi jelenetek.
   - Jelenetek: 64 bájtos visszhang, 64 kapcsolat párhuzamos visszhangja, 4 KiB-os négyrétegű proxy, 64 KiB-os csőfolyam, kapcsolatfelépítési sebesség, UDP pingpong, 64 csomagos UDP-kötegelés, `net/udp_managed_64` (ugyanazon a loopback-kiszolgálón a felügyelt, készletezett csomagfogadás és a klasszikus, hívóoldali pufferes csomagfogadás összevetése), Unix-tartományi visszhang és négy magos visszhangrács.
@@ -85,16 +85,18 @@ A benchmark bináris a `bench` fordítási profilt használja: a Cargo a bench c
 
 A `--out` által megadott jelentésfájl minden befejezett teszteset után újraíródik; ha egy teszteset megakad, a már befejezett esetek megmaradnak a fájlban, és az eredmények kategóriánkénti újrafuttatás után összevonhatók; csak a normális kilépés jelenti a teljes kör befejezését, a gyűjtő továbbra is a kilépési kód és a regiszter ujjlenyomata alapján dönti el, hogy az eredmény felhasználható-e.
 
-Egykattintásos benchmarkfuttatás és dokumentációrenderelés (a gépek listája a `~/.config/action/bench.js` exportált tömbjében található):
+Egygombos értékelés és dokumentum-renderelés (a gazdagépek listája a `~/.config/action/bench.js` exportált tömbjében található; `--local` egyedi futtatáskor nincs szükség erre a beállításra):
 
 ```sh
-./bench/bench/bench.js                 # minden gép
-./bench/bench/bench.js --local         # csak helyi
-./bench/bench/bench.js --host n1,sea   # megadott gépek
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # összes gazdagép
+./bench/bench/bench.js --local                # csak a helyi gép frissítése (alapértelmezetten a hostname-t használja)
+./bench/bench/bench.js --local c1             # csak a c1 nevű helyi gépen lévő gyorsítótár frissítése (vagy --local --name c1)
+./bench/bench/bench.js --host n1,sea          # csak a megadott gazdagépek újrafuttatása és a többi gazdagép meglévő gyorsítótárának összevonása
+./bench/bench/bench.js --local c1 --offline   # az --offline bármilyen móddal kombinálható, kihagyja az S3-feltöltést és megőrzi a meglévő SVG hivatkozásokat
+./bench/bench/bench.js --render --offline     # csak a gyorsítótárból történő grafikon- és dokumentum-renderelés
 ```
 
-Minden host függetlenül fut: ha egy elbukik, az nem befolyásolja a többit; a bukt host nem jelenik meg a jelentésben régi eredményekkel; a szkript a renderelés befejezése után felsorolja a hibaokokat, és nem nulla kilépési kóddal zár.
+Minden gazdagép függetlenül fut: egy gép hiba esetén nem befolyásolja a többit, a hibás gazdagép nem írja felül a jelenlegi riportot régi eredményekkel; a helyi frissítés (`--local` / `--host`) alapértelmezetten megőrzi a többi gazdagép meglévő gyorsítótárát, és a renderelés befejezése után összevonja az eredményeket. A Linux gazdagépek alapértelmezetten natív `glibc`-vel (`unknown-linux-gnu`) fordítják és futtatják az értékelést, hogy elkerüljék a `musl` memóriaallokátor hatását a sávszélesség-adataira. Ha van sikertelen gazdagép, a szkript a renderelés befejezése után felsorolja a hibaokokat, és nem nulla kilépési kóddal ér véget.
 
 ## Folyamatszintű bizonyítékok
 
