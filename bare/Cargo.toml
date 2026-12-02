@@ -41,7 +41,7 @@ signal = []
 # graph.
 [dependencies.hio_slab]
 path = "../slab"
-version = "0.1.5"
+version = "0.1.6"
 default-features = false
 
 [dependencies.hio_trait]

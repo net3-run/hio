@@ -1,5 +1,5 @@
 [package]
-version = "0.1.2"
+version = "0.1.3"
 readme = "README.md"
 name = "hio_posix"
 description = "Shared POSIX base for the hio Linux and macOS backends: error helpers, auxiliary drains, sockets, Unix sockets, file-system calls, signals and terminal control"
@@ -70,9 +70,9 @@ required-features = ["uds"]
 workspace = true
 
 [target.'cfg(unix)'.dependencies]
-hio_slab = { version = "0.1.5", path = "../slab" }
+hio_slab = { version = "0.1.6", path = "../slab" }
 libc = "0.2.191"
-hio_buf = { version = "0.1.6", path = "../buf", optional = true }
+hio_buf = { version = "0.1.7", path = "../buf", optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

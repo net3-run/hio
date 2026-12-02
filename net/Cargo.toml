@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_net"
 description = "Network socket base for hio: zero-allocation socket address parsing, core-local buffer pools created on first use with a 1 Hz reclaim hook, socket option builders and a linear unbound socket handle"
@@ -41,12 +41,12 @@ default-features = false
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.6"
+version = "0.1.7"
 default-features = false
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.3"
+version = "0.1.4"
 default-features = false
 
 [dev-dependencies.hio_mock]

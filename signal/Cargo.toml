@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_signal"
 description = "Platform-neutral signal streams, one-shot waits, reload and shutdown control flow for hio"
@@ -28,12 +28,12 @@ workspace = true
 thiserror = "2.0.21"
 
 [dependencies.hio_chan]
-version = "0.1.5"
+version = "0.1.6"
 path = "../chan"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.1.3"
+version = "0.1.4"
 path = "../exec"
 
 [dependencies.hio_trait]

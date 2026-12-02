@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_fs"
 description = "Asynchronous file-system layer for hio: driver-bound open options, positional transfers, three durability levels, a sector-aligned direct writer, pooled buffered streams and zero-copy send-file"
@@ -35,7 +35,7 @@ ext = []
 watch = []
 
 [dependencies]
-hio_slab = { version = "0.1.5", path = "../slab", default-features = false }
+hio_slab = { version = "0.1.6", path = "../slab", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }
 
 [dependencies.hio_trait]
@@ -45,7 +45,7 @@ default-features = false
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.6"
+version = "0.1.7"
 default-features = false
 
 [lints]

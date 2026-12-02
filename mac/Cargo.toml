@@ -1,5 +1,5 @@
 [package]
-version = "0.1.2"
+version = "0.1.3"
 readme = "README.md"
 name = "hio_mac"
 description = "macOS kqueue backend for hio: core-pinned QoS driver, EVFILT_USER wake, TCP connectx/sendfile, UDP recvmsg_x/sendmsg_x batching, UDS, and a lazy file pool"
@@ -43,15 +43,15 @@ features = ["std"]
 workspace = true
 
 [target."cfg(target_os = \"macos\")".dependencies]
-hio_reactor = { version = "0.1.2", path = "../reactor" }
-hio_slab = { version = "0.1.5", path = "../slab" }
-hio_buf = { version = "0.1.6", path = "../buf" }
+hio_reactor = { version = "0.1.3", path = "../reactor" }
+hio_slab = { version = "0.1.6", path = "../slab" }
+hio_buf = { version = "0.1.7", path = "../buf" }
 ihash = "0.2.3"
 libc = "0.2.191"
 parking_lot = { version = "0.12.5", optional = true }
-hio_fsblock = { version = "0.1.2", path = "../fsblock", optional = true }
-hio_posix = { version = "0.1.2", path = "../posix" }
-hio_queue = { version = "0.1.5", path = "../queue", default-features = false }
+hio_fsblock = { version = "0.1.3", path = "../fsblock", optional = true }
+hio_posix = { version = "0.1.3", path = "../posix" }
+hio_queue = { version = "0.1.6", path = "../queue", default-features = false }
 
 [dev-dependencies.hio_exec]
 path = "../exec"
