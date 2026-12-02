@@ -38,7 +38,7 @@ fn a_stale_key_never_reaches_the_reused_slot() {
 }
 
 #[test]
-fn the_key_packs_and_unpacks_both_halves() {
+fn the_key_packs_and_unpacks_both_side() {
   let key = SlabKey::new(7, 9);
   assert_eq!(key.index(), 7);
   assert_eq!(key.r#gen(), 9);
@@ -46,7 +46,7 @@ fn the_key_packs_and_unpacks_both_halves() {
 }
 
 #[test]
-fn reclaim_idle_releases_empty_pages_and_shrinks_the_directory() {
+fn reclaim_idle_releases_an_empty_page() {
   let mut slab = PagedGenSlab::new();
   let mut key_li = Vec::new();
   for idx in 0..(PAGE_SLOT_CNT * 3) {
@@ -77,7 +77,7 @@ fn reclaim_idle_releases_empty_pages_and_shrinks_the_directory() {
 }
 
 #[test]
-fn iterators_visit_exactly_the_live_values() {
+fn iter_visits_exactly_a_live_value() {
   let mut slab = PagedGenSlab::new();
   let keep = slab.insert(100u32);
   let drop_key = slab.insert(200u32);

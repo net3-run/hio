@@ -180,18 +180,16 @@ impl<T> PagedGenSlab<T> {
   /// Binds `val` to a free slot and returns its generation-guarded key.
   pub fn insert(&mut self, val: T) -> SlabKey {
     let (page_idx, local_idx) = self.alloc_slot();
-    let r#gen = {
+    // The generation and the remaining free slots are read from the same
+    // mutable borrow that stores the value, so a second lookup of the page is
+    // never needed on the insertion path.
+    let (r#gen, has_free) = {
       let page = self.page_for_insert(page_idx);
       page.occ |= 1u64 << local_idx;
       page.val_li[local_idx] = Some(val);
-      page.gen_li[local_idx]
+      (page.gen_li[local_idx], page.free_mask() != 0)
     };
     self.live_cnt += 1;
-    // The page keeps at least one free slot after a handout only when its mask
-    // is still non-zero; pushing it back then keeps the free list exact.
-    let has_free = self.page_li[page_idx]
-      .as_ref()
-      .is_some_and(|page| page.free_mask() != 0);
     if has_free {
       self.avail_li.push(page_idx);
     }
@@ -258,8 +256,8 @@ impl<T> PagedGenSlab<T> {
   /// of pages returned to the allocator.
   pub fn reclaim_idle(&mut self) -> usize {
     let mut freed = 0usize;
-    for page_idx in 0..self.page_li.len() {
-      let Some(page) = self.page_li[page_idx].as_ref() else {
+    for slot in &mut self.page_li {
+      let Some(page) = slot.as_ref() else {
         continue;
       };
       if page.occ != 0 || page.retired != 0 {
@@ -269,7 +267,7 @@ impl<T> PagedGenSlab<T> {
       // generation the released page handed out keeps old keys unreachable.
       let max_gen = page.gen_li.iter().copied().max().unwrap_or(self.gen_floor);
       self.gen_floor = self.gen_floor.max(max_gen);
-      self.page_li[page_idx] = None;
+      *slot = None;
       freed += 1;
     }
     if freed == 0 {

@@ -487,6 +487,30 @@ mod wire {
   }
 
   #[test]
+  fn readable_fails_fast_on_a_poisoned_stream() {
+    let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+    let (client_cfg, server_cfg) = pair_cfg();
+    let connector = TlsConnector::new(client_cfg);
+    let acceptor = TlsAcceptor::new(server_cfg);
+    let (client, server) = open_pair(&driver);
+    let (mut client, mut server) = handshake(&driver, &connector, &acceptor, client, server);
+
+    block_on(&driver, send(&mut client, &payload(64, 0x55))).expect("send payload");
+    {
+      // Dropping the parked read desynchronises the record stream.
+      let mut fut = pin!(server.read(vec![0u8; 16]));
+      assert!(
+        poll_once(fut.as_mut()).is_pending(),
+        "the read is in flight"
+      );
+    }
+
+    let err = block_on(&driver, server.readable())
+      .expect_err("a poisoned stream must not park on the transport");
+    assert_eq!(err.kind(), io::ErrorKind::ConnectionAborted);
+  }
+
+  #[test]
   fn a_scattered_read_never_overruns_its_entry() {
     let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
     let (client_cfg, server_cfg) = pair_cfg();

@@ -8,12 +8,7 @@
 //! hang-up event, and leaves the remaining probes armed. Unparking or closing a
 //! socket cancels its probe through `CancelIoEx` before the handle leaves.
 
-use std::{
-  future::poll_fn,
-  ptr,
-  task::Poll,
-  vec::Vec,
-};
+use std::{future::poll_fn, ptr, task::Poll, vec::Vec};
 
 use hio_slab::SlotKey;
 use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
@@ -21,9 +16,7 @@ use windows_sys::Win32::Networking::WinSock::{FIONREAD, SOCKET, WSABUF, WSARecv,
 
 use crate::{
   iocp::{CancelTarget, OvState, WinDriver},
-  net::{
-    KIND_RECV, WinSock, recv_flag_ptr, sock_target, submit_sock_state, wsa_last_error,
-  },
+  net::{KIND_RECV, WinSock, recv_flag_ptr, sock_target, submit_sock_state, wsa_last_error},
 };
 
 /// Message reported when a parked socket cannot be resolved again.
@@ -157,11 +150,7 @@ impl IdlePollDriver for WinDriver {
       Err(err) => return Err((sock, err)),
     };
     let probe = self.arm_probe(&sock, raw);
-    set.parked.push(ParkedSock {
-      sock,
-      token,
-      probe,
-    });
+    set.parked.push(ParkedSock { sock, token, probe });
     Ok(WinIdleSock { token })
   }
 
@@ -177,7 +166,11 @@ impl IdlePollDriver for WinDriver {
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
-    let Some(pos) = set.parked.iter().position(|parked| parked.token == idle.token) else {
+    let Some(pos) = set
+      .parked
+      .iter()
+      .position(|parked| parked.token == idle.token)
+    else {
       return;
     };
     let mut parked = set.parked.swap_remove(pos);

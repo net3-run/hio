@@ -8,6 +8,11 @@ use hio_buf as _;
 use hio_reactor as _;
 #[cfg(all(target_os = "macos", not(any(feature = "net", feature = "fs"))))]
 use hio_slab as _;
+// Every macOS module is gated on the target, so a host build of this package
+// has no source reference to the contract crate; naming it here keeps the
+// unconditional dependency in use without affecting a macOS build.
+#[cfg(not(target_os = "macos"))]
+use hio_trait as _;
 
 #[cfg(any(target_os = "macos", test))]
 mod tune;

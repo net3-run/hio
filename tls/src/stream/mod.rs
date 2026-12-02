@@ -268,6 +268,12 @@ impl<S: TlsIo> TlsStream<S> {
   where
     S: AsyncReadable,
   {
+    // A cancelled or failed transfer left the record stream misaligned, so a
+    // readiness wait would park on a transport that can never deliver a valid
+    // record again.
+    if let Err(err) = self.core.check_alive() {
+      return Err(err.into());
+    }
     if self.has_buffered_read() {
       return Ok(());
     }
