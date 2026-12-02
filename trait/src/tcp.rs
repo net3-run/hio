@@ -133,6 +133,20 @@ pub trait TcpDriver: NetDriver {
     sock: &'a Self::Sock,
     how: Shutdown,
   ) -> impl Future<Output = IoResult<()>> + use<'a, Self>;
+
+  /// Waits until `sock` is readable or reached end of stream.
+  ///
+  /// The wait never consumes a byte, so a caller may keep buffered payload and
+  /// only ask when its own buffer runs dry. A backend that cannot observe
+  /// readiness reports [`ErrorKind::Unsupported`].
+  #[inline]
+  fn tcp_readable<'a>(
+    &'a self,
+    sock: &'a Self::Sock,
+  ) -> impl Future<Output = IoResult<()>> + use<'a, Self> {
+    let _ = sock;
+    async move { Err(IoError::new(ErrorKind::Unsupported)) }
+  }
 }
 
 /// Bridge from a socket wrapper to the driver that owns it.

@@ -48,7 +48,7 @@ use crate::{
     DriverInner, UringDriver,
     abi::{
       IORING_FEAT_SUBMIT_STABLE, Sqe,
-      op_code::{OP_ACCEPT, OP_CONNECT, OP_READV, OP_WRITEV},
+      op_code::{OP_ACCEPT, OP_CONNECT, OP_POLL_ADD, OP_READV, OP_WRITEV},
     },
   },
 };
@@ -681,5 +681,52 @@ impl TcpDriver for UringDriver {
     how: Shutdown,
   ) -> impl Future<Output = IoResult<()>> + use<'a> {
     self.sock_shutdown(sock, how)
+  }
+
+  fn tcp_readable<'a>(
+    &'a self,
+    sock: &'a UringSock,
+  ) -> impl Future<Output = IoResult<()>> + use<'a> {
+    let target = self.sock_target_rc(sock);
+    async move {
+      let (fd, _) = target?;
+      OpFuture::new(&self.inner, ReadableOp { fd }).await
+    }
+  }
+}
+
+/// Readable poll that also reports a peer half-close.
+struct ReadableOp {
+  /// Connected descriptor, shared with the handle.
+  fd: SharedFd,
+}
+
+impl UringOp for ReadableOp {
+  type Raw = SharedFd;
+  type Output = IoResult<()>;
+
+  #[inline]
+  fn kind(&self) -> u8 {
+    OP_POLL_ADD
+  }
+
+  fn submit(
+    self,
+    key: SlotKey,
+    _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
+  ) -> (Sqe, Self::Raw) {
+    let mask = (libc::POLLIN | libc::POLLRDHUP) as u32;
+    (Sqe::prep_poll_add(self.fd.as_raw_fd(), mask, key.encode()), self.fd)
+  }
+
+  unsafe fn complete(raw: Self::Raw, res: i32, _cqe_flag: u32) -> Self::Output {
+    // The completion proves the kernel finished with the descriptor.
+    drop(raw);
+    res_ok(res)
+  }
+
+  #[inline]
+  fn fail(self, err: IoError) -> Self::Output {
+    Err(err)
   }
 }

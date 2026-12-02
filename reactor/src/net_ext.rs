@@ -138,6 +138,16 @@ pub fn leave_multicast_v4<H: ReactorHost>(
   sock_leave_multicast_v4(fd, group, iface)
 }
 
+/// Sets the `TCP_USER_TIMEOUT` value of `sock`.
+pub fn set_user_timeout_of<H: ReactorHost>(
+  driver: &H,
+  sock: &Sock<H>,
+  dur: Duration,
+) -> IoResult<()> {
+  let fd = sock_target(driver, sock)?;
+  hio_posix::net_ext::set_tcp_user_timeout(fd, dur)
+}
+
 /// Returns readable byte count queued in the receive buffer (`FIONREAD`).
 pub fn fionread<H: ReactorHost>(driver: &H, sock: &Sock<H>) -> IoResult<usize> {
   let fd = sock_target(driver, sock)?;
@@ -427,6 +437,14 @@ macro_rules! net_ext_driver_impl {
         addr: ::std::net::SocketAddr,
       ) -> impl ::core::future::Future<Output = ::hio_trait::BufResult<usize, B>> + use<'a, B> {
         $crate::net_ext::udp_send_vec_to(self, &sock.0, buf, addr)
+      }
+
+      fn set_tcp_user_timeout(
+        &self,
+        sock: &$sock,
+        dur: ::std::time::Duration,
+      ) -> ::hio_trait::IoResult<()> {
+        $crate::net_ext::set_user_timeout_of(self, &sock.0, dur)
       }
     }
   };

@@ -418,6 +418,7 @@ fn net_ext_and_uds_pass_quota_trunc_zero_leak() {
       enabled: true,
       idle_sec: 15,
       interval_sec: 5,
+      probe_cnt: None,
     };
     drv.set_keepalive(&tx_ep, ka).expect("set_keepalive");
     assert_eq!(drv.sock_keepalive(&tx_ep).expect("keepalive"), ka);

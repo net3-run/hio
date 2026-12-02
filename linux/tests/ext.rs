@@ -282,6 +282,7 @@ fn socket_option_round_trip() {
       enabled: true,
       idle_sec: 30,
       interval_sec: 5,
+      probe_cnt: None,
     };
     driver
       .set_keepalive(&tcp, cfg)

@@ -1,6 +1,6 @@
 use std::{
   cell::RefCell,
-  mem::{forget, replace},
+  mem::forget,
   os::fd::{OwnedFd, RawFd},
   rc::Rc,
 };
@@ -9,8 +9,10 @@ use hio_slab::DeferQueue;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_slab::Slab;
 
-#[cfg(feature = "tcp")]
+#[cfg(feature = "net")]
 use super::*;
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use std::mem::replace;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::uring::inner::{FdEntry, release_fd_slot};
 use crate::{fixedfd::NO_FIXED_IDX, uring::DriverInner};

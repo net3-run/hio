@@ -469,6 +469,21 @@ fn apply_sock_cfg_with(
       best_effort,
     )?;
   }
+  // `TCP_DEFER_ACCEPT` only exists on Linux; a listener there waits for the
+  // first payload before it reports the connection, so an idle connection does
+  // not wake the loop on its own SYN.
+  #[cfg(target_os = "linux")]
+  if let Some(sec) = cfg.tcp_defer_accept
+    && ty == SockType::Stream
+  {
+    // The kernel option is a signed integer; a larger request clamps instead of
+    // being reported as an option-range error on the best-effort path.
+    let sec = sec.min(c_int::MAX as u32) as c_int;
+    opt_step(
+      set_sock_opt_int(fd, IPPROTO_TCP, libc::TCP_DEFER_ACCEPT, sec),
+      best_effort,
+    )?;
+  }
   if let Some(size) = opt_size(cfg.snd_buf, best_effort)? {
     opt_step(
       set_sock_opt_int(fd, libc::SOL_SOCKET, SO_SNDBUF, size),

@@ -21,6 +21,16 @@ use hio_trait::{
 use libc::TCP_KEEPALIVE as TCP_IDLE_OPT;
 #[cfg(not(target_os = "macos"))]
 use libc::TCP_KEEPIDLE as TCP_IDLE_OPT;
+#[cfg(any(
+  target_os = "linux",
+  target_os = "android",
+  target_os = "freebsd",
+  target_os = "macos",
+  target_os = "ios",
+  target_os = "netbsd",
+  target_os = "openbsd"
+))]
+use libc::TCP_KEEPCNT;
 use libc::{
   CMSG_DATA, CMSG_FIRSTHDR, CMSG_LEN, CMSG_NXTHDR, ENOPROTOOPT, ENOTCONN, ENOTSUP, EOPNOTSUPP,
   FIONREAD, IP_ADD_MEMBERSHIP, IP_DROP_MEMBERSHIP, IP_RECVTOS, IP_TOS, IP_TTL, IPPROTO_IP,
@@ -73,10 +83,36 @@ pub fn sock_keepalive(fd: RawFd) -> IoResult<SockKeepAlive> {
     Err(err) if opt_unsupported(&err) => 0,
     Err(err) => return Err(err),
   };
+  #[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "netbsd",
+    target_os = "openbsd"
+  ))]
+  let probe_cnt = match get_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPCNT) {
+    Ok(v) if v > 0 => Some(v as u32),
+    Ok(_) => None,
+    Err(err) if opt_unsupported(&err) => None,
+    Err(err) => return Err(err),
+  };
+  #[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "netbsd",
+    target_os = "openbsd"
+  )))]
+  let probe_cnt = None;
   Ok(SockKeepAlive {
     enabled,
     idle_sec,
     interval_sec,
+    probe_cnt,
   })
 }
 
@@ -86,6 +122,21 @@ pub fn set_keepalive(fd: RawFd, cfg: SockKeepAlive) -> IoResult<()> {
   // rejected schedule leaves the socket untouched.
   let idle = c_int::try_from(cfg.idle_sec).map_err(|_| opt_overflow())?;
   let interval = c_int::try_from(cfg.interval_sec).map_err(|_| opt_overflow())?;
+  // Every value must fit the kernel integer before any option changes, so a
+  // rejected schedule leaves the socket untouched.
+  #[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "netbsd",
+    target_os = "openbsd"
+  ))]
+  let probe_cnt = cfg
+    .probe_cnt
+    .map(|cnt| c_int::try_from(cnt).map_err(|_| opt_overflow()))
+    .transpose()?;
   set_sock_opt_int(fd, SOL_SOCKET, SO_KEEPALIVE, c_int::from(cfg.enabled))?;
   if cfg.idle_sec > 0 {
     set_sock_opt_int(fd, IPPROTO_TCP, TCP_IDLE_OPT, idle)?;
@@ -93,7 +144,37 @@ pub fn set_keepalive(fd: RawFd, cfg: SockKeepAlive) -> IoResult<()> {
   if cfg.interval_sec > 0 {
     set_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPINTVL, interval)?;
   }
+  #[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "freebsd",
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "netbsd",
+    target_os = "openbsd"
+  ))]
+  if let Some(cnt) = probe_cnt {
+    set_sock_opt_int(fd, IPPROTO_TCP, TCP_KEEPCNT, cnt)?;
+  }
   Ok(())
+}
+
+/// Sets `TCP_USER_TIMEOUT`, the oldest unacknowledged data the kernel tolerates.
+///
+/// Linux expresses the timeout in milliseconds; a target without the option
+/// reports [`ErrorKind::Unsupported`].
+#[cfg(target_os = "linux")]
+pub fn set_tcp_user_timeout(fd: RawFd, dur: Duration) -> IoResult<()> {
+  // The kernel field is a signed millisecond count, so a longer duration clamps
+  // instead of overflowing.
+  let ms = dur.as_millis().min(c_int::MAX as u128) as c_int;
+  set_sock_opt_int(fd, IPPROTO_TCP, libc::TCP_USER_TIMEOUT, ms)
+}
+
+/// Sets `TCP_USER_TIMEOUT` on a target whose kernel does not define it.
+#[cfg(not(target_os = "linux"))]
+pub fn set_tcp_user_timeout(_fd: RawFd, _dur: Duration) -> IoResult<()> {
+  Err(IoError::new(hio_trait::ErrorKind::Unsupported))
 }
 
 /// Reads the `SO_LINGER` timeout of `fd`.
