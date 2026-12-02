@@ -191,11 +191,13 @@ pub mod tls {
   // `TlsStream::ktls_state()`, and matching its variants is how a caller reads
   // the offload result. The userspace record size is measured by the buffer
   // audit bench, while the raw key helpers stay reachable through `hio_tls`.
+  #[cfg(feature = "idle-poll")]
+  pub use hio_tls::TlsState;
   #[doc(hidden)]
   pub use hio_tls::USER_TLS_SIZE;
   pub use hio_tls::{
     KtlsState, Result, SecretExtract, TlsAcceptor, TlsConnector, TlsError, TlsIo, TlsReadHalf,
-    TlsSplit, TlsState, TlsStream, TlsWriteHalf, ktls_compiled,
+    TlsSplit, TlsStream, TlsWriteHalf, ktls_compiled,
   };
 }
 #[cfg(not(target_os = "none"))]

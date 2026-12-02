@@ -1,3 +1,5 @@
+#[cfg(feature = "idle-poll")]
+use std::io;
 use std::{
   cell::RefCell,
   mem::{replace, size_of},
@@ -5,8 +7,6 @@ use std::{
   ptr,
   rc::Rc,
 };
-#[cfg(feature = "idle-poll")]
-use std::io;
 
 #[cfg(all(feature = "tcp", feature = "ktls"))]
 use hio_linux_sys::ktls::{install_ktls_stream, probe_kernel_tls};

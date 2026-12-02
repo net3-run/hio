@@ -23,36 +23,6 @@ use rustls::{
 use super::{RECORD_BLOCK, USER_TLS_SIZE, record::handle};
 use crate::error::{Result, TlsError};
 
-/// TLS state detached from the transport.
-///
-/// [`crate::TlsStream::into_parts`] hands this value back beside the transport
-/// so a caller can drop or replace the transport while keeping the negotiated
-/// state, and [`crate::TlsStream::from_parts`] installs it on another transport.
-pub struct TlsState {
-  /// Machine and record windows of the connection.
-  pub(super) core: TlsCore,
-}
-
-impl TlsState {
-  /// Whether record protection moved into the kernel.
-  #[inline]
-  pub fn is_ktls_offloaded(&self) -> bool {
-    matches!(self.core.ktls_state(), super::KtlsState::Offloaded)
-  }
-
-  /// Whether a read would make progress without touching the transport.
-  #[inline]
-  pub fn has_buffered_read(&self) -> bool {
-    self.core.has_buffered_read()
-  }
-
-  /// Bytes the userspace TLS machine still occupies, or zero after offload.
-  #[inline]
-  pub fn user_tls_size(&self) -> usize {
-    self.core.user_tls_size()
-  }
-}
-
 /// Shared TLS state of one connection.
 ///
 /// No borrow of this value may live across an `.await`.

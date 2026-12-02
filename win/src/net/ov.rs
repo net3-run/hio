@@ -18,11 +18,11 @@ use windows_sys::Win32::Networking::WinSock::{
 use windows_sys::Win32::Networking::WinSock::{SOCKET, WSABUF, WSARecv};
 use windows_sys::Win32::{Foundation::HANDLE, System::IO::OVERLAPPED};
 
+use super::err::normalize_sock_err;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use super::err::sock_target;
 #[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
 use super::{err::wsa_last_error, sock::WinSock};
-use super::err::normalize_sock_err;
 use crate::iocp::{CancelTarget, OvState, OverlappedFuture, WinDriver, submit_ov_state};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::raw_guard::{IoBufOwner, guard_new, guard_restore};

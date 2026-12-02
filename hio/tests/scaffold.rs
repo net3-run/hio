@@ -59,6 +59,8 @@ const MANIFEST_TLS: &str = include_str!("../../tls/Cargo.toml");
 const FEATURE_TLS: &str = "tls";
 /// Feature naming the kernel TLS offload.
 const FEATURE_KTLS: &str = "ktls";
+/// Feature naming the optional idle-connection batch watch.
+const FEATURE_IDLE_POLL: &str = "idle-poll";
 
 /// Items the `tls` feature must forward without activating their package.
 const TLS_FORWARD_LI: [&str; 4] = [
@@ -69,6 +71,14 @@ const TLS_FORWARD_LI: [&str; 4] = [
 ];
 /// Items the `tls` feature must not activate.
 const TLS_FORBID_LI: [&str; 4] = ["dep:hio_req", "dep:hio_tcp", "dep:hio_net", "hio_linux/tcp"];
+/// Weak forwards required on `idle-poll` so it never activates optional layers.
+const IDLE_POLL_FORWARD_LI: [&str; 3] = [
+  "hio_bare?/idle-poll",
+  "hio_tcp?/idle-poll",
+  "hio_tls?/idle-poll",
+];
+/// Strong dependencies that `idle-poll` must not pull into the build graph.
+const IDLE_POLL_FORBID_LI: [&str; 3] = ["dep:hio_bare", "dep:hio_tcp", "dep:hio_tls"];
 
 /// Member names yielded lazily from the workspace `members` array.
 fn member_li(manifest: &str) -> impl Iterator<Item = &str> {
@@ -193,6 +203,36 @@ fn ktls_stays_orthogonal_to_tcp() {
     feature_li(MANIFEST_URING, FEATURE_KTLS),
     vec!["hio_linux_sys/ktls"],
     "hio_uring/ktls must only forward to hio_linux_sys"
+  );
+}
+
+/// Enabling `idle-poll` forwards weak optional layers without activating them,
+/// and base transport features do not pull `idle-poll` in.
+#[test]
+fn idle_poll_stays_opt_in() {
+  if let Some(feat) = IDLE_POLL_FORWARD_LI
+    .into_iter()
+    .find(|feat| !feature_has(MANIFEST_HIO, FEATURE_IDLE_POLL, feat))
+  {
+    panic!("idle-poll is missing {feat}");
+  }
+  if let Some(feat) = IDLE_POLL_FORBID_LI
+    .into_iter()
+    .find(|feat| feature_has(MANIFEST_HIO, FEATURE_IDLE_POLL, feat))
+  {
+    panic!("idle-poll must not activate {feat}");
+  }
+  assert!(
+    !feature_has(MANIFEST_HIO, "net", FEATURE_IDLE_POLL),
+    "hio/net must not enable idle-poll"
+  );
+  assert!(
+    !feature_has(MANIFEST_HIO, "tcp", FEATURE_IDLE_POLL),
+    "hio/tcp must not enable idle-poll"
+  );
+  assert!(
+    feature_has(MANIFEST_HIO, "full", FEATURE_IDLE_POLL),
+    "hio/full must include idle-poll"
   );
 }
 

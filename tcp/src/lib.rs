@@ -6,6 +6,7 @@
 //! socket, stream and halves can change without breaking a caller.
 
 mod error;
+#[cfg(feature = "idle-poll")]
 mod idle;
 mod listener;
 mod sock;
@@ -13,6 +14,7 @@ mod split;
 mod stream;
 
 pub use error::TcpError;
+#[cfg(feature = "idle-poll")]
 pub use idle::{IdleTcp, IdleTcpSet, idle_set};
 pub use listener::TcpListener;
 pub use sock::TcpSock;

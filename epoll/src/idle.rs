@@ -9,7 +9,10 @@
 //! The core loop only wakes when the nested descriptor becomes readable, so a
 //! thousand idle connections cost one interest instead of a thousand.
 
-use std::{mem::size_of, os::fd::OwnedFd};
+use std::{
+  mem::size_of,
+  os::fd::{AsRawFd, OwnedFd},
+};
 
 use hio_linux_sys::idle::{create_idle_ep, del_fd, drain_idle, park_fd};
 use hio_reactor::{
@@ -75,8 +78,6 @@ impl IdlePollDriver for EpollDriver {
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
-    use std::os::fd::AsRawFd;
-
     del_fd(set.poll.raw_fd(), idle.0.as_raw_fd());
   }
 

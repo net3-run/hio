@@ -46,7 +46,9 @@ pub const fn ktls_compiled() -> bool {
 
 pub use error::{Result, TlsError};
 pub use ktls::{ktls_cipher, ktls_key_of_raw, ktls_key_of_secret, ktls_version};
+#[cfg(feature = "idle-poll")]
+pub use stream::TlsState;
 pub use stream::{
-  KtlsState, SecretExtract, TlsAcceptor, TlsConnector, TlsIo, TlsReadHalf, TlsSplit, TlsState,
-  TlsStream, TlsWriteHalf, USER_TLS_SIZE,
+  KtlsState, SecretExtract, TlsAcceptor, TlsConnector, TlsIo, TlsReadHalf, TlsSplit, TlsStream,
+  TlsWriteHalf, USER_TLS_SIZE,
 };

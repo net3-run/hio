@@ -40,8 +40,9 @@ use hio_trait::{
   AuxDrain, Cap, DriverCfg, IoDriver, IoError, IoResult, Platform, PollMode, ReactorKind,
   ReclaimHook, SignalSet, Topology,
 };
+use ihash::HashMap;
 #[cfg(feature = "idle-poll")]
-use ihash::{HashMap, HashMapExt};
+use ihash::HashMapExt;
 #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
 use windows_sys::Win32::Foundation::ERROR_IO_PENDING;
 #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
@@ -72,6 +73,8 @@ use crate::key::{MOUNT_NOTIFY_KEY, WAIT_PACKET_KEY};
 #[cfg(feature = "watch")]
 use crate::mount::MountState;
 #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+#[cfg(feature = "idle-poll")]
+use crate::idle::IdleSlotEntry;
 use crate::net::WsaExtCache;
 #[cfg(feature = "signal")]
 use crate::signal::{SignalState, WIN_SUPPORTED};
@@ -87,7 +90,7 @@ mod future;
 mod harvest;
 mod pump;
 mod slot;
-#[cfg(feature = "net")]
+#[cfg(feature = "idle-poll")]
 pub(crate) use slot::orphan_slot;
 mod table;
 
@@ -476,7 +479,7 @@ pub(crate) struct DriverInner {
   pub(crate) wsa_ext: WsaExtCache,
   /// Pending zero-byte idle-watch slots indexed by their completion slot key.
   #[cfg(feature = "idle-poll")]
-  pub(crate) idle_map: HashMap<SlotKey, crate::idle::IdleSlotEntry>,
+  pub(crate) idle_map: HashMap<SlotKey, IdleSlotEntry>,
 }
 
 /// Event loop driver backed by a private completion port.

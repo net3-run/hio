@@ -10,8 +10,7 @@
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 
 use hio_trait::{
-  Domain, ErrorKind, IdleEvent, IdleParkResult, IoError, IoResult, SockType,
-  text::TXT_FOREIGN_SOCK,
+  Domain, ErrorKind, IdleEvent, IdleParkResult, IoError, IoResult, SockType, text::TXT_FOREIGN_SOCK,
 };
 
 use crate::{

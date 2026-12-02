@@ -1,7 +1,9 @@
 //! TCP socket, listener and stream layer bound to the active platform driver.
 
 pub use hio_net::DEFAULT_BACKLOG;
-pub use hio_tcp::{IdleTcp, IdleTcpSet, SEND_ZC_THRESHOLD, TcpError, idle_set};
+#[cfg(feature = "idle-poll")]
+pub use hio_tcp::{IdleTcp, IdleTcpSet, idle_set};
+pub use hio_tcp::{SEND_ZC_THRESHOLD, TcpError};
 #[cfg(not(target_os = "none"))]
 use hio_trait::IoResult;
 

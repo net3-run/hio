@@ -24,10 +24,12 @@ use std::{
 };
 
 use hio_net::{NetCore, NetError, OwnedSock, SockDropGuard, SockOpt, ToSockAddr, Unbound};
+#[cfg(feature = "idle-poll")]
+use hio_trait::NetDriver;
 use hio_trait::{
   AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteRent,
   BufResult, Domain, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, KtlsKey,
-  NetDriver, NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
+  NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
 };
 
 use crate::split::{OwnedReadHalf, OwnedWriteHalf, ReadHalf, WriteHalf};
@@ -101,6 +103,7 @@ pub(crate) async fn fill_window<'a, D: TcpDriver>(
 pub(crate) type RxSlot<D> = Option<Box<RxWindow<D>>>;
 
 /// Core, registered handle and pending window taken out of a stream.
+#[cfg(feature = "idle-poll")]
 pub(crate) type StreamParts<D> = (NetCore<D>, <D as NetDriver>::Sock, RxSlot<D>);
 
 /// Whether `slot` still holds bytes a later read must deliver first.
@@ -483,6 +486,7 @@ impl<D: TcpDriver> TcpStream<D> {
   ///
   /// The idle batch watch uses this to move a handle out of the stream without
   /// losing a managed receive that still holds bytes.
+  #[cfg(feature = "idle-poll")]
   #[inline]
   pub(crate) fn into_parts_sock(self) -> StreamParts<D> {
     let Self { rx, sock } = self;

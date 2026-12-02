@@ -24,7 +24,7 @@
 //! kernel hand-off.
 
 use core::mem::size_of;
-use std::{cell::RefCell, rc::Rc, result::Result as StdResult, sync};
+use std::{cell::RefCell, rc::Rc, sync};
 
 use hio_buf::{BufPool, SizeClass};
 use hio_sync::Mutex;
@@ -41,6 +41,8 @@ use crate::error::Result;
 mod connector;
 mod drive;
 mod handshake;
+#[cfg(feature = "idle-poll")]
+mod idle;
 mod ktls;
 mod record;
 mod rw;
@@ -52,8 +54,9 @@ pub use connector::{TlsAcceptor, TlsConnector};
 use drive::{Session, SplitIo};
 use drive::{SplitShared, Whole};
 use handshake::{flush_via, handshake_via, shutdown_via};
+#[cfg(feature = "idle-poll")]
+pub use idle::TlsState;
 pub use split::{TlsReadHalf, TlsSplit, TlsWriteHalf};
-pub use state::TlsState;
 #[cfg(test)]
 use state::{PlainBuf, Step, TlsMode, Want};
 use state::{TlsCore, UserTlsState};
@@ -278,38 +281,6 @@ impl<S: TlsIo> TlsStream<S> {
       return Ok(());
     }
     self.io.readable().await
-  }
-
-  /// Takes the transport out of a kernel-offloaded stream.
-  ///
-  /// The stream is returned unchanged when record protection still runs in
-  /// userspace, because dropping the state machine would lose the negotiated
-  /// keys and any buffered record.
-  ///
-  /// # Errors
-  ///
-  /// Returns `self` when the stream is not kernel-offloaded.
-  pub fn into_inner_ktls(self) -> StdResult<S, Self> {
-    if !self.is_ktls_offloaded() {
-      return Err(self);
-    }
-    Ok(self.io)
-  }
-
-  /// Splits the stream into its transport and its negotiated TLS state.
-  #[inline]
-  pub fn into_parts(self) -> (S, TlsState) {
-    let Self { io, core } = self;
-    (io, TlsState { core })
-  }
-
-  /// Rebuilds a stream from a transport and a previously detached state.
-  #[inline]
-  pub fn from_parts(io: S, state: TlsState) -> Self {
-    Self {
-      io,
-      core: state.core,
-    }
   }
 
   /// Borrows the wrapped transport.

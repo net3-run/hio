@@ -42,6 +42,15 @@ net = [
   "hio_win/net",
   "hio_bare?/net"
 ]
+idle-poll = [
+  "net",
+  "hio_linux/idle-poll",
+  "hio_mac/idle-poll",
+  "hio_win/idle-poll",
+  "hio_bare?/idle-poll",
+  "hio_tcp?/idle-poll",
+  "hio_tls?/idle-poll"
+]
 tcp = [
   "net",
   "dep:hio_tcp",
@@ -81,6 +90,7 @@ full = [
   "sync",
   "mesh",
   "chan",
+  "idle-poll",
   "tcp",
   "udp",
   "uds",

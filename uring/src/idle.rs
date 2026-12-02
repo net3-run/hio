@@ -1,4 +1,4 @@
-#![cfg(all(target_os = "linux", feature = "net"))]
+#![cfg(all(target_os = "linux", feature = "idle-poll"))]
 
 //! Batch watch of idle connections on the Linux completion loop.
 //!
