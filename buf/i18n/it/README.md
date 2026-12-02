@@ -335,8 +335,11 @@ Dopo la disassemblazione del primo buffer, il token è tenuto da una guardia; se
 
 `LocalBuf` e `LocalBufMut` appartengono a una singola core; il conteggio di riferimento è in `Cell<u32>` e i tipi sono marcati come né `Send` né `Sync`.
 
-`LocalBuf` dispone di tre modalità di archiviazione: i payload non superiori a 23 byte (`INLINE_CAP`) sono conservati all'interno del valore; i payload statici sono riferiti tramite `&'static [u8]`; i payload più grandi vengono collocati in blocchi condivisi. I blocchi condivisi hanno due tipi di intestazione: il blocco normale accoglie i 16 byte di `RcShared` e il payload nella stessa allocazione; l'intestazione separata `DetachedShared` viene allocata in modo indipendente e punta a un blocco raw di dimensione esatta. Solo `LocalBuf` implementa `Clone`: i payload inline vengono copiati byte per byte, i payload statici sono condivisi, i blocchi condivisi incrementano il conteggio di uno.
+`LocalBuf` ha tre modalità di archiviazione: i payload non superiori a `INLINE_CAP` (23 byte) risiedono inline nel valore; i payload statici prendono in prestito `&'static [u8]`; i payload più grandi vengono collocati in un blocco condiviso. I blocchi condivisi hanno due tipi di header: il blocco normale colloca i 16 byte di `RcShared` e il payload nella stessa allocazione, mentre l'header separato `DetachedShared` viene allocato a parte e punta a un blocco grezzo di dimensione esatta. Solo `LocalBuf` implementa `Clone`: i payload inline vengono copiati byte per byte, quelli statici sono condivisi, e i blocchi condivisi incrementano il contatore di uno.
 
+`LocalBuf` implementa `Deref<Target = [u8]>` e `AsRef<[u8]>`, mentre `LocalBufMut` aggiunge anche `DerefMut` e `AsMut<[u8]>`.
+
+- `INLINE_CAP`: limite massimo del payload inline, costante 23.
 - `new` / `from_static`: il valore vuoto non alloca; il payload statico non viene copiato.
 - `copy_from_slice`: copia il payload nel valore inline o in un blocco condiviso normale.
 - `from_vec`: i payload non superiori a `INLINE_CAP` vengono copiati inline; i payload più grandi rilevano direttamente l'allocazione heap del `Vec`, senza copia né riallocazione; i vettori vuoti sono trattati come copia ordinaria e rilasciati autonomamente.
@@ -349,6 +352,7 @@ Dopo la disassemblazione del primo buffer, il token è tenuto da una guardia; se
 
 `LocalBufMut` non prevede un percorso inline né implementa `Clone`: `with_cap`, quando `cap > 0`, alloca direttamente un blocco raw senza intestazione di esattamente `cap` byte, senza alcuna intestazione aggiuntiva, così una richiesta di 4 KiB corrisponde alla classe di dimensione 4 KiB dell'allocatore; con `cap == 0` non alloca, come `new`. La deallocazione esclusiva rilascia il blocco raw direttamente.
 
+- `new` / `with_cap` / `with_shared_cap`: crea un valore vuoto, alloca un blocco grezzo di esattamente `cap` byte, oppure alloca in un'unica operazione l'header condiviso e il payload, da trasferire direttamente alla successiva `freeze`.
 - `len` / `cap` / `is_empty` / `remaining_mut`: lunghezza visibile, capacità, verifica dell'essere vuoto e spazio scrivibile residuo.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lettura/scrittura dei byte visibili e regolazione della lunghezza; `set_len` è `unsafe`.
 - `clear`: nasconde tutti i byte e, qualora sia l'unico proprietario, accredita il prefisso liberato in testa al blocco alla capacità; un blocco a intestazione separata si distacca anche dall'intestazione, ripristinandosi in stato senza intestazione.
@@ -386,7 +390,7 @@ Dopo la disassemblazione del primo buffer, il token è tenuto da una guardia; se
 - `new` / `with_cfg` / `cfg`: crea il pool e legge o imposta la configurazione.
 - `alloc` / `alloc_for`: presta un blocco della classe specificata o della classe minima per la dimensione data; quest'ultimo restituisce `None` per zero o dimensioni eccessive.
 - `trim_idle_rss`: riceve letture in nanosecondi monotone, stima il picco attivo con una media mobile esponenziale pesata a interi, dissocia le mappature delle aree inattive o scarta le pagine residenti in loco; restituisce il numero di blocchi recuperati.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocchi attivi, aree di blocchi mappate e byte mappati.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: conteggio dei blocchi attivi per singolo livello o complessivi, delle arene mappate e dei byte mappati.
 - La clonazione incrementa solo il conteggio degli handle; quando l'ultimo handle viene rilasciato, le aree completamente inattive vengono dissociate immediatamente, mentre le aree ancora attive si liberano alla restituzione dell'ultimo blocco.
 - `PoolInner` implementa `ReclaimHook`; `on_reclaim` di `BufPool` inoltra a `trim_idle_rss`.
 - `reclaim_weak`: restituisce un `Weak<dyn ReclaimHook>` legato allo stato condiviso del pool. L'hook vive per la durata della regione di blocchi pagina; quando il driver registra l'hook di reperimento non è più necessario trattenere un `Rc<BufPool>` che esisterebbe solo per il `Weak`.
@@ -408,7 +412,7 @@ Dopo la disassemblazione del primo buffer, il token è tenuto da una guardia; se
 - `write_all`: scrive l'intero prefisso inizializzato; la prima passata passa direttamente il buffer e restituisce se viene tutto scritto in un colpo; se il ricevente non accetta un singolo byte si segnala `WriteZero`.
 - `write_vec_all`: scrive l'intero vettore fino a `total_len`; dopo una scrittura parziale un cursore interno nasconde i byte già accettati e il giro successivo riprende dalla posizione corretta; restituisce `(Result, byte accettati, vettore originale)`—anche in caso di fallimento viene fornito il prefisso già scritto, così il chiamante può decidere se è possibile un replay completo.
 - `read_exact_at`: lettura posizionata continua da `off` tramite `&self`, con avanzamento dell'offset nel progresso; se la somma degli offset supera `u64`, viene restituito `BufError::OffsetOverflow`.
-- `write_all_at`: scrittura posizionata esclusiva tramite `&mut self`, per evitare incroci di scritture sullo stesso handle.
+- `write_all_at`: scrive l'intero prefisso inizializzato posizionandosi tramite `&self`, consentendo scritture concorrenti su segmenti non sovrapposti dello stesso handle.
 
 In caso di errore, il buffer viene restituito insieme all'errore.
 

@@ -9,11 +9,26 @@ A driver csak a `core` és az `alloc` függőségekre támaszkodik, és `target_
 - Két submit-gyűrű és két befejezési gyűrű: a blokk- és a hálózati kérések külön-külön sorba állnak, a táblaszintű kód gyűrűnként veszi ki a deskriptorokat, a megszakítási oldal pedig slot-kulcs alapján tölti vissza a befejezéseket.
 - Slot-tábla növekedése igény szerint: a driver indításkor nem fenntart slot-ot, a kapacitás az első írásnál oldalonként nő a `sq_cap` limitig, a slot-címek pedig a deskriptor teljes élettartama alatt stabilak maradnak.
 - Generációs kód az újrahasználat ellen: a slot felszabadításakor a generációs kód növekedik; a lemondott feladatok késői befejezései a generációs kód-eltérés miatt elavultnak (stale) számítanak, és nem érik el az újrahasznált slot-ot.
-- Nulla veszteséges ébresztés: alvás előtt ugyanabban a kritikus tartományban ellenőrzik az ébresztési generációt és a befejezési számlálót; rövid várakozáshoz `sevl`/`wfe`, hosszú várakozáshoz `wfi` plusz magközi megszakítás.
+- Veszteségmentes ébresztés: az ébresztési generáció és a befejezési számláló egyetlen `AtomicU64`-be préselve, egyetlen CAS-szal igényli az értesítést és lépteti a generációt; elalvás előtt ugyanabban a kritikus szakaszban ellenőriz, a rövid várakozás `sevl`/`wfe`, a hosszú várakozás `wfi` processzorközi megszakítással.
 - Ortogonális funkciók: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` mindegyike független; alapértelmezetten mind kikapcsolva, tetszőleg kombinálva fordítható `aarch64-unknown-none` és `x86_64-unknown-none` célra.
 - Beágyazható területi hookok: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` a `BareDriver::set_*_hook` függvények révén csatolva; ha hiányzik a hook, a kapcsolódó képesség `Unsupported`-t ad vissza, a `cap()` pedig lekapcsolja a kapcsolódó képességet.
 - Nyíl-azonosítási ellenőrzés: a csatolás-figyelési és a szignál-figyelési nyilak owner-azonosítót hordoznak; ha egy másik driver használja őket, `InvalidInput`-ot adnak vissza, és nem működtetnek meg idegen slot-ot.
 - Standard könyvtár-függéstől mentes: a driverek belső hiba-kezelése kézzel írt `Display` implementációval működik és `hio_trait::IoError`-re alakítja, megőrizve az eszköz eredeti állapotkódjait; a doménhook-ok közvetlenül `IoResult`-t adnak vissza, a nyilvános interfész nem teszi láthatóvá a belső hibaenumereket.
+
+## Funkciókapuk
+
+| Funkció neve | Együtt engedélyezett | Új képességek |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Alapértelmezés: üres | Nincs | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` és `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Nincs | `ShmDriver`, `BareShmRegion`, `BareShmHook` és igazítási konstansok |
+| `proc` | Nincs | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+A `hio_slab` csak azokban a szeletekben kerül behúzásra, amelyek újrahasznosítható slottáblát igényelnek; a `shm` és a `proc` teljes egészében a tartomány-horgokra támaszkodik, és nem húzza be ezt a függőséget.
 
 ## Fájl-elrendezés
 
@@ -21,7 +36,7 @@ A driver csak a `core` és az `alloc` függőségekre támaszkodik, és `target_
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Modul-exportok és publikus interfész.                                |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` és a portolható `BareNullHook`.       |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` és a slot-tábla. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, leírósor és igény szerint növekvő slottábla. |
 | `src/future.rs`          | Befejezésre váró operációs feladatok: állapot, fix hosszúságú eredmény, olvasási buffer és írási buffer. |
 | `src/error.rs`           | Belső hibaklasszifikáció és befejezési állapot dekódolása.          |
 | `src/event_queue.rs`     | Csatolás-, könyvtár- és konzol-eseményekhez közös esemény-sor.      |
@@ -106,13 +121,14 @@ A `BareDriver::with_shared_hook` egy `Arc<dyn BarePlatHook>`-ot fogad el; a táb
 - `flush_submit`: a bufferelt deskriptorokat viszi át a kivételezhető submit-gyűrűbe; ha `submit_all` hamis, egyszerre maximum 32-et visz át.
 - `drain_blk_submit_li` / `drain_net_submit_li`: eszköz-típus szerint vesz ki deskriptorokat, visszaadja az írott darabszámot.
 - `submit_wait`: először submit, majd mindkét befejezési gyűrű kiürítése; befejezés hiányában időtúllépés alapján rövid várakozásba vagy `wfi`-be lép, magközi megszakításra ébredve pedig zert ad vissza.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: futó slot-ok, elavult befejezések, szedett befejezések, bufferelt deskriptorok és kivételre váró deskriptorok száma.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: a folyamatban lévő slotok, az elavult befejezések, a visszavonás után a befejezés által felszabadított árvák, valamint a staging-leírók és a kiolvasásra váró leírók számlálói.
 - `local_wake`: visszaad a jelenlenti ciklusra mutató `BareWake`-ot.
+- A `BareQueue` megkülönbözteti a blokkeszköz- és a hálózati beküldési sorokat; a `slot_leak_cnt` jelenti azokat a slotokat, amelyek a driver megsemmisítésekor még nincsenek visszaadva, hogy a kártyaszintű tesztek ellenőrizhessék a szivárgást.
 
 ### Platform és topológia
 
 - A `BarePlatform<H>` implementálja a `Platform`-t: `probe_topo` egyetlen magú `BareTopo`-t ad vissza, `new_driver` az `H::default()`-tal konstruálja a hook-ot; futási idejű paramétereket igénylő táblák közvetlenül a `BareDriver::new_on`-t használják.
-- `BareTopo::with_core_cnt` homogén teljesítmény-magokat konstruál, `with_cpu_li` a tábla saját processzor-tábláját fogadja el; `pin_current` rögzíti a jelenlegi magot, `pin_verify` ellenőrzi a rögzítést.
+- A `BareTopo::new` (és a `Default`) egymagos, homogén teljesítménytopológiát épít, a `with_cpu_li` a kártya saját processzortábláját fogadja; a `pin_current` rögzíti az aktuális magot, a `pin_verify` ellenőrzi a rögzítést.
 - A `BareWake` implementálja a `RemoteWake`-t: `wake` növeli az ébresztési generációt és triggereli a magközi megszakítást, `wake_from_core` akkor, ha a forrás-mag egyben az owner-mag, `sev`-et használ helyette.
 
 ### Fájlrendszer
@@ -140,17 +156,17 @@ A `BareDriver::with_shared_hook` egy `Arc<dyn BarePlatHook>`-ot fogad el; a táb
 - A figyelési nyíl destruktora törli a saját eseményeit és váróit; explicit `dir_watch_close` hiányában sem maradnak hátralevők.
 - `dir_watch_next` egyszerre veszi ki a figyelés összes eseményét; feladat-megszakításkor csak a várókat törli, nem hagy eseményeket.
 - `dir_watch_close` idempotens; bezárás utáni események eldobódnak, a későbbi várakozás `Closed`-et ad.
-- A `proc_wait_exit` és a `raw_fd_wait` a hálózati befejezési gyűrűn keresztül működnek, külön-külön dekódolják a kilépési állapotot és a készenléti jelet; ha egyszerre engedélyezve van a `proc` és csatolt a hook, `proc_wait_exit` először megkérdezi a `BareProcHook::wait_exit`-et, ha a hook `Unsupported`-ot ad, visszatér a befejezési gyűrűhöz.
+- A `proc_wait_exit` és a `raw_fd_wait` a hálózati befejezési gyűrűn halad át, rendre a kilépési állapotot és a kész jelzőt dekódolva; a nyers leírófigyelő fogantyú a `BareRawHandle`. Ha a `proc` is engedélyezett, és horog van felszerelve, a `proc_wait_exit` először a `BareProcHook::wait_exit`-et kérdezi, és ha a horog `Unsupported`-ot ad vissza, visszaesik a befejezési gyűrűre.
 
 ### Domain-hookok
 
-A driver a területi hookokat mind `&'static dyn` alakban tárolja, és a `set_*_hook` függvényekkel csatolja. A nem csatolt hookok esetén a kapcsolódó hívás `Unsupported`-t ad vissza, az `IoDriver::cap()` törli a megfelelő bitet; a `CAP` konstans továbbra is a fordítási idejű funkciókat tükrözi.
+A tartomány-horgok mind `&'static dyn` formában tárolódnak a driverben, `set_*_hook` segítségével felszerelve. A fel nem szerelt horgok esetén a megfelelő hívás `Unsupported`-ot ad vissza, az `IoDriver::cap()` törli a megfelelő bitet; a `CAP` konstans továbbra is a fordítási idejű funkciókat tükrözi. A `BareNullHook` a platformhorog teljesen üres implementációja, tesztekhez és a hardvert még nem integrált kártyák indításához.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` és `volume_info` a `FsBulkDirDriver`-t támasztja alá; `mount_list` a csatolás-figyelésnek nyújtja az induló snapshott. A könyvtár-rekordokat a táblaszintű csak-olvasási kötet-réteg közvetlenül gyártja, nem megy blokk-deskriptoron keresztül.
 - `MountWatchDriver` (`watch`): `mount_watch_open` az első megnyitásnál hook-kal seed-eli a snapshot-ot; a tábla `inject_mount_event`-tel jelenti a hotplug eseményeket, a driver frissíti a snapshot-ot és felébreszti a várakozó feladatokat. Ha egy figyelés 8-nál több eseményt halmoz fel, egyetlen `Overflow`-ba csavarodik; a hívónak újra kell olvasnia a `mount_list`-t. A nyíl owner-azonosítót hordoz; ha másik drivernek adják, `InvalidInput`-ot ad.
-- `BareShmHook` (`shm`): `shm_alloc` a fenntartott fizikai oldaltömbből adja vissza a közvetlen mapping alapcímét és a fizikai nyíl-t; a driver ellenőrzi az igazítást és a hosszúságot, a `BareShmRegion` destrukciója `shm_free`-vel adja vissza a kvótát. Alapértelmezett igazítás 4 KiB, `shm_create_aligned` 16 KiB-ig támogat; `shm_from_raw` `shm_adopt`-tal veszi át a már áthelyezett területet, alapértelmezetten `Unsupported`-ot ad.
+- `BareShmHook` (`shm`): a `shm_alloc` a fenntartott fizikai lapkészletből visszaadja a közvetlen leképezésű báziscímet és a fizikai fogantyút; a driver ellenőrzi az igazítást és a hosszt, a `BareShmRegion` megsemmisítésekor a `shm_free`-en keresztül adja vissza a kvótát. Az alapértelmezett igazítás 4 KiB (`BARE_SHM_ALIGN`), a `shm_create_aligned` 16 KiB-ig támogat (`BARE_SHM_ALIGN_MAX`); a `shm_from_raw` a `shm_adopt`-on keresztül veszi át az átadott régiót, alapértelmezésben `Unsupported`-ot ad vissza.
 - `BareProcHook` (`proc`): `spawn` pid-t és standard stream csőnyíl-t ad vissza, `signal` `ProcSignal`-t juttat el, `wait_exit` `ProcExitStatus`-t jelez; `proc_wait_status` a kilépési állapot-keresést teszi elérhetővé.
-- `BareConsoleHook` (`tty`): `info` `TtyInfo`-t ad vissza, `set_raw` az átállás előtti nyers állapotot; a `BareRawGuard` destrukciója pontosan visszaállítja ezt az állapotot, biztonságosan beágyazható. A tábla `inject_tty_event`-tel jelenti a billentyűzet-ütéseket, az abort billentyűt vagy az ablakméret-változást; `tty_next_event` felébreszti a várakozó feladatot.
+- `BareConsoleHook` (`tty`): az `info` egy `TtyInfo`-t ad vissza, a `set_raw` a váltás előtti nyers állapotot adja vissza; a `BareRawGuard` megsemmisítésekor pontosan visszaállítja ezt az állapotot, és biztonságosan egymásba ágyazható. A kártya az `inject_tty_event`-tel jelenti a billentyűleütést, a megszakítóbillentyűt vagy az ablakméret változását, a `tty_next_event` ébreszti fel a várakozó feladatot; egyetlen esemény felső korlátja `BARE_TTY_EVENT_MAX`, az eseménytípus `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): a megszakító kezelőprogram csak atomi bit-képet állít be, `take_pending` a ciklus-magon üríti ki; a driver minden szignált latch-eli a azt kért figyélőhöz és felébreszti a feladatot, az ismétlődő szignálok összecsavarodnak. `inject_signal`/`inject_signal_set` a ciklus-szál közvetlen juttatásához. A figyelési nyílok ugyanígy ellenőrzik az owner-t; külső nyíl `InvalidInput`-ot ad.
 
 ## Deskriptor ABI

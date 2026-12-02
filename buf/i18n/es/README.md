@@ -335,8 +335,11 @@ Tras desmontar el primer búfer, un guardián retiene el token; si el desmontaje
 
 `LocalBuf` y `LocalBufMut` pertenecen a un solo núcleo; el recuento de referencias se guarda en `Cell<u32>` y los tipos están marcados como ni `Send` ni `Sync`.
 
-`LocalBuf` tiene tres modos de almacenamiento: las cargas de no más de 23 bytes (`INLINE_CAP`) se guardan en el propio valor; las cargas estáticas se prestan desde `&'static [u8]`; las cargas más grandes se colocan en bloques compartidos. Los bloques compartidos presentan dos tipos de cabecera: un bloque común coloca los 16 bytes de `RcShared` junto con la carga en la misma asignación, mientras que la cabecera separada `DetachedShared` se asigna por separado y apunta a un bloque sin cabecera del tamaño exacto. Solo `LocalBuf` implementa `Clone`: la carga en línea se copia byte a byte, la carga estática se comparte y el bloque compartido incrementa su contador de referencias en uno.
+`LocalBuf` tiene tres formas de almacenamiento: las cargas que no superan `INLINE_CAP` (23 bytes) se guardan dentro del valor; las cargas estáticas toman prestado `&'static [u8]`; las cargas más grandes van en un bloque compartido. Los bloques compartidos tienen dos tipos de cabecera: el bloque normal coloca un `RcShared` de 16 bytes y la carga en la misma asignación; la cabecera separada `DetachedShared` se asigna por separado y apunta a un bloque crudo de tamaño exacto. Solo `LocalBuf` implementa `Clone`: las cargas en línea se copian byte a byte, las cargas estáticas se comparten y los bloques compartidos se incrementan en uno.
 
+`LocalBuf` implementa `Deref<Target = [u8]>` y `AsRef<[u8]>`; `LocalBufMut` añade además `DerefMut` y `AsMut<[u8]>`.
+
+- `INLINE_CAP`: límite superior de la carga en línea, constante 23.
 - `new` / `from_static`: el valor vacío no asigna; la carga estática no se copia.
 - `copy_from_slice`: copia la carga en el valor en línea o en un bloque compartido común.
 - `from_vec`: las cargas de no más de `INLINE_CAP` se copian en línea; las cargas más grandes toman directamente la asignación en el montón de `Vec`, sin copiar ni reasignar; los vectores vacíos se tratan como una copia normal y se liberan por sí solos.
@@ -349,6 +352,7 @@ Tras desmontar el primer búfer, un guardián retiene el token; si el desmontaje
 
 `LocalBufMut` no tiene un camino en línea ni implementa `Clone`: `with_cap`, cuando `cap > 0`, asigna directamente un bloque sin cabecera de exactamente `cap` bytes, sin añadir ninguna cabecera, de modo que una solicitud de 4 KiB encaja justo en la clase de tamaño de 4 KiB del asignador; `cap == 0` no asigna, al igual que `new`. El destructor exclusivo libera directamente el bloque sin cabecera.
 
+- `new` / `with_cap` / `with_shared_cap`: crean un valor vacío, asignan un bloque crudo de exactamente `cap` bytes, o asignan de una vez la cabecera compartida y la carga, para que el `freeze` posterior las transfiera directamente.
 - `len` / `cap` / `is_empty` / `remaining_mut`: longitud visible, capacidad, comprobación de vacío y bytes restantes escribibles.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lectura/escritura de bytes visibles y ajuste de longitud; `set_len` es `unsafe`.
 - `clear`: oculta todos los bytes y, si es el único propietario, cuenta el prefijo liberado al inicio del bloque como capacidad; un bloque con cabecera separada se desprende simultáneamente de la cabecera y se restaura al estado sin cabecera.
@@ -386,7 +390,7 @@ Tras desmontar el primer búfer, un guardián retiene el token; si el desmontaje
 - `new` / `with_cfg` / `cfg`: crea la piscina y lee o fija la estrategia.
 - `alloc` / `alloc_for`: presta un bloque de la clase indicada o de la mínima clase que contenga ese tamaño; el segundo devuelve `None` para cero o un tamaño excesivo.
 - `trim_idle_rss`: recibe una lectura de nanosegundos monótona, estima el nivel máximo con una media móvil ponderada exponencial de enteros, desmapea áreas de bloques de página inactivas o descarta páginas residentes in situ, y devuelve la cantidad reclamada.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloques activos, áreas de bloques de página mapeadas y bytes mapeados.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloques activos por nivel o en total, regiones de bloques de páginas mapeadas y número de bytes mapeados.
 - Clonar solo incrementa el contador de manejadores; al liberar el último, las áreas de bloques de página completamente inactivas se desmapean de inmediato, mientras las ocupadas se liberan por sí solas al devolver el último bloque.
 - `PoolInner` implementa `ReclaimHook`; `on_reclaim` de `BufPool` lo reenvía a `trim_idle_rss`.
 - `reclaim_weak`: devuelve un `Weak<dyn ReclaimHook>` vinculado al estado compartido del pool. El hook vive junto al área de bloques de página, de modo que al registrar el hook de recuperación en el driver no es necesario mantener un `Rc<BufPool>` que solo exista por el `Weak`.
@@ -408,7 +412,7 @@ Tras desmontar el primer búfer, un guardián retiene el token; si el desmontaje
 - `write_all`: escribe todo el prefijo inicializado; en la primera pasada se entrega directamente el búfer y se devuelve al escribirlo todo de una vez; si el receptor no acepta ni un solo byte, se emite `WriteZero`.
 - `write_vec_all`: escribe el vector completo según `total_len`; tras una escritura parcial, un cursor interno oculta los bytes ya aceptados y la siguiente ronda continúa desde la posición correcta; devuelve `(resultado, bytes aceptados, vector original)` y, en caso de fallo, también proporciona el prefijo escrito para que el llamador decida si puede reintentar el tramo completo.
 - `read_exact_at`: lectura posicionada continua desde `off` con `&self`; el desplazamiento avanza con el progreso. Si la suma de desplazamientos excede `u64`, se emite `BufError::OffsetOverflow`.
-- `write_all_at`: escritura posicionada exclusiva con `&mut self`, que evita la intercalación de escrituras sobre el mismo manejador.
+- `write_all_at`: escribe de forma posicionada todo el prefijo ya inicializado con `&self`, lo que permite escrituras concurrentes en segmentos disjuntos sobre el mismo handle.
 
 Cuando un método produce un error, el búfer se devuelve junto con el error.
 

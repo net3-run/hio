@@ -9,11 +9,26 @@ Draiver sõltub ainult `core`-st ja `alloc`-st ning koostatakse otse `target_os 
 - Kaks edastusringi ja kaks lõpuletmisringi: blokkseadme ja võrgupäringud on eraldi järjestuses; plaaditasemel kood võtab kirjeldusi järjekorra järgi ja katkestuskülg täidab lõpuletemist sloti võtmega.
 - Sloti tabel kasvab vajadusel: draiveri käivitamisel pole slotte reserveeritud; maht kasvab esimese kirjutamise järgi lehekülje kaupa kuni `sq_cap` ülemmargini; sloti aadress püsib stabiilse kogu kirjelduse elutsükli vältel.
 - Kood kaitseb korduskasutamise eest: sloti vabastamisel suureneb kood; ülesande tühistamise järel hilinenud lõpuletemine, mille kood ei klapita, loetakse vananenud lõpuletmiseks ja ei suunda taaskasutatud sloti.
-- Kaotamatu äratamine: enne magamist kontrollitakse samas kriitilises piirkonnas äratamiskoodi ja lõpuletmiste arvu; lühike ootus kasutab `sevl`/`wfe`, pikk ootus `wfi`-t koos tuumavahelise katkestusega.
+- Kadudeta äratamine: äratamise põlvkond ja valmimiste loendur on pakitud ühte `AtomicU64`-sse; ühe CAS-iga omandatakse teade ja edendatakse põlvkonda; enne uinumist kontrollitakse samas kriitilises piirkonnas; lühikesel ootusel kasutatakse `sevl`/`wfe`-d, pikal ootusel `wfi`-d koos tuumadevahelise katkestusega.
 - Ortogonaalsed omadused: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` on igaüks sõltumatu; vaikimisi on kõik sulgunud, neid saab suvaliselt kombineerida ja koostada `aarch64-unknown-none`-le ning `x86_64-unknown-none`-le.
 - Pistatavad domeenikonksud: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` paigaldatakse meetodi `BareDriver::set_*_hook` kaudu; kui konks puudub, tagastab vastav võimekus `Unsupported` ja `cap()` lülitab seejärel selle võimekuse välja.
 - Käibete omaniku kontroll: kinnituskinnitus- ja signaalikinnitus-käibelid kannavad omaniku tähist; kui neid antakse teise draiveri kasutada, tagastatakse `InvalidInput` ja mitteseotud slotte ei puuduta.
 - Sõltuvusi standardraamatukogust pole: draiveri sisemised vead realizeerivad käsitsi kirjutatud `Display` ja teisendatakse `hio_trait::IoError`-iks, säilitades seadme algse olekukoodi; valdkonna kinkidest tagastatakse otse `IoResult`, avalik liides ei paljasta sisemisi veaenumereatsioone.
+
+## Funktsioonilülitid
+
+| Funktsiooni nimi | Kaasab | Lisanduv võimekus |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Vaikimisi tühi | Puudub | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` ja `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm`    | Puudub           | `ShmDriver`, `BareShmRegion`, `BareShmHook` ja joonduskonstandid                    |
+| `proc`   | Puudub           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+
+`hio_slab` tuuakse sisse ainult lõikudes, mis vajavad taaskasutatavat pesatabelit; `shm` ja `proc` toetuvad täielikult domeenikonksudele ega too seda sõltuvust sisse.
 
 ## Failide paigutus
 
@@ -21,7 +36,7 @@ Draiver sõltub ainult `core`-st ja `alloc`-st ning koostatakse otse `target_os 
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Moodulite eksport ja avalik liides.                                  |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` ja portitiivne `BareNullHook`.        |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` ja sloti tabel. |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, deskriptorite järjekord ja nõudmisel kasvav pesatabel. |
 | `src/future.rs`          | Lõpuletemist ootavad operatsioonitaskud: olek, fikse pikkusega tulemus, lugemispufer ja kirjutamispuffer. |
 | `src/error.rs`           | Sisetu veaklassifitseerimine ja lõpuletmisoleku dekodeerimine.       |
 | `src/event_queue.rs`     | Sündmuste järjekord, mida jagavad kinnitus, kaust ja konsool.        |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: toodab ajutiseks hoitud kirjeldused kättesaadavasse edastamisjärjestusse; kui `submit_all` on valed, toodetakse korraga maksimaalselt 32 kirjet.
 - `drain_blk_submit_li` / `drain_net_submit_li`: võtab kirjeldused seadme kaupa välja; tagastab kirjutatud kirjetuste arvu.
 - `submit_wait`: kõigepealt edastab, seejärel tühjendab kaks lõpuletmisringi; kui lõpuletemist ei ole, siirduv aja lõppu lühike ootus või `wfi`; tuumavahelisest katkestusest ärates tagastab nulli.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: teelolevad slotid, vananenud lõpuletmised, korjatud lõpuletmised, ajutiseks hoitud kirjeldused ja ootavad kirjeldused – nende loendurid.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: töös olevate pesade, vananenud valmimiste, pärast tühistamist valmimise poolt vabastatud orvude, vahepuhverdatud deskriptorite ja ülesvõtmist ootavate deskriptorite loendur.
 - `local_wake`: tagastab sellele tsüklile suunatud `BareWake`-i.
+- `BareQueue` eristab plokkseadme ja võrgu esitamisjärjekordi; `slot_leak_cnt` raporteerib pesad, mis on draiveri hävitamise ajaks veel tagastamata, et plaaditestid saaksid lekkeid kontrollida.
 
 ### Platvorm ja topoloogia
 
 - `BarePlatform<H>` implementeerib `Platform`-i: `probe_topo` tagastab ühe tuumaga `BareTopo`-de; `new_driver` konstrueerib hooki `H::default()`-iga; plaadid, mis vajavad rakenda aja parameetreid, kasutavad otse `BareDriver::new_on`-i.
-- `BareTopo::with_core_cnt` konstrueerib sama arhitektuuriga jõudlustuumad; `with_cpu_li` vastu võtab plaadiga kaasas käiva protsessorite nimekirja; `pin_current` salvestab praeguse tuuma, `pin_verify` kontrollib salvestust.
+- `BareTopo::new` (ja `Default`) konstrueerib ühetuumalise homogeense jõudlustopoloogia, `with_cpu_li` võtab vastu plaadi enda protsessoritabeli; `pin_current` salvestab praeguse tuuma, `pin_verify` kontrollib salvestust.
 - `BareWake` implementeerib `RemoteWake`-i: `wake` suurendab äratamiskoodi ja läkitse tuumavahelise katkestuse; `wake_from_core` kasutab allikatuuma ja omaniktuuma kattudes `sev`-i.
 
 ### Failisüsteem
@@ -140,17 +156,17 @@ Kui `watch` on lubatud, implementeeritakse `WatchDriver`-i.
 - Kuulaja käibel purunemisel kustutatakse tema sündmused ja ootajad; kui `dir_watch_close`-i ei kutsuta, ei jää see samuti alles.
 - `dir_watch_next` võtab korraga kogu kuulaja sündmused; ülesande tühistamisel kustutatakse ainult ootajad, sündmused ei jää alles.
 - `dir_watch_close` on idempotentne; sulgemise järgselt sündmused heitakse välja, edasine ootamine tagastab `Closed`-i.
-- `proc_wait_exit` ja `raw_fd_wait` läbivad võrgu lõpuletmisringi, dekodeerivad vastavalt väljumisoleku ja valmisuse lipu; kui `proc` on lubatud ja hook on kinnitatud, pärib `proc_wait_exit` kõigepealt `BareProcHook::wait_exit`-i; kui hook tagastab `Unsupported`-i, langeb see tagasi lõpuletmisringile.
+- `proc_wait_exit` ja `raw_fd_wait` kasutavad võrgu valmimisrõngast, dekodeerides vastavalt väljumisoleku ja valmisolekumärgi; toore deskriptori kuulamiskäepide on `BareRawHandle`. Kui samal ajal on lubatud `proc` ja konks on paigaldatud, küsib `proc_wait_exit` esmalt `BareProcHook::wait_exit`-lt; kui konks tagastab `Unsupported`, taandub see valmimisrõngale.
 
 ### Ala-hookid
 
-Domeenikonksud hoitakse draiveris kujul `&'static dyn` ja paigaldatakse meetodiga `set_*_hook`. Paigaldamata konksude korral tagastab vastav kutse `Unsupported`; `IoDriver::cap()` kustutab vastava biti; konstant `CAP` peegeldab endiselt kompileerimisaegseid omadusi.
+Domeenikonksud hoitakse draiveris kujul `&'static dyn` ja paigaldatakse `set_*_hook` abil. Paigaldamata konksud panevad vastava kutse tagastama `Unsupported`, `IoDriver::cap()` kustutab vastava biti; `CAP` konstant peegeldab endiselt kompileerimisaegseid funktsioone. `BareNullHook` on platvormikonksude täiesti tühi implementatsioon, mõeldud testidele ja plaadi käivitamiseks, kus riistvara pole veel ühendatud.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ja `volume_info` toetavad `FsBulkDirDriver`-i; `mount_list` pakub kinnituskinnitus-le algse snapshots. Kausta kirjed toodetakse plaaditasemel loetu ketta kihist otse, mitte läbi blokkkirjelduse.
 - `MountWatchDriver` (`watch`): `mount_watch_open` kasutab esimesel avamisel hooki snapshots seemikule; plaat teatab `inject_mount_event`-iga kuumeplugimist, draiver uuendab snapshots-i ja äratab ootavaid ülesandeid. Kui ühe kuulaja ootuses on üle 8 sündmust, volditakse need üheks `Overflow`-iks; kutsuja peaks lugema `mount_list`-i uuesti. Käibel kannab omaniku tähist; teise draiveri käsile andmine tagastab `InvalidInput`-i.
-- `BareShmHook` (`shm`): `shm_alloc` tagastab hoitud füüsikaliste lehekülgede poolest otse kaardistatud alusaadressi ja füüsilise käibel; draiver kontrollib joondust ja pikkust, `BareShmRegion` purunemisel tagastatakse kvota `shm_free`-i kaudu. Vaikimisi joondus 4 KiB, `shm_create_aligned` toetab kuni 16 KiB; `shm_from_raw` võtab `shm_adopt`-i kaudu üle juba edastatud ala; kui pole defineeritud, tagastatakse `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` tagastab reserveeritud füüsiliste lehtede basseinist otsese vastenduse baasaadressi ja füüsilise käepideme; draiver kontrollib joondust ja pikkust, `BareShmRegion` tagastab destruktoris kvoodi `shm_free` kaudu. Vaikimisi joondus on 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` toetab kuni 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` võtab `shm_adopt` kaudu üle juba üle kantud piirkonna, vaikimisi tagastab `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` tagastab pid-i ja standardvoogude kanali käibel; `signal` edastab `ProcSignal`-i; `wait_exit` teatab `ProcExitStatus`-t; `proc_wait_status` pakub väljumisoleku päringut.
-- `BareConsoleHook` (`tty`): `info` tagastab `TtyInfo`-de; `set_raw` tagastab lülitamise eelneva toore oleku; `BareRawGuard` purunemisel taastatakse see olek täpselt, ohutu sisenemine. Plaat teatab `inject_tty_event`-iga klahvi, tühistusklahvi või akna suuruse muutust; `tty_next_event` äratab ootavaid ülesandeid.
+- `BareConsoleHook` (`tty`): `info` tagastab `TtyInfo`, `set_raw` tagastab enne lülitamist olnud toore oleku; `BareRawGuard` taastab selle oleku destruktoris täpselt ja seda saab turvaliselt pesastada. Plaat kasutab `inject_tty_event`-i, et teatada klahvivajutustest, katkestusklahvist või akna suuruse muutustest; `tty_next_event` äratab ootava ülesande; ühe sündmuse ülempiir on `BARE_TTY_EVENT_MAX`, sündmuse tüüp on `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): katkestuse käitaja seab ainult aatomse bitardi; `take_pending` tühjendab selle tsükli tuumas; draiver lukustab iga signaali kuulajale, kes selle nõudis, ja äratab ülesande – korduvad signaalid liidetakse. `inject_signal`/`inject_signal_set` võimaldavad tsüklilisel lõigul signaale otse edastada. Kuulaja käibel kontrollitakse samuti omanikku; väline käibel tagastab `InvalidInput`-i.
 
 ## Kirjelduse ABI

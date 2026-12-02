@@ -9,11 +9,26 @@ Upravitelj ovisi samo o `core` i `alloc`, a na `target_os = "none"` može se izr
 - Dva prstena slanja i dva prstena završetka: zahtjevi za blokovske uređaje i mrežu redaju se odvojeno, pločna koda preuzima opisnike po redovima, a na strani prekida završetak se vraća prema ključu slot-a.
 - Rast tablice slot-ova po potrebi: pri pokretanju upravitelja nema rezerviranih slot-ova, kapacitet raste po stranicama s prvim zapisom do gornje granice `sq_cap`, adresa slot-a ostaje stabilna tijekom cijelog životnog ciklusa opisnika.
 - Generacija sprječava ponovno korištenje: pri oslobađanju slot-a generacija se uvećava, kasni završetak nakon poništavanja zadatka računa se kao zastarjeli završetak jer generacija ne odgovara, pa ne pogoduje ponovno korištenom slot-u.
-- Probuđenje bez gubitka: prije spavanja, u istom kritičnom području provjerava se generacija probuđenja i broj završetaka, kratko čekanje koristi `sevl`/`wfe`, a dugo čekanje koristi `wfi` uz međujezgrinski prekid.
+- Buđenje bez gubitka: oznaka buđenja i brojač dovršetaka spakirani su u jedan `AtomicU64`; jednim CAS-om preuzima se obavijest i unapređuje generacija; prije spavanja provjerava se u istoj kritičnoj sekciji; kratko čekanje koristi `sevl`/`wfe`, a dugo čekanje `wfi` uz međuprocesorski prekid.
 - Orogonalne značajke: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` – svaka neovisna; zadano su sve isključene, a mogu se proizvoljno kombinirati za prevodnju na `aarch64-unknown-none` i `x86_64-unknown-none`.
 - Plugabilni domenski hookovi: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` priključuju se putem `BareDriver::set_*_hook`; ako hook nedostaje, odgovarajuća sposobnost vraća `Unsupported`, a `cap()` također isključuje tu sposobnost.
 - Provjera vlasništva ručki: ručke za nadzor montiranja i nadzor signala nose oznaku vlasnika; kad se predoče drugom upravitelju, vraća se `InvalidInput`, pa se ne događa pogrešno djelovanje na nepovezane slot-ove.
 - Bez ovisnosti o standardnoj biblioteci: interne pogreške upravitelja implementiraju ručno napisanu `Display` implementaciju i pretvaraju se u `hio_trait::IoError`, čuvajući izvorne statusne kodove uređaja; domenske kuke izravno vraćaju `IoResult`, a javno sučelje ne izlaže interne enumeracije pogreške.
+
+## Kontrola značajki
+
+| Naziv značajke | Povlači i | Dodatne mogućnosti |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Zadano prazno | Ništa | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` i `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Ništa | `ShmDriver`, `BareShmRegion`, `BareShmHook` i konstante poravnanja |
+| `proc` | Ništa | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` uvodi se samo u dijelovima kojima je potrebna tablica utora koja se može reciklirati; `shm` i `proc` u cijelosti pokrivaju domenski hookovi i ne uvlače tu ovisnost.
 
 ## Raspored datoteka
 
@@ -21,7 +36,7 @@ Upravitelj ovisi samo o `core` i `alloc`, a na `target_os = "none"` može se izr
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Izvoz modula i javni sučelje.                                        |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` i prenosiv `BareNullHook`.            |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` i tablica slot-ova. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, red čekanja deskriptora i tablica utora koja raste prema potrebi. |
 | `src/future.rs`          | Operativni zadaci za čekanje završetka: stanje, rezultati fiksne duljine, čitana i pisana spremišta. |
 | `src/error.rs`           | Klasifikacija unutarnjih pogreški i dekodiranje stanja završetka.     |
 | `src/event_queue.rs`     | Zajednički red događaja za montiranje, direktorije i konzolu.        |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: premješta privremene opisnike u dopremivi red slanja; kad je `submit_all` lažno, premješta najviše 32 po putu.
 - `drain_blk_submit_li` / `drain_net_submit_li`: izvlači opisnike po kategoriji uređaja, vraća broj upisanih stavki.
 - `submit_wait`: prvo šalje, zatim ispražnjava dva prstena završetka; nema li završetka, prema isteku vremena ulazi u kratko čekanje ili `wfi`, kad ga međujezgrinski prekid probudi vraća nulu.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: brojači za slot-ove u tijeku, zastarjele završetke, ubrane završetke, privremene opisnike i opisnike čeka izvlačenja.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: brojevi utora u obradi, zastarjelih dovršetaka, siročadi koju dovršenje oslobodi nakon otkazivanja, privremeno pohranjenih deskriptora i deskriptora koji čekaju preuzimanje.
 - `local_wake`: vraća `BareWake` koji pokazuje na ovu petlju.
+- `BareQueue` razlikuje blokovske i mrežne redove za predaju; `slot_leak_cnt` izvješćuje o utorima koji nisu vraćeni pri uništenju drivera, za provjeru curenja u testovima na razini ploče.
 
 ### Platforma i topologija
 
 - `BarePlatform<H>` implementira `Platform`: `probe_topo` vraća `BareTopo` s jednim jezgrom, `new_driver` gradi hook s `H::default()`; ploče koje trebaju parametre u vrijeme rada koriste izravno `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` gradi homologe jezgre performansi, `with_cpu_li` prihvaća tablicu procesora koju ploča nosi; `pin_current` bilježi trenutnu jezgru, `pin_verify` provjerava bilješku.
+- `BareTopo::new` (i `Default`) konstruira jednojezgrenu homogenu topologiju performansi, `with_cpu_li` prihvaća tablicu procesora koju donosi ploča; `pin_current` bilježi trenutnu jezgru, `pin_verify` provjerava zapis.
 - `BareWake` implementira `RemoteWake`: `wake` uvećava generaciju probuđenja i potiče međujezgrinski prekid, `wake_from_core` koristi `sev` kad izvorna jezgra i jest vlasnička jezgra.
 
 ### Datotečni sustav
@@ -140,17 +156,17 @@ Kad je `watch` aktiviran, implementira se `WatchDriver`.
 - Ručka nadzora pri uništenju briše svoje događaje i čekače; čak i bez eksplicitnog `dir_watch_close` ništa se ne zadržava.
 - `dir_watch_next` jednomput preuzme sve događaje tog nadzora; pri poništavanju zadatka brišu se samo čekači, događaji ostaju.
 - `dir_watch_close` je idempotentno, događaji nakon zatvaranja se odbacuju, kasnija čekanja vraćaju `Closed`.
-- `proc_wait_exit` i `raw_fd_wait` idu kroz mrežni prsten završetka, dekodiraju odvojeno stanje završetka i oznaku spremnosti; kad je istovremeno aktivno `proc` i povezan hook, `proc_wait_exit` prvo upituje `BareProcHook::wait_exit`, kad hook vrati `Unsupported` koristi se prsten završetka kao pozadinsko rješenje.
+- `proc_wait_exit` i `raw_fd_wait` idu kroz mrežni prsten dovršetaka, redom dekodiraju izlazni status i zastavice spremnosti; ručka za promatranje sirovog deskriptora je `BareRawHandle`. Ako je istodobno omogućen `proc` i hook je postavljen, `proc_wait_exit` najprije pita `BareProcHook::wait_exit`, a kad hook vrati `Unsupported`, vraća se na prsten dovršetaka.
 
 ### Domaenski hookovi
 
-Svi domenski hookovi pohranjeni su u vozaču u obliku `&'static dyn`, priključeni putem `set_*_hook`. Nepriključeni hookovi čine da odgovarajući pozivi vrate `Unsupported`, a `IoDriver::cap()` briše odgovarajući bit; konstante `CAP` i dalje odražavaju značajke vremena kompilacije.
+Domenski hookovi svi se čuvaju u driveru u obliku `&'static dyn` i postavljaju se pomoću `set_*_hook`. Nepostavljeni hookovi uzrokuju da odgovarajući poziv vrati `Unsupported`, `IoDriver::cap()` će očistiti odgovarajući bit; konstanta `CAP` i dalje odražava značajke u vrijeme kompilacije. `BareNullHook` je potpuno prazna implementacija platformskih hookova, za testove i podizanje ploče koja još nije povezana sa sklopovljem.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` i `volume_info` podržavaju `FsBulkDirDriver`; `mount_list` osigurava početnu snimku za nadzor montiranja. Zapisi direktorija izravno proizvodi sloj samo za čitanje zapisa na ploči, ne prolaze kroz blokovske opisnike.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pri prvom otvaranju sije snimku putem hooka; ploća javlja toplo ubacivanje/izvlačenje s `inject_mount_event`, upravitelj ažurira snimku i budi čekajući zadatak. Kad jedan nadzor ima više od 8 zaleglosti, sklapa se u jedan `Overflow`, pozivač treba ponovno pročitati `mount_list`. Ručka nosi oznaku vlasnika, predočena drugom upravitelju vraća `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` iz rezerviranog poola fizičkih stranica vraća osnovnu adresu direktnog mapiranja i fizičku ručku; upravitelj provjerava poravnanje i duljinu, `BareShmRegion` pri uništenju vraća kvotu putem `shm_free`. Zadano poravnanje 4 KiB, `shm_create_aligned` podržava do 16 KiB; `shm_from_raw` putem `shm_adopt` preuzima već prenesenu regiju, zadano vraća `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` iz skupa rezerviranih fizičkih stranica vraća osnovu izravnog preslikavanja i fizičku ručku; driver provjerava poravnanje i duljinu, a `BareShmRegion` pri uništenju preko `shm_free` vraća kvotu. Zadano poravnanje je 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` podržava do 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` preko `shm_adopt` preuzima već prenesenu regiju, a zadano vraća `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` vraća pid i ručke standardnih tokova, `signal` dostavlja `ProcSignal`, `wait_exit` javlja `ProcExitStatus`; `proc_wait_status` izlaže upit o stanju završetka.
-- `BareConsoleHook` (`tty`): `info` vraća `TtyInfo`, `set_raw` vraća sirovo stanje prije prekida; `BareRawGuard` pri uništenju točno vraća to stanje, sigurno se može uklopiti. Ploća javlja pritiskanje tipke, prekid tipke ili promjenu veličine prozora s `inject_tty_event`, `tty_next_event` budi čekajući zadatak.
+- `BareConsoleHook` (`tty`): `info` vraća `TtyInfo`, `set_raw` vraća sirovo stanje prije prebacivanja; `BareRawGuard` pri uništenju točno vraća to stanje i može se sigurno ugnježđivati. Ploča pomoću `inject_tty_event` prijavljuje pritisak tipke, prekidnu tipku ili promjenu veličine prozora, a `tty_next_event` budi zadatke koji čekaju; gornja granica za jedan događaj je `BARE_TTY_EVENT_MAX`, a vrste događaja su `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): rutinski program prekida samo postavlja bitove atomarne bitne mape, `take_pending` ispražnjava na jezgri petlje; upravitelj bilježi svaki signal na nadzoru koji ga je zatražio i budi zadatak, ponavljajući signali se spajaju. `inject_signal`/`inject_signal_set` omogućavaju niti petlje izravnu isporuku. Ručke nadzora također provjeravaju vlasništvo, vanjska ručka vraća `InvalidInput`.
 
 ## ABI opisnika

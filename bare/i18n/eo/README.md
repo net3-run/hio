@@ -9,11 +9,26 @@ La duktero dependas nur de `core` kaj `alloc`, kaj kompilaĵeblas rekte sur `tar
 - Du submet-ringoj kaj du kompletad-ringoj: blokaj ĉejeloj kaj retaj petoj viciĝas aparte; placa kodaro prenas deskriptorojn laŭ la voĉo; la interrupta flanko plenigas kompletadon laŭ slot-ŝlosiloj.
 - Slot-tablo kreskas laŭ bezono: la duktero ne rezervas slotojn ĉe la ekstarto; la kapablo kreskas paĝe post la unua skribo ĝis la `sq_cap`-limo; la slot-adreso restas stabila tra la tuta vivodaŭro de la deskriptoro.
 - Generacia kodo kontraŭ reuzo: ĉe slot-liberigo la kodo pliiĝas; malfrua kompletado post taska nuligo, pro nekonformeco de la kodo, kalkuliĝas kiel malnova kompletado kaj ne atingas reuzitan sloton.
-- Nulperdo vekiĝo: antaŭ dormo, en la sama kritika zono, kontroli la veki-kodon kaj la kompletadnombron; mallonga atendo uzas `sevl`/`wfe`, longa atendo uzas `wfi` kun interkerna interruptado.
+- Vekiĝo sen perdo: la vekiĝa generacio kaj la kompletiga nombrilo estas kunpremitaj en unu `AtomicU64`, kaj per unuopa CAS oni postulas la sciigon kaj antaŭenigas la generacion; antaŭ dormo oni kontrolas en la sama kritika sekcio, por mallonga atendo oni uzas `sevl`/`wfe`, por longa atendo oni uzas `wfi` plus interkernan interrompon.
 - Orthogaj trajtoj: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` estas ĉiuj sendependaj; defaŭte ĉiuj estas malŝaltitaj, kaj ajna kombinaĵo povas esti kompilita por `aarch64-unknown-none` kaj `x86_64-unknown-none`.
 - Interŝoveblaj domajnaj kanceroj: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` alĝigitaj per `BareDriver::set_*_hook`; kiam kancero mankas, la koresponda kapableco revenu `Unsupported`, kaj `cap()` laŭe fermon tiun kapablecon.
 - Manĝila posed-ekzamenado: mont-observaj kaj signal-observaj manĝiloj portas posedan identigilon; se donitaj al alia duktero, revenas `InvalidInput`, ne miskoraktante nerelatan sloton.
 - Sen standarda biblioteka dependeco: enaj eraroj de laŭritro havas mane skribitan `Display`-realigon kaj konvertiĝas al `hio_trait::IoError`, konservante la originajn stat-kodojn de la aparato; domajnaj hokoĵoj rekte revenas `IoResult`, kaj la publikaj interfaĝoj ne malkaŝas enajn erarajn enumojn.
+
+## Trajtpordado
+
+| Trajtonomo   | Kunŝaltas     | Aldonataj kapabloj                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Defaŭlta malplena   | Neniu           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` kaj `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Neniu           | `ShmDriver`, `BareShmRegion`, `BareShmHook` kaj ĝisrandigaj konstantoj                    |
+| `proc`   | Neniu           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab` estas enkondukata nur en tranĉaĵoj bezonantaj reuzeblan slototabelon; `shm` kaj `proc` estas plene realigataj per domajnaj hokoj kaj ne entiras ĉi tiun dependaĵon.
 
 ## Dosiera disponeco
 
@@ -21,7 +36,7 @@ La duktero dependas nur de `core` kaj `alloc`, kaj kompilaĵeblas rekte sur `tar
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs` | Modula eksporto kaj publikaj interfacoj. |
 | `src/hook.rs` | `BarePlatHook`, `BareDoneItem` kaj portabla `BareNullHook`. |
-| `src/driver.rs` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` kaj slot-tablo. |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, priskribilaj vicoj kaj laŭbezone kreskanta slototabelo. |
 | `src/future.rs` | Atenda operacia tasko: stato, fiks-longa rezulto, leg-bufro kaj skribo-bufro. |
 | `src/error.rs` | Interna erara klasigo kaj kompletad-stata kodigo. |
 | `src/event_queue.rs` | Komuna eventa voĉo por montado, dosierujo kaj konsolo. |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: transloĝas provizorajn deskriptorojn al alirebla submet-voĉo; se `submit_all` estas malpra, maksimume 32 transloĝas po fojo.
 - `drain_blk_submit_li` / `drain_net_submit_li`: forprenas deskriptorojn laŭ ĉejela kategorio, revenas la skribitan nombron.
 - `submit_wait`: unue submetas, poste malplenas la du kompletad-ringojn; sen kompletado, laŭ la tempolimo eniras mallongan aŭdaĵon aŭ `wfi`; se vekita per interkerna interruptado, revenas nulo.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: nombron de slotoj en vojaĝo, malnovaj kompletadoj, rekoltitaj kompletadoj, provizoraj deskriptoroj kaj atendaj deskriptoroj.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: nombroj de prilaborataj slotoj, malfreŝaj kompletigoj, orfoj liberigitaj de kompletigo post nuligo, provizoraj priskribiloj kaj prenotaj priskribiloj.
 - `local_wake`: revenas `BareWake` indikantan al ĉi-ciklo.
+- `BareQueue` distingas la submisvicojn de blokaparatoj kaj reto; `slot_leak_cnt` raportas la slotpoziciojn ankoraŭ ne redonitajn ĉe la detruo de la pelilo, por ke tabulnivelaj testoj kontrolu likojn.
 
 ### Platformo kaj topologio
 
 - `BarePlatform<H>` realas `Platform`: `probe_topo` revenas ununuklean `BareTopo`; `new_driver` konstruas haketon per `H::default()`; tabloj bezantaj ekzekuttempajn parametrojn rekte uzu `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` konstruas izomorfajn rendimento-nukleo; `with_cpu_li` akceptas la tabelon de procesoroj de la tablo; `pin_current` registras la aktualan nukleon; `pin_verify` kontrolas la registraton.
+- `BareTopo::new` (kaj `Default`) konstruas unukernan homogenan agadtopologion, `with_cpu_li` akceptas la procesortabelon kunportitan de la tabulo; `pin_current` registras la nunan kernon, `pin_verify` kontrolas la registraĵon.
 - `BareWake` realas `RemoteWake`: `wake` pliiĝas la veki-kodon kaj provas interkernan interrupton; `wake_from_core`, se la fonta nukleo estas la posedanta nukleo, uzu `sev` anstataŭe.
 
 ### Dosiersistemo
@@ -140,17 +156,17 @@ Kiam `watch` estas ŝaltita, realas `WatchDriver`.
 - Ĉe la dekonstruo de observ-manĝilo, la propraj eventoj kaj atendantoj estas forigitaj; eĉ sen eksplicita `dir_watch_close` nenio restas.
 - `dir_watch_next` forprenas ĉiujn eventojn de tiu observo unufoje; ĉe taska nuligo nur la atendantoj forigas, neniam eventoj restas.
 - `dir_watch_close` estas idempotenta; eventoj post fermado forĵetas, poste atendo revenas `Closed`.
-- `proc_wait_exit` kaj `raw_fd_wait` iras per la ret-kompletad-ringo, kodante eliran staton kaj pret-flagon respektive; se `proc` estas samtempe ŝaltita kaj haketo estas ligita, `proc_wait_exit` unue konsultas `BareProcHook::wait_exit`; se la haketo revenas `Unsupported`, ĝi falas al la kompletad-ringo.
+- `proc_wait_exit` kaj `raw_fd_wait` uzas la retan kompletigan ringon kaj respektive malkodas la elirstaton kaj la pretecan flagon; la aŭskulta tenilo por krudaj priskribiloj estas `BareRawHandle`. Se `proc` estas samtempe ŝaltita kaj hoko estas alligita, `proc_wait_exit` unue demandas al `BareProcHook::wait_exit`; kiam la hoko redonas `Unsupported`, ĝi reiras al la kompletiga ringo.
 
 ### Domena haketoj
 
-Ĉiuj domajnaj kanceroj estas konservitaj en la ŝoforo en la formo `&'static dyn`, alĝigitaj per `set_*_hook`. Se kancero ne estas alĝinita, la koresponda voko revenu `Unsupported`, kaj `IoDriver::cap()` forviŝu la korespondan biton; la konstanto `CAP` plu reflektas kompilfajn trajtojn.
+La domajnaj hokoj ĉiuj estas konservataj ene de la pelilo kiel `&'static dyn` kaj alligataj per `set_*_hook`. Nealligita hoko igas la respondan alvokon redoni `Unsupported`, kaj `IoDriver::cap()` forigos la respondan biton; la konstanto `CAP` ankoraŭ spegulas la traduktempajn trajtojn. `BareNullHook` estas tute malplena efektivigo de la platforma hoko, por testoj kaj por tabulnivela starto ankoraŭ ne konektita al aparataro.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` kaj `volume_info` subtenas `FsBulkDirDriver`; `mount_list` provizas komencajn bildojn por mont-observo. Dosierujaj registriloj produktas de la placa nur-lega voluma tavolo, ne irante per blokaj deskriptoroj.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ĉe la unua malfermo semas bildon per la haketo; la tablo raportas varmet-ŝaltadon per `inject_mount_event`; la duktero ĝisdatigas la bildon kaj vekas atendajn taskojn. Se unu observo amas pli ol 8 eventojn, ĝi faldiĝas en unu `Overflow`; la vokanto devas re-legi `mount_list`. La manĝilo portas posedan identigilon; se donita al alia duktero, ĝi revenas `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` revenas rektan map-bazon kaj fizikan manĝilon el la rezervita fizika paĝ-poolo; la duktero kontrolas kongruon kaj longon; ĉe la dekonstruo de `BareShmRegion`, la kvoto redonas per `shm_free`. Defaŭta kongruo estas 4 KiB; `shm_create_aligned` subtenas ĝis 16 KiB; `shm_from_raw` prenas translokigitan regionon per `shm_adopt`; sen haketo ĝi revenas `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` redonas la bazan adreson de rekta mapado kaj fizikan tenilon el provizo de rezervitaj fizikaj paĝoj; la pelilo kontrolas ĝisrandigon kaj longon, kaj `BareShmRegion` redonas la kvoton per `shm_free` ĉe detruo. La defaŭlta ĝisrandigo estas 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` subtenas ĝis 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` transprenas jam transdonitan regionon per `shm_adopt`, kaj defaŭlte redonas `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` revenas pid-on kaj standardan flus-rurmanĝilon; `signal` liveras `ProcSignal`; `wait_exit` raportas `ProcExitStatus`; `proc_wait_status` malkaŝas eliran stat-konsulton.
-- `BareConsoleHook` (`tty`): `info` revenas `TtyInfo`; `set_raw` revenas la antaŭ-ŝaltan brutan staton; ĉe la dekonstruo de `BareRawGuard`, la stato precize restaras, sekure neesteblita. La tablo raportas klavojn, ĉes-klaŭson aŭ fenestra grand-ŝanĝon per `inject_tty_event`; `tty_next_event` vekas atendajn taskojn.
+- `BareConsoleHook` (`tty`): `info` redonas `TtyInfo`, `set_raw` redonas la krudan staton antaŭ la ŝalto; `BareRawGuard` precize restarigas tiun staton ĉe detruo kaj povas esti sekure nestita. La tabulo raportas per `inject_tty_event` klavopremojn, haltigajn klavojn aŭ ŝanĝojn de fenestra grandeco, kaj `tty_next_event` vekas atendajn taskojn; la supra limo por unuopa evento estas `BARE_TTY_EVENT_MAX`, kaj la eventaj tipoj estas `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): la interrupt-praktikisto nur metas atomajn bitojn; `take_pending` malplenas sur la cikle nukleo; la duktero tenas ĉiun signalon sur la observo, kiu petis ĝin, kaj vekas la taskon; duplikataj signaloj kunfandiĝas. `inject_signal`/`inject_signal_set` estas disponeblaj por la cikladukto rekte liveri. Observ-manĝiloj ankaŭ kontrolas posedon; eksteraj manĝiloj revenas `InvalidInput`.
 
 ## Deskriptora ABI

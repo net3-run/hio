@@ -9,11 +9,26 @@ Tha an draibhear a' cunntadh air `core` is `alloc` a-mhàin, 's e gu bheil e a' 
 - Dà raon tasgaidh is dà raon crìochnaidh: bidh iarrtasan blàr is lìonra air an cuideamachadh fa leth, bidh an còd-ùra a' gabhail deasbadan a rèir an cuideim, bidh an taobh earrain a' lìonadh a-rìribh a rèir iuchair a' chlaid.
 - Leudachadh tabaidh slotan a rèir feum: chan eil slotan air an sgaradh nuair a thòisicheas an draibhear, bidh comas a' leudachadh le duilleag aig a' chiad sgrìobhadh gus `sq_cap` sa mhòd, bidh seòladh a' chlaid seasmhach airson fad-beatha an deasbaid.
 - Dìon an aghaidh ath-cheangail: nuair a bhios clat air a leigeil ma sgaoil, bidh a' charabaid a' meudachadh; bidh crìochnaidh an-ùine às deidh tasgadh a chur dheth air a chunntadh mar chrìochnaidh seann-mhòr air sgàth nach eil a' charabaid a' freagairt, chan eil i a' bualadh clat ath-cheangailte.
-- Dùsgadh gun chall: mus cadal, anns an aon sgìne sgìth, dearbhaich e carabaid a' dhùsgaidh is àireamh nan crìochnaidhean, feitheamh giorra le `sevl`/`wfe`, feitheamh fada le `wfi` is earrann eadar-dhualain.
+- Dùsgail gun chall: ginead an dùsgail agus cunntas a' chrìochnachaidh air an pacadh a-steach do `AtomicU64` aonair, le CAS aonair gus tuairte a ghlacadh agus a' ghinead a ghluasad; dearbhadh san earrann chritigeach aig an aon àm mus caith e, feitheamh ghoirid le `sevl`/`wfe`, feitheamh fada le `wfi` còrr is earrach eadar-phròiseasar.
 - Featan ortagonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` fa leth; air falbh gu dearbhaidh, faodar iad a chur an taca ri chèile is an togail gu `aarch64-unknown-none` is `x86_64-unknown-none`.
 - Hookaichean raoin a ghabhas a phlugadh a-steach: tha `BareBlkVolumeHook`、`BareShmHook`、`BareProcHook`、`BareConsoleHook`、`BareSignalHook` air an ceangal tro `BareDriver::set_*_hook`; nuair a tha hook a dhìth, tillidh an comas freagarrach `Unsupported`, agus cuiridh `cap()` an comas sin dheth cuideachd.
 - Dearbhadh seilbh cheàrn: bidh ceàrn leasach cuir-rèidh is leasach comharra a' giùlan comharradh an duala, nuair a chuirear ri draibhear eile, till `InvalidInput`, chan eil e a' dèanamh mearachd air slotan neo-chòrr.
 - Gun tuairm leabhar-lìn stannardach: tha mearachdan inntearnata dràibhearan a' cur an gnìomh `Display` le làimh is a' tionndadh gu `hio_trait::IoError`, a' cumail còd staid thùsail an uidheim; bidh crocan raointe a' tilleadh `IoResult` dìreach, chan eil eadar-aghaidhean phoblach a' nochdadh enum mearachdan inntearnata.
+
+## Geata na feartan
+
+| Ainm a' fheart | Geata co-cheangailte | Comas ùr |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Falamh le làimh | Gun ghaol | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` is `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Gun ghaol | `ShmDriver`, `BareShmRegion`, `BareShmHook` is seastasan co-thaobhadh |
+| `proc` | Gun ghaol | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+Thèid `hio_slab` a chur a-steach a-mhàin anns na gearrain a dh'fheumas clàran slatan ath-chuairteach; tha `shm` is `proc` air an làimhseachadh gu tur le griogan a' raoin, gun an eisimeil sin a phutadh a-steach.
 
 ## Craobhadh faidhealan
 
@@ -21,7 +36,7 @@ Tha an draibhear a' cunntadh air `core` is `alloc` a-mhàin, 's e gu bheil e a' 
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Easportadh mòdeilean is earrann phoblach.                           |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` is `BareNullHook` a ghabhas a ghluasad. |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` is tabail slotan. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, còighean tasgadair is clàran slatan a' fàs a rèir iarrtas. |
 | `src/future.rs`          | Tasgadh feumail: staidh, toradh fad-cheangal, buhail leugh is buhail sgrìobh. |
 | `src/error.rs`           | Seòrsaich mearachd a-staigh is codeadh staidh crìochnaidh.          |
 | `src/event_queue.rs`     | Cuideam tachartasan air a chleachdadh le cuir-rèidh, roinn is consal. |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: gluasad deasbadan còmhdaichte gu cuideam tasgaidh ri fhaighinn; nuair a tha `submit_all` false, gluasad 32 aig a' mheadhainn gach uair.
 - `drain_blk_submit_li` / `drain_net_submit_li`: toir deasbadan a-mach a rèir seòrsa uidheim, till an àireamh a chaidh a sgrìobhadh.
 - `submit_wait`: tasg an toiseach, an uair sin falamhaich dà raon crìochnaidh; nuair nach eil crìochnaidh, cluinn a-mach gu feitheamh giorra no `wfi` a rèir an t-seann-là, ma thèid a dhùsgadh le earrann eadar-dhualain, till nua.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: àireamhan air slotan sa chur, crìochnaidhean seann-mhòr, crìochnaidhean air an talmhu, deasbadan còmhdaichte is deasbadan ri fhaighinn.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: cunntasan slatan san astar, crìochnachaidhean sean, leanaich air an leigeil saor le crìochnachadh às deidh ceàrrachadh, tasgadairean stàigheadh is tasgadairean ri thogail.
 - `local_wake`: till `BareWake` a shuidicheas air an cearcall seo.
+- Tha `BareQueue` a' sgaradh còighean seachnadh uidheim bloc bho chòighean seachnadh lìonra; tha `slot_leak_cnt` a' deasbad slatan nach eil air an tilleadh fhathast nuair a thèid an draibhear a chur às, airson deuchainnean ìre-bhòrd smuain a dhèanamh air leacan.
 
 ### Fianais is topas
 
 - `BarePlatform<H>` a' cur an gnìomh `Platform`: `probe_topo` a' tilleadh `BareTopo` dual singilte, `new_driver` a' togail a' chlaid le `H::default()`; ma tha praramaidean ruith a dhìth, cleachd `BareDriver::new_on` gu dìreach.
-- `BareTopo::with_core_cnt` a' togail dualan co-ionann, `with_cpu_li` a' gabhail liosta proiseasairean an ùra; `pin_current` a' clàradh an duala làithreach, `pin_verify` a' dearbhadh an chlàraich.
+- `BareTopo::new` (is `Default`) a' togail topological aon-niùclach co-ionann airson comas, tha `with_cpu_li` a' gabhail a-steach clàr pròiseasan a' bhòird fhèin; tha `pin_current` a' clàradh a' niùclais làithreach, tha `pin_verify` a' dearbhadh an t-clàra.
 - `BareWake` a' cur an gnìomh `RemoteWake`: `wake` a' meudachadh carabaid a' dhùsgaidh is a' gluasad earrann eadar-dhualain, `wake_from_core` a' cleachdadh `sev` ma tha an dual a' tighinn co-ionann ris an dual a' ghabhail.
 
 ### Siostam faidhle
@@ -140,17 +156,17 @@ Nuair a chuirear `watch` an gnìomh, bidh `WatchDriver` air a chur an gnìomh.
 - Nuair a dh'athraichear ceàrn leasach, glan na tachartasan is fèithichean, chan eil e a' fàgail air ais eadhon gun `dir_watch_close` soilleir.
 - `dir_watch_next` a' gabhail uachd nan tachartasan uile aig an leasach seo aon tur; nuair a chuirear tasgadh dheth, glan fèithichean a-mhàin, chan eil tachartasan air fhàgail.
 - `dir_watch_close` idempotent, bidh tachartasan às deidh a dhùnadh air an toirt air falbh, bidh feitheamh às deidh sin a' tilleadh `Closed`.
-- `proc_wait_exit` is `raw_fd_wait` a' dol tro raon crìochnaidh lìonra, a' codeadh staidh falbh is comharra deiseil fa leth; ma tha `proc` air a chur an gnìomh is slat ceangailte, gairm `proc_wait_exit` `BareProcHook::wait_exit` an toiseach, nuair a thilleas an slat `Unsupported`, tèid air ais chun an raon crìochnaidh.
+- Tha `proc_wait_exit` is `raw_fd_wait` a' dol tron fhàinne chrìochnachaidh lìonra, a' dhì-chódadh inbhe fhosgailte is brataidh deiseil fa dheasbh; 's e `BareRawHandle` an làmh-ghnìomhaichean tasgadaireachd ghrinn. Ma tha `proc` air a chur an gnìomh cuideachd is ma tha griog air a cheadachadh, thèid `proc_wait_exit` a' faighneachd do `BareProcHook::wait_exit` an toiseach, agus thèid tilleadh chun an fhàinne chrìochnachaidh ma thilleas a' ghrìog `Unsupported`.
 
 ### Slatan roinnean
 
-Tha na hookaichean raoin uile air an stòradh an taobh a-staigh an draibheir ann an riochd `&'static dyn`, agus air an ceangal le `set_*_hook`. Ma tha hook gun cheangal, tillidh a’ ghairm fhreagarrach `Unsupported`, agus falamhaichidh `IoDriver::cap()` am bit freagarrach; tha an t-seachdain `CAP` fhathast a’ nochdadh fheartan aig àm a’ chompailidh.
+Tha gach griog raon air a stòradh sa draibhear ann an cruth `&'static dyn`, ceangailte le `set_*_hook`. Tha griogan gun cheangal a' cur an crìoch gairm co-fhreaghach a tille `Unsupported`; ghèillidh `IoDriver::cap()` an bit co-fhreaghal; tha seastasan `CAP` a' nochdadh feartan ùine-chompilaidh fhathast. 'S e cur-seata falamh iomlan de `BareNullHook` a th' ann an cur an gnìomh na griog phlatafóim, airson deuchainnean is tòiseachadh ìre-bhòrd gun torrachd fhathast.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` is `volume_info` a' taic `FsBulkDirDriver`; `mount_list` a' toirt snapshot tòiseachaidh do leasach cuir-rèidh. Bidh aistean roinne air an dèanamh gu dìreach le sreath cèile a' leughadh a-mhàin an ùra, gan seachnadh deasbad blàr.
 - `MountWatchDriver` (`watch`): `mount_watch_open` a' sìoladh snapshot leis a' chlaid aig a' chiad fhosgail; bidh an t-ùra a' seachdadh `inject_mount_event` airson teothachd-plugable, bidh an draibhear a' ùrachadh snapshot is a' dùsgadh tasgaidean a bhios a' feitheamh. Ma tha barrachd air 8 tachartasan am meacaid aig aon leasach, lughdaich e aon `Overflow`, bu chòir don neach-gairm `mount_list` a leughadh a-rithist. Bidh ceàrn a' giùlan comharradh duala, ma chuirear ri draibhear eile, till `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` a' tilleadh seòladh bunaiteach mappaidh dìreach is ceàrn fiosaigeach bho phuill duilleag fiosaigeach glèidhte; bidh an draibhear a' dearbhadh co-thaobhachd is fad, nuair a dh'athraichear `BareShmRegion`, till còtap le `shm_free`. Co-thaobhachd gu dearbhaidh 4 KiB, `shm_create_aligned` a' cur taic gu 16 KiB; `shm_from_raw` a' gabhail thairis raon air a ghluasad le `shm_adopt`, tilleadh `Unsupported` gu dearbhaidh.
+- `BareShmHook` (`shm`): tha `shm_alloc` a' tille bun-àiteachd mhapachd dhíreach is làmh-ghnìomhaichean fiosaigeach bhon lùgh duilleagan fiosaigeach glèidhte; tha an draibhear a' dearbhadh co-thaobhadh is fad, nuair a thèid `BareShmRegion` a chur às thèid cuota a thille tro `shm_free`. Co-thaobhadh le làimh 4 KiB (`BARE_SHM_ALIGN`), tha `shm_create_aligned` a' taic ri 16 KiB (`BARE_SHM_ALIGN_MAX`); tha `shm_from_raw` a' gabhail thairid an roinn air a ghluasad tro `shm_adopt`, a' tille `Unsupported` le làimh.
 - `BareProcHook` (`proc`): `spawn` a' tilleadh pid is ceàrn phìob staidh slata, `signal` a' lìbhrigeadh `ProcSignal`, `wait_exit` a' seachdadh `ProcExitStatus`; `proc_wait_status` a' nochdadh sgrùdadh staidh falbh.
-- `BareConsoleHook` (`tty`): `info` a' tilleadh `TtyInfo`, `set_raw` a' tilleadh staidh mhaidse mus tèid e; nuair a dh'athraichear `BareRawGuard`, ath-thòisich an staidh gu mionaideach, faodar a nigheadal gu sàbhailte. Bidh an t-ùra a' seachdadh `inject_tty_event` airson putan, putan stad, no atharrachadh meud uinneig, bidh `tty_next_event` a' dùsgadh tasgaidean a bhios a' feitheamh.
+- `BareConsoleHook` (`tty`): tha `info` a' tille `TtyInfo`, tha `set_raw` a' tille an t-stàit ghrinn mus eadar-ghuail; nuair a thèid `BareRawGuard` a chur às thèid an stàt sin a thille gu mionaideach, faodar a theannachadh gu sàbhailte. Tha a' bhòrd a' cleachdadh `inject_tty_event` gus briogaidhean, eileamaid ceàrrachaidh no atharrachaidhean meud uinneig a chur an cèill; tha `tty_next_event` a' dùsgadh obraichean a tha a' feitheamh; 's e `BARE_TTY_EVENT_MAX` a' mhorgais airson aon ghnothach, agus 's e `BareTtyEvent` / `BareTtyEventKind` seòrsa an ghnòthaich.
 - `BareSignalHook` (`signal`): bidh an ùghdarrach earrain a' cur bit ann am bitmap atomach a-mhàin, bidh `take_pending` a' falamhachadh air an dual cearclach; bidh an draibhear a' lannsaich gach comharra aig a' leasach a dh'fheum e is a' dùsgadh an tasgaidh, bidh comharraidhean ath-aithris air an aonadh. `inject_signal`/`inject_signal_set` ri lìbhrigeadh gu dìreach leis an snàithne cearclach. Bidh ceàrn leasach a' dearbhadh dual cuideachd, bidh ceàrn à-mhain a' tilleadh `InvalidInput`.
 
 ## ABI deasbaidh

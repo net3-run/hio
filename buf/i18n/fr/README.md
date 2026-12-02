@@ -335,8 +335,11 @@ Après démontage du premier tampon, un garde détient d'abord le jeton ; si le 
 
 `LocalBuf` et `LocalBufMut` n'appartiennent qu'à un seul cœur, leur compteur de références est placé dans un `Cell<u32>`, et le type est marqué comme n'étant ni `Send` ni `Sync`.
 
-`LocalBuf` propose trois modes de stockage : une charge utile ne dépassant pas 23 octets (`INLINE_CAP`) est conservée dans la valeur ; une charge statique emprunte `&'static [u8]` ; une charge plus volumineuse est placée dans un bloc partagé. Le bloc partagé existe sous deux variantes d'en-tête : le bloc normal regroupe les 16 octets de `RcShared` et la charge utile dans une même allocation, tandis que l'en-tête détaché `DetachedShared` est alloué séparément et pointe vers un bloc nu de taille exacte. Seul `LocalBuf` implémente `Clone` : la charge inline est copiée octet par octet, la charge statique est partagée, et le compteur du bloc partagé est incrémenté de un.
+`LocalBuf` dispose de trois modes de stockage : les charges utiles ne dépassant pas `INLINE_CAP` (23 octets) sont placées dans la valeur elle-même ; les charges statiques empruntent `&'static [u8]` ; les charges plus grandes sont placées dans un bloc partagé. Les blocs partagés ont deux types d'en-tête : le bloc ordinaire place un `RcShared` de 16 octets et la charge dans la même allocation ; l'en-tête détaché `DetachedShared` est alloué séparément et pointe vers un bloc brut de taille exacte. Seul `LocalBuf` implémente `Clone` : les charges en ligne sont copiées octet par octet, les charges statiques sont partagées, et le compteur de référence du bloc partagé est incrémenté de un.
 
+`LocalBuf` implémente `Deref<Target = [u8]>` et `AsRef<[u8]>` ; `LocalBufMut` ajoute en outre `DerefMut` et `AsMut<[u8]>`.
+
+- `INLINE_CAP` : limite supérieure des charges en ligne, constante de 23.
 - `new` / `from_static` : une valeur vide n'alloue pas, une charge utile statique n'est pas copiée.
 - `copy_from_slice` : copie la charge utile dans une valeur inline ou un bloc partagé normal.
 - `from_vec` : une charge utile n'excédant pas `INLINE_CAP` est copiée en inline ; une charge plus volumineuse reprend directement l'allocation pile du `Vec`, sans copie ni réallocation ; un vecteur vide est traité comme une copie normale puis libéré.
@@ -349,6 +352,7 @@ Après démontage du premier tampon, un garde détient d'abord le jeton ; si le 
 
 `LocalBufMut` ne possède pas de chemin inline et n'implémente pas `Clone` : `with_cap` alloue directement un bloc nu sans en-tête de exactement `cap` octets lorsque `cap > 0`, sans aucun en-tête ajouté, si bien qu'une requête de 4 KiB cible exactement la classe de taille de 4 KiB de l'allocateur ; `cap == 0` ne déclenche aucune allocation, tout comme `new`. Le destructeur exclusif libère directement le bloc nu.
 
+- `new` / `with_cap` / `with_shared_cap` : créer une valeur vide, allouer un bloc brut de exactement `cap` octets, ou allouer en une seule fois l'en-tête partagé et la charge, en vue d'un transfert direct par le `freeze` suivant.
 - `len` / `cap` / `is_empty` / `remaining_mut` : longueur visible, capacité, test de vacuité et espace inscriptible restant.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len` : lecture/écriture et ajustement de la longueur des octets visibles ; `set_len` est `unsafe`.
 - `clear` : masque tous les octets et, lorsqu'il est le seul propriétaire, remet le préfixe libéré en tête de bloc dans la capacité ; le bloc à en-tête détaché détache l'en-tête simultanément et est restauré à l'état sans en-tête.
@@ -386,7 +390,7 @@ Après démontage du premier tampon, un garde détient d'abord le jeton ; si le 
 - `new` / `with_cfg` / `cfg` : créent le pool et lisent ou définissent la politique.
 - `alloc` / `alloc_for` : prêtent un bloc de la classe indiquée ou de la plus petite classe pouvant le contenir ; ce dernier renvoie `None` pour zéro et pour une taille excessive.
 - `trim_idle_rss` : reçoit une lecture monotone en nanosecondes, estime le pic d'activité par une moyenne mobile exponentielle à exposant entier, démapme les arènes inactives ou abandonne sur place les pages résidentes, et renvoie le nombre d'éléments récupérés.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt` : blocs actifs, arènes mappées et nombre d'octets mappés.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt` : nombre de blocs actifs par classe ou au total, nombre d'arènes actives par classe ou au total, et nombre d'octets mappés.
 - Le clonage n'incrémente que le compteur de handles ; à la libération du dernier handle, une arène totalement inactive est immédiatement démapée, et une arène occupée se libère d'elle-même au retour du dernier bloc.
 - `PoolInner` implémente `ReclaimHook` ; `on_reclaim` de `BufPool` transfère vers `trim_idle_rss`.
 - `reclaim_weak` : renvoie un `Weak<dyn ReclaimHook>` lié à l'état partagé du pool. L'accroche vit aussi longtemps que la zone de blocs de pages ; le pilote n'a pas à conserver de `Rc<BufPool>` existant uniquement pour le `Weak` lors de l'enregistrement de l'accroche de réclamation.
@@ -408,7 +412,7 @@ Après démontage du premier tampon, un garde détient d'abord le jeton ; si le 
 - `write_all` : écrit tout le préfixe initialisé ; le premier passage remet également le tampon directement et renvoie une fois entièrement écrit ; si le destinataire n'accepte aucun octet, signale `WriteZero`。
 - `write_vec_all` : écrit l'intégralité du vecteur selon `total_len` ; après une écriture partielle, un curseur interne masque les octets déjà acceptés et la itération suivante reprend au bon emplacement ; renvoie `(résultat, nombre d'octets acceptés, vecteur d'origine)`, en cas d'échec fournit également le préfixe écrit, laissant l'appelant déterminer si une rejeu intégral est possible.
 - `read_exact_at` : lit en positionnement continu à partir de `off` via `&self`, le décalage avançant au rythme de la progression ; si l'addition des décalages dépasse `u64`, renvoie `BufError::OffsetOverflow`.
-- `write_all_at` : écrit en positionnement exclusif via `&mut self`, évitant l'entrelacement des écritures sur un même handle.
+- `write_all_at` : écrit tout le préfixe initialisé en se positionnant via `&self`, ce qui autorise des écritures concurrentes sur des segments disjoints d'un même handle.
 
 En cas d'erreur, chaque méthode renvoie le tampon avec l'erreur.
 

@@ -9,11 +9,26 @@
 - ሁለት ማስገባት ወራያዎች እና ሁለት ሙረት ወራያዎች፡ ላብ-ሞዴል እና ኔት ወሰኖች በተገለጸ ማስጀመሪያ ይቀመጣሉ፣ ቦርድ-ደረጃ ኮድ በቅደም-ተከተል ዘፈርቶችን ይወስዳል፣ ኢንተረፕት-ጎን በኦ-ነጠል ቁልፍ (slot key) ሙረቶችን ይመልሳል።
 - በፍላጎት ይሻሻላል ኦ-ነጠል ጡባ፡ መሣሪያው ሲጀምር ኦ-ነጠሎችን አይያዝም፤ ችሎታው ከመጀመሪያ ግራት ጀምሮ በገጽ-ገጽ (per page) እስከ `sq_cap` ወሰን ይሻሻላል፣ ኦ-ነጠል አድራሻ በሙሉ ዘፈርቶት ህይወት-ጊዜ ደረጃዊ ይቆያል።
 - ኮድ ቁልፍ ዳግም-ጠቀም መከላከያ፡ ኦ-ነጠል ሲለቀቅ ኮድ ቁልፉ ይጨምራል፣ ሥራ በተቀረጸ በኋላ የዘጠበቀ ሙረት ምክንያቱም ኮድ ቁልፍ ስማይዛመድ ዘጠግ ሙረት ይቆጠራል፣ ዳግመ-ጠቀም ኦ-ነጠሉን አይተኛም።
-- ዜሮ-ግብዣ-ጥፋት ማስተነባከያ፡ ከመተኛት በፊት በአንድ ቅድ-ሚና (critical section) የማስተነባከያ ኮድ ቁልፍ እና የሙረት ቁጥር ይተረጎማሉ፤ ጥቂት ጠባብ `sevl`/`wfe` ይጠቀማል፣ ረጅም ጠባብ `wfi` ከነጠላ-ነጠላ መክፈቻ ጋር ይጠቀማል።
+- ዜሮ-ኪሳራ መቀስቀሻ፡ የመቀስቀሻ ኮድ እና የማጠናቀቂያ ቆጣሪ ወደ አንድ `AtomicU64` ተጨመቁ፣ በአንድ CAS ማሳወቂያን በመያዝ እና ትውልድን በማራመድ፤ ከመተኛት በፊት በተመሳሳይ ወሳኝ ክፍል ውስጥ ያረጋግጡ፣ አጭር ጊዜ መጠበቂያ በ `sevl`/`wfe`፣ ረጅም ጊዜ መጠበቂያ በ `wfi` እና በኮርዎች መካከል ባለ መቋረጥ።
 - ተገለጸ-ተገለጸ (orthogonal) ባህሪያት፡ `fs`፣ `net`፣ `watch`፣ `shm`፣ `proc`፣ `tty`፣ `signal` — እያንዳንዳቸው የራሳቸው ናቸው፤ በሥርዓታዊ ነገር ሁሉ ይዘጋሉ፣ ማንኛውንም ስብስብ ወደ `aarch64-unknown-none` እና `x86_64-unknown-none` መጻመር ይቻላል።
 - የሚሰኩ የዘርፍ ሁኮች፦ `BareBlkVolumeHook`፣ `BareShmHook`፣ `BareProcHook`፣ `BareConsoleHook`፣ `BareSignalHook` በ`BareDriver::set_*_hook` ይሰካሉ፤ ሁክ ሲጎድል ተዛማጁ ችሎታ `Unsupported` ይመልሳል፣ `cap()`ም በዚህ ምክንያት ያንን ችሎታ ያሰናክለዋል።
 - ህላት (handle) ባለታይ ምርጫ፡ መትከል ጠባብ እና ሳይግናል ጠባብ ህላቶች ባለታይ መለያ ይዘው ይቆያሉ፣ ለሌላ መሣሪያ ሲሰጡ `InvalidInput` ይመልሳሉ፣ ግልባጠ ኦ-ነጠሎችን በተሳሳብ አይንካሉ።
 - ከስታንዳርድ ላይብረሪ ጥገኝነት የለም፦ የአሽከርካሪው የውስጥ ስህተት አይነቶች በእጅ የተጻፈ `Display` ትግበራ ይኖራቸዋል እና ወደ `hio_trait::IoError` ይቀየራሉ፤ የመሳሪያው የመጀመሪያ ሁኔታ ኮድ ይጠበቃል፤ የዶሜይን ወንጭፎች በቀጥታ `IoResult` ይመለሳሉ፥ የህዝብ በይነገጹ የውስጥ የስህተት enum አያጋልጥም።
+
+## የባህሪ ቁጥጥር
+
+| የባህሪ ስም   | አብሮ የሚከፈት     | የተጨመሩ ችሎታዎች                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| ነባሪ ባዶ   | የለም           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` እና `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm`    | የለም           | `ShmDriver`、`BareShmRegion`、`BareShmHook` እና የማስተካከያ ቋሚዎች                    |
+| `proc`   | የለም           | `ProcSpawnDriver`、`BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+
+`hio_slab` የሚጨመረው እንደገና ጥቅም ላይ ሊውል የሚችል የስሎት ሰንጠረዥ በሚያስፈልግባቸው ቁርጥራጮች ውስጥ ብቻ ነው፤ `shm` እና `proc` ሙሉ በሙሉ በዶሜይን መንጠቆዎች ይሸፈናሉ፣ ይህን ጥገኝነት አያስገቡም።
 
 ## ፋይል አደራደረ
 
@@ -21,7 +36,7 @@
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | ሞዱል ማስፈጸሚያ (exports) እና የሁክ መተግበሪያ።                                                 |
 | `src/hook.rs`            | `BarePlatHook`፣ `BareDoneItem` እና ገጣፊ-ነጠላ `BareNullHook`።           |
-| `src/driver.rs`          | `BareDriver`፣ `BarePlatform`፣ `BareTopo`፣ `BareWake` እና ኦ-ነጠል ጡባ።        |
+| `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、የገላጭ ወረፋ እና በፍላጎት ላይ የሚያድግ የስሎት ሰንጠረዥ። |
 | `src/future.rs`          | ሙረትን ጠብቆ የሚጠበቅ ሥራ፡ ሁኔታ፣ ቋሚ-ርዝማይ ውጤት፣ መነቃቂ-ማስታወቂያ እና ግራት-ማስታወቂያ።                 |
 | `src/error.rs`           | ውስጣዊ ስህተት ምደባ እና ሙረት ሁኔታ ማስፈጸሚያ (decoding)።                                         |
 | `src/event_queue.rs`     | መትከል፣ ገበታ እና ኮንሶል የሚጋሩ የስዕል ማስጀመሪያ።                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`፡ ማጓጓዝ ዘፈርቶችን ወደ ግሁላ-ሚያዝ ማስገባት ማስጀመሪያ ያዛውራል፤ `submit_all` ሀሳት ሲሆን በእያንዳንዱ ውስጥ ከ 32 በታች ያዛውራል።
 - `drain_blk_submit_li` / `drain_net_submit_li`፡ በመሣሪያ ምደባ ዘፈርቶችን ይወስዳል፣ የተጻጠረ ቁጥር ይመልሳል።
 - `submit_wait`፡ ጀምሮ ያስገባል፣ ከዚያ ሁለቱንም ሙረት ወራያዎች ያፈሳል፤ ሙረት ሳይኖር በጊዜ-መፍጸማ ጥቂት ጠባብ ወይም `wfi` ይግባል፣ ከነጠላ-ነጠላ መክፈቻ ሲታጠፋ ዜሮ ይመልሳል።
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`፡ በጉዞ ላይ ያሉ ኦ-ነጠሎች፣ ዘጠግ ሙረቶች፣ ተሰብሳቢ ሙረቶች፣ ማጓጓዝ ዘፈርቶች እና ግሁላ-ሚያዝ ዘፈርቶች ቁጥር።
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`፡ በመንገድ ላይ ያሉ ስሎቶች፣ ያረጁ ማጠናቀቂያዎች፣ ከስረዛ በኋላ በማጠናቀቂያ የሚለቀቁ ወላጅ አልባዎች፣ ጊዜያዊ የተከማቹ ገላጮች እና ለመውሰድ የሚጠበቁ ገላጮች ቆጣሪዎች።
 - `local_wake`፡ ወደ ይህ ጠባብ የሚያመልክት `BareWake` ይመልሳል።
+- `BareQueue` የብሎክ መሳሪያዎችን እና የኔትወርክ ማስገቢያ ወረፋዎችን ይለያል፤ `slot_leak_cnt` ድራይቨር ሲፈርስ ገና ያልተመለሱ ስሎቶችን ያሳያል፣ ለቦርድ ደረጃ ምርመራ የመፍሰስ ሁኔታን ለማረጋገጥ።
 
 ### መዋቅር እና ቶፖሎጂ
 
 - `BarePlatform<H>` `Platform` ያሰራል፡ `probe_topo` ነጠላ-ነጠላ `BareTopo` ይመልሳል፣ `new_driver` `H::default()` በመጠቀም ጥብቅ ይገነባል፤ በሥሪያ-ጊዜ ፓራሜትሮች የሚፈልጉ ቦርዶች ቀጥታ `BareDriver::new_on` ይጠቀማሉ።
-- `BareTopo::with_core_cnt` ግልጽ-ስሜትሪክ ንጉስ-ነጠሎች ይገነባል፣ `with_cpu_li` ቦርዱ ባለብ ሥሪያ-ነጠላ ሰገድን ይቀበላል፤ `pin_current` ገና-ላሉ ነጠል ይመዘግባል፣ `pin_verify` ይረግጣል።
+- `BareTopo::new` (እና `Default`) ነጠላ ኮር ተመሳሳይ አወቃቀር የአፈጻጸም ቶፖሎጂ ይገነባል፣ `with_cpu_li` በቦርዱ የቀረበውን የፕሮሰሰሮች ሰንጠረዥ ይቀበላል፤ `pin_current` የአሁኑን ኮር ይመዘግባል፣ `pin_verify` መዝገቡን ያረጋግጣል።
 - `BareWake` `RemoteWake` ያሰራል፡ `wake` ማስተነባከያ ኮድ ቁልፍን ይጨምራል እና ነጠላ-ነጠላ መክፈቻ ያነቃል፣ `wake_from_core` ምንጩ ነጠል ባለታይ ነጠል ሲሆን `sev` ይጠቀማል።
 
 ### ፋይል ሲስተም
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - ጠባብ ህላት ሲጠፋ የራሱን ስዕሎችን እና ጠባቂዎችን ያጽዳል፣ በግልጽ `dir_watch_close` ሳይጠራም ቆሻሽ አይቀርም።
 - `dir_watch_next` ከዚህ ጠባብ ሁሉንም ስዕሎች በአንድ ጊዜ ይወስዳል፤ ሥራ ሲቀረጽ ጠባቂዎችን ብቻ ያጽዳል፣ ስዕሎችን አይቀራውም።
 - `dir_watch_close` ኢድ-ፖቴንት (idempotent) ነው፣ ከተዘጋ በኋላ ስዕሎች ይቆራጻሉ፣ ያለፈው ጠባብ `Closed` ይመልሳል።
-- `proc_wait_exit` እና `raw_fd_wait` በኔት-ሙረት ወራያ ይሄዳሉ፣ በቅድም-ክፍል መጨረሻ-ሁኔታን እና ዝግጁ ምልክትን ያስፈታሉ፤ ሲሆን `proc` በጭሽ የተነቃ እና ጥብቅ ተገናኝቷል፣ `proc_wait_exit` ጀምሮ `BareProcHook::wait_exit` ይጠይቃል፣ ጥብቁ `Unsupported` ሲመልስ ወደ ሙረት ወራያ ይመለሳል።
+- `proc_wait_exit` እና `raw_fd_wait` በኔትወርክ ማጠናቀቂያ ቀለበት ውስጥ ይሄዳሉ፣ የመውጫ ሁኔታን እና የዝግጁነት ባንዲራን ለየብቻ ይፈታሉ፤ የጥሬ ገላጭ አዳምጥ እጀታ `BareRawHandle` ነው። `proc` በተመሳሳይ ጊዜ ከነቃ እና መንጠቆ ከተገጠመ፣ `proc_wait_exit` መጀመሪያ `BareProcHook::wait_exit`ን ይጠይቃል፤ መንጠቆው `Unsupported` ሲመልስ ወደ ማጠናቀቂያ ቀለበት ይመለሳል።
 
 ### ዘርፋዊ ጥብቆች
 
-የዘርፍ ሁኮች ሁሉም በድራይቨሩ ውስጥ በ`&'static dyn` መልክ ይቀመጣሉ፣ በ`set_*_hook` ይሰካሉ። ያልተሰኩ ሁኮች ተዛማጁ ጥሪ `Unsupported` እንዲመልስ ያደርጋሉ፣ `IoDriver::cap()` ተዛማጁን ቢት ያጠፋል፤ `CAP` ቋሚው አሁንም የኮምፓይል ጊዜ ባህሪያትን ያንጸባርቃል።
+የዶሜይን መንጠቆዎች ሁሉም በድራይቨሩ ውስጥ በ `&'static dyn` መልክ ይቀመጣሉ፣ በ `set_*_hook` ይገጠማሉ። ያልተገጠመ መንጠቆ ተጓዳኝ ጥሪው `Unsupported` እንዲመልስ ያደርጋል፣ `IoDriver::cap()` ተጓዳኙን ቢት ያጸዳል፤ `CAP` ቋሚው አሁንም የማጠናቀሪያ ጊዜ ባህሪያትን ያንጸባርቃል። `BareNullHook` የፕላትፎርም መንጠቆዎች ሙሉ ባዶ አተገባበር ነው፣ ለሙከራ እና እስካሁን ሃርድዌር ላልተገናኘ የቦርድ ደረጃ ጅምር ያገለግላል።
 
 - `BareBlkVolumeHook` (`fs`/`watch`)፡ `read_dir_bulk` እና `volume_info` `FsBulkDirDriver` ያድሉ። `mount_list` ለመትከል ጠባብ መጀመሪያ-ምስል (initial snapshot) ይሰጣል። የገበታ መዝገቦች በቦርድ-ደረጃ ማንኛው-መነቃቂ ቮልዩም ደረጃ ቀጥታ ይፈጠራሉ፣ በላብ ዘፈርቶ አይሄዱም።
 - `MountWatchDriver` (`watch`)፡ `mount_watch_open` ጀምሮ ሲከፈተ ጥብቅ ከምስል ይሞላል፤ ቦርዱ በ `inject_mount_event` ቁል-ሞታታ ይገልጣል፣ መሣሪያው ምስልን ያዘጋጃል እና ጠባቂ ሥራ ያነቃል። ከአንድ ጠባብ 8 ስዕሎች በቆሻሽ ባለው ጊዜ ወደ አንድ `Overflow` ይጠቀሳሉ፣ ጠቀሚያው `mount_list` ዳግም መነበብ ይጠቃል። ህላት ባለታይ መለያ ይቆጥራል፣ ለሌላ መሣሪያ ሲሰጥ `InvalidInput` ይመልሳል።
-- `BareShmHook` (`shm`)፡ `shm_alloc` ከተከፋፈላ ፊዚካል ገጽ-ቁጥር ወደ ውጫዊ-ግልጽ-አድራሻ እና ፊዚካል ህላት ይመልሳል፤ መሣሪያው ማስገጃ እና ርዝመት ይረግጣል፣ `BareShmRegion` ሲጠፋ በ `shm_free` ክፍያን ይመልሳል። ሥርዓታዊ ማስገጃ 4 KiB፣ `shm_create_aligned` እስከ 16 KiB ይደግፋል፤ `shm_from_raw` በ `shm_adopt` ታቀሳቀሰ ቅርንጫፍን ይወሰዳል፣ በሥርዓታዊ `Unsupported` ይመልሳል።
+- `BareShmHook` (`shm`)፡ `shm_alloc` ከተያዘው የአካላዊ ገጽ ገንዳ ቀጥተኛ የካርታ መሠረት አድራሻ እና አካላዊ እጀታ ይመልሳል፤ ድራይቨሩ አሰላለፍን እና ርዝመትን ያረጋግጣል፣ `BareShmRegion` ሲፈርስ በ `shm_free` ኮታውን ይመልሳል። ነባሪ አሰላለፍ 4 KiB (`BARE_SHM_ALIGN`)፣ `shm_create_aligned` እስከ 16 KiB (`BARE_SHM_ALIGN_MAX`) ይደግፋል፤ `shm_from_raw` በ `shm_adopt` የተዛወረውን ክልል ይረከባል፣ ነባሪው `Unsupported` ይመልሳል።
 - `BareProcHook` (`proc`)፡ `spawn` pid እና ግሁላ-ፍሰት ፓይፕ-ህላቶችን ይመልሳል፣ `signal` `ProcSignal` ያስገባል፣ `wait_exit` `ProcExitStatus` ይገልጣል፤ `proc_wait_status` መጨረሻ-ሁኔታ ጥያቄ ያቀርባል።
-- `BareConsoleHook` (`tty`)፡ `info` `TtyInfo` ይመልሳል፣ `set_raw` ቅድመ-ሥሪያ-ሁኔታ ይመልሳል፤ `BareRawGuard` ሲጠፋ በትክክል ይህን ሁኔታ ይመልሳል፣ በአግጣሚ-ግጥም (nesting) ይቻላል። ቦርዱ በ `inject_tty_event` ቁልፍ-ግፊያ፣ ማቋረጫ-ቁልፍ ወይም ወገን-መጠን ቅይጣት ይገልጣል፣ `tty_next_event` ጠባቂ ሥራ ያነቃል።
+- `BareConsoleHook` (`tty`)፡ `info` `TtyInfo`ን ይመልሳል፣ `set_raw` ከመቀየሩ በፊት የነበረውን ጥሬ ሁኔታ ይመልሳል፤ `BareRawGuard` ሲፈርስ ያንን ሁኔታ በትክክል ይመልሳል፣ በአስተማማኝ ሁኔታ መክተት ይችላል። ቦርዱ በ `inject_tty_event` የቁልፍ ግፊት፣ የማቆሚያ ቁልፍ ወይም የመስኮት መጠን ለውጥን ያሳውቃል፣ `tty_next_event` የሚጠብቁ ተግባሮችን ይቀሰቅሳል፤ የአንድ ክስተት የላይኛው ገደብ `BARE_TTY_EVENT_MAX` ነው፣ የክስተት አይነት `BareTtyEvent` / `BareTtyEventKind` ነው።
 - `BareSignalHook` (`signal`)፡ ኢንተረፕት-አሰራር (handler) አቶሚክ ብዘ-ማስገባትን ብቻ ያጭዋል፣ `take_pending` በጠባብ ነጠል ያፈሳል፤ መሣሪያው እያንዳንዱን ሳይግናል ወደ ጠየቀው ጠባብ ይቆጥራል እና ሥራ ያነቃል፣ ተደጋጋሚ ሳይግናሎች ይጣመራሉ። `inject_signal`/`inject_signal_set` ለጠባብ ጫማ ቀጥታ ማስገባት ይሰጣሉ። ጠባብ ህላት ተመሳሳይ ባለታይ ምርጫ ያደርጋል፣ ውጫዊ ህላት `InvalidInput` ይመልሳል።
 
 ## ዘፈርቶ ABI

@@ -9,11 +9,26 @@ Gonilniki so odvisni le od `core` in `alloc` in se lahko neposredno preprevodejo
 - Dva oddajna obroča in dva obroča dokončanja: zahtevke za blokovske naprave in omrežje se odlagata ločeno, koda na ravni plošče po vrstah vzame deskriptorje, na strani prekinitve pa se dokončanja vpišejo po ključu vrstice.
 - Samorastoča tabela vrst: ob zagonu gonilnika vrstice niso praznane vnaprej, kapaciteta pa raste po straneh ob prvem zapisu do zgornje meje `sq_cap`, naslovi vrst pa ostanejo stabilni v celotnem življenjskem ciklu deskriptorja.
 - Generacijska zaščita pred ponovno uporabo: ob sprostitvi vrstice se poveča generacija, zamudno dokončanje po preklicu naloge se zaradi neujemanja generacije obravnava kot zastalo dokončanje in ne zadene ponovno uporabljene vrstice.
-- Brez izgube budjenja: pred spanjem se v isti kritični coni preveri generacija budjenja in števec dokončanj, kratko čakanje uporablja `sevl`/`wfe`, dolgo čakanje pa `wfi` skupaj z medjedrsko prekinitvijo.
+- Prebujenje brez izgub: oznaka prebujenja in število zaključkov sta stisnjeni v en `AtomicU64`, tako da en sam CAS prevzame obvestilo in napreduje generacijo; pred spanjem se v istem kritičnem razdelku preveri, kratko čakanje uporablja `sevl`/`wfe`, dolgo čakanje pa `wfi` skupaj s prekinkalcem med predelovalniki.
 - Pravokotne lastnosti: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` so vse neodvisne; privzeto so vse izklopljene, poljubne kombinacije pa se lahko preprevodejo za `aarch64-unknown-none` in `x86_64-unknown-none`.
 - Vtični kavlji domene: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` se pripnejo prek `BareDriver::set_*_hook`; ob manjkajočem kavlju ustrezna zmožnost vrne `Unsupported`, `cap()` pa s tem izklopi tudi to zmožnost.
 - Preverjanje pripadnosti roča: roči za spremljanje namestitve in signalov nosijo identifikator lastnika, ob predaji drugemu gonilniku vrnejo `InvalidInput`, zato ne morejo zmotno delovati na tuji vrstici.
 - Brez odvisnosti od standardne knjižnice: notranje napake gonilnika so ročno implementirane prek `Display` in pretvorjene v `hio_trait::IoError`, ohranijo pa izvorne statusne kode naprave; domenske kljuke neposredno vrnejo `IoResult`, javni vmesniki pa ne razkrijejo notranjih naštevnih tipov napak.
+
+## Vrata lastnosti
+
+| Ime lastnosti   | Soomogoči     | Dodane zmogljivosti                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Privzeto prazno   | Brez           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` in `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Brez           | `ShmDriver`, `BareShmRegion`, `BareShmHook` in konstante poravnave                    |
+| `proc`   | Brez           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab` se uvaja le v rezinah, ki zahtevajo recikabilno tabelo slotov; `shm` in `proc` sta v celoti obremenjena s področnimi koplci, zato se ta odvisnost ne uvaja.
 
 ## Razporeditev datotek
 
@@ -21,7 +36,7 @@ Gonilniki so odvisni le od `core` in `alloc` in se lahko neposredno preprevodejo
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Izvoz modull in javni vmesik.                                       |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` in prenosljiva `BareNullHook`.       |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` in tabela vrst.|
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, vrste deskriptorjev in tabela slotov, ki raste po potrebi. |
 | `src/future.rs`          | Operativna naloga za čakanje dokončanja: stanje, rezultat določene dolžine, berljivo in pisno polnilo. |
 | `src/error.rs`           | Razvrščanje notranjih napak in dekodiranje stanj dokončanja.        |
 | `src/event_queue.rs`     | Skupna vrsta dogodkov za namestitev, imenike in konzolo.            |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: prenese začasne deskriptorje v dostopno oddajno vrsto; ko `submit_all` je napačno, se naenkrat prenese največ 32 postavk.
 - `drain_blk_submit_li` / `drain_net_submit_li`: po kategoriji naprave vzame deskriptorje, vrne število zapisanih postavk.
 - `submit_wait`: najprej odda, nato izprazni dva obroča dokončanja; ob odsotnosti dokončanja po zamudi vstopi v kratko čakanje ali `wfi`, ob medjedrski prekinitvi vrne nič.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: števcilke za aktivne vrstice, zastala dokončanja, pobrana dokončanja, začasne deskriptorje in čakane deskriptorje.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: števec aktivnih slotov, zastarelih zaključkov, sirot, ki se po preklicu sproščajo prek zaključka, začasno shranjenih deskriptorjev in deskriptorjev na prevzem.
 - `local_wake`: vrne `BareWake`, ki kaže na to ciklično zanko.
+- `BareQueue` ločuje vrsto za oddajo blokovih naprav in mrežno vrsto za oddajo; `slot_leak_cnt` poroča o slotih, ki ob razgradnji gonilnika še niso vračeni, za preverjanje uhajanja na plošči.
 
 ### Platforma in topologija
 
 - `BarePlatform<H>` implementira `Platform`: `probe_topo` vrne enojedro `BareTopo`, `new_driver` s pomočjo `H::default()` sestavi kljuko; plošče, ki potrebujejo parametre ob delovanju, uporabijo neposredno `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` zgradi izomorne jedrske zmogljivosti, `with_cpu_li` sprejme seznam predpomniških procesorjev, ki ga prinaša plošča; `pin_current` zabeleži trenutno jedro, `pin_verify` pa preveri zapis.
+- `BareTopo::new` (in `Default`) zgradi enojedrno homogeno zmogljivostno topologijo, `with_cpu_li` sprejme tabelo predelovalnikov, ki jo prinaša plošča; `pin_current` posname trenutno jedro, `pin_verify` preveri zapis.
 - `BareWake` implementira `RemoteWake`: `wake` poveča generacijo budjenja in izpusti medjedrsko prekinitev, `wake_from_core` pa v primeru, da izvirno jedro ustreza lastniškemu jedru, uporabi `sev`.
 
 ### Datotečni sistem
@@ -140,17 +156,17 @@ Ob vklopu `watch` se implementira `WatchDriver`.
 - Ob uničenju ročaja za spremljanje se počistijo lastni dogodki in čakači, tudi brez izrecnega `dir_watch_close` ni ostankov.
 - `dir_watch_next` naenkrat prevzame vse dogodke tega spremljanja; ob preklicu naloge se očistijo le čakači, dogodki pa ne ostanejo.
 - `dir_watch_close` je idempotenten, dogodki po zaprtju se zavržejo, nadaljnja čakanja pa vrnejo `Closed`.
-- `proc_wait_exit` in `raw_fd_wait` potujeta skozi omrežni obroč dokončanja, razločita stanje zaključka oziroma zastavico pripravljenosti; če je obenem vklopljen `proc` in priključena kljuka, `proc_wait_exit` najprej vpraša `BareProcHook::wait_exit`, če kljuka vrne `Unsupported`, pa se umakne v obroč dokončanja.
+- `proc_wait_exit` in `raw_fd_wait` potujeta prek mrežnega zaključnega prstana in ločeno dekodirata izhodno stanje ter pripravljenostno zastavico; ročne ročice deskriptorjev za opazovanje so `BareRawHandle`. Če je hkrati omogočena funkcija `proc` in so pritrjeni koplci, `proc_wait_exit` najprej vpraša `BareProcHook::wait_exit`; če koplč vrne `Unsupported`, se povrne na zaključni prstan.
 
 ### Področne kljuge
 
-Kavlji domene so shranjeni v gonilniku v obliki `&'static dyn` in se pripnejo z `set_*_hook`. Nepripnjeni kavlji povzročijo, da ustrezni klic vrne `Unsupported`, `IoDriver::cap()` pa počisti ustrezni bit; konstanta `CAP` še vedno odraža značilnosti v času prevajanja.
+Vsi področni koplci so v gonilniku shranjeni v obliki `&'static dyn` in pritrjeni s `set_*_hook`. Netriti koplči povzročijo, da ustreznih klicev vrne `Unsupported`; `IoDriver::cap()` izklopi ustrezen bit; konstanta `CAP` še vedno odraža zgradbeno funkcijo. `BareNullHook` je popolnoma prazna izvedba koplca plošče, namenjena testiranju in zagonom plošče, ki še niso priklopljeni na strojno opremo.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` in `volume_info` podpirata `FsBulkDirDriver`; `mount_list` zagotovi začetno kopijo za spremljanje namestitve. Vnosi imenika nastanejo neposredno v ploščni samo za branje plasti volumnov, ne skozi blokovske deskriptorje.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ob prvem odpiranju s kljuko zaseje kopijo; plošča s `inject_mount_event` prijavi tople vtačanja/odstranjevanja, gonilnik posodobi kopijo in zbudi čakajoče naloge. Če se pri enem spremljanju kopiči več kot 8, se zgrbnijo v en `Overflow`, klicatelj pa naj ponovno prebere `mount_list`. Ročaj nosi identifikator lastnika, ob predaji drugemu gonilniku vrne `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` iz praznega sklada fizičnih strani vrne osnovo neposrednega preslikavanja in fizični ročaj; gonilnik preveri poravnavo in dolžino, `BareShmRegion` pa ob uničenju s `shm_free` vrne kontingent. Privzeta poravnava je 4 KiB, `shm_create_aligned` podpira do 16 KiB; `shm_from_raw` s `shm_adopt` prevzame že predano območje, privzeto vrne `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` iz pridržanega skladišča fizikalnih strani vrne neposredno preslikano osnovo in fizikalno ročico; gonilnik preveri poravnavo in dolžino, `BareShmRegion` ob razgradnji prek `shm_free` vrne kvoto. Privzeta poravnavo znaša 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` podpira do 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` prek `shm_adopt` prevzame že preneseno območje, privzeto vrne `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` vrne pid in ročaje cevi standardnih pretokov, `signal` dostavi `ProcSignal`, `wait_exit` poroča `ProcExitStatus`; `proc_wait_status` izpostavi vpis o stanju zaključka.
-- `BareConsoleHook` (`tty`): `info` vrne `TtyInfo`, `set_raw` vrne nespremenjeno stanje pred preklopom; `BareRawGuard` ob uničenju natančno obnovi to stanje, varno se lahko zlagajo. Plošča s `inject_tty_event` prijavi pritisk tipke, prekinitveno tipko ali spremembo velikosti okna, `tty_next_event` pa zbudi čakajočo nalogo.
+- `BareConsoleHook` (`tty`): `info` vrne `TtyInfo`, `set_raw` vrne prejšnje surovo stanje pred stikalo; `BareRawGuard` ob razgradnji natančno obnovi to stanje in se varno gnezdi. Plošča z `inject_tty_event` poroča o pritisku tipke, prekinilni tipki ali spremembi velikosti okna, `tty_next_event` zbudi čakajoča opravila; meja posameznega dogodka je `BARE_TTY_EVENT_MAX`, vrste dogodkov pa so `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): postopek za prekinitev samo postavi bite atomarne bitmapi, `take_pending` na jedru zanke izprazni; gonilnik vsak signal zabeleži na spremljanju, ki ga je zahtevalo, in zbudi nalogo, ponavljanja pa se združijo. `inject_signal`/`inject_signal_set` omogočata ciklični niti neposredno dostavo. Ročaji za spremljanje prav tako preverjajo lastništvo, tuji ročaji vrnejo `InvalidInput`.
 
 ## ABI deskriptorja

@@ -9,11 +9,26 @@ Driva hutegemea `core` na `alloc` tu, inaweza kukusanywa moja kwa moja kwenye `t
 - Mizunguko miwili ya uwasilishaji na mizunguko miwili ya kukamilika: maombi ya kifaa cha sehemu na ya mtandao yanaorodheshwa tofauti, kodi ya kianga cha borodi inatambaa desriptori kulingana na urati, upande wa kushushisho anandika kukamilika kulingana na kiurano cha slot.
 - Kupanuka kwa ujazo wa slot kama inavyohitajika: driva inapoanza haijabaki slot, uwezo huongezeka ukurasa kwa ukurasa tangu kuandika kwanza hadi juu ya `sq_cap`, mawezio ya slot hubaki thabiti wakati wote wa maisha ya desriptori.
 - Namba ya kuzuia marejeesho: slot inapopachikwa, namba huongezeka, baada ya jukumu kulimwa, kukamilika lililotekelwa linahesabiwa kama la kale kwa sababu namba haijafiki, halijali slot iliyorejeshwa tena.
-- Kuseka lisilo na upotevu: kabla ya kulala, ndani ya eneo moja la msingi linathibitisha namba ya kuseka na hesabu ya kukamilika, subiri fupi hutumia `sevl`/`wfe`, subiri ndefu hutumia `wfi` na kushushisho kati ya viungo.
+- Uamsho bila upotevu: kodi ya uamsho na hesabu ya ukamilishaji hupachikwa ndani ya `AtomicU64` moja, kwa CAS moja kudai arifa na kuendeleza kizazi; kabla ya kulala huthibitishwa katika eneo hilo hilo muhimu, kusubiri kwa muda mfupi hutumia `sevl`/`wfe`, kusubiri kwa muda mrefu hutumia `wfi` pamoja na usumbufu baina ya viini.
 - Sifa huru: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` zote ni huru; kwa chaguo-msingi zote zimezimwa, zinaweza kuchanganywa kwa njia yoyote na kukusanywa kwenye `aarch64-unknown-none` na `x86_64-unknown-none`.
 - Vifunguo vya eneo vinavyoweza kupandwa na kutolewa: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` huunganishwa kupitia `BareDriver::set_*_hook`; kama kifunguo kipo kutokwepo, uwezo mwingiliano urudisha `Unsupported`, na `cap()` pia itazima uwezo huo.
 - Uthibitisho wa haki ya handle: handles za usikilizi wa kuunganisha na usikilizi wa ishara zina kiambulishi cha haki, zinapowekwa kwa driva nyingine hujibu `InvalidInput`, hazijali slot isiyohusishwa.
 - Bila kutegemea kitovu cha kawaida: makosa ya ndani ya driver yana `Display` iliyoandikwa kwa mkono na kuitabisha kuwa `hio_trait::IoError`, ikibaki namba asili ya hali ya kifaa; kofu za eneo hurejesha `IoResult` moja kwa moja, kiolesura cha umma hakishiri orodha ya makosa ya ndani.
+
+## Lango la vipengele
+
+| Jina la kipengele   | Huwashwa pamoja     | Uwezo mpya                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Tupu kwa chaguo-msingi   | Hakuna           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` na `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm`    | Hakuna           | `ShmDriver`、`BareShmRegion`、`BareShmHook` na thabiti za uoanishaji                    |
+| `proc`   | Hakuna           | `ProcSpawnDriver`、`BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+
+`hio_slab` huletwa tu katika vipande vinavyohitaji jedwali la sloti linaloweza kurejeshwa; `shm` na `proc` hubebwa kabisa na ndoano za kikoa, na haziingizi utegemezi huo.
 
 ## Mpangilio wa faili
 
@@ -21,7 +36,7 @@ Driva hutegemea `core` na `alloc` tu, inaweza kukusanywa moja kwa moja kwenye `t
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Utoaji wa moduli na kimu cha kiungo cha nje.                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` na `BareNullHook` inayoweza kusafirishwa.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` na jedwali la slot.        |
+| `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、foleni za vifafanuzi na jedwali la sloti linalokua kwa mahitaji. |
 | `src/future.rs`          | Majukumu ya operesheni ya kushikilia kukamilika: hali, matokeo ya ukubwa uliosawazishwa, bufaa ya kusoma na bufaa ya kuandika.                 |
 | `src/error.rs`           | Ufanyikishaji wa makosa ya ndani na ufunguo wa hali ya kukamilika.                                         |
 | `src/event_queue.rs`     | Urati wa matukio shirikishi wa kuunganisha, directory na konsole.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: kuhamisha desriptori zilizobaki kwenye urati wa uwasilishaji usiokamilika; chuki `submit_all` ni ya uongo, kila mara hushambaa 32 hadi.
 - `drain_blk_submit_li` / `drain_net_submit_li`: kulingana na aina ya kifaa, kufuta desriptori, kurudi idadi ya kurasa zilizowekwa.
 - `submit_wait`: kwanza tumia, kisha ufute mizunguko miwili ya kukamilika; chuki kukamilika, kwa muda umeisha inaingia subiri fupi au `wfi`, ikijiriwa na kushushisho kati ya viungo hurudi sifuri.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: hesabu ya slot zinazofanya, kukamilika la kale, kukamilika lililosamuliwa, desriptori zilizobaki na desriptori zinazotakiwa.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: hesabu za sloti zinazoshughulikiwa, ukamilishaji wa kizamani, yatima walioachiliwa na ukamilishaji baada ya kughairiwa, vifafanuzi vilivyohifadhiwa kwa muda na vifafanuzi vinavyosubiri kuchukuliwa.
 - `local_wake`: kurudi `BareWake` inayoelekea mzunguko huu.
+- `BareQueue` hutofautisha foleni za uwasilishaji za vifaa vya block na za mtandao; `slot_leak_cnt` huripoti sloti ambazo hazijarejeshwa wakati kiendeshi kinaharibiwa, kwa ajili ya majaribio ya ngazi ya bodi kuthibitisha uvujaji.
 
 ### Jukwaa na topolojia
 
 - `BarePlatform<H>` hufanya `Platform`: `probe_topo` hurudi kiungo kimoja cha `BareTopo`, `new_driver` hutumia `H::default()` kufunga kifunga; borodi inayohitaji vigezo vya wakati wa kufanya kazi inatumia `BareDriver::new_on` moja kwa moja.
-- `BareTopo::with_core_cnt` hutengeneza viungo vya nguvu vilivyo sawa, `with_cpu_li` hushikilia jedwali la vichujio chenye borodi yake; `pin_current` inarekodi kiungo cha sasa, `pin_verify` inathibitisha rekodi.
+- `BareTopo::new` (na `Default`) huunda topolojia ya utendaji ya kiini kimoja cha aina moja, `with_cpu_li` hupokea jedwali la wasindikaji lililojengwa ndani ya bodi; `pin_current` hurekodi kiini cha sasa, `pin_verify` huthibitisha rekodi.
 - `BareWake` hufanya `RemoteWake`: `wake` inongeza namba ya kuseka na kuseka kushushisho kati ya viungo, `wake_from_core` kiungo cha chanzo ikiwa ni kiungo chenye haki hupata `sev`.
 
 ### Mfumo wa faili
@@ -140,17 +156,17 @@ Kwa `watch` kuwa imeanzishwa, hufanya `WatchDriver`.
 - Kamata wa handle ya usikilizi hutoa tukio lake na waonjeshi wake, bila `dir_watch_close` ya kawaida hakuna kiyoyozi.
 - `dir_watch_next` huchukua tukio la usikilizi husika zote kwa mchanganyiko mmoja; jukumu likiulimwa linalima tu waonjeshi, halibaki tukio.
 - `dir_watch_close` ni idempotent, matukio baada ya kufunga hupotezwa, kutegemea baadaye hurudi `Closed`.
-- `proc_wait_exit` na `raw_fd_wait` hufanya kazi kwa mzunguko wa kukamilika wa mtandao, kufungua hali ya mwisho na alama ya kuthibisha; chuki `proc` pia imeanzishwa na kifunga kimeingizwa, `proc_wait_exit` kwanza hunukuta `BareProcHook::wait_exit`, kifunga kirudi `Unsupported` hurejea kwenye mzunguko wa kukamilika.
+- `proc_wait_exit` na `raw_fd_wait` hupitia mzunguko wa ukamilishaji wa mtandao, na hutafsiri kwa mtiririko hali ya kuondoka na bendera ya utayari; kishikio cha ufuatiliaji cha kifafanuzi ghafi ni `BareRawHandle`. Iwapo `proc` imewashwa kwa wakati mmoja na ndoano imepachikwa, `proc_wait_exit` huuliza kwanza `BareProcHook::wait_exit`; ndoano inaporejesha `Unsupported`, hurudi kwenye mzunguko wa ukamilishaji.
 
 ### Vifunga vya maeneo
 
-Vifunguo vyote vya eneo huhifadhiwa ndani ya driver kwa umbo la `&'static dyn`, na huunganishwa kwa `set_*_hook`. Kifunguo kisingeshikili kitasababisha wito mwingiliano kurudisha `Unsupported`; `IoDriver::cap()` itaondoa biti inayolingana; konstanti za `CAP` bado zinaonyesha sifa za muda wa kutafsiri.
+Ndoano za kikoa zote huhifadhiwa ndani ya kiendeshi kwa umbo la `&'static dyn`, na hupachikwa kwa `set_*_hook`. Ndoano ambazo hazijapachikwa hufanya mwito unaohusika urejeshe `Unsupported`, na `IoDriver::cap()` hufuta biti inayohusika; thabiti ya `CAP` bado huakisi vipengele vya wakati wa uandishi. `BareNullHook` ni utekelezaji mtupu kabisa wa ndoano ya jukwaa, kwa ajili ya majaribio na uanzishaji wa ngazi ya bodi ambao bado haujaunganishwa na maunzi.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` na `volume_info` hushikilia `FsBulkDirDriver`; `mount_list` hutoa picha ya awali kwa usikilizi wa kuunganisha. Rekodi za directory huandaliwa moja kwa moja na tabaka la borodi la kupumzika la volume, haitumii desriptori za sehemu.
 - `MountWatchDriver` (`watch`): `mount_watch_open` mara ya kwanza inapoifungua hutumia kifunga kufunga picha; borodi hureport hot-plug kwa `inject_mount_event`, driva huondoa picha na kuseka majukumu ya kusubiri. Usikilizi mmoja ukibaki zaidi ya matukio 8 hufungwa kwa tukio moja la `Overflow`, mteja anapaswa kusoma `mount_list` upya. Handle inabeba kiambulishi cha haki, inapowekwa kwa driva nyingine hurudi `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` inarudi msingi wa direct mapping na handle ya kijeraha kutoka kwenye tabaka la kurasa za kijeraha zilizohifadhiwa; driva inathibitisha usawazishaji na urefu, `BareShmRegion` inapozimwa inarudi upanga kupitia `shm_free`. Usawazishaji wa chaguo-msingi ni 4 KiB, `shm_create_aligned` inaruhusu hadi 16 KiB; `shm_from_raw` huchukua eneo lililohamishiwa kupitia `shm_adopt`, kwa chaguo-msingi hurudi `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` hurudisha anwani ya msingi ya ramani ya moja kwa moja na kishikio cha kimwili kutoka kwenye dimbwi la kurasa za kimwili lililohifadhiwa; kiendeshi huthibitisha uoanishaji na urefu, na wakati `BareShmRegion` inaharibiwa, hurejesha mgao kupitia `shm_free`. Uoanishaji chaguo-msingi ni 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` inaunga mkono hadi 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` huchukua eneo lililohamishwa kupitia `shm_adopt`, na kwa chaguo-msingi hurudisha `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` hurudi pid na handles za pipe za mtiririko wa msingi, `signal` husafirisha `ProcSignal`, `wait_exit` hujibu `ProcExitStatus`; `proc_wait_status` hufunua uhandishi wa hali ya mwisho.
-- `BareConsoleHook` (`tty`): `info` hurudi `TtyInfo`, `set_raw` hurudi hali ya msingi ya kabla ya kubadilisha; `BareRawGuard` inapozimwa hurejesha hali hiyo kwa usahihi, inaweza kufungwa kwa mstari. Borodi hureport vitufe, vitufe vya kumaliza au mabadiliko ya ukubwa wa dirishwa kwa `inject_tty_event`, `tty_next_event` inaseka majukumu ya kusubiri.
+- `BareConsoleHook` (`tty`): `info` hurudisha `TtyInfo`, `set_raw` hurudisha hali ghafi kabla ya kubadilishwa; `BareRawGuard` inapoharibiwa hurejesha hali hiyo kwa usahihi, na inaweza kuwekwa ndani kwa usalama. Bodi hutumia `inject_tty_event` kuripoti vitufe vilivyobonyezwa, kitufe cha kusitisha, au mabadiliko ya ukubwa wa dirisha, na `tty_next_event` huamsha kazi zinazosubiri; kikomo cha tukio moja ni `BARE_TTY_EVENT_MAX`, na aina za tukio ni `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): mpanga wa kushushisho huzalisha tu alama kwenye bit-map ya atomiki, `take_pending` inafuta kwenye kiungo cha mzunguko; driva husimamisha kila ishara kwenye usikilizi uliouliza na kuseka jukumu, ishara ya mara nyingi huunganishwa. `inject_signal`/`inject_signal_set` hutumika kwa kifito cha mzunguko kusafirisha moja kwa moja. Handle za usikilizi pia zinalinda haki, handles za nje hurudi `InvalidInput`.
 
 ## ABI ya desriptori

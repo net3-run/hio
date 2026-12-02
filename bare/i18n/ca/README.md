@@ -9,11 +9,26 @@ El motor depèn només de `core` i `alloc`, i es pot compilar directament amb `t
 - Dos anells d'enviament i dos anells de finalització: les sol·licituds de dispositius de bloc i de xarxa s'encuaen per separat; el codi de placa recull els descriptors de la cua i el costat d'interrupció reomple les finalitzacions segons la clau de ranura.
 - Crecement sota demanda de la taula de ranures: en arrencar el motor no es reserven ranures; la capacitat creix per pàgines en la primera escriptura fins al límit de `sq_cap`, i l'adreça de la ranura es manté estable durant tot el cicle de vida del descriptor.
 - Prevenció de reutilització mitjançant codi de generació: en alliberar una ranura, el codi de generació s'incrementa; les finalitzacions tardanes després de cancel·lar una tasca, que no coincideixen amb el codi, es compten com a finalitzacions obsoletes i no afecten les ranures reutilitzades.
-- Despertar sense pèrdues: abans de quedar en repòs, dins de la mateixa regió crítica es validen el codi de despertar i el comptador de finalitzacions; les esperes curtes utilitzen `sevl`/`wfe` i les esperes llargues utilitzen `wfi` més una interrupció inter-nucli.
+- Despertar sense pèrdues: el codi de despertar i el comptador de complecions s'empaqueten en un `AtomicU64`, i amb un únic CAS es reclama la notificació i s'avança la generació; abans de dormir es valida dins de la mateixa secció crítica, les esperes curtes fan servir `sevl`/`wfe` i les esperes llargues fan servir `wfi` més una interrupció entre nuclis.
 - Característiques ortogonals: `fs`, `net`, `watch`, `shm`, `proc`, `tty` i `signal` són independents entre si; per defecte totes estan desactivades i es poden combinar lliurement per compilar per a `aarch64-unknown-none` i `x86_64-unknown-none`.
 - Ganxos de domini endollables: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook` i `BareSignalHook` es munten mitjançant `BareDriver::set_*_hook`; si falta un ganxo, la capacitat corresponent retorna `Unsupported` i `cap()` també desactivarà aquesta capacitat com a conseqüència.
 - Validació de propietat dels tirants: els tirants d'observació de muntatge i d'observació de senyals porten un identificador de propietari; si se'ls passa a un altre motor, es retorna `InvalidInput` per evitar operacions errònies sobre ranures no relacionades.
 - Sense dependència de la biblioteca estàndard: els errors interns del controlador implementen manualment `Display` i es converteixen a `hio_trait::IoError`, preservant el codi d'estat brut del dispositiu; els ganxos de domini tornen directament un `IoResult` i les interfícies públiques no exposeixen l'enumeració d'errors interna.
+
+## Portes de característiques
+
+| Nom de la característica | S'habilita amb | Capacitats afegides |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Buit per defecte | Cap | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` i `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Cap | `ShmDriver`, `BareShmRegion`, `BareShmHook` i constants d'alineació |
+| `proc` | Cap | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` només s'introdueix en les slices que necessiten taules de slots reciclables; `shm` i `proc` es basen completament en hooks de domini i no arrosseguen aquesta dependència.
 
 ## Estructura de fitxers
 
@@ -21,7 +36,7 @@ El motor depèn només de `core` i `alloc`, i es pot compilar directament amb `t
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Exportació de mòduls i interfície pública.                          |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` i la portàvel `BareNullHook`.       |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` i la taula de ranures. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, cua de descriptors i taula de slots que creix sota demanda. |
 | `src/future.rs`          | Tasques operatives en espera de finalització: estat, resultat de longitud fixa, búfer de lectura i búfer d'escriptura. |
 | `src/error.rs`           | Classificació d'errors interns i decodificació de l'estat de finalització. |
 | `src/event_queue.rs`     | Cua d'esdeveniments compartida per a muntatges, directoris i consola. |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: mou els descriptors en espera a la cua d'enviament accessible; quan `submit_all` és fals, es mouen com a màxim 32 per vegada.
 - `drain_blk_submit_li` / `drain_net_submit_li`: extreu els descriptors segons la categoria de dispositiu i retorna el nombre de descriptors escrits.
 - `submit_wait`: primer envia i després buida els dos anells de finalització; si no hi ha finalitzacions, entra en espera curta o `wfi` segons la caducitat; si es desperta per una interrupció inter-nucli, retorna zero.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: comptadors de ranures en curs, finalitzacions obsoletes, finalitzacions recollides, descriptors en espera i descriptors per recollir.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: recomptes de slots en vol, complecions obsoletes, orfes alliberats per complecions després d'una cancel·lació, descriptors emmagatzemats temporalment i descriptors pendents de recollir.
 - `local_wake`: retorna un `BareWake` que apunta al bucle actual.
+- `BareQueue` distingeix les cues de tramesa de dispositius de blocs i de xarxa; `slot_leak_cnt` informa dels slots que encara no s'han retornat en destruir-se el controlador, perquè les proves a nivell de placa puguin verificar fuites.
 
 ### Plataforma i topologia
 
 - `BarePlatform<H>` implementa `Platform`: `probe_topo` retorna un `BareTopo` de nucli únic i `new_driver` construeix la ganxa amb `H::default()`; les plaques que necessiten paràmetres en temps d'execució utilitzen directament `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` construeix nuclis de rendiment isomorfs; `with_cpu_li` accepta la taula de processadors de la placa; `pin_current` registra el nucli actual i `pin_verify` valida el registre.
+- `BareTopo::new` (i `Default`) construeix una topologia de rendiment homogènia d'un sol nucli; `with_cpu_li` accepta la taula de processadors pròpia de la placa; `pin_current` registra el nucli actual i `pin_verify` en comprova el registre.
 - `BareWake` implementa `RemoteWake`: `wake` incrementa el codi de despertar i dispara una interrupció inter-nucli; `wake_from_core`, quan el nucli d'origen és el nucli propietari, utilitza `sev`.
 
 ### Sistema de fitxers
@@ -140,17 +156,17 @@ Activant `watch`, s'implementa `WatchDriver`.
 - En desestructurar el tirant d'observació, es neteja els propis esdeveniments i expectants; fins i tot sense cridar explícitament `dir_watch_close`, no queden residus.
 - `dir_watch_next` recull tots els esdeveniments d'aquesta observació en una sola crida; en cancel·lar la tasca només es netegen els expectants, sense deixar esdeveniments pendents.
 - `dir_watch_close` és idempotent; els esdeveniments generats després del tancament es descarten i les esperes posteriors retornen `Closed`.
-- `proc_wait_exit` i `raw_fd_wait` transiten per l'anell de finalització de xarxa i decodifiquen respectivament l'estat de finalització i el marcador de disponibilitat; si `proc` està activat i hi ha una ganxa muntada, `proc_wait_exit` consulta primer `BareProcHook::wait_exit` i, si la ganxa retorna `Unsupported`, torna a recórrer l'anell de finalització.
+- `proc_wait_exit` i `raw_fd_wait` passen per l'anell de complecions de xarxa i descodifiquen, respectivament, l'estat de sortida i l'indicador de disponibilitat; el handle de supervisió de descriptors raw és `BareRawHandle`. Si `proc` està habilitat i s'hi ha instal·lat un hook, `proc_wait_exit` pregunta primer a `BareProcHook::wait_exit`; si el hook retorna `Unsupported`, es retrocedeix a l'anell de complecions.
 
 ### Ganxes de domini
 
-Els ganxos de domini es desen tots dins del controlador en forma de `&'static dyn` i es munten amb `set_*_hook`. Els ganxos no muntats fan que la crida corresponent retorni `Unsupported`; `IoDriver::cap()` n'esborra el bit corresponent, mentre que la constant `CAP` continua reflectint les característiques en temps de compilació.
+Els hooks de domini es desen dins del controlador com a `&'static dyn` i es munten amb `set_*_hook`. Els hooks no muntats fan que la crida corresponent retorni `Unsupported`, i `IoDriver::cap()` esborra el bit corresponent; la constant `CAP` continua reflectint les característiques de compilació. `BareNullHook` és la implementació completament buida dels hooks de plataforma, per a proves i per a l'arrencada de plaques que encara no tenen maquinari connectat.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` i `volume_info` donen suport a `FsBulkDirDriver`; `mount_list` proporciona una instantània inicial per a l'observació de muntatge. Els registres de directori es generen directament per la capa de volum només lectura de la placa, sense passar pels descriptors de bloc.
 - `MountWatchDriver` (`watch`): la primera vegada que s'obre `mount_watch_open`, s'embriga una instantània mitjançant la ganxa; la placa notifica insercions/eliminacions en calent amb `inject_mount_event` i el motor actualitza la instantània i desperta les tasques en espera. Quan una observació acumula més de 8 esdeveniments, es redueixen a una sola `Overflow` i el crident ha de rellegir `mount_list`. El tirant porta un identificador de propietari i, si es passa a un altre motor, es retorna `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` retorna l'adreça base de mapeig directe i un tirant físic a partir del pool de pàgines físiques reservades; el motor valida l'aliniament i la longitud, i en desestructurar `BareShmRegion` es lliura la quota mitjançant `shm_free`. L'aliniament per defecte és de 4 KiB i `shm_create_aligned` admet fins a 16 KiB; `shm_from_raw` adopta una regió ja transferida mitjançant `shm_adopt` i, per defecte, retorna `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` retorna l'adreça base de mapatge directe i el handle físic des d'un pool de pàgines físiques reservades; el controlador valida l'alineació i la longitud, i `BareShmRegion` retorna la quota mitjançant `shm_free` en destruir-se. L'alineació per defecte és de 4 KiB (`BARE_SHM_ALIGN`) i `shm_create_aligned` admet fins a 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` pren el control d'una regió ja transferida mitjançant `shm_adopt`; per defecte retorna `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` retorna el pid i els tirants de conducte per als fluxos estàndard, `signal` lliura un `ProcSignal` i `wait_exit` informa de l'`ProcExitStatus`; `proc_wait_status` exposa la consulta de l'estat de finalització.
-- `BareConsoleHook` (`tty`): `info` retorna `TtyInfo` i `set_raw` retorna l'estat brut anterior al canvi; en desestructurar `BareRawGuard` es restaura exactament aquest estat i pot anidar-se de forma segura. La placa notifica premes de tecla, tecla d'avortament o canvis de mida de finestra amb `inject_tty_event` i `tty_next_event` desperta les tasques en espera.
+- `BareConsoleHook` (`tty`): `info` retorna `TtyInfo`; `set_raw` retorna l'estat raw anterior al canvi; `BareRawGuard` restaura exactament aquest estat en destruir-se i es pot niar de manera segura. La placa fa servir `inject_tty_event` per informar de pulsacions de tecles, tecles d'avortament o canvis de mida de la finestra, i `tty_next_event` desperta les tasques en espera; el límit per esdeveniment és `BARE_TTY_EVENT_MAX` i els tipus d'esdeveniment són `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): el gestor d'interrupció només posa a un el mapa de bits atòmic i `take_pending` el buida al nucli del bucle; el motor captura cada senyal a l'observació que el sol·licita i desperta la tasca, fusionant senyals duplicats. `inject_signal`/`inject_signal_set` permeten al fil de bucle lliurar senyals directament. Els tirants d'observació també validen el propietari i un tirant extern retorna `InvalidInput`.
 
 ## ABI del descriptor

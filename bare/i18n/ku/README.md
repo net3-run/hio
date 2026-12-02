@@ -9,11 +9,26 @@ Dîvrîv tenê ser `core` û `alloc` girêdayî ne, li ser `target_os = "none"`-
 - Du goga bişrandinê û du goga temamkirinê: daxwazên blokî û torê bi awayekî veqetandî rêz diherikin, koda asta-plakê li gorî komikan nûvekirinan digire, aliyê qutbûnê bi serekeya qalibê temamkirinê ve dixe qalib.
 - Mezinbûna tabloya qaliban li gorî hewce: dîvrîv dema destpêkirinê qalibê nayê xêrî kirin, kapasîte li gorî nivîsa yekem bi rûpelan ve mezin dibe heta sînorê `sq_cap`, adresa qalibê di tevahiya jiyanîya nûvekirinê de aram dimîne.
 - Dîjîtalê ji dubare bikaranînê: dema qalibê tê berdan, dîjîtal zêde dibe; piştî betal kirina kar, temamkirina derêketî ji ber nedayîna dîjîtalê wekî temamkirina kevn tê hejmartin, qalibê dubare bikaranînê naxe dest.
-- Bejiyan bê xerabûn: berî xewê di hembera herêmî heman de nîşana bejîyandinê û hejmarê temamkirinê kontrol dike, çawêskirina kurt bi `sevl`/`wfe` ye, çawêskirina dirêj bi `wfi` û qutbûna di navbera kolan de ye.
+- Bexêkirina bêxerabeyê: nifşa bexêkirinê û hejmara temamkirinê di nav `AtomicU64`-ek de têne danîn, bi CAS-ek yekcar agahdariyê distîne û nifşê pêşdixe; berî nivînê di navbera krîtîk heman de hevdîtin tê kirin, çavdêriya kurt bi `sevl`/`wfe`, çavdêriya dirêj bi `wfi` û qutkirina navbera navîyan.
 - Taybetmendiyên perpendîkul: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` her yek serbixwe ye; bi awayê bingehîn hemû nefaal in, dikarin bi awayekî serbest li ser `aarch64-unknown-none` û `x86_64-unknown-none`-ê bên kompîlkirin.
 - Hilkeyên qadî yên vebijarkî: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` bi rêya `BareDriver::set_*_hook` tên girtin; dema hileke nehebe, kapasîteya têkildar `Unsupported` vedigerîne, `cap()` jî wê kapasîteyê dixwimîne.
 - Kontrolkirina xwediyê destpêyê: destpêyên guhêrîna nêzîmkirinê û guhêrîna sînyalan nîşana xwedîyê dihewînin, dema ji dîvrîvekî din re tên dayîn `InvalidInput` vedigerîne, nabe ser qalibên bê têkiliyê car bigire.
 - Bê girêdayîbûna pirtûkgeha standard: xeletiyên navxweyî yên ajoker `Display`-ê destanî dihunêrin û veguherînin `hio_trait::IoError`, kodên rewşa aslî ya amûrê diparêzin; kûkên erê rasterast `IoResult` vedigerin, navbera vekirî lîsteya xeletiyên navxweyî nêberdide.
+
+## Kontrolkirina taybetmendiyan
+
+| Navê taybetmendiyê | Vekirina girêdayî | Hêza nûzêde |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Valahî bi destpêk | Na | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` û `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Na | `ShmDriver`, `BareShmRegion`, `BareShmHook` û domdarên hevseng |
+| `proc` | Na | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` tenê di perçeyên ku tabloya qutikên vegerandî hewce ne tê danîn; `shm` û `proc` bi tevahî bi kancikên qada ve têne barkirin, vê bikişandinê vala dihêlin.
 
 ## Rêza pelan
 
@@ -21,7 +36,7 @@ Dîvrîv tenê ser `core` û `alloc` girêdayî ne, li ser `target_os = "none"`-
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Derxistina modulan û navçeya vekur.                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` û `BareNullHook`-ê veguhastbar.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` û tabloya qaliban.        |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, rêzên têsnif û tabloya qutikan a li ser daxwaza mezinbûn. |
 | `src/future.rs`          | Karên mebestkirinê yên çavêşandina temamkirinê: rewş, encamê dirêjahiyê sabît, bufera xwendinê û bufera nivîsînê.                 |
 | `src/error.rs`           | Dabeşkirina xeletiyan navxweyî û şifredankirina rewşa temamkirinê.                                         |
 | `src/event_queue.rs`     | Komika bûyeran a nêzîmkirinê, dîrok û konsolê hevbeş.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: nûvekirinên di bufera derbas de dixe komika bişrandinê ya girtî; dema `submit_all` neçeş e her car herî zêde 32 dike.
 - `drain_blk_submit_li` / `drain_net_submit_li`: li gorî qebîleya amûrê nûvekirinan digire, hejmara nivîsaşî vedigerîne.
 - `submit_wait`: berê bişrandinê dike, paşê du goga temamkirinê vala dike; dema temamkirin tune be li gorî derbasbûna demê dikeve çawêskirina kurt an `wfi`, dema ji qutbûna di navbera kolan de were bejîndin sifir vedigerîne.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: hejmartina qalibên di rê de, temamkirinên kevn, temamkirinên hatin guherandin, nûvekirinên di bufera derbas de û nûvekirinên ji bo girtinê.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: hejmara qutikên li ser de, temamkirinên kevn, qutikên birî pişta vegerandinê, têsnifên dembûyî û têsnifên li hêviya wergirtinê.
 - `local_wake`: `BareWake`-ê ya nîşandera vê xulakê vedigerîne.
+- `BareQueue` rêzên nûzêdeya amûrên blok û torê cuda dike; `slot_leak_cnt` qutikên ku dema deshonandina driverê hîn veqetandî nînin rapora dike, ji bo testên panelê ve kontrola derbazkirinê.
 
 ### Platform û topolojî
 
 - `BarePlatform<H>` `Platform`-ê mebest dike: `probe_topo` yek-kola `BareTopo` vedigerîne, `new_driver` bi `H::default()` qûçikê çê dike; plakên ku hewceya parametreyên dema xebitandinê dibin rasterast `BareDriver::new_on` bi kar tînin.
-- `BareTopo::with_core_cnt` kolanên performansa yekta çê dike, `with_cpu_li` tabloya processoran a xeta plakê qebûl dike; `pin_current` kola niha tomar dike, `pin_verify` tomarê kontrol dike.
+- `BareTopo::new` (û `Default`) topo ya nîvîyê yekrû ya kêrhatî diazîne, `with_cpu_li` tabloya processorên panelê qebûl dike; `pin_current` nîvîya niha tomar dike, `pin_verify` li hêviya tomarê hevdîtin dike.
 - `BareWake` `RemoteWake`-ê mebest dike: `wake` nîşana bejîyandinê zêde dike û qutbûna di navbera kolan de aktîf dike, `wake_from_core` dema kola çavkanî heman kola xwedî be bi `sev` ve dike.
 
 ### Pergala pelan
@@ -140,17 +156,17 @@ Dema `watch` aktîf be `WatchDriver`-ê mebest dike.
 - Dema destpêya guhêrînê tê hilweşandin, bûyer û çavêşvanên xwe paqij dike, dema `dir_watch_close` neyê xebitandin jî tiştekî nayê hiştin.
 - `dir_watch_next` bûyerên hemû yên vê guhêrînê yek car dike; dema kar were betal kirin tenê çavêşvan tên paqijkirin, bûyer namîne.
 - `dir_watch_close` îdempotent e, bûyerên piştî girtinê tên xerabkirin, çawêşandina dûv re `Closed` vedigerîne.
-- `proc_wait_exit` û `raw_fd_wait` ji goga temamkirina torê derbas dibin, bi awayekî cuda rewşa derketinê û nîşana amadebûnê şifredan dikin; dema `proc` bi hev ve aktîf be û qûçik hebe, `proc_wait_exit` berê ji `BareProcHook::wait_exit` pirse, dema qûçik `Unsupported` vegere, digere li goga temamkirinê.
+- `proc_wait_exit` û `raw_fd_wait` li ser dilê temamkirina torê diçin, cuda cuda derbarê xalera derbasbûnê û nîşana amadebûnê; desteka raw ya guhêrê têsnifê raw `BareRawHandle` e. Heke bi heman demê `proc` ve hatiye vekirin û kancik hatiye barkirin, `proc_wait_exit` pêşî ji `BareProcHook::wait_exit` dipirse, heke kancik `Unsupported` vegere, vegeriya dilê temamkirinê.
 
 ### Qûçikên qadeyî
 
-Hemû hilkeyên qadî wekî `&'static dyn` di nav driver de tên tomarkirin û bi `set_*_hook` tên girtin. Hilkeyên negihandî bangkirina têkildar `Unsupported` vedigerîne, `IoDriver::cap()` bitê têkildar paqij dike; konsantên `CAP` hîn jî taybetmendiyên dema komilkirinê nîşan didin.
+Kancikên qada bi heman şêweya `&'static dyn` di nav driverê de têne rawestandin, bi `set_*_hook` ve têne barkirin. Kancikên bêbarkirin wan bixwabin digerin `Unsupported`, `IoDriver::cap()` bitê guncawerê cuda dike; domdarên `CAP` hîn jî taybetmendiyên demeşandî nîşan didin. `BareNullHook` berhemana valakirî ya kancikên platformê ye, ji bo test û destpêka panelê yên ku hîn ve amûr nehatine girêdan.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` û `volume_info` ji bo `FsBulkDirDriver`-ê binavî; `mount_list` ji bo guhêrîna nêzîmkirinê wêneya destpêkê peyda dike. Qeydên dîrokê ji aliyê qata cildê xwendina-tenê ya asta-plakê rasterast tên çêkirin, ji nûvekirina blokî derbas nabin.
 - `MountWatchDriver` (`watch`): `mount_watch_open` dema yekem vegirtinê bi qûçikê wêneyê çê dike; pla `inject_mount_event` ji bo girtin/vekirina germ bi kar tîne, dîvrîv wêneyê nûve dike û karên çavêşan bejînde. Dema komkirina guhêrikekê ji 8 zêdetir be, dike yek `Overflow`, karanîn divê `mount_list`-ê dîsa bixwîne. Destpêya nîşana xwedîyê dihewîne, dema ji dîvrîvekî din re were dayîn `InvalidInput` vedigerîne.
-- `BareShmHook` (`shm`): `shm_alloc` ji hewza rûpelên fîzîkî yên têxistî adresa bingehîn a rasterast û destpêya fîzîkî vedigerîne; dîvrîv hevsengî û dirêjahî kontrol dike, dema `BareShmRegion` tê hilweşandin bi `shm_free` qoûtê vedigerîne. Hevsengiya bingehîn 4 KiB e, `shm_create_aligned` heta 16 KiB piştgiriya dide; `shm_from_raw` bi `shm_adopt` herêma hatî veguhestin digire, bi awayê bingehîn `Unsupported` vedigerîne.
+- `BareShmHook` (`shm`): `shm_alloc` ji hewza malpera fîzîkî ya rawestandî bingeha nexşeya rasterê û desteka fîzîkî vedigerîne; driver hevsengî û dirêjîyê kontrol dike, dema deshonandina `BareShmRegion` bi `shm_free` ve qoleta vedigerîne. Hevsengiya bi destpêk 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` heta 16 KiB (`BARE_SHM_ALIGN_MAX`) piştgirî dike; `shm_from_raw` bi `shm_adopt` ve qada veguheztî dest dide, bi destpêk `Unsupported` vedigerîne.
 - `BareProcHook` (`proc`): `spawn` pid û destpêyên navika lûleya standard vedigerîne, `signal` `ProcSignal` belav dike, `wait_exit` `ProcExitStatus`-ê rapore; `proc_wait_status` pirskirina rewşa derketinê nîşan dike.
-- `BareConsoleHook` (`tty`): `info` `TtyInfo`-yê vedigerîne, `set_raw` rewşa xetê ya berî guherînê vedigerîne; dema `BareRawGuard` tê hilweşandin wê rewşa rast vedigerîne, dikare bi ewlehî di nav hev de were bikaranîn. Pla `inject_tty_event` ji bo xebata teklî, teklîya rawestandinê an guherîna mezinahiya pencereyê bi kar tîne, `tty_next_event` karên çavêşan bejînde.
+- `BareConsoleHook` (`tty`): `info` `TtyInfo` vedigerîne, `set_raw` xala raw a berî guherandinê vedigerîne; dema deshonandina `BareRawGuard` xalê bi rastî vedigerîne, bi ewlehiyê dike nav xwe. Panel bi `inject_tty_event` ve xala bişkokê, bişkoka rawestandinê an guherîna pîvana pencereyê nîşan dide, `tty_next_event` kareve hêvîdaran bexê dike; sînorê hêsala hînî `BARE_TTY_EVENT_MAX`, cureyên hêsala `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): berpirsiyarê qutbûnê tenê nexşeya atomî ya bitan nîşan dike, `take_pending` li ser kola xulakê vala dike; dîvrîv her sînyalekê li guhêrika ku wê dixwaze nîşan dike û kare bejînde, sînyalên dubare tên yekîtî. `inject_signal`/`inject_signal_set` ji bo xulaka veqetandinê rasterast belav dikin. Destpêya guhêrînê jî xwedîyê kontrol dike, destpêya derve `InvalidInput` vedigerîne.
 
 ## ABI ya nûvekirinê

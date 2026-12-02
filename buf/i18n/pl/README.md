@@ -335,8 +335,11 @@ Po rozbiórce pierwszego bufora strażnik trzyma żeton; gdy rozbiórka drugiego
 
 `LocalBuf` i `LocalBufMut` należą wyłącznie do jednego rdzenia; licznik odwołań umieszczony jest w `Cell<u32>`, typy są oznaczone jako niespełniające ani `Send`, ani `Sync`.
 
-`LocalBuf` ma trzy sposoby przechowywania: obciążenia nieprzekraczające 23 bajtów (`INLINE_CAP`) są umieszczane bezpośrednio w wartości; statyczne obciążenia pożyczają `&'static [u8]`; większe obciążenia trafiają do wspólnego bloku. Wspólne bloki mają dwa rodzaje nagłówków: zwykły blok umieszcza 16-bajtowy `RcShared` wraz z obciążeniem w tym samym przydziale, a oderwany nagłówek `DetachedShared` jest alokowany osobno i wskazuje na surowy blok o dokładnym rozmiarze. Tylko `LocalBuf` implementuje `Clone`: obciążenie inline jest kopiowane bajt po bajcie, statyczne obciążenie jest współdzielone, a licznik referencji wspólnego bloku jest zwiększany o jeden.
+`LocalBuf` ma trzy sposoby przechowywania: ładunek nieprzekraczający `INLINE_CAP` (23 bajty) jest umieszczany w wartości; ładunek statyczny jest wypożyczany jako `&'static [u8]`; większy ładunek trafia do bloku współdzielonego. Blok współdzielony ma dwa rodzaje nagłówka: zwykły blok umieszcza 16-bajtowy `RcShared` i ładunek w tej samej alokacji, a odłączony nagłówek `DetachedShared` jest alokowany osobno i wskazuje surowy blok o dokładnym rozmiarze. Tylko `LocalBuf` implementuje `Clone`: ładunek inline jest kopiowany bajt po bajcie, ładunek statyczny jest współdzielony, a blok współdzielony zwiększa licznik o jeden.
 
+`LocalBuf` implementuje `Deref<Target = [u8]>` i `AsRef<[u8]>`, a `LocalBufMut` dodatkowo implementuje `DerefMut` i `AsMut<[u8]>`.
+
+- `INLINE_CAP`: górny limit ładunku inline, stała 23.
 - `new` / `from_static`: wartość pusta nie alokuje, statyczny ładunek nie jest kopiowany.
 - `copy_from_slice`: kopiuje obciążenie do wartości inline lub do zwykłego bloku wspólnego.
 - `from_vec`: obciążenia nieprzekraczające `INLINE_CAP` są kopiowane inline; większe obciążenia bezpośrednio przejmują przydział stosowy `Vec`, bez kopiowania i ponownego alokowania; puste wektory są traktowane jako zwykła kopia i samodzielnie zwalniane.
@@ -349,6 +352,7 @@ Po rozbiórce pierwszego bufora strażnik trzyma żeton; gdy rozbiórka drugiego
 
 `LocalBufMut` nie ma ścieżki inline i nie implementuje `Clone`: `with_cap` przy `cap > 0` bezpośrednio alokuje surowy beznagłówkowy blok o dokładnym rozmiarze `cap` bajtów, bez jakiegokolwiek nagłówka, więc żądanie 4 KiB dokładnie trafia do klasy rozmiaru 4 KiB alokatora; `cap == 0` nie alokuje niczego, tak jak `new`. Destructór wyłączny bezpośrednio zwalnia surowy blok.
 
+- `new` / `with_cap` / `with_shared_cap`: tworzą pustą wartość, alokują surowy blok o dokładnie `cap` bajtach albo jednocześnie alokują nagłówek współdzielony i ładunek, aby można je było bezpośrednio przekazać do późniejszego `freeze`.
 - `len` / `cap` / `is_empty` / `remaining_mut`: widoczna długość, pojemność, sprawdzenie pustości i pozostała część zapisywalna.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: odczyt i zapis widocznych bajtów oraz zmiana długości; `set_len` jest `unsafe`.
 - `clear`: ukrywa wszystkie bajty, a gdy jest jedynym właścicielem, odzyskuje zwolniony prefiks na początku bloku i zwraca go do pojemności; bloki z oderwanym nagłówkiem są jednocześnie oderwane od nagłówka i przywracane do stanu beznagłówkowego.
@@ -386,7 +390,7 @@ Po rozbiórce pierwszego bufora strażnik trzyma żeton; gdy rozbiórka drugiego
 - `new` / `with_cfg` / `cfg`: utworzenie puli oraz odczytanie lub ustawienie strategii.
 - `alloc` / `alloc_for`: wypożyczenie bloku z podanej klasy lub z minimalnej klasy pomieściwej podany rozmiar; druga opcja zwraca `None` dla zera i nadmiarowych rozmiarów.
 - `trim_idle_rss`: przyjmuje monotoniczny odczyt w nanosekundach, szacuje wysoki znacznik przez wykładniczo ważoną średnią kroczącą na liczbach całkowitych, odmapowuje nieaktywne strefy lub usuwa rezydujące strony w miejscu; zwraca liczbę odzyskanych.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktywna liczba bloków, stref i bajtów w mapowaniu.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: liczba aktywnych bloków w pojedynczym poziomie lub łącznie, obszar mapowanych bloków stron i liczba mapowanych bajtów.
 - Klonowanie zwiększa tylko licznik uchwytów; gdy ostatni uchwyt jest zwalniany, całkowicie nieaktywne strefy są natychmiast odmapowywane, a zajęte strefy samoczynnie się zwalniają, gdy ostatni blok zostanie zwrócony.
 - `PoolInner` implementuje `ReclaimHook`; `on_reclaim` w `BufPool` przekierowuje do `trim_idle_rss`.
 - `reclaim_weak`: zwraca `Weak<dyn ReclaimHook>` powiązany ze stanem współdzielonej puli. Hook żyje tak długo jak obszar bloków stronicowych – przy rejestracji hooka odzyskiwania w sterowniku nie trzeba już trzymać `Rc<BufPool>` istniejącego wyłącznie dla `Weak`.
@@ -408,7 +412,7 @@ Po rozbiórce pierwszego bufora strażnik trzyma żeton; gdy rozbiórka drugiego
 - `write_all`: zapisuje cały zainicjalizowany prefiks; w pierwszej próbie bufor również jest bezpośrednio przekazywany, po zapisaniu w jednej próbie zwraca; gdy odbiorca nie przyjmuje żadnego bajtu, zgłaszane jest `WriteZero`.
 - `write_vec_all`: zapisuje cały wektor zgodnie z `total_len`; po częściowym zapisie wewnętrzny kursor ukrywa zaakceptowane bajty, następna runda kontynuuje z poprawnej pozycji; zwraca `(wynik, liczba zaakceptowanych bajtów, oryginalny wektor)` – przy niepowodzeniu również zwraca zapisany prefiks, by wywołujący mógł zdecydować, czy można odtworzyć całość.
 - `read_exact_at`: odczyt lokalizowany przez `&self` począwszy od `off`; przesunięcie przesuwa się wraz z postępem; gdy suma przesunięć przekroczy `u64`, zgłasza `BufError::OffsetOverflow`.
-- `write_all_at`: zapis lokalizowany przez `&mut self` (wyłączny), co eliminuje krzyżowanie się zapisów na tym samym uchwycie.
+- `write_all_at`: dokonuje pozycyjnego zapisu całego zainicjalizowanego prefiksu przy użyciu `&self`, co pozwala na równoczesny zapis do rozłącznych fragmentów tego samego uchwytu.
 
 W przypadku błędu każda metoda zwraca bufor razem z błędem.
 

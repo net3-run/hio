@@ -9,11 +9,26 @@ Driver-i varët vetëm nga `core` dhe `alloc` dhe mund të kompilohet drejtpërd
 - Dy unaza dërgimi dhe dy unaza përfundimi: kërkesat e bllokut dhe të rrjetit rreshtohen veçmas, kodi i nivelit të pllakës merr descriptorët sipas radhës, ana e ndërprerjes plotëson përfundimet sipas çelësit të gropës.
 - Tabela e gropëve rritet sipas kërkesës: në nisjen e driver-it nuk rezervohen groda, kapaciteti rritet sipas faqes me shkrimin e parë deri te kufiri `sq_cap`, adresa e gropës mbetet e qëndrueshme gjatë gjithë ciklit të jetës së descriptorit.
 - Kodi i kufizimit të ripërdorimit: te lëshimi i gropës rritet kodi, përfundimet e vonuara pas anulimit të detyrës me kod që nuk përputhet llogariten si të paraskaduar dhe nuk godasin gropën e ripërdorur.
-- Zgjim pa humbje: para gjumit, në të njëjtën zonë kritike verifikohet kodi i zgjimimit dhe numërimi i përfundimeve; pritja e shkurtër përdor `sevl`/`wfe`, pritja e gjatë përdor `wfi` me ndërprerje mes thellojve.
+- Zgjim pa humbje: kodi i zgjimit dhe numëruesi i përfundimeve paketohen në një `AtomicU64`, me një CAS të vetëm merret njoftimi dhe përparohet gjenerata; para gjumit verifikohet në të njëjtën zonë kritike, pritja e shkurtër përdor `sevl`/`wfe`, pritja e gjatë përdor `wfi` plus ndërprerje ndërbërthamore.
 - Karakteristika të ortogonale: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` secila e pavarur; të gjitha të çaktivuara në mënyrë të parazgjedhur, mund të kombinohen në ndërtim për `aarch64-unknown-none` dhe `x86_64-unknown-none`.
 - Grepa të plugueshëm të domenit: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` montohen përmes `BareDriver::set_*_hook`; kur mungon grepi, aftësia përkatëse kthehet `Unsupported`, dhe `cap()` gjithashtu e fik atë aftësi.
 - Verifikimi i pronësisë së dorëpruajësve: dorëpruajësit e vëzhgimit të montimeve dhe sinjaleve mbajnë identifikuesin e pronësisë; kur përdoren nga një driver tjetër kthehet `InvalidInput`, nuk operohet gabimisht në groda të padërsyuara.
 - Pa varësi nga libreria standarde: gabimet e brendshme të driver-it implementojnë `Display` të shkruar dorë dhe konvertohen në `hio_trait::IoError`, duke ruajtur kodet origjinale të gjendjes së pajisjes; hook-et e domain-it kthejnë drejtpërdrejt `IoResult`, ndërsa interface-i publik nuk ekspozon enum-et e brendshme të gabimeve.
+
+## Kontrolli i veçorive
+
+| Emri i veçorisë | Aktivizohet bashkë | Aftësi të reja |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Parazgjedhur bosh | Asnjë | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` dhe `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Asnjë | `ShmDriver`, `BareShmRegion`, `BareShmHook` dhe konstantet e rreshtimit |
+| `proc` | Asnjë | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` futet vetëm në pjesët që kanë nevojë për një tabelë vendesh të riciklueshme; `shm` dhe `proc` mbështeten plotësisht nga grepat e domenit dhe nuk e tërheqin këtë varësi.
 
 ## Struktura e skedave
 
@@ -21,7 +36,7 @@ Driver-i varët vetëm nga `core` dhe `alloc` dhe mund të kompilohet drejtpërd
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Eksportimi i moduleve dhe ndërfaqja e hapur.                       |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` dhe `BareNullHook` portues.        |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` dhe tabela e gropëve. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, radhët e përshkruesve dhe tabela e vendeve që rritet sipas nevojës. |
 | `src/future.rs`          | Detyrat e operacioneve që presin përfundim: gjendja, rezultat me gjatësi fiks, bufer leximi dhe bufer shkrimi. |
 | `src/error.rs`           | Klasifikimi i gabimeve të brendshme dhe dekodimi i gjendjes së përfundimit. |
 | `src/event_queue.rs`     | Radha e ngjarjeve e përbashkët për montimet, direktorit dhe konzolën. |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: kalon descriptorët e ndërmendur në radhën e dërgimit të merrshme; kur `submit_all` është false, çdo herë kalon deri në 32.
 - `drain_blk_submit_li` / `drain_net_submit_li`: merr descriptorët sipas kategorisë së pajisjes, kthen numrin e shkrimeve.
 - `submit_wait`: fillimisht dërgon, pastaj zbrazdhon dy unazat e përfundimit; pa përfundime sipas kohëzgjatjes hyn në pritje të shkurtër ose `wfi`, nëse zgjohet nga ndërprerja mes thellojve kthen zero.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: numërimi i gropëve në rrugë, përfundimeve të paraskaduar, përfundimeve të thyer, descriptorëve të ndërmendur dhe descriptorëve të pritur për marrje.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: numërimi i vendeve në fluturim, përfundimeve të vjetruara, jetimëve të lëshuar nga përfundimi pas anulimit, përshkruesve të përkohshëm dhe përshkruesve në pritje për t'u marrë.
 - `local_wake`: kthen `BareWake` që tregon ciklin e rruajtshëm.
+- `BareQueue` dallon radhët e dërgimit për pajisje bllok dhe rrjet; `slot_leak_cnt` raporton vendet që nuk janë kthyer ende kur shkatërrohet drejtuesi, për testet e nivelit të bordit të verifikojnë rrjedhjet.
 
 ### Platforma dhe topoloxhia
 
 - `BarePlatform<H>` implementon `Platform`: `probe_topo` kthen `BareTopo` me thell të vetëm, `new_driver` ndërkon kancellerin me `H::default()`; pllakat që kërkojnë parametra në kohë ekzekutimi përdorin drejtpërdrejt `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` ndërkon thelloje performanse izomorfike, `with_cpu_li` pranon tabelën e procesorëve të pllakës; `pin_current` regjistron thellin aktual, `pin_verify` përputhet me regjistrimin.
+- `BareTopo::new` (dhe `Default`) ndërton një topologji homogjene performance me një bërthamë; `with_cpu_li` pranon tabelën e procesorëve që vjen me bordin; `pin_current` regjistron bërthamën aktuale, `pin_verify` verifikon regjistrimin.
 - `BareWake` implementon `RemoteWake`: `wake` rrit kodin e zgjimimit dhe shkakton ndërprerje mes thellojve, `wake_from_core` kur thelli burimor është thelli pronar përdor `sev`.
 
 ### Sistemi i skedave
@@ -140,17 +156,17 @@ Me `watch` aktivizuar, implementon `WatchDriver`.
 - Kur dorëpruajësi i vëzhgimit demokstruohet, pastron ngjarjet dhe pritarët e vetë, edhe pa `dir_watch_close` të eksplikuara nuk mbetet.
 - `dir_watch_next` merr njëherë të gjitha ngjarjet e atij vëzhgimi; kur detyra anulohet pastron vetëm pritarët, nuk mbeten ngjarje.
 - `dir_watch_close` është idempotent, ngjarjet pas mbylljes heshten, pritjet pas kthojnë `Closed`.
-- `proc_wait_exit` dhe `raw_fd_wait` kalojnë përmes unazës së përfundimit të rrjetit, dekodojnë respektivisht gjendjen e daljeve dhe shenjën e gatishmërisë; nëse `proc` është aktivizuar dhe ka kanceller të ngjitur, `proc_wait_exit` fillimisht pyet `BareProcHook::wait_exit`, kur kancelleri kthen `Unsupported` kthehet te unaza e përfundimit.
+- `proc_wait_exit` dhe `raw_fd_wait` kalojnë përmes unazës së përfundimeve të rrjetit, duke dekoduar përkatësisht statusin e daljes dhe flamurin e gatishmërisë; doreza e monitorimit të përshkruesit të papërpunuar është `BareRawHandle`. Nëse `proc` aktivizohet njëkohësisht dhe është montuar një grep, `proc_wait_exit` së pari pyet `BareProcHook::wait_exit`; kur grepi kthen `Unsupported`, kthehet te unaza e përfundimeve.
 
 ### Kancellet e fushave
 
-Grepat e domenit ruhen të gjithë brenda driverit në formën `&'static dyn` dhe montohen me `set_*_hook`. Grepat e pamontuar bëjnë që thirrja përkatëse të kthejë `Unsupported`, `IoDriver::cap()` fshin bitin përkatës; konstanta `CAP` vazhdon të pasqyrojë veçoritë e kohës së përpilimit.
+Grepat e domenit ruhen të gjithë brenda drejtuesit si `&'static dyn` dhe montohen me `set_*_hook`. Një grep i pamontuar bën që thirrja përkatëse të kthejë `Unsupported`, dhe `IoDriver::cap()` pastron bitin përkatës; konstantja `CAP` pasqyron ende veçoritë e kohës së përpilimit. `BareNullHook` është implementimi plotësisht bosh i grepit të platformës, për teste dhe për nisjen e bordeve që nuk janë lidhur ende me harduer.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` dhe `volume_info` mbështesin `FsBulkDirDriver`; `mount_list` ofron snapshot-in fillestar për vëzhgimin e montimeve. Regjistrat e direktorisë prodhohen drejtpërdrejt nga shtresa e vetëm-leksimore e vëllimeve të pllakës, nuk kalojnë përmes descriptorëve të bllokut.
 - `MountWatchDriver` (`watch`): `mount_watch_open` herën e parë kur hapet mbijson snapshot-in me kancellerin; pllaka raportohet me `inject_mount_event` për ngarkim të nxeftë, driver-i përditëson snapshot-in dhe zgjon detyrat e pritshme. Kur një vëzhgim mbledh më shumë se 8, mbledhet në një `Overflow`, thirri i duhet të rileojë `mount_list`. Dorëpruajësi mban identifikuesin e pronësisë, kur doret te driver tjetër kthen `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` kthen bazën e mapimit të drejtpërdrejtë dhe dorëpruajësin fizik nga pishina e faqeve fizike të rezervuara; driver-i verifikon rregullimin dhe gjatësinë, demokstrimi i `BareShmRegion` kthen kuotën përmes `shm_free`. Rregullimi parazgjedhur 4 KiB, `shm_create_aligned` mbështet deri në 16 KiB; `shm_from_raw` përmes `shm_adopt` merr rajonin e transferuar, mungesë kthen `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` kthen nga grupi i rezervuar i faqeve fizike bazën e mapimit të drejtpërdrejtë dhe dorezën fizike; drejtuesi verifikon rreshtimin dhe gjatësinë, dhe `BareShmRegion` kthen kuotën përmes `shm_free` gjatë shkatërrimit. Rreshtimi i parazgjedhur është 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` mbështet deri në 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` merr përsipër rajonin e transferuar përmes `shm_adopt`, dhe si parazgjedhje kthen `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` kthen pid dhe dorëpruajësit e kanaleve të strimit standart, `signal` dërgon `ProcSignal`, `wait_exit` raporton `ProcExitStatus`; `proc_wait_status` zbulon pyetjen e gjendjes së daljeve.
-- `BareConsoleHook` (`tty`): `info` kthen `TtyInfo`, `set_raw` kthen gjendjen e origjinshme para ndryshimit; demokstrimi i `BareRawGuard` rikthej saktë atë gjendje, mund të vendosen në mënyrë të sigurt. Pllaka raporton me `inject_tty_event` shtypjen e çelësit, çelësin e ndalimit ose ndryshimin e madhësisë së dritares, `tty_next_event` zgjon detyrat e pritshme.
+- `BareConsoleHook` (`tty`): `info` kthen `TtyInfo`, `set_raw` kthen gjendjen origjinale përpara ndërrimit; `BareRawGuard` e rikthen saktësisht atë gjendje gjatë shkatërrimit dhe mund të nestohet në mënyrë të sigurt. Bordi përdor `inject_tty_event` për të raportuar shtypje tastesh, tastin e ndërprerjes ose ndryshime të madhësisë së dritares, dhe `tty_next_event` zgjon detyrën në pritje; kufiri për një ngjarje të vetme është `BARE_TTY_EVENT_MAX`, llojet e ngjarjeve janë `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): programi i ndërprerjes vetëm vendos bitat e hartës atomike, `take_pending` zbrazdhon në thellin e ciklit; driver-i lëshon çdo signal te vëzhgimi që e kërkuoi dhe zgjon detyrën, sinjalet e përsëritura mbledhen. `inject_signal`/`inject_signal_set` i ofrojnë fijasë së ciklit dërgim direkt. Dorëpruajësi i vëzhgimit gjithashtu verifikon pronësinë, dorëpruajësit jashtë kthojnë `InvalidInput`.
 
 ## ABI e descriptorëve

@@ -335,8 +335,11 @@ Após a desmontagem do primeiro buffer, um guardião retém o token; se a desmon
 
 `LocalBuf` e `LocalBufMut` pertencem a um único núcleo; a contagem de referências fica em `Cell<u32>`; os tipos não são nem `Send` nem `Sync`.
 
-`LocalBuf` tem três modos de armazenamento: cargas de até 23 bytes (`INLINE_CAP`) ficam na própria estrutura; cargas estáticas emprestam de `&'static [u8]`; cargas maiores vão para blocos compartilhados. Blocos compartilhados possuem dois tipos de cabeçalho: o bloco comum aloca os 16 bytes de `RcShared` junto com a carga na mesma alocação; o cabeçalho destacado `DetachedShared` é alocado separadamente e aponta para um bloco nu de tamanho exato. Apenas `LocalBuf` implementa `Clone`: carga embutida é copiada byte a byte, carga estática é compartilhada e bloco compartilhado incrementa o contador.
+`LocalBuf` tem três modos de armazenamento: cargas úteis que não excedem `INLINE_CAP` (23 bytes) ficam dentro do valor; cargas estáticas tomam emprestado `&'static [u8]`; cargas maiores vão para um bloco compartilhado. Blocos compartilhados têm dois tipos de cabeçalho: o bloco comum coloca os 16 bytes de `RcShared` e a carga útil na mesma alocação, enquanto o cabeçalho separado `DetachedShared` é alocado à parte, apontando para um bloco bruto de tamanho exato. Apenas `LocalBuf` implementa `Clone`: cargas inline são copiadas byte a byte, cargas estáticas são compartilhadas, e blocos compartilhados incrementam em um.
 
+`LocalBuf` implementa `Deref<Target = [u8]>` e `AsRef<[u8]>`, enquanto `LocalBufMut` adiciona também `DerefMut` e `AsMut<[u8]>`.
+
+- `INLINE_CAP`: limite superior de carga inline, constante 23.
 - `new` / `from_static`: valor nulo não aloca; carga estática não é copiada.
 - `copy_from_slice`: copia a carga para o valor embutido ou para um bloco compartilhado comum.
 - `from_vec`: cargas de até `INLINE_CAP` são copiadas de forma embutida; cargas maiores assumem diretamente a alocação na pilha do `Vec`, sem copiar nem realocar; vetores vazios são tratados como cópia comum e liberados por conta própria.
@@ -349,6 +352,7 @@ Após a desmontagem do primeiro buffer, um guardião retém o token; se a desmon
 
 `LocalBufMut` não tem caminho embutido nem implementa `Clone`: `with_cap`, quando `cap > 0`, aloca diretamente um bloco nu sem cabeçalho com exatamente `cap` bytes, sem adicionar qualquer cabeçalho, de modo que um pedido de 4 KiB cai exatamente na classe de tamanho de 4 KiB do alocador; `cap == 0` não aloca, igual a `new`. A destruição em exclusão libera o bloco nu diretamente.
 
+- `new` / `with_cap` / `with_shared_cap`: criam um valor vazio, alocam um bloco bruto com exatamente `cap` bytes, ou alocam de uma vez o cabeçalho compartilhado e a carga útil para entrega direta pelo `freeze` subsequente.
 - `len` / `cap` / `is_empty` / `remaining_mut`: comprimento visível, capacidade, verificação de vazio e espaço gravável restante.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: leitura/escrita e ajuste de comprimento dos bytes visíveis; `set_len` é `unsafe`.
 - `clear`: esconde todos os bytes e, quando é o único proprietário, devolve o prefixo liberado no início do bloco para a capacidade; blocos de cabeçalho destacado se desacoplam simultaneamente do cabeçalho, voltando ao estado sem cabeçalho.
@@ -386,7 +390,7 @@ Após a desmontagem do primeiro buffer, um guardião retém o token; se a desmon
 - `new` / `with_cfg` / `cfg`: cria o pool e lê ou define a política.
 - `alloc` / `alloc_for`: empresta um bloco da classe indicada ou da menor classe que comporta o tamanho; o segundo retorna `None` para zero e tamanhos excedentes.
 - `trim_idle_rss`: recebe leituras monotônicas em nanossegundos, estima o nível alto por média móvel exponencial ponderada em inteiros, desmapeia arenas de blocos de página ociosas ou descarta páginas residentes in loco; retorna a quantidade reciclada.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocos ativos, arenas mapeadas e bytes mapeados.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocos ativos de uma classe ou de todas, regiões de páginas mapeadas e número de bytes mapeados.
 - Clonagem apenas incrementa a contagem de handles; na liberação do último handle, arenas totalmente ociosas são desmapeadas imediatamente, e arenas em uso se liberam sozinhas quando o último bloco é devolvido.
 - `PoolInner` implementa `ReclaimHook`; `on_reclaim` de `BufPool` repassa para `trim_idle_rss`.
 - `reclaim_weak`: retorna um `Weak<dyn ReclaimHook>` vinculado ao estado compartilhado do pool. O gancho vive junto com a arena de blocos de página; ao registrar o gancho de reutilização, não é mais necessário reter um `Rc<BufPool>` existindo apenas para o `Weak`.
@@ -408,7 +412,7 @@ Após a desmontagem do primeiro buffer, um guardião retém o token; se a desmon
 - `write_all`: escreve todo o prefixo inicializado; na primeira passagem, o buffer é entregue diretamente, e se a escrita for concluída de uma só vez, retorna; se o destinatário não aceitar nenhum byte, retorna `WriteZero`.
 - `write_vec_all`: grava o vetor inteiro conforme `total_len`; após escrita parcial, um cursor interno oculta os bytes aceitos e a próxima rodada retoma da posição correta; retorna `(resultado, bytes aceitos, vetor original)`; em falha também informa o prefixo escrito, permitindo ao chamador decidir se pode reproduzir o segmento inteiro.
 - `read_exact_at`: leitura posicionada contínua a partir de `off` com `&self`; o deslocamento avança conforme o progresso; soma de deslocamentos que excede `u64` reporta `BufError::OffsetOverflow`.
-- `write_all_at`: escrita posicionada exclusiva com `&mut self`, evitando intercalação de escritas no mesmo handle.
+- `write_all_at`: escreve todo o prefixo já inicializado com posicionamento via `&self`, permitindo escritas concorrentes em segmentos disjuntos no mesmo handle.
 
 Em caso de erro, o buffer é devolvido junto com o erro em todos os métodos.
 

@@ -9,11 +9,26 @@ Driver អាស្រ័យតែ `core` ហើយ `alloc` ប៉ុណ្ណ�
 - Submit ring ពីរ និង completion ring ពីរ: សំណើ block device និង network រៀបជួររាល់ដាច់ដោយឡែក, កូដ board-level យក descriptor តាម queue, ខាង interrupt side backfill ការបម្រុងតាម slot key។
 - Slot table ពង្រីកតាមតម្រូវការ: ពេល driver ចាប់ផ្តើមមិន reserve slot ទេ, capacity ពង្រីកតាមការសរសេរដំបូង តាម page រហូតដល់ upper limit `sq_cap`, slot address រក្សាស្ថេរជារលោក ពេញពេល descriptor lifecycle ទាំងមូល។
 - ការការពារ reuse ដោយ代号: ពេល slot ត្រូវ release 代号 ត្រូវ increment; បន្ទាប់ពី task cancel, ការបម្រុងដែលមកដល់យឺត ព្រោះ代号 មិនត្រូវគ្នា ត្រូវ count ថា stale ការបម្រុង, មិន hit slot ដែល reuse ទេ។
-- ការ wake ដែលគ្មាន loss: មុនពេល sleep ត្រូវ verify ការ wake 代号 និង completion count នៅក្នុង critical section តែមួយ; ការរង់ចាំខ្លីប្រើ `sevl`/`wfe`, ការរង់ចាំយូរប្រើ `wfi` បន្ថែម inter-core interrupt។
+- ការដាស់ដោយមិនបាត់បង់៖ លេខសម្គាល់ការដាស់ និងចំនួនបញ្ចប់ត្រូវបានបង្រួមចូលទៅក្នុង `AtomicU64` មួយ ដើម្បីទាមទារការជូនដំណឹងដោយ CAS តែម្ដង និងរុញជំនាន់បន្ត；មុនពេលដេក ត្រូវផ្ទៀងផ្ទាត់ក្នុងតំបន់សំខាន់តែមួយ ការរង់ចាំខ្លីប្រើ `sevl`/`wfe` ការរង់ចាំយូរប្រើ `wfi` រួមនឹងការរំខានរវាងស្នូល。
 - លក្ខណៈ orthogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` រាល់តែមួយឯករាជ្យ; តាមព្រឹត្តិការណ៍ទាំងអស់បិទ, អាច combine compile ទៅ `aarch64-unknown-none` និង `x86_64-unknown-none` តាមចេតនា។
 - ហ្គុកដែនដែលអាចដុលចូលបាន៖ `BareBlkVolumeHook` រហូតដល់ `BareSignalHook` ត្រូវបានភ្ជាប់តាម `BareDriver::set_*_hook` ។ ពេលខ្វះហ្គុក សមត្ថភាពដែលត្រូវគ្នានឹងវានឹងត្រឡប់ `Unsupported` ហើយ `cap()` ក៏បិទសមត្ថភាពនោះផងដែរ។
 - ការ verify handle ownership: mount watch និង signal watch handle កាន់ owning identity, ផ្តល់ឱ្យ driver ផ្សេងប្រើពេល វានឹង return `InvalidInput`, មិន mis-operate slot ដែលមិនពាក់ព័ន្ធ។
 - គ្មានការពឹងផ្អែកលើ std៖ កំហុសខាងក្នុងរបស់កម្មវិធីបញ្ជាអនុវត្ត `Display` ដោយដៃ ហើយបម្លែងទៅជា `hio_trait::IoError` ដោយរក្សាកូដស្ថានភាពដើមរបស់ឧបករណ៍។ ហ៊ុកដែនត្រឡប់ `IoResult` ដោយផ្ទាល់ ហើយចំណុចប្រទាក់សាធារណៈមិនបង្ហាញ enum កំហុសខាងក្នុងឡើយ។
+
+## ការគ្រប់គ្រងលក្ខណៈពិសេស
+
+| ឈ្មោះលក្ខណៈ   | បើកជាមួយ     | សមត្ថភាពបន្ថែម                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| លំនាំដើមទទេ   | គ្មាន           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` និង `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm`    | គ្មាន           | `ShmDriver`、`BareShmRegion`、`BareShmHook` និងថេរតម្រឹម                    |
+| `proc`   | គ្មាន           | `ProcSpawnDriver`、`BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+
+`hio_slab` ត្រូវបានណែនាំតែនៅក្នុងផ្នែកដែលត្រូវការតារាងរន្ធដែលអាចយកមកវិញបានប៉ុណ្ណោះ；`shm` និង `proc` ត្រូវបានទទួលខុសត្រូវទាំងស្រុងដោយហុកដែន ហើយមិនទាញយកភាពអាស្រ័យនេះទេ。
 
 ## ការរៀបចំឯកសារ
 
@@ -21,7 +36,7 @@ Driver អាស្រ័យតែ `core` ហើយ `alloc` ប៉ុណ្ណ�
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Module export និង public interface។                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` និង `BareNullHook` ដែល portable។           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` និង slot table។        |
+| `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、ជួរវិវរណ៍ និងតារាងរន្ធដែលរីកតាមតម្រូវការ。 |
 | `src/future.rs`          | Operation task ដែលរង់ចាំការបម្រុង: កាលានុវត្តភាព, fixed-length result, read buffer និង write buffer។                 |
 | `src/error.rs`           | ការកែច្នៃ internal error និង completion status decode។                                         |
 | `src/event_queue.rs`     | Event queue ដែល mount, directory និង console ប្រើរួមគ្នា។                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: ដាក់ staged descriptor ទៅ submit queue ដែលអាចយកបាន; ពេល `submit_all` ជា false រាល់ពេលដាក់ច្រើនត្រឹម 32 ទិន្នន័យ។
 - `drain_blk_submit_li` / `drain_net_submit_li`: យក descriptor តាម device ក្នុងកម្រិត, return ចំនួនដែលបានសរសេរ។
 - `submit_wait`: ជាមុនសិន submit, រួច drain completion ring ទាំងពីរ; ពេលគ្មាន completion តាម timeout ចូល short wait ឬ `wfi`, ពេលត្រូវ wake ដោយ inter-core interrupt ក៏ return zero។
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: ចំនួន in-flight slot, stale ការបម្រុង, reaped ការបម្រុង, staged descriptor និង pending descriptor។
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`៖ ចំនួនរន្ធដែលកំពុងដំណើរការ ចំនួនការបញ្ចប់ចាស់ ចំនួនកំព្រាដែលការបញ្ចប់ដោះលែងបន្ទាប់ពីលុបចោល ចំនួនវិវរណ៍បណ្ដោះអាសន្ន និងចំនួនវិវរណ៍ដែលរង់ចាំទាញយក。
 - `local_wake`: return `BareWake` ដែលចង្អុលទៅ loop នេះ។
+- `BareQueue` បែងចែកជួរដាក់ស្នើរបស់ឧបករណ៍ប្លុក និងឧបករណ៍បណ្ដាញ；`slot_leak_cnt` រាយការណ៍រន្ធដែលមិនទាន់បានត្រឡប់មកវិញនៅពេលកម្មវិធីបញ្ជាត្រូវបានបំផ្លាញ សម្រាប់ការធ្វើតេស្តកម្រិតបន្ទះដើម្បីផ្ទៀងផ្ទាត់ការលេចធ្លាយ。
 
 ### ផ្ទាំង និង topology
 
 - `BarePlatform<H>` អនុវត្ត `Platform`: `probe_topo` return single-core `BareTopo`, `new_driver` ប្រើ `H::default()` construct hook; board ដែលត្រូវការ runtime parameter ប្រើ `BareDriver::new_on` ផ្ទាល់។
-- `BareTopo::with_core_cnt` construct homogeneous performance core, `with_cpu_li` ទទួល processor table ដែល board ផ្តល់; `pin_current` ចងក្រាម current core, `pin_verify` verify ចងក្រាម។
+- `BareTopo::new`（និង `Default`）បង្កើតតូប៉ូឡូហ្សីសមត្ថភាពស្នូលតែមួយបែបដូចគ្នា `with_cpu_li` ទទួលតារាងប្រូសេសឺដែលមកជាមួយបន្ទះ；`pin_current` កត់ត្រាស្នូលបច្ចុប្បន្ន `pin_verify` ផ្ទៀងផ្ទាត់កំណត់ត្រា。
 - `BareWake` អនុវត្ត `RemoteWake`: `wake` increment ការ wake 代号 ហើយ trigger inter-core interrupt, `wake_from_core` ពេល source core គឺជា owning core ត្រូវប្រើ `sev`។
 
 ### ប្រព័ន្ធសំណងផ្ទាំង
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - Watch handle drop ពេល clear ខ្លួនឯងនិង waiters, មិនមាន `dir_watch_close` ក៏មិន remaining ទេ។
 - `dir_watch_next` single take យក event ទាំងអស់នៃ monitor នេះ; ពេល task cancel គ្រាន់ clear waiters, មិន remaining event។
 - `dir_watch_close` idempotent, កាលបិទរួច event ត្រូវ discard, ការរង់ចាំបន្ទាប់ return `Closed`។
-- `proc_wait_exit` និង `raw_fd_wait` go តាម network completion ring, រាល់តែមួយ decode exit status និង readiness flag; បើបើក `proc` ព្រមទាំង hook តែមួយ, `proc_wait_exit` ជាមុនសិន ask `BareProcHook::wait_exit`, ពេល hook return `Unsupported` fallback ទៅ completion ring។
+- `proc_wait_exit` និង `raw_fd_wait` ដើរតាមរង្វង់បញ្ចប់បណ្ដាញ ដោយឌិកូដស្ថានភាពចេញ និងទង់រួចរាល់រៀងៗខ្លួន；ហេនដលតាមដានវិវរណ៍ដើមគឺ `BareRawHandle`។ ប្រសិនបើបើក `proc` ក្នុងពេលតែមួយ ហើយបានភ្ជាប់ហុក `proc_wait_exit` នឹងសួរ `BareProcHook::wait_exit` ជាមុន ពេលហុកត្រឡប់ `Unsupported` វានឹងត្រឡប់ទៅរង្វង់បញ្ចប់វិញ。
 
 ### Domain hook
 
-ហ្គុកដែនទាំងអស់ត្រូវបានរក្សាទុកក្នុងដ្រាយវើរជាទម្រង់ `&'static dyn` ហើយភ្ជាប់តាម `set_*_hook` ។ ហ្គុកដែលមិនទាន់ភ្ជាប់នឹងធ្វើឱ្យការហៅដែលត្រូវគ្នានឹងវាត្រឡប់ `Unsupported` ហើយ `IoDriver::cap()` នឹងលុប bit ដែលត្រូវគ្នា។ ថេរ `CAP` នៅតែឆ្លុះបញ្ចាំងលក្ខណៈពេលកំណត់។
+ហុកដែនទាំងអស់ត្រូវបានរក្សាទុកក្នុងកម្មវិធីបញ្ជាក្នុងទម្រង់ `&'static dyn` ហើយភ្ជាប់ដោយ `set_*_hook`។ ហុកដែលមិនបានភ្ជាប់ធ្វើឱ្យការហៅដែលពាក់ព័ន្ធត្រឡប់ `Unsupported` `IoDriver::cap()` នឹងសម្អាតប៊ីតដែលពាក់ព័ន្ធ；ថេរ `CAP` នៅតែឆ្លុះបញ្ចាំងលក្ខណៈពិសេសនៅពេលចងក្រង។ `BareNullHook` គឺជាការអនុវត្តទទេទាំងស្រុងនៃហុកវេទិកា សម្រាប់ការធ្វើតេស្ត និងការចាប់ផ្តើមកម្រិតបន្ទះដែលមិនទាន់ភ្ជាប់ផ្នែករឹង。
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` និង `volume_info` support `FsBulkDirDriver`; `mount_list` ផ្តល់ initial snapshot សម្រាប់ mount watch។ Directory record ត្រូវ board-level read-only volume layer ផ្តល់ផ្ទាល់, មិន go តាម block descriptor។
 - `MountWatchDriver` (`watch`): `mount_watch_open` ពេល open ដំបូង ប្រើ hook seed snapshot; board ប្រើ `inject_mount_event` report hotplug, driver update snapshot និង wake waiting task។ បើ backlog នៃ monitor តែមួយ លើស 8 ពេល ត្រូវ fold ជារាល់តែមួយ `Overflow`, caller គួរ read `mount_list` ម្តងទៀត។ Handle កាន់ owning identity, ផ្តល់ទៅ driver ផ្សេង return `InvalidInput`។
-- `BareShmHook` (`shm`): `shm_alloc` ពី reserved physical page pool return direct-mapped base ទំនាក់ទំនង និង physical handle; driver verify alignment និង length, `BareShmRegion` drop ពេល return quota តាម `shm_free`។ តាមព្រឹត្តិការណ៍ align 4 KiB, `shm_create_aligned` support ដល់ 16 KiB; `shm_from_raw` តាម `shm_adopt` គ្រប់ region ដែល transfer រួច, តាមព្រឹត្តិការណ៍ return `Unsupported`។
+- `BareShmHook`（`shm`）៖ `shm_alloc` ត្រឡប់មូលដ្ឋានផែនទីផ្ទាល់ និងហេនដលរូបវន្តពីអាងទំព័ររូបវន្តបម្រុង；កម្មវិធីបញ្ជាផ្ទៀងផ្ទាត់ការតម្រឹម និងប្រវែង ពេល `BareShmRegion` ត្រូវបំផ្លាញ វាត្រឡប់កូតាតាមរយៈ `shm_free`។ ការតម្រឹមលំនាំដើម 4 KiB（`BARE_SHM_ALIGN`） `shm_create_aligned` គាំទ្ររហូតដល់ 16 KiB（`BARE_SHM_ALIGN_MAX`）；`shm_from_raw` កាន់កាប់តំបន់ដែលបានផ្ទេររួចតាមរយៈ `shm_adopt` លំនាំដើមត្រឡប់ `Unsupported`。
 - `BareProcHook` (`proc`): `spawn` return pid និង std stream pipe handle, `signal` ដាក់ `ProcSignal`, `wait_exit` report `ProcExitStatus`; `proc_wait_status` expose exit status query។
-- `BareConsoleHook` (`tty`): `info` return `TtyInfo`, `set_raw` return កាលានុវត្តភាព raw មុន switch; `BareRawGuard` drop ពេល exact ក្រោក កាលានុវត្តភាពនោះ, អាច nest បានសុវត្ថិភាព។ Board ប្រើ `inject_tty_event` report key press, ចុច cancel ឬ window size change, `tty_next_event` wake waiting task។
+- `BareConsoleHook`（`tty`）៖ `info` ត្រឡប់ `TtyInfo` `set_raw` ត្រឡប់ស្ថានភាពដើមមុនពេលប្តូរ；ពេល `BareRawGuard` ត្រូវបំផ្លាញ វាស្តារស្ថានភាពនោះឡើងវិញយ៉ាងជាក់លាក់ ហើយអាចដាក់ជាន់គ្នាដោយសុវត្ថិភាព។ បន្ទះប្រើ `inject_tty_event` ដើម្បីរាយការណ៍ការចុចគ្រាប់ចុច គ្រាប់ចុចផ្អាក ឬការផ្លាស់ប្តូរទំហំបង្អួច `tty_next_event` ដាស់ភារកិច្ចដែលកំពុងរង់ចាំ；ដែនកំណត់ព្រឹត្តិការណ៍ក្នុងមួយដងគឺ `BARE_TTY_EVENT_MAX` ប្រភេទព្រឹត្តិការណ៍គឺ `BareTtyEvent` / `BareTtyEventKind`。
 - `BareSignalHook` (`signal`): Interrupt handler គ្រាន់ set atomic bitmap, `take_pending` ត្រូវ drain នៅ loop core; driver ត្រូវ latch signal រាល់មួយទៅ monitor ដែល request វា និង wake task, signal ដែល repeated ត្រូវ coalesce។ `inject_signal`/`inject_signal_set` សម្រាប់ loop thread ផ្ទាល់ send។ Watch handle ក៏ verify ម្ចាស់ដូចគ្នា, external handle return `InvalidInput`។
 
 ## Descriptor ABI

@@ -9,11 +9,26 @@ Driver-ak `core` eta `alloc` baino ez ditu menpe, eta `target_os = "none"`-en zu
 - Bi bidalketa-zirkulu eta bi egitasmo-zirkulu: bloke-gailu eta sare-eskaerak bereizita ilaratzen dira; plaka-mailako kodeak kostatik deskritoreak hartzen ditu, eta interruptu aldean slot-begiztan egitasmoak betetzen ditu.
 - Eskaeraren arabera handitzen den slot-taula: driver-ak abioan ez du slotik aurrez gordetzen; gaitasuna lehen idazketarekin orrialdeka handitzen da `sq_cap` mugara, eta slot-en helbidea deskritorearen bizitza-osokoan egonkorra mantentzen du.
 - Kodigoa berriro erabiltzea saihesteko: slota askatzean kodigoa handitzen da; zereginak utzita beranduago iristen den egitasmoa kodigoa ez bat datorrela zeharkatze gisa hartzen da, eta berriro erabilitako slotari ez dio kolpatuko.
-- Pitzeko itzaropenik gabe: lo egin aurretik kritiko-eremu berean esnarpen-kodigoa eta egitasmo-kontaketa egiaztatzen dira; itxarpen laburrean `sevl`/`wfe` erabiltzen da, luzean `wfi` eta nukleo-arte interruptuak.
+- Galera gabeko esnatzea: esnatze-kodea eta osatze-kontagailua `AtomicU64` batean sartuta, CAS bakar batekin jakinarazpena erreklamatzen da eta belaunaldia aurreratzen; lo egin aurretik, atal kritiko berean egiaztatzen da; itxaronaldi laburrek `sevl`/`wfe` erabiltzen dute, eta luzeek `wfi` gehi nukleoen arteko interrupzioa.
 - Ezaugarri ortogonalak: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` guztiak independenteak; lehenetsita guztiak itzita, eta `aarch64-unknown-none` eta `x86_64-unknown-none`-n libre konbinatu eta konpilatu daitezke.
 - Domainuko hook pluggagarriak: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` `BareDriver::set_*_hook` bidez muntatzen dira; hookik ez dagoenean, dagokion gaitasunak `Unsupported` itzultzen du, eta `cap()`-ek gaitasun hori ere itzaliko du.
 - Etsai-borobila egiaztapena: muntzio-ikuskapen eta seinale-ikuskapen etsaiak jabe-identifikatzailea daramate; beste driver bati ematen badira `InvalidInput`-a itzultzen dute, slot erabatekin jokatu gabe.
 - Liburutegi estandarraren ezarpenik gabe: gidatzailearen barruko errorea eskuiz `Display` implementatzen du eta `hio_trait::IoError` bihurtzen da, gailuaren jatorrizko egoera-kodeak gordetzen direlarik; hiru gaitasunak zuzenean `IoResult` itzultzen dute, interfaze publikoak ez du barruko errota-zenbakizuna erakusten.
+
+## Ezaugarrien atea
+
+| Ezaugarriaren izena | Elkarrekin gaitzen du | Gaitasun berriak |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Lehenetsia hutsa | Bat ere ez | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`、`BareFile`、`FsBulkDirDriver` eta `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm` | Bat ere ez | `ShmDriver`、`BareShmRegion`、`BareShmHook` eta lerrokatze-konstanteak |
+| `proc` | Bat ere ez | `ProcSpawnDriver`、`BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`、`BareRawGuard`、`BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`、`BareSignal`、`BareSignalHook` |
+
+`hio_slab` berreskura daitekeen slot-taula behar duten xafletan soilik sartzen da; `shm` eta `proc` erabat domeinu-kakoek hartzen dituzte, eta ez dute mendekotasun hori barnean hartzen.
 
 ## Fitxategi-antolaketa
 
@@ -21,7 +36,7 @@ Driver-ak `core` eta `alloc` baino ez ditu menpe, eta `target_os = "none"`-en zu
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Moduluen esportazioak eta interfaze publikoak.                      |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` eta `BareNullHook` portablea.        |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` eta slot-taula. |
+| `src/driver/` | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、deskriptoreen ilara eta beharren arabera hazten den slot-taula. |
 | `src/future.rs`          | Egitasmoa itxarotzen duen zeregin-eragiketa: egoera, luzera finkoko emaitza, irakurketa- eta idazketa-buffer. |
 | `src/error.rs`           | Barne-erroi sailkapena eta egitasmo-egoera deskriptatzea.          |
 | `src/event_queue.rs`     | Muntzio, direktorio eta kontsola partekatutako ekintza-kosta.       |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: deskritore untsiak hartzeko-estarara bidaltzen ditu; `submit_all` faltsua bada, gehienez 32 eraman dira aldikoan.
 - `drain_blk_submit_li` / `drain_net_submit_li`: gailu-erreskutan deskritoreak ateratzen dituzte, idaztutako kopurua itzultzen dute.
 - `submit_wait`: lehenbizi bidaltzen du, eta gero bi egitasmo-zirikulua hutsitzen du; egitasmoik ez badago, denbora-muga laburra edo `wfi`-ra sartzen da; nukleo-arte interruptuak esnartzen badu, zeroa itzultzen du.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: airean doan slotak, zeharkatutako egitasmoak, biltutako egitasmoak, deskritore untsiak eta hartzeko deskritoreen zenbaketak.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: bidean dauden sloten, osatze zaharkituen, ezeztatzearen ondoren osatzeak askatutako umezurtzen, prestaturiko deskriptoreen eta jasotzeko dauden deskriptoreen kontagailuak.
 - `local_wake`: ziklo honetarako `BareWake`-a itzultzen du.
+- `BareQueue`-k bloke-gailuen eta sareko bidalketa-ilarak bereizten ditu; `slot_leak_cnt`-ek driverra suntsitzean oraindik itzuli ez diren slotak jakinarazten ditu, plaka-mailako probek ihesak egiaztatzeko.
 
 ### Plataforma eta topologia
 
 - `BarePlatform<H>`-k `Platform` inplementatzen du: `probe_topo` nukleo bakarreko `BareTopo`-a itzultzen du, `new_driver`-k `H::default()`-ekin hooka sortzen du; ekintza-parametroak behar dituzten plakak `BareDriver::new_on` erabiltzen dute zuzenean.
-- `BareTopo::with_core_cnt` errendimendu-nukle berdinak sortzen ditu, `with_cpu_li`-k plaka beraren prozesadore-taula onartzen du; `pin_current`-k nukle oraindikoa erregistratzen du, `pin_verify`-k egiaztatzen du.
+- `BareTopo::new`-ek (eta `Default`-ek) nukleo bakarreko errendimendu-topologia homogeneoa eraikitzen dute; `with_cpu_li`-k plakaren beraren prozesadore-taula onartzen du; `pin_current`-ek uneko nukleoa erregistratzen du, eta `pin_verify`-ek erregistroa egiaztatzen du.
 - `BareWake`-k `RemoteWake` inplementatzen du: `wake`-k esnarpen-kodigoa handitu eta nukleo-arte interruptua pizten du; `wake_from_core`-k jatorri-nuklea jabe-nuklea denean `sev` erabiltzen du.
 
 ### Fitxategi-sistema
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - Ikuskapen-etsaiaren suntsitzean bere ekintza eta itxarailuak garbitzen ditu; `dir_watch_close` eskuarki egin ez bada ere ez da ezer ezkerretan geratzen.
 - `dir_watch_next`-k ikuskapen horren ekintza guztiak hartzeten ditu aldikoan; zereginak utzita itxarailuak garbitzen dira soilik, ekintzak geratzen dira.
 - `dir_watch_close` idempotentea da; itxita ekintzak baztertzen dira, geroago itxaroten bada `Closed`-a itzultzen du.
-- `proc_wait_exit` eta `raw_fd_wait` sare-egitasmo-zirikulutik pasatzen dira; irten-egoera eta prest-zenbakiak bereizita deskriptatzen dira. `proc` gaituta eta hooka konektatuta badago, `proc_wait_exit`-k lehenbizi `BareProcHook::wait_exit`-ari galdera egiten dio; hookak `Unsupported`-a itzultzen badu egitasmo-zirikulura itzultzen da.
+- `proc_wait_exit` eta `raw_fd_wait` sareko osatze-eraztunetik doaz, eta irteera-egoera eta prestasun-marka deskodetzen dituzte hurrenez hurren; deskriptore gordinaren zaintza-heldulekua `BareRawHandle` da. `proc` aldi berean gaituta badago eta kakoa muntatuta badago, `proc_wait_exit`-ek lehenengo `BareProcHook::wait_exit` galdetzen dio; kakoak `Unsupported` itzultzen badu, osatze-eraztunera itzultzen da.
 
 ### Arlo-hookak
 
-Domainuko hook guztiak `&'static dyn` forman gordetzen dira driverraren barruan, eta `set_*_hook` erabiliz muntatzen dira. Muntatu gabeko hookek dagokion deia `Unsupported` itzultzea eragiten dute, `IoDriver::cap()`-ek dagokion bita garbitzen du; `CAP` konstanteak oraindik konpilazio-garaiko ezaugarriak islatzen ditu.
+Domeinu-kakoak `&'static dyn` gisa gordetzen dira driverrean, eta `set_*_hook` erabiliz muntatzen dira. Muntatu gabeko kakoek dagokion deia `Unsupported` itzultzea eragiten dute; `IoDriver::cap()`-ek dagokion bita garbitzen du; `CAP` konstanteak oraindik konpilazio-garaiko ezaugarriak islatzen ditu. `BareNullHook` plataformako kakoen inplementazio erabat hutsa da, probetarako eta oraindik hardwarearekin konektatu gabeko plaka-abioan erabiltzeko.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` eta `volume_info` `FsBulkDirDriver`-ri eusten diete; `mount_list` muntzio-ikuskapenerako lehen-birak ematen du. Direktorio-erregistroak plaka-mailako bolumen irakurri-betean zuzenean sortzen dira, bloke-deskrioreetatik pasatzen ez dira.
 - `MountWatchDriver` (`watch`): `mount_watch_open` lehen irekitzean hook-arekin birak hasi egiten du; plakak `inject_mount_event` bidez beroa/berriroa erreportatzen du, driver-ak birak eguneratu eta itxarailu-zeriginak esnatzen ditu. Ikuskapen bakarrak 8 baino gehiago pilatzen baditu, `Overflow` batean batzen dira; deilek `mount_list` berriro irakurri behar du. Etsaiak jabe-identifikatzailea daramat, beste driver bati ematen badira `InvalidInput`-a itzultzen du.
-- `BareShmHook` (`shm`): `shm_alloc`-k gordetako fisiko-orri-pozitik zuzenean mapatutako oinarrizko helbidea eta fisiko-etsaia itzultzen ditu; driver-ak leihadura eta luzera egiaztatzen ditu, `BareShmRegion` suntsitzean `shm_free` bidez kuota itzultzen du. Lehenetsita 4 KiB leihadura, `shm_create_aligned` 16 KiB arte laguntzen du; `shm_from_raw`-k `shm_adopt` bidez transferitutako eremua jaso egiten du, lehenetsita `Unsupported`-a itzultzen du.
+- `BareShmHook` (`shm`): `shm_alloc`-ek erreserbatutako orrialde fisikoen multzotik mapa zuzeneko oinarria eta helduleku fisikoa itzultzen ditu; driverrak lerrokatzea eta luzera egiaztatzen ditu, eta `BareShmRegion`-ek suntsitzean `shm_free` bidez ematen du kuota. Lerrokatze lehenetsia 4 KiB da (`BARE_SHM_ALIGN`), `shm_create_aligned`-ek 16 KiB arte onartzen du (`BARE_SHM_ALIGN_MAX`); `shm_from_raw`-ek `shm_adopt` bidez transferitutako eskualdea hartzen du, eta lehenespenez `Unsupported` itzultzen du.
 - `BareProcHook` (`proc`): `spawn`-k pid eta estandar-irteera hentsuak itzultzen ditu, `signal`-ek `ProcSignal` injektatzen du, `wait_exit`-ek `ProcExitStatus` ematen du; `proc_wait_status`-k irten-egoera-erketazioa adierazten du.
-- `BareConsoleHook` (`tty`): `info`-k `TtyInfo`-a itzultzen du, `set_raw`-k aurreko gorrotua itzultzen du; `BareRawGuard` suntsitzean egoera hori zehazki berreskuratzen du, seguruak dira barne-nestekak. Plakak `inject_tty_event` bidez teklak, eten-tekla edo leiho-tamaina-aldaketak erreportatzen ditu, `tty_next_event`-k itxarailu-zeriginak esnatzen ditu.
+- `BareConsoleHook` (`tty`): `info`-k `TtyInfo` itzultzen du, `set_raw`-ek aldatu aurreko egoera gordina itzultzen du; `BareRawGuard`-ek suntsitzean egoera hori zehaztasunez berrezartzen du, eta modu seguruan habiaratu daiteke. Plakak `inject_tty_event` erabiltzen du tekla-sakatzeak, etete-tekla edo leihoaren tamainaren aldaketak jakinarazteko; `tty_next_event`-ek itxaroten ari diren zereginak esnatzen ditu; gertaera bakarreko gehienezko muga `BARE_TTY_EVENT_MAX` da, eta gertaera-mota `BareTtyEvent` / `BareTtyEventKind` da.
 - `BareSignalHook` (`signal`): Interruptu-ordainariak atomo bit-maparen bita pizten du soilik, `take_pending`-k ziklo-nukloan hutsitzen du; driver-ak seinale bakoitza eskaera egin duen ikuskapenean lokatzen du eta zeriginak esnatzen ditu, seinale bikoiztuak batzen dira. `inject_signal`/`inject_signal_set` ziklo-sariak zuzenean injektatzeko. Ikuskapen-etsaiak berdin jabea egiaztatzen du, kanpo-etsaiak `InvalidInput`-a itzultzen du.
 
 ## Deskritore ABIa

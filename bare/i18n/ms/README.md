@@ -9,11 +9,26 @@ Pemandu hanya bergantung pada `core` dan `alloc`, dan boleh dikompil terus pada 
 - Dua gelung penyerahan dan dua gelung siap: permintaan peranti blok dan rangkaian dikejar secara berasingan, kod aras papan mengambil deskriptor mengikut barisan, dan sisi gangguan mengisi semula siap mengikut kunci slot.
 - Peningkatan jadual slot mengikut keperluan: pemandu tidak melarangkan slot semasa permulaan, keupayaan bertambah mengikut halaman bersama penulisan pertama sehingga had `sq_cap`, dan alamat slot kekal stabil sepanjang kitaran hidup deskriptor.
 - Nombor jilid mencegah pemakaian semula: ketika slot dibebaskan, nombor jilid ditambah; siap yang lewat selepas pembatalan tugas dikira sebagai siap usang kerana nombor jilid tidak sepadan, dan tidak akan menepati slot yang telah dipakainya semula.
-- Pengaktifan tanpa kehilangan: sebelum tidur, nombor jilid pengaktifan dan kiraan siap disahkan dalam zon kritis yang sama; tunggu pendek menggunakan `sevl`/`wfe`, tunggu panjang menggunakan `wfi` ditambah gangguan antaranukleus.
+- Bangun tanpa kehilangan: kod penggera dan kiraan selesai dipadatkan ke dalam satu `AtomicU64`, dengan CAS tunggal menuntut pemberitahuan dan memajukan generasi; pengesahan dalam kawasan kritikal yang sama sebelum tidur, tunggu pendek menggunakan `sevl`/`wfe`, tunggu panjang menggunakan `wfi` tambah gangguan antara teras.
 - Ciri ortogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` masing-masing berdikari; semua dimatikan secara lalai, dan boleh digabungkan bebas untuk dikompil ke `aarch64-unknown-none` dan `x86_64-unknown-none`.
 - Cangkuk domain boleh dilakapkan: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` dilakapkan melalui `BareDriver::set_*_hook`; apabila tiada cangkuk, keupayaan berkaitan akan mengembalikan `Unsupported`, dan `cap()` juga akan mematikan keupayaan tersebut.
 - Pengesahan pemilikan pemegang: pemegang pemantau pendakapan dan pemantau isyarat membawa pengecam pemilik; apabila diserahkan kepada pemandu lain untuk digunakan, `InvalidInput` dikembalikan, dan tidak akan mengeserong slot tidak berkaitan.
 - Tiada kebergantungan pada pustaka standard: ralat dalaman pemacu melaksanakan `Display` secara tulisan tangan dan menukarkannya kepada `hio_trait::IoError`, mengekalkan kod status asal peranti; hook domain secara langsung mengembalikan `IoResult`, antara muka awam tidak mendedahkan enum ralat dalaman.
+
+## Gating ciri
+
+| Nama ciri | Diaktifkan bersama | Keupayaan baharu |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Lalai kosong | Tiada | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` dan `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Tiada | `ShmDriver`, `BareShmRegion`, `BareShmHook` dan pemalar penjajaran |
+| `proc` | Tiada | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` hanya diperkenalkan dalam hirisan yang memerlukan jadual slot boleh dikitar semula; `shm` dan `proc` dipikul sepenuhnya oleh cangkuk domain, tidak menarik masuk kebergantungan tersebut.
 
 ## Susunan fail
 
@@ -21,7 +36,7 @@ Pemandu hanya bergantung pada `core` dan `alloc`, dan boleh dikompil terus pada 
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Eksport modul dan muka suruh awam.                                   |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` dan `BareNullHook` yang boleh dialihkan. |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` dan jadual slot. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, baris gilir deskriptor dan jadual slot yang berkembang mengikut keperluan. |
 | `src/future.rs`          | Tugas operasi menunggu siap: status, hasil panjang tetap, penimbal baca dan penimbal tulis. |
 | `src/error.rs`           | Pengelasan ralat dalaman dan penyahkodan status siap.                |
 | `src/event_queue.rs`     | Barisan peristiwa dikongsi antara pendakapan, direktori dan konsol.  |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: mengalihkan deskriptor bersemak ke barisan penyerahan yang boleh diambil; apabila `submit_all` palsu, setiap kali paling banyak 32 butir dialihkan.
 - `drain_blk_submit_li` / `drain_net_submit_li`: mengeluarkan deskriptor mengikut kategori peranti, mengembalikan bilangan butir ditulis.
 - `submit_wait`: terlebih dahulu menyerahkan, kemudian mengosongkan dua gelung siap; apabila tiada siap, mengikut tamat masa masuk ke tunggu pendek atau `wfi`, apabila diaktifkan oleh gangguan antaranukleus maka mengembalikan sifar.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: kiraan slot dalam perjalanan, siap usang, siap telah dituai, deskriptor bersemak dan deskriptor tertunda.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: kiraan bagi slot dalam perjalanan, penyempurnaan lapuk, anak yatim yang dilepaskan oleh penyempurnaan selepas pembatalan, deskriptor sementara dan deskriptor yang menunggu untuk diambil.
 - `local_wake`: mengembalikan `BareWake` yang menunjuk ke kitaran ini.
+- `BareQueue` membezakan baris gilir penyerahan peranti blok dan rangkaian; `slot_leak_cnt` melaporkan slot yang masih belum dipulangkan semasa pemusnahan pemacu, untuk ujian peringkat papan menyemak kebocoran.
 
 ### Platform dan Topologi
 
 - `BarePlatform<H>` melaksanakan `Platform`: `probe_topo` mengembalikan `BareTopo` nukleus tunggal, `new_driver` membina hook dengan `H::default()`; papan yang memerlukan parameter masa larian terus gunakan `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` membina nukleus prestasi homogena, `with_cpu_li` menerima jadual pemproses bawaan papan; `pin_current` merekodkan nukleus semasa, `pin_verify` mengesahkan rekod.
+- `BareTopo::new` (dan `Default`) membina topologi prestasi homogen satu teras, `with_cpu_li` menerima jadual pemproses bawaan papan; `pin_current` merekodkan teras semasa, `pin_verify` menyemak rekod.
 - `BareWake` melaksanakan `RemoteWake`: `wake` menambah nombor jilid pengaktifan dan mencetuskan gangguan antaranukleus, `wake_from_core` apabila nukleus sumber ialah nukleus pemilik, gunakan `sev` sebagai gantinya.
 
 ### Sistem fail
@@ -140,17 +156,17 @@ Selepas membolehkan `watch`, `WatchDriver` dilaksanakan.
 - Apabila pemegang pemantau dihancurkan, peristiwa dan penunggunya dibersihkan; walaupun `dir_watch_close` tidak dipanggil secara eksplisit pun, tiada baki.
 - `dir_watch_next` mengambil semua peristiwa pemantauan tersebut dalam satu operasi; apabila tugas dibatalkan, hanya penunggu dibersihkan, tiada peristiwa tinggal.
 - `dir_watch_close` idempoten, peristiwa selepas ditutup dibuang, menunggu susulan mengembalikan `Closed`.
-- `proc_wait_exit` dan `raw_fd_wait` melalui gelung siap rangkaian, masing-masing menyahkod status keluar dan tanda siap; jika `proc` turut dibenarkan dan hook telah disemat, `proc_wait_exit` terlebih dahulu bertanya kepada `BareProcHook::wait_exit`, apabila hook mengembalikan `Unsupported` maka kembali kepada gelung siap.
+- `proc_wait_exit` dan `raw_fd_wait` melalui gelung penyempurnaan rangkaian, masing-masing menyahkod status keluar dan bendera sedia; pemegang pemantauan deskriptor mentah ialah `BareRawHandle`. Jika `proc` didayakan serentak dan cangkuk dipasang, `proc_wait_exit` terlebih dahulu bertanya kepada `BareProcHook::wait_exit`, apabila cangkuk mengembalikan `Unsupported` kembali ke gelung penyempurnaan.
 
 ### Hook Domain
 
-Cangkuk domain disimpan dalam pemandu dalam bentuk `&'static dyn`, dilakapkan menggunakan `set_*_hook`. Cangkuk yang belum dilakapkan menyebabkan panggilan berkaitan mengembalikan `Unsupported`, dan `IoDriver::cap()` akan membersihkan bit berkaitan; pemalar `CAP` masih mencerminkan ciri masa kompilan.
+Cangkuk domain semuanya disimpan dalam pemacu dalam bentuk `&'static dyn`, dipasang menggunakan `set_*_hook`. Cangkuk yang belum dipasang menyebabkan panggilan berkenaan mengembalikan `Unsupported`, `IoDriver::cap()` akan mengosongkan bit berkenaan; pemalar `CAP` masih mencerminkan ciri masa kompilasi. `BareNullHook` ialah pelaksanaan kosong sepenuhnya untuk cangkuk platform, untuk digunakan oleh ujian dan permulaan peringkat papan yang belum disambungkan kepada perkakasan.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` dan `volume_info` menyokong `FsBulkDirDriver`; `mount_list` menyediakan gambar awal untuk pemantauan pendakapan. Rekod direktori dihasilkan terus oleh lapisan jilid baca sahaja aras papan, tidak melalui deskriptor blok.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pada pembukaan pertama menggunakan hook untuk menanam gambar; papan melaporkan penyisipan/pencabutan panas dengan `inject_mount_event`, pemandu mengemas kini gambar dan mengaktifkan tugas menunggu. Apabila tangguhan pemantauan tunggal melebihi 8 butir, dilipat kepada satu `Overflow`, pihak pemanggil hendaklah membaca semula `mount_list`. Pemegang membawa pengecam pemilik, diserahkan kepada pemandu lain mengembalikan `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` mengembalikan alamat asas pemetaan terus dan pemegang fizikal daripada kolam halaman fizikal terkekalkan; pemandu mengesahkan penyelarasan dan panjang, `BareShmRegion` apabila dihancurkan mengembalikan kuota melalui `shm_free`. Penyelarasan lalai 4 KiB, `shm_create_aligned` menyokong hingga 16 KiB; `shm_from_raw` melalui `shm_adopt` mengambil alih kawasan yang telah dipindahkan, secara lalai mengembalikan `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` mengembalikan alamat asas pemetaan langsung dan pemegang fizikal daripada kolam halaman fizikal terpelihara; pemacu mengesahkan penjajaran dan panjang, `BareShmRegion` semasa pemusnahan memulangkan kuota melalui `shm_free`. Penjajaran lalai 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` menyokong sehingga 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` melalui `shm_adopt` mengambil alih kawasan yang telah dipindahkan, secara lalai mengembalikan `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` mengembalikan pid dan pemegang saluran aliran piawai, `signal` menghantar `ProcSignal`, `wait_exit` melaporkan `ProcExitStatus`; `proc_wait_status` mempamerkan pertanyaan status keluar.
-- `BareConsoleHook` (`tty`): `info` mengembalikan `TtyInfo`, `set_raw` mengembalikan keadaan mentah sebelum tukar; `BareRawGuard` apabila dihancurkan memulihkan keadaan tersebut secara tepat, boleh disarang dengan selamat. Papan melaporkan kekunci, kunci henti atau perubahan saiz tetingkap menggunakan `inject_tty_event`, `tty_next_event` mengaktifkan tugas menunggu.
+- `BareConsoleHook` (`tty`): `info` mengembalikan `TtyInfo`, `set_raw` mengembalikan keadaan mentah sebelum bertukar; `BareRawGuard` semasa pemusnahan memulihkan keadaan itu dengan tepat, boleh bersarang dengan selamat. Papan menggunakan `inject_tty_event` untuk melaporkan tekan kekunci, kekunci batal atau perubahan saiz tetingkap, `tty_next_event` membangunkan tugas yang menunggu; had setiap peristiwa ialah `BARE_TTY_EVENT_MAX`, jenis peristiwa ialah `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): pengendali gangguan hanya menetapkan petak bit atomik, `take_pending` mengosongkan pada nukleus kitaran; pemandu menguncikan setiap jenis isyarat kepada pemantauan yang memintanya dan mengaktifkan tugas, isyarat berulang akan digabungkan. `inject_signal`/`inject_signal_set` untuk penghantaran langsung oleh benang kitaran. Pemegang pemantauan juga mengesahkan pemilik, pemegang luaran mengembalikan `InvalidInput`.
 
 ## ABI Deskriptor

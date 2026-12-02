@@ -335,8 +335,11 @@ fn main() {
 
 `LocalBuf` 與 `LocalBufMut` 只屬於一個核，參照計數放在 `Cell<u32>` 中，型別標記為既不 `Send` 也不 `Sync`。
 
-`LocalBuf` 有三種儲存方式：不超過 23 位元組（`INLINE_CAP`）的負載放在值內；靜態負載借用 `&'static [u8]`；更大的負載放入共享塊。共享塊有兩種頭：普通塊把 16 位元組 `RcShared` 與負載放在同一分配裡，分離頭 `DetachedShared` 單獨分配，指向一塊精確大小的裸塊。只有 `LocalBuf` 實作 `Clone`：內聯負載逐位元組複製，靜態負載共享，共享塊加一。
+`LocalBuf` 有三種儲存方式：不超過 `INLINE_CAP`（23 位元組）的負載放在值內；靜態負載借用 `&'static [u8]`；更大的負載放進共享區塊。共享區塊有兩種頭：普通區塊把 16 位元組 `RcShared` 與負載放在同一分配裡，分離頭 `DetachedShared` 單獨分配，指向一塊精確大小的裸區塊。只有 `LocalBuf` 實作 `Clone`：內聯負載逐位元組複製，靜態負載共享，共享區塊加一。
 
+`LocalBuf` 實作 `Deref<Target = [u8]>` 與 `AsRef<[u8]>`，`LocalBufMut` 另加 `DerefMut` 與 `AsMut<[u8]>`。
+
+- `INLINE_CAP`：內聯負載上限，常數 23。
 - `new` / `from_static`：空值不分配，靜態負載不複製。
 - `copy_from_slice`：把負載複製進內嵌值或普通共享塊。
 - `from_vec`：不超過 `INLINE_CAP` 的負載複製內嵌；更大的負載直接接管 `Vec` 的堆分配，不複製也不重新分配；空向量按普通複製處理並自行釋放。
@@ -349,6 +352,7 @@ fn main() {
 
 `LocalBufMut` 沒有內嵌路徑，也不實作 `Clone`：`with_cap` 在 `cap > 0` 時直接分配恰好 `cap` 位元組的無頭裸塊，不加任何頭部，所以 4 KiB 請求正好命中分配器的 4 KiB 尺寸類；`cap == 0` 與 `new` 一樣不分配。獨享析構直接釋放裸塊。
 
+- `new` / `with_cap` / `with_shared_cap`：建立空值、分配恰好 `cap` 位元組的裸區塊，或一次性分配共享頭與負載，供隨後的 `freeze` 直接移交。
 - `len` / `cap` / `is_empty` / `remaining_mut`：可見長度、容量、判空與剩餘可寫。
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`：可見位元組的讀寫與長度調整，`set_len` 為 `unsafe`。
 - `clear`：隱藏全部位元組，並在它是唯一屬主時把塊首空出的前綴算回容量；分離頭塊同時脫離頭部，恢復為無頭狀態。
@@ -386,7 +390,7 @@ fn main() {
 - `new` / `with_cfg` / `cfg`：建立池並讀取或設定策略。
 - `alloc` / `alloc_for`：借出指定檔位或最小可容納尺寸的區塊，後者對零與超大尺寸回傳 `None`。
 - `trim_idle_rss`：接收單調奈秒讀數，按整數指數加權移動平均估計高水位，解除閒置頁塊區映射或就地丟棄常駐頁，回傳回收數量。
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`：活躍區塊、映射頁塊區與映射位元組數。
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`：單檔或全部活躍區塊、映射頁塊區與映射位元組數。
 - 複製只增加句柄計數；最後一個句柄釋放時，完全閒置的頁塊區立即解除映射，忙碌的頁塊區在最後一塊歸還時自行釋放。
 - `PoolInner` 實作 `ReclaimHook`，`BufPool` 的 `on_reclaim` 轉發到 `trim_idle_rss`。
 - `reclaim_weak`：回傳綁定共用池狀態的 `Weak<dyn ReclaimHook>`。鉤子隨頁塊區存活，驅動註冊回收鉤子時無須再保留一個僅為 `Weak` 而存在的 `Rc<BufPool>`。
@@ -408,7 +412,7 @@ fn main() {
 - `write_all`：寫出整個已初始化前綴；首趟同樣直接遞交緩衝區，一次寫完即回傳；接收方一個位元組都不接受報 `WriteZero`。
 - `write_vec_all`：依 `total_len` 寫完整個向量，部分寫入後由內部游標隱藏已接受的位元組，下一輪從正確位置繼續；回傳 `(結果, 已接受位元組數, 原向量)`，失敗時同樣給出已寫前綴，呼叫方據此判斷能否整段重放。
 - `read_exact_at`：以 `&self` 從 `off` 起連續定位讀取，偏移隨進度前移；偏移相加超出 `u64` 報 `BufError::OffsetOverflow`。
-- `write_all_at`：以 `&mut self` 獨佔定位寫入，避免同一句柄上的寫入交錯。
+- `write_all_at`：以 `&self` 定位寫入整個已初始化前綴，允許同一句柄上對不相交區段併發寫入。
 
 各方法出錯時緩衝區隨錯誤一起回傳。
 

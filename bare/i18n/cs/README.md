@@ -9,11 +9,26 @@ Backend hio pro holé železo a unikernel. Nahrazuje systémová volání jední
 - Dva podávací prstence a dva dokončovací prstence: požadavky na bloková zařízení a síť se frontují zvlášť, kód na úrovni desky bere deskriptory podle fronty a na straně přerušení se dokončení dopĺňují podle klíče slotu.
 - Růst tabulky slotů podle potřeby: při spustení řidiče se sloty nerezervují, kapacita roste od prvního zápisu po stránkách až po horní limit `sq_cap`, adresa slotu zůstává stabilní po celou dobu životního cyklu deskriptoru.
 - Ochrana generacemi proti přepoužití: při uvolnění slotu se generace zvýší, pozdní dokončení po zrušení úlohy je kvůli neshodě generace počítáno jako zastaralé a nepřisoudí se přepoužitému slotu.
-- Nulová ztráta buzení: před usnutím se v jedné kritické oblasti ověří generace buzení a počítadlo dokončení; krátké čekání používá `sevl`/`wfe`, dlouhé čekání `wfi` spolu s mezijadrovým přerušením.
+- Probuzení bez ztráty: generace probuzení a počet dokončení jsou sloučeny do jednoho `AtomicU64`, jedna CAS převezme oznámení a posune generaci; před usnutím se ve stejné kritické sekci ověří, krátké čekání používá `sevl`/`wfe`, dlouhé čekání používá `wfi` plus meziprocesorové přerušení.
 - Ortogonální vlastnosti: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` jsou navzájem nezávislé; výchozí stav je vše vypnuto, libovolná kombinace lze kompilovat pro `aarch64-unknown-none` i `x86_64-unknown-none`.
 - Modulární doménové háky: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` se napojují přes `BareDriver::set_*_hook`; při chybějícím háku odpovídající schopnost vrátí `Unsupported`, `cap()` tuto schopnost současně vypne.
 - Ověření vlastnictví úchopu: úchopy pro sledování připojení a sledování signálů nese identifikátor vlastníka, při předání cizímu řidiči se vrátí `InvalidInput`, nedojde k neoprávněné manipulaci s cizím slotem.
 - Bez závislosti na standardní knihovně: interní implementace chyb ovladače ručně píše `Display` a převádí je na `hio_trait::IoError`, přičemž zachovává původní stavový kód zařízení; doménové háčky vrací přímo `IoResult`, veřejné rozhraní neukazuje vnitřní chybový výčet.
+
+## Řízení funkcí
+
+| Název funkce | Současně zapíná | Nové schopnosti |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Výchozí prázdné | žádné | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` a `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | žádné | `ShmDriver`, `BareShmRegion`, `BareShmHook` a zarovnávací konstanty |
+| `proc` | žádné | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` se zavádí pouze v řezech, které potřebují recyklovatelnou tabulku slotů; `shm` a `proc` jsou plně zajištěny doménovými háčky a tuto závislost nepřitahují.
 
 ## Rozložení souborů
 
@@ -21,7 +36,7 @@ Backend hio pro holé železo a unikernel. Nahrazuje systémová volání jední
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Export modulů a veřejné rozhraní.                                   |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` a portabilní `BareNullHook`.        |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` a tabulka slotů. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, fronta deskriptorů a tabulka slotů rostoucí podle potřeby. |
 | `src/future.rs`          | Úlohy operací čekající na dokončení: stav, výsledek pevné délky, čtení a zápisové buffery. |
 | `src/error.rs`           | Klasifikace vnitřních chyb a dekodování stavu dokončení.            |
 | `src/event_queue.rs`     | Společná fronta událostí pro připojení, adresáře a konzoli.        |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: přesouvá dočasné deskriptory do dostupné podávací fronty; když `submit_all` je false, přesune se najednou nejvýše 32 položek.
 - `drain_blk_submit_li` / `drain_net_submit_li`: bere deskriptory podle kategorie zařízení, vrátí počet zapsaných položek.
 - `submit_wait`: nejdřív podá, poté vyprázdní oba dokončovací prstence; při absenci dokončení podle časového limitu vstoupí do krátkého čekání nebo `wfi`, při buzení mezijadrovým přerušením vrátí nulu.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: počty slotů v letu, zastaralých dokončení, sklizených dokončení, dočasných deskriptorů a deskriptorů k vyzvednutí.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: počet slotů v letu, zastaralých dokončení, osiřelých položek uvolněných dokončením po zrušení, dočasně uložených deskriptorů a deskriptorů čekajících na vyzvednutí.
 - `local_wake`: vrátí `BareWake` ukazující na tuto smyčku.
+- `BareQueue` rozlišuje bloková zařízení a síťové fronty odesílání; `slot_leak_cnt` hlásí sloty, které nebyly vráceny při destrukci ovladače, pro deskové testy k ověření úniků.
 
 ### Platforma a topologie
 
 - `BarePlatform<H>` implementuje `Platform`: `probe_topo` vrací jednoprocesorové `BareTopo`, `new_driver` sestaví hák pomocí `H::default()`; desky vyžadující běhové parametry používají přímo `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` sestaví homogenní výkonnostní jádra, `with_cpu_li` přijímá tabulku procesorů dodanou deskou; `pin_current` zaznamená aktuální jádro, `pin_verify` kontroluje záznam.
+- `BareTopo::new` (a `Default`) vytváří jednojádrovou homogenní výkonnostní topologii, `with_cpu_li` přijímá tabulku procesorů dodanou deskou; `pin_current` zaznamená aktuální jádro, `pin_verify` záznam ověří.
 - `BareWake` implementuje `RemoteWake`: `wake` zvýší generaci buzení a vyvolá mezijadrové přerušení, `wake_from_core` použije `sev`, když zdrojové jádro je zároveň jádrem vlastníka.
 
 ### Souborový systém
@@ -140,17 +156,17 @@ Po zapnutí `watch` se implementuje `WatchDriver`.
 - Při destrukci úchopu pro sledování se vymažou jeho události a čekatelé; i bez explicitního `dir_watch_close` nic nezůstane.
 - `dir_watch_next` jednorázově vezme všechny události daného sledování; při zrušení úlohy se vymažou pouze čekatelé, bez zbývající událostí.
 - `dir_watch_close` je idempotentní, události po uzavření se zahodí, pozdější čekání vrátí `Closed`.
-- `proc_wait_exit` a `raw_fd_wait` probíhají přes dokončovací prstenec sítě, dekodují stav ukončení resp. přípravnou značku; pokud je zároveň zapnuté `proc` a připojen hák, `proc_wait_exit` se nejprve zeptá `BareProcHook::wait_exit`, vrací-li hák `Unsupported`, přepne na dokončovací prstenec.
+- `proc_wait_exit` a `raw_fd_wait` procházejí síťovým dokončovacím kruhem a dekódují stav ukončení, respektive příznak připravenosti; sledovací handle surového deskriptoru je `BareRawHandle`. Pokud je současně povolen `proc` a je zavěšen hook, `proc_wait_exit` se nejprve zeptá `BareProcHook::wait_exit`; když hook vrátí `Unsupported`, vrátí se k dokončovacímu kruhu.
 
 ### Doménové háky
 
-Všechny doménové háky se v ovladači ukládají ve formě `&'static dyn` a napojují se přes `set_*_hook`. Nepřipojený hák způsobí, že odpovídající volání vrátí `Unsupported`; `IoDriver::cap()` smaže odpovídající bit; konstanty `CAP` stále odrážejí vlastnosti v čase kompilace.
+Doménové hooky jsou v ovladači uloženy jako `&'static dyn` a zavěšují se pomocí `set_*_hook`. Nezavěšený hook způsobí, že příslušné volání vrátí `Unsupported`, a `IoDriver::cap()` vymaže odpovídající bit; konstanta `CAP` stále odráží vlastnosti z doby kompilace. `BareNullHook` je plně prázdná implementace platformních hooků pro testy a spouštění na deskách, které ještě nejsou připojeny k hardwaru.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` a `volume_info` podporují `FsBulkDirDriver`; `mount_list` poskytuje počáteční snímek pro sledování připojení. Záznamy adresářů produkuje přímo vrstva jen pro čtení svazku na úrovni desky, neprocházejí deskriptorym blokového zařízení.
 - `MountWatchDriver` (`watch`): při prvním otevření `mount_watch_open` použije hák k naplnění snímku; deska hlásí připojení/vypojení přes `inject_mount_event`, řidič aktualizuje snímek a pobudí čekající úlohy. Při zácpě přes 8 položek u jednoho sledování se zmažou na jednu `Overflow`, volající straně je třeba znovu číst `mount_list`. Úchop nese identifikátor vlastníka, předání jinému řidiči vrátí `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` vrátí z poolu rezervovaných fyzických stránek základní adresu přímého mapování a fyzický úchop; řidič ověří zarovnání a délku, destrukce `BareShmRegion` vrací kvótu přes `shm_free`. Výchozí zarovnání 4 KiB, `shm_create_aligned` podporuje až 16 KiB; `shm_from_raw` převzal přes `shm_adopt` přesunou oblast, výchozí vrací `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` vrací z fondu rezervovaných fyzických stránek přímo mapovanou základní adresu a fyzický handle; ovladač ověřuje zarovnání a délku, `BareShmRegion` při destrukci vrátí kvótu přes `shm_free`. Výchozí zarovnání je 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` podporuje až 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` převezme již převedenou oblast přes `shm_adopt`, ve výchozím případě vrací `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` vrátí pid a úchopy potrubí pro standardní proudy, `signal` odešle `ProcSignal`, `wait_exit` nahlásí `ProcExitStatus`; `proc_wait_status` zpřístupňuje dotaz na stav ukončení.
-- `BareConsoleHook` (`tty`): `info` vrátí `TtyInfo`, `set_raw` vrátí původní stav před přepnutím; destrukce `BareRawGuard` přesně obnoví tento stav, lze bezpečně vnořovat. Deska hlásí stisk klávesy, stisk ukončení nebo změnu velikosti okna přes `inject_tty_event`, `tty_next_event` pobudí čekající úlohy.
+- `BareConsoleHook` (`tty`): `info` vrací `TtyInfo`, `set_raw` vrací původní stav před přepnutím; `BareRawGuard` při destrukci tento stav přesně obnoví a lze bezpečně vnořovat. Deska pomocí `inject_tty_event` hlásí stisk klávesy, stisk přerušovací klávesy nebo změnu velikosti okna, `tty_next_event` probudí čekající úlohu; limit jedné události je `BARE_TTY_EVENT_MAX`, typy událostí jsou `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): rutinka obsluhy přerušení pouze nastaví bity atomové bitmapy, `take_pending` vyprázdní na jádru smyčky; řidič zadrží každý typ signálu do sledování, které si ho vyžádalo, a pobudí úlohy, opakované signály se sloučí. `inject_signal`/`inject_signal_set` umožňují vláknu smyčky přímé odeslání. Úchopy pro sledování ověřují vlastníka stejně, cizí úchop vrátí `InvalidInput`.
 
 ## ABI deskriptorů

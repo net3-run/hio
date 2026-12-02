@@ -335,8 +335,11 @@ Nach dem Zerlegen des ersten Puffers hält ein Guard den Token, panikt das Zerle
 
 `LocalBuf` und `LocalBufMut` gehören ausschließlich zu einem Kern, die Referenzzählung steckt in `Cell<u32>`, die Typen sind weder `Send` noch `Sync`.
 
-`LocalBuf` kennt drei Speicherarten: Lasten von bis zu 23 Bytes (`INLINE_CAP`) werden im Wert selbst abgelegt; statische Lasten leihen `&'static [u8]`; größere Lasten werden in einen geteilten Block platziert. Geteilte Blöcke haben zwei Kopftypen: Normalblöcke legen die 16-Byte-`RcShared`-Kopffelder zusammen mit der Last in dieselbe Zuweisung ab, der getrennte Kopf `DetachedShared` wird separat zugewiesen und verweist auf einen rohen Block exakter Größe. Nur `LocalBuf` implementiert `Clone`: Inline-Lasten werden Byte für Byte kopiert, statische Lasten werden geteilt, bei geteilten Blöcken wird der Zähler inkrementiert.
+`LocalBuf` hat drei Speichervarianten: Nutzdaten bis einschließlich `INLINE_CAP` (23 Byte) werden im Wert selbst abgelegt; statische Nutzdaten entleihen `&'static [u8]`; größere Nutzdaten kommen in einen gemeinsam genutzten Block. Gemeinsam genutzte Blöcke haben zwei Arten von Header: Normale Blöcke legen einen 16 Byte großen `RcShared` und die Nutzdaten in derselben Allokation ab; der abgetrennte Header `DetachedShared` wird separat allokiert und verweist auf einen exakt großen Rohblock. Nur `LocalBuf` implementiert `Clone`: Inline-Nutzdaten werden Byte für Byte kopiert, statische Nutzdaten werden geteilt, und bei gemeinsam genutzten Blöcken wird der Zähler um eins erhöht.
 
+`LocalBuf` implementiert `Deref<Target = [u8]>` und `AsRef<[u8]>`; `LocalBufMut` implementiert zusätzlich `DerefMut` und `AsMut<[u8]>`.
+
+- `INLINE_CAP`: Obergrenze für Inline-Nutzdaten, Konstante 23.
 - `new` / `from_static`: Leerer Wert alloziert nicht, statische Payload wird nicht kopiert.
 - `copy_from_slice`: Kopiert die Last in einen Inline-Wert oder einen normalen geteilten Block.
 - `from_vec`: Lasten bis `INLINE_CAP` werden inline kopiert; größere Lasten übernehmen direkt die Heap-Zuweisung des `Vec` ohne Kopieren oder Neuverteilen; leere Vektoren werden wie eine normale Kopie behandelt und selbstständig freigegeben.
@@ -349,6 +352,7 @@ Nach dem Zerlegen des ersten Puffers hält ein Guard den Token, panikt das Zerle
 
 `LocalBufMut` hat keinen Inline-Pfad und implementiert kein `Clone`: `with_cap` weist bei `cap > 0` direkt genau `cap` Bytes als kopffreien rohen Block zu, ohne jeglichen Kopf, sodass eine 4-KiB-Anforderung exakt die 4-KiB-Größenklasse des Zuweisers trifft; bei `cap == 0` wird wie bei `new` nicht zugewiesen. Exklusives Destruieren gibt den rohen Block direkt frei.
 
+- `new` / `with_cap` / `with_shared_cap`: erzeugen einen leeren Wert, allokieren einen exakt `cap` Byte großen Rohblock oder allokieren gemeinsam genutzten Header und Nutzdaten in einem Schritt, damit ein nachfolgendes `freeze` sie direkt übernehmen kann.
 - `len` / `cap` / `is_empty` / `remaining_mut`: Sichtbare Länge, Kapazität, Leereprüfung und verbleibend schreibbar.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: Lese-/Schreibzugriff und Längenanpassung der sichtbaren Bytes, `set_len` ist `unsafe`.
 - `clear`: Versteckt alle Bytes und bucht bei exklusivem Besitz den am Blockanfang freigewordenen Präfix in die Kapazität zurück; getrennte Kopfblöcke werden gleichzeitig vom Kopf abgekoppelt und in den kopffreien Zustand zurückversetzt.
@@ -386,7 +390,7 @@ Nach dem Zerlegen des ersten Puffers hält ein Guard den Token, panikt das Zerle
 - `new` / `with_cfg` / `cfg`: Pool anlegen und Strategie lesen bzw. setzen.
 - `alloc` / `alloc_for`: Ein Block der angegebenen Stufe bzw. der minimal passenden Größe wird ausgeliehen; Letzterer liefert bei null und überdimensionierten Größen `None`.
 - `trim_idle_rss`: Nimmt eine monotone Nanosekunden-Messung entgegen, schätzt den Hochwasserpegel per ganzzahligem exponentiell gewichtetem gleitendem Mittel, löst die Abbildung idle Arenen oder verwirft persistente Seiten vor Ort und liefert die rezyklierte Anzahl.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: Aktive Blöcke, abgebildete Arenen und abgebildete Bytes.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktive Blöcke je Klasse oder insgesamt, gemappte Seitenblockbereiche und gemappte Byteanzahl.
 - Clonen erhöht nur die Handle-Anzahl; wird der letzte Handle freigegeben, so werden vollständig idle Arenen sofort abgemappt, aktive Arenen werden bei Rückgabe des letzten Blocks selbstständig freigegeben.
 - `PoolInner` implementiert `ReclaimHook`; `BufPool`-`on_reclaim` leitet an `trim_idle_rss` weiter.
 - `reclaim_weak`: liefert einen `Weak<dyn ReclaimHook>`, der an den geteilten Pool-State gebunden ist. Der Hook überlebt so lange wie der Seitenblock-Bereich; Treiber, die Reclaim-Hooks registrieren, müssen nicht mehr ein `Rc<BufPool>` halten, das nur für den `Weak` existiert.
@@ -408,7 +412,7 @@ Nach dem Zerlegen des ersten Puffers hält ein Guard den Token, panikt das Zerle
 - `write_all`: Schreibt den gesamten initialisierten Präfix; der erste Durchgang übergibt den Puffer ebenfalls direkt, bei einmaligem Vollschreiben wird sofort zurückgegeben; akzeptiert der Empfänger keine einzigen Bytes, wird `WriteZero` gemeldet.
 - `write_vec_all`: schreibt den gesamten Vektor gemäß `total_len`; nach einem Teil-Write maskiert ein interner Cursor die akzeptierten Bytes, damit der nächste Durchgang an der korrekten Position weitermacht. Gibt `(Ergebnis, akzeptierte Bytes, Originalvektor)` zurück; bei Fehlschlag wird ebenfalls der bereits geschriebene Präfix gemeldet, wonach der Aufrufer entscheidet, ob ein ganzer Replay möglich ist.
 - `read_exact_at`: Liest per `&self` fortlaufend ab der Position `off`, das Offset rückt mit dem Fortschritt vor; überschreitet die Offset-Addition `u64`, wird `BufError::OffsetOverflow` gemeldet.
-- `write_all_at`: Schreibt per `&mut self` exklusiv an der Position, verhindert Schreib-Interleaving am selben Handle.
+- `write_all_at`: schreibt den gesamten initialisierten Präfix positionsbasiert über `&self` und erlaubt gleichzeitige Schreibzugriffe auf disjunkte Bereiche über dasselbe Handle.
 
 Bei Fehlern in den einzelnen Methoden wird der Puffer zusammen mit dem Fehler zurückgegeben.
 

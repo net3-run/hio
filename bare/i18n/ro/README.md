@@ -9,11 +9,26 @@ Driverul depinde doar de `core` și `alloc` și poate fi compilat direct cu `tar
 - Două inele de trimitere și două inele de completare: cererile pentru dispozitive de bloc și rețea sunt în cozi separate; codul la nivel de placă ia descriptorii pe cozi, iar partea de întrerupere completează pe cheia de slot.
 - Creștere la cerere a tabelului de sloturi: la pornire driverul nu rezervă sloturi, capacitatea crește pe pagini la prima scriere până la limita `sq_cap`, iar adresele de slot rămân stabile pe toată durata de viață a descriptorului.
 - Protejare anti-reutilizare prin generație: la eliberarea slotului, generația se incrementează; completările întârziate după anularea unui task sunt marcate ca expirate datorită neconcordanței de generație și nu lovesc slotul reutilizat.
-- Trezire fără pierderi: înainte de somn, se verifică în aceeași zonă critică atât eticheta de trezire, cât și contorul de completări; pentru așteptare scurtă se folosește `sevl`/`wfe`, pentru așteptare lungă `wfi` plus întrerupere inter-nucleu.
+- Trezire fără pierderi: generația de trezire și contorul de finalizări sunt împachetate într-un `AtomicU64`, notificarea este revendicată printr-un singur CAS și generația este avansată; înainte de somn se validează în aceeași secțiune critică, așteptările scurte folosesc `sevl`/`wfe`, iar cele lungi folosesc `wfi` plus întrerupere între nuclee.
 - Funcții ortogonale: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` sunt independente; toate sunt dezactivate implicit și pot fi combinate liber pentru compilare pe `aarch64-unknown-none` și `x86_64-unknown-none`.
 - Hook-uri de domeniu plug-in: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` sunt montate prin `BareDriver::set_*_hook`; în lipsa hook-ului, capacitatea corespunzătoare returnează `Unsupported`, iar `cap()` dezactivează în consecință acea capacitate.
 - Verificare de apartenență a mânerului: mânerii de monitorizare a montării și a semnalelor conțin un identificator de deținător; dacă sunt utilizați de un alt driver, se returnează `InvalidInput`, prevenind operații pe sloturi neconexe.
 - Fără dependențe de biblioteca standard: erorile interne ale driverului implementează un `Display` scris manual și sunt convertite în `hio_trait::IoError`, păstrând codurile de stare originale ale dispozitivului; hook-urile de domeniu returnează direct `IoResult`, iar interfața publică nu expune enumerația internă de erori.
+
+## Gating de funcționalități
+
+| Nume funcționalitate | Activează împreună | Capabilități adăugate |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Implicit gol | Niciuna | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` și `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Niciuna | `ShmDriver`, `BareShmRegion`, `BareShmHook` și constante de aliniere |
+| `proc` | Niciuna | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` este introdus doar în slice-urile care necesită o tabelă de sloturi recuperabile; `shm` și `proc` sunt acoperite în întregime de cârlige de domeniu și nu aduc această dependență.
 
 ## Structura fișierelor
 
@@ -21,7 +36,7 @@ Driverul depinde doar de `core` și `alloc` și poate fi compilat direct cu `tar
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Export de module și interfață publică.                                |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` și `BareNullHook` portabil.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` și tabelul de sloturi. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, cozi de descriptori și o tabelă de sloturi care crește la cerere. |
 | `src/future.rs`          | Task de operație așteptând finalizarea: stare, rezultat de lungime fixă, buffer de citire și buffer de scriere. |
 | `src/error.rs`           | Clasificarea erorilor interne și decodificarea stării de finalizare. |
 | `src/event_queue.rs`     | Coadă de evenimente comună pentru montare, director și consolă.      |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: mută descriptorii din stadiu în coada de trimitere accesibilă; dacă `submit_all` este fals, se mută cel mult 32 pe o singură operație.
 - `drain_blk_submit_li` / `drain_net_submit_li`: extrage descriptorii pe categoria de dispozitiv și returnează numărul de intrări scrise.
 - `submit_wait`: mai întâi trimite, apoi golește cele două inele de completare; la absența completărilor intră în așteptare scurtă sau `wfi` conform timeout-ului; trezirea prin întrerupere inter-nucleu returnează zero.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: contoare pentru sloturi în curs, completări expirate, completări recoltate, descriptori în stadiu și descriptori de preluat.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: contoare pentru sloturile în curs, finalizările învechite, orfanii eliberați de finalizare după anulare, descriptorii în stagiu și descriptorii în așteptare de preluare.
 - `local_wake`: returnează un `BareWake` care indică acest ciclu.
+- `BareQueue` distinge cozile de trimitere pentru dispozitive bloc și rețea; `slot_leak_cnt` raportează sloturile încă nerevenite la distrugerea driverului, pentru ca testele la nivel de placă să verifice scurgerile.
 
 ### Platformă și topologie
 
 - `BarePlatform<H>` implementează `Platform`: `probe_topo` returnează un `BareTopo` monoclic, `new_driver` construiește cârligul cu `H::default()`; plăcile care necesită parametri de runtime folosesc direct `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` construiește nuclee de performanță omogene; `with_cpu_li` acceptă tabelul de procesoare furnizat de placă; `pin_current` înregistrează nucleul curent, iar `pin_verify` verifică înregistrarea.
+- `BareTopo::new` (și `Default`) construiește o topologie de performanță omogenă cu un singur nucleu, `with_cpu_li` acceptă tabelul de procesoare al plăcii; `pin_current` înregistrează nucleul curent, `pin_verify` verifică înregistrarea.
 - `BareWake` implementează `RemoteWake`: `wake` incrementează eticheta de trezire și declanșează o întrerupere inter-nucleu; `wake_from_core` folosește `sev` când nucleul sursă este nucleul deținător.
 
 ### Sistem de fișiere
@@ -140,17 +156,17 @@ Cu `watch` activat se implementează `WatchDriver`.
 - La destructurarea mânerului de monitorizare se șterg evenimentele și așteptătorii proprii; chiar și fără un `dir_watch_close` explicit, nu rămân resturi.
 - `dir_watch_next` preia o singură dată toate evenimentele respectivului monitor; la anularea taskului se șterg doar așteptătorii, fără a lăsa evenimente în urmă.
 - `dir_watch_close` este idempotent; evenimentele după închidere sunt aruncate, iar așteptările ulterioare returnează `Closed`.
-- `proc_wait_exit` și `raw_fd_wait` trec prin inelul de completare de rețea, decodificând respectiv starea de ieșire și flag-ul de gata; dacă `proc` este activat și există un cârlig atașat, `proc_wait_exit` interoghează mai întâi `BareProcHook::wait_exit`; dacă cârligul returnează `Unsupported`, se revine la inelul de completare.
+- `proc_wait_exit` și `raw_fd_wait` trec prin inelul de finalizare al rețelei, decodificând respectiv starea de ieșire și indicatorul de disponibilitate; handle-ul de monitorizare pentru descriptorul brut este `BareRawHandle`. Dacă `proc` este activat simultan și este montat un cârlig, `proc_wait_exit` întreabă mai întâi `BareProcHook::wait_exit`, iar când cârligul returnează `Unsupported`, se revine la inelul de finalizare.
 
 ### Cârlige de domeniu
 
-Hook-urile de domeniu sunt toate stocate în driver sub forma `&'static dyn` și se montează cu `set_*_hook`. Hook-urile nemontate fac ca apelul corespunzător să returneze `Unsupported`, iar `IoDriver::cap()` șterge bitul corespunzător; constanta `CAP` reflectă în continuare caracteristicile de la compilare.
+Cârligele de domeniu sunt păstrate în driver sub forma `&'static dyn` și se montează cu `set_*_hook`. Cârligele nemontate fac ca apelul corespunzător să returneze `Unsupported`, iar `IoDriver::cap()` elimină bitul corespunzător; constanta `CAP` reflectă în continuare funcționalitățile din timpul compilării. `BareNullHook` este implementarea complet vidă a cârligelor de platformă, folosită pentru teste și pentru pornirea la nivel de placă înainte de conectarea hardware-ului.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` și `volume_info` susțin `FsBulkDirDriver`; `mount_list` furnizează un instantaneu inițial pentru monitorizarea montării. Înregistrările de director sunt produse direct de stratul de volumi read-only la nivel de placă, fără a trece prin descriptori de bloc.
 - `MountWatchDriver` (`watch`): la prima deschidere, `mount_watch_open` semănează un instantaneu prin cârlig; placa raportează evenimentele hot-plug cu `inject_mount_event`, iar driverul actualizează instantaneul și trezește taskurile așteptătoare. Dacă un monitor are un backlog de peste 8 evenimente, se colapsează într-un singur `Overflow`; apelantul trebuie să recitească `mount_list`. Mânerul conține un identificator de deținător; înmânarea unui altui driver returnează `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` returnează adresa de bază pentru mapare directă și mânerul fizic din pool-ul de pagini fizice rezervate; driverul verifică alinierea și lungimea, iar la destructurarea `BareShmRegion` cota se returnează prin `shm_free`. Alinierea implicită este 4 KiB; `shm_create_aligned` suportă până la 16 KiB; `shm_from_raw` preia o regiune deja transferată prin `shm_adopt`, returnând implicit `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` returnează din pool-ul de pagini fizice rezervate adresa de bază mapată direct și handle-ul fizic; driverul validează alinierea și lungimea, iar `BareShmRegion` returnează cota prin `shm_free` la distrugere. Alinierea implicită este 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` acceptă până la 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` preia prin `shm_adopt` regiunea deja transferată, iar implicit returnează `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` returnează pid-ul și mânerul pipe-urilor de flux standard; `signal` livrează un `ProcSignal`; `wait_exit` raportează un `ProcExitStatus`; `proc_wait_status` expune interogarea stării de ieșire.
-- `BareConsoleHook` (`tty`): `info` returnează `TtyInfo`; `set_raw` returnează starea raw anterioare comutării; la destructurarea `BareRawGuard` se restauează exact acea stare, permițând îmbracare sigură. Placa raportează apăsurile de tastă, cheia de anulare sau modificarea dimensiunii ferestrei prin `inject_tty_event`; `tty_next_event` trezește taskul așteptător.
+- `BareConsoleHook` (`tty`): `info` returnează `TtyInfo`, `set_raw` returnează starea brută de dinainte de comutare; `BareRawGuard` restaurează exact această stare la distrugere și poate fi imbricat în siguranță. Placa folosește `inject_tty_event` pentru a raporta apăsări de taste, tasta de întrerupere sau modificări ale dimensiunii ferestrei, iar `tty_next_event` trezește sarcinile în așteptare; limita pentru un singur eveniment este `BARE_TTY_EVENT_MAX`, iar tipurile de eveniment sunt `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): handler-ul de întrerupere setează doar biții unui bitmap atomic; `take_pending` golește pe nucleul de ciclu. Driverul latch-uiește fiecare semnal pe monitorul care l-a solicitat și trezește taskul; semnalele repetate se fuzionează. `inject_signal`/`inject_signal_set` permit thread-ului de ciclu să livreze direct. Mânerul de monitorizare verifică de asemenea apartenența; un mâner extern returnează `InvalidInput`.
 
 ## ABI a descriptorului

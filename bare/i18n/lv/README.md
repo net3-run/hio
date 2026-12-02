@@ -9,11 +9,26 @@ Vadītāji ir atkarīgi tikai no `core` un `alloc`, un tos var tieši kompilēt 
 - Divi iesniegšanas riņķi un divi pabeigšanas riņķi: bloku iekārtas un tīkla pieprasījumi tiek rindkopti atsevišķi; dēļa līmeņa kods no rindkopas ņem deskriptorus, un pārtraukuma pusē pabeigšanas tiek atpakaļpildītas pēc slots atslēgas.
 - Slots tabulas augšana pēc vajadzības: vadītāja startā nav rezervētas slots; talpība pie pirmās rakstīšanas pieaug lapa pa lapai līdz `sq_cap` ierobežojumam; slots adrese visā deskriptora dzīves cikla laikā paliek stabila.
 - Paaudzes kods pret atkalizlietošanu: slots atbrīvošanas laikā paaudzes kods tiek palielināts; pēc uzdevuma atcelšanas vēlu ieradusies pabeigšanas, jo paaudzes kods neatbild, tiek uzskatīta par novecojušu pabeigšanu un nesatikš atkalizlietoto slots.
-- Nulle zudumu modinājums: pirms miega tajā pašā kritiskajā zonā tiek pārbaudīts modinājuma paaudzes kods un pabeigšanas skaits; īsai gaidīšanai tiek izmantots `sevl`/`wfe`, garai gaidīšanai `wfi` kopā ar starpkodolu pārtraukumu.
+- Bez zudumu modināšana: modināšanas paaudze un pabeigto skaits iespiesti vienā `AtomicU64`, ar vienu CAS pieteikt paziņojumu un pavirzīt paaudzi; pirms miega tajā pašā kritiskajā sekcijā pārbauda, īsai gaidīšanai izmanto `sevl`/`wfe`, garai gaidīšanai izmanto `wfi` ar starpkodolu pārtraukumu.
 - Ortogonālas iezīmes: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` katrs atsevišķs; pēc noklusējuma visas ir izslēgtas, un tās var brīvi kombinēt kompilācijai uz `aarch64-unknown-none` un `x86_64-unknown-none`.
 - Iespiejamie jomas kārķi: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` tiek piemontēti ar `BareDriver::set_*_hook`; ja kārķis trūkst, atbilstošā funkcija atgriež `Unsupported`, un `cap()` atbilstoši atspējo šo funkciju.
 - Roku piederības pārbaude: montāžas novērošanas un signālu novērošanas rokas nes īpašnieka identifikatoru; nododot tās citam vadītājam lietošanai, atgriež `InvalidInput`, neveidojot kļūdas nesavienotos slots.
 - Bez standarta bibliotēkas atkarības: vadītāju iekšējās kļūdu realizācijā `Display` tiek rakstīts manuāli un pārveidots par `hio_trait::IoError`, saglabājot ierīces sākotnējo stāvokļa kodu; jomas taustiņi tieši atgriež `IoResult`, publiskais interfeiss neatklāj iekšējos kļūdu uzskaitītājus.
+
+## Funkciju vārti
+
+| Funkcijas nosaukums   | Kopā ieslēdz     | Jaunās iespējas                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Pēc noklusējuma tukšs   | Nav           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` un `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Nav           | `ShmDriver`, `BareShmRegion`, `BareShmHook` un izlīdzinājuma konstantes                    |
+| `proc`   | Nav           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab` tiek ieviests tikai tajos griezumos, kuros nepieciešama atkārtoti izmantojamu slotu tabula; `shm` un `proc` pilnībā sedz domēna āķi, neievelkot šo atkarību.
 
 ## Failu izkārtojums
 
@@ -21,7 +36,7 @@ Vadītāji ir atkarīgi tikai no `core` un `alloc`, un tos var tieši kompilēt 
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Moduļu eksports un publiskā saskarne.                                  |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` un pārnēsājams `BareNullHook`.         |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` un slots tabula. |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, deskriptoru rinda un pēc pieprasījuma augoša slotu tabula. |
 | `src/future.rs`          | Darbības uzdevums, gaidot pabeigšanu: stāvoklis, fiksēta garuma rezultāti, lasīšanas buferis un rakstīšanas buferis. |
 | `src/error.rs`           | Iekšējās kļūdu kategorijas un pabeigšanas stāvokļa dekodēšana.       |
 | `src/event_queue.rs`     | Notikumu rindkopa montāžai, katalogiem un konsolei.                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: pārvieto starptuklājo deskriptorus pieejamajā iesniegšanas rindkopā; ja `submit_all` ir nē, katru reizi tiek pārvietots ne vairāk kā 32.
 - `drain_blk_submit_li` / `drain_net_submit_li`: pēc ierīces kategorijas ņem deskriptorus, atgriež ierakstīto skaitu.
 - `submit_wait`: vispirms iesniedz, tad iztukšo divus pabeigšanas riņķus; ja nav pabeigšanu, pēc laika beigu iet īsajā gaidīšanā vai `wfi`; ja modināts ar starpkodolu pārtraukumu, atgriež nulli.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: aktīvo slots, novecojušo pabeigšanu, jau saņemto pabeigšanu, starptuklājo deskriptoru un gaidāmo deskriptoru skaitītāji.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: ceļā esošo slotu, novecojušo pabeigšanu, pēc atcelšanas ar pabeigšanu atbrīvoto bāreņu, pagaidu deskriptoru un paņemšanai gaidošo deskriptoru skaits.
 - `local_wake`: atgriež `BareWake`, kas norāda uz šo cirkli.
+- `BareQueue` atšķir blokierīču un tīkla iesniegšanas rindas; `slot_leak_cnt` ziņo par slotiem, kas draivera iznīcināšanas laikā vēl nav atgriezti, lai plāksnes līmeņa testi varētu pārbaudīt noplūdes.
 
 ### Platforma un topoloģija
 
 - `BarePlatform<H>` reāalizē `Platform`: `probe_topo` atgriež vienkodolu `BareTopo`; `new_driver` veido taustu ar `H::default()`; dēļiem, kam vajag izpildes laikā parametru, tieši izmanto `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` veido homogēnus veiktspējas kodolus; `with_cpu_li` akceptē dēļa paša processoru tabulu; `pin_current` reģistrē pašreizējo kodolu; `pin_verify` pārbauda reģistrāciju.
+- `BareTopo::new` (un `Default`) konstruē vienkodola viendabīgu veiktspējas topoloģiju, `with_cpu_li` pieņem plāksnes piegādāto procesoru tabulu; `pin_current` reģistrē pašreizējo kodolu, `pin_verify` pārbauda ierakstu.
 - `BareWake` reāalizē `RemoteWake`: `wake` palielina modinājuma paaudzes kodu un aktivizē starpkodolu pārtraukumu; `wake_from_core` ja avota kodols ir īpašnieka kodols, lieto `sev`.
 
 ### Failu sistēma
@@ -140,17 +156,17 @@ Ieslēdzot `watch`, reāalizē `WatchDriver`.
 - Novērošanas rokas iznīcināšanas laikā tiek notīrts pats notikums un gaidītājs; pat ja nav explicīti izsaukts `dir_watch_close`, nekādas paliekas nav.
 - `dir_watch_next` vienu reizi ņem visu šīs novērošanas notikumus; uzdevuma atcelšanas laikā tiek notīrts tikai gaidītājs, notikumi nepaliek.
 - `dir_watch_close` ir idempotents; aizvēšanas laikā notikumi tiek izmesti, tālākie gaidījumi atgriež `Closed`.
-- `proc_wait_exit` un `raw_fd_wait` iet caur tīkla pabeigšanas riņķi, atbilstoši dekodējot iziešanas stāvokli un gatavības karognīši; ja vienlaikus ir ieslēgts `proc` un pieslēgts tausts, `proc_wait_exit` vispirms vaicā `BareProcHook::wait_exit`; ja tausts atgriež `Unsupported`, atgriežas pie pabeigšanas riņķa.
+- `proc_wait_exit` un `raw_fd_wait` izmanto tīkla pabeigšanas gredzenu, attiecīgi atšifrējot iziešanas statusu un gatavības karodziņu; neapstrādāta deskriptora uzraudzības rokturis ir `BareRawHandle`. Ja vienlaikus ir iespējots `proc` un ir uzstādīts āķis, `proc_wait_exit` vispirms jautā `BareProcHook::wait_exit`; kad āķis atgriež `Unsupported`, tas atkāpjas uz pabeigšanas gredzenu.
 
 ### Jomu tausti
 
-Jomas kārķi tiek saglabāti vadītājā `&'static dyn` formā un piemontēti ar `set_*_hook`. Nepiemontēts kārķis liek atbilstošajam izsaukumam atgriezt `Unsupported`, un `IoDriver::cap()` notīra atbilstošo bitu; `CAP` konstantes joprojām atspoguļo kompilācijas laika īpašības.
+Domēna āķi tiek glabāti draiverī kā `&'static dyn`, un tos uzstāda ar `set_*_hook`. Neuzstādīts āķis liek attiecīgajam izsaukumam atgriezt `Unsupported`, un `IoDriver::cap()` notīra attiecīgo bitu; `CAP` konstante joprojām atspoguļo kompilēšanas laika funkcijas. `BareNullHook` ir pilnībā tukša platformas āķa implementācija testiem un plāksnes palaišanai, kur aparatūra vēl nav pieslēgta.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` un `volume_info` atbalsta `FsBulkDirDriver`; `mount_list` montāžas novērošanai sniedz sākotnēju nokrāsu. Kataloga ieraksti tiek tieši ražoti dēļa līmeņa lasāmo tomšu slāņa, neiet caur bloku deskriptoriem.
 - `MountWatchDriver` (`watch`): `mount_watch_open` pirmo atvēršanu ar taustām sēklas nokrāsu; dēlis ar `inject_mount_event` ziņo par karstās ielikt/izņemt; vadītājs atjaunina nokrāsu un modina gaidījos uzdevumus. Ja viens novērotājs uzkrāj vairāk par 8 notikumiem, tie tiek salikti vienā `Overflow`; izsaucejamajam jāatlasa `mount_list`. Rokas nes īpašnieka identifikatoru; nododot citam vadītājam, atgriež `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` no rezervēto fizisko lapu kopas atgriež tiešās kartes bāzes adresi un fizisko roku; vadītājs pārbauda izlīdzināšanu un garumu; `BareShmRegion` iznīcināšanas laikā ar `shm_free` atgriež kvotu. Pēc noklusējuma izlīdzināšana 4 KiB; `shm_create_aligned` atbalsta līdz 16 KiB; `shm_from_raw` ar `shm_adopt` pārņem pārraidītu reģionu; pēc noklusējuma atgriež `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` no rezervētu fizisko lappušu pūla atgriež tiešās kartēšanas bāzes adresi un fizisko rokturi; draiveris pārbauda izlīdzinājumu un garumu, un `BareShmRegion` iznīcināšanas laikā caur `shm_free` atgriež kvotu. Noklusējuma izlīdzinājums ir 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` atbalsta līdz 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` caur `shm_adopt` pārņem jau nodoto apgabalu, pēc noklusējuma atgriežot `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` atgriež pid un standarta plūsmu cauruļvada rokas; `signal` piegādā `ProcSignal`; `wait_exit` ziņo par `ProcExitStatus`; `proc_wait_status` atklāj iziešanas stāvokļa vaicājumu.
-- `BareConsoleHook` (`tty`): `info` atgriež `TtyInfo`; `set_raw` atgriež pirms pārslēgšanas izejas stāvokli; `BareRawGuard` iznīcināšanas laikā precīzi atjauno šo stāvokli, droši ievietojams. Dēlis ar `inject_tty_event` ziņo par pogu, aborta taustiņu vai loga izmēra izmaiņas; `tty_next_event` modina gaidījos uzdevumus.
+- `BareConsoleHook` (`tty`): `info` atgriež `TtyInfo`, `set_raw` atgriež neapstrādāto stāvokli pirms pārslēgšanas; `BareRawGuard` iznīcināšanas laikā precīzi atjauno šo stāvokli, un to var droši ligzdot. Plāksne izmanto `inject_tty_event`, lai ziņotu par taustiņu, pārtraukuma taustiņu vai loga izmēra izmaiņām, un `tty_next_event` pamodina gaidošos uzdevumus; viena notikuma augšējā robeža ir `BARE_TTY_EVENT_MAX`, notikumu tipi ir `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): pārtraukuma apstrāde tikai uzliek atomāro bitu karti; `take_pending` uz cirkļa kodolu iztukšo; vadītājs katru signāla veidu lāsta uz tā novērošanu, kas to pieprasījusi, un modina uzdevumus; atkārtojusies signāli tiek apvienoti. `inject_signal`/`inject_signal_set` – cirkļa šķībam tieši piegādāt. Novērošanas rokas arī pārbauda īpašnieku; ārējas rokas atgriež `InvalidInput`.
 
 ## Deskriptora ABI

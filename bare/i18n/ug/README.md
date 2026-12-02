@@ -9,11 +9,26 @@ Dériwche peqet `core` we `alloc` qa bagliq, `target_os = "none"` da bawasite ti
 - Ikki yollansha haliqi we ikki tamamlinish haliqi: bloq Qurulma we tor terepliri ayrim tiyimlikte sürülidu, beshi kod tiyimlik boyiche tewserlighüch alidu, uzuktureush terepiti sor küli boyiche tamamlinishni qayturidu.
 - Ehtiyej boyiche ösüsh sor jetwili: dériwche qozghilishida sor baqitilmaydu, sigim birinchi yazish munasewitide betke asasen `sq_cap` üstü chakigiche ösüdu, sor adresi butun tewserlighüch hayat mudditide turaqliq saqlinidu.
 - Nesil nomuri qayta ishlitishning aldini alidu: sor boptiqanda nesil nomuri ashidu, wezipe eks etse kichikken tamamlinish nesil nomuri toghrisiz bolghanliqi üchün qériq tamamlinish dep hesablinidu, qayta ishlitilgen sorge tegmeydu.
-- Nol weyap uyghitish: uyqugha kirghandin burun oyshash muqim rayonda uyghilish kod we tamamlinish sanini tekshürüdu, qisqa kutush `sevl`/`wfe` ishlitidu, uzun kutush `wfi` we yadro arasi uzuktureush bilen bolidu.
+- نۆل يوقىتىش ئويغىتىشى: ئويغىتىش كودى بىلەن تاماملاش سانىنى بىر `AtomicU64` ئىچىگە سىقىپ، بىر قېتىملىق CAS بىلەن ئۇقتۇرۇشنى ئىگىلەپ ۋە ئەۋلادنى ئىلگىرى سۈرىدۇ؛ ئۇخلاشتىن بۇرۇن ئوخشاش تەنقىدىي رايوندا دەلىللەيدۇ، قىسقا ساقلاشتا `sevl`/`wfe`، ئۇزۇن ساقلاشتا `wfi` قوشۇپ يادرو ئارا ئۈزۈلۈشنى ئىشلىتىدۇ.
 - Perpandikular alahidilikler: `fs`，`net`，`watch`，`shm`，`proc`，`tty`，`signal` her biri musteqil; bushushqa barlighiche yépiq, xaliqan birikme bilen `aarch64-unknown-none` we `x86_64-unknown-none` ga tirnaq qilinilidu.
 - ئوچۇلۇش ساھە تالپانلىرى: `BareBlkVolumeHook`، `BareShmHook`، `BareProcHook`، `BareConsoleHook`، `BareSignalHook` `BareDriver::set_*_hook` ئارقىلىق ئۇلىنىدۇ؛ تالپان يوق بولسا مۇناسىۋەتلىك ئىمىزىنېل `Unsupported` قايتۇرىدۇ، `cap()` بۇ ئىمىزىنېلنىمۇ سىغىپ قويىدۇ.
 - Qul maliket tekshürüshi: kurutush kuzitish we signal kuzitish qulliri malik belgisini élip yüridu، bashqa dériwchige berse `InvalidInput` qayturidu، tegüshsiz sorlerge xata tesir körsetmeydu.
 - ئۆلچەملىك كۇتۇپخانىغا بېقىنمايدۇ: قوزغاتقۇچنىڭ ئىچكى خاتالىق تىپلىرى ئۈچۈن `Display` قولدا ئىشقا ئاشۇرۇلىدۇ ھەمدە ئۇلار `hio_trait::IoError` غا ئايلاندۇرۇلىدۇ، ئۈسكۈنىنىڭ ئەسلى ھالەت كودى ساقلىنىدۇ؛ ساھە قىسقۇچلىرى بىۋاسىتە `IoResult` قايتۇرىدۇ، ئاشكارا كۆرۈنمە يۈزلەر ئىچكى خاتالىق ساناش تىپىنى ئاشكارىلىمايدۇ.
+
+## ئالاھىدىلىك دەرۋازىسى
+
+| ئالاھىدىلىك نامى   | بىرگە ئېچىلىدۇ     | قوشۇلغان ئىقتىدار                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| سۈكۈتتە بوش   | يوق           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` ۋە `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm`    | يوق           | `ShmDriver`、`BareShmRegion`、`BareShmHook` ۋە توغرىلىنىش تۇراقلىقلىرى                    |
+| `proc`   | يوق           | `ProcSpawnDriver`、`BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+
+`hio_slab` پەقەت قايتۇرۇپ ئىشلىتىلىدىغان سەكچە جەدۋىلى كېرەك بولىدىغان بۆلەكلەردىلا كىرگۈزۈلىدۇ؛ `shm` بىلەن `proc` پۈتۈنلەي دائىرە ئىلمەكلىرى ئۈستىدە ئۈستىگە ئېلىنىدۇ، بۇ تايىنىشنى كىرگۈزمەيدۇ.
 
 ## Hujjet yayilishi
 
@@ -21,7 +36,7 @@ Dériwche peqet `core` we `alloc` qa bagliq, `target_os = "none"` da bawasite ti
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Modul élan qilish we échip intiferis.                                                 |
 | `src/hook.rs`            | `BarePlatHook`، `BareDoneItem` we köchürgili bolidighan `BareNullHook`.           |
-| `src/driver.rs`          | `BareDriver`، `BarePlatform`، `BareTopo`، `BareWake` we sor jetwili.        |
+| `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`، تەسۋىرلىگۈچ تىزىقى ۋە ئېھتىياجغا قاراپ ئۆسىدىغان سەكچە جەدۋىلى. |
 | `src/future.rs`          | Tamamlinishni kütidighan molcher wezipe: halit، muqim uzunluq netije، öqush buffiri we yazish buffiri.                 |
 | `src/error.rs`           | Ichki xatalik türli we tamamlinish haliti dekid.                                         |
 | `src/event_queue.rs`     | Kurutush، direktoriye we konsol ortash ishlitidighan waqa tiyimlikii.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: Waqitliq saqliq tewserlighüchlerni alishqa bolidighan yollansha tiyimlikige yötke؛ `submit_all` yalghan bolsa her qetim eng köpide 32 dane yötkeleydu.
 - `drain_blk_submit_li` / `drain_net_submit_li`: Qurulma turi boyiche tewserlighüchlerni chiqirish، yazilghan sanini qayturidu.
 - `submit_wait`: Aldin yollaydu، andin ikki tamamlinish halini boshthaydu؛ tamamlinish bolmisa waqit tasqligi boyiche qisqa kutush yaki `wfi` ga kiridu، yadro arasi uzuktureush bilen uyghitsun nol qayturidu.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: Yolgha chiqqan sor، qériq tamamlinish، toplangan tamamlinish، waqitliq saqliq tewserlighüch we alinashqa salam tewserlighüch sanliri.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: يولدا بولغان سەكچىلەر، كونا تاماملاشلار، ئەمەلدىن قالدۇرۇلغاندىن كېيىن تاماملاش ئارقىلىق قويۇپ بېرىلگەن يېتىم سەكچىلەر، ۋاقىتلىق ساقلانغان تەسۋىرلىگۈچلەر ۋە ئېلىنىدىغان تەسۋىرلىگۈچلەرنىڭ سانى.
 - `local_wake`: Bu haliqqa élip baridighan `BareWake` qayturidu.
+- `BareQueue` بلوك ئۈسكۈنىسى بىلەن تور تاپشۇرۇش تىزىقىنى پەرقلايدۇ؛ `slot_leak_cnt` ھەيدەرگۈچ يوقىتىلغاندا يەنىلا قايتۇرۇلمىغان سەكچە ئورۇنلىرىنى دوكلەيدۇ، تاختا دەرىجىلىك سىناقلار ئېقىپ كېتىشنى تەكشۈرۈشى ئۈچۈن.
 
 ### Patforma we topologiya
 
 - `BarePlatform<H>` `Platform` ni ijra qilidu: `probe_topo` yekka yadro `BareTopo` qayturidu، `new_driver` `H::default()` bilen qoshuq qurush؛ ishlash waqti parametrleri kereklik bolghan beshiler bawasite `BareDriver::new_on` ishlaydu.
-- `BareTopo::with_core_cnt` muwasat iqtidar yadro qurush، `with_cpu_li` beshi özining processor jetwilini qobul qilidu؛ `pin_current` hazirqi yadroni xatirileydu، `pin_verify` xatirini tekshürüdu.
+- `BareTopo::new` (ۋە `Default`) بىر يادرولۇق ئوخشاش قۇرۇلمىلىق ئىقتىدار توپولوگىيەسىنى قۇرىدۇ، `with_cpu_li` تاختىنىڭ ئۆزىدىكى بىر تەرەپ قىلغۇچ جەدۋىلىنى قوبۇل قىلىدۇ؛ `pin_current` نۆۋەتتىكى يادرونى خاتىرىلەيدۇ، `pin_verify` خاتىرىنى دەلىللەيدۇ.
 - `BareWake` `RemoteWake` ni ijra qilidu: `wake` uyghilish kodini ashurup yadro arasi uzuktureushni köchürüdu، `wake_from_core` mense yadrosi malik yadro bolsa `sev` ni ishlaydu.
 
 ### Hujjet sistimisi
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - Kuzitish quli bosishanda özining waq we kutunqilirini tazilaydu، énip `dir_watch_close` qilinmimu qaldiqman bolmaydu.
 - `dir_watch_next` bir qetimda shu kuzitishning barliq waqilirini alidu؛ wezipe eks bolsa peqet kutunqilirni tazilaydu، waqa qaldurmaydu.
 - `dir_watch_close` idempotent، yepkandin keyingi waqiler tashlinidu، keyingi kütüsler `Closed` qayturidu.
-- `proc_wait_exit` we `raw_fd_wait` tor tamamlinish halinidin ötidu، her biri axirlashish haliti we tayyarliq belgisi ni dekodlaydu؛ eger `proc` okhshash échip qilingan bolsa we qoshuq birleshtürgan bolsa، `proc_wait_exit` aldin `BareProcHook::wait_exit` ni soraydu، qoshuq `Unsupported` qaytursa tamamlinish halige qaytidu.
+- `proc_wait_exit` بىلەن `raw_fd_wait` تور تاماملاش ھالقىسىدىن ئۆتىدۇ، ئايرىم-ئايرىم ھالدا چېكىنىش ھالىتى بىلەن تەييارلىق بەلگىسىنى ئېچىپ بېرىدۇ؛ خام تەسۋىرلىگۈچ تىڭشاش تۇتقۇچىسى `BareRawHandle`. ئەگەر `proc` بىرلا ۋاقىتتا ئېچىلغان ۋە ئىلمەك ئورنىتىلغان بولسا، `proc_wait_exit` ئالدى بىلەن `BareProcHook::wait_exit` دىن سورايدۇ، ئىلمەك `Unsupported` نى قايتۇرغاندا تاماملاش ھالقىسىغا قايتىدۇ.
 
 ### Saha qoshuqliri
 
-ساھە تالپانلىرىنىڭ ھەممىسى `&'static dyn` شەكلىدە ھەيدىگۈچ ئىچىدە ساقلىنىدۇ، `set_*_hook` ئارقىلىق ئۇلىنىدۇ. ئۇلانمىغان تالپان بولغاندا مۇناسىۋەتلىك چاقىرۇش `Unsupported` قايتۇرىدۇ، `IoDriver::cap()` مۇناسىۋەتلىك بىتنى تازىلايدۇ؛ `CAP` تۇراقلىق قىممىتى ھازىرلىق مەزگىلىدىكى ئالاھىدىلىكلەرنى يەنە ئەكىس ئەتتىدۇ.
+دائىرە ئىلمەكلىرىنىڭ ھەممىسى `&'static dyn` شەكلىدە ھەيدەرگۈچ ئىچىدە ساقلىنىدۇ، `set_*_hook` ئارقىلىق ئورنىتىلىدۇ. ئورنىتىلمىغان ئىلمەك مۇناسىۋەتلىك چاقىرىشنى `Unsupported` قايتۇرىدۇ، `IoDriver::cap()` مۇناسىۋەتلىك بىتنى تازىلايدۇ؛ `CAP` تۇراقلىقى يەنىلا كومپىيلىرىش مەزگىلىدىكى ئالاھىدىلىكنى ئەكس ئەتتۈرىدۇ. `BareNullHook` پلاتفورما ئىلمىكىنىڭ پۈتۈنلەي بوش ئەمەلگە ئاشۇرۇلۇشى بولۇپ، سىناق ۋە يەنىلا ئۈسكۈنىگە ئۇلانمىغان تاختا دەرىجىلىك قوزغىتىشقا ئىشلىتىلىدۇ.
 
 - `BareBlkVolumeHook`（`fs`/`watch`）：`read_dir_bulk` we `volume_info` `FsBulkDirDriver` ni qollaydu؛ `mount_list` kurutush kuzitishke deslepiq körünishni beridu. Direktoriye yazghuqliri beshi peqet öqush hajim qewitidin hasil bolidu، bloq tewserlighüchtin ötmeydu.
 - `MountWatchDriver`（`watch`）：`mount_watch_open` birinchi échip qiliq qoshuq bilen körünishni toplaaydu؛ beshi `inject_mount_event` bilen qichqurma waqilirini élan qilidu، dériwche körünishni yenilap kütiwatqan wezipini uyghitidu. Yekka kuzitish beshimi 8 din éship ketsa bir dene `Overflow` ga birleshtürülidu، chaqirghuchi `mount_list` ni qayta öqushi kerek. Qul malik belgisini élip yüridu، bashqa dériwchige birse `InvalidInput` qayturidu.
-- `BareShmHook`（`shm`）：`shm_alloc` saqlanqan fizikiq bet pulidin bawasite xaritelash asas adresi we fizikiq qul qayturidu؛ dériwche tengsheme we uzunluqni tekshürüdu، `BareShmRegion` bosishanda `shm_free` arqiliq nispiyetni qayturidu. Bushushqa tengsheme 4 KiB، `shm_create_aligned` 16 KiB qa qeder qollaydu؛ `shm_from_raw` `shm_adopt` arqiliq ötküzülgän rayonni qobul qilidu، bushushqa `Unsupported` qayturidu.
+- `BareShmHook` (`shm`): `shm_alloc` ساقلاپ قويۇلغان فىزىكىلىق بەت كۆلچىكىدىن بىۋاسىتە خەرىتىلەش ئاساسىي ئادرېسى بىلەن فىزىكىلىق تۇتقۇچنى قايتۇرىدۇ؛ ھەيدەرگۈچ توغرىلىنىش بىلەن ئۇزۇنلۇقنى تەكشۈرىدۇ، `BareShmRegion` يوقىتىلغاندا `shm_free` ئارقىلىق كۋوتىنى قايتۇرىدۇ. سۈكۈتتىكى توغرىلىنىش 4 KiB (`BARE_SHM_ALIGN`)، `shm_create_aligned` 16 KiB غىچە قوللايدۇ (`BARE_SHM_ALIGN_MAX`)؛ `shm_from_raw` `shm_adopt` ئارقىلىق يۆتكەلگەن رايوننى ئۈستىگە ئالىدۇ، سۈكۈتتە `Unsupported` قايتۇرىدۇ.
 - `BareProcHook`（`proc`）：`spawn` pid we standard aqim buruq qullirini qayturidu، `signal` `ProcSignal` yetküzülydu، `wait_exit` `ProcExitStatus` élan qilidu؛ `proc_wait_status` axirlashish haliti sorushini élan qilidu.
-- `BareConsoleHook`（`tty`）：`info` `TtyInfo` qayturidu، `set_raw` almashturushidin burunki xam halitni qayturidu؛ `BareRawGuard` bosishanda shu halitni del qayturidu، bir-biri ichide bixehir qatlinidu. Beshi `inject_tty_event` bilen kunupki، toxtitquch kunupki yaki közik chong-kichilik özgerishini élan qilidu، `tty_next_event` kütiwatqan wezipini uyghitidu.
+- `BareConsoleHook` (`tty`): `info` `TtyInfo` نى قايتۇرىدۇ، `set_raw` ئالماشتۇرۇشتىن بۇرۇنقى خام ھالەتنى قايتۇرىدۇ؛ `BareRawGuard` يوقىتىلغاندا بۇ ھالەتنى دەل ئەسلىگە كەلتۈرىدۇ، بىخەتەر تەرتىپلىك قەۋەتلىنەلەيدۇ. تاختا `inject_tty_event` ئارقىلىق كۇنۇپكا بېسىش، توختىتىش كۇنۇپكىسى ياكى كۆزنەك چوڭلۇقى ئۆزگىرىشىنى مەلۇم قىلىدۇ، `tty_next_event` كۈتۈۋاتقان ۋەزىپىنى ئويغىتىدۇ؛ بىر قېتىملىق ۋەقە ئۈستى چېكى `BARE_TTY_EVENT_MAX`، ۋەقە تۈرى `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook`（`signal`）：Uzuktureush bir qedemchi peqet atom rism bette belgini qoyidu، `take_pending` haliq yadrosida boshthaydu؛ dériwche her bir signalni uni sorighan kuzitishlerge xatirileydu we wezipini uyghitidu، köpeyghan signal birleshtürülidu. `inject_signal`/`inject_signal_set` haliq tori bawasite yetküzüshke intiferis beridu. Kuzitish qullirimu malik tekshürülidu، sirqi qul `InvalidInput` qayturidu.
 
 ## Tewserlighüch ABI

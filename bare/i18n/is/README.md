@@ -9,11 +9,26 @@ Stýrir endurnýta aðeins `core` og `alloc`, og er hægt að koma beint í `tar
 - Tveir innsendingaringar og tveir lokið-hringar: blokkatækja- og netskrifanir eru aðskildir í raðir, plátukóðandi tekur lýsingargögn samkvæmt raðum, afbrotshlið endur skila samkvæmt slóðarmarki.
 - Slóðatöflur vaxa eftir þörf: stýrir hefur ekki áframúthlutað slóðir við upphaf, rýmð vex í síðum þegar fyrsta skrif gerist og nær `sq_cap` takmarki, slóðasnið eru stöðug í heila lýsingargagns lífsferli.
 - Marki gegn endurnýting: slóðamerki eykst þegar slóða er losuð, seint lokið eftir verkefnis aflögun er skilgreint sem öldum lokið vegna merkis mismatch, trefur ekki endurnýta slóðu.
-- Taplaust kvöskun: áður en svefndur er staðfengt kvöskunarmarki og lokið-fjöldi í sama markgæti svæði, stutt bið notar `sevl`/`wfe`, langur svefndur notar `wfi` með millikjarna afbroti.
+- Vekjan án taps: vekjunarauðkenni og lokningarfjöldi eru þjöppað í eitt `AtomicU64`, og með einni CAS-aðgerð er tilkynning eignuð og kynslóð færð áfram; fyrir svefn er staðfest í sama gagnrýna kafla, stutt bið notar `sevl`/`wfe`, löng bið notar `wfi` ásamt millikjarnarofum.
 - Hornrétt eiginleikar: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` eru hverjir sína einir; sjálfgefin lögð, getur fengið beint í `aarch64-unknown-none` og `x86_64-unknown-none`.
 - Plugguð sviðshorn: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` eru hengd í gegnum `BareDriver::set_*_hook`; þegar horn vantar skilar samsvarandi geta `Unsupported` og `cap()` slökkva einnig á samsvarandi getu.
 - Handtakseignavottun: festing-vaktari og boð-vaktari handtak ber eigandamerki, gefið öðru stýri skilar `InvalidInput`, trefur ekki aðgerð ótengd slóðu.
 - Ekkert treyst á staðlaða safn: stýrsleifar handskrifa `Display` fyrir innri villur og breyta þeim yfir í `hio_trait::IoError`, þar með upprunalegum ástandskóðum tækis varðveittum; sviðshegriðar skila beint `IoResult` og opin viðmót bera ekki fram innri villutölur.
+
+## Eiginleikahlið
+
+| Eiginleikanafn | Kveikir einnig á | Ný viðbótarhæfni |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Sjálfgefið tómt | Ekkert | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` og `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Ekkert | `ShmDriver`, `BareShmRegion`, `BareShmHook` og samröðunarfastar |
+| `proc` | Ekkert | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` er aðeins dregið inn í sneiðar sem þurfa endurvinnanlega hólfatöflu; `shm` og `proc` eru alfarið í höndum lénskróka og draga ekki inn þessa háð.
 
 ## Skrá uppdráttur
 
@@ -21,7 +36,7 @@ Stýrir endurnýta aðeins `core` og `alloc`, og er hægt að koma beint í `tar
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Hluta útboð og opinn gátt.                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` og fær `BareNullHook`.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` og slóðatöflur.        |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, lýsilyklaraðir og hólfatöflur sem stækka eftir þörfum. |
 | `src/future.rs`          | Bið verkefni: stilla, fastlengd niðurstöð, les höfund og skrif höfund.                 |
 | `src/error.rs`           | Innri villu flokkun og lokið stilla skýring.                                         |
 | `src/event_queue.rs`     | Atburðaröð sameiginleg fyrir festing, skrá og stjórnborð.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: flytir geymdar lýsingar í þegar-tengja innsendingaröð; þegar `submit_all` er ósatt hverju skrefi 32 stök hámark.
 - `drain_blk_submit_li` / `drain_net_submit_li`: tekur lýsingargögn samkvæmt tækjaslóð, skilar skráðri fjölda.
 - `submit_wait`: sýnist fyrst, síðan hreinsa tvo lokið-hring; engum lokið eftir tímaendalokum stutt bið eða `wfi`, millikjarna afbrot kvöskun skilar núlli.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: slóðar í gangi, öldum lokið, skórað lokið, geymdar lýsingar og þegar-tengja lýsingar tölur.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: fjöldi hólfa í flugi, úreltra lokninga, munaðarlausra atriða sem lokning losar eftir afturköllun, milligeymdra lýsilykla og lýsilykla sem bíða afhendingar.
 - `local_wake`: skilar `BareWake` sem bendir í þennan varahlut.
+- `BareQueue` greinir milli sendingarrada blokktækja og nets; `slot_leak_cnt` tilkynnir hólf sem enn hafa ekki verið skiluð þegar drifinu er eytt, svo borðpróf geti kannað leka.
 
 ### Plátustig og uppbygging
 
 - `BarePlatform<H>` framkvæmir `Platform`: `probe_topo` skilar einkjarna `BareTopo`, `new_driver` skapar hrekk með `H::default()`; plátur sem þarfnast rannakveðja nota beint `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` skapar samfellir afköstakjarna, `with_cpu_li` tekur við plátu vinnslutöflu; `pin_current` skrá núverandi kjarna, `pin_verify` sannreyði skrá.
+- `BareTopo::new` (og `Default`) smíðar einsleita afkastatopology fyrir einn kjarna, `with_cpu_li` tekur við örgjörvatöflu sem fylgir borðinu; `pin_current` skráir núverandi kjarna, `pin_verify` staðfestir skráninguna.
 - `BareWake` framkvæmir `RemoteWake`: `wake` eykur kvöskunarmarki og hvetur millikjarna afbrot, `wake_from_core` nota `sev` þegar upprunakjarni er eigandakjarni.
 
 ### Skráarkerfi
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - Vaktari handtak úthluta hreinsar sína eigin atburði og bíða, án sértakna `dir_watch_close` eftir ekki.
 - `dir_watch_next` einu skrefi tekur alla atburði þessa vaktararar; verkefni aflögun hreinsar eingöngu bíða, eftir ekki atburði.
 - `dir_watch_close` samhverf, atburðir eftir lokuðu töpuðir, seinni bið skilar `Closed`.
-- `proc_wait_exit` og `raw_fd_wait` fara í net-lokið-hring, skýra útgöngustöð og reiðubúnaðamerki að sönu; ef `proc` er samvirkt með festum hrekki, `proc_wait_exit` spyr fyrst `BareProcHook::wait_exit`, hrekkjir skila `Unsupported` aftur í lokið-hring.
+- `proc_wait_exit` og `raw_fd_wait` fara um netlokningahring, og afkóða hvort fyrir sig útstöðustöðu og tilbúiðmerki; hlustunarhandfang fyrir hráa lýsilykla er `BareRawHandle`. Ef `proc` er virkt á sama tíma og krókur er uppsettur, spyr `proc_wait_exit` fyrst `BareProcHook::wait_exit`, og þegar krókurinn skilar `Unsupported` er fallið aftur á lokningahringinn.
 
 ### Sviðshrekkjir
 
-All sviiðshorn eru geymd í driflinum sem `&'static dyn` og hengd í gegnum `set_*_hook`. Óhengd horn gera að samsvarandi kalli skila `Unsupported`; `IoDriver::cap()` hreinsar samsvarandi bita, en `CAP` fastar tálsa enn sýna eiginleika á þýðistíma.
+Lénskrókar eru allir geymdir í drifinu sem `&'static dyn` og eru uppsettir með `set_*_hook`. Óuppsettir krókar láta viðkomandi kall skila `Unsupported`, og `IoDriver::cap()` hreinsar viðkomandi bita; `CAP` fastinn endurspeglar enn eiginleika frá þýðingartíma. `BareNullHook` er tóm útfærsla fyrir alla platfarmskróka, ætluð prófum og borðræsingum sem hafa ekki enn tengst vélbúnaði.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` styðja `FsBulkDirDriver`; `mount_list` veitir festing-vaktari upprunalega myndsætu. Skráir fram af plátustig óskrifanlegum dragna lag, fer ekki í blokk-lýsingargagn.
 - `MountWatchDriver` (`watch`): `mount_watch_open` fyrsta opnun festir myndsætu með hrekki; pláta tilkynnir heitt innsending með `inject_mount_event`, stýrir uppfærir myndsætu og vekur bíða verkefni. Einn vaktari birgð yfir 8 stök teygjir í eitt `Overflow`, kallar á að lesa `mount_list` aftur. Handtak ber eigandamerki, gefið öðru stýri skilar `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` skilar beinni myndun grunnsnið og eiginlegt handtak úr varðveittum eiginlegum síðupól; stýrir staðfestir jöfnun og lengd, `BareShmRegion` úthluta skilar úthlutun með `shm_free`. Sjálfgefin jöfnun 4 KiB, `shm_create_aligned` styður til 16 KiB; `shm_from_raw` tekur yfir flutt svæði með `shm_adopt`, sjálfgefin skilar `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` skilar beinu vörpunargrunni og líkamlegu handfangi úr varðveittum laugum líkamlegra síðna; drifið staðfestir samröðun og lengd, og `BareShmRegion` skilar kvótanum með `shm_free` við eyðingu. Sjálfgefin samröðun er 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` styður allt að 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` tekur yfir flutt svæði með `shm_adopt`, en sjálfgefið er að skila `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` skilar pid og staðlaður straumur handtak, `signal` sendir `ProcSignal`, `wait_exit` tilkynnir `ProcExitStatus`; `proc_wait_status` sýnir útgöngustöð skýring.
-- `BareConsoleHook` (`tty`): `info` skilar `TtyInfo`, `set_raw` skilar upprunalega stöðu áður en skipting; `BareRawGuard` úthluta endurheimt nákvæmlega þessa stöðu, öruggt inntengt. Pláta tilkynnir lykill, stöðva lykill eða gluggastærð breyting með `inject_tty_event`, `tty_next_event` vekur bíða verkefni.
+- `BareConsoleHook` (`tty`): `info` skilar `TtyInfo`, `set_raw` skilar hrástöðunni fyrir skiptinguna; `BareRawGuard` endurheimtir þá stöðu nákvæmlega við eyðingu og má nota það á öruggan hátt í hreiðri. Borðið notar `inject_tty_event` til að tilkynna lyklapressur, stöðvunarhnappa eða breytingar á gluggastærð, og `tty_next_event` vekur biðverkefni; hámark fyrir hvern atburð er `BARE_TTY_EVENT_MAX`, atburðagerðir eru `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): Afbrotsstýrir setur eingöngu atómík bitamynd, `take_pending` hreinsar á varahlut kjarna; stýrir festur hvert boð í vaktara sem bað um það og vekur verkefni, endurtekning boð sameinuð. `inject_signal`/`inject_signal_set` til varahlut beint sending. Vaktari handtak sannreyði eigandamerki einnig, ytri handtak skilar `InvalidInput`.
 
 ## Lýsingargagn ABI

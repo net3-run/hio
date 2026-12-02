@@ -9,11 +9,26 @@ Kuljettimet riippuvat vain `core`:sta ja `alloc`:sta, ja ne kääntyvät suoraan
 - Kaksi toimittamaringkiä ja kaksi valmiusrinkiä: lohkolaitteen ja verkon pyynnöt jonotetaan erikseen, lautasen koodi noutaa deskriptorit jonon mukaan, ja keskeytyspuoli palauttaa valmiudet slot-avaimen mukaan.
 - Slotitaulun kasvu tarpeeseen: kuljettimen käynnistyessä ei varata slotteja etukäteen; kapasiteetti kasvaa sivu sivulta ensimmäisestä kirjoituksesta asti `sq_cap`-rajaa saakka, ja slot-osoitteet pysyvät vakaana deskriptorin koko elinkaaren ajan.
 - Epoch-ohjattu uudelleenkäyttöestö: slotin vapautuessa epoch nostetaan, ja tehtäväperuutuksen jälkeen myöhässä tulevat valmiudet lasketaan vanhentuneiksi epoch-eron vuoksi, eivätkä ne osu uudelleenkäytettyyn slotiin.
-- Nollatappava herätys: unen edessä herätys-epoch ja valmiuspäivitys tarkistetaan samassa kriittisessä alueessa; lyhyt odotus käyttää `sevl`/`wfe`:tä, pitkä odotus `wfi`:tä ja ydinten välistä keskeytystä.
+- Nollahäviöinen herätys: herätystunnus ja valmistumislaskuri pakataan yhteen `AtomicU64`:hen, ja yhdellä CAS-operaatiolla varataan ilmoitus ja edistetään sukupolvea; ennen nukkumista varmistetaan samassa kriittisessä osiossa, lyhyessä odotuksessa käytetään `sevl`/`wfe`, pitkässä odotuksessa `wfi`-komentoa ja ydinvälistä keskeytystä.
 - Ortogonaaliset ominaisuudet: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` ovat kukin itsenäisiä; kaikki on oletusarvoin suljettu, ja ne voi yhdistellä vapaasti käännöksiin `aarch64-unknown-none`- ja `x86_64-unknown-none`-tavoitteille.
 - Liitettävät aluetunnisteen hookit: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` liitetään menetelmällä `BareDriver::set_*_hook`; puuttuessa hooki saa vastaavan kyvyn palauttamaan arvon `Unsupported`, ja `cap()` sammuttaa kyseisen kyvyn.
 - Käsittelyn omistustarkistus: asennuksen ja signaalien seuranta-käsittelyt sisältävät omistajatunnisteen; toiselle kuljettimelle luovutettaessa palautetaan `InvalidInput`, ettei vahingossa toimittaisi liiottomatonta slotia.
 - Ei riippuvuutta standardikirjastosta: driverien sisäiset virheet toteuttavat käsin kirjoitetun `Display`-raitaoitteen ja muunnetaan `hio_trait::IoError`-arvoiksi, säilyttäen laitteen alkuperaisen tilakoodin; alan hookit palauttavat suoraan `IoResult`-arvon, ja julkinen rajapinta ei paljasta sisäisiä virhenumeroita.
+
+## Ominaisuusportit
+
+| Ominaisuuden nimi   | Avaa myös     | Uudet kyvyt                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Oletuksena tyhjä   | Ei mitään           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` ja `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Ei mitään           | `ShmDriver`, `BareShmRegion`, `BareShmHook` ja tasausvakiot                    |
+| `proc`   | Ei mitään           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab` otetaan käyttöön vain niissä siivuissa, jotka tarvitsevat kierrätettävän slottitaulun; `shm` ja `proc` hoituvat täysin toimialueen koukuilla, eikä tätä riippuvuutta vedetä mukaan.
 
 ## Tiedostorakenne
 
@@ -21,7 +36,7 @@ Kuljettimet riippuvat vain `core`:sta ja `alloc`:sta, ja ne kääntyvät suoraan
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Moduulien vienti ja julkinen rajapinta.                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` ja portabli `BareNullHook`.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` ja slotitaulu.        |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, deskriptorijonot ja tarpeen mukaan kasvava slottitaulu. |
 | `src/future.rs`          | Valmiutta odottava operatiotehtävä: tila, kiinteän pituuden tulos, luku- ja kirjoituspuskuri.                 |
 | `src/error.rs`           | Sisäisten virheiden luokitus ja valmiustilan dekodeeraus.                                         |
 | `src/event_queue.rs`     | Asennuksen, hakemiston ja konsolin yhteinen tapahtumajono.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: siirrä väliaikaiset deskriptorit toimittamajonoon; kun `submit_all` on falsen, siirretään enintään 32 kerrallaan.
 - `drain_blk_submit_li` / `drain_net_submit_li`: nouda deskriptorit laitetyypin mukaan, palauta kirjoitetun lukumäärä.
 - `submit_wait`: aluksi toimita, sitten tyhjennä kaksi valmiusrinkiä; ilman valmiuksia siirry aikakatkaisun mukaan joko lyhyeen odotukseen tai `wfi`:hin, ydinten välinen keskeytys herättäessä palauttaa nollan.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: käynnissä olevat slotit, vanhentuneet valmiudet, uralleotetut valmiudet, väliaikaiset deskriptorit ja odottavat deskriptorit -lukumäärät.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: keskeneräisten slottien, vanhentuneiden valmistumisten, peruutuksen jälkeen valmistumisen vapauttamien orpojen, väliaikaisten deskriptorien ja noutoa odottavien deskriptorien laskurit.
 - `local_wake`: palauta tähän kierrokseen viittaava `BareWake`.
+- `BareQueue` erottaa lohkolaite- ja verkkolähetysjonot; `slot_leak_cnt` raportoi slotit, joita ei ole palautettu ajurin tuhoutuessa, lautatasoisia vuototarkistuksia varten.
 
 ### Alusta ja topologia
 
 - `BarePlatform<H>` toteuttaa `Platform`:in: `probe_topo` palauttaa yksiydinisen `BareTopo`:n, `new_driver` rakentaa hookin `H::default()`:lla; laitteet, joissa tarvitaan ajonaikaista parametreja, käyttävät suoraan `BareDriver::new_on`:a.
-- `BareTopo::with_core_cnt` luo homogeeneja suorituskykyydinien, `with_cpu_li` hyväksyy laitteen oman prosessoritaulun; `pin_current` kirjaa nykyisen ydin, `pin_verify` tarkistaa kirjanpidon.
+- `BareTopo::new` (ja `Default`) muodostaa yksiydinisen homogeenisen suorituskykytopologian, `with_cpu_li` ottaa vastaan laudan oman prosessoritaulun; `pin_current` tallentaa nykyisen ytimen, `pin_verify` tarkistaa tallennuksen.
 - `BareWake` toteuttaa `RemoteWake`:n: `wake` nostaa herätys-epochia ja laukaisee ydinten välisen keskeytyksen, `wake_from_core` käyttää `sev`:iä, kun lähtöydin on omistajaydin.
 
 ### Tiedostojärjestelmä
@@ -140,17 +156,17 @@ Kun `watch` on käytössä, toteutetaan `WatchDriver`.
 - Seurannan käsittelyn tuhoaminen puhdistaa omat tapahtumansa ja odottajansa; myös ilman eksplisiittistä `dir_watch_close`-kutsua ei jää jälkeä.
 - `dir_watch_next` noutaa koko seurantatapahtumat yhdellä kutsulla; tehtävän peruutuksessa poistetaan vain odottajat, tapahtumia ei jää.
 - `dir_watch_close` on idempotentti; suljetuksen jälkeiset tapahtumia hylkäätään, ja myöhemmät odotukset palauttavat `Closed`:in.
-- `proc_wait_exit` ja `raw_fd_wait` kulkevat verkon valmiusringin kautta ja koodaa erikseen lopputilan ja valmiuslipun; jos `proc` on samalla käytössä ja hook on kytketty, `proc_wait_exit` kysyy ensin `BareProcHook::wait_exit`:ltä, ja jos hook palauttaa `Unsupported`:n, palataan valmiusrinkiin.
+- `proc_wait_exit` ja `raw_fd_wait` kulkevat verkon valmistumisrenkaan kautta ja purkavat vastaavasti poistumistilan ja valmiuslipun; raa'an deskriptorin tarkkailukahva on `BareRawHandle`. Jos myös `proc` on käytössä ja koukku on asennettu, `proc_wait_exit` kysyy ensin `BareProcHook::wait_exit`-koukulta ja palaa valmistumisrenkaaseen, kun koukku palauttaa `Unsupported`.
 
 ### Alueelliset hookit
 
-Aluetunnisteen hookit tallennetaan ajuriin muodossa `&'static dyn` ja liitetään menetelmällä `set_*_hook`. Liittämätön hook saa vastaavan kutsun palauttamaan arvon `Unsupported`; `IoDriver::cap()` nollaa vastaavan bitin, ja `CAP`-vakiot heijastavat silti käännösaikaominaisuuksia.
+Toimialuekoukut tallennetaan ajuriin muodossa `&'static dyn`, ja ne asennetaan `set_*_hook`-funktiolla. Asentamattomat koukut saavat vastaavan kutsun palauttamaan `Unsupported`, ja `IoDriver::cap()` tyhjentää vastaavan bitin; `CAP`-vakio heijastaa edelleen käännönaikaisia ominaisuuksia. `BareNullHook` on täysin tyhjä toteutus alustakoukuista, ja sitä käytetään testeissä sekä sellaisissa lautakäynnistyksissä, joissa laitteistoa ei ole vielä kytketty.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ja `volume_info` tukevat `FsBulkDirDriver`:iä; `mount_list` antaa asennuksen seurantaan alkuhetkin. Hakemistomerkinnät tuotetaan lausasen vainluku-volyymikerroksen suoraan, ei lohko-deskriptoreiden kautta.
 - `MountWatchDriver` (`watch`): `mount_watch_open` siemittää hookilla alkuhetkin ensimmäistä kertaa; laite raportoi hot-plugin `inject_mount_event`:lla, kuljettimen päivittää hetken ja herättää odottavat tehtävät. Kun yksittäisen seurantatapahtumajono ylittää 8, se taitetaan yhdeksi `Overflow`:ksi; kutsujan tulisi lukea `mount_list` uudelleen. Käsitteissä on omistajatunniste, toiselle kuljettimelle luovutettaessa palautetaan `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` palauttaa suoraan kartetun perusosoitteen ja fyysisen käsittelyn varatusta fyysisen sivun poolista; kuljettimen validoi alignematin ja pituuden, ja `BareShmRegion` palauttaa kvoodin `shm_free`:n kautta tuhoutuessaan. Oletusaligneus on 4 KiB, ja `shm_create_aligned` tukee enintään 16 KiB:tä; `shm_from_raw` omistaa siirretyn alueen `shm_adopt`:n kautta, oletusarvona palauttaa `Unsupported`:n.
+- `BareShmHook` (`shm`): `shm_alloc` palauttaa varatusta fyysisten sivujen altaasta suoran kuvauksen perusosoitteen ja fyysisen kahvan; ajuri tarkistaa tasauksen ja pituuden, ja `BareShmRegion` palauttaa kiintiön `shm_free`-funktiolla tuhoutuessaan. Oletustasaus on 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` tukee 16 KiB:iin asti (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` ottaa `shm_adopt`-funktiolla haltuunsa siirretyn alueen ja palauttaa oletuksena `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` palauttaa pid:n ja standardivirtojen putkikäsittelyn, `signal` jakaa `ProcSignal`:in, `wait_exit` raportoi `ProcExitStatus`:n; `proc_wait_status` palauttaa lopputilan kyselyn.
-- `BareConsoleHook` (`tty`): `info` palauttaa `TtyInfo`:n, `set_raw` palauttaa ennen vaihtoa olleen raw-tilan; `BareRawGuard` palauttaa tilan tasan tuhoutuessaan, ja sen voi turvallisesti sisällyttää toisiinsa. Laite raportoi näppäimen, keskeytysnäppäimen tai ikkunan koko muutokset `inject_tty_event`:lla, ja `tty_next_event` herättää odottavat tehtävät.
+- `BareConsoleHook` (`tty`): `info` palauttaa `TtyInfo`, `set_raw` palauttaa tilan ennen vaihtoa; `BareRawGuard` palauttaa kyseisen tilan tarkasti tuhoutuessaan, ja se voi pesiytyä turvallisesti. Lauta ilmoittaa `inject_tty_event`-funktiolla näppäimistä, keskeytysnäppäimestä tai ikkunan koon muutoksesta, ja `tty_next_event` herättää odottavat tehtävät; yksittäisen tapahtuman yläraja on `BARE_TTY_EVENT_MAX`, ja tapahtumatyypit ovat `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): keskeytyskäsittelijä vain asettaa atomivivaston bittien, ja `take_pending` tyhjennää kierrosydinellä; kuljettimen lukitsee jokaisen signaalin siihen liittyvään seurantaan ja herättää tehtävän, toistuvat signaalit yhdistetään. `inject_signal`/`inject_signal_set` mahdollistaa kierrossäikeen suoran jakelun. Seurannankäsittelyt validoi myös omistajan, ja ulkoiset käsittelyt palauttavat `InvalidInput`:n.
 
 ## Deskriptorin ABI

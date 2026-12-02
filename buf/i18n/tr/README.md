@@ -335,8 +335,11 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 
 `LocalBuf` ve `LocalBufMut` yalnızca tek çekirdeğe aittir, referans sayısı `Cell<u32>` içinde tutulur, tipler ne `Send` ne de `Sync` olarak işaretlenmiştir.
 
-`LocalBuf` üç depolama biçimi kullanır: 23 bayt (`INLINE_CAP`) eşiğini aşmayan yükler değerin içinde satır içi tutulur; statik yükler `&'static [u8]` ödünç alır; daha büyük yükler ortak bloklara yerleştirilir. Ortak blokların iki tür başlığı vardır: normal bloklarda 16 baytlık `RcShared` ve yük aynı atamaya gömülür; ayrılmış başlık `DetachedShared` ayrı atanır ve kesin boyutlu bir ham bloğa işaret eder. Yalnızca `LocalBuf`, `Clone` uygulayan türdür: satır içi yük bayt bayt kopyalanır, statik yük paylaşılır, ortak blok referans sayısı bir artırılır.
+`LocalBuf`'ın üç depolama yöntemi vardır: `INLINE_CAP` (23 bayt) sınırını aşmayan yükler değer içinde tutulur; statik yükler `&'static [u8]` ödünç alır; daha büyük yükler paylaşılan bloğa konur. Paylaşılan bloğun iki tür başlığı vardır: normal blok 16 baytlık `RcShared` ile yükü aynı tahsiste tutar, ayrık başlık `DetachedShared` ayrı olarak tahsis edilir ve tam boyutlu bir ham bloğa işaret eder. `Clone` yalnızca `LocalBuf` tarafından uygulanır: satır içi yük bayt bayt kopyalanır, statik yük paylaşılır, paylaşılan blok bir artırılır.
 
+`LocalBuf`, `Deref<Target = [u8]>` ve `AsRef<[u8]>` uygular; `LocalBufMut` ayrıca `DerefMut` ve `AsMut<[u8]>` uygular.
+
+- `INLINE_CAP`: Satır içi yük üst sınırı, sabit 23.
 - `new` / `from_static`: boş değer dağıtım yapmaz, statik yük kopyalanmaz.
 - `copy_from_slice`: Yükü satır içi değere veya normal ortak bloğa kopyalar.
 - `from_vec`: `INLINE_CAP` eşiğini aşmayan yük satır içi kopyalanır; daha büyük yükler, `Vec`'in yığın atamasını doğrudan devralır, kopyalama veya yeniden atama yapılmaz; boş vektörler normal kopyalama gibi işlenir ve kendi kendine serbest bırakılır.
@@ -349,6 +352,7 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 
 `LocalBufMut`'in satır içi yolu yoktur ve `Clone` uygulamaz: `with_cap`, `cap > 0` iken tam olarak `cap` baytlık başlıksız bir ham blok atar, hiçbir başlık eklenmez; bu yüzden 4 KiB'lik istek doğrudan atayıcının 4 KiB boyut sınıfına isabet eder; `cap == 0` ise `new` ile aynı şekilde atama yapmaz. Yalnızca bu türü yok eden ayrıştırıcı ham bloğu doğrudan serbest bırakır.
 
+- `new` / `with_cap` / `with_shared_cap`: Boş değer oluşturur, tam `cap` baytlık bir ham blok tahsis eder veya paylaşılan başlık ile yükü tek seferde tahsis ederek sonraki `freeze` işlemine doğrudan devredilmek üzere hazırlar.
 - `len` / `cap` / `is_empty` / `remaining_mut`: görünür uzunluk, kapasite, boşluk kontrolü ve kalan yazılabilir alan.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: görünür baytların okuma-yazması ve uzunluk ayarı; `set_len` `unsafe`'tır.
 - `clear`: Tüm baytları gizler; tek sahip olduğu durumda blok başındaki boşalan öneği kapasiteye geri sayar; ayrılmış başlıklı blok, başlığından da ayrılır ve başlıksız duruma geri döner.
@@ -386,7 +390,7 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 - `new` / `with_cfg` / `cfg`: havuzu oluşturur ve stratejiyi okur ya da ayarlar.
 - `alloc` / `alloc_for`: belirli kademenin veya boyutu alabilen en küçük kademenin bloğunu ödünç verir; ikincisi sıfır ve aşırı büyük boyutlar için `None` döndürür.
 - `trim_idle_rss`: artan nanosaniye okumasını alır, tam sayı üstel ağırlıklı hareketli ortalama ile yüksek su seviyesini tahmin eder, boşta sayfa bloğu arenasının eşlemesini kaldırır veya kalıcı sayfayı yerinde atar, geri alınan miktarı döndürür.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktif blok, eşlenmiş sayfa bloğu arenası ve eşlenmiş bayt sayısı.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: Tek kademe veya tümü için canlı bloklar, eşlenmiş sayfa bloğu alanı ve eşlenmiş bayt sayısı.
 - Klonlama yalnızca işaretçi sayacını artırır; son işaretc
 - `PoolInner`, `ReclaimHook` uygulamasını gerçekleştirir; `BufPool`'un `on_reclaim`'i `trim_idle_rss`'e yönlendirir.
 - `reclaim_weak`: Paylaşılan havuz durumuna bağlı `Weak<dyn ReclaimHook>` döndürür. Kancalar sayfa bloğu alanıyla birlikte yaşar; sürücü geri kazanım kancasını tescil ederken yalnızca `Weak` için var olan bir `Rc<BufPool>` tutmak gerekmez.
@@ -408,7 +412,7 @@ Birinci bölüntü çözüldüğünde belirteç önce koruyucu (guard) tarafınd
 - `write_all`: Tamamı başlatılmış öneği yazar; ilk geçişte de tampon doğrudan teslim edilir, tek seferde yazılıp biterse döner; alıcı tek bayt kabul etmezse `WriteZero` raporlanır.
 - `write_vec_all`: `total_len`'a göre vektörün tamamını yazar; kısmi yazımdan sonra iç imleç kabul edilen baytları gizler, sonraki tur doğru konumdan devam eder. `(sonuç, kabul edilen bayt sayısı, orijinal vektör)` döndürür; hata durumunda da yazılmış önekiyi sunar, çağrıcı tüm parçayı yeniden oynatıp oynatamayacağına buna göre karar verir.
 - `read_exact_at`: `&self` ile `off` konumundan itibaren ardışık konumlandırılmış okuma yapar, ofset ilerledikçe ileri kayar; ofset toplami `u64`'ü aşarsa `BufError::OffsetOverflow` döndürür.
-- `write_all_at`: `&mut self` ile tek başına konumlandırılmış yazma yapar, aynı işaretçi üzerindeki yazmalarda iç içe geçmeyi önler.
+- `write_all_at`: `&self` ile konumlandırarak başlatılmış önekin tamamına yazar, aynı tanıtıcı üzerinde çakışmayan bölgelere eşzamanlı yazmaya izin verir.
 
 Yöntemler hata verdiğinde bölüntü hata ile birlikte geri döner.
 

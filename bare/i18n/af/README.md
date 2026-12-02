@@ -9,11 +9,26 @@ Die togter berus slegs op `core` en `alloc` en kan direk op `target_os = "none"`
 - Twee insendingsringe en twee voltooiingsringe: blokkie- en netwerkversoeke word in aparte koeërs ingery; boordvlak-kode haal deskriptors per koeer, en die onderbrekingskant vul voltooiings per slotsleutel terug.
 - Slot-tabel wat op aanvraag groei: by togter-opstart word geen slotte vooraf gereserveer nie; kapasiteit groei per blad tot by die `sq_cap`-plafond by die eerste skryf, en slots-adresse bly stabiel oor die hele deskriptor-lewensiklus.
 - Kode-hergebruikverhulling: by slot-vrystelling word die kode verhoog; vertraagde voltooiings na taak-kansellering word as verouderde voltooiings getel omdat die kode nie ooreenkom nie, en tref nie 'n hergebruikte slot nie.
-- Verlieslose wekking: voor slaap word die wekkode en voltooitelling in dieselfde kritieke area geverifieer; kort wagte gebruik `sevl`/`wfe`, lang wagte gebruik `wfi` met inter-kern onderbrekings.
+- Zero-verlies-waking: die waakgenerasie en voltooiingstelling word in 'n enkele `AtomicU64` ingepak; 'n enkele CAS eis die kennisgewing op en bevorder die generasie; voor slaap word in dieselfde kritieke seksie gevalideer; kort wagte gebruik `sevl`/`wfe`, lang wagte gebruik `wfi` plus interkern-onderbreking.
 - Ortogonale kenmerke: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` is elk onafhanklik; standaard almal uit, en kan willekeurig gekombineer word om op `aarch64-unknown-none` en `x86_64-unknown-none` te kompileer.
 - Inpropbare domeinhake: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` word deur `BareDriver::set_*_hook` gemonteer; wanneer 'n haak ontbreek, gee die ooreenstemmende vermoë `Unsupported` terug, en `cap()` sal daardie vermoë ook daarmee saam sluit.
 - Handvatsel-eienaarskapsverifikasie: montage-waarneming en signaal-waarneming handvatsels dra 'n eienaarsidentifikasie; wanneer vir 'n ander togter gebruik word, word `InvalidInput` teruggegee, wat onbedoelde operasie op ongerelateerde slots voorkom.
 - Geen standaardbibliotek-afhanklikheid nie: stuurprogram-intern foutimplementasies skryf handmatig `Display` en omskakel na `hio_trait::IoError`, bewaar toestelle se ruwe statuskode; domeingehookte retour direk `IoResult`, en die openbare koppelvlak bloot nie binnese foutenumerasies nie.
+
+## Kenmerkhekking
+
+| Kenmerknaam | Saam geaktiveer | Bygevoegde vermoë |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Standaard leeg | Geen | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` en `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Geen | `ShmDriver`, `BareShmRegion`, `BareShmHook` en belyningskonstantes |
+| `proc` | Geen | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` word slegs in snitte ingevoer wat 'n herwinbare slottafel nodig het; `shm` en `proc` word heeltemal deur domein-hake gedra en trek nie hierdie afhanklikheid in nie.
 
 ## Lel-uitleg
 
@@ -21,7 +36,7 @@ Die togter berus slegs op `core` en `alloc` en kan direk op `target_os = "none"`
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Module-eksporte en openbare koppelvlak.                              |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` en die oordraagbare `BareNullHook`.   |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` en die slot-tabel. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, beskrywerrye en 'n slottafel wat op aanvraag groei. |
 | `src/future.rs`          | Operasie-take wat voltooiing wag: toestand, vas-lengte resultaat, leesbuffer en skryfbuffer. |
 | `src/error.rs`           | Interne foutklassifikasie en voltooiingsstatus-ontsleutel.           |
 | `src/event_queue.rs`     | Gedeelde gebeurteniskoeer vir montage, gids en konsol.               |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: verhuis opgestapelde deskriptors na die insendingskoeer; as `submit_all` vals is, word hoogstens 32 per keer verhuis.
 - `drain_blk_submit_li` / `drain_net_submit_li`: trek deskriptors per toestellekategorie en gee die aantal geskrywe terug.
 - `submit_wait`: eers insend, dan onlaai die twee voltooiingsringe; sonder voltooiings, gaan na kort wagte of `wfi` na tydsverloop; as deur 'n inter-kern onderbreking geweek word, word nul teruggegee.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: tellers vir in-uitvoer-slotte, verouderde voltooiings, geoogde voltooiings, opgestapelde deskriptors en wagende deskriptors.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: tellings van in-vlug slots, verouderde voltooiings, weesitems wat ná kansellasie deur voltooiing vrygelaat word, gestoorde beskrywers en beskrywers wat nog opgeneem moet word.
 - `local_wake`: gee die `BareWake` terug wat na hierdie lus wys.
+- `BareQueue` onderskei bloktoestel- en netwerkindieningsrye; `slot_leak_cnt` rapporteer slots wat tydens die drywer se vernietiging steeds nie terugbesorg is nie, vir bordvlaktoetse om lekkasies na te gaan.
 
 ### Platform en topologie
 
 - `BarePlatform<H>` implementeer `Platform`: `probe_topo` gee 'n enkelkern `BareTopo` terug, `new_driver` gebruik `H::default()` om die hake te konstrueer; boorde wat loopneemt-parameters benodig gebruik direk `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` konstrueer homogene vinnigheidskernels, `with_cpu_li` aanvaar die boord se eie prosesortabel; `pin_current` registreer die huidige kern, `pin_verify` verifieer die registrasie.
+- `BareTopo::new` (en `Default`) bou 'n enkelkern-homogene werkverrigtingtopologie; `with_cpu_li` aanvaar die bord se eie verwerkerstabel; `pin_current` teken die huidige kern aan, `pin_verify` verifieer die aantekening.
 - `BareWake` implementeer `RemoteWake`: `wake` verhoog die wekkode en tref 'n inter-kern onderbreking; `wake_from_core` gebruik `sev` as die bronnekern die eienaarskern is.
 
 ### Foutelstelsel
@@ -140,17 +156,17 @@ Wanneer `watch` geaktiveer is, word `WatchDriver` geïmplementeer.
 - By waarneming-handvatsel-dissasiasie word sy eie gebeurtenisse en wagters verwyder; sonder uitdruklike `dir_watch_close` bly geen oorblyfsels nie.
 - `dir_watch_next` neem alle gebeurtenisse vir daardie waarneming in een stap weg; by taak-kansellering word slegs wagters verwyder, gebeurtenisse bly nie oor nie.
 - `dir_watch_close` is idempotent; gebeurtenisse na sluiting word weggegooi; latere wagte gee `Closed` terug.
-- `proc_wait_exit` en `raw_fd_wait` gaan deur die netwerk-voltooiingsring en ontlei onderskeidelik uitstaptogstatus en gereedheidsvlag; as `proc` gelyktyds geaktiveer is en 'n hake gehang is, vra `proc_wait_exit` eers `BareProcHook::wait_exit`; as die hake `Unsupported` teruggee, val dit terug op die voltooiingsring.
+- `proc_wait_exit` en `raw_fd_wait` gaan deur die netwerkvoltooiingsring en dekodeer onderskeidelik die uittreestatus en die gereedheidsvlag; die rou beskrywer-waakhandvatsel is `BareRawHandle`. As `proc` terselfdertyd geaktiveer is en 'n haak gemonteer is, vra `proc_wait_exit` eers `BareProcHook::wait_exit`; wanneer die haak `Unsupported` teruggee, val dit terug na die voltooiingsring.
 
 ### Domeinhakes
 
-Domeinhake word almal in die vorm `&'static dyn` in die drywer gestoor en met `set_*_hook` gemonteer. Onopgemonteerde hake laat die ooreenstemmende oproepe `Unsupported` teruggee; `IoDriver::cap()` sal die ooreenstemmende bis verwyder; die `CAP`-konstante weerspieël steeds die kompileertyd-eienskappe.
+Domein-hake word almal as `&'static dyn` in die drywer gestoor en met `set_*_hook` gemonteer. 'n Haak wat nie gemonteer is nie, laat die ooreenstemmende oproep `Unsupported` teruggee; `IoDriver::cap()` skakel die ooreenstemmende bis uit; die `CAP`-konstante weerspieël steeds die kompileertyd-kenmerke. `BareNullHook` is die volledig leë implementering van die platformhaak, vir toetse en bordvlak-opstart wat nog nie aan hardeware gekoppel is nie.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` en `volume_info` ondersteun `FsBulkDirDriver`; `mount_list` verskaf die initiale foto vir montage-waarneming. Gidsrekords word direk deur die boordvlak se leë-alleen-volumelaag gegenereer, gaan nie deur blok-deskriptors nie.
 - `MountWatchDriver` (`watch`): `mount_watch_open` saai 'n foto met die hake by die eerste oopmaak; die boord meld warm-stek met `inject_mount_event`, en die togter dateer die foto en wek wagtake. As een waarneming se opgehou meer as 8 is, word dit in 'n enkele `Overflow` saamgevat; die aanroeper moet `mount_list` herlees. Handvatsels dra 'n eienaarsidentifikasie; vir 'n ander togter word `InvalidInput` teruggegee.
-- `BareShmHook` (`shm`): `shm_alloc` gee 'n direk-gekaarte basisadres en fisiese handvatsel uit die gereserveerde fisiese bladsiepoel terug; die togter verifieer lynopstelling en lengte; `BareShmRegion`-dissasiasie gee kwotasie terug via `shm_free`. Standaard lynopstelling 4 KiB, `shm_create_aligned` ondersteun tot 16 KiB; `shm_from_raw` oorneem 'n oorgedrae gebied via `shm_adopt`, en gee standaard `Unsupported` terug.
+- `BareShmHook` (`shm`): `shm_alloc` gee die direkte-kaart-basisadres en fisiese handvatsel uit 'n gereserveerde fisiese bladsypoel terug; die drywer valideer belyning en lengte; `BareShmRegion` gee by vernietiging die kwota via `shm_free` terug. Die standaardbelyning is 4 KiB (`BARE_SHM_ALIGN`); `shm_create_aligned` ondersteun tot 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` neem 'n oorgedraagde streek via `shm_adopt` oor, en gee by verstek `Unsupported` terug.
 - `BareProcHook` (`proc`): `spawn` gee pid en standaardstroom-pype-handvatsels terug, `signal` lewer `ProcSignal`, `wait_exit` rapporteer `ProcExitStatus`; `proc_wait_status` bloot die uitstaptogstatus-navraag.
-- `BareConsoleHook` (`tty`): `info` gee `TtyInfo` terug, `set_raw` gee die voor-skakel ruwe toestand terug; `BareRawGuard`-dissasiasie herstel presies daardie toestand en is veilig ingesluit. Die boord meld sleutel-druk, ophaalsleutel of venstergrootte-verandering met `inject_tty_event`, en `tty_next_event` wek wagtake.
+- `BareConsoleHook` (`tty`): `info` gee `TtyInfo` terug; `set_raw` gee die rou toestand voor die skakeling terug; `BareRawGuard` herstel daardie toestand presies by vernietiging en kan veilig genest word. Die bord rapporteer sleuteldrukke, onderbrekingsleutels of venstergrootteveranderings met `inject_tty_event`; `tty_next_event` wek wagtake; die perk vir 'n enkele gebeurtenis is `BARE_TTY_EVENT_MAX`, en die gebeurtenistipes is `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): die onderbrekingsbehandelaar stel slegs die atoombitkaart, en `take_pending` onlaai dit op die lus-kern; die togter registreer elke signaaltipe op die waarneming wat daarvoor gevra het en wek take, herhaalde signaale word gekombineer. `inject_signal`/`inject_signal_set` word deur die lusdraad direk gelewer. Waarneming-handvatsels verifieer ook eienaarskap; buite-handvatsels gee `InvalidInput` terug.
 
 ## Deskriptor-ABI

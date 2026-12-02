@@ -335,8 +335,11 @@ Nuair a bhraistear an chéad bufairís, ghlacann an coscomh an leictreon; má pa
 
 Níl `LocalBuf` agus `LocalBufMut` ach ar chatar amháin; bíonn comhairle tagartha i `Cell<u32>`; sainithe gan `Send` ná `Sync`.
 
-Tá trí bhealach stórála ag `LocalBuf`: ualaigh nach bhfuil níos mó ná 23 baidrián (`INLINE_CAP`) coinnítear sa luach féin; gabhann ualach staiticiúil le `&'static [u8]`; teipíonn ualaigh níos mó isteach i mbloc roinnte. Tá dhá cheann ag bloic roinnte: cuireann bloic ghinearálta 16 baidrián de `RcShared` in éineacht leis an ualach san aghnuíocht chéanna, agus aghnaítear ceann scartha `DetachedShared` go hiomlán, a léiríonn go dtí bloic amha de mhéid cruinn. Níl ach `LocalBuf` a chuireann `Clone` i bhfeidhm: copáiltear ualach inléin baidrián ar bhadrián, roinneann ualach staiticiúil, agus ardóidh bloic roinnte an comhaireamh.
+Tá trí dhóshábháil stórála ag `LocalBuf`: coinnítear thacsán atá níos lú ná `INLINE_CAP` (23 bpeit) sa luach féin; iarmharan thacsán statach ó `&'static [u8]`; cuirtear thacsán níos mó isteach i mbloc comhroinnte. Tá dhá cheann ag na bloic chomhroinnte: sa bhloc ghinearálta, coinnítear 16 bpeit `RcShared` agus an tacsán sa ranníocadh céanna; aictear an ceann scarthe `DetachedShared` ar leith, agus comharthaíonn sé bloc amh de mhéid beacht. Is é `LocalBuf` amháin a chuireann `Clone` i bhfeidhm: cópáiltear thacsán inlíne bpeit ar bpeit, roinntear thacsán statach, agus méadaítear bloic chomhroinnte.
 
+Cuireann `LocalBuf` `Deref<Target = [u8]>` agus `AsRef<[u8]>` i bhfeidhm, agus caitheann `LocalBufMut` `DerefMut` agus `AsMut<[u8]>` ina theannta sin.
+
+- `INLINE_CAP`: teorainn thacsáin inlíne, tairiseach 23.
 - `new` / `from_static`: ní dhéanann fánaonn allocation; ní dhéanann ualaigh staitseacha cóipeáil.
 - `copy_from_slice`: copáiltear an t-ualach isteach sa luach inléin nó sa bhloc ghinearálta roinnte.
 - `from_vec`: copáiltear ualaigh nach mbíonn níos mó ná `INLINE_CAP` go hinléin; glacann ualaigh níos mó le hathchuing `Vec` go díreach, gan aon chopaí agus gan aghnuíocht; déantar an chopaí ghinearálta ar veacal folamh agus scaoiltear a aghnuíocht féin.
@@ -349,6 +352,7 @@ Tá trí bhealach stórála ag `LocalBuf`: ualaigh nach bhfuil níos mó ná 23 
 
 Níl bealach inléin ag `LocalBufMut`, agus ní chuireann sé `Clone` i bhfeidhm: aghnaíonn `with_cap` bloic amha gan cheann de mhéid cruinn `cap` baidrián nuair `cap > 0`, gan aon cheann a chur leis, mar sin téann iarratas 4 KiB go dírect isteach i gclás méide 4 KiB den ghiniúinín; ní dhéanann `cap == 0` aghnuíocht ar bith, mar an gcéanna le `new`. Scaoileann dí-ghníomhachtú aonairíoch an bloic amha go dírect.
 
+- `new` / `with_cap` / `with_shared_cap`: cruthaíonn siad luach folamh, aicteann siad bloc amh díreach `cap` bpeit, nó aicteann siad an ceann comhroinnte agus an tacsán i rith amháin, ionas gur féidir le `freeze` ina dhiaidh sin iad a ghabháil go díreach.
 - `len` / `cap` / `is_empty` / `remaining_mut`: fad in-éireach, toillead, breaithne, agus in-éireach fágtha.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: léamh/scríobh agus cothromú ar bhearta in-éireach; `set_len` is `unsafe`.
 - `clear`: falaíonn gach baidrián, agus nuair gur é an t-únúinéir é, cuirtear an réigiún tosaigh saor ar an mbloc ar ais don chumhacht; scarann bloic cheann scartha an cheann freisin, agus déanann sí an comhráiteacht arís mar staid gan cheann.
@@ -386,7 +390,7 @@ Coimhdeann `BufPool` cúig áit bhloic phéige laistigh den núicléas amháin; 
 - `new` / `with_cfg` / `cfg`: cruthaigh an t-iomparach agus faigh nó socraigh an pholasaí.
 - `alloc` / `alloc_for`: glacadh bloc san teaghrán sainaitithe nó san teaghrán is lú a fhreagraíonn don mhéid; an dara ceann → `None` do nialas agus méid sárthar.
 - `trim_idle_rss`: glacann le léamh nanashúin monatónach; tuairceach an leibhéil arda le meán ghníomhach éifeachta; díléaráid iomparach saor in oileáin nó éirí as leatháin bhuan in-áit; filleann an líon athfheidhmithe.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloic ghníomhacha, iomparacha leathán léaráitithe, agus bearta léaráitithe.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloic ghiniúnacha i ngrád amháin nó iomlán, réigiúin mhapáilte leathanach-bhloc, agus líon bpéite mhapáilte.
 - Clóin → comhairle +1; nuair a scaoiltear an cuingeach deiridh, díléaráíonn iomparacha gan aon ghníomh láithreach; scaolfaidh iomparacha gníomhacha nuair a seolann an chéad bhloc deiridh.
 - Fulfarann `PoolInner` `ReclaimHook`; seolann `on_reclaim` `BufPool` go `trim_idle_rss`.
 - `reclaim_weak`: faannann sé `Weak<dyn ReclaimHook>` ceangailte le staid phhooláilte roinnte. Beo leis an réigiún blocanna leathanaigh an chrochlach; ní gá don chlistín a chlaonadh crochlacha bailithe coinní `Rc<BufPool>` atá ann ach as `Weak`.
@@ -408,7 +412,7 @@ Cumasaíonn `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` agus `WriteAtRentExt`
 - `write_all`: scríobhtar an réigiún tosaigh uilithe; sa chéad chuairt, tugtar an t-árasán go dírect freisin, agus nuair a scríobhtar go léir ag an am céanna, fillear; má nglacann an glacadóir gan aon baidrián, tugtar `WriteZero`.
 - `write_vec_all`: scríobhann an veictear iomlán de réir `total_len`; tar éis scríobh páirteach, chealaíonn an cúrsaí inmharne na bearta glacta agus leanann an chéad chuar eile ón suíomh ceart; faannann sé `(torthaí, líon na mbearr glacta, an veictear bunaidh)`, agus ar teip, faannann an réamhphíosa scríofa chomh maith ionas a mheasann an glaoighéir an féidir athchur iomlán a dhéanamh.
 - `read_exact_at`: le `&self`, léamh áitiúil leanúnach ó `off`; bogann an éagthart de réir dul chun cinn; má théann suim éagthartha thar `u64` → `BufError::OffsetOverflow`.
-- `write_all_at`: le `&mut self`, scríobh áitiúil mionsonrúil, gan scríobh mí-ordú ar an gcuineach céanna.
+- `write_all_at`: sgríobhann sé an réad tosaithe iomlán le `&self`, agus ligeann sé scríobh comhghreomhach ar sheicseanna scartha ar an lámhshéal céanna.
 
 Má earráíonn aon mhodh, filleann an bufairís leis an earráid.
 

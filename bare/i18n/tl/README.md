@@ -9,11 +9,26 @@ Ang driver ay nagdedepende lamang sa `core` at `alloc`, at direktang maaaring ku
 - Dalawang submit ring at dalawang completion ring: ang mga request ng block device at network ay magkakahiwalay na nakakuha, ang board-level code ay hihila ng mga descriptor ayon sa queue, at ang interrupt side ay ibinabalik ang completion ayon sa slot key.
 - On-demand na paglago ng slot table: sa pagbukas ng driver, walang na-allocating na slot; ang capacity ay lumalago sa bawat page sa unang pagsulat hanggang sa limit ng `sq_cap`, at ang mga slot address ay nananatiling matatag sa buong lifecycle ng descriptor.
 - Generasyon number laban sa reuse: pag-iiwan ng slot, naiiiba ang generasyon number; ang mga completion na dumating pagkatapos ng task cancellation ay binibigyang stale completion dahil hindi kasabay ang generasyon, at hindi nito mapupuntahan ang nareuse na slot.
-- Zero-lost wakeup: bago mag-sleep, sinusuri ang wake generation at completion count sa iisang critical section; ang maikling wait ay gumagamit ng `sevl`/`wfe`, ang matagal na wait ay gumagamit ng `wfi` na may inter-core interrupt.
+- Wakeup na walang pagkawala: ang wakeup code at completion count ay pinagsama sa isang `AtomicU64`, sa isang CAS na nag-aangkin ng notification at nagpapausad ng generation; bago matulog, mag-verify sa parehong critical section, ang maikling paghihintay ay gumagamit ng `sevl`/`wfe`, ang mahabang paghihintay ay `wfi` na may inter-core interrupt.
 - Ortogonal na feature: ang `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` ay bawat isa ay independiente; lahat ay pino-off nang default, at maaaring i-compile sa anumang kombinasyon sa `aarch64-unknown-none` at `x86_64-unknown-none`。
 - Plugable na domain hook: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ay ina-mount gamit ang `BareDriver::set_*_hook`; kapag walang hook, ang korespondenteng capability ay bumubalik ng `Unsupported`, at ang `cap()` ay isasara rin ang capability na iyon.
 - Pagpapatupad ng pagkakahawak ng handle: ang mga mount watch at signal watch handle ay may owner identifier; kapag ibinigay sa ibang driver, bumabalik ng `InvalidInput`, at hindi mawawala ang mga relasyon sa iba pang slot.
 - Walang dependensiya sa standard library: mano-manong ipinapatupad ng mga panloob na error ng driver ang `Display` at naikokonberte ang mga ito sa `hio_trait::IoError`, nang pinananatili ang mga orihinal na status code ng device; direktang nagbabalik ng `IoResult` ang mga domain hook, at hindi inilalantad ng mga pampublikong interface ang panloob na error enum.
+
+## Pag-gate ng feature
+
+| Pangalan ng feature | Kaakibat na binubuksan | Bagong kakayahan |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Default na walang laman | Wala | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`、`BareFile`、`FsBulkDirDriver` at `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm` | Wala | `ShmDriver`、`BareShmRegion`、`BareShmHook` at mga alignment constant |
+| `proc` | Wala | `ProcSpawnDriver`、`BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`、`BareRawGuard`、`BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`、`BareSignal`、`BareSignalHook` |
+
+Ang `hio_slab` ay ipinapasok lamang sa mga slice na nangangailangan ng slot table na maaaring i-reclaim; ang `shm` at `proc` ay ganap na pinapasan ng domain hooks, hindi hinihila ang dependency na ito.
 
 ## Disenyo ng mga File
 
@@ -21,7 +36,7 @@ Ang driver ay nagdedepende lamang sa `core` at `alloc`, at direktang maaaring ku
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Module exports at public interface.                                  |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` at portable na `BareNullHook`.       |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` at slot table. |
+| `src/driver/` | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、mga descriptor queue at slot table na lumalaki kapag kailangan. |
 | `src/future.rs`          | Operation task na humihintay ng completion: status, fixed-length result, read buffer at write buffer. |
 | `src/error.rs`           | Internal error classification at completion status decoding.        |
 | `src/event_queue.rs`     | Event queue na ginagamit ng mount, directory at console.            |
@@ -106,13 +121,14 @@ Tumatanggap ang `BareDriver::with_shared_hook` ng `Arc<dyn BarePlatHook>`; ang b
 - `flush_submit`: inililipat ang mga na-stash na descriptor papuntang accessible na submit queue; kapag `submit_all` ay false, sa bawat beses ay 32 lang ang maaaring ilipat.
 - `drain_blk_submit_li` / `drain_net_submit_li`: hihilahan ang mga descriptor ayon sa klase ng device, bumabalik ang bilang ng mga nagsulat.
 - `submit_wait`: unahin ang submission, tapos i-drain ang dalawang completion ring; kung walang completion, pumapasok sa maikling wait o `wfi` ayon sa timeout; kapag gintaw ng inter-core interrupt, bumabalik ang zero.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: mga bilang ng mga in-flight slot, stale completion, nareap na completion, na-stash na descriptor at mga descriptor na hihintayin ng paghila.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: bilang ng in-flight na slot, stale na completion, orphan na pinakawalan ng completion pagkatapos ng cancel, staged descriptor at pending descriptor.
 - `local_wake`: bumabalik ang `BareWake` na tumutukoy sa kasalukuyang loop.
+- Ang `BareQueue` ay nagtatangi ng block device at network submission queues; ang `slot_leak_cnt` ay nag-uulat ng mga slot na hindi pa naibalik kapag na-destruct ang driver, para sa board-level na test na mag-verify ng leak.
 
 ### Platform at Topology
 
 - Ang `BarePlatform<H>` ay nag-implement ng `Platform`: ang `probe_topo` ay bumabalik ng single-core `BareTopo`, ang `new_driver` ay gumagamit ng `H::default()` para gawan ang hook; ang mga board na nangangailangan ng run-time parameters ay gumagamit direktang `BareDriver::new_on`.
-- Ang `BareTopo::with_core_cnt` ay nagbubuo ng isomorphic na performance core, ang `with_cpu_li` ay tumatanggap ng processor table ng board; ang `pin_current` ay naka-record ng kasalukuyang core, ang `pin_verify` ay sinusuri ang record.
+- Ang `BareTopo::new` (at `Default`) ay gumagawa ng single-core homogeneous performance topology, ang `with_cpu_li` ay tumatanggap ng processor table na dala ng board; ang `pin_current` ay nagtatala ng kasalukuyang core, ang `pin_verify` ay nagbe-verify ng tala.
 - Ang `BareWake` ay nag-implement ng `RemoteWake`: ang `wake` ay nag-increment ng wake generation at nag-trigger ng inter-core interrupt, ang `wake_from_core` ay gumagamit ng `sev` kapag ang source core ay pareho sa owner core.
 
 ### File System
@@ -140,17 +156,17 @@ Pag-enable ang `watch`, nabibilangan ang implementasyon ng `WatchDriver`.
 - Sa析構 ng watch handle, nililinis ang sariling event at waiter; kahit hindi eksplisit na tinawag ang `dir_watch_close`, walang natitira.
 - Ang `dir_watch_next` ay isang beses na hihila ng lahat ng event ng watch na iyon; sa task cancellation, nililinis lamang ang waiter, walang natirang event.
 - Ang `dir_watch_close` ay idempotent; ang mga event pagkatapos ng close ay tinatanggihan, at ang mga susunod na wait ay bumabalik ng `Closed`.
-- Ang `proc_wait_exit` at `raw_fd_wait` ay lumalayo sa network completion ring, at magkakaibang decode ng exit status at ready flag; kapag pinag-enable ang `proc` at may naka-attach na hook, ang `proc_wait_exit` ay unahing tinatanong ang `BareProcHook::wait_exit`; kapag ang hook ay bumabalik ng `Unsupported`, bumabalik sa completion ring.
+- Ang `proc_wait_exit` at `raw_fd_wait` ay dumadaan sa network completion ring, hiwalay na nagde-decode ng exit status at ready flag; ang raw descriptor watch handle ay `BareRawHandle`. Kung sabay na naka-enable ang `proc` at may nakabit na hook, ang `proc_wait_exit` ay tatanungin muna ang `BareProcHook::wait_exit`, kapag nagbalik ang hook ng `Unsupported`, babalik ito sa completion ring.
 
 ### Domain Hooks
 
-Lahat ng domain hook ay na-imbak sa loob ng driver sa anyong `&'static dyn` at ina-mount gamit ang `set_*_hook`. Ang hindi nakamuntahing hook ay nagpapakita ng `Unsupported` sa korespondenteng tawag, at ang `IoDriver::cap()` ay liliitin ang korespondenteng bit; ang `CAP` na constant ay nananatiling sumasalamin sa compile-time feature.
+Ang mga domain hook ay nakaimbak sa driver sa anyong `&'static dyn`, ikinakabit gamit ang `set_*_hook`. Ang hindi nakakabit na hook ay nagpapabalik ng `Unsupported` sa katumbas na call, binubura ng `IoDriver::cap()` ang katumbas na bit; ang `CAP` constant ay sumasalamin pa rin sa compile-time feature. Ang `BareNullHook` ay all-empty na implementasyon ng platform hook, para sa tests at board-level startup na hindi pa nakakabit sa hardware.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): ang `read_dir_bulk` at `volume_info` ay suporta sa `FsBulkDirDriver`; ang `mount_list` ay nagbibigay ng initial snapshot para sa mount watching. Ang mga directory record ay direktang galing sa read-only na volume layer ng board, hindi lumalabas ng block descriptor.
 - `MountWatchDriver` (`watch`): ang `mount_watch_open` ay sa unang pag-open ay gumagamit ng hook para mag-seed ng snapshot; ang board ay nag-uulat ng hot-swap gamit ang `inject_mount_event`, at ang driver ay nag-uupdate ng snapshot at nagsisimula ng maghihintay na task. Kapag ang backlog ng isang watch ay lumampas sa 8, tinatanggal ng isang `Overflow`; dapat muling basahin ng caller ang `mount_list`. Ang handle ay may owner identifier; kapag ibinigay sa ibang driver, bumabalik ng `InvalidInput`.
-- `BareShmHook` (`shm`): ang `shm_alloc` ay bumabalik ng direct-mapped base address at physical handle mula sa reserved na physical page pool; sinusuri ng driver ang alignment at length, at ang `BareShmRegion` ay naka-free ng quota gamit ang `shm_free` sa析構. Default alignment ay 4 KiB, ang `shm_create_aligned` ay sumusuporta hanggang 16 KiB; ang `shm_from_raw` ay tinatanggap ng na-transfer na rehiyon gamit ang `shm_adopt`, default ay `Unsupported`.
+- `BareShmHook` (`shm`): ang `shm_alloc` ay nagbabalik ng direct-mapped base address at physical handle mula sa reserved physical page pool; ini-verify ng driver ang alignment at haba, kapag na-destruct ang `BareShmRegion`, ibinabalik ang quota sa pamamagitan ng `shm_free`. Default na alignment 4 KiB (`BARE_SHM_ALIGN`), sinusuportahan ng `shm_create_aligned` hanggang 16 KiB (`BARE_SHM_ALIGN_MAX`); ang `shm_from_raw` ay nag-a-adopt ng nailipat na rehiyon sa pamamagitan ng `shm_adopt`, default na nagbabalik ng `Unsupported`.
 - `BareProcHook` (`proc`): ang `spawn` ay bumabalik ng pid at standard stream pipe handle, ang `signal` ay nagpapadala ng `ProcSignal`, ang `wait_exit` ay nag-uulat ng `ProcExitStatus`; ang `proc_wait_status` ay nagpapakita ng exit status query.
-- `BareConsoleHook` (`tty`): ang `info` ay bumabalik ng `TtyInfo`, ang `set_raw` ay bumabalik ng raw state bago ang paglipat; ang `BareRawGuard` ay naka-restore ng eksaktong state sa析構, at ligtas na nang nested. Ang board ay nag-uulat ng keypress, abort key o window size change gamit ang `inject_tty_event`, at ang `tty_next_event` ay nagsisimula ng maghihintay na task.
+- `BareConsoleHook` (`tty`): ang `info` ay nagbabalik ng `TtyInfo`, ang `set_raw` ay nagbabalik ng raw state bago ang switch; kapag na-destruct ang `BareRawGuard`, eksaktong ibinabalik ang state na iyon, ligtas na ma-nest. Ang board ay gumagamit ng `inject_tty_event` para mag-ulat ng key press, abort key, o pagbabago ng window size, ang `tty_next_event` ay gumigising sa naghihintay na task; ang limitasyon ng isang event ay `BARE_TTY_EVENT_MAX`, ang event type ay `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): ang interrupt handler ay nag-set lamang ng atomic bitmap, ang `take_pending` ay i-drain sa loop core; ang driver ay naka-latch ng bawat signal sa mga watch na humihingi nito at nagsisimula ng task, ang mga duplicate na signal ay naka-merge. Ang `inject_signal`/`inject_signal_set` ay para sa direct delivery ng loop thread. Ang mga watch handle ay parehong sinusuri ang owner; ang external handle ay bumabalik ng `InvalidInput`.
 
 ## Descriptor ABI

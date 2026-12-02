@@ -9,11 +9,26 @@ Driverlar faqat `core` va `alloc` ga bog'liq, `target_os = "none"` da to'g'ridan
 - Ikkita topshirish halqasi va ikkita yakuniy halqa: blok qurilma va tarmoqa so'rovlari alohida navbatga turadi; platali kod navbat bo'yicha deskriptorlarni oladi, ustirish tomon esa slot kaliti bo'yicha yakunni qayta yozadi.
 - Kerak bo'lganda o'sishdagi slot jadvali: driver ishga tushganda slot ajratilmaydi; sig'at birinchi yozuvda sahifa asosida `sq_cap` yuqori chegaragacha o'sadi, slot manzili deskriptorning butun hayot davri davomida barqaror bo'lib qoladi.
 - Kod qayta ishlatishdan himoya: slot qo'yib yuborilganda kod oshadi; vazifa bekor qilingandan keyin kechikkan yakun kod mos kelmasligi sababli eskirgan yakun sifatida hisoblanadi va qayta ishlatilgan slotga tegmaydi.
-- Noldan yo'qotmasligi: uxlashdan oldin xuddi shu kritik hududda uyg'onish kodini va yakunlar sonini tekshiradi; qisqa kuting `sevl`/`wfe` bilan, uzun kuting `wfi` va yadroaro ustirish bilan.
+- Yo'qotishsiz uyg'otish: uyg'otish tokeni va bajarilish hisoblagichi bitta `AtomicU64` ichiga siqiladi, bildirishnoma bitta CAS bilan o'zlashtirilib, avlod oldinga suriladi; uxlashdan oldin o'sha kritik bo'limda tekshiriladi, qisqa kutish `sevl`/`wfe`, uzoq kutish `wfi` va yadrolararo uzilish bilan.
 - Perpendikulyar xususiyatlar: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` har biri mustaqil; barchasi defolt holatda o'chiq bo'lib, istalgan kombinatsiya `aarch64-unknown-none` va `x86_64-unknown-none` ga kompilyatsiya qilinadi.
 - Domen plug-in gilovlari: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` orqali `BareDriver::set_*_hook` yordamida oʻrnatiladi; gilov mavjud boʻlmasa, mos imkoniyat `Unsupported` qaytaradi, `cap()` ham shu imkoniyatni oʻchiradi.
 - Dum tegishliligini tekshirish: mount kuzatuvchi va signal kuzatuvchi dumlari egalik identifikatorini olib yuradi; boshqa driverga berilganda `InvalidInput` qaytadi va tasodifan bog'liq bo'lmagan slotlarga ta'sir qilmaydi.
 - Standart kutubxona boʻyicha bogʻliqlik yoʻq: tayanch ichki xatolar qoʻlda yozilgan `Display` ni amalga oshiradi va `hio_trait::IoError` ga aylantiriladi, qurilma asl holat kodi saqlanib qoladi; soha ilgaklari toʻgʻridan-toʻgʻri `IoResult` ni qaytaradi, ochiq interfeyslar ichki xato enumlarini ochib bermaydi.
+
+## Xususiyat darvozalari
+
+| Xususiyat nomi | Birga yoqiladi | Yangi imkoniyatlar |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Odatiy bo'sh | Yo'q | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` va `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Yo'q | `ShmDriver`, `BareShmRegion`, `BareShmHook` va tekislash konstantalari |
+| `proc` | Yo'q | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` faqat qayta ishlatiladigan slot jadvali kerak bo'lgan bo'laklarda kiritiladi; `shm` va `proc` to'liq sohaga oid ilgaklar tomonidan bajariladi va bu bog'liqlikni jalb qilmaydi.
 
 ## Fayllar joylashuvi
 
@@ -21,7 +36,7 @@ Driverlar faqat `core` va `alloc` ga bog'liq, `target_os = "none"` da to'g'ridan
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Modullar eksporti va ochiq interfeys.                               |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` va portativ `BareNullHook`.         |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` va slot jadvali. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, deskriptorlar navbati va talab bo'yicha o'sadigan slot jadvali. |
 | `src/future.rs`          | Yakunlashni kutuvchi operatsion vazifa: holat, doimiy uzunlikdagi natija, o'qish va yozish bufferi. |
 | `src/error.rs`           | Ichki xato tasniflari va yakun holatini dekodlash.                  |
 | `src/event_queue.rs`     | Mount, katalog va konsol uchun umumiy hodisa navbati.               |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: vaqtincha deskriptorlarni olinadigan topshirish navbatiga o'tkazadi; `submit_all` yolg'on bo'lganda har safarda ko'pi bilan 32 tasi o'tkaziladi.
 - `drain_blk_submit_li` / `drain_net_submit_li`: qurilma turiga ko'ra deskriptorlarni olib chiqadi; yozilgan sonni qaytadi.
 - `submit_wait`: avval topshiradi, so'ng ikkita yakuniy halqani bo'shatadi; yakun bo'lmasa muddat o'tish bo'yicha qisqa kuting yoki `wfi` ga kiradi; yadroaro ustirish bilan uyg'onga nol qaytadi.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: yo'lda slotlar, eskirgan yakunlar, yig'ilgan yakunlar, vaqtincha deskriptorlar va olinadigan deskriptorlar soni.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: ish jarayonidagi slotlar, eskirgan tugallanishlar, bekor qilingandan keyin tugallanish tomonidan bo'shatilgan yetimlar, vaqtincha saqlangan deskriptorlar va olinishi kutilayotgan deskriptorlar hisoblagichlari.
 - `local_wake`: ushbu siklga qaratilgan `BareWake` ni qaytadi.
+- `BareQueue` blok qurilmalari va tarmoq yuborish navbatlarini farqlaydi; `slot_leak_cnt` drayver yo'q qilinayotganda hali qaytarilmagan slotlar haqida xabar beradi, bu plata darajasidagi testlar sizib chiqishni tekshirishi uchun xizmat qiladi.
 
 ### Platforma va topologiya
 
 - `BarePlatform<H>` `Platform` ni implementatsiya qiladi: `probe_topo` yadroli `BareTopo` qaytadi, `new_driver` `H::default()` bilan xokni quradi; ish vaqti parametrlari kerak bo'lgan platlar to'g'ridan-to'g'ri `BareDriver::new_on` dan foydalanadi.
-- `BareTopo::with_core_cnt` bir xil unumdor yadrolarni quradi; `with_cpu_li` platning o'z protsessor jadvalini qabul qiladi; `pin_current` joriy yadro qayd etadi, `pin_verify` qaydni tekshiradi.
+- `BareTopo::new` (va `Default`) bir yadroli bir jinsli unumdorlik topologiyasini quradi, `with_cpu_li` plata bilan birga keladigan protsessorlar jadvalini qabul qiladi; `pin_current` joriy yadroni qayd etadi, `pin_verify` qaydni tekshiradi.
 - `BareWake` `RemoteWake` ni implementatsiya qiladi: `wake` uyg'onish kodini oshiradi va yadroaro ustirishni qo'sha boshlaydi; `wake_from_core` manba yadro egalik yadro bo'lsa `sev` dan foydalanadi.
 
 ### Fayl tizimi
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - Kuzatuvchi dum distruktorida o'z hodisalari va kuzatuvchilari tozalanadi; `dir_watch_close` chaqirilmagan bo'lsa ham qoldiqlar qolmaydi.
 - `dir_watch_next` ushbu kuzatuvchining barcha hodisalarini bir marta olib chiqadi; vazifa bekor qilinganda faqat kuzatuvchilari tozalanadi, hodisalar qoldirilmaydi.
 - `dir_watch_close` idempotent; yopilgandan keyingi hodisalar tashlanadi, keyingi kutish `Closed` qaytadi.
-- `proc_wait_exit` va `raw_fd_wait` tarmoqa yakuniy halqasidan o'tadi; mos ravishda chiqish holati va tayyor belgini dekodlaydi. `proc` yoqilgan va xok ulangan bo'lsa, `proc_wait_exit` avval `BareProcHook::wait_exit` ni so'raydi; xok `Unsupported` qaytsa yakuniy halqaga qaytadi.
+- `proc_wait_exit` va `raw_fd_wait` tarmoq tugallanish halqasidan o'tadi, mos ravishda chiqish holati va tayyorlik belgisini dekodlaydi; xom deskriptor kuzatish handle'i — `BareRawHandle`. Agar `proc` bilan birga ilgak ham yoqilgan bo'lsa, `proc_wait_exit` avval `BareProcHook::wait_exit` dan so'raydi, ilgak `Unsupported` qaytarsa, tugallanish halqasiga qaytadi.
 
 ### Sohaviy xoklar
 
-Domen gilovlari hammasi ham `&'static dyn` shaklida drayver ichida saqlanadi va `set_*_hook` yordamida oʻrnatiladi. Oʻrnatilmagan gilovlar mos chaqiruvlar `Unsupported` qaytarishiga olib keladi, `IoDriver::cap()` mos bitni oʻchiradi; `CAP` doimiylari hamma vaqt kompilyatsiya davri xususiyatlarini aks ettirib turadi.
+Sohaga oid ilgaklar drayver ichida `&'static dyn` ko'rinishida saqlanadi va `set_*_hook` orqali o'rnatiladi. O'rnatilmagan ilgaklar tegishli chaqiruvning `Unsupported` qaytarishiga olib keladi, `IoDriver::cap()` tegishli bitni tozalaydi; `CAP` konstantasi baribir kompilyatsiya vaqtidagi xususiyatlarni aks ettiradi. `BareNullHook` — platforma ilgaklarining to'liq bo'sh implementatsiyasi bo'lib, testlar va hali apparatga ulanmagan plata darajasidagi yuklash uchun xizmat qiladi.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` va `volume_info` `FsBulkDirDriver` ni qo'llab-quvvatlaydi; `mount_list` mount kuzatuvchi uchun boshlang'ich snopshot beradi. Katalog yozuvlari platali o'qish uchun hajm qatlami to'g'ridan-to'g'ri ishlab chiqadi; blok deskriptoridan o'tmaydi.
 - `MountWatchDriver` (`watch`): `mount_watch_open` birinchi ochilganda xok bilan snopshot ekiladi; plat `inject_mount_event` bilan issiq ulash-hurilishni xabar beradi, driver snopshotni yangilaydi va kutilayotgan vazifani uyg'onadi. Bitta kuzatuvchida 8 tadan oshiq to'planish yuzaga kelganda bitta `Overflow` ga qayta ishlanadi; chaqiruvchi `mount_list` ni qayta o'qishi kerak. Dum egalik identifikatorini olib yuradi; boshqa driverga berilsa `InvalidInput` qaytadi.
-- `BareShmHook` (`shm`): `shm_alloc` ajratilgan fizik sahifa hovuzidan to'g'ridan-to'g'ri xarita bazaviy manzili va fizik dum qaytadi; driver chiziqlashni va uzunlikni tekshiradi. `BareShmRegion` distruktorida `shm_free` orqali kvota qaytariladi. Defolt chiziqlash 4 KiB; `shm_create_aligned` 16 KiB gacha qo'llaydi; `shm_from_raw` `shm_adopt` orqali o'tkazilgan hududni o'ziga oladi; defolt holatda `Unsupported` qaytadi.
+- `BareShmHook` (`shm`): `shm_alloc` zahiralangan jismoniy sahifalar hovuzidan to'g'ridan-to'g'ri xaritalash bazaviy manzili va jismoniy handle'ni qaytaradi; drayver tekislash va uzunlikni tekshiradi, `BareShmRegion` yo'q qilinayotganda `shm_free` orqali kvotani qaytaradi. Odatiy tekislash 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` 16 KiB gacha (`BARE_SHM_ALIGN_MAX`) qo'llab-quvvatlaydi; `shm_from_raw` `shm_adopt` orqali o'tkazilgan hududni o'z zimmasiga oladi, odatiy holatda `Unsupported` qaytaradi.
 - `BareProcHook` (`proc`): `spawn` pid va standart oqim qo'shma duminlarini qaytadi; `signal` `ProcSignal` uzatadi; `wait_exit` `ProcExitStatus` xabar beradi; `proc_wait_status` chiqish holati so'rovini ochiq qo'yadi.
-- `BareConsoleHook` (`tty`): `info` `TtyInfo` qaytadi; `set_raw` almashintirishdan oldingi xom holatni qaytadi. `BareRawGuard` distruktorida aniq shu holatni tiklaydi; xavfsiz qoplamali. Plat `inject_tty_event` bilan tugma, to'xtatish tugmasi yoki oyna o'lchami o'zgarishini xabar beradi; `tty_next_event` kutilayotgan vazifani uyg'onadi.
+- `BareConsoleHook` (`tty`): `info` `TtyInfo` ni qaytaradi, `set_raw` o'tishdan oldingi xom holatni qaytaradi; `BareRawGuard` yo'q qilinayotganda bu holatni aniq tiklaydi, xavfsiz tarzda ichma-ich joylashishi mumkin. Plata `inject_tty_event` orqali tugma bosilishi, to'xtatish tugmasi yoki oyna o'lchamining o'zgarishi haqida xabar beradi, `tty_next_event` kutayotgan vazifani uyg'otadi; bitta hodisa chegarasi `BARE_TTY_EVENT_MAX`, hodisa turi `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): ustirish ishlov dasturi faqat atom bitmap bitlarini qo'yadi; `take_pending` sikl yadroda bo'shatadi. Driver har bir signalni uni so'ragan kuzatuvchiga lanches qiladi va vazifani uyg'onadi; takrorlanayotgan signal birlashtiriladi. `inject_signal`/`inject_signal_set` sikl tok tomonidan to'g'ridan-to'g'ri uzatish uchun. Kuzatuvchi dum ham egalikni tekshiradi; tashqi dum `InvalidInput` qaytadi.
 
 ## Deskriptor ABI

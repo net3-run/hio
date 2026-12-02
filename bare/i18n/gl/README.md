@@ -9,11 +9,26 @@ O dispositivo só depende de `core` e `alloc`, e compílase directamente en `tar
 - Dúas colas de presentación e dúas colas de remate: as peticións de dispositivo de bloque e de rede fanse fila por separado; o código de placa retira descritores segundo a cola, e no lado da interrupción rechea o remate segundo a chave do chan.
 - Crecemento da táboa de chans a demanda: ao iniciar o dispositivo non se reservan chans; a capacidade crece por páxinas no primeiro escribio ata o límite `sq_cap`, e o enderezo do chan mantense estable durante todo o ciclo de vida do descritor.
 - Xeral para evitar a reutilización: ao liberar un chan, incrémase o xeral; un remate tardío despois dunha cancelación de tarefa considérase obsoleto porque o xeral non coincide, polo que non impacta nun chan reutilizado.
-- Despertar sen perda: antes de dormidir, na mesma zona crítica verifícase o xeral de despertar e o contador de remates; as esperas curtas usan `sevl`/`wfe`, e as longas usan `wfi` máis unha interrupción entre núcleos.
+- Espertar sen perda: o código de espertar e o contador de finalización comprímense nun `AtomicU64`, cunha única CAS reclámase a notificación e avánzase a xeración; antes de durmir valídase na mesma sección crítica, as esperas curtas usan `sevl`/`wfe` e as longas `wfi` máis interrupción entre núcleos.
 - Características ortogonais: `fs`, `net`, `watch`, `shm`, `proc`, `tty` e `signal` son independentes entre si; por defecto todas están desactivadas, e poden combinarse libremente para compilar en `aarch64-unknown-none` e `x86_64-unknown-none`.
 - Ganchos de dominio enchufables: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` móntanse mediante `BareDriver::set_*_hook`; cando falta un gancho, a capacidade correspondente devolve `Unsupported` e `cap()` tamén desactiva esa capacidade.
 - Verificación de propiedade dos manipulos: os manipulos de monitor de montaxes e de monitor de sinais levan un identificador de propiedade; se se entrega a outro dispositivo, devólvese `InvalidInput` e non se manipulan chans alleos.
 - Sen dependencias da biblioteca estándar: os erros internos dos controladores implementan `Display` escrito a man e convértenos en `hio_trait::IoError`, preservando os códigos de estado orixinais do dispositivo; os ganchos de dominio devolven directamente `IoResult`, e as interfaces públicas non expoñen as enumeracións de erro internas.
+
+## Control de características
+
+| Nome da característica | Activadas conxuntamente | Capacidades engadidas |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Baleiro por defecto | Ningunha | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` e `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Ningunha | `ShmDriver`, `BareShmRegion`, `BareShmHook` e constantes de aliñamento |
+| `proc` | Ningunha | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` só se introduce nas porcións que precisan unha táboa de slots reciclables; `shm` e `proc` son asumidos por completo polos ganchos de dominio e non incorporan esa dependencia.
 
 ## Disposición de ficheiros
 
@@ -21,7 +36,7 @@ O dispositivo só depende de `core` e `alloc`, e compílase directamente en `tar
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Exportacións de módulos e interface pública.                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` e o portable `BareNullHook`.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` e a táboa de chans.        |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, cola de descritores e táboa de slots que medra baixo demanda. |
 | `src/future.rs`          | Tarefas operativas que agardan o remate: estado, resultado de lonxitude fixa, búfer de lectura e búfer de escrita.                 |
 | `src/error.rs`           | Clasificación de erros internos e decodificación do estado de remate.                                         |
 | `src/event_queue.rs`     | Cola de eventos compartida entre montaxes, directorios e consola.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: move os descritores temporais á cola de presentación recuperable; cando `submit_all` é falso, móvense no máximo 32 a cada vez.
 - `drain_blk_submit_li` / `drain_net_submit_li`: retira descritores segundo a categoría de dispositivo e devolve o número de entradas escritas.
 - `submit_wait`: presenta primeiro e despois baleira as dúas colas de remate; sen remates entra en espera curta segundo o tempo esgotado ou `wfi`; se o desperta unha interrupción entre núcleos, devolve cero.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: contaxes de chans en viaxe, remates obsoletos, remates recollidos, descritores temporais e descritores por recuperar.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: contadores de slots en voo, finalizacións obsoletas, orfos liberados pola finalización tras cancelación, descritores en preparación e descritores pendentes de recollida.
 - `local_wake`: devolve un `BareWake` que apunta a este bucle.
+- `BareQueue` distingue entre colas de envío de dispositivos de bloque e de rede; `slot_leak_cnt` informa dos slots aínda non devoltos durante a destrución do controlador, para que as probas de placa verifiquen fugas.
 
 ### Plataforma e topoloxía
 
 - `BarePlatform<H>` implementa `Platform`: `probe_topo` devolve un `BareTopo` dun só núcleo, e `new_driver` constrúe o gancho con `H::default()`; as placas que requiran parámetros en tempo de execución usan directamente `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` constrúe núcleos de rendemento homoxéneos, `with_cpu_li` acepta a táboa de procesadores propia da placa; `pin_current` rexistra o núcleo actual e `pin_verify` contrasta o rexistro.
+- `BareTopo::new` (e `Default`) constrúe unha topoloxía de rendemento homoxénea dun só núcleo, `with_cpu_li` acepta a táboa de procesadores propia da placa; `pin_current` rexistra o núcleo actual, `pin_verify` verifica o rexistro.
 - `BareWake` implementa `RemoteWake`: `wake` incrémenta o xeral de despertar e dispara unha interrupción entre núcleos; `wake_from_core` usa `sev` cando o núcleo de orixe é o propio núcleo propiedade.
 
 ### Sistema de ficheiros
@@ -140,17 +156,17 @@ Activando `watch` implementase `WatchDriver`.
 - Ao deseñar un manipulo de monitor, limpánse os seus eventos e agardadores; sen unha chamada explícita a `dir_watch_close`, tampouco queda resíduo.
 - `dir_watch_next` retira nun só golpe todos os eventos dese monitor; ao cancelar a tarefa só se limpan os agardadores, sen deixaren eventos pendentes.
 - `dir_watch_close` é idempotente; os eventos despois de pechar descártanse, e as seguintes esperas devolven `Closed`.
-- `proc_wait_exit` e `raw_fd_wait` pasan pola cola de remate de rede, decodificando respectivamente o estado de remate e a bandeira de prontitude; se `proc` está activo e hai un gancho montado, `proc_wait_exit` consulta antes `BareProcHook::wait_exit`; se o gancho devolve `Unsupported`, rétroitase á cola de remate.
+- `proc_wait_exit` e `raw_fd_wait` pasan polo anel de finalización de rede, e descodifican respectivamente o estado de saída e o indicador de dispoñibilidade; o identificador de escoita de descritor bruto é `BareRawHandle`. Se `proc` está activado e hai un gancho montado, `proc_wait_exit` pregunta primeiro a `BareProcHook::wait_exit`; cando o gancho devolve `Unsupported`, recorre ao anel de finalización.
 
 ### Ganchos de dominio
 
-Todos os ganchos de dominio guárdanse no condutor en forma de `&'static dyn` e móntanse con `set_*_hook`. Un gancho sen montar fai que a chamada correspondente devolva `Unsupported`, e `IoDriver::cap()` limpará o bit correspondente; a constante `CAP` segue a reflectir as características en tempo de compilación.
+Os ganchos de dominio gárdanse nos controladores como `&'static dyn` e móntanse con `set_*_hook`. Os ganchos non montados fan que a chamada correspondente devolva `Unsupported`, e `IoDriver::cap()` limpa o bit correspondente; a constante `CAP` segue reflectindo as características de compilación. `BareNullHook` é a implementación completamente baleira do gancho de plataforma, para probas e para o arranque de placas que aínda non teñen hardware conectado.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` e `volume_info` sustantan `FsBulkDirDriver`; `mount_list` fornece unha instantánea inicial ao monitor de montaxes. Os rexistros de directorio xéranos directamente a capa de volumes de só lectura da placa, sen pasar por descritores de bloque.
 - `MountWatchDriver` (`watch`): ao abrir por primeira vez con `mount_watch_open`, o gancho inxecta a instantánea; a placa informa de inserción/extracción en quente mediante `inject_mount_event`, e o dispositivo actualiza a instantánea e desperta as tarefas agardantes. Cando un único monitor acumula máis de 8 eventos, plegaos nun `Overflow`; o chamador debe relexer `mount_list`. O manipulo leva un identificador de propiedade; entregalo a outro dispositivo devolve `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` devolve a dirección base de mapeo directo e o manipulo físico dende o pozo de páxinas físicas reservadas; o dispositivo valida aliñamento e lonxitude, e `BareShmRegion` ao deseñar devolve a cota mediante `shm_free`. O aliñamento por defecto é 4 KiB; `shm_create_aligned` admite ata 16 KiB; `shm_from_raw` toma unha rexión xa transferida mediante `shm_adopt`, e por defecto devolve `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` devolve a base mapeada directamente e o identificador físico desde un pool de páxinas físicas reservadas; o controlador valida o aliñamento e a lonxitude, e `BareShmRegion` devolve a cota mediante `shm_free` ao ser destruído. O aliñamento predeterminado é 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` admite ata 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` toma posesión dunha rexión xa transferida mediante `shm_adopt`, e por defecto devolve `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` devolve o pid e os manipulos das tubaxe de fluxos estándar; `signal` envía un `ProcSignal`; `wait_exit` informa do `ProcExitStatus`; `proc_wait_status` expón a consulta do estado de remate.
-- `BareConsoleHook` (`tty`): `info` devolve `TtyInfo`; `set_raw` devolve o estado crudo anterior ao cambio; ao deseñar `BareRawGuard` restaurase exactamente ese estado, e pódese aniñar con seguridade. A placa informa de pulsos, tecla de cancelación ou cambio de dimensións da xanela mediante `inject_tty_event`, e `tty_next_event` desperta as tarefas agardantes.
+- `BareConsoleHook` (`tty`): `info` devolve `TtyInfo`, `set_raw` devolve o estado bruto anterior; `BareRawGuard` restaura exactamente ese estado ao ser destruído, e pódese anidar con seguridade. A placa usa `inject_tty_event` para informar de pulsacións de teclas, teclas de aborto ou cambios de tamaño da ventá, e `tty_next_event` esperta as tarefas en espera; o límite por evento é `BARE_TTY_EVENT_MAX`, e os tipos de evento son `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): o manexador de interrupción só pon bits nun mapa atómico; `take_pending` baleira no núcleo do bucle; o dispositivo fixa cada sinal no monitor que o requiriu e desperta a tarefa, unindo sinais duplicados. `inject_signal`/`inject_signal_set` permítenlles ao fío de bucle enviar directamente. Os manipulos de monitor tamén verifican a propiedade; un manipulo externo devolve `InvalidInput`.
 
 ## ABI do descritor
