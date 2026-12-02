@@ -14,14 +14,14 @@ use std::{
   ptr,
 };
 
-use hio_posix::net::sock_domain;
 use hio_reactor::{
   READ_KERNEL_MASK, READ_MASK,
   net::{UnboundSock as ReactorUnbound, sock_adopt, wait_read},
 };
 use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
-  EINTR, EV_ADD, EV_DELETE, EV_EOF, EV_ERROR, EV_ONESHOT, EVFILT_READ, F_SETFD, FD_CLOEXEC,
+  EINTR, EV_ADD, EV_DELETE, EV_EOF, EV_ERROR, EV_ONESHOT, EVFILT_READ, EVFILT_WRITE, F_SETFD,
+  FD_CLOEXEC,
   KEVENT_FLAG_ERROR_EVENTS, KEVENT_FLAG_IMMEDIATE, c_int, fcntl, kevent64, kevent64_s, kqueue,
   timespec,
 };
@@ -31,8 +31,16 @@ use crate::{kqueue::MacDriver, net::MacSock};
 /// Largest batch one nested `kevent64` harvests.
 const EVENT_BATCH_MAX: usize = 1024;
 
-/// One parked connection.
-pub struct MacIdleSock(OwnedFd);
+/// One parked connection and the family it was adopted with.
+pub struct MacIdleSock(OwnedFd, Domain);
+
+impl MacIdleSock {
+  /// Takes the descriptor and the family back.
+  #[inline]
+  fn into_parts(self) -> (OwnedFd, Domain) {
+    (self.0, self.1)
+  }
+}
 
 /// Batch watch state of one loop.
 pub struct MacIdleSet {
@@ -84,23 +92,39 @@ fn submit(kq_fd: RawFd, change: &kevent64_s) -> IoResult<()> {
   }
 }
 
-/// Removes the read filter of `fd`, ignoring an absent filter.
+/// Removes both socket filters of `fd`, ignoring an absent filter.
+///
+/// A parked descriptor stays open, so closing it cannot be relied on to drop
+/// the knotes of the main loop; both filters must be deleted explicitly.
 fn delete(kq_fd: RawFd, fd: RawFd) {
-  let change = kevent64_s {
-    ident: fd as u64,
-    filter: EVFILT_READ,
-    flags: EV_DELETE,
-    fflags: 0,
-    data: 0,
-    udata: 0,
-    ext: [0, 0],
-  };
-  // SAFETY: `kq_fd` is a live kqueue and `change` names one readable change.
+  let change_li = [
+    kevent64_s {
+      ident: fd as u64,
+      filter: EVFILT_READ,
+      flags: EV_DELETE,
+      fflags: 0,
+      data: 0,
+      udata: 0,
+      ext: [0, 0],
+    },
+    kevent64_s {
+      ident: fd as u64,
+      filter: EVFILT_WRITE,
+      flags: EV_DELETE,
+      fflags: 0,
+      data: 0,
+      udata: 0,
+      ext: [0, 0],
+    },
+  ];
+  // SAFETY: `kq_fd` is a live kqueue and `change_li` names two readable changes;
+  // a filter that was never staged or already gone is reported as `ENOENT`,
+  // which this best-effort removal ignores.
   let _ = unsafe {
     kevent64(
       kq_fd,
-      &raw const change,
-      1,
+      change_li.as_ptr(),
+      change_li.len() as c_int,
       ptr::null_mut(),
       0,
       KEVENT_FLAG_IMMEDIATE,
@@ -194,6 +218,7 @@ impl IdlePollDriver for MacDriver {
     if fd < 0 {
       return Err((sock, IoError::closed()));
     }
+    let domain = sock.domain();
     let change = kevent64_s {
       ident: fd as u64,
       filter: EVFILT_READ,
@@ -203,11 +228,18 @@ impl IdlePollDriver for MacDriver {
       udata: token,
       ext: [0, 0],
     };
+    // The nested registration runs first, so a rejected change can hand the
+    // untouched handle back. The main filters are then deleted immediately once
+    // the detach succeeds, before this call returns and before the loop can
+    // wait, so the descriptor never wakes its previous loop.
     if let Err(err) = submit(set.poll.raw_fd(), &change) {
       return Err((sock, err));
     }
     match sock.0.detach_fd() {
-      Ok(fd) => Ok(MacIdleSock(fd)),
+      Ok(fd) => {
+        delete(self.kq_fd(), fd.as_raw_fd());
+        Ok(MacIdleSock(fd, domain))
+      }
       Err(back) => {
         delete(set.poll.raw_fd(), fd);
         Err((MacSock(back), IoError::closed()))
@@ -216,13 +248,9 @@ impl IdlePollDriver for MacDriver {
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
-    let raw = idle.0.as_raw_fd();
-    delete(set.poll.raw_fd(), raw);
-    let domain = match sock_domain(raw) {
-      Ok(domain) => domain,
-      Err(_) => Domain::V4,
-    };
-    let unbound = ReactorUnbound::from_raw(idle.0, domain, SockType::Stream);
+    let (fd, domain) = idle.into_parts();
+    delete(set.poll.raw_fd(), fd.as_raw_fd());
+    let unbound = ReactorUnbound::from_raw(fd, domain, SockType::Stream);
     sock_adopt(self, unbound).map(MacSock)
   }
 
@@ -254,3 +282,4 @@ impl IdlePollDriver for MacDriver {
 }
 
 const _: () = assert!(size_of::<MacIdleSock>() <= 8);
+const _: () = assert!(size_of::<(OwnedFd, Domain)>() <= 8);
