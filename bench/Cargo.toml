@@ -100,73 +100,73 @@ features = ["async"]
 
 [dependencies.hio]
 package = "hio"
-version = "0.1.3"
+version = "0.1.4"
 path = "../hio"
 features = ["fs", "net", "tcp", "udp", "uds", "sync", "mesh"]
 
 [dependencies.hio_buf]
-version = "0.1.7"
+version = "0.1.8"
 path = "../buf"
 
 [dependencies.hio_chan]
-version = "0.1.6"
+version = "0.1.7"
 path = "../chan"
 optional = true
 features = ["rt"]
 
 [dependencies.hio_dns]
-version = "0.1.4"
+version = "0.1.5"
 path = "../dns"
 optional = true
 
 [dependencies.hio_exec]
-version = "0.1.4"
+version = "0.1.5"
 path = "../exec"
 
 [dependencies.hio_fs]
-version = "0.1.4"
+version = "0.1.5"
 path = "../fs"
 
 [dependencies.hio_mock]
-version = "0.1.4"
+version = "0.1.5"
 path = "../mock"
 
 [dependencies.hio_net]
-version = "0.1.4"
+version = "0.1.5"
 path = "../net"
 
 [dependencies.hio_queue]
-version = "0.1.6"
+version = "0.1.7"
 path = "../queue"
 
 [dependencies.hio_slab]
-version = "0.1.6"
+version = "0.1.7"
 path = "../slab"
 
 [dependencies.hio_sync]
-version = "0.1.4"
+version = "0.1.5"
 path = "../sync"
 optional = true
 
 [dependencies.hio_tcp]
-version = "0.1.2"
+version = "0.1.3"
 path = "../tcp"
 
 [dependencies.hio_tls]
-version = "0.1.4"
+version = "0.1.5"
 path = "../tls"
 optional = true
 
 [dependencies.hio_trait]
-version = "0.1.5"
+version = "0.1.6"
 path = "../trait"
 
 [dependencies.hio_udp]
-version = "0.1.2"
+version = "0.1.3"
 path = "../udp"
 
 [dependencies.hio_uds]
-version = "0.1.2"
+version = "0.1.3"
 path = "../uds"
 
 [dependencies.rcgen]

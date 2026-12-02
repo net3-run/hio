@@ -1,5 +1,5 @@
 [package]
-version = "0.1.6"
+version = "0.1.7"
 readme = "README.md"
 name = "hio_chan"
 description = "Hybrid blocking and async lock-free channels with zero-heap wait queues and hio_exec fast wake"
@@ -36,7 +36,7 @@ thiserror = "2.0.21"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.5"
+version = "0.1.6"
 features = ["std"]
 optional = true
 
@@ -44,12 +44,12 @@ optional = true
 path = "../queue"
 default-features = false
 features = ["std"]
-version = "0.1.6"
+version = "0.1.7"
 
 [dependencies.hio_exec]
 path = "../exec"
 optional = true
-version = "0.1.4"
+version = "0.1.5"
 
 [lints]
 workspace = true

@@ -1,5 +1,5 @@
 [package]
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 name = "hio_posix"
 description = "Shared POSIX base for the hio Linux and macOS backends: error helpers, auxiliary drains, sockets, Unix sockets, file-system calls, signals and terminal control"
@@ -34,7 +34,7 @@ proc = []
 tty = []
 
 [dependencies]
-hio_trait = { version = "0.1.5", path = "../trait", features = ["std"] }
+hio_trait = { version = "0.1.6", path = "../trait", features = ["std"] }
 
 [[test]]
 name = "fs"

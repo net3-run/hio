@@ -881,7 +881,9 @@ fn cancel_inflight_read_then_sync_drop_is_safe() {
   let dir = TempDir::new("cancel_sync_drop");
   let path = dir.path().join("cancel_sync_drop.bin");
   {
-    let driver = new_driver(DriverCfg::new());
+    // The probe is off so the read stays an in-flight entry instead of
+    // completing inside its first poll against the empty file.
+    let driver = new_driver(DriverCfg::new().with_inline_probe(false));
     let file = open_rw(&driver, &path);
     let waker = Waker::noop();
     let mut cx = Context::from_waker(waker);

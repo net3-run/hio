@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_dns"
 description = "Thread-free DNS resolver for hio: stack-buffer RFC 1035 codec, compact TTL cache, singleflight lookup coalescing and an RFC 8305 Happy Eyeballs v2 racer"
@@ -35,24 +35,24 @@ fastrand = "2.5.0"
 
 [dependencies.hio_trait]
 path = "../trait"
-version = "0.1.5"
+version = "0.1.6"
 features = ["std"]
 
 [dependencies.hio_buf]
 path = "../buf"
-version = "0.1.7"
+version = "0.1.8"
 
 [dependencies.hio_exec]
 path = "../exec"
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_sync]
 path = "../sync"
-version = "0.1.4"
+version = "0.1.5"
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.4"
+version = "0.1.5"
 
 [dev-dependencies.hio_mock]
 path = "../mock"
