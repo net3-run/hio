@@ -30,6 +30,7 @@ net = [
   "dep:hio_slab",
   "hio_posix/net"
 ]
+idle-poll = ["net"]
 tcp = ["net", "hio_posix/tcp"]
 udp = ["net", "hio_posix/udp"]
 uds = ["net", "hio_posix/uds"]

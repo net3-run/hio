@@ -1,3 +1,5 @@
+#![cfg(all(target_os = "linux", feature = "idle-poll"))]
+
 //! Shared nested-`epoll` helpers for the Linux idle connection batch watches.
 //!
 //! Both the `epoll` and `io_uring` drivers park idle sockets onto a single

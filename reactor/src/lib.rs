@@ -17,6 +17,8 @@ use hio_trait as _;
 
 #[cfg(unix)]
 pub mod host;
+#[cfg(all(unix, feature = "idle-poll"))]
+pub mod idle;
 #[cfg(all(unix, feature = "net"))]
 pub mod net;
 #[cfg(all(unix, feature = "net"))]

@@ -24,6 +24,7 @@ workspace = true
 [features]
 default = []
 fs = ["hio_posix/fs"]
+idle-poll = []
 ktls = []
 proc = ["hio_posix/proc"]
 shm = ["hio_posix/shm"]

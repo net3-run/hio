@@ -44,6 +44,8 @@ mod fs_bulk;
 #[cfg(any(feature = "fs", feature = "net", feature = "watch"))]
 mod future;
 mod hook;
+#[cfg(feature = "idle-poll")]
+mod idle;
 #[cfg(feature = "watch")]
 mod mount;
 #[cfg(feature = "net")]

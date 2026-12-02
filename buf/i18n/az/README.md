@@ -335,8 +335,11 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 
 `LocalBuf` və `LocalBufMut` yalnız bir çekirdekə məxsusdur, istinad sayğacları `Cell<u32>`-də saxlanılır, tip nə `Send` nə də `Sync` işarəlidir.
 
-`LocalBuf` üçün üç saxlama üsulu var: 23 baytdan (`INLINE_CAP`) çox olmayan yük dəyərin özündə saxlanılır; statik yük `&'static [u8]` qirayə götürülür; daha böyük yük ortaq bloqa yerləşdirilir. Ortaq bloğun iki başlıq növü var: normal blok 16 bayt `RcShared`-ı və yükü eyni yerləşdirməyə qoyur, ayrılmış başlıq `DetachedShared` ayrıca yerləşdirilərək dəqiq ölçülü xam bloqa işarə edir. Yalnız `LocalBuf` `Clone` implement edir: daxili yük bayt-bayt kopyalanır, statik yük paylaşılır, ortaq blok üçün istinad sayı artırılır.
+`LocalBuf` üçün üç saxlama üsulu var: `INLINE_CAP` (23 bayt)-dan böyük olmayan yüklər qiymət daxilində saxlanılır; statik yüklər `&'static [u8]` mənşəyindən istifadə olunur; daha böyük yüklər isə ortaq bloka yerləşdirilir. Ortaq blokların iki başlığı mövcuddur: adi blok 16 baytlıq `RcShared`-ı və yüklü eyni təyinedə saxlayır, ayrılıb başlıq `DetachedShared` isə ayrıca təyin olunur və dəqiq ölçülü xam bloka istinad göstərir. Yalnız `LocalBuf` `Clone`-u həyata keçirir: daxili yüklər bayt-bayt kopyalanır, statik yüklər paylaşılır, ortaq blok bir artırılır.
 
+`LocalBuf` `Deref<Target = [u8]>` və `AsRef<[u8]>` həyata keçirir, `LocalBufMut` isə əlavə olaraq `DerefMut` və `AsMut<[u8]>` dəstəkləyir.
+
+- `INLINE_CAP`: daxili yük limiti, sabit 23.
 - `new` / `from_static`: boş dəyər bölmə etmir, statik yük kopyalanmır.
 - `copy_from_slice`: yükü daxili dəyəriyə və ya normal ortaq bloqa kopyalayır.
 - `from_vec`: `INLINE_CAP`-dan çox olmayan yük daxili kopyalanır; daha böyük yük `Vec`-in yığın yerləşdirməsini birbaşa devralır — nə kopyalama, nə yenidən yerləşdirmə aparılmır; boş vektor normal kopyalama kimi işlənir və öz-özünə azad olunur.
@@ -349,6 +352,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 
 `LocalBufMut`-ın daxili yolu yoxdur və `Clone` implement etmir: `with_cap` `cap > 0` olduqda dəqiq `cap` bayt başlıqsız xam blok birbaşa yerləşdirilir, heç bir başlıq əlavə olunmur, beləliklə 4 KiB tələbi tamamilə ayrılanın 4 KiB ölçü sinfinə düşür; `cap == 0` `new` kimi yerləşdirmə aparılmır. Müstəqil azad edilmə xam bloku birbaşa azad edir.
 
+- `new` / `with_cap` / `with_shared_cap`: boş qiymət yaradır, dəqiq `cap` baytlıq xam blok təyin edir və ya ortaq başlıq ilə yüklü birbaşa təyin edir, bundan sonrakı `freeze` üçün birbaşa ötürməyə uyğun gəlir.
 - `len` / `cap` / `is_empty` / `remaining_mut`: görünən uzunluq, qabiliyyət, boşluq yoxlaması və qalan yazıla bilən.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: görünən baytların oxuma-yazması və uzunluq tənzimi, `set_len` `unsafe`-dir.
 - `clear`: bütün baytları gizlədir və təkcə sahib olduqda blok başında boşalan ön qısmı qabiliyyətə geri hesablayır; ayrılmış başlıq bloqu eyni zamanda başlıqdan ayrılır və başlıqsız vəziyyətə qaytarılır.
@@ -386,7 +390,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 - `new` / `with_cfg` / `cfg`: hovuzu yarat və strategiyanı oxu və ya təyin et.
 - `alloc` / `alloc_for`: göstərilən dərəcə və ya ən az sığan ölçü üçün blok qirayə et, ikincisi sıfır və super-böyük ölçülər üçün `None` qaytarır.
 - `trim_idle_rss`: artım nanosaniyə oxunuşlarını qəbul et, tam eksponensial ağırlıqlı hərəkətli ortalamayla hündürlük səviyyəsini təxmin et, boş səhifə blok arены əlaqəsini həll et və ya daimi səhifələri yerindəcə at, qaytarılan sayını qaytar.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktiv bloklar, əlaqəli səhifə blok arены və əlaqəli baytların sayı.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: tək səviyyəli və ya bütün aktiv bloklar, xəritələnmiş səhifə blokları və xəritələnmiş baytlar sayı.
 - Kopyalama yalnız növbəti sayğacları artırır; son növbəti azad olunduqda, tam boş səhifə blok arены birbaşa əlaqəsi həll olunur, məşğul olanlar son blok qaytarıldıqda öz azad olurlar.
 - `PoolInner` `ReclaimHook`-u həyata keçirir, `BufPool`-un `on_reclaim` `trim_idle_rss`-ə yönləndirir.
 - `reclaim_weak`: bağlı paylaşılan hovuz vəziyyətini əks edən `Weak<dyn ReclaimHook>` qaytarır. Hük söhifə bloku zonası ilə birgə yaşayır, qaytarış hökümləməsini qeydiyyat zamanı yalnız `Weak` üçün mövcud olan `Rc<BufPool>` saxlanmasına ehtiyac qalmır.
@@ -408,7 +412,7 @@ Boş dəyər ünvansız `ALIGN_4K` asılı imlec istifadə edir, sıfır uzunluq
 - `write_all`: bütün təchiz edilmiş ön qısmı yazır; ilk mərhələ eyni şəkildə birbaşa buferi təhvil verir, bir dəfə yazılanda qaytarılır; qəbuledici heç bir bayt qəbul etmirsə `WriteZero` qeyd olunur.
 - `write_vec_all`: `total_len` üzrə bütün vektoru yazır, qismən yazmadan sonra daxili imlec qəbul edilmiş baytları gizlədir, növbəti tur düzgün mövqedə davam edir; `(nəticə, qəbul edilmiş bayt sayı, orijinal vektor)` qaytarır, uğursuzluqda da yazılmış prefiksi verir, çağırıcı buna görə tam yenidən oynadıla biləcəyini müəyyən edir.
 - `read_exact_at`: `&self` ilə `off`-dan ardıcıl müəyyən oxuma, ofset irəliləyişlə qaldırılır; ofsetlərin cəmi `u64`-dan kənara çıxarsa `BufError::OffsetOverflow`.
-- `write_all_at`: `&mut self` ilə eksklüziv müəyyən yazma, eyni növbət üzərində yazma çalxalanmasının qarşısını alır.
+- `write_all_at`: `&self` vasitəsilə təşkil olunmuş bütün prefiksi yazmaq, eyni əməliyyat əvvəlcəsinə kəsişməyən hissələrə paralel yazmağa imkan verir.
 
 Bütün metodlar xəta olduqda bufer xəta ilə birlikdə qaytarılır.
 
