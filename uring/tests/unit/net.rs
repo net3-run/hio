@@ -220,12 +220,12 @@ fn a_busy_handle_survives_a_rejected_idle_park() {
     return;
   };
   let (read, write) = probe_pipe();
-  let mut sock = driver.adopt_owned(write, Domain::V4, SockType::Stream);
+  let sock = driver.adopt_owned(write, Domain::V4, SockType::Stream);
   let raw = sock.raw_fd();
   let shared = sock.cloned_fd().expect("the socket owns a descriptor");
   let mut set = driver.idle_set_new().expect("idle set");
 
-  let Err((mut sock, err)) = driver.idle_park(&mut set, sock, 1) else {
+  let Err((sock, err)) = driver.idle_park(&mut set, sock, 1) else {
     panic!("an in-flight reference must reject the detach");
   };
   assert_eq!(err.kind(), std::io::ErrorKind::WouldBlock);
