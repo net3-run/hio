@@ -335,8 +335,11 @@ Després de descompondre el primer buffer, la guàrdia reté el testimoni; si el
 
 `LocalBuf` i `LocalBufMut` només pertanyen a un sol nucli; el comptador de referències resideix en `Cell<u32>` i el tipus està marcat com a ni `Send` ni `Sync`.
 
-`LocalBuf` té tres modes d'emmagatzematge: les càrregues de fins a 23 bytes (`INLINE_CAP`) es col·loquen dins del valor; les càrregues estàtiques s'emprèn com a `&'static [u8]`; les càrregues més grans es desen en un bloc compartit. Els blocs compartits tenen dos tipus de capçalera: el bloc normal col·loca 16 bytes de `RcShared` i la càrrega a la mateixa assignació, mentre que la capçalera separada `DetachedShared` s'assigna per separat i apunta a un bloc nu de mida exacta. Només `LocalBuf` implementa `Clone`: la càrrega en línia es copia byte a byte, la càrrega estàtica es comparteix i el bloc compartit s'incrementa.
+`LocalBuf` té tres modalitats d'emmagatzematge: les càrregues útils que no superen `INLINE_CAP` (23 bytes) es desen dins del valor; les càrregues útils estàtiques emprunten `&'static [u8]`; i les càrregues útils més grans es desen en un bloc compartit. Els blocs compartits tenen dos tipus de capçalera: els blocs normals col·loquen `RcShared`, de 16 bytes, i la càrrega útil en la mateixa assignació, mentre que la capçalera separada `DetachedShared` s'assigna per separat i apunta a un bloc en brut de mida exacta. Només `LocalBuf` implementa `Clone`: les càrregues útils en línia es copien byte a byte, les càrregues útils estàtiques es comparteixen i els blocs compartits incrementen el comptador de referències en una unitat。
 
+`LocalBuf` implementa `Deref<Target = [u8]>` i `AsRef<[u8]>`, i `LocalBufMut` hi afegeix `DerefMut` i `AsMut<[u8]>`。
+
+- `INLINE_CAP`: mida màxima de la càrrega útil en línia; la constant val 23。
 - `new` / `from_static`: el valor buit no assigna; la càrrega estàtica no es copia.
 - `copy_from_slice`: copia la càrrega al valor en línia o al bloc compartit normal.
 - `from_vec`: les càrregues que no superin `INLINE_CAP` es copien en línia; les càrregues més grans prenen directament l'assignació de pila del `Vec`, sense còpia ni reassignació; el vector buit es tracta com a còpia normal i es llibera per si mateix.
@@ -349,6 +352,7 @@ El `IoBuf::into_raw` de `LocalBuf` primer promou la càrrega en línia no buida 
 
 `LocalBufMut` no té camí en línia ni implementa `Clone`: `with_cap`, quan `cap > 0`, assigna directament un bloc nu sense capçalera de just `cap` bytes, sense afegir cap capçalera, de manera que una sol·licitud de 4 KiB encertarà exactament la classe de mida de 4 KiB de l'assignador; `cap == 0` no assigna, igual que `new`. La destrucció exclusiva allibera el bloc nu directament.
 
+- `new` / `with_cap` / `with_shared_cap`: creen un valor buit, assignen un bloc en brut d'exactament `cap` bytes, o bé assignen en una sola operació la capçalera compartida i la càrrega útil, perquè el `freeze` posterior pugui fer-ne directament el traspàs。
 - `len` / `cap` / `is_empty` / `remaining_mut`: longitud visible, capacitat, comprovació de buit i rest escripturable.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lectura/escriptura dels bytes visibles i ajust de longitud; `set_len` és `unsafe`.
 - `clear`: amaga tots els bytes i, si és l'únic propietari, torna a comptar el prefix buidat al capdavant del bloc cap a la capacitat; el bloc amb capçalera separada també es desliga de la capçalera i recupera l'estat sense capçalera.
@@ -386,7 +390,7 @@ El `IoBuf::into_raw` de `LocalBuf` primer promou la càrrega en línia no buida 
 - `new` / `with_cfg` / `cfg`: creen el pool i llegeixen o estableixen l'estratègia.
 - `alloc` / `alloc_for`: presten un bloc de la classe indicada o de la classe mínima que contingui la mida; el segon retorna `None` per a zero o mides excessives.
 - `trim_idle_rss`: rep una lectura monòtona en nanosegons, estima la marca d'aigua alta mitjançant una mitjana mòbil ponderada exponencial amb enters, desmapa zones de blocs de pàgina inactives o descarta in situ pàgines residents, i retorna el nombre recuperat.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocs actius, zones de blocs de pàgina mapejades i nombre de bytes mapejats.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: nombre de blocs actius d'una sola classe de mida o de totes, d'àrees de blocs de pàgines mapejades i de bytes mapejats。
 - El clonat només incrementa el comptador de mànegues; en alliberar la darrera mànega, les zones de blocs de pàgina totalment inactives es desmapen immediatament, i les zones ocupades s'alliberen elles mateixes quan es retorna l'últim bloc.
 - `PoolInner` implementa `ReclaimHook`; l'`on_reclaim` de `BufPool` reenvia a `trim_idle_rss`.
 - `reclaim_weak`: retorna un `Weak<dyn ReclaimHook>` lligat a l'estat compartit de la piscina. El ganxo és tan viu com la regió de blocs de pàgina; el conductor no ha de retenir un `Rc<BufPool>` que només existeixi per al `Weak` quan registra el ganxo de recuperació.
@@ -408,7 +412,7 @@ El `IoBuf::into_raw` de `LocalBuf` primer promou la càrrega en línia no buida 
 - `write_all`: escriu tot el prefix inicialitzat; la primera passada també entrega el buffer directament, i si s'escriu tot d'un cop, retorna; si el receptor no n'accepta ni un byte, es notifica `WriteZero`.
 - `write_vec_all`: escriu el vector sencer segons `total_len`; després d'una escriptura parcial, el cursor intern amaga els bytes acceptats i la següent tornada continua des del punt correcte; retorna `(result, bytes_aceptats, vector_original)`; en cas d'error també proporciona el prefix escrit perquè el cridant decideixi si es pot reemetre el segment sencer.
 - `read_exact_at`: amb `&self` llegeix de manera posicional i contínua des de `off`, i el desplaçament avança amb el progrés; si la suma de desplaçaments supera `u64`, s'informa `BufError::OffsetOverflow`.
-- `write_all_at`: amb `&mut self` escriu de manera posicional en exclusiva, evitant el creuament d'escriptures sobre la mateixa mànega.
+- `write_all_at`: fa una escriptura posicionada de tot el prefix inicialitzat amb `&self` i permet escriptures concurrents en seccions disjuntes a través del mateix identificador。
 
 En cas d'error en qualsevol mètode, el buffer es retorna juntament amb l'error.
 
