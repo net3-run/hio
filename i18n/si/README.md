@@ -38,7 +38,8 @@
 5. Scheduling ස්ථරය: `hio_exec` (single-core event loop සහ lazy-start blocking pool), `hio_sync` (stack-inlined zero-heap-allocation synchronization primitives), `hio_mesh` (on-demand lazy-allocated cross-core channel mesh), `hio_chan` (blocking සහ async lock-free channel).
 6. Domain ස්ථරය: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` සහ `hio_req`.
 7. facade ස්ථරය: `hio_macro` (pure standard library zero-dependency procedural macro) සහ top-level static assembly facade `hio` (package නාමය සහ library නාමය දෙකම `hio`, internal tuning සහ wiring symbols `#[doc(hidden)]` මගින් එකතු කර ඇත).
-8. Benchmark කට්ටලය: `hio_bench` (අතර-runtime benchmark).
+8. අනුවර්තන ස්තරය: `hio_ctrl_c` (ෆැසඩයට ඉහළින් ඇති `Ctrl+C` පෝලිං ලැචය, `hio` හි `signal` විශේෂාංගය මත රඳා පවතී).
+9. Benchmark කට්ටලය: `hio_bench` (අතර-runtime benchmark).
 
 ## භාවිතය සහ අතුරුප්‍රවේෂ
 

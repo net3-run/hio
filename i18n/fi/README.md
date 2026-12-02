@@ -38,7 +38,8 @@ Projekti sisältää 32 työtilan jäsentä: 30 ytimen crate-pakkausta jakautuu 
 5. Ajastuskerros: `hio_exec` (ydinkohtainen tapahtuskierros ja hitaasti käynnistyvä blokaava pooli), `hio_sync` (pinossa inloitut nollajako-synkronointialkeet), `hio_mesh` (tarvittaessa hitaasti allokoitu ydinten välinen kanavaverkko), `hio_chan` (blokaavat ja asynkroniset lukuvapaat kanavat).
 6. Aluekerros: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` ja `hio_req`.
 7. Porttikerros: `hio_macro` (puhtaan standardikirjaston riippumaton prosessimacro) ja ylätasosta staattinen kokoava portti `hio` (pakkinimi ja kirjastonimi ovat molemmat `hio`; sisäiset säädöt ja kytkentäsymbolit on rajoitettu `#[doc(hidden)]`:llä).
-8. Benchmark-sarja: `hio_bench` (cross-runtime-benchmarki).
+8. Adapterskerros: `hio_ctrl_c` (julkisivun yläpuolella oleva `Ctrl+C`-pollaussalpa, riippuu `hio`:n `signal`-ominaisuudesta).
+9. Benchmark-sarja: `hio_bench` (cross-runtime-benchmarki).
 
 ## Käyttö ja rajapinnat
 

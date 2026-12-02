@@ -21,10 +21,9 @@ workspace = true
 [package.repository]
 workspace = true
 
-# The scheduler kernel compiles under `#![no_std]` with `alloc`: the bare build
-# keeps the ready queue, the timing wheel and the ticket inbox, while the
-# `std` feature adds the blocking worker pool, the host monotonic clock and
-# lossless conversions into the standard library error and IO result types.
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = ["std"]
 std = ["hio_trait/std", "hio_slab/std", "hio_queue/std"]
@@ -49,10 +48,8 @@ workspace = true
 
 [dev-dependencies.hio_mock]
 path = "../mock"
+version = "0.1.4"
 
-# Every integration test drives host threads, real channels or the standard
-# library error and IO types, so `--all-targets` builds stay clean under a bare
-# feature set by skipping them instead of failing to resolve `std`.
 [[test]]
 name = "blocking"
 required-features = ["std"]
@@ -89,12 +86,6 @@ required-features = ["std"]
 name = "ui_bridge"
 required-features = ["std"]
 
-# The example drives the host mock backend through standard library threads and
-# IO types, so a bare build skips it instead of failing to resolve `std`.
 [[example]]
 name = "exec_loop"
 required-features = ["std"]
-
-
-[package.metadata.docs.rs]
-all-features = true

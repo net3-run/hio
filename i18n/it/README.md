@@ -38,7 +38,8 @@ Il progetto comprende 32 membri del workspace: 30 crate principali suddivisi in 
 5. Livello di scheduling: `hio_exec` (ciclo di eventi su singolo core e pool di thread bloccanti con avvio pigro), `hio_sync` (primitive di sincronizzazione con inlining in stack e allocazione zero in heap), `hio_mesh` (griglia di canali cross-core con allocazione pigra on-demand), `hio_chan` (canali senza lock, sia bloccanti che asincroni).
 6. Livello di dominio: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` e `hio_req`.
 7. Livello facciata: `hio_macro` (macro procedurali a zero dipendenze, basate esclusivamente sulla stdlib) e la facciata di assemblaggio statico di livello superiore `hio` (nome del package e della libreria entrambi `hio`; i simboli interni di tuning e wiring sono racchiusi tramite `#[doc(hidden)]`).
-8. Suite di valutazione: `hio_bench` (benchmarks cross-runtime).
+8. Livello di adattamento: `hio_ctrl_c` (latch di polling per `Ctrl+C` sopra la facade, che dipende dalla feature `signal` di `hio`).
+9. Suite di valutazione: `hio_bench` (benchmarks cross-runtime).
 
 ## Utilizzo e interfacce
 

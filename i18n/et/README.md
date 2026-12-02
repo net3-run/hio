@@ -38,7 +38,8 @@ Projekt sisaldab 32 workspace'i liiget: 30 põhilist crate'i jaguneb seitsmeks g
 5. Kuulutuskii: `hio_exec` (ühetuumaline sündmustsükl ja laisalt käivituv blokeerivate niitude pool), `hio_sync` (stackis sisseehitatud nullheapi sünkronisatsiooniprimitiivid), `hio_mesh` (vajadusel laisalt eraldatav tuumadevaheliste kanalite võrk), `hio_chan` (blokeerivad ja asünkroonsed lukutud kanalid).
 6. Valdkonna kiht: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` ja `hio_req`.
 7. Faasaaadikiht: `hio_macro` (puhas standardraamatukogu, sõltuvusteta protseduurimakro) ja ülemine staatiline monteerimine faasaaad `hio` (paki nimi ja raamatukonna nimi on mõlemad `hio`; sisemised optimeerimis- ja ühendussümboolid on kokku tõmmatud `#[doc(hidden)]` kauga).
-8. Hindamiskomplekt: `hio_bench` (runtime'idevaheline baashinnang).
+8. Adapterikiht: `hio_ctrl_c` (fassaadi kohal paiknev `Ctrl+C` küsitluslukk, sõltub `hio` `signal` funktsioonist).
+9. Hindamiskomplekt: `hio_bench` (runtime'idevaheline baashinnang).
 
 ## Kasutamine ja liidesed
 

@@ -21,6 +21,9 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [lints]
 workspace = true
 
@@ -42,7 +45,7 @@ path = "../trait"
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.1"
+version = "0.1.4"
 
 [features]
 chan = ["dep:hio_chan"]
@@ -51,6 +54,3 @@ chan = ["dep:hio_chan"]
 name = "chan_bridge"
 path = "tests/chan_bridge.rs"
 required-features = ["chan"]
-
-[package.metadata.docs.rs]
-all-features = true

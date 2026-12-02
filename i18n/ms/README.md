@@ -38,7 +38,8 @@ Projek mengandungi 32 ahli ruang kerja: 30 crate teras dibahagikan kepada tujuh 
 5. Lapisan penjadualan: `hio_exec` (gelung peristiwa teras-tunggal dan kolam penyekat permulaan lambat), `hio_sync` (primif penyegerakan dalam-dalam stak sifar alokasi timbunan), `hio_mesh` (jejaring saluran merentas teras alokasi lambat mengikut keperluan), `hio_chan` (saluran penyekat dan asinkron bebas kunci).
 6. Lapisan domain: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` dan `hio_req`.
 7. Lapisan fasad: `hio_macro` (makro prosedural berasaskan pustaka standard semata-mata dan tanpa kebergantungan) serta fasad pemasangan statik peringkat teratas `hio` (nama pakej dan nama pustaka kedua-duanya `hio`, dengan simbol penalaan dan pendawaian dalaman disembunyikan menggunakan `#[doc(hidden)]`).
-8. Suite penilaian: `hio_bench` (penilaian tolok ukur merentas-runtime).
+8. Lapisan adaptasi: `hio_ctrl_c` (selak pengundian `Ctrl+C` di atas fasad, bergantung pada ciri `signal` bagi `hio`).
+9. Suite penilaian: `hio_bench` (penilaian tolok ukur merentas-runtime).
 
 ## Penggunaan dan Antara Muka
 

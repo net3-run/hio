@@ -38,7 +38,8 @@ El projecte inclou 32 membres de l'espai de treball: 30 crate principals distrib
 5. Capa d'agendament: `hio_exec` (bucle d'esdeveniments uniprocessador i piscina de fils bloquejants amb inici diferit), `hio_sync` (primitives de sincronització enlaçades a la pila sense assignacions al muc), `hio_mesh` (graella de canals entre nuclis amb assignació diferida sota demanda), `hio_chan` (canals sense pètols, bloquejants i asíncrons).
 6. Capa de domini: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` i `hio_req`.
 7. Capa de façana: `hio_macro` (macro de procés sense cap dependència, només biblioteca estàndard) i la façana d'assemblesta estàtica de nivell superior `hio` (el nom del paquet i el de la biblioteca són `hio`; els símbols interns d'ajust i connexió s'agrupen amb `#[doc(hidden)]`).
-8. Conjunt d'avaluació: `hio_bench` (avaluació de referència entre runtimes).
+8. Capa d'adaptació: `hio_ctrl_c` (latch de sondeig de `Ctrl+C` per sobre de la façana, depèn de la característica `signal` de `hio`).
+9. Conjunt d'avaluació: `hio_bench` (avaluació de referència entre runtimes).
 
 ## Ús i interfícies
 

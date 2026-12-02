@@ -9,11 +9,26 @@ hio의 bare-metal 및 unikernel 백엔드입니다. 보드 레벨 코드에서 �
 - 제출 링 두 개와 완료 링 두 개: 블록 디바이스와 네트워크 요청을 각각 큐에 넣고, 보드 레벨 코드가 큐별 디스크립터를 가져오며, 인터럽트 측이 슬롯 키별 완료를回填합니다.
 - 필요 기반 슬롯 테이블 확장: 드라이버 시작 시 슬롯을 예약하지 않고, 최초 작성 시 페이지 단위로 `sq_cap` 한도까지 용량을 늘립니다. 슬롯 주소는 디스크립터 전체 생명주기 동안 안정적으로 유지됩니다.
 - 세대 번호 재사용 방지: 슬롯 해제 시 세대 번호를 증분하고, 태스크 취소 후 지연된 완료는 세대 번호 불일치로 스탈 완료로 집계되어 재사용 슬롯에 오인되지 않습니다.
-- 로스 제로 웨이크업: 슬립 전에 동일한 임계 구역에서 웨이크업 세대 번호와 완료 카운트를 검증하고, 짧은 대기에는 `sevl`/`wfe`를, 긴 대기에는 `wfi`와 코어 간 인터럽트를 사용합니다.
+- 무손실 웨이크업: 웨이크업 토큰과 완료 카운트를 하나의 `AtomicU64`에 압축해 넣고, 단일 CAS로 알림을 차지하며 세대를 진행한다. 잠들기 전 같은 임계 구역에서 검증하고, 짧은 대기는 `sevl`/`wfe`, 긴 대기는 `wfi`에 코어 간 인터럽트를 더해 사용한다.
 - 직교 기능: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal`이 각각 독립적이며, 기본값은 모두 비활성이고 `aarch64-unknown-none`과 `x86_64-unknown-none`으로 자유 조합 컴파일이 가능합니다.
 - 플러거블 도메인 훅: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook`은 `BareDriver::set_*_hook`을 통해 마운트됩니다. 훅이 없으면 해당 기능은 `Unsupported`를 반환하며, `cap()`도 그에 따라 해당 기능을 비활성화합니다.
 - 핸들 소유자 검증: 마운트 모니터링 및 시그널 모니터링 핸들은 소유자 식별자를 포함하며, 다른 드라이버에 전달하면 `InvalidInput`을 반환하여 관련 없는 슬롯을 오작동하지 않습니다.
 - 표준 라이브러리 의존성 없음: 드라이버 내부 오류는 수작업으로 `Display`를 구현하여 `hio_trait::IoError`로 변환하고, 디바이스의 원시 상태 코드를 보존합니다. 도메인 훅은 `IoResult`를 직접 반환하며, 공개 인터페이스에서는 내부 오류 enum을 노출하지 않습니다.
+
+## 기능 게이트
+
+| 기능명   | 함께 켜짐     | 추가 기능                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| 기본 없음   | 없음           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` 및 `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | 없음           | `ShmDriver`, `BareShmRegion`, `BareShmHook` 및 정렬 상수                    |
+| `proc`   | 없음           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab`은 회수 가능한 슬롯 테이블이 필요한 슬라이스에서만 도입한다. `shm`과 `proc`은 전적으로 도메인 훅이 담당하며, 해당 의존성을 끌어오지 않는다.
 
 ## 파일 구성
 
@@ -21,7 +36,7 @@ hio의 bare-metal 및 unikernel 백엔드입니다. 보드 레벨 코드에서 �
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | 모듈 내보내기 및 공개 인터페이스.                                    |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` 및 포터러블 `BareNullHook`.          |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` 및 슬롯 테이블. |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, 디스크립터 큐와 필요 시 증가하는 슬롯 테이블. |
 | `src/future.rs`          | 완료 대기 운영 태스크: 상태, 고정 길이 결과, 읽기 버퍼 및 쓰기 버퍼.  |
 | `src/error.rs`           | 내부 오류 분류 및 완료 상태 디코딩.                                  |
 | `src/event_queue.rs`     | 마운트, 디렉터리, 콘솔 공유 이벤트 큐.                               |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: 스테이징 디스크립터를 가용한 제출 큐로 이동; `submit_all`이 거짓이면 매 회 최대 32개만 이동합니다.
 - `drain_blk_submit_li` / `drain_net_submit_li`: 디바이스 카테고리별 디스크립터를 추출하여, 쓰인 개수를 반환합니다.
 - `submit_wait`: 먼저 제출한 후 완료 링 두 개를 드레인; 완료 없으면 타임아웃에 따라 짧은 대기 또는 `wfi`로 전환, 코어 간 인터럽트로 웨이크업되면 0을 반환합니다.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: 인-플라이트 슬롯, 스탈 완료, 회수 완료, 스테이징 디스크립터 및 제출 대기 디스크립터 카운트.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: 진행 중 슬롯, 오래된 완료, 취소 후 완료에 의해 해제되는 고아, 임시 저장 디스크립터 및 가져올 디스크립터의 카운트.
 - `local_wake`: 현재 루프를 가리키는 `BareWake`를 반환합니다.
+- `BareQueue`는 블록 장치와 네트워크 제출 큐를 구분한다. `slot_leak_cnt`는 드라이버 소멸 시 아직 반환되지 않은 슬롯을 보고하며, 보드 수준 테스트에서 누수를 확인하는 데 쓰인다.
 
 ### 플랫폼 및 토폴로지
 
 - `BarePlatform<H>`은 `Platform`을 구현합니다: `probe_topo`는 단일 코어 `BareTopo`를 반환하고, `new_driver`은 `H::default()`로 훅을 구성합니다; 런타임 매개변수가 필요한 보드는 `BareDriver::new_on`을 직접 사용합니다.
-- `BareTopo::with_core_cnt`은 동일 성능 코어를 구성하고, `with_cpu_li`은 보드가 자체 제공한 프로세서 테이블을 수락합니다; `pin_current`은 현재 코어를 기록하고, `pin_verify`은 기록을 대조합니다.
+- `BareTopo::new`(및 `Default`)는 단일 코어 동형 성능 토폴로지를 구성하고, `with_cpu_li`는 보드에 내장된 프로세서 테이블을 받는다. `pin_current`는 현재 코어를 기록하고, `pin_verify`는 기록을 검증한다.
 - `BareWake`은 `RemoteWake`를 구현합니다: `wake`는 웨이크업 세대 번호를 증분하고 코어 간 인터럽트를 트리거하며, `wake_from_core`은 소스 코어가 소유 코어일 경우 `sev`로 대체합니다.
 
 ### 파일 시스템
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - 모니터링 핸들 소멸 시 자체 이벤트와 웨이터를 제거하며, 명시적 `dir_watch_close` 없이도 잔존하지 않습니다.
 - `dir_watch_next`은 해당 모니터링의 모든 이벤트를 한 번에 가져옵니다; 태스크 취소 시 웨이터만 제거하고 이벤트는 잔존하지 않습니다.
 - `dir_watch_close`은 멱등하며, 닫힌 후의 이벤트는 폐기되고 후속 대기는 `Closed`를 반환합니다.
-- `proc_wait_exit`과 `raw_fd_wait`은 네트워크 완료 링을 거치며, 각각 종료 상태와 레디 플래그를 디코딩합니다; `proc`이 동시에 활성화되고 훅이 마운트되어 있으면, `proc_wait_exit`이 먼저 `BareProcHook::wait_exit`을 물으며, 훅이 `Unsupported`를 반환하면 완료 링으로 폴백합니다.
+- `proc_wait_exit`와 `raw_fd_wait`는 네트워크 완료 링을 사용하며, 각각 종료 상태와 준비 플래그를 디코딩한다. 원시 디스크립터 감시 핸들은 `BareRawHandle`이다. `proc`를 함께 활성화하고 훅을 걸었다면, `proc_wait_exit`는 먼저 `BareProcHook::wait_exit`에 묻고, 훅이 `Unsupported`를 반환하면 완료 링으로 폴백한다.
 
 ### 도메인 훅
 
-도메인 훅은 모두 `&'static dyn` 형태로 드라이버 내에 저장되며, `set_*_hook`으로 마운트됩니다. 마운트되지 않은 훅은 해당 호출이 `Unsupported`를 반환하게 하며, `IoDriver::cap()`은 해당 비트를 지웁니다. `CAP` 상수는 여전히 컴파일 타임 특성을 반영합니다.
+도메인 훅은 모두 `&'static dyn` 형태로 드라이버 내부에 보관되고, `set_*_hook`으로 장착한다. 장착되지 않은 훅이 있으면 해당 호출은 `Unsupported`를 반환하며, `IoDriver::cap()`은 해당 비트를 지운다. `CAP` 상수는 여전히 컴파일 타임 기능을 반영한다. `BareNullHook`은 플랫폼 훅의 완전한 빈 구현으로, 테스트와 아직 하드웨어에 연결되지 않은 보드 수준 부팅에 사용된다.
 
 - `BareBlkVolumeHook`(`fs`/`watch`): `read_dir_bulk`와 `volume_info`가 `FsBulkDirDriver`를 지원합니다; `mount_list`는 마운트 모니터링에 초기 스냅샷을 제공합니다. 디렉터리 레코드는 보드 레벨 읽기 전용 볼륨 레이어에서 직접 생성되며, 블록 디스크립터를 거치지 않습니다.
 - `MountWatchDriver`(`watch`): `mount_watch_open` 최초 개방 시 훅으로 스냅샷 시딩; 보드가 `inject_mount_event`로 핫플러그를 보고하면, 드라이버가 스냅샷을 갱신하고 대기 태스크를 웨이크업합니다. 단일 모니터링 적체가 8건을 초과하면 하나의 `Overflow`로 폴드되며, 호출자는 `mount_list`를 재읽어야 합니다. 핸들은 소유자 식별자를 포함하며, 다른 드라이버에 전달하면 `InvalidInput`을 반환합니다.
-- `BareShmHook`(`shm`): `shm_alloc`은 예약 물리적 페이지 풀에서 직접 매핑 베이스 주소와 물리적 핸들을 반환합니다; 드라이버는 정렬과 길이를 검증하고, `BareShmRegion` 소멸 시 `shm_free`로 할당량을 반환합니다. 기본 정렬 4 KiB, `shm_create_aligned`은 16 KiB까지 지원합니다; `shm_from_raw`은 `shm_adopt`로 이전된 영역을 인수하며, 기본값은 `Unsupported`를 반환합니다.
+- `BareShmHook`(`shm`): `shm_alloc`은 예약된 물리 페이지 풀에서 직접 매핑 기저 주소와 물리 핸들을 반환한다. 드라이버는 정렬과 길이를 검증하고, `BareShmRegion`은 소멸 시 `shm_free`를 통해 할당량을 반환한다. 기본 정렬은 4 KiB(`BARE_SHM_ALIGN`)이고, `shm_create_aligned`는 16 KiB(`BARE_SHM_ALIGN_MAX`)까지 지원한다. `shm_from_raw`는 `shm_adopt`를 통해 이미 이전된 영역을 인수하며, 기본적으로 `Unsupported`를 반환한다.
 - `BareProcHook`(`proc`): `spawn`은 pid와 표준 스트림 파이프 핸들을 반환하고, `signal`은 `ProcSignal`을 전달하며, `wait_exit`은 `ProcExitStatus`를 보고합니다; `proc_wait_status`은 종료 상태 조회를 노출합니다.
-- `BareConsoleHook`(`tty`): `info`은 `TtyInfo`를 반환하고, `set_raw`은 전환 전 원시 상태를 반환합니다; `BareRawGuard` 소멸 시 해당 상태를 정확히 복원하며, 네스팅이 안전합니다. 보드가 `inject_tty_event`로 키 입력, 어버트 키 또는 윈도우 크기 변경을 보고하고, `tty_next_event`가 대기 태스크를 웨이크업합니다.
+- `BareConsoleHook`(`tty`): `info`는 `TtyInfo`를 반환하고, `set_raw`는 전환 전의 원시 상태를 반환한다. `BareRawGuard`는 소멸 시 해당 상태를 정확히 복원하며, 안전하게 중첩할 수 있다. 보드는 `inject_tty_event`로 키 입력, 중단 키 또는 창 크기 변경을 보고하고, `tty_next_event`는 대기 중인 태스크를 깨운다. 단일 이벤트 상한은 `BARE_TTY_EVENT_MAX`이며, 이벤트 타입은 `BareTtyEvent` / `BareTtyEventKind`이다.
 - `BareSignalHook`(`signal`): 인터럽트 핸들러는 원자 비트맵 플래그만 설정하고, `take_pending`이 루프 코어에서 드레인합니다; 드라이버는 각 시그널을 요청한 모니터링에 래치하고 태스크를 웨이크업하며, 중복 시그널은 병합됩니다. `inject_signal`/`inject_signal_set`은 루프 스레드가 직접 전달하도록 제공합니다. 모니터링 핸들은 마찬가지로 소유자를 검증하며, 외부 핸들은 `InvalidInput`을 반환합니다.
 
 ## 디스크립터 ABI

@@ -9,11 +9,26 @@ Der Treiber hängt nur von `core` und `alloc` ab und lässt sich direkt unter `t
 - Zwei Submit-Ringe und zwei Fertigstellungsringe: Blockgeräte- und Netzwerk-Anfragen werden getrennt eingereiht; die Platinenebene holt Deskriptoren je Queue ab, und die Interrupt-Seite schreibt Fertigstellungen nach Slot-Key zurück.
 - Wachsende Slot-Tabelle nach Bedarf: Der Treiber reserviert beim Start keine Slots; die Kapazität wächst bei der ersten Schreiboperation seitenweise bis zur `sq_cap`-Obergrenze. Die Slot-Adresse bleibt über den gesamten Deskriptor-Lebenszyklus stabil.
 - Generation-Counter gegen Wiederverwendung: Bei der Slot-Freigabe wird der Generation-Counter inkrementiert. Späte Fertigstellungen nach Aufgabe-Abbruch werden aufgrund nicht übereinstimmender Generation-Counter als veraltet markiert und treffen nicht auf wiederverwendete Slots.
-- Wakeup ohne Verlust: Vor dem Schlafen werden Wakeup-Generation und Fertigstellungscount im selben kritischen Abschnitt geprüft. Kurzwaits nutzen `sevl`/`wfe`, Langwaits nutzen `wfi` plus Kern-zu-Kern-Interrupt.
+- Verlustfreies Aufwecken: Wake-Generation und Abschlusszähler werden in ein `AtomicU64` gepackt; mit einem einzigen CAS wird die Benachrichtigung beansprucht und die Generation vorangetrieben; vor dem Schlafen wird in derselben kritischen Sektion geprüft, kurze Wartezeiten nutzen `sevl`/`wfe`, lange Wartezeiten `wfi` plus Inter-Core-Interrupt.
 - Orthogonale Features: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` sind jeweils unabhängig; standardmäßig sind alle deaktiviert und können beliebig kombiniert für `aarch64-unknown-none` und `x86_64-unknown-none` kompiliert werden.
 - Austauschbare Domänen-Hooks: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` werden über `BareDriver::set_*_hook` eingehängt; fehlt ein Hook, geben die entsprechenden Funktionen `Unsupported` zurück, und `cap()` deaktiviert die jeweilige Fähigkeit.
 - Handle-Besitzprüfung: Mount-Watch- und Signal-Watch-Handles tragen einen Owner-Identifier; werden sie einem anderen Treiber übergeben, wird `InvalidInput` zurückgegeben, sodass keine unbeabsichtigte Änderung fremder Slots stattfindet.
 - Keine Standard-Bibliotheksabhängigkeit: Die internen Fehlerimplementierungen der Treiber schreiben `Display` von Hand und wandeln in `hio_trait::IoError` um, wobei die ursprünglichen Statuscodes des Geräts erhalten bleiben; Domänen-Hooks geben direkt `IoResult` zurück, und die öffentliche Schnittstelle blendet interne Fehler-Enumerations aus.
+
+## Feature-Gates
+
+| Feature-Name | Aktiviert zusätzlich | Zusätzliche Fähigkeiten |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Standardmäßig leer | Keine | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` und `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Keine | `ShmDriver`, `BareShmRegion`, `BareShmHook` und Alignment-Konstanten |
+| `proc` | Keine | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` wird nur in den Slices eingebracht, die eine recycelbare Slot-Tabelle benötigen; `shm` und `proc` werden vollständig von Domänen-Hooks getragen und ziehen diese Abhängigkeit nicht ein.
 
 ## Dateistruktur
 
@@ -21,7 +36,7 @@ Der Treiber hängt nur von `core` und `alloc` ab und lässt sich direkt unter `t
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Modul-Exporte und öffentliche Schnittstelle.                         |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` und der portierbare `BareNullHook`.   |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` und Slot-Tabelle.|
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, Deskriptor-Warteschlangen und bei Bedarf wachsende Slot-Tabellen. |
 | `src/future.rs`          | Wartende Operationen: Status, fester Resultat-Puffer, Lese- und Schreibpuffer.|
 | `src/error.rs`           | Interne Fehlerklassifikation und Dekodierung des Fertigstellungsstatus.|
 | `src/event_queue.rs`     | Gemeinsame Ereignis-Queue für Mounts, Verzeichnisse und Konsole.     |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: Verschiebt gestufter Deskriptoren in die abrufbare Submit-Queue; ist `submit_all` falsch, werden pro Durchgang höchstens 32 Einträge verschoben.
 - `drain_blk_submit_li` / `drain_net_submit_li`: Holt Deskriptoren je Geräteklasse ab und gibt die Anzahl der geschriebenen Einträge zurück.
 - `submit_wait`: Reicht zunächst ein und leert anschließend beide Fertigstellungsringe; ohne Fertigstellung wird je nach Timeout in einen Kurzwait oder `wfi` übergegangen, bei Weckung durch Kern-zu-Kern-Interrupt wird null zurückgegeben.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: Zähler für aktive Slots, veraltete Fertigstellungen, geernte Fertigstellungen, gestufter Deskriptoren und ausstehende Deskriptoren.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: Zähler für In-Flight-Slots, veraltete Abschlüsse, nach Abbruch durch Abschluss freigegebene Waisen, zwischengelagerte Deskriptoren und abzuholende Deskriptoren.
 - `local_wake`: Gibt das `BareWake` zurück, das auf diesen Loop verweist.
+- `BareQueue` unterscheidet Blockgeräte- und Netzwerk-Submit-Queues; `slot_leak_cnt` meldet Slots, die beim Verwerfen des Treibers noch nicht zurückgegeben wurden, damit Board-Tests auf Lecks prüfen können.
 
 ### Plattform und Topologie
 
 - `BarePlatform<H>` implementiert `Platform`: `probe_topo` liefert ein Single-Core-`BareTopo`, `new_driver` konstruiert den Hook mit `H::default()`; Platinen, die Laufzeitparameter benötigen, nutzen `BareDriver::new_on` direkt.
-- `BareTopo::with_core_cnt` konstruiert homogene Performance-Kerne; `with_cpu_li` akzeptiert die platineneigene Processor-Tabelle; `pin_current` erfasst den aktuellen Kern, `pin_verify` verifiziert den Eintrag.
+- `BareTopo::new` (und `Default`) konstruiert eine homogene Single-Core-Performance-Topologie; `with_cpu_li` akzeptiert die vom Board mitgelieferte Prozessortabelle; `pin_current` zeichnet den aktuellen Kern auf, `pin_verify` prüft die Aufzeichnung.
 - `BareWake` implementiert `RemoteWake`: `wake` inkrementiert die Wakeup-Generation und löst einen Kern-zu-Kern-Interrupt aus; `wake_from_core` verwendet `sev`, wenn der Quellkern der Owner-Kern ist.
 
 ### Dateisystem
@@ -140,17 +156,17 @@ Ist `watch` aktiviert, wird `WatchDriver` implementiert.
 - Beim Destruieren des Watch-Handles werden eigene Ereignisse und Warteure bereinigt; ohne explizites `dir_watch_close` bleibt nichts zurück.
 - `dir_watch_next` holt alle Ereignisse dieses Watch in einem Schritt; bei Aufgabe-Abbruch werden nur Warteure bereinigt, Ereignisse bleiben erhalten.
 - `dir_watch_close` ist idempotent; nach dem Schließen werden Ereignisse verworfen, spätere Waits geben `Closed` zurück.
-- `proc_wait_exit` und `raw_fd_wait` laufen über den Netzwerk-Fertigstellungsring und decodieren jeweils Exit-Status bzw. Readiness-Flag; sind `proc` aktiviert und ein Hook eingehängt, fragt `proc_wait_exit` zuerst `BareProcHook::wait_exit`; gibt der Hook `Unsupported` zurück, wird auf den Fertigstellungsring zurückgefallen.
+- `proc_wait_exit` und `raw_fd_wait` laufen über den Netzwerk-Completion-Ring und dekodieren jeweils Exit-Status und Bereitschaftsflag; das Watch-Handle für Roh-Deskriptoren ist `BareRawHandle`. Wenn `proc` gleichzeitig aktiviert ist und ein Hook eingehängt wurde, fragt `proc_wait_exit` zuerst `BareProcHook::wait_exit`; wenn der Hook `Unsupported` zurückgibt, wird auf den Completion-Ring zurückgegriffen.
 
 ### Domänenhooks
 
-Alle Domänen-Hooks werden als `&'static dyn` im Driver gespeichert und über `set_*_hook` eingehängt. Nicht eingehängte Hooks lassen die entsprechenden Aufrufe `Unsupported` zurückgeben; `IoDriver::cap()` setzt das entsprechende Bit auf null; die `CAP`-Konstanten spiegeln weiterhin die Kompilierzeit-Features wider.
+Domänen-Hooks werden alle als `&'static dyn` im Treiber gehalten und über `set_*_hook` eingehängt. Nicht eingehängte Hooks lassen den jeweiligen Aufruf `Unsupported` zurückgeben; `IoDriver::cap()` löscht das entsprechende Bit; die Konstante `CAP` bildet weiterhin die Compile-Time-Features ab. `BareNullHook` ist eine vollständig leere Implementierung der Plattform-Hooks für Tests und Board-Starts, bei denen noch keine Hardware angebunden ist.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` und `volume_info` unterstützen `FsBulkDirDriver`; `mount_list` liefert den initialen Snapshot für Mount-Beobachtung. Verzeichnis-Einträge werden von der platinenebenen Read-Only-Volumenebene direkt erzeugt, ohne über Block-Deskriptoren.
 - `MountWatchDriver` (`watch`): `mount_watch_open` befüllt bei der ersten Öffnung den Snapshot per Hook; die Platine meldet Hotplug über `inject_mount_event`, der Treiber aktualisiert den Snapshot und weckt wartende Aufgaben. Übersteigt der Rückstau eines Watch 8 Einträge, wird er zu einem `Overflow` zusammengefasst; der Aufrufer sollte `mount_list` erneut lesen. Der Handle trägt einen Owner-Identifier; Übergabe an einen anderen Treiber ergibt `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` liefert Base-Adresse der Direktabmapping und physischen Handle aus dem reservierten Phys-Pool; der Treiber prüft Alignment und Länge, beim Destruieren von `BareShmRegion` wird das Kontingent über `shm_free` zurückgegeben. Standard-Alignment 4 KiB, `shm_create_aligned` unterstützt bis 16 KiB; `shm_from_raw` übernimmt über `shm_adopt` bereits übertragene Regionen, default gibt `Unsupported` zurück.
+- `BareShmHook` (`shm`): `shm_alloc` gibt aus dem Pool reservierter physischer Seiten die direkt gemappte Basisadresse und das physische Handle zurück; der Treiber prüft Alignment und Länge, und `BareShmRegion` gibt beim Verwerfen das Kontingent über `shm_free` zurück. Standard-Alignment ist 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` unterstützt bis zu 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` übernimmt über `shm_adopt` einen bereits übertragenen Bereich, standardmäßig wird `Unsupported` zurückgegeben.
 - `BareProcHook` (`proc`): `spawn` liefert pid und Standard-Stream-Pipe-Handles; `signal` stellt `ProcSignal` zu; `wait_exit` meldet `ProcExitStatus`; `proc_wait_status` exponiert die Exit-Status-Abfrage.
-- `BareConsoleHook` (`tty`): `info` liefert `TtyInfo`; `set_raw` gibt den vor dem Umschalten aktiven Raw-Modus zurück. Beim Destruieren von `BareRawGuard` wird dieser Zustand exakt wiederhergestellt, Nesting ist sicher. Die Platine meldet Tastendrücke, Abort-Taste oder Window-Resizing über `inject_tty_event`; `tty_next_event` weckt wartende Aufgaben.
+- `BareConsoleHook` (`tty`): `info` gibt `TtyInfo` zurück, `set_raw` gibt den Rohzustand vor dem Umschalten zurück; `BareRawGuard` stellt diesen Zustand beim Verwerfen exakt wieder her und kann sicher verschachtelt werden. Das Board meldet über `inject_tty_event` Tastendrücke, Abbruch-Tasten oder Fenstergrößenänderungen; `tty_next_event` weckt wartende Aufgaben; die Obergrenze pro Ereignis ist `BARE_TTY_EVENT_MAX`, Ereignistypen sind `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): Die Interrupt-Routine setzt lediglich Bits in einer atomaren Bitmap; `take_pending` leert sie auf dem Loop-Kern. Der Treiber lacht jedes Signal in die Watch, die es angefordert hat, und weckt die Aufgabe; wiederholte Signale werden zusammengefasst. `inject_signal`/`inject_signal_set` ermöglicht dem Loop-Thread direkte Zustellung. Watch-Handles werden ebenfalls auf den Owner geprüft; externe Handles ergeben `InvalidInput`.
 
 ## Deskriptor-ABI

@@ -25,20 +25,34 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
 json = ["dep:sonic-rs"]
 tls = ["dep:hio_tls", "dep:rustls"]
 
 [dependencies]
-ihash = "0.2.3"
+ihash = "0.2.4"
 itoa = "1"
 memchr = "2.8.3"
-hio_sync = { version = "0.1.4", path = "../sync" }
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 smallvec = "1.16.6"
-sonic-rs = { version = "0.5.12", optional = true }
 thiserror = "2.0.21"
+
+[dependencies.hio_sync]
+version = "0.1.4"
+path = "../sync"
+
+[dependencies.rustls]
+version = "0.23.47"
+default-features = false
+features = ["ring", "std", "tls12"]
+optional = true
+
+[dependencies.sonic-rs]
+version = "0.5.12"
+optional = true
 
 [dependencies.hio_fs]
 path = "../fs"
@@ -78,25 +92,25 @@ version = "0.1.4"
 [lints]
 workspace = true
 
-[dev-dependencies]
-hio_mock = { path = "../mock", version = "0.1.1" }
-rcgen = { version = "0.14.10", default-features = false, features = ["ring"] }
-serde = { version = "1.0.229", features = ["derive"] }
+[dev-dependencies.hio_mock]
+path = "../mock"
+version = "0.1.4"
 
-[target.'cfg(target_os = "linux")'.dev-dependencies]
-hio_linux = { path = "../linux", version = "0.1.1", features = [
-  "tcp",
-  "udp",
-  "fs",
-  "ktls"
-] }
+[dev-dependencies.rcgen]
+version = "0.14.10"
+default-features = false
+features = ["ring"]
 
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-hio_mac = { path = "../mac", version = "0.1.1", features = [
-  "tcp",
-  "udp",
-  "fs"
-] }
+[dev-dependencies.serde]
+version = "1.0.229"
+features = ["derive"]
 
-[package.metadata.docs.rs]
-all-features = true
+[target."cfg(target_os = \"linux\")".dev-dependencies.hio_linux]
+path = "../linux"
+version = "0.1.3"
+features = ["tcp", "udp", "fs", "ktls"]
+
+[target."cfg(target_os = \"macos\")".dev-dependencies.hio_mac]
+path = "../mac"
+version = "0.1.3"
+features = ["tcp", "udp", "fs"]

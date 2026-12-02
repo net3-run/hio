@@ -9,11 +9,26 @@ hio 的裸機與 unikernel 後端。它用一塊由板級程式碼提供的 `Bar
 - 兩條提交環與兩條完成環：塊設備與網路請求分別排隊，板級程式碼按佇列取描述符，中斷側按槽鍵回填完成。
 - 按需增長槽表：驅動啟動時不預留槽，容量隨首次寫入按頁增長至 `sq_cap` 上限，槽位址在整個描述符生命週期內保持穩定。
 - 代號防重用：槽釋放時遞增代號，任務取消後遲到的完成因代號不符被計為陳舊完成，不會命中重用槽。
-- 零遺失喚醒：睡眠前在同一臨界區校驗喚醒代號與完成計數，短等待用 `sevl`/`wfe`，長等待用 `wfi` 加核間中斷。
+- 零遺失喚醒：喚醒代號與完成計數壓進一個 `AtomicU64`，以單次 CAS 認領通知並推進代際；睡眠前在同一臨界區校驗，短等待用 `sevl`/`wfe`，長等待用 `wfi` 加核間中斷。
 - 正交特性：`fs`、`net`、`watch`、`shm`、`proc`、`tty`、`signal` 各自獨立；預設全部關閉，可任意組合編譯到 `aarch64-unknown-none` 與 `x86_64-unknown-none`。
 - 可插拔領域鉤子：`BareBlkVolumeHook`、`BareShmHook`、`BareProcHook`、`BareConsoleHook`、`BareSignalHook` 透過 `BareDriver::set_*_hook` 掛載；缺鉤子時對應能力回傳 `Unsupported`，`cap()` 也會隨之關閉該能力。
 - 句柄歸屬校驗：掛載監聽與信號監聽句柄攜帶屬主標識，交給另一驅動使用時回傳 `InvalidInput`，不會誤操作無關槽位。
 - 無標準函式庫依賴：驅動內部錯誤實作手寫 `Display` 並轉為 `hio_trait::IoError`，保留裝置原始狀態碼；領域鉤子直接回傳 `IoResult`，公開介面不暴露內部錯誤列舉。
+
+## 特性門控
+
+| 特性名   | 連帶開啟     | 新增能力                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| 預設空   | 無           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` 與 `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm`    | 無           | `ShmDriver`、`BareShmRegion`、`BareShmHook` 與對齊常量                    |
+| `proc`   | 無           | `ProcSpawnDriver`、`BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+
+`hio_slab` 只在需要可回收槽表的切片中引入；`shm` 與 `proc` 完全由領域鉤子承擔，不拉入該依賴。
 
 ## 檔案佈局
 
@@ -21,7 +36,7 @@ hio 的裸機與 unikernel 後端。它用一塊由板級程式碼提供的 `Bar
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | 模組匯出與公開介面。                                                 |
 | `src/hook.rs`            | `BarePlatHook`、`BareDoneItem` 與可移植的 `BareNullHook`。           |
-| `src/driver.rs`          | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake` 與槽表。        |
+| `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、描述符佇列與按需增長的槽表。 |
 | `src/future.rs`          | 等待完成的作業任務：狀態、定長結果、讀緩衝與寫緩衝。                 |
 | `src/error.rs`           | 內部錯誤分類與完成狀態解碼。                                         |
 | `src/event_queue.rs`     | 掛載、目錄與控制台共用的事件佇列。                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`：把暫存描述符搬到可取的提交佇列；`submit_all` 為假時每次最多搬 32 條。
 - `drain_blk_submit_li` / `drain_net_submit_li`：依設備類別取出描述符，回傳寫入條數。
 - `submit_wait`：先提交，再排空兩條完成環；無完成時依逾時進入短等待或 `wfi`，被核間中斷喚醒則回傳零。
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`：在途槽、陳舊完成、已收割完成、暫存描述符與待取描述符的計數。
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`：在途槽、陳舊完成、取消後由完成釋放的孤兒、暫存描述符與待取描述符的計數。
 - `local_wake`：回傳指向本循環的 `BareWake`。
+- `BareQueue` 區分區塊裝置與網路提交佇列；`slot_leak_cnt` 報告驅動解構時仍未歸還的槽位，供板級測試核查洩漏。
 
 ### 平台與拓撲
 
 - `BarePlatform<H>` 實作 `Platform`：`probe_topo` 回傳單核 `BareTopo`，`new_driver` 以 `H::default()` 建構鉤子；需要執行期參數的板子直接用 `BareDriver::new_on`。
-- `BareTopo::with_core_cnt` 建構同構效能核，`with_cpu_li` 接受板子自帶的處理器表；`pin_current` 記錄目前核，`pin_verify` 核對記錄。
+- `BareTopo::new`（及 `Default`）構造單核同構效能拓撲，`with_cpu_li` 接受板子自帶的處理器表；`pin_current` 記錄當前核，`pin_verify` 核對記錄。
 - `BareWake` 實作 `RemoteWake`：`wake` 遞增喚醒代號並觸發核間中斷，`wake_from_core` 在來源核就是屬主核時改用 `sev`。
 
 ### 檔案系統
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - 監聽句柄解構時清除自己的事件與等待者，未顯式 `dir_watch_close` 也不會殘留。
 - `dir_watch_next` 單次取走該監聽的全部事件；任務取消時只清除等待者，不殘留事件。
 - `dir_watch_close` 冪等，關閉後的事件被捨棄，後續等待回傳 `Closed`。
-- `proc_wait_exit` 與 `raw_fd_wait` 走網路完成環，分別解碼退出狀態與就緒旗標；若同時啟用 `proc` 且掛了鉤子，`proc_wait_exit` 先詢問 `BareProcHook::wait_exit`，鉤子回傳 `Unsupported` 時回退到完成環。
+- `proc_wait_exit` 與 `raw_fd_wait` 走網路完成環，分別解碼退出狀態與就緒旗標；原始描述符監聽句柄為 `BareRawHandle`。若同時啟用 `proc` 且掛了鉤子，`proc_wait_exit` 先詢問 `BareProcHook::wait_exit`，鉤子返回 `Unsupported` 時回退到完成環。
 
 ### 領域鉤子
 
-領域鉤子均以 `&'static dyn` 形式儲存在驅動內，以 `set_*_hook` 掛載。未掛載的鉤子使對應呼叫回傳 `Unsupported`，`IoDriver::cap()` 會清掉對應位；`CAP` 常數仍反映編譯期特性。
+領域鉤子均以 `&'static dyn` 形式保存在驅動內，用 `set_*_hook` 掛載。未掛載的鉤子讓對應呼叫返回 `Unsupported`，`IoDriver::cap()` 會清掉對應位；`CAP` 常數仍反映編譯期特性。`BareNullHook` 是平台鉤子的全空實作，供測試與尚未接硬體的板級啟動使用。
 
 - `BareBlkVolumeHook`（`fs`/`watch`）：`read_dir_bulk` 與 `volume_info` 支撐 `FsBulkDirDriver`；`mount_list` 為掛載監聽提供初始快照。目錄記錄由板級唯讀卷層直接產出，不走塊描述符。
 - `MountWatchDriver`（`watch`）：`mount_watch_open` 首次開啟時用鉤子播種快照；板子用 `inject_mount_event` 上報熱插拔，驅動更新快照並喚醒等待任務。單個監聽積壓超過 8 條時折疊為一條 `Overflow`，呼叫方應重新讀取 `mount_list`。句柄攜帶屬主標識，交給其他驅動回傳 `InvalidInput`。
-- `BareShmHook`（`shm`）：`shm_alloc` 從保留實體頁池回傳直接映射基址與實體句柄；驅動校驗對齊與長度，`BareShmRegion` 解構時經 `shm_free` 歸還配額。預設對齊 4 KiB，`shm_create_aligned` 支援到 16 KiB；`shm_from_raw` 經 `shm_adopt` 接管已轉移的區域，預設回傳 `Unsupported`。
+- `BareShmHook`（`shm`）：`shm_alloc` 從保留實體頁池返回直接映射基址與實體句柄；驅動校驗對齊與長度，`BareShmRegion` 解構時經 `shm_free` 歸還配額。預設對齊 4 KiB（`BARE_SHM_ALIGN`），`shm_create_aligned` 支援到 16 KiB（`BARE_SHM_ALIGN_MAX`）；`shm_from_raw` 經 `shm_adopt` 接管已轉移的區域，預設返回 `Unsupported`。
 - `BareProcHook`（`proc`）：`spawn` 回傳 pid 與標準流管線句柄，`signal` 投遞 `ProcSignal`，`wait_exit` 匯報 `ProcExitStatus`；`proc_wait_status` 揭露退出狀態查詢。
-- `BareConsoleHook`（`tty`）：`info` 回傳 `TtyInfo`，`set_raw` 回傳切換前的原始態；`BareRawGuard` 解構時精確恢復該狀態，可安全巢狀。板子用 `inject_tty_event` 上報按鍵、中止鍵或視窗尺寸變化，`tty_next_event` 喚醒等待任務。
+- `BareConsoleHook`（`tty`）：`info` 返回 `TtyInfo`，`set_raw` 返回切換前的原始態；`BareRawGuard` 解構時精確恢復該狀態，可安全巢狀。板子用 `inject_tty_event` 上報按鍵、中止鍵或視窗尺寸變化，`tty_next_event` 喚醒等待任務；單次事件上限為 `BARE_TTY_EVENT_MAX`，事件類型為 `BareTtyEvent` / `BareTtyEventKind`。
 - `BareSignalHook`（`signal`）：中斷處理常式只置位原子位圖，`take_pending` 在循環核上排空；驅動把每種信號閂存到請求了它的監聽上並喚醒任務，重複信號會合併。`inject_signal`/`inject_signal_set` 供循環執行緒直接投遞。監聽句柄同樣校驗屬主，外部句柄回傳 `InvalidInput`。
 
 ## 描述符 ABI

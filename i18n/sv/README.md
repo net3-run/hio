@@ -38,7 +38,8 @@ Projektet innehåller 32 arbetsområdesmedlemmar: 30 kärncrates fördelade på 
 5. Schemaläggningslagret: `hio_exec` (enkärnig händelseloop och pool för blockerande arbete med lat start), `hio_sync` (synkroniseringsprimitiver som lagras inline på stacken utan heap-allokeringar), `hio_mesh` (kanalnät mellan kärnor med lat allokering vid behov), `hio_chan` (låsfria blockerande och asynkrona kanaler).
 6. Domänlagret: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` och `hio_req`.
 7. Fasadlagret: `hio_macro` (ett procedurmakro som enbart bygger på standardbiblioteket och saknar beroenden) och den statiska monteringsfasaden `hio` på toppnivån (både paket- och biblioteksnamnet är `hio`; interna symboler för finjustering och sammankoppling döljs med `#[doc(hidden)]`).
-8. Benchmarksviten: `hio_bench` (benchmarking mellan olika runtime-miljöer).
+8. Adaptationslager: `hio_ctrl_c` (en `Ctrl+C`-pollningslatch ovanpå fasaden, beroende på `hio`s `signal`-funktion).
+9. Benchmarksviten: `hio_bench` (benchmarking mellan olika runtime-miljöer).
 
 ## Användning och gränssnitt
 

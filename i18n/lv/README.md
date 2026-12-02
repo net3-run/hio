@@ -38,7 +38,8 @@ Projekts satur 32 workspace locekļus: 30 kodol crate, kas iedalīti septi grup�
 5. Shēdulas slānis: `hio_exec` (vienkodola notikumu cikls un slāgas starta bloķējošā bāze), `hio_sync` (steka inline nulles kaudzes piešķīruma sinhronizācijas primīvi), `hio_mesh` (pēc pieprasījuma slāgas piešķirts starpkodolu kanālu režģis), `hio_chan` (bloķējoši un asinhroni bezslēžu kanāli).
 6. Domēna slānis: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` un `hio_req`.
 7. Fasādes līmenis: `hio_macro` (tīri standarta bibliotēkas nulles atkarību procesa makro) un augšējā statiskā savākotnes fasāde `hio` (pakas nosaukums un bibliotēkas nosaukums abi ir `hio`, iekšējie iestatījumu un savienojumu simboli noslēgti ar `#[doc(hidden)]`).
-8. Testēšanas suite: `hio_bench` (cross-runtime benchmark).
+8. Adaptācijas slānis: `hio_ctrl_c` (`Ctrl+C` aptaujas fiksators virs fasādes, atkarīgs no `hio` `signal` funkcijas).
+9. Testēšanas suite: `hio_bench` (cross-runtime benchmark).
 
 ## Lietošana un saskarne
 

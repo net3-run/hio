@@ -38,7 +38,8 @@
 5. שכבת התזמון: `hio_exec` (event loop ליבה-יחידה ופול חוסם lazy-start), `hio_sync` (פרימיטיבי סנכרון inline ב-stack ללא אלוקציה ב-heap), `hio_mesh` (רשת ערוצים בין-ליבות להשקעה lazy לפי דרישה), `hio_chan` (ערוצים ללא lock – חוסמים ואסינכרוניים).
 6. שכבת התחום: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` ו-`hio_req`.
 7. שכבת facade: `hio_macro` (מקרו procedure ללא תלויות, ספריית std בלבד) ו־facade static assembly עליון `hio` (שם החבילה ושם הספרייה – `hio`; סמנטיקות tuning ו-wiring פנימיות נסגרות ב־`#[doc(hidden)]`).
-8. סוּיט בדיקות: `hio_bench` (בדיקות reference cross-runtime).
+8. שכבת התאמה: `hio_ctrl_c` (מנעול סיור `Ctrl+C` שמעל הפאסאד, תלוי בתכונת ה-`signal` של `hio`).
+9. סוּיט בדיקות: `hio_bench` (בדיקות reference cross-runtime).
 
 ## שימוש וממשקים
 

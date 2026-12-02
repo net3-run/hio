@@ -38,7 +38,8 @@ Proiectul cuprinde 32 de membri ai workspace-ului: 30 de crate de nucleu, organi
 5. Stratul de programare: `hio_exec` (bucle de evenimente pe un singur nucleu și pool blocant cu pornire lentă), `hio_sync` (primitivă de sincronizare cu stack inline și alocare zero de heap), `hio_mesh` (rețea de canale inter-nucleare cu alocare lentă la cerere), `hio_chan` (canale fără lock, blocante și asincrone).
 6. Stratul de domeniu: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` și `hio_req`.
 7. Stratul de fațadă: `hio_macro` (macro-uri procesuale cu dependențe zero, doar std) și fațada de asamblare statică de nivel superior `hio` (numele de pachet și de bibliotecă sunt amândouă `hio`; simbolurile de ajustare internă și de legare sunt delimitate cu `#[doc(hidden)]`).
-8. Suita de evaluare: `hio_bench` (benchmarks între runtimes).
+8. Strat de adaptare: `hio_ctrl_c` (latch de polling pentru `Ctrl+C` situat deasupra fațadei, depinde de caracteristica `signal` a `hio`).
+9. Suita de evaluare: `hio_bench` (benchmarks între runtimes).
 
 ## Utilizare și interfață
 

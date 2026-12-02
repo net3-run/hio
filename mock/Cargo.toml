@@ -22,7 +22,7 @@ workspace = true
 workspace = true
 
 [dependencies]
-ihash = "0.2.3"
+ihash = "0.2.4"
 hio_queue = { version = "0.1.6", path = "../queue" }
 
 [dependencies.hio_trait]

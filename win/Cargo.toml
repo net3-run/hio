@@ -75,7 +75,7 @@ workspace = true
 hio_buf = { path = "../buf", version = "0.1.7", optional = true }
 hio_queue = { version = "0.1.6", path = "../queue", default-features = false, features = ["std"] }
 hio_slab = { path = "../slab", version = "0.1.6" }
-ihash = "0.2.3"
+ihash = "0.2.4"
 parking_lot = { version = "0.12.5", optional = true }
 
 [target.'cfg(target_os = "windows")'.dev-dependencies]
@@ -87,7 +87,7 @@ version = "0.1.5"
 features = ["std"]
 
 [target.'cfg(target_os = "windows")'.dependencies.windows-sys]
-version = "0.61.2"
+version = "0.101.0"
 features = [
   "Win32_Foundation",
   "Win32_System_IO",

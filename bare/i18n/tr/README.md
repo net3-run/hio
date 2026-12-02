@@ -9,11 +9,26 @@ Sürücü yalnızca `core` ve `alloc`'a bağımlıdır, `target_os = "none"` üz
 - İki gönderim halkası ve iki tamamlama halkası: blok cihaz ve ağ istekleri ayrı kuyruklara alınır, kart seviyesindeki kod kuyruğa göre betikleri alır, kesinti tarafı yuva anahtarına göre tamamlamayı doldurur.
 - Gerektiğinde büyüyen yuva tablosu: sürücü başlangıçta yuva ayırmaz; kapasite ilk yazmayla birlikte sayfaya göre `sq_cap` üst sınırına kadar büyür, yuva adresi betiğin tüm yaşam döngüsünde stabil kalır.
 - Seri numarası yeniden kullanım koruması: yuva serbest bırakıldığında seri numarası artırılır; görev iptal edilmesinden sonra gelen geç tamamlama, seri numarası uyuşmadığı için eski tamamlama olarak sayılır ve yeniden kullanılan yuvaya isabet etmez.
-- Sıfır kayıp uyandırma: uyumadan önce aynı kritik bölgede uyandırma seri numarası ve tamamlama sayacı doğrulanır; kısa bekleme için `sevl`/`wfe`, uzun bekleme için `wfi` + çekirler arası kesinti kullanılır.
+- Kayıpsız uyandırma: uyandırma nesli ve tamamlanma sayacı tek bir `AtomicU64` içine sıkıştırılır; tek bir CAS ile bildirim sahiplenilip nesil ilerletilir; uyumadan önce aynı kritik bölgede doğrulanır; kısa beklemelerde `sevl`/`wfe`, uzun beklemelerde `wfi` artı çekirdekler arası kesme kullanılır.
 - Ortogonal özellikler: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` birbirinden bağımsızdır; tümü varsayılan olarak kapalıdır, istenen herhangi bir kombinasyonla `aarch64-unknown-none` ve `x86_64-unknown-none` hedeflerine derlenebilir.
 - Tak-çıkarılabilir alan kancaları: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` kancaları `BareDriver::set_*_hook` ile bağlanır; kanca eksikse ilgili yetenek `Unsupported` döner, `cap()` da bu yeteneği devre dışı bırakır.
 - İşaretçi sahiplik doğrulaması: mount izleme ve sinyal izleme işaretçileri sahip kimliği taşır, başka bir sürücüye verilirse `InvalidInput` döner ve ilgisiz yuvalara yanlışlıkla işlem yapılmaz.
 - Standart kütüphane bağımlılığı yoktur: sürücü iç hataları elle yazılmış bir `Display` uygulamasıyla gerçekleştirilir ve `hio_trait::IoError`'a dönüştürülür; cihazın orijinal durum kodu korunur. Alan kanca(ları) doğrudan `IoResult` döndürür; herkese açık arayüz iç hata enum'larını dışa vurmaz.
+
+## Özellik geçitleri
+
+| Özellik adı | Birlikte açılan | Eklenen yetenek |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Varsayılan boş | Yok | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` ve `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Yok | `ShmDriver`, `BareShmRegion`, `BareShmHook` ve hizalama sabitleri |
+| `proc` | Yok | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` yalnızca geri dönüştürülebilir yuva tablosuna ihtiyaç duyan dilimlerde devreye alınır; `shm` ve `proc` tamamen alan kancaları tarafından karşılanır ve bu bağımlılığı içeri çekmez.
 
 ## Dosya Düzeni
 
@@ -21,7 +36,7 @@ Sürücü yalnızca `core` ve `alloc`'a bağımlıdır, `target_os = "none"` üz
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Modül dışa aktarımı ve halka arayüz.                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` ve taşınabilir `BareNullHook`.        |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` ve yuva tablosu. |
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, tanımlayıcı kuyrukları ve isteğe bağlı olarak büyüyen yuva tablosu. |
 | `src/future.rs`          | Tamamlanma bekleme görevleri: durum, sabit uzunluklu sonuç, okuma tamponu ve yazma tamponu. |
 | `src/error.rs`           | Dahili hata sınıflandırması ve tamamlama durumunun çözümü.          |
 | `src/event_queue.rs`     | Mount, dizin ve konsol için ortak olay kuyruğu.                     |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: Bekleyen betikleri alımlanabilir gönderim kuyruğuna taşır; `submit_all` sahte olduğunda her seferinde en fazla 32 adet taşınır.
 - `drain_blk_submit_li` / `drain_net_submit_li`: Cihaz kategorisine göre betikleri çıkarır, yazılan adedi döner.
 - `submit_wait`: Önce gönderir, ardından iki tamamlama halkasını boşaltır; tamamlama yoksa zaman aşımına göre kısa bekleme ya da `wfi`'ye geçer, çekirler arası kesintiyle uyandırılırsa sıfır döner.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: Yoldaki yuvalar, eski tamamlamalar, toplanmış tamamlamalar, bekleyen betikler ve alımlanacak betiklerin sayaçları.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: uçuştaki yuvaların, bayat tamamlanmaların, iptalden sonra tamamlanma tarafından serbest bırakılan yetimlerin, geçici tanımlayıcıların ve alınmayı bekleyen tanımlayıcıların sayıları.
 - `local_wake`: Bu döngüye işaret eden `BareWake` döner.
+- `BareQueue` blok aygıtı ve ağ gönderim kuyruklarını ayırt eder; `slot_leak_cnt` sürücü yıkılırken hâlâ iade edilmemiş yuvaları bildirir ve kart düzeyi testlerin sızıntıyı denetlemesini sağlar.
 
 ### Platform ve Topoloji
 
 - `BarePlatform<H>`, `Platform`'u uygular: `probe_topo` tek çekirdekli `BareTopo` döner, `new_driver` kancayı `H::default()` ile oluşturur; çalışma zamanı parametresi gerektiren kartlar doğrudan `BareDriver::new_on` kullanır.
-- `BareTopo::with_core_cnt` homojen performans çekirdekleri oluşturur, `with_cpu_li` kartın kendi işlemci tablosunu kabul eder; `pin_current` mevcut çekirdeği kaydeder, `pin_verify` kaydı doğrular.
+- `BareTopo::new` (`Default` ile birlikte) tek çekirdekli homojen performans topolojisi kurar, `with_cpu_li` kartın kendi işlemci tablosunu kabul eder; `pin_current` geçerli çekirdeği kaydeder, `pin_verify` kaydı doğrular.
 - `BareWake`, `RemoteWake`'i uygular: `wake` uyandırma seri numarasını artırır ve çekirler arası kesinti tetikler, `wake_from_core` kaynak çekirdek sahip çekirdekse `sev` kullanır.
 
 ### Dosya Sistemi
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - İzleme işaretçisi çöpe alındığında kendi olayları ve bekleyenleri temizlenir; açık bir `dir_watch_close` çağrısı olmasa bile arta kalmaz.
 - `dir_watch_next`, bu izlemenin tüm olaylarını tek seferde alır; görev iptal edildiğinde yalnızca bekleyenler temizlenir, olay kalmaz.
 - `dir_watch_close` idempottur; kapatıldıktan sonraki olaylar atılır, sonraki bekleme `Closed` döner.
-- `proc_wait_exit` ve `raw_fd_wait` ağ tamamlama halkasından geçer, sırasıyla çıkış durumunu ve hazır bayrağını çözer; `proc` etkinse ve kanca asılıysa `proc_wait_exit` önce `BareProcHook::wait_exit`'i sorar, kanca `Unsupported` dönerse tamamlama halkasına düşer.
+- `proc_wait_exit` ve `raw_fd_wait` ağ tamamlanma halkasını kullanır ve sırasıyla çıkış durumunu ve hazır bayrağını çözer; ham tanımlayıcı izleme tutamacı `BareRawHandle`'dır. `proc` aynı anda etkinleştirilmiş ve kanca takılmışsa, `proc_wait_exit` önce `BareProcHook::wait_exit`'e sorar; kanca `Unsupported` döndürürse tamamlanma halkasına geri döner.
 
 ### Alan Kancaları
 
-Alan kancalarının tümü, sürücü içinde `&'static dyn` biçiminde saklanır ve `set_*_hook` ile bağlanır. Bağlanmamış kancalar ilgili çağrının `Unsupported` dönmesine yol açar, `IoDriver::cap()` ilgili biti temizler; `CAP` sabiti hâlâ derleme zamanı özelliklerini yansıtır.
+Alan kancaları sürücü içinde `&'static dyn` biçiminde saklanır ve `set_*_hook` ile takılır. Takılmamış kancalar ilgili çağrının `Unsupported` döndürmesine yol açar; `IoDriver::cap()` ilgili biti temizler; `CAP` sabiti hâlâ derleme zamanı özelliklerini yansıtır. `BareNullHook` platform kancalarının tamamen boş uygulamasıdır ve testlerde ve henüz donanıma bağlanmamış kart düzeyi başlatmalarda kullanılır.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` ve `volume_info`, `FsBulkDirDriver`'ı destekler; `mount_list` mount izleme için başlangıç anlık görüntüsü sağlar. Dizin kayıtları kart seviyesi salt okunur hacim katmanınca doğrudan üretilir, blok betiği üzerinden gitmez.
 - `MountWatchDriver` (`watch`): `mount_watch_open` ilk açılımda kanca ile anlık görüntü tohumlar; kart sıcak tak-çıkarmayı `inject_mount_event` ile bildirir, sürücü anlık görüntüyü günceller ve bekleyen görevi uyandırır. Tek bir izlemenin 8'den fazla olayı birikirse tek bir `Overflow`'a katlanır, çağıran `mount_list`'i yeniden okumalıdır. İşaretçi sahip kimliği taşır, başka sürücüye verilirse `InvalidInput` döner.
-- `BareShmHook` (`shm`): `shm_alloc`, ayrılmış fiziksel sayfa havuzundan doğrudan eşleme taban adresi ve fiziksel işaretçi döner; sürücü hizalamayı ve uzunluğu doğrular, `BareShmRegion` çöpe alındığında `shm_free` ile kota iade edilir. Varsayılan hizalama 4 KiB, `shm_create_aligned` 16 KiB'ye kadar destekler; `shm_from_raw`, `shm_adopt` ile devredilmiş bölgeyi devralır, varsayılan olarak `Unsupported` döner.
+- `BareShmHook` (`shm`): `shm_alloc` ayrılmış fiziksel sayfa havuzundan doğrudan eşlenmiş taban adresini ve fiziksel tutamacı döndürür; sürücü hizalamayı ve uzunluğu doğrular, `BareShmRegion` yıkılırken `shm_free` aracılığıyla kotayı iade eder. Varsayılan hizalama 4 KiB'tir (`BARE_SHM_ALIGN`), `shm_create_aligned` 16 KiB'e kadar destekler (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` aktarılmış bölgeyi `shm_adopt` aracılığıyla devralır, varsayılan olarak `Unsupported` döndürür.
 - `BareProcHook` (`proc`): `spawn`, pid ve standart akış boru işaretçileri döner, `signal` `ProcSignal` teslim eder, `wait_exit` `ProcExitStatus` bildirir; `proc_wait_status` çıkış durumu sorgulamasını açığa çıkarır.
-- `BareConsoleHook` (`tty`): `info` `TtyInfo` döner, `set_raw` değişim öncesindeki ham durumu döner; `BareRawGuard` çöpe alındığında bu durumu tam olarak geri yükler, güvenle iç içe kullanılabilir. Kart tuş, durdurma tuşu veya pencere boyutu değişimini `inject_tty_event` ile bildirir, `tty_next_event` bekleyen görevi uyandırır.
+- `BareConsoleHook` (`tty`): `info` `TtyInfo` döndürür, `set_raw` geçişten önceki ham durumu döndürür; `BareRawGuard` yıkılırken bu durumu tam olarak geri yükler ve güvenle iç içe geçebilir. Kart, `inject_tty_event` ile tuş basımlarını, durdurma tuşunu veya pencere boyutu değişikliklerini bildirir; `tty_next_event` bekleyen görevleri uyandırır; tek olay üst sınırı `BARE_TTY_EVENT_MAX`'tir, olay türleri `BareTtyEvent` / `BareTtyEventKind`'tir.
 - `BareSignalHook` (`signal`): Kesinti işleyicisi yalnızca atomik bit desenindeki ilgili biti ayarlar, `take_pending` döngü çekirdeğinde boşaltır; sürücü her sinyali onu isteyen izlemeye latch'ler ve görevi uyandırır, tekrarlayan sinyaller birleştirilir. `inject_signal`/`inject_signal_set` döngü iş parçacığının doğrudan teslim etmesi için kullanılır. İzleme işaretçileri de sahip doğrulaması yapar, dış işaretçi `InvalidInput` döner.
 
 ## Betik ABI

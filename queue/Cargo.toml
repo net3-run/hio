@@ -48,7 +48,7 @@ workspace = true
 libc = { version = "0.2.191", optional = true }
 
 [target."cfg(windows)".dependencies]
-ihash = { version = "0.2.3", default-features = false, optional = true }
+ihash = { version = "0.2.4", default-features = false, optional = true }
 
 # Tests that exercise `std`-only or `shm`-only APIs, so `--all-targets` builds
 # stay clean under every feature combination.

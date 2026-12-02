@@ -38,7 +38,8 @@ Projekt sadrži 32 člana radnog prostora: 30 središnjih crateâ podijeljenih u
 5. Scheduler sloj: `hio_exec` (single-core event loop i lazy-start blok pool), `hio_sync` (stack-inline zero-heap-alloc sync primitivi), `hio_mesh` (lazy-alloc on-demand međujezgrena kanal mreža), `hio_chan` (blokirajuće i asinkrone bez-zaključnih kanale).
 6. Domaćinski sloj: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` i `hio_req`.
 7. Fasadni sloj: `hio_macro` (proceduralni makro s nulom ovisnosti, isključivo standardna biblioteka) i vrhovna statička fasada za montažu `hio` (naziv paketa i naziv biblioteke su oba `hio`, interni simboli za optimizaciju i povezivanje zatvoreni s `#[doc(hidden)]`).
-8. Benchmarking set: `hio_bench` (cross-runtime benchmarking).
+8. Prilagodbeni sloj: `hio_ctrl_c` (polling latch za `Ctrl+C` iznad fasade, ovisi o `signal` značajci od `hio`).
+9. Benchmarking set: `hio_bench` (cross-runtime benchmarking).
 
 ## Upotreba i sučelja
 

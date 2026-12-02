@@ -38,7 +38,8 @@ Projekt vsebuje 32 članov delovnega prostora: 30 jedrskih crate, razporejenih v
 5. Slog razporejanja: `hio_exec` (enosedrovna zanka dogodkov in blokirajoči bazen z zamaknjim zagonom), `hio_sync` (sinkronizacijski primitivi, vgrajeni v kopček brez dodeljevanja z bala), `hio_mesh` (mreža medjedrnih kanalov z zamaknjeno dodelitvijo po potrebi), `hio_chan` (blokirajoči in asinhroni brez-zatiki kanali).
 6. Slog področja: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` in `hio_req`.
 7. Fasada plast: `hio_macro` (proceduralne makre iz čiste standardne knjižnice brez odvisnosti) in vrhunska statična sestavna fasada `hio` (ime paketa in ime knjižnice sta oba `hio`, notranji simbol za uravnavanje in povezovanje je zaprt s `#[doc(hidden)]`).
-8. Nabor vrednotenja: `hio_bench` (meddelovni benchmark test).
+8. Prilagoditveni sloj: `hio_ctrl_c` (zaklep za anketiranje `Ctrl+C` nad fasado, odvisen od značilnosti `signal` v `hio`).
+9. Nabor vrednotenja: `hio_bench` (meddelovni benchmark test).
 
 ## Uporaba in vmesniki
 

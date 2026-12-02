@@ -38,7 +38,8 @@
 5. 調度層：`hio_exec`（單核心事件循環與懶啟動阻塞池）、`hio_sync`（棧內聯零堆分配同步原語）、`hio_mesh`（按需懶分配跨核心通道格柵）、`hio_chan`（阻塞與非同步無鎖通道）。
 6. 領域層：`hio_signal`、`hio_net`、`hio_tcp`、`hio_udp`、`hio_uds`、`hio_fs`、`hio_dns`、`hio_tls` 與 `hio_req`。
 7. 門面層：`hio_macro`（純標準庫零依賴程序式巨集）與頂層靜態裝配門面 `hio`（套件名與函式庫名均為 `hio`，內部調優與接線符號以 `#[doc(hidden)]` 收口）。
-8. 評測套件：`hio_bench`（跨執行時基準評測）。
+8. 適配層：`hio_ctrl_c`（門面之上的 `Ctrl+C` 輪詢閂鎖，依賴 `hio` 的 `signal` 特性）。
+9. 評測套件：`hio_bench`（跨執行時基準評測）。
 
 ## 使用與介面
 

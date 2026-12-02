@@ -38,7 +38,8 @@ Projekt obsahuje 32 členů workspace: 30 jádrových crate rozdělených do sed
 5. Dispeching vrstva: `hio_exec` (single-core event loop a lazy-start blokovací pool), `hio_sync` (stack-inline zero-allocation synchronizační primitivy), `hio_mesh` (on-demand lazy-alokovaná cross-core channel mřížka), `hio_chan` (blokovací a asynchronní lock-free kanály).
 6. Doménová vrstva: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` a `hio_req`.
 7. Vrstva fasád: `hio_macro` (procedurální makra čistě ze standardní knihovny, bez závislostí) a vrchní statická sestavovací fasáda `hio` (název balíčku i knihovny je `hio`; interní laděcí a propojovací symboly jsou uzavřeny pomocí `#[doc(hidden)]`).
-8. Sada benchmarků: `hio_bench` (cross-runtime benchmarky).
+8. Adaptační vrstva: `hio_ctrl_c` (pollingová západka pro `Ctrl+C` nad fasádou, závisí na vlastnosti `signal` knihovny `hio`).
+9. Sada benchmarků: `hio_bench` (cross-runtime benchmarky).
 
 ## Použití a rozhraní
 

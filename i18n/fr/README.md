@@ -38,7 +38,8 @@ Le projet contient 32 membres de workspace : 30 crates de base répartis en sept
 5. Couche de planification : `hio_exec` (boucle d'événements mono-cœur et pool bloquant à démarrage différé), `hio_sync` (primitives de synchronisation inlinées sur pile, sans allocation en tas), `hio_mesh` (grille de canaux inter-cœurs à allocation differte sous demande), `hio_chan` (canaux bloquants et asynchrones sans verrou).
 6. Couche de domaine : `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` et `hio_req`.
 7. Couche de façade : `hio_macro` (macros procédurales sans dépendance, bibliothèque standard uniquement) et la façade de câblage statique de niveau supérieur `hio` (nom de package et nom de bibliothèque tous deux `hio`, les symboles de réglage interne et de câblage sont encapsulés via `#[doc(hidden)]`).
-8. Kit de benchmark : `hio_bench` (benchmarks inter-runtime).
+8. Couche d’adaptation : `hio_ctrl_c` (loquet de scrutation `Ctrl+C` au-dessus de la façade, reposant sur la fonctionnalité `signal` de `hio`)。
+9. Kit de benchmark : `hio_bench` (benchmarks inter-runtime).
 
 ## Utilisation et interfaces
 

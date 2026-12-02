@@ -38,7 +38,8 @@ A projekt 32 munkaterület-tagot tartalmaz: 30 magos crate hét csoportba oszlik
 5. Ütemezési réteg: `hio_exec` (egymagos eseménykörforgás és késleltetett indítású blokkoló medence), `hio_sync` (stack-en beágyazott, nulla heap-allokációs szinkronizációs prímek), `hio_mesh` (szükségleti alapú késleltetett allokalációjú magok közti csatornarács), `hio_chan` (blokkoló és aszinkron zárolásmentes csatornák).
 6. Témakör-reteg: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` és `hio_req`.
 7. Fasádréteg: `hio_macro` (isztán standard könyvtár, null függőségű procedure makró) és a tetejei statikus összeszerelési fasád `hio` (a csomag- és könyvtárnév is `hio`, a belső finomhangolási és összekapcsolási szimbólumokat `#[doc(hidden)]`-vel rejtik).
-8. Értékelő szoftvercsomag: `hio_bench` (futtatókör-közti referenciaértékelés).
+8. Adaptációs réteg: `hio_ctrl_c` (a homlokzat feletti `Ctrl+C` lekérdező retesz, a `hio` `signal` jellemzőjére támaszkodva).
+9. Értékelő szoftvercsomag: `hio_bench` (futtatókör-közti referenciaértékelés).
 
 ## Használat és interfész
 

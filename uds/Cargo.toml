@@ -21,12 +21,12 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
-# Atomic multi-handle passing over local streams.
 pass = []
-
-[dependencies]
 
 [dependencies.hio_trait]
 path = "../trait"
@@ -39,33 +39,30 @@ version = "0.1.4"
 
 [dev-dependencies.hio_buf]
 path = "../buf"
-version = "0.1.1"
+version = "0.1.7"
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.1.1"
+version = "0.1.4"
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.1"
+version = "0.1.4"
 
-[target.'cfg(target_os = "macos")'.dev-dependencies.hio_mac]
+[target."cfg(target_os = \"macos\")".dev-dependencies.hio_mac]
 path = "../mac"
-version = "0.1.1"
+version = "0.1.3"
 features = ["uds"]
 
-[target.'cfg(target_os = "linux")'.dev-dependencies.hio_linux]
+[target."cfg(target_os = \"linux\")".dev-dependencies.hio_linux]
 path = "../linux"
-version = "0.1.1"
+version = "0.1.3"
 features = ["uds"]
 
-[target.'cfg(target_os = "windows")'.dev-dependencies.hio_win]
+[target."cfg(target_os = \"windows\")".dev-dependencies.hio_win]
 path = "../win"
-version = "0.1.1"
+version = "0.1.3"
 features = ["uds"]
 
 [lints]
 workspace = true
-
-[package.metadata.docs.rs]
-all-features = true

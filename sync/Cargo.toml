@@ -21,8 +21,13 @@ workspace = true
 [package.repository]
 workspace = true
 
-[dependencies]
-hio_exec = { version = "0.1.4", path = "../exec", optional = true }
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies.hio_exec]
+version = "0.1.4"
+path = "../exec"
+optional = true
 
 [dependencies.hio_slab]
 path = "../slab"
@@ -34,14 +39,9 @@ workspace = true
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.1.1"
+version = "0.1.4"
 
-# The primitives are `no_std` with `alloc`; `std` only forwards to the layers
-# below so a host build keeps their standard-library conversions available.
 [features]
 default = ["std"]
 std = ["hio_slab/std"]
 hio_exec = ["dep:hio_exec"]
-
-[package.metadata.docs.rs]
-all-features = true

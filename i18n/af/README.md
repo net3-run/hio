@@ -38,7 +38,8 @@ Die projek bevat 32 werkruimte-lede: 30 kern-crate's, verdeel oor sewe groepe (k
 5. Skeduleringslaag: `hio_exec` (enkelkern-gebeurtenislus en lui-geaktiveerde blokkerende pool), `hio_sync` (stapel-gesitueerde, nul-stapel-toewysingsinkronisasieprimitiewe), `hio_mesh` (aanvraag lui-toegeweese kruiskern-kanaalrooster), `hio_chan` (blokkerende en asinkrone sonder-sper kanale).
 6. Domeselaag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` en `hio_req`.
 7. Voorgevellag: `hio_macro` (prosedurele makro op suiwer standaelbibliotek, sonder afhanklikhede) en die boontse statiese samestelling-voorgevel `hio` (paknaam en bibliotekaanam is albei `hio`; binnetoenpassing-en-aanknop-simbole word met `#[doc(hidden)]` ingekapsuleer).
-8. Evaluasietol: `hio_bench` (kruu-uitvoertyd-benchmerkevaluasie).
+8. Aanpassingslaag：`hio_ctrl_c`（die `Ctrl+C`-pollinggrendel bo die fasade, afhanklik van `hio` se `signal`-kenmerk）。
+9. Evaluasietol: `hio_bench` (kruu-uitvoertyd-benchmerkevaluasie).
 
 ## Gebruik en koppelvlakke
 

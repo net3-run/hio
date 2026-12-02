@@ -38,7 +38,8 @@ Ev pîşesazî 32 endamên workspace dihewîne: 30 crate-ên navendî di 7 koman
 5. Qata plankirinê: `hio_exec` (çeva bûyeran a yek-kor û hewza astengker a bi destpêkirina lazy), `hio_sync` (primitîvên senkronîzasyonê yên inline di stackê de û bê dabeşkirina heap), `hio_mesh` (tora kanalên di navbera koran de bi dabeşkirina lazy li gor hewcedariyê), `hio_chan` (kanalên astengker û async ên bê-kilît).
 6. Qata warê: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` û `hio_req`.
 7. Derketin: `hio_macro` (makroyên prosedural ên bê girêdayî bi koma standartê) û derketina statîk a serast `hio` (navê pakêtê û navê kûlî her du `hio` ne, sînyalên astengkirina navxweyî û veberhênan bi `#[doc(hidden)]` tên girtin).
-8. Seta nirxandinê: `hio_bench` (nirxandina benchmark a cross-runtime).
+8. Qata adaptekirinê: `hio_ctrl_c`（qulfa pollingê ya `Ctrl+C` li ser façadeyê, ku bi taybetmendiya `signal` ya `hio` ve girêdayî ye）。
+9. Seta nirxandinê: `hio_bench` (nirxandina benchmark a cross-runtime).
 
 ## Bikaranîn û Rûyên Dervayî
 

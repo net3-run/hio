@@ -9,11 +9,26 @@ Il driver dipende solo da `core` e `alloc` e compila direttamente su `target_os 
 - Due anelli di sottomissione e due anelli di completamento: le richieste a blocchi e di rete sono accodate separatamente; il codice a livello scheda preleva i descrittori per coda e il lato interruzione reinserisce i completamenti per chiave di slot.
 - Crescita on-demand della tabella slot: all'avvio del driver non si riserva spazio; la capacità cresce a pagine alla prima scrittura fino al limite `sq_cap` e l'indirizzo dello slot resta stabile per l'intero ciclo di vita del descrittore.
 - Protezione anti-riutilizzo: al rilascio dello slot si incrementa il codice epoca; un completamento tardivo dopo l'annullamento del task viene classificato come stantio per disaccordo dell'epoca e non colpisce lo slot riutilizzato.
-- Risveglio senza perdite: prima del sonno, nello stesso blocco critico, si verifica il codice epoca di risveglio e il conteggio completamenti; la breve attesa usa `sevl`/`wfe`, la lunga usa `wfi` più interruzione inter-core.
+- Risveglio a perdita zero: il codice di risveglio e il conteggio dei completamenti vengono compressi in un unico `AtomicU64`, con un singolo CAS si rivendica la notifica e si avanza la generazione; prima di dormire si verifica nella stessa sezione critica, per attese brevi si usano `sevl`/`wfe`, per attese lunghe `wfi` più interrupt inter-core.
 - Funzionalità ortogonali: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` sono indipendenti; tutte disattivate di default e componibili liberamente per la compilazione su `aarch64-unknown-none` e `x86_64-unknown-none`.
 - Ganci di dominio plug-and-play: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` vengono montati tramite `BareDriver::set_*_hook`; in assenza di un gancio, la corrispondente capacità restituisce `Unsupported` e `cap()` disattiva di conseguenza tale capacità.
 - Verifica di appartenenza handle: gli handle di monitoraggio mount e di monitoraggio segnali portano un identificativo del proprietario; passati a un altro driver restituiscono `InvalidInput`, evitando manipolazioni accidentali di slot non correlati.
 - Nessuna dipendenza dalla libreria standard: le implementazioni di errore interne ai driver definiscono manualmente `Display` e convertono in `hio_trait::IoError`, preservando il codice di stato originale del dispositivo; gli hook di dominio restituiscono direttamente `IoResult` e l'interfaccia pubblica non espone le enum di errore interne.
+
+## Gating delle funzionalità
+
+| Nome funzionalità | Abilita anche | Nuove capacità |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Predefinito vuoto | Nessuna | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` e `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm` | Nessuna | `ShmDriver`, `BareShmRegion`, `BareShmHook` e costanti di allineamento |
+| `proc` | Nessuna | `ProcSpawnDriver`, `BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+
+`hio_slab` viene introdotto solo nelle slice che necessitano di una tabella di slot riciclabili; `shm` e `proc` sono interamente gestiti dagli hook di dominio e non trascinano questa dipendenza.
 
 ## Disposizione file
 
@@ -21,7 +36,7 @@ Il driver dipende solo da `core` e `alloc` e compila direttamente su `target_os 
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Esportazione moduli e interfaccia pubblica.                          |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` e il portabile `BareNullHook`.       |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` e tabella slot.|
+| `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, code di descrittori e tabella di slot a crescita su richiesta. |
 | `src/future.rs`          | Task di attesa completamento: stato, risultato a lunghezza fissa, buffer di lettura e scrittura. |
 | `src/error.rs`           | Classificazione errori interni e decodifica stato di completamento. |
 | `src/event_queue.rs`     | Coda eventi condivisa da mount, directory e console.                |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: sposta i descrittori in stacco nella coda di sottomissione prelevabile; se `submit_all` è falso, al massimo 32 alla volta.
 - `drain_blk_submit_li` / `drain_net_submit_li`: preleva i descrittori per categoria di dispositivo e restituisce il numero di voci scritte.
 - `submit_wait`: prima sottomette, poi svuota i due anelli di completamento; in assenza di completamenti entra in breve attesa o `wfi` secondo il timeout e, se risvegliato da interruzione inter-core, restituisce zero.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: conteggi di slot in volo, completamenti stantii, completamenti raccolti, descrittori in stacco e descrittori da prelevare.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: conteggio di slot in volo, completamenti obsoleti, orfani rilasciati dai completamenti dopo una cancellazione, descrittori in staging e descrittori in attesa di prelievo.
 - `local_wake`: restituisce `BareWake` che punta a questo loop.
+- `BareQueue` distingue le code di submission per dispositivi a blocchi e per la rete; `slot_leak_cnt` riporta gli slot non ancora restituiti al momento della distruzione del driver, per consentire ai test a livello di scheda di verificare eventuali perdite.
 
 ### Piattaforma e topologia
 
 - `BarePlatform<H>` implementa `Platform`: `probe_topo` restituisce un `BareTopo` monoprocesso, `new_driver` costruisce l'hook con `H::default()`; le schede che richiedono parametri di runtime usano direttamente `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` costruisce core prestazionali omogenei, `with_cpu_li` accetta la tabella processori della scheda; `pin_current` registra il core attuale, `pin_verify` confronta la registrazione.
+- `BareTopo::new` (e `Default`) costruisce una topologia di prestazioni mononucleo omogenea, `with_cpu_li` accetta la tabella dei processori fornita dalla scheda; `pin_current` registra il core corrente, `pin_verify` verifica la registrazione.
 - `BareWake` implementa `RemoteWake`: `wake` incrementa il codice epoca di risveglio e attiva l'interruzione inter-core, `wake_from_core` usa `sev` quando il core di origine è il core proprietario.
 
 ### Sistema di file
@@ -140,17 +156,17 @@ Con `watch` abilitato implementa `WatchDriver`.
 - All'annullamento dell'handle di monitoraggio si cancellano i propri eventi e attesi; anche senza `dir_watch_close` esplicito non restano residui.
 - `dir_watch_next` preleva in un'unica chiamata tutti gli eventi di quel monitoraggio; all'annullamento del task si cancellano solo gli attesi, senza residui di eventi.
 - `dir_watch_close` è idempotente; gli eventi dopo la chiusura vengono scartati e le attese successive restituiscono `Closed`.
-- `proc_wait_exit` e `raw_fd_wait` passano per l'anello di completamento di rete e decodificano rispettivamente lo stato di uscita e il flag di ready; se `proc` è abilitato e l'hook è montato, `proc_wait_exit` consulta prima `BareProcHook::wait_exit` e, se l'hook restituisce `Unsupported`, si ripiega sull'anello di completamento.
+- `proc_wait_exit` e `raw_fd_wait` passano attraverso il completion ring di rete, decodificando rispettivamente lo stato di uscita e il flag di prontezza; l'handle di monitoraggio del descrittore grezzo è `BareRawHandle`. Se `proc` è abilitato e un hook è montato, `proc_wait_exit` interroga prima `BareProcHook::wait_exit` e, quando l'hook restituisce `Unsupported`, ripiega sul completion ring.
 
 ### Hook di dominio
 
-I ganci di dominio sono tutti conservati nel driver in forma `&'static dyn` e montati tramite `set_*_hook`. I ganci non montati fanno sì che la chiamata corrispondente restituisca `Unsupported`; `IoDriver::cap()` azzererà il bit corrispondente, mentre la costante `CAP` continua a riflettere le feature di compilazione.
+Gli hook di dominio sono memorizzati tutti nel driver come `&'static dyn` e montati tramite `set_*_hook`. Gli hook non montati fanno sì che la chiamata corrispondente restituisca `Unsupported` e `IoDriver::cap()` azzera il bit corrispondente; la costante `CAP` riflette comunque le funzionalità in fase di compilazione. `BareNullHook` è l'implementazione completamente vuota dell'hook di piattaforma, pensata per i test e per l'avvio a livello di scheda quando l'hardware non è ancora collegato.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` e `volume_info` supportano `FsBulkDirDriver`; `mount_list` fornisce lo snapshot iniziale al monitoraggio mount. I record directory sono prodotti direttamente dal layer di volume read-only a livello scheda, senza passare per i descrittori a blocchi.
 - `MountWatchDriver` (`watch`): `mount_watch_open` alla prima apertura popola lo snapshot con l'hook; la scheda usa `inject_mount_event` per segnalare hot-plug, il driver aggiorna lo snapshot e risveglia i task in attesa. Se il backlog di un singolo monitoraggio supera 8 voci, viene piegato in un `Overflow` e il chiamante deve rileggere `mount_list`. L'handle porta l'identificativo del proprietario; se passato ad altri driver restituisce `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` restituisce dall'pool di pagine fisiche riservate l'indirizzo base di mapping diretto e il handle fisico; il driver verifica allineamento e lunghezza e `BareShmRegion` al drop rilascia la quota tramite `shm_free`. Allineamento predefinito 4 KiB, `shm_create_aligned` supporta fino a 16 KiB; `shm_from_raw` con `shm_adopt` prende in carico una regione già trasferita e di default restituisce `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` restituisce dal pool di pagine fisiche riservate l'indirizzo di base mappato direttamente e l'handle fisico; il driver verifica allineamento e lunghezza, e `BareShmRegion` restituisce la quota tramite `shm_free` al momento della distruzione. Allineamento predefinito 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` supporta fino a 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` assume il controllo di una regione già trasferita tramite `shm_adopt` e per impostazione predefinita restituisce `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` restituisce pid e handle pipe flussi standard, `signal` invia `ProcSignal`, `wait_exit` riporta `ProcExitStatus`; `proc_wait_status` espone l'interrogazione dello stato di uscita.
-- `BareConsoleHook` (`tty`): `info` restituisce `TtyInfo`, `set_raw` restituisce lo stato raw pre-cambio; `BareRawGuard` al drop ripristina esattamente quello stato, con nesting sicuro. La scheda usa `inject_tty_event` per segnalare tasti, tasto di interruzione o cambio dimensioni finestra e `tty_next_event` risveglia i task in attesa.
+- `BareConsoleHook` (`tty`): `info` restituisce `TtyInfo`, `set_raw` restituisce lo stato raw precedente al cambio; `BareRawGuard` ripristina esattamente quello stato al momento della distruzione ed è sicuro da annidare. La scheda utilizza `inject_tty_event` per segnalare pressioni di tasti, tasti di interruzione o variazioni delle dimensioni della finestra, e `tty_next_event` risveglia i task in attesa; il limite per singolo evento è `BARE_TTY_EVENT_MAX` e i tipi di evento sono `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): la handler di interruzione setta solo la bitmap atomica e `take_pending` la svuota sul core di loop; il driver lancia ogni segnale sul monitoraggio che l'ha richiesto e risveglia il task, con segnali ripetuti accorpati. `inject_signal`/`inject_signal_set` permettono al thread di loop di inviare direttamente. L'handle di monitoraggio verifica anch'esso il proprietario; handle esterni restituiscono `InvalidInput`.
 
 ## ABI dei descrittori

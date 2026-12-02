@@ -38,7 +38,8 @@
 5. Στρώση προγραμματισμού: `hio_exec` (monocore event loop και lazy-start blocking pool), `hio_sync` (stack-inline zero-heap allocation primitives συγχρονισμού), `hio_mesh` (on-demand lazy allocation cross-core channel mesh), `hio_chan` (blocking και async lock-free channels).
 6. Στρώση τομέα: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` και `hio_req`.
 7. Στρώμα facade: `hio_macro` (procedural macro καθαρά std, zero-dependency) και top-level static assembly facade `hio` (όνομα πακέτου και όνομα βιβλιοθήκης και τα δύο `hio`, εσωτερικά σύμβολα fine-tuning και wiring κλείνονται με `#[doc(hidden)]`).
-8. Suite αξιολόγησης: `hio_bench` (benchmark cross-runtime).
+8. Επίπεδο προσαρμογής: `hio_ctrl_c` (το latch περιοδικού ελέγχου για `Ctrl+C` πάνω από την πρόσοψη, εξαρτάται από το χαρακτηριστικό `signal` του `hio`)。
+9. Suite αξιολόγησης: `hio_bench` (benchmark cross-runtime).
 
 ## Εξάχρηση και διαμόρφωση συμβολομείων
 

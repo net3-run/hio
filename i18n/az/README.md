@@ -38,7 +38,8 @@ Layihə 32 iş yerli üzvini əhatə edir: 30 əsas crate müqavilə, əsas, POS
 5. Planlaşdırma qatı: `hio_exec` (tək çekirək hadisə dövrü və tənbəl başlanğıc bloklanmış hovuz), `hio_sync` (stəkdə inline, sıfır heap təyinatı sinxronizasiya primitivləri), `hio_mesh` (tələbə görə tənbəl təyinat cross-core kanal şəbəkəsi), `hio_chan` (bloklanmış və asinxron qıfalsız kanallar).
 6. Domen qatı: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` və `hio_req`.
 7. Vərəq səviyyəsi: `hio_macro` (saf standart kitabxana, sıfır asılılıqlı proses makrosu) və üst səviyyə statik quraşdırma vərəqi `hio` (paket adı və kitabxana adı ikisi də `hio`-dur; daxili tənzimləmə və qoşma simvolları `#[doc(hidden)]` ilə bağlanır).
-8. Qiymətləndirmə paketi: `hio_bench` (cross-runtime əsas qiymətləndirmə).
+8. Adaptasiya qatı：`hio_ctrl_c`（fasadın üzərində yerləşən `Ctrl+C` sorğulama latch-i，`hio`-nun `signal` xüsusiyyətindən asılıdır）。
+9. Qiymətləndirmə paketi: `hio_bench` (cross-runtime əsas qiymətləndirmə).
 
 ## İstifadə və interfeys
 

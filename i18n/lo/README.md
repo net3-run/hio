@@ -38,7 +38,8 @@
 5. Scheduling layer: `hio_exec` (single-core event loop ແລະ lazy-start blocking pool), `hio_sync` (stack-inline zero-heap-allocation synchronization primitives), `hio_mesh` (lazy-allocated cross-core channel mesh on demand), `hio_chan` (blocking ແລະ async lock-free channels).
 6. Domain layer: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` ແລະ `hio_req`.
 7. ໜ້າຕາ: `hio_macro` (ມື່ອຍໂຕ macro ທີ່ບໍ່ໃຊ້ອົງຄະນະອື່ນນອກຈາກ std library) ແລະ ໜ້າຕາປັບພັດທະນາແບບ static ເທັກນິກ `hio` (ຊື່ package ແລະ ຊື່ library ກໍ່ເປັນ `hio`, ສ່ວນປັບພັດທະນາ ແລະ ເຄື່ອງໝາຍເສັ້ນທາງພາຍໃນປິດດ້ວຍ `#[doc(hidden)]`).
-8. Evaluation suite: `hio_bench` (cross-runtime benchmark evaluation).
+8. ຊັ້ນການປັບຕົວ: `hio_ctrl_c` (ຕົວລັອກການສຳຫຼວດ `Ctrl+C` ຢູ່ເທິງດ້ານໜ້າ, ອີງໃສ່ຄຸນສົມບັດ `signal` ຂອງ `hio`).
+9. Evaluation suite: `hio_bench` (cross-runtime benchmark evaluation).
 
 ## ການໃຊ້ ແລະ interface
 

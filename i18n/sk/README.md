@@ -38,7 +38,8 @@ Projekt obsahuje 32 členov workspacu: 30 jadroových crate rozdelených do sied
 5. Rozvrhovacia vrstva: `hio_exec` (event loop pre jedno jadro a lenivý štart blokujúceho poolu), `hio_sync` (stack inlinované synchronizačné prímity s nulovou heap alokáciou), `hio_mesh` (lenivo alokovaná sieť kanálov medzi jadrami na požiadanie), `hio_chan` (blokujúce a asynchrónne bezuzamykacie kanály).
 6. Doménová vrstva: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` a `hio_req`.
 7. Fasádová vrstva: `hio_macro` (čistý process macro na báze štandardnej knižnice s nulovými závislosťami) a top-level statická montážna fasáda `hio` (názov balíka aj knižnice je `hio`, interné optimalizačné a prepojené symboly sú konzolidované pomocou `#[doc(hidden)]`).
-8. Evaluačný súbor: `hio_bench` (medzi-runtime referenčné merania).
+8. Adaptačná vrstva: `hio_ctrl_c` (západka na cyklické dopytovanie `Ctrl+C` nad fasádou, závislá od funkcie `signal` v `hio`)。
+9. Evaluačný súbor: `hio_bench` (medzi-runtime referenčné merania).
 
 ## Použitie a rozhrania
 

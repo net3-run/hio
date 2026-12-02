@@ -38,7 +38,8 @@ Het project bevat 32 workspaceleden: 30 kern-crate's, verdeeld over zeven groepe
 5. Planningslaag: `hio_exec` (gebeurtenislus voor één kern en een blokkerende pool die lui wordt gestart), `hio_sync` (synchronisatieprimitieven met inline stackopslag en zonder heaptoewijzingen), `hio_mesh` (een kanaalraster tussen kernen dat naar behoefte en lui wordt toegewezen) en `hio_chan` (blokkerende en asynchrone lockvrije kanalen).
 6. Domeinlaag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` en `hio_req`.
 7. Facadelap: `hio_macro` (procedurele macros uitsluitend gebaseerd op de standaardbibliotheek, zonder afhankelijkheden) en de topniveau statische assemblagefacade `hio` (pakketnaam en biblioteknaam zijn beide `hio`; interne afstem- en bedradingssymbolen worden afgesloten met `#[doc(hidden)]`).
-8. Benchmarktestsuite: `hio_bench` (runtime-overstijgende benchmarks).
+8. Adaptatielaag: `hio_ctrl_c` (een polling-latch voor `Ctrl+C` boven op de facade, die afhankelijk is van de `signal`-feature van `hio`)。
+9. Benchmarktestsuite: `hio_bench` (runtime-overstijgende benchmarks).
 
 ## Gebruik en interfaces
 

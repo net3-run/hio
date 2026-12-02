@@ -38,7 +38,8 @@ Mradi una wanachama 32 wa eneo la kazi: crate 30 kuu zimegawanywa katika makundi
 5. Tabaka la mpanga: `hio_exec` (mzunguko wa matukio ya kiini kimoja na mazinga ya kukata ya kuanza polepole), `hio_sync` (mifumo ya mwingiliano inayowekwa kwenye stack bila kuweka kwenye heap), `hio_mesh` (mkondo wa mifumo ya nje unaowekwa polepole kwa mahitaji), `hio_chan` (mifumo ya kukata na ya async isiyo na lock).
 6. Tabaka la uwandani: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls`, na `hio_req`.
 7. Tabaka la uso: `hio_macro` (makro ya mchakato bila utegemeo wowote, ikitumia maktaba ya kawaida pekee) na uso wa usafirishaji wa kimuundo wa kiwango cha juu `hio` (jina la kiti na jina la kitabu ni `hio` pamoja, alama za usafirishaji na usambazaji wa ndani zimewekwa chini ya `#[doc(hidden)]`).
-8. Seti ya ukaguzi: `hio_bench` (ukaguzi wa msingi wa mbinu tofauti).
+8. Tabaka la adapta：`hio_ctrl_c`（lachi ya uchunguzi wa mara kwa mara wa `Ctrl+C` juu ya facade，inategemea kipengele cha `signal` cha `hio`）。
+9. Seti ya ukaguzi: `hio_bench` (ukaguzi wa msingi wa mbinu tofauti).
 
 ## Matumizi na Kikamilisho
 

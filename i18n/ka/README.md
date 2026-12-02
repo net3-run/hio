@@ -38,7 +38,8 @@
 5. სქედულერის საფენი: `hio_exec` (single-core event loop და lazy-start blocking pool), `hio_sync` (stack inline, zero-heap-allocation synchronization primitives), `hio_mesh` (on-demand lazy allocation cross-core channel mesh), `hio_chan` (blocking და async lock-free channels).
 6. დომენის საფენი: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` და `hio_req`.
 7. ფასადის ფენა: `hio_macro` (მხოლოდ სტანდარტული ბიბლიოთეკის, ნულის დამოკიდებულების პროცედურული მაქროები) და ზედა დონის სტატიკური მონტაჟის ფასადა `hio` (პაკეტის სახელიც, ბიბლიოთეკის სახელიც `hio`-ა; შიდა მორიგებისა და კონფიგურაციის სიმბოლოები `#[doc(hidden)]`-ით დახურულია).
-8. შეფასების სუიტი: `hio_bench` (cross-runtime benchmarks).
+8. ადაპტაციის ფენა：`hio_ctrl_c`（ფასადის ზემოთ მდებარე `Ctrl+C`-ის გამოკითხვის ჩამკეტი, დამოკიდებულია `hio`-ს `signal` თვისებაზე）。
+9. შეფასების სუიტი: `hio_bench` (cross-runtime benchmarks).
 
 ## გამოყენება და ინტერფეისი
 

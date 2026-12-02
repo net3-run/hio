@@ -38,7 +38,8 @@ Verkefnið inniheldur 32 vinnusvæðislima: 30 kjarnacrates í sjö hópunum —
 5. Skiptslugið: `hio_exec` (einn-kjarna atvinnuhringur og seinni-vin klemmupollur), `hio_sync` (stack-innlægðir án hlaugsúthlutunar samstillingarprýmir), `hio_mesh` (seinni-vin úthlutun eftir þörf milli-kjarna rásanet), `hio_chan` (klemmandi og ósamstilltar lókalausar rásir).
 6. Sviðslag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
 7. Framhliðarlagið: `hio_macro` (ferlismakró sem byggir einungis á staðalsafninu og er algjörlega óhátt öðrum söfnum) og toppstigsframhliðin `hio` með kyrrstöðu samsetningu (bæði pakkaheitið og safnheitið eru `hio` og tákn fyrir innri hagræðingu og samtengingu eru falin með `#[doc(hidden)]`).
-8. Matsetups: `hio_bench` (milli-runtime grunnmálsmat).
+8. Aðlögunarlag: `hio_ctrl_c` (pöllunarlás fyrir `Ctrl+C` ofan á framhliðinni, reiðir sig á `signal`-eiginleika `hio`).
+9. Matsetups: `hio_bench` (milli-runtime grunnmálsmat).
 
 ## Notkun og tengimót
 

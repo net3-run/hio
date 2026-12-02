@@ -6,11 +6,6 @@ description = "Thread-per-core async runtime facade for hio: one dependency, one
 keywords = ["async", "runtime", "thread-per-core", "io-uring", "kqueue"]
 categories = ["asynchronous", "network-programming"]
 
-[lib]
-# The package and the library share the name `hio`, so every `use hio::...`
-# path and the facade's own documentation remain unchanged.
-name = "hio"
-
 [package.edition]
 workspace = true
 
@@ -25,6 +20,12 @@ workspace = true
 
 [package.repository]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lib]
+name = "hio"
 
 [features]
 default = ["macro"]
@@ -218,7 +219,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_bare]
 path = "../bare"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 default-features = false
 
@@ -262,7 +263,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_bare]
 path = "../bare"
-version = "0.1.1"
+version = "0.1.2"
 optional = true
 default-features = false
 
@@ -275,7 +276,7 @@ crossfire = "3.1.23"
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.1"
+version = "0.1.4"
 
 [dev-dependencies.rcgen]
 version = "0.14.10"
@@ -283,7 +284,7 @@ default-features = false
 features = ["ring"]
 
 [dev-dependencies.rustls]
-version = "0.23.46"
+version = "0.23.47"
 default-features = false
 features = ["ring", "std", "tls12"]
 
@@ -308,6 +309,3 @@ required-features = ["chan", "sync"]
 [[test]]
 name = "e2e"
 required-features = ["fs", "mesh", "net", "req", "tcp", "tls", "udp", "uds"]
-
-[package.metadata.docs.rs]
-all-features = true

@@ -21,11 +21,12 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
 rt = ["dep:hio_exec", "dep:hio_trait"]
-# Forwards the opt-in per-thread wait counters so the selector can report how
-# many slot probes one item costs. Off by default; the counters are free then.
 spin-stats = ["hio_queue/spin-stats"]
 
 [dependencies]
@@ -55,7 +56,4 @@ workspace = true
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.1"
-
-[package.metadata.docs.rs]
-all-features = true
+version = "0.1.4"

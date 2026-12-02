@@ -38,7 +38,8 @@ The workspace contains 32 members: 30 core crates organized into seven groups—
 5. Scheduling layer: `hio_exec` (single-core event loop with lazy-start blocking pool), `hio_sync` (stack-inlined zero-heap-allocation synchronization primitives), `hio_mesh` (lazily allocated cross-core channel mesh on demand), `hio_chan` (blocking and async lock-free channels).
 6. Domain layer: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls`, and `hio_req`.
 7. Facade layer: `hio_macro` (a dependency-free procedural macro built on the standard library alone) and the top-level static-assembly facade `hio` (both the package name and library name are `hio`; internal tuning and wiring symbols are sealed behind `#[doc(hidden)]`).
-8. Benchmark suite: `hio_bench` (cross-runtime benchmarking).
+8. Adapter layer: `hio_ctrl_c` (a `Ctrl+C` polling latch on top of the facade, depending on the `signal` feature of `hio`).
+9. Benchmark suite: `hio_bench` (cross-runtime benchmarking).
 
 ## Usage and Interfaces
 

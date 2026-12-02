@@ -38,7 +38,8 @@ Mae'r prosiect yn cynnwys 32 o aelodau'r gofod gwaith: mae 30 crate craidd wedi'
 5. Haen amserlennu: `hio_exec` (dolen ddigwyddiad un-graidd a phŵl blocio sy'n cychwyn yn ddiog), `hio_sync` (cynsailfoned cysoni â chofnod mewnlin ar y pentwr heb ddynamu ar y pentwr), `hio_mesh` (grid sianeli traws-graidd a ddyrennir yn ddiog yn ôl y galw), `hio_chan` (sianeli blocio ac async heb glo).
 6. Haen parth: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` a `hio_req`.
 7. Haen y ffasad: `hio_macro` (macro gweithdrefnol heb unrhyw ddibyniaethau, sy'n defnyddio'r llyfrgell safonol yn unig) a ffasad casglu statig y lefel uchaf `hio` (`hio` yw enw'r pecyn a'r llyfrgell, ac mae symbolau tiwnio a gwifrau mewnol wedi'u cuddio gyda `#[doc(hidden)]`).
-8. Cyfres werthuso: `hio_bench` (gwerthuso meincnod traws-runtime).
+8. Haen addasydd: `hio_ctrl_c` (latch polio `Ctrl+C` uwchben y ffasâd, yn dibynnu ar nodwedd `signal` `hio`).
+9. Cyfres werthuso: `hio_bench` (gwerthuso meincnod traws-runtime).
 
 ## Defnydd a rhyngwyneb
 

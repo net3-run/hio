@@ -38,7 +38,8 @@ Proje 32 çalışma alanı üyesi içerir: 30 çekirdek crate, sözleşme, taban
 5. Zamanlama katmanı: `hio_exec` (tek çekirdek olay döngüsü ve tembel başlatma engelleyici havuzu), `hio_sync` (yığın satır içi sıfır yığın atama senkronizasyon primisifleri), `hio_mesh` (istek üzerine tembel atama çekirdekler arası kanal ızgarası), `hio_chan` (engelleyici ve asenkron kilitlenmemiş kanallar).
 6. Alan katmanı: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` ve `hio_req`.
 7. Cephe katmanı: `hio_macro` (saf standart kütüphane, sıfır bağımlılıklı prosedürel makro) ve üst düzey statik toplama cephesi `hio` (paket adı ve kütüphane adı her ikisi de `hio`; dahili ayarlama ve bağlantı sembolleri `#[doc(hidden)]` ile kapatılır).
-8. Değerlendirme paketi: `hio_bench` (çalışma zamanları arası referans değerlendirmesi).
+8. Uyum katmanı: `hio_ctrl_c` (fasadın üzerindeki `Ctrl+C` yoklama mandalı; `hio` paketinin `signal` özelliğine bağımlıdır).
+9. Değerlendirme paketi: `hio_bench` (çalışma zamanları arası referans değerlendirmesi).
 
 ## Kullanım ve arabirimler
 

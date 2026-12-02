@@ -38,7 +38,8 @@ Tá 32 ball spáis oibre sa tionscal: 30 crate bunaidh roinnte i seacht ghrúpa 
 5. Sraith shcaideála: `hio_exec` (lúib tharlóide amháin ghaire agus pobal gafa le tosú mall), `hio_sync` (príomhghnéithe sioncronaithe isteachtacha gan aon alúchán cú), `hio_mesh` (gréasán cainéal idirghaird le halúchán ar an ábhar), `hio_chan` (cainéil gafa agus asionnach gan chlúin).
 6. Sraith réimse: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` agus `hio_req`.
 7. Siar aghaidhe: `hio_macro` (macra próisis gan briseáin, le leabharlann chaighdeánach amháin) agus aghaidh chomhdhúin statach uachtair `hio` (ainm an phacáiste agus ainm na leabharlainne araon `hio`, tá comharthaí rialaithe agus sreabhaidhe inmharthanta cuite le `#[doc(hidden)]`).
-8. Suíte meáchain: `hio_bench` (meáchain idir-rithiúnacha).
+8. Ciseal oiriúnaithe: `hio_ctrl_c` (latsa vótála `Ctrl+C` os cionn na facáide, ag brath ar ghné `signal` de chuid `hio`).
+9. Suíte meáchain: `hio_bench` (meáchain idir-rithiúnacha).
 
 ## Úsáid agus eangair
 

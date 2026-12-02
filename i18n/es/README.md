@@ -38,7 +38,8 @@ El proyecto incluye 32 miembros de espacio de trabajo: 30 crates de núcleo repa
 5. Capa de planificación: `hio_exec` (bucle de eventos de un solo núcleo y pool de bloqueo con inicio perezoso), `hio_sync` (primitivas de sincronización en línea en pila, sin asignación en heap), `hio_mesh` (malla de canales entre núcleos con asignación perezosa bajo demanda), `hio_chan` (canales bloqueantes y asincrónicos sin bloqueo).
 6. Capa de dominio: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` y `hio_req`.
 7. Capa de fachada: `hio_macro` (macro procedural de dependencia cero sobre la biblioteca estándar) y la fachada de ensamblaje estático de nivel superior `hio` (el nombre del paquete y de la biblioteca es `hio`; los símbolos de ajuste interno y cableado quedan sellados tras `#[doc(hidden)]`).
-8. Suite de evaluación: `hio_bench` (benchmarks de evaluación entre runtimes).
+8. Capa de adaptación: `hio_ctrl_c` (latch de polling de `Ctrl+C` por encima de la fachada, que depende de la característica `signal` de `hio`).
+9. Suite de evaluación: `hio_bench` (benchmarks de evaluación entre runtimes).
 
 ## Uso e interfaz
 

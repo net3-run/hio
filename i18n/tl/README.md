@@ -38,7 +38,8 @@ May 32 miyembro ng workspace ang proyekto: ang 30 core crate ay nahahati sa pito
 5. Antas ng pag-schedule: `hio_exec` (single-core event loop at lazy-start blocking pool), `hio_sync` (stack-inlined zero-heap-allocation na synchronization primitive), `hio_mesh` (on-demand lazy-allocated na cross-core channel mesh), `hio_chan` (blocking at async na lock-free channel).
 6. Antas ng domain: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` at `hio_req`.
 7. Facade layer: `hio_macro` (pure-stdlib zero-dependency procedural macro) at top-level static assembly facade na `hio` (ang package name at library name ay parehong `hio`; ang internal tuning at wiring symbols ay nililimitahan sa `#[doc(hidden)]`).
-8. Evaluation suite: `hio_bench` (cross-runtime na benchmark evaluation).
+8. Layer ng adaptasyon: `hio_ctrl_c` (ang polling latch ng `Ctrl+C` sa ibabaw ng facade, depende sa `signal` na feature ng `hio`).
+9. Evaluation suite: `hio_bench` (cross-runtime na benchmark evaluation).
 
 ## Paggamit at Interface
 

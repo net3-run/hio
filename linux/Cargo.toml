@@ -21,6 +21,9 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = ["uring", "poll"]
 uring = ["dep:hio_uring"]
@@ -83,7 +86,4 @@ optional = true
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_queue]
 path = "../queue"
-version = "0.1.1"
-
-[package.metadata.docs.rs]
-all-features = true
+version = "0.1.6"

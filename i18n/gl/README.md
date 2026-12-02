@@ -38,7 +38,8 @@ O proxecto inclúe 32 membros do espazo de traballo: 30 crate de núcleo reparti
 5. Capa de planificación: `hio_exec` (bucle de eventos dun único núcleo e piscina de fíos bloqueantes con arranque diferido), `hio_sync` (primitivas de sincronización enliñadas na pila sen asignación en memoria dinámica), `hio_mesh` (grella de canles entre núcleos con asignación diferida baixo demanda), `hio_chan` (canles bloqueantes e asíncronas sen bloqueo).
 6. Capa de dominio: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` e `hio_req`.
 7. Capa de fachada: `hio_macro` (macros de proceso con cero dependencias, só libraría estándar) e a fachada de ensamblaxe estática de nivel superior `hio` (o nome do paquete e o nome da libraría son `hio`; os símbolos internos de axuste e conectividade están recollidos baixo `#[doc(hidden)]`).
-8. Suite de avaliación: `hio_bench` (avaliación de referencia entre tempos de execución).
+8. Capa de adaptación: `hio_ctrl_c` (pestillo de sondeo de `Ctrl+C` por riba da fachada, depende da característica `signal` de `hio`).
+9. Suite de avaliación: `hio_bench` (avaliación de referencia entre tempos de execución).
 
 ## Uso e interfaces
 

@@ -38,7 +38,8 @@ Tha 32 buill àite-obrach anns a’ phròiseict: tha 30 cratean cridhe air an ro
 5. Ìre-sgrìobhaidh: `hio_exec` (cuairt-thachartais aon-choireach is bogsa bacadh lùb-dhealaichte), `hio_sync` (prìomh-chanan co-ionannachaidh stac-innleadach gun dhòigheachd stac), `hio_mesh` (lìonra cluich eadar-choireach ro-mheasgte a rèir feum), `hio_chan` (cluich bacadh is neo-shinkilte gun chlaon).
 6. Ìre raoinn: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` is `hio_req`.
 7. Aghaidh: `hio_macro` (maoch-proiseas a' cleachdadh leabhar-làimhe stèidhichte a-mhàin, gun eisimeileachdan) is aghaidh ailt-staitig aghaidh-ùir `hio` (is e `hio` an t-ainm pacaid is an t-ainm leabhair, soidhnichean roghainn is ceangal a-staigh air an cur fo `#[doc(hidden)]`).
-8. Seata-measaidh: `hio_bench` (measadh-bun eadar-runn).
+8. Ìre atharraidh: laiste sgrùdaidh `Ctrl+C` os cionn an aodainn, an urra ri feart `signal` aig `hio`.
+9. Seata-measaidh: `hio_bench` (measadh-bun eadar-runn).
 
 ## Cleachdadh is Eadar-aghaidh
 

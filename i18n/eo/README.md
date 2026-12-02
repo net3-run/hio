@@ -38,7 +38,8 @@ La projekto enhavas 32 laborspacajn membrojn: 30 kernaj crate-oj, divititaj en s
 5. Ordena tavolo: `hio_exec` (ununuklea eventa buklajo kaj malfru-ekigata blokeca poŝo), `hio_sync` (staka enlinia sinkroniga primumo kun nula kruta dividado), `hio_mesh` (laŭ-bezono malfrue dividata inter-nuklea kanala reto), `hio_chan` (blokaj kaj asinkaj senŝpantaj kanaloj).
 6. Domajna tavolo: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` kaj `hio_req`.
 7. Fasada nivelo: `hio_macro` (pura standardbiblioteka, sensena dependeco proceza makro) kaj supra statika aranĝa fasado `hio` (paknomo kaj biblioteknomo ambaŭ `hio`; internaj regulpadaĵoj kaj konektaj simboloj fermataj per `#[doc(hidden)]`).
-8. Evala kompleto: `hio_bench` (inter-rundtempa baza evalo).
+8. Adapta tavolo: `hio_ctrl_c` (la `Ctrl+C`-polluma riglilo super la fasado, kiu dependas de la `signal` trajto de `hio`)。
+9. Evala kompleto: `hio_bench` (inter-rundtempa baza evalo).
 
 ## Uzado kaj interfacoj
 

@@ -38,7 +38,8 @@ Projekt zawiera 32 członków workspace'u: 30 rdzennych crate należących do si
 5. Warstwa planowania: `hio_exec` (jednordzeniowa pętla zdarzeń i leniwie uruchamiana pula blokująca), `hio_sync` (prymitywy synchronizacji umieszczane bezpośrednio na stosie, bez alokacji na stercie), `hio_mesh` (siatka kanałów międzyrdzeniowych alokowana leniwie, na żądanie), `hio_chan` (blokujące i asynchroniczne kanały bez blokad).
 6. Warstwa domenowa: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` i `hio_req`.
 7. Warstwa fasady: `hio_macro` (makro proceduralne oparte wyłącznie na bibliotece standardowej, bez zależności) oraz górna statyczna fasada montażu `hio` (nazwa pakietu i biblioteki to `hio`; wewnętrzne symbole tuningu i okablowania są zamknięte przez `#[doc(hidden)]`).
-8. Pakiet testów porównawczych: `hio_bench` (testy porównawcze różnych środowisk uruchomieniowych).
+8. Warstwa adaptacyjna: `hio_ctrl_c` (zatrzask odpytujący `Ctrl+C` ponad fasadą, zależny od funkcji `signal` w `hio`).
+9. Pakiet testów porównawczych: `hio_bench` (testy porównawcze różnych środowisk uruchomieniowych).
 
 ## Użycie i interfejsy
 

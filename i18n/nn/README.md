@@ -38,7 +38,8 @@ Prosjektet inneheld 32 arbeidsromsmedlem: 30 kjernekratear fordelt over sju grup
 5. Planleggjingslaget: `hio_exec` (enkjernes hendingsyklus og lat-start blokkerande pulle), `hio_sync` (stakk-inlinerte null-happallokering-synkroniseringsprimitivar), `hio_mesh` (etter-behov lat-allokerande tverrkjernes kanalnett), `hio_chan` (blokkerande og asynkrone låslause kanalar).
 6. Domenelaget: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
 7. Fasadlag: `hio_macro` (rein standardbibliotek-prosessmakro utan avheng) og toppnivå-statisk samansett fasade `hio` (pakkenamn og biblioteknamn er begge `hio`; indre justerings- og koplingssymbol er samla bak `#[doc(hidden)]`).
-8. Evalueringssett: `hio_bench` (tverr-runtime referansemåling).
+8. Tilpassingslag: `hio_ctrl_c` (Ctrl+C-polling-lås ovanfor fasaden, avhengig av `signal`-eigenskapen i `hio`).
+9. Evalueringssett: `hio_bench` (tverr-runtime referansemåling).
 
 ## Bruk og grensesnitt
 

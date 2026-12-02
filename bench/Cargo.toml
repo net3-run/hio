@@ -2,18 +2,26 @@
 name = "hio_bench"
 description = "Cross-runtime benchmark suite of the hio components against competitor libraries"
 version = "0.1.1"
-edition.workspace = true
 rust-version = "1.100"
-license.workspace = true
-license-file.workspace = true
 readme = "README.md"
-repository.workspace = true
 keywords = ["benchmark", "async", "runtime"]
 categories = ["development-tools::profiling", "development-tools::testing"]
 autobenches = false
 autobins = false
 autoexamples = false
 publish = false
+
+[package.edition]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
 
 [lints]
 workspace = true
@@ -33,57 +41,193 @@ path = "examples/mpsc2_fixed.rs"
 required-features = ["bench-hiochan", "bench-chan"]
 
 [dependencies]
-async-channel = { version = "2.5.0", optional = true }
-bytes = { version = "1.12.2", optional = true }
-compio = { version = "0.19.2", features = ["runtime", "net", "fs", "time"], optional = true }
-crossbeam-channel = { version = "0.5.17", optional = true }
-crossbeam-queue = { version = "0.3", optional = true }
-crossfire = { version = "3.1.23", optional = true }
 fastrand = "2.5.0"
-flume = { version = "0.12.0", optional = true }
-hickory-proto = { version = "0.26", optional = true }
-http-body-util = { version = "0.1.5", optional = true }
-hyper = { version = "1.13.0", features = ["client", "server", "http1"], optional = true }
-hyper-util = { version = "0.1.21", features = ["tokio"], optional = true }
-ihash = "0.2.3"
-kanal = { version = "0.1.1", default-features = false, optional = true, features = ["async"] }
-hio = { package = "hio", version = "0.1.1", path = "../hio", features = [
-  "fs",
-  "net",
-  "tcp",
-  "udp",
-  "uds",
-  "sync",
-  "mesh"
-] }
-hio_buf = { version = "0.1.7", path = "../buf" }
-hio_chan = { version = "0.1.1", path = "../chan", optional = true, features = [
-  "rt"
-] }
-hio_dns = { version = "0.1.4", path = "../dns", optional = true }
-hio_exec = { version = "0.1.4", path = "../exec" }
-hio_fs = { version = "0.1.4", path = "../fs" }
-hio_mock = { version = "0.1.4", path = "../mock" }
-hio_net = { version = "0.1.4", path = "../net" }
-hio_queue = { version = "0.1.6", path = "../queue" }
-hio_slab = { version = "0.1.6", path = "../slab" }
-hio_sync = { version = "0.1.4", path = "../sync", optional = true }
-hio_tcp = { version = "0.1.2", path = "../tcp" }
-hio_tls = { version = "0.1.4", path = "../tls", optional = true }
-hio_trait = { version = "0.1.5", path = "../trait" }
-hio_udp = { version = "0.1.2", path = "../udp" }
-hio_uds = { version = "0.1.2", path = "../uds" }
-rcgen = { version = "0.14.10", default-features = false, features = ["ring"], optional = true }
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"], optional = true }
-rtrb = { version = "0.4.1", optional = true }
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
-serde = { version = "1.0.229", features = ["derive"] }
-slab = { version = "0.4.12", optional = true }
-slotmap = { version = "1.1.1", optional = true }
-smol = { version = "2.0.2", optional = true }
+ihash = "0.2.4"
 sonic-rs = "0.5.12"
-tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "net", "time", "sync", "test-util", "fs", "io-util", "macros", "signal"], optional = true }
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"], optional = true }
+
+[dependencies.async-channel]
+version = "2.5.0"
+optional = true
+
+[dependencies.bytes]
+version = "1.12.2"
+optional = true
+
+[dependencies.compio]
+version = "0.19.2"
+features = ["runtime", "net", "fs", "time"]
+optional = true
+
+[dependencies.crossbeam-channel]
+version = "0.5.17"
+optional = true
+
+[dependencies.crossbeam-queue]
+version = "0.3"
+optional = true
+
+[dependencies.crossfire]
+version = "3.1.23"
+optional = true
+
+[dependencies.flume]
+version = "0.12.0"
+optional = true
+
+[dependencies.hickory-proto]
+version = "0.26"
+optional = true
+
+[dependencies.http-body-util]
+version = "0.1.5"
+optional = true
+
+[dependencies.hyper]
+version = "1.13.0"
+features = ["client", "server", "http1"]
+optional = true
+
+[dependencies.hyper-util]
+version = "0.1.21"
+features = ["tokio"]
+optional = true
+
+[dependencies.kanal]
+version = "0.1.1"
+default-features = false
+optional = true
+features = ["async"]
+
+[dependencies.hio]
+package = "hio"
+version = "0.1.3"
+path = "../hio"
+features = ["fs", "net", "tcp", "udp", "uds", "sync", "mesh"]
+
+[dependencies.hio_buf]
+version = "0.1.7"
+path = "../buf"
+
+[dependencies.hio_chan]
+version = "0.1.6"
+path = "../chan"
+optional = true
+features = ["rt"]
+
+[dependencies.hio_dns]
+version = "0.1.4"
+path = "../dns"
+optional = true
+
+[dependencies.hio_exec]
+version = "0.1.4"
+path = "../exec"
+
+[dependencies.hio_fs]
+version = "0.1.4"
+path = "../fs"
+
+[dependencies.hio_mock]
+version = "0.1.4"
+path = "../mock"
+
+[dependencies.hio_net]
+version = "0.1.4"
+path = "../net"
+
+[dependencies.hio_queue]
+version = "0.1.6"
+path = "../queue"
+
+[dependencies.hio_slab]
+version = "0.1.6"
+path = "../slab"
+
+[dependencies.hio_sync]
+version = "0.1.4"
+path = "../sync"
+optional = true
+
+[dependencies.hio_tcp]
+version = "0.1.2"
+path = "../tcp"
+
+[dependencies.hio_tls]
+version = "0.1.4"
+path = "../tls"
+optional = true
+
+[dependencies.hio_trait]
+version = "0.1.5"
+path = "../trait"
+
+[dependencies.hio_udp]
+version = "0.1.2"
+path = "../udp"
+
+[dependencies.hio_uds]
+version = "0.1.2"
+path = "../uds"
+
+[dependencies.rcgen]
+version = "0.14.10"
+default-features = false
+features = ["ring"]
+optional = true
+
+[dependencies.reqwest]
+version = "0.13.5"
+default-features = false
+features = ["rustls-no-provider"]
+optional = true
+
+[dependencies.rtrb]
+version = "0.4.1"
+optional = true
+
+[dependencies.rustls]
+version = "0.23.47"
+default-features = false
+features = ["ring", "std", "tls12"]
+optional = true
+
+[dependencies.serde]
+version = "1.0.229"
+features = ["derive"]
+
+[dependencies.slab]
+version = "0.4.12"
+optional = true
+
+[dependencies.slotmap]
+version = "1.1.1"
+optional = true
+
+[dependencies.smol]
+version = "2.0.2"
+optional = true
+
+[dependencies.tokio]
+version = "1.54.1"
+features = [
+  "rt",
+  "rt-multi-thread",
+  "net",
+  "time",
+  "sync",
+  "test-util",
+  "fs",
+  "io-util",
+  "macros",
+  "signal"
+]
+optional = true
+
+[dependencies.tokio-rustls]
+version = "0.26.6"
+default-features = false
+features = ["ring"]
+optional = true
 
 [features]
 default = ["bench"]
@@ -104,8 +248,6 @@ bench-chan = [
   "dep:kanal"
 ]
 bench-hiochan = ["dep:hio_chan"]
-# Thread-local spin/yield counters from `hio_queue`, used by the fixed-count
-# harnesses to attribute waiting to a thread instead of to a whole process.
 spin-stats = ["hio_chan?/spin-stats", "hio_queue/spin-stats"]
 bench-hiosync = ["dep:hio_sync"]
 bench-req = ["dep:reqwest", "dep:rustls", "dep:rcgen", "dep:tokio", "hio/req"]
@@ -116,15 +258,8 @@ bench-tls = [
   "dep:rcgen",
   "dep:tokio"
 ]
-# `hio_dns/tcp` keeps the dual-transport module compiled; the scenes still use
-# the UDP-only resolve entry point. `hickory-proto` adds the wire codec rival.
 bench-dns = ["dep:hio_dns", "hio_dns/tcp", "dep:hickory-proto", "dep:tokio"]
-# Unix signal delivery on `hio_signal` against `tokio::signal`. It implies
-# `bench-tokio` so the shared `os_reactor()` tag and the tokio adapter are
-# compiled whenever this feature alone is selected.
 bench-signal = ["bench-tokio", "hio/signal"]
-# Low level HTTP/1.1 competitor: hyper plus the tokio IO adapter and the body
-# helper of its own ecosystem, sharing the `tokio` and `bytes` seats below.
 bench-hyper = [
   "dep:hyper",
   "dep:hyper-util",
@@ -154,11 +289,14 @@ bench = [
   "bench-hyper"
 ]
 
-[target.'cfg(unix)'.dependencies]
+[target."cfg(unix)".dependencies]
 libc = "0.2.191"
 
-[target.'cfg(target_os = "linux")'.dependencies]
-monoio = { version = "0.2.4", default-features = false, features = ["iouring", "async-cancel", "macros"], optional = true }
+[target."cfg(target_os = \"linux\")".dependencies.monoio]
+version = "0.2.4"
+default-features = false
+features = ["iouring", "async-cancel", "macros"]
+optional = true
 
 [dev-dependencies]
 humansize = "2.1.3"

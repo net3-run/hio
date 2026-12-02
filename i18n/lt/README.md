@@ -38,7 +38,8 @@ Projektą sudaro 32 darbo srities nariai: 30 pagrindinių crate priskiriama sept
 5. Planavimo sluoksnis: `hio_exec` (vieno branduolio įvykių ratas ir vėluojamai paleidžiamas blokuojančiųjų gsys baseinis), `hio_sync` (stakle įterptos be krūto skirstymo sinchronizavimo pirmykštys), `hio_mesh` (poreikiui vėluojamai priskiriamas tarpbranduolių kanalo tinklas), `hio_chan` (blokuojantys ir asinchroniniai be blokavimo kanalai).
 6. Srities sluoksnis: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` ir `hio_req`.
 7. Fasado sluoksnis: `hio_macro` (grynai standartinės bibliotekos, be priklausomumų procedūrinis makros) ir viršutinio lygio statinis surinkimo fasadas `hio` (paketo ir bibliotekos pavadinimai abu `hio`, vidiniai derinimo ir prijungimo simboliai uždaryti su `#[doc(hidden)]`).
-8. Vertinimo rinkinys: `hio_bench` (tarp veiksnių standartiniai vertinimai).
+8. Adapterio sluoksnis: `hio_ctrl_c` (`Ctrl+C` apklausos skląstis virš fasado, priklauso nuo `hio` `signal` savybės).
+9. Vertinimo rinkinys: `hio_bench` (tarp veiksnių standartiniai vertinimai).
 
 ## Naudojimas ir sąsajos
 

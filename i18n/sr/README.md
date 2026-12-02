@@ -38,7 +38,8 @@ Sinkronizacijske primitive (×6.6), rešavanje domena (×4.4), tajmeri (×3.8), 
 5. Слој распоређивања: `hio_exec` (петља догађаја на једном језгру и базен блокирајућих нити са лењим покретањем), `hio_sync` (синхронизационе примитиве уграђене у стек, без алокација на гомили), `hio_mesh` (мрежа канала између језгара са лењом алокацијом по потреби), `hio_chan` (блокирајући и асинхрони канали без закључавања).
 6. Доменски слој: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` и `hio_req`.
 7. Fasadni sloj: `hio_macro` (proceduralni makro sa isključivo standardnom bibliotekom i nulom zavisnosti) i vrhunska statička konfiguraciona fasada `hio` (naziv paketa i naziv biblioteke su oba `hio`, interni simboli za podešavanje i povezivanje okruženi su sa `#[doc(hidden)]`).
-8. Пакет за евалуацију: `hio_bench` (бенчмарк тестирање различитих окружења извршавања).
+8. Адаптерски слој: `hio_ctrl_c` (закључавање анкетирања `Ctrl+C` изнад фасаде, зависи од `signal` функције `hio`).
+9. Пакет за евалуацију: `hio_bench` (бенчмарк тестирање различитих окружења извршавања).
 
 ## Korišćenje i interfejsi
 

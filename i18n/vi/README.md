@@ -38,7 +38,8 @@ Dự án bao gồm 32 thành viên workspace: 30 crate chính thuộc bảy nhó
 5. Tầng lên lịch: `hio_exec` (vòng sự kiện đơn nhân và pool chặn khởi động lười), `hio_sync` (nguyên thủy đồng bộ inline ngăn xếp, không phân bổ heap), `hio_mesh` (lưới kênh liên nhân phân bổ lười theo nhu cầu), `hio_chan` (kênh chặn và bất đồng bộ không khóa).
 6. Tầng miền: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` và `hio_req`.
 7. Tầng facade: `hio_macro` (procedural macro chỉ dùng thư viện chuẩn và không có phụ thuộc) cùng facade lắp ghép tĩnh cấp cao nhất `hio` (tên gói và tên thư viện đều là `hio`, các symbol phục vụ tinh chỉnh và đấu nối nội bộ được ẩn gọn bằng `#[doc(hidden)]`).
-8. Bộ suite đánh giá: `hio_bench` (đánh giá chuẩn liên thời gian chạy).
+8. Lớp adapter: `hio_ctrl_c` (chốt polling `Ctrl+C` phía trên facade, phụ thuộc vào tính năng `signal` của `hio`).
+9. Bộ suite đánh giá: `hio_bench` (đánh giá chuẩn liên thời gian chạy).
 
 ## Sử dụng và giao diện
 

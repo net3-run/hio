@@ -38,7 +38,8 @@ Proiektuak 32 kide ditu workspace-ean: 30 crate nuklearrek zazpi taldeetan banat
 5. Doikuntza maila: `hio_exec` (zentro bakarreko gertaera-bira eta pixka-pixka abiarazten den blokeatutako pilotua), `hio_sync` (pila-orri zeru-pila-esleipen sinkronizazio primitiboak), `hio_mesh` (beharrezkoa denean pixka-pixka esleitzen den zentro-arte kanalen sare), `hio_chan` (blokeatu eta asinkrono lokoz kanala).
 6. Arlo maila: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` eta `hio_req`.
 7. Fachada-maila: `hio_macro` (prozedura-makro puru, liburutegi estandarraren zero mendek) eta goiko mailako estatiko asmatu fachada `hio` (paketaren izena eta liburutegiaren izena biak `hio`, barneko doikuntza eta kableatze-izarrak `#[doc(hidden)]` batean biltzen dira).
-8. Baloratu suitea: `hio_bench` (runtime arteko oinarrizko baloraketa).
+8. Adaptazio-geruza: `hio_ctrl_c` (fatxadaren gaineko `Ctrl+C` polling latch-a, `hio`-ren `signal` ezaugarriaren mende).
+9. Baloratu suitea: `hio_bench` (runtime arteko oinarrizko baloraketa).
 
 ## Erabilera eta interfazeak
 

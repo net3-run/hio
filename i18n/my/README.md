@@ -38,7 +38,8 @@ Sync အခြေခံလုပ်ငန်းများ (×6.6)၊ Domain �
 5. Scheduling layer: `hio_exec` (single-core event loop နှင့် lazy-start blocking pool)၊ `hio_sync` (stack inline zero-heap-allocation sync primitives)၊ `hio_mesh` (on-demand lazy-allocated cross-core channel mesh)၊ `hio_chan` (blocking နှင့် async lock-free channel)။
 6. Domain layer: `hio_signal`၊ `hio_net`၊ `hio_tcp`၊ `hio_udp`၊ `hio_uds`၊ `hio_fs`၊ `hio_dns`၊ `hio_tls` နှင့် `hio_req`။
 7. Facade layer - `hio_macro` (pure stdlib, zero-dependency procedural macros) and top-level static assembly facade `hio` (both package name and library name are `hio`; internal tuning and wiring symbols are enclosed with `#[doc(hidden)]`).
-8. Benchmark suite: `hio_bench` (cross-runtime benchmark)။
+8. အဒက်တာလွှာ：`hio_ctrl_c`（facade အပေါ်ရှိ `Ctrl+C` polling latch၊ `hio` ၏ `signal` အင်္ဂါရပ်ကို မှီခိုသည်）。
+9. Benchmark suite: `hio_bench` (cross-runtime benchmark)။
 
 ## Usage and Interface
 

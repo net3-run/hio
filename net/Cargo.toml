@@ -21,18 +21,17 @@ workspace = true
 [package.repository]
 workspace = true
 
-# The socket base compiles under `#![no_std]` with `alloc`: no socket call,
-# address parse or buffer pool needs the standard library. `std` stays the
-# default for host builds and only adds the standard-library error conversions,
-# so a bare-metal build turns it off without losing the contract.
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = ["std"]
 std = ["hio_trait/std", "hio_buf/std", "hio_exec/std", "thiserror/std"]
-# Extended socket options, readiness inspection and scatter-gather UDP.
 ext = []
 
-[dependencies]
-thiserror = { version = "2.0.21", default-features = false }
+[dependencies.thiserror]
+version = "2.0.21"
+default-features = false
 
 [dependencies.hio_trait]
 path = "../trait"
@@ -51,10 +50,8 @@ default-features = false
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.1"
+version = "0.1.4"
 
-# The integration tests use the standard IO error, so a `--all-targets` build
-# without `std` skips them instead of failing to resolve it.
 [[test]]
 name = "net"
 required-features = ["std"]
@@ -66,6 +63,3 @@ required-features = ["std"]
 
 [lints]
 workspace = true
-
-[package.metadata.docs.rs]
-all-features = true

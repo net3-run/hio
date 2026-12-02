@@ -38,7 +38,8 @@ Projekti përmban 32 anëtarë të hapësirës së punës: 30 crate qendrore, t�
 5. Shtresa e planifikimit: `hio_exec` (cikel ngjarjesh me një bërthamë dhe pishinë bllokimi me nisje sipas kërkesës), `hio_sync` (primitive sinkronizimi inline në stek me zero alokime në heap), `hio_mesh` (rrjet kanalësh ndërmjet bërthamave me alokim të dembel sipas kërkesës), `hio_chan` (kanale bllokuese dhe asinkrone pa bllokime).
 6. Shtresa e domenit: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` dhe `hio_req`.
 7. Shtresa e fasadës: `hio_macro` (makro procedurale me varësi zero dhe vetëm libraria standarde) dhe fasada e montimit statik të sipërme `hio` (emri i paketës dhe emri i bibliotekës janë të dyja `hio`; simbolet e brendshme të rregullimit dhe lidhjes mblidhen me `#[doc(hidden)]`).
-8. Paketa e vlerësimit: `hio_bench` (vlerësim benchmark ndërmjet runtime-ve).
+8. Shtresa e përshtatjes: `hio_ctrl_c` (latch-i i polling-ut `Ctrl+C` mbi fasadën, varet nga veçoria `signal` e `hio`).
+9. Paketa e vlerësimit: `hio_bench` (vlerësim benchmark ndërmjet runtime-ve).
 
 ## Përdorimi dhe ndërfaqet
 

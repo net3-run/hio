@@ -38,7 +38,8 @@
 5. ក្រស្ថិតិទិស័យ៖ `hio_exec` (single-core event loop និង lazy-start blocking pool), `hio_sync` (stack-inline zero-heap-allocation synchronization primitive), `hio_mesh` (lazy-allocation cross-core channel mesh តាមតម្រូវការ), `hio_chan` (blocking និង asynchronous lock-free channel)។
 6. ក្រដែន៖ `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` និង `hio_req`។
 7. ក្រាមផ្នែកមុខ៖ `hio_macro` (procedural macro ឥត dependency ប្រើ standard library ទេ) និង facade រៀបចំ static កម្រិតខ្ពស់ `hio` (ឈ្មោះ package និងឈ្មោះ library គឺ `hio` ដូចគ្នា ឯកតានិទ្ធិ tuning និង wiring ផ្នែកខាងក្នុងត្រូវបានបិទដោយ `#[doc(hidden)]`)។
-8. វាយតម្លៃ suite៖ `hio_bench` (cross-runtime benchmark វាយតម្លៃ)។
+8. ស្រទាប់អាដាប់ទ័រ៖ `hio_ctrl_c` (ឡាត់សម្រាប់ការស្ទង់សួរ `Ctrl+C` នៅពីលើ facade ដែលអាស្រ័យលើលក្ខណៈពិសេស `signal` របស់ `hio`)។
+9. វាយតម្លៃ suite៖ `hio_bench` (cross-runtime benchmark វាយតម្លៃ)។
 
 ## ការប្រើប្រាស់ និងឯកសារ
 

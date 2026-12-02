@@ -38,7 +38,8 @@ Projektet indeholder 32 workspace-medlemmer: 30 kerne-crate fordelt på syv grup
 5. Schedulerlag: `hio_exec` (enkeltkernel eventsløkke og lazy-start blokerende pulje), `hio_sync` (stackinline nul-hed-allokeringssynkroniseringsprimitiver), `hio_mesh` (på-efterførsel lazy-allokeret inter-core kanalgrid), `hio_chan` (blokerende og asynkron spirløse kanaler).
 6. Domænelag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
 7. Facade-lag: `hio_macro` (procesmakroer baseret udelukkende på standardbiblioteket uden afhængigheder) og topniveauets statiske samlingsfacade `hio` (både paketnavn og biblioteksnavn er `hio`; interne tilpasnings- og forbindings-symboler samles via `#[doc(hidden)]`).
-8. Evalueringssuite: `hio_bench` (tvær-runtime referencemåling).
+8. Adapterlag: `hio_ctrl_c` (en `Ctrl+C`-polling-latch oven på facaden, der afhænger af `hio`s `signal`-feature).
+9. Evalueringssuite: `hio_bench` (tvær-runtime referencemåling).
 
 ## Brug og grænseflader
 

@@ -9,11 +9,26 @@ hio の bare metal および unikernel バックエンド。ボードレベル�
 - 2 本のサブミットリングと 2 本の完了リング：ブロックデバイスとネットワークリクエストをそれぞれキューイングし、板レベルコードがキューからディスクリプタを取得、割り込み側がスロットキーで完了を書き戻す。
 - 必要に応じたスロットテーブル拡張：ドライバ起動時にスロットを予留せず、容量は最初の書き込みでページ単位成長し `sq_cap` 上限まで拡大、スロットアドレスはディスクリプタのライフタイム全体で安定を保つ。
 - 世代番号による再利用防止：スロット解放時に世代番号をインクリメントし、タスクキャンセル後の遅延完了は世代番号不一致により旧完了として計上され、再利用スロットにヒットしない。
-- ロスレスウェイクアップ：スリープ前に同一クリティカルセクション内でウェイクアップ世代番号と完了カウントを検証し、短待機に `sevl`/`wfe`、長待機に `wfi` とコア間割り込みを使用。
+- ゼロロスウェイクアップ：ウェイク世代番号と完了カウントを1つの `AtomicU64` に詰め込み、単一の CAS で通知をクレームして世代を進める；スリープ前に同一クリティカルセクションで検証し、短い待機には `sevl`/`wfe`、長い待機には `wfi` とコア間割り込みを使う。
 - 直交的特性：`fs`、`net`、`watch`、`shm`、`proc`、`tty`、`signal` はそれぞれ独立；デフォルトで全オフ、`aarch64-unknown-none` と `x86_64-unknown-none` で任意に組み合わせてコンパイル可能。
 - プラガブルなドメインフック：`BareBlkVolumeHook`、`BareShmHook`、`BareProcHook`、`BareConsoleHook`、`BareSignalHook` は `BareDriver::set_*_hook` を介してマウントされる；フックがない場合、対応する機能は `Unsupported` を返し、`cap()` もそれに伴って該当機能を無効化する。
 - ハンドルの所有権検証：マウント監視とシグナル監視のハンドルはオーナー識別子を持ち、別ドライバに渡すと `InvalidInput` を返し、関係ないスロットを誤操作しない。
 - 標準ライブラリ非依存：ドライバ内部のエラーは手書きの `Display` 実装を持ち `hio_trait::IoError` に変換し、デバイスの元のステータスコードを保持；ドメインフックは `IoResult` を直接返し、公開インターフェースは内部エラー列挙型を露出しない。
+
+## フィーチャーゲート
+
+| フィーチャー名 | 連動有効化 | 追加される機能 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| デフォルト空 | なし | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+| `net` | `hio_slab` | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool` |
+| `fs` | `hio_slab` | `FsDriver`、`BareFile`、`FsBulkDirDriver` と `BareBlkVolumeHook` |
+| `watch` | `hio_slab` | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+| `shm` | なし | `ShmDriver`、`BareShmRegion`、`BareShmHook` とアラインメント定数 |
+| `proc` | なし | `ProcSpawnDriver`、`BareProcHook` |
+| `tty` | `hio_slab` | `TtyDriver`、`BareRawGuard`、`BareTtyEvent` |
+| `signal` | `hio_slab` | `SignalDriver`、`BareSignal`、`BareSignalHook` |
+
+`hio_slab` は回収可能なスロットテーブルを必要とするスライスでのみ導入される；`shm` と `proc` は完全にドメインフックが担い、この依存関係を引き込まない。
 
 ## ファイル構成
 
@@ -21,7 +36,7 @@ hio の bare metal および unikernel バックエンド。ボードレベル�
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | モジュールエクスポートと公開インターフェース。                                                 |
 | `src/hook.rs`            | `BarePlatHook`、`BareDoneItem` と移植可能な `BareNullHook`。           |
-| `src/driver.rs`          | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake` とスロットテーブル。        |
+| `src/driver/` | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、記述子キューとオンデマンドで成長するスロットテーブル。 |
 | `src/future.rs`          | 完了を待つ操作タスク：状態、固定長結果、読み込みバッファと書き込みバッファ。                 |
 | `src/error.rs`           | 内部エラー分類と完了状態のデコード。                                         |
 | `src/event_queue.rs`     | マウント、ディレクトリ、コンソールで共用するイベントキュー。                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`：一時ディスクリプタを取得可能なコミットキューへ移動；`submit_all` が false の場合 1 回最大 32 件まで。
 - `drain_blk_submit_li` / `drain_net_submit_li`：デバイスカテゴリ別にディスクリプタを取得、書き込み件数を返す。
 - `submit_wait`：先にコミットし、次に 2 本の完了リングをドレイン；完了なしでタイムアウト時は短待機または `wfi` に入り、コア間割り込みでウェイクアップされるとゼロを返す。
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`：進行中スロット、旧完了、回収済み完了、一時ディスクリプタ、取得待ちディスクリプタの件数。
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`：処理中スロット、陳腐化した完了、キャンセル後に完了によって解放される孤児、ステージングされた記述子、取得待ち記述子のカウント。
 - `local_wake`：このループを指す `BareWake` を返す。
+- `BareQueue` はブロックデバイスとネットワークのサブミッションキューを区別する；`slot_leak_cnt` はドライバ破棄時にまだ返却されていないスロットを報告し、ボードレベルテストがリークを検査できるようにする。
 
 ### プラットフォームとトポロジー
 
 - `BarePlatform<H>` は `Platform` を実装：`probe_topo` がシングルコア `BareTopo` を返し、`new_driver` が `H::default()` でフックを構築；ランタイム引数が必要な板は直接 `BareDriver::new_on` を使用。
-- `BareTopo::with_core_cnt` で同種性能コアを構築、`with_cpu_li` が板持ちのプロセッサテーブルを受け取り；`pin_current` が現在コアを記録、`pin_verify` が記録と照合。
+- `BareTopo::new`（および `Default`）は単一コア同種性能トポロジを構築し、`with_cpu_li` はボード固有のプロセッサテーブルを受け付ける；`pin_current` は現在のコアを記録し、`pin_verify` は記録を照合する。
 - `BareWake` は `RemoteWake` を実装：`wake` がウェイクアップ世代番号をインクリメントしてコア間割り込みをトリガ、`wake_from_core` がソースコアがオーナーコアの場合 `sev` に切替。
 
 ### ファイルシステム
@@ -140,17 +156,17 @@ fn start() -> hio_trait::IoResult<()> {
 - 監視ハンドルのデストラクタで自身のイベントと待機者をクリアし、明示的な `dir_watch_close` なしでも残留しない。
 - `dir_watch_next` がその監視の全イベントを一括取得；タスクキャンセル時は待機者のみクリア、イベントは残留しない。
 - `dir_watch_close` は幂等、クローズ後のイベントは破棄、以降の待機は `Closed` を返す。
-- `proc_wait_exit` と `raw_fd_wait` はネットワーク完了リングを経由し、それぞれ終了状態とレディフラグをデコード；`proc` も有効でフックがマウント済みの場合、`proc_wait_exit` は先に `BareProcHook::wait_exit` を問い、フックが `Unsupported` を返したら完了リングにフォールバック。
+- `proc_wait_exit` と `raw_fd_wait` はネットワーク完了リングを通り、それぞれ終了ステータスと準備完了フラグをデコードする；生の記述子監視ハンドルは `BareRawHandle` である。`proc` を同時に有効化しフックを設定している場合、`proc_wait_exit` はまず `BareProcHook::wait_exit` に問い合わせ、フックが `Unsupported` を返したときは完了リングにフォールバックする。
 
 ### ドメインフック
 
-ドメインフックはすべて `&'static dyn` 形式でドライバ内に保存され、`set_*_hook` でマウントされる。未マウントのフックでは対応する呼び出しが `Unsupported` を返し、`IoDriver::cap()` は対応するビットをクリアする；`CAP` 定数は依然としてコンパイル時特性を反映する。
+ドメインフックはすべて `&'static dyn` 形式でドライバ内に保存され、`set_*_hook` で設定される。未設定のフックは対応する呼び出しに `Unsupported` を返させ、`IoDriver::cap()` は対応するビットをクリアする；`CAP` 定数は依然としてコンパイル時フィーチャーを反映する。`BareNullHook` はプラットフォームフックのすべて空の実装であり、テストおよびまだハードウェアに接続していないボードレベルの起動に使用される。
 
 - `BareBlkVolumeHook`（`fs`/`watch`）：`read_dir_bulk` と `volume_info` が `FsBulkDirDriver` を支え；`mount_list` がマウント監視の初期スナップショットを提供。ディレクトリエントリは板レベルリードオンリ・ボリューム層が直接生成し、ブロックディスクリプタを介さない。
 - `MountWatchDriver`（`watch`）：`mount_watch_open` の初回オープンでフックからスナップショットをシード；板が `inject_mount_event` でホットスワップを上報し、ドライバがスナップショットを更新して待機タスクをウェイクアップ。単一監視のバックログが 8 件を超えると 1 件の `Overflow` に折り畳み、呼び出し側は `mount_list` を再読み取りすべき。ハンドルはオーナー識別子を持ち、別ドライバに渡すと `InvalidInput`。
-- `BareShmHook`（`shm`）：`shm_alloc` がリザーブ物理ページプールの直接マッピングベースアドレスと物理ハンドルを返し；ドライバがアラインと長さを検証、`BareShmRegion` のデストラクタで `shm_free` 経由でクォータを返却。デフォルトアライン 4 KiB、`shm_create_aligned` は 16 KiB までサポート；`shm_from_raw` は `shm_adopt` 経由で移行済み領域を引継ぎ、デフォルトで `Unsupported`。
+- `BareShmHook`（`shm`）：`shm_alloc` は予約済み物理ページプールから直接マップのベースアドレスと物理ハンドルを返す；ドライバはアラインメントと長さを検証し、`BareShmRegion` の破棄時に `shm_free` を介してクォータを返却する。デフォルトのアラインメントは 4 KiB（`BARE_SHM_ALIGN`）、`shm_create_aligned` は 16 KiB（`BARE_SHM_ALIGN_MAX`）までサポートする；`shm_from_raw` は `shm_adopt` を介して移転済みの領域を引き継ぎ、デフォルトでは `Unsupported` を返す。
 - `BareProcHook`（`proc`）：`spawn` が pid と標準ストリームパイプハンドルを返し、`signal` が `ProcSignal` を投递、`wait_exit` が `ProcExitStatus` を報告；`proc_wait_status` が終了状態照会を公開。
-- `BareConsoleHook`（`tty`）：`info` が `TtyInfo` を返し、`set_raw` が切替前の生状態を返す；`BareRawGuard` のデストラクタが該状態を正確に復元し、安全にネスト可能。板が `inject_tty_event` でキー、中断キー、ウィンドウサイズ変更を上報し、`tty_next_event` が待機タスクをウェイクアップ。
+- `BareConsoleHook`（`tty`）：`info` は `TtyInfo` を返し、`set_raw` は切り替え前の生の状態を返す；`BareRawGuard` は破棄時にその状態を正確に復元し、安全にネストできる。ボードは `inject_tty_event` でキー押下、中断キー、またはウィンドウサイズ変更を通知し、`tty_next_event` は待機中のタスクを起床させる；1回のイベント上限は `BARE_TTY_EVENT_MAX`、イベント型は `BareTtyEvent` / `BareTtyEventKind` である。
 - `BareSignalHook`（`signal`）：割り込みハンドラはアトミックビットマップのセットのみを行い、`take_pending` がループコア上でドレイン；ドライバが各シグナルをリクエストした監視にラッチしてタスクをウェイクアップし、重複シグナルは統合。`inject_signal`/`inject_signal_set` がループスレッドから直接投递可能。監視ハンドルも同様に所有権を検証し、外部ハンドルは `InvalidInput`。
 
 ## ディスクリプタ ABI

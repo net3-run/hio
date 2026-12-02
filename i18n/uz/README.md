@@ -38,7 +38,8 @@ Loyiha 32 ta workspace a'zosidan iborat: 30 ta asosiy crate shartnoma, poydeva, 
 5. Jadalash qatlami: `hio_exec` (yakkartaroq hodisa sikli va kechiktirilgan putil bloklash havuzi), `hio_sync` (stolda ichki nola heap ajratish sinxron primitivlari), `hio_mesh` (kechiktirilgan ajratishda yadro orqali kanal to'ri), `hio_chan` (bloklash va asinxron qulflisiz kanallar).
 6. Soha qatlami: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` va `hio_req`.
 7. Fasad qatlami: `hio_macro` (sof standart kutubxona, nol bog'liqlik protsedural makro) va yuqori darajadagi statik to'plam fasadi `hio` (paket nomi va kutubxona nomi ikkalasi ham `hio`; ichki sozlash va ulanish symbolalari `#[doc(hidden)]` orqali yashirilgan).
-8. Baholash to'plami: `hio_bench` (cross-runtime bazaviy baholash).
+8. Moslashuv qatlami: `hio_ctrl_c` (fasad ustidagi `Ctrl+C` polling latch, `hio`ning `signal` xususiyatiga bog'liq).
+9. Baholash to'plami: `hio_bench` (cross-runtime bazaviy baholash).
 
 ## Ishlatish va interfeyslar
 
