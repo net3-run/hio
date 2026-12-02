@@ -22,8 +22,8 @@ use hio_reactor::{
 };
 use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
-  EINTR, EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, EPOLLERR, EPOLLHUP, EPOLLIN,
-  EPOLLONESHOT, EPOLLRDHUP, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
+  EEXIST, EINTR, EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD, EPOLLERR, EPOLLHUP,
+  EPOLLIN, EPOLLONESHOT, EPOLLRDHUP, c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait,
 };
 
 use crate::{epoll::EpollDriver, net::EpollSock};
