@@ -42,12 +42,12 @@ Upper layers can write `get`, `post`, and `.await` just like common clients, whi
 
 hio_req covers 4 comparable scenarios with a geometric mean speedup of ×1.
 
-![hio_req geometric mean speedup vs. each competitor](https://x-0.kdns.fr/d0q-XTsdPKLED6CrAofpKpgi_5MVg6S-xw9AGm-t2xw)
+![hio_req geometric mean speedup vs. competitors](https://x-0.kdns.fr/5vUaXLKk_Ajv15ca3jHuHUtuCpZAo7ZdI2fQrjnOA58)
 
 | Competitor | # of Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | hyper | 4 | 1 |
-| reqwest | 4 | 1 |
+| reqwest | 3 | 1 |
 
 > Greater than 1 indicates that hio is faster.
 
@@ -402,10 +402,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 140,950.8 | hyper-mt | 118,008.5 | 0.8 |
-| req/http_concurrent_16 | hio-req | 17,213.6 | hyper-mt | 14,223.7 | 0.8 |
-| req/http_keepalive | hio-req | 67,423.4 | hyper-mt | 64,613.7 | 1 |
-| req/https_keepalive | hio-req | 78,307.3 | hyper-mt | 75,539.5 | 1 |
+| req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
+| req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
+| req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
 
 #### Linux x86_64 · 8 cores
 
@@ -424,10 +424,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 914,066.5 | hyper-mt | 864,742.8 | 0.9 |
-| req/http_concurrent_16 | hio-req | 42,009.8 | hyper-mt | 63,499.9 | 1.5 |
-| req/http_keepalive | hio-req | 813,007.5 | reqwest | 765,246 | 0.9 |
-| req/https_keepalive | hio-req | 627,213.2 | hyper-ct | 856,740.6 | 1.4 |
+| req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
+| req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
+| req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
+| req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
 
 #### Linux x86_64 · 4 cores
 
@@ -446,10 +446,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 106,138.8 | hyper-mt | 72,640.6 | 0.7 |
-| req/http_concurrent_16 | hio-req | 13,506.8 | hyper-mt | 9,990.4 | 0.7 |
-| req/http_keepalive | hio-req | 58,917.1 | hyper-mt | 58,137.7 | 1 |
-| req/https_keepalive | hio-req | 73,603.1 | hyper-mt | 61,778.8 | 0.8 |
+| req/http_body_64k | hio-req | 85,946.3 | hyper-mt | 74,748.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 13,901.3 | hyper-mt | 8,171.6 | 0.6 |
+| req/http_keepalive | hio-req | 54,837.8 | hyper-mt | 51,491.2 | 0.9 |
+| req/https_keepalive | hio-req | 67,190.5 | hyper-ct | 58,952.3 | 0.9 |
 
 ### Linux aarch64
 
@@ -459,10 +459,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 352,617 | hyper-mt | 347,263 | 1 |
-| req/http_concurrent_16 | hio-req | 21,891.6 | hyper-mt | 33,860 | 1.5 |
-| req/http_keepalive | hio-req | 190,036.6 | hyper-ct | 215,139.5 | 1.1 |
-| req/https_keepalive | hio-req | 322,847.4 | hyper-mt | 201,296.6 | 0.6 |
+| req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
+| req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
+| req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
+| req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
 
 #### Linux aarch64 · 1 core
 
@@ -470,10 +470,10 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competing produc
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 701,675.8 | hyper-ct | 425,121 | 0.6 |
-| req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
-| req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
-| req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
+| req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
+| req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
+| req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
+| req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
 
 ### macOS aarch64
 
@@ -494,10 +494,10 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competing produ
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 47,460.6 | hyper-ct | 40,033.9 | 0.8 |
-| req/http_concurrent_16 | hio-req | 11,884.9 | hyper-mt | 10,088.9 | 0.8 |
-| req/http_keepalive | hio-req | 23,965.3 | hyper-ct | 23,503.1 | 1 |
-| req/https_keepalive | hio-req | 25,722.1 | hyper-mt | 24,508 | 1 |
+| req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
+| req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
+| req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
+| req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
 
 ### Windows x86_64
 
@@ -507,10 +507,10 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 92,297.3 | hyper-ct | 120,488.2 | 1.3 |
-| req/http_concurrent_16 | hio-req | 60,861.8 | hyper-mt | 37,940.8 | 0.6 |
-| req/http_keepalive | hio-req | 76,440.2 | hyper-mt | 66,413.3 | 0.9 |
-| req/https_keepalive | hio-req | 84,858.7 | hyper-ct | 88,053.2 | 1 |
+| req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
+| req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
+| req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
+| req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
 
 ### Windows aarch64
 
@@ -520,9 +520,9 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 169,273.6 | 0.9 |
-| req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
-| req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
-| req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
+| req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
+| req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
+| req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
+| req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |
 
 

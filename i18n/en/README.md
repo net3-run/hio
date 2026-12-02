@@ -10,13 +10,13 @@ Native-compiled on 11 physical machines and benchmarked against `tokio`, `smol`,
 
 | Platform | Hosts | Geometric Mean Speedup |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.2 |
-| Linux aarch64 | 2 | 1.3 |
-| macOS aarch64 | 2 | 1.6 |
-| Windows x86_64 | 1 | 1.6 |
-| Windows aarch64 | 1 | 1.5 |
+| Linux x86_64 | 5 | 1.3 |
+| Linux aarch64 | 2 | 1.4 |
+| macOS aarch64 | 2 | 1.7 |
+| Windows x86_64 | 1 | 1.7 |
+| Windows aarch64 | 1 | 1.6 |
 
-Synchronization primitives (×6.6), DNS resolution (×4.5), timers (×3.7), signals (×3.1), and task spawning (×2.8) lead the pack; channels (×0.9), networking (×0.9), request clients (×0.8), and slot tables (×0.6) still lag behind, with open improvements tracked in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Category summaries, per-scenario comparisons, and per-machine breakdowns are available in the [benchmark report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synchronization primitives (×6.6), DNS resolution (×4.4), timers (×3.8), signals (×3), and task spawning (×2.6) lead; channels, networking, and request clients have reached parity with the baseline (×1); only the slot table (×0.7) still lags. Improvement items are tracked in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). See the [bench report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) for the category summary, per-scenario comparison, and per-machine breakdown.
 
 ## Core Features
 

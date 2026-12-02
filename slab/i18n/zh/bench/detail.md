@@ -86,12 +86,12 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
-| slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
-| slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
-| slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
-| slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
-| slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
+| slab/dense_insert_remove | hio-dense | 14.2 | slab | 15.1 | 1.1 |
+| slab/dense_lookup_hot | hio-dense | 10.6 | slab | 10.7 | 1 |
+| slab/gen_insert_remove | hio-gen | 17.9 | slab | 15 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 14.8 | slab | 10.8 | 0.7 |
+| slab/insert_remove | hio-slab | 49 | slotmap | 15 | 0.3 |
+| slab/lookup_hot | hio-slab | 24.6 | slab | 10.9 | 0.4 |
 
 ### macOS aarch64
 

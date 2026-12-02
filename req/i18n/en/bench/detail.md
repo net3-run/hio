@@ -50,10 +50,10 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competing pro
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 90,030.6 | hyper-mt | 73,811 | 0.8 |
-| req/http_concurrent_16 | hio-req | 13,263 | hyper-mt | 9,369.7 | 0.7 |
-| req/http_keepalive | hio-req | 55,565.7 | hyper-ct | 52,108.2 | 0.9 |
-| req/https_keepalive | hio-req | 66,428.2 | hyper-ct | 59,277 | 0.9 |
+| req/http_body_64k | hio-req | 85,946.3 | hyper-mt | 74,748.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 13,901.3 | hyper-mt | 8,171.6 | 0.6 |
+| req/http_keepalive | hio-req | 54,837.8 | hyper-mt | 51,491.2 | 0.9 |
+| req/https_keepalive | hio-req | 67,190.5 | hyper-ct | 58,952.3 | 0.9 |
 
 ### Linux aarch64
 
@@ -74,10 +74,10 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competing produc
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 701,675.8 | hyper-ct | 425,121 | 0.6 |
-| req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
-| req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
-| req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
+| req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
+| req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
+| req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
+| req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
 
 ### macOS aarch64
 
@@ -124,7 +124,7 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competing product
 
 | Scenario | hio fastest implementation | hio median latency | Best competing product | Competing product median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 169,273.6 | 0.9 |
-| req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
-| req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
-| req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
+| req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
+| req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
+| req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
+| req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |

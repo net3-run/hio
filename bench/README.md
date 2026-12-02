@@ -44,26 +44,26 @@ Every target host runs natively on real hardware; no heterogeneous emulators are
 
 ## Performance Evaluation
 
-Native compilation benchmarks on 11 physical hosts; see the detailed sections for the libraries and runtimes compared. The geometric mean speedup across all 103 comparable scenarios is ×1.3, summarized by category below; each scenario is counted only once to prevent categories with more scenarios from outweighing the others.
+Native-compiled benchmark on 11 physical hosts; the libraries and runtimes involved in the comparison are detailed in the breakdown section. The geometric mean speedup across all 103 comparable scenarios is ×1.4, summarized by category below; each scenario is counted once to prevent categories with more scenarios from dominating others.
 
 ### Geometric Mean Overview
 
 | Category | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| All | 103 | 1.3 |
+| All | 103 | 1.4 |
 | sync | 7 | 6.6 |
 | dns | 5 | 4.4 |
-| timer | 3 | 3.5 |
+| timer | 3 | 3.8 |
 | signal | 2 | 3 |
-| spawn | 7 | 2.7 |
+| spawn | 7 | 2.6 |
+| queue | 9 | 1.5 |
 | buf | 7 | 1.4 |
-| queue | 9 | 1.4 |
-| tls | 4 | 1.2 |
-| fs | 5 | 1 |
+| tls | 4 | 1.1 |
+| fs | 5 | 1.1 |
+| chan | 36 | 1 |
+| net | 8 | 1 |
 | req | 4 | 1 |
-| net | 8 | 0.9 |
-| chan | 36 | 0.8 |
-| slab | 6 | 0.6 |
+| slab | 6 | 0.7 |
 
 ### Platform Groups
 
@@ -71,94 +71,94 @@ Native compilation benchmarks on 11 physical hosts; see the detailed sections fo
 
 | Category | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| All | 103 | 1.1 |
+| All | 103 | 1.3 |
 | sync | 7 | 4.6 |
-| dns | 5 | 3.4 |
-| timer | 3 | 2.7 |
+| dns | 5 | 3.5 |
+| timer | 3 | 3 |
 | signal | 2 | 2.4 |
-| spawn | 7 | 1.9 |
+| spawn | 7 | 2.1 |
 | buf | 7 | 1.5 |
-| queue | 9 | 1.3 |
-| tls | 4 | 1.2 |
-| req | 4 | 1 |
-| fs | 5 | 0.9 |
-| net | 8 | 0.7 |
-| chan | 36 | 0.7 |
+| queue | 9 | 1.4 |
+| tls | 4 | 1.1 |
+| fs | 5 | 1 |
+| req | 4 | 0.9 |
+| chan | 36 | 0.9 |
+| net | 8 | 0.8 |
 | slab | 6 | 0.6 |
 
 #### Linux aarch64 (2 hosts)
 
 | Category | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| All | 99 | 1.3 |
-| timer | 3 | 6.6 |
+| All | 99 | 1.4 |
+| timer | 3 | 6.9 |
 | sync | 7 | 5.3 |
-| dns | 5 | 3.4 |
-| spawn | 5 | 2.7 |
+| dns | 5 | 3.1 |
 | signal | 1 | 2.7 |
-| buf | 7 | 1.6 |
+| spawn | 5 | 2.6 |
+| buf | 7 | 1.5 |
 | queue | 9 | 1.3 |
-| fs | 5 | 1.2 |
+| chan | 36 | 1.1 |
+| fs | 5 | 1.1 |
 | net | 7 | 1 |
-| tls | 4 | 1 |
 | req | 4 | 0.9 |
-| chan | 36 | 0.8 |
-| slab | 6 | 0.6 |
+| tls | 4 | 0.9 |
+| slab | 6 | 0.7 |
 
 #### macOS aarch64 (2 hosts)
 
 | Category | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| All | 103 | 1.6 |
-| sync | 7 | 22.6 |
-| dns | 5 | 6.1 |
-| signal | 2 | 5.4 |
-| timer | 3 | 3.3 |
-| spawn | 7 | 3.2 |
-| queue | 9 | 1.6 |
+| All | 103 | 1.7 |
+| sync | 7 | 23.1 |
+| signal | 2 | 6.1 |
+| dns | 5 | 6 |
+| timer | 3 | 3.4 |
+| spawn | 7 | 3.3 |
+| queue | 9 | 1.5 |
+| chan | 36 | 1.2 |
 | net | 8 | 1.1 |
-| chan | 36 | 1.1 |
 | buf | 7 | 1 |
+| fs | 5 | 1 |
+| req | 4 | 1 |
 | tls | 4 | 1 |
-| fs | 5 | 0.9 |
-| req | 4 | 0.9 |
 | slab | 6 | 0.6 |
 
 #### Windows x86_64 (1 host)
 
 | Category | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| All | 97 | 1.6 |
-| dns | 5 | 8.8 |
-| sync | 7 | 6.5 |
-| timer | 3 | 4 |
-| tls | 4 | 2.9 |
-| spawn | 5 | 2.8 |
+| All | 97 | 1.7 |
+| dns | 5 | 9 |
+| sync | 7 | 6.3 |
+| timer | 3 | 4.2 |
+| tls | 4 | 2.8 |
+| spawn | 5 | 2.5 |
 | queue | 9 | 1.9 |
 | buf | 7 | 1.6 |
-| chan | 36 | 1.1 |
+| chan | 36 | 1.2 |
+| net | 6 | 1.1 |
+| req | 4 | 1.1 |
 | fs | 5 | 1.1 |
-| req | 4 | 1 |
-| net | 6 | 1 |
-| slab | 6 | 0.7 |
+| slab | 6 | 0.8 |
 
 #### Windows aarch64 (1 host)
 
 | Category | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
-| All | 97 | 1.5 |
-| dns | 5 | 8 |
-| spawn | 5 | 7.3 |
-| sync | 7 | 5.1 |
+| All | 97 | 1.6 |
+| dns | 5 | 7 |
+| sync | 7 | 5.2 |
+| spawn | 5 | 5.1 |
 | timer | 3 | 3.8 |
+| queue | 9 | 1.6 |
 | buf | 7 | 1.5 |
-| queue | 9 | 1.4 |
 | fs | 5 | 1.3 |
-| req | 4 | 1.1 |
-| net | 6 | 1.1 |
-| chan | 36 | 1 |
+| net | 6 | 1.2 |
+| chan | 36 | 1.2 |
+| req | 4 | 1.2 |
 | tls | 4 | 1 |
-| slab | 6 | 0.6 |
+| slab | 6 | 0.7 |
 
 ### Scenario Summary
 
@@ -166,111 +166,111 @@ The table below lists the fastest hio implementation and the best competitor for
 
 | Scenario | Group | hio Implementation | Best Competitor | hio Median Latency | Competitor Median Latency | Speedup |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| dns/singleflight_64 | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 208,529.3 | 3,649,470.8 | 17.5 |
-| dns/codec_encode_query | buffered / t0 / p:legacy | hio | hickory | 46.1 | 726.5 | 15.8 |
-| sync/mutex_lock | buffered / t1 / p:legacy | hio | tokio-ct | 7.2 | 82.6 | 11.4 |
-| sync/rwlock_write | buffered / t1 / p:legacy | hio | tokio-ct | 6.9 | 78.1 | 11.4 |
-| timer/fire_batch_virtual | buffered / t1 / p:legacy | hio | tokio-ct | 67,764.5 | 762,271.8 | 11.2 |
-| sync/rwlock_read | buffered / t1 / p:legacy | hio | tokio-ct | 7.8 | 76.6 | 9.9 |
-| sync/sem_round | buffered / t1 / p:legacy | hio | tokio-ct | 10.6 | 80.5 | 7.6 |
-| sync/mpsc_pair | buffered / t1 / p:legacy | hio | tokio-ct | 22 | 143.4 | 6.5 |
-| queue/spsc_seg_round | buffered / t0 / p:legacy | hio-spsc-seg | crossbeam-seg | 6.9 | 42 | 6.1 |
-| dns/codec_decode_reply_a4 | buffered / t0 / p:legacy | hio | hickory | 173.3 | 978.7 | 5.6 |
-| spawn/blocking_batch64 | buffered / t1 / p:balanced interrupt | hio | tokio | 377,633.6 | 1,886,536.5 | 5 |
-| buf/split_view | buffered / t0 / p:legacy | hio-local | bytes | 5.5 | 23.1 | 4.2 |
-| queue/one_round | buffered / t0 / p:legacy | hio-one | crossbeam | 4.9 | 20.4 | 4.1 |
-| sync/notify_pingpong | buffered / t1 / p:legacy | hio | tokio-ct | 99.4 | 391.1 | 3.9 |
-| timer/arm_cancel | buffered / t1 / p:legacy | hio | compio/smol | 38.5 | 141 | 3.7 |
-| spawn/blocking_batch64 | buffered / t1 / p:legacy | hio | tokio | 125,710.8 | 447,007.6 | 3.6 |
-| spawn/done | buffered / t1 / p:legacy | hio | tokio-ct/monoio/compio/smol | 91.9 | 319.6 | 3.5 |
-| buf/clone_handle | buffered / t0 / p:legacy | hio-local | bytes | 6 | 19.7 | 3.3 |
-| signal/recv_one | buffered / t1 / p:legacy | hio | tokio | 1,307.1 | 3,916.9 | 3 |
-| signal/recv_one | buffered / t1 / p:balanced interrupt | hio | tokio | 2,675.5 | 7,855.5 | 2.9 |
-| queue/spsc_seg_xthread | buffered / t0 / p:legacy | hio-spsc-seg | crossbeam-seg | 1,092,672.5 | 3,121,459.7 | 2.9 |
-| chan/rt_oneshot | buffered / t1 / p:legacy | hio-chan | tokio/kanal | 212.5 | 518.6 | 2.4 |
-| spawn/yield_rt | buffered / t1 / p:legacy | hio | smol/compio | 34.1 | 76.6 | 2.2 |
-| sync/oneshot_rt | buffered / t1 / p:legacy | hio | tokio-ct | 50.2 | 108.1 | 2.2 |
-| spawn/blocking_round | buffered / t1 / p:balanced interrupt | hio | tokio | 24,317.9 | 51,207.4 | 2.1 |
-| spawn/many_batch | buffered / t1 / p:legacy | hio | monoio/compio/smol | 4,589.4 | 9,496.6 | 2.1 |
-| chan/rt_multiplex4 | buffered / t1 / p:legacy | hio-chan | kanal/tokio | 47.6 | 85.9 | 1.8 |
-| dns/local_udp_query | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 78,604.8 | 134,482.2 | 1.7 |
-| chan/spsc_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 17.6 | 29.4 | 1.7 |
-| spawn/blocking_round | buffered / t1 / p:legacy | hio | tokio | 13,432.1 | 21,322.5 | 1.6 |
-| chan/spsc_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/std/crossbeam | 41.6 | 64.6 | 1.6 |
-| net/tcp_echo_multi_64 | buffered / t1 / p:balanced interrupt | hio | tokio | 386,126.9 | 574,524.6 | 1.5 |
-| tls/pipe_64k | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 23,201,352.6 | 33,336,139.7 | 1.4 |
-| fs/writev_batch | buffered / t1 / p:balanced interrupt | hio | compio | 24,019.6 | 29,779.2 | 1.2 |
-| chan/wg10k | buffered / t0 / p:legacy | hio-chan-inline | crossfire-inline | 70,636.4 | 82,461.7 | 1.2 |
-| req/http_concurrent_16 | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 28,173.4 | 32,222.9 | 1.1 |
-| fs/rand_read_4k | buffered / t1 / p:balanced interrupt | hio | compio/tokio | 4,540.5 | 5,096.6 | 1.1 |
-| tls/handshake_full | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 965,703 | 1,082,276.8 | 1.1 |
-| tls/handshake_resume | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 932,725.2 | 1,037,992.3 | 1.1 |
-| queue/mpmc_seg_round | buffered / t0 / p:legacy | hio-mpmc-seg | crossbeam-seg | 38.2 | 42.3 | 1.1 |
-| tls/echo_4k | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 86,296.2 | 93,908.9 | 1.1 |
-| timer/timeout_ready | buffered / t1 / p:legacy | hio | compio/tokio-ct | 7 | 7.5 | 1.1 |
-| chan/select4_bias | buffered / t0 / p:legacy | hio-chan | crossfire | 116.3 | 124.8 | 1.1 |
-| chan/multiplex4 | buffered / t0 / p:legacy | hio-chan | crossfire | 38.8 | 41.5 | 1.1 |
-| net/udp_batch_64 | buffered / t1 / p:balanced interrupt | hio | smol/tokio | 909,964.2 | 959,632.3 | 1.1 |
-| queue/spsc_round_b1024 | buffered / t0 / p:legacy | hio-spsc | rtrb | 7.3 | 7.6 | 1 |
-| slab/dense_lookup_hot | buffered / t0 / p:legacy | hio-dense | slab | 1.6 | 1.6 | 1 |
-| chan/mpsc16_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossbeam/crossfire | 33.2 | 33.9 | 1 |
-| buf/alloc_free_64b | buffered / t0 / p:legacy | hio-local/hio-aligned | vec/bytes | 28.1 | 28.7 | 1 |
-| net/tcp_pipe_64k | buffered / t1 / p:balanced interrupt | hio | monoio/tokio/smol/compio | 30,944,940.3 | 31,550,231.7 | 1 |
-| buf/alloc_free_64k | buffered / t0 / p:legacy | hio-local/hio-aligned | bytes/vec | 274 | 277.5 | 1 |
-| buf/alloc_free_4k | buffered / t0 / p:legacy | hio-local/hio-aligned | bytes/vec | 63.9 | 63.6 | 1 |
-| buf/alloc_free_1m | buffered / t0 / p:legacy | hio-local/hio-aligned | bytes/vec | 372.1 | 370.1 | 1 |
-| queue/mpmc_round_b1024 | buffered / t0 / p:legacy | hio-mpmc | crossbeam | 19.8 | 19.7 | 1 |
-| chan/mpsc8_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 33.4 | 32.8 | 1 |
-| req/http_keepalive | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 84,642.2 | 82,322.1 | 1 |
-| net/uds_echo_64k | buffered / t1 / p:balanced interrupt | hio | monoio/smol/tokio | 18,004,438.4 | 17,499,639.4 | 1 |
-| chan/spsc_one | buffered / t0 / p:legacy | hio-chan | crossbeam/crossfire/kanal | 388 | 376.1 | 1 |
-| req/https_keepalive | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 98,609.9 | 94,408.3 | 1 |
-| fs/open_close | buffered / t1 / p:balanced interrupt | hio | compio/smol/tokio | 9,125.9 | 8,708.3 | 1 |
-| chan/rt_mpmc4_b100 | buffered / t1 / p:legacy | hio-chan | kanal | 57.6 | 54.9 | 1 |
-| fs/seq_read_1m | buffered / t1 / p:balanced interrupt | hio | compio/tokio | 15,718,701.8 | 14,824,444.2 | 0.9 |
-| queue/mpmc_seg_xthread4 | buffered / t0 / p:legacy | hio-mpmc-seg | crossbeam-seg | 3,504,060.3 | 3,279,802 | 0.9 |
-| buf/fill | buffered / t0 / p:legacy | hio-local | vec/bytes | 74.3 | 68.5 | 0.9 |
-| chan/mpsc4_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 31.2 | 28.4 | 0.9 |
-| chan/mpsc2_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 33.8 | 29.7 | 0.9 |
-| req/http_body_64k | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 165,896.7 | 145,639.3 | 0.9 |
-| chan/select4_rr | buffered / t0 / p:legacy | hio-chan | crossfire | 155 | 133.7 | 0.9 |
-| chan/mpmc16_unbounded | buffered / t0 / p:legacy | hio-chan | crossbeam/kanal/crossfire/flume | 51.9 | 44.5 | 0.9 |
-| chan/oneshot_rt | buffered / t1 / p:legacy | hio-chan | crossfire/kanal/tokio | 577.8 | 495.1 | 0.9 |
-| net/tcp_conn_rate | buffered / t1 / p:balanced interrupt | hio | compio/tokio | 180,302.8 | 154,103.2 | 0.9 |
-| chan/rt_mpsc4_b100 | buffered / t1 / p:legacy | hio-chan | kanal/crossfire | 56.9 | 47.4 | 0.8 |
-| chan/rt_select4_rr | buffered / t1 / p:legacy | hio-chan | kanal/tokio | 101.4 | 84.1 | 0.8 |
-| chan/mpsc1_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam/std | 35.1 | 28.9 | 0.8 |
-| chan/select4_rand | buffered / t0 / p:legacy | hio-chan | crossfire | 161.1 | 130.7 | 0.8 |
-| fs/seq_write_1m | buffered / t1 / p:balanced interrupt | hio | smol/compio/tokio | 53,246,012.8 | 43,034,636.1 | 0.8 |
-| chan/mpmc2_b100 | buffered / t0 / p:legacy | hio-chan | crossbeam/crossfire/kanal | 91.7 | 73.8 | 0.8 |
-| slab/dense_insert_remove | buffered / t0 / p:legacy | hio-dense | slab | 4.3 | 3.4 | 0.8 |
-| slab/gen_lookup_hot | buffered / t0 / p:legacy | hio-gen | slotmap/slab | 2.1 | 1.6 | 0.8 |
-| chan/mpmc4_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 125.2 | 95.8 | 0.8 |
-| chan/rt_spsc_b100 | buffered / t1 / p:legacy | hio-chan | crossfire | 48.2 | 35.3 | 0.7 |
-| chan/mpmc8_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossbeam/crossfire/flume | 51.6 | 36.8 | 0.7 |
-| chan/rt_spsc_park | buffered / t1 / p:legacy | hio-chan | kanal | 280.9 | 194.6 | 0.7 |
-| net/udp_pingpong | buffered / t1 / p:balanced interrupt | hio | monoio/compio/smol/tokio | 35,614.3 | 23,135.5 | 0.6 |
-| chan/mpmc8_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam | 150.9 | 97.6 | 0.6 |
-| net/tcp_proxy_4k | buffered / t1 / p:balanced interrupt | hio | compio/tokio/monoio | 89,284 | 57,717.1 | 0.6 |
-| net/tcp_echo_64b | buffered / t1 / p:balanced interrupt | hio | monoio/tokio/compio/smol | 39,010.2 | 25,149.2 | 0.6 |
-| chan/async_spsc_b100 | buffered / t1 / p:legacy | hio-chan | crossfire | 54.3 | 34.8 | 0.6 |
-| chan/mpmc2_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam/flume | 49 | 31.2 | 0.6 |
-| dns/cache_hit | buffered / t1 / p:balanced interrupt | hio | tokio-table | 27.6 | 17.6 | 0.6 |
-| chan/rt_mpsc4_park | buffered / t1 / p:legacy | hio-chan | kanal | 349.4 | 220.7 | 0.6 |
-| chan/mpsc4_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 202.6 | 121.8 | 0.6 |
-| chan/mpmc4_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam/flume | 53.1 | 31.4 | 0.6 |
-| chan/mpsc8_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 300 | 176.1 | 0.6 |
-| queue/spsc_xthread_b1024 | buffered / t0 / p:legacy | hio-spsc | rtrb/crossbeam | 1,374,642.8 | 754,066.8 | 0.5 |
-| queue/mpmc_xthread4_b1024 | buffered / t0 / p:legacy | hio-mpmc | crossbeam | 6,286,830.3 | 3,401,037.2 | 0.5 |
-| slab/gen_insert_remove | buffered / t0 / p:legacy | hio-gen | slotmap/slab | 6.2 | 3.3 | 0.5 |
-| slab/lookup_hot | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 3.2 | 1.6 | 0.5 |
-| chan/mpsc2_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 179.7 | 84.9 | 0.5 |
-| chan/mpsc1_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/std/kanal | 148.6 | 68.5 | 0.5 |
-| chan/mpsc16_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 530.9 | 191.5 | 0.4 |
-| chan/mpmc16_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/kanal/crossbeam/flume | 357.4 | 114.3 | 0.3 |
-| slab/insert_remove | buffered / t0 / p:legacy | hio-slab | slab/slotmap | 12.1 | 3.4 | 0.3 |
+| dns/singleflight_64 | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 210,627.6 | 3,511,690.6 | 16.7 |
+| dns/codec_encode_query | buffered / t0 / p:legacy | hio | hickory | 46.1 | 697.8 | 15.1 |
+| timer/fire_batch_virtual | buffered / t1 / p:legacy | hio | tokio-ct | 61,420.4 | 754,298.7 | 12.3 |
+| sync/mutex_lock | buffered / t1 / p:legacy | hio | tokio-ct | 7.2 | 82.3 | 11.4 |
+| sync/rwlock_write | buffered / t1 / p:legacy | hio | tokio-ct | 6.9 | 78.4 | 11.3 |
+| sync/rwlock_read | buffered / t1 / p:legacy | hio | tokio-ct | 7.9 | 77.4 | 9.8 |
+| sync/sem_round | buffered / t1 / p:legacy | hio | tokio-ct | 10.7 | 82.4 | 7.7 |
+| sync/mpsc_pair | buffered / t1 / p:legacy | hio | tokio-ct | 22.9 | 143.1 | 6.2 |
+| queue/spsc_seg_round | buffered / t0 / p:legacy | hio-spsc-seg | crossbeam-seg | 7 | 42.7 | 6.1 |
+| dns/codec_decode_reply_a4 | buffered / t0 / p:legacy | hio | hickory | 175.6 | 980 | 5.6 |
+| queue/one_round | buffered / t0 / p:legacy | hio-one | crossbeam | 5 | 20.5 | 4.1 |
+| buf/split_view | buffered / t0 / p:legacy | hio-local | bytes | 5.5 | 22.1 | 4 |
+| sync/notify_pingpong | buffered / t1 / p:legacy | hio | tokio-ct | 100.1 | 392.2 | 3.9 |
+| timer/arm_cancel | buffered / t1 / p:legacy | hio | compio/smol | 38.2 | 143.2 | 3.7 |
+| spawn/blocking_batch64 | buffered / t1 / p:legacy | hio | tokio | 126,064.4 | 463,424 | 3.7 |
+| spawn/done | buffered / t1 / p:legacy | hio | tokio-ct/monoio/compio/smol | 90.3 | 325.7 | 3.6 |
+| spawn/blocking_batch64 | buffered / t1 / p:balanced interrupt | hio | tokio | 327,919.9 | 1,149,358.4 | 3.5 |
+| buf/clone_handle | buffered / t0 / p:legacy | hio-local | bytes | 5.9 | 20.2 | 3.4 |
+| signal/recv_one | buffered / t1 / p:legacy | hio | tokio | 1,194.4 | 3,766.2 | 3.2 |
+| queue/spsc_seg_xthread | buffered / t0 / p:legacy | hio-spsc-seg | crossbeam-seg | 952,281.9 | 2,972,176.9 | 3.1 |
+| signal/recv_one | buffered / t1 / p:balanced interrupt | hio | tokio | 2,459.8 | 7,222.3 | 2.9 |
+| chan/rt_oneshot | buffered / t1 / p:legacy | hio-chan | tokio | 185.1 | 514.9 | 2.8 |
+| spawn/yield_rt | buffered / t1 / p:legacy | hio | smol/compio | 33.3 | 77.1 | 2.3 |
+| sync/oneshot_rt | buffered / t1 / p:legacy | hio | tokio-ct | 45.9 | 104.3 | 2.3 |
+| spawn/many_batch | buffered / t1 / p:legacy | hio | monoio/compio/smol | 4,229.8 | 9,433.8 | 2.2 |
+| chan/rt_multiplex4 | buffered / t1 / p:legacy | hio-chan | kanal/tokio | 38.9 | 79.8 | 2.1 |
+| spawn/blocking_round | buffered / t1 / p:balanced interrupt | hio | tokio | 24,470.2 | 48,492.6 | 2 |
+| chan/spsc_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 16.6 | 28.5 | 1.7 |
+| dns/local_udp_query | buffered / t1 / p:balanced interrupt | hio | tokio-udp | 77,906.5 | 130,889.2 | 1.7 |
+| net/tcp_echo_multi_64 | buffered / t1 / p:balanced interrupt | hio | tokio | 341,455.7 | 544,495.2 | 1.6 |
+| spawn/blocking_round | buffered / t1 / p:legacy | hio | tokio | 11,407.3 | 17,928.3 | 1.6 |
+| chan/mpsc16_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossbeam/crossfire | 23.4 | 33.5 | 1.4 |
+| chan/rt_mpsc4_b100 | buffered / t1 / p:legacy | hio-chan | kanal/crossfire | 36.3 | 45.1 | 1.2 |
+| chan/mpsc4_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 23 | 28.4 | 1.2 |
+| net/udp_batch_64 | buffered / t1 / p:balanced interrupt | hio | monoio/tokio/smol/compio | 790,195.4 | 971,155.9 | 1.2 |
+| chan/mpsc8_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 26.1 | 32.1 | 1.2 |
+| chan/rt_spsc_b100 | buffered / t1 / p:legacy | hio-chan | crossfire | 28.5 | 34.7 | 1.2 |
+| fs/writev_batch | buffered / t1 / p:balanced interrupt | hio | compio | 24,347.4 | 29,563.7 | 1.2 |
+| chan/mpmc16_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossbeam/flume | 34.1 | 41.2 | 1.2 |
+| tls/handshake_resume | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 880,695.1 | 1,059,626.7 | 1.2 |
+| chan/wg10k | buffered / t0 / p:legacy | hio-chan-inline | crossfire-inline | 70,254 | 83,000.3 | 1.2 |
+| chan/rt_mpmc4_b100 | buffered / t1 / p:legacy | hio-chan | kanal | 43.6 | 51.5 | 1.2 |
+| timer/timeout_ready | buffered / t1 / p:legacy | hio | compio/tokio-ct | 6.4 | 7.6 | 1.2 |
+| queue/spsc_round_b1024 | buffered / t0 / p:legacy | hio-spsc | rtrb | 6.7 | 7.7 | 1.2 |
+| net/uds_echo_64k | buffered / t1 / p:balanced interrupt | hio | monoio/smol/tokio | 14,785,871.4 | 17,031,172 | 1.2 |
+| chan/mpsc2_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 25.9 | 29.4 | 1.1 |
+| fs/rand_read_4k | buffered / t1 / p:balanced interrupt | hio | compio/tokio | 4,439.9 | 5,009.8 | 1.1 |
+| fs/open_close | buffered / t1 / p:balanced interrupt | hio | compio/smol/tokio | 8,086.2 | 8,997.1 | 1.1 |
+| queue/mpmc_seg_round | buffered / t0 / p:legacy | hio-mpmc-seg | crossbeam-seg | 38 | 42.1 | 1.1 |
+| chan/select4_bias | buffered / t0 / p:legacy | hio-chan | crossfire | 106.9 | 117.8 | 1.1 |
+| tls/pipe_64k | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 23,520,197.9 | 25,752,296.3 | 1.1 |
+| tls/handshake_full | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 1,037,185.9 | 1,115,648.5 | 1.1 |
+| queue/mpmc_seg_xthread4 | buffered / t0 / p:legacy | hio-mpmc-seg | crossbeam-seg | 3,078,827.7 | 3,311,215.5 | 1.1 |
+| req/http_concurrent_16 | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 28,299.6 | 30,429.8 | 1.1 |
+| chan/async_spsc_b100 | buffered / t1 / p:legacy | hio-chan | crossfire | 32.4 | 34.5 | 1.1 |
+| chan/rt_select4_rr | buffered / t1 / p:legacy | hio-chan | kanal/tokio | 76.1 | 80.3 | 1.1 |
+| tls/echo_4k | buffered / t1 / p:balanced interrupt | hio | tokio-rustls | 86,775.5 | 90,565.8 | 1 |
+| slab/dense_lookup_hot | buffered / t0 / p:legacy | hio-dense | slab | 1.7 | 1.7 | 1 |
+| net/tcp_pipe_64k | buffered / t1 / p:balanced interrupt | hio | compio/monoio/smol/tokio | 31,074,661.4 | 31,404,735.6 | 1 |
+| chan/mpmc8_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossbeam/flume | 36.9 | 36.9 | 1 |
+| buf/alloc_free_64k | buffered / t0 / p:legacy | hio-local/hio-aligned | bytes/vec | 175.9 | 173.5 | 1 |
+| queue/mpmc_round_b1024 | buffered / t0 / p:legacy | hio-mpmc | crossbeam | 20.1 | 19.8 | 1 |
+| req/http_keepalive | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct | 80,166.4 | 78,857.3 | 1 |
+| buf/alloc_free_1m | buffered / t0 / p:legacy | hio-local | bytes/vec | 207.8 | 203.2 | 1 |
+| req/http_body_64k | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 137,617.1 | 132,840 | 1 |
+| buf/alloc_free_4k | buffered / t0 / p:legacy | hio-local | bytes/vec | 65.8 | 63.3 | 1 |
+| chan/spsc_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/std/crossbeam | 60.4 | 57.7 | 1 |
+| chan/mpsc2_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 91.6 | 86.8 | 0.9 |
+| chan/oneshot_rt | buffered / t1 / p:legacy | hio-chan | crossfire/tokio | 518.7 | 490.7 | 0.9 |
+| buf/fill | buffered / t0 / p:legacy | hio-local | vec/bytes | 72.1 | 68.2 | 0.9 |
+| fs/seq_read_1m | buffered / t1 / p:balanced interrupt | hio | compio/tokio | 15,142,626 | 14,267,070 | 0.9 |
+| buf/alloc_free_64b | buffered / t0 / p:legacy | hio-local/hio-aligned | vec/bytes | 26.7 | 25.1 | 0.9 |
+| chan/mpmc4_b100 | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 102.9 | 96.4 | 0.9 |
+| chan/mpsc4_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 129.7 | 121.3 | 0.9 |
+| chan/multiplex4 | buffered / t0 / p:legacy | hio-chan | crossfire | 40.8 | 38.2 | 0.9 |
+| fs/seq_write_1m | buffered / t1 / p:balanced interrupt | hio | smol/compio/tokio | 45,291,115.9 | 42,108,485.3 | 0.9 |
+| net/tcp_conn_rate | buffered / t1 / p:balanced interrupt | hio | compio/tokio/monoio | 166,337.5 | 148,631.9 | 0.9 |
+| req/https_keepalive | buffered / t1 / p:balanced interrupt | hio-req | hyper-ct/reqwest | 99,913.9 | 88,853.5 | 0.9 |
+| chan/mpsc1_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam | 33.5 | 29.4 | 0.9 |
+| chan/mpsc8_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 195.7 | 170.6 | 0.9 |
+| chan/spsc_one | buffered / t0 / p:legacy | hio-chan | crossbeam/kanal/crossfire | 385.3 | 331 | 0.9 |
+| chan/mpmc8_b100 | buffered / t0 / p:legacy | hio-chan | crossbeam/crossfire/kanal | 113.6 | 96.7 | 0.9 |
+| slab/gen_lookup_hot | buffered / t0 / p:legacy | hio-gen | slotmap/slab | 1.9 | 1.6 | 0.8 |
+| slab/dense_insert_remove | buffered / t0 / p:legacy | hio-dense | slab | 4.3 | 3.5 | 0.8 |
+| chan/rt_spsc_park | buffered / t1 / p:legacy | hio-chan | kanal | 209.4 | 166.9 | 0.8 |
+| chan/mpmc16_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/kanal/crossbeam/flume | 149.1 | 117.3 | 0.8 |
+| chan/mpmc4_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/crossbeam/flume | 40.7 | 31.8 | 0.8 |
+| net/udp_pingpong | buffered / t1 / p:balanced interrupt | hio | monoio/compio/tokio/smol | 29,268.9 | 22,886.4 | 0.8 |
+| chan/select4_rand | buffered / t0 / p:legacy | hio-chan | crossfire | 175.1 | 135.7 | 0.8 |
+| chan/mpmc2_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/kanal/crossbeam | 88.1 | 67.6 | 0.8 |
+| net/tcp_echo_64b | buffered / t1 / p:balanced interrupt | hio | compio/tokio/smol/monoio | 33,391.7 | 24,768.9 | 0.7 |
+| net/tcp_proxy_4k | buffered / t1 / p:balanced interrupt | hio | monoio/tokio/compio | 77,531.6 | 57,161.8 | 0.7 |
+| chan/mpsc16_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/kanal | 269.1 | 193.1 | 0.7 |
+| dns/cache_hit | buffered / t1 / p:balanced interrupt | hio | tokio-table | 25.4 | 17.7 | 0.7 |
+| chan/rt_mpsc4_park | buffered / t1 / p:legacy | hio-chan | kanal | 280.5 | 187.4 | 0.7 |
+| chan/mpsc1_b100 | buffered / t0 / p:legacy | hio-chan | crossfire/crossbeam/std | 88.3 | 58.9 | 0.7 |
+| slab/gen_insert_remove | buffered / t0 / p:legacy | hio-gen | slotmap/slab | 5 | 3.3 | 0.7 |
+| chan/select4_rr | buffered / t0 / p:legacy | hio-chan | crossfire | 169.2 | 112 | 0.7 |
+| chan/mpmc2_unbounded | buffered / t0 / p:legacy | hio-chan | kanal/crossfire/flume/crossbeam | 47.4 | 29.5 | 0.6 |
+| queue/spsc_xthread_b1024 | buffered / t0 / p:legacy | hio-spsc | rtrb/crossbeam | 1,387,951.8 | 771,398.8 | 0.6 |
+| queue/mpmc_xthread4_b1024 | buffered / t0 / p:legacy | hio-mpmc | crossbeam | 6,191,734 | 3,381,403.5 | 0.5 |
+| slab/lookup_hot | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 3 | 1.6 | 0.5 |
+| slab/insert_remove | buffered / t0 / p:legacy | hio-slab | slotmap/slab | 10.9 | 3.4 | 0.3 |
 
-![hio's geometric mean speedup relative to the best competitor](https://x-0.kdns.fr/NaFFNfwPlp65d1zMgihO_3XxlpNAkNDt9rpaPrl3_Yw)
+![Geometric mean speedup of hio over the best competing product](https://x-0.kdns.fr/PT00APp9pkAUn1tulSAQaOCgYPEaKm3ZWVxUd6uJG0s)
 
 
 Data were collected on each host by `./bench/bench.js` with native compilation, and the median of the samples was used; if the samples' absolute deviation exceeded 10% of the median, or P95 exceeded 1.5× the median, the test was rerun, the set with lower dispersion was selected, and the number of reruns was recorded. Complete raw data for skipped and all other rows are retained in `bench/bench/data/*.json` and are not included in any averages.
@@ -317,7 +317,7 @@ NAPI is disabled by default; an explicit profile only applies to comparison rows
   - Blocking matrix: capacity 1, bounded 100, and unbounded, covering `spsc`, `mpsc` (1/2/4/8/16 producers), and `mpmc` (2/4/8/16 symmetric fan-out), plus `select` (round-robin/random/biased), weighted multiplexing (`multiplex`), wait group, and asynchronous `oneshot`.
   - Competitors: `std`, `crossbeam-channel`, `flume`, `crossfire`, `kanal`, and `async-channel`; `hio_chan` is integrated for all. For blocking batches, producers/consumers are resident in process-level worker pools and only submit tasks within a batch.
   - Asynchronous matrix `chan/rt_*`: `rt_spsc_b100`, `rt_mpsc4_b100`, `rt_mpmc4_b100`, `rt_select4_rr`, `rt_select4_typed_rr`, `rt_multiplex4`, `rt_oneshot`, `rt_spsc_local_b100`, and `rt_mpsc4_local_b100`, as well as the capacity-1 parking rows `rt_spsc_park` and `rt_mpsc4_park`, and the forced-asymmetric comparison rows `rt_spsc_park_asym` and `rt_mpsc4_park_asym` (implementation name `hio-chan-asym`), plus the forced-SC comparison rows for throughput `rt_spsc_b100_sc` and `rt_mpsc4_b100_sc` (implementation name `hio-chan-sc`).
-  - Side-selection rules: at capacity 1, `bounded_async` defaults to symmetric SC; the `_asym` control in parked rows forces the opposite side. `./tool/benchGuard.js` sets regression gates from the median ratio of two groups. `rt_select4_typed_rr` and `rt_select4_rr` share the same protocol and parameters, differing only in swapping the selector to `TypedSelect` (a same-type shell of `Select`) to confirm the type shell adds no extra overhead. `rt_*_local_b100` uses `!Send` local endpoints and registers only on a single-threaded `HioCore`.
+  - Edge-selection rules: when capacity `<= 256`, `bounded_async` defaults to symmetric SC; the `_asym` counterpart on the stall row forces the opposite side. `./tool/benchGuard.js` sets a regression gate using the median ratio of two groups. `rt_select4_typed_rr` and `rt_select4_rr` share the same protocol and parameters, differing only in that the selector is swapped for `TypedSelect` (a same-shape type shell of `Select`) to confirm the type shell introduces no extra overhead; `rt_*_local_b100` uses `!Send` local endpoints, registered only on a single-threaded `HioCore`.
   - Competitor conventions: `hio_chan` async endpoints run on `hio_exec`, `select` uses `SelectMode::Rr`, `multiplex` uses `Multiplex` over four independent rings, and `oneshot` uses the native implementation; for `tokio`, spsc/mpsc use `tokio::sync::mpsc`, `rt_select4_rr` and `rt_multiplex4` are `tokio::select!` over four independent channels with rotating starting points (cancel-safe.? and no message loss), `rt_oneshot` uses `tokio::sync::oneshot`, and `rt_mpmc4_b100` is skipped because the mpsc receiver is not cloneable; `async-channel`, `kanal`, and `crossfire` have no native four-way asynchronous select/multiplex, so their corresponding rows use a fair `select` that genuinely parks, `rt_oneshot` uses a separate send task to drive the receiver into a parked state, and the oneshot for `async-channel`/`kanal` uses `bounded(1)` to emulate a single handoff.
 - `net`: loopback TCP, UDP, and Unix-domain scenarios.
   - Scenarios: 64B echo, 64-connection concurrent echo, 4KiB L4 proxy, 64KiB pipe stream, connection establishment rate, UDP ping-pong, 64-packet UDP batch, `net/udp_managed_64` (comparison of managed pooled receive versus classic caller-buffered receive on the same loopback server), Unix-domain echo, and four-core echo mesh.
@@ -354,16 +354,18 @@ The benchmark binary uses the `bench` compilation profile: Cargo forces `panic =
 
 The report file specified by `--out` is rewritten after each completed case; if a single case hangs, completed cases remain in the file and can be merged with results from category-specific reruns; only a normal exit means the full round is complete, and the collector still determines whether results are usable based on the exit code and registry fingerprint.
 
-One-click benchmarking and documentation rendering (the host list is the exported array in `~/.config/action/bench.js`):
+One-click benchmarking and document rendering (the host list lives in the exported array in `~/.config/action/bench.js`; a single `--local` run does not require this config):
 
 ```sh
-./bench/bench/bench.js                 # all hosts
-./bench/bench/bench.js --local         # local only
-./bench/bench/bench.js --host n1,sea   # specified hosts
-./bench/bench/bench.js --render --offline
+./bench/bench/bench.js                        # All hosts
+./bench/bench/bench.js --local                # Update local host only (defaults to hostname)
+./bench/bench/bench.js --local c1             # Update only the local cache named c1 (or --local --name c1)
+./bench/bench/bench.js --host n1,sea          # Rerun only the specified hosts and merge existing caches from others
+./bench/bench/bench.js --local c1 --offline   # --offline works with any mode; skips S3 upload and keeps existing SVG links
+./bench/bench/bench.js --render --offline     # Re-render charts and docs from cache only
 ```
 
-Each host runs independently: a failure on one host does not affect the others, and failed hosts will not appear in the report with stale results; the script lists the failure reasons after rendering completes and exits with a non-zero code.
+Each host runs independently: a failure on one host does not affect the others, and a failed host will not overwrite the current report with stale results. Partial updates (`--local` / `--host`) preserve existing caches for other hosts by default and merge them into the summary after rendering completes. Linux hosts use the native `glibc` (`unknown-linux-gnu`) toolchain for building and running benchmarks by default, to avoid the `musl` allocator affecting throughput data. If any host fails, the script lists the failure reasons after rendering and exits with a non-zero code.
 
 ## Process-level Evidence
 
@@ -402,7 +404,7 @@ In the cross-core blocking channel scenario, thread scheduling is in the hands o
 
 ## Performance Benchmark Details
 
-![Geometric mean speedup across all platforms and hosts](https://x-0.kdns.fr/3OMdM-Tagrvp301kNB99WImW15OJIeF5Lbi-JXE4naM)
+![Geometric mean speedup for each host on each platform](https://x-0.kdns.fr/IA4zgs37PWVhVIEg2VjXbHdes4V7QrQuJzKYpMwWQ3k)
 
 
 Each scenario lists only the fastest hio implementation and the top competitor; full data is in `bench/bench/data/*.json`.
@@ -415,128 +417,128 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 63 | bytes | 62.3 | 1 |
-| buf/alloc_free_4k | hio-local | 75.6 | bytes | 72.2 | 1 |
-| buf/alloc_free_64b | hio-local | 9.4 | vec | 10.3 | 1.1 |
-| buf/alloc_free_64k | hio-local | 63 | bytes | 62.4 | 1 |
-| buf/clone_handle | hio-local | 5.1 | bytes | 28.5 | 5.5 |
-| buf/fill | hio-local | 44.9 | vec | 41.6 | 0.9 |
-| buf/pool_1m | hio-pool | 2.9 | - | - | - |
-| buf/pool_4k | hio-pool | 35.6 | - | - | - |
-| buf/pool_64b | hio-pool | 35.8 | - | - | - |
-| buf/pool_64k | hio-pool | 36.1 | - | - | - |
-| buf/split_view | hio-local | 4.2 | bytes | 30.6 | 7.2 |
-| chan/async_spsc_b100 | hio-chan | 55.2 | crossfire | 37.6 | 0.7 |
-| chan/mpmc16_b100 | hio-chan | 264.1 | crossfire | 273.6 | 1 |
-| chan/mpmc16_unbounded | hio-chan | 65.7 | crossbeam | 94.4 | 1.4 |
-| chan/mpmc2_b100 | hio-chan | 157.1 | crossbeam | 233.7 | 1.5 |
-| chan/mpmc2_unbounded | hio-chan | 106.7 | kanal | 32.3 | 0.3 |
-| chan/mpmc4_b100 | hio-chan | 251.3 | crossfire | 304.2 | 1.2 |
-| chan/mpmc4_unbounded | hio-chan | 86.7 | kanal | 32.3 | 0.4 |
-| chan/mpmc8_b100 | hio-chan | 270.9 | crossfire | 292.1 | 1.1 |
-| chan/mpmc8_unbounded | hio-chan | 68.2 | kanal | 39.7 | 0.6 |
-| chan/mpsc1_b100 | hio-chan | 280.1 | crossfire | 75.9 | 0.3 |
-| chan/mpsc1_unbounded | hio-chan | 55.9 | kanal | 32.9 | 0.6 |
-| chan/mpsc16_b100 | hio-chan | 348.1 | crossfire | 199.5 | 0.6 |
-| chan/mpsc16_unbounded | hio-chan | 17.3 | kanal | 33.6 | 1.9 |
-| chan/mpsc2_b100 | hio-chan | 305.3 | crossfire | 140 | 0.5 |
-| chan/mpsc2_unbounded | hio-chan | 12.8 | kanal | 33.3 | 2.6 |
-| chan/mpsc4_b100 | hio-chan | 287.1 | crossfire | 177.2 | 0.6 |
-| chan/mpsc4_unbounded | hio-chan | 13.1 | kanal | 33.5 | 2.6 |
-| chan/mpsc8_b100 | hio-chan | 326.9 | crossfire | 183 | 0.6 |
-| chan/mpsc8_unbounded | hio-chan | 14.9 | kanal | 36.3 | 2.4 |
-| chan/multiplex4 | hio-chan | 37.3 | crossfire | 53.1 | 1.4 |
-| chan/oneshot_rt | hio-chan | 373.3 | crossfire | 347.6 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 60.9 | kanal | 51.5 | 0.8 |
-| chan/rt_mpsc4_b100 | hio-chan | 62.4 | kanal | 48.7 | 0.8 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 51.8 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 36.3 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 226.3 | kanal | 140.2 | 0.6 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 2,030.2 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 43.7 | kanal | 61.4 | 1.4 |
-| chan/rt_oneshot | hio-chan | 165.8 | tokio | 358.8 | 2.2 |
-| chan/rt_select4_rr | hio-chan | 118.3 | kanal | 61.6 | 0.5 |
-| chan/rt_select4_typed_rr | hio-chan | 114.9 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 53 | crossfire | 39.9 | 0.8 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 40.1 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 29.9 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 180.3 | kanal | 124.6 | 0.7 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 2,033.9 | - | - | - |
-| chan/select4_bias | hio-chan | 121.8 | crossfire | 84.5 | 0.7 |
-| chan/select4_rand | hio-chan | 168.9 | crossfire | 111.8 | 0.7 |
-| chan/select4_rr | hio-chan | 175.6 | crossfire | 93.3 | 0.5 |
-| chan/spsc_b100 | hio-chan | 34.7 | crossfire | 95 | 2.7 |
-| chan/spsc_one | hio-chan | 347.2 | crossbeam | 747.7 | 2.2 |
-| chan/spsc_unbounded | hio-chan | 13.1 | kanal | 33.3 | 2.5 |
-| chan/wg10k | hio-chan-inline | 94,000.2 | crossfire-inline | 135,719.9 | 1.4 |
-| dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
-| dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
-| dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
-| dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
-| dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
-| fs/direct_rand_4k | hio | 713,197.3 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 4,773,606.9 | - | - | - |
-| fs/direct_rand_write_4k | hio | 658,205.6 | - | - | - |
-| fs/open_close | hio | 2,686.6 | std | 2,463.8 | 0.9 |
-| fs/rand_read_4k | hio | 1,670.8 | std | 1,973.1 | 1.2 |
-| fs/seq_read_1m | hio | 12,429,523 | std | 10,497,401 | 0.8 |
-| fs/seq_write_1m | hio | 286,739,607 | std | 35,669,677 | 0.1 |
-| fs/writev_batch | hio | 59,285.2 | std | 4,864.7 | 0.1 |
-| mock/chaos_echo_4k | - | - | mock | 7,903.4 | - |
-| mock/tcp_echo_4k | - | - | mock | 7,025.4 | - |
-| mock/wake_storm | - | - | mock | 20.6 | - |
-| net/tcp_conn_rate | hio | 79,462.3 | compio | 77,606 | 1 |
-| net/tcp_echo_64b | hio-throughput | 13,790.2 | monoio | 13,165.3 | 1 |
-| net/tcp_echo_mesh | hio | 47,233 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 874,536.4 | std | 460,791.8 | 0.5 |
-| net/tcp_pipe_64k | hio | 19,837,318 | monoio | 20,352,441 | 1 |
-| net/tcp_proxy_4k | hio | 31,790.7 | compio | 32,086.8 | 1 |
-| net/udp_batch_64 | hio | 493,163.3 | std | 615,661.2 | 1.2 |
-| net/udp_managed_64 | hio-managed | 383,021 | - | - | - |
-| net/udp_pingpong | hio | 12,178.5 | monoio | 11,847 | 1 |
-| net/uds_echo_64k | hio | 16,408,104 | monoio | 13,048,922 | 0.8 |
-| queue/mpmc_round_b1024 | hio-mpmc | 20.2 | crossbeam | 20.7 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 41.7 | crossbeam-seg | 52.8 | 1.3 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,891,135 | crossbeam-seg | 5,233,004 | 0.8 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 8,424,621 | crossbeam | 6,700,482 | 0.8 |
-| queue/one_round | hio-one | 2.1 | crossbeam | 20.7 | 10.1 |
-| queue/spsc_round_b1024 | hio-spsc | 5.2 | rtrb | 5.2 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 3.9 | crossbeam-seg | 52.9 | 13.6 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,044,063 | crossbeam-seg | 3,422,414 | 3.3 |
-| queue/spsc_xthread_b1024 | hio-spsc | 1,041,331 | rtrb | 842,495 | 0.8 |
-| req/http_body_64k | hio-req | 140,950.8 | hyper-mt | 118,008.5 | 0.8 |
-| req/http_concurrent_16 | hio-req | 17,213.6 | hyper-mt | 14,223.7 | 0.8 |
-| req/http_keepalive | hio-req | 67,423.4 | hyper-mt | 64,613.7 | 1 |
-| req/https_keepalive | hio-req | 78,307.3 | hyper-mt | 75,539.5 | 1 |
-| signal/recv_one | hio | 3,933.7 | tokio | 8,552.3 | 2.2 |
-| slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.2 | 1 |
-| slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.6 | 1.1 |
-| slab/gen_insert_remove | hio-gen | 4.5 | slotmap | 3.1 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.4 | 0.8 |
-| slab/insert_remove | hio-slab | 13.1 | slab | 3.5 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.8 | slotmap | 1.4 | 0.5 |
-| spawn/blocking_batch64 | hio | 311,458.5 | tokio | 979,943.7 | 3.1 |
-| spawn/blocking_round | hio | 16,111.1 | tokio | 42,022.1 | 2.6 |
-| spawn/done | hio | 62 | tokio-ct | 317.2 | 5.1 |
-| spawn/many_batch | hio | 3,094.8 | monoio | 7,372.9 | 2.4 |
-| spawn/remote_wake | hio-mesh | 40,927.5 | - | - | - |
-| spawn/yield_rt | hio | 25.9 | tokio-mt | 58.8 | 2.3 |
+| buf/alloc_free_1m | hio-local | 65.6 | bytes | 61.4 | 0.9 |
+| buf/alloc_free_4k | hio-local | 76.4 | bytes | 72.8 | 1 |
+| buf/alloc_free_64b | hio-local | 10.3 | vec | 10.1 | 1 |
+| buf/alloc_free_64k | hio-local | 64.2 | bytes | 58.8 | 0.9 |
+| buf/clone_handle | hio-local | 4.7 | bytes | 26.6 | 5.6 |
+| buf/fill | hio-local | 43.8 | vec | 37.4 | 0.9 |
+| buf/pool_1m | hio-pool | 2.4 | - | - | - |
+| buf/pool_4k | hio-pool | 37 | - | - | - |
+| buf/pool_64b | hio-pool | 36.1 | - | - | - |
+| buf/pool_64k | hio-pool | 37.8 | - | - | - |
+| buf/split_view | hio-local | 4.2 | bytes | 33.1 | 8 |
+| chan/async_spsc_b100 | hio-chan | 30.5 | crossfire | 38.2 | 1.3 |
+| chan/mpmc16_b100 | hio-chan | 405.3 | crossfire | 277.3 | 0.7 |
+| chan/mpmc16_unbounded | hio-chan | 42.5 | kanal | 55.8 | 1.3 |
+| chan/mpmc2_b100 | hio-chan | 240.9 | crossfire | 207.8 | 0.9 |
+| chan/mpmc2_unbounded | hio-chan | 74 | kanal | 37.6 | 0.5 |
+| chan/mpmc4_b100 | hio-chan | 360.8 | kanal | 273.9 | 0.8 |
+| chan/mpmc4_unbounded | hio-chan | 69.2 | kanal | 37.9 | 0.5 |
+| chan/mpmc8_b100 | hio-chan | 375.3 | crossbeam | 297 | 0.8 |
+| chan/mpmc8_unbounded | hio-chan | 49.2 | kanal | 38.2 | 0.8 |
+| chan/mpsc1_b100 | hio-chan | 130.6 | crossfire | 75.5 | 0.6 |
+| chan/mpsc1_unbounded | hio-chan | 66.8 | kanal | 31.5 | 0.5 |
+| chan/mpsc16_b100 | hio-chan | 322.9 | crossfire | 231.5 | 0.7 |
+| chan/mpsc16_unbounded | hio-chan | 14.3 | kanal | 34.1 | 2.4 |
+| chan/mpsc2_b100 | hio-chan | 194.9 | crossfire | 173.7 | 0.9 |
+| chan/mpsc2_unbounded | hio-chan | 20.5 | kanal | 31.9 | 1.6 |
+| chan/mpsc4_b100 | hio-chan | 316.4 | crossfire | 199.8 | 0.6 |
+| chan/mpsc4_unbounded | hio-chan | 12.8 | kanal | 32.4 | 2.5 |
+| chan/mpsc8_b100 | hio-chan | 315.4 | crossfire | 197.1 | 0.6 |
+| chan/mpsc8_unbounded | hio-chan | 12.2 | kanal | 36.8 | 3 |
+| chan/multiplex4 | hio-chan | 39.3 | crossfire | 60.4 | 1.5 |
+| chan/oneshot_rt | hio-chan | 344.8 | crossfire | 328.9 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 52.5 | kanal | 47.3 | 0.9 |
+| chan/rt_mpsc4_b100 | hio-chan | 40.1 | kanal | 47.8 | 1.2 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 37.3 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 26.7 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 245.6 | kanal | 136.3 | 0.6 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 2,705 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 42.8 | kanal | 63 | 1.5 |
+| chan/rt_oneshot | hio-chan | 126.9 | tokio | 360.2 | 2.8 |
+| chan/rt_select4_rr | hio-chan | 75.1 | kanal | 64.2 | 0.9 |
+| chan/rt_select4_typed_rr | hio-chan | 74.9 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 28.9 | crossfire | 37.6 | 1.3 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 31.1 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 15.1 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 151.6 | kanal | 118.7 | 0.8 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 2,328 | - | - | - |
+| chan/select4_bias | hio-chan | 89.4 | crossfire | 81.5 | 0.9 |
+| chan/select4_rand | hio-chan | 114.4 | crossfire | 101.8 | 0.9 |
+| chan/select4_rr | hio-chan | 114.3 | crossfire | 92.3 | 0.8 |
+| chan/spsc_b100 | hio-chan | 167.9 | crossfire | 84.8 | 0.5 |
+| chan/spsc_one | hio-chan | 455.1 | crossbeam | 532.5 | 1.2 |
+| chan/spsc_unbounded | hio-chan | 14.4 | kanal | 38.7 | 2.7 |
+| chan/wg10k | hio-chan-inline | 89,488.4 | crossfire-inline | 144,870.5 | 1.6 |
+| dns/cache_hit | hio | 18.8 | tokio-table | 13.4 | 0.7 |
+| dns/codec_decode_reply_a4 | hio | 156.6 | hickory | 816.8 | 5.2 |
+| dns/codec_encode_query | hio | 34.8 | hickory | 527.8 | 15.2 |
+| dns/local_udp_query | hio | 62,894.3 | tokio-udp | 90,138.7 | 1.4 |
+| dns/singleflight_64 | hio | 115,628.2 | tokio-udp | 1,921,079.1 | 16.6 |
+| fs/direct_rand_4k | hio | 757,958.4 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 6,208,629.5 | - | - | - |
+| fs/direct_rand_write_4k | hio | 664,444.4 | - | - | - |
+| fs/open_close | hio | 3,113.1 | std | 2,505.7 | 0.8 |
+| fs/rand_read_4k | hio | 1,759.4 | compio | 1,992.8 | 1.1 |
+| fs/seq_read_1m | hio | 12,086,072 | std | 11,037,889 | 0.9 |
+| fs/seq_write_1m | hio | 44,434,717 | std | 34,848,795 | 0.8 |
+| fs/writev_batch | hio | 69,297.6 | std | 5,697 | 0.1 |
+| mock/chaos_echo_4k | - | - | mock | 9,245.6 | - |
+| mock/tcp_echo_4k | - | - | mock | 8,378.5 | - |
+| mock/wake_storm | - | - | mock | 21.6 | - |
+| net/tcp_conn_rate | hio | 80,490.6 | compio | 84,798.1 | 1.1 |
+| net/tcp_echo_64b | hio-napi | 14,060 | compio | 15,521.8 | 1.1 |
+| net/tcp_echo_mesh | hio | 57,197.9 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 897,914.6 | std | 600,197.2 | 0.7 |
+| net/tcp_pipe_64k | hio | 20,149,761 | compio | 22,738,563 | 1.1 |
+| net/tcp_proxy_4k | hio | 36,055.3 | monoio | 32,391.5 | 0.9 |
+| net/udp_batch_64 | hio | 458,734.3 | std | 616,885.3 | 1.3 |
+| net/udp_managed_64 | hio-managed | 459,783.7 | - | - | - |
+| net/udp_pingpong | hio | 11,684.8 | monoio | 13,448.6 | 1.2 |
+| net/uds_echo_64k | hio | 13,119,346 | monoio | 12,407,409 | 0.9 |
+| queue/mpmc_round_b1024 | hio-mpmc | 22.1 | crossbeam | 20.8 | 0.9 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 43.5 | crossbeam-seg | 51.6 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 5,471,562 | crossbeam-seg | 7,006,028 | 1.3 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 9,061,667 | crossbeam | 5,569,025 | 0.6 |
+| queue/one_round | hio-one | 2.1 | crossbeam | 21.4 | 10.3 |
+| queue/spsc_round_b1024 | hio-spsc | 4 | rtrb | 6.2 | 1.5 |
+| queue/spsc_seg_round | hio-spsc-seg | 4.2 | crossbeam-seg | 51.5 | 12.3 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,032,246 | crossbeam-seg | 4,487,716 | 4.3 |
+| queue/spsc_xthread_b1024 | hio-spsc | 1,100,610 | rtrb | 541,086 | 0.5 |
+| req/http_body_64k | hio-req | 132,179.7 | hyper-mt | 121,027.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 19,417.9 | hyper-mt | 14,991.7 | 0.8 |
+| req/http_keepalive | hio-req | 77,676.8 | hyper-ct | 77,142.9 | 1 |
+| req/https_keepalive | hio-req | 102,190.4 | hyper-mt | 84,016.2 | 0.8 |
+| signal/recv_one | hio | 3,989.4 | tokio | 9,043 | 2.3 |
+| slab/dense_insert_remove | hio-dense | 4.8 | slab | 4 | 0.8 |
+| slab/dense_lookup_hot | hio-dense | 2 | slab | 2 | 1 |
+| slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 3.1 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.5 | 0.9 |
+| slab/insert_remove | hio-slab | 9.1 | slotmap | 3.5 | 0.4 |
+| slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.3 | 0.6 |
+| spawn/blocking_batch64 | hio | 326,056.3 | tokio | 1,334,206.4 | 4.1 |
+| spawn/blocking_round | hio | 22,934.1 | tokio | 47,320.9 | 2.1 |
+| spawn/done | hio | 70.3 | tokio-ct | 316.2 | 4.5 |
+| spawn/many_batch | hio | 3,042.6 | monoio | 7,639.1 | 2.5 |
+| spawn/remote_wake | hio-mesh | 45,065.6 | - | - | - |
+| spawn/yield_rt | hio | 23.2 | tokio-mt | 61.4 | 2.6 |
 | sync/gate_round | hio | 0.8 | - | - | - |
-| sync/mpsc_pair | hio | 18.9 | tokio-ct | 121 | 6.4 |
-| sync/mutex_lock | hio | 6.1 | tokio-ct | 66.1 | 10.8 |
-| sync/notify_pingpong | hio | 70 | tokio-ct | 318.8 | 4.6 |
-| sync/oneshot_rt | hio | 25.1 | tokio-ct | 68.9 | 2.7 |
-| sync/rwlock_read | hio | 6.3 | tokio-ct | 62.2 | 9.9 |
-| sync/rwlock_write | hio | 6 | tokio-ct | 61 | 10.2 |
-| sync/sem_round | hio | 7.8 | tokio-ct | 65.1 | 8.3 |
-| timer/arm_cancel | hio | 36.5 | compio | 101.2 | 2.8 |
-| timer/fire_batch | - | - | compio | 72,644.8 | - |
-| timer/fire_batch_virtual | hio | 48,201.3 | tokio-ct | 1,136,207 | 23.6 |
-| timer/timeout_ready | hio | 5 | compio | 5.3 | 1.1 |
-| tls/echo_4k | hio | 90,421.4 | tokio-rustls | 88,476.3 | 1 |
-| tls/handshake_full | hio | 798,198.7 | tokio-rustls | 757,245.5 | 0.9 |
-| tls/handshake_resume | hio | 809,041.5 | tokio-rustls | 786,802.7 | 1 |
-| tls/pipe_64k | hio | 20,659,663 | tokio-rustls | 17,586,407 | 0.9 |
+| sync/mpsc_pair | hio | 20.8 | tokio-ct | 136.3 | 6.5 |
+| sync/mutex_lock | hio | 6.3 | tokio-ct | 63.2 | 10.1 |
+| sync/notify_pingpong | hio | 78.8 | tokio-ct | 313.2 | 4 |
+| sync/oneshot_rt | hio | 25.4 | tokio-ct | 85.6 | 3.4 |
+| sync/rwlock_read | hio | 6.3 | tokio-ct | 72.1 | 11.4 |
+| sync/rwlock_write | hio | 6.1 | tokio-ct | 74.9 | 12.3 |
+| sync/sem_round | hio | 8.2 | tokio-ct | 79.2 | 9.7 |
+| timer/arm_cancel | hio | 36.4 | compio | 94.8 | 2.6 |
+| timer/fire_batch | - | - | compio | 80,421.1 | - |
+| timer/fire_batch_virtual | hio | 47,147.4 | tokio-ct | 1,094,308.9 | 23.2 |
+| timer/timeout_ready | hio | 4.9 | compio | 5.8 | 1.2 |
+| tls/echo_4k | hio | 90,228.1 | tokio-rustls | 108,440.9 | 1.2 |
+| tls/handshake_full | hio | 798,471.1 | tokio-rustls | 778,372.7 | 1 |
+| tls/handshake_resume | hio | 806,593.6 | tokio-rustls | 809,573 | 1 |
+| tls/pipe_64k | hio | 20,406,139 | tokio-rustls | 23,808,540 | 1.2 |
 
 #### Linux x86_64 · 8 cores · Machine 1
 
@@ -664,128 +666,128 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 67.9 | bytes | 68.4 | 1 |
-| buf/alloc_free_4k | hio-local | 54.3 | bytes | 60.2 | 1.1 |
-| buf/alloc_free_64b | hio-local | 13.3 | vec | 12.3 | 0.9 |
-| buf/alloc_free_64k | hio-local | 69.6 | vec | 69.8 | 1 |
-| buf/clone_handle | hio-local | 6.1 | bytes | 22.6 | 3.7 |
-| buf/fill | hio-local | 71.7 | vec | 61.8 | 0.9 |
-| buf/pool_1m | hio-pool | 3.5 | - | - | - |
-| buf/pool_4k | hio-pool | 41.6 | - | - | - |
-| buf/pool_64b | hio-pool | 39.9 | - | - | - |
-| buf/pool_64k | hio-pool | 42.5 | - | - | - |
-| buf/split_view | hio-local | 5.7 | bytes | 23.1 | 4 |
-| chan/async_spsc_b100 | hio-chan | 136.7 | crossfire | 30.3 | 0.2 |
-| chan/mpmc16_b100 | hio-chan | 1,037,804.2 | kanal | 129.6 | 0 |
-| chan/mpmc16_unbounded | hio-chan | 70.3 | crossfire | 59.8 | 0.9 |
-| chan/mpmc2_b100 | hio-chan | 645.3 | crossfire | 138.4 | 0.2 |
-| chan/mpmc2_unbounded | hio-chan | 46.6 | kanal | 46.1 | 1 |
-| chan/mpmc4_b100 | hio-chan | 1,505.2 | crossfire | 90.4 | 0.1 |
-| chan/mpmc4_unbounded | hio-chan | 64.7 | crossfire | 33.6 | 0.5 |
-| chan/mpmc8_b100 | hio-chan | 1,074.3 | crossfire | 95.1 | 0.1 |
-| chan/mpmc8_unbounded | hio-chan | 61.5 | crossfire | 44.2 | 0.7 |
-| chan/mpsc1_b100 | hio-chan | 143.4 | crossbeam | 425.6 | 3 |
-| chan/mpsc1_unbounded | hio-chan | 26 | kanal | 31.5 | 1.2 |
-| chan/mpsc16_b100 | hio-chan | 41,734.8 | crossfire | 207.8 | 0 |
-| chan/mpsc16_unbounded | hio-chan | 17.9 | crossbeam | 28.4 | 1.6 |
-| chan/mpsc2_b100 | hio-chan | 247.1 | crossfire | 643.6 | 2.6 |
-| chan/mpsc2_unbounded | hio-chan | 28 | crossfire | 31.3 | 1.1 |
-| chan/mpsc4_b100 | hio-chan | 214.2 | crossbeam | 177.6 | 0.8 |
-| chan/mpsc4_unbounded | hio-chan | 19.2 | crossfire | 27.5 | 1.4 |
-| chan/mpsc8_b100 | hio-chan | 1,508.3 | crossfire | 193.7 | 0.1 |
-| chan/mpsc8_unbounded | hio-chan | 19.1 | crossfire | 27.5 | 1.4 |
-| chan/multiplex4 | hio-chan | 30.7 | crossfire | 263 | 8.6 |
-| chan/oneshot_rt | hio-chan | 538.2 | kanal | 351.9 | 0.7 |
-| chan/rt_mpmc4_b100 | hio-chan | 116.2 | kanal | 52.6 | 0.5 |
-| chan/rt_mpsc4_b100 | hio-chan | 117.2 | crossfire | 44 | 0.4 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 42.6 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 36.8 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 285.4 | kanal | 111.8 | 0.4 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 2,654.4 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 84.3 | kanal | 65 | 0.8 |
-| chan/rt_oneshot | hio-chan | 186.9 | kanal | 399.7 | 2.1 |
-| chan/rt_select4_rr | hio-chan | 209.6 | kanal | 64.9 | 0.3 |
-| chan/rt_select4_typed_rr | hio-chan | 169.4 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 111 | crossfire | 30.7 | 0.3 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 37.3 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 37.2 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 209.5 | kanal | 94.1 | 0.4 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 2,144.5 | - | - | - |
-| chan/select4_bias | hio-chan | 183 | crossfire | 429.7 | 2.3 |
-| chan/select4_rand | hio-chan | 225.1 | crossfire | 829.9 | 3.7 |
-| chan/select4_rr | hio-chan | 148.2 | crossfire | 716.6 | 4.8 |
-| chan/spsc_b100 | hio-chan | 131.1 | crossbeam | 1,181.1 | 9 |
-| chan/spsc_one | hio-chan | 1,803.6 | kanal | 1,820 | 1 |
-| chan/spsc_unbounded | hio-chan | 12.8 | kanal | 31.7 | 2.5 |
-| chan/wg10k | hio-chan-inline | 60,403.5 | crossfire-inline | 61,401.4 | 1 |
-| dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
-| dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
-| dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
-| dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
-| fs/direct_rand_4k | hio | 93,538.8 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 273,520.2 | - | - | - |
-| fs/direct_rand_write_4k | hio | 1,059,363.8 | - | - | - |
-| fs/open_close | hio | 2,376 | std | 1,960 | 0.8 |
-| fs/rand_read_4k | hio | 1,698.6 | std | 1,689.2 | 1 |
-| fs/seq_read_1m | hio | 24,670,019 | std | 22,639,607 | 0.9 |
-| fs/seq_write_1m | hio | 68,428,900 | compio | 62,980,673 | 0.9 |
-| fs/writev_batch | hio | 13,808.4 | compio | 13,870.7 | 1 |
-| mock/chaos_echo_4k | - | - | mock | 9,567.9 | - |
-| mock/tcp_echo_4k | - | - | mock | 7,589.2 | - |
-| mock/wake_storm | - | - | mock | 15 | - |
-| net/tcp_conn_rate | hio | 118,255.1 | compio | 115,758.9 | 1 |
-| net/tcp_echo_64b | hio | 17,298.2 | monoio | 15,420.7 | 0.9 |
-| net/tcp_echo_mesh | hio | 25,644,012 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 1,560,320.8 | monoio | 1,131,553.2 | 0.7 |
-| net/tcp_pipe_64k | hio | 34,454,091 | monoio | 31,727,844 | 0.9 |
-| net/tcp_proxy_4k | hio | 47,399.8 | compio | 40,675.2 | 0.9 |
-| net/udp_batch_64 | hio | 568,640.6 | tokio | 785,013.4 | 1.4 |
-| net/udp_managed_64 | hio-managed | 1,256,673 | - | - | - |
-| net/udp_pingpong | hio | 17,249.3 | monoio | 13,679.3 | 0.8 |
-| net/uds_echo_64k | hio | 17,658,890 | monoio | 18,602,638 | 1.1 |
-| queue/mpmc_round_b1024 | hio-mpmc | 13 | crossbeam | 12.1 | 0.9 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 31 | crossbeam-seg | 33.1 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 10,703,947 | crossbeam-seg | 10,319,731 | 1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 15,843,168 | crossbeam | 8,733,747 | 0.6 |
-| queue/one_round | hio-one | 2.8 | crossbeam | 11.8 | 4.2 |
-| queue/spsc_round_b1024 | hio-spsc | 6.5 | rtrb | 6.5 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 4.4 | crossbeam-seg | 34.8 | 7.9 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 5,174,448 | crossbeam-seg | 4,494,552 | 0.9 |
-| queue/spsc_xthread_b1024 | hio-spsc | 13,143,991 | crossbeam | 715,523 | 0.1 |
-| req/http_body_64k | hio-req | 914,066.5 | hyper-mt | 864,742.8 | 0.9 |
-| req/http_concurrent_16 | hio-req | 42,009.8 | hyper-mt | 63,499.9 | 1.5 |
-| req/http_keepalive | hio-req | 813,007.5 | reqwest | 765,246 | 0.9 |
-| req/https_keepalive | hio-req | 627,213.2 | hyper-ct | 856,740.6 | 1.4 |
-| signal/recv_one | hio | 2,280.9 | tokio | 5,934.8 | 2.6 |
-| slab/dense_insert_remove | hio-dense | 3.9 | slab | 3.8 | 1 |
-| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.7 | 1.1 |
-| slab/gen_insert_remove | hio-gen | 5.2 | slab | 3.4 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1.9 | slotmap | 1.7 | 0.9 |
-| slab/insert_remove | hio-slab | 12.4 | slab | 3.6 | 0.3 |
-| slab/lookup_hot | hio-slab | 3 | slab | 1.6 | 0.5 |
-| spawn/blocking_batch64 | hio | 3,087,382.7 | tokio | 1,023,256.1 | 0.3 |
-| spawn/blocking_round | hio | 179,443.4 | tokio | 462,146.2 | 2.6 |
-| spawn/done | hio | 90.2 | monoio | 191.9 | 2.1 |
-| spawn/many_batch | hio | 4,176 | monoio | 4,902.4 | 1.2 |
-| spawn/remote_wake | hio-mesh | 1,284,302.4 | - | - | - |
-| spawn/yield_rt | hio | 36.5 | tokio-mt | 42.7 | 1.2 |
-| sync/gate_round | hio | 0.8 | - | - | - |
-| sync/mpsc_pair | hio | 21.5 | tokio-ct | 104.8 | 4.9 |
-| sync/mutex_lock | hio | 8.6 | tokio-ct | 48.8 | 5.7 |
-| sync/notify_pingpong | hio | 95.9 | tokio-ct | 229.6 | 2.4 |
-| sync/oneshot_rt | hio | 32.5 | tokio-ct | 49.7 | 1.5 |
-| sync/rwlock_read | hio | 7.7 | tokio-ct | 44.9 | 5.8 |
-| sync/rwlock_write | hio | 7.4 | tokio-ct | 45.8 | 6.2 |
-| sync/sem_round | hio | 13.7 | tokio-ct | 44.8 | 3.3 |
-| timer/arm_cancel | hio | 44.4 | compio | 133.9 | 3 |
-| timer/fire_batch | - | - | compio | 316,373.5 | - |
-| timer/fire_batch_virtual | hio | 48,671.1 | tokio-ct | 474,297 | 9.7 |
-| timer/timeout_ready | hio | 6.3 | compio | 7.1 | 1.1 |
-| tls/echo_4k | hio | 576,524.6 | tokio-rustls | 603,778.6 | 1 |
-| tls/handshake_full | hio | 4,718,163.8 | tokio-rustls | 3,497,134.2 | 0.7 |
-| tls/handshake_resume | hio | 4,295,728.3 | tokio-rustls | 2,288,028.3 | 0.5 |
-| tls/pipe_64k | hio | 42,592,800 | tokio-rustls | 32,540,006 | 0.8 |
+| buf/alloc_free_1m | hio-local | 48.1 | vec | 45.5 | 0.9 |
+| buf/alloc_free_4k | hio-local | 72.5 | vec | 59.7 | 0.8 |
+| buf/alloc_free_64b | hio-local | 15.8 | vec | 14.8 | 0.9 |
+| buf/alloc_free_64k | hio-local | 64.8 | vec | 58 | 0.9 |
+| buf/clone_handle | hio-local | 5.8 | bytes | 28.3 | 4.9 |
+| buf/fill | hio-local | 58.9 | vec | 56.8 | 1 |
+| buf/pool_1m | hio-pool | 4.5 | - | - | - |
+| buf/pool_4k | hio-pool | 41 | - | - | - |
+| buf/pool_64b | hio-pool | 35 | - | - | - |
+| buf/pool_64k | hio-pool | 38.8 | - | - | - |
+| buf/split_view | hio-local | 5.7 | bytes | 24.2 | 4.2 |
+| chan/async_spsc_b100 | hio-chan | 26.4 | crossfire | 28.5 | 1.1 |
+| chan/mpmc16_b100 | hio-chan | 96.6 | kanal | 143.1 | 1.5 |
+| chan/mpmc16_unbounded | hio-chan | 35.7 | kanal | 43.3 | 1.2 |
+| chan/mpmc2_b100 | hio-chan | 88 | crossfire | 45.6 | 0.5 |
+| chan/mpmc2_unbounded | hio-chan | 45 | crossfire | 26.1 | 0.6 |
+| chan/mpmc4_b100 | hio-chan | 74.5 | crossbeam | 106 | 1.4 |
+| chan/mpmc4_unbounded | hio-chan | 36.8 | crossbeam | 31.9 | 0.9 |
+| chan/mpmc8_b100 | hio-chan | 75.8 | crossfire | 96.7 | 1.3 |
+| chan/mpmc8_unbounded | hio-chan | 35.1 | kanal | 36.4 | 1 |
+| chan/mpsc1_b100 | hio-chan | 563.7 | crossbeam | 237.9 | 0.4 |
+| chan/mpsc1_unbounded | hio-chan | 21.8 | crossfire | 38.1 | 1.7 |
+| chan/mpsc16_b100 | hio-chan | 189 | crossfire | 166.9 | 0.9 |
+| chan/mpsc16_unbounded | hio-chan | 13.5 | crossfire | 30.7 | 2.3 |
+| chan/mpsc2_b100 | hio-chan | 133.3 | crossbeam | 295.2 | 2.2 |
+| chan/mpsc2_unbounded | hio-chan | 18.1 | crossfire | 27 | 1.5 |
+| chan/mpsc4_b100 | hio-chan | 178.1 | crossbeam | 131.2 | 0.7 |
+| chan/mpsc4_unbounded | hio-chan | 16.3 | crossbeam | 29 | 1.8 |
+| chan/mpsc8_b100 | hio-chan | 235.4 | crossbeam | 114.1 | 0.5 |
+| chan/mpsc8_unbounded | hio-chan | 44.7 | crossbeam | 28.5 | 0.6 |
+| chan/multiplex4 | hio-chan | 40.6 | crossfire | 111.8 | 2.8 |
+| chan/oneshot_rt | hio-chan | 283.6 | crossfire | 269.4 | 0.9 |
+| chan/rt_mpmc4_b100 | hio-chan | 34.4 | kanal | 41.9 | 1.2 |
+| chan/rt_mpsc4_b100 | hio-chan | 28.3 | kanal | 37.8 | 1.3 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 31.2 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 22.5 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 228.9 | kanal | 96.8 | 0.4 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 2,500.6 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 33.4 | kanal | 63.3 | 1.9 |
+| chan/rt_oneshot | hio-chan | 164.1 | tokio | 300.3 | 1.8 |
+| chan/rt_select4_rr | hio-chan | 70.5 | kanal | 63.9 | 0.9 |
+| chan/rt_select4_typed_rr | hio-chan | 78 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 25.4 | crossfire | 28.4 | 1.1 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 23.9 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 20.3 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 158.2 | kanal | 86.6 | 0.5 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 2,228.9 | - | - | - |
+| chan/select4_bias | hio-chan | 162.3 | crossfire | 218.2 | 1.3 |
+| chan/select4_rand | hio-chan | 230.8 | crossfire | 1,834.5 | 7.9 |
+| chan/select4_rr | hio-chan | 373.8 | crossfire | 276.7 | 0.7 |
+| chan/spsc_b100 | hio-chan | 380.6 | crossbeam | 808 | 2.1 |
+| chan/spsc_one | hio-chan | 2,791.1 | kanal | 729.5 | 0.3 |
+| chan/spsc_unbounded | hio-chan | 9.3 | crossfire | 28.6 | 3.1 |
+| chan/wg10k | hio-chan-inline | 56,281.1 | crossfire-inline | 60,251 | 1.1 |
+| dns/cache_hit | hio | 20.4 | tokio-table | 20.9 | 1 |
+| dns/codec_decode_reply_a4 | hio | 182.7 | hickory | 960.2 | 5.3 |
+| dns/codec_encode_query | hio | 51.2 | hickory | 613.2 | 12 |
+| dns/local_udp_query | hio | 437,236.7 | tokio-udp | 584,632 | 1.3 |
+| dns/singleflight_64 | hio | 695,965.7 | tokio-udp | 2,201,190.3 | 3.2 |
+| fs/direct_rand_4k | hio | 66,164.9 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 264,908.6 | - | - | - |
+| fs/direct_rand_write_4k | hio | 869,578.5 | - | - | - |
+| fs/open_close | hio | 2,395.6 | std | 2,024.1 | 0.8 |
+| fs/rand_read_4k | hio | 1,793.7 | std | 1,694.6 | 0.9 |
+| fs/seq_read_1m | hio | 24,157,351 | std | 25,028,965 | 1 |
+| fs/seq_write_1m | hio | 72,244,289 | std | 68,000,146 | 0.9 |
+| fs/writev_batch | hio | 13,297.6 | std | 18,068.7 | 1.4 |
+| mock/chaos_echo_4k | - | - | mock | 10,112 | - |
+| mock/tcp_echo_4k | - | - | mock | 9,911.8 | - |
+| mock/wake_storm | - | - | mock | 13.4 | - |
+| net/tcp_conn_rate | hio | 125,454.4 | compio | 103,944.2 | 0.8 |
+| net/tcp_echo_64b | hio | 16,669.2 | tokio | 15,695.8 | 0.9 |
+| net/tcp_echo_mesh | hio | 982,633.3 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 1,071,154.5 | tokio | 1,043,439.8 | 1 |
+| net/tcp_pipe_64k | hio | 45,178,321 | monoio | 35,559,187 | 0.8 |
+| net/tcp_proxy_4k | hio | 43,535.6 | monoio | 34,155.5 | 0.8 |
+| net/udp_batch_64 | hio | 681,083.2 | tokio | 678,803.8 | 1 |
+| net/udp_managed_64 | hio-managed | 1,602,295 | - | - | - |
+| net/udp_pingpong | hio | 14,025.6 | tokio | 14,995.8 | 1.1 |
+| net/uds_echo_64k | hio | 13,892,514 | monoio | 16,832,138 | 1.2 |
+| queue/mpmc_round_b1024 | hio-mpmc | 12.8 | crossbeam | 12.5 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 30 | crossbeam-seg | 35.8 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 5,922,090 | crossbeam-seg | 3,408,939 | 0.6 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 12,706,325 | crossbeam | 7,810,897 | 0.6 |
+| queue/one_round | hio-one | 2.9 | crossbeam | 11.9 | 4.1 |
+| queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 6.9 | 1.5 |
+| queue/spsc_seg_round | hio-spsc-seg | 5.1 | crossbeam-seg | 39.4 | 7.7 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,139,794 | crossbeam-seg | 2,962,528 | 2.6 |
+| queue/spsc_xthread_b1024 | hio-spsc | 8,384,095 | crossbeam | 1,260,789 | 0.2 |
+| req/http_body_64k | hio-req | 883,268.6 | hyper-mt | 960,266.7 | 1.1 |
+| req/http_concurrent_16 | hio-req | 58,942 | hyper-mt | 86,787.2 | 1.5 |
+| req/http_keepalive | hio-req | 601,823.7 | hyper-ct | 710,504.7 | 1.2 |
+| req/https_keepalive | hio-req | 912,585 | reqwest | 688,133.7 | 0.8 |
+| signal/recv_one | hio | 2,303.8 | tokio | 5,309.2 | 2.3 |
+| slab/dense_insert_remove | hio-dense | 4.5 | slab | 3.6 | 0.8 |
+| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.6 | 1 |
+| slab/gen_insert_remove | hio-gen | 4.2 | slab | 3.6 | 0.9 |
+| slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.4 | 1 |
+| slab/insert_remove | hio-slab | 11.5 | slab | 3.6 | 0.3 |
+| slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
+| spawn/blocking_batch64 | hio | 2,574,574.2 | tokio | 1,380,313.9 | 0.5 |
+| spawn/blocking_round | hio | 246,061.4 | tokio | 565,250.1 | 2.3 |
+| spawn/done | hio | 88.2 | monoio | 191.9 | 2.2 |
+| spawn/many_batch | hio | 3,873.7 | monoio | 4,797.6 | 1.2 |
+| spawn/remote_wake | hio-mesh | 995,121 | - | - | - |
+| spawn/yield_rt | hio | 34.1 | tokio-mt | 44.8 | 1.3 |
+| sync/gate_round | hio | 1.5 | - | - | - |
+| sync/mpsc_pair | hio | 26.5 | tokio-ct | 110.7 | 4.2 |
+| sync/mutex_lock | hio | 9 | tokio-ct | 52.2 | 5.8 |
+| sync/notify_pingpong | hio | 109.6 | tokio-ct | 244.8 | 2.2 |
+| sync/oneshot_rt | hio | 37 | tokio-ct | 47.3 | 1.3 |
+| sync/rwlock_read | hio | 8.3 | tokio-ct | 41.5 | 5 |
+| sync/rwlock_write | hio | 8.1 | tokio-ct | 45.5 | 5.6 |
+| sync/sem_round | hio | 11.8 | tokio-ct | 46 | 3.9 |
+| timer/arm_cancel | hio | 40.4 | compio | 150.4 | 3.7 |
+| timer/fire_batch | - | - | compio | 269,805 | - |
+| timer/fire_batch_virtual | hio | 48,897.3 | tokio-ct | 458,652.9 | 9.4 |
+| timer/timeout_ready | hio | 6.3 | compio | 7.3 | 1.2 |
+| tls/echo_4k | hio | 749,202.7 | tokio-rustls | 656,781.1 | 0.9 |
+| tls/handshake_full | hio | 3,957,177.1 | tokio-rustls | 1,748,752.6 | 0.4 |
+| tls/handshake_resume | hio | 3,187,223 | tokio-rustls | 3,995,842.6 | 1.3 |
+| tls/pipe_64k | hio | 35,154,373 | tokio-rustls | 24,160,238 | 0.7 |
 
 #### Linux x86_64 · 4 cores · Machine 2
 
@@ -913,119 +915,128 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 30.2 | vec | 31 | 1 |
-| buf/alloc_free_4k | hio-local | 38.7 | bytes | 41.9 | 1.1 |
-| buf/alloc_free_64b | hio-local | 8.9 | vec | 9.3 | 1 |
-| buf/alloc_free_64k | hio-local | 44.4 | vec | 45.2 | 1 |
-| buf/clone_handle | hio-local | 5.6 | bytes | 20.8 | 3.7 |
-| buf/fill | hio-local | 50.7 | bytes | 47.9 | 0.9 |
-| buf/pool_1m | hio-pool | 2.4 | - | - | - |
-| buf/pool_4k | hio-pool | 34.9 | - | - | - |
-| buf/pool_64b | hio-pool | 33.6 | - | - | - |
-| buf/pool_64k | hio-pool | 36 | - | - | - |
-| buf/split_view | hio-local | 5.3 | bytes | 22.9 | 4.3 |
-| chan/async_spsc_b100 | hio-chan | 32.6 | crossfire | 24.9 | 0.8 |
-| chan/mpmc16_b100 | hio-chan | 219.5 | crossfire | 167.3 | 0.8 |
-| chan/mpmc16_unbounded | hio-chan | 62.2 | kanal | 33.7 | 0.5 |
-| chan/mpmc2_b100 | hio-chan | 103.8 | crossfire | 75.6 | 0.7 |
-| chan/mpmc2_unbounded | hio-chan | 61.9 | kanal | 20.5 | 0.3 |
-| chan/mpmc4_b100 | hio-chan | 164.6 | crossfire | 144.6 | 0.9 |
-| chan/mpmc4_unbounded | hio-chan | 89.3 | kanal | 22.5 | 0.3 |
-| chan/mpmc8_b100 | hio-chan | 201.9 | crossfire | 201 | 1 |
-| chan/mpmc8_unbounded | hio-chan | 63.2 | kanal | 27 | 0.4 |
-| chan/mpsc1_b100 | hio-chan | 184.6 | crossbeam | 44.1 | 0.2 |
-| chan/mpsc1_unbounded | hio-chan | 30.2 | kanal | 19.1 | 0.6 |
-| chan/mpsc16_b100 | hio-chan | 207.9 | crossfire | 184.4 | 0.9 |
-| chan/mpsc16_unbounded | hio-chan | 65.5 | kanal | 23.9 | 0.4 |
-| chan/mpsc2_b100 | hio-chan | 216.9 | crossbeam | 63.3 | 0.3 |
-| chan/mpsc2_unbounded | hio-chan | 88.1 | kanal | 25.1 | 0.3 |
-| chan/mpsc4_b100 | hio-chan | 182.9 | crossbeam | 125.5 | 0.7 |
-| chan/mpsc4_unbounded | hio-chan | 81.8 | kanal | 19.8 | 0.2 |
-| chan/mpsc8_b100 | hio-chan | 164.7 | crossfire | 203.5 | 1.2 |
-| chan/mpsc8_unbounded | hio-chan | 69.8 | kanal | 22.8 | 0.3 |
-| chan/multiplex4 | hio-chan | 26.4 | crossfire | 24.2 | 0.9 |
-| chan/oneshot_rt | hio-chan | 254.6 | crossfire | 225.1 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 38.6 | kanal | 33.2 | 0.9 |
-| chan/rt_mpsc4_b100 | hio-chan | 35.7 | crossfire | 29.1 | 0.8 |
-| chan/rt_multiplex4 | hio-chan | 36.9 | kanal | 47.4 | 1.3 |
-| chan/rt_oneshot | hio-chan | 162.6 | tokio | 243 | 1.5 |
-| chan/rt_select4_rr | hio-chan | 82.8 | kanal | 46.5 | 0.6 |
-| chan/rt_spsc_b100 | hio-chan | 33.1 | crossfire | 26.4 | 0.8 |
-| chan/select4_bias | hio-chan | 76 | crossfire | 112 | 1.5 |
-| chan/select4_rand | hio-chan | 195.3 | crossfire | 144.7 | 0.7 |
-| chan/select4_rr | hio-chan | 185.7 | crossfire | 131.6 | 0.7 |
-| chan/spsc_b100 | hio-chan | 20.1 | crossbeam | 58.2 | 2.9 |
-| chan/spsc_one | hio-chan | 401.9 | crossbeam | 207.9 | 0.5 |
-| chan/spsc_unbounded | hio-chan | 18.6 | kanal | 22 | 1.2 |
-| chan/wg10k | hio-chan-inline | 55,089.7 | crossfire-inline | 57,446.2 | 1 |
-| dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
-| dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
-| dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
-| dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
-| dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
-| fs/direct_rand_4k | hio | 120,956.9 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 308,625.8 | - | - | - |
-| fs/direct_rand_write_4k | hio | 150,574.1 | - | - | - |
-| fs/open_close | hio | 2,540 | std | 1,312 | 0.5 |
-| fs/rand_read_4k | hio | 1,415.8 | std | 862.3 | 0.6 |
-| fs/seq_read_1m | hio | 16,285,641 | compio | 15,840,586 | 1 |
-| fs/seq_write_1m | hio | 48,832,679 | std | 45,250,167 | 0.9 |
-| fs/writev_batch | hio | 6,865 | compio | 7,390.8 | 1.1 |
-| mock/chaos_echo_4k | - | - | mock | 6,627.3 | - |
-| mock/tcp_echo_4k | - | - | mock | 6,223.8 | - |
-| mock/wake_storm | - | - | mock | 12.2 | - |
-| net/tcp_conn_rate | hio | 122,492.3 | compio | 63,775.4 | 0.5 |
-| net/tcp_echo_64b | hio-napi | 47,908 | tokio | 9,741.6 | 0.2 |
-| net/tcp_echo_mesh | hio | 87,435.8 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 558,363.6 | std | 179,635.5 | 0.3 |
-| net/tcp_pipe_64k | hio | 22,733,127 | monoio | 22,100,239 | 1 |
-| net/tcp_proxy_4k | hio | 139,476.3 | tokio | 24,637.2 | 0.2 |
-| net/udp_batch_64 | hio | 555,102.1 | std | 397,330.4 | 0.7 |
-| net/udp_managed_64 | hio-classic | 266,659.9 | - | - | - |
-| net/udp_pingpong | hio | 47,357.6 | monoio | 8,575.2 | 0.2 |
-| net/uds_echo_64k | hio | 13,216,063 | monoio | 12,681,700 | 1 |
-| queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.8 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 28.6 | crossbeam-seg | 32.6 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,054,630 | crossbeam-seg | 2,125,487 | 0.7 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 8,188,141 | crossbeam | 3,295,631 | 0.4 |
-| queue/one_round | hio-one | 1.7 | crossbeam | 11.3 | 6.5 |
-| queue/spsc_round_b1024 | hio-spsc | 4.8 | rtrb | 4.1 | 0.8 |
-| queue/spsc_seg_round | hio-spsc-seg | 3.6 | crossbeam-seg | 32.4 | 8.9 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,139,397 | crossbeam-seg | 3,716,882 | 3.3 |
-| queue/spsc_xthread_b1024 | hio-spsc | 1,569,915 | crossbeam | 729,347 | 0.5 |
-| req/http_body_64k | hio-req | 106,138.8 | hyper-mt | 72,640.6 | 0.7 |
-| req/http_concurrent_16 | hio-req | 13,506.8 | hyper-mt | 9,990.4 | 0.7 |
-| req/http_keepalive | hio-req | 58,917.1 | hyper-mt | 58,137.7 | 1 |
-| req/https_keepalive | hio-req | 73,603.1 | hyper-mt | 61,778.8 | 0.8 |
-| signal/recv_one | hio | 1,713.3 | tokio | 4,406 | 2.6 |
-| slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
+| buf/alloc_free_1m | hio-local | 31.8 | vec | 30.7 | 1 |
+| buf/alloc_free_4k | hio-local | 39.8 | vec | 37.2 | 0.9 |
+| buf/alloc_free_64b | hio-local | 12.3 | vec | 9.1 | 0.7 |
+| buf/alloc_free_64k | hio-local | 33.6 | vec | 32.1 | 1 |
+| buf/clone_handle | hio-local | 5.5 | bytes | 20.9 | 3.8 |
+| buf/fill | hio-local | 45.5 | vec | 47.1 | 1 |
+| buf/pool_1m | hio-pool | 2.8 | - | - | - |
+| buf/pool_4k | hio-pool | 36.2 | - | - | - |
+| buf/pool_64b | hio-pool | 33.2 | - | - | - |
+| buf/pool_64k | hio-pool | 37.7 | - | - | - |
+| buf/split_view | hio-local | 5.6 | bytes | 23.1 | 4.2 |
+| chan/async_spsc_b100 | hio-chan | 26.1 | crossfire | 24.2 | 0.9 |
+| chan/mpmc16_b100 | hio-chan | 284.5 | crossfire | 198.2 | 0.7 |
+| chan/mpmc16_unbounded | hio-chan | 18.3 | kanal | 27.4 | 1.5 |
+| chan/mpmc2_b100 | hio-chan | 186.2 | crossbeam | 129.7 | 0.7 |
+| chan/mpmc2_unbounded | hio-chan | 78.2 | kanal | 21.7 | 0.3 |
+| chan/mpmc4_b100 | hio-chan | 225.5 | crossfire | 154.5 | 0.7 |
+| chan/mpmc4_unbounded | hio-chan | 43 | kanal | 24.6 | 0.6 |
+| chan/mpmc8_b100 | hio-chan | 226.3 | kanal | 192.2 | 0.8 |
+| chan/mpmc8_unbounded | hio-chan | 26.2 | kanal | 26.8 | 1 |
+| chan/mpsc1_b100 | hio-chan | 37.8 | crossbeam | 36.9 | 1 |
+| chan/mpsc1_unbounded | hio-chan | 30.8 | kanal | 20.4 | 0.7 |
+| chan/mpsc16_b100 | hio-chan | 292.6 | crossfire | 206.4 | 0.7 |
+| chan/mpsc16_unbounded | hio-chan | 7.2 | kanal | 23.7 | 3.3 |
+| chan/mpsc2_b100 | hio-chan | 60.4 | crossbeam | 77 | 1.3 |
+| chan/mpsc2_unbounded | hio-chan | 8 | kanal | 25.8 | 3.2 |
+| chan/mpsc4_b100 | hio-chan | 133.8 | crossfire | 113.9 | 0.9 |
+| chan/mpsc4_unbounded | hio-chan | 6.8 | kanal | 20.1 | 3 |
+| chan/mpsc8_b100 | hio-chan | 258.7 | crossfire | 194.5 | 0.8 |
+| chan/mpsc8_unbounded | hio-chan | 6.7 | kanal | 24.1 | 3.6 |
+| chan/multiplex4 | hio-chan | 28.8 | crossfire | 26.4 | 0.9 |
+| chan/oneshot_rt | hio-chan | 230.9 | crossfire | 219 | 0.9 |
+| chan/rt_mpmc4_b100 | hio-chan | 32 | kanal | 29.9 | 0.9 |
+| chan/rt_mpsc4_b100 | hio-chan | 25.8 | kanal | 28.9 | 1.1 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 26.1 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 17.2 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 178.4 | kanal | 78.5 | 0.4 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 709.4 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 27.7 | kanal | 43.4 | 1.6 |
+| chan/rt_oneshot | hio-chan | 116.8 | tokio | 235.3 | 2 |
+| chan/rt_select4_rr | hio-chan | 57.6 | kanal | 43.4 | 0.8 |
+| chan/rt_select4_typed_rr | hio-chan | 59.5 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 20.3 | crossfire | 24.5 | 1.2 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 20.3 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 14.1 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 131.2 | kanal | 71.9 | 0.5 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 617.8 | - | - | - |
+| chan/select4_bias | hio-chan | 126.6 | crossfire | 113.7 | 0.9 |
+| chan/select4_rand | hio-chan | 224.6 | crossfire | 126.3 | 0.6 |
+| chan/select4_rr | hio-chan | 255.1 | crossfire | 134.2 | 0.5 |
+| chan/spsc_b100 | hio-chan | 67.3 | crossbeam | 55.4 | 0.8 |
+| chan/spsc_one | hio-chan | 461.3 | crossfire | 341.8 | 0.7 |
+| chan/spsc_unbounded | hio-chan | 16.8 | kanal | 20 | 1.2 |
+| chan/wg10k | hio-chan-inline | 54,861.6 | crossfire-inline | 57,809.3 | 1.1 |
+| dns/cache_hit | hio | 14.5 | tokio-table | 13.9 | 1 |
+| dns/codec_decode_reply_a4 | hio | 137 | hickory | 808.3 | 5.9 |
+| dns/codec_encode_query | hio | 28 | hickory | 480.3 | 17.1 |
+| dns/local_udp_query | hio | 41,126.9 | tokio-udp | 56,215.6 | 1.4 |
+| dns/singleflight_64 | hio | 84,247.7 | tokio-udp | 912,184.6 | 10.8 |
+| fs/direct_rand_4k | hio | 65,549 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 231,586.9 | - | - | - |
+| fs/direct_rand_write_4k | hio | 181,167.2 | - | - | - |
+| fs/open_close | hio | 1,660.6 | std | 1,385.4 | 0.8 |
+| fs/rand_read_4k | hio | 827.1 | std | 893.2 | 1.1 |
+| fs/seq_read_1m | hio | 17,432,426 | std | 17,399,524 | 1 |
+| fs/seq_write_1m | hio | 52,523,834 | std | 44,808,188 | 0.9 |
+| fs/writev_batch | hio | 7,127.5 | std | 6,520.6 | 0.9 |
+| mock/chaos_echo_4k | - | - | mock | 6,432.7 | - |
+| mock/tcp_echo_4k | - | - | mock | 5,762.7 | - |
+| mock/wake_storm | - | - | mock | 12.1 | - |
+| net/tcp_conn_rate | hio | 67,652 | monoio | 67,050.9 | 1 |
+| net/tcp_echo_64b | hio-napi | 10,101.6 | monoio | 9,788.1 | 1 |
+| net/tcp_echo_mesh | hio | 76,601.7 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 586,094.7 | std | 169,399.3 | 0.3 |
+| net/tcp_pipe_64k | hio | 21,880,855 | monoio | 21,254,139 | 1 |
+| net/tcp_proxy_4k | hio | 24,907.6 | monoio | 23,710.2 | 1 |
+| net/udp_batch_64 | hio | 388,127.2 | std | 388,431.8 | 1 |
+| net/udp_managed_64 | hio-managed | 282,815.4 | - | - | - |
+| net/udp_pingpong | hio | 9,274.7 | monoio | 8,557.8 | 0.9 |
+| net/uds_echo_64k | hio | 11,448,812 | monoio | 11,071,594 | 1 |
+| queue/mpmc_round_b1024 | hio-mpmc | 12 | crossbeam | 11.2 | 0.9 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 28 | crossbeam-seg | 32.3 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,412,346 | crossbeam-seg | 4,405,126 | 1.8 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 9,382,254 | crossbeam | 6,361,206 | 0.7 |
+| queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.3 |
+| queue/spsc_round_b1024 | hio-spsc | 3.3 | rtrb | 4.1 | 1.2 |
+| queue/spsc_seg_round | hio-spsc-seg | 3.5 | crossbeam-seg | 32.4 | 9.4 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,286,323 | crossbeam-seg | 3,590,456 | 2.8 |
+| queue/spsc_xthread_b1024 | hio-spsc | 2,429,078 | crossbeam | 1,018,871 | 0.4 |
+| req/http_body_64k | hio-req | 85,946.3 | hyper-mt | 74,748.7 | 0.9 |
+| req/http_concurrent_16 | hio-req | 13,901.3 | hyper-mt | 8,171.6 | 0.6 |
+| req/http_keepalive | hio-req | 54,837.8 | hyper-mt | 51,491.2 | 0.9 |
+| req/https_keepalive | hio-req | 67,190.5 | hyper-ct | 58,952.3 | 0.9 |
+| signal/recv_one | hio | 1,640.2 | tokio | 3,931.7 | 2.4 |
+| slab/dense_insert_remove | hio-dense | 3.5 | slab | 2.6 | 0.7 |
 | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-| slab/gen_insert_remove | hio-gen | 6.7 | slab | 2.8 | 0.4 |
-| slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.1 | 0.7 |
-| slab/insert_remove | hio-slab | 8.8 | slab | 2.8 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.3 | slotmap | 1.1 | 0.5 |
-| spawn/blocking_batch64 | hio | 124,655.8 | tokio | 401,165.9 | 3.2 |
-| spawn/blocking_round | hio | 21,929.4 | tokio | 35,870.3 | 1.6 |
-| spawn/done | hio | 81.3 | monoio | 148.4 | 1.8 |
-| spawn/many_batch | hio | 5,625.8 | monoio | 4,289.1 | 0.8 |
-| spawn/remote_wake | hio-mesh | 39,033.8 | - | - | - |
-| spawn/yield_rt | hio | 26.3 | tokio-mt | 33.3 | 1.3 |
+| slab/gen_insert_remove | hio-gen | 3.6 | slab | 2.7 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 1.6 | slotmap | 1.4 | 0.8 |
+| slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 |
+| slab/lookup_hot | hio-slab | 2 | slotmap | 1.2 | 0.6 |
+| spawn/blocking_batch64 | hio | 152,159.5 | tokio | 546,116.2 | 3.6 |
+| spawn/blocking_round | hio | 23,228.3 | tokio | 28,905.5 | 1.2 |
+| spawn/done | hio | 62.1 | monoio | 147.8 | 2.4 |
+| spawn/many_batch | hio | 2,793.9 | monoio | 4,422.9 | 1.6 |
+| spawn/remote_wake | hio-mesh | 41,107.4 | - | - | - |
+| spawn/yield_rt | hio | 22.8 | tokio-mt | 34.6 | 1.5 |
 | sync/gate_round | hio | 0.7 | - | - | - |
-| sync/mpsc_pair | hio | 18.1 | tokio-ct | 84.4 | 4.7 |
-| sync/mutex_lock | hio | 5.8 | tokio-ct | 42.7 | 7.3 |
-| sync/notify_pingpong | hio | 80.8 | tokio-ct | 204.4 | 2.5 |
-| sync/oneshot_rt | hio | 26.7 | tokio-ct | 45.4 | 1.7 |
-| sync/rwlock_read | hio | 6.1 | tokio-ct | 38.6 | 6.4 |
-| sync/rwlock_write | hio | 5.4 | tokio-ct | 40 | 7.3 |
-| sync/sem_round | hio | 7.6 | tokio-ct | 42.4 | 5.6 |
-| timer/arm_cancel | hio | 29.1 | compio | 106.7 | 3.7 |
-| timer/fire_batch | - | - | compio | 77,526.1 | - |
-| timer/fire_batch_virtual | hio | 77,729.1 | tokio-ct | 411,836.4 | 5.3 |
-| timer/timeout_ready | hio | 11.6 | compio | 6 | 0.5 |
-| tls/echo_4k | hio | 62,333.4 | tokio-rustls | 77,234 | 1.2 |
-| tls/handshake_full | hio | 575,420.9 | tokio-rustls | 552,670.1 | 1 |
-| tls/handshake_resume | hio | 586,453.2 | tokio-rustls | 547,423.8 | 0.9 |
-| tls/pipe_64k | hio | 14,445,579 | tokio-rustls | 220,429,330 | 15.3 |
+| sync/mpsc_pair | hio | 21.4 | tokio-ct | 82.2 | 3.8 |
+| sync/mutex_lock | hio | 5.9 | tokio-ct | 42.6 | 7.2 |
+| sync/notify_pingpong | hio | 74.3 | tokio-ct | 204.8 | 2.8 |
+| sync/oneshot_rt | hio | 26.1 | tokio-ct | 44.1 | 1.7 |
+| sync/rwlock_read | hio | 6 | tokio-ct | 38.4 | 6.4 |
+| sync/rwlock_write | hio | 5.6 | tokio-ct | 39.8 | 7.1 |
+| sync/sem_round | hio | 8.5 | tokio-ct | 42.5 | 5 |
+| timer/arm_cancel | hio | 26.9 | compio | 109.4 | 4.1 |
+| timer/fire_batch | - | - | compio | 73,867.9 | - |
+| timer/fire_batch_virtual | hio | 36,425.6 | tokio-ct | 356,562.4 | 9.8 |
+| timer/timeout_ready | hio | 5.4 | compio | 5.6 | 1 |
+| tls/echo_4k | hio | 62,466.4 | tokio-rustls | 57,806.5 | 0.9 |
+| tls/handshake_full | hio | 575,757.4 | tokio-rustls | 554,717.5 | 1 |
+| tls/handshake_resume | hio | 543,162 | tokio-rustls | 525,593.1 | 1 |
+| tls/pipe_64k | hio | 13,566,224 | tokio-rustls | 18,188,376 | 1.3 |
 
 ### Linux aarch64
 
@@ -1035,128 +1046,128 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 58.8 | vec | 55.2 | 0.9 |
-| buf/alloc_free_4k | hio-local | 73.7 | bytes | 69.5 | 0.9 |
-| buf/alloc_free_64b | hio-local | 20.1 | vec | 19.4 | 1 |
-| buf/alloc_free_64k | hio-local | 79.6 | vec | 79.7 | 1 |
-| buf/clone_handle | hio-local | 5.1 | bytes | 19.7 | 3.9 |
-| buf/fill | hio-local | 102.7 | bytes | 102.2 | 1 |
+| buf/alloc_free_1m | hio-local | 61.4 | vec | 57.2 | 0.9 |
+| buf/alloc_free_4k | hio-local | 76.5 | vec | 75 | 1 |
+| buf/alloc_free_64b | hio-local | 21.6 | vec | 19.1 | 0.9 |
+| buf/alloc_free_64k | hio-local | 82.6 | vec | 79.3 | 1 |
+| buf/clone_handle | hio-local | 4.8 | bytes | 23 | 4.8 |
+| buf/fill | hio-local | 102.5 | bytes | 106.1 | 1 |
 | buf/pool_1m | hio-pool | 3.8 | - | - | - |
-| buf/pool_4k | hio-pool | 39.3 | - | - | - |
-| buf/pool_64b | hio-pool | 41.4 | - | - | - |
-| buf/pool_64k | hio-pool | 41.8 | - | - | - |
-| buf/split_view | hio-local | 4.5 | bytes | 34.6 | 7.7 |
-| chan/async_spsc_b100 | hio-chan | 86.6 | crossfire | 34.1 | 0.4 |
-| chan/mpmc16_b100 | hio-chan | 360.1 | crossbeam | 114.8 | 0.3 |
-| chan/mpmc16_unbounded | hio-chan | 43.2 | crossbeam | 35.5 | 0.8 |
-| chan/mpmc2_b100 | hio-chan | 98.5 | crossfire | 128.9 | 1.3 |
-| chan/mpmc2_unbounded | hio-chan | 48.7 | crossbeam | 38.9 | 0.8 |
-| chan/mpmc4_b100 | hio-chan | 125 | crossbeam | 128 | 1 |
-| chan/mpmc4_unbounded | hio-chan | 58.1 | crossbeam | 35.9 | 0.6 |
-| chan/mpmc8_b100 | hio-chan | 249.2 | crossfire | 129 | 0.5 |
-| chan/mpmc8_unbounded | hio-chan | 43.4 | crossbeam | 38.6 | 0.9 |
-| chan/mpsc1_b100 | hio-chan | 277.2 | crossfire | 253 | 0.9 |
-| chan/mpsc1_unbounded | hio-chan | 32.9 | crossfire | 49.5 | 1.5 |
-| chan/mpsc16_b100 | hio-chan | 608.6 | crossbeam | 211.7 | 0.3 |
-| chan/mpsc16_unbounded | hio-chan | 14.4 | crossfire | 39.7 | 2.8 |
-| chan/mpsc2_b100 | hio-chan | 330.4 | crossbeam | 143.7 | 0.4 |
-| chan/mpsc2_unbounded | hio-chan | 17 | crossfire | 37.9 | 2.2 |
-| chan/mpsc4_b100 | hio-chan | 334 | crossbeam | 204.9 | 0.6 |
-| chan/mpsc4_unbounded | hio-chan | 12.1 | crossfire | 35.1 | 2.9 |
-| chan/mpsc8_b100 | hio-chan | 355.3 | crossbeam | 210.9 | 0.6 |
-| chan/mpsc8_unbounded | hio-chan | 17.1 | crossfire | 39 | 2.3 |
-| chan/multiplex4 | hio-chan | 59.5 | crossfire | 35.2 | 0.6 |
-| chan/oneshot_rt | hio-chan | 382 | crossfire | 333.1 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 102.2 | kanal | 52.7 | 0.5 |
-| chan/rt_mpsc4_b100 | hio-chan | 89.7 | crossfire | 50.4 | 0.6 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 57.4 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 44.3 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 284.4 | kanal | 142.5 | 0.5 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 1,848.8 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 58.3 | kanal | 75.4 | 1.3 |
-| chan/rt_oneshot | hio-chan | 193.5 | tokio | 369.5 | 1.9 |
-| chan/rt_select4_rr | hio-chan | 118.6 | kanal | 71.8 | 0.6 |
-| chan/rt_select4_typed_rr | hio-chan | 149.1 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 77.9 | crossfire | 34.6 | 0.4 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 46.5 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 39.1 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 226.2 | kanal | 128.8 | 0.6 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 1,661.1 | - | - | - |
-| chan/select4_bias | hio-chan | 155.1 | crossfire | 182.1 | 1.2 |
-| chan/select4_rand | hio-chan | 92.9 | crossfire | 111.7 | 1.2 |
-| chan/select4_rr | hio-chan | 109.7 | crossfire | 133.9 | 1.2 |
-| chan/spsc_b100 | hio-chan | 487.6 | crossbeam | 181.6 | 0.4 |
-| chan/spsc_one | hio-chan | 1,566.7 | kanal | 2,427.1 | 1.5 |
-| chan/spsc_unbounded | hio-chan | 38.8 | crossfire | 49.7 | 1.3 |
-| chan/wg10k | hio-chan-inline | 80,195.3 | crossfire-inline | 100,849.6 | 1.3 |
-| dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
-| dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
-| dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
-| dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
-| dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
-| fs/direct_rand_4k | hio | 722,192.3 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 1,246,954 | - | - | - |
-| fs/direct_rand_write_4k | hio | 814,890.9 | - | - | - |
-| fs/open_close | hio | 2,558.2 | std | 1,962.4 | 0.8 |
-| fs/rand_read_4k | hio | 2,485.8 | std | 2,921.3 | 1.2 |
-| fs/seq_read_1m | hio | 18,617,890 | compio | 18,775,811 | 1 |
-| fs/seq_write_1m | hio | 153,482,611 | std | 148,371,198 | 1 |
-| fs/writev_batch | hio | 103,216.6 | std | 8,838.4 | 0.1 |
-| mock/chaos_echo_4k | - | - | mock | 5,720.6 | - |
-| mock/tcp_echo_4k | - | - | mock | 4,369.3 | - |
-| mock/wake_storm | - | - | mock | 21.1 | - |
-| net/tcp_conn_rate | hio | 135,296.5 | compio | 137,247 | 1 |
-| net/tcp_echo_64b | hio-throughput | 22,864.7 | tokio | 22,728 | 1 |
-| net/tcp_echo_mesh | hio | 427,365.7 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 711,315.2 | monoio | 1,476,081.2 | 2.1 |
-| net/tcp_pipe_64k | hio | 26,153,670 | compio | 27,006,432 | 1 |
-| net/tcp_proxy_4k | hio | 58,950.8 | monoio | 46,253.5 | 0.8 |
-| net/udp_batch_64 | hio | 471,221 | tokio | 675,424.5 | 1.4 |
-| net/udp_managed_64 | hio-classic | 460,541.2 | - | - | - |
-| net/udp_pingpong | hio | 15,458.8 | monoio | 15,582 | 1 |
-| net/uds_echo_64k | hio | 13,917,198 | monoio | 13,782,037 | 1 |
-| queue/mpmc_round_b1024 | hio-mpmc | 31.2 | crossbeam | 32.3 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 46.8 | crossbeam-seg | 49.2 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,213,451 | crossbeam-seg | 3,262,889 | 0.8 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 4,831,453 | crossbeam | 5,463,895 | 1.1 |
-| queue/one_round | hio-one | 18.4 | crossbeam | 32 | 1.7 |
-| queue/spsc_round_b1024 | hio-spsc | 10.5 | rtrb | 10.8 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 12.3 | crossbeam-seg | 47.1 | 3.8 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,694,285 | crossbeam-seg | 4,498,372 | 2.7 |
-| queue/spsc_xthread_b1024 | hio-spsc | 781,162 | rtrb | 726,362 | 0.9 |
-| req/http_body_64k | hio-req | 352,617 | hyper-mt | 347,263 | 1 |
-| req/http_concurrent_16 | hio-req | 21,891.6 | hyper-mt | 33,860 | 1.5 |
-| req/http_keepalive | hio-req | 190,036.6 | hyper-ct | 215,139.5 | 1.1 |
-| req/https_keepalive | hio-req | 322,847.4 | hyper-mt | 201,296.6 | 0.6 |
-| signal/recv_one | hio | 2,958.5 | tokio | 7,584.6 | 2.6 |
-| slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.8 | 1.2 |
-| slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.4 | 0.9 |
-| slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.4 | 0.7 |
-| slab/insert_remove | hio-slab | 10.7 | slotmap | 3 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
-| spawn/blocking_batch64 | hio | 158,813.3 | tokio | 1,154,853.7 | 7.3 |
-| spawn/blocking_round | hio | 36,491.3 | tokio | 108,557.5 | 3 |
-| spawn/done | hio | 67.2 | tokio-ct | 292.5 | 4.4 |
-| spawn/many_batch | hio | 2,779.8 | monoio | 5,545.2 | 2 |
-| spawn/remote_wake | hio-mesh | 187,419.8 | - | - | - |
-| spawn/yield_rt | hio | 27.7 | tokio-mt | 71.1 | 2.6 |
-| sync/gate_round | hio | 0.8 | - | - | - |
-| sync/mpsc_pair | hio | 19.8 | tokio-ct | 120.6 | 6.1 |
-| sync/mutex_lock | hio | 7.1 | tokio-ct | 67.9 | 9.6 |
-| sync/notify_pingpong | hio | 89.5 | tokio-ct | 313.3 | 3.5 |
-| sync/oneshot_rt | hio | 31.7 | tokio-ct | 81.8 | 2.6 |
-| sync/rwlock_read | hio | 6.6 | tokio-ct | 58.9 | 9 |
-| sync/rwlock_write | hio | 6.6 | tokio-ct | 62.8 | 9.6 |
-| sync/sem_round | hio | 9.4 | tokio-ct | 61.3 | 6.6 |
-| timer/arm_cancel | hio | 36.3 | compio | 108.8 | 3 |
-| timer/fire_batch | - | - | compio | 84,167.4 | - |
-| timer/fire_batch_virtual | hio | 47,166.1 | tokio-ct | 654,576 | 13.9 |
-| timer/timeout_ready | hio | 5.3 | compio | 5.7 | 1.1 |
-| tls/echo_4k | hio | 219,129.6 | tokio-rustls | 203,016.5 | 0.9 |
-| tls/handshake_full | hio | 1,849,388.8 | tokio-rustls | 2,113,923.7 | 1.1 |
-| tls/handshake_resume | hio | 2,023,634 | tokio-rustls | 1,995,463.8 | 1 |
-| tls/pipe_64k | hio | 25,510,988 | tokio-rustls | 29,519,399 | 1.2 |
+| buf/pool_4k | hio-pool | 42.7 | - | - | - |
+| buf/pool_64b | hio-pool | 39.7 | - | - | - |
+| buf/pool_64k | hio-pool | 43.6 | - | - | - |
+| buf/split_view | hio-local | 5.1 | bytes | 23.3 | 4.6 |
+| chan/async_spsc_b100 | hio-chan | 30.3 | crossfire | 37.6 | 1.2 |
+| chan/mpmc16_b100 | hio-chan | 90 | crossbeam | 111.9 | 1.2 |
+| chan/mpmc16_unbounded | hio-chan | 24.1 | crossbeam | 40.7 | 1.7 |
+| chan/mpmc2_b100 | hio-chan | 125.8 | crossfire | 107.4 | 0.9 |
+| chan/mpmc2_unbounded | hio-chan | 41.9 | crossfire | 36.1 | 0.9 |
+| chan/mpmc4_b100 | hio-chan | 90.5 | crossbeam | 119.3 | 1.3 |
+| chan/mpmc4_unbounded | hio-chan | 31.2 | crossfire | 36.5 | 1.2 |
+| chan/mpmc8_b100 | hio-chan | 103.4 | crossbeam | 134.9 | 1.3 |
+| chan/mpmc8_unbounded | hio-chan | 24 | crossbeam | 43.2 | 1.8 |
+| chan/mpsc1_b100 | hio-chan | 89.5 | crossbeam | 114.3 | 1.3 |
+| chan/mpsc1_unbounded | hio-chan | 28.8 | crossbeam | 47 | 1.6 |
+| chan/mpsc16_b100 | hio-chan | 114.6 | crossbeam | 219.8 | 1.9 |
+| chan/mpsc16_unbounded | hio-chan | 10.9 | crossbeam | 40.5 | 3.7 |
+| chan/mpsc2_b100 | hio-chan | 75.9 | crossbeam | 145.6 | 1.9 |
+| chan/mpsc2_unbounded | hio-chan | 21.3 | crossbeam | 35 | 1.6 |
+| chan/mpsc4_b100 | hio-chan | 101.1 | crossbeam | 196.4 | 1.9 |
+| chan/mpsc4_unbounded | hio-chan | 12.8 | crossfire | 34.6 | 2.7 |
+| chan/mpsc8_b100 | hio-chan | 110.9 | crossbeam | 217.4 | 2 |
+| chan/mpsc8_unbounded | hio-chan | 12 | crossbeam | 37.4 | 3.1 |
+| chan/multiplex4 | hio-chan | 46.9 | crossfire | 27.1 | 0.6 |
+| chan/oneshot_rt | hio-chan | 417.6 | crossfire | 412.1 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 44.2 | kanal | 51.1 | 1.2 |
+| chan/rt_mpsc4_b100 | hio-chan | 36.4 | crossfire | 46.3 | 1.3 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 36.3 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 39.4 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 207.8 | kanal | 137.1 | 0.7 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 1,727.9 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 40.1 | kanal | 69.9 | 1.7 |
+| chan/rt_oneshot | hio-chan | 173.9 | tokio | 461 | 2.7 |
+| chan/rt_select4_rr | hio-chan | 71.3 | kanal | 77.6 | 1.1 |
+| chan/rt_select4_typed_rr | hio-chan | 73.9 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 30 | crossfire | 38.7 | 1.3 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 29.6 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 27.8 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 163.8 | kanal | 130.4 | 0.8 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 1,536.2 | - | - | - |
+| chan/select4_bias | hio-chan | 72.3 | crossfire | 172.4 | 2.4 |
+| chan/select4_rand | hio-chan | 110.6 | crossfire | 86.4 | 0.8 |
+| chan/select4_rr | hio-chan | 112.7 | crossfire | 92.5 | 0.8 |
+| chan/spsc_b100 | hio-chan | 110.4 | crossbeam | 101.8 | 0.9 |
+| chan/spsc_one | hio-chan | 596.8 | kanal | 1,206.1 | 2 |
+| chan/spsc_unbounded | hio-chan | 41.4 | crossfire | 47.6 | 1.1 |
+| chan/wg10k | hio-chan-inline | 80,107.1 | crossfire-inline | 98,688 | 1.2 |
+| dns/cache_hit | hio | 18.4 | tokio-table | 19.5 | 1.1 |
+| dns/codec_decode_reply_a4 | hio | 175.2 | hickory | 762 | 4.3 |
+| dns/codec_encode_query | hio | 55.4 | hickory | 550.1 | 9.9 |
+| dns/local_udp_query | hio | 156,307.6 | tokio-udp | 176,273.8 | 1.1 |
+| dns/singleflight_64 | hio | 212,380.4 | tokio-udp | 2,422,633.1 | 11.4 |
+| fs/direct_rand_4k | hio | 386,318.4 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 938,927.9 | - | - | - |
+| fs/direct_rand_write_4k | hio | 304,713 | - | - | - |
+| fs/open_close | hio | 2,405.9 | std | 2,058.7 | 0.9 |
+| fs/rand_read_4k | hio | 2,470.5 | std | 2,423 | 1 |
+| fs/seq_read_1m | hio | 14,740,239 | compio | 11,621,951 | 0.8 |
+| fs/seq_write_1m | hio | 193,185,913 | smol | 113,124,380 | 0.6 |
+| fs/writev_batch | hio | 115,618.8 | std | 7,836.9 | 0.1 |
+| mock/chaos_echo_4k | - | - | mock | 5,704.8 | - |
+| mock/tcp_echo_4k | - | - | mock | 4,217.5 | - |
+| mock/wake_storm | - | - | mock | 22.2 | - |
+| net/tcp_conn_rate | hio | 120,329.5 | monoio | 115,988.4 | 1 |
+| net/tcp_echo_64b | hio-lowmem | 23,409.2 | monoio | 19,051.9 | 0.8 |
+| net/tcp_echo_mesh | hio | 189,783 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 582,342.9 | monoio | 1,517,961.2 | 2.6 |
+| net/tcp_pipe_64k | hio | 25,456,867 | monoio | 25,221,467 | 1 |
+| net/tcp_proxy_4k | hio | 69,809.8 | monoio | 50,769.2 | 0.7 |
+| net/udp_batch_64 | hio | 511,972.2 | std | 627,918.1 | 1.2 |
+| net/udp_managed_64 | hio-managed | 382,371.5 | - | - | - |
+| net/udp_pingpong | hio | 14,980.1 | monoio | 13,899.6 | 0.9 |
+| net/uds_echo_64k | hio | 14,815,999 | monoio | 13,507,195 | 0.9 |
+| queue/mpmc_round_b1024 | hio-mpmc | 31.6 | crossbeam | 33.6 | 1.1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 47.6 | crossbeam-seg | 49.5 | 1 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,241,769 | crossbeam-seg | 3,501,169 | 1.1 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 4,342,492 | crossbeam | 3,934,250 | 0.9 |
+| queue/one_round | hio-one | 18.6 | crossbeam | 30.6 | 1.6 |
+| queue/spsc_round_b1024 | hio-spsc | 10.3 | rtrb | 10.6 | 1 |
+| queue/spsc_seg_round | hio-spsc-seg | 13 | crossbeam-seg | 47.2 | 3.6 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 1,520,604 | crossbeam-seg | 4,961,893 | 3.3 |
+| queue/spsc_xthread_b1024 | hio-spsc | 1,171,883 | rtrb | 693,842 | 0.6 |
+| req/http_body_64k | hio-req | 226,396.6 | hyper-ct | 213,676.3 | 0.9 |
+| req/http_concurrent_16 | hio-req | 20,658.3 | hyper-mt | 15,840 | 0.8 |
+| req/http_keepalive | hio-req | 154,074.1 | hyper-mt | 137,391.4 | 0.9 |
+| req/https_keepalive | hio-req | 216,776.7 | hyper-ct | 190,207.9 | 0.9 |
+| signal/recv_one | hio | 2,900.7 | tokio | 7,359.2 | 2.5 |
+| slab/dense_insert_remove | hio-dense | 3.3 | slab | 4 | 1.2 |
+| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.6 | 1.1 |
+| slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 3.1 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.6 | 0.9 |
+| slab/insert_remove | hio-slab | 8.6 | slotmap | 2.9 | 0.3 |
+| slab/lookup_hot | hio-slab | 2.8 | slab | 1.6 | 0.6 |
+| spawn/blocking_batch64 | hio | 114,205.9 | tokio | 572,443.7 | 5 |
+| spawn/blocking_round | hio | 26,637.6 | tokio | 89,148.5 | 3.3 |
+| spawn/done | hio | 71.9 | monoio | 314.8 | 4.4 |
+| spawn/many_batch | hio | 2,775.2 | monoio | 5,406.2 | 1.9 |
+| spawn/remote_wake | hio-mesh | 111,565.1 | - | - | - |
+| spawn/yield_rt | hio | 27.8 | tokio-mt | 62.2 | 2.2 |
+| sync/gate_round | hio | 0.7 | - | - | - |
+| sync/mpsc_pair | hio | 20.2 | tokio-ct | 115.3 | 5.7 |
+| sync/mutex_lock | hio | 7.3 | tokio-ct | 65 | 8.9 |
+| sync/notify_pingpong | hio | 83.6 | tokio-ct | 310.3 | 3.7 |
+| sync/oneshot_rt | hio | 33.7 | tokio-ct | 90.7 | 2.7 |
+| sync/rwlock_read | hio | 6.9 | tokio-ct | 58.9 | 8.5 |
+| sync/rwlock_write | hio | 6.3 | tokio-ct | 56 | 8.9 |
+| sync/sem_round | hio | 9.5 | tokio-ct | 63.7 | 6.7 |
+| timer/arm_cancel | hio | 37.4 | compio | 108.2 | 2.9 |
+| timer/fire_batch | - | - | compio | 79,603.2 | - |
+| timer/fire_batch_virtual | hio | 47,249 | tokio-ct | 606,312.3 | 12.8 |
+| timer/timeout_ready | hio | 5.2 | compio | 6.4 | 1.2 |
+| tls/echo_4k | hio | 170,851.3 | tokio-rustls | 150,833.4 | 0.9 |
+| tls/handshake_full | hio | 1,598,950.2 | tokio-rustls | 1,716,777.4 | 1.1 |
+| tls/handshake_resume | hio | 1,711,472.1 | tokio-rustls | 1,717,824.6 | 1 |
+| tls/pipe_64k | hio | 39,441,104 | tokio-rustls | 18,702,289 | 0.5 |
 
 #### Linux aarch64 · 1 core
 
@@ -1164,128 +1175,128 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor media
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
-| buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
-| buf/alloc_free_64b | hio-local | 274.7 | vec | 273.5 | 1 |
-| buf/alloc_free_64k | hio-local | 34,586.4 | bytes | 34,892.3 | 1 |
-| buf/clone_handle | hio-local | 20.5 | bytes | 81.3 | 4 |
-| buf/fill | hio-local | 323.9 | vec | 311.4 | 1 |
-| buf/pool_1m | hio-pool | 23.3 | - | - | - |
-| buf/pool_4k | hio-pool | 140.4 | - | - | - |
-| buf/pool_64b | hio-pool | 136 | - | - | - |
-| buf/pool_64k | hio-pool | 139 | - | - | - |
-| buf/split_view | hio-local | 16.7 | bytes | 89.6 | 5.4 |
-| chan/async_spsc_b100 | hio-chan | 302.6 | crossfire | 191.7 | 0.6 |
-| chan/mpmc16_b100 | hio-chan | 4,072.8 | flume | 2,707.8 | 0.7 |
-| chan/mpmc16_unbounded | hio-chan | 348.5 | flume | 162.2 | 0.5 |
-| chan/mpmc2_b100 | hio-chan | 422.4 | kanal | 340.7 | 0.8 |
-| chan/mpmc2_unbounded | hio-chan | 311.5 | flume | 190.2 | 0.6 |
-| chan/mpmc4_b100 | hio-chan | 462.5 | kanal | 390.1 | 0.8 |
-| chan/mpmc4_unbounded | hio-chan | 244 | flume | 165.3 | 0.7 |
-| chan/mpmc8_b100 | hio-chan | 584.2 | crossfire | 617.3 | 1.1 |
-| chan/mpmc8_unbounded | hio-chan | 431.4 | flume | 170.4 | 0.4 |
-| chan/mpsc1_b100 | hio-chan | 2,072.2 | kanal | 291.2 | 0.1 |
-| chan/mpsc1_unbounded | hio-chan | 217 | kanal | 153 | 0.7 |
-| chan/mpsc16_b100 | hio-chan | 104,891.6 | kanal | 44,348.6 | 0.4 |
-| chan/mpsc16_unbounded | hio-chan | 223.1 | kanal | 149.9 | 0.7 |
-| chan/mpsc2_b100 | hio-chan | 2,751.6 | kanal | 566.6 | 0.2 |
-| chan/mpsc2_unbounded | hio-chan | 214.4 | kanal | 144.8 | 0.7 |
-| chan/mpsc4_b100 | hio-chan | 8,112.6 | kanal | 1,511.1 | 0.2 |
-| chan/mpsc4_unbounded | hio-chan | 216.2 | kanal | 142.9 | 0.7 |
-| chan/mpsc8_b100 | hio-chan | 17,256 | kanal | 9,747.7 | 0.6 |
-| chan/mpsc8_unbounded | hio-chan | 228.4 | kanal | 144.6 | 0.6 |
-| chan/multiplex4 | hio-chan | 3,824.9 | crossfire | 2,163.7 | 0.6 |
-| chan/oneshot_rt | hio-chan | 2,785.8 | crossfire | 2,438.1 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 286.7 | kanal | 318.3 | 1.1 |
-| chan/rt_mpsc4_b100 | hio-chan | 346.2 | crossfire | 291 | 0.8 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 311.5 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 262.3 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 1,842.4 | kanal | 799 | 0.4 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 1,690.7 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 261.2 | tokio | 650.5 | 2.5 |
-| chan/rt_oneshot | hio-chan | 1,322.3 | tokio | 2,629.1 | 2 |
-| chan/rt_select4_rr | hio-chan | 515 | tokio | 650.8 | 1.3 |
-| chan/rt_select4_typed_rr | hio-chan | 517.3 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 286 | crossfire | 191.4 | 0.7 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 243.5 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 202.8 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 1,465 | kanal | 719.8 | 0.5 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 1,425.2 | - | - | - |
-| chan/select4_bias | hio-chan | 4,105.6 | crossfire | 1,446.3 | 0.4 |
-| chan/select4_rand | hio-chan | 3,301.2 | crossfire | 3,927 | 1.2 |
-| chan/select4_rr | hio-chan | 3,874.6 | crossfire | 5,364.2 | 1.4 |
-| chan/spsc_b100 | hio-chan | 258 | crossfire | 237.4 | 0.9 |
-| chan/spsc_one | hio-chan | 15,547.1 | kanal | 4,690.5 | 0.3 |
-| chan/spsc_unbounded | hio-chan | 119.1 | kanal | 156.5 | 1.3 |
-| chan/wg10k | hio-chan-inline | 232,197.5 | crossfire-inline | 296,100.4 | 1.3 |
-| dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
-| dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
-| dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
-| dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
-| fs/direct_rand_4k | hio | 242,618.9 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 3,191,871 | - | - | - |
-| fs/direct_rand_write_4k | hio | 181,130.2 | - | - | - |
-| fs/open_close | hio | 41,196.5 | std | 9,291.8 | 0.2 |
-| fs/rand_read_4k | hio | 38,814.5 | std | 8,063.8 | 0.2 |
-| fs/seq_read_1m | hio | 63,434,687 | std | 48,371,354 | 0.8 |
-| fs/seq_write_1m | hio | 103,423,541 | std | 99,988,907 | 1 |
-| fs/writev_batch | hio | 47,370.8 | std | 10,588.9 | 0.2 |
-| mock/chaos_echo_4k | - | - | mock | 17,196 | - |
-| mock/tcp_echo_4k | - | - | mock | 14,444.6 | - |
-| mock/wake_storm | - | - | mock | 78.3 | - |
-| net/tcp_conn_rate | hio | 947,861.8 | std | 739,777.3 | 0.8 |
-| net/tcp_echo_64b | hio-throughput | 174,406.6 | tokio | 184,783.4 | 1.1 |
-| net/tcp_echo_mesh | hio | 242,802 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 15,535,416.5 | tokio | 59,711,042 | 3.8 |
-| net/tcp_pipe_64k | hio | 214,891,979 | std | 156,152,708 | 0.7 |
-| net/tcp_proxy_4k | hio | 412,662.1 | std | 405,389.6 | 1 |
-| net/udp_batch_64 | hio | 7,526,584.9 | smol | 8,343,468.7 | 1.1 |
-| net/udp_managed_64 | hio-classic | 4,098,288.6 | - | - | - |
-| net/udp_pingpong | hio | 159,699.7 | std | 162,675 | 1 |
-| net/uds_echo_64k | hio | 78,909,323 | tokio | 79,470,417 | 1 |
-| queue/mpmc_round_b1024 | hio-mpmc | 106.4 | crossbeam | 99.7 | 0.9 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 172.1 | crossbeam-seg | 188.7 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,263,021 | crossbeam-seg | 13,162,969 | 1.1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 27,172,604 | crossbeam | 12,555,781 | 0.5 |
-| queue/one_round | hio-one | 36.4 | crossbeam | 97.4 | 2.7 |
-| queue/spsc_round_b1024 | hio-spsc | 51.9 | rtrb | 60.9 | 1.2 |
-| queue/spsc_seg_round | hio-spsc-seg | 61.5 | crossbeam-seg | 189.1 | 3.1 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 5,337,969 | crossbeam-seg | 12,320,313 | 2.3 |
-| queue/spsc_xthread_b1024 | hio-spsc | 4,800,052 | rtrb | 4,081,719 | 0.9 |
-| req/http_body_64k | hio-req | 701,675.8 | hyper-ct | 425,121 | 0.6 |
-| req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
-| req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
-| req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
-| signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
-| slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
-| slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
-| slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
-| slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
-| slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
-| slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
-| spawn/blocking_batch64 | hio | 5,223,632.8 | tokio | 4,865,107.1 | 0.9 |
-| spawn/blocking_round | hio | 80,246.2 | tokio | 70,007 | 0.9 |
-| spawn/done | hio | 551.4 | tokio-ct | 2,097.7 | 3.8 |
-| spawn/many_batch | hio | 22,061.9 | smol | 99,205.1 | 4.5 |
-| spawn/remote_wake | hio-mesh | 75,501 | - | - | - |
-| spawn/yield_rt | hio | 210 | tokio-mt | 333.3 | 1.6 |
+| buf/alloc_free_1m | hio-local | 396.7 | vec | 381.8 | 1 |
+| buf/alloc_free_4k | hio-local | 462.3 | vec | 457.7 | 1 |
+| buf/alloc_free_64b | hio-local | 108 | vec | 96.9 | 0.9 |
+| buf/alloc_free_64k | hio-local | 413.4 | vec | 409.3 | 1 |
+| buf/clone_handle | hio-local | 20.7 | bytes | 81.3 | 3.9 |
+| buf/fill | hio-local | 333.3 | bytes | 326.7 | 1 |
+| buf/pool_1m | hio-pool | 23.6 | - | - | - |
+| buf/pool_4k | hio-pool | 147.9 | - | - | - |
+| buf/pool_64b | hio-pool | 143.8 | - | - | - |
+| buf/pool_64k | hio-pool | 151.5 | - | - | - |
+| buf/split_view | hio-local | 16.8 | bytes | 90.2 | 5.4 |
+| chan/async_spsc_b100 | hio-chan | 154.8 | crossfire | 183.6 | 1.2 |
+| chan/mpmc16_b100 | hio-chan | 4,653.1 | flume | 2,678.3 | 0.6 |
+| chan/mpmc16_unbounded | hio-chan | 248.5 | flume | 162.1 | 0.7 |
+| chan/mpmc2_b100 | hio-chan | 391.6 | kanal | 354.3 | 0.9 |
+| chan/mpmc2_unbounded | hio-chan | 280.6 | flume | 186.3 | 0.7 |
+| chan/mpmc4_b100 | hio-chan | 436 | kanal | 404.2 | 0.9 |
+| chan/mpmc4_unbounded | hio-chan | 273.1 | flume | 153 | 0.6 |
+| chan/mpmc8_b100 | hio-chan | 566.4 | crossfire | 509.1 | 0.9 |
+| chan/mpmc8_unbounded | hio-chan | 555.6 | flume | 152.9 | 0.3 |
+| chan/mpsc1_b100 | hio-chan | 300.6 | crossfire | 291.3 | 1 |
+| chan/mpsc1_unbounded | hio-chan | 170.7 | kanal | 154.1 | 0.9 |
+| chan/mpsc16_b100 | hio-chan | 148,678.6 | kanal | 40,195.9 | 0.3 |
+| chan/mpsc16_unbounded | hio-chan | 183 | kanal | 141.7 | 0.8 |
+| chan/mpsc2_b100 | hio-chan | 532.3 | kanal | 547.1 | 1 |
+| chan/mpsc2_unbounded | hio-chan | 175.1 | kanal | 167.7 | 1 |
+| chan/mpsc4_b100 | hio-chan | 1,784.8 | kanal | 1,718.4 | 1 |
+| chan/mpsc4_unbounded | hio-chan | 187.8 | kanal | 139.3 | 0.7 |
+| chan/mpsc8_b100 | hio-chan | 11,223.1 | kanal | 10,666.2 | 1 |
+| chan/mpsc8_unbounded | hio-chan | 194.3 | kanal | 136.8 | 0.7 |
+| chan/multiplex4 | hio-chan | 1,533.5 | crossfire | 2,249.4 | 1.5 |
+| chan/oneshot_rt | hio-chan | 2,767.6 | crossfire | 2,677.3 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 240.9 | kanal | 286.1 | 1.2 |
+| chan/rt_mpsc4_b100 | hio-chan | 203 | kanal | 272.1 | 1.3 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 200.6 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 197.8 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 1,593.3 | kanal | 780.2 | 0.5 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 1,620.7 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 227.3 | kanal | 461.9 | 2 |
+| chan/rt_oneshot | hio-chan | 981.7 | tokio | 2,708.6 | 2.8 |
+| chan/rt_select4_rr | hio-chan | 446.7 | kanal | 446.6 | 1 |
+| chan/rt_select4_typed_rr | hio-chan | 452.4 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 145.7 | crossfire | 185.6 | 1.3 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 146 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 141.3 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 1,136.9 | kanal | 691.6 | 0.6 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 1,175.3 | - | - | - |
+| chan/select4_bias | hio-chan | 2,375.2 | crossfire | 1,388.6 | 0.6 |
+| chan/select4_rand | hio-chan | 3,939.9 | crossfire | 4,294.1 | 1.1 |
+| chan/select4_rr | hio-chan | 2,430.1 | crossfire | 2,255.5 | 0.9 |
+| chan/spsc_b100 | hio-chan | 245.9 | crossfire | 233.6 | 1 |
+| chan/spsc_one | hio-chan | 16,549.9 | kanal | 4,815 | 0.3 |
+| chan/spsc_unbounded | hio-chan | 91.3 | kanal | 148 | 1.6 |
+| chan/wg10k | hio-chan-inline | 242,363.2 | crossfire-inline | 301,220.2 | 1.2 |
+| dns/cache_hit | hio | 71.1 | tokio-table | 67.4 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 639.5 | hickory | 3,147.1 | 4.9 |
+| dns/codec_encode_query | hio | 156.4 | hickory | 2,107.2 | 13.5 |
+| dns/local_udp_query | hio | 135,235.4 | tokio-udp | 222,209.8 | 1.6 |
+| dns/singleflight_64 | hio | 8,616,265.7 | tokio-udp | 12,979,366.3 | 1.5 |
+| fs/direct_rand_4k | hio | 234,574.1 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 3,236,546.5 | - | - | - |
+| fs/direct_rand_write_4k | hio | 179,956.7 | - | - | - |
+| fs/open_close | hio | 41,472.1 | std | 8,058 | 0.2 |
+| fs/rand_read_4k | hio | 39,700.2 | std | 6,168.4 | 0.2 |
+| fs/seq_read_1m | hio | 53,694,896 | std | 42,124,688 | 0.8 |
+| fs/seq_write_1m | hio | 91,741,875 | std | 86,965,781 | 0.9 |
+| fs/writev_batch | hio | 45,092.9 | std | 10,708.7 | 0.2 |
+| mock/chaos_echo_4k | - | - | mock | 17,231 | - |
+| mock/tcp_echo_4k | - | - | mock | 13,980.7 | - |
+| mock/wake_storm | - | - | mock | 78.6 | - |
+| net/tcp_conn_rate | hio | 977,449.7 | std | 783,042.1 | 0.8 |
+| net/tcp_echo_64b | hio-latency | 180,276 | std | 186,784.4 | 1 |
+| net/tcp_echo_mesh | hio | 260,644.1 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 15,834,140.7 | tokio | 68,216,770 | 4.3 |
+| net/tcp_pipe_64k | hio | 211,610,677 | std | 154,859,479 | 0.7 |
+| net/tcp_proxy_4k | hio | 423,058.8 | std | 430,029.9 | 1 |
+| net/udp_batch_64 | hio | 7,030,951.7 | smol | 8,351,783.9 | 1.2 |
+| net/udp_managed_64 | hio-classic | 4,401,173.6 | - | - | - |
+| net/udp_pingpong | hio | 166,617.5 | std | 167,419.3 | 1 |
+| net/uds_echo_64k | hio | 82,867,291 | std | 82,408,697 | 1 |
+| queue/mpmc_round_b1024 | hio-mpmc | 105.1 | crossbeam | 101.3 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 173.2 | crossbeam-seg | 177.6 | 1 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,034,531 | crossbeam-seg | 15,044,427 | 1.3 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 25,579,270 | crossbeam | 7,877,292 | 0.3 |
+| queue/one_round | hio-one | 36.3 | crossbeam | 99.7 | 2.7 |
+| queue/spsc_round_b1024 | hio-spsc | 46.9 | rtrb | 61.8 | 1.3 |
+| queue/spsc_seg_round | hio-spsc-seg | 62.5 | crossbeam-seg | 182.8 | 2.9 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 5,645,833 | crossbeam-seg | 13,816,666 | 2.4 |
+| queue/spsc_xthread_b1024 | hio-spsc | 4,318,802 | rtrb | 4,124,948 | 1 |
+| req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
+| req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
+| req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
+| req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
+| signal/recv_one | hio | 7,897.6 | tokio | 22,343.1 | 2.8 |
+| slab/dense_insert_remove | hio-dense | 14.2 | slab | 15.1 | 1.1 |
+| slab/dense_lookup_hot | hio-dense | 10.6 | slab | 10.7 | 1 |
+| slab/gen_insert_remove | hio-gen | 17.9 | slab | 15 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 14.8 | slab | 10.8 | 0.7 |
+| slab/insert_remove | hio-slab | 49 | slotmap | 15 | 0.3 |
+| slab/lookup_hot | hio-slab | 24.6 | slab | 10.9 | 0.4 |
+| spawn/blocking_batch64 | hio | 5,465,471.6 | tokio | 4,745,494.8 | 0.9 |
+| spawn/blocking_round | hio | 84,524.4 | tokio | 69,053.4 | 0.8 |
+| spawn/done | hio | 552.2 | tokio-ct | 2,668.8 | 4.8 |
+| spawn/many_batch | hio | 21,770.7 | smol | 93,181.9 | 4.3 |
+| spawn/remote_wake | hio-mesh | 76,728 | - | - | - |
+| spawn/yield_rt | hio | 211.4 | tokio-mt | 337.1 | 1.6 |
 | sync/gate_round | hio | 2.8 | - | - | - |
-| sync/mpsc_pair | hio | 133.7 | tokio-ct | 592.1 | 4.4 |
-| sync/mutex_lock | hio | 39.7 | tokio-ct | 308.2 | 7.8 |
-| sync/notify_pingpong | hio | 586.6 | tokio-ct | 1,656.5 | 2.8 |
-| sync/oneshot_rt | hio | 412.9 | tokio-ct | 607.7 | 1.5 |
-| sync/rwlock_read | hio | 39 | tokio-ct | 295.2 | 7.6 |
-| sync/rwlock_write | hio | 36.2 | tokio-ct | 304.8 | 8.4 |
-| sync/sem_round | hio | 63.6 | tokio-ct | 303.5 | 4.8 |
-| timer/arm_cancel | hio | 243.1 | tokio-mt | 1,537.3 | 6.3 |
-| timer/fire_batch | - | - | smol | 183,341.6 | - |
-| timer/fire_batch_virtual | hio | 440,711.8 | tokio-ct | 4,118,373.6 | 9.3 |
-| timer/timeout_ready | hio | 19.6 | tokio-ct | 329 | 16.7 |
-| tls/echo_4k | hio | 197,887.1 | tokio-rustls | 205,992.5 | 1 |
-| tls/handshake_full | hio | 3,085,408 | tokio-rustls | 2,808,626.3 | 0.9 |
-| tls/handshake_resume | hio | 3,146,612.8 | tokio-rustls | 2,862,447.9 | 0.9 |
-| tls/pipe_64k | hio | 142,944,167 | tokio-rustls | 110,987,031 | 0.8 |
+| sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
+| sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
+| sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
+| sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
+| sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
+| sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
+| sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
+| timer/arm_cancel | hio | 251.3 | tokio-mt | 1,585.2 | 6.3 |
+| timer/fire_batch | - | - | smol | 191,851.2 | - |
+| timer/fire_batch_virtual | hio | 326,670.8 | tokio-ct | 3,943,483.1 | 12.1 |
+| timer/timeout_ready | hio | 20 | tokio-ct | 338.9 | 17 |
+| tls/echo_4k | hio | 204,637 | tokio-rustls | 205,010.5 | 1 |
+| tls/handshake_full | hio | 3,016,897.6 | tokio-rustls | 2,809,614 | 0.9 |
+| tls/handshake_resume | hio | 3,090,638 | tokio-rustls | 2,840,568 | 0.9 |
+| tls/pipe_64k | hio | 163,309,271 | tokio-rustls | 115,533,750 | 0.7 |
 
 ### macOS aarch64
 
@@ -1415,128 +1426,128 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor medi
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 74.2 | vec | 69.5 | 0.9 |
-| buf/alloc_free_4k | hio-local | 17.6 | vec | 15.3 | 0.9 |
-| buf/alloc_free_64b | hio-local | 16.6 | bytes | 17.6 | 1.1 |
-| buf/alloc_free_64k | hio-local | 97.8 | bytes | 98.4 | 1 |
-| buf/clone_handle | hio-local | 4 | bytes | 4 | 1 |
-| buf/fill | hio-local | 40.3 | bytes | 39.6 | 1 |
+| buf/alloc_free_1m | hio-local | 73.8 | bytes | 71.1 | 1 |
+| buf/alloc_free_4k | hio-local | 16 | vec | 15.3 | 1 |
+| buf/alloc_free_64b | hio-local | 10.6 | vec | 10.3 | 1 |
+| buf/alloc_free_64k | hio-aligned | 97.8 | vec | 100.3 | 1 |
+| buf/clone_handle | hio-local | 3.8 | bytes | 4 | 1 |
+| buf/fill | hio-local | 39.8 | bytes | 38.9 | 1 |
 | buf/pool_1m | hio-pool | 1.8 | - | - | - |
-| buf/pool_4k | hio-pool | 10.7 | - | - | - |
-| buf/pool_64b | hio-pool | 10.8 | - | - | - |
-| buf/pool_64k | hio-pool | 11 | - | - | - |
-| buf/split_view | hio-local | 4.1 | bytes | 6.3 | 1.6 |
-| chan/async_spsc_b100 | hio-chan | 18.2 | crossfire | 14.1 | 0.8 |
-| chan/mpmc16_b100 | hio-chan | 69.8 | crossbeam | 44.7 | 0.6 |
-| chan/mpmc16_unbounded | hio-chan | 18.1 | crossbeam | 20.4 | 1.1 |
-| chan/mpmc2_b100 | hio-chan | 31.5 | crossbeam | 48.6 | 1.5 |
-| chan/mpmc2_unbounded | hio-chan | 17.7 | crossbeam | 13.2 | 0.7 |
-| chan/mpmc4_b100 | hio-chan | 39.7 | crossbeam | 60.6 | 1.5 |
-| chan/mpmc4_unbounded | hio-chan | 22 | crossbeam | 13.2 | 0.6 |
-| chan/mpmc8_b100 | hio-chan | 65.4 | crossbeam | 41.8 | 0.6 |
-| chan/mpmc8_unbounded | hio-chan | 23.8 | crossbeam | 17.6 | 0.7 |
-| chan/mpsc1_b100 | hio-chan | 48.2 | crossbeam | 35.2 | 0.7 |
-| chan/mpsc1_unbounded | hio-chan | 11.5 | std | 9.8 | 0.9 |
-| chan/mpsc16_b100 | hio-chan | 95.2 | crossbeam | 86.4 | 0.9 |
-| chan/mpsc16_unbounded | hio-chan | 4.7 | kanal | 12.6 | 2.7 |
-| chan/mpsc2_b100 | hio-chan | 83 | crossbeam | 23.5 | 0.3 |
-| chan/mpsc2_unbounded | hio-chan | 4.3 | kanal | 10.8 | 2.5 |
-| chan/mpsc4_b100 | hio-chan | 87.5 | crossbeam | 73.8 | 0.8 |
-| chan/mpsc4_unbounded | hio-chan | 5 | kanal | 11 | 2.2 |
-| chan/mpsc8_b100 | hio-chan | 94.3 | crossbeam | 111.6 | 1.2 |
-| chan/mpsc8_unbounded | hio-chan | 5.1 | kanal | 11.9 | 2.3 |
-| chan/multiplex4 | hio-chan | 7.7 | crossfire | 8.5 | 1.1 |
-| chan/oneshot_rt | hio-chan | 603.1 | tokio | 566.8 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 16.9 | kanal | 33.7 | 2 |
-| chan/rt_mpsc4_b100 | hio-chan | 17.2 | crossfire | 25.2 | 1.5 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 14.5 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 14.4 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 88.2 | kanal | 211.8 | 2.4 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 80.3 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 14.9 | kanal | 36.7 | 2.5 |
-| chan/rt_oneshot | hio-chan | 72.7 | tokio | 563.5 | 7.7 |
-| chan/rt_select4_rr | hio-chan | 27.4 | kanal | 36.7 | 1.3 |
-| chan/rt_select4_typed_rr | hio-chan | 28.5 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 12.9 | crossfire | 14.1 | 1.1 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 10.2 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 11.2 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 78 | kanal | 180.1 | 2.3 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 70.8 | - | - | - |
-| chan/select4_bias | hio-chan | 19.4 | crossfire | 45.3 | 2.3 |
-| chan/select4_rand | hio-chan | 31.1 | crossfire | 43 | 1.4 |
-| chan/select4_rr | hio-chan | 39.9 | crossfire | 41.1 | 1 |
-| chan/spsc_b100 | hio-chan | 18.2 | crossfire | 15 | 0.8 |
-| chan/spsc_one | hio-chan | 87.5 | crossbeam | 133 | 1.5 |
-| chan/spsc_unbounded | hio-chan | 8.4 | crossfire | 10.9 | 1.3 |
-| chan/wg10k | hio-chan-inline | 37,808.2 | crossfire-inline | 37,874.6 | 1 |
-| dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
-| dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
-| dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
-| dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
-| dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
-| fs/direct_rand_4k | hio | 7,556.8 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 26,110.3 | - | - | - |
-| fs/direct_rand_write_4k | hio | 128,262.1 | - | - | - |
-| fs/open_close | hio | 14,627.9 | std | 6,822.2 | 0.5 |
-| fs/rand_read_4k | hio | 6,811.9 | std | 811.2 | 0.1 |
-| fs/seq_read_1m | hio | 4,012,958 | std | 3,594,125 | 0.9 |
-| fs/seq_write_1m | hio | 9,065,041 | tokio | 8,194,375 | 0.9 |
-| fs/writev_batch | hio | 7,606 | std | 2,062 | 0.3 |
-| mock/chaos_echo_4k | - | - | mock | 2,413.4 | - |
-| mock/tcp_echo_4k | - | - | mock | 2,121.2 | - |
-| mock/wake_storm | - | - | mock | 4.5 | - |
-| net/tcp_conn_rate | hio | 84,666.6 | std | 70,345.1 | 0.8 |
-| net/tcp_echo_64b | hio-lowmem | 21,774 | std | 20,260.5 | 0.9 |
-| net/tcp_echo_mesh | hio | 55,482.8 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 593,657.3 | std | 631,304.4 | 1.1 |
-| net/tcp_pipe_64k | hio | 9,751,625 | tokio | 9,991,333 | 1 |
-| net/tcp_proxy_4k | hio | 40,187.7 | std | 44,088.5 | 1.1 |
-| net/udp_batch_64 | hio | 644,696.8 | std | 697,748.8 | 1.1 |
-| net/udp_managed_64 | hio-classic | 307,355.4 | - | - | - |
-| net/udp_pingpong | hio | 29,540.8 | std | 22,267.8 | 0.8 |
-| net/uds_echo_64k | hio | 18,550,959 | tokio | 15,808,250 | 0.9 |
-| queue/mpmc_round_b1024 | hio-mpmc | 12.7 | crossbeam | 12.3 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 18.2 | crossbeam-seg | 16.8 | 0.9 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,428,209 | crossbeam-seg | 1,582,625 | 1.1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 2,081,166 | crossbeam | 2,264,875 | 1.1 |
-| queue/one_round | hio-one | 8.8 | crossbeam | 16.1 | 1.8 |
-| queue/spsc_round_b1024 | hio-spsc | 5.1 | rtrb | 5.3 | 1 |
-| queue/spsc_seg_round | hio-spsc-seg | 5.1 | crossbeam-seg | 16 | 3.1 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 170,458 | crossbeam-seg | 1,563,542 | 9.2 |
-| queue/spsc_xthread_b1024 | hio-spsc | 242,250 | crossbeam | 759,750 | 3.1 |
-| req/http_body_64k | hio-req | 47,460.6 | hyper-ct | 40,033.9 | 0.8 |
-| req/http_concurrent_16 | hio-req | 11,884.9 | hyper-mt | 10,088.9 | 0.8 |
-| req/http_keepalive | hio-req | 23,965.3 | hyper-ct | 23,503.1 | 1 |
-| req/https_keepalive | hio-req | 25,722.1 | hyper-mt | 24,508 | 1 |
-| signal/recv_one | hio | 654.7 | tokio | 3,550.2 | 5.4 |
-| slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.7 | 1 |
+| buf/pool_4k | hio-pool | 10.9 | - | - | - |
+| buf/pool_64b | hio-pool | 10.5 | - | - | - |
+| buf/pool_64k | hio-pool | 11.1 | - | - | - |
+| buf/split_view | hio-local | 3.7 | bytes | 5.5 | 1.5 |
+| chan/async_spsc_b100 | hio-chan | 12.5 | crossfire | 14 | 1.1 |
+| chan/mpmc16_b100 | hio-chan | 70.4 | crossbeam | 45.2 | 0.6 |
+| chan/mpmc16_unbounded | hio-chan | 10.7 | crossbeam | 22.8 | 2.1 |
+| chan/mpmc2_b100 | hio-chan | 40.1 | crossbeam | 41.7 | 1 |
+| chan/mpmc2_unbounded | hio-chan | 19.2 | crossbeam | 11.7 | 0.6 |
+| chan/mpmc4_b100 | hio-chan | 53.9 | crossbeam | 60.6 | 1.1 |
+| chan/mpmc4_unbounded | hio-chan | 16.3 | crossbeam | 13.7 | 0.8 |
+| chan/mpmc8_b100 | hio-chan | 60.7 | crossbeam | 42.6 | 0.7 |
+| chan/mpmc8_unbounded | hio-chan | 11.2 | crossbeam | 19.4 | 1.7 |
+| chan/mpsc1_b100 | hio-chan | 16.7 | crossbeam | 31.5 | 1.9 |
+| chan/mpsc1_unbounded | hio-chan | 11 | crossfire | 10.4 | 0.9 |
+| chan/mpsc16_b100 | hio-chan | 70.5 | crossbeam | 97.3 | 1.4 |
+| chan/mpsc16_unbounded | hio-chan | 3.4 | kanal | 10.9 | 3.2 |
+| chan/mpsc2_b100 | hio-chan | 20.6 | crossbeam | 40.9 | 2 |
+| chan/mpsc2_unbounded | hio-chan | 4.4 | kanal | 10.5 | 2.4 |
+| chan/mpsc4_b100 | hio-chan | 26.6 | crossbeam | 80.1 | 3 |
+| chan/mpsc4_unbounded | hio-chan | 3.9 | kanal | 10.5 | 2.7 |
+| chan/mpsc8_b100 | hio-chan | 36 | crossbeam | 118 | 3.3 |
+| chan/mpsc8_unbounded | hio-chan | 4.2 | kanal | 10.7 | 2.6 |
+| chan/multiplex4 | hio-chan | 18.8 | crossfire | 8.1 | 0.4 |
+| chan/oneshot_rt | hio-chan | 530.4 | tokio | 536.5 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 15.4 | kanal | 32.7 | 2.1 |
+| chan/rt_mpsc4_b100 | hio-chan | 11.9 | crossfire | 23.4 | 2 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 12 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 11.9 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 71.2 | kanal | 207.8 | 2.9 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 71.5 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 10 | kanal | 31 | 3.1 |
+| chan/rt_oneshot | hio-chan | 59.2 | tokio | 548.1 | 9.3 |
+| chan/rt_select4_rr | hio-chan | 21.7 | kanal | 30.3 | 1.4 |
+| chan/rt_select4_typed_rr | hio-chan | 22.4 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 7.6 | crossfire | 14 | 1.8 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 7.8 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 7.5 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 65.1 | kanal | 181.4 | 2.8 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 64.7 | - | - | - |
+| chan/select4_bias | hio-chan | 32 | crossfire | 52.3 | 1.6 |
+| chan/select4_rand | hio-chan | 53.7 | crossfire | 43.8 | 0.8 |
+| chan/select4_rr | hio-chan | 55.3 | crossfire | 52.2 | 0.9 |
+| chan/spsc_b100 | hio-chan | 25.7 | crossfire | 14.7 | 0.6 |
+| chan/spsc_one | hio-chan | 83.4 | crossfire | 117.8 | 1.4 |
+| chan/spsc_unbounded | hio-chan | 10 | crossfire | 10.4 | 1 |
+| chan/wg10k | hio-chan-inline | 37,965.9 | crossfire-inline | 38,001.1 | 1 |
+| dns/cache_hit | hio | 6 | tokio-table | 5.7 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 88.1 | hickory | 357.1 | 4.1 |
+| dns/codec_encode_query | hio | 23 | hickory | 265.5 | 11.6 |
+| dns/local_udp_query | hio | 31,733.2 | tokio-udp | 95,382.3 | 3 |
+| dns/singleflight_64 | hio | 46,269.9 | tokio-udp | 3,834,812.5 | 82.9 |
+| fs/direct_rand_4k | hio | 7,393.1 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 23,972.5 | - | - | - |
+| fs/direct_rand_write_4k | hio | 115,864.8 | - | - | - |
+| fs/open_close | hio | 13,480.6 | std | 6,632.2 | 0.5 |
+| fs/rand_read_4k | hio | 6,558 | std | 853.8 | 0.1 |
+| fs/seq_read_1m | hio | 3,629,292 | std | 3,130,750 | 0.9 |
+| fs/seq_write_1m | hio | 9,092,459 | tokio | 8,184,791 | 0.9 |
+| fs/writev_batch | hio | 7,442.1 | std | 2,150.2 | 0.3 |
+| mock/chaos_echo_4k | - | - | mock | 2,416.7 | - |
+| mock/tcp_echo_4k | - | - | mock | 2,074 | - |
+| mock/wake_storm | - | - | mock | 4.4 | - |
+| net/tcp_conn_rate | hio | 75,165.1 | std | 60,448.8 | 0.8 |
+| net/tcp_echo_64b | hio-throughput | 19,547.2 | std | 15,877.9 | 0.8 |
+| net/tcp_echo_mesh | hio | 41,943.9 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 408,093 | tokio | 444,309.2 | 1.1 |
+| net/tcp_pipe_64k | hio | 7,462,959 | std | 6,730,500 | 0.9 |
+| net/tcp_proxy_4k | hio | 40,198.2 | std | 33,216.5 | 0.8 |
+| net/udp_batch_64 | hio | 592,126.8 | std | 609,719.2 | 1 |
+| net/udp_managed_64 | hio-classic | 287,980.6 | - | - | - |
+| net/udp_pingpong | hio | 21,106.7 | std | 19,409.1 | 0.9 |
+| net/uds_echo_64k | hio | 5,173,792 | tokio | 16,187,708 | 3.1 |
+| queue/mpmc_round_b1024 | hio-mpmc | 12.6 | crossbeam | 12.4 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 17.4 | crossbeam-seg | 15.9 | 0.9 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,418,708 | crossbeam-seg | 1,445,250 | 1 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 2,154,083 | crossbeam | 2,813,500 | 1.3 |
+| queue/one_round | hio-one | 8.7 | crossbeam | 15.9 | 1.8 |
+| queue/spsc_round_b1024 | hio-spsc | 5.3 | rtrb | 5.1 | 1 |
+| queue/spsc_seg_round | hio-spsc-seg | 4.9 | crossbeam-seg | 15.6 | 3.2 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 179,417 | crossbeam-seg | 886,709 | 4.9 |
+| queue/spsc_xthread_b1024 | hio-spsc | 268,958 | crossbeam | 671,375 | 2.5 |
+| req/http_body_64k | hio-req | 27,635.1 | hyper-ct | 29,935.8 | 1.1 |
+| req/http_concurrent_16 | hio-req | 8,282 | hyper-mt | 6,908.4 | 0.8 |
+| req/http_keepalive | hio-req | 19,634.2 | hyper-mt | 20,361.1 | 1 |
+| req/https_keepalive | hio-req | 20,378.2 | hyper-mt | 21,371.3 | 1 |
+| signal/recv_one | hio | 641.4 | tokio | 4,572.7 | 7.1 |
+| slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.6 | 1 |
 | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
-| slab/gen_insert_remove | hio-gen | 2.5 | slab | 1.7 | 0.7 |
-| slab/gen_lookup_hot | hio-gen | 1 | slab | 0.6 | 0.6 |
-| slab/insert_remove | hio-slab | 6.2 | slab | 1.7 | 0.3 |
-| slab/lookup_hot | hio-slab | 1.2 | slab | 0.6 | 0.5 |
-| spawn/blocking_batch64 | hio | 126,345.9 | tokio | 485,792.4 | 3.8 |
-| spawn/blocking_round | hio | 4,308.7 | tokio | 6,214.9 | 1.4 |
-| spawn/done | hio | 36 | smol | 235.3 | 6.5 |
-| spawn/many_batch | hio | 1,413.8 | smol | 9,975.2 | 7.1 |
-| spawn/remote_wake | hio-mesh | 7,030.2 | - | - | - |
-| spawn/yield_rt | hio | 14.8 | tokio-mt | 31.1 | 2.1 |
+| slab/gen_insert_remove | hio-gen | 2.3 | slab | 1.7 | 0.7 |
+| slab/gen_lookup_hot | hio-gen | 0.7 | slab | 0.6 | 0.9 |
+| slab/insert_remove | hio-slab | 5.8 | slab | 1.7 | 0.3 |
+| slab/lookup_hot | hio-slab | 1 | slab | 0.6 | 0.6 |
+| spawn/blocking_batch64 | hio | 136,037.9 | tokio | 506,360.5 | 3.7 |
+| spawn/blocking_round | hio | 3,573.9 | tokio | 5,951.6 | 1.7 |
+| spawn/done | hio | 35.7 | smol | 223.6 | 6.3 |
+| spawn/many_batch | hio | 1,355 | smol | 9,584.7 | 7.1 |
+| spawn/remote_wake | hio-mesh | 6,867.3 | - | - | - |
+| spawn/yield_rt | hio | 15.1 | tokio-mt | 30.9 | 2.1 |
 | sync/gate_round | hio | 0.3 | - | - | - |
-| sync/mpsc_pair | hio | 7.2 | tokio-ct | 137.6 | 19.2 |
-| sync/mutex_lock | hio | 2.7 | tokio-ct | 117.3 | 43 |
-| sync/notify_pingpong | hio | 47.6 | tokio-ct | 531.5 | 11.2 |
-| sync/oneshot_rt | hio | 21.7 | tokio-ct | 124.4 | 5.7 |
-| sync/rwlock_read | hio | 3.9 | tokio-ct | 116.9 | 29.7 |
-| sync/rwlock_write | hio | 2.7 | tokio-ct | 117.1 | 42.8 |
-| sync/sem_round | hio | 4.2 | tokio-ct | 117.4 | 28 |
-| timer/arm_cancel | hio | 12.9 | compio | 41.8 | 3.2 |
-| timer/fire_batch | - | - | compio | 58,367.2 | - |
-| timer/fire_batch_virtual | hio | 17,601.1 | tokio-ct | 401,135 | 22.8 |
-| timer/timeout_ready | hio | 2 | compio | 2 | 1 |
-| tls/echo_4k | hio | 27,657.8 | tokio-rustls | 30,801.9 | 1.1 |
-| tls/handshake_full | hio | 334,739.6 | tokio-rustls | 323,079.9 | 1 |
-| tls/handshake_resume | hio | 339,571.7 | tokio-rustls | 314,965.1 | 0.9 |
-| tls/pipe_64k | hio | 7,406,959 | tokio-rustls | 6,581,375 | 0.9 |
+| sync/mpsc_pair | hio | 7 | tokio-ct | 137.4 | 19.6 |
+| sync/mutex_lock | hio | 2.7 | tokio-ct | 116 | 43.2 |
+| sync/notify_pingpong | hio | 45.8 | tokio-ct | 519.4 | 11.3 |
+| sync/oneshot_rt | hio | 15.5 | tokio-ct | 115.8 | 7.5 |
+| sync/rwlock_read | hio | 3.9 | tokio-ct | 116.3 | 29.6 |
+| sync/rwlock_write | hio | 2.7 | tokio-ct | 114.3 | 42.7 |
+| sync/sem_round | hio | 4.2 | tokio-ct | 116.5 | 28 |
+| timer/arm_cancel | hio | 12.7 | compio | 42 | 3.3 |
+| timer/fire_batch | - | - | compio | 62,084.6 | - |
+| timer/fire_batch_virtual | hio | 17,540.4 | tokio-ct | 400,973.6 | 22.9 |
+| timer/timeout_ready | hio | 1.9 | compio | 2 | 1.1 |
+| tls/echo_4k | hio | 24,412.7 | tokio-rustls | 25,502.3 | 1 |
+| tls/handshake_full | hio | 326,980.6 | - | - | - |
+| tls/handshake_resume | hio | 336,729.7 | tokio-rustls | 300,772.7 | 0.9 |
+| tls/pipe_64k | hio | 6,222,500 | tokio-rustls | 6,852,667 | 1.1 |
 
 ### Windows x86_64
 
@@ -1546,126 +1557,126 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-aligned | 11,105.5 | bytes | 11,138.5 | 1 |
-| buf/alloc_free_4k | hio-aligned | 50.7 | vec | 51.1 | 1 |
-| buf/alloc_free_64b | hio-aligned | 48.7 | bytes | 58.4 | 1.2 |
-| buf/alloc_free_64k | hio-aligned | 233.2 | vec | 232.2 | 1 |
-| buf/clone_handle | hio-local | 3.8 | bytes | 21.7 | 5.8 |
-| buf/fill | hio-local | 74.5 | bytes | 46.2 | 0.6 |
-| buf/pool_1m | hio-pool | 2.5 | - | - | - |
-| buf/pool_4k | hio-pool | 31.6 | - | - | - |
-| buf/pool_64b | hio-pool | 30 | - | - | - |
-| buf/pool_64k | hio-pool | 32.4 | - | - | - |
-| buf/split_view | hio-local | 3.1 | bytes | 23.5 | 7.5 |
-| chan/async_spsc_b100 | hio-chan | 35.6 | crossfire | 32.1 | 0.9 |
-| chan/mpmc16_b100 | hio-chan | 28.6 | crossfire | 35.4 | 1.2 |
-| chan/mpmc16_unbounded | hio-chan | 28.1 | crossbeam | 36.3 | 1.3 |
-| chan/mpmc2_b100 | hio-chan | 28.8 | crossfire | 25.7 | 0.9 |
-| chan/mpmc2_unbounded | hio-chan | 37.9 | kanal | 29.3 | 0.8 |
-| chan/mpmc4_b100 | hio-chan | 27.3 | crossfire | 33.6 | 1.2 |
-| chan/mpmc4_unbounded | hio-chan | 36.2 | kanal | 27.3 | 0.8 |
-| chan/mpmc8_b100 | hio-chan | 29.1 | crossfire | 36.2 | 1.2 |
-| chan/mpmc8_unbounded | hio-chan | 36.1 | kanal | 29.3 | 0.8 |
-| chan/mpsc1_b100 | hio-chan | 53.4 | crossfire | 16.1 | 0.3 |
-| chan/mpsc1_unbounded | hio-chan | 30.9 | crossbeam | 29.3 | 1 |
-| chan/mpsc16_b100 | hio-chan | 79.6 | crossfire | 51.8 | 0.7 |
-| chan/mpsc16_unbounded | hio-chan | 16.9 | kanal | 29.9 | 1.8 |
-| chan/mpsc2_b100 | hio-chan | 55.9 | crossfire | 19.8 | 0.4 |
-| chan/mpsc2_unbounded | hio-chan | 11.4 | kanal | 25.3 | 2.2 |
-| chan/mpsc4_b100 | hio-chan | 64.1 | crossfire | 33.9 | 0.5 |
-| chan/mpsc4_unbounded | hio-chan | 13.8 | kanal | 25.6 | 1.9 |
-| chan/mpsc8_b100 | hio-chan | 74.4 | crossbeam | 45 | 0.6 |
-| chan/mpsc8_unbounded | hio-chan | 15.8 | kanal | 30 | 1.9 |
-| chan/multiplex4 | hio-chan | 16.1 | crossfire | 21.4 | 1.3 |
-| chan/oneshot_rt | hio-chan | 660.4 | tokio | 389.1 | 0.6 |
-| chan/rt_mpmc4_b100 | hio-chan | 35.7 | kanal | 37.3 | 1 |
-| chan/rt_mpsc4_b100 | hio-chan | 40.5 | kanal | 35.3 | 0.9 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 39.7 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 27.5 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 199 | kanal | 117 | 0.6 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 527.4 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 29.6 | kanal | 109.9 | 3.7 |
-| chan/rt_oneshot | hio-chan | 180.6 | tokio | 419.4 | 2.3 |
-| chan/rt_select4_rr | hio-chan | 58.2 | kanal | 92.7 | 1.6 |
-| chan/rt_select4_typed_rr | hio-chan | 59.9 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 31.7 | crossfire | 32.4 | 1 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 31.4 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 21 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 160.7 | kanal | 104.8 | 0.7 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 485 | - | - | - |
-| chan/select4_bias | hio-chan | 68.9 | crossfire | 66.7 | 1 |
-| chan/select4_rand | hio-chan | 62.4 | crossfire | 60.5 | 1 |
-| chan/select4_rr | hio-chan | 51.9 | crossfire | 58.1 | 1.1 |
-| chan/spsc_b100 | hio-chan | 6.2 | crossfire | 18.9 | 3 |
-| chan/spsc_one | hio-chan | 122.6 | kanal | 101.1 | 0.8 |
-| chan/spsc_unbounded | hio-chan | 4.3 | kanal | 26.9 | 6.3 |
-| chan/wg10k | hio-chan-inline | 62,918.1 | crossfire-inline | 95,893.6 | 1.5 |
-| dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
-| dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
-| dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
-| dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
-| fs/direct_rand_4k | hio | 87,554.4 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 307,321.4 | - | - | - |
-| fs/direct_rand_write_4k | hio | 53,944.3 | - | - | - |
-| fs/open_close | hio | 67,497.2 | std | 31,156.5 | 0.5 |
-| fs/rand_read_4k | hio | 7,148.4 | std | 4,430.8 | 0.6 |
-| fs/seq_read_1m | hio | 14,086,400 | std | 11,350,800 | 0.8 |
-| fs/seq_write_1m | hio | 24,670,000 | compio | 25,044,900 | 1 |
-| fs/writev_batch | hio | 42,147.7 | std | 25,894.6 | 0.6 |
-| mock/chaos_echo_4k | - | - | mock | 8,466.8 | - |
-| mock/tcp_echo_4k | - | - | mock | 8,221.3 | - |
-| mock/wake_storm | - | - | mock | 15.7 | - |
-| net/tcp_conn_rate | hio | 704,428.2 | std | 529,932.8 | 0.8 |
-| net/tcp_echo_64b | hio-latency | 44,472.9 | compio | 50,728.5 | 1.1 |
-| net/tcp_echo_mesh | hio | 121,424.8 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 2,074,029.2 | std | 5,633,528.6 | 2.7 |
-| net/tcp_pipe_64k | hio | 32,805,900 | smol | 35,049,800 | 1.1 |
-| net/tcp_proxy_4k | hio | 123,162.1 | compio | 120,334.5 | 1 |
-| net/udp_batch_64 | hio | 1,275,228.6 | std | 1,076,929.4 | 0.8 |
-| net/udp_managed_64 | hio-managed | 498,211.1 | - | - | - |
-| net/udp_pingpong | hio | 31,742.8 | smol | 29,703.3 | 0.9 |
-| queue/mpmc_round_b1024 | hio-mpmc | 14.6 | crossbeam | 15.5 | 1.1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 32.2 | crossbeam-seg | 40.1 | 1.2 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,572,100 | crossbeam-seg | 1,615,300 | 1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 987,100 | crossbeam | 1,130,200 | 1.1 |
-| queue/one_round | hio-one | 1.4 | crossbeam | 15.2 | 11.2 |
-| queue/spsc_round_b1024 | hio-spsc | 3.7 | rtrb | 4 | 1.1 |
-| queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 39.1 | 10.7 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 434,700 | crossbeam-seg | 1,647,200 | 3.8 |
-| queue/spsc_xthread_b1024 | hio-spsc | 548,600 | rtrb | 239,000 | 0.4 |
-| req/http_body_64k | hio-req | 92,297.3 | hyper-ct | 120,488.2 | 1.3 |
-| req/http_concurrent_16 | hio-req | 60,861.8 | hyper-mt | 37,940.8 | 0.6 |
-| req/http_keepalive | hio-req | 76,440.2 | hyper-mt | 66,413.3 | 0.9 |
-| req/https_keepalive | hio-req | 84,858.7 | hyper-ct | 88,053.2 | 1 |
-| slab/dense_insert_remove | hio-dense | 2.4 | slab | 2.5 | 1 |
-| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.8 | 1.2 |
-| slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 2.3 | 0.6 |
-| slab/gen_lookup_hot | hio-gen | 1.3 | slotmap | 1.8 | 1.3 |
-| slab/insert_remove | hio-slab | 9.7 | slab | 2.5 | 0.3 |
-| slab/lookup_hot | hio-slab | 2.6 | slab | 1.7 | 0.7 |
-| spawn/blocking_batch64 | hio | 284,146.9 | tokio | 1,854,167.2 | 6.5 |
-| spawn/blocking_round | hio | 11,704.6 | tokio | 22,126.2 | 1.9 |
-| spawn/done | hio | 69.8 | compio | 183.9 | 2.6 |
-| spawn/many_batch | hio | 2,553.3 | compio | 9,098.3 | 3.6 |
-| spawn/remote_wake | hio-mesh | 17,612.9 | - | - | - |
-| spawn/yield_rt | hio | 25.4 | compio | 37.1 | 1.5 |
-| sync/gate_round | hio | 0.6 | - | - | - |
-| sync/mpsc_pair | hio | 19.6 | tokio-ct | 134.7 | 6.9 |
-| sync/mutex_lock | hio | 5.7 | tokio-ct | 71 | 12.5 |
-| sync/notify_pingpong | hio | 66.5 | tokio-ct | 301.9 | 4.5 |
-| sync/oneshot_rt | hio | 64.9 | tokio-ct | 103.5 | 1.6 |
-| sync/rwlock_read | hio | 6.4 | tokio-ct | 58.8 | 9.1 |
-| sync/rwlock_write | hio | 5.8 | tokio-ct | 61.2 | 10.6 |
-| sync/sem_round | hio | 7.9 | tokio-ct | 64.3 | 8.1 |
-| timer/arm_cancel | hio | 33.5 | compio | 113.7 | 3.4 |
-| timer/fire_batch | - | - | compio | 61,692.2 | - |
-| timer/fire_batch_virtual | hio | 43,893.8 | tokio-ct | 637,246.8 | 14.5 |
-| timer/timeout_ready | hio | 3.8 | compio | 4.9 | 1.3 |
-| tls/echo_4k | hio | 53,993 | tokio-rustls | 92,218.2 | 1.7 |
-| tls/handshake_full | hio | 1,128,989 | tokio-rustls | 7,408,560 | 6.6 |
-| tls/handshake_resume | hio | 786,651.2 | tokio-rustls | 7,251,570.9 | 9.2 |
-| tls/pipe_64k | hio | 23,611,700 | tokio-rustls | 16,713,300 | 0.7 |
+| buf/alloc_free_1m | hio-local | 9,037.8 | bytes | 9,059.9 | 1 |
+| buf/alloc_free_4k | hio-local | 50.1 | vec | 48.4 | 1 |
+| buf/alloc_free_64b | hio-aligned | 52.8 | bytes | 53.5 | 1 |
+| buf/alloc_free_64k | hio-local | 203.3 | bytes | 204.3 | 1 |
+| buf/clone_handle | hio-local | 3.7 | bytes | 21.7 | 5.9 |
+| buf/fill | hio-local | 74.2 | bytes | 51 | 0.7 |
+| buf/pool_1m | hio-pool | 2.7 | - | - | - |
+| buf/pool_4k | hio-pool | 29.9 | - | - | - |
+| buf/pool_64b | hio-pool | 30.2 | - | - | - |
+| buf/pool_64k | hio-pool | 30.1 | - | - | - |
+| buf/split_view | hio-local | 3.1 | bytes | 21.4 | 7 |
+| chan/async_spsc_b100 | hio-chan | 23.7 | crossfire | 30.7 | 1.3 |
+| chan/mpmc16_b100 | hio-chan | 34.9 | crossfire | 34.8 | 1 |
+| chan/mpmc16_unbounded | hio-chan | 14.6 | crossbeam | 33.8 | 2.3 |
+| chan/mpmc2_b100 | hio-chan | 35 | crossfire | 25.8 | 0.7 |
+| chan/mpmc2_unbounded | hio-chan | 31 | kanal | 28.1 | 0.9 |
+| chan/mpmc4_b100 | hio-chan | 35.3 | crossfire | 32.3 | 0.9 |
+| chan/mpmc4_unbounded | hio-chan | 21.7 | kanal | 26.7 | 1.2 |
+| chan/mpmc8_b100 | hio-chan | 33 | crossfire | 34.5 | 1 |
+| chan/mpmc8_unbounded | hio-chan | 17.4 | crossbeam | 34.3 | 2 |
+| chan/mpsc1_b100 | hio-chan | 36.9 | crossfire | 16.9 | 0.5 |
+| chan/mpsc1_unbounded | hio-chan | 27 | kanal | 27.5 | 1 |
+| chan/mpsc16_b100 | hio-chan | 43.8 | crossfire | 52 | 1.2 |
+| chan/mpsc16_unbounded | hio-chan | 13.8 | kanal | 29.3 | 2.1 |
+| chan/mpsc2_b100 | hio-chan | 38 | crossfire | 21.3 | 0.6 |
+| chan/mpsc2_unbounded | hio-chan | 9.7 | kanal | 25.7 | 2.6 |
+| chan/mpsc4_b100 | hio-chan | 41.6 | crossfire | 36.5 | 0.9 |
+| chan/mpsc4_unbounded | hio-chan | 11.6 | kanal | 27.2 | 2.3 |
+| chan/mpsc8_b100 | hio-chan | 42.3 | crossbeam | 46.2 | 1.1 |
+| chan/mpsc8_unbounded | hio-chan | 14 | kanal | 26.3 | 1.9 |
+| chan/multiplex4 | hio-chan | 25.2 | crossfire | 20.9 | 0.8 |
+| chan/oneshot_rt | hio-chan | 484.8 | crossfire | 388.4 | 0.8 |
+| chan/rt_mpmc4_b100 | hio-chan | 35.3 | kanal | 39.1 | 1.1 |
+| chan/rt_mpsc4_b100 | hio-chan | 29.2 | kanal | 36.1 | 1.2 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 26.7 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 19.9 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 176.6 | kanal | 122.2 | 0.7 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 515.7 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 32.7 | kanal | 95.3 | 2.9 |
+| chan/rt_oneshot | hio-chan | 160.3 | tokio | 431.4 | 2.7 |
+| chan/rt_select4_rr | hio-chan | 54.2 | kanal | 94.5 | 1.7 |
+| chan/rt_select4_typed_rr | hio-chan | 59.8 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 23.4 | crossfire | 31.8 | 1.4 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 21.6 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 15.4 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 138.1 | kanal | 103.7 | 0.8 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 471.8 | - | - | - |
+| chan/select4_bias | hio-chan | 56.6 | crossfire | 64.6 | 1.1 |
+| chan/select4_rand | hio-chan | 88.4 | crossfire | 59.6 | 0.7 |
+| chan/select4_rr | hio-chan | 73 | crossfire | 56.3 | 0.8 |
+| chan/spsc_b100 | hio-chan | 29.4 | crossfire | 17.7 | 0.6 |
+| chan/spsc_one | hio-chan | 105.3 | kanal | 110 | 1 |
+| chan/spsc_unbounded | hio-chan | 3.5 | kanal | 24.1 | 6.9 |
+| chan/wg10k | hio-chan-inline | 64,422.6 | crossfire-inline | 98,397.1 | 1.5 |
+| dns/cache_hit | hio | 17.3 | tokio-table | 16.1 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 127.8 | hickory | 854.1 | 6.7 |
+| dns/codec_encode_query | hio | 31.5 | hickory | 763.2 | 24.2 |
+| dns/local_udp_query | hio | 136,218.4 | tokio-udp | 393,406.3 | 2.9 |
+| dns/singleflight_64 | hio | 148,056.7 | tokio-udp | 19,987,075 | 135 |
+| fs/direct_rand_4k | hio | 81,857.4 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 300,846.5 | - | - | - |
+| fs/direct_rand_write_4k | hio | 59,009.5 | - | - | - |
+| fs/open_close | hio | 36,286.9 | std | 29,307 | 0.8 |
+| fs/rand_read_4k | hio | 8,514.3 | std | 4,537.9 | 0.5 |
+| fs/seq_read_1m | hio | 16,489,000 | std | 11,424,500 | 0.7 |
+| fs/seq_write_1m | hio | 26,019,600 | std | 24,500,200 | 0.9 |
+| fs/writev_batch | hio | 37,107.9 | std | 33,350.5 | 0.9 |
+| mock/chaos_echo_4k | - | - | mock | 7,533.8 | - |
+| mock/tcp_echo_4k | - | - | mock | 7,980.1 | - |
+| mock/wake_storm | - | - | mock | 14.3 | - |
+| net/tcp_conn_rate | hio | 580,069.3 | std | 520,119.4 | 0.9 |
+| net/tcp_echo_64b | hio-latency | 42,888.9 | smol | 51,426.1 | 1.2 |
+| net/tcp_echo_mesh | hio | 122,834 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 1,981,589.6 | std | 5,426,400 | 2.7 |
+| net/tcp_pipe_64k | hio | 34,831,800 | smol | 36,283,900 | 1 |
+| net/tcp_proxy_4k | hio | 110,974.1 | compio | 128,553.6 | 1.2 |
+| net/udp_batch_64 | hio | 861,120 | compio | 1,294,409.4 | 1.5 |
+| net/udp_managed_64 | hio-managed | 517,050.5 | - | - | - |
+| net/udp_pingpong | hio | 31,171.6 | smol | 28,340.1 | 0.9 |
+| queue/mpmc_round_b1024 | hio-mpmc | 16 | crossbeam | 15.9 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 30.7 | crossbeam-seg | 40 | 1.3 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,364,800 | crossbeam-seg | 1,728,800 | 1.3 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 1,017,800 | crossbeam | 1,226,700 | 1.2 |
+| queue/one_round | hio-one | 1.4 | crossbeam | 16.3 | 11.8 |
+| queue/spsc_round_b1024 | hio-spsc | 4 | rtrb | 4 | 1 |
+| queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 44.4 | 12.1 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 355,400 | crossbeam-seg | 1,641,900 | 4.6 |
+| queue/spsc_xthread_b1024 | hio-spsc | 991,800 | rtrb | 214,300 | 0.2 |
+| req/http_body_64k | hio-req | 89,308.9 | hyper-mt | 109,688.1 | 1.2 |
+| req/http_concurrent_16 | hio-req | 58,051.2 | hyper-mt | 32,807 | 0.6 |
+| req/http_keepalive | hio-req | 75,238 | hyper-mt | 72,888 | 1 |
+| req/https_keepalive | hio-req | 91,271 | hyper-ct | 79,949.5 | 0.9 |
+| slab/dense_insert_remove | hio-dense | 2.8 | slab | 2.4 | 0.9 |
+| slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.9 | 1.3 |
+| slab/gen_insert_remove | hio-gen | 3.1 | slotmap | 2.4 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 1.2 | slab | 1.7 | 1.5 |
+| slab/insert_remove | hio-slab | 8.9 | slotmap | 2.4 | 0.3 |
+| slab/lookup_hot | hio-slab | 2.1 | slotmap | 1.8 | 0.8 |
+| spawn/blocking_batch64 | hio | 286,454.8 | tokio | 712,872 | 2.5 |
+| spawn/blocking_round | hio | 9,826.1 | tokio | 23,532.1 | 2.4 |
+| spawn/done | hio | 63.5 | compio | 177.8 | 2.8 |
+| spawn/many_batch | hio | 2,462.9 | compio | 9,128.9 | 3.7 |
+| spawn/remote_wake | hio-mesh | 17,424.6 | - | - | - |
+| spawn/yield_rt | hio | 25.8 | compio | 37.9 | 1.5 |
+| sync/gate_round | hio | 0.7 | - | - | - |
+| sync/mpsc_pair | hio | 19.4 | tokio-ct | 116.8 | 6 |
+| sync/mutex_lock | hio | 5.3 | tokio-ct | 68.3 | 12.9 |
+| sync/notify_pingpong | hio | 67.4 | tokio-ct | 304.4 | 4.5 |
+| sync/oneshot_rt | hio | 62.8 | tokio-ct | 102.1 | 1.6 |
+| sync/rwlock_read | hio | 6.5 | tokio-ct | 59.6 | 9.2 |
+| sync/rwlock_write | hio | 6 | tokio-ct | 58.5 | 9.8 |
+| sync/sem_round | hio | 8.6 | tokio-ct | 64.3 | 7.5 |
+| timer/arm_cancel | hio | 35.5 | compio | 119.9 | 3.4 |
+| timer/fire_batch | - | - | compio | 61,860.4 | - |
+| timer/fire_batch_virtual | hio | 43,485.3 | tokio-ct | 793,205.8 | 18.2 |
+| timer/timeout_ready | hio | 3.6 | compio | 4.4 | 1.2 |
+| tls/echo_4k | hio | 56,765.1 | tokio-rustls | 88,028.2 | 1.6 |
+| tls/handshake_full | hio | 1,147,248.9 | tokio-rustls | 7,379,685.2 | 6.4 |
+| tls/handshake_resume | hio | 759,556.3 | tokio-rustls | 6,644,015.8 | 8.7 |
+| tls/pipe_64k | hio | 23,806,800 | tokio-rustls | 16,812,100 | 0.7 |
 
 ### Windows aarch64
 
@@ -1675,124 +1686,124 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median
 
 | Scenario | Fastest hio impl | hio median | Top competitor | Competitor median | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 1,152.6 | vec | 1,141.1 | 1 |
-| buf/alloc_free_4k | hio-local | 624.5 | vec | 619.1 | 1 |
-| buf/alloc_free_64b | hio-local | 439.7 | vec | 435 | 1 |
-| buf/alloc_free_64k | hio-local | 2,947.9 | vec | 2,945.9 | 1 |
-| buf/clone_handle | hio-local | 12.7 | bytes | 49.7 | 3.9 |
-| buf/fill | hio-local | 203.9 | vec | 198.3 | 1 |
+| buf/alloc_free_1m | hio-local | 1,169.8 | vec | 1,161.8 | 1 |
+| buf/alloc_free_4k | hio-local | 559.5 | vec | 542.3 | 1 |
+| buf/alloc_free_64b | hio-local | 482.8 | vec | 463.1 | 1 |
+| buf/alloc_free_64k | hio-aligned | 2,908.4 | vec | 2,893.9 | 1 |
+| buf/clone_handle | hio-local | 12.7 | bytes | 49.4 | 3.9 |
+| buf/fill | hio-local | 203.1 | vec | 197.1 | 1 |
 | buf/pool_1m | hio-pool | 15 | - | - | - |
-| buf/pool_4k | hio-pool | 87.3 | - | - | - |
-| buf/pool_64b | hio-pool | 85.8 | - | - | - |
-| buf/pool_64k | hio-pool | 88.3 | - | - | - |
+| buf/pool_4k | hio-pool | 91.8 | - | - | - |
+| buf/pool_64b | hio-pool | 92.5 | - | - | - |
+| buf/pool_64k | hio-pool | 92.9 | - | - | - |
 | buf/split_view | hio-local | 11 | bytes | 55.9 | 5.1 |
-| chan/async_spsc_b100 | hio-chan | 199.6 | crossfire | 136.2 | 0.7 |
-| chan/mpmc16_b100 | hio-chan | 77.1 | crossbeam | 99.1 | 1.3 |
-| chan/mpmc16_unbounded | hio-chan | 80.4 | crossbeam | 92.2 | 1.1 |
-| chan/mpmc2_b100 | hio-chan | 71.8 | crossfire | 76.8 | 1.1 |
-| chan/mpmc2_unbounded | hio-chan | 81.3 | crossfire | 81.5 | 1 |
-| chan/mpmc4_b100 | hio-chan | 75.8 | crossfire | 75.9 | 1 |
-| chan/mpmc4_unbounded | hio-chan | 97.7 | crossfire | 88.7 | 0.9 |
-| chan/mpmc8_b100 | hio-chan | 76.4 | crossfire | 75.5 | 1 |
-| chan/mpmc8_unbounded | hio-chan | 79.9 | crossbeam | 92.5 | 1.2 |
-| chan/mpsc1_b100 | hio-chan | 136.1 | std | 91.6 | 0.7 |
-| chan/mpsc1_unbounded | hio-chan | 76.7 | crossfire | 81.5 | 1.1 |
-| chan/mpsc16_b100 | hio-chan | 135.8 | crossbeam | 121.4 | 0.9 |
-| chan/mpsc16_unbounded | hio-chan | 89.8 | crossbeam | 94.3 | 1 |
-| chan/mpsc2_b100 | hio-chan | 132 | crossbeam | 114.8 | 0.9 |
-| chan/mpsc2_unbounded | hio-chan | 56.4 | crossfire | 83.5 | 1.5 |
-| chan/mpsc4_b100 | hio-chan | 134.2 | crossbeam | 109.6 | 0.8 |
-| chan/mpsc4_unbounded | hio-chan | 90.2 | crossbeam | 91.9 | 1 |
-| chan/mpsc8_b100 | hio-chan | 133.4 | crossbeam | 116.4 | 0.9 |
-| chan/mpsc8_unbounded | hio-chan | 87.7 | crossbeam | 94.7 | 1.1 |
-| chan/multiplex4 | hio-chan | 63.9 | crossfire | 48.2 | 0.8 |
-| chan/oneshot_rt | hio-chan | 2,510.9 | crossfire | 2,380.9 | 0.9 |
-| chan/rt_mpmc4_b100 | hio-chan | 188.5 | kanal | 203.9 | 1.1 |
-| chan/rt_mpsc4_b100 | hio-chan | 225.4 | kanal | 193.6 | 0.9 |
-| chan/rt_mpsc4_b100_sc | hio-chan-sc | 165.1 | - | - | - |
-| chan/rt_mpsc4_local_b100 | hio-chan | 153.3 | - | - | - |
-| chan/rt_mpsc4_park | hio-chan | 1,070.1 | kanal | 576.4 | 0.5 |
-| chan/rt_mpsc4_park_asym | hio-chan-asym | 3,479 | - | - | - |
-| chan/rt_multiplex4 | hio-chan | 159.1 | tokio | 468.5 | 2.9 |
-| chan/rt_oneshot | hio-chan | 1,132 | tokio | 2,432.7 | 2.1 |
-| chan/rt_select4_rr | hio-chan | 348 | tokio | 466.4 | 1.3 |
-| chan/rt_select4_typed_rr | hio-chan | 353.4 | - | - | - |
-| chan/rt_spsc_b100 | hio-chan | 186.5 | crossfire | 136 | 0.7 |
-| chan/rt_spsc_b100_sc | hio-chan-sc | 128.8 | - | - | - |
-| chan/rt_spsc_local_b100 | hio-chan | 118.4 | - | - | - |
-| chan/rt_spsc_park | hio-chan | 879.6 | kanal | 515 | 0.6 |
-| chan/rt_spsc_park_asym | hio-chan-asym | 3,285.6 | - | - | - |
-| chan/select4_bias | hio-chan | 157 | crossfire | 119.2 | 0.8 |
-| chan/select4_rand | hio-chan | 171.9 | crossfire | 111.7 | 0.6 |
-| chan/select4_rr | hio-chan | 146.1 | crossfire | 96.3 | 0.7 |
-| chan/spsc_b100 | hio-chan | 72.9 | std | 89.8 | 1.2 |
-| chan/spsc_one | hio-chan | 145 | crossfire | 256 | 1.8 |
-| chan/spsc_unbounded | hio-chan | 47.8 | crossfire | 72.5 | 1.5 |
-| chan/wg10k | hio-chan-inline | 150,623.8 | crossfire-inline | 202,919 | 1.3 |
-| dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
-| dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
-| dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
-| dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
-| fs/direct_rand_4k | hio | 257,981.2 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 1,917,228.9 | - | - | - |
-| fs/direct_rand_write_4k | hio | 439,123.8 | - | - | - |
-| fs/open_close | hio | 231,199.6 | std | 139,012 | 0.6 |
-| fs/rand_read_4k | hio | 52,068.1 | std | 30,595.1 | 0.6 |
-| fs/seq_read_1m | hio | 52,874,200 | std | 42,793,600 | 0.8 |
-| fs/seq_write_1m | hio | 110,776,300 | smol | 94,230,000 | 0.9 |
-| fs/writev_batch | hio | 213,441.7 | std | 754,782.8 | 3.5 |
-| mock/chaos_echo_4k | - | - | mock | 19,365.9 | - |
-| mock/tcp_echo_4k | - | - | mock | 15,536.2 | - |
-| mock/wake_storm | - | - | mock | 79.4 | - |
-| net/tcp_conn_rate | hio | 1,067,181.3 | std | 589,869.4 | 0.6 |
-| net/tcp_echo_64b | hio-throughput | 118,635.6 | std | 82,348.2 | 0.7 |
-| net/tcp_echo_mesh | hio | 51,705.8 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 4,003,286.4 | std | 1,234,329.7 | 0.3 |
-| net/tcp_pipe_64k | hio | 201,120,300 | std | 117,281,200 | 0.6 |
-| net/tcp_proxy_4k | hio | 266,761.1 | std | 125,947.7 | 0.5 |
-| net/udp_batch_64 | hio | 5,161,550 | std | 2,380,155.9 | 0.5 |
-| net/udp_managed_64 | hio-classic | 1,488,301.7 | - | - | - |
-| net/udp_pingpong | hio | 139,184.3 | std | 115,132.1 | 0.8 |
-| queue/mpmc_round_b1024 | hio-mpmc | 62.4 | crossbeam | 63.5 | 1 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 110.4 | crossbeam-seg | 133.2 | 1.2 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,286,100 | crossbeam-seg | 5,208,600 | 1.2 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 3,706,500 | crossbeam | 3,080,800 | 0.8 |
-| queue/one_round | hio-one | 22.4 | crossbeam | 63.4 | 2.8 |
-| queue/spsc_round_b1024 | hio-spsc | 28.9 | rtrb | 34.6 | 1.2 |
-| queue/spsc_seg_round | hio-spsc-seg | 35.5 | crossbeam-seg | 132.6 | 3.7 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 1,945,600 | crossbeam-seg | 5,009,600 | 2.6 |
-| queue/spsc_xthread_b1024 | hio-spsc | 4,589,400 | crossbeam | 3,215,100 | 0.7 |
-| req/http_body_64k | hio-req | 193,847.3 | hyper-mt | 169,273.6 | 0.9 |
-| req/http_concurrent_16 | hio-req | 110,675.7 | hyper-mt | 37,077.3 | 0.3 |
-| req/http_keepalive | hio-req | 90,806.4 | hyper-mt | 117,801.3 | 1.3 |
-| req/https_keepalive | hio-req | 123,800.3 | hyper-mt | 133,773.7 | 1.1 |
-| slab/dense_insert_remove | hio-dense | 9.8 | slab | 9.2 | 0.9 |
+| chan/async_spsc_b100 | hio-chan | 97.9 | crossfire | 131.7 | 1.3 |
+| chan/mpmc16_b100 | hio-chan | 79.2 | crossbeam | 103.6 | 1.3 |
+| chan/mpmc16_unbounded | hio-chan | 68.3 | crossbeam | 94.3 | 1.4 |
+| chan/mpmc2_b100 | hio-chan | 66.8 | crossfire | 77.9 | 1.2 |
+| chan/mpmc2_unbounded | hio-chan | 96.7 | crossfire | 82 | 0.8 |
+| chan/mpmc4_b100 | hio-chan | 75.4 | crossfire | 77.4 | 1 |
+| chan/mpmc4_unbounded | hio-chan | 90 | crossfire | 87.6 | 1 |
+| chan/mpmc8_b100 | hio-chan | 71.9 | crossfire | 82.8 | 1.2 |
+| chan/mpmc8_unbounded | hio-chan | 73 | crossbeam | 93.9 | 1.3 |
+| chan/mpsc1_b100 | hio-chan | 105.1 | std | 88.7 | 0.8 |
+| chan/mpsc1_unbounded | hio-chan | 77.1 | crossfire | 83 | 1.1 |
+| chan/mpsc16_b100 | hio-chan | 120.1 | crossbeam | 119.8 | 1 |
+| chan/mpsc16_unbounded | hio-chan | 75.4 | crossbeam | 93.5 | 1.2 |
+| chan/mpsc2_b100 | hio-chan | 110.6 | crossbeam | 116.1 | 1 |
+| chan/mpsc2_unbounded | hio-chan | 36.8 | crossfire | 83.7 | 2.3 |
+| chan/mpsc4_b100 | hio-chan | 112.8 | crossbeam | 108.8 | 1 |
+| chan/mpsc4_unbounded | hio-chan | 76.2 | crossbeam | 91 | 1.2 |
+| chan/mpsc8_b100 | hio-chan | 116.5 | crossbeam | 110.5 | 0.9 |
+| chan/mpsc8_unbounded | hio-chan | 74.2 | crossbeam | 92.7 | 1.2 |
+| chan/multiplex4 | hio-chan | 60.9 | crossfire | 48.7 | 0.8 |
+| chan/oneshot_rt | hio-chan | 2,472.3 | crossfire | 2,383.4 | 1 |
+| chan/rt_mpmc4_b100 | hio-chan | 128.4 | kanal | 173.6 | 1.4 |
+| chan/rt_mpsc4_b100 | hio-chan | 117.6 | kanal | 166.5 | 1.4 |
+| chan/rt_mpsc4_b100_sc | hio-chan-sc | 117.4 | - | - | - |
+| chan/rt_mpsc4_local_b100 | hio-chan | 119 | - | - | - |
+| chan/rt_mpsc4_park | hio-chan | 916.8 | kanal | 542.1 | 0.6 |
+| chan/rt_mpsc4_park_asym | hio-chan-asym | 3,409.3 | - | - | - |
+| chan/rt_multiplex4 | hio-chan | 132.4 | tokio | 470.4 | 3.6 |
+| chan/rt_oneshot | hio-chan | 1,066.3 | tokio | 2,394.3 | 2.2 |
+| chan/rt_select4_rr | hio-chan | 259.7 | tokio | 469.1 | 1.8 |
+| chan/rt_select4_typed_rr | hio-chan | 260.3 | - | - | - |
+| chan/rt_spsc_b100 | hio-chan | 87.3 | crossfire | 131.6 | 1.5 |
+| chan/rt_spsc_b100_sc | hio-chan-sc | 91.3 | - | - | - |
+| chan/rt_spsc_local_b100 | hio-chan | 89.8 | - | - | - |
+| chan/rt_spsc_park | hio-chan | 702 | kanal | 479.8 | 0.7 |
+| chan/rt_spsc_park_asym | hio-chan-asym | 3,178.9 | - | - | - |
+| chan/select4_bias | hio-chan | 155.7 | crossfire | 124.5 | 0.8 |
+| chan/select4_rand | hio-chan | 155.1 | crossfire | 113.3 | 0.7 |
+| chan/select4_rr | hio-chan | 134.9 | crossfire | 98.4 | 0.7 |
+| chan/spsc_b100 | hio-chan | 65.5 | std | 89.2 | 1.4 |
+| chan/spsc_one | hio-chan | 173.6 | crossbeam | 272.4 | 1.6 |
+| chan/spsc_unbounded | hio-chan | 45.1 | crossfire | 70.2 | 1.6 |
+| chan/wg10k | hio-chan-inline | 149,836.1 | crossfire-inline | 201,784.9 | 1.3 |
+| dns/cache_hit | hio | 98.6 | tokio-table | 94.2 | 1 |
+| dns/codec_decode_reply_a4 | hio | 643.1 | hickory | 4,261.7 | 6.6 |
+| dns/codec_encode_query | hio | 159.4 | hickory | 5,756.1 | 36.1 |
+| dns/local_udp_query | hio | 147,322 | tokio-udp | 319,334.4 | 2.2 |
+| dns/singleflight_64 | hio | 871,471.1 | tokio-udp | 28,741,450 | 33 |
+| fs/direct_rand_4k | hio | 259,455 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 1,955,405.6 | - | - | - |
+| fs/direct_rand_write_4k | hio | 404,575.6 | - | - | - |
+| fs/open_close | hio | 170,574.8 | std | 142,481.8 | 0.8 |
+| fs/rand_read_4k | hio | 53,740.3 | std | 33,274.1 | 0.6 |
+| fs/seq_read_1m | hio | 48,492,900 | std | 46,384,000 | 1 |
+| fs/seq_write_1m | hio | 89,883,500 | compio | 88,527,400 | 1 |
+| fs/writev_batch | hio | 216,745.3 | std | 436,050.8 | 2 |
+| mock/chaos_echo_4k | - | - | mock | 19,389.9 | - |
+| mock/tcp_echo_4k | - | - | mock | 15,634.3 | - |
+| mock/wake_storm | - | - | mock | 79.2 | - |
+| net/tcp_conn_rate | hio | 1,104,831.3 | std | 568,194.6 | 0.5 |
+| net/tcp_echo_64b | hio-throughput | 123,968.3 | std | 89,555.8 | 0.7 |
+| net/tcp_echo_mesh | hio | 55,081 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 3,994,505 | std | 1,766,421.9 | 0.4 |
+| net/tcp_pipe_64k | hio | 210,916,800 | std | 119,664,000 | 0.6 |
+| net/tcp_proxy_4k | hio | 277,469.5 | std | 120,390.5 | 0.4 |
+| net/udp_batch_64 | hio | 2,228,875 | std | 2,464,631 | 1.1 |
+| net/udp_managed_64 | hio-classic | 1,573,412.7 | - | - | - |
+| net/udp_pingpong | hio | 148,333.2 | std | 117,354.9 | 0.8 |
+| queue/mpmc_round_b1024 | hio-mpmc | 60.6 | crossbeam | 63.5 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 112.4 | crossbeam-seg | 133.9 | 1.2 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,572,100 | crossbeam-seg | 5,265,000 | 1.2 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 3,511,700 | crossbeam | 3,307,900 | 0.9 |
+| queue/one_round | hio-one | 22.4 | crossbeam | 63.2 | 2.8 |
+| queue/spsc_round_b1024 | hio-spsc | 26.5 | rtrb | 34 | 1.3 |
+| queue/spsc_seg_round | hio-spsc-seg | 35.4 | crossbeam-seg | 134.2 | 3.8 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 2,134,200 | crossbeam-seg | 5,005,000 | 2.3 |
+| queue/spsc_xthread_b1024 | hio-spsc | 1,805,500 | crossbeam | 3,413,900 | 1.9 |
+| req/http_body_64k | hio-req | 159,154 | hyper-mt | 176,595.2 | 1.1 |
+| req/http_concurrent_16 | hio-req | 107,188 | hyper-mt | 42,837.2 | 0.4 |
+| req/http_keepalive | hio-req | 93,668 | hyper-mt | 121,308.8 | 1.3 |
+| req/https_keepalive | hio-req | 140,693.5 | hyper-mt | 112,428.1 | 0.8 |
+| slab/dense_insert_remove | hio-dense | 8.6 | slab | 9.2 | 1.1 |
 | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
-| slab/gen_insert_remove | hio-gen | 16.1 | slab | 9.2 | 0.6 |
-| slab/gen_lookup_hot | hio-gen | 9.3 | slab | 6.4 | 0.7 |
-| slab/insert_remove | hio-slab | 35.8 | slab | 9.2 | 0.3 |
-| slab/lookup_hot | hio-slab | 14.6 | slab | 6.4 | 0.4 |
-| spawn/blocking_batch64 | hio | 38,242 | tokio | 16,759,154.5 | 438.2 |
-| spawn/blocking_round | hio | 11,779.2 | tokio | 45,491.2 | 3.9 |
-| spawn/done | hio | 347.5 | compio | 1,106.1 | 3.2 |
-| spawn/many_batch | hio | 14,721.3 | compio | 50,818.1 | 3.5 |
-| spawn/remote_wake | hio-mesh | 35,161 | - | - | - |
-| spawn/yield_rt | hio | 139 | compio | 157.2 | 1.1 |
+| slab/gen_insert_remove | hio-gen | 11 | slotmap | 9.2 | 0.8 |
+| slab/gen_lookup_hot | hio-gen | 8.7 | slab | 6.4 | 0.7 |
+| slab/insert_remove | hio-slab | 29.4 | slotmap | 9.2 | 0.3 |
+| slab/lookup_hot | hio-slab | 14.3 | slab | 6.4 | 0.4 |
+| spawn/blocking_batch64 | hio | 43,034.2 | tokio | 3,087,964.6 | 71.8 |
+| spawn/blocking_round | hio | 12,403.7 | tokio | 45,870.3 | 3.7 |
+| spawn/done | hio | 348.1 | compio | 1,087 | 3.1 |
+| spawn/many_batch | hio | 14,547 | compio | 51,179.9 | 3.5 |
+| spawn/remote_wake | hio-mesh | 36,221.7 | - | - | - |
+| spawn/yield_rt | hio | 138.9 | compio | 157.5 | 1.1 |
 | sync/gate_round | hio | 1.7 | - | - | - |
-| sync/mpsc_pair | hio | 94 | tokio-ct | 433.1 | 4.6 |
-| sync/mutex_lock | hio | 25.9 | tokio-ct | 250.1 | 9.7 |
-| sync/notify_pingpong | hio | 385.9 | tokio-ct | 1,232 | 3.2 |
-| sync/oneshot_rt | hio | 524.3 | tokio-ct | 665.7 | 1.3 |
-| sync/rwlock_read | hio | 26.5 | tokio-ct | 241.7 | 9.1 |
-| sync/rwlock_write | hio | 24.2 | tokio-ct | 244.7 | 10.1 |
-| sync/sem_round | hio | 43.2 | tokio-ct | 244.9 | 5.7 |
-| timer/arm_cancel | hio | 154.7 | compio | 427.9 | 2.8 |
-| timer/fire_batch | - | - | compio | 101,258 | - |
-| timer/fire_batch_virtual | hio | 202,589.2 | tokio-ct | 2,901,081.3 | 14.3 |
-| timer/timeout_ready | hio | 13.3 | compio | 18.4 | 1.4 |
-| tls/echo_4k | hio | 123,056.8 | tokio-rustls | 125,258.2 | 1 |
-| tls/handshake_full | hio | 1,401,972.7 | tokio-rustls | 1,386,366.7 | 1 |
-| tls/handshake_resume | hio | 1,402,572 | tokio-rustls | 1,399,730.3 | 1 |
-| tls/pipe_64k | hio | 82,230,700 | tokio-rustls | 71,520,300 | 0.9 |
+| sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
+| sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
+| sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
+| sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
+| sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
+| sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
+| sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |
+| timer/arm_cancel | hio | 154.7 | compio | 435 | 2.8 |
+| timer/fire_batch | - | - | smol | 93,723.4 | - |
+| timer/fire_batch_virtual | hio | 203,535.2 | tokio-ct | 2,904,073.3 | 14.3 |
+| timer/timeout_ready | hio | 13.2 | compio | 18.5 | 1.4 |
+| tls/echo_4k | hio | 134,511.8 | tokio-rustls | 144,165.2 | 1.1 |
+| tls/handshake_full | hio | 1,376,246.8 | tokio-rustls | 1,343,030.9 | 1 |
+| tls/handshake_resume | hio | 1,368,957.8 | tokio-rustls | 1,361,916.7 | 1 |
+| tls/pipe_64k | hio | 83,419,700 | tokio-rustls | 72,987,100 | 0.9 |
 

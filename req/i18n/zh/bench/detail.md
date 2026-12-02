@@ -74,10 +74,10 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| req/http_body_64k | hio-req | 701,675.8 | hyper-ct | 425,121 | 0.6 |
-| req/http_concurrent_16 | hio-req | 287,432.1 | hyper-mt | 211,638.7 | 0.7 |
-| req/http_keepalive | hio-req | 237,934.8 | hyper-mt | 174,055.2 | 0.7 |
-| req/https_keepalive | hio-req | 284,302.9 | hyper-mt | 200,192.6 | 0.7 |
+| req/http_body_64k | hio-req | 412,094 | hyper-mt | 368,789.5 | 0.9 |
+| req/http_concurrent_16 | hio-req | 305,114 | hyper-ct | 238,276.4 | 0.8 |
+| req/http_keepalive | hio-req | 244,517.3 | hyper-mt | 177,127.8 | 0.7 |
+| req/https_keepalive | hio-req | 291,473.4 | hyper-mt | 205,397.4 | 0.7 |
 
 ### macOS aarch64
 

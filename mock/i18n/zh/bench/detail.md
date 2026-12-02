@@ -68,9 +68,9 @@
 
 | 场景 | 实现 | 中位耗时 |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 17,196 |
-| mock/tcp_echo_4k | mock | 14,444.6 |
-| mock/wake_storm | mock | 78.3 |
+| mock/chaos_echo_4k | mock | 17,231 |
+| mock/tcp_echo_4k | mock | 13,980.7 |
+| mock/wake_storm | mock | 78.6 |
 
 ### macOS aarch64
 

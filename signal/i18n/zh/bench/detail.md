@@ -56,7 +56,7 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
+| signal/recv_one | hio | 7,897.6 | tokio | 22,343.1 | 2.8 |
 
 ### macOS aarch64
 

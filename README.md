@@ -16,17 +16,17 @@ Each execution core independently runs a private event loop and memory pool, eli
 
 ## Performance Benchmark
 
-Natively compiled on 11 real machines and benchmarked against `tokio`, `smol`, `compio`, `monoio`, and assorted channel, queue, and byte-buffer libraries on the same hardware, covering Linux (x86_64, aarch64), macOS, and Windows across 103 comparable scenarios. The geometric mean speedup across all scenarios is ×1.3 (values greater than 1 indicate hio is faster):
+Native-compiled on 11 physical machines and benchmarked against `tokio`, `smol`, `compio`, `monoio`, and various channel, queue, and byte-buffer libraries on the same hardware, covering Linux (x86_64, aarch64), macOS, and Windows, with 103 comparable scenarios in total. The geometric mean speedup across all scenarios is ×1.4 (a value greater than 1 means hio is faster):
 
 | Platform | Hosts | Geometric Mean Speedup |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.1 |
-| Linux aarch64 | 2 | 1.3 |
-| macOS aarch64 | 2 | 1.6 |
-| Windows x86_64 | 1 | 1.6 |
-| Windows aarch64 | 1 | 1.5 |
+| Linux x86_64 | 5 | 1.3 |
+| Linux aarch64 | 2 | 1.4 |
+| macOS aarch64 | 2 | 1.7 |
+| Windows x86_64 | 1 | 1.7 |
+| Windows aarch64 | 1 | 1.6 |
 
-Synchronization primitives (×6.6), domain resolution (×4.4), timers (×3.5), signals (×3), and task spawning (×2.7) lead; channels (×0.8), small-packet network echo, and slot tables (×0.6) still lag behind. Open improvements are tracked in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Categorized summaries, per-scenario comparisons, and per-host details are available in the [benchmark report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+Synchronization primitives (×6.6), DNS resolution (×4.4), timers (×3.8), signals (×3), and task spawning (×2.6) lead; channels, networking, and request clients have reached parity with the baseline (×1); only the slot table (×0.7) still lags. Improvement items are tracked in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). See the [bench report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) for the category summary, per-scenario comparison, and per-machine breakdown.
 
 ## Core Features
 

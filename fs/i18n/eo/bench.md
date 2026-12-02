@@ -1,11 +1,11 @@
-hio_fs kovras 5 kompareblajn scenarojn, geometria meza rapidiga proporcio ×1。
+hio_fs kovras 5 kompareblajn scenojn, la geometria mezana akcelratio estas ×1.1.
 
-![geometria meza rapidiga proporcio de hio_fs kompare kun ĉiuj konkurantoj](https://x-0.kdns.fr/FBixn8BV-QHPEnn7p6dWBGap6p0i2tU7cVN3ARn4Z2c)
+![Geometria mezana akcelratio de hio_fs rilate al la konkurantoj](https://x-0.kdns.fr/lAsKCdkwq4n6dgOfBjxGFr0vvRE61atULURlYW6RGaM)
 
 | Konkuranto | Nombro de scenaroj | Geometria meza rapidiga proporcio |
 | --- | ---: | ---: |
-| compio | 5 | 1 |
+| compio | 5 | 1.1 |
 | tokio | 4 | 1 |
-| smol | 2 | 0.9 |
+| smol | 2 | 1 |
 
 > Pli ol 1 signifas, ke hio estas pli rapida。

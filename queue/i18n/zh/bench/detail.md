@@ -104,15 +104,15 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| queue/mpmc_round_b1024 | hio-mpmc | 106.4 | crossbeam | 99.7 | 0.9 |
-| queue/mpmc_seg_round | hio-mpmc-seg | 172.1 | crossbeam-seg | 188.7 | 1.1 |
-| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,263,021 | crossbeam-seg | 13,162,969 | 1.1 |
-| queue/mpmc_xthread4_b1024 | hio-mpmc | 27,172,604 | crossbeam | 12,555,781 | 0.5 |
-| queue/one_round | hio-one | 36.4 | crossbeam | 97.4 | 2.7 |
-| queue/spsc_round_b1024 | hio-spsc | 51.9 | rtrb | 60.9 | 1.2 |
-| queue/spsc_seg_round | hio-spsc-seg | 61.5 | crossbeam-seg | 189.1 | 3.1 |
-| queue/spsc_seg_xthread | hio-spsc-seg | 5,337,969 | crossbeam-seg | 12,320,313 | 2.3 |
-| queue/spsc_xthread_b1024 | hio-spsc | 4,800,052 | rtrb | 4,081,719 | 0.9 |
+| queue/mpmc_round_b1024 | hio-mpmc | 105.1 | crossbeam | 101.3 | 1 |
+| queue/mpmc_seg_round | hio-mpmc-seg | 173.2 | crossbeam-seg | 177.6 | 1 |
+| queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,034,531 | crossbeam-seg | 15,044,427 | 1.3 |
+| queue/mpmc_xthread4_b1024 | hio-mpmc | 25,579,270 | crossbeam | 7,877,292 | 0.3 |
+| queue/one_round | hio-one | 36.3 | crossbeam | 99.7 | 2.7 |
+| queue/spsc_round_b1024 | hio-spsc | 46.9 | rtrb | 61.8 | 1.3 |
+| queue/spsc_seg_round | hio-spsc-seg | 62.5 | crossbeam-seg | 182.8 | 2.9 |
+| queue/spsc_seg_xthread | hio-spsc-seg | 5,645,833 | crossbeam-seg | 13,816,666 | 2.4 |
+| queue/spsc_xthread_b1024 | hio-spsc | 4,318,802 | rtrb | 4,124,948 | 1 |
 
 ### macOS aarch64
 

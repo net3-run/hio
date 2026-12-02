@@ -38,16 +38,16 @@ It exposes three things to the upper layers: create and wake tasks, wake tasks b
 
 ## Performance Benchmark
 
-hio_exec covers 8 comparable scenarios with a geometric mean speedup of ×2.9.
+hio_exec covers 8 comparable scenarios, with a geometric mean speedup of ×3.
 
-![Geometric mean speedup of hio_exec vs. each competitor](https://x-0.kdns.fr/ObjILVCeGnKCk_91YCe1v_bTIgEubNvL_MFONVu7S2U)
+![Geometric mean speedup of hio_exec relative to all competitors](https://x-0.kdns.fr/5TXmM3egEX0iy03gWLC-bVvanDrkMkSYio1EdS54Kdk)
 
 | Competitor | Scenarios | Geometric Mean Speedup |
 | --- | ---: | ---: |
 | tokio | 5 | 3.2 |
-| smol | 4 | 2.8 |
-| monoio | 2 | 2.7 |
-| compio | 5 | 2.3 |
+| smol | 4 | 2.9 |
+| monoio | 2 | 2.8 |
+| compio | 5 | 2.4 |
 
 > Greater than 1 indicates hio is faster.
 
@@ -294,16 +294,16 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 311,458.5 | tokio | 979,943.7 | 3.1 |
-| spawn/blocking_round | hio | 16,111.1 | tokio | 42,022.1 | 2.6 |
-| spawn/done | hio | 62 | tokio-ct | 317.2 | 5.1 |
-| spawn/many_batch | hio | 3,094.8 | monoio | 7,372.9 | 2.4 |
-| spawn/remote_wake | hio-mesh | 40,927.5 | - | - | - |
-| spawn/yield_rt | hio | 25.9 | tokio-mt | 58.8 | 2.3 |
-| timer/arm_cancel | hio | 36.5 | compio | 101.2 | 2.8 |
-| timer/fire_batch | - | - | compio | 72,644.8 | - |
-| timer/fire_batch_virtual | hio | 48,201.3 | tokio-ct | 1,136,207 | 23.6 |
-| timer/timeout_ready | hio | 5 | compio | 5.3 | 1.1 |
+| spawn/blocking_batch64 | hio | 326,056.3 | tokio | 1,334,206.4 | 4.1 |
+| spawn/blocking_round | hio | 22,934.1 | tokio | 47,320.9 | 2.1 |
+| spawn/done | hio | 70.3 | tokio-ct | 316.2 | 4.5 |
+| spawn/many_batch | hio | 3,042.6 | monoio | 7,639.1 | 2.5 |
+| spawn/remote_wake | hio-mesh | 45,065.6 | - | - | - |
+| spawn/yield_rt | hio | 23.2 | tokio-mt | 61.4 | 2.6 |
+| timer/arm_cancel | hio | 36.4 | compio | 94.8 | 2.6 |
+| timer/fire_batch | - | - | compio | 80,421.1 | - |
+| timer/fire_batch_virtual | hio | 47,147.4 | tokio-ct | 1,094,308.9 | 23.2 |
+| timer/timeout_ready | hio | 4.9 | compio | 5.8 | 1.2 |
 
 #### Linux x86_64 · 8 cores
 
@@ -328,16 +328,16 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 3,087,382.7 | tokio | 1,023,256.1 | 0.3 |
-| spawn/blocking_round | hio | 179,443.4 | tokio | 462,146.2 | 2.6 |
-| spawn/done | hio | 90.2 | monoio | 191.9 | 2.1 |
-| spawn/many_batch | hio | 4,176 | monoio | 4,902.4 | 1.2 |
-| spawn/remote_wake | hio-mesh | 1,284,302.4 | - | - | - |
-| spawn/yield_rt | hio | 36.5 | tokio-mt | 42.7 | 1.2 |
-| timer/arm_cancel | hio | 44.4 | compio | 133.9 | 3 |
-| timer/fire_batch | - | - | compio | 316,373.5 | - |
-| timer/fire_batch_virtual | hio | 48,671.1 | tokio-ct | 474,297 | 9.7 |
-| timer/timeout_ready | hio | 6.3 | compio | 7.1 | 1.1 |
+| spawn/blocking_batch64 | hio | 2,574,574.2 | tokio | 1,380,313.9 | 0.5 |
+| spawn/blocking_round | hio | 246,061.4 | tokio | 565,250.1 | 2.3 |
+| spawn/done | hio | 88.2 | monoio | 191.9 | 2.2 |
+| spawn/many_batch | hio | 3,873.7 | monoio | 4,797.6 | 1.2 |
+| spawn/remote_wake | hio-mesh | 995,121 | - | - | - |
+| spawn/yield_rt | hio | 34.1 | tokio-mt | 44.8 | 1.3 |
+| timer/arm_cancel | hio | 40.4 | compio | 150.4 | 3.7 |
+| timer/fire_batch | - | - | compio | 269,805 | - |
+| timer/fire_batch_virtual | hio | 48,897.3 | tokio-ct | 458,652.9 | 9.4 |
+| timer/timeout_ready | hio | 6.3 | compio | 7.3 | 1.2 |
 
 #### Linux x86_64 · 4 cores
 
@@ -362,16 +362,16 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 124,655.8 | tokio | 401,165.9 | 3.2 |
-| spawn/blocking_round | hio | 21,929.4 | tokio | 35,870.3 | 1.6 |
-| spawn/done | hio | 81.3 | monoio | 148.4 | 1.8 |
-| spawn/many_batch | hio | 5,625.8 | monoio | 4,289.1 | 0.8 |
-| spawn/remote_wake | hio-mesh | 39,033.8 | - | - | - |
-| spawn/yield_rt | hio | 26.3 | tokio-mt | 33.3 | 1.3 |
-| timer/arm_cancel | hio | 29.1 | compio | 106.7 | 3.7 |
-| timer/fire_batch | - | - | compio | 77,526.1 | - |
-| timer/fire_batch_virtual | hio | 77,729.1 | tokio-ct | 411,836.4 | 5.3 |
-| timer/timeout_ready | hio | 11.6 | compio | 6 | 0.5 |
+| spawn/blocking_batch64 | hio | 152,159.5 | tokio | 546,116.2 | 3.6 |
+| spawn/blocking_round | hio | 23,228.3 | tokio | 28,905.5 | 1.2 |
+| spawn/done | hio | 62.1 | monoio | 147.8 | 2.4 |
+| spawn/many_batch | hio | 2,793.9 | monoio | 4,422.9 | 1.6 |
+| spawn/remote_wake | hio-mesh | 41,107.4 | - | - | - |
+| spawn/yield_rt | hio | 22.8 | tokio-mt | 34.6 | 1.5 |
+| timer/arm_cancel | hio | 26.9 | compio | 109.4 | 4.1 |
+| timer/fire_batch | - | - | compio | 73,867.9 | - |
+| timer/fire_batch_virtual | hio | 36,425.6 | tokio-ct | 356,562.4 | 9.8 |
+| timer/timeout_ready | hio | 5.4 | compio | 5.6 | 1 |
 
 ### Linux aarch64
 
@@ -381,16 +381,16 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 158,813.3 | tokio | 1,154,853.7 | 7.3 |
-| spawn/blocking_round | hio | 36,491.3 | tokio | 108,557.5 | 3 |
-| spawn/done | hio | 67.2 | tokio-ct | 292.5 | 4.4 |
-| spawn/many_batch | hio | 2,779.8 | monoio | 5,545.2 | 2 |
-| spawn/remote_wake | hio-mesh | 187,419.8 | - | - | - |
-| spawn/yield_rt | hio | 27.7 | tokio-mt | 71.1 | 2.6 |
-| timer/arm_cancel | hio | 36.3 | compio | 108.8 | 3 |
-| timer/fire_batch | - | - | compio | 84,167.4 | - |
-| timer/fire_batch_virtual | hio | 47,166.1 | tokio-ct | 654,576 | 13.9 |
-| timer/timeout_ready | hio | 5.3 | compio | 5.7 | 1.1 |
+| spawn/blocking_batch64 | hio | 114,205.9 | tokio | 572,443.7 | 5 |
+| spawn/blocking_round | hio | 26,637.6 | tokio | 89,148.5 | 3.3 |
+| spawn/done | hio | 71.9 | monoio | 314.8 | 4.4 |
+| spawn/many_batch | hio | 2,775.2 | monoio | 5,406.2 | 1.9 |
+| spawn/remote_wake | hio-mesh | 111,565.1 | - | - | - |
+| spawn/yield_rt | hio | 27.8 | tokio-mt | 62.2 | 2.2 |
+| timer/arm_cancel | hio | 37.4 | compio | 108.2 | 2.9 |
+| timer/fire_batch | - | - | compio | 79,603.2 | - |
+| timer/fire_batch_virtual | hio | 47,249 | tokio-ct | 606,312.3 | 12.8 |
+| timer/timeout_ready | hio | 5.2 | compio | 6.4 | 1.2 |
 
 #### Linux aarch64 · 1 core
 
@@ -398,16 +398,16 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); speedup = competitor media
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 5,223,632.8 | tokio | 4,865,107.1 | 0.9 |
-| spawn/blocking_round | hio | 80,246.2 | tokio | 70,007 | 0.9 |
-| spawn/done | hio | 551.4 | tokio-ct | 2,097.7 | 3.8 |
-| spawn/many_batch | hio | 22,061.9 | smol | 99,205.1 | 4.5 |
-| spawn/remote_wake | hio-mesh | 75,501 | - | - | - |
-| spawn/yield_rt | hio | 210 | tokio-mt | 333.3 | 1.6 |
-| timer/arm_cancel | hio | 243.1 | tokio-mt | 1,537.3 | 6.3 |
-| timer/fire_batch | - | - | smol | 183,341.6 | - |
-| timer/fire_batch_virtual | hio | 440,711.8 | tokio-ct | 4,118,373.6 | 9.3 |
-| timer/timeout_ready | hio | 19.6 | tokio-ct | 329 | 16.7 |
+| spawn/blocking_batch64 | hio | 5,465,471.6 | tokio | 4,745,494.8 | 0.9 |
+| spawn/blocking_round | hio | 84,524.4 | tokio | 69,053.4 | 0.8 |
+| spawn/done | hio | 552.2 | tokio-ct | 2,668.8 | 4.8 |
+| spawn/many_batch | hio | 21,770.7 | smol | 93,181.9 | 4.3 |
+| spawn/remote_wake | hio-mesh | 76,728 | - | - | - |
+| spawn/yield_rt | hio | 211.4 | tokio-mt | 337.1 | 1.6 |
+| timer/arm_cancel | hio | 251.3 | tokio-mt | 1,585.2 | 6.3 |
+| timer/fire_batch | - | - | smol | 191,851.2 | - |
+| timer/fire_batch_virtual | hio | 326,670.8 | tokio-ct | 3,943,483.1 | 12.1 |
+| timer/timeout_ready | hio | 20 | tokio-ct | 338.9 | 17 |
 
 ### macOS aarch64
 
@@ -434,16 +434,16 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); speedup = competitor medi
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 126,345.9 | tokio | 485,792.4 | 3.8 |
-| spawn/blocking_round | hio | 4,308.7 | tokio | 6,214.9 | 1.4 |
-| spawn/done | hio | 36 | smol | 235.3 | 6.5 |
-| spawn/many_batch | hio | 1,413.8 | smol | 9,975.2 | 7.1 |
-| spawn/remote_wake | hio-mesh | 7,030.2 | - | - | - |
-| spawn/yield_rt | hio | 14.8 | tokio-mt | 31.1 | 2.1 |
-| timer/arm_cancel | hio | 12.9 | compio | 41.8 | 3.2 |
-| timer/fire_batch | - | - | compio | 58,367.2 | - |
-| timer/fire_batch_virtual | hio | 17,601.1 | tokio-ct | 401,135 | 22.8 |
-| timer/timeout_ready | hio | 2 | compio | 2 | 1 |
+| spawn/blocking_batch64 | hio | 136,037.9 | tokio | 506,360.5 | 3.7 |
+| spawn/blocking_round | hio | 3,573.9 | tokio | 5,951.6 | 1.7 |
+| spawn/done | hio | 35.7 | smol | 223.6 | 6.3 |
+| spawn/many_batch | hio | 1,355 | smol | 9,584.7 | 7.1 |
+| spawn/remote_wake | hio-mesh | 6,867.3 | - | - | - |
+| spawn/yield_rt | hio | 15.1 | tokio-mt | 30.9 | 2.1 |
+| timer/arm_cancel | hio | 12.7 | compio | 42 | 3.3 |
+| timer/fire_batch | - | - | compio | 62,084.6 | - |
+| timer/fire_batch_virtual | hio | 17,540.4 | tokio-ct | 400,973.6 | 22.9 |
+| timer/timeout_ready | hio | 1.9 | compio | 2 | 1.1 |
 
 ### Windows x86_64
 
@@ -453,16 +453,16 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 284,146.9 | tokio | 1,854,167.2 | 6.5 |
-| spawn/blocking_round | hio | 11,704.6 | tokio | 22,126.2 | 1.9 |
-| spawn/done | hio | 69.8 | compio | 183.9 | 2.6 |
-| spawn/many_batch | hio | 2,553.3 | compio | 9,098.3 | 3.6 |
-| spawn/remote_wake | hio-mesh | 17,612.9 | - | - | - |
-| spawn/yield_rt | hio | 25.4 | compio | 37.1 | 1.5 |
-| timer/arm_cancel | hio | 33.5 | compio | 113.7 | 3.4 |
-| timer/fire_batch | - | - | compio | 61,692.2 | - |
-| timer/fire_batch_virtual | hio | 43,893.8 | tokio-ct | 637,246.8 | 14.5 |
-| timer/timeout_ready | hio | 3.8 | compio | 4.9 | 1.3 |
+| spawn/blocking_batch64 | hio | 286,454.8 | tokio | 712,872 | 2.5 |
+| spawn/blocking_round | hio | 9,826.1 | tokio | 23,532.1 | 2.4 |
+| spawn/done | hio | 63.5 | compio | 177.8 | 2.8 |
+| spawn/many_batch | hio | 2,462.9 | compio | 9,128.9 | 3.7 |
+| spawn/remote_wake | hio-mesh | 17,424.6 | - | - | - |
+| spawn/yield_rt | hio | 25.8 | compio | 37.9 | 1.5 |
+| timer/arm_cancel | hio | 35.5 | compio | 119.9 | 3.4 |
+| timer/fire_batch | - | - | compio | 61,860.4 | - |
+| timer/fire_batch_virtual | hio | 43,485.3 | tokio-ct | 793,205.8 | 18.2 |
+| timer/timeout_ready | hio | 3.6 | compio | 4.4 | 1.2 |
 
 ### Windows aarch64
 
@@ -472,15 +472,15 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); speedup = competitor median
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 38,242 | tokio | 16,759,154.5 | 438.2 |
-| spawn/blocking_round | hio | 11,779.2 | tokio | 45,491.2 | 3.9 |
-| spawn/done | hio | 347.5 | compio | 1,106.1 | 3.2 |
-| spawn/many_batch | hio | 14,721.3 | compio | 50,818.1 | 3.5 |
-| spawn/remote_wake | hio-mesh | 35,161 | - | - | - |
-| spawn/yield_rt | hio | 139 | compio | 157.2 | 1.1 |
-| timer/arm_cancel | hio | 154.7 | compio | 427.9 | 2.8 |
-| timer/fire_batch | - | - | compio | 101,258 | - |
-| timer/fire_batch_virtual | hio | 202,589.2 | tokio-ct | 2,901,081.3 | 14.3 |
-| timer/timeout_ready | hio | 13.3 | compio | 18.4 | 1.4 |
+| spawn/blocking_batch64 | hio | 43,034.2 | tokio | 3,087,964.6 | 71.8 |
+| spawn/blocking_round | hio | 12,403.7 | tokio | 45,870.3 | 3.7 |
+| spawn/done | hio | 348.1 | compio | 1,087 | 3.1 |
+| spawn/many_batch | hio | 14,547 | compio | 51,179.9 | 3.5 |
+| spawn/remote_wake | hio-mesh | 36,221.7 | - | - | - |
+| spawn/yield_rt | hio | 138.9 | compio | 157.5 | 1.1 |
+| timer/arm_cancel | hio | 154.7 | compio | 435 | 2.8 |
+| timer/fire_batch | - | - | smol | 93,723.4 | - |
+| timer/fire_batch_virtual | hio | 203,535.2 | tokio-ct | 2,904,073.3 | 14.3 |
+| timer/timeout_ready | hio | 13.2 | compio | 18.5 | 1.4 |
 
 

@@ -46,9 +46,9 @@ Times are in nanoseconds (ns), used solely as a regression baseline with no comp
 
 | Scenario | Implementation | Median Time |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 6,447.2 |
-| mock/tcp_echo_4k | mock | 6,196.1 |
-| mock/wake_storm | mock | 12.3 |
+| mock/chaos_echo_4k | mock | 6,432.7 |
+| mock/tcp_echo_4k | mock | 5,762.7 |
+| mock/wake_storm | mock | 12.1 |
 
 ### Linux aarch64
 
@@ -68,9 +68,9 @@ Times are in nanoseconds (ns), used solely as a regression baseline with no comp
 
 | Scenario | Implementation | Median Time |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 17,196 |
-| mock/tcp_echo_4k | mock | 14,444.6 |
-| mock/wake_storm | mock | 78.3 |
+| mock/chaos_echo_4k | mock | 17,231 |
+| mock/tcp_echo_4k | mock | 13,980.7 |
+| mock/wake_storm | mock | 78.6 |
 
 ### macOS aarch64
 
@@ -114,8 +114,8 @@ Times are in nanoseconds (ns), used solely as a regression baseline with no comp
 
 | Scenario | Implementation | Median Time |
 | --- | --- | ---: |
-| mock/chaos_echo_4k | mock | 19,365.9 |
-| mock/tcp_echo_4k | mock | 15,536.2 |
-| mock/wake_storm | mock | 79.4 |
+| mock/chaos_echo_4k | mock | 19,389.9 |
+| mock/tcp_echo_4k | mock | 15,634.3 |
+| mock/wake_storm | mock | 79.2 |
 
 Raw data is available in `bench/bench/data/*.json`.

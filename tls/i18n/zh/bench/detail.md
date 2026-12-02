@@ -74,10 +74,10 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| tls/echo_4k | hio | 197,887.1 | tokio-rustls | 205,992.5 | 1 |
-| tls/handshake_full | hio | 3,085,408 | tokio-rustls | 2,808,626.3 | 0.9 |
-| tls/handshake_resume | hio | 3,146,612.8 | tokio-rustls | 2,862,447.9 | 0.9 |
-| tls/pipe_64k | hio | 142,944,167 | tokio-rustls | 110,987,031 | 0.8 |
+| tls/echo_4k | hio | 204,637 | tokio-rustls | 205,010.5 | 1 |
+| tls/handshake_full | hio | 3,016,897.6 | tokio-rustls | 2,809,614 | 0.9 |
+| tls/handshake_resume | hio | 3,090,638 | tokio-rustls | 2,840,568 | 0.9 |
+| tls/pipe_64k | hio | 163,309,271 | tokio-rustls | 115,533,750 | 0.7 |
 
 ### macOS aarch64
 

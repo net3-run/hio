@@ -1,35 +1,38 @@
-[![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-
 # hio_net
 
-Общий фундамент сетевой стек hio. Он объединяет общие для всех транспортных бэкендов компоненты на одном уровне: локальное разложение литералов адресов, ленивое поядерное создание пулов буферов, построитель опций сокетов и линейные дескрипторы сокетов, ещё не перехваченные ни одним ядром.
+Общий фундамент сетевой подсистемы hio. Он объединяет компоненты, общие для всех транспортных бэков, на одном уровне: локальное разложение адресных литералов, лениво создаваемые на ядро пулы буферов, сборщик опций сокетов, а также линейные дескрипторы сокетов, ещё не захваченные ни одним ядром.
 
 Интерфейс спроектирован вокруг однопоточного цикла событий. `NetCore<D>` хранит драйвер и пул буферов, `Unbound<D>` описывает настроенный, но не зарегистрированный сокет, `ToSockAddr` разбирает только числовые адреса без доменных запросов.
+
+## Оценка производительности
+
+${ ./bench.md }
 
 ## Ключевые особенности
 
 - Разбор адресов без аллокаций: `to_sock_addr` и `first_sock_addr` в `ToSockAddr` разбивают текст локально в `SocketAddr`, без разбора доменных имён. `SingleAddrIter` хранит результат в стековом `Option<SocketAddr>`, `size_hint`, `count` и `ExactSizeIterator::len` вычисляются из этого единственного поля. Реализованы для `str`, `String`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `(IpAddr, u16)`, `(Ipv4Addr, u16)`, `(Ipv6Addr, u16)`, `([u8; 4], u16)`, `([u8; 16], u16)`, `(&str, u16)`, `(String, u16)`, `[SocketAddr; N]` и `&T`; некорректный текст возвращает `NetError::InvalidAddr`, пустой источник — `NetError::EmptyAddr`.
 - Ленивые пулы буферов: `NetBufPool<D>` использует два `OnceCell` для хранения управляемого драйвером пула и локального arena-пула соответственно. `NetBufPool::new` и `NetCore::new` лишь создают пустые слоты, не выделяя буферы; `driver_pool` обращается к `NetDriver::buf_pool_new` только при первом вызове, при неудаче результат не кэшируется, следующий вызов повторяет попытку; `local_pool` создаёт пул через `BufPool::with_cfg` только при первом вызове. `alloc(size)` выбирает минимальный `SizeClass`, вмещающий `size`, `alloc_class(class)` извлекает указанный размерный класс напрямую.
-- Хук освобождения 1 Hz: если локальный пул создаётся внутри `hio_exec::CoreContext`, он регистрируется как `ReclaimHook` через `hio_exec::try_register_reclaim`, и ежесекундный тик освобождения исполнителя затем вызывает `on_reclaim` для высвобождения свободных arena. `is_reclaim_registered` сообщает результат регистрации; вне контекста пул остаётся незарегистрированным, что позволяет создать пул до запуска цикла. `trim_idle_rss(now_ns)` вручную запускает тот же процесс освобождения, если пул уже существует; несозданный пул не будет создан при этом; деструкция `NetBufPool` отменяет регистрацию хука.
-- Линейный несвязанный дескриптор: `Unbound<D>` инкапсулирует `NetDriver::UnboundSock`, хранит `Domain` и `SockType`, передаётся по значению между потоками. `adopt` потребляет дескриптор и вызывает `NetDriver::sock_adopt` на целевом ядре, благодаря чему один и тот же дескриптор нельзя зарегистрировать дважды. `SockOpt` — копируемый билдер для `SockCfg`, предоставляющий `with_reuse_addr`, `with_reuse_port`, `with_reuse_addr_port`, `with_nodelay`, `with_snd_buf`, `with_rcv_buf`, `with_buf_size` и `with_v6_only`. `NetCore<D>` использует два `Rc` для общего доступа к драйверу и пулу, `clone` лишь увеличивает счётчик ссылок.
-- Низкая связность и отсутствие синхронизации потоков: crate кроме `thiserror` зависит лишь от `hio_trait`, `hio_buf` и `hio_exec`, не используя `hio_sync`, `hio_dns` или crate'ы протоколов. `NetBufPool` поддерживает `!Send + !Sync` через `PhantomData<*mut ()>`, `NetCore<D>` наследует тот же ограничитель через внутренний `Rc<NetBufPool<D>>`; между потоками перемещается лишь владение `Unbound<D>`. Состояние пула организовано через `Rc`, `Cell` и `RefCell` без атомарных инструкций и блокировок.
+- 1 Hz-хук освобождения: если при создании локального пула уже активен `hio_exec::CoreContext`, он регистрируется через `hio_exec::try_register_reclaim` как `ReclaimHook`, и последующий секундный tick освобождения в исполнителе вызывает `on_reclaim` для освобождения неиспользуемых arena. `is_reclaim_registered` сообщает результат регистрации; если контекст не активен, пул остаётся незарегистрированным — его можно создать до запуска цикла инициализации. `trim_idle_rss(now_ns)` вручную запускает тот же процесс освобождения, если пул уже существует; несозданный пул по этой причине не будет создан; при деструкции `NetBufPool` хук отменяется.
+- Линейные дескрипторы сокетов: `Unbound<D>` инкапсулирует `NetDriver::UnboundSock` и переносится между потоками по значению; `adopt` потребляет дескриптор и вызывает `NetDriver::sock_adopt` на целевом ядре, поэтому тот же дескриптор не может быть зарегистрирован дважды. `OwnedSock<D>` — владелец зарегистрированного дескриптора, хранящего его в `ManuallyDrop`; при деструкции дескриптор освобождается синхронно, а `close` и `into_parts` передают дескриптор по значению в колбэк завершения драйвера или в другую обёртку. `SockOpt` — копируемый сборщик на основе `SockCfg`, предоставляющий `with_reuse_addr`, `with_reuse_port`, `with_reuse_addr_port`, `with_nodelay`, `with_snd_buf`, `with_rcv_buf`, `with_buf_size` и `with_v6_only`; два из методов пакетной настройки непосредственно переиспользуют реализацию `SockCfg`. `NetCore<D>` разделяет драйвер и пул через два `Rc`, а `clone` лишь увеличивает счётчик ссылок.
+- Низкая связанность и отсутствие синхронизации потоков: кроме `thiserror`, crate зависит только от `hio_trait`, `hio_buf` и `hio_exec`, не используя `hio_sync`, `hio_dns` или crate'ы протоколов. `NetBufPool` поддерживает `!Send + !Sync` через `PhantomData<*mut ()>`, а `NetCore<D>` наследует то же ограничение через содержащийся `Rc<NetBufPool<D>>`; между потоками переносится только владение `Unbound<D>`. Состояние пула организовано через `Rc`, `Cell` и `RefCell`, без атомарных инструкций и блокировок.
 
-## Структура модулей
+## Структура файлов
 
 - `src/lib.rs`: объявления модулей, crate-уровневая документация, глобальные ограничения lint и повторный экспорт из корня crate.
 - `src/error.rs`: ветки ошибок `NetError`, алиас `Result<T>` и преобразование в `std::io::Error`.
 - `src/addr.rs`: `ToSockAddr`, `SingleAddrIter` и все реализации источников адресов.
 - `src/pool.rs`: `NetBufPool`, `NetBufPoolCfg`, `DEFAULT_DRIVER_BUF_CAP` и `DEFAULT_DRIVER_BUF_LEN`.
-- `src/sock.rs`: `SockOpt`, `Unbound<D>` и `NetCore<D>`.
+- `src/sock.rs`: `SockOpt`, `Unbound<D>`, `OwnedSock<D>` и `NetCore<D>`.
+- `src/split.rs`: `SockDropGuard<D>`, универсальный `ReuniteError<R, W>`, а также макросы `forward_half!` и `split_io!`; на их основе переиспользуются реализации заёмных/владельческих половин и черт read/write для TCP и UDS.
+- `src/serve.rs`: `Acceptor`, `serve`, `serve_with`, `serve_concurrent` и `DEFAULT_BACKLOG`, общие для слушателей TCP и UDS. Последовательный цикл завершается только при неудаче принятия; ошибка обработчика затрагивает лишь собственное соединение; `serve_with` передаёт каждую ошибку обработчика в колбэк.
 - `examples/net_base.rs`: полный пример разбора адресов, ленивых пулов буферов и несвязанных сокетов.
 
-## Примеры использования
+## Использование и интерфейс
 
 Ниже приведён полный пример, соответствующий `examples/net_base.rs`:
 
 ```rust
-//! Parse socket addresses in place, borrow lazily created pool buffers and
-//! adopt a linear unbound socket on one core.
+//! Локально разложить адрес сокета, взять заём из лениво созданного пула буферов и захватить линейный небиндированный сокет на одном ядре.
 
 use std::{
   error::Error,
@@ -42,17 +45,16 @@ use hio_mock::MockDriver;
 use hio_net::{DEFAULT_DRIVER_BUF_CAP, DEFAULT_DRIVER_BUF_LEN, NetCore, SockOpt, ToSockAddr};
 use hio_trait::{Domain, DriverCfg, SockType};
 
-/// Parses text and value sources without touching the heap.
+/// Разложение из текстового или значимого источника без обращения к куче.
 fn parse_demo() -> Result<(), Box<dyn Error>> {
-  // A text literal is parsed in place: no DNS lookup and no intermediate
-  // string. IPv4 and IPv6 literals share the same entry point.
+  // Литералы текста разлагаются локально: без DNS-запросов и без промежуточных строк. IPv4 и IPv6
+  // литералы используют общий вход.
   let v4 = "127.0.0.1:8080".first_sock_addr()?;
   let v6 = "[::1]:443".first_sock_addr()?;
   assert_eq!(v4.to_string(), "127.0.0.1:8080");
   assert_eq!(v6.to_string(), "[::1]:443");
 
-  // An address value plus a port is already in memory, so the tuple source
-  // only wraps it into a `SocketAddr`.
+  // Адресное значение с портом уже присутствует в памяти; кортежный источник лишь упаковывает его в `SocketAddr`.
   let pair4 = (IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), 9000).first_sock_addr()?;
   let pair6 = (IpAddr::V6(Ipv6Addr::LOCALHOST), 9001).first_sock_addr()?;
   assert_eq!(pair4.to_string(), "10.0.0.1:9000");
@@ -62,7 +64,7 @@ fn parse_demo() -> Result<(), Box<dyn Error>> {
   Ok(())
 }
 
-/// Creates both pools on first use and adopts one unbound socket.
+/// При первом использовании создаются два пула и захватывается один небиндированный сокет.
 fn core_demo() -> Result<(), Box<dyn Error>> {
   let cfg = DriverCfg::new();
   let (driver, _wake) = MockDriver::new(&cfg)?;
@@ -70,14 +72,14 @@ fn core_demo() -> Result<(), Box<dyn Error>> {
   let _enter = ctx.enter();
   let core = NetCore::new(driver);
 
-  // `NetCore::new` wraps an uninitialised pool: neither backing pool exists
-  // yet, so constructing the core allocates no buffer storage.
+  // `NetCore::new` обёртывает неинициализированный пул: оба резервных пула ещё не существуют, поэтому
+  // конструктор ядра не выделяет ни одного хранилища буферов.
   assert!(!core.pool().is_driver_init());
   assert!(!core.pool().is_local_init());
   assert!(!core.pool().is_reclaim_registered());
 
-  // The first local borrow creates the arena pool. Because this runs inside an
-  // entered core context, the pool also registers its 1 Hz reclaim hook.
+  // Первый локальный заём создаёт arena-пул. Поскольку в этот момент мы находимся в уже активном контексте ядра,
+  // пул также регистрирует свой 1 Hz-хук освобождения.
   let block = core.pool().alloc_class(SizeClass::K1);
   assert_eq!(block.class(), SizeClass::K1);
   assert_eq!(block.cap(), SizeClass::K1.block_size());
@@ -85,19 +87,18 @@ fn core_demo() -> Result<(), Box<dyn Error>> {
   assert!(core.pool().is_local_init());
   assert!(core.pool().is_reclaim_registered());
 
-  // `alloc` picks the smallest class that holds the requested size.
+  // `alloc` выбирает наименьший размерный класс, способный вместить запрошенный размер.
   let sized = core.pool().alloc(3000).expect("3000 fits a size class");
   assert_eq!(sized.class(), SizeClass::K4);
   assert_eq!(sized.cap(), SizeClass::K4.block_size());
 
-  // The driver-owned receive pool is created by the backend on its first
-  // borrow and cached afterwards; a failed creation would not be cached.
+  // Управляемый драйвером пул приёмного буфера создаётся бэком при первом заёме и затем кэшируется; результат неудачного создания не кэшируется.
   let pool = core.pool().driver_pool(core.driver())?;
   assert_eq!(pool.total_cap(), usize::from(DEFAULT_DRIVER_BUF_CAP));
   assert_eq!(pool.buf_len(), DEFAULT_DRIVER_BUF_LEN as usize);
   assert!(core.pool().is_driver_init());
 
-  // Options are a copyable builder over the contract's `SockCfg`.
+  // Опции — копируемый сборщик, обёртывающий `SockCfg` из контракта.
   let opt = SockOpt::new()
     .with_reuse_addr_port()
     .with_nodelay(true)
@@ -106,8 +107,8 @@ fn core_demo() -> Result<(), Box<dyn Error>> {
   assert_eq!(unbound.domain(), Domain::V4);
   assert_eq!(unbound.sock_type(), SockType::Stream);
 
-  // `Unbound` is a linear handle: adoption consumes it and registers it on
-  // this core, so the same descriptor cannot be adopted twice.
+  // `Unbound` — линейный дескриптор: `adopt` потребляет его и регистрирует на текущем ядре, поэтому
+  // тот же дескриптор не может быть захвачен дважды.
   let sock = unbound.adopt(core.driver())?;
   println!("adopted socket: {sock:?}");
   Ok(())
@@ -122,10 +123,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 ## Контекст проектирования
 
-Стандартный `ToSocketAddrs` передаёт текст на разбор доменных имён, что может приводить к аллокациям и блокировке, и связывает численное и именованное разложение в одном пути. `hio_net` обрабатывает только числовые адреса: текст передаётся локально в `SocketAddr::parse`, а строки доменных имён остаются на уровне `hio_dns` выше. `ToSockAddr` через trait унифицирует источники — текст, `SocketAddr`, кортежи адрес и порт, массивы и т. д., — так что коду протоколов не нужно различать тип переданного значения; `SingleAddrIter` позволяет вернуть одиночный результат в виде итератора без boxing или аллокации `Vec`.
+Стандартный `ToSocketAddrs` передаёт текст в резолвер доменных имён, который может выделять память и блокироваться, при этом числовое и именованное разложение связаны в одном пути. `hio_net` работает только с числовыми адресами: текст локально передаётся в `SocketAddr::parse`, а строки доменных имён остаются на уровне `hio_dns` выше. `ToSockAddr` с помощью trait'а объединяет текстовые, `SocketAddr`, кортежи «адрес и порт» и массивные источники, так что протокольный код не должен различать, что именно передал вызывающий; `SingleAddrIter` позволяет вернуть единичный результат в виде итератора, без boxing или выделения `Vec`.
 
 Выбор пулов буферов зависит от того, действительно ли соединение использует управляемый приём. Программа, работающая только с обычными сокетами, не нуждается в драйверовом пуле; программа с незначительным разбором протоколов не требует крупных arena. Два `OnceCell` откладывают создание до первого использования: `NetBufPool::new` не порождает аллокаций в куче, `NetCore::new` выделяет лишь один `Rc` для общего дескриптора; неудачный результат `driver_pool` не записывается в слот, чтобы единичная ошибка не делала пул постоянно недоступным. Драйверовый пул выделяется бэкендом фиксированным числом блоков, локальный пул маппит arena по размерным классам; их назначения различны, поэтому они не активируют друг друга.
 
 Arena расширяется при всплесках трафика, но после их завершения свободные блоки продолжают занимать отображённые страницы. У каждого ядра уже есть тик освобождения исполнителя, поэтому пулу достаточно зарегистрироваться как `ReclaimHook` — без собственного таймера или фонового потока; секундное разрешение достаточно для освобождения свободной памяти и не превращает сам процесс освобождения в нагрузку. Освобожение привязано к исполнителю, а не к пулу: определение простоя имеет единый источник часов, пул не обязан хранить таймер и не должен предполагать, что находится внутри работающего цикла.
 
 Дескриптор сокета можно зарегистрировать только один раз: `Unbound` через потребляющий `adopt` встраивает это ограничение в систему типов — дескриптор передаётся по значению, после принятия оригинал перестаёт существовать. Состояние пула принадлежит одному ядру: `!Send + !Sync` у `NetBufPool` превращает межпоточное разделение в ошибку компиляции; между ядрами перемещается только `Unbound`, чей исходный дескриптор является `Send`. Это устраняет необходимость в атомарных счётчиках или блокировках — корректность гарантируется владением, а не примитивами синхронизации.
+
+## Детальная оценка производительности
+
+${ ./bench/detail.md }

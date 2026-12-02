@@ -39,11 +39,11 @@ Query packets are written into a fixed stack buffer; responses are parsed in pla
 
 hio_dns covers 5 comparable scenarios, with a geometric-mean speedup of ×4.4.
 
-![Geometric-mean speedup of hio_dns versus each competitor](https://x-0.kdns.fr/PSN5hae3PAnjHvAZ4cGFUgZmaVOXXR_k9Kw3jtDbJ7E)
+![Geometric mean speedup of hio_dns relative to each competitor](https://x-0.kdns.fr/zQg2uokpz-1srQUg9aui1Ug-VzyBU3lTqVEUOlL7Ay0)
 
 | Competitor | Scenarios | Geometric-mean speedup |
 | --- | ---: | ---: |
-| hickory | 2 | 9.4 |
+| hickory | 2 | 9.2 |
 | tokio | 3 | 2.7 |
 
 > Greater than 1 indicates hio is faster.
@@ -280,11 +280,11 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 13.9 | tokio-table | 14.9 | 1.1 |
-| dns/codec_decode_reply_a4 | hio | 148.5 | hickory | 760.9 | 5.1 |
-| dns/codec_encode_query | hio | 33.9 | hickory | 488.4 | 14.4 |
-| dns/local_udp_query | hio | 62,035.5 | tokio-udp | 79,973.8 | 1.3 |
-| dns/singleflight_64 | hio | 107,346.2 | tokio-udp | 1,662,477.6 | 15.5 |
+| dns/cache_hit | hio | 18.8 | tokio-table | 13.4 | 0.7 |
+| dns/codec_decode_reply_a4 | hio | 156.6 | hickory | 816.8 | 5.2 |
+| dns/codec_encode_query | hio | 34.8 | hickory | 527.8 | 15.2 |
+| dns/local_udp_query | hio | 62,894.3 | tokio-udp | 90,138.7 | 1.4 |
+| dns/singleflight_64 | hio | 115,628.2 | tokio-udp | 1,921,079.1 | 16.6 |
 
 #### Linux x86_64 · 8 cores
 
@@ -304,11 +304,11 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 23 | tokio-table | 20.8 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 170.6 | hickory | 1,067.6 | 6.3 |
-| dns/codec_encode_query | hio | 48.5 | hickory | 611.7 | 12.6 |
-| dns/local_udp_query | hio | 535,427.5 | tokio-udp | 768,946.5 | 1.4 |
-| dns/singleflight_64 | hio | 629,095.2 | tokio-udp | 2,348,857.6 | 3.7 |
+| dns/cache_hit | hio | 20.4 | tokio-table | 20.9 | 1 |
+| dns/codec_decode_reply_a4 | hio | 182.7 | hickory | 960.2 | 5.3 |
+| dns/codec_encode_query | hio | 51.2 | hickory | 613.2 | 12 |
+| dns/local_udp_query | hio | 437,236.7 | tokio-udp | 584,632 | 1.3 |
+| dns/singleflight_64 | hio | 695,965.7 | tokio-udp | 2,201,190.3 | 3.2 |
 
 #### Linux x86_64 · 4 cores
 
@@ -328,11 +328,11 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 54.8 | tokio-table | 15.3 | 0.3 |
-| dns/codec_decode_reply_a4 | hio | 146.5 | hickory | 851.9 | 5.8 |
-| dns/codec_encode_query | hio | 32.9 | hickory | 477.8 | 14.5 |
-| dns/local_udp_query | hio | 49,659.3 | tokio-udp | 58,754.3 | 1.2 |
-| dns/singleflight_64 | hio | 101,883.7 | tokio-udp | 908,270.5 | 8.9 |
+| dns/cache_hit | hio | 14.5 | tokio-table | 13.9 | 1 |
+| dns/codec_decode_reply_a4 | hio | 137 | hickory | 808.3 | 5.9 |
+| dns/codec_encode_query | hio | 28 | hickory | 480.3 | 17.1 |
+| dns/local_udp_query | hio | 41,126.9 | tokio-udp | 56,215.6 | 1.4 |
+| dns/singleflight_64 | hio | 84,247.7 | tokio-udp | 912,184.6 | 10.8 |
 
 ### Linux aarch64
 
@@ -342,11 +342,11 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 19.8 | tokio-table | 20.3 | 1 |
-| dns/codec_decode_reply_a4 | hio | 170.7 | hickory | 755.6 | 4.4 |
-| dns/codec_encode_query | hio | 46.7 | hickory | 519.1 | 11.1 |
-| dns/local_udp_query | hio | 123,057 | tokio-udp | 171,322.6 | 1.4 |
-| dns/singleflight_64 | hio | 242,706.6 | tokio-udp | 2,855,029.7 | 11.8 |
+| dns/cache_hit | hio | 18.4 | tokio-table | 19.5 | 1.1 |
+| dns/codec_decode_reply_a4 | hio | 175.2 | hickory | 762 | 4.3 |
+| dns/codec_encode_query | hio | 55.4 | hickory | 550.1 | 9.9 |
+| dns/local_udp_query | hio | 156,307.6 | tokio-udp | 176,273.8 | 1.1 |
+| dns/singleflight_64 | hio | 212,380.4 | tokio-udp | 2,422,633.1 | 11.4 |
 
 #### Linux aarch64 · 1 core
 
@@ -354,11 +354,11 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor media
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
-| dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
-| dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
-| dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+| dns/cache_hit | hio | 71.1 | tokio-table | 67.4 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 639.5 | hickory | 3,147.1 | 4.9 |
+| dns/codec_encode_query | hio | 156.4 | hickory | 2,107.2 | 13.5 |
+| dns/local_udp_query | hio | 135,235.4 | tokio-udp | 222,209.8 | 1.6 |
+| dns/singleflight_64 | hio | 8,616,265.7 | tokio-udp | 12,979,366.3 | 1.5 |
 
 ### macOS aarch64
 
@@ -380,11 +380,11 @@ Event reactor: kqueue. Latency unit: nanoseconds (ns); Speedup = competitor medi
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 5.9 | tokio-table | 5.9 | 1 |
-| dns/codec_decode_reply_a4 | hio | 91.4 | hickory | 317.6 | 3.5 |
-| dns/codec_encode_query | hio | 22.9 | hickory | 299.8 | 13.1 |
-| dns/local_udp_query | hio | 33,930.4 | tokio-udp | 86,822.4 | 2.6 |
-| dns/singleflight_64 | hio | 49,473.9 | tokio-udp | 5,645,518 | 114.1 |
+| dns/cache_hit | hio | 6 | tokio-table | 5.7 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 88.1 | hickory | 357.1 | 4.1 |
+| dns/codec_encode_query | hio | 23 | hickory | 265.5 | 11.6 |
+| dns/local_udp_query | hio | 31,733.2 | tokio-udp | 95,382.3 | 3 |
+| dns/singleflight_64 | hio | 46,269.9 | tokio-udp | 3,834,812.5 | 82.9 |
 
 ### Windows x86_64
 
@@ -394,11 +394,11 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); Speedup = competitor median
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 12.1 | tokio-table | 11.3 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 116.2 | hickory | 836.6 | 7.2 |
-| dns/codec_encode_query | hio | 35.5 | hickory | 775.3 | 21.8 |
-| dns/local_udp_query | hio | 123,934.8 | tokio-udp | 395,150.4 | 3.2 |
-| dns/singleflight_64 | hio | 162,884.3 | tokio-udp | 18,282,933.3 | 112.2 |
+| dns/cache_hit | hio | 17.3 | tokio-table | 16.1 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 127.8 | hickory | 854.1 | 6.7 |
+| dns/codec_encode_query | hio | 31.5 | hickory | 763.2 | 24.2 |
+| dns/local_udp_query | hio | 136,218.4 | tokio-udp | 393,406.3 | 2.9 |
+| dns/singleflight_64 | hio | 148,056.7 | tokio-udp | 19,987,075 | 135 |
 
 ### Windows aarch64
 
@@ -408,10 +408,10 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); Speedup = competitor median
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
-| dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
-| dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
-| dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+| dns/cache_hit | hio | 98.6 | tokio-table | 94.2 | 1 |
+| dns/codec_decode_reply_a4 | hio | 643.1 | hickory | 4,261.7 | 6.6 |
+| dns/codec_encode_query | hio | 159.4 | hickory | 5,756.1 | 36.1 |
+| dns/local_udp_query | hio | 147,322 | tokio-udp | 319,334.4 | 2.2 |
+| dns/singleflight_64 | hio | 871,471.1 | tokio-udp | 28,741,450 | 33 |
 
 

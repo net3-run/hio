@@ -10,13 +10,13 @@
 
 | 平台 | 主机数 | 几何平均加速比 |
 |---|---:|---:|
-| Linux x86_64 | 5 | 1.2 |
-| Linux aarch64 | 2 | 1.3 |
-| macOS aarch64 | 2 | 1.6 |
-| Windows x86_64 | 1 | 1.6 |
-| Windows aarch64 | 1 | 1.5 |
+| Linux x86_64 | 5 | 1.3 |
+| Linux aarch64 | 2 | 1.4 |
+| macOS aarch64 | 2 | 1.7 |
+| Windows x86_64 | 1 | 1.7 |
+| Windows aarch64 | 1 | 1.6 |
 
-同步原语（×6.6）、域名解析（×4.5）、定时器（×3.7）、信号（×3.1）与任务派生（×2.8）领先；通道（×0.9）、网络（×0.9）、请求客户端（×0.8）与槽位表（×0.6）仍落后，改进项记录在 [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)。分类汇总、逐场景对比与分机明细见 [评测报告](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)。
+同步原语（×6.6）、域名解析（×4.4）、定时器（×3.8）、信号（×3）与任务派生（×2.6）领先，通道、网络与请求客户端已追平基准（×1），仅槽位表（×0.7）仍落后，改进项记录在 [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)。分类汇总、逐场景对比与分机明细见 [评测报告](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)。
 
 ## 核心特点
 

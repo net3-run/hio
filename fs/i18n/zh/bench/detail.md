@@ -98,14 +98,14 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| fs/direct_rand_4k | hio | 242,618.9 | - | - | - |
-| fs/direct_rand_4k_qd16 | hio | 3,191,871 | - | - | - |
-| fs/direct_rand_write_4k | hio | 181,130.2 | - | - | - |
-| fs/open_close | hio | 41,196.5 | std | 9,291.8 | 0.2 |
-| fs/rand_read_4k | hio | 38,814.5 | std | 8,063.8 | 0.2 |
-| fs/seq_read_1m | hio | 63,434,687 | std | 48,371,354 | 0.8 |
-| fs/seq_write_1m | hio | 103,423,541 | std | 99,988,907 | 1 |
-| fs/writev_batch | hio | 47,370.8 | std | 10,588.9 | 0.2 |
+| fs/direct_rand_4k | hio | 234,574.1 | - | - | - |
+| fs/direct_rand_4k_qd16 | hio | 3,236,546.5 | - | - | - |
+| fs/direct_rand_write_4k | hio | 179,956.7 | - | - | - |
+| fs/open_close | hio | 41,472.1 | std | 8,058 | 0.2 |
+| fs/rand_read_4k | hio | 39,700.2 | std | 6,168.4 | 0.2 |
+| fs/seq_read_1m | hio | 53,694,896 | std | 42,124,688 | 0.8 |
+| fs/seq_write_1m | hio | 91,741,875 | std | 86,965,781 | 0.9 |
+| fs/writev_batch | hio | 45,092.9 | std | 10,708.7 | 0.2 |
 
 ### macOS aarch64
 

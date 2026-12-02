@@ -110,16 +110,16 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| net/tcp_conn_rate | hio | 947,861.8 | std | 739,777.3 | 0.8 |
-| net/tcp_echo_64b | hio-throughput | 174,406.6 | tokio | 184,783.4 | 1.1 |
-| net/tcp_echo_mesh | hio | 242,802 | - | - | - |
-| net/tcp_echo_multi_64 | hio | 15,535,416.5 | tokio | 59,711,042 | 3.8 |
-| net/tcp_pipe_64k | hio | 214,891,979 | std | 156,152,708 | 0.7 |
-| net/tcp_proxy_4k | hio | 412,662.1 | std | 405,389.6 | 1 |
-| net/udp_batch_64 | hio | 7,526,584.9 | smol | 8,343,468.7 | 1.1 |
-| net/udp_managed_64 | hio-classic | 4,098,288.6 | - | - | - |
-| net/udp_pingpong | hio | 159,699.7 | std | 162,675 | 1 |
-| net/uds_echo_64k | hio | 78,909,323 | tokio | 79,470,417 | 1 |
+| net/tcp_conn_rate | hio | 977,449.7 | std | 783,042.1 | 0.8 |
+| net/tcp_echo_64b | hio-latency | 180,276 | std | 186,784.4 | 1 |
+| net/tcp_echo_mesh | hio | 260,644.1 | - | - | - |
+| net/tcp_echo_multi_64 | hio | 15,834,140.7 | tokio | 68,216,770 | 4.3 |
+| net/tcp_pipe_64k | hio | 211,610,677 | std | 154,859,479 | 0.7 |
+| net/tcp_proxy_4k | hio | 423,058.8 | std | 430,029.9 | 1 |
+| net/udp_batch_64 | hio | 7,030,951.7 | smol | 8,351,783.9 | 1.2 |
+| net/udp_managed_64 | hio-classic | 4,401,173.6 | - | - | - |
+| net/udp_pingpong | hio | 166,617.5 | std | 167,419.3 | 1 |
+| net/uds_echo_64k | hio | 82,867,291 | std | 82,408,697 | 1 |
 
 ### macOS aarch64
 

@@ -110,16 +110,16 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| spawn/blocking_batch64 | hio | 5,223,632.8 | tokio | 4,865,107.1 | 0.9 |
-| spawn/blocking_round | hio | 80,246.2 | tokio | 70,007 | 0.9 |
-| spawn/done | hio | 551.4 | tokio-ct | 2,097.7 | 3.8 |
-| spawn/many_batch | hio | 22,061.9 | smol | 99,205.1 | 4.5 |
-| spawn/remote_wake | hio-mesh | 75,501 | - | - | - |
-| spawn/yield_rt | hio | 210 | tokio-mt | 333.3 | 1.6 |
-| timer/arm_cancel | hio | 243.1 | tokio-mt | 1,537.3 | 6.3 |
-| timer/fire_batch | - | - | smol | 183,341.6 | - |
-| timer/fire_batch_virtual | hio | 440,711.8 | tokio-ct | 4,118,373.6 | 9.3 |
-| timer/timeout_ready | hio | 19.6 | tokio-ct | 329 | 16.7 |
+| spawn/blocking_batch64 | hio | 5,465,471.6 | tokio | 4,745,494.8 | 0.9 |
+| spawn/blocking_round | hio | 84,524.4 | tokio | 69,053.4 | 0.8 |
+| spawn/done | hio | 552.2 | tokio-ct | 2,668.8 | 4.8 |
+| spawn/many_batch | hio | 21,770.7 | smol | 93,181.9 | 4.3 |
+| spawn/remote_wake | hio-mesh | 76,728 | - | - | - |
+| spawn/yield_rt | hio | 211.4 | tokio-mt | 337.1 | 1.6 |
+| timer/arm_cancel | hio | 251.3 | tokio-mt | 1,585.2 | 6.3 |
+| timer/fire_batch | - | - | smol | 191,851.2 | - |
+| timer/fire_batch_virtual | hio | 326,670.8 | tokio-ct | 3,943,483.1 | 12.1 |
+| timer/timeout_ready | hio | 20 | tokio-ct | 338.9 | 17 |
 
 ### macOS aarch64
 

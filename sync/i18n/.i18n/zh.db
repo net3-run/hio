@@ -15568,261 +15568,7 @@ xz8Kqy0tyEd6kj6_tNY9-w hio_sync covers 7 comparable scenarios with a geometric m
 UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
 -yyFKWRX5kw96lAGgOGeOw | tokio | 7 | 6.6 |
 5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.
-$FYquzMUgKEhnTM0eSGT6gA
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-lt6QJA0tYF8nL__VGTfjsg | sync/mpsc_pair | hio | 18.9 | tokio-ct | 121 | 6.4 |
-FFKAaTtz8PqiC1to9T7ilg | sync/mutex_lock | hio | 6.1 | tokio-ct | 66.1 | 10.8 |
-f2kvJZL3VpDs1QckyxKdGQ | sync/notify_pingpong | hio | 70 | tokio-ct | 318.8 | 4.6 |
-5_9RiFhOsFCzGO7nkqD-pQ | sync/oneshot_rt | hio | 25.1 | tokio-ct | 68.9 | 2.7 |
-BoP6LdUH3Wm90BJyHmBcxQ | sync/rwlock_read | hio | 6.3 | tokio-ct | 62.2 | 9.9 |
-ZYbLGcJ7X6v4FPLgFkNlzg | sync/rwlock_write | hio | 6 | tokio-ct | 61 | 10.2 |
-iKuwLj5TPiGl-rQoH3G_tA | sync/sem_round | hio | 7.8 | tokio-ct | 65.1 | 8.3 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-T4CogSTWTNG2TacRk5cGbQ | sync/mpsc_pair | hio | 17.8 | tokio-ct | 80.9 | 4.5 |
-CAhfpeqGqqcy9qOMrH6txw | sync/mutex_lock | hio | 5.7 | tokio-ct | 43.1 | 7.5 |
-i_EkqjbGpTaYcGYzALCVpQ | sync/notify_pingpong | hio | 80.6 | tokio-ct | 196.4 | 2.4 |
-7Z9oHPwG0VXi1a_foQBCig | sync/oneshot_rt | hio | 26.6 | tokio-ct | 43.8 | 1.6 |
-Tc45LDdNlPLiporYzfHZsQ | sync/rwlock_read | hio | 6.1 | tokio-ct | 38.8 | 6.4 |
-w2eqqoavVRoeeuetO-Hw6Q | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.9 | 7.2 |
-j9knrKU9MF65a5vgUndxfw | sync/sem_round | hio | 7.9 | tokio-ct | 42.8 | 5.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-w8DYpg7rC6T6Ooq8RF-1dQ | sync/mpsc_pair | hio | 21.5 | tokio-ct | 104.8 | 4.9 |
-gB3EoAfe0FskK75KTPN0lA | sync/mutex_lock | hio | 8.6 | tokio-ct | 48.8 | 5.7 |
-H5DXHXXGDM7CCJdhoVsavA | sync/notify_pingpong | hio | 95.9 | tokio-ct | 229.6 | 2.4 |
-pqzu3fRdeFgr9aXbmw6n7A | sync/oneshot_rt | hio | 32.5 | tokio-ct | 49.7 | 1.5 |
-GgHXxpGX40NyEI6k3lls-Q | sync/rwlock_read | hio | 7.7 | tokio-ct | 44.9 | 5.8 |
-lMRJDAeotso23AAHZ3CTTg | sync/rwlock_write | hio | 7.4 | tokio-ct | 45.8 | 6.2 |
-Eiqp-IvqYw_qHa26rgibkA | sync/sem_round | hio | 13.7 | tokio-ct | 44.8 | 3.3 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-2iuAMeZ7gynN2skEs59mKg | sync/mpsc_pair | hio | 18.2 | tokio-ct | 73.9 | 4.1 |
-Ol89pc4inNIb3D1z3eokrQ | sync/mutex_lock | hio | 5.4 | tokio-ct | 37.9 | 7.1 |
-vDlItRuBrFoQuX9O0A8sXA | sync/notify_pingpong | hio | 74.7 | tokio-ct | 191.7 | 2.6 |
-7lnQEm79tVG2b92MhAZ43Q | sync/oneshot_rt | hio | 58.1 | tokio-ct | 65 | 1.1 |
-_I2efmmgpKucQxIivzGNpg | sync/rwlock_read | hio | 5.5 | tokio-ct | 35.6 | 6.4 |
-tbN-DDupzvfmZx71IgGONw | sync/rwlock_write | hio | 4.9 | tokio-ct | 35.8 | 7.3 |
-Y4AsL8rik-mb-lNPe0VxFg | sync/sem_round | hio | 7.8 | tokio-ct | 40.7 | 5.2 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-eh4eJYMKstsbKj4z4-mY5A | sync/mpsc_pair | hio | 18.1 | tokio-ct | 84.4 | 4.7 |
-8M-Rq7NVmWvMew_HDbUyww | sync/mutex_lock | hio | 5.8 | tokio-ct | 42.7 | 7.3 |
-1nAupwvPJ_Expqd-8lDAUA | sync/notify_pingpong | hio | 80.8 | tokio-ct | 204.4 | 2.5 |
-4RlItLHY_ch3t1iohvYWQg | sync/oneshot_rt | hio | 26.7 | tokio-ct | 45.4 | 1.7 |
-Dw9Xg_uUtbF_KJOyvoW5Lg | sync/rwlock_read | hio | 6.1 | tokio-ct | 38.6 | 6.4 |
-6v0NKmHi15M8lXSuo6Hxjg | sync/rwlock_write | hio | 5.4 | tokio-ct | 40 | 7.3 |
-Pymhf9MWkJBidYB5-JTeJA | sync/sem_round | hio | 7.6 | tokio-ct | 42.4 | 5.6 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-phzdsYpQq7JZox96o7BvWg | sync/mpsc_pair | hio | 19.8 | tokio-ct | 120.6 | 6.1 |
-jY1drwv-QyZj4HxZkFbWCg | sync/mutex_lock | hio | 7.1 | tokio-ct | 67.9 | 9.6 |
-RKPKAqbRKRkxkcXuut_0zQ | sync/notify_pingpong | hio | 89.5 | tokio-ct | 313.3 | 3.5 |
-zrU4WQCpAhptSZ7fWwMT9w | sync/oneshot_rt | hio | 31.7 | tokio-ct | 81.8 | 2.6 |
-LWVDX9qG8Wrp2Px06yr1lA | sync/rwlock_read | hio | 6.6 | tokio-ct | 58.9 | 9 |
-k_LnrHNwOSTHBqRIsOKMRw | sync/rwlock_write | hio | 6.6 | tokio-ct | 62.8 | 9.6 |
-DL82-_qSKWew-Y6wo1eaOA | sync/sem_round | hio | 9.4 | tokio-ct | 61.3 | 6.6 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
--YE_WfxUJDYPMD-_4MojUA | sync/gate_round | hio | 2.8 | - | - | - |
-jzinZVNf9yr5oS2-RMBMDQ | sync/mpsc_pair | hio | 133.7 | tokio-ct | 592.1 | 4.4 |
-Uzx8v9X2cnw5ZdSy4RJhwA | sync/mutex_lock | hio | 39.7 | tokio-ct | 308.2 | 7.8 |
-2i9SsxdlStZ-y2H_2eMHvw | sync/notify_pingpong | hio | 586.6 | tokio-ct | 1,656.5 | 2.8 |
-HKSmsw4vBWzPkMm9MFQ3tA | sync/oneshot_rt | hio | 412.9 | tokio-ct | 607.7 | 1.5 |
-WYVHOxlSc1h6AY3JH91tNQ | sync/rwlock_read | hio | 39 | tokio-ct | 295.2 | 7.6 |
-t7DM3eWMj3KgNUPoBqp1Bw | sync/rwlock_write | hio | 36.2 | tokio-ct | 304.8 | 8.4 |
-dPSm2_HdVI0TRhoYOMDv6A | sync/sem_round | hio | 63.6 | tokio-ct | 303.5 | 4.8 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-wiDzlypA8627q1w_8bXXrA | sync/mpsc_pair | hio | 7 | tokio-ct | 144.1 | 20.7 |
-SiOOQ1pk9sdmbSOWX5jFlQ | sync/mutex_lock | hio | 2.6 | tokio-ct | 123.9 | 47.9 |
-xKI4ExC-J39CXa4t07c71Q | sync/notify_pingpong | hio | 44.5 | tokio-ct | 566.2 | 12.7 |
-puXWEdweZ1S4kQlAJra0Hg | sync/oneshot_rt | hio | 15.7 | tokio-ct | 125.3 | 8 |
-LKq8Wnfu8L9SMF3GOgKJ4w | sync/rwlock_read | hio | 3.7 | tokio-ct | 123.4 | 33.5 |
-WdLF3pGgIEP1Hjhp9QT0Lw | sync/rwlock_write | hio | 2.6 | tokio-ct | 123.7 | 47.2 |
-fn9uIcPP_cUv6M2-dYJ-QQ | sync/sem_round | hio | 4.2 | tokio-ct | 123.9 | 29.5 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-Nv4gdMZU53LAS_b6XkG8qQ | sync/mpsc_pair | hio | 7.2 | tokio-ct | 137.6 | 19.2 |
-LmFddPb8PC1Zm2gV_w-I6w | sync/mutex_lock | hio | 2.7 | tokio-ct | 117.3 | 43 |
-mnzrJqfPSA8S5hYuyyaxpg | sync/notify_pingpong | hio | 47.6 | tokio-ct | 531.5 | 11.2 |
-Nz4_PkMQLAuexqtA5a_1vw | sync/oneshot_rt | hio | 21.7 | tokio-ct | 124.4 | 5.7 |
-HZlO047J-_8ubaz4yZwdOg | sync/rwlock_read | hio | 3.9 | tokio-ct | 116.9 | 29.7 |
-wl9rW6bEDZCLaRvNXj9fbQ | sync/rwlock_write | hio | 2.7 | tokio-ct | 117.1 | 42.8 |
-f7tbCnqaFYo8Kuf2pwUEEw | sync/sem_round | hio | 4.2 | tokio-ct | 117.4 | 28 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-19e7QHNZXH-7F7BsElW0WQ | sync/mpsc_pair | hio | 19.6 | tokio-ct | 134.7 | 6.9 |
--7iNJwQRDXHrW6lL_oVrAQ | sync/mutex_lock | hio | 5.7 | tokio-ct | 71 | 12.5 |
-iMWdQHviXnF3lLVN-5246w | sync/notify_pingpong | hio | 66.5 | tokio-ct | 301.9 | 4.5 |
-YCD2m3N_FfAR9k1nyfgwVA | sync/oneshot_rt | hio | 64.9 | tokio-ct | 103.5 | 1.6 |
-EVDBkWIW87OXdu9ANSsMvw | sync/rwlock_read | hio | 6.4 | tokio-ct | 58.8 | 9.1 |
-m2Noe203raNviKA4c5T2NA | sync/rwlock_write | hio | 5.8 | tokio-ct | 61.2 | 10.6 |
-pOm3a46TxWGe9tmiSw5wSg | sync/sem_round | hio | 7.9 | tokio-ct | 64.3 | 8.1 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-viM2AiRodj2omK7O7q6d7w | sync/gate_round | hio | 1.7 | - | - | - |
-6ICGc2EVZyNhh_qL-lXeWg | sync/mpsc_pair | hio | 94 | tokio-ct | 433.1 | 4.6 |
-0Ke0APAIO1jcP-xY-9QRLA | sync/mutex_lock | hio | 25.9 | tokio-ct | 250.1 | 9.7 |
-Qckl3D3D181-kDtd725rIA | sync/notify_pingpong | hio | 385.9 | tokio-ct | 1,232 | 3.2 |
-XtMdPKamNKem95djV62OCA | sync/oneshot_rt | hio | 524.3 | tokio-ct | 665.7 | 1.3 |
-1U9k1zQlXwmZK-KXHELCEg | sync/rwlock_read | hio | 26.5 | tokio-ct | 241.7 | 9.1 |
-2gGypOPESYdWXft9UqRh6A | sync/rwlock_write | hio | 24.2 | tokio-ct | 244.7 | 10.1 |
-vENj6l6UDxPXjNrGQj8jhw | sync/sem_round | hio | 43.2 | tokio-ct | 244.9 | 5.7 |
-@bench/detail.md/en/FYquzMUgKEhnTM0eSGT6gA
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-lt6QJA0tYF8nL__VGTfjsg | sync/mpsc_pair | hio | 18.9 | tokio-ct | 121 | 6.4 |
-FFKAaTtz8PqiC1to9T7ilg | sync/mutex_lock | hio | 6.1 | tokio-ct | 66.1 | 10.8 |
-f2kvJZL3VpDs1QckyxKdGQ | sync/notify_pingpong | hio | 70 | tokio-ct | 318.8 | 4.6 |
-5_9RiFhOsFCzGO7nkqD-pQ | sync/oneshot_rt | hio | 25.1 | tokio-ct | 68.9 | 2.7 |
-BoP6LdUH3Wm90BJyHmBcxQ | sync/rwlock_read | hio | 6.3 | tokio-ct | 62.2 | 9.9 |
-ZYbLGcJ7X6v4FPLgFkNlzg | sync/rwlock_write | hio | 6 | tokio-ct | 61 | 10.2 |
-iKuwLj5TPiGl-rQoH3G_tA | sync/sem_round | hio | 7.8 | tokio-ct | 65.1 | 8.3 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-T4CogSTWTNG2TacRk5cGbQ | sync/mpsc_pair | hio | 17.8 | tokio-ct | 80.9 | 4.5 |
-CAhfpeqGqqcy9qOMrH6txw | sync/mutex_lock | hio | 5.7 | tokio-ct | 43.1 | 7.5 |
-i_EkqjbGpTaYcGYzALCVpQ | sync/notify_pingpong | hio | 80.6 | tokio-ct | 196.4 | 2.4 |
-7Z9oHPwG0VXi1a_foQBCig | sync/oneshot_rt | hio | 26.6 | tokio-ct | 43.8 | 1.6 |
-Tc45LDdNlPLiporYzfHZsQ | sync/rwlock_read | hio | 6.1 | tokio-ct | 38.8 | 6.4 |
-w2eqqoavVRoeeuetO-Hw6Q | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.9 | 7.2 |
-j9knrKU9MF65a5vgUndxfw | sync/sem_round | hio | 7.9 | tokio-ct | 42.8 | 5.4 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-w8DYpg7rC6T6Ooq8RF-1dQ | sync/mpsc_pair | hio | 21.5 | tokio-ct | 104.8 | 4.9 |
-gB3EoAfe0FskK75KTPN0lA | sync/mutex_lock | hio | 8.6 | tokio-ct | 48.8 | 5.7 |
-H5DXHXXGDM7CCJdhoVsavA | sync/notify_pingpong | hio | 95.9 | tokio-ct | 229.6 | 2.4 |
-pqzu3fRdeFgr9aXbmw6n7A | sync/oneshot_rt | hio | 32.5 | tokio-ct | 49.7 | 1.5 |
-GgHXxpGX40NyEI6k3lls-Q | sync/rwlock_read | hio | 7.7 | tokio-ct | 44.9 | 5.8 |
-lMRJDAeotso23AAHZ3CTTg | sync/rwlock_write | hio | 7.4 | tokio-ct | 45.8 | 6.2 |
-Eiqp-IvqYw_qHa26rgibkA | sync/sem_round | hio | 13.7 | tokio-ct | 44.8 | 3.3 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-2iuAMeZ7gynN2skEs59mKg | sync/mpsc_pair | hio | 18.2 | tokio-ct | 73.9 | 4.1 |
-Ol89pc4inNIb3D1z3eokrQ | sync/mutex_lock | hio | 5.4 | tokio-ct | 37.9 | 7.1 |
-vDlItRuBrFoQuX9O0A8sXA | sync/notify_pingpong | hio | 74.7 | tokio-ct | 191.7 | 2.6 |
-7lnQEm79tVG2b92MhAZ43Q | sync/oneshot_rt | hio | 58.1 | tokio-ct | 65 | 1.1 |
-_I2efmmgpKucQxIivzGNpg | sync/rwlock_read | hio | 5.5 | tokio-ct | 35.6 | 6.4 |
-tbN-DDupzvfmZx71IgGONw | sync/rwlock_write | hio | 4.9 | tokio-ct | 35.8 | 7.3 |
-Y4AsL8rik-mb-lNPe0VxFg | sync/sem_round | hio | 7.8 | tokio-ct | 40.7 | 5.2 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
-eh4eJYMKstsbKj4z4-mY5A | sync/mpsc_pair | hio | 18.1 | tokio-ct | 84.4 | 4.7 |
-8M-Rq7NVmWvMew_HDbUyww | sync/mutex_lock | hio | 5.8 | tokio-ct | 42.7 | 7.3 |
-1nAupwvPJ_Expqd-8lDAUA | sync/notify_pingpong | hio | 80.8 | tokio-ct | 204.4 | 2.5 |
-4RlItLHY_ch3t1iohvYWQg | sync/oneshot_rt | hio | 26.7 | tokio-ct | 45.4 | 1.7 |
-Dw9Xg_uUtbF_KJOyvoW5Lg | sync/rwlock_read | hio | 6.1 | tokio-ct | 38.6 | 6.4 |
-6v0NKmHi15M8lXSuo6Hxjg | sync/rwlock_write | hio | 5.4 | tokio-ct | 40 | 7.3 |
-Pymhf9MWkJBidYB5-JTeJA | sync/sem_round | hio | 7.6 | tokio-ct | 42.4 | 5.6 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-A6z1vj3wPD9-bdxISqYzAQ | sync/gate_round | hio | 0.8 | - | - | - |
-phzdsYpQq7JZox96o7BvWg | sync/mpsc_pair | hio | 19.8 | tokio-ct | 120.6 | 6.1 |
-jY1drwv-QyZj4HxZkFbWCg | sync/mutex_lock | hio | 7.1 | tokio-ct | 67.9 | 9.6 |
-RKPKAqbRKRkxkcXuut_0zQ | sync/notify_pingpong | hio | 89.5 | tokio-ct | 313.3 | 3.5 |
-zrU4WQCpAhptSZ7fWwMT9w | sync/oneshot_rt | hio | 31.7 | tokio-ct | 81.8 | 2.6 |
-LWVDX9qG8Wrp2Px06yr1lA | sync/rwlock_read | hio | 6.6 | tokio-ct | 58.9 | 9 |
-k_LnrHNwOSTHBqRIsOKMRw | sync/rwlock_write | hio | 6.6 | tokio-ct | 62.8 | 9.6 |
-DL82-_qSKWew-Y6wo1eaOA | sync/sem_round | hio | 9.4 | tokio-ct | 61.3 | 6.6 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
--YE_WfxUJDYPMD-_4MojUA | sync/gate_round | hio | 2.8 | - | - | - |
-jzinZVNf9yr5oS2-RMBMDQ | sync/mpsc_pair | hio | 133.7 | tokio-ct | 592.1 | 4.4 |
-Uzx8v9X2cnw5ZdSy4RJhwA | sync/mutex_lock | hio | 39.7 | tokio-ct | 308.2 | 7.8 |
-2i9SsxdlStZ-y2H_2eMHvw | sync/notify_pingpong | hio | 586.6 | tokio-ct | 1,656.5 | 2.8 |
-HKSmsw4vBWzPkMm9MFQ3tA | sync/oneshot_rt | hio | 412.9 | tokio-ct | 607.7 | 1.5 |
-WYVHOxlSc1h6AY3JH91tNQ | sync/rwlock_read | hio | 39 | tokio-ct | 295.2 | 7.6 |
-t7DM3eWMj3KgNUPoBqp1Bw | sync/rwlock_write | hio | 36.2 | tokio-ct | 304.8 | 8.4 |
-dPSm2_HdVI0TRhoYOMDv6A | sync/sem_round | hio | 63.6 | tokio-ct | 303.5 | 4.8 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-wiDzlypA8627q1w_8bXXrA | sync/mpsc_pair | hio | 7 | tokio-ct | 144.1 | 20.7 |
-SiOOQ1pk9sdmbSOWX5jFlQ | sync/mutex_lock | hio | 2.6 | tokio-ct | 123.9 | 47.9 |
-xKI4ExC-J39CXa4t07c71Q | sync/notify_pingpong | hio | 44.5 | tokio-ct | 566.2 | 12.7 |
-puXWEdweZ1S4kQlAJra0Hg | sync/oneshot_rt | hio | 15.7 | tokio-ct | 125.3 | 8 |
-LKq8Wnfu8L9SMF3GOgKJ4w | sync/rwlock_read | hio | 3.7 | tokio-ct | 123.4 | 33.5 |
-WdLF3pGgIEP1Hjhp9QT0Lw | sync/rwlock_write | hio | 2.6 | tokio-ct | 123.7 | 47.2 |
-fn9uIcPP_cUv6M2-dYJ-QQ | sync/sem_round | hio | 4.2 | tokio-ct | 123.9 | 29.5 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-6Fp3UBS-tzlzZVGueG2EbQ | sync/gate_round | hio | 0.3 | - | - | - |
-Nv4gdMZU53LAS_b6XkG8qQ | sync/mpsc_pair | hio | 7.2 | tokio-ct | 137.6 | 19.2 |
-LmFddPb8PC1Zm2gV_w-I6w | sync/mutex_lock | hio | 2.7 | tokio-ct | 117.3 | 43 |
-mnzrJqfPSA8S5hYuyyaxpg | sync/notify_pingpong | hio | 47.6 | tokio-ct | 531.5 | 11.2 |
-Nz4_PkMQLAuexqtA5a_1vw | sync/oneshot_rt | hio | 21.7 | tokio-ct | 124.4 | 5.7 |
-HZlO047J-_8ubaz4yZwdOg | sync/rwlock_read | hio | 3.9 | tokio-ct | 116.9 | 29.7 |
-wl9rW6bEDZCLaRvNXj9fbQ | sync/rwlock_write | hio | 2.7 | tokio-ct | 117.1 | 42.8 |
-f7tbCnqaFYo8Kuf2pwUEEw | sync/sem_round | hio | 4.2 | tokio-ct | 117.4 | 28 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-19e7QHNZXH-7F7BsElW0WQ | sync/mpsc_pair | hio | 19.6 | tokio-ct | 134.7 | 6.9 |
--7iNJwQRDXHrW6lL_oVrAQ | sync/mutex_lock | hio | 5.7 | tokio-ct | 71 | 12.5 |
-iMWdQHviXnF3lLVN-5246w | sync/notify_pingpong | hio | 66.5 | tokio-ct | 301.9 | 4.5 |
-YCD2m3N_FfAR9k1nyfgwVA | sync/oneshot_rt | hio | 64.9 | tokio-ct | 103.5 | 1.6 |
-EVDBkWIW87OXdu9ANSsMvw | sync/rwlock_read | hio | 6.4 | tokio-ct | 58.8 | 9.1 |
-m2Noe203raNviKA4c5T2NA | sync/rwlock_write | hio | 5.8 | tokio-ct | 61.2 | 10.6 |
-pOm3a46TxWGe9tmiSw5wSg | sync/sem_round | hio | 7.9 | tokio-ct | 64.3 | 8.1 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-viM2AiRodj2omK7O7q6d7w | sync/gate_round | hio | 1.7 | - | - | - |
-6ICGc2EVZyNhh_qL-lXeWg | sync/mpsc_pair | hio | 94 | tokio-ct | 433.1 | 4.6 |
-0Ke0APAIO1jcP-xY-9QRLA | sync/mutex_lock | hio | 25.9 | tokio-ct | 250.1 | 9.7 |
-Qckl3D3D181-kDtd725rIA | sync/notify_pingpong | hio | 385.9 | tokio-ct | 1,232 | 3.2 |
-XtMdPKamNKem95djV62OCA | sync/oneshot_rt | hio | 524.3 | tokio-ct | 665.7 | 1.3 |
-1U9k1zQlXwmZK-KXHELCEg | sync/rwlock_read | hio | 26.5 | tokio-ct | 241.7 | 9.1 |
-2gGypOPESYdWXft9UqRh6A | sync/rwlock_write | hio | 24.2 | tokio-ct | 244.7 | 10.1 |
-vENj6l6UDxPXjNrGQj8jhw | sync/sem_round | hio | 43.2 | tokio-ct | 244.9 | 5.7 |
-$ctFHXBEklVeF2lqnS5q9rQ
+$K5Scz5z-nFGJ-FbD7pX1vQ
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -15871,14 +15617,14 @@ Y4AsL8rik-mb-lNPe0VxFg | sync/sem_round | hio | 7.8 | tokio-ct | 40.7 | 5.2 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-ch9Df60vCzXFLF-xRdlj4g | sync/mpsc_pair | hio | 17.9 | tokio-ct | 78.2 | 4.4 |
-DNgK59nFvy77AE6c5uFK8g | sync/mutex_lock | hio | 5.5 | tokio-ct | 40.4 | 7.4 |
-TBpLOQXt6UY_Iz5CIqU5wg | sync/notify_pingpong | hio | 71.7 | tokio-ct | 193.5 | 2.7 |
-pdS66Dv6zSUK-KtwqCQ1aA | sync/oneshot_rt | hio | 25.2 | tokio-ct | 43.4 | 1.7 |
-by-c0em1XPhj9ehCCDT2XQ | sync/rwlock_read | hio | 6.2 | tokio-ct | 38 | 6.2 |
-y8tq-0z1PI_yVY5ZRmPurA | sync/rwlock_write | hio | 5.3 | tokio-ct | 39.9 | 7.5 |
-JgBn-7DIohiZhyEXs2v4rQ | sync/sem_round | hio | 7.5 | tokio-ct | 43 | 5.7 |
+K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
+fTlzbbWvH8OTQ4-jv9A93g | sync/mpsc_pair | hio | 21.4 | tokio-ct | 82.2 | 3.8 |
+K6nVOIJ6UzkAHgENNl_Wzw | sync/mutex_lock | hio | 5.9 | tokio-ct | 42.6 | 7.2 |
+TlRi3ynUkbXWNxvdnWhSbg | sync/notify_pingpong | hio | 74.3 | tokio-ct | 204.8 | 2.8 |
+6DZ2qG5gGRTiniOnOxSk5w | sync/oneshot_rt | hio | 26.1 | tokio-ct | 44.1 | 1.7 |
+TwbCzfSwpr8N6TcJdb9Vgg | sync/rwlock_read | hio | 6 | tokio-ct | 38.4 | 6.4 |
+FonLEWYWdraCNzTXe_P_XQ | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.8 | 7.1 |
+YfIi_zi6Qp97xS0fE8wJmg | sync/sem_round | hio | 8.5 | tokio-ct | 42.5 | 5 |
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -15895,13 +15641,13 @@ CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 -YE_WfxUJDYPMD-_4MojUA | sync/gate_round | hio | 2.8 | - | - | - |
-jzinZVNf9yr5oS2-RMBMDQ | sync/mpsc_pair | hio | 133.7 | tokio-ct | 592.1 | 4.4 |
-Uzx8v9X2cnw5ZdSy4RJhwA | sync/mutex_lock | hio | 39.7 | tokio-ct | 308.2 | 7.8 |
-2i9SsxdlStZ-y2H_2eMHvw | sync/notify_pingpong | hio | 586.6 | tokio-ct | 1,656.5 | 2.8 |
-HKSmsw4vBWzPkMm9MFQ3tA | sync/oneshot_rt | hio | 412.9 | tokio-ct | 607.7 | 1.5 |
-WYVHOxlSc1h6AY3JH91tNQ | sync/rwlock_read | hio | 39 | tokio-ct | 295.2 | 7.6 |
-t7DM3eWMj3KgNUPoBqp1Bw | sync/rwlock_write | hio | 36.2 | tokio-ct | 304.8 | 8.4 |
-dPSm2_HdVI0TRhoYOMDv6A | sync/sem_round | hio | 63.6 | tokio-ct | 303.5 | 4.8 |
+w3KhMbYg053qFqeK_ZW29g | sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
+xSBm4B8EKcnAMwgTvIOqkw | sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
+KMWxYzn6AIn8u4Bkih8Gxw | sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
+q0Q16Wh7n0hnaVf-2HP2-g | sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
+Mw2MBt6ceVrV8mFfPCcHuw | sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
+YyjiDtIYgua7GoYwv0AUzA | sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
+FMtFKHTC0Cce4BKv-ApvkQ | sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -15942,14 +15688,14 @@ u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 viM2AiRodj2omK7O7q6d7w | sync/gate_round | hio | 1.7 | - | - | - |
-6ICGc2EVZyNhh_qL-lXeWg | sync/mpsc_pair | hio | 94 | tokio-ct | 433.1 | 4.6 |
-0Ke0APAIO1jcP-xY-9QRLA | sync/mutex_lock | hio | 25.9 | tokio-ct | 250.1 | 9.7 |
-Qckl3D3D181-kDtd725rIA | sync/notify_pingpong | hio | 385.9 | tokio-ct | 1,232 | 3.2 |
-XtMdPKamNKem95djV62OCA | sync/oneshot_rt | hio | 524.3 | tokio-ct | 665.7 | 1.3 |
-1U9k1zQlXwmZK-KXHELCEg | sync/rwlock_read | hio | 26.5 | tokio-ct | 241.7 | 9.1 |
-2gGypOPESYdWXft9UqRh6A | sync/rwlock_write | hio | 24.2 | tokio-ct | 244.7 | 10.1 |
-vENj6l6UDxPXjNrGQj8jhw | sync/sem_round | hio | 43.2 | tokio-ct | 244.9 | 5.7 |
-@bench/detail.md/en/ctFHXBEklVeF2lqnS5q9rQ
+35193nwafM5su-NEbp2zZA | sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
+DEibyj08rYktI72Hg8vf7Q | sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
+umnSYepKSEjI07cQIYyXTg | sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
+k_afcllMHUyF5041qpM3yA | sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
+oiJRfp9MwM5GL2_9fI3ksA | sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
+hBjjGpU86nBkZ7Aad2Dcng | sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
+3gJxdxQzbvhEZeAEy2bitA | sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |
+@bench/detail.md/en/K5Scz5z-nFGJ-FbD7pX1vQ
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
@@ -15998,14 +15744,14 @@ Y4AsL8rik-mb-lNPe0VxFg | sync/sem_round | hio | 7.8 | tokio-ct | 40.7 | 5.2 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-_8HWE2M3y3uPMpYqCBTNuQ | sync/gate_round | hio | 0.6 | - | - | - |
-ch9Df60vCzXFLF-xRdlj4g | sync/mpsc_pair | hio | 17.9 | tokio-ct | 78.2 | 4.4 |
-DNgK59nFvy77AE6c5uFK8g | sync/mutex_lock | hio | 5.5 | tokio-ct | 40.4 | 7.4 |
-TBpLOQXt6UY_Iz5CIqU5wg | sync/notify_pingpong | hio | 71.7 | tokio-ct | 193.5 | 2.7 |
-pdS66Dv6zSUK-KtwqCQ1aA | sync/oneshot_rt | hio | 25.2 | tokio-ct | 43.4 | 1.7 |
-by-c0em1XPhj9ehCCDT2XQ | sync/rwlock_read | hio | 6.2 | tokio-ct | 38 | 6.2 |
-y8tq-0z1PI_yVY5ZRmPurA | sync/rwlock_write | hio | 5.3 | tokio-ct | 39.9 | 7.5 |
-JgBn-7DIohiZhyEXs2v4rQ | sync/sem_round | hio | 7.5 | tokio-ct | 43 | 5.7 |
+K7gIQAW7lw1rQgTVWp_bMA | sync/gate_round | hio | 0.7 | - | - | - |
+fTlzbbWvH8OTQ4-jv9A93g | sync/mpsc_pair | hio | 21.4 | tokio-ct | 82.2 | 3.8 |
+K6nVOIJ6UzkAHgENNl_Wzw | sync/mutex_lock | hio | 5.9 | tokio-ct | 42.6 | 7.2 |
+TlRi3ynUkbXWNxvdnWhSbg | sync/notify_pingpong | hio | 74.3 | tokio-ct | 204.8 | 2.8 |
+6DZ2qG5gGRTiniOnOxSk5w | sync/oneshot_rt | hio | 26.1 | tokio-ct | 44.1 | 1.7 |
+TwbCzfSwpr8N6TcJdb9Vgg | sync/rwlock_read | hio | 6 | tokio-ct | 38.4 | 6.4 |
+FonLEWYWdraCNzTXe_P_XQ | sync/rwlock_write | hio | 5.6 | tokio-ct | 39.8 | 7.1 |
+YfIi_zi6Qp97xS0fE8wJmg | sync/sem_round | hio | 8.5 | tokio-ct | 42.5 | 5 |
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
@@ -16022,13 +15768,13 @@ CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 -YE_WfxUJDYPMD-_4MojUA | sync/gate_round | hio | 2.8 | - | - | - |
-jzinZVNf9yr5oS2-RMBMDQ | sync/mpsc_pair | hio | 133.7 | tokio-ct | 592.1 | 4.4 |
-Uzx8v9X2cnw5ZdSy4RJhwA | sync/mutex_lock | hio | 39.7 | tokio-ct | 308.2 | 7.8 |
-2i9SsxdlStZ-y2H_2eMHvw | sync/notify_pingpong | hio | 586.6 | tokio-ct | 1,656.5 | 2.8 |
-HKSmsw4vBWzPkMm9MFQ3tA | sync/oneshot_rt | hio | 412.9 | tokio-ct | 607.7 | 1.5 |
-WYVHOxlSc1h6AY3JH91tNQ | sync/rwlock_read | hio | 39 | tokio-ct | 295.2 | 7.6 |
-t7DM3eWMj3KgNUPoBqp1Bw | sync/rwlock_write | hio | 36.2 | tokio-ct | 304.8 | 8.4 |
-dPSm2_HdVI0TRhoYOMDv6A | sync/sem_round | hio | 63.6 | tokio-ct | 303.5 | 4.8 |
+w3KhMbYg053qFqeK_ZW29g | sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
+xSBm4B8EKcnAMwgTvIOqkw | sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
+KMWxYzn6AIn8u4Bkih8Gxw | sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
+q0Q16Wh7n0hnaVf-2HP2-g | sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
+Mw2MBt6ceVrV8mFfPCcHuw | sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
+YyjiDtIYgua7GoYwv0AUzA | sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
+FMtFKHTC0Cce4BKv-ApvkQ | sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
@@ -16069,10 +15815,10 @@ u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 viM2AiRodj2omK7O7q6d7w | sync/gate_round | hio | 1.7 | - | - | - |
-6ICGc2EVZyNhh_qL-lXeWg | sync/mpsc_pair | hio | 94 | tokio-ct | 433.1 | 4.6 |
-0Ke0APAIO1jcP-xY-9QRLA | sync/mutex_lock | hio | 25.9 | tokio-ct | 250.1 | 9.7 |
-Qckl3D3D181-kDtd725rIA | sync/notify_pingpong | hio | 385.9 | tokio-ct | 1,232 | 3.2 |
-XtMdPKamNKem95djV62OCA | sync/oneshot_rt | hio | 524.3 | tokio-ct | 665.7 | 1.3 |
-1U9k1zQlXwmZK-KXHELCEg | sync/rwlock_read | hio | 26.5 | tokio-ct | 241.7 | 9.1 |
-2gGypOPESYdWXft9UqRh6A | sync/rwlock_write | hio | 24.2 | tokio-ct | 244.7 | 10.1 |
-vENj6l6UDxPXjNrGQj8jhw | sync/sem_round | hio | 43.2 | tokio-ct | 244.9 | 5.7 |
+35193nwafM5su-NEbp2zZA | sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
+DEibyj08rYktI72Hg8vf7Q | sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
+umnSYepKSEjI07cQIYyXTg | sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
+k_afcllMHUyF5041qpM3yA | sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
+oiJRfp9MwM5GL2_9fI3ksA | sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
+hBjjGpU86nBkZ7Aad2Dcng | sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
+3gJxdxQzbvhEZeAEy2bitA | sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |

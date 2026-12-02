@@ -80,11 +80,11 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
-| dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
-| dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
-| dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+| dns/cache_hit | hio | 71.1 | tokio-table | 67.4 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 639.5 | hickory | 3,147.1 | 4.9 |
+| dns/codec_encode_query | hio | 156.4 | hickory | 2,107.2 | 13.5 |
+| dns/local_udp_query | hio | 135,235.4 | tokio-udp | 222,209.8 | 1.6 |
+| dns/singleflight_64 | hio | 8,616,265.7 | tokio-udp | 12,979,366.3 | 1.5 |
 
 ### macOS aarch64
 

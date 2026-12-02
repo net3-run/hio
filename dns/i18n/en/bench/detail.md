@@ -54,11 +54,11 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 14.6 | tokio-table | 14 | 1 |
-| dns/codec_decode_reply_a4 | hio | 136.7 | hickory | 822.4 | 6 |
-| dns/codec_encode_query | hio | 36.4 | hickory | 456.4 | 12.5 |
-| dns/local_udp_query | hio | 46,211.9 | tokio-udp | 49,873 | 1.1 |
-| dns/singleflight_64 | hio | 85,681.2 | tokio-udp | 911,673 | 10.6 |
+| dns/cache_hit | hio | 14.5 | tokio-table | 13.9 | 1 |
+| dns/codec_decode_reply_a4 | hio | 137 | hickory | 808.3 | 5.9 |
+| dns/codec_encode_query | hio | 28 | hickory | 480.3 | 17.1 |
+| dns/local_udp_query | hio | 41,126.9 | tokio-udp | 56,215.6 | 1.4 |
+| dns/singleflight_64 | hio | 84,247.7 | tokio-udp | 912,184.6 | 10.8 |
 
 ### Linux aarch64
 
@@ -80,11 +80,11 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor media
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 100.3 | tokio-table | 92.4 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 635.5 | hickory | 3,246.7 | 5.1 |
-| dns/codec_encode_query | hio | 148.6 | hickory | 3,138.5 | 21.1 |
-| dns/local_udp_query | hio | 133,455 | tokio-udp | 221,349.3 | 1.7 |
-| dns/singleflight_64 | hio | 8,569,921.9 | tokio-udp | 12,823,975.7 | 1.5 |
+| dns/cache_hit | hio | 71.1 | tokio-table | 67.4 | 0.9 |
+| dns/codec_decode_reply_a4 | hio | 639.5 | hickory | 3,147.1 | 4.9 |
+| dns/codec_encode_query | hio | 156.4 | hickory | 2,107.2 | 13.5 |
+| dns/local_udp_query | hio | 135,235.4 | tokio-udp | 222,209.8 | 1.6 |
+| dns/singleflight_64 | hio | 8,616,265.7 | tokio-udp | 12,979,366.3 | 1.5 |
 
 ### macOS aarch64
 
@@ -134,8 +134,8 @@ Event reactor: iocp. Latency unit: nanoseconds (ns); Speedup = competitor median
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| dns/cache_hit | hio | 75.5 | tokio-table | 68 | 0.9 |
-| dns/codec_decode_reply_a4 | hio | 646.4 | hickory | 4,316.8 | 6.7 |
-| dns/codec_encode_query | hio | 162.2 | hickory | 6,058.8 | 37.4 |
-| dns/local_udp_query | hio | 147,436.3 | tokio-udp | 398,433.3 | 2.7 |
-| dns/singleflight_64 | hio | 575,268.9 | tokio-udp | 30,441,650 | 52.9 |
+| dns/cache_hit | hio | 98.6 | tokio-table | 94.2 | 1 |
+| dns/codec_decode_reply_a4 | hio | 643.1 | hickory | 4,261.7 | 6.6 |
+| dns/codec_encode_query | hio | 159.4 | hickory | 5,756.1 | 36.1 |
+| dns/local_udp_query | hio | 147,322 | tokio-udp | 319,334.4 | 2.2 |
+| dns/singleflight_64 | hio | 871,471.1 | tokio-udp | 28,741,450 | 33 |

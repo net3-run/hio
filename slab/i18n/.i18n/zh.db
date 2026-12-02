@@ -3470,7 +3470,7 @@ mMq5F0w22yusevFXB_AQ1w `reclaim_idle`: απελευθερώνει πλήρως �
 PGd4jXIKBPSy1r-Db118KA `get_ptr_checked` / `live_cnt` / `live_seg_cnt` / `alloc_byte_cnt` / `gen_floor`: ακατέργαστος δείκτης και στατιστικά ενεργών στοιχείων.
 Rs1xN_NCLq1W18nZaW0KMA Το `ReadyMask` είναι κλειστό σύνολο 4 bits (αποθηκεύεται ως `u8`), με σταθερά bits `EMPTY`, `READ`, `WRITE`, `EOF` και `ERR`· το `from_raw` απορρίπτει άγνωστα bits, ενώ τα `raw`, `is_empty`, `has`, `has_any`, `union` και `without` παρέχουν πράξεις bit και υλοποιούν επιπλέον τα `BitOr`, `BitOrAssign` και `BitAnd`.
 j1PRevORRRngE-OJFfPd5g Το `ReadyKey` αποτελείται από `idx` και `r#gen`, ενώ τα `encode` / `decode` μετατρέπουν μεταξύ λέξης 64 bit και κλειδιού. Η γενεά δεν υπερβαίνει το `GEN_MAX` (2³¹ − 1)· θυρίδες που φτάνουν στο όριο αποσύρονται και δεν παραδίδονται πλέον. Το `ReadySlot` παρέχει `new`, `r#gen`, `rd_hint` και `ready_mask`.
-$XNBqlhgN0D-nczgvKFh4bg
+$I4NFmPs3tMp040oCQV7UOg
 OgcGjadzXXED3YSYfzEDXg # hio_slab
 csnc08_jJN4vpi6gXXlJXg hio 运行时的低内存基础层，为单核事件循环提供侵入式等待链、分页管理的在途槽、边沿后端共享的就绪键，以及信号订阅槽表。
 xCPhYdWG8uny_YQ9LI_Auw 完成型系统调用在返回前一直持有缓冲区与平台结构，任务却可能先被取消；调度器还要按先进先出顺序排空唤醒器，并把内核只报告一次的边沿事件留在用户侧。这些结构都只属于一个核心，不跨线程共享。
@@ -3501,7 +3501,7 @@ WmVKKwIWoU50xFb3cnirDQ `src/slot.rs`：64 字节 `InFlightSlot`、代号键与�
 7IigBKhGtQnZlnKAiaq6Ew `src/paged.rs`：4KB 页、两级位图与页级回收。
 iJIj34Eg1UN18JSyd9R_HQ `src/gen_slab.rs`：代际稠密槽表 `GenSlab<T>`。
 3qynj_qNtmXfJCsJu_kxog `src/slab.rs`：`u32` 下标寻址的扁平槽表 `Slab<T>`。
-uUPif0q0jUz0_oBapP7-WQ `src/guard.rs`：析构还原守卫 `RawGuard` 与 `BufRawGuard`。
+XxorBMTvVOVdTc1OStytyQ `src/guard.rs`：析构还原守卫 `RawGuard`、`BufRawGuard`、`VecRawGuard`、`VecMutRawGuard`、`BatchRawGuard` 与 `BatchMutRawGuard`。
 qJLCyZalfzQh_IWoVB7P2A `src/ready_key.rs`：`ReadyKey`、`GEN_MAX` 与 `READY_PER_SEG`。
 pndK8wV4ebVQAEaHovE4sg `src/signal.rs`：信号订阅槽表 `SignalTable` 与轮询结果 `SignalPoll`。
 6Lqx0pq7jWQlsaspz2Gq_w `src/waker.rs`：单槽唤醒器 `WakerSlot`，以纯安全的 `Cell<Option<Waker>>` 供栈上等待节点在借用外替换与取回唤醒器。
@@ -3688,7 +3688,7 @@ bFgWQrzMGQDlQrr5RhlguA `GEN_MAX`：代号上限（2³¹ − 1）；到顶的槽�
 PIDVW_D7T4B0PxqVOnyvGQ `SignalTable` 保存信号订阅槽位，`open` / `release` 用代号守卫复用，`poll_next` 先交付缓存的信号，再交付错误，最后登记唤醒器并返回 `Pending`。
 GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/XNBqlhgN0D-nczgvKFh4bg
+@README.md/en/I4NFmPs3tMp040oCQV7UOg
 OgcGjadzXXED3YSYfzEDXg # hio_slab
 csnc08_jJN4vpi6gXXlJXg The low-memory foundation layer of the hio runtime, providing an intrusive wait chain, paged in-flight slots, ready keys shared by edge backends, and a signal-subscription slot table for the single-core event loop.
 xCPhYdWG8uny_YQ9LI_Auw Completion-style syscalls hold their buffers and platform structures until they return, yet the task may be cancelled first; the scheduler must also drain wakers in FIFO order and keep the kernel's once-only edge events on the user side. All of these structures belong to a single core and are never shared across threads.
@@ -3719,7 +3719,7 @@ WmVKKwIWoU50xFb3cnirDQ `src/slot.rs`: 64-byte `InFlightSlot`, generation keys, a
 7IigBKhGtQnZlnKAiaq6Ew `src/paged.rs`: 4KB pages, two-level bitmap, and page-level reclamation.
 iJIj34Eg1UN18JSyd9R_HQ `src/gen_slab.rs`: generational dense slot table `GenSlab<T>`.
 3qynj_qNtmXfJCsJu_kxog `src/slab.rs`: flat slot table `Slab<T>` with `u32` index addressing.
-uUPif0q0jUz0_oBapP7-WQ `src/guard.rs`: Drop-recovery guards `RawGuard` and `BufRawGuard`.
+XxorBMTvVOVdTc1OStytyQ `src/guard.rs`: restore-on-drop guards `RawGuard`, `BufRawGuard`, `VecRawGuard`, `VecMutRawGuard`, `BatchRawGuard`, and `BatchMutRawGuard`.
 qJLCyZalfzQh_IWoVB7P2A `src/ready_key.rs`: `ReadyKey`, `GEN_MAX`, and `READY_PER_SEG`.
 pndK8wV4ebVQAEaHovE4sg `src/signal.rs`: signal-subscription slot table `SignalTable` and poll result `SignalPoll`.
 6Lqx0pq7jWQlsaspz2Gq_w `src/waker.rs`: single-slot waker `WakerSlot`, using a pure-safe `Cell<Option<Waker>>` so that stack-resident wait nodes can replace and retrieve the waker outside of a borrow.
@@ -18228,231 +18228,21 @@ mMq5F0w22yusevFXB_AQ1w `reclaim_idle`：釋放全空段並返回段數，含退�
 PGd4jXIKBPSy1r-Db118KA `get_ptr_checked` / `live_cnt` / `live_seg_cnt` / `alloc_byte_cnt` / `gen_floor`：原始指標與活躍統計。
 Rs1xN_NCLq1W18nZaW0KMA `ReadyMask` 是封閉的 4 位集合（以 `u8` 儲存），`EMPTY`、`READ`、`WRITE`、`EOF` 與 `ERR` 為固定位；`from_raw` 丟棄未知位，`raw`、`is_empty`、`has`、`has_any`、`union` 與 `without` 提供位元運算，另實現 `BitOr`、`BitOrAssign` 與 `BitAnd`。
 j1PRevORRRngE-OJFfPd5g `ReadyKey` 由 `idx` 與 `r#gen` 組成，`encode` / `decode` 在 64 位字與鍵之間轉換。代號不超過 `GEN_MAX`（2³¹ − 1），到頂的槽位退役後不再交付。`ReadySlot` 提供 `new`、`r#gen`、`rd_hint` 與 `ready_mask`。
-$b0jmBLMSciAmSsb17oTFFA
-DuNeGT8w2vNtYpfrvaxd4A hio_slab 覆盖 6 个可对比场景，几何平均加速比 ×0.6。
-2OiIAV1CBuW6WYTA-rKYpA ![hio_slab 相对各竞品的几何平均加速比](https://x-0.kdns.fr/pOijldevIMlPlnKKUTVcfx90ncLT3R068hnmqR6WjcU)
+$-n7Ad_-2uVrWyxMNEtYh6Q
+Kz4P3wAN7SCrPAj8AIsWqA hio_slab 覆盖 6 个可对比场景，几何平均加速比 ×0.7。
+hw-W76PuHKDAaO9r6MmY-Q ![hio_slab 相对各竞品的几何平均加速比](https://x-0.kdns.fr/_9zX2DPwSpGcBWRe7hEmKHJN7r4Dbp2onl658OMu4hg)
 UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
-v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
-TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
+u4JKSdU9YY3JGNne2mguiw | slab | 6 | 0.7 |
+8d6qBt7NhClgjoNXfHHtKg | slotmap | 4 | 0.6 |
 5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
-@bench.md/en/b0jmBLMSciAmSsb17oTFFA
-DuNeGT8w2vNtYpfrvaxd4A hio_slab covers 6 comparable scenarios with a geometric mean speedup of ×0.6.
-2OiIAV1CBuW6WYTA-rKYpA ![hio_slab geometric mean speedup vs. each competitor](https://x-0.kdns.fr/pOijldevIMlPlnKKUTVcfx90ncLT3R068hnmqR6WjcU)
+@bench.md/en/-n7Ad_-2uVrWyxMNEtYh6Q
+Kz4P3wAN7SCrPAj8AIsWqA hio_slab covers 6 comparable scenarios, with a geometric mean speedup of ×0.7.
+hw-W76PuHKDAaO9r6MmY-Q ![Geometric mean speedup of hio_slab compared to each competitor](https://x-0.kdns.fr/_9zX2DPwSpGcBWRe7hEmKHJN7r4Dbp2onl658OMu4hg)
 UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
-v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
-TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
+u4JKSdU9YY3JGNne2mguiw | slab | 6 | 0.7 |
+8d6qBt7NhClgjoNXfHHtKg | slotmap | 4 | 0.6 |
 5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
-$JU85EVkNqPMRkyzh-SzV0w
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-l0kj_GwBBA_decCcL4MwPQ | slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.2 | 1 |
-tRBkVCxwpltGxokFUYskRw | slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.6 | 1.1 |
-tCIjo4sXbAyGYxYwfuxv4g | slab/gen_insert_remove | hio-gen | 4.5 | slotmap | 3.1 | 0.7 |
-76y4kejx_zXsy69911nUZQ | slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.4 | 0.8 |
-wpgTBMEAz1qCjaFXKnk_WA | slab/insert_remove | hio-slab | 13.1 | slab | 3.5 | 0.3 |
-lSe5KexEvAwf2XxRMJ49KQ | slab/lookup_hot | hio-slab | 2.8 | slotmap | 1.4 | 0.5 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-TLScQUCPaZXIztNQJgq43g | slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
-a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-H4w26TDOGDN-ZlYw-If77A | slab/gen_insert_remove | hio-gen | 6.9 | slab | 2.7 | 0.4 |
-vXEPIHAfVSsy3OFl-huDyw | slab/gen_lookup_hot | hio-gen | 1.6 | slotmap | 1.2 | 0.8 |
-mxd_S_Y7aQZ_mGOGyAL3lA | slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 |
-w0n1-TopPQksrmzkdTYw0w | slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.2 | 0.5 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-YbQvj_XYHEc9aK69awgICw | slab/dense_insert_remove | hio-dense | 3.9 | slab | 3.8 | 1 |
-tBxR-TMqPsVMEarnU7nhtA | slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.7 | 1.1 |
-BdoCwTpIS9LOgQXn50Ai_Q | slab/gen_insert_remove | hio-gen | 5.2 | slab | 3.4 | 0.7 |
-NLphgPzLNle33qBcWT2f5A | slab/gen_lookup_hot | hio-gen | 1.9 | slotmap | 1.7 | 0.9 |
-PafJCgwFGD-N6ExZnMVRMg | slab/insert_remove | hio-slab | 12.4 | slab | 3.6 | 0.3 |
-K9vK61-4uRWk_dD9RQioeg | slab/lookup_hot | hio-slab | 3 | slab | 1.6 | 0.5 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-9XO_nzUR1lmoAtlBXj_5cQ | slab/dense_insert_remove | hio-dense | 3.4 | slab | 2.5 | 0.7 |
-603APkjUQwk2BDgLD-ONsA | slab/dense_lookup_hot | hio-dense | 1.1 | slab | 1.1 | 1 |
-kUk_anp8Ge_KgL8xvvRm3Q | slab/gen_insert_remove | hio-gen | 5.9 | slab | 2.5 | 0.4 |
-btOkgVXZBP2SwvKazicqNQ | slab/gen_lookup_hot | hio-gen | 1.4 | slotmap | 1 | 0.8 |
-Yh-7_yPjDM0pQyH9GdDjvg | slab/insert_remove | hio-slab | 8.2 | slab | 2.5 | 0.3 |
-RQ3BUfiE-VYtWKK5Jw5pVg | slab/lookup_hot | hio-slab | 2 | slotmap | 1 | 0.5 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-TLScQUCPaZXIztNQJgq43g | slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
-a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-IFJ_OA5lTkfFX7q2WvNVVw | slab/gen_insert_remove | hio-gen | 6.7 | slab | 2.8 | 0.4 |
-Io_wW6E23LqU-2XwaLhaDQ | slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.1 | 0.7 |
-08EhnfekP4YI6gjkFrvlpg | slab/insert_remove | hio-slab | 8.8 | slab | 2.8 | 0.3 |
-FE8-QPWnBtIEkjLZunI1xw | slab/lookup_hot | hio-slab | 2.3 | slotmap | 1.1 | 0.5 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-EY_fVWIf9XNZBxzEAZpY9A | slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.8 | 1.2 |
-H5Dyio2kin0gJM26e1-Y-g | slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.4 | 0.9 |
-tkiR41zQuginzi-nML4PVw | slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 | 0.7 |
-0rV3umpaEiNOOIRPfdoalQ | slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.4 | 0.7 |
-0XDId8aUMu-u1MH85Zisiw | slab/insert_remove | hio-slab | 10.7 | slotmap | 3 | 0.3 |
-Zk2n9vRe6U9nEzLI1-zFPg | slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-JZu2XkVA06TwzYjYJEU_0A | slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
-T4Irk8lI4kGf388TqnojZg | slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
-ke6qmP5QJnOG-AT6yo2gng | slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
-AvK4sEso0L30Dtomh3i53w | slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
-0a4m0fVyC9v5y2zLZRy7uw | slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
-XQ57ZBoSvPQxCmmNOCAjNg | slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-oC6Lyq-4kFwAWet-7mzVJA | slab/dense_insert_remove | hio-dense | 4 | slab | 1.5 | 0.4 |
-EE92JqBGvcd9SzNqccxkyg | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
-yjfxmOPjsc-WXnYgrItdlw | slab/gen_insert_remove | hio-gen | 3.9 | slab | 1.5 | 0.4 |
-5mxpqX5BrPAvjAirQj5a-A | slab/gen_lookup_hot | hio-gen | 0.8 | slab | 0.6 | 0.7 |
-D-sfuq9q53lga0SCzY1XWg | slab/insert_remove | hio-slab | 6.1 | slab | 1.5 | 0.3 |
-Zo23R48ncLZ7TblaNHgMrw | slab/lookup_hot | hio-slab | 1.1 | slab | 0.6 | 0.5 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-d-blk15EryDMZoxWWHKZWQ | slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.7 | 1 |
-EE92JqBGvcd9SzNqccxkyg | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
-rLxXc4slPQCIwriLSKdwsg | slab/gen_insert_remove | hio-gen | 2.5 | slab | 1.7 | 0.7 |
-1h9jxYmfmaDDfV-p6uhz1A | slab/gen_lookup_hot | hio-gen | 1 | slab | 0.6 | 0.6 |
-JB7tUxSz6zJrx9KGIX0mYw | slab/insert_remove | hio-slab | 6.2 | slab | 1.7 | 0.3 |
-YxoFA6suK2-esO5bgxj8qw | slab/lookup_hot | hio-slab | 1.2 | slab | 0.6 | 0.5 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-P0ATOb_URLliX3DXyr8uDA | slab/dense_insert_remove | hio-dense | 2.4 | slab | 2.5 | 1 |
-6HElInXSPfqc-QQSDKm0yQ | slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.8 | 1.2 |
-TybXYYlv_AgIfbTmi_SSyA | slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 2.3 | 0.6 |
-dBZUPF64TgmtTfisgNoIJg | slab/gen_lookup_hot | hio-gen | 1.3 | slotmap | 1.8 | 1.3 |
-27h0yfnItJ-q005sEyD2Dg | slab/insert_remove | hio-slab | 9.7 | slab | 2.5 | 0.3 |
-wFU7jtNB9c6o_72nUarZHg | slab/lookup_hot | hio-slab | 2.6 | slab | 1.7 | 0.7 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
-nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
-1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-bgwQaqIwlZaVtNzwpYH5dQ | slab/dense_insert_remove | hio-dense | 9.8 | slab | 9.2 | 0.9 |
-dqLUicdh7NzwYDEIx0bIAQ | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
-5Azp2P8omI49tZyQyHl3Wg | slab/gen_insert_remove | hio-gen | 16.1 | slab | 9.2 | 0.6 |
-iSeyR5haVWKHFmYEkB5Ljg | slab/gen_lookup_hot | hio-gen | 9.3 | slab | 6.4 | 0.7 |
-EC2cpl1wU2M_uY3jpnCU1w | slab/insert_remove | hio-slab | 35.8 | slab | 9.2 | 0.3 |
-j-zibmQwdTBLbUD19uNElQ | slab/lookup_hot | hio-slab | 14.6 | slab | 6.4 | 0.4 |
-@bench/detail.md/en/JU85EVkNqPMRkyzh-SzV0w
-2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-l0kj_GwBBA_decCcL4MwPQ | slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.2 | 1 |
-tRBkVCxwpltGxokFUYskRw | slab/dense_lookup_hot | hio-dense | 1.4 | slab | 1.6 | 1.1 |
-tCIjo4sXbAyGYxYwfuxv4g | slab/gen_insert_remove | hio-gen | 4.5 | slotmap | 3.1 | 0.7 |
-76y4kejx_zXsy69911nUZQ | slab/gen_lookup_hot | hio-gen | 1.7 | slotmap | 1.4 | 0.8 |
-wpgTBMEAz1qCjaFXKnk_WA | slab/insert_remove | hio-slab | 13.1 | slab | 3.5 | 0.3 |
-lSe5KexEvAwf2XxRMJ49KQ | slab/lookup_hot | hio-slab | 2.8 | slotmap | 1.4 | 0.5 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-TLScQUCPaZXIztNQJgq43g | slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
-a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-H4w26TDOGDN-ZlYw-If77A | slab/gen_insert_remove | hio-gen | 6.9 | slab | 2.7 | 0.4 |
-vXEPIHAfVSsy3OFl-huDyw | slab/gen_lookup_hot | hio-gen | 1.6 | slotmap | 1.2 | 0.8 |
-mxd_S_Y7aQZ_mGOGyAL3lA | slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 |
-w0n1-TopPQksrmzkdTYw0w | slab/lookup_hot | hio-slab | 2.4 | slotmap | 1.2 | 0.5 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-YbQvj_XYHEc9aK69awgICw | slab/dense_insert_remove | hio-dense | 3.9 | slab | 3.8 | 1 |
-tBxR-TMqPsVMEarnU7nhtA | slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.7 | 1.1 |
-BdoCwTpIS9LOgQXn50Ai_Q | slab/gen_insert_remove | hio-gen | 5.2 | slab | 3.4 | 0.7 |
-NLphgPzLNle33qBcWT2f5A | slab/gen_lookup_hot | hio-gen | 1.9 | slotmap | 1.7 | 0.9 |
-PafJCgwFGD-N6ExZnMVRMg | slab/insert_remove | hio-slab | 12.4 | slab | 3.6 | 0.3 |
-K9vK61-4uRWk_dD9RQioeg | slab/lookup_hot | hio-slab | 3 | slab | 1.6 | 0.5 |
-GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-9XO_nzUR1lmoAtlBXj_5cQ | slab/dense_insert_remove | hio-dense | 3.4 | slab | 2.5 | 0.7 |
-603APkjUQwk2BDgLD-ONsA | slab/dense_lookup_hot | hio-dense | 1.1 | slab | 1.1 | 1 |
-kUk_anp8Ge_KgL8xvvRm3Q | slab/gen_insert_remove | hio-gen | 5.9 | slab | 2.5 | 0.4 |
-btOkgVXZBP2SwvKazicqNQ | slab/gen_lookup_hot | hio-gen | 1.4 | slotmap | 1 | 0.8 |
-Yh-7_yPjDM0pQyH9GdDjvg | slab/insert_remove | hio-slab | 8.2 | slab | 2.5 | 0.3 |
-RQ3BUfiE-VYtWKK5Jw5pVg | slab/lookup_hot | hio-slab | 2 | slotmap | 1 | 0.5 |
-bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-TLScQUCPaZXIztNQJgq43g | slab/dense_insert_remove | hio-dense | 5.4 | slab | 2.8 | 0.5 |
-a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-IFJ_OA5lTkfFX7q2WvNVVw | slab/gen_insert_remove | hio-gen | 6.7 | slab | 2.8 | 0.4 |
-Io_wW6E23LqU-2XwaLhaDQ | slab/gen_lookup_hot | hio-gen | 1.5 | slotmap | 1.1 | 0.7 |
-08EhnfekP4YI6gjkFrvlpg | slab/insert_remove | hio-slab | 8.8 | slab | 2.8 | 0.3 |
-FE8-QPWnBtIEkjLZunI1xw | slab/lookup_hot | hio-slab | 2.3 | slotmap | 1.1 | 0.5 |
-es5On1TDNNoCGgbU0-jUcA # Linux aarch64
-2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-EY_fVWIf9XNZBxzEAZpY9A | slab/dense_insert_remove | hio-dense | 3.1 | slab | 3.8 | 1.2 |
-H5Dyio2kin0gJM26e1-Y-g | slab/dense_lookup_hot | hio-dense | 1.6 | slab | 1.4 | 0.9 |
-tkiR41zQuginzi-nML4PVw | slab/gen_insert_remove | hio-gen | 4.8 | slotmap | 3.1 | 0.7 |
-0rV3umpaEiNOOIRPfdoalQ | slab/gen_lookup_hot | hio-gen | 1.9 | slab | 1.4 | 0.7 |
-0XDId8aUMu-u1MH85Zisiw | slab/insert_remove | hio-slab | 10.7 | slotmap | 3 | 0.3 |
-Zk2n9vRe6U9nEzLI1-zFPg | slab/lookup_hot | hio-slab | 2.9 | slab | 1.5 | 0.5 |
-CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-JZu2XkVA06TwzYjYJEU_0A | slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
-T4Irk8lI4kGf388TqnojZg | slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
-ke6qmP5QJnOG-AT6yo2gng | slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
-AvK4sEso0L30Dtomh3i53w | slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
-0a4m0fVyC9v5y2zLZRy7uw | slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
-XQ57ZBoSvPQxCmmNOCAjNg | slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
-8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-oC6Lyq-4kFwAWet-7mzVJA | slab/dense_insert_remove | hio-dense | 4 | slab | 1.5 | 0.4 |
-EE92JqBGvcd9SzNqccxkyg | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
-yjfxmOPjsc-WXnYgrItdlw | slab/gen_insert_remove | hio-gen | 3.9 | slab | 1.5 | 0.4 |
-5mxpqX5BrPAvjAirQj5a-A | slab/gen_lookup_hot | hio-gen | 0.8 | slab | 0.6 | 0.7 |
-D-sfuq9q53lga0SCzY1XWg | slab/insert_remove | hio-slab | 6.1 | slab | 1.5 | 0.3 |
-Zo23R48ncLZ7TblaNHgMrw | slab/lookup_hot | hio-slab | 1.1 | slab | 0.6 | 0.5 |
-wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-d-blk15EryDMZoxWWHKZWQ | slab/dense_insert_remove | hio-dense | 1.7 | slab | 1.7 | 1 |
-EE92JqBGvcd9SzNqccxkyg | slab/dense_lookup_hot | hio-dense | 0.6 | slab | 0.6 | 1 |
-rLxXc4slPQCIwriLSKdwsg | slab/gen_insert_remove | hio-gen | 2.5 | slab | 1.7 | 0.7 |
-1h9jxYmfmaDDfV-p6uhz1A | slab/gen_lookup_hot | hio-gen | 1 | slab | 0.6 | 0.6 |
-JB7tUxSz6zJrx9KGIX0mYw | slab/insert_remove | hio-slab | 6.2 | slab | 1.7 | 0.3 |
-YxoFA6suK2-esO5bgxj8qw | slab/lookup_hot | hio-slab | 1.2 | slab | 0.6 | 0.5 |
-FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
-3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-P0ATOb_URLliX3DXyr8uDA | slab/dense_insert_remove | hio-dense | 2.4 | slab | 2.5 | 1 |
-6HElInXSPfqc-QQSDKm0yQ | slab/dense_lookup_hot | hio-dense | 1.5 | slab | 1.8 | 1.2 |
-TybXYYlv_AgIfbTmi_SSyA | slab/gen_insert_remove | hio-gen | 3.9 | slotmap | 2.3 | 0.6 |
-dBZUPF64TgmtTfisgNoIJg | slab/gen_lookup_hot | hio-gen | 1.3 | slotmap | 1.8 | 1.3 |
-27h0yfnItJ-q005sEyD2Dg | slab/insert_remove | hio-slab | 9.7 | slab | 2.5 | 0.3 |
-wFU7jtNB9c6o_72nUarZHg | slab/lookup_hot | hio-slab | 2.6 | slab | 1.7 | 0.7 |
-u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
-6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
-nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
-1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-bgwQaqIwlZaVtNzwpYH5dQ | slab/dense_insert_remove | hio-dense | 9.8 | slab | 9.2 | 0.9 |
-dqLUicdh7NzwYDEIx0bIAQ | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
-5Azp2P8omI49tZyQyHl3Wg | slab/gen_insert_remove | hio-gen | 16.1 | slab | 9.2 | 0.6 |
-iSeyR5haVWKHFmYEkB5Ljg | slab/gen_lookup_hot | hio-gen | 9.3 | slab | 6.4 | 0.7 |
-EC2cpl1wU2M_uY3jpnCU1w | slab/insert_remove | hio-slab | 35.8 | slab | 9.2 | 0.3 |
-j-zibmQwdTBLbUD19uNElQ | slab/lookup_hot | hio-slab | 14.6 | slab | 6.4 | 0.4 |
-$cC5QJzf-UgYQ24rH_r2AWQ
+$e1oEqseQhd88v6x16mt-gQ
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -18493,12 +18283,12 @@ RQ3BUfiE-VYtWKK5Jw5pVg | slab/lookup_hot | hio-slab | 2 | slotmap | 1 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-agZPzh-SH-_uBw_byBv4cQ | slab/dense_insert_remove | hio-dense | 3.3 | slab | 2.7 | 0.8 |
+aRU4jfdknopyAllywvuGpA | slab/dense_insert_remove | hio-dense | 3.5 | slab | 2.6 | 0.7 |
 a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-kyuTKSNM2fEcp0C_VqBv0w | slab/gen_insert_remove | hio-gen | 3.3 | slab | 2.6 | 0.8 |
-H9gb_iNS-zSsCkZsY4QSrA | slab/gen_lookup_hot | hio-gen | 1.3 | slotmap | 1.1 | 0.8 |
-vZRlBUQ-YUFqj724VbR-xw | slab/insert_remove | hio-slab | 8.2 | slab | 2.7 | 0.3 |
-d-GA1GRB1QFYYT7HyP8ZWQ | slab/lookup_hot | hio-slab | 1.9 | slotmap | 1.1 | 0.6 |
+-RLZ5wrUI7M0Kf3jCDBmYw | slab/gen_insert_remove | hio-gen | 3.6 | slab | 2.7 | 0.8 |
+wLcazsLdFSw3AEQB8uzqzw | slab/gen_lookup_hot | hio-gen | 1.6 | slotmap | 1.4 | 0.8 |
+mxd_S_Y7aQZ_mGOGyAL3lA | slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 |
+5JiFUjQZa7ggA8HGwMjv5A | slab/lookup_hot | hio-slab | 2 | slotmap | 1.2 | 0.6 |
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -18512,12 +18302,12 @@ NyYuQbGywW_ygjVwy-wXyA | slab/lookup_hot | hio-slab | 2.8 | slab | 1.6 | 0.6 |
 CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-JZu2XkVA06TwzYjYJEU_0A | slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
-T4Irk8lI4kGf388TqnojZg | slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
-ke6qmP5QJnOG-AT6yo2gng | slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
-AvK4sEso0L30Dtomh3i53w | slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
-0a4m0fVyC9v5y2zLZRy7uw | slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
-XQ57ZBoSvPQxCmmNOCAjNg | slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
+LbxAEO_hWx7eQzp2fCrPnQ | slab/dense_insert_remove | hio-dense | 14.2 | slab | 15.1 | 1.1 |
+3F6ycosVZrZcg5NmP_jqbQ | slab/dense_lookup_hot | hio-dense | 10.6 | slab | 10.7 | 1 |
+qzP5AZddghtMAhPbjaTa2A | slab/gen_insert_remove | hio-gen | 17.9 | slab | 15 | 0.8 |
+MTXlMNt7rnM8XXrnMrAr3A | slab/gen_lookup_hot | hio-gen | 14.8 | slab | 10.8 | 0.7 |
+xfxZHIj_UE5nOjW7-G_8ew | slab/insert_remove | hio-slab | 49 | slotmap | 15 | 0.3 |
+TTUAK0Yv7_jrk1Ennn1WFQ | slab/lookup_hot | hio-slab | 24.6 | slab | 10.9 | 0.4 |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
@@ -18551,13 +18341,13 @@ u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
 nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
 1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
-bgwQaqIwlZaVtNzwpYH5dQ | slab/dense_insert_remove | hio-dense | 9.8 | slab | 9.2 | 0.9 |
+FTJ4NRM7yoMBmx8K3Dht-A | slab/dense_insert_remove | hio-dense | 8.6 | slab | 9.2 | 1.1 |
 dqLUicdh7NzwYDEIx0bIAQ | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
-5Azp2P8omI49tZyQyHl3Wg | slab/gen_insert_remove | hio-gen | 16.1 | slab | 9.2 | 0.6 |
-iSeyR5haVWKHFmYEkB5Ljg | slab/gen_lookup_hot | hio-gen | 9.3 | slab | 6.4 | 0.7 |
-EC2cpl1wU2M_uY3jpnCU1w | slab/insert_remove | hio-slab | 35.8 | slab | 9.2 | 0.3 |
-j-zibmQwdTBLbUD19uNElQ | slab/lookup_hot | hio-slab | 14.6 | slab | 6.4 | 0.4 |
-@bench/detail.md/en/cC5QJzf-UgYQ24rH_r2AWQ
+_7qs4JagLnuUBZPD5y5tpQ | slab/gen_insert_remove | hio-gen | 11 | slotmap | 9.2 | 0.8 |
+n6Zuz1Qhwd1ugLTpBUvkcw | slab/gen_lookup_hot | hio-gen | 8.7 | slab | 6.4 | 0.7 |
+XZCfwCcNcW5oaxWyWC_d-g | slab/insert_remove | hio-slab | 29.4 | slotmap | 9.2 | 0.3 |
+XKF0O7h05z1BWuulHrgcMw | slab/lookup_hot | hio-slab | 14.3 | slab | 6.4 | 0.4 |
+@bench/detail.md/en/e1oEqseQhd88v6x16mt-gQ
 2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
 GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
@@ -18598,12 +18388,12 @@ RQ3BUfiE-VYtWKK5Jw5pVg | slab/lookup_hot | hio-slab | 2 | slotmap | 1 | 0.5 |
 bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-agZPzh-SH-_uBw_byBv4cQ | slab/dense_insert_remove | hio-dense | 3.3 | slab | 2.7 | 0.8 |
+aRU4jfdknopyAllywvuGpA | slab/dense_insert_remove | hio-dense | 3.5 | slab | 2.6 | 0.7 |
 a0C_xUG4n0pQtH-LO6YAdw | slab/dense_lookup_hot | hio-dense | 1.2 | slab | 1.2 | 1 |
-kyuTKSNM2fEcp0C_VqBv0w | slab/gen_insert_remove | hio-gen | 3.3 | slab | 2.6 | 0.8 |
-H9gb_iNS-zSsCkZsY4QSrA | slab/gen_lookup_hot | hio-gen | 1.3 | slotmap | 1.1 | 0.8 |
-vZRlBUQ-YUFqj724VbR-xw | slab/insert_remove | hio-slab | 8.2 | slab | 2.7 | 0.3 |
-d-GA1GRB1QFYYT7HyP8ZWQ | slab/lookup_hot | hio-slab | 1.9 | slotmap | 1.1 | 0.6 |
+-RLZ5wrUI7M0Kf3jCDBmYw | slab/gen_insert_remove | hio-gen | 3.6 | slab | 2.7 | 0.8 |
+wLcazsLdFSw3AEQB8uzqzw | slab/gen_lookup_hot | hio-gen | 1.6 | slotmap | 1.4 | 0.8 |
+mxd_S_Y7aQZ_mGOGyAL3lA | slab/insert_remove | hio-slab | 8.9 | slab | 2.8 | 0.3 |
+5JiFUjQZa7ggA8HGwMjv5A | slab/lookup_hot | hio-slab | 2 | slotmap | 1.2 | 0.6 |
 es5On1TDNNoCGgbU0-jUcA # Linux aarch64
 2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
@@ -18617,12 +18407,12 @@ NyYuQbGywW_ygjVwy-wXyA | slab/lookup_hot | hio-slab | 2.8 | slab | 1.6 | 0.6 |
 CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-JZu2XkVA06TwzYjYJEU_0A | slab/dense_insert_remove | hio-dense | 15.8 | slab | 14.8 | 0.9 |
-T4Irk8lI4kGf388TqnojZg | slab/dense_lookup_hot | hio-dense | 10.5 | slab | 10.4 | 1 |
-ke6qmP5QJnOG-AT6yo2gng | slab/gen_insert_remove | hio-gen | 25.9 | slab | 14.8 | 0.6 |
-AvK4sEso0L30Dtomh3i53w | slab/gen_lookup_hot | hio-gen | 15.2 | slab | 10.5 | 0.7 |
-0a4m0fVyC9v5y2zLZRy7uw | slab/insert_remove | hio-slab | 55.4 | slab | 14.8 | 0.3 |
-XQ57ZBoSvPQxCmmNOCAjNg | slab/lookup_hot | hio-slab | 25.8 | slab | 10.5 | 0.4 |
+LbxAEO_hWx7eQzp2fCrPnQ | slab/dense_insert_remove | hio-dense | 14.2 | slab | 15.1 | 1.1 |
+3F6ycosVZrZcg5NmP_jqbQ | slab/dense_lookup_hot | hio-dense | 10.6 | slab | 10.7 | 1 |
+qzP5AZddghtMAhPbjaTa2A | slab/gen_insert_remove | hio-gen | 17.9 | slab | 15 | 0.8 |
+MTXlMNt7rnM8XXrnMrAr3A | slab/gen_lookup_hot | hio-gen | 14.8 | slab | 10.8 | 0.7 |
+xfxZHIj_UE5nOjW7-G_8ew | slab/insert_remove | hio-slab | 49 | slotmap | 15 | 0.3 |
+TTUAK0Yv7_jrk1Ennn1WFQ | slab/lookup_hot | hio-slab | 24.6 | slab | 10.9 | 0.4 |
 8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
 wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
@@ -18656,459 +18446,9 @@ u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
 6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
 nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
 1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
-bgwQaqIwlZaVtNzwpYH5dQ | slab/dense_insert_remove | hio-dense | 9.8 | slab | 9.2 | 0.9 |
+FTJ4NRM7yoMBmx8K3Dht-A | slab/dense_insert_remove | hio-dense | 8.6 | slab | 9.2 | 1.1 |
 dqLUicdh7NzwYDEIx0bIAQ | slab/dense_lookup_hot | hio-dense | 6.4 | slab | 6.3 | 1 |
-5Azp2P8omI49tZyQyHl3Wg | slab/gen_insert_remove | hio-gen | 16.1 | slab | 9.2 | 0.6 |
-iSeyR5haVWKHFmYEkB5Ljg | slab/gen_lookup_hot | hio-gen | 9.3 | slab | 6.4 | 0.7 |
-EC2cpl1wU2M_uY3jpnCU1w | slab/insert_remove | hio-slab | 35.8 | slab | 9.2 | 0.3 |
-j-zibmQwdTBLbUD19uNElQ | slab/lookup_hot | hio-slab | 14.6 | slab | 6.4 | 0.4 |
-$BQylnUCtBcNW2oF-kZiYJg
-DuNeGT8w2vNtYpfrvaxd4A hio_slab 覆盖 6 个可对比场景，几何平均加速比 ×0.6。
-2DD6x7N9W0FISbl-TFQhNQ ![hio_slab 相对各竞品的几何平均加速比](https://x-0.kdns.fr/Hfqix9--fFle6hVwFkjYGvldF1RLDJ3DnD1nJn5YZMI)
-UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
-v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
-TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
-5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
-@bench.md/en/BQylnUCtBcNW2oF-kZiYJg
-DuNeGT8w2vNtYpfrvaxd4A hio_slab covers 6 comparable scenarios with a geometric mean speedup of ×0.6.
-2DD6x7N9W0FISbl-TFQhNQ ![Geometric mean speedup of hio_slab relative to each competitor](https://x-0.kdns.fr/Hfqix9--fFle6hVwFkjYGvldF1RLDJ3DnD1nJn5YZMI)
-UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric Mean Speedup |
-v0HGLddzYGMf61GTxI57pA | slab | 6 | 0.6 |
-TBU_PtwjuShehwMq_i9Uaw | slotmap | 4 | 0.5 |
-5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
-$I4NFmPs3tMp040oCQV7UOg
-OgcGjadzXXED3YSYfzEDXg # hio_slab
-csnc08_jJN4vpi6gXXlJXg hio 运行时的低内存基础层，为单核事件循环提供侵入式等待链、分页管理的在途槽、边沿后端共享的就绪键，以及信号订阅槽表。
-xCPhYdWG8uny_YQ9LI_Auw 完成型系统调用在返回前一直持有缓冲区与平台结构，任务却可能先被取消；调度器还要按先进先出顺序排空唤醒器，并把内核只报告一次的边沿事件留在用户侧。这些结构都只属于一个核心，不跨线程共享。
-hSPAURM6WzjoR7hZLeSyMA # 性能评测
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-ho2Aw1cGNp06etFNAS2Ilw 侵入式等待链：`LinkNode` 占 16 字节，由前后指针与固定偏移定位；链表不持有元素，`DrainGuard` 用哨兵实现重入安全的先进先出排空，回调可以在哨兵之后继续入队。
-tgJ8U-XbFXkAyRVWFl1IVA 在途槽：`InFlightSlot` 恰好 64 字节，`SlotCtx` 位于偏移 0，平台覆盖结构可以把槽地址直接交给内核。
--CWKXw_UwsP6UcRt2GX5pw 孤儿载荷：取消时尺寸不超过 24 字节且对齐不超过 8 字节的载荷内联存放，其余载荷装箱；两者都在完成到达时才释放，析构仍留在属主核。
-3B5W9AUr7cEIuvjTGDMStQ 分页板：每页 4KB、容纳 64 个槽，`hio_trait::BitDir` 把首个位图字内联，各用一次 `trailing_zeros` 找到空页与空槽。
-oR_qw_Hfr4whf_evRsVCug 自适应回收：`PagedSlab::reclaim_idle` 用 `hio_trait::EwmaWatermark` 估计活跃槽数，只释放掩码全满的页。
-6fFZFuYcJi8c1u35_zynrg 防 ABA：回收页的最大代号抬升单调的 `gen_floor`，新页从更高的代号开始，迟到完成不会命中复用槽。
-7yj12u2OxDUYR-k-oaWTZg 分代稠密槽表：`GenSlab<T>` 用 `entry_li` 稠密存值，空闲索引作为链表串入空槽自身，`u64` 载荷时每槽只占 16 字节；按键 O(1) 解析。`iter` / `iter_mut` 带键遍历，`to_usize` / `from_usize` 供驱动压入 `udata`；代号耗尽的槽退休，`reset` 抬高下界使旧键全部失效。
-Haljbj8T6oowxSr91BpCxg 扁平槽表：`Slab<T>` 用 `u32` 下标寻址，值连续存放，空闲索引串入空槽自身，插入复用最近的洞；句柄不带代号，交给已有引用计数保护的属主使用，稳态不分配。
-6bzj5_yvPsUJnub4J9vfJg 弱钩子表：`WeakHookList<T: ?Sized>` 基于 `alloc::rc::Weak` 统一弱引用注册、剪除与升级排空，支持 `Weak<dyn Trait>`，不延长被观察对象的寿命。
-Qa9kvgk8tmKKlKkvoIM-PQ 通用恢复守卫：`RawGuard<R, F>` 在析构时用回调复原拆解的令牌，`BufRawGuard<B>` 在析构或调用 `into_buf` 时从令牌重建缓冲；后端不必再手写 `ManuallyDrop` 守卫。
-J8oproDk5EGGeeB4UeYTkw 就绪键：`ReadyKey` 把槽索引与代号压进一个 64 位字，`encode` / `decode` 是 epoll `udata`、kqueue `udata` 与完成键共享的 ABI；`GEN_MAX` 与 `READY_PER_SEG` 固定代号上限与每段槽数。
-EM3PuRZRHkEcBtgicUCt6A 信号槽表：`SignalTable` 用代号守卫复用槽位，按信号种类维护本核 arm 计数，并缓存待投递信号、错误与唤醒器。
-bS6nyfCEUMjtYxl25mEHTw 可移植底座：以 `#![no_std]` + `alloc` 编译，除 `hio_trait` 外不引入任何锁、原子或跨核共享类型；只有 Unix 与 Windows 使用平台分配和虚拟内存提交，无操作系统目标回退到全局分配器。
-LKi-Ma0zq0ncYpIke2bb_w 编译期布局：关键结构由 `assert_size!` 与 `assert_align!` 固定字节尺寸与对齐。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-nhknU_DRKrUKzwtkkWzY7w `std`（默认）：仅透传 `hio_trait/std`，宿主构建行为不变。
-NrVbOz3zr3mIJe5QBbLI_g 关闭默认特性后，crate 以 `#![no_std]` + `alloc` 编译，可在 `target_os = "none"` 上复用；平台虚拟内存提交退化为全局分配器。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-zrG-HT0fxWTnxnvqjwTvyQ `src/lib.rs`：模块导出，公开类型都从 crate 根导入。
-mef6hXRlT5_SybJgT_URaA `src/list.rs`：`LinkNode`、`IntrusiveList` 与 `DrainGuard`。
-WmVKKwIWoU50xFb3cnirDQ `src/slot.rs`：64 字节 `InFlightSlot`、代号键与孤儿载荷上下文。
-7IigBKhGtQnZlnKAiaq6Ew `src/paged.rs`：4KB 页、两级位图与页级回收。
-iJIj34Eg1UN18JSyd9R_HQ `src/gen_slab.rs`：代际稠密槽表 `GenSlab<T>`。
-3qynj_qNtmXfJCsJu_kxog `src/slab.rs`：`u32` 下标寻址的扁平槽表 `Slab<T>`。
-XxorBMTvVOVdTc1OStytyQ `src/guard.rs`：析构还原守卫 `RawGuard`、`BufRawGuard`、`VecRawGuard`、`VecMutRawGuard`、`BatchRawGuard` 与 `BatchMutRawGuard`。
-qJLCyZalfzQh_IWoVB7P2A `src/ready_key.rs`：`ReadyKey`、`GEN_MAX` 与 `READY_PER_SEG`。
-pndK8wV4ebVQAEaHovE4sg `src/signal.rs`：信号订阅槽表 `SignalTable` 与轮询结果 `SignalPoll`。
-6Lqx0pq7jWQlsaspz2Gq_w `src/waker.rs`：单槽唤醒器 `WakerSlot`，以纯安全的 `Cell<Option<Waker>>` 供栈上等待节点在借用外替换与取回唤醒器。
--ND37nDiIYMcBJ15rr4Ndw `src/weak_hook.rs`：`WeakHookList<T>` 弱钩子注册表，支持剪除、排空与空闲容量回收。
-sqDHcpGBU2JJzLs809xxiQ `examples/slab_basic.rs`：完整可运行演示。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-bi5n5tX7MUlqhRqBswhCAw //! 演练 `hio_slab` 的基础构件：侵入式等待链与分页在途槽。
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-ZqqaVxaC1Gi2faA8XuUprw cell::{Cell, RefCell},
-fDrzoquPWN6Yc8QPeBPKaQ mem::offset_of,
-pHXlBVEP-2iSuLLse9Cyvg pin::{Pin, pin},
-aBv2hv-QbCsLwgN0qkPLtA ptr::NonNull,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-NBvPnjnytFo4-82bxz4icA task::Waker,
-Kr0d7HsldaDn5nmkso3rzQ use hio_slab::{
-iBQwrRhSno3jP-S2ZPXdkQ CompleteAction, DrainGuard, InFlightSlot, IntrusiveList, LinkNode, LinkTarget, PagedSlab,
-1nzlB80IjS6U-X65PktyOg SLOT_PER_PAGE, SlotState,
-J5GuUVHmyxS1mIWjGVEGmQ /// 载荷超过 24 字节的内联孤儿上限，并通过 `Rc` 使其为 `!Send`。
-VUgAGbemfzp7YhHmC0gFxA struct OrphanFrame {
-ShQZESsWjjwOfKEOmbDuTw tag: u64,
-GcA4CvtUOMrdMrZlc8Djww pad: [u8; 24],
-uqPt1KIYUpPEb0gXNP375g dropped: Rc<Cell<bool>>,
-Flknk1_cL2zlLzaT2b8hpw impl OrphanFrame {
-Wp2zm9V2vtglbUYaJ5Ej7w fn new(dropped: Rc<Cell<bool>>) -> Self {
-dEQbVKVC8ozkGSV9pw1yAw Self {
-bng1MTcFPP0i1eW9K9PvQg tag: 7,
-PVqckAZUTmGBgxnqEb-qnQ pad: [0; 24],
-AoL2YYgBEIMKrtkILc_qyA dropped,
-AmGd2XRvbiylkhC6VRfPuA impl Drop for OrphanFrame {
-btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
-TeVVsIAlNgErrV6EBPnYaw self.dropped.set(self.tag == 7 && self.pad[0] == 0);
-s-F1to4rqTlCQ-d_8RC_JA /// 在固定偏移处内嵌链接节点的等待者。
-LLrvYjf7gfeE0BJadqU7TA struct Waiter {
-IOjf9WPa325mvbp6ypgBfQ node: LinkNode,
-lgvRpV8mw-3QfUQnCnwxPQ id: u32,
-J41ZPy8ygDfQ5eE5h9E3sQ impl Waiter {
-zFD0MDChn0lSiBrByX1rBQ fn new(id: u32) -> Self {
-dEQbVKVC8ozkGSV9pw1yAw Self {
-TUdc4T5sufHQaf09Tx1EmQ node: LinkNode::new(),
-eC_Nm_xNXLCt6D7N6LAxYw id,
-YlnbnDLrBQ8B83ffQRDfMA // SAFETY: `Waiter` 整个生命周期内 `node` 都保持该字节偏移，
-ugsYJIhAo3Riid-l1t466g // 且每个已链接的等待者都放在固定的 `Box` 中，不会移动。
-5sfOf7YcxjiXziFrA6SlEg unsafe impl LinkTarget for Waiter {
-HpuieBQQUXiSdYuamXaM0g const NODE_OFFSET: usize = offset_of!(Waiter, node);
-53yoarXKcgMFjPUtlkeeYw fn main() {
-JnNMylso-qmpi7qmrnGuTA // 侵入式链：固定的等待者从尾部入队，守卫按先进先出顺序排空，
-gZv9_e7DTZab2UNrxL-jDw // 析构时把哨兵从链上摘下。
-jdS63nmEFMfxpFCgKI8vtA let waiter_li: Vec<Pin<Box<Waiter>>> = (0..3).map(|id| Box::pin(Waiter::new(id))).collect();
-H_ViW02jhf6eEdLecMPeqA let list = RefCell::new(IntrusiveList::new());
-RuScnQyLs4JDekwzp3iC_w for waiter in &waiter_li {
-3q4unTBJHgnix98C8aCVgw let target = NonNull::from(waiter.as_ref().get_ref());
-YvXRilxhd-TVe0MhOnN4Sw // SAFETY: 装箱的等待者在整个排空期间保持固定，
-sQxUYu7f2oSZQpmsIrb8cw // 且只被链接进此链一次。
-P4pdM3WeQ5C6e8dLSw-3QQ unsafe { list.borrow_mut().push_back(target) };
-gi0TYm0CMNXDd67eQopogw let mut sentinel = pin!(LinkNode::new());
-qIazej2s1nwvr-cUizllGg // SAFETY: 哨兵在守卫存活期间保持固定，初始未链接，
--DVFuiBwLBokbvaTcFtLww // 且守卫析构时链表不被借用。
-adGF0mebP7Nh6XM7bCkaSQ let mut guard = unsafe { DrainGuard::new(&list, sentinel.as_mut()) };
-EOKZTYTNyq2UqZkF_Lk1vg let mut order_li = Vec::new();
-rTmiqZZRTkKSt-FhD2TvUg while let Some(target) = guard.pop_next() {
-gtR9mcqY1LmIa1Yvc7Hh6A // SAFETY: 被弹出的等待者仍由 `waiter_li` 持有，其生命周期长于循环，
-p-71ry_kt7QOVrfg3DBBMA // 并使其保持固定。
-ueDhcVgT15YMD55ArLAWbg let waiter = unsafe { target.as_ref() };
-77_mi2znzWBE1AUTet5UFQ order_li.push(waiter.id);
-vgcz1buB2x5XyJl2iU3b0Q drop(guard);
-wKi6BIM205zz1O4r-hYXcw assert_eq!(order_li, [0_u32, 1, 2]);
-lj85rdF68AvfHFNyg30-ZA assert!(list.borrow().is_empty());
-afkM8Pq8ALGV5aCfn4s9Hw println!("drained waiter order: {order_li:?}");
-eioZE6dLRpOPlyhMyb-zpA // 在途槽：独立槽演示 `arm`；分页槽表发放带代际保护的键，
-B8uG6Ca8Tqmz3xCXq7eMiw // 并回收完全空闲的页。
-E8ewVre-mNIRlbrR7eqYxQ let mut arm_slot = InFlightSlot::new(0);
-ljvWqLWTT98xKtFyFfk60Q arm_slot.arm(7, 3);
-Jbhz6q_VI3eig3B_fuCbTA assert_eq!(arm_slot.state(), SlotState::Submitted);
-QHMaeBOp0SNQ_7_EmqBx_g assert_eq!(arm_slot.kind(), 7);
-kW7WNvukhZ5lslFrf3cbWw assert_eq!(arm_slot.aux(), 3);
-oJLqTi_-jfYoGboxG3wO5A let waker = Waker::noop();
-GQHNzyE4xTsIV3HRe2OVVA let mut slab = PagedSlab::new();
-mr2GsLHKN-Xf5KkRTOjxXQ let key = slab.alloc(9, 1);
-TZD3GCQ6dNf3ZppkyechsQ if let Some(slot) = slab.get_checked_mut(key) {
-GsUezmDRoELTHtmPpdp1rQ slot.register_waker(waker);
-4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
-AZYXJP4QJ4vJ9enxGnN9fQ slot.complete(42, 0, false),
-9RGu-1__kc3xlZtgBFzCRA CompleteAction::Wake(_)
-6ZLjyNtKd24IjW9qgmwLcQ assert_eq!(slot.take_result(), Some((42, 0)));
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-ykqW5saC5aXPz0cOTXlE8A println!("slab slot: idx={} gen={}", key.idx, key.r#gen);
-ajewCtE_ypaojCFol9NzLA // 丢弃的 future 交出大于内联缓冲的载荷。槽将其装箱，
-meJmXS214PJQ_oNY7wLBNA // 只在内核完成到达时才释放。
-kFK874LB2-S0xQKtbqKgUA let orphan_dropped = Rc::new(Cell::new(false));
-2Hhqp3MdQ8nq9w91MrtoKA let key = slab.alloc(2, 0);
-TZD3GCQ6dNf3ZppkyechsQ if let Some(slot) = slab.get_checked_mut(key) {
-LHna-nwwtd7kgJBVEOok5A let orphan = OrphanFrame::new(orphan_dropped.clone());
-usT1H2Rs1701UPsFZRkzhA assert!(!slot.abandon(orphan));
-GYl3_wiJ6OrQJSuxYDRWJQ assert!(!orphan_dropped.get());
-xfM_AgbSl_YViaeXNwZxzQ assert!(slot.has_orphan_ctx());
-4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
-Oq2MIoNO7cRE8bGyOFYtFw slot.complete(0, 0, false),
-DeiahwMTz-1ixobCkLtQLg CompleteAction::ReleaseSlot
-BTOOvC_Q6eC8UtZrsw9tFA assert!(orphan_dropped.get());
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-fR8sx-LWv-N5kcLjmQFUZQ println!("orphan release deferred to completion");
-k40SAaN3vioFW01jRWyq0w let mut key_li = Vec::new();
-qd0zoXalLRnw_p8caRPWiw for _ in 0..=SLOT_PER_PAGE {
-1LB6SbTaWNNWerYCuDtQXw key_li.push(slab.alloc(3, 0));
-n3CZwc0qlRCxdwKiqqscQQ assert_eq!(slab.live_page_cnt(), 2);
-2y0LcyVL2jIxKYc1dV3l2Q for key in key_li {
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-25uvj3FMgXyzN42Whrt0-Q assert_eq!(slab.live_slot_cnt(), 0);
--83l9WiFmnv0w_RS45SLEw let reclaimed = slab.reclaim_idle(1_000_000_000);
-VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
-xx-V9tpVmYGk5XICDjTlYg assert_eq!(slab.live_page_cnt(), 1);
-fbpswVxNh_nk-9VQ81kjOA assert_eq!(slab.alloc_byte_cnt(), 4096);
-2ELyfOFR4yROszCRj3BiBg let key = slab.alloc(5, 0);
-3dkc02nGhHuApCQJnMA3lw assert!(key.r#gen >= 2);
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-w6GTIAScVXgOIf5wn_ui1Q println!(
-w_6OxEadovefmDAKPHGKGA "slab reclaimed {reclaimed} page, gen floor raised to {}",
-d3QkUhTMPUv_XNFJErbnNg slab.gen_floor(),
-j9puHgaNvpb1sY_XsgqlVw ```
-asIoO96G9ZIB5-iR_PSU-A 完整演示见 [examples/slab_basic.rs](https://atomgit.com/net3/hio/blob/main/slab/examples/slab_basic.rs)。
-chuYXfB1PfdE_QTkVw4REw # 接口
-fertewAYUiEr0EaidUuN5w # 侵入式链表
-aMwCrkVfhkURODFHbfBOMw `LinkTarget` 标明内嵌 `LinkNode` 的字节偏移 `NODE_OFFSET`；值一旦入链就必须保持固定地址，演示用 `Box` 加 pin 做到。
-bS-Ww2XmsNguMhcRHYsLwQ `IntrusiveList<T>` 不拥有元素，只改写节点指针。
-ELSme-s_xkv8wOYv9-fsSg `new` / `is_empty`：创建空链与判空。
-TwctotYucAfEcIijgbic0w `push_back` / `push_front`：在尾部或头部入链，调用方保证目标固定且未链入其他链。
-vhtaGNLXg5mCo2xfFXFB2Q `peek_front`：读取链首目标而不摘链。
-2mhEDB8i_g7Z8yOIXN1rxQ `pop_front` / `pop_back`：摘链并返回目标。
-hUanxyGF3p_cjvN5_q9DeQ `remove`：常数时间摘除指定目标，未入链时返回 `false`。
-1nOsGgMnHTXIQXmkkYNdYw `detach_all`：常数时间取走整条链，原链清空。
-n-FRNkAg7FllI5kEuuYZAg `DrainGuard::new` 在链尾挂上哨兵，`pop_next` 依次返回哨兵之前的元素；守卫析构时摘掉哨兵。排空期间回调只能 `push_back` 或 `remove`，新元素落在哨兵之后，不会延长本轮。
-Bp1uT8I3MYi2t2qW8wy7jw # 在途槽
-CDUl-XuKetiHqu-53fJghw `SlotState` 为 `Free`、`Submitted`、`Waiting`、`PendingNotif`、`Completed`、`Orphan` 与 `OrphanNotif`。
--JHc_0gohontxqe7D6Mh-g `InFlightSlot` 固定 64 字节，状态与孤儿标记压在同一字节。
-pqmzyCSDPTB_y2mPU8rr-g `new`：创建指定代号的空闲槽。
-vGK4nfDB7O-P3wYU8VXSyw `arm`：槽从空闲进入 `Submitted`，记录操作类型与辅助标记。
-erNjSTHIHitdHYaY8XQRhw `register_waker` / `complete` / `complete_notif`：登记唤醒器、应用完成；两段式操作先进入 `PendingNotif`，第二段完成再唤醒。
-SxJpX7uazw3PCQtbTaPM5A `take_result`：完成后取出结果码与完成标志。
-wg277H_csiyofWLqn8UuAg `abandon`：任务被丢弃时移交载荷；尺寸不超过 24 字节且对齐不超过 8 字节的载荷内联存放，其余装箱，完成到达才析构，返回 `true` 表示槽可立即释放。
-A11vAeS2WzXmwWoE09E8mA `abandon_keep_ctx`：内核仍持有上下文覆盖结构时只改状态，不写载荷。
-cdcuQ6NQJNLdKlXa-ADNSg `reset_free`：清空槽并推进代号；代号耗尽时报告不可复用。
-cDKLwgDFitasiLgKvH_C_A `state` / `kind` / `aux` / `has_orphan_ctx` / `r#gen`：读取状态、标记与代号。
-bIn8YtDWHg7moP7niYY4eQ `ctx_raw_ptr` / `raw_ctx_ptr`：取得上下文原始地址；`gen_raw` 不形成引用地读取代号。
-iSPJG7Ye59vSeh9hZv15Mg `SlotCtx` 是 32 字节联合体，偏移 0 与槽地址重合。载荷写入、析构与平台覆盖视图都由 `InFlightSlot` 内部完成。
-DTFtclF4fp4viDZux_qviw `is_inline`：判断载荷能否内联存放。
-bXWi9-sb1LAApoUIXYUhiw `SlotKey` 由 `idx` 与 `r#gen` 组成，`encode` / `decode` 在 64 位字与键之间转换。`CompleteAction` 为 `None`、`Wake` 与 `ReleaseSlot`。
-O6mvOVYoj7x6mWZA7jh2vg # 分页板
-6DyKptujeqy9C-WWUCqRng `PagedSlab` 以 4KB 页管理 64 个在途槽，`SLOT_PER_PAGE` 为每页槽数，`Page` 是页布局类型，编译期断言为 4096 字节且对齐 4096。
-Oy1Sdh2O_DaNczINHGN9ig `new` / `with_min_keep_page`：创建表，并设定至少保留的页数。
-ZLlEW40HZL4pUoQ7n-dRhQ `alloc` / `free`：分配已装载的槽并返回键，或按键释放；代号耗尽的槽退休，不再回到空闲位图。
-PHD-5esAGWDVWZs_z2Y7kg `get_ptr_checked` / `get_checked` / `get_checked_mut`：按键取得原始指针、共享视图或独占视图；过期键返回 `None`。
-hQ4HSwNtR5k-Jo538aw9VA `reclaim_idle`：接收单调纳秒时钟，按 EWMA 目标释放全空页并返回页数。
-DXpqhP0N6lx6jygZvU7ewg `live_slot_cnt` / `live_page_cnt` / `alloc_byte_cnt` / `gen_floor`：活跃槽数、活跃页数、占用字节与新页代号起点。
-PVQ0_4D9ppMDvWFXm-meNw # 分代稠密槽表
-aPYW-SydeBKG3NbMhT12zQ `GenSlab<T>` 按下标稠密存放值，空闲索引串入空槽自身，查找只做一次代号上限检查与一次状态比较。
-YDNzSHtT5o1GRwRlXpnt1A `new` / `with_gen` / `with_capacity`：创建表，并可选设定新槽的代际下界或预留容量。
-wCI9W8beSAioH3G_GFeUBg `insert` / `remove`：插入返回值与键，或按键取回值；键的代号不匹配时 `remove` 返回 `None`。
-YKvTV3CuNY5SDGBGu71bQg `get` / `get_mut` / `contains`：按键解析到活值；过期键与表外下标都返回 `None`。
-Kf-XQVPwuL_rqiVkqZtP3Q `len` / `is_empty` / `slot_cnt`：活值数量、判空与已分配槽数。
-MJe0mjCI23oIqq-85hPrZQ `reset`：清空并释放槽数组，同时把代际下界抬到旧键之上，重置后的旧键永远失效；代号已到顶时保留槽数组，原地推进每个槽的代号，耗尽的槽退休。
-fUUmvLcprU7LRTHdwvj7cw 代号到 `GEN_MAX` 的槽释放后退休，不再复用，因此迟到事件不会命中新值。
-b9D2quKi8HerJjjTMN2Grw # 扁平槽表
-tPFsGF2XrKWwnjy1fOi8zg `Slab<T>` 按 `u32` 下标稠密存放值，空闲索引串入空槽自身；句柄不带代号，由属主自己的引用计数保证复用安全。
-7DAxwnpGe3ouP4H0xZEFxg `new` / `with_capacity`：创建空表，或预留指定容量的槽。
-uQXi8gmJKEmNwhS1gDUQvQ `insert` / `remove`：绑定值并返回下标，或按取回值；失效下标返回 `None`。
-rIk0q3pc2NpKtVWBeXRbIg `get` / `get_mut`：按下标解析到活值。
-cJzH9b6zYlLfU3Ou3VukMg `clear`：释放全部值并把槽还回空闲表。
-Kf-XQVPwuL_rqiVkqZtP3Q `len` / `is_empty` / `slot_cnt`：活值数量、判空与已分配槽数。
-NVt7mQRyuoO2MmlpcNwVrA # 原始令牌守卫
-dRiwUgFPdqHP0RyYIekoNw `RawGuard<R, F>` 持有一个拆解令牌与复原回调，无论操作完成还是未来被丢弃都恰好复原一次。
-8ZpuxvU4vN2y7EliD3tF6w `new`：登记令牌与回调。
-5pYBHxl6CdgU3ongnkHV-g `raw` / `raw_mut`：在复原前借用令牌。
-AOn_PyljBR4LI3j17B99MQ `disarm`：取出令牌并解除守卫，回调不再运行。
-3cIZq3AkV_aPUtkIw9TiMg `BufRawGuard<B>` 把回调固定为 `B::from_raw`，用于自身不带析构的 `IoBuf` 令牌。
-6_eTH_uTzRyZjA7ng4J7UQ `new`：包裹未复原的缓冲令牌。
-2gUHuM_Xw7OtY5Jz3HWZCA `into_buf`：重建缓冲并解除守卫。
-WxApty_n-xj7N539m94-sA # 就绪键
-kPzFq31107DmbHDW254M7g `ReadyKey` 由 `idx` 与 `r#gen` 组成，`encode` / `decode` 在 64 位字与键之间转换，是 epoll 的 `udata`、kqueue 的 `udata` 与完成键共享的 ABI。
-f2USHPKEsIB7gBNeXpW3Og `new`：打包槽索引与代号。
-p2CfNvDrlRxcKVwfW9Y_4w `encode` / `decode`：在 `u64` 与键之间转换，代号放在高 32 位。
-bFgWQrzMGQDlQrr5RhlguA `GEN_MAX`：代号上限（2³¹ − 1）；到顶的槽位退役后不再交付。
-8RONOt2oUgXH8s4ynL-xhA `READY_PER_SEG`：每段 64 个就绪槽，供后端自行分配槽数组时使用。
-PIDVW_D7T4B0PxqVOnyvGQ `SignalTable` 保存信号订阅槽位，`open` / `release` 用代号守卫复用，`poll_next` 先交付缓存的信号，再交付错误，最后登记唤醒器并返回 `Pending`。
-GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
-@README.md/en/I4NFmPs3tMp040oCQV7UOg
-OgcGjadzXXED3YSYfzEDXg # hio_slab
-csnc08_jJN4vpi6gXXlJXg The low-memory foundation layer of the hio runtime, providing an intrusive wait chain, paged in-flight slots, ready keys shared by edge backends, and a signal-subscription slot table for the single-core event loop.
-xCPhYdWG8uny_YQ9LI_Auw Completion-style syscalls hold their buffers and platform structures until they return, yet the task may be cancelled first; the scheduler must also drain wakers in FIFO order and keep the kernel's once-only edge events on the user side. All of these structures belong to a single core and are never shared across threads.
-hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
-Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
-_80e2-l1a72VuFQgP6SQvA # Key Features
-ho2Aw1cGNp06etFNAS2Ilw Intrusive wait chain: `LinkNode` is 16 bytes and is located by prev/next pointers and a fixed offset; the list does not own elements, and `DrainGuard` uses a sentinel to implement reentrancy-safe FIFO draining, allowing callbacks to continue enqueueing after the sentinel.
-tgJ8U-XbFXkAyRVWFl1IVA In-flight slot: `InFlightSlot` is exactly 64 bytes, `SlotCtx` is at offset 0, and the platform overlay structure can hand the slot address directly to the kernel.
--CWKXw_UwsP6UcRt2GX5pw Orphan payload: on cancellation, payloads whose size does not exceed 24 bytes and alignment does not exceed 8 bytes are stored inline; other payloads are boxed; both are released only when completion arrives, and destruction remains on the owning core.
-3B5W9AUr7cEIuvjTGDMStQ Paged slab: 4 KB per page holding 64 slots; `hio_trait::BitDir` inlines the first bitmap word, and a single `trailing_zeros` call locates a free page and a free slot.
-oR_qw_Hfr4whf_evRsVCug Adaptive reclamation: `PagedSlab::reclaim_idle` estimates the active slot count via `hio_trait::EwmaWatermark` and releases only pages whose masks are fully populated.
-6fFZFuYcJi8c1u35_zynrg ABA prevention: the maximum generation of a reclaimed page raises the monotonic `gen_floor`; new pages start from a higher generation, so delayed completions will not hit a reused slot.
-7yj12u2OxDUYR-k-oaWTZg Generational dense slot table: `GenSlab<T>` stores values densely via `entry_li`; free indices form a linked list chained into the empty slots themselves, and with `u64` payloads each slot occupies only 16 bytes; O(1) resolution by key. `iter` / `iter_mut` iterate with keys; `to_usize` / `from_usize` let drivers push into `udata`; slots whose generation is exhausted retire, and `reset` raises the lower bound so all old keys become permanently invalid.
-Haljbj8T6oowxSr91BpCxg Flat slot table: `Slab<T>` addresses values contiguously by `u32` index; free indices are chained into empty slots themselves, and insertion reuses the most recent hole; handles carry no generation and are handed to owners already protected by reference counting, so no allocation occurs in steady state.
-6bzj5_yvPsUJnub4J9vfJg Weak-hook table: `WeakHookList<T: ?Sized>` is built on `alloc::rc::Weak` to unify weak-reference registration, pruning, and upgrade-and-drain; it supports `Weak<dyn Trait>` without extending the lifetime of the observed object.
-Qa9kvgk8tmKKlKkvoIM-PQ General recovery guards: `RawGuard<R, F>` restores a decomposed token via its callback on drop; `BufRawGuard<B>` rebuilds the buffer from the token on drop or when `into_buf` is called; backends no longer need to hand-write `ManuallyDrop` guards.
-J8oproDk5EGGeeB4UeYTkw Ready key: `ReadyKey` packs a slot index and a generation into a single 64-bit word; `encode` / `decode` is the shared ABI for epoll `udata`, kqueue `udata`, and completion keys; `GEN_MAX` and `READY_PER_SEG` fix the generation cap and the number of slots per segment.
-EM3PuRZRHkEcBtgicUCt6A Signal slot table: `SignalTable` reuses slot positions via generation guards, maintains per-core arm counts by signal type, and caches pending signals, errors, and wakers for delivery.
-bS6nyfCEUMjtYxl25mEHTw Portable base: compiles with `#![no_std]` + `alloc` and introduces no locks, atomics, or cross-core shared types beyond `hio_trait`; only Unix and Windows use platform allocators and virtual-memory commit, while OS-less targets fall back to the global allocator.
-LKi-Ma0zq0ncYpIke2bb_w Compile-time layout: key structures have their byte sizes and alignment fixed by `assert_size!` and `assert_align!`.
-CKU7q6XlSFSJfryah5zwWg # Feature Gates
-nhknU_DRKrUKzwtkkWzY7w `std` (default): merely forwards `hio_trait/std`; host build behaviour is unchanged.
-NrVbOz3zr3mIJe5QBbLI_g With default features disabled, the crate compiles with `#![no_std]` + `alloc` and can be reused on `target_os = "none"`; platform virtual-memory commit degrades to the global allocator.
-FUjSdWX5QRplGnSFU0CTbw # File Layout
-zrG-HT0fxWTnxnvqjwTvyQ `src/lib.rs`: module exports; all public types are imported from the crate root.
-mef6hXRlT5_SybJgT_URaA `src/list.rs`: `LinkNode`, `IntrusiveList`, and `DrainGuard`.
-WmVKKwIWoU50xFb3cnirDQ `src/slot.rs`: 64-byte `InFlightSlot`, generation keys, and orphan payload context.
-7IigBKhGtQnZlnKAiaq6Ew `src/paged.rs`: 4KB pages, two-level bitmap, and page-level reclamation.
-iJIj34Eg1UN18JSyd9R_HQ `src/gen_slab.rs`: generational dense slot table `GenSlab<T>`.
-3qynj_qNtmXfJCsJu_kxog `src/slab.rs`: flat slot table `Slab<T>` with `u32` index addressing.
-XxorBMTvVOVdTc1OStytyQ `src/guard.rs`: restore-on-drop guards `RawGuard`, `BufRawGuard`, `VecRawGuard`, `VecMutRawGuard`, `BatchRawGuard`, and `BatchMutRawGuard`.
-qJLCyZalfzQh_IWoVB7P2A `src/ready_key.rs`: `ReadyKey`, `GEN_MAX`, and `READY_PER_SEG`.
-pndK8wV4ebVQAEaHovE4sg `src/signal.rs`: signal-subscription slot table `SignalTable` and poll result `SignalPoll`.
-6Lqx0pq7jWQlsaspz2Gq_w `src/waker.rs`: single-slot waker `WakerSlot`, using a pure-safe `Cell<Option<Waker>>` so that stack-resident wait nodes can replace and retrieve the waker outside of a borrow.
--ND37nDiIYMcBJ15rr4Ndw `src/weak_hook.rs`: `WeakHookList<T>` weak-hook registry, supporting pruning, draining, and free-capacity reclamation.
-sqDHcpGBU2JJzLs809xxiQ `examples/slab_basic.rs`: complete runnable demo.
-BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-bi5n5tX7MUlqhRqBswhCAw //! Exercises the foundational building blocks of `hio_slab`: intrusive wait chains and paged in-flight slots.
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-ZqqaVxaC1Gi2faA8XuUprw cell::{Cell, RefCell},
-fDrzoquPWN6Yc8QPeBPKaQ mem::offset_of,
-pHXlBVEP-2iSuLLse9Cyvg pin::{Pin, pin},
-aBv2hv-QbCsLwgN0qkPLtA ptr::NonNull,
-9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
-NBvPnjnytFo4-82bxz4icA task::Waker,
-Kr0d7HsldaDn5nmkso3rzQ use hio_slab::{
-iBQwrRhSno3jP-S2ZPXdkQ CompleteAction, DrainGuard, InFlightSlot, IntrusiveList, LinkNode, LinkTarget, PagedSlab,
-1nzlB80IjS6U-X65PktyOg SLOT_PER_PAGE, SlotState,
-J5GuUVHmyxS1mIWjGVEGmQ /// Payload exceeds the 24-byte inline-orphan limit; `Rc` makes it `!Send`.
-VUgAGbemfzp7YhHmC0gFxA struct OrphanFrame {
-ShQZESsWjjwOfKEOmbDuTw tag: u64,
-GcA4CvtUOMrdMrZlc8Djww pad: [u8; 24],
-uqPt1KIYUpPEb0gXNP375g dropped: Rc<Cell<bool>>,
-Flknk1_cL2zlLzaT2b8hpw impl OrphanFrame {
-Wp2zm9V2vtglbUYaJ5Ej7w fn new(dropped: Rc<Cell<bool>>) -> Self {
-dEQbVKVC8ozkGSV9pw1yAw Self {
-bng1MTcFPP0i1eW9K9PvQg tag: 7,
-PVqckAZUTmGBgxnqEb-qnQ pad: [0; 24],
-AoL2YYgBEIMKrtkILc_qyA dropped,
-AmGd2XRvbiylkhC6VRfPuA impl Drop for OrphanFrame {
-btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
-TeVVsIAlNgErrV6EBPnYaw self.dropped.set(self.tag == 7 && self.pad[0] == 0);
-s-F1to4rqTlCQ-d_8RC_JA /// A waiter with a linked-list node embedded at a fixed offset.
-LLrvYjf7gfeE0BJadqU7TA struct Waiter {
-IOjf9WPa325mvbp6ypgBfQ node: LinkNode,
-lgvRpV8mw-3QfUQnCnwxPQ id: u32,
-J41ZPy8ygDfQ5eE5h9E3sQ impl Waiter {
-zFD0MDChn0lSiBrByX1rBQ fn new(id: u32) -> Self {
-dEQbVKVC8ozkGSV9pw1yAw Self {
-TUdc4T5sufHQaf09Tx1EmQ node: LinkNode::new(),
-eC_Nm_xNXLCt6D7N6LAxYw id,
-YlnbnDLrBQ8B83ffQRDfMA // SAFETY: `node` retains this byte offset for the entire lifetime of `Waiter`,
-ugsYJIhAo3Riid-l1t466g // and each linked waiter is placed in a fixed `Box` and never moves.
-5sfOf7YcxjiXziFrA6SlEg unsafe impl LinkTarget for Waiter {
-HpuieBQQUXiSdYuamXaM0g const NODE_OFFSET: usize = offset_of!(Waiter, node);
-53yoarXKcgMFjPUtlkeeYw fn main() {
-JnNMylso-qmpi7qmrnGuTA // Intrusive chain: fixed waiters are enqueued from the tail; the guard drains in FIFO order,
-gZv9_e7DTZab2UNrxL-jDw // and the sentinel is unlinked from the chain on drop.
-jdS63nmEFMfxpFCgKI8vtA let waiter_li: Vec<Pin<Box<Waiter>>> = (0..3).map(|id| Box::pin(Waiter::new(id))).collect();
-H_ViW02jhf6eEdLecMPeqA let list = RefCell::new(IntrusiveList::new());
-RuScnQyLs4JDekwzp3iC_w for waiter in &waiter_li {
-3q4unTBJHgnix98C8aCVgw let target = NonNull::from(waiter.as_ref().get_ref());
-YvXRilxhd-TVe0MhOnN4Sw // SAFETY: boxed waiters remain fixed for the entire drain period,
-sQxUYu7f2oSZQpmsIrb8cw // and are linked into this chain exactly once.
-P4pdM3WeQ5C6e8dLSw-3QQ unsafe { list.borrow_mut().push_back(target) };
-gi0TYm0CMNXDd67eQopogw let mut sentinel = pin!(LinkNode::new());
-qIazej2s1nwvr-cUizllGg // SAFETY: the sentinel stays fixed for the guard's lifetime, starts unlinked,
--DVFuiBwLBokbvaTcFtLww // and the chain is not borrowed when the guard is dropped.
-adGF0mebP7Nh6XM7bCkaSQ let mut guard = unsafe { DrainGuard::new(&list, sentinel.as_mut()) };
-EOKZTYTNyq2UqZkF_Lk1vg let mut order_li = Vec::new();
-rTmiqZZRTkKSt-FhD2TvUg while let Some(target) = guard.pop_next() {
-gtR9mcqY1LmIa1Yvc7Hh6A // SAFETY: popped waiters are still held by `waiter_li`, whose lifetime outlives the loop,
-p-71ry_kt7QOVrfg3DBBMA // keeping them fixed.
-ueDhcVgT15YMD55ArLAWbg let waiter = unsafe { target.as_ref() };
-77_mi2znzWBE1AUTet5UFQ order_li.push(waiter.id);
-vgcz1buB2x5XyJl2iU3b0Q drop(guard);
-wKi6BIM205zz1O4r-hYXcw assert_eq!(order_li, [0_u32, 1, 2]);
-lj85rdF68AvfHFNyg30-ZA assert!(list.borrow().is_empty());
-afkM8Pq8ALGV5aCfn4s9Hw println!("drained waiter order: {order_li:?}");
-eioZE6dLRpOPlyhMyb-zpA // In-flight slots: standalone slots demonstrate `arm`; the paged slot table issues generation-protected keys,
-B8uG6Ca8Tqmz3xCXq7eMiw // and reclaims fully idle pages.
-E8ewVre-mNIRlbrR7eqYxQ let mut arm_slot = InFlightSlot::new(0);
-ljvWqLWTT98xKtFyFfk60Q arm_slot.arm(7, 3);
-Jbhz6q_VI3eig3B_fuCbTA assert_eq!(arm_slot.state(), SlotState::Submitted);
-QHMaeBOp0SNQ_7_EmqBx_g assert_eq!(arm_slot.kind(), 7);
-kW7WNvukhZ5lslFrf3cbWw assert_eq!(arm_slot.aux(), 3);
-oJLqTi_-jfYoGboxG3wO5A let waker = Waker::noop();
-GQHNzyE4xTsIV3HRe2OVVA let mut slab = PagedSlab::new();
-mr2GsLHKN-Xf5KkRTOjxXQ let key = slab.alloc(9, 1);
-TZD3GCQ6dNf3ZppkyechsQ if let Some(slot) = slab.get_checked_mut(key) {
-GsUezmDRoELTHtmPpdp1rQ slot.register_waker(waker);
-4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
-AZYXJP4QJ4vJ9enxGnN9fQ slot.complete(42, 0, false),
-9RGu-1__kc3xlZtgBFzCRA CompleteAction::Wake(_)
-6ZLjyNtKd24IjW9qgmwLcQ assert_eq!(slot.take_result(), Some((42, 0)));
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-ykqW5saC5aXPz0cOTXlE8A println!("slab slot: idx={} gen={}", key.idx, key.r#gen);
-ajewCtE_ypaojCFol9NzLA // A dropped future yields a payload larger than the inline buffer. The slot boxes it,
-meJmXS214PJQ_oNY7wLBNA // and releases it only when kernel completion arrives.
-kFK874LB2-S0xQKtbqKgUA let orphan_dropped = Rc::new(Cell::new(false));
-2Hhqp3MdQ8nq9w91MrtoKA let key = slab.alloc(2, 0);
-TZD3GCQ6dNf3ZppkyechsQ if let Some(slot) = slab.get_checked_mut(key) {
-LHna-nwwtd7kgJBVEOok5A let orphan = OrphanFrame::new(orphan_dropped.clone());
-usT1H2Rs1701UPsFZRkzhA assert!(!slot.abandon(orphan));
-GYl3_wiJ6OrQJSuxYDRWJQ assert!(!orphan_dropped.get());
-xfM_AgbSl_YViaeXNwZxzQ assert!(slot.has_orphan_ctx());
-4UK2O8xYruJ3jpyAtMWZjQ assert!(matches!(
-Oq2MIoNO7cRE8bGyOFYtFw slot.complete(0, 0, false),
-DeiahwMTz-1ixobCkLtQLg CompleteAction::ReleaseSlot
-BTOOvC_Q6eC8UtZrsw9tFA assert!(orphan_dropped.get());
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-fR8sx-LWv-N5kcLjmQFUZQ println!("orphan release deferred to completion");
-k40SAaN3vioFW01jRWyq0w let mut key_li = Vec::new();
-qd0zoXalLRnw_p8caRPWiw for _ in 0..=SLOT_PER_PAGE {
-1LB6SbTaWNNWerYCuDtQXw key_li.push(slab.alloc(3, 0));
-n3CZwc0qlRCxdwKiqqscQQ assert_eq!(slab.live_page_cnt(), 2);
-2y0LcyVL2jIxKYc1dV3l2Q for key in key_li {
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-25uvj3FMgXyzN42Whrt0-Q assert_eq!(slab.live_slot_cnt(), 0);
--83l9WiFmnv0w_RS45SLEw let reclaimed = slab.reclaim_idle(1_000_000_000);
-VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
-xx-V9tpVmYGk5XICDjTlYg assert_eq!(slab.live_page_cnt(), 1);
-fbpswVxNh_nk-9VQ81kjOA assert_eq!(slab.alloc_byte_cnt(), 4096);
-2ELyfOFR4yROszCRj3BiBg let key = slab.alloc(5, 0);
-3dkc02nGhHuApCQJnMA3lw assert!(key.r#gen >= 2);
-_p0q5U7cuwzww3G8DRe-Iw assert!(slab.free(key));
-w6GTIAScVXgOIf5wn_ui1Q println!(
-w_6OxEadovefmDAKPHGKGA "slab reclaimed {reclaimed} page, gen floor raised to {}",
-d3QkUhTMPUv_XNFJErbnNg slab.gen_floor(),
-j9puHgaNvpb1sY_XsgqlVw ```
-asIoO96G9ZIB5-iR_PSU-A See [examples/slab_basic.rs](https://atomgit.com/net3/hio/blob/main/slab/examples/slab_basic.rs) for a full demo.
-chuYXfB1PfdE_QTkVw4REw # Interfaces
-fertewAYUiEr0EaidUuN5w # Intrusive Linked List
-aMwCrkVfhkURODFHbfBOMw `LinkTarget` specifies the byte offset `NODE_OFFSET` of the embedded `LinkNode`; once a value is linked, it must remain at a fixed address, which the demo achieves with `Box` plus pin.
-bS-Ww2XmsNguMhcRHYsLwQ `IntrusiveList<T>` does not own elements; it only rewrites node pointers.
-ELSme-s_xkv8wOYv9-fsSg `new` / `is_empty`: create an empty list and check whether it is empty.
-TwctotYucAfEcIijgbic0w `push_back` / `push_front`: link at the tail or head; the caller guarantees the target is fixed and not linked into another list.
-vhtaGNLXg5mCo2xfFXFB2Q `peek_front`: reads the head target without unlinking.
-2mhEDB8i_g7Z8yOIXN1rxQ `pop_front` / `pop_back`: unlink and return the target.
-hUanxyGF3p_cjvN5_q9DeQ `remove`: unlink the specified target in constant time; returns `false` if it is not linked.
-1nOsGgMnHTXIQXmkkYNdYw `detach_all`: take the entire list in constant time, leaving the original list empty.
-n-FRNkAg7FllI5kEuuYZAg `DrainGuard::new` appends a sentinel at the tail; `pop_next` returns elements before the sentinel one by one; the guard removes the sentinel on drop. During draining, callbacks may only `push_back` or `remove`; new elements land after the sentinel and do not extend the current round.
-Bp1uT8I3MYi2t2qW8wy7jw # In-flight Slots
-CDUl-XuKetiHqu-53fJghw `SlotState` is `Free`, `Submitted`, `Waiting`, `PendingNotif`, `Completed`, `Orphan`, or `OrphanNotif`.
--JHc_0gohontxqe7D6Mh-g `InFlightSlot` is fixed at 64 bytes, with state and orphan flag packed into the same byte.
-pqmzyCSDPTB_y2mPU8rr-g `new`: create a free slot with the specified generation.
-vGK4nfDB7O-P3wYU8VXSyw `arm`: transition the slot from free to `Submitted`, recording the operation type and auxiliary flags.
-erNjSTHIHitdHYaY8XQRhw `register_waker` / `complete` / `complete_notif`: register a waker and apply completion; two-stage operations first enter `PendingNotif`, and wake only when the second stage completes.
-SxJpX7uazw3PCQtbTaPM5A `take_result`: after completion, take the result code and completion flag.
-wg277H_csiyofWLqn8UuAg `abandon`: hand over the payload when the task is dropped; payloads whose size does not exceed 24 bytes and alignment does not exceed 8 bytes are stored inline, others are boxed, and destruction happens only when completion arrives; returns `true` if the slot can be released immediately.
-A11vAeS2WzXmwWoE09E8mA `abandon_keep_ctx`: when the kernel still holds the context overlay structure, only change the state and do not write the payload.
-cdcuQ6NQJNLdKlXa-ADNSg `reset_free`: clear the slot and advance the generation; reports that it cannot be reused when the generation is exhausted.
-cDKLwgDFitasiLgKvH_C_A `state` / `kind` / `aux` / `has_orphan_ctx` / `r#gen`: read the state, flags, and generation.
-bIn8YtDWHg7moP7niYY4eQ `ctx_raw_ptr` / `raw_ctx_ptr`: obtain the raw context address; `gen_raw` reads the generation without forming a reference.
-iSPJG7Ye59vSeh9hZv15Mg `SlotCtx` is a 32-byte union whose offset 0 coincides with the slot address. Payload write, drop, and platform overlay views are all handled internally by `InFlightSlot`.
-DTFtclF4fp4viDZux_qviw `is_inline`: checks whether the payload can be stored inline.
-bXWi9-sb1LAApoUIXYUhiw `SlotKey` consists of `idx` and `r#gen`; `encode` / `decode` convert between a 64-bit word and a key. `CompleteAction` is `None`, `Wake`, or `ReleaseSlot`.
-O6mvOVYoj7x6mWZA7jh2vg # Paged Slab
-6DyKptujeqy9C-WWUCqRng `PagedSlab` manages 64 in-flight slots with 4KB pages; `SLOT_PER_PAGE` is the number of slots per page; `Page` is the page layout type, compile-time asserted to be 4096 bytes and 4096-aligned.
-Oy1Sdh2O_DaNczINHGN9ig `new` / `with_min_keep_page`: create the slab and set the minimum number of pages to keep.
-ZLlEW40HZL4pUoQ7n-dRhQ `alloc` / `free`: allocate a loaded slot and return a key, or free by key; slots with exhausted generations retire and no longer return to the free bitmap.
-PHD-5esAGWDVWZs_z2Y7kg `get_ptr_checked` / `get_checked` / `get_checked_mut`: obtain a raw pointer, shared view, or exclusive view by key; stale keys return `None`.
-hQ4HSwNtR5k-Jo538aw9VA `reclaim_idle`: accepts a monotonic nanosecond clock, releases fully empty pages according to the EWMA target, and returns the number of pages.
-DXpqhP0N6lx6jygZvU7ewg `live_slot_cnt` / `live_page_cnt` / `alloc_byte_cnt` / `gen_floor`: active slot count, active page count, allocated bytes, and starting generation for new pages.
-PVQ0_4D9ppMDvWFXm-meNw # Generational Dense Slot Table
-aPYW-SydeBKG3NbMhT12zQ `GenSlab<T>` stores values densely by index; free indices are chained into empty slots themselves; lookup requires only one generation-cap check and one state comparison.
-YDNzSHtT5o1GRwRlXpnt1A `new` / `with_gen` / `with_capacity`: create the table, optionally setting the generation lower bound for new slots or reserving capacity.
-wCI9W8beSAioH3G_GFeUBg `insert` / `remove`: insert a value and return its key, or retrieve a value by key; `remove` returns `None` when the key's generation does not match.
-YKvTV3CuNY5SDGBGu71bQg `get` / `get_mut` / `contains`: resolve to a live value by key; stale keys and out-of-range indices both yield `None`.
-Kf-XQVPwuL_rqiVkqZtP3Q `len` / `is_empty` / `slot_cnt`: live-value count, emptiness check, and allocated slot count.
-MJe0mjCI23oIqq-85hPrZQ `reset`: clears and frees the slot array while raising the generation lower bound above all old keys, making them permanently invalid; when the generation has reached the cap, the slot array is retained and each slot's generation is advanced in place, with exhausted slots retiring.
-fUUmvLcprU7LRTHdwvj7cw Slots whose generation reaches `GEN_MAX` retire after release and are never reused, so late-arriving events cannot hit a new value.
-b9D2quKi8HerJjjTMN2Grw # Flat Slot Table
-tPFsGF2XrKWwnjy1fOi8zg `Slab<T>` stores values densely by `u32` index; free indices are chained into empty slots themselves; handles carry no generation and rely on the owner's own reference count for reuse safety.
-7DAxwnpGe3ouP4H0xZEFxg `new` / `with_capacity`: create an empty table, or reserve slots with the given capacity.
-uQXi8gmJKEmNwhS1gDUQvQ `insert` / `remove`: bind a value and return an index, or retrieve a value by index; invalid indices return `None`.
-rIk0q3pc2NpKtVWBeXRbIg `get` / `get_mut`: resolve to a live value by index.
-cJzH9b6zYlLfU3Ou3VukMg `clear`: releases all values and returns the slots to the free list.
-Kf-XQVPwuL_rqiVkqZtP3Q `len` / `is_empty` / `slot_cnt`: live-value count, emptiness check, and allocated slot count.
-NVt7mQRyuoO2MmlpcNwVrA # Raw Token Guard
-dRiwUgFPdqHP0RyYIekoNw `RawGuard<R, F>` holds a decomposed token and a restore callback, guaranteeing exactly-once restoration whether the operation completes or the future is dropped.
-8ZpuxvU4vN2y7EliD3tF6w `new`: registers the token and callback.
-5pYBHxl6CdgU3ongnkHV-g `raw` / `raw_mut`: borrow the token before restoration.
-AOn_PyljBR4LI3j17B99MQ `disarm`: takes the token out and disarms the guard; the callback will no longer run.
-3cIZq3AkV_aPUtkIw9TiMg `BufRawGuard<B>` pins the callback to `B::from_raw`, for `IoBuf` tokens that carry no destructor of their own.
-6_eTH_uTzRyZjA7ng4J7UQ `new`: Wraps an unrestored buffer token.
-2gUHuM_Xw7OtY5Jz3HWZCA `into_buf`: Rebuilds the buffer and releases the guard.
-WxApty_n-xj7N539m94-sA # Ready Key
-kPzFq31107DmbHDW254M7g `ReadyKey` is composed of `idx` and `r#gen`; `encode` / `decode` converts between a 64-bit word and the key, serving as the shared ABI for epoll `udata`, kqueue `udata`, and completion keys.
-f2USHPKEsIB7gBNeXpW3Og `new`: packs a slot index and a generation.
-p2CfNvDrlRxcKVwfW9Y_4w `encode` / `decode`: converts between `u64` and the key; the generation occupies the upper 32 bits.
-bFgWQrzMGQDlQrr5RhlguA `GEN_MAX`: generation cap (2³¹ − 1); slots that reach the cap retire and are no longer delivered.
-8RONOt2oUgXH8s4ynL-xhA `READY_PER_SEG`: 64 ready slots per segment, for backends that allocate their own slot arrays.
-PIDVW_D7T4B0PxqVOnyvGQ `SignalTable` stores signal-subscription slots; `open` / `release` reuse slots via generation guards; `poll_next` first delivers cached signals, then errors, and finally registers the waker and returns `Pending`.
-GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
-CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+_7qs4JagLnuUBZPD5y5tpQ | slab/gen_insert_remove | hio-gen | 11 | slotmap | 9.2 | 0.8 |
+n6Zuz1Qhwd1ugLTpBUvkcw | slab/gen_lookup_hot | hio-gen | 8.7 | slab | 6.4 | 0.7 |
+XZCfwCcNcW5oaxWyWC_d-g | slab/insert_remove | hio-slab | 29.4 | slotmap | 9.2 | 0.3 |
+XKF0O7h05z1BWuulHrgcMw | slab/lookup_hot | hio-slab | 14.3 | slab | 6.4 | 0.4 |

@@ -99,13 +99,13 @@
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
 | sync/gate_round | hio | 2.8 | - | - | - |
-| sync/mpsc_pair | hio | 133.7 | tokio-ct | 592.1 | 4.4 |
-| sync/mutex_lock | hio | 39.7 | tokio-ct | 308.2 | 7.8 |
-| sync/notify_pingpong | hio | 586.6 | tokio-ct | 1,656.5 | 2.8 |
-| sync/oneshot_rt | hio | 412.9 | tokio-ct | 607.7 | 1.5 |
-| sync/rwlock_read | hio | 39 | tokio-ct | 295.2 | 7.6 |
-| sync/rwlock_write | hio | 36.2 | tokio-ct | 304.8 | 8.4 |
-| sync/sem_round | hio | 63.6 | tokio-ct | 303.5 | 4.8 |
+| sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
+| sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
+| sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
+| sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
+| sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
+| sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
+| sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
 
 ### macOS aarch64
 

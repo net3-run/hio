@@ -1368,136 +1368,15 @@ f2cv3Vy5hrkA_HmCTN9F9g Quan s'obren simultàniament `fs` i `tcp`, `LinuxDriver` 
 oLa_oCtFARIrOPBhbeWldQ `register_buf_li` és un mètode `unsafe`: durant la registració, l'adreça i la longitud del bufer han de mantenir-se vàlides, no poden ser alliberades ni reassignades. El backend `epoll` no té una taula de buferos fixos; la registració retorna `Unsupported` i la baixa és una operació buida.
 013yGcXsuyAi5wijmgGyNw # Compilació creuada no Linux
 MKRVTUv9kpyStHkBj7ckiQ Els objectius no Linux no exporten els tipus de controlador, xarxa i fitxers; el cos del crate és buit, garantint que l'espai de treball superior pugui completar la compilació i la verificació entre plataformes en entorns com macOS, Windows, etc.
-$ZKwoflIG4XpDVrZgeq65fg
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-l8HSkgHyLRTbpYlMw5BeDg # hio_linux
-PaeU6tVR1fvpOya7yes67g hio 运行时的 Linux 后端，直接基于 `io_uring` 原始内核接口实现，向单核执行循环提供拓扑探测、混合唤醒、固定文件槽位、TCP、内核 TLS、UDP 批处理与分段聚合、Unix 域套接字及文件异步原语。
-oqXkQhgkO92PEZlDUTx71A 完成型内核请求在返回前一直持有缓冲区与描述状态，普通系统线程又不归属任何环。`hio_linux` 将环实例、在途槽与缓冲池固定于单个工作核，仅跨线程共享唤醒句柄 `LinuxWake`；唤醒优先走共享原子清醒标志，同进程工作核可直接通过消息环投递完成事件。
-_80e2-l1a72VuFQgP6SQvA # 核心特点
-8FgfaQSJFejwFYvKiTZzqw 零封装内核接口：提交队列项、完成队列项与共享环头按内核 ABI 逐字节映射，由编译期尺寸与偏移断言校验，不经第三方封装库。
-6RAukis85qSAvCu0gQ4H7A 渐进特性协商：环初始化按内核版本支持程度回退 `EINVAL` 标志，操作码探测与环描述符注册均尽力启用并在缺失时退回通用路径。
-bK8jJsDPitvCdrXfGDXEzA 混合跨核唤醒：`LinuxWake` 持有清醒标志、`eventfd` 与目标环描述符；目标核未休眠时不触发系统调用，跨工作核优先走 `IORING_OP_MSG_RING` 零句柄投递，普通线程回退 `eventfd`。
-remS_BoUXub3XbayUN-TQA 异步取消与孤儿回收：`OpFuture` 在在途状态被丢弃时移交缓冲所有权至槽上下文并排队异步取消，内核延迟返回后再释放缓冲区、缓冲环借块或新接收描述符。
-B4yXNfZS8YicJahMq9YDMg 单次提交等待：唤醒轮询与暂存提交随同一个 `submit_and_wait(1, ...)` 进入内核，等待轮次不再为提交多付一次系统调用。
-7lXi7vW9s6GCadVX8gez6Q 复用临时缓冲：短路径打开与小型分散聚集共用驱动内的 `ScratchPool`，路径缓冲与 `iovec` 表随轮次复用，空闲时按保留上限节流回收。
-PypAJZJL4wqkG19mKUtuqQ 单次槽位查找：完成事件用一次 `get_checked_mut` 同时校验代际并取得槽位，已释放或过期的完成直接丢弃，不重复查表。
-Os71QrobydK0txHAaOygrg 同步析构：`LinuxFile` 与 `LinuxSock` 共享单核 `Rc<OwnedFd>`，在途操作各持克隆；`Drop` 经默认 `file_drop` / `sock_drop` 在调用线程取消安全地释放，不排队任务。
-mvrIp49GalqzqJE02F7XBA 条件化空闲回收：`has_dirty_reclaim` 只在 slab 出现可回收页、注册了回收钩子或暂存缓冲超出保留上限时置真，空转循环因此可以无限阻塞而不空转。
-U1bq0ZzPSMpOSyoWmhZ-Vw 正交特性切片：`net`、`tcp`、`udp`、`uds`、`fs`、`ktls` 各自独立门控编译；非 Linux 目标仍可正常编译，仅导出 `LinuxError`。
-CKU7q6XlSFSJfryah5zwWg # 特性门控
-wQccnXDZZBViboqeNnsjaw | 特性名     | 连带开启           | 新增能力                                                                             |
-nRB3gIKQX07vbeARUZdfdA | 默认空特性 | 无                 | `LinuxPlatform`、`LinuxDriver`、`LinuxWake`、`LinuxTopo`、`LinuxClock`、`LinuxError` |
-F0nxuqj_wCnF4tKis2L-6g | `net`      | 无                 | 稀疏固定文件槽位表、`UnboundSock`、`LinuxSock`、`LinuxBufPool`、`LinuxManagedBuf`    |
-___Pv5bY7lg761FFhhIGFw | `tcp`      | `net`              | `TcpDriver` 实现、缓冲环托管收包（含 `ENOBUFS` 重补）与 `SEND_ZC` 零拷贝写回退       |
-uzUwxzjkyGcZ7W_UbyrjJw | `ktls`     | 无（需同开 `tcp`） | `SOL_TLS` / `TCP_ULP` 密钥安装与 `AsKtlsFd`                                          |
-R6mVn0LVbdAeNCZrrktAMw | `udp`      | `net`              | `UdpDriver` 实现、64 包批收发、GSO/GRO 分段聚合与非阻塞突发快路径                    |
-AyxW4Mn-m0-SWrvFgrU2VQ | `uds`      | `net`              | `UdsDriver` 实现、`AF_UNIX` 路径与抽象套接字异步建连收发                             |
-SR_csUt8ZzYdTQAG-vrZ5A | `fs`       | 无                 | `LinuxFile`、`FsDriver` 定点读写、`O_DIRECT`、`fsync`/`fdatasync`、预分配与目录管理  |
-iTgvkPV0cul7gt9rHMXo9g 同时开启 `fs` 与 `tcp` 时，`LinuxDriver` 额外实现 `SendFileDriver`，借助管道池通过 `splice` 完成文件到套接字的零拷贝传输。
-FUjSdWX5QRplGnSFU0CTbw # 文件布局
-CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`：模块组织、特性门控与 crate 根公开导出。
-bNZA_rigAyTcG-e4KKMf8A `src/error.rs`：`LinuxError` 与到 `io::Error` 的转换。
-GlPy0ZvnP4cL0aBk98g0Ig `src/topo.rs`：`LinuxTopo` 拓扑解析（遵循 cgroup/cpuset 配额）与 `LinuxClock`。
-3CRguCfrc7mLol4zjIvj0g `src/uring/abi.rs`：`io_uring` 内核结构体、常量、`op_code` 与系统调用封装。
-9f8giYXsuHlMHqeL3ofRKA `src/uring/ring.rs`：环内存映射、提交与完成游标推进。
-HGlN2fOH_Htsxa5SbEj-DA `src/uring/mod.rs`：`LinuxPlatform` 与 `LinuxDriver` 事件循环实现。
-pLYCdNxyNIEnbh4o8VKcRw `src/wake.rs`：原子清醒标志、`eventfd` 与消息环唤醒实现 `LinuxWake`。
-jm5LsiBJaX5_EpPKyQbTwQ `src/cancel.rs`：`UringOp`、`OpFuture` 取消回收状态机与超时原语。
-V9CQqkHfly4zuh5AC2S0kg `src/net.rs`：稀疏固定文件槽位、`LinuxSock`、`UnboundSock`、`LinuxBufPool` 与 `NetDriver`。
-sR3NXdXHrTp_2pfuHmpjJQ `src/bufring.rs`：内核注册缓冲环 `PbufRing` 及槽位回收。
-6Vyx7bNhz9eHDw1CDhLWHA `src/tcp.rs`：`TcpDriver`、向量收发与 `MSG_FASTOPEN` 建连。
-P0LchWEpOkbcFh0Cu5q_gA `src/tcp_zc.rs`：托管收包、缓冲环 `ENOBUFS` 自愈与 `SEND_ZC` 零拷贝发送。
-YjO9G2Sfiy4-XBDAoP9pZA `src/ktls.rs`：`SOL_TLS` 密钥结构体与 `install_ktls_key`。
-2xJs2PIliYHuRmCBmh2Zrg `src/udp.rs`：`UdpDriver`、GSO/GRO 控制消息编解码与不可用内核自动回退。
-8-i8K22Evxuw4gj1Wk-qLA `src/uds.rs`：`UdsDriver` 与孤儿连接接收描述符回收。
-zaFeGTLEvhYhAG-S7nu5Zg `src/fs.rs`：`LinuxFile` 与 `FsDriver` 全套异步文件、目录与同步原语。
-cnBn7N7RIznL_pID4YU1bA `src/splice.rs`：管道池化管理与 `SendFileDriver`。
-Bh3Hb_oyyo7uTl5XqmHCaQ `examples/wake_cancel.rs`：跨线程唤醒、异步空操作与超时缓冲归还演示。
-BXoO_HU2cZBOVow1rNM8zA # 使用与接口
-whviNrqgbW67eApxLOUNCw 以下完整可运行示例对应 `examples/wake_cancel.rs`：
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-i1g1tapaDch-AVZGuPuCYA //! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
-_SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-_SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
-mcHNUFGqJO5CxOgyiKifEQ mod imp {
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-PChS3HIjARhm-A9k6gz2ZQ future::Future,
-_YtU8dvlFT6qtuYg1nGsVg io,
-vdQcJwngJWpCyWX7Exj70Q pin::pin,
-AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
-HNxYrR34OaywW5ulVv7d2g thread,
-BxWm2z2W00EKLWbtHXRo0w time::Duration,
-mhB3Tj6VkoU_p_2QzwGAww use hio_linux::LinuxPlatform;
-BZakfs8YJM5WGjH0s9K-YQ use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
-JXUjsyW-o7wSBaxwfvmUGg /// Runs the demonstration.
-jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
-GYkMTBikDoBlahOW_qx-DA let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
-qwZapjR2A7ubCEXflJAFSQ // A plain operating-system thread owns no ring, so it raises the counter.
-zn-HRiS1Fz6yVU-CS27UzA let sender = thread::spawn(move || {
-ulciry--2sb5BXIcWFBNEA thread::sleep(Duration::from_millis(1));
-ll5pXd0zvVvXtAj7vROttg wake.wake()
-DG_y1wB4dwvsPcXG2YS_OA driver.submit_wait(None)?;
-Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
-sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
-oRd52N2w5GKmnwpy8bnT1A // The async no-op resolves through the same loop.
-N7BmcGIy8MSubGN2v0Bcmg let mut nop = pin!(driver.nop());
-BJx_PDIHhT35WYV1u_-KnQ loop {
-bUURt5eLCyJEKlvYVblCcg if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
-yOGzzDZHpvVLTpHJgaLjhA res?;
-RD4wEnhGzN0pEaRLziPG7w break;
-ORlHt4lVHud_QZz-kEcHSw driver.submit_wait(Some(Duration::from_millis(5)))?;
-Y7XSoBlyQYy5bYMdmdNQlg // The timeout keeps the buffer alive and hands it back on expiry.
-taT5A4b1t02EvicaU9lCVA let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
-ctQz4zFGilihgFY7TP08hQ let (res, buf) = loop {
-Jb-KbfxCI86RqHuPt5rJwQ if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
-7SIz02drXIkmIZ0hU0jSXg break pair;
-ORlHt4lVHud_QZz-kEcHSw driver.submit_wait(Some(Duration::from_millis(5)))?;
-yOGzzDZHpvVLTpHJgaLjhA res?;
-aMTOIfWO-G5iki_i8YFBdA assert_eq!(buf.len(), 4);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-_SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
-Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
-ykt-V6wdMSGOOcxGhLAluA imp::run()
-gpWUs_cxAIw0bJFHHWzsTg #[cfg(not(target_os = "linux"))]
-mFV-txaKzEVyiU5RRFq05Q fn main() {}
-j9puHgaNvpb1sY_XsgqlVw ```
-eCvQLXhwXKr__t3bMVG_ng # 基础驱动与跨核唤醒
-SVxp5fNEkU6mJV9kOG67Ag `LinuxPlatform` 实现 `Platform`，通过 `new_driver` 创建绑定当前线程的 `Rc<LinuxDriver>` 与可跨线程传递的 `LinuxWake`。
-KDSYF_qijb_olpQf3mXVCg `LinuxDriver` 实现 `IoDriver`（`submit_wait`、`flush_submit`、`reclaim_idle`、`has_dirty_reclaim`、`local_wake`），并提供 `nop`、`timeout_with_buf`、`submit_nop`、`submit_poll_in`、`take_slot_res` 以及状态观测方法（`setup_flag`、`feat_flag`、`supports_op`、`ring_registered`、`no_iowait`、`live_slot_cnt`、`live_page_cnt`、`msg_wake_cnt`、`event_wake_cnt`）。
-usfckjk1yHTfjtEPIH3vCg `LinuxWake` 实现 `RemoteWake`，`wake` 供普通线程使用，`wake_from_core` 在调用线程持有驱动时优先走消息环直投。
-jPLSLdUykLnY1ztVdrTDeQ `op_code` 暴露内部探针使用的 `io_uring` 操作码常量。
-sYemvqdwzAgWzePgDGGQBQ # 拓扑探测与时钟
-51EggPnvbd1FFu425PparA `LinuxTopo` 实现 `Topology`，读取系统 CPU、NUMA 节点、超线程组与 cpuset/cgroup 限制并提供核亲和性绑定。
-H88JT86MFJTwkDsO8PkCnw `LinuxClock` 实现 `Clock`，`mono_now_ns` 返回单调纳秒时间戳。
-fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` 标明当前构建是否面向 Linux 平台。
-B23dLe2rwTAQ_BRPTcWqRw # 通用套接字与固定文件表
-JkdR1qMzPo2XEWRFBUl_eg 需开启 `net` 特性。
-SL2k1o_I8GpYaZI9iuSM3g `UnboundSock` 封装未绑定到具体 `io_uring` 环的底层套接字描述符（实现 `AsRawFd` 与 `AsFd`，`domain` / `sock_type` 查看协议族与类型），可通过 `sock_adopt` 迁移至目标核。
-HmwHaMxXVYsUevzQ3isL7g `LinuxSock` 挂载了可选的固定文件槽位索引（`fixed_idx`、`raw_fd`、`detach_fd`、`domain`、`sock_type`），随所有权析构自动注销槽位并关闭描述符。
-Na4eNUcOsEpLlwOXsP_gKQ `LinuxBufPool` 与 `LinuxManagedBuf` 提供按页面竞技场管理的接收缓冲；支持内核缓冲环注册（`pbuf_active`、`enobuf_cnt`、`alloc`、`live_buf_cnt`、`live_arena_cnt`、`mapped_byte_cnt`、`buf_cap`、`buf_len`）。
-mBRL-5cFs9cHHaSF_i3Kow `LinuxDriver` 实现 `NetDriver`（`sock_open`、`sock_adopt`、`sock_from_std_tcp`、`sock_from_std_udp`、`buf_pool_new`、`sock_close`、默认的 `sock_drop`），并提供固定文件表观测与轮询接口（`fixed_fd_cap`、`fixed_fd_live_cnt`、`fixed_fd_active`、`submit_poll_sock`）。
-5MDTDukohSclTAaJFoZ9vA # TCP 传输与内核加密
-S4ASZ5cNcbGtd4X4-3Difw 开启 `tcp` 特性后，`LinuxDriver` 实现 `TcpDriver`，涵盖 `tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with`（支持 TFO 建连）、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec` 与 `tcp_shutdown`。
-3cEBK-ewKUlUH97tZC4I_Q 同时开启 `tcp` 与 `ktls` 时，导出 `install_ktls_key`、`SOL_TLS`、`TCP_ULP`、`TLS_TX`/`TLS_RX`、`TLS_1_2_VERSION`/`TLS_1_3_VERSION`、`TLS_CIPHER_*` 常量与 `TlsCryptoInfo` 系列结构，`LinuxSock` 提供可用 `AsKtlsFd` 实现向内核注入收发密钥。
-CyamkO3K5u_SpjLlH5LqmQ # UDP 批处理与分段聚合
-RiOecgICpLeKLdv9cKjOyg 需开启 `udp` 特性。
-_Nt0QenMiWn8vaCNSLcxHg `LinuxDriver` 实现 `UdpDriver`，包含同步配置（`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`）、异步单包与批收发（`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`）及非阻塞快路径（`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`）。
-FJoNCazn87OBSewqx4QokA 单批上限为 64 个数据报，GSO 单包负载上限按协议族收敛至 IPv4 65507 字节 / 原生 IPv6 65487 字节（`gso_max_seg` 探针失败或降级后返回 1）；内核不支持 `UDP_SEGMENT` 或超限报错时自动切分或切换 `sendmmsg` 路径发送。
-zCs0DBrTw4TdqXlGd830Dg # Unix 域套接字
-c-2TdRrzpsMYfaN4SfjSxw 需开启 `uds` 特性。
-vIChHt9Emz3NNlQmHyc33w `LinuxDriver` 实现 `UdsDriver`，提供 `uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send` 与 `uds_shutdown`，支持路径与抽象命名空间套接字。
-vWvzlli9GUFAdjwtNAAC1Q # 文件操作与零拷贝发送
-DmKWJC2zAC8uHRryQxtigw 开启 `fs` 特性后导出 `LinuxFile`（`raw_fd` 与 `AsRawFd`），`LinuxDriver` 实现 `FsDriver`，提供 `direct_supported` 探测、`file_open`、`file_read_at`、`file_write_at`、`file_sync`（`SyncMode::Data` 与 `SyncMode::Barrier` 走 `IORING_FSYNC_DATASYNC`）、`file_set_len`、`file_alloc`、`file_advise`、`file_stat`、`file_close`、默认的 `file_drop`，以及 `fs_stat`、`fs_mkdir`、`fs_mkdir_all`、`fs_unlink`、`fs_rmdir`、`fs_rename`、`fs_sync_dir`、`fs_read_dir`。
-iGAQkQ4uJczoEmdexqEF0Q 同时开启 `fs` 与 `tcp` 时，`LinuxDriver` 实现 `SendFileDriver::send_file_raw`，缓存核内成对管道并通过 `splice` 异步搬运文件区间至流式套接字。
-013yGcXsuyAi5wijmgGyNw # 非 Linux 交叉构建
-Pe2eOceud2lAQWrOUIYujw 非 Linux 目标下不导出驱动、网络与文件类型，仅保留 `LinuxError` 与 `From<LinuxError> for io::Error`，保证上层工作区可在 macOS、Windows 等环境完成跨平台编译与检查。
-@README.md/ckb/ZKwoflIG4XpDVrZgeq65fg
-Gx3_Svpiz_YIVErkQGisvA [![license](https://img.shields.io/badge/license-MulanPSL--2.0-blue.svg)](https://license.coscl.org.cn/MulanPSL2)
-l8HSkgHyLRTbpYlMw5BeDg # hio_linux
-PaeU6tVR1fvpOya7yes67g پاشکۆی Linux بۆ ڕانتایمی hio، ڕاستەوخۆ لەسەر ڕووکاری ڕەسەنی ناوەکی `io_uring` جێبەجێ کراوە، بە خولێکی جێبەجێکردنی تاکناوەکی پێشکەش دەکات: پشکنینی تۆپۆلۆژی، بەئاگابهێنانەوەی تێکەڵ، سلۆتی فایلی جێگیر، TCP، TLSی ناوەکی، پێوەکردنی UDP بە کۆمەڵ و کۆکردنەوەی پارچە، سۆکێتی دۆمەینی Unix و پریمیتیڤە ئاسینکرۆنییەکانی فایل.
-oqXkQhgkO92PEZlDUTx71A داواکارییەکانی ناوەکی لە جۆری تەواوبوو پێش گەڕانەوە بەردەوام بافر و دۆخی وەسف دەگرن، لەکاتێکدا تێمە ئاساییەکانی سیستەم سەر بە هیچ بازنەیەک نین. `hio_linux` نموونەی بازنە، سلۆتی ڕۆیشتوو و حەوزی بافر لەسەر یەک ناوکی کار جێگیر دەکات، تەنها دەستکێشی بەئاگابهێنانەوەی `LinuxWake` بەسەر تێمەکاندا هاوبەش دەکات؛ بەئاگابهێنانەوە سەرەتا بە ئاڵای ئەتۆمی هۆشیاری هاوبەش ئەنجام دەدرێت، ناوکی کار لە هەمان پرۆسێس دەتوانێت ڕاستەوخۆ ڕووداوەکانی تەواوبوون لە ڕێگەی بازنەی پەیامەوە بنێرێت.
+@README.md/ckb/p3rg_l0kWAjL7Lx3tQ3GAw
+MSS8wlrxfv1X2Bj6KYvvrQ # hio_linux
+P2dZStIUXGpj0ANTTcEXiQ باکئێندی Linux بۆ ڕەنتیەمی hio، هەر لەو کاتەدا خولگەی ڕووداوی تەواوکردن-بنەمای `io_uring` و خولگەی ڕووداوی ئامادەبوون-بنەمای `epoll` پێشکەش دەکات، و بۆ خولگەی جێبەجێکردنی تاک-ناوەک دۆزینەوەی تۆپۆلۆژی، بەئاگەهێنانەوەی نێوان-تەوەرە، شوێنی فایلی جێگیر، TCP، TLSی ناوک، پڕۆسەی کۆمەڵی UDP و کۆکردنەوەی پارچەکان، سۆکێتی دۆمەینی Unix و پریمیتیڤە ئەسینکرۆنەکانی فایل دابین دەکات.
+auB-eTE3kouo8Ursv-uG6w یەک بڵاوکراوە بەپێی ژینگەی جێبەجێکردن بە شێوەی خۆکار باکئێند هەڵدەبژێرێت: ناوکی نوێ بۆ `io_uring` دەڕوات، ناوکی کۆن یان کۆنتەینەری سنووردە بۆ `epoll` پاشەکشە دەکات. هەردوو خولگە هەمان کۆمەڵەی جۆرەکانی گشتیی هاوبەش دەکەن؛ `LinuxDriver` و هەموو دەستەکان ئێنۆمی باکئێندی کاتی کۆمپایلن، چینی پرۆتۆکۆل پێویستی بە زانینی جێبەجێکردنی ڕاستەقینە نییە.
+ax5aDZIrzsvgDwQaJA9FPQ داواکارییەکانی ناوکی تەواوکردن-بنەماد هەتا پێش گەڕانەوە بەردەوام بەفر و دۆخی وەسف هەڵدەگرن، و تەوەرە ئاساییەکانی سیستەمیش سەر بە هیچ ئەڵقەیەک نین. `hio_linux` نموونەی ئەڵقە، شوێنەکانی لەڕێگادا و کۆمەڵی بەفرەکان بۆ یەک ناوەکی کار جێگیر دەکات و تەنها دەستەی بەئاگەهێنانەوەی `LinuxWake` لە نێوان تەوەرەکان هاوبەش دەکات؛ بەئاگەهێنانەوە سەرەتا بە نیشانەی ئاگاداری ئەتۆمی هاوبەش تێدەپەڕێت، و ناوەکی کار لە هەمان پرۆسەدا دەتوانێت ڕاستەوخۆ لە ڕێگەی ئەڵقەی پەیامەوە ڕووداوەکانی تەواوکردن بنێرێت.
 _80e2-l1a72VuFQgP6SQvA # تایبەتمەندییە سەرەکییەکان
+ncT2dcCj-oPVH_RLMVkgTQ گونجاندنی خۆکاری دوو باکئێند: `LinuxBackend` جیاکاری لە نێوان خۆکار، `io_uring`ی زۆرەملێ و `epoll`ی زۆرەملێ دەکات؛ دۆخی خۆکار ئەنجامی دۆزینەوە لە کاشێکی سێ-دۆخی ئاستی پرۆسەدا هەڵدەگرێت (نەزانراو، بەردەست، بەردەست نییە). کاتێک نەزانراوە، سەرەتا `io_uring_disabled` دەپشکنێت و پاشان بە ڕاستی ئەڵقە دروست دەکات؛ سەرکەوتن وەک بەردەست تۆمار دەکات، ڕەتکردنەوەی توانا وەک بەردەست نەبوون تۆمار دەکات؛ کاتێک بەردەستە، ڕاستەوخۆ ئەڵقە دروست دەکات، و ئەگەر لە کاتی کارپێکردن ناچالاک کرا، دووبارە وەک بەردەست نەبوون تۆمار دەکات؛ کاتێک بەردەست نییە، ڕاستەوخۆ بۆ `epoll` دەڕوات. کەمبوونەوەی کاتیی سەرچاوە تەنها پاشەکشە دەکات و کاش ناگۆڕێت.
+EmyqvUHPLOv5qOLfZTrRxg شکست خۆی پاشەکشە دەکات: کاتێک `io_uring_setup` `ENOSYS`، `EPERM`، `EACCES` یان `EINVAL` دەگەڕێنێتەوە، وەک بەردەست نەبوونی هەمیشەیی تۆمار دەکرێت و دەگوازرێتەوە بۆ `epoll`؛ سیستەمی `io_uring_disabled=2` نەدۆزرێتەوە. هەڵەکانی دیکەی جگە لە کەموکوڕی کاتی، وەک خۆی بەرز دەکرێنەوە و کاش ناکرێن.
+TY2RODhn2lhGU2ov_nwBBQ دەستە بۆ باکئێندێکی تر یەکسەر هەڵە دەداتەوە: سۆکێت یان فایلی خولگەی `epoll` بە درایڤەری `io_uring` بدەی، `InvalidInput` دەبەدەست دێنێت و دەستکاری وەسفکەرەکانی سەر بەو خولگە ناکات.
 8FgfaQSJFejwFYvKiTZzqw ڕووکاری ناوەکی بە سفر پێچانەوە: ئایتمی ڕیزێکی پێشکەشکردن، ئایتمی ڕیزێکی تەواوبوون و سەری بازنەی هاوبەش بەپێی ABIی ناوەکی بایت بە بایت ماپ دەکرێن، لە ڕێگەی دڵنیاییەکانی قەبارە و لادانی کاتی کۆمپایلەوە پشکنین دەکرێن، بەبێ تێپەڕبوون لە کتێبخانەی پێچانەوەی لایەنی سێیەم.
 6RAukis85qSAvCu0gQ4H7A گفتوگۆی تایبەتمەندیی بەرەبەرە: دەستپێکردنی بازنە بەپێی ئاستی پشتگیری وەشانی ناوەکی ئاڵای `EINVAL`ەکە دەگەڕێنێتەوە، دۆزینەوەی کۆدی کارەکتەر (opcode) و تۆمارکردنی وەسفکەری بازنە هەموو هەوڵ دەدەن چالاک بکرێن و لە کاتی نەبوونیان بەرەو ڕێگای گشتی دەگەڕێنەوە.
 bK8jJsDPitvCdrXfGDXEzA بەئاگابهێنانەوەی تێکەڵی بەسەرناوەکی: `LinuxWake` ئاڵای هۆشیاری، `eventfd` و وەسفکەری بازنەی ئامانج هەڵدەگرێت؛ کاتێک ناوکی ئامانج نەخەوتووە بانگەشەی سیستەم ناکات، بەسەر ناوکی کارەکاندا سەرەتا `IORING_OP_MSG_RING` بە بێ دەستکێش دەنێرێت، تێمە ئاساییەکان بەرەو `eventfd` دەگەڕێنەوە.
@@ -1507,40 +1386,41 @@ B4yXNfZS8YicJahMq9YDMg چاوەڕوانی پێشکەشکردنی تاک: پۆل�
 PypAJZJL4wqkG19mKUtuqQ گەڕانی خانەی تاک: ڕووداوی تەواوبوون لەگەڵ یەک `get_checked_mut`-دا هەمان کات تەرخانکردنی نەوە و بەدەستهێنانی خانە دەکات، تەواوبوونەکانی ڕاکراو یان گەیشتووی کۆتایی بەدوای خستە جێ دەکرێن، و دووبارە گەڕان لە خشتە ناکات.
 Os71QrobydK0txHAaOygrg هەڵوەشاندنەوەی هاوکاتی: `LinuxFile` و `LinuxSock` بە `Rc<OwnedFd>`-ی تاک هاوبەشت دەکەن، کردارەکانی لەڕێگا هەر یەک کۆپی هەیە؛ `Drop` بە ڕێگای `file_drop` / `sock_drop`-ی بنەڕەتی لە هێڵی پێکار بە شێوەی ئەمن هەڵوەشاندنەوە دەکات، و ڕۆتینی ئامراز نیدەنێت.
 mvrIp49GalqzqJE02F7XBA ڕاکێشانەوەی بەتاڵی بە مەرجی: `has_dirty_reclaim` تەنیا کاتێک لاپەڕەی ڕاکێشانەوەیی لە slab دەردەکەوێت، گۆکی ڕاکێشانەوە تۆمارکراوە، یان بۆفەری کۆکراوە سنووری پارێزراو تێپەڕاندبێت، ڕاست دەکرێتەوە؛ لوولی بەتاڵی بۆیە دەتوانێت بێسنوور ڕابگرێت بەبێ سپینکردن.
-U1bq0ZzPSMpOSyoWmhZ-Vw پارچەی تایبەتمەندیی ئۆرتۆگۆناڵ: `net`、`tcp`、`udp`、`uds`、`fs`、`ktls` هەر یەکە بە سەربەخۆی بە گەیتەوە کۆمپایل دەکرێن؛ ئامانجەکانی نا-Linux هێشتا بە ئاسایی کۆمپایل دەکرێن، تەنها `LinuxError` هەناردە دەکەن.
+EpuuZBhbKZDlKZ7RixTAaA پارچە تایبەتمەندییە ئۆرتۆگۆناڵەکان: `uring`، `poll` و `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` هەریەکە بە سەربەخۆیی لە کاتی کۆمپایل گەیت دەکرێن؛ لە ئامانجە نا-Linuxەکاندا وەک کتێبخانەی بەتاڵ کۆمپایل دەکرێن، بۆ دڵنیابوون لەوەی workspaceی سەرەوە دەتوانێت پشکنینی خاچ-پلاتفۆرم تەواو بکات.
+p0lBJiZTnhKgOjPioJvTZA دۆزینەوەی ڕەقەواڵ و ژینگە: مۆدیوڵی `tune` `topology/core_type` و `cpu_capacity` دەخوێنێتەوە بۆ جیاکردنەوەی ناوەکانی Perf/Eff (کاتێک فایل ئامادە نییە یان بەها نەزانراوە، هەموو وەک Perf دادەنرێن)، بە درێژایی زنجیرەی باوباپیرانی `cpu.max`ی cgroup v2ی ئەم پرۆسەیە (یان `cpu.cfs_quota_us` لە ژێر مۆنتی `cpu,cpuacct`ی v1) سنووری CPU دیاری دەکات، و لە پلەی پلاتفۆرمی ACPI یان دۆخی باتری دۆخی کەم-وزە دیاری دەکات؛ `profile_env` ئەنجامەکان بە `ProfileEnv` کۆدەکاتەوە. `probe_eff_cpu_li` لە هەمان دۆزینەوەدا لیستی ناوەکانی وزە-کارایی دەدات، `confine_eff_cpu` کارگەرە بلۆکەرەکان بەو کۆمەڵەیە سنووردار دەکات، `bind_local_numaerse`?
+2nobtyG9k7HHzwMMKmVQ7g پریمیتیڤە هاوبەشەکانی Linux: تۆپۆلۆژی، کاتژمێر، بزوێنەری سیگناڵ، پشکنینی کۆمەڵی ئاراستە، دروستکردنی پرۆسە، بیرگەی هاوبەش، چاودێری فایل و TLSی ناوک لە [hio_linux_sys](https://docs.rs/hio_linux_sys) بە کۆمەڵ جێبەجێ دەکرێن؛ ئەم crate تەنها بەستنی گرێبەست و هەناردەکردنەوە دەکات.
 CKU7q6XlSFSJfryah5zwWg # گەیتکردنی تایبەتمەندییەکان
-wQccnXDZZBViboqeNnsjaw | ناوی تایبەتمەندی          | کردنەوەی هاوپەیوەند                | توانای زیادکراو                                                                                                                       |
-nRB3gIKQX07vbeARUZdfdA | تایبەتمەندی بەتاڵی بنەڕەت | هیچ                                | `LinuxPlatform`、`LinuxDriver`、`LinuxWake`、`LinuxTopo`、`LinuxClock`、`LinuxError`                                                  |
-F0nxuqj_wCnF4tKis2L-6g | `net`                     | هیچ                                | خشتەی سلۆتی فایلی جێگیر و تەنک、`UnboundSock`、`LinuxSock`、`LinuxBufPool`、`LinuxManagedBuf`                                         |
-___Pv5bY7lg761FFhhIGFw | `tcp`                     | `net`                              | جێبەجێکردنی `TcpDriver`、وەرگرتنی پاکەت بە بەڕێوەبردنی بازنەی بافر (لەگەڵ پڕکردنەوەی `ENOBUFS`) و پاشەکشەی نووسینی زیرۆکۆپی `SEND_ZC` |
-uzUwxzjkyGcZ7W_UbyrjJw | `ktls`                    | هیچ (پێویستە `tcp` لەگەڵ بکرێتەوە) | دامەزراندنی کلیلەکانی `SOL_TLS` / `TCP_ULP` و `AsKtlsFd`                                                                              |
-R6mVn0LVbdAeNCZrrktAMw | `udp`                     | `net`                              | جێبەجێکردنی `UdpDriver`、ناردن و وەرگرتنی کۆمەڵی 64 پاکەت、کۆکردنەوەی پارچەی GSO/GRO و ڕێگای خێرای تەقینی بێبلۆک                      |
-AyxW4Mn-m0-SWrvFgrU2VQ | `uds`                     | `net`                              | جێبەجێکردنی `UdsDriver`、ڕێگای `AF_UNIX` و دروستکردنی پەیوەندی و ناردن-وەرگرتنی ئاسینکرۆنی سۆکێتی ئەبستراکت                           |
-SR_csUt8ZzYdTQAG-vrZ5A | `fs`                      | هیچ                                | `LinuxFile`、خوێندنەوە و نووسینی شوێن دیاریکراو لە `FsDriver`、`O_DIRECT`、`fsync`/`fdatasync`、پێشدیاریکردن و بەڕێوەبردنی ئێلچەر     |
-iTgvkPV0cul7gt9rHMXo9g کاتێک `fs` و `tcp` پێکەوە چالاک دەکرێن، `LinuxDriver` زیادەڕەو `SendFileDriver` جێبەجێ دەکات، بە یارمەتی حەوزی بۆری لە ڕێگەی `splice` گواستنەوەی زیرۆکۆپی لە فایل بۆ سۆکێت تەواو دەکات.
+7gDZiQCyRWYDxh-h3brA1Q | ناوی تایبەتمەندی   | کردنەوەی لەگەڵدا              | توانای نوێ                                                                                       |
+t33nA1aa_kBV5ZyjY6k0LQ | تایبەتمەندی بنەڕەت | `uring`، `poll`       | دوو باکئێند هەڵبژێردراوە                                                                                   |
+MudeCgPasNVKQqn8D1z1Og | `uring`  | هیچ                    | خولگەی تەواوکردن-بنەمای `io_uring`، کۆدی کارپێکردنی ئەڵقەی ڕەسەن `op_code`                                                  |
+S09C9n21LpwG1afaaKF4kQ | `poll`   | `hio_epoll`           | خولگەی ئامادەبوون-بنەمای `epoll`                                                                             |
+JosdhdwymQkjUtZKcwm6gA | `net`    | هیچ                    | `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf`ی هاوبەشی دوو باکئێند؛ خشتەی شوێنی فایلی جێگیری `io_uring` |
+N8iqKQAmAGoNVNxISAmnYg | `tcp`    | `net`                 | `TcpDriver`؛ وەرگرتنی پاکەت بە ئەڵقەی بەفر لە `io_uring` (لەگەڵ پڕکردنەوەی `ENOBUFS`) و `SEND_ZC`، ناردن و وەرگرتن بە درایڤەری ئامادەبوون لە `epoll`   |
+9Z1AQvlNwZ5FaFfUD3sNGg | `ktls`   | هیچ                    | دامەزراندنی کلیل لە `SOL_TLS` / `TCP_ULP`؛ کاتێک `tcp` لەگەڵدا کراوەتەوە، `LinuxSock` `AsKtlsFd` جێبەجێ دەکات                      |
+NhXv6Z41VdCeUTIP9NEGQw | `udp`    | `net`                 | `UdpDriver`، ناردن و وەرگرتنی کۆمەڵی 64 پاکەت و ڕێڕەوی خێرای تەقینەوەی نا-بلۆک؛ `io_uring` هەروەها کۆکردنەوەی پارچەی GSO/GRO هەیە                   |
+XnbLT2T2J3QLtYVKq9Vd-w | `uds`    | `net`                 | جێبەجێکردنی `UdsDriver`، دروستکردنی پەیوەندی و ناردن و وەرگرتنی ئەسینکرۆنی سۆکێتی ڕێچکە و ئەبستراکتی `AF_UNIX`                                       |
+NBFzVJ8XRlPv9RInkfuqaQ | `fs`     | هیچ                    | `LinuxFile`، خوێندنەوە و نووسینی خاڵی `FsDriver`، `O_DIRECT`، `fsync`/`fdatasync`، پێش-تەرخانکردن و بەڕێوەبردنی ئاراستە            |
+HcgXi5pJREam-db7BxJXTw | `signal` | هیچ                    | `SignalDriver`، `LinuxSignal`؛ شوێنی وەسفکەری بەئاگەهێنانەوە و پڕۆسێسەری `sigaction` بە هاوبەشی بۆ هەردوو باکئێند                   |
+Vc3OiWMLK7GMzW48KMyF5w | `shm`    | هیچ                    | `ShmDriver` و `LinuxShm`                                                                      |
+pnhGH4UiRYNW4RrE2GoC3w | `proc`   | هیچ                    | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                  |
+hlr_x5XMLiR_QprRz_KDIQ | `tty`    | هیچ                    | `TtyDriver` و `LinuxRawGuard`                                                                 |
+gFQM_j1Kw0wPAHdO4yW8vQ | `watch`  | هیچ                    | `WatchDriver`، چاودێری ئاراستە، چاوەڕوانی دەرچوونی پرۆسە و چاوەڕوانی وەسفکەری ڕەسەن                                           |
+g5IirTQs97F-IqtVKaIwXw لانیکەم پێویستە بە یەکێک لە `uring` یان `poll`، ئەگەر نا ئامانجی Linux کۆمپایل شکست دەهێنێت. کاتێک `fs` و `tcp` پێکەوە کرانەوە، `LinuxDriver` زیادەڕەو `SendFileDriver` جێبەجێ دەکات: `io_uring` بە کۆمەڵی بۆری `splice` دەڕوات، `epoll` بە `sendfile` دەڕوات.
 FUjSdWX5QRplGnSFU0CTbw # ڕێکخستنی فایلەکان
+PtHN5yeXnzPCBADloxla4g ئەم crate تەنها هەڵبژاردنی باکئێند و چینی دەستە گەڕۆکەکان دەهێڵێتەوە، جێبەجێکردنی هەردوو خولگەی ڕووداو لە crateی باکئێندی خۆیاندا جێگیرە.
 CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: ڕێکخستنی مۆدیول، گەیتکردنی تایبەتمەندی و هەناردەکانی گشتیی ڕەگی crate.
-bNZA_rigAyTcG-e4KKMf8A `src/error.rs`: `LinuxError` و گۆڕین بۆ `io::Error`.
-GlPy0ZvnP4cL0aBk98g0Ig `src/topo.rs`: شیکاری تۆپۆلۆژیی `LinuxTopo` (پابەند بە quotaی cgroup/cpuset) و `LinuxClock`.
-3CRguCfrc7mLol4zjIvj0g `src/uring/abi.rs`: پێکهاتەکانی ناوەکیی `io_uring`، نەگۆڕەکان، `op_code` و پێچانەوەی بانگەشەی سیستەم.
-9f8giYXsuHlMHqeL3ofRKA `src/uring/ring.rs`: ماپکردنی بیرەوەریی بازنە، پێشخستنی کرۆسۆری پێشکەشکردن و تەواوبوون.
-HGlN2fOH_Htsxa5SbEj-DA `src/uring/mod.rs`: جێبەجێکردنی خولی ڕووداوی `LinuxPlatform` و `LinuxDriver`.
-pLYCdNxyNIEnbh4o8VKcRw `src/wake.rs`: جێبەجێکردنی `LinuxWake` لە ڕێگەی ئاڵای ئەتۆمی هۆشیاری، `eventfd` و بەئاگابهێنانەوەی بازنەی پەیام.
-jm5LsiBJaX5_EpPKyQbTwQ `src/cancel.rs`: `UringOp`، `OpFuture`، ماشینی دۆخی هەڵوەشاندنەوە و کۆکردنەوە و پریمیتیڤەکانی کاتەبەسەرچوو.
-V9CQqkHfly4zuh5AC2S0kg `src/net.rs`: سلۆتی فایلی جێگیر و تەنک، `LinuxSock`، `UnboundSock`، `LinuxBufPool` و `NetDriver`.
-sR3NXdXHrTp_2pfuHmpjJQ `src/bufring.rs`: بازنەی بافری تۆمارکراوی ناوەکی `PbufRing` و کۆکردنەوەی سلۆتەکان.
-6Vyx7bNhz9eHDw1CDhLWHA `src/tcp.rs`: `TcpDriver`، ناردن و وەرگرتنی ڤێکتۆری و دروستکردنی پەیوەندی بە `MSG_FASTOPEN`.
-P0LchWEpOkbcFh0Cu5q_gA `src/tcp_zc.rs`: وەرگرتنی پاکەتی بەڕێوەبردراو، خۆچاککردنی بازنەی بافر لە `ENOBUFS` و ناردنی زیرۆکۆپی `SEND_ZC`.
-YjO9G2Sfiy4-XBDAoP9pZA `src/ktls.rs`: پێکهاتەی کلیلی `SOL_TLS` و `install_ktls_key`.
-2xJs2PIliYHuRmCBmh2Zrg `src/udp.rs`: `UdpDriver`، کۆدکردن و کۆدکردنەوەی پەیامی کۆنترۆڵی GSO/GRO و پاشەکشەی خۆکار لە ناوەکییە نەدەستکەوتووەکان.
-8-i8K22Evxuw4gj1Wk-qLA `src/uds.rs`: `UdsDriver` و کۆکردنەوەی وەسفکەری وەرگرتنی پەیوەندیی هەتیوان.
-zaFeGTLEvhYhAG-S7nu5Zg `src/fs.rs`: `LinuxFile` و کۆمەڵەی تەواوی پریمیتیڤە ئاسینکرۆنییەکانی فایل، ئێلچەر و هاوکاتکردن لە `FsDriver`.
-cnBn7N7RIznL_pID4YU1bA `src/splice.rs`: بەڕێوەبردنی حەوزی بۆری و `SendFileDriver`.
+pnt_jxd8ieMpti-C5EMbmw `src/tune.rs`: جۆری ناوەکانی P/E و لیستی ناوەکانی وزە-کارایی، کۆتا CPUی cgroup، دۆخی کەم-وزە و دۆزینەوەی بەستنی ناوخۆیی NUMA.
+XZPVQiQjCLaYN5xwQ7Ea7g `src/select/mod.rs`: هەڵبژاردنی `LinuxBackend`، دۆزینەوەی یەکجاری، گواستنەوەی گرێبەستی `LinuxDriver` / `LinuxWake` / `LinuxPlatform` و ئێنۆمەکانی دەستە.
+sneiGNqOem5p7HaWENBVnA `src/select/net.rs`: `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf`ی هاوبەشی دوو باکئێند، و دامەزراندنی `AsKtlsFd`ی `LinuxSock` بەپێی کلیل.
+DVYRuSdUure3UvFT2vicTQ `src/select/tcp.rs`، `udp.rs`، `uds.rs`، `fs.rs`، `ext.rs`، `mount.rs`: گواستنەوەی گرێبەستەکانی هەر درایڤ بەپێی باکئێندی ئێستا بۆ `io_uring` یان `epoll`.
+7X_234gcpM9jw0oKVQ1vwA تۆپۆلۆژی، کاتژمێر، بزوێنەری سیگناڵ، پشکنینی کۆمەڵی ئاراستە، دروستکردنی پرۆسە، بیرگەی هاوبەش، چاودێری فایل و TLSی ناوک لەلایەن hio_linux_sys جێبەجێ دەکرێن؛ ڕەگی crate تەنها `LinuxTopo`، `LinuxClock`، `mono_now_ns`، `LinuxSignal`، `LinuxShm`، `LinuxDirWatch` و ڕووکاری kTLS هەناردە دەکاتەوە.
+z1JlMJh7-ZX_ETBmCogYYQ جێبەجێکردنی تەواوکردن-بنەمای `io_uring` (ABIی ناوک، ئەڵقە، هەڵوەشاندنەوە، بەئاگەهێنانەوە، سۆکێت، ئەڵقەی بەفر و پریمیتیڤەکانی فایل) لە [hio_uring](https://docs.rs/hio_uring) دایە.
+0_CK6V4x1LxL7GRG2Rjkig جێبەجێکردنی ئامادەبوون-بنەمای `epoll` لە [hio_epoll](https://docs.rs/hio_epoll) دایە.
 Bh3Hb_oyyo7uTl5XqmHCaQ `examples/wake_cancel.rs`: نمایشی بەئاگابهێنانەوەی بەسەر تێمەکان، کرداری بەتاڵی ئاسینکرۆنی و گەڕاندنەوەی بافری کاتەبەسەرچوو.
 BXoO_HU2cZBOVow1rNM8zA # بەکارهێنان و ڕووکارەکان
 whviNrqgbW67eApxLOUNCw نموونەی تەواو و کارپێکراوی خوارەوە هاوتای `examples/wake_cancel.rs`ە:
 tcViWnnpe7GAcwOmm6dJ8g ```rust
-i1g1tapaDch-AVZGuPuCYA //! Hybrid wake, async no-op and buffer-returning timeout on one Linux loop.
+lMgQhs2GNiX0G2zXCoYANQ //! بەئاگەهێنانەوەی تێکەڵ، کرداری بەتاڵی ئەسینکرۆن و گەڕاندنەوەی بەفری کات-بەسەرچوو لەسەر یەک خولگەی ڕووداوی Linux.
 _SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
 5WbfNdY7Q6eQd1VeaaVV5g use std::io;
 _SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
@@ -1552,26 +1432,27 @@ vdQcJwngJWpCyWX7Exj70Q pin::pin,
 AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
 HNxYrR34OaywW5ulVv7d2g thread,
 BxWm2z2W00EKLWbtHXRo0w time::Duration,
-mhB3Tj6VkoU_p_2QzwGAww use hio_linux::LinuxPlatform;
-BZakfs8YJM5WGjH0s9K-YQ use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
-JXUjsyW-o7wSBaxwfvmUGg /// Runs the demonstration.
+yLl8HCig2GSu5fUZxLb36g use hio_linux::{LinuxBackend, LinuxDriver};
+wivsX0nuVgv5rc5emMyQPQ use hio_trait::{DriverCfg, IoDriver, RemoteWake};
+X4ZAvCLZlEhW5osRPb5V8Q /// نمایشی کارپێکردن.
 jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
-GYkMTBikDoBlahOW_qx-DA let (driver, wake) = LinuxPlatform::new_driver(&DriverCfg::new())?;
-qwZapjR2A7ubCEXflJAFSQ // A plain operating-system thread owns no ring, so it raises the counter.
+YbWuk7jYPJe7PZi4Dj61GA // کرداری بەتاڵی ڕەسەن و شوێنی کات-بەسەرچوو تەنها لە باکئێندی تەواوکردن-بنەمادا هەن.
+3q6O5YBllLwea-KVBhBW0Q let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
+EAQr8SHloeT1mbysP2z2lg // تەوەرە ئاساییەکانی سیستەم ئەڵقە هەڵناگرن، بۆیە تەنها دەتوانن ژمێرەی ڕووداو بەرز بکەنەوە.
 zn-HRiS1Fz6yVU-CS27UzA let sender = thread::spawn(move || {
 ulciry--2sb5BXIcWFBNEA thread::sleep(Duration::from_millis(1));
 ll5pXd0zvVvXtAj7vROttg wake.wake()
 DG_y1wB4dwvsPcXG2YS_OA driver.submit_wait(None)?;
 Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
 sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
-oRd52N2w5GKmnwpy8bnT1A // The async no-op resolves through the same loop.
+Q1UuUksPWrfk6VewmyVfMQ // کرداری بەتاڵی ئەسینکرۆن لە ڕێگەی هەمان خولگەوە تەواو دەبێت.
 N7BmcGIy8MSubGN2v0Bcmg let mut nop = pin!(driver.nop());
 BJx_PDIHhT35WYV1u_-KnQ loop {
 bUURt5eLCyJEKlvYVblCcg if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
 yOGzzDZHpvVLTpHJgaLjhA res?;
 RD4wEnhGzN0pEaRLziPG7w break;
 ORlHt4lVHud_QZz-kEcHSw driver.submit_wait(Some(Duration::from_millis(5)))?;
-Y7XSoBlyQYy5bYMdmdNQlg // The timeout keeps the buffer alive and hands it back on expiry.
+gAHGqc2KrmwMLXi0Q9RuKQ // کات-بەسەرچوو بەفرەکە زیندوو دەهێڵێتەوە، و دوای تەواوبوونی وەک خۆی دەگەڕێنرێتەوە.
 taT5A4b1t02EvicaU9lCVA let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
 ctQz4zFGilihgFY7TP08hQ let (res, buf) = loop {
 Jb-KbfxCI86RqHuPt5rJwQ if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
@@ -1586,10 +1467,16 @@ ykt-V6wdMSGOOcxGhLAluA imp::run()
 gpWUs_cxAIw0bJFHHWzsTg #[cfg(not(target_os = "linux"))]
 mFV-txaKzEVyiU5RRFq05Q fn main() {}
 j9puHgaNvpb1sY_XsgqlVw ```
+DX4dMg1Muv_-8SRXa7Q3Zw # هەڵبژاردنی باکئێند
+doWL0GVYXn24QEFgK_8vUw `LinuxBackend::Auto` بە شێوەی بنەڕەت خۆکار دەدۆزێتەوە: گۆڕاوی ژینگەی `HIO_LINUX_BACKEND` پێشینەی هەیە، پاشان `/proc/sys/kernel/io_uring_disabled` دەخوێنێتەوە، و لە کۆتاییدا بە یەک `io_uring_setup`ی ڕاستەقینە پشتڕاست دەکاتەوە؛ ئەڵقەیەک کە بە سەرکەوتوویی دروست دەکرێت ڕاستەوخۆ بەکار دەهێنرێت و ئەڵقەی دۆزینەوەی زیادە دروست ناکرێت.
+VBXjocAYUWJrkLD15LIrag `HIO_LINUX_BACKEND` `auto`، `uring`، `io_uring`، `epoll` و `poll` وەردەگرێت، بەهاکانی دیکە `InvalidInput` دەگەڕێننەوە.
+qX2ErBEneLvHF7NBMnrMAA `LinuxDriver::with_backend` دەتوانێت بە ڕوونی باکئێند زۆرەملێ بکات؛ داواکاری باکئێندێک کە کۆمپایل نەکراوە `Unsupported` دەگەڕێنێتەوە.
+TIrxfPDqq4te8PxJ1iAouQ `LinuxDriver::backend` `IoUring` یان `Epoll`ی بەکارهێنراوی ڕاستەقینە دەگەڕێنێتەوە.
+tfbTkTg9J47H2JWOKTgUGw `LinuxPlatform::new_driver` هاوتای `LinuxDriver::new`ە و دۆخی خۆکار بەکار دەهێنێت.
 eCvQLXhwXKr__t3bMVG_ng # درایڤی بنەڕەتی و بەئاگابهێنانەوەی بەسەرناوەکی
 SVxp5fNEkU6mJV9kOG67Ag `LinuxPlatform` `Platform` جێبەجێ دەکات، لە ڕێگەی `new_driver`ەوە `Rc<LinuxDriver>`ی بەستراو بە تێمی ئێستا و `LinuxWake`ی گواستراو بەسەر تێمەکان دروست دەکات.
-KDSYF_qijb_olpQf3mXVCg `LinuxDriver` `IoDriver`-ی جێبەجێ دەکات (`submit_wait`، `flush_submit`، `reclaim_idle`، `has_dirty_reclaim`، `local_wake`)، و `nop`، `timeout_with_buf`، `submit_nop`، `submit_poll_in`، `take_slot_res` و ڕێگایەکانی چاودێری بارۆکە پەیدا دەکات (`setup_flag`، `feat_flag`، `supports_op`، `ring_registered`، `no_iowait`، `live_slot_cnt`، `live_page_cnt`، `msg_wake_cnt`، `event_wake_cnt`).
-usfckjk1yHTfjtEPIH3vCg `LinuxWake` `RemoteWake` جێبەجێ دەکات، `wake` بۆ تێمە ئاساییەکان بەکاردێت، `wake_from_core` کاتێک تێمی بانگکەر درایڤ هەڵدەگرێت سەرەتا ڕاستەوخۆ بە بازنەی پەیام دەنێرێت.
+9F271my7f7GUwQ1K3dE1qg `LinuxDriver` `IoDriver` جێبەجێ دەکات (`submit_wait`، `flush_submit`، `reclaim_idle`، `has_dirty_reclaim`، `local_wake`)، و `nop`، `timeout_with_buf`، `submit_nop`، `submit_poll_in`، `take_slot_res` و هەروەها شێوازەکانی چاودێری دۆخ پێشکەش دەکات (`setup_flag`، `feat_flag`، `supports_op`، `ring_registered`، `no_iowait`، `live_slot_cnt`، `live_page_cnt`، `msg_wake_cnt`، `event_wake_cnt`). باکئێندی `epoll` هیچ شوێنی ئەڵقەی ڕەسەنی نییە، ئەم شێوازانەی چاودێری سفر یان `false` دەگەڕێننەوە، و شێوازەکانی ناردن `Unsupported` دەگەڕێننەوە.
+NudBv0UMzBxPb6OjCf_0Jg `LinuxWake` `RemoteWake` جێبەجێ دەکات، `wake` بۆ تەوەرە ئاساییەکانە، `wake_from_core` کاتێک تەوەرەی بانگکەر درایڤەکە هەڵدەگرێت و هەردوو لاوە `io_uring`ن سەرەتا بە ناردنی ڕاستەوخۆ بە ئەڵقەی پەیام دەڕوات، ئەگەر نا بۆ `eventfd` پاشەکشە دەکات.
 jPLSLdUykLnY1ztVdrTDeQ `op_code` نەگۆڕەکانی کۆدی کرداری `io_uring` کە لە پشکنینی ناوخۆیی بەکاردێن ئاشکرا دەکات.
 sYemvqdwzAgWzePgDGGQBQ # پشکنینی تۆپۆلۆژی و کاتژمێر
 51EggPnvbd1FFu425PparA `LinuxTopo` `Topology` جێبەجێ دەکات، CPUی سیستەم، گرهەکانی NUMA، گرووپەکانی hyper-threading و سنوورەکانی cpuset/cgroup دەخوێنێتەوە و بەستنەوەی ناوکی بەردەست دەکات.
@@ -1597,10 +1484,10 @@ H88JT86MFJTwkDsO8PkCnw `LinuxClock` `Clock` جێبەجێ دەکات، `mono_now_
 fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` ئەوە دەنیشان دەدات کە بنیاتنانی ئێستا ئاراستەی پلاتفۆرمی Linuxە یان نا.
 B23dLe2rwTAQ_BRPTcWqRw # سۆکێتی گشتی و خشتەی فایلی جێگیر
 JkdR1qMzPo2XEWRFBUl_eg پێویستە تایبەتمەندی `net` چالاک بکرێت.
-SL2k1o_I8GpYaZI9iuSM3g `UnboundSock` وەسفکەری سۆکێتی بنەڕەتی کە بەستراو نییە بە بازنەیەکی دیاریکراوی `io_uring`ەوە دەپێچێتەوە (`AsRawFd` و `AsFd` جێبەجێ دەکات، `domain` / `sock_type` بنەماڵەی پرۆتۆکۆل و جۆر دەبینن)، دەتوانرێت بە `sock_adopt` بگوازرێتەوە بۆ ناوکی ئامانج.
-HmwHaMxXVYsUevzQ3isL7g `LinuxSock` ئیندێکسی سلۆتی فایلی جێگیری ئارەزوومەندانە هەڵواساوە (`fixed_idx`、`raw_fd`、`detach_fd`、`domain`、`sock_type`)، لەگەڵ لەناوبردنی خاوەندارێتی بە خۆکاری سلۆتەکە دەسڕێتەوە و وەسفکەرەکە دەدەخوات.
-Na4eNUcOsEpLlwOXsP_gKQ `LinuxBufPool` و `LinuxManagedBuf` بافری وەرگرتن بە بەڕێوەبردنی ئارێنای بنکە لەسەر لاپەڕە پێشکەش دەکەن؛ تۆمارکردنی بازنەی بافری ناوەکی پشتگیری دەکەن (`pbuf_active`、`enobuf_cnt`、`alloc`、`live_buf_cnt`、`live_arena_cnt`、`mapped_byte_cnt`、`buf_cap`、`buf_len`).
-mBRL-5cFs9cHHaSF_i3Kow `LinuxDriver` `NetDriver`-ی جێبەجێ دەکات (`sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new`، `sock_close`، `sock_drop`-ی بنەڕەتی)، و ڕووکاری چاودێری خشتەی فایلی جێگیر و پۆلێنگ پەیدا دەکات (`fixed_fd_cap`، `fixed_fd_live_cnt`، `fixed_fd_active`، `submit_poll_sock`).
+-lXhW9hB_I4FTHP1ZqGEdw `UnboundSock` وەسفکەری سۆکێتی بنەڕەتی دەپێچێتەوە کە هێشتا بەستراوەتەوە بە خولگەیەکی ڕووداوی دیاریکراو نییە (`AsRawFd` و `AsFd` جێبەجێ دەکات، `domain` / `sock_type` خێزانی پرۆتۆکۆل و جۆر دەبینن)، و لە ڕێگەی `sock_adopt`ەوە دەتوانرێت بگوازرێتەوە بۆ ناوەکی ئامانج.
+LWR_n2fNVcEUcrnrojTS0g `LinuxSock` لە واریەنتی `io_uring` یان `epoll` پێکهاتووە، `raw_fd`، `domain`، `sock_type` و `detach_fd` پێشکەش دەکات؛ واریەنتی `io_uring` هەروەها ئیندێکسی شوێنی فایلی جێگیری `fixed_idx`ی هەیە، لەگەڵ لەناوبردنی خاوەندارێتی بە شێوەی خۆکار شوێنەکە لادەبرێت و وەسفکەرەکە دادەخرێت.
+mEvU-yucNZs8GLfPc6LqCQ `LinuxBufPool` و `LinuxManagedBuf` بەفری وەرگرتن بە بەڕێوەبردنی ئارێنای لاپەڕە پێشکەش دەکەن، چاودێری `buf_cap`، `buf_len`، `live_buf_cnt`، `live_arena_cnt`، `mapped_byte_cnt` دەکەن؛ واریەنتی `io_uring` هەروەها `pbuf_active`، `enobuf_cnt` و `alloc`ی ڕاستەوخۆی هەیە، واریەنتی `epoll` بەپێی ئاماژەی بایتی ناوک بەپێی پێویست بەکرێ دەگرێت.
+v-hFaKPOQk5WWoSIqWD83Q هەردوو باکئێندی `LinuxDriver` `NetDriver` جێبەجێ دەکەن (`sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new`، `sock_close`، `sock_drop`ی بنەڕەت)؛ چاودێری خشتەی فایلی جێگیر (`fixed_fd_cap`، `fixed_fd_live_cnt`، `fixed_fd_active`) لە ژێر `epoll` سفر دەگەڕێنێتەوە.
 5MDTDukohSclTAaJFoZ9vA # گواستنەوەی TCP و شێفرکردنی ناوەکی
 S4ASZ5cNcbGtd4X4-3Difw دوای چالاککردنی تایبەتمەندی `tcp`، `LinuxDriver` `TcpDriver` جێبەجێ دەکات، کە دەگرێتەوە `tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with` (پشتگیری لە دروستکردنی پەیوەندی بە TFO دەکات)、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec` و `tcp_shutdown`.
 3cEBK-ewKUlUH97tZC4I_Q کاتێک `tcp` و `ktls` پێکەوە چالاک دەکرێن، `install_ktls_key`、`SOL_TLS`、`TCP_ULP`、`TLS_TX`/`TLS_RX`、`TLS_1_2_VERSION`/`TLS_1_3_VERSION`、نەگۆڕەکانی `TLS_CIPHER_*` و زنجیرە پێکهاتەکانی `TlsCryptoInfo` هەناردە دەکرێن، `LinuxSock` جێبەجێکردنی بەردەست `AsKtlsFd` دابین دەکات بۆ ئەوەی کلیلەکانی ناردن و وەرگرتن بە ناوەکی بدرێت.
@@ -1612,10 +1499,12 @@ zCs0DBrTw4TdqXlGd830Dg # سۆکێتی دۆمەینی Unix
 c-2TdRrzpsMYfaN4SfjSxw پێویستە تایبەتمەندی `uds` چالاک بکرێت.
 vIChHt9Emz3NNlQmHyc33w `LinuxDriver` `UdsDriver` جێبەجێ دەکات، `uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send` و `uds_shutdown` پێشکەش دەکات، پشتگیری سۆکێتی ڕێگا و بۆشایی ناوی ئەبستراکت دەکات.
 vWvzlli9GUFAdjwtNAAC1Q # کارکردن لەگەڵ فایل و ناردنی زیرۆکۆپی
-DmKWJC2zAC8uHRryQxtigw دوای چالاککردنی تایبەتمەندی `fs`، `LinuxFile` (`raw_fd` و `AsRawFd`) دەر دەکرێت، `LinuxDriver` `FsDriver`-ی جێبەجێ دەکات و `direct_supported`-ی شەناکتنەوە، `file_open`، `file_read_at`، `file_write_at`، `file_sync` (`SyncMode::Data` و `SyncMode::Barrier` دەڕۆن بۆ `IORING_FSYNC_DATASYNC`)، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، `file_drop`-ی بنەڕەتی، و هەروەها `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir` پەیدا دەکات.
-iGAQkQ4uJczoEmdexqEF0Q کاتێک `fs` و `tcp` پێکەوە چالاک دەکرێن، `LinuxDriver` `SendFileDriver::send_file_raw` جێبەجێ دەکات، جووتە بۆرییەکانی ناو ناوکی کار پاشەکەوت دەکات و لە ڕێگەی `splice`ەوە بە شێوەی ئاسینکرۆنی بەشی فایل دەگوازێتەوە بۆ سۆکێتی تەوژم.
+Aq3IRGk_muZWpfryUtjlJA دوای کردنەوەی تایبەتمەندی `fs`، `LinuxFile` هەناردە دەکرێت (`raw_fd` و `AsRawFd`)، `LinuxDriver` `FsDriver` جێبەجێ دەکات، `Cap::direct_io` ڕاستە، `file_open`، `file_read_at`، `file_write_at`، `file_sync` (لە ژێر `io_uring` `SyncMode::Data` و `SyncMode::Barrier` بە `IORING_FSYNC_DATASYNC` دەڕۆن، لە ژێر `epoll` بەرانبەر بە `fdatasync`، `SyncMode::Full` بە `fsync` دەڕوات)، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، `file_drop`ی بنەڕەت، و هەروەها `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+f2cv3Vy5hrkA_HmCTN9F9g کاتێک `fs` و `tcp` پێکەوە کرانەوە، `LinuxDriver` `SendFileDriver::send_file_raw` جێبەجێ دەکات: `io_uring` جووتە بۆریی ناوەکی کاش دەکات و لە ڕێگەی `splice`ەوە بە شێوەی ئەسینکرۆن ناوچەی فایل دەگوازێتەوە بۆ سۆکێتی تێکەڵاو، `epoll` بە `sendfile(2)` هەمان ناردنی سفر-کۆپی تەواو دەکات.
+-26gxlD8ujQbHTWkIvrQ9A `io_uring` پشتگیری بەفری جێگیر دەکات: `register_buf_li` بە لیستی `IoSliceRaw` `IORING_REGISTER_BUFFERS` تۆمار دەکات، `file_read_fixed_at` و `file_write_fixed_at` بەپێی ئیندێکسی شوێن بە `READ_FIXED` / `WRITE_FIXED` دەڕۆن، کە تێچووی قوفڵکردنی لاپەڕە لە هەر گواستنەوەیەکدا لادەبەن؛ `unregister_buf_li` تۆمارەکە لادەبرێت، و لە کاتی لەناوبردنی درایڤیش پێش داخستنی ئەڵقە بە شێوەی خۆکار لادەبرێت.
+oLa_oCtFARIrOPBhbeWldQ `register_buf_li` شێوازێکی `unsafe`ە: لە ماوەی تۆمارکردندا ناونیشان و درێژی بەفرەکە دەبێت بەردەست و دروست بمێنێتەوە، نابێت ئازاد بکرێت یان دووبارە تەرخان بکرێت. باکئێندی `epoll` خشتەی بەفری جێگیری نییە، تۆمارکردن `Unsupported` دەگەڕێنێتەوە، و لادانی تۆمارکردن کردارێکی بەتاڵە.
 013yGcXsuyAi5wijmgGyNw # بنیاتنانی خاچی بۆ نا-Linux
-Pe2eOceud2lAQWrOUIYujw لە ئامانجەکانی نا-Linux هیچ درایڤ، تۆڕ و جۆری فایل هەناردە ناکرێن، تەنها `LinuxError` و `From<LinuxError> for io::Error` دەهێڵرێنەوە، بۆ دڵنیابوون لەوەی کارگەی بەرەوژوور دەتوانێت لە ژینگەکانی وەک macOS، Windows و هتد کۆمپایلکردن و پشکنینی بەسەرپلاتفۆرم تەواو بکات.
+MKRVTUv9kpyStHkBj7ckiQ لە ئامانجە نا-Linuxەکاندا جۆرەکانی درایڤ، تۆڕ و فایل هەناردە ناکرێن، جەستەی crate بەتاڵە، بۆ دڵنیابوون لەوەی workspaceی سەرەوە دەتوانێت لە ژینگەکانی وەک macOS و Windows کۆمپایلی و پشکنینی خاچ-پلاتفۆرم تەواو بکات.
 @README.md/cs/p3rg_l0kWAjL7Lx3tQ3GAw
 MSS8wlrxfv1X2Bj6KYvvrQ # hio_linux
 P2dZStIUXGpj0ANTTcEXiQ Linux backend hio runtime poskytuje jak `io_uring` kompletační událostní smyčku, tak `epoll` událostní smyčku podle připravenosti; jednonukleové výkonné smyčce nabízí detekci topologie, probuzení napříč vlákny, pevné souborové sloty, TCP, jaderný TLS, UDP sbalování a agregaci segmentů, Unix doménové sockety a asynchronní souborové prvoznaky.
@@ -11480,140 +11369,3 @@ f2cv3Vy5hrkA_HmCTN9F9g 同時開啟 `fs` 與 `tcp` 時，`LinuxDriver` 實作 `S
 oLa_oCtFARIrOPBhbeWldQ `register_buf_li` 是 `unsafe` 方法：註冊期間緩衝區位址與長度必須保持有效，不能被釋放或重新分配。`epoll` 後端沒有固定緩衝表，註冊回傳 `Unsupported`，註銷為空操作。
 013yGcXsuyAi5wijmgGyNw # 非 Linux 交叉組建
 MKRVTUv9kpyStHkBj7ckiQ 非 Linux 目標下不匯出驅動、網路與檔案型別，crate 主體為空，確保上層工作區可在 macOS、Windows 等環境完成跨平台編譯與檢查。
-@README.md/ckb/p3rg_l0kWAjL7Lx3tQ3GAw
-MSS8wlrxfv1X2Bj6KYvvrQ # hio_linux
-P2dZStIUXGpj0ANTTcEXiQ باکئێندی Linux بۆ ڕەنتیەمی hio، هەر لەو کاتەدا خولگەی ڕووداوی تەواوکردن-بنەمای `io_uring` و خولگەی ڕووداوی ئامادەبوون-بنەمای `epoll` پێشکەش دەکات، و بۆ خولگەی جێبەجێکردنی تاک-ناوەک دۆزینەوەی تۆپۆلۆژی، بەئاگەهێنانەوەی نێوان-تەوەرە، شوێنی فایلی جێگیر، TCP، TLSی ناوک، پڕۆسەی کۆمەڵی UDP و کۆکردنەوەی پارچەکان، سۆکێتی دۆمەینی Unix و پریمیتیڤە ئەسینکرۆنەکانی فایل دابین دەکات.
-auB-eTE3kouo8Ursv-uG6w یەک بڵاوکراوە بەپێی ژینگەی جێبەجێکردن بە شێوەی خۆکار باکئێند هەڵدەبژێرێت: ناوکی نوێ بۆ `io_uring` دەڕوات، ناوکی کۆن یان کۆنتەینەری سنووردە بۆ `epoll` پاشەکشە دەکات. هەردوو خولگە هەمان کۆمەڵەی جۆرەکانی گشتیی هاوبەش دەکەن؛ `LinuxDriver` و هەموو دەستەکان ئێنۆمی باکئێندی کاتی کۆمپایلن، چینی پرۆتۆکۆل پێویستی بە زانینی جێبەجێکردنی ڕاستەقینە نییە.
-ax5aDZIrzsvgDwQaJA9FPQ داواکارییەکانی ناوکی تەواوکردن-بنەماد هەتا پێش گەڕانەوە بەردەوام بەفر و دۆخی وەسف هەڵدەگرن، و تەوەرە ئاساییەکانی سیستەمیش سەر بە هیچ ئەڵقەیەک نین. `hio_linux` نموونەی ئەڵقە، شوێنەکانی لەڕێگادا و کۆمەڵی بەفرەکان بۆ یەک ناوەکی کار جێگیر دەکات و تەنها دەستەی بەئاگەهێنانەوەی `LinuxWake` لە نێوان تەوەرەکان هاوبەش دەکات؛ بەئاگەهێنانەوە سەرەتا بە نیشانەی ئاگاداری ئەتۆمی هاوبەش تێدەپەڕێت، و ناوەکی کار لە هەمان پرۆسەدا دەتوانێت ڕاستەوخۆ لە ڕێگەی ئەڵقەی پەیامەوە ڕووداوەکانی تەواوکردن بنێرێت.
-_80e2-l1a72VuFQgP6SQvA # تایبەتمەندییە سەرەکییەکان
-ncT2dcCj-oPVH_RLMVkgTQ گونجاندنی خۆکاری دوو باکئێند: `LinuxBackend` جیاکاری لە نێوان خۆکار، `io_uring`ی زۆرەملێ و `epoll`ی زۆرەملێ دەکات؛ دۆخی خۆکار ئەنجامی دۆزینەوە لە کاشێکی سێ-دۆخی ئاستی پرۆسەدا هەڵدەگرێت (نەزانراو، بەردەست، بەردەست نییە). کاتێک نەزانراوە، سەرەتا `io_uring_disabled` دەپشکنێت و پاشان بە ڕاستی ئەڵقە دروست دەکات؛ سەرکەوتن وەک بەردەست تۆمار دەکات، ڕەتکردنەوەی توانا وەک بەردەست نەبوون تۆمار دەکات؛ کاتێک بەردەستە، ڕاستەوخۆ ئەڵقە دروست دەکات، و ئەگەر لە کاتی کارپێکردن ناچالاک کرا، دووبارە وەک بەردەست نەبوون تۆمار دەکات؛ کاتێک بەردەست نییە، ڕاستەوخۆ بۆ `epoll` دەڕوات. کەمبوونەوەی کاتیی سەرچاوە تەنها پاشەکشە دەکات و کاش ناگۆڕێت.
-EmyqvUHPLOv5qOLfZTrRxg شکست خۆی پاشەکشە دەکات: کاتێک `io_uring_setup` `ENOSYS`، `EPERM`، `EACCES` یان `EINVAL` دەگەڕێنێتەوە، وەک بەردەست نەبوونی هەمیشەیی تۆمار دەکرێت و دەگوازرێتەوە بۆ `epoll`؛ سیستەمی `io_uring_disabled=2` نەدۆزرێتەوە. هەڵەکانی دیکەی جگە لە کەموکوڕی کاتی، وەک خۆی بەرز دەکرێنەوە و کاش ناکرێن.
-TY2RODhn2lhGU2ov_nwBBQ دەستە بۆ باکئێندێکی تر یەکسەر هەڵە دەداتەوە: سۆکێت یان فایلی خولگەی `epoll` بە درایڤەری `io_uring` بدەی، `InvalidInput` دەبەدەست دێنێت و دەستکاری وەسفکەرەکانی سەر بەو خولگە ناکات.
-8FgfaQSJFejwFYvKiTZzqw ڕووکاری ناوەکی بە سفر پێچانەوە: ئایتمی ڕیزێکی پێشکەشکردن، ئایتمی ڕیزێکی تەواوبوون و سەری بازنەی هاوبەش بەپێی ABIی ناوەکی بایت بە بایت ماپ دەکرێن، لە ڕێگەی دڵنیاییەکانی قەبارە و لادانی کاتی کۆمپایلەوە پشکنین دەکرێن، بەبێ تێپەڕبوون لە کتێبخانەی پێچانەوەی لایەنی سێیەم.
-6RAukis85qSAvCu0gQ4H7A گفتوگۆی تایبەتمەندیی بەرەبەرە: دەستپێکردنی بازنە بەپێی ئاستی پشتگیری وەشانی ناوەکی ئاڵای `EINVAL`ەکە دەگەڕێنێتەوە، دۆزینەوەی کۆدی کارەکتەر (opcode) و تۆمارکردنی وەسفکەری بازنە هەموو هەوڵ دەدەن چالاک بکرێن و لە کاتی نەبوونیان بەرەو ڕێگای گشتی دەگەڕێنەوە.
-bK8jJsDPitvCdrXfGDXEzA بەئاگابهێنانەوەی تێکەڵی بەسەرناوەکی: `LinuxWake` ئاڵای هۆشیاری، `eventfd` و وەسفکەری بازنەی ئامانج هەڵدەگرێت؛ کاتێک ناوکی ئامانج نەخەوتووە بانگەشەی سیستەم ناکات، بەسەر ناوکی کارەکاندا سەرەتا `IORING_OP_MSG_RING` بە بێ دەستکێش دەنێرێت، تێمە ئاساییەکان بەرەو `eventfd` دەگەڕێنەوە.
-remS_BoUXub3XbayUN-TQA هەڵوەشاندنەوەی ئاسینکرۆنی و کۆکردنەوەی هەتیوان: کاتێک `OpFuture` لە دۆخی لە ڕێگادا فڕێ دەدرێت، خاوەندارێتی بافر دەگوازێتەوە بۆ کۆنتێکستی سلۆت و هەڵوەشاندنەوەی ئاسینکرۆنی ڕیز دەکات، دوای گەڕانەوەی دواکەوتووی ناوەکی ئەوا بافر، بلۆکی وەرگیراو لە بافرینگی بازنە یان وەسفکەری نوێ وەرگیراو ئازاد دەکات.
-B4yXNfZS8YicJahMq9YDMg چاوەڕوانی پێشکەشکردنی تاک: پۆلێنی بیدارکردن و پێشکەشکردنی کۆکراوە لەگەڵ هەمان `submit_and_wait(1, ...)`-ەوە ناو کێرنەڵ دەچن، نۆرەی چاوەڕوانی کۆڵی سیستێمێکی زیاد بۆ پێشکەشکردن نادرێتەوە.
-7lXi7vW9s6GCadVX8gez6Q بەکارهێنانەوەی بۆفەری کاتی: کردنەوەی ڕێڕەوەی کورت و ڕازاندنەوە و کۆکردنەوەی بچووک لە `ScratchPool`-ی ناو دراڤر هاوبەشت دەکەن، بۆفەری ڕێڕەوە و خشتەی `iovec` لە نۆرەکاندا دووبارە بەکارهێنان دەکرێن، و لە کاتی بەتاڵیدا بە چۆڵکردن بەپێی سنووری پارێزراو ڕاکێشانەوە دەکرێن.
-PypAJZJL4wqkG19mKUtuqQ گەڕانی خانەی تاک: ڕووداوی تەواوبوون لەگەڵ یەک `get_checked_mut`-دا هەمان کات تەرخانکردنی نەوە و بەدەستهێنانی خانە دەکات، تەواوبوونەکانی ڕاکراو یان گەیشتووی کۆتایی بەدوای خستە جێ دەکرێن، و دووبارە گەڕان لە خشتە ناکات.
-Os71QrobydK0txHAaOygrg هەڵوەشاندنەوەی هاوکاتی: `LinuxFile` و `LinuxSock` بە `Rc<OwnedFd>`-ی تاک هاوبەشت دەکەن، کردارەکانی لەڕێگا هەر یەک کۆپی هەیە؛ `Drop` بە ڕێگای `file_drop` / `sock_drop`-ی بنەڕەتی لە هێڵی پێکار بە شێوەی ئەمن هەڵوەشاندنەوە دەکات، و ڕۆتینی ئامراز نیدەنێت.
-mvrIp49GalqzqJE02F7XBA ڕاکێشانەوەی بەتاڵی بە مەرجی: `has_dirty_reclaim` تەنیا کاتێک لاپەڕەی ڕاکێشانەوەیی لە slab دەردەکەوێت، گۆکی ڕاکێشانەوە تۆمارکراوە، یان بۆفەری کۆکراوە سنووری پارێزراو تێپەڕاندبێت، ڕاست دەکرێتەوە؛ لوولی بەتاڵی بۆیە دەتوانێت بێسنوور ڕابگرێت بەبێ سپینکردن.
-EpuuZBhbKZDlKZ7RixTAaA پارچە تایبەتمەندییە ئۆرتۆگۆناڵەکان: `uring`، `poll` و `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` هەریەکە بە سەربەخۆیی لە کاتی کۆمپایل گەیت دەکرێن؛ لە ئامانجە نا-Linuxەکاندا وەک کتێبخانەی بەتاڵ کۆمپایل دەکرێن، بۆ دڵنیابوون لەوەی workspaceی سەرەوە دەتوانێت پشکنینی خاچ-پلاتفۆرم تەواو بکات.
-p0lBJiZTnhKgOjPioJvTZA دۆزینەوەی ڕەقەواڵ و ژینگە: مۆدیوڵی `tune` `topology/core_type` و `cpu_capacity` دەخوێنێتەوە بۆ جیاکردنەوەی ناوەکانی Perf/Eff (کاتێک فایل ئامادە نییە یان بەها نەزانراوە، هەموو وەک Perf دادەنرێن)، بە درێژایی زنجیرەی باوباپیرانی `cpu.max`ی cgroup v2ی ئەم پرۆسەیە (یان `cpu.cfs_quota_us` لە ژێر مۆنتی `cpu,cpuacct`ی v1) سنووری CPU دیاری دەکات، و لە پلەی پلاتفۆرمی ACPI یان دۆخی باتری دۆخی کەم-وزە دیاری دەکات؛ `profile_env` ئەنجامەکان بە `ProfileEnv` کۆدەکاتەوە. `probe_eff_cpu_li` لە هەمان دۆزینەوەدا لیستی ناوەکانی وزە-کارایی دەدات، `confine_eff_cpu` کارگەرە بلۆکەرەکان بەو کۆمەڵەیە سنووردار دەکات، `bind_local_numaerse`?
-2nobtyG9k7HHzwMMKmVQ7g پریمیتیڤە هاوبەشەکانی Linux: تۆپۆلۆژی، کاتژمێر، بزوێنەری سیگناڵ، پشکنینی کۆمەڵی ئاراستە، دروستکردنی پرۆسە، بیرگەی هاوبەش، چاودێری فایل و TLSی ناوک لە [hio_linux_sys](https://docs.rs/hio_linux_sys) بە کۆمەڵ جێبەجێ دەکرێن؛ ئەم crate تەنها بەستنی گرێبەست و هەناردەکردنەوە دەکات.
-CKU7q6XlSFSJfryah5zwWg # گەیتکردنی تایبەتمەندییەکان
-7gDZiQCyRWYDxh-h3brA1Q | ناوی تایبەتمەندی   | کردنەوەی لەگەڵدا              | توانای نوێ                                                                                       |
-t33nA1aa_kBV5ZyjY6k0LQ | تایبەتمەندی بنەڕەت | `uring`، `poll`       | دوو باکئێند هەڵبژێردراوە                                                                                   |
-MudeCgPasNVKQqn8D1z1Og | `uring`  | هیچ                    | خولگەی تەواوکردن-بنەمای `io_uring`، کۆدی کارپێکردنی ئەڵقەی ڕەسەن `op_code`                                                  |
-S09C9n21LpwG1afaaKF4kQ | `poll`   | `hio_epoll`           | خولگەی ئامادەبوون-بنەمای `epoll`                                                                             |
-JosdhdwymQkjUtZKcwm6gA | `net`    | هیچ                    | `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf`ی هاوبەشی دوو باکئێند؛ خشتەی شوێنی فایلی جێگیری `io_uring` |
-N8iqKQAmAGoNVNxISAmnYg | `tcp`    | `net`                 | `TcpDriver`؛ وەرگرتنی پاکەت بە ئەڵقەی بەفر لە `io_uring` (لەگەڵ پڕکردنەوەی `ENOBUFS`) و `SEND_ZC`، ناردن و وەرگرتن بە درایڤەری ئامادەبوون لە `epoll`   |
-9Z1AQvlNwZ5FaFfUD3sNGg | `ktls`   | هیچ                    | دامەزراندنی کلیل لە `SOL_TLS` / `TCP_ULP`؛ کاتێک `tcp` لەگەڵدا کراوەتەوە، `LinuxSock` `AsKtlsFd` جێبەجێ دەکات                      |
-NhXv6Z41VdCeUTIP9NEGQw | `udp`    | `net`                 | `UdpDriver`، ناردن و وەرگرتنی کۆمەڵی 64 پاکەت و ڕێڕەوی خێرای تەقینەوەی نا-بلۆک؛ `io_uring` هەروەها کۆکردنەوەی پارچەی GSO/GRO هەیە                   |
-XnbLT2T2J3QLtYVKq9Vd-w | `uds`    | `net`                 | جێبەجێکردنی `UdsDriver`، دروستکردنی پەیوەندی و ناردن و وەرگرتنی ئەسینکرۆنی سۆکێتی ڕێچکە و ئەبستراکتی `AF_UNIX`                                       |
-NBFzVJ8XRlPv9RInkfuqaQ | `fs`     | هیچ                    | `LinuxFile`، خوێندنەوە و نووسینی خاڵی `FsDriver`، `O_DIRECT`، `fsync`/`fdatasync`، پێش-تەرخانکردن و بەڕێوەبردنی ئاراستە            |
-HcgXi5pJREam-db7BxJXTw | `signal` | هیچ                    | `SignalDriver`، `LinuxSignal`؛ شوێنی وەسفکەری بەئاگەهێنانەوە و پڕۆسێسەری `sigaction` بە هاوبەشی بۆ هەردوو باکئێند                   |
-Vc3OiWMLK7GMzW48KMyF5w | `shm`    | هیچ                    | `ShmDriver` و `LinuxShm`                                                                      |
-pnhGH4UiRYNW4RrE2GoC3w | `proc`   | هیچ                    | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                  |
-hlr_x5XMLiR_QprRz_KDIQ | `tty`    | هیچ                    | `TtyDriver` و `LinuxRawGuard`                                                                 |
-gFQM_j1Kw0wPAHdO4yW8vQ | `watch`  | هیچ                    | `WatchDriver`، چاودێری ئاراستە، چاوەڕوانی دەرچوونی پرۆسە و چاوەڕوانی وەسفکەری ڕەسەن                                           |
-g5IirTQs97F-IqtVKaIwXw لانیکەم پێویستە بە یەکێک لە `uring` یان `poll`، ئەگەر نا ئامانجی Linux کۆمپایل شکست دەهێنێت. کاتێک `fs` و `tcp` پێکەوە کرانەوە، `LinuxDriver` زیادەڕەو `SendFileDriver` جێبەجێ دەکات: `io_uring` بە کۆمەڵی بۆری `splice` دەڕوات، `epoll` بە `sendfile` دەڕوات.
-FUjSdWX5QRplGnSFU0CTbw # ڕێکخستنی فایلەکان
-PtHN5yeXnzPCBADloxla4g ئەم crate تەنها هەڵبژاردنی باکئێند و چینی دەستە گەڕۆکەکان دەهێڵێتەوە، جێبەجێکردنی هەردوو خولگەی ڕووداو لە crateی باکئێندی خۆیاندا جێگیرە.
-CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: ڕێکخستنی مۆدیول، گەیتکردنی تایبەتمەندی و هەناردەکانی گشتیی ڕەگی crate.
-pnt_jxd8ieMpti-C5EMbmw `src/tune.rs`: جۆری ناوەکانی P/E و لیستی ناوەکانی وزە-کارایی، کۆتا CPUی cgroup، دۆخی کەم-وزە و دۆزینەوەی بەستنی ناوخۆیی NUMA.
-XZPVQiQjCLaYN5xwQ7Ea7g `src/select/mod.rs`: هەڵبژاردنی `LinuxBackend`، دۆزینەوەی یەکجاری، گواستنەوەی گرێبەستی `LinuxDriver` / `LinuxWake` / `LinuxPlatform` و ئێنۆمەکانی دەستە.
-sneiGNqOem5p7HaWENBVnA `src/select/net.rs`: `UnboundSock`، `LinuxSock`، `LinuxBufPool`، `LinuxManagedBuf`ی هاوبەشی دوو باکئێند، و دامەزراندنی `AsKtlsFd`ی `LinuxSock` بەپێی کلیل.
-DVYRuSdUure3UvFT2vicTQ `src/select/tcp.rs`، `udp.rs`، `uds.rs`، `fs.rs`، `ext.rs`، `mount.rs`: گواستنەوەی گرێبەستەکانی هەر درایڤ بەپێی باکئێندی ئێستا بۆ `io_uring` یان `epoll`.
-7X_234gcpM9jw0oKVQ1vwA تۆپۆلۆژی، کاتژمێر، بزوێنەری سیگناڵ، پشکنینی کۆمەڵی ئاراستە، دروستکردنی پرۆسە، بیرگەی هاوبەش، چاودێری فایل و TLSی ناوک لەلایەن hio_linux_sys جێبەجێ دەکرێن؛ ڕەگی crate تەنها `LinuxTopo`، `LinuxClock`، `mono_now_ns`، `LinuxSignal`، `LinuxShm`، `LinuxDirWatch` و ڕووکاری kTLS هەناردە دەکاتەوە.
-z1JlMJh7-ZX_ETBmCogYYQ جێبەجێکردنی تەواوکردن-بنەمای `io_uring` (ABIی ناوک، ئەڵقە، هەڵوەشاندنەوە، بەئاگەهێنانەوە، سۆکێت، ئەڵقەی بەفر و پریمیتیڤەکانی فایل) لە [hio_uring](https://docs.rs/hio_uring) دایە.
-0_CK6V4x1LxL7GRG2Rjkig جێبەجێکردنی ئامادەبوون-بنەمای `epoll` لە [hio_epoll](https://docs.rs/hio_epoll) دایە.
-Bh3Hb_oyyo7uTl5XqmHCaQ `examples/wake_cancel.rs`: نمایشی بەئاگابهێنانەوەی بەسەر تێمەکان، کرداری بەتاڵی ئاسینکرۆنی و گەڕاندنەوەی بافری کاتەبەسەرچوو.
-BXoO_HU2cZBOVow1rNM8zA # بەکارهێنان و ڕووکارەکان
-whviNrqgbW67eApxLOUNCw نموونەی تەواو و کارپێکراوی خوارەوە هاوتای `examples/wake_cancel.rs`ە:
-tcViWnnpe7GAcwOmm6dJ8g ```rust
-lMgQhs2GNiX0G2zXCoYANQ //! بەئاگەهێنانەوەی تێکەڵ، کرداری بەتاڵی ئەسینکرۆن و گەڕاندنەوەی بەفری کات-بەسەرچوو لەسەر یەک خولگەی ڕووداوی Linux.
-_SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
-5WbfNdY7Q6eQd1VeaaVV5g use std::io;
-_SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
-mcHNUFGqJO5CxOgyiKifEQ mod imp {
-nSw0a2_7JpcPIFsYnAIvMg use std::{
-PChS3HIjARhm-A9k6gz2ZQ future::Future,
-_YtU8dvlFT6qtuYg1nGsVg io,
-vdQcJwngJWpCyWX7Exj70Q pin::pin,
-AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
-HNxYrR34OaywW5ulVv7d2g thread,
-BxWm2z2W00EKLWbtHXRo0w time::Duration,
-yLl8HCig2GSu5fUZxLb36g use hio_linux::{LinuxBackend, LinuxDriver};
-wivsX0nuVgv5rc5emMyQPQ use hio_trait::{DriverCfg, IoDriver, RemoteWake};
-X4ZAvCLZlEhW5osRPb5V8Q /// نمایشی کارپێکردن.
-jXNQeWq9SxR1LqVatr2hvw pub fn run() -> io::Result<()> {
-YbWuk7jYPJe7PZi4Dj61GA // کرداری بەتاڵی ڕەسەن و شوێنی کات-بەسەرچوو تەنها لە باکئێندی تەواوکردن-بنەمادا هەن.
-3q6O5YBllLwea-KVBhBW0Q let (driver, wake) = LinuxDriver::with_backend(&DriverCfg::new(), LinuxBackend::IoUring)?;
-EAQr8SHloeT1mbysP2z2lg // تەوەرە ئاساییەکانی سیستەم ئەڵقە هەڵناگرن، بۆیە تەنها دەتوانن ژمێرەی ڕووداو بەرز بکەنەوە.
-zn-HRiS1Fz6yVU-CS27UzA let sender = thread::spawn(move || {
-ulciry--2sb5BXIcWFBNEA thread::sleep(Duration::from_millis(1));
-ll5pXd0zvVvXtAj7vROttg wake.wake()
-DG_y1wB4dwvsPcXG2YS_OA driver.submit_wait(None)?;
-Kz7GXjJkK6_-dBJc1sxfgg sender.join().expect("sender thread panicked")?;
-sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
-Q1UuUksPWrfk6VewmyVfMQ // کرداری بەتاڵی ئەسینکرۆن لە ڕێگەی هەمان خولگەوە تەواو دەبێت.
-N7BmcGIy8MSubGN2v0Bcmg let mut nop = pin!(driver.nop());
-BJx_PDIHhT35WYV1u_-KnQ loop {
-bUURt5eLCyJEKlvYVblCcg if let Poll::Ready(res) = nop.as_mut().poll(&mut cx) {
-yOGzzDZHpvVLTpHJgaLjhA res?;
-RD4wEnhGzN0pEaRLziPG7w break;
-ORlHt4lVHud_QZz-kEcHSw driver.submit_wait(Some(Duration::from_millis(5)))?;
-gAHGqc2KrmwMLXi0Q9RuKQ // کات-بەسەرچوو بەفرەکە زیندوو دەهێڵێتەوە، و دوای تەواوبوونی وەک خۆی دەگەڕێنرێتەوە.
-taT5A4b1t02EvicaU9lCVA let mut timeout = pin!(driver.timeout_with_buf(Duration::from_millis(5), vec![0u8; 4]));
-ctQz4zFGilihgFY7TP08hQ let (res, buf) = loop {
-Jb-KbfxCI86RqHuPt5rJwQ if let Poll::Ready(pair) = timeout.as_mut().poll(&mut cx) {
-7SIz02drXIkmIZ0hU0jSXg break pair;
-ORlHt4lVHud_QZz-kEcHSw driver.submit_wait(Some(Duration::from_millis(5)))?;
-yOGzzDZHpvVLTpHJgaLjhA res?;
-aMTOIfWO-G5iki_i8YFBdA assert_eq!(buf.len(), 4);
-IiaUsE3iirBwE11e74ZaEA Ok(())
-_SIs1Uvj8geqC5H0Dz2qqg #[cfg(target_os = "linux")]
-Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
-ykt-V6wdMSGOOcxGhLAluA imp::run()
-gpWUs_cxAIw0bJFHHWzsTg #[cfg(not(target_os = "linux"))]
-mFV-txaKzEVyiU5RRFq05Q fn main() {}
-j9puHgaNvpb1sY_XsgqlVw ```
-DX4dMg1Muv_-8SRXa7Q3Zw # هەڵبژاردنی باکئێند
-doWL0GVYXn24QEFgK_8vUw `LinuxBackend::Auto` بە شێوەی بنەڕەت خۆکار دەدۆزێتەوە: گۆڕاوی ژینگەی `HIO_LINUX_BACKEND` پێشینەی هەیە، پاشان `/proc/sys/kernel/io_uring_disabled` دەخوێنێتەوە، و لە کۆتاییدا بە یەک `io_uring_setup`ی ڕاستەقینە پشتڕاست دەکاتەوە؛ ئەڵقەیەک کە بە سەرکەوتوویی دروست دەکرێت ڕاستەوخۆ بەکار دەهێنرێت و ئەڵقەی دۆزینەوەی زیادە دروست ناکرێت.
-VBXjocAYUWJrkLD15LIrag `HIO_LINUX_BACKEND` `auto`، `uring`، `io_uring`، `epoll` و `poll` وەردەگرێت، بەهاکانی دیکە `InvalidInput` دەگەڕێننەوە.
-qX2ErBEneLvHF7NBMnrMAA `LinuxDriver::with_backend` دەتوانێت بە ڕوونی باکئێند زۆرەملێ بکات؛ داواکاری باکئێندێک کە کۆمپایل نەکراوە `Unsupported` دەگەڕێنێتەوە.
-TIrxfPDqq4te8PxJ1iAouQ `LinuxDriver::backend` `IoUring` یان `Epoll`ی بەکارهێنراوی ڕاستەقینە دەگەڕێنێتەوە.
-tfbTkTg9J47H2JWOKTgUGw `LinuxPlatform::new_driver` هاوتای `LinuxDriver::new`ە و دۆخی خۆکار بەکار دەهێنێت.
-eCvQLXhwXKr__t3bMVG_ng # درایڤی بنەڕەتی و بەئاگابهێنانەوەی بەسەرناوەکی
-SVxp5fNEkU6mJV9kOG67Ag `LinuxPlatform` `Platform` جێبەجێ دەکات، لە ڕێگەی `new_driver`ەوە `Rc<LinuxDriver>`ی بەستراو بە تێمی ئێستا و `LinuxWake`ی گواستراو بەسەر تێمەکان دروست دەکات.
-9F271my7f7GUwQ1K3dE1qg `LinuxDriver` `IoDriver` جێبەجێ دەکات (`submit_wait`، `flush_submit`، `reclaim_idle`، `has_dirty_reclaim`، `local_wake`)، و `nop`، `timeout_with_buf`، `submit_nop`، `submit_poll_in`، `take_slot_res` و هەروەها شێوازەکانی چاودێری دۆخ پێشکەش دەکات (`setup_flag`، `feat_flag`، `supports_op`، `ring_registered`، `no_iowait`، `live_slot_cnt`، `live_page_cnt`، `msg_wake_cnt`، `event_wake_cnt`). باکئێندی `epoll` هیچ شوێنی ئەڵقەی ڕەسەنی نییە، ئەم شێوازانەی چاودێری سفر یان `false` دەگەڕێننەوە، و شێوازەکانی ناردن `Unsupported` دەگەڕێننەوە.
-NudBv0UMzBxPb6OjCf_0Jg `LinuxWake` `RemoteWake` جێبەجێ دەکات، `wake` بۆ تەوەرە ئاساییەکانە، `wake_from_core` کاتێک تەوەرەی بانگکەر درایڤەکە هەڵدەگرێت و هەردوو لاوە `io_uring`ن سەرەتا بە ناردنی ڕاستەوخۆ بە ئەڵقەی پەیام دەڕوات، ئەگەر نا بۆ `eventfd` پاشەکشە دەکات.
-jPLSLdUykLnY1ztVdrTDeQ `op_code` نەگۆڕەکانی کۆدی کرداری `io_uring` کە لە پشکنینی ناوخۆیی بەکاردێن ئاشکرا دەکات.
-sYemvqdwzAgWzePgDGGQBQ # پشکنینی تۆپۆلۆژی و کاتژمێر
-51EggPnvbd1FFu425PparA `LinuxTopo` `Topology` جێبەجێ دەکات، CPUی سیستەم، گرهەکانی NUMA، گرووپەکانی hyper-threading و سنوورەکانی cpuset/cgroup دەخوێنێتەوە و بەستنەوەی ناوکی بەردەست دەکات.
-H88JT86MFJTwkDsO8PkCnw `LinuxClock` `Clock` جێبەجێ دەکات، `mono_now_ns` مۆری کاتی مۆنۆتۆنی نانۆثانیەت دەگەڕێنێتەوە.
-fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` ئەوە دەنیشان دەدات کە بنیاتنانی ئێستا ئاراستەی پلاتفۆرمی Linuxە یان نا.
-B23dLe2rwTAQ_BRPTcWqRw # سۆکێتی گشتی و خشتەی فایلی جێگیر
-JkdR1qMzPo2XEWRFBUl_eg پێویستە تایبەتمەندی `net` چالاک بکرێت.
--lXhW9hB_I4FTHP1ZqGEdw `UnboundSock` وەسفکەری سۆکێتی بنەڕەتی دەپێچێتەوە کە هێشتا بەستراوەتەوە بە خولگەیەکی ڕووداوی دیاریکراو نییە (`AsRawFd` و `AsFd` جێبەجێ دەکات، `domain` / `sock_type` خێزانی پرۆتۆکۆل و جۆر دەبینن)، و لە ڕێگەی `sock_adopt`ەوە دەتوانرێت بگوازرێتەوە بۆ ناوەکی ئامانج.
-LWR_n2fNVcEUcrnrojTS0g `LinuxSock` لە واریەنتی `io_uring` یان `epoll` پێکهاتووە، `raw_fd`، `domain`، `sock_type` و `detach_fd` پێشکەش دەکات؛ واریەنتی `io_uring` هەروەها ئیندێکسی شوێنی فایلی جێگیری `fixed_idx`ی هەیە، لەگەڵ لەناوبردنی خاوەندارێتی بە شێوەی خۆکار شوێنەکە لادەبرێت و وەسفکەرەکە دادەخرێت.
-mEvU-yucNZs8GLfPc6LqCQ `LinuxBufPool` و `LinuxManagedBuf` بەفری وەرگرتن بە بەڕێوەبردنی ئارێنای لاپەڕە پێشکەش دەکەن، چاودێری `buf_cap`، `buf_len`، `live_buf_cnt`، `live_arena_cnt`، `mapped_byte_cnt` دەکەن؛ واریەنتی `io_uring` هەروەها `pbuf_active`، `enobuf_cnt` و `alloc`ی ڕاستەوخۆی هەیە، واریەنتی `epoll` بەپێی ئاماژەی بایتی ناوک بەپێی پێویست بەکرێ دەگرێت.
-v-hFaKPOQk5WWoSIqWD83Q هەردوو باکئێندی `LinuxDriver` `NetDriver` جێبەجێ دەکەن (`sock_open`، `sock_adopt`، `sock_from_std_tcp`، `sock_from_std_udp`، `buf_pool_new`، `sock_close`، `sock_drop`ی بنەڕەت)؛ چاودێری خشتەی فایلی جێگیر (`fixed_fd_cap`، `fixed_fd_live_cnt`، `fixed_fd_active`) لە ژێر `epoll` سفر دەگەڕێنێتەوە.
-5MDTDukohSclTAaJFoZ9vA # گواستنەوەی TCP و شێفرکردنی ناوەکی
-S4ASZ5cNcbGtd4X4-3Difw دوای چالاککردنی تایبەتمەندی `tcp`، `LinuxDriver` `TcpDriver` جێبەجێ دەکات، کە دەگرێتەوە `tcp_bind`、`tcp_listen`、`tcp_local_addr`、`tcp_peer_addr`、`tcp_set_nodelay`、`tcp_accept_unbound`、`tcp_connect`、`tcp_connect_with` (پشتگیری لە دروستکردنی پەیوەندی بە TFO دەکات)、`tcp_recv`、`tcp_recv_managed`、`tcp_recv_vec`、`tcp_send`、`tcp_send_zc`、`tcp_send_vec` و `tcp_shutdown`.
-3cEBK-ewKUlUH97tZC4I_Q کاتێک `tcp` و `ktls` پێکەوە چالاک دەکرێن، `install_ktls_key`、`SOL_TLS`、`TCP_ULP`、`TLS_TX`/`TLS_RX`、`TLS_1_2_VERSION`/`TLS_1_3_VERSION`、نەگۆڕەکانی `TLS_CIPHER_*` و زنجیرە پێکهاتەکانی `TlsCryptoInfo` هەناردە دەکرێن، `LinuxSock` جێبەجێکردنی بەردەست `AsKtlsFd` دابین دەکات بۆ ئەوەی کلیلەکانی ناردن و وەرگرتن بە ناوەکی بدرێت.
-CyamkO3K5u_SpjLlH5LqmQ # پێوەکردنی کۆمەڵی UDP و کۆکردنەوەی پارچە
-RiOecgICpLeKLdv9cKjOyg پێویستە تایبەتمەندی `udp` چالاک بکرێت.
-_Nt0QenMiWn8vaCNSLcxHg `LinuxDriver` `UdpDriver` جێبەجێ دەکات، کە ڕێکخستنی هاوکات (`udp_bind`、`udp_connect`、`udp_local_addr`、`set_gro`、`gso_max_seg`、`set_tos_ecn`)، ناردن و وەرگرتنی ئاسینکرۆنی تاکپاکەت و کۆمەڵ (`udp_recv_from`、`udp_send_to`、`udp_recv_batch`、`udp_send_batch`、`udp_send_gso`) و ڕێگای خێرای بێبلۆک (`try_recv_from`、`try_send_to`、`try_recv_batch`、`try_send_batch`、`try_send_gso`) دەگرێتەوە.
-FJoNCazn87OBSewqx4QokA سنووری زۆرترین لە یەک کۆمەڵدا 64 داتاگرامە، سنووری بەرزترین بارسەی تاکپاکەتی GSO بەپێی بنەماڵەی پرۆتۆکۆل بۆ IPv4 65507 بایت / IPv6ی ڕەسەن 65487 بایت سنووردار دەکرێت (ئەگەر پشکنینی `gso_max_seg` شکست بێنێت یان دابەزێت 1 دەگەڕێنێتەوە)؛ کاتێک ناوەکی پشتگیری `UDP_SEGMENT` ناکات یان هەڵەی تێپەڕاندنی سنوور دەدات، خۆکارانە دابەش دەکرێت یان دەگۆڕدرێت بۆ ڕێگای ناردنی `sendmmsg`.
-zCs0DBrTw4TdqXlGd830Dg # سۆکێتی دۆمەینی Unix
-c-2TdRrzpsMYfaN4SfjSxw پێویستە تایبەتمەندی `uds` چالاک بکرێت.
-vIChHt9Emz3NNlQmHyc33w `LinuxDriver` `UdsDriver` جێبەجێ دەکات، `uds_bind`、`uds_listen`、`uds_accept_unbound`、`uds_connect`、`uds_recv`、`uds_send` و `uds_shutdown` پێشکەش دەکات، پشتگیری سۆکێتی ڕێگا و بۆشایی ناوی ئەبستراکت دەکات.
-vWvzlli9GUFAdjwtNAAC1Q # کارکردن لەگەڵ فایل و ناردنی زیرۆکۆپی
-Aq3IRGk_muZWpfryUtjlJA دوای کردنەوەی تایبەتمەندی `fs`، `LinuxFile` هەناردە دەکرێت (`raw_fd` و `AsRawFd`)، `LinuxDriver` `FsDriver` جێبەجێ دەکات، `Cap::direct_io` ڕاستە، `file_open`، `file_read_at`، `file_write_at`، `file_sync` (لە ژێر `io_uring` `SyncMode::Data` و `SyncMode::Barrier` بە `IORING_FSYNC_DATASYNC` دەڕۆن، لە ژێر `epoll` بەرانبەر بە `fdatasync`، `SyncMode::Full` بە `fsync` دەڕوات)، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، `file_drop`ی بنەڕەت، و هەروەها `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
-f2cv3Vy5hrkA_HmCTN9F9g کاتێک `fs` و `tcp` پێکەوە کرانەوە، `LinuxDriver` `SendFileDriver::send_file_raw` جێبەجێ دەکات: `io_uring` جووتە بۆریی ناوەکی کاش دەکات و لە ڕێگەی `splice`ەوە بە شێوەی ئەسینکرۆن ناوچەی فایل دەگوازێتەوە بۆ سۆکێتی تێکەڵاو، `epoll` بە `sendfile(2)` هەمان ناردنی سفر-کۆپی تەواو دەکات.
--26gxlD8ujQbHTWkIvrQ9A `io_uring` پشتگیری بەفری جێگیر دەکات: `register_buf_li` بە لیستی `IoSliceRaw` `IORING_REGISTER_BUFFERS` تۆمار دەکات، `file_read_fixed_at` و `file_write_fixed_at` بەپێی ئیندێکسی شوێن بە `READ_FIXED` / `WRITE_FIXED` دەڕۆن، کە تێچووی قوفڵکردنی لاپەڕە لە هەر گواستنەوەیەکدا لادەبەن؛ `unregister_buf_li` تۆمارەکە لادەبرێت، و لە کاتی لەناوبردنی درایڤیش پێش داخستنی ئەڵقە بە شێوەی خۆکار لادەبرێت.
-oLa_oCtFARIrOPBhbeWldQ `register_buf_li` شێوازێکی `unsafe`ە: لە ماوەی تۆمارکردندا ناونیشان و درێژی بەفرەکە دەبێت بەردەست و دروست بمێنێتەوە، نابێت ئازاد بکرێت یان دووبارە تەرخان بکرێت. باکئێندی `epoll` خشتەی بەفری جێگیری نییە، تۆمارکردن `Unsupported` دەگەڕێنێتەوە، و لادانی تۆمارکردن کردارێکی بەتاڵە.
-013yGcXsuyAi5wijmgGyNw # بنیاتنانی خاچی بۆ نا-Linux
-MKRVTUv9kpyStHkBj7ckiQ لە ئامانجە نا-Linuxەکاندا جۆرەکانی درایڤ، تۆڕ و فایل هەناردە ناکرێن، جەستەی crate بەتاڵە، بۆ دڵنیابوون لەوەی workspaceی سەرەوە دەتوانێت لە ژینگەکانی وەک macOS و Windows کۆمپایلی و پشکنینی خاچ-پلاتفۆرم تەواو بکات.

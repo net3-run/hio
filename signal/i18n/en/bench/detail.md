@@ -38,7 +38,7 @@ Event reactor: io_uring. Latency unit: nanoseconds (ns); Speedup = competitor me
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 1,637.8 | tokio | 3,968.7 | 2.4 |
+| signal/recv_one | hio | 1,640.2 | tokio | 3,931.7 | 2.4 |
 
 ### Linux aarch64
 
@@ -56,7 +56,7 @@ Event reactor: epoll. Latency unit: nanoseconds (ns); Speedup = competitor media
 
 | Scenario | hio fastest implementation | hio median latency | Best competitor | Competitor median latency | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| signal/recv_one | hio | 7,889.1 | tokio | 21,887.5 | 2.8 |
+| signal/recv_one | hio | 7,897.6 | tokio | 22,343.1 | 2.8 |
 
 ### macOS aarch64
 

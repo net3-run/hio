@@ -116,17 +116,17 @@
 
 | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
 | --- | --- | ---: | --- | ---: | ---: |
-| buf/alloc_free_1m | hio-local | 160,368.4 | vec | 159,266.2 | 1 |
-| buf/alloc_free_4k | hio-local | 394.2 | vec | 387.6 | 1 |
-| buf/alloc_free_64b | hio-local | 274.7 | vec | 273.5 | 1 |
-| buf/alloc_free_64k | hio-local | 34,586.4 | bytes | 34,892.3 | 1 |
-| buf/clone_handle | hio-local | 20.5 | bytes | 81.3 | 4 |
-| buf/fill | hio-local | 323.9 | vec | 311.4 | 1 |
-| buf/pool_1m | hio-pool | 23.3 | - | - | - |
-| buf/pool_4k | hio-pool | 140.4 | - | - | - |
-| buf/pool_64b | hio-pool | 136 | - | - | - |
-| buf/pool_64k | hio-pool | 139 | - | - | - |
-| buf/split_view | hio-local | 16.7 | bytes | 89.6 | 5.4 |
+| buf/alloc_free_1m | hio-local | 396.7 | vec | 381.8 | 1 |
+| buf/alloc_free_4k | hio-local | 462.3 | vec | 457.7 | 1 |
+| buf/alloc_free_64b | hio-local | 108 | vec | 96.9 | 0.9 |
+| buf/alloc_free_64k | hio-local | 413.4 | vec | 409.3 | 1 |
+| buf/clone_handle | hio-local | 20.7 | bytes | 81.3 | 3.9 |
+| buf/fill | hio-local | 333.3 | bytes | 326.7 | 1 |
+| buf/pool_1m | hio-pool | 23.6 | - | - | - |
+| buf/pool_4k | hio-pool | 147.9 | - | - | - |
+| buf/pool_64b | hio-pool | 143.8 | - | - | - |
+| buf/pool_64k | hio-pool | 151.5 | - | - | - |
+| buf/split_view | hio-local | 16.8 | bytes | 90.2 | 5.4 |
 
 ### macOS aarch64
 

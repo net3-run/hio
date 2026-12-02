@@ -1,6 +1,6 @@
 hio_queue 覆盖 9 个可对比场景，几何平均加速比 ×1.5。
 
-![hio_queue 相对各竞品的几何平均加速比](https://x-0.kdns.fr/MIbPizcd8LLZx8uNssa3cffldZYD5ROX_Jb7lSbIano)
+![hio_queue 相对各竞品的几何平均加速比](https://x-0.kdns.fr/yRJTiQJr7VIuCTXv0nXpghr5TR99nHeNd6MqYKs-BVc)
 
 | 竞品 | 场景数 | 几何平均加速比 |
 | --- | ---: | ---: |
