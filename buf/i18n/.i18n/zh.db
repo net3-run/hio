@@ -97754,3 +97754,333 @@ poKragILYLYgze79K3O9rw # Klaidos
 7VqfcHP6nea_10nFP_VZUQ `BufError` turi tris variantus: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ir `OffsetOverflow { off, delta }`. Įjunkus `std` konversija į `io::Error` vienodai žemėlapiuojama į `InvalidInput`; bet kokiu savybių deriniu galima konvertuoti į `hio_trait::IoError`.
 GNakZMKWONZNsIWmoFjxLQ # Veikimo vertinimo detalės
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/ka/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng hio სამუშაო გარემოს ბუფერის საბაზისო სართული, ერთგამანაწილებიანი მოვლენების ციკლისთვის აწვდის გასწორებულ დასავებას, მჭიდრო ხედებს, არაატომურ ლოკალურ მესაკუთრეს, გვერდზე გასწორებულ გვერდის ბლოკების კოლექციას და უშემცვლელი ჩაკეულების წაკითხვა/ჩაწერის კომბინატორებს.
+ZNE2gIc8eYp2S3ePgMXGrA დასრულების ტიპის წაკითხვა/ჩაწერის გამოძახებებისას, ბირთვი ბუფერს იჩენს, ზედით დამუშავებაში ექსკლუზიური მითითებები ვერ ტოვდება; დაბრუნების შემდეგ ბუფერი უცვლელად უნდა დაბრუნდეს. `hio_buf` ამ შეზღუდვებს ტიპებში ფიქსირებს: მისამართები ცხოვრების წიკლში სტაბილურია, მესაკუთრეობა მთლიანად გადაეცემა და ხელახლა ქმნილია, წარუმატებლობა ან გაუქმებისასაც განმეულება არ იჟუგება.
+hSPAURM6WzjoR7hZLeSyMA # შესრულების შეფასება
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # მთავარი მახასიათებლები
+4wTCQXRKlOBmUGD4ChhJfA გადაცემაში ფსევდონიმის არ გიტოვებს: ტოკენი მთლიანი ბლოკის საკუთრებას უдержებს, ბირთვის გამოყენების დროს აფარული მითითებები არ არსებობს.
+zA_D10rINNRJXKL_zE8grQ მისამართის სტაბილურობა: ჩაშენებული მტვირთავი ბირთვში გადაცემამდე ჯამურ ბლოკში ამაღლდება, ტოკენის აყენება მითითების არასწორადებას არ ქმნის.
+ZX847SwBiBn7ZL9_jtQaGQ კომპაქტური ხედები: ცხრილები `u32`-ში ინახება, ხშირი განთამება გამოყოფას აღარ მოითხოვს.
+BCar5YEkxUAkdq1LSbaMPA არატომური მთვლა: ერთი ბირთვით სივრცეში მფლობელთა რაოდენობა ჩვეული მთლიანთი იგულისხმება, ატომური ბრძოლვები მხრზე არ გამოიყენება。
+8bbSUwtwbQ6-hnbjiSnTyA მჭიდრო მოდიფიკებად მესაკუთრე: `LocalBufMut` ლეიაგის `Backing`-ით "უდონე განმეულებას" და "გაზიარებულ სათაურს" 32 ბაიტში აწვეს, წინაზღვის შემოსატანს ცალკე საბაზისო მისამართის ველი აღარ სჭირდება.
+1NGKKx4kIA5OFNfk1jUKug ერთი განმეულების გაყინვა: `LocalBufMut::with_shared_cap` სათაურსა და მტვირთულს პირდაპირ განმეულებს, შემდეგ `freeze` უკვე არსებულ სათაურს გადასცემს, მეორე განმეულების საჭიროებას ივლის.
+XZn-4l92k0ZlidcxrxJpiA აქტიური ბლოკების სტატისტიკა: `BufPool::total_live_block_cnt` ხუთი ზომის კლასის მიმდინარე ბლოკების რაოდენობას აჯამებს.
+wze2Aoqp0lXvK-rzQB1lhg პულური ნულოვანი კოპირება: გაყინვა მხოლოდ საკუთრებას ატარებს, ბლოკი უკან ბრუნდება, როცა ბოლო ხედი გათავისდება.
+eZKwmkcKy8MEZyl06aGW1Q თავისუფალი დაბრუნება: აქტიური მაღალი წყლის ნიშანიდან მიმდინარეობს გადაწყვეტა, განუკავიერება (unmap) დაუკარგავად, თუ მუდმივ გვერდებზე ადგილზე გაგდება。
+ya7bBmlsYwHm7YyXqAQ-5A გვერდის ზომის გაერთიანება: `page_byte` პროცესის საბაზისო გვერდის ზომას იკითხებს, `io_align` საბაზისო გვერდსა და `ALIGN_4K`-ს შორის დიდს იღებს, `page_round_up` / `page_round_down` გვერდის ბლოკების მიბმისა და შემოსატანის სიგრძისთვისაა; Apple Silicon-ის 16 KiB გვერდები 4 KiB-ად არ აღიქმის.
+tNyhnlIY12ZZh7yi9yL1zQ ფრთქობა ბუფერს არ წაიღებს: კომბინატორი შეცდომასა და ბუფერს ერთად ჩაგაქრობს。
+lH-vzEuTcacYw_LSsxDF7g არჩევითი `bytes`: აწვდის `Bytes`-ისა და `BytesMut`-ის მფარველებს。
+I7HDcM1u52HgSyzTQSHn2Q ნაგულისხმევი `no_std` + `alloc`: ოპერაციული სისტემის გარეშე მიზნებზეც კომპილდება, `std` მხოლოდ სტანდარტული ბიბლიოთეკის შეცდომის კონვერტაციას ამატებს.
+FUjSdWX5QRplGnSFU0CTbw # ფაილების განლაგება
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: მოდულის ექსპორტი; ყველა პოუბლიკური ტიპი კრეტის ფესვიდან იტანება。
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` და მისი `io::Error`-ში გადაქცევა。
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: პრივატული სისტემური გამოძახებები და გვერდის ზომის კეში, დიდი გვერდის დატყობინება, გვერდის ბლოკების მიბმა და გათავისუფლება, მდგრადი გვერდების გაქრობა.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, ასევე არჩევითი `bytes` დეპენდენციის ქვეშ `ByteBuf` და `ByteBufMut`。
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` და `AlignedBuf`。
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` და განყოფილების გაფართოებები წაკითხვისა და ჩაწერის ორივე მხარეს — `IoBufExt` და `IoBufMutExt`。
+zRELvJLvrh61apeUxb1DiA `src/local/`：`LocalBuf`, `LocalBufMut` და ტოკენები `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`：`BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` და `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` და `ManagedBuf`, ქსელური ბექენდების მართული მიღების ბუფერების მეორეული გამოყენებისთვის; `new` კონსტრუქციისას `buf_len`-ს ზომის კლასად ამოხსნის და კეშში იდებს, `acquire` პირდაპირ ამ კლასით ბლოკს ითნის, მაქსიმალური კლასის ზემოთ "არ არის მხარდაჭერილი" აუქმებს.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: ოთხი კომბინატორის ტრიტი, გარდა ამისა `copy_managed` და `copy_managed_pooled`。
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: სრული სამუშაო დემონსტრაცია。
+BXoO_HU2cZBOVow1rNM8zA # გამოყენება და ინტერფეისები
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! `hio_buf`-ის ბირთვის გასწვრა: გასწორებული დასავება და მჭიდრო ხედები, არაატომური ლოკალური მესაკუთრეები,
+hlrpMIW6jhF9YLJYdr_ymA //! გვერდზე გასწორებული გვერდის ბლოკების კოლექცია და თნის ტიპის ნაკადური კომბინატორი,
+9gbI5V7_8YKYjDsRNELc0A //! ყველაფერი ჩანთებით სიმულირებული გადამტყობის მარტივი ერთფაილიანი აქტივატორით მიიძღვის.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// მიმდინარე ძაფზე `fut`-ს დასრულებამდე მიიყვანს.
+gr3HzjBFC6qmHrelsQeRiw /// ქვემო თითოეული სიმულირებული გადამტყობი გამოყვანის გარეშე დასრულდება — ერთი დაკავებული ციკლი საკმარისია.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// ჩანთის წყარო: ერთი `read` მაქსიმალურად `frag` ბაიტს გასცემს.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // SAFETY: მტვირთულიდან `pos`-დან `take` ბაიტი კითხვადია,
+I7fyYxpzVVcsllUjuiTvsQ // მიმღები ბუფერი `buf_cap()` ბაიტის ჩაწერადს იტოვებს.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // SAFETY: ზემო კოპირება ზუსტად `take` ბაიტი ინიციალიზავს.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// ჩანთის მიმართულება: ერთი `write` მაქსიმალურად `frag` ბაიტს იღებს.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // SAFETY: დაშლის შემდეგ თითოეული საკუთრი ბუფერი მართული ჩანთას შეესაბამება,
+GFbVEUUuF7L07JqdLQU4hg // `take` კვლავ ამ კითხვადი შუალედში ვარდება.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // SAFETY: `raw` ამ გამოძახვაში ერთადერთი აღდგენილ-არ-შედი token-ია.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// მართული წყარო: `fill_buf` უმეტესდამიკვეს `frag` ბაიტის ფანჯარას აძლვა.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // გასწორებული დასავება და მჭიდრო ხედები. `slice_mut` ჩაწერად ფანჯარას ხსნის,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` ივსება, `into_inner` მესაკუთრეს ზაპირდება, შემდეგ `slice`
+Td61BkxaX4SRTL16xHyapA // ინიციალიზებული წინაზღვის კითხვა ხდება, მეორე განმეულება არ ხდება.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // ორი საკუთრი ბუფერი ერთ სქროს-გაშლილ ვექტორად მთავრდება, ერთი გამოძახვისთვის.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // ლოკალური მესაკუთრე. გაყინული წინაზღვი და გაყინული ბოლო ერთი და იმავე განმეულებისაზიონია,
+BZCwDExj2FpT4x1MhLBbGQ // სხილის ქმნა კოპირებას არ ქმნის, ბლოკი ერთსული მესაკუთრის გახდენით იღუპება.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // გვერდის ბლოკების კოლექცია. ყველაზე მცირე შესაფერისი კლასის ბლოკი იღება, ჩანთის წაკითხვით ივსება და უკოპიო გაყინვა ხდება;
+dHuVdSNgLvrrdaxIfPYLjQ // გაყინული ხედის გაანალიზებისას ბლოკი იბრუნება, უფრთო გვერდის ბლოკის რეგიონი შემდეგ წინვალისას მიბმა ჩამოხსნის.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // თნის ტიპის კომბინატორი. `read_exact` ჩანთის წყაროს ავსებს, `write_all` ჩანთის მიმართულებას ამოცრის,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` მართული მკითხვის ფანჯარას იმავე კოლექციის ბლოკში მიმართავს.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw სრულად მუშაველი დემო იხილეთ [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
+chuYXfB1PfdE_QTkVw4REw # ინტერფეისები
+1l9ETxPjRX2ylbgAt1lf8g # გასწორებული შენახვა
+TXPFEJBb3cn9rb-beoLaJQ `AlignedBuf`-ის საწყისი მისამართი `ALIGN_4K`-ზე (4096 ბაიტი) გასწორებულია; სტრუქტურა 24 ბაიტს იკავებს და პირდაპირი წაკითხვა-ჩაწერისთვის არის მზად; მას მთლიანი გამოყოფის ექსკლუზიური მფლობელია, ძაფებს შორის გადაადგილებით შესაძლებელია, მაგრამ ჩაწერადი ბაიტები ჯამში არ იზიარება。
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: აყოფს `cap` ბაიტს, ხილური სიგრძე ნულოვანია; თუ განლაგება წარმოადგენის შეუძლებელია, პირველი `BufError::CapOverflow`-ს ბრუნვდება, მეორე პირდაპირ პანიკას ხდის。
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: აყოფს `cap` ბაიტს და ნულოვანად ინიციალიზებს; ხილური სიგრძე ტევრადობას უდრის。
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: აყოფს და `src`-ს კოპირებს; ხილური სიგრძე სლაისის სიგრძეს უდრის。
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: ტევრადობა, ხილური სიგრძე და ცარილობის შემოწმება。
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: პირველი ბაიტის მისამართი და ხილული წინა ნაწილი。
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: ყველა ბაიტის დამალვა, შემოკლება, ხილური სიგრძის მორიგება; `set_len` არის `unsafe` და ტევრადობის გადახტომის შემთხვევაში ტევრადობაზე შემოკლდება。
+uXoQ2HNQUKQvoXva_bI1Ew ცარიელი მნიშვნელობა იყენებს `ALIGN_4K` მისამართზე აფარულ მითითებას; ნულოვანი სიგრძის სლაისი მაინც ვალიდურია。`Deref`, `AsRef` და `AsMut` ყველა ხილულ წინა ნაწილზე მიუთითებს。`IoBuf`-ის ტოკენი არის მისამართი, ტევრადობა და სიგრძე; `IoBufMut` გარდა ამისა, მთლიან ტევრადობას ბირთვს აბარებს。
+ejBAoDP_r1mbjKR6ZFTfGg # კომპაქტური ხედები
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` ქვედადამშენებელ ბუფერზე `start..end`-ს ინახავს, ორი გაწყვეტა `u32`-ში აწვებს, `Slice<Vec<u8>>` 64 ბიტურ მიზნებზე ზუსტად 32 ბაიტია, 32 ბიტურზე — 20 ბაიტი, ხელახლა სხილვა განმეულებას არ ქმნის.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: შესაბამისად, ინიციალიზებული წინა ნაწილისა და ჩაწერადი ტევრადობის მიხედვით ზღვრებს აკონტროლებს; ზღვრის გადახტომა `BufError::SliceOutOfBound`-ს ბრუნვდება, ხოლო ბოლო ცხრილის `u32`-ში შეტევა უმمكنოდ, `CapOverflow`-ს ბრუნვება。
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: მფლობელის მორბენება ან საყავირობითი; ბოლო ორი ხედს იშლება。
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: ხედის აბსოლუტური ცხრილები ქვედა საფენ ბუფერში。
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: ორსართულიანი ხედები ერთში აერთიანებს, გაწყვეტები ყველაზე გარე ბუფერის მიმართ.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: ყოველი უცვლელი ბუფერისთვის ხედის გამოტანა; `slice` ზღვრის გადახტომისას პანიკას ხდის。
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: ყოველი ჩაწერადი ბუფერისთვის ჩაწერადი ხედის გამოტანა。
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` `IoBuf`-ს, `IoBufMut`-ს და `SetLen`-ს ახორციელებს: დაშლისას ქვედა საფენი მისამართი ხილულ საწყისში წინ გადაინაცვლებს, ტოკენი მთლიან გამოყოფას უдержებს, აღდგენისას იგივე ხედი ტოკენიდან ხელახლა ქმნის。
+CQWpWtL-ovekUj0V0OLyYw # ორსექციური ვექტორი
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` ორი ბუფერის ბინომიაა, სავებები პოუბლიკურია; ერთი გამოძახებით ორივე სექცია მიწოდებადი აქვს。
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: ორივე მფლობელის შემფარვასა და მორბენება。
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` ყოველთვის 2-ია, `total_len` ორივე ინიციალიზებული სიგრძის ჯამია, `into_raw_vec` მაქსიმუმ ორ მონაკვეთს წერს。
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` ორივე ტევრადობის ჯამია, `into_raw_mut_vec` მაქსიმუმ ორ ჩაწერად მონაკვეთს წერს, `set_vec_len` ჯერ პირველ სექციას სავსევს, შემდეგ მეორეს აყოფს。
+0rAhvUGS9ZYxv3KEcxLUqw პირველი ბუფერის დაშლის შემდეგ თავჯდომარე თავიდან ტოკენს უдержებს; მეორე დაშლისას პანიკის შემთხვევაში თავჯდომარე პირველს აღადგენს — არ გაჟონვას და არაორმაგ გათავისდევას არ იწვევს。
+XqxMgPaqfu5kHqElM1adyw # ლოკალური საკუთრება
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` და `LocalBufMut` მხოლოდ ერთ ბირთვს ეკუთვნის; მითითების რაოდენობა `Cell<u32>`-შია; ტიპები ნიშნულია როგორც არც `Send` და არც `Sync`。
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf`-ს შენახვის სამი რეჟიმი აქვს: `INLINE_CAP`-ზე (23 ბაიტზე) არ უფრო დიდი მონაცემები ინახება თავად მნიშვნელობაში; სტატიკური მონაცემები ინახება სესხული `&'static [u8]`-ით; უფრო დიდი მონაცემები კი განთავსებულია გაზიარებულ ბლოკში. გაზიარებულ ბლოკებს ორი სახის სათაური აქვთ: ჩვეულებრივი ბლოკი 16-ბაიტიან `RcShared`-სა და მონაცემებს ერთსა და იმავე გამოყოფაში ათავსებს, ხოლო განცალკევებული სათაური `DetachedShared` ცალკე გამოიყოფა და მიუთითებს ზუსტი ზომის უმ ბლოკზე. მხოლოდ `LocalBuf` ახორციელებს `Clone`-ს: მნიშვნელობაში ჩაშენებული მონაცემები იკოპირება ბაიტ-ბაიტ, სტატიკური მონაცემები გაზიარდება, ხოლო გაზიარებულ ბლოკზე მითითებების მთვლელი ერთით იზრდება.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` ახორციელებს `Deref<Target = [u8]>`-სა და `AsRef<[u8]>`-ს, ხოლო `LocalBufMut` დამატებით ახორციელებს `DerefMut`-სა და `AsMut<[u8]>`-ს.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: მნიშვნელობაში ჩაშენებული მონაცემების ზედა ზღვარი; მუდმივა მნიშვნელობაა 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: ცარიელი მნიშვნელობა გამოყოფას არ აკეთებს; სტატიკური მტვირთავი კოპირდენს არ იზიარებს。
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: მონაცემები ინლაინური მნიშვნელობაში ან ჩვეულებრივ გაზიარებულ ბლოკში კოპირდება.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: `INLINE_CAP`-ზე ნაკლები მოცულობის მონაცემები ინლაინურად კოპირდება; უფრო დიდი მონაცემები პირდაპირ იღებენ `Vec`-ის ჰიპ-ალოკაციას, გარეშე კოპირებისა თუ ხელახლა ალოკაციის; ცარიელი ვექტორი ჩვეულებრივად კოპირდება და ჰიპ-ალოკაცია თავად ათავისუფლებს.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: ხილური ბაიტები。
+059C-3kGELZGGnaJw4IhYw `slice`: ჩაშენებული მტვირთავი ახალ ჩაშენებულ მნიშვნელობაში კოპირდება; სტატიკური და ჯამური ბლოკები ნულოვანი კოპირებით იზიარდებიან; ჯამურ ბლოკში ჯერ რაოდენობა ერთით იზრდება, შემდეგ მითითება წინ გადაინაცვლებს。
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: მიცემულ პოზიციაზე ხილური ბაიტები ორ ნაწილად იყოფა; ჯამურ ბლოკში მხოლოდ მითითება იზრდება და მითითება გადაინაცვლებს, ჩაშენებული მტვირთავი ადგილზე კოპირდება。
+mVMy0onX-QX311A54zqPfA `try_into_mut`: წარმატებულია მხოლოდ მაშინ, როცა მონაცემები ჩვეულებრივ გაზიარებულ ბლოკს ან დამოუკიდებელ სათაურის ბლოკს წარმოადგენს და `ref_cnt == 1`; ინლაინური, სტატიკური, სხვა მფლობელების მქონე და რეზერვიდან მიღებული ბლოკები უცვლელად რმდება. დამოუკიდებელ სათაურის ბლოკს ერთდროულად ვაღდება სათაური და აღდგა უსახელო, წერადი ბუფერად, საწყისი ბაზის მისამართისა და მოცულობის მიხედვით. წარმატების შემთხვევაში, როცა `len > 0`, `ptr`-დან ბლოკის ბოლომდე წერადია; `len == 0`-ისთვის წინსაკრები პირდაპირ დაბრუნდება.
+j1ixPPM-iah6Pkfr02j9SA `LocalBuf`-ის `IoBuf::into_raw` არაცარიელი ჩაშენებული მტვირთავი ჯერ ჯამურ ბლოკში ამაღლდება, ამიტომ ტოკენის აყენება ბირთვში გადაცემული მისამართის არასწორადებას არ ქმნის; ცარიელი ჩაშენებული ნულოვანი სიგრძის აფარულ მისამართს ბრუნვება。ტოკენი `LocalRaw` მთლიანად ხსნის საწყის მნიშვნელობას; `from_raw` პირდაპირ სტეხს。
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut`-ს არა აქვს ინლაინური გზა და არ აკმაყოფილებს `Clone`-ს: `with_cap`, როცა `cap > 0`, პირდაპირ ალუკაციას ზუსტად `cap` ბაითიან უსახელო ბლოკს, სხვა სათაურის გარეშე, ამიტომ 4 KiB მოთხოვნა ზუსტად ეხება ალოკატორის 4 KiB ზომის კლასს; `cap == 0`-ის შემთხვევაში, როგორც `new`-ში, ალოკაცია არ ხდება. ექსკლუზიური განაგება უსახელო ბლოკს პირდაპირ ათავისუფლებს.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: ქმნის ცარიელ მნიშვნელობას, გამოყოფს ზუსტად `cap` ბაიტიან უმ ბლოკს ან ერთ გამოყოფაში ათავსებს გაზიარებულ სათაურსა და მონაცემებს, შემდგომი `freeze`-ისთვის მათ პირდაპირ გადასაბარებლად.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: ხილური სიგრძე, ტევრადობა, ცარილობის შემოწმება და დარჩენილი ჩაწერადი მხარე。
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: ხილური ბაიტების წაკითხვა-ჩაწერა და სიგრძის მორიგება; `set_len` არის `unsafe`。
+gKCcTZBoPD3D35qFFAo8Ng `clear`: ყველა ბაითს მალავს და, როცა ერთადერთი მფლობელია, ბლოკის თავში გათავისუფლებულ წინსაკრებს მოცულობაში მიათვლებს; დამოუკიდებელ სათაურის ბლოკს ერთდროულად ვაღდება სათაური და აღდგა უსახელო მდგომარეობაში.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: დარჩენილი მოცულობა საკმარისია — ალოკაცია არ ხდება; ერთადერთი მფლობელია და მთელი ბლოკი მადებიარა — წინსაკრები ბლოკის თავში გადატანილი და დაბრუნებული; სხვა შემთხვევაში ალუკაცია მინიბს ახალ უსახელო ბლოკს, მოცულობა იქნება `len + additional`, `GROW_MIN` (64) და ძველი მოცულობის ორმაგი სამიდან მაქსიმუმი, შემდეგ წინსაკრები კოპირდება.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: ჯერ ადგილს უზრუნველყოფს, შემდეგ დამატებას ახდენს。
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: პირველი `at` ბაითი ან მთელი მონაკვეთი გაიქვსება მარტო წაკითხვად `LocalBuf`-ად, ცვლად მნიშვნელობასა და მის საზღვარებთან ერთსა და იმავე ბლოკს იზიარებს, დიაპაზონები კი არ იღლადებიან; უსახელო ბლოკი პირველი გაზიარებისას ჯერ მიიღებს დამოუკიდებელ სათაურს, `freeze` კი `INLINE_CAP`-ზე ნაკლები მოცულობის მონაცემთა შემთხვევაში ინლაინურად კოპირებს და უსახელო ბლოკს ათავისუფლებს.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` ბირთვში გადაცემული ტოკენია; `LocalBufMut`-ის `into_raw` მის ხილულ წინა ნაწილს აბარებს, `into_raw_mut` კი მთლიან ტევრადობას。
+aHRXTSnk5QgpQuBPLF8kZw # გვერდის ზომა და გასწორება
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) მხოლოდ პირდაპირი I/O-ის მინიმალური გასწორებაა, ბირთვული საბაზისო გვერდის ტოლობა არ არის: Apple Silicon-ის საბაზისო გვერდი 16 KiB-ია, ზოგი arm64 Linux-ზე — 64 KiB. `PageArena`-ის მიბმის სიგრძე, `discard_range`-ის შემოსატანის სიგრძე და ბექენდის `F_NOCACHE`/პირდაპირი ჩაწერის გაწყვეტები ყველა საბაზისო გვერდით უნდა გამოითვლას.
+90OkjziEpjwpJFudkKW-iw `page_byte`: მიმდინარე პროცესის საბაზისო გვერდი, Unix-ზე `sysconf(_SC_PAGESIZE)`-ით ამოხსნა; `feature = "std"`-თან `OnceLock`-ით ერთხელ ინახება, `no_std + alloc` კონფიგურაცია ყოველხელ იკითხებს, `OnceLock`-ს არ იყენებს; Windows, Miri და სუფთა მეთაზე `ALIGN_4K`-ზე ბრუნდება.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`, პირდაპირი I/O და დესკრიპტორის დონის უკაშის ტრანსფერი ერთი და იმავე მარცვლას იყენებს.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: სიგრძე ზევით/ქვევით მთელ საბაზისო გვერდებზე ღორავს; ზევით დაწელვის დასხევისას `usize::MAX`-ში გაჯდის, განმეულების დროს ლაისაუტის შემოწმება მაინც უარყოფს.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` ტევრის ზევით მთელ საბაზისო გვერდებზე ღორავს, `len` ყოველთვის საბაზისო გვერდის ზუსტი ღეროა; `discard_range` მხოლოდ შიგნით მთელ საბაზისო გვერდებზე აკუმბს, გვერდებს შორის მდებარე რეგიონი ცოცხალი ქვეგვერდის მონაცემებს არ აზიანებს.
+WStAm_ubq8sIP2oB1miA0Q # გვერდ-ბლოკების პული
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` ხუთფენიანი ბლოკის ზომაა; `CLASS_CNT` 5-ია。
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` შესაბამისად 1, 2, 4, 16 და 64 KB-ია。
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: პირველი სამი ფენა არენაზე 64 ბლოკს შეიცავს, `K16` — 32, `K64` — 16。
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: ბლოკის ზომა გამრავლებული ბლოკების რაოდენობაზე; ყოველთვის 4 KB-ის მთლიანი კოეფიციენტია。
+AaYFspzrby3fvltxzjNjcQ `for_size`: საზომის შეცვლაზე მცირესა შეძლებული ფენა; ნული ან 64 KB-ზე მეტი `None`-ს ბრუნვებს。
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` დაბრუნების სტრატეგიას აღწერს; `new` ნაგულისხმევად არენებს არ ინახავს, დაბრუნება ორი უწყვეტი თავისუფალი ბიჯის შემდეგ ხდება。
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: თითოეული ფენის თავისუფალ მდგომარეობაში მინიმალურად ინახავდი არენების რაოდენობა。
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: რამდენი უწყვეტი თავისუფალი ბიჯი სჭირდება დაბრუნების დაშვებამდე。
+3fITQLDW4CAxx8BfeCtYDw `BufPool` ერთ ბირთვში ხუთი სტატის საგამოქმედი ზონა აქვს, თითოეული საგამოქმედი ზონა პირდაპირ ბირთვიდან გამაპირებულია, ბლოკების მდგომარეობა `u64` ბიტურ სურათშია შეუმდბარი: პირველი 64 საგამოქმედი ზონის ხელმისაწვდომობის ბიტები ინლაინურად ტყავზეა, მეტი კი დამატებით ბიტურ სურათშია. განაწილება და დაბრუნება ინლაინური ცხელი გზებია; დაბრუნებისას მხოლოდ მაშინ იწერება ხელმისაწვდომობის ბიტი, როცა საგამოქმედი ზონა სრულად დასავსე მდგომარეობიდან თავისუფალი ბლოკების მქონემდე იცვლება, სხვა შემთხვევაში ბიტური სურათი არ შეეხება. ტყავის მდგომარეობა `UnsafeCell`-შია, თითოეული ოპერაცია იმავე გამოძახებაში მხოლოდ ერთხელ იღებს ექსკლუზიურ დაბადობას და立უველად დასრულებს, მადარცევს დამავადობის კონფლიქტს და `RefCell`-ის რუნტაიმის შემოწმებას არ შეუძნა; `handle_cnt` სტრუქტურის პირველ ველშია, `Rc`-ის მითითებების მრიცხვასა და პირველი ტყავის ცხელ ველებს პირველ კაშის ზოლს იზიარებს, დაბრუნების გზა ჯერ მას წვრთმის და შემდეგ გადაწყვეტს, შეეხება თუ არ თავისუფალი მდგომარეობა.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: პულის შექმნასა და სტრატეგიის კითხვა ან დაყენება。
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: საცხოვრებო ბლოკის გამოტანა მინიშნებული ფენის ან მცირესა შეძლებული ზომისთვის; მეორე ნულისა და ზედმეტად დიდი ზომისთვის `None`-ს ბრუნვება。
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: მიიღებს მონოტონურ ნანოწამის ჩითვლას, მთლიანი ექსპონენციალური წონის გასაშვები საშუალოთი მაღალი წყლის ნიშნის შეფასებას, თავისუფალი არენების განუკავიერებას ან მუდმივი გვერდების ადგილზე განუკარგავას, დაბრუნებული რაოდენობას ბრუნვება。
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ცალკეული ზომის კლასის ან ყველა ზომის კლასის აქტიური ბლოკების, გამოსახული გვერდების არენებისა და გამოსახული ბაიტების რაოდენობა.
+dpITRB996STQYkPq2MalOA კლონირება მხოლოდ ხელსაწოთა რაოდენობას ზრდის; ბოლო ხელსაწოს გათავისდებაზე, სრულიად თავისუფალი არენები აუცილებლად განუკავიერდება, ხოლო დაკავებული არენები ბოლო ბლოკის დაბრუნებისას ავტომატურად თავისუფლდება。
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` `ReclaimHook`-ს განსაზღვრავს, `BufPool`-ის `on_reclaim` `trim_idle_rss`-ზე აგზავნის.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: გაზიარებულ კოლექციის მდგომარეობასთან დაკავშირებულ `Weak<dyn ReclaimHook>`-ს ამოუფხავს. ღერძი გვერდის ბლოკების კოლექციასთან ერთად ცოცხლობს, დრივაის შემოსატან ღერძის რეგისტრაციისას `Weak`-ისთვის ერთადერთი მიზნის `Rc<BufPool>` აღარ ინახება.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` გამოტანილი ჩაწერადი ბლოკია; გაზავება, გაყინვა ან ტოკენის გათავისდება ბლოკს არენაში ბრუნვება。
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: ხილური სიგრძე, ბლოკის ზომა, ფენა და სიგრძის მორიგება。
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: ხილური ბაიტები და `unsafe` სიგრძის მორიგება。
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: მთელი ბლოკის უინიციალიზებული ხედები და პირველი ბაიტის მისამართი, `len`-ით კვეთა არ ხდება; headroom/tailroom-ის ინახვის შემსრავებლები `len` ნულის გასაშვებადც კი ნებისმიერ გაწყვეტას პირდაპირ მისამართობენ, საბაზისო მისამართის თვითონ კეშში დებადის გარეშე.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`: საჭიროების მიხედვით ხილული სიგრძის გაფართოება `offset + need`-მდე და წერადი სლაისის დაბრუნება; სრულად დაინიციალიზებული ბლოკების განმეორებითი ნულებით შევსების გამოტოვება; ბოლოს არაწერილი არეალის ნულებით შევსება საჭიროების მიხედვით მხოლოდ იმ შემთხვე
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: ხილურ ბაიტებს `LocalBuf`-ად იყინება, სათავში პირადი გათავისდების დაბრუნება მქონე ბლოკის სათავი იყენება; მაშინაც კი, თუ პულის ყველა ხელსაწო გათავისდება, ბოლო ხედის გაზავებისას ბლოკი სწორ არენაში ბრუნდება; ცარიელი მნიშვნელობა პირდაპირ ბრუნდება。
+YCWuDBhM0WpwD_g1jfbKSA `IoBuf`-ს, `IoBufMut`-ს და `SetLen`-ს ახორციელებს; ტოკენი `PooledRaw` მთლიან ბლოკს უдержებს。
+NfRfJpaMVyKLy-6EyzxoSA # კომბინატორები
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` და `WriteAtRentExt` ყველა შესაბამის ნაკადზე ავტომატურად ხორციელდება, მუხლად `impl Future`-ს ბრუნვება, აპარატულ-მუხლად შეფარვით。
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: `0..buf_cap()` დავსებას აწარმოებს; პირველი ციკლი ბუფერს ნაკადში პირდაპირ ატოებს, `Slice`-ის გარეშე, დავსების შემთხვევაში立უველად დაბრუნდება, მხოლოდ ნაწილობრივი წიგნობა ან `Interrupted` გადააქვს განგრების ციკლში; ნულოვანი მოცულობა პირდაპირ წარმატებულია, `u32::MAX`-ის გადაწემა წარმოსაჩენად უარდება; წყარის გადინაგული გასრულება `UnexpectedEof`-ს აქვს, ნაკადის ბუფერის მცირება კი `InvalidData`-ს.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: მთელ დასრულებულ წინსაკრებს წერს; პირველი ციკლი ასევე პირდაპირ ატოებს ბუფერს, ერთხელ გაწერის შემდეგ立უველად დაბრუნდება; მიღმელის სვრიბა ერთი ბაითის `WriteZero` აქვს.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: `total_len`-ის მიხედვით მთელ ვექტორს წერს, ნაწილობრივი ჩაწერის შემდეგ შიდა კურსორი მიღებული ბაიტები მარცვალს, შემდეგი ეტაპი სწორი პოზიციიდან განაგრძობს; `(შედეგი, მიღებული ბაიტები, საწყისი ვექტორი)`-ს აუბრუნებს, წარუმატებლობისასაც ჩაწერილ წინაზღვას მისცემს, შემსრავებელს ეხმარება მთელი ფრაგმენტის ხელახლა აღვადების შესაფასებლად.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: `&self`-ით `off`-დან უწყვეტი პოზიციაზე წაკითხვას ახდენს, ცხრილი პროგრესს სწრაფავს; ცხრილების ჯამის `u64`-ის გადახტომას `BufError::OffsetOverflow` აბრუნებს。
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: `&self`-ით ასრულებს მთელი ინიციალიზებული პრეფიქსის პოზიციურ ჩაწერას და საშუალებას იძლევა ერთსა და იმავე დესკრიპტორზე არაგადამფარ მონაკვეთებში ჩაწერა ერთდროულად მოხდეს.
+kzx86e17HWNffNFajPmYxg თითოეული მეთოდის შეცდომისას ბუფერი შეცდომასთან ერთად ბრუნდება。
+DLhnK_pQIbU6BWL4mxDecQ # მართვითი კოპირება
+L68sJCFX13luO2RUJzlEig `copy_managed` და `copy_managed_pooled` მართვითი რიდერის ყოველგვარ გამოტანილ სარკმელს მწერის მხარეს წერს: სარკმელი ჯერ სატრანზიტოში კოპირდება, შემდეგ `consume`-ით მოცილება, და მერე ჩაწერა მიმდინარეობს; ამიტომ ჩაწერა რიდერის რგოლურ ბუფერს არ იყენებს。
+y4q-ITHYSCBWdpfg6CPh2Q ორივე ერთსა და იმავე ციკლს იაზიარებს: საკეტი ტევრის მიმდინარე ფანჯრისთვის არასაკმარისობისას ხელახლა იღება, სხვანაირად ხელახლა იყენება; ფანჯრას ჯერ უშუშლო კოპირებით საკეტში გადააქვს და `set_len` გამოიწვევს, შემდეგ `consume` გაუქმებს.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: პირველი ეტაპი ფიქსირებულ 64 KB სათავრის `LocalBufMut` საკეტს განმეულებს.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: პირველ მარაგში სარკმლის ზომის მიხედვით პულიდან მცირესა შეძლებულ ბლოკს იღებს; სარკმლის ზრდისას მაქსიმუმ `K64`-მდე მატულობს, ყველა ფენის გადახტომა `InvalidInput`-ს აბრუნებს; სატრანზიტო ბლოკი პულიდანაა, ფრთქობის ან შეწყვეტისას პირდაპირ ბრუნდება。
+04hsi1xZodmT3-7jMjytBQ ორვე მწერის მხარის მიღებული ბაიტების ჯამს ბრუნვებს; `u64`-ის გადახტომა `InvalidData`-ს აბრუნებს。
+8ahGbc3hY8CASZM3yRN8lQ ორივეს სხვაობა მხოლოდ სატრანზიტოს წყაროშია: პირველი თვითონ სტეიკის ბლოკს ქმნის, მეორე კი პულის ბლოკებს ხელახლა იყენებს。
+YwGC61PiPBuce3LGiOs4EQ # არჩევითი ბაიტის ხელსაწოები
+DkI0hl3h0eM3OVtnV-jXSg არჩევითი `bytes` დეპენდენციის ჩართვისას, `ByteBuf` უცვლელ `Bytes`-ს ფარავს, `ByteBufMut` კი `BytesMut`-ს; ორივე `#[repr(transparent)]`-ია。
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, `Bytes`-თან ორმხრივი გადაქცევა; `IoBuf`-ს ახორციელებს, ტოკენი თავად `Bytes`-ია。
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`-ს, `IoBufMut`-ს და `SetLen`-ს ახორციელებს, ჩაწერადი მისამართი მთლიან ტევრადობას ფარავს。
+tA23ZZlj9wBszk_tJgd2Ng # თვისებები და კომპილაციის მართვა
+IbwZ13g_pjQFzdcrcXQTAw ნაგულისხმევად `std` ჩართულია; გამორთვის შემდეგ `#![no_std]` + `alloc`-ით კომპილდება, `aarch64-unknown-none`, `x86_64-unknown-none` და სხვა ოპ. სისტემის გარეშე მიზნებზე გამოყენებადი.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: მასმართლის ქცევას უცვლელად დატოვებს.
+6-AVvPMdyzrLjNP6LPbr0w `std`: მხოლოდ `std::io::Error`-ის კონვერტაციას ამატებს და `hio_trait/std`-ს, `thiserror/std`-ს და არჩევის `bytes/std`-ს გაატარებს.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: `ByteBuf` და `ByteBufMut` აჩენს; `bytes` საკუთარი ნაგულისხმევი თვისებები გამორთული აქვს, ამიტომ `no_std`-შიც გამოყენებადია.
+0UTdH_Ult6r3VZZb1YY2lg Unix-ის `libc` დამოკიდებულება ნაგულისხმევი თვისებებს გამორთავს, ამიტომ `--no-default-features`-ის `#![no_std]` კონფიგურაცია გამოყენებადია.
+33NHb8l53DH1eXEsc6nuWw `std`-ის გარეშეც `BufError` `hio_trait::IoError`-ში კონვერტირდება, მხოლოდ `std::io::Error`-ის კონვერტაციაა დაცული. სუფთა მეთის მიზნებზე გვერდის ბლოკის განმეულება გლობალური განმეულის `alloc_zeroed`-ს იყენებს, გათავისუფლება `dealloc`-ს, `discard_chunk` `false`-ს აუბრუნებს.
+poKragILYLYgze79K3O9rw # შეცდომები
+7VqfcHP6nea_10nFP_VZUQ `BufError` სამი ვარიანტს აცვლის: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` და `OffsetOverflow { off, delta }`. `std`-ის ჩართვისას `io::Error`-ში კონვერტაცია ზუსტად `InvalidInput`-ზე აბმება; ნებისმიერი თვისებების კომბინაციისას `hio_trait::IoError`-ში კონვერტაცია შესაძლებელია.
+GNakZMKWONZNsIWmoFjxLQ # პერფორმანსის შეფასების დეტალები
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
