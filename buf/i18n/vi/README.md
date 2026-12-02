@@ -335,8 +335,11 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 
 `LocalBuf` và `LocalBufMut` chỉ thuộc một nhân, bộ đếm tham chiếu đặt trong `Cell<u32>`, kiểu được đánh dấu không `Send` cũng không `Sync`.
 
-`LocalBuf` có ba cách lưu trữ: tải không vượt quá 23 byte (`INLINE_CAP`) đặt trong giá trị; tải tĩnh mượn `&'static [u8]`; tải lớn hơn đặt vào khối chung. Khối chung có hai loại đầu: khối thường đặt 16 byte `RcShared` cùng tải trong cùng một phân bổ, đầu tách rời `DetachedShared` phân bổ riêng, trỏ đến một khối trần có kích thước chính xác. Chỉ `LocalBuf` thực hiện `Clone`: tải inline sao chép từng byte, tải tĩnh chia sẻ, khối chung tăng một.
+`LocalBuf` có ba phương thức lưu trữ: dữ liệu không vượt quá `INLINE_CAP` (23 byte) được đặt ngay trong giá trị; dữ liệu tĩnh sử dụng lát cắt mượn `&'static [u8]`; dữ liệu lớn hơn được đặt trong khối dùng chung. Khối dùng chung có hai loại tiêu đề: khối thông thường đặt `RcShared` 16 byte và dữ liệu trong cùng một vùng cấp phát, còn tiêu đề tách rời `DetachedShared` được cấp phát riêng và trỏ tới một khối thô có kích thước chính xác. Chỉ `LocalBuf` triển khai `Clone`: dữ liệu nội tuyến được sao chép từng byte, dữ liệu tĩnh được dùng chung, còn khối dùng chung thì tăng bộ đếm tham chiếu lên một.
 
+`LocalBuf` triển khai `Deref<Target = [u8]>` và `AsRef<[u8]>`, còn `LocalBufMut` bổ sung thêm `DerefMut` và `AsMut<[u8]>`.
+
+- `INLINE_CAP`: giới hạn trên của dữ liệu nội tuyến, là hằng số 23.
 - `new` / `from_static`: giá trị rỗng không phân bổ, tải tĩnh không sao chép.
 - `copy_from_slice`: sao chép tải vào giá trị inline hoặc khối chung thường.
 - `from_vec`: tải không vượt quá `INLINE_CAP` được sao chép inline; tải lớn hơn trực tiếp tiếp quản phân bổ heap của `Vec`, không sao chép cũng không phân bổ lại; vector rỗng được xử lý theo sao chép thường và tự giải phóng.
@@ -349,6 +352,7 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 
 `LocalBufMut` không có đường dẫn inline, cũng không thực hiện `Clone`: `with_cap` khi `cap > 0` trực tiếp phân bổ khối trần không đầu đúng `cap` byte, không thêm bất kỳ đầu nào, nên yêu cầu 4 KiB trúng đúng lớp kích thước 4 KiB của bộ phân bổ; `cap == 0` cũng không phân bổ như `new`. Giải phóng độc quyền trực tiếp giải phóng khối trần.
 
+- `new` / `with_cap` / `with_shared_cap`: tạo giá trị rỗng, cấp phát một khối thô có đúng `cap` byte, hoặc cấp phát cả tiêu đề dùng chung và dữ liệu trong một lần để lần gọi `freeze` tiếp theo có thể chuyển giao trực tiếp.
 - `len` / `cap` / `is_empty` / `remaining_mut`: độ dài hiển thị, sức chứa, kiểm tra rỗng và phần còn lại có thể ghi.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: đọc/ghi byte hiển thị và điều chỉnh độ dài, `set_len` là `unsafe`.
 - `clear`: ẩn tất cả byte, và khi là chủ sở hữu duy nhất thì đưa tiền tố trống ở đầu khối vào dung lượng; khối đầu tách rời đồng thời tách khỏi đầu, khôi phục về trạng thái không đầu.
@@ -386,7 +390,7 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 - `new` / `with_cfg` / `cfg`: tạo hồ sơ và đọc hoặc đặt chính sách.
 - `alloc` / `alloc_for`: cho mượn khối theo cấp chỉ định hoặc kích thước nhỏ nhất chứa được, hàm sau trả về `None` với kích thước không và siêu lớn.
 - `trim_idle_rss`: nhận giá trị nanôgiây đơn điệu, ước tính mức cao bằng trung bình cộng di chuyển trọng số mũ nguyên, hủy ánh xạ vùng khối trang rảnh hoặc bỏ trang cư trú tại chỗ, trả về số lượng thu hồi.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: số khối hoạt động, số vùng khối trang ánh xạ và số byte ánh xạ.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: số khối đang hoạt động của một cấp hoặc toàn bộ các cấp, số vùng khối trang đã ánh xạ và số byte đã ánh xạ.
 - Nhân bản chỉ tăng bộ đếm tay nắm; khi tay nắm cuối cùng được giải phóng, vùng khối trang rảnh hoàn toàn hủy ánh xạ ngay, vùng khối trang bận tự giải phóng khi khối cuối cùng được trả về.
 - `PoolInner` triển khai `ReclaimHook`, `on_reclaim` của `BufPool` chuyển tiếp đến `trim_idle_rss`.
 - `reclaim_weak`: trả về `Weak<dyn ReclaimHook>` liên kết trạng thái pool chia sẻ. Móc cựa sống cùng vùng khối trang, trình điều khiển đăng ký móc thu hồi không cần giữ thêm `Rc<BufPool>` chỉ tồn tại cho `Weak`.
@@ -408,7 +412,7 @@ Tháo rời vùng đệm thứ nhất trước, token do guard giữ; khi tháo 
 - `write_all`: ghi ra toàn bộ tiền tố đã khởi tạo; lượt đầu cũng trực tiếp giao buffer, ghi xong một lần là trả về; bên nhận không chấp nhận byte nào báo `WriteZero`.
 - `write_vec_all`: ghi xong toàn vector theo `total_len`, sau ghi một phần, con trỏ bên trong ẩn các byte đã chấp nhận, vòng tiếp theo tiếp tục từ vị trí đúng; trả về `(kết quả, số byte đã chấp nhận, vector gốc)`, thất bại vẫn cho tiền tố đã ghi, bên gọi dựa vào đó để xác định có thể phát lại cả đoạn hay không.
 - `read_exact_at`: đọc có định vị liên tục từ `off` với `&self`, dịch chuyển tiến cùng tiến độ; tổng dịch chuyển vượt `u64` báo `BufError::OffsetOverflow`.
-- `write_all_at`: ghi có định vị độc quyền với `&mut self`, tránh ghi chồng chéo trên cùng một tay nắm.
+- `write_all_at`: ghi toàn bộ tiền tố đã khởi tạo tại vị trí chỉ định thông qua `&self`, cho phép ghi đồng thời vào các đoạn không giao nhau trên cùng một handle.
 
 Khi các phương thức gặp lỗi, vùng đệm được trả lại cùng lỗi.
 

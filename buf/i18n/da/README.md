@@ -335,8 +335,11 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 
 `LocalBuf` og `LocalBufMut` tilhører kun en kerne, referencetællingen er i `Cell<u32>`, typerne er markeret som hverken `Send` eller `Sync`.
 
-`LocalBuf` har tre opbevaringsmetoder: Payload på op til 23 byte (`INLINE_CAP`) opbevares i værdien; statisk payload låner `&'static [u8]`; større payload placeres i delte blokke. Delte blokke har to headtyper: almindelige blokke placerer de 16 byte `RcShared` og payload i samme allokering, adskilt head `DetachedShared` allokeres separat og peger på en råblok med præcis størrelse. Kun `LocalBuf` implementerer `Clone`: indlinet payload kopieres byte for byte, statisk payload deles, delte blokke inkrementeres med én.
+`LocalBuf` har tre lagringsmåder: nyttelast på højst `INLINE_CAP` (23 byte) ligger i værdien; statisk nyttelast låner `&'static [u8]`; større nyttelast lægges i en delt blok. Delte blokke har to slags headers: en almindelig blok placerer 16-byte `RcShared` og nyttelasten i samme allokering, mens den adskilte header `DetachedShared` allokeres separat og peger på en rå blok af præcis størrelse. Kun `LocalBuf` implementerer `Clone`: inline-nyttelast kopieres byte for byte, statisk nyttelast deles, og delt blok tælles op med én.
 
+`LocalBuf` implementerer `Deref<Target = [u8]>` og `AsRef<[u8]>`, og `LocalBufMut` tilføjer desuden `DerefMut` og `AsMut<[u8]>`.
+
+- `INLINE_CAP`: øvre grænse for inline-nyttelast, konstant 23.
 - `new` / `from_static`: Tom værdi allokerer ikke, statisk payload kopieres ikke.
 - `copy_from_slice`: Kopiér payloadet til en indlinværdi eller en almindelig delt blok.
 - `from_vec`: Payload på op til `INLINE_CAP` kopieres indlin; større payload overtager direkte `Vec`'s heap-allokering uden at kopiere eller allokerer om; tom vektor behandles som almindelig kopiering og frigøres selv.
@@ -349,6 +352,7 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 
 `LocalBufMut` har ingen indlinsti og implementerer ikke `Clone`: `with_cap` allokerer ved `cap > 0` direkte en råblok på præcis `cap` byte uden head, så en 4 KiB-forespørgelse rammer allokatorens 4 KiB-størrelsesklasse præcist; `cap == 0` allokerer ikke, ligesom `new`. Eksklusiv destruktion frigør råblokken direkte.
 
+- `new` / `with_cap` / `with_shared_cap`: opretter en tom værdi, allokerer en rå blok på præcis `cap` byte, eller allokerer delt header og nyttelast på én gang, så en efterfølgende `freeze` direkte kan overtage den.
 - `len` / `cap` / `is_empty` / `remaining_mut`: Synlig længde, kapacitet, tomhedstest og resterende skrivebar.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: Læs/skriv synlige bytes og justér længde, `set_len` er `unsafe`.
 - `clear`: Skjuler alle byte, og hvis det er den eneste ejer, tilskrives den fremliggede prefix i blokstarten tilbage til kapaciteten; adskilt head-blok frigives fra head og gendannes til head-løs tilstand.
@@ -386,7 +390,7 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 - `new` / `with_cfg` / `cfg`: Opret pulje og læs/sæt strategi.
 - `alloc` / `alloc_for`: Lån blok i angivet klasse eller mindste rumsende størrelse; sidstnævnte returnerer `None` for nul og overskridende størrelser.
 - `trim_idle_rss`: Modtag monotont nanosekund-læsning, estimér højvande ved integer-baseret eksponentielt vægtet glidende gennemsnit, afmapper inaktive sideblok-områder eller kassér permanente sider på plads, returnerer antallet genvindt.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: Aktive blokke, mappede sideblok-områder og mappede bytes.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: antal aktive blokke i én størrelsesklasse eller alle, mappede sideblokområder og antal mappede byte.
 - Clone inkrementerer kun handle-tælleren; når den sidste handle frigives, afmappes fuldt inaktive sideblok-områder med det samme, aktive sideblok-områder frigives når den sidste blok returneres.
 - `PoolInner` implementerer `ReclaimHook`, og `BufPool`'s `on_reclaim` videresender til `trim_idle_rss`.
 - `reclaim_weak`: Returnerer en `Weak<dyn ReclaimHook>` bundet til den fælles pools tilstand. Krogen lever i sidebrik-området, så driveren ved registrering af genvindingskrogen ikke behøver at beholde en `Rc<BufPool>`, der kun eksisterer for `Weak`'s skyld.
@@ -408,7 +412,7 @@ Ved dekonstruktion af den første buffer holder guard token; hvis anden dekonstr
 - `write_all`: Skriv hele den initialiserede prefix; første gang overgives bufferen ligeledes direkte, ved fuldt skrevet returneres; hvis modtager ikke accepterer et eneste byte rapporteres `WriteZero`.
 - `write_vec_all`: Skriver hele vektoren ifølge `total_len`; efter en delvis skrivning skjuler en intern cursor de modtagne byte, og næste runde fortsætter fra den korrekte position. Returnerer `(resultat, antal modtagne byte, oprindelig vektor)`; ved fejl gives den skrevne præfiks ligeså, så kalleren kan vurdere om hele segmentet kan spilles igen.
 - `read_exact_at`: Med `&self` fra `off` continuous positioneret læsning, offset flyttes med fremskridt; hvis offset-addition overskrider `u64` giver `BufError::OffsetOverflow`.
-- `write_all_at`: Med `&mut self` eksklusive positioneret skrivning, undgå krydsning af skrivelser på samme handle.
+- `write_all_at`: positioneret skrivning af hele det initialiserede præfiks med `&self`, hvilket muliggør samtidige skrivninger til ikke-overlappende områder på samme håndtag.
 
 Alle metoder returnerer bufferen sammen med fejl ved fejl.
 

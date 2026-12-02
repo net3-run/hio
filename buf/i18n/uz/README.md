@@ -335,8 +335,11 @@ Birinchi bufer buzilganda tokenni avval gvardiya saqlaydi, ikkinchi buzishda pan
 
 `LocalBuf` va `LocalBufMut` faqat bitta yadroga tegishli, referent soni `Cell<u32>` da saqlanadi, tip na `Send` na `Sync` deb belgilangan.
 
-`LocalBuf` uch xil saqlash usuli bor: 23 baytdan oshmaydigan (`INLINE_CAP`) yuklama qiymat ichiga joylanadi; statik yuklama `&'static [u8]` dan foydalanadi; kattaroq yuklamalar umumiy bloklarga joylanadi. Umumiy blokning ikki xil tasi bor: oddiy blok 16 baytli `RcShared` ni yuklama bilan bir xil ajratilishga joylashtiradi, ajratilgan tasi `DetachedShared` alohida ajratiladi va aniq o'lchamdagi xam blokka ishora qiladi. Faqat `LocalBuf` `Clone`'ni amalga oshiradi: inline yuklama bayt-bayt nusxalanadi, statik yuklama ortiqcha nusxalanmaydi, umumiy blok hisobi birga oshadi.
+`LocalBuf` ning uch xil saqlash usuli bor: `INLINE_CAP` (23 bayt)dan oshmaydigan yuk qiymat ichida joylashtiriladi; statik yuk `&'static [u8]` orqali qarzga olinadi; kattaroq yuk esa umumiy blokka joylashtiriladi. Umumiy bloklarning ikki xil sarlavhasi bor: oddiy blokda 16 baytli `RcShared` yuk bilan birga bitta xotira ajratishda joylashtiriladi, ajratilgan `DetachedShared` sarlavhasi esa alohida ajratiladi va hajmi aniq mos keladigan xom blokni ko‘rsatadi. `Clone` faqat `LocalBuf` uchun amalga oshirilgan: ichki yuk baytma-bayt nusxalanadi, statik yuk umumiy foydalaniladi, umumiy blokning havolalar hisoblagichi esa bir birlikka oshiriladi.
 
+`LocalBuf` `Deref<Target = [u8]>` va `AsRef<[u8]>` ni amalga oshiradi, `LocalBufMut` esa qo‘shimcha ravishda `DerefMut` va `AsMut<[u8]>` ni amalga oshiradi.
+
+- `INLINE_CAP`: ichki yuk hajmining yuqori chegarasi, konstanta qiymati 23.
 - `new` / `from_static`: bo'sh qiymat ajratmaydi, statik yuk nusxalanmaydi.
 - `copy_from_slice`: yuklamani inline qiymatga yoki oddiy umumiy blokka nusxalash.
 - `from_vec`: `INLINE_CAP` o'lchamidan oshmaydigan yuklamalar inline nusxalanadi; kattaroq yuklamalar `Vec` ning stek ajratilisini bevosita o'ziga oladi, nusxalamasdan va qayta ajratmasdan; bo'sh vektor oddiy nusxalash bilan ishlash va o'zi ajratish.
@@ -349,6 +352,7 @@ Birinchi bufer buzilganda tokenni avval gvardiya saqlaydi, ikkinchi buzishda pan
 
 `LocalBufMut` da inline yo'lboshi yo'q, `Clone`'ni ham amalga oshirmaydi: `with_cap` `cap > 0` bo'lganda aynan `cap` bayt tashasiz xam blok ajratadi, hech qanday tasha qo'shmasdan, shuning uchun 4 KiB so'rovi ajratuvchining 4 KiB o'lcham siniga aniq to'g'ri keladi; `cap == 0` va `new` bir xil bo'lib, ajratmaydi. Yolg'iz egar bo'lganda xulosi xam blokni to'g'ridan-to'g'ri qaytaradi.
 
+- `new` / `with_cap` / `with_shared_cap`: bo‘sh qiymat yaratadi, hajmi aynan `cap` bayt bo‘lgan xom blok ajratadi yoki umumiy sarlavha va yukni yagona xotira ajratishda joylashtiradi, bu ularni keyingi `freeze` chaqiruvida to‘g‘ridan-to‘g‘ri topshirish imkonini beradi.
 - `len` / `cap` / `is_empty` / `remaining_mut`: ko'rinadigan uzunlik, sig'im, bo'shlikni tekshirish va qolgan yozish mumkin bo'lgan qism.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: ko'rinadigan baytlarni o'qish/yozish va uzunlikni sozlash, `set_len` — `unsafe`.
 - `clear`: barcha baytlarni yashiradi va u yagona egar bo'lganda blok boshida bo'shlab qoldirilgan oldingi qismini sig'imga qaytadan hisoblaydi; ajratilgan tasi bloki tasasidan ajralib, tashasiz holatga tiklanadi.
@@ -386,7 +390,7 @@ Birinchi bufer buzilganda tokenni avval gvardiya saqlaydi, ikkinchi buzishda pan
 - `new` / `with_cfg` / `cfg`: hovuli yaratish va strategiyani o'qish yoki sozlash.
 - `alloc` / `alloc_for`: belgilangan daraja yoki eng kichik sig'adigan o'lchamdagi blokni qarzga beradi, ikkinchisi nol va juda katta o'lchamlar uchun `None` qaytaradi.
 - `trim_idle_rss`: monoton nanosekund o'qimlarini qabul qiladi, butun sonli eksponentali og'irlikli suruvchi o'rtacha asosida yuqori darajani baholaydi, bo'sh sahifa bloklar hududlarining mappingini bekor qiladi yoki doimiy sahifalarni o'z joyida tashlab yuboradi, qayta tiklangan miqdorni qaytaradi.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: faol bloklar, mapping qilingan sahifa bloklar hududlari va mapping qilingan baytlar soni.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bitta toifadagi yoki barcha faol bloklar, xotiraga akslantirilgan sahifa-blok arenalari va akslantirilgan baytlar soni.
 - Klonlash faqat tutqichlar sonini oshiradi; oxirgi tutqich ozod qilinganda, to'liq bo'sh sahifa bloklar hududlari darhol mappingdan chiqariladi, band hududlar esa oxirgi blok qaytarilganda o'zi ozod qilinadi.
 - `PoolInner` `ReclaimHook` ni amalga oshiradi; `BufPool` ning `on_reclaim` `trim_idle_rss` ga yo'naltiriladi.
 - `reclaim_weak`: umumiy havuz holatiga bog'langan `Weak<dyn ReclaimHook>` ni qaytaradi. Huk sahifa bloki hududi bilan birga yashaydi; drayver qayta olish hukini ro'yxatga olishda faqat `Weak` uchun mavjud bo'lgan `Rc<BufPool>` ni saqlab qolish shart emas.
@@ -408,7 +412,7 @@ Birinchi bufer buzilganda tokenni avval gvardiya saqlaydi, ikkinchi buzishda pan
 - `write_all`: butun boshlangan oldingi qismini yozadi; birinchi davr ham xuddi shu tushuncha bo'lib, bufer to'g'ridan-to'g'ri topshiriladi, bir martalik to'liq yozilsa qaytariladi; qabul qiluvchi bitta ham bayt qabul qilmasang `WriteZero`.
 - `write_vec_all`: `total_len` bo'yicha butun vektorni yozadi; qisman yozishdan keyin ichki kursor qabul qilingan baytlarni yashiradi, keyingi davra to'g'ri pozitsiyada davom etadi; qaytaradi `(natija, qabul qilingan baytlar soni, asl vektor)`; muvaffaqiyatsizlikda ham yozilgan prefiksni beradi — chaqiruvchi shu asosida to'liq takrorlash mumkinligini baholaydi.
 - `read_exact_at`: `&self` orqali `off` dan boshlab uzluksiz joylashgan o'qish, siljish progressga qarab oldinga siljiydi; siljishlar yig'indisi `u64` dan oshsa `BufError::OffsetOverflow` xatosi beriladi.
-- `write_all_at`: `&mut self` orqali ekskluziv joylashgan yozish, bir tutqichdagi yozishlarning qatlamasligini ta'minlaydi.
+- `write_all_at`: `&self` orqali butun initsializatsiya qilingan prefiksni belgilangan pozitsiyadan yozadi va bir tutqichda o‘zaro kesishmaydigan segmentlarga konkurent yozishga ruxsat beradi.
 
 Har bir metod xatolikda bufer xatolik bilan birga qaytariladi.
 

@@ -335,8 +335,11 @@ Selepas penguraian penimbal pertama, token dipegang oleh penjaga; jika penguraia
 
 `LocalBuf` dan `LocalBufMut` hanya milik satu teras, kiraan rujukan diletakkan dalam `Cell<u32>`, jenis ditanda sebagai bukan `Send` dan bukan `Sync`.
 
-`LocalBuf` mempunyai tiga cara penyimpanan：muatan tidak melebihi 23 bait（`INLINE_CAP`）diletakkan dalam nilai；muatan statik meminjam `&'static [u8]`；muatan yang lebih besar diletakkan dalam blok kongsi。Blok kongsi mempunyai dua jenis header：blok biasa meletakkan 16 bait `RcShared` bersama muatan dalam penugasan yang sama，header berasingan `DetachedShared` ditugaskan secara berasingan dan menunjukkan blok telanjang saiz tepat。Hanya `LocalBuf` melaksanakan `Clone`：muatan dalam talian disalin byte demi byte，muatan statik dikongsi，blok kongsi ditambah satu。
+`LocalBuf` mempunyai tiga cara penyimpanan: muatan yang tidak melebihi `INLINE_CAP` (23 bait) disimpan dalam nilai; muatan statik meminjam `&'static [u8]`; muatan yang lebih besar dimasukkan ke dalam blok kongsi. Blok kongsi mempunyai dua jenis kepala: blok biasa meletakkan `RcShared` 16 bait bersama muatan dalam peruntukan yang sama, kepala terpisah `DetachedShared` diperuntukkan secara berasingan, menunjuk kepada blok mentah bersaiz tepat. Hanya `LocalBuf` melaksanakan `Clone`: muatan inline disalin bait demi bait, muatan statik dikongsi, blok kongsi ditambah satu.
 
+`LocalBuf` melaksanakan `Deref<Target = [u8]>` dan `AsRef<[u8]>`, `LocalBufMut` menambah `DerefMut` dan `AsMut<[u8]>`.
+
+- `INLINE_CAP`: had atas muatan inline, pemalar 23.
 - `new` / `from_static`: nilai kosong tidak mengalokasi, muatan statik tidak disalin.
 - `copy_from_slice`：salin muatan ke dalam nilai dalam talian atau blok kongsi biasa。
 - `from_vec`：muatan tidak melebihi `INLINE_CAP` disalin dalam talian；muatan yang lebih besar terus mengambil alih penugasan tumpukan `Vec`，tiada salinan dan tiada penugasan semula；vektor kosong diproses sebagai salinan biasa dan dibebaskan sendiri。
@@ -349,6 +352,7 @@ Selepas penguraian penimbal pertama, token dipegang oleh penjaga; jika penguraia
 
 `LocalBufMut` tiada laluan dalam talian，dan tidak melaksanakan `Clone`：`with_cap` apabila `cap > 0` terus menugaskan blok telanjang tanpa header tepat `cap` bait，tiada header tambahan，jadi permintaan 4 KiB tepat akan mencapai kelas saiz 4 KiB perugak；`cap == 0` seperti `new` tiada penugasan。Pemusnah eksklusif terus membebaskan blok telanjang。
 
+- `new` / `with_cap` / `with_shared_cap`: mencipta nilai kosong, memperuntukkan blok mentah bersaiz tepat `cap` bait, atau memperuntukkan kepala kongsi dan muatan sekali gus, untuk diserahkan terus oleh `freeze` berikutnya.
 - `len` / `cap` / `is_empty` / `remaining_mut`: panjang nampak, keupayaan, pemeriksaan kosong dan baki boleh ditulis.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: baca-tulis bait nampak dan pelarasan panjang, `set_len` ialah `unsafe`.
 - `clear`：sembunyikan semua bait，dan apabila ia pemilik tunggal，prefix yang dikosongkan di kepala blok dikira semula ke kapasiti；blok header berasingan akan melepaskan header secara serentak，dipulihkan kepada keadaan tanpa header。
@@ -386,7 +390,7 @@ Selepas penguraian penimbal pertama, token dipegang oleh penjaga; jika penguraia
 - `new` / `with_cfg` / `cfg`: mencipta kolam dan membaca atau menetapkan strategi.
 - `alloc` / `alloc_for`: meminjamkan blok kelas yang dinyatakan atau saiz minimum yang mampu ditampung, yang kedua mengembalikan `None` untuk sifar dan saiz luar biasa.
 - `trim_idle_rss`: menerima pembacaan nanosaat monoton, menganggarkan paras tinggi menggunakan purata bergerak tertimbang eksponen integer, menanggalkan pemetaan arena blok halaman penganggur atau membuang halaman terus di tempat, mengembalikan bilangan pemulihan.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blok aktif, arena blok halaman dipetakan dan bilangan bait dipetakan.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blok aktif satu aras atau keseluruhan, kawasan blok halaman terpeta dan bilangan bait terpeta.
 - Klon hanya menambah kiraan pemegang; apabila pemegang terakhir dilepaskan, arena blok halaman sepenuhnya penganggur segera ditanggalkan pemetaannya, arena blok halaman sibuk dilepaskan sendiri apabila blok terakhir dikembalikan.
 - `PoolInner` melaksanakan `ReclaimHook`; `on_reclaim` bagi `BufPool` mengalihkan kepada `trim_idle_rss`.
 - `reclaim_weak`: mengembalikan `Weak<dyn ReclaimHook>` yang terikat kepada keadaan kolam berkongsi. Hooks hidup bersama kawasan blok halaman; pemacu tidak perlu lagi memegang `Rc<BufPool>` yang wujud semata-mata untuk `Weak` ketika mendaftar hooks pemulihan.
@@ -408,7 +412,7 @@ Selepas penguraian penimbal pertama, token dipegang oleh penjaga; jika penguraia
 - `write_all`：tulis keseluruhan prefix yang diinisialisasi；laluan pertama juga menyerahkan penimbal secara langsung，selesai menulis sekali terus pulangkan；penerima tidak menerima sebarang bait laporkan `WriteZero`。
 - `write_vec_all`: menulis keseluruhan vektor mengikut `total_len`; selepas sebahagian ditulis, kursor dalaman menyembunyikan bait yang diterima, pusingan seterusnya meneruskan dari kedudukan yang betul. Mengembalikan `(hasil, bilangan bait diterima, vektor asal)`; kegagalan turut memberikan prafiks tertulis, pihak pemanggil menentukan sama ada boleh membalas seluruh segmen.
 - `read_exact_at`: dengan `&self` baca terkawal kedudukan serentak dari `off`, pemalaran bergerak maju mengikut kemajuan; penjumlahan pemalaran melebihi `u64` laporkan `BufError::OffsetOverflow`.
-- `write_all_at`: dengan `&mut self` tuliskan terkawal kedudukan eksklusif, mengelakkan pertindihan penulisan pada pemegang yang sama.
+- `write_all_at`: menulis keseluruhan awalan yang telah dimulakan dengan kedudukan `&self`, membenarkan penulisan serentak pada segmen yang tidak bertindih pada pemegang yang sama.
 
 Apabila kaedah berlalat, penimbal dikembalikan bersama ralat.
 

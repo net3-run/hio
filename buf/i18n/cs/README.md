@@ -335,8 +335,11 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 
 `LocalBuf` i `LocalBufMut` patří pouze jednomu jádru, referenční počet je v `Cell<u32>`, typ je označen jako ani `Send` ani `Sync`.
 
-`LocalBuf` má tři způsoby uložení: payload o velikosti do 23 bajtů (`INLINE_CAP`) se ukládá přímo do hodnoty; statický payload odkazuje na `&'static [u8]`; větší payload se umisťuje do sdíleného bloku. Sdílený blok má dva typy hlavičky: u běžného bloku se 16 bajtů `RcShared` i payload umisťují do stejné alokace, odpojená hlavička `DetachedShared` je alokována samostatně a ukazuje na přímý blok přesné velikosti. `Clone` implementuje pouze `LocalBuf`: vložený payload se kopíruje bajt po bajtu, statický payload je sdílený, u sdíleného bloku se zvýší referenční počítadlo.
+`LocalBuf` má tři způsoby ukládání: datová část nepřesahující `INLINE_CAP` (23 bajtů) je uložena přímo v hodnotě; statická datová část je vypůjčena jako `&'static [u8]`; větší datové části jsou umístěny do sdíleného bloku. Sdílené bloky mají dva druhy hlaviček: běžný blok umisťuje 16bajtový `RcShared` a datovou část do stejné alokace, zatímco oddělená hlavička `DetachedShared` se alokuje samostatně a ukazuje na surový blok přesné velikosti. Pouze `LocalBuf` implementuje `Clone`: datová část uložená inline se kopíruje bajt po bajtu, statická datová část se sdílí a u sdíleného bloku se zvýší počítadlo o jedna.
 
+`LocalBuf` implementuje `Deref<Target = [u8]>` a `AsRef<[u8]>`, `LocalBufMut` navíc implementuje `DerefMut` a `AsMut<[u8]>`.
+
+- `INLINE_CAP`: maximální velikost datové části uložené inline, konstanta 23.
 - `new` / `from_static`: prázdná hodnota nealokuje, statická data se nekopírují.
 - `copy_from_slice`: zkopíruje payload do vložené hodnoty nebo do běžného sdíleného bloku.
 - `from_vec`: payload nepřekračující `INLINE_CAP` se zkopíruje do vložené formy; větší payload přímo převezme hromadnou alokaci `Vec` – nekopíruje se ani znovualokuje; prázdný vektor se zpracuje jako běžná kopie a sám se uvolní.
@@ -349,6 +352,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 
 `LocalBufMut` nemá vloženou cestu a neimplementuje `Clone`: `with_cap` při `cap > 0` přímo alokuje přímý blok přesně o velikosti `cap` bajtů bez jakékoli hlavičky, takže požadavek 4 KiB přesně trefí alokační třídu 4 KiB; `cap == 0` se chová stejně jako `new` – nic nealokuje. Vlastní destruktor přímo uvolní přímý blok.
 
+- `new` / `with_cap` / `with_shared_cap`: vytvoří prázdnou hodnotu, alokuje surový blok o velikosti přesně `cap` bajtů, nebo najednou alokuje sdílenou hlavičku a datovou část, které následné `freeze` přímo převezme.
 - `len` / `cap` / `is_empty` / `remaining_mut`: viditelná délka, kapacita, kontrola prázdnosti a zbývající zapisovatelnost.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: čtení a zápis viditelných bajtů a úprava délky, `set_len` je `unsafe`.
 - `clear`: skryje všechny bajty a pokud je jediným vlastníkem, započte uvolněný prefix na začátku bloku zpět do kapacity; odpojený blok se zároveň odpojí od hlavičky a obnoví se do stavu bez hlavičky.
@@ -386,7 +390,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 - `new` / `with_cfg` / `cfg`: vytvoří pool a čte nebo nastavuje politiku.
 - `alloc` / `alloc_for`: vypůjčí blok zadané úrovne nebo nejnižší, která danou velikost pojme, druhý vrací `None` pro nulu a přemaxované velikosti.
 - `trim_idle_rss`: přijímá monotonní čtení v nanosekundách, odhaduje maximální úroveň celočíselným exponenciálním váženým pohyblivým průměrem, odmapuje volné arény stránkových bloků nebo zahodí rezidentní stránky na místě, vrací počet rekvizovaných.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktivní bloky, mapované arény stránkových bloků a počet mapovaných bajtů.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: počet aktivních bloků v jedné velikostní třídě nebo celkový počet aktivních bloků, počet arén bloků mapovaných stránek a počet mapovaných bajtů.
 - Klonování pouze inkrementuje počet úchytů; když se uvolní poslední úchyt, úplně volné arény stránkových bloků se okamžitě odmapují, zaběhované se samy uvolní při vrácení posledního bloku.
 - `PoolInner` implementuje `ReclaimHook`, `on_reclaim` v `BufPool` forwarduje na `trim_idle_rss`.
 - `reclaim_weak`: vrací `Weak<dyn ReclaimHook>` vázané na sdílený stav poolu. Hook žije spolu s oblastí stránkových bloků; driver registrující recyklační hook nemusí držet `Rc<BufPool>` existující jen pro `Weak`.
@@ -408,7 +412,7 @@ Po rozboru prvního bufferu strážce nejdřív přijme token; pokud druhý rozb
 - `write_all`: zapíše celý inicializovaný prefix; v prvním průchodu se buffer opět předává přímo, při úplném zapsání se rovnou vrátí; příjemce, který neakceptuje žádný bajt, hlásí `WriteZero`.
 - `write_vec_all`: dokončí zápis celého vektoru podle `total_len`; po částečném zápisu interní kurzor skryje přijaté bajty a další kolo pokračuje od správné pozice; vrací `(výsledek, počet přijatých bajtů, původní vektor)` – i při selhání vrací zapsanou předložku, podle které volající určí, zda lze celý úsek přehrát.
 - `read_exact_at`: s `&self` provádí po sobě jdoucí pozicované čtení od `off`, posun se posouvá s pokrokem; sčítání posunů přesahující `u64` hlásí `BufError::OffsetOverflow`.
-- `write_all_at`: s `&mut self` provádí výhradní pozicovaný zápis, zabráňující překřížení zápisů na stejném úchytu.
+- `write_all_at`: přes `&self` zapíše celý inicializovaný prefix na zadanou pozici a umožňuje souběžně zapisovat do nepřekrývajících se úseků přes stejný popisovač.
 
 Při chybě každé metody se buffer vrací spolu s chybou.
 

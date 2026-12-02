@@ -335,8 +335,11 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 
 `LocalBuf` și `LocalBufMut` aparțin unui singur nucleu; numărul de referințe este stocat într-un `Cell<u32>`, iar tipurile sunt marcate ca nefiind nici `Send`, nici `Sync`.
 
-`LocalBuf` are trei moduri de stocare: încărcătura de cel mult 23 de octeți（`INLINE_CAP`）este plasată în valoare; încărcătura statică împrumută `&'static [u8]`; încărcăturile mai mari sunt puse într-un bloc partajat. Blocurile partajate au două tipuri de antet: blocul normal pune cei 16 octeți `RcShared` împreună cu încărcătura în aceeași alocație, antetul detașat `DetachedShared` este alocat separat, indicând un bloc brut de mărime exactă. Numai `LocalBuf` implementează `Clone`: încărcătura inline este copiată octet cu octet, încărcătura statică este partajată, iar blocurile partajate incrementează contorul de referințe.
+`LocalBuf` are trei moduri de stocare: payload-urile care nu depășesc `INLINE_CAP` (23 de octeți) sunt plasate în interiorul valorii; payload-urile statice împrumută `&'static [u8]`; payload-urile mai mari sunt plasate într-un bloc partajat. Blocurile partajate au două tipuri de antet: blocul obișnuit plasează `RcShared` de 16 octeți și payload-ul în aceeași alocare, iar antetul detașat `DetachedShared` este alocat separat și indică un bloc brut de dimensiune exactă. Doar `LocalBuf` implementează `Clone`: payload-ul inline este copiat octet cu octet, payload-ul static este partajat, iar blocul partajat primește un increment.
 
+`LocalBuf` implementează `Deref<Target = [u8]>` și `AsRef<[u8]>`, iar `LocalBufMut` adaugă în plus `DerefMut` și `AsMut<[u8]>`.
+
+- `INLINE_CAP`: limita superioară a payload-ului inline, constantă 23.
 - `new` / `from_static`: valoarea goală nu alocă; sarcina statică nu este copiată.
 - `copy_from_slice`: copiază încărcătura într-o valoare inline sau într-un bloc partajat normal.
 - `from_vec`: încărcătura de cel mult `INLINE_CAP` este copiată inline; încărcătura mai mare preia direct alocația de heap a `Vec`-ului, fără copiere și fără realocare; vectorul gol este tratat ca o copiere normală și se eliberează singur.
@@ -349,6 +352,7 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 
 `LocalBufMut` nu are cale inline și nu implementează `Clone`: `with_cap` alocă direct, când `cap > 0`, un bloc brut fără antet de exact `cap` octeți, fără niciun antet, astfel încât o cerere de 4 KiB atinge exact clasa de mărime de 4 KiB a alocatorului; `cap == 0` nu alocă, la fel ca `new`. Destructorul exclusiv eliberează direct blocul brut.
 
+- `new` / `with_cap` / `with_shared_cap`: creează o valoare goală, alocă un bloc brut de exact `cap` octeți sau alocă dintr-o dată antetul partajat și payload-ul, pentru ca `freeze` ulterior să le poată transfera direct.
 - `len` / `cap` / `is_empty` / `remaining_mut`: lungime vizibilă, capacitate, testare de golire și spațiu scriibil rămas.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: citire/scriere a octeților vizibili și ajustare a lungimii; `set_len` este `unsafe`.
 - `clear`: ascunde toți octeții și, când este singurul proprietar, reia prefixul eliberat de la începutul blocului în capacitate; blocurile cu antet detașat deteriază simultan antetul, restaurând starea fără antet.
@@ -386,7 +390,7 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 - `new` / `with_cfg` / `cfg`: creează piscina și citește sau setează strategia.
 - `alloc` / `alloc_for`: împrumută un bloc din clasa specificată, respectiv din clasa minimă care poate găzdui dimensiunea; al doilea returnează `None` pentru zero sau dimensiuni excesive.
 - `trim_idle_rss`: primește o citire nanosecunde monotonă, estimează nivelul maxim printr-o medie mobilă ponderată exponențială cu valori întregi, dezmapă zonele de pagini inactivate sau abandonează pe loc paginile rezidente și returnează numărul de blocuri recuperate.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocuri active, zone de pagini mapate și octeți mapeți.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocurile active per nivel sau în total, regiunile de blocuri de pagini mapate și numărul de octeți mapați.
 - Clonarea mărește doar numărul de handle-uri; când ultimul handle este eliberat, zonele de pagini complet inactivate sunt dezmapate imediat, iar cele ocupate se eliberează singure la restituirea ultimului bloc.
 - `PoolInner` implementează `ReclaimHook`; `on_reclaim` al `BufPool` forwardază către `trim_idle_rss`.
 - `reclaim_weak`: returnează un `Weak<dyn ReclaimHook>` legat de starea pool-ului partajat. Cârligul supraviețuiește pe durata pool-ului de blocuri de pagini; la înregistrarea cârligului de recuperare, nu este necesar să se păstreze un `Rc<BufPool>` care există doar pentru `Weak`.
@@ -408,7 +412,7 @@ După dezmembrarea primului tampon, jetonul este ținut de un gardian; dacă dez
 - `write_all`: scrie întregul prefix inițializat; prima trecere predă la fel direct bufferul, returnând la scrierea completă; primitorul care nu acceptă niciun octet raportează `WriteZero`.
 - `write_vec_all`: scrie întregul vector conform `total_len`; după scriere parțială, cursorul intern ascunde octeții acceptați, iar runda următoare continuă de la poziția corectă; returnează `(rezultat, octeți acceptați, vector original)`; la eșec indică tot prefixul scris, pentru ca apelatorul să poată decide dacă poate repeta întregul segment.
 - `read_exact_at`: citește poziționat continuu de la `off` prin `&self`; deplasarea avansează odată cu progresul; adunarea deplasărilor care depășește `u64` raportează `BufError::OffsetOverflow`.
-- `write_all_at`: scriere poziționată exclusiv prin `&mut self`, evitând intercalarea scrierilor pe același handle.
+- `write_all_at`: scrie întregul prefix inițializat, poziționându-se prin `&self`, permițând scrieri concurente în segmente disjuncte pe același handle.
 
 La eroare, fiecare metodă returnează tamponul împreună cu eroarea.
 

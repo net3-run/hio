@@ -335,8 +335,11 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 
 `LocalBuf` dan `LocalBufMut` hanya milik satu inti, penghitung referensi diletakkan dalam `Cell<u32>`, tipe ditandai tidak `Send` dan tidak `Sync`.
 
-`LocalBuf` memiliki tiga cara penyimpanan: payload yang tidak melebihi 23 byte (`INLINE_CAP`) disimpan di dalam nilai; payload statis meminjam `&'static [u8]`; payload yang lebih besar ditempatkan ke blok bersama. Blok bersama punya dua jenis header: blok biasa menempatkan 16 byte `RcShared` beserta payload dalam satu alokasi yang sama, sedangkan header terpisah `DetachedShared` dialokasikan secara terpisah dan menunjuk ke blok mentah berukuran tepat. Hanya `LocalBuf` yang mengimplementasikan `Clone`: payload inline disalin per byte, payload statis dibagikan, penghitung blok bersama ditambah satu.
+`LocalBuf` memiliki tiga cara penyimpanan: payload yang tidak melebihi `INLINE_CAP` (23 byte) disimpan di dalam nilai; payload statis meminjam `&'static [u8]`; payload yang lebih besar ditempatkan dalam blok bersama. Blok bersama memiliki dua jenis header: blok biasa menempatkan `RcShared` 16 byte dan payload dalam alokasi yang sama, sedangkan header terpisah `DetachedShared` dialokasikan secara terpisah dan menunjuk ke blok mentah berukuran tepat. Hanya `LocalBuf` yang mengimplementasikan `Clone`: payload inline disalin byte demi byte, payload statis dibagi, blok bersama ditambah satu.
 
+`LocalBuf` mengimplementasikan `Deref<Target = [u8]>` dan `AsRef<[u8]>`, sedangkan `LocalBufMut` menambahkan `DerefMut` dan `AsMut<[u8]>`.
+
+- `INLINE_CAP`: batas atas payload inline, konstanta 23.
 - `new` / `from_static`: nilai kosong tidak alokasi, muatan statis tidak disalin.
 - `copy_from_slice`: menyalin payload ke nilai inline atau blok bersama biasa.
 - `from_vec`: payload tidak lebih dari `INLINE_CAP` disalin ke inline; payload yang lebih besar langsung mengambil alih alokasi heap `Vec`, tanpa menyalin dan tanpa mengalokasi ulang; vektor kosong diperlakukan sebagai salinan biasa dan dilepas secara mandiri.
@@ -349,6 +352,7 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 
 `LocalBufMut` tidak memiliki jalur inline, dan tidak mengimplementasikan `Clone`: `with_cap` saat `cap > 0` langsung mengalokasikan blok mentah tanpa header tepat `cap` byte, tanpa menambahkan header apa pun, sehingga permintaan 4 KiB tepat mengenai kelas ukuran 4 KiB pada alokator; `cap == 0` tidak mengalokasikan, sama seperti `new`. Destruksi eksklusif langsung melepaskan blok mentah.
 
+- `new` / `with_cap` / `with_shared_cap`: membuat nilai kosong, mengalokasikan blok mentah tepat `cap` byte, atau mengalokasikan header bersama dan payload sekaligus untuk kemudian langsung diserahkan oleh `freeze`.
 - `len` / `cap` / `is_empty` / `remaining_mut`: panjang terlihat, kapasitas, pemeriksaan kosong, dan sisa dapat-tulis.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: baca-tulis byte terlihat dan penyesuaian panjang, `set_len` bersifat `unsafe`.
 - `clear`: menyembunyikan seluruh byte, dan saat menjadi satu-satunya pemilik, menggeser prefiks yang kosong di awal blok kembali ke kapasitas; blok header terpisah juga melepaskan header-nya sekaligus, dipulihkan ke status tanpa header.
@@ -386,7 +390,7 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 - `new` / `with_cfg` / `cfg`: membuat kolam dan membaca atau menetapkan strategi.
 - `alloc` / `alloc_for`: meminjamkan blok kelas tertentu atau blok ukuran minimum yang muat, yang terakhir mengembalikan `None` untuk nol dan ukuran melebihi batas.
 - `trim_idle_rss`: menerima pembacaan nanosekon monoton, memperkirakan tingkat tinggi dengan rata-rata bergerak tertimbang eksponensial bilangan bulat, mencabut pemetaan arena blok halaman idle atau membuang halaman permanen di tempat, mengembalikan jumlah yang dipulihkan.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blok aktif, arena blok halaman terpetakan, dan jumlah byte terpetakan.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blok aktif per tingkat atau seluruhnya, area blok halaman yang dipetakan, dan jumlah byte yang dipetakan.
 - Kloning hanya menambah penghitung handle; saat handle terakhir dibebaskan, arena blok halaman yang benar-benar idle langsung dicabut pemetaannya, arena yang sibuk dilepas sendiri saat blok terakhir dikembalikan.
 - `PoolInner` mengimplementasikan `ReclaimHook`, `on_reclaim` pada `BufPool` meneruskan ke `trim_idle_rss`.
 - `reclaim_weak`: mengembalikan `Weak<dyn ReclaimHook>` yang terikat ke keadaan pool bersama. Hook hidup selaras dengan area blok halaman, driver yang mendaftarkan hook rekapitulasi tidak perlu mempertahankan `Rc<BufPool>` yang hanya ada untuk `Weak`.
@@ -408,7 +412,7 @@ Setelah pembongkaran buffer pertama, token ditahan oleh penjaga; saat pembongkar
 - `write_all`: menulis seluruh prefiks yang sudah diinisialisasi; putaran pertama juga menyerahkan buffer langsung, jika selesai dalam satu kali langsung kembali; penerima tidak menerima satu byte pun melaporkan `WriteZero`.
 - `write_vec_all`: menulis seluruh vektor sesuai `total_len`, setelah penulisan parsial kursor internal menyembunyikan byte yang sudah diterima, putaran berikutnya melanjutkan dari posisi yang benar; mengembalikan `(hasil, jumlah byte diterima, vektor asli)`, saat kegagalan tetap memberikan prefix yang sudah ditulis, pemanggil berdasarkan ini memutuskan apakah dapat mengulang seluruh segmen.
 - `read_exact_at`: dengan `&self` membaca berurutan terposisi mulai dari `off`, offset dimajukan seiring progres; penjumlahan offset melebihi `u64` melaporkan `BufError::OffsetOverflow`.
-- `write_all_at`: dengan `&mut self` menulis terposisi eksklusif, menghindari percampuran penulisan pada handle yang sama.
+- `write_all_at`: menulis seluruh prefiks yang telah diinisialisasi dengan posisi `&self`, memungkinkan penulisan bersamaan pada rentang yang tidak tumpang tindih pada handle yang sama.
 
 Saat setiap metode mengalami kesalahan, buffer dikembalikan bersama kesalahan.
 

@@ -335,8 +335,11 @@ Ensimmäisen puskurin purkamisen jälkeen tokeni on guardaation hallinnassa; toi
 
 `LocalBuf` ja `LocalBufMut` kuuluvat yhteen ydimeen, viittauslaskuri on `Cell<u32>`-sessiossa, tyyppi on merkitty eikään `Send` eikä `Sync`.
 
-`LocalBuf`llä on kolme tallennustapaa: enintään 23 tavun (`INLINE_CAP`) kuurma sijoitetaan arvon sisään; staattinen kuurma lainaa `&'static [u8]`:n; suuremmat kuormat sijoitetaan yhteismaiseen lohkoon. Yhteismaisella lohkolla on kaksi otsaketyyppiä: tavallisessa lohkossa 16 tavun `RcShared` ja kuurma ovat samassa allokaatiossa, eriytynyt otsake `DetachedShared` allokatetaan erikseen ja osoittaa täsmälleen kokoisen raakalohkon. Vain `LocalBuf` toteuttaa `Clone`:n: inline-kuurma kopioituu tavu tavulta, staattinen kuurma jaetaan, yhteismaisen lohkon viitasmäärä kasvaa yhdellä.
+`LocalBuf` on kolme säilytysmuotoa: `INLINE_CAP`:n (23 tavua) ylittämätön payload sijoitetaan arvon sisään; staattinen payload lainaa `&'static [u8]`; suurempi payload sijoitetaan jaettuihin blokkeihin. Jaetuissa blokkeissa on kaksi otsaketta: tavallinen blokki sijoittaa 16 tavun `RcShared`n ja payloadin samaan allokaatioon, eristetty otsake `DetachedShared` allokoitaa erikseen ja osoittaa tarkkaan kokoonsa määritellyn paljaan lohkon. Vain `LocalBuf` toteuttaa `Clone`n: inline-payload kopioidaan tavu kerrallaan, staattinen payload jaetaan, ja jaettujen blokkien viitekuljetus kasvatetaan yhdellä.
 
+`LocalBuf` toteuttaa `Deref<Target = [u8]>`n ja `AsRef<[u8]>`n, ja `LocalBufMut` toteuttaa lisäksi `DerefMut`n ja `AsMut<[u8]>`n.
+
+- `INLINE_CAP`: inline-payloadin yläraja, vakio 23.
 - `new` / `from_static`: tyhjyys ei varaa, staattinen kuroma ei kopioitu.
 - `copy_from_slice`: kopioi kuorman inline-arvoon tai tavalliseen jakolohkoon.
 - `from_vec`: enintään `INLINE_CAP` pitkä kuurma kopioituu inline; suuremmat kuormat ottavat suoraan haltuun `Vec`:n kerrosallokaation, ei kopioinnia eikä uudelleenallokaatiota; tyhjät vektorit käsitellään tavallisina kopioina ja vapautetaan.
@@ -349,6 +352,7 @@ Ensimmäisen puskurin purkamisen jälkeen tokeni on guardaation hallinnassa; toi
 
 `LocalBufMut`:lla ei ole inline-polkua eikä se toteuta `Clone`:a: `with_cap` allokoittaa suoraan täsmälleen `cap` tavun otsakkeettoman raakalohkon, kun `cap > 0`, ilman otsaketta, joten 4 KiB:n pyyntö osuu allokaattorin 4 KiB:n kokoluokkaan täsmälleen; `cap == 0` ei allokoikaa kuten `new`. Yksinoikeudellinen tuhoaja vapauttaa raakalohkon suoraan.
 
+- `new` / `with_cap` / `with_shared_cap`: luo tyhjän arvon, allokoitaa tarkalleen `cap` tavua paljaan lohkon, tai allokoitaa kerralla jaetun otsakeen ja payloadin, jotta myöhempi `freeze` voi siirtää suoraan.
 - `len` / `cap` / `is_empty` / `remaining_mut`: näkyvä pituus, kapasiteetti, tyhjyys ja jäljellä oleva kirjoitettava.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: näkyvien tavyjen luku ja kirjoitus sekä pituuden säätö, `set_len` on `unsafe`.
 - `clear`: piilottaa kaikki tavut ja, jos se on ainoa omistaja, laskee lohkossa alussa vapautuneen etuliitteen takaisin kapasiteettiin; eriytetyllä otsakkeella varustettu lohko eriyttää otsakkeen samalla ja palauttaa otsakkeettomaan tilaan.
@@ -386,7 +390,7 @@ Ensimmäisen puskurin purkamisen jälkeen tokeni on guardaation hallinnassa; toi
 - `new` / `with_cfg` / `cfg`: luo kertymän ja lukee tai asettaa strategian.
 - `alloc` / `alloc_for`: lainaa kappaleen määrätystä luokasta tai pienimmästä mahtuvasta koosta; jälkimmäinen palauttaa `None`:n nolulle ja liian suurille kokoille.
 - `trim_idle_rss`: vastaanottaa monotoniset nanosekuntilukemat, arvioi korkeimman tason kokonaisluvuksi eksponentiaalisesti painotetulla liukuvalle keskiarvolle, mitätöi tyhjien sivualuiden kartoituksen tai hylkää pysyvät sivut paikoillaan, palauttaa uudelleenkäytetyn määrän.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktiiviset kappaleet, kartoitetut sivualuet ja kartoitetut tavut.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: yksittäisen tai kaikkien aktiivisten blokkien, kartoitetun sivun lohkoalueen ja kartoitettujen tavujen lukumäärä.
 - Klonaus lisää vain kahvaslaskuria; viimeisen kahvajan vapautuessa kokonaan tyhjät sivualuet mitätetään heti, kiireiset sivualuet vapauttavat itsensä, kun viimeinen kappale palautetaan.
 - `PoolInner` toteuttaa `ReclaimHookin`, `BufPoolin` `on_reclaim` siirtää `trim_idle_rss`:lle.
 - `reclaim_weak`: palauttaa yhteisen poolitilan sitovan `Weak<dyn ReclaimHook>`. Hooki elää sivupalojen alueen kanssa, ja kun palautushooki rekisteröidään ei enää tarvitse pitämään erillistä `Rc<BufPool>`, joka on olemassa vain `Weak`ia varten.
@@ -408,7 +412,7 @@ Ensimmäisen puskurin purkamisen jälkeen tokeni on guardaation hallinnassa; toi
 - `write_all`: kirjoittaa koko alustettu etuliite; ensi kierroksella luovutetaan bufferi suoraan, palautetaan yhden kirjoituksen jälkeen; jos vastaanottaja ei hyväksy yhtäkään tavua, ilmoitetaan `WriteZero`.
 - `write_vec_all`: kirjoittaa koko vektorin `total_len` mukaan, osittaiskirjoituksen jälkeen sisäinen kursori piilottaa hyväksytyt tavut ja seuraava kierros jatkaa oikeasta kohdasta; palauttaa `(tulos, hyväksytyt tavut, alkuperäinen vektori)`, epäonnistumisen tapauksessa antaen kirjoitetun etuliitteen, josta kutsija voi päätellä voiiko koko palaa uudelleen toistaa.
 - `read_exact_at`: lukee `&self`:llä peräkkäin osoitetusta kohdasta `off` lähtien, siirtymä etenee edistymisen mukana; siirtymän summa ylittää `u64`:n ilmoittaa `BufError::OffsetOverflow`.
-- `write_all_at`: kirjoittaa `&mut self`:llä yksinomaisesti osoitettuna, välttää kirjoitusten sekoittumista samassa kahvassa.
+- `write_all_at`: `&self`-viitteen avulla kirjoitetaan koko alustettu etuliite, mikä mahdollistaa samassa kahvassa erillisten segmenttien samanaikaisen kirjoittamisen.
 
 Kunkin menetelmän virheenä puskuri palautetaan virheen mukana.
 

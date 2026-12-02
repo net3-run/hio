@@ -335,8 +335,11 @@ Pag-disassemble ng unang buffer, ang guard ang muna sa paghawak ng token; kapag 
 
 Ang `LocalBuf` at `LocalBufMut` ay para sa isang core lamang, ang reference count ay nasa `Cell<u32>`, ang mga type ay hindi `Send` ni `Sync`.
 
-May tatlong paraan ng pag-imbak ang `LocalBuf`: ang payload na hindi lumalampas sa 23 byte (`INLINE_CAP`) ay iniaalam sa loob ng value; ang static payload ay kinukuha mula sa `&'static [u8]`; ang mas malaking payload ay inilalagay sa shared block. May dalawang uri ng header ang shared block: ang karaniwang block ay ang 16-byte `RcShared` at payload ay nasa iisang allocation, samantalang ang detached header `DetachedShared` ay hiwalay na na-allocate, tumuturo sa isang raw block ng eksaktong laki. Ang `LocalBuf` lamang ang nagpapatupad ng `Clone`: ang inline payload ay kinokopya byte-bang-byte, ang static payload ay ibinabahagi, at ang shared block ay pinadami ng isa.
+May tatlong paraan ng pag-iimbak ang `LocalBuf`: ang payload na hindi hihigit sa `INLINE_CAP` (23 byte) ay inilalagay mismo sa loob ng value; ang statikong payload ay humihiram ng `&'static [u8]`; ang mas malalaking payload naman ay inilalagay sa shared block. May dalawang uri ng header ang shared block: sa karaniwang block, ang 16-byte na `RcShared` at ang payload ay nasa iisang allocation; ang hiwalay na header na `DetachedShared` naman ay hiwalay na ina-allocate at tumuturo sa isang raw block na eksaktong laki. Tanging ang `LocalBuf` lamang ang nag-iimplement ng `Clone`: ang inline payload ay kinokopya nang byte por byte, ang statikong payload ay ibinabahagi, at ang reference count ng shared block naman ay dinadagdagan ng isa.
 
+Nag-iimplement ang `LocalBuf` ng `Deref<Target = [u8]>` at `AsRef<[u8]>`, habang ang `LocalBufMut` ay may karagdagang `DerefMut` at `AsMut<[u8]>`.
+
+- `INLINE_CAP`: ang hangganan ng inline payload, na constant na 23.
 - `new` / `from_static`: ang empty value ay walang allocation, ang static payload ay hindi kinokopya.
 - `copy_from_slice`: kinokopya ang payload sa isang inline value o karaniwang shared block.
 - `from_vec`: ang payload na hindi lumalampas sa `INLINE_CAP` ay kinokopya nang inline; ang mas malaking payload ay direktang tinatanggap ang heap allocation ng `Vec` nang walang kopya at walang re-allocation; ang empty vector ay tinitra na ordinaryong kopya at sinasadyang pinapalaya.
@@ -349,6 +352,7 @@ Ang `IoBuf::into_raw` ng `LocalBuf` ay una na-a-promote ang non-empty inline pay
 
 Walang inline path ang `LocalBufMut`, at hindi nagpapatupad ng `Clone`: ang `with_cap`, kung `cap > 0`, directong naa-allocate ang isang raw block ng eksaktong `cap` byte na walang header, walang sinumaning header, kaya ang 4 KiB request ay eksaktong tumatama sa 4 KiB size class ng allocator; ang `cap == 0` ay hindi nag-a-allocate, katulad ng `new`. Ang exclusive destructor ay directong pinapalaya ang raw block.
 
+- `new` / `with_cap` / `with_shared_cap`: pagbuo ng blang value, pag-alloc ng eksaktong `cap` byte na raw block, o isang beses na pag-alloc ng shared header at payload, upang direktang maipasa ng susunod na `freeze`.
 - `len` / `cap` / `is_empty` / `remaining_mut`: visible length, capacity, pagtukoy kung walang laman, at remaining writable.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: pag-read at write ng visible bytes at pagsasa-adjust ng length, ang `set_len` ay `unsafe`.
 - `clear`: nililihim ang lahat ng byte, at kapag ito ay ang tanging owner, ang prefix na naka-vacate sa ulo ng block ay ibinalik sa capacity; ang detached header block ay sabay na dinidiskonektahan ang header, naibubalik sa header-free na estado.
@@ -386,7 +390,7 @@ May limang tier ng page block arena ang `BufPool` sa loob ng iisang core, ang ba
 - `new` / `with_cfg` / `cfg`: paglikha ng pool at pagbasa o pagtakda ng strategy.
 - `alloc` / `alloc_for`: pag-lease ng block sa tinukoy na antas o sa pinakamaliit na antas na kayang saklatin ang sukat, ang pangalawa ay nagbabalik ng `None` para sa zero at over-size.
 - `trim_idle_rss`: tumatanggap ng monotonic na nanosecond reading, gumagamit ng integer exponential weighted moving average para sa high-water mark estimate, ii-unmap ang idle na page block region o itatapon ang resident page sa kanyang lugar, nagbabalik ng bilang ng na-reclaim.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: active na blocks, mapped na page block region, at mapped na bilang ng bytes.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: isang level o lahat ng active blocks, mga mapped page arena, at bilang ng mapped bytes.
 - Ang pag-clone ay nagdadaagdag lamang ng handle count; kapag na-release ang huling handle, ang kompletong idle na page block region ay agad na ii-unmap, ang busy na page block region ay nagre-release kapag ibinalik ang huling block.
 - Ang `PoolInner` ay nag-implement ng `ReclaimHook`, ang `on_reclaim` ng `BufPool` ay nag-forward sa `trim_idle_rss`.
 - `reclaim_weak`: binubuo ang `Weak<dyn ReclaimHook>` na nakabind sa shared pool state. Ang hook ay nabubuhay kasama ang page block region, kaya't kapag nag-register ang driver ng reclaim hook, hindi na kailangan ng karagdagang `Rc<BufPool>` na umiiral lamang para sa `Weak`.
@@ -408,7 +412,7 @@ Ang `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt`, at `WriteAtRentExt` ay awtom
 - `write_all`: isinusulat ang buong initialized prefix; sa unang pass, direktang ipinaghatid ang buffer, naibabalik kapag ganap na ang pagsulat; kung ang receiver ay isang byte man ay hindi tanggapin, may `WriteZero`.
 - `write_vec_all`: sinusulat ang buong vector ayon sa `total_len`, pagkatapos ng partial write ang internal cursor ay nagtatago ng tinanggap na bytes, ang susunod na round ay nagpapatuloy sa tamang posisyon; nababalik ang `(result, tinanggap na bytes, orihinal na vector)`, sa pagkabigo ay binibigyan din ang sinulat na prefix, ang caller ay nakaka-decide kung maaaring i-replay ang buong segment.
 - `read_exact_at`: gamit ang `&self`, continuous positioned read mula sa `off`, ang offset ay lumilikas habang yumakap; pag-overflow ng `u64` sa pagbuo ng offset ay `BufError::OffsetOverflow`.
-- `write_all_at`: gamit ang `&mut self`, exclusive positioned write, upang maiwasan ang interleave na pagsulat sa iisang handle.
+- `write_all_at`: gamit ang `&self`, na-locate at na-write ang buong initialized prefix, na pumapayagan ng concurrent writing sa mga hindi nagkakaiba-iba na seksyon sa parehong handle.
 
 Sa pagkabigo ng bawat method, ang buffer ay kasama ang error na ibinabalik.
 

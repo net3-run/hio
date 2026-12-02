@@ -335,8 +335,11 @@ Nadat de eerste buffer is ontbonden, wordt de token eerst door de guard vastgeho
 
 `LocalBuf` en `LocalBufMut` behoren tot slechts één kernel; de referentie telling staat in een `Cell<u32>`; het type is noch `Send` noch `Sync`.
 
-`LocalBuf` kent drie opslagmethoden: payloads van niet meer dan 23 bytes (`INLINE_CAP`) worden inline in de waarde opgeslagen; statische payloads lenen van `&'static [u8]`; grotere payloads gaan in een gedeeld blok. Gedeelde blokken hebben twee kopvarianten: een gewoon blok plaatst de 16 bytes `RcShared` en de payload in dezelfde toewijzing, een losse kop `DetachedShared` wordt apart toegewezen en wijst naar een naakt blok van exacte grootte. Enkel `LocalBuf` implementeert `Clone`: inline payloads worden byte voor byte gekopieerd, statische payloads worden gedeeld, en bij gedeelde blokken wordt de teller met één verhoogd.
+`LocalBuf` heeft drie opslagwijzen: een payload van niet meer dan `INLINE_CAP` (23 bytes) wordt in de waarde zelf opgeslagen; een statische payload leent een `&'static [u8]`; een grotere payload wordt in een gedeeld blok geplaatst. Gedeelde blokken hebben twee soorten headers: een gewoon blok plaatst een `RcShared` van 16 bytes en de payload in dezelfde allocatie; de afzonderlijke header `DetachedShared` wordt apart gealloceerd en wijst naar een raw blok van exact de juiste grootte. Alleen `LocalBuf` implementeert `Clone`: een inline payload wordt byte voor byte gekopieerd, een statische payload wordt gedeeld, en bij een gedeeld blok wordt de teller met één verhoogd.
 
+`LocalBuf` implementeert `Deref<Target = [u8]>` en `AsRef<[u8]>`; `LocalBufMut` voegt daarnaast `DerefMut` en `AsMut<[u8]>` toe.
+
+- `INLINE_CAP`: bovengrens voor inline payload, constante 23.
 - `new` / `from_static`: een lege waarde doneert geen allocatie; een statische belading wordt niet gekopieerd.
 - `copy_from_slice`: kopieert de payload naar een inline waarde of een gewoon gedeeld blok.
 - `from_vec`: payloads van niet meer dan `INLINE_CAP` worden inline gekopieerd; grotere payloads nemen de heap-toewijzing van de `Vec` direct over, zonder te kopiëren of te herschikken; lege vectoren worden als gewone kopie behandeld en zelfstandig vrijgegeven.
@@ -349,6 +352,7 @@ Nadat de eerste buffer is ontbonden, wordt de token eerst door de guard vastgeho
 
 `LocalBufMut` heeft geen inline-pad en implementeert `Clone` niet: `with_cap` wijst bij `cap > 0` direct een naakt blok van exact `cap` bytes toe zonder enige kop, zodat een aanvraag van 4 KiB precies de 4-KiB-grootteklasse van de toewijzer raakt; `cap == 0` wijst, zoals `new`, niets toe. Bij exclusieve destructie wordt het naakte blok direct vrijgegeven.
 
+- `new` / `with_cap` / `with_shared_cap`: maken een lege waarde, alloceren een raw blok van precies `cap` bytes, of alloceren in één keer een gedeelde header en payload, zodat een volgende `freeze` deze direct kan overdragen.
 - `len` / `cap` / `is_empty` / `remaining_mut`: zichtbare lengte, capaciteit, leegtecontrole en restschrijfbaar.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lezen/schrijven en aanpassen van de zichtbare bytes; `set_len` is `unsafe`.
 - `clear`: verbergt alle bytes en rekent, wanneer het de enige eigenaar is, het vrije prefix aan het blok-voorfront terug bij de capaciteit; een losse kopblok lost de kop tegelijk los en keert terug naar een koploze toestand.
@@ -386,7 +390,7 @@ Nadat de eerste buffer is ontbonden, wordt de token eerst door de guard vastgeho
 - `new` / `with_cfg` / `cfg`: aanmaken van de pool en lezen of instellen van de strategie.
 - `alloc` / `alloc_for`: leent een blok van de opgegeven klasse respectievelijk de kleinste passend klasse; de laatste geeft `None` terug voor nul of afmetingen die alle klassen overschrijden.
 - `trim_idle_rss`: ontvangt monotoon nanosecondes-aflezingen, schat het hoogwatermark met een integer exponentieel gewogen bewegende gemiddelde, ontmapt inactieve arena's of verbroken resideerbare pagina's ter plekke en geeft het aantal herwonnen blokken terug.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: actieve blokken, gemapte arena's en gemapte bytes.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: per niveau of in totaal het aantal actieve blokken, de gemapte paginablokgebieden en het aantal gemapte bytes.
 - Klonen verhoogt alleen de handle-teller; wanneer de laatste handle vrijkomt, wordt een volledig inactieve arena direct ontmapt en vrij een bezige arena zelf bij het teruggeven van het laatste blok.
 - `PoolInner` implementeert `ReclaimHook`; `on_reclaim` van `BufPool` forwardt naar `trim_idle_rss`.
 - `reclaim_weak`: retourneert een `Weak<dyn ReclaimHook>` gekoppeld aan de gedeelde poolstatus. De hook leeft mee met het paginablokgedeelte; bij registratie van de recyclinghook door een driver is er geen `Rc<BufPool>` meer nodig die uitsluitend voor de `Weak` bestaat.
@@ -408,7 +412,7 @@ Nadat de eerste buffer is ontbonden, wordt de token eerst door de guard vastgeho
 - `write_all`: schrijft de volledige geïnitiatiseerde prefix weg; de eerste rit geeft het buffer ook rechtstreeks, en keert terug zodra alles geschreven is; als de ontvanger geen enkel byte accepteert wordt `WriteZero` gerapporteerd.
 - `write_vec_all`: schrijft de volledige vector volgens `total_len`; na een gedeeltelijke schrijving verbreekt een interne cursor de geaccepteerde bytes, de volgende iteratie hervat op de juiste positie; retourneert `(resultaat, aantal geaccepteerde bytes, originele vector)`; bij falen wordt eveneens het geschreven voorvoegsel opgegeven, zodat de caller kan bepalen of een volledige replay mogelijk is.
 - `read_exact_at`: leest met `&self` een continue gepositioneerde reeks vanaf `off`; de offset schuift mee met de voortgang; sommen van offsets die `u64` overschrijden, meldt `BufError::OffsetOverflow`.
-- `write_all_at`: schrijft met `&mut self` exclusief gepositioneerd en voorkomt overlappende schrijven op dezelfde handle.
+- `write_all_at`: schrijft met `&self` de volledige geïnitialiseerde prefix op de opgegeven positie, en staat gelijktijdige schrijfacties naar niet-overlappende secties op dezelfde handle toe.
 
 Bij een fout wordt de buffer samen met de fout teruggegeven.
 
