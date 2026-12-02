@@ -33,7 +33,12 @@ use hio_trait::{
   BufResult, Domain, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, Shutdown, SockType,
   TcpDriver,
 };
-use libc::{IPPROTO_TCP, SOCK_CLOEXEC, SOCK_NONBLOCK, TCP_FASTOPEN_CONNECT, getpeername};
+use libc::{
+  IPPROTO_TCP, POLLIN, POLLRDHUP, SOCK_CLOEXEC, SOCK_NONBLOCK, TCP_FASTOPEN_CONNECT, getpeername,
+};
+
+/// Poll mask used to wait for readability or a peer half-close.
+const READABLE_MASK: u32 = (POLLIN | POLLRDHUP) as u32;
 
 use crate::{
   accept::{MultiAcceptOutcome, MultiAcceptWait},
@@ -715,9 +720,8 @@ impl UringOp for ReadableOp {
     key: SlotKey,
     _slot_ctx_ptr: *mut [MaybeUninit<u8>; CTX_BYTE_CNT],
   ) -> (Sqe, Self::Raw) {
-    let mask = (libc::POLLIN | libc::POLLRDHUP) as u32;
     (
-      Sqe::prep_poll_add(self.fd.as_raw_fd(), mask, key.encode()),
+      Sqe::prep_poll_add(self.fd.as_raw_fd(), READABLE_MASK, key.encode()),
       self.fd,
     )
   }

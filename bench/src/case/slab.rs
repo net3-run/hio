@@ -331,27 +331,21 @@ pub fn reg(reg: &mut Registry) {
   #[cfg(feature = "bench-slab")]
   {
     reg.set_meta(META_SLAB);
-    reg.sync("slab/gen_lookup_hot", Work::Op, unit, || {
+    reg.sync("slab/gen_lookup_hot", Work::Op, unit.clone(), || {
       SlabLookup(slab::Slab::new(), Vec::new())
     });
   }
   #[cfg(feature = "bench-slotmap")]
   {
     reg.set_meta(META_SLOTMAP);
-    reg.sync(
-      "slab/gen_lookup_hot",
-      Work::Op,
-      vec![("key_cnt", KEY_CNT as u64)],
-      || SlotMapLookup(slotmap::SlotMap::new(), Vec::new()),
-    );
+    reg.sync("slab/gen_lookup_hot", Work::Op, unit.clone(), || {
+      SlotMapLookup(slotmap::SlotMap::new(), Vec::new())
+    });
   }
   reg.set_meta(META_HIO_SLAB);
-  reg.sync(
-    "slab/gen_lookup_hot",
-    Work::Op,
-    vec![("key_cnt", KEY_CNT as u64)],
-    || GenLookup(GenSlab::new(), Vec::new()),
-  );
+  reg.sync("slab/gen_lookup_hot", Work::Op, unit.clone(), || {
+    GenLookup(GenSlab::new(), Vec::new())
+  });
 
   // Reclaimable paged generation-guarded table: compares page-level reclaimable
   // storage with `slotmap` and `slab::Slab`.
@@ -377,29 +371,20 @@ pub fn reg(reg: &mut Registry) {
   #[cfg(feature = "bench-slab")]
   {
     reg.set_meta(META_SLAB);
-    reg.sync(
-      "slab/paged_gen_lookup_hot",
-      Work::Op,
-      vec![("key_cnt", KEY_CNT as u64)],
-      || SlabLookup(slab::Slab::new(), Vec::new()),
-    );
+    reg.sync("slab/paged_gen_lookup_hot", Work::Op, unit.clone(), || {
+      SlabLookup(slab::Slab::new(), Vec::new())
+    });
   }
   #[cfg(feature = "bench-slotmap")]
   {
     reg.set_meta(META_SLOTMAP);
-    reg.sync(
-      "slab/paged_gen_lookup_hot",
-      Work::Op,
-      vec![("key_cnt", KEY_CNT as u64)],
-      || SlotMapLookup(slotmap::SlotMap::new(), Vec::new()),
-    );
+    reg.sync("slab/paged_gen_lookup_hot", Work::Op, unit.clone(), || {
+      SlotMapLookup(slotmap::SlotMap::new(), Vec::new())
+    });
   }
   reg.set_meta(META_HIO_SLAB);
-  reg.sync(
-    "slab/paged_gen_lookup_hot",
-    Work::Op,
-    vec![("key_cnt", KEY_CNT as u64)],
-    || PagedGenLookup(PagedGenSlab::new(), Vec::new()),
-  );
+  reg.sync("slab/paged_gen_lookup_hot", Work::Op, unit, || {
+    PagedGenLookup(PagedGenSlab::new(), Vec::new())
+  });
   reg.set_meta(RowMeta::default());
 }

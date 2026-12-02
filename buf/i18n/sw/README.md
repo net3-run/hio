@@ -335,8 +335,11 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 
 `LocalBuf` na `LocalBufMut` zinatoka kiini kimoja; hesabu ya rejeleo inapakwa kwenye `Cell<u32>`; aya imewekwa kuwa si `Send` wala `Sync`.
 
-`LocalBuf` ina njia tatu za uhifadhi: mzigo usiokubalika zaidi ya 23 baiti (`INLINE_CAP`) unawekwa ndani ya thamani; mzigo wa thabiti unatumia `&'static [u8]`; mzigo mkubwa zaidi unakamwa kwenye blok ya pamoja. Blok ya pamoja ina viungo viwili: blok ya kawaida inaweka baiti 16 za `RcShared` na mzigo kwenye ugawaji mmoja, kichwa kilichotengwa `DetachedShared` hugawiwa peke yake, ikieleza kwenye blok chumvi iliyo na ukubwa sahihi. `LocalBuf` pekee ndiyo inayotimiza `Clone`: mzigo wa ndani hukopiwa kwa baiti kwa baiti, mzigo wa thabiti unashirikiwa, na blok ya pamoja huongezewa moja.
+`LocalBuf` ina njia tatu za kuhifadhi: mzigo usiozidi `INLINE_CAP` (baiti 23) huwekwa ndani ya thamani; mzigo tuli hukopa `&'static [u8]`; mizigo mikubwa zaidi huwekwa katika kiziizi cha kushirikiwa. Viziizi vya kushirikiwa vina vichwa vya aina mbili: kiziizi cha kawaida huweka `RcShared` cha baiti 16 na mzigo katika ugawaji uleule; kichwa kilichotenganishwa `DetachedShared` hugawiwa kando, kikielekeza kiziizi ghafi chenye ukubwa kamili. Ni `LocalBuf` pekee inayotekeleza `Clone`: mzigo wa ndani hunakiliwa baiti kwa baiti, mzigo tuli hushirikiwa, na idadi ya marejeleo ya kiziizi cha kushirikiwa huongezwa kwa moja.
 
+`LocalBuf` hutekeleza `Deref<Target = [u8]>` na `AsRef<[u8]>`, huku `LocalBufMut` ikiongeza pia `DerefMut` na `AsMut<[u8]>`.
+
+- `INLINE_CAP`: kikomo cha juu cha mzigo wa ndani, thamani ya kudumu ni 23.
 - `new` / `from_static`: thamani tupu haitajiri; mzigo thabiti haitanuki.
 - `copy_from_slice`: inakamua mzigo kwenye thamani ya ndani au kwenye blok ya kawaida ya pamoja.
 - `from_vec`: mzigo usio zaidi ya `INLINE_CAP` hukopiwa wa ndani; mzigo mkubwa zaidi hunakata ugawaji wa heap wa `Vec` moja kwa moja, haikopii wala haigawi upya; vektu tupu hutengenezwa kwa nukuu ya kawaida na kufutwa yenyewe.
@@ -349,6 +352,7 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 
 `LocalBufMut` haina njia ya ndani, wala haitimzi `Clone`: `with_cap` wakati `cap > 0` hugawia moja kwa moja blok chumvi bila kichwa ya baiti hasa `cap`, haijui kichwa chochote, kwa hiyo ombi la 4 KiB linapata kwa usahihi ukubwa wa 4 KiB wa mwalizaji; `cap == 0` kama `new` hayagawii. Kifo la peke yake hurudisha blok chumvi moja kwa moja.
 
+- `new` / `with_cap` / `with_shared_cap`: kuunda thamani tupu, kugawa kiziizi ghafi chenye baiti `cap` hasa, au kugawa kichwa cha kushirikiwa na mzigo kwa ugawaji mmoja, ili `freeze` inayofuata iweze kukabidhi moja kwa moja.
 - `len` / `cap` / `is_empty` / `remaining_mut`: urefu unaoonekana, uwezo, kuamini utupu na zilizobaki zinazoweza kuandikwa.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: kusoma na kuandika baiti zinazonekana na kurekebisha urefu; `set_len` ni `unsafe`.
 - `clear`: inaficha baiti zote, na wakati ni mwenyeji pekee inarudisha mwongojo uliokwama mwanzo kwenye uwezo; kichwa kilichotengwa kinaondoka kichwa pia, kikirejeshe kwenye hali ya bila kichwa.
@@ -386,7 +390,7 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 - `new` / `with_cfg` / `cfg`: kutengeneza kundi na kusoma au kurekebisha mbinu.
 - `alloc` / `alloc_for`: kupa block ya daraja linaloanishwa au daraja ndogo linaloshika ukubwa; ya pili inapata sifuri na ukubwa wa nje inarudisha `None`.
 - `trim_idle_rss`: inapokea usomaji wa nanosecond unaondoka; kwa kutumia wastani wa mnyinginyo wa kioo cha exponential ya inta inakadiria kiwango cha juu; hufuta muungano wa eneo la kurasa block linalopumzika au kuachana na kurasa yanayobaki mahali; inarudisha idadi iliyorekebwa.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: block zinazofanya kazi, eneo la kurasa block linalotumika na idadi ya baiti zilizotumika.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: idadi ya viziizi hai vya daraja moja au madaraja yote, idadi ya maeneo ya viziizi ya kurasa yaliyowekwa kwenye ramani, na idadi ya baiti zilizowekwa kwenye ramani.
 - Kunukuta huongeza hesabu ya mtaji tu; wakati mtaji wa mwisho unalazimishwa, eneo la kurasa block linalopumzika kombe hufuta muungano moja kwa moja; eneo linalofanya kazi linarudishwa mara block ya mwisho inarudi.
 - `PoolInner` hutekeleza `ReclaimHook`, `on_reclaim` ya `BufPool` hupita kwenye `trim_idle_rss`.
 - `reclaim_weak`: inarudisha `Weak<dyn ReclaimHook>` iliyounganishwa na hali ya mpoe wa pamoja. Kiambishi huchepuka kwenye eneo la kundi la kurasa, wakati kichwa kinarejisitra kiambishi cha usajili hakuna haja ya kubaki na `Rc<BufPool>` ambayo imeundwa kwa ajili ya `Weak` pekee.
@@ -408,7 +412,7 @@ Baada ya kupanga buffa ya kwanza, kizuizi kwanza kinashikilia token; ikiwa kupan
 - `write_all`: hutoa awamu nzima iliyoandikwa; ziara ya kwanza pia inatoa bafaa moja kwa moja, imeandika mara moja inarudi; mpokeaji haijubi kilele cha baiti inaripoti `WriteZero`.
 - `write_vec_all`: kuandika vektoru yote kulingana na `total_len`, baada ya kuandika sehemu kichwa cha ndani huficha baibiti zilizokubaliwa, mzunguko unaifuatia anasimama mahali sahihi; inarudisha `(matokeo, idadi ya baibiti zilizokubaliwa, vektoru ya awali)`, kushindwani pia hutoa kichwa kilichoundwa, waandaaji anaamua kulinganisha kuzungusha sehemu yote.
 - `read_exact_at`: kwa `&self` kusoma mstari kutoka `off`; offset inasonga kwa maendeleo; kupata offset zaidi ya `u64` inarudisha `BufError::OffsetOverflow`.
-- `write_all_at`: kwa `&mut self` kuandika peke yake kwenye mazingira maalum, kumpuza mchanganyiko wa kuandika kwenye mtaji mmoja.
+- `write_all_at`: huandika sehemu yote ya mwanzo iliyoanzishwa katika nafasi iliyobainishwa kwa kutumia `&self`, na kuruhusu uandikaji sambamba wa sehemu zisizokatana kwenye kishikilio kilekile.
 
 Kila mbinu inapokosa, buffa inarudishwa na kosa.
 

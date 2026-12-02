@@ -5,6 +5,12 @@ use hio_trait::IdleEvent;
 
 use super::*;
 
+/// Fill byte written into the client echo buffer.
+const PAYLOAD_BYTE: u8 = 0x42;
+
+/// Number of readiness events harvested per `wait_ready` call.
+const WAIT_BATCH_LEN: usize = 8;
+
 /// Sixty-four mostly idle connections watched by one `IdleTcpSet`.
 ///
 /// Each iteration wakes one parked socket, unparks it to echo `MSG` bytes, and
@@ -77,7 +83,7 @@ impl SyncCase for IdleWake64 {
     let mut set = self.set.take().expect("idle set");
     let mut idle_li = take(&mut self.idle_li);
     let (client_li, set, idle_li, cbuf, sbuf) = self.rt.drive(async move {
-      let mut cbuf = vec![0x42_u8; MSG];
+      let mut cbuf = vec![PAYLOAD_BYTE; MSG];
       let mut sbuf = vec![0_u8; MSG];
       let cli = async move {
         for step in 0..iter {
@@ -94,7 +100,7 @@ impl SyncCase for IdleWake64 {
         let mut out = [IdleEvent {
           token: 0,
           hup: false,
-        }; 8];
+        }; WAIT_BATCH_LEN];
         let mut done = 0u64;
         while done < iter {
           let cnt = set.wait_ready(&mut out).await.expect("wait ready");

@@ -166,9 +166,7 @@ impl WinDriver {
       {
         inner.slab.free(key);
         harvest.done += 1;
-        if !cancelled_status(err_code as u32) {
-          on_idle_complete(idle_entry, key, err_code, &mut harvest.waker_li);
-        }
+        on_idle_complete(idle_entry, key, err_code, &mut harvest.waker_li);
         continue;
       }
       apply_slot_completion(

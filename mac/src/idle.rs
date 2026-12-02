@@ -55,15 +55,7 @@ pub struct MacIdleSet {
 
 /// Submits one change and reports a kernel rejection.
 fn submit(kq_fd: RawFd, change: &kevent64_s) -> IoResult<()> {
-  let mut receipt = [kevent64_s {
-    ident: 0,
-    filter: 0,
-    flags: 0,
-    fflags: 0,
-    data: 0,
-    udata: 0,
-    ext: [0, 0],
-  }; 1];
+  let mut receipt = [EMPTY_EVENT; 1];
   loop {
     // SAFETY: `kq_fd` is a live kqueue, `change` names one readable change, and
     // `receipt` holds one writable event slot for the duration of the call.
@@ -266,16 +258,8 @@ impl IdlePollDriver for MacDriver {
     }
     match sock.0.detach_fd() {
       Ok(detached) => {
-        if detached.as_raw_fd() == fd {
-          delete(self.kq_fd(), fd);
-        } else {
-          delete(kq_fd, fd);
-          let dup_change = kevent64_s {
-            ident: detached.as_raw_fd() as u64,
-            ..change
-          };
-          let _ = submit(kq_fd, &dup_change);
-        }
+        debug_assert_eq!(detached.as_raw_fd(), fd);
+        delete(self.kq_fd(), fd);
         Ok(MacIdleSock(detached, domain))
       }
       Err(back) => {
@@ -320,4 +304,3 @@ impl IdlePollDriver for MacDriver {
 }
 
 const _: () = assert!(size_of::<MacIdleSock>() <= 8);
-const _: () = assert!(size_of::<(OwnedFd, Domain)>() <= 8);

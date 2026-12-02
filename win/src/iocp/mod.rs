@@ -32,7 +32,7 @@ use std::{
 };
 
 use hio_slab::{
-  CompleteAction, HookDrainList, InFlightSlot, Page, PagedSlab, SLOT_PER_PAGE, SlotKey,
+  CompleteAction, HookDrainList, InFlightSlot, Page, PagedSlab, SLOT_PER_PAGE, SlotKey, SlotState,
 };
 #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
 use hio_trait::BufResult;

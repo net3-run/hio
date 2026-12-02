@@ -83,10 +83,7 @@ impl IdlePollDriver for EpollDriver {
     // was already closed comes back unchanged and the nested entry is undone.
     match sock.0.detach_fd() {
       Ok(detached) => {
-        if detached.as_raw_fd() != fd {
-          del_fd(ep_fd, fd);
-          let _ = park_fd(ep_fd, detached.as_raw_fd(), token);
-        }
+        debug_assert_eq!(detached.as_raw_fd(), fd);
         Ok(EpollIdleSock(detached, domain))
       }
       Err(back) => {
@@ -131,4 +128,3 @@ impl IdlePollDriver for EpollDriver {
 }
 
 const _: () = assert!(size_of::<EpollIdleSock>() <= 8);
-const _: () = assert!(size_of::<(OwnedFd, Domain)>() <= 8);

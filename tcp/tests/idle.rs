@@ -19,7 +19,7 @@ use hio_net::{NetCore, SockOpt, Unbound};
 use hio_tcp::{TcpStream, idle_set};
 use hio_trait::{
   AsyncReadManaged, AsyncReadRent, AsyncWriteRent, Domain, DriverCfg, ErrorKind, IdleEvent,
-  NetDriver, SockCfg, SockKeepAlive, SockType, TcpDriver,
+  IoError, NetDriver, SockCfg, SockKeepAlive, SockType, TcpDriver,
 };
 
 /// Listener backlog used by every mock listener.
@@ -360,6 +360,51 @@ fn mock_empty_output_slice_yields_zero_and_close_wakes_executor() {
   assert!(event.hup);
 }
 
+#[test]
+fn mock_rejects_unconnected_park_and_avoids_one_slot_starvation() {
+  let (driver, _wake) = MockDriver::new(&DriverCfg::new()).expect("mock driver");
+  let core = NetCore::new(Rc::clone(&driver));
+  let mut set = idle_set(core.clone()).expect("idle set");
+
+  let unbound = driver
+    .sock_open(Domain::V4, SockType::Stream, &SockCfg::new())
+    .expect("open unconnected");
+  let stray = TcpStream::from_unbound(core, Unbound::from_raw(unbound)).expect("adopt");
+  let err = set
+    .park(stray, 99)
+    .err()
+    .expect("unconnected stream cannot park")
+    .1;
+  assert_eq!(err.kind(), IoError::closed().kind());
+
+  let (mut c1, s1) = open_pair(&driver);
+  let (mut c2, s2) = open_pair(&driver);
+  let _i1 = set.park(s1, 11).map_err(|(_, e)| e).expect("park one");
+  let _i2 = set.park(s2, 12).map_err(|(_, e)| e).expect("park two");
+
+  let (r1, _) = block_on(&driver, c1.write(b"1".to_vec()));
+  r1.expect("write one");
+  let (r2, _) = block_on(&driver, c2.write(b"2".to_vec()));
+  r2.expect("write two");
+
+  let mut one = [IdleEvent {
+    token: 0,
+    hup: false,
+  }; 1];
+  assert_eq!(
+    block_on(&driver, set.wait_ready(&mut one)).expect("first single wait"),
+    1
+  );
+  let first = one[0].token;
+  assert_eq!(
+    block_on(&driver, set.wait_ready(&mut one)).expect("second single wait"),
+    1
+  );
+  let second = one[0].token;
+  assert_ne!(first, second);
+  assert!([first, second].contains(&11) && [first, second].contains(&12));
+}
+
 #[cfg(all(
   not(miri),
   any(target_os = "linux", target_os = "macos", target_os = "windows")
@@ -569,8 +614,8 @@ mod real_loop {
 
       let core = NetCore::new(Rc::clone(&driver));
       let opt = SockOpt::new().with_tcp_defer_accept(5);
-      let listener =
-        TcpListener::bind_with_opt(core.clone(), "127.0.0.1:0", &opt).expect("defer_accept bind");
+      let listener = TcpListener::bind_with_opt(core.clone(), "127.0.0.1:0", &opt, BACKLOG)
+        .expect("defer_accept bind");
       let addr = listener.local_addr().expect("listener addr");
       let mut client = StdStream::connect(addr).expect("connect defer_accept");
       client.write_all(b"u").expect("write initial payload");
@@ -626,7 +671,7 @@ mod real_loop {
 
     #[test]
     fn win_idle_suite() {
-      let leaks_before = teardown_leak_cnt();
+      let leak_cnt_before = teardown_leak_cnt();
       {
         let (driver, _wake) = WinDriver::new(&DriverCfg::new()).expect("win driver");
         verify_driver_idle(&driver);
@@ -664,7 +709,7 @@ mod real_loop {
         drop(driver);
         drop(set3);
       }
-      assert_eq!(teardown_leak_cnt(), leaks_before);
+      assert_eq!(teardown_leak_cnt(), leak_cnt_before);
     }
   }
 }

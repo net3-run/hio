@@ -65,7 +65,7 @@ use crate::{
     KIND_ACCEPT, KIND_CONNECT, KIND_RECV, KIND_SEND, SockAddrBuf, UnboundSock, WinBufPool,
     WinManagedBuf, WinSock, await_sock_ov, class_for_hint, family_of, normalize_sock_err,
     open_raw_socket, recv_flag_ptr, set_nonblocking, set_sock_opt_int, sock_name, sock_target,
-    stream_listen, stream_recv, stream_send, stream_shutdown, submit_sock_state,
+    stream_listen, stream_recv, stream_send, stream_shutdown, submit_sock_state, submit_zero_recv,
     update_accept_context, update_connect_context, wsa_last_error,
   },
   op_pool::{OpCell, OpPool},
@@ -272,37 +272,8 @@ impl WinDriver {
   }
 
   /// Submits one zero-byte `WSARecv` that only waits for readability.
-  ///
-  /// A null buffer with a count of one is deliberate: `dwBufferCount = 0` is
-  /// rejected with `WSAEFAULT`, while a single zero-length entry is accepted
-  /// and pins no non-paged page.
   async fn wait_readable(&self, sock: &WinSock, raw: SOCKET) -> IoResult<()> {
-    let (key, ov) = self.alloc_slot(KIND_RECV, 0);
-    let wsabuf = WSABUF {
-      len: 0,
-      buf: ptr::null_mut(),
-    };
-    let mut got = 0u32;
-    // SAFETY: the call reads one `WSABUF` whose length is zero, so it never
-    // dereferences the null address, `ov` is the inline overlay of the slot, and
-    // the reported flags land in the slot instead of this frame.
-    let res = unsafe {
-      WSARecv(
-        raw,
-        &raw const wsabuf,
-        1,
-        &raw mut got,
-        recv_flag_ptr(ov),
-        ov,
-        None,
-      )
-    };
-    let outcome = if res == 0 {
-      Ok(got as usize)
-    } else {
-      Err(wsa_last_error())
-    };
-    let state = submit_sock_state(self, key, outcome, sock.skip_iocp_on_success());
+    let state = submit_zero_recv(self, sock, raw, KIND_RECV);
     let (res, ()) = await_sock_ov(self, sock.raw_handle(), state, ()).await;
     res.map(|_| ())
   }

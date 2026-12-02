@@ -1,7 +1,8 @@
 //! Overlapped stream operations shared by the protocol modules.
 
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use std::{mem::size_of, ptr};
+use std::mem::size_of;
+use std::ptr;
 
 use hio_slab::SlotKey;
 use hio_trait::{BufResult, IoResult};
@@ -9,16 +10,21 @@ use hio_trait::{BufResult, IoResult};
 use hio_trait::{IoBuf, IoBufMut, Shutdown};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use windows_sys::Win32::Networking::WinSock::{
-  SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOCKET,
-  SOL_SOCKET, WSABUF, WSARecv, WSASend, listen, setsockopt, shutdown,
+  SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOL_SOCKET,
+  WSASend, listen, setsockopt, shutdown,
 };
-use windows_sys::Win32::{Foundation::HANDLE, System::IO::OVERLAPPED};
+use windows_sys::Win32::{
+  Foundation::HANDLE,
+  Networking::WinSock::{SOCKET, WSABUF, WSARecv},
+  System::IO::OVERLAPPED,
+};
 
-use super::err::normalize_sock_err;
 #[cfg(any(feature = "tcp", feature = "uds"))]
-use super::err::{sock_target, wsa_last_error};
-#[cfg(any(feature = "tcp", feature = "uds"))]
-use super::sock::WinSock;
+use super::err::sock_target;
+use super::{
+  err::{normalize_sock_err, wsa_last_error},
+  sock::WinSock,
+};
 use crate::iocp::{CancelTarget, OvState, OverlappedFuture, WinDriver, submit_ov_state};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::raw_guard::{IoBufOwner, guard_new, guard_restore};
@@ -111,6 +117,45 @@ pub(crate) fn recv_flag_ptr(ov: *mut OVERLAPPED) -> *mut u32 {
   // SAFETY: `ov` addresses the live inline overlay of a slot allocated for this
   // receive, and the completion-port association makes `hEvent` unused.
   unsafe { (&raw mut (*ov).hEvent).cast::<u32>() }
+}
+
+/// Submits one zero-byte `WSARecv` under slot `kind`.
+///
+/// A null buffer with a count of one is deliberate: `dwBufferCount = 0` is
+/// rejected with `WSAEFAULT`, while a single zero-length entry is accepted and
+/// pins no non-paged page.
+pub(crate) fn submit_zero_recv(
+  driver: &WinDriver,
+  sock: &WinSock,
+  raw: SOCKET,
+  kind: u8,
+) -> OvState {
+  let (key, ov) = driver.alloc_slot(kind, 0);
+  let wsabuf = WSABUF {
+    len: 0,
+    buf: ptr::null_mut(),
+  };
+  let mut got = 0u32;
+  // SAFETY: `raw` is a live Winsock handle, `wsabuf` has length zero so the
+  // null address is never dereferenced, `ov` is the inline overlay of the
+  // allocated slot, and the reported flags land in that slot.
+  let res = unsafe {
+    WSARecv(
+      raw,
+      &raw const wsabuf,
+      1,
+      &raw mut got,
+      recv_flag_ptr(ov),
+      ov,
+      None,
+    )
+  };
+  let outcome = if res == 0 {
+    Ok(got as usize)
+  } else {
+    Err(wsa_last_error())
+  };
+  submit_sock_state(driver, key, outcome, sock.skip_iocp_on_success())
 }
 
 /// Receives into `buf` on `sock` with one overlapped `WSARecv`.

@@ -335,8 +335,11 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 
 `LocalBuf` ir `LocalBufMut` priklauso tik vienam procesoriaus branduoliui, nuorodų skaitiklis – `Cell<u32>` struktūroje, tipas ženklinamas kaip nei `Send`, nei `Sync`.
 
-`LocalBuf` turi tris saugojimo būdus: iki 23 baitų (`INLINE_CAP`) apkrova dedama į pačią reikšmę; statinė apkrova skolinama per `&'static [u8]`; didesnė apkrova dedama į bendrinį bloką. Bendriniai blokai turi dvi antraščių rūšis: paprastas blokas 16 baigtų `RcShared` ir apkrovą deda į tą pačią priskyrimą, atskirta antraštė `DetachedShared` priskiriama atskirai, rodo į tikslaus dydžio žalią bloką. Tik `LocalBuf` įgyvendina `Clone`: įterpta apkrova kopijojama po baitą, statinė apkrova bendrinama, bendriniam blokui skaitiklis padidintas vienu.
+`LocalBuf` turi tris saugojimo būdus: apkrovos, neviršijančios `INLINE_CAP` (23 baitų), dedamos į reikšmės vidų; statinės apkrovos skolinamos iš `&'static [u8]`; didesnės apkrovos dedamos į bendrinamus blokus. Bendrinami blokai turi du antraščius: įprastame bloke 16 baitų `RcShared` ir apkrova talpinami vienoje alokacijoje, o atskirtas antraštis `DetachedShared` alokuojama atskirai ir nurodo tikslaus dydžio žalią bloką. Tik `LocalBuf` įgyvendina `Clone`: įterstos apkrovos kopijuojamos po baitą, statinės apkrovos bendrinamos, bendrinamo bloko skaitiklis didinamas.
 
+`LocalBuf` įgyvendina `Deref<Target = [u8]>` ir `AsRef<[u8]>`, o `LocalBufMut` papildomai – `DerefMut` ir `AsMut<[u8]>`.
+
+- `INLINE_CAP`: įterstos apkrovos riba, konstanta 23.
 - `new` / `from_static`: tuščios reikšmės nepriskiria, statiniai pakrovai nekopijuoja.
 - `copy_from_slice`: apkrovą kopijuoja į įterptą reikšmę arba į paprastą bendrinį bloką.
 - `from_vec`: iki `INLINE_CAP` apkrovą kopijuoja įterptai; didesnę apkrovą tiesiog perima `Vec` krūvinį priskyrimą, nekopijuoja ir neperiskiria; tuščią vektorių tvarko kaip paprastą kopijavimą ir pats atlaisvina.
@@ -349,6 +352,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 
 `LocalBufMut` neturi įtertojo kelio, taip pat neįgyvendina `Clone`: `with_cap`, kai `cap > 0`, tiesiogiai priskiria tiksliai `cap` baitynų be antraštės žalią bloką, be jokios antraštės, todėl 4 KiB prašymas tiksliai atitinka priskyrimo 4 KiB dydžio klasę; `cap == 0` ir `new` taip pat nepriskiria. Išimtinė destrukcija tiesiog atlaisvina žalią bloką.
 
+- `new` / `with_cap` / `with_shared_cap`: sukuria tuščią reikšmę, alokuoja žalią bloką tiksliai `cap` baitų arba vienu metu alokuoja bendrinamą antraštę ir apkrovą, kad vėlesniam `freeze` būtų tiesiog perduota.
 - `len` / `cap` / `is_empty` / `remaining_mut`: matomas ilgis, talpa, tuštumo tikrinimas ir likę rašomi.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: matomų baigčių skaitymas, rašymas ir ilgio koregavimas, `set_len` yra `unsafe`.
 - `clear`: paslepia visus baitus ir, kai yra vienintelis savininkas, bloko pradą tuštį prefiksą priskaišto talpai; atskirta antraštė blokas tuo pačiu atskiria antraštę, atkuriamas be antraštės būsena.
@@ -386,7 +390,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 - `new` / `with_cfg` / `cfg`: sukuria rezervarą ir skaito arba nustato politiką.
 - `alloc` / `alloc_for`: paskolina nurodytos klasės arba mažiausio talpintojo dydžio bloką, pastarasis nuliui ir per dideliam dydžiui grąžina `None`.
 - `trim_idle_rss`: gauna monotoniškus nanosekundžių rodmenis, pagal sveikąjį eksponentinį svirties slenkantįjį vidurkį įvertina aukščiausią lygį, atsiima laisvų puslapių blokų zonų žemėlapius arba vietoje numeta reziduojančius puslapius, grąžina atstatytų skaičių.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: aktyvūs blokai, žemėlapiotos puslapių blokų zonos ir žemėlapiuotos baitys skaičius.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: vieno ar visų lygių veikiantys blokai, ženklinami puslapių arenai bei ženklinamų baitų skaičius.
 - Kopijavimas tik didina rankovių skaičių; atlaisvinus paskutinę rankovę, visiškai laisvos puslapių blokų zonos nedelsiant atžemėlapiojamos, užimtos zonos atlaisvinamos, kai grąžinamas paskutinis blokas.
 - `PoolInner` įgyvendina `ReclaimHook`, `BufPool` `on_reclaim` nukreipia į `trim_idle_rss`.
 - `reclaim_weak`: grąžina su bendru baseino būseną susietą `Weak<dyn ReclaimHook>`. Kablys gyvuoja kartu su puslapio blokų sritimi, variklio atkūrimo kablio registravimui nereikia išlaikyti papildomo `Rc<BufPool>`, egzistuojančio vien dėl `Weak`.
@@ -408,7 +412,7 @@ Išskaidžius pirmąjį buferį, žetoną pirmiausia laiko sargas; kai antrasis 
 - `write_all`: išrašo visą inicijuotą prefiksą; pirmas takas taip pat tiesiogiai perduoda buferį, vienu traukimu užrašius grąžina; gavėjas nei vieno baito nepriėmus – `WriteZero`.
 - `write_vec_all`: pagal `total_len` užrašo visą vektorius, dalinį rašymą vidinis kursorius slėpia priimtus baitus, kitas ciklas tęsia nuo teisingos vietos; grąžina `(rezultatas, priimti baitai, pirminis vektorius)`, pralaimėjimo atveju taip pat pateikia parašytą prefiksą, kad kviečiantysis galėtų nuspręsti, ar galima visą atkarpką atlikti iš naujo.
 - `read_exact_at`: su `&self` sekliai skaityti nurodytoje `off` vietoje, poslinkis su progresu perkeliamas; poslinkių sumai, viršijusiai `u64`, – `BufError::OffsetOverflow`.
-- `write_all_at`: su `&mut self` eksklūzviai rašyti nurodytoje vietoje, išvengiama rašymų kryžminimo ta pačioje rankovėje.
+- `write_all_at`: su `&self` nurodo vietą ir parašo visą suinitializuotą prefiksą, leidžiant konkurencinį rašymą į nesikertančius segmentus toje pačioje rankenėje.
 
 Kiekvienam metodui klaidos atveju buferis grąžinamas kartu su klaida.
 

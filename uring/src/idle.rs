@@ -170,4 +170,3 @@ impl IdlePollDriver for UringDriver {
 }
 
 const _: () = assert!(size_of::<UringIdleSock>() <= 8);
-const _: () = assert!(size_of::<(OwnedFd, Domain)>() <= 8);

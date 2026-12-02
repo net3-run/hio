@@ -24,6 +24,8 @@ struct ParkedEp {
   ep_id: u64,
   /// Caller token reported with the readiness event.
   token: u64,
+  /// Whether this parked socket can still deliver its one-shot readiness event.
+  armed: bool,
 }
 
 /// Handle naming one parked connection.
@@ -84,8 +86,15 @@ impl IdlePollDriver for MockDriver {
     if !sock.belongs_to(&self.inner) || !set.owner.ptr_eq(&Rc::downgrade(&self.inner)) {
       return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
     }
+    if self.inner.borrow().net.idle_state(sock.ep_id).is_none() {
+      return Err((sock, IoError::closed()));
+    }
     let ep_id = sock.into_parked();
-    set.parked_li.push(ParkedEp { ep_id, token });
+    set.parked_li.push(ParkedEp {
+      ep_id,
+      token,
+      armed: true,
+    });
     Ok(MockIdleSock { ep_id })
   }
 
@@ -125,11 +134,14 @@ impl IdlePollDriver for MockDriver {
     poll_fn(|cx| {
       let mut inner = self.inner.borrow_mut();
       let mut cnt = 0usize;
-      for ep in &set.parked_li {
+      for ep in &mut set.parked_li {
         if cnt >= out.len() {
           break;
         }
-        if let Some((true, hup)) = inner.net.idle_state(ep.ep_id) {
+        if ep.armed
+          && let Some((true, hup)) = inner.net.idle_state(ep.ep_id)
+        {
+          ep.armed = false;
           out[cnt] = IdleEvent {
             token: ep.token,
             hup,

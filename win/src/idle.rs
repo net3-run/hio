@@ -13,7 +13,6 @@ use std::{
   collections::VecDeque,
   future::poll_fn,
   mem::size_of,
-  ptr,
   rc::{Rc, Weak},
   task::{Poll, Waker},
   vec::Vec,
@@ -26,15 +25,14 @@ use hio_trait::{
 use windows_sys::Win32::{
   Foundation::HANDLE,
   Networking::WinSock::{
-    FIONREAD, SOCKET, WSABUF, WSAECONNABORTED, WSAECONNRESET, WSAENETRESET, WSAESHUTDOWN, WSARecv,
-    ioctlsocket,
+    FIONREAD, SOCKET, WSAECONNABORTED, WSAECONNRESET, WSAENETRESET, WSAESHUTDOWN, ioctlsocket,
   },
-  System::IO::CancelIoEx,
+  System::IO::{CancelIoEx, OVERLAPPED},
 };
 
 use crate::{
-  iocp::{CancelTarget, DriverInner, OvState, WinDriver, orphan_slot},
-  net::{KIND_IDLE_RECV, WinSock, recv_flag_ptr, sock_target, submit_sock_state, wsa_last_error},
+  iocp::{DriverInner, OvState, WinDriver, orphan_slot},
+  net::{KIND_IDLE_RECV, WinSock, sock_target, submit_zero_recv},
 };
 
 /// Message reported when a parked handle cannot be resolved again.
@@ -69,6 +67,17 @@ thread_local! {
     const { DeferQueue::new() };
 }
 
+/// Issues `CancelIoEx` on `handle` when an active overlay pointer exists.
+#[inline]
+fn cancel_ov(handle: HANDLE, ov_ptr: Option<*mut OVERLAPPED>) {
+  if let Some(ov_ptr) = ov_ptr {
+    // SAFETY: `handle` stays open in caller ownership until `CancelIoEx`
+    // returns, and `ov_ptr` belongs to an orphaned slot kept alive until IOCP
+    // reports the cancellation.
+    unsafe { CancelIoEx(handle, ov_ptr) };
+  }
+}
+
 /// Abandons one probe immediately, or queues it for the next loop turn.
 ///
 /// The queue keeps the socket alive so the kernel still owns a valid handle
@@ -83,11 +92,7 @@ fn abandon_probe(owner: &Rc<RefCell<DriverInner>>, key: SlotKey, sock: WinSock) 
   let _ = inner.idle_map.remove(&key);
   let ov_ptr = orphan_slot(&mut inner, key, ());
   drop(inner);
-  if let Some(ov_ptr) = ov_ptr {
-    // SAFETY: `sock` is a live Winsock handle owned by this value and the slot
-    // still owns its inline overlay until the cancellation is reported.
-    unsafe { CancelIoEx(sock.raw_handle(), ov_ptr) };
-  }
+  cancel_ov(sock.raw_handle(), ov_ptr);
   // The handle drops after the cancellation was issued, so the kernel never
   // writes through a closed handle.
   drop(sock);
@@ -99,22 +104,23 @@ pub(crate) fn cancel_all_idle(owner: &Rc<RefCell<DriverInner>>) {
   if inner.idle_map.is_empty() {
     return;
   }
-  let entry_li: Vec<(SlotKey, HANDLE)> = inner
-    .idle_map
-    .drain()
-    .map(|(key, entry)| (key, entry.handle))
-    .collect();
+  let entry_li: Vec<(SlotKey, IdleSlotEntry)> = inner.idle_map.drain().collect();
   let mut cancel_li = Vec::with_capacity(entry_li.len());
-  for (key, handle) in entry_li {
+  for (key, entry) in entry_li {
+    if let Some(set_rc) = entry.set.upgrade()
+      && let Ok(mut idle_inner) = set_rc.try_borrow_mut()
+      && let Some(parked) = idle_inner.sock_slab.get_mut(entry.sock_key)
+      && parked.armed_slot == Some(key)
+    {
+      parked.armed_slot = None;
+    }
     if let Some(ov_ptr) = orphan_slot(&mut inner, key, ()) {
-      cancel_li.push((handle, ov_ptr));
+      cancel_li.push((entry.handle, ov_ptr));
     }
   }
   drop(inner);
   for (handle, ov_ptr) in cancel_li {
-    // SAFETY: `handle` belongs to a parked socket in a still-live `WinIdleSet`,
-    // and `ov_ptr` stays valid in the orphaned slot until cancellation settles.
-    unsafe { CancelIoEx(handle, ov_ptr) };
+    cancel_ov(handle, Some(ov_ptr));
   }
 }
 
@@ -156,12 +162,10 @@ pub(crate) fn drain_defer_abandon(driver: &WinDriver) {
   }
 }
 
-/// One parked handle, its token and its pending completion slot.
+/// One parked handle and its pending completion slot.
 struct ParkedSock {
   /// Handle owned by the set until it is unparked or closed.
   sock: WinSock,
-  /// Caller token reported with the readiness event.
-  token: u64,
   /// Pending `KIND_IDLE_RECV` slot while armed on the completion port.
   armed_slot: Option<SlotKey>,
 }
@@ -259,9 +263,7 @@ impl Drop for WinIdleSet {
         }
         drop(drv_inner);
         for (handle, ov_ptr) in cancel_li {
-          // SAFETY: `handle` is still owned by `idle_inner.sock_slab` until
-          // `idle_inner` drops below, and `ov_ptr` is orphaned.
-          unsafe { CancelIoEx(handle, ov_ptr) };
+          cancel_ov(handle, Some(ov_ptr));
         }
       }
       Err(_) => {
@@ -347,12 +349,12 @@ impl WinDriver {
   /// Disarms a pending probe before its handle leaves the set.
   fn disarm_probe(&self, parked: &mut ParkedSock) {
     if let Some(slot_key) = parked.armed_slot.take() {
-      let _ = self.inner().borrow_mut().idle_map.remove(&slot_key);
-      self.abandon_slot(
-        slot_key,
-        CancelTarget::Overlapped(parked.sock.raw_handle()),
-        (),
-      );
+      let ov_ptr = {
+        let mut inner = self.inner().borrow_mut();
+        let _ = inner.idle_map.remove(&slot_key);
+        orphan_slot(&mut inner, slot_key, ())
+      };
+      cancel_ov(parked.sock.raw_handle(), ov_ptr);
     }
   }
 }
@@ -364,7 +366,6 @@ impl WinIdleSet {
       let mut inner = self.inner.borrow_mut();
       let sock_key = inner.sock_slab.insert(ParkedSock {
         sock,
-        token,
         armed_slot: None,
       });
       let waker = inner.push_ready(sock_key, IdleEvent { token, hup });
@@ -401,37 +402,11 @@ impl IdlePollDriver for WinDriver {
       Ok(raw) => raw,
       Err(err) => return Err((sock, err)),
     };
-    let (slot_key, ov) = self.alloc_slot(KIND_IDLE_RECV, 0);
-    let wsabuf = WSABUF {
-      len: 0,
-      buf: ptr::null_mut(),
-    };
-    let mut got = 0u32;
-    // SAFETY: `raw` is a live Winsock handle validated above, `wsabuf` has
-    // length zero so the null pointer is never dereferenced, `ov` is the inline
-    // overlay of the slot just allocated, and the flags land in that slot.
-    let res = unsafe {
-      WSARecv(
-        raw,
-        &raw const wsabuf,
-        1,
-        &raw mut got,
-        recv_flag_ptr(ov),
-        ov,
-        None,
-      )
-    };
-    let outcome = if res == 0 {
-      Ok(got as usize)
-    } else {
-      Err(wsa_last_error())
-    };
-    match submit_sock_state(self, slot_key, outcome, sock.skip_iocp_on_success()) {
+    match submit_zero_recv(self, &sock, raw, KIND_IDLE_RECV) {
       OvState::Pending(slot_key) => {
         let handle = sock.raw_handle();
         let sock_key = set.inner.borrow_mut().sock_slab.insert(ParkedSock {
           sock,
-          token,
           armed_slot: Some(slot_key),
         });
         self.inner().borrow_mut().idle_map.insert(

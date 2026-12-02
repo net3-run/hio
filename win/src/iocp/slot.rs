@@ -51,15 +51,21 @@ pub(crate) fn orphan_slot<R: 'static>(
   key: SlotKey,
   payload: R,
 ) -> Option<*mut OVERLAPPED> {
-  let completed = {
+  let (already_orphan, completed) = {
     let Some(slot) = inner.slab.get_checked_mut(key) else {
       // The slot is already gone, so the payload safely drops here.
       return None;
     };
+    let already_orphan = matches!(slot.state(), SlotState::Orphan | SlotState::OrphanNotif);
     // The exclusive slot borrow ends with this block, before the table is
     // borrowed again for the overlay address.
-    slot.abandon_keep_ctx()
+    (already_orphan, slot.abandon_keep_ctx())
   };
+  if already_orphan {
+    // Another teardown path already orphaned and cancelled this slot, so do
+    // not insert a duplicate entry into `inner.orphan` or re-issue `CancelIoEx`.
+    return None;
+  }
   if completed {
     // The completion was already harvested, so no kernel reference is left.
     inner.slab.free(key);
