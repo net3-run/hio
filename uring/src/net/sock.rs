@@ -14,6 +14,8 @@ use hio_linux_sys::ktls::{install_ktls_stream, probe_kernel_tls};
 use hio_trait::AsKtlsFd;
 #[cfg(all(feature = "tcp", feature = "ktls"))]
 use hio_trait::{AsKtlsFd, KtlsKey};
+#[cfg(feature = "idle-poll")]
+use hio_trait::ErrorKind;
 use hio_trait::{Domain, IoResult, SockType};
 
 use super::{
@@ -40,10 +42,6 @@ pub(super) const FIXED_SLOT_READY: u8 = u8::MAX;
 
 /// Largest size the handle may occupy, so one stream stays under 128 bytes.
 const SOCK_BYTE_MAX: usize = 32;
-
-/// Message reported when a handle still has an in-flight reference.
-#[cfg(feature = "idle-poll")]
-const TXT_FD_BUSY: &str = "socket has an in-flight reference";
 
 const _: () = assert!(size_of::<UringSock>() <= SOCK_BYTE_MAX);
 

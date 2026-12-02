@@ -15,6 +15,7 @@ use std::{
   cell::RefCell,
   future::poll_fn,
   mem::size_of,
+  ptr::eq,
   rc::{Rc, Weak},
   task::Poll,
   vec::Vec,
@@ -150,7 +151,7 @@ impl IdlePollDriver for WinDriver {
     sock: Self::Sock,
     token: u64,
   ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
-    if !set.owner.ptr_eq(&Rc::downgrade(self.inner())) {
+    if !eq(set.owner.as_ptr(), Rc::as_ptr(self.inner())) {
       return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
     }
     let raw = match sock_target(self, &sock) {
@@ -190,7 +191,7 @@ impl IdlePollDriver for WinDriver {
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
-    if !set.owner.ptr_eq(&Rc::downgrade(self.inner())) {
+    if !eq(set.owner.as_ptr(), Rc::as_ptr(self.inner())) {
       return Err(IoError::invalid_input(TXT_FOREIGN_SOCK));
     }
     let mut parked = set
@@ -203,7 +204,7 @@ impl IdlePollDriver for WinDriver {
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
-    if !set.owner.ptr_eq(&Rc::downgrade(self.inner())) {
+    if !eq(set.owner.as_ptr(), Rc::as_ptr(self.inner())) {
       return;
     }
     let Some(mut parked) = set.inner.borrow_mut().remove_parked(idle.key) else {
