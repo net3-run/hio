@@ -9,11 +9,26 @@ Driveren avhenger kun av `core` og `alloc`, og kan kompileres direkte på `targe
 - To innsendingsringer og to fullføringsringer: blokkinnretning og nettverksforespørsler køes hver for seg, platenivåkoden henter deskriptorer per kø, og interrupt-siden fyller tilbake fullføringer per slotnøkkel.
 - Slottabell som vokser etter behov: driveren forbeholder ingen slotter ved oppstart; kapasiteten vokser side for side med første skrift opptil `sq_cap`-grensen, og slotadressen holder seg stabil gjennom hele deskriptorens levetid.
 - Epokebeskyttelse mot gjenbruk: når en slot frigjøres, inkrementeres epooken; en for sen fullføring etter oppsigelse av en oppgave blir regnet som foreldet pga. epokefeilmatch og rammer ikke en gjenvunnet slot.
-- Våkning uten tap: før hvile valideres våknepooken og fullføringsantall i samme kritiske område; kort venting bruker `sevl`/`wfe`, lang venting bruker `wfi` pluss intercore-interrupsjon.
+- Tapsfri oppvåkning: vekkekode og fullføringsteller pakkes inn i en `AtomicU64`, og med en enkelt CAS hevdes varslingen og generasjonen avanseres; før innsoving verifiseres det i samme kritiske seksjon, korte ventinger bruker `sevl`/`wfe`, lange ventinger bruker `wfi` pluss mellomkjerneavbrudd.
 - Orthogonale trekk: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` er hver for seg uavhengig; alle er deaktivert som standard og kan kombineres fritt for kompileringsmål `aarch64-unknown-none` og `x86_64-unknown-none`.
 - Pluggbare domènehaker: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monteres via `BareDriver::set_*_hook`; når en hake mangler, returnerer den tilsvarende evnen `Unsupported`, og `cap()` deaktiverer også evnen.
 - Håndtakstidssjekk: monteringsovervåknings- og signalovervåkningshåndtak bærer en eieridentifikator; overleveres de til en annen driver returneres `InvalidInput`, og uirrelevante slotter opereres ikke feilaktig på.
 - Uten avhengighet av standardbiblioteket: driverinterne feil implementerer `Display` manuelt og konverteres til `hio_trait::IoError`, der enhetens opprinnelige statuskode beholdes; domenhengsler returnerer direkte `IoResult`, og det offentlige grensesnittet avslører ikke interne feilenumerasjoner.
+
+## Funksjonsporter
+
+| Funksjonsnavn   | Aktiverer også     | Nye funksjoner                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Standard tom   | Ingen           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` og `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Ingen           | `ShmDriver`, `BareShmRegion`, `BareShmHook` og justeringskonstanter                    |
+| `proc`   | Ingen           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab` introduseres bare i slices som trenger en gjenbrukbar slot-tabell; `shm` og `proc` dekkes helt av domenekroker og trekker ikke inn denne avhengigheten.
 
 ## Filstruktur
 
@@ -21,7 +36,7 @@ Driveren avhenger kun av `core` og `alloc`, og kan kompileres direkte på `targe
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Moduleksport og offentlig grensesnitt.                               |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` og den portabla `BareNullHook`.      |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` og slottabell. |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, beskrivelseskøer og slot-tabell som vokser etter behov. |
 | `src/future.rs`          | Operasjonsoppgaver som venter på fullføring: tilstand, fastlangde resultat, lesebuff og skrивebuff. |
 | `src/error.rs`           | Intern feilklassifisering og dekodning av fullføringsstatus.        |
 | `src/event_queue.rs`     | Felles hendelsesrø for montering, kataloger og konsoll.             |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: flytter midlertidige deskriptorer til den tilgjengelige innsendingskøen; når `submit_all` er falsk flyttes maksimalt 32 per gang.
 - `drain_blk_submit_li` / `drain_net_submit_li`: henter ut deskriptorer per enhetklasse, returnerer antall skrevne poster.
 - `submit_wait`: sender først, tømmer deretter begge fullføringsringer; ved ingen fullføringer går det i kort venting eller `wfi` iht. tidsutløp; ved vekking fra intercore-interrupsjon returneres null.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: antall slotter underveis, foreldede fullføringer, huggne fullføringer, midlertidige deskriptorer og deskriptorer ventende på henting.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: antall slots underveis, utdaterte fullføringer, foreldreløse frigitt av fullføring etter kansellering, mellomlagrede beskrivelser og beskrivelser som venter på henting.
 - `local_wake`: returnerer en `BareWake` som peker på denne løkkjøringen.
+- `BareQueue` skiller mellom innsendingskøer for blokkenheter og nettverk; `slot_leak_cnt` rapporterer slots som ennå ikke er returnert når driveren destrueres, for at brettnivåtester kan kontrollere lekkasjer.
 
 ### Plattform og topologi
 
 - `BarePlatform<H>` implementerer `Platform`: `probe_topo` returnerer en enkjernet `BareTopo`, `new_driver` konstruerer hooken med `H::default()`; plater som trenger kjørstidsparametere bruker `BareDriver::new_on` direkte.
-- `BareTopo::with_core_cnt` konstruerer homogene ytelseskjerner; `with_cpu_li` aksepterer en prosessortabell levert av platen; `pin_current` registrerer gjeldende kjerne, og `pin_verify` verifiserer registreringen.
+- `BareTopo::new` (og `Default`) konstruerer en enkjerners homogen ytelsestopologi, `with_cpu_li` godtar prosessortabellen som følger med brettet; `pin_current` registrerer gjeldende kjerne, `pin_verify` verifiserer registreringen.
 - `BareWake` implementerer `RemoteWake`: `wake` inkrementerer våknepooken og utløser en intercore-interrupsjon; `wake_from_core` bruker i stedet `sev` når kildekjernen er eierkjernen.
 
 ### Filsystem
@@ -140,17 +156,17 @@ Med `watch` aktivert implementeres `WatchDriver`.
 - Ved destruksjon av overvåkingshåndtaket ryddes egne hendelser og ventere; selv uten eksplisitt `dir_watch_close` blir ingenting stående.
 - `dir_watch_next` henter alle hendelser for denne overvåkingen i én gang; ved oppsigelse av oppgaven ryddes kun ventere, hendelser forblir ikke.
 - `dir_watch_close` er idempotent; hendelser etter stenging forkastes, og påfølgende venting returnerer `Closed`.
-- `proc_wait_exit` og `raw_fd_wait` går gjennom nettverksfullføringsringen og dekoder henholdsvis avslutningsstatus og klarflagg; når `proc` samtidig er aktivert og en hook er montert, spør `proc_wait_exit` først `BareProcHook::wait_exit`; returnerer hooken `Unsupported`, faller den tilbake til fullføringsringen.
+- `proc_wait_exit` og `raw_fd_wait` går via nettverksfullføringsringen og dekoder henholdsvis avslutningsstatus og klart-flagg; det rå beskrivelseslyttehåndtaket er `BareRawHandle`. Hvis `proc` også er aktivert og en krok er montert, spør `proc_wait_exit` først `BareProcHook::wait_exit`, og faller tilbake til fullføringsringen når kroken returnerer `Unsupported`.
 
 ### Områdehooker
 
-Alle domènehaker lagres i driveren som `&'static dyn` og monteres via `set_*_hook`. Umonterte haker gjør at det tilsvarende kallet returnerer `Unsupported`; `IoDriver::cap()` rydder den tilsvarende biten, mens `CAP`-konstantene gjenspeiler fortsatt kompileringstidsegenskaper.
+Domenekroker lagres alle som `&'static dyn` i driveren og monteres med `set_*_hook`. Kroker som ikke er montert, gjør at tilsvarende kall returnerer `Unsupported`, og `IoDriver::cap()` fjerner den tilsvarende biten; `CAP`-konstanten gjenspeiler fortsatt kompileringstidsfunksjonene. `BareNullHook` er en helt tom implementasjon av plattformkrokene, beregnet for tester og brettnivåoppstart som ennå ikke er koblet til maskinvare.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` underbygger `FsBulkDirDriver`; `mount_list` leverer en startsnapshot for monteringsovervåking. Katalogposter produseres direkte av platenivåets skrivebeskyttede volumlag, ikke via blokkdeskriptorer.
 - `MountWatchDriver` (`watch`): `mount_watch_open` frøer snapshot ved første åpning via hooken; platen rapporterer hot-swap med `inject_mount_event`, driveren oppdaterer snapshot og vekker ventende oppgaver. Akkumulerer over 8 hendelser for en enkelt overvåking, folderes de til én `Overflow`, og kalleren bør gjenlese `mount_list`. Håndtaket bærer en eieridentifikator; overleveres det til en annen driver returneres `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` returnerer en direkte kartlagt baseadresse og fysisk håndtak fra en forbeholdt fysisk sidesj; driveren validerer justering og lengde, og `BareShmRegion` returnerer kvoten via `shm_free` ved destruksjon. Standardjustering er 4 KiB, `shm_create_aligned` støtter opptil 16 KiB; `shm_from_raw` tar over en overført region via `shm_adopt` og returner `Unsupported` som standard.
+- `BareShmHook` (`shm`): `shm_alloc` returnerer direkteavbildet baseadresse og fysisk håndtak fra et reservert fysisk sidepool; driveren verifiserer justering og lengde, og `BareShmRegion` returnerer kvoten via `shm_free` ved destruksjon. Standardjustering er 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` støtter opptil 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` overtar en allerede overført region via `shm_adopt`, og returnerer som standard `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` returnerer pid og standardstrømspipehåndtak, `signal` leverer en `ProcSignal`, og `wait_exit` rapporterer en `ProcExitStatus`; `proc_wait_status` eksponerer avslutningsstatusforespørsel.
-- `BareConsoleHook` (`tty`): `info` returnerer en `TtyInfo`, og `set_raw` returnerer råtilstanden før bytte; `BareRawGuard` gjenoppretter nøyaktig denne tilstanden ved destruksjon, og kan trygt nestles. Platen rapporterer tastetrykk, avbrottast eller vindusstorleksendring med `inject_tty_event`, og `tty_next_event` vekker ventende oppgaver.
+- `BareConsoleHook` (`tty`): `info` returnerer `TtyInfo`, `set_raw` returnerer raw-tilstanden før byttet; `BareRawGuard` gjenoppretter denne tilstanden nøyaktig ved destruksjon og kan trygt nestes. Brettet bruker `inject_tty_event` til å rapportere tastetrykk, avbrytelsestast eller endring i vindusstørrelse, og `tty_next_event` vekker ventende oppgaver; maksimum for en enkelt hendelse er `BARE_TTY_EVENT_MAX`, og hendelsestypen er `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): interruptebehandleren setter kun biter i en atomar bitmask; `take_pending` tømmes på løkkjernen. Driveren lårer hver signaltype til overvåkingen som ba om den og vekker oppgaven; dupliserende signaler samles. `inject_signal`/`inject_signal_set` gjør det mulig for løkkjøretråden å levere direkte. Overvåkingshåndtak validerer eierskap likeledes; eksterne håndtak returnerer `InvalidInput`.
 
 ## Deskriptor-ABI

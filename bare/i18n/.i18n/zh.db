@@ -11402,3 +11402,747 @@ Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` `#[repr(C)]` का 12-फ़ील्�
 qWFJ4bTk95fEcUcQWNOSYw फ़ाइल ऑपरेशन 1 से 16, नेटवर्क ऑपरेशन 32 व 33, वॉचिंग ऑपरेशन 48 व 49।
 Q18g-E86HXp5w4Yug99r0g `flag` ओपन ऑप्शन, सिंक लेवल, एक्सेस सजेशन या रेडी डायरेक्शन संभालती है; `handle` फ़ाइल, सोकेट, वॉच या प्रोसेस हैंडल है; `off` व `arg0`, `arg1` ऑफ़सेट व अतिरिक्त स्केलर संभालते हैं; `addr` व `len` इनपुट वर्णन करते हैं, `out_addr` व `out_len` फ़िक्स्ड-लेंथ आउटपुट वर्णन करते हैं।
 aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` `#[repr(C)]` का 16-बाइट रिकॉर्ड है: `slot_key` स्लॉट की ओर संदर्भित करता है, `res` बाइट संख्या, हैंडल या नेगेटिव स्टेटस है, `flag` रेडी या एग्ज़िट फ्लैग है। नेगेटिव स्टेटस `IoError` में मैप होती है, मूल कोड सुरक्षित रहता है।
+@README.md/ga/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q Cúl-phláta neamh-ábhartha agus unikernel do hio. Cuirtear comhbhuanach `BarePlatHook` a chuirtear ar fáil ag an gcód leibhéal an bhorda in áit glaoch córas oibriúcháin: uimheán aon-achomhair, fanacht ghearr `sevl`/`wfe`, codladh fada `wfi` agus hiontripseanna idir-núicil, ina theannta sin dá fhreothar críochnaithe do ghléasanna bloc agus do chairteanna líonra. Ceanglaítear eangáil tomaid, monacht chur ar an mbos, cuimhne roinnte, eangáil tasc, consól agus comharthaí le gléasanna réimse in-ionsáite, gan gá gach gléas a chur isteach san ábhar céanna.
+451dIoGrCjmU9A6OspTF7g Ní bhraitheann na dtiocair ach ar `core` agus `alloc`, agus is féidir iad a chompíláil go díreach ar `target_os = "none"`. Fannann seolta faoi smacht an tsnáithe imlithe: ghlacann an rithiú léirmhínitheoirí as an gcíuine seachadta agus prógálann sé an gléas; tar éis críochnú an ghléis, áirítear fáinne críochnaithe an iascaíona le `BareDoneItem`, agus ní dhéanann an t-iascaíon ach oibríochtaí ar thaobh an strainn gan aonrú ná gan sreang bhlochálach. Rítheann iascaíonna an réimse go sioncronach ar an núicléas ósta, is féidir sreang leibhéil an phlaigh a choinneáil go gearg, ach ní cheadaítear blocáil ná cadhadh.
+_80e2-l1a72VuFQgP6SQvA # Príomhthréithe
+8pILrcsyJ4IeJsX60TTg5Q Dhá fháinne seachadta agus dhá fháinne críochnaithe: cuirtear iarratais ghléas bloc agus líonra i gciúine ar leith; glacann cód leibhéil an phlaigh léirmhínitheoirí de réir chiuine, agus áirítear críochnuithe ar thaobh an strainn de réir eochra an tslata.
+xPpU1gga-ZV0MfLhsnomlA Táscair an tslata de réir iarratas: ní ghlacann an t-iascaíon slata ag tosú; méadaíonn an cumas de réir leathana ag an chéad scríobh suas go dtí uasteorainn `sq_cap`, agus fanann seoltaí na mslataí seasta tríd an ngnáthshreabhadh saolré an léirmhínitheora.
+7yZhUYd0eOzw4cLZjl3_kw Cosaint in aghaidh athúsáide: méadaítear an gheinealach nuair a scaoiltear slat; déanann críochnú máthar tar éis cealaigh an tascáin cailliúnt mar chríochnú sean de bharr mí-chomhoibre sa gheinealach, agus ní bhuaileann sé slat athúsáidte.
+Ftx_uu69ziN3CAOdfg63QQ Dúiseacht gan chaillteanas: déantar cód na dúiseachta agus an comhaireamh críochnaithe a chomhbhrú isteach in aon `AtomicU64` amháin, agus déantar an fógra a éileamh agus an ghlúin a chur chun cinn le haon CAS amháin; déantar bailíochtú sa chriticiúil chéanna roimh chodladh, úsáidtear `sevl`/`wfe` le haghaidh feithimh ghearr, agus `wfi` mar aon le hidirbhriseadh idir-lárnach le haghaidh feithimh fhada.
+x5cJL6sZ9rgH5l1fj8hhoA Tréithe ingearacha: tá `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` ar leith acu féin; tá siad uile dúnta de bhun, agus is féidir iad a chomhdhathú go saor i gcompíláil ar `aarch64-unknown-none` agus `x86_64-unknown-none`。
+kmvdp1mMg66J1C2aDS1bdw Deighlúin earnála in sábháil: a nascann `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` tríd `BareDriver::set_*_hook`; nuair a bhíonn deighliún in easnamh, fhilleann an gcumas comhréireach `Unsupported`, agus dhíchumasóidh `cap()` an gcumas sin freisin.
+_1OMtd2OGpzA4sTgxz8NLQ Seiceáil óstánna na gcuí: iompraíonn cuí fiach greamhais agus fiach comharthaí aithintí ósta; nuair a chuirtear iad le tiocaire eile, filleann `InvalidInput`, gan oibríochtaí mí-chuí ar shlatanna gan baint.
+f_P8VGVKVLkg6V4-BsXPMw Gan spleochoireacht ar an leabharlann chaighdeánach: comhlíonadh lámhdhéanta `Display` do earráidí istigh sa tiomóir agus a aistrítear go `hio_trait::IoError`, a gcoinnítear cód stáid bhunaidh an ghléisi; gléasanna réimse a fheiceann `IoResult` go díreach, agus ní nochtar an eangáil earráid inteach ar an n-ábhair oscailte.
+CKU7q6XlSFSJfryah5zwWg # Geataí Gné
+BoIsjPnZZ4HtRgzJJmo-XQ | Ainm Gné   | Cumasaithe leo   | Cumais Nua                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | Folamh réamhshocraithe   | Aon cheann   | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` agus `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | Aon cheann   | `ShmDriver`, `BareShmRegion`, `BareShmHook` agus tairisigh ailínithe                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | Aon cheann   | `ProcSpawnDriver`, `BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw Ní thugtar isteach `hio_slab` ach amháin i slisní a bhfuil tábla sliotán in-athshlánaithe de dhíth orthu; is trí chrúcaí fearainn amháin a dhéantar `shm` agus `proc` a láimhseáil go hiomlán, agus ní tharraingítear an spleáchas sin isteach.
+FUjSdWX5QRplGnSFU0CTbw # Eagrú comhaid
+WK1tJ9DiOJpW031VBSc7hw | Comhad                   | Ábhar                                                                |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Eangair mheidhe agus eangair oscailte.                               |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` agus `BareNullHook` in-aistriúil.     |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, scuaineanna tuairisceoirí agus tábla sliotán a fhásann de réir mar is gá. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Tascanna oibríochta atá ag feitheamh ar chríochnú: stád, toradh fada shéanta, buafán luidhe agus buafán scríobh. |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Ceannt earráide inmheánacha agus dhíchódú stád críochnaithe.        |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Cíuine imeachtaí atá in úsáid choiteann ag greamháis, eangair agus consol. |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Cóid oibríochtaí an léirmhínitheora, suíomh roghanna agus suíomh brataí críochnaithe. |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | Tuarmscaoil `FsDriver` agus `BareFile`.                              |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | Tuarmscaoil `FsBulkDirDriver`: eangair i mbaisc agus eolas toirte.  |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | Tuarmscaoil `NetDriver`, `BareSock`, `BareUnboundSock` agus `BareBufPool`. |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | Tuarmscaoil `WatchDriver`, `BareDirWatch` agus cíuine imeachtaí eangair. |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | Tuarmscaoil `MountWatchDriver`, `BareMountWatch` agus cíuine imeachtaí taisce teo. |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | Tuarmscaoil `ShmDriver` agus `BareShmRegion`.                        |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | Tuarmscaoil `ProcSpawnDriver` agus ag fiosrú stád scarthaithe.       |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | Tuarmscaoil `TtyDriver`, `BareRawGuard` agus cíuine imeachtaí consol. |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | Tuarmscaoil `SignalDriver`, `BareSignal` agus seoladh léarscáil bhita strainn. |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Simiúchán déanach: iontráil críochnaithe, straining idir-núicléis, am-imeartha agus cealaigh. |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Simiúchán iascaíonna réimse: eangáil toirte, greamháis, leathanaí comhroinnte, tascanna, consol agus comharthaí. |
+BXoO_HU2cZBOVow1rNM8zA # Úsáid agus eangair
+7V9ZGA6eGZXSmm3PwZq0pQ Déanann cód leibhéil an phlaigh an t-iascaíon ar dtúis, ansin seoltar an t-iascaíon chuig an tsnáithe imlithe:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Spine iascaíona an phlaigh: léann nó tiocraigh gach modh an crua-ábhar cuí.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Léigh an uaireadóir leibhéil an phlaigh
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Spreag sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Seiceáil ginealach tógála arís, ansin wfi nó hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // Spreag straining idir-núicléis
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // Iolraigh críochnuithe bloc atá in éileamh chuig out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // Iolraigh críochnuithe líonra atá in éileamh chuig out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Ar dtúis, déanann an tsnáithe imlithe na léirmhínitheoirí staidseacha a shcríobh amach, prógálann an gléas leo, ansin fanann ar chríochnú nó ar thógáil thar-núicléis.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // Prógáil an gléas bloc le item_li[..n].
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ Glacann `BareDriver::with_shared_hook` le `Arc<dyn BarePlatHook>`; is féidir le cód leibhéil an phlaigh cuí an iascaíon chéanna a choimhead don iontráil strainn, agus leanann an tsnáithe imlithe `Rc<BareDriver>` ina leas.
+Z5Ehb9TGd_WoVbJO8uAQfw # Tiocair
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: cruthaíonn an t-iascaíon agus cuí tógála de réir `DriverCfg`; is nialas an próiseáil lóighiciúil ar bhonn.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: cruthaíonn an t-iascaíon le hiascaíon chomhroinnte, chun iontráil strainn a choimhead ar an taobh phlaigh.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: léann clóig monatónach leibhéil an phlaigh, sásaíonn `Clock` ar an am céanna.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: iolraíonn léirmhínitheoirí staidseacha go dtí an gcíuine seachadta atá in-ionnasc; nuair atá `submit_all` bróga, iolraítear 32 ag an bhfilleadh ar a mhéad.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: glacann léirmhínitheoirí de réir aicme an ghléis, filleann líon na n-einrithe.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: seoladh ar dtúis, ansin dréan faoinn dhá fháinne críochnaithe; nuair nach bhfuil críochnú ann, téann isteach i mfeamh gaird nó `wfi` de réir ama-imeartha; má thóghtar le straining idir-núicléis, filleann nialas.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: comhaireamh na sliotán ar siúl, na gcríochnuithe sean, na ndílleachtaí a scaoiltear le críochnú tar éis cealaithe, na dtuairisceoirí stáitse agus na dtuairisceoirí atá le tógáil.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: filleann `BareWake` a léann an tsnáithe imlithe láimh.
+jpvTsxXM2PKyaN7RB1IEBA Déanann `BareQueue` idirdhealú idir scuaineanna aighneachta gléas bloc agus líonra; tuairiscíonn `slot_leak_cnt` na sliotáin nár tugadh ar ais fós nuair a scriostar an tiománaí, le haghaidh tástála bordleibhéil chun sceitheadh a fhíorú.
+wNsHLKGKyZ5dCXJkGbBiGw # Platóf agus toipeolaí
+mTwWJogkLnk3crpTbkbjDQ Tuarmscaoil `BarePlatform<H>` `Platform`: filleann `probe_topo` `BareTopo` aon-núicléise, cruthaíonn `new_driver` an t-iascaíon le `H::default()`; úsáideann plaigh a dteastaíonn paraiméadtaí rithamaith `BareDriver::new_on` go díreach.
+0EyQpyBCR0SD_TZe0l30KA Cruthaíonn `BareTopo::new` (agus `Default`) toipeolaíocht feidhmíochta aonlárnach homaigineach; glacann `with_cpu_li` le tábla próiseálaithe an bhoird féin; taifeadann `pin_current` an lárnach reatha, agus fíoraíonn `pin_verify` an taifead.
+AGZgKD5sMK4fBDEz58wn0A Tuarmscaoil `BareWake` `RemoteWake`: méadaíonn `wake` ginealach tógála agus spreagann straining idir-núicléis; nuair is é an núicléas foinse an núicléas ósta féin, úsáideann `wake_from_core` `sev`.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Córas comhaid
+74WsNYsxuR91sp3xM8JAPg Nuair a chnithe `fs`, tuarmscaoiltear `FsDriver`, cinneadh aonair `BareFile`, agus `Cap::direct_io` fíor.
+m-2dlPVqzlo80ieGKleOXA Téann oscailt, lú, scríobh, comhchruinniú, cur fad, torthánú, comhairle rochtana agus dúnadh faoi gcíuine seachadta bloc; coimhdeann an t-iascaíon na buafáin agus na slábháin go dtí an críochnú.
+tZsPpE9yjdTwqxTgZ0jhnQ Cóipeálann `file_stat` agus `fs_stat` `FileStat` a scríobh an gléas ar ais as buafán toir an tslata; is 128 bhiyte fad shéanta é an buafán toraidh.
+jezlaHWsE4uvrdb5O10Hcw Fillonn `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` agus `fs_sync_dir` stád amháin ar ais.
+YLnQ7UQ21lZAad-ldBJggg Fillonn `fs_read_dir` `Unsupported`: iompraíonn taifid eangair ainmfhíle athfhada, ní féidir le comhráth chomhpháirte an ABI seasta é a shloinneadh, teastaíonn formáid taifid féin ón mplaigh.
+MHmdBwYtnhyJszh8rL5Nbw # Eangáin
+oHEV7-1liEuRhwh0yPSHJw Nuair a chnithe `net`, tuarmscaoiltear `NetDriver`.
+cl1UHNHCDCADaiiMSJkExg Roinníonn `sock_open` uimhir soicéid agus seolann léirmhínitheoir rialaithe chuig an gcíuine seachadta líonra; feic suíomhanna an mheidhe `op`; aistríonn `sock_adopt` cuí gáin nasc go `BareSock` atá áirithe ag an imle.
+J5IVOalocWk4slj37L1aDQ Fillonn `buf_pool_new` `BareBufPool`, taifeachann líon na mroinn agus líon na mbyte in aghaidh gach roinn; má tá líon na mroinn nó líon na mbyte in aghaidh gach roinn nialas, déanann sé dínit. Is `Vec<u8>` é `ManagedBuf`.
+voLLykVWalaZQd4kEzobrg Téann `sock_close` faoi fháinne críochnaithe líonra, agus deirtear an cuí arís tar éis críochnú.
+EC8_o2rnI3cvD--KSTIh2Q # Fíoch
+yL1oTWnFulM4gtPPxgaTmg Nuair a chnithe `watch`, tuarmscaoiltear `WatchDriver`.
+-mY2ffsFrF3PTX8Fgmss0A Coimhdeann `dir_watch_open` an slábhá agus suíomhanna scagaithe, díníonn scagadh folamh; tar éh don mplaigh athrú eangair a ghlacadh ar an tsnáithe imlithe, gairtear `inject_dir_event`, lúibíonn an t-iascaíon an t-imeacht agus tógann an t-iascaíon aonair.
+AHlGxkxUr38CaIErn-dcpQ Nuair a scriostar cuí an fhíocha, glustar a himeachtaí féin agus a dtaisceoirí; fiú mura ndúnann `dir_watch_close` go soiléir, ní fhanann imeacht ar bith.
+zSkIjEck9mbu6bg5rkbSAQ Glacann `dir_watch_next` gach imeacht den fhíoch sin i bhfilleadh amháin; nuair a chealaítear an t-iascaíon, glustar na taisceoirí amháin, ní fhanann imeacht ar bith.
+cVR9JWcM0Ia9DVNmAHYgPQ Is idimh-eangáil í `dir_watch_close`; dítear imeachtaí tar éis dúnadh, agus filleann `Closed` ar fheitheamh ina dhiaidh.
+v1-8oYSOZ3TIOj7nTndieA Téann `proc_wait_exit` agus `raw_fd_wait` trí fháinne críochnaithe an líonra, agus díchódaíonn siad an stádas scoir agus an bhratach ullaimh faoi seach; is é `BareRawHandle` an láimhseáil éisteachta do thuairisceoirí amh. Má tá `proc` cumasaithe agus crúca suite ag an am céanna, fiafraíonn `proc_wait_exit` de `BareProcHook::wait_exit` ar dtús, agus nuair a thugann an crúca `Unsupported` ar ais, filltear ar fháinne na gcríochnuithe.
+bw9Zxj3DWiNdqDBWfUi0tw # Iascaíonna réimse
+I-5IWLosfLvHsYyrVJgKyw Stóráiltear crúcaí fearainn go léir i bhfoirm `&'static dyn` laistigh den tiománaí, agus suiteáiltear iad le `set_*_hook`. I gcás crúca nár suiteáladh, filleann an glao comhfhreagrach `Unsupported`, agus glanann `IoDriver::cap()` an ghiotán chomhfhreagrach; léiríonn an tairiseach `CAP` na gnéithe comhdhearcadh-am go fóill. Is cur i bhfeidhm iomlán folamh de chrúcaí an ardáin é `BareNullHook`, le húsáid le tástáil agus le húsáid ag tosú bordleibhéil nach bhfuil crua-earraí ceangailte acu go fóill.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): tacaíonn `read_dir_bulk` agus `volume_info` le `FsBulkDirDriver`; soláthraíonn `mount_list` snáip thosaigh don fhíoch greamhais. Cruthaíonn scath toirte in-léamh amháin leibhéil an phlaigh taifid eangair go díreach, gan dul trí léirmhínitheoir bloc.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): ar an gcéad oscailt, síolann `mount_watch_open` an snáip leis an iascaíon; úsáideann an phlaigh `inject_mount_event` chun taisce teo a thuarmscaoileáil, nuashonraíonn an t-iascaíon an snáip agus tógann an t-iascaíon aonair. Má sháraíonn cruinne aon fhíoch 8 imeachta, láimhsiúintear mar aon `Overflow`, ba cheart don ghlaoch `mount_list` a athléamh. Iompraíonn an cuí aithintí ósta; nuair a chuirtear le tiocaire eile, filltear `InvalidInput`.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): filleann `shm_alloc` bunseol mapála dírí agus láimhseáil fhisiceach ó chomhthiomsú leathanach fisiceach in áirithe; fíoraíonn an tiománaí an t-ailíniú agus an fad, agus tugtar an chuóta ar ais trí `shm_free` nuair a scriostar `BareShmRegion`. Is é 4 KiB an t-ailíniú réamhshocraithe (`BARE_SHM_ALIGN`), tacaíonn `shm_create_aligned` suas le 16 KiB (`BARE_SHM_ALIGN_MAX`); glacann `shm_from_raw` seilbh ar réigiún atá aistrithe cheana trí `shm_adopt`, agus filleann sé `Unsupported` de réir réamhshocraithe.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): fillonn `spawn` pid agus cuí píopaí sreábh chaighdeánacha, seolann `signal` `ProcSignal`, tuairiscíonn `wait_exit` `ProcExitStatus`; nochtann `proc_wait_status` ag fiosrú stád scarthaithe.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): filleann `info` `TtyInfo`, agus filleann `set_raw` an staid amh a bhí ann roimh an athrú; athshocraíonn `BareRawGuard` an staid sin go beacht nuair a scriostar é, agus is féidir é a neadú go sábháilte. Úsáideann an bord `inject_tty_event` chun brú ar eochair, eochair shosaithe nó athrú ar mhéid an fhuinneoig a thuairisciú, agus dúisíonn `tty_next_event` tascanna atá ag feitheamh; is é `BARE_TTY_EVENT_MAX` an uasteorainn d'aon teagmhas amháin, agus is iad `BareTtyEvent` / `BareTtyEventKind` na cineálacha teagmhais.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): ní dhéanann an cláraitheoir strainn ach suíomhanna adamhaigh a chur ar an léarscáil bhita; dréanann `take_pending` ar an núicléas imlithe; lúibíonn an t-iascaíon gach comhartha ar an bhfíoch a d'éileoidh é agus tógann an t-iascaíon, agus comhcheanglaítear comharthaí athfheistithe. Soláthraíonn `inject_signal`/`inject_signal_set` don tsnáithe imlithe seoladh díreach. Seiceáiltear óstánna ar chuí an fhíocha freisin; filleann cuí seachtrach `InvalidInput`.
+k95NmZTwnFo0Bv6Krn6MCw # An ABI an léirmhínitheora
+Q75UGTGwa5x3eouh1hZAPw Is léirmhínitheoir `#[repr(C)]` le 12 réimse é `BareSubmitItem` (le réims líonadh soiléir `_pad`); léann `slot_key` nialas gur oibríocht rialaithe amháin atá i gceist, gan críochnú a aisghabháil. Soláthraíonn an meidh `op` cóid oibríochta seasta:
+qWFJ4bTk95fEcUcQWNOSYw Oibríochtaí comhaid 1 go 16, oibríochtaí líonra 32 agus 33, oibríochtaí fiach 48 agus 49.
+Q18g-E86HXp5w4Yug99r0g Iolraíonn `flag` roghanna oscailte, leibhéal comhchruinnithe, comhairle rochtana nó treo réidhtheartha; is cuí chomhaid, soicéid, fiach nó próisis é `handle`; iolraíonn `off` agus `arg0`, `arg1` idirim agus scálaraí breise; soláthraíonn `addr` agus `len` ionchur, agus `out_addr` agus `out_len` aschur fada shéanta.
+aKLvckDqWrCoE9JFq2yHRQ Is taifid `#[repr(C)]` 16 bhiyte é `BareDoneItem`: léann `slot_key` an slat, is líon byte, cuí nó stád diúltach é `res`, is brat réidhtheartha nó stád scarthaithe é `flag`. Mapáiltear stád diúltach go `IoError`, coimeádtar an cód bunaidh.
+@README.md/id/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q Backend bare-metal dan unikernel hio. Ia menggantikan panggilan sistem operasi dengan satu `BarePlatHook` yang disediakan oleh kode tingkat papan: clock monoton, `sevl`/`wfe` untuk tunggu singkat, `wfi` untuk tidur panjang dan interupsi antarnuklir, serta dua cincin penyelesaian untuk perangkat blok dan kartu jaringan. Kemampuan domain seperti enumerasi volume, pemantauan mount, memori bersama, isolasi tugas, konsol, dan sinyal diakses melalui hook domain yang dapat dicolokkan, tanpa perlu memasukkan semua perangkat ke dalam satu antarmuka.
+451dIoGrCjmU9A6OspTF7g Driver hanya bergantung pada `core` dan `alloc`, dapat dikompilasi langsung di `target_os = "none"`. Penyerahan tetap dikuasai oleh thread loop: runtime mengambil deskriptor dari antrean penyerahan dan memprogram perangkat, setelah perangkat selesai mengisi kembali `BareDoneItem` ke ring penyelesaian hook, hook hanya melakukan operasi sisi interupsi tanpa alokasi dan tanpa lock yang memblokir. Hook domain dieksekusi secara sinkron di core pemilik, dapat menahan lock level-papan secara singkat, tetapi tidak boleh memblokir atau tidur.
+_80e2-l1a72VuFQgP6SQvA # Fitur Inti
+8pILrcsyJ4IeJsX60TTg5Q Dua ring penyerahan dan dua ring penyelesaian: permintaan perangkat blok dan jaringan diantre secara terpisah, kode level-papan mengambil deskriptor sesuai antrean, sisi interupsi mengisi kembali penyelesaian sesuai kunci slot.
+xPpU1gga-ZV0MfLhsnomlA Tabel slot yang tumbuh sesuai kebutuhan: saat driver dimulai, slot tidak dilokasikan sebelumnya, kapasitas tumbuh per halaman berdasarkan penulisan pertama hingga batas `sq_cap`, alamat slot tetap stabil sepanjang siklus hidup deskriptor.
+7yZhUYd0eOzw4cLZjl3_kw Pencegahan penggunaan ulang dengan nomor urut: saat slot dibebaskan, nomor urut diperbarui; penyelesaian terlambat setelah pembatalan tugas dihitung sebagai penyelesaian usang karena nomor urut tidak cocok, sehingga tidak akan mengenai slot yang digunakan ulang.
+Ftx_uu69ziN3CAOdfg63QQ Wakeup tanpa kehilangan: kode wakeup dan penghitung penyelesaian dipadatkan ke dalam satu `AtomicU64`, dengan satu CAS untuk mengklaim notifikasi dan memajukan generasi; sebelum tidur, verifikasi dilakukan di bagian kritis yang sama; penantian singkat memakai `sevl`/`wfe`, penantian panjang memakai `wfi` ditambah interupsi antarprosesor.
+x5cJL6sZ9rgH5l1fj8hhoA Fitur ortogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` masing-masing independen; secara default semuanya nonaktif, dapat dikombinasikan bebas untuk kompilasi ke `aarch64-unknown-none` dan `x86_64-unknown-none`.
+kmvdp1mMg66J1C2aDS1bdw Hook domain yang dapat dicabut: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` dipasang melalui `BareDriver::set_*_hook`; jika hook tidak ada, kemampuan terkait akan mengembalikan `Unsupported`, dan `cap()` juga akan menonaktifkan kemampuan tersebut.
+_1OMtd2OGpzA4sTgxz8NLQ Validasi kepemilikan handle: handle mount watch dan signal watch membawa identifikasi pemilik, jika diberikan ke driver lain akan mengembalikan `InvalidInput`, tidak akan mengoperasikan slot yang tidak relevan secara keliru.
+f_P8VGVKVLkg6V4-BsXPMw Tanpa dependensi pustaka standar: error internal driver mengimplementasikan `Display` secara manual dan dikonversi ke `hio_trait::IoError`, mempertahankan kode status asli perangkat; hook domain langsung mengembalikan `IoResult`, antarmuka publik tidak mengekspos enum error internal.
+CKU7q6XlSFSJfryah5zwWg # Gerbang fitur
+BoIsjPnZZ4HtRgzJJmo-XQ | Nama fitur   | Ikut mengaktifkan     | Kemampuan tambahan                                                       |
+ix4A-aaH7P8ZMDiAJNSVpg | Default kosong   | Tidak ada           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` dan `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | Tidak ada           | `ShmDriver`, `BareShmRegion`, `BareShmHook` dan konstanta perataan                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | Tidak ada           | `ProcSpawnDriver`, `BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` hanya dimasukkan pada bagian yang membutuhkan tabel slot yang dapat didaur ulang; `shm` dan `proc` sepenuhnya ditangani oleh hook domain, tanpa menarik dependensi tersebut.
+FUjSdWX5QRplGnSFU0CTbw # Tata Letak File
+WK1tJ9DiOJpW031VBSc7hw | File                     | Konten                                                                 |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Ekspor modul dan antarmuka publik.                                                 |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` dan `BareNullHook` yang portabel.           |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, antrean deskriptor dan tabel slot yang tumbuh sesuai kebutuhan. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Tugas operasi tunggu penyelesaian: status, hasil panjang tetap, buffer baca dan buffer tulis.                 |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Klasifikasi error internal dan decoding status penyelesaian.                                         |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Antrean event yang dibagikan untuk mount, direktori, dan konsol.                                   |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Opcode deskriptor, bit opsi dan bit flag penyelesaian.                                   |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | Implementasi `FsDriver` dan `BareFile`.                                       |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | Implementasi `FsBulkDirDriver`: direktori bulk dan info volume.                           |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | Implementasi `NetDriver`, `BareSock`, `BareUnboundSock` dan `BareBufPool`.    |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | Implementasi `WatchDriver`, `BareDirWatch` dan antrean event direktori.                  |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | Implementasi `MountWatchDriver`, `BareMountWatch` dan antrean event hot-plug.         |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | Implementasi `ShmDriver` dan `BareShmRegion`.                                 |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | Implementasi `ProcSpawnDriver` dan kueri status exit.                               |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | Implementasi `TtyDriver`, `BareRawGuard` dan antrean event konsol.                  |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | Implementasi `SignalDriver`, `BareSignal` dan pengiriman bitmap interupsi.                   |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Simulasi deterministik: injeksi penyelesaian, inter-core interrupt, timeout dan pembatalan.                         |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Simulasi hook domain: enumerasi volume, mount, halaman bersama, proses, konsol dan sinyal.             |
+BXoO_HU2cZBOVow1rNM8zA # Penggunaan dan Antarmuka
+7V9ZGA6eGZXSmm3PwZq0pQ Kode level-papan terlebih dahulu mengimplementasikan hook, lalu menyerahkan driver ke thread loop:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Kerangka hook level-papan: setiap metode membaca atau menggerakkan perangkat keras yang sesuai.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Baca timer level-papan
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Pemicu sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Validasi ulang nomor urut wake-up, lalu wfi atau hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // Pemicu inter-core interrupt
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // Pindahkan penyelesaian blok yang tertangani ke out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // Pindahkan penyelesaian jaringan yang tertangani ke out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Thread loop terlebih dahulu mengeluarkan deskriptor sementara, menggunakannya untuk memprogram perangkat, lalu menunggu penyelesaian atau wake-up lintas-core.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // Gunakan item_li[..n] untuk memprogram perangkat blok.
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` menerima `Arc<dyn BarePlatHook>`, kode level-papan dapat menyimpan handle hook yang sama untuk injeksi interupsi, sementara thread loop tetap memegang `Rc<BareDriver>`.
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: membuat driver dan handle wake-up sesuai `DriverCfg`, logis prosesor default nol.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: membuat driver dengan hook bersama, memudahkan sisi level-papan menyimpan entri interupsi.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: membaca jam monoton level-papan, sekaligus memenuhi `Clock`.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: memindahkan deskriptor sementara ke antrean penyerahan yang dapat diambil; saat `submit_all` false, maksimal 32 entri per kali.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: mengambil deskriptor berdasarkan kategori perangkat, mengembalikan jumlah entri yang ditulis.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: pertama menyerahkan, lalu menguras dua ring penyelesaian; jika tidak ada penyelesaian, masuk ke tunggu pendek atau `wfi` sesuai timeout, jika diwake-up oleh inter-core interrupt maka mengembalikan nol.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: hitungan slot in-flight, completion basi, orphan yang dilepaskan oleh completion setelah pembatalan, deskriptor staging, dan deskriptor yang menunggu pengambilan.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: mengembalikan `BareWake` yang mengarah ke loop ini.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` membedakan antrean submit perangkat blok dan jaringan; `slot_leak_cnt` melaporkan slot yang belum dikembalikan saat destruksi driver, untuk pemeriksaan kebocoran oleh pengujian tingkat board.
+wNsHLKGKyZ5dCXJkGbBiGw # Platform dan Topologi
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` mengimplementasikan `Platform`: `probe_topo` mengembalikan `BareTopo` single-core, `new_driver` membuat hook menggunakan `H::default()`; papan yang membutuhkan parameter runtime secara langsung menggunakan `BareDriver::new_on`.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (dan `Default`) membangun topologi kinerja homogen satu inti, `with_cpu_li` menerima tabel prosesor bawaan board; `pin_current` mencatat core saat ini, `pin_verify` memverifikasi catatan.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` mengimplementasikan `RemoteWake`: `wake` memperbarui nomor urut wake-up dan memicu inter-core interrupt, `wake_from_core` menggunakan `sev` jika core sumber sama dengan core pemilik.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Sistem Berkas
+74WsNYsxuR91sp3xM8JAPg Setelah `fs` diaktifkan, mengimplementasikan `FsDriver`, tipe handle adalah `BareFile`, `Cap::direct_io` bernilai benar.
+m-2dlPVqzlo80ieGKleOXA Buka, baca, tulis, sinkron, ubah panjang, pre-alokasi, saran akses, dan tutup semuanya melalui antrean penyerahan blok, buffer dan path dipegang oleh tugas sebelum penyelesaian.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` dan `fs_stat` menyalin `FileStat` yang ditulis kembali perangkat dari buffer hasil slot; buffer hasil tetap 128 byte.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` dan `fs_sync_dir` hanya mengisi kembali status.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` mengembalikan `Unsupported`: record direktori membawa nama file panjang variabel, ABI deskriptor panjang tetap tidak dapat merepresentasikannya, papan perlu format record sendiri.
+MHmdBwYtnhyJszh8rL5Nbw # Jaringan
+oHEV7-1liEuRhwh0yPSHJw Setelah `net` diaktifkan, mengimplementasikan `NetDriver`.
+cl1UHNHCDCADaiiMSJkExg `sock_open` mengalokasikan nomor soket dan menyerahkan deskriptor kontrol ke antrean penyerahan jaringan, bit opsi lihat modul `op`; `sock_adopt` mengubah handle terikat menjadi `BareSock` yang dimiliki loop.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` mengembalikan `BareBufPool`, mencatat jumlah chunk dan byte per chunk; menolak jika jumlah chunk atau byte per chunk bernilai nol. `ManagedBuf` adalah `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` melalui ring penyelesaian jaringan, setelah selesai handle dikembalikan.
+EC8_o2rnI3cvD--KSTIh2Q # Monitor
+yL1oTWnFulM4gtPPxgaTmg Setelah `watch` diaktifkan, mengimplementasikan `WatchDriver`.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` menyimpan path dan bit filter, menolak filter kosong; papan di thread loop setelah mengambil perubahan direktori memanggil `inject_dir_event`, driver menyimpan event dan mengwake-up tugas yang sesuai.
+AHlGxkxUr38CaIErn-dcpQ Saat handle watch dihancurkan, event dan waiter miliknya dihapus, tidak akan tersisa meskipun tidak ada `dir_watch_close` eksplisit.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` mengambil seluruh event untuk watch tersebut sekali; saat tugas dibatalkan, hanya waiter yang dihapus, event tidak tersisa.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` idempoten, event setelah ditutup dibuang, tunggu berikutnya mengembalikan `Closed`.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` dan `raw_fd_wait` menggunakan completion ring jaringan, masing-masing mendekode status keluar dan flag kesiapan; handle pemantauan deskriptor mentah adalah `BareRawHandle`. Jika `proc` juga diaktifkan dan hook dipasang, `proc_wait_exit` terlebih dahulu menanyakan `BareProcHook::wait_exit`, dan saat hook mengembalikan `Unsupported`, fallback ke completion ring.
+bw9Zxj3DWiNdqDBWfUi0tw # Hook Domain
+I-5IWLosfLvHsYyrVJgKyw Hook domain semuanya disimpan di dalam driver dalam bentuk `&'static dyn`, dipasang dengan `set_*_hook`. Hook yang tidak dipasang membuat panggilan terkait mengembalikan `Unsupported`, `IoDriver::cap()` akan menghapus bit terkait; konstanta `CAP` tetap mencerminkan fitur waktu kompilasi. `BareNullHook` adalah implementasi kosong sepenuhnya untuk hook platform, digunakan untuk pengujian dan boot tingkat board yang belum terhubung ke perangkat keras.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` dan `volume_info` mendukung `FsBulkDirDriver`; `mount_list` menyediakan snapshot awal untuk mount watch. Record direktori dihasilkan langsung oleh lapisan volume read-only level-papan, tidak melalui deskriptor blok.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` menggunakan hook untuk menanam snapshot saat pembukaan pertama; papan melaporkan hot-plug menggunakan `inject_mount_event`, driver memperbarui snapshot dan mengwake-up tugas yang menunggu. Jika backlog satu watch melebihi 8 entri, dirapatkan menjadi satu `Overflow`, pemanggil seharusnya membaca ulang `mount_list`. Handle membawa identifikasi pemilik, jika diberikan ke driver lain mengembalikan `InvalidInput`.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` mengembalikan basis pemetaan langsung dan handle fisik dari pool halaman fisik yang dicadangkan; driver memeriksa perataan dan panjang, `BareShmRegion` mengembalikan kuota melalui `shm_free` saat destruksi. Perataan default 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` mendukung hingga 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` mengambil alih area yang telah dipindahkan melalui `shm_adopt`, secara default mengembalikan `Unsupported`.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` mengembalikan pid dan handle pipeline stream standar, `signal` menyerahkan `ProcSignal`, `wait_exit` melaporkan `ProcExitStatus`; `proc_wait_status` mengekspos kueri status exit.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` mengembalikan `TtyInfo`, `set_raw` mengembalikan keadaan mentah sebelum peralihan; `BareRawGuard` memulihkan keadaan tersebut secara tepat saat destruksi, aman untuk bersarang. Board menggunakan `inject_tty_event` untuk melaporkan penekanan tombol, tombol break, atau perubahan ukuran jendela, `tty_next_event` membangunkan tugas yang menunggu; batas per event adalah `BARE_TTY_EVENT_MAX`, jenis event adalah `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): program penanganan interupsi hanya mengatur bit pada bitmap atomik, `take_pending` menguras di core loop; driver menyimpan setiap sinyal ke watch yang menginginkannya dan mengwake-up tugas, sinyal berulang akan digabungkan. `inject_signal`/`inject_signal_set` untuk thread loop menyerahkan langsung. Handle watch juga memvalidasi pemilik, handle eksternal mengembalikan `InvalidInput`.
+k95NmZTwnFo0Bv6Krn6MCw # ABI Deskriptor
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` adalah deskriptor 12 field `#[repr(C)]` (termasuk field padding eksplisit `_pad`), `slot_key` nol berarti hanya kontrol, tidak mengumpulkan penyelesaian. Modul `op` memberikan opcode stabil:
+qWFJ4bTk95fEcUcQWNOSYw Operasi file 1 sampai 16, operasi jaringan 32 dan 33, operasi watch 48 dan 49.
+Q18g-E86HXp5w4Yug99r0g `flag` membawa opsi buka, level sinkron, saran akses, atau arah siap; `handle` adalah handle file, soket, watch, atau proses; `off` dan `arg0`, `arg1` membawa offset dan skalar tambahan; `addr` dan `len` mendeskripsikan input, `out_addr` dan `out_len` mendeskripsikan output panjang tetap.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` adalah record 16 byte `#[repr(C)]`: `slot_key` menunjuk kembali ke slot, `res` adalah jumlah byte, handle, atau status negatif, `flag` adalah flag siap atau exit. Status negatif dipetakan ke `IoError`, kode asli dipertahankan.
+@README.md/ta/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio இன் bare metal மற்றும் யூனிகர்னல் பின்-என்டு. இது பிளேட் குறியீட்டால் வழங்கப்படும் `BarePlatHook` மூலம் ஓபரேட்டிங் சிஸ்டம் அழைப்புகளை மாற்றுகிறது: நிலையான கடிகாரம், `sevl`/`wfe` குறுகிய காத்திருப்பு, `wfi` நீண்ட உறக்கம் மற்றும் கருவாய் இடையூறுகள், மேலும் இரண்டு பிளாக் சாதன மற்றும் NIC முடிவு வளையங்கள். தொகுதி எண்முறை, மாவுந் கண்காணிப்பு, பங்கிடப்படும் நினைவகம், பணி தனிமைப்படுத்தல், கண்காட்சி மற்றும் சிக்னல் போன்ற துறை திறன்கள் நகர்த்தக்கூடிய துறை ஹூக்குகள் வழியாக இணைக்கப்படுகின்றன; அனைத்து சாதனங்களையும் ஒரே இடைமுகத்தில் செருக வேண்டிய தேவை இல்லை.
+451dIoGrCjmU9A6OspTF7g டிரைவர் `core` மற்றும் `alloc` மட்டுமே நம்பி இயங்குகிறது; `target_os = "none"`-ல் நேரடியாகக் கட்டலாம். சமர்ப்பிப்பு இன்னும் சுழற்சி ஸ்ரெட் கட்டுப்பாட்டில்: இயக்க நேரத்தில் சமர்ப்பிப்பு வரிசையிலிருந்து விவரணகளை எடுத்து சாதனத்தை அமைக்கிறது, சாதனம் நிறைவடைந்த பின் கிரையின் நிறைவு வளையத்திற்கு `BareDoneItem` பதிலளிக்கிறது; கிரை உறுப்புகள் ஒதுக்கல் இல்லாத, உளைச்சல் இல்லாத பூட்டு இல்லாத இடையூறு பக்கச் செயல்களை மட்டுமே செய்கின்றன. துறை கிரைகள் உரிமையாளர் கர்நிலையில் சமகாலீனமாக இயங்குகின்றன, பலகை-நிலை பூட்டைத் தற்காலிகமாகக் கொள்ளலாம், ஆனால் உளைச்சலாகவோ தூங்கவோ கூடாது.
+_80e2-l1a72VuFQgP6SQvA # முக்கிய அம்சங்கள்
+8pILrcsyJ4IeJsX60TTg5Q இரண்டு சமர்ப்பிப்பு வளையங்களும் இரண்டு நிறைவு வளையங்களும்: தகவல் சாதனம் மற்றும் நெட்வெர்க் கோரிக்கைகள் தனித்தனியாக வரிசைப்படுத்தப்படுகின்றன; பலகை-நிலை குறியீடு வரிசை அடிப்படையில் விவரணகளை எடுக்கிறது, இடையூறு பக்கம் ஸ்லாட் கி அடிப்படையில் நிறைவை பதிலளிக்கிறது.
+xPpU1gga-ZV0MfLhsnomlA தேவைப்படி வளரும் ஸ்லாட் அட்டவணை: டிரைவர் தொடங்கும்போது முன்னதாக ஸ்லாட் ஒதுக்கப்படவில்லை; ஆற்றல் முதல் எழுத்துடன் பக்க அடிப்படையில் `sq_cap` வரம்பு வரை வளர்கிறது; ஸ்லாட் முகவரி முழு விவரண ஆயுட்காலத்தில் நிலைபேறியாக இருக்கிறது.
+7yZhUYd0eOzw4cLZjl3_kw உருவாக்க எண் மீதேற்றல் தடுப்பு: ஸ்லாட் விடுவிக்கப்படும்போது உருவாக்க எண் உயர்த்தப்படுகிறது; பணி ரத்து செய்யப்பட்ட பின் தாமதமான நிறைவு, உருவாக்க எண் பொருந்தாததால் பழைய நிறைவாக எண்ணப்படுகிறது; மீதேற்றப்பட்ட ஸ்லாட்டைத் தொடுவது இல்லை.
+Ftx_uu69ziN3CAOdfg63QQ பூஜ்ஜிய-இழப்பு விழிப்பூட்டல்: விழிப்பூட்டல் குறியீடும் நிறைவு எண்ணிக்கையும் ஒரு `AtomicU64`-இல் அடைக்கப்படுகின்றன; ஒரே CAS மூலம் அறிவிப்பை உரிமைகொண்டு தலைமுறையை முன்னேற்றும்; உறங்குவதற்கு முன் அதே நெருக்கடிப் பிரிவில் சரிபார்க்கும்; குறுகிய காத்திருப்புக்கு `sevl`/`wfe`, நீண்ட காத்திருப்புக்கு `wfi` மற்றும் மையங்களுக்கிடையேயான குறுக்கீடு.
+x5cJL6sZ9rgH5l1fj8hhoA செங்குத்து அம்சங்கள்: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` தனித்தனியாக; முன்னிருப்பில் அனைத்தும் முடக்கப்பட்டுள்ளன, `aarch64-unknown-none` மற்றும் `x86_64-unknown-none`-க்கு விரும்பிய சேர்க்கையில் கட்டலாம்.
+kmvdp1mMg66J1C2aDS1bdw இணைக்கக்கூடிய மண்டல ஊக்கிகள்: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ஆகியவை `BareDriver::set_*_hook` மூலம் இணைக்கப்படுகின்றன; ஊக்கி இல்லாதபோது தொடர்புடைய திறன் `Unsupported` ஐத் திருப்பும், `cap()` அத்துடன் அந்தத் திறனை அணைக்கும்.
+_1OMtd2OGpzA4sTgxz8NLQ மூடி உரிமை சரிபார்ப்பு: மவுன்ட் கண்காணிப்பு மற்றும் சிக்னல் கண்காணிப்பு மூடி உரிமையாளர் அடையாளத்தைக் கொண்டுள்ளன; வேறு ஒரு டிரைவிக்கு வழங்கினால் `InvalidInput` திருப்பித் தரப்படுகிறது; தொடர்பில்லாத ஸ்லாட் நிலைகளில் தவறான செயல் நடாத்தாது.
+f_P8VGVKVLkg6V4-BsXPMw தர நூலகம் ஆதாரம் இல்லை: டிரைவர் உள் பிழைகள் கையால் எழுதப்பட்ட `Display` ஐ அமல்படுத்தி `hio_trait::IoError` ஆக மாற்றப்படுகின்றன, சாதனத்தின் அசல் நிலைக் குறியீட்டைப் பாதுகாக்க; துறை ஹூக்குகள் நேரடியாக `IoResult` ஐ திருப்புகின்றன, பொது இடைமுகம் உள் பிழை எண்மூலங்களை வெளிக்காட்டாது.
+CKU7q6XlSFSJfryah5zwWg # அம்ச கேட்டிங்
+BoIsjPnZZ4HtRgzJJmo-XQ | அம்சப் பெயர்   | இணைந்து இயக்கப்படுவது     | புதிதாகச் சேர்க்கப்படும் திறன்                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | இயல்புநிலை காலி   | இல்லை           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` மற்றும் `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | இல்லை           | `ShmDriver`、`BareShmRegion`、`BareShmHook` மற்றும் சீரமைவு மாறிலிகள்                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | இல்லை           | `ProcSpawnDriver`、`BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` மீளக்கூடிய ஸ்லாட் அட்டவணை தேவைப்படும் ஸ்லைஸ்களில் மட்டுமே கொண்டுவரப்படுகிறது; `shm` மற்றும் `proc` முழுவதுமாக டொமைன் ஹூக்குகளால் ஏற்கப்படுகின்றன, இந்தச் சார்பு இழுக்கப்படுவதில்லை.
+FUjSdWX5QRplGnSFU0CTbw # கோப்பு அமைப்பு
+WK1tJ9DiOJpW031VBSc7hw | கோப்பு                  | உள்ளடக்கம்                                                       |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | முழுதம் அகழ்ப்பும் திறந்த இணைப்பியும்.                             |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` மற்றும் பரிமாற்றக்கூடிய `BareNullHook`.  |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、டெஸ்கிரிப்டர் வரிசை மற்றும் தேவைக்கேற்ப வளரும் ஸ்லாட் அட்டவணை. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | நிறைவை எதிர்பார்த்தல் செயல்பாடு: நிலை, நிலையான நீளம் விளைவு, படிப்பு பாஃபர் மற்றும் எழுத்து பாஃபர். |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | உள்மூலப் பிழை வகைப்படுத்தல் மற்றும் நிறைவு நிலை கீறல்.             |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | மவுன்ட், வரிசை மற்றும் கானசோல் பொதுவான நிகழ்வு வரிசை.               |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | விவரண செயல் குறியீடுகள், விருப்ப புள்ளிகள் மற்றும் நிறைவு அடையாள புள்ளிகள். |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | `FsDriver` செயல்முறை மற்றும் `BareFile`.                             |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | `FsBulkDirDriver` செயல்முறை: தொகுதி வரிசைகள் மற்றும் தொகுதி தகவல்.     |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | `NetDriver` செயல்முறை, `BareSock`, `BareUnboundSock` மற்றும் `BareBufPool`. |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | `WatchDriver` செயல்முறை, `BareDirWatch` மற்றும் வரிசை நிகழ்வு வரிசை.    |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | `MountWatchDriver` செயல்முறை, `BareMountWatch` மற்றும் வெப்ப இணை/வெளியேற்றல் நிகழ்வு வரிசை. |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | `ShmDriver` செயல்முறை மற்றும் `BareShmRegion`.                        |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | `ProcSpawnDriver` செயல்முறை மற்றும் வெளியேறு நிலை விசாரணை.            |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | `TtyDriver` செயல்முறை, `BareRawGuard` மற்றும் கானசோல் நிகழ்வு வரிசை.    |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | `SignalDriver` செயல்முறை, `BareSignal` மற்றும் இடையூறு திட்டக் கொண்டு செலுத்தல். |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | உறுதிப்படுத்தும் மாதிரி: நிறைவு செருகல், கர்நிலை இடையே இடையூறு, காலக்காலி மற்றும் ரத்து. |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | துறை கிரை மாதிரி: தொகுதி எண்மையாக்கல், மவுன்ட், பகிர்வு பக்கங்கள், பணிகள், கானசோல் மற்றும் சிக்னல். |
+BXoO_HU2cZBOVow1rNM8zA # பயன்பாடு மற்றும் இணைப்பி
+7V9ZGA6eGZXSmm3PwZq0pQ பலகை-நிலை குறியீடு முதலில் கிரையை செயல்முறைப்படுத்துகிறது, பின் டிரைவரை சுழற்சி ஸ்ரெட்டிடம் ஒப்படைக்கிறது:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // பலகை-நிலை கிரை கட்டமைப்பு: ஒவ்வொரு முறையும் தொடர்புடைய ஹார்ட்வெயரைப் படிக்க அல்லது இயக்க.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // பலகை-நிலை டைம்ரிடரைப் படி
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // sev நிகழ்த்து
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // விழிப்பு உருவாக்க எண்ணை மீண்டும் சரிபார்க்க, பின் wfi அல்லது hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // கர்நிலை இடையே இடையூறை நிகழ்த்து
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // கையாளப்பட வேண்டிய தகவல் நிறைவுகளை out_li-க்கு நகர்த்து
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // கையாளப்பட வேண்டிய நெட்வெர்க் நிறைவுகளை out_li-க்கு நகர்த்து
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // சுழற்சி ஸ்ரெட் முதலில் தற்காலிக விவரணகளை வெளியிடுகிறது, அவற்றைப் பயன்படுத்தி சாதனத்தை அமைக்கிறது, பின் நிறைவு அல்லது கர்நிலை கடப்பு விழிப்பை எதிர்பார்க்கிறது.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // item_li[..n] மூலம் தகவல் சாதனத்தை அமை.
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` `Arc<dyn BarePlatHook>` ஏற்கிறது; பலகை-நிலை குறியீடு ஒரே கிரையின் மூடியை இடையூறு செருகலுக்கு வைத்திருக்கலாம், சுழற்சி ஸ்ரெட் `Rc<BareDriver>`-ஐத் தொடர்ந்து வைத்திருக்கிறது.
+Z5Ehb9TGd_WoVbJO8uAQfw # டிரைவர்
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: `DriverCfg` அடிப்படையில் டிரைவரும் விழிப்பு மூடியும் உருவாக்குகிறது; பொறியாளர் எண் முன்னிருப்பாக பூஜ்ஜியம்.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: பகிர்வு கிரையுடன் டிரைவரை உருவாக்குகிறது; பலகை-பக்கம் இடையூறு நுழைவாயிலை வைத்திருப்பதற்கு உதவுகிறது.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: பலகை-நிலை ஒற்றைநேர கடிகாரத்தைப் படிக்கிறது; `Clock`-ஐ ஒருவேளை நிறைவேற்றுகிறது.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: தற்காலிக விவரணகளை எடுக்கக்கூடிய சமர்ப்பிப்பு வரிசைக்கு நகர்த்துகிறது; `submit_all` சந்திரமிக்கால் ஒரு முறை அதிகபட்சம் 32 நகர்த்த.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: சாதன வகை அடிப்படையில் விவரணகளை எடுக்கிறது; எழுதப்பட்ட எண்ணிக்கையைத் திருப்பித் தருகிறது.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: முதலில் சமர்ப்பி, பின் இரண்டு நிறைவு வளையங்களையும் காலிப்படுத்து; நிறைவு இல்லையெனில் காலக்காலி அடிப்படையில் குறுகிய காத்திருப்பு அல்லது `wfi`-க்குச் செல், கர்நிலை இடையே இடையூறில் விழித்தால் பூஜ்ஜியம் திருப்பித் தரு.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: இன்ஃபிளைட் ஸ்லாட்கள், காலாவதியான நிறைவுகள், ரத்துசெய்த பிறகு நிறைவால் விடுவிக்கப்படும் அனாதைகள், தற்காலிகச் சேமிப்பு டெஸ்கிரிப்டர்கள் மற்றும் எடுக்கக் காத்திருக்கும் டெஸ்கிரிப்டர்களின் எண்ணிக்கைகள்.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: இந்தச் சுழற்சியைச் சுட்டும் `BareWake` திருப்பித் தருகிறது.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` தொகுதி சாதனம் மற்றும் பிணைய சமர்ப்பிப்பு வரிசைகளை வேறுபடுத்துகிறது; `slot_leak_cnt` டிரைவர் அழிக்கப்படும் போது இன்னும் திருப்பித் தரப்படாத ஸ்லாட்களை அறிவிக்கிறது, போர்டு நிலைச் சோதனைகள் கசிவைச் சரிபார்க்க உதவுகிறது.
+wNsHLKGKyZ5dCXJkGbBiGw # தளம் மற்றும் மேல்நிலைமை
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` `Platform`-ஐ செயல்முறைப்படுத்துகிறது: `probe_topo` ஒற்றை-கர் `BareTopo` திருப்பித் தருகிறது, `new_driver` `H::default()` மூலம் கிரையை உருவாக்குகிறது; இயக்க நேர அளவுகாடிகள் தேவைப்படும் பலகைகள் `BareDriver::new_on`-ஐ நேரடியாகப் பயன்படுத்துகின்றன.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (`Default` உட்பட) ஒற்றை-மைய ஒரே மாதிரியான செயல்திறன் டோபாலஜியை உருவாக்குகிறது, `with_cpu_li` போர்டின் சொந்த செயலி அட்டவணையை ஏற்கிறது; `pin_current` தற்போதைய மையத்தைப் பதிவு செய்கிறது, `pin_verify` பதிவைச் சரிபார்க்கிறது.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` `RemoteWake`-ஐ செயல்முறைப்படுத்துகிறது: `wake` விழிப்பு உருவாக்க எண்ணை உயர்த்தி கர்நிலை இடையே இடையூறை நிகழ்த்துகிறது, `wake_from_core` மூல கர்நிலை உரிமையாளர் கர்நிலையாக இருக்கும்போது `sev` பயன்படுத்துகிறது.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # கோப்புத் தளம்
+74WsNYsxuR91sp3xM8JAPg `fs` இயக்கப்பட்ட பின் `FsDriver` செயல்முறைப்படுத்தப்படுகிறது; மூடி வகை `BareFile`, `Cap::direct_io` உண்மை.
+m-2dlPVqzlo80ieGKleOXA திறப்பு, படிப்பு, எழுத்து, ஒத்திசைவு, நீளம் திருத்தம், முன்-ஒதுக்கல், அணுகல் பரிந்துரை மற்றும் மூடுதல் ஆகியவை அனைத்தும் தகவல் சமர்ப்பிப்பு வரிசை வழியாகச் செல்கின்றன; பாஃபர்கள் மற்றும் பாதைகள் நிறைவுக்கு முன் பணி மூலம் வைத்திருக்கப்படுகின்றன.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` மற்றும் `fs_stat` சாதனம் எழுதிய `FileStat`-ஐ ஸ்லாட் விளைவு பாஃபரிலிருந்து நகலெடுக்கின்றன; விளைவு பாஃபர் நிலையான 128 பைட்.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` மற்றும் `fs_sync_dir` நிலை மட்டுமே பதிலளிக்கின்றன.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` `Unsupported` திருப்பித் தருகிறது: வரிசை பதிவுகள் மாறும் நீளம் பெயர்களைக் கொண்டுள்ளன, நிலையான நீளம் விவரண ABI-ல் வெளிப்படுத்த முடியாது, பலகைக்கு சொந்த பதிவு வடிவம் தேவை.
+MHmdBwYtnhyJszh8rL5Nbw # நெட்வெர்க்
+oHEV7-1liEuRhwh0yPSHJw `net` இயக்கப்பட்ட பின் `NetDriver` செயல்முறைப்படுத்தப்படுகிறது.
+cl1UHNHCDCADaiiMSJkExg `sock_open` சாக்கட் எண்ணைப் பகிர்ந்து நெட்வெர்க் சமர்ப்பிப்பு வரிசைக்கு கட்டுப்பாட்டு விவரணகளை அனுப்புகிறது; விருப்ப புள்ளிகள் `op` முழுதத்தில் உள்ளன. `sock_adopt` இணைக்கப்படாத மூடியை சுழற்சி உரிமையுடைய `BareSock`-ஆக மாற்றுகிறது.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` `BareBufPool` திருப்பித் தருகிறது; பிஸ்க் எண்ணிக்கையும் ஒவ்வொரு பிஸ்கின் பைட் எண்ணையும் பதிவு செய்கிறது. பிஸ்க் எண்ணிக்கை அல்லது ஒவ்வொரு பிஸ்கின் பைட் எண் பூஜ்ஜியமாக இருந்தால் நிராகரிக்கப்படுகிறது. `ManagedBuf` ஒரு `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` நெட்வெர்க் நிறைவு வளையம் வழியாகச் செல்கிறது; நிறைவடைந்த பின் மூடி திருப்பி வழங்கப்படுகிறது.
+EC8_o2rnI3cvD--KSTIh2Q # கண்காணிப்பு
+yL1oTWnFulM4gtPPxgaTmg `watch` இயக்கப்பட்ட பின் `WatchDriver` செயல்முறைப்படுத்தப்படுகிறது.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` பாதையையும் கட்டுப்பாட்டு புள்ளிகளையும் சேமிக்கிறது, வெற்றுக் கட்டுப்பாட்டை நிராகரிக்கிறது; பலகை சுழற்சி ஸ்ரெட்டில் வரிசை மாற்றத்தை எடுத்த பின் `inject_dir_event` அழைக்கிறது, டிரைவர் நிகழ்வைப் பிடித்து தொடர்புடைய பணியை விழிக்கிறது.
+AHlGxkxUr38CaIErn-dcpQ கண்காணிப்பு மூடி அழிக்கப்படும்போது சொந்த நிகழ்வுகளும் காத்திருப்பவர்களும் நீக்கப்படுகின்றனர்; தெளிவாக `dir_watch_close` அழைக்கப்படாவிட்டாலும் எதுவும் எஞ்சாது.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` அந்தக் கண்காணிப்பின் அனைத்து நிகழ்வுகளையும் ஒரு முறை எடுக்கிறது; பணி ரத்து செய்யப்படும்போது காத்திருப்பவர்கள் மட்டுமே நீக்கப்படுகின்றனர், நிகழ்வுகள் எஞ்சாது.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` சக்தித் தன்மையுடையது; மூடியதற்குப் பிந்தைய நிகழ்வுகள் விலக்கப்படுகின்றன, பின்னர் காத்திருப்பு `Closed` திருப்பித் தருகிறது.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` மற்றும் `raw_fd_wait` பிணைய நிறைவு வளையத்தைப் பயன்படுத்துகின்றன, முறையே வெளியேறும் நிலை மற்றும் தயார் நிலைக் கொடியை டிகோட் செய்கின்றன; மூல டெஸ்கிரிப்டர் கண்காணிப்பு கைப்பிடி `BareRawHandle` ஆகும். `proc` அம்சமும் இயக்கப்பட்டு ஹூக் பொருத்தப்பட்டிருந்தால், `proc_wait_exit` முதலில் `BareProcHook::wait_exit`-ஐக் கேட்கும்; ஹூக் `Unsupported` திருப்பினால் நிறைவு வளையத்திற்குத் திரும்பும்.
+bw9Zxj3DWiNdqDBWfUi0tw # துறை கிரைகள்
+I-5IWLosfLvHsYyrVJgKyw டொமைன் ஹூக்குகள் அனைத்தும் `&'static dyn` வடிவில் டிரைவருக்குள் சேமிக்கப்படுகின்றன, `set_*_hook` மூலம் பொருத்தப்படுகின்றன. பொருத்தப்படாத ஹூக்குகள் தொடர்புடைய அழைப்பை `Unsupported` திருப்பச் செய்கின்றன; `IoDriver::cap()` தொடர்புடைய பிட்டை அழிக்கும்; `CAP` மாறிலி இன்னும் தொகுப்பு நேர அம்சங்களைப் பிரதிபலிக்கிறது. `BareNullHook` என்பது தள ஹூக்குகளின் முழுமையும் காலியான செயலாக்கம், சோதனைகளுக்கும் இன்னும் வன்பொருளுடன் இணைக்கப்படாத போர்டு நிலை தொடக்கத்திற்கும் பயன்படுகிறது.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` மற்றும் `volume_info` `FsBulkDirDriver`-ஐ ஆதரிக்கின்றன; `mount_list` மவுன்ட் கண்காணிப்பிற்கு முதல் படக்குவியலை வழங்குகிறது. வரிசை பதிவுகள் பலகை-நிலை படித்தலுக்கு-மட்டுமே தொகுதி அடுக்கால் நேரடியாக உற்பத்தி செய்யப்படுகின்றன, தகவல் விவரண வழியாக இல்லை.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` முதன்முறையாகத் திறக்கும்போது கிரையால் படக்குவியலை விதைக்கிறது; பலகை `inject_mount_event` மூலம் வெப்ப இணை/வெளியேற்றலை அறிவிக்கிறது, டிரைவர் படக்குவியலைப் புதுப்பித்து காத்திருக்கும் பணிகளை விழிக்கிறது. ஒரு கண்காணிப்பில் 8-க்கு மேல் குவிந்தால் ஒரு `Overflow`-ஆக மடக்கப்படுகிறது, அழைப்பவர் `mount_list`-ஐ மீண்டும் படிக்க வேண்டும். மூடி உரிமையாளர் அடையாளத்தைக் கொண்டுள்ளது, வேறு டிரைவிக்கு வழங்கினால் `InvalidInput` திருப்பித் தரப்படுகிறது.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` ஒதுக்கப்பட்ட இயற்பியல் பக்கக் குளத்திலிருந்து நேரடி-மேப்பிங் அடிப்படை முகவரியையும் இயற்பியல் கைப்பிடியையும் திருப்பித் தருகிறது; டிரைவர் சீரமைவையும் நீளத்தையும் சரிபார்க்கிறது, `BareShmRegion` drop ஆகும்போது `shm_free` வழியாக ஒதுக்கீட்டைத் திருப்பித் தருகிறது. இயல்புநிலை சீரமைவு 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` 16 KiB வரை ஆதரிக்கிறது (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` `shm_adopt` வழியாக மாற்றப்பட்ட பகுதியை ஏற்றுக்கொள்கிறது, இயல்பாக `Unsupported` திருப்பித் தருகிறது.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` pid மற்றும் தரம் சேரந்த ஸ்ட்ரீம் குழாய் மூடிகளைத் திருப்பித் தருகிறது, `signal` `ProcSignal`-ஐ அனுப்புகிறது, `wait_exit` `ProcExitStatus`-ஐ அறிவிக்கிறது; `proc_wait_status` வெளியேறு நிலை விசாரணையை வெளிக்காட்டுகிறது.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` `TtyInfo`-ஐ திருப்பித் தருகிறது, `set_raw` மாற்றத்திற்கு முந்தைய மூல நிலையைத் திருப்பித் தருகிறது; `BareRawGuard` drop ஆகும்போது அந்த நிலையைத் துல்லியமாக மீட்டமைக்கிறது, பாதுகாப்பாக உள்ளமைக்கலாம். போர்டு `inject_tty_event` மூலம் விசை அழுத்தங்கள், கைவிடு விசை அல்லது சாளர அளவு மாற்றங்களைப் புகாரளிக்கிறது, `tty_next_event` காத்திருக்கும் பணிகளை விழிப்பூட்டுகிறது; ஒற்றை நிகழ்வின் உச்ச வரம்பு `BARE_TTY_EVENT_MAX`, நிகழ்வு வகைகள் `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): இடையூறு கையாளிகள் அணு திட்டப் புள்ளியை மட்டுமே நிகழ்த்துகின்றன, `take_pending` சுழற்சி கர்நிலையில் காலிப்படுத்துகிறது; டிரைவர் ஒவ்வொரு சிக்னலையும் அதைக் கோரிய கண்காணிப்பில் பிடித்து பணியை விழிக்கிறது, மீண்டும் வரும் சிக்னல்கள் இணைக்கப்படுகின்றன. `inject_signal`/`inject_signal_set` சுழற்சி ஸ்ரெட்டிற்கு நேரடியாக அனுப்புவதற்கு உள்ளன. கண்காணிப்பு மூடி உரிமையாளரைச் சரிபார்க்கிறது, வெளி மூடியால் `InvalidInput` திருப்பித் தரப்படுகிறது.
+k95NmZTwnFo0Bv6Krn6MCw # விவரண ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` `#[repr(C)]` 12 புல விவரண ( `_pad` வெளிப்படையான நிரப்பு புலம் உட்பட), `slot_key` பூஜ்ஜியமாக இருந்தால் கட்டுப்பாடு மட்டுமே, நிறைவு திரும்பாது. `op` முழுதம் நிலையான செயல் குறியீடுகளை வழங்குகிறது:
+qWFJ4bTk95fEcUcQWNOSYw கோப்புச் செயல்கள் 1 முதல் 16 வரை, நெட்வெர்க் செயல்கள் 32 மற்றும் 33, கண்காணிப்பு செயல்கள் 48 மற்றும் 49.
+Q18g-E86HXp5w4Yug99r0g `flag` திறப்பு விருப்பங்கள், ஒத்திசைவு நிலை, அணுகல் பரிந்துரை அல்லது தயார் திசையைக் கொண்டு செல்கிறது; `handle` கோப்பு, சாக்கட், கண்காணிப்பு அல்லது செயல்முறை மூடி; `off` மற்றும் `arg0`, `arg1` நீக்குதல்கள் மற்றும் கூடுதல் அளவுகளைக் கொண்டு செல்கின்றன; `addr` மற்றும் `len` உள்ளீட்டை விவரிக்கின்றன, `out_addr` மற்றும் `out_len` நிலையான நீளம் வெளியீட்டை விவரிக்கின்றன.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` `#[repr(C)]` 16 பைட் பதிவு: `slot_key` ஸ்லாட்டை மீண்டும் சுட்டுகிறது, `res` பைட் எண், மூடி அல்லது எதிர்மறை நிலை, `flag` தயார் அல்லது வெளியேற்றல் குறியீடு. எதிர்மறை நிலை `IoError`-க்கு மாற்றப்படுகிறது, அடிப்படைக் குறியீடு காக்கப்படுகிறது.
+@README.md/th/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q แบ็กเอนด์ระดับ bare-metal และ unikernel ของ hio โดยใช้ `BarePlatHook` ซึ่งกำหนดจากโค้ดระดับบอร์ดมาแทนที่การเรียกฟังก์ชันของระบบปฏิบัติการ: นาฬิกาโมโนโทนิก `sevl`/`wfe` สำหรับพักสั้น `wfi` สำหรับหลับยาว และ interrupt ระหว่างแกน รวมถึงวงแหวนคอมพลีชันสองวงสำหรับอุปกรณ์บล็อคและการ์ดเครือข่าย ความสามารถด้านโดเมนอย่างการแจงนับโวลุ่ม การเฝ้าระวังการเมาท์ หน่วยความจำร่วม การแยกส่วนงาน คอนโซล และสัญญาณ ถูกเชื่อมต่อผ่านฮุคโดเมนแบบปลั๊กกิ้งได้ โดยไม่ต้องยัดอุปกรณ์ทั้งหมดเข้าอินเทอร์เฟซเดียวกัน
+451dIoGrCjmU9A6OspTF7g ไดรเวอร์พึ่งพาเฉพาะ `core` และ `alloc` เท่านั้น สามารถคอมไพล์ได้ทันทีบน `target_os = "none"` การ submit ยังคงควบคุมโดย event loop thread: runtime ดึง descriptor ออกจาก submit queue แล้วสั่ง hardware เมื่ออุปกรณ์เสร็จ จะเติม `BareDoneItem` กลับลง completion ring ของ hook hook ทำเฉพาะงานฝั่ง interrupt ที่ไม่มีการ allocate และไม่ถือ blocking lock Domain hook ทำงานแบบ synchronous บน owner core อาจถือบอร์ดเลเวล lock เป็นระยะสั้น แต่ห้าม block หรือ sleep
+_80e2-l1a72VuFQgP6SQvA # ลักษณะสำคัญ
+8pILrcsyJ4IeJsX60TTg5Q Submit ring สองวงและ completion ring สองวง: คำขอบล็อกและเครือข่ายเข้าคิวแยกกัน โค้ดระดับบอร์ดดึง descriptor ตาม queue ฝั่ง interrupt เติมการสำเร็จตาม slot key
+xPpU1gga-ZV0MfLhsnomlA Slot table เติบโตตามความต้องการ: เมื่อเริ่มทำงาน ไดรเวอร์ไม่จอง slot ล่วงหน้า ความจุขยายเป็นหน้า (page) ตามการเขียนครั้งแรกจนถึงเพดาน `sq_cap` ที่อยู่ของ slot คงที่ตลอดวงจรชีวิตของ descriptor
+7yZhUYd0eOzw4cLZjl3_kw Generation token กันการ reuse: เมื่อ slot ถูกปล่อย จะเพิ่ม generation เลข เมื่อ task ถูกยกเลิก การสำเร็จที่ล่าช้าเนื่องจาก generation ไม่ตรงกันจะถูกนับเป็น stale completion จะไม่ไปชนกับ slot ที่ถูก reuse
+Ftx_uu69ziN3CAOdfg63QQ การปลุกที่ไม่สูญหาย: หมายเลขการปลุกและจำนวนการเสร็จสิ้นถูกอัดรวมใน `AtomicU64` ใช้ CAS ครั้งเดียวเพื่ออ้างสิทธิ์การแจ้งเตือนและเลื่อนรุ่น; ตรวจสอบใน critical section เดียวกันก่อนนอน การรอสั้นใช้ `sevl`/`wfe` ส่วนการรอยาวใช้ `wfi` พร้อมอินเทอร์รัปต์ระหว่างคอร์。
+x5cJL6sZ9rgH5l1fj8hhoA Feature แยกอิสระ: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` แยกจากกันทั้งหมด ปิดเป็นค่าเริ่มต้น สามารถคอมไบล์เป็นชุดผสมใดก็ได้ลง `aarch64-unknown-none` และ `x86_64-unknown-none`
+kmvdp1mMg66J1C2aDS1bdw ฮุคโดเมนแบบถอดเปลี่ยนได้: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` ติดตั้งผ่าน `BareDriver::set_*_hook` เมื่อไม่มีการติดตั้งฮุค ความสามารถที่เกี่ยวข้องจะคืนค่า `Unsupported` และ `cap()` จะปิดความสามารถนั้นตามไปด้วย.
+_1OMtd2OGpzA4sTgxz8NLQ ตรวจสอบ ownership ของ handle: Handle ของ mount watch และ signal watch ระบุ owner อยู่ ถ้าส่งไปใช้กับไดรเวอร์อื่นจะคืน `InvalidInput` ป้องกันการไปยุ่งกับ slot ที่ไม่เกี่ยวข้อง
+f_P8VGVKVLkg6V4-BsXPMw ไม่พึ่งพาไลบรารีมาตรฐาน: ข้อผิดพลาดภายในไดรเวอร์ใช้การเขียน `Display` ด้วยมือแล้วแปลงเป็น `hio_trait::IoError` โดยรักษาโค้ดสถานะดั้งเดิมของอุปกรณ์ไว้; ฮุคโดเมนคืนค่า `IoResult` โดยตรง และอินเทอร์เฟซสาธารณะไม่เปิดเผย enum ข้อผิดพลาดภายใน
+CKU7q6XlSFSJfryah5zwWg # การควบคุมฟีเจอร์
+BoIsjPnZZ4HtRgzJJmo-XQ | ชื่อฟีเจอร์   | เปิดตามด้วย     | ความสามารถที่เพิ่ม                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | ค่าเริ่มต้นว่าง   | ไม่มี           | `BareDriver`、`BarePlatform`、`BareQueue`、`BareSubmitItem`、`BareDoneItem`、`BarePlatHook`、`BareNullHook`、`BareTopo`、`BareWake`、`slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`、`BareSock`、`BareUnboundSock`、`BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`、`BareFile`、`FsBulkDirDriver` และ `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`、`MountWatchDriver`、`BareDirWatch`、`BareMountWatch`、`BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | ไม่มี           | `ShmDriver`、`BareShmRegion`、`BareShmHook` และค่าคงที่การจัดแนว                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | ไม่มี           | `ProcSpawnDriver`、`BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`、`BareRawGuard`、`BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`、`BareSignal`、`BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` ถูกนำเข้าเฉพาะในสไลซ์ที่ต้องการตารางสล็อตที่เรียกคืนได้; `shm` และ `proc` อาศัยฮุกเฉพาะโดเมนทั้งหมด และไม่ดึง dependency นี้เข้ามา。
+FUjSdWX5QRplGnSFU0CTbw # โครงสร้างไฟล์
+WK1tJ9DiOJpW031VBSc7hw | ไฟล์                     | เนื้อหา                                                             |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | module export และ interface สาธารณะ                               |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` และ `BareNullHook` ที่ portable        |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`、`BarePlatform`、`BareTopo`、`BareWake`、คิวดีสคริปเตอร์และตารางสล็อตที่ขยายตามความต้องการ。 |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Task ออปเรชันที่รอการสำเร็จ: state, ผลแบบความยาวคงที่, read buffer และ write buffer |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | การจัดหมวด internal error และการ decode completion status          |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Event queue ที่ mount, directory และ console ใช้ร่วมกัน              |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Opcode ของ descriptor, option bits และ completion flag bits         |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | implementation ของ `FsDriver` และ `BareFile`                        |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | implementation ของ `FsBulkDirDriver`: bulk directory และ volume info |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | implementation ของ `NetDriver`, `BareSock`, `BareUnboundSock` และ `BareBufPool` |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | implementation ของ `WatchDriver`, `BareDirWatch` และ directory event queue |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | implementation ของ `MountWatchDriver`, `BareMountWatch` และ hot-plug event queue |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | implementation ของ `ShmDriver` และ `BareShmRegion`                  |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | implementation ของ `ProcSpawnDriver` และการ query exit status       |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | implementation ของ `TtyDriver`, `BareRawGuard` และ console event queue |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | implementation ของ `SignalDriver`, `BareSignal` และ signal bitmap delivery |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Simulation แบบ deterministic: completion injection, inter-core interrupt, timeout และ cancellation |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Simulation ของ domain hook: volume enumeration, mount, shared page, task, console และ signal |
+BXoO_HU2cZBOVow1rNM8zA # การใช้งานและ interface
+7V9ZGA6eGZXSmm3PwZq0pQ โค้ดระดับบอร์ด implement hook ก่อน แล้วจึงส่ง driver ไปให้ event loop thread:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // โครงของบอร์ด hook: แต่ละ method อ่านหรือสั่ง hardware ที่สอดคล้อง
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // อ่าน timer ระดับบอร์ด
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // กระตุ้น sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // ตรวจสอบ wake-up token ใหม่ แล้ว wfi หรือ hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // กระตุ้น inter-core interrupt
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // ย้าย blk completion ที่ค้างไป out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // ย้าย network completion ที่ค้างไป out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Event loop thread ระบาย descriptor ที่ staged ก่อน แล้วใช้สั่ง device จากนั้นรอ completion หรือ cross-core wake
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // ใช้ item_li[..n] สั่ง blk device
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` รับ `Arc<dyn BarePlatHook>` โค้ดระดับบอร์ดสามารถเก็บ handle ของ hook เดียวกันไว้สำหรับ interrupt injection ขณะ event loop thread ยังถือ `Rc<BareDriver>` อยู่
+Z5Ehb9TGd_WoVbJO8uAQfw # ไดรเวอร์
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: สร้าง driver และ wake handle ตาม `DriverCfg` จำนวน logical processor ค่าเริ่มต้นเป็นศูนย์
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: สร้าง driver ด้วย shared hook เพื่อให้ง่ายต่อการเก็บ entry point ของ interrupt ฝั่งบอร์ด
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: อ่านนาฬิกา monotonous ระดับบอร์ด ตอบโจทย์ `Clock` พร้อมกัน
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: ย้าย descriptor ที่ staged ไป submit queue ที่พร้อมรับ; เมื่อ `submit_all` เป็น false จะย้ายไม่เกิน 32 รายการต่อครั้ง
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: ดึง descriptor ออกตามประเภทอุปกรณ์ คืนจำนวนรายการที่เขียน
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: submit ก่อน แล้ว drain completion ring ทั้งสองวง; เมื่อไม่มี completion จะเข้า short wait หรือ `wfi` ตาม timeout หากถูก inter-core interrupt กระตุ้นจะคืนศูนย์
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: จำนวนสล็อตที่อยู่ระหว่างดำเนินการ、การเสร็จสิ้นที่ล้าสมัย、ออร์แฟนที่ถูกปล่อยโดยการเสร็จสิ้นหลังการยกเลิก、ดีสคริปเตอร์ที่พักไว้ และดีสคริปเตอร์ที่รอการดึง。
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: คืน `BareWake` ที่ชี้มาที่ event loop นี้
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` แยกคิวการส่งสำหรับอุปกรณ์บล็อกและเครือข่าย; `slot_leak_cnt` รายงานสล็อตที่ยังไม่ถูกคืนเมื่อ driver ถูกทำลาย เพื่อให้การทดสอบระดับบอร์ดตรวจสอบการรั่วไหล。
+wNsHLKGKyZ5dCXJkGbBiGw # แพลตฟอร์มและโทโพโลยี
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` implement `Platform`: `probe_topo` คืน single-core `BareTopo`, `new_driver` สร้าง hook ด้วย `H::default()`; บอร์ดที่ต้องการ runtime parameter ใช้ `BareDriver::new_on` โดยตรง
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (และ `Default`) สร้างโทโพโลยีสมรรถนะแบบเอกพันธ์แกนเดียว, `with_cpu_li` รับตารางโปรเซสเซอร์ที่มากับบอร์ด; `pin_current` บันทึกแกนปัจจุบัน, `pin_verify` ตรวจสอบบันทึก。
+AGZgKD5sMK4fBDEz58wn0A `BareWake` implement `RemoteWake`: `wake` เพิ่ม wake token แล้วกระตุ้น inter-core interrupt, `wake_from_core` ใช้ `sev` แทนเมื่อ core ที่มาจากคือ owner core
+I6kzrIZ-z5Lw2U7qQ0OlXQ # ระบบไฟล์
+74WsNYsxuR91sp3xM8JAPg เมื่อเปิด feature `fs` จะ implement `FsDriver` ประเภท handle คือ `BareFile` และ `Cap::direct_io` เป็นจริง
+m-2dlPVqzlo80ieGKleOXA open, read, write, sync, truncate, preallocate, access hint และ close ทั้งหมดใช้ blk submit queue buffer และ path task ถือไว้จนกว่าจะเสร็จ
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` และ `fs_stat` คัดลอก `FileStat` ที่อุปกรณ์เขียนกลับออกจาก slot result buffer; result buffer คงที่ 128 bytes
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` และ `fs_sync_dir` เติมกลับเพียง status
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` คืน `Unsupported`: directory record มีชื่อไฟล์ความยาวแปรผัน descriptor ABI ความยาวคงที่แสดงไม่ได้ บอร์ดต้องกำหนด record format ของตนเอง
+MHmdBwYtnhyJszh8rL5Nbw # เครือข่าย
+oHEV7-1liEuRhwh0yPSHJw เมื่อเปิด feature `net` จะ implement `NetDriver`
+cl1UHNHCDCADaiiMSJkExg `sock_open` จัดสรร socket number แล้วส่ง control descriptor เข้า network submit queue option bits ดูที่ module `op`; `sock_adopt` แปลง handle ที่ยังไม่ได้ bind เป็น `BareSock` ที่ event loop ถืออยู่
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` คืน `BareBufPool` บันทึกจำนวน chunk และจำนวน bytes ต่อ chunk; เมื่อจำนวน chunk หรือ bytes ต่อ chunk เป็นศูนย์จะปฏิเสธ `ManagedBuf` คือ `Vec<u8>`
+voLLykVWalaZQd4kEzobrg `sock_close` ใช้ network completion ring เมื่อเสร็จคืน handle กลับ
+EC8_o2rnI3cvD--KSTIh2Q # การติดตาม
+yL1oTWnFulM4gtPPxgaTmg เมื่อเปิด feature `watch` จะ implement `WatchDriver`
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` บันทึก path และ filter bits ปฏิเสธ filter ว่าง; เมื่อ event loop thread ได้รับ directory change บอร์ดเรียก `inject_dir_event` driver latch เหตุการณ์และ wake task ที่เกี่ยวข้อง
+AHlGxkxUr38CaIErn-dcpQ เมื่อ watch handle ถูก drop จะล้างเหตุการณ์และ waiter ของตัวเอง แม้ไม่ได้เรียก `dir_watch_close` แสดงออกก็ไม่งอกค้าง
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` ดึงเหตุการณ์ทั้งหมดของ watch นั้นออกในครั้งเดียว; เมื่อ task ถูกยกเลิก จะล้างเฉพาะ waiter ไม่งอกเหตุการณ์ค้าง
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` เป็น idempotent เหตุการณ์หลังปิดถูกทิ้ง การรอต่อจากนั้นคืน `Closed`
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` และ `raw_fd_wait` ใช้ completion ring ของเครือข่าย โดยถอดรหัสสถานะการออกและแฟล็กพร้อมใช้งานตามลำดับ; handle สำหรับเฝ้าดู descriptor ดิบคือ `BareRawHandle` หากเปิดใช้ `proc` พร้อมกับติดตั้ง hook, `proc_wait_exit` จะถาม `BareProcHook::wait_exit` ก่อน และเมื่อ hook คืนค่า `Unsupported` จะถอยกลับไปใช้ completion ring。
+bw9Zxj3DWiNdqDBWfUi0tw # Domain Hook
+I-5IWLosfLvHsYyrVJgKyw hook เฉพาะโดเมนทั้งหมดถูกเก็บไว้ใน driver ในรูป `&'static dyn` และติดตั้งด้วย `set_*_hook` hook ที่ยังไม่ถูกติดตั้งทำให้การเรียกที่เกี่ยวข้องคืนค่า `Unsupported` โดย `IoDriver::cap()` จะล้างบิตที่เกี่ยวข้อง; ค่าคงที่ `CAP` ยังสะท้อนฟีเจอร์ตอนคอมไพล์ `BareNullHook` เป็น implementation ว่างทั้งหมดของ hook แพลตฟอร์ม สำหรับการทดสอบและการบูตระดับบอร์ดที่ยังไม่ต่อฮาร์ดแวร์。
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` และ `volume_info` รองรับ `FsBulkDirDriver`; `mount_list` ให้ snapshot เริ่มต้นสำหรับการติดตาม mount; directory record ถูกผลิตจาก read-only volume layer ระดับบอร์ดโดยตรง ไม่ผ่าน block descriptor
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` เมื่อ open ครั้งแรกใช้ hook seed snapshot; บอร์ดรายงาน hot-plug ด้วย `inject_mount_event` driver อัปเดต snapshot แล้ว wake task ที่รอ เมื่อ watch เดียวมี积压เกิน 8 รายการ จะ折叠เป็น `Overflow` 1 รายการ ผู้เรียกควรอ่าน `mount_list` ใหม่; handle ระบุ owner ส่งไป driver อื่นคืน `InvalidInput`
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` คืนฐานที่แมปโดยตรงและ handle ทางกายภาพจากพูลหน้าทางกายภาพที่สงวนไว้; driver ตรวจสอบการจัดแนวและความยาว, `BareShmRegion` คืนโควตาผ่าน `shm_free` เมื่อถูกทำลาย ค่าเริ่มต้นการจัดแนว 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` รองรับถึง 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` รับช่วงพื้นที่ที่ถูกโอนมาแล้วผ่าน `shm_adopt` โดยค่าเริ่มต้นคืน `Unsupported`。
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` คืน pid พร้อม pipe handle ของ std streams, `signal` ส่ง `ProcSignal`, `wait_exit` รายงาน `ProcExitStatus`; `proc_wait_status` เปิด query exit status
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` คืน `TtyInfo`, `set_raw` คืนสถานะ raw ก่อนการสลับ; `BareRawGuard` จะคืนสถานะนั้นอย่างแม่นยำเมื่อถูกทำลาย และซ้อนกันได้อย่างปลอดภัย บอร์ดใช้ `inject_tty_event` เพื่อรายงานการกดปุ่ม、ปุ่มยกเลิก หรือการเปลี่ยนขนาดหน้าต่าง, `tty_next_event` ปลุกงานที่รออยู่; ขีดจำกัดต่อเหตุการณ์คือ `BARE_TTY_EVENT_MAX`, ชนิดเหตุการณ์คือ `BareTtyEvent` / `BareTtyEventKind`。
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): ISR ทำเพียง set atomic bitmap, `take_pending` drain บน loop core; driver latch แต่ละสัญญาณลง watch ที่ request ไว้แล้ว wake task สัญญาณซ้ำจะถูก merge; `inject_signal`/`inject_signal_set` ให้ event loop thread ส่งตรง; watch handle ตรวจสอบ owner เช่นกัน handle จากภายนอกคืน `InvalidInput`
+k95NmZTwnFo0Bv6Krn6MCw # Descriptor ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` เป็น descriptor 12 field แบบ `#[repr(C)]` (รวม explicit pad field `_pad`) `slot_key` เป็นศูนย์หมายถึงทำ control-only ไม่ reclaim completion; module `op` ให้ opcode เสถียร:
+qWFJ4bTk95fEcUcQWNOSYw file op 1 ถึง 16, network op 32 และ 33, watch op 48 และ 49
+Q18g-E86HXp5w4Yug99r0g `flag` รองรับ open options, sync level, access hint หรือ readiness direction; `handle` คือ handle ของไฟล์, socket, watch หรือ proc; `off` กับ `arg0`, `arg1` รองรับ offset และ scalar เพิ่ม; `addr` กับ `len` ระบุ input, `out_addr` กับ `out_len` ระบุ output ความยาวคงที่
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` เป็น record 16 bytes แบบ `#[repr(C)]`: `slot_key` ชี้กลับ slot, `res` คือจำนวน bytes, handle หรือ status ติดลบ, `flag` คือ readiness หรือ exit flag; status ติดลบ map ไป `IoError` รักษาค่า code ดิบไว้
+@README.md/sv/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hios backendar för bare metal och unikernel. De ersätter operativsystemanrop med en enda `BarePlatHook` som tillhandahålls av kortspecifik kod: monoton klocka, korta vänteperioder via `sevl`/`wfe`, långa sovperioder via `wfi` och avbrott mellan kärnor, samt två completion-ringar för blockenhet respektive nätverkskort. Domänfunktionerna volymuppräkning, övervakning av monteringar, delat minne, uppgiftsisolering, konsol och signaler ansluts via utbytbara domänhookar, utan att alla enheter behöver pressas in i ett och samma gränssnitt.
+451dIoGrCjmU9A6OspTF7g Driveren är endast beroende av `core` och `alloc` och kan kompileras direkt på `target_os = "none"`. Inskick kontrolleras fortfarande av looptråden: körläget plockar beskrivare från inskickskön och programmerar enheten, enheten skriver tillbaka en `BareDoneItem` till hookens slutföringsring när den är klar, och hooken utför endast avbrottsidessarbete utan allokering och utan blockerande lås. Områdeshooks exekveras synkront på ägarkärnan och kan kortfattat hålla brädsnivålåset, men får inte blockera eller somna.
+_80e2-l1a72VuFQgP6SQvA # Centrala egenskaper
+8pILrcsyJ4IeJsX60TTg5Q Två insickringar och två slutföringsringar: begäranden för blokkenheter och nätverk köas separat, brädsnivåkoden plockar beskrivare per kö, och avbrottssidan skriver tillbaka slutföranden per slottskod.
+xPpU1gga-ZV0MfLhsnomlA Slotttabell som växer vid behov: driveren reserverar inga slott vid start, kapaciteten växer sida för sida vid första skrivningen upp till gränsen `sq_cap`, och slottsaddressen är stabil under hela beskrivarens livscykel.
+7yZhUYd0eOzw4cLZjl3_kw Generationskod mot återanvändning: slottets generationskod ökas vid frigivning, och sena slutföranden efter uppgiftsanslutning räknas som förlegade slutföranden pga. generationsmismatch och träffar inte återanvända slott.
+Ftx_uu69ziN3CAOdfg63QQ Väckning utan förluster: väckningskod och slutföranderäknare packas i en `AtomicU64`, en enda CAS används för att göra anspråk på aviseringen och avancera generationen; före sömn verifieras i samma kritiska avsnitt, kort väntan använder `sevl`/`wfe`, lång väntan använder `wfi` plus interprocessoravbrott.
+x5cJL6sZ9rgH5l1fj8hhoA Ortogonal egenskaper: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` är var för sig oberoende; alla är avstängda som standard och kan kombineras godtyckligt för kompilering på `aarch64-unknown-none` och `x86_64-unknown-none`.
+kmvdp1mMg66J1C2aDS1bdw Utbytbara domänhookar: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monteras via `BareDriver::set_*_hook`; när en hook saknas returnerar den motsvarande funktionen `Unsupported`, och `cap()` inaktiverar också den funktionen.
+_1OMtd2OGpzA4sTgxz8NLQ Egendomsverifiering av handtag: monteringstillverk- och signalhandtag bär en ägarekennare; om de överlämnas till en annan driver returneras `InvalidInput`, vilket förhindrar felaktiga åtgärder mot orelaterade slott.
+f_P8VGVKVLkg6V4-BsXPMw Inget beroende av standardbiblioteket: drivrutinernas interna fel implementerar `Display` för hand och konverteras till `hio_trait::IoError`, med enhetens ursprungliga statuskoder bevarade. Domänhookar returnerar direkt `IoResult`, och de publika gränssnitten exponerar inte den interna fel-enumen.
+CKU7q6XlSFSJfryah5zwWg # Funktionsgrindar
+BoIsjPnZZ4HtRgzJJmo-XQ | Funktionsnamn | Aktiverar även | Nya förmågor |
+ix4A-aaH7P8ZMDiAJNSVpg | Standardtom | Ingen | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net` | `hio_slab` | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool` |
+4HGYXai6REe0QCulhdGmPQ | `fs` | `hio_slab` | `FsDriver`, `BareFile`, `FsBulkDirDriver` och `BareBlkVolumeHook` |
+LFTTfH9LqT7s6KC7kthHDg | `watch` | `hio_slab` | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm` | Ingen | `ShmDriver`, `BareShmRegion`, `BareShmHook` och justeringskonstanter |
+fom0wJ6zt58NXzY3EHQMOw | `proc` | Ingen | `ProcSpawnDriver`, `BareProcHook` |
+7InHIxUkhjI7sV19b4uoSg | `tty` | `hio_slab` | `TtyDriver`, `BareRawGuard`, `BareTtyEvent` |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab` | `SignalDriver`, `BareSignal`, `BareSignalHook` |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` introduceras endast i sektioner som behöver en återvinningsbar slot-tabell; `shm` och `proc` hanteras helt av domänkrokar och drar inte in detta beroende.
+FUjSdWX5QRplGnSFU0CTbw # Filstruktur
+WK1tJ9DiOJpW031VBSc7hw | Fil                     | Innehåll                                                                 |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Modulexporter och publikt gränssnitt.                                                 |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` och den portabla `BareNullHook`.           |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/` | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, deskriptörsköer och slot-tabeller som växer vid behov. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Uppgiften som väntar på slutförande: tillstånd, fast längd resultat, läsbuffer och skrivbuffer.                 |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Intern felklassificering och avkodning av slutförandestatus.                                         |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Händelsekö som delas av montering, katalog och konsol.                                   |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Beskrivarens operationskoder, flaggbitar och slutförande-flaggbitar.                                   |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | Implementationen av `FsDriver` och `BareFile`.                                       |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | Implementationen av `FsBulkDirDriver`: bulk-kataloger och volyminformation.                           |
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | Implementationen av `NetDriver`, `BareSock`, `BareUnboundSock` och `BareBufPool`.    |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | Implementationen av `WatchDriver`, `BareDirWatch` och katalog-händelsekö.                  |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | Implementationen av `MountWatchDriver`, `BareMountWatch` och hot-swapp-händelsekö.         |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | Implementationen av `ShmDriver` och `BareShmRegion`.                                 |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | Implementationen av `ProcSpawnDriver` och utgångsstatusfrågeställning.                               |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | Implementationen av `TtyDriver`, `BareRawGuard` och konsol-händelsekö.                  |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | Implementationen av `SignalDriver`, `BareSignal` och avbrottsbitmappning.                   |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Deterministisk simulering: slutförandeinjektion, interkärn-avbrott, tidsgränser och avbrott.                         |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Simulering av områdeshooks: volymuppräkning, montering, delade sidor, uppgifter, konsol och signaler.             |
+BXoO_HU2cZBOVow1rNM8zA # Användning och gränssnitt
+7V9ZGA6eGZXSmm3PwZq0pQ Brädsnivåkoden implementerar först hooken och lämnar sedan över driveren till looptråden:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Brädsnivå-hook-skelett: varje metod läser eller styr motsvarande hårdvara.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Läs brädsnivåtimmern
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Utlösa sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Verifiera vakningskoden igen, sedan wfi eller hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // Utlösa interkärn-avbrott
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // Flytta väntande blockslutföranden till out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // Flytta väntande nätverksslutföranden till out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Looptråden flushar först inlagda beskrivare, programmerar enheten med dem, väntar sedan på slutförande eller interkärnvakning.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // Programmera blokkenheten med item_li[..n].
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` accepterar `Arc<dyn BarePlatHook>`; brädsnivåkoden kan behålla ett handtag till samma hook för avbrottsinjektion medan looptråden fortsätter att hålla `Rc<BareDriver>`.
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: skapar driver och vakningshandtag enligt `DriverCfg`; logiska processorer är noll som standard.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: skapar driver med en delad hook, vilket underlättar att brädsnivåsiden behåller avbrottsingång.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: läser brädsnivåns monotona klocka och uppfyller samtidigt `Clock`.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: flyttar inlagda beskrivare till det inskickskön som kan plockas; när `submit_all` är falskt flyttas maximalt 32 per gång.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: plockar ut beskrivare per enhetskategori och returnerar antalet skrivna.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: skickar först, sedan dränerar båda slutföringsringarna; vid inga slutföranden går i kort väntan eller `wfi` enligt tidsgräns, vid vakning av interkärn-avbrott returneras noll.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: räknare för slotar i flykt, inaktuella slutföranden, föräldralösa poster som frigörs av slutförandet efter avbokning, tillfälliga deskriptorer och deskriptorer som väntar på att hämtas.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: returnerar `BareWake` som pekar på denna loop.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` skiljer mellan submit-köer för blockenheter och nätverk; `slot_leak_cnt` rapporterar slotar som fortfarande inte har återlämnats när drivrutinen destrueras, för att brädtest ska kunna verifiera läckor.
+wNsHLKGKyZ5dCXJkGbBiGw # Plattform och topologi
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` implementerar `Platform`: `probe_topo` returnerar en enkelkärnig `BareTopo`, `new_driver` skapar hook via `H::default()`; bräden som behöver körstidsparametrar använder `BareDriver::new_on` direkt.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (och `Default`) konstruerar en enkelkärnig homogen prestandatopologi, `with_cpu_li` tar emot brädans medföljande processortabell; `pin_current` registrerar aktuell kärna, `pin_verify` verifierar registreringen.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` implementerar `RemoteWake`: `wake` ökar vakningsgenerationskoden och utlöser interkärn-avbrott, `wake_from_core` använder `sev` när källkärnan redan är ägarkärnan.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Filsystem
+74WsNYsxuR91sp3xM8JAPg När `fs` är aktiverat implementeras `FsDriver`, handagstypen är `BareFile` och `Cap::direct_io` är sann.
+m-2dlPVqzlo80ieGKleOXA Öppna, läs, skriv, synkronisera, justera längd, förreservation, åtkomstföreslago och stänga går alla via blockinsickskön; buffrar och sökvägar hålls av uppgiften fram till slutförande.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` och `fs_stat` kopierar enheten återgivet `FileStat` ur slottets resultatbuffert; resultatbufferten är fix 128 byte.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` och `fs_sync_dir` skriver tillbaka endast status.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` returnerar `Unsupported`: katalogposter innehåller variabela filnamn som den fasta-längds beskrivare-ABI:n inte kan uttrycka; bräden behöver ett eget postformat.
+MHmdBwYtnhyJszh8rL5Nbw # Nätverk
+oHEV7-1liEuRhwh0yPSHJw När `net` är aktiverat implementeras `NetDriver`.
+cl1UHNHCDCADaiiMSJkExg `sock_open` tilldelar ett sockethandtagsnummer och skickar en styrbeskrivare till nätverksinsickskön; flaggbitar, se modul `op`; `sock_adopt` konverterar ett obundet handtag till en loop-ägd `BareSock`.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` returnerar en `BareBufPool`, registrerar antal block och byte per block; nej när antal block eller byte per block är noll. `ManagedBuf` är `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` går via nätverksslutföringsringen; handtaget returneras efter slutförande.
+EC8_o2rnI3cvD--KSTIh2Q # Bevakning
+yL1oTWnFulM4gtPPxgaTmg När `watch` är aktiverat implementeras `WatchDriver`.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` sparar sökväg och filtreringsbitar, nejar tomt filter; bräden kallar `inject_dir_event` på looptråden efter katalogändringar, driveren låser in händelsen och väcker motsvarande uppgift.
+AHlGxkxUr38CaIErn-dcpQ När ett bevakningshandtag destrueras raderas dess egna händelser och väntare; inget kvarstår även utan explicit `dir_watch_close`.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` plockar upp alla händelser för den aktuella bevakningen i ett enda anrop; vid uppgiftsanslutning raderas endast väntare, inga händelser kvarstår.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` är idempotent; händelser efter stängning kastas, senare väntan returnerar `Closed`.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` och `raw_fd_wait` går via nätverkets slutförandering och avkodar exitstatus respektive klarmarkering; handtaget för rå deskriptorbevakning är `BareRawHandle`. Om `proc` också är aktiverat och en krok är monterad, frågar `proc_wait_exit` först `BareProcHook::wait_exit`; när kroken returnerar `Unsupported` faller den tillbaka till slutföranderingen.
+bw9Zxj3DWiNdqDBWfUi0tw # Områdeshooks
+I-5IWLosfLvHsYyrVJgKyw Domänkrokar lagras alla i drivrutinen som `&'static dyn` och monteras med `set_*_hook`. En krok som inte är monterad gör att motsvarande anrop returnerar `Unsupported`, och `IoDriver::cap()` rensar motsvarande bit; konstanten `CAP` återspeglar fortfarande kompileringstidsfunktionerna. `BareNullHook` är en helt tom implementering av plattformskroken, avsedd för tester och brädstart som ännu inte är kopplad till hårdvara.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` och `volume_info` stöder `FsBulkDirDriver`; `mount_list` ger en initial snapshot för monteringstillverk. Katalogposter produceras direkt av brädsnivåns skrivskyddade volymskikt, utan att gå via blockbeskrivare.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` såddar snapshot med hook vid första öppnandet; bräden rapporterar hot-swapp via `inject_mount_event`, driveren uppdaterar snapshot och väcker väntande uppgifter. När en bevakning upplemerar mer än 8 händelser vikas de till en `Overflow`; anropande sida bör läsa om `mount_list`. Handaget bär ägarekennare, överlämnat till annan driver returnerar `InvalidInput`.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` returnerar en direktmappad basadress och ett fysiskt handtag från poolen med reserverade fysiska sidor; drivrutinen verifierar justering och längd, och `BareShmRegion` återlämnar sin kvot via `shm_free` när den destrueras. Standardjusteringen är 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` stöder upp till 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` tar över en redan överförd region via `shm_adopt` och returnerar `Unsupported` som standard.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` returnerar pid och standardströmspjätsrör, `signal` levererar `ProcSignal`, `wait_exit` rapporterar `ProcExitStatus`; `proc_wait_status` exponerar utgångsstatusfrågeställning.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` returnerar `TtyInfo`, `set_raw` returnerar det råa tillståndet före växlingen; `BareRawGuard` återställer detta tillstånd exakt när den destrueras och kan säkert nästlas. Brädan använder `inject_tty_event` för att rapportera tangenttryckningar, avbrytningstangent eller ändringar av fönsterstorlek, och `tty_next_event` väcker väntande uppgifter; maxgränsen för en enskild händelse är `BARE_TTY_EVENT_MAX`, och händelsetyperna är `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): avbrottshanteraren sätter endast en atomär bitmapp, `take_pending` dränerar på loopkärnan; driveren låser in varje signaltyp på den bevakning som begärt den och väcker uppgiften, dubbletter samlas. `inject_signal`/`inject_signal_set` för looptrådens direktleverans. Bevakningshandag verifierar ägare, externt handag returnerar `InvalidInput`.
+k95NmZTwnFo0Bv6Krn6MCw # Beskrivare-ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` är en `#[repr(C)]` 12-fältsbeskrivare (inkl. explicit fyllnadsfält `_pad`); `slot_key` noll betyder styrning endast utan slutförandeinsamling. Modul `op` ger stabila operationskoder:
+qWFJ4bTk95fEcUcQWNOSYw Filoperationer 1–16, nätverksoperationer 32 och 33, bevakningsoperationer 48 och 49.
+Q18g-E86HXp5w4Yug99r0g `flag` bär öppningsalternativ, synkroniseringsnivå, åtkomstföreslago eller redo-riktning; `handle` är fil-, socket-, bevaknings- eller processhandtag; `off` med `arg0`, `arg1` bär offset och tilläggsskalärer; `addr` och `len` beskriver inmatning, `out_addr` och `out_len` beskriver fasta utmatning.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` är en `#[repr(C)]` 16-bytespost: `slot_key` pekar tillbaka till slottet, `res` är byteantal, handtag eller negativ status, `flag` är redo- eller utgångsflagga. Negativa status karteras till `IoError`, ursprungskod bevaras.
+@README.md/no/CZgTyNu3Ero6U-fBt0wPfw
+T8uaABJps6tbsAxjBPSSlg # hio_bare
+6p7X5BPw217RK4rAgWrU-Q hio sin bare-metal- og unikernel-bakend. Den erstatter operativsystemkall med en `BarePlatHook` levert av plattformkoden: monoton klokke, kort ventetid via `sevl`/`wfe`, lang sov via `wfi` og interprosessortjenester, samt to fullføringsringer for blokk-enheter og nettkort. Domene-egenskaper som volumoppføring, monteringslytting, delt minne, oppgaveisolasjon, konsoll og signal kobles inn via modulære domenhengsler, uten å tvinge alle enheter inn i det samme grensesnittet.
+451dIoGrCjmU9A6OspTF7g Driveren avhenger kun av `core` og `alloc`, og kan kompileres direkte på `target_os = "none"`. Innsending styres fortsatt av løkkjøretråden: kjernen henter deskriptorer fra innsendingskøen og programmerer enheten; når enheten er ferdig, fylles en `BareDoneItem` tilbake i hookens fullføringsring. Hooken utfører kun interrupt-sidige operasjoner uten allokering eller blokkerende lås. Områdehooker kjøres synkront på eierkjernen, kan kort tid holde en platenivålås, men må ikke blokkere eller gå i dvale.
+_80e2-l1a72VuFQgP6SQvA # Kjernetrakk
+8pILrcsyJ4IeJsX60TTg5Q To innsendingsringer og to fullføringsringer: blokkinnretning og nettverksforespørsler køes hver for seg, platenivåkoden henter deskriptorer per kø, og interrupt-siden fyller tilbake fullføringer per slotnøkkel.
+xPpU1gga-ZV0MfLhsnomlA Slottabell som vokser etter behov: driveren forbeholder ingen slotter ved oppstart; kapasiteten vokser side for side med første skrift opptil `sq_cap`-grensen, og slotadressen holder seg stabil gjennom hele deskriptorens levetid.
+7yZhUYd0eOzw4cLZjl3_kw Epokebeskyttelse mot gjenbruk: når en slot frigjøres, inkrementeres epooken; en for sen fullføring etter oppsigelse av en oppgave blir regnet som foreldet pga. epokefeilmatch og rammer ikke en gjenvunnet slot.
+Ftx_uu69ziN3CAOdfg63QQ Tapsfri oppvåkning: vekkekode og fullføringsteller pakkes inn i en `AtomicU64`, og med en enkelt CAS hevdes varslingen og generasjonen avanseres; før innsoving verifiseres det i samme kritiske seksjon, korte ventinger bruker `sevl`/`wfe`, lange ventinger bruker `wfi` pluss mellomkjerneavbrudd.
+x5cJL6sZ9rgH5l1fj8hhoA Orthogonale trekk: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` er hver for seg uavhengig; alle er deaktivert som standard og kan kombineres fritt for kompileringsmål `aarch64-unknown-none` og `x86_64-unknown-none`.
+kmvdp1mMg66J1C2aDS1bdw Pluggbare domènehaker: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` monteres via `BareDriver::set_*_hook`; når en hake mangler, returnerer den tilsvarende evnen `Unsupported`, og `cap()` deaktiverer også evnen.
+_1OMtd2OGpzA4sTgxz8NLQ Håndtakstidssjekk: monteringsovervåknings- og signalovervåkningshåndtak bærer en eieridentifikator; overleveres de til en annen driver returneres `InvalidInput`, og uirrelevante slotter opereres ikke feilaktig på.
+f_P8VGVKVLkg6V4-BsXPMw Uten avhengighet av standardbiblioteket: driverinterne feil implementerer `Display` manuelt og konverteres til `hio_trait::IoError`, der enhetens opprinnelige statuskode beholdes; domenhengsler returnerer direkte `IoResult`, og det offentlige grensesnittet avslører ikke interne feilenumerasjoner.
+CKU7q6XlSFSJfryah5zwWg # Funksjonsporter
+BoIsjPnZZ4HtRgzJJmo-XQ | Funksjonsnavn   | Aktiverer også     | Nye funksjoner                                                                 |
+ix4A-aaH7P8ZMDiAJNSVpg | Standard tom   | Ingen           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+zvdSb-PP-TEhVSO5ZRtJDw | `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+4HGYXai6REe0QCulhdGmPQ | `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` og `BareBlkVolumeHook`          |
+LFTTfH9LqT7s6KC7kthHDg | `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+ccnJnqM-TsyyIVKeT1R2Ug | `shm`    | Ingen           | `ShmDriver`, `BareShmRegion`, `BareShmHook` og justeringskonstanter                    |
+fom0wJ6zt58NXzY3EHQMOw | `proc`   | Ingen           | `ProcSpawnDriver`, `BareProcHook`                                         |
+7InHIxUkhjI7sV19b4uoSg | `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+Cy4lQAdgRw9NwCdKxuTd9Q | `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+RMiqhiHDpKh90J8Ee0QWuw `hio_slab` introduseres bare i slices som trenger en gjenbrukbar slot-tabell; `shm` og `proc` dekkes helt av domenekroker og trekker ikke inn denne avhengigheten.
+FUjSdWX5QRplGnSFU0CTbw # Filstruktur
+WK1tJ9DiOJpW031VBSc7hw | Fil                     | Innhold                                                              |
+4JajXAMakWw5_y7OVhTp_A | `src/lib.rs`             | Moduleksport og offentlig grensesnitt.                               |
+eJYi66tdBPcU-7BhRNaaAg | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` og den portabla `BareNullHook`.      |
+HopQiPyVQgQRSW3DJ_WRrw | `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, beskrivelseskøer og slot-tabell som vokser etter behov. |
+RlPmTWSyhUsG0RDeY8__BQ | `src/future.rs`          | Operasjonsoppgaver som venter på fullføring: tilstand, fastlangde resultat, lesebuff og skrивebuff. |
+-h_KeFSEknDu1RwrZmvPVA | `src/error.rs`           | Intern feilklassifisering og dekodning av fullføringsstatus.        |
+cbD3t5A0GEVWvAbqCqjsnw | `src/event_queue.rs`     | Felles hendelsesrø for montering, kataloger og konsoll.             |
+-tRKQnRMg4M4vu1qeOW6kA | `src/op.rs`              | Deskriptor operasjonskoder, alternativbiter og fullføringsflagg.    |
+TGzIAVOCci7gn5H8Gl7gIw | `src/fs.rs`              | Implementasjon av `FsDriver` og `BareFile`.                          |
+OQRom0s2_vlOPiWFZXxZBA | `src/fs_bulk.rs`         | Implementasjon av `FsBulkDirDriver`: partiest kataloger og voluminfo.|
+c9J5AC9rXs3xDgTd2hjQFg | `src/net.rs`             | Implementasjon av `NetDriver`, `BareSock`, `BareUnboundSock` og `BareBufPool`. |
+Bzai4HvC1TWkzmWFi24LjA | `src/watch.rs`           | Implementasjon av `WatchDriver`, `BareDirWatch` og kataloghendelsesrø. |
+bH1FTx-UMtnoOYqQIauV1Q | `src/mount.rs`           | Implementasjon av `MountWatchDriver`, `BareMountWatch` og hot-swap-hendelsesrø. |
+TL7baYTbwUM8bIw61mtXBA | `src/shm.rs`             | Implementasjon av `ShmDriver` og `BareShmRegion`.                    |
+ylJb0xxX9fw-rLbIpXbcMg | `src/proc.rs`            | Implementasjon av `ProcSpawnDriver` og avslutningsstatusforespørsel. |
+DSLHvxA5zc_mmf1XmHLtJw | `src/tty.rs`             | Implementasjon av `TtyDriver`, `BareRawGuard` og konsollhendelsesrø. |
+vCmJYh0GB97a1ALCigeJ1g | `src/signal.rs`          | Implementasjon av `SignalDriver`, `BareSignal` og interrupte-bitmasklevering. |
+Ltb75d2YHNOMvJhS2ElisA | `tests/bare_sim.rs`      | Deterministisk simulering: fullføringsinjeksjon, intercore-interrupsjoner, tidsutløp og oppsigelse. |
+GilwdAQ4Un3e3qrVsEIEkQ | `tests/bare_ext_sim.rs`  | Områdehooksimulering: volumopptelling, montering, delt side, prosess, konsoll og signaler. |
+BXoO_HU2cZBOVow1rNM8zA # Bruk og grensesnitt
+7V9ZGA6eGZXSmm3PwZq0pQ Platenivåkoden implementerer først hooken, og overleverer deretter driveren til løkkjøretråden:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+LbMPN82I6y3pn51LSxgAIQ use core::hint::spin_loop;
+-pS2wN9dylXiMDYrleRwTw use hio_bare::{BareDoneItem, BareDriver, BarePlatHook, BareSubmitItem};
+boi4m5UksSZEUvMxpMOwoA use hio_trait::{CoreId, DriverCfg, IoDriver};
+huv1n81ExANjLPVh2sBRqQ // Platenivåhook-skelett: hver metode leser eller driver tilsvarende maskinvare.
+mtevZ0iuKUbaBtMpaqBCOQ struct BoardHook;
+P7zFKGTDMPVkALTJq8qwSA impl BarePlatHook for BoardHook {
+p2LhLkSJZFiYCRmcvgqT3w fn now_ns(&self) -> u64 {
+zqMLBrbHheF5dGpVDGLk4g 0 // Les platenivåtimer
+2Hc50PGhl-LLD49LJzkK6w fn short_wait_sevl_wfe(&self) {
+xAelz9PHcZRNUqDxeuC81w spin_loop() // sevl; wfe
+uwDEKMpf8CQSBQVe9h8bkA fn short_wake_sev(&self) {
+2NYEvDy4lkDirX8zajso9w // Utløse sev
+4a3RWpMOuD8WyStYmqIQwQ fn long_sleep_wfi(&self, _core: CoreId, _until_ns: Option<u64>) {
+PHW1UAjz09q_mKqZTGdN_A spin_loop() // Valider våknepoke på nytt, deretter wfi eller hlt
+udYVLa9SvyXiwp2BOIDl7w fn ipi_wake(&self, _core: CoreId) {
+dBiU0oWmH8RY548feJV7RA // Utløse intercore-interrupsjon
+68VAbMwXC6dPiI2toQrs4w fn reap_blk_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+obLP1_OAejKyJgJHzQYBAw 0 // Flytt ventende blokkfullføringer til out_li
+1w0M7jrSs8WPOEd2t4Dzhg fn reap_net_done_li(&self, _out_li: &mut [BareDoneItem]) -> usize {
+p1zrU8RS_RYa0PSRn2Ld5A 0 // Flytt ventende nettverksfullføringer til out_li
+WrPZtpAPm-QTkO0O-M4mvA fn start() -> hio_trait::IoResult<()> {
+fY3v2LrBFHA1o37GRaIItw let (driver, _wake) = BareDriver::new_on(&DriverCfg::new(), BoardHook, CoreId(0))?;
+-4iS4bdyHNC4bBLRRB3OyA let mut item_li = [BareSubmitItem::EMPTY; 32];
+qOTVM6QxlbeKOhvQ2ucNfA // Løkkjøretråden svisker først midlertidige deskriptorer, programmerer enheten med dem, og venter deretter på fullføring eller intercore-våkning.
+VYX1nT64nH7l0uqCAHjTaA let _ = driver.flush_submit()?;
+vimgFbUt_lhBXU8WoRKznA let n = driver.drain_blk_submit_li(&mut item_li);
+OjAPYeckwNxnoI530NmjfA if n > 0 {
+HXgi_APTXdVXpM-oXZ73oA // Programmer blokkinnretningen med item_li[..n].
+5322YVSz0kjhA0GtPj2Fiw let _ = driver.submit_wait(Some(core::time::Duration::ZERO))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+Dzkg1AIe1WkbyzIv3jW5dQ `BareDriver::with_shared_hook` aksepterer `Arc<dyn BarePlatHook>`; platenivåkoden kan beholde et håndtak til den samme hooken for interrupte-injeksjon, mens løkkjøretråden fortsetter å eie en `Rc<BareDriver>`.
+Z5Ehb9TGd_WoVbJO8uAQfw # Driver
+4WZKZe2AVXbCXutwxUgNDQ `new` / `new_on`: oppretter driver og våkningshåndtak iht. `DriverCfg`; logisk prosessor er null som standard.
+3NTmLYshIYyybty03MoFSg `with_shared_hook`: oppretter driveren med en delt hook, slik at platenivåsiden kan beholde en interrupteinngang.
+BVCmjDC1gX7cUm6-YTGZ5w `now_ns`: leser platenivåens monotone klokketimer, tilfredsstiller samtidig `Clock`.
+x3c6xlCgb5ZR_MzhXbbr6A `flush_submit`: flytter midlertidige deskriptorer til den tilgjengelige innsendingskøen; når `submit_all` er falsk flyttes maksimalt 32 per gang.
+ypqVzyvF8hJARGp1A_ZPeQ `drain_blk_submit_li` / `drain_net_submit_li`: henter ut deskriptorer per enhetklasse, returnerer antall skrevne poster.
+ARR1oPL7uWTHBKXrZ-TpPQ `submit_wait`: sender først, tømmer deretter begge fullføringsringer; ved ingen fullføringer går det i kort venting eller `wfi` iht. tidsutløp; ved vekking fra intercore-interrupsjon returneres null.
+6yGUT8wO5uGPclsPDcVTCQ `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: antall slots underveis, utdaterte fullføringer, foreldreløse frigitt av fullføring etter kansellering, mellomlagrede beskrivelser og beskrivelser som venter på henting.
+RzLzenEdNv9JWVcEZHqUSA `local_wake`: returnerer en `BareWake` som peker på denne løkkjøringen.
+jpvTsxXM2PKyaN7RB1IEBA `BareQueue` skiller mellom innsendingskøer for blokkenheter og nettverk; `slot_leak_cnt` rapporterer slots som ennå ikke er returnert når driveren destrueres, for at brettnivåtester kan kontrollere lekkasjer.
+wNsHLKGKyZ5dCXJkGbBiGw # Plattform og topologi
+mTwWJogkLnk3crpTbkbjDQ `BarePlatform<H>` implementerer `Platform`: `probe_topo` returnerer en enkjernet `BareTopo`, `new_driver` konstruerer hooken med `H::default()`; plater som trenger kjørstidsparametere bruker `BareDriver::new_on` direkte.
+0EyQpyBCR0SD_TZe0l30KA `BareTopo::new` (og `Default`) konstruerer en enkjerners homogen ytelsestopologi, `with_cpu_li` godtar prosessortabellen som følger med brettet; `pin_current` registrerer gjeldende kjerne, `pin_verify` verifiserer registreringen.
+AGZgKD5sMK4fBDEz58wn0A `BareWake` implementerer `RemoteWake`: `wake` inkrementerer våknepooken og utløser en intercore-interrupsjon; `wake_from_core` bruker i stedet `sev` når kildekjernen er eierkjernen.
+I6kzrIZ-z5Lw2U7qQ0OlXQ # Filsystem
+74WsNYsxuR91sp3xM8JAPg Med `fs` aktivert implementeres `FsDriver`; håndtakstypen er `BareFile`, og `Cap::direct_io` er sann.
+m-2dlPVqzlo80ieGKleOXA Åpne, lese, skrive, synkronisere, endre lengde, forallokere, tilgangsråd og lukke går alle gjennom blokkinnsendingskøen; buffere og stier beholdes av oppgaven til fullføring.
+tZsPpE9yjdTwqxTgZ0jhnQ `file_stat` og `fs_stat` kopierer den skrevne `FileStat` fra enheten ut av slotresultatbufferen; resultatbufferen er fast 128 byte.
+jezlaHWsE4uvrdb5O10Hcw `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename` og `fs_sync_dir` fyller kun tilbake status.
+YLnQ7UQ21lZAad-ldBJggg `fs_read_dir` returnerer `Unsupported`: katalogposter har variabelt lange filnavn som fastlangde deskriptor-ABI ikke kan uttrykke; platen må ha eget postformat.
+MHmdBwYtnhyJszh8rL5Nbw # Nettverk
+oHEV7-1liEuRhwh0yPSHJw Med `net` aktivert implementeres `NetDriver`.
+cl1UHNHCDCADaiiMSJkExg `sock_open` fordeler sokkelnumre og leverer kontrollerende deskriptorer til nettverksinnsendingskøen; alternativbiter finnes i `op`-modulen. `sock_adopt` konverterer et ubundet håndtak til en løkkeeiet `BareSock`.
+J5IVOalocWk4slj37L1aDQ `buf_pool_new` returnerer en `BareBufPool`, registrerer antall blokker og antall byte per blokk; null antall blokker eller null byte per blokk avvises. `ManagedBuf` er `Vec<u8>`.
+voLLykVWalaZQd4kEzobrg `sock_close` går gjennom nettverksfullføringsringen; håndtaket leveres tilbake etter fullføring.
+EC8_o2rnI3cvD--KSTIh2Q # Overvåking
+yL1oTWnFulM4gtPPxgaTmg Med `watch` aktivert implementeres `WatchDriver`.
+-mY2ffsFrF3PTX8Fgmss0A `dir_watch_open` lagrer sti og filterbiter, avviser tomt filter; når platen henter katalogendringer i løkkjøretråden kalles `inject_dir_event`, driveren lårer hendelsen og vekker den tilsvarende oppgaven.
+AHlGxkxUr38CaIErn-dcpQ Ved destruksjon av overvåkingshåndtaket ryddes egne hendelser og ventere; selv uten eksplisitt `dir_watch_close` blir ingenting stående.
+zSkIjEck9mbu6bg5rkbSAQ `dir_watch_next` henter alle hendelser for denne overvåkingen i én gang; ved oppsigelse av oppgaven ryddes kun ventere, hendelser forblir ikke.
+cVR9JWcM0Ia9DVNmAHYgPQ `dir_watch_close` er idempotent; hendelser etter stenging forkastes, og påfølgende venting returnerer `Closed`.
+v1-8oYSOZ3TIOj7nTndieA `proc_wait_exit` og `raw_fd_wait` går via nettverksfullføringsringen og dekoder henholdsvis avslutningsstatus og klart-flagg; det rå beskrivelseslyttehåndtaket er `BareRawHandle`. Hvis `proc` også er aktivert og en krok er montert, spør `proc_wait_exit` først `BareProcHook::wait_exit`, og faller tilbake til fullføringsringen når kroken returnerer `Unsupported`.
+bw9Zxj3DWiNdqDBWfUi0tw # Områdehooker
+I-5IWLosfLvHsYyrVJgKyw Domenekroker lagres alle som `&'static dyn` i driveren og monteres med `set_*_hook`. Kroker som ikke er montert, gjør at tilsvarende kall returnerer `Unsupported`, og `IoDriver::cap()` fjerner den tilsvarende biten; `CAP`-konstanten gjenspeiler fortsatt kompileringstidsfunksjonene. `BareNullHook` er en helt tom implementasjon av plattformkrokene, beregnet for tester og brettnivåoppstart som ennå ikke er koblet til maskinvare.
+BqEjxGEGDFIhHgCQYaSgsA `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` og `volume_info` underbygger `FsBulkDirDriver`; `mount_list` leverer en startsnapshot for monteringsovervåking. Katalogposter produseres direkte av platenivåets skrivebeskyttede volumlag, ikke via blokkdeskriptorer.
+tHoJhNWSQr8XTI0AeUlMyw `MountWatchDriver` (`watch`): `mount_watch_open` frøer snapshot ved første åpning via hooken; platen rapporterer hot-swap med `inject_mount_event`, driveren oppdaterer snapshot og vekker ventende oppgaver. Akkumulerer over 8 hendelser for en enkelt overvåking, folderes de til én `Overflow`, og kalleren bør gjenlese `mount_list`. Håndtaket bærer en eieridentifikator; overleveres det til en annen driver returneres `InvalidInput`.
+QnkihoLcCBSZbJPoeqFvzg `BareShmHook` (`shm`): `shm_alloc` returnerer direkteavbildet baseadresse og fysisk håndtak fra et reservert fysisk sidepool; driveren verifiserer justering og lengde, og `BareShmRegion` returnerer kvoten via `shm_free` ved destruksjon. Standardjustering er 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` støtter opptil 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` overtar en allerede overført region via `shm_adopt`, og returnerer som standard `Unsupported`.
+An8co-quEbhJ2S6tasQstw `BareProcHook` (`proc`): `spawn` returnerer pid og standardstrømspipehåndtak, `signal` leverer en `ProcSignal`, og `wait_exit` rapporterer en `ProcExitStatus`; `proc_wait_status` eksponerer avslutningsstatusforespørsel.
+qFlhZ2vhc4DU4mpB-PNT7Q `BareConsoleHook` (`tty`): `info` returnerer `TtyInfo`, `set_raw` returnerer raw-tilstanden før byttet; `BareRawGuard` gjenoppretter denne tilstanden nøyaktig ved destruksjon og kan trygt nestes. Brettet bruker `inject_tty_event` til å rapportere tastetrykk, avbrytelsestast eller endring i vindusstørrelse, og `tty_next_event` vekker ventende oppgaver; maksimum for en enkelt hendelse er `BARE_TTY_EVENT_MAX`, og hendelsestypen er `BareTtyEvent` / `BareTtyEventKind`.
+5OadYHqkZ6DeqFous7JIVw `BareSignalHook` (`signal`): interruptebehandleren setter kun biter i en atomar bitmask; `take_pending` tømmes på løkkjernen. Driveren lårer hver signaltype til overvåkingen som ba om den og vekker oppgaven; dupliserende signaler samles. `inject_signal`/`inject_signal_set` gjør det mulig for løkkjøretråden å levere direkte. Overvåkingshåndtak validerer eierskap likeledes; eksterne håndtak returnerer `InvalidInput`.
+k95NmZTwnFo0Bv6Krn6MCw # Deskriptor-ABI
+Q75UGTGwa5x3eouh1hZAPw `BareSubmitItem` er en `#[repr(C)]`-deskriptor med 12 felter (inkludert eksplisitt `_pad`-utfyllingsfelt); `slot_key` null betyr kun kontroll, ingen fullføringsinnsamling. `op`-modulen gir stabile operasjonskoder:
+qWFJ4bTk95fEcUcQWNOSYw Filoperasjoner 1 til 16, nettverksoperasjoner 32 og 33, overvåkingsoperasjoner 48 og 49.
+Q18g-E86HXp5w4Yug99r0g `flag` bærer åpningsalternativer, synkroniseringsnivå, tilgangsråd eller klarretning; `handle` er fil-, sokkel-, overvåkings- eller prosesshåndtak; `off` og `arg0`, `arg1` bærer forskyvning og tilleggs-skalare; `addr` og `len` beskriver inndata, `out_addr` og `out_len` beskriver fastlangde utdata.
+aKLvckDqWrCoE9JFq2yHRQ `BareDoneItem` er en `#[repr(C)]` 16-byte post: `slot_key` peker tilbake til sloten, `res` er antall byte, håndtak eller negativ status, og `flag` er klar- eller avslutningsflagg. Negativ status kartlegges til `IoError` med bevart råkode.

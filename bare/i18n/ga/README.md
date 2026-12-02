@@ -9,11 +9,26 @@ Ní bhraitheann na dtiocair ach ar `core` agus `alloc`, agus is féidir iad a ch
 - Dhá fháinne seachadta agus dhá fháinne críochnaithe: cuirtear iarratais ghléas bloc agus líonra i gciúine ar leith; glacann cód leibhéil an phlaigh léirmhínitheoirí de réir chiuine, agus áirítear críochnuithe ar thaobh an strainn de réir eochra an tslata.
 - Táscair an tslata de réir iarratas: ní ghlacann an t-iascaíon slata ag tosú; méadaíonn an cumas de réir leathana ag an chéad scríobh suas go dtí uasteorainn `sq_cap`, agus fanann seoltaí na mslataí seasta tríd an ngnáthshreabhadh saolré an léirmhínitheora.
 - Cosaint in aghaidh athúsáide: méadaítear an gheinealach nuair a scaoiltear slat; déanann críochnú máthar tar éis cealaigh an tascáin cailliúnt mar chríochnú sean de bharr mí-chomhoibre sa gheinealach, agus ní bhuaileann sé slat athúsáidte.
-- Tógáil gan cailliúnt: roimh cadhadh, seiceáiltear ginealach tógála agus toirimh críochnaithe sa réimse criticiúil chéanna; úsáidtear `sevl`/`wfe` don fheamh gaird, agus `wfi` in aghaidh straining idir-núicléis don fheamh fada.
+- Dúiseacht gan chaillteanas: déantar cód na dúiseachta agus an comhaireamh críochnaithe a chomhbhrú isteach in aon `AtomicU64` amháin, agus déantar an fógra a éileamh agus an ghlúin a chur chun cinn le haon CAS amháin; déantar bailíochtú sa chriticiúil chéanna roimh chodladh, úsáidtear `sevl`/`wfe` le haghaidh feithimh ghearr, agus `wfi` mar aon le hidirbhriseadh idir-lárnach le haghaidh feithimh fhada.
 - Tréithe ingearacha: tá `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` ar leith acu féin; tá siad uile dúnta de bhun, agus is féidir iad a chomhdhathú go saor i gcompíláil ar `aarch64-unknown-none` agus `x86_64-unknown-none`。
 - Deighlúin earnála in sábháil: a nascann `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` tríd `BareDriver::set_*_hook`; nuair a bhíonn deighliún in easnamh, fhilleann an gcumas comhréireach `Unsupported`, agus dhíchumasóidh `cap()` an gcumas sin freisin.
 - Seiceáil óstánna na gcuí: iompraíonn cuí fiach greamhais agus fiach comharthaí aithintí ósta; nuair a chuirtear iad le tiocaire eile, filleann `InvalidInput`, gan oibríochtaí mí-chuí ar shlatanna gan baint.
 - Gan spleochoireacht ar an leabharlann chaighdeánach: comhlíonadh lámhdhéanta `Display` do earráidí istigh sa tiomóir agus a aistrítear go `hio_trait::IoError`, a gcoinnítear cód stáid bhunaidh an ghléisi; gléasanna réimse a fheiceann `IoResult` go díreach, agus ní nochtar an eangáil earráid inteach ar an n-ábhair oscailte.
+
+## Geataí Gné
+
+| Ainm Gné   | Cumasaithe leo   | Cumais Nua                                                                 |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Folamh réamhshocraithe   | Aon cheann   | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` agus `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Aon cheann   | `ShmDriver`, `BareShmRegion`, `BareShmHook` agus tairisigh ailínithe                    |
+| `proc`   | Aon cheann   | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+Ní thugtar isteach `hio_slab` ach amháin i slisní a bhfuil tábla sliotán in-athshlánaithe de dhíth orthu; is trí chrúcaí fearainn amháin a dhéantar `shm` agus `proc` a láimhseáil go hiomlán, agus ní tharraingítear an spleáchas sin isteach.
 
 ## Eagrú comhaid
 
@@ -21,7 +36,7 @@ Ní bhraitheann na dtiocair ach ar `core` agus `alloc`, agus is féidir iad a ch
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Eangair mheidhe agus eangair oscailte.                               |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` agus `BareNullHook` in-aistriúil.     |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` agus an tábla slata. |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, scuaineanna tuairisceoirí agus tábla sliotán a fhásann de réir mar is gá. |
 | `src/future.rs`          | Tascanna oibríochta atá ag feitheamh ar chríochnú: stád, toradh fada shéanta, buafán luidhe agus buafán scríobh. |
 | `src/error.rs`           | Ceannt earráide inmheánacha agus dhíchódú stád críochnaithe.        |
 | `src/event_queue.rs`     | Cíuine imeachtaí atá in úsáid choiteann ag greamháis, eangair agus consol. |
@@ -106,13 +121,14 @@ Glacann `BareDriver::with_shared_hook` le `Arc<dyn BarePlatHook>`; is féidir le
 - `flush_submit`: iolraíonn léirmhínitheoirí staidseacha go dtí an gcíuine seachadta atá in-ionnasc; nuair atá `submit_all` bróga, iolraítear 32 ag an bhfilleadh ar a mhéad.
 - `drain_blk_submit_li` / `drain_net_submit_li`: glacann léirmhínitheoirí de réir aicme an ghléis, filleann líon na n-einrithe.
 - `submit_wait`: seoladh ar dtúis, ansin dréan faoinn dhá fháinne críochnaithe; nuair nach bhfuil críochnú ann, téann isteach i mfeamh gaird nó `wfi` de réir ama-imeartha; má thóghtar le straining idir-núicléis, filleann nialas.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: toirimh slata in-ghluaiseacht, críochnuithe sean, críochnuithe bailgthe, léirmhínitheoirí staidseacha agus léirmhínitheoirí le glacadh.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: comhaireamh na sliotán ar siúl, na gcríochnuithe sean, na ndílleachtaí a scaoiltear le críochnú tar éis cealaithe, na dtuairisceoirí stáitse agus na dtuairisceoirí atá le tógáil.
 - `local_wake`: filleann `BareWake` a léann an tsnáithe imlithe láimh.
+- Déanann `BareQueue` idirdhealú idir scuaineanna aighneachta gléas bloc agus líonra; tuairiscíonn `slot_leak_cnt` na sliotáin nár tugadh ar ais fós nuair a scriostar an tiománaí, le haghaidh tástála bordleibhéil chun sceitheadh a fhíorú.
 
 ### Platóf agus toipeolaí
 
 - Tuarmscaoil `BarePlatform<H>` `Platform`: filleann `probe_topo` `BareTopo` aon-núicléise, cruthaíonn `new_driver` an t-iascaíon le `H::default()`; úsáideann plaigh a dteastaíonn paraiméadtaí rithamaith `BareDriver::new_on` go díreach.
-- Cruthaíonn `BareTopo::with_core_cnt` núicléis fheabhsa comh-eangála; glacann `with_cpu_li` le tábla próiseálacha a thugann an phlaigh féin; taifeachann `pin_current` an núicléas reatha, dhearbhú `pin_verify` an taifeach.
+- Cruthaíonn `BareTopo::new` (agus `Default`) toipeolaíocht feidhmíochta aonlárnach homaigineach; glacann `with_cpu_li` le tábla próiseálaithe an bhoird féin; taifeadann `pin_current` an lárnach reatha, agus fíoraíonn `pin_verify` an taifead.
 - Tuarmscaoil `BareWake` `RemoteWake`: méadaíonn `wake` ginealach tógála agus spreagann straining idir-núicléis; nuair is é an núicléas foinse an núicléas ósta féin, úsáideann `wake_from_core` `sev`.
 
 ### Córas comhaid
@@ -140,17 +156,17 @@ Nuair a chnithe `watch`, tuarmscaoiltear `WatchDriver`.
 - Nuair a scriostar cuí an fhíocha, glustar a himeachtaí féin agus a dtaisceoirí; fiú mura ndúnann `dir_watch_close` go soiléir, ní fhanann imeacht ar bith.
 - Glacann `dir_watch_next` gach imeacht den fhíoch sin i bhfilleadh amháin; nuair a chealaítear an t-iascaíon, glustar na taisceoirí amháin, ní fhanann imeacht ar bith.
 - Is idimh-eangáil í `dir_watch_close`; dítear imeachtaí tar éis dúnadh, agus filleann `Closed` ar fheitheamh ina dhiaidh.
-- Téann `proc_wait_exit` agus `raw_fd_wait` faoi fháinne críochnaithe líonra, dhíchódú stád scarthaithe agus brat réidhtheartha ar leith; mura bhfuil `proc` cnite ar an am céanna agus iascaíon curtha i bhfeidhm, iarrann `proc_wait_exit` ar `BareProcHook::wait_exit` ar dtúis, agus má fhilleann an t-iascaíon `Unsupported`, filltear ar an bhfáinne críochnaithe.
+- Téann `proc_wait_exit` agus `raw_fd_wait` trí fháinne críochnaithe an líonra, agus díchódaíonn siad an stádas scoir agus an bhratach ullaimh faoi seach; is é `BareRawHandle` an láimhseáil éisteachta do thuairisceoirí amh. Má tá `proc` cumasaithe agus crúca suite ag an am céanna, fiafraíonn `proc_wait_exit` de `BareProcHook::wait_exit` ar dtús, agus nuair a thugann an crúca `Unsupported` ar ais, filltear ar fháinne na gcríochnuithe.
 
 ### Iascaíonna réimse
 
-Stóráltar gach deighliún earnála san tiomnóir i bhfoirm `&'static dyn`, agus a nascann iad tríd `set_*_hook`. Nuair nach bhfuil deighliún nascadh, filleann an glao comhréireach `Unsupported`; glanfaidh `IoDriver::cap()` an bith chomhréireach; léiríonn tairisigh `CAP` na cáipéil tráth comhlánacháin fós.
+Stóráiltear crúcaí fearainn go léir i bhfoirm `&'static dyn` laistigh den tiománaí, agus suiteáiltear iad le `set_*_hook`. I gcás crúca nár suiteáladh, filleann an glao comhfhreagrach `Unsupported`, agus glanann `IoDriver::cap()` an ghiotán chomhfhreagrach; léiríonn an tairiseach `CAP` na gnéithe comhdhearcadh-am go fóill. Is cur i bhfeidhm iomlán folamh de chrúcaí an ardáin é `BareNullHook`, le húsáid le tástáil agus le húsáid ag tosú bordleibhéil nach bhfuil crua-earraí ceangailte acu go fóill.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): tacaíonn `read_dir_bulk` agus `volume_info` le `FsBulkDirDriver`; soláthraíonn `mount_list` snáip thosaigh don fhíoch greamhais. Cruthaíonn scath toirte in-léamh amháin leibhéil an phlaigh taifid eangair go díreach, gan dul trí léirmhínitheoir bloc.
 - `MountWatchDriver` (`watch`): ar an gcéad oscailt, síolann `mount_watch_open` an snáip leis an iascaíon; úsáideann an phlaigh `inject_mount_event` chun taisce teo a thuarmscaoileáil, nuashonraíonn an t-iascaíon an snáip agus tógann an t-iascaíon aonair. Má sháraíonn cruinne aon fhíoch 8 imeachta, láimhsiúintear mar aon `Overflow`, ba cheart don ghlaoch `mount_list` a athléamh. Iompraíonn an cuí aithintí ósta; nuair a chuirtear le tiocaire eile, filltear `InvalidInput`.
-- `BareShmHook` (`shm`): fillonn `shm_alloc` bonnlíonra léaráidh dhíreacha ó linn leathanaí fisealta caomhnaithe agus cuí fisealta; seiceáiltear alíniú agus fad leis an iascaíon, agus nuair a scriostar `BareShmRegion`, aisghabhann `shm_free` an chota. Is 4 KiB é an t-alíniú de bhun; tacaíonn `shm_create_aligned` go dtí 16 KiB; glacann `shm_from_raw` le réigiún aistrithe trí `shm_adopt`, agus filleann `Unsupported` ar bhonn.
+- `BareShmHook` (`shm`): filleann `shm_alloc` bunseol mapála dírí agus láimhseáil fhisiceach ó chomhthiomsú leathanach fisiceach in áirithe; fíoraíonn an tiománaí an t-ailíniú agus an fad, agus tugtar an chuóta ar ais trí `shm_free` nuair a scriostar `BareShmRegion`. Is é 4 KiB an t-ailíniú réamhshocraithe (`BARE_SHM_ALIGN`), tacaíonn `shm_create_aligned` suas le 16 KiB (`BARE_SHM_ALIGN_MAX`); glacann `shm_from_raw` seilbh ar réigiún atá aistrithe cheana trí `shm_adopt`, agus filleann sé `Unsupported` de réir réamhshocraithe.
 - `BareProcHook` (`proc`): fillonn `spawn` pid agus cuí píopaí sreábh chaighdeánacha, seolann `signal` `ProcSignal`, tuairiscíonn `wait_exit` `ProcExitStatus`; nochtann `proc_wait_status` ag fiosrú stád scarthaithe.
-- `BareConsoleHook` (`tty`): fillonn `info` `TtyInfo`, fillonn `set_raw` an staid amhach roimh athruithe; nuair a scriostar `BareRawGuard`, aisghabhann an staid sin go beacht, is féidir é a nisteáil go sábháilte. Úsáideann an phlaigh `inject_tty_event` chun boscaí, bosca stop nó athrú méid an uinbhín a thuarmscaoileáil, agus tógann `tty_next_event` an t-iascaíon aonair.
+- `BareConsoleHook` (`tty`): filleann `info` `TtyInfo`, agus filleann `set_raw` an staid amh a bhí ann roimh an athrú; athshocraíonn `BareRawGuard` an staid sin go beacht nuair a scriostar é, agus is féidir é a neadú go sábháilte. Úsáideann an bord `inject_tty_event` chun brú ar eochair, eochair shosaithe nó athrú ar mhéid an fhuinneoig a thuairisciú, agus dúisíonn `tty_next_event` tascanna atá ag feitheamh; is é `BARE_TTY_EVENT_MAX` an uasteorainn d'aon teagmhas amháin, agus is iad `BareTtyEvent` / `BareTtyEventKind` na cineálacha teagmhais.
 - `BareSignalHook` (`signal`): ní dhéanann an cláraitheoir strainn ach suíomhanna adamhaigh a chur ar an léarscáil bhita; dréanann `take_pending` ar an núicléas imlithe; lúibíonn an t-iascaíon gach comhartha ar an bhfíoch a d'éileoidh é agus tógann an t-iascaíon, agus comhcheanglaítear comharthaí athfheistithe. Soláthraíonn `inject_signal`/`inject_signal_set` don tsnáithe imlithe seoladh díreach. Seiceáiltear óstánna ar chuí an fhíocha freisin; filleann cuí seachtrach `InvalidInput`.
 
 ## An ABI an léirmhínitheora

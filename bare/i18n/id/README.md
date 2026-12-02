@@ -9,11 +9,26 @@ Driver hanya bergantung pada `core` dan `alloc`, dapat dikompilasi langsung di `
 - Dua ring penyerahan dan dua ring penyelesaian: permintaan perangkat blok dan jaringan diantre secara terpisah, kode level-papan mengambil deskriptor sesuai antrean, sisi interupsi mengisi kembali penyelesaian sesuai kunci slot.
 - Tabel slot yang tumbuh sesuai kebutuhan: saat driver dimulai, slot tidak dilokasikan sebelumnya, kapasitas tumbuh per halaman berdasarkan penulisan pertama hingga batas `sq_cap`, alamat slot tetap stabil sepanjang siklus hidup deskriptor.
 - Pencegahan penggunaan ulang dengan nomor urut: saat slot dibebaskan, nomor urut diperbarui; penyelesaian terlambat setelah pembatalan tugas dihitung sebagai penyelesaian usang karena nomor urut tidak cocok, sehingga tidak akan mengenai slot yang digunakan ulang.
-- Wake-up tanpa kehilangan: sebelum tidur, validasi nomor urut wake-up dan penghitung penyelesaian dilakukan dalam satu area kritis yang sama; tunggu pendek menggunakan `sevl`/`wfe`, tunggu panjang menggunakan `wfi` ditambah inter-core interrupt.
+- Wakeup tanpa kehilangan: kode wakeup dan penghitung penyelesaian dipadatkan ke dalam satu `AtomicU64`, dengan satu CAS untuk mengklaim notifikasi dan memajukan generasi; sebelum tidur, verifikasi dilakukan di bagian kritis yang sama; penantian singkat memakai `sevl`/`wfe`, penantian panjang memakai `wfi` ditambah interupsi antarprosesor.
 - Fitur ortogonal: `fs`, `net`, `watch`, `shm`, `proc`, `tty`, `signal` masing-masing independen; secara default semuanya nonaktif, dapat dikombinasikan bebas untuk kompilasi ke `aarch64-unknown-none` dan `x86_64-unknown-none`.
 - Hook domain yang dapat dicabut: `BareBlkVolumeHook`, `BareShmHook`, `BareProcHook`, `BareConsoleHook`, `BareSignalHook` dipasang melalui `BareDriver::set_*_hook`; jika hook tidak ada, kemampuan terkait akan mengembalikan `Unsupported`, dan `cap()` juga akan menonaktifkan kemampuan tersebut.
 - Validasi kepemilikan handle: handle mount watch dan signal watch membawa identifikasi pemilik, jika diberikan ke driver lain akan mengembalikan `InvalidInput`, tidak akan mengoperasikan slot yang tidak relevan secara keliru.
 - Tanpa dependensi pustaka standar: error internal driver mengimplementasikan `Display` secara manual dan dikonversi ke `hio_trait::IoError`, mempertahankan kode status asli perangkat; hook domain langsung mengembalikan `IoResult`, antarmuka publik tidak mengekspos enum error internal.
+
+## Gerbang fitur
+
+| Nama fitur   | Ikut mengaktifkan     | Kemampuan tambahan                                                       |
+| -------- | ------------ | ------------------------------------------------------------------------ |
+| Default kosong   | Tidak ada           | `BareDriver`, `BarePlatform`, `BareQueue`, `BareSubmitItem`, `BareDoneItem`, `BarePlatHook`, `BareNullHook`, `BareTopo`, `BareWake`, `slot_leak_cnt` |
+| `net`    | `hio_slab`   | `NetDriver`, `BareSock`, `BareUnboundSock`, `BareBufPool`                  |
+| `fs`     | `hio_slab`   | `FsDriver`, `BareFile`, `FsBulkDirDriver` dan `BareBlkVolumeHook`          |
+| `watch`  | `hio_slab`   | `WatchDriver`, `MountWatchDriver`, `BareDirWatch`, `BareMountWatch`, `BareRawHandle` |
+| `shm`    | Tidak ada           | `ShmDriver`, `BareShmRegion`, `BareShmHook` dan konstanta perataan                    |
+| `proc`   | Tidak ada           | `ProcSpawnDriver`, `BareProcHook`                                         |
+| `tty`    | `hio_slab`   | `TtyDriver`, `BareRawGuard`, `BareTtyEvent`                               |
+| `signal` | `hio_slab`   | `SignalDriver`, `BareSignal`, `BareSignalHook`                            |
+
+`hio_slab` hanya dimasukkan pada bagian yang membutuhkan tabel slot yang dapat didaur ulang; `shm` dan `proc` sepenuhnya ditangani oleh hook domain, tanpa menarik dependensi tersebut.
 
 ## Tata Letak File
 
@@ -21,7 +36,7 @@ Driver hanya bergantung pada `core` dan `alloc`, dapat dikompilasi langsung di `
 | ------------------------ | -------------------------------------------------------------------- |
 | `src/lib.rs`             | Ekspor modul dan antarmuka publik.                                                 |
 | `src/hook.rs`            | `BarePlatHook`, `BareDoneItem` dan `BareNullHook` yang portabel.           |
-| `src/driver.rs`          | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake` dan tabel slot.        |
+| `src/driver/`            | `BareDriver`, `BarePlatform`, `BareTopo`, `BareWake`, antrean deskriptor dan tabel slot yang tumbuh sesuai kebutuhan. |
 | `src/future.rs`          | Tugas operasi tunggu penyelesaian: status, hasil panjang tetap, buffer baca dan buffer tulis.                 |
 | `src/error.rs`           | Klasifikasi error internal dan decoding status penyelesaian.                                         |
 | `src/event_queue.rs`     | Antrean event yang dibagikan untuk mount, direktori, dan konsol.                                   |
@@ -106,13 +121,14 @@ fn start() -> hio_trait::IoResult<()> {
 - `flush_submit`: memindahkan deskriptor sementara ke antrean penyerahan yang dapat diambil; saat `submit_all` false, maksimal 32 entri per kali.
 - `drain_blk_submit_li` / `drain_net_submit_li`: mengambil deskriptor berdasarkan kategori perangkat, mengembalikan jumlah entri yang ditulis.
 - `submit_wait`: pertama menyerahkan, lalu menguras dua ring penyelesaian; jika tidak ada penyelesaian, masuk ke tunggu pendek atau `wfi` sesuai timeout, jika diwake-up oleh inter-core interrupt maka mengembalikan nol.
-- `live_slot_cnt` / `stale_cnt` / `reaped_cnt` / `stage_cnt` / `submit_cnt`: penghitung slot in-flight, penyelesaian usang, penyelesaian sudah dipanen, deskriptor sementara dan deskriptor yang menunggu diambil.
+- `live_slot_cnt` / `stale_cnt` / `orphan_cnt` / `stage_cnt` / `submit_cnt`: hitungan slot in-flight, completion basi, orphan yang dilepaskan oleh completion setelah pembatalan, deskriptor staging, dan deskriptor yang menunggu pengambilan.
 - `local_wake`: mengembalikan `BareWake` yang mengarah ke loop ini.
+- `BareQueue` membedakan antrean submit perangkat blok dan jaringan; `slot_leak_cnt` melaporkan slot yang belum dikembalikan saat destruksi driver, untuk pemeriksaan kebocoran oleh pengujian tingkat board.
 
 ### Platform dan Topologi
 
 - `BarePlatform<H>` mengimplementasikan `Platform`: `probe_topo` mengembalikan `BareTopo` single-core, `new_driver` membuat hook menggunakan `H::default()`; papan yang membutuhkan parameter runtime secara langsung menggunakan `BareDriver::new_on`.
-- `BareTopo::with_core_cnt` membuat core homogen yang seragam, `with_cpu_li` menerima tabel prosesor bawaan papan; `pin_current` mencatat core saat ini, `pin_verify` memvalidasi catatan tersebut.
+- `BareTopo::new` (dan `Default`) membangun topologi kinerja homogen satu inti, `with_cpu_li` menerima tabel prosesor bawaan board; `pin_current` mencatat core saat ini, `pin_verify` memverifikasi catatan.
 - `BareWake` mengimplementasikan `RemoteWake`: `wake` memperbarui nomor urut wake-up dan memicu inter-core interrupt, `wake_from_core` menggunakan `sev` jika core sumber sama dengan core pemilik.
 
 ### Sistem Berkas
@@ -140,17 +156,17 @@ Setelah `watch` diaktifkan, mengimplementasikan `WatchDriver`.
 - Saat handle watch dihancurkan, event dan waiter miliknya dihapus, tidak akan tersisa meskipun tidak ada `dir_watch_close` eksplisit.
 - `dir_watch_next` mengambil seluruh event untuk watch tersebut sekali; saat tugas dibatalkan, hanya waiter yang dihapus, event tidak tersisa.
 - `dir_watch_close` idempoten, event setelah ditutup dibuang, tunggu berikutnya mengembalikan `Closed`.
-- `proc_wait_exit` dan `raw_fd_wait` melalui ring penyelesaian jaringan, masing-masing decoding status exit dan flag siap; jika `proc` diaktifkan sekaligus hook terpasang, `proc_wait_exit` terlebih dahulu menanyakan `BareProcHook::wait_exit`, jika hook mengembalikan `Unsupported` maka fallback ke ring penyelesaian.
+- `proc_wait_exit` dan `raw_fd_wait` menggunakan completion ring jaringan, masing-masing mendekode status keluar dan flag kesiapan; handle pemantauan deskriptor mentah adalah `BareRawHandle`. Jika `proc` juga diaktifkan dan hook dipasang, `proc_wait_exit` terlebih dahulu menanyakan `BareProcHook::wait_exit`, dan saat hook mengembalikan `Unsupported`, fallback ke completion ring.
 
 ### Hook Domain
 
-Semua hook domain disimpan di dalam driver dalam bentuk `&'static dyn` dan dipasang menggunakan `set_*_hook`. Hook yang belum dipasang akan membuat panggilan terkait mengembalikan `Unsupported`, dan `IoDriver::cap()` akan menghapus bit yang sesuai; konstanta `CAP` tetap mencerminkan fitur waktu kompilasi.
+Hook domain semuanya disimpan di dalam driver dalam bentuk `&'static dyn`, dipasang dengan `set_*_hook`. Hook yang tidak dipasang membuat panggilan terkait mengembalikan `Unsupported`, `IoDriver::cap()` akan menghapus bit terkait; konstanta `CAP` tetap mencerminkan fitur waktu kompilasi. `BareNullHook` adalah implementasi kosong sepenuhnya untuk hook platform, digunakan untuk pengujian dan boot tingkat board yang belum terhubung ke perangkat keras.
 
 - `BareBlkVolumeHook` (`fs`/`watch`): `read_dir_bulk` dan `volume_info` mendukung `FsBulkDirDriver`; `mount_list` menyediakan snapshot awal untuk mount watch. Record direktori dihasilkan langsung oleh lapisan volume read-only level-papan, tidak melalui deskriptor blok.
 - `MountWatchDriver` (`watch`): `mount_watch_open` menggunakan hook untuk menanam snapshot saat pembukaan pertama; papan melaporkan hot-plug menggunakan `inject_mount_event`, driver memperbarui snapshot dan mengwake-up tugas yang menunggu. Jika backlog satu watch melebihi 8 entri, dirapatkan menjadi satu `Overflow`, pemanggil seharusnya membaca ulang `mount_list`. Handle membawa identifikasi pemilik, jika diberikan ke driver lain mengembalikan `InvalidInput`.
-- `BareShmHook` (`shm`): `shm_alloc` mengembalikan alamat basis pemetaan langsung dan handle fisik dari pool halaman fisik yang dicadangkan; driver memvalidasi keselarasan dan panjang, `BareShmRegion` saat dihancurkan mengembalikan kuota melalui `shm_free`. Default keselarasan 4 KiB, `shm_create_aligned` mendukung hingga 16 KiB; `shm_from_raw` mengambil alih area yang sudah ditransfer melalui `shm_adopt`, default mengembalikan `Unsupported`.
+- `BareShmHook` (`shm`): `shm_alloc` mengembalikan basis pemetaan langsung dan handle fisik dari pool halaman fisik yang dicadangkan; driver memeriksa perataan dan panjang, `BareShmRegion` mengembalikan kuota melalui `shm_free` saat destruksi. Perataan default 4 KiB (`BARE_SHM_ALIGN`), `shm_create_aligned` mendukung hingga 16 KiB (`BARE_SHM_ALIGN_MAX`); `shm_from_raw` mengambil alih area yang telah dipindahkan melalui `shm_adopt`, secara default mengembalikan `Unsupported`.
 - `BareProcHook` (`proc`): `spawn` mengembalikan pid dan handle pipeline stream standar, `signal` menyerahkan `ProcSignal`, `wait_exit` melaporkan `ProcExitStatus`; `proc_wait_status` mengekspos kueri status exit.
-- `BareConsoleHook` (`tty`): `info` mengembalikan `TtyInfo`, `set_raw` mengembalikan mode raw sebelum perubahan; `BareRawGuard` saat dihancurkan memulihkan status tersebut secara tepat, aman untuk nested. Papan melaporkan tombol, tombol abort, atau perubahan ukuran jendela menggunakan `inject_tty_event`, `tty_next_event` mengwake-up tugas yang menunggu.
+- `BareConsoleHook` (`tty`): `info` mengembalikan `TtyInfo`, `set_raw` mengembalikan keadaan mentah sebelum peralihan; `BareRawGuard` memulihkan keadaan tersebut secara tepat saat destruksi, aman untuk bersarang. Board menggunakan `inject_tty_event` untuk melaporkan penekanan tombol, tombol break, atau perubahan ukuran jendela, `tty_next_event` membangunkan tugas yang menunggu; batas per event adalah `BARE_TTY_EVENT_MAX`, jenis event adalah `BareTtyEvent` / `BareTtyEventKind`.
 - `BareSignalHook` (`signal`): program penanganan interupsi hanya mengatur bit pada bitmap atomik, `take_pending` menguras di core loop; driver menyimpan setiap sinyal ke watch yang menginginkannya dan mengwake-up tugas, sinyal berulang akan digabungkan. `inject_signal`/`inject_signal_set` untuk thread loop menyerahkan langsung. Handle watch juga memvalidasi pemilik, handle eksternal mengembalikan `InvalidInput`.
 
 ## ABI Deskriptor
