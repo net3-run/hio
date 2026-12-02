@@ -8,14 +8,24 @@
 //! hang-up event, and leaves the remaining probes armed. Unparking or closing a
 //! socket cancels its probe through `CancelIoEx` before the handle leaves.
 
-use std::{future::poll_fn, ptr, task::Poll, vec::Vec};
+use std::{
+  cell::RefCell,
+  future::poll_fn,
+  ptr,
+  rc::{Rc, Weak},
+  task::Poll,
+  vec::Vec,
+};
 
-use hio_slab::SlotKey;
+use hio_slab::{DeferQueue, SlotKey};
 use hio_trait::{IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult};
-use windows_sys::Win32::Networking::WinSock::{FIONREAD, SOCKET, WSABUF, WSARecv, ioctlsocket};
+use windows_sys::Win32::{
+  Networking::WinSock::{FIONREAD, SOCKET, WSABUF, WSARecv, ioctlsocket},
+  System::IO::CancelIoEx,
+};
 
 use crate::{
-  iocp::{CancelTarget, OvState, WinDriver},
+  iocp::{CancelTarget, DriverInner, OvState, WinDriver, orphan_slot},
   net::{KIND_RECV, WinSock, recv_flag_ptr, sock_target, submit_sock_state, wsa_last_error},
 };
 
@@ -31,6 +41,81 @@ enum ProbeState {
   Pending(SlotKey),
   /// The probe finished and the outcome waits for a caller.
   Done(IoResult<usize>),
+}
+
+/// One probe whose idle set was dropped while its loop was borrowed.
+struct DeferAbandon {
+  /// Slot the cancelled probe owns until its completion arrives.
+  key: SlotKey,
+  /// Socket handle kept alive until the cancellation is issued.
+  sock: WinSock,
+}
+
+thread_local! {
+  /// Probes whose idle set was dropped while their loop held the cell, per loop.
+  static DEFER_ABANDON: DeferQueue<Weak<RefCell<DriverInner>>, DeferAbandon> =
+    const { DeferQueue::new() };
+}
+
+/// Abandons one probe immediately, or queues it for the next loop turn.
+///
+/// The queue keeps the socket alive so the kernel still owns a valid handle
+/// when `CancelIoEx` runs; a re-entrant borrow never panics here.
+fn abandon_probe(owner: &Rc<RefCell<DriverInner>>, key: SlotKey, sock: WinSock) {
+  let Ok(mut inner) = owner.try_borrow_mut() else {
+    DEFER_ABANDON.with(|queue| {
+      queue.push(Rc::downgrade(owner), DeferAbandon { key, sock });
+    });
+    return;
+  };
+  let ov_ptr = orphan_slot(&mut inner, key, ());
+  drop(inner);
+  if let Some(ov_ptr) = ov_ptr {
+    // SAFETY: `sock` is a live Winsock handle owned by this value and the slot
+    // still owns its inline overlay until the cancellation is reported.
+    unsafe { CancelIoEx(sock.raw_handle(), ov_ptr) };
+  }
+  // The handle drops after the cancellation was issued, so the kernel never
+  // writes through a closed handle.
+  drop(sock);
+}
+
+/// Settles the probes dropped while `driver` held the cell.
+///
+/// Only entries naming this loop are taken, so a later turn of another loop
+/// keeps its own deferrals.
+pub(crate) fn drain_defer_abandon(driver: &WinDriver) {
+  let owner = driver.inner();
+  let me = Rc::downgrade(owner);
+  // `try_with` reports a slot the thread teardown already destroyed instead of
+  // panicking, which matters because a drain can run from a destructor.
+  let Ok(deferred_li) = DEFER_ABANDON.try_with(|queue| queue.take_all()) else {
+    return;
+  };
+  if deferred_li.is_empty() {
+    return;
+  }
+  let mut put_back = Vec::new();
+  for (entry_owner, entry) in deferred_li {
+    // This loop's entries are taken first, because during its own drop the
+    // strong count is already zero while the port is still open.
+    if entry_owner.ptr_eq(&me) {
+      abandon_probe(owner, entry.key, entry.sock);
+      continue;
+    }
+    if entry_owner.strong_count() > 0 {
+      put_back.push((entry_owner, entry));
+    }
+    // A loop that is gone can never harvest the cancellation, so its socket is
+    // closed here and the slot is left to the process teardown.
+  }
+  if !put_back.is_empty() {
+    DEFER_ABANDON.with(|queue| {
+      for (entry_owner, entry) in put_back {
+        queue.push(entry_owner, entry);
+      }
+    });
+  }
 }
 
 /// One parked handle, its token and its probe state.
@@ -53,8 +138,26 @@ pub struct WinIdleSock {
 
 /// Batch watch state of one loop.
 pub struct WinIdleSet {
+  /// Loop that owns every parked probe.
+  owner: Weak<RefCell<DriverInner>>,
   /// Parked handles in arrival order.
   parked: Vec<ParkedSock>,
+}
+
+impl Drop for WinIdleSet {
+  fn drop(&mut self) {
+    let Some(owner) = self.owner.upgrade() else {
+      return;
+    };
+    // A probe the kernel still owns must be orphaned before its socket closes,
+    // so the completion finds a live slot instead of leaking it at teardown.
+    // A re-entrant cell borrow defers the orphan together with the socket.
+    for parked in self.parked.drain(..) {
+      if let ProbeState::Pending(key) = parked.probe {
+        abandon_probe(&owner, key, parked.sock);
+      }
+    }
+  }
 }
 
 impl WinDriver {
@@ -70,9 +173,11 @@ impl WinDriver {
       buf: ptr::null_mut(),
     };
     let mut got = 0u32;
-    // SAFETY: the call reads one zero-length `WSABUF`, so it never dereferences
-    // the null address, `ov` is the inline overlay of the slot just allocated,
-    // and the reported flags land in that slot.
+    // SAFETY: `raw` is a live Winsock handle owned by the `WinSock` that
+    // `idle_park` validated through `sock_target` and that this set keeps until
+    // the probe ends. The call reads one zero-length `WSABUF`, so it never
+    // dereferences the null address, `ov` is the inline overlay of the slot just
+    // allocated, and the reported flags land in that slot.
     let res = unsafe {
       WSARecv(
         raw,
@@ -136,7 +241,10 @@ impl IdlePollDriver for WinDriver {
   type IdleSock = WinIdleSock;
 
   fn idle_set_new(&self) -> IoResult<Self::IdleSet> {
-    Ok(WinIdleSet { parked: Vec::new() })
+    Ok(WinIdleSet {
+      owner: Rc::downgrade(self.inner()),
+      parked: Vec::new(),
+    })
   }
 
   fn idle_park(

@@ -86,6 +86,8 @@ mod future;
 mod harvest;
 mod pump;
 mod slot;
+#[cfg(feature = "tcp")]
+pub(crate) use slot::orphan_slot;
 mod table;
 
 use future::{NopBufFuture, NopFuture};

@@ -2,6 +2,73 @@
 
 use super::*;
 
+/// Hands an abandoned operation to the completion that will release it.
+///
+/// The loop reference is passed instead of the driver so a value that only
+/// holds a weak loop handle, such as an idle batch set, can still orphan its
+/// pending slots before its sockets close.
+pub(crate) fn abandon_slot_in<R: 'static>(
+  owner: &Rc<RefCell<DriverInner>>,
+  key: SlotKey,
+  cancel: CancelTarget,
+  payload: R,
+) {
+  let mut inner = owner.borrow_mut();
+  // The overlay address is resolved under the same borrow that orphans the
+  // slot, so the cancellation never takes the cell a second time.
+  let ov_ptr = orphan_slot(&mut inner, key, payload);
+  drop(inner);
+  match cancel {
+    CancelTarget::None => {
+      let _ = ov_ptr;
+    }
+    #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
+    CancelTarget::Overlapped(handle) => {
+      if let Some(ov_ptr) = ov_ptr {
+        // SAFETY: the slot still owns its inline overlay and the kernel keeps
+        // referencing it until the cancellation is reported on this port; the
+        // orphan table keeps both alive until then.
+        unsafe { CancelIoEx(handle, ov_ptr) };
+      }
+    }
+    #[cfg(feature = "fs")]
+    CancelTarget::IoRing(handle) => {
+      if let Some(ring) = owner.borrow_mut().ioring.as_mut() {
+        // A ring that cannot cancel keeps the orphan until the drop deadline.
+        let _ = ring.cancel_op(handle, key);
+      }
+    }
+  }
+}
+
+/// Orphans one slot inside an active driver borrow.
+///
+/// Returns the overlay address a cancellation must name, or `None` when the
+/// completion already landed and the slot was freed. The caller owns the borrow
+/// and must drop it before the cancellation syscall.
+pub(crate) fn orphan_slot<R: 'static>(
+  inner: &mut DriverInner,
+  key: SlotKey,
+  payload: R,
+) -> Option<*mut OVERLAPPED> {
+  let completed = {
+    let Some(slot) = inner.slab.get_checked_mut(key) else {
+      // The slot is already gone, so the payload safely drops here.
+      return None;
+    };
+    // The exclusive slot borrow ends with this block, before the table is
+    // borrowed again for the overlay address.
+    slot.abandon_keep_ctx()
+  };
+  if completed {
+    // The completion was already harvested, so no kernel reference is left.
+    inner.slab.free(key);
+    return None;
+  }
+  inner.orphan.insert(key, Box::new(payload));
+  inner.slab.get_ptr_checked(key).map(overlay_ptr)
+}
+
 impl WinDriver {
   /// Reserves one slot and zeroes the inline `OVERLAPPED` the kernel will use.
   ///
@@ -88,49 +155,7 @@ impl WinDriver {
   /// so the slot context is never overwritten here: only the payload is stored
   /// beside the slot, in the orphan table.
   pub(crate) fn abandon_slot<R: 'static>(&self, key: SlotKey, cancel: CancelTarget, payload: R) {
-    {
-      let mut inner = self.inner.borrow_mut();
-      let completed = {
-        let Some(slot) = inner.slab.get_checked_mut(key) else {
-          // The slot is already gone, so the payload safely drops here.
-          return;
-        };
-        // The exclusive slot borrow ends with this block, before the table is
-        // borrowed again for the overlay address.
-        slot.abandon_keep_ctx()
-      };
-      if completed {
-        // The completion was already harvested, so no kernel reference is left.
-        inner.slab.free(key);
-        return;
-      }
-      inner.orphan.insert(key, Box::new(payload));
-    }
-    match cancel {
-      CancelTarget::None => {}
-      #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
-      CancelTarget::Overlapped(handle) => {
-        let ov_ptr = self
-          .inner
-          .borrow()
-          .slab
-          .get_ptr_checked(key)
-          .map(overlay_ptr);
-        if let Some(ov_ptr) = ov_ptr {
-          // SAFETY: the slot still owns its inline overlay and the kernel keeps
-          // referencing it until the cancellation is reported on this port; the
-          // orphan table keeps both alive until then.
-          unsafe { CancelIoEx(handle, ov_ptr) };
-        }
-      }
-      #[cfg(feature = "fs")]
-      CancelTarget::IoRing(handle) => {
-        if let Some(ring) = self.inner.borrow_mut().ioring.as_mut() {
-          // A ring that cannot cancel keeps the orphan until the drop deadline.
-          let _ = ring.cancel_op(handle, key);
-        }
-      }
-    }
+    abandon_slot_in(&self.inner, key, cancel, payload);
   }
 
   /// Posts one completion record for the slot the no-op future reserved.

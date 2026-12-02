@@ -25,7 +25,10 @@ use libc::{
   kqueue, timespec,
 };
 
-use crate::{kqueue::MacDriver, net::MacSock};
+use crate::{
+  kqueue::{EMPTY_EVENT, MacDriver},
+  net::MacSock,
+};
 
 /// Largest batch one nested `kevent64` harvests.
 const EVENT_BATCH_MAX: usize = 1024;
@@ -116,20 +119,35 @@ fn delete(kq_fd: RawFd, fd: RawFd) {
       ext: [0, 0],
     },
   ];
-  // SAFETY: `kq_fd` is a live kqueue and `change_li` names two readable changes;
-  // a filter that was never staged or already gone is reported as `ENOENT`,
-  // which this best-effort removal ignores.
-  let _ = unsafe {
-    kevent64(
-      kq_fd,
-      change_li.as_ptr(),
-      change_li.len() as c_int,
-      ptr::null_mut(),
-      0,
-      KEVENT_FLAG_IMMEDIATE,
-      ptr::null(),
-    )
-  };
+  // A receipt slot per change keeps XNU from stopping at the first `ENOENT`,
+  // so the write filter is deleted even when the read filter is already gone.
+  let mut receipt = [EMPTY_EVENT; 2];
+  loop {
+    // SAFETY: `kq_fd` is a live kqueue, `change_li` names two readable changes,
+    // and `receipt` offers one writable event slot per change for the duration
+    // of the call.
+    let rc = unsafe {
+      kevent64(
+        kq_fd,
+        change_li.as_ptr(),
+        change_li.len() as c_int,
+        receipt.as_mut_ptr(),
+        receipt.len() as c_int,
+        KEVENT_FLAG_IMMEDIATE | KEVENT_FLAG_ERROR_EVENTS,
+        ptr::null(),
+      )
+    };
+    if rc < 0 {
+      let err = IoError::from(io::Error::last_os_error());
+      if err.raw_os_error() == Some(EINTR) {
+        continue;
+      }
+      return;
+    }
+    // Every returned receipt names a filter that was already absent or another
+    // best-effort rejection, and the kernel evaluated both changes regardless.
+    return;
+  }
 }
 
 /// Harvests the events the nested descriptor already holds.
