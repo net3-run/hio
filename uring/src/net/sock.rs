@@ -174,11 +174,13 @@ impl UringSock {
           // close; a connection likewise drops its multishot receive entry.
           #[cfg(any(feature = "tcp", feature = "uds"))]
           let waker_li = if slot != NO_FD_SLOT {
-            let mut li = if !inner.accept_slab.is_empty() {
+            let li = if !inner.accept_slab.is_empty() {
               inner.drop_multi_accept(slot)
             } else {
               Vec::new()
             };
+            #[cfg(feature = "tcp")]
+            let mut li = li;
             #[cfg(feature = "tcp")]
             {
               if !inner.recv_slab.is_empty() {

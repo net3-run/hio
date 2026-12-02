@@ -156,7 +156,7 @@ pub(crate) use ops::SendOp;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) use ops::{RecvOp, ShutdownOp, shutdown_how};
 #[cfg(feature = "tcp")]
-pub(crate) use pool::PlainBufStore;
+pub(crate) use pool::{PlainBufStore, UringBufPoolInner};
 pub use pool::{UringBufPool, UringManagedBuf};
 #[cfg(all(test, not(miri)))]
 pub(crate) use sock::FIXED_SLOT_PROMOTE;

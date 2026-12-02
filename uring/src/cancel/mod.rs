@@ -150,7 +150,7 @@ pub(crate) unsafe fn complete_recv<B: IoBufMut, F>(
 /// # Safety
 ///
 /// Same contract as [`complete_recv`].
-#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds", feature = "fs"))]
 #[inline]
 pub(crate) unsafe fn complete_send<B: IoBuf, F>(
   raw: (BufRawGuard<B>, F),
