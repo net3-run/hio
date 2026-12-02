@@ -335,8 +335,11 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 
 `LocalBuf` û `LocalBufMut` tenê ji bo yek çekê ne, hejmarandina referansê di nav `Cell<u32>` de ye, cure bi hem `Send` ne hem `Sync` tê nîşandan.
 
-`LocalBuf` sê awayên berhevkirinê hene: barê ku ji 23 byte (`INLINE_CAP`) zêdetir nabe di nav nirxê de dihê danîn; barê statîk `&'static [u8]` car dike; barên mezintir di birêkeke parvekirî de dihê danîn. Birêka parvekirî du serok hene: birêka normal 16 byte `RcShared` û barê di heman belavkirinê de dihê danîn, seroka ji-cihkirî `DetachedShared` bi awayekî veqetî tê belavkirin û nîşanek dide birêkeke zûr a bi mezinahiya rast. Tenê `LocalBuf` `Clone` dîsa: barê navxweyî byte-bi-byte tê kopîkirin, barê statîk parve dibe, serja birêka parvekirî yek zêde dike.
+`LocalBuf` sê rêbazên hêlanê hene: barê ku ji `INLINE_CAP` (23 byte) zêdetir nabe, di nav deyînin de tê hêlan; barê statîk `&'static [u8]` bi cîhê xwe digire; barê mezintir di beşek parvekirî de tê hêlan. Du serûber hene ji bo beşên parvekirî: beşa asayî 16 byte `RcShared` û barê di heman belavkirinê de dixe, serûberî ji-vebirî `DetachedShared` bi veqandî tê belavkirin û nîşana beşek bêrûyê bi mezinahiya rastîn nîşan dide. Tenê `LocalBuf` `Clone` dimeşîne: barê nav-deyî byte-ji-byte tê kopyakirin, barê statîk tê parvekirin, hejmar a beşên parvekirî yek zêde dike.
 
+`LocalBuf` `Deref<Target = [u8]>` û `AsRef<[u8]>` dimeşîne, `LocalBufMut` jî `DerefMut` û `AsMut<[u8]>` lê zêde dike.
+
+- `INLINE_CAP`: sînora jorîn a barê nav-deyî, sabît 23.
 - `new` / `from_static`: nirxa vala bufferê nake, barkirina statîk kopî nake.
 - `copy_from_slice`: barê di nirxa navxweyî an birêka parvekirî ya normal de kopî dike.
 - `from_vec`: barê ku ji `INLINE_CAP` zêdetir nabe navxweyî tê kopîkirin; barên mezintir rasterast belavkirina heap ya `Vec` digire, ne kopî ne jî nû-belavkirin; vektorê vala wekî kopîkirina normal tê hesibandin û xweber tê berdan.
@@ -349,6 +352,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 
 `LocalBufMut` rêbaza navxweyî nîne, ne jî `Clone` dîsa: `with_cap` dema `cap > 0` rasterast birêkeke zûr a bê-serokî ya tam `cap` byte belav dike, tu serok lê zêde nake, lewra daxwaza 4 KiB tam li ser pîvana 4 KiB a belavkerê dixe; `cap == 0` wekî `new` tiştekî nabe. Nîşandana tena birêka zûr rader dibe.
 
+- `new` / `with_cap` / `with_shared_cap`: nava xalî çêdike, beşek bêrûyê bi rast `cap` byte belav dike, an jî serûbera parvekirî û barê bi yek belavkirinê çêdike, ji bo ku paşê `freeze` bi rasterastî biguhezîne.
 - `len` / `cap` / `is_empty` / `remaining_mut`: dirêjahiya xuya, qebîl, kontrola valahiyê û mayiya veqetandî.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: xwendin/vekirina byte-ên xuya û veguhertina dirêjahiya, `set_len` `unsafe` e.
 - `clear`: hemû byte veşêre û dema ew xwediyê tena be, pêşîya ku ji serê birêkê vala bûye dîsa li kapasîteyê zêde dike; birêka ji-cihkirî hem ji serokê veqete û dîsa bê-serokî dibe.
@@ -386,7 +390,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 - `new` / `with_cfg` / `cfg`: hewza diaxize û siyasetê dixwîne an diyar dike.
 - `alloc` / `alloc_for`: blokê ji pileya diyarkirî an mezinahiya herî biçûk a dihewîn vedide, ya duyemîn ji bo sifir û mezinahiya zêde `None` vedigerîne.
 - `trim_idle_rss`: xwêndina nanosekoundê ya zêdebûyî qebûl dike, li gorî navînî bilindbûyî ya girêdayî hêzê asta jorîn texmîn dike, warên bloka-pelanê yên valakirî ji naverkê veqetîne an pelên mayî li cihê xwe dide, hejmara vegerandî vedigerîne.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blokên çalak, warên naverkirî û hejmara byte-ên naverkirî.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: hejmara beşên çalak bi tena an ji hemû beşên çalak, qadên beşên rûnkirî û hejmara byteên rûnkirî.
 - Klonekirin tenê hejmarandina destkêşiyê zêde dike; dema destkêşiya dawî tê azadkirin, warên bloka-pelanê yên bi tevahî valakirî rasterast ji naverkê veqetin, warên şûştî dema blok-a dawî tê vegerandin bi xwe têne azadkirin.
 - `PoolInner` `ReclaimHook` temsîl dike, `on_reclaim` ya `BufPool` berhevbar ji `trim_idle_rss` ve dipejirîne.
 - `reclaim_weak`: `Weak<dyn ReclaimHook>` ya girêdayî rewşa hewza parvekirî vedigerîne. Hek li ser qada blokên rûpelî zindî dimîne, dema ajotinê heka baskirinê dikeve nav xebatê wateye li ber xebata `Weak`-ê tena `Rc<BufPool>` bihêlin ne.
@@ -408,7 +412,7 @@ Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema
 - `write_all`: hemû pêşîya destpêkirî dinivîse; bira yekem wekî berê rasterast buferê dide ber hev, piştî nivîsandina yekcar dîvêrte; dema wergirtûyî tu byte nagire `WriteZero` dide.
 - `write_vec_all`: li gorî `total_len` vektorê temam diqede, piştî şîrandina beşî ji hêla kursera navxweyî ve baytên qebûlkirî veşartî ne, gava ba ji cihê rastê dest pê dike; `(encame, hejmara baytên qebûlkirî, vektorê orjînal)` vedigerîne, dema serkeftinê jî pêş-şîrandinê dide, alîkar li gorî wî diyar dike ku çawa dikare bi tevahî careke din bişopîne.
 - `read_exact_at`: bi `&self` ji `off` ve xwendina rasterast dike, offset bi pêşveçûnê ve tê bilindkirin; komkirina offset-ê ji `u64` derke `BufError::OffsetOverflow` tê raporkirin.
-- `write_all_at`: bi `&mut self` veqetandina rasterast a serxwebûyî dinivîse, nûsbûna nivîsandinê li ser heman destkêşiyê qut dike.
+- `write_all_at`: bi `&self` tevahî pêşbenda avakirî li cihê wê dinivîse, nivîsandina hevpar a parçeyên ji-veber li ser heman destikê dihêle.
 
 Dema serkeftinê, buffer bi şêlê re bi hev re vedigerin.
 

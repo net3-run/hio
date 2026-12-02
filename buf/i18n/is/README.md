@@ -335,8 +335,11 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 
 `LocalBuf` og `LocalBufMut` tilheyta einum kjarna, vísatala geymd í `Cell<u32>`, gerðin merkt sem hvorki `Send` né `Sync`.
 
-`LocalBuf` hefur þrjú geymsluferði: hlutaburðar sem eru 23 eða færri bágar (`INLINE_CAP`) geymast í gildinu; statískir hlutaburðar lána `&'static [u8]`; stærri hlutaburðar fara í sameigðan blokk. Sameigður blokkur hefur tvennta skálmóð: venjulegur blokkur setur 16 bága `RcShared` og hlutaburðinn í sömu dreifingu, en aðskildur skállur `DetachedShared` er dreifður aðeins og bendir á nákvæmstærð rauðan blokk. Einungis `LocalBuf` framkvæmir `Clone`: innlín hlutaburðar eru kopíaðir bágur fyrir bága, statískir hlutaburðar eru sameigðir og sameigður blokkur bætir einum.
+`LocalBuf` hefur þrjár geymsluleiðir: farmur sem er ekki stærri en `INLINE_CAP` (23 bæti) er geymdur innan gildisins sjálfs; stöðugum farmi er lánað sem `&'static [u8]`; stærri farmur er settur í sameiginlega blokk. Sameiginlegar blokkir hafa tvo hausa: venjuleg blokk geymir 16-bæta `RcShared` og farminn í sömu úthlutun, en aðskildur hausinn `DetachedShared` er úthlutaður sérstaklega og vísar á blótta blokk af nákvæmlega réttri stærð. Aðeins `LocalBuf` útfærir `Clone`: innfelldur farmur er afritaður bæti fyrir bæti, stöðugum farmi er deilt og við sameiginlega blokk er bætt einum.
 
+`LocalBuf` útfærir `Deref<Target = [u8]>` og `AsRef<[u8]>`, en `LocalBufMut` bætir þar að auki við `DerefMut` og `AsMut<[u8]>`.
+
+- `INLINE_CAP`: hámark inngögnarlaða, fastinn 23.
 - `new` / `from_static`: tómt gildi úthlutar ekki, stillt greinargagn afritaður ekki.
 - `copy_from_slice`: Kopíar hlutaburðinn inn í innlínu gildi eða venjulegan sameigðan blokk.
 - `from_vec`: Hlutaburðar sem eru 23 eða færri bágar (`INLINE_CAP`) eru kopíaðir innlín; stærri hlutaburðar taka beint dreifingu `Vec`-hlutans, hvorki kopíu hvorki endurdreifingu; tómur vektor er meðhöndlaður sem venjuleg kopíun og slepptur sjálfstætt.
@@ -349,6 +352,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 
 `LocalBufMut` hefur enga innlínu lei og framkvæmir ekki `Clone`: `with_cap` dreifir nákvæmlega `cap` bága sem rauðan blokk án skál þegar `cap > 0`, svo 4 KiB beiðun berst nákvæmlega á 4 KiB stærðaflokk dreifersins; `cap == 0` og `new` dreifa ekki. Eingripið níting sleppir rauða blokknum beint.
 
+- `new` / `with_cap` / `with_shared_cap`: býr til tómt gildi, úthlutar blóta blokk af nákvæmlega `cap` byrðum, eða úthlutar sameiginlegan haus og hlaðu að einu marki, svo næsta `freeze` geti tekið henni beint.
 - `len` / `cap` / `is_empty` / `remaining_mut`: sýnileg lengd, burðargeta, tómtaprófun og afgangskrift.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: les- og skrift á sýnilega báta og lengdastilling, `set_len` er `unsafe`.
 - `clear`: Fjarlægir alla bága og ef hann er eini eigandinn er tómi upphafsblokkur með forsetanum tekinn til rúms; aðskildur skálablokkur losnar einnig frá skálnum og endurstellst skálalaust.
@@ -386,7 +390,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 - `new` / `with_cfg` / `cfg`: mynda þing og lesa eða stilla stefnu.
 - `alloc` / `alloc_for`: lána blokk fyrir tiltekið stig eða lægsta stig sem rýmstærð, síðari skilar `None` fyrir núll og ofstórar stærðir.
 - `trim_idle_rss`: tekur móttaka vaxandi nánósekundamælingar, metir hámarkslínu með heiltölulagafjölunar meðaltal, fjarlægir auðkenn á síðublokkasvæðum eða fellur inniþjálfandi síður í stað, skilar fjölda endurnýta.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: virkir blokkir, kórtað síðublokkasvæði og kórtaðir bætir.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ein eða allir virkir blokkir, kortaðir blásýnusvæði og fjöldi kortaðra byrða.
 - Klón skiptir einungis um handfangatala; þegar síðasti handfangi frjást, auðskráð svæði fjarlægjir kortun beint, upptekinn svæði frjást sjálfkraft þegar síðasta blokk skilað.
 - `PoolInner` framkvæmir `ReclaimHook`, `on_reclaim` í `BufPool` er endurgreint í `trim_idle_rss`.
 - `reclaim_weak`: skilar `Weak<dyn ReclaimHook>` tengdum sameiginlegri pottastöðu. Hokin lifir með síðublokksvæði, stýrir skráningu endurúthlutunshokka krefst ekki að ganga á `Rc<BufPool>` sem er til einvörðungu fyrir `Weak`.
@@ -408,7 +412,7 @@ Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja h
 - `write_all`: Skrifar heilan forseta; fyrsta umferðin afhendir buffer beint, ef alls er skrifuð í einu er skilað; ef móttakandi tekur ekki einn bága skilar `WriteZero`.
 - `write_vec_all`: skrifa allan vektor þar til `total_len`, eftir hlutskrift fela innri vísir viðtekna bíta, næsti hringur heldur áfram frá réttri stöðu; skilar `(niðurstöður, viðtekna bita fjöldi, upprunalegur vektor)`, við mistak skilar líka skrifuðum frumleiðingu, kallar ákvarðar hvort allt sé endurtekið.
 - `read_exact_at`: með `&self` frá `off` samfelld staðsetning les, frávika fer fram með árangri; frávika samsetning of `u64` skilar `BufError::OffsetOverflow`.
-- `write_all_at`: með `&mut self` einkastaðsett staðsetning skrift, forðast skrifaskýrslur á sama handfanga.
+- `write_all_at`: skrifum allri upphafshlutann sem er kominn að, staðsett með `&self`, leyfir samstíga skrif á ómunandi svæði á sama handföng.
 
 Aðferðir skila buffer með villu ef villur koma upp.
 

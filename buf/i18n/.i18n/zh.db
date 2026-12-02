@@ -95444,3 +95444,993 @@ poKragILYLYgze79K3O9rw # ਏਰਰ
 7VqfcHP6nea_10nFP_VZUQ `BufError` ਦੇ ਤਿੰਨ ਵੇਰੀਐਂਟ ਨੇ: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` ਅਤੇ `OffsetOverflow { off, delta }`। `std` ਚਾਲੂ ਹੋਣ 'ਤੇ `io::Error` ਵਿੱਚ ਬਦਲਣਾ ਸਿੱਧਾ `InvalidInput` 'ਤੇ ਮੈਪ ਹੁੰਦਾ ਹੈ; ਕਿਸੇ ਵੀ ਫ਼ੀਚਰ ਜੋੜ 'ਤੇ `hio_trait::IoError` ਵਿੱਚ ਬਦਲਿਆ ਜਾ ਸਕਦਾ ਹੈ।
 GNakZMKWONZNsIWmoFjxLQ # ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ ਦੇ ਵੇਰਵੇ
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/sk/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng Základná vrstva bufforov pre runtime hio – poskytuje zarovnané úložisko, kompaktné zobrazenia, neatomické lokálne vlastníctvo, stránkovo zarovnané pooly stránkových blokov a kombinátory čítania a zapisovania bez boxovania pre jednojadrový udalostný cyklus.
+ZNE2gIc8eYp2S3ePgMXGrA Dokončené volania čítania a zapisovania – kým jadro drží buffor, používateľský priestor nemôže ponechať exkluzívny ukazovateľ; po návrate sa buffor musí vrátiť v nezmenenom stave. `hio_buf` tieto obmedzenia spevňuje do typov: adresa zostáva stabilná počas celého životného cyklu, vlastníctvo sa odovzdáva ako celok a potom sa prebuduje, pri zlyhaní aj zrušení nedochádza k úniku alokácie.
+hSPAURM6WzjoR7hZLeSyMA # Testovanie výkonnosti
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Hlavné vlastnosti
+4wTCQXRKlOBmUGD4ChhJfA Prepis bez aliasov: token drží celé vlastníctvo bloku, počas použitia jadrom neexistujú visuté referencie.
+zA_D10rINNRJXKL_zE8grQ Stabilné adresy: vložené záťaže sa pred odovzdaním jadru presunú do zdieľaného bloku, odobratie tokenu ukazovateľ neplatí.
+ZX847SwBiBn7ZL9_jtQaGQ Kompaktné pohľady: offsety sa ukladajú v `u32`, opakované krátenie nealokuje.
+BCar5YEkxUAkdq1LSbaMPA Neatomárne počítanie: na jednom jadre sa počet vlastníkov udržiava bežnými celými číslami, šetria sa atomárne inštrukcie.
+8bbSUwtwbQ6-hnbjiSnTyA Kompaktné mutovateľné vlastníctvo: `LocalBufMut` pomocou označovaného `Backing` stláča »holú alokáciu« a »zdieľanú hlavičku« do 32 bajtov; reklamacia z predného okraja už nevyžaduje samostatné pole pre základnú adresu.
+1NGKKx4kIA5OFNfk1jUKug Mrazenie jednou alokáciou: `LocalBufMut::with_shared_cap` priamo alokuje hlavičku aj payload; následné `freeze` iba prenesie existujúcu hlavičku, čím sa vynechá druhá alokácia.
+XZn-4l92k0ZlidcxrxJpiA Štatistika aktívnych blokov: `BufPool::total_live_block_cnt` sčíta počet použitých blokov naprieč piatimi veľkostnými triedami.
+wze2Aoqp0lXvK-rzQB1lhg Poolovanie bez kopírovania: zamrznutie len prenesie vlastníctvo, blok sa vráti po uvoľnení posledného pohľadu.
+eZKwmkcKy8MEZyl06aGW1Q Uvoľňovanie voľných: podľa aktívnej vysokovej hladiny sa rozhodne, či sa odmapuje alebo sa rezidentné stránky zahodia na mieste.
+ya7bBmlsYwHm7YyXqAQ-5A Zjednotenie veľkosti stránky: `page_byte` číta základnú stránku procesu, `io_align` berie väčšiu hodnotu zo základnej stránky a `ALIGN_4K`, `page_round_up` / `page_round_down` slúžia na mapovanie stránkových blokov a rozsahy reklamacie; 16 KiB stránky Apple Silicon sa neberú za 4 KiB.
+tNyhnlIY12ZZh7yi9yL1zQ Zlyhanie nestráca buffer: kombajn vracia chybu spolu s bufferom.
+lH-vzEuTcacYw_LSsxDF7g Voliteľné `bytes`: poskytuje obaly pre `Bytes` aj `BytesMut`.
+I7HDcM1u52HgSyzTQSHn2Q Predvolané `no_std` + `alloc`: kompiluje sa aj bez cieľa operačného systému; `std` iba doplní konverzie chýb štandardnej knižnice.
+FUjSdWX5QRplGnSFU0CTbw # Ukladanie súborov
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: export modulov, všetky verejné typy sa importujú z koreňa crate.
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` a konverzia na `io::Error`.
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: súkromné systémové volania a cachovaná veľkosť stránky, nápovedy pre veľké stránky, mapovanie a uvoľnenie stránkových blokov, zahodenie rezidentných stránok.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair` a, pri voliteľnej závislosti `bytes`, `ByteBuf` a `ByteBufMut`.
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` a `AlignedBuf`.
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` a rozšírené črty krátenia pre obe strany čítania a zapisovania `IoBufExt`, `IoBufMutExt`.
+zRELvJLvrh61apeUxb1DiA `src/local/`: `LocalBuf`, `LocalBufMut` a tokeny `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` a `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` a `ManagedBuf` pre opätovné použitie správnych prijímacích bufforov v sieťových backendoch; `new` pri konštrukcii rozbalí `buf_len` na veľkostnú triedu a ukladá do cache, `acquire` priamo požičia blok danej triedy, pri prekročení najvyššej triedy hlási nepodporovanie.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: štyri kombajn črty, ako aj `copy_managed` a `copy_managed_pooled`.
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: kompletná spustiteľná ukážka.
+BXoO_HU2cZBOVow1rNM8zA # Použitie a rozhranie
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! Prehľad jadra `hio_buf`: zarovnané úložisko a kompaktné zobrazenia, neatomické lokálne vlastníctvo,
+hlrpMIW6jhF9YLJYdr_ymA //! stránkovo zarovnaný pool stránkových blokov a požičiavací prúdový kombinátor,
+9gbI5V7_8YKYjDsRNELc0A //! celé poháňa jednoduchý jedn súborový spúšťač na fragmentovanom simulovanom prenose.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// V aktuálnom vlákne doviedie `fut` do dokončenia.
+gr3HzjBFC6qmHrelsQeRiw /// Každý simulovaný prenos nižšie sa skončí bez čakania na prebudenie; stačí jeden zaneprázdnený cyklus.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Zdroj fragmentov: jednotlivé `read` odovzdajú najviac `frag` bajtov.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // SAFETY: od `pos` v payloade je čitateľných `take` bajtov,
+I7fyYxpzVVcsllUjuiTvsQ // cieľový buffor má `buf_cap()` zapisovateľných bajtov.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // SAFETY: vyššie kópie presne inicializovali prvé `take` bajty.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Cieľ fragmentov: jednotlivé `write` prijme najviac `frag` bajtov.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // SAFETY: po rozdelení každý vlastný buffor zodpovedá platnej položke,
+GFbVEUUuF7L07JqdLQU4hg // `take` stále leží v danom čitateľnom rozsahu.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // SAFETY: `raw` je jediný token v tomto volaní, ktorý sa neobnoví.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Správny zdroj: `fill_buf` požičia okno s najviac `frag` bajtmi.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Zarovnané úložisko a kompaktné zobrazenia. `slice_mut` otvorí zapisovateľné okno,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` ho vyplní, `into_inner` vráti vlastníctvo, potom `slice`
+Td61BkxaX4SRTL16xHyapA // prečíta inicializovanú prednú časť bez ďalšej alokácie.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Dva vlastné buffory sa zlúčia do jedného rozptýleno-zoskupeného vektora pre jedno volanie.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Lokálne vlastníctvo. Zamrznutá predná časť a zamrznutý chvost zdieľajú jednu alokáciu,
+BZCwDExj2FpT4x1MhLBbGQ // rezy nevytvárajú kópie; blok sa uvoľní, keď sa stane exkluzívnym vlastníkom.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Pool stránkových blokov. Vezme jeden blok najmenšej vhodnej triedy, fragmentovaným čítaním ho vyplní a zamrazí bez kópie;
+dHuVdSNgLvrrdaxIfPYLjQ // zrušením zamrznutého zobrazenia sa blok vráti, voľné stránky stránkového poolu sa pri ďalšom strihaní odmapujú.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Požičiavací kombinátor. `read_exact` vyplní zdroj fragmentov, `write_all` vyprázdni cieľ fragmentov,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` nechá okno správneho čítača prejsť cez ten istý poolovaný blok.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Kompletný funkčný demo nájdete tu: [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
+chuYXfB1PfdE_QTkVw4REw # Rozhranie
+1l9ETxPjRX2ylbgAt1lf8g # Zarovnané úložisko
+TXPFEJBb3cn9rb-beoLaJQ Počiatočná adresa `AlignedBuf` je zarovnaná podľa `ALIGN_4K` (4096 bajtov), štruktúra zaberá 24 bajtov a slúži na priame čítanie a zapisovanie; exkluzívne vlastní celú alokáciu, dá sa presúvať medzi vláknami, ale nezdieľa zapisovateľné bajty.
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: alokujú `cap` bajtov, viditeľná dĺžka je nulová; ak sa rozloženie nedá reprezentovať, prvý vráti `BufError::CapOverflow`, druhý okamžite spadne.
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: alokuje `cap` bajtov a inicializuje nulou, viditeľná dĺžka sa rovná kapacite.
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: alokuje a skopíruje `src`, viditeľná dĺžka sa rovná dĺžke rezu.
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: kapacita, viditeľná dĺžka a test prázdnosti.
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresa prvého bajtu a viditeľná predpona.
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: skrytie všetkých bajtov, orezanie, úprava viditeľnej dĺžky; `set_len` je `unsafe`, pri prekročení kapacity oreže na kapacitu.
+uXoQ2HNQUKQvoXva_bI1Ew Prázdna hodnota používa visujúci ukazovateľ s adresou `ALIGN_4K`, rez nulovej dĺžky zostáva platný; `Deref`, `AsRef` aj `AsMut` ukazujú na viditeľnú predponu. Token `IoBuf` je adresa, kapacita a dĺžka, `IoBufMut` navyše odovzdá celú kapacitu jadru.
+ejBAoDP_r1mbjKR6ZFTfGg # Kompaktné pohľady
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` nad základným bufforom udržiava `start..end`; dva offsety sú stlačené do `u32`. `Slice<Vec<u8>>` má na 64-bitovom cieli presne 32 bajtov, na 32-bitovom 20 bajtov; opätovné rezenie nealokuje.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: kontrolujú rozsah podľa inicializovanej predpony resp. zapisovateľnej kapacity; prekroenie hraníc vráti `BufError::SliceOutOfBound`, ak koncový offset nezmestí do `u32`, vráti `CapOverflow`.
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: vrátia alebo požičajú vlastníka, posledné dva opustia pohľad.
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: absolútne offsety pohľadu v podkladovom bufere.
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: spojí dve vrstvy zobrazení na jednu; offsety sú relatívne voči najvonkajšiemu bufforu.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: vytvoria pohľad pre každý len-na-čítanie buffer, `slice` pri prekročení hraníc spadne.
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: vytvoria zapisovateľný pohľad pre každý zapisovateľný buffer.
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` implementuje `IoBuf`, `IoBufMut` a `SetLen`: pri rozklade sa podkladová adresa posunie na viditeľný začiatok, token drží celú alokáciu, pri obnovení sa podľa tokenu prestreduje ten istý pohľad.
+CQWpWtL-ovekUj0V0OLyYw # Dvojsegmentový vektor
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` je dvojica dvoch bufferov, polia sú verejné, jedným volaním sa odovzdajú obe segmenty.
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: zabalenie a vrátenie dvoch vlastníkov.
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` je vždy 2, `total_len` je súčet dvoch inicializovaných dĺžok, `into_raw_vec` zapíše najviac dva položky.
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` je súčet dvoch kapacít, `into_raw_mut_vec` zapíše najviac dva zapisovateľné položky, `set_vec_len` najprv zaplní prvý segment a potom priradí druhý.
+0rAhvUGS9ZYxv3KEcxLUqw Po rozklade prvého bufferu najprv strážca drží token; ak druhý rozklad spadne, strážca obnoví prvý – nijaký únik ani dvojité uvoľnenie.
+XqxMgPaqfu5kHqElM1adyw # Lokálny vlastník
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` aj `LocalBufMut` patria len na jedno jadro, referenčné počítanie je v `Cell<u32>`, typy nesplňajú ani `Send` ani `Sync`.
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` má tri spôsoby ukladania: záťaže nepresahujúce `INLINE_CAP` (23 bajtov) sa umiestnia do hodnoty; statické záťaže požičiavajú `&'static [u8]`; väčšie záťaže sa umiestnia do zdieľaných blokov. Zdieľané bloky majú dva typy hlavičiek: bežný blok umiestni 16-bajtový `RcShared` aj záťaž do toho istého pridelenia, odpojená hlavička `DetachedShared` sa prideli samostatne a odkazuje na surový blok presnej veľkosti. Iba `LocalBuf` implementuje `Clone`: inline záťaže sa kopírujú bajt po baje, statické záťaže sa zdieľajú, referenčné číslo zdieľaného bloku sa zvýši o jedna.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` implementuje `Deref<Target = [u8]>` a `AsRef<[u8]>`, `LocalBufMut` navyše implementuje `DerefMut` a `AsMut<[u8]>`.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: horná hranica inline záťaže, konštanta 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: prázdna hodnota nealokuje, statická záťaž sa nekopíruje.
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: skopíruje záťaž do inline hodnoty alebo do bežného zdieľaného bloku.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: záťaže nepresahujúce `INLINE_CAP` sa kopírujú inline; väčšie záťaže priamo prevzímajú heapovú alokáciu `Vec` bez kopírovania ani realokácie; prázdny vektor sa spracuje ako bežná kópia a uvoľní sa sám.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: viditeľné bajty.
+059C-3kGELZGGnaJw4IhYw `slice`: vložená záťaž sa skopíruje do novej vloženej hodnoty; statický aj zdieľaný blok sa zdieľa bez kopírovania, u zdieľaného bloku sa najprv zvýši počet a potom sa posunie ukazovateľ.
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: na zadanej pozícii rozdelia viditeľné bajty na dve časti, zdieľaný blok len zvýši referenciu a posunie ukazovateľ, vložená záťaž sa kopíruje na mieste.
+mVMy0onX-QX311A54zqPfA `try_into_mut`: úspešné iba vtedy, ak je záťaž bežný zdieľaný blok alebo blok s odpojenou hlavou a `ref_cnt == 1`; inline, statické, stále s iným vlastníkom a poolované bloky sa vrátia bez zmeny. Blok s odpojenou hlavou sa zároveň odpojí od hlavy a obnoví sa na bezhlavý zápisný buffer s pôvodnou základnou adresou a kapacitou. Pri úspechu `len > 0` – všetko od `ptr` po koniec bloku je zápisné, `len == 0` – prefix sa okamžite uvoľní.
+j1ixPPM-iah6Pkfr02j9SA `IoBuf::into_raw` v `LocalBuf` najprv presunie nenulovú vloženú záťaž do zdieľaného bloku, odobratie tokenu adresu odovzdávanú jadru neplatí; prázdna vložená vráti visujúcu adresu s nulovou dĺžkou. Token `LocalRaw` celkom drží pôvodnú hodnotu, `from_raw` ju priamo vráti.
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` nemá inline cestu a neimplementuje `Clone`: `with_cap` pri `cap > 0` priamo alokuje presne `cap`-bajtový bezhlavý holý blok bez akejkoľvek hlavy, takže požiadavka 4 KiB presne zasiahne 4 KiB veľkostnú triedu alokátora; `cap == 0` sa spracuje rovnako ako `new` – nealokuje sa. Exkluzívny deštruktory priamo uvoľní holý blok.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: vytvoria prázdnu hodnotu, pridelia surový blok presne `cap` bajtov, alebo jednorazovo pridelia zdieľanú hlavičku aj záťaž pre následné priame prevzatie pomocou `freeze`.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: viditeľná dĺžka, kapacita, test prázdnosti a zostávajúci zapisovateľný priestor.
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: čítanie a zapisovanie viditeľných bajtov a úprava dĺžky, `set_len` je `unsafe`.
+gKCcTZBoPD3D35qFFAo8Ng `clear`: skryje všetky bajty a ak je jediný vlastník, vráti voľný prefix na začiatku bloku do kapacity; blok s odpojenou hlavou sa zároveň odpojí od hlavy a obnoví sa do bezhlavého stavu.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: ak zvyšná kapacita stačí, nealokuje sa; ak je jediný vlastník a celý blok postačí, presunie prefix späť na začiatok bloku a uvoľní ho; inak alokuje nový holý blok s kapacitou ako maximum z `len + additional`, `GROW_MIN` (64) a dvojnásobku starej kapacity a skopíruje prefix.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: najprv zabezpečia priestor a potom doplnia.
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: zamrazí prvých `at` bajtov alebo celý úsek do read-only `LocalBuf`, zdieľa ten istý blok s mutabilnou hodnotou a rozsahy sa neprekrývajú; bezhlavý blok pri prvom zdieľaní doplní odpojenú hlavu, `freeze` pre záťaže nepresahujúce `INLINE_CAP` prejde na inline kópiu a uvoľní holý blok.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` je token odovzdávaný jadru; `into_raw` v `LocalBufMut` odovzdá jeho viditeľnú predponu, `into_raw_mut` odovzdá celú kapacitu.
+aHRXTSnk5QgpQuBPLF8kZw # Veľkosť stránok a zarovnanie
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) je len minimálne zarovnanie pre priamy I/O, nie je to to isté ako základná stránka jadra: základná stránka Apple Silicon je 16 KiB, u niektorých arm64 Linux je 64 KiB. Dĺžka mapovania `PageArena`, rozsah reklamacie `discard_range` aj offsety `F_NOCACHE`/priameho písania v backendoch musia byť vypočítané podľa základnej stránky.
+90OkjziEpjwpJFudkKW-iw `page_byte`: základná stránka bežiacieho procesu; na Unixe sa určí cez `sysconf(_SC_PAGESIZE)`; pri `feature = "std"` sa ukladá do cache raz cez `OnceLock`, v zostavení `no_std + alloc` sa pri každom dotaze opýta bez `OnceLock`; na Windows, Miri a bare-metal sa vykoná fallback na `ALIGN_4K`.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`; priamy I/O aj transfer bez cache na úrovni deskriptora zdieľajú túto granularitu.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: zaokrúhli dĺžku nahor/nadol na celočíselné základné stránky; pri pretečení zaokrúhľovania nahor sa saturačne nastaví `usize::MAX`, pri požiadavke na alokáciu ju stále zamietne kontrola rozloženia.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` zaokrúhli kapacitu nahor na celočíselné základné stránky, `len` je vždy násobkom základnej stránky; `discard_range` sa sťahuje dovnútra len na celočíselné základné stránky – rozsahy prekračujúce stránky nepoškodia stále živé podstránkové údaje.
+WStAm_ubq8sIP2oB1miA0Q # Pool stránkového bloku
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` je päť tried veľkosti bloku, `CLASS_CNT` je 5.
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` je 1, 2, 4, 16 a 64 KB.
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: prvé tri triedy majú 64 blokov na stránkovú oblasť, `K16` má 32 blokov, `K64` má 16 blokov.
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: veľkosť bloku krát počet blokov, vždy celočíselný násobok 4 KB.
+AaYFspzrby3fvltxzjNjcQ `for_size`: najmenšia trieda, ktorá danú veľkosť pojme; nula alebo viac ako 64 KB vráti `None`.
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` opisuje stratégiu uvoľňovania, `new` predvolene neponecháva stránkovú oblasť, uvoľnenie nastane až po dvoch po sebe idúcich voľných tepoch.
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: minimálny počet stránkových oblastí ponechaných pri voľnosti každej triedy.
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: po koľkých po sebe idúcich voľných tepoch je uvoľnenie povolené.
+3fITQLDW4CAxx8BfeCtYDw `BufPool` v jednojadri drží päť stránkových blokových zón, každá zóna je mapovaná priamo z jadra, stav blokov je stlačený do `u64` bitmapy: dostupné bity prvých 64 stránkových zón sú inline v kôšiku, ďalšie sa dajú do doplňujúcej bitmapy. Alokácia a vrátenie sú inline horúce cesty; pri vrátení sa dostupný bit napíše len ak stránková zóna prejde z plne obsadeného na má voľné bloky, v ostatných prípadoch sa bitmapa nedotkne. Stav kôšika je v `UnsafeCell`, každá operácia berí exkluzívnu požičávku len raz v tom istom volaní a okamžite ju ukončí – nespôsobí konflikt požičania ani neplatí za runtime kontrolu `RefCell`; `handle_cnt` je v prvom poli štruktúry, zdieľa prvú cache líniu s `Rc` počítadlom a horúcim poľom prvého kôšika, cesta vrátenia najprv prečíta a potom rozhodne, či sa má dotknúť voľného stavu.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: vytvorenie poolu a čítanie alebo nastavenie stratégie.
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: požičanie bloku zadanej triedy resp. najmenšej triedy, ktorá danú veľkosť pojme; druhé pre nulu a prevelkú veľkosť vráti `None`.
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: prijíma monotónne nanosekundové čítanie, podľa celočíselného exponenciálne váženého posuvného priemeru odhaduje vysokú hladinu, odmapuje voľné stránkové oblasti alebo na mieste zahodí rezidentné stránky, vráti počet uvoľnených.
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: počet aktívnych blokov, mappovaných blokových oblastí a mappovaných bajtov – pre jeden stupeň alebo pre všetky.
+dpITRB996STQYkPq2MalOA Klonovanie len zvýši počet úchytiek; keď sa uvoľní posledná úchytky, úplne voľné stránkové oblasti sa okamžite odmapujú, zaneprázdnené stránkové oblasti sa uvoľnia, keď sa vráti posledný blok.
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` implementuje `ReclaimHook`; `on_reclaim` v `BufPool` forwarduje do `trim_idle_rss`.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: vráti `Weak<dyn ReclaimHook>` viazaný na stav zdieľaného poolu. Hook prežíva s poolom stránkových blokov; pri registrácii reklamačného hooku nie je potrebné držať `Rc<BufPool>` len pre ten `Weak`.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` je požičaný zapisovateľný blok, deštrukcia, zamrznutie alebo uvoľnenie tokenu vrátia blok do stránkovej oblasti.
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: viditeľná dĺžka, veľkosť bloku, trieda a úprava dĺžky.
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: viditeľné bajty a `unsafe` úprava dĺžky.
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: neinitializované zobrazenia celého bloku a adresa prvého bajtu, netriedene `len`; volajúci, ktorí si držia headroom/tailroom, môžu pri `len` rovnajom nule adresovať ľubovoľný offset bez nutnosti si sami cacheovať základnú adresu.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`: Na požiadanie rozšíri viditeľnú dĺžku do `offset + need` a vráti zapíšteľný rez, pričom preskočí opakované nulovanie plne inicializovaných blokov; nulové doplnenie nezapisaného koncového úseku sa vykoná na požiadanie len vtedy, keď sémantika celých blokov bola predtým narušená zápisom cez neinitializovaný pohľad.
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: zamrznú viditeľné bajty do `LocalBuf`, hlavička sa nahradí hlavičkou bloku s vlastnou spätnou väzbou uvoľnenia; aj keď sa uvoľnia všetky úchytky poolu, deštrukcia posledného pohľadu vráti blok do správnej stránkovej oblasti, prázdna hodnota sa odovzdá priamo.
+YCWuDBhM0WpwD_g1jfbKSA Implementuje `IoBuf`, `IoBufMut` a `SetLen`; token `PooledRaw` drží celý blok.
+NfRfJpaMVyKLy-6EyzxoSA # Kombajn
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` aj `WriteAtRentExt` sa automaticky implementujú pre všetky príslušné prúdy, vráťajú natívne `impl Future` bez boxovania.
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: naplní `0..buf_cap()`; prvá prechodka odovzdá buffer prúdu priamo bez obalu v `Slice`, naplnený sa vráti, len pri čiastočnom čítaní alebo `Interrupted` sa prejdí do obnovkového slučky; kapacita nula sa vráti ako úspech, presahovanie `u32::MAX` sa odmietne pred odovzdaním; skoré ukončenie zdroja hlási `UnexpectedEof`, ak prúd zmenší buffer, hlási `InvalidData`.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: napíše celý inicializovaný prefix; prvá prechodka tiež priamo odovzdá buffer, ak sa napíše naraz, vráti sa; ak príjemca neprijme ani jeden bajt, hlási `WriteZero`.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: zapíše celý vektor podľa `total_len`; po čiastočnom zápise vnútorný kurzor skryje prijaté bajty a ďalšie kolo pokračuje z správnej pozície; vráti `(výsledok, počet prijatých bajtov, pôvodný vektor)`, pri zlyhaní tiež poskytne zapísanú prednú časť, podľa ktorej volajúci rozhodne, či je možné celý segment prehrať znova.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: s `&self` vykonáva postupné umiestnené čítanie od `off`, offset sa s postupom posúva; sčítanie offsetov prekročiace `u64` hlási `BufError::OffsetOverflow`.
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: pomocou `&self` zapíše celý inicializovaný prefix na zadané miesto, čím umožňuje súbežné písanie do navzájom sa nekrížiacich úsekov na tom istom úchytu.
+kzx86e17HWNffNFajPmYxg Pri chybe ktoréhokoľvek metódy sa buffer vráti spolu s chybou.
+DLhnK_pQIbU6BWL4mxDecQ # Spravované kopírovanie
+L68sJCFX13luO2RUJzlEig `copy_managed` a `copy_managed_pooled` napíšu okno požičané spravovaným čítačom do zapisovacieho konca; okno sa najprv skopíruje do dočasného priestoru, potom sa `consume` vyradi, až potom sa odovzdá na zápis, takže zapisovanie nepožičiava cirkulárny buffer čítača.
+y4q-ITHYSCBWdpfg6CPh2Q Oba zdieľajú ten istý cyklus: dočasné úložisko sa opätovne získa len ak jeho kapacita nestačí na aktuálne okno, inak sa opäť použije; okno sa najprv hrubokopíruje do dočasného úložiska a `set_len`, potom `consume` ho vyrazuje.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: prvé kolo priradí fixných 64 KB bezhlavičkový `LocalBufMut` dočasné úložisko.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: prvý koliesko z poolu vezme najmenší blok, ktorý okno pojme, pri zväčšovaní okna maximálne do `K64`, presahovanie všetkých tried hlási `InvalidInput`; dočasný blok pochádza z poolu, pri zlyhaní alebo zrušení sa odovzdá priamo.
+04hsi1xZodmT3-7jMjytBQ Obe vráťajú celkový počet bajtov prijatých zapisovacím koncom, prekročenie počítania `u64` hlási `InvalidData`.
+8ahGbc3hY8CASZM3yRN8lQ Rozdiel je len v zdroji dočasného priestoru: prvý si vytvára vlastný kóskový blok, druhý opätovne používa pool block.
+YwGC61PiPBuce3LGiOs4EQ # Voliteľný bytový úchytka
+DkI0hl3h0eM3OVtnV-jXSg Po povolení voliteľnej závislosti `bytes` obalí `ByteBuf` nemenné `Bytes`, `ByteBufMut` obalí `BytesMut`, obe sú `#[repr(transparent)]`.
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner` a obojsmerná konverzia s `Bytes`; implementuje `IoBuf`, token je `Bytes`.
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; implementuje `IoBuf`, `IoBufMut` a `SetLen`, zapisovateľná adresa pokrýva celú kapacitu.
+tA23ZZlj9wBszk_tJgd2Ng # Vlastnosti a kompilačné bránenie
+IbwZ13g_pjQFzdcrcXQTAw Štandardne zapnuté `std`; po vypnutí sa kompiluje s `#![no_std]` + `alloc`, použiteľné na cieľoch bez operačného systému ako `aarch64-unknown-none`, `x86_64-unknown-none` a pod.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: zachováva správanie hostiteľa.
+6-AVvPMdyzrLjNP6LPbr0w `std`: pridá iba konverzie na `std::io::Error` a prepája `hio_trait/std`, `thiserror/std` a voliteľné `bytes/std`.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: zapne `ByteBuf` aj `ByteBufMut`; `bytes` sám má vypnuté predvolané vlastnosti, takže je použiteľné aj v `no_std`.
+0UTdH_Ult6r3VZZb1YY2lg Závislosť `libc` na Unixe má vypnuté predvolané vlastnosti, takže zostavenie `#![no_std]` s `--no-default-features` je možné.
+33NHb8l53DH1eXEsc6nuWw Bez `std` sa `BufError` stále dá konvertovať do `hio_trait::IoError`; len konverzia na `std::io::Error` je obránená. Alokácia stránkových blokov na bare-metal cieľoch prebieha cez `alloc_zeroed` globálneho alokátora, uvoľnenie cez `dealloc`, `discard_chunk` vráti `false`.
+poKragILYLYgze79K3O9rw # Chyby
+7VqfcHP6nea_10nFP_VZUQ `BufError` má tri varianty: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` a `OffsetOverflow { off, delta }`. Pri zapnutom `std` sa konverzia na `io::Error` jednotne mapuje na `InvalidInput`; v ľubovoľnej kombinácii vlastností sa dá konvertovať do `hio_trait::IoError`.
+GNakZMKWONZNsIWmoFjxLQ # Podrobnosti vyhodnotenia výkonu
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/ku/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng Tabaqa bingehîn a buffer a runtime-a hio; ji bo xulka bûyeran bi hîle-yek ve hêlê hevwexşê, dîtina tûj, xwedî-cihî ne-atomî, hewza blokên rûpel-erastekirî, û kombînerên xwendin-şîrandinê bê-pakêkirinê peyda dike.
+ZNE2gIc8eYp2S3ePgMXGrA Dema xwendin-şîrandina tam-bûyî de, kernel bufferê xwe de digire, rewşa bikarhênerî nikare nîşanek serxwebir bîhêle; piştî vegerê buffer divê bi awayekî ne-guherandî were xestekirin. `hio_buf` van sînorkirinan di cûreyî de sabît dike: adresa di demjî de aram dimîne, xwedîcarî bi tevahî tê dayîn û careke din tê avakirin; ne serkeftinê ne jî bê-karhatin alokirinê winda dike.
+hSPAURM6WzjoR7hZLeSyMA # Nirxandina Performansê
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Taybetmendiyên bingehîn
+4wTCQXRKlOBmUGD4ChhJfA Danûstandin bê-alias: token xwedîyariya tevahî digire, dema kernek bikar tîne referansên lenger tune ne.
+zA_D10rINNRJXKL_zE8grQ Adresa aram: barkirina nêzîkî berî danîna bo kernekî li bloka parvekirî tête bilindkirin, veguhandina token adresa tune nake.
+ZX847SwBiBn7ZL9_jtQaGQ Dîmena xurtkirî: offset bi `u32` tê hilanîn, veqetandina dubare bufferê nakeve.
+BCar5YEkxUAkdq1LSbaMPA Hejmarandina ne-atomî: di nav tek-çekî de hejmarê xwedîyariyê bi intekî asayî tê parastin, fermanên atomî tên qutkirin.
+8bbSUwtwbQ6-hnbjiSnTyA Xwedî-cihî guherbarî tûj: `LocalBufMut` bi `Backing`-ê bi-nîşanê ve "alokirina ne-avakirî" û "serê parvekirî" di nav 32 baytan de pêk tîne, baskirina pêngavê careke din nîşana adresa bingehîn hewz nake.
+1NGKKx4kIA5OFNfk1jUKug Yek-alokirina qûpandinê: `LocalBufMut::with_shared_cap` ser û barê rasterast dialoke, piştre `freeze` tenê serê hebûyî dişopîne, alokirina duyemînê parastî dike.
+XZn-4l92k0ZlidcxrxJpiA Îstatîstîkên blokên çalak: `BufPool::total_live_block_cnt` hejmara blokên di karê de ji bo pênc cûre-hezkan kom dike.
+wze2Aoqp0lXvK-rzQB1lhg Hewza bê-kopyakirina sifirê: dondan tenê xwedîyariyê dide, blok dema dîmena dawî tê azadkirin tê vegerandin.
+eZKwmkcKy8MEZyl06aGW1Q Vegerandina valakirî: li gorî asta jorîn a çalak tê bestandin ka naverokê ji hevû veqetînin an pelên mayî li cihê xwe binîn.
+ya7bBmlsYwHm7YyXqAQ-5A Yekgirtina mezinahiya rûpelê: `page_byte` rûpel-bingehînê pêvajoyê dixwîne, `io_align` mezintirîn ji rûpel-bingehîn û `ALIGN_4K` digire, `page_round_up` / `page_round_down` ji bo nûvekirina blokên rûpelî û baskirina qadan tê bikaranîn; rûpelên 16 KiB ên Apple Silicon wekî 4 KiB nayên hesibandin.
+tNyhnlIY12ZZh7yi9yL1zQ Serkeftin bufferê nakeve: kombûyer şêl û bufferê bi hev re vedigerîne.
+lH-vzEuTcacYw_LSsxDF7g `bytes` ê bijarte: pêkanîna `Bytes` û `BytesMut` pêşkêş dike.
+I7HDcM1u52HgSyzTQSHn2Q Bixweber `no_std` + `alloc`: ji bo armancên bê-sîstema xebatê jî kompîleyê dikare, `std` tenê veguherîna xebatên kîtê standardê zêde dike.
+FUjSdWX5QRplGnSFU0CTbw # Rêza dosyan
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: derxistina modulan, hemû cureyên vekirî ji rêza crate têne birîn.
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` û veguherandina bo `io::Error`.
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: banga sîstemê veşartî û kaxe-mezinahiya rûpelê, îşaretên rûpelên mezin, nûvekirin û berdana blokên rûpelî, avakirina rûpelên mîhendî.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, û bi gotina `bytes` ê bijarte re `ByteBuf` û `ByteBufMut`.
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` û `AlignedBuf`.
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` û taybetmendiyên firehkirina veqetandinê li her du aliyên xwendin/vekirinê `IoBufExt`, `IoBufMutExt`.
+zRELvJLvrh61apeUxb1DiA `src/local/`: `LocalBuf`, `LocalBufMut` û nîşanên `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` û `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` û `ManagedBuf`, ji bo ve-bikaranîna bufferên wergirtina birêveberkirî ya paş-aliyên torê; `new` dema avakirinê `buf_len`ê di cûre-hezê de çareser dike û bi kaxê ve dihêle, `acquire` bi wî rêzê ve blokê rasterast diparêze, dema ji rêza herî mezin derbas bibe nayê piştgirîkirin rapor dike.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: çar taybetmendiyên kombûyer, û `copy_managed` û `copy_managed_pooled`.
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: nûşandina temam a çalak.
+BXoO_HU2cZBOVow1rNM8zA # Bikaranîn û rûwer
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! Navsera navendî ya `hio_buf`: hêlê hevwexşê û dîtina tûj, xwedî-cihî ne-atomî cihî,
+hlrpMIW6jhF9YLJYdr_ymA //! hewza blokên rûpel-erastekirî, û kombînerên herêmi bi berdan-daxwaza berî,
+9gbI5V7_8YKYjDsRNELc0A //! hemû bi tekerê yek-bernameya hêsan a li ser simûlasyona veguhastina parçe-çêkirî têne ajotin.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// Li ser hîla niha `fut`ê heta temamkirinê vedişevirê.
+gr3HzjBFC6qmHrelsQeRiw /// Her veguhastina simûlasyonî ya jêr bê-çavdêriya bexşandinê diqede, yek xulka girêdanê bes e.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Çavkaniya parçeyan: yek `read` herî zêde `frag` bayt didide dest.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // SAFETY: ji `pos` di nav barê de `take` baytên xwendin-hebûnê hene,
+I7fyYxpzVVcsllUjuiTvsQ // buffera armancê `buf_cap()` baytên şîrandin-hebûnê digire.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // SAFETY: kopîkirina jorîn tenê `take` baytên pêşîn baş-kirî ne.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Derketoya parçeyan: yek `write` herî zêde `frag` bayt wergirtî ye.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // SAFETY: piştî veqetandinê her buffera xweser yek bexsa derbasdar heye,
+GFbVEUUuF7L07JqdLQU4hg // `take` hê di nav navbera xwendin-hebûnê de ye.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // SAFETY: `raw` yek tenê tokenê ya vê banga de ne-vegerandî ye.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Çavkaniya birêveberkirî: `fill_buf` deriyekî herî zêde `frag` bayt diparêze.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Hêlê hevwexşê û dîtina tûj. `slice_mut` deriyekî şîrandin-hebûnê vedibe,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` wê diparse, `into_inner` xwedîcarî vedigerîne, piştre `slice`
+Td61BkxaX4SRTL16xHyapA // pêş-başkirî dixwîne, careke din alokirinê nake.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Du bufferên xweser di nav vektorekî belav-komkirî de wekî yek têne hevbirîn, ji bo yek banga ve.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Xwedî-cihî cihî. Pêş-başkirî qûpkirî û paşî qûpkirî careke alokirina parvekirî dibin,
+BZCwDExj2FpT4x1MhLBbGQ // tîrkirin kopî nake, blok dema bûye xwedî-cihî tenê tê veguherandin.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Hewza blokên rûpelî. Yek ji rêza herî biçûk a guncawer digire, bi xwendina parçeyan wê diparse û bê-kopî qûp dike;
+dHuVdSNgLvrrdaxIfPYLjQ // dema dîtina qûpkirî derket, blok vedigere, qada rûpelên vala yê dawiya baskirinê derve tê rakirin.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Kombînera berdan-daxwaza berî. `read_exact` çavkaniya parçeyan diparse, `write_all` derketoya parçeyan vala dike,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` dide xwedî-carbera birêveberkirî deriyekî wê yek hewzayî blok-erastekirî derbas bike.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Nîşandana temam û barkirbar [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs) de bibînin.
+chuYXfB1PfdE_QTkVw4REw # Rûwer
+1l9ETxPjRX2ylbgAt1lf8g # Qeydkirina erastkirî
+TXPFEJBb3cn9rb-beoLaJQ `AlignedBuf` adresa xwe ya destpêkê bi `ALIGN_4K` (4096 byte) erast dike, struktura 24 byte digire, ji bo xwendin/vekirina rasterast; ew xwedîyariya tevahî ya bloka hildigire, dikare di nav navgiran de were veguhestin, lê byte-ên veqetandî neyê parvekirin.
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: `cap` byte dialoq dike, dirêjahiya xuya sifir e; heke veavakirin naskirî neyê gotin, ya yekem `BufError::CapOverflow` vedigerîne, ya din rasterast ditirse.
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: `cap` byte dialoq dike û bi sifir destpêkek dike, dirêjahiya xuya wekî qebîl e.
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: dialoq dike û `src` kopî dike, dirêjahiya xuya wekî dirêjahiya perçê ye.
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: qebîl, dirêjahiya xuya û kontrola valahiyê.
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: adresa byte-a yekem û pêşgirtina xuya.
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: veşartina hemû byte-an, qutkirin, veguhertina dirêjahiya xuya; `set_len` `unsafe` e, dema ji qebîl zêde be heta qebîl tê qutkirin.
+uXoQ2HNQUKQvoXva_bI1Ew Nirxa vala nîşandeke lenger a bi adresa `ALIGN_4K` bikar tîne, perça sifir-direjî hîn jî meş e; `Deref`, `AsRef` û `AsMut` hemû nîşana pêşgirtina xuya didin. Token-a `IoBuf` adresa, qebîl û direjî ye, `IoBufMut` tevahî qebîlê jî dide bo kernekî.
+ejBAoDP_r1mbjKR6ZFTfGg # Dîmena xurtkirî
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` li ser buffera binîn `start..end` dihêle, du jêder bi `u32` re têne şikandin, `Slice<Vec<u8>>` li armancên 64-bît 32 bayt, li armancên 32-bît 20 bayt e, tîrkirina careke din alokirinê nake.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: li gorî pêşgirtina destpêkekirî û qebîla veqetandî rêzarê kontrol dike; derve rêzê `BufError::SliceOutOfBound` vedigerîne, dema offset-a dawî di nav `u32` de nediye `CapOverflow` vedigerîne.
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: xwedîyariyê vedigire an bihîstina xwedîyariyê, du yên dawî ji dîmenê derdikevin.
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: offsetên mutleq ên dîmenê di nav buffer-a bingehîn de.
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: du dîtina hevûdu yek dike, jêder li gorî bufferê derve.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: ji bo her buffer-a tenê-xwendinê dîmenekê veqetîne, `slice` dema derve rêzê ditirse.
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: ji bo her buffer-a veqetandî dîmenekê veqetandinê veqetîne.
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` `IoBuf`, `IoBufMut` û `SetLen` wate dike: dema jihevveqetinê adresa bingehîn ber bi destpêka xuya ve tê bilindkirin, token xwedîyariya tevahî digire, dema vegerandinê dîmena heman bi tokenê tê avakirin.
+CQWpWtL-ovekUj0V0OLyYw # Veqtora du-perçeyî
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` cûpelê du bufferan e, qadên vekirî ne, bi yek bixweberî dikare du perçedan bike.
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: pakirina û vegerandina du xwedîyaran.
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` hema hema 2 ye, `total_len` komî du dirêjahiyên destpêkekirî ye, `into_raw_vec` herî zêde du entirîn dinivîse.
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` komî du qebîlan e, `into_raw_mut_vec` herî zêde du entirîn veqetandî dinivîse, `set_vec_len` pêşî perçeya yekemê tijî dike paşê perçeya duyemînê dialoq dike.
+0rAhvUGS9ZYxv3KEcxLUqw Piştî jihevveqetandina buffer-a yekem tokenê pêşî li girtinê digire, dema jihevveqetandina duyemîn ditirse girtinê yekemê vedigerîne, ne bufêr nakeve û ne dîsa jêbirinê nake.
+XqxMgPaqfu5kHqElM1adyw # Xwedîyariya herêmî
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` û `LocalBufMut` tenê ji bo yek çekê ne, hejmarandina referansê di nav `Cell<u32>` de ye, cure bi hem `Send` ne hem `Sync` tê nîşandan.
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` sê rêbazên hêlanê hene: barê ku ji `INLINE_CAP` (23 byte) zêdetir nabe, di nav deyînin de tê hêlan; barê statîk `&'static [u8]` bi cîhê xwe digire; barê mezintir di beşek parvekirî de tê hêlan. Du serûber hene ji bo beşên parvekirî: beşa asayî 16 byte `RcShared` û barê di heman belavkirinê de dixe, serûberî ji-vebirî `DetachedShared` bi veqandî tê belavkirin û nîşana beşek bêrûyê bi mezinahiya rastîn nîşan dide. Tenê `LocalBuf` `Clone` dimeşîne: barê nav-deyî byte-ji-byte tê kopyakirin, barê statîk tê parvekirin, hejmar a beşên parvekirî yek zêde dike.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` `Deref<Target = [u8]>` û `AsRef<[u8]>` dimeşîne, `LocalBufMut` jî `DerefMut` û `AsMut<[u8]>` lê zêde dike.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: sînora jorîn a barê nav-deyî, sabît 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: nirxa vala bufferê nake, barkirina statîk kopî nake.
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: barê di nirxa navxweyî an birêka parvekirî ya normal de kopî dike.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: barê ku ji `INLINE_CAP` zêdetir nabe navxweyî tê kopîkirin; barên mezintir rasterast belavkirina heap ya `Vec` digire, ne kopî ne jî nû-belavkirin; vektorê vala wekî kopîkirina normal tê hesibandin û xweber tê berdan.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: byte-ên xuya.
+059C-3kGELZGGnaJw4IhYw `slice`: barkirina nêzîkî wekî nirxeke nêzîkî ya nû kopî dike; barkirina statîk û bloka parvekirî bê-kopyakirinê tê parvekirin, bloka parvekirî pêşî +1 dike paşê nîşanê ber bi pêş ve dike.
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: li cihê diyarkirî byte-ên xuya dike du, bloka parvekirî tenê referansê +1 dike û nîşanê vediguherîne, barkirina nêzîkî li cihê xwe kopî dike.
+mVMy0onX-QX311A54zqPfA `try_into_mut`: tenê dema bar birêka parvekirî ya normal an birêka ji-cihkirî be û `ref_cnt == 1` be serkeftî ye; navxweyî, statîk, hîn xwediyên din, û birêkên pûlê wekî ne wekî xwe dîvêrten. Birêka ji-cihkirî hem ji serokê veqete û wekî buferê nivîsbarê bê-serokî li gorî bingeh û kapasîteya orjînal vedigere. Dema serkeftî `len > 0` ji `ptr` heta dawîya birêkê dikare were nivîsandin, `len == 0` rasterast pêşîya xwe deraşîne.
+j1ixPPM-iah6Pkfr02j9SA `IoBuf::into_raw` ya `LocalBuf` barkirina nêzîkî ya ne-vala pêşî li bloka parvekirî bilind dike, veguhandina token adresa ku bo kernekî hatiye dan tune nake; barkirina nêzîkî ya vala adresa lenger a dirêjahiya-sifir vedigerîne. Token-a `LocalRaw` nirxa orîjînal bi tevahî digire, `from_raw` rasterast vedigerîne.
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` rêbaza navxweyî nîne, ne jî `Clone` dîsa: `with_cap` dema `cap > 0` rasterast birêkeke zûr a bê-serokî ya tam `cap` byte belav dike, tu serok lê zêde nake, lewra daxwaza 4 KiB tam li ser pîvana 4 KiB a belavkerê dixe; `cap == 0` wekî `new` tiştekî nabe. Nîşandana tena birêka zûr rader dibe.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: nava xalî çêdike, beşek bêrûyê bi rast `cap` byte belav dike, an jî serûbera parvekirî û barê bi yek belavkirinê çêdike, ji bo ku paşê `freeze` bi rasterastî biguhezîne.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: dirêjahiya xuya, qebîl, kontrola valahiyê û mayiya veqetandî.
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: xwendin/vekirina byte-ên xuya û veguhertina dirêjahiya, `set_len` `unsafe` e.
+gKCcTZBoPD3D35qFFAo8Ng `clear`: hemû byte veşêre û dema ew xwediyê tena be, pêşîya ku ji serê birêkê vala bûye dîsa li kapasîteyê zêde dike; birêka ji-cihkirî hem ji serokê veqete û dîsa bê-serokî dibe.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: dema kapasîteya mayî bes be tiştekî nabe; dema xwediyê tena be û hemû birêkê bes be pêşîya dîsa serê birêkê dixe û pêşî berdidibe; berevajî birêkeke zûr nû belav dike, kapasîte wekî mezinahiya herî mezin a `len + additional`, `GROW_MIN` (64) û ducarîya kapasîteya kevn, paşê pêşî kopî dike.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: pêşî cihê diparêze paşê zêde dike.
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: at byte pêşîn an hemû beşa xwe dibe `LocalBuf` a tena-xwendinê, û bi nirxa guherbar li heman birêkê beşdar nabe û qadên wan hev nabe; birêka bê-serokî dema yekem car parve dibe ji-cihkirî serok lê zêde dike, `freeze` barê ku ji `INLINE_CAP` zêdetir nabe kopî navxweyî dike û birêka zûr berdidibe.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` token-a ku bo kernekî hatiye dan e; `into_raw` ya `LocalBufMut` pêşgirtina xuya dide, `into_raw_mut` tevahî qebîlê dide.
+aHRXTSnk5QgpQuBPLF8kZw # Mezinahiya rûpelê û hevwexşî
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) tenê hevwexşiya herî biçûk a I/O ya rasterast e, wekî rûpel-bingehînê kernelê ne: rûpel-bingehînê Apple Silicon 16 KiB e, hin armancên arm64 Linux 64 KiB ne. Dirêjî nûvekirina `PageArena`, baskirina qadan `discard_range` û jêderên `F_NOCACHE`/şîrandina rasterast a paş-aliyê divê li gorî rûpel-bingehînê were hesabkirin.
+90OkjziEpjwpJFudkKW-iw `page_byte`: rûpel-bingehînê pêvajoya niha, li Unix-ê ji `sysconf(_SC_PAGESIZE)` ve tê çareserkirin; dema `feature = "std"` bi `OnceLock` tenê careke kax dike, ava-bera `no_std + alloc` her carê dixwîne, `OnceLock` nabikare; Windows, Miri û ne-bê-sîstema xebatê berdana `ALIGN_4K` dike.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`, I/O ya rasterast û veguhastina bê-kaxe ya asta nîşankeran bi wî hûrkî ve yekgirtî ye.
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: dirêjî bi rûpel-bingehînê temam ve ber bi jor/ber dewan; dema derbasbûna ber-jor de `usize::MAX`-ê dixe, dema alokirin hewz be hîn jî bi kontrola rêzkirinê tê redkirin.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` kapasîteyê ber bi jor ve bi rûpel-bingehînê temam dixe, `len` hêz-ber ji rûpel-bingehînê ye; `discard_range` tenê ber bi nav ve bi rûpel-bingehînê temam dike, qada di navbera rûpelan de ne dike ku daneyên rûpel-biçe ên hîn jî zindî bin birîndar bike.
+WStAm_ubq8sIP2oB1miA0Q # Hewza bloka-pelan
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` pênc pileyên mezinahiya blokê ne, `CLASS_CNT` 5 e.
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` bi rêz 1, 2, 4, 16 û 64 KB ne.
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: sê pileyên pêşîn ji her warê bloka-pelanê 64 blok ne, `K16` 32 blok e, `K64` 16 blok e.
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: mezinahiya blokê carî hejmara blokan, her dem carê 4KB-ye.
+AaYFspzrby3fvltxzjNjcQ `for_size`: pileya herî biçûk ku wê mezinahiyê dihewîne, sifir an ji 64 KB mezintir `None` vedigerîne.
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` siyaseta vegerandinê rave dike, `new` bi domandî warê bloka-pelanê nagire, paşî du lîstikên valakirî yekserî vegerîne.
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: hejmara herî kêm a warên bloka-pelanê ku di valahiyê de têne parastin, ji her pile.
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: çend lîstikên valakirî yekserî paşî vegerandînê were destûrkirin.
+3fITQLDW4CAxx8BfeCtYDw `BufPool` di nav tena nukerê de beşên pîvajî bi pênc pîvan hildigire, her beşa pîvajî rasterast ji navkê tê nûveyînandin, rewşa blokê di nîşandara `u64` de tê pêktîkirin: 64 pîvajiyên yekem bitên karûbarî li ser tenê navxweyî ne, yên zêdetir di nîşandara zêde de tên danîn. Belavkirin û vegerandin rêyên germ ên navxweyî ne; dema vegerandinê tenê dema pîvajî ji her-tije ber bi valayî ve diçe bitên karûbarî tên nivîsandin, rewşên din nîşanderê nanêqîşînin. Rewşa tenê di `UnsafeCell` de ye, her operasyona tenê di heman bixwe de yek carê bişopîna serxwebûyî digire û rasterast dawî dibe, ne kolîşona bişopînê derdikeve, ne jî ceribandina `RefCell` a dema karkirinê; `handle_cnt` li serê saza yekem a sazê ye, bi hejandina `Rc` û saza germ a tenê yekem bi kera yekem a cache parve dike, rêya vegerandinê berî ku rewşa vala bigihîne wê dixwîne.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: hewza diaxize û siyasetê dixwîne an diyar dike.
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: blokê ji pileya diyarkirî an mezinahiya herî biçûk a dihewîn vedide, ya duyemîn ji bo sifir û mezinahiya zêde `None` vedigerîne.
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: xwêndina nanosekoundê ya zêdebûyî qebûl dike, li gorî navînî bilindbûyî ya girêdayî hêzê asta jorîn texmîn dike, warên bloka-pelanê yên valakirî ji naverkê veqetîne an pelên mayî li cihê xwe dide, hejmara vegerandî vedigerîne.
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: hejmara beşên çalak bi tena an ji hemû beşên çalak, qadên beşên rûnkirî û hejmara byteên rûnkirî.
+dpITRB996STQYkPq2MalOA Klonekirin tenê hejmarandina destkêşiyê zêde dike; dema destkêşiya dawî tê azadkirin, warên bloka-pelanê yên bi tevahî valakirî rasterast ji naverkê veqetin, warên şûştî dema blok-a dawî tê vegerandin bi xwe têne azadkirin.
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` `ReclaimHook` temsîl dike, `on_reclaim` ya `BufPool` berhevbar ji `trim_idle_rss` ve dipejirîne.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: `Weak<dyn ReclaimHook>` ya girêdayî rewşa hewza parvekirî vedigerîne. Hek li ser qada blokên rûpelî zindî dimîne, dema ajotinê heka baskirinê dikeve nav xebatê wateye li ber xebata `Weak`-ê tena `Rc<BufPool>` bihêlin ne.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` bloka veqetandî ya veqetandî ye, çatkirin, donandin an azadkirina tokenê blokê dîsa vedigerîne li warê bloka-pelanê.
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: dirêjahiya xuya, mezinahiya blokê, pile û veguhertina dirêjahiya.
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: byte-ên xuya û veguhertina dirêjahiya ya `unsafe`.
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: dîtina ne-başkirî ya blokê temam û adresa bayta yekem, ji `len` qut nabe; alîkarên xwedî headroom/tailroom dema `len` sifir be jî dikarin rasterast jêderên herûdem bibînin, bêyî xwe kaxa adresa bingehîn bigrin.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`：Bi awayê daxwazê dirêjahiya xuya heta `offset + need` fireh dike û qateke nivîsbar vegerîne; sifirkirina dubare ya blokên bi tevahî amadebûyî derbas dike; tenê dema ku berê bi nêrînek ne-amadekirî wateya blokên tevahî xirab bibe, beşa ne-nivîsbar a dawî bi sifirê tije dike.
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: byte-ên xuya wekî `LocalBuf` tenê-xwendinê don dike, sereke bi serekeke blokê bi callbacka jêbirinê ya diyarkirî tê guhertin; her çend hemû destkêşiyên hewzê hatin azadkirin jî, dema dîmena dawî tê çatkirin blokê dîsa vedigerîne li warê bloka-pelanê a rast, nirxa vala rasterast tê vegerandin.
+YCWuDBhM0WpwD_g1jfbKSA `IoBuf`, `IoBufMut` û `SetLen` wate dike; token-a `PooledRaw` bloka tevahî digire.
+NfRfJpaMVyKLy-6EyzxoSA # Kombûyer
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` û `WriteAtRentExt` ji bo hemû çavkaniyên vegotî otomatîk têne watekirin, `impl Future` ya xwezayî vedigerîne, bê-korpilandinê.
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: `0..buf_cap()` diparê; bira yekem rasterast buferê dide berhevokê, bi `Slice` ve nake, piştî pûrbûnê dîvêrte, tenê dema xwendina qismî an `Interrupted` dikeve xelekî domandina; kapasîteya sifir rasterast serkeftî ye, zêdetirî `u32::MAX` berî destpêkirinê tê redkirin; çavkaniya berê dawîbûnê `UnexpectedEof` dide, dema berhevok buferê biçûk dike `InvalidData` dide.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: hemû pêşîya destpêkirî dinivîse; bira yekem wekî berê rasterast buferê dide ber hev, piştî nivîsandina yekcar dîvêrte; dema wergirtûyî tu byte nagire `WriteZero` dide.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: li gorî `total_len` vektorê temam diqede, piştî şîrandina beşî ji hêla kursera navxweyî ve baytên qebûlkirî veşartî ne, gava ba ji cihê rastê dest pê dike; `(encame, hejmara baytên qebûlkirî, vektorê orjînal)` vedigerîne, dema serkeftinê jî pêş-şîrandinê dide, alîkar li gorî wî diyar dike ku çawa dikare bi tevahî careke din bişopîne.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: bi `&self` ji `off` ve xwendina rasterast dike, offset bi pêşveçûnê ve tê bilindkirin; komkirina offset-ê ji `u64` derke `BufError::OffsetOverflow` tê raporkirin.
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: bi `&self` tevahî pêşbenda avakirî li cihê wê dinivîse, nivîsandina hevpar a parçeyên ji-veber li ser heman destikê dihêle.
+kzx86e17HWNffNFajPmYxg Dema serkeftinê, buffer bi şêlê re bi hev re vedigerin.
+DLhnK_pQIbU6BWL4mxDecQ # Kopîkirina serdest
+L68sJCFX13luO2RUJzlEig `copy_managed` û `copy_managed_pooled` perçeyên ku xwendinê serdestê her carê veqetîne li derguhê dinivîsin, perçe pêşî li navberê kopî dike, paşê `consume` wê betal dike, paşê derguh tê dan, ji ber vê yekê derguh navbera xwendinê bi bufferê naperve dike.
+y4q-ITHYSCBWdpfg6CPh2Q Her du xuleke heman bi hevpar: kapasîteya kaxê dema ji deriyekî niha biçûktir be careke din tê xwestin, neka bi hevpar tê bikaranîn; derî berî `set_len` rasterast bi kopî dike kaxê, piştre `consume` wê derdixe xebatê.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: gava yekem kaxekî `LocalBufMut` bê-ser a 64 KB bi-qat dialoke.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: lîstika yekem li gorî mezinahiya perçeyê ji hewzê blokê herî biçûk a dihewîn digire, dema perçe mezintir dibe herî zêde heta `K64` diçe, ji hemû pileyên derve `InvalidInput` tê raporkirin; blok-a navberê ji hewzê ye, serkeftin an betalbûn rasterast tê vegerandin.
+04hsi1xZodmT3-7jMjytBQ Her du hejmara tevahî ya byte-an ên ku derguh qebûl kirine vedigerîne, hejmar ji `u64` derve `InvalidData` tê raporkirin.
+8ahGbc3hY8CASZM3yRN8lQ Cûdahiya her du tenê li çavkaniya navberê ye: ya yekem blokê heapê diaxize, ya duyemîn blokê hewzê dîsa bikar tîne.
+YwGC61PiPBuce3LGiOs4EQ # Destkêşiyên byte-ê bijarte
+DkI0hl3h0eM3OVtnV-jXSg Dema gotina `bytes` a bijarte were çalakkirin, `ByteBuf` `Bytes` a neguhêrbarê digire, `ByteBufMut` `BytesMut` digire, her du `#[repr(transparent)]` ne.
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, û veguherandina du-alî bi `Bytes`; `IoBuf` wate dike, token hema hema `Bytes` e.
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; `IoBuf`, `IoBufMut` û `SetLen` wate dike, adresa veqetandî tevahî qebîlê dihewîne.
+tA23ZZlj9wBszk_tJgd2Ng # Taybetmendî û derxistina kompîleyê
+IbwZ13g_pjQFzdcrcXQTAw Bixweber `std` çalak e; dema ku bigire bi `#![no_std]` + `alloc` tê kompîl kirin, li armancên bê-sîstema xebatê wekî `aarch64-unknown-none`, `x86_64-unknown-none` kar dike.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: tevgera hunernî wekî ye dihêle.
+6-AVvPMdyzrLjNP6LPbr0w `std`: tenê veguherîna `std::io::Error` zêde dike, û `hio_trait/std`, `thiserror/std` û `bytes/std`-a ne-tewrasterast dişopîne.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: `ByteBuf` û `ByteBufMut` çalak dike; `bytes` xwe taybetmendiyên bixweber digire, ji ber vê yekê li `no_std`-jî kar dike.
+0UTdH_Ult6r3VZZb1YY2lg Girêdayî `libc`-ê Unix-ê taybetmendiyên bixweber digire, ji ber vê yekê ava-bera `#![no_std]` ya `--no-default-features` kar dike.
+33NHb8l53DH1eXEsc6nuWw Bê `std`, `BufError` hê dikare bibe `hio_trait::IoError`, tenê veguherîna `std::io::Error` derxistî ye. Alokirina blokên rûpelî li armancên ne-bê-sîstema xebatê bi `alloc_zeroed` ya alokerê global tê kirin, berdan bi `dealloc` ve tê, `discard_chunk` `false` vedigerîne.
+poKragILYLYgze79K3O9rw # Şêl
+7VqfcHP6nea_10nFP_VZUQ `BufError` sê guhêr e: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` û `OffsetOverflow { off, delta }`. Dema `std` çalak be, veguherîna bo `io::Error` bi yek-çewra ve `InvalidInput` dixe; di her kombînasyona taybetmendî de dikare bibe `hio_trait::IoError`.
+GNakZMKWONZNsIWmoFjxLQ # Hûrgelên Nirxandina Performansê
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/is/P0YDIoKFr6-uVU5_XuqHkg
+dOZTkDp0xuEJ4lp68JdmLQ # hio_buf
+3GYdNWzWz8APzVWjVw4Fng Grunnlagstæra fyrir búffur í hio-keyrslumótinu, veitir samstillta geymslu, þéttar sérsýnir, óatómískar staðbundnar eigurskipulög, síðusamstillta síðublokkpotta og pakklausar les-/skrifasamhverfingu.
+ZNE2gIc8eYp2S3ePgMXGrA Fullbunaðir les-/skrifaköll krefjast þess að kerfisþátturinn skili ekki einkasýni eftir sig meðan kjarninn heldur á búffunni, og búffan skal skilað í sömu stöðu eftir endurgjörð. `hio_buf` festir þessi takmarkanir í tegundir: slóð er stöðug í allan líftíma, eigur er skiluð heild en endurbyggð, hvorki mistök né hættir leka úthlutun.
+hSPAURM6WzjoR7hZLeSyMA # Aflmeting
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Grunneiginleikar
+4wTCQXRKlOBmUGD4ChhJfA Engin vörpun skiluð við skiptingu: letturinn heldur heilum eigendumátt, engin ógild vörpun á meðan kjarninn notar.
+zA_D10rINNRJXKL_zE8grQ Heimilisstaður stöðugur: innfelldur greinargagn hækkaður í sameigða blokk áður en skilað er til kjarna, flutt letturinn gildir ekki vísi.
+ZX847SwBiBn7ZL9_jtQaGQ Þétt útsýni: frávíkur geymdar í `u32`, endurtekin skurðsla án nýrrar úthlutunar.
+BCar5YEkxUAkdq1LSbaMPA Óatómsk tala: á einum kjarna er algengt tala notuð til eigandatala, án atómskra skipanir.
+8bbSUwtwbQ6-hnbjiSnTyA Þétt breytileg eigurskipulög: `LocalBufMut` notar merkt `Backing` til að pakka „þurra úthlutun" og „deilda hönd" inn í 32 bít, forvinda endurúthlutun krefst ekki lengur sérstaks grunnslóðarviðurs.
+1NGKKx4kIA5OFNfk1jUKug Eina úthlutun frost: `LocalBufMut::with_shared_cap` úthlutar hönd og gagna beint, síðan flytur `freeze` aðeins til gagnandi hönd, sparað annarri úthlutun.
+XZn-4l92k0ZlidcxrxJpiA Virkum blokkum: `BufPool::total_live_block_cnt` sameinar fjölda í notkun í fimm stærðflókka.
+wze2Aoqp0lXvK-rzQB1lhg Þingað zero-copy: frjósa skilar einungis eigandur, blokk skilað þegar síðasta útsýni frjást.
+eZKwmkcKy8MEZyl06aGW1Q Auðskráð endurnýting: ákvarðanir um að fjarlægja kortun eða fella inniþjálfandi síður byggðar á virkri hámarkslínu.
+ya7bBmlsYwHm7YyXqAQ-5A Einlita síðastærð: `page_byte` les grunnsíðu ferlisins, `io_align` tekur stærri af grunnsíðu og `ALIGN_4K`, `page_round_up` / `page_round_down` notaðir fyrir síðublokkvinnslu og endurúthlutunarsvið; 16 KiB síður Apple Silicon eru ekki taldar 4 KiB.
+tNyhnlIY12ZZh7yi9yL1zQ Villur losa ekki buffer: samstillar skila villu og buffer samstundis.
+lH-vzEuTcacYw_LSsxDF7g Valfrjálst `bytes`: veitir veldingu yfir `Bytes` og `BytesMut`.
+I7HDcM1u52HgSyzTQSHn2Q Sjálfgefið `no_std` + `alloc`: keyrslur án stýrikerfis markmið er mögulegt, `std` bætir aðeins staðlaðar rafmismunaraðgerðir.
+FUjSdWX5QRplGnSFU0CTbw # Skrársetning
+h-0SE9_QPds5cmhEM1Gkkw `src/lib.rs`: kaflaútflutningur, allir almennt til þegar gerðir innborgaðir frá rót krófs.
+ilUxf7Dvf-gVDQltqRjwGQ `src/error.rs`: `BufError` og umbreyting í `io::Error`.
+sI9FH8GIUZNo4LgmgkehuQ `src/sys.rs`: Einkaleyfi kerfiskall og síðastærð geymsla, stórsíðu vísbendingar, síðublokkvinnslu og úthlutun, fasta síðuhúsku.
+CFIHVI22D_NzCxAtKOkjGA `src/raw.rs`: `IoPair`, auk `ByteBuf` og `ByteBufMut` ef valfrjálst `bytes` eftirfylgni er virk.
+anh-LyqgomOULbGbB9rLDg `src/aligned.rs`: `ALIGN_4K` og `AlignedBuf`.
+G3thR0rJ3_uC6mOEssb8hQ `src/slice.rs`: `Slice` og skurðframingar fyrir les- og skriftahlið: `IoBufExt` og `IoBufMutExt`.
+zRELvJLvrh61apeUxb1DiA `src/local/`: `LocalBuf`, `LocalBufMut` og eyðiklin `LocalRaw`, `LocalMutRaw`.
+dafrsySC2wf0WybrNlMMwg `src/pool/`: `BufPool`, `PoolCfg`, `PooledBuf`, `PooledRaw`, `SizeClass` og `CLASS_CNT`.
+Ks-PXJgFywv3xaiCLaEE8Q `src/managed.rs`: `ManagedBufPool` og `ManagedBuf`, fyrir stýrðar viðtekningarbúffur í netbakenda; `new` skiptir `buf_len` í stærðflókka við myndun og geymir, `acquire` notar beint þann flókk, við yfirskref frá hámarki er óuppsett tilkynnt.
+thjFo38aC4qTc-a4ESyE1A `src/comb.rs`: fjórir samstilla-eiginleikar, auk `copy_managed` og `copy_managed_pooled`.
+F_8gaOOpdcSv7iHAk9JmHg `examples/buf_basic.rs`: fullkomin keyranleg dæmi.
+BXoO_HU2cZBOVow1rNM8zA # Notkun og gómi
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+KPxHlW6WwSCV1myu13LXuQ //! Gera yfirsýn yfir kjarnann í `hio_buf`: samstillt geymsla og þéttar sérsýnir, óatómískar staðbundnar eigurskipulög,
+hlrpMIW6jhF9YLJYdr_ymA //! síðusamstillt síðublokkpotta, og lánsfjalla straum samhverfingu,
+9gbI5V7_8YKYjDsRNELc0A //! allt drifið af einföldum einskramskeyrslu á þeljum í samstilltum flutningi.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+9ZCB-GX0g_Ra5kdJYDgx4w io::{self, Error, ErrorKind},
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+ewRFWTALUT4DTovrrYPRVA ptr::copy_nonoverlapping,
+VRwkLnX5GsP_mCc7PPKiUA slice::from_raw_parts,
+AnQZmfN3eATi8fDyzj7PWg task::{Context, Poll, Waker},
+5mbAAiHoKrMu2YJOUFU-_w use hio_buf::{
+lPVSyBCzonv2A-FBx5QvOA ALIGN_4K, AlignedBuf, BufPool, IoBufExt, IoBufMutExt, IoPair, LocalBuf, LocalBufMut, PoolCfg,
+BaWAyOWbLLYuFDor6dBD2g PooledBuf, ReadRentExt, SizeClass, WriteRentExt, copy_managed_pooled,
+oHXjAa8RI7fSsWXsZCUSEA use hio_trait::{
+WTpfca3_k0jk8uYZVcE_mw AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoSliceRaw,
+3kh18q-pMDT5scRhVyZmwQ IoVecBuf, IoVecBufMut, SetLen,
+NPLNtRcTP3wc_Kk8LXG0kA /// Keyra `fut` til lokunar í núverandi þráð.
+gr3HzjBFC6qmHrelsQeRiw /// Hver flutningur hér að neðan lokar án vekjar, einn virkur hringur er nægilegur.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+sJsOwDwspCQOcre6PmW6bw let mut cx = Context::from_waker(Waker::noop());
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+nVN9ciPI8NDtogoGt-5Onw /// Þelupprunaleg: ein `read` afhendir mest `frag` bítum.
+dYZJwNFxqFi3Zc2wwnMXpw struct FragRead {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+v2bFM-nNEPOgU86UA0me2g impl FragRead {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+79sh2rM7gVJF7ImXZ1teug impl AsyncReadRent for FragRead {
+dmaF6pF3jlCCY6tWgddyfw async fn read<B: IoBufMut>(&mut self, mut buf: B) -> BufResult<usize, B> {
+dWImc2UAwBEnKO_il6bB7g let take = (self.payload.len() - self.pos)
+1Lvz9G-Gm1rcZocEbOCnwA .min(self.frag)
+uwqWJ9GBmz3cDBaYwHcknA .min(buf.buf_cap());
+FSeglt-ht7apoGbfQfPXPQ let head = buf.as_uninit().as_mut_ptr().cast::<u8>();
+ae7OgK9iVhwM95ki7VfKwg // ÖRYGGI: frá `pos` í hleðslunni eru `take` lesanlegir bítar,
+I7fyYxpzVVcsllUjuiTvsQ // markmiðsbúffan hefur `buf_cap()` ritanlega bíta.
+pDuqR1Sj_pKAuYyXlYk-sg unsafe { copy_nonoverlapping(self.payload[self.pos..].as_ptr(), head, take) };
+hxqXvYf4Y2F7Sq-uAkzjPg // ÖRYGGI: afritið hér að ofan uppfærði nákvæmlega fyrstu `take` bítana.
+8tLHmAYfTMAsbHAtR8hpdA unsafe { SetLen::set_len(&mut buf, take) };
+rTliaRQwmp-wiWNjoVO75w self.pos += take;
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+6_G62sO9J1paE52k2DInvw async fn read_vec<B: IoVecBufMut>(&mut self, buf: B) -> BufResult<usize, B> {
+wuu9T89KfBNoNlF59CXgBw Err(Error::new(ErrorKind::Unsupported, "read_vec unused")),
+dBaAFbjH61K8pU490ol3xw buf,
+ZwKl3d69TU0OE3t_l50Pag /// Þelmarkmið: ein `write` tekur við mest `frag` bítum.
+C7ZBr2kauALAti-8dniNmw struct FragSink {
+lFu9cNahQG-JcOaDKOj82w out: Vec<u8>,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+ODeVEoevQTmOV7ZV44iLIQ impl FragSink {
+1a0pUb7PvtgTNzxdBa55uA fn new(frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+Jt84er6pluCqBnSmVYAwiQ out: Vec::new(),
+Gdoogp_j_pzqORHCM5Zwbw frag,
+bmWjtXN2C2_e2TtfYqrpAQ impl AsyncWriteRent for FragSink {
+ODVxkhsNgE-Cyu5fh0RBbg async fn write<B: IoBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+ug2hNrRvbQ1-RbAd8Vq9bQ let take = buf.buf_len().min(self.frag);
+5DkyZ6jCQCUhb7GUX6we3g self.out.extend_from_slice(&buf.as_init()[..take]);
+np7cca7FDPk9THvUj9ZVTQ (Ok(take), buf)
+8Hgrn5Neq6w9dzSjTr55GA async fn write_vec<B: IoVecBuf>(&mut self, buf: B) -> BufResult<usize, B> {
+_tV7HEHcLljHIEdPv8j85w let mut table = [IoSliceRaw::EMPTY; 2];
+KOQmukllsVjx8OHd7kOF9A let (raw, cnt) = buf.into_raw_vec(&mut table);
+lwehZAxArVQotiZ6kyftww let mut left = self.frag;
+P7aZ_1TiuagrzlkIGn3Amg let mut done = 0;
+UCgHcTLWRCychXIATe3jRA for entry in &table[..cnt] {
+yO3dKwtdDBOK_7ppKdJsLA if left == 0 {
+RD4wEnhGzN0pEaRLziPG7w break;
+a9r6RuDL0mgt4OujqA9j8A let take = entry.len.min(left);
+ycgH_2fBO40A1E9t7kk4KA if take == 0 {
+w468E0PLXUKYdbou34bucw continue;
+gR4clUccM3dev-cNrjvCGg // ÖRYGGI: eftir sundrun er hver eigin búffa í samsvari við gildan reit,
+GFbVEUUuF7L07JqdLQU4hg // `take` fellur enn innan þess lesanlega bils.
+cOrRio9Bwd3-CSh2zT4v5Q let part = unsafe { from_raw_parts(entry.ptr, take) };
+ChmKaVNDIOsehxgDIXc_mg self.out.extend_from_slice(part);
+go079RFIu3FJKdYw_o95ng done += take;
+G_axAXQQYcP1z1jHSvId0g left -= take;
+Q-_8R_fJ2xXl77DwAUlJFQ // ÖRYGGI: `raw` er eina einkaleyfið sem ekki er endurheimt í þessari köllun.
+XXSdISvcWLfajHBji9KG8A (Ok(done), unsafe { B::from_raw(raw) })
+2k3ykElBa0N5ERw-W_Yhkg async fn flush(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+DFmPbOPArt4E0u_V46eLZg async fn shutdown(&mut self) -> io::Result<()> {
+IiaUsE3iirBwE11e74ZaEA Ok(())
+Wf1jYd_VSAbTeVbYyk7DIg /// Stýrð upprunaleg: `fill_buf` lánaði glugga upp að `frag` bítum.
+b80Qj5lz_Y_8JIc1Y_wnPA struct FragReader {
+A7tf13RG1fR2YPoqqMZuQA payload: &'static [u8],
+YlMDYewkw1NwNlP-B-Wfkg pos: usize,
+wYNJSoBrGPjULKts1xsRiQ frag: usize,
+CWWGu-_ux_ANcWUbaGVPvg impl FragReader {
+hM7uxxDjp4v5X3FRznyb8g fn new(payload: &'static [u8], frag: usize) -> Self {
+dEQbVKVC8ozkGSV9pw1yAw Self {
+N0718XqOjAotNlaaDh333A payload,
+htJDktIgzqUXs5nx8kREJA pos: 0,
+Gdoogp_j_pzqORHCM5Zwbw frag,
+3wDNIeKO3odd4HXz_MmqDQ impl AsyncReadManaged for FragReader {
+jBqXdn2awWqsqPpULJLJfQ async fn fill_buf(&mut self) -> io::Result<&[u8]> {
+XfxHbSxjG0u42q2QU9t-Mg let end = (self.pos + self.frag).min(self.payload.len());
+gxnuCEoLpG5_MFfNBQYnlw Ok(&self.payload[self.pos..end])
+jUpoKAAymQ5sbta7oG3FZw fn consume(&mut self, amt: usize) {
+nU8Tbl4o38L6saVUeaCk2Q self.pos += amt;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+3ChdKAIpD0O4tzgYqi2Z3A // Samstillt geymsla og þétt sérsýn. `slice_mut` opnar ritanleg glugga,
+qTOtTj1FljnhUJq7lWfRdw // `read_exact` fyllir hann, `into_inner` skilur eigandann, síðan `slice`
+Td61BkxaX4SRTL16xHyapA // les uppfærð frumleiðingu, engin önnur úthlutun.
+AX_ZXU7CdD-aKzXdF1YV0g let aligned = AlignedBuf::with_cap(ALIGN_4K);
+vP2SLDjPzUtbdI987vzY0Q assert_eq!(aligned.as_ptr() as usize % ALIGN_4K, 0);
+gxuhVaZJ_GaRPpjCglm_CA let mut stream = FragRead::new(b"aligned slice demo", 4);
+RlcSW3-9kxbSTiofkz6tNA let win = aligned.slice_mut(0..8);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+MmKt1H1RVMwXei3-n5Avog let aligned = win.into_inner();
+hiQLz5FydMTCcWBE99UMVA assert_eq!(aligned.as_slice(), b"aligned ");
+qWIYzkriIucM8U-K9aLFSA // Tvær eigin búffur sameinaðar í einn dreifa-samloka vektora, fyrir eina köllun.
+lkzoBP-DkN1cgF09OwiUyA let head = aligned.slice(..7);
+1UoVDx-zXZNoLw9QXtaFTg let tail = LocalBuf::from_static(b" demo");
+G9vm5ivAWJ_dwjPkXhLgyA let pair = IoPair::new(head, tail);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+9U-8dB5gCtuJwKxqOclyZQ let (res, cnt, pair) = block_on(sink.write_vec_all(pair));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+BUA5jmhb9dtRMgsyBYXpOA assert_eq!(cnt, 12);
+qqEoiJcvDi6Gt9As-wfkkQ assert_eq!(sink.out.as_slice(), b"aligned demo");
+OGMLxXg9YTWbS8lLk03aPw let (head, tail) = pair.into_inner();
+IyLCXWrvECzQXE5J86WFgA assert_eq!(head.as_init(), b"aligned");
+465ov0bmvacPHCxWjOqfsA assert_eq!(tail.as_slice(), b" demo");
+l7PhknPJSKaQhR1NK6Obgw // Staðbundinn eigandi. Frostið frumleið og frostrað mót skipta sömu úthlutun,
+BZCwDExj2FpT4x1MhLBbGQ // sneið skapar ekki afrit, blokk er endurheimt þegar hún verður eini eigandinn.
+Qr5qnbM084IgPH5Lsfv8hg let mut local = LocalBufMut::with_cap(64);
+N3WIV7OyWH4Mdd1WGZlTZQ local.put_slice(b"hello world");
+hOIIpfubkbp6xYrnn-0bwg let head = local.split_to_frozen(5);
+ODuyWwEwj5IXGH_Q80LdEQ let tail = local.freeze();
+7i_8Nu_edxak7eDnPA4OYw assert_eq!(head.as_slice(), b"hello");
+yuzGAldW7OjCmopr3O5bEw assert_eq!(LocalBuf::slice(&tail, 1..).as_slice(), b"world");
+5-PgZ2V1ShWg7guHX5woxQ let mut seed = LocalBufMut::with_cap(64);
+I3fvNCVJUSbF1W72a8G1TQ seed.put_slice(b"reuse me: this payload outlives the inline slot");
+E5Fl_5HVh5B2Ch7KiMNmsg let frozen = seed.freeze();
+pVVRhGgRE6PoQ8ZbQWg2-Q let view = LocalBuf::slice(&frozen, ..4);
+oRJoGAVp0AfboRSslLicwg let frozen = frozen.try_into_mut().unwrap_err();
+QemyQypXjaYq4yL5z1640Q drop(view);
+zRbQ0j7Zk6jr2E0H3SDDRg let mut again = frozen.try_into_mut().unwrap();
+QgWgXXw3LeLRSvfC7h6C3A again.clear();
+SBhFVubx333l-7jmTP26FA again.put_slice(b"rewritten");
+tFFqU9N2eUh_9ZsP213HCw assert_eq!(again.as_slice(), b"rewritten");
+jw6eR9ejF52Yxo6ipji2-Q // Síðublokkpotti. Tekið líkast minnst stig, fyllt með þellum og frostað án afritar;
+dHuVdSNgLvrrdaxIfPYLjQ // þegar frosta sérsýn niðurbrotið er, blokk skiluð; hlutlaus síðublokk svæði afvunnt við næstu skurðslu.
+u9LEkG3wous1QVNMEdmq5Q let pool = BufPool::with_cfg(PoolCfg::new().with_idle_tick_min(1));
+41WtIpP3jzzm7paY81Af7g let block: PooledBuf = pool.alloc_for(2048).expect("a 2 KB block fits");
+-hT2gv-sxRFxzUcpzRDNUw assert_eq!(block.class(), SizeClass::K2);
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+QWwPWGcfCyEhi8U0sMbvcA let mut stream = FragRead::new(b"pooled block", 3);
+syasnq-DbqhU4gWzGCwydA let win = block.slice_mut(0..12);
+r2V9CNx629OuJUnWZOzaiw let (res, win) = block_on(stream.read_exact(win));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+Gjd9f0NvdLmpVSw0nk-5Nw let block = win.into_inner();
+Mzen4k7N8V4wwoFbMFnfsA let frozen = block.freeze();
+qn7zgMfSzbslnvAxRHFeJA assert_eq!(frozen.as_slice(), b"pooled block");
+52ZYaG469Yjflg1FzXBbUw assert_eq!(pool.live_block_cnt(SizeClass::K2), 1);
+DEJWrY5naOvvIfcjt9M8Tg drop(frozen);
+LnaWm_ecpEUMSfczESksUA assert_eq!(pool.live_block_cnt(SizeClass::K2), 0);
+B9cEJHYPI7VI_4VNxiBTHg let reclaimed = pool.trim_idle_rss(1);
+VvjpkpRrtT0czy8jYC-ImQ assert_eq!(reclaimed, 1);
+KCBeNcs6z-y_1FV3V27xaA assert_eq!(pool.live_arena_cnt(SizeClass::K2), 0);
+YpSCLrsz1jOdiiC-QBiKsQ println!("pool reclaimed {reclaimed} idle arena");
+TtTy9CV-Y6Y8jfpxXesWZw // Lánssamhverfing. `read_exact` fyllir þelupprunalega, `write_all` tæmir þelmarkmið,
+ffdIxF1wzA4sEGeqE5nW2Q // `copy_managed_pooled` leyfir stýrðum lesara glugga að fara í gegnum sama pottablokk.
+Cp9kYjb8_o5gXUEvXGxFgQ let payload = b"fragmented rental transport";
+wxIFhYdGJUire2SZEGUJtA let mut src = FragRead::new(payload, 3);
+tFGjz4T4ZVzIsZKxkxyBFw let (res, out) = block_on(src.read_exact(LocalBufMut::with_cap(payload.len())));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+PwjXq9wgXsvFNTOK6a82wQ assert_eq!(out.as_slice(), payload);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+oNwECgehVWzJV2jrqrRBCA let (res, back) = block_on(sink.write_all(out.freeze()));
+RnxEJyd2_PTP_KfrMeaJ-Q res.unwrap();
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+SLnliXOTaZlKwLNcK_SUSQ assert_eq!(back.as_slice(), payload);
+S-4jLkvh4QqfcSawmLxhkA let mut reader = FragReader::new(payload, 5);
+35asuYcfHqUdRhhW6RiLLw let mut sink = FragSink::new(4);
+0gjR3nDR6egSMYC9iIA7YQ let pool = BufPool::new();
+xlR9z7Y5a5c8UoAK5JrlZg let total = block_on(copy_managed_pooled(&mut reader, &mut sink, &pool)).unwrap();
+y13FFGBtK0Em2x_BcEQ_0Q assert_eq!(total, payload.len() as u64);
+aQd8BUGrFWW3hfSoedvEFQ assert_eq!(sink.out.as_slice(), payload);
+8V93Kv5Dl-CpXjqlzbUPUg assert_eq!(pool.live_block_cnt(SizeClass::K1), 0);
+pGQ_xO72u7uw1nCHh7zLzQ println!("copied {total} byte through a pooled block");
+j9puHgaNvpb1sY_XsgqlVw ```
+LiakJBkZXl0bRG1Uz_W8jw Fullkkeyrslanlegt dæmi er í [examples/buf_basic.rs](https://atomgit.com/net3/hio/blob/main/buf/examples/buf_basic.rs).
+chuYXfB1PfdE_QTkVw4REw # Gómi
+1l9ETxPjRX2ylbgAt1lf8g # Jafnað geymsla
+TXPFEJBb3cn9rb-beoLaJQ Byrjunarheimilisstaður `AlignedBuf` er jafnaður að `ALIGN_4K` (4096 bæt), gerðin tekur 24 bæt, notuð í beina les- og skrift; hún er einkamál heillar úthlutunar, fært milli þráða, en skiptir ekki með skrifanlegum báta.
+0KbGUfSh1aQxtVjUsmrMCg `try_with_cap` / `with_cap`: úthlutar `cap` bætum, sýnileg lengd er núll; ef setningin getur ekki átt stað skilar fyrra `BufError::CapOverflow`, síðara hleypur af.
+iPTKxvWMCrprvV1tTo65ag `with_zeroed`: úthlutar `cap` bætum og núllupprunatíðir, sýnileg lengd jafngild burðargetu.
+ifcMlWi12-f5EQlvSxGZpQ `from_slice`: úthlutar og afritar `src`, sýnileg lengd jafngild skurðslulengd.
+qSFvWv82CQY9UliDnIG2EA `cap` / `len` / `is_empty`: burðargeta, sýnileg lengd og tómtaprófun.
+skiHAWHsv-zozgiiJA4Ddg `as_ptr` / `as_mut_ptr` / `as_slice` / `as_mut_slice`: heimilisstaður fyrsta bæt og sýnileg forsetja.
+oXcpLWog-QAMh_6ODAHauQ `clear` / `truncate` / `set_len`: fela alla bæt, stokka, stilla sýnilega lengd; `set_len` er `unsafe`, of stefnir að burðargetu ef hún er oförð.
+uXoQ2HNQUKQvoXva_bI1Ew Tómvísir notast með ógildum vísi á heimilisstað `ALIGN_4K`, núll lengd skurðsla enn lögleg; `Deref`, `AsRef` og `AsMut` vísa all til sýnilegrar forsetju. `IoBuf` lettur er heimilisstaður, burðargeta og lengd, `IoBufMut` skilar aukið heila burðargetu til kjarna.
+ejBAoDP_r1mbjKR6ZFTfGg # Þétt útsýni
+6oABlLAbg-R1ZKEgtS6L5w `Slice<B>` geymir `start..end` yfir neðri búffunni, tveir frávíkðir samþjappaðir í `u32`, `Slice<Vec<u8>>` er nákvæmlega 32 bítar á 64-bita markmiði, 20 bítar á 32-bita markmiði, endurkasa skapar ekki úthlutun.
+MeGT-S4c0EBfc8iPPFZ9pQ `Slice::new` / `new_mut`: sannprófa hvorki upprunatíða forsetju né skrifanlega burðargetu; of stefnir skilar `BufError::SliceOutOfBound`, ef lok-frávika fæst ekki í `u32` skilar `CapOverflow`.
+-IiENwlehnIX29xC1dINgw `into_inner` / `as_inner` / `as_inner_mut`: sækja eða lána eigandann, síðari tvær hlaupa út úr útsýni.
+xv3GlyXbQBl5Lhn7ohoLqA `start` / `end` / `range`: algildar frávíkur útsýnis í grunn buffer.
+R1iJbVlNPHOS1pVBKWfwlg `flatten`: sameina tvennt sérsýn í eitt, frávikið relativt að ystu búffunni.
+00ugPmMMcpdzA_VEH8hG5A `IoBufExt::try_slice` / `slice`: skera útsýni fyrir hvern lesbarinn buffer, `slice` hleypur af ef of stefnir.
+hscJoMzTy16RjXfizmLM9g `IoBufMutExt::try_slice_mut` / `slice_mut`: skera skrifanlegt útsýni fyrir hvern skrifanlegan buffer.
+Yr9uMH9aWrQcM7RU1qNShQ `Slice` uppfyllir `IoBuf`, `IoBufMut` og `SetLen`: við sundurteyging færa grunnheimilisstað yfir í sýnilegan upphafspunkt, letturinn heldur heilu úthlutunni, við endurgerð endurgurður sama útsýni eftir lettri.
+CQWpWtL-ovekUj0V0OLyYw # Tvíliði segull
+fjtAC6AdvqYGmLgMDHzNZA `IoPair<A, B>` er tvíliði pör fyrir tvo buffer, reiknistaðir almennt, eitt kall skila bæði hlutum.
+YHiwWZMlDRd0hFwEnzUAhA `new` / `into_inner`: velding og endurheimt tveggja eiganda.
+hxLmU5obGSGoi1z_VqyzzA `IoVecBuf`: `vec_len` alltaf 2, `total_len` er summa tveggja upprunatíðra lengdanna, `into_raw_vec` skrifar hámark tveir fletur.
+R8SPEUIO3kYoZ6gGqW8opw `IoVecBufMut`: `total_cap` er summa tveggja burðagetna, `into_raw_mut_vec` skrifar hámark tveir skrifanlegir fletur, `set_vec_len` fyllir fyrri hlutinn áður en næsti er úthlutaður.
+0rAhvUGS9ZYxv3KEcxLUqw Að sundurteygjast fyrri buffer heldur varnirin lettir, ef seinni sundurteygja hleypur af endurgerð varnirin fyrri, hvorki losi né endurupptaka.
+XqxMgPaqfu5kHqElM1adyw # Staðbundinn eigandur
+po1Yrjh1EqsO4ZmjJQ4ikg `LocalBuf` og `LocalBufMut` tilheyta einum kjarna, vísatala geymd í `Cell<u32>`, gerðin merkt sem hvorki `Send` né `Sync`.
+Uhv5CEQc7mY5lkCNNc5OBw `LocalBuf` hefur þrjár geymsluleiðir: farmur sem er ekki stærri en `INLINE_CAP` (23 bæti) er geymdur innan gildisins sjálfs; stöðugum farmi er lánað sem `&'static [u8]`; stærri farmur er settur í sameiginlega blokk. Sameiginlegar blokkir hafa tvo hausa: venjuleg blokk geymir 16-bæta `RcShared` og farminn í sömu úthlutun, en aðskildur hausinn `DetachedShared` er úthlutaður sérstaklega og vísar á blótta blokk af nákvæmlega réttri stærð. Aðeins `LocalBuf` útfærir `Clone`: innfelldur farmur er afritaður bæti fyrir bæti, stöðugum farmi er deilt og við sameiginlega blokk er bætt einum.
+y-BzNaxcgODHUwDX27CG8g `LocalBuf` útfærir `Deref<Target = [u8]>` og `AsRef<[u8]>`, en `LocalBufMut` bætir þar að auki við `DerefMut` og `AsMut<[u8]>`.
+76nZyNyXI3bMgG8jMIQAjQ `INLINE_CAP`: hámark inngögnarlaða, fastinn 23.
+rRizPo4I1dcdkf7g8EBl9w `new` / `from_static`: tómt gildi úthlutar ekki, stillt greinargagn afritaður ekki.
+2V_ACGpGeA7gkaMnlYbKFA `copy_from_slice`: Kopíar hlutaburðinn inn í innlínu gildi eða venjulegan sameigðan blokk.
+G5rrPgnjUCSqXjhi0e6S6Q `from_vec`: Hlutaburðar sem eru 23 eða færri bágar (`INLINE_CAP`) eru kopíaðir innlín; stærri hlutaburðar taka beint dreifingu `Vec`-hlutans, hvorki kopíu hvorki endurdreifingu; tómur vektor er meðhöndlaður sem venjuleg kopíun og slepptur sjálfstætt.
+8BBsIgIYwYhSGwRP7bVL0A `len` / `is_empty` / `as_slice`: sýnilegir bætir.
+059C-3kGELZGGnaJw4IhYw `slice`: innfelldur greinargagn afritaður í nýtt innfellt gildi; stillt og sameigð blokk deila zero-copy, sameigð blokk aukin um eitt áður en vísi fært fram.
+FwawxNg9K8hKcaXDMba8Hw `split_to` / `split_off`: skipta sýnilega báta tveimur á tiltekinn stað, sameigð blokk aukin um eitt og vísi fært, innfelldur greinargagn afritaður í staðinn.
+mVMy0onX-QX311A54zqPfA `try_into_mut`: Tekst einungis þegar hlutaburðurinn er venjulegur sameigður blokkur eða aðskildur skálablokkur og `ref_cnt == 1`; innlín, statískir, með öðrum eigendum og pótlaðir blokkar eru snúnir aftur óbreyttir. Aðskildur skálablokkur losnar einnig frá skálnum og endurstellst sem skrifað buffer án skál við upphaflega upphafsvísun og rúmi. Þegar tekst, ef `len > 0` er allt frá `ptr` til enda blokknum skrifuð, ef `len == 0` er forseti endurbærður beint.
+j1ixPPM-iah6Pkfr02j9SA `IoBuf::into_raw` hjá `LocalBuf` hækka ótómannt innfellt greinargagn fyrst í sameigða blokk, flutt letturinn gildir ekki heimilisstaðnum sem skilað er til kjarna; tómt innfelldur skilar núll lengd ógildum heimilisstað. Lettur `LocalRaw` heldur fullkomlega upprunalega gildið, `from_raw` sækir það beint aftur.
+mck8SM6WMCiw37WCL7WdcA `LocalBufMut` hefur enga innlínu lei og framkvæmir ekki `Clone`: `with_cap` dreifir nákvæmlega `cap` bága sem rauðan blokk án skál þegar `cap > 0`, svo 4 KiB beiðun berst nákvæmlega á 4 KiB stærðaflokk dreifersins; `cap == 0` og `new` dreifa ekki. Eingripið níting sleppir rauða blokknum beint.
+N-357ZUco1EaB_KyRwR1dQ `new` / `with_cap` / `with_shared_cap`: býr til tómt gildi, úthlutar blóta blokk af nákvæmlega `cap` byrðum, eða úthlutar sameiginlegan haus og hlaðu að einu marki, svo næsta `freeze` geti tekið henni beint.
+DfEwzPX4Lo1PICz-QANKlw `len` / `cap` / `is_empty` / `remaining_mut`: sýnileg lengd, burðargeta, tómtaprófun og afgangskrift.
+lh7a_UWFIGVOzUIucvozxA `as_slice` / `as_mut_slice` / `truncate` / `set_len`: les- og skrift á sýnilega báta og lengdastilling, `set_len` er `unsafe`.
+gKCcTZBoPD3D35qFFAo8Ng `clear`: Fjarlægir alla bága og ef hann er eini eigandinn er tómi upphafsblokkur með forsetanum tekinn til rúms; aðskildur skálablokkur losnar einnig frá skálnum og endurstellst skálalaust.
+Tg-S5HA6BKI0srpVg56ZMA `reserve`: Ef eftirstandandi rými er nægilegt er ekki dreifð; ef eini eigandi og heill blokkur nægir er forseti fluttur aftur í upphaf blokknum og forseti endurbærður; annars er nýr rauður blokkur dreifður, rúmi tekið sem hámark `len + additional`, `GROW_MIN` (64) og tvöfaldun hins gamla rúms, og forseti kopíaður.
+clh7OPfXqPXkAJlmHVHa6Q `put_slice` / `put_u8`: trygga pláss fyrst og bæta svo við.
+8O43uOl9ZYTZgnDMiXoO2Q `split_to_frozen` / `freeze`: Frýs fyrstu `at` bága eða heilan hlutaburðinn sem aðeins­lestur `LocalBuf`, deilir sama blokk og breytilegt gildi og svæðin xás skera ekki; skálalaur blokkur fær aðskilda skál við fyrstu sameigun, `freeze` breytir hlutaburðum sem eru undir `INLINE_CAP` í innlínu kopíu og sleppir rauða blokknum.
+thynktiyXeVdMRONUp5faA `LocalMutRaw` er lettur sem skilað er til kjarna; `into_raw` hjá `LocalBufMut` skilar sýnilega forsetju, `into_raw_mut` skilar heila burðargetuna.
+aHRXTSnk5QgpQuBPLF8kZw # Síðastærð og samstilling
+hpVN9ss8k-5ljLJAhOvSEA `ALIGN_4K` (4096) er aðeins lágmarks samstilling beinna I/O, ekki jafngildi kjarnagrunnsíðu: grunnsíða Apple Silicon er 16 KiB, sumir arm64 Linux 64 KiB. Vinnslulegn `PageArena`, endurúthlutunarsvið `discard_range` og bakenda `F_NOCACHE`/beinna skrif frávikið verða að reikna út frá grunnsíðu.
+90OkjziEpjwpJFudkKW-iw `page_byte`: grunnsíða núverandi ferlis, á Unix lesið úr `sysconf(_SC_PAGESIZE)`; við `feature = "std"` er `OnceLock` notað til að geyma einu sinni, `no_std + alloc` byggir spyrja í hverjum tilfelli án `OnceLock`; Windows, Miri og hreint mál endurgera í `ALIGN_4K`.
+ZgMzYflj3y5bymOIzx0RVw `io_align`: `ALIGN_4K.max(page_byte())`, bein I/O og lýsingaraðgerð án geymslu nota samkveðnar þessa stærð。
+CQVGhipulZc51C4qfDcfDw `page_round_up` / `page_round_down`: námunda lengd að ofan/niður til heildargrunnsíðu; við ofanflæði í ofannámöndun er takmarkað í `usize::MAX`, þörf á úthlutun er samt hafnað af upplýsingaathugun.
+OH4E6uyFHRjjZhs9OmnQjQ `PageArena`: `try_new` námundar rými að ofan til heildargrunnsíðu, `len` er alltaf heilt margfeldi grunnsíðu; `discard_range` sker einungis inn á heildargrunnsíðu, víðara svæði sem nær yfir síður skadar ekki lifandi undirsíðugögn.
+WStAm_ubq8sIP2oB1miA0Q # Síðublokkaþing
+qS0VLlNrEWjpKS8Dm1j-uA `SizeClass` er fimm stiga blokkstærðir, `CLASS_CNT` er 5.
+IHaApBKvEK_fHy9NneYqog `K1` / `K2` / `K4` / `K16` / `K64`: `block_size` er 1, 2, 4, 16 og 64 KB.
+qbkplLSeeZWgCpgV-iUMiQ `block_per_arena`: fyrstu þrír stigum 64 blokkir á hverri síðublokkasvæði, `K16` er 32, `K64` er 16.
+NmQrIETJD4934Jk-A_6W-Q `arena_byte_len`: blokkstærð sinnum fjöldi, alltaf heiltölumargfeldi af 4KB.
+AaYFspzrby3fvltxzjNjcQ `for_size`: lægsta stig sem rýmstærðin, núll eða meira en 64 KB skilar `None`.
+wJMnvvwNPet7-jLJyS_JLA `PoolCfg` lýsir endurnýtingarstefnu, `new` heldur ekki síðublokkasvæðum sjálfgefið, endurnýta eftir tvö samfelld auðskráð tímatak.
+Lyn9nLHisew3wdSHv9eOQg `with_min_keep_arena` / `min_keep_arena`: lágmarki fjöldi síðublokkasvæða sem hvert stig heldur þegar auðið er.
+PiMLHnfYGYiKPgWBxvUi7Q `with_idle_tick_min` / `idle_tick_min`: hversu mörg samfelld auðskráð tímatak áður en endurnýting er heimil.
+3fITQLDW4CAxx8BfeCtYDw `BufPool` heldur fimm flokka af síðublokkasvæðum á einum kjarna, hvort síðublokkasvæði er beint kortað frá kjarnanum, stöðu blokkanna er þjappað í `u64` bitamynstri: tilfæranlegir bitar fyrstu 64 síðublokkasvæða eru innlín í kubbann, fleiri fara í auka-bitamynstri. Dreifing og endurheimt eru innlínuðar hitalei; við endurheimt eru tilfæranlegir bitar skrifaðir einungis þegar síðublokkasvæði breytist úr fullu yfir í með tóman blokk, annars er ekki snúið við bitamynstri. Stöðu kubbanna liggur í `UnsafeCell`, hver atburður tekur einungis eitt eingripið lán innan sömu köllunar og lokar strax, hvorki lánstreyta á sér stað hvorki er keyrslutíma skref `RefCell` borgað; `handle_cnt` er settur í fyrsta reit ígildisins, deilir fyrsta góðslínunni með `Rc` teljara og hitadreitum fyrsta kubbans, endurheimtalei les það fyrst og ákveður hvort tóma stöðu skuli rætt.
+BtJGKXMT9SpKDD6b8jGGWg `new` / `with_cfg` / `cfg`: mynda þing og lesa eða stilla stefnu.
+AKGSp4N_Xf3X3cuS6Id5Tw `alloc` / `alloc_for`: lána blokk fyrir tiltekið stig eða lægsta stig sem rýmstærð, síðari skilar `None` fyrir núll og ofstórar stærðir.
+0YP4S5j4Be_xIOySqBiLiQ `trim_idle_rss`: tekur móttaka vaxandi nánósekundamælingar, metir hámarkslínu með heiltölulagafjölunar meðaltal, fjarlægir auðkenn á síðublokkasvæðum eða fellur inniþjálfandi síður í stað, skilar fjölda endurnýta.
+ciR_zUYxl8EQa1t2SrsMeQ `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: ein eða allir virkir blokkir, kortaðir blásýnusvæði og fjöldi kortaðra byrða.
+dpITRB996STQYkPq2MalOA Klón skiptir einungis um handfangatala; þegar síðasti handfangi frjást, auðskráð svæði fjarlægjir kortun beint, upptekinn svæði frjást sjálfkraft þegar síðasta blokk skilað.
+6qNl-MPQuiPuqdBY1KOkVg `PoolInner` framkvæmir `ReclaimHook`, `on_reclaim` í `BufPool` er endurgreint í `trim_idle_rss`.
+hqlbtrEhboSIZ-y8BbLxNw `reclaim_weak`: skilar `Weak<dyn ReclaimHook>` tengdum sameiginlegri pottastöðu. Hokin lifir með síðublokksvæði, stýrir skráningu endurúthlutunshokka krefst ekki að ganga á `Rc<BufPool>` sem er til einvörðungu fyrir `Weak`.
+bPbsw38w49G0T40mPlMzrw `PooledBuf` er lánin skrifanleg blokk, niðurbrot, frjósa eða lettur frjálsun skila blokk til baka í síðublokkasvæði.
+00Uhi98GcK0Zdy_iG1IT6g `len` / `cap` / `class` / `is_empty` / `clear` / `truncate`: sýnileg lengd, blokkstærð, stig og lengdastilling.
+zNX-hmlI127mGUyogrwaKA `as_slice` / `as_mut_slice` / `set_len`: sýnilegir bætir og `unsafe` lengdastilling.
+8PX1JkYzxYKfbxhrOPwwIA `as_uninit_slice` / `as_uninit_mut` / `as_ptr` / `as_mut_ptr`: óuppfærð sérsýn heildarblokks og fyrsta bits slóð, ekki skorðað af `len`; kallar sem geyma headroom/tailroom geta beint aðgengið hvaða frávika sem er þegar `len` er núll, án þess að geyma grunnslóð sjálf.
+au85xZ9py9T7EvnvjQ6XhA `open_mut`：Útstækka sýnilega lengd upp í `offset + need` eftir þörfum og skila rithæfu skurði, sleppa endurteknri núllsetningu á stökum sem eru þegar í heildinni upphafsett; núllsetja aðeins óskrifað loka-svæði eftir þörfum ef heildarstök-gervirni var áður rakt með skrifu í óupphafsetta skoðun.
+cG0AHPPhS-m1ElWBxOSDCg `freeze`: frjósa sýnilega bæt í `LocalBuf`, höfuðið skilað með eigin frjálsunarherman; jafnvel ef allir handfanga á þingi eru frjós, síðasta útsýni niðurbrot skilar blokk til réts svæðis, tómt gildi skilað beint.
+YCWuDBhM0WpwD_g1jfbKSA Uppfyllir `IoBuf`, `IoBufMut` og `SetLen`; lettur `PooledRaw` heldur heila blokk.
+NfRfJpaMVyKLy-6EyzxoSA # Samstillar
+ZOTfGJJKOcojm0b_kZomLQ `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` og `WriteAtRentExt` uppfyllt sjálfkrafa fyrir samsvarandi strauma, skilar upprunalega `impl Future`, án pakkninga.
+YaFMlTBbTVqy4ZneVLSQWQ `read_exact`: Fyllir `0..buf_cap()`; fyrsta umferðin afhendir straumnum buffer beint án `Slice`, fullt þýðir skil, aðeils hlutalestur eða `Interrupted` fer í endurköllunarslúðu; rými sem er núll skilar beint, yfir `u32::MAX` er hikið undan áður en afhent; uppruni sem endar snemma skilar `UnexpectedEof`, straumur sem minnkar buffer skilar `InvalidData`.
+BSx_Uq0SX4YJWa4_PInNYw `write_all`: Skrifar heilan forseta; fyrsta umferðin afhendir buffer beint, ef alls er skrifuð í einu er skilað; ef móttakandi tekur ekki einn bága skilar `WriteZero`.
+SErNmvbWxizqNPnH65gL2g `write_vec_all`: skrifa allan vektor þar til `total_len`, eftir hlutskrift fela innri vísir viðtekna bíta, næsti hringur heldur áfram frá réttri stöðu; skilar `(niðurstöður, viðtekna bita fjöldi, upprunalegur vektor)`, við mistak skilar líka skrifuðum frumleiðingu, kallar ákvarðar hvort allt sé endurtekið.
+JmiZrzrdENCMq9CmYi8Myg `read_exact_at`: með `&self` frá `off` samfelld staðsetning les, frávika fer fram með árangri; frávika samsetning of `u64` skilar `BufError::OffsetOverflow`.
+k07O8Y4apyCEKs6FcaPdEg `write_all_at`: skrifum allri upphafshlutann sem er kominn að, staðsett með `&self`, leyfir samstíga skrif á ómunandi svæði á sama handföng.
+kzx86e17HWNffNFajPmYxg Aðferðir skila buffer með villu ef villur koma upp.
+DLhnK_pQIbU6BWL4mxDecQ # Rekstri afritun
+L68sJCFX13luO2RUJzlEig `copy_managed` og `copy_managed_pooled` skrifar hvert lánin glugga frá rekstri lesara til skrifenda, gluggi fyrst afritaður í tímabundna geymslu, svo `consume` niðurlægrar, og þá skilað til skrifta, þannig að skrif notar ekki lesara hringbuffer.
+y4q-ITHYSCBWdpfg6CPh2Q Báð nota sama hring: endurheimta bráðabirgðaráfanga aðeins ef rými er ónógu fyrir núverandi glugga, annars endurnyta; gluggi fyrst beint afritaður í bráðabirgðir og `set_len`, síðan `consume` afritað.
+yrkHzSgPsYLwhs0iGTMwCA `copy_managed`: fyrsti hringur úthlutar fastan 64 KB höndulaust `LocalBufMut` bráðabirgðir.
+rb5zWVqZhYFN-AFnIfH0Dg `copy_managed_pooled`: fyrsti hringur tekur smæsta blokk frá þingi sem rýmstærð, gluggi stækkar hámark upp í `K64`, of öll stigráð skilar `InvalidInput`; tímabundin blokk úr þingi, mistök eða afpásun skila beint.
+04hsi1xZodmT3-7jMjytBQ Bæði skila allra samtals móttaka báta á skrifendinum, tala of `u64` skilar `InvalidData`.
+8ahGbc3hY8CASZM3yRN8lQ Munurinn er einungis upprunabú: fyrra byggir eigin hvolfblokk, seinni nýtir þingsblokk.
+YwGC61PiPBuce3LGiOs4EQ # Valfrjálstur bæt handfangi
+DkI0hl3h0eM3OVtnV-jXSg Þegar valfrjálst `bytes` eftirfylgni er virkt, `ByteBuf` veldur óbreytanlegan `Bytes`, `ByteBufMut` veldur `BytesMut`, bæði `#[repr(transparent)]`.
+815YrYv7NGCi6J8Svq-mCQ `ByteBuf`: `new`, `into_inner`, `as_inner`, og tvíhliða umbreyting við `Bytes`; uppfyllir `IoBuf`, letturinn er `Bytes`.
+0WRCajtdeCk4-_ikOzd0-g `ByteBufMut`: `new`, `with_cap`, `into_inner`, `as_inner`, `as_inner_mut`, `freeze`; uppfyllir `IoBuf`, `IoBufMut` og `SetLen`, skrifanlegur heimilisstaður nær heilu burðargetu.
+tA23ZZlj9wBszk_tJgd2Ng # Eiginleikar og komið afmörkun
+IbwZ13g_pjQFzdcrcXQTAw `std` virkt sjálfgefið; þegar slökkuð er komið með `#![no_std]` + `alloc`, notar á `aarch64-unknown-none`, `x86_64-unknown-none` og aðrar stýrikerfislaus markmið.
+-MxO-5B-z9asO_auuUT47Q `default = ["std"]`: viðhalda ógærðu hegðun gæslunnar.
+6-AVvPMdyzrLjNP6LPbr0w `std`: bætir aðeins `std::io::Error` til umskipta, og sendir í gegn `hio_trait/std`, `thiserror/std` og valfrjálst `bytes/std`.
+yv-MfG0D9OFCWQSdZ2B-6w `bytes`: virkar `ByteBuf` og `ByteBufMut`; `bytes` sjálfur sleppir sjálfgefið eiginleikum, þannig að í boði við `no_std`.
+0UTdH_Ult6r3VZZb1YY2lg `libc` ályktun Unix sleppir sjálfgefið eiginleikum, þannig að `--no-default-features` `#![no_std]` komið er í boði.
+33NHb8l53DH1eXEsc6nuWw Án `std` getur `BufError` samt umskift í `hio_trait::IoError`, aðeins `std::io::Error` umskiptur eru afmarkað. Hreins markmið síðublokk úthlutun fer í gegnum alhliða úthluta `alloc_zeroed`, lausn í gegnum `dealloc`, `discard_chunk` skilar `false`.
+poKragILYLYgze79K3O9rw # Villur
+7VqfcHP6nea_10nFP_VZUQ `BufError` hefur þrjá breytinga: `CapOverflow { cap }`, `SliceOutOfBound { start, end, limit }` og `OffsetOverflow { off, delta }`. Þegar `std` er virkt, umskipt í `io::Error` mappið einbeint til `InvalidInput`; í hvaða eiginleikablasmi sem er má umskipt í `hio_trait::IoError`.
+GNakZMKWONZNsIWmoFjxLQ # Smáatriði um framkomumat
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
