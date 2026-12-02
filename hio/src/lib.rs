@@ -195,7 +195,7 @@ pub mod tls {
   pub use hio_tls::USER_TLS_SIZE;
   pub use hio_tls::{
     KtlsState, Result, SecretExtract, TlsAcceptor, TlsConnector, TlsError, TlsIo, TlsReadHalf,
-    TlsSplit, TlsStream, TlsWriteHalf, ktls_compiled,
+    TlsSplit, TlsState, TlsStream, TlsWriteHalf, ktls_compiled,
   };
 }
 #[cfg(not(target_os = "none"))]

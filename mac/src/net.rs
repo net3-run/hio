@@ -17,9 +17,11 @@ use std::{
 };
 
 use hio_buf::{ManagedBuf, ManagedBufPool};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use hio_reactor::{RD_ASSUMED, RD_READY};
 use hio_reactor::{
-  RD_ASSUMED, RD_EOF, RD_ERR, RD_READY, READ_KERNEL_MASK, READ_MASK, ReactorHost, ReadyEvent,
-  Sock as ReactorSock, SockReady, UnboundSock as ReactorUnbound, WR_READY,
+  RD_EOF, RD_ERR, READ_KERNEL_MASK, READ_MASK, ReactorHost, ReadyEvent, Sock as ReactorSock,
+  SockReady, UnboundSock as ReactorUnbound, WR_READY,
 };
 use hio_slab::ReadyKey;
 use hio_trait::{IoResult, ReclaimHook};

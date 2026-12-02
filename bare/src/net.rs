@@ -12,7 +12,9 @@ use core::{
   sync::atomic::{AtomicU64, Ordering},
 };
 
-use hio_trait::{Domain, IoResult, NetDriver, SockCfg, SockType};
+use hio_trait::{
+  Domain, ErrorKind, IdleEvent, IdlePollDriver, IoError, IoResult, NetDriver, SockCfg, SockType,
+};
 
 use crate::{
   driver::{BareDriver, BareQueue, BareReq},
@@ -149,5 +151,59 @@ impl NetDriver for BareDriver {
       ..BareReq::default()
     };
     self.submit_ctrl(BareQueue::Net, req);
+  }
+}
+
+/// Batch watch state of a board without an idle-registration primitive.
+pub struct BareIdleSet;
+
+/// Parked handle of a board without an idle-registration primitive.
+pub struct BareIdleSock;
+
+/// Builds the unsupported error of the idle contract.
+#[inline]
+fn idle_unsupported() -> IoError {
+  IoError::new(ErrorKind::Unsupported)
+}
+
+impl IdlePollDriver for BareDriver {
+  type IdleSet = BareIdleSet;
+  type IdleSock = BareIdleSock;
+
+  #[inline]
+  fn idle_set_new(&self) -> IoResult<Self::IdleSet> {
+    Ok(BareIdleSet)
+  }
+
+  /// The board hook owns its descriptor registration, so the generic driver
+  /// cannot move a socket into a batch watch of its own.
+  #[inline]
+  fn idle_park(
+    &self,
+    _set: &mut Self::IdleSet,
+    sock: Self::Sock,
+    _token: u64,
+  ) -> Result<Self::IdleSock, (Self::Sock, IoError)> {
+    Err((sock, idle_unsupported()))
+  }
+
+  #[inline]
+  fn idle_unpark(
+    &self,
+    _set: &mut Self::IdleSet,
+    _idle: Self::IdleSock,
+  ) -> IoResult<Self::Sock> {
+    Err(idle_unsupported())
+  }
+
+  #[inline]
+  fn idle_close(&self, _set: &mut Self::IdleSet, _idle: Self::IdleSock) {}
+
+  async fn idle_wait(
+    &self,
+    _set: &mut Self::IdleSet,
+    _out: &mut [IdleEvent],
+  ) -> IoResult<usize> {
+    Err(idle_unsupported())
   }
 }

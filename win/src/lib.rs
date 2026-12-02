@@ -42,6 +42,8 @@ mod ioring;
 #[cfg(all(target_os = "windows", feature = "watch"))]
 mod mount;
 #[cfg(all(target_os = "windows", feature = "net"))]
+mod idle;
+#[cfg(all(target_os = "windows", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "windows", feature = "net"))]
 mod net_ext;

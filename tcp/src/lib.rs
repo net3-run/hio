@@ -6,12 +6,14 @@
 //! socket, stream and halves can change without breaking a caller.
 
 mod error;
+mod idle;
 mod listener;
 mod sock;
 mod split;
 mod stream;
 
 pub use error::TcpError;
+pub use idle::{IdleTcp, IdleTcpSet, idle_set};
 pub use listener::TcpListener;
 pub use sock::TcpSock;
 pub use split::{OwnedReadHalf, OwnedWriteHalf, ReadHalf, WriteHalf};

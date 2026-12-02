@@ -40,6 +40,7 @@ use crate::{
 
 mod fs;
 mod fut;
+mod idle;
 mod inner;
 mod net;
 mod platform;

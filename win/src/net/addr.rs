@@ -6,7 +6,9 @@ use std::{
   net::{Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6},
 };
 
-use hio_trait::{Domain, IoError, IoResult, text::TXT_FAMILY};
+#[cfg(feature = "tcp")]
+use hio_trait::Domain;
+use hio_trait::{IoError, IoResult, text::TXT_FAMILY};
 use windows_sys::Win32::Networking::WinSock::{
   ADDRESS_FAMILY, AF_INET, AF_INET6, IN_ADDR, IN_ADDR_0, IN6_ADDR, IN6_ADDR_0, SOCKADDR,
   SOCKADDR_IN, SOCKADDR_IN6, SOCKADDR_IN6_0, SOCKADDR_STORAGE,

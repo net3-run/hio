@@ -35,7 +35,6 @@ use crate::{
     Sock, UnboundSock, finish_pending_connect, sock_target, stream_accept_fd, stream_listen,
     stream_recv, stream_send, stream_shutdown, wait_read,
   },
-  net::wait_read,
   op::{Attempt, Side, ready_op},
   ready::READ_KERNEL_MASK,
 };

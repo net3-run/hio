@@ -66,7 +66,7 @@ impl IdlePollDriver for LinuxDriver {
         .map(LinuxIdleSock::Poll)
         .map_err(|(sock, err)| (LinuxSock::Poll(sock), err)),
       #[cfg(all(feature = "uring", feature = "poll"))]
-      _ => Err((sock, foreign_handle())),
+      (_, _, sock) => Err((sock, foreign_handle())),
     }
   }
 

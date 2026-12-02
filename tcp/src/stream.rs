@@ -20,13 +20,14 @@ use core::ptr::copy_nonoverlapping;
 use std::{
   net::{SocketAddr, TcpStream as StdTcpStream},
   rc::Rc,
+  time::Duration,
 };
 
 use hio_net::{NetCore, NetError, OwnedSock, SockDropGuard, SockOpt, ToSockAddr, Unbound};
 use hio_trait::{
-  AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncWriteRent, BufResult, Domain,
-  ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, KtlsKey, NetStdDriver,
-  Shutdown, SockType, TcpDriver,
+  AsDriverSock, AsKtlsFd, AsyncReadManaged, AsyncReadRent, AsyncReadable, AsyncWriteRent,
+  BufResult, Domain, ErrorKind, IoBuf, IoBufMut, IoError, IoResult, IoVecBuf, IoVecBufMut, KtlsKey,
+  NetExtDriver, NetStdDriver, Shutdown, SockType, TcpDriver,
 };
 
 use crate::split::{OwnedReadHalf, OwnedWriteHalf, ReadHalf, WriteHalf};
@@ -430,6 +431,62 @@ impl<D: TcpDriver> TcpStream<D> {
     Ok(Self::from_raw_sock(core, sock))
   }
 
+  /// Whether decrypted or managed bytes are already waiting locally.
+  ///
+  /// A parked managed window means a read would make progress without touching
+  /// the transport, so [`Self::readable`] can answer immediately.
+  #[inline]
+  pub fn has_buffered_read(&self) -> bool {
+    window_pending(&self.rx)
+  }
+
+  /// Waits until a read would make progress.
+  ///
+  /// A buffered window answers at once; otherwise the wait parks on the driver
+  /// without consuming a byte.
+  ///
+  /// # Errors
+  ///
+  /// Reports a backend that cannot observe readiness.
+  pub async fn readable(&self) -> IoResult<()> {
+    if self.has_buffered_read() {
+      return Ok(());
+    }
+    self
+      .sock
+      .core()
+      .driver()
+      .tcp_readable(self.sock.sock())
+      .await
+  }
+
+  /// Sets the `TCP_USER_TIMEOUT` value of the connection.
+  ///
+  /// # Errors
+  ///
+  /// Reports a backend that cannot express the option.
+  pub fn set_tcp_user_timeout(&self, dur: Duration) -> IoResult<()>
+  where
+    D: NetExtDriver,
+  {
+    self
+      .sock
+      .core()
+      .driver()
+      .set_tcp_user_timeout(self.sock.sock(), dur)
+  }
+
+  /// Takes the core and the registered handle back, with the pending window.
+  ///
+  /// The idle batch watch uses this to move a handle out of the stream without
+  /// losing a managed receive that still holds bytes.
+  #[inline]
+  pub(crate) fn into_parts_sock(self) -> (NetCore<D>, D::Sock, RxSlot<D>) {
+    let Self { rx, sock } = self;
+    let (core, sock) = sock.into_parts();
+    (core, sock, rx)
+  }
+
   /// Registers an unbound handle, such as one produced by an accept.
   ///
   /// # Errors
@@ -617,6 +674,17 @@ impl<D: TcpDriver> AsyncReadManaged for TcpStream<D> {
 
   fn consume(&mut self, amt: usize) {
     consume_pending(&mut self.rx, amt);
+  }
+}
+
+impl<D: TcpDriver> AsyncReadable for TcpStream<D> {
+  #[inline]
+  fn has_buffered_read(&self) -> bool {
+    TcpStream::has_buffered_read(self)
+  }
+
+  async fn readable(&self) -> IoResult<()> {
+    TcpStream::readable(self).await
   }
 }
 
