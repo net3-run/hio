@@ -146,7 +146,7 @@ pub mod slab {
   // rest of the slab internals stay reachable through `hio_slab` directly.
   #[doc(hidden)]
   pub use hio_slab::SLOT_PER_PAGE;
-  pub use hio_slab::{PagedSlab, SlotKey, SlotState};
+  pub use hio_slab::{PagedGenSlab, PagedSlab, SlabKey, SlotKey, SlotState};
 }
 /// Driver configuration, placement and reactor policy contracts.
 ///
@@ -195,7 +195,7 @@ pub mod tls {
   pub use hio_tls::USER_TLS_SIZE;
   pub use hio_tls::{
     KtlsState, Result, SecretExtract, TlsAcceptor, TlsConnector, TlsError, TlsIo, TlsReadHalf,
-    TlsSplit, TlsStream, TlsWriteHalf, ktls_compiled,
+    TlsSplit, TlsState, TlsStream, TlsWriteHalf, ktls_compiled,
   };
 }
 #[cfg(not(target_os = "none"))]

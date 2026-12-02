@@ -1,11 +1,15 @@
 //! Overlapped stream operations shared by the protocol modules.
 
+#[cfg(any(feature = "tcp", feature = "uds"))]
 use std::{mem::size_of, ptr};
 
 use hio_slab::SlotKey;
-use hio_trait::{BufResult, IoBuf, IoBufMut, IoResult, Shutdown};
+use hio_trait::{BufResult, IoResult};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use hio_trait::{IoBuf, IoBufMut, Shutdown};
+use windows_sys::Win32::Foundation::HANDLE;
+#[cfg(any(feature = "tcp", feature = "uds"))]
 use windows_sys::Win32::{
-  Foundation::HANDLE,
   Networking::WinSock::{
     SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOCKET,
     SOL_SOCKET, WSABUF, WSARecv, WSASend, listen, setsockopt, shutdown,
@@ -13,14 +17,14 @@ use windows_sys::Win32::{
   System::IO::OVERLAPPED,
 };
 
-use super::{
-  err::{normalize_sock_err, sock_target, wsa_last_error},
-  sock::WinSock,
-};
-use crate::{
-  iocp::{CancelTarget, OvState, OverlappedFuture, WinDriver, submit_ov_state},
-  raw_guard::{IoBufOwner, guard_new, guard_restore},
-};
+use super::err::normalize_sock_err;
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use super::err::{sock_target, wsa_last_error};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use super::sock::WinSock;
+use crate::iocp::{CancelTarget, OvState, OverlappedFuture, WinDriver, submit_ov_state};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+use crate::raw_guard::{IoBufOwner, guard_new, guard_restore};
 
 /// Builds the state of one submitted socket operation.
 ///

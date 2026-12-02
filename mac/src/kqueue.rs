@@ -85,7 +85,7 @@ mod inner;
 mod platform;
 
 pub use driver::MacDriver;
-#[cfg(any(feature = "watch", feature = "signal"))]
+#[cfg(feature = "signal")]
 pub(crate) use event::{submit_change_li, submit_change_sync_fd};
 #[cfg(all(test, feature = "net"))]
 use inner::DEFER_RELEASE;

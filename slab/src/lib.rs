@@ -13,6 +13,7 @@ mod hook_list;
 mod key;
 mod list;
 mod paged;
+mod paged_gen;
 mod ready_key;
 mod signal;
 mod slab;
@@ -28,6 +29,7 @@ pub use guard::{
 pub use hook_list::{HookDrainList, IDLE_CAP};
 pub use list::{DrainGuard, IntrusiveList, LinkNode, LinkTarget};
 pub use paged::{Page, PagedSlab, SLOT_PER_PAGE};
+pub use paged_gen::{PAGE_SLOT_CNT, PagedGenSlab, SlabKey};
 pub use ready_key::{GEN_MAX, READY_PER_SEG, ReadyKey};
 pub use signal::{SignalPoll, SignalTable};
 pub use slab::Slab;

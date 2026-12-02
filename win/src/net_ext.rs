@@ -192,6 +192,7 @@ impl NetExtDriver for WinDriver {
       enabled,
       idle_sec,
       interval_sec,
+      probe_cnt: None,
     })
   }
 

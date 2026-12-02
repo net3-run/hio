@@ -1,6 +1,8 @@
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
+use std::mem::replace;
 use std::{
   cell::RefCell,
-  mem::{forget, replace},
+  mem::forget,
   os::fd::{OwnedFd, RawFd},
   rc::Rc,
 };
@@ -9,7 +11,7 @@ use hio_slab::DeferQueue;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use hio_slab::Slab;
 
-#[cfg(feature = "tcp")]
+#[cfg(feature = "net")]
 use super::*;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::uring::inner::{FdEntry, release_fd_slot};
@@ -219,11 +221,13 @@ pub(crate) fn drain_pending_fd_release() {
         }
         #[cfg(any(feature = "tcp", feature = "uds"))]
         let waker_li = if item.drop_multi && item.slot != NO_FD_SLOT {
-          let mut li = if !inner.accept_slab.is_empty() {
+          let li = if !inner.accept_slab.is_empty() {
             inner.drop_multi_accept(item.slot)
           } else {
             Vec::new()
           };
+          #[cfg(feature = "tcp")]
+          let mut li = li;
           #[cfg(feature = "tcp")]
           {
             if !inner.recv_slab.is_empty() {

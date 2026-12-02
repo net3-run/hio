@@ -113,6 +113,12 @@ pub struct SockCfg {
   /// The setting is best effort: a backend that cannot express it keeps the
   /// operating-system default, which is plain fragmentation.
   pub dont_frag: bool,
+  /// `TCP_DEFER_ACCEPT` timeout in seconds, or `None` for the kernel default.
+  ///
+  /// A listener that defers accept lets the kernel wait for the first payload
+  /// before it wakes the loop, which removes one wake-up per idle connection.
+  /// A backend that cannot express the option keeps the default behaviour.
+  pub tcp_defer_accept: Option<u32>,
 }
 
 impl SockCfg {
@@ -128,6 +134,7 @@ impl SockCfg {
       rcv_buf: None,
       v6_only: None,
       dont_frag: false,
+      tcp_defer_accept: None,
     }
   }
 
@@ -197,6 +204,13 @@ impl SockCfg {
   #[inline]
   pub const fn with_dont_frag(mut self, enabled: bool) -> Self {
     self.dont_frag = enabled;
+    self
+  }
+
+  /// Sets the `TCP_DEFER_ACCEPT` timeout in seconds.
+  #[inline]
+  pub const fn with_tcp_defer_accept(mut self, sec: Option<u32>) -> Self {
+    self.tcp_defer_accept = sec;
     self
   }
 }
@@ -316,6 +330,18 @@ pub struct SockKeepAlive {
   pub idle_sec: u32,
   /// Interval between consecutive unanswered probes, in seconds.
   pub interval_sec: u32,
+  /// Probes sent before the kernel declares the peer dead, or `None` for the
+  /// kernel default (`TCP_KEEPCNT`).
+  pub probe_cnt: Option<u32>,
+}
+
+impl SockKeepAlive {
+  /// Sets the number of unanswered probes before the kernel drops the peer.
+  #[inline]
+  pub const fn with_probe_cnt(mut self, cnt: Option<u32>) -> Self {
+    self.probe_cnt = cnt;
+    self
+  }
 }
 
 /// Extended socket options, peek/fionread inspection and scatter-gather UDP transfers.
@@ -388,4 +414,15 @@ pub trait NetExtDriver: NetDriver {
     buf: B,
     addr: SocketAddr,
   ) -> impl Future<Output = BufResult<usize, B>> + use<'a, Self, B>;
+
+  /// Sets the `TCP_USER_TIMEOUT` value of `sock`.
+  ///
+  /// The timeout bounds how long transmitted data may stay unacknowledged
+  /// before the kernel closes the connection, which detects a silently dead peer
+  /// without waiting for the keep-alive schedule. A backend that cannot express
+  /// the option reports [`ErrorKind::Unsupported`].
+  #[inline]
+  fn set_tcp_user_timeout(&self, _sock: &Self::Sock, _dur: Duration) -> IoResult<()> {
+    Err(IoError::new(ErrorKind::Unsupported))
+  }
 }

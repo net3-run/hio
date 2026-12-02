@@ -11,6 +11,8 @@ pub mod platform {
 mod epoll;
 
 #[cfg(all(target_os = "linux", feature = "net"))]
+mod idle;
+#[cfg(all(target_os = "linux", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "linux", feature = "net"))]
 mod net_ext;

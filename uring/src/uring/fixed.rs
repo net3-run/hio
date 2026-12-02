@@ -86,6 +86,7 @@ impl UringDriver {
   ///
   /// A fixed transfer uses the fixed form only when the whole payload lies in
   /// one registered slot; a payload spanning slots keeps the plain form.
+  #[cfg(any(feature = "fs", feature = "tcp"))]
   #[inline]
   pub(crate) fn fixed_buf_index(&self, ptr: *const u8, len: usize) -> Option<u16> {
     if len == 0 {

@@ -1,5 +1,5 @@
 use std::{
-  cell::{Cell, RefCell},
+  cell::RefCell,
   mem::{replace, size_of},
   os::fd::{AsRawFd, BorrowedFd, OwnedFd, RawFd},
   ptr,
@@ -114,12 +114,14 @@ impl UringSock {
   }
 
   /// Descriptor slot index, or [`NO_FD_SLOT`] once closed.
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   #[inline]
   pub(crate) fn fd_slot(&self) -> u32 {
     self.fd_slot
   }
 
   /// Cached raw descriptor without re-checking driver liveness.
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   #[inline]
   pub(crate) fn fd_raw_unchecked(&self) -> RawFd {
     self.fd_raw
@@ -172,11 +174,13 @@ impl UringSock {
           // close; a connection likewise drops its multishot receive entry.
           #[cfg(any(feature = "tcp", feature = "uds"))]
           let waker_li = if slot != NO_FD_SLOT {
-            let mut li = if !inner.accept_slab.is_empty() {
+            let li = if !inner.accept_slab.is_empty() {
               inner.drop_multi_accept(slot)
             } else {
               Vec::new()
             };
+            #[cfg(feature = "tcp")]
+            let mut li = li;
             #[cfg(feature = "tcp")]
             {
               if !inner.recv_slab.is_empty() {

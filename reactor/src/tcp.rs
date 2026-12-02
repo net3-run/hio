@@ -86,6 +86,19 @@ pub fn tcp_set_nodelay<H: ReactorHost>(driver: &H, sock: &Sock<H>, nodelay: bool
   set_sock_opt_int(fd, IPPROTO_TCP, TCP_NODELAY, c_int::from(nodelay))
 }
 
+/// Waits until `sock` is readable or reached end of stream.
+pub fn tcp_readable<'a, H: ReactorHost>(
+  driver: &'a H,
+  sock: &'a Sock<H>,
+) -> impl Future<Output = IoResult<()>> + use<'a, H> {
+  let target = sock_target(driver, sock);
+  async move {
+    target?;
+    wait_read(sock, READ_KERNEL_MASK).await?;
+    Ok(())
+  }
+}
+
 /// Waits for one incoming connection on `listener`.
 pub fn tcp_accept_unbound<'a, H: ReactorHost>(
   driver: &'a H,
@@ -467,6 +480,13 @@ macro_rules! tcp_driver_impl {
         how: ::hio_trait::Shutdown,
       ) -> impl ::core::future::Future<Output = ::hio_trait::IoResult<()>> + use<'a> {
         $crate::tcp::tcp_shutdown(self, &sock.0, how)
+      }
+
+      fn tcp_readable<'a>(
+        &'a self,
+        sock: &'a $sock,
+      ) -> impl ::core::future::Future<Output = ::hio_trait::IoResult<()>> + use<'a> {
+        $crate::tcp::tcp_readable(self, &sock.0)
       }
     }
   };

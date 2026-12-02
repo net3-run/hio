@@ -184,6 +184,28 @@ impl MockNet {
     Ok((pid, usize::from(end.side)))
   }
 
+  /// Readiness and hang-up state of a parked stream endpoint.
+  ///
+  /// Returns `None` when the endpoint is gone or not a connected stream. The
+  /// hang-up flag covers a closed peer and a peer that shut its write direction,
+  /// matching what a kernel readiness report exposes.
+  pub(crate) fn idle_state(&self, ep_id: u64) -> Option<(bool, bool)> {
+    let ep = self.ep_map.get(&ep_id)?;
+    let EpKind::Stream(end) = &ep.kind else {
+      return None;
+    };
+    let pid = end.pipe?;
+    let side = usize::from(end.side);
+    let pipe = &self.pipe_li[pid];
+    if !pipe.read_open[side] {
+      return Some((true, true));
+    }
+    let peer_side = 1 - side;
+    let hup = !pipe.live[peer_side] || !pipe.write_open[peer_side];
+    let ready = hup || !pipe.ring[peer_side].is_empty() || !pipe.pass_queue[peer_side].is_empty();
+    Some((ready, hup))
+  }
+
   /// Whether a stream read can make progress without waiting.
   pub(crate) fn read_ready(&self, ep_id: u64) -> bool {
     let Ok((pid, side)) = self.stream_end(ep_id) else {

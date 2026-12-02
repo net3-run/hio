@@ -1,10 +1,12 @@
+#[cfg(feature = "tcp")]
+use std::rc::Weak;
 use std::{
   cell::{Cell, RefCell},
   io,
   mem::MaybeUninit,
   ops::Deref,
   ptr,
-  rc::{Rc, Weak},
+  rc::Rc,
   slice::{from_raw_parts, from_raw_parts_mut},
 };
 
@@ -14,6 +16,7 @@ use hio_trait::{IoBuf, IoBufMut, IoError, IoResult, ReclaimHook, SetLen, text::T
 use super::*;
 #[cfg(feature = "tcp")]
 use crate::bufring::PbufRing;
+#[cfg(feature = "tcp")]
 use crate::uring::DriverInner;
 
 /// Shared state behind every [`UringBufPool`] handle and managed buffer.

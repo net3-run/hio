@@ -618,4 +618,9 @@ impl NetExtDriver for LinuxDriver {
       (Err(foreign_handle()), buf)
     )
   }
+
+  fn set_tcp_user_timeout(&self, sock: &Self::Sock, dur: Duration) -> IoResult<()> {
+    forward_pair!(self, sock, LinuxSock, |driver, sock| driver
+      .set_tcp_user_timeout(sock, dur))
+  }
 }

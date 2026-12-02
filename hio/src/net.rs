@@ -4,7 +4,9 @@ pub use hio_net::{
   DEFAULT_DRIVER_BUF_CAP, DEFAULT_DRIVER_BUF_LEN, NetBufPoolCfg, NetError, Result, SingleAddrIter,
   SockOpt, ToSockAddr,
 };
-pub use hio_trait::{AsDriverSock, Domain, NetDriver, Shutdown, SockType};
+pub use hio_trait::{
+  AsDriverSock, AsyncReadable, Domain, IdleEvent, IdlePollDriver, NetDriver, Shutdown, SockType,
+};
 #[cfg(feature = "ext")]
 pub use hio_trait::{NetExtDriver, SockKeepAlive};
 

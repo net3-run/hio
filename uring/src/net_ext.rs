@@ -23,8 +23,8 @@ use hio_posix::{
   net::SockAddrBuf,
   net_ext::{
     MAX_IOV_CNT, same_sock_addr, set_broadcast, set_ip_ttl, set_keepalive, set_linger,
-    sock_broadcast, sock_fionread, sock_ip_ttl, sock_join_multicast_v4, sock_keepalive,
-    sock_leave_multicast_v4, sock_linger, sock_peer,
+    set_tcp_user_timeout, sock_broadcast, sock_fionread, sock_ip_ttl, sock_join_multicast_v4,
+    sock_keepalive, sock_leave_multicast_v4, sock_linger, sock_peer,
   },
 };
 use hio_slab::SlotKey;
@@ -404,6 +404,11 @@ impl NetExtDriver for UringDriver {
   fn sock_fionread(&self, sock: &Self::Sock) -> IoResult<usize> {
     let (fd, _) = self.sock_target(sock)?;
     sock_fionread(fd)
+  }
+
+  fn set_tcp_user_timeout(&self, sock: &Self::Sock, dur: Duration) -> IoResult<()> {
+    let (fd, _) = self.sock_target(sock)?;
+    set_tcp_user_timeout(fd, dur)
   }
 
   fn sock_recv_peek<'a, B: IoBufMut>(

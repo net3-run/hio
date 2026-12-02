@@ -24,15 +24,15 @@
 //! kernel hand-off.
 
 use core::mem::size_of;
-use std::{cell::RefCell, rc::Rc, sync};
+use std::{cell::RefCell, rc::Rc, result::Result as StdResult, sync};
 
 use hio_buf::{BufPool, SizeClass};
 use hio_sync::Mutex;
 #[cfg(all(target_os = "linux", feature = "ktls"))]
 use hio_trait::AsKtlsFd;
 use hio_trait::{
-  AsDriverSock, AsyncReadRent, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoResult, IoVecBuf,
-  IoVecBufMut, NetDriver,
+  AsDriverSock, AsyncReadRent, AsyncReadable, AsyncWriteRent, BufResult, IoBuf, IoBufMut, IoResult,
+  IoVecBuf, IoVecBufMut, NetDriver,
 };
 use rustls::{ClientConfig, ServerConfig};
 
@@ -53,8 +53,9 @@ use drive::{Session, SplitIo};
 use drive::{SplitShared, Whole};
 use handshake::{flush_via, handshake_via, shutdown_via};
 pub use split::{TlsReadHalf, TlsSplit, TlsWriteHalf};
+pub use state::TlsState;
 #[cfg(test)]
-use state::{PlainBuf, Step, TlsState, Want};
+use state::{PlainBuf, Step, TlsMode, Want};
 use state::{TlsCore, UserTlsState};
 
 /// Shared rustls configuration; rustls itself requires the `Arc`.
@@ -249,6 +250,62 @@ impl<S: TlsIo> TlsStream<S> {
     self.core.alpn_protocol()
   }
 
+  /// Whether a read would make progress without touching the transport.
+  #[inline]
+  pub fn has_buffered_read(&self) -> bool {
+    self.core.has_buffered_read()
+  }
+
+  /// Waits until a read would make progress.
+  ///
+  /// Decrypted bytes and a peer close answer at once; otherwise the transport's
+  /// own readiness wait runs without consuming a byte.
+  ///
+  /// # Errors
+  ///
+  /// Reports a transport that cannot observe readiness.
+  pub async fn readable(&self) -> IoResult<()>
+  where
+    S: AsyncReadable,
+  {
+    if self.has_buffered_read() {
+      return Ok(());
+    }
+    self.io.readable().await
+  }
+
+  /// Takes the transport out of a kernel-offloaded stream.
+  ///
+  /// The stream is returned unchanged when record protection still runs in
+  /// userspace, because dropping the state machine would lose the negotiated
+  /// keys and any buffered record.
+  ///
+  /// # Errors
+  ///
+  /// Returns `self` when the stream is not kernel-offloaded.
+  pub fn into_inner_ktls(self) -> StdResult<S, Self> {
+    if !self.is_ktls_offloaded() {
+      return Err(self);
+    }
+    Ok(self.io)
+  }
+
+  /// Splits the stream into its transport and its negotiated TLS state.
+  #[inline]
+  pub fn into_parts(self) -> (S, TlsState) {
+    let Self { io, core } = self;
+    (io, TlsState { core })
+  }
+
+  /// Rebuilds a stream from a transport and a previously detached state.
+  #[inline]
+  pub fn from_parts(io: S, state: TlsState) -> Self {
+    Self {
+      io,
+      core: state.core,
+    }
+  }
+
   /// Borrows the wrapped transport.
   #[inline]
   pub fn get_ref(&self) -> &S {
@@ -356,6 +413,17 @@ impl<S: TlsIo> AsyncWriteRent for TlsStream<S> {
 
   async fn shutdown(&mut self) -> IoResult<()> {
     shutdown_via(self.whole()).await.map_err(Into::into)
+  }
+}
+
+impl<S: TlsIo + AsyncReadable> AsyncReadable for TlsStream<S> {
+  #[inline]
+  fn has_buffered_read(&self) -> bool {
+    TlsStream::has_buffered_read(self)
+  }
+
+  async fn readable(&self) -> IoResult<()> {
+    TlsStream::readable(self).await
   }
 }
 

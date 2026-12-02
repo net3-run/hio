@@ -13,7 +13,7 @@ use hio_posix::net::enable_dgram_ecn;
 use hio_posix::net::{apply_sock_cfg, apply_sock_cfg_best_effort, opt_int, sock_domain};
 #[cfg(feature = "udp")]
 use hio_posix::udp::UdpAux;
-#[cfg(feature = "tcp")]
+#[cfg(feature = "net")]
 use hio_trait::{
   Domain, IoError, IoResult, NetDriver, NetStdDriver, ReclaimHook, SockCfg, SockType,
   text::TXT_POOL_CFG,
@@ -74,7 +74,7 @@ impl UringDriver {
   ///
   /// The caller must hold `&UringSock` until submission so `slot` remains live until
   /// [`DriverInner::retain_fd`] runs inside the submission borrow.
-  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds", feature = "net"))]
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   #[inline]
   pub(crate) fn sock_target_slot(&self, sock: &UringSock) -> IoResult<SockSlotTarget> {
     if !sock.belongs_to(&self.inner) {

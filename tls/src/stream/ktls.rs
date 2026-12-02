@@ -11,7 +11,7 @@ use crate::{
   ktls::{ktls_cipher, ktls_key_of_secret},
   stream::{
     KtlsState,
-    state::{TlsState, UserConn, UserTlsState},
+    state::{TlsMode, UserConn, UserTlsState},
   },
 };
 
@@ -46,7 +46,7 @@ impl<S: TlsIo> TlsStream<S> {
   #[cfg(all(target_os = "linux", feature = "ktls"))]
   fn offload_kernel(&mut self) -> Result<()> {
     let version = {
-      let Some(TlsState::User(user)) = self.core.state.as_mut() else {
+      let Some(TlsMode::User(user)) = self.core.state.as_mut() else {
         return Ok(());
       };
       let Some(version) = user.conn.protocol_version() else {
@@ -63,7 +63,7 @@ impl<S: TlsIo> TlsStream<S> {
       version
     };
     if self.io.ktls_raw_fd().is_none() || !self.io.ktls_supported() {
-      if let Some(TlsState::User(user)) = self.core.state.as_mut() {
+      if let Some(TlsMode::User(user)) = self.core.state.as_mut() {
         user.extract = false;
       }
       self.core.ktls = KtlsState::Unsupported;
@@ -73,7 +73,7 @@ impl<S: TlsIo> TlsStream<S> {
     // The machine is consumed from here on, so a later `?` leaves the stream
     // poisoned and must report the failed hand-off instead of userspace TLS.
     self.core.ktls = KtlsState::Failed;
-    let Some(TlsState::User(user)) = self.core.state.take() else {
+    let Some(TlsMode::User(user)) = self.core.state.take() else {
       return Ok(());
     };
     let UserTlsState { conn, .. } = *user;
@@ -101,7 +101,7 @@ impl<S: TlsIo> TlsStream<S> {
     let tx = ktls_key_of_secret(extracted.tx.0, &extracted.tx.1, version)?;
     let rx = ktls_key_of_secret(extracted.rx.0, &extracted.rx.1, version)?;
     self.io.install_ktls(&tx, &rx)?;
-    self.core.state = Some(TlsState::Kernel);
+    self.core.state = Some(TlsMode::Kernel);
     self.core.broken = false;
     self.core.ktls = KtlsState::Offloaded;
     Ok(())

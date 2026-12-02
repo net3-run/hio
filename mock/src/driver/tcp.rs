@@ -1,6 +1,10 @@
 //! TCP operations of the mock driver.
 
-use std::{future::Future, net::SocketAddr};
+use std::{
+  future::{Future, poll_fn},
+  net::SocketAddr,
+  task::Poll,
+};
 
 use hio_trait::{BufResult, IoBuf, IoBufMut, IoResult, IoVecBuf, IoVecBufMut, Shutdown, TcpDriver};
 
@@ -149,5 +153,22 @@ impl TcpDriver for MockDriver {
       how,
     });
     async move { fut.await?.into_unit() }
+  }
+
+  fn tcp_readable<'a>(
+    &'a self,
+    sock: &'a Self::Sock,
+  ) -> impl Future<Output = IoResult<()>> + use<'a> {
+    let ep_id = sock.ep_id;
+    async move {
+      poll_fn(|_cx| {
+        if self.inner.borrow().net.read_ready(ep_id) {
+          Poll::Ready(Ok(()))
+        } else {
+          Poll::Pending
+        }
+      })
+      .await
+    }
   }
 }

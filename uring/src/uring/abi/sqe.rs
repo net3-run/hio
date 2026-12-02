@@ -189,7 +189,7 @@ impl Sqe {
   }
 
   /// Prepares a send of `len` bytes from `buf` with message flags `msg_flag`.
-  #[cfg(any(feature = "tcp", feature = "uds"))]
+  #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   #[inline]
   pub(crate) fn prep_send(
     fd: RawFd,

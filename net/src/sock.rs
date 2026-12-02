@@ -112,6 +112,13 @@ impl SockOpt {
     self
   }
 
+  /// Sets the `TCP_DEFER_ACCEPT` timeout of a listener, in seconds.
+  #[inline]
+  pub const fn with_tcp_defer_accept(mut self, sec: u32) -> Self {
+    self.0 = self.0.with_tcp_defer_accept(Some(sec));
+    self
+  }
+
   /// Borrows the underlying contract options.
   #[inline]
   pub const fn as_cfg(&self) -> &SockCfg {

@@ -70,9 +70,10 @@ pub(crate) use ctx::CoreInner;
 pub(crate) use guard::{current_ctx_now_ns, unlink_active_task};
 pub use ready::{COOP_BUDGET, DriveStat, LIFO_STREAK_MAX, ReadyQueue};
 pub(crate) use ready::{chain_push, pop_lifo_first, release_queue_ref};
+#[cfg(feature = "std")]
+pub(crate) use sched::spawn_blocking_current;
 pub(crate) use sched::{
-  CoreSched, arm_current_sleep, register_reclaim_current, spawn_blocking_current,
-  unregister_reclaim_current,
+  CoreSched, arm_current_sleep, register_reclaim_current, unregister_reclaim_current,
 };
 pub use sched::{
   group_share, sched_group, set_group_share, spawn_local, spawn_local_in, try_group_share,

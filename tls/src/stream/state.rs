@@ -23,6 +23,36 @@ use rustls::{
 use super::{RECORD_BLOCK, USER_TLS_SIZE, record::handle};
 use crate::error::{Result, TlsError};
 
+/// TLS state detached from the transport.
+///
+/// [`crate::TlsStream::into_parts`] hands this value back beside the transport
+/// so a caller can drop or replace the transport while keeping the negotiated
+/// state, and [`crate::TlsStream::from_parts`] installs it on another transport.
+pub struct TlsState {
+  /// Machine and record windows of the connection.
+  pub(super) core: TlsCore,
+}
+
+impl TlsState {
+  /// Whether record protection moved into the kernel.
+  #[inline]
+  pub fn is_ktls_offloaded(&self) -> bool {
+    matches!(self.core.ktls_state(), super::KtlsState::Offloaded)
+  }
+
+  /// Whether a read would make progress without touching the transport.
+  #[inline]
+  pub fn has_buffered_read(&self) -> bool {
+    self.core.has_buffered_read()
+  }
+
+  /// Bytes the userspace TLS machine still occupies, or zero after offload.
+  #[inline]
+  pub fn user_tls_size(&self) -> usize {
+    self.core.user_tls_size()
+  }
+}
+
 /// Shared TLS state of one connection.
 ///
 /// No borrow of this value may live across an `.await`.
@@ -32,7 +62,7 @@ use crate::error::{Result, TlsError};
 /// kTLS stream holds neither a record window nor a pool handle.
 pub(super) struct TlsCore {
   /// Userspace state machine, or the kernel offload marker.
-  pub(super) state: Option<TlsState>,
+  pub(super) state: Option<TlsMode>,
   /// Whether a cancelled or failed transfer left the record stream misaligned.
   pub(super) broken: bool,
   /// Kernel-TLS stage this stream reached.
@@ -45,7 +75,7 @@ impl TlsCore {
   /// Builds a core around a fresh userspace state machine.
   pub(super) fn new(pool: Rc<BufPool>, conn: UserConn, extract: bool) -> Self {
     Self {
-      state: Some(TlsState::User(Box::new(UserTlsState::new(
+      state: Some(TlsMode::User(Box::new(UserTlsState::new(
         conn, extract, pool,
       )))),
       broken: false,
@@ -59,7 +89,7 @@ impl TlsCore {
   pub(super) fn kernel(&self) -> bool {
     #[cfg(all(target_os = "linux", feature = "ktls"))]
     {
-      matches!(self.state, Some(TlsState::Kernel))
+      matches!(self.state, Some(TlsMode::Kernel))
     }
     #[cfg(not(all(target_os = "linux", feature = "ktls")))]
     {
@@ -77,7 +107,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn user_tls_size(&self) -> usize {
     match &self.state {
-      Some(TlsState::User(_)) => USER_TLS_SIZE,
+      Some(TlsMode::User(_)) => USER_TLS_SIZE,
       _ => 0,
     }
   }
@@ -86,7 +116,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn alpn_protocol(&self) -> Option<&[u8]> {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => user.conn.alpn_protocol(),
+      Some(TlsMode::User(user)) => user.conn.alpn_protocol(),
       _ => self.alpn.as_slice(),
     }
   }
@@ -94,7 +124,7 @@ impl TlsCore {
   /// Copies parked plaintext into a contiguous destination.
   pub(super) fn copy_plain_into(&mut self, dst: &mut [MaybeUninit<u8>]) -> usize {
     match self.state.as_mut() {
-      Some(TlsState::User(user)) => user.plain.copy_into(dst),
+      Some(TlsMode::User(user)) => user.plain.copy_into(dst),
       _ => 0,
     }
   }
@@ -102,8 +132,22 @@ impl TlsCore {
   /// Copies parked plaintext into the entries of a vector.
   pub(super) fn copy_plain_into_entry_li(&mut self, entry_li: &[IoSliceMutRaw]) -> usize {
     match self.state.as_mut() {
-      Some(TlsState::User(user)) => user.plain.copy_into_entry_li(entry_li),
+      Some(TlsMode::User(user)) => user.plain.copy_into_entry_li(entry_li),
       _ => 0,
+    }
+  }
+
+  /// Whether a read would make progress without touching the transport.
+  ///
+  /// Decrypted bytes, unread ciphertext and a peer close all let a read finish
+  /// at once, so the caller does not have to park on the transport first.
+  #[inline]
+  pub(super) fn has_buffered_read(&self) -> bool {
+    match &self.state {
+      Some(TlsMode::User(user)) => {
+        !user.plain.is_empty() || user.rx_len > user.rx_pos || user.peer_closed
+      }
+      _ => false,
     }
   }
 
@@ -126,7 +170,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn handshaking(&self) -> bool {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => user.conn.is_handshaking(),
+      Some(TlsMode::User(user)) => user.conn.is_handshaking(),
       _ => false,
     }
   }
@@ -135,7 +179,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn peer_closed(&self) -> bool {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => user.peer_closed,
+      Some(TlsMode::User(user)) => user.peer_closed,
       _ => false,
     }
   }
@@ -143,7 +187,7 @@ impl TlsCore {
   /// Runs one state-machine step.
   pub(super) fn step(&mut self, want: Want<'_>) -> Result<Step> {
     match self.state.as_mut() {
-      Some(TlsState::User(user)) => {
+      Some(TlsMode::User(user)) => {
         let step = user.step(want);
         // A hard encrypt failure past sealed records leaves the send sequence
         // ahead of every byte the caller still holds, so the stream cannot be
@@ -155,7 +199,7 @@ impl TlsCore {
         step
       }
       #[cfg(all(target_os = "linux", feature = "ktls"))]
-      Some(TlsState::Kernel) => Ok(Step::Kernel),
+      Some(TlsMode::Kernel) => Ok(Step::Kernel),
       None => Ok(Step::Closed),
     }
   }
@@ -164,7 +208,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn needs_flush_step(&self) -> bool {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => {
+      Some(TlsMode::User(user)) => {
         user.conn.wants_write() || user.conn.is_handshaking() || user.rx_buf.is_some()
       }
       _ => false,
@@ -175,7 +219,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn has_read_step(&self) -> bool {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => {
+      Some(TlsMode::User(user)) => {
         user.rx_buf.is_some() || user.conn.is_handshaking() || user.conn.wants_write()
       }
       _ => true,
@@ -186,7 +230,7 @@ impl TlsCore {
   #[inline]
   pub(super) fn pool(&self) -> Option<&BufPool> {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => Some(user.pool.as_ref()),
+      Some(TlsMode::User(user)) => Some(user.pool.as_ref()),
       _ => None,
     }
   }
@@ -194,7 +238,7 @@ impl TlsCore {
   /// Whether every condition for kernel offload holds.
   pub(super) fn can_offload(&self) -> bool {
     match self.state.as_ref() {
-      Some(TlsState::User(user)) => {
+      Some(TlsMode::User(user)) => {
         user.extract
           && !user.conn.is_handshaking()
           && !user.conn.wants_write()
@@ -216,7 +260,7 @@ impl TlsCore {
   /// larger block and restarts it at offset zero. `None` means the machine no
   /// longer runs in userspace and therefore owns no window.
   pub(super) fn take_window(&mut self) -> Result<Option<RxWindow>> {
-    let Some(TlsState::User(user)) = self.state.as_mut() else {
+    let Some(TlsMode::User(user)) = self.state.as_mut() else {
       return Ok(None);
     };
     if user.rx_pos > 0
@@ -270,7 +314,7 @@ impl TlsCore {
     // SAFETY: the transport initialized `cnt` bytes past a prefix that was
     // already initialized.
     unsafe { buf.set_len(end) };
-    let Some(TlsState::User(user)) = self.state.as_mut() else {
+    let Some(TlsMode::User(user)) = self.state.as_mut() else {
       return;
     };
     if end == 0 {
@@ -286,7 +330,7 @@ impl TlsCore {
 
   /// Puts a block back after a read failed without consuming a byte.
   pub(super) fn restore_window(&mut self, mut buf: PooledBuf, pos: usize, prev: usize) {
-    let Some(TlsState::User(user)) = self.state.as_mut() else {
+    let Some(TlsMode::User(user)) = self.state.as_mut() else {
       return;
     };
     if prev == 0 {
@@ -384,7 +428,7 @@ const fn larger_block(class: SizeClass) -> SizeClass {
 }
 
 /// TLS state of one stream.
-pub(super) enum TlsState {
+pub(super) enum TlsMode {
   /// Userspace rustls machine.
   User(Box<UserTlsState>),
   /// Kernel owns record protection.

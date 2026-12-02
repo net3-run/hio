@@ -150,6 +150,17 @@ impl TcpDriver for LinuxDriver {
       .tcp_shutdown(sock, how)
       .await)
   }
+
+  async fn tcp_readable<'a>(&'a self, sock: &'a Self::Sock) -> IoResult<()> {
+    match (self, sock) {
+      #[cfg(feature = "uring")]
+      (Self::Uring(driver), LinuxSock::Uring(sock)) => driver.tcp_readable(sock).await,
+      #[cfg(feature = "poll")]
+      (Self::Poll(driver), LinuxSock::Poll(sock)) => driver.tcp_readable(sock).await,
+      #[cfg(all(feature = "uring", feature = "poll"))]
+      _ => Err(foreign_handle()),
+    }
+  }
 }
 
 #[cfg(feature = "fs")]

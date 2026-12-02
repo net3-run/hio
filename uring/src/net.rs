@@ -31,6 +31,7 @@ use crate::uring::DriverInner;
 type SockTarget = (SharedFd, Option<u32>);
 
 /// Descriptor slot, cached raw descriptor, and fixed-table index resolved without borrowing the driver.
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 type SockSlotTarget = (u32, RawFd, Option<u32>);
 
 /// Slot value of a handle that owns no descriptor.
@@ -144,6 +145,7 @@ pub struct UringSock {
 
 mod driver;
 mod fd;
+#[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
 mod ops;
 mod pool;
 mod sock;
@@ -153,6 +155,7 @@ pub(crate) use fd::drain_pending_fd_release;
 pub(crate) use ops::SendOp;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) use ops::{RecvOp, ShutdownOp, shutdown_how};
+#[cfg(feature = "tcp")]
 pub(crate) use pool::{PlainBufStore, UringBufPoolInner};
 pub use pool::{UringBufPool, UringManagedBuf};
 #[cfg(all(test, not(miri)))]

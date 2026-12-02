@@ -17,7 +17,7 @@ use hio_trait::{
 
 use super::{
   Alpn, KtlsState, PlainBuf, RECORD_PLAIN_MAX, Result, Session, SplitIo, SplitShared, Step,
-  TlsCore, TlsState, WRITE_BATCH_MAX, Want, shutdown_via,
+  TlsCore, TlsMode, WRITE_BATCH_MAX, Want, shutdown_via,
 };
 
 /// Transport that fails the test the moment it is touched.
@@ -78,7 +78,7 @@ fn alpn_shares_the_padding_next_to_broken() {
   // same size, which is what pins the tag into alignment padding.
   #[expect(dead_code, reason = "the mirror only serves the size comparison")]
   struct WithoutAlpn {
-    state: Option<TlsState>,
+    state: Option<TlsMode>,
     broken: bool,
     ktls: KtlsState,
   }
@@ -93,7 +93,7 @@ fn alpn_shares_the_padding_next_to_broken() {
 }
 
 /// Core in `state` with the kernel-TLS sink set to `ktls`.
-fn core_at(state: Option<TlsState>, ktls: KtlsState) -> TlsCore {
+fn core_at(state: Option<TlsMode>, ktls: KtlsState) -> TlsCore {
   TlsCore {
     state,
     broken: false,

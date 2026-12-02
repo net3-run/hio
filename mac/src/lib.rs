@@ -31,6 +31,8 @@ mod kqueue;
 mod mount;
 
 #[cfg(all(target_os = "macos", feature = "net"))]
+mod idle;
+#[cfg(all(target_os = "macos", feature = "net"))]
 mod net;
 #[cfg(all(target_os = "macos", feature = "net"))]
 mod net_ext;
