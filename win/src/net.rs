@@ -63,9 +63,13 @@ pub(crate) use ov::{
   KIND_ACCEPT, KIND_CONNECT, stream_listen, stream_recv, stream_send, stream_shutdown,
   update_accept_context, update_connect_context,
 };
-pub(crate) use ov::{
-  KIND_IDLE_RECV, KIND_RECV, await_sock_ov, recv_flag_ptr, submit_sock_state, submit_zero_recv,
-};
+#[cfg(any(feature = "tcp", feature = "uds"))]
+pub(crate) use ov::KIND_RECV;
+#[cfg(feature = "idle-poll")]
+pub(crate) use ov::KIND_IDLE_RECV;
+#[cfg(any(feature = "tcp", feature = "idle-poll"))]
+pub(crate) use ov::submit_zero_recv;
+pub(crate) use ov::{await_sock_ov, recv_flag_ptr, submit_sock_state};
 pub use sock::{UnboundSock, WinSock};
 #[cfg(feature = "tcp")]
 pub(crate) use wsa::family_of;

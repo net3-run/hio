@@ -1,11 +1,12 @@
 use std::{
   cell::RefCell,
-  io,
   mem::{replace, size_of},
   os::fd::{AsRawFd, BorrowedFd, OwnedFd, RawFd},
   ptr,
   rc::Rc,
 };
+#[cfg(feature = "idle-poll")]
+use std::io;
 
 #[cfg(all(feature = "tcp", feature = "ktls"))]
 use hio_linux_sys::ktls::{install_ktls_stream, probe_kernel_tls};
@@ -41,6 +42,7 @@ pub(super) const FIXED_SLOT_READY: u8 = u8::MAX;
 const SOCK_BYTE_MAX: usize = 32;
 
 /// Message reported when a handle still has an in-flight reference.
+#[cfg(feature = "idle-poll")]
 const TXT_FD_BUSY: &str = "socket has an in-flight reference";
 
 const _: () = assert!(size_of::<UringSock>() <= SOCK_BYTE_MAX);
@@ -152,6 +154,7 @@ impl UringSock {
   /// released and no multishot entry is dropped. A busy driver borrow or an
   /// in-flight reference reports [`io::ErrorKind::WouldBlock`] instead, so a
   /// caller can hand the unchanged handle back and retry later.
+  #[cfg(feature = "idle-poll")]
   pub(crate) fn try_detach_fd(&mut self) -> Result<OwnedFd, IoError> {
     let slot = self.fd_slot;
     if slot == NO_FD_SLOT {

@@ -40,6 +40,7 @@ use hio_trait::{
   AuxDrain, Cap, DriverCfg, IoDriver, IoError, IoResult, Platform, PollMode, ReactorKind,
   ReclaimHook, SignalSet, Topology,
 };
+#[cfg(feature = "idle-poll")]
 use ihash::{HashMap, HashMapExt};
 #[cfg(any(feature = "net", feature = "fs", feature = "watch"))]
 use windows_sys::Win32::Foundation::ERROR_IO_PENDING;
@@ -474,7 +475,7 @@ pub(crate) struct DriverInner {
   #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
   pub(crate) wsa_ext: WsaExtCache,
   /// Pending zero-byte idle-watch slots indexed by their completion slot key.
-  #[cfg(feature = "net")]
+  #[cfg(feature = "idle-poll")]
   pub(crate) idle_map: HashMap<SlotKey, crate::idle::IdleSlotEntry>,
 }
 
@@ -570,7 +571,7 @@ impl WinDriver {
       dropped_buf: Vec::new(),
       #[cfg(any(feature = "tcp", feature = "udp", feature = "uds"))]
       wsa_ext: WsaExtCache::default(),
-      #[cfg(feature = "net")]
+      #[cfg(feature = "idle-poll")]
       idle_map: HashMap::new(),
     };
     let driver = Rc::new(Self {

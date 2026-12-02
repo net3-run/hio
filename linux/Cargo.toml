@@ -29,6 +29,12 @@ default = ["uring", "poll"]
 uring = ["dep:hio_uring"]
 poll = ["dep:hio_epoll"]
 net = ["hio_posix/net", "hio_uring?/net", "hio_epoll?/net"]
+idle-poll = [
+  "net",
+  "hio_linux_sys/idle-poll",
+  "hio_uring?/idle-poll",
+  "hio_epoll?/idle-poll"
+]
 tcp = ["net", "hio_posix/tcp", "hio_uring?/tcp", "hio_epoll?/tcp"]
 udp = ["net", "hio_posix/udp", "hio_uring?/udp", "hio_epoll?/udp"]
 uds = ["net", "hio_posix/uds", "hio_uring?/uds", "hio_epoll?/uds"]

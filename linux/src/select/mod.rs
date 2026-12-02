@@ -252,7 +252,7 @@ macro_rules! forward_triple_map {
 mod ext;
 #[cfg(feature = "fs")]
 mod fs;
-#[cfg(feature = "net")]
+#[cfg(feature = "idle-poll")]
 mod idle;
 #[cfg(feature = "watch")]
 mod mount;

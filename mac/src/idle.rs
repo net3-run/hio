@@ -1,11 +1,12 @@
-#![cfg(all(target_os = "macos", feature = "net"))]
+#![cfg(all(target_os = "macos", feature = "idle-poll"))]
 
 //! Batch watch of idle connections on the macOS readiness loop.
 //!
 //! The set owns one nested `kqueue` descriptor registered on the core loop as
 //! an ordinary socket. Parking a connection removes it from the core loop and
-//! adds a one-shot read filter on the nested descriptor under the caller token;
-//! the core loop only wakes when the nested descriptor becomes readable.
+//! adds it to the nested descriptor under the caller token; one `kevent64`
+//! on the nested descriptor then reports every connection that became ready.
+//! The core loop only wakes when the nested descriptor becomes readable.
 
 use std::{
   io,
@@ -15,13 +16,10 @@ use std::{
 };
 
 use hio_reactor::{
-  READ_KERNEL_MASK, READ_MASK, ReactorHost,
-  net::{UnboundSock as ReactorUnbound, sock_adopt, wait_read},
+  idle::{park_sock, unpark_sock, wait_idle},
+  net::{UnboundSock as ReactorUnbound, sock_adopt},
 };
-use hio_trait::{
-  Domain, ErrorKind, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType,
-  text::TXT_FOREIGN_SOCK,
-};
+use hio_trait::{Domain, IdleEvent, IdleParkResult, IdlePollDriver, IoError, IoResult, SockType};
 use libc::{
   EINTR, EV_ADD, EV_DELETE, EV_EOF, EV_ERROR, EV_ONESHOT, EVFILT_READ, EVFILT_WRITE, F_SETFD,
   FD_CLOEXEC, KEVENT_FLAG_ERROR_EVENTS, KEVENT_FLAG_IMMEDIATE, c_int, fcntl, kevent64, kevent64_s,
@@ -228,52 +226,32 @@ impl IdlePollDriver for MacDriver {
     sock: Self::Sock,
     token: u64,
   ) -> IdleParkResult<Self::Sock, Self::IdleSock> {
-    if !sock.0.belongs_to(self.inner_rc()) || !set.poll.0.belongs_to(self.inner_rc()) {
-      return Err((sock, IoError::invalid_input(TXT_FOREIGN_SOCK)));
-    }
-    if self.inner_rc().try_borrow_mut().is_err() {
-      return Err((sock, IoError::new(ErrorKind::WouldBlock)));
-    }
-    let kq_fd = set.poll.raw_fd();
-    let fd = sock.raw_fd();
-    if kq_fd < 0 || fd < 0 {
-      return Err((sock, IoError::closed()));
-    }
-    let domain = sock.domain();
-    let change = kevent64_s {
-      ident: fd as u64,
-      filter: EVFILT_READ,
-      flags: EV_ADD | EV_ONESHOT,
-      fflags: 0,
-      data: 0,
-      udata: token,
-      ext: [0, 0],
-    };
-    // The nested registration runs first, so a rejected change can hand the
-    // untouched handle back. The main filters are then deleted immediately once
-    // the detach succeeds, before this call returns and before the loop can
-    // wait, so the descriptor never wakes its previous loop.
-    if let Err(err) = submit(kq_fd, &change) {
-      return Err((sock, err));
-    }
-    match sock.0.detach_fd() {
-      Ok(detached) => {
-        debug_assert_eq!(detached.as_raw_fd(), fd);
-        delete(self.kq_fd(), fd);
-        Ok(MacIdleSock(detached, domain))
-      }
-      Err(back) => {
-        delete(kq_fd, fd);
-        Err((MacSock(back), IoError::closed()))
-      }
-    }
+    park_sock(
+      self,
+      &set.poll.0,
+      sock.0,
+      |kq_fd, fd| {
+        let change = kevent64_s {
+          ident: fd as u64,
+          filter: EVFILT_READ,
+          flags: EV_ADD | EV_ONESHOT,
+          fflags: 0,
+          data: 0,
+          udata: token,
+          ext: [0, 0],
+        };
+        submit(kq_fd, &change)
+      },
+      delete,
+      |fd| delete(self.kq_fd(), fd),
+    )
+    .map(|(fd, domain)| MacIdleSock(fd, domain))
+    .map_err(|(back, err)| (MacSock(back), err))
   }
 
   fn idle_unpark(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) -> IoResult<Self::Sock> {
     let (fd, domain) = idle.into_parts();
-    delete(set.poll.raw_fd(), fd.as_raw_fd());
-    let unbound = ReactorUnbound::from_raw(fd, domain, SockType::Stream);
-    sock_adopt(self, unbound).map(MacSock)
+    unpark_sock(self, set.poll.raw_fd(), fd, domain, delete).map(MacSock)
   }
 
   fn idle_close(&self, set: &mut Self::IdleSet, idle: Self::IdleSock) {
@@ -285,21 +263,7 @@ impl IdlePollDriver for MacDriver {
     set: &'a mut Self::IdleSet,
     out: &'a mut [IdleEvent],
   ) -> IoResult<usize> {
-    let kq_fd = set.poll.raw_fd();
-    loop {
-      let cnt = drain(kq_fd, out)?;
-      if cnt > 0 || out.is_empty() {
-        return Ok(cnt);
-      }
-      // A stale cached readiness would satisfy the next wait without a kernel
-      // report, so it is dropped before parking.
-      set.poll.0.ready().clear(READ_MASK);
-      let cnt = drain(kq_fd, out)?;
-      if cnt > 0 {
-        return Ok(cnt);
-      }
-      wait_read(&set.poll.0, READ_KERNEL_MASK).await?;
-    }
+    wait_idle(&set.poll.0, out, drain).await
   }
 }
 

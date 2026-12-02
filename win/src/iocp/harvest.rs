@@ -4,7 +4,7 @@ use super::{
   table::{apply_slot_completion, take_scratch},
   *,
 };
-#[cfg(feature = "net")]
+#[cfg(feature = "idle-poll")]
 use crate::{idle::on_idle_complete, net::KIND_IDLE_RECV};
 
 /// Work the loop finishes after it releases the cell borrow.
@@ -157,7 +157,7 @@ impl WinDriver {
       // projects that context at offset zero without forming a reference.
       let status = unsafe { (*ctx_ov).Internal } as NTSTATUS;
       let err_code = ntstatus_to_win32(status);
-      #[cfg(feature = "net")]
+      #[cfg(feature = "idle-poll")]
       if inner
         .slab
         .get_checked(key)

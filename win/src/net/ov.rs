@@ -2,6 +2,7 @@
 
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use std::mem::size_of;
+#[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
 use std::ptr;
 
 use hio_slab::SlotKey;
@@ -13,18 +14,15 @@ use windows_sys::Win32::Networking::WinSock::{
   SD_BOTH, SD_RECEIVE, SD_SEND, SO_UPDATE_ACCEPT_CONTEXT, SO_UPDATE_CONNECT_CONTEXT, SOL_SOCKET,
   WSASend, listen, setsockopt, shutdown,
 };
-use windows_sys::Win32::{
-  Foundation::HANDLE,
-  Networking::WinSock::{SOCKET, WSABUF, WSARecv},
-  System::IO::OVERLAPPED,
-};
+#[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
+use windows_sys::Win32::Networking::WinSock::{SOCKET, WSABUF, WSARecv};
+use windows_sys::Win32::{Foundation::HANDLE, System::IO::OVERLAPPED};
 
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use super::err::sock_target;
-use super::{
-  err::{normalize_sock_err, wsa_last_error},
-  sock::WinSock,
-};
+#[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
+use super::{err::wsa_last_error, sock::WinSock};
+use super::err::normalize_sock_err;
 use crate::iocp::{CancelTarget, OvState, OverlappedFuture, WinDriver, submit_ov_state};
 #[cfg(any(feature = "tcp", feature = "uds"))]
 use crate::raw_guard::{IoBufOwner, guard_new, guard_restore};
@@ -67,11 +65,13 @@ pub(crate) const KIND_ACCEPT: u8 = 1;
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) const KIND_CONNECT: u8 = 2;
 /// Slot kind of a pending receive.
+#[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) const KIND_RECV: u8 = 3;
 /// Slot kind of a pending send.
 #[cfg(any(feature = "tcp", feature = "uds"))]
 pub(crate) const KIND_SEND: u8 = 4;
 /// Slot kind of a zero-byte idle-watch receive.
+#[cfg(feature = "idle-poll")]
 pub(crate) const KIND_IDLE_RECV: u8 = 9;
 
 /// Starts listening on `sock` with `backlog` queued connections.
@@ -112,6 +112,7 @@ pub(crate) fn stream_shutdown(driver: &WinDriver, sock: &WinSock, how: Shutdown)
 /// socket bound to the completion port never uses the `hEvent` field of its
 /// overlay, so the word lives inside the in-flight slot and no per-receive
 /// storage is allocated.
+#[cfg(any(feature = "tcp", feature = "uds", feature = "idle-poll"))]
 #[inline]
 pub(crate) fn recv_flag_ptr(ov: *mut OVERLAPPED) -> *mut u32 {
   // SAFETY: `ov` addresses the live inline overlay of a slot allocated for this
@@ -124,6 +125,7 @@ pub(crate) fn recv_flag_ptr(ov: *mut OVERLAPPED) -> *mut u32 {
 /// A null buffer with a count of one is deliberate: `dwBufferCount = 0` is
 /// rejected with `WSAEFAULT`, while a single zero-length entry is accepted and
 /// pins no non-paged page.
+#[cfg(any(feature = "tcp", feature = "idle-poll"))]
 pub(crate) fn submit_zero_recv(
   driver: &WinDriver,
   sock: &WinSock,
