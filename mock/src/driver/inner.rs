@@ -13,6 +13,13 @@ use super::*;
 use crate::{clock::NS_PER_MS, error::err};
 
 impl MockInner {
+  /// Registers one readiness waiter, keeping a single waker per task.
+  pub(crate) fn park_read_waker(&mut self, waker: &Waker) {
+    if !self.read_waker_li.iter().any(|held| held.will_wake(waker)) {
+      self.read_waker_li.push(waker.clone());
+    }
+  }
+
   /// Releases one endpoint and keeps the extended telemetry exact.
   pub(crate) fn close_ep(&mut self, ep_id: u64) {
     let (_, reclaimed) = self.net.close_ep_reclaim(ep_id);
@@ -84,6 +91,10 @@ impl MockInner {
     self.deliver_stale(now);
     let notif_cnt = self.deliver_notif(now, &mut waker_li);
     let done_cnt = self.run_in_flight(now, &mut waker_li) + notif_cnt;
+    // A peer write, shutdown or close may have made a parked readiness waiter
+    // runnable during this step, so every registered waiter is woken here
+    // instead of relying on a caller to poll again.
+    waker_li.append(&mut self.read_waker_li);
     let every = self.chaos.cfg.reclaim_every_tick;
     if every != 0 && self.clock.tick_cnt().is_multiple_of(u64::from(every)) {
       self.reclaim_now();

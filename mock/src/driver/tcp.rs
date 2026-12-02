@@ -161,10 +161,12 @@ impl TcpDriver for MockDriver {
   ) -> impl Future<Output = IoResult<()>> + use<'a> {
     let ep_id = sock.ep_id;
     async move {
-      poll_fn(|_cx| {
-        if self.inner.borrow().net.read_ready(ep_id) {
+      poll_fn(|cx| {
+        let mut inner = self.inner.borrow_mut();
+        if inner.net.read_ready(ep_id) {
           Poll::Ready(Ok(()))
         } else {
+          inner.park_read_waker(cx.waker());
           Poll::Pending
         }
       })

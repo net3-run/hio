@@ -504,6 +504,8 @@ pub(crate) struct MockInner {
   notif_li: Vec<PendingNotif>,
   stale_li: Vec<PendingStale>,
   side_res_map: HashMap<SlotKey, SideResult>,
+  /// Tasks parked on a stream or idle-batch readiness wait.
+  read_waker_li: Vec<Waker>,
   pub(crate) signal: SignalState,
   pub(crate) watch: WatchState,
   pub(crate) mount: MountState,
@@ -561,6 +563,7 @@ impl MockDriver {
       notif_li: Vec::new(),
       stale_li: Vec::new(),
       side_res_map: HashMap::new(),
+      read_waker_li: Vec::new(),
       signal: SignalState::default(),
       watch: WatchState::new(),
       mount: MountState::new(),

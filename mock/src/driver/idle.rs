@@ -101,8 +101,11 @@ impl IdlePollDriver for MockDriver {
     set: &'a mut Self::IdleSet,
     out: &'a mut [IdleEvent],
   ) -> IoResult<usize> {
-    poll_fn(|_cx| {
-      let inner = self.inner.borrow();
+    if out.is_empty() || set.parked.is_empty() {
+      return Ok(0);
+    }
+    poll_fn(|cx| {
+      let mut inner = self.inner.borrow_mut();
       let mut cnt = 0usize;
       for ep in &set.parked {
         if cnt >= out.len() {
@@ -119,6 +122,7 @@ impl IdlePollDriver for MockDriver {
       if cnt > 0 {
         Poll::Ready(Ok(cnt))
       } else {
+        inner.park_read_waker(cx.waker());
         Poll::Pending
       }
     })
