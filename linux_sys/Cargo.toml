@@ -1,0 +1,45 @@
+[package]
+version = "0.1.3"
+readme = "README.md"
+name = "hio_linux_sys"
+description = "Linux-only OS primitives shared by hio_uring and hio_epoll: topology, kTLS, signalfd, bulk directory scan, proc spawn, memfd shm and inotify/pidfd watch"
+keywords = ["linux", "async", "runtime", "topology", "ktls"]
+categories = ["asynchronous", "os::linux-apis"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = []
+fs = ["hio_posix/fs"]
+ktls = []
+proc = ["hio_posix/proc"]
+shm = ["hio_posix/shm"]
+signal = ["hio_posix/signal", "dep:hio_slab", "dep:parking_lot"]
+watch = ["dep:hio_posix", "dep:ihash"]
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ihash = { version = "0.2.3", optional = true }
+hio_slab = { version = "0.1.6", path = "../slab", optional = true }
+hio_trait = { version = "0.1.5", path = "../trait", features = ["std"] }
+libc = "0.2.191"
+parking_lot = { version = "0.12.5", optional = true }
+hio_posix = { version = "0.1.3", path = "../posix", optional = true }
+
+[package.metadata.docs.rs]
+all-features = true

@@ -1,0 +1,104 @@
+$GhJDBn1Q3FUKgadEvZdZxQ
+RBh9d1J-DxImRIpXRDllpA # hio_reactor
+BVoIIhe_pHq5q0aDEADXWw hio 就绪型后端共享的套接字引擎，由 Linux `epoll` 与 macOS `kqueue` 复用：单核就绪缓存、代际就绪表、流 / 数据报 / Unix 域的全部操作，以及托管缓冲池的归还钩子。
+MUWHZAIcFy_EmHGFBhvqfA 两个后端的就绪等待、`EAGAIN` 重试、批量元数据解码与缓冲租借逻辑完全相同，差异只在注册调用与少数策略常量。引擎集中在一处后，后端只保留事件循环、公开句柄类型和平台系统调用。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+hvzBWGzJ-f4ooGq847xz7g 单核就绪缓存：每个套接字自带缓存的就绪位与唤醒器，热路径直接读句柄，既不借用驱动也不查表；循环只保留弱槽位把内核事件还原成句柄。
+PgLUB68IVc6E6v80uGLP3Q 分段代际就绪表：槽位按 `READY_PER_SEG` 分段分配，代际递增避免旧事件命中复用槽位；空闲段在回收轮关闭并截断，活跃循环不会被回收定时器唤醒。
+nSOsMz8UcOivgFEjFWqDvg 静态单态化接入：`ReactorHost` 只描述注册、写就绪布防、回收钩子与平台策略，`Sock<H>`、`SockReadyTable` 等共享类型在编译期为每个后端单态化，没有动态分发。
+8quBee5kL_Abjyw4QSwGQA 统一协议实现：流、数据报、Unix 域、扩展选项与 `SCM_RIGHTS` 描述符传递都只写一份；后端只需引用 `uds_driver_impl!`、`tcp_driver_impl!`、`udp_driver_impl!`、`net_driver_impl!` 宏，契约转发在编译期生成。
+sDu6dRx5S6UDyR1B_pLBGQ 平台差异内聚：Linux 的按需写就绪、`MSG_NOSIGNAL`、`MSG_CMSG_CLOEXEC`，与 Darwin 的常驻双过滤器、`SO_NOSIGPIPE`、`recvmsg_x` / `sendmsg_x` / `writev` 都收敛为 `ReactorHost` 常量与 `UdpBatchHost` / `StreamVecHost` 钩子。
+0Wuv6XQW3DqgQ_0r7B06KA 托管缓冲留在所属核：缓冲池只登记弱回收钩子（`hio_slab::WeakHookList`），实际块仍由池拥有并在创建它的核心回收，空闲连接不占读缓冲。
+FebE4ZYSdM6aQ2BkQXZ_zQ 已连接数据报：`udp_send_connected` / `try_send_connected` 省略目的地址，直接走 `send`，避免已连接套接字上的 `EISCONN`。
+qjO35Z4wGcnq043UsjWZ3Q 对端缓存：收养与 `udp_connect` 记录已连接数据报套接字的对端，批量发送用它校验目的地址，不再每批调用 `getpeername`；连接失败时重新读取内核，缓存只反映真实状态。
+zVCtVcpqjYJ4xg-3LImoOg 投机读快路：托管收包在缓存的内核读就绪仍有效时先试读再停驻，读满整窗留下的数据无需等下一次内核事件；被拒绝的兴趣变更仍先上报错误。
+CKU7q6XlSFSJfryah5zwWg # 特性门控
+F6Ti8StTxONX2xiuHth-LA | 特性名 | 连带开启        | 新增能力                                                         |
+D2iU0T0DVuJIhOUOtLkrPQ | 默认空 | 无              | `ReactorInner`（不含网络部分时为空状态）                          |
+FnAgspJd5_NPG9JEKzQqrg | `net`  | `hio_posix/net`、`hio_posix/fs` | `ReactorHost`、`Sock`、`UnboundSock`、就绪表、流式收发与扩展选项 |
+WPjOil95oj_H-032UuG2OA | `tcp`  | `net`           | TCP 绑定/监听/连接、托管接收、散列收发、`StreamVecHost`          |
+PDU6xVWQqWBvXNbrNg_A5Q | `udp`  | `net`           | 数据报收发、批量窗口、ECN、`UdpBatchHost`                        |
+hsRNxpzQBQ8SBUzD7bsq8Q | `uds`  | `net`           | Unix 域绑定/连接/监听与 `SCM_RIGHTS` 描述符传递                  |
+jeR5Tp0qPcVfAHNKvvdAgw 非 Unix 目标不编译任何模块，crate 仍可正常构建，便于全工作区切片检查。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+gkv0lSwm6EFvOihf4s-woA `src/lib.rs`：模块组织与平台门控。
+EB_hw3GZu_NprZOKRpIepg `src/host.rs`：`ReactorHost` 契约与 `ReactorInner` 共享状态。
+_PokoPJrBlDiTyal9v6Tpw `src/ready.rs`：`SockReady` 缓存（含数据报对端缓存）、`ReadyEvent` 解码与 `SockReadyTable` 代际表。
+HMNtX6SB8_qAgwJ5eZMDrw `src/net.rs`：`Sock`、`UnboundSock`、套接字打开/收编/关闭、就绪等待与托管缓冲池、对端缓存访问。
+m-LlAVtm4CIOQ3rhoR09Iw `src/op.rs`：所有套接字操作共享的就绪重试循环（就绪位 → 系统调用 → `EINTR` 重试 / `EAGAIN` 停驻）。
+aVTWq1s-F2NVkbupuSNtiw `src/tcp.rs`：流操作与 `StreamVecHost` 散列发送钩子。
+VlBVo1Q1bXTZkObhZGXOIg `src/udp.rs`：数据报批量表、ECN 解码、GSO 窗口、已连接发送与 `UdpBatchHost` 钩子。
+8uEAATDtkIpp3znEb6fx8w `src/uds.rs`：Unix 域流操作。
+7fnGV6jgtLhVrwQyF-5TRA `src/net_ext.rs`：扩展套接字选项、非消费窥探与散列数据报。
+GJd-iBnK9mITgRTd5GWRLA `src/uds_pass.rs`：`SCM_RIGHTS` 描述符传递。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+kdPSm48Ps2BP9c81oPf3Sg 以下示例需开启 `net` 特性：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+sE1fp3nfwTPXNuiWESYl5Q use hio_reactor::net::sock_open;
+jc9iRcsyiSCxthaQzGNCPA use hio_trait::{Domain, IoResult, SockCfg, SockType};
+UHWWtpzMGbYPY-O0FeY4mA fn main() -> IoResult<()> {
+zLfQ9wLor3Yt2OGsEzhZFQ // 打开尚未归属循环的套接字，可跨线程迁移到目标核再收养。
+Y-E7l-knSDKN0cmAEgAg3w let unbound = sock_open(Domain::V4, SockType::Stream, &SockCfg::new())?;
+IiejfkT5QTn34MK3EyBIbQ assert_eq!(unbound.domain(), Domain::V4);
+6mHJcynWMOAozOB6qGcAew assert_eq!(unbound.sock_type(), SockType::Stream);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+LwrkqDqINWo40g2ir9cE3Q # 套接字句柄
+2BEv_jjSUUG3sCHJ45mUvw `UnboundSock` 表示尚未注册的描述符，可跨线程移动；`sock_adopt` 在目标核收养，`sock_from_std_tcp` 与 `sock_from_std_udp` 接管标准库句柄。`Sock<H>` 只属于一个核，`ready` 返回自带的就绪缓存，`belongs_to` 校验归属。
+BFTfMv9OYS0Ih_AmlrlqeQ # 就绪表
+_RSwTo9k2xpfeGWYocKzaQ `SockReadyTable` 用分段槽位与代号保存句柄，`ReadyKey` 编码内核事件键；`SockReady` 缓存读写就绪、EOF 与错误位，热路径直接读句柄，不借用驱动。
+-IHNgn8DDJjEhg9TO2iDKg # 后端接入
+B_opqlOMlJRRaelbLaoXJQ `ReactorHost` 只描述注册、写就绪布防、回收钩子与平台策略；`ReactorInner` 保存共享状态与弱回收钩子。各后端实现 `ReactorHost` 后，流、数据报与 Unix 域操作由本 crate 单态化生成。
+KrHaA2BEzTuVqlOjgXLJlA `tcp_driver_impl!`、`udp_driver_impl!`、`net_driver_impl!` 生成 `*Driver` 的转发实现，后端只保留公开句柄、平台系统调用与少数钩子；收养时的描述符调优由 `ReactorHost::tune_adopted` 承担，默认不做任何改动。Unix 域与文件系统的契约由 `uds_driver_impl!` 与 `hio_fsblock::fs_driver_impl!` 生成。
+@README.md/en/GhJDBn1Q3FUKgadEvZdZxQ
+RBh9d1J-DxImRIpXRDllpA # hio_reactor
+BVoIIhe_pHq5q0aDEADXWw The shared socket engine for hio readiness backends, reused by Linux `epoll` and macOS `kqueue`: per-core readiness cache, generational readiness table, all stream / datagram / Unix domain operations, and managed buffer pool return hooks.
+MUWHZAIcFy_EmHGFBhvqfA Readiness waiting, `EAGAIN` retry, batch metadata decoding, and buffer leasing logic are exactly the same in both backends; the differences lie only in registration calls and a few policy constants. With the engine centralized in one place, the backends retain only the event loop, public handle types, and platform system calls.
+_80e2-l1a72VuFQgP6SQvA # Key Features
+hvzBWGzJ-f4ooGq847xz7g Per-core readiness cache: each socket carries cached readiness bits and a waker; the hot path reads the handle directly, neither borrowing the driver nor doing a table lookup; the loop keeps only weak slots to map kernel events back to handles.
+PgLUB68IVc6E6v80uGLP3Q Segmented generational readiness table: slots are allocated in segments of `READY_PER_SEG`; the generation is incremented to prevent stale events from hitting reused slots; idle segments are closed and truncated during a reclamation round, and active loops are not woken by the reclamation timer.
+nSOsMz8UcOivgFEjFWqDvg Static monomorphization integration: `ReactorHost` describes only registration, write-readiness arming, reclamation hooks, and platform policy; shared types such as `Sock<H>` and `SockReadyTable` are monomorphized for each backend at compile time, with no dynamic dispatch.
+8quBee5kL_Abjyw4QSwGQA Unified protocol implementation: streams, datagrams, Unix domains, extended options, and `SCM_RIGHTS` descriptor passing are each written only once; backends need only reference the `uds_driver_impl!`, `tcp_driver_impl!`, `udp_driver_impl!`, and `net_driver_impl!` macros, with contract forwarding generated at compile time.
+sDu6dRx5S6UDyR1B_pLBGQ Platform differences are consolidated: Linux's on-demand write readiness, `MSG_NOSIGNAL`, `MSG_CMSG_CLOEXEC`, and Darwin's persistent dual filters, `SO_NOSIGPIPE`, `recvmsg_x` / `sendmsg_x` / `writev` all converge into `ReactorHost` constants and `UdpBatchHost` / `StreamVecHost` hooks.
+0Wuv6XQW3DqgQ_0r7B06KA Managed buffers stay on their owning core: the buffer pool only registers weak reclamation hooks (`hio_slab::WeakHookList`); actual blocks are still owned by the pool and reclaimed on the core that created them, and idle connections do not occupy read buffers.
+FebE4ZYSdM6aQ2BkQXZ_zQ Connected datagrams: `udp_send_connected` / `try_send_connected` omit the destination address and go directly through `send`, avoiding `EISCONN` on connected sockets.
+qjO35Z4wGcnq043UsjWZ3Q Peer cache: adoption and `udp_connect` record the peer of a connected datagram socket; batched sends use it to validate destination addresses without calling `getpeername` for every batch; on connection failure, the kernel is re-read, and the cache reflects only the real state.
+zVCtVcpqjYJ4xg-3LImoOg Speculative read fast path: managed receive first tries a read before parking while the cached kernel read readiness is still valid; leftover data after a full-window read does not need to wait for the next kernel event; rejected interest changes still report the error first.
+CKU7q6XlSFSJfryah5zwWg # Feature Gating
+F6Ti8StTxONX2xiuHth-LA | Feature name | Also enables | New capabilities |
+D2iU0T0DVuJIhOUOtLkrPQ | Default empty | None | `ReactorInner` (empty state when the network part is not included) |
+FnAgspJd5_NPG9JEKzQqrg | `net` | `hio_posix/net`, `hio_posix/fs` | `ReactorHost`, `Sock`, `UnboundSock`, readiness table, stream send/receive, and extended options |
+WPjOil95oj_H-032UuG2OA | `tcp` | `net` | TCP bind/listen/connect, managed receive, vectored send/receive, `StreamVecHost` |
+PDU6xVWQqWBvXNbrNg_A5Q | `udp` | `net` | Datagram send/receive, batch window, ECN, `UdpBatchHost` |
+hsRNxpzQBQ8SBUzD7bsq8Q | `uds` | `net` | Unix domain bind/connect/listen and `SCM_RIGHTS` descriptor passing |
+jeR5Tp0qPcVfAHNKvvdAgw No modules are compiled for non-Unix targets, and the crate still builds normally, facilitating workspace-wide slicing checks.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+gkv0lSwm6EFvOihf4s-woA `src/lib.rs`: module organization and platform gating.
+EB_hw3GZu_NprZOKRpIepg `src/host.rs`: the `ReactorHost` contract and `ReactorInner` shared state.
+_PokoPJrBlDiTyal9v6Tpw `src/ready.rs`: `SockReady` cache (including datagram peer cache), `ReadyEvent` decoding, and the `SockReadyTable` generational table.
+HMNtX6SB8_qAgwJ5eZMDrw `src/net.rs`: `Sock`, `UnboundSock`, socket open/adopt/close, readiness waiting and the managed buffer pool, and peer cache access.
+m-LlAVtm4CIOQ3rhoR09Iw `src/op.rs`: the shared readiness retry loop across all socket operations (readiness bit → syscall → retry on `EINTR` / park on `EAGAIN`).
+aVTWq1s-F2NVkbupuSNtiw `src/tcp.rs`: stream operations and the `StreamVecHost` vectored send hook.
+VlBVo1Q1bXTZkObhZGXOIg `src/udp.rs`: datagram batch table, ECN decoding, GSO window, connected send, and the `UdpBatchHost` hook.
+8uEAATDtkIpp3znEb6fx8w `src/uds.rs`: Unix domain stream operations.
+7fnGV6jgtLhVrwQyF-5TRA `src/net_ext.rs`: extended socket options, non-consuming peek, and vectored datagrams.
+GJd-iBnK9mITgRTd5GWRLA `src/uds_pass.rs`: `SCM_RIGHTS` descriptor passing.
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
+kdPSm48Ps2BP9c81oPf3Sg The following examples require the `net` feature to be enabled:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+sE1fp3nfwTPXNuiWESYl5Q use hio_reactor::net::sock_open;
+jc9iRcsyiSCxthaQzGNCPA use hio_trait::{Domain, IoResult, SockCfg, SockType};
+UHWWtpzMGbYPY-O0FeY4mA fn main() -> IoResult<()> {
+zLfQ9wLor3Yt2OGsEzhZFQ // Open a socket that does not yet belong to a loop; it can be migrated across threads to the target core and adopted there.
+Y-E7l-knSDKN0cmAEgAg3w let unbound = sock_open(Domain::V4, SockType::Stream, &SockCfg::new())?;
+IiejfkT5QTn34MK3EyBIbQ assert_eq!(unbound.domain(), Domain::V4);
+6mHJcynWMOAozOB6qGcAew assert_eq!(unbound.sock_type(), SockType::Stream);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+LwrkqDqINWo40g2ir9cE3Q # Socket Handles
+2BEv_jjSUUG3sCHJ45mUvw `UnboundSock` represents a descriptor that has not yet been registered and can be moved across threads; `sock_adopt` adopts it on the target core, while `sock_from_std_tcp` and `sock_from_std_udp` take over standard library handles. `Sock<H>` belongs to only one core; `ready` returns its own readiness cache, and `belongs_to` verifies ownership.
+BFTfMv9OYS0Ih_AmlrlqeQ # Readiness Table
+_RSwTo9k2xpfeGWYocKzaQ `SockReadyTable` stores handles using segmented slots and generation tags, and `ReadyKey` encodes kernel event keys; `SockReady` caches read/write readiness, EOF, and error bits, and the hot path reads the handle directly without borrowing the driver.
+-IHNgn8DDJjEhg9TO2iDKg # Backend Integration
+B_opqlOMlJRRaelbLaoXJQ `ReactorHost` describes only registration, write-readiness arming, reclamation hooks, and platform policy; `ReactorInner` stores shared state and weak reclamation hooks. After each backend implements `ReactorHost`, stream, datagram, and Unix domain operations are generated by this crate via monomorphization.
+KrHaA2BEzTuVqlOjgXLJlA `tcp_driver_impl!`, `udp_driver_impl!`, and `net_driver_impl!` generate forwarding implementations for `*Driver`; backends retain only public handles, platform system calls, and a few hooks. Descriptor tuning upon adoption is handled by `ReactorHost::tune_adopted`, which makes no changes by default. Unix domain and filesystem contracts are generated by `uds_driver_impl!` and `hio_fsblock::fs_driver_impl!`.

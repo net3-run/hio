@@ -1,0 +1,287 @@
+#![cfg(all(target_os = "linux", feature = "net"))]
+
+//! Linux socket handles on top of the shared readiness engine.
+//!
+//! A socket registers its read interest once when it is adopted. The read side
+//! is edge-triggered (`EPOLLIN | EPOLLET | EPOLLRDHUP`) unless the loop was
+//! built with `HIO_EPOLL_ET=0`, which falls back to level triggering. The
+//! writable interest stays level-triggered `EPOLLOUT` and is armed only while
+//! a writer parks, because a level-triggered `EPOLLOUT` is true for almost
+//! every socket and would stop the loop from ever sleeping. The shared engine
+//! owns the cached readiness, the slot table and every stream, datagram and
+//! Unix-domain operation; this module supplies the `epoll` registration calls,
+//! the public handle types and the read-side cache gating.
+//!
+//! ## Edge-triggered read invariant
+//!
+//! An edge is reported once per readiness transition, so a consumer must
+//! either drain the socket to `EAGAIN` or carry the "may still hold data"
+//! knowledge back to the next wait:
+//!
+//! - a plain single read that returns fewer bytes than its capacity proved the
+//!   queue empty, so it clears the cached read bits and the next receive may
+//!   park;
+//! - a read that filled the whole capacity may leave bytes queued and keeps
+//!   the cached bits, so the next receive reuses them and never waits for an
+//!   edge the kernel will not repeat;
+//! - a zero-byte read is end of stream, whose cached bits keep answering.
+//!
+//! `EPOLL_CTL_MOD` runs only when the registered interest mode changes, and a
+//! rejected change clears the cached ready bits and is reported to the next
+//! wait instead of being treated as readiness.
+
+use std::{
+  cell::RefCell,
+  mem::size_of,
+  os::fd::{OwnedFd, RawFd},
+  rc::{Rc, Weak},
+};
+
+use hio_buf::{ManagedBuf, ManagedBufPool};
+#[cfg(all(feature = "tcp", feature = "ktls"))]
+use hio_linux_sys::ktls::{install_ktls_stream, probe_kernel_tls};
+use hio_linux_sys::topo::current_cpu;
+use hio_reactor::{
+  RD_ASSUMED, RD_ERR, RD_READY, ReactorHost, ReadyEvent, Sock as ReactorSock, SockReady,
+  UnboundSock as ReactorUnbound, WR_READY,
+};
+use hio_slab::ReadyKey;
+use hio_trait::{IoResult, ReclaimHook};
+use libc::{
+  EPOLLERR, EPOLLHUP, EPOLLIN, EPOLLOUT, EPOLLRDHUP, EPOLLRDNORM, MSG_CMSG_CLOEXEC, MSG_NOSIGNAL,
+  SOL_SOCKET, c_int, c_void,
+};
+
+use crate::epoll::{DriverInner, EpollDriver, defer_release, defer_write_interest};
+
+/// Largest size of the `EpollSock` handle body.
+///
+/// The 128-byte budget of one parked stream is shared between this 24-byte
+/// handle, its readiness slot and the parked waiter state; the constant only
+/// pins the handle's own share of that budget.
+const SOCK_BYTE_MAX: usize = 24;
+
+/// `SO_BUSY_POLL`: microseconds the network stack may poll before sleeping.
+///
+/// The `libc` crate omits this Linux option, so it carries the value from
+/// `<asm-generic/socket.h>`, except on sparc whose socket options use its own
+/// numbering.
+#[cfg(not(target_arch = "sparc64"))]
+const SO_BUSY_POLL: c_int = 46;
+/// `SO_BUSY_POLL` on sparc, from `<asm/socket.h>`.
+#[cfg(target_arch = "sparc64")]
+const SO_BUSY_POLL: c_int = 0x30;
+
+/// `SO_INCOMING_CPU`: CPU the socket expects its incoming packets on.
+///
+/// Declared here for the same reason as [`SO_BUSY_POLL`].
+#[cfg(not(target_arch = "sparc64"))]
+const SO_INCOMING_CPU: c_int = 49;
+/// `SO_INCOMING_CPU` on sparc, from `<asm/socket.h>`.
+#[cfg(target_arch = "sparc64")]
+const SO_INCOMING_CPU: c_int = 0x33;
+
+/// Applies the loop's socket busy-poll budget and expected CPU to `fd`.
+///
+/// Both settings are best effort: an unsupported option or a socket the kernel
+/// refuses simply keeps the default interrupt path, and adoption still
+/// succeeds. The expected CPU follows the CPU this thread currently runs on,
+/// which the runtime has already pinned when placement is in force.
+fn tune_adopted_sock(fd: RawFd, busy_poll_us: u32) {
+  if busy_poll_us == 0 {
+    return;
+  }
+  let budget = c_int::try_from(busy_poll_us).unwrap_or(c_int::MAX);
+  set_sock_opt(fd, SO_BUSY_POLL, budget);
+  if let Some(cpu) = current_cpu() {
+    let cpu = c_int::try_from(cpu).unwrap_or(0);
+    set_sock_opt(fd, SO_INCOMING_CPU, cpu);
+  }
+}
+
+/// Sets one integer socket option, ignoring a kernel refusal.
+fn set_sock_opt(fd: RawFd, opt: c_int, value: c_int) {
+  // SAFETY: `fd` is a live socket during adoption, `value` is one readable
+  // integer, and the kernel copies exactly `size_of::<c_int>()` bytes.
+  unsafe {
+    libc::setsockopt(
+      fd,
+      SOL_SOCKET,
+      opt,
+      (&raw const value).cast::<c_void>(),
+      size_of::<c_int>() as libc::socklen_t,
+    );
+  }
+}
+
+/// Configured socket that no loop owns yet.
+///
+/// The handle carries linear ownership and is `Send`, so it moves by value to
+/// the core that adopts it. Dropping it only closes the descriptor.
+pub struct UnboundSock(pub(crate) ReactorUnbound);
+
+/// Socket handle adopted by one loop.
+///
+/// The value is `!Send` because it holds the single-core readiness state of its
+/// socket; it lives and dies on that loop's thread.
+pub struct EpollSock(pub(crate) ReactorSock<EpollDriver>);
+
+const _: () = assert!(size_of::<EpollSock>() <= SOCK_BYTE_MAX);
+
+/// Handle to one managed buffer pool owned by a loop.
+pub type EpollBufPool = ManagedBufPool;
+
+/// Buffer borrowed from a [`EpollBufPool`] and returned on drop.
+pub type EpollManagedBuf = ManagedBuf;
+
+hio_reactor::net_driver_impl!(
+  EpollDriver,
+  EpollSock,
+  UnboundSock,
+  EpollBufPool,
+  EpollManagedBuf
+);
+
+/// Kernel TLS view of one adopted Linux stream.
+///
+/// The readiness loop registers no record layer of its own, so the handle
+/// reports the process-wide probe and hands its descriptor to the shared
+/// installer. Both backends use that installer, which keeps the error mapping
+/// identical across them.
+#[cfg(all(feature = "tcp", feature = "ktls"))]
+impl hio_trait::AsKtlsFd for EpollSock {
+  #[inline]
+  fn ktls_supported(&self) -> bool {
+    probe_kernel_tls()
+  }
+
+  #[inline]
+  fn ktls_raw_fd(&self) -> Option<RawFd> {
+    if self.sock_type() != hio_trait::SockType::Stream {
+      return None;
+    }
+    let fd = self.raw_fd();
+    (fd >= 0).then_some(fd)
+  }
+
+  #[inline]
+  fn install_ktls(&self, tx: &hio_trait::KtlsKey, rx: &hio_trait::KtlsKey) -> IoResult<()> {
+    install_ktls_stream(
+      self.raw_fd(),
+      self.sock_type() == hio_trait::SockType::Stream,
+      tx,
+      rx,
+    )
+  }
+}
+
+/// Kernel TLS view of one adopted Linux stream when the offload is not built in.
+#[cfg(all(feature = "tcp", not(feature = "ktls")))]
+impl hio_trait::AsKtlsFd for EpollSock {}
+
+/// Cached read bits a completed read consumes.
+///
+/// `RD_ASSUMED` belongs here as well: it only lets the first receive skip a
+/// wait, and keeping it after that receive would make every later receive probe
+/// the kernel again even though the cache was just cleared.
+#[cfg(any(feature = "tcp", feature = "uds"))]
+pub(crate) const READ_SPEC: u8 = RD_READY | RD_ASSUMED;
+
+/// Clears the speculative read bits only when a completed read drained the
+/// socket.
+///
+/// A read shorter than the whole capacity proves the kernel had nothing more
+/// queued, so the next receive parks. A full window may leave bytes queued and
+/// an edge-triggered socket that stays readable never reports another edge:
+/// keeping the cached bit is what lets the next receive reach the kernel
+/// directly instead of waiting forever. A zero-byte result is the peer
+/// half-close, whose cached bits already answer every later read.
+#[cfg(any(feature = "tcp", feature = "uds"))]
+#[inline]
+pub fn note_stream_read(ready: &SockReady, read: usize, cap: usize) {
+  if read != 0 && read < cap {
+    ready.clear(READ_SPEC);
+  }
+}
+
+/// Builds the readiness report of one Linux `epoll` event.
+///
+/// The report carries no byte hint: `EPOLLIN` announces no count under either
+/// edge or level triggering, and probing the socket with `FIONREAD` would cost
+/// one syscall per event. The managed receive instead sizes its block from the
+/// socket's adaptive `SizeClass`; under `EPOLLET` it also relies on the cached
+/// read bits to learn whether the socket may still hold data.
+pub(crate) fn ready_event(event_mask: u32) -> ReadyEvent {
+  ReadyEvent {
+    readable: event_mask & (EPOLLIN | EPOLLRDNORM) as u32 != 0,
+    writable: event_mask & EPOLLOUT as u32 != 0,
+    eof: event_mask & EPOLLRDHUP as u32 != 0,
+    err: event_mask & (EPOLLERR | EPOLLHUP) as u32 != 0,
+    hint: None,
+  }
+}
+
+impl ReactorHost for EpollDriver {
+  type Inner = DriverInner;
+
+  fn inner_rc(&self) -> &Rc<RefCell<DriverInner>> {
+    self.inner()
+  }
+
+  fn register_sock(
+    inner: &mut DriverInner,
+    fd: RawFd,
+    ready: &Rc<SockReady>,
+  ) -> IoResult<ReadyKey> {
+    inner.register_sock(fd, ready)
+  }
+
+  fn unregister_sock(inner: &mut DriverInner, key: ReadyKey, fd: Option<RawFd>, _registered: bool) {
+    if let Some(fd) = fd {
+      inner.unregister_sock(key, fd);
+    }
+  }
+
+  fn defer_unregister(owner: &Weak<RefCell<DriverInner>>, key: ReadyKey, fd: OwnedFd) {
+    defer_release(owner, key, fd);
+  }
+
+  fn set_write_interest(
+    inner: &mut DriverInner,
+    key: ReadyKey,
+    fd: RawFd,
+    on: bool,
+  ) -> IoResult<()> {
+    inner.set_write_interest(key, fd, on)
+  }
+
+  fn defer_write_interest(owner: &Weak<RefCell<DriverInner>>, key: ReadyKey, on: bool) {
+    defer_write_interest(owner, key, on);
+  }
+
+  fn add_reclaim(inner: &mut DriverInner, hook: Weak<dyn ReclaimHook>) {
+    inner.add_reclaim(hook);
+  }
+
+  #[inline]
+  fn tune_adopted(driver: &Self, fd: RawFd) {
+    tune_adopted_sock(fd, driver.cfg().net_busy_poll_us);
+  }
+
+  const WRITE_MASK: u8 = WR_READY | RD_ERR;
+  const CLEAR_READ: u8 = RD_READY | RD_ASSUMED | RD_ERR;
+  const CLEAR_READ_KERNEL: u8 = Self::CLEAR_READ;
+  const CLEAR_WRITE: u8 = WR_READY | RD_ERR;
+  const SEND_FLAG: c_int = MSG_NOSIGNAL;
+  const RECV_FLAG: c_int = MSG_CMSG_CLOEXEC;
+
+  #[cfg(any(feature = "tcp", feature = "uds"))]
+  #[inline]
+  fn note_stream_read(ready: &SockReady, read: usize, cap: usize) {
+    note_stream_read(ready, read, cap);
+  }
+}
+
+#[cfg(all(test, any(feature = "tcp", feature = "udp", feature = "uds")))]
+#[path = "../tests/unit/net.rs"]
+mod test;

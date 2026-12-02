@@ -1,0 +1,54 @@
+[package]
+version = "0.1.7"
+readme = "README.md"
+name = "hio_buf"
+description = "Zero-copy buffer base for hio: aligned storage, compact slice, local owners and a page-aligned arena pool"
+keywords = ["buffer", "zero-copy", "arena", "alignment", "async"]
+categories = ["memory-management", "network-programming"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+# The crate compiles under `#![no_std]` with `alloc` once `std` is turned off.
+# `std` is on by default and adds the standard-library error conversion only;
+# it changes no buffer contract.
+[features]
+default = ["std"]
+std = ["hio_trait/std", "thiserror/std", "bytes?/std"]
+bytes = ["dep:bytes"]
+
+[dependencies]
+bytes = { version = "1.12.2", default-features = false, optional = true }
+thiserror = { version = "2.0.21", default-features = false }
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.5"
+default-features = false
+
+[lints]
+workspace = true
+
+[target."cfg(unix)".dependencies]
+libc = { version = "0.2.191", default-features = false }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_Memory"] }
+
+[dev-dependencies]
+ihash = "0.2.3"
+
+[package.metadata.docs.rs]
+all-features = true

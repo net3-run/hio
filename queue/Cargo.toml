@@ -1,0 +1,88 @@
+[package]
+version = "0.1.6"
+readme = "README.md"
+name = "hio_queue"
+description = "Cross-process lock-free shared-memory queues, seqlock slabs and SharedPark for hio"
+keywords = ["shm", "spsc", "mpsc", "seqlock", "futex"]
+categories = ["concurrency", "memory-management", "data-structures"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+default = ["std", "shm"]
+# `ihash` and `libc` are target-specific optional dependencies: `ihash` backs
+# the Windows shared-park waiter table, `libc` the Unix futex/barrier paths, so
+# each is pulled in only on the target that compiles its user.
+std = ["hio_trait/std", "thiserror?/std", "dep:libc", "dep:ihash", "ihash?/std"]
+shm = ["dep:thiserror"]
+# Thread-local spin/yield counters for the fixed-count measurement harnesses.
+# Never enabled by default: the counters cost a couple of instructions per
+# backoff step and exist only so a harness can attribute waiting to a thread.
+spin-stats = ["std"]
+
+[dependencies]
+thiserror = { version = "2.0.21", default-features = false, optional = true }
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.5"
+default-features = false
+
+[lints]
+workspace = true
+
+[target."cfg(unix)".dependencies]
+libc = { version = "0.2.191", optional = true }
+
+[target."cfg(windows)".dependencies]
+ihash = { version = "0.2.3", default-features = false, optional = true }
+
+# Tests that exercise `std`-only or `shm`-only APIs, so `--all-targets` builds
+# stay clean under every feature combination.
+[[test]]
+name = "doorbell"
+required-features = ["std"]
+
+[[test]]
+name = "oneshot"
+required-features = ["std"]
+
+[[test]]
+name = "park"
+required-features = ["std"]
+
+[[test]]
+name = "park_shared"
+required-features = ["std"]
+
+[[test]]
+name = "seg_mpmc_shard"
+required-features = ["std"]
+
+[[test]]
+name = "seg_shard"
+required-features = ["std"]
+
+[[test]]
+name = "shm_ring"
+required-features = ["std", "shm"]
+
+[[test]]
+name = "shm_slab"
+required-features = ["std", "shm"]
+
+[package.metadata.docs.rs]
+all-features = true

@@ -1,0 +1,152 @@
+# hio_epoll
+
+hio runtime માટે Linux ready-type backend. તે એકમાત્ર `epoll` descriptor પર single-core event loop ધરાવે છે, cross-thread wakeup, topology અને clock, socket readiness management, TCP, UDP, Unix domain socket, file operations, signal monitoring અને `sendfile` transfer પ્રદાન કરે છે.
+
+[hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) માનંતે આ crate સીધું વાપરી શકાય છે, અથવા automatic mode માં kernel `io_uring` support કરતું ન હોય (દા.ત. 5.1 થી નીચે) અથવા container permissions limited હોય ત્યારે આ crate પર fallback કરી શકાય છે. બંને એ જ public types અને [hio_trait](https://docs.rs/hio_trait) driver contract share કરે છે, upper-layer protocol actual backend ને ઓળખતું નથી.
+
+`epoll` regular files દ્વારા driven થઈ શકતું નથી, disk-related calls on-demand start થતા shared disk pool thread પર hand-off થાય છે, completion events wakeup સાથે event loop માં પાછા આવે છે.
+
+## મુખ્ય લક્ષણો
+
+- Single-descriptor event loop: `epoll_create1` લૂપ create કરે છે, `epoll_pwait2` નેનોસેકન્ડ timeout સાથે readiness collect કરે છે (પૂર્વ kernel માં ceiling-મિલિસેકન્ડ `epoll_wait` પર fallback), એક round માં 128 events સુધી, idle reclaim પછી 32 slots preserve કરે છે.
+- Edge-triggered: socket adoption વખતે એકવાર `EPOLLIN | EPOLLET | EPOLLRDHUP` read interest register થાય છે, read-side edge ફક્ત real state transition report કરે છે; `HIO_EPOLL_ET=0` loop creation વખતે level-triggered પર fallback કરી શકે છે. `EPOLLOUT` level-triggered રહે છે અને ફક્ત writer parked હોય ત્યારે equip થાય છે, almost-always-true writable state loop ને non-sleepable બનવાથી રોકે છે. દરેક socket માટે kernel દ્વારા registered interest pattern નો record રાખવામાં આવે છે, ફક્ત pattern change વખતે `EPOLL_CTL_MOD` મોકલવામાં આવે છે; modification failure cached readiness bits clear કરે છે અને error next wait ને સોંપે છે, ક્યારેય readiness તરીકે handle નથી કરવામાં.
+- Read-side readiness cache gating: એક read buffer capacity થી ઓછું return કરે ત્યારે socket drain થઈ ગયું તે દર્શાય છે, તાબાદ `RD_READY` / `RD_ASSUMED` clear થાય છે, next receive `epoll_pwait2` પર park થાય છે; full window read થાય ત્યારે cache bit preserve થાય છે, edge-triggered kernel same readable state માટે ફરી report કરતું નથી, cache bit ને next receive kernel માં સીધું પ્રવેશ કરાવે છે અને permanently park થતું નથી. Zero-byte result (peer half-close) માં પણ cache bit preserve થાય છે, subsequent reads સીધા 0 return કરે છે. Module documentation આ "drain to `EAGAIN` અથવા full window preserve" invariant નો ઉલ્લેખ કરે છે.
+- Readiness cache અને generation validation: handle shared engine ના [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock` wrap કરે છે, directly `Rc<SockReady>` ધરાવે છે, hot path cache bits વાંચે છે, driver નો borrow નથી અને table lookup નથી; `SockReadyTable` દરેક slot માટે `ReadyKey` generation validate કરે છે, delayed kernel events released અથવા reused slot પર hit થતી નથી.
+- Half-close અને stale error isolation: `EPOLLRDHUP` ને `RD_EOF` તરીકે record થાય છે, ફક્ત peer ની write-side close દર્શાવે છે, write wait ને wake નથી કરતું; `WouldBlock` મળતા cache bits અને stale `RD_ERR` clear થાય છે, હજી existing error next `EPOLLERR` દ્વારા report થાય છે.
+- Signal-free sending: `send` path unified રીતે `MSG_NOSIGNAL` સાથે, peer reset error તરીકે return થાય છે, `SIGPIPE` ઉત્પન્ન થતું નથી.
+- Socket busy-polling: `DriverCfg.net_busy_poll_us` non-zero હોય ત્યારે, adopted sockets (including `sock_from_std_tcp` / `sock_from_std_udp`) માટે એકવાર `SO_BUSY_POLL` set થાય છે, અને calling thread ના current core પર `SO_INCOMING_CPU` set થાય છે, network stack ને તે socket ના receive softirq ને same core પર રાખવા માટે. Kernel ને કોઈ પણ option support ન હોય અથવા reject કરે ત્યારે ફક્ત default interrupt path preserve થાય છે, adoption સફળ રહે છે.
+- Cross-thread wakeup: `EpollWake` `eventfd` અને shared `AwakeFlag` માંથી બને છે. Target loop running હોય ત્યારે ફક્ત flag set થાય છે, target about-to-sleep વખતે counter write થાય છે; loop close પછી wakeup no-op છે.
+- Clean round zero-borrow: Signal arming state `EpollDriver` પર cache થાય છે, no listener હોય ત્યારે entire round signal state borrow skip થાય છે; four thread-local deferred-release queues first empty-check, empty round માં no weak-ref downgrade અને queue borrow નથી થતું.
+- Generation slot table reuse: Directory / process / raw descriptor listeners અને mount listener ના slots [hio_slab](https://docs.rs/hio_slab) ના `GenSlab` દ્વારા maintain થાય છે, index અને generation પર O(1) locate, delayed kernel events released અથવા reused slot પર hit થતી નથી.
+- Shared foundation reuse: [hio_posix](https://docs.rs/hio_posix) file thread pool અને socket helpers પ્રદાન કરે છે, [hio_linux_sys](https://docs.rs/hio_linux_sys) topology, clock, signal engine, batch directory scan, process spawn, shared memory, file watching અને raw descriptor polling પ્રદાન કરે છે, બંને Linux backends એ જ implementation share કરે છે.
+- Kernel zero-copy: `fs` અને `tcp` સાથે enable થાય ત્યારે `SendFileDriver` implement થાય છે, `libc::sendfile` દ્વારા file range streaming socket માં push કરે છે, single call માં 1 MiB સુધી, send buffer full હોય ત્યારે writable readiness પર park થઈને resume કરે છે.
+- Synchronous destruction: `EpollSock` નું `Drop` calling thread પર cancellation-safe રીતે interest deregister, slot return, descriptor close અને parked task wake કરે છે; `EpollFile` `Rc<OwnedFd>` દ્વારા descriptor share કરે છે, in-flight operations દરેક clone ધરાવે છે, last holder close કરે છે. Upper-layer default `sock_drop` / `file_drop` દ્વારા handle directly discard કરે છે, release માં task dispatch નથી થતું.
+- Orthogonal feature slices: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` દરેક independently gated, on-demand corresponding primitives introduce થાય છે; non-Linux targets compilation થઈ શકે છે.
+
+## Feature gating
+
+| Feature નામ     | સહ-activate | Nવા capability                                                                                                  |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| Default (ખાલી feature) | નથી | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+| `net`      | નથી       | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, socket readiness state અને `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`    | `TcpDriver` implementation, vector I/O, adaptive size-class block allocation માં managed receive; `EpollSock` નું `AsKtlsFd` implementation                  |
+| `udp`      | `net`    | `UdpDriver` implementation, 64-packet batch I/O, ECN I/O અને segment sending                                                        |
+| `uds`      | `net`    | `UdsDriver` implementation, path અને abstract namespace socket                                                               |
+| `fs`       | નથી       | `EpollFile`, `FsDriver`, `FsExtDriver`, shared [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) engine                                          |
+| `signal`   | નથી       | `SignalDriver`, signal handle hio_linux_sys નું `LinuxSignal`                                                |
+| `shm`      | નથી       | `ShmDriver` અને `EpollShm`                                                                                 |
+| `proc`     | નથી       | `ProcSpawnDriver`, `proc_spawn` અને `proc_kill`                                                            |
+| `tty`      | નથી       | `TtyDriver` અને `EpollRawGuard`                                                                            |
+| `watch`    | નથી       | `WatchDriver`, directory watching, process exit wait અને raw descriptor wait                                                     |
+
+`fs` અને `tcp` સાથે enable થાય ત્યારે, `EpollDriver` additionally `SendFileDriver` implement કરે છે.
+
+## File layout
+
+- `src/lib.rs`: Module organization, feature gating અને crate root public exports.
+- `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll` ઇવેન્ટ લૂપ, શેર કરેલી રેડીનેસ સ્થિતિ `ReactorInner` અને સહાયક ડ્રેનિંગ.
+- `src/wake.rs`: `eventfd` અને `AwakeFlag` માંથી બનેલો `EpollWake`.
+- `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost` implementation, `NetDriver` / `NetStdDriver` shared engine પ્રમાણે forwarding, અને read-side readiness cache gating (`note_stream_read`).
+- `src/tcp.rs`: `TcpDriver` forwarding અને `StreamVecHost` નું `MSG_NOSIGNAL` scatter sending.
+- `src/udp.rs`: `UdpDriver` forwarding અને `UdpBatchHost` નો per-packet fallback.
+- `src/uds.rs`: `UdsDriver` forwarding; path અને abstract namespace shared engine દ્વારા encode થાય છે.
+- `src/fs.rs`: Opaque `EpollFile` handle, `FsBlockHost` binding અને `FsDriver` forwarding; general operations `hio_fsblock::op` દ્વારા પ્રદાન થાય છે.
+- `src/fs_ext.rs`: `FsExtDriver`, scattered/gathered I/O, range locking, symlinks અને timestamps.
+- `src/fs_bulk.rs`: hio_linux_sys નું batch directory scan અને volume query disk pool પર execute કરાવે છે.
+- `src/signal.rs`: `SignalDriver`, hio_linux_sys ના process-level signal registry ને connect કરે છે.
+- `src/watch.rs`: `WatchDriver` અને `GenSlab`-based token slot table; directory, process exit અને raw descriptor wait.
+- `src/mount.rs`: Mount table watching `EpollMountWatch` અને `GenSlab`-based wait slot table.
+- `src/proc.rs`: `ProcSpawnDriver`, hio_linux_sys ના process spawn implementation બાંધે છે.
+- `src/shm.rs`: `ShmDriver` અને `EpollShm`.
+- `src/splice.rs`: `SendFileDriver`, `libc::sendfile` દ્વારા file range move કરે છે.
+- `src/net_ext.rs`: `NetExtDriver` નું socket tuning અને native handle export.
+- `src/uds_pass.rs`: Multi-descriptor passing, `MAX_PASS_FD` અને I/O helpers shared engine માંથી.
+- `src/tty.rs`: Terminal raw mode અને size I/O.
+- Topology અને clock hio_linux_sys દ્વારા પ્રદાન થાય છે, આ crate ફરી export નથી કરતું.
+
+## Usage અને interface
+
+```rust
+use std::time::Duration;
+
+use hio_epoll::EpollPlatform;
+use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+
+fn run() -> std::io::Result<()> {
+  let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+  // અન્ય thread માં `EpollWake` clone કરી `wake` કૉલ કરી શકાય છે.
+  wake.wake()?;
+  driver.submit_wait(Some(Duration::from_millis(1)))?;
+  Ok(())
+}
+```
+
+### Foundation driver અને cross-thread wakeup
+
+- `EpollPlatform` `Platform` implement કરે છે: `probe_topo` hio_linux_sys નું `LinuxTopo` return કરે છે, `new_driver` current thread ને bound `Rc<EpollDriver>` અને cross-thread clonable `EpollWake` create કરે છે. `EpollDriver::new` private છે, construction unified રીતે આ entry થી થાય છે.
+- `EpollDriver` `IoDriver` implement કરે છે: `flush_submit` (ready model માં submit queue નથી, current round માં locked signal delivery count return કરે છે), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (`epoll` descriptor return કરે છે) અને `local_wake`.
+- `EpollDriver::cfg()` construction વખતે નું `DriverCfg` return કરે છે; `register_aux_drain` weak-ref auxiliary drain hook register કરે છે; `fs` enable પછી, `fs_pool_started` અને `fs_pool` આ loop નું disk pool report અને start કરે છે.
+- `EpollWake` `RemoteWake` implement કરે છે, `wake` કોઈ પણ thread પર કૉલ કરી શકાય છે. Handle `new_driver` દ્વારા generate થાય છે, clone same `eventfd` share કરે છે; loop close પછી calls no-op થાય છે.
+- `hio_posix::aux::AuxDrain::drain` current round માં processed entry count return કરે છે. `submit_wait` sleep પહેલાં અને return પછી registered sources દરેક વારે drain કરે છે, core thread દ્વારા push થયેલો entries timer નું રાહ ન લેવાય.
+
+### Topology અને clock
+
+- hio_linux_sys નું `LinuxTopo` `Topology` implement કરે છે, available logical CPUs વાંચે છે અને `pin_current`, `pin_verify` core binding પ્રદાન કરે છે.
+- hio_linux_sys નું `LinuxClock` `Clock` implement કરે છે, `now_ns` monotonic clock વાંચે છે; `mono_now_ns` same clock નું નેનોસેકન્ડ timestamp return કરે છે.
+- `platform::IS_NATIVE` current build Linux platform માટે છે કે નહીં તે દર્શાવે છે.
+
+### Socket અને buffer
+
+`net` feature enable કરવું પડશે.
+
+- `UnboundSock` અનુબદ્ધ કોઈ loop ના descriptor ને wrap કરે છે, `AsRawFd` અને `AsFd` implement કરે છે, `domain`, `sock_type` દ્વારા protocol family અને type જોઈ શકાય છે, અને by-value target core પર migrate થઈ શકે છે.
+- `EpollSock` loop દ્વારા adopted socket છે, `raw_fd`, `domain`, `sock_type` અને `AsRawFd` પ્રદાન કરે છે. આ type cross-thread નથી થઈ શકતું; close પછી `raw_fd` `-1` return કરે છે.
+- `EpollBufPool` અને `EpollManagedBuf` [hio_buf](https://docs.rs/hio_buf) માં `ManagedBufPool` અને `ManagedBuf` ના type aliases છે, અન્ય backends સાથે same implementation share કરે છે.
+- `EpollDriver` `NetDriver` implement કરે છે: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` અને default `sock_drop`; additionally `NetStdDriver` implement કરે છે, `sock_from_std_tcp` અને `sock_from_std_udp` પ્રદાન કરે છે.
+- Nવા descriptors unified રીતે non-blocking અને `FD_CLOEXEC` set થાય છે, અને `SockCfg` પ્રમાણે address reuse, I/O buffer અને `IPV6_V6ONLY` જેવા options apply થાય છે.
+
+### TCP અને file sending
+
+`tcp` feature enable કરવું પડશે.
+
+- `EpollDriver` `TcpDriver` implement કરે છે: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` અને `tcp_shutdown`.
+- `tcp_connect_with` first regular connection complete કરી પછી first packet મોકલે છે; async connection writable readiness ને signal તરીકે વાપરે છે, અને `SO_ERROR` દ્વારા success અને rejection વચ્ચે અંતર જોડે છે.
+- `tcp_recv_managed` ફક્ત kernel દ્વારા投递 થયેલું read readiness accept કરે છે, દરેક socket ના 3-bit adaptive size class (K1/K2/K4/K16/K64, initial K4) પ્રમાણે pool blocks rent કરે છે: block capacity માં read full થાય ત્યારે એક tier up, consecutive short reads પછી એક tier down, `EAGAIN` માં current tier preserve થાય છે. Hot path માં `FIONREAD` કૉલ નથી થતું, અને `MSG_PEEK` stale edge re-check ની જરૂર નથી; `FIONREAD` ફક્ત `NetExtDriver::sock_fionread` public capability query interface તરીકે preserve થાય છે.
+- Vector receive `readv` વાપરે છે, vector send `MSG_NOSIGNAL` સાથે `sendmsg` વાપરે છે, 16 `iovec` સુધી stack પર, તેથી વધુ heap પર move થાય છે અને `UIO_MAXIOV` થી limit થાય છે. `tcp_send_zc` `epoll` પર zero-copy path નથી, `tcp_send` સમાન છે.
+- `fs` અને `tcp` સાથે enable થાય ત્યારે, `SendFileDriver::send_file_raw` `sendfile` દ્વારા file range move કરે છે; offset `i64` representable range થી વધુ હોય ત્યારે error, length remaining representable range પ્રમાણે truncate થાય છે, zero-length request directly return થાય છે.
+
+### UDP transfer
+
+`udp` feature enable કરવું પડશે.
+
+- `EpollDriver` `UdpDriver` implement કરે છે: sync config `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; async I/O `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; non-blocking fast path `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- Single batch upper limit 64 datagrams છે. Batch I/O first `recvmmsg`, `sendmmsg` દ્વારા entire batch complete કરવા પ્રયત્ન કરે છે, kernel માં implement ન હોય ત્યારે per-packet `recvmsg`, `sendmsg` પર fallback થાય છે.
+- `set_gro` `UDP_GRO` set કરે છે; `gso_max_seg` એક试探 set દ્વારા `UDP_SEGMENT` support probe કરે છે, address family પ્રમાણે payload upper limit return કરે છે (IPv4 65507, IPv6 65487), probe failure અથવા reset failure માં 1 return થાય છે; `udp_send_gso` 64 segments સુધી એક `UDP_SEGMENT` સાથે `sendmsg` માં merge કરે છે.
+- Connected socket નું destination address adoption અને `udp_connect` cache કરેલો peer દ્વારા validate થાય છે, batch sending માં per-batch `getpeername` કૉલ નથી થતું; destination address match ન થાય ત્યારે પણ `EISCONN` દ્વારા reject થાય છે.
+
+### Unix domain socket
+
+`uds` feature enable કરવું પડશે.
+
+- `EpollDriver` `UdsDriver` implement કરે છે: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` અને `uds_shutdown`, file system path અને NUL first-byte abstract names support કરે છે.
+- `uds_bind` `EADDRINUSE` મળ્યા પછી first path probe કરે છે; ફક્ત હજી socket file હોય અને stale entry connection reject કરતું હોય ત્યારે delete કરીને retry થાય છે, active listener અને regular files unchanged રહે છે.
+
+### File operations
+
+`fs` feature enable કરવું પડશે.
+
+- `EpollFile` `raw_fd`, `AsRawFd` અને `Debug` પ્રદાન કરે છે. Close પછી `raw_fd` `-1` return કરે છે.
+- `EpollDriver` `FsDriver` implement કરે છે: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, default `file_drop`, તથા `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `file_open` `O_DIRECT` અને cache-bypass hints support કરે છે; positioned I/O `pread` અને `pwrite` વાપરે છે, shared file cursor move નથી કરતું; `file_sync` માં `SyncMode::Data` અને `Barrier` `fdatasync` વાપરે છે, `Full` `fsync` વાપરે છે.
+- `EpollDriver` `FsExtDriver` implement કરે છે: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` અને `fs_set_time`.
+
+### Signals
+
+`signal` feature enable કરવું પડશે.
+
+- `EpollDriver` `SignalDriver` implement કરે છે, `Cap::signal` `POSIX_SUPPORTED` છે, અને `signal_open`, `signal_next` અને `signal_close` પ્રદાન કરે છે; signal handle `hio_linux_sys::signal::LinuxSignal` છે, `io_uring` backend સાથે same process-level signal registration અને handler share કરે છે.
+- Arming state driver પર cache થાય છે, `signal_open` true set કરે છે, `signal_close` અને loop close વખતે actual state પ્રમાણે refresh થાય છે; no listener round માં signal state borrow નથી થતું.
+
+### Cross-platform build
+
+Non-Linux targets પર crate body ખાલી છે, driver, network, file અને signal types અસ્તિત્વમાં નથી. Upper-layer workspace આથી macOS, Windows વગેરે environments માં cross-platform compilation અને check complete કરી શકે છે.

@@ -1,0 +1,107 @@
+# hio
+
+A cross-platform, per-core single-threaded, low-memory asynchronous runtime, specifically designed for storage engines and multi-path network transport.
+
+Each execution core independently runs a private event loop and memory pool, eliminates atomic operations and lock contention on the hot path, and automatically returns idle physical memory to the operating system after high-concurrency floods subside.
+
+## Performance Benchmark
+
+Native-compiled on 11 physical machines and benchmarked against `tokio`, `smol`, `compio`, `monoio`, and various channel, queue, and byte-buffer libraries on the same hardware, covering Linux (x86_64, aarch64), macOS, and Windows, with 103 comparable scenarios in total. The geometric mean speedup across all scenarios is ×1.4 (a value greater than 1 means hio is faster):
+
+| Platform | Hosts | Geometric Mean Speedup |
+|---|---:|---:|
+| Linux x86_64 | 5 | 1.3 |
+| Linux aarch64 | 2 | 1.4 |
+| macOS aarch64 | 2 | 1.7 |
+| Windows x86_64 | 1 | 1.7 |
+| Windows aarch64 | 1 | 1.6 |
+
+Synchronization primitives (×6.6), DNS resolution (×4.4), timers (×3.8), signals (×3), and task spawning (×2.6) lead; channels, networking, and request clients have reached parity with the baseline (×1); only the slot table (×0.7) still lags. Improvement items are tracked in [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). See the [bench report](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md) for the category summary, per-scenario comparison, and per-machine breakdown.
+
+## Core Features
+
+- Single-core scheduling: 56-byte biased-counting task header, 2 KB fixed-capacity ready ring with an intrusive overflow list, 4 KB bitmap-based hierarchical time wheel; single-core resident memory under 64 KB, zero atomic instructions on the hot path.
+- Elastic physical page reclamation: a 4 KB micro-page dual-layer bitmap slot table combined with a monotonic generation lower bound to prevent false hits, a five-tier page-aligned buffer pool that automatically returns physical memory according to sliding watermarks, and user-space memory for 100,000 idle connections kept under 13 MB.
+- Native full-platform drivers: On Linux, modern kernels (5.1+) default to `io_uring` with kernel offload, automatically falling back to `epoll` on older kernels or restricted containers; the backend can be specified via `RuntimeBuilder::backend` / `Backend` or `HIO_LINUX_BACKEND` and queried through `Runtime::backend()`. On macOS, it adapts to big/small core service levels and event byte hints; on Windows, it integrates zero-byte liveness probes with threadless I/O rings. Each platform is packaged in isolated compilation units.
+- Platform-adaptive tuning: At build time, it detects low-power mode, cgroup CPU quota, and NUMA local nodes, automatically switching to interrupt-based waiting, avoiding kernel polling threads, and allocating ring queues on local nodes; blocking threads are downgraded per platform (macOS background service level, Windows EcoQoS, Linux pinned to energy-efficient core sets). Overridable via `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, and `HIO_NO_NUMA_LOCAL`.
+- Orthogonal capability slicing: the network foundation, streaming, datagrams, local domain sockets, file reading and writing, domain name resolution, encrypted transport, and hypertext requests are mutually decoupled, enabling features on demand with zero compilation overhead for disabled modules.
+- Pure ownership leasing: the full stack is built on the ownership leasing and managed window zero-copy model, encrypted streams employ double-buffer-free in-place encryption and decryption with kernel offloading support, and the request engine utilizes inline site keys and word-width vector scanning.
+
+## Layered Package Structure
+
+The workspace contains 32 members: 30 core crates organized into seven groups—contracts, substrate, POSIX foundations, backends, scheduling, domain, and facades—plus a cross-runtime benchmark suite `hio_bench` and a Ctrl+C adapter package `hio_ctrl_c`.
+
+1. Contract layer: `hio_trait` (buffer decomposition protocol, hardware topology, cross-core wake-up, and orthogonal driver traits).
+2. Foundation layer: `hio_slab` (intrusive linked lists and micro-page slot tables), `hio_buf` (raw pointer decomposition, non-atomic slice buffers, five-tier memory pools, and generic stream combinators), `hio_queue` (cross-process lock-free shared-memory rings, sequence-lock slot tables, and address-wait synchronization).
+3. POSIX foundation layer: `hio_posix` (shared POSIX abstractions for the Linux and macOS backends), `hio_linux_sys` (system primitives shared by both Linux event loops), `hio_fsblock` (blocking file engine that generates file-driver forwarding via `fs_driver_impl!`), and `hio_reactor` (shared readiness engine for both POSIX event loops, generating socket-driver forwarding via `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!`, and `uds_driver_impl!`).
+4. Backend layer: `hio_uring` (zero-encapsulation direct `io_uring` rings, with multi-shot waiters sharing a `multishot` state machine), `hio_linux` (automatic `io_uring` / `epoll` adaptation), `hio_epoll`, `hio_mac`, `hio_win`, the in-memory deterministic chaos-testing backend `hio_mock`, and the bare-metal backend `hio_bare`. The socket and file drivers in `hio_epoll` and `hio_mac` are generated by foundation-layer macros; only the event loop, public handles, and platform system calls remain.
+5. Scheduling layer: `hio_exec` (single-core event loop with lazy-start blocking pool), `hio_sync` (stack-inlined zero-heap-allocation synchronization primitives), `hio_mesh` (lazily allocated cross-core channel mesh on demand), `hio_chan` (blocking and async lock-free channels).
+6. Domain layer: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls`, and `hio_req`.
+7. Facade layer: `hio_macro` (a dependency-free procedural macro built on the standard library alone) and the top-level static-assembly facade `hio` (both the package name and library name are `hio`; internal tuning and wiring symbols are sealed behind `#[doc(hidden)]`).
+8. Benchmark suite: `hio_bench` (cross-runtime benchmarking).
+
+## Usage and Interfaces
+
+See the [issue](https://atomgit.com/net3/hio/tree/main/issue) for task breakdown and architecture evolution. The facade package's package name is `hio`, and its library name is `hio`.
+
+The facade enables only `macro` by default; the single-core example below requires the `req` feature (which implicitly enables `tcp`, `dns`, `tls`, and `fs`), while the multi-core example requires `tcp`.
+
+Minimal single-core runtime example:
+
+```rust
+#[hio::main]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Create a client and send an HTTPS request, then read the complete response body
+    let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+    let body = client.get("https://example.com").send().await?.into_buf().await?;
+    println!("received {} bytes", body.len());
+    Ok(())
+}
+```
+
+### New API
+
+The `hio::tcp` facade now provides convenience functions built on the current core, eliminating the need to manually create a `NetCore`:
+
+```rust
+#[hio::main]
+async fn main() -> std::io::Result<()> {
+    let listener = hio::tcp::listen("127.0.0.1:8080")?;
+    let stream = hio::tcp::connect_host("example.com", 443).await?;
+    // ...
+    drop((listener, stream));
+    Ok(())
+}
+```
+
+- `listen` / `listen_reused`: bind a listening address on the current runtime core; the latter enables address reuse.
+- `connect`: connect to a numeric address.
+- `connect_host`: direct connect for IP literals; for domain names, A/AAAA records are resolved in interleaved fashion and each address is raced with staggered offsets, so a bad family or dead address costs only a fraction of an RTT.
+- `hio::dns::current_resolver` / `try_current_resolver`: obtain the per-thread resolver for the current core.
+
+Two new interfaces are added on the buffer and file side:
+
+- `hio::buf::ReadRentExt::append(buf)`: reads directly into the remaining capacity of a `Vec` and extends its length; returns `Ok(0)` when spare capacity is zero, with no intermediate allocation.
+- `AsyncWriteAtRent::write_at(&self, buf, off)`: positional writes now use a shared receiver; the backend commits at an explicit offset, allowing writes to multiple disjoint intervals to be in flight concurrently.
+
+For `Ctrl+C` / `SIGTERM` polling, see the standalone crate [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+
+Multi-core symmetric listening example (zero cross-core queue overhead):
+
+```rust
+#[hio::main(core_cnt = 4, mode = "each")]
+async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+    // Bind to and reuse the listening address
+    let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+    let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+    listener
+        .serve(async |stream, _peer| {
+            // Receive into a managed window, then write the data back verbatim with zero-copy
+            let buf = stream.recv_managed().await?;
+            let (res, _) = stream.write_zc(buf).await;
+            res.map(|_| ())
+        })
+        .await?;
+    Ok(())
+}
+```

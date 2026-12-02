@@ -1,0 +1,45 @@
+//! Thread-free DNS resolver for hio.
+//!
+//! The crate implements RFC 1035 over the datagram contract of
+//! [`hio_trait::UdpDriver`] and, behind the `tcp` feature, over the stream
+//! contract of [`hio_trait::TcpDriver`]. A query is encoded into a stack buffer,
+//! a reply is parsed in place with a bounded compression-pointer guard, and an
+//! answer is kept in a bounded TTL cache that coalesces concurrent lookups.
+//!
+//! RFC 8305 Happy Eyeballs v2 resolves both address families in parallel and
+//! races the resulting addresses with one stagger timer, cancelling every losing
+//! attempt as soon as one connection succeeds.
+
+#![forbid(unsafe_code)]
+
+use std::net::IpAddr;
+
+use smallvec::SmallVec;
+
+/// Address records of one answer.
+///
+/// An answer almost always holds one to four addresses, so the list keeps them
+/// inline and a host-table or cache hit never touches the allocator.
+pub type AddrList = SmallVec<[IpAddr; 4]>;
+
+mod cache;
+mod codec;
+mod conf;
+mod error;
+mod eyeball;
+mod resolver;
+
+pub use cache::{DnsCache, QueryKey};
+pub use codec::{
+  DnsReply, EDNS_OPT_LEN, MAX_PKT_LEN, MAX_PTR_JUMP, QType, TxtReply, decode_reply, decode_txt_li,
+  encode_query,
+};
+pub use conf::{
+  AAAA_HEAD_START, CONNECT_DELAY, DEFAULT_ATTEMPT_CNT, DEFAULT_CACHE_ENTRY, DEFAULT_TIMEOUT,
+  DnsCfg, FALLBACK_NAMESERVER, load_system_cfg, parse_host_file, parse_resolv_conf,
+};
+pub use error::{DnsError, Result};
+#[cfg(feature = "tcp")]
+pub use eyeball::{connect_happy, connect_happy_with};
+pub use eyeball::{interleave_addr_li, race_connect, race_resolve};
+pub use resolver::Resolver;

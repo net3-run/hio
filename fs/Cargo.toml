@@ -1,0 +1,83 @@
+[package]
+version = "0.1.4"
+readme = "README.md"
+name = "hio_fs"
+description = "Asynchronous file-system layer for hio: driver-bound open options, positional transfers, three durability levels, a sector-aligned direct writer, pooled buffered streams and zero-copy send-file"
+keywords = ["async", "filesystem", "direct-io", "sendfile", "zero-copy"]
+categories = ["asynchronous", "filesystem"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+# The file layer compiles under `#![no_std]` with `alloc`: positional transfers,
+# durability calls and the buffered streams name no standard-library type.
+# `std` stays the default for host builds and adds the `Path`/`OsString`
+# conveniences and the standard IO error conversions; the `ext` and `watch`
+# helpers build on those path types and therefore require it.
+[features]
+default = ["std"]
+std = ["hio_trait/std", "hio_buf/std", "hio_slab/std", "thiserror/std"]
+# Extended metadata, range locks, scatter-gather I/O and link operations.
+ext = []
+# File-change helpers layered over the platform watch contract.
+watch = []
+
+[dependencies]
+hio_slab = { version = "0.1.6", path = "../slab", default-features = false }
+thiserror = { version = "2.0.21", default-features = false }
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.5"
+default-features = false
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.7"
+default-features = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+hio_exec = { path = "../exec", version = "0.1.1" }
+hio_mock = { path = "../mock", version = "0.1.1" }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+hio_mac = { path = "../mac", version = "0.1.1", features = ["fs", "tcp"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+hio_linux = { path = "../linux", version = "0.1.1", features = ["fs", "tcp"] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+hio_win = { path = "../win", version = "0.1.1", features = ["fs", "tcp"] }
+
+# Every integration test opens files through the standard path types, so a
+# `--all-targets` build under `--no-default-features` skips them instead of
+# failing to resolve `std`.
+[[test]]
+name = "file"
+required-features = ["std"]
+
+[[test]]
+name = "buf_io"
+required-features = ["std"]
+
+[[test]]
+name = "sched_vec"
+required-features = ["std"]
+
+[package.metadata.docs.rs]
+all-features = true

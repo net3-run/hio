@@ -1,0 +1,62 @@
+[package]
+version = "0.1.4"
+readme = "README.md"
+name = "hio_dns"
+description = "Thread-free DNS resolver for hio: stack-buffer RFC 1035 codec, compact TTL cache, singleflight lookup coalescing and an RFC 8305 Happy Eyeballs v2 racer"
+keywords = ["dns", "resolver", "happy-eyeballs", "async", "zero-copy"]
+categories = ["network-programming", "asynchronous"]
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[features]
+tcp = []
+
+[dependencies]
+thiserror = "2.0.21"
+ihash = "0.2.3"
+smallvec = "1.16.6"
+fastrand = "2.5.0"
+
+[dependencies.hio_trait]
+path = "../trait"
+version = "0.1.5"
+features = ["std"]
+
+[dependencies.hio_buf]
+path = "../buf"
+version = "0.1.7"
+
+[dependencies.hio_exec]
+path = "../exec"
+version = "0.1.4"
+
+[dependencies.hio_sync]
+path = "../sync"
+version = "0.1.4"
+
+[dependencies.hio_net]
+path = "../net"
+version = "0.1.4"
+
+[dev-dependencies.hio_mock]
+path = "../mock"
+version = "0.1.1"
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
