@@ -28,6 +28,7 @@ ${ ./bench.md }
 | `src/error.rs`      | `SignalError` definition and `io::Error` conversion.                                  |
 | `src/signal.rs`     | Persistent signal stream `Signal`, one-shot async wait, and unified control flow `Control`. |
 | `src/flag.rs`       | Shutdown flag `ShutdownFlag`, reload epoch `ReloadFlag`, task guard `SignalWatch`, and callback watchers. |
+| `src/chan.rs`       | Channel bridging under the `chan` feature; delivers signals as `hio_chan` streams.   |
 | `examples/watch.rs` | Demo running unified control flow, reload-epoch polling, and shutdown flags on a simulated backend. |
 
 ## Usage and Interface
@@ -178,6 +179,17 @@ The demo runs on a deterministic simulated backend and produces output like `wat
 `ReloadFlag` is a monotonic epoch counter providing `new`, `epoch`, `trigger`, `changed`, `watch`, and `watch_set`. `changed(&mut seen)` advances the cursor and returns `true` when the epoch moves forward; multiple threads each holding a cursor can independently observe the same reload, multiple reloads arriving between two polls collapse into a single observation, but the epoch value is never lost.
 
 `watch_with`, `watch_shutdown_with`, `watch_shutdown_all_with`, `watch_reload_with`, and `watch_control_with` return `SignalWatch`. `watch_control_with` invokes `ControlEvent`-based callbacks, equivalent to synchronously opening a `Control` handle and forwarding events sequentially. On drop, `SignalWatch` detaches the task while keeping the listener active; you can also call `cancel`, `abort`, or `is_finished` to actively disarm and query the status.
+
+### Channel Bridging
+
+Once the `chan` feature is enabled, signals can be forwarded as `hio_chan` async streams.
+
+- `watch_to_chan` opens a signal set and writes each `SignalKind` to the caller-provided `MAsyncTx`.
+- `watch_chan` returns `SignalKindChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<SignalKind>>)`.
+- `watch_control_chan` returns `ControlChan`, i.e. `(SignalWatch, AsyncRx<mpsc::Seg<ControlEvent>>)`.
+- `watch_shutdown_close` and `watch_shutdown_all_close` return both the watch handle and the channel-close handle, used to notify downstream consumers on shutdown.
+
+After all receivers are dropped or `SignalWatch::cancel`/`abort` is called, the forwarding task terminates on the next delivery.
 
 ### Errors
 

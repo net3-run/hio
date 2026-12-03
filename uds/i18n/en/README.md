@@ -14,15 +14,17 @@ For network performance benchmarks, see [hio_net](https://atomgit.com/net3/hio/b
 
 - Path binding and stale paths: `UnixListener::bind` and `bind_with_backlog` simply hand the path to `UdsDriver::uds_bind`. Whether a stale entry can be reclaimed is decided by the driver; this crate never blindly removes files, so it will not clobber a listening socket or an unrelated file.
 - Two accept loops: `accept_unbound` returns a handle that has not yet been registered; the caller can take it over on the current core or first hand it to the placement policy; `accept` takes it over on the current core; `serve`, `serve_with`, and `serve_concurrent` are provided by the default methods of `hio_net::Acceptor`—in serial processing, if a handler fails, only its own connection is closed; in concurrent processing, a core-local task is spawned for each connection, so a slow handler will not hold up the accept loop.
-- Borrowed and owned splits: `split` borrows out `ReadHalf` and `WriteHalf` with no allocation or increased reference count; `into_split` hands out two owned halves, each holding a shared guard, so reads and writes can proceed concurrently in two tasks, and the handle is closed when the last half is dropped. `OwnedReadHalf::reunite` recombines the two halves of the same stream back into a `UnixStream`; mismatched pairing across streams returns a `ReuniteError` carrying both halves.
-- Optional handle passing: when the driver implements `UdsHandlePassDriver`, `send_with_handle` and `recv_with_handle` atomically send and receive native descriptors in a single message, used to hand an open file or socket to a same-machine process.
+- Borrowing and ownership splitting: `split` borrows out `ReadHalf` and `WriteHalf` without allocation or reference-count increment; `into_split` yields ownership of two halves, each carrying its own shared guard, so that read and write can proceed concurrently on two tasks. The underlying handle is closed when the last half is dropped. Both pairs of halves reuse `BorrowedHalf<D>` and `OwnedHalf<D>` from [hio_net](https://docs.rs/hio_net); `OwnedReadHalf::reunite` merges two halves of the same stream back into a `UnixStream`, while cross-stream pairing returns a `ReuniteError` carrying both halves.
+- Optional handle passing: when the driver implements `UdsHandlePassDriver`, `send_with_handle` and `recv_with_handle` atomically send and receive a native descriptor in a single message, used to hand off an already-open file or socket to a process on the same host. `UdsDriver::RawHandle` determines the concrete handle type; this crate does not interpret its contents.
+
+The `pass` feature currently does not change the compilation output of this crate; the `hio` facade uses it to decide whether to re-export `UdsHandlePassDriver`.
 
 ## File Layout
 
 - `src/lib.rs`: module declarations and crate-root re-exports.
 - `src/stream.rs`: `UnixStream`, connect and takeover, close, handle passing, and synchronous handle release on drop.
 - `src/listener.rs`: `UnixListener` and the two accept loops; `DEFAULT_BACKLOG` and the shared accept loop come from `hio_net`.
-- `src/split.rs`: `ReadHalf`, `WriteHalf`, `OwnedReadHalf`, `OwnedWriteHalf`, the internal shared guard, and `ReuniteError`.
+- `src/split.rs`: `ReadHalf`, `WriteHalf`, `OwnedReadHalf`, `OwnedWriteHalf`; the shared guard, `ReuniteError`, and half base types come from [hio_net](https://docs.rs/hio_net).
 - `examples/uds_agent.rs`: a mock SSH Agent request/response demo using length-prefixed frames.
 
 ## Usage and Interface

@@ -28,9 +28,10 @@ ${ ./bench.md }
 
 | Feature   | Enables                           | Added capability                                                                                                     |
 | --------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `default` | `std`, `shm`                      | Enables both of the following                                                                                        |
+| `default` | `std`, `shm` | Enables both `std` and `shm` |
 | `std`     | `hio_trait/std`, `thiserror?/std`, `libc`, `ihash` (Windows only) | In-process address wait and doorbell (`park`, `Doorbell`, `OsSharedPark`), one-shot handoff `Oneshot`, `ShmError` to `std::io::Error` conversion, and CPU-count-probed backoff configuration; Windows named-semaphore wait table uses `ihash` |
 | `shm`     | Pulls in `thiserror` | `ShmSpscRing`, `ShmMpscRing`, `ShmPagedSlab`, `ShmHandle`, `ShmError`, `ShmSlabHdr`, and `TAG_LIVE` / `TAG_RETIRED` / `GEN_MAX` constants |
+| `spin-stats` | `std` | Thread-local spin, yield, and selector counters (`spin_stats::Stats`, `take`, and `record_*`), allowing measurement tools to attribute waits to threads; disabled by default, enabling it adds a few instructions to each backoff step |
 
 With `std` disabled (`--no-default-features`), the entire crate compiles as `#![no_std]` + `alloc`: in-process rings, single-slot queues, segmented queues, intrusive MPSC, `Backoff`, `AwakeFlag`, and `ShmParkTable`/`ShmParkCtx` remain available; the yield phase of backoff degrades to `core::hint::spin_loop()`, and barriers use pure hardware `fence` instructions. `park`, `Doorbell`, `OsSharedPark`, and `std::io::Error` conversion are removed. Disabling `shm` as well removes shared-memory rings, shared-memory slab, `ShmError`, and the `thiserror` dependency, leaving no `std`, `libc`, or `windows-sys` in the dependency tree.
 
@@ -45,6 +46,8 @@ Only externally path-referenced implementations retain `pub mod` (`backoff`, `ba
 - `src/spsc_ring.rs`: bounded SPSC ring and lazy-allocation variant.
 - `src/mpsc_ring.rs`: bounded MPSC ring.
 - `src/mpmc_ring.rs`: bounded MPMC ring.
+- `src/turn_ring.rs`: The ticket ring shared by `MpscRing` and `MpmcRing`; an internal type that is not publicly exported.
+- `src/seg_spare.rs`: The segmented queue's spare block pool `SparePool` and block protocol `SpareBlock`; both are internal types.
 - `src/one.rs`: capacity-1 SPSC, MPSC, and MPMC queues.
 - `src/seg_spsc.rs`: unbounded SPSC segmented queue.
 - `src/seg_mpsc.rs`: unbounded MPSC segmented queue, single ticket chain, global FIFO across producers.
@@ -62,6 +65,7 @@ Only externally path-referenced implementations retain `pub mod` (`backoff`, `ba
 - `src/park_shared.rs`: cross-process `SharedPark` driver (`std` feature) and the shared wait table available without `std`.
 - `src/shm_ring.rs`: shared-memory SPSC and MPSC rings (`shm` feature).
 - `src/shm_slab.rs`: shared-memory paged slab (`shm` feature).
+- `src/spin_stats.rs`: Thread-local measurement counters (the `spin-stats` feature).
 - `src/error.rs`: `ShmError` (`shm` feature).
 
 ## Usage and Interfaces
@@ -85,7 +89,7 @@ assert_eq!(ring.push_batch(&mut src), 2);
 
 `SpscRing` and `LazySpscRing` provide `push_batch` and `pop_batch`; `MpscRing` provides `pop_batch`. `LazySpscRing` does not allocate the slot array before the first write; `is_allocated` reports that state.
 
-`MpscRing` and `MpmcRing` publish elements with a `Release` slot stamp paired with asymmetric barriers (light barrier on the producer side, heavy barrier on the parked side), coordinating with the selector's empty-queue probe. The consumer side of `MpscRing` only writes its own cached word—no CAS.
+`MpscRing` and `MpmcRing` share the internal ticket ring `TurnRing`, which locates slots by ticket, publishes elements using `Release` slot stamps, and employs asymmetric fences (lightweight for producers and heavyweight on the parking side), paired with the selector's empty-queue probes; the consumer side of `MpscRing` writes only to its own cache word and performs no CAS.
 
 ### Single-Slot Handoff and Segmented Queues
 

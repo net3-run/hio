@@ -21,17 +21,17 @@ Windows completion ports do not distinguish event types; a single wait can harve
 
 | Feature Name | Implicitly Enabled | New Capabilities |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------- |
-| Default (empty) feature | none       | `WinPlatform`, `WinDriver`, `WinWake`, `WinTopo`, `WinClock`, `mono_now_ns`, `low_power`, `eco_qos_enabled`, `set_eco_qos`, `set_normal_priority`, `set_preferred_node` |
-| `net` | None | `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, `NetDriver` implementation |
+| Default empty feature | None | `WinPlatform`, `WinDriver`, `WinWake`, `WinTopo`, `WinClock`, `mono_now_ns`, `low_power`, `eco_qos_enabled`, `set_eco_qos`, `request_worker_eco_qos`, `worker_eco_qos`, `apply_worker_qos`, `set_normal_priority`, `set_preferred_node`, `teardown_leak_cnt` |
+| `net` | `hio_buf`, Winsock, and filesystem bindings | `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, `NetDriver` implementations |
 | `tcp` | `net` | `TcpDriver` implementation, connection establishment via `AcceptEx`/`ConnectEx`, vectored I/O, managed receive |
 | `udp` | `net` | `UdpDriver` implementation, 64-packet batch I/O, USO/URO, ECN |
 | `uds` | `net` | `UdsDriver` implementation, `AF_UNIX` path encoding, and stale path reclamation |
-| `fs`       | none       | `WinFile`, `FixedIoRef`, `IoRingSummary`, `FsDriver` impl, `IoRing` detection and `FsOffload`               |
-| `proc`     | none       | `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist and process signals                                        |
-| `shm`      | none       | `WinShm`, `ShmDriver` impl                                                                           |
-| `signal`   | none       | `WinSignal`, `SignalDriver` impl                                                                     |
-| `tty`      | none       | `WinRawGuard`, `TtyDriver` impl                                                                      |
-| `watch`    | none       | `WinDirWatch`, `WinMountWatch`, `WatchDriver` and `MountWatchDriver` impls                             |
+| `fs` | `hio_buf`, security, and filesystem bindings | `WinFile`, `FixedIoRef`, `IoRingSummary`, `FsDriver` implementations, `IoRing` probing, and `FsOffload` |
+| `proc` | security, console, filesystem, and library-loading bindings | `ProcSpawnDriver` implementation, `CreateProcessW` handle whitelist and process signals |
+| `shm` | memory and security bindings | `WinShm`, `ShmDriver` implementation |
+| `signal` | `parking_lot` and console bindings | `WinSignal`, `SignalDriver` implementation |
+| `tty` | console and filesystem bindings | `WinRawGuard`, `TtyDriver` implementation |
+| `watch` | security, filesystem, library-loading, and system-service bindings | `WinDirWatch`, `WinMountWatch`, `WatchDriver`, and `MountWatchDriver` implementations |
 | `test-support` | none   | test-only `simulate_ctrl_event`, allowing integration tests to drive the console event path directly                                   |
 
 When both `fs` and `tcp` are enabled, `WinDriver` additionally implements `SendFileDriver` and provides `send_file_handle` and `send_file_raw`, utilizing `TransmitFile` to complete the transfer from file to socket.
@@ -40,18 +40,24 @@ When both `fs` and `tcp` are enabled, `WinDriver` additionally implements `SendF
 
 - `src/lib.rs`: Module organization, feature gating, and public exports from the crate root.
 - `src/error.rs`: Unified error construction for files, listeners, processes, shared memory, signals, and consoles.
-- `src/iocp/`: `WinPlatform`, `WinDriver`, `AuxDrain` from `hio_trait`, page-address and orphan-table maps backed by `ihash`, drain registration via `hio_slab::WeakHookList`, completion-port harvesting.
+- `src/path.rs`: `WidePath` and `path_view_to_wide`; encodes paths as NUL-terminated UTF-16 before building futures, with short paths kept on the stack.
+- `src/iocp/`: `WinPlatform`, `WinDriver`, `AuxDrain` from `hio_trait`, `ihash`-based page-address and orphan tables, drain and reclamation registration via `hio_slab::HookDrainList`, and completion-port harvesting.
 - `src/mount.rs` / `src/watch/`: Mount and directory/process/handle watch slots reuse `hio_slab::GenSlab`; handles carry packed generation keys directly.
 - `src/raw_guard.rs`: buffer reclamation markers wrapping `hio_slab::RawGuard`; the cancellation and completion paths share a single rebuild.
 - `src/topo.rs`: `WinTopo`, processor-group and P/E-core detection, power and EcoQoS probing, soft pinning hints, `WinClock`, `mono_now_ns`.
 - `src/wake.rs`: Tri-state wakefulness flags and `PostQueuedCompletionStatus` wakeups; implements `WinWake`.
 - `src/op_pool.rs`: `OpPool`/`OpCell` with chunked pre-allocation by state type, providing address-stable slots for overlapped operations.
 - `src/ioring/`: `IoRing` dynamic loading, `IoRingBridge` directly reusing `windows-sys`-generated layouts, `IoRingSummary` associated with completion-wait packets; fixed-handle / fixed-buffer registration, `FileRef` / `BufRef` supporting both raw and registered references.
+- `src/key.rs`: completion-port sentinel keys; normal submissions resolve via overlap pointers, while wakeups, `IoRing`, and wait-completion packets each occupy one reserved key.
 - `src/net.rs`: `UnboundSock`, `WinSock`, `WinBufPool`, `WinManagedBuf`, Winsock extension caching, and address encoding.
+- `src/net_ext.rs`: socket tuning for `NetExtDriver`, `FIONREAD`, and scattered datagrams.
 - `src/tcp.rs`: `TcpDriver` implementation, `AcceptEx`/`ConnectEx`, vectored I/O, managed receive, and `TransmitFile`.
 - `src/udp.rs`: `UdpDriver` implementation, batch I/O, USO/URO control messages, and per-packet fallback.
 - `src/uds.rs`: `UdsDriver` implementation, local address encoding, and stale path reclamation.
+- `src/uds_pass.rs`: passing multiple handles over `AF_UNIX` via `DuplicateHandle` and a frame format; `MAX_PASS_FD` limits the number of handles per frame.
 - `src/fs.rs`: `WinFile`, `FsDriver`, `SendFileDriver`, `FsOffload`, and Overlapped file primitives.
+- `src/fs_ext.rs`, `src/fs_bulk.rs`: scattered I/O, range locks, links, and timestamps for `FsExtDriver`, plus batched directory scanning and volume info for `FsBulkDirDriver`.
+- `src/wait_packet.rs`: the shared `ntdll` wait-completion-packet entry used by `IoRing` and by directory, process, and raw-descriptor watchers.
 - `src/proc.rs`: `ProcSpawnDriver` impl, `CreateProcessW` handle allowlist, process signal mapping, and `ntdll` suspend/resume.
 - `src/shm.rs`: `WinShm`, `ShmDriver` impl, and page-file section mapping.
 - `src/tty.rs`: `WinRawGuard`, `TtyDriver` impl, console geometry, and raw terminal mode.
@@ -218,7 +224,7 @@ fn main() {}
 The `net` feature must be enabled.
 
 - `UnboundSock` wraps a descriptor that has not yet been assigned to a loop, implements `AsRawSocket` and `AsSocket`, allows viewing the protocol family and type via `domain` and `sock_type`, and can be moved across threads by value.
-- `WinSock` is a socket adopted by a loop, providing `raw_socket`, `raw_handle`, `domain`, `sock_type`, `skip_iocp_on_success`, and `is_bound`; it implements `AsRawSocket`, and additionally implements `AsKtlsFd` when `tcp` is enabled. During destruction, all in-flight operations for the handle are canceled before the descriptor is closed.
+- `WinSock` is a socket adopted into the event loop; it provides `raw_socket`, `raw_handle`, `domain`, `sock_type`, `skip_iocp_on_success`, and `is_bound`, and implements `AsRawSocket`. When `tcp` is enabled it additionally implements `AsKtlsFd`, but Windows has no kernel TLS path so `ktls_supported` is always false. On drop it first cancels all in-flight operations on the handle, then closes the descriptor.
 - `WinBufPool` and `WinManagedBuf` are type aliases for `hio_buf::ManagedBufPool` and `ManagedBuf` respectively, sharing the same implementation as other backends. The pool exposes `buf_cap`, `buf_len`, `live_block_cnt`, `total_arena_cnt`, and `mapped_byte_cnt`; the buffer exposes `len`, `cap`, `is_empty`, `class`, and `as_slice`, and implements `Deref<[u8]>`, `AsRef<[u8]>`, `IoBuf`, `IoBufMut`, and `SetLen`.
 - `WinDriver` implements `NetDriver`, providing `sock_open`, `sock_adopt`, `sock_from_std_tcp`, `sock_from_std_udp`, `buf_pool_new`, and `sock_close`. All sockets are opened in overlapped, non-inheritable mode and set to non-blocking; upon adoption, they are bound to the loop's port, and address reuse, `TCP_NODELAY`, send/receive buffers, and `IPV6_V6ONLY` are applied according to `SockCfg`.
 
@@ -271,7 +277,7 @@ Requires the `watch` feature to be enabled.
 - `WinDriver` implements `WatchDriver`: directories use double-buffered overlapped `ReadDirectoryChangesW` reads; child-process exit and raw-handle readiness are funneled into the same completion port via `NtAssociateWaitCompletionPacket`, with no background threads spawned.
 - `raw_fd_wait` submits a zero-byte read on an overlapped pipe and associates the event with a wait-completion packet; a synchronous pipe not opened with `FILE_FLAG_OVERLAPPED` cannot be awaited asynchronously and returns `Unsupported` directly, instead of returning a "not ready" result that makes the caller spin.
 - When the wait-completion-packet future is cancelled, the pipe read is first cancelled via `CancelIoEx`; the overlapped record is released together with the completion reported by the associated event, and the loop thread does not call blocking `GetOverlappedResult`. If the packet is already signalled at the moment of association, `RemoveWaitCompletionPacket = TRUE` is used to retract the stale completion, preventing an inflated reap count.
-- If cancellation occurs while the loop state is already borrowed, the handle enters a thread-local deferred queue and is settled on the next `flush_submit`/`submit_wait` round. Completion states produced by cancellation or close are mapped to a closed-handle error, not a timeout.
+- When cancellation occurs while the loop state has already been borrowed, the handle is pushed onto a thread-local deferred queue backed by `hio_slab::DeferQueue` and settled on the next `flush_submit`/`submit_wait`. Completion statuses arising from cancellation or close are mapped to a closed-handle error rather than a timeout.
 
 ### Console Signals
 

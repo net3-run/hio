@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### Module Re-exports
 
-`hio::buf`, `hio::slab`, `hio::sync`, `hio::mesh`, `hio::chan`, `hio::signal`, `hio::net`, `hio::tcp`, `hio::udp`, `hio::uds`, `hio::fs`, `hio::dns`, `hio::tls`, `hio::req`, `hio::time`, `hio::topo`, `hio::watch`, `hio::shm`, `hio::proc`, and `hio::tty` expose the corresponding crate's types behind feature gates. `hio::rt` provides `Runtime`, `CoreCtx`, `run_each`, and the static platform aliases; its `tuning` submodule exposes scheduling-group, preemption, and core-state tuning; `hio::r#trait` provides backend contracts such as `DriverCfg`, `PollMode`, and `SetupTier`. `hio::time` provides `sleep`, `timeout`, and `interval`; `hio::topo` provides topology discovery, the list of available cores, and core pinning.
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` and `hio::tty` feature-gate the types from their corresponding crates. `hio::rt` provides `Runtime`、`CoreCtx`、`run_each` and static platform aliases; its `tuning` submodule exposes tuning knobs for scheduler groups, preemption, and core state. `hio::r#trait` provides backend contracts such as `DriverCfg`、`PollMode` and `SetupTier`. `hio::time` provides `sleep`、`timeout` and `interval`; `hio::topo` provides topology discovery, the list of available cores, and core pinning. `hio::tcp` additionally provides `listen`、`listen_reused`、`connect` and `connect_host`; `hio::idle` provides `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` and `idle_set_on` under the `idle-poll` feature; `hio::dns` re-exports `connect_happy` and `connect_happy_with` under the `tcp` feature; `hio::tls` re-exports `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` and `ktls_compiled`.
 
 ## Feature Gating
 
@@ -110,14 +110,15 @@ async fn main() -> io::Result<()> {
 | `bytes` | `hio_buf/bytes` | `ByteBuf`, `ByteBufMut` |
 | `net` | Backend `net` | Socket foundation in `hio::net` |
 | `tcp` | `net` | TCP streams and listeners in `hio::tcp` |
+| `idle-poll`| `tcp`, `hio_idle`               | `hio::idle` high-density idle TCP batch listening (zero overhead on the normal hot path) |
 | `udp` | `net` | Datagrams and batch send/receive in `hio::udp` |
 | `uds` | `net` | Unix domain sockets in `hio::uds` |
 | `dns` | `net`, `udp`, `sync` | Resolver in `hio::dns` |
 | `fs` | Backend `fs` | Asynchronous file support in `hio::fs` |
-| `tls` | `hio_tls/ktls` | TLS streams in `hio::tls` |
+| `tls`      | `hio_tls/ktls`, `hio_linux/ktls`, `hio_req?/tls` | `hio::tls` TLS stream                                    |
 | `req` | `tcp`, `dns`, `tls`, `fs` | HTTP client in `hio::req` |
 | `req-json` | `req`                           | JSON request bodies                                    |
-| `signal` | `hio_signal` | Signal streams in `hio::signal` |
+| `signal`   | `hio_signal`, backend `signal`     | `hio::signal` signal stream                                 |
 | `shm` | `chan` | Shared memory in `hio::shm` |
 | `watch` | Backend `watch` | Directory and mount monitoring in `hio::watch` |
 | `proc` | Backend `proc` | Child processes in `hio::proc` |

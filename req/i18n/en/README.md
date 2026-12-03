@@ -73,9 +73,8 @@ fn main() {
       }
     });
 
-    let clock: Rc<dyn Clock> = Rc::clone(&driver) as Rc<dyn Clock>;
     let client = ClientBuilder::new(Rc::clone(&driver))
-      .with_clock(clock)
+      .with_clock(Rc::clone(&driver))
       .build()
       .expect("client");
     let url = format!("http://127.0.0.1:{}/demo", addr.port());
@@ -190,8 +189,9 @@ async fn serve<S: AsyncReadRent + AsyncWriteRent>(mut stream: S, first: Rc<Cell<
 No optional dependencies are enabled by default.
 
 - `json`: enables `sonic-rs` codec, adds `.json_body()`, `Response::json()`, and `DefaultResponse::json()`.
-- `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, and `ClientBuilder::with_tls_cfg`.
-- `ktls`: on top of `tls`, offloads the TLS record layer to the Linux kernel; after the handshake, connections no longer occupy userspace TLS state; automatically falls back to userspace when the kernel `tls` module is not loaded.
+- `tls`: enables `hio_tls` and `rustls`, adding HTTPS, ALPN negotiation, `ClientBuilder::with_tls_cfg`, and `with_root_cert`.
+
+kTLS has no standalone `hio_req` feature; it is governed by `hio_tls/ktls` in the dependency graph. `Client::ktls_conn_cnt()` and `user_tls_size()` report the offload status of idle connections.
 
 Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both JSON and TLS: `features = ["json", "tls"]`.
 
@@ -199,15 +199,16 @@ Enable as needed in the dependency section of `Cargo.toml`, e.g. enabling both J
 
 `ClientBuilder::new(driver)` takes a driver; building yields a cloneable `Client`. Cloning only increments the reference count once; all handles share the connection pool, resolver, and TLS configuration.
 
+The clock in `Client<D, C = SystemClock>` and `ClientBuilder<D, C = SystemClock>` is a generic parameter that defaults to the system clock.
+
 Common configuration:
 
 - `with_timeout(Duration)`: default deadline for the entire request; `.timeout()` can override per request.
 - `with_pool_cfg(PoolCfg)`: per-site and global idle connection limits and idle lifetime.
 - `with_alpn(AlpnPolicy)`: `Http1Only`, `Auto`, or `H2PriorKnowledge`.
-- `with_default_header(name, value)`: injects the field when a request is missing it.
 - `with_max_redirect(u32)`: default is 5; set to 0 to not follow redirects.
 - `with_resolver(Resolver)`: replaces the default DNS resolver.
-- `with_clock(Rc<dyn Clock>)`: replaces the clock used for idle timestamps; pass a simulated driver in deterministic tests.
+- `with_clock<C2: Clock + 'static>(Rc<C2>)`: replaces the clock used for idle timestamps and changes the builder's clock parameter to `C2`; in deterministic tests, pass a mock driver.
 - `with_tls_cfg(ClientConfig)`: uses a rustls config built by the caller; the builder still overrides `alpn_protocols` and enables traffic-key extraction.
 - `with_root_cert(der)`: appends a DER trust anchor to the default configuration.
 
@@ -277,7 +278,7 @@ let resp = stack(request).await?;
 
 Middleware that needs to store configuration is implemented with `Mid`: its `run` method takes the inner service as a generic parameter, so helper functions need not name a concrete service type and remain fully monomorphized.
 
-- `retry_mid(RetryCfg)`: retries only idempotent methods; defaults to two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, `with_backoff`, and `with_retry_if`; built-in predicates cover `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests with non-replayable response bodies (e.g. an open file) are not retried.
+- `retry_mid(RetryCfg)`: retries only idempotent methods; the default is two retries. `RetryCfg` supports `with_max_retry`, `with_delay`, and `with_backoff`; the built-in predicate covers `UnexpectedEof`, connection reset, broken pipe, and timeout. Requests whose response body is not replayable (e.g., an opened file) are not retried.
 - `timeout_mid(Duration)`: deadline for a single attempt; returns `ReqError::Timeout` on expiry.
 - `header_mid(name, value)`: injects the field when it is missing.
 - `bearer_auth_mid(token)`: injects `authorization: Bearer <token>`.
@@ -299,20 +300,20 @@ let resp = client
 use hio_req::{get, post, install_default_client};
 
 install_default_client(client);
-let body = get("http://127.0.0.1:8080/").send().await?.into_buf()?;
+let body = get("http://127.0.0.1:8080/").send().await?.into_buf().await?;
 let resp = post("http://127.0.0.1:8080/echo")
   .body_buf(b"hello".as_slice())
   .send()
   .await?;
 ```
 
-Free functions include `get`, `post`, `put`, `delete`, `head`, and `request(method, url)`, returning `DefaultRequestBuilder`; after sending you get `DefaultResponse`. The default slot is stored via `thread_local! { LazyCell<RefCell<Option<...>>> }` and is not allocated until used.
+Free functions include `get`, `post`, `put`, `delete`, `head`, `patch`, `options`, and `request(method, url)`, which return a `DefaultRequestBuilder`; after sending, you obtain a `DefaultResponse`. The default slot is stored in `thread_local! { LazyCell<RefCell<Option<...>>> }`, so no allocation occurs until it is first used.
 
 This convenience path must erase the concrete driver type, so each call boxes a local future; the typed `Client` and the entire middleware pipeline remain zero-boxing. Sending without an installed client returns `ReqError::NoDefaultClient`.
 
 ## Connection Reuse and Protocol Negotiation
 
-HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is valid, the lease is returned to the pool via `mark_reusable`; if the request headers carry `Connection: close`, it is not returned to the pool even when the response declares a persistent connection, and connections that were dropped early, hit a protocol error, or timed out are closed directly. A 1 Hz reclamation hook on the executor cleans up expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` let you observe pool state.
+HTTP/1.1 connections are pooled per site in `ConnPool`. When the response body is fully drained and `keep-alive` is in effect, the lease returns to the pool via `mark_reusable`; if the request carries `Connection: close`, the connection is not pooled even when the response declares persistent, and connections that were dropped early, hit a protocol error, or timed out are closed outright. A 1 Hz reclamation hook on the executor sweeps expired idle connections; `Client::idle_conn_cnt()` and `idle_site_cnt()` expose pool state, while `h2_conn_cnt`, `buf_live_block_cnt`, `buf_pool`, and `driver` are the remaining observability entry points.
 
 HTTP/2 connections are kept per site in a single-core map, and multiple requests on the same connection each hold their own `H2Stream`. After a connection receives `GOAWAY`, fails at the transport level, or closes, the next lookup removes it and creates a new one on demand; the map has a per-site cap, and when exceeded, unusable connections are evicted first. Concurrent stream counts track registered streams per RFC 9113 §5.1.2: a stream that has locally sent `END_STREAM` still counts as half-closed, occupying a peer slot until the response direction also ends. `1xx` interim responses are discarded and do not count toward the concurrency limit; a `1xx` with `END_STREAM`, or more than 8 `1xx` responses, resets the stream with a stream error; `te` is forwarded only when its value is `trailers`, and other connection-related fields are not sent on the wire.
 
@@ -337,7 +338,9 @@ Redirects follow at most 5 hops by default, supporting 301, 302, 303, 307, and 3
 - `src/h2/`: RFC 9113 frame encoding/decoding, bidirectional flow control, stream state machine, and connection entry point; split into `frame.rs`, `head.rs`, `state.rs`, `proto.rs`, `pump.rs`, `conn.rs`, and `stream.rs`.
 - `src/error.rs`: unified `ReqError` with transparent forwarding of dependency errors.
 - `tests/client.rs`: end-to-end cases for HTTP/1.1, HTTP/2, file upload, redirects, JSON, middleware, default client, and TLS.
+- `tests/h1.rs`: HTTP/1.1 message-scanning and header-parsing test cases.
 - `tests/h2.rs`: HPACK codec, frame state machine, flow control, cancellation, and wakeup regression cases.
+- `tests/pool.rs`: connection-pool lease, site-limit, and reclamation test cases.
 - `tests/miri_mem.rs`: cancellation, partial-packet retry, hundred-stream cancellation, reclaim-to-zero, and thousand-connection density audit.
 
 ## Testing

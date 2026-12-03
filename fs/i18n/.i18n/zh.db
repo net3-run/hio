@@ -54311,3 +54311,19 @@ SeoyvMXx_dsS2ns4RKfQRQ | fs/open_close | hio | 169,101.1 | std | 148,588.4 | 0.9
 UaPfD4laNgfV9iAnPlvB7Q | fs/seq_read_1m | hio | 55,596,100 | std | 49,189,900 | 0.9 |
 L2EH_q9f8ItgUvdD5tgEYw | fs/seq_write_1m | hio | 84,186,800 | std | 78,620,600 | 0.9 |
 caT3-0--w-Rr1EW8RYpYmQ | fs/writev_batch | hio | 245,357.8 | std | 470,726.6 | 1.9 |
+$bVQJbjmi9T8Zd-2qh_Gbmg
+jk6mcTohQ5It8H2fQMyshQ hio_fs 覆盖 5 个可对比场景，几何平均加速比 ×1.2。
+_yqe7K8s8DtT5PvA8erPog ![hio_fs 相对各竞品的几何平均加速比](https://x-0.kdns.fr/-FpAnNNz5Oqh1kRI4Zd-wpgP5-a2YKVsCziXaE-01lc)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+nhmO-kqQ49E2IlmVGc41nA | compio | 5 | 1.2 |
+xmnJAS3grXUGmjSAFOzW7Q | smol | 2 | 1.1 |
+XzP5QrvEy_YHDFQ5EiqQKw | tokio | 3 | 1 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/bVQJbjmi9T8Zd-2qh_Gbmg
+jk6mcTohQ5It8H2fQMyshQ hio_fs covers 5 comparable scenarios, with a geometric mean speedup of ×1.2.
+_yqe7K8s8DtT5PvA8erPog ![Geometric mean speedup of hio_fs relative to each competitor](https://x-0.kdns.fr/-FpAnNNz5Oqh1kRI4Zd-wpgP5-a2YKVsCziXaE-01lc)
+UEwryT-uxAqeTz14rGVIcw | Competitor | # Scenarios | Geometric Mean Speedup |
+nhmO-kqQ49E2IlmVGc41nA | compio | 5 | 1.2 |
+xmnJAS3grXUGmjSAFOzW7Q | smol | 2 | 1.1 |
+XzP5QrvEy_YHDFQ5EiqQKw | tokio | 3 | 1 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates hio is faster.

@@ -52732,3 +52732,213 @@ UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
 ihQtWM3-bcwz77wzjhfo_g | monoio | 7 | 0.9 |
 hN1_YEEXU9B8Lk5OyhKkpA | compio | 4 | 0.8 |
 5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
+$p5y5oG68cpC_amSV9Tc-5Q
+WPhyqwAq1KgfJOvpAdt6yQ # hio_net
+fKPtBlTt8ETu3eyCExSQ4g hio 网络栈的公共基座。它把各传输后端共用的部分放在同一层：地址字面量的就地解析、按核惰性创建的缓冲区池、套接字选项构建器，以及尚未被任何核接管的线性套接字句柄。
+ynpf3oZ-0h9QZy3jDliqfQ 接口围绕单核事件循环设计。`NetCore<D>` 持有一个驱动与一个缓冲区池，`Unbound<D>` 表示已配置但未注册的套接字，`ToSockAddr` 只解析数字地址，不做域名查询。
+d8gfBxGisPd9E18Ve_O9Mw 默认启用 `std`，仅用于 `NetError` 与 `std::io::Error` 的互转；关闭后以 `no_std + alloc` 构建。`ext` 特性由上层 facade 转发，用于打开扩展套接字选项。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+ABhe7gOPfmEZJnwarh6P6g 零分配地址解析：`ToSockAddr` 的 `to_sock_addr` 与 `first_sock_addr` 把文本就地解析为 `SocketAddr`，不做域名解析。`SingleAddrIter` 把结果保存在栈上的 `Option<SocketAddr>` 中，`size_hint`、`count` 与 `ExactSizeIterator::len` 都由这一个字段推出。已实现 `str`、`String`、`SocketAddr`、`SocketAddrV4`、`SocketAddrV6`、`(IpAddr, u16)`、`(Ipv4Addr, u16)`、`(Ipv6Addr, u16)`、`([u8; 4], u16)`、`([u8; 16], u16)`、`(&str, u16)`、`(String, u16)`、`[SocketAddr; N]` 与 `&T`；文本非法返回 `NetError::InvalidAddr`，来源为空返回 `NetError::EmptyAddr`。
+WwZjQGgE7hABiSS_AqnJJA 惰性缓冲区池：`NetBufPool<D>` 用两个 `OnceCell` 分别保存驱动托管池与本地 arena 池。`NetBufPool::new` 与 `NetCore::new` 只建立空槽位，不分配缓冲区；`driver_pool` 首次调用才向 `NetDriver::buf_pool_new` 申请，失败不缓存，下一次调用重新尝试；`local_pool` 首次调用才用 `BufPool::with_cfg` 建池。`alloc(size)` 选择能容纳 `size` 的最小 `SizeClass`，`alloc_class(class)` 直接取指定大小类。
+kziyw-E_g4f7-zmraVc3bQ 1 Hz 回收钩子：本地池在创建时若已进入 `hio_exec::CoreContext`，会以 `hio_exec::WeakReclaim` 包装自身并注册为 `ReclaimHook`，执行器的每秒回收 tick 随后调用 `on_reclaim` 释放空闲 arena。弱引用不延长池寿命，池析构时钩子自然失效。`is_reclaim_registered` 报告注册结果；启动循环前先建池的调用方可在进入上下文后调用幂等的 `register_reclaim` 补注册，该调用不会创建池。`trim_idle_rss(now_ns)` 在池已存在时手工触发同一回收流程，未被创建的池不会因此创建；`NetBufPool` 析构时注销钩子。
+5s31Nf2mY3gGEvKNneCTdg 线性套接字句柄：`Unbound<D>` 包装 `NetDriver::UnboundSock`，按值跨线程移动；`adopt` 消费句柄并在目标核调用 `NetDriver::sock_adopt`，同一描述符因此无法注册两次。`OwnedSock<D>` 是已注册句柄的拥有者，把句柄保存在 `ManuallyDrop` 中，析构时同步释放，`close` 与 `into_parts` 则按值把句柄交给驱动的完成回调或另一个包装。`SockOpt` 是 `SockCfg` 的可复制构建器，提供 `with_reuse_addr`、`with_reuse_port`、`with_reuse_addr_port`、`with_nodelay`、`with_snd_buf`、`with_rcv_buf`、`with_buf_size`、`with_v6_only` 与 `with_dont_frag`，并用 `as_cfg`、`into_cfg` 取回底层配置；其中批量设置方法直接复用 `SockCfg` 的实现。`NetCore<D>` 用两个 `Rc` 共享驱动与池，`clone` 只增加引用计数。
+W_zYvFDxE0aR-l5_EvCBZw 共享拆分流：`BorrowedHalf<D>` 借用 `NetCore` 与已注册句柄，不分配、不改引用计数；`OwnedHalf<D>` 持有 `SockDropGuard<D>` 的一份 `Rc`，最后一个半部释放时关闭句柄。`SockDropGuard` 提供 `split_pair`、`reunite_pair` 与 `release`，`OwnedHalf::reunite` 在配对失败时原样交还两半。`ReuniteError<R, W>` 保留两侧半部，`Reunited<D>` 返回 `core` 与 `sock`。TCP 与 UDS 在此之上定义各自的读写半部。
+hP8Hu6BtqdHIbyQ7X6ty4w 选项与卸载转发：`BorrowedHalf`、`OwnedHalf`、`SockDropGuard` 都实现 `AsDriverSock` 与 `AsKtlsFd`，把 `ktls_supported`、`ktls_raw_fd`、`install_ktls` 转发到已注册句柄，上层 kTLS 卸载因此不必感知拆分布局。
+sk0LMsqKdbZrEs2-cTIvIg 低耦合与无线程同步：crate 除 `thiserror` 外只依赖 `hio_trait`、`hio_buf` 与 `hio_exec`，不依赖 `hio_sync`、`hio_dns` 或协议/空闲批量 watch crate。`NetBufPool` 用 `PhantomData<*mut ()>` 保持 `!Send + !Sync`，`NetCore<D>` 经由其中的 `Rc<NetBufPool<D>>` 继承同一约束；跨线程只移动 `Unbound<D>` 的所有权。池内状态由 `Rc`、`Cell` 与 `RefCell` 组织，没有原子指令与锁；上层 `hio_idle` 仅借由本层 `NetCore` 与 `OwnedSock` 拆解来批量停泊句柄。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+6LRX6I1zyT49U9ZTYnpc8w `src/lib.rs`：模块声明、crate 级文档、全局 lint 约束与 crate 根重导出。
+UmSvVeVsfdyDKGmJiPoeEA `src/error.rs`：`NetError` 的失败分支、`Result<T>` 别名与到 `std::io::Error` 的转换。
+Yt6j_2KOpZdiwcjU2iDgwQ `src/addr.rs`：`ToSockAddr`、`SingleAddrIter` 与全部地址来源实现。
+hdHABaJJaf78dzj4gzErEQ `src/pool.rs`：`NetBufPool`、`NetBufPoolCfg`、`DEFAULT_DRIVER_BUF_CAP` 与 `DEFAULT_DRIVER_BUF_LEN`。
+mae-BeFO8I2o1XUAZ9D6jA `src/sock.rs`：`SockOpt`、`Unbound<D>`、`OwnedSock<D>` 与 `NetCore<D>`。
+8PYskoMiZrkGeM81g_V8CA `src/split.rs`：`SockDropGuard<D>`、`BorrowedHalf<D>`、`OwnedHalf<D>`、`Reunited<D>`、`SplitMismatch<D>`、通用 `ReuniteError<R, W>`，以及 `forward_half!`、`split_io!` 两个宏；TCP 与 UDS 的借用/所有权半部与读写 trait 实现由它们复用。
+l7Fa4TIig8YVQhiGfNNBeQ `src/serve.rs`：`Acceptor`、`serve`、`serve_with`、`serve_concurrent` 与 `DEFAULT_BACKLOG`，TCP 与 UDS 监听器共用。串行循环只在接受失败时结束，处理器失败只影响自己那条连接；`serve_with` 把每次处理器失败交给回调。
+enRmjbNZ05Wz_mdnXDQa1A `examples/net_base.rs`：地址解析、惰性缓冲区池与未绑定套接字的完整演示。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+ClckIOsXrMPUxhTsbtyy6g 以下完整可运行示例对应 `examples/net_base.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+7LDa5DFdMHImsMZOwouHPQ //! 就地解析套接字地址，借用惰性创建的池缓冲区，并在单个核上接管线性未绑定套接字。
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+QQLaFmOrnLjTTh2WRvU_fQ net::{IpAddr, Ipv4Addr, Ipv6Addr},
+5cVohDtoGQLG_MtXZnXeaw use hio_buf::SizeClass;
+7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+5503vLx-rlzd9MCbdiBHVw use hio_net::{DEFAULT_DRIVER_BUF_CAP, DEFAULT_DRIVER_BUF_LEN, NetCore, SockOpt, ToSockAddr};
+sarQ5mnG_VnU9b96VIixIA use hio_trait::{Domain, DriverCfg, SockType};
+Egx1aC18XHZIIvbTExu3MQ /// 解析文本与值来源，不接触堆。
+9i_xuFHOdgajrvNt3Ss-rQ fn parse_demo() -> Result<(), Box<dyn Error>> {
+ROHVsow837TYFo6DGYYJdA // 文本字面量就地解析：不做 DNS 查询，也不产生中间字符串。IPv4 与 IPv6
+IDrVeTx17V0YFNV00tgdTg // 字面量共用同一入口。
+YzzppcpwtvqHR0D57wWJbg let v4 = "127.0.0.1:8080".first_sock_addr()?;
+mbPKBcBQVna8xtJD1GeJhA let v6 = "[::1]:443".first_sock_addr()?;
+jAGsusL2-MnQhDjcetHMQA assert_eq!(v4.to_string(), "127.0.0.1:8080");
+aK63AjzDHnYzoa97sKOHYQ assert_eq!(v6.to_string(), "[::1]:443");
+HMik7Pw1jumOxyaem__fEw // 地址值加端口已存在于内存中，元组来源只把它包装成 `SocketAddr`。
+MD9Zpbi1utbHO-L6BhfJeg let pair4 = (IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), 9000).first_sock_addr()?;
+42cySVtyOOj0xLt2reGrRw let pair6 = (IpAddr::V6(Ipv6Addr::LOCALHOST), 9001).first_sock_addr()?;
+iju4_6p39m366BoO07c-Qg assert_eq!(pair4.to_string(), "10.0.0.1:9000");
+d6WbDOq_cGSBK87Wp1wSGQ assert_eq!(pair6.to_string(), "[::1]:9001");
+TonW4aJQm1wtX92mH3Q-tw println!("v4={v4} v6={v6} pair4={pair4} pair6={pair6}");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+pUyhv_lXMYBkz8YRGqJ9Gw /// 首次使用时创建两个池，并接管一个未绑定套接字。
+qcNTXPVAdJweXfkQx8CmLg fn core_demo() -> Result<(), Box<dyn Error>> {
+GtuMYEwZeRQxH7LdtSnlTw let cfg = DriverCfg::new();
+4r5gGx542kTLUl_bu2cDiQ let (driver, _wake) = MockDriver::new(&cfg)?;
+tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
+UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
+mbuXnSzkFqk8FDvuyPvRJQ let core = NetCore::new(driver);
+QjiXF8brpqwmsuytNfDe7Q // `NetCore::new` 包装一个未初始化的池：两个后备池都还不存在，因此构造内核
+FuSXIOM8WWjzgDjlmsWvog // 不分配任何缓冲区存储。
+_K7kh7j1HqWPOmN9j8BhPA assert!(!core.pool().is_driver_init());
+xHoS4mvnUH7_KqbshHrwkA assert!(!core.pool().is_local_init());
+ZPI_SmL546nIxRXzVANHGg assert!(!core.pool().is_reclaim_registered());
+X8YQtnEAxq9eXRyCsEAdmw // 首次本地借用才创建 arena 池。由于此时处于已进入的内核上下文，池还会注册
+gBaH93uTR376lTUFu7wKZQ // 其 1 Hz 回收钩子。
+S9qzSguvb8qNfV_76qBS7g let block = core.pool().alloc_class(SizeClass::K1);
+fandfARQXstV9G87RKTlyg assert_eq!(block.class(), SizeClass::K1);
+Gs3SOI9fLp0ZVRJ3czkGtg assert_eq!(block.cap(), SizeClass::K1.block_size());
+GhIwUq64NO15pa-OBd4xJg assert_eq!(block.len(), 0);
+Ljopon-vcc_uWdKR6APLKQ assert!(core.pool().is_local_init());
+T893eBKkEsTt1-WWQ4BI7A assert!(core.pool().is_reclaim_registered());
+WJvCJmElx8tl-7hirAzuAA // `alloc` 选取能容纳请求大小的最小大小类。
+IpGh4SBrRG5MKBPJUREFcw let sized = core.pool().alloc(3000).expect("3000 fits a size class");
+8mN-mxFZZNlh78M7Z2nnyA assert_eq!(sized.class(), SizeClass::K4);
+I-cNsVtLaCssi6nkNzdjUQ assert_eq!(sized.cap(), SizeClass::K4.block_size());
+-XHZKBxJoqGcA-Zp1S3xvw // 驱动托管的接收池由后端在首次借用时创建，此后缓存；创建失败的结果不会被缓存。
+tUKMqgeFhS55IC-E6wFbDg let pool = core.pool().driver_pool(core.driver())?;
+QCVv624PKFSlAroAJwN7LA assert_eq!(pool.total_cap(), usize::from(DEFAULT_DRIVER_BUF_CAP));
+e9LLIeFC61ladHr2Q8nuMw assert_eq!(pool.buf_len(), DEFAULT_DRIVER_BUF_LEN as usize);
+n3lMYpXwHl2inbjdQ27qKA assert!(core.pool().is_driver_init());
+1B9gih2Juug7s_YB8FEOZA // 选项是可复制的构建器，包装契约的 `SockCfg`。
+7V-OoacdoLZHYq9tybXX9w let opt = SockOpt::new()
+jDHeNicMezQrP7e2EUFKXg .with_reuse_addr_port()
+oTMiOzh9XOhDSL-4SpMv4Q .with_nodelay(true)
+0eRkDMpkH-d7xTJ8m3YuRw .with_buf_size(64 * 1024, 32 * 1024);
+IgaZtXGhfw4aI2jEXrD56Q let unbound = core.open_unbound(Domain::V4, SockType::Stream, &opt)?;
+IiejfkT5QTn34MK3EyBIbQ assert_eq!(unbound.domain(), Domain::V4);
+6mHJcynWMOAozOB6qGcAew assert_eq!(unbound.sock_type(), SockType::Stream);
+0BjGsOBXOZBuUdpaP2h44Q // `Unbound` 是线性句柄：接管会消费它并注册到当前核，因此同一描述符无法被
+Px-CUdP5gDP4IoPSGj7iYw // 接管两次。
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+VCqeCK1OoIXC96StdIq1ug println!("adopted socket: {sock:?}");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+uIPqRNbV1Wn93SQrrQ5Iag parse_demo()?;
+qfe6RUVDkqtuR3G7x6CHTA core_demo()?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+BTc6jBWRQfWHLRPPja6MmA # 设计背景
+3El6WMbAblqunN2Vr7xrnw 标准库的 `ToSocketAddrs` 把文本交给域名解析，可能分配、可能阻塞，并且把数值解析与名字解析绑在同一条路径上。`hio_net` 只承担数值地址：文本就地交给 `SocketAddr::parse`，域名字符串留给上层的 `hio_dns`。`ToSockAddr` 用 trait 统一文本、`SocketAddr`、地址与端口元组以及数组等来源，协议代码无需区分调用方给的是哪一种；`SingleAddrIter` 让单个结果也能以迭代器形式返回，而不必装箱或分配 `Vec`。
+1oLPVa1MQxKek2PEVXUONQ 缓冲区池的选择取决于连接是否真的使用托管接收。只收发普通套接字的程序不需要驱动池，只做少量协议解析的程序也不需要大块 arena。两个 `OnceCell` 把创建时机推迟到第一次借用，`NetBufPool::new` 本身不产生堆分配，`NetCore::new` 只为共享句柄分配一个 `Rc`；`driver_pool` 的失败结果不写入槽位，避免一次瞬时错误让池永久不可用。驱动池由后端按固定块数分配，本地池按大小类映射 arena，两者用途不同，因此互不触发。
+IXuxBfiAkf5jYrm6LKJIFg arena 在流量突发时扩张，突发结束后空闲块仍占着映射页。每个核已有执行器的回收 tick，池只需注册为 `ReclaimHook`，不必自带计时器或后台线程；一秒的粒度足以回收空闲内存，又不会让回收本身成为负担。回收挂在执行器而不是池上：空闲判定有统一的时钟来源，池本身不必持有计时器，也不必假设自己处于某个运行中的循环里。
+sC3H_8mwgHkyljKip5DppQ 套接字描述符只能注册一次，`Unbound` 用消费式 `adopt` 把这条约束写进类型系统：句柄按值传递，接管后原值不再存在。池状态属于单核，`NetBufPool` 的 `!Send + !Sync` 把跨线程共享变成编译错误；跨核只移动 `Unbound`，它持有的原始句柄是 `Send`。这样无需原子计数或锁，正确性由所有权而不是同步原语保证。
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/p5y5oG68cpC_amSV9Tc-5Q
+WPhyqwAq1KgfJOvpAdt6yQ # hio_net
+fKPtBlTt8ETu3eyCExSQ4g The common foundation of the hio network stack. It places the parts shared across all transport backends at the same layer: in-place parsing of address literals, per-core lazily created buffer pools, socket option builders, and linear socket handles not yet adopted by any core.
+ynpf3oZ-0h9QZy3jDliqfQ The interfaces are designed around a single-core event loop. `NetCore<D>` holds a driver and a buffer pool; `Unbound<D>` represents a configured but unregistered socket; `ToSockAddr` parses numeric addresses only without performing DNS lookups.
+d8gfBxGisPd9E18Ve_O9Mw `std` is enabled by default and used solely for converting between `NetError` and `std::io::Error`; when disabled, the crate builds under `no_std + alloc`. The `ext` feature is forwarded by the upper-level facade to unlock extended socket options.
+hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Core Features
+ABhe7gOPfmEZJnwarh6P6g Zero-allocation address parsing: `to_sock_addr` and `first_sock_addr` on `ToSockAddr` parse text in place into `SocketAddr` without DNS resolution. `SingleAddrIter` stores its result in a stack-allocated `Option<SocketAddr>`; `size_hint`, `count`, and `ExactSizeIterator::len` are all derived from that single field. Implementations cover `str`, `String`, `SocketAddr`, `SocketAddrV4`, `SocketAddrV6`, `(IpAddr, u16)`, `(Ipv4Addr, u16)`, `(Ipv6Addr, u16)`, `([u8; 4], u16)`, `([u8; 16], u16)`, `(&str, u16)`, `(String, u16)`, `[SocketAddr; N]`, and `&T`. Malformed text returns `NetError::InvalidAddr`; an empty source returns `NetError::EmptyAddr`.
+WwZjQGgE7hABiSS_AqnJJA Lazy buffer pools: `NetBufPool<D>` uses two `OnceCell`s to hold the driver-managed pool and the local arena pool respectively. `NetBufPool::new` and `NetCore::new` only set up empty slots without allocating any buffers; `driver_pool` calls `NetDriver::buf_pool_new` on first use, does not cache failures, and retries on the next call; `local_pool` creates the pool via `BufPool::with_cfg` on first use. `alloc(size)` picks the smallest `SizeClass` that can hold `size`; `alloc_class(class)` fetches the specified size class directly.
+kziyw-E_g4f7-zmraVc3bQ 1 Hz reclaim hook: if the local pool is created while already inside a `hio_exec::CoreContext`, it wraps itself with `hio_exec::WeakReclaim` and registers as a `ReclaimHook`; the executor's per-second reclaim tick then invokes `on_reclaim` to release idle arena. The weak reference does not extend the pool's lifetime, and the hook becomes inert once the pool is dropped. `is_reclaim_registered` reports the registration result; a caller that creates the pool before entering the context may call the idempotent `register_reclaim` after entering to register retroactively—this call will not create a pool. `trim_idle_rss(now_ns)` manually triggers the same reclaim flow only when the pool already exists; a pool that was never created will not be created as a result. `NetBufPool` deregisters the hook on drop.
+5s31Nf2mY3gGEvKNneCTdg Linear socket handle: `Unbound<D>` wraps a `NetDriver::UnboundSock` and is moved by value across threads; `adopt` consumes the handle and calls `NetDriver::sock_adopt` on the target core, so the same descriptor cannot be registered twice. `OwnedSock<D>` is the owner of a registered handle; it stores the handle inside a `ManuallyDrop` and releases it synchronously on drop, while `close` and `into_parts` pass the handle by value to the driver's completion callback or to another wrapper. `SockOpt` is a `Copy` builder for `SockCfg`, offering `with_reuse_addr`, `with_reuse_port`, `with_reuse_addr_port`, `with_nodelay`, `with_snd_buf`, `with_rcv_buf`, `with_buf_size`, `with_v6_only`, and `with_dont_frag`, and exposes `as_cfg` / `into_cfg` to retrieve the underlying configuration; its bulk-setting methods reuse `SockCfg`'s implementation directly. `NetCore<D>` shares the driver and pool via two `Rc` values; `clone` only increments the reference count.
+W_zYvFDxE0aR-l5_EvCBZw Shared split stream: `BorrowedHalf<D>` borrows the `NetCore` and the registered handle—no allocation, no change to reference counts. `OwnedHalf<D>` holds one `Rc` of a `SockDropGuard<D>`; when the last half is released, the handle is closed. `SockDropGuard` provides `split_pair`, `reunite_pair`, and `release`; `OwnedHalf::reunite` returns both halves as-is when the pairing fails. `ReuniteError<R, W>` retains both halves, and `Reunited<D>` yields the `core` and the `sock`. TCP and UDS define their respective read/write halves on top of this.
+hP8Hu6BtqdHIbyQ7X6ty4w Option and offload forwarding: `BorrowedHalf`, `OwnedHalf`, and `SockDropGuard` all implement `AsDriverSock` and `AsKtlsFd`, forwarding `ktls_supported`, `ktls_raw_fd`, and `install_ktls` to the registered handle so that upper-layer kTLS offload need not be aware of the split layout.
+sk0LMsqKdbZrEs2-cTIvIg Low coupling, no thread synchronisation: apart from `thiserror`, the crate depends only on `hio_trait`, `hio_buf`, and `hio_exec`—it does not depend on `hio_sync`, `hio_dns`, or any protocol/idle batch-watch crate. `NetBufPool` uses `PhantomData<*mut ()>` to remain `!Send + !Sync`, and `NetCore<D>` inherits the same constraint through its internal `Rc<NetBufPool<D>>`; the only thing moved across threads is ownership of `Unbound<D>`. Internal pool state is organised with `Rc`, `Cell`, and `RefCell`—no atomics, no locks. The upper-level `hio_idle` parks handles in batches solely by decomposing through this layer's `NetCore` and `OwnedSock`.
+FUjSdWX5QRplGnSFU0CTbw # File layout
+6LRX6I1zyT49U9ZTYnpc8w `src/lib.rs`: module declarations, crate-level documentation, global lint constraints, and crate-root re-exports.
+UmSvVeVsfdyDKGmJiPoeEA `src/error.rs`: the failure variants of `NetError`, the `Result<T>` alias, and the conversion to `std::io::Error`.
+Yt6j_2KOpZdiwcjU2iDgwQ `src/addr.rs`: `ToSockAddr`, `SingleAddrIter`, and all address-source implementations.
+hdHABaJJaf78dzj4gzErEQ `src/pool.rs`: `NetBufPool`, `NetBufPoolCfg`, `DEFAULT_DRIVER_BUF_CAP`, and `DEFAULT_DRIVER_BUF_LEN`.
+mae-BeFO8I2o1XUAZ9D6jA `src/sock.rs`: `SockOpt`, `Unbound<D>`, `OwnedSock<D>`, and `NetCore<D>`.
+8PYskoMiZrkGeM81g_V8CA `src/split.rs`: `SockDropGuard<D>`, `BorrowedHalf<D>`, `OwnedHalf<D>`, `Reunited<D>`, `SplitMismatch<D>`, the generic `ReuniteError<R, W>`, and the two macros `forward_half!` and `split_io!`; the borrowed/owned halves and read/write trait implementations for TCP and UDS are reused from these.
+l7Fa4TIig8YVQhiGfNNBeQ `src/serve.rs`: `Acceptor`, `serve`, `serve_with`, `serve_concurrent`, and `DEFAULT_BACKLOG`, shared by TCP and UDS listeners. The serial loop terminates only when accepting fails; a handler failure affects only its own connection, and `serve_with` passes each handler failure to the callback.
+enRmjbNZ05Wz_mdnXDQa1A `examples/net_base.rs`: a complete walkthrough of address parsing, lazy buffer pools, and unbound sockets.
+BXoO_HU2cZBOVow1rNM8zA # Usage and interfaces
+ClckIOsXrMPUxhTsbtyy6g The following fully runnable example corresponds to `examples/net_base.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+7LDa5DFdMHImsMZOwouHPQ //! Resolves socket addresses in place, borrows lazily created pool buffers, and adopts linear unbound sockets on a single core.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+QQLaFmOrnLjTTh2WRvU_fQ net::{IpAddr, Ipv4Addr, Ipv6Addr},
+5cVohDtoGQLG_MtXZnXeaw use hio_buf::SizeClass;
+7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+5503vLx-rlzd9MCbdiBHVw use hio_net::{DEFAULT_DRIVER_BUF_CAP, DEFAULT_DRIVER_BUF_LEN, NetCore, SockOpt, ToSockAddr};
+sarQ5mnG_VnU9b96VIixIA use hio_trait::{Domain, DriverCfg, SockType};
+Egx1aC18XHZIIvbTExu3MQ /// Resolves text and value sources without touching the heap.
+9i_xuFHOdgajrvNt3Ss-rQ fn parse_demo() -> Result<(), Box<dyn Error>> {
+ROHVsow837TYFo6DGYYJdA // Text literals are parsed in place: no DNS queries are performed and no intermediate strings are created. IPv4 and IPv6
+IDrVeTx17V0YFNV00tgdTg // literals share the same entry point.
+YzzppcpwtvqHR0D57wWJbg let v4 = "127.0.0.1:8080".first_sock_addr()?;
+mbPKBcBQVna8xtJD1GeJhA let v6 = "[::1]:443".first_sock_addr()?;
+jAGsusL2-MnQhDjcetHMQA assert_eq!(v4.to_string(), "127.0.0.1:8080");
+aK63AjzDHnYzoa97sKOHYQ assert_eq!(v6.to_string(), "[::1]:443");
+HMik7Pw1jumOxyaem__fEw // The address value and port already exist in memory; the tuple source merely wraps them in a `SocketAddr`.
+MD9Zpbi1utbHO-L6BhfJeg let pair4 = (IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)), 9000).first_sock_addr()?;
+42cySVtyOOj0xLt2reGrRw let pair6 = (IpAddr::V6(Ipv6Addr::LOCALHOST), 9001).first_sock_addr()?;
+iju4_6p39m366BoO07c-Qg assert_eq!(pair4.to_string(), "10.0.0.1:9000");
+d6WbDOq_cGSBK87Wp1wSGQ assert_eq!(pair6.to_string(), "[::1]:9001");
+TonW4aJQm1wtX92mH3Q-tw println!("v4={v4} v6={v6} pair4={pair4} pair6={pair6}");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+pUyhv_lXMYBkz8YRGqJ9Gw /// Creates the two pools on first use and adopts an unbound socket.
+qcNTXPVAdJweXfkQx8CmLg fn core_demo() -> Result<(), Box<dyn Error>> {
+GtuMYEwZeRQxH7LdtSnlTw let cfg = DriverCfg::new();
+4r5gGx542kTLUl_bu2cDiQ let (driver, _wake) = MockDriver::new(&cfg)?;
+tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
+UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
+mbuXnSzkFqk8FDvuyPvRJQ let core = NetCore::new(driver);
+QjiXF8brpqwmsuytNfDe7Q // `NetCore::new` wraps an uninitialized pool: neither backing pool exists yet, so constructing the core
+FuSXIOM8WWjzgDjlmsWvog // does not allocate any buffer storage.
+_K7kh7j1HqWPOmN9j8BhPA assert!(!core.pool().is_driver_init());
+xHoS4mvnUH7_KqbshHrwkA assert!(!core.pool().is_local_init());
+ZPI_SmL546nIxRXzVANHGg assert!(!core.pool().is_reclaim_registered());
+X8YQtnEAxq9eXRyCsEAdmw // The arena pool is created only on the first local borrow. Because this occurs within an entered core context, the pool also registers
+gBaH93uTR376lTUFu7wKZQ // its 1 Hz reclamation hook.
+S9qzSguvb8qNfV_76qBS7g let block = core.pool().alloc_class(SizeClass::K1);
+fandfARQXstV9G87RKTlyg assert_eq!(block.class(), SizeClass::K1);
+Gs3SOI9fLp0ZVRJ3czkGtg assert_eq!(block.cap(), SizeClass::K1.block_size());
+GhIwUq64NO15pa-OBd4xJg assert_eq!(block.len(), 0);
+Ljopon-vcc_uWdKR6APLKQ assert!(core.pool().is_local_init());
+T893eBKkEsTt1-WWQ4BI7A assert!(core.pool().is_reclaim_registered());
+WJvCJmElx8tl-7hirAzuAA // `alloc` selects the smallest size class that can accommodate the requested size.
+IpGh4SBrRG5MKBPJUREFcw let sized = core.pool().alloc(3000).expect("3000 fits a size class");
+8mN-mxFZZNlh78M7Z2nnyA assert_eq!(sized.class(), SizeClass::K4);
+I-cNsVtLaCssi6nkNzdjUQ assert_eq!(sized.cap(), SizeClass::K4.block_size());
+-XHZKBxJoqGcA-Zp1S3xvw // The driver-managed receive pool is created by the backend on first borrow and cached thereafter; failed creation results are not cached.
+tUKMqgeFhS55IC-E6wFbDg let pool = core.pool().driver_pool(core.driver())?;
+QCVv624PKFSlAroAJwN7LA assert_eq!(pool.total_cap(), usize::from(DEFAULT_DRIVER_BUF_CAP));
+e9LLIeFC61ladHr2Q8nuMw assert_eq!(pool.buf_len(), DEFAULT_DRIVER_BUF_LEN as usize);
+n3lMYpXwHl2inbjdQ27qKA assert!(core.pool().is_driver_init());
+1B9gih2Juug7s_YB8FEOZA // The options type is a copyable builder wrapping `SockCfg`, the configuration contract.
+7V-OoacdoLZHYq9tybXX9w let opt = SockOpt::new()
+jDHeNicMezQrP7e2EUFKXg .with_reuse_addr_port()
+oTMiOzh9XOhDSL-4SpMv4Q .with_nodelay(true)
+0eRkDMpkH-d7xTJ8m3YuRw .with_buf_size(64 * 1024, 32 * 1024);
+IgaZtXGhfw4aI2jEXrD56Q let unbound = core.open_unbound(Domain::V4, SockType::Stream, &opt)?;
+IiejfkT5QTn34MK3EyBIbQ assert_eq!(unbound.domain(), Domain::V4);
+6mHJcynWMOAozOB6qGcAew assert_eq!(unbound.sock_type(), SockType::Stream);
+0BjGsOBXOZBuUdpaP2h44Q // `Unbound` is a linear handle: adopting it consumes the handle and registers it with the current core, so the same descriptor cannot be
+Px-CUdP5gDP4IoPSGj7iYw // adopted twice.
+_jfiAfUgGqW5-_es6N48rQ let sock = unbound.adopt(core.driver())?;
+VCqeCK1OoIXC96StdIq1ug println!("adopted socket: {sock:?}");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+uIPqRNbV1Wn93SQrrQ5Iag parse_demo()?;
+qfe6RUVDkqtuR3G7x6CHTA core_demo()?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+BTc6jBWRQfWHLRPPja6MmA # Design Rationale
+3El6WMbAblqunN2Vr7xrnw The standard library's `ToSocketAddrs` hands text to DNS resolution, which may allocate and may block, and it binds numeric parsing and name resolution to the same code path. `hio_net` handles only numeric addresses: text is passed in place to `SocketAddr::parse`, while domain-name strings are left to the higher-level `hio_dns`. `ToSockAddr` unifies text, `SocketAddr`, address-and-port tuples, arrays, and other sources behind a single trait, so protocol code need not care which form the caller supplied; `SingleAddrIter` lets a single result be returned as an iterator without boxing or allocating a `Vec`.
+1oLPVa1MQxKek2PEVXUONQ Whether a buffer pool is needed depends on whether a connection actually uses managed receiving. Programs that only send and receive over plain sockets need no driver pool; programs doing a little protocol parsing need no large arena either. The two `OnceCell`s defer creation to the first borrow: `NetBufPool::new` itself performs no heap allocation, and `NetCore::new` allocates only one `Rc` for the shared handle. A failed `driver_pool` result is not written into the slot, so a transient error cannot render the pool permanently unavailable. The driver pool is allocated by the backend as a fixed number of blocks; the local pool maps arenas by size class. Their purposes differ, so one never triggers the other.
+IXuxBfiAkf5jYrm6LKJIFg Arenas grow during traffic bursts but the idle blocks still hold their mapped pages after the burst ends. Each core already has the executor's reclaim tick, so the pool only needs to register as a `ReclaimHook` — no built-in timer or background thread required. A one-second granularity is enough to reclaim idle memory without reclaim becoming a burden in itself. Reclaim is attached to the executor rather than the pool: idle detection has a unified clock source, the pool does not need to hold a timer, and it does not need to assume it sits inside a running loop.
+sC3H_8mwgHkyljKip5DppQ A socket descriptor can only be registered once; `Unbound` encodes this constraint into the type system through its consuming `adopt`: the handle is passed by value and ceases to exist after adoption. Pool state belongs to a single core, so `NetBufPool`'s `!Send + !Sync` turns cross-thread sharing into a compile-time error; across cores only `Unbound` is moved, and the raw handle it carries is `Send`. No atomic counters or locks are needed — correctness is guaranteed by ownership rather than synchronization primitives.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

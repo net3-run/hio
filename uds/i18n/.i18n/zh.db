@@ -7552,3 +7552,179 @@ BTc6jBWRQfWHLRPPja6MmA # 設計背景
 0ddTBaDKChfmunp5tnATPw 本地流沒有網路位址，只有一條路徑。把位址統一口成 `Path` 之後，調用方不需要知道描述子類型、`sockaddr_un` 的編碼方式或平台常數；繫結、監聽、接受與連接全部落在 `UdsDriver` 上，crate 內因此沒有平台條件編譯。
 Ocw9WCG4Rq-y-pvarkOy1w 陳舊路徑的語義交給驅動，是因為只有驅動知道本平台的繫結失敗原因。macOS 與 Linux 可以先用一次探測連接區分「無人在聽」與「檔案仍在用」，Windows 的 `AF_UNIX` 規則又不同；`hio_uds` 若自行 `remove_file`，就可能刪掉正在監聽的路徑或無關檔案。
 5jl_4ZEiHVCCfeFBWdxl8g 關閉是線性的。顯式 `close().await` 等待驅動完成並回傳錯誤；解構經 `sock_drop` 在呼叫執行緒零配置同步釋放控制代碼，不依賴執行器，兩條路徑都不會洩漏描述子。拆分只發生在單核心內：借用半部只是兩個共享參照；所有權半部用 `Rc` 共享一個守衛，最後一個半部解構時同步釋放。讀、寫方向各自獨立，但就緒層每個方向只保留一個等待者，兩個任務不能同時等待同一方向。
+$7U5jFpDS4-JhM2IMKw3e8A
+5kXzEf9ji6Bj0PUnAzUgBQ # hio_uds
+pb_ZUE22YSS_BxEm-KzJ_A hio 的 Unix 域套接字层。它在 [hio_trait](https://docs.rs/hio_trait) 的 `UdsDriver` 路径接口之上提供已连接流、监听器与读写半部，把本地 IPC、SSH Agent 这类同一台机器内的通信收进单核事件循环。
+EmjAbKYUd2tbUe-Lvho7kg 接口只认 `Path`，不暴露描述符类型、地址结构或平台常量；底层能力全部委托给驱动，crate 内没有一行平台条件编译，也不依赖 TCP、UDP、DNS、文件或同步包。
+oizQgURg2znKK5En33vQWA 句柄按所有权管理：`connect`、`accept` 与 `accept_unbound` 交出已注册或尚未注册的句柄，`close().await` 等待驱动完成关闭并返回错误，析构则经 `sock_drop` 在调用线程零分配同步释放。拆分出的两个半部共享同一个守卫，最后一个半部析构时才关闭连接，因此不需要原子计数或锁。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+A-BLQ__YNKlFaY9o9rO0ow 网络性能评测见 [hio_net](https://atomgit.com/net3/hio/blob/main/net/i18n/zh/README.md)。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+Kn_J7InqNsRHVFTiyXz4Lw 路径绑定与陈旧路径：`UnixListener::bind` 与 `bind_with_backlog` 只把路径交给 `UdsDriver::uds_bind`。陈旧条目是否可回收由驱动判断，本包从不盲目删除文件，因此不会覆盖正在监听的套接字或无关文件。
+FQ8_Pr1BsdTPwbIqaExu3A 两种接受循环：`accept_unbound` 返回尚未注册的句柄，调用方可在本核接管，也可先交给放置策略；`accept` 在本核接管；`serve`、`serve_with` 与 `serve_concurrent` 由 `hio_net::Acceptor` 的默认方法提供——串行处理时处理器失败只关闭自己那条连接，并发处理时为每条连接派生一个本核任务，慢处理器不会拖住接受循环。
+p6Dnz35AQM6BTKwl8CWgcQ 借用与所有权拆分：`split` 借出 `ReadHalf` 与 `WriteHalf`，不分配、不增加引用计数；`into_split` 交出两个各自持有共享守卫的所有权半部，读与写可以同时在两个任务中进行，句柄在最后一个半部析构时关闭。两对半部复用 [hio_net](https://docs.rs/hio_net) 的 `BorrowedHalf<D>` 与 `OwnedHalf<D>`，`OwnedReadHalf::reunite` 把同一流的两个半部合回 `UnixStream`，跨流配对返回带两个半部的 `ReuniteError`。
+hurxLYyuH9FJDNjJtw_8cw 可选句柄传递：驱动实现 `UdsHandlePassDriver` 时，`send_with_handle` 与 `recv_with_handle` 在一次消息中原子地收发原生描述符，用于把已打开的文件或套接字交给同机进程。`UdsDriver::RawHandle` 决定具体句柄类型，本包不解释其内容。
+PATJqIbiZ8yp0wWMz0im9Q 特性 `pass` 当前不改动本 crate 的编译结果；`hio` facade 用它决定是否重导出 `UdsHandlePassDriver`。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+0JcoaVkFI86iwNBqJIrcSA `src/lib.rs`：模块声明与 crate 根重导出。
+RyJBvbBdpM72HP008X2OGw `src/stream.rs`：`UnixStream`、连接与接管、关闭、句柄传递，以及析构时同步释放句柄。
+Bt762YokXUjPsRag-PcxqQ `src/listener.rs`：`UnixListener` 与两种接受循环；`DEFAULT_BACKLOG` 与共享接受循环来自 `hio_net`。
+i2hMmJyEzrfRSiis0qE0aQ `src/split.rs`：`ReadHalf`、`WriteHalf`、`OwnedReadHalf`、`OwnedWriteHalf`；共享守卫、`ReuniteError` 与半部基础类型来自 [hio_net](https://docs.rs/hio_net)。
+B03F_BdeHtN7ZK1pwgPSkA `examples/uds_agent.rs`：长度前缀帧的模拟 SSH Agent 请求响应演示。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+rCWAT_RZTBw46GWbgTDYVQ 以下完整可运行示例对应 `examples/uds_agent.rs`，在确定性内存后端上运行，各平台表现一致：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+uDkdFTMpoVEpvM7_XdYQrg //! 在 Unix 域套接字上模拟 SSH agent 的请求与响应。
+OCQ8ic1uf_qg3kmkgEaFmw //! 流程运行在确定性的内存后端上，因此在所有平台上行为一致。每条消息以一个 `u32` 大端长度开头，
+98BWMn8spcYNMsOZfDQ_bQ //! 后跟相应数量的载荷字节，这是真实 agent 使用的帧格式。
+lj36oeYpws17qGIXefZt1g use std::{error::Error, io, path::Path, rc::Rc};
+aXgWWuWyLAtEqFfmYChMcg use hio_buf::{ReadRentExt, WriteRentExt};
+4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+-UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
+npOgcrar2RBJKJk3F-8_zQ use hio_trait::{AsyncReadRent, AsyncWriteRent, DriverCfg};
+NXs4BlsBQrMoLarzDYFO8Q use hio_uds::{UnixListener, UnixStream};
+Aotiq-vk6rbJJm2kxlX6tw /// 大端帧前缀的长度。
+s9TYPkxkfhXuu5L45tFyjg const HEAD_LEN: usize = 4;
+DdfVoK16bgR9QnC1LymVcA /// 一次模拟 `SSH_AGENTC_SIGN_REQUEST` 的载荷。
+jmtrKEgu5T9waa8tzzhYCg const REQUEST: &[u8] = b"sign this payload";
+imQUucJavckB0vvHf7Rldg /// 模拟 agent 套接字的本地路径。
+-ieNyDBOCY1A1KT_-HQpeg const AGENT_PATH: &str = "/tmp/hio_uds_agent_demo.sock";
+oz-6_CMRQvZiUk-NHkFulQ /// 写入一个带长度前缀的帧。
+pQyDlUI_hmDFvm4tmrs6eA async fn write_frame<S: AsyncWriteRent>(sink: &mut S, payload: &[u8]) -> io::Result<()> {
+TpFD_5xMRY2UR_BzxiXtSQ let len = u32::try_from(payload.len()).expect("frame length fits u32");
+Gce1KAZDvaNZ8b9EdfUKQA let mut framed = Vec::with_capacity(HEAD_LEN + payload.len());
+k7xks9cX0GpvrqGFJS4KZQ framed.extend_from_slice(&len.to_be_bytes());
+aQ7qStzxXkAnyN6bSVWM_g framed.extend_from_slice(payload);
+AHX_1MbQdI-vmayCOkNvUA let (res, _buf) = sink.write_all(framed).await;
+1PX7UyslcQ6MotR--PzSIw res
+UiRvJkW4axbYLLEVy6JrHA /// 读取一个带长度前缀的帧。
+S9lByJccvXJR91ipHWbtLQ async fn read_frame<S: AsyncReadRent>(src: &mut S) -> io::Result<Vec<u8>> {
+kfRno5TYWmXGxVBjIhx2gw let (res, head) = src.read_exact(vec![0u8; HEAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+Am2qUMzv3EasLCY9_FpAOg let len = usize::try_from(u32::from_be_bytes([head[0], head[1], head[2], head[3]]))
+gRprnHbcrvLDhCfClePiRg .expect("frame length fits usize");
+1lXL3FBpeqDLiGJdOb6Zew let (res, body) = src.read_exact(vec![0u8; len]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+NG3unrVH8nq6z2Zc5dWZ8w Ok(body)
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+qDEYQq20pWtFF3bYVCPSEg // 路径只绑定一次；由驱动决定是否回收陈旧条目，因此存活的 agent 不会被替换。
+7p7nTR015vgVlnxC5Z2OZQ let listener = UnixListener::bind(core.clone(), Path::new(AGENT_PATH))?;
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+7Aib5MqX8GfEZJHZ2Ix1ug // agent 接受一个连接，回应请求后关闭。
+OMfCGostEQZGzaEwjVav0w let agent_task = spawn_local(async move {
+RsQnHoyNbX5cUFXu1qvjlw let mut agent = listener.accept().await?;
+h6N8s9ZiIb2agkanU1FtPQ let request = read_frame(&mut agent).await?;
+o71hZBoctveVAicdY2uSFQ let mut response = vec![0x0e];
+e5BAyYZIK6c4L91A2OBPpA response.extend_from_slice(&[0x42; 256]);
+0X1YCREITqmMwSI6n_dKrg write_frame(&mut agent, &response).await?;
+msELEb47C6TUcpFOeDutgg Ok::<_, io::Error>(request)
+TlvP-wRDwUoqGsgciC0cqw // 客户端连接并拆分，因此一个方向写入，另一个方向通过共享半部读取回复。
+_DonjuyHZV_ebVQuvQhM2w let client = UnixStream::connect(core, Path::new(AGENT_PATH)).await?;
+4-O2ccDf_6c0awTCjWOztA let (rd, wr) = client.into_split();
+zDYTOITZ8ldmVpS38IjkAw let mut out = &wr;
+_f0S9n6vjIhCOnYwbsp9pg write_frame(&mut out, REQUEST).await?;
+qaYEkQUsrjcmsAEAk6jwtw let mut src = &rd;
+PCQqOaZfPcHrwY6VJJP21g let response = read_frame(&mut src).await?;
+FE5xpTDoNXvolPqaEIJlNw let request = agent_task.await??;
+diYRZGdhvcTAR-cJ1YYzzg assert_eq!(request, REQUEST);
+abJuhOhiBzqnFh9WZEWYig assert_eq!(response.len(), 257);
+S_wIGno9svxBY5PaAAW8gw println!("agent answered {} bytes", response.len());
+i5kPeqgE1PaTpv0BXylrzA Ok::<(), io::Error>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+BTc6jBWRQfWHLRPPja6MmA # 设计背景
+0ddTBaDKChfmunp5tnATPw 本地流没有网络地址，只有一条路径。把地址统一成 `Path` 之后，调用方不需要知道描述符类型、`sockaddr_un` 的编码方式或平台常量；绑定、监听、接受与连接全部落在 `UdsDriver` 上，crate 内因此没有平台条件编译。
+AaV8aPdnxavl7sk9zFSz-Q 陈旧路径的语义交给驱动，是因为只有驱动知道本平台的绑定失败原因。macOS 与 Linux 可以先用一次探测连接区分「无人在听」与「文件仍在用」，Windows 的 `AF_UNIX` 规则又不同；`hio_uds` 若自行 `remove_file`，就可能删掉正在监听的路径或无关文件。
+5jl_4ZEiHVCCfeFBWdxl8g 关闭是线性的。显式 `close().await` 等待驱动完成并返回错误；析构经 `sock_drop` 在调用线程零分配同步释放句柄，不依赖执行器，两条路径都不会泄漏描述符。拆分只发生在单核内：借用半部只是两个共享引用；所有权半部用 `Rc` 共享一个守卫，最后一个半部析构时同步释放。读、写方向各自独立，但就绪层每个方向只保留一个等待者，两个任务不能同时等待同一方向。
+@README.md/en/7U5jFpDS4-JhM2IMKw3e8A
+5kXzEf9ji6Bj0PUnAzUgBQ # hio_uds
+pb_ZUE22YSS_BxEm-KzJ_A The Unix domain socket layer for hio. It provides connected streams, listeners, and read/write halves on top of the `UdsDriver` path interface in [hio_trait](https://docs.rs/hio_trait), folding same-machine communication such as local IPC and SSH Agent into a single-core event loop.
+EmjAbKYUd2tbUe-Lvho7kg The interface accepts only `Path`, exposing no descriptor types, address structures, or platform constants; all low-level capabilities are delegated to the driver. The crate contains no platform-conditional compilation and has no dependency on TCP, UDP, DNS, file, or sync packages.
+oizQgURg2znKK5En33vQWA Handles are managed by ownership: `connect`, `accept`, and `accept_unbound` hand out registered or not-yet-registered handles; `close().await` waits for the driver to complete the close and returns the error; the destructor releases synchronously on the calling thread via `sock_drop` with zero allocation. The two split halves share the same guard, and the connection is closed only when the last half is dropped, so no atomic counter or lock is required.
+hSPAURM6WzjoR7hZLeSyMA # Performance Benchmark
+A-BLQ__YNKlFaY9o9rO0ow For network performance benchmarks, see [hio_net](https://atomgit.com/net3/hio/blob/main/net/i18n/zh/README.md).
+_80e2-l1a72VuFQgP6SQvA # Core Features
+Kn_J7InqNsRHVFTiyXz4Lw Path binding and stale paths: `UnixListener::bind` and `bind_with_backlog` simply hand the path to `UdsDriver::uds_bind`. Whether a stale entry can be reclaimed is decided by the driver; this crate never blindly removes files, so it will not clobber a listening socket or an unrelated file.
+FQ8_Pr1BsdTPwbIqaExu3A Two accept loops: `accept_unbound` returns a handle that has not yet been registered; the caller can take it over on the current core or first hand it to the placement policy; `accept` takes it over on the current core; `serve`, `serve_with`, and `serve_concurrent` are provided by the default methods of `hio_net::Acceptor`—in serial processing, if a handler fails, only its own connection is closed; in concurrent processing, a core-local task is spawned for each connection, so a slow handler will not hold up the accept loop.
+p6Dnz35AQM6BTKwl8CWgcQ Borrowing and ownership splitting: `split` borrows out `ReadHalf` and `WriteHalf` without allocation or reference-count increment; `into_split` yields ownership of two halves, each carrying its own shared guard, so that read and write can proceed concurrently on two tasks. The underlying handle is closed when the last half is dropped. Both pairs of halves reuse `BorrowedHalf<D>` and `OwnedHalf<D>` from [hio_net](https://docs.rs/hio_net); `OwnedReadHalf::reunite` merges two halves of the same stream back into a `UnixStream`, while cross-stream pairing returns a `ReuniteError` carrying both halves.
+hurxLYyuH9FJDNjJtw_8cw Optional handle passing: when the driver implements `UdsHandlePassDriver`, `send_with_handle` and `recv_with_handle` atomically send and receive a native descriptor in a single message, used to hand off an already-open file or socket to a process on the same host. `UdsDriver::RawHandle` determines the concrete handle type; this crate does not interpret its contents.
+PATJqIbiZ8yp0wWMz0im9Q The `pass` feature currently does not change the compilation output of this crate; the `hio` facade uses it to decide whether to re-export `UdsHandlePassDriver`.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+0JcoaVkFI86iwNBqJIrcSA `src/lib.rs`: module declarations and crate-root re-exports.
+RyJBvbBdpM72HP008X2OGw `src/stream.rs`: `UnixStream`, connect and takeover, close, handle passing, and synchronous handle release on drop.
+Bt762YokXUjPsRag-PcxqQ `src/listener.rs`: `UnixListener` and the two accept loops; `DEFAULT_BACKLOG` and the shared accept loop come from `hio_net`.
+i2hMmJyEzrfRSiis0qE0aQ `src/split.rs`: `ReadHalf`, `WriteHalf`, `OwnedReadHalf`, `OwnedWriteHalf`; the shared guard, `ReuniteError`, and half base types come from [hio_net](https://docs.rs/hio_net).
+B03F_BdeHtN7ZK1pwgPSkA `examples/uds_agent.rs`: a mock SSH Agent request/response demo using length-prefixed frames.
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interface
+rCWAT_RZTBw46GWbgTDYVQ The following complete, runnable example corresponds to `examples/uds_agent.rs`; it runs on a deterministic in-memory backend and behaves identically across platforms:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+uDkdFTMpoVEpvM7_XdYQrg //! Simulate SSH agent requests and responses over a Unix domain socket.
+OCQ8ic1uf_qg3kmkgEaFmw //! The flow runs on a deterministic in-memory backend, so it behaves consistently on all platforms. Each message starts with a `u32` big-endian length,
+98BWMn8spcYNMsOZfDQ_bQ //! followed by the corresponding number of payload bytes, which is the frame format used by the real agent.
+lj36oeYpws17qGIXefZt1g use std::{error::Error, io, path::Path, rc::Rc};
+aXgWWuWyLAtEqFfmYChMcg use hio_buf::{ReadRentExt, WriteRentExt};
+4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+-UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
+npOgcrar2RBJKJk3F-8_zQ use hio_trait::{AsyncReadRent, AsyncWriteRent, DriverCfg};
+NXs4BlsBQrMoLarzDYFO8Q use hio_uds::{UnixListener, UnixStream};
+Aotiq-vk6rbJJm2kxlX6tw /// The length of the big-endian frame prefix.
+s9TYPkxkfhXuu5L45tFyjg const HEAD_LEN: usize = 4;
+DdfVoK16bgR9QnC1LymVcA /// A payload for simulating one `SSH_AGENTC_SIGN_REQUEST`.
+jmtrKEgu5T9waa8tzzhYCg const REQUEST: &[u8] = b"sign this payload";
+imQUucJavckB0vvHf7Rldg /// The local path of the simulated agent socket.
+-ieNyDBOCY1A1KT_-HQpeg const AGENT_PATH: &str = "/tmp/hio_uds_agent_demo.sock";
+oz-6_CMRQvZiUk-NHkFulQ /// Writes a length-prefixed frame.
+pQyDlUI_hmDFvm4tmrs6eA async fn write_frame<S: AsyncWriteRent>(sink: &mut S, payload: &[u8]) -> io::Result<()> {
+TpFD_5xMRY2UR_BzxiXtSQ let len = u32::try_from(payload.len()).expect("frame length fits u32");
+Gce1KAZDvaNZ8b9EdfUKQA let mut framed = Vec::with_capacity(HEAD_LEN + payload.len());
+k7xks9cX0GpvrqGFJS4KZQ framed.extend_from_slice(&len.to_be_bytes());
+aQ7qStzxXkAnyN6bSVWM_g framed.extend_from_slice(payload);
+AHX_1MbQdI-vmayCOkNvUA let (res, _buf) = sink.write_all(framed).await;
+1PX7UyslcQ6MotR--PzSIw res
+UiRvJkW4axbYLLEVy6JrHA /// Reads a length-prefixed frame.
+S9lByJccvXJR91ipHWbtLQ async fn read_frame<S: AsyncReadRent>(src: &mut S) -> io::Result<Vec<u8>> {
+kfRno5TYWmXGxVBjIhx2gw let (res, head) = src.read_exact(vec![0u8; HEAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+Am2qUMzv3EasLCY9_FpAOg let len = usize::try_from(u32::from_be_bytes([head[0], head[1], head[2], head[3]]))
+gRprnHbcrvLDhCfClePiRg .expect("frame length fits usize");
+1lXL3FBpeqDLiGJdOb6Zew let (res, body) = src.read_exact(vec![0u8; len]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+NG3unrVH8nq6z2Zc5dWZ8w Ok(body)
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+qDEYQq20pWtFF3bYVCPSEg // The path is bound only once; the driver decides whether to reclaim stale entries, so a live agent will not be replaced.
+7p7nTR015vgVlnxC5Z2OZQ let listener = UnixListener::bind(core.clone(), Path::new(AGENT_PATH))?;
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+7Aib5MqX8GfEZJHZ2Ix1ug // The agent accepts a connection, responds to the request, and then closes.
+OMfCGostEQZGzaEwjVav0w let agent_task = spawn_local(async move {
+RsQnHoyNbX5cUFXu1qvjlw let mut agent = listener.accept().await?;
+h6N8s9ZiIb2agkanU1FtPQ let request = read_frame(&mut agent).await?;
+o71hZBoctveVAicdY2uSFQ let mut response = vec![0x0e];
+e5BAyYZIK6c4L91A2OBPpA response.extend_from_slice(&[0x42; 256]);
+0X1YCREITqmMwSI6n_dKrg write_frame(&mut agent, &response).await?;
+msELEb47C6TUcpFOeDutgg Ok::<_, io::Error>(request)
+TlvP-wRDwUoqGsgciC0cqw // The client connects and splits the stream, so one direction writes and the other reads the reply through the shared half.
+_DonjuyHZV_ebVQuvQhM2w let client = UnixStream::connect(core, Path::new(AGENT_PATH)).await?;
+4-O2ccDf_6c0awTCjWOztA let (rd, wr) = client.into_split();
+zDYTOITZ8ldmVpS38IjkAw let mut out = &wr;
+_f0S9n6vjIhCOnYwbsp9pg write_frame(&mut out, REQUEST).await?;
+qaYEkQUsrjcmsAEAk6jwtw let mut src = &rd;
+PCQqOaZfPcHrwY6VJJP21g let response = read_frame(&mut src).await?;
+FE5xpTDoNXvolPqaEIJlNw let request = agent_task.await??;
+diYRZGdhvcTAR-cJ1YYzzg assert_eq!(request, REQUEST);
+abJuhOhiBzqnFh9WZEWYig assert_eq!(response.len(), 257);
+S_wIGno9svxBY5PaAAW8gw println!("agent answered {} bytes", response.len());
+i5kPeqgE1PaTpv0BXylrzA Ok::<(), io::Error>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+BTc6jBWRQfWHLRPPja6MmA # Design Background
+0ddTBaDKChfmunp5tnATPw A local stream has no network address—only a path. Once the address is unified as `Path`, callers need not know about descriptor types, `sockaddr_un` encoding, or platform constants; binding, listening, accepting, and connecting all fall to `UdsDriver`, so the crate contains no platform-conditional compilation.
+AaV8aPdnxavl7sk9zFSz-Q Stale-path semantics are left to the driver because only the driver knows why binding fails on a given platform. macOS and Linux can distinguish "no one is listening" from "the file is still in use" with a probe connection, while Windows `AF_UNIX` rules differ; if `hio_uds` called `remove_file` on its own, it could delete a path that is currently listening or an unrelated file.
+5jl_4ZEiHVCCfeFBWdxl8g Close is linear. Explicit `close().await` waits for the driver to finish and returns the error; the destructor releases the handle synchronously on the calling thread via `sock_drop` with zero allocation, without relying on the executor—neither path leaks a descriptor. Splitting occurs only within a single core: borrow halves are just two shared references; ownership halves share a guard via `Rc`, released synchronously when the last half is dropped. Read and write directions are independent, but the readiness layer keeps only one waiter per direction, so two tasks cannot wait on the same direction simultaneously.

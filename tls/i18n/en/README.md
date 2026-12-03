@@ -4,7 +4,7 @@ hio's TLS layer. It directly drives the bufferless state machine of [rustls](htt
 
 Ciphertext is read into a buffer-pool block and handed to rustls in place; the decrypted plaintext is written straight into the caller's buffer. Once a block is exhausted it is returned to the pool immediately. Idle keep-alive connections occupy no buffer blocks; the userspace state machine is about 1.2 KB.
 
-With the `ktls` feature enabled on Linux, once the handshake completes the send and receive keys are handed off to the kernel: record protection moves into the socket, userspace TLS memory drops to 0, and zero-copy senders such as `send_file` can operate directly on the encrypted connection.
+The feature is disabled by default. Once `ktls` is enabled on Linux, send/receive keys are handed off to the kernel as soon as the handshake completes: record protection moves into the socket, user-space TLS memory drops to 0, and zero-copy senders such as `send_file` can operate directly on the encrypted connection. `ktls_compiled()` reports at compile time whether the current build has this capability, without probing the kernel.
 
 ## Performance Evaluation
 
@@ -16,10 +16,10 @@ ${ ./bench.md }
 - Zero footprint when idle: the ciphertext window (`rx_buf`) and the pending plaintext (`PlainBuf`) are two independent on-demand blocks. Each is returned to `BufPool` immediately upon draining or going idle, bringing `live_block_cnt` back to 0. The ciphertext window grows on demand from a 4 KB base.
 - Record-level streaming read/write: a single read processes one record; large-buffer writes are automatically split into multiple records and batched in a single call to send at most 64 KB (written via `writev`); residual plaintext from small buffers is buffered until the next read.
 - Clean half-close: the userspace `shutdown` path sends `close_notify` before closing the underlying write direction; after the peer closes, reads return 0, and truncation reports `UnexpectedEof`.
-- Kernel offload: under the `ktls` feature the kernel `tls` module is auto-detected. Once the handshake is complete and no residual data remains, processing switches to the kernel; if the kernel does not support it, the connection stays in userspace seamlessly.
-- Pass-through driver: `TlsStream` forwards `AsDriverSock`, so `hio_fs::send_file` can write directly onto a TLS stream.
+- Kernel offload: under the `ktls` feature, the transport's `AsKtlsFd` reports `ktls_supported()` and the raw descriptor; once the handshake completes and there is no residual data, keys are passed to the driver's `install_ktls`, which installs kTLS. If the transport or kernel does not support it, the connection seamlessly remains in user space. This crate does not directly depend on `hio_linux_sys`.
+- Passthrough and zero coupling: `TlsStream` forwards `AsDriverSock`, so `hio_fs::send_file` can write directly onto a TLS stream; this crate does not directly couple with the idle batch-listen feature — callers can reclaim the underlying `TcpStream` and `TlsState` via `into_parts` / `from_parts` when idle and hand them over to `hio_idle::IdleTcpSet` for management.
 - ALPN negotiation: `alpn_protocol` returns the application protocol selected during the handshake; `h2` and `http/1.1` are stored as a one-byte flag that remains readable after kernel offload.
-- Full-duplex split: `into_split_with` splits the connection into read and write halves via a caller-supplied closure. Both halves share the same TLS state; each direction holds a single-core gate so that reads and writes can advance concurrently.
+- Full-duplex split: `into_split_with` splits the connection into `TlsReadHalf` and `TlsWriteHalf` based on a caller-provided closure; both deref to `TlsSplit<R, W>`, sharing the same TLS state with one spinlock per direction so that reads and writes can proceed concurrently. `TlsSplit` provides `is_ktls_offloaded`, `user_tls_size`, and `alpn_protocol`.
 
 ## Semantics After Kernel Offload
 
@@ -31,14 +31,16 @@ Once record protection is delegated to the kernel, userspace no longer parses an
 
 ## File layout
 
-- `src/stream/`: `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsReadHalf`, `TlsWriteHalf`, `TlsIo`, `SecretExtract`, and `KtlsState`. Split by responsibility into `connector.rs` (client and server entry points), `state.rs` (state machine and record window), `record/` (record encryption/decryption: `mod.rs` dispatch, `decrypt.rs` decryption, `encrypt.rs` encryption), `drive.rs` (transport driver), `rw.rs` (read/write transport), `handshake.rs` (handshake, flush, and close), `split.rs` (read/write halves), and `ktls.rs` (kernel offload).
-- `src/ktls.rs`: pure-Rust conversion from traffic keys to `KtlsKey`, and Linux kernel `tls` upper-layer protocol detection.
+- `src/stream/`: `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsReadHalf`, `TlsWriteHalf`, `TlsIo`, `SecretExtract`, and `KtlsState`. Organized by responsibility into `connector.rs` (client and server entry points), `state.rs` (state machine and record windows), `record/` (record encryption/decryption: `mod.rs` dispatch, `decrypt.rs` decryption, `encrypt.rs` encryption), `drive.rs` (transport driver), `rw.rs` (read/write transport), `handshake.rs` (handshake, flush, and close), `split.rs` (`TlsSplit` and read/write halves), `ktls.rs` (kernel offload).
+- `src/ktls.rs`: pure-Rust conversion of traffic keys to `KtlsKey`; offload detection and socket installation belong to the `AsKtlsFd` transport contract, and this crate does not name any platform-specific crate.
 - `src/error.rs`: `TlsError` and its mapping to `io::Error`.
 - `examples/tls_echo.rs`: a complete demo of handshake, echo, and close.
 
 ## Usage and interfaces
 
 The client uses `TlsConnector::connect`, and the server uses `TlsAcceptor::accept`. Both accept any stream implementing `TlsIo`, can be cloned, and can share the same `BufPool` reclaimed at 1 Hz via `with_pool`.
+
+`TlsIo` is equivalent to `AsyncReadRent + AsyncWriteRent` in a standard build; on Linux with `ktls` enabled it additionally requires `AsKtlsFd`. `TlsStream::get_ref` borrows the underlying transport.
 
 To enable kernel offload, first turn on key extraction, then enable the `ktls` feature in your Linux build:
 
@@ -60,7 +62,9 @@ cfg.enable_secret_extraction();
 - `Offloaded`: the kernel takes over record protection, and the userspace state machine has been released;
 - `Failed`: the key handoff has already taken away the userspace state machine but installation failed, and the connection reports errors as `ConnectionAborted` from then on.
 
-`hio_trait::Cap::ktls` describes "availability at compile time and probe time", while `KtlsState` describes "how far this stream has actually progressed"; do not conflate the two.
+`hio_trait::Cap::ktls` describes "available at compile time and detection time", while `KtlsState` describes "how far this particular stream has actually progressed" — do not conflate the two. `USER_TLS_SIZE` is the byte cap for a user-space connection state machine, and `user_tls_size` returns the stream's current usage, which becomes 0 after offload.
+
+`ktls_version`, `ktls_cipher`, `ktls_key_of_secret`, and `ktls_key_of_raw` expose the rustls version, cipher suite, and the conversion from traffic keys to their kTLS representation; they are used only when constructing the driver-side installation parameters.
 
 After setting `alpn_protocols` in the rustls configuration, the negotiated result can be queried once the handshake completes:
 

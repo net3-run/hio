@@ -65262,3 +65262,353 @@ QhkNbWI5h79c5IqB63tznw | monoio | 2 | 2.9 |
 66O7AM0LD43ree8B97V5dQ | smol | 3 | 2.7 |
 BN_o5WJP39EyTMJOnl5H_A | compio | 5 | 2.4 |
 5GLvxNU3BNYm7UD4al2bqA Greater than 1 indicates hio is faster.
+$WMM3u5mMHrCUjUbTOIl1_w
+4EkU7xf-xEnHCnScBFjf1g # hio_exec
+eRl_D9msH_27SuIMn-UrYQ hio 的单核调度内核。一个操作系统线程独占一个执行核心，任务、就绪队列、时间轮和阻塞池都归该线程所有，调度热路径不加锁，也不发原子指令。
+yF_ZSDyQdV7vf9gAOs8UBA 它向上层提供三件事：创建并唤醒任务、按截止时间唤醒任务、把阻塞调用交给核外线程。完成事件由调用方的驱动送入，因此同一内核既能跑在真实平台驱动上，也能跑在纯内存的确定性测试后端上。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+fC8-Bgx5MCBqsFPdFLTgiQ 偏置引用计数：56 字节任务头在属主线程使用普通计数，只有跨核克隆的唤醒器才走远端计数，本地唤醒、克隆与释放都是普通读写。
+TXLP2cKFUs24E_Gtra9t9A 分页任务槽：128 至 2048 字节五档尺寸类按 16 字节对齐从 16 KiB 页切块，每核缓存空闲块，派生与完成的热路径不发原子指令，地址在任务存活期间不变；整页块全部归还时页面直接交还全局分配器，连续一个 1 Hz 节拍未被使用的尺寸类也把缓存块刷回页，空闲核心因此不会长期握住内存。对齐需求超过 16 字节的 future 回退到独立堆分配。
+BpFYitV89NyWT02XhI6YGA 零原子根唤醒：`block_on` 根 future 的唤醒器把引用计数与唤醒位放在属主线程的普通单元里，本地唤醒、克隆与释放都不发原子指令；只有克隆到其他线程的唤醒器才升级为强引用并经原子字段通知循环。跨核唤醒经一个无锁钩子槽位发出，不再为每次唤醒加锁；关闭信号时先等待在途跨核信号退出，再把尚存的本地引用折算为强引用计数，迟到的唤醒器由最后一个释放它的线程回收。
+E7B7m7pvhkZ7kWro4jyppg 单次进入循环：执行器每轮只做一次上下文进入，唤醒票据、时间推进与任务驱动复用同一个进入态；无定时器的一轮按 64 轮节拍懒采样回收时钟，空闲或纯本地循环不再每轮调用时钟。
+PPAI94LuItSPB4KFE9JqjA 远端唤醒驱动的自适应自旋：只有真正跨核回流了票据、或根 future 观察到远端唤醒时，停驻预算才重置为 `SHORT_SPIN_CNT`；每次自旋若没等到工作就减半。纯单核 I/O 循环因此在内核等待前零自旋，远端生产者突发时又能抓住紧随其后的下一次唤醒。
+V53pdNLccBj8jLAi5kqixQ 任务不持引用：经核上下文派生的任务只记录上下文编号、收件箱指针与代次，生成与释放各少一次引用计数；跨核票据直接落到该收件箱，不再扫描全局注册表。收件箱按代次复用，过期的票据返回发送方，因此迟到的唤醒器不会写进新上下文。
+TqpbdrVG6t-aXM0IDeYHMw 零分配就绪队列：2 KB 固定环常驻一级缓存，另有一个最近唤醒槽和一条复用任务头字段的侵入式溢出链表，洪峰退去后队列回到固定占用。
+H6F5-VudtIJPifkKLkXO9Q 常量时间定时：四级 64 槽位图时间轮共占 4 KB，下一截止时间由位图旋转与尾零计数一次求出，空槽全部跳过。`with_tick_ns` 可把刻度改到 250 µs 或 500 µs，四级 64 槽布局与 4 KB 占用不变，整轮可表示时长随刻度缩短；亚刻度截止时间走精确纳秒快道，未到期时保持链表不动，跨级联时整条到期链表批量重新分布，同一槽内保持 FIFO。批量取消只在移走当前最小值后做一次重算，避免逐个重扫。
+w8qPPDikxhZRqD51lZaftA 加权分组调度：辅助调度组按最小缩放虚拟运行时间择优，份额换算改用预计算的定点倒数，一次乘加一次右移即可计费，不再做整数除法；计费每 8 个任务采样一次单调时钟，按批均值逐任务入账，既保留份额反馈又减少时钟调用；从未使用辅助组的核心完全跳过空闲复位。
+zDZYF0-d31lzlZMHUfrr_g 空闲内存回收：1 Hz 回收钩子随循环推进，槽表、缓冲池或驱动可以借此归还空闲物理内存，无需专用定时任务；钩子存放在带代次的稠密槽表中，注销与查活都是常数时间，节拍快照复用同一缓冲，稳定运行时不再分配；任务槽表的空闲尺寸类也挂在这条节拍上，且只在确有缓存块时才把下一次回收时间纳入停驻上限。
+YE2L212QRhpOCmz9AasOig 懒启动阻塞池：首个阻塞任务才创建工作线程，空闲超时后线程自行退出，未使用阻塞能力的核心不残留线程；结果经无锁单值通道交回，等待方轮询时不加锁，取消与池关闭都折算成明确的错误。
+qki3G17VwDigdS06sWouxQ 有序关闭：执行器先关闭根唤醒，再取消活动任务、清空时间轮、汇合工作线程，最后才释放驱动，迟到的唤醒只会命中已关闭的信号。
+mwJvJRE1g525l507Dcu3vQ `no_std` + `alloc` 双轨：默认 `std` 特性提供系统时钟、阻塞线程池与标准库错误转换；关闭默认特性后，调度内核、时间轮与票据收件箱完整编译，局部状态改由一份统一槽位接口承载，裸机平台可用 `register_bare_tls_hook` 注册“当前核编号 + 每核槽指针”回调，未注册时回落到核 0 的内建静态槽。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+kmHvIZtuiWYisYUUVgiYOg | 文件                    | 内容                                               |
+vdyOxa-MLitm6nLJA_1rjQ | `src/lib.rs`            | 包级概述与公开接口导出。                           |
+FJtKP0sptdZbalTq4YkLIA | `src/task/`             | 任务头、偏置引用计数、状态机与原始任务句柄。       |
+8XJrA3EPllpEOT1itXlWhA | `src/slab.rs`           | 每核尺寸类任务槽缓存、16 KiB 分页切块与页级回收。  |
+Q7_55eXyv2J9aRfrNoSJPQ | `src/tls.rs`            | 核局部状态统一槽位、宿主线程局部与裸机槽位回调。   |
+xoJxqUTkpkCKIETGarSTXA | `src/cold_mutex.rs`     | 冷路径互斥：宿主 `Mutex` 或裸机单字节自旋锁。      |
+y2gIfy_KrAwg4nbqXk3QlQ | `src/portable.rs`       | 恐慌收敛、引用计数溢出终止与让出回退。             |
+MBCJ9M1IhRjWKE6NVKhckw | `src/waker.rs`          | 双路径唤醒表、借用唤醒器与跨核票据收件箱。         |
+GVJRckuMR1HUgoVnW5oTgw | `src/queue/`            | 就绪环、溢出链表、协作预算与核上下文。             |
+g5cOogVDcxaoJob7FBbkpA | `src/timer/`            | 时间轮、睡眠与超时原语、周期定时与回收钩子。       |
+JLPFzU0RPVJnld6E7ZRT2g | `src/blocking.rs`       | 按需创建、空闲退出的阻塞线程池（仅 `std`）。       |
+LjPbW9lkfJpvyZic5Jxm0g | `src/exec/`             | 执行器循环、系统时钟与关闭顺序。                   |
+legyWzIvLz2ebv76QWX9Qw | `src/join.rs`           | 任务连接句柄与结果扩展。                           |
+ANHsqYNsLlU58AEeLBtmRw | `src/comb.rs`           | 零分配的 `join`、`try_join`、`select` 与 `Either`。 |
+k_3KltX9Bwlqw5wFAqie8w | `src/error.rs`          | 任务失败原因。                                     |
+CZppEepzfclvmRLCOCNDqQ | `examples/exec_loop.rs` | 完整演示：派生任务、让出、定时、阻塞与关闭时清理。 |
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rcwfVLHVjngV5yD8VjLRgQ //! 在确定性 mock 后端上驱动一个 `Executor`：派生任务、
+Ut6L17_wPoRWyjRNa1QoKQ //! 协作让出，等待 sleep、interval 与 timeout，卸载一个
+ZUo3djH3hyAfdY0XKCRSKQ //! 阻塞闭包，挂载 1 Hz 回收钩子，并演示执行器析构时
+CJCT86hNk_6GBeYfkMTeXQ //! 后台任务被取消。
+eT7qr9B5S1jWcHrp2hjQvw use std::{cell::Cell, io, rc::Rc, time::Duration};
+zvY5oPbNRECVqTsWmlY-Lw use hio_exec::{
+fcEV4xlPth_aAMU-oa5OMw Executor, JoinResultExt, NS_PER_TICK, RECLAIM_INTERVAL_NS, interval, sleep, spawn_local, timeout,
+tp2m90Ua7YB0avOWdRlXKA yield_now,
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+Cw-SDgkOoIfnlIgKB25W0g use hio_trait::{DriverCfg, ReclaimHook};
+Cg0tLxRTOAeCzk6j9LQEJg /// 统计收到的回收节拍次数。
+Z-UNZOELsjlkR-NkG4plcQ struct TickHook {
+xscyI0k2RG-dTeNx8X8rtQ /// 收到的节拍数。
+AOIC50GgtrPSqRHgxPR6vg cnt: Rc<Cell<u32>>,
+4GyI1HrY-u52SGTrVq75xw impl ReclaimHook for TickHook {
+Kxh7UUVYjeXx6nlJuc7mpg fn on_reclaim(&self, _now_ns: u64) {
+LyTt4yqrhhKF1_duD0I5hA self.cnt.set(self.cnt.get() + 1);
+DboRBgyXEKmh9xAGvbhGfA /// 持有它的 future 被丢弃时置位一个标志。
+2uvG0jtlLnx_YljjhahFNw struct DropProbe {
+gxMpm-hEkCvclMoDLVZddw /// 与主线程共享的标志。
+IxH9iex0nnu-Mv1lb_jyTA flag: Rc<Cell<bool>>,
+rF9OWkWZfcoj4RytZNc85w impl Drop for DropProbe {
+btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
+GLP1xA2zBaGadvEHKglZdg self.flag.set(true);
+3JKTzbuxWwWcAIzHWP8CdA /// 演示收集的值。
+piDMko0Jh3o-6AII-AMjZg struct Summary {
+oNYayCpFKVBn9_ht0nvEbQ /// 派生任务的输出，经 `JoinResultExt` 读取。
+yBfOAZJwbBUCZvBi7fpMTA joined: u32,
+fRTDfs1jwzQnRLc71fk3dQ /// 经自由入口派生的任务输出。
+feePqgu_Pqnlryflbk9dpA nested: u32,
+Kpx_4xv6JQBixQBNCUtxgg /// 卸载的阻塞闭包输出。
+EqMY6J0e7fzMhDhhmP-Z-w offloaded: u32,
+kGgdM3Og49azCJLQamuVgw /// 根 future 睡眠期间收到的回收节拍数。
+HMdPmbOVH0YeZ-ctxILdvg tick: u32,
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+HJmF8kNg4QU5ayeenCrGjw let tick_cnt = Rc::new(Cell::new(0_u32));
+3tReUy7oYCI-0nyNe_W_vA let _hook = exec.register_reclaim(Rc::new(TickHook {
+2sbhWtGZKSp_maFoSfap0A cnt: Rc::clone(&tick_cnt),
+-2ytZ1Ml--ZdIZe-FFyTYQ let cleaned = Rc::new(Cell::new(false));
+nbDuof2w5Jk6NnW6iQcokw let summary = exec.block_on(async {
+otnsCGTFcvqRtzgPzLCaWQ // 派生任务在产出值之前让出三次。
+Jls2pXR2ql-2Nztpg5Hzpg let joined = exec.spawn(async {
+yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+mRaewyCGJMXpsuAnbECJIg 21_u32
+WmEMYPFMfymh1uH7y2RBUg // 自由入口指向本线程进入的上下文。
+qEw3WGO4MFPJzvO1cNdjJA let nested = spawn_local(async {
+bIiQTfM6xuqOeItq8SaOzg sleep(Duration::from_millis(2)).await;
+xlRkgunhLDF5cFMewovSsw 20_u32
+Zl4M2xKaCQ9aQ1QDadsjKA // 阻塞闭包在核外运行，并经循环回报结果。
+VZ-p_63ehXtq_Uxm-fQX_w let offloaded = exec.spawn_blocking(|| 4_u32);
+FGaXBbxV7wkbF1KVqZUOtA let joined_out = joined
+H0k-4hG7ND0b8E19Bdb10Q .await
+gVWusKgI4Z3v4Yy3U50AuQ .unwrap_or_cancel()
+ewg6TwD6kjm-Q9N6Ahj4lw .expect("a spawned task yields its output");
+siVIY7GZFPVTNv22s1DGcA let nested_out = nested.await.expect("a local task yields its output");
+eq-m8_AuSWCFVkntHQ5EOA let offloaded_out = offloaded.await.expect("a blocking job yields its output");
+AXEQgC87YJdDT4ayvfCRRA // 每个周期一个节拍，由同一个 4 KB 时间轮提供。
+qtDEl7QhGAyUs4x_w5NbXQ let mut ticker = interval(Duration::from_millis(1));
+xKDGhxqN7txLW7lw8OUg0Q let first = ticker.tick().await;
+pvdjmBFO-KWmSFVlnNokXQ let second = ticker.tick().await;
+EkIO9g-Kx02f7sec8j1D5Q assert_eq!(second - first, NS_PER_TICK, "one tick per period");
+aJPGi8SWYKMAw5KACO_yUg // 内层 sleep 超过截止时间，因此竞速先超时。
+2ZlVznpfq246SVKSZQVD3g let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
+WLNlYlxZ-xH2YwiYa3grdw assert!(expired.is_err(), "the timeout must win the race");
+M-CMZxT46mm4nh9H1Bw0Xw // 被取消的任务报告取消而非返回值。
+GWj8oUHsM8cZltOaoeQGXw let cancelled = exec.spawn(async {
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+gja0PxolGTo9yNei4k4XDg cancelled.cancel();
+xVCDbiTO52AMp-YdyPYGvg assert!(cancelled.await.is_cancelled(), "the task was cancelled");
+_vd-aKTgY2K8vHDfF8dJ6w // 模拟时钟越过一个间隔后，1 Hz 钩子触发。
+jxnf_MND5kdb9pmwj49qNQ sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
+mKUPx0JE_1sMSqVvNJNreg // 后台任务停驻在此；丢弃执行器会取消它。
+WaulKqtp_gaMwVh0IZJ43Q // 探针被 future 捕获，因此未被轮询的任务仍会丢弃它。
+ZaL55NY1MlWLzx9KfK95FQ let probe = DropProbe {
+0uJ7UA0RQDhlNK59N242mw flag: Rc::clone(&cleaned),
+imVtB12eFOJZtjJpCkiKOQ exec.spawn(async move {
+SfRza9ulqA6ujTWUbjtSbg let _probe = probe;
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+0-i67ExjsLWyZKNvMS5u7A Summary {
+TRYFhto83sakKsLiQZQ8Rw joined: joined_out,
+p7-i4ycZrVUDcpnyNtFhLw nested: nested_out,
+bqG51xrbJwQ7GtZ4hKxqvw offloaded: offloaded_out,
+UsUt5Wkp_2uGhPz4nKwYBg tick: tick_cnt.get(),
+3jwJY5UOUMGEaZjiw_FksQ drop(exec);
+EpsQVS2tRwuizmNSnzda8w assert!(cleaned.get(), "shutdown must drop the background task");
+aAX_IPXtfmsB8AAivL2ILg assert!(summary.tick >= 1, "the reclaim hook must run at 1 Hz");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+44kzrTBUdT49F5Puuqxq4A "exec: joined {}, nested {}, offloaded {}, reclaim tick {}",
+qiUDlu_DSH9ecu5Z8HsSzw summary.joined, summary.nested, summary.offloaded, summary.tick,
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+W3cJ68rdFak11ivhF-gqxA 完整演示见 `examples/exec_loop.rs`，在确定性测试后端上运行。
+chuYXfB1PfdE_QTkVw4REw # 接口
+YnngsqF6SOTVcEVutYBwzA # 执行器
+soFRyia3iKx-s42pDfm61g `Executor<D, C = SystemClock>` 是 `ExecutorWithClock<D, C>` 在 `std` 下的别名，把一个核上下文与一个驱动绑定在一起；裸机没有系统时钟，因此 `Executor<D, C>` 必须显式给出时钟类型。单份泛型结构体同时承载两种构建，循环与关闭顺序只写一次。
+NfsmIVaS6FIladWYK8gwnQ `new`、`with_driver_clock`、`with_clock`：分别以系统时钟、驱动自身时钟或任意时钟构造；`new` 仅在 `std` 下可用。
+rIfdU6ks-Ea4U7rZFj_dKg `driver`、`ctx`、`local_wake`、`enter`：取回驱动、核上下文、循环唤醒句柄，或进入上下文。
+wJvqbXUaBL5gAl4y6BEUUQ `spawn`、`spawn_blocking`、`set_blocking_cfg`：派生任务、提交阻塞闭包、在池创建前设置其配置；后两者仅在 `std` 下存在。
+7pkA33MMF7J-hly605DYGA `set_poll_budget`、`poll_budget`：安装或读取轮询预算；`PollBudget` 分协作任务预算与用户态忙轮询预算，`from_mode` 把 `PollMode::BusyPoll` 映射为不超过 50 µs 的自旋窗口，其余等待策略保持中断预算。
+rsl33SJSOr_pMQiQBtcWsA `register_reclaim`、`unregister_reclaim`：增删 1 Hz 回收钩子。
+4bgrUDfi4ixmfQDsUEJ7Hw `block_on`：驱动根 future。每轮先清空跨核票据，推进时间轮与回收节拍，执行一轮协作预算；单核快速路径在本地队列、待处理票据或根唤醒仍有工作时直接进入下一轮，只有三者皆空才等待。无定时且驱动 `has_dirty_reclaim()` 为假时传入 `None` 无限阻塞，否则按最近截止时间有界等待。本地空队列判断只读长度计数，不扫描就绪环。时间轮无截止、无回收钩子且驱动不脏的一轮跳过读时钟，读数停在上次推进的位置；此后挂载的相对截止时间与周期节拍先用时钟刷新该读数，再解析成绝对时间。在自身驱动的 future 内重入会直接报错。
+TWrqL86N8x1K3DWh8PJE6w 实现 `Clock` 与 `LocalSpawn`；析构按固定顺序关闭信号、取消任务、汇合工作线程并释放驱动。
+kH2Mr5wo4Dz_o1vutEqpdQ `SystemClock` 以 `Instant` 为原点，读数为单调纳秒，排除了系统休眠时间，仅在 `std` 下提供。裸机上由调用方通过 `with_clock` 传入自己的 `Clock`。
+xkM0Pd0YwopJRICSJV2X3g # 核上下文与任务
+5ISPQYH6z-L_VTKuoUCTAQ `CoreContext` 持有就绪队列、活动任务表、时间轮、跨核票据收件箱和阻塞池。
+2eSVLdopN9gTe3AkP-b6xQ `new`、`with_now_ns`：从零或给定读数创建。
+h6OJppZwmd2wzL9nydoppA `enter`：进入上下文直到守卫析构；`spawn` 派生任务。
+iQV-BWIUjWHwW1Y4MG3nHw `drive_budget`、`drive_until_idle`、`drain_remote`：执行一轮协作预算、跑到空闲，或只处理远端票据。
+aK983RBTfQa9dbUhUX4uHA `advance_time`、`now_ns`、`next_deadline_ns`、`next_wakeup_ns`、`set_clock_anchor`：推进与查询时间线；`next_deadline_ns` 读取每次挂载、撤销与推进时刷新的缓存，查询本身不借用时间轮。
+td1h45jTCK1jCKBoZ4WuGg `next_slab_reclaim_ns`：任务槽空闲回收的下一个 1 Hz 节拍，仅在有缓存块时返回。
+BddFicEHr6NzWHIv1MVeAw `register_reclaim`、`unregister_reclaim`、`set_remote_wake`、`has_active`、`ready`、`wake_sink`、`shutdown_active`；`set_clock_anchor`、`set_blocking_cfg`、`spawn_blocking`、`blocking_worker_cnt`、`has_blocking_pool` 仅在 `std` 下存在。
+Tp9KdKAKabZxqeSzpASXZA `ReadyQueue` 是零分配就绪队列，经 `CoreContext::ready` 访问，内部用 `push_fifo`、`push_lifo`、`pop_fifo`、`pop`、`clear` 与长度查询组成；`drive_budget` 返回 `DriveStat { polled, has_more }`。固定形状由常量 `L1_RING_CAP`、`LIFO_STREAK_MAX` 与 `COOP_BUDGET` 描述。
+K6DtGaZsidZO3LZMxO-pHQ `spawn_local` 与 `try_spawn_local` 向当前进入的上下文派生任务，`yield_now` 让出一次并把重排交给 FIFO 端。`RawTask` 提供任务级调度、取消、唤醒与连接；`TaskSched` 是任务携带的调度器契约，`TaskHdr` 是固定 56 字节的任务头，`current_owner_id` 返回当前线程的属主编号。
+c9HukppcFMj27I8-lfgi4Q 等待 `JoinHandle<T>` 的汇合任务由完成通知排到 FIFO 端而不是最近唤醒槽：刚完成任务的同级任务通常会在同一轮结束，先跑汇合方只会让它再次阻塞。`JoinHandle<T>` 实现 `Future<Output = ExecResult<T>>`，`std` 下该别名就是 `io::Result<T>`，裸机下为分配无关的 `hio_trait::IoResult<T>`；提供 `is_finished`、`cancel`、`detach` 与 `abort`。`JoinResultExt` 在结果上提供 `exec_error`、`is_cancelled`、`is_panicked` 与 `unwrap_or_cancel`，让取消与恐慌可以区分处理。
+aV6sTm8Kik0prWBa8Bzmcw # 定时
+r1urK1dvbyX_1_tOZPRWhA `TimerWheel` 是四级位图时间轮，`new`、`with_tick_ns`、`arm`、`disarm`、`advance_into`、`clear`、`next_deadline_ns` 覆盖挂载、撤销、推进与查询；`SLOT_CNT`、`WHEEL_SPAN` 与 `NS_PER_TICK` 描述其固定槽位与默认刻度，`tick_ns` 与 `span_ns` 报告运行时刻度与可表示的最长时长。`WHEEL_SPAN` 始终以刻度计数（2²⁴ 拍），因此 `span_ns = WHEEL_SPAN × tick_ns`：默认 1 ms 约 4.7 小时，250 µs 约 70 分钟，125 µs 约 35 分钟。
+DuM3J6AYeJqTLF3ESDsubg `sleep` 与 `sleep_until` 返回内嵌 `TimerNode` 的 `Sleep`，不分配内存；节点在首次轮询时就地初始化，因此内层 future 已就绪、从不轮询的 `Timeout` 只写入截止时间描述，不构建节点，`node` 在其首次轮询前返回 `None`。`timeout` 与 `timeout_at` 返回 `Timeout<F>`，超时报告 `Elapsed`；`interval` 返回 `Interval`，`tick` 按周期推进并跳过积压的节拍。`Deadline` 接受 `Instant`（仅 `std`）或纳秒读数。
+r5NYcZbaLwH3ETSLMf3qew `register_reclaim`、`try_register_reclaim` 与 `unregister_reclaim` 管理进入上下文的 1 Hz 回收钩子，周期为 `RECLAIM_INTERVAL_NS`，注册返回带代际的 `ReclaimId`；`TimerStat { fired, reclaimed }` 汇报一次推进中触发的节点数与执行的钩子数。
+h-SuNSerUgtwtKT98sKvfw `WeakReclaim<T>` 把 `Rc<T>` 降为弱引用后注册，回收节拍不会延长属主寿命：每拍只尝试升级一次，属主已释放时成为空操作，`is_alive` 与 `has_reclaim` 都返回 `false`，空闲循环据此无限停驻。`new` 包装属主，`is_alive` 直接查活。
+K58WoeW3PiwWogSZQZ5G3A # 阻塞池
+XgNNzy5rZZNG46kUjKjB3A 阻塞池整体位于 `std` 特性下。`BlockingPool` 在首次 `spawn` 时才创建第一个工作线程，空闲超过 `idle_timeout` 的线程自行退出。
+E9z5r4TVQLfPnyt2htbAKQ `new(cfg)`、`with_wake(cfg, wake)`：按配置创建池，后者附带循环唤醒源。
+ycFpsZClKPLuT1bjSSyN_w `spawn`：提交闭包并返回 `BlockingHandle<R>`。
+IP7rs5_r0nlYqx1kkd0oOw `worker_cnt`、`idle_cnt`、`pending_cnt`、`shutdown`：观察计数或关闭池。
+f3zlk4_jPkAxDBKYhNMwKw `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`：默认上限 `DEFAULT_MAX_THREAD`，默认空闲 `DEFAULT_IDLE_TIMEOUT`；`worker_init` 是每个工作线程在首个任务前执行一次的钩子，默认无操作，平台可用它设置能效核绑定或后台 QoS。
+Cmkh-cLvk2L2D6bWFSJVjg `BlockingHandle` 实现 `Future<Output = io::Result<R>>`，提供 `is_finished`、`cancel` 与 `abort`，丢弃句柄即取消任务。
+a5eioPp599XTkMY4w2xDng `spawn_blocking` 与 `try_spawn_blocking`：向当前进入的上下文提交闭包。
+cVlQc4wUcFaLRwWj9sVdTQ # 跨核唤醒与错误
+bCnXh7HeDG9qzrnhrc2xog `WakeDrainQueue` 是属主线程侧的票据收件箱，`set_remote_wake` 安装循环唤醒源；`WakeReturn` 是交给远端线程的生产者句柄。
+P9vxm70TqxYM2qVPYYYStg 每个核上下文的收件箱以属主线程与上下文编号登记在分片注册表里，任务回流票据时才按编号取生产者句柄。收件箱关闭时才注销，迟到的票据由发送方就地释放。
+88dXGbst2FG3AXaY_uSwrg `ExecError` 区分任务取消、任务恐慌、缺少执行器与执行器已关闭；`std` 下转换为 `std::io::Error`，裸机下转换为 `hio_trait::IoError`，并把具体原因编码在原始系统码字段中，`JoinResultExt` 因此仍能区分取消与恐慌。`TaskWakeRef` 保持 8 字节零原子句柄，`TaskHdr` 保持 56 字节，两者由编译期 `assert_size!` 钉住。
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/WMM3u5mMHrCUjUbTOIl1_w
+4EkU7xf-xEnHCnScBFjf1g # hio_exec
+eRl_D9msH_27SuIMn-UrYQ hio's single-core scheduling kernel. One OS thread owns an execution core exclusively; tasks, the ready queue, the timer wheel, and the blocking pool all belong to that thread. The scheduling hot path takes no locks and issues no atomic instructions.
+yF_ZSDyQdV7vf9gAOs8UBA It exposes three things to the upper layers: create and wake tasks, wake tasks by deadline, and hand blocking calls off to off-core threads. Completion events are fed in by the caller's driver, so the same kernel can run on a real platform driver or on a pure in-memory deterministic test backend.
+hSPAURM6WzjoR7hZLeSyMA # Performance Benchmark
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Core Features
+fC8-Bgx5MCBqsFPdFLTgiQ Biased reference counting: the 56-byte task header uses a plain counter on the owner thread; only cross-core cloned wakers take the remote count. Local wake, clone, and release are all ordinary reads and writes.
+TXLP2cKFUs24E_Gtra9t9A Paged task slots: five size classes from 128 to 2048 bytes are carved out of 16 KiB pages on 16-byte alignment. Each core caches free blocks; the spawn and completion hot paths issue no atomic instructions, and addresses remain stable for the lifetime of a task. When all blocks in a page are returned, the page is handed directly back to the global allocator. A size class unused for one consecutive 1 Hz tick also flushes its cached blocks back to the page, so idle cores do not pin memory indefinitely. Futures whose alignment requirement exceeds 16 bytes fall back to standalone heap allocation.
+BpFYitV89NyWT02XhI6YGA Zero-atomic root wakeup: the `block_on` root future's waker stores its reference count and wakeup bit in plain (non-atomic) memory owned by the owner thread; local wake, clone, and drop all issue no atomic instructions. Only when the waker is cloned onto another thread is it promoted to a strong reference that notifies the loop via an atomic field. Cross-core wakeups are dispatched through a lock-free hook slot—no lock is taken per wakeup. On shutdown, in-flight cross-core signals are drained first; remaining local references are then converted to a strong-ref count, and any late waker is reclaimed by the last thread to drop it.
+E7B7m7pvhkZ7kWro4jyppg Single-entry loop: the executor enters context exactly once per round. Wake tickets, time advancement, and task driving all share that single entered state. A round with no timers lazily samples the reclaim clock on a 64-round tick; idle or purely local loops no longer call the clock every round.
+PPAI94LuItSPB4KFE9JqjA Remote-wakeup-driven adaptive spinning: the park budget is reset to `SHORT_SPIN_CNT` only when a ticket genuinely crosses cores back or the root future observes a remote wakeup. Each spin halves the budget if no work arrives. A purely single-core I/O loop therefore spins zero times before entering the kernel wait, yet still catches the very next wakeup when a remote producer bursts.
+V53pdNLccBj8jLAi5kqixQ Tasks carry no references: a task spawned through the core context records only the context ID, inbox pointer, and generation—saving one ref-count increment on creation and one on drop. Cross-core tickets land directly in that inbox instead of scanning a global registry. Inboxes are reused by generation; expired tickets bounce back to the sender, so a late waker cannot write into a new context.
+TqpbdrVG6t-aXM0IDeYHMw Zero-allocation ready queue: a 2 KB fixed ring that stays resident in L1 cache, plus a most-recently-woken slot and an intrusive overflow list that reuses task-header fields. After a burst subsides, the queue returns to its fixed footprint.
+H6F5-VudtIJPifkKLkXO9Q Constant-time timing: a four-level, 64-slot bitmap timer wheel occupies 4 KB in total. The next deadline is computed in one shot via bitmap rotation and a trailing-zero count; empty slots are all skipped. `with_tick_ns` can change the tick to 250 µs or 500 µs; the 4-level × 64-slot layout and 4 KB footprint stay unchanged, while the representable span of a full wheel shrinks with the tick. Sub-tick deadlines take a precise nanosecond fast path: the linked list is left untouched until expiry. When cascading across levels, the entire due list is redistributed in one batch, and FIFO order is preserved within a slot. Bulk cancellation performs a single recompute only after removing the current minimum, avoiding a per-item rescan.
+w8qPPDikxhZRqD51lZaftA Weighted group scheduling: auxiliary scheduling groups pick the smallest scaled virtual run time; share conversion uses a precomputed fixed-point reciprocal—a single multiply-accumulate and right-shift handles billing, with no integer division. The monotonic clock is sampled once every 8 tasks, and the batch mean is charged per task, preserving share feedback while reducing clock calls. Cores that have never used an auxiliary group skip the idle reset entirely.
+zDZYF0-d31lzlZMHUfrr_g Idle memory reclamation: a 1 Hz reclaim hook advances with the loop, letting slab tables, buffer pools, or drivers return idle physical memory without a dedicated timer task. Hooks reside in a generation-stamped dense slot table; unregistration and liveness checks are both O(1). The tick snapshot reuses a single buffer, so no allocation occurs during steady-state operation. Free size classes in the task slot table also hang off this tick, and the next reclaim time is factored into the park ceiling only when cached blocks actually exist.
+YE2L212QRhpOCmz9AasOig Lazy-start blocking pool: worker threads are created only on the first blocking task and self-terminate after an idle timeout, so cores that never use blocking leave no residual threads. Results are returned through a lock-free single-value channel; the waiting side polls without taking a lock, and both cancellation and pool shutdown are surfaced as explicit errors.
+qki3G17VwDigdS06sWouxQ Ordered shutdown: the executor first closes the root waker, then cancels active tasks, clears the timer wheel, joins worker threads, and finally releases the driver. Late wakes only hit the already-closed signal.
+mwJvJRE1g525l507Dcu3vQ `no_std` + `alloc` dual-track: the default `std` feature provides the system clock, the blocking thread pool, and std-lib error conversion. With default features disabled, the scheduling kernel, timer wheel, and ticket inbox still compile fully. Local state is then carried by a unified slot interface; bare-metal platforms can register a "current core ID + per-core slot pointer" callback via `register_bare_tls_hook`, falling back to core 0's built-in static slot when no callback is registered.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+kmHvIZtuiWYisYUUVgiYOg | File                    | Content                                                                         |
+vdyOxa-MLitm6nLJA_1rjQ | `src/lib.rs`            | Package-level overview and public API exports.                                  |
+FJtKP0sptdZbalTq4YkLIA | `src/task/`             | Task headers, biased reference counting, state machines, and raw task handles.       |
+8XJrA3EPllpEOT1itXlWhA | `src/slab.rs`           | Per-core size-class task slot cache, 16 KiB paged carving, and page-level reclamation.  |
+Q7_55eXyv2J9aRfrNoSJPQ | `src/tls.rs`            | Unified slot for core-local state, host thread-local, and bare-metal slot callback.   |
+xoJxqUTkpkCKIETGarSTXA | `src/cold_mutex.rs`     | Cold-path mutex: host `Mutex` or bare-metal single-byte spinlock.      |
+y2gIfy_KrAwg4nbqXk3QlQ | `src/portable.rs`       | Panic convergence, ref-count overflow abort, and yield fallback.             |
+MBCJ9M1IhRjWKE6NVKhckw | `src/waker.rs`          | Dual-path wake table, borrowed waker, and cross-core ticket inbox.              |
+GVJRckuMR1HUgoVnW5oTgw | `src/queue/`            | Ready ring, overflow list, cooperative budget, and core context.             |
+g5cOogVDcxaoJob7FBbkpA | `src/timer/`            | Time wheel, sleep and timeout primitives, periodic scheduling, and reclamation hooks.       |
+JLPFzU0RPVJnld6E7ZRT2g | `src/blocking.rs`       | On-demand, idle-exiting blocking thread pool (`std` only).       |
+LjPbW9lkfJpvyZic5Jxm0g | `src/exec/`             | Executor loop, system clock, and shutdown ordering.                   |
+legyWzIvLz2ebv76QWX9Qw | `src/join.rs`           | Task join handle and result extensions.                                         |
+ANHsqYNsLlU58AEeLBtmRw | `src/comb.rs`           | Zero-allocation `join`, `try_join`, `select`, and `Either`. |
+k_3KltX9Bwlqw5wFAqie8w | `src/error.rs`          | Task failure causes.                                                            |
+CZppEepzfclvmRLCOCNDqQ | `examples/exec_loop.rs` | Full demo: spawning tasks, yielding, timers, blocking, and cleanup on shutdown. |
+BXoO_HU2cZBOVow1rNM8zA # Usage and API
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rcwfVLHVjngV5yD8VjLRgQ //! Drive an `Executor` on a deterministic mock backend: spawn tasks,
+Ut6L17_wPoRWyjRNa1QoKQ //! cooperatively yield, await sleep / interval / timeout, offload a
+ZUo3djH3hyAfdY0XKCRSKQ //! blocking closure, mount a 1 Hz reclaim hook, and demonstrate that
+CJCT86hNk_6GBeYfkMTeXQ //! background tasks are cancelled when the executor is dropped.
+eT7qr9B5S1jWcHrp2hjQvw use std::{cell::Cell, io, rc::Rc, time::Duration};
+zvY5oPbNRECVqTsWmlY-Lw use hio_exec::{
+fcEV4xlPth_aAMU-oa5OMw Executor, JoinResultExt, NS_PER_TICK, RECLAIM_INTERVAL_NS, interval, sleep, spawn_local, timeout,
+tp2m90Ua7YB0avOWdRlXKA yield_now,
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+Cw-SDgkOoIfnlIgKB25W0g use hio_trait::{DriverCfg, ReclaimHook};
+Cg0tLxRTOAeCzk6j9LQEJg /// Counts reclaim ticks received.
+Z-UNZOELsjlkR-NkG4plcQ struct TickHook {
+xscyI0k2RG-dTeNx8X8rtQ /// Number of ticks received.
+AOIC50GgtrPSqRHgxPR6vg cnt: Rc<Cell<u32>>,
+4GyI1HrY-u52SGTrVq75xw impl ReclaimHook for TickHook {
+Kxh7UUVYjeXx6nlJuc7mpg fn on_reclaim(&self, _now_ns: u64) {
+LyTt4yqrhhKF1_duD0I5hA self.cnt.set(self.cnt.get() + 1);
+DboRBgyXEKmh9xAGvbhGfA /// Sets a flag when the future holding it is dropped.
+2uvG0jtlLnx_YljjhahFNw struct DropProbe {
+gxMpm-hEkCvclMoDLVZddw /// Flag shared with the main thread.
+IxH9iex0nnu-Mv1lb_jyTA flag: Rc<Cell<bool>>,
+rF9OWkWZfcoj4RytZNc85w impl Drop for DropProbe {
+btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
+GLP1xA2zBaGadvEHKglZdg self.flag.set(true);
+3JKTzbuxWwWcAIzHWP8CdA /// Demo-collected value.
+piDMko0Jh3o-6AII-AMjZg struct Summary {
+oNYayCpFKVBn9_ht0nvEbQ /// Output of a spawned task, read via `JoinResultExt`.
+yBfOAZJwbBUCZvBi7fpMTA joined: u32,
+fRTDfs1jwzQnRLc71fk3dQ /// Output of a task spawned through the free entry point.
+feePqgu_Pqnlryflbk9dpA nested: u32,
+Kpx_4xv6JQBixQBNCUtxgg /// Output of the offloaded blocking closure.
+EqMY6J0e7fzMhDhhmP-Z-w offloaded: u32,
+kGgdM3Og49azCJLQamuVgw /// Number of reclaim ticks received while the root future was sleeping.
+HMdPmbOVH0YeZ-ctxILdvg tick: u32,
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+HJmF8kNg4QU5ayeenCrGjw let tick_cnt = Rc::new(Cell::new(0_u32));
+3tReUy7oYCI-0nyNe_W_vA let _hook = exec.register_reclaim(Rc::new(TickHook {
+2sbhWtGZKSp_maFoSfap0A cnt: Rc::clone(&tick_cnt),
+-2ytZ1Ml--ZdIZe-FFyTYQ let cleaned = Rc::new(Cell::new(false));
+nbDuof2w5Jk6NnW6iQcokw let summary = exec.block_on(async {
+otnsCGTFcvqRtzgPzLCaWQ // The spawned task yields three times before producing its value.
+Jls2pXR2ql-2Nztpg5Hzpg let joined = exec.spawn(async {
+yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+mRaewyCGJMXpsuAnbECJIg 21_u32
+WmEMYPFMfymh1uH7y2RBUg // The free entry points to the context this thread entered.
+qEw3WGO4MFPJzvO1cNdjJA let nested = spawn_local(async {
+bIiQTfM6xuqOeItq8SaOzg sleep(Duration::from_millis(2)).await;
+xlRkgunhLDF5cFMewovSsw 20_u32
+Zl4M2xKaCQ9aQ1QDadsjKA // The blocking closure runs off-core and reports back via the loop.
+VZ-p_63ehXtq_Uxm-fQX_w let offloaded = exec.spawn_blocking(|| 4_u32);
+FGaXBbxV7wkbF1KVqZUOtA let joined_out = joined
+H0k-4hG7ND0b8E19Bdb10Q .await
+gVWusKgI4Z3v4Yy3U50AuQ .unwrap_or_cancel()
+ewg6TwD6kjm-Q9N6Ahj4lw .expect("a spawned task yields its output");
+siVIY7GZFPVTNv22s1DGcA let nested_out = nested.await.expect("a local task yields its output");
+eq-m8_AuSWCFVkntHQ5EOA let offloaded_out = offloaded.await.expect("a blocking job yields its output");
+AXEQgC87YJdDT4ayvfCRRA // One tick per period, served by the same 4 KB timer wheel.
+qtDEl7QhGAyUs4x_w5NbXQ let mut ticker = interval(Duration::from_millis(1));
+xKDGhxqN7txLW7lw8OUg0Q let first = ticker.tick().await;
+pvdjmBFO-KWmSFVlnNokXQ let second = ticker.tick().await;
+EkIO9g-Kx02f7sec8j1D5Q assert_eq!(second - first, NS_PER_TICK, "one tick per period");
+aJPGi8SWYKMAw5KACO_yUg // The inner sleep exceeds the deadline, so the race times out first.
+2ZlVznpfq246SVKSZQVD3g let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
+WLNlYlxZ-xH2YwiYa3grdw assert!(expired.is_err(), "the timeout must win the race");
+M-CMZxT46mm4nh9H1Bw0Xw // A cancelled task reports cancellation instead of a return value.
+GWj8oUHsM8cZltOaoeQGXw let cancelled = exec.spawn(async {
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+gja0PxolGTo9yNei4k4XDg cancelled.cancel();
+xVCDbiTO52AMp-YdyPYGvg assert!(cancelled.await.is_cancelled(), "the task was cancelled");
+_vd-aKTgY2K8vHDfF8dJ6w // After the mock clock crosses one interval, the 1 Hz hook fires.
+jxnf_MND5kdb9pmwj49qNQ sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
+mKUPx0JE_1sMSqVvNJNreg // The background task parks here; dropping the executor cancels it.
+WaulKqtp_gaMwVh0IZJ43Q // The probe is captured by the future, so a task that is never polled still drops it.
+ZaL55NY1MlWLzx9KfK95FQ let probe = DropProbe {
+0uJ7UA0RQDhlNK59N242mw flag: Rc::clone(&cleaned),
+imVtB12eFOJZtjJpCkiKOQ exec.spawn(async move {
+SfRza9ulqA6ujTWUbjtSbg let _probe = probe;
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+0-i67ExjsLWyZKNvMS5u7A Summary {
+TRYFhto83sakKsLiQZQ8Rw joined: joined_out,
+p7-i4ycZrVUDcpnyNtFhLw nested: nested_out,
+bqG51xrbJwQ7GtZ4hKxqvw offloaded: offloaded_out,
+UsUt5Wkp_2uGhPz4nKwYBg tick: tick_cnt.get(),
+3jwJY5UOUMGEaZjiw_FksQ drop(exec);
+EpsQVS2tRwuizmNSnzda8w assert!(cleaned.get(), "shutdown must drop the background task");
+aAX_IPXtfmsB8AAivL2ILg assert!(summary.tick >= 1, "the reclaim hook must run at 1 Hz");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+44kzrTBUdT49F5Puuqxq4A "exec: joined {}, nested {}, offloaded {}, reclaim tick {}",
+qiUDlu_DSH9ecu5Z8HsSzw summary.joined, summary.nested, summary.offloaded, summary.tick,
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+W3cJ68rdFak11ivhF-gqxA See `examples/exec_loop.rs` for a complete demo, run on the deterministic test backend.
+chuYXfB1PfdE_QTkVw4REw # API
+YnngsqF6SOTVcEVutYBwzA # Executor
+soFRyia3iKx-s42pDfm61g `Executor<D, C = SystemClock>` is the `std` alias for `ExecutorWithClock<D, C>`, binding one core context to one driver. Bare metal has no system clock, so `Executor<D, C>` must specify the clock type explicitly. A single generic struct serves both builds; the loop and shutdown sequence are written once.
+NfsmIVaS6FIladWYK8gwnQ `new`, `with_driver_clock`, `with_clock`: construct with the system clock, the driver's own clock, or an arbitrary clock respectively; `new` is available only under `std`.
+rIfdU6ks-Ea4U7rZFj_dKg `driver`, `ctx`, `local_wake`, `enter`: retrieve the driver, core context, and loop waker handle, or enter the context.
+wJvqbXUaBL5gAl4y6BEUUQ `spawn`, `spawn_blocking`, `set_blocking_cfg`: spawn a task, submit a blocking closure, and configure the pool before it is created; the latter two exist only under `std`.
+7pkA33MMF7J-hly605DYGA `set_poll_budget`, `poll_budget`: install or read the poll budget. `PollBudget` splits into a cooperative-task budget and a user-space busy-poll budget; `from_mode` maps `PollMode::BusyPoll` to a spin window of at most 50 µs, while other wait strategies keep the interrupt budget.
+rsl33SJSOr_pMQiQBtcWsA `register_reclaim`, `unregister_reclaim`: add or remove a 1 Hz reclaim hook.
+4bgrUDfi4ixmfQDsUEJ7Hw `block_on`: drive the root future. Each round first drains cross-core tickets, advances the timer wheel and reclaim tick, then executes one cooperative budget; the single-core fast path goes straight to the next round while the local queue, pending tickets, or the root wakeup still has work, and only blocks when all three are empty. With no timers and the driver's `has_dirty_reclaim()` returning false, `None` is passed for an unbounded block; otherwise a bounded wait is used based on the nearest deadline. The local empty-queue check reads only the length counter, without scanning the ready ring. A round where the timer wheel has no deadlines, no reclaim hooks, and the driver is not clean skips the clock read; the reading stays at the last advanced position. Relatively-deadlined and periodic ticks mounted afterwards first refresh that reading via the clock, then resolve to absolute time. Re-entering within one's own driven future returns an error immediately.
+TWrqL86N8x1K3DWh8PJE6w Implements `Clock` and `LocalSpawn`; the destructor closes the signal, cancels tasks, joins worker threads, and releases the driver in a fixed order.
+kH2Mr5wo4Dz_o1vutEqpdQ `SystemClock` is anchored to `Instant`; readings are monotonic nanoseconds excluding system sleep time, and it is available only under `std`. On bare metal the caller supplies its own `Clock` via `with_clock`.
+xkM0Pd0YwopJRICSJV2X3g # Core Context and Tasks
+5ISPQYH6z-L_VTKuoUCTAQ `CoreContext` holds the ready queue, active task table, timer wheel, cross-core ticket inbox, and blocking pool.
+2eSVLdopN9gTe3AkP-b6xQ `new`, `with_now_ns`: create from zero or from a given reading.
+h6OJppZwmd2wzL9nydoppA `enter`: enter the context until the guard is dropped; `spawn`: spawn a task.
+iQV-BWIUjWHwW1Y4MG3nHw `drive_budget`, `drive_until_idle`, `drain_remote`: execute one cooperative budget, run until idle, or process only remote tickets.
+aK983RBTfQa9dbUhUX4uHA `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: advance and query the time line. `next_deadline_ns` reads a cache that is refreshed on every mount, unmount, and advance; the query itself does not borrow the timer wheel.
+td1h45jTCK1jCKBoZ4WuGg `next_slab_reclaim_ns`: the next 1 Hz tick for task-slot idle reclamation; returns only when cached blocks exist.
+BddFicEHr6NzWHIv1MVeAw `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` exist only under `std`.
+Tp9KdKAKabZxqeSzpASXZA `ReadyQueue` is a zero-allocation ready queue, accessed via `CoreContext::ready`, composed of `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear`, and a length query; `drive_budget` returns `DriveStat { polled, has_more }`. Fixed shapes are described by the constants `L1_RING_CAP`, `LIFO_STREAK_MAX`, and `COOP_BUDGET`.
+K6DtGaZsidZO3LZMxO-pHQ `spawn_local` and `try_spawn_local` spawn tasks into the currently entered context; `yield_now` yields once and hands reordering to the FIFO end. `RawTask` provides task-level scheduling, cancellation, wakeup, and linking; `TaskSched` is the scheduler contract carried by a task, `TaskHdr` is a fixed 56-byte task header, and `current_owner_id` returns the current thread's owner ID.
+c9HukppcFMj27I8-lfgi4Q The join task that awaits `JoinHandle<T>` is enqueued on the FIFO end rather than the most-recently-woken slot: sibling tasks that just completed usually finish within the same round, so running the joiner first would only block it again. `JoinHandle<T>` implements `Future<Output = ExecResult<T>>`; under `std` that alias is `io::Result<T>`, while on bare metal it is the allocation-free `hio_trait::IoResult<T>`. `is_finished`, `cancel`, `detach`, and `abort` are provided. `JoinResultExt` adds `exec_error`, `is_cancelled`, `is_panicked`, and `unwrap_or_cancel` on the result, allowing cancellation and panics to be distinguished.
+aV6sTm8Kik0prWBa8Bzmcw # Timers
+r1urK1dvbyX_1_tOZPRWhA `TimerWheel` is a four-level bitmap timer wheel. `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, and `next_deadline_ns` cover mounting, unmounting, advancing, and querying. `SLOT_CNT`, `WHEEL_SPAN`, and `NS_PER_TICK` describe its fixed slot count and default tick; `tick_ns` and `span_ns` report the runtime tick and the maximum representable span. `WHEEL_SPAN` is always in ticks (2²⁴ beats), so `span_ns = WHEEL_SPAN × tick_ns`: the default 1 ms gives ≈ 4.7 hours, 250 µs gives ≈ 70 minutes, and 125 µs gives ≈ 35 minutes.
+DuM3J6AYeJqTLF3ESDsubg `sleep` and `sleep_until` return a `Sleep` with an embedded `TimerNode`, allocating no memory; the node is initialized in place on the first poll. A `Timeout` whose inner future is already ready and is never polled writes only the deadline description, never constructs the node, and `node` returns `None` before its first poll. `timeout` and `timeout_at` return `Timeout<F>`, reporting `Elapsed` on expiry. `interval` returns an `Interval`; `tick` advances by period and skips accumulated ticks. `Deadline` accepts `Instant` (`std` only) or a nanosecond reading.
+r5NYcZbaLwH3ETSLMf3qew `register_reclaim`, `try_register_reclaim` and `unregister_reclaim` manage the 1 Hz reclaim hooks that enter the context; the period is `RECLAIM_INTERVAL_NS`. Registration returns a `ReclaimId` carrying a generation. `TimerStat { fired, reclaimed }` reports the number of nodes triggered and hooks executed in a single advance.
+h-SuNSerUgtwtKT98sKvfw `WeakReclaim<T>` downgrades `Rc<T>` to a weak reference and registers it. The reclaim beat does not extend the owner's lifetime: each beat attempts exactly one upgrade, and once the owner has been dropped it becomes a no-op; both `is_alive` and `has_reclaim` return `false`, and the idle loop parks indefinitely on this signal. `new` wraps the owner, and `is_alive` checks aliveness directly.
+K58WoeW3PiwWogSZQZ5G3A # Blocking Pool
+XgNNzy5rZZNG46kUjKjB3A The blocking pool is entirely under the `std` feature. `BlockingPool` creates its first worker thread only on the first `spawn`; threads idle longer than `idle_timeout` self-terminate.
+E9z5r4TVQLfPnyt2htbAKQ `new(cfg)`, `with_wake(cfg, wake)`: create the pool from the given config; the latter additionally carries a loop wake source.
+ycFpsZClKPLuT1bjSSyN_w `spawn`: submit a closure and return a `BlockingHandle<R>`.
+IP7rs5_r0nlYqx1kkd0oOw `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observe counts or shut the pool down.
+f3zlk4_jPkAxDBKYhNMwKw `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: the default cap is `DEFAULT_MAX_THREAD`, the default idle timeout is `DEFAULT_IDLE_TIMEOUT`. `worker_init` is a hook that runs once per worker thread before its first task; it defaults to a no-op, and the platform can use it to set efficiency-core affinity or background QoS.
+Cmkh-cLvk2L2D6bWFSJVjg `BlockingHandle` implements `Future<Output = io::Result<R>>`, providing `is_finished`, `cancel`, and `abort`; dropping the handle cancels the task.
+a5eioPp599XTkMY4w2xDng `spawn_blocking` and `try_spawn_blocking`: submit a closure to the currently entered context.
+cVlQc4wUcFaLRwWj9sVdTQ # Cross-core Waking and Errors
+bCnXh7HeDG9qzrnhrc2xog `WakeDrainQueue` is the ticket inbox on the owner-thread side; `set_remote_wake` installs the loop wake source. `WakeReturn` is the producer handle handed to the remote thread.
+P9vxm70TqxYM2qVPYYYStg Each core context's inbox is registered in a sharded registry keyed by owner thread and context ID. A task retrieves the producer handle by ID only when a ticket flows back. The inbox is deregistered only on close; late tickets are freed in place by the sender.
+88dXGbst2FG3AXaY_uSwrg `ExecError` distinguishes task cancellation, task panic, missing executor, and closed executor. Under `std` it converts to `std::io::Error`; on bare metal to `hio_trait::IoError`, with the specific cause encoded in the raw system-code field, so `JoinResultExt` can still distinguish cancellation from panic. `TaskWakeRef` remains an 8-byte zero-atomic handle and `TaskHdr` remains 56 bytes; both are pinned by compile-time `assert_size!`.
+GNakZMKWONZNsIWmoFjxLQ # Performance Evaluation Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

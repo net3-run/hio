@@ -11782,3 +11782,297 @@ uSzmfdrVtGsgFk8fZttuCg | tls/echo_4k | hio | 136,476 | tokio-rustls | 139,192 | 
 HlM2xVe0O9BJXHQUeVzUlg | tls/handshake_full | hio | 1,338,823.4 | tokio-rustls | 1,395,751.6 | 1 |
 AF3FAJJR6n9-HPkSHi_alg | tls/handshake_resume | hio | 1,346,092.6 | tokio-rustls | 1,373,183.3 | 1 |
 lskIEs0lM0cIY-KbNd9UfQ | tls/pipe_64k | hio | 84,678,900 | tokio-rustls | 72,015,400 | 0.9 |
+$JifCOSJ_uOweltkWg0mNkQ
+AL2yW0DdkqStGQmKNRPJUA # hio_tls
+qVq_Nm8Fj8BfwTBTyF4Rfg hio 的 TLS 层。它直接驱动 [rustls](https://docs.rs/rustls) 的无缓冲状态机，跑在任意 `AsyncReadRent + AsyncWriteRent` 流之上，不再为每条连接常驻 16 KB 收发缓冲。
+4f2MJU2f22MzRouvRYOL7w 密文读入一个缓冲池块后原地交给 rustls 处理，解密出的明文直接写入调用者的缓冲；块一旦用尽立刻归还池中。空闲保活连接不占任何缓冲块，用户态状态机约 1.2 KB。
+XfCMVFZy8SJDbtIYxY462w 默认不启用特性。在 Linux 上开启 `ktls` 后，握手一完成就把收发密钥交给内核：记录保护移入套接字，用户态 TLS 内存降为 0，`send_file` 等零拷贝发送器可以直接作用于已加密的连接。`ktls_compiled()` 在编译期报告当前构建是否具备这一能力，不探测内核。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+MoUIETi3Wc8RMShdw6zVLw 无缓冲状态机：连接只保留 rustls 的状态与密钥表，没有可增长的记录双缓冲。
+RMKw9IafDblwOP7Rytv7rg 空闲零占用：密文窗口（`rx_buf`）与暂存明文（`PlainBuf`）是两个独立的按需申请块，各自排空或空闲时立即归还 `BufPool`，`live_block_cnt` 回到 0；密文窗口从 4 KB 起按需增长。
+g9hdXlEDqaqsHwhiTOas2g 记录级流式读写：单次读取处理一条记录，大缓冲写自动切分为多条记录并在单次调用内合批发送最多 64 KB（经 `writev` 写出），小缓冲的残余明文暂存到下一次读取。
+laIXtdGI5Z0Fr9lSr_GTvg 干净的半关闭：用户态路径的 `shutdown` 先发送 `close_notify` 再关闭底层写方向；对端关闭后读取返回 0，截断则报 `UnexpectedEof`。
+02rFkfZiP7KUBOeVZWG0sA 内核卸载：`ktls` 特性下由传输的 `AsKtlsFd` 报告 `ktls_supported()` 与裸描述符；握手完成且无残余数据时把密钥交给驱动的 `install_ktls`，由驱动安装 kTLS。传输或内核不支持则无缝留在用户态。本 crate 不直接依赖 `hio_linux_sys`。
+VG8IwSGok31M6Q8hYbAH8g 透传与零耦合：`TlsStream` 转发 `AsDriverSock`，`hio_fs::send_file` 可以直接写在 TLS 流上；本 crate 不直接耦合空闲批量监听特性，调用方可在空闲时经 `into_parts` / `from_parts` 取回底层 `TcpStream` 与 `TlsState` 交由 `hio_idle::IdleTcpSet` 托管。
+XVrm-KDjmXZ2AvLmo_rA5A ALPN 协商：`alpn_protocol` 返回握手选定的应用协议；`h2` 与 `http/1.1` 存入一字节标记，内核卸载后仍可读取。
+VJL5KL2xWJWuYzw-0vHAtA 全双工拆分：`into_split_with` 按调用方提供的闭包把连接分成 `TlsReadHalf` 与 `TlsWriteHalf`；两者都解引用到 `TlsSplit<R, W>`，共享同一份 TLS 状态，每个方向一把单核门，读与写可以同时推进。`TlsSplit` 提供 `is_ktls_offloaded`、`user_tls_size` 与 `alpn_protocol`。
+W0f8UmilVFdj1q-kxwOqiw # 内核卸载后的语义
+uRE60hWlbyYpgbE7VAcrVA 记录保护交给内核后，用户态不再解析任何 TLS 记录，由此产生三处差异：
+JKxqT1sO2olEuhMDn4mHNA 若传输不支持 `TLS_GET_RECORD_TYPE` 控制消息（`recvmsg` cmsg），握手后的控制记录（如 TLS 1.3 `NewSessionTicket`、`close_notify`）会让内核读取以 `EIO` 失败，而不是作为明文返回。卸载后的服务端若对端用普通 `recv`/`read` 读取，应设置 `send_tls13_tickets = 0`。
+qqPqNxw5x6xlGtrkWzUJAg 内核无法主动发出 `close_notify`，卸载后的 `shutdown` 只做 TCP 半关闭。
+YqnT_BqBvylu70sfwOAI2Q KeyUpdate 与会话票据缓存随用户态状态机一并释放。内核解密记录，`KeyUpdate`、`NewSessionTicket` 不会回到用户态，而 kTLS 也没有安装新密钥的接口，因此卸载后的连接不跟随 `KeyUpdate`，也不跟踪密码套件的保密上限；长期连接需在到达上限前自行重建，或保留在用户态 TLS。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+dgs-vKtH_-ZCrS_uxnto3Q `src/stream/`：`TlsConnector`、`TlsAcceptor`、`TlsStream`、`TlsReadHalf`、`TlsWriteHalf`、`TlsIo`、`SecretExtract` 与 `KtlsState`。按职责拆为 `connector.rs`（客户端与服务端入口）、`state.rs`（状态机与记录窗口）、`record/`（记录加解密：`mod.rs` 分派、`decrypt.rs` 解密、`encrypt.rs` 加密）、`drive.rs`（传输驱动）、`rw.rs`（读写传输）、`handshake.rs`（握手、刷新与关闭）、`split.rs`（`TlsSplit` 与读写半部）、`ktls.rs`（内核卸载）。
+Na5k-l1SY17yja52OsmbPw `src/ktls.rs`：流量密钥到 `KtlsKey` 的纯 Rust 转换；卸载探测与套接字安装属于 `AsKtlsFd` 传输契约，本 crate 不命名平台包。
+esf-YGvqG_WFQQRcPmQSDQ `src/error.rs`：`TlsError` 与到 `io::Error` 的映射。
+BlXNnLGhlfmpSZMwttnmRg `examples/tls_echo.rs`：完整演示握手、回显与关闭。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+0DDvUm48hQgZ_vcNa55WSg 客户端用 `TlsConnector::connect`，服务端用 `TlsAcceptor::accept`。两者都接收任意实现 `TlsIo` 的流，都可克隆，并可用 `with_pool` 共享同一份 1 Hz 回收的 `BufPool`。
+oQorTPW_Yaxfr26KDMkY8w `TlsIo` 在普通构建中等价于 `AsyncReadRent + AsyncWriteRent`；Linux 且启用 `ktls` 时还要求 `AsKtlsFd`。`TlsStream::get_ref` 借用底层传输。
+TgXhoqb5cZyvsX4LUrKHQQ 要启用内核卸载，先打开密钥提取，再在 Linux 构建里启用 `ktls` 特性：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+MIVMHNXUDs-zyzy3p2C_QA use hio_tls::SecretExtract;
+_ErqUnl0gAmlppXTn8B9Yw let mut cfg = rustls::ClientConfig::builder()
+S0CC3LIBTU1IWBXs0K4iIg .with_root_certificates(root_store)
+zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
+Smn5IgrIusdKSBEgsYDakw cfg.enable_secret_extraction();
+j9puHgaNvpb1sY_XsgqlVw ```
+efOu3d3mP4jXpL1gXHFiXQ # 内核卸载状态
+opEzKYZpjZIxJjp9jKGGrg `TlsStream::ktls_state()` 给出这条连接走到了哪一步，`is_ktls_offloaded()` 等价于 `ktls_state() == KtlsState::Offloaded`：
+KxZbh_D_daRUbK2MIIldsA `Unsupported`：当前仍是用户态 TLS——构建里没有 `ktls`、传输拿不到裸描述符、内核没有 `tls` 模块，或用户态状态机还压着未排空的记录；
+lWd7VdsGgpviBM7kf_j79Q `CipherUnsupported`：协商出的密码套件没有内核记录格式，即便内核能卸载别的套件也留在用户态；
+nS4EaKaSU8Q3wi-bO43Mvg `Offloaded`：内核接管记录保护，用户态状态机已释放；
+E5mx4uGLgP2aSgx0s6z5Ug `Failed`：密钥交接已经拿走了用户态状态机但安装失败，连接从此按 `ConnectionAborted` 报错。
+iEScgGj-jvD02ZWcu8Zfqw `hio_trait::Cap::ktls` 描述的是“编译期与探测期可用”，`KtlsState` 描述的是“这条流实际走到了哪一步”，两者不要混用。`USER_TLS_SIZE` 是一条用户态连接状态机的字节上限，`user_tls_size` 返回该流当前占用，卸载后为 0。
+iYt8wB5urvKUG7oNDybNYA `ktls_version`、`ktls_cipher`、`ktls_key_of_secret` 与 `ktls_key_of_raw` 暴露 rustls 版本、密码套件与流量密钥到 kTLS 表示的转换；它们只在构造驱动侧的安装参数时使用。
+oC5vQvP4ywQasGXNbX8glQ 在 rustls 配置里设置 `alpn_protocols` 后，握手结束即可查询协商结果：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wU8578lg7kRCTQAftGCj5A let proto = tls.alpn_protocol();
+j9puHgaNvpb1sY_XsgqlVw ```
+w1BggtopkL9lEnfRkpYX5Q # 拆分读写
+b496lL_VZ9IIbQWlXPGsgQ 握手完成后可以把 `TlsStream` 拆成两半，让读与写各自推进：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+JRNIif84xK8h5cF2EAYGPg use hio_tcp::TcpStream;
+BqvXYQmanT9ktz4g0hd84g let (rd, wr) = tls.into_split_with(TcpStream::into_split);
+j9puHgaNvpb1sY_XsgqlVw ```
+V7PAhmb2sKQ_fpb2F1mYOg `into_split_with` 只接收一个 `FnOnce(S) -> (R, W)`，因此 TLS 层不依赖具体套接字类型，任何能拆分传输的闭包都可以。
+6yyC8oTe7jshJiYZfVGObg 两半共享 TLS 状态与两个方向的单核门：读取密文只占用读门，发送记录只占用写门，一端等待网络时另一端仍能发送。每半都提供 `is_ktls_offloaded`、`user_tls_size` 与 `alpn_protocol`。拆分后的 ALPN 由一字节缓存回答，`h2`、`http/1.1` 之外的协议只在拆分前由 `TlsStream` 报告。
+LHbVsJgdwtz1zwIboTuXyw 以下完整可运行示例对应 `examples/tls_echo.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Xn_wuIsslyIopQScsqQ2DA //! 通过 TLS 监听器与 TLS 客户端回显一份载荷。
+9Y0_v_76ral4Q9jOqzooeg //! 程序运行在确定性内存后端上：证书在进程内生成，两端握手都由单核执行器
+4ss8_lebYDTVzyjHKE2TKw //! 轮询推进，因此打印出的载荷长度在任何平台上都一致。
+R8O8m9xiC43DvRknvwdUGQ #[expect(
+bgzmU42Lmvy227d3X87Htg clippy::disallowed_types,
+IO2t15VEvDly-aF098uGOg reason = "rustls requires Arc for shared TLS config"
+mzCvvD9thHSut4MWhollFQ use std::sync::Arc;
+HtruU8-Cect4O8tdaln7og use std::{error::Error, io, net::Ipv4Addr, rc::Rc};
+aXgWWuWyLAtEqFfmYChMcg use hio_buf::{ReadRentExt, WriteRentExt};
+4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+-UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
+bh4j6A1rvtc05iFlsvGgEA use hio_tcp::{TcpListener, TcpSock};
+tgYZPf3qGB91gsRWEJbNQg use hio_tls::{TlsAcceptor, TlsConnector};
+npOgcrar2RBJKJk3F-8_zQ use hio_trait::{AsyncReadRent, AsyncWriteRent, DriverCfg};
+3slydDYrKzpLX9ggVCGPJw use rcgen::{CertifiedKey, generate_simple_self_signed};
+ckqb4h7F3ijQFW-9o4XYxQ use rustls::{
+zyP9Ej9wvjM6tr0G-B-HZQ ClientConfig, RootCertStore, ServerConfig,
+c63iW9ASaEPtTi5zjLyJuw pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
+Ui6P_RGI3SA6_T9caNSz6g /// 自签名证书携带的服务端名称。
+6FnzrFUxJV65hP8xYPrhbA const SERVER_NAME: &str = "localhost";
+FrJH2Yn5E3o5OcaVA7u9bA /// 客户端发送并期望回传的字节数。
+-W9_YvVt1YWmlgA_Geweow const PAYLOAD_LEN: usize = 64 * 1024;
+zFogZtYg6cqwgtqf-ovTCQ /// 构造同一张自签名证书的客户端与服务端配置。
+R8O8m9xiC43DvRknvwdUGQ #[expect(
+bgzmU42Lmvy227d3X87Htg clippy::disallowed_types,
+IO2t15VEvDly-aF098uGOg reason = "rustls requires Arc for shared TLS config"
+BBFzyiDqVYhRWc27VIGZ-A fn pair_cfg() -> (Arc<ClientConfig>, Arc<ServerConfig>) {
+csfvciOBFdpEKHStgz-jrQ let CertifiedKey { cert, signing_key } =
+3cm4Ss5nyqFM8m-1Uchq8w generate_simple_self_signed(vec![SERVER_NAME.to_string()]).expect("self-signed certificate");
+_njjv410PK4pnndPY_YAvQ let cert_der: CertificateDer<'static> = cert.der().clone();
+NGLnvQ82IKgwLkPM96D0XA let key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(signing_key.serialize_der()));
+8aAJNP5mzg-aDmspo3fGqg let mut root_store = RootCertStore::empty();
+hxLC57w2Y-t25zVvr_0ymQ root_store.add(cert_der.clone()).expect("trust anchor");
+osaTF91G6Lsn6b3a3q8Hyw let client = ClientConfig::builder()
+S0CC3LIBTU1IWBXs0K4iIg .with_root_certificates(root_store)
+zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
+m7bCoMELGYWlYLZXey9Cvw let server = ServerConfig::builder()
+793NnV83xqlOm2c8mc5lOA .with_no_client_auth()
+fQWYsTquUy6NPNjmJWdxHg .with_single_cert(vec![cert_der], key)
+umwjvZs3LV5UYyEbsHzAzQ .expect("server configuration");
+WgISqZPcf9KRxvrLup_Xrg (Arc::new(client), Arc::new(server))
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+rEZGr-r5_zEl7RgbrS9ipA let (client_cfg, server_cfg) = pair_cfg();
+VRa8Pd6V2ZFqUixVzgKWWA let connector = TlsConnector::new(client_cfg);
+8npF5y7m9DcCjBe4BWOuug let acceptor = TlsAcceptor::new(server_cfg);
+Q-tL71dofaLt7n0M3C7dlA let listener = TcpListener::bind_reused(core.clone(), (Ipv4Addr::LOCALHOST, 0))?;
+m5vkTTyjnQdF1wF2R9Rvrw let addr = listener.local_addr()?;
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+UPE4vchHwQJgAuiebzPcBQ // 服务端接受一条连接，读取一份载荷并原样回传。
+HhK5KXOUDCpek1SGSOEUcw let server = spawn_local(async move {
+bljQfXFB0lg48zcsdLwUUA let (stream, _peer) = listener.accept().await?;
+DCzF_hZmqZNesCnwnCKnVw let mut tls = acceptor.accept(stream).await?;
+2Ys0XUJq4IqM9d9fCt3I4Q let (res, payload) = tls.read_exact(vec![0u8; PAYLOAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+B08qdmKqoTw4gINYU7gjSA let (res, _echoed) = tls.write_all(payload).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+yz1_zKiQMRoP_JaVGYcXtQ // 客户端先关闭；在此之前回显数据仍可读。
+clsMTCt4ImornP5gMfdApQ let (res, _end) = tls.read(vec![0u8; 1]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+lmYv23BkcftQ6rv2R-y16w tls.shutdown().await?;
+K694JMJzv1VKCDpLYEiVmQ listener.close().await?;
+ygTVNQTZ4dwWbQCbddv1Uw Ok::<_, io::Error>(PAYLOAD_LEN)
+aMhZb9HNEUZ7dblfHtg87g let bound = TcpSock::new_v4(core).set_nodelay(true);
+Whnaq5OyOH_8yWE1sG2Nqg let stream = bound.connect(addr).await?;
+fNXoW0MKN2WK8cN8O7RGqw let mut tls = connector.connect(SERVER_NAME, stream).await?;
+EK5gzeSU1h5vniohHwN4ag let (res, _sent) = tls.write_all(vec![b'e'; PAYLOAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+E4c1PJmBTCrdF_DDLbeHbQ let (res, echo) = tls.read_exact(vec![0u8; PAYLOAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+ys_YCBAZ0kJt-UYriRnlew assert!(
+Ob1IkAREaMLep2nrMdz5YA echo.iter().all(|&byte| byte == b'e'),
+k1voPgFKb5PBSLaau3PGUA "the echo changed the payload"
+AsFsay4nKnK_i61iRfI-8g assert!(!tls.is_ktls_offloaded(), "the mock has no kernel offload");
+0ktQYRlypb3UKzdn0mERIQ println!("echoed {} bytes", echo.len());
+k7mDBWkQI7QV5O3-qZbthQ // 客户端的关闭通知结束服务端读取，服务端在传输关闭前
+zRvvtSGzksA-fkt85XxNQg // 发出自己的关闭通知。
+lmYv23BkcftQ6rv2R-y16w tls.shutdown().await?;
+xlLcHZVqeLIW6nL7iPqEeg let echoed = server.await??;
+HIrFTNYAfKYOmLV9FXzFaw assert_eq!(echoed, PAYLOAD_LEN);
+i5kPeqgE1PaTpv0BXylrzA Ok::<(), io::Error>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+GNakZMKWONZNsIWmoFjxLQ # 性能评测明细
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/en/JifCOSJ_uOweltkWg0mNkQ
+AL2yW0DdkqStGQmKNRPJUA # hio_tls
+qVq_Nm8Fj8BfwTBTyF4Rfg hio's TLS layer. It directly drives the bufferless state machine of [rustls](https://docs.rs/rustls), running on top of any `AsyncReadRent + AsyncWriteRent` stream, and no longer keeps a persistent 16 KB send/receive buffer per connection.
+4f2MJU2f22MzRouvRYOL7w Ciphertext is read into a buffer-pool block and handed to rustls in place; the decrypted plaintext is written straight into the caller's buffer. Once a block is exhausted it is returned to the pool immediately. Idle keep-alive connections occupy no buffer blocks; the userspace state machine is about 1.2 KB.
+XfCMVFZy8SJDbtIYxY462w The feature is disabled by default. Once `ktls` is enabled on Linux, send/receive keys are handed off to the kernel as soon as the handshake completes: record protection moves into the socket, user-space TLS memory drops to 0, and zero-copy senders such as `send_file` can operate directly on the encrypted connection. `ktls_compiled()` reports at compile time whether the current build has this capability, without probing the kernel.
+hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Core Features
+MoUIETi3Wc8RMShdw6zVLw Unbuffered state machine: a connection retains only rustls's state and key schedule, with no growable record double buffer.
+RMKw9IafDblwOP7Rytv7rg Zero footprint when idle: the ciphertext window (`rx_buf`) and the pending plaintext (`PlainBuf`) are two independent on-demand blocks. Each is returned to `BufPool` immediately upon draining or going idle, bringing `live_block_cnt` back to 0. The ciphertext window grows on demand from a 4 KB base.
+g9hdXlEDqaqsHwhiTOas2g Record-level streaming read/write: a single read processes one record; large-buffer writes are automatically split into multiple records and batched in a single call to send at most 64 KB (written via `writev`); residual plaintext from small buffers is buffered until the next read.
+laIXtdGI5Z0Fr9lSr_GTvg Clean half-close: the userspace `shutdown` path sends `close_notify` before closing the underlying write direction; after the peer closes, reads return 0, and truncation reports `UnexpectedEof`.
+02rFkfZiP7KUBOeVZWG0sA Kernel offload: under the `ktls` feature, the transport's `AsKtlsFd` reports `ktls_supported()` and the raw descriptor; once the handshake completes and there is no residual data, keys are passed to the driver's `install_ktls`, which installs kTLS. If the transport or kernel does not support it, the connection seamlessly remains in user space. This crate does not directly depend on `hio_linux_sys`.
+VG8IwSGok31M6Q8hYbAH8g Passthrough and zero coupling: `TlsStream` forwards `AsDriverSock`, so `hio_fs::send_file` can write directly onto a TLS stream; this crate does not directly couple with the idle batch-listen feature — callers can reclaim the underlying `TcpStream` and `TlsState` via `into_parts` / `from_parts` when idle and hand them over to `hio_idle::IdleTcpSet` for management.
+XVrm-KDjmXZ2AvLmo_rA5A ALPN negotiation: `alpn_protocol` returns the application protocol selected during the handshake; `h2` and `http/1.1` are stored as a one-byte flag that remains readable after kernel offload.
+VJL5KL2xWJWuYzw-0vHAtA Full-duplex split: `into_split_with` splits the connection into `TlsReadHalf` and `TlsWriteHalf` based on a caller-provided closure; both deref to `TlsSplit<R, W>`, sharing the same TLS state with one spinlock per direction so that reads and writes can proceed concurrently. `TlsSplit` provides `is_ktls_offloaded`, `user_tls_size`, and `alpn_protocol`.
+W0f8UmilVFdj1q-kxwOqiw # Semantics After Kernel Offload
+uRE60hWlbyYpgbE7VAcrVA Once record protection is delegated to the kernel, userspace no longer parses any TLS records, giving rise to three differences:
+JKxqT1sO2olEuhMDn4mHNA If the transport does not support `TLS_GET_RECORD_TYPE` control messages (`recvmsg` cmsg), post-handshake control records (e.g., TLS 1.3 `NewSessionTicket`, `close_notify`) will cause kernel reads to fail with `EIO` rather than being returned as plaintext. For offloaded servers where the peer reads via plain `recv`/`read`, set `send_tls13_tickets = 0`.
+qqPqNxw5x6xlGtrkWzUJAg The kernel cannot proactively send `close_notify`; post-offload `shutdown` performs only a TCP half-close.
+YqnT_BqBvylu70sfwOAI2Q KeyUpdate and the session ticket cache are released together with the userspace state machine. The kernel decrypts records; `KeyUpdate` and `NewSessionTicket` do not return to userspace, and kTLS has no interface for installing new keys. Therefore, an offloaded connection does not follow `KeyUpdate` and does not track the confidentiality limit of the cipher suite; long-lived connections must re-establish themselves before reaching the limit, or remain on userspace TLS.
+FUjSdWX5QRplGnSFU0CTbw # File layout
+dgs-vKtH_-ZCrS_uxnto3Q `src/stream/`: `TlsConnector`, `TlsAcceptor`, `TlsStream`, `TlsReadHalf`, `TlsWriteHalf`, `TlsIo`, `SecretExtract`, and `KtlsState`. Organized by responsibility into `connector.rs` (client and server entry points), `state.rs` (state machine and record windows), `record/` (record encryption/decryption: `mod.rs` dispatch, `decrypt.rs` decryption, `encrypt.rs` encryption), `drive.rs` (transport driver), `rw.rs` (read/write transport), `handshake.rs` (handshake, flush, and close), `split.rs` (`TlsSplit` and read/write halves), `ktls.rs` (kernel offload).
+Na5k-l1SY17yja52OsmbPw `src/ktls.rs`: pure-Rust conversion of traffic keys to `KtlsKey`; offload detection and socket installation belong to the `AsKtlsFd` transport contract, and this crate does not name any platform-specific crate.
+esf-YGvqG_WFQQRcPmQSDQ `src/error.rs`: `TlsError` and its mapping to `io::Error`.
+BlXNnLGhlfmpSZMwttnmRg `examples/tls_echo.rs`: a complete demo of handshake, echo, and close.
+BXoO_HU2cZBOVow1rNM8zA # Usage and interfaces
+0DDvUm48hQgZ_vcNa55WSg The client uses `TlsConnector::connect`, and the server uses `TlsAcceptor::accept`. Both accept any stream implementing `TlsIo`, can be cloned, and can share the same `BufPool` reclaimed at 1 Hz via `with_pool`.
+oQorTPW_Yaxfr26KDMkY8w `TlsIo` is equivalent to `AsyncReadRent + AsyncWriteRent` in a standard build; on Linux with `ktls` enabled it additionally requires `AsKtlsFd`. `TlsStream::get_ref` borrows the underlying transport.
+TgXhoqb5cZyvsX4LUrKHQQ To enable kernel offload, first turn on key extraction, then enable the `ktls` feature in your Linux build:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+MIVMHNXUDs-zyzy3p2C_QA use hio_tls::SecretExtract;
+_ErqUnl0gAmlppXTn8B9Yw let mut cfg = rustls::ClientConfig::builder()
+S0CC3LIBTU1IWBXs0K4iIg .with_root_certificates(root_store)
+zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
+Smn5IgrIusdKSBEgsYDakw cfg.enable_secret_extraction();
+j9puHgaNvpb1sY_XsgqlVw ```
+efOu3d3mP4jXpL1gXHFiXQ # Kernel offload state
+opEzKYZpjZIxJjp9jKGGrg `TlsStream::ktls_state()` indicates how far this connection has progressed; `is_ktls_offloaded()` is equivalent to `ktls_state() == KtlsState::Offloaded`:
+KxZbh_D_daRUbK2MIIldsA `Unsupported`: still userspace TLS—`ktls` is not in the build, the transport cannot obtain a raw descriptor, the kernel has no `tls` module, or the userspace state machine still holds records that have not been drained;
+lWd7VdsGgpviBM7kf_j79Q `CipherUnsupported`: the negotiated cipher suite has no kernel record format, so even if the kernel can offload other suites, it remains in userspace;
+nS4EaKaSU8Q3wi-bO43Mvg `Offloaded`: the kernel takes over record protection, and the userspace state machine has been released;
+E5mx4uGLgP2aSgx0s6z5Ug `Failed`: the key handoff has already taken away the userspace state machine but installation failed, and the connection reports errors as `ConnectionAborted` from then on.
+iEScgGj-jvD02ZWcu8Zfqw `hio_trait::Cap::ktls` describes "available at compile time and detection time", while `KtlsState` describes "how far this particular stream has actually progressed" — do not conflate the two. `USER_TLS_SIZE` is the byte cap for a user-space connection state machine, and `user_tls_size` returns the stream's current usage, which becomes 0 after offload.
+iYt8wB5urvKUG7oNDybNYA `ktls_version`, `ktls_cipher`, `ktls_key_of_secret`, and `ktls_key_of_raw` expose the rustls version, cipher suite, and the conversion from traffic keys to their kTLS representation; they are used only when constructing the driver-side installation parameters.
+oC5vQvP4ywQasGXNbX8glQ After setting `alpn_protocols` in the rustls configuration, the negotiated result can be queried once the handshake completes:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wU8578lg7kRCTQAftGCj5A let proto = tls.alpn_protocol();
+j9puHgaNvpb1sY_XsgqlVw ```
+w1BggtopkL9lEnfRkpYX5Q # Splitting Read and Write
+b496lL_VZ9IIbQWlXPGsgQ After the handshake completes, `TlsStream` can be split into two halves so that reads and writes advance independently:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+JRNIif84xK8h5cF2EAYGPg use hio_tcp::TcpStream;
+BqvXYQmanT9ktz4g0hd84g let (rd, wr) = tls.into_split_with(TcpStream::into_split);
+j9puHgaNvpb1sY_XsgqlVw ```
+V7PAhmb2sKQ_fpb2F1mYOg `into_split_with` accepts only a single `FnOnce(S) -> (R, W)`, so the TLS layer does not depend on a concrete socket type; any closure capable of splitting the transport will work.
+6yyC8oTe7jshJiYZfVGObg Both halves share the TLS state and the single-core gates for each direction: reading ciphertext acquires only the read gate, and sending records acquires only the write gate, so one side can still send while the other is waiting on the network. Each half provides `is_ktls_offloaded`, `user_tls_size`, and `alpn_protocol`. Post-split ALPN is answered by a one-byte cache; protocols other than `h2` and `http/1.1` are reported only by `TlsStream` before the split.
+LHbVsJgdwtz1zwIboTuXyw The following fully runnable example corresponds to `examples/tls_echo.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+Xn_wuIsslyIopQScsqQ2DA //! Echo a payload through a TLS listener and a TLS client.
+9Y0_v_76ral4Q9jOqzooeg //! The program runs on a deterministic in-memory backend: certificates are generated in-process, and the handshakes on both ends are
+4ss8_lebYDTVzyjHKE2TKw //! driven by polling through a single-core executor, so the printed payload length is the same on any platform.
+R8O8m9xiC43DvRknvwdUGQ #[expect(
+bgzmU42Lmvy227d3X87Htg clippy::disallowed_types,
+IO2t15VEvDly-aF098uGOg reason = "rustls requires Arc for shared TLS config"
+mzCvvD9thHSut4MWhollFQ use std::sync::Arc;
+HtruU8-Cect4O8tdaln7og use std::{error::Error, io, net::Ipv4Addr, rc::Rc};
+aXgWWuWyLAtEqFfmYChMcg use hio_buf::{ReadRentExt, WriteRentExt};
+4awc_YUiJ16zvM1g9sv7MA use hio_exec::{Executor, spawn_local};
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+-UThzDcMXYxPvgM541s60Q use hio_net::NetCore;
+bh4j6A1rvtc05iFlsvGgEA use hio_tcp::{TcpListener, TcpSock};
+tgYZPf3qGB91gsRWEJbNQg use hio_tls::{TlsAcceptor, TlsConnector};
+npOgcrar2RBJKJk3F-8_zQ use hio_trait::{AsyncReadRent, AsyncWriteRent, DriverCfg};
+3slydDYrKzpLX9ggVCGPJw use rcgen::{CertifiedKey, generate_simple_self_signed};
+ckqb4h7F3ijQFW-9o4XYxQ use rustls::{
+zyP9Ej9wvjM6tr0G-B-HZQ ClientConfig, RootCertStore, ServerConfig,
+c63iW9ASaEPtTi5zjLyJuw pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
+Ui6P_RGI3SA6_T9caNSz6g /// The server name carried by the self-signed certificate.
+6FnzrFUxJV65hP8xYPrhbA const SERVER_NAME: &str = "localhost";
+FrJH2Yn5E3o5OcaVA7u9bA /// The number of bytes the client sends and expects to be echoed back.
+-W9_YvVt1YWmlgA_Geweow const PAYLOAD_LEN: usize = 64 * 1024;
+zFogZtYg6cqwgtqf-ovTCQ /// Construct the client and server configurations for the same self-signed certificate.
+R8O8m9xiC43DvRknvwdUGQ #[expect(
+bgzmU42Lmvy227d3X87Htg clippy::disallowed_types,
+IO2t15VEvDly-aF098uGOg reason = "rustls requires Arc for shared TLS config"
+BBFzyiDqVYhRWc27VIGZ-A fn pair_cfg() -> (Arc<ClientConfig>, Arc<ServerConfig>) {
+csfvciOBFdpEKHStgz-jrQ let CertifiedKey { cert, signing_key } =
+3cm4Ss5nyqFM8m-1Uchq8w generate_simple_self_signed(vec![SERVER_NAME.to_string()]).expect("self-signed certificate");
+_njjv410PK4pnndPY_YAvQ let cert_der: CertificateDer<'static> = cert.der().clone();
+NGLnvQ82IKgwLkPM96D0XA let key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(signing_key.serialize_der()));
+8aAJNP5mzg-aDmspo3fGqg let mut root_store = RootCertStore::empty();
+hxLC57w2Y-t25zVvr_0ymQ root_store.add(cert_der.clone()).expect("trust anchor");
+osaTF91G6Lsn6b3a3q8Hyw let client = ClientConfig::builder()
+S0CC3LIBTU1IWBXs0K4iIg .with_root_certificates(root_store)
+zkpGuPrSJ5qhZ9RxRagJ9A .with_no_client_auth();
+m7bCoMELGYWlYLZXey9Cvw let server = ServerConfig::builder()
+793NnV83xqlOm2c8mc5lOA .with_no_client_auth()
+fQWYsTquUy6NPNjmJWdxHg .with_single_cert(vec![cert_der], key)
+umwjvZs3LV5UYyEbsHzAzQ .expect("server configuration");
+WgISqZPcf9KRxvrLup_Xrg (Arc::new(client), Arc::new(server))
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+QYMQB-P1YiWjXkRjTYt91g let core = NetCore::new(Rc::clone(&driver));
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+rEZGr-r5_zEl7RgbrS9ipA let (client_cfg, server_cfg) = pair_cfg();
+VRa8Pd6V2ZFqUixVzgKWWA let connector = TlsConnector::new(client_cfg);
+8npF5y7m9DcCjBe4BWOuug let acceptor = TlsAcceptor::new(server_cfg);
+Q-tL71dofaLt7n0M3C7dlA let listener = TcpListener::bind_reused(core.clone(), (Ipv4Addr::LOCALHOST, 0))?;
+m5vkTTyjnQdF1wF2R9Rvrw let addr = listener.local_addr()?;
+gY4eJf85b8OwAa2kMxxM_w exec.block_on(async move {
+UPE4vchHwQJgAuiebzPcBQ // The server accepts one connection, reads a payload, and echoes it back verbatim.
+HhK5KXOUDCpek1SGSOEUcw let server = spawn_local(async move {
+bljQfXFB0lg48zcsdLwUUA let (stream, _peer) = listener.accept().await?;
+DCzF_hZmqZNesCnwnCKnVw let mut tls = acceptor.accept(stream).await?;
+2Ys0XUJq4IqM9d9fCt3I4Q let (res, payload) = tls.read_exact(vec![0u8; PAYLOAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+B08qdmKqoTw4gINYU7gjSA let (res, _echoed) = tls.write_all(payload).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+yz1_zKiQMRoP_JaVGYcXtQ // The client closes first; before that, the echoed data is still readable.
+clsMTCt4ImornP5gMfdApQ let (res, _end) = tls.read(vec![0u8; 1]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+lmYv23BkcftQ6rv2R-y16w tls.shutdown().await?;
+K694JMJzv1VKCDpLYEiVmQ listener.close().await?;
+ygTVNQTZ4dwWbQCbddv1Uw Ok::<_, io::Error>(PAYLOAD_LEN)
+aMhZb9HNEUZ7dblfHtg87g let bound = TcpSock::new_v4(core).set_nodelay(true);
+Whnaq5OyOH_8yWE1sG2Nqg let stream = bound.connect(addr).await?;
+fNXoW0MKN2WK8cN8O7RGqw let mut tls = connector.connect(SERVER_NAME, stream).await?;
+EK5gzeSU1h5vniohHwN4ag let (res, _sent) = tls.write_all(vec![b'e'; PAYLOAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+E4c1PJmBTCrdF_DDLbeHbQ let (res, echo) = tls.read_exact(vec![0u8; PAYLOAD_LEN]).await;
+yOGzzDZHpvVLTpHJgaLjhA res?;
+ys_YCBAZ0kJt-UYriRnlew assert!(
+Ob1IkAREaMLep2nrMdz5YA echo.iter().all(|&byte| byte == b'e'),
+k1voPgFKb5PBSLaau3PGUA "the echo changed the payload"
+AsFsay4nKnK_i61iRfI-8g assert!(!tls.is_ktls_offloaded(), "the mock has no kernel offload");
+0ktQYRlypb3UKzdn0mERIQ println!("echoed {} bytes", echo.len());
+k7mDBWkQI7QV5O3-qZbthQ // The client's close notification ends the server's read, and the server sends its own close notification
+zRvvtSGzksA-fkt85XxNQg // before closing the transport.
+lmYv23BkcftQ6rv2R-y16w tls.shutdown().await?;
+xlLcHZVqeLIW6nL7iPqEeg let echoed = server.await??;
+HIrFTNYAfKYOmLV9FXzFaw assert_eq!(echoed, PAYLOAD_LEN);
+i5kPeqgE1PaTpv0BXylrzA Ok::<(), io::Error>(())
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

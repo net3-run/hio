@@ -14,6 +14,7 @@ Readiness waiting, `EAGAIN` retry, batch metadata decoding, and buffer leasing l
 - Managed buffers stay on their owning core: the buffer pool only registers weak reclamation hooks (`hio_slab::WeakHookList`); actual blocks are still owned by the pool and reclaimed on the core that created them, and idle connections do not occupy read buffers.
 - Connected datagrams: `udp_send_connected` / `try_send_connected` omit the destination address and go directly through `send`, avoiding `EISCONN` on connected sockets.
 - Peer cache: adoption and `udp_connect` record the peer of a connected datagram socket; batched sends use it to validate destination addresses without calling `getpeername` for every batch; on connection failure, the kernel is re-read, and the cache reflects only the real state.
+- Datagram tuning ownership: `SockReady` holds the GSO probe state for Linux `UdpAux`; `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, and `dont_frag_ok` are delegated to `hio_posix::udp` and `hio_posix::net`, with both backends reaching consistent conclusions for the same socket.
 - Speculative read fast path: managed receive first tries a read before parking while the cached kernel read readiness is still valid; leftover data after a full-window read does not need to wait for the next kernel event; rejected interest changes still report the error first.
 
 ## Feature Gating
@@ -21,10 +22,10 @@ Readiness waiting, `EAGAIN` retry, batch metadata decoding, and buffer leasing l
 | Feature name | Also enables | New capabilities |
 | ------ | --------------- | ---------------------------------------------------------------- |
 | Default empty | None | `ReactorInner` (empty state when the network part is not included) |
-| `net` | `hio_posix/net`, `hio_posix/fs` | `ReactorHost`, `Sock`, `UnboundSock`, readiness table, stream send/receive, and extended options |
-| `tcp` | `net` | TCP bind/listen/connect, managed receive, vectored send/receive, `StreamVecHost` |
-| `udp` | `net` | Datagram send/receive, batch window, ECN, `UdpBatchHost` |
-| `uds` | `net` | Unix domain bind/connect/listen and `SCM_RIGHTS` descriptor passing |
+| `net`  | `hio_posix/net`, `hio_buf`, `hio_slab`, `libc` | `ReactorHost`, `Sock`, `UnboundSock`, readiness table, stream I/O and extended options |
+| `tcp`  | `net`, `hio_posix/tcp` | TCP bind/listen/connect, managed receive, scatter-gather I/O, `StreamVecHost`          |
+| `udp`  | `net`, `hio_posix/udp` | Datagram I/O, batch window, ECN, GSO (Linux; no-op equivalent on macOS), `UdpBatchHost` |
+| `uds`  | `net`, `hio_posix/uds` | Unix domain bind/connect/listen and `SCM_RIGHTS` descriptor passing                  |
 
 No modules are compiled for non-Unix targets, and the crate still builds normally, facilitating workspace-wide slicing checks.
 
@@ -32,7 +33,7 @@ No modules are compiled for non-Unix targets, and the crate still builds normall
 
 - `src/lib.rs`: module organization and platform gating.
 - `src/host.rs`: the `ReactorHost` contract and `ReactorInner` shared state.
-- `src/ready.rs`: `SockReady` cache (including datagram peer cache), `ReadyEvent` decoding, and the `SockReadyTable` generational table.
+- `src/ready.rs`: `SockReady` cache (including Linux GSO probe state and datagram peer cache), `ReadyEvent` decoding, and `SockReadyTable` generational table.
 - `src/net.rs`: `Sock`, `UnboundSock`, socket open/adopt/close, readiness waiting and the managed buffer pool, and peer cache access.
 - `src/op.rs`: the shared readiness retry loop across all socket operations (readiness bit → syscall → retry on `EINTR` / park on `EAGAIN`).
 - `src/tcp.rs`: stream operations and the `StreamVecHost` vectored send hook.
@@ -40,6 +41,7 @@ No modules are compiled for non-Unix targets, and the crate still builds normall
 - `src/uds.rs`: Unix domain stream operations.
 - `src/net_ext.rs`: extended socket options, non-consuming peek, and vectored datagrams.
 - `src/uds_pass.rs`: `SCM_RIGHTS` descriptor passing.
+- `tests/unit/ready.rs`: unit tests for the readiness cache and generational slot table; `tests/ready.rs` and `tests/udp.rs` cover public paths.
 
 ## Usage and Interface
 

@@ -15,6 +15,11 @@ ${ ./bench.md }
 - Partial fill: a single semaphore release can satisfy part of the head waiter's request first, leaving the remaining permits for the next round—neither order nor permits are lost.
 - Lazy buffering: a multi-producer, single-consumer channel is allocated only on the first send, grows up to the requested capacity, and automatically shrinks after sustained low occupancy.
 
+## Feature Gates
+
+- `std` (default): only pass-through for `hio_slab/std`; the primitives themselves are always compiled with `#![no_std]` + `alloc`.
+- `hio_exec`: brings in `hio_exec`, providing `acquire_timeout`, `acquire_pair_timeout`, `acquire_pair_timeout_owned`, and `AcquireTimeoutError`.
+
 ## File Layout
 
 | File                    | Contents                                                           |
@@ -240,7 +245,13 @@ The demo runs on a deterministic single core and prints `sync: mutex 4, read sum
 
 ### Semaphore
 
-`Semaphore::new` creates a semaphore with a permit cap of `MAX_PERMIT`. `acquire(n)` returns an `AcquireFut`; waiters acquire in FIFO order. `try_acquire(n)` immediately returns a `SemaphorePermit` or a `TryAcquireError`. `add_permit`, `forget_permit`, `available_permit`, `is_closed`, and `close` manage the permit count and closed state. `SemaphorePermit` provides `cnt`, `forget`, `split`, and `merge`; permits are returned automatically on drop.
+`Semaphore::new(permit)` creates a semaphore; `MAX_PERMIT` is the upper limit for a single request and the total permit count. `acquire(n)` returns an `AcquireFut`; waiters acquire in FIFO order, and the head of the queue may receive partial permits first. `try_acquire(n)` returns a `SemaphorePermit` or `TryAcquireError` immediately, and rejects cut-in-line when waiters are already queued.
+
+`add_permit`, `forget_permit`, `available_permit`, `limit`, `update_limit`, `is_closed`, and `close` manage permit counts, limits, and closed state. `SemaphorePermit` provides `cnt`, `forget`, `split`, and `merge`, automatically returning permits on drop; `OwnedSemaphorePermit` owns an `Rc<Semaphore>` and can be moved across `.await`.
+
+Paired acquisition avoids holding one lock while waiting on another: `try_acquire_pair(a, na, b, nb)` atomically attempts both semaphores, immediately refunding on any failure. `acquire_pair` first acquires `a`, then makes a single non-blocking attempt on `b`; on failure it returns `a` and queues on `b`, so no deadlock can occur. `Semaphore` also has same-named methods, along with `try_acquire_pair_owned` which accepts `Rc<Self>`.
+
+With the `hio_exec` feature enabled, `acquire_timeout(n, dur)`, `acquire_pair_timeout`, and `acquire_pair_timeout_owned` are additionally available; both timeout and cancellation refund already-acquired permits, with the error type being `AcquireTimeoutError`.
 
 ### Notification
 
@@ -260,15 +271,19 @@ The demo runs on a deterministic single core and prints `sync: mutex 4, read sum
 
 ### Close gate
 
-`Gate::enter` returns a `GateGuard` while the gate is still open and increments the active count; `close` immediately closes the gate, and the returned `GateCloseFut` completes after all guards are dropped. `active_cnt`, `is_closed`, and `close` are used for shutdown draining; a closed gate rejects new entries and returns `GateClosed`.
+`Gate::enter` returns a `GateGuard` while the gate is still open and increments the in-progress count; `enter_owned` returns a non-borrowing `GateGuardOwned` backed by `Rc<Gate>`, which can be moved into tasks. `close` closes the gate immediately; the returned `GateCloseFut` completes once all guards are dropped. `active_cnt`, `is_closed`, and `close` are used for drain-on-shutdown; a closed gate rejects new entries and returns `GateClosed`.
 
 ### Abort broadcast
 
-`AbortSource::abort` immediately sets the flag and wakes all listeners; `token` returns a cloneable `AbortToken`. `AbortSource::aborted` and `AbortToken::aborted` return `AbortFut`, and `check` returns `AbortedError` when already aborted. Listeners place nodes on the stack and link them into the wait chain; neither cancellation nor dropping allocates memory.
+`AbortSource::abort` sets the flag immediately and wakes all listeners; `token` returns a clonable `AbortToken`. Both `AbortSource` and `AbortToken` provide `is_aborted`, `check`, and `aborted`: `check` returns `AbortedError` if already cancelled, and `aborted` returns an `AbortFut`. Listeners place their node on the stack to join the wait chain; neither cancellation nor drop allocates memory.
 
 ### Errors
 
-`TryLockError::WouldBlock` indicates a non-blocking lock failure. `TryAcquireError` distinguishes `Closed` from `NoPermit`; `ClosedError` indicates the semaphore is closed. `TryRecvError` distinguishes `Empty` from `Closed`; `RecvError` indicates the single-value channel is closed. `SendError<T>` and `TrySendError<T>` preserve the unsent value; the latter distinguishes `Full` from `Closed` and provides `into_inner`.
+`TryLockError::WouldBlock` indicates a non-blocking lock failure, shared by mutexes and RwLocks. `TryAcquireError` distinguishes `Closed` from `NoPermit`; `ClosedError` indicates the semaphore is closed, `GateClosed` indicates the gate is closed, and `AbortedError` indicates the cancellation flag has been set.
+
+`TryRecvError` distinguishes `Empty` from `Closed`; `RecvError` indicates a single-value channel is closed. `SendError<T>` and `TrySendError<T>` retain the value that failed to send; the latter distinguishes `Full` from `Closed` and provides `into_inner`.
+
+Errors with fixed messages implement `Display` and `Error` via the internal `fixed_error!` macro, performing no allocation and carrying no text. With `hio_exec` enabled, `AcquireTimeoutError` distinguishes `Closed` from `TimedOut`.
 
 ## Performance Benchmark Details
 
