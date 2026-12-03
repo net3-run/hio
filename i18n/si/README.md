@@ -21,7 +21,7 @@
 ## ප්‍රධාන විශේෂතා
 
 - ඒක-නියුක්ලියස් ස්කේජුලිං: 56 බයිට් බයස් කායිටිං ටාස්ක් හිඩ්, 2 KB නියත ඔත්තීකරණ වළ සහ ආක්‍රමණාත්මක අධිකාරී ලිස්ට්, 4 KB බිට්මැප් ස්ථරීකරණ තායිම් වියුල, ඒක-නියුක්ලියස් පිරිනැගූ මතකය 64 KB ට වඩා අඩු, උණුසුම් මාර්ගයේ පරමාණුක අණ ශුන්‍ය.
-- භෞතික-පිටුව ඒවාස්සික ප්‍රතිචාර: 4 KB සුළු-පිටුව ද්වි-තල ඒකායන-ස්ථාන-තාලා + ඒකායන තරග-පහළ-සීමාව නොයෙදෙන-පහඳින්වා, පංච-තල පිටුව-සමාන්තර බෆර්-කූඩය සුළු-වතුර-මට්ටම ට ආසන්නව ස්වයංක්‍රීයව භෞතික මතකය ආපසු, දහයියක් නිදහස් සම්බන්ධයන් අන්තර්ජාල-අවස්ථා මතකය 13 MB ට අඩු.
+- භෞතික පිට්ටි නම්‍ය යළි අත්පත්: 4 KB මයික්‍රෝ පිට්ටි ද්වි-ස්තර බිට්මැප් ස්ලොට් මාතෘකාව සහ ශුන්‍ය පෙරවර්තක `PagedGenSlab` ඒකාබද්ධව, ඒකකෝෂී ජන ඉහළ මානයෙන් වැරදුම් ඉලක්ක වළක්වා; පංච-ත්‍රාඩම් පිට්ටි සූජක බෆර් පුස්තකාලය සලිද්‍ය උතුරාමුලය අනුව භෞතික මතකය ස්වයංක්‍රීයව ආපසු ලබාදේ; ස්වාධින crate `hio_idle` සමඟ, Linux මත නිලම් TCP සම්බන්ධතා 20,000 සඳහා සම්බන්ධතාවකට හීප් භාවිතය බයිට් 15 පමණි (මුළු හීප් මතකය 311.2 KiB, විස්තර සඳහා [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) සහ [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem) බලන්න).
 - නිවාඩු සම්පූර්ණ උපාංග ධාවක: Linux මාතෘ පෙළ 5.1+ හි `io_uring` මූලිකව භාවිතා කරන අතර කේරනල් offload පවත්වා ගනී; පැරණි පෙළ හෝ සීමිත ඛද්‍යවලදී `epoll` ට ස්වයංක්‍රීයව ආපසු පනී; `RuntimeBuilder::backend` / `Backend` හෝ `HIO_LINUX_BACKEND` මගින් නියම කළ හැක, `Runtime::backend()` මගින් ව්‍යාවහාරික backend එක විමසාගත හැක; macOS විශාල/පුඩි න්‍යූලි සේව මට්ටම් සහ ආවකාශික බයිට දැනුම්දීම් සඳහා අනුකූලයි; Windows ශුන්‍ය බයිට සජීවීතාව පරීක්ෂාව සහ ත්‍රෛඩය රහිත I/O වෘත්ත එකතු කරයි. සෑම උපාංගයක්ම ස්වාධීන පැකේජයක් ලෙස වෙන් වී උඩ්‍යාපනය කරයි.
 - උපාංග-අඳුරුකූල සුසුම්: ගොඩනැගුමේදී අඩු-බලශක්ති, cgroup CPU භාරකය සහ NUMA ස්ථානීය නෝඩ් අර්ධිකරණය කරයි; ස්වයංක්‍රීයව interrupt-based wait භාවිතා කර, කේරනල් polling ත්‍රෛඩයෙන් ඈත් වී, ring queue ස්ථානීය නෝඩ් වලට ව්‍යාප්ත කරයි; blocking ත්‍රෛඩ උපාංගය අනුව degrade කරයි (macOS පසුබිම් සේව මට්ටම, Windows EcoQoS, Linux ඉරියදු-හිස් න්‍යූලි සමූහයට සීමා); `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL` මගින් ආධාරක කළ හැක.
 - සෞඛ්‍ය-ඛණ්ඩ-ඛණ්ඩ: ජාල-මූලික-තලය, ප්‍රවාහ-ප්‍රයුක්තය, දත්ත-පෝපත්, ස්ථානීය-ක්ෂේත්‍ර-සෝකෙට්, ගොඩනැගීම/පිරිමැදීම, දූත-සචිතා-කිරීම, ආරක්ෂිත-ප්‍රයුක්තය සහ HTML-ඉල්ලුම් එකිනෙකින් වෙන්; අවශ්‍යතාවයට අනුව විශේෂතා සක්‍රීය, අක්‍රීය ඒකක ශුන්‍ය සම්පාදන-වියදම.
@@ -29,17 +29,17 @@
 
 ## තල-පද්ධති පැකේජ-ව්‍යුහය
 
-මෙම ව්‍යාපෘතියට workspace සාමාජිකයන් 32 ක් අඩංගු ය: ප්‍රධාන crate 30 ක් ගිවිසුම්, යටිතල, POSIX පදනම, backend, කාලසටහන්ගත කිරීම, වසම් සහ facade යන කණ්ඩායම් හතට බෙදා ඇති අතර, ඊට අමතරව runtime හරහා බෙන්ච්මාර්ක් කිරීමේ කට්ටලයක් වන `hio_bench` සහ Ctrl+C අනුවර්තන පැකේජයක් වන `hio_ctrl_c` ද අඩංගු ය.
+නිර්මාණය workspace සාල 33කින් සමන්විත වේ: ඉවැරැම, පාදක, POSIX පාදක, පසුපස, සැලසුම්, ප්‍රදේශ සහ මුහුණත යන කල්පූරු 7කට බෙදුණු න්‍යාය crate 30, අතර-runtime ඇස්වැමීම කට්ටය `hio_bench`, ස්වාධින නිලම් මතක සංසන්දන මානකය `hio_bench_mem` සහ Ctrl+C ගැළපුම් පැකේජය `hio_ctrl_c`.
 
 1. ගිවිසුම් ස්ථරය: `hio_trait` (buffer ඛණ්ඩ කිරීම protocol, hardware topology, cross-core wake-up සහ orthogonal driver traits).
 2. මූලික ස්ථරය: `hio_slab` (intrusive linked list සහ micro-page slot table), `hio_buf` (raw pointer ඛණ්ඩ කිරීම, non-atomic slice buffer, 5-මට්ටම් memory pool සහ generic stream combinators), `hio_queue` (cross-process lock-free shared memory ring, sequence lock slot table සහ address wait synchronization).
 3. POSIX පදනම් ස්ථරය: `hio_posix` (Linux සහ macOS backend සංයෝජනයෙන් බෙදාගන්නා POSIX wrapper), `hio_linux_sys` (Linux event loop දෙකට සමභාවි system primitive), `hio_fsblock` (blocking file engine, `fs_driver_impl!` මගින් file driver forwarding උලුත්සැක), `hio_reactor` (POSIX event loop දෙකට සමභාවි readiness engine, `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` සහ `uds_driver_impl!` මගින් socket driver forwarding උලුත්සැක).
 4. backend ස්ථරය: `hio_uring` (zero-wrapper direct connection `io_uring` ring, multi-shot waiters `multishot` state machine බෙදාගනිමින්), `hio_linux` (`io_uring` සහ `epoll` auto-adaptation), `hio_epoll`, `hio_mac`, `hio_win`, pure-memory deterministic chaos test backend `hio_mock` සහ bare-metal backend `hio_bare`. `hio_epoll` සහ `hio_mac` socket සහ file drivers පදනම් ස්ථර macro මගින් උලුත්සැක වන අතර, event loops, public handles සහ platform system calls පමණක් ඉතිරි වේ.
 5. Scheduling ස්ථරය: `hio_exec` (single-core event loop සහ lazy-start blocking pool), `hio_sync` (stack-inlined zero-heap-allocation synchronization primitives), `hio_mesh` (on-demand lazy-allocated cross-core channel mesh), `hio_chan` (blocking සහ async lock-free channel).
-6. Domain ස්ථරය: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` සහ `hio_req`.
-7. facade ස්ථරය: `hio_macro` (pure standard library zero-dependency procedural macro) සහ top-level static assembly facade `hio` (package නාමය සහ library නාමය දෙකම `hio`, internal tuning සහ wiring symbols `#[doc(hidden)]` මගින් එකතු කර ඇත).
+6. ප්‍රදේශ ස්ථරය: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` සහ `hio_req`.
+7. මුහුණත ස්ථරය: `hio_macro` (සුද්ධ ස්ථන්දර්භ පුස්තකාල, ශුන්‍ය රිසයුක්තක process macro) සහ මුල්-තලා ස්ථිතික සංයෝජන මුහුණත `hio` (පැකේජ නාමය සහ පුස්තකාල නාමය දෙකම `hio`, අභ්‍යන්තර සකසුම් සහ රඳවන සිංහනාම `#[doc(hidden)]` මගින් වසා ඇත, `idle-poll` විශේෂාංගය මෙම මුහුණත ස්ථරයේ පමණක් සංරක්ෂිතයි).
 8. අනුවර්තන ස්තරය: `hio_ctrl_c` (ෆැසඩයට ඉහළින් ඇති `Ctrl+C` පෝලිං ලැචය, `hio` හි `signal` විශේෂාංගය මත රඳා පවතී).
-9. Benchmark කට්ටලය: `hio_bench` (අතර-runtime benchmark).
+9. ඇස්වැමීම කට්ටය: `hio_bench` (අතර-runtime උර්මාර්ධතා මානක) සහ `hio_bench_mem` (පරිනිෂ්ඪිත process නිලම් සම්බන්ධතා මතක සාධකය).
 
 ## භාවිතය සහ අතුරුප්‍රවේෂ
 

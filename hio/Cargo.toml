@@ -106,7 +106,7 @@ path = "../signal"
 optional = true
 
 [dependencies.hio_mock]
-version = "0.1.5"
+version = "0.1.6"
 path = "../mock"
 optional = true
 
@@ -209,7 +209,7 @@ features = ["std"]
 
 [target."cfg(not(target_os = \"none\"))".dependencies.hio_net]
 path = "../net"
-version = "0.1.5"
+version = "0.1.6"
 optional = true
 features = ["std"]
 
@@ -258,7 +258,7 @@ default-features = false
 
 [target."cfg(target_os = \"none\")".dependencies.hio_net]
 path = "../net"
-version = "0.1.5"
+version = "0.1.6"
 optional = true
 default-features = false
 

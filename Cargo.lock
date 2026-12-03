@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "hio_mock"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "fastrand",
  "hio_queue",
@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "hio_net"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hio_buf",
  "hio_exec",

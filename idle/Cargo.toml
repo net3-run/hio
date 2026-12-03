@@ -33,7 +33,7 @@ name = "basic"
 required-features = ["mock"]
 
 [dependencies.hio_net]
-version = "0.1.5"
+version = "0.1.6"
 path = "../net"
 
 [dependencies.hio_slab]
@@ -50,7 +50,7 @@ path = "../trait"
 features = ["std"]
 
 [dependencies.hio_mock]
-version = "0.1.5"
+version = "0.1.6"
 path = "../mock"
 optional = true
 

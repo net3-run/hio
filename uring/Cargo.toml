@@ -67,7 +67,7 @@ version = "0.1.4"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.1.4"
+version = "0.1.5"
 path = "../posix"
 optional = true
 

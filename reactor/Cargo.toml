@@ -55,7 +55,7 @@ path = "../buf"
 optional = true
 
 [target."cfg(unix)".dependencies.hio_posix]
-version = "0.1.4"
+version = "0.1.5"
 path = "../posix"
 optional = true
 

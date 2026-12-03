@@ -21,7 +21,7 @@ Runtime async ข้ามแพลตฟอร์มแบบ thread เดี�
 ## จุดเด่นหลัก
 
 - การวางแผนงานแบบแกนเดียว: หัวงานแบบนับออฟเซ็ตขนาด 56 ไบต์, วงพร้อมใช้งานแบบคงที่ 2 KB ประกอบกับ intrusive overflow linked list, ล้อเวลาแบบ hierarchical bitmap ขนาด 4 KB, หน่วยความจำถาวรต่อแกนเดียวต่ำกว่า 64 KB และ hot path ไม่มีคำสั่ง atomic เลย
-- Physical page reclamation แบบยืดหยุ่น: micro-page ขนาด 4 KB มี bitmap slot table สองชั้น ร่วมกับ monotonic generation lower bound เพื่อป้องกัน false hit, page-aligned buffer pool 5 ระดับคืน physical memory ตาม sliding watermark อัตโนมัติ, memory ใน user-space สำหรับ idle connections 100,000 รายการต่ำกว่า 13 MB
+- การคืนเพจฟิสิคัลแบบยืดหยุ่น: ตารางสล็อตบิตแมปสองชั้นสำหรับไมโครเพจขนาด 4 KB ทำงานร่วมกับ `PagedGenSlab` ที่ไม่มีดิสคริมิแนนต์ และใช้ขอบเขตล่างของเจเนอเรชันที่เพิ่มขึ้นแบบโมโนโทนิกเพื่อป้องกันการฮิตผิดพลาด พูลบัฟเฟอร์แบบจัดแนวเพจห้าระดับจะคืนหน่วยความจำฟิสิคัลโดยอัตโนมัติตามวอเตอร์มาร์กแบบเลื่อน เมื่อใช้ร่วมกับ crate อิสระ `hio_idle` บน Linux การเชื่อมต่อ TCP ว่าง 20,000 รายการใช้หน่วยความจำฮีปต่อการเชื่อมต่อเพียง 15 ไบต์ (หน่วยความจำฮีปรวม 311.2 KiB ดูรายละเอียดที่ [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) และ [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem))
 - ไดรเวอร์เนทีฟสำหรับทุกแพลตฟอร์ม: Linux บนเคอร์เนลสมัยใหม่ (5.1+) ใช้ `io_uring` เป็นค่าเริ่มต้นและยังคงรองรับการออฟโหลดไปยังเคอร์เนล โดยจะสลับกลับไปใช้ `epoll` โดยอัตโนมัติบนเคอร์เนลรุ่นเก่าหรือคอนเทนเนอร์ที่ถูกจำกัดสิทธิ์ สามารถระบุผ่าน `RuntimeBuilder::backend` / `Backend` หรือ `HIO_LINUX_BACKEND` และตรวจสอบแบ็กเอนด์ที่ใช้งานจริงผ่าน `Runtime::backend()`; macOS ปรับให้เข้ากับระดับคุณภาพบริการ (QoS) ของคอร์ประสิทธิภาพและคอร์ประหยัดพลังงาน รวมถึงคำใบ้จำนวนไบต์ของเหตุการณ์; Windows ผสานการตรวจสอบการตอบสนองแบบศูนย์ไบต์กับวงแหวนอินพุต/เอาต์พุตแบบไม่ใช้เธรด แต่ละแพลตฟอร์มแยกแพ็กเกจและคอมไพล์แบบแยกส่วน.
 - การปรับจูนแบบปรับตัวตามแพลตฟอร์ม: ตรวจจับสถานะใช้พลังงานต่ำ โควตา CPU ของ cgroup และโหนดโลคัลของ NUMA ขณะสร้าง จากนั้นสลับไปใช้การรออินเทอร์รัพต์โดยอัตโนมัติ หลีกเลี่ยงเธรดที่ทำการโพลในเคอร์เนล และจัดสรรคิวแบบวงแหวนบนโหนดโลคัล; เธรดที่บล็อกจะถูกลดระดับตามแต่ละแพลตฟอร์ม (ระดับ QoS เบื้องหลังบน macOS, EcoQoS บน Windows และจำกัดให้อยู่ในชุดคอร์ประหยัดพลังงานบน Linux) โดยสามารถเขียนทับด้วย `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
 - Capability slices แบบ orthogonal: network foundation, streaming transport, datagram, local domain socket, file I/O, DNS resolution, encrypted transport และ HTTP request แยกอิสระจากกัน เปิด feature ตามที่จำเป็น module ที่ไม่ได้ใช้งานไม่มี compile overhead เลย
@@ -29,17 +29,17 @@ Runtime async ข้ามแพลตฟอร์มแบบ thread เดี�
 
 ## โครงสร้าง package แบบแบ่งชั้น
 
-โครงการมีสมาชิก workspace 32 รายการ: crate หลัก 30 รายการแบ่งเป็น 7 กลุ่ม ได้แก่ contract, foundation, POSIX base, backend, scheduling, domain และ facade นอกจากนี้ยังมีชุด benchmark ข้าม runtime `hio_bench` และแพ็กเกจรองรับ Ctrl+C `hio_ctrl_c`
+โปรเจกต์ประกอบด้วยสมาชิกเวิร์กสเปซ 33 รายการ: crate หลัก 30 รายการแบ่งออกเป็นเจ็ดกลุ่ม ได้แก่ คอนแทรกต์ แกนฐาน พื้นฐาน POSIX แบ็กเอนด์ การจัดตารางงาน โดเมน และฟาซาด นอกจากนี้ยังมีชุดประเมินข้ามรันไทม์ `hio_bench` เบนช์มาร์กเปรียบเทียบหน่วยความจำขณะว่างแบบอิสระ `hio_bench_mem` และแพ็กเกจอะแดปเตอร์ Ctrl+C `hio_ctrl_c`
 
 1. ชั้นสัญญา: `hio_trait` (โปรโตคอลการแยกส่วนบัฟเฟอร์ โทโพโลยีฮาร์ดแวร์ การปลุกข้ามคอร์ และทรейтไดรเวอร์ที่แยกอิสระกัน).
 2. ชั้นรากฐาน: `hio_slab` (ลิงก์ลิสต์แบบอินทรูซีฟและตารางสล็อตไมโครเพจ), `hio_buf` (การแยกส่วนด้วยพอยน์เตอร์ดิบ บัฟเฟอร์แบบสไลซ์ที่ไม่ใช้อะตอมมิก พูลหน่วยความจำห้าระดับ และคอมบิเนเตอร์สตรีมเอนกประสงค์), `hio_queue` (วงแหวนหน่วยความจำใช้ร่วมกันแบบล็อกฟรีข้ามโปรเซส ตารางสล็อตแบบซีเควนซ์ล็อก และการซิงโครไนซ์แบบรอที่อยู่).
 3. ระดับพื้นฐาน POSIX: `hio_posix` (POSIX wrapper ที่ backend Linux และ macOS ใช้ร่วมกัน), `hio_linux_sys` (system primitive ที่ event loop Linux สองตัวใช้ร่วมกัน), `hio_fsblock` (เอ็นจิ้นไฟล์แบบ blocking ใช้ `fs_driver_impl!` สร้าง file driver forwarding), `hio_reactor` (readiness engine ที่ event loop POSIX สองตัวใช้ร่วมกัน ใช้ `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` และ `uds_driver_impl!` สร้าง socket driver forwarding)
 4. ระดับ backend: `hio_uring` (เชื่อมต่อตรงไปยัง `io_uring` ring โดยไม่มี wrapper, multishot awaiter ใช้ state machine `multishot` ร่วมกัน), `hio_linux` (auto-adapt ระหว่าง `io_uring` กับ `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, backend ทดสอบ chaos แบบ deterministic ในหน่วยความจำล้วน `hio_mock` และ backend bare-metal `hio_bare` socket และ file driver ของ `hio_epoll` และ `hio_mac` สร้างโดย macro ระดับพื้นฐาน คงเหลือเฉพาะ event loop, public handle และ platform system call เท่านั้น
 5. ชั้นการจัดกำหนดการ: `hio_exec` (ลูปเหตุการณ์แบบคอร์เดียวและพูลสำหรับงานแบบบล็อกที่เริ่มทำงานเมื่อจำเป็น), `hio_sync` (พริมิทีฟซิงโครไนซ์แบบอินไลน์ในสแตกที่ไม่มีการจัดสรรฮีป), `hio_mesh` (ตาข่ายช่องทางข้ามคอร์ที่จัดสรรเมื่อจำเป็นเท่านั้น), `hio_chan` (ช่องทางแบบล็อกฟรีสำหรับการบล็อกและการทำงานแบบอะซิงโครนัส).
-6. ชั้นโดเมน: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` และ `hio_req`.
-7. ระดับ fasade: `hio_macro` (procedural macro ที่ใช้เฉพาะ standard library ไม่มี dependency) และ fasade static assembly ระดับบนสุด `hio` (ทั้งชื่อ package และชื่อ library คือ `hio` สัญลักษณ์ internal tuning และ wiring จัดการด้วย `#[doc(hidden)]`)
+6. ชั้นโดเมน: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` และ `hio_req`
+7. ชั้นฟาซาด: `hio_macro` (โพรซีเดอร์แมโครที่ใช้ไลบรารีมาตรฐานล้วนและไม่มีดีเพนเดนซี) และฟาซาดสำหรับการประกอบแบบสแตติกระดับบนสุด `hio` (ทั้งชื่อแพ็กเกจและชื่อไลบรารีเป็น `hio` สัญลักษณ์สำหรับการปรับจูนภายในและการเชื่อมประกอบถูกปิดซ่อนไว้ด้วย `#[doc(hidden)]` ส่วนฟีเจอร์ `idle-poll` คงไว้เฉพาะในชั้นฟาซาดนี้)
 8. ชั้นอะแดปเตอร์: `hio_ctrl_c` (แลตช์โพล `Ctrl+C` ที่อยู่เหนือฟาซาด ต้องอาศัยฟีเจอร์ `signal` ของ `hio`)
-9. ชุดประเมิน: `hio_bench` (การประเมินเบนช์มาร์กข้ามรันไทม์).
+9. ชุดประเมิน: `hio_bench` (เบนช์มาร์กประสิทธิภาพข้ามรันไทม์) และ `hio_bench_mem` (การพิสูจน์การใช้หน่วยความจำของการเชื่อมต่อว่างในกระบวนการที่แยกอิสระ)
 
 ## การใช้งานและ interface
 

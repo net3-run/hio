@@ -52,7 +52,7 @@ version = "0.1.5"
 
 [dependencies.hio_net]
 path = "../net"
-version = "0.1.5"
+version = "0.1.6"
 
 [dev-dependencies.hio_mock]
 path = "../mock"

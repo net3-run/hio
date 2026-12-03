@@ -39,7 +39,7 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(unix)".dependencies.hio_posix]
-version = "0.1.4"
+version = "0.1.5"
 path = "../posix"
 features = ["fs"]
 
