@@ -14606,3 +14606,355 @@ BTc6jBWRQfWHLRPPja6MmA # 設計背景
 LAyjf_nvtFMerB_D6CajHA 跨核心通訊有兩種常見做法：共享一個全域佇列，或者為每對核心建立獨立通道。共享佇列需要全域同步，核心越多爭用越重；獨立通道把爭用限制在一對核心之間，但 `core_cnt²` 條環的槽位記憶體可能遠超實際通訊量。`hio_mesh` 保留獨立通道的無鎖性質，同時把槽位分配延遲到首次寫入：固定成本只有 `core_cnt²` 個環頭部與 `core_cnt` 個喚醒門，實際成本隨活躍定向對增長。閒置核心對既不分配槽位，也不產生快取行爭用。
 Mo3ZpKrb1eLoKfKkTy1jLQ 睡眠邊緣的設計針對兩側成本不對稱。生產者在每條消息上只執行一次 `light_barrier` 與一次狀態讀取，`CORE_RUNNING` 或 `CORE_NOTIFIED` 的目標不觸發系統呼叫；消費者每次掛起只執行一次 `heavy_barrier`，並用進入睡眠態後的佇列重查封住遺失喚起窗口。只有從 `CORE_SLEEPING` 認領到 `CORE_PENDING` 的生產者才調用後端喚起，後端接受後才發布 `CORE_NOTIFIED`；失敗則退回 `CORE_SLEEPING`，後續生產者的通知會重新發起這次喚起。撞上 `CORE_PENDING` 在途認領的生產者會等它落定再決定，因此不會出現「已認領但從未送達」卻被當成已通知的邊緣。門按核心獨立填充快取行，一個生產者的通知不會使相鄰核心的睡眠狀態失效。
 YvLxgZjx4Y1p5769L60kFw 套接字放置採用二次隨機選擇：每次只讀取兩個核心的鬆散計數並選擇較輕者，不需要全域鎖，也不需要所有核心的原子快照。`CoreLoadTable` 的計數器各自獨立，選擇結果只是放置提示而非同步點；真正的正確性由 `OwnedConnGuard` 保證，環滿、取消與關閉都會在信封析構時精確回滾一次佔用。選擇器狀態隨埠留在本核，`PowerOfTwo` 與 `RoundRobin` 為常數時間，`LeastLoaded` 為線性掃描。
+$OPzSshKk6xYYtUhv3tOvZg
+VBj9KLkzcbBXEA1sajJXeA # hio_mesh
+l8n7AoliXCY6prisZQFkvw hio 运行时的跨核通信层，面向共享内存多核与线程绑定运行时。它为每对核心维护一条有向单生产者单消费者通道，为每个核心维护一个外部生产者可并发写入的收件箱，并用睡眠边沿协调跨核唤醒。
+HS5JIBkKx9SxToV1X9rVzA 在通道与收件箱之上提供三个子系统：`SockDispatcher` 把监听侧收到的未绑定套接字按负载分散到各核心；`SpawnHub` 按核建立收件箱并拆分为 worker 与 client，`SpawnClient::spawn_on` 把 `!Send` future 投递到指定核心执行；`Sharded<T>` 为每个核心在专属线程上持有一份 `!Send` 服务实例，并提供跨核调用入口。`Sharded` 直接使用每片内部的 `SpawnInbox` 与唤醒槽 `WakeSlot`，不经过 `SpawnHub` 或 `WakeMatrix`。这些路径都只传递所有权，不共享任务状态。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+EwhKRzLDl5Ue9omuyekZDA 惰性分配的有向 SPSC 矩阵：`MeshSpscMatrix::new(core_cnt, ring_cap)` 只分配 `core_cnt²` 个 `CachePad<LazySpscRing<T>>` 头部，槽位数组在首次写入时才分配。未通信的定向对与未使用的对角线不占槽位内存。`CachePad` 在 x86_64 与 aarch64 上按 128 字节对齐，相邻定向对不会互相争用缓存行。矩阵为 `!Sync`，`split` 按核切出唯一的 `CoreEndpoint`；端点 `Send` 而 `!Sync`，保证每条环只有一个生产者线程和一个消费者线程。
+5dMIJc2nsRAUEEUDTNyc8A 分段无盒 MPSC 收件箱：`MpscInbox<T>` 直接以 `hio_queue::MpscSeg<T>` 保存值，首次入队前不分配，稳定流量按 64 槽块复用并保留两块备用块，不再为每条消息装箱。入队先 `pending_cnt.fetch_add(1, Release)` 再写入值，睡眠边沿的重查不会漏掉正在发布的元素；`try_pop` 取出后 `fetch_sub(1, Release)`，遇到已占位未发布的元素时退避而不是空转，`trim_spare` 可归还备用块。生产者通过 `MpscPush<'_, T>` 写入，收件箱本身保持 `!Sync`，单消费者约束成立。`producer` 取得生产者句柄，`drain_batch` 按上限批量取出，`has_pending` 供睡眠边沿重查。
+uf7mkv3_CsVlonO2HANYLQ 睡眠边沿唤醒：`CoreWakeGate<R>` 以 `CORE_RUNNING`、`CORE_SLEEPING`、`CORE_PENDING`、`CORE_NOTIFIED` 四个状态协调两侧，状态机复用 `hio_queue::SleepGate`，与执行器及其他 hio 组件闭合同一条 Dekker 边沿。生产者先发布消息，执行 `light_barrier` 后读取状态；只有 `CORE_SLEEPING -> CORE_PENDING` 这一窄边沿才调用 `RemoteWake` 进入内核，后端接受后才置 `CORE_NOTIFIED`。撞上 `CORE_PENDING` 的生产者等待这次认领落定，不会把未送达的认领当成已通知；唤醒失败则把边沿退回 `CORE_SLEEPING`，下一个生产者（或调用方重试）会重新发起唤醒。消费者 `prepare_sleep` 先进入睡眠态（该操作自带全进程写缓冲刷新），再重查队列，只有确实无工作才允许挂起；挂起返回后调用 `finish_sleep`。`WakeMatrix<R>` 为每个核心保存一条独立的缓存行对齐门，可用 `new` 独立建态，也可用 `new_with_state` 共享执行器的 `CoreState`。
+5GjFkNMPuSoXgx8WQ62cIA 远程执行 `!Send` future：`SpawnClient::spawn_on` 的约束是 `F: AsyncFnOnce() -> T + Send + 'static` 与 `T: Send + 'static`，闭包环境与输出需要跨线程，闭包在目标核心内构造的 future 可以是 `!Send`，可持有 `Rc`、`Cell`、`RefCell`。目标核心在线程进入 `CoreContext` 后执行闭包，并用 `try_spawn_local` 调度 future；panic 被捕获并转换为 `MeshError::TaskPanicked`。结果经 `RemoteJoinHandle<T>` 返回，该句柄基于 `hio_queue::Oneshot` 无锁单值通道，目标核心发布结果时不加锁，可在原核心、第三核心或外部执行器中等待；丢弃句柄只解除等待，不取消任务。
+yCjqoOBl8wCIco-XXQX_nw 对称分片容器：`Sharded<T>` 为每个核心在专属线程上构造一份 `!Send` 服务实例，`invoke_on` / `invoke_on_all` / `map_reduce` 跨核调用并汇聚结果，`stop` 先排空任务再逐个回收。`invoke_on` 只发一次唤醒：任务写入该片的 `SpawnInbox` 后，由分片自己的根唤醒器同时标记目标 Future 并唤醒循环；分片循环与停止信号共用同一个内部无锁唤醒槽 `WakeSlot`，替换旧唤醒器时只把旧盒挂到退休链表，等槽位析构再释放。启动入口分三级：`start_with` 以单位参数启动，`start_with_arg` 接收每核参数，`start_with_enter` 在驱动建立后安装一个随工作线程存活到退出的进入守卫，覆盖 `init` 与全部调用；`start_with_enter_tick` 让分片执行器沿用调用方运行时的定时器刻度。`core_cnt`、`stop` 与 `stop_blocking` 分别查询分片数与异步或同步关闭。
+gipfMiBo08RfPuxYgmGSTg 套接字分发：`SockDispatcher::new(core_cnt, ring_cap, wake, policy)` 固定核心数、环容量、唤醒矩阵与选择策略，`split` 给出每核一个 `SockCorePort`、共享的 `Arc<CoreLoadTable>` 与 `Arc<WakeMatrix<R>>`。`CoreLoadTable` 为每核一条缓存行对齐的 `AtomicU32`；`SelectPolicy::PowerOfTwo` 只做两次松弛读取并在常数时间内选出目标，`RoundRobin` 使用端口私有游标，`LeastLoaded` 线性扫描；随机源为 `fastrand::Rng`，种子由调用方给出。每次分发先由 `OwnedConnGuard::acquire` 占用目标负载槽，环满、取消或关闭时随信封析构自动回滚。目标核心通过 `try_recv_from` 或 `drain_inbox` 取得 `AdoptedSock<S>`，套接字存活期间负载计数保持，守卫释放后将该核心计数减一，无其他连接时归零。`dispatch_to` 直接投递到指定核，`try_recv_envelope_from` 取回带守卫的 `SockEnvelope<S>`；`new_from_remote_li` 用每核唤醒句柄直接建分发器，`load_table` / `wake_gate` / `has_pending` 供工作线程查询。
+FUjSdWX5QRplGnSFU0CTbw # 文件布局
+skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`：模块声明、crate 根重导出、crate 级文档与全局 lint 约束。
+YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`：`MeshError` 的各失败分支与 `Result<T>` 别名。
+CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`：`MeshSpscMatrix` 与每核端点 `CoreEndpoint`。
+gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`：`MpscInbox` 与生产者句柄 `MpscPush`。
+-MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`：`CoreWakeGate` 四态边沿与 `WakeMatrix`。
+5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`：`SpawnHub`、`SpawnClient`、`SpawnWorker` 与基于 `hio_queue::Oneshot` 的 `RemoteJoinHandle`。
+gMYtr4Pkyno8dd_ppDzOAw `src/sharded/`：`Sharded<T>` 对称分片容器，含每片收件箱、唤醒槽、启动握手、停止信号与工作线程生命周期。
+2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`：`SockDispatcher`、`SockCorePort`、`SockDispatchSplit`、`SockEnvelope`、`AdoptedSock`、`CoreLoadTable`、`OwnedConnGuard`、`CoreSelector` 与 `SelectPolicy`。
+if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`：远程执行 `!Send` future 与按核分发套接字的完整演示。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+SMM9gJxIANzW8UHooxVYrA 以下完整可运行示例对应 `examples/spawn_dispatch.rs`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rBUnxJrwnL2wD2QnZKEe9g //! 在工作核上运行 `!Send` future，并在 mesh 各核间分发套接字。
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+iokK0iyZscxufA2rDXofaQ cell::Cell,
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+_YtU8dvlFT6qtuYg1nGsVg io,
+cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+As4aEzTxwtI7ZHq98QH0AQ sync::{
+knDuh0YGkK3icFpC3oMMZA Arc,
+k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
+7mfIgMIZkyGgXJ9ramzgIw mpsc::{Receiver, Sender, channel},
+6kA04s9mH7T-0kh4byaFgg task::{Context, Poll, Wake, Waker},
+HNxYrR34OaywW5ulVv7d2g thread,
+7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
+kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
+SoJG6cA3jLFvQCco-cIm9w use hio_trait::RemoteWake;
+U4_y5nEZ7IcNy1jq_w5MNQ /// 接收远程派生的工作核。
+nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
+YNwnHH3AXrIU5trBEyJeQg /// 交给分发器的套接字数量。
+PZSyto8JqtYjfnTaO9IlDA const CONN_CNT: usize = 16;
+i-p11zkW_xQFAzlb5oR0Mg /// 分发器覆盖的核数。
+ppOo78ofiJz0qiZk4SDusQ const CORE_CNT: usize = 3;
+uZbc_62nxj_KOmdjc-XtkQ /// 环容量：每个分发的套接字都能容纳，不会因队满回滚。
+H-uMR6goxn0MlQDtgXFwqg const RING_CAP: usize = CONN_CNT;
+YerdBsxFtveIK7hh5CPpHQ /// 每轮工作线程处理的作业与任务预算。
+fSN6onUxu-s1thJieNLh0g const BUDGET: usize = 32;
+BRvIEMxGYCTA3fdQ0Erd6w /// 模拟线性套接字：非 `Copy`，因此分发时像真实描述符一样移动。
+eGwAy9acZmvF0AJEMYtpGg struct MockUnboundSock {
+BriXvcErfZm94YpKqtvPQw /// 代替文件描述符的唯一标识。
+hjHyI8RGpDWbGiIr-gLvIg fd_id: usize,
+4bIY41jrWv7k33WB_T6ixA /// 由套接字标识派生的确定性对端地址。
+9C5kx9Bh1iMpJrzy_GbEwA fn addr_for(fd_id: usize) -> SocketAddr {
+t8XUIip8MMru1cJvSpXMWw SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
+ILSXw5pbFd1KkloH5kc9hQ /// 由无界通道支撑的唤醒句柄。
+ISRf8T9QJLPlfv31F8uoQA /// 在睡眠重查与挂起之间发出的唤醒会留在队列中，因此
+RK395SCKUTtZXOAnjB871Q /// 工作线程不会在已经发生的通知上阻塞。
+ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
+Li6bAzbNG9LXz80URDlAkg struct ParkWake {
+-y_CZlV7i06IxGafUQKJ0g /// 唤醒已挂起的工作线程。
+lTU6ryzrSHLdobRmGepIOQ tx: Sender<()>,
+Ld_Bem5u6TsiQbi9tpUxig impl ParkWake {
+QnEK2Ndj81o-7NNxZhTF_w /// 创建工作线程持有的接收端及对应句柄。
+q9D5a18nOlHwr98vWwpTtQ fn new() -> (Self, Receiver<()>) {
+cWF354j-3l1whjVMMR9N1Q let (tx, rx) = channel();
+FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
+6bCrAIVQt1LDLf98fYpUjw /// 为从不挂起的核创建句柄。
+pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
+wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
+xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
+gUidfUDVKW3JPHZ_QXjKLA fn wake(&self) -> io::Result<()> {
+bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+7E04q_V0X_rhHNeXWnO9Yg /// 解除等待线程挂起的本地任务唤醒器。
+22PaOgTuL9FH1AszYp-eFg struct ThreadWake {
+ilavIaTPDis0mQOsRRs4-A /// 阻塞在 `block_on` 中的线程。
+paNCRDvc_vZk3kZDlHhNcg thread: thread::Thread,
+3u5tVzd_Xc3zd-P__XJyvQ impl Wake for ThreadWake {
+bGVM9fJ6XOAtDsqAIBCChA fn wake(self: Arc<Self>) {
+UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
+QmYALOdy8G1YmbbE0esdTA fn wake_by_ref(self: &Arc<Self>) {
+UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
+VMSgqIGIBrlqslpMymyUew /// 在调用线程上驱动 `fut` 直到完成。
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+hFrUh5XwRYvagi0staoP8g let waker = Waker::from(Arc::new(ThreadWake {
+X42kB6cSvYcIklmpBRCt1w thread: thread::current(),
+Msk5ZJTWztGiZy0BIhIj3w let mut cx = Context::from_waker(&waker);
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+NEY6ZKc1JLJIERzvqPXwEA thread::park();
+uuezGEGzGEKsOUARRpodgw /// 为单个核排空派生作业与本地任务，直到 `stop` 置位。
+gZ9szWqHjCxyppjkggKleA fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
+tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
+UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
+YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
+qGR0DRlLa7UnDTgm88yYYQ // `run_step` 先运行排队作业，再在睡眠门的全屏障下
+l2D0U-NEdxQdLKbB0DopFg // 重查收件箱与本地队列，然后才允许挂起。
+AM6sU9VorNYU0LwjQwS_NQ let may_park = worker
+xMt8Slaoj7p2yVyiP6r09w .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
+j_cFRim2DMCFGPr5jzLYLg .expect("run step");
+NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
+ttFploF2D8nEUDovqag9Jw if may_park {
+h9Ji3l5J5ATMxF8FgRnSZQ if ctx.ready().borrow().is_empty() {
+kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
+Al60okxxGjgWbQLU0kQ9aw worker.finish_sleep().expect("finish sleep");
+V8Il2E_pZjy17HcbeGeU3g /// 在 `SPAWN_CORE` 上运行 `!Send` future 并等待结果。
+Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
+sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
+uO9d0xfi_IHrpi_Lnvsl6Q let wake = WakeMatrix::new(vec![park.clone()])?;
+lkDuxxP2544ZJPi3FV-OTA let (worker_li, client) = SpawnHub::new(wake).split();
+ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one worker");
+0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
+QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
+8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
+_akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
+yZz5x5Zf5JjS1QiB62DyVg let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
+YSFCkTWZ2AY6lDIZwRzbaA // 两个 `Rc<Cell>` 局部变量使该 future 成为 `!Send`；二者都只在
+zsZFJf9oS8ImhgOalBiQ6A // 工作核上创建和使用，绝不在调用线程上。
+g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
+KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
+ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
+Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
+LPULD0dVKckdj0VSqyGocQ base.get()
+_mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
+nl8_4J4W24sLJYob--OC9w // 释放挂起的工作线程，让其循环观察到停止标志。
+nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
+17MgL4zFmb6gf7i_6RdG8Q park.wake()?;
+wzsSsaVsnh2ZCfUPzOaupw join.join().expect("worker thread");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+0qrVn4Xqp2jTuIHelTQxog /// 以二次随机选择分发模拟套接字，并检查负载释放。
+6Y0Lm-oVwgx2e-hu2T3VPA fn dispatch_demo() -> Result<(), Box<dyn Error>> {
+Hmge0-gWyFSxk9HJ-n4Vzw let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
+9IBtCXHreyykanLRela9XQ let wake = WakeMatrix::new(remote_li)?;
+3rrMBvyFujnlZegGHvdgUQ let dispatcher = SockDispatcher::<MockUnboundSock, ParkWake>::new(
+G1fhudSr2iTsqt0udpEWiQ CORE_CNT,
+9Kb4vO2MzXSGoHo-0b9npA RING_CAP,
+sUHC_4b1cbZXKacP797HCw wake,
+8G1gJQpnV5Euk0Y_72dRaQ SelectPolicy::PowerOfTwo,
+hf1xvqNrDTwTAJevAOeQCw let (mut port_li, load_table, _wake) = dispatcher.split();
+MXb0y2nvvaGp_zmAuK2OCg // 核 0 充当接受者：每个套接字由二次随机
+lGybPUd7sqGKVK7ebu8XDQ // 策略选定，并经目标核的有向环移动。
+ElyxPUrhxSwEsc-23ETzxQ let acceptor = port_li.first_mut().expect("core 0");
+8ibFjHQxMDdn91NzU2ZsZA for fd_id in 0..CONN_CNT {
+m4LQSvEiQt1HDkIwpxRaRg let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
+fVsSufkY9UHKwW1wJHZZ0A assert!(target < CORE_CNT, "target {target} outside the mesh");
+C1tWUXtWrU5fmtmt6N2VUw // 每个端口排空发往自己核的套接字。
+ZfISduRVcy_kv18EPVt3tA let mut held_li = Vec::with_capacity(CONN_CNT);
+x6IUyfXvBwv0oSJV6Z_izQ for port in &mut port_li {
+l6ft1erQwXr76zloW708MQ let core = port.core_id();
+PTPx-pY6UezWqr2bKa4n2g let before = held_li.len();
+9JhBfa72Yz8V2XqFt7DOWA port.drain_inbox(&mut held_li, usize::MAX);
+tePmaLBLKaB97sKuo5U7qg for adopted in &held_li[before..] {
+zfjAQmAl6qVLhb8zvqt6YQ assert_eq!(adopted.core(), core, "a socket landed on the wrong core");
+mjNiZIFm4k_28Ghv-pohFw assert_eq!(adopted.peer_addr, addr_for(adopted.sock.fd_id));
+Yf0vKKGSqURGglfWFWVuRA assert_eq!(held_li.len(), CONN_CNT);
+pgOgwywv8e1l4mRfZMk2UQ assert_eq!(load_table.total(), CONN_CNT as u64);
+i1P6isxlMJtIEoFD5oluNQ // 丢弃接纳的套接字释放全部守卫，并把负载表归零。
+wef0kI5wx_RTxh9VgR7BnA drop(held_li);
+k78kHIXH6dUim5_zyfN_2g assert_eq!(load_table.total(), 0);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+d5eTX2EEHdJ3HwkMR8jXvw spawn_demo()?;
+H_7XRbfqsqjWPu7w9UIhgg dispatch_demo()?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+BTc6jBWRQfWHLRPPja6MmA # 设计背景
+LAyjf_nvtFMerB_D6CajHA 跨核通信有两种常见做法：共享一个全局队列，或者为每对核心建立独立通道。共享队列需要全局同步，核心越多争用越重；独立通道把争用限制在一对核心之间，但 `core_cnt²` 条环的槽位内存可能远超实际通信量。`hio_mesh` 保留独立通道的无锁性质，同时把槽位分配推迟到首次写入：固定成本只有 `core_cnt²` 个环头部与 `core_cnt` 个唤醒门，实际成本随活跃定向对增长。空闲核心对既不分配槽位，也不产生缓存行争用。
+Mo3ZpKrb1eLoKfKkTy1jLQ 睡眠边沿的设计针对两侧成本不对称。生产者在每条消息上只执行一次 `light_barrier` 与一次状态读取，`CORE_RUNNING` 或 `CORE_NOTIFIED` 的目标不触发系统调用；消费者每次挂起只执行一次 `heavy_barrier`，并用进入睡眠态后的队列重查封住丢失唤醒窗口。只有从 `CORE_SLEEPING` 认领到 `CORE_PENDING` 的生产者才调用后端唤醒，后端接受后才发布 `CORE_NOTIFIED`；失败则退回 `CORE_SLEEPING`，后续生产者的通知会重新发起这次唤醒。撞上 `CORE_PENDING` 在途认领的生产者会等它落定再决定，因此不会出现「已认领但从未送达」却被当成已通知的边沿。门按核心独立填充缓存行，一个生产者的通知不会使相邻核心的睡眠状态失效。
+YvLxgZjx4Y1p5769L60kFw 套接字放置采用二次随机选择：每次只读取两个核心的松弛计数并选择较轻者，不需要全局锁，也不需要所有核心的原子快照。`CoreLoadTable` 的计数器各自独立，选择结果只是放置提示而非同步点；真正的正确性由 `OwnedConnGuard` 保证，环满、取消与关闭都会在信封析构时精确回滚一次占用。选择器状态随端口留在本核，`PowerOfTwo` 与 `RoundRobin` 为常数时间，`LeastLoaded` 为线性扫描。
+@README.md/en/OPzSshKk6xYYtUhv3tOvZg
+VBj9KLkzcbBXEA1sajJXeA # hio_mesh
+l8n7AoliXCY6prisZQFkvw Cross-core communication layer for the hio runtime, targeting shared-memory multi-core and thread-bound runtimes. It maintains a directed single-producer single-consumer channel for each pair of cores, an inbox per core to which external producers can write concurrently, and uses a sleep edge to coordinate cross-core wakeups.
+HS5JIBkKx9SxToV1X9rVzA Provides three subsystems on top of channels and inboxes: `SockDispatcher` distributes unbound sockets received on the listener side across cores by load; `SpawnHub` builds per-core inboxes and splits them into workers and clients, with `SpawnClient::spawn_on` submitting a `!Send` future to a designated core for execution; `Sharded<T>` holds a `!Send` service instance per core on a dedicated thread and exposes cross-core invocation entry points. `Sharded` uses the per-shard `SpawnInbox` and wake slot `WakeSlot` directly, bypassing `SpawnHub` and `WakeMatrix`. All of these paths transfer ownership only; task state is never shared.
+_80e2-l1a72VuFQgP6SQvA # Core Features
+EwhKRzLDl5Ue9omuyekZDA Lazily-allocated directed SPSC matrix: `MeshSpscMatrix::new(core_cnt, ring_cap)` allocates only `core_cnt²` `CachePad<LazySpscRing<T>>` headers; slot arrays are allocated on first write. Directed pairs that have not communicated and unused diagonal entries do not occupy slot memory. `CachePad` is 128-byte aligned on x86_64 and aarch64, so adjacent directed pairs do not contend on cache lines. The matrix is `!Sync`; `split` carves out one unique `CoreEndpoint` per core. Endpoints are `Send` but `!Sync`, guaranteeing one producer thread and one consumer thread per ring.
+5dMIJc2nsRAUEEUDTNyc8A Segmented, boxless MPSC inbox: `MpscInbox<T>` stores values directly in `hio_queue::MpscSeg<T>` with no allocation before the first enqueue; steady traffic reuses 64-slot blocks and keeps two spare blocks, eliminating per-message boxing. Enqueue performs `pending_cnt.fetch_add(1, Release)` before writing the value so a sleep-edge recheck will not miss a concurrently published element; `try_pop` performs `fetch_sub(1, Release)` after removal, backs off rather than spins when it encounters a reserved-but-unpublished slot, and `trim_spare` can return spare blocks. Producers write via `MpscPush<'_, T>`; the inbox itself remains `!Sync`, upholding the single-consumer invariant. `producer` obtains a producer handle, `drain_batch` drains up to a cap, and `has_pending` supports sleep-edge rechecks.
+uf7mkv3_CsVlonO2HANYLQ Sleep-edge wakeup: `CoreWakeGate<R>` coordinates both sides with four states,(`CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, and `CORE_NOTIFIED`. The state machine reuses `hio_queue::SleepGate` and forms the same Dekker edge with的质量 the executor and other hio components. Producers first publish the AND message, then execute `light_barrier` and read the state; only the narrow `CORE_SLEEPING -> CORE_PENDING` edge calls `RemoteWake` to enter the kernel, and only after the backend accepts is `CORE_NOTIFIED` set. Producers that hit `CORE_PENDING` wait for this claim to settle and do not treat an undelivered claim as notified; if the wakeup fails, the edge rolls back to `CORE_SLEEPING`, and the next producer (or a caller retry) initiates the OF wakeup again. The consumer's `prepare_sleep` first enters the sleep state (this operation includes a full-process write-buffer flush), then rechecks the queue, and is allowedTHE to suspend only if there is indeed no work; after suspension returns, it calls `finish_sleep`. `WakeMatrix<R>` stores one independent.y cache-line-aligned gate per core; `new` can build independent state, and `new_with_state` can share the executor'sRES `CoreState`.
+5GjFkNMPuSoXgx8WQ62cIA Remote execution of: `!Send` futures: `SpawnClient::spawn_on` has, bounds `F: AsyncFnOnce() -> T + Send + 'static` and `T: Send + 'static`; the closure environment and output must be cross-thread, while the future constructed by the closure inside the target core may be `!Send` and may hold `Rc`, `Cell`, or `RefCell`. After the thread enters `CoreContext`, the target core runs the closure and schedules the future with `try_spawn_local`; panics are caught and converted to `MeshError::TaskPanicked`. The result is returned through `RemoteJoinHandle<T>`, which is based on the lock-free single-value channel `hio_queue::Oneshot`. The target core publishes the result without locking, and the handle can be awaited on雪 the original核心, a third core, or an external executor; dropping the handle onlyuff cancels the wait and does not cancel the task.
+yCjqoOBl8wCIco-XXQX_nw Symmetric sharded container: `Sharded<T>` constructs a `!Send` service instance per core on a dedicated thread; `invoke_on` / `invoke_on_all` / `map_reduce` invoke across cores and aggregate results, and `stop` drains pending tasks first before reclaiming shards one by one. `invoke_on` issues a single wake: after the task is written to that shard's `SpawnInbox`, the shard's own root waker marks the target Future and wakes the loop in one step. The shard loop and the stop signal share a single internal lock-free wake slot, `WakeSlot`; when replacing an old waker, only the old box is pushed onto the retirement linked list and freed when the slot is dropped. Launch entry points come in three tiers: `start_with` launches with a unit argument, `start_with_arg` accepts a per-core argument, and `start_with_enter` installs an enter guard after the driver is established that persists until the worker thread exits, covering `init` and all invocations; `start_with_enter_tick` lets the shard executor inherit the caller's runtime tick timer. `core_cnt` queries the shard count; `stop` and `stop_blocking` perform asynchronous or synchronous shutdown respectively.
+gipfMiBo08RfPuxYgmGSTg Socket dispatching: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` pins the core count, ring capacity, wake matrix, and selection policy; `split` yields one `SockCorePort` per core, a shared `Arc<CoreLoadTable>`, and an `Arc<WakeMatrix<R>>`. `CoreLoadTable` provides one cache-line-aligned `AtomicU32` per core; `SelectPolicy::PowerOfTwo` performs two relaxed reads and selects the target in constant time, `RoundRobin` uses a port-private cursor, and `LeastLoaded` scans linearly; the random source is `fastrand::Rng`, seeded by the caller. Each dispatch first reserves the target load slot via `OwnedConnGuard::acquire`, rolling back automatically on envelope drop when the ring is full, the operation is cancelled, or the channel is closed. The target core retrieves an `AdoptedSock<S>` via `try_recv_from` or `drain_inbox`; the load count is held for the socket's lifetime and decremented by one when the guard is released, returning to zero when no other connections remain. `dispatch_to` delivers directly to a designated core, and `try_recv_envelope_from` retrieves a guard-wrapped `SockEnvelope<S>`; `new_from_remote_li` builds a dispatcher directly from per-core wake handles, with `load_table` / `wake_gate` / `has_pending` available for worker-thread queries.
+FUjSdWX5QRplGnSFU0CTbw # File Layout
+skV-ZLn_c7OYNwk5xYxI3A `src/lib.rs`: module declarations, crate-root re-exports, crate-level documentation, and global lint constraints.
+YqX_7kZBLXRr5XzQgzYtwg `src/error.rs`: the failure variants of `MeshError` and the `Result<T>` alias.
+CMGQ2D-Gzqw-09Pwyd9vAw `src/spsc.rs`: `MeshSpscMatrix` and the per-core endpoint `CoreEndpoint`.
+gm18fBSeaVaB-1C2J51A7A `src/mpsc.rs`: `MpscInbox` and the producer handle `MpscPush`.
+-MFLT7RZmdkfdAXq6D5P4g `src/wake.rs`: `CoreWakeGate` four-state edge and `WakeMatrix`.
+5RXBtJHSWaX61nIh3umVwg `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker`, and `RemoteJoinHandle` based on `hio_queue::Oneshot`.
+gMYtr4Pkyno8dd_ppDzOAw `src/sharded/`: the `Sharded<T>` symmetric sharded container, encompassing per-shard inbox, wake slot, launch handshake, stop signal, and worker-thread lifecycle.
+2NoyICZAo2BmWpbuw8K99g `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector`, and `SelectPolicy`.
+if0VOHVmYVPjZMkEKpozRw `examples/spawn_dispatch.rs`: a complete demo of remote `!Send` future execution and per-core socket dispatch.
+BXoO_HU2cZBOVow1rNM8zA # Usage and Interfaces
+SMM9gJxIANzW8UHooxVYrA The following fully runnable example corresponds to `examples/spawn_dispatch.rs`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rBUnxJrwnL2wD2QnZKEe9g //! Run `!Send` futures on worker cores and distribute sockets across mesh cores.
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+iokK0iyZscxufA2rDXofaQ cell::Cell,
+bhkN4EsRb9JqR9wDU_qCyg error::Error,
+PChS3HIjARhm-A9k6gz2ZQ future::Future,
+_YtU8dvlFT6qtuYg1nGsVg io,
+cxot4OzwyasKS0i1BTsfCg net::SocketAddr,
+vdQcJwngJWpCyWX7Exj70Q pin::pin,
+9q9lyw7kcFMj8oaLiN8yyg rc::Rc,
+As4aEzTxwtI7ZHq98QH0AQ sync::{
+knDuh0YGkK3icFpC3oMMZA Arc,
+k_C8XPeT2-aIQWCIsXjkYg atomic::{AtomicBool, Ordering},
+7mfIgMIZkyGgXJ9ramzgIw mpsc::{Receiver, Sender, channel},
+6kA04s9mH7T-0kh4byaFgg task::{Context, Poll, Wake, Waker},
+HNxYrR34OaywW5ulVv7d2g thread,
+7SBpjBjruEWDsmSHvgN5mg use hio_exec::CoreContext;
+kMJ0uZ1v0RaZ4rUp16xcXA use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
+SoJG6cA3jLFvQCco-cIm9w use hio_trait::RemoteWake;
+U4_y5nEZ7IcNy1jq_w5MNQ /// The worker core that receives remote spawns.
+nH9EMHDonWsCxo3g4RYpvg const SPAWN_CORE: usize = 0;
+YNwnHH3AXrIU5trBEyJeQg /// Number of sockets handed to the dispatcher.
+PZSyto8JqtYjfnTaO9IlDA const CONN_CNT: usize = 16;
+i-p11zkW_xQFAzlb5oR0Mg /// Number of cores covered by the dispatcher.
+ppOo78ofiJz0qiZk4SDusQ const CORE_CNT: usize = 3;
+uZbc_62nxj_KOmdjc-XtkQ /// Ring capacity: can hold every dispatched socket, so no rollback occurs due to a full queue.
+H-uMR6goxn0MlQDtgXFwqg const RING_CAP: usize = CONN_CNT;
+YerdBsxFtveIK7hh5CPpHQ /// Job and task budget processed by the worker thread per round.
+fSN6onUxu-s1thJieNLh0g const BUDGET: usize = 32;
+BRvIEMxGYCTA3fdQ0Erd6w /// Mock linear socket: not `Copy`, so it moves during dispatch like a real descriptor.
+eGwAy9acZmvF0AJEMYtpGg struct MockUnboundSock {
+BriXvcErfZm94YpKqtvPQw /// Unique identifier that stands in for a file descriptor.
+hjHyI8RGpDWbGiIr-gLvIg fd_id: usize,
+4bIY41jrWv7k33WB_T6ixA /// Deterministic peer address derived from the socket identifier.
+9C5kx9Bh1iMpJrzy_GbEwA fn addr_for(fd_id: usize) -> SocketAddr {
+t8XUIip8MMru1cJvSpXMWw SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
+ILSXw5pbFd1KkloH5kc9hQ /// Wake handle backed by an unbounded channel.
+ISRf8T9QJLPlfv31F8uoQA /// Wakes issued between the sleep recheck and suspension remain queued, so
+RK395SCKUTtZXOAnjB871Q /// the worker thread will not block on a notification that has already occurred.
+ZdYes6FF404lEjFzf4LAJw #[derive(Clone)]
+Li6bAzbNG9LXz80URDlAkg struct ParkWake {
+-y_CZlV7i06IxGafUQKJ0g /// Wakes an already-suspended worker thread.
+lTU6ryzrSHLdobRmGepIOQ tx: Sender<()>,
+Ld_Bem5u6TsiQbi9tpUxig impl ParkWake {
+QnEK2Ndj81o-7NNxZhTF_w /// Creates the receiving end held by the worker thread and the corresponding handle.
+q9D5a18nOlHwr98vWwpTtQ fn new() -> (Self, Receiver<()>) {
+cWF354j-3l1whjVMMR9N1Q let (tx, rx) = channel();
+FhsxOWnh9VGO1VYW2NpWMg (Self { tx }, rx)
+6bCrAIVQt1LDLf98fYpUjw /// Creates a handle for a core that never suspends.
+pNuMyFDbbBuLek_pJKNsvA fn detached() -> Self {
+wXR8K5yhjoHuuLMUoL-RJQ Self::new().0
+xnofCITPZOs8TlN1DMWdkw impl RemoteWake for ParkWake {
+gUidfUDVKW3JPHZ_QXjKLA fn wake(&self) -> io::Result<()> {
+bN-6AxG17QrmeNM4SREhcQ let _ = self.tx.send(());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+7E04q_V0X_rhHNeXWnO9Yg /// Local task waker that unparks the waiting thread.
+22PaOgTuL9FH1AszYp-eFg struct ThreadWake {
+ilavIaTPDis0mQOsRRs4-A /// Thread blocked in `block_on`.
+paNCRDvc_vZk3kZDlHhNcg thread: thread::Thread,
+3u5tVzd_Xc3zd-P__XJyvQ impl Wake for ThreadWake {
+bGVM9fJ6XOAtDsqAIBCChA fn wake(self: Arc<Self>) {
+UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
+QmYALOdy8G1YmbbE0esdTA fn wake_by_ref(self: &Arc<Self>) {
+UMfcq1OQq9movt4F7QhKqA self.thread.unpark();
+VMSgqIGIBrlqslpMymyUew /// Drives `fut` to completion on the calling thread.
+f5ZSWgiLnUHXjTPZagXl-w fn block_on<F: Future>(fut: F) -> F::Output {
+hFrUh5XwRYvagi0staoP8g let waker = Waker::from(Arc::new(ThreadWake {
+X42kB6cSvYcIklmpBRCt1w thread: thread::current(),
+Msk5ZJTWztGiZy0BIhIj3w let mut cx = Context::from_waker(&waker);
+62GnbCG0RfNFzYaRBn3zOw let mut fut = pin!(fut);
+BJx_PDIHhT35WYV1u_-KnQ loop {
+LzI1m5VcveugKVQCNS9B8Q if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+8LJD7QTRCEhPLp3HCyEb6g return out;
+NEY6ZKc1JLJIERzvqPXwEA thread::park();
+uuezGEGzGEKsOUARRpodgw /// Drains spawned jobs and local tasks for a single core until `stop` is set.
+gZ9szWqHjCxyppjkggKleA fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
+tyt6HDIYwOxTL2CGlfIBsw let ctx = CoreContext::new();
+UVuHMU72i__IhPcJS8W0eg let _enter = ctx.enter();
+YBzNQ47BK_4DyhlAKzfKaA while !stop.load(Ordering::Acquire) {
+qGR0DRlLa7UnDTgm88yYYQ // `run_step` first runs queued jobs, then under the full barrier of the sleep gate
+l2D0U-NEdxQdLKbB0DopFg // rechecks the inbox and local queue, and only then allowsalls suspension.
+AM6sU9VorNYU0LwjQwS_NQ let may_park = worker
+xMt8Slaoj7p2yVyiP6r09w .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
+j_cFRim2DMCFGPr5jzLYLg .expect("run step");
+NbQE1LcGVrdh38wnioCJSw ctx.drive_budget(BUDGET);
+ttFploF2D8nEUDovqag9Jw if may_park {
+h9Ji3l5J5ATMxF8FgRnSZQ if ctx.ready().borrow().is_empty() {
+kZW9WsEVqpeivWh3Z5r1Mw let _ = park_rx.recv();
+Al60okxxGjgWbQLU0kQ9aw worker.finish_sleep().expect("finish sleep");
+V8Il2E_pZjy17HcbeGeU3g /// Runs a `!Send` future on `SPAWN_CORE` and waits for the result.
+Rc8C9JZGYIPFmR2s-aN8mQ fn spawn_demo() -> Result<(), Box<dyn Error>> {
+sFbikI7kgMsfzwAMrSohKQ let (park, park_rx) = ParkWake::new();
+uO9d0xfi_IHrpi_Lnvsl6Q let wake = WakeMatrix::new(vec![park.clone()])?;
+lkDuxxP2544ZJPi3FV-OTA let (worker_li, client) = SpawnHub::new(wake).split();
+ZhOAJylZH-JZStviCf6piw let worker = worker_li.into_iter().next().expect("one worker");
+0rLOwuEoQUKXrI16vu4w_w let stop = Arc::new(AtomicBool::new(false));
+QIv7H0QLiV5_Ir-8pik2cw let worker_stop = Arc::clone(&stop);
+8FtQ6f3X3Np0WzrYyZ0fvQ let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
+_akt8E_ui5SVHKIkQZtHpA let caller = thread::current().id();
+yZz5x5Zf5JjS1QiB62DyVg let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
+YSFCkTWZ2AY6lDIZwRzbaA // Two `Rc<Cell>` localkos make this future `!Send`; both are only
+zsZFJf9oS8ImhgOalBiQ6A // created and used on the worker core, never on the calling thread.
+g__6aV1buu4AyWcOpEMz2g let base = Rc::new(Cell::new(1u32));
+KXA0lJEkyHD87fd593V1jA let step = Rc::new(Cell::new(41u32));
+ZYsslPU2G36DBUE841n7gw assert_ne!(thread::current().id(), caller);
+Q9dqWZ7PQYDPEQxBMgJldA base.set(base.get() + step.get());
+LPULD0dVKckdj0VSqyGocQ base.get()
+_mOWvuHg8BdiUByKhNbIaQ assert_eq!(block_on(handle), Ok(42));
+nl8_4J4W24sLJYob--OC9w // Releases the suspended worker thread so that its loop observes the stop flag.
+nVaT4Poi-0P8m6bcEa82WQ stop.store(true, Ordering::Release);
+17MgL4zFmb6gf7i_6RdG8Q park.wake()?;
+wzsSsaVsnh2ZCfUPzOaupw join.join().expect("worker thread");
+IiaUsE3iirBwE11e74ZaEA Ok(())
+0qrVn4Xqp2jTuIHelTQxog /// Dispatches mock sockets with power-of-two random selection and checks load release.
+6Y0Lm-oVwgx2e-hu2T3VPA fn dispatch_demo() -> Result<(), Box<dyn Error>> {
+Hmge0-gWyFSxk9HJ-n4Vzw let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
+9IBtCXHreyykanLRela9XQ let wake = WakeMatrix::new(remote_li)?;
+3rrMBvyFujnlZegGHvdgUQ let dispatcher = SockDispatcher::<MockUnboundSock, ParkWake>::new(
+G1fhudSr2iTsqt0udpEWiQ CORE_CNT,
+9Kb4vO2MzXSGoHo-0b9npA RING_CAP,
+sUHC_4b1cbZXKacP797HCw wake,
+8G1gJQpnV5Euk0Y_72dRaQ SelectPolicy::PowerOfTwo,
+hf1xvqNrDTwTAJevAOeQCw let (mut port_li, load_table, _wake) = dispatcher.split();
+MXb0y2nvvaGp_zmAuK2OCg // Core 0 acts as the acceptor: each socket is selected by power-of-two random
+lGybPUd7sqGKVK7ebu8XDQ // policy and moved through the target core's directed ring.
+ElyxPUrhxSwEsc-23ETzxQ let acceptor = port_li.first_mut().expect("core 0");
+8ibFjHQxMDdn91NzU2ZsZA for fd_id in 0..CONN_CNT {
+m4LQSvEiQt1HDkIwpxRaRg let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
+fVsSufkY9UHKwW1wJHZZ0A assert!(target < CORE_CNT, "target {target} outside the mesh");
+C1tWUXtWrU5fmtmt6N2VUw // Each port drains sockets addressed to its own core.
+ZfISduRVcy_kv18EPVt3tA let mut held_li = Vec::with_capacity(CONN_CNT);
+x6IUyfXvBwv0oSJV6Z_izQ for port in &mut port_li {
+l6ft1erQwXr76zloW708MQ let core = port.core_id();
+PTPx-pY6UezWqr2bKa4n2g let before = held_li.len();
+9JhBfa72Yz8V2XqFt7DOWA port.drain_inbox(&mut held_li, usize::MAX);
+tePmaLBLKaB97sKuo5U7qg for adopted in &held_li[before..] {
+zfjAQmAl6qVLhb8zvqt6YQ assert_eq!(adopted.core(), core, "a socket landed on the wrong core");
+mjNiZIFm4k_28Ghv-pohFw assert_eq!(adopted.peer_addr, addr_for(adopted.sock.fd_id));
+Yf0vKKGSqURGglfWFWVuRA assert_eq!(held_li.len(), CONN_CNT);
+pgOgwywv8e1l4mRfZMk2UQ assert_eq!(load_table.total(), CONN_CNT as u64);
+i1P6isxlMJtIEoFD5oluNQ // Dropping accepted sockets releases all guards and zeroes the load table.
+wef0kI5wx_RTxh9VgR7BnA drop(held_li);
+k78kHIXH6dUim5_zyfN_2g assert_eq!(load_table.total(), 0);
+IiaUsE3iirBwE11e74ZaEA Ok(())
+lDo5Pxod6_q7Sp1uDCwoyw fn main() -> Result<(), Box<dyn Error>> {
+d5eTX2EEHdJ3HwkMR8jXvw spawn_demo()?;
+H_7XRbfqsqjWPu7w9UIhgg dispatch_demo()?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+BTc6jBWRQfWHLRPPja6MmA # Design Rationale
+LAyjf_nvtFMerB_D6CajHA There are two common approaches to cross-core communication: share a single global queue, or create independent channels for each pair of cores. A shared queue requires global synchronization, and contention grows heavier as the number of cores increases; independent channels limit contention to a single pair of cores, but the slot memory for `core_cnt²` rings can far exceed actual traffic. `hio_mesh` retains the lock-free nature of independent channels while deferring slot allocation until the first write: the fixed cost is only `core_cnt²` ring heads and `core_cnt` wake gates, while the actual cost grows with active directed pairs. Idle core pairs neither allocate slots nor cause cache-line contention.
+Mo3ZpKrb1eLoKfKkTy1jLQ The sleep-edge design targets the asymmetric cost on both sides. A producer performs only one `light_barrier` and one state read per message; a target in `CORE_RUNNING` or `CORE_NOTIFIED` does not trigger a system call. A consumer performs only one `heavy_barrier` per suspension and uses a queue recheck after entering the sleep state to close the lost-wakeup window. Only a producer that claims the edge from `CORE_SLEEPING` to `CORE_PENDING` calls the backend wakeup, and only after the backend accepts does it publish `CORE_NOTIFIED`; on failure, the edge rolls back to `CORE_SLEEPING`, and a subsequent producer's notification re-initiates the wakeup. A producer that hits an in-flight `CORE_PENDING` claim waits for it to settle before deciding, so there is no edge that is "claimed but never delivered" yet treated as notified. Gates are cache-line-padded independently per core, so one producer's notification does not invalidate a neighboring core's sleep state.
+YvLxgZjx4Y1p5769L60kFw Socket placement uses power-of-two random selection: each time only two cores' relaxed counts are read and the lighter one chosen, requiring no global lock and no atomic snapshot of all cores. `CoreLoadTable` counters are independent per core; the selection result is a placement hint, not a synchronization point. True correctness is guaranteed by `OwnedConnGuard`; ring-full, cancellation, and close each precisely roll back one acquisition when the envelope is dropped. Selector state stays on the local core with the port. `PowerOfTwo` and `RoundRobin` run in constant time; `LeastLoaded` is a linear scan.

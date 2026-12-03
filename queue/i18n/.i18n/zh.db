@@ -5404,3 +5404,17 @@ TnFP8gJVtn89DjFbij1JNA `ShmPagedSlab` allocates slots within a fixed pre-mapped 
 EjnidtJY5gXprG_a092VBg `ShmError` includes `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap`, and `SlabFull`. `ShmSlabHdr` and `ShmSlabSlot` are the exported slab header and slot structures.
 GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+$YxXPrEftIrGwOuCAcbp1mQ
+kyGP7905UUWm1x-PkzgvgA hio_queue 覆盖 9 个可对比场景，几何平均加速比 ×1.5。
+qJV1KvpZ2fuZmCxxgFgBow ![hio_queue 相对各竞品的几何平均加速比](https://x-0.kdns.fr/x8DLRVM480PVQpEOvTyZRHL1h9ur7d1y7-ejvWTAuME)
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+KbYEJlsl9ShU1XiVJCF1ow | crossbeam | 8 | 1.6 |
+23t7fpB3seXuYUDs5X6jAg | rtrb | 2 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/YxXPrEftIrGwOuCAcbp1mQ
+kyGP7905UUWm1x-PkzgvgA hio_queue covers 9 comparable scenarios, with a geometric mean speedup of ×1.5.
+qJV1KvpZ2fuZmCxxgFgBow ![Geometric mean speedup of hio_queue over each competitor](https://x-0.kdns.fr/x8DLRVM480PVQpEOvTyZRHL1h9ur7d1y7-ejvWTAuME)
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+KbYEJlsl9ShU1XiVJCF1ow | crossbeam | 8 | 1.6 |
+23t7fpB3seXuYUDs5X6jAg | rtrb | 2 | 0.9 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.

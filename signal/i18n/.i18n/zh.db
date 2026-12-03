@@ -11118,3 +11118,13 @@ poKragILYLYgze79K3O9rw # Errors
 gM6KZmYuhza4sP58c8UXPA `SignalError` distinguishes four states: `Io` transparently forwards underlying system errors, `EmptySet` indicates an empty signal set, `Unsupported` indicates the backend does not support the requested signal, and `NoRuntime` indicates the current thread has not entered the `hio_exec` execution context. It implements `From<SignalError> for io::Error`.
 GNakZMKWONZNsIWmoFjxLQ # Performance Benchmark Details
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+$XolanJd6cWj11vLnygzi0Q
+eKnLNke3INduKPAvoPMY2Q hio_signal 覆盖 1 个可对比场景，几何平均加速比 ×3.1。
+UEwryT-uxAqeTz14rGVIcw | 竞品 | 场景数 | 几何平均加速比 |
+JquRcK3Xhv2vaResexP23Q | tokio | 1 | 3.1 |
+5GLvxNU3BNYm7UD4al2bqA 大于 1 表示 hio 更快。
+@bench.md/en/XolanJd6cWj11vLnygzi0Q
+eKnLNke3INduKPAvoPMY2Q hio_signal covers 1 comparable scenario, with a geometric mean speedup of ×3.1.
+UEwryT-uxAqeTz14rGVIcw | Competitor | Scenarios | Geometric mean speedup |
+JquRcK3Xhv2vaResexP23Q | tokio | 1 | 3.1 |
+5GLvxNU3BNYm7UD4al2bqA A value greater than 1 indicates that hio is faster.
