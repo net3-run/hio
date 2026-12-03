@@ -50,15 +50,15 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_reactor]
-version = "0.1.3"
+version = "0.1.4"
 path = "../reactor"
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_slab]
-version = "0.1.6"
+version = "0.1.7"
 path = "../slab"
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_buf]
-version = "0.1.7"
+version = "0.1.8"
 path = "../buf"
 
 [target."cfg(target_os = \"macos\")".dependencies.ihash]
@@ -70,23 +70,23 @@ version = "0.12.5"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_fsblock]
-version = "0.1.3"
+version = "0.1.4"
 path = "../fsblock"
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_posix]
-version = "0.1.3"
+version = "0.1.4"
 path = "../posix"
 
 [target."cfg(target_os = \"macos\")".dependencies.hio_queue]
-version = "0.1.6"
+version = "0.1.7"
 path = "../queue"
 default-features = false
 
 [target."cfg(target_os = \"macos\")".dev-dependencies.hio_queue]
-version = "0.1.6"
+version = "0.1.7"
 path = "../queue"
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.1.4"
+version = "0.1.5"

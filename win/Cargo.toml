@@ -21,6 +21,10 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+targets = ["x86_64-pc-windows-msvc"]
+
 [features]
 default = []
 net = [
@@ -58,10 +62,6 @@ watch = [
   "windows-sys/Win32_System_SystemServices",
   "windows-sys/Win32_System_WindowsProgramming"
 ]
-# Integration tests drive the console-control path directly, because Windows
-# exposes no user-mode call that raises a control event for this process. The
-# empty feature only gates that test hook, so a production build never exports
-# it.
 test-support = []
 
 [[test]]
@@ -71,22 +71,34 @@ required-features = ["signal", "test-support"]
 [lints]
 workspace = true
 
-[target.'cfg(target_os = "windows")'.dependencies]
-hio_buf = { path = "../buf", version = "0.1.7", optional = true }
-hio_queue = { version = "0.1.6", path = "../queue", default-features = false, features = ["std"] }
-hio_slab = { path = "../slab", version = "0.1.6" }
+[target."cfg(target_os = \"windows\")".dependencies]
 ihash = "0.2.4"
-parking_lot = { version = "0.12.5", optional = true }
 
-[target.'cfg(target_os = "windows")'.dev-dependencies]
-parking_lot = "0.12.5"
+[target."cfg(target_os = \"windows\")".dependencies.hio_buf]
+path = "../buf"
+version = "0.1.8"
+optional = true
 
-[target.'cfg(target_os = "windows")'.dependencies.hio_trait]
-path = "../trait"
-version = "0.1.5"
+[target."cfg(target_os = \"windows\")".dependencies.hio_queue]
+version = "0.1.7"
+path = "../queue"
+default-features = false
 features = ["std"]
 
-[target.'cfg(target_os = "windows")'.dependencies.windows-sys]
+[target."cfg(target_os = \"windows\")".dependencies.hio_slab]
+path = "../slab"
+version = "0.1.7"
+
+[target."cfg(target_os = \"windows\")".dependencies.parking_lot]
+version = "0.12.5"
+optional = true
+
+[target."cfg(target_os = \"windows\")".dependencies.hio_trait]
+path = "../trait"
+version = "0.1.6"
+features = ["std"]
+
+[target."cfg(target_os = \"windows\")".dependencies.windows-sys]
 version = "0.101.0"
 features = [
   "Win32_Foundation",
@@ -99,6 +111,5 @@ features = [
   "Win32_System_Threading"
 ]
 
-[package.metadata.docs.rs]
-all-features = true
-targets = ["x86_64-pc-windows-msvc"]
+[target."cfg(target_os = \"windows\")".dev-dependencies]
+parking_lot = "0.12.5"

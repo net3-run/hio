@@ -4818,3 +4818,279 @@ TnFP8gJVtn89DjFbij1JNA `ShmPagedSlab` allokeer spoele binne 'n vas voorgemapping
 EjnidtJY5gXprG_a092VBg `ShmError` bevat `BadMagic`, `VersionMismatch`, `KindMismatch`, `LayoutMismatch`, `Unaligned`, `BufferTooSmall`, `InvalidCap` en `SlabFull`. `ShmSlabHdr` en `ShmSlabSlot` is die geëksporteerde slab-kop- en -spoolstrukture.
 GNakZMKWONZNsIWmoFjxLQ # Prestasie-evaluering besonderhede
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+$bpmOjXby0CiA4TRDuMqVeQ
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+fWoNEZbI1y3lKxEBp0jb2g | queue/mpmc_round_b1024 | hio-mpmc | 20 | crossbeam | 20.7 | 1 |
+lLX-09NzB0MGLrFhyaINCA | queue/mpmc_seg_round | hio-mpmc-seg | 39.2 | crossbeam-seg | 54.2 | 1.4 |
+FdDSH-NuodFpDedtazBmVw | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,972,444 | crossbeam-seg | 5,348,520 | 0.8 |
+QkvtcbUs8Po-dze6PWZjnA | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,715,826 | crossbeam | 6,818,759 | 1.2 |
+a_2phi_Xv8ywcj_O2QAzxA | queue/one_round | hio-one | 1.9 | crossbeam | 21 | 11 |
+ua5Fmnklco90MUF_GgjHMw | queue/spsc_round_b1024 | hio-spsc | 3.6 | rtrb | 5.8 | 1.6 |
+3sr9PUT9mgwI-PGreEh43w | queue/spsc_seg_round | hio-spsc-seg | 3.8 | crossbeam-seg | 54.3 | 14.4 |
+uLDgrB2gKOeYklQJ12YmQg | queue/spsc_seg_xthread | hio-spsc-seg | 1,100,132 | crossbeam-seg | 5,100,544 | 4.6 |
+Fb5grIIGAY6Cmo1FehOzvw | queue/spsc_xthread_b1024 | hio-spsc | 1,167,294 | rtrb | 661,659 | 0.6 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+6TMJVmUEv3sK8woxbgvSQg | queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.3 | 1 |
+NEhcEhbf6KVwTFc6d1d_fg | queue/mpmc_seg_round | hio-mpmc-seg | 28.9 | crossbeam-seg | 32.5 | 1.1 |
+WRIx0IblYmCQX59mIPJOOQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,809,855 | crossbeam-seg | 2,469,190 | 0.9 |
+om_fGYovbnLHJ08KyaBcMA | queue/mpmc_xthread4_b1024 | hio-mpmc | 9,146,637 | crossbeam | 2,514,035 | 0.3 |
+iyQabkkLrg9u5RZBE50QQg | queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.2 |
+pq8l7pLbNo82SWH-c_V58A | queue/spsc_round_b1024 | hio-spsc | 4.2 | rtrb | 4.3 | 1 |
+uAn-lvLQpOHrTkSGdRrS1w | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 32.6 | 8.9 |
+M-2VN4i0VIPaP4ugtNxzIQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,795,919 | crossbeam-seg | 3,913,346 | 2.2 |
+LrIa6l3OQRScHRY83dLyzg | queue/spsc_xthread_b1024 | hio-spsc | 1,235,568 | crossbeam | 1,003,806 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+ftk289CxnpJereQ2vvQ6Yw | queue/mpmc_round_b1024 | hio-mpmc | 11.3 | crossbeam | 12.2 | 1.1 |
+dsstGYGylVtWtFAkRWWXLw | queue/mpmc_seg_round | hio-mpmc-seg | 29.5 | crossbeam-seg | 37.4 | 1.3 |
+pDbznGw7xuH7vZ6jQSU99Q | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,049,286 | crossbeam-seg | 3,030,712 | 0.5 |
+fO4P4LDsTJhD-h6eAS0ZJw | queue/mpmc_xthread4_b1024 | hio-mpmc | 7,441,791 | crossbeam | 13,041,740 | 1.8 |
+agUUqj86haRfuROtq4hrwQ | queue/one_round | hio-one | 2.7 | crossbeam | 12.9 | 4.8 |
+J836Kf41sq6ZBpiTqdW7Ww | queue/spsc_round_b1024 | hio-spsc | 5.3 | rtrb | 5.9 | 1.1 |
+NXoiioH0qJlVZX7bACwyXQ | queue/spsc_seg_round | hio-spsc-seg | 4.7 | crossbeam-seg | 36 | 7.7 |
+TFMssgdJwBkMRxCIgJK8Eg | queue/spsc_seg_xthread | hio-spsc-seg | 3,054,259 | crossbeam-seg | 6,893,024 | 2.3 |
+Km9qe6eVccjC3_LwQSVPGw | queue/spsc_xthread_b1024 | hio-spsc | 769,974 | crossbeam | 1,350,265 | 1.8 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+Y0r34EeI0xJQDFORCwR2lA | queue/mpmc_round_b1024 | hio-mpmc | 11.2 | crossbeam | 11 | 1 |
+nTSZkpGOq7tdp6pDq7G-8A | queue/mpmc_seg_round | hio-mpmc-seg | 27.7 | crossbeam-seg | 33.5 | 1.2 |
+i50ShT8zGApVp-JVSQh8mg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,211,268 | crossbeam-seg | 1,983,639 | 0.9 |
+egNOJQ6G4FbGWH07yTFXeQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,283,009 | crossbeam | 644,585 | 0.1 |
+eOzRObxomZ-y_WFjDaKuIQ | queue/one_round | hio-one | 1.5 | crossbeam | 10.9 | 7.2 |
+mIiUedUcjNQUaCf3CnrETw | queue/spsc_round_b1024 | hio-spsc | 3.5 | rtrb | 3.6 | 1 |
+nPQsmFhiWXw_aDw9tx-i9Q | queue/spsc_seg_round | hio-spsc-seg | 3.2 | crossbeam-seg | 33.4 | 10.4 |
+-0hO5zcMwIOuFF8UbfQyxg | queue/spsc_seg_xthread | hio-spsc-seg | 1,131,492 | crossbeam-seg | 1,898,479 | 1.7 |
+TfIRRydXLHKB96IKUaBKOA | queue/spsc_xthread_b1024 | hio-spsc | 2,593,328 | rtrb | 208,293 | 0.1 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+q30qj_MJ0Z9OqRyCM40RdQ | queue/mpmc_round_b1024 | hio-mpmc | 12 | crossbeam | 11.2 | 0.9 |
+ajmT6oVr_ob0_Z1lc0HPnw | queue/mpmc_seg_round | hio-mpmc-seg | 28 | crossbeam-seg | 32.3 | 1.2 |
+SItQ86P_0SZlYLJSznIqeg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,412,346 | crossbeam-seg | 4,405,126 | 1.8 |
+eHkT-gkcAzt9lamrSDzjuQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 9,382,254 | crossbeam | 6,361,206 | 0.7 |
+uY8oDmhrOwdNGDdmU-e74w | queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.3 |
+0nz51QKadVjUe27yU6eK5g | queue/spsc_round_b1024 | hio-spsc | 3.3 | rtrb | 4.1 | 1.2 |
+LqiQiQGFEe8M2ICw0JanvQ | queue/spsc_seg_round | hio-spsc-seg | 3.5 | crossbeam-seg | 32.4 | 9.4 |
+LG2Kle_AUH0kchU1B8wiDQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,286,323 | crossbeam-seg | 3,590,456 | 2.8 |
+y2aiFK-ImpadP5VtWb8xOg | queue/spsc_xthread_b1024 | hio-spsc | 2,429,078 | crossbeam | 1,018,871 | 0.4 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+BQGYNTxT6pbvDkgjzNS90w | queue/mpmc_round_b1024 | hio-mpmc | 31.7 | crossbeam | 31.9 | 1 |
+S4S2dpMWFm16qjXG5DDHrQ | queue/mpmc_seg_round | hio-mpmc-seg | 45.5 | crossbeam-seg | 49.6 | 1.1 |
+8xd12kRPvuyvaqNG6Qd2SA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,535,049 | crossbeam-seg | 4,560,972 | 1.3 |
+qZQ2dMK5QXqWbCLCSO5tuw | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,775,735 | crossbeam | 5,611,575 | 1 |
+CK_kCZ5wQpSCtDIJxn2E2A | queue/one_round | hio-one | 17.6 | crossbeam | 31.1 | 1.8 |
+jo0AqgY1bhLa3L3-J8gLCw | queue/spsc_round_b1024 | hio-spsc | 10.6 | rtrb | 10.3 | 1 |
+nViWccYTgUDrLg7g9cf9Iw | queue/spsc_seg_round | hio-spsc-seg | 12.4 | crossbeam-seg | 49.4 | 4 |
+wQkevUbP8Y_17lz_ruLYvQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,344,564 | crossbeam-seg | 5,146,253 | 3.8 |
+rMMgG-VlpE6KGKA7aY_Npw | queue/spsc_xthread_b1024 | hio-spsc | 1,486,444 | rtrb | 700,802 | 0.5 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+KxPjIfww1x6BZGuw_puUfA | queue/mpmc_round_b1024 | hio-mpmc | 107.3 | crossbeam | 99.3 | 0.9 |
+CDnbQSstMQ62Vp6qH8Jipw | queue/mpmc_seg_round | hio-mpmc-seg | 173.2 | crossbeam-seg | 176 | 1 |
+z7fHowgdXzSlYcfN_z1jOg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,320,885 | crossbeam-seg | 14,972,187 | 1.2 |
+kFIh3jFHk3Q28xRKuom5cw | queue/mpmc_xthread4_b1024 | hio-mpmc | 39,732,604 | crossbeam | 25,093,802 | 0.6 |
+Dj-5jfHAyLK8h-mBpEFfgw | queue/one_round | hio-one | 36.3 | crossbeam | 98.7 | 2.7 |
+ZLABVT4s8-y22zpi43tWoQ | queue/spsc_round_b1024 | hio-spsc | 46.3 | rtrb | 63.2 | 1.4 |
+EE6UYbjDEHvpWXRGjDdv0A | queue/spsc_seg_round | hio-spsc-seg | 59.5 | crossbeam-seg | 180.4 | 3 |
+5-hklbg7bQnyDmPd4Yf5EQ | queue/spsc_seg_xthread | hio-spsc-seg | 5,360,677 | crossbeam-seg | 12,232,344 | 2.3 |
+qvVzej-DodwcR2MCReOOCQ | queue/spsc_xthread_b1024 | hio-spsc | 4,306,510 | rtrb | 4,109,167 | 1 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+3ueag2AoMoeRMcz07jpfsw | queue/mpmc_round_b1024 | hio-mpmc | 12.1 | crossbeam | 11.8 | 1 |
+jrvV0jmDZh2Y41BkzRMQLA | queue/mpmc_seg_round | hio-mpmc-seg | 16.6 | crossbeam-seg | 15.1 | 0.9 |
+IfmSwlEqCJGME8SmJqfxSQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,404,750 | crossbeam-seg | 1,469,334 | 1 |
+SLlGN6gytOntb7TKfrBXrQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 11,486,500 | crossbeam | 4,165,042 | 0.4 |
+UtSofCQZ-PUtC4w3VvZODA | queue/one_round | hio-one | 8.3 | crossbeam | 15.3 | 1.8 |
+pK4qtT4CL8CdLwNmwmgDmw | queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 4.8 | 1 |
+VQisjUatCQOb_-rWGTp5ug | queue/spsc_seg_round | hio-spsc-seg | 4.7 | crossbeam-seg | 15.1 | 3.2 |
+EOy4szgruS08l4cMzN_mBg | queue/spsc_seg_xthread | hio-spsc-seg | 162,541 | crossbeam-seg | 902,500 | 5.6 |
+ZoCy1TrRbDI2-gSPhwiIZw | queue/spsc_xthread_b1024 | hio-spsc | 210,334 | rtrb | 281,708 | 1.3 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+diCC83QhWWi-aqBWH1FImQ | queue/mpmc_round_b1024 | hio-mpmc | 12.7 | crossbeam | 12.6 | 1 |
+nqxPi0YJjplJr3cuLrz2Bw | queue/mpmc_seg_round | hio-mpmc-seg | 17.6 | crossbeam-seg | 15.9 | 0.9 |
+rdKqfFxTjCu_zwmhhcwibA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,454,125 | crossbeam-seg | 1,435,292 | 1 |
+zmjD5rGJ5LRvD0osWffTOg | queue/mpmc_xthread4_b1024 | hio-mpmc | 1,705,792 | crossbeam | 3,009,625 | 1.8 |
+cqWfCbn129MQzpQSDv8ITw | queue/one_round | hio-one | 8.9 | crossbeam | 16.3 | 1.8 |
+C6ecwQT9DJrRwODgZausig | queue/spsc_round_b1024 | hio-spsc | 5.5 | rtrb | 5.6 | 1 |
+SvsBhkgqqkb1PQZu5WBfCg | queue/spsc_seg_round | hio-spsc-seg | 5 | crossbeam-seg | 16.1 | 3.3 |
+143DZxXHO2fT7QvPOAWbwg | queue/spsc_seg_xthread | hio-spsc-seg | 175,125 | crossbeam-seg | 898,291 | 5.1 |
+gwEF7qYiQgwy-noBDUdypw | queue/spsc_xthread_b1024 | hio-spsc | 236,416 | crossbeam | 727,833 | 3.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+txkJMDdDjGuBWrZzS623sA | queue/mpmc_round_b1024 | hio-mpmc | 20.7 | crossbeam | 15.1 | 0.7 |
+D_m4VxVlzTQRt8CrPhKvXw | queue/mpmc_seg_round | hio-mpmc-seg | 32.7 | crossbeam-seg | 40.1 | 1.2 |
+bz6XLRgXKIRUSpBUU9AWSg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,579,300 | crossbeam-seg | 1,595,100 | 1 |
+Ysen_xBXEO6CtzeBnEnA1g | queue/mpmc_xthread4_b1024 | hio-mpmc | 1,064,700 | crossbeam | 1,311,800 | 1.2 |
+Pw9KSAiIaz2pQIw9GQf8zw | queue/one_round | hio-one | 1.6 | crossbeam | 17.8 | 10.8 |
+8rig7T30JJtaAKNRV520fw | queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 4.2 | 0.9 |
+4HCdIAoq8IXWYzA0eBkuCw | queue/spsc_seg_round | hio-spsc-seg | 3.6 | crossbeam-seg | 41.2 | 11.3 |
+kEeA9X6eF84duyq-DnZnbQ | queue/spsc_seg_xthread | hio-spsc-seg | 464,400 | crossbeam-seg | 1,518,300 | 3.3 |
+5jI-NnTJ8g4FpOYYDidZ2g | queue/spsc_xthread_b1024 | hio-spsc | 870,600 | rtrb | 251,600 | 0.3 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 核
+nCN01bg7O-dyOLwextVrZQ 耗时单位：纳秒（ns）；加速比 = 竞品中位耗时 / hio 中位耗时。
+1oRVPhkuwNoxCV2HHp4YjA | 场景 | hio 最快实现 | hio 中位耗时 | 最优竞品 | 竞品中位耗时 | 加速比 |
+dkeHao-rNrv25HWHwHPN9A | queue/mpmc_round_b1024 | hio-mpmc | 61.6 | crossbeam | 64.1 | 1 |
+WrB6EDgRSDYknvL_OYxNWQ | queue/mpmc_seg_round | hio-mpmc-seg | 111.4 | crossbeam-seg | 134.4 | 1.2 |
+dG3ZWYLGiBTlp6vPqbboEA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,440,000 | crossbeam-seg | 5,433,800 | 1.2 |
+9qiaXDtHQ0gqXXdO5Rma3Q | queue/mpmc_xthread4_b1024 | hio-mpmc | 3,769,000 | crossbeam | 3,215,300 | 0.9 |
+tZCc2l2vMFJMZG0rDLqUzw | queue/one_round | hio-one | 22.8 | crossbeam | 63.8 | 2.8 |
+QzrQVnwETMpVxvpMuDkFjA | queue/spsc_round_b1024 | hio-spsc | 27 | rtrb | 34.3 | 1.3 |
+6T4YkJPj8x1jaZXWR9-X-w | queue/spsc_seg_round | hio-spsc-seg | 34.1 | crossbeam-seg | 134.4 | 3.9 |
+MglphY03KvdzD7aKHsctxA | queue/spsc_seg_xthread | hio-spsc-seg | 1,961,900 | crossbeam-seg | 5,016,800 | 2.6 |
+QuImV2QNx1lCuTWXfXrnoA | queue/spsc_xthread_b1024 | hio-spsc | 1,840,800 | crossbeam | 3,105,600 | 1.7 |
+@bench/detail.md/en/bpmOjXby0CiA4TRDuMqVeQ
+2pCd2fD50A2Q36nzxBG3hQ # Linux x86_64
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+fWoNEZbI1y3lKxEBp0jb2g | queue/mpmc_round_b1024 | hio-mpmc | 20 | crossbeam | 20.7 | 1 |
+lLX-09NzB0MGLrFhyaINCA | queue/mpmc_seg_round | hio-mpmc-seg | 39.2 | crossbeam-seg | 54.2 | 1.4 |
+FdDSH-NuodFpDedtazBmVw | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,972,444 | crossbeam-seg | 5,348,520 | 0.8 |
+QkvtcbUs8Po-dze6PWZjnA | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,715,826 | crossbeam | 6,818,759 | 1.2 |
+a_2phi_Xv8ywcj_O2QAzxA | queue/one_round | hio-one | 1.9 | crossbeam | 21 | 11 |
+ua5Fmnklco90MUF_GgjHMw | queue/spsc_round_b1024 | hio-spsc | 3.6 | rtrb | 5.8 | 1.6 |
+3sr9PUT9mgwI-PGreEh43w | queue/spsc_seg_round | hio-spsc-seg | 3.8 | crossbeam-seg | 54.3 | 14.4 |
+uLDgrB2gKOeYklQJ12YmQg | queue/spsc_seg_xthread | hio-spsc-seg | 1,100,132 | crossbeam-seg | 5,100,544 | 4.6 |
+Fb5grIIGAY6Cmo1FehOzvw | queue/spsc_xthread_b1024 | hio-spsc | 1,167,294 | rtrb | 661,659 | 0.6 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+6TMJVmUEv3sK8woxbgvSQg | queue/mpmc_round_b1024 | hio-mpmc | 11.6 | crossbeam | 11.3 | 1 |
+NEhcEhbf6KVwTFc6d1d_fg | queue/mpmc_seg_round | hio-mpmc-seg | 28.9 | crossbeam-seg | 32.5 | 1.1 |
+WRIx0IblYmCQX59mIPJOOQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,809,855 | crossbeam-seg | 2,469,190 | 0.9 |
+om_fGYovbnLHJ08KyaBcMA | queue/mpmc_xthread4_b1024 | hio-mpmc | 9,146,637 | crossbeam | 2,514,035 | 0.3 |
+iyQabkkLrg9u5RZBE50QQg | queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.2 |
+pq8l7pLbNo82SWH-c_V58A | queue/spsc_round_b1024 | hio-spsc | 4.2 | rtrb | 4.3 | 1 |
+uAn-lvLQpOHrTkSGdRrS1w | queue/spsc_seg_round | hio-spsc-seg | 3.7 | crossbeam-seg | 32.6 | 8.9 |
+M-2VN4i0VIPaP4ugtNxzIQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,795,919 | crossbeam-seg | 3,913,346 | 2.2 |
+LrIa6l3OQRScHRY83dLyzg | queue/spsc_xthread_b1024 | hio-spsc | 1,235,568 | crossbeam | 1,003,806 | 0.8 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+ftk289CxnpJereQ2vvQ6Yw | queue/mpmc_round_b1024 | hio-mpmc | 11.3 | crossbeam | 12.2 | 1.1 |
+dsstGYGylVtWtFAkRWWXLw | queue/mpmc_seg_round | hio-mpmc-seg | 29.5 | crossbeam-seg | 37.4 | 1.3 |
+pDbznGw7xuH7vZ6jQSU99Q | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 6,049,286 | crossbeam-seg | 3,030,712 | 0.5 |
+fO4P4LDsTJhD-h6eAS0ZJw | queue/mpmc_xthread4_b1024 | hio-mpmc | 7,441,791 | crossbeam | 13,041,740 | 1.8 |
+agUUqj86haRfuROtq4hrwQ | queue/one_round | hio-one | 2.7 | crossbeam | 12.9 | 4.8 |
+J836Kf41sq6ZBpiTqdW7Ww | queue/spsc_round_b1024 | hio-spsc | 5.3 | rtrb | 5.9 | 1.1 |
+NXoiioH0qJlVZX7bACwyXQ | queue/spsc_seg_round | hio-spsc-seg | 4.7 | crossbeam-seg | 36 | 7.7 |
+TFMssgdJwBkMRxCIgJK8Eg | queue/spsc_seg_xthread | hio-spsc-seg | 3,054,259 | crossbeam-seg | 6,893,024 | 2.3 |
+Km9qe6eVccjC3_LwQSVPGw | queue/spsc_xthread_b1024 | hio-spsc | 769,974 | crossbeam | 1,350,265 | 1.8 |
+GhRMLHJk0UY8-5L_w-5OBw # Linux x86_64 · 4 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+Y0r34EeI0xJQDFORCwR2lA | queue/mpmc_round_b1024 | hio-mpmc | 11.2 | crossbeam | 11 | 1 |
+nTSZkpGOq7tdp6pDq7G-8A | queue/mpmc_seg_round | hio-mpmc-seg | 27.7 | crossbeam-seg | 33.5 | 1.2 |
+i50ShT8zGApVp-JVSQh8mg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,211,268 | crossbeam-seg | 1,983,639 | 0.9 |
+egNOJQ6G4FbGWH07yTFXeQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,283,009 | crossbeam | 644,585 | 0.1 |
+eOzRObxomZ-y_WFjDaKuIQ | queue/one_round | hio-one | 1.5 | crossbeam | 10.9 | 7.2 |
+mIiUedUcjNQUaCf3CnrETw | queue/spsc_round_b1024 | hio-spsc | 3.5 | rtrb | 3.6 | 1 |
+nPQsmFhiWXw_aDw9tx-i9Q | queue/spsc_seg_round | hio-spsc-seg | 3.2 | crossbeam-seg | 33.4 | 10.4 |
+-0hO5zcMwIOuFF8UbfQyxg | queue/spsc_seg_xthread | hio-spsc-seg | 1,131,492 | crossbeam-seg | 1,898,479 | 1.7 |
+TfIRRydXLHKB96IKUaBKOA | queue/spsc_xthread_b1024 | hio-spsc | 2,593,328 | rtrb | 208,293 | 0.1 |
+bBsFT4enWTDadeeTLPDmjg # Linux x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+q30qj_MJ0Z9OqRyCM40RdQ | queue/mpmc_round_b1024 | hio-mpmc | 12 | crossbeam | 11.2 | 0.9 |
+ajmT6oVr_ob0_Z1lc0HPnw | queue/mpmc_seg_round | hio-mpmc-seg | 28 | crossbeam-seg | 32.3 | 1.2 |
+SItQ86P_0SZlYLJSznIqeg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 2,412,346 | crossbeam-seg | 4,405,126 | 1.8 |
+eHkT-gkcAzt9lamrSDzjuQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 9,382,254 | crossbeam | 6,361,206 | 0.7 |
+uY8oDmhrOwdNGDdmU-e74w | queue/one_round | hio-one | 1.8 | crossbeam | 11.3 | 6.3 |
+0nz51QKadVjUe27yU6eK5g | queue/spsc_round_b1024 | hio-spsc | 3.3 | rtrb | 4.1 | 1.2 |
+LqiQiQGFEe8M2ICw0JanvQ | queue/spsc_seg_round | hio-spsc-seg | 3.5 | crossbeam-seg | 32.4 | 9.4 |
+LG2Kle_AUH0kchU1B8wiDQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,286,323 | crossbeam-seg | 3,590,456 | 2.8 |
+y2aiFK-ImpadP5VtWb8xOg | queue/spsc_xthread_b1024 | hio-spsc | 2,429,078 | crossbeam | 1,018,871 | 0.4 |
+es5On1TDNNoCGgbU0-jUcA # Linux aarch64
+2GTPDu9oHO02ZYW35y2low # Linux aarch64 · 6 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+BQGYNTxT6pbvDkgjzNS90w | queue/mpmc_round_b1024 | hio-mpmc | 31.7 | crossbeam | 31.9 | 1 |
+S4S2dpMWFm16qjXG5DDHrQ | queue/mpmc_seg_round | hio-mpmc-seg | 45.5 | crossbeam-seg | 49.6 | 1.1 |
+8xd12kRPvuyvaqNG6Qd2SA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 3,535,049 | crossbeam-seg | 4,560,972 | 1.3 |
+qZQ2dMK5QXqWbCLCSO5tuw | queue/mpmc_xthread4_b1024 | hio-mpmc | 5,775,735 | crossbeam | 5,611,575 | 1 |
+CK_kCZ5wQpSCtDIJxn2E2A | queue/one_round | hio-one | 17.6 | crossbeam | 31.1 | 1.8 |
+jo0AqgY1bhLa3L3-J8gLCw | queue/spsc_round_b1024 | hio-spsc | 10.6 | rtrb | 10.3 | 1 |
+nViWccYTgUDrLg7g9cf9Iw | queue/spsc_seg_round | hio-spsc-seg | 12.4 | crossbeam-seg | 49.4 | 4 |
+wQkevUbP8Y_17lz_ruLYvQ | queue/spsc_seg_xthread | hio-spsc-seg | 1,344,564 | crossbeam-seg | 5,146,253 | 3.8 |
+rMMgG-VlpE6KGKA7aY_Npw | queue/spsc_xthread_b1024 | hio-spsc | 1,486,444 | rtrb | 700,802 | 0.5 |
+CBZ_xkrvfV8qyAxH3ABD3g # Linux aarch64 · 1 core
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+KxPjIfww1x6BZGuw_puUfA | queue/mpmc_round_b1024 | hio-mpmc | 107.3 | crossbeam | 99.3 | 0.9 |
+CDnbQSstMQ62Vp6qH8Jipw | queue/mpmc_seg_round | hio-mpmc-seg | 173.2 | crossbeam-seg | 176 | 1 |
+z7fHowgdXzSlYcfN_z1jOg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 12,320,885 | crossbeam-seg | 14,972,187 | 1.2 |
+kFIh3jFHk3Q28xRKuom5cw | queue/mpmc_xthread4_b1024 | hio-mpmc | 39,732,604 | crossbeam | 25,093,802 | 0.6 |
+Dj-5jfHAyLK8h-mBpEFfgw | queue/one_round | hio-one | 36.3 | crossbeam | 98.7 | 2.7 |
+ZLABVT4s8-y22zpi43tWoQ | queue/spsc_round_b1024 | hio-spsc | 46.3 | rtrb | 63.2 | 1.4 |
+EE6UYbjDEHvpWXRGjDdv0A | queue/spsc_seg_round | hio-spsc-seg | 59.5 | crossbeam-seg | 180.4 | 3 |
+5-hklbg7bQnyDmPd4Yf5EQ | queue/spsc_seg_xthread | hio-spsc-seg | 5,360,677 | crossbeam-seg | 12,232,344 | 2.3 |
+qvVzej-DodwcR2MCReOOCQ | queue/spsc_xthread_b1024 | hio-spsc | 4,306,510 | rtrb | 4,109,167 | 1 |
+8nuDx6ioJVG0XWZWoFC0_Q # macOS aarch64
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+3ueag2AoMoeRMcz07jpfsw | queue/mpmc_round_b1024 | hio-mpmc | 12.1 | crossbeam | 11.8 | 1 |
+jrvV0jmDZh2Y41BkzRMQLA | queue/mpmc_seg_round | hio-mpmc-seg | 16.6 | crossbeam-seg | 15.1 | 0.9 |
+IfmSwlEqCJGME8SmJqfxSQ | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,404,750 | crossbeam-seg | 1,469,334 | 1 |
+SLlGN6gytOntb7TKfrBXrQ | queue/mpmc_xthread4_b1024 | hio-mpmc | 11,486,500 | crossbeam | 4,165,042 | 0.4 |
+UtSofCQZ-PUtC4w3VvZODA | queue/one_round | hio-one | 8.3 | crossbeam | 15.3 | 1.8 |
+pK4qtT4CL8CdLwNmwmgDmw | queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 4.8 | 1 |
+VQisjUatCQOb_-rWGTp5ug | queue/spsc_seg_round | hio-spsc-seg | 4.7 | crossbeam-seg | 15.1 | 3.2 |
+EOy4szgruS08l4cMzN_mBg | queue/spsc_seg_xthread | hio-spsc-seg | 162,541 | crossbeam-seg | 902,500 | 5.6 |
+ZoCy1TrRbDI2-gSPhwiIZw | queue/spsc_xthread_b1024 | hio-spsc | 210,334 | rtrb | 281,708 | 1.3 |
+wIoGA8OUCOwKQ8hz2nrcWg # macOS aarch64 · 12 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+diCC83QhWWi-aqBWH1FImQ | queue/mpmc_round_b1024 | hio-mpmc | 12.7 | crossbeam | 12.6 | 1 |
+nqxPi0YJjplJr3cuLrz2Bw | queue/mpmc_seg_round | hio-mpmc-seg | 17.6 | crossbeam-seg | 15.9 | 0.9 |
+rdKqfFxTjCu_zwmhhcwibA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,454,125 | crossbeam-seg | 1,435,292 | 1 |
+zmjD5rGJ5LRvD0osWffTOg | queue/mpmc_xthread4_b1024 | hio-mpmc | 1,705,792 | crossbeam | 3,009,625 | 1.8 |
+cqWfCbn129MQzpQSDv8ITw | queue/one_round | hio-one | 8.9 | crossbeam | 16.3 | 1.8 |
+C6ecwQT9DJrRwODgZausig | queue/spsc_round_b1024 | hio-spsc | 5.5 | rtrb | 5.6 | 1 |
+SvsBhkgqqkb1PQZu5WBfCg | queue/spsc_seg_round | hio-spsc-seg | 5 | crossbeam-seg | 16.1 | 3.3 |
+143DZxXHO2fT7QvPOAWbwg | queue/spsc_seg_xthread | hio-spsc-seg | 175,125 | crossbeam-seg | 898,291 | 5.1 |
+gwEF7qYiQgwy-noBDUdypw | queue/spsc_xthread_b1024 | hio-spsc | 236,416 | crossbeam | 727,833 | 3.1 |
+FDAurE8GKsJMwdFOz4fLbA # Windows x86_64
+3pv6LMO8QUALwvtKCSPMEA # Windows x86_64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+txkJMDdDjGuBWrZzS623sA | queue/mpmc_round_b1024 | hio-mpmc | 20.7 | crossbeam | 15.1 | 0.7 |
+D_m4VxVlzTQRt8CrPhKvXw | queue/mpmc_seg_round | hio-mpmc-seg | 32.7 | crossbeam-seg | 40.1 | 1.2 |
+bz6XLRgXKIRUSpBUU9AWSg | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 1,579,300 | crossbeam-seg | 1,595,100 | 1 |
+Ysen_xBXEO6CtzeBnEnA1g | queue/mpmc_xthread4_b1024 | hio-mpmc | 1,064,700 | crossbeam | 1,311,800 | 1.2 |
+Pw9KSAiIaz2pQIw9GQf8zw | queue/one_round | hio-one | 1.6 | crossbeam | 17.8 | 10.8 |
+8rig7T30JJtaAKNRV520fw | queue/spsc_round_b1024 | hio-spsc | 4.7 | rtrb | 4.2 | 0.9 |
+4HCdIAoq8IXWYzA0eBkuCw | queue/spsc_seg_round | hio-spsc-seg | 3.6 | crossbeam-seg | 41.2 | 11.3 |
+kEeA9X6eF84duyq-DnZnbQ | queue/spsc_seg_xthread | hio-spsc-seg | 464,400 | crossbeam-seg | 1,518,300 | 3.3 |
+5jI-NnTJ8g4FpOYYDidZ2g | queue/spsc_xthread_b1024 | hio-spsc | 870,600 | rtrb | 251,600 | 0.3 |
+u_mtc8wBrAeVmqijl9yEzg # Windows aarch64
+6yPX2tuUvzOOcZAhtwpEzQ # Windows aarch64 · 8 cores
+nCN01bg7O-dyOLwextVrZQ Time unit: nanoseconds (ns); speedup = competitor median time / hio median time.
+1oRVPhkuwNoxCV2HHp4YjA | Scenario | hio fastest impl | hio median time | Best competitor | Competitor median time | Speedup |
+dkeHao-rNrv25HWHwHPN9A | queue/mpmc_round_b1024 | hio-mpmc | 61.6 | crossbeam | 64.1 | 1 |
+WrB6EDgRSDYknvL_OYxNWQ | queue/mpmc_seg_round | hio-mpmc-seg | 111.4 | crossbeam-seg | 134.4 | 1.2 |
+dG3ZWYLGiBTlp6vPqbboEA | queue/mpmc_seg_xthread4 | hio-mpmc-seg | 4,440,000 | crossbeam-seg | 5,433,800 | 1.2 |
+9qiaXDtHQ0gqXXdO5Rma3Q | queue/mpmc_xthread4_b1024 | hio-mpmc | 3,769,000 | crossbeam | 3,215,300 | 0.9 |
+tZCc2l2vMFJMZG0rDLqUzw | queue/one_round | hio-one | 22.8 | crossbeam | 63.8 | 2.8 |
+QzrQVnwETMpVxvpMuDkFjA | queue/spsc_round_b1024 | hio-spsc | 27 | rtrb | 34.3 | 1.3 |
+6T4YkJPj8x1jaZXWR9-X-w | queue/spsc_seg_round | hio-spsc-seg | 34.1 | crossbeam-seg | 134.4 | 3.9 |
+MglphY03KvdzD7aKHsctxA | queue/spsc_seg_xthread | hio-spsc-seg | 1,961,900 | crossbeam-seg | 5,016,800 | 2.6 |
+QuImV2QNx1lCuTWXfXrnoA | queue/spsc_xthread_b1024 | hio-spsc | 1,840,800 | crossbeam | 3,105,600 | 1.7 |

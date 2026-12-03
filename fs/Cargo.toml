@@ -54,25 +54,25 @@ workspace = true
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.1.4"
+version = "0.1.5"
 
 [dev-dependencies.hio_mock]
 path = "../mock"
-version = "0.1.4"
+version = "0.1.5"
 
 [target."cfg(target_os = \"macos\")".dev-dependencies.hio_mac]
 path = "../mac"
-version = "0.1.3"
+version = "0.1.4"
 features = ["fs", "tcp"]
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_linux]
 path = "../linux"
-version = "0.1.3"
+version = "0.1.4"
 features = ["fs", "tcp"]
 
 [target."cfg(target_os = \"windows\")".dev-dependencies.hio_win]
 path = "../win"
-version = "0.1.3"
+version = "0.1.4"
 features = ["fs", "tcp"]
 
 [[test]]

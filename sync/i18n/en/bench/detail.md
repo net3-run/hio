@@ -7,13 +7,13 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
 | sync/gate_round | hio | 0.8 | - | - | - |
-| sync/mpsc_pair | hio | 20.8 | tokio-ct | 136.3 | 6.5 |
-| sync/mutex_lock | hio | 6.3 | tokio-ct | 63.2 | 10.1 |
-| sync/notify_pingpong | hio | 78.8 | tokio-ct | 313.2 | 4 |
-| sync/oneshot_rt | hio | 25.4 | tokio-ct | 85.6 | 3.4 |
-| sync/rwlock_read | hio | 6.3 | tokio-ct | 72.1 | 11.4 |
-| sync/rwlock_write | hio | 6.1 | tokio-ct | 74.9 | 12.3 |
-| sync/sem_round | hio | 8.2 | tokio-ct | 79.2 | 9.7 |
+| sync/mpsc_pair | hio | 18.6 | tokio-ct | 133.8 | 7.2 |
+| sync/mutex_lock | hio | 6.3 | tokio-ct | 63 | 10 |
+| sync/notify_pingpong | hio | 69.7 | tokio-ct | 316.5 | 4.5 |
+| sync/oneshot_rt | hio | 25.4 | tokio-ct | 77.3 | 3 |
+| sync/rwlock_read | hio | 6.5 | tokio-ct | 59.7 | 9.2 |
+| sync/rwlock_write | hio | 6.2 | tokio-ct | 60.4 | 9.7 |
+| sync/sem_round | hio | 7.8 | tokio-ct | 67.1 | 8.6 |
 
 #### Linux x86_64 · 8 cores
 
@@ -36,14 +36,14 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| sync/gate_round | hio | 1.5 | - | - | - |
-| sync/mpsc_pair | hio | 26.5 | tokio-ct | 110.7 | 4.2 |
-| sync/mutex_lock | hio | 9 | tokio-ct | 52.2 | 5.8 |
-| sync/notify_pingpong | hio | 109.6 | tokio-ct | 244.8 | 2.2 |
-| sync/oneshot_rt | hio | 37 | tokio-ct | 47.3 | 1.3 |
-| sync/rwlock_read | hio | 8.3 | tokio-ct | 41.5 | 5 |
-| sync/rwlock_write | hio | 8.1 | tokio-ct | 45.5 | 5.6 |
-| sync/sem_round | hio | 11.8 | tokio-ct | 46 | 3.9 |
+| sync/gate_round | hio | 0.9 | - | - | - |
+| sync/mpsc_pair | hio | 21.8 | tokio-ct | 100.8 | 4.6 |
+| sync/mutex_lock | hio | 8.6 | tokio-ct | 47.7 | 5.5 |
+| sync/notify_pingpong | hio | 90.5 | tokio-ct | 241 | 2.7 |
+| sync/oneshot_rt | hio | 37.3 | tokio-ct | 48.9 | 1.3 |
+| sync/rwlock_read | hio | 7.7 | tokio-ct | 43.4 | 5.6 |
+| sync/rwlock_write | hio | 7.9 | tokio-ct | 45.6 | 5.8 |
+| sync/sem_round | hio | 12.7 | tokio-ct | 45.4 | 3.6 |
 
 #### Linux x86_64 · 4 cores
 
@@ -83,14 +83,14 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| sync/gate_round | hio | 0.7 | - | - | - |
-| sync/mpsc_pair | hio | 20.2 | tokio-ct | 115.3 | 5.7 |
-| sync/mutex_lock | hio | 7.3 | tokio-ct | 65 | 8.9 |
-| sync/notify_pingpong | hio | 83.6 | tokio-ct | 310.3 | 3.7 |
-| sync/oneshot_rt | hio | 33.7 | tokio-ct | 90.7 | 2.7 |
-| sync/rwlock_read | hio | 6.9 | tokio-ct | 58.9 | 8.5 |
-| sync/rwlock_write | hio | 6.3 | tokio-ct | 56 | 8.9 |
-| sync/sem_round | hio | 9.5 | tokio-ct | 63.7 | 6.7 |
+| sync/gate_round | hio | 1 | - | - | - |
+| sync/mpsc_pair | hio | 18.3 | tokio-ct | 123.9 | 6.8 |
+| sync/mutex_lock | hio | 9.3 | tokio-ct | 66 | 7.1 |
+| sync/notify_pingpong | hio | 92.3 | tokio-ct | 307.9 | 3.3 |
+| sync/oneshot_rt | hio | 34.2 | tokio-ct | 91.1 | 2.7 |
+| sync/rwlock_read | hio | 8.1 | tokio-ct | 60.3 | 7.4 |
+| sync/rwlock_write | hio | 6.7 | tokio-ct | 64.1 | 9.6 |
+| sync/sem_round | hio | 8.6 | tokio-ct | 63.9 | 7.4 |
 
 #### Linux aarch64 · 1 core
 
@@ -98,14 +98,14 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| sync/gate_round | hio | 2.8 | - | - | - |
-| sync/mpsc_pair | hio | 134.8 | tokio-ct | 597.2 | 4.4 |
-| sync/mutex_lock | hio | 39.8 | tokio-ct | 315.5 | 7.9 |
-| sync/notify_pingpong | hio | 589.7 | tokio-ct | 1,675.5 | 2.8 |
-| sync/oneshot_rt | hio | 186.3 | tokio-ct | 348.6 | 1.9 |
-| sync/rwlock_read | hio | 40.6 | tokio-ct | 304.5 | 7.5 |
-| sync/rwlock_write | hio | 37.2 | tokio-ct | 311.4 | 8.4 |
-| sync/sem_round | hio | 65.3 | tokio-ct | 303.4 | 4.6 |
+| sync/gate_round | hio | 3.8 | - | - | - |
+| sync/mpsc_pair | hio | 134.2 | tokio-ct | 584.7 | 4.4 |
+| sync/mutex_lock | hio | 40.9 | tokio-ct | 311.8 | 7.6 |
+| sync/notify_pingpong | hio | 611.7 | tokio-ct | 1,666.6 | 2.7 |
+| sync/oneshot_rt | hio | 189.7 | tokio-ct | 348.2 | 1.8 |
+| sync/rwlock_read | hio | 38.4 | tokio-ct | 302.2 | 7.9 |
+| sync/rwlock_write | hio | 37.4 | tokio-ct | 304.9 | 8.2 |
+| sync/sem_round | hio | 63.7 | tokio-ct | 311.8 | 4.9 |
 
 ### macOS aarch64
 
@@ -131,13 +131,13 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
 | sync/gate_round | hio | 0.3 | - | - | - |
-| sync/mpsc_pair | hio | 7 | tokio-ct | 137.4 | 19.6 |
-| sync/mutex_lock | hio | 2.7 | tokio-ct | 116 | 43.2 |
-| sync/notify_pingpong | hio | 45.8 | tokio-ct | 519.4 | 11.3 |
-| sync/oneshot_rt | hio | 15.5 | tokio-ct | 115.8 | 7.5 |
-| sync/rwlock_read | hio | 3.9 | tokio-ct | 116.3 | 29.6 |
-| sync/rwlock_write | hio | 2.7 | tokio-ct | 114.3 | 42.7 |
-| sync/sem_round | hio | 4.2 | tokio-ct | 116.5 | 28 |
+| sync/mpsc_pair | hio | 7.2 | tokio-ct | 157.1 | 21.9 |
+| sync/mutex_lock | hio | 2.7 | tokio-ct | 119.1 | 43.7 |
+| sync/notify_pingpong | hio | 46.1 | tokio-ct | 629.4 | 13.7 |
+| sync/oneshot_rt | hio | 16.4 | tokio-ct | 135.9 | 8.3 |
+| sync/rwlock_read | hio | 4 | tokio-ct | 117.1 | 29.3 |
+| sync/rwlock_write | hio | 2.7 | tokio-ct | 118.4 | 43.4 |
+| sync/sem_round | hio | 4.2 | tokio-ct | 115.9 | 27.6 |
 
 ### Windows x86_64
 
@@ -147,14 +147,14 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
-| sync/gate_round | hio | 0.7 | - | - | - |
-| sync/mpsc_pair | hio | 19.4 | tokio-ct | 116.8 | 6 |
-| sync/mutex_lock | hio | 5.3 | tokio-ct | 68.3 | 12.9 |
-| sync/notify_pingpong | hio | 67.4 | tokio-ct | 304.4 | 4.5 |
-| sync/oneshot_rt | hio | 62.8 | tokio-ct | 102.1 | 1.6 |
-| sync/rwlock_read | hio | 6.5 | tokio-ct | 59.6 | 9.2 |
-| sync/rwlock_write | hio | 6 | tokio-ct | 58.5 | 9.8 |
-| sync/sem_round | hio | 8.6 | tokio-ct | 64.3 | 7.5 |
+| sync/gate_round | hio | 0.6 | - | - | - |
+| sync/mpsc_pair | hio | 19 | tokio-ct | 119.8 | 6.3 |
+| sync/mutex_lock | hio | 5.3 | tokio-ct | 63.2 | 11.9 |
+| sync/notify_pingpong | hio | 67.4 | tokio-ct | 289.3 | 4.3 |
+| sync/oneshot_rt | hio | 67.9 | tokio-ct | 109.2 | 1.6 |
+| sync/rwlock_read | hio | 5.5 | tokio-ct | 69.2 | 12.7 |
+| sync/rwlock_write | hio | 6.9 | tokio-ct | 63.2 | 9.1 |
+| sync/sem_round | hio | 9.8 | tokio-ct | 62.1 | 6.4 |
 
 ### Windows aarch64
 
@@ -165,10 +165,10 @@ Time unit: nanoseconds (ns); Speedup = competitor median time / hio median time.
 | Scenario | hio fastest implementation | hio median time | Best competitor | Competitor median time | Speedup |
 | --- | --- | ---: | --- | ---: | ---: |
 | sync/gate_round | hio | 1.7 | - | - | - |
-| sync/mpsc_pair | hio | 92.8 | tokio-ct | 436.3 | 4.7 |
-| sync/mutex_lock | hio | 26 | tokio-ct | 253.7 | 9.8 |
-| sync/notify_pingpong | hio | 384.8 | tokio-ct | 1,226.6 | 3.2 |
-| sync/oneshot_rt | hio | 524.6 | tokio-ct | 667.9 | 1.3 |
-| sync/rwlock_read | hio | 26.5 | tokio-ct | 243.8 | 9.2 |
-| sync/rwlock_write | hio | 24.3 | tokio-ct | 247.3 | 10.2 |
-| sync/sem_round | hio | 43.1 | tokio-ct | 246.4 | 5.7 |
+| sync/mpsc_pair | hio | 94 | tokio-ct | 437.3 | 4.7 |
+| sync/mutex_lock | hio | 26.1 | tokio-ct | 250.6 | 9.6 |
+| sync/notify_pingpong | hio | 387.9 | tokio-ct | 1,232.3 | 3.2 |
+| sync/oneshot_rt | hio | 528.4 | tokio-ct | 684.1 | 1.3 |
+| sync/rwlock_read | hio | 26.7 | tokio-ct | 243.4 | 9.1 |
+| sync/rwlock_write | hio | 24.4 | tokio-ct | 244.8 | 10 |
+| sync/sem_round | hio | 43.4 | tokio-ct | 245.4 | 5.7 |

@@ -39,7 +39,7 @@ workspace = true
 
 [dev-dependencies.hio_exec]
 path = "../exec"
-version = "0.1.4"
+version = "0.1.5"
 
 [features]
 default = ["std"]

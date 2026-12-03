@@ -183,9 +183,9 @@ impl UnixPoller for MacPoller {
       ext: [0; 2],
     };
     let mut receipt = ZERO_KEVENT;
-    // SAFETY: `EV_DELETE | EV_RECEIPT` removes the filter if still present; a
-    // fired one-shot entry reports `ENOENT` in `receipt` which we ignore.
     loop {
+      // SAFETY: `EV_DELETE | EV_RECEIPT` removes the filter if still present; a
+      // fired one-shot entry reports `ENOENT` in `receipt` which we ignore.
       let res = unsafe {
         kevent64(
           set_fd,

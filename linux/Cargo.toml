@@ -56,34 +56,34 @@ workspace = true
 libc = "0.2.191"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_trait]
-version = "0.1.5"
+version = "0.1.6"
 path = "../trait"
 features = ["std"]
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_epoll]
-version = "0.1.3"
+version = "0.1.4"
 path = "../epoll"
 default-features = false
 optional = true
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_linux_sys]
-version = "0.1.3"
+version = "0.1.4"
 path = "../linux_sys"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_posix]
-version = "0.1.3"
+version = "0.1.4"
 path = "../posix"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_slab]
-version = "0.1.6"
+version = "0.1.7"
 path = "../slab"
 
 [target."cfg(target_os = \"linux\")".dependencies.hio_uring]
-version = "0.1.3"
+version = "0.1.4"
 path = "../uring"
 default-features = false
 optional = true
 
 [target."cfg(target_os = \"linux\")".dev-dependencies.hio_queue]
 path = "../queue"
-version = "0.1.6"
+version = "0.1.7"

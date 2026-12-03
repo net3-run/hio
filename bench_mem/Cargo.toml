@@ -30,15 +30,24 @@ workspace = true
 name = "hio_bench_mem"
 path = "src/main.rs"
 
-[dependencies]
-hio = { path = "../hio", features = ["tcp", "idle-poll"] }
-hio_trait = { path = "../trait", features = ["std"] }
-tokio = { version = "1.54.1", features = ["rt", "net", "io-util", "time"] }
+[dependencies.hio]
+path = "../hio"
+features = ["tcp", "idle-poll"]
+version = "0.1.4"
 
-[target.'cfg(unix)'.dependencies]
-libc = "0.2.185"
+[dependencies.hio_trait]
+path = "../trait"
+features = ["std"]
+version = "0.1.6"
 
-[target.'cfg(target_os = "windows")'.dependencies.windows-sys]
+[dependencies.tokio]
+version = "1.54.1"
+features = ["rt", "net", "io-util", "time"]
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+
+[target."cfg(target_os = \"windows\")".dependencies.windows-sys]
 version = "0.101.0"
 features = [
   "Win32_Foundation",

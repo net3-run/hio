@@ -469,7 +469,7 @@ impl IdlePollDriver for WinDriver {
     let Some(parked) = set.slab.remove(key.0) else {
       return Err(IoError::closed());
     };
-    set.wake.borrow_mut().clear_queued(key.index() as usize);
+    set.wake.borrow_mut().clear_queued(key.0.index() as usize);
     if (parked.state & BIT_HAS_PROBE) != 0 {
       set.owner.cancel(&parked.sock, parked.probe_key);
     }
@@ -479,7 +479,7 @@ impl IdlePollDriver for WinDriver {
   fn idle_close<T>(&self, set: &mut Self::IdleSet<T>, key: IdleKey) -> Option<T> {
     set.clear_slot_waker(key.0);
     let parked = set.slab.remove(key.0)?;
-    set.wake.borrow_mut().clear_queued(key.index() as usize);
+    set.wake.borrow_mut().clear_queued(key.0.index() as usize);
     if (parked.state & BIT_HAS_PROBE) != 0 {
       set.owner.cancel(&parked.sock, parked.probe_key);
     }

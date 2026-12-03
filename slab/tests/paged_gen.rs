@@ -130,7 +130,7 @@ fn sparse_iter_and_page_cnt_track_holes_across_pages() {
 
 #[test]
 fn drop_and_try_insert_with_are_leak_and_rollback_safe() {
-  use core::{cell::Cell, mem::size_of};
+  use core::cell::Cell;
   use std::rc::Rc;
 
   struct Counted {

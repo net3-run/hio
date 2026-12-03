@@ -95,7 +95,7 @@ async fn main() -> io::Result<()> {
 
 ### 模块重导出
 
-`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名，其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout` 与 `interval`；`hio::topo` 提供拓扑探测、可用核列表与绑核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 与 `connect_host`；`hio::dns` 在 `tcp` 特性下重导出 `connect_happy` 与 `connect_happy_with`；`hio::tls` 重导出 `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` 与 `ktls_compiled`。
+`hio::buf`、`hio::slab`、`hio::sync`、`hio::mesh`、`hio::chan`、`hio::signal`、`hio::net`、`hio::tcp`、`hio::idle`、`hio::udp`、`hio::uds`、`hio::fs`、`hio::dns`、`hio::tls`、`hio::req`、`hio::time`、`hio::topo`、`hio::watch`、`hio::shm`、`hio::proc` 与 `hio::tty` 按特性暴露对应 crate 的类型。`hio::rt` 提供 `Runtime`、`CoreCtx`、`run_each` 与静态平台别名，其 `tuning` 子模块暴露调度组、抢占与核状态调优；`hio::r#trait` 提供 `DriverCfg`、`PollMode` 与 `SetupTier` 等后端契约。`hio::time` 提供 `sleep`、`timeout` 与 `interval`；`hio::topo` 提供拓扑探测、可用核列表与绑核。`hio::tcp` 另提供 `listen`、`listen_reused`、`connect` 与 `connect_host`；`hio::idle` 在 `idle-poll` 特性下提供 `IdleTcpSet`、`IdleEvent`、`IdleKey`、`idle_set`、`idle_set_with` 与 `idle_set_on`；`hio::dns` 在 `tcp` 特性下重导出 `connect_happy` 与 `connect_happy_with`；`hio::tls` 重导出 `TlsSplit`、`TlsReadHalf`、`TlsWriteHalf` 与 `ktls_compiled`。
 
 ## 特性门控
 
@@ -110,6 +110,7 @@ async fn main() -> io::Result<()> {
 | `bytes`    | `hio_buf/bytes`                 | `ByteBuf`、`ByteBufMut`                              |
 | `net`      | 后端 `net`                      | `hio::net` 套接字底座                                |
 | `tcp`      | `net`                           | `hio::tcp` TCP 流与监听                              |
+| `idle-poll`| `tcp`、`hio_idle`               | `hio::idle` 高密度空闲 TCP 批量监听（零正常热路径开销） |
 | `udp`      | `net`                           | `hio::udp` 数据报与批量收发                          |
 | `uds`      | `net`                           | `hio::uds` Unix 域套接字                             |
 | `dns`      | `net`、`udp`、`sync`            | `hio::dns` 解析器                                    |

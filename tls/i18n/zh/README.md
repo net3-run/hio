@@ -17,7 +17,7 @@ ${ ./bench.md }
 - 记录级流式读写：单次读取处理一条记录，大缓冲写自动切分为多条记录并在单次调用内合批发送最多 64 KB（经 `writev` 写出），小缓冲的残余明文暂存到下一次读取。
 - 干净的半关闭：用户态路径的 `shutdown` 先发送 `close_notify` 再关闭底层写方向；对端关闭后读取返回 0，截断则报 `UnexpectedEof`。
 - 内核卸载：`ktls` 特性下由传输的 `AsKtlsFd` 报告 `ktls_supported()` 与裸描述符；握手完成且无残余数据时把密钥交给驱动的 `install_ktls`，由驱动安装 kTLS。传输或内核不支持则无缝留在用户态。本 crate 不直接依赖 `hio_linux_sys`。
-- 透传驱动：`TlsStream` 转发 `AsDriverSock`，`hio_fs::send_file` 可以直接写在 TLS 流上。
+- 透传与零耦合：`TlsStream` 转发 `AsDriverSock`，`hio_fs::send_file` 可以直接写在 TLS 流上；本 crate 不直接耦合空闲批量监听特性，调用方可在空闲时经 `into_parts` / `from_parts` 取回底层 `TcpStream` 与 `TlsState` 交由 `hio_idle::IdleTcpSet` 托管。
 - ALPN 协商：`alpn_protocol` 返回握手选定的应用协议；`h2` 与 `http/1.1` 存入一字节标记，内核卸载后仍可读取。
 - 全双工拆分：`into_split_with` 按调用方提供的闭包把连接分成 `TlsReadHalf` 与 `TlsWriteHalf`；两者都解引用到 `TlsSplit<R, W>`，共享同一份 TLS 状态，每个方向一把单核门，读与写可以同时推进。`TlsSplit` 提供 `is_ktls_offloaded`、`user_tls_size` 与 `alpn_protocol`。
 

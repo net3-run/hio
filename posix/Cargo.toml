@@ -21,6 +21,9 @@ workspace = true
 [package.repository]
 workspace = true
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
 net = []
@@ -33,8 +36,10 @@ shm = []
 proc = []
 tty = []
 
-[dependencies]
-hio_trait = { version = "0.1.6", path = "../trait", features = ["std"] }
+[dependencies.hio_trait]
+version = "0.1.6"
+path = "../trait"
+features = ["std"]
 
 [[test]]
 name = "fs"
@@ -74,10 +79,14 @@ required-features = ["uds"]
 [lints]
 workspace = true
 
-[target.'cfg(unix)'.dependencies]
-hio_slab = { version = "0.1.6", path = "../slab" }
+[target."cfg(unix)".dependencies]
 libc = "0.2.191"
-hio_buf = { version = "0.1.7", path = "../buf", optional = true }
 
-[package.metadata.docs.rs]
-all-features = true
+[target."cfg(unix)".dependencies.hio_slab]
+version = "0.1.7"
+path = "../slab"
+
+[target."cfg(unix)".dependencies.hio_buf]
+version = "0.1.8"
+path = "../buf"
+optional = true

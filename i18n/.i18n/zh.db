@@ -19177,3 +19177,315 @@ y53KiA-ncVNzl2earUJJHw res.map(|_| ())
 bjV-xUabXpSLx3Gc8w-l5g .await?;
 IiaUsE3iirBwE11e74ZaEA Ok(())
 j9puHgaNvpb1sY_XsgqlVw ```
+$OhNgivYHDYReaRnLh7oL6A
+IB66YYe3im6U-xeXJH5Pjg # hio
+nYh3U2lFTJX0DQUlseHvvg 跨平台每核单线程低内存异步运行时，专为存储引擎与多路径网络传输而设计。
+DG92iAj1TXLEuNbfshrPHQ 每条执行核心独立运行私有事件循环与内存池，热路径消除原子操作与锁竞争，并在高并发洪峰退去后自动向操作系统归还空闲物理内存。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+YppyIhxtJGjxXskK6Z_suQ 11 台真机原生编译，与 `tokio`、`smol`、`compio`、`monoio` 及各类通道、队列、字节缓冲库同机对比，覆盖 Linux（x86_64、aarch64）、macOS 与 Windows，共 103 个可对比场景。全部场景的几何平均加速比为 ×1.4（大于 1 表示 hio 更快）：
+pbAz2eltoegx-ZWRX31d-A | 平台 | 主机数 | 几何平均加速比 |
+8l6qBkrCZN7p-JfdpkwhCw | Linux x86_64 | 5 | 1.3 |
+L7O2QWfAxckzz8PaA7WnMg | Linux aarch64 | 2 | 1.4 |
+tYBQT893UFsQsYCytkfYAw | macOS aarch64 | 2 | 1.7 |
+fgvgWLg0TCwdxy-oiorByw | Windows x86_64 | 1 | 1.7 |
+ONtnoYN8W1qZSI-OZ-8lUQ | Windows aarch64 | 1 | 1.6 |
+pMHGCrD_y0NrEoPpx5jC3A 同步原语（×6.6）、域名解析（×4.4）、定时器（×3.8）、信号（×3）与任务派生（×2.6）领先，通道、网络与请求客户端已追平基准（×1），仅槽位表（×0.7）仍落后，改进项记录在 [issue](https://atomgit.com/net3/hio/tree/main/issue/todo)。分类汇总、逐场景对比与分机明细见 [评测报告](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md)。
+_80e2-l1a72VuFQgP6SQvA # 核心特点
+IHA_VnrA15mlOGjWamuvHg 单核调度：56 字节偏置计数任务头、2 KB 固定就绪环配合侵入式溢出链表、4 KB 位图分层时间轮，单核常驻内存低于 64 KB，热路径零原子指令。
+y4-QOrdZPdntlVNUSWZaOQ 物理页弹性回收：4 KB 微页双层位图槽位表与零判别式 `PagedGenSlab` 配合单调世代下界防误命中，五档页对齐缓冲池按滑动水位自动归还物理内存；配合独立 crate `hio_idle`，Linux 上 20,000 条空闲 TCP 连接每连接堆占用仅 15 字节（311.2 KiB 总堆内存，详见 [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) 与 [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)）。
+-efOIlgHv_zLqfIfqoK3uA 原生全平台驱动：Linux 在现代内核（5.1+）默认使用 `io_uring` 并保留内核卸载，在旧内核或受限容器中自动回退到 `epoll`，可用 `RuntimeBuilder::backend` / `Backend` 或 `HIO_LINUX_BACKEND` 指定，并经 `Runtime::backend()` 查询实际后端；macOS 适配大小核服务等级与事件字节提示；Windows 融合零字节探活与无线程输入输出环。各平台独立分包隔离编译。
+KqnSDguc8XOGZRvrGnC2tw 平台自适应调优：构建时探测低功耗、cgroup CPU 配额与 NUMA 本地节点，自动改用中断等待、避免内核轮询线程并在本地节点分配环形队列；阻塞线程按平台降级（macOS 后台服务等级、Windows EcoQoS、Linux 限制到能效核集合），可用 `HIO_LOW_POWER`、`HIO_CGROUP_CPU_QUOTA`、`HIO_NO_NUMA_LOCAL` 覆盖。
+iIsOzLzKySXFJB1jwTZbHA 能力正交切片：网络底座、流式传输、数据报、本地域套接字、文件读写、域名解析、加密传输与超文本请求彼此解耦，按需开启特性，未启用模块零编译开销。
+T7oI-uXTsK53xs-l0n8fCg 纯粹所有权租借：全栈基于所有权租借与托管窗口零拷贝模型，加密流采用无双缓冲原地加解密且支持内核卸载，请求引擎使用内联站点键与词宽向量扫描。
+upPr2kF3Ut_NMX_9ZP8TJg # 分层包结构
+hkdgHwEXVh28gZTI3wYqyg 工程包含 33 个工作区成员：30 个核心 crate 分属契约、底座、POSIX 基础、后端、调度、领域与门面七组，另有跨运行时评测套件 `hio_bench`、独立空闲内存对比基准 `hio_bench_mem` 与 Ctrl+C 适配包 `hio_ctrl_c`。
+Q0gw5_uS2yF4GISgM4WRkQ 契约层：`hio_trait`（缓冲拆解协议、硬件拓扑、跨核唤醒与正交驱动特征）。
+WnOKRfu7KnevtpnAkE8RxA 底座层：`hio_slab`（侵入式链表与微页槽位表）、`hio_buf`（裸指针拆解、非原子切片缓冲、五档内存池与通用流组合子）、`hio_queue`（跨进程无锁共享内存环、序列锁槽位表与地址等待同步）。
+hlW10KY6MhZZkW0KgmrqCA POSIX 基础层：`hio_posix`（Linux 与 macOS 后端共享的 POSIX 封装）、`hio_linux_sys`（两个 Linux 事件循环共享的系统原语）、`hio_fsblock`（阻塞文件引擎，以 `fs_driver_impl!` 生成文件驱动转发）、`hio_reactor`（两个 POSIX 事件循环共用的就绪引擎，以 `tcp_driver_impl!`、`udp_driver_impl!`、`net_driver_impl!` 与 `uds_driver_impl!` 生成套接字驱动转发）。
+oDMa-XxJV2ZzC95h7HfD7w 后端层：`hio_uring`（零封装直连 `io_uring` 环，多 shot 等待器共用 `multishot` 状态机）、`hio_linux`（`io_uring` 与 `epoll` 自动适配）、`hio_epoll`、`hio_mac`、`hio_win`、纯内存确定性混沌测试后端 `hio_mock` 与裸机后端 `hio_bare`。`hio_epoll` 与 `hio_mac` 的套接字与文件驱动由基础层宏生成，只保留事件循环、公开句柄与平台系统调用。
+oL0-O2oVnSqmUmi4GqvVPw 调度层：`hio_exec`（单核事件循环与懒启动阻塞池）、`hio_sync`（栈内联零堆分配同步原语）、`hio_mesh`（按需懒分配跨核通道网格）、`hio_chan`（阻塞与异步无锁通道）。
+ENDSzdwl8ihbrY31omS3Ug 领域层：`hio_signal`、`hio_net`、`hio_tcp`、`hio_idle`、`hio_udp`、`hio_uds`、`hio_fs`、`hio_dns`、`hio_tls` 与 `hio_req`。
+-SbtnooZ21FfoBizNJOPhA 门面层：`hio_macro`（纯标准库零依赖过程宏）与顶层静态装配门面 `hio`（包名与库名均为 `hio`，内部调优与接线符号以 `#[doc(hidden)]` 收口，`idle-poll` 特性仅保留在此门面层）。
+zxfGemYFM3NZjCvr62yVAA 适配层：`hio_ctrl_c`（门面之上的 `Ctrl+C` 轮询闩锁，依赖 `hio` 的 `signal` 特性）。
+ZEybRZhqlibcmi5lGYmnAA 评测套件：`hio_bench`（跨运行时性能基准）与 `hio_bench_mem`（隔离进程空闲连接内存证明）。
+BXoO_HU2cZBOVow1rNM8zA # 使用与接口
+9ed6yL23svwhlzgfdA3VIQ 任务拆分与架构演进见 [issue](https://atomgit.com/net3/hio/tree/main/issue)。门面包的包名是 `hio`，库名是 `hio`。
+Elnt29KEfnsxMaK2jcfjPg 门面默认只启用 `macro`；下面的单核示例需开启 `req` 特性（隐式带入 `tcp`、`dns`、`tls`、`fs`），多核示例需开启 `tcp`。
+B4Wp5bfHWFZIjsCN6ykg0g 单核极简运行示例：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+2ChuCVSyPQ8QP-yP6U6-VA // 创建客户端并发起 HTTPS 请求，读取完整响应体
+Ysjpp1iQgYgT1VcZKfkFxA let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+xRxqgK58W5FDqEJBkeGzrA let body = client.get("https://example.com").send().await?.into_buf().await?;
+5ZpDyh-pwlbaX2EAMBuwBw println!("received {} bytes", body.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+pWQSrODuN-vK7qFp1Giolg # 新增接口
+ss7Vr3b5g6M1SprsO0fH4A `hio::tcp` 门面新增基于当前核心的便捷函数，省去手工创建 `NetCore`：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+x_x76v9YQ9gLoeazv2ipJg async fn main() -> std::io::Result<()> {
+n8UZIZs7d1xt0FeIn726EQ let listener = hio::tcp::listen("127.0.0.1:8080")?;
+gDMXO3Ry5MIukzmeoCrbsw let stream = hio::tcp::connect_host("example.com", 443).await?;
+lpH_Jba6PqApHN1NkNJKMQ drop((listener, stream));
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+bRPwGkpllv4e8tUx2Ev3DA `listen` / `listen_reused`：在当前运行时核心绑定监听地址，后者开启地址复用。
+tNOU5E3NVM_4ak4Q0WClgQ `connect`：连接数值地址。
+AQSt9aPsLp7-4dieul7FYA `connect_host`：IP 字面量直连；域名按 A/AAAA 交错解析并对每个地址错峰竞速，坏族或死地址只损失一个 RTT 的零头。
+Ix9MXQMaaztAjxXZBoCDdw `hio::dns::current_resolver` / `try_current_resolver`：取得当前核心的线程内解析器。
+h0r3RUFgk7uUFQ8G-X-YEA 缓冲与文件侧新增两个接口：
+B4tfU0yFSN7H6bY9zveSUw `hio::buf::ReadRentExt::append(buf)`：直接读入 `Vec` 的剩余容量并扩展长度，空余容量为零时返回 `Ok(0)`，不产生中间分配。
+3nktqWqsIUe1KfSTSNc6gw `AsyncWriteAtRent::write_at(&self, buf, off)`：定位写改为共享接收者，后端按显式偏移提交，多个不相交区间的写可同时在途。
+HF2Fh7v28LUhQ7gihcEHfw `Ctrl+C` / `SIGTERM` 轮询见独立 crate [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c)。
+uSJxyHvQbUwA-ucpISsjsg 多核对称监听示例（零跨核队列开销）：
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+AGAuD4hb_WsBTMgAW-MStA // 绑定并复用监听地址
+m-3NipwsHNbo6Wu6D-Z-kA let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+PEvZE9GNTiHxXCctNLiobw let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+dL3qqn7WlMues4OAtmQGoA listener
+E1DjcID3BO5Zno3jhIyZvA .serve(async |stream, _peer| {
+ioBUJinSbz_KVMiWb_B67w // 托管窗口接收，再零拷贝原样回写
+Z0dtp7ymc8mdqXyitOqhFA let buf = stream.recv_managed().await?;
+OPv_ncJ-Xwo8sh__K7X7gg let (res, _) = stream.write_zc(buf).await;
+y53KiA-ncVNzl2earUJJHw res.map(|_| ())
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/es/OhNgivYHDYReaRnLh7oL6A
+IB66YYe3im6U-xeXJH5Pjg # hio
+nYh3U2lFTJX0DQUlseHvvg Runtime asíncrono multipaquete de un hilo por núcleo y bajo consumo de memoria, diseñado específicamente para motores de almacenamiento y transmisión de red multipath.
+DG92iAj1TXLEuNbfshrPHQ Cada núcleo de ejecución opera de forma independiente con un bucle de eventos y una piscina de memoria privados; en el camino crítico se eliminan las operaciones atómicas y la contención de bloqueos, y tras la subsanación de las puntas de alta concurrencia se devuelve automáticamente la memoria física inactiva al sistema operativo.
+hSPAURM6WzjoR7hZLeSyMA # Evaluación de rendimiento
+YppyIhxtJGjxXskK6Z_suQ Compilación nativa en 11 máquinas reales, comparada en la misma máquina con `tokio`, `smol`, `compio`, `monoio` y diversas bibliotecas de canales, colas y buffers de bytes; cubre Linux (x86_64, aarch64), macOS y Windows, con un total de 103 escenarios comparables. La ratio de aceleración media geométrica de todos los escenarios es ×1.4 (un valor mayor que 1 indica que hio es más rápido):
+pbAz2eltoegx-ZWRX31d-A | Plataforma | Nº de equipos | Aceleración media geométrica |
+8l6qBkrCZN7p-JfdpkwhCw | Linux x86_64 | 5 | 1.3 |
+L7O2QWfAxckzz8PaA7WnMg | Linux aarch64 | 2 | 1.4 |
+tYBQT893UFsQsYCytkfYAw | macOS aarch64 | 2 | 1.7 |
+fgvgWLg0TCwdxy-oiorByw | Windows x86_64 | 1 | 1.7 |
+ONtnoYN8W1qZSI-OZ-8lUQ | Windows aarch64 | 1 | 1.6 |
+pMHGCrD_y0NrEoPpx5jC3A Las primitivas de sincronización (×6.6), la resolución de nombres de dominio (×4.4), los temporizadores (×3.8), las señales (×3) y la creación de tareas (×2.6) encabezan las mejoras; los canales, la red y los clientes de solicitudes ya han igualado el valor de referencia (×1), y solo la tabla de ranuras (×0.7) sigue por debajo. Las mejoras pendientes se recogen en [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). El resumen por categorías, la comparación escenario por escenario y el desglose por máquina figuran en el [informe de evaluación](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+_80e2-l1a72VuFQgP6SQvA # Características principales
+IHA_VnrA15mlOGjWamuvHg Planificación de un solo núcleo: cabecera de tarea con contador sesgado de 56 bytes, anillo fijo de preparados de 2 KB con lista enlazada de desbordamiento intrusiva, rueda temporal jerárquica con mapa de bits de 4 KB, memoria residente por núcleo inferior a 64 KB y cero instrucciones atómicas en la ruta caliente.
+y4-QOrdZPdntlVNUSWZaOQ Recuperación elástica de páginas físicas: la tabla de ranuras de bitmaps de doble capa para micropáginas de 4 KB y el discriminante cero de `PagedGenSlab`, en combinación con la cota inferior monotónica de generación, previenen falsas correspondencias; el pool de búferes alineados a página de cinco niveles devuelve automáticamente la memoria física según el nivel de deslizamiento. Junto con el crate independiente `hio_idle`, en Linux 20 000 conexiones TCP inactivas consumen solo 15 bytes de pila por conexión (311,2 KiB de pila en total; ver [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) y [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
+-efOIlgHv_zLqfIfqoK3uA Drivers nativos para todas las plataformas: Linux usa `io_uring` de forma predeterminada en núcleos modernos (5.1+) y preserva la descarga al kernel; en núcleos antiguos o contenedores restringidos retrocede automáticamente a `epoll`. Puede especificarse mediante `RuntimeBuilder::backend` / `Backend` o `HIO_LINUX_BACKEND`, y el backend real se consulta a través de `Runtime::backend()`; macOS adapta los niveles de servicio de núcleos de alto rendimiento y bajo consumo y las sugerencias de bytes de eventos; Windows integra la detección de actividad con cero bytes y el anillo de entrada/salida sin hilos. Cada plataforma se compila de forma aislada en paquetes independientes.
+KqnSDguc8XOGZRvrGnC2tw Ajuste adaptativo por plataforma: en tiempo de compilación se detecta el modo de bajo consumo, la cuota de CPU de cgroup y los nodos NUMA locales; se cambia automáticamente a espera por interrupción, se evita el uso de hilos de sondeo del kernel y se asignan colas circulares en el nodo local. Los hilos de bloqueo se degradan según la plataforma (nivel de servicio en segundo plano en macOS, EcoQoS en Windows, limitación al conjunto de núcleos de eficiencia energética en Linux); puede sobrescribirse mediante `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
+iIsOzLzKySXFJB1jwTZbHA Fragmentación ortogonal de capacidades: base de red, transmisión por flujo, datagramas, dominios de conectores locales, lectura y escritura de archivos, resolución de nombres, transporte cifrado y peticiones de hipertexto están desacopladas entre sí; las características se activan bajo demanda y los módulos no habilitados tienen cero coste de compilación.
+T7oI-uXTsK53xs-l0n8fCg Cesión de propiedad pura: pila completa basada en cesión de propiedad y modelo de copia cero con ventana administrada; los flujos cifrados emplean cifrado y descifrado in situ sin doble búfer y admiten descargado al kernel; el motor de peticiones usa claves de sitio en línea y escaneo vectorial a ancho de palabra.
+upPr2kF3Ut_NMX_9ZP8TJg # Estructura de paquetes por capas
+hkdgHwEXVh28gZTI3wYqyg El proyecto contiene 33 miembros del espacio de trabajo: 30 crates principales distribuidos en siete grupos (contratos, base, cimiento POSIX, backend, planificación, dominio y fachada), más la suite de evaluación entre runtimes `hio_bench`, el benchmark independiente de comparación de memoria inactiva `hio_bench_mem` y el paquete de adaptación `hio_ctrl_c`.
+Q0gw5_uS2yF4GISgM4WRkQ Capa de contratos: `hio_trait` (protocolo de descomposición de buffers, topología de hardware, despertar entre núcleos y rasgos de driver ortogonales).
+WnOKRfu7KnevtpnAkE8RxA Capa base: `hio_slab` (listas enlazadas intrusivas y tabla de ranuras de micropáginas), `hio_buf` (descomposición de punteros crudos, buffers de fragmentos no atómicos, cinco niveles de memoria pool y combinadores de flujo genéricos), `hio_queue` (anillo de memoria compartida sin bloqueo entre procesos, tabla de ranuras con lock de secuencia y sincronización de espera por dirección).
+hlW10KY6MhZZkW0KgmrqCA Capa base POSIX: `hio_posix` (encapsulación POSIX compartida por los backends de Linux y macOS), `hio_linux_sys` (primitivas de sistema compartidas por los dos bucles de eventos de Linux), `hio_fsblock` (motor de archivos bloqueante que genera el reenvío de conductores de archivos mediante `fs_driver_impl!`), `hio_reactor` (motor de listo compartido por los dos bucles de eventos POSIX, que genera el reenvío de conductores de sockets mediante `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` y `uds_driver_impl!`).
+oDMa-XxJV2ZzC95h7HfD7w Capa de backends: `hio_uring` (conexión directa a los anillos de `io_uring` sin envoltura; los esperadores multi-shot comparten la máquina de estados `multishot`), `hio_linux` (adaptación automática entre `io_uring` y `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, el backend de pruebas de caos determinista en memoria pura `hio_mock` y el backend bare-metal `hio_bare`. Los drivers de sockets y archivos de `hio_epoll` y `hio_mac` se generan mediante macros de la capa base; solo se conservan el bucle de eventos, los handles públicos y las llamadas al sistema de la plataforma.
+oL0-O2oVnSqmUmi4GqvVPw Capa de planificación: `hio_exec` (bucle de eventos de un solo núcleo y pool de bloqueo con inicio perezoso), `hio_sync` (primitivas de sincronización en línea en pila, sin asignación en heap), `hio_mesh` (malla de canales entre núcleos con asignación perezosa bajo demanda), `hio_chan` (canales bloqueantes y asincrónicos sin bloqueo).
+ENDSzdwl8ihbrY31omS3Ug Capa de dominio: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` y `hio_req`.
+-SbtnooZ21FfoBizNJOPhA Capa de fachada: `hio_macro` (macro procedimental de biblioteca estándar pura, sin dependencias) y la fachada de ensamblaje estático de nivel superior `hio` (el nombre del paquete y de la biblioteca es `hio`; los símbolos internos de ajuste y conexión se encapsulan con `#[doc(hidden)]`, y la característica `idle-poll` se conserva únicamente en esta capa de fachada).
+zxfGemYFM3NZjCvr62yVAA Capa de adaptación: `hio_ctrl_c` (latch de polling de `Ctrl+C` por encima de la fachada, que depende de la característica `signal` de `hio`).
+ZEybRZhqlibcmi5lGYmnAA Suite de evaluación: `hio_bench` (benchmark de rendimiento entre runtimes) y `hio_bench_mem` (prueba de memoria de conexiones inactivas en proceso aislado).
+BXoO_HU2cZBOVow1rNM8zA # Uso e interfaz
+9ed6yL23svwhlzgfdA3VIQ El desglose de tareas y la evolución de la arquitectura se detallan en [issue](https://atomgit.com/net3/hio/tree/main/issue). El nombre del paquete Fachada es `hio`, y el nombre de la biblioteca es `hio`.
+Elnt29KEfnsxMaK2jcfjPg La fachada solo habilita `macro` por defecto; el ejemplo de un solo núcleo de abajo requiere activar la característica `req` (que implica implícitamente `tcp`, `dns`, `tls`, `fs`), y el ejemplo multi-núcleo requiere activar `tcp`.
+B4Wp5bfHWFZIjsCN6ykg0g Ejemplo mínimo de ejecución por un solo núcleo:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+2ChuCVSyPQ8QP-yP6U6-VA // Crea un cliente y emite una solicitud HTTPS, leyendo el cuerpo de respuesta completo
+Ysjpp1iQgYgT1VcZKfkFxA let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+xRxqgK58W5FDqEJBkeGzrA let body = client.get("https://example.com").send().await?.into_buf().await?;
+5ZpDyh-pwlbaX2EAMBuwBw println!("received {} bytes", body.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+pWQSrODuN-vK7qFp1Giolg # Nueva interfaz
+ss7Vr3b5g6M1SprsO0fH4A La fachada `hio::tcp` añade funciones cómodas basadas en el núcleo actual, eliminando la creación manual de `NetCore`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+x_x76v9YQ9gLoeazv2ipJg async fn main() -> std::io::Result<()> {
+n8UZIZs7d1xt0FeIn726EQ let listener = hio::tcp::listen("127.0.0.1:8080")?;
+gDMXO3Ry5MIukzmeoCrbsw let stream = hio::tcp::connect_host("example.com", 443).await?;
+lpH_Jba6PqApHN1NkNJKMQ drop((listener, stream));
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+bRPwGkpllv4e8tUx2Ev3DA `listen` / `listen_reused`: enlaza una dirección de escucha en el núcleo del runtime actual; la segunda activa la reutilización de direcciones.
+tNOU5E3NVM_4ak4Q0WClgQ `connect`: conecta a una dirección numérica.
+AQSt9aPsLp7-4dieul7FYA `connect_host`: conexión directa por IP literal; los nombres de dominio se resuelven en intercalado A/AAAA y se compite de forma escalonada por cada dirección; una familia inoperante o una dirección caída solo supone la pérdida de una fracción de RTT.
+Ix9MXQMaaztAjxXZBoCDdw `hio::dns::current_resolver` / `try_current_resolver`: obtiene el resolutor intra-hilo del núcleo actual.
+h0r3RUFgk7uUFQ8G-X-YEA Se añaden dos interfaces en el lado de búferes y ficheros:
+B4tfU0yFSN7H6bY9zveSUw `hio::buf::ReadRentExt::append(buf)`: lee directamente en la capacidad restante de `Vec` y extiende la longitud; si la capacidad libre es cero, devuelve `Ok(0)` sin generar asignaciones intermedias.
+3nktqWqsIUe1KfSTSNc6gw `AsyncWriteAtRent::write_at(&self, buf, off)`: la escritura posicionada pasa a un receptor compartido; el backend envía por desplazamiento explícito y las escrituras de múltiples intervalos disjuntos pueden estar simultáneamente en vuelo.
+HF2Fh7v28LUhQ7gihcEHfw El sondeo de `Ctrl+C` / `SIGTERM` está en el crate independiente [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+uSJxyHvQbUwA-ucpISsjsg Ejemplo de escucha simétrica multinúcleo (cero sobrecoste de colas inter-núcleo):
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+AGAuD4hb_WsBTMgAW-MStA // Vincula y reutiliza la dirección de escucha
+m-3NipwsHNbo6Wu6D-Z-kA let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+PEvZE9GNTiHxXCctNLiobw let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+dL3qqn7WlMues4OAtmQGoA listener
+E1DjcID3BO5Zno3jhIyZvA .serve(async |stream, _peer| {
+ioBUJinSbz_KVMiWb_B67w // Recepción en ventana gestionada y reescritura sin copia de los datos originales
+Z0dtp7ymc8mdqXyitOqhFA let buf = stream.recv_managed().await?;
+OPv_ncJ-Xwo8sh__K7X7gg let (res, _) = stream.write_zc(buf).await;
+y53KiA-ncVNzl2earUJJHw res.map(|_| ())
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/ru/OhNgivYHDYReaRnLh7oL6A
+IB66YYe3im6U-xeXJH5Pjg # hio
+nYh3U2lFTJX0DQUlseHvvg Кроссплатформенная однопоточная на ядро низкопамятная асинхронная среда выполнения, спроектированная специально для дисковых движков и многопутевой сетевой передачи.
+DG92iAj1TXLEuNbfshrPHQ Каждое исполнительное ядро независимо запускает собственный цикл событий и пул памяти: на горячем пути исключены атомарные операции и конкуренция за блокировки, а после спада пиковой нагрузки с большим числом одновременных операций свободная физическая память автоматически возвращается операционной системе.
+hSPAURM6WzjoR7hZLeSyMA # Оценка производительности
+YppyIhxtJGjxXskK6Z_suQ Нативная компиляция на 11 реальных устройствах; сравнение на одних и тех же машинах с `tokio`, `smol`, `compio`, `monoio` и библиотеками различных каналов, очередей и байтовых буферов. Охватываются Linux (x86_64, aarch64), macOS и Windows — всего 103 сопоставимых сценария. Геометрическое среднее ускорение по всем сценариям составляет ×1,4 (значение больше 1 означает, что hio быстрее):
+pbAz2eltoegx-ZWRX31d-A | Платформа | Число машин | Среднее геометрическое ускорение |
+8l6qBkrCZN7p-JfdpkwhCw | Linux x86_64 | 5 | 1.3 |
+L7O2QWfAxckzz8PaA7WnMg | Linux aarch64 | 2 | 1.4 |
+tYBQT893UFsQsYCytkfYAw | macOS aarch64 | 2 | 1.7 |
+fgvgWLg0TCwdxy-oiorByw | Windows x86_64 | 1 | 1.7 |
+ONtnoYN8W1qZSI-OZ-8lUQ | Windows aarch64 | 1 | 1.6 |
+pMHGCrD_y0NrEoPpx5jC3A Синхронизация (×6,6), разрешение доменных имён (×4,4), таймеры (×3,8), сигналы (×3) и порождение задач (×2,6) лидируют; каналы, сеть и клиенты запросов догнали базовый уровень (×1), отстаёт лишь таблица слотов (×0,7). Пункты для улучшения записаны в [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Сводка по категориям, сравнение по сценариям и детали по узлам — в [отчёте об испытаниях](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+_80e2-l1a72VuFQgP6SQvA # Основные возможности
+IHA_VnrA15mlOGjWamuvHg Одиночное ядро: заголовок задачи со счётчиком смещения 56 байт, фиксированное кольцо готовности 2 КБ с интрузивным связным списком переполнения, битовая карта иерархического колеса времени 4 КБ; резидентная память одного ядра — менее 64 КБ, атомарных инструкций на горячем пути — ноль.
+y4-QOrdZPdntlVNUSWZaOQ Эластное высвобождение физических страниц: двухуровневая таблица битовых слотов микространиц 4 КБ в связке со слэбом `PagedGenSlab` нулевого дискриминанта и монотонной нижней границей поколений для исключения ложных срабатываний; пятиуровневый выравниваемый по страницам пул буферов автоматически возвращает физическую память по скользящему уровню. В паре с отдельным крейтом `hio_idle` на Linux 20 000 неактивных соединений TCP потребляют по 15 байтов кучи на соединение (311,2 КиБ кучи в целом, см. [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) и [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
+-efOIlgHv_zLqfIfqoK3uA Нативные драйверы для всех платформ: Linux на современных ядрах (5.1+) по умолчанию использует `io_uring` с offload на стороне ядра, на старых ядрах или в ограниченных контейнерах автоматически откатывается к `epoll`; бэкенд можно указать через `RuntimeBuilder::backend` / `Backend` или `HIO_LINUX_BACKEND`, а фактический бэкенд — через `Runtime::backend()`; macOS адаптируется под классы обслуживания больших и малых ядер и подсказки о количестве байтов событий; Windows объединяет нулевой контроль активности и беспоточные кольца ввода-вывода. Каждая платформа компилируется в изолированных пакетах.
+KqnSDguc8XOGZRvrGnC2tw Адаптивная оптимизация под платформу: на этапе сборки определяются режим低功耗, cgroup CPU quota и локальный узел NUMA; автоматически переключается на ожидание по прерываниям, исключаются нити опроса ядра, а кольцевые очереди распределяются на локальном узле; блокирующие нити понижаются в приоритете в зависимости от платформы (macOS — фоновый класс обслуживания, Windows — EcoQoS, Linux — ограничение на набор энергоэффективных ядер), переопределяется через `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
+iIsOzLzKySXFJB1jwTZbHA Ортогональное разделение возможностей: сетевая подсистема, потоковая передача, датаграммы, локальные доменные сокеты, файловый ввод-вывод, разрешение имён, шифрованный транспорт и гипертекстовые запросы полностью изолированы; функции включаются по требованию, неиспользуемые модули не несут затрат на компиляцию.
+T7oI-uXTsK53xs-l0n8fCg Чистая модель владения и аренды: весь стек построен на аренде владения и безкопийном моделиру через управляемые окна; шифрованные потоки используют ин-плейс шифрование/дешифрование без двойного буферизации с поддержкой разгрузки ядра; движок запросов — инлайновые ключи узлов и векторный скан по ширине слова.
+upPr2kF3Ut_NMX_9ZP8TJg # Многослойная структура пакетов
+hkdgHwEXVh28gZTI3wYqyg Проект включает 33 участника воркспейса: 30 основных крейтов распределены по семи группам — контракты, фундамент, POSIX-база, бэкенды, планировщик, домен и фасад, — а также межрантайм-набор тестов `hio_bench`, независимый эталон сравнения памяти при простоях `hio_bench_mem` и адаптерный пакет Ctrl+C `hio_ctrl_c`.
+Q0gw5_uS2yF4GISgM4WRkQ Слой контрактов: `hio_trait` (протокол дробления буферов, аппаратная топология, межъядерное пробуждение и ортогональные трейты драйверов).
+WnOKRfu7KnevtpnAkE8RxA Фундаментальный слой: `hio_slab` (интрузивные списки и таблицы слотов микространиц), `hio_buf` (дробление по сырым указателям, неатомарные буферы срезов, пятиуровневые пулы памяти и универсальные комбинаторы потоков), `hio_queue` (межпроцессные безблокировочные кольцевые очереди в общей памяти, таблицы слотов с последовательными блокировками и синхронизация ожидания по адресу).
+hlW10KY6MhZZkW0KgmrqCA Базовый уровень POSIX: `hio_posix` (обёртки POSIX, общие для бэкендов Linux и macOS), `hio_linux_sys` (системные примитивы, общие для двух циклов событий Linux), `hio_fsblock` (блокирующий файловый механизм, генерирующий с помощью `fs_driver_impl!` перенаправление вызовов файловому драйверу), `hio_reactor` (механизм обработки готовности, общий для двух циклов событий POSIX; с помощью `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` и `uds_driver_impl!` генерирует перенаправление вызовов драйверам сокетов).
+oDMa-XxJV2ZzC95h7HfD7w Уровень бэкендов: `hio_uring` (прямой доступ к кольцу `io_uring` без обёрток; несколько ожидателей операций shot совместно используют конечный автомат `multishot`), `hio_linux` (автоматический выбор `io_uring` или `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, полностью работающий в памяти бэкенд `hio_mock` для детерминированного хаос-тестирования и бэкенд `hio_bare` для bare metal. Драйверы сокетов и файлов `hio_epoll` и `hio_mac` генерируются макросами базового уровня; в этих бэкендах остаются только цикл событий, публичные дескрипторы и платформенные системные вызовы.
+oL0-O2oVnSqmUmi4GqvVPw Слой планирования: `hio_exec` (одноядерный event loop и лениво инициализируемый пул блокировок), `hio_sync` (стек-инлайновые примитивы синхронизации без выделений в куче), `hio_mesh` (ленивая по требованию сетка межъядерных каналов), `hio_chan` (блокирующие и асинхронные без блокировок каналы).
+ENDSzdwl8ihbrY31omS3Ug Доменный слой: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` и `hio_req`.
+-SbtnooZ21FfoBizNJOPhA Фасадный слой: `hio_macro` (процедурный макрос на чистом стандартном библиотечном API с нулевыми зависимостями) и верхнеуровневый фасад статической сборки `hio` (имя пакета и имя библиотеки — оба `hio`, внутренние символы тонкой настройки и подключения скрыты через `#[doc(hidden)]`, фича `idle-poll` присутствует только в этом фасадном слое).
+zxfGemYFM3NZjCvr62yVAA Слой адаптации: `hio_ctrl_c` (поллинговый затвор `Ctrl+C` поверх фасада, зависит от функциональности `signal` в `hio`).
+ZEybRZhqlibcmi5lGYmnAA Набор тестов: `hio_bench` (межрантайм-эталон производительности) и `hio_bench_mem` (доказательство потребления памяти неактивными соединениями в изолированном процессе).
+BXoO_HU2cZBOVow1rNM8zA # Использование и интерфейсы
+9ed6yL23svwhlzgfdA3VIQ Декомпозиция задач и эволюция архитектуры описаны в [issue](https://atomgit.com/net3/hio/tree/main/issue). Имя пакета фасада — `hio`, имя библиотеки — `hio`.
+Elnt29KEfnsxMaK2jcfjPg Фасад по умолчанию включает только `macro`; приведённый ниже одноядерный пример требует включения feature-флага `req` (неявно подключает `tcp`, `dns`, `tls`, `fs`), а многоядерный пример требует включения `tcp`.
+B4Wp5bfHWFZIjsCN6ykg0g Минимальный пример одноядерного запуска:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+2ChuCVSyPQ8QP-yP6U6-VA // Создать клиент, инициировать HTTPS-запрос и прочитать полное тело ответа
+Ysjpp1iQgYgT1VcZKfkFxA let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+xRxqgK58W5FDqEJBkeGzrA let body = client.get("https://example.com").send().await?.into_buf().await?;
+5ZpDyh-pwlbaX2EAMBuwBw println!("received {} bytes", body.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+pWQSrODuN-vK7qFp1Giolg # Новый интерфейс
+ss7Vr3b5g6M1SprsO0fH4A В фасад `hio::tcp` добавлены удобные функции на основе текущего ядра, избавляющие от необходимости вручную создавать `NetCore`:
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+x_x76v9YQ9gLoeazv2ipJg async fn main() -> std::io::Result<()> {
+n8UZIZs7d1xt0FeIn726EQ let listener = hio::tcp::listen("127.0.0.1:8080")?;
+gDMXO3Ry5MIukzmeoCrbsw let stream = hio::tcp::connect_host("example.com", 443).await?;
+lpH_Jba6PqApHN1NkNJKMQ drop((listener, stream));
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+bRPwGkpllv4e8tUx2Ev3DA `listen` / `listen_reused`: привязка адреса прослушивания к текущему runtime-ядру; второе из них включает повторное использование адреса.
+tNOU5E3NVM_4ak4Q0WClgQ `connect`: подключение к числовому адресу.
+AQSt9aPsLp7-4dieul7FYA `connect_host`: прямое подключение по IP-литералу; доменное имя разрешается по A/AAAA вперемешку, и для каждого адреса разворачивается гонка со сдвигом; некорректное семейство или мёртвый адрес отнимают лишь долю одного RTT.
+Ix9MXQMaaztAjxXZBoCDdw `hio::dns::current_resolver` / `try_current_resolver`: получение потокового резолвера текущего ядра.
+h0r3RUFgk7uUFQ8G-X-YEA На стороне буферов и файлов добавлены два интерфейса:
+B4tfU0yFSN7H6bY9zveSUw `hio::buf::ReadRentExt::append(buf)`: чтение непосредственно в свободную ёмкость `Vec` с увеличением длины; при нулевой свободной ёмкости возвращается `Ok(0)`, без промежуточных выделений.
+3nktqWqsIUe1KfSTSNc6gw `AsyncWriteAtRent::write_at(&self, buf, off)`: позиционная запись переведена на общий получатель; бэкенд коммитит по явным смещениям, записи в несколько непересекающихся интервалов могут одновременно находиться в пути.
+HF2Fh7v28LUhQ7gihcEHfw Опрос `Ctrl+C` / `SIGTERM` — см. отдельный crate [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+uSJxyHvQbUwA-ucpISsjsg Пример симметричного слушания на нескольких ядрах (нулевые издержки межъядерных очередей):
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+AGAuD4hb_WsBTMgAW-MStA // Привязать и переиспользовать адрес прослушивания
+m-3NipwsHNbo6Wu6D-Z-kA let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+PEvZE9GNTiHxXCctNLiobw let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+dL3qqn7WlMues4OAtmQGoA listener
+E1DjcID3BO5Zno3jhIyZvA .serve(async |stream, _peer| {
+ioBUJinSbz_KVMiWb_B67w // Принять через управляемое окно, затем без копирования вернуть обратно как есть
+Z0dtp7ymc8mdqXyitOqhFA let buf = stream.recv_managed().await?;
+OPv_ncJ-Xwo8sh__K7X7gg let (res, _) = stream.write_zc(buf).await;
+y53KiA-ncVNzl2earUJJHw res.map(|_| ())
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+@README.md/fr/OhNgivYHDYReaRnLh7oL6A
+IB66YYe3im6U-xeXJH5Pjg # hio
+nYh3U2lFTJX0DQUlseHvvg Environnement asynchrone multiplateforme, mono-fil par cœur, à faible consommation mémoire, conçu spécifiquement pour les moteurs de stockage et la transmission réseau multipath.
+DG92iAj1TXLEuNbfshrPHQ Chaque cœur d'exécution gère de manière indépendante sa boucle d'événements privée et son pool mémoire ; les chemins critiques sont dépourvus d'opérations atomiques et de concurrence sur les verrous, et la mémoire physique inoccupée est restituée automatiquement au système d'exploitation une fois la pointe de forte concurrence retombée.
+hSPAURM6WzjoR7hZLeSyMA # Évaluation des performances
+YppyIhxtJGjxXskK6Z_suQ Compilation native sur 11 machines réelles, comparaison à la même machine contre `tokio`, `smol`, `compio`, `monoio` et diverses bibliothèques de canaux, de files d'attente et de tampons d'octets, couvrant Linux (x86_64, aarch64), macOS et Windows, soit 103 scénarios comparables au total. Le facteur d'accélération moyen géométrique sur l'ensemble des scénarios est de ×1,4 (une valeur supérieure à 1 indique que hio est plus rapide) :
+pbAz2eltoegx-ZWRX31d-A | Plateforme | Nombre de machines | Facteur d'accélération moyen géométrique |
+8l6qBkrCZN7p-JfdpkwhCw | Linux x86_64 | 5 | 1.3 |
+L7O2QWfAxckzz8PaA7WnMg | Linux aarch64 | 2 | 1.4 |
+tYBQT893UFsQsYCytkfYAw | macOS aarch64 | 2 | 1.7 |
+fgvgWLg0TCwdxy-oiorByw | Windows x86_64 | 1 | 1.7 |
+ONtnoYN8W1qZSI-OZ-8lUQ | Windows aarch64 | 1 | 1.6 |
+pMHGCrD_y0NrEoPpx5jC3A Les primitives de synchronisation (×6,6), la résolution de noms de domaine (×4,4), les temporisateurs (×3,8), les signaux (×3) et le déclenchement de tâches (×2,6) sont en tête, les canaux, le réseau et le client de requêtes ont rattrapé la référence (×1), seule la table de slots (×0,7) reste en retrait ; les améliorations sont consignées dans [issue](https://atomgit.com/net3/hio/tree/main/issue/todo). Le résumé par catégorie, la comparaison scène par scène et les détails par nœud figurent dans [rapport de benchmark](https://atomgit.com/net3/hio/blob/main/bench/i18n/zh/README.md).
+_80e2-l1a72VuFQgP6SQvA # Caractéristiques clés
+IHA_VnrA15mlOGjWamuvHg Ordonnancement mono-cœur : en-tête de tâche à compteur biaisé de 56 octets, anneau de disponibilité fixe de 2 Ko avec liste chaînée de débordement intrusive, roue temporelle hiérarchique à bitmap de 4 Ko ; mémoire résidente en mono-cœur inférieure à 64 Ko, aucune instruction atomique sur le chemin chaud.
+y4-QOrdZPdntlVNUSWZaOQ Récupération élastique des pages physiques : la table de slots de bitmaps à deux niveaux pour micro-pages de 4 Ko, associée à un `PagedGenSlab` sans discriminant nul et à une borne inférieure de génération monotone afin de prévenir les faux positifs ; les cinq niveaux de pool de tampons alignés sur les pages rendent automatiquement la mémoire physique selon un niveau d'eau glissant ; avec la crate indépendante `hio_idle`, sous Linux, 20 000 connexions TCP inactives n'occupent que 15 octets de tas par connexion (311,2 Ko de mémoire tas au total ; voir [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) et [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
+-efOIlgHv_zLqfIfqoK3uA Pilote natif multiplateforme : Linux utilise par défaut `io_uring` sur les noyaux modernes (5.1+) avec délégation au noyau, avec repli automatique vers `epoll` sur les anciens noyaux ou conteneurs restreints ; le backend est sélectionnable via `RuntimeBuilder::backend` / `Backend` ou `HIO_LINUX_BACKEND`, et le backend réellement actif est consultable via `Runtime::backend()` ; macOS adapte les niveaux de service cœur performant/efficace et les indices d'octets d'événements ; Windows intègre la sonde zéro octet et la boucle d'entrée/sortie sans thread. Chaque plateforme compile des paquets isolés et indépendants.
+KqnSDguc8XOGZRvrGnC2tw Réglage adaptatif par plateforme : à la compilation, détection du mode basse consommation, des quotas CPU cgroup et du nœud local NUMA ; bascule automatique en attente par interruption, évitement du thread de polling du noyau et allocation des files circulaires sur le nœud local ; les threads bloquants sont relégués selon la plateforme (niveau de service d'arrière-plan sur macOS, EcoQoS sur Windows, restriction à l'ensemble des cœurs éco sur Linux) ; surchargeable via `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
+iIsOzLzKySXFJB1jwTZbHA Tranches de capacités orthogonales : socle réseau, transmission en flux, datagrammes, sockets de domaine local, lecture/écriture de fichiers, résolution de noms, transmission chiffrée et requêtes HTTP, mutuellement découplées ; activation des fonctionnalités à la demande, coût de compilation nul pour les modules non activés.
+T7oI-uXTsK53xs-l0n8fCg Bail de propriété pur : l'ensemble de la pile repose sur un modèle de bail de propriété et de fenêtre gérée en zéro copie ; le flux chiffré utilise un chiffrement/déchiffrement in situ sans double tampon, avec prise en charge du déchargement côté noyau ; le moteur de requêtes exploite une clé de site en ligne et un balayage vectoriel de largeur de mot.
+upPr2kF3Ut_NMX_9ZP8TJg # Architecture par couches de paquets
+hkdgHwEXVh28gZTI3wYqyg Le projet comprend 33 membres de workspace : 30 crates de base répartis en sept groupes — contrats, socle, fondations POSIX, backends, planification, domaine et façade —, ainsi que la suite d'évaluation inter-runtime `hio_bench`, la référence comparative indépendante de la mémoire inactive `hio_bench_mem` et le paquet d'adaptation Ctrl+C `hio_ctrl_c`.
+Q0gw5_uS2yF4GISgM4WRkQ Couche de contrat : `hio_trait` (protocole de décomposition des tampons, topologie matérielle, réveil inter-cœurs et traits de pilote orthogonaux).
+WnOKRfu7KnevtpnAkE8RxA Couche de base : `hio_slab` (listes intrusives et table de slots micro-pages), `hio_buf` (décomposition de pointeurs bruts, tampons de tranches non atomiques, cinq niveaux de pool mémoire et combinateurs de flux génériques), `hio_queue` (anneaux de mémoire partagée sans verrou inter-processus, table de slots à verrou séquentiel et synchronisation d'attente par adresse).
+hlW10KY6MhZZkW0KgmrqCA Couche de base POSIX : `hio_posix` (encapsulation POSIX partagée par les backends Linux et macOS), `hio_linux_sys` (primitièmes système partagées par les deux boucles d'événements Linux), `hio_fsblock` (moteur de fichiers bloquant, générant le routage des pilotes de fichiers via `fs_driver_impl!`), `hio_reactor` (moteur de disponibilité partagé par les deux boucles d'événements POSIX, générant le routage des pilotes de socket via `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` et `uds_driver_impl!`).
+oDMa-XxJV2ZzC95h7HfD7w Couche des backends : `hio_uring` (connexion directe au cycle `io_uring` sans encapsulation, le gestionnaire multi-shot partagé utilise la machine à états `multishot`), `hio_linux` (adaptation automatique entre `io_uring` et `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, le backend de tests de chaos déterministes en mémoire pure `hio_mock` et le backend bare-metal `hio_bare`. Les pilotes de socket et de fichiers de `hio_epoll` et `hio_mac` sont générés par les macros de la couche de base ; seules la boucle d'événements, les poignées publiques et les appels système de la plateforme sont conservés.
+oL0-O2oVnSqmUmi4GqvVPw Couche de planification : `hio_exec` (boucle d'événements mono-cœur et pool bloquant à démarrage différé), `hio_sync` (primitives de synchronisation inlinées sur pile, sans allocation en tas), `hio_mesh` (grille de canaux inter-cœurs à allocation differte sous demande), `hio_chan` (canaux bloquants et asynchrones sans verrou).
+ENDSzdwl8ihbrY31omS3Ug Couche domaine : `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` et `hio_req`.
+-SbtnooZ21FfoBizNJOPhA Couche façade : `hio_macro` (macro procédurale sans aucune dépendance, pure bibliothèque standard) et la façade d'assemblage statique de premier niveau `hio` (le nom de package et le nom de bibliothèque sont tous deux `hio` ; les symboles internes de réglage et de câblage sont clos via `#[doc(hidden)]`, la fonctionnalité `idle-poll` étant conservée uniquement dans cette couche façade).
+zxfGemYFM3NZjCvr62yVAA Couche d’adaptation : `hio_ctrl_c` (loquet de scrutation `Ctrl+C` au-dessus de la façade, reposant sur la fonctionnalité `signal` de `hio`)。
+ZEybRZhqlibcmi5lGYmnAA Suites d'évaluation : `hio_bench` (références de performance inter-runtime) et `hio_bench_mem` (preuve de la mémoire des connexions inactives en processus isolé).
+BXoO_HU2cZBOVow1rNM8zA # Utilisation et interfaces
+9ed6yL23svwhlzgfdA3VIQ Pour la décomposition des tâches et l'évolution de l'architecture, voir [issue](https://atomgit.com/net3/hio/tree/main/issue). Le nom du package de façade est `hio`, et le nom de la bibliothèque est `hio`.
+Elnt29KEfnsxMaK2jcfjPg La façade n'active par défaut que `macro` ; les exemples monocœur ci-dessous nécessitent l'activation de la fonctionnalité `req` (qui entraîne implicitement `tcp`, `dns`, `tls`, `fs`), et les exemples multicœur celle de `tcp`.
+B4Wp5bfHWFZIjsCN6ykg0g Exemple minimaliste d'exécution mono-cœur :
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+2ChuCVSyPQ8QP-yP6U6-VA // Créer un client et émettre une requête HTTPS, lire le corps complet de la réponse
+Ysjpp1iQgYgT1VcZKfkFxA let client = hio::req::Client::new(std::rc::Rc::clone(ctx.driver()))?;
+xRxqgK58W5FDqEJBkeGzrA let body = client.get("https://example.com").send().await?.into_buf().await?;
+5ZpDyh-pwlbaX2EAMBuwBw println!("received {} bytes", body.len());
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+pWQSrODuN-vK7qFp1Giolg # Nouvelle interface
+ss7Vr3b5g6M1SprsO0fH4A La façade `hio::tcp` ajoute des fonctions pratiques basées sur le noyau courant, éliminant la création manuelle de `NetCore` :
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+W4WbrbP74Zls32eBcKpA9Q #[hio::main]
+x_x76v9YQ9gLoeazv2ipJg async fn main() -> std::io::Result<()> {
+n8UZIZs7d1xt0FeIn726EQ let listener = hio::tcp::listen("127.0.0.1:8080")?;
+gDMXO3Ry5MIukzmeoCrbsw let stream = hio::tcp::connect_host("example.com", 443).await?;
+lpH_Jba6PqApHN1NkNJKMQ drop((listener, stream));
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+bRPwGkpllv4e8tUx2Ev3DA `listen` / `listen_reused` : lie une adresse d'écoute sur le noyau runtime courant ; le second active le réemploi d'adresses.
+tNOU5E3NVM_4ak4Q0WClgQ `connect` : connecte à une adresse numérique.
+AQSt9aPsLp7-4dieul7FYA `connect_host` : connexion directe aux littéraux IP ; les noms de domaine sont résolus en alternance A/AAAA et chaque adresse fait l'objet d'une course à départ décalé ; une famille inopérante ou une adresse morte ne coûte qu'une fraction d'RTT.
+Ix9MXQMaaztAjxXZBoCDdw `hio::dns::current_resolver` / `try_current_resolver` : récupère le résolveur thread-local du noyau courant.
+h0r3RUFgk7uUFQ8G-X-YEA Côté tampon et fichier, deux nouvelles interfaces :
+B4tfU0yFSN7H6bY9zveSUw `hio::buf::ReadRentExt::append(buf)` : lit directement dans la capacité restante d'un `Vec` et étend sa longueur ; renvoie `Ok(0)` si la capacité libre est nulle, sans allocation intermédiaire.
+3nktqWqsIUe1KfSTSNc6gw `AsyncWriteAtRent::write_at(&self, buf, off)` : l'écriture positionnée passe à un récepteur partagé ; le backend soumet avec un décalage explicite, et plusieurs écritures sur des intervalles disjoints peuvent être simultanément en cours.
+HF2Fh7v28LUhQ7gihcEHfw Pour le polling de `Ctrl+C` / `SIGTERM`, se reporter au crate indépendant [hio_ctrl_c](https://crates.io/crates/hio_ctrl_c).
+uSJxyHvQbUwA-ucpISsjsg Exemple d'écoute symétrique multi-cœurs (coût nul en file inter-cœurs) :
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+SysSHHom7aDt5rnZJN6j7g #[hio::main(core_cnt = 4, mode = "each")]
+s1-lgobT8hMUwFbUPTLVgg async fn main(ctx: hio::CoreCtx) -> std::io::Result<()> {
+AGAuD4hb_WsBTMgAW-MStA // Lier et réutiliser l'adresse d'écoute
+m-3NipwsHNbo6Wu6D-Z-kA let core = hio::net::NetCore::new(std::rc::Rc::clone(ctx.driver()));
+PEvZE9GNTiHxXCctNLiobw let listener = hio::tcp::TcpListener::bind_reused(core, "0.0.0.0:8080")?;
+dL3qqn7WlMues4OAtmQGoA listener
+E1DjcID3BO5Zno3jhIyZvA .serve(async |stream, _peer| {
+ioBUJinSbz_KVMiWb_B67w // Recevoir la fenêtre hébergée, puis la réécrire telle quelle en zéro-copie
+Z0dtp7ymc8mdqXyitOqhFA let buf = stream.recv_managed().await?;
+OPv_ncJ-Xwo8sh__K7X7gg let (res, _) = stream.write_zc(buf).await;
+y53KiA-ncVNzl2earUJJHw res.map(|_| ())
+bjV-xUabXpSLx3Gc8w-l5g .await?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```

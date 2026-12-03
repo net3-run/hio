@@ -21,7 +21,7 @@
 ## 核心特点
 
 - 单核调度：56 字节偏置计数任务头、2 KB 固定就绪环配合侵入式溢出链表、4 KB 位图分层时间轮，单核常驻内存低于 64 KB，热路径零原子指令。
-- 物理页弹性回收：4 KB 微页双层位图槽位表配合单调世代下界防误命中，五档页对齐缓冲池按滑动水位自动归还物理内存，十万空闲连接用户态内存低于 13 MB。
+- 物理页弹性回收：4 KB 微页双层位图槽位表与零判别式 `PagedGenSlab` 配合单调世代下界防误命中，五档页对齐缓冲池按滑动水位自动归还物理内存；配合独立 crate `hio_idle`，Linux 上 20,000 条空闲 TCP 连接每连接堆占用仅 15 字节（311.2 KiB 总堆内存，详见 [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) 与 [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)）。
 - 原生全平台驱动：Linux 在现代内核（5.1+）默认使用 `io_uring` 并保留内核卸载，在旧内核或受限容器中自动回退到 `epoll`，可用 `RuntimeBuilder::backend` / `Backend` 或 `HIO_LINUX_BACKEND` 指定，并经 `Runtime::backend()` 查询实际后端；macOS 适配大小核服务等级与事件字节提示；Windows 融合零字节探活与无线程输入输出环。各平台独立分包隔离编译。
 - 平台自适应调优：构建时探测低功耗、cgroup CPU 配额与 NUMA 本地节点，自动改用中断等待、避免内核轮询线程并在本地节点分配环形队列；阻塞线程按平台降级（macOS 后台服务等级、Windows EcoQoS、Linux 限制到能效核集合），可用 `HIO_LOW_POWER`、`HIO_CGROUP_CPU_QUOTA`、`HIO_NO_NUMA_LOCAL` 覆盖。
 - 能力正交切片：网络底座、流式传输、数据报、本地域套接字、文件读写、域名解析、加密传输与超文本请求彼此解耦，按需开启特性，未启用模块零编译开销。
@@ -29,17 +29,17 @@
 
 ## 分层包结构
 
-工程包含 32 个工作区成员：30 个核心 crate 分属契约、底座、POSIX 基础、后端、调度、领域与门面七组，另有跨运行时评测套件 `hio_bench` 与 Ctrl+C 适配包 `hio_ctrl_c`。
+工程包含 33 个工作区成员：30 个核心 crate 分属契约、底座、POSIX 基础、后端、调度、领域与门面七组，另有跨运行时评测套件 `hio_bench`、独立空闲内存对比基准 `hio_bench_mem` 与 Ctrl+C 适配包 `hio_ctrl_c`。
 
 1. 契约层：`hio_trait`（缓冲拆解协议、硬件拓扑、跨核唤醒与正交驱动特征）。
 2. 底座层：`hio_slab`（侵入式链表与微页槽位表）、`hio_buf`（裸指针拆解、非原子切片缓冲、五档内存池与通用流组合子）、`hio_queue`（跨进程无锁共享内存环、序列锁槽位表与地址等待同步）。
 3. POSIX 基础层：`hio_posix`（Linux 与 macOS 后端共享的 POSIX 封装）、`hio_linux_sys`（两个 Linux 事件循环共享的系统原语）、`hio_fsblock`（阻塞文件引擎，以 `fs_driver_impl!` 生成文件驱动转发）、`hio_reactor`（两个 POSIX 事件循环共用的就绪引擎，以 `tcp_driver_impl!`、`udp_driver_impl!`、`net_driver_impl!` 与 `uds_driver_impl!` 生成套接字驱动转发）。
 4. 后端层：`hio_uring`（零封装直连 `io_uring` 环，多 shot 等待器共用 `multishot` 状态机）、`hio_linux`（`io_uring` 与 `epoll` 自动适配）、`hio_epoll`、`hio_mac`、`hio_win`、纯内存确定性混沌测试后端 `hio_mock` 与裸机后端 `hio_bare`。`hio_epoll` 与 `hio_mac` 的套接字与文件驱动由基础层宏生成，只保留事件循环、公开句柄与平台系统调用。
 5. 调度层：`hio_exec`（单核事件循环与懒启动阻塞池）、`hio_sync`（栈内联零堆分配同步原语）、`hio_mesh`（按需懒分配跨核通道网格）、`hio_chan`（阻塞与异步无锁通道）。
-6. 领域层：`hio_signal`、`hio_net`、`hio_tcp`、`hio_udp`、`hio_uds`、`hio_fs`、`hio_dns`、`hio_tls` 与 `hio_req`。
-7. 门面层：`hio_macro`（纯标准库零依赖过程宏）与顶层静态装配门面 `hio`（包名与库名均为 `hio`，内部调优与接线符号以 `#[doc(hidden)]` 收口）。
+6. 领域层：`hio_signal`、`hio_net`、`hio_tcp`、`hio_idle`、`hio_udp`、`hio_uds`、`hio_fs`、`hio_dns`、`hio_tls` 与 `hio_req`。
+7. 门面层：`hio_macro`（纯标准库零依赖过程宏）与顶层静态装配门面 `hio`（包名与库名均为 `hio`，内部调优与接线符号以 `#[doc(hidden)]` 收口，`idle-poll` 特性仅保留在此门面层）。
 8. 适配层：`hio_ctrl_c`（门面之上的 `Ctrl+C` 轮询闩锁，依赖 `hio` 的 `signal` 特性）。
-9. 评测套件：`hio_bench`（跨运行时基准评测）。
+9. 评测套件：`hio_bench`（跨运行时性能基准）与 `hio_bench_mem`（隔离进程空闲连接内存证明）。
 
 ## 使用与接口
 

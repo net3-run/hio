@@ -18,7 +18,7 @@ ${ ./bench.md }
 - 线性套接字句柄：`Unbound<D>` 包装 `NetDriver::UnboundSock`，按值跨线程移动；`adopt` 消费句柄并在目标核调用 `NetDriver::sock_adopt`，同一描述符因此无法注册两次。`OwnedSock<D>` 是已注册句柄的拥有者，把句柄保存在 `ManuallyDrop` 中，析构时同步释放，`close` 与 `into_parts` 则按值把句柄交给驱动的完成回调或另一个包装。`SockOpt` 是 `SockCfg` 的可复制构建器，提供 `with_reuse_addr`、`with_reuse_port`、`with_reuse_addr_port`、`with_nodelay`、`with_snd_buf`、`with_rcv_buf`、`with_buf_size`、`with_v6_only` 与 `with_dont_frag`，并用 `as_cfg`、`into_cfg` 取回底层配置；其中批量设置方法直接复用 `SockCfg` 的实现。`NetCore<D>` 用两个 `Rc` 共享驱动与池，`clone` 只增加引用计数。
 - 共享拆分流：`BorrowedHalf<D>` 借用 `NetCore` 与已注册句柄，不分配、不改引用计数；`OwnedHalf<D>` 持有 `SockDropGuard<D>` 的一份 `Rc`，最后一个半部释放时关闭句柄。`SockDropGuard` 提供 `split_pair`、`reunite_pair` 与 `release`，`OwnedHalf::reunite` 在配对失败时原样交还两半。`ReuniteError<R, W>` 保留两侧半部，`Reunited<D>` 返回 `core` 与 `sock`。TCP 与 UDS 在此之上定义各自的读写半部。
 - 选项与卸载转发：`BorrowedHalf`、`OwnedHalf`、`SockDropGuard` 都实现 `AsDriverSock` 与 `AsKtlsFd`，把 `ktls_supported`、`ktls_raw_fd`、`install_ktls` 转发到已注册句柄，上层 kTLS 卸载因此不必感知拆分布局。
-- 低耦合与无线程同步：crate 除 `thiserror` 外只依赖 `hio_trait`、`hio_buf` 与 `hio_exec`，不依赖 `hio_sync`、`hio_dns` 或协议 crate。`NetBufPool` 用 `PhantomData<*mut ()>` 保持 `!Send + !Sync`，`NetCore<D>` 经由其中的 `Rc<NetBufPool<D>>` 继承同一约束；跨线程只移动 `Unbound<D>` 的所有权。池内状态由 `Rc`、`Cell` 与 `RefCell` 组织，没有原子指令与锁。
+- 低耦合与无线程同步：crate 除 `thiserror` 外只依赖 `hio_trait`、`hio_buf` 与 `hio_exec`，不依赖 `hio_sync`、`hio_dns` 或协议/空闲批量 watch crate。`NetBufPool` 用 `PhantomData<*mut ()>` 保持 `!Send + !Sync`，`NetCore<D>` 经由其中的 `Rc<NetBufPool<D>>` 继承同一约束；跨线程只移动 `Unbound<D>` 的所有权。池内状态由 `Rc`、`Cell` 与 `RefCell` 组织，没有原子指令与锁；上层 `hio_idle` 仅借由本层 `NetCore` 与 `OwnedSock` 拆解来批量停泊句柄。
 
 ## 文件布局
 

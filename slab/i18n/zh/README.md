@@ -25,6 +25,7 @@ ${ ./bench.md }
 - 就绪键：`ReadyKey` 把槽索引与代号压进一个 64 位字，`encode` / `decode` 是 epoll `udata`、kqueue `udata` 与完成键共享的 ABI；`GEN_MAX` 与 `READY_PER_SEG` 固定代号上限与每段槽数。
 - 信号槽表：`SignalTable` 用代号守卫复用槽位，按信号种类维护本核 arm 计数，并缓存待投递信号、错误与唤醒器。
 - 可移植底座：以 `#![no_std]` + `alloc` 编译，除 `hio_trait` 外不引入任何锁、原子或跨核共享类型；只有 Unix 与 Windows 使用平台分配和虚拟内存提交，无操作系统目标回退到全局分配器。
+- 分页代际对象槽表：`PagedGenSlab<T>` 以 `[MaybeUninit<T>; 64]`、64 位占用位图 `occ` 与 $O(1)$ 空洞列表 `hole_li` 存放任意值 `T`，省去 `Option<T>` 判别式开销；提供 `try_insert_with` 与 `reclaim_idle_with` 回调联动释放全空页，用于支撑 `hio_idle`。
 - 编译期布局：关键结构由 `assert_size!` 与 `assert_align!` 固定字节尺寸与对齐。
 
 ## 特性门控
@@ -38,6 +39,7 @@ ${ ./bench.md }
 - `src/list.rs`：`LinkNode`、`IntrusiveList` 与 `DrainGuard`。
 - `src/slot.rs`：64 字节 `InFlightSlot`、代号键与孤儿载荷上下文。
 - `src/paged.rs`：4KB 页、两级位图与页级回收。
+- `src/paged_gen.rs`：64 槽 `[MaybeUninit<T>; 64]` 分页代际槽表 `PagedGenSlab<T>` 与 `SlabKey`。
 - `src/gen_slab.rs`：代际稠密槽表 `GenSlab<T>`。
 - `src/slab.rs`：`u32` 下标寻址的扁平槽表 `Slab<T>`。
 - `src/guard.rs`：析构还原守卫 `RawGuard`、`BufRawGuard`、`VecRawGuard`、`VecMutRawGuard`、`BatchRawGuard` 与 `BatchMutRawGuard`。
@@ -252,6 +254,16 @@ fn main() {
 - `get_ptr_checked` / `get_checked` / `get_checked_mut`：按键取得原始指针、共享视图或独占视图；过期键返回 `None`。
 - `reclaim_idle`：接收单调纳秒时钟，按 EWMA 目标释放全空页并返回页数。
 - `live_slot_cnt` / `live_page_cnt` / `alloc_byte_cnt` / `gen_floor`：活跃槽数、活跃页数、占用字节与新页代号起点。
+
+### 分页代际对象槽表
+
+`PagedGenSlab<T>` 以 `[MaybeUninit<T>; 64]` 配合位图 `occ`、`Page::drop` 析构守卫与 `hole_li` 管理任意对象 `T`，并随页级回收自动释放全空页。
+
+- `new` / `with_capacity`：创建空表或预留指定槽容量。
+- `insert` / `try_insert_with`：分配槽并生成代际保护键 `SlabKey`；后者支持在构造期间按预设键绑定外部资源并在失败时零泄漏回滚。
+- `remove` / `get` / `get_mut`：按键检验代际后移出或借用值，旧代际键返回 `None`。
+- `reclaim_idle` / `reclaim_idle_with`：释放所有全空页，抬升单调 `gen_floor` 防止 ABA，后者额外向调用方通告已归还页下标。
+- `iter_mut` / `len` / `is_empty` / `capacity` / `page_cnt`：遍历活值、查询规模与底层页数。
 
 ### 分代稠密槽表
 
