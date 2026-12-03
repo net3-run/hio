@@ -81,7 +81,7 @@ version = "0.1.3"
 
 [dependencies.hio_dns]
 path = "../dns"
-version = "0.1.5"
+version = "0.1.6"
 features = ["tcp"]
 
 [dependencies.hio_tls]

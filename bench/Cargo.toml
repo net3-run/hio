@@ -115,7 +115,7 @@ optional = true
 features = ["rt"]
 
 [dependencies.hio_dns]
-version = "0.1.5"
+version = "0.1.6"
 path = "../dns"
 optional = true
 
