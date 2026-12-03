@@ -335,8 +335,11 @@ Ao desmontar o primeiro búfer, o garda retén antes o token; se o desmonte do s
 
 `LocalBuf` e `LocalBufMut` pertencen só a un núcleo; a contaxe de referencias gardase nun `Cell<u32>`, e os tipos marcanse como nin `Send` nin `Sync`.
 
-`LocalBuf` ten tres modos de almacenamento: as cargas non superiores a 23 bytes (`INLINE_CAP`) van dentro do valor; as cargas estáticas em empréstimo de `&'static [u8]`; as cargas maiores van nun bloco compartido. O bloco compartido ten dous tipos de cabeceira: no bloco normal, os 16 bytes de `RcShared` e a carga van na mesma asignación; a cabeceira desprendida `DetachedShared` asignase por separado e apunta a un bloco nudo de tamaño exacto. Só `LocalBuf` implementa `Clone`: a carga en liña cópiase byte a byte, a carga estática compártese, e ao bloco compartido súmase un.
+`LocalBuf` ten tres formas de almacenamento: as cargas que non superan `INLINE_CAP` (23 bytes) gardanse no propio valor; as cargas estáticas empréstanse `&'static [u8]`; as cargas de maior tamaño colócanse en bloques compartidos. Os bloques compartidos teñen dous tipos de cabeceira: o bloque normal aloxa 16 bytes de `RcShared` e a carga na mesma asignación, mentres que a cabeceira separada `DetachedShared` faise nunha asignación independente, apuntando a un bloque en bruto de tamaño exacto. Só `LocalBuf` implementa `Clone`: as cargas en liña cópianse byte a byte, as cargas estáticas compártese e os bloques compartidos incrementan a referencia.
 
+`LocalBuf` implementa `Deref<Target = [u8]>` e `AsRef<[u8]>`; `LocalBufMut` engade `DerefMut` e `AsMut<[u8]>`.
+
+- `INLINE_CAP`: límite superior da carga en liña, constante 23.
 - `new` / `from_static`: o valor baleiro non asigna, a carga estática non se copia.
 - `copy_from_slice`: copia a carga nun valor en liña ou nun bloco compartido normal.
 - `from_vec`: as cargas non superiores a `INLINE_CAP` cópianse en liña; as cargas maiores recollen directamente a asignación en memoria de apilado do `Vec`, sen copiar nin reasignar; o vector baleiro trátase como copia normal e libérase por si só.
@@ -349,6 +352,7 @@ O `IoBuf::into_raw` de `LocalBuf` promove primeiro a carga en liña non baleira 
 
 `LocalBufMut` non ten camiño en liña nin implementa `Clone`: `with_cap` cando `cap > 0` asigna directamente un bloco nudo sen cabeceira de exactamente `cap` bytes, sen engadir ningunha cabeceira, polo que unha solicitude de 4 KiB coincide exactamente coa clase de tamaño de 4 KiB do asignador; `cap == 0` non asigna, igual ca `new`. A destrución exclusiva libera directamente o bloco nudo.
 
+- `new` / `with_cap` / `with_shared_cap`: crean un valor baleiro, asignan un bloque en bruto de exactamente `cap` bytes, ou asignan en simultáneo a cabeceira compartida e a carga, para que o posterior `freeze` poida traspasalo directamente.
 - `len` / `cap` / `is_empty` / `remaining_mut`: lonxitude visible, capacidade, comprobación de baleiro e restantes escribíbeis.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: lectura/escrita dos bytes visibles e axuste de lonxitude; `set_len` é `unsafe`.
 - `clear`: oculta todos os bytes, e cando é o único propietario, recóllese o prefijo baleiro á fronte do bloco e cómputase de novo na capacidade; o bloco de cabeceira desprendida desprende a cabeceira á vez, restablecendo o estado sen cabeceira.
@@ -386,7 +390,7 @@ O `IoBuf::into_raw` de `LocalBuf` promove primeiro a carga en liña non baleira 
 - `new` / `with_cfg` / `cfg`: crea a piscina e lía ou establece a estratexia.
 - `alloc` / `alloc_for`: prestan un bloque da categoría indicada ou da mínima que acolla ese tamaño; a segunda devolve `None` para cero e tamaños excesivos.
 - `trim_idle_rss`: recibe lecturas monótonas en nanosegundos, estima o nivel alto cunha media móbil ponderada exponencial en enteiros, desmapea zonas de páxina inactivas ou descarta in situ as páxinas residentes, e devolve a cantidade recollida.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blocos activos, zonas de páxina mapeadas e bytes mapeados.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloques activos dun nivel ou de todos, áreas de páxinas mapeadas e número de bytes mapeados.
 - Clonar só incrementa a contaxe de manexas; cando se libere a última manexa, as zonas de páxina totalmente inactivas desmapeanse de inmediato, e as ocupadas libéranse ao devolverse o último bloque.
 - `PoolInner` implementa `ReclaimHook`; o `on_reclaim` de `BufPool` reenvía a `trim_idle_rss`.
 - `reclaim_weak`: devolve un `Weak<dyn ReclaimHook>` ligado ao estado compartido da piscina. O gancho sobrevive coa rexión de blocos de páxina; ao rexistrar o gancho de recollida no conductor, non fai falta retener un `Rc<BufPool>` que só existe polo `Weak`.
@@ -408,7 +412,7 @@ O `IoBuf::into_raw` de `LocalBuf` promove primeiro a carga en liña non baleira 
 - `write_all`: escribe todo o prefijo inicializado; a primeira pasada tamén entrega o buffer directamente, cando se escribiu todo á vez devolve; se o receptor non acepta nin un byte, éronse `WriteZero`.
 - `write_vec_all`: escribe o vector completo segundo `total_len`; tras unha escritura parcial, o cursor interno oculta os bytes aceptados e a seguinte roldada continúa desde a posición correcta; devolve `(resultado, nº de bytes aceptados, vector orixinal)`; nun fallo tamén presenta o prefixo xa escrito, para que o chamador determine se pode reproducir o tramo completo.
 - `read_exact_at`: con `&self`, lectura localizada continua desde `off`; o offset avanza co progreso; se a suma de offsets supera `u64` dá `BufError::OffsetOverflow`.
-- `write_all_at`: con `&mut self`, escritura localizada exclusiva para evitar o entrelazamento de escrituras na mesma manexa.
+- `write_all_at`: con `&self` localiza e escribe todo o prefixo inicializado, permitindo escritas en paralelo sobre segmentos disxuntos no mesmo manexo.
 
 Cando algún método dá erro, o búfer devólvese xunto co erro.
 

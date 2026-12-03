@@ -335,8 +335,11 @@ Ar ôl dad-drefnu'r byffer cyntaf, mae'r gwarchodwr yn dal y tocyn; pan fo'r ail
 
 Mae `LocalBuf` a `LocalBufMut` yn perthyn i un craidd yn unig, mae cyfrif cyfeirio mewn `Cell<u32>`, a'r math wedi'i farcio fel naill ai `Send` na `Sync`.
 
-Mae gan `LocalBuf` dri dull storio: caiff llwyth nad yw'n fwy na 23 beint (`INLINE_CAP`) ei roi o fewn y gwerth; mae llwyth statig yn benthyg `&'static [u8]`; ac mae llwyth mwy yn mynd mewn bloc a rennir. Mae gan flociau a rennir ddau fath o bennawd: mae bloc cyffredin yn rhoi `RcShared` 16 beint a'r llwyth yn yr un dyraniad, tra caiff penawd ar wahân `DetachedShared` ei dyrannu ar ei ben ei hun, gan bwyntio at floc amrwd o faint manwl gywir. Dim ond `LocalBuf` sy'n gweithredu `Clone`: caiff llwyth mewnlin ei gopïo beint wrth feint, rhannir llwyth statig, a chynyddir cyfrif cyfeirio bloc a rennir o un.
+Mae tair dull storio ar `LocalBuf`: rhoddir llwytho sydd yn llai na `INLINE_CAP` (23 byth) yn y gwerth; mae llwyth statig yn bwypo `&'static [u8]`; a rhoddir llwytho mwy mewn bloc rhannol. Mae dwy ben ar blociau rhannol: mae bloc arferol yn rhoi 16 byth o `RcShared` a'r llwyth yn yr un atynnu; mae pen gwahanedig `DetachedShared` yn cael ei atynnu'n unig, yn pwyntio at ardal craidd o faint manwl gywir. Dim ond `LocalBuf` sy'n gweithredu `Clone`: mae llwyth mewnol yn cael ei gopïo fesul byth, mae llwyth statig yn cael ei rannu, ac mae cyfrifnydd y bloc rhannol yn cael ei gynyddu un.
 
+Mae `LocalBuf` yn gweithredu `Deref<Target = [u8]>` a `AsRef<[u8]>`, a `LocalBufMut` yn ychwanegu `DerefMut` a `AsMut<[u8]>` hefyd.
+
+- `INLINE_CAP`: terfyn uchaf llwyth mewnol, cysonyn 23.
 - `new` / `from_static`: dim oruchymri ar gyfer gwerthoedd wag, dim copïo ar gyfer llwyth statig.
 - Mae `copy_from_slice` yn copïo'r llwyth i werth mewnlin neu floc a rennir cyffredin.
 - Ar gyfer llwyth nad yw'n fwy na `INLINE_CAP`, mae `from_vec` yn ei gopïo i mewn i'r gwerth; mae llwyth mwy yn cymryd meddiant o dyraniad pentwr y `Vec` yn uniongyrchol, heb ei gopïo na'i ailddyramu; caiff fector gwag ei drin trwy gopïo cyffredin a'i ryddhau.
@@ -349,6 +352,7 @@ Mae `IoBuf::into_raw` ar `LocalBuf` yn cynnal llwyth mewnol heb ddod o'i blaen i
 
 Nid oes gan `LocalBufMut` lwybr mewnlin, ac nid yw'n gweithredu `Clone` chwaith: pan fo `cap > 0`, mae `with_cap` yn dyrannu bloc amrwd heb bennawd o union `cap` beint yn uniongyrchol, heb ychwanegu unrhyw bennawd, felly mae cais 4 KiB yn taro dosbarth maint 4 KiB y dyrannydd yn union; pan fo `cap == 0`, nid yw'n dyrannu, yr un fath â `new`. Pan fydd meddiant unigryw arno, mae'r distrywidydd yn rhyddhau'r bloc amrwd yn uniongyrchol.
 
+- `new` / `with_cap` / `with_shared_cap`: creu gwerth gwag, symleiddio bloc craidd o `cap` byth yn union, neu symleiddio pen cyffredin a llwyth mewn un cam, i ganiatáu i `freeze` dilynol eu trosglwyddo'n uniongyrchol.
 - `len` / `cap` / `is_empty` / `remaining_mut`: hyd gweladwy, cynhwys, prawf wag a gwedd gyswifr.
 - `as_slice` / `as_mut_slice` / `truncate` / `set_len`: darllen/ysgrifennu beiciau gweladwy a addasu hyd, mae `set_len` yn `unsafe`.
 - Mae `clear` yn cuddio'r holl feintiau, a phan mai dyma'r unig berchennog, mae'n cyfrif y rhagddodiad a ryddhawyd ar ddechrau'r bloc yn ôl i mewn i'r capasiti; mae bloc â phennawd ar wahân hefyd yn datgysylltu o'r penawd ar yr un pryd, ac yn dychwelyd i gyflwr heb bennawd.
@@ -386,7 +390,7 @@ Mae `BufPool` yn cadw pum dosbarth o ardaloedd blociau tudalen ar un craidd, ac 
 - `new` / `with_cfg` / `cfg`: creu'r pŵl a darllen neu osod y strategaeth.
 - `alloc` / `alloc_for`: benthyci bloc o drosbarth penodol neu'r maint lleiaf sy'n cynnwys, mae'r olaf yn dychwelyd `None` am sero a maint gormawr.
 - `trim_idle_rss`: derbyn darlleniadau necnod monotonig, amcangyfrif y lefel dŵr uchaf drwy gyfartaledd symudol esbonyddol pwysigrifiedig cyfanrifol, dadfaro bloci tudalen wrthi neu adael tudalennau presennol ar y lle, dychwelyd nifer wedi ailgymrod.
-- `live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: bloci gweithredol, bloci tudalen wedi'u mapio a nifer y beiciau wedi'u mapio.
+- `live_block_cnt` / `total_live_block_cnt` / `live_arena_cnt` / `total_arena_cnt` / `mapped_byte_cnt`: blociau gweithredol ar un lefel neu'n gyfan, meithrin arena tudalennau wedi'u mapio a nifer y bythod wedi'u mapio.
 - Mae clone yn cynyddu cyfrif llawlen yn unig; wrth i'r llawlen olaf gael ei rhyddhau, mae bloci tudalen yn llawn wrthi yn cael eu dadfarwo ar unwaith, mae bloci tudalen digyll yn rhyddhau eu hunain wrth i'r bloc olaf gael ei dychwelyd.
 - Mae `PoolInner` yn gweithredu `ReclaimHook`; mae `on_reclaim` `BufPool` yn cyrraedd `trim_idle_rss`.
 - `reclaim_weak`: yn dychwelyd `Weak<dyn ReclaimHook>` sydd wedi'i gysylltu i sefyllfa pŵl cyffredin. Mae'r hwc yn parhau â'r ardal bloci tudalennau; pan fo cyfarwyddo hwc dychwelyd, nid oes angen cadw `Rc<BufPool>` sy'n bodoli ar gyfer `Weak` dim ond.
@@ -408,7 +412,7 @@ Mae `ReadRentExt`, `WriteRentExt`, `ReadAtRentExt` a `WriteAtRentExt` wedi'u gwe
 - Mae `write_all` yn ysgrifennu'r rhagddodiad wedi'i gychwyn yn ei gyfanrwydd; ar y tro cyntaf hefyd, mae'n cyflwyno'r byffer yn uniongyrchol, ac yn dychwelyd os caiff ei ysgrifennu'n gyfan gwbl mewn un gweithrediad ysgrifennu; os nad yw'r derbynnydd yn derbyn hyd yn oed un beint, adroddir `WriteZero`.
 - `write_vec_all`: ysgrifennu'r fector cyfan yn ôl `total_len`; ar ôl ysgrifennu rhannol, mae cyrchyn mewnol yn cuddio'r bythi a dderimyd; mae'r cylch nesaf yn parhau o'r safle cywir; yn dychwelyd `(canlyniad, nifer y bythi a dderimyd, y fector wreiddiol)`; ar fethiant, mae'r cyffredyn ysgrifenedig yn cael ei roi allan hefyd, gan ganiatáu i'r defnyddiwr benderfynnu a ellir ail-rhollta'r cyfan.
 - `read_exact_at`: gyda `&self` darllen yn olynol o `off` yn lleoliadol, mae'r gwrthdrawod yn symud ymlaen gydag ymlasiant; mae adio gwrthdrawod yn goror `u64` yn adrodd `BufError::OffsetOverflow`.
-- `write_all_at`: gyda `&mut self` ysgrifennu lleoliadol unigol, gan atal ysgrifennu cymysgedig ar yr un llawlen.
+- `write_all_at`: defnyddio `&self` i leoli a ysgrifennu'r blaenffordd wedi'i ddechrau cyfan, gan ganiatáu ysgrifeniadu cydlynnol ar segmentau gwahanol ar yr un dewislawr.
 
 Ar gwall mewn unrhyw ddull, mae'r byffer yn cael ei dychwelyd gyda'r gwall.
 
