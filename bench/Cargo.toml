@@ -148,7 +148,7 @@ version = "0.1.8"
 path = "../slab"
 
 [dependencies.hio_sync]
-version = "0.1.5"
+version = "0.1.6"
 path = "../sync"
 optional = true
 

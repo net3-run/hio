@@ -21,7 +21,7 @@ Samstillingareimnir (×6,6), heitiðskipting (×4,4), tímarammar (×3,8), tákn
 ## Kerneiginleikar
 
 - Skipulagning fyrir einn kjaran: 56-bygga skýrður teljandi verkefnahaus, 2 KB fastur klárhringur í samspili við invasíska yfirkoma rennulið, 4 KB bitamyndarþættar tímarúnur, fastur minni fyrir einn kjaran undir 64 KB, engar atómískar skipanir á heita ferlinu.
-- Snyrti af eðlisþáttum: 4 KB smáþætt tvílags bítamynd stæðatöluborð með einbeinu kynslóðar neðri mörk til að koma í veg fyrir rangmark, fimmtíustig þáttasamstilltur búferðarpóll með færandi mörk sjálfvirkri endurgreiðslu eðlisminni, notendaástandsminni fyrir 100.000 lausir tengingar undir 13 MB.
+- Sveigjanleg endurvinning eiginraða: 4 KB örsmáeiginraða tveggja laga bitamynstruslóðatöluborð og núllgreiningartækni `PagedGenSlab` í samvinnu við einróttan kynþátt neðri mörk til að koma í veg fyrir rangvinsl; fimmstafta raðjöfnuð hliðarbirgð skila líkamsminni sjálfvirkt með skreiðandi viðurvati; í samvinnu við sjálfstæðan crate `hio_idle`, eru 20.000 laus TCP-tengingar á Linux aðeins 15 bæt hver (311,2 KiB heildarstaðbundnar birgðir, sjá [hio_idle](https://atomgit.com/net3/hio/blob/main/idle/i18n/zh/README.md) og [hio_bench_mem](https://atomgit.com/net3/hio/tree/main/bench_mem)).
 - Innfæðir heilvökvulegir tæknibreytir: Linux notar `io_uring` sjálfgefið í nútímakjörnum (5.1+) og varðveitir kjarnaafhendingu, fellur sjálfkrafa til `epoll` í eldri kjörnum eða takmörkuðum ígildum; bakendann má tilgreina með `RuntimeBuilder::backend` / `Backend` eða `HIO_LINUX_BACKEND`, og raunverulegan bakenda má skoða með `Runtime::backend()`; macOS aðlagast þjónustustigum stóra- og litlirra kjarna og atvinnubita-forboðum; Windows sameinar núllbitalífsgreiningu og I/O hringi án þræða. Hver vökvur er aðskildur í eigin pakka og einangrað þýddur.
 - Vökvaaðlagaðar stillingar: Við byggingu greinir kerfið lágorkukerfi, cgroup CPU-kvóta og NUMA staðbundna hnúta; skiptir sjálfkrafa um í rofavið, forðar kjarnapollingarþráða og úthlutar hringaöskur á staðbundnum hólmi; biðþræðir minnka stigu eftir vökva (macOS bakgrunnsþjónustustig, Windows EcoQoS, Linux takmarkað á orkuafköst kjarnasafn), má ofanna með `HIO_LOW_POWER`, `HIO_CGROUP_CPU_QUOTA`, `HIO_NO_NUMA_LOCAL`.
 - Hornrétt getnaðarsnið: nettökunarfundament, straumsending, dataprófa, staðbundnar svæðissokkar, skjalaskrif og lestur, svæðaskiptingu, dulkóðuð sending og HTTPL-beiðlar eru lausnar frá hvor annarri, eiginleikar virkjadir eftir þörf, óvirkar einingar hafa núll þýðingarkostnað.
@@ -29,17 +29,17 @@ Samstillingareimnir (×6,6), heitiðskipting (×4,4), tímarammar (×3,8), tákn
 
 ## Lagsett pakkalag
 
-Verkefnið inniheldur 32 vinnusvæðislima: 30 kjarnacrates í sjö hópunum — samningar, grunnvöllur, POSIX-grunnur, bakendur, skipulagning, svið og gátt — auk milli-keyrslutíma mælikvæðiskits `hio_bench` og Ctrl+C samhæfipakka `hio_ctrl_c`.
+Verkið inniheldur 33 vinnusvæðismenn: 30 kjarnacrate í sjö hópum (samsvarandi, grunnur, POSIX-grunnur, bakendar, skipulagning, svið og gátt), auk mælinga í gegnum keyrslutíma `hio_bench`, sjálfstæðrar lausminnis samanburðarmælingar `hio_bench_mem` og Ctrl+C samhæfispakka `hio_ctrl_c`.
 
 1. Samningursslagið: `hio_trait` (búfaskiptingarsamningur, hagnýtarhönnun, milli-kjarna vekja og sjálfstæðir tæknibreytjueiginleikar).
 2. Grunnlagslagið: `hio_slab` (innfeldar ketjur og smásíðuslóðatalburður), `hio_buf` (rauðslóðarskipting, atómlausar skurðarbúfar, fimm stanga minnisgarður og almennir straumsamsetningar), `hio_queue` (milli-vinna lókalaus sameiginlegur minningaringur, röðunarsperra slóðatalburður og slóðbiðsamsömunur).
 3. POSIX-grunnlagið: `hio_posix` (POSIX-umbúðir sem Linux- og macOS-bakendarnir deila), `hio_linux_sys` (kerfisfrumeiningar sem tvær Linux-atburðalykkjur deila), `hio_fsblock` (blokkandi skráarvél sem býr til áframsendingar skráarekils með `fs_driver_impl!`), `hio_reactor` (tilbúnaðarvél sem tvær POSIX-atburðalykkjur deila og sem býr til áframsendingar sokkarekla með `tcp_driver_impl!`, `udp_driver_impl!`, `net_driver_impl!` og `uds_driver_impl!`).
 4. Bakendalagið: `hio_uring` (tengist beint `io_uring`-hringnum án umbúðalaga og multi-shot-biðarar deila `multishot`-ástandsvél), `hio_linux` (aðlagar sig sjálfkrafa að `io_uring` og `epoll`), `hio_epoll`, `hio_mac`, `hio_win`, `hio_mock` (bakendi fyrir ákvarðanlegar ringulreiðarprófanir eingöngu í minni) og `hio_bare` (bakendi fyrir beran vélbúnað). Sokka- og skráareklar `hio_epoll` og `hio_mac` eru búnir til með makróum grunnlagsins og einungis atburðalykkjur, opinber handföng og kerfisköll vettvangsins eru eftir.
 5. Skiptslugið: `hio_exec` (einn-kjarna atvinnuhringur og seinni-vin klemmupollur), `hio_sync` (stack-innlægðir án hlaugsúthlutunar samstillingarprýmir), `hio_mesh` (seinni-vin úthlutun eftir þörf milli-kjarna rásanet), `hio_chan` (klemmandi og ósamstilltar lókalausar rásir).
-6. Sviðslag: `hio_signal`, `hio_net`, `hio_tcp`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
-7. Framhliðarlagið: `hio_macro` (ferlismakró sem byggir einungis á staðalsafninu og er algjörlega óhátt öðrum söfnum) og toppstigsframhliðin `hio` með kyrrstöðu samsetningu (bæði pakkaheitið og safnheitið eru `hio` og tákn fyrir innri hagræðingu og samtengingu eru falin með `#[doc(hidden)]`).
+6. Sviðslóð: `hio_signal`, `hio_net`, `hio_tcp`, `hio_idle`, `hio_udp`, `hio_uds`, `hio_fs`, `hio_dns`, `hio_tls` og `hio_req`.
+7. Gáttslóð: `hio_macro` (háþýttur hrein staðallib, núll útgripa, ferlis-makróm) og efri stöðug samsetning gátt `hio` (pakkanafn og bibóðanafn bæði `hio`, innri stillingar og tengiselur hulin með `#[doc(hidden)]`, `idle-poll` eiginleiki aðeins varðveittur í þessari gáttslóð).
 8. Aðlögunarlag: `hio_ctrl_c` (pöllunarlás fyrir `Ctrl+C` ofan á framhliðinni, reiðir sig á `signal`-eiginleika `hio`).
-9. Matsetups: `hio_bench` (milli-runtime grunnmálsmat).
+9. Mælingaklúbbi: `hio_bench` (mælingar í gegnum keyrslutíma) og `hio_bench_mem` (skilts ferli laussambönds minnissönnun).
 
 ## Notkun og tengimót
 

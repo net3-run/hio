@@ -1,5 +1,5 @@
 [package]
-version = "0.1.4"
+version = "0.1.5"
 readme = "README.md"
 name = "hio_signal"
 description = "Platform-neutral signal streams, one-shot waits, reload and shutdown control flow for hio"
