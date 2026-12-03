@@ -1,0 +1,245 @@
+# hio_mesh
+
+Cross-core communication layer for the hio runtime, targeting shared-memory multi-core and thread-bound runtimes. It maintains a directed single-producer single-consumer channel for each pair of cores, an inbox per core to which external producers can write concurrently, and uses a sleep edge to coordinate cross-core wakeups.
+
+Provides three subsystems on top of channels and inboxes: `SockDispatcher` distributes unbound sockets received on the listener side across cores by load; `SpawnHub` builds per-core inboxes and splits them into workers and clients, with `SpawnClient::spawn_on` submitting a `!Send` future to a designated core for execution; `Sharded<T>` holds a `!Send` service instance per core on a dedicated thread and exposes cross-core invocation entry points. `Sharded` uses the per-shard `SpawnInbox` and wake slot `WakeSlot` directly, bypassing `SpawnHub` and `WakeMatrix`. All of these paths transfer ownership only; task state is never shared.
+
+## Core Features
+
+- Lazily-allocated directed SPSC matrix: `MeshSpscMatrix::new(core_cnt, ring_cap)` allocates only `core_cnt²` `CachePad<LazySpscRing<T>>` headers; slot arrays are allocated on first write. Directed pairs that have not communicated and unused diagonal entries do not occupy slot memory. `CachePad` is 128-byte aligned on x86_64 and aarch64, so adjacent directed pairs do not contend on cache lines. The matrix is `!Sync`; `split` carves out one unique `CoreEndpoint` per core. Endpoints are `Send` but `!Sync`, guaranteeing one producer thread and one consumer thread per ring.
+- Segmented, boxless MPSC inbox: `MpscInbox<T>` stores values directly in `hio_queue::MpscSeg<T>` with no allocation before the first enqueue; steady traffic reuses 64-slot blocks and keeps two spare blocks, eliminating per-message boxing. Enqueue performs `pending_cnt.fetch_add(1, Release)` before writing the value so a sleep-edge recheck will not miss a concurrently published element; `try_pop` performs `fetch_sub(1, Release)` after removal, backs off rather than spins when it encounters a reserved-but-unpublished slot, and `trim_spare` can return spare blocks. Producers write via `MpscPush<'_, T>`; the inbox itself remains `!Sync`, upholding the single-consumer invariant. `producer` obtains a producer handle, `drain_batch` drains up to a cap, and `has_pending` supports sleep-edge rechecks.
+- Sleep-edge wakeup: `CoreWakeGate<R>` coordinates both sides with four states,(`CORE_RUNNING`, `CORE_SLEEPING`, `CORE_PENDING`, and `CORE_NOTIFIED`. The state machine reuses `hio_queue::SleepGate` and forms the same Dekker edge with的质量 the executor and other hio components. Producers first publish the AND message, then execute `light_barrier` and read the state; only the narrow `CORE_SLEEPING -> CORE_PENDING` edge calls `RemoteWake` to enter the kernel, and only after the backend accepts is `CORE_NOTIFIED` set. Producers that hit `CORE_PENDING` wait for this claim to settle and do not treat an undelivered claim as notified; if the wakeup fails, the edge rolls back to `CORE_SLEEPING`, and the next producer (or a caller retry) initiates the OF wakeup again. The consumer's `prepare_sleep` first enters the sleep state (this operation includes a full-process write-buffer flush), then rechecks the queue, and is allowedTHE to suspend only if there is indeed no work; after suspension returns, it calls `finish_sleep`. `WakeMatrix<R>` stores one independent.y cache-line-aligned gate per core; `new` can build independent state, and `new_with_state` can share the executor'sRES `CoreState`.
+- Remote execution of: `!Send` futures: `SpawnClient::spawn_on` has, bounds `F: AsyncFnOnce() -> T + Send + 'static` and `T: Send + 'static`; the closure environment and output must be cross-thread, while the future constructed by the closure inside the target core may be `!Send` and may hold `Rc`, `Cell`, or `RefCell`. After the thread enters `CoreContext`, the target core runs the closure and schedules the future with `try_spawn_local`; panics are caught and converted to `MeshError::TaskPanicked`. The result is returned through `RemoteJoinHandle<T>`, which is based on the lock-free single-value channel `hio_queue::Oneshot`. The target core publishes the result without locking, and the handle can be awaited on雪 the original核心, a third core, or an external executor; dropping the handle onlyuff cancels the wait and does not cancel the task.
+- Symmetric sharded container: `Sharded<T>` constructs a `!Send` service instance per core on a dedicated thread; `invoke_on` / `invoke_on_all` / `map_reduce` invoke across cores and aggregate results, and `stop` drains pending tasks first before reclaiming shards one by one. `invoke_on` issues a single wake: after the task is written to that shard's `SpawnInbox`, the shard's own root waker marks the target Future and wakes the loop in one step. The shard loop and the stop signal share a single internal lock-free wake slot, `WakeSlot`; when replacing an old waker, only the old box is pushed onto the retirement linked list and freed when the slot is dropped. Launch entry points come in three tiers: `start_with` launches with a unit argument, `start_with_arg` accepts a per-core argument, and `start_with_enter` installs an enter guard after the driver is established that persists until the worker thread exits, covering `init` and all invocations; `start_with_enter_tick` lets the shard executor inherit the caller's runtime tick timer. `core_cnt` queries the shard count; `stop` and `stop_blocking` perform asynchronous or synchronous shutdown respectively.
+- Socket dispatching: `SockDispatcher::new(core_cnt, ring_cap, wake, policy)` pins the core count, ring capacity, wake matrix, and selection policy; `split` yields one `SockCorePort` per core, a shared `Arc<CoreLoadTable>`, and an `Arc<WakeMatrix<R>>`. `CoreLoadTable` provides one cache-line-aligned `AtomicU32` per core; `SelectPolicy::PowerOfTwo` performs two relaxed reads and selects the target in constant time, `RoundRobin` uses a port-private cursor, and `LeastLoaded` scans linearly; the random source is `fastrand::Rng`, seeded by the caller. Each dispatch first reserves the target load slot via `OwnedConnGuard::acquire`, rolling back automatically on envelope drop when the ring is full, the operation is cancelled, or the channel is closed. The target core retrieves an `AdoptedSock<S>` via `try_recv_from` or `drain_inbox`; the load count is held for the socket's lifetime and decremented by one when the guard is released, returning to zero when no other connections remain. `dispatch_to` delivers directly to a designated core, and `try_recv_envelope_from` retrieves a guard-wrapped `SockEnvelope<S>`; `new_from_remote_li` builds a dispatcher directly from per-core wake handles, with `load_table` / `wake_gate` / `has_pending` available for worker-thread queries.
+
+## File Layout
+
+- `src/lib.rs`: module declarations, crate-root re-exports, crate-level documentation, and global lint constraints.
+- `src/error.rs`: the failure variants of `MeshError` and the `Result<T>` alias.
+- `src/spsc.rs`: `MeshSpscMatrix` and the per-core endpoint `CoreEndpoint`.
+- `src/mpsc.rs`: `MpscInbox` and the producer handle `MpscPush`.
+- `src/wake.rs`: `CoreWakeGate` four-state edge and `WakeMatrix`.
+- `src/spawn.rs`: `SpawnHub`, `SpawnClient`, `SpawnWorker`, and `RemoteJoinHandle` based on `hio_queue::Oneshot`.
+- `src/sharded/`: the `Sharded<T>` symmetric sharded container, encompassing per-shard inbox, wake slot, launch handshake, stop signal, and worker-thread lifecycle.
+- `src/dispatch.rs`: `SockDispatcher`, `SockCorePort`, `SockDispatchSplit`, `SockEnvelope`, `AdoptedSock`, `CoreLoadTable`, `OwnedConnGuard`, `CoreSelector`, and `SelectPolicy`.
+- `examples/spawn_dispatch.rs`: a complete demo of remote `!Send` future execution and per-core socket dispatch.
+
+## Usage and Interfaces
+
+The following fully runnable example corresponds to `examples/spawn_dispatch.rs`:
+
+```rust
+//! Run `!Send` futures on worker cores and distribute sockets across mesh cores.
+
+use std::{
+  cell::Cell,
+  error::Error,
+  future::Future,
+  io,
+  net::SocketAddr,
+  pin::pin,
+  rc::Rc,
+  sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+    mpsc::{Receiver, Sender, channel},
+  },
+  task::{Context, Poll, Wake, Waker},
+  thread,
+};
+
+use hio_exec::CoreContext;
+use hio_mesh::{RemoteJoinHandle, SelectPolicy, SockDispatcher, SpawnHub, SpawnWorker, WakeMatrix};
+use hio_trait::RemoteWake;
+
+/// The worker core that receives remote spawns.
+const SPAWN_CORE: usize = 0;
+
+/// Number of sockets handed to the dispatcher.
+const CONN_CNT: usize = 16;
+
+/// Number of cores covered by the dispatcher.
+const CORE_CNT: usize = 3;
+
+/// Ring capacity: can hold every dispatched socket, so no rollback occurs due to a full queue.
+const RING_CAP: usize = CONN_CNT;
+
+/// Job and task budget processed by the worker thread per round.
+const BUDGET: usize = 32;
+
+/// Mock linear socket: not `Copy`, so it moves during dispatch like a real descriptor.
+struct MockUnboundSock {
+  /// Unique identifier that stands in for a file descriptor.
+  fd_id: usize,
+}
+
+/// Deterministic peer address derived from the socket identifier.
+fn addr_for(fd_id: usize) -> SocketAddr {
+  SocketAddr::from(([127, 0, 0, 1], (fd_id % 60_000 + 1) as u16))
+}
+
+/// Wake handle backed by an unbounded channel.
+///
+/// Wakes issued between the sleep recheck and suspension remain queued, so
+/// the worker thread will not block on a notification that has already occurred.
+#[derive(Clone)]
+struct ParkWake {
+  /// Wakes an already-suspended worker thread.
+  tx: Sender<()>,
+}
+
+impl ParkWake {
+  /// Creates the receiving end held by the worker thread and the corresponding handle.
+  fn new() -> (Self, Receiver<()>) {
+    let (tx, rx) = channel();
+    (Self { tx }, rx)
+  }
+
+  /// Creates a handle for a core that never suspends.
+  fn detached() -> Self {
+    Self::new().0
+  }
+}
+
+impl RemoteWake for ParkWake {
+  fn wake(&self) -> io::Result<()> {
+    let _ = self.tx.send(());
+    Ok(())
+  }
+}
+
+/// Local task waker that unparks the waiting thread.
+struct ThreadWake {
+  /// Thread blocked in `block_on`.
+  thread: thread::Thread,
+}
+
+impl Wake for ThreadWake {
+  fn wake(self: Arc<Self>) {
+    self.thread.unpark();
+  }
+
+  fn wake_by_ref(self: &Arc<Self>) {
+    self.thread.unpark();
+  }
+}
+
+/// Drives `fut` to completion on the calling thread.
+fn block_on<F: Future>(fut: F) -> F::Output {
+  let waker = Waker::from(Arc::new(ThreadWake {
+    thread: thread::current(),
+  }));
+  let mut cx = Context::from_waker(&waker);
+  let mut fut = pin!(fut);
+  loop {
+    if let Poll::Ready(out) = fut.as_mut().poll(&mut cx) {
+      return out;
+    }
+    thread::park();
+  }
+}
+
+/// Drains spawned jobs and local tasks for a single core until `stop` is set.
+fn run_core(worker: SpawnWorker<ParkWake>, park_rx: Receiver<()>, stop: Arc<AtomicBool>) {
+  let ctx = CoreContext::new();
+  let _enter = ctx.enter();
+  while !stop.load(Ordering::Acquire) {
+    // `run_step` first runs queued jobs, then under the full barrier of the sleep gate
+    // rechecks the inbox and local queue, and only then allowsalls suspension.
+    let may_park = worker
+      .run_step(BUDGET, || !ctx.ready().borrow().is_empty())
+      .expect("run step");
+    ctx.drive_budget(BUDGET);
+    if may_park {
+      if ctx.ready().borrow().is_empty() {
+        let _ = park_rx.recv();
+      }
+      worker.finish_sleep().expect("finish sleep");
+    }
+  }
+}
+
+/// Runs a `!Send` future on `SPAWN_CORE` and waits for the result.
+fn spawn_demo() -> Result<(), Box<dyn Error>> {
+  let (park, park_rx) = ParkWake::new();
+  let wake = WakeMatrix::new(vec![park.clone()])?;
+  let (worker_li, client) = SpawnHub::new(wake).split();
+  let worker = worker_li.into_iter().next().expect("one worker");
+  let stop = Arc::new(AtomicBool::new(false));
+  let worker_stop = Arc::clone(&stop);
+  let join = thread::spawn(move || run_core(worker, park_rx, worker_stop));
+
+  let caller = thread::current().id();
+  let handle: RemoteJoinHandle<u32> = client.spawn_on(SPAWN_CORE, async move || {
+    // Two `Rc<Cell>` localkos make this future `!Send`; both are only
+    // created and used on the worker core, never on the calling thread.
+    let base = Rc::new(Cell::new(1u32));
+    let step = Rc::new(Cell::new(41u32));
+    assert_ne!(thread::current().id(), caller);
+    base.set(base.get() + step.get());
+    base.get()
+  })?;
+  assert_eq!(block_on(handle), Ok(42));
+
+  // Releases the suspended worker thread so that its loop observes the stop flag.
+  stop.store(true, Ordering::Release);
+  park.wake()?;
+  join.join().expect("worker thread");
+  Ok(())
+}
+
+/// Dispatches mock sockets with power-of-two random selection and checks load release.
+fn dispatch_demo() -> Result<(), Box<dyn Error>> {
+  let remote_li: Vec<ParkWake> = (0..CORE_CNT).map(|_| ParkWake::detached()).collect();
+  let wake = WakeMatrix::new(remote_li)?;
+  let dispatcher = SockDispatcher::<MockUnboundSock, ParkWake>::new(
+    CORE_CNT,
+    RING_CAP,
+    wake,
+    SelectPolicy::PowerOfTwo,
+  )?;
+  let (mut port_li, load_table, _wake) = dispatcher.split();
+
+  // Core 0 acts as the acceptor: each socket is selected by power-of-two random
+  // policy and moved through the target core's directed ring.
+  let acceptor = port_li.first_mut().expect("core 0");
+  for fd_id in 0..CONN_CNT {
+    let target = acceptor.dispatch(MockUnboundSock { fd_id }, addr_for(fd_id))?;
+    assert!(target < CORE_CNT, "target {target} outside the mesh");
+  }
+
+  // Each port drains sockets addressed to its own core.
+  let mut held_li = Vec::with_capacity(CONN_CNT);
+  for port in &mut port_li {
+    let core = port.core_id();
+    let before = held_li.len();
+    port.drain_inbox(&mut held_li, usize::MAX);
+    for adopted in &held_li[before..] {
+      assert_eq!(adopted.core(), core, "a socket landed on the wrong core");
+      assert_eq!(adopted.peer_addr, addr_for(adopted.sock.fd_id));
+    }
+  }
+  assert_eq!(held_li.len(), CONN_CNT);
+  assert_eq!(load_table.total(), CONN_CNT as u64);
+
+  // Dropping accepted sockets releases all guards and zeroes the load table.
+  drop(held_li);
+  assert_eq!(load_table.total(), 0);
+  Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+  spawn_demo()?;
+  dispatch_demo()?;
+  Ok(())
+}
+```
+
+## Design Rationale
+
+There are two common approaches to cross-core communication: share a single global queue, or create independent channels for each pair of cores. A shared queue requires global synchronization, and contention grows heavier as the number of cores increases; independent channels limit contention to a single pair of cores, but the slot memory for `core_cnt²` rings can far exceed actual traffic. `hio_mesh` retains the lock-free nature of independent channels while deferring slot allocation until the first write: the fixed cost is only `core_cnt²` ring heads and `core_cnt` wake gates, while the actual cost grows with active directed pairs. Idle core pairs neither allocate slots nor cause cache-line contention.
+
+The sleep-edge design targets the asymmetric cost on both sides. A producer performs only one `light_barrier` and one state read per message; a target in `CORE_RUNNING` or `CORE_NOTIFIED` does not trigger a system call. A consumer performs only one `heavy_barrier` per suspension and uses a queue recheck after entering the sleep state to close the lost-wakeup window. Only a producer that claims the edge from `CORE_SLEEPING` to `CORE_PENDING` calls the backend wakeup, and only after the backend accepts does it publish `CORE_NOTIFIED`; on failure, the edge rolls back to `CORE_SLEEPING`, and a subsequent producer's notification re-initiates the wakeup. A producer that hits an in-flight `CORE_PENDING` claim waits for it to settle before deciding, so there is no edge that is "claimed but never delivered" yet treated as notified. Gates are cache-line-padded independently per core, so one producer's notification does not invalidate a neighboring core's sleep state.
+
+Socket placement uses power-of-two random selection: each time only two cores' relaxed counts are read and the lighter one chosen, requiring no global lock and no atomic snapshot of all cores. `CoreLoadTable` counters are independent per core; the selection result is a placement hint, not a synchronization point. True correctness is guaranteed by `OwnedConnGuard`; ring-full, cancellation, and close each precisely roll back one acquisition when the envelope is dropped. Selector state stays on the local core with the port. `PowerOfTwo` and `RoundRobin` run in constant time; `LeastLoaded` is a linear scan.

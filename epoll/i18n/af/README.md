@@ -1,0 +1,155 @@
+# hio_epoll
+
+hio-ruktied se Linux-klaarheid-gebaseerde agterkant. Dit dra 'n enkeldraadgebeurtenislus op 'n enkele `epoll`-beskrywer en verskaf kruisdraad-wek, topologie en klok, sokkels-hereidheidsbestuur, TCP, UDP, Unix-domein-sokkels, lêeroperasies, seinluidsensing en `sendfile`-versending.
+
+[hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) kan hierdie crate direk gebruik of in outomatiese modus op hierdie crate terugspring wanneer die kernel `io_uring` nie ondersteun nie (bv. laer as 5.1) of houerpermisse beperk is. Beide deel dieselfde openbare tipes en [hio_trait](https://docs.rs/hio_trait) drywer-ooreenkoms; hoërvlakprotokolle hoef nie van die werklike agterkant bewus te wees nie.
+
+`epoll` kan nie gewone lêers aanstuur nie; skootverwante roepies word aan op-vra-aandagdelike gedeelde skootpoel-draaies oorgedra en voltooi-gebeurtenisse keer via wek na die gebeurtenislus terug.
+
+## Kernkenmerke
+
+- Enkele-beskrywer-gebeurtenislus: `epoll_create1` skep die lus, `epoll_pwait2` oogst hereidheid met nanosekonde-tydverloop (ouer kerne spring terug na na bo afgeronde millisekonde `epoll_wait`), ten hoogste 128 gebeurtenisse per rondte, 32 plekke word na onwerklike opskrap behou.
+- Rand-getrig: by sokkelaanneming word `EPOLLIN | EPOLLET | EPOLLRDHUP` leesbelang een keer geregistreer; die leesrand rapporteer slegs werklike toesterms; `HIO_EPOLL_ET=0` kan by lusskepping terugval na vlak-getrig. `EPOLLOUT` bly vlak-getrig en word slegs gewapen wanneer 'n skrywer geparkeer is, om die byna-altyd-waar skryfbaarheid te voorkom wat die lus nie kan laat slaap nie. Elke sokkel noteer die kern-registreerde belangpatroon en stuur slegs `EPOLL_CTL_MOD` wanneer die patroon verander; wysigingsfoute skrap gedekte hereidheidsbits en hand die fout oor aan die volgende wag en word nooit as gereed behandel nie.
+- Leesrand hereidheidskag-gat: wanneer 'n lees korter is as bufferkapasiteit, word die sokkel ontledig bewys en `RD_READY` / `RD_ASSUMED` word onmiddellik geskrap; die volgende ontvang word by `epoll_pwait2` gestop. Wanneer 'n lees die hele venster vul, word kagbits behou; die rand-getrigde kernel sal dieselfde leesbare toestand nie herrapporteer nie, en kagbits laat die volgende ontvang direk in die kernel ingaan sonder om permanent te parkeer. Null-bitsresultate (teenoefens half-toe) behou ook kagbits, en volgende leesies gaan voort om 0 direk terug te gee. Die moduledokumentasie stel hierdie "ontleeg tot `EAGAIN` of vol venster behou"-onveranderlik op.
+- Hereidheidskag en generasie-verifikasie: die handvattels verpak die gedeelde enjin se [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock`, hou direk `Rc<SockReady>`; die hot-pad lees kagbits sonder om drywer te leen of tabelle na te soek; `SockReadyTable` verifieer `ReadyKey`-generasie per plek en late kerngebeurtenisse tref nie vrygestelde of hergebruikte plekke nie.
+- Half-toe en verouderde-fout-isolesie: `EPOLLRDHUP` word as `RD_EOF` geregistreer, wat sliks aan dat die teenoefens die skryfkant toegehou het, en skryfwagters word nie geweek nie; by `WouldBlock` word kagbits en verouderde `RD_ERR` geskrap en steeds bestaande foute word deur die volgende `EPOLLERR` gerapporteer.
+- Geen sein-versending nie: `send`-pads dra uniform `MSG_NOSIGNAL`; teenoefens-herstel word as fout teruggegee en geen `SIGPIPE` word gegenereer nie.
+- Sokkelsig-roling: wanneer `DriverCfg.net_busy_poll_us` nie-nul is, word aangenome sokkels (insluitend `sock_from_std_tcp` / `sock_from_std_udp`) `SO_BUSY_POLL` een keer ingestel en `SO_INCOMING_CPU` volgens die roepende draad se huidige kernel ingestel, sodat die netwerkstap daardie sokkel se ontvang-softirq op dieselfde kernel laat; as die kernel nie die opsie ondersteun of dit afvry nie, bly die verstelde onderbrekingpad behou en aanneming slaag steeds.
+- Kruisdraad-wek: `EpollWake` bestaan uit `eventfd` en 'n gedeelde `AwakeFlag`. Terwyl die teikendus loop word slegs die vlag gestel; die teller word slegs geskryf wanneer die teiken aan die slaap is om te gaan; wek na lussluiting is 'n nulloperasie.
+- Skoon-rond nul-leen: seine-wapentoestand word op `EpollDriver` gekas; rondes sonder luisterders slaan seine-toestandleen heeltemal oor; vier draad-plaaslike vertraagde-vrylating-reekse toets eerste of hulle leeg is; leë rondes doen nie swakverwysing-downgrade nie en neem ook nie reekslot nie.
+- Generasie-plasstabel-hergebruik: gids / proses / ruwe-beskrywer-luisterder- en montering-luisterderplekke word deur [hio_slab](https://docs.rs/hio_slab) se `GenSlab` onderhou, O(1) gelokaleer deur indeks en generasie; late kerngebeurtenisse tref nie vrygestelde of hergebruikte plekke nie.
+- Gedeelde-ondertekst-hergebruik: [hio_posix](https://docs.rs/hio_posix) verskaf lêerdraadpoel en sokkelhulpies; [hio_linux_sys](https://docs.rs/hio_linux_sys) verskaf topologie, klok, sein-enjin, grootskaal-gidskanning, prosess-inspel, gedeelde geheue, lêerluidsensing en ruwe-beskrywer-roling; beide Linux-achterkante deel dieselfde implementasie.
+- In-kernel nul-kopieer: wanneer beide `fs` en `tcp` aktief is, word `SendFileDriver` geïmplementeer; `libc::sendfile` skuif lêer-intervalle na stroomsokkels, ten hoogste 1 MiB per versending; wanneer die versendingsbuffer vol is, parkeer dit op skryfbare hereidheid en hervat.
+- Sinkrone destruktuur: `EpollSock` se `Drop` skrap op die roepende draad veilige belang-afregistrasie, keer plekke terug, maak beskrywers toe en wek geparkeerde taken; `EpollFile` deel beskrywers via `Rc<OwnedFd>`; in-og-operasies hou elkeen 'n kloning en laaste houder maak toe. Hoërvlak gooi handvattels direk weg via verstelde `sock_drop` / `file_drop`; vrylating stuur nie taken nie.
+- Orthogonale kenmerksnedings: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` word elk afsonderlik begrens; die ooreenkommende primities word op aanvraag ingevoer; nie-Linux-doelwitte kan steeds gekompileer word.
+
+## Eienskappe-portale
+
+| Eienskapsnaam     | Saam-aktief | Nuwe vermoë                                                                                                  |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| Versteede-leë eienskap | Geen | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+| `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, sokkel-bereidheidsstatusse en `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | `TcpDriver`-implementasie, vektor-invoer/uitvoer, gemanageerde ontvangsbakkette met hukkings volgens adaptiewe grootteklasse                                  |
+| `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | `UdpDriver`-implementasie, 64-pakket-batch-invoer/uitvoer, ECN-invoer/uitvoer en segmenteerde aflewering                                          |
+| `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | `UdsDriver`-implementasie, pad- en abstrak-naamruimtesokkels                                                 |
+| `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, gedeelde [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)-enjin                              |
+| `ktls`     | `hio_linux_sys/ktls` | Wanneer `tcp` ook geaktiveer is, implementeer `EpollSock` `AsKtlsFd`: `ktls_supported` verslaan die soektogresultaat; `install_ktls` installeer stuur-/ontvangsleutels via `install_ktls_stream` |
+| `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`; seinhandvatsels is `LinuxSignal` van hio_linux_sys                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` en `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` en `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` en `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`, gids-bewaking, prosess-afloop-agterstand, ruwe-deskriptor-agterstand en montetabel-bewaking `EpollMountWatch`            |
+
+Wanneer beide `fs` en `tcp` aktief is, implementeer `EpollDriver` addisioneel `SendFileDriver`.
+
+## Lêer-uitleg
+
+- `src/lib.rs`: modulorganisasie, eienskap-portale en crate-wortel openbare uitvoere.
+- `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-gebeurselussiklus, gedeelde bereidheidsstatus `ReactorInner`, hulp-ontlediging en `hio_slab::DeferQueue` uitgestelde reserwe (skryf-intresse-veranderinge, sokkel/lus-vrylating).
+- `src/wake.rs`: `EpollWake` saamgestel uit `eventfd` en `AwakeFlag`.
+- `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`-implementasie, `NetDriver` / `NetStdDriver`-voortstuur na die gedeelde enjin, en leesrand hereidheidskag-gat (`note_stream_read`).
+- `src/tcp.rs`: `TcpDriver`-voortstuur en `StreamVecHost` se `MSG_NOSIGNAL`-strooi-uitsend.
+- `src/udp.rs`: `UdpDriver`-voortstuur en `UdpBatchHost` se per-pakkette-terugspring.
+- `src/uds.rs`: `UdsDriver`-voortstuur; paaie en abstrakte naamruimtes word deur die gedeelde enjin gekodeer.
+- `src/fs.rs`: ontrasbare `EpollFile`-handvattels, `FsBlockHost`-binding en `FsDriver`-voortstuur; algemene operasies word deur `hio_fsblock::op` verskaf.
+- `src/fs_ext.rs`: `FsExtDriver`, strooi-versamel-lees/skryf, interval-sluitings, skakels en tydstempels.
+- `src/fs_bulk.rs`: hio_linux_sys se grootskaal-gidskanning en volume-inligting-voorwerpe word na skootpoel-uitvoering oorgedra.
+- `src/signal.rs`: `SignalDriver`, verbind hio_linux_sys se prosess-vlak seintekenskryf.
+- `src/watch.rs`: `WatchDriver` en `GenSlab`-gebaseerde token-plasstabel; gids-, prosess-uittrappas- en ruwe-beskrywer-wagte.
+- `src/mount.rs`: monteringstabel-luidsensing `EpollMountWatch` en `GenSlab`-gebaseerde wag-plasstabel.
+- `src/proc.rs`: `ProcSpawnDriver`, verbind hio_linux_sys se prosess-inspelimplementasie.
+- `src/shm.rs`: `ShmDriver` en `EpollShm`.
+- `src/splice.rs`: `SendFileDriver`, skuif lêer-intervalle via `libc::sendfile`.
+- `src/net_ext.rs`: `NetExtDriver` se sokkel-afstel en inheemse handvattels-eksport.
+- `src/uds_pass.rs`: multi-beskrywer-oordrag; `MAX_PASS_FD` en stuur/ontvang-hulpies kom van die gedeelde enjin.
+- `src/tty.rs`: termynale-ruwe modus en grootte-lees/skryf.
+- `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` en `epoll.rs` dek bereidheidsbegrensing, slotetabel en uitgestelde reserwe; integratieteste is in die `tests/`-wortelgids.
+- Topologie en klok word deur hio_linux_sys verskaf; hierdie crate heruitvoer dit nie.
+
+## Gebruik en koppelvlakke
+
+```rust
+use std::time::Duration;
+
+use hio_epoll::EpollPlatform;
+use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+
+fn run() -> std::io::Result<()> {
+  let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+  // Ander draaies kan EpollWake kloon en dan wake roep.
+  wake.wake()?;
+  driver.submit_wait(Some(Duration::from_millis(1)))?;
+  Ok(())
+}
+```
+
+### Basis-drywer en kruisdraad-wek
+
+- `EpollPlatform` implementeer `Platform`: `probe_topo` gee hio_linux_sys se `LinuxTopo` terug; `new_driver` skep 'n `Rc<EpollDriver>` gekoppel aan die huidige draad en 'n kruisdraad-kloonbare `EpollWake`. `EpollDriver::new` is privaat; konstruksie gaan uniform deur hierdie instap.
+- `EpollDriver` implementeer `IoDriver`: `flush_submit` (klaarmodul het geen voorlegtingskoeël nie; gee die seinaantals wat hierdie rondte reeds vasgehou is terug), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (gee `epoll`-beskrywer terug) en `local_wake`.
+- `EpollDriver::cfg()` gee die `DriverCfg` by konstruksie terug; `register_aux_drain` registreer swakverwysing-bykomlike-ontleedhaakhakers; met `fs` aktief verslaan `fs_pool_started` en begin `fs_pool` hierdie lus se skootpoel.
+- `EpollWake` implementeer `RemoteWake`; `wake` kan op enige draad geroep word. Handvattels word deur `new_driver` gegenereer; klonings deel dieselfde `eventfd`; na lussluiting word roep 'n nulloperasie.
+- `hio_posix::aux::AuxDrain::drain` gee hierdie rondte se verwerkte items terug. `submit_wait` skrap geregistreerde bronne een keer voor slaap en een keer na terugkeer; items wat deur kernetraaies ingestoot word, hoef nie vir timers te wag nie.
+
+### Topologie en klok
+
+- hio_linux_sys se `LinuxTopo` implementeer `Topology`, lees toegelate logiese CPUs en verskaf `pin_current`, `pin_verify` kernelbinding.
+- hio_linux_sys se `LinuxClock` implementeer `Clock`; `now_ns` lees die monotone klok; `mono_now_ns` gee dieselfde klok se nanosekonde-tydstempel terug.
+- `platform::IS_NATIVE` dui aan of die huidige opbou na Linux-platvorm gerig is.
+
+### Sokkels en buffers
+
+Vereis dat `net`-eienskap aktief is.
+
+- `UnboundSock` verpak 'n beskrywer wat nog nie aan 'n lus toegewys is nie, implementeer `AsRawFd` en `AsFd`; `domain` en `sock_type` kan protokolgesin en tipe nagaan; per waarde na die teikenkernel migreer.
+- `EpollSock` is 'n sokkel wat reeds deur die lus aanvaar is, verskaf `raw_fd`, `domain`, `sock_type` en `AsRawFd`. Hierdie tipe kan nie draad oor nie; na sluiting gee `raw_fd` `-1` terug.
+- `EpollBufPool` en `EpollManagedBuf` is tipes aliasies vir `ManagedBufPool` en `ManagedBuf` in [hio_buf](https://docs.rs/hio_buf) onderskeidelik, en deel dieselfde implementasie met ander agterkante.
+- `EpollDriver` implementeer `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` en verstelde `sock_drop`; implementeer ook `NetStdDriver`, verskaf `sock_from_std_tcp` en `sock_from_std_udp`.
+- Nuwe beskrywers word uniform na nie-blokkerend en `FD_CLOEXEC` gestel; adreshergebruik, stuur/ontvang-buffers en `IPV6_V6ONLY` ens. opsies word per `SockCfg` toegepas.
+
+### TCP en lêerversending
+
+Vereis dat `tcp`-eienskap aktief is.
+
+- `EpollDriver` implementeer `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` en `tcp_shutdown`.
+- `tcp_connect_with` voltooi eers 'n gewone verbinding en stuur dan die eerste pakkie; asinkrone verbinding gebruik skryfbare hereidheid as sein en `SO_ERROR` om sukses van afwysering te onderskei.
+- `tcp_recv_managed` aanvaar slegs kernleverde leeshereidheid en huur poelblokke per 3-bit aanpassende grootteklas per sokkel (K1/K2/K4/K16/K64, beginnende K4): wanneer 'n lees blokkapasiteit vul, trap 'n vlak op; na opeenvolgende kort leesies trap 'n vlak af; `EAGAIN` handhaaf die vlak. Hot-pad roep nie langer `FIONREAD` nie en benodig nie meer `MSG_PEEK` om verouderde rande te herbevestig nie; `FIONREAD` word slegs behou as `NetExtDriver::sock_fionread` openbare vermoënaanvraag-koppelvlak.
+- Vektorontvang gebruik `readv`; vekorstuur gebruik `sendmsg` met `MSG_NOSIGNAL`. Tot 16 `iovec` word op die stapel gehou; daaronder word na die hoop verskuif en deur `UIO_MAXIOV` beperk. `tcp_send_zc` het op `epoll` geen nul-kopieerpad nie, dieselfde as `tcp_send`.
+- Wanneer beide `fs` en `tcp` aktief is, `SendFileDriver::send_file_raw` skuif lêer-intervalle via `sendfile`; afstand wat `i64` se verteenwoordigbare reikswys oorskry, gee 'n fout terug; lengte word na die oorblywende verteenwoordigbare reikswys afgesny; nul-lengte voorwerpe word direk teruggegee.
+- Wanneer `ktls` geaktiveer is, rapporteer die `AsKtlsFd`-implementasie van `EpollSock` met `ktls_supported` die gekasde resultaat van `probe_kernel_tls`; `install_ktls` weerstaf nie-stroomse handvatsels via `install_ktls_stream` voor stuur-/ontvangsleutels geïnstalleer word; as hierdie kenmerk nie geaktiveer is nie, is `AsKtlsFd` 'n leë implementasie met die kapasiteitsbit as vals.
+
+### UDP-oordrag
+
+Vereis dat `udp`-eienskap aktief is.
+
+- `EpollDriver` implementeer `UdpDriver`: sinkron konfigurasie `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; asinkron stuur/ontvang `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; nie-blokkerende vinnige pad `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- Enkele-bats limiet is 64 datagramme. Bats stuur/ontvang verkies 'n enkele `recvmmsg`/`sendmmsg` vir die hele bat; wanneer die kernel dit nie geïmplementeer het nie, spring terug na per-pakkie `recvmsg`/`sendmsg`.
+- `set_gro` stel `UDP_GRO`; `gso_max_seg` toets `UDP_SEGMENT`-ondersteuning met een proefstel en gee belastinglimiet per adresgesin terug (IPv4 65507, IPv6 65487); proefte- of herstelmisluk gee 1 terug; `udp_send_gso` smelt tot 64 segmente in 'n enkele `sendmsg` met `UDP_SEGMENT`.
+- Verbonde sokkels se bestemmingsadres word deur aanneming en `udp_connect`-gekas teenoefens geverifieer; bats stuur roep nie per bat `getpeername` nie; bestemmingsadres-mismatch word steeds as `EISCONN` afgekeur.
+
+### Unix-domein-sokkels
+
+Vereis dat `uds`-eienskap aktief is.
+
+- `EpollDriver` implementeer `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` en `uds_shutdown`; ondersteun lêersistem-paaie en abstrakte name met eerste byte NUL.
+- `uds_bind` probeer by `EADDRINUSE` eers die pad; slegs verouderde items wat steeds sokkellêers is en verbinding weier, word uitgewis en hernuk; aktiewe luisterders en gewone lêers bly ongewysig.
+
+### Lêeroperasies
+
+Vereis dat `fs`-eienskap aktief is.
+
+- `EpollFile` verskaf `raw_fd`, `AsRawFd` en `Debug`. Na sluiting gee `raw_fd` `-1` terug.
+- `EpollDriver` implementeer `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, verstelde `file_drop`, asook `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir`, `fs_read_dir`.
+- `file_open` ondersteun `O_DIRECT` en geslote-kag-aanwysers; geposisioneerde lees/skryf gebruik `pread` en `pwrite` en beweeg nie die gedeelde lêerkursor nie; `file_sync` se `SyncMode::Data` en `Barrier` gaan deur `fdatasync`, `Full` deur `fsync`.
+- `EpollDriver` implementeer `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` en `fs_set_time`.
+
+### Seine
+
+Vereis dat `signal`-eienskap aktief is.
+
+- `EpollDriver` implementeer `SignalDriver`; `Cap::signal` is `POSIX_SUPPORTED` en verskaf `signal_open`, `signal_next` en `signal_close`; seinhandvattels is `hio_linux_sys::signal::LinuxSignal` en deel dieselfde prosess-vlak seintekenskryf en -verwerker met die `io_uring`-agterkant.
+- Wapentoestand word op die drywer gekas; `signal_open` stel waar, `signal_close` en lussluiting versfris per werklike toestand; rondes sonder luisterders leen nie seine-toestand nie.
+
+### Kruisplatform-opbou
+
+Onder nie-Linux-doels is die crate-likedam leeg; drywer-, netwerk-, lêer- en seintipes bestaan nie. Die hoërvlak-werkruimte kan dus kruisplatform-kompilering en inspeksie op macOS, Windows, ens. omgewings voltooi.

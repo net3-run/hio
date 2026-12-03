@@ -1,0 +1,101 @@
+//! Single-core scheduler kernel for hio.
+//!
+//! One OS thread drives one core, and every hot structure belongs to that
+//! thread alone, so the kernel never takes a lock and never touches an atomic
+//! on the scheduling path.
+//!
+//! - A task is one allocation: a fixed 56-byte header plus the future, the
+//!   scheduler and the join awaiter. Small cells are carved from 16 KiB pages
+//!   into five size classes, cached per core and released without an atomic; a
+//!   page whose blocks are all free goes back to the allocator as a whole. The
+//!   header keeps a plain `Cell<u32>` for owner-thread references and one remote
+//!   counter for wakers cloned on another core.
+//! - The ready queue is a fixed 2 KB ring resident in L1, one LIFO slot for
+//!   self-waking tasks and an intrusive overflow chain threaded through the
+//!   task header. A cooperative budget bounds each drive round so I/O and
+//!   timers are harvested even while tasks keep re-queueing themselves.
+//! - A four-level bitmap timing wheel occupies exactly 4 KB and answers the next
+//!   deadline in O(1); its tick length is selectable, so a sub-millisecond wait
+//!   stays exact while the level layout is unchanged. A 1 Hz reclaim tick lets a
+//!   slab, a buffer pool or a driver release idle memory without a dedicated
+//!   task.
+//! - Blocking work runs on an off-core pool that creates its first worker on
+//!   demand, lets idle workers exit, queues no job before the first call, and
+//!   hands each result back through a lock-free `hio_queue::Oneshot` slot.
+//! - [`Executor`] closes the loop over an `IoDriver`: each round drains remote
+//!   tickets, advances the wheel and the reclaim tick, polls the root future,
+//!   drives one budget of tasks and harvests completions; it parks only when no
+//!   queued task, no pending ticket and no woken root remain, after a short spin
+//!   that only a wake crossing a core boundary can earn. Shutdown is ordered, so
+//!   tasks, timers and workers are released while the driver still owns their
+//!   completions.
+//!
+//! The crate compiles under `#![no_std]` with `alloc`. The `std` feature, on by
+//! default, adds the host monotonic clock, the blocking worker pool and lossless
+//! conversions into the standard library IO types; the scheduling kernel itself
+//! names neither.
+
+#![cfg_attr(not(feature = "std"), no_std)]
+#![deny(clippy::disallowed_types)]
+#![deny(unsafe_op_in_unsafe_fn)]
+#![deny(clippy::undocumented_unsafe_blocks)]
+
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+
+#[cfg(feature = "std")]
+mod blocking;
+#[cfg(feature = "std")]
+mod blocking_job;
+mod cold_mutex;
+mod comb;
+mod error;
+mod exec;
+mod fast_wake;
+mod join;
+mod portable;
+mod queue;
+mod sched;
+mod slab;
+mod step;
+mod task;
+mod timer;
+mod tls;
+mod ui_wake;
+mod waker;
+
+#[cfg(feature = "std")]
+pub use blocking::{
+  BlockingCfg, BlockingHandle, BlockingPool, DEFAULT_IDLE_TIMEOUT, DEFAULT_MAX_THREAD, WorkerInit,
+  spawn_blocking, try_spawn_blocking,
+};
+pub use comb::{Either, join, select, try_join};
+pub use error::ExecError;
+#[cfg(feature = "std")]
+pub use exec::SystemClock;
+pub use exec::{Executor, MAX_BUSY_POLL_US, PollBudget, set_backoff_from_profile};
+pub use fast_wake::{
+  CORE_NOTIFIED, CORE_PENDING, CORE_RUNNING, CORE_SLEEPING, CoreState, TaskWakeRef,
+};
+pub use join::{ExecResult, JoinHandle, JoinResultExt};
+pub use queue::{
+  COOP_BUDGET, CoreContext, CoreGuard, DriveStat, L1_RING_CAP, LIFO_STREAK_MAX, YieldNow,
+  group_share, sched_group, set_group_share, spawn_local, spawn_local_in, try_group_share,
+  try_set_group_share, try_spawn_local, try_spawn_local_in, yield_now,
+};
+pub use sched::{
+  DEFAULT_PREEMPT_SLICE_NS, DEFAULT_SHARE, MAX_SCHED_GROUP, MaybeYield, SchedGroup, maybe_yield,
+  need_preempt, preempt_slice_ns, set_preempt_slice_ns,
+};
+pub use step::StepOutcome;
+pub use task::{RawTask, TaskHdr, TaskSched, current_owner_id};
+pub use timer::{
+  Deadline, Elapsed, Interval, NS_PER_TICK, RECLAIM_INTERVAL_NS, ReclaimId, SLOT_CNT, Sleep,
+  Timeout, TimerNode, TimerStat, TimerWheel, WHEEL_SPAN, WeakReclaim, interval, register_reclaim,
+  sleep, sleep_until, timeout, timeout_at, try_register_reclaim, unregister_reclaim,
+};
+#[cfg(not(feature = "std"))]
+pub use tls::{BareCoreTlsSlot, register_bare_tls_hook};
+pub use ui_wake::UiWakeBridge;
+pub use waker::{WakeDrainQueue, WakeReturn};

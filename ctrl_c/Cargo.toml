@@ -1,0 +1,31 @@
+[package]
+name = "hio_ctrl_c"
+version = "0.1.0"
+description = "One-shot Ctrl+C interception for hio runtimes with a shareable, lock-free interrupt latch"
+keywords = ["hio", "signal", "ctrl-c", "interrupt", "cross-platform"]
+categories = ["asynchronous", "command-line-interface"]
+readme = "README.md"
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[dependencies]
+hio = { version = "0.1.5", path = "../hio", features = ["signal"] }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

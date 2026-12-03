@@ -1,0 +1,56 @@
+[package]
+name = "hio_bench_mem"
+description = "Isolated child-process idle-connection memory benchmark comparing hio idle-poll against Tokio and readable loops"
+version = "0.1.0"
+autobins = true
+autoexamples = false
+autotests = false
+autobenches = false
+publish = false
+
+[package.edition]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.license-file]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "hio_bench_mem"
+path = "src/main.rs"
+
+[dependencies.hio]
+path = "../hio"
+features = ["tcp", "idle-poll"]
+version = "0.1.5"
+
+[dependencies.hio_trait]
+path = "../trait"
+features = ["std"]
+version = "0.1.7"
+
+[dependencies.tokio]
+version = "1.54.1"
+features = ["rt", "net", "io-util", "time"]
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+
+[target."cfg(target_os = \"windows\")".dependencies.windows-sys]
+version = "0.101.0"
+features = [
+  "Win32_Foundation",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Threading"
+]
