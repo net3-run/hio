@@ -21,30 +21,31 @@ hio-runtimejärjestelmän Linux-valmiustilataksan toteutus. Yhden `epoll`-kuvaus
 - Jaetun pohjan uudelleenkäyttö: [hio_posix](https://docs.rs/hio_posix) tarjoaa tiedostoketjun ja sokettien avustajat, [hio_linux_sys](https://docs.rs/hio_linux_sys) tarjoaa topologian, kellon, signaalimoottorin, koodihakemistotarkistuksen, prosessiluomisen, jaetun muistin, tiedostoseurannan ja raakakuvausten kiertelyn, molemmat Linux-takanat jakavat samaa toteutusta.
 - Ytimen nollakopiointi: kun sekä `fs` että `tcp` on aktivoitu, toteutetaan `SendFileDriver` joka käyttää `libc::sendfile`:tä siirtämään tiedostoalueita virtaussokeille, enintään 1 MiB kutsua kohti, kirjoituspuskurin täyttyessä pysähtyy kirjoitettavuusvalmiuteen ja jatkaa.
 - Synkroninen tuhoaminen: `EpollSock`:n `Drop` purkee kiinnikkeet, palauttaa paikan, sulkee kuvausmerkin ja herättyy pysähtyneet tehtävä kutsuvaiheessa; `EpollFile` jakaa kuvausmerkin `Rc<OwnedFd>`:llä, käynnissä olevat operaatiot pitävät kloonin, viimeinen haltija sulkee. Ylempi taso hylkää käsitteet suoraan oletusarvoisilla `sock_drop` / `file_drop`-toimilla, vapautus ei alusta tehtäviä.
-- Ortogonaaliset ominaisuusleikkaukset: `net`, `tcp`, `udp`, `uds`, `fs`, `signal`, `shm`, `proc`, `tty`, `watch` on jokainen ovitettu, vastaavat primaarit otetaan tarpeen mukaan; ei-Linux-kohdat kompioitu silti.
+- Ortogonaaliset ominaisuusleikkaukset: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` – kukin on portittu, ja vastaavat primitiivit tuodaan tarvittaessa; ei-Linux-kohdetta varten käännös onnistuu silti.
 
 ## Ominaisuusovitus
 
 | Ominaisuus | Mukaan aktivoi | Uudet kyvykkyys                                                                                              |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | Oletus tyhjä ominaisuus | Ei       | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
-| `net`      | Ei       | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, sokettivalmiustila ja `NetDriver` / `NetStdDriver` |
-| `tcp`      | `net`    | `TcpDriver`-toteutus, vektori-lähetys/vastaus, itsenäisesti soviteltavan kokoisten luokkien puskureiden hallittu vastaanotto; `EpollSock`:n `AsKtlsFd`-toteutus                  |
-| `udp`      | `net`    | `UdpDriver`-toteutus, 64 pakettia erälähetys/vastaus, ECN-lähetys/vastaus ja osaluettavien lähetykset                                                        |
-| `uds`      | `net`    | `UdsDriver`-toteutus, polku- ja abstraktinimiavaruuden soketit                                                               |
-| `fs`       | Ei       | `EpollFile`, `FsDriver`, `FsExtDriver`, jaettu [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) -moottori                                          |
-| `signal`   | Ei       | `SignalDriver`, signaalin käsite on hio_linux_sys:n `LinuxSignal`                                                |
-| `shm`      | Ei       | `ShmDriver` ja `EpollShm`                                                                                 |
-| `proc`     | Ei       | `ProcSpawnDriver`, `proc_spawn` ja `proc_kill`                                                            |
-| `tty`      | Ei       | `TtyDriver` ja `EpollRawGuard`                                                                            |
-| `watch`    | Ei       | `WatchDriver`, hakemistojen kuuntelu, prosessien lopputapahtumat ja raakakuvausten odotus                                                     |
+| `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, sokettien valmiustila sekä `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | `TcpDriver`-toteutus, vektorilähetys ja -vastaanotto sekä adaptiivisen kokoluokan mukaisesti vuokraavat hallitut vastaanottopuskurit                                  |
+| `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | `UdpDriver`-toteutus, 64 paketin erätoimitus, ECN-lähetys ja -vastaanotto sekä segmentoitu lähetys                                          |
+| `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | `UdsDriver`-toteutus, polku- ja abstraktin nimitilan soketit                                                 |
+| `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, yhteinen [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) -moottori                              |
+| `ktls`     | `hio_linux_sys/ktls` | Kun `tcp` on samanaikaisesti käytössä, `EpollSock` toteuttaa `AsKtlsFd`:n: `ktls_supported` raportoi kartoituksen tuloksen, ja `install_ktls` asentaa lähetys- ja vastaanottotunnukset `install_ktls_stream`:n kautta |
+| `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, signaalin kahva on hio_linux_sysin `LinuxSignal`                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` ja `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` ja `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` ja `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`, hakemiston valvonta, prosessien päättymisen odotus, raaka-kuvailejien odotus sekä liitäntätaulujen valvonta `EpollMountWatch`            |
 
 Kun sekä `fs` että `tcp` on aktivoitu, `EpollDriver` toteuttaa lisäksi `SendFileDriver`:in.
 
 ## Tiedostoasettelu
 
 - `src/lib.rs`: moduulien organisaatio, ominaisuusovitus ja crate-juurien julkiset eksportit.
-- `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-tapahtumasilmukka, jaettu valmiustila `ReactorInner` ja tyhjennyksen apurutiinit.
+- `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-tapahtelakierto, yhteinen valmiustila `ReactorInner`, apurityhjennys ja `hio_slab::DeferQueue`:n viivästetty joukko (kirjoituskiinnostuksen muutokset, sokettien/kuuntelijoiden vapauttaminen).
 - `src/wake.rs`: `eventfd`- ja `AwakeFlag`-perusteinen `EpollWake`.
 - `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`-toteutus, `NetDriver` / `NetStdDriver` jaetun moottorin puolelle, sekä lukupinnan valmiuscache-ovitus (`note_stream_read`).
 - `src/tcp.rs`: `TcpDriver`-siirto ja `StreamVecHost`:n `MSG_NOSIGNAL`-hajautuslähetykset.
@@ -62,6 +63,7 @@ Kun sekä `fs` että `tcp` on aktivoitu, `EpollDriver` toteuttaa lisäksi `SendF
 - `src/net_ext.rs`: `NetExtDriver`:n sokettisäädöt ja natiivikäsittelyiden eksportti.
 - `src/uds_pass.rs`: monikuvausmentäys, `MAX_PASS_FD` ja lähetys/vastausavustajat tulevat jaetusta moottorista.
 - `src/tty.rs`: terminaalin raakamoodi ja kokojen luku/kirjoitus.
+- `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` ja `epoll.rs` kattavat valmiusportit, paikkataulun ja viivästetyn jonon; integraatiotestit sijaitsevat `tests/`-juuressa.
 - Topologia ja kello tarjotaan hio_linux_sys:stä, tämä crate ei uudelleeneksportoi niitä.
 
 ## Käyttö ja liitin
@@ -114,12 +116,13 @@ Vaatii `tcp`-ominaisuuden aktivoitumisen.
 - `tcp_recv_managed` hyväksyy vain ytimen toimittaman lukuvalmiuden, jokaiselle soketille 3 bitin itsenäisesti soviteltu kokoluokka (K1/K2/K4/K16/K64, alkuluku K4) vuokranuttiin puskurin lohko: kun lohkot täytetään kokonaan, siirrytään ylemmäs luokkaan, peräkkäisten lyhyiden lukujen jälkeen alaspäin, `EAGAIN` pitää luokan. Kuumapolku ei enää kutsu `FIONREAD`:iä eikä `MSG_PEEK` vanhentuneiden laakerien uudelleentarkistusta; `FIONREAD` säilytetään vain `NetExtDriver::sock_fionread`-julkisena kyvykkyyskyselynä.
 - Vektorivastaukset käyttävät `readv`:tä, vektori-lähetykset `MSG_NOSIGNAL`:iä sisältävää `sendmsg`:ä, enintään 16 `iovec`-alkiota pinoon, ylittyessä siirrettyä varastoon ja `UIO_MAXIOV`:n rajattua. `tcp_send_zc` ei `epoll`:issa ole nollakopiointipolkua, sama kuin `tcp_send`.
 - Kun sekä `fs` että `tcp` on aktivoitu, `SendFileDriver::send_file_raw` siirtää tiedostoalueita `sendfile`:llä; offsetin ylittäessä `i64` esitettävän alueen palautuu virhe, pituus katkaistaan jäljellä olevaan esitettävään alueeseen, nollapituinen pyyntö palautuu suoraan.
+- Kun `ktls` on käytössä, `EpollSock`in `AsKtlsFd`-toteutus raportoi `probe_kernel_tls`:n välimuistituloksen `ktls_supported`:lla, ja `install_ktls` hylkää ei-virtauskahvat `install_ktls_stream`:iä kautta ja asentaa lähetys- ja vastaanottotunnukset; kun ominaisuutta ei ole käytössä, `AsKtlsFd` on tyhjä toteutus ja ominaisuusbiti on epätosi.
 
 ### UDP-lähetys
 
 Vaatii `udp`-ominaisuuden aktivoitumisen.
 
-- `EpollDriver` toteuttaa `UdpDriver`: synkroniset asetukset `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`; asynkroniset lähetys/vastaus `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; ei-estävät nopeat polut `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+- `EpollDriver` toteuttaa `UdpDriver`:n: synkroninen konfigurointi `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; asynkroninen lähetys ja vastaanotto `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; ei-estävä pikapolku `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
 - Yhden erän maksimi on 64 datagrammaa. Erälähetys/vastaus käyttää ensisijaisesti yhden `recvmmsg`/`sendmmsg`-kutsun koko erän suorittamiseksi, ytimen ei-toimeksiantona palautuu paketti-paketti `recvmsg`/`sendmsg`:ksi.
 - `set_gro` asettaa `UDP_GRO`:n; `gso_max_seg` tutkii `UDP_SEGMENT`-tuen yhden kokeilullisen asetuksen kautta, palauttaa kuorman rajan osoitteen perheen mukaan (IPv4 65507, IPv6 65487), kokeilun tai palautuksen epäonnistuessa palauttaa 1; `udp_send_gso` yhdistää enintään 64 osuutta yhteen `UDP_SEGMENT`:iä sisältävään `sendmsg`:iin.
 - Yhdistetyn sokin kohde-osoite tarkistetaan adoptiolla ja `udp_connect`:illa cacheatun kumppanin perusteella; erälähetys ei kutsu `getpeername`:tä erää kohti; kohdeosoitteen ei-osuma hylätään silti `EISCONN`:llä.

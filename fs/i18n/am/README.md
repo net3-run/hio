@@ -14,6 +14,8 @@
 
 ሁሉም የመንገድ-ፓራሜትሮች የራሳቸውን ዕድገት-ልፋት አላቸው። አጭር-ህይወት ንግግር-መንገዶች ግራፊቨሩን የቁርጥራጭ-ጊዜ ያለመጨመር ለማንኛውም ዓመላፍት በቀጥታ ሊሰጡ ይችላሉ።
 
+`std` በነባሪነት ይነቃል፤ ለ `Path`/`OsString` ምቹ በይነገጾችን እና ከ `std::io::Error` ጋር በሁለት አቅጣጫ መለዋወጥን ይሰጣል፤ ሲጠፋ በ `no_std + alloc` ይገነባል፣ መንገዶችም በ `PathArg` ይተላለፋሉ። `ext` የተስፋፉ ሜታዳታዎችን፣ የክልል መቆለፊያዎችን፣ scatter-gather I/O እና የአገናኝ ኦፕሬሽኖችን ያነቃል፣ `watch` ደግሞ `FileWatch`ን ያነቃል፤ ሁለቱም `std` ይፈልጋሉ።
+
 ## የአፈጻጸም ግምገማ
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`፦ `OpenOpt` ተከታታይ-ማሳሰቢያ፣ ማንብብ/ጻፈ፣ ፈጸማ፣ ልዩ-ፈጸማ፣ ጭንቅጥ፣ መጨረስ፣ ቀጥታ-ጻፍ፣ ካሽ-ከፍተኛ እና የፈቃድ-ብሮቻትን ያቸፍላል።
 - `src/file.rs`፦ `File` ማከፈት፣ የቅርፁ ማስተላለፊያ፣ ጥሪ-ማንብብ እና ማጻፊያ-ጻፈ፣ አስተላኪያ፣ ጭንቅጥ፣ ቦታ-መያዝ፣ ምልክት፣ ሜታ-ዳታ እና ማዕጆት።
 - `src/op.rs`፦ ሙሉ-ፋይል ማንብብ/ጻፈ እና የመሳጥ-አስተዳደር ነፃ-ዓመላፍቶች፣ ግራፊቨር እና መንገድ ይቀበላሉ።
+- `src/sched.rs`: `IoSched`፣ `IoPermit`፣ `IoPermitFut` እና `DEFAULT_MAX_INFLIGHT_COST`፤ በ I/O ምድብ መሰረት በመተላለፍ ላይ ያሉ ባይቶችን ይገድባል።
 - `src/buf_io/`፡ `DirectBufWriter`፣ `FlushMode`፣ `FileBufReader` እና `FileBufWriter`፣ የተጋራ መታገሻ ግጭት እና ጊዜያዊ ምክፈታ ድምጹይ።
-- `src/watch.rs`፡ `FileWatch`፣ የዶርሚ መከታተልን ወደ አንድ ፋይል ስም ማጣበቅ።
+- `src/ext.rs`: በ `ext` ባህሪ ስር ያሉ የተስፋፉ ኦፕሬሽኖች፣ ጊዜ ማህተሞችን፣ inodeን፣ የክልል መቆለፊያዎችን፣ ሃርድ ሊንኮችን እና ሲምቦሊክ ሊንኮችን ያካትታሉ።
+- `src/watch.rs`: በ `watch` ባህሪ ስር ያለው `FileWatch` የዳይሬክቶሪ ክትትልን ወደ አንድ የፋይል ስም ያዝናል።
 - `src/send_file.rs`፦ `send_file` እና `send_file_fallback`።
 - `examples/fs_direct.rs`፦ ያለ-ጥሪ ጻፈት ያል-ግማሽ ክፍሎች፣ ከዚያም በኮህ-ጊብ ጸያፊ ተመላሽ ማንብብ-መርመራ የሙሉ-አጠቃላይ ምሳሌ።
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### የቅርፁ ማስተላለፊያ እና የማከማቻ አስተዳደር
 
-`File::read_at` እና `write_at` እያንዳንዳቸው ማስተላለፊያ ጥቅል ይጀምራሉ፣ ትክክለኛ ባይት-ቁጥር እና ኮህ-ጊብ ይመልሳሉ። `read_exact_at` እና `write_all_at` ውስጣዊ-ህብስብ ይጠቀማሉ፣ እያንዳንዱ ጊዜ ያልተሰራውን ክፍል ብቻ በተመሳሳይ ኮህ-ጊብ ላይ ይሰጣሉ፣ በሂደቱ ላይ ባይት አይቀዘፉም።
+`File::read_at` እና `write_at` እያንዳንዳቸው አንድ ማስተላለፊያ ይጀምራሉ፣ ትክክለኛውን የባይት ብዛት እና ባፈሩን ይመልሳሉ። `read_exact_at` እና `write_all_at` በውስጣቸው በዑደት ይሰራሉ፤ በእያንዳንዱ ዙር ያልተሰራውን ክፍል ብቻ ለተመሳሳዩ ባፈር እይታ ይሰጣሉ፣ በሂደቱ ሁሉ ምንም ባይት አይቀዱም። `readv_at` እና `writev_at` ደራቢው `FsExtDriver`ን እንዲተገብር ይፈልጋሉ፣ scatter-gather ባፈሮችን ይቀበላሉ እና በ `&self` ይጠራሉ፤ `read_to_end(off, prealloc_max)` ከተሰጠው ኦፍሴት ጀምሮ እስከ ፋይሉ መጨረሻ ያነባል።
 
 `sync_data`፣ `sync_barrier`፣ `sync_all` ሰለስተ ደረጃ ፐርሳይስተንስ ይውክሉ፤ `set_len` የጭጋግ ወይ ይስፍሕ፣ `allocate` ቦታ ይድግፍ ግን ፋይል ኣይመልሕን፣ `advise` ኣገልጋሊ ኣክሰስ ፓተርን ይሕብር፣ `stat` ሜታዳታ የንብብ፣ `close` ሕብሪ ይወስድን ይፈትሕ ማኺሩ ክጽበን፤ ዲስትሩክተር ድማ ብ `file_drop` ብሳንክሮኖስ ይምለስ፣ ክልቲኡ መገዲ ዴስክሪፕተር ኣይጥፍእን።
 
 `File::open` በማንብብ-ብቻ ይከፍታል፣ `File::create` ጻፈት እና ማጭንቅጥ፣ `File::from_raw` በበክ-ኤንድ የተከፈተውን ሳለታ ይቀበላል።
+
+### የ I/O መርሃግብር
+
+`IoSched` በ `IoClass` እና `IoOpKind` መሰረት በመተላለፍ ላይ ያሉ ባይቶችን ይገድባል፤ በጀቱን ያለፉ ጥያቄዎች መጀመሪያ ይታገዳሉ፣ የተጠናቀቀ I/O መጠኑን ሲመልስ በኋላ ይፈታሉ።
+
+- `new(max_inflight_cost)` እና `with_default` መርሃግብር ይፈጥራሉ፣ `DEFAULT_MAX_INFLIGHT_COST` ደግሞ 4 MiB ነው።
+- `acquire` `IoPermitFut` ይመልሳል፤ `IoPermit` ካገኘ በኋላ ኦፕሬሽኑን መጀመር ይችላል።
+- `read_at`፣ `write_at`፣ `readv_at` እና `writev_at` በፈቃዱ ውስጥ ተገቢውን በተወሰነ አቀማመጥ የሚካሄድ ማስተላለፊያ ይፈጽማሉ፤ `read_at` እና `readv_at` `&File<D>` ይቀበላሉ፣ `writev_at` ደግሞ `&File<D>` ይቀበላል እና `FsExtDriver` ይፈልጋል፣ `write_at` `&mut File<D>` ይቀበላል።
+- `set_share`፣ `share` እና `set_class_cfg` የእያንዳንዱን I/O ምድብ ድርሻ እና የወጪ ፓራሜትሮች ያስተካክላሉ።
+
+### የተስፋፉ ኦፕሬሽኖች
+
+`ext` ከነቃ በኋላ `hio_fs::ext` `birthtime_ns`፣ `ino`፣ `try_lock_range`፣ `unlock_range`፣ `read_link`፣ `symlink`፣ `hard_link`፣ `set_time` እና `unsafe fn from_raw` ይሰጣል። የክልል መቆለፊያዎች እና የአገናኝ ኦፕሬሽኖች `FsExtDriver` ይፈልጋሉ።
+
+`watch` ከነቃ በኋላ `FileWatch::open` ደራቢውን፣ መንገዱን እና `WatchFilter`ን ይቀበላል፤ `next` የዳይሬክቶሪ ክስተቶችን በጠሪው በሚሰጠው `Vec<DirEvent>` ውስጥ ይጽፋል፤ `close` ክትትሉን ይለቅቃል።
 
 ### የሰክተር ጻፈት
 

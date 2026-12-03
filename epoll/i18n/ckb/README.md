@@ -21,30 +21,31 @@
 - دووبارەکارپێکردنی بنجی هاوبەش: [hio_posix](https://docs.rs/hio_posix) ژمارەی هەرەی فایڵ و یارمەتیدەری سۆکێت دەخاتە بەردەست، [hio_linux_sys](https://docs.rs/hio_linux_sys) توپۆلۆژی، کاتژمێر، ئەنجینی سیگناڵ، وێڕای پەڕەی گەرد، ڕێکخستنی پرۆسە، بیرەوەری هاوبەش، گوێگرتنی فایڵ و دوایین-گەڕانی دێسکرێپتۆری بنەڕەتی دەخاتە بەردەست، هەردوو بەشی دواوەی Linux هەمان جیاوازی بەشدا دەکەن.
 - بێ-ڕیکۆپی ناو کەرەنکە: کاتێک `fs` و `tcp` هەردووکیان چالاک بکرێن `SendFileDriver` جیاوازی دەکات، بە `libc::sendfile` ناوچەی فایڵ دەبەخشێتە سۆکێتی ڕەو، یەک جار زۆرترین 1 MiB، کاتێک بۆشکراوی ناردن پڕ بێت لە ئامادەیی نووسین-کراو وەستاوێت و بەردەوامی دەبەخشێت.
 - پشڕینی هاو-کاتی: `Drop` ی `EpollSock` لە هەرەی داواکەر بە بێ-مەترسی-هەڵوەشاندنەوە دڵنیایی دەسڕێتەوە، شوێن دەگەڕێنێتەوە، دێسکرێپتۆر دادەخێت و کارە گڕیوەکان دەبڵێتەوە؛ `EpollFile` بە `Rc<OwnedFd>` دێسکرێپتۆر بەشدا دەکات، کارەکانی هەو هەر کۆپی خۆی دەگرنەوە، دوا خاوەن دادەخات. سەرەوە بە بڕیارێکی بنەڕەتی `sock_drop` / `file_drop` دەستە-ڕێوەکەری ڕاستەوخۆ دەدات، ڕاکەسین کار نەناردات.
-- پلە-پاکەکانی تایبەتمەندی: `net`، `tcp`، `udp`، `uds`، `fs`، `signal`، `shm`، `proc`، `tty`، `watch` هەر یەک بە دەرگای تایبەت، بەپێی پێویستی پرۆمەکەی وەئامادە دەکرێت؛ ئامانجە نە-Linux-ەکان هەروا ڕەوت دەکرێن.
+- خشتە تایبەتە ڕەقەکان: `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` هەرێکی بە گەیت بە جیاوازە، بەپێی پێویست ئامێرە بنەڕەتییە تەنها بەرژەوەندەکان دێنە؛ ئامانجە نە-لینۆکسیەکان هەروا کۆمپایل دەکرێن.
 
 ## دەرگای تایبەتمەندی
 
 | ناوی تایبەتمەندی | چالاککردنی پەیوەست | توانای نوێ                                                                                                  |
 | ---------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | تایبەتمەندیی بنەڕەتی بەتاڵ | نییە       | `EpollPlatform`، `EpollDriver`، `EpollWake`                                                   |
-| `net`      | نییە       | `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، دۆخی ئامادەیی سۆکێت و `NetDriver` / `NetStdDriver` |
-| `tcp`      | `net`    | جیاوازی `TcpDriver`، ناردن-وەرگرتنی ڤێکتۆری، وەرگرتنی بەڕێوەگیراوی بەپێی پلەی قەبارەی گۆڕاو؛ جیاوازی `AsKtlsFd` ی `EpollSock`                  |
-| `udp`      | `net`    | جیاوازی `UdpDriver`، ناردن-وەرگرتنی 64 پیکێت بەپێکی، ناردن-وەرگرتنی ECN و ناردنی بەش-بەش                                                        |
-| `uds`      | `net`    | جیاوازی `UdsDriver`، سۆکێتەکانی ڕێڕەوە و ناو-چوارەکی ئابسترەکت                                                               |
-| `fs`       | نییە       | `EpollFile`، `FsDriver`، `FsExtDriver`، ئەنجینی هاوبەشی [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                                          |
-| `signal`   | نییە       | `SignalDriver`، دەستە-ڕێوەکەری سیگناڵ `LinuxSignal` ی hio_linux_sys-ە                                                |
-| `shm`      | نییە       | `ShmDriver` و `EpollShm`                                                                                 |
-| `proc`     | نییە       | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                            |
-| `tty`      | نییە       | `TtyDriver` و `EpollRawGuard`                                                                            |
-| `watch`    | نییە       | `WatchDriver`، گوێگرتنی پەڕە، چاوەڕوانی ئاڵای پرۆسە و چاوەڕوانی دێسکرێپتۆری بنەڕەتی                                                     |
+| `net`      | `hio_posix/net`، `hio_reactor/net`، `hio_buf` | `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، دۆخی ئامادەیی سۆکێت و `NetDriver` / `NetStdDriver` |
+| `tcp`      | `net`، `hio_posix/tcp`، `hio_reactor/tcp` | ڕەسای `TcpDriver`، ناردن و وەرگرتنی ڤێکتۆری، وەرگرتنی پاکێتی بەڕێوەچووە بە قەبارەی بڕگەدار                                  |
+| `udp`      | `net`، `hio_posix/udp`، `hio_reactor/udp` | ڕەسای `UdpDriver`، ناردن و وەرگرتنی ٦٤ پاکێت بە دەگمە، ناردن و وەرگرتنی ECN و ناردنی بە بەش                                          |
+| `uds`      | `net`، `hio_posix/uds`، `hio_reactor/uds` | ڕەسای `UdsDriver`، سۆکێتە ڕێگای و ناونیشانی ئابسترەکت                                                 |
+| `fs`       | `hio_posix/fs`، `hio_linux_sys/fs`، `hio_fsblock` | `EpollFile`، `FsDriver`، `FsExtDriver`، ئەنجینە هاوبەشی [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+| `ktls`     | `hio_linux_sys/ktls` | کاتێک `tcp` هەماهەنگە، `EpollSock` ڕەسای `AsKtlsFd`: `ktls_supported` ئەنجامی لێوڕەنگی ڕاپۆرت دەکات، `install_ktls` بە `install_ktls_stream` نەخشە بنەخشەکانی ناردن و وەرگرتن دامەزرێنێت |
+| `signal`   | `hio_posix/signal`، `hio_linux_sys/signal` | `SignalDriver`، دەستەکانی سیگناڵ `LinuxSignal`ی hio_linux_sysن                                  |
+| `shm`      | `hio_linux_sys/shm` | `ShmDriver` و `EpollShm`                                                                        |
+| `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                   |
+| `tty`      | `hio_posix/tty` | `TtyDriver` و `EpollRawGuard`                                                                     |
+| `watch`    | `hio_linux_sys/watch` | `WatchDriver`، گەڕان بۆ دایرێکتۆر، چاوەڕوانی کۆتایی هەڵچوون، چاوەڕوانی تەنها ئامێرە بنەڕەتییەکان و گەڕان بۆ تابلۆی داڕێژین `EpollMountWatch`            |
 
 کاتێک `fs` و `tcp` هەردووکیان چالاک بکرێن، `EpollDriver` زیاتر `SendFileDriver` جیاوازی دەکات.
 
 ## ڕووکاری فایڵ
 
 - `src/lib.rs`: ڕێکخستنی مۆدوڵ، دەرگای تایبەتمەندی و بڵاوکردنەوەی فەرمیی ڕەشی کڕێت.
-- `src/epoll/`：`EpollPlatform`، `EpollDriver`، دۆڕی ڕووداوانی `epoll`، دۆخی ئامادەیی هاوبەش `ReactorInner` و لادانی یارمەتیدەر.
+- `src/epoll/`: `EpollPlatform`، `EpollDriver`، لۆپی ڕووداوەکانی `epoll`، دۆخی ئامادەیی هاوبەش `ReactorInner`، ڕێککەوتنی تەنها و ڕیزدەوری دواکەوتووەی `hio_slab::DeferQueue` (گۆڕانی سەلامی نووسین، ئازادی سۆکێت/کۆنترۆڵی).
 - `src/wake.rs`: `EpollWake` کە لە `eventfd` و `AwakeFlag` پێکدێت.
 - `src/net.rs`: `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، جیاوازی `ReactorHost`، فۆڕواردکردنی `NetDriver` / `NetStdDriver` بۆ ئەنجینی هاوبەش، و دەرگای بۆشکراوەی ئامادەیی ڕووی خوێندن (`note_stream_read`).
 - `src/tcp.rs`: فۆڕواردکردنی `TcpDriver` و ناردنی ڕەوت-بە-پارچەی `MSG_NOSIGNAL` ی `StreamVecHost`.
@@ -62,6 +63,7 @@
 - `src/net_ext.rs`: ڕێکخستنی سۆکێت و دەرکردنی دەستە-ڕێوەکەری بنەڕەتی `NetExtDriver`.
 - `src/uds_pass.rs`: گواستنەوەی چەند-دێسکرێپتۆر، `MAX_PASS_FD` و یارمەتیدەری ناردن-وەرگرتن لە ئەنجینی هاوبەشەوە دێن.
 - `src/tty.rs`: دۆخی بنەڕەتی تەرمیناڵ و خوێندن-نووسینی قەبارە.
+- `tests/unit/`: `net.rs`، `mount.rs`، `watch.rs` و `epoll.rs` تەنیاکردنی دۆخی گەیتکرتنی ئامادەیی، تابلۆی شێوە و ڕیزدەوری دواکەوتووەکە دەکەن؛ تاقیکردنەوە هاوکارەکان لە ڕیشەی `tests/`دان.
 - توپۆلۆژی و کاتژمێر لەلایەن hio_linux_sys دەدرێن، ئەم کڕێتە دووبارە نەدەخەرێتەوە.
 
 ## بەکارهێنان و ڕووکار
@@ -114,12 +116,13 @@ fn run() -> std::io::Result<()> {
 - `tcp_recv_managed` تەنها ئامادەیی خوێندنی ناردراو لەلایەن کەرەنکە قبوڵ دەکات، بەپێی پلەی قەبارەی گۆڕاوی 3 بیتی هەر سۆکێتێک (K1/K2/K4/K16/K64، دەستپێک K4) بەشی ژمارگە ڕامان دەکات: کاتێک قەبارەی بەش بە تەواو پڕ بخرێتەوە یەک پلە بەرز دەبێتەوە، دوای خوێندنە کورتە بەردەوامەکان یەک پلە دابەزێت، `EAGAIN` پلەی ئێستا دەپارێزێت. ڕێڕەوەی گەرم ئێستا `FIONREAD` ناچێت، و `MSG_PEEK` بۆ ڕەوتکردنی هاوڵای درەنکاو پێویست نییە؛ `FIONREAD` تەنها وەک ڕووکاری پرسیاری توانای فەرمیی `NetExtDriver::sock_fionread` دەمێنرێتەوە.
 - وەرگرتنی ڤێکتۆری بە `readv`، ناردنی ڤێکتۆری بە `sendmsg` لەگەڵ `MSG_NOSIGNAL`، 16 `iovec` ی یەکەم لە ستيكدا دەنرێن، زۆرتر لەوە دەبرێننە ڕامان و بە `UIO_MAXIOV` سنووردارن. `tcp_send_zc` لە `epoll` ڕێڕەوەی بێ-ڕیکۆپ نییە، وەک `tcp_send` یەکسانە.
 - کاتێک `fs` و `tcp` هەردووکیان چالاک بکرێن، `SendFileDriver::send_file_raw` بە `sendfile` ناوچەی فایڵ دەگوازێتەوە؛ کاتێک جوڵان لە سنووری ڕاستکردنەوەی `i64` تێدپەڕێت هەڵە دەردەکرێت، درێژی بەپێی ناوچەی مانەوە ڕاستدەبێت، داواکاری سفر-درێژی ڕاستەوخۆ دەگەڕێتەوە.
+- کاتێک `ktls` ڕەچاو دەکرێت، ڕەسای `AsKtlsFd`ی `EpollSock` بە `ktls_supported` ئەنجامی کەشکێشی `probe_kernel_tls` ڕاپۆرت دەکات، `install_ktls` بە `install_ktls_stream` دەستە نە-بەرگەکان رد دەکات و پاشان نەخشە بنەخشەکانی ناردن و وەرگرتن دامەزرێنێت؛ کاتێک ئەو تایبەتە ڕەچاو نەکراوە، `AsKtlsFd` ڕەسای بۆتاڵە و نیشانەی توانای بێدەستە.
 
 ### گواستنەوەی UDP
 
 پێویستە تایبەتمەندیی `udp` چالاک بکرێت.
 
-- `EpollDriver` جیاوازی `UdpDriver` دەکات: ڕێکخستنی هاوکاتی `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`؛ ناردن-وەرگرتنی نە-هاوکاتی `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch`، `udp_send_gso`؛ ڕێڕەوەی خێرای بێ-ڕاستەوخۆیی `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch`، `try_send_gso`.
+- `EpollDriver` ڕەسای `UdpDriver`: ڕێکخستنی سینکڕۆنی `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `dont_frag_ok`؛ ناردن و وەرگرتنی ئاسینکڕۆنی `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch`، `udp_send_gso`؛ ڕێڕەوی خێرای نە-ڕێکەوت `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch`، `try_send_gso`.
 - سینووری هەر پێکیەک 64 داتاگرام-ە. پێکی ناردن-وەرگرتن سەرەتا یەک جار `recvmmsg`، `sendmmsg` بەکارهێنێت بۆ تەواوکردنی هەموو پەک، کاتێک کەرەنکە جیاوازیکردنی نەکردووبێت گەڕانەوەی پیکێت-بە-پیکێتی `recvmsg`، `sendmsg` دەبێت.
 - `set_gro` `UDP_GRO` دادەمەزرێنێت؛ `gso_max_seg` بە یەک چاودێری ڕێکخستنی پشتگیری `UDP_SEGMENT` دەدۆزێتەوە، بەپێی خێڵی ناونیشان سینووری بار دەگەڕێنێتەوە (IPv4 65507، IPv6 65487)، کاتێک چاودێری شکست هێنێت یان ڕێکخستنەوە شکست هێنێت 1 دەگەڕێنێتەوە؛ `udp_send_gso` زۆرترین 64 پارچە لە یەک `sendmsg` ی لەگەڵ `UDP_SEGMENT` دا دەکۆڵێتەوە.
 - ناونیشانی ئامانجی سۆکێتە گرێدراوەکان لەلایەن ڕووبەڕووی بۆشکراوەی گیرانەوە و `udp_connect` ڕاستدەکرێنەوە، ناردنی پێکی پەکی-بە-پەک `getpeername` ناچێت؛ کاتێک ناونیشانی ئامانج نەگونجێت هەر بە `EISCONN` ڕەت دەکرێتەوە.

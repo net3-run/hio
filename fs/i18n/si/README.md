@@ -14,6 +14,8 @@ hio හි අසමන්විත ග්‍රාහක පද්ධති ස
 
 සියලු මාවත පරාමිති සෑම අයෙකුටම ව්‍යාපෘත ජීවිත කාලයක් ඇත. කෙටි ජීවිත කාලයක ස්ථානීය මාවත ඕනෑම ක්‍රියාවකට පිරිවෙන්ම භාර දිය හැක, ඩ්‍රයිවර් භාරය දිගු කිරීම අවශ්‍ය නොවේ.
 
+පෙරනිමිව `std` සබල කර ඇත; `Path`/`OsString` පහසු ජාලාන්තර සහ `std::io::Error` එකිනෙක පරිවර්තනය සපයයි. වසා දැමූ විට `no_std + alloc` මගින් build කරන අතර, පාත්‍ර `PathArg` හරහා ගනු ලැයි. `ext` මගින් පුළුල් මෙටාදත්ත, පරාස අඹරුම්, scatter-gather I/O සහ බන්ධන ක්‍රියාකාරකම් සබල කරන අතර, `watch` මගින් `FileWatch` සබල කරයි; දෙකටම `std` අවශ්‍යයි.
+
 ## කාර්ය සාධන ඇගයීම
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` දාමගත නිර්මාපක, කියවීම/ලිඛනය, නිර්මාණය, අපීති නිර්මාණය, පැතලීම, අනුපිපිණි, සෘජු ලිඛනය, කේෂ්-රහිත සහ අයිතිකරු අංක ආවරණය.
 - `src/file.rs`: `File` හි විවෘත කිරීම, නියත සංසරණ, පුරවුම් කියවීම සහ හුදුක් ලිඛනය, සමමුහුර්තතාව, පැතලීම, වෙන් කිරීම, සඳහනුලුස්සුම, මෙටාදත්ත සහ වැසීම.
 - `src/op.rs`: මුළු ගොඩනැගුම් කියවීම/ලිඛනය සහ දිටිනි මැඩපත්තර කළමනාකරණ නිදහස් ක්‍රියා කෞශල, ඩ්‍රයිවර් සහ මාවත ලබා ගනී.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` සහ `DEFAULT_MAX_INFLIGHT_COST`, I/O වර්ගය අනුව in-flight බයිට සීමා කරයි.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` සහ `FileBufWriter`, සහභාගි අවලම්බන නැවත උත්සාහ සහ සහකරණ ව්‍රත්තය.
-- `src/watch.rs`: `FileWatch`, අගමාලය නිරීක්ෂණය තනි ග්‍රාහක නාමයකට අසමත් කරයි.
+- `src/ext.rs`: `ext` feature යටතේ පුළුල් ක්‍රියාකාරකම් — කාලදර්ශන, inode, පරාස අඹරුම් සහ hard link, symbolic link — අඩංගුයි.
+- `src/watch.rs`: `watch` feature යටතේ `FileWatch`, directory නිරීක්ෂණය තනි ගොනු නාමයකට සංකෝචනය කරයි.
 - `src/send_file.rs`: `send_file` සහ `send_file_fallback`.
 - `examples/fs_direct.rs`: බෆර්-රහිත ලිඛනයේ ඒකක ධාවක කැප්පු ලිවීම, ඉන්පසු තටාකගත කියවන්නෙකු හරහා කියවා පරීක්ෂා කිරීමේ සම්පූර්ණ දර්ශනය.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### නියත සංසරණ සහ ගබඩා නිරපදානය
 
-`File::read_at` සහ `write_at` සෑම එකක්ම සංසරණය එකක් ආරම්භ කරයි, සැබෑ බයිට් ගණන සහ බෆර් ආපසු ලබා දේ. `read_exact_at` සහ `write_all_at` අභ්‍යන්තරව චක්‍රය, සෑම වේලාවකම තවම නොකළ කොටස එකම බෆර් එකේ දර්ශනයට පමණක් භාර දේ, මුළු ක්‍රියාවලියේදී බයිට් පිටපත් නොකරයි.
+`File::read_at` සහ `write_at` එක එක transfer එකක් ආරම්භ කර, සැබෑ බයිට සංඛ්‍යාව සහ buffer ලබා දේ. `read_exact_at` සහ `write_all_at` internal loop එකකින්, සෑම වරෙකම තවදුරටත් සැකසුණු නොමග සෙක්ෂනය එකම buffer view එකට පමණක් දෙන අතර, මුළු ක්‍රියාවලියේම බයිට පිටපත් නොකරයි. `readv_at` සහ `writev_at` driver `FsExtDriver` implement කරන අවශ්‍යතාවය ඇත; scatter-gather buffer accept කර `&self` මගින් call කරයි. `read_to_end(off, prealloc_max)` නියමිත offset එකේ සිට ගොනු අවසානය දක්වා read කරයි.
 
 `sync_data`, `sync_barrier`, `sync_all` පවතිතා ධාරිතා තුනට අනුරූප වේ; `set_len` කපා දැමීම හෝ සුදුසුම් කිරීම, `allocate` ප්‍රමාණය නොවැඩි කෙරේ ද අවකාශය වෙන් කරයි, `advise` ප්‍රවේශ ප්‍රතිචාරයන් සඳහන් කරයි, `stat` ලක්ෂණ දත්ත කියවයි, `close` හැසිරවුම පාහා කර ගෙන අත් හැර දැමීම අපේක්ෂා කරයි; විනාශකාරකය `file_drop` හරහා සමමුහුර්තව ආපසු ලබා දේ, මාර්ග දෙකෙන් දෛශික හිස් නොවේ.
 
 `File::open` කියවීම-මාත්‍ර ආකාරයෙන් විවෘත කරයි, `File::create` ලියා පැතලයි, `File::from_raw` භටපට් ස්ථරය විසින් මීට පෙර විවෘත කරන ලද හැන්ඩ්ල් එක ගනී.
+
+### I/O නිර්දේශනය
+
+`IoSched` `IoClass` සහ `IoOpKind` අනුව in-flight බයිට සීමා කරන අතර, budget ඉක්මවා ගිය ඉල්ලීම් පළමුව suspend කරනු ලෙයි; ඉවර වූ I/O quota ආපසු ලැබුණු පසු ඉදිරියට යවයි.
+
+- `new(max_inflight_cost)` සහ `with_default` මගින් scheduler නිර්මාණය කරන අතර, `DEFAULT_MAX_INFLIGHT_COST` 4 MiB වේ.
+- `acquire` `IoPermitFut` return කරන අතර, `IoPermit` ලැබුණු පසු ක්‍රියාකාරකම් ආරම්භ කළ හැකිය.
+- `read_at`, `write_at`, `readv_at`, `writev_at` permit internal දාර්ශිත fixed-point transfer; `read_at`, `readv_at` `&File<D>` accept කරන අතර, `writev_at` ද `&File<D>` accept කර `FsExtDriver` require කරයි; `write_at` `&mut File<D>` accept කරයි.
+- `set_share`, `share`, `set_class_cfg` මගින් I/O වර්ගය සෑම එකක share සහ cost parameter සකසයි.
+
+### පුළුල් ක්‍රියාකාරකම්
+
+`ext` සබල කළ පසු, `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` සහ `unsafe fn from_raw` සපයයි. පරාස අඹරුම් සහ බන්ධන ක්‍රියාකාරකම් `FsExtDriver` අවශ්‍ය කරයි.
+
+`watch` සබල කළ පසු, `FileWatch::open` driver, path සහ `WatchFilter` accept කරන අතර, `next` directory events caller provide කරන `Vec<DirEvent>` එකට ලිව්ව අතර, `close` නිරීක්ෂණය මුදාහැරයි.
 
 ### සෙක්ටර් ලිඛනය
 

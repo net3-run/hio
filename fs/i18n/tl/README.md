@@ -14,6 +14,8 @@ Ang `send_file` ay naglilipat lamang ng kernel transfer kapag ang file at socket
 
 Bawat path parameter ay may sariling lifecycle. Ang maikis na buhay na local path ay maaaring i-pass sa anumang operasyon nang walang pagpapalawak ng driver borrow.
 
+Aktibo nang karaniwan ang `std`, nagbibigay ng madaling `Path`/`OsString` na interface at interconversion ng `std::io::Error`; kapag nakasara, binubuo gamit ang `no_std + alloc`, ang mga path ay nilalagay sa pamamagitan ng `PathArg`. Ang `ext` ay nagpapagana ng extended metadata, range lock, scatter-gather I/O, at link operations; ang `watch` ay nagpapagana ng `FileWatch`; parehong nangangailangan ng `std`.
+
 ## Pagtatasa ng Pagganap
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` chain builder, sakop ang pagbasa/pagsulat, paglikha, exclusive na paglikha, pag-truncate, pag-append, direct write, no-cache, at permission bits.
 - `src/file.rs`: pagbubukas ng `File`, positional transfer, pagpuno-basa at pagpaloob-sulat, pag-sync, pag-truncate, pag-reserve, hint, metadata at pagpapatag.
 - `src/op.rs`: standalone function ng buong-file I/O at directory management, tumatanggap ng driver at path.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` at `DEFAULT_MAX_INFLIGHT_COST`, sinusukat ang in-flight bytes base sa kategorya ng I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader`, at `FileBufWriter`; ang shared na interrupt retry at staging loop.
-- `src/watch.rs`: `FileWatch`, naglilimita ng directory watching sa isang filename lamang.
+- `src/ext.rs`: mga extended operation sa ilalim ng `ext` feature, kasama ang timestamp, inode, range lock at hard link, at symlink.
+- `src/watch.rs`: `FileWatch` sa ilalim ng `watch` feature, pinipigilan ang directory watch sa isang filename lamang.
 - `src/send_file.rs`: `send_file` at `send_file_fallback`.
 - `examples/fs_direct.rs`: buong demo ng unbuffered na pagsulat ng mga maliliit na odd fragments, tapos binabaling-balik at inia-assess ng pooled reader.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Positional Transfer at Pag-aari ng Storage
 
-Ang `File::read_at` at `write_at` ay bawat isa ay nagpapatupad ng isang transfer, nagbabalik ng aktwal na bilang ng bytes at buffer. Ang `read_exact_at` at `write_all_at` ay nakaka-loop sa loob, bawat beses ay naglilipat lang ng hindi pa nasimulan na bahagi sa view ng iisang buffer, walang pagkopya ng bytes sa buong proseso.
+Ang `File::read_at` at `write_at` ay bawat isa ay nagtataglay ng isang transfer at nagbabalik ng aktwal na bilang ng bytes at buffer. Ang `read_exact_at` at `write_all_at` ay naglo-loop sa loob, bawat beses ay pinagbibigayan ang hindi pa processed na segment ng view ng parehong buffer, walang pag-copy ng bytes sa buong proseso. Ang `readv_at` at `writev_at` ay nangangailalang mag-implement ng `FsExtDriver` ang driver, tinatanggap ang scatter-gather buffer at tinatawag gamit ang `&self`; ang `read_to_end(off, prealloc_max)` ay bumubasa mula sa tinukoy na offset hanggang sa dulo ng file.
 
 Ang `sync_data`, `sync_barrier`, at `sync_all` ay kumakatawan sa tatlong antas ng pagpapatibay; ang `set_len` ay nag-ctruncate o nag-e-extend, ang `allocate` ay nagrereserba ng espasyo nang hindi pagpapahaba ang file, ang `advise` ay nagbibigay ng hint sa access pattern, ang `stat` ay nagbabasa ng metadata, at ang `close` ay nagku-konsumo ng handle at naghihintay sa pag-release; ang destructor naman ay ginagawa gamit ang `file_drop` upang i-return nang pagsabay — walang naglalaglag na descriptor sa dalawang landas.
 
 Ang `File::open` ay nagbubukas sa read-only, ang `File::create` ay nagsusulat at nag-truncate, ang `File::from_raw` ay kumakatawan ng handle na nabukas na sa backend.
+
+### Pag-schedule ng I/O
+
+Ang `IoSched` ay sinusukat ang in-flight bytes base sa `IoClass` at `IoOpKind`; ang mga request na lumampas sa budget ay iniahi muna at nilalabas pagkatapos maibalik ang quota ng mga naganap na I/O.
+
+- Ang `new(max_inflight_cost)` at `with_default` ay lumilikha ng scheduler; ang `DEFAULT_MAX_INFLIGHT_COST` ay 4 MiB.
+- Ang `acquire` ay nagbabalik ng `IoPermitFut`; kapag naabot ang `IoPermit`, maaari nang magpatupad ng operasyon.
+- Ang `read_at`, `write_at`, `readv_at`, `writev_at` ay nagpapatupad ng korespondeng fixed-point transfer sa loob ng permit; tinatanggap ang `&File<D>` ng `read_at` at `readv_at`, tinatanggap din ang `&File<D>` ng `writev_at` na nangangailangan rin ng `FsExtDriver`, habang tinatanggap ng `write_at` ang `&mut File<D>`.
+- Ang `set_share`, `share`, at `set_class_cfg` ay nag-aadjust sa share at cost parameters ng bawat kategorya ng I/O.
+
+### Mga Extended Operation
+
+Kapag naka-enable ang `ext`, ang `hio_fs::ext` ay nagbibigay ng `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time`, at `unsafe fn from_raw`. Ang range lock at link operations ay nangangailangan ng `FsExtDriver`.
+
+Kapag naka-enable ang `watch`, ang `FileWatch::open` ay tinatanggap ang driver, path, at `WatchFilter`; ang `next` ay isinusulat ang mga directory event sa `Vec<DirEvent>` na ibinigay ng caller, habang ang `close` ay nagre-release ng watch.
 
 ### Pagsulat ng Sector
 

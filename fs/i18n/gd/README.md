@@ -14,6 +14,8 @@ Cha do `send_file` toiseachadh air gluasad cruinn ach nuair a tha am faidhle is 
 
 Tha beatha-innse sgarraichte aig gach paramadair slighe. Faodaidh slighean ionadail le beatha ghoiridh a bhi air an cur gu dìreach don t-seirbheis sam bith, gun mhochar a bhith a' leudachadh iasad an draibhichir.
 
+`std` air a chur an gnìomh le dìreach, a toirt eadar-aghaidhean furla airson `Path`/`OsString` agus eadar-theachd ri `std::io::Error`; nuair a thèid a dhùnadh, togar e le `no_std + alloc`, agus chur slighean a-steach tro `PathArg`. `ext` a chur an gnìomh meata-dhàta leudachaidh, criathran raon, I/O sgapad is cruinneachaidh agus obrachaidhean ceangail; `watch` a chur an gnìomh `FileWatch`; feumaidh an dà chuid `std`.
+
 ## Measadh Coileanaidh
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: dealbhadairean slainge `OpenOpt`, a' cuibheannachd leughadh/sgrìobhadh, cruthachadh, cruthachadh eadar-dhealaichte, gearradh, cur-ris, sgrìobhadh dìreach, gun chruinne is bitichean cead.
 - `src/file.rs`: fosgladh, glusadan stèidhichte, leughadh-lìonaidh is falamhachadh-sgrìobhaidh, cùis, gearradh, glèidheadh, moladh, meata-dàta is dùnadh `File`.
 - `src/op.rs`: feum-ghnàthaichean saora airson leughadh/sgrìobhadh a' fhaidhliche gu lèir is riaghladh caibideilean, a' gabhail draibhear is slighe.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` agus `DEFAULT_MAX_INFLIGHT_COST`, a crìochnachadh bithean a tha a' siubhal a rèir roinnean I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` is `FileBufWriter`, an cearcall cumanta ath-iarraidh briseadh is stùcaireachd.
-- `src/watch.rs`: `FileWatch`, a' cuingealachadh fiosaireachd nan fo-theachdan gu aon ainm-faidhliil.
+- `src/ext.rs`: obrachaidhean leudachaidh fo an feart `ext`, a' toirt a-steach clàr-àm, inode, criathran raon is ceanglaichean cruaidh, ceanglaichean-riochd.
+- `src/watch.rs`: `FileWatch` fo an feart `watch`, a thuineachadh cùram fadail gu aon ainm-faidhle.
 - `src/send_file.rs`: `send_file` is `send_file_fallback`.
 - `examples/fs_direct.rs`: sealladh gu lèir air sgrìobhadh diofar bhlòcan corra gun bhùfar, an uair a' leughadh air ais tro leughadair pòlaichte airson dearbhadh.
 
@@ -152,11 +156,26 @@ Thogaidh `raw_opt` an `hio_trait::OpenOpt` fo-bhùth, agus thogaidh `driver` an 
 
 ### Glusadan stèidhichte is riaghladh stòraidh
 
-Tha `File::read_at` is `write_at` a' toiseachadh air aon ghluasad aig gach aon, a' tilleadh àireamh nan bytaichean fìor is a' bhùfar. Tha `read_exact_at` is `write_all_at` a' cearcallachadh sa bhroinn, aig aon àm a' cur dìreach an t-seannd neo-chomharrach do shealladh den aon bhùfar, gun bhrath a dh'fhuilingidh gu lèir.
+`File::read_at` agus `write_at` a cur air seach aon ghluasad, a thilleadh an àireamh bithean fìor agus a' chuibhneachain. `read_exact_at` agus `write_all_at` a cuairteachadh a-staigh, gach turas a chur dìreach pàirt nach do dheasaich gu sealladh na cuibhneachain aon, gun copaidh bithean a-riamh. `readv_at` agus `writev_at` a feumainn an dràibhear a choileanadh `FsExtDriver`, a ghabhail cuibhneachan sgapad is cruinneachaidh agus ga ghairm le `&self`; `read_to_end(off, prealloc_max)` a leughadh bho an t-atharrachadh sònraichte gu deireadh a' chuid-fhaidhlich.
 
 Tha `sync_data`, `sync_barrier`, `sync_all` a' freagairt ris na trì ìrean maireasachd; bidh `set_len` a' gearradh no a' leudachadh, bidh `allocate` a' cur àite air dòigh gun an fhaidhle a leudachadh, bidh `advise` a' toirt comhair mu phàtran coisrig, bidh `stat` a' leughadh an meta-dhàta, bidh `close` a' chur às don làimhseachan 's a' feitheamh leis a bhith air a sgaoileadh; bidh an sgaoilear a' tilleadh gu sioncronach tro `file_drop`, chan eil bruidhneach air a sgaoileadh air dà shlabhraidh.
 
 Tha `File::open` a' fosgladh ann an modh-lughaidh a-mhàin, `File::create` a' sgrìobhadh is a' gearradh, `File::from_raw` a' gabhail an làmh-dèanta a tha air a bhith fosgaichte mu thràth le an cùl-fhiosgadh.
+
+### Sgioba I/O
+
+`IoSched` a crìochnachadh bithean a tha a' siubhal a rèir `IoClass` agus `IoOpKind`, bidh gach iarrtas thar an tasgaidh air a chur air fàille gus am bi an I/O crìochnaichte a' tilleadh an cead, an uair sin a leigeil maigh.
+
+- `new(max_inflight_cost)` agus `with_default` a chruthachadh an sgìobaiche, `DEFAULT_MAX_INFLIGHT_COST` 4 MiB.
+- `acquire` a thilleadh `IoPermitFut`, a feitheamh gu bheil `IoPermit` ann, agus an uair sin toiseachd air obrach.
+- `read_at`, `write_at`, `readv_at`, `writev_at` a cur an gnìomh a' ghluaisid stèidhichte co-fhreagarrach anns a' chead; `read_at`, `readv_at` a ghabhail `&File<D>`, `writev_at` cuideachd a ghabhail `&File<D>` agus a feumainn `FsExtDriver`, `write_at` a ghabhail `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` a ghabhail pàirtean is pàiramaidean cosgais gach roinn I/O.
+
+### Obrachaidhean Leudachaidh
+
+As deidh `ext` a chur an gnìomh, bidh `hio_fs::ext` a toirt seachad `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` agus `unsafe fn from_raw`. Bidh criathran raon is obrachaidhean ceangail a feumainn `FsExtDriver`.
+
+As deidh `watch` a chur an gnìomh, bidh `FileWatch::open` a ghabhail dràibhear, slighe is `WatchFilter`, `next` a sgrìobhadh eachdraidhean fadail ann an `Vec<DirEvent>` a shòrtaich an neach-gairm, `close` a leigeil maigh a' chùraim.
 
 ### Sgrìobhadh sgàirtean
 

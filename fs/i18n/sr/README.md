@@ -14,6 +14,8 @@ Opcije otvaranja vezuju se za određeni drajver i direktno vraćaju `File`. `Fil
 
 Svaki parametar puta ima nezavisni životni vek. Lokalni putovi kratkog životnog veka mogu se direktno predati bilo kojoj operaciji, bez produžavanja pozajmice drajvera.
 
+Подразумевано је укључено `std`, које пружа погодан API за `Path`/`OsString` са узајамном претворањом са `std::io::Error`; када се искључи, гради се као `no_std + alloc`, а путање се прослеђују преко `PathArg`. `ext` укључује проширене метаподатке, закључавање опсега, расејано-скупљајући I/O и операције везе, `watch` укључује `FileWatch`, оба захтевају `std`.
+
 ## Evaluacija performansi
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: lančani građač `OpenOpt` — čitaj/piši, kreiranje, ekskluzivno kreiranje, skraćivanje, dodavanje, direktan zapis, izvan keša i bitovi ovlašćenja.
 - `src/file.rs`: otvaranje `File`, prenos po pomenu, puno čitanje i pražnjenje pisanja, sinhronizacija, skraćivanje, rezervisanje, namere, metapodaci i zatvaranje.
 - `src/op.rs`: slobodne funkcije za čitanje i pisanje celog fajla i upravljanje direktorijumima; primaju drajver i put.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` и `DEFAULT_MAX_INFLIGHT_COST`, ограничавају бајтове у току по I/O категорији.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` и `FileBufWriter`, заједнички циклус за поновљање након прекида и привремено складиштење.
-- `src/watch.rs`: `FileWatch`, сужавање посматрања директоријума на један назив датотеке.
+- `src/ext.rs`: проширене операције у оквиру функције `ext`, укључујући временске печате, inode, закључавање опсега и тврде везе, симboličke везе.
+- `src/watch.rs`: `FileWatch` у оквиру функције `watch`, сузавља надзор директоријума на једно назив фајла.
 - `src/send_file.rs`: `send_file` i `send_file_fallback`.
 - `examples/fs_direct.rs`: kompletan primer nekeširanog pisanja neparnih komada i čitanja natrag radi provere putem fondovanog čitača.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Prenos po pomenu i upravljanje skladištenjem
 
-`File::read_at` i `write_at` svaki pokrenu jedan prenos i vrate stvaran broj bajtova i bufer. `read_exact_at` i `write_all_at` internim se petljaju; svaki put proslede samo neprocesirani segment preko pogleda na isti bufer — nijedan bajt se ne kopira tokom celog procesa.
+`File::read_at` и `write_at` сваки иницирају један пренос и враћају стваран број бајтова и буфер. `read_exact_at` и `write_all_at` користе унутрашњи циклус: сваки пут се један непобрађен сегмент прослеђује као поглед на исти буфер, без икаквог копирања бајтова. `readv_at` и `writev_at` захтевају од дривера реализацију `FsExtDriver`, прихватају расејано-скупљајуће буфере и позивају се са `&self`; `read_to_end(off, prealloc_max)` чита од наведеног помераја до краја фајла.
 
 `sync_data`, `sync_barrier` i `sync_all` odgovaraju tri nivoa perzistentnosti; `set_len` skraćuje ili produžava, `allocate` rezerviše prostor bez produženja datoteke, `advise` navodi obrazac pristupa, `stat` čita metapodatke, `close` potroši deskriptor i čeka oslobađanje; dekonstrucija putem `file_drop` sinkhrono vrati deskriptor, a nijedna od dve staze ne curi deskriptore.
 
 `File::open` otvara u načinu samo za čitanje; `File::create` piše i skraćuje; `File::from_raw` preuzme ručicu koju pozadina već otvore.
+
+### И/О распоређивање
+
+`IoSched` ограничава бајтове у току преко `IoClass` и `IoOpKind`; захтеви који премашују буџет се прво суспендују, па се пуштају након што завршени I/O врате квоту.
+
+- `new(max_inflight_cost)` и `with_default` креирају распоредивач, `DEFAULT_MAX_INFLIGHT_COST` износи 4 MiB.
+- `acquire` враћа `IoPermitFut`; након чекања за `IoPermit` може се покренути операција.
+- `read_at`, `write_at`, `readv_at`, `writev_at` извршавају одговарајући пренос на фиксној позицији у оквиру дозволе; `read_at`, `readv_at` прихватају `&File<D>`, `writev_at` такође прихвата `&File<D>` и захтева `FsExtDriver`, `write_at` прихвата `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` прилагодавају удео и параметре трошка за сваку I/O категорију.
+
+### Проширене операције
+
+Након укључивања `ext`, `hio_fs::ext` пружа `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` и `unsafe fn from_raw`. Закључавање опсега и операције везе захтевају `FsExtDriver`.
+
+Након укључивања `watch`, `FileWatch::open` прихвата дривер, путању и `WatchFilter`, `next` уписује догађаје директоријума у `Vec<DirEvent>` кога пружа позивар, `close` ослобађа надзор.
 
 ### Zapis po sektoru
 

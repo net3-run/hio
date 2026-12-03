@@ -14,6 +14,8 @@
 
 ທຸກປາຣາເມເຕີ path ມີ lifecycle ຂອງຕົນເອງ. Path ເຂດທີ່ມີຊີວິດສັ້ນສາມາດໃຫ້ໂທມໃນການດຳເນີນໄດ້ໂດຍກົງ ໂດຍບໍ່ຈຳເປັນຕ້ອງຍາດ borrow ຂອງ driver.
 
+`std` ຖືກສະຫຼັບໂດຍເປັນກຽດ, ໃຫ້ຕົວເຊື່ອມຕໍ່ `Path`/`OsString` ສະດວກ ແລະ ປ່ຽນໄປມາກັບ `std::io::Error`; ເມື່ອປິດ ຈະສ້າງດ້ວຍ `no_std + alloc`, ດິນຖ້ວມຖືກສົ່ງເຂົ້າດ້ວຍ `PathArg`. `ext` ເປີດຂໍ້ມູນພຸດຄວາມກວ້າງ, ແກ້ວກັນໄລຍະ, I/O ສຳແດງ-ລວບລວມ ແລະ ການປະຕິບັດລິ້ງ, `watch` ເປີດ `FileWatch`, ສອງຢ່າງນີ້ຕ້ອງການ `std`.
+
 ## ການປະເມີນປະສິດທິພາບ
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` chain builder, ປຸມອ່ານ/ຂຽນ, ສ້າງ, ສ້າງແບບລັອກ, truncate, append, direct write, no-cache ແລະ permission bits.
 - `src/file.rs`: ການເປີດ, ການສຳເນຽມຈຸດປະເສດ, ອ່ານ fill ແລະ ຂຽນ drain, sync, truncate, allocate, advise, metadata ແລະ close ຂອງ `File`.
 - `src/op.rs`: free function ສຳລັບອ່ານ/ຂຽນ file ທັງໆ ແລະ ການຈັດການ directory, ຮັບ driver ແລະ path.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` ແລະ `DEFAULT_MAX_INFLIGHT_COST`, ແກ້ວກັນຈຳນວນໄບັດໃນທາງຕາມປະເພດ I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ແລະ `FileBufWriter`, ລູບແບບ retry ເມື່ອຂາດການ ແລະ ລູບແບບສະໝັກຊ້ອນທີ່ຮ່ວມກັນ.
-- `src/watch.rs`: `FileWatch`, ຫໍ່ການຕິດຕາມດ້ານເຫຼືອແຕ່ຊື່ໄຟລ໌ດຽວ.
+- `src/ext.rs`: ການປະຕິບັດກວ້າງຂະໜາດຕາມຄຸນສົມບັດ `ext`, ລວມເຖິງເວລາສະທ້ອບ, inode, ແກ້ວກັນໄລຍະ ແລະ ລິ້ງຮຸບ, ລິ້ງສັນຍາລັກ.
+- `src/watch.rs`: `FileWatch` ຕາມຄຸນສົມບັດ `watch`, ຫຼຸດແຫວງການຂວດສອບໂຟ້ລເດີໃຫ້ແກ່ຊື່ໄຟລ໌ດຽວ.
 - `src/send_file.rs`: `send_file` ແລະ `send_file_fallback`.
 - `examples/fs_direct.rs`: ຕົວຢ່າງຄົບຂອງການຂຽນ unbuffered ເປັນ fragment ທີ່ບໍ່ຄົບ sector, ຕໍ່ມາອ່ານກັບໂດຍ pool reader ເພື່ອກວດກາ.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### ການສຳເນຽມຈຸດປະເສດ ແລະ ການຈັດການ storage
 
-`File::read_at` ແລະ `write_at` ເລີ່ມ transfer ຄັ້ງລະດັບ, ຄືນ byte ຈຳນວນທີ່ແທ້ ແລະ buffer. `read_exact_at` ແລະ `write_all_at` loop ຢູ່ພາຍໃນ, ທຸກຄັ້ງໃຫ້ພຽງສ່ວນທີ່ຍັງບໍ່ໄດ້ດຳເນີນໃຫ້ view ຂອງ buffer ດຽວກັນ, ບໍ່ copy byte ທັງໆ.
+`File::read_at` ແລະ `write_at` ແຕ່ລະຄັ້ງເລີກການສື່ສານໜຶ່ງຄັ້ງ, ກັບຄືນຈຳນວນໄບັດຈິງ ແລະ ເບຟເຟ. `read_exact_at` ແລະ `write_all_at` ລູບວຽນພາຍໃນ, ທຸກຄັ້ງສົ່ງພຽງແຕ່ສ່ວນທີ່ຍັງບໍ່ໄດ້ປະຕິບັດໄປຫາຮູບເງື່ອນຂອງເບຟເຟດຽວກັນ, ບໍ່ຄືນໄບັດຕົນເອງໃນທຸກຂັ້ນຕອນ. `readv_at` ແລະ `writev_at` ຕ້ອງການຕົວປະຕິບັດ `FsExtDriver`, ຮັບເບຟເຟບໍ່ຕໍ່ເນື່ອງ ແລະ ເອີ້ນດ້ວຍ `&self`; `read_to_end(off, prealloc_max)` ເອົາຈາກຕຳແໜ່ງທີ່ກຳນົດໄປຈົນສຸດໄຟລ໌.
 
 `sync_data`, `sync_barrier`, `sync_all` ຕົກທົງກັບການບັນທຶກສາມລະດັບ; `set_len` ຈີບສັ້ນ ຫຼື ຂະຫຍາຍ, `allocate` ດັງຫວັງບໍລິມາດແຕ່ບໍ່ຂະຫຍາຍເຟ້, `advise` ໃຫ້ຄຳແນະນຳແບບການເຂົ້າເຖິງ, `stat` ຕົກທຸນ metadata, `close` ໃຊ້ຈົບຮອບຕາແລະລໍາປ່ອຍ; ຕາຍຈະຜ່ານ `file_drop` ຄືນແບບດຽວກັນ, ທັງສອງເສັ້ນບໍ່ລະເຫີນ descriptor.
 
 `File::open` ເປີດແບບ read-only, `File::create` ຂຽນ ແລະ truncate, `File::from_raw` ຕາມ handle ທີ່ backend ເປີດໄວ້ແລ້ວ.
+
+### ການກໍານົດລຳດັບ I/O
+
+`IoSched` ແກ້ວກັນຈຳນວນໄບັດໃນທາງຕາມ `IoClass` ແລະ `IoOpKind`, ຂໍ້ເຂົ້າຮອດທີ່ເກີນງົບຈະຖືກຍືດໄວ້, ຈົນກວ່າ I/O ທີ່ສຳເລັດແລ້ວກັບຄືນອັດຕາສ່ວນລັ້ງຈຶ່ງປ່ອຍ.
+
+- `new(max_inflight_cost)` ແລະ `with_default` ສ້າງກຳນົດລຳດັບ, `DEFAULT_MAX_INFLIGHT_COST` ເປັນ 4 MiB.
+- `acquire` ກັບຄືນ `IoPermitFut`, ຮັບອາລາຈົນໄດ້ `IoPermit` ກໍ່ສາມາດເລີກປະຕິບັດການໄດ້.
+- `read_at`, `write_at`, `readv_at`, `writev_at` ເຮັດການສື່ສານຕຳແໜ່ງໝາຍໃນຄວາມອະນຸມັດ; `read_at`, `readv_at` ຮັບ `&File<D>`, `writev_at` ກໍ່ຮັບ `&File<D>` ແລະ ຕ້ອງການ `FsExtDriver`, `write_at` ຮັບ `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` ຈັດການປ່ຽນແກ້ຊື້ນສ່ວນ ແລະ ປາຣາມິເຕີຄ່າໃຊ້ຈ່າຍຂອງທຸກປະເພດ I/O.
+
+### ການປະຕິບັດກວ້າງຂະໜາດ
+
+ເມື່ອສະຫຼັບ `ext`, `hio_fs::ext` ໃຫ້ `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` ແລະ `unsafe fn from_raw`. ແກ້ວກັນໄລຍະ ແລະ ການປະຕິບັດລິ້ງ ຕ້ອງການ `FsExtDriver`.
+
+ເມື່ອສະຫຼັບ `watch`, `FileWatch::open` ຮັບຕົວປະຕິບັດ, ດິນຖ້ວມ ແລະ `WatchFilter`, `next` ຂຽນເຫດການໂຟ້ລເດີລົງໃນ `Vec<DirEvent>` ທີ່ຜູ້ເອີ້ນໃຫ້, `close` ປ່ອຍການຂວດສອບ.
 
 ### ການຂຽນ sector
 

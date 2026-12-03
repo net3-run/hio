@@ -14,6 +14,8 @@ Chaguo za kufungua huamuliwa kwa drivari fulani na kurudisha `File` moja kwa moj
 
 Vipengele vya njia vyote vina utu wa maisha huru. Njia za ndani zenye utu mfupi zinaweza kuwaletewa vitendo vyoyote moja kwa moja, bila ya kuongeza muda wa kutumia drivari.
 
+Kwa chaguo msingi, `std` inawashwa, ikitoa mkonongo rahisi wa `Path`/`OsString` na kubadilishana na `std::io::Error`; ikiwa imezimwa, inajengwa kwa `no_std + alloc`, njia hutumwa kupitia `PathArg`. `ext` inawasha metadata ya ziada, visawa vya sehemu, I/O ya kusambaza-kusanywa na vitendo vya viungo, `watch` inawasha `FileWatch`, na viwili hivyo vinahitaji `std`.
+
 ## Tathmini ya Utendaji
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` muundaji wa mnyororo, hufunika kusoma na kuandika, kuundwa, kuundwa kwa uhakika, kupanga, kuongeza, kuandika moja kwa moja, bila kumbukumbu na biti za ruhusa.
 - `src/file.rs`: kufungua `File`, usafirishaji wa mahali, kusoma kujaza na kuandika kupuuza, mshikamano, kupanga, uhifadhi wa nafasi, ishara, meta-data na kufunga.
 - `src/op.rs`: vifaa huru vya kusoma na kuandika faili nzima na usimamizi wa saraka, hupokea drivari na njia.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` na `DEFAULT_MAX_INFLIGHT_COST`, kufunga baiti zinazopita kwa aina za I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` na `FileBufWriter`; mzunguko wa pamoja wa kurudia baada ya ukatili na kusafirisha kwa wakati.
-- `src/watch.rs`: `FileWatch`, inayokamata ufuatiliaji wa directory hadi jina la faili moja tu.
+- `src/ext.rs`: vitendo vya ziada chini ya sifa ya `ext`, ikiwa na alama za muda, inode, visawa vya sehemu na viungo vilivyoimara, viungo vya alama.
+- `src/watch.rs`: `FileWatch` chini ya sifa ya `watch`, inasawazisha dirisho kwa jina la faili moja tu.
 - `src/send_file.rs`: `send_file` na `send_file_fallback`.
 - `examples/fs_direct.rs`: onyesho kamili la kuandika vipande vya asilia bila kumbukumbu, kisha kusoma kupitia msomaji wa mabaka ili kukagua.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Usafirishaji wa mahali na utawala wa hifadhi
 
-`File::read_at` na `write_at` kila kimoja kinaanza usafirishaji mmoja; hurudisha idadi halisi ya baiti na kumbukumbu. `read_exact_at` na `write_all_at` huburururu ndani, kila wakati hukapya sehemu isiyobadhilishwa tu kwa mtazamo wa kumbukumbu ile ile, bila kupiga nakala ya baiti.
+`File::read_at` na `write_at` kila moja hufungua usafirishaji mmoja, ikirudisha idadi halisi ya baiti na bufa. `read_exact_at` na `write_all_at` zinazungusha ndani, kila mara zikituma sehemu isiyobadilishwa tu kwa mtazamo wa bufa ile ile, hakuna kufuta baiti baina yote. `readv_at` na `writev_at` zinahitaji driver kufanya `FsExtDriver`, zikikubali bufa za kusambaza-kusanywa na kutwa kwa `&self`; `read_to_end(off, prealloc_max)` inaandika kutoka offset iliyowekwa hadi mwisho wa faili.
 
 `sync_data`, `sync_barrier` na `sync_all` zinahusiana na viwango vitatu vya kudumu; `set_len` hupunguza au kuongeza urefu wa faili, `allocate` hutenga nafasi bila kuongeza urefu wa faili, `advise` hutoa kidokezo kuhusu muundo wa ufikiaji, `stat` husoma metadata, na `close` hutumia kishikilia na kusubiri kikombolewe; uharibifu hupitia `file_drop` ili kukirudisha kishikilia kwa usawazaji, na hakuna kielezi kinachovuja kwenye njia zozote kati ya hizo mbili.
 
 `File::open` hufungua kwa njia ya kusoma tu; `File::create` huanza kuandika na kupanga; `File::from_raw` huchukua mfunguo uliowachwa kwenye kundi la nyuma.
+
+### Usadidisha wa I/O
+
+`IoSched` inafunga baiti zinazopita kwa `IoClass` na `IoOpKind`, maombi yaliyozidi bajeti yanashikwa kwanza, na kisha yanatolewa baada ya I/O iliyokamilika kurejeshi kiasi chake.
+
+- `new(max_inflight_cost)` na `with_default` zinaunda msadidishi, `DEFAULT_MAX_INFLIGHT_COST` ni 4 MiB.
+- `acquire` inarudisha `IoPermitFut`, ikisubiri hadi `IoPermit` kabla ya kufungua kitendo.
+- `read_at`, `write_at`, `readv_at`, `writev_at` hufanya usafirishaji wa pointi maalum ndani ya ruhusa; `read_at`, `readv_at` hupokea `&File<D>`, `writev_at` inapokea `&File<D>` pia na inahitaji `FsExtDriver`, `write_at` inapokea `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` hazidisha hisa na vigezo vya gharama kwa aini za I/O.
+
+### Vitendo vya Ziada
+
+Kwa kuwasha `ext`, `hio_fs::ext` inatoa `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` na `unsafe fn from_raw`. Visawa vya sehemu na vitendo vya viungo vinahitaji `FsExtDriver`.
+
+Kwa kuwasha `watch`, `FileWatch::open` inapokea driver, njia na `WatchFilter`, `next` inandika tukio la dirisho kwenye `Vec<DirEvent>` iliyotolewa na mwamini, `close` inazima udhibiti.
 
 ### Kuandika sekta
 

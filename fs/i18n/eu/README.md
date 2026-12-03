@@ -14,6 +14,8 @@ Ireketa-aukerak gidatzaile bati lotzen zaizkio, eta zuzenean `File` itzultzen du
 
 Bide-argumentu guztiek bizitzaldi-berezia dute. Bizitzaldi-lurako bide lokalak edozein eragitzeari zuzenean eman zaiezkioke, gidatzailearen mailegua luzatu gabe.
 
+`std` lehenetsita aktibatuta; `Path`/`OsString` interfaze errazak ematen ditu `std::io::Error`-ra bihurtzeko; dezaktibatuta, `no_std + alloc` eraikitzen da eta bideak `PathArg` bidez pasatzen dira. `ext` metadatu hedatuak, tarteko blokeoak, sakabanatutako/bildutako I/O eta lotura-akzioak gaitu, `watch` `FileWatch` gaitzen du; bienek `std` eskatzen dute.
+
 ## Errendimenduaren ebaluazioa
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` kate-formako eraikitzailea, irakurketa/idazketa, sortzea, sortu-esklusiboa, moztzea, gehitzea, zuzenean idaztea, cache-a ez ezabatzea eta baimen-bitak estaltzen dituena.
 - `src/file.rs`: `File`-ren irekiera, desplazamendu finkoko transferentziak, betetako irakurketa eta hutsatutako idazketa, sinkronizazioa, moztzea, aurrez-aurrekoa, iradokizunak, metadatuak eta itxiera.
 - `src/op.rs`: fitxategi osoaren irakurketa/idazketa eta direktorio-kudeaketarako funtzio askeak; gidatzailea eta bidea jasoten dituzte.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` eta `DEFAULT_MAX_INFLIGHT_COST`, I/O motaren arabera bidelikatutako byte mugatzeko.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` eta `FileBufWriter`; partekatutako interruptzio-erruzi- eta biltegiratze-begizta.
-- `src/watch.rs`: `FileWatch`; direktorioaren gainbegiratzea fitxategi-izen bakarrera murrizten du.
+- `src/ext.rs`: `ext` ezaugarpean, akzio hedatuak: orduz-puntuak, inodeak, tarteko blokeoak, lotura zorrotzak eta lotura sinbolikoak.
+- `src/watch.rs`: `watch` ezaugarpean, `FileWatch`, direktorio-ikuskapena fitxategi-izen bakar batera mugatzen duena.
 - `src/send_file.rs`: `send_file` eta `send_file_fallback`.
 - `examples/fs_direct.rs`: buferik gabeko idazketa bidez luzera arraroako zatikiak idaztea eta gero piletako irakulearen bidez berriro irakurrita egiaztatzea, erakutsaldia osoa.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Desplazamendu finkoko transferentziak eta biltegiratze-kudeaketa
 
-`File::read_at` eta `write_at`-k transferentzia bat abiarazten dute bakoitzak, byte errealen kopurua eta bufera itzultzen dituzte. `read_exact_at` eta `write_all_at` barruan ziklatzen dute; bakoitzan oraindik prozesatu gabeko tarte bat soilik ematen diete bufer beraren ikuspegiari, eta ez dira byteak kopiatzen prozesu osoan.
+`File::read_at` eta `write_at` bakoitzak transferentzia bat abiarazten du eta benetako byte kopurua eta buffer-a itzultzen ditu. `read_exact_at` eta `write_all_at` barrualdeko ziklo batean, bakoitzak oraindik prozesatu gabeko zatia buffer beraren ikuspegi batera ematen du, byteak kopiatu gabe. `readv_at` eta `writev_at` `FsExtDriver` inplementatzea eskatzen dute, sakabanatutako/bildutako buffer-ak onartzen dituzte eta `&self` deietan; `read_to_end(off, prealloc_max)` zehaztutako offset-tik fitxategiaren amaierara irakasten du.
 
 `sync_data`, `sync_barrier` eta `sync_all` iraunkortasunaren hiru mailei dagozkie; `set_len`-ek fitxategia moztu edo luzatzen du, `allocate`-ek lekua erreserbatzen du fitxategia luzatu gabe, `advise`-ek sarbide-eredua adierazten du, `stat`-ek metadatuak irakurtzen ditu, eta `close`-ek handlea kontsumitzen du eta askatzearen zain egoten da; suntsiketan, berriz, handlea `file_drop` bidez sinkronikoki itzultzen da, eta bi bideetako batean ere ez da deskriptorerik ihes egiten.
 
 `File::open`-k irakurketa-soko moduan irekitzen du, `File::create`-k idazten eta mozten du, eta `File::from_raw`-k atekoak dagoeneko irekitako esku-leihoa hartzeko erabiltzen da.
+
+### I/O programazioa
+
+`IoSched` `IoClass` eta `IoOpKind` araberako bidelikatutako byte mugatzen ditu; aurrekoa gainditzen duten eskaerak lehenik gelditzen dira, osatutako I/O-k berriz kuota itzuli arte.
+
+- `new(max_inflight_cost)` eta `with_default` programatzaileak sortzen dituzte; `DEFAULT_MAX_INFLIGHT_COST` 4 MiB da.
+- `acquire` `IoPermitFut` itzultzen du; `IoPermit` lortu arte itxaroten du eta gero akzioa abiarazten du.
+- `read_at`, `write_at`, `readv_at`, `writev_at` baimenaren barruan transferentzia zehatzak abiarazten dituzte; `read_at` eta `readv_at` `&File<D>` jaso, `writev_at` `&File<D>` jaso eta `FsExtDriver` eskatu, `write_at` `&mut File<D>` jaso.
+- `set_share`, `share`, `set_class_cfg` I/O moten kuota eta kostu-parametroak doikatzen dituzte.
+
+### Akzio hedatuak
+
+`ext` gaituta, `hio_fs::ext`-k `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` eta `unsafe fn from_raw` ematen ditu. Tarteko blokeoak eta lotura-akzioek `FsExtDriver` eskatzen dute.
+
+`watch` gaituta, `FileWatch::open` gidatzailea, bidea eta `WatchFilter` jaso; `next`-ek direktorio-gertaerak deitzaileak emandako `Vec<DirEvent>`-an idotzen ditu; `close`-k ikuskapena askatzen du.
 
 ### Sektorera idaztea
 

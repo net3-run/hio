@@ -219,13 +219,15 @@ Opgaver, der afventer en `JoinHandle<T>`, placeres af færdiggørelsens notifika
 
 `sleep` og `sleep_until` returnerer en `Sleep` med indlejret `TimerNode`, uden at allokere hukommelse; noden initialiseres in-place ved første polling, så en `Timeout`, hvis inder future allerede er klar og aldrig polles, kun skriver en udløbstidsbeskrivelse uden at konstruere noden; `node` returnerer `None` før første polling. `timeout` og `timeout_at` returnerer `Timeout<F>`; timeout rapporteres som `Elapsed`; `interval` returnerer `Interval`, og `tick` fremskyder pr. periode og springer over opsamlede takt. `Deadline` accepterer `Instant` (kun `std`) eller et nanosekund-reading.
 
-`register_reclaim`, `try_register_reclaim` og `unregister_reclaim` administrerer den 1 Hz genopvindingshook, der indtræder i konteksten, med en periode på `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` rapporterer antallet af udløste noder og udførte hooks pr. fremskridt.
+`register_reclaim`, `try_register_reclaim` og `unregister_reclaim` administrerer 1 Hz-reclaim-hooks i contexten med perioden `RECLAIM_INTERVAL_NS`. Registrering returnerer en generation-bærende `ReclaimId`; `TimerStat { fired, reclaimed }` rapporterer antallet af udløste noder og udførte hooks pr. fremdrift.
+
+`WeakReclaim<T>` nedgraderer `Rc<T>` til en svag reference og registrerer derefter; reclaim-takten forlænger ejerens levetid ikke: hver tak forsøges opgradering kun én gang, og når ejeren er frigivet, er det en tomoperation; `is_alive` og `has_reclaim` returnerer begge `false`, hvorefter idle-loopen parkerer uendeligt. `new` kapsler ejeren; `is_alive` tjekker levestatus direkte.
 
 ### Blok-pulje
 
 Blokeringspuljen befinder sig som helhed under `std`-feature. `BlockingPool` opretter sin første arbejstråd først ved den første `spawn`; tråde, der har været inaktive længere end `idle_timeout`, afslutter sig selv.
 
-- `new`, `with_wake`: oprettelse henholdsvis uden eller med en loop-vækningskilde.
+- `new(cfg)` og `with_wake(cfg, wake)`: opretter poolen efter konfigurationen; sidstnævnte medfølger en loop-vågningskilde.
 - `spawn`: indsend en closure og returner `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observer tellet eller luk puljen.
 - `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: standard øvre grænse `DEFAULT_MAX_THREAD`, standard inaktiv `DEFAULT_IDLE_TIMEOUT`; `worker_init` er en hook, der udføres én gang pr. arbejstråd før den første opgave; standard er ingen handling, platformen kan bruge den til at sætte energieffektiv kernebinding eller baggrunds-QoS.
@@ -234,7 +236,7 @@ Blokeringspuljen befinder sig som helhed under `std`-feature. `BlockingPool` opr
 
 ### Tværkerne-vækning og fejl
 
-`WakeDrainQueue` er ejertrådens kupon-indboks; `set_remote_wake` installerer en loop-vækningskilde; `WakeReturn` er det producenthåndtag, der gives til en fjerntliggende tråd; `WakerRef` er en lånt våkker, der ikke øger tællingen.
+`WakeDrainQueue` er en billetterboks på ejertrådens side; `set_remote_wake` installerer loop-vågningskilden; `WakeReturn` er producenthåndtaget, der udleveres til fjerntråden.
 
 Hver kerne-konteksts indboks registreres i et skifte-registrat efter ejertråd og kontekstnummer; når en kupon vender tilbage til en opgave, hentes producenthåndtaget efter nummer. Indbakken registreres først ved lukning; for sent komne kuponer frigøres af afsenderen på stedet.
 

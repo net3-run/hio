@@ -14,6 +14,8 @@ open options များသည် driver တစ်ခုနှင့် ချ�
 
 path parameter များအားလုံးသည် သီးသန့် lifetime ကို ပိုင်ဆိုင်သည်။ short-lived local path များကို operation များထဲ တိုက်ရိုက်ပေးနိုင်ပြီး driver ၏ borrow ကို ချဲ့ထွင်စရာ မလိုတော့ပါ။
 
+`std` ကို default ချထားပြီး `Path`/`OsString` အတွက် အဆင်ပြေသော interface နှင့် `std::io::Error` နှင့် mutual conversion လုပ်ပေးသည်။ ပိတ်လိုက်ပါက `no_std + alloc` ဖြင့် build လုပ်ပြီး path တွေကို `PathArg` မှတဆင့် pass လုပ်သည်။ `ext` ကို activate လျှင် extended metadata၊ range lock၊ scatter-gather I/O နှင့် link operations တွေ ဖွင့်လှစ်ပြီး၊ `watch` က `FileWatch` ကို ဖွင့်လှစ်ပေးသည်။ နှစ်ခုလုံး `std` လိုအပ်သည်။
+
 ## စွမ်းဆောင်ရည် အကဲဖြတ်ခြင်း
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` chainable builder—read/write, create, exclusive create, truncate, append, direct write, no-cache နှင့် permission bits များကို ခြုံငုံသည်။
 - `src/file.rs`: `File` ၏ open, fixed-point transfer, fill read နှင့် drain write, sync, truncate, reserve, hint, metadata နှင့် close။
 - `src/op.rs`: full-file read/write နှင့် directory management free functions—driver နှင့် path ကို လက်ခံသည်။
+- `src/sched.rs` မှာ `IoSched`၊ `IoPermit`၊ `IoPermitFut` နှင့် `DEFAULT_MAX_INFLIGHT_COST` တို့ကို define လုပ်ပြီး I/O ခြားခြားအလိုက် in-flight byte count ကို restrict လုပ်သည်။
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` နှင့် `FileBufWriter`၊ မျှဝေထားသော interrupt retry နှင့် staging loop။
-- `src/watch.rs`: `FileWatch`၊ directory watch ကို filename တစ်ခုတည်းသို့ စွန့်စား။
+- `src/ext.rs` မှာ `ext` feature အောက်တွင် extended operations တွေ ပါဝင်ပြီး timestamp၊ inode၊ range lock နှင့် hard link၊ symlink တို့လည်း ပါဝင်သည်။
+- `src/watch.rs` မှာ `watch` feature အောက်တွင် `FileWatch` ကို ပေးထားပြီး directory watch ကို single file name အထိ narrow down လုပ်သည်။
 - `src/send_file.rs`: `send_file` နှင့် `send_file_fallback`။
 - `examples/fs_direct.rs`: unbuffered ဖြင့် odd-length fragment များရေးသားပြီး pooled reader ဖြင့် ပြန်ဖတ်စစ်ဆေးသည့် ပြီးပြည့်စုံသော demo။
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### fixed-point transfer နှင့် storage governance
 
-`File::read_at` နှင့် `write_at` သည် transfer တစ်ကြိမ်စီ ပြုလုပ်ပြီး၊ actual byte count နှင့် buffer ကို ပြန်ဆော့သည်။`read_exact_at` နှင့် `write_all_at` သည် internal loop တွင် တစ်ကြိမ်တိုင်း မကြုံမြှင့်သေးသော အပိုင်းတစ်ခုသာ buffer ၏ view အဖြစ် ပေးပြီး၊ ခရီးအطولတစ်လျှောက် byte များကို ပြန်ပိုးစားခြင်း မရှိ။
+`File::read_at` နှင့် `write_at` တစ်ခုစီက transfer တစ်ကြိမ်စီကို initiate လုပ်ပြီး actual byte count နှင့် buffer ကို return လုပ်သည်။ `read_exact_at` နှင့် `write_all_at` တွေက internal loop လုပ်ပြီး တစ်ကြိမ်စီ process မလုပ်ရသေးသော segment တစ်ခုကို same buffer ပေါ် မှာ view တစ်ခုအဖြစ် pass လုပ်ကာ byte မှတ်ပုံကို copy မလုပ်ဘူး။ `readv_at` နှင့် `writev_at` တွေက driver က `FsExtDriver` ကို implement လုပ်ထားရပြီး scatter-gather buffer တွေကို accept လုပ်ကာ `&self` ဖြင့် call လုပ်သည်။ `read_to_end(off, prealloc_max)` က specified offset မှ file end အထိ ဖတ်သည်။
 
 `sync_data`、`sync_barrier`、`sync_all` တို့သည် persistence အဆင့်သုံးဆင့်နှင့် သက်ဆိုင်ပြီး;`set_len` သည် truncate သို့မဟုတ် extend လုပ်ဆောင်ပြီး `allocate` သည် ဖိုင်အလျား မတိုးစေဘဲ နေရာကို ကြိုတင်သတ်မှတ်ပေးကာ `advise` သည် access pattern ကို အကြံပြုပြီး `stat` သည် metadata ကို ဖတ်ရှုကာ `close` သည် handle ကို စားသုံးပြီး လွှတ်ပေးခြင်းပြီးစီးမှုကို စောင့်ဆိုင်းသည်;destructor ကမူ `file_drop` မှတစ်ဆင့် synchronous အနေဖြင့် ပြန်လည်အပ်နှံသဖြင့် လမ်းကြောင်းနှစ်ခုစလုံးတွင် descriptor leak လုံးဝမဖြစ်စေပါ။
 
 `File::open` သည် read-only ဖြင့်ဖွင့်၊ `File::create` သည် write နှင့် truncate၊ `File::from_raw` သည် backend တွင် ဖွင့်ပြီးသော handle ကို လက်ခံသည်။
+
+### I/O Scheduling
+
+`IoSched` က `IoClass` နှင့် `IoOpKind` အလိုက် in-flight byte count ကို restrict လုပ်ပြီး budget ကို နောက်ကျသွားသော request တွေကို အရင် suspend လုပ်ကာ completed I/O တွေက quota ပြန်ပေးမှမှ release လုပ်သည်။
+
+- `new(max_inflight_cost)` နှင့် `with_default` ဖြင့် scheduler ကို create လုပ်ပြီး `DEFAULT_MAX_INFLIGHT_COST` က 4 MiB ဖြစ်သည်။
+- `acquire` က `IoPermitFut` ကို return လုပ်ပြီး `IoPermit` ကို wait လျှင် operation ကို initiate လုပ်နိုင်သည်။
+- `read_at`၊ `write_at`၊ `readv_at`၊ `writev_at` တွေက permit အတွင်း corresponding fixed-point transfer တွေကို execute လုပ်သည်။ `read_at`၊ `readv_at` တွေက `&File<D>` ကို accept လုပ်ပြီး၊ `writev_at` လည်း `&File<D>` ကို accept လုပ်ကာ `FsExtDriver` လိုအပ်ပြီး၊ `write_at` က `&mut File<D>` ကို accept လုပ်သည်။
+- `set_share`၊ `share`၊ `set_class_cfg` တွေက I/O ခြားခြားအလိုက် share နှင့် cost parameters တွေကို adjust လုပ်သည်။
+
+### Extended Operations
+
+`ext` ကို enable လုပ်လျှင် `hio_fs::ext` မှာ `birthtime_ns`၊ `ino`၊ `try_lock_range`၊ `unlock_range`၊ `read_link`၊ `symlink`၊ `hard_link`၊ `set_time` နှင့် `unsafe fn from_raw` တို့ကို provide လုပ်သည်။ Range lock နှင့် link operations တွေက `FsExtDriver` လိုအပ်သည်။
+
+`watch` ကို enable လုပ်လျှင် `FileWatch::open` က driver၊ path နှင့် `WatchFilter` ကို accept လုပ်ပြီး၊ `next` က directory events တွေကို caller က ပေးထားသော `Vec<DirEvent>` မှာ write လုပ်ကာ၊ `close` က watch ကို release လုပ်သည်။
 
 ### sector writing
 

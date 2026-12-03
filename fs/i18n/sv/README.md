@@ -14,6 +14,8 @@ Hela gränssnittet innehåller ingen OS-specifik konditional kompilering; samma 
 
 Alla sparparametrar har var för sig självständiga livscykler. Lokala spår med kort livslängd kan lämnas direkt till valfri operation utan att drivrutinens lån behöver förlängas.
 
+Std är aktiverat som standard och tillhandahåller smidiga gränssnitt för `Path`/`OsString` samt ömsesidig konvertering med `std::io::Error`; när det är inaktiverat byggs med `no_std + alloc` och sökvägar tillförs via `PathArg`. `ext` aktiverar utökad metadata, intervallåser, scatter/gather I/O och länkoprationer, `watch` aktiverar `FileWatch`, båda kräver `std`.
+
 ## Prestandautvärdering
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` kedjbyggare som täcker läs- och skrivning, skapande, exklusivt skapande, trunkering, tillägg, direktskrivning, cachebypass och behörighetsbitar.
 - `src/file.rs`: `File` – öppning, positionsspecifika överföringar, fyllningsläsning och tömskrivning, synkronisering, trunkering, reservering, tips, metadata och stängning.
 - `src/op.rs`: Frioperationer för hel-fils läsning/skrivning och kataloghantering, tar emot drivrutin och spår.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` och `DEFAULT_MAX_INFLIGHT_COST`, begränsar antalet byte i flyt per I/O-kategori.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` och `FileBufWriter`, delad återförsöks- och bufferingsloop.
-- `src/watch.rs`: `FileWatch`, som begränsar katalogbevakningen till ett enskilt filnamn.
+- `src/ext.rs`: Utökade operationer under egenskapen `ext`, inklusive tidsstämplar, inode, intervallåser samt hårda och symboliska länkar.
+- `src/watch.rs`: `FileWatch` under egenskapen `watch`, begränsar katalogbevakning till ett enskilt filnamn.
 - `src/send_file.rs`: `send_file` och `send_file_fallback`.
 - `examples/fs_direct.rs`: En komplett demonstration av obuffrad skrivning av skräpbitar med udda längd, följt av att en buffertankläsare läser tillbaka och verifierar.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Positionsspecifika överföringar och lagringsstyrning
 
-`File::read_at` och `write_at` initierar var en överföring och returnerar det faktiska antalet byte och bufferten. `read_exact_at` och `write_all_at` loopar internt; varje iteration lämnar bara den oanvända delen till en vy av samma buffert, utan att kopiera byte någon gång.
+`File::read_at` och `write_at` utför var sin överföring och returnerar antalet faktiska byte samt bufferten. `read_exact_at` och `write_all_at` loopar internt och lämnar varje varv bara en ännu obehandlad sektion till en vy över samma buffert, utan att byte kopieras under hela processen. `readv_at` och `writev_at` kräver att drivrutinen implementerar `FsExtDriver`, accepterar scatter/gather-buffertar och anropas med `&self`; `read_to_end(off, prealloc_max)` läser från angiven offset till filens slut.
 
 `sync_data`, `sync_barrier` och `sync_all` motsvarar tre persistensnivåer; `set_len` skär av eller utökar, `allocate` reserverar utrymme utan att förlänga filen, `advise` anger åtkomstmönster, `stat` läser metadata, `close` konsumerar handtaget och väntar på frigivning; destruktorn lämnar tillbaka det synkront via `file_drop`, ingen av spåra läcker en beskrivare.
 
 `File::open` öppnar skrivskyddat, `File::create` skriver och trunkerar, `File::from_raw` tar över ett handtag som bakänden redan har öppnat.
+
+### I/O-schemaläggning
+
+`IoSched` begränsar antalet byte i flyt enligt `IoClass` och `IoOpKind`; förfrågningar som överstiger budgeten pausas först och släpps igen när slutförda I/O-operationer återger sina kvoteringar.
+
+- `new(max_inflight_cost)` och `with_default` skapar schemaläggaren; `DEFAULT_MAX_INFLIGHT_COST` är 4 MiB.
+- `acquire` returnerar `IoPermitFut`; när `IoPermit` är tillgängligt kan operationen utföras.
+- `read_at`, `write_at`, `readv_at` och `writev_at` utför respektive positionella överföringar inom tillåten ram; `read_at` och `readv_at` tar emot `&File<D>`, `writev_at` tar likaså emot `&File<D>` och kräver `FsExtDriver`, `write_at` tar emot `&mut File<D>`.
+- `set_share`, `share` och `set_class_cfg` justerar andel och kostnadsparametrar för respektive I/O-kategori.
+
+### Utökade operationer
+
+När `ext` är aktiverat tillhandahåller `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` och `unsafe fn from_raw`. Intervallåser och länkoprationer kräver `FsExtDriver`.
+
+När `watch` är aktiverat tar `FileWatch::open` emot drivrutin, sökväg och `WatchFilter`; `next` skriver kataloghändelser till det `Vec<DirEvent>` som anroparen tillhandahåller; `close` frigör bevakningen.
 
 ### Sektorsskrivning
 

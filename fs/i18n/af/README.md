@@ -14,6 +14,8 @@ Oopmaakopsies word aan 'n drywer gekoppel en gee direk 'n `File` terug. `File` i
 
 Elke pad-parameter het 'n onafhanklike lewensduur. Kort-lewende plaaslike paaie kan direk aan enige operasie oorhandig word, sonder om die drywer se onlening te verleng.
 
+`std` word wordelik ingeskakel en bied `Path`/`OsString`-gerieflike interfasie en wekselinge omtersette met `std::io::Error`; as dit afgeskakel word, word dit met `no_std + alloc` gebou en paaie word via `PathArg` oorgegee. `ext` skakel uitgebreide metadata, reikslotte, verspreide-vergaderde I/O en skakeloperasies aan; `watch` skakel `FileWatch` aan. Beide vereis `std`.
+
 ## Prestasie-evaluering
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: die `OpenOpt` ketting-bouwer, deklaas lees/skryf, skep, eksklussie-skep, knip, byvoeg, direkte skryf, kasvry en regtebitte.
 - `src/file.rs`: `File` se oopmaak, vaste-oordragte, vul-lees en uitleg-skryf, vastslegging, knip, reservering, opdragte, metadata en sluit.
 - `src/op.rs`: vrye funksies vir hele lêer-lees/skryf en gidsbestuur, ontvang drywer en pad.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` en `DEFAULT_MAX_INFLIGHT_COST`, beperk in-vlug-teenslagte volgens I/O-kategorie.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` en `FileBufWriter`, met 'n gedeelde onderbrekingsherpoging- en stasie-lus.
-- `src/watch.rs`: `FileWatch`, wat gidsbewaking vernou tot 'n enkele lêernaam.
+- `src/ext.rs`: Uitgebreide operasies onder die `ext`-kenmerk, insluitend tydstempels, inodes, reikslotte en harde skakels, simboliese skakels.
+- `src/watch.rs`: `FileWatch` onder die `watch`-kenmerk; beperk die gidsbewaking tot 'n enkele lêernaam.
 - `src/send_file.rs`: `send_file` en `send_file_fallback`.
 - `examples/fs_direct.rs`: 'n volledige demo van nie-gebufferde skryf van onewe fragmente, teruggelees en geverifieer deur 'n gevulde leeser.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Vaste-oordragte en stoorbestuur
 
-`File::read_at` en `write_at` begin elk een oordrag en gee die werklike getal bytes en die buffering terug. `read_exact_at` en `write_all_at` herhaal binne-in en gee slegs die onbehandelde deel aan 'n aansig van dieselfde buffering, sonder om ooit bytes te kopieer.
+`File::read_at` en `write_at` begin elk een vastpunt-oordrag en gee die werklike teenslagtetal en buffer terug. `read_exact_at` en `write_all_at` loop binne-in en gee elke keer slegs 'n onafgehandelde segment aan dieselfde buffer-uitsig; teenslagte word nie gedurende die hele proses gekopieer nie. `readv_at` en `writev_at` vereis dat die driver `FsExtDriver` implementeer, aanvaar verspreide-vergaderde buffers en word met `&self` aangeroep; `read_to_end(off, prealloc_max)` lees van die gespesifieerde verskuiwing tot aan die lêeieinde.
 
 `sync_data`, `sync_barrier` en `sync_all` stem ooreen met drie vlakke van permanenting; `set_len` kort af of brei uit, `allocate` reserveer spasie sonder om die lêer te verleng, `advise` gee 'n wenk oor die toegangsmodus, `stat` lees metadata, `close` verbruik die handvat en wag vir vrygawe; dekonstruksie stel dit sinchroon terug via `file_drop`, geen van die twee spore lek 'n deskriptor nie.
 
 `File::open` maak slegs-lees oop, `File::create` skryf en knip, en `File::from_raw` neem die agterste se reeds oopgemaakte handel oor.
+
+### I/O-beskikking
+
+`IoSched` beperk in-vlug-teenslagte volgens `IoClass` en `IoOpKind`; versoeke wat die begroting oorskry, word eers opgeskort en vrygestel nadat die voltooide I/O die kwotasie teruggegee het.
+
+- `new(max_inflight_cost)` en `with_default` skep die beskikker; `DEFAULT_MAX_INFLIGHT_COST` is 4 MiB.
+- `acquire` gee `IoPermitFut` terug; nadat op `IoPermit` gewag is, kan 'n operasie begin word.
+- `read_at`, `write_at`, `readv_at` en `writev_at` voer die ooreenstemmende vastpunt-oordragte binne die toestemming uit; `read_at` en `readv_at` aanvaar `&File<D>`, `writev_at` aanvaar dieselfde `&File<D>` en vereis `FsExtDriver`, terwyl `write_at` `&mut File<D>` aanvaar.
+- `set_share`, `share` en `set_class_cfg` pas die aandeel- en kosteparameters van elke I/O-kategorie aan.
+
+### Uitgebreide operasies
+
+Met `ext` ingeskakel, bied `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` en `unsafe fn from_raw` aan. Reikslotte en skakeloperasies vereis `FsExtDriver`.
+
+Met `watch` ingeskakel, aanvaar `FileWatch::open` die driver, paadjie en `WatchFilter`; `next` skryf gidsgebeieneties in die `Vec<DirEvent>` wat die aanroeper verskaf, en `close` vrylaat die bewaking.
 
 ### Sektor-skryf
 

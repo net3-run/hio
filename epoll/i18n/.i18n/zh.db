@@ -18547,3 +18547,235 @@ FeQTTankh9Yd7cvSlsUZig `EpollDriver` izvede `SignalDriver`, `Cap::signal` je `PO
 Sk42DxdWczQWMbO7QU6cIg Stanje poslušanja se predpomni v gonilu, `signal_open` postavi na res, `signal_close` in zaprtje zanke osvežita glede na dejansko stanje; runde brez poslušanja ne posojajo stanja signalov.
 SI1mL15cksUSPpyCkfvbxg # Pre-platformna gradnja
 yVmC_suK1ODTiGxCVREerg Na ciljih brez Linuxa je osnovno telo crate-a prazno, tipi za gonila, omrežje, datoteke in signale ne obstajajo. Zgornja delovna plošča zato lahko na okoljih, kot sta macOS in Windows, dokonča pre-platformno prevajanje in preverjanje.
+@README.md/ckb/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA بەشی دواوەی جۆری ئامادەیی Linux بۆ ڕووکارۆی `hio`. بە یەک `epoll` دێسکرێپتۆر خولی ڕووداوەکانی تاکە-کۆری دەخاتە خول، و بڵاوەکردنەوەی نێوان-هەرەکان، توپۆلۆژی و کاتژمێر، بەڕێوەبردنی ئامادەیی سۆکێت، TCP، UDP، سۆکێتەکانی دۆمەینی Unix، کارکردنی فایڵ، گوێگرتنی سیگناڵ و ناردنی `sendfile` دادەخاتە بەردەست.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) بە شێوەی ڕاستەوخۆ دەیەوێت ئەم کڕێتە بەکاربهێنرێت، یان لە هەڵبژاردەی خۆکاریدا کاتێک کەرەنکە `io_uring` پشتگیری ناکات (وەک کەمتر لە 5.1) یان مۆڵەتی کۆنتینەر سنووردار بێت، بگەڕێتەوە بۆ ئەم کڕێتە. هەردووکیان هەمان جۆرە فەرمییەکان و ڕەفتاری ڕێکخراوی [hio_trait](https://docs.rs/hio_trait) بەشدا دەکەن، پرۆتۆکۆڵەکانی سەرەوە پێویستیان بە ناسینەوەی بەشی دواوەی ڕاستەقینە نییە.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` ناتوانێت فایڵە ڕێکەکان بەرەو پێش ببات، دواوکارییەکانی پەیوەست بە دیسک دەخرێنە هەرەی ئاسۆدی دیسکی هاوبەش کە بە پێی پێویستی دەست پێدەکات، ڕووداوی تەواوبوون بە بڵاوەکردنەوە دەگەڕێتەوە بۆ خولی ڕووداوەکان.
+_80e2-l1a72VuFQgP6SQvA # تایبەتمەندییە سەرەکییەکان
+GEnwLI3q_007r7Qvaz-lxQ خولی ڕووداوەکانی یەک-دێسکرێپتۆر: `epoll_create1` خول دروست دەکات، `epoll_pwait2` بە کاتی-ڕاوەی نەانۆ-چرکە ئامادەیی کۆدەکاتەوە (کەرەنکەی کۆن دەگەڕێتەوە بۆ `epoll_wait` بە میلی-چرکەی سەرهەڵداو)، لە یەک خولدا زۆرترین 128 ڕووداو، دوای تەواوبوونی بەتاڵی 32 شوێن دەمێنێتەوە.
+Lubv_E1pU1h1QXZTJxi0lQ هاوڵا-تڕیگەر: کاتێک سۆکێت دەگیرێتەوە، یەک جار `EPOLLIN | EPOLLET | EPOLLRDHUP` دڵنیایی خوێندن تۆمار دەکات، هاوڵای ڕووی خوێندن تەنها گۆڕانی ڕاستەقینەی ئاگاه دەکاتەوە؛ `HIO_EPOLL_ET=0` دەتوانێت لە کاتی دروستکردنی خولدا بگەڕێتەوە بۆ هاو-تڕیگەر. `EPOLLOUT` هاو-تڕیگەر دەمێنێتەوە و تەنها کاتێک نووسەر وەستاوێت چالاک دەکرێت، بۆ ئەوەی دۆخی نووسین-کراو کە نەکەم-هاوسە دەبێت خول نەخوڕێت. بۆ هەر سۆکێتێک دۆخی دڵنیایییەکانی تۆماریکراو لە کەرەنکە تۆمار دەکرێت، تەنها کاتێک دۆخ گۆڕدرا `EPOLL_CTL_MOD` نێردراو دەکرێت؛ شکستی گۆڕانکاری بۆشکراوەی ئامادەیی دەسڕێتەوە و هەڵە دەبەخشێتە دواوکاریی داهاتوو، هەرگیز وەک ئامادەیی نەمانێت.
+xB5e-vFfOrhhUVIBHu7eiw دەرگای بۆشکراوەی ئامادەیی ڕووی خوێندن: کاتێک خوێندنێک لە تەوانای بۆشکراو کەمتر بێت، پێیوانی دەکات سۆکێت بەتاڵ بووە، یەکسەر `RD_READY` / `RD_ASSUMED` دەسڕێتەوە، داهاتوو وەرگرتن لە `epoll_pwait2` وەستاوێت؛ کاتێک پەنجەرەی تەواو پڕکراو بێت بۆشکراوەی مامەڵە دەمێنێتەوە، کەرەنکەی هاوڵا-تڕیگەر دووبارە نەدەزانییەوە بۆ هەمان دۆخی خوێندن-کراو، بۆشکراوەی مامەڵە دەمێنێتەوە بۆ ئەوەی داهاتوو وەرگرتن ڕاستەوخۆ بچێتە ناو کەرەنکە و هەرگیز وەستێت. ئەنجامی سفر-بایت (نیوە-داخراوی لایەنی ڕووبەڕوو) هەروەها بۆشکراوەی مامەڵە دەمێنێتەوە، خوێندنەکانی دواتر هەروا ڕاستەوخۆ 0 دەگەڕێنەوە. بڵاوکراوەی مۆدوڵ ئەو ڕاستگۆییە نووسییووە: "بەتاڵکردنەوە تا `EAGAIN` یان پاراستنی پەنجەرەی پڕ".
+AYzswbeO_mgbMigvE-tHFQ بۆشکراوەی ئامادەیی و بڕوانامەی نەوە: دەستە-ڕێوەکەری [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock` ی ئەنجنی هاوبەشی پاک دەکاتەوە، ڕاستەوخۆ `Rc<SockReady>` دەگرێتەوە، ڕێڕەوەیەکی گەرم بۆشکراوەی مامەڵە دەخوێنێتەوە، ڕێکخراو ناگرمێتەوە و خشتە نەدوێتەوە؛ `SockReadyTable` بۆ هەر شوێنێک نەوەی `ReadyKey` دەدۆزێتەوە، ڕووداوە دوا-کەوتووەکانی کەرەنکە بۆ شوێنەکانی ڕاکەسراو یان دووبارەکارپێکراو نەگەن.
+HSbceC-fdmA07RIUdEF0eg جیابوونەوەی نیوە-داخراو و هەڵە درەنکاو: `EPOLLRDHUP` وەک `RD_EOF` تۆمار دەکرێت، تەنها پێیوانی دەکات لایەنی ڕووبەڕوو ڕووی نووسین داخستووە، چاوەڕوانیی نووسین ناچالاک دەکات؛ کاتێک `WouldBlock` ڕوودەدات بۆشکراوەی مامەڵە و `RD_ERR` ە درەنکاو دەسڕدرێنەوە، هەڵەی هەبوو لە ڕووداوی داهاتووی `EPOLLERR` ڕاپۆرت دەکرێت.
+Q-dT8Q2Dz_v7I7XzNt4ryw ناردن بەبێ سیگناڵ: ڕێڕەوەی `send` هەمیشە `MSG_NOSIGNAL` هەیە، ڕێکخستنی لایەنی ڕووبەڕوو وەک هەڵە دەگەڕێتەوە، `SIGPIPE` دروست ناکات.
+DjN3YLFuly2SuIxSEJ6sDQ دوایین-گەڕانی سۆکێت: کاتێک `DriverCfg.net_busy_poll_us` سفر نەبێت، سۆکێتەکانی گیراوە (لەگەڵ `sock_from_std_tcp` / `sock_from_std_udp`) یەک جار `SO_BUSY_POLL` دادەمەزرێنێت، و بەپێی کۆری ئێستایی هەرەی ناوەر `SO_INCOMING_CPU` دادەمەزرێنێت، بۆ ئەوەی ستاکی تۆڕ کاتی-چاوەڕوانی پیکێ-نرمی وەرگرتنی ئەم سۆکێتە لە هەمان کۆر بمێنێتەوە. کاتێک کەرەنکە یەکێک لە هەڵبژاردەکان پشتگیری ناکات یان ئامادە ناکات، تەنها ڕێڕەوەی کاتی-چاوەڕوانی بنەڕەت دەمێنێتەوە، گرێدان هەر سەرکەوتوو دەبێت.
+JlXLCxJ2TuiyiDyarsvZyA بڵاوەکردنەوەی نێوان-هەرەکان: `EpollWake` لە `eventfd` و `AwakeFlag` ی هاوبەش پێکدێت. لە کاتی خولەی ئامانجدا تەنها ئاگەڵ دایمەرزێنرێت، تەنها کاتێک ئامانج دەچێتە خەو کاتی-ژمارە دەنووسرێت؛ بڵاوەکردنەوە دوای داخستنی خول کارەکی-بۆتاڵە.
+yMxDE7uIVE745wDgUrqw4Q خولی پاک بەبێ ڕامان: دۆخی بونیادنانی سیگناڵ لەسەر `EpollDriver` بۆشکراوە دەکرێت، کاتێک گوێگرتن نییە هەموو خول سیگناڵ-دۆخ-ڕامان دەپەڕێنێتەوە؛ چوار ژمارگەی دوا-ڕاکەسراوی هەرەی ڕاستەوخۆ یەکەم سفری پێو دەکات، خولی بەتاڵ ڕامانی لاواز-داخستین ناکات و ژمارگە ڕامان ناکات.
+bM2gC-QAd2V6MVZQr2Qsvw دووبارەکارپێکردنی خشتەی شوێن-نەوەیی: شوێنەکانی گوێگرتنی پەڕە / پرۆسە / دێسکرێپتۆری بنەڕەتی و گوێگرتنی گونجاو لەلایەن `GenSlab` ی [hio_slab](https://docs.rs/hio_slab) بەڕێوەدەبرێت، بەپێی ئیندیکس و نەوە O(1) دیار دەکرێن، ڕووداوە دوا-کەوتووەکانی کەرەنکە بۆ شوێنەکانی ڕاکەسراو یان دووبارەکارپێکراو نەگەن.
+tiNXjkd3oxC6ymsneIQRkw دووبارەکارپێکردنی بنجی هاوبەش: [hio_posix](https://docs.rs/hio_posix) ژمارەی هەرەی فایڵ و یارمەتیدەری سۆکێت دەخاتە بەردەست، [hio_linux_sys](https://docs.rs/hio_linux_sys) توپۆلۆژی، کاتژمێر، ئەنجینی سیگناڵ، وێڕای پەڕەی گەرد، ڕێکخستنی پرۆسە، بیرەوەری هاوبەش، گوێگرتنی فایڵ و دوایین-گەڕانی دێسکرێپتۆری بنەڕەتی دەخاتە بەردەست، هەردوو بەشی دواوەی Linux هەمان جیاوازی بەشدا دەکەن.
+UZJQtJpSjXoSOOg6j44cMQ بێ-ڕیکۆپی ناو کەرەنکە: کاتێک `fs` و `tcp` هەردووکیان چالاک بکرێن `SendFileDriver` جیاوازی دەکات، بە `libc::sendfile` ناوچەی فایڵ دەبەخشێتە سۆکێتی ڕەو، یەک جار زۆرترین 1 MiB، کاتێک بۆشکراوی ناردن پڕ بێت لە ئامادەیی نووسین-کراو وەستاوێت و بەردەوامی دەبەخشێت.
+1mpDe6iNMs_ZRwJpiCWl2w پشڕینی هاو-کاتی: `Drop` ی `EpollSock` لە هەرەی داواکەر بە بێ-مەترسی-هەڵوەشاندنەوە دڵنیایی دەسڕێتەوە، شوێن دەگەڕێنێتەوە، دێسکرێپتۆر دادەخێت و کارە گڕیوەکان دەبڵێتەوە؛ `EpollFile` بە `Rc<OwnedFd>` دێسکرێپتۆر بەشدا دەکات، کارەکانی هەو هەر کۆپی خۆی دەگرنەوە، دوا خاوەن دادەخات. سەرەوە بە بڕیارێکی بنەڕەتی `sock_drop` / `file_drop` دەستە-ڕێوەکەری ڕاستەوخۆ دەدات، ڕاکەسین کار نەناردات.
+G1awsGxrUI7QiegCGd5Hkg خشتە تایبەتە ڕەقەکان: `net`، `tcp`، `udp`، `uds`، `fs`، `ktls`، `signal`، `shm`، `proc`، `tty`، `watch` هەرێکی بە گەیت بە جیاوازە، بەپێی پێویست ئامێرە بنەڕەتییە تەنها بەرژەوەندەکان دێنە؛ ئامانجە نە-لینۆکسیەکان هەروا کۆمپایل دەکرێن.
+CKU7q6XlSFSJfryah5zwWg # دەرگای تایبەتمەندی
+f4OMfA0t3Tej5IC7fczxFA | ناوی تایبەتمەندی | چالاککردنی پەیوەست | توانای نوێ                                                                                                  |
+8_XKd22g7q6lkSJi8UonHA | تایبەتمەندیی بنەڕەتی بەتاڵ | نییە       | `EpollPlatform`، `EpollDriver`، `EpollWake`                                                   |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`، `hio_reactor/net`، `hio_buf` | `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، دۆخی ئامادەیی سۆکێت و `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`، `hio_posix/tcp`، `hio_reactor/tcp` | ڕەسای `TcpDriver`، ناردن و وەرگرتنی ڤێکتۆری، وەرگرتنی پاکێتی بەڕێوەچووە بە قەبارەی بڕگەدار                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`، `hio_posix/udp`، `hio_reactor/udp` | ڕەسای `UdpDriver`، ناردن و وەرگرتنی ٦٤ پاکێت بە دەگمە، ناردن و وەرگرتنی ECN و ناردنی بە بەش                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`، `hio_posix/uds`، `hio_reactor/uds` | ڕەسای `UdsDriver`، سۆکێتە ڕێگای و ناونیشانی ئابسترەکت                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`، `hio_linux_sys/fs`، `hio_fsblock` | `EpollFile`، `FsDriver`، `FsExtDriver`، ئەنجینە هاوبەشی [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs)                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | کاتێک `tcp` هەماهەنگە، `EpollSock` ڕەسای `AsKtlsFd`: `ktls_supported` ئەنجامی لێوڕەنگی ڕاپۆرت دەکات، `install_ktls` بە `install_ktls_stream` نەخشە بنەخشەکانی ناردن و وەرگرتن دامەزرێنێت |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`، `hio_linux_sys/signal` | `SignalDriver`، دەستەکانی سیگناڵ `LinuxSignal`ی hio_linux_sysن                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` و `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`، `proc_spawn` و `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` و `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`، گەڕان بۆ دایرێکتۆر، چاوەڕوانی کۆتایی هەڵچوون، چاوەڕوانی تەنها ئامێرە بنەڕەتییەکان و گەڕان بۆ تابلۆی داڕێژین `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ کاتێک `fs` و `tcp` هەردووکیان چالاک بکرێن، `EpollDriver` زیاتر `SendFileDriver` جیاوازی دەکات.
+FUjSdWX5QRplGnSFU0CTbw # ڕووکاری فایڵ
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: ڕێکخستنی مۆدوڵ، دەرگای تایبەتمەندی و بڵاوکردنەوەی فەرمیی ڕەشی کڕێت.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`، `EpollDriver`، لۆپی ڕووداوەکانی `epoll`، دۆخی ئامادەیی هاوبەش `ReactorInner`، ڕێککەوتنی تەنها و ڕیزدەوری دواکەوتووەی `hio_slab::DeferQueue` (گۆڕانی سەلامی نووسین، ئازادی سۆکێت/کۆنترۆڵی).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `EpollWake` کە لە `eventfd` و `AwakeFlag` پێکدێت.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`، `EpollSock`، `EpollBufPool`، `EpollManagedBuf`، جیاوازی `ReactorHost`، فۆڕواردکردنی `NetDriver` / `NetStdDriver` بۆ ئەنجینی هاوبەش، و دەرگای بۆشکراوەی ئامادەیی ڕووی خوێندن (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: فۆڕواردکردنی `TcpDriver` و ناردنی ڕەوت-بە-پارچەی `MSG_NOSIGNAL` ی `StreamVecHost`.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: فۆڕواردکردنی `UdpDriver` و گەڕانەوەی پیکێت-بە-پیکێتی `UdpBatchHost`.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: فۆڕواردکردنی `UdsDriver`؛ ڕێڕەوە و ناو-چوارەکی ئابسترەکت لەلایەن ئەنجینی هاوبەش کۆد دەکرێن.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: دەستە-ڕێوەکەری `EpollFile` ی بۆ-بینین، گرێدانی `FsBlockHost` و فۆڕواردکردنی `FsDriver`؛ کارکردنە ڕەوانەکان بە `hio_fsblock::op` دەدرێن.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`، خوێندن-نووسینی ڕەوت-بە-پارچە، قفلی ناوچە، بەستنەوە و خاڵی-کات.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: وێڕای پەڕەی گەردی hio_linux_sys و پرسیاری زانیاری ڤۆڵم دەبەخشێتە ژمارەی دیسک بۆ جێبەجێکردن.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`، پەیوەندی بۆ تۆماری سیگناڵی ئاست-پرۆسەی hio_linux_sys.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` و خشتەی شوێن-تۆکنی بنەما `GenSlab`؛ گوێگرتنی پەڕە، چاوەڕوانی ئاڵای پرۆسە و چاوەڕوانی دێسکرێپتۆری بنەڕەتی.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: گوێگرتنی خشتەی گونجاو `EpollMountWatch` و خشتەی شوێن-چاوەڕوانی بنەما `GenSlab`.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`، گرێدانی جیاوازی ڕێکخستنی پرۆسەی hio_linux_sys.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` و `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`، گواستنەوەی ناوچەی فایڵ بە `libc::sendfile`.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: ڕێکخستنی سۆکێت و دەرکردنی دەستە-ڕێوەکەری بنەڕەتی `NetExtDriver`.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: گواستنەوەی چەند-دێسکرێپتۆر، `MAX_PASS_FD` و یارمەتیدەری ناردن-وەرگرتن لە ئەنجینی هاوبەشەوە دێن.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: دۆخی بنەڕەتی تەرمیناڵ و خوێندن-نووسینی قەبارە.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`، `mount.rs`، `watch.rs` و `epoll.rs` تەنیاکردنی دۆخی گەیتکرتنی ئامادەیی، تابلۆی شێوە و ڕیزدەوری دواکەوتووەکە دەکەن؛ تاقیکردنەوە هاوکارەکان لە ڕیشەی `tests/`دان.
+HnbXy4pJK4cMh_2cjnMPOg توپۆلۆژی و کاتژمێر لەلایەن hio_linux_sys دەدرێن، ئەم کڕێتە دووبارە نەدەخەرێتەوە.
+BXoO_HU2cZBOVow1rNM8zA # بەکارهێنان و ڕووکار
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // هەرەی تر دەتوانێت EpollWake کۆپی بکات و wake پێی بدات.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # ڕێکخراوی بنەڕەتی و بڵاوەکردنەوەی نێوان-هەرەکان
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` جیاوازی `Platform` دەکات: `probe_topo` `LinuxTopo` ی hio_linux_sys دەگەڕێنێتەوە، `new_driver` `Rc<EpollDriver>` ی گرێدراو بۆ هەرەی ئێستا و `EpollWake` ی کۆپی-کراو-نێوان-هەرەکان دروست دەکات. `EpollDriver::new` تایبەتە، دروستکردن هەمیشە لەو کەنارەوە تێدەپەڕێت.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` جیاوازی `IoDriver` دەکات: `flush_submit` (لە مۆدێلی ئامادەیی ژمارگەی داواکاری نییە، ژمارەی سیگناڵە دابەشکراوەکانی ئەم خولە دەگەڕێنێتەوە)، `submit_wait`، `reclaim_idle`، `has_dirty_reclaim`، `raw_poll_handle` (دێسکرێپتۆری `epoll` دەگەڕێنێتەوە) و `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` `DriverCfg` ی کاتی دروستکردن دەگەڕێنێتەوە؛ `register_aux_drain` هەڵگرتنی بەتاڵکردنەوەی یارمەتیدەری ڕامانی لاواز تۆمار دەکات؛ دوای چالاککردنی `fs`، `fs_pool_started` و `fs_pool` لەجیادایەوە ڕاپۆرتکردن و دەستپێکردنی ژمارەی دیسکی ئەم خولە دەکەن.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` جیاوازی `RemoteWake` دەکات، `wake` لە هەر هەرەیەکدا پێشکەوتوو دەکرێت. دەستە-ڕێوەکەر لەلایەن `new_driver` دروست دەکرێت، کۆپی هاوبەش هەمان `eventfd` بەشدا دەکەن؛ دوای داخستنی خول پێشکەوتن کارەکی-بۆتاڵ دەبێت.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` ژمارەی نەخشەی ڕێکخراوی ئەم خولە دەگەڕێنێتەوە. `submit_wait` پێش خەو و دوای گەڕانەوە یەک جار هەرەسەرچاوە تۆمارکراوەکان بەتاڵ دەکاتەوە، نەخشەی ڕەوتکراو لەلایەن هەرەی سەرەکی پێویستیان بە چاوەڕوانی کاتژمێر نییە.
+IC3DofMmrPCOxX8QyuNCUg # توپۆلۆژی و کاتژمێر
+7VAyD7IxO__Z54lZKPQ7uQ `LinuxTopo` ی hio_linux_sys جیاوازی `Topology` دەکات، CPU ە لۆجیکییەکانی مۆڵەت-دراو دەخوێنێتەوە و `pin_current`، `pin_verify` دەخاتە بەردەست بۆ گرێدان-بۆ-کۆر.
+YDhyJRrVRfjkL327Dqgc2Q `LinuxClock` ی hio_linux_sys جیاوازی `Clock` دەکات، `now_ns` کاتژمێری تۆکی-یەکلاو دەخوێنێتەوە؛ `mono_now_ns` خاڵی-کاتی نەانۆ-چرکەی هەمان کاتژمێر دەگەڕێنێتەوە.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` ئاگاداری دەکاتەوە کە ڕەوتی ئێستا بۆ پلاتفۆرمی Linux-ە یان نا.
+Tw5oT5p5xxTgu06kLk9JUA # سۆکێت و بۆشکراو
+JkdR1qMzPo2XEWRFBUl_eg پێویستە تایبەتمەندیی `net` چالاک بکرێت.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` دێسکرێپتۆری نە-گرێدراو بۆ خولێک پاک دەکاتەوە، جیاوازی `AsRawFd` و `AsFd` دەکات، دەتوانرێت بە `domain` و `sock_type` خێڵەکانی پرۆتۆکۆل و جۆر ببینرێن، و بە بڕ گواسترێتەوە بۆ کۆری ئامانج.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` سۆکێتێکە کە خول سەرهەڵستووی گرێی بووە، `raw_fd`، `domain`، `sock_type` و `AsRawFd` دەخاتە بەردەست. ئەم جۆرە ناتوانێت نێوان-هەرەکان بەردەست بێت؛ دوای داخستن `raw_fd` `-1` دەگەڕێنێتەوە.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` و `EpollManagedBuf` بەڕێکەوت ناوی تایبەتی `ManagedBufPool` و `ManagedBuf` لە [hio_buf](https://docs.rs/hio_buf) ن، و لەگەڵ بەشی دواوەی تر هەمان جیاوازی بەشدا دەکەن.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` جیاوازی `NetDriver` دەکات: `sock_open`، `sock_adopt`، `buf_pool_new`، `sock_close` و بڕیارێکی بنەڕەتی `sock_drop`؛ هەروەها جیاوازی `NetStdDriver` دەکات، `sock_from_std_tcp` و `sock_from_std_udp` دەخاتە بەردەست.
+Hhf6QOIxJdjYvky8KW3HXQ دێسکرێپتۆری نوێ هەمیشە وەک بێ-ڕاستەوخۆ و `FD_CLOEXEC` دادەمەزرێنرێت، و بەپێی `SockCfg` هەڵبژاردەکانی دووبارەکارپێکردنی ناونیشان، بۆشک
+E6fT6pJZivnVPNEdwY9JKw # TCP و ناردنی فایڵ
+WpHWJfGeufoeDfbUejnnNQ پێویستە تایبەتمەندیی `tcp` چالاک بکرێت.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` جیاوازی `TcpDriver` دەکات: `tcp_bind`، `tcp_listen`، `tcp_local_addr`، `tcp_peer_addr`، `tcp_set_nodelay`، `tcp_accept_unbound`، `tcp_connect`، `tcp_connect_with`، `tcp_recv`، `tcp_recv_managed`، `tcp_recv_vec`، `tcp_send`، `tcp_send_zc`، `tcp_send_vec` و `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` سەرەتا گرێدانی ئاسایی تەواو دەکات پاشان پەکی یەکەم دەنێرێت؛ گرێدانی نە-هاوکات بە ئامادەیی نووسین-کراو نیشانە دەبێت، و بە `SO_ERROR` جیاوازی نێوان سەرکەوتوویی و ڕەتیابوونەوە دەخاتەڕوو.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` تەنها ئامادەیی خوێندنی ناردراو لەلایەن کەرەنکە قبوڵ دەکات، بەپێی پلەی قەبارەی گۆڕاوی 3 بیتی هەر سۆکێتێک (K1/K2/K4/K16/K64، دەستپێک K4) بەشی ژمارگە ڕامان دەکات: کاتێک قەبارەی بەش بە تەواو پڕ بخرێتەوە یەک پلە بەرز دەبێتەوە، دوای خوێندنە کورتە بەردەوامەکان یەک پلە دابەزێت، `EAGAIN` پلەی ئێستا دەپارێزێت. ڕێڕەوەی گەرم ئێستا `FIONREAD` ناچێت، و `MSG_PEEK` بۆ ڕەوتکردنی هاوڵای درەنکاو پێویست نییە؛ `FIONREAD` تەنها وەک ڕووکاری پرسیاری توانای فەرمیی `NetExtDriver::sock_fionread` دەمێنرێتەوە.
+mPqLb_kTE-zILjLc_ucg9w وەرگرتنی ڤێکتۆری بە `readv`، ناردنی ڤێکتۆری بە `sendmsg` لەگەڵ `MSG_NOSIGNAL`، 16 `iovec` ی یەکەم لە ستيكدا دەنرێن، زۆرتر لەوە دەبرێننە ڕامان و بە `UIO_MAXIOV` سنووردارن. `tcp_send_zc` لە `epoll` ڕێڕەوەی بێ-ڕیکۆپ نییە، وەک `tcp_send` یەکسانە.
+Z8fZtwM4jYdFtQngoqyhig کاتێک `fs` و `tcp` هەردووکیان چالاک بکرێن، `SendFileDriver::send_file_raw` بە `sendfile` ناوچەی فایڵ دەگوازێتەوە؛ کاتێک جوڵان لە سنووری ڕاستکردنەوەی `i64` تێدپەڕێت هەڵە دەردەکرێت، درێژی بەپێی ناوچەی مانەوە ڕاستدەبێت، داواکاری سفر-درێژی ڕاستەوخۆ دەگەڕێتەوە.
+Rl6ViUgD2AMteyAvRhQIKw کاتێک `ktls` ڕەچاو دەکرێت، ڕەسای `AsKtlsFd`ی `EpollSock` بە `ktls_supported` ئەنجامی کەشکێشی `probe_kernel_tls` ڕاپۆرت دەکات، `install_ktls` بە `install_ktls_stream` دەستە نە-بەرگەکان رد دەکات و پاشان نەخشە بنەخشەکانی ناردن و وەرگرتن دامەزرێنێت؛ کاتێک ئەو تایبەتە ڕەچاو نەکراوە، `AsKtlsFd` ڕەسای بۆتاڵە و نیشانەی توانای بێدەستە.
+f6xUEwnn5i3hdUdpfYJecQ # گواستنەوەی UDP
+RiOecgICpLeKLdv9cKjOyg پێویستە تایبەتمەندیی `udp` چالاک بکرێت.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` ڕەسای `UdpDriver`: ڕێکخستنی سینکڕۆنی `udp_bind`، `udp_connect`، `udp_local_addr`، `set_gro`، `gso_max_seg`، `set_tos_ecn`، `set_ttl`، `dont_frag_ok`؛ ناردن و وەرگرتنی ئاسینکڕۆنی `udp_recv_from`، `udp_send_to`، `udp_recv_batch`، `udp_send_batch`، `udp_send_gso`؛ ڕێڕەوی خێرای نە-ڕێکەوت `try_recv_from`، `try_send_to`، `try_recv_batch`، `try_send_batch`، `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w سینووری هەر پێکیەک 64 داتاگرام-ە. پێکی ناردن-وەرگرتن سەرەتا یەک جار `recvmmsg`، `sendmmsg` بەکارهێنێت بۆ تەواوکردنی هەموو پەک، کاتێک کەرەنکە جیاوازیکردنی نەکردووبێت گەڕانەوەی پیکێت-بە-پیکێتی `recvmsg`، `sendmsg` دەبێت.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` `UDP_GRO` دادەمەزرێنێت؛ `gso_max_seg` بە یەک چاودێری ڕێکخستنی پشتگیری `UDP_SEGMENT` دەدۆزێتەوە، بەپێی خێڵی ناونیشان سینووری بار دەگەڕێنێتەوە (IPv4 65507، IPv6 65487)، کاتێک چاودێری شکست هێنێت یان ڕێکخستنەوە شکست هێنێت 1 دەگەڕێنێتەوە؛ `udp_send_gso` زۆرترین 64 پارچە لە یەک `sendmsg` ی لەگەڵ `UDP_SEGMENT` دا دەکۆڵێتەوە.
+tdAhiqlzcofQxgee_X5gRA ناونیشانی ئامانجی سۆکێتە گرێدراوەکان لەلایەن ڕووبەڕووی بۆشکراوەی گیرانەوە و `udp_connect` ڕاستدەکرێنەوە، ناردنی پێکی پەکی-بە-پەک `getpeername` ناچێت؛ کاتێک ناونیشانی ئامانج نەگونجێت هەر بە `EISCONN` ڕەت دەکرێتەوە.
+zCs0DBrTw4TdqXlGd830Dg # سۆکێتەکانی دۆمەینی Unix
+c-2TdRrzpsMYfaN4SfjSxw پێویستە تایبەتمەندیی `uds` چالاک بکرێت.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` جیاوازی `UdsDriver` دەکات: `uds_bind`، `uds_listen`، `uds_accept_unbound`، `uds_connect`، `uds_recv`، `uds_send` و `uds_shutdown`، پشتگیری ڕێڕوەی سیستەمی فایڵ و ناوی ئابسترەکتی بە یەکەم بایتی NUL.
+acM7AClUANqHUk2be_EKaw `uds_bind` کاتێک `EADDRINUSE` ڕوودەدات سەرەتا ڕێڕەوە دەدۆزێتەوە؛ تەنها نەخشەی درەنکاو کە هەر سۆکێت-فایڵ-ە و گرێدان ڕەتکردووەتەوە دەسڕدرێتەوە و هەوڵ دەداتەوە، گوێگرە چالاوەکان و فایڵە ئاساییەکان وەک خۆن دەمێننەوە.
+-UyIVdSUpAqoKaFH3byLzg # کارکردنی فایڵ
+MAVfLY_M7scYlyiI3KFjgg پێویستە تایبەتمەندیی `fs` چالاک بکرێت.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` `raw_fd`، `AsRawFd` و `Debug` دەخاتە بەردەست. دوای داخستن `raw_fd` `-1` دەگەڕێنێتەوە.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` جیاوازی `FsDriver` دەکات: `file_open`، `file_read_at`، `file_write_at`، `file_sync`، `file_set_len`، `file_alloc`، `file_advise`، `file_stat`، `file_close`، بڕیارێکی بنەڕەتی `file_drop`، هەروەها `fs_stat`، `fs_mkdir`، `fs_mkdir_all`، `fs_unlink`، `fs_rmdir`، `fs_rename`، `fs_sync_dir`، `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` پشتگیری `O_DIRECT` و ئاماژەی داخستنی بۆشکراوە دەکات؛ خوێندن-نووسینی جێ-نیشانە بە `pread` و `pwrite`، کۆرسەی فایڵی هاوبەش ناگوازێتەوە؛ `SyncMode::Data` و `Barrier` ی `file_sync` بە `fdatasync`، `Full` بە `fsync`.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` جیاوازی `FsExtDriver` دەکات: `file_from_raw`، `file_readv_at`، `file_writev_at`، `file_try_lock_range`، `file_unlock_range`، `fs_read_link`، `fs_symlink`، `fs_hard_link` و `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # سیگناڵ
+5TSfvfAPTgPl8WGve5kosA پێویستە تایبەتمەندیی `signal` چالاک بکرێت.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` جیاوازی `SignalDriver` دەکات، `Cap::signal` `POSIX_SUPPORTED`-ە، و `signal_open`، `signal_next` و `signal_close` دەخاتە بەردەست؛ دەستە-ڕێوەکەری سیگناڵ هەر `hio_linux_sys::signal::LinuxSignal`-ە، لەگەڵ بەشی دواوەی `io_uring` هەمان تۆمارکردن و چاودێری سیگناڵی ئاست-پرۆسە بەشدا دەکەن.
+Sk42DxdWczQWMbO7QU6cIg دۆخی بونیادنان لەسەر ڕێکخراو بۆشکراوە دەکرێت، `signal_open` ڕاست دایمەزرێنێت، `signal_close` و داخستنی خول بە دۆخی ڕاستەقینە نوێ دەکەنەوە؛ خولی بەبێ گوێگرتن سیگناڵ-دۆخ ڕامان ناکات.
+SI1mL15cksUSPpyCkfvbxg # ڕەوتکردنی نێوان-پلاتفۆرم
+yVmC_suK1ODTiGxCVREerg لە ئامانجە نە-Linux-ەکاندا بەشی سەرەکی کڕێت بەتاڵ-ە، جۆرەکانی ڕێکخراو، تۆڕ، فایڵ و سیگناڵ هەموو بەردەست نین. کارگەی سەرەوە بۆیە دەتوانێت لە ژوورە macOS، Windows و هتد کۆمپایلکردن و پشکنینی نێوان-پلاتفۆرم بکات.
+@README.md/fi/eiL3tbdwek_-brh_bx58HA
+hXfHbLpTuIWPiQ1Vkh1pRA # hio_epoll
+CbmRAfiDAltzLftBnnUqAA hio-runtimejärjestelmän Linux-valmiustilataksan toteutus. Yhden `epoll`-kuvausmerkin avulla se toteuttaa yksiydintä tapahtelakiertoa ja tarjoaa kielien välistä herätystä, topologian ja kellon, sokettivalmiushallintaa, TCP:ttä, UDP:tä, Unix-domain-soketteja, tiedostotoimintoja, signaalikuuntelua ja `sendfile`-lähetyksen.
+s_2yebDzqenalolbQGW7Dw [hio_linux](https://atomgit.com/net3/hio/blob/main/linux/i18n/zh/README.md) voidaan käyttää suoraan tässä crate-prototyypissä tai automaattitilassa palautuu tähän crate-prototyyppiin, kun ydin ei tue `io_uring`ia (esim. alle 5.1) tai astekojuohteet ovat rajoitettu. Molemmat jakavat samat julkiset tyypit ja [hio_trait](https://docs.rs/hio_trait) -ajastajansopimuksen; ylempitason protokollat eivät tarvitse tietää, mikä takana on käytössä.
+nD7TPWZqdSRH5CYT6ZtESA `epoll` ei voi ajaa tavallisia tiedostoja; levyn tiedostoihin liittyvät kutsut luovutetaan tarpeessa käynnistyväksi jaetulle levyketjulle, ja valmiistapahtumat palaavat tapahtelakiertoon herätyksen myötä.
+_80e2-l1a72VuFQgP6SQvA # Ydinominaisuudet
+GEnwLI3q_007r7Qvaz-lxQ Yksittäisen kuvausmerkin tapahtelakierto: `epoll_create1` luo kierroksen, `epoll_pwait2` poimii valmiudet nanosekunnin aikakatkaisulla (vanhemmat ytimet palautuvat kokonaiseksi millisekunniksi pyöristettyyn `epoll_wait`iin), enintään 128 tapahtumaa kierrosta kohti, varattomien palautuksen jälkeen varataan 32 paikkaa.
+Lubv_E1pU1h1QXZTJxi0lQ Laakehdytys: soketin adoptiolla rekisteröidään kerran `EPOLLIN | EPOLLET | EPOLLRDHUP`-lukuhalu; lukupinnan laakehdytys raportoi vain todelliset tilanmuutokset; `HIO_EPOLL_ET=0` voi palauttaa tasorehdytykseen kierroksen luonnissa. `EPOLLOUT` pysyy tasorehdytettynä ja varustetaan vain kirjoittajan pysähdessä, välttääksesi lähes aina totta olevan kirjoitettavuustilan, joka estäisi kierroksen nukkumisen. Jokaiselle soketille kirjataan ytimessä rekisteröity halu-tila; `EPOLL_CTL_MOD` lähetetään vain kun tila muuttuu; muokkausvirhe tyhjentää cacheatyt valmiusbitit ja luovuttaa virheen seuraavaan odotukseen, ei koskaan tulkita valmiudeksi.
+xB5e-vFfOrhhUVIBHu7eiw Lukupinnan valmiuscache-ovitus: kun yksittäinen luku on lyhyempi kuin puskurin kapasiteetti, se osoittaa sokin tyhjennetyksi, ja `RD_READY` / `RD_ASSUMED` tyhjennetään heti; seuraava vastaanotto pysähtyy `epoll_pwait2`:hin; kun koko ikkuna luetaan, cachebitit säilytetään, laakeripohjainen ydin ei raportoi samaa luettavissa-tilaa uudelleen, ja cachebitit mahdollistavat seuraavan vastaanoton siirtymisen suoraan ytimeen pysyvän pysähdytykseen. Nollatulos (kumppanin puolisulkeminen) säilyttää myös cachebitit, ja myöhemmät luet palauttavat suoraan 0:n. Moduulin dokumentaatiossa mainitaan tämä "tyhjennä `EAGAIN`:iin tai säilytä täysi ikkuna" invarianti.
+AYzswbeO_mgbMigvE-tHFQ Valmiuscache ja polvinäyttö: käsitteet kietovat jaetun moottorin [hio_reactor](https://atomgit.com/net3/hio/blob/main/reactor/src/lib.rs) `Sock`:n, pitävät suoraan `Rc<SockReady>`:n, kuumapolku lukee cachebistejä ilman ajastajaviittausta eikä taulukohakuja; `SockReadyTable` näyttää `ReadyKey`-polven jokaiselle paikkaan, viivyttelyytymet eivät osu vapautettuihin tai uudelleenkäytettymiin paikkoihin.
+HSbceC-fdmA07RIUdEF0eg Puolisulkeminen ja vanhentuneiden virheiden eristys: `EPOLLRDHUP` kirjataan `RD_EOF`:ksi, mikä kertoo vain kumppanin kirjoituspinnan sulkemisesta, ei herätä kirjoitusodottajia; `WouldBlock` tyhjentää cachebitit ja vanhentuneet `RD_ERR`:t, edelleen olemassa olevat virheet raportoidaan seuraavalla `EPOLLERR`:llä.
+Q-dT8Q2Dz_v7I7XzNt4ryw Signaalittomuus: `send`-polku käyttää johdonmukaisesti `MSG_NOSIGNAL`:ia, kumppanin reset palautuu virheenä, ei synny `SIGPIPE`:tä.
+DjN3YLFuly2SuIxSEJ6sDQ Sokettien kiirekierto: kun `DriverCfg.net_busy_poll_us` on nollasta poikkeava, adoptoidut soketit (myös `sock_from_std_tcp` / `sock_from_std_udp`) asettavat `SO_BUSY_POLL`:in kerralla, ja `SO_INCOMING_CPU`:n kutsuvaiheen kierron mukaan, jotta verkkopino pitää sokin vastaanottopehmosisäyksen samalla ytimellä. Jos ydin ei tue tai hylkää jokaista valintaa, vain oletuspehmosisäyspolku säilytetään, adoptio onnistuu silti.
+JlXLCxJ2TuiyiDyarsvZyA Kielenvälinen herätys: `EpollWake` koostuu `eventfd`:stä ja jaetusta `AwakeFlag`:sta. Kohdekierto pyöriessä asetetaan vain lippu; laskuri kirjoitetaan vasta kun kohde on nukkumaan; kierroksen sulkemisen jälkeen herätys on tyhjätoiminto.
+yMxDE7uIVE745wDgUrqw4Q Siisti kierros ilman lainauksia: signaaliaktivoinnin tila cacheataan `EpollDriver`:ssä; ilman kuuntelijoita koko kierroksen signaalitilan lainaus ohitetaan; neljä kierven lokaalivapautusjonoa tarkistetaan ensin tyhjyyden, tyhjässä kierroksessa ei tehdä heikkoa viittaustasoa eikä jonon lainausta.
+bM2gC-QAd2V6MVZQr2Qsvw Polvinäyttöpaikkien uudelleenkäyttö: hakemistojen / prosessien / raakakuvausten kuuntelut ja liitännäiskuituuden kuuntelun paikat ylläpidetään [hio_slab](https://docs.rs/hio_slab) `GenSlab`:issa, O(1)-sijoitus indeksi- ja polvinäyttöjen perusteella, viivyttelyytymet eivät osu vapautettuihin tai uudelleenkäytettymiin paikkoihin.
+tiNXjkd3oxC6ymsneIQRkw Jaetun pohjan uudelleenkäyttö: [hio_posix](https://docs.rs/hio_posix) tarjoaa tiedostoketjun ja sokettien avustajat, [hio_linux_sys](https://docs.rs/hio_linux_sys) tarjoaa topologian, kellon, signaalimoottorin, koodihakemistotarkistuksen, prosessiluomisen, jaetun muistin, tiedostoseurannan ja raakakuvausten kiertelyn, molemmat Linux-takanat jakavat samaa toteutusta.
+UZJQtJpSjXoSOOg6j44cMQ Ytimen nollakopiointi: kun sekä `fs` että `tcp` on aktivoitu, toteutetaan `SendFileDriver` joka käyttää `libc::sendfile`:tä siirtämään tiedostoalueita virtaussokeille, enintään 1 MiB kutsua kohti, kirjoituspuskurin täyttyessä pysähtyy kirjoitettavuusvalmiuteen ja jatkaa.
+1mpDe6iNMs_ZRwJpiCWl2w Synkroninen tuhoaminen: `EpollSock`:n `Drop` purkee kiinnikkeet, palauttaa paikan, sulkee kuvausmerkin ja herättyy pysähtyneet tehtävä kutsuvaiheessa; `EpollFile` jakaa kuvausmerkin `Rc<OwnedFd>`:llä, käynnissä olevat operaatiot pitävät kloonin, viimeinen haltija sulkee. Ylempi taso hylkää käsitteet suoraan oletusarvoisilla `sock_drop` / `file_drop`-toimilla, vapautus ei alusta tehtäviä.
+G1awsGxrUI7QiegCGd5Hkg Ortogonaaliset ominaisuusleikkaukset: `net`, `tcp`, `udp`, `uds`, `fs`, `ktls`, `signal`, `shm`, `proc`, `tty`, `watch` – kukin on portittu, ja vastaavat primitiivit tuodaan tarvittaessa; ei-Linux-kohdetta varten käännös onnistuu silti.
+CKU7q6XlSFSJfryah5zwWg # Ominaisuusovitus
+f4OMfA0t3Tej5IC7fczxFA | Ominaisuus | Mukaan aktivoi | Uudet kyvykkyys                                                                                              |
+8_XKd22g7q6lkSJi8UonHA | Oletus tyhjä ominaisuus | Ei       | `EpollPlatform`, `EpollDriver`, `EpollWake`                                                   |
+f5n5jGtB7QQ6xPYn95efVA | `net`      | `hio_posix/net`, `hio_reactor/net`, `hio_buf` | `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, sokettien valmiustila sekä `NetDriver` / `NetStdDriver` |
+ak6GQo_vSaZ3SOv_JAxEPw | `tcp`      | `net`, `hio_posix/tcp`, `hio_reactor/tcp` | `TcpDriver`-toteutus, vektorilähetys ja -vastaanotto sekä adaptiivisen kokoluokan mukaisesti vuokraavat hallitut vastaanottopuskurit                                  |
+S6NIK-Caj5HLwZfoGmDqXw | `udp`      | `net`, `hio_posix/udp`, `hio_reactor/udp` | `UdpDriver`-toteutus, 64 paketin erätoimitus, ECN-lähetys ja -vastaanotto sekä segmentoitu lähetys                                          |
+xsIOKpqqabGOqA7GVjH0LQ | `uds`      | `net`, `hio_posix/uds`, `hio_reactor/uds` | `UdsDriver`-toteutus, polku- ja abstraktin nimitilan soketit                                                 |
+0jKD8xfqJHdKx5-Nw6Sm3A | `fs`       | `hio_posix/fs`, `hio_linux_sys/fs`, `hio_fsblock` | `EpollFile`, `FsDriver`, `FsExtDriver`, yhteinen [hio_fsblock](https://atomgit.com/net3/hio/blob/main/fsblock/src/lib.rs) -moottori                              |
+YK_9_k_nG_MSG10Z9TRTyQ | `ktls`     | `hio_linux_sys/ktls` | Kun `tcp` on samanaikaisesti käytössä, `EpollSock` toteuttaa `AsKtlsFd`:n: `ktls_supported` raportoi kartoituksen tuloksen, ja `install_ktls` asentaa lähetys- ja vastaanottotunnukset `install_ktls_stream`:n kautta |
+1ypU6EIPvlfFojkcRBLSHw | `signal`   | `hio_posix/signal`, `hio_linux_sys/signal` | `SignalDriver`, signaalin kahva on hio_linux_sysin `LinuxSignal`                                  |
+K7gJ2UkGRgh_-rMHu3c4bA | `shm`      | `hio_linux_sys/shm` | `ShmDriver` ja `EpollShm`                                                                        |
+wkQsO1nPObqBgXXKrD-fDw | `proc`     | `hio_linux_sys/proc` | `ProcSpawnDriver`, `proc_spawn` ja `proc_kill`                                                   |
+rEdQYGQYi2VQvBMZo-7bcA | `tty`      | `hio_posix/tty` | `TtyDriver` ja `EpollRawGuard`                                                                     |
+js7M8vW2ih1bGChKWctRJg | `watch`    | `hio_linux_sys/watch` | `WatchDriver`, hakemiston valvonta, prosessien päättymisen odotus, raaka-kuvailejien odotus sekä liitäntätaulujen valvonta `EpollMountWatch`            |
+nje4YRBlWTPDY0lfk-sddQ Kun sekä `fs` että `tcp` on aktivoitu, `EpollDriver` toteuttaa lisäksi `SendFileDriver`:in.
+FUjSdWX5QRplGnSFU0CTbw # Tiedostoasettelu
+CU3YItFQ0hORtrKxdJ58vw `src/lib.rs`: moduulien organisaatio, ominaisuusovitus ja crate-juurien julkiset eksportit.
+OnCyjX_xB0__u4HEni3P7w `src/epoll/`: `EpollPlatform`, `EpollDriver`, `epoll`-tapahtelakierto, yhteinen valmiustila `ReactorInner`, apurityhjennys ja `hio_slab::DeferQueue`:n viivästetty joukko (kirjoituskiinnostuksen muutokset, sokettien/kuuntelijoiden vapauttaminen).
+e4zOSRH3DmbtMyTqSnjgFg `src/wake.rs`: `eventfd`- ja `AwakeFlag`-perusteinen `EpollWake`.
+RRUVqWRPFYi7em8GhrOhrA `src/net.rs`: `UnboundSock`, `EpollSock`, `EpollBufPool`, `EpollManagedBuf`, `ReactorHost`-toteutus, `NetDriver` / `NetStdDriver` jaetun moottorin puolelle, sekä lukupinnan valmiuscache-ovitus (`note_stream_read`).
+hHqN123xk9IdW_nUksb7Sw `src/tcp.rs`: `TcpDriver`-siirto ja `StreamVecHost`:n `MSG_NOSIGNAL`-hajautuslähetykset.
+13fsQ_EP88jSDyfzx74UNg `src/udp.rs`: `UdpDriver`-siirto ja `UdpBatchHost`:n paketti-paketti palautus.
+RijXHLrSxBSUYaCuwaLDog `src/uds.rs`: `UdsDriver`-siirto; polku ja abstraktinimiavaruus koodataan jaetussa moottorissa.
+FLawCbKWOk4A_ehrITPE9w `src/fs.rs`: opakiin `EpollFile`-käsite, `FsBlockHost`-linkki ja `FsDriver`-siirto; yleiset operaatiot tarjotaan `hio_fsblock::op`:issa.
+AIOuch-rqF-APyA51xc_sQ `src/fs_ext.rs`: `FsExtDriver`, hajautettu/kerätty luku/kirjoitus, välilukot, linkit ja aikaleimat.
+NsTKDU8CyIYfm8H2rcFMZw `src/fs_bulk.rs`: hio_linux_sys:n erähakemistotarkistus ja levytietokysely luovutetaan levyketjulle suoritettavaksi.
+gAgywb8Zbp-n42mBde3kFA `src/signal.rs`: `SignalDriver`, yhdistää hio_linux_sys:n prosessin tason signaalirekisterin.
+h0Pwd1Ds1q1plQAU4v9dPw `src/watch.rs`: `WatchDriver` ja `GenSlab`-pohjainen token-paikkataulu; hakemistot, prosessien lopputapahtumat ja raakakuvausten odotus.
+7eUXaT_MhpEdly8VJA_N8Q `src/mount.rs`: liitännäiskuituuden kuuntelu `EpollMountWatch` ja `GenSlab`-pohjainen odotuspaikkataulu.
+_o8nzX4olY4ys-bc7JNgGg `src/proc.rs`: `ProcSpawnDriver`, linkkaa hio_linux_sys:n prosessiluontototeutuksen.
+_KVfFE5Wr0EsoNkTyQcLAQ `src/shm.rs`: `ShmDriver` ja `EpollShm`.
+zLD--AH63KK5Y2XDyn_SEA `src/splice.rs`: `SendFileDriver`, siirtää tiedostoalueita `libc::sendfile`:n kautta.
+kizHUYgaqIJ4Rg_xLDhBlA `src/net_ext.rs`: `NetExtDriver`:n sokettisäädöt ja natiivikäsittelyiden eksportti.
+HCq4g-D5_uXN6RfYQHAeDw `src/uds_pass.rs`: monikuvausmentäys, `MAX_PASS_FD` ja lähetys/vastausavustajat tulevat jaetusta moottorista.
+hE8exRWu09BdOnVdd61H8Q `src/tty.rs`: terminaalin raakamoodi ja kokojen luku/kirjoitus.
+AiQPFHJH5IbfFva6FOD_Uw `tests/unit/`: `net.rs`, `mount.rs`, `watch.rs` ja `epoll.rs` kattavat valmiusportit, paikkataulun ja viivästetyn jonon; integraatiotestit sijaitsevat `tests/`-juuressa.
+HnbXy4pJK4cMh_2cjnMPOg Topologia ja kello tarjotaan hio_linux_sys:stä, tämä crate ei uudelleeneksportoi niitä.
+BXoO_HU2cZBOVow1rNM8zA # Käyttö ja liitin
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+PZcM73mQLfRG4DSGjzl2hg use std::time::Duration;
+ZYCUcnkhWsqazOk6wpjliw use hio_epoll::EpollPlatform;
+VTAHIJEqQGBrmNSsYsvxvg use hio_trait::{DriverCfg, IoDriver, Platform, RemoteWake};
+eQodqRcwY5DAEg9MlY92Ng fn run() -> std::io::Result<()> {
+7NXKaW49uJV5MGkcU3kV8g let (driver, wake) = EpollPlatform::new_driver(&DriverCfg::new())?;
+9As9dNddfuNOMnNIBUayvg // Muita kiertoja voi kloona EpollWake ja kutsua wake.
+Mvl1e8dc3qz7FMaVanK0eA wake.wake()?;
+-Y1iWIs-_k76ro0juXcl0A driver.submit_wait(Some(Duration::from_millis(1)))?;
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+F1oQ1ypxv3AvF8dxlK5dDw # Perusajastaja ja kielenvälinen herätys
+oTiHr1OrkEHLkWqPMlxZ9A `EpollPlatform` toteuttaa `Platform`: `probe_topo` palauttaa hio_linux_sys:n `LinuxTopo`:n, `new_driver` luo tämän kierron kiinnitetyksi `Rc<EpollDriver>`:ksi ja kielenvälisesti kloonoitavaksi `EpollWake`:ksi. `EpollDriver::new` on yksityinen, konstruktio kulkee aina tätä kautta.
+UgLbfn_G7Lb11FT1p4AoUg `EpollDriver` toteuttaa `IoDriver`: `flush_submit` (valmiusmallissa ei ole lähetysjonoa, palauttaa tämän kierroksen lukittuna olevat signaalien lähetysluvut), `submit_wait`, `reclaim_idle`, `has_dirty_reclaim`, `raw_poll_handle` (palauttaa `epoll`-kuvausmerkin) ja `local_wake`.
+Bj9yqTwIvON9FBNdtiuMNw `EpollDriver::cfg()` palauttaa konstruktiossa käytetyn `DriverCfg`:n; `register_aux_drain` rekisteröi heikon viittauksen avustavan tyhjennyshuukun; kun `fs` on aktivoitu, `fs_pool_started` ja `fs_pool` raportoi ja käynnistää tämän kierroksen levyketjun.
+xRuWIOxV31qhEfifgkhNjA `EpollWake` toteuttaa `RemoteWake`, `wake` voidaan kutsua mistä kierrosta tahansa. Käsite luodaan `new_driver`:ssä, kloonit jakavat saman `eventfd`:n; kierroksen sulkemisen jälkeen kutsu on tyhjätoiminto.
+qmJXiAYmP2NJmd2mY-2vZA `hio_posix::aux::AuxDrain::drain` palauttaa tämän kierroksen käsiteltyjen kirjojen lukumäärän. `submit_wait` tyhjentää rekisteröidyt lähteet kerran ennen nukkumista ja kerran paluun jälkeen, kierron kierron kirjoittamat kirjot eivät vaadi ajastinta.
+IC3DofMmrPCOxX8QyuNCUg # Topologia ja kello
+7VAyD7IxO__Z54lZKPQ7uQ hio_linux_sys:n `LinuxTopo` toteuttaa `Topology`:n, lukee käytettävissä olevat loogiset CPU:t ja tarjoaa `pin_current`, `pin_verify` kiinnityksen.
+YDhyJRrVRfjkL327Dqgc2Q hio_linux_sys:n `LinuxClock` toteuttaa `Clock`:n, `now_ns` lukee monotonikellon; `mono_now_ns` palauttaa saman kellon nanosekunnin aikaleiman.
+fWj0Z_ilymt__1zI06fh-g `platform::IS_NATIVE` osoittaa, onko nykyinen kompioituutus Linux-alustalle.
+Tw5oT5p5xxTgu06kLk9JUA # Soketit ja puskurit
+JkdR1qMzPo2XEWRFBUl_eg Vaatii `net`-ominaisuuden aktivoitumisen.
+gYBOXxqy294ZGKYaCYNMlw `UnboundSock` kapseloi kuvausmerkin joka ei ole vielä kierron omistama, toteuttaa `AsRawFd` ja `AsFd`, `domain` ja `sock_type` näyttää protokollaperheen ja tyypin, ja siirtyy arvoittain kohteytimelle.
+tx63HTJExMqYjn8OxYZp-w `EpollSock` on kierron adoptoima soketti, tarjoaa `raw_fd`, `domain`, `sock_type` ja `AsRawFd`. Tätä tyyppiä ei voi siirtää kierron välillä; sulkemisen jälkeen `raw_fd` palauttaa `-1`.
+e_x9eeANaT1b-iYvaR9JvA `EpollBufPool` ja `EpollManagedBuf` ovat tyypin别名et [hio_buf](https://docs.rs/hio_buf):n `ManagedBufPool`:lle ja `ManagedBuf`:lle, jaetuna muiden takanoiden kanssa samassa toteutuksessa.
+w3ihtB-I_q2GrHEC-BRv2w `EpollDriver` toteuttaa `NetDriver`: `sock_open`, `sock_adopt`, `buf_pool_new`, `sock_close` ja oletus `sock_drop`; toteuttaa myös `NetStdDriver`, tarjoaa `sock_from_std_tcp` ja `sock_from_std_udp`.
+Hhf6QOIxJdjYvky8KW3HXQ Uusien kuvausmerkien asetetaan yhdenmukaisesti ei-estäväksi ja `FD_COEXEC`:ksi, ja `SockCfg`:n mukaan sovelletan osoitteen uudelleenkäyttö, lähetys/vastauspuskurit ja `IPV6_V6ONLY`-valinnat.
+E6fT6pJZivnVPNEdwY9JKw # TCP ja tiedoston lähetykset
+WpHWJfGeufoeDfbUejnnNQ Vaatii `tcp`-ominaisuuden aktivoitumisen.
+2DtdIGgTzU3Q11PAKzuxWQ `EpollDriver` toteuttaa `TcpDriver`: `tcp_bind`, `tcp_listen`, `tcp_local_addr`, `tcp_peer_addr`, `tcp_set_nodelay`, `tcp_accept_unbound`, `tcp_connect`, `tcp_connect_with`, `tcp_recv`, `tcp_recv_managed`, `tcp_recv_vec`, `tcp_send`, `tcp_send_zc`, `tcp_send_vec` ja `tcp_shutdown`.
+IBiDBXZnfMxWw3_2WsMCRQ `tcp_connect_with` suorittaa tavallisen yhteyden ja lähettää sitten ensimmäisen paketin; asynkroninen yhteys käyttää kirjoitettavuusvalmiutta signaalina, ja `SO_ERROR` erottaa onnistumisen ja hylkäyksen.
+Y4jY9lSVhtdCfjgpxMqCUQ `tcp_recv_managed` hyväksyy vain ytimen toimittaman lukuvalmiuden, jokaiselle soketille 3 bitin itsenäisesti soviteltu kokoluokka (K1/K2/K4/K16/K64, alkuluku K4) vuokranuttiin puskurin lohko: kun lohkot täytetään kokonaan, siirrytään ylemmäs luokkaan, peräkkäisten lyhyiden lukujen jälkeen alaspäin, `EAGAIN` pitää luokan. Kuumapolku ei enää kutsu `FIONREAD`:iä eikä `MSG_PEEK` vanhentuneiden laakerien uudelleentarkistusta; `FIONREAD` säilytetään vain `NetExtDriver::sock_fionread`-julkisena kyvykkyyskyselynä.
+mPqLb_kTE-zILjLc_ucg9w Vektorivastaukset käyttävät `readv`:tä, vektori-lähetykset `MSG_NOSIGNAL`:iä sisältävää `sendmsg`:ä, enintään 16 `iovec`-alkiota pinoon, ylittyessä siirrettyä varastoon ja `UIO_MAXIOV`:n rajattua. `tcp_send_zc` ei `epoll`:issa ole nollakopiointipolkua, sama kuin `tcp_send`.
+Z8fZtwM4jYdFtQngoqyhig Kun sekä `fs` että `tcp` on aktivoitu, `SendFileDriver::send_file_raw` siirtää tiedostoalueita `sendfile`:llä; offsetin ylittäessä `i64` esitettävän alueen palautuu virhe, pituus katkaistaan jäljellä olevaan esitettävään alueeseen, nollapituinen pyyntö palautuu suoraan.
+Rl6ViUgD2AMteyAvRhQIKw Kun `ktls` on käytössä, `EpollSock`in `AsKtlsFd`-toteutus raportoi `probe_kernel_tls`:n välimuistituloksen `ktls_supported`:lla, ja `install_ktls` hylkää ei-virtauskahvat `install_ktls_stream`:iä kautta ja asentaa lähetys- ja vastaanottotunnukset; kun ominaisuutta ei ole käytössä, `AsKtlsFd` on tyhjä toteutus ja ominaisuusbiti on epätosi.
+f6xUEwnn5i3hdUdpfYJecQ # UDP-lähetys
+RiOecgICpLeKLdv9cKjOyg Vaatii `udp`-ominaisuuden aktivoitumisen.
+6625yNCFSxpOfaO1Uk24UA `EpollDriver` toteuttaa `UdpDriver`:n: synkroninen konfigurointi `udp_bind`, `udp_connect`, `udp_local_addr`, `set_gro`, `gso_max_seg`, `set_tos_ecn`, `set_ttl`, `dont_frag_ok`; asynkroninen lähetys ja vastaanotto `udp_recv_from`, `udp_send_to`, `udp_recv_batch`, `udp_send_batch`, `udp_send_gso`; ei-estävä pikapolku `try_recv_from`, `try_send_to`, `try_recv_batch`, `try_send_batch`, `try_send_gso`.
+BLWe5ynoawZKncBQo0gz_w Yhden erän maksimi on 64 datagrammaa. Erälähetys/vastaus käyttää ensisijaisesti yhden `recvmmsg`/`sendmmsg`-kutsun koko erän suorittamiseksi, ytimen ei-toimeksiantona palautuu paketti-paketti `recvmsg`/`sendmsg`:ksi.
+jC1HC9laqt1jZ5Lmb1YJag `set_gro` asettaa `UDP_GRO`:n; `gso_max_seg` tutkii `UDP_SEGMENT`-tuen yhden kokeilullisen asetuksen kautta, palauttaa kuorman rajan osoitteen perheen mukaan (IPv4 65507, IPv6 65487), kokeilun tai palautuksen epäonnistuessa palauttaa 1; `udp_send_gso` yhdistää enintään 64 osuutta yhteen `UDP_SEGMENT`:iä sisältävään `sendmsg`:iin.
+tdAhiqlzcofQxgee_X5gRA Yhdistetyn sokin kohde-osoite tarkistetaan adoptiolla ja `udp_connect`:illa cacheatun kumppanin perusteella; erälähetys ei kutsu `getpeername`:tä erää kohti; kohdeosoitteen ei-osuma hylätään silti `EISCONN`:llä.
+zCs0DBrTw4TdqXlGd830Dg # Unix-domain-soketit
+c-2TdRrzpsMYfaN4SfjSxw Vaatii `uds`-ominaisuuden aktivoitumisen.
+rrdEF1ZVQ9dGoaqdUU5ZRw `EpollDriver` toteuttaa `UdsDriver`: `uds_bind`, `uds_listen`, `uds_accept_unbound`, `uds_connect`, `uds_recv`, `uds_send` ja `uds_shutdown`, tukee tiedostojärjestelmäpolkuja ja abstrakteja nimiä, joiden ensimmäinen merkki on NUL.
+acM7AClUANqHUk2be_EKaw Kun `uds_bind` kohdataa `EADDRINUSE`:n, se tutkii ensin polun; vain vanhentuneet sisäänpäin suuntautuneet esineet, jotka ovat edelleen sokettitiedostoja ja hylkäävät yhteydet, poistetaan ja toistetaan; aktiiviset kuuntelijat ja tavalliset tiedostot jätetään koskematta.
+-UyIVdSUpAqoKaFH3byLzg # Tiedostotoiminnot
+MAVfLY_M7scYlyiI3KFjgg Vaatii `fs`-ominaisuuden aktivoitumisen.
+-vlGHRQjT_tYDn91Es-A-w `EpollFile` tarjoaa `raw_fd`:n, `AsRawFd`:n ja `Debug`:n. Sulkemisen jälkeen `raw_fd` palauttaa `-1`.
+Nf65zyHVKwkLxTbSzzml1Q `EpollDriver` toteuttaa `FsDriver`: `file_open`, `file_read_at`, `file_write_at`, `file_sync`, `file_set_len`, `file_alloc`, `file_advise`, `file_stat`, `file_close`, oletus `file_drop` sekä `fs_stat`, `fs_mkdir`, `fs_mkdir_all`, `fs_unlink`, `fs_rmdir`, `fs_rename`, `fs_sync_dir` ja `fs_read_dir`.
+iaX3wdkuErW5EezX13IabA `file_open` tukee `O_DIRECT`:iä ja cachetta sammutuksen ohjeita; osoitetut luvut ja kirjoitukset käyttävät `pread`:iä ja `pwrite`:tä eivätkä siirrä jaettua tiedostokursoria; `file_sync`:n `SyncMode::Data` ja `Barrier` kulkevat `fdatasync`:n kautta, `Full` `fsync`:n kautta.
+LRkkODuLOIvH-vh5ZiA-tA `EpollDriver` toteuttaa `FsExtDriver`: `file_from_raw`, `file_readv_at`, `file_writev_at`, `file_try_lock_range`, `file_unlock_range`, `fs_read_link`, `fs_symlink`, `fs_hard_link` ja `fs_set_time`.
+cVqpgdJNOFtXIFnar6kk1Q # Signaalit
+5TSfvfAPTgPl8WGve5kosA Vaatii `signal`-ominaisuuden aktivoitumisen.
+FeQTTankh9Yd7cvSlsUZig `EpollDriver` toteuttaa `SignalDriver`:n, `Cap::signal` on `POSIX_SUPPORTED` ja tarjoaa `signal_open`:n, `signal_next`:n ja `signal_close`:n; signaalin käsite on `hio_linux_sys::signal::LinuxSignal`, joka jakaa saman prosessin tason signaalirekisteröinnin ja käsittelijän `io_uring`-takaosien kanssa.
+Sk42DxdWczQWMbO7QU6cIg Signaaliaktivoinnin tila cacheataan ajastajassa; `signal_open` asettaa tosiarvon, `signal_close` ja kierroksen sulkeminen päivittävät todellisen tilan mukaan; kierrokset ilman kuuntelijoita eivät lainaa signaalitilaa.
+SI1mL15cksUSPpyCkfvbxg # Monialustakompilaatio
+yVmC_suK1ODTiGxCVREerg Ei-Linux-tavoitteissa crate:n runko on tyhjä; ajastajat, verkkotyypit, tiedostotyypit ja signaalityyppit eivät ole olemassa. Ylempi työtila voi näin suorittaa monialustakompilaation ja tarkistuksen macOS-, Windows- ja muissa ympäristöissä.

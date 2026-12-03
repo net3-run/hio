@@ -14,6 +14,8 @@ Açma parametrləri müəyyən sürücüyə bağlanır və birbaşa `File` qayta
 
 Bütün yol parametrləri müstəqil ömür dövrünə malikdir. Qısa ömürlü lokal yollar istənilən əməliyyata birbaşa verilir, sürücünün icarəsini uzatmağa ehtiyac yoxdur.
 
+Ön hazırlıqda `std` açıqdır; `Path`/`OsString` rahat interfeysi və `std::io::Error` arasında qarşılıqlı çevirmə təmin olunur. Bağlandıqda `no_std + alloc` ilə qurulur, yollar `PathArg` vasitəsilə ötürülür. `ext` genişləndirilmiş metadata, aralıq qüvvləri, dağılma-toplama I/O və bağlantı əməliyyatlarını, `watch` isə `FileWatch`-ı aktivləşdirir; ikisi də `std` tələb edir.
+
 ## Performans qiymətləndirməsi
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` zəncirvari qurucu; oxuma-yazma, yaradma, tətbiqi yaradma, kəsmə, əlavəetmə, birbaşa yazma, keşsiz rejim və icazə bitlərini əhatə edir.
 - `src/file.rs`: `File`-in açılması, sabit mövqe ötürmələri, doldurma oxuma və boşaldma yazma, sinxronizasiya, kəsmə, ehtiyat, göstəriş, metadata və bağlanma.
 - `src/op.rs`: Bütün fayl oxuma-yazma və kataloq idarəetməsi üçün sərbəst funksiyalar; sürücü və yolu qəbul edir.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` və `DEFAULT_MAX_INFLIGHT_COST`; I/O kateqoriyasına görə aktiv baytları məhdudlaşdırır.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` və `FileBufWriter`; ortaq fasilələnməyə qarşı təkrar müəssəfəsi və müvəqqəti saxlama dövrü.
-- `src/watch.rs`: `FileWatch`, kataloq müşahidəsini tək fayl adına daraldır.
+- `src/ext.rs`: `ext` xüsusiyyəti altındakı genişləndirilmiş əməliyyatlar: timestamp, inode, aralıq qüvvləri və səthələmə (hard link), simvolik bağlantı.
+- `src/watch.rs`: `watch` xüsusiyyəti altındakı `FileWatch`; kataloq nəzarətini tək fayl adına daraldır.
 - `src/send_file.rs`: `send_file` və `send_file_fallback`.
 - `examples/fs_direct.rs`: Keşsiz rejimdə sektorla bərabər olmayan parçaların yazılması və sonradan havuzlaşdırılmış oxuyucu ilə oxunub yoxlanmasının tam nümayişi.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Sabit mövqe ötürmələri və yaddaş idarəetməsi
 
-`File::read_at` və `write_at` hər biri bir ötürmə başlatır, faktiki byte sayını və keşi qaytarır. `read_exact_at` və `write_all_at` daxili dövrdə işləyir; hər dəfə yalnız hələ işlənməyən hissəni eyni keşin görünüşünə verir, bütün prosesdə byte-lar kopyalanmır.
+`File::read_at` və `write_at` hər biri bir ötürmə başlatır, faktiki bayt sayını və buferi qaytarır. `read_exact_at` və `write_all_at` daxili dövrə ilə işləyir; hər addımda yalnız hələ işlənməmiş segmenti eyni buferin görünüşünə verir, bütün prosessdə bayt kopyalanmır. `readv_at` və `writev_at` sürücünün `FsExtDriver`-ı reallaşdırmasını tələb edir, dağılma-toplama buferlərini qəbul edir və `&self` ilə çağırılır; `read_to_end(off, prealloc_max)` göstərilmiş ofsetdən faylın sonuna qədər oxuyur.
 
 `sync_data`, `sync_barrier`, `sync_all` üç dərəcəli davamlılığa uyğun gəlir; `set_len` kəsir və ya genişləndirir, `allocate` boşluq ayırır amma faylın uzunluğunu artırmır, `advise` erişim rejimini göstərir, `stat` metadata oxuyur, `close` handle-i istehlak edir və azad olunmasını gözləyir; destruksor isə `file_drop` vasitəsilə sinxron qaytarır, hər iki kanal descriptor sızıntısı vermir.
 
 `File::open` yalnız-oxuma rejimində açır, `File::create` yazıb kəsir, `File::from_raw` isə arxa uçda artıq açılmış işarəçini qəbul edir.
+
+### I/O Planlaşdırması
+
+`IoSched` `IoClass` və `IoOpKind` əsasında aktiv baytları məhdudlaşdırır; büdcəni aşan istəklər əvvəl gözləttdilir, bitmiş I/O kvotanı qaytardıqdan sonra icazə verilir.
+
+- `new(max_inflight_cost)` və `with_default` planeləşdirici yaradır; `DEFAULT_MAX_INFLIGHT_COST` 4 MiB-dir.
+- `acquire` `IoPermitFut` qaytarır; `IoPermit` gözlənildikdən sonra əməliyyat başlata bilərsiniz.
+- `read_at`, `write_at`, `readv_at`, `writev_at` icazə çərçivəsində uyğun sabit-offset ötürməni icra edir; `read_at` və `readv_at` `&File<D>` qəbul edir, `writev_at` eyni qaydada `&File<D>` qəbul edir və `FsExtDriver` tələb edir, `write_at` isə `&mut File<D>` qəbul edir.
+- `set_share`, `share`, `set_class_cfg` hər I/O kateqoriyasının payını və xərcciliq parametrlərini tənzimləyir.
+
+### Genişləndirilmiş əməliyyatlar
+
+`ext` aktivləşdirildikdə, `hio_fs::ext` `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` və `unsafe fn from_raw` təmin edir. Aralıq qüvvləri və bağlantı əməliyyatları `FsExtDriver` tələb edir.
+
+`watch` aktivləşdirildikdə, `FileWatch::open` sürücünü, yolu və `WatchFilter`-i qəbul edir; `next` kataloq hadisələrini çağırıcı tərəfindən təmin edilən `Vec<DirEvent>`-ə yazır, `close` isə nəzarəti buraxır.
 
 ### Sektor yazma
 

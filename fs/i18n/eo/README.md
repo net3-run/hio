@@ -14,6 +14,8 @@ La malfermo-opsioj estas ligitaj al certa kondukilo kaj revas `File`n rekte. `Fi
 
 Ĉiu voja argumento havas sian propran sendependan vivodaŭron. Lokaj vojoj kun mallonga vivodaŭro povas rekte transdoniĝi al iu ajn operacio, sen devigo etendi la prenaron de la kondukilo.
 
+Per defakto `std` estas ebligita, kaj provizas komfortajn interfacojn de `Path`/`OsString` kun reciproka interkonvertiĝo al `std::io::Error`; post malŝaltado oni kompilas per `no_std + alloc`, kaj vojoj transdonas la `PathArg`. `ext` ŝaltas etenditajn metadatumojn, intervalajn ŝlosilojn, disig-aglomajn I/O-operadojn kaj ligoperadojn; `watch` ŝaltas `FileWatch`; ambaŭ postulas `std`.
+
 ## Rendimeco-pruvo
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: ĉena konstruilo de `OpenOpt`, kovranta legado/skribado, kreado, ekskluziva kreado, trankoto, aldono, rekta skribo, senkasko kaj permesbitoj.
 - `src/file.rs`: malfermo, fiksaj translokoj, plenigo-legado kaj malplenigo-skribado, sinkronigo, trankoto, reservo, avizo, metadatumoj kaj fermo de `File`.
 - `src/op.rs`: liberaj funkcioj por tuta-dosiera legado kaj skribado kaj direktorio-administrado, ricevanta kondukilon kaj vojon.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` kaj `DEFAULT_MAX_INFLIGHT_COST`, limas bajtojn en transiro laŭ I/O-kategorioj.
 - `src/buf_io/`：`DirectBufWriter`, `FlushMode`, `FileBufReader` kaj `FileBufWriter`, la komuna interromporeprovo kaj provizora cirklo.
-- `src/watch.rs`：`FileWatch`, kiu ŝmalingigas direktoriarigardon al unuopa dosiernomo.
+- `src/ext.rs`: etenditaj operadoj sub la eco `ext`, inkluzive horstampusojn, inodojn, intervalajn ŝlosilojn kaj malfortajn ligilojn, simbolojn.
+- `src/watch.rs`: `FileWatch` sub la eco `watch`, kiu mallarĝigas la direktorian observon al unu dosiernomo.
 - `src/send_file.rs`: `send_file` kaj `send_file_fallback`.
 - `examples/fs_direct.rs`: plena demostro de senbufera skribo de nepara-fragmentoj, poste religado kaj kontrolo per pultaj leganto.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Fiksaj translokoj kaj stokadministrado
 
-`File::read_at` kaj `write_at` komencas po unu translokion, revidante la fakte translokitajn bytojn kaj la buferon. `read_exact_at` kaj `write_all_at` ciklas interne; ĉiufoje nur la neprocesita segmento transdonas al vido de la sama bufero, sen kopii bytojn tra la tuta procezo.
+`File::read_at` kaj `write_at` ĉiu lanĉas unu transdonon kaj revenigas la rean bajtnombron kaj kushjonon. `read_exact_at` kaj `write_all_at` cirklas interne; ĉe ĉiu iteracio nur la neeplaborita segmento transdonas al vido de la sama kushjono, sen iu ajn bajta kopiado tra la tuta proceso. `readv_at` kaj `writev_at` postulas ke la ŝoforo faru `FsExtDriver`, akceptas disig-aglomajn kushjonojn kaj vokas per `&self`; `read_to_end(off, prealloc_max)` legas de la donita deplikiĝo ĝis la dosiera fino.
 
 `sync_data`, `sync_barrier`, `sync_all` kongruas kun tri niveloj da daŭreco; `set_len` trankas aŭ etendas, `allocate` rezervas spacon sen etendi la dosieron, `advise` konsilas pri la alira reĝimo, `stat` legas metadatumojn, `close` konsumas la poŝon kaj atendas liberigon; la disfaktigado per `file_drop` sinkone revenigas, ambaŭ vojoj ne perdas priskribojn.
 
 `File::open` malfermas en nurlegebla reĝimo; `File::create` skribas kaj trunkas; `File::from_raw` prenas la de la fona sistemo jam malfermitan premon.
+
+### I/O disponego
+
+`IoSched` limas bajtojn en transiro laŭ `IoClass` kaj `IoOpKind`; petoj, kiuj superas la budĵeton, unue suspendiĝas kaj permesatas nur post kiam plenumitaj I/O-operadoj revenigas sian kvoton.
+
+- `new(max_inflight_cost)` kaj `with_default` kreas la disponegilon; `DEFAULT_MAX_INFLIGHT_COST` estas 4 MiB.
+- `acquire` revenigas `IoPermitFut`; post atingi `IoPermit` eblas lanĉi la operacion.
+- `read_at`, `write_at`, `readv_at` kaj `writev_at` plenumas la respektivajn fikslokajn transdonojn ene de la permeso; `read_at` kaj `readv_at` akceptas `&File<D>`, `writev_at` ankaŭ akceptas `&File<D>` kaj postulas `FsExtDriver`; `write_at` akceptas `&mut File<D>`.
+- `set_share`, `share` kaj `set_class_cfg` regulas la kvotojn kaj kostajn parametrojn de ĉiu I/O-kategorio.
+
+### Etenditaj operadoj
+
+Post ebligado de `ext`, `hio_fs::ext` provizas `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` kaj `unsafe fn from_raw`. Intervalaj ŝlosiloj kaj ligoperadoj postulas `FsExtDriver`.
+
+Post ebligado de `watch`, `FileWatch::open` akceptas ŝoforon, vojon kaj `WatchFilter`; `next` skribas direktoriajn eventojn en la de la vokanto provizita `Vec<DirEvent>`; `close` liberigas la observon.
 
 ### Sekcia skribo
 

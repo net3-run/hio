@@ -14,6 +14,8 @@ Les opcions d'obertura s'associen a un controlador i retornen directament `File`
 
 Tots els paràmetres de camí tenen cicles de vida independents. Els camins locals de vida curta es poden passar directament a qualsevol operació, sense alargar el préstec del controlador.
 
+Per defecte s'activa `std`, que ofereix interfícies còmodes de `Path`/`OsString` i conversió mútua amb `std::io::Error`; en desactivar-lo, es compila amb `no_std + alloc` i les rutes es transmeten mitjançant `PathArg`. `ext` activa metadades esteses, pèrtols d'interval, I/O dispersa i agregada i operacions d'enllaç; `watch` activa `FileWatch`; tots dos requereixen `std`.
+
 ## Avaluació del rendiment
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: constructor encadenat d'`OpenOpt` que cobreix lectura/escriptura, creació, creació exclusiva, truncament, adossament, escriptura directa, sense memòria intermèdia i bits de permís.
 - `src/file.rs`: obertura, transferències fixes, lectura d'ompliment i escriptura d'esgotament, sincronització, truncament, reserva, indicació, metadades i tancament de `File`.
 - `src/op.rs`: funcions lliures de lectura/escriptura de fitxers complets i gestió de directoris, que reben un controlador i un camí.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` i `DEFAULT_MAX_INFLIGHT_COST`, que limiten els bytes en trànsit segons la categoria d'I/O.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` i `FileBufWriter`, amb bucle compartit de reintent d'interrupcions i apilament temporal.
-- `src/watch.rs`: `FileWatch`, que restringeix la supervisió de directoris a un sol nom de fitxer.
+- `src/ext.rs`: operacions esteses sota la característica `ext`, incloent-hi marques de temps, inode, pèrtols d'interval i enllaços durs, i enllaços simbòlics.
+- `src/watch.rs`: `FileWatch` sota la característica `watch`, que restringeix la vigilància de directoris a un sol nom d'arxiu.
 - `src/send_file.rs`: `send_file` i `send_file_fallback`.
 - `examples/fs_direct.rs`: demostració completa d'escriptura sense memòria intermèdia en fragments impars i posterior lectura i validació amb un lector per pool.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Transferències fixes i govern d'emmagatzematge
 
-`File::read_at` i `write_at` inicion cada una una transferència i retornen el nombre real de bytes i el búfer. `read_exact_at` i `write_all_at` iteren internament; a cada pas només s'entrega al mateix búfer, en forma de vista, el segment encara no processat, sense copiar bytes en cap moment.
+`File::read_at` i `write_at` inicien cadascun una transferència i retornen el nombre real de bytes i el búfer. `read_exact_at` i `write_all_at` iteren internament, passant cada vegada només un segment encara no processat a una vista del mateix búfer, sense copiar bytes en cap moment. `readv_at` i `writev_at` requereixen que el controlador implementi `FsExtDriver`, accepten búfers dispersos i agregats i s'atenen amb `&self`; `read_to_end(off, prealloc_max)` llegeix des de l'indicat desplaçament fins al final de l'arxiu.
 
 `sync_data`, `sync_barrier` i `sync_all` corresponen a tres nivells de persistència; `set_len` trunca o amplia, `allocate` reserva espai sense allargar el fitxer, `advise` indica el patró d'accés, `stat` llegeix els metadades i `close` consumeix el gestionari i espera l'alliberament; la destrucció el retorna de manera síncrona mitjançant `file_drop`, i cap de les dues vies fuita descriptors.
 
 `File::open` obre en mode només lectura, `File::create` obre per escriptura i truncament, i `File::from_raw` assumeix el control d'un mà que el controlador ja ha obert.
+
+### Programació d'I/O
+
+`IoSched` limita els bytes en trànsit segons `IoClass` i `IoOpKind`; les peticions que excedeixin el pressupost es posen en espera fins que les I/O completades retornin la quota, i llavors es deixen passar.
+
+- `new(max_inflight_cost)` i `with_default` creen el planificador; `DEFAULT_MAX_INFLIGHT_COST` és 4 MiB.
+- `acquire` retorna un `IoPermitFut`; un cop s'obté el `IoPermit`, es pot iniciar l'operació.
+- `read_at`, `write_at`, `readv_at` i `writev_at` executen dins del permís la transferència en un punt determinat corresponent; `read_at` i `readv_at` accepten `&File<D>`, `writev_at` també accepta `&File<D>` i requereix `FsExtDriver`, i `write_at` accepta `&mut File<D>`.
+- `set_share`, `share` i `set_class_cfg` ajusten la quota i els paràmetres de cost de cada categoria d'I/O.
+
+### Operacions esteses
+
+En activar `ext`, `hio_fs::ext` ofereix `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` i `unsafe fn from_raw`. Els pèrtols d'interval i les operacions d'enllaç requereixen `FsExtDriver`.
+
+En activar `watch`, `FileWatch::open` accepta el controlador, la ruta i un `WatchFilter`; `next` escriu els esdeveniments del directori al `Vec<DirEvent>` proporcionat per l'apidant, i `close` allibera la vigilància.
 
 ### Escriptura per sectors
 

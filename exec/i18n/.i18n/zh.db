@@ -42082,3 +42082,555 @@ P9vxm70TqxYM2qVPYYYStg Сандак сваког контекста језгра
 88dXGbst2FG3AXaY_uSwrg `ExecError` разликује поништавање задатка, панику задатка, одсуство извођача и затвореног извођача; под `std` се конвертује у `std::io::Error`, на платформи без ОС-а у `hio_trait::IoError`, с конкретним разлогом кодираним у пољу сировог системског кода, `JoinResultExt` због тога и даље разликује поништавање и панику. `TaskWakeRef` одржава 8-бајтни безатомски ручак, `TaskHdr` одржава 56 бајта, оба се чврсто држе компилативним `assert_size!`.
 GNakZMKWONZNsIWmoFjxLQ # Детаљи евалуације перформанси
 CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/lt/WMM3u5mMHrCUjUbTOIl1_w
+4EkU7xf-xEnHCnScBFjf1g # hio_exec
+eRl_D9msH_27SuIMn-UrYQ hio vieno branduolio planavimo branduolys. Viena operacinės sistemos gyva užsiima vienu atlikimo branduoliu; užduotys, paruoštosios eilės, laiko ratas ir blokavimo baseinas priklauso tai gyvai. Karštojoje planavimo kelyje užraktais nenaudojama ir atominių instrukcijų neišsiunčiama.
+yF_ZSDyQdV7vf9gAOs8UBA Aukštesniajam sluoksniui jis teikia tris galimybes: kurti ir pažadinti užduotis, pažadinti užduotis pagal terminus ir perduoti blokuojančius iškvietimus už branduolio esančioms gijoms. Užbaigimo įvykius pateikia iškvietėjo tvarkyklė, todėl tas pats branduolys gali veikti tiek su realios platformos tvarkykle, tiek su deterministiniu testavimo posistemiu, veikiančiu tik atmintyje.
+hSPAURM6WzjoR7hZLeSyMA # Našumo vertinimas
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Pagrindinės ypatybės
+fC8-Bgx5MCBqsFPdFLTgiQ Šališkas nuorodų skaičiavimas: 56 baitų užduoties antraštėje savininko gijoje naudojamas įprastas skaitliukas, o nuotolinis skaičiavimas taikomas tik tarp branduolių klonuotiems pažadintuvams; vietiniai pažadinimai, klonavimas ir atlaisvinimas atliekami įprastais skaitymais ir rašymais.
+TXLP2cKFUs24E_Gtra9t9A Puslapinės užduočių laidos: penki dydžių lygiai (nuo 128 iki 2048 B) supjaustomi iš 16 KiB puslapių su 16 B pakopa; kiekvienas branduolys kaše saugo laisvus segmentus. Karštojoje derivacijos ir užbaigimo kelyje atominių instrukcijų neišsiunčiama, adresas nekeičiamas, kol užduotis gyva. Visus puslapio segmentus grąžinus, puslapis tiesiogiai perduodamas globaliam skirstytuvui; dydžio lygis, per vieną 1 Hz žingsnį nesenaudotas, taip pat grąžina kašo segmentus atgal į puslapį, todėl laisvas branduolys ilguoju laiku atminties nenešio. „future", kuriam reikia didesnės nei 16 B pakopos, persijungia į atskirą krūvos priskirtį.
+BpFYitV89NyWT02XhI6YGA Nulinis atominių šaknies žadinimas: „block_on" šaknies „future" žadintuvas reference skaičių ir žadinimo bitą laiko savininko gyvos paprastoje vietoje; lokalaus žadinimo, klonavimo ir atpalaidavimo metu atominių instrukcijų nebeatliekama. Tik klonuotas į kitą gyvą žadintuvas atnaujinamas į stiprų reference ir per atominius laukus praneša cirkuliui. Tarpu-branduolinis žadinimas siunčiamas per be-uzrakto kabliuko vietą, todėl kiekvieno žadinimo metu užraktas nebesikreipiamas. Uždarymo signalo metu pirmiausia laukiama, kol atliekami tarpu-branduoliniai signalai baigsis, tada likę vietiniai reference perskaičiuojami į stipriųjų reference skaičių, vėluojantį žadintuvą surinks paskutinė jį atpalaidavusi gyva.
+E7B7m7pvhkZ7kWro4jyppg Vienkartinis įėjimo ciklas: vykdytojas kiekviename rate atlieka tik vieną kartą konteksto įėjimą; žadinimo čekiai, laiko stūmimas ir užduoties varymas naudoja tą patį įėjimo būseną. Rate be laikmačio pagal 64 ratų žingsnį atliekamas lėtas laiko surinkimas, todėl laisvi ar tik vietiniai ciklai kiekviename rate laiko nebekviečia.
+PPAI94LuItSPB4KFE9JqjA Atokio žadinimo varomas adaptatyvus sukimasis: tik kai tikrai tarpu-branduolinis čekis atgal grąžintas arba šaknės „future" pastebėtas atokis žadinimas, sustojimo biudžetas atnaujinamas į „SHORT_SPIN_CNT"; kiekvienas sukimasis, jei darbo nelaukiama, perpus mažinamas. Grynai vieno branduolio I/O ciklas prieš branduolio laukimą nuli sukimasi, o kai atokas gamintojas atlieka sprogimą, sėkmingai sugauti kitą žadinimą iškart po to.
+V53pdNLccBj8jLAi5kqixQ Užduotys reference nelaiko: per branduolio kontekstą išvestos užduotys fiksuoja tik konteksto numerį, pašto dėžutės rodyklę ir kartą, generavimui ir atpalaidavimui po vieną reference skaičių mažiau; tarpu-branduoliniai čekiai tiesiogiai krenta į tą pašto dėžutę, globalaus registracijos lentelės skenavimas nebeatliekamas. Pašto dėžutės per kartas panaudojamos, pasenusi čekiai grąžinami siuntėjui, todėl vėluojantys žadintuvai į naują kontekstą neužrašo.
+TqpbdrVG6t-aXM0IDeYHMw Paskirstymų nereikalaujanti pasiruošusiųjų eilė: 2 KB fiksuotas žiedas nuolat lieka pirmojo lygio podėlyje, taip pat yra vienas paskutinio pažadinimo lizdas ir intruzinis perpildymo susietasis sąrašas, pakartotinai naudojantis užduoties antraštės laukus; apkrovos antplūdžiui nurimus eilė vėl užima fiksuotą vietą.
+H6F5-VudtIJPifkKLkXO9Q Pastovaus laiko laiko nustatymas: keturių lygmių 64 vietų bitų laiko ratas bendruoju užima 4 KB; kitas galiojimo laikas apskaičiuojamas bitų matricos sukimas ir nulinių baiginių skaičiavimas vienu metu, tuščios vietos visos praleidžiamos. „with_tick_ns" leidžia žingsnį pakeisti į 250 µs arba 500 µs; keturių lygmių 64 vietų išdėstymas ir 4 KB užimtis nekinta, viso rato atstovaujamas laikas sutrumpėja su žingsniu. Sub-žingsnio galiojimo laikai eina tiksliu nanosekundžių greitu keliu; nenaudojus laiką liekama grandinė nepaliesta, tarpu-kaskadinant visa pasibaigusi grandinė perkasanti kartu, toje pačioje vietoje išlaikoma FIFO. Masės anulavimas perskaičiuojamas tik po to, kai pašalintas mažiausias esamas, kad išvengti vieno po kitą peržiūrą.
+w8qPPDikxhZRqD51lZaftA Svorio grupių planavimas: pagalbinės planavimo grupės selekcijuoja pagal mažiausią mastelio virtualų veikimo laiką; dalies skaičiavimas perskaičiuojamas iš ankst skaičiuojamais fiksuotojo pločio atvirkštiniais reikšmenimis, vieno daugybos-prielaidos ir vieno poslinkio į dešinę pakanka įkainojimui, sveikojo dalijimo nebeatliekama; įkainojimas kiekvienais 8 užduotimis imamas vieningas laikrodis, pagal grupės vidurkį užduotys įkainojamos atskirai, išsaugant dalies grįžtamąjį ryšį ir mažinant laikrodžio kvietimus; branduoliai, niekada nesenaudojantys pagalbos grupių, visiškai praleidžia laisvą atstatymą.
+zDZYF0-d31lzlZMHUfrr_g Laisvos atminties surinkimas: 1 Hz surinkimo kabliukas stumiamas kartu su cirkliu; laidos lentelė, buferių baseinas ar pavaras tuo galimi grąžinti laisvą fizinių atmintį be specialaus laikmačio užduoties; kabliukas laikomas kartomis aprašytoje tankio laidos lentelėje, registracijos ir gyvumo tikrinimo laikas pastovus, žingsnio snapshot dalijasi tuo pačiu bufferiu, stabiliai dirbant daugiau nebeskuria; užduočių laidos lentelės laisvos dydžio lygiai taip pat prikaldo prie to paties žingsnio ir tik kai tikrai yra kašo segmentai, kitas surinkimo laikas įtraukiamas į sustojimo viršutinę ribą.
+YE2L212QRhpOCmz9AasOig Lėtas blokavimo baseino paleidimas: pirmoji blokavimo užduotis sukuria darbo gyvą, po laisvo laiko galiojimo pabaigos gyva pati išeina; branduoliai, nenaudojantys blokavimo, liekančių gyvų neturi; rezultatai grąžinami per be-uzrakto vienos reikšmės kanalą, lauktojas apžiūrėjant be užrakto, anulavimas ir baseino uždarymas konvertuojami į aiškias klaidas.
+qki3G17VwDigdS06sWouxQ Kontroliuojamas išjungimas: vykdytojas pirmiausia uždaro šakninį pažadinimą, tada atšaukia aktyvias užduotis, išvalo laiko ratą, palaukia darbo gijų užbaigimo ir tik galiausiai atlaisvina tvarkyklę; pavėluoti pažadinimai pataiko tik į jau uždarytą signalą.
+mwJvJRE1g525l507Dcu3vQ „no_std" + „alloc" dviejų kelių: numatytoji „std" savybė teikia sistemos laikrodį, blokavimo gyvų baseiną ir standartinės bibliotekos klaidų konversiją; išjungus numatytas savybes, planavimo branduolys, laiko ratas ir čekių pašto dėžutė pilnai kompiliuojami; vietinė būsena perkeliama į vieną bendrą laidojimo sąsają; švariame platformoje „register_bare_tls_hook" galima registrą „esamą branduolio numerį + per branduolį laido rodyklę" atšaukimą, neregistruojant – grįžta į 0 branduolio įterptą statinę laidojimo vietą.
+FUjSdWX5QRplGnSFU0CTbw # Failų išdėstymas
+kmHvIZtuiWYisYUUVgiYOg | Failas                  | Turinys                                                                                                   |
+vdyOxa-MLitm6nLJA_1rjQ | `src/lib.rs`            | Paketo apžvalga ir viešos sąsajos eksportai.                                                              |
+FJtKP0sptdZbalTq4YkLIA | `src/task/`             | Užduočių antraštės, poslinkio nuorodų skaičiavimas, būsenų mašina ir pirminiai užduočių rankenėliai.       |
+8XJrA3EPllpEOT1itXlWhA | `src/slab.rs`           | Kiekvieno branduolio dydžio lygių užduočių laido kašas, 16 KiB puslapio segmentai ir puslapio lygio surinkimas.  |
+Q7_55eXyv2J9aRfrNoSJPQ | `src/tls.rs`            | Branduolio vietinės būsenos bendra laidojimo vieta, šeimininko gyvos vietinis ir švarios platformos laidojimo atšaukimas.   |
+xoJxqUTkpkCKIETGarSTXA | `src/cold_mutex.rs`     | Šalto keliu užraktas: šeimininko `Mutex` arba švari platforma vieno bito sukinio užraktas.      |
+y2gIfy_KrAwg4nbqXk3QlQ | `src/portable.rs`       | Panikos surinkimas, reference skaičiaus perkrovos nutraukimas ir praleidimo atgal.             |
+MBCJ9M1IhRjWKE6NVKhckw | `src/waker.rs`          | Dviejų kelių pažadinimo lentelė, pasiskolintas pažadintuvas ir tarpbranduolinių kvitų gautųjų dėžutė.     |
+GVJRckuMR1HUgoVnW5oTgw | `src/queue/`            | Pasirengimo žiedas, perpildymo susietas sąrašas, bendradarbiavimo biudžas ir branduolio kontekstas.             |
+g5cOogVDcxaoJob7FBbkpA | `src/timer/`            | Laiko ratas, miego ir laiko trūkumo pirminiai vienetai, periodinis laikinimas ir atgavimo kabliukai.       |
+JLPFzU0RPVJnld6E7ZRT2g | `src/blocking.rs`       | Pagal poreikį sukuriamas, laisvo laiko išeinantys blokavimo gyvų baseinas (tik `std`).       |
+LjPbW9lkfJpvyZic5Jxm0g | `src/exec/`             | Vykdytojo ciklas, sistemos laikrodis ir išjungimo seka.                   |
+legyWzIvLz2ebv76QWX9Qw | `src/join.rs`           | Užduoties sujungimo rankenėlė ir rezultato plėtiniai.                                                     |
+ANHsqYNsLlU58AEeLBtmRw | `src/comb.rs`           | Nuli priskirties `join`, `try_join`, `select` ir `Either`. |
+k_3KltX9Bwlqw5wFAqie8w | `src/error.rs`          | Užduoties nesėkmės priežastys.                                                                            |
+CZppEepzfclvmRLCOCNDqQ | `examples/exec_loop.rs` | Išsami demonstracija: užduočių kūrimas, vykdymo perdavimas, laikmačiai, blokavimas ir valymas išjungiant. |
+BXoO_HU2cZBOVow1rNM8zA # Naudojimas ir sąsajos
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rcwfVLHVjngV5yD8VjLRgQ //! Deterministiniame mock pavarde varomas `Executor`: užduočių derivacija,
+Ut6L17_wPoRWyjRNa1QoKQ //! bendradarbiško praleidimas, laukimas `sleep`, `interval` ir `timeout`, atkrovi
+ZUo3djH3hyAfdY0XKCRSKQ //! blokavimo uždarosio, 1 Hz surinkimo kabliuko registracija, bei demonstracija
+CJCT86hNk_6GBeYfkMTeXQ //! kaip vykdytojo ištrijimo metu foninės užduotys anuluojamos.
+eT7qr9B5S1jWcHrp2hjQvw use std::{cell::Cell, io, rc::Rc, time::Duration};
+zvY5oPbNRECVqTsWmlY-Lw use hio_exec::{
+fcEV4xlPth_aAMU-oa5OMw Executor, JoinResultExt, NS_PER_TICK, RECLAIM_INTERVAL_NS, interval, sleep, spawn_local, timeout,
+tp2m90Ua7YB0avOWdRlXKA yield_now,
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+Cw-SDgkOoIfnlIgKB25W0g use hio_trait::{DriverCfg, ReclaimHook};
+Cg0tLxRTOAeCzk6j9LQEJg /// Skaito gautų surinkimo žingsnių kiekį.
+Z-UNZOELsjlkR-NkG4plcQ struct TickHook {
+xscyI0k2RG-dTeNx8X8rtQ /// Gautų žingsnių skaičius.
+AOIC50GgtrPSqRHgxPR6vg cnt: Rc<Cell<u32>>,
+4GyI1HrY-u52SGTrVq75xw impl ReclaimHook for TickHook {
+Kxh7UUVYjeXx6nlJuc7mpg fn on_reclaim(&self, _now_ns: u64) {
+LyTt4yqrhhKF1_duD0I5hA self.cnt.set(self.cnt.get() + 1);
+DboRBgyXEKmh9xAGvbhGfA /// Laiko jį, kai „future" apleistas, nustato ženkliuką.
+2uvG0jtlLnx_YljjhahFNw struct DropProbe {
+gxMpm-hEkCvclMoDLVZddw /// Ženkliukas, dalinamas su pagrindine gyva.
+IxH9iex0nnu-Mv1lb_jyTA flag: Rc<Cell<bool>>,
+rF9OWkWZfcoj4RytZNc85w impl Drop for DropProbe {
+btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
+GLP1xA2zBaGadvEHKglZdg self.flag.set(true);
+3JKTzbuxWwWcAIzHWP8CdA /// Demonstracijos surenkamos reikšmės.
+piDMko0Jh3o-6AII-AMjZg struct Summary {
+oNYayCpFKVBn9_ht0nvEbQ /// Derivuotos užduoties išvestis, perskaityta per `JoinResultExt`.
+yBfOAZJwbBUCZvBi7fpMTA joined: u32,
+fRTDfs1jwzQnRLc71fk3dQ /// Per laisvą įėjimą derivuotos užduoties išvestis.
+feePqgu_Pqnlryflbk9dpA nested: u32,
+Kpx_4xv6JQBixQBNCUtxgg /// Atkrovi blokavimo uždarosio išvestis.
+EqMY6J0e7fzMhDhhmP-Z-w offloaded: u32,
+kGgdM3Og49azCJLQamuVgw /// Šaknės „future" miego metu gautų surinkimo žingsnių skaičius.
+HMdPmbOVH0YeZ-ctxILdvg tick: u32,
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+HJmF8kNg4QU5ayeenCrGjw let tick_cnt = Rc::new(Cell::new(0_u32));
+3tReUy7oYCI-0nyNe_W_vA let _hook = exec.register_reclaim(Rc::new(TickHook {
+2sbhWtGZKSp_maFoSfap0A cnt: Rc::clone(&tick_cnt),
+-2ytZ1Ml--ZdIZe-FFyTYQ let cleaned = Rc::new(Cell::new(false));
+nbDuof2w5Jk6NnW6iQcokw let summary = exec.block_on(async {
+otnsCGTFcvqRtzgPzLCaWQ // Derivuota užduotis prieš išvesties pagamimą tris kartus praleidžia.
+Jls2pXR2ql-2Nztpg5Hzpg let joined = exec.spawn(async {
+yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+mRaewyCGJMXpsuAnbECJIg 21_u32
+WmEMYPFMfymh1uH7y2RBUg // Laisvas įėjimas rodo į šios gyvos įėjimo kontekstą.
+qEw3WGO4MFPJzvO1cNdjJA let nested = spawn_local(async {
+bIiQTfM6xuqOeItq8SaOzg sleep(Duration::from_millis(2)).await;
+xlRkgunhLDF5cFMewovSsw 20_u32
+Zl4M2xKaCQ9aQ1QDadsjKA // Blokavimo uždaras branduolio išorėje vykdomas, rezultatas grąžinamas per ciklą.
+VZ-p_63ehXtq_Uxm-fQX_w let offloaded = exec.spawn_blocking(|| 4_u32);
+FGaXBbxV7wkbF1KVqZUOtA let joined_out = joined
+H0k-4hG7ND0b8E19Bdb10Q .await
+gVWusKgI4Z3v4Yy3U50AuQ .unwrap_or_cancel()
+ewg6TwD6kjm-Q9N6Ahj4lw .expect("a spawned task yields its output");
+siVIY7GZFPVTNv22s1DGcA let nested_out = nested.await.expect("a local task yields its output");
+eq-m8_AuSWCFVkntHQ5EOA let offloaded_out = offloaded.await.expect("a blocking job yields its output");
+AXEQgC87YJdDT4ayvfCRRA // Kiekvienas ciklas vienas žingsnis, tie patys 4 KB laiko ratas teikia.
+qtDEl7QhGAyUs4x_w5NbXQ let mut ticker = interval(Duration::from_millis(1));
+xKDGhxqN7txLW7lw8OUg0Q let first = ticker.tick().await;
+pvdjmBFO-KWmSFVlnNokXQ let second = ticker.tick().await;
+EkIO9g-Kx02f7sec8j1D5Q assert_eq!(second - first, NS_PER_TICK, "one tick per period");
+aJPGi8SWYKMAw5KACO_yUg // Vidinis „sleep" viršija galiojimo laiką, todėl lenktynės pirmiausia baigiamos per terminą.
+2ZlVznpfq246SVKSZQVD3g let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
+WLNlYlxZ-xH2YwiYa3grdw assert!(expired.is_err(), "the timeout must win the race");
+M-CMZxT46mm4nh9H1Bw0Xw // Anuliuota užduotis praneša apie anulavimą, o ne grąžinamą reikšmę.
+GWj8oUHsM8cZltOaoeQGXw let cancelled = exec.spawn(async {
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+gja0PxolGTo9yNei4k4XDg cancelled.cancel();
+xVCDbiTO52AMp-YdyPYGvg assert!(cancelled.await.is_cancelled(), "the task was cancelled");
+_vd-aKTgY2K8vHDfF8dJ6w // Simuliacinio laikrodžio perėjus per intervalą, 1 Hz kabliukas traukiamas.
+jxnf_MND5kdb9pmwj49qNQ sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
+mKUPx0JE_1sMSqVvNJNreg // Foninė užduotis sustingdžiuoja čia; vykdytojo palikimas ją anuliuoja.
+WaulKqtp_gaMwVh0IZJ43Q // Probe „future" sugavus, nepatiktą užduotį vis tiek paleis.
+ZaL55NY1MlWLzx9KfK95FQ let probe = DropProbe {
+0uJ7UA0RQDhlNK59N242mw flag: Rc::clone(&cleaned),
+imVtB12eFOJZtjJpCkiKOQ exec.spawn(async move {
+SfRza9ulqA6ujTWUbjtSbg let _probe = probe;
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+0-i67ExjsLWyZKNvMS5u7A Summary {
+TRYFhto83sakKsLiQZQ8Rw joined: joined_out,
+p7-i4ycZrVUDcpnyNtFhLw nested: nested_out,
+bqG51xrbJwQ7GtZ4hKxqvw offloaded: offloaded_out,
+UsUt5Wkp_2uGhPz4nKwYBg tick: tick_cnt.get(),
+3jwJY5UOUMGEaZjiw_FksQ drop(exec);
+EpsQVS2tRwuizmNSnzda8w assert!(cleaned.get(), "shutdown must drop the background task");
+aAX_IPXtfmsB8AAivL2ILg assert!(summary.tick >= 1, "the reclaim hook must run at 1 Hz");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+44kzrTBUdT49F5Puuqxq4A "exec: joined {}, nested {}, offloaded {}, reclaim tick {}",
+qiUDlu_DSH9ecu5Z8HsSzw summary.joined, summary.nested, summary.offloaded, summary.tick,
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+W3cJ68rdFak11ivhF-gqxA Išsamią demonstraciją, vykdomą deterministiniame testavimo posistemyje, žr. `examples/exec_loop.rs`.
+chuYXfB1PfdE_QTkVw4REw # Sąsajos
+YnngsqF6SOTVcEVutYBwzA # Vykdytojas
+soFRyia3iKx-s42pDfm61g „Executor<D, C = SystemClock>" yra „ExecutorWithClock<D, C>" alias „std" aplinkoje, sujungiantis branduolio kontekstą su pavaža; švariame platformoje sistemos laikrodžio nėra, todėl „Executor<D, C>" turi explicitai nurodyti laikrodžio tipą. Viena bendroji struktūra vienu metu aptveria abu tipus, ciklas ir uždarymo tvarka rašomi tik kartą.
+NfsmIVaS6FIladWYK8gwnQ „new", „with_driver_clock", „with_clock": sukuriamos atitinkamai su sistemos laikrodžiu, pavaros savuoju laikrodžiu arba bet kuriuo laikrodžiu; „new" prieinama tik „std" aplinkoje.
+rIfdU6ks-Ea4U7rZFj_dKg `driver`, `ctx`, `local_wake`, `enter`: atitinkamai grąžina tvarkyklę, branduolio kontekstą, ciklo pažadinimo rankenėlę arba įžengia į kontekstą.
+wJvqbXUaBL5gAl4y6BEUUQ „spawn", „spawn_blocking", „set_blocking_cfg": derivuoti užduotį, pateikti blokavimo uždarą, prieš baseino sukūrimui nustatyti jo konfigūraciją; paskutiniai du egzistuoja tik „std" aplinkoje.
+7pkA33MMF7J-hly605DYGA „set_poll_budget", „poll_budget": įdiegti arba perskaityti apžiūros biudžetą; „PollBudget" skirstoma į bendradarbiškų užduočių biudžetą ir vartotojo režimo besilaikančio apžiūros biudžetą, „from_mode" atvaizduoja „PollMode::BusyPoll" į ne daugiau kaip 50 µs sukinio langą, kitos laukimo strategijos išlaiko nutraukimo biudžetą.
+rsl33SJSOr_pMQiQBtcWsA `register_reclaim`, `unregister_reclaim`: prideda arba pašalina 1 Hz atgavimo kabliukus.
+4bgrUDfi4ixmfQDsUEJ7Hw „block_on": varomas šaknies „future". Kiekviename rate pirmiausia išvalomi tarpu-branduoliniai čekiai, stumiamas laiko ratas ir surinkimo žingsnis, atliekamas vienas bendradarbiškumo biudžetas; vieno branduolio greitas kelias, kai vietinė eilė, laukiantys čekiai arba šaknies žadinimas dar turi darbo, tiesiog perkelia į kitą ratą, tik visoms trim buvus tuščias – laukia. Be laiko ir kai pavaros „has_dirty_reclaim()" yra „false", perduodama „None" neišeinančiai blokavimui, kitaip laukiama ribotai pagal artimiausią terminą. Vietinės tuščios eilės patikra skaito tik ilgio skaičių, paruoštojo žiedo neskenuoja. Laiko rato rate be terminų, be surinkimo kabliuko ir kai pavaža nešvari – praleidžiamas laiko skaitymas, skaitymas lieka paskutinio stūmimo vietoje; vėliau prijungti santykiniai terminai ir cikliniai žingsniai pirmiausia per laikrodį atnaujina tą skaitymą, tada išverčia į absoliutų laiką. Savos pavaros „future" viduje reentrantinis kvietimas baigiamas tiesiogine klaida.
+TWrqL86N8x1K3DWh8PJE6w Įgyvendina `Clock` ir `LocalSpawn`; naikinimo metu fiksuota tvarka uždaromas signalas, atšaukiamos užduotys, laukiama darbo gijų užbaigimo ir atlaisvinama tvarkyklė.
+kH2Mr5wo4Dz_o1vutEqpdQ „SystemClock" su „Instant" kaip pradžia, skaitymas vieningais nanosekundėmis, neįskaičiuojant sistemos miego laiko, teikiamas tik „std" aplinkoje. Švariame platformoje kvietėjas per „with_clock" perduoda savo „Clock".
+xkM0Pd0YwopJRICSJV2X3g # Branduolio kontekstas ir užduotys
+5ISPQYH6z-L_VTKuoUCTAQ `CoreContext` valdo pasiruošusiųjų eilę, aktyvių užduočių lentelę, laiko ratą, tarpbranduolinių kvitų gautųjų dėžutę ir blokavimo telkinį.
+2eSVLdopN9gTe3AkP-b6xQ `new`, `with_now_ns`: sukuria kontekstą su nuliniu arba nurodytu laiko rodmeniu.
+h6OJppZwmd2wzL9nydoppA `enter`: įžengia į kontekstą ir lieka jame, kol sunaikinamas sargybinis objektas; `spawn` sukuria užduotį.
+iQV-BWIUjWHwW1Y4MG3nHw `drive_budget`, `drive_until_idle`, `drain_remote`: vykdo vieną kooperatyvinio biudžeto ratą, dirba iki neveiklumo arba apdoroja tik nuotolinius kvitus.
+aK983RBTfQa9dbUhUX4uHA „advance_time", „now_ns", „next_deadline_ns", „next_wakeup_ns", „set_clock_anchor": laiko linijos stūmimas ir užklausos; „next_deadline_ns" skaitymas atnaujinto kašo, kiekvieną kartą prijungus, atšaukus ar stūmiant; pati užklausa laiko rato nenuskolinėja.
+td1h45jTCK1jCKBoZ4WuGg „next_slab_reclaim_ns": kitas 1 Hz žingsnis užduočių laido laisvumo surinkimui, grąžinamas tik kai yra kašo segmentų.
+BddFicEHr6NzWHIv1MVeAw „register_reclaim", „unregister_reclaim", „set_remote_wake", „has_active", „ready", „wake_sink", „shutdown_active"; „set_clock_anchor", „set_blocking_cfg", „spawn_blocking", „blocking_worker_cnt", „has_blocking_pool" egzistuoja tik „std" aplinkoje.
+Tp9KdKAKabZxqeSzpASXZA „ReadyQueue" yra nuli priskirties paruoštoji eilė, pasiekta per „CoreContext::ready", viduje sudaryta iš „push_fifo", „push_lifo", „pop_fifo", „pop", „clear" ir ilgio užklausos; „drive_budget" grąžina „DriveStat { polled, has_more }". Fiksuota forma aprašoma konstančiųjų „L1_RING_CAP", „LIFO_STREAK_MAX" ir „COOP_BUDGET".
+K6DtGaZsidZO3LZMxO-pHQ „spawn_local" ir „try_spawn_local" derivuoja užduotį į dabartinį įėjimo kontekstą, „yield_now" praleidžia kartą ir perkėlimą perduoda FIFO gale. „RawTask" teikia užduoties planavimą, anulavimą, žadinimą ir sujungimą; „TaskSched" yra su užduotimi nešamas planuotojo kontraktas, „TaskHdr" yra fiksuotas 56 baitų užduoties antraštė, „current_owner_id" grąžina dabartinės gyvos savininko numerį.
+c9HukppcFMj27I8-lfgi4Q Laukiančią „JoinHandle<T>" sujungimo užduotį baigimo pranešimas išdėsto į FIFO galą, o ne į artimiausią žadinimo vietą: tik ką baigtos užduoties vieningojo lygio užduotys paprastai baigiasi tame pat rate, pirmiau paleidus sujungimo pusę tik dar kartą ją blokavo. „JoinHandle<T>" įgyvendina „Future<Output = ExecResult<T>>"; „std" aplinkoje šis alias yra „io::Result<T>", švariame platformoje – nesusijęs su priskirtimis „hio_trait::IoResult<T>"; teikia „is_finished", „cancel", „detach" ir „abort". „JoinResultExt" rezultate teikia „exec_error", „is_cancelled", „is_panicked" ir „unwrap_or_cancel", leidžiant anulavimą ir paniką atskirti.
+aV6sTm8Kik0prWBa8Bzmcw # Laikmačiai
+r1urK1dvbyX_1_tOZPRWhA „TimerWheel" yra keturių lygmių bitų laiko ratas; „new", „with_tick_ns", „arm", „disarm", „advance_into", „clear", „next_deadline_ns" aptveria prijungimą, atšaukimą, stūmimą ir užklausas; „SLOT_CNT", „WHEEL_SPAN" ir „NS_PER_TICK" aprašo fiksuotas vietas ir numatytą žingsnį, „tick_ns" ir „span_ns" praneša veikimo žingsnį ir ilgusią atstovojamą trukmę. „WHEEL_SPAN" visada skaitomas žingsniais (2²⁴ šoksniai), todėl „span_ns = WHEEL_SPAN × tick_ns": numatyta 1 ms apie 4,7 valandos, 250 µs apie 70 min., 125 µs apie 35 min.
+DuM3J6AYeJqTLF3ESDsubg „sleep" ir „sleep_until" grąžina „Sleep" su integruotu „TimerNode", atminties neskirsto; mazgas pirmos apžiūros metu inicializuojamas vietoje, todėl, kai vidinis „future" jau paruoštas ir niekada neapžiūrimas „Timeout" rašo tik galiojimo laiko aprašymą, mazgo nesukuria, „node" prieš pirmą apžiūrą grąžina „None". „timeout" ir „timeout_at" grąžina „Timeout<F>", viršijimas pranešamas „Elapsed"; „interval" grąžina „Interval", „tick" stumia pagal ciklą ir peršoka kauptus žingsnius. „Deadline" priima „Instant" (tik „std") arba nanosekundžių skaitymą.
+r5NYcZbaLwH3ETSLMf3qew `register_reclaim`, `try_register_reclaim` ir `unregister_reclaim` valdo į kontekstą einančius 1 Hz atkūrimo kabliukus; periodas – `RECLAIM_INTERVAL_NS`, registracija grąžina kartą turintį `ReclaimId`; `TimerStat { fired, reclaimed }` praneša apie viename žingsnyje suveikusius mazgų skaičių ir vykdytų kabliukų skaičių.
+h-SuNSerUgtwtKT98sKvfw `WeakReclaim<T>` registruoja nusileidus `Rc<T>` į silpną nurodymą; atkūrimo taktas nepratęsia savininko gyvavimo: kiekviename takte bandomas atlikti tik vienas atnaujinimas, kai savininkas jau paleistas, tai tampa tuščiu veiksmu, `is_alive` ir `has_reclaim` abu grąžina `false`, o tuščio ciklo laukimas pagal tai sustingsta amžinai. `new` apsupina savininką, `is_alive` tiesiogiai tikrina gyvybingumą.
+K58WoeW3PiwWogSZQZ5G3A # Blokavimo telkinys
+XgNNzy5rZZNG46kUjKjB3A Blokavimo baseinas bendruoju yra „std" savybės po. „BlockingPool" pirmą darbo gyvą sukuria tik pirmojo „spawn" metu; gyva, laisva ilgiau nei „idle_timeout", pati išeina.
+E9z5r4TVQLfPnyt2htbAKQ `new(cfg)`, `with_wake(cfg, wake)`: pagal konfigūraciją sukuriamas baseinas, antrasis įtraukia ciklo pabudinimo šaltinį.
+ycFpsZClKPLuT1bjSSyN_w `spawn`: pateikia uždarymą ir grąžina `BlockingHandle<R>`.
+IP7rs5_r0nlYqx1kkd0oOw `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: leidžia stebėti skaitiklius arba išjungti telkinį.
+f3zlk4_jPkAxDBKYhNMwKw „BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }": numatyta riba „DEFAULT_MAX_THREAD", numatyta laisva „DEFAULT_IDLE_TIMEOUT"; „worker_init" yra kabliukas, kurią kiekviena darbo gyva vykdo kartą prieš pirmą užduotį, numatyta – be veiksmų, platforma gali ja nustatyti energijos efektyvumo branduolio prisijungimą ar foninį QoS.
+Cmkh-cLvk2L2D6bWFSJVjg `BlockingHandle` įgyvendina `Future<Output = io::Result<R>>`, teikia `is_finished`, `cancel` ir `abort`; sunaikinus rankenėlę užduotis atšaukiama.
+a5eioPp599XTkMY4w2xDng `spawn_blocking` ir `try_spawn_blocking`: pateikia uždarymą kontekste, į kurį šiuo metu įžengta.
+cVlQc4wUcFaLRwWj9sVdTQ # Tarpbranduoliniai pažadinimai ir klaidos
+bCnXh7HeDG9qzrnhrc2xog `WakeDrainQueue` yra savininko greno pusėje esanti bilietų pašto dėžutė; `set_remote_wake` įdiegia ciklo pabudinimo šaltinį; `WakeReturn` yra gamintojo lauselė, perduodama nuotolinei grenei.
+P9vxm70TqxYM2qVPYYYStg Kiekvieno branduolio konteksto gautųjų dėžutė registruojama segmentuotame registre pagal savininko giją ir konteksto numerį, o gamintojo rankenėlė pagal numerį paimama tik tada, kai užduotis grąžina kvitą. Išregistruojama tik uždarius gautųjų dėžutę, o pavėluotus kvitus siuntėjas atlaisvina vietoje.
+88dXGbst2FG3AXaY_uSwrg „ExecError" atskiria užduoties anulavimą, užduoties paniką, vykdytojo trūkumą ir uždarą vykdytoją; „std" aplinkoje konvertuojama į „std::io::Error", švariame platformoje – į „hio_trait::IoError", konkreti priežastis kodinama pirmtakinio sistemos kodo lauke, „JoinResultExt" todėl vis tiek gali atskirti anulavimą nuo panikos. „TaskWakeRef" išlaiko 8 baitų nulio atominių rankenėlę, „TaskHdr" išlaiko 56 baitus, abi kompiliavimo metu „assert_size!" įtvirtintos.
+GNakZMKWONZNsIWmoFjxLQ # Našumo vertinimo detalės
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@bench.md/tg/x2H82OiAlYmIa7YC7MhuAw
+05aDS2oqWisHg55WXos8ow hio_exec 8 сценариҳои муқоисашавандаро фаро мегирад, нисбати миёнаи геометрии суръат ×2.9.
+1Ij_dZ_bnikmZRYktYSCqQ ![Нисбати миёнаи геометрии суръати hio_exec нисбат ба рақибон](https://x-0.kdns.fr/bzyM99c_sromt5ypjTSoxei0XX2B6JQjJESL-lXf6wg)
+UEwryT-uxAqeTz14rGVIcw | Рақиб | Шумораи сенарияҳо | Суръатбахшии миёнаи геометрӣ |
+RXuBpnmg4w9ouy6RNviP_g | tokio | 5 | 3.1 |
+QhkNbWI5h79c5IqB63tznw | monoio | 2 | 2.9 |
+66O7AM0LD43ree8B97V5dQ | smol | 3 | 2.7 |
+BN_o5WJP39EyTMJOnl5H_A | compio | 5 | 2.4 |
+5GLvxNU3BNYm7UD4al2bqA Калонтар аз 1 нишон медиҳад, ки hio тезтар аст.
+@bench.md/mk/x2H82OiAlYmIa7YC7MhuAw
+05aDS2oqWisHg55WXos8ow hio_exec опфаќа 8 споредливи сценарија, со геометриско средно забрзување ×2,9.
+1Ij_dZ_bnikmZRYktYSCqQ ![Геометриско средно забрзување на hio_exec во споредба со конкуренцијата](https://x-0.kdns.fr/bzyM99c_sromt5ypjTSoxei0XX2B6JQjJESL-lXf6wg)
+UEwryT-uxAqeTz14rGVIcw | Конкурент | Број сценарија | Геометриско просечно забрзување |
+RXuBpnmg4w9ouy6RNviP_g | tokio | 5 | 3.1 |
+QhkNbWI5h79c5IqB63tznw | monoio | 2 | 2.9 |
+66O7AM0LD43ree8B97V5dQ | smol | 3 | 2.7 |
+BN_o5WJP39EyTMJOnl5H_A | compio | 5 | 2.4 |
+5GLvxNU3BNYm7UD4al2bqA Поголемо од 1 значи дека hio е побрз.
+@bench.md/lo/x2H82OiAlYmIa7YC7MhuAw
+05aDS2oqWisHg55WXos8ow hio_exec ຄຸມ 8 ສະຖານທີ່ປຽບທຽບໄດ້, ອັດຕາການເລັ່ງສະເລ່ຍເລກກະທູ ×2.9.
+1Ij_dZ_bnikmZRYktYSCqQ ![hio_exec ອັດຕາການເລັ່ງສະເລ່ຍເລກກະທູ ທຽບກັບແຕ່ລະຕ້ອງຕ້ານ](https://x-0.kdns.fr/bzyM99c_sromt5ypjTSoxei0XX2B6JQjJESL-lXf6wg)
+UEwryT-uxAqeTz14rGVIcw | ຄູ່ແຂ່ງ | ຈຳນວນສະຖານະການ | ອັດຕາການເລັ່ງຄ່າສະເລ່ຍເລຂາຄະນິດ |
+RXuBpnmg4w9ouy6RNviP_g | tokio | 5 | 3.1 |
+QhkNbWI5h79c5IqB63tznw | monoio | 2 | 2.9 |
+66O7AM0LD43ree8B97V5dQ | smol | 3 | 2.7 |
+BN_o5WJP39EyTMJOnl5H_A | compio | 5 | 2.4 |
+5GLvxNU3BNYm7UD4al2bqA ຄ່າທີ່ຫຼາຍກວ່າ 1 ສະແດງວ່າ hio ໄວກວ່າ。
+@README.md/da/WMM3u5mMHrCUjUbTOIl1_w
+4EkU7xf-xEnHCnScBFjf1g # hio_exec
+eRl_D9msH_27SuIMn-UrYQ hio's enkerne-schedulerkernal. Et OS-tråd ejer eksklusivt en eksekveringskern; opgaver, klarhedskø, tidshjul og blokeringspulje tilhører alle dette tråd. Schedulingens hede sti er låsfri og udsteder ingen atomære instruktioner.
+yF_ZSDyQdV7vf9gAOs8UBA Den tilbyder det øverste lag tre funktioner: at oprette og vække opgaver, at vække opgaver efter en udløbetid, og at delegere blokerende kald til tråde uden for kerne. Fuldbydelsesbegivenheder sendes ind af kaldendes driver, så samme kerne kan køre på både en reel platformdriver og en deterministisk testbagende i ren hukommelse.
+hSPAURM6WzjoR7hZLeSyMA # Ydeevneudværing
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Kerneegenskaber
+fC8-Bgx5MCBqsFPdFLTgiQ Forudjusteret referencetælling: 56-bytes opgavehoved bruger en almindelig tæller i ejertråden; kun tværkerne-klonede våkkere bruger fjernt tælling. Lokal vækning, kloning og frigørelse er alle almindelige læs/skriv.
+TXLP2cKFUs24E_Gtra9t9A Paginerede opgaveslots: fem størrelsesklasser fra 128 til 2048 bytes, 16-byte-justerede, skåret fra 16 KiB-sider. Hver kern buffrer frie blokke lokalt; de hede stier for afledning og færdiggørelse udsteder ingen atomære instruktioner, og adressen ændres ikke, mens opgaven lever. Når alle blokke i en side er returnerede, gives siden direkte tilbage til den globale allokator; størrelsesklasser, der ikke er brugt i hele én 1 Hz-takt, skubber også bufferede blokke tilbage til siden, så inaktive kernel ikke holder på hukommelse i lang tid. Futures med justeringskrav over 16 bytes falder tilbage til uafhængig heap-allokering.
+BpFYitV89NyWT02XhI6YGA Nul-atomær rod-wake: `block_on`-rodens future-wakker placerer referencetal og wake-bit i ejertrådens almindelige cel; lokal wake, kloning og frigivelse udsteder ingen atomære instruktioner. Kun wakere, der er klonede til andre tråde, opgraderes til stærke referencer og noterer via atomære felter. Tværkern-wake udsendes via en låsfri hookslot, uden lås pr. wake; ved lukkesignal venter man først, indtil pågående tværkern-signaler er afsluttet, hvorefter resterende lokale referencer omsættes til et stærkt referencetal, og forsinkede wakere genindsamles af den sidste tråd, der frigiver dem.
+E7B7m7pvhkZ7kWro4jyppg Én indgangssløkke: eksekutøren indgår kun én gang i kontekst pr. runde; wake-tickets, tidsskridt og opgaavedrivning genbruger samme indgangstilstand. En runde uden timer laver lat sampling af uret hvert 64. taktskridt, og en tom eller ren lokal sløkke kalder ikke uret hver runde mere.
+PPAI94LuItSPB4KFE9JqjA Fjern-wake-drevet adaptiv spin: kun når tickets faktisk har tværgået kernel, eller rodens future har observeret en fjern-wake, nulstilles stopbudgettet til `SHORT_SPIN_CNT`; hver spin halveres, hvis der ikke ventes på arbejde. En ren enkerne-I/O-sløkke har derfor nul spin før kerneafventning, og fjernproducerersudbrud kan gribe den næste wake straks derefter.
+V53pdNLccBj8jLAi5kqixQ Opgaver bærer ingen referencer: opgaver, der udledes via kernekontekst, registrerer kun kontekstnummer, indkassespile og generation; oprettelse og frigivelse kræver hver én referenceantal færre. Tværkern-tickets lander direkte i indkassen, uden globalt registertur. Indkasser genbruges pr. generation, udløbne tickets returneres til afsenderen, så forsinkede wakere ikke skriver ind i en ny kontekst.
+TqpbdrVG6t-aXM0IDeYHMw Allokationsfri klar-kø: en 2 KB fast ring bor permanent i L1-cache; derudover en seneste-vækning slot og en intrusiv overflow-peeked, der genbruger opgavehovedfelter. Når topbelastningen ebbes, vender køen tilbage til sin faste plads.
+H6F5-VudtIJPifkKLkXO9Q Konstant tidsbestemmelse: fire-niveauer 64-slot bitmap-tidshjul optager i alt 4 KB; næste udløbstid beregnes på én gang ved bitmaps rotation og tælling af hældende nuller, tomme slots springes alle over. `with_tick_ns` kan ændre takten til 250 µs eller 500 µs; fire-niveauer 64-slot-lægning og 4 KB-behøvet er uændret, den repræsenterbare varighed pr. fulde runde forkortes med takten. Undertak-udløbstider går via en præcis nanosekund-hedsti; uafsluttede beholdes som intakte koblet liste; ved tværniveaufokascattering genfordelt hele udløbte listen som batch, samme slot opretholder FIFO. Batch-afbestilling beregner kun én gang efter fjernelse af det nuværende minimum, undgående punktvis gennescan.
+w8qPPDikxhZRqD51lZaftA Vægtet gruppeplanlægning: hjælpeplanlægningsgrupper vælges ud fra minimum skaleret virtuel køretid. Andelsoverføring bruger forudberegnede faste-komma-omvendte; én ganke-læg og én højre-shift er tilstrækkelig til atregning, uden heltalsdivision. Atregning sampler monotone ur hvert 8. opgave og bogholder pr. opgave via batch-gennemsnit, bevarer andelsfeedback og reducerer urkalde. Kernel, der aldrig har brugt hjælpegrupper, springer fuldstændigt tom-reset over.
+zDZYF0-d31lzlZMHUfrr_g Inaktiv hukommelsegenindvindelse: 1 Hz-genvindelseshook advancerer med sløkken; slot-tabeller, bufferpulje eller drivere kan dermed aflevere inaktiv fysisk hukommelse uden dedikeret timed opgave. Hooks opbevares i en generation-denseret slot-tabel; afmelding og livstjek er konstant tid, taktsnapshot genbruger samme buffer, ingen allokering ved stationær drift. Opgave-slottabellens inaktive størrelsesklasser hænger også på denne takt, og kun når der er bufferede blokke, inddrages næste genvindelsestid i stopbudgettets øvre grænse.
+YE2L212QRhpOCmz9AasOig Ladstart blokeringspulje: først ved den første blokerende opgave oprettes en arbejstråd; efter inaktiv timeout afslutter tråden sig selv, og kernel uden blokeringsmulighed efterlader ingen tråde. Resultater returneres via en låsfri enkeltværdikanal; ventende poler uden lås, og både afbestilling og puljefluksering løses til eksplicitte fejl.
+qki3G17VwDigdS06sWouxQ Ordnet lukning: afvikleren lukker først den rod-vækning, derefter annullerer aktive opgaver, rydder tidshulet, samler arbejds-tråde, og endelig frigør driveren. For sent komne vækninger rammer kun den lukkede signal.
+mwJvJRE1g525l507Dcu3vQ `no_std` + `alloc` dobbeltspor: standard `std`-feature giver systemur, blokerende trådpulje og standardbiblioteks-fejlkonvertering. Med standardfeatures lukket compileres schedulerkernal, tidshjul og ticketindkasse fuldt ud; lokal tilstand bæres nu af en enhedlig slotinterface. Bare-metal-platforme kan bruge `register_bare_tls_hook` til at registrere en callback for "nuværende kern-id + per-kern-slot-pige"; uregistrerede falder tilbage til kern 0's indbyggede statiske slot.
+FUjSdWX5QRplGnSFU0CTbw # Filstruktur
+kmHvIZtuiWYisYUUVgiYOg | Fil                     | Indhold                                                                                      |
+vdyOxa-MLitm6nLJA_1rjQ | `src/lib.rs`            | Pakkeniveauoversigt og eksport af offentligt interface.                                      |
+FJtKP0sptdZbalTq4YkLIA | `src/task/`             | Opgaveshoveder, biaseret referencetælling, tilstandsmaskine og rå opgavehåndtag. |
+8XJrA3EPllpEOT1itXlWhA | `src/slab.rs`           | Per-kern-størrelsesklasse-opgaveslotsbuffer, 16 KiB paginering og side-niveau genindvindelse.  |
+Q7_55eXyv2J9aRfrNoSJPQ | `src/tls.rs`            | Enhedlig kerne-lokal tilstand-slot, værtstråds-locale og bare-metal slots-kallback.   |
+xoJxqUTkpkCKIETGarSTXA | `src/cold_mutex.rs`     | Kold sti-exklusivitet: værts `Mutex` eller bare-metal enkelt-byte spinlås.      |
+y2gIfy_KrAwg4nbqXk3QlQ | `src/portable.rs`       | Panik-konvergens, referencetal-overflow-afslutning og afleveringsfallback.             |
+MBCJ9M1IhRjWKE6NVKhckw | `src/waker.rs`          | Dobbeltsti vækningstabel, lånt våkker og tværkerne kupon-indboks.                            |
+GVJRckuMR1HUgoVnW5oTgw | `src/queue/`            | Klar-ring, overflow-kæde, kooperativt budget og kerneskontekst. |
+g5cOogVDcxaoJob7FBbkpA | `src/timer/`            | Tidshjul, søvn- og timeout-primitiver, periodisk timing og genbrugshager. |
+JLPFzU0RPVJnld6E7ZRT2g | `src/blocking.rs`       | Blokerende trådpulje med behovsbaseret oprettelse og inaktiv afslutning (kun `std`).       |
+LjPbW9lkfJpvyZic5Jxm0g | `src/exec/`             | Eksekutor-loop, systemur og nedlukningsrækkefølge. |
+legyWzIvLz2ebv76QWX9Qw | `src/join.rs`           | Opgave-join-håndtag og resultat-udvidelse.                                                   |
+ANHsqYNsLlU58AEeLBtmRw | `src/comb.rs`           | Null-allokerende `join`, `try_join`, `select` og `Either`. |
+k_3KltX9Bwlqw5wFAqie8w | `src/error.rs`          | Årsager til opgavefejl.                                                                      |
+CZppEepzfclvmRLCOCNDqQ | `examples/exec_loop.rs` | Komplet demo: udledning af opgaver, afståelse, tidbaseret, blokade og oprydning ved lukning. |
+BXoO_HU2cZBOVow1rNM8zA # Brug og interface
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rcwfVLHVjngV5yD8VjLRgQ //! Driver en `Executor` på en deterministisk mock-baggrund: udled opgaver,
+Ut6L17_wPoRWyjRNa1QoKQ //! samarbejdende afslutning, vent på sleep, interval og timeout, aflever en
+ZUo3djH3hyAfdY0XKCRSKQ //! blokerende closure, monter en 1 Hz genvindelseshook, og demonstrer at
+CJCT86hNk_6GBeYfkMTeXQ //! baggrundsupgaver afbestilles ved eksekutørens destruering.
+eT7qr9B5S1jWcHrp2hjQvw use std::{cell::Cell, io, rc::Rc, time::Duration};
+zvY5oPbNRECVqTsWmlY-Lw use hio_exec::{
+fcEV4xlPth_aAMU-oa5OMw Executor, JoinResultExt, NS_PER_TICK, RECLAIM_INTERVAL_NS, interval, sleep, spawn_local, timeout,
+tp2m90Ua7YB0avOWdRlXKA yield_now,
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+Cw-SDgkOoIfnlIgKB25W0g use hio_trait::{DriverCfg, ReclaimHook};
+Cg0tLxRTOAeCzk6j9LQEJg /// Tæl antallet af modtagne genvindelsestakt.
+Z-UNZOELsjlkR-NkG4plcQ struct TickHook {
+xscyI0k2RG-dTeNx8X8rtQ /// Modtagne taktantal.
+AOIC50GgtrPSqRHgxPR6vg cnt: Rc<Cell<u32>>,
+4GyI1HrY-u52SGTrVq75xw impl ReclaimHook for TickHook {
+Kxh7UUVYjeXx6nlJuc7mpg fn on_reclaim(&self, _now_ns: u64) {
+LyTt4yqrhhKF1_duD0I5hA self.cnt.set(self.cnt.get() + 1);
+DboRBgyXEKmh9xAGvbhGfA /// Sætter et flag, når den future, der bærer det, forsvinder.
+2uvG0jtlLnx_YljjhahFNw struct DropProbe {
+gxMpm-hEkCvclMoDLVZddw /// Flag deles med hovedtråden.
+IxH9iex0nnu-Mv1lb_jyTA flag: Rc<Cell<bool>>,
+rF9OWkWZfcoj4RytZNc85w impl Drop for DropProbe {
+btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
+GLP1xA2zBaGadvEHKglZdg self.flag.set(true);
+3JKTzbuxWwWcAIzHWP8CdA /// Demonstrerende samlet værdi.
+piDMko0Jh3o-6AII-AMjZg struct Summary {
+oNYayCpFKVBn9_ht0nvEbQ /// Udledte opgaves output, læst via `JoinResultExt`.
+yBfOAZJwbBUCZvBi7fpMTA joined: u32,
+fRTDfs1jwzQnRLc71fk3dQ /// Opgaveoutput udledt via fri indgang.
+feePqgu_Pqnlryflbk9dpA nested: u32,
+Kpx_4xv6JQBixQBNCUtxgg /// Afleveret blokerende closure-output.
+EqMY6J0e7fzMhDhhmP-Z-w offloaded: u32,
+kGgdM3Og49azCJLQamuVgw /// Antal genvindelsestakt modtaget under rodens future-sleep.
+HMdPmbOVH0YeZ-ctxILdvg tick: u32,
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+HJmF8kNg4QU5ayeenCrGjw let tick_cnt = Rc::new(Cell::new(0_u32));
+3tReUy7oYCI-0nyNe_W_vA let _hook = exec.register_reclaim(Rc::new(TickHook {
+2sbhWtGZKSp_maFoSfap0A cnt: Rc::clone(&tick_cnt),
+-2ytZ1Ml--ZdIZe-FFyTYQ let cleaned = Rc::new(Cell::new(false));
+nbDuof2w5Jk6NnW6iQcokw let summary = exec.block_on(async {
+otnsCGTFcvqRtzgPzLCaWQ // Udledte opgave afleverer tre gange før den producerer værdien.
+Jls2pXR2ql-2Nztpg5Hzpg let joined = exec.spawn(async {
+yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+mRaewyCGJMXpsuAnbECJIg 21_u32
+WmEMYPFMfymh1uH7y2RBUg // Frie indgang peger på kontekst, som denne tråd er indgået i.
+qEw3WGO4MFPJzvO1cNdjJA let nested = spawn_local(async {
+bIiQTfM6xuqOeItq8SaOzg sleep(Duration::from_millis(2)).await;
+xlRkgunhLDF5cFMewovSsw 20_u32
+Zl4M2xKaCQ9aQ1QDadsjKA // Blokerende closure kører uden for kerne og returnerer resultat via sløkken.
+VZ-p_63ehXtq_Uxm-fQX_w let offloaded = exec.spawn_blocking(|| 4_u32);
+FGaXBbxV7wkbF1KVqZUOtA let joined_out = joined
+H0k-4hG7ND0b8E19Bdb10Q .await
+gVWusKgI4Z3v4Yy3U50AuQ .unwrap_or_cancel()
+ewg6TwD6kjm-Q9N6Ahj4lw .expect("a spawned task yields its output");
+siVIY7GZFPVTNv22s1DGcA let nested_out = nested.await.expect("a local task yields its output");
+eq-m8_AuSWCFVkntHQ5EOA let offloaded_out = offloaded.await.expect("a blocking job yields its output");
+AXEQgC87YJdDT4ayvfCRRA // Én takt pr. periode, leveret af samme 4 KB tidshjul.
+qtDEl7QhGAyUs4x_w5NbXQ let mut ticker = interval(Duration::from_millis(1));
+xKDGhxqN7txLW7lw8OUg0Q let first = ticker.tick().await;
+pvdjmBFO-KWmSFVlnNokXQ let second = ticker.tick().await;
+EkIO9g-Kx02f7sec8j1D5Q assert_eq!(second - first, NS_PER_TICK, "one tick per period");
+aJPGi8SWYKMAw5KACO_yUg // Inner sleep overstiger udløbstid, så race slår først med timeout.
+2ZlVznpfq246SVKSZQVD3g let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
+WLNlYlxZ-xH2YwiYa3grdw assert!(expired.is_err(), "the timeout must win the race");
+M-CMZxT46mm4nh9H1Bw0Xw // Afbestillet opgave rapporterer afbestilling i stedet for returværdi.
+GWj8oUHsM8cZltOaoeQGXw let cancelled = exec.spawn(async {
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+gja0PxolGTo9yNei4k4XDg cancelled.cancel();
+xVCDbiTO52AMp-YdyPYGvg assert!(cancelled.await.is_cancelled(), "the task was cancelled");
+_vd-aKTgY2K8vHDfF8dJ6w // Når simuleringuret krydser en interval, udløses 1 Hz hook.
+jxnf_MND5kdb9pmwj49qNQ sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
+mKUPx0JE_1sMSqVvNJNreg // Baggrundsupgave stopper her; forsvinden af eksekutør afbestiller den.
+WaulKqtp_gaMwVh0IZJ43Q // Probe fanges af future, så en uforventet opgave forsvinder den stadig.
+ZaL55NY1MlWLzx9KfK95FQ let probe = DropProbe {
+0uJ7UA0RQDhlNK59N242mw flag: Rc::clone(&cleaned),
+imVtB12eFOJZtjJpCkiKOQ exec.spawn(async move {
+SfRza9ulqA6ujTWUbjtSbg let _probe = probe;
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+0-i67ExjsLWyZKNvMS5u7A Summary {
+TRYFhto83sakKsLiQZQ8Rw joined: joined_out,
+p7-i4ycZrVUDcpnyNtFhLw nested: nested_out,
+bqG51xrbJwQ7GtZ4hKxqvw offloaded: offloaded_out,
+UsUt5Wkp_2uGhPz4nKwYBg tick: tick_cnt.get(),
+3jwJY5UOUMGEaZjiw_FksQ drop(exec);
+EpsQVS2tRwuizmNSnzda8w assert!(cleaned.get(), "shutdown must drop the background task");
+aAX_IPXtfmsB8AAivL2ILg assert!(summary.tick >= 1, "the reclaim hook must run at 1 Hz");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+44kzrTBUdT49F5Puuqxq4A "exec: joined {}, nested {}, offloaded {}, reclaim tick {}",
+qiUDlu_DSH9ecu5Z8HsSzw summary.joined, summary.nested, summary.offloaded, summary.tick,
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+W3cJ68rdFak11ivhF-gqxA Den komplette demo findes i `examples/exec_loop.rs` og køres på en deterministisk testbagende.
+chuYXfB1PfdE_QTkVw4REw # Interface
+YnngsqF6SOTVcEVutYBwzA # Afvikler
+soFRyia3iKx-s42pDfm61g `Executor<D, C = SystemClock>` er et alias for `ExecutorWithClock<D, C>` under `std`, der binder en kernekontekst sammen med en driver. Bare-metal har intet systemur, så `Executor<D, C>` skal eksplicit angive urtypen. Én generic struktur bærer begge builds, og sløkke- og lukkeværdi skrives kun én gang.
+NfsmIVaS6FIladWYK8gwnQ `new`, `with_driver_clock`, `with_clock`: konstruerer henholdsvis med systemur, drivers eget ur eller vilkårligt ur; `new` er kun tilgængeligt under `std`.
+rIfdU6ks-Ea4U7rZFj_dKg `driver`, `ctx`, `local_wake`, `enter`: hent driver, kerne-kontekst, loop-vækningshåndtag, eller træd ind i konteksten.
+wJvqbXUaBL5gAl4y6BEUUQ `spawn`, `spawn_blocking`, `set_blocking_cfg`: udleder opgaver, indsender blokerende closures og sætter pulje-konfiguration før oprettelse; de sidste to eksisterer kun under `std`.
+7pkA33MMF7J-hly605DYGA `set_poll_budget`, `poll_budget`: installerer eller læser poll-budget; `PollBudget` opdeles i samarbejdende-opgavebudget og brugerfladets-busy-poll-budget; `from_mode` mapper `PollMode::BusyPoll` til et spin-vindue på højst 50 µs, mens øvrige afventningsstrategier beholder interrupt-budget.
+rsl33SJSOr_pMQiQBtcWsA `register_reclaim`, `unregister_reclaim`: tilføj eller fjern en 1 Hz genopvindingshook.
+4bgrUDfi4ixmfQDsUEJ7Hw `block_on`: driver rodens future. Hver runde rydder først tværkern-tickets, fremskynder tidshjul og genvindelsestakt, og udfører én samarbejdse-budgetrunde. Enkerne-hedsti går direkte videre til næste runde, hvis lokal kø, uafklarede tickets eller rod-wake stadig har arbejde; kun når alle tre er tomme, afventes. Med ingen timer og driverens `has_dirty_reclaim()` falsk, indsendes `None` for ubegrænset blokering, ellers begrænset afventning efter nærmeste udløbstid. Lokal tom-kø-tjek læser kun længdetal, scannet ikke klarhedsringen. En runde hvor tidshjul har ingen udløbstid, ingen genvindelseshook, og driveren er ren, springer ur læsning over; aflæsningen forbliver ved seneste fremskridt. Herefter monterede relative udløbstider og periodiske takt opdaterer først aflæsningen via uret, derefter omsættes den til absolut tid. Re-indspring i den selv-drevne future giver direkte fejl.
+TWrqL86N8x1K3DWh8PJE6w Implementerer `Clock` og `LocalSpawn`; destruktøren lukker signalet, annullerer opgaver, samler arbejds-tråde og frigør driveren i en fast rækkefølge.
+kH2Mr5wo4Dz_o1vutEqpdQ `SystemClock` bruger `Instant` som referencepunkt; aflæsninger er monotone nanosekunder med system-sleep tid fratrækket, kun tilgængeligt under `std`. På bare-metal indsendes tilkalderen sin egen `Clock` via `with_clock`.
+xkM0Pd0YwopJRICSJV2X3g # Kerne-kontekst og opgaver
+5ISPQYH6z-L_VTKuoUCTAQ `CoreContext` indeholder klar-køen, aktive-opgaver-tabel, tidshul, tværkerne kupon-indboks og blok-pulje.
+2eSVLdopN9gTe3AkP-b6xQ `new`, `with_now_ns`: oprettelse fra nul eller et givet læsning.
+h6OJppZwmd2wzL9nydoppA `enter`: træd ind i konteksten indtil vagten destrueres; `spawn` udleder en opgave.
+iQV-BWIUjWHwW1Y4MG3nHw `drive_budget`, `drive_until_idle`, `drain_remote`: udfør en runde samarbejdsbudget, kør indtil tomgang, eller behandl kun fjerntliggende kuponer.
+aK983RBTfQa9dbUhUX4uHA `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: fremskridt og forespørgsler på tidslinjen; `next_deadline_ns` læser en cache, der opdateres ved hver montering, afmelding og fremskridt; forespørgslen låner ikke tidshjulet.
+td1h45jTCK1jCKBoZ4WuGg `next_slab_reclaim_ns`: næste 1 Hz genvindelsestakt for inaktive opgaveslots, returneres kun når der er bufferede blokke.
+BddFicEHr6NzWHIv1MVeAw `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` eksisterer kun under `std`.
+Tp9KdKAKabZxqeSzpASXZA `ReadyQueue` er en null-allokerende klarhedskø, tilgængelig via `CoreContext::ready`; internt sammensat af `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` og længdeforespørgsler; `drive_budget` returnerer `DriveStat { polled, has_more }`. Fast form beskrevet af konstanterne `L1_RING_CAP`, `LIFO_STREAK_MAX` og `COOP_BUDGET`.
+K6DtGaZsidZO3LZMxO-pHQ `spawn_local` og `try_spawn_local` udleder opgaver i den nuværende indgåede kontekst; `yield_now` afleverer én gang og lader FIFO-enden håndtere genplanlægning. `RawTask` tilbyder opgaveniveau planlægning, afbestilling, wake og tilslutning; `TaskSched` er den schedulerkontrakt, opgaven bærer, `TaskHdr` er et fast 56 bytes opgavehoved, og `current_owner_id` returner nuværende trådens ejernummer.
+c9HukppcFMj27I8-lfgi4Q Opgaver, der afventer en `JoinHandle<T>`, placeres af færdiggørelsens notifikation i FIFO-enden i stedet for den seneste wake-slot: ligesiden opgaver, der lige er færdige, slutter normalt samme runde, og at køre samlebemand først kun får den til at bloker igen. `JoinHandle<T>` implementerer `Future<Output = ExecResult<T>>`; under `std` er dette alias `io::Result<T>`, på bare-metal en allokering-uafhængig `hio_trait::IoResult<T>`; tilbyder `is_finished`, `cancel`, `detach` og `abort`. `JoinResultExt` tilbyder på resultaterne `exec_error`, `is_cancelled`, `is_panicked` og `unwrap_or_cancel`, så afbestilling og panik kan behandles adskilt.
+aV6sTm8Kik0prWBa8Bzmcw # Timer
+r1urK1dvbyX_1_tOZPRWhA `TimerWheel` er et fire-niveauer bitmap-tidshjul; `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` dækker montering, afmelding, fremskridt og forespørgsler; `SLOT_CNT`, `WHEEL_SPAN` og `NS_PER_TICK` beskriver dens faste slots og standardtakt; `tick_ns` og `span_ns` rapporterer driftstakt og den længste repræsenterbare varighed. `WHEEL_SPAN` tælles altid i taktskridt (2²⁴ takt), så `span_ns = WHEEL_SPAN × tick_ns`: standard 1 ms giver ca. 4,7 timer, 250 µs ca. 70 minutter, 125 µs ca. 35 minutter.
+DuM3J6AYeJqTLF3ESDsubg `sleep` og `sleep_until` returnerer en `Sleep` med indlejret `TimerNode`, uden at allokere hukommelse; noden initialiseres in-place ved første polling, så en `Timeout`, hvis inder future allerede er klar og aldrig polles, kun skriver en udløbstidsbeskrivelse uden at konstruere noden; `node` returnerer `None` før første polling. `timeout` og `timeout_at` returnerer `Timeout<F>`; timeout rapporteres som `Elapsed`; `interval` returnerer `Interval`, og `tick` fremskyder pr. periode og springer over opsamlede takt. `Deadline` accepterer `Instant` (kun `std`) eller et nanosekund-reading.
+r5NYcZbaLwH3ETSLMf3qew `register_reclaim`, `try_register_reclaim` og `unregister_reclaim` administrerer 1 Hz-reclaim-hooks i contexten med perioden `RECLAIM_INTERVAL_NS`. Registrering returnerer en generation-bærende `ReclaimId`; `TimerStat { fired, reclaimed }` rapporterer antallet af udløste noder og udførte hooks pr. fremdrift.
+h-SuNSerUgtwtKT98sKvfw `WeakReclaim<T>` nedgraderer `Rc<T>` til en svag reference og registrerer derefter; reclaim-takten forlænger ejerens levetid ikke: hver tak forsøges opgradering kun én gang, og når ejeren er frigivet, er det en tomoperation; `is_alive` og `has_reclaim` returnerer begge `false`, hvorefter idle-loopen parkerer uendeligt. `new` kapsler ejeren; `is_alive` tjekker levestatus direkte.
+K58WoeW3PiwWogSZQZ5G3A # Blok-pulje
+XgNNzy5rZZNG46kUjKjB3A Blokeringspuljen befinder sig som helhed under `std`-feature. `BlockingPool` opretter sin første arbejstråd først ved den første `spawn`; tråde, der har været inaktive længere end `idle_timeout`, afslutter sig selv.
+E9z5r4TVQLfPnyt2htbAKQ `new(cfg)` og `with_wake(cfg, wake)`: opretter poolen efter konfigurationen; sidstnævnte medfølger en loop-vågningskilde.
+ycFpsZClKPLuT1bjSSyN_w `spawn`: indsend en closure og returner `BlockingHandle<R>`.
+IP7rs5_r0nlYqx1kkd0oOw `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: observer tellet eller luk puljen.
+f3zlk4_jPkAxDBKYhNMwKw `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: standard øvre grænse `DEFAULT_MAX_THREAD`, standard inaktiv `DEFAULT_IDLE_TIMEOUT`; `worker_init` er en hook, der udføres én gang pr. arbejstråd før den første opgave; standard er ingen handling, platformen kan bruge den til at sætte energieffektiv kernebinding eller baggrunds-QoS.
+Cmkh-cLvk2L2D6bWFSJVjg `BlockingHandle` implementerer `Future<Output = io::Result<R>>` og tilbyder `is_finished`, `cancel` og `abort`; at smide håndtaget annullerer opgaven.
+a5eioPp599XTkMY4w2xDng `spawn_blocking` og `try_spawn_blocking`: indsend en closure til den aktuelle indtrådte kontekst.
+cVlQc4wUcFaLRwWj9sVdTQ # Tværkerne-vækning og fejl
+bCnXh7HeDG9qzrnhrc2xog `WakeDrainQueue` er en billetterboks på ejertrådens side; `set_remote_wake` installerer loop-vågningskilden; `WakeReturn` er producenthåndtaget, der udleveres til fjerntråden.
+P9vxm70TqxYM2qVPYYYStg Hver kerne-konteksts indboks registreres i et skifte-registrat efter ejertråd og kontekstnummer; når en kupon vender tilbage til en opgave, hentes producenthåndtaget efter nummer. Indbakken registreres først ved lukning; for sent komne kuponer frigøres af afsenderen på stedet.
+88dXGbst2FG3AXaY_uSwrg `ExecError` skelner mellem opgave-afbestilling, opgave-panik, manglende eksekutør og lukket eksekutør; under `std` konverteres til `std::io::Error`, på bare-metal til `hio_trait::IoError`, med den konkrete årsag kodet i råsystemkod-feltet, så `JoinResultExt` stadig kan skelne afbestilling fra panik. `TaskWakeRef` forbliver en 8 bytes nul-atomær handle, og `TaskHdr` forbliver 56 bytes; begge fastlåst af kompileringstidens `assert_size!`.
+GNakZMKWONZNsIWmoFjxLQ # Detaljer for ydeevneudværing
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }
+@README.md/eu/WMM3u5mMHrCUjUbTOIl1_w
+4EkU7xf-xEnHCnScBFjf1g # hio_exec
+eRl_D9msH_27SuIMn-UrYQ hio-ren nukleozko zuzketa-nukleoa. OS-hileta batek nuklea bakarrik hartzen du; zeregina, prest-ilara, denbora-errua eta blokeo-pilak hileta horiarenak dira; zuzketa bide-beroetan sukurik ez da erabiltzen eta ordena atomikorik ez da emititzen.
+yF_ZSDyQdV7vf9gAOs8UBA Gailur-geruzari hiru gauza ematen dizkio: zereginak sortu eta piztea, muga-denborarekin zereginak piztea, eta blokeo deiak nukleo kanpoko hodeiari ematea. Betete-ekitaldiak deilearen gidariak bidaltzen ditu; beraz, nukleo berbera plataformaren gidari errealetan zein memorian soilik oinarritutako test-kate deterministikoetan funtziona dezake.
+hSPAURM6WzjoR7hZLeSyMA # Prestazio-evaluazioa
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_80e2-l1a72VuFQgP6SQvA # Ezaugarri nagusiak
+fC8-Bgx5MCBqsFPdFLTgiQ Kontagarri biesatua: 56 byteko zeregin-goiburua hodei jabeak kontagarri normala erabiltzen du; nukleo arteko kloka pizgarriak baino ez du kanpoko kontagarria erabiltzen; toki-pizteak, klokeak eta askatzeak irakurpen-idazketa normalak dira.
+TXLP2cKFUs24E_Gtra9t9A Zeregina-txoko orrialdekatuak: 128 eta 2048 byte arteko bost tamaina-klase 16 byte-ean lerrokatuak, 16 KiB orrialdeetatik ebakita; nukleoko cacheak hutsblokeak gordetzen ditu, sortze eta osatze bide-beroetan ordena atomikorik ez da emititzen, eta helbidea zeregina bizirik dagoen bitartean ez da aldatzen; orrialde osoko bloke guztiak itzultzen direnean orrialdea zuzenean banatzaile globalari ematen zaio, eta 1 Hz erritmo batez jarraian erabiltzen ez den tamaina-klaseak cacheko blokeak orrialdera itzultzen ditu, hutsen nukleoak ez duela memoria luze gordetzen. 16 byte baino handiagoa lerrokatzea eskatzen duen future banatze independentera bueltatzen da.
+BpFYitV89NyWT02XhI6YGA Esnatzera zero-atomikoa: `block_on` raiz-are futurearen esnatzaleak erreferentzia-zenbaketa eta esnatzera-leioa hileta-jabearen solasean gordetzen ditu; lokal-esnatzera, kloka eta askapena ez du ordena atomikorik emititzen; bestelako hiletara klokatutako esnatzaleak erreferentzia handia bilakatzen da eta eremu atomikoaren bidez zikloa jakinarazten du. Nukleoen arteko esnatzera sukurik gabeko hama baten bidez emititzen da; ez da sukurik erabiltzen esnatzera bakoitzeko; itxiera seinalean lehenbizi nukleoen arteko seinaleak bukatzea zain egoten da, eta gero gainerako erreferentzia lokalak erreferentzia handiko zenbatarako bihurtzen dira, berretxiko esnatzaleak azken askatzaileak gordetzen ditu.
+E7B7m7pvhkZ7kWro4jyppg Sarrera bakarreko zikloa: exekutoreak ziklo bakoitzean testuinguru-sarrera bakarra egiten du; esnatzera-tikeak, denbora-aurrerabidea eta zeregina-gobernuak sarrera-egoera bera erabiltzen dute; tenperiadun gabe zikloa 64 ziklorako erritmoan denbora-orria atzeratuta lagintzen du, hutsen edo lokal zikloak ez du ziklo bakoitzean denbora-orria deitzeko.
+PPAI94LuItSPB4KFE9JqjA Urruti-esnatzera gidatutako biraketa egokigarria: tikeak zuzenean nukleoen artean bueltatzen direnean edo raiz-are futureak urruti-esnatzera detektatzen duenean besterik ez, geldo-presupuestoa `SHORT_SPIN_CNT`-ra berrezarri behar da; biraketa bakoitzak lana itxaron gabe gertatzen bada erdibete bihurtzen da. Nukleozko I/O ziklo puruak kernel itxaron aurretik zero-biraketa egiten du, eta urruti-ehurgailuen ustiapenean hurrengo esnatzera harrapatzen du.
+V53pdNLccBj8jLAi5kqixQ Zereginak ez du erreferentziarik gordetzen: nukleoko testuinguruz sortutako zereginak testuinguru-zenbakia, posta-ontzi-apuntaldea eta edizioa erregistratzen ditu; sortzean eta askean erreferentzia-zenbaketa bat gutxiago egiten da; nukleoen arteko tikeak zuzenean posta-ontzi horretara erortzen dira, erregistro globala eskaniatu gabe. Posta-ontzia edizioz erabilera berrizten da, adina pasatutako tikeak igileari bueltatzen zaizkio, berretxiko esnatzaleak ezin du testuinguru berrikoan idazti.
+TqpbdrVG6t-aXM0IDeYHMw Banatze gabeko prestutasun ilara: 2 KB finkoko erloka lehen mailako cachean iraungarria da; gainera, azken pizte-leankea bat eta zeregin-goiburuko eremuen berrerabileran oinarritutako gainditutako esteka erasokorra daude; gorakada egin ondoren ilara finko erabilerara itzultzen da.
+H6F5-VudtIJPifkKLkXO9Q Denbora-kostea konstantea den tenperiaketa: lau mailako 64-ehundoko bit-mapen denbora-errua 4 KB okupatzen du guztira; hurrengo muga-denbora bit-maparen biraketa eta huts-bit kopuraketa batez kalkulatzen da, eutsi-ehun guztiak saltatzen dira. `with_tick_ns`-ek erritmoa 250 µs edo 500 µs-ra alda dezake; lau mailako 64-ehuneko egitura eta 4 KB okupazioa ez dira aldatzen, erru osoak adieraz dezakeen denbora erritmoarekin murrizten da; sub-erritmo muga-denborak nanosegundo zehatzeko bide azkarra erabiltzen du, iristen baino lehen zerrenda loturak ez dira mugitzen, maila arteko baliabideetan zerrenda osoa berriz banatzen da, ehu berbera FIFO ordena mantentzen du. Talde-utzketa muga gutxienak baztertu ondoren kalkulu bakarra egiten du, bakoitzeko berriro eskanatzea saihesteko.
+w8qPPDikxhZRqD51lZaftA Pentsu-taldezko zuzketa: laguntzaile zuzketa-taldea murrizketaren bitartez kalkulatu den denbora birtuala minimoa hautatzen du; partehartze-kalkulua aurrekalkulatu den inbertsio finko-puntuak erabiltzen ditu, biderketa-batura batekin eta eskerrera lerrakada batekin faktura egiten du, zenbaki-osoko zatiketa ez da egiten; fakturaketa 8 zereginen erdiko denbora-monotonoa laginketan hartzen du, tala batean batura zereginaka sartzen da, partehartze-erreakzioa mantenduz denbora deien kopurua murriztzen du; laguntzaile taldea erabili gabeko nukleoa hutsen berrabiaraztea guztiz saltatzen du.
+zDZYF0-d31lzlZMHUfrr_g Hutsen memoria berriztea: 1 Hz berrizte-hamakak zikloarekin aurreratzen da, txoko-taulak, bufferra-pilak edo gidatzaileak hutsen memoria fisikoa itzul dezakete zeregina denbora-orri berezirik gabe; hamakak edizioz dotoretako txoko-taulan gordetzen dira, deskregistroa eta biderketa konstante-denborakoak dira, erritmo-snapshotak buffer bera erabiltzen du, egonkortu den uneetan ez da banaketarik egiten; zeregina-txoko taulako huts tamaina-klaseak erritmo honekin ere lotuta daude, eta cache-blokerik bada besterik ez, hurrengo berritze-denbora geldo-muga gorenean sartzen da.
+YE2L212QRhpOCmz9AasOig Blokeo-pila atzeratutako abioa: lehen zeregina blokeanteak lan-hileta sortzen du, hutsen muga denboran zehar hilabeteak bere buruaz amaitzen da; blokeo-ahalmenik erabiltzen ez duen nukleoak ez du hilabete gerorik gordetzen; emaitza sukurik gabeko balio bakarreko kanalaren bidez bueltatzen da, itxarailuak ez du sukurik erabiltzen; utzketa eta pila itxera akats esplizitzen bihurtzen dira.
+qki3G17VwDigdS06sWouxQ Itxiera ordenukatua: exekuziorak lehen goi-pizlea itxiten du, gero zeregin aktiboak utzita, denbora-errotak garbituta, hodei laneak biltzen, eta azkenik gidaria askatzen; beraz heldutako pizteak itxita dauden seinaleak baino ez du hartzen.
+mwJvJRE1g525l507Dcu3vQ `no_std` + `alloc` bikoitzeko ibilbidea: lehenetsita `std` ezaugarriak sistema-denbora, blokeo hilabete-pila eta liburutegi estandarraren akats-bihurketa ematen ditu; lehenetsi ezaugarria itxita, zuzketa-nukleoa, denbora-errua eta tike-posta-ontziak osorik konpilatu egiten dira, egoera lokala unificado txoko-azar batek kargatzen du, zutoin plataforma eragileak `register_bare_tls_hook` erabiliz "nukleu gaurkoko zenbakia + nukleo koetako txoko-apuntaldea" deialdia erregistratzen du, erregistratzen ez bada 0 nukleuko statico txoko barnean bueltatzen da.
+FUjSdWX5QRplGnSFU0CTbw # Fitxategi-kokapena
+kmHvIZtuiWYisYUUVgiYOg | Fitxategia              | Edukia                                                                                       |
+vdyOxa-MLitm6nLJA_1rjQ | `src/lib.rs`            | Pakete-mailako gainbegirada eta interfeze publikoak esportatzea.                             |
+FJtKP0sptdZbalTq4YkLIA | `src/task/`             | Zeregin-burua, hitzpandutako erreferentzia-zenbaketa, egoera-makina eta zeregin-hasiera-ateketa.       |
+8XJrA3EPllpEOT1itXlWhA | `src/slab.rs`           | nukleoko tamaina-klaseko zeregina-txoko cachea, 16 KiB orrialdeak ebakitzea eta orrialde-leroko berriztea.  |
+Q7_55eXyv2J9aRfrNoSJPQ | `src/tls.rs`            | nukleoko egoera unificado txoko-azarra, agintzaile hileta-lokalak eta zutoin txoko-deialdiak.   |
+xoJxqUTkpkCKIETGarSTXA | `src/cold_mutex.rs`     | Bide-hotzetako esklusioa: agintzaile `Mutex`a edo zutoin byte bakarreko biraketa-sukurra.      |
+y2gIfy_KrAwg4nbqXk3QlQ | `src/portable.rs`       | Panika konbergentzia, erreferentzia-zenbaketa gainborda amaitzea eta utzketa-errenkada.             |
+MBCJ9M1IhRjWKE6NVKhckw | `src/waker.rs`          | Bikoiz bideko pizte-taula, mailegatu pizgarria eta nukleo arteko sartzailuko tikiak.         |
+GVJRckuMR1HUgoVnW5oTgw | `src/queue/`            | Prestutasun-eremua, gainjario zerrenda lotua, elkarlana-errama eta nukleo-kontextua.             |
+g5cOogVDcxaoJob7FBbkpA | `src/timer/`            | Denbora-birraketa, lo-tegi eta denbora-irabazte primitiboak, periodiko denbora-egokitzera eta berrizkutatze-hooka.       |
+JLPFzU0RPVJnld6E7ZRT2g | `src/blocking.rs`       | Beharrez sortutako, hutsenean amaitutako blokeo hileta-pila (`std` bakarrik).       |
+LjPbW9lkfJpvyZic5Jxm0g | `src/exec/`             | Exekutore zikloa, sistema-erloja eta itzultzeko ordena.                   |
+legyWzIvLz2ebv76QWX9Qw | `src/join.rs`           | Zeregin elkarreragintza manipuluak eta emaitza hedapenak.                                    |
+ANHsqYNsLlU58AEeLBtmRw | `src/comb.rs`           | Zenbaki-zeroko banaketako `join`, `try_join`, `select` eta `Either`. |
+k_3KltX9Bwlqw5wFAqie8w | `src/error.rs`          | Zeregin hutsa-arrastak.                                                                      |
+CZppEepzfclvmRLCOCNDqQ | `examples/exec_loop.rs` | Erakustaldia osoa: zeregina eratorri, utzi, orduak, blokeak eta itxierako garbiketa.         |
+BXoO_HU2cZBOVow1rNM8zA # Erabilera eta interfezeak
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+rcwfVLHVjngV5yD8VjLRgQ //! Mock atzealde deterministiko baten gainean `Executor` bat gidatzea: zeregina sortzea,
+Ut6L17_wPoRWyjRNa1QoKQ //! elkarlanean utzi, sleep, interval eta timeout itxaroten, blokeo
+ZUo3djH3hyAfdY0XKCRSKQ //! itxura kargatuta, 1 Hz berrizte-hama gehituta, eta exekutorea suntsitzean
+CJCT86hNk_6GBeYfkMTeXQ //! atze-leroko zereginak utzitako erakusteko.
+eT7qr9B5S1jWcHrp2hjQvw use std::{cell::Cell, io, rc::Rc, time::Duration};
+zvY5oPbNRECVqTsWmlY-Lw use hio_exec::{
+fcEV4xlPth_aAMU-oa5OMw Executor, JoinResultExt, NS_PER_TICK, RECLAIM_INTERVAL_NS, interval, sleep, spawn_local, timeout,
+tp2m90Ua7YB0avOWdRlXKA yield_now,
+nk3uJE6pthciaNUV4EfdXQ use hio_mock::MockDriver;
+Cw-SDgkOoIfnlIgKB25W0g use hio_trait::{DriverCfg, ReclaimHook};
+Cg0tLxRTOAeCzk6j9LQEJg /// Jaso den berrizte-erritmonen kopurua zenbatzen du.
+Z-UNZOELsjlkR-NkG4plcQ struct TickHook {
+xscyI0k2RG-dTeNx8X8rtQ /// Jasotako erritmo kopurua.
+AOIC50GgtrPSqRHgxPR6vg cnt: Rc<Cell<u32>>,
+4GyI1HrY-u52SGTrVq75xw impl ReclaimHook for TickHook {
+Kxh7UUVYjeXx6nlJuc7mpg fn on_reclaim(&self, _now_ns: u64) {
+LyTt4yqrhhKF1_duD0I5hA self.cnt.set(self.cnt.get() + 1);
+DboRBgyXEKmh9xAGvbhGfA /// Bere futurea baztertu denean leioa ezartzen du。
+2uvG0jtlLnx_YljjhahFNw struct DropProbe {
+gxMpm-hEkCvclMoDLVZddw /// Hileta nagusiarekin partekatutako leioa.
+IxH9iex0nnu-Mv1lb_jyTA flag: Rc<Cell<bool>>,
+rF9OWkWZfcoj4RytZNc85w impl Drop for DropProbe {
+btcZi1RBNK-HTDVU4taX-Q fn drop(&mut self) {
+GLP1xA2zBaGadvEHKglZdg self.flag.set(true);
+3JKTzbuxWwWcAIzHWP8CdA /// Demonstrazioaren bidez bildutako balioa.
+piDMko0Jh3o-6AII-AMjZg struct Summary {
+oNYayCpFKVBn9_ht0nvEbQ /// Sortutako zereginaren irteera, `JoinResultExt` bidez irakurria.
+yBfOAZJwbBUCZvBi7fpMTA joined: u32,
+fRTDfs1jwzQnRLc71fk3dQ /// Sarrera libreak sortutako zereginaren irteera.
+feePqgu_Pqnlryflbk9dpA nested: u32,
+Kpx_4xv6JQBixQBNCUtxgg /// Kargatutako blokeo itxuraren irteera.
+EqMY6J0e7fzMhDhhmP-Z-w offloaded: u32,
+kGgdM3Og49azCJLQamuVgw /// Raiz-are futurea lo dagoen bitartean jasotako berrizte-erritmonen kopurua.
+HMdPmbOVH0YeZ-ctxILdvg tick: u32,
+Fc3nXG0KXlhoeiAKT_J4xA fn main() -> io::Result<()> {
+b9NoDBcG6XsuyPHWf0cu-g let (driver, _wake) = MockDriver::new(&DriverCfg::new())?;
+_xmyv2sKB1f6qT4W9CtCdw let exec = Executor::with_driver_clock(Rc::clone(&driver));
+HJmF8kNg4QU5ayeenCrGjw let tick_cnt = Rc::new(Cell::new(0_u32));
+3tReUy7oYCI-0nyNe_W_vA let _hook = exec.register_reclaim(Rc::new(TickHook {
+2sbhWtGZKSp_maFoSfap0A cnt: Rc::clone(&tick_cnt),
+-2ytZ1Ml--ZdIZe-FFyTYQ let cleaned = Rc::new(Cell::new(false));
+nbDuof2w5Jk6NnW6iQcokw let summary = exec.block_on(async {
+otnsCGTFcvqRtzgPzLCaWQ // Sortutako zereginak balioa eman aurretik hiru aldiz uzten du.
+Jls2pXR2ql-2Nztpg5Hzpg let joined = exec.spawn(async {
+yZy_Rzrj2eAycvzxg6UVDQ for _ in 0..3 {
+qOg660nUVrVh6TlcAgq5yQ yield_now().await;
+mRaewyCGJMXpsuAnbECJIg 21_u32
+WmEMYPFMfymh1uH7y2RBUg // Sarrera librea hileta honen sarrera-testuingurura doaz.
+qEw3WGO4MFPJzvO1cNdjJA let nested = spawn_local(async {
+bIiQTfM6xuqOeItq8SaOzg sleep(Duration::from_millis(2)).await;
+xlRkgunhLDF5cFMewovSsw 20_u32
+Zl4M2xKaCQ9aQ1QDadsjKA // Blokeo itxurak nukleoaz kanpo exekutatzen da, eta zikloak emaitza bueltatzen du.
+VZ-p_63ehXtq_Uxm-fQX_w let offloaded = exec.spawn_blocking(|| 4_u32);
+FGaXBbxV7wkbF1KVqZUOtA let joined_out = joined
+H0k-4hG7ND0b8E19Bdb10Q .await
+gVWusKgI4Z3v4Yy3U50AuQ .unwrap_or_cancel()
+ewg6TwD6kjm-Q9N6Ahj4lw .expect("a spawned task yields its output");
+siVIY7GZFPVTNv22s1DGcA let nested_out = nested.await.expect("a local task yields its output");
+eq-m8_AuSWCFVkntHQ5EOA let offloaded_out = offloaded.await.expect("a blocking job yields its output");
+AXEQgC87YJdDT4ayvfCRRA // Ziklo bakoitzean erritmo bat, 4 KB denbora-erru bereak emana.
+qtDEl7QhGAyUs4x_w5NbXQ let mut ticker = interval(Duration::from_millis(1));
+xKDGhxqN7txLW7lw8OUg0Q let first = ticker.tick().await;
+pvdjmBFO-KWmSFVlnNokXQ let second = ticker.tick().await;
+EkIO9g-Kx02f7sec8j1D5Q assert_eq!(second - first, NS_PER_TICK, "one tick per period");
+aJPGi8SWYKMAw5KACO_yUg // Barne sleep-a muga-denboraz gainditzen du, beraz lasterketak lehenbizi muga gainditzen du.
+2ZlVznpfq246SVKSZQVD3g let expired = timeout(Duration::from_millis(1), sleep(Duration::from_secs(5))).await;
+WLNlYlxZ-xH2YwiYa3grdw assert!(expired.is_err(), "the timeout must win the race");
+M-CMZxT46mm4nh9H1Bw0Xw // Utzitako zereginak utzketa ematen du balio itzultzea baino.
+GWj8oUHsM8cZltOaoeQGXw let cancelled = exec.spawn(async {
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+gja0PxolGTo9yNei4k4XDg cancelled.cancel();
+xVCDbiTO52AMp-YdyPYGvg assert!(cancelled.await.is_cancelled(), "the task was cancelled");
+_vd-aKTgY2K8vHDfF8dJ6w // Simulatu denbora-orriak tarte bat gainditzen duenean, 1 Hz hamak aktibatzen da.
+jxnf_MND5kdb9pmwj49qNQ sleep(Duration::from_nanos(RECLAIM_INTERVAL_NS + 2 * NS_PER_TICK)).await;
+mKUPx0JE_1sMSqVvNJNreg // Atze-leroko zereginak hemen gelditzen da; exekutorea baztertzen badu, utziko da.
+WaulKqtp_gaMwVh0IZJ43Q // Probak futurek harrapatzen ditu, beraz ez da polatzen zereginak hala ere baztertuko du.
+ZaL55NY1MlWLzx9KfK95FQ let probe = DropProbe {
+0uJ7UA0RQDhlNK59N242mw flag: Rc::clone(&cleaned),
+imVtB12eFOJZtjJpCkiKOQ exec.spawn(async move {
+SfRza9ulqA6ujTWUbjtSbg let _probe = probe;
+NU_P3IvQW1S8NZb3YsPJpg sleep(Duration::from_secs(60)).await;
+0-i67ExjsLWyZKNvMS5u7A Summary {
+TRYFhto83sakKsLiQZQ8Rw joined: joined_out,
+p7-i4ycZrVUDcpnyNtFhLw nested: nested_out,
+bqG51xrbJwQ7GtZ4hKxqvw offloaded: offloaded_out,
+UsUt5Wkp_2uGhPz4nKwYBg tick: tick_cnt.get(),
+3jwJY5UOUMGEaZjiw_FksQ drop(exec);
+EpsQVS2tRwuizmNSnzda8w assert!(cleaned.get(), "shutdown must drop the background task");
+aAX_IPXtfmsB8AAivL2ILg assert!(summary.tick >= 1, "the reclaim hook must run at 1 Hz");
+w6GTIAScVXgOIf5wn_ui1Q println!(
+44kzrTBUdT49F5Puuqxq4A "exec: joined {}, nested {}, offloaded {}, reclaim tick {}",
+qiUDlu_DSH9ecu5Z8HsSzw summary.joined, summary.nested, summary.offloaded, summary.tick,
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+W3cJ68rdFak11ivhF-gqxA Erakustaldia osoa `examples/exec_loop.rs`-ean aurkitzen da, test-kate deterministikoan funtzionatzen duena.
+chuYXfB1PfdE_QTkVw4REw # Interfezeak
+YnngsqF6SOTVcEVutYBwzA # Exekuziorak
+soFRyia3iKx-s42pDfm61g `Executor<D, C = SystemClock>` `ExecutorWithClock<D, C>`-ren `std`-peko izendapena da, nukleu-testuinguru bat gidatzaile batekin lotzen duena; zutoin plataformaek ez dute sistema-denbora orri, beraz `Executor<D, C>`-k orri mota esplizizio emateko beharra du. Unibertsal egitura bakarra eraikpen biak kargatzen ditu, zikloa eta itxera ordena behin bakarrik idazita.
+NfsmIVaS6FIladWYK8gwnQ `new`, `with_driver_clock`, `with_clock`: hurrenez hurren sistemaren denbora orri, gidatzailearen orri edo edozein orri eraikitzeko; `new` `std`-pekan bakarrik erabilgarria da.
+rIfdU6ks-Ea4U7rZFj_dKg `driver`, `ctx`, `local_wake`, `enter`: gidaria, nukleo mendekotasuna, ziklo-pizte manipulua hartu, edo mendekotasunaren barruan sartu.
+wJvqbXUaBL5gAl4y6BEUUQ `spawn`, `spawn_blocking`, `set_blocking_cfg`: zeregina sortzea, blokeo itxura bidaltzea, pila sortu aurretik bere konfigurazioa ezartzea; azken biak `std`-pekan bakarrik daude.
+7pkA33MMF7J-hly605DYGA `set_poll_budget`, `poll_budget`: polatze-presupuestoa ezartzea edo irakurtea; `PollBudget` elkarlanean zeregina-presupuestoa eta erabiltzaile-egoerako lan-polatze-presupuestoan banatuta dago, `from_mode`-k `PollMode::BusyPoll` 50 µs baino handiago ez den biraketa-leihoa bihurtzen du, gainontzeko itxaronerako estrategiek ekitaldi-presupuestoa mantentzen dute.
+rsl33SJSOr_pMQiQBtcWsA `register_reclaim`, `unregister_reclaim`: 1 Hz berreskuratu-hazkiak gehitu eta kendu.
+4bgrUDfi4ixmfQDsUEJ7Hw `block_on`: raiz-are futurea gidatzen du. Ziklo bakoitzean lehenbizi nukleoen arteko tikeak garbitzen ditu, denbora-errua eta berrizte-erritmoa aurreratzen ditu, eta ziklo baten elkarlanean presupuestoa exekutatzen du; nukleozko bide azkarrak lokal ilaran, prozesatuko tikeetan edo raiz-esnatzeran lana bada zuzenean hurrengo ziklorako sartzen da, hiruak hutsak direnean besterik ez itxaroten du. Tenperiadun gabe eta gidatzaileak `has_dirty_reclaim()` gezka duenean `None` pasatzen da muga gabe blokeatzeko, ez bada hurbilenean muga-denborara mugatutako itxarona egiten da. Lokal ilara hutsa detektatzeko luzera zenbaketa soilik irakurten da, prest-zirrikulua ez da eskaniatzen. Denbora-erruak muga-denborarik ez du, berrizte-hamarik ez du eta gidatzailea zikin ez bada, zikloak denbora orria irakurtzea saltatzen du, irakurketa azken aurrerabidearen posizioan gelditzen da; gero gehitutako muga-denbora erlatiboak eta periodiko erritmoek lehenbizi orria erabiltzen dute irakurketa berrizteko, gero denbora absolututzat deskodetzen dituzte. Bere gidatzailearen future barruan berriro sartzeko akatsa zuzenean ematen da.
+TWrqL86N8x1K3DWh8PJE6w `Clock` eta `LocalSpawn` inplementatzen ditu; deskonstruktorea ordena finkoan seinaleak itxi, zereginak utzi, hodei laneak bildu eta gidaria askatu.
+kH2Mr5wo4Dz_o1vutEqpdQ `SystemClock`-k `Instant` jatorritzat hartzen du, irakurketak nanosegundo monotonoak dira, sistema-lo egonda denbora baztertuta, `std`-pekan bakarrik eskuragarri dago. Zutoin plataformaetan deialdilek `with_clock` bidez beren `Clock` pasatzen dute.
+xkM0Pd0YwopJRICSJV2X3g # Nukleo mendekotasuna eta zereginak
+5ISPQYH6z-L_VTKuoUCTAQ `CoreContext` prestutasun ilara, zeregin aktibo taula, denbora-errotua, nukleo arteko sartzailuko tikiak eta blokeo-poola gordetzen ditu.
+2eSVLdopN9gTe3AkP-b6xQ `new`, `with_now_ns`: zerotik edo irakurketa emandutik sortu.
+h6OJppZwmd2wzL9nydoppA `enter`: mendekotasunaren barruan sartu zaindariak deskonstruitu arte; `spawn` zereginak eratorri.
+iQV-BWIUjWHwW1Y4MG3nHw `drive_budget`, `drive_until_idle`, `drain_remote`: elkarlan aurrekontu bat exekutatu, atzealderoraino aurreratu, edo kanpoko tikiak baino ez prozesatu.
+aK983RBTfQa9dbUhUX4uHA `advance_time`, `now_ns`, `next_deadline_ns`, `next_wakeup_ns`, `set_clock_anchor`: denbora-lerroa aurreratzeko eta kontsultatzeko; `next_deadline_ns` gehitzean, deskonformean eta aurreratzean berriztutako cachea irakurten du, kontsultak bera ez du denbora-errua mailekatzen.
+td1h45jTCK1jCKBoZ4WuGg `next_slab_reclaim_ns`: zeregina-txoko huts berriztearen hurrengo 1 Hz erritmoa, cache-blokerik badagunean bakarrik ematen da.
+BddFicEHr6NzWHIv1MVeAw `register_reclaim`, `unregister_reclaim`, `set_remote_wake`, `has_active`, `ready`, `wake_sink`, `shutdown_active`; `set_clock_anchor`, `set_blocking_cfg`, `spawn_blocking`, `blocking_worker_cnt`, `has_blocking_pool` `std`-pekan bakarrik daude.
+Tp9KdKAKabZxqeSzpASXZA `ReadyQueue` zenbaki-zeroko banaketako prest-ilara da, `CoreContext::ready` bidez sar daitekeena, barnean `push_fifo`, `push_lifo`, `pop_fifo`, `pop`, `clear` eta luzera kontsulta erabilita osatua; `drive_budget`-k `DriveStat { polled, has_more }` ematen du. Egitura finkoa `L1_RING_CAP`, `LIFO_STREAK_MAX` eta `COOP_BUDGET` konstanteez deskribatzen da.
+K6DtGaZsidZO3LZMxO-pHQ `spawn_local` eta `try_spawn_local` gaur sartu den testuingurura zeregina sortzen dute, `yield_now`-k behin uzten du eta berriztatzea FIFO alderari ematen dio. `RawTask`-k zeregina-leroko zuzketa, utzketa, esnatzera eta konektorea eskaintzen ditu; `TaskSched` zeregina eramateko zuzkaria-akordioa da, `TaskHdr` 56 byte finkoko zeregina-goiburua da, `current_owner_id` gaur hiletaren jabe-zenbakia ematen du.
+c9HukppcFMj27I8-lfgi4Q `JoinHandle<T>` itxaroteko lotura-zereginak osatze-ekitaldiak FIFO alderari ordenatzen ditu, azken esnatzera-txokoan ez: osatutako zereginaren mailakoak normalean ziklo berean amaitzen dira, lotura aldia lehenbizi exekutatzeak berriro blokeatuko luke. `JoinHandle<T>`-k `Future<Output = ExecResult<T>>` betetzen du, `std`-pekan izendapen hori `io::Result<T>` da, zutoin plataformaetan banaketa independentea den `hio_trait::IoResult<T>`; `is_finished`, `cancel`, `detach` eta `abort` eskaintzen ditu. `JoinResultExt`-k emaitzan `exec_error`, `is_cancelled`, `is_panicked` eta `unwrap_or_cancel` ematen ditu, utzketa eta panika bereiztuz.
+aV6sTm8Kik0prWBa8Bzmcw # Denboreztatzea
+r1urK1dvbyX_1_tOZPRWhA `TimerWheel` lau mailako bit-mapen denbora-errua da, `new`, `with_tick_ns`, `arm`, `disarm`, `advance_into`, `clear`, `next_deadline_ns` gehitzea, deskonformea, aurrerabidea eta kontsulta estaltzen ditu; `SLOT_CNT`, `WHEEL_SPAN` eta `NS_PER_TICK` bere txoko finkoak eta lehenetsi erritmoa deskribatzen dituzte, `tick_ns` eta `span_ns` exekuzio-uneeko erritmoa eta adieraz daitekeen denbora luena ematen dute. `WHEEL_SPAN` beti erritmoz kalkulatzen da (2²⁴ pultsa), beraz `span_ns = WHEEL_SPAN × tick_ns`: lehenetsita 1 ms inguru 4,7 ordu, 250 µs inguru 70 minutu, 125 µs inguru 35 minutu.
+DuM3J6AYeJqTLF3ESDsubg `sleep` eta `sleep_until` barnean `TimerNode` duen `Sleep` ematen dute, ez dute memoriarik banatzen; nodoa lehen polatzean in-situ hasieratzen da, beraz barne futurea prest badago, inoiz ez da polatzen `Timeout`-k muga-denbora deskribapena soilik idazten du, nodoa ez du eraikitzen, `node`-k lehen polatze aurretik `None` ematen du. `timeout` eta `timeout_at` `Timeout<F>` ematen dute, muga gainditzeko `Elapsed` ematen du; `interval`-k `Interval` ematen du, `tick` zikloz aurreratzen du eta atzeratutako erritmoak saltatzen ditu. `Deadline`-k `Instant` (`std` bakarrik) edo nanosegundo irakurketa onartzen du.
+r5NYcZbaLwH3ETSLMf3qew `register_reclaim`, `try_register_reclaim` eta `unregister_reclaim` kontestu batera sartzen diren 1 Hz-ko berreskuratze harpideak kudeatzen dituzte, periodoa `RECLAIM_INTERVAL_NS` da; erregistroak eraldetza duen `ReclaimId` bat itzultzen du. `TimerStat { fired, reclaimed }` aurrerapen bakoitzean aktibatu diren nodoen kopurua eta exekutatutako harpideen kopurua ematen du.
+h-SuNSerUgtwtKT98sKvfw `WeakReclaim<T>` `Rc<T>` ahul-erreferentziara jaitsi eta erregistratzen du; berreskuratze erritmok ez du jabearen bizitza luzatzen: erritmo bakoitzean behin bakarrik saiatzen da igoera egiten, jabea askatuta badago huts-eragiketa bihurtzen da, `is_alive` eta `has_reclaim` biek `false` itzultzen dute, eta atsedin zikloak horrela mugagabe gelditzen da. `new` jabea biltzen du, eta `is_alive` bizitasuna zuzenean egiaztatzen du.
+K58WoeW3PiwWogSZQZ5G3A # Blokeo-poola
+XgNNzy5rZZNG46kUjKjB3A Blokeo-pila guztiz `std` ezaugarriaren pean dago. `BlockingPool`-k lehen `spawn`-ean lan-hileta lehenengoa sortzen du, `idle_timeout`-a gainditzen duen hileta bere buruaz amaitzen da.
+E9z5r4TVQLfPnyt2htbAKQ `new(cfg)` eta `with_wake(cfg, wake)`: konfigurazioaren arabera poloa sortzen dute; bigarrekiko ziklo-egortze iturri bat gehitzen du.
+ycFpsZClKPLuT1bjSSyN_w `spawn`: itxiera bidali eta `BlockingHandle<R>` bueltatu.
+IP7rs5_r0nlYqx1kkd0oOw `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: zenbakiak behatu edo poola itxi.
+f3zlk4_jPkAxDBKYhNMwKw `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: lehenetsitako muga `DEFAULT_MAX_THREAD`, lehenetsitako hutsena `DEFAULT_IDLE_TIMEOUT`; `worker_init` lan-hileta bakoitza lehen zereginaren aurretik behin bakarrik exekutatzen den hama da, lehenetsita ezer egiten ez duena, plataforma erabil dezake energia-efizientzia nukleo lotura edo atze-leroko QoS ezartzeko.
+Cmkh-cLvk2L2D6bWFSJVjg `BlockingHandle` `Future<Output = io::Result<R>>` inplementatzen du, `is_finished`, `cancel` eta `abort` ematen dituena; manipulua baztertzeak zeregin utzitzen du.
+a5eioPp599XTkMY4w2xDng `spawn_blocking` eta `try_spawn_blocking`: uneko mendekotasun barruko itxierak bidali.
+cVlQc4wUcFaLRwWj9sVdTQ # Nukleo arteko piztea eta akatsak
+bCnXh7HeDG9qzrnhrc2xog `WakeDrainQueue` jabearen hilen aldeko txartel-ontzia da; `set_remote_wake` ziklo-egortze iturria ezartzen du; `WakeReturn` urruneko hilari ematen zaion ekoizle-kudeatzailea da.
+P9vxm70TqxYM2qVPYYYStg Nukleo mendekotasun bakoitzeko sartzailua hodei jabe eta mendekotasun-zenbakiarekin zati erregistroan erregistratuta dago; zeregina tiki itzulera bidean zenbakiaren bidez ekoizle manipulua hartzen du. Sartzailua itxita dagoenean baino ez da ez-erregistroa egiten; beraz heldutako tikiak bidaltzaileak bertan askatzen ditu.
+88dXGbst2FG3AXaY_uSwrg `ExecError` zereginaren utzketa, zereginaren panika, exekutorea falta da eta exekutorea ixita bereizten ditu; `std`-pekan `std::io::Error` bihurtzen da, zutoin plataformaetan `hio_trait::IoError` bihurtzen da, eta zehazki adina sisteman kode-sistema eremuan kodetuta, `JoinResultExt`-k oraindik utzketa eta panika bereizten ditu. `TaskWakeRef`-k 8 byte zero-atomiko eskaintza mantentzen du, `TaskHdr`-k 56 byte mantentzen ditu, biak konpilazio-unean `assert_size!`-k finkatuta.
+GNakZMKWONZNsIWmoFjxLQ # Prestazio-evaluazio xehetasunak
+CYgPjLUQIfddh0jAgfPW5Q ${ ./bench/detail.md }

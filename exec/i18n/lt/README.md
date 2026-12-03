@@ -219,13 +219,15 @@ Laukiančią „JoinHandle<T>" sujungimo užduotį baigimo pranešimas išdėsto
 
 „sleep" ir „sleep_until" grąžina „Sleep" su integruotu „TimerNode", atminties neskirsto; mazgas pirmos apžiūros metu inicializuojamas vietoje, todėl, kai vidinis „future" jau paruoštas ir niekada neapžiūrimas „Timeout" rašo tik galiojimo laiko aprašymą, mazgo nesukuria, „node" prieš pirmą apžiūrą grąžina „None". „timeout" ir „timeout_at" grąžina „Timeout<F>", viršijimas pranešamas „Elapsed"; „interval" grąžina „Interval", „tick" stumia pagal ciklą ir peršoka kauptus žingsnius. „Deadline" priima „Instant" (tik „std") arba nanosekundžių skaitymą.
 
-`register_reclaim`, `try_register_reclaim` ir `unregister_reclaim` valdo įžengto konteksto 1 Hz atgavimo kabliukus, kurių periodas yra `RECLAIM_INTERVAL_NS`; `TimerStat { fired, reclaimed }` praneša per vieną poslinkį suveikusių mazgų ir įvykdytų kabliukų skaičių.
+`register_reclaim`, `try_register_reclaim` ir `unregister_reclaim` valdo į kontekstą einančius 1 Hz atkūrimo kabliukus; periodas – `RECLAIM_INTERVAL_NS`, registracija grąžina kartą turintį `ReclaimId`; `TimerStat { fired, reclaimed }` praneša apie viename žingsnyje suveikusius mazgų skaičių ir vykdytų kabliukų skaičių.
+
+`WeakReclaim<T>` registruoja nusileidus `Rc<T>` į silpną nurodymą; atkūrimo taktas nepratęsia savininko gyvavimo: kiekviename takte bandomas atlikti tik vienas atnaujinimas, kai savininkas jau paleistas, tai tampa tuščiu veiksmu, `is_alive` ir `has_reclaim` abu grąžina `false`, o tuščio ciklo laukimas pagal tai sustingsta amžinai. `new` apsupina savininką, `is_alive` tiesiogiai tikrina gyvybingumą.
 
 ### Blokavimo telkinys
 
 Blokavimo baseinas bendruoju yra „std" savybės po. „BlockingPool" pirmą darbo gyvą sukuria tik pirmojo „spawn" metu; gyva, laisva ilgiau nei „idle_timeout", pati išeina.
 
-- `new`, `with_wake`: sukuria telkinį atitinkamai be ciklo pažadinimo šaltinio arba su juo.
+- `new(cfg)`, `with_wake(cfg, wake)`: pagal konfigūraciją sukuriamas baseinas, antrasis įtraukia ciklo pabudinimo šaltinį.
 - `spawn`: pateikia uždarymą ir grąžina `BlockingHandle<R>`.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: leidžia stebėti skaitiklius arba išjungti telkinį.
 - „BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }": numatyta riba „DEFAULT_MAX_THREAD", numatyta laisva „DEFAULT_IDLE_TIMEOUT"; „worker_init" yra kabliukas, kurią kiekviena darbo gyva vykdo kartą prieš pirmą užduotį, numatyta – be veiksmų, platforma gali ja nustatyti energijos efektyvumo branduolio prisijungimą ar foninį QoS.
@@ -234,7 +236,7 @@ Blokavimo baseinas bendruoju yra „std" savybės po. „BlockingPool" pirmą da
 
 ### Tarpbranduoliniai pažadinimai ir klaidos
 
-`WakeDrainQueue` yra savininko gijos pusės kvitų gautųjų dėžutė, o `set_remote_wake` įdiegia ciklo pažadinimo šaltinį; `WakeReturn` yra nuotolinei gijai perduodama gamintojo rankenėlė; `WakerRef` yra pasiskolintas pažadintuvas, nedidinantis skaitliuko.
+`WakeDrainQueue` yra savininko greno pusėje esanti bilietų pašto dėžutė; `set_remote_wake` įdiegia ciklo pabudinimo šaltinį; `WakeReturn` yra gamintojo lauselė, perduodama nuotolinei grenei.
 
 Kiekvieno branduolio konteksto gautųjų dėžutė registruojama segmentuotame registre pagal savininko giją ir konteksto numerį, o gamintojo rankenėlė pagal numerį paimama tik tada, kai užduotis grąžina kvitą. Išregistruojama tik uždarius gautųjų dėžutę, o pavėluotus kvitus siuntėjas atlaisvina vietoje.
 

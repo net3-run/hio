@@ -14,6 +14,8 @@ Avausvaihtoehdot sitoutuvat johonkin kuljettajaan ja palauttavat suoraan `File`:
 
 Kaikilla polkuparametreilla on omat itsenäiset elinkaarensa. Lyhytelinikäiset paikalliset polut voi luovuttaa suoraan mihin tahansa toimintoon ilman kuljettajan lainan pidentämistä.
 
+Oletuksena `std` on käytössä, ja kirjasto tarjoaa kätevät rajapinnat `Path`/`OsString`-tyyppien käsittelyyn sekä kaksisuuntaiset muunnokset `std::io::Error`:iin. Kun `std` on poistettu käytöstä, rakennetaan `no_std + alloc`-tilassa ja polut välitetään `PathArg`:n kautta. `ext` ottaa käyttöön laajennetut metatiedot, välikorot, hajautettu–kerätty-I/O:n ja linkkausoperaatiot; `watch` ottaa käyttöön `FileWatch`:in. Molemmat edellyttävät `std`:n käytössä olemista.
+
 ## Suorituskyvyn arviointi
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt`in ketjutettava rakentaja: luku ja kirjoitus, luonti, eksklusiivinen luonti, katkaisu, liittäminen perään, suora kirjoitus, välimuistiton tila ja oikeusbitit.
 - `src/file.rs`: `File`n avaus, osoitetut siirrot, täyttöluenta ja tyhjennyskirjoitus, synkronointi, katkaisu, varaaminen, ohjeistus, metatiedot ja sulkeminen.
 - `src/op.rs`: Koko tiedoston luku- ja kirjoitustoiminnot sekä hakeminhallinnan vapaatoiminnot, jotka ottavat kuljettajan ja polun.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` ja `DEFAULT_MAX_INFLIGHT_COST`, rajoittaa käynnissä olevien tavujen määrän I/O-luokan mukaan.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ja `FileBufWriter`, jaettu keskeytysuudelleenyritys ja väliaikainen silmukka.
-- `src/watch.rs`: `FileWatch`, joka supistaa hakemistonvalvonnan yhden tiedoston nimeen.
+- `src/ext.rs`: `ext`-toiminnallisuuden laajennetut operaatiot, mukaan lukien aikaleimot, inode-tunnisteet, välikorot ja kovatelkkaukset sekä symboliset linkit.
+- `src/watch.rs`: `watch`-toiminnallisuuden `FileWatch`, joka rajoittaa hakemistovalvonnan yhden tiedostonimen valvontaan.
 - `src/send_file.rs`: `send_file` ja `send_file_fallback`.
 - `examples/fs_direct.rs`: Täydellinen demo, jossa välimuistitonta kirjoitusta tehdään epätasoilla lohkoilla ja tulokset luetetaan takaisin ja tarkistetaan pölöytyneen lukijan kautta.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Osoitettu siirto ja tallennushallinta
 
-`File::read_at` ja `write_at` aloittavat kumpikin yhden siirron ja palauttavat todellisen tavuluvun sekä välimuistin. `read_exact_at` ja `write_all_at` toistavat sisäisesti, ja jokaisella kierroksella vain käsittelemätön osuus luovutetaan samman välimuistin näkymään – tavuja ei kopeerata.
+`File::read_at` ja `write_at` suorittavat kummassakin yhden siirron ja palauttavat todellisen tavumäärän sekä puskurin. `read_exact_at` ja `write_all_at` toistetaan sisäisesti, ja jokaisella kierroksella vain vielä käsittämätön osuus luovutetaan saman puskurin näkymään, ilman tavujen kopiointia koko prosessin aikana. `readv_at` ja `writev_at` edellyttävät, että driveri toteuttaa `FsExtDriver`:n, ja ne hyväksyvät hajautettu–kerätty-puskureita ja kutsutaan `&self`-tilassa; `read_to_end(off, prealloc_max)` lukee osoitetusta siirrostusta tiedoston loppuun.
 
 `sync_data`, `sync_barrier` ja `sync_all` vastaavat kolmea persistoinnin tasoa; `set_len` katkaisee tai laajentaa, `allocate` varaa tilaa ilman tiedoston pidentämistä, `advise` ilmoittaa pääsytilan, `stat` lukee metatiedot, `close` kuluttaa käsittelyn ja odottaa vapautumista; tuhoaminen puolestaan palauttaa synkronisesti `file_drop`:n kautta – kummassakaan reitissä ei vuoda kuvaajia.
 
 `File::open` avaa vain lukuun, `File::create` avaa kirjoittamiseen ja katkaisee, `File::from_raw` ottaa haltuunsa taustapään jo avatun käsittelyn.
+
+### I/O-suunnittelu
+
+`IoSched` rajoittaa käynnissä olevien tavujen määrän `IoClass`:in ja `IoOpKind`:in mukaan; budjettia ylittävät pyynnöt pidetään odottamassa, ja suoritetaan vasta kun aiemmin valmis I/O palauttaa kiintiön.
+
+- `new(max_inflight_cost)` ja `with_default` luovat suunnittelijakoneen; `DEFAULT_MAX_INFLIGHT_COST` on 4 MtB.
+- `acquire` palauttaa `IoPermitFut`:in, ja kun `IoPermit` on saatu, operaatio voidaan aloittaa.
+- `read_at`, `write_at`, `readv_at` ja `writev_at` suorittavat vastaavan kiinteäpistesiirron luparakkeessa; `read_at` ja `readv_at` vastaanottavat `&File<D>`:n, `writev_at` vastaanottaa samoin `&File<D>`:n ja edellyttää `FsExtDriver`:n, ja `write_at` vastaanottaa `&mut File<D>`:n.
+- `set_share`, `share` ja `set_class_cfg` säätävät kunkin I/O-luokan osuudet ja kustannusparametrit.
+
+### Laajennetut operaatiot
+
+Kun `ext` on otettu käyttöön, `hio_fs::ext` tarjoaa `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` ja `unsafe fn from_raw`. Välikorot ja linkkausoperaatiot edellyttävät `FsExtDriver`:n.
+
+Kun `watch` on otettu käyttöön, `FileWatch::open` vastaanottaa driverin, polun ja `WatchFilter`:n; `next` kirjoittaa hakemistotapahtumaa kutsujan tarjoamaan `Vec<DirEvent>`-rakenteeseen, ja `close` vapauttaa valvonnan.
 
 ### Sektorikirjoitus
 

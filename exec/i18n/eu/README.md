@@ -219,13 +219,15 @@ Erakustaldia osoa `examples/exec_loop.rs`-ean aurkitzen da, test-kate determinis
 
 `sleep` eta `sleep_until` barnean `TimerNode` duen `Sleep` ematen dute, ez dute memoriarik banatzen; nodoa lehen polatzean in-situ hasieratzen da, beraz barne futurea prest badago, inoiz ez da polatzen `Timeout`-k muga-denbora deskribapena soilik idazten du, nodoa ez du eraikitzen, `node`-k lehen polatze aurretik `None` ematen du. `timeout` eta `timeout_at` `Timeout<F>` ematen dute, muga gainditzeko `Elapsed` ematen du; `interval`-k `Interval` ematen du, `tick` zikloz aurreratzen du eta atzeratutako erritmoak saltatzen ditu. `Deadline`-k `Instant` (`std` bakarrik) edo nanosegundo irakurketa onartzen du.
 
-`register_reclaim`, `try_register_reclaim` eta `unregister_reclaim` mendekotasun barruko 1 Hz berreskuratu-hazkiak kudeatzen dituzte, `RECLAIM_INTERVAL_NS` zikloarekin; `TimerStat { fired, reclaimed }` aurreraketa batean piztu ziren nodo kopurua eta exekutatutako hazki kopurua iragartzen du.
+`register_reclaim`, `try_register_reclaim` eta `unregister_reclaim` kontestu batera sartzen diren 1 Hz-ko berreskuratze harpideak kudeatzen dituzte, periodoa `RECLAIM_INTERVAL_NS` da; erregistroak eraldetza duen `ReclaimId` bat itzultzen du. `TimerStat { fired, reclaimed }` aurrerapen bakoitzean aktibatu diren nodoen kopurua eta exekutatutako harpideen kopurua ematen du.
+
+`WeakReclaim<T>` `Rc<T>` ahul-erreferentziara jaitsi eta erregistratzen du; berreskuratze erritmok ez du jabearen bizitza luzatzen: erritmo bakoitzean behin bakarrik saiatzen da igoera egiten, jabea askatuta badago huts-eragiketa bihurtzen da, `is_alive` eta `has_reclaim` biek `false` itzultzen dute, eta atsedin zikloak horrela mugagabe gelditzen da. `new` jabea biltzen du, eta `is_alive` bizitasuna zuzenean egiaztatzen du.
 
 ### Blokeo-poola
 
 Blokeo-pila guztiz `std` ezaugarriaren pean dago. `BlockingPool`-k lehen `spawn`-ean lan-hileta lehenengoa sortzen du, `idle_timeout`-a gainditzen duen hileta bere buruaz amaitzen da.
 
-- `new`, `with_wake`: ziklo-pizte iturriarekin gabe zein ziklo-pizte iturriarekin sortu.
+- `new(cfg)` eta `with_wake(cfg, wake)`: konfigurazioaren arabera poloa sortzen dute; bigarrekiko ziklo-egortze iturri bat gehitzen du.
 - `spawn`: itxiera bidali eta `BlockingHandle<R>` bueltatu.
 - `worker_cnt`, `idle_cnt`, `pending_cnt`, `shutdown`: zenbakiak behatu edo poola itxi.
 - `BlockingCfg { max_thread, idle_timeout, stack_size, worker_init }`: lehenetsitako muga `DEFAULT_MAX_THREAD`, lehenetsitako hutsena `DEFAULT_IDLE_TIMEOUT`; `worker_init` lan-hileta bakoitza lehen zereginaren aurretik behin bakarrik exekutatzen den hama da, lehenetsita ezer egiten ez duena, plataforma erabil dezake energia-efizientzia nukleo lotura edo atze-leroko QoS ezartzeko.
@@ -234,7 +236,7 @@ Blokeo-pila guztiz `std` ezaugarriaren pean dago. `BlockingPool`-k lehen `spawn`
 
 ### Nukleo arteko piztea eta akatsak
 
-`WakeDrainQueue` hodei jabe aldeko sartzailuko tikiak dira, `set_remote_wake` ziklo-pizte iturria instalatzen du; `WakeReturn` kanpoko hodeiari ematen zaigun ekoizle manipulua da; `WakerRef` mailegatu pizgarria da, kontagarria ez duen.
+`WakeDrainQueue` jabearen hilen aldeko txartel-ontzia da; `set_remote_wake` ziklo-egortze iturria ezartzen du; `WakeReturn` urruneko hilari ematen zaion ekoizle-kudeatzailea da.
 
 Nukleo mendekotasun bakoitzeko sartzailua hodei jabe eta mendekotasun-zenbakiarekin zati erregistroan erregistratuta dago; zeregina tiki itzulera bidean zenbakiaren bidez ekoizle manipulua hartzen du. Sartzailua itxita dagoenean baino ez da ez-erregistroa egiten; beraz heldutako tikiak bidaltzaileak bertan askatzen ditu.
 

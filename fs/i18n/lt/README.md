@@ -14,6 +14,8 @@ Atidarymo parinktys siejamos su konkrečiu valdytuvu ir tiesiogiai grąžina `Fi
 
 Kiekvienas kelio parametro gyvumo ciklas yra nepriklausomas. Trumpo gyvumo vietiniai keliai gali būti perduodami bet kuriai operacijai, nepratęsinant valdytuvo paskolinimo.
 
+Pagal nutylėjimą įjungta `std`, suteikiama paprasta `Path`/`OsString` sąsaja ir abipusė konversija su `std::io::Error`; išjungus, statoma su `no_std + alloc`, keliai perduodami per `PathArg`. `ext` įjungia išplėstas metaduomenis, diapazono raktus, skaidymo ir surinkimo I/O bei ryšių operacijas, `watch` įjungia `FileWatch`, abiem reikalinga `std`.
+
 ## Našumo vertinimas
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` grandininis statytojas, apimantis skaitymą/rašymą, kūrimą, ekskluzyvų kūrimą, apkarpymą, pridėjimą, tiesioginį rašymą, be kešo ir prieigos bitus.
 - `src/file.rs`: `File` atidarymas, poslinkiniai perdavimai, pilno skaitymo ir tuščio rašymo, sinchronizavimas, apkarpymas, rezervavimas, nurodymai, metaduomenys ir uždarymas.
 - `src/op.rs`: Viso failo skaitymo/rašymo ir katalogų valdymo laisvieji funkcijos, priimančios valdytovą ir kelią.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` ir `DEFAULT_MAX_INFLIGHT_COST`, riboja perkeliamus bajtus pagal I/O kategorijas.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ir `FileBufWriter`, bendri nutraukimo pakartojimo ir tarpinio saugojimo ciklai.
-- `src/watch.rs`: `FileWatch`, sutelkia katalogo stebėjimą į vieną failo vardą.
+- `src/ext.rs`: išplėstinės operacijos esant `ext` savybei, įskaitant laiko žymėjimus, `inode`, diapazono raktus, kietus ir simbolinius ryšius.
+- `src/watch.rs`: `FileWatch` esant `watch` savybei, darželio stebėjimas apribotas vienu failo pavadinimu.
 - `src/send_file.rs`: `send_file` ir `send_file_fallback`.
 - `examples/fs_direct.rs`: Pilnas demonstracinis pavyzdys – bebuferis nešlytinių fragmentų rašymas ir vėlesnis perskaitymas rezervuaro skaitytuvu patikrinimui.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Poslinkiniai perdavimai ir saugyklos valdymas
 
-`File::read_at` ir `write_at` kiekvienas inicijuoja vieną perdavimą, grąžindami faktinį bajtų skaičių ir buferį. `read_exact_at` ir `write_all_at` viduje cikluoja, kiekvieną kartą tam pačiam buferiui perduodami tik dar nepadotų fragmentą, viso eismo metu bajtai nekopijuojami.
+`File::read_at` ir `write_at` – kiekvienas inicijuoja vieną perdavimą ir grąžina faktinį perduotų baitų skaičių bei buferį. `read_exact_at` ir `write_all_at` vidinėje cikle kiekvieną kartą tik neprobandomą dalį perduoda to paties buferio vaizdavimui, per visą procesą nekopijuodami baitų. `readv_at` ir `writev_at` reikalauja, kad variklis įgyvendintų `FsExtDriver`, priima skaidymo ir surinkimo buferius ir kviečiami per `&self`; `read_to_end(off, prealloc_max)` skaito nuo nurodyto poslinkio iki failo pabaigos.
 
 `sync_data`, `sync_barrier`, `sync_all` atitinka tris išlaikymo lygius; `set_len` nutraukia arba praplečia, `allocate` rezervuoja erdvę, nepratęsdama failo, `advise` nurodo prieigos modelį, `stat` perskaito metaduomenis, `close` suvartoja valdymą ir laukia, kol bus paleistas; dekonstrukcija per `file_drop` sinchroniškai jį grąžina – nei viena kryptis aprašiklio nepraleidžia.
 
 `File::open` atidaro tik skaitymui, `File::create` rašo ir apkarpom, `File::from_raw` perima jau atidarytą galinio taško rankenėlę.
+
+### I/O planavimas
+
+`IoSched` riboja perkeliamus bajtus pagal `IoClass` ir `IoOpKind`, prašymai, viršijantys biudžetą, pirmiausia sustabdomi, o leidžiami tik tada, kai užbaigti I/O grąžina kvotą.
+
+- `new(max_inflight_cost)` ir `with_default` sukuria planuotoją, `DEFAULT_MAX_INFLIGHT_COST` yra 4 MiB.
+- `acquire` grąžina `IoPermitFut`, gavus `IoPermit` galima inicijuoti operaciją.
+- `read_at`, `write_at`, `readv_at`, `writev_at` atlieka atitinkamą fiksiosios vietos perdavimą leidimo ribose; `read_at`, `readv_at` priima `&File<D>`, `writev_at` taip pat priima `&File<D>` ir reikalauja `FsExtDriver`, `write_at` priima `&mut File<D>`.
+- `set_share`, `share`, `set_class_cfg` keičia kiekvienos I/O kategorijos dalis ir kaštų parametrus.
+
+### Išplėstinės operacijos
+
+Įjungus `ext`, `hio_fs::ext` siūlo `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` ir `unsafe fn from_raw`. Diapazono raktai ir ryšių operacijos reikalauja `FsExtDriver`.
+
+Įjungus `watch`, `FileWatch::open` priima variklį, kelią ir `WatchFilter`, `next` rašo darželio įvykius į kvietimo pusingo pateiktą `Vec<DirEvent>`, `close` atleidžia stebėjimą.
 
 ### Sektorio rašymas
 

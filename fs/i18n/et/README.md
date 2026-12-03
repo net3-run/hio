@@ -14,6 +14,8 @@ Avamiste valikud seotakse kindla draiveriga ja tagastavad otse `File`. `File` te
 
 Kõikide teeparade omavad sõltumatut eluaega. Lühikese eluajaga kohalik tee saab anda mis tahes operatsioonile, ilma et draiveri laenu tuleks pikendada.
 
+Vaikimisi on `std` lubatud, pakkudes `Path`/`OsString` mugavusliideseid ja `std::io::Error` teisendusi; deaktiveerimisel kompilatakse `no_std + alloc`-iga, asukohad edastatakse `PathArg` kaudu. `ext` lubab laiendatud metaandmed, vahemikulukud, hajutatud/koondatud I/O ja lingioperatsioonid, `watch` lubab `FileWatch`-i; mõlemad vajavad `std`-i.
+
 ## Jõudluse hindamine
 
 ${ ./bench.md }
@@ -33,8 +35,10 @@ ${ ./bench.md }
 - `src/opt.rs`: `OpenOpt` ahelakujuline ehitaja, hõlmab lugemist-kirjutamist, loomist, eksklusiivset loomist, lõikamist, lisamist, otsekirjutamist, puhverduta režiimi ja õigusebitse.
 - `src/file.rs`: `File` avamine, positsioneeritud edastamine, täiustav lugemine ja tühjendav kirjutamine, sünkroniseerimine, lõikamine, varumine, viited, metandmed ja sulgemine.
 - `src/op.rs`: kogu faili lugemise ja kirjutamise ning kataloogihalduse vabad funktsioonid, võtavad vastu draiveri ja tee.
+- `src/sched.rs`: `IoSched`, `IoPermit`, `IoPermitFut` ja `DEFAULT_MAX_INFLIGHT_COST`, piirab lennus olevaid baite I/O klassi järgi.
 - `src/buf_io/`: `DirectBufWriter`, `FlushMode`, `FileBufReader` ja `FileBufWriter`, jagatud katkestusejärgne katse ja vahemaandumisring.
-- `src/watch.rs`: `FileWatch`, kitsendab kausta jälgimise ühe failinimeni.
+- `src/ext.rs`: `ext` funktsiooni all olevad laiendusoperatsioonid, sealhulgas ajahingud, inode, vahemikulukud ja kõvalingid, sümboolsed lingid.
+- `src/watch.rs`: `watch` funktsiooni all olev `FileWatch`, kitsendab kausta järelvalve ühele failinimele.
 - `src/send_file.rs`: `send_file` ja `send_file_fallback`.
 - `examples/fs_direct.rs`: täielik näide, mis kirjutab mittepuhverdatult paaritu pikkusega fragmente ja seejärel lugemise tagasi kaudu pangutatud lugijat kontrollimiseks.
 
@@ -152,11 +156,26 @@ let file = OpenOpt::new(driver)
 
 ### Positsioneeritud edastamine ja salvestushaldus
 
-`File::read_at` ja `write_at` algatavad igaüks ühe edastuse, tagastades tegeliku baite arvu ja puhvri. `read_exact_at` ja `write_all_at` käitavad sisest loopi, annavad iga kord vaid töötlemata lõigu sama puhvri vaatele, ilma baidide kopeerimiseta.
+`File::read_at` ja `write_at` algatavad kumbki ühe ülekanne, tagastades tegeliku baite arvu ja puutri. `read_exact_at` ja `write_all_at` tsükliavad siseselt, iga kord edastades vaid töötlemata lõigu sama puufrivaatele, kogu protsessis baidid ei kopeerita. `readv_at` ja `writev_at` nõuavad, et draiver realiseeriks `FsExtDriver`-i, aktsepteerivad hajutatud/koondatud puutreid ja kutsutakse `&self`-iga; `read_to_end(off, prealloc_max)` loeb määratud nihkest faili lõpuni.
 
 `sync_data`, `sync_barrier` ja `sync_all` vastavad kolmele püsivuse tasemele; `set_len` lõikab või laiendab, `allocate` reserveerib ruumi, ilma faili pikendamata, `advise` annab ligipääsurežiimi vihje, `stat` loeb metaandmed, `close` tarbib käsituule ja ootab vabastamist; lõpetaja tagastab käsituule sünkroonselt `file_drop`i kaudu, ükski rada ei leki deskriptoreid.
 
 `File::open` avab ainult lugemisrežiimis, `File::create` kirjutab ja lõikab, `File::from_raw` võtab üle taustlausele juba avatud käsuaja.
+
+### I/O planeerimine
+
+`IoSched` piirab lennus olevaid baite `IoClass`-i ja `IoOpKind`-i järgi, eelarvet ületavad taotlused peatatakse esmalt ning lubatakse pärast lõpetatud I/O kvooti tagastamist.
+
+- `new(max_inflight_cost)` ja `with_default` loovad planeeri, `DEFAULT_MAX_INFLIGHT_COST` on 4 MiB.
+- `acquire` tagastab `IoPermitFut`-i, pärast `IoPermit`-i ootamist saab operatsiooni algata.
+- `read_at`, `write_at`, `readv_at`, `writev_at` teostavad luba piires vastava fikseeritud nihkega ülekanne; `read_at` ja `readv_at` aktsepteerivad `&File<D>`-t, `writev_at` samuti `&File<D>`-t ja nõuab `FsExtDriver`-i, `write_at` aktsepteerib `&mut File<D>`-t.
+- `set_share`, `share`, `set_class_cfg` kohandavad iga I/O klassi osakaalu ja kuluparameetreid.
+
+### Laiendusoperatsioonid
+
+`ext` lubamisel pakub `hio_fs::ext` funktsioone `birthtime_ns`, `ino`, `try_lock_range`, `unlock_range`, `read_link`, `symlink`, `hard_link`, `set_time` ja `unsafe fn from_raw`. Vahemikulukud ja lingioperatsioonid nõuavad `FsExtDriver`-i.
+
+`watch` lubamisel aktsepteerib `FileWatch::open` draiveri, asukoha ja `WatchFilter`-i, `next` kirjutab kausta sündmused kutsuja poolt pakutavasse `Vec<DirEvent>`-isse, `close` vabastab järelvalve.
 
 ### Sektorikirjutamine
 
